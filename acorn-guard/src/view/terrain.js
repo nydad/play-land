@@ -1,0 +1,554 @@
+import * as THREE from 'three';
+import { FEEL } from './feel.js';
+import { Layers, place } from './instances.js';
+import { sampleRoute } from './camera.js';
+
+const N = 1536,
+  PAD = 30;
+function seeded(seed) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+function grass() {
+  const random = seeded(714),
+    c = document.createElement('canvas');
+  c.width = c.height = 1024;
+  const g = c.getContext('2d');
+  g.fillStyle = '#9fba5c';
+  g.fillRect(0, 0, 1024, 1024);
+  // Seamless meadow tile: blurred yellow-green hummocks, strokes of grass and maple litter.
+  const swatches = ['#d6c66a', '#b7ce67', '#689451', '#77a054', '#c6b45b'];
+  const cloverBeds = [];
+  for (let i = 0; i < 130; i++) {
+    const x = random() * 1024,
+      y = random() * 1024,
+      r = 38 + random() * 125,
+      shade = swatches[i % 5];
+    if (i % 5 === 2) cloverBeds.push([x, y, r]);
+    for (let ox = -1024; ox <= 1024; ox += 1024)
+      for (let oy = -1024; oy <= 1024; oy += 1024) {
+        const xx = x + ox,
+          yy = y + oy;
+        if (xx + r < 0 || yy + r < 0 || xx - r > 1024 || yy - r > 1024) continue;
+        const grad = g.createRadialGradient(xx, yy, 1, xx, yy, r);
+        grad.addColorStop(0, shade + 'eb');
+        grad.addColorStop(1, shade + '00');
+        g.fillStyle = grad;
+        g.fillRect(xx - r, yy - r, 2 * r, 2 * r);
+      }
+  }
+  for (const [x, y, r] of cloverBeds) {
+    for (let i = 0; i < 48; i++) {
+      const a = random() * Math.PI * 2, distance = Math.sqrt(random()) * r * 0.75;
+      const cx = (1024 + x + Math.cos(a) * distance) % 1024;
+      const cy = (1024 + y + Math.sin(a) * distance) % 1024;
+      const s = 1.1 + random() * 2.2;
+      for (let blade = 0; blade < 3; blade++) {
+        const angle = a + blade * Math.PI * 2 / 3;
+        g.fillStyle = blade === 0 ? '#b8c976a8' : '#51843f92';
+        g.beginPath();
+        g.ellipse(cx + s * Math.cos(angle), cy + s * Math.sin(angle), s, s * 0.72, angle, 0, 2 * Math.PI);
+        g.fill();
+      }
+    }
+  }
+  for (let i = 0; i < 14400; i++) {
+    const x = random() * 1024,
+      y = random() * 1024,
+      s = 1 + random() * 2.6;
+    g.fillStyle = i % 3 ? '#e7e6804d' : '#5c852e55';
+    g.fillRect(x, y, s, s * 0.58);
+    if (i % 13 === 0) {
+      g.strokeStyle = '#58823588';
+      g.lineWidth = 1.8;
+      g.beginPath();
+      g.moveTo(x - 1, y - 3);
+      g.lineTo(x, y);
+      g.lineTo(x + 3, y - 4.5);
+      g.stroke();
+    }
+    if (i % 55 === 0) {
+      g.save();
+      g.translate(x, y);
+      g.rotate(random() * 6.28);
+      const leafSize = 0.8 + random() * 1.1;
+      g.scale(leafSize, leafSize);
+      g.fillStyle = ['#dc622f', '#ffbb33', '#c23f24', '#eb832b'][i % 4];
+      g.beginPath();
+      g.moveTo(-4, 0);
+      g.lineTo(-2, 2.5);
+      g.lineTo(-0.8, 1.6);
+      g.lineTo(0.6, 4.8);
+      g.lineTo(1.5, 1.8);
+      g.lineTo(3.7, 2.4);
+      g.lineTo(4, 0);
+      g.lineTo(1, -1.4);
+      g.lineTo(0, -2.7);
+      g.lineTo(-1, -1.5);
+      g.fill();
+      g.strokeStyle = '#86462788';
+      g.lineWidth = 0.7;
+      g.beginPath();
+      g.moveTo(-1,-4);
+      g.lineTo(0.5,2);
+      g.stroke();
+      g.restore();
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+// One repeating detail tile for all lanes. The distance mask supplies the banks and worn center.
+function trailDetail() {
+  const random = seeded(254), tile = document.createElement('canvas');
+  tile.width = tile.height = 512;
+  const g = tile.getContext('2d');
+  g.fillStyle = '#d3b590';
+  g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 3200; i++) {
+    const x = random() * 512, y = random() * 512, radius = 1 + random() * 2.4;
+    g.fillStyle = i % 3 ? '#97684335' : '#fff0bf65';
+    g.fillRect(x, y, radius, radius * 0.55);
+  }
+  for (let i = 0; i < 65; i++) {
+    const x = 5 + random() * 499, y = 5 + random() * 499;
+    const r = 2 + random() ** 2 * 6, angle = random() * Math.PI;
+    g.fillStyle = '#896446';
+    g.beginPath();
+    g.ellipse(x, y + 1.1, r, r * 0.63, angle, 0, 2 * Math.PI);
+    g.fill();
+    g.fillStyle = i % 3 ? '#e8d5b6' : '#b9ada3';
+    g.beginPath();
+    g.ellipse(x - 0.4, y - 0.5, r * 0.92, r * 0.57, angle, 0, 2 * Math.PI);
+    g.fill();
+    if (i % 3 === 0) {
+      g.fillStyle = '#ad977d';
+      g.beginPath();
+      g.ellipse(x + r * 1.5, y + r * 0.8, r * 0.47, r * 0.31, angle, 0, 2 * Math.PI);
+      g.fill();
+    }
+  }
+  const texture = new THREE.CanvasTexture(tile);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+function makeGround(map, routes, store) {
+  const b = map.bounds,
+    x0 = b.minX - PAD,
+    z0 = b.minZ - PAD,
+    w = b.maxX - b.minX + 2 * PAD,
+    h = b.maxZ - b.minZ + 2 * PAD;
+  const data = new Uint8Array(N * N * 4);
+  const reveal = new Float32Array(routes.size + 1);
+  let index = 0;
+  for (const path of routes.values()) {
+    path.slot = ++index;
+    if (path.air) continue;
+    for (let i = 1; i < path.points.length; i++) {
+      const a = path.points[i - 1],
+        b = path.points[i],
+        dx = b[0] - a[0],
+        dz = b[1] - a[1],
+        dd = dx * dx + dz * dz;
+      const minX = Math.max(0, Math.floor(((Math.min(a[0], b[0]) - 1.65 - x0) * N) / w));
+      const maxX = Math.min(N - 1, Math.ceil(((Math.max(a[0], b[0]) + 1.65 - x0) * N) / w));
+      const minZ = Math.max(0, Math.floor(((Math.min(a[1], b[1]) - 1.65 - z0) * N) / h));
+      const maxZ = Math.min(N - 1, Math.ceil(((Math.max(a[1], b[1]) + 1.65 - z0) * N) / h));
+      for (let row = minZ; row <= maxZ; row++)
+        for (let col = minX; col <= maxX; col++) {
+          const x = x0 + ((col + 0.5) * w) / N - a[0],
+            z = z0 + ((row + 0.5) * h) / N - a[1];
+          const u = THREE.MathUtils.clamp((x * dx + z * dz) / (dd || 1), 0, 1);
+          const d = Math.hypot(x - dx * u, z - dz * u);
+          const noise = Math.sin(col * 2.42 + row * 4.13) * 0.052 + Math.sin(col * 0.33 + row * 0.22) * 0.065
+            + Math.sin(col * 0.078 - row * 0.12) * 0.048;
+          const alpha = Math.round(255 * THREE.MathUtils.clamp((1.22 + noise - d) / 0.19, 0, 1));
+          const k = (row * N + col) * 4;
+          const center = Math.round(255 * THREE.MathUtils.clamp(1 - (d - noise * 0.8) / 1.24, 0, 1));
+          if (!alpha || alpha < data[k + 2] || (alpha === data[k + 2] && center < data[k + 3])) continue;
+          data[k] = path.slot;
+          data[k + 1] = (255 * (path.lengths[i - 1] + Math.sqrt(dd) * u)) / path.length;
+          data[k + 2] = alpha;
+          data[k + 3] = center;
+        }
+    }
+  }
+  const mask = store.own(new THREE.DataTexture(data, N, N));
+  mask.magFilter = mask.minFilter = THREE.LinearFilter;
+  mask.needsUpdate = true;
+  const tile = store.own(grass());
+  tile.anisotropy = 4;
+  tile.repeat.set(w / 25, h / 25);
+  const mat = store.own(new THREE.MeshStandardMaterial({ map: tile, roughness: 1 }));
+  const uniforms = {
+    laneMask: { value: mask },
+    trailDetail: { value: store.own(trailDetail()) },
+    opened: { value: reveal },
+    chapter: { value: 1 },
+    snow: { value: 0 },
+  };
+  const rectCode = map.regions
+    .map(
+      ({ chapter, rect: [x, z, X, Z] }) =>
+        'if(chapter >= ' +
+        chapter.toFixed(1) +
+        ') openLand=max(openLand,smoothstep(-1.3,0.5,min(min(p.x-(' +
+        x.toFixed(2) +
+        '),(' +
+        X.toFixed(2) +
+        ')-p.x),min(p.y-(' +
+        z.toFixed(2) +
+        '),(' +
+        Z.toFixed(2) +
+        ')-p.y))));',
+    )
+    .join('\n');
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader =
+      'varying vec2 vLand;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand=position.xz;');
+    shader.fragmentShader =
+      'varying vec2 vLand; uniform sampler2D laneMask,trailDetail; uniform float opened[' +
+      reveal.length +
+      ']; uniform float chapter,snow;\n' +
+      shader.fragmentShader;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      vec2 p=vLand;
+      vec4 lane=texture2D(laneMask,(p-vec2(${x0.toFixed(2)},${z0.toFixed(2)}))/vec2(${w.toFixed(2)},${h.toFixed(2)}));
+      vec2 laneUV=(p-vec2(${x0.toFixed(2)},${z0.toFixed(2)}))/vec2(${w.toFixed(2)},${h.toFixed(2)});
+      int slot=int(texelFetch(laneMask,ivec2(clamp(laneUV,0.,.999999)*${N}.),0).r*255.+.5);
+      float front=opened[slot];
+      float road=lane.b*smoothstep(-.016,.0,front-lane.g);
+      vec3 turf=diffuseColor.rgb;
+      float grain=dot(turf,vec3(.27,.62,.11));
+      vec3 dirt=texture2D(trailDetail,p/7.).rgb;
+      vec3 rim=vec3(.38,.26,.21), worn=vec3(.98,.83,.68);
+      vec3 sand=dirt*mix(rim,worn,.7*smoothstep(.02,.25,lane.a)+.3*smoothstep(.14,.85,lane.a))*(.88+.24*grain);
+      float openLand=0.; ${rectCode}
+      turf=mix(turf*vec3(.63,.79,.74),turf,openLand);
+      diffuseColor.rgb=mix(mix(turf,sand,road),vec3(.92,.89,.85),snow*(.45+.45*grain)*(1.-road*.65));`,
+    );
+  };
+  const geo = store.own(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2).translate(x0 + w / 2, 0, z0 + h / 2));
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  return { mesh, reveal, uniforms };
+}
+function streamMaterial(store) {
+  return store.own(
+    new THREE.ShaderMaterial({
+      uniforms: { time: { value: 0 } },
+      vertexShader: `varying vec2 vUv; varying vec2 p; void main(){vUv=uv; vec4 w=modelMatrix*vec4(position,1.);p=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+      fragmentShader: `varying vec2 vUv;varying vec2 p;uniform float time;
+    void main(){float rip=sin(6.*p.y+time*2.2+sin(p.x*3.+time))+.34*sin(12.*p.y+time*4.+p.x*5.);
+      float shore=min(vUv.x,1.-vUv.x);float edge=1.-smoothstep(.015,.24,shore);
+      vec3 c=mix(vec3(.058,.34,.41),vec3(.29,.69,.64),edge+.05*rip);
+      c+=vec3(.44,.45,.32)*smoothstep(.89,1.30,rip)*(.37+.6*edge);
+      c=mix(c,vec3(.82,.85,.65),.62*(1.-smoothstep(.012,.037,shore+.007*rip)));
+      gl_FragColor=vec4(c,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+    }),
+  );
+}
+const big = /maple|pine|hut|barricade|windmill|bigMushroom|stage|bridge/i;
+// Low ridges support an irregular treeline beyond the fence. Batch by side so
+// the close camera can cull the other three edges before drawing their foliage.
+function forestHorizon(scene, b, store, scenery) {
+  const random = seeded(45691),
+    rounded = store.own(new THREE.IcosahedronGeometry(1, 0)),
+    trunk = store.own(new THREE.CylinderGeometry(0.15, 0.24, 1, 6)),
+    needle = store.own(new THREE.ConeGeometry(1, 1, 8));
+  const mat = store.own(scenery.patch(new THREE.MeshStandardMaterial({ roughness: 1 })));
+  const meshes = [], color = new THREE.Color();
+  const foliage = [0xe99636, 0xd45832, 0xd6a337, 0xbd4837, 0xffb749, 0xd57430];
+  for (let side = 0; side < 4; side++) {
+    const ridges = new THREE.InstancedMesh(rounded, mat, 28);
+    const trunks = new THREE.InstancedMesh(trunk, mat, 140);
+    const crowns = new THREE.InstancedMesh(rounded, mat, 420);
+    const pines = new THREE.InstancedMesh(needle, mat, 280);
+    let crownCount = 0, pineCount = 0;
+    for (let i = 0; i < 28; i++) {
+      const along = (i + 0.5) / 28,
+        margin = 7 + random() * 9;
+      const x =
+        side < 2 ? b.minX - 10 + (b.maxX - b.minX + 20) * along : side === 2 ? b.minX - margin : b.maxX + margin;
+      const z =
+        side >= 2 ? b.minZ - 10 + (b.maxZ - b.minZ + 20) * along : side === 0 ? b.minZ - margin : b.maxZ + margin;
+      const h = 1.5 + random() * 1.2;
+      ridges.setMatrixAt(i, place(x, -1.3, z, 5 + random() * 3, h, 5 + random() * 3, random() * 3));
+      ridges.setColorAt(i, color.setHex(0x8fa956).offsetHSL(random() * 0.025, 0, random() * 0.04));
+      for (let j = 0; j < 5; j++) {
+        const tx = x + (random() - 0.5) * 9, tz = z + (random() - 0.5) * 9;
+        const size = 0.82 + random() * 0.82, idx = i * 5 + j;
+        const base = h * 0.45 - 0.86;
+        trunks.setMatrixAt(idx, place(tx, base + size, tz, size, 2.1 * size, size));
+        trunks.setColorAt(idx, color.setHex(0x805334));
+        if (random() < 0.22) {
+          for (let tier = 0; tier < 2; tier++) {
+            const r = (1.15 - 0.35 * tier) * size;
+            pines.setMatrixAt(pineCount, place(tx, base + size * (2 + tier), tz, r, 2.2 * size, r));
+            pines.setColorAt(pineCount++, color.setHex(tier ? 0x779644 : 0x527942));
+          }
+        } else {
+          const hue = foliage[Math.floor(random() * foliage.length)], yaw = random() * Math.PI * 2;
+          for (let lobe = 0; lobe < 3; lobe++) {
+            const offset = (lobe - 1) * 0.73 * size, tall = lobe === 1;
+            const r = size * (tall ? 1.31 : 1.03);
+            crowns.setMatrixAt(crownCount, place(tx + offset * Math.cos(yaw),
+              base + size * (tall ? 3.05 : 2.47), tz + offset * Math.sin(yaw), r, r * 1.15, r, yaw + lobe));
+            crowns.setColorAt(crownCount++, color.setHex(hue).offsetHSL(0, 0, tall ? 0.035 : -0.015));
+          }
+        }
+      }
+    }
+    crowns.count = crownCount;
+    pines.count = pineCount;
+    meshes.push(ridges, trunks, crowns, pines);
+  }
+  scene.add(...meshes);
+  return meshes;
+}
+export class Terrain {
+  constructor(scene, map, routes, assets, batches, fx, scenery) {
+    this.scene = scene;
+    this.map = map;
+    this.routes = routes;
+    this.assets = assets;
+    this.batches = batches;
+    this.fx = fx;
+    this.layers = new Layers(scene);
+    this.props = [];
+    this.templates = new Map();
+    this.waters = [];
+    this.opening = new Set();
+    this.ground = makeGround(map, routes, this.layers);
+    scene.add(this.ground.mesh);
+    this.horizon = forestHorizon(scene, map.bounds, this.layers, scenery);
+    this.sample = {};
+    this.waterMat = streamMaterial(this.layers);
+    const bankMat = this.layers.own(new THREE.MeshStandardMaterial({ color: '#aa8959', roughness: 1 }));
+    for (const water of map.water) {
+      const [x, z, X, Z] = water.rect;
+      const group = new THREE.Group();
+      scene.add(group);
+      for (const bank of [true, false]) {
+        const geo = this.layers.own(
+          new THREE.PlaneGeometry(X - x + (bank ? 0.55 : 0), Z - z + (bank ? 0.28 : 0)).rotateX(-Math.PI / 2),
+        );
+        const plane = new THREE.Mesh(geo, bank ? bankMat : this.waterMat);
+        plane.position.set((x + X) / 2, bank ? 0.014 : 0.032, (z + Z) / 2);
+        group.add(plane);
+      }
+      this.waters.push({ chapter: water.chapter, group });
+    }
+    let i = 0;
+    for (const d of map.decor) this.prop(d, d.variant ?? (batches.portable ? 0 : i++ % 3));
+    for (const d of map.barricades)
+      this.prop({ kind: 'barricade', until: d.chapter, x: d.x, z: d.z, yaw: d.yaw, sx: d.len / 6 });
+    for (const d of map.burrows) this.prop({ ...d, kind: 'burrow', chapter: routes.get(d.pathId)?.chapter ?? 1 });
+    for (const b of map.bridges) {
+      const [x, z, X, Z] = b.rect,
+        foot = b.kind === 'footbridge' || Z - z <= 2.1;
+      this.prop({
+        kind: foot ? 'footbridge' : 'bridge',
+        chapter: b.chapter,
+        x: (x + X) / 2,
+        z: (z + Z) / 2,
+        sx: (X - x + 0.5) / 5,
+        sz: (Z - z) / (foot ? 0.94 : 3),
+      });
+    }
+    const arrow = new THREE.Shape();
+    arrow.moveTo(-0.3, -0.19);
+    arrow.lineTo(0, 0.1);
+    arrow.lineTo(0.3, -0.19);
+    arrow.lineTo(0.3, 0.04);
+    arrow.lineTo(0, 0.34);
+    arrow.lineTo(-0.3, 0.04);
+    arrow.closePath();
+    const ag = this.layers.own(new THREE.ShapeGeometry(arrow).rotateX(Math.PI / 2));
+    const am = this.layers.own(
+      new THREE.MeshBasicMaterial({
+        color: '#fff6ce',
+        transparent: true,
+        opacity: 0.74,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    this.arrow = this.layers.layer('arrow', ag, am, 192);
+    const dashGeo = this.layers.own(new THREE.PlaneGeometry(0.17, 0.76).rotateX(-Math.PI / 2));
+    this.dashMat = this.layers.own(
+      new THREE.MeshBasicMaterial({ color: '#5b5064', transparent: true, depthWrite: false }),
+    );
+    this.dashMat.onBeforeCompile = (s) => {
+      s.vertexShader =
+        'attribute float aDash;varying float vDash;\n' +
+        s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDash=aDash;');
+      s.fragmentShader =
+        'varying float vDash;\n' +
+        s.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          'diffuseColor.a*=vDash;\n#include <opaque_fragment>',
+        );
+    };
+    this.dash = this.layers.layer('dash', dashGeo, this.dashMat, 80, [['aDash', 1]]);
+  }
+  prop(d, v = 0) {
+    const key = d.kind + '/' + v;
+    let rig;
+    if (d.kind === 'windmill') rig = this.assets.rig('makeProp', d.kind, v);
+    else {
+      let template = this.templates.get(key);
+      if (!template) {
+        template = this.assets.rig('makeProp', d.kind, v).root;
+        this.templates.set(key, template);
+      }
+      rig = { root: template.clone(), parts: {} };
+    }
+    const root = rig.root,
+      scale = d.s ?? 1;
+    root.position.set(d.x, 0, d.z);
+    root.rotation.y = d.yaw || 0;
+    root.scale.set((d.sx ?? 1) * scale, scale, (d.sz ?? 1) * scale);
+    const record = this.batches.attach(rig, 'prop/' + key, big.test(d.kind));
+    this.props.push({ d, record, scale: root.scale.clone(), gone: 0 });
+  }
+  reset(s) {
+    this.opening.clear();
+    this.chapter = s.mode === 'endless' ? 5 : s.chapter;
+    for (const route of this.routes.values())
+      this.ground.reveal[route.slot] = s.openPaths.includes(route.id) ? 1.02 : -1;
+    for (const p of this.props) {
+      const root = p.record.rig.root;
+      root.visible = (p.d.chapter ?? 1) <= this.chapter && (!p.d.until || p.d.until > this.chapter);
+      root.scale.copy(p.scale);
+      p.gone = 0;
+      this.batches.sync(p.record);
+    }
+    this.layers.clear();
+  }
+  start(s, ids, chapter) {
+    this.reset(s);
+    for (const id of ids) {
+      const route = this.routes.get(id);
+      if (route) {
+        this.opening.add(route);
+        this.ground.reveal[route.slot] = -0.016;
+      }
+    }
+    this.age = 0;
+    for (const p of this.props)
+      if (p.d.until === chapter) {
+        p.gone = 0.001;
+        p.record.rig.root.visible = true;
+        this.batches.sync(p.record);
+        const k = p.d.kind === 'barricade';
+        this.fx.burst(
+          k ? 'plank' : 'leaf',
+          p.d.x,
+          k ? 0.55 : 1.4,
+          p.d.z,
+          k ? 10 : 5,
+          k ? 0xab7040 : 0xf6aa3d,
+          2.5,
+        );
+        if (k) this.fx.burst('leaf', p.d.x, 0.7, p.d.z, 9, 0xe59232, 3);
+      }
+  }
+  height(x, z) {
+    for (const b of this.map.bridges) {
+      const [l, n, r, s] = b.rect;
+      if (b.chapter <= this.chapter && x >= l - 0.18 && x <= r + 0.18 && z >= n && z <= s)
+        return (s - n <= 2.1 ? 0.65 : 0.46) * Math.min(1, Math.max(0, Math.min(x - l + 0.2, r - x + 0.2) * 2.5));
+    }
+    return 0;
+  }
+  update(s, dt, t) {
+    const ch = s.mode === 'endless' ? 5 : s.chapter;
+    if (this.chapter !== ch) this.reset(s);
+    const u = this.ground.uniforms;
+    u.chapter.value = ch;
+    u.snow.value =
+      ch === 5
+        ? 0.09 + 0.31 * Math.min(1, Math.max(0, s.wave.latestIndex + 1) / Math.max(1, s.wave.total ?? 12))
+        : 0;
+    this.waterMat.uniforms.time.value = t;
+    for (const w of this.waters) w.group.visible = ch >= w.chapter;
+    if (this.opening.size) {
+      this.age += dt;
+      const k = s.phase === 'chapterIntro' ? Math.min(1, this.age / FEEL.revealTime) : 1;
+      for (const r of this.opening) this.ground.reveal[r.slot] = k * 1.04 - 0.016;
+      if (k === 1) this.opening.clear();
+    }
+    for (const p of this.props) {
+      const rig = p.record.rig;
+      if (p.gone) {
+        p.gone += dt;
+        const k = Math.min(1, p.gone / 0.48);
+        rig.root.scale.copy(p.scale).multiplyScalar(Math.max(0.001, 1 - k * k));
+        if (k === 1) {
+          p.gone = 0;
+          rig.root.visible = false;
+        }
+        this.batches.sync(p.record);
+      } else if (rig.update && rig.root.visible) {
+        rig.update(dt);
+        this.batches.sync(p.record);
+      }
+    }
+    const preview =
+      s.phase === 'countdown' || s.phase === 'build' || (s.wave.nextIn != null && s.wave.nextIn <= 2);
+    for (const r of this.routes.values()) {
+      if (!s.openPaths.includes(r.id)) continue;
+      let active = false;
+      if (preview)
+        for (const p of s.wave.preview)
+          if (p.pathId === r.id) {
+            active = true;
+            break;
+          }
+      const v = this.sample;
+      if (r.air)
+        for (let d = 0.4; d < r.length; d += 1.65) {
+          sampleRoute(r, d, v);
+          const pulse = active ? 0.43 + 0.26 * Math.sin(t * 5) : 0.2;
+          const i = this.dash.add(place(v.x, 0.047, v.z, 1, 1, 1, v.yaw));
+          this.dash.mesh.geometry.attributes.aDash.setX(i, pulse);
+        }
+      if (active)
+        for (let d = (t * 2.8) % 3.3; d < r.length; d += 3.3) {
+          sampleRoute(r, d, v);
+          this.arrow.add(place(v.x, 0.07 + this.height(v.x, v.z), v.z, 1, 1, 1, v.yaw));
+        }
+    }
+    this.layers.flush();
+  }
+  festival(t) {
+    for (const p of this.props)
+      if (p.d.kind === 'lantern' && p.record.rig.root.visible)
+        this.fx.glow(p.d.x, 1.7 * p.scale.y, p.d.z, 0.36 + 0.05 * Math.sin(t * 3 + p.d.x), 0xffc053);
+  }
+  dispose() {
+    for (const p of this.props) this.batches.remove(p.record);
+    this.ground.mesh.removeFromParent();
+    for (const w of this.waters) w.group.removeFromParent();
+    for (const mesh of this.horizon) {
+      mesh.removeFromParent();
+      mesh.dispose();
+    }
+    this.layers.dispose();
+    this.templates.clear();
+  }
+}

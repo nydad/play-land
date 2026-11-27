@@ -1,0 +1,189 @@
+import { ENEMIES } from '../data/enemies.js';
+import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY } from '../data/constants.js';
+import { dec, dist2, position } from './world.js';
+import { towerMemory } from './towers.js';
+
+export function waveHp(c,index) {
+  const endless = c.s.mode==='endless', exponent = endless ? index-ENDLESS.offset+ENDLESS.hpOffset : index-1;
+  return Math.min(ENDLESS.maxMultiplier,WAVE.growth ** Math.min(400,exponent) * c.data.TUNING.chapterHpMul[c.s.chapter-1]) * DIFFICULTY[c.s.difficulty].hp;
+}
+export function spawn(c,type,pathId,wave,elite=false,d=0) {
+  const a = ENEMIES[type], boss = !!a.boss;
+  let mul = waveHp(c,wave);
+  if (boss) {
+    mul = c.data.TUNING.bossHpMul[c.s.chapter-1]*DIFFICULTY[c.s.difficulty].hp;
+    if (c.s.mode==='endless') mul *= Math.min(ENDLESS.maxMultiplier,ENDLESS.bossGrowth ** Math.min(120,(wave-ENDLESS.offset)/ENDLESS.bossEvery));
+  }
+  const maxHp = a.hp*mul*(elite ? WAVE.eliteHp : 1), flying = a.traits.includes('flying');
+  const e = { id:c.nextId++,type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:a.armor,size:a.size*(elite?WAVE.eliteSize:1),
+    elite,boss,flying,hidden:a.traits.includes('hidden'),revealed:false,rolling:false,frozen:0,stunned:0,slow:0,wet:0,poison:0,
+    hitT:99,hitX:0,hitZ:0,pouch:0,ability:null,abilityT:0,pathId,d,spawnT:0 };
+  const m = { segment:0, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
+    reveal:0, fear:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0,
+    pool:{stacks:0,dps:0,shred:0,t:0,max:0,owner:null,clock:0}, lastBy:'hero',lastTower:null, dead:false };
+  position(e,c.paths.get(pathId),m);
+  if (type==='moleking') m.timer=a.ability.burrow;
+  c.mob.set(e,m); c.enemyById.set(e.id,e); c.s.enemies.push(e); c.grid.add(e);
+  c.waveById.get(wave).alive++;
+  if (!c.seen.has(type)) { c.seen.add(type); c.emit('newEnemy',{enemy:type}); }
+  c.emit('spawn',{id:e.id,enemy:type,x:e.x,z:e.z,elite,boss});
+  if (boss) {
+    const hud = { id:e.id,type,hp:e.hp,maxHp:e.maxHp,phase:0 };
+    m.hud = hud; c.s.bosses.push(hud); bossEvent(c,e,'intro',0);
+  }
+  if (type==='toad') c.emit('toad',{id:e.id});
+  return e;
+}
+export function status(c,e,status,on) { c.emit('status',{id:e.id,status,on}); }
+function bossEvent(c,e,ability,r) {
+  e.ability=ability; e.abilityT=1.2; c.emit('bossAbility',{id:e.id,ability,x:e.x,z:e.z,r});
+}
+function summon(c,e,a) {
+  bossEvent(c,e,'summon',0);
+  for (let i=0;i<a.count;i++) spawn(c,a.summon,e.pathId,e.wave,false,Math.max(0,e.d-i*0.12));
+}
+export function thresholds(c,e) {
+  const m=c.mob.get(e), a=ENEMIES[e.type].ability, ratio=e.hp/e.maxHp;
+  if (m.hud) m.hud.hp=e.hp;
+  if (e.type==='snail' && !m.threshold && ratio<a.threshold) {
+    m.threshold++; e.armor=0; status(c,e,'shellBreak',true);
+  }
+  if (e.type==='kingbeetle') {
+    while (m.threshold<a.thresholds.length && ratio<=a.thresholds[m.threshold]) {
+      e.armor=a.armor[m.threshold]; m.hud.phase=++m.threshold;
+      bossEvent(c,e,'shell',0); status(c,e,'shellBreak',true);
+      if (!e.flying && ratio<=a.takeoffAt && a.thresholds[m.threshold-1]<=a.takeoffAt) {
+        e.flying=true; e.y=FLIGHT.height; bossEvent(c,e,'takeoff',0); status(c,e,'fly',true);
+      }
+      summon(c,e,a);
+    }
+  }
+  if (e.type==='bear' && !m.enrage && ratio<=a.enrageAt) {
+    m.enrage=true; m.hud.phase=1; m.summonT=a.summonEvery;
+    bossEvent(c,e,'enrage',0); status(c,e,'enrage',true);
+  }
+}
+export function addSlow(m,amount,duration) {
+  if (!amount || !duration) return;
+  for (const slow of m.slows) if (slow.amount===amount) { slow.t=Math.max(slow.t,duration); return; }
+  m.slows.push({amount,t:duration});
+}
+export function reveal(c) {
+  for (const t of c.s.towers) {
+    if (t.stunned || t.disabled) continue;
+    const b=towerMemory(c,t).base;
+    if (!b.detect) continue;
+    const r=b.id==='sniper'?t.range:b.detect;
+    for (const e of c.grid.near(t.x,t.z,r,c.neighbors)) {
+      c.mob.get(e).inLight=true;
+    }
+  }
+  for (const e of c.grid.near(c.s.hero.x,c.s.hero.z,HERO.reveal,c.neighbors)) c.mob.get(e).reveal=HERO.revealLinger;
+  for (const e of c.s.enemies) {
+    const m=c.mob.get(e);
+    const revealed=e.hidden && (m.reveal>0 || !!m.inLight);
+    if (revealed!==e.revealed) { e.revealed=revealed; status(c,e,'revealed',revealed); }
+    m.reveal=dec(m.reveal,DT); m.inLight=false;
+  }
+}
+export function moveEnemies(c) {
+  for (const t of c.lamps) {
+    const b=towerMemory(c,t).base;
+    for (const e of c.grid.near(t.x,t.z,b.detect,c.neighbors)) {
+      const m=c.mob.get(e); m.fear=Math.max(m.fear,b.fear);
+    }
+  }
+  c.grid.clear();
+  for (const e of c.s.enemies) {
+    const a=ENEMIES[e.type], m=c.mob.get(e);
+    m.knock=dec(m.knock,DT); m.mark=dec(m.mark,DT);
+    e.slow=m.fear; m.fear=0; m.heal=0;
+    let kept=0;
+    for (const slow of m.slows) {
+      e.slow=Math.max(e.slow,slow.amount); slow.t=dec(slow.t,DT);
+      if (slow.t) m.slows[kept++]=slow;
+    }
+    m.slows.length=kept;
+    let speed=a.speed;
+    if (e.type==='snail' && m.threshold) speed=a.ability.crackedSpeed;
+    if (e.type==='hedgehog') {
+      const rolling=(e.spawnT+DT+1e-9)>=a.ability.interval && ((e.spawnT+DT+1e-9)%a.ability.interval)<a.ability.duration;
+      if (rolling!==e.rolling) { e.rolling=rolling; status(c,e,'rolling',rolling); }
+      if (rolling) speed*=a.ability.speedMul;
+    }
+    if (m.enrage || m.charge>0) speed*=a.ability.speedMul;
+    if (!e.frozen && !e.stunned) {
+      const route=c.paths.get(e.pathId);
+      e.d=Math.min(route.length,e.d+DT*speed*DIFFICULTY[c.s.difficulty].speed*(1-Math.min(STATUS.maxSlow,e.slow)));
+      position(e,route,m);
+    }
+    if (e.frozen && !(e.frozen=dec(e.frozen,DT))) status(c,e,'frozen',false);
+    if (e.stunned && !(e.stunned=dec(e.stunned,DT))) status(c,e,'stun',false);
+    if (e.wet && !(e.wet=dec(e.wet,DT))) status(c,e,'wet',false);
+    m.charge=dec(m.charge,DT); e.hitT=Math.min(99,e.hitT+DT); e.spawnT+=DT;
+    e.abilityT=dec(e.abilityT,DT); if (!e.abilityT) e.ability=null;
+    c.grid.add(e);
+  }
+  for (const e of c.s.enemies) if (e.type==='ladybug' && e.hp>0 && !e.frozen && !e.stunned) {
+    const a=ENEMIES.ladybug.ability;
+    for (const other of c.grid.near(e.x,e.z,a.radius,c.neighbors)) if (other!==e && other.hp>0 && other.hp<other.maxHp) {
+      const m=c.mob.get(other);
+      m.heal=Math.max(m.heal,(other.boss?a.bossHeal:a.heal)*other.maxHp*DT);
+    }
+  }
+  for (const e of c.s.enemies) {
+    const m=c.mob.get(e);
+    if (m.heal) {
+      const amount=Math.min(e.maxHp-e.hp,m.heal); e.hp+=amount; m.healSum+=amount;
+      if (m.hud) m.hud.hp=e.hp;
+    }
+    if (m.healSum && c.tick%15===0) { c.emit('heal',{id:e.id,amount:m.healSum}); m.healSum=0; }
+  }
+}
+function roar(c,e,a) {
+  bossEvent(c,e,'roar',a.roarRadius);
+  const towerIds=[];
+  for (const t of c.s.towers) if (dist2(t,e)<=a.roarRadius**2) { t.stunned=Math.max(t.stunned,a.stun); towerIds.push(t.id); }
+  if (towerIds.length) c.emit('stun',{towerIds,dur:a.stun,by:e.id});
+}
+function disable(c,e,r,count,dur) {
+  const near=c.s.towers.filter(t=>dist2(t,e)<=r*r).sort((a,b)=>dist2(a,e)-dist2(b,e)||a.id-b.id);
+  for (const t of near.slice(0,count)) {
+    t.disabled=Math.max(t.disabled,dur);
+    c.emit('disable',{towerId:t.id,dur,by:e.id});
+  }
+}
+export function abilities(c) {
+  for (const hud of c.s.bosses) {
+    const e=c.enemyById.get(hud.id);
+    if (!e || e.hp<=0) continue;
+    const a=ENEMIES[e.type].ability, m=c.mob.get(e);
+    if (e.type==='moleking') {
+      if (!(m.timer=dec(m.timer,DT))) {
+        e.hidden=!e.hidden;
+        m.timer=e.hidden?a.burrow:a.surface; hud.phase=e.hidden?0:1;
+        const name=e.hidden?'burrow':'surface'; bossEvent(c,e,name,0); status(c,e,name,true);
+        if (!e.hidden) { bossEvent(c,e,'dig',a.radius); disable(c,e,a.radius,1,a.disable); summon(c,e,a); }
+      }
+      continue;
+    }
+    m.timer+=DT; m.timer2+=DT;
+    if (e.type==='boar' && m.timer>=a.interval-1e-9) {
+      m.timer=0; m.charge=a.duration; roar(c,e,a); bossEvent(c,e,'charge',0); e.abilityT=a.duration;
+    } else if (e.type==='crowking') {
+      if (m.timer>=a.swoopEvery-1e-9) { m.timer=0; m.swoop=true; bossEvent(c,e,'swoop',a.radius); }
+      if (m.timer2>=a.summonEvery-1e-9) { m.timer2=0; summon(c,e,a); }
+    } else if (e.type==='bear') {
+      if (m.timer>=a.roarEvery-1e-9) { m.timer=0; roar(c,e,a); }
+      if (m.timer2>=a.slamEvery-1e-9) {
+        m.timer2=0; bossEvent(c,e,'slam',0); disable(c,e,1e6,a.slamCount,a.disable);
+        c.emit('explode',{x:e.x,z:e.z,r:a.roarRadius,kind:'bossSlam',power:1});
+      }
+      if (m.enrage && !(m.summonT=dec(m.summonT,DT))) { m.summonT=a.summonEvery; summon(c,e,a); }
+    }
+  }
+}
+export function removeEnemy(c,e) {
+  c.grid.remove(e); c.enemyById.delete(e.id); c.waveById.get(e.wave).alive--; c.mob.get(e).dead=true;
+  if (e.boss) c.s.bosses.splice(c.s.bosses.findIndex(b=>b.id===e.id),1);
+}

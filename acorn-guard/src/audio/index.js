@@ -1,0 +1,292 @@
+import { clamp, createBeam, createSynth } from './synth.js';
+import { effects } from './effects.js';
+import { createScore } from './music.js';
+
+// [maximum starts, rolling window in seconds]. Simultaneous copies share an
+// attack. Their gain rises at most 26%, even if an entire swarm is struck.
+const LIMITS = {
+  hit: [3, 0.06], pop: [4, 0.08], bigPop: [2, 0.12], sling: [3, 0.1],
+  rapid: [1, 0.13], sniper: [2, 0.10], bee: [2, 0.14], hornet: [2, 0.16],
+  armor: [2, 0.10], crit: [2, 0.12], spike: [1, 0.09], coin: [3, 0.11],
+  pay: [1, 0.072], auto: [1, 0.28], gold: [2, 0.19], seeds: [1, 0.23],
+  rustle: [1, 0.35], heal: [1, 0.8], drip: [1, 0.32], freeze: [1, 0.18],
+  lightning: [2, 0.12], splash: [1, 0.13], roar: [1, 0.75], slam: [1, 0.38],
+  falling: [1, 0.15], alarm: [1, 5.8], shell: [1, 0.20], land: [1, 0.14],
+};
+const DEFAULT_LIMIT = [2, 0.12];
+const MELODIC = new Set([
+  'gold', 'coin', 'pay', 'upgrade', 'sell', 'level', 'pick', 'ready', 'toad',
+  'horn', 'waveClear', 'call', 'alarm', 'bossDefeat', 'chapterClear', 'victory', 'lost', 'chapter', 'combo',
+]);
+const UI = new Set(['click', 'open', 'close', 'error']);
+const SHOTS = {
+  sniper: 'sniper', rapid: 'rapid', chestnut: 'cannon', mortar: 'mortar', spike: 'spike', jet: 'jet',
+  bee: 'bee', hornet: 'hornet', owl: 'owl', ultCone: 'falling',
+};
+const BOSS = {
+  roar: 'roar', charge: 'charge', burrow: 'burrow', surface: 'surface', dig: 'burrow',
+  swoop: 'swoop', summon: 'summon', shell: 'shell', takeoff: 'swoop', slam: 'slam', enrage: 'roar',
+};
+const STATUS = {
+  frozen: 'freeze', stun: 'dizzy', wet: 'drip', revealed: 'lantern', rolling: 'rustle',
+  shellBreak: 'shell', enrage: 'roar', burrow: 'burrow', surface: 'surface', fly: 'owl',
+};
+const REST = new Set(['perk', 'chapterIntro', 'chapterClear', 'victory', 'lost']);
+const EMPTY = [];
+
+function musicMode(state) {
+  if (state.phase === 'victory' || (state.chapter === 5 && state.phase === 'chapterClear')) return 'finale';
+  if (REST.has(state.phase)) return 'calm';
+  if (state.bosses?.length) return 'boss';
+  return state.phase === 'wave' || state.wave?.running?.length ? 'wave' : 'calm';
+}
+
+export function createAudio() {
+  let synth, score, beam, doc;
+  let sound = true;
+  let music = true;
+  let mode = 'calm';
+  let hasState = false;
+  let nextAlarm = -Infinity;
+  let previousSimTime = -Infinity;
+  let heroX = 0;
+  let heroZ = 0;
+  const gates = new Map();
+  const airborne = new Set();
+  const sizes = new Map();
+  const live = () => synth?.ctx.state === 'running' && !doc?.hidden;
+
+  function quiet() {
+    beam.stop(true);
+    synth.clear('sfx');
+    gates.clear();
+    airborne.clear();
+  }
+  function syncClock() {
+    score.run(Boolean(live() && music && hasState));
+  }
+  function power() {
+    const { ctx } = synth;
+    if (ctx.state === 'closed') return;
+    const sleep = doc?.hidden || (!sound && !music);
+    if (sleep) {
+      quiet();
+      score.run(false);
+    }
+    // Issue the latest request even if the previous suspend/resume is pending.
+    // Mobile autoplay policy can reject a resume until the next user gesture.
+    try {
+      const pending = sleep ? ctx.suspend() : ctx.resume();
+      syncClock();
+      return pending?.then(syncClock, () => {});
+    } catch {
+      syncClock();
+    }
+  }
+  function unlock() {
+    if (!synth) {
+      const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
+      if (!AC) return;
+      let ctx;
+      try { ctx = new AC(); } catch { return; }
+      synth = createSynth(ctx);
+      score = createScore(synth);
+      beam = createBeam(synth);
+      synth.sfx.gain.value = sound ? 1 : 0;
+      synth.music.gain.value = music ? 0.62 : 0;
+      score.setMode(mode);
+      doc = globalThis.document;
+      doc?.addEventListener('visibilitychange', power);
+      ctx.addEventListener('statechange', syncClock);
+    }
+    return power();
+  }
+  function setSettings(settings = {}) {
+    const oldSound = sound;
+    const oldMusic = music;
+    if (typeof settings.sound === 'boolean') sound = settings.sound;
+    if (typeof settings.music === 'boolean') music = settings.music;
+    if (!synth || (sound === oldSound && music === oldMusic)) return;
+    const t = synth.ctx.currentTime;
+    synth.sfx.gain.setTargetAtTime(sound ? 1 : 0, t, 0.014);
+    synth.music.gain.setTargetAtTime(music ? 0.62 : 0, t, 0.04);
+    if (!sound && oldSound) quiet();
+    if (!music && oldMusic) score.run(false);
+    power();
+  }
+
+  // Priority 0/1 is for surface details, 2/3 for weapons and pickups, 4/5
+  // for decisions and warnings, and 6+ for boss and result phrases.
+  function play(name, event, priority = 2, arg) {
+    const now = synth.ctx.currentTime;
+    let gate = gates.get(name);
+    if (!gate) {
+      gate = { starts: [], boost: null };
+      gates.set(name, gate);
+    }
+    const [limit, window] = LIMITS[name] || DEFAULT_LIMIT;
+    while (gate.starts.length && gate.starts[0] <= now - window) gate.starts.shift();
+    if (gate.starts.length >= limit || now - (gate.starts.at(-1) ?? -Infinity) < 0.009) {
+      gate.boost?.();
+      return;
+    }
+    gate.starts.push(now);
+    const dx = (event?.x ?? heroX) - heroX;
+    const dz = (event?.z ?? heroZ) - heroZ;
+    const distance = Math.hypot(dx, dz);
+    const volume = 1 - (priority >= 5 ? 0.24 : 0.64) * clamp((distance - 4) / 30, 0, 1);
+    gate.boost = synth.effect(dx, volume, priority, MELODIC.has(name), s => effects[name](s, arg));
+  }
+  function ui(name) {
+    if (UI.has(name) && live() && sound) play(name, null, 5);
+  }
+  function alarm(state) {
+    play('alarm', null, 5);
+    nextAlarm = (state.t ?? 0) + 6.4;
+  }
+  function defeat(e, ending) {
+    if (e.boss) return play(ending ? 'bigBlast' : 'bossDefeat', e, 7);
+    const key = e.elite ? e.enemy + '/elite' : e.enemy;
+    const size = sizes.get(key) ?? (
+      e.elite ? 1.25 : ['beetle', 'toad', 'snail'].includes(e.enemy) ? 0.96 : e.enemy === 'ant' ? 0.3 : 0.55
+    );
+    play(e.elite || size >= 0.85 ? 'bigPop' : 'pop', e, e.elite ? 4 : 2, 620 / (size + 0.43));
+  }
+  function handle(events, state) {
+    if (!live() || !events?.length) return;
+    heroX = state.hero?.x ?? 0;
+    heroZ = state.hero?.z ?? 0;
+    // A chapter-ending hit can close the wave, chapter and story in one drain.
+    // Give the longest cadence the downbeat instead of playing three at once.
+    const ending = events.some(e => e.type === 'victory' || e.type === 'chapterClear' || e.type === 'lost');
+    const victory = ending && events.some(e => e.type === 'victory');
+    for (const e of events) {
+      if (music && (e.type === 'ult' || e.type === 'chapterClear' ||
+          (e.type === 'spawn' && e.boss) ||
+          (e.type === 'bossAbility' && (e.ability === 'roar' || e.ability === 'enrage')))) score.duck();
+      if (!sound) continue;
+      switch (e.type) {
+        case 'reset':
+          quiet();
+          // Drop the old run's music tails; syncClock restarts the score from the restored state.
+          score.run(false);
+          syncClock();
+          nextAlarm = -Infinity;
+          break;
+        case 'reject': play('error', null, 4); break;
+        case 'bossLeak': play('leak', null, 7); play('roar', e, 6); break;
+        case 'chapterStart':
+          airborne.clear();
+          nextAlarm = -Infinity;
+          play('chapter', null, 6);
+          break;
+        case 'phase':
+          // Other transitions have dedicated events and musical layers.
+          if (e.phase === 'build') play('open', null, 3);
+          break;
+        case 'waveStart': play('horn', null, 5); break;
+        case 'waveSpawned': if (state.wave?.canCall) play('auto', null, 2); break;
+        case 'waveClear': if (!ending) play('waveClear', null, 5); break;
+        case 'callEarly': play('call', null, 5); break;
+        case 'spawn': {
+          const key = e.elite ? e.enemy + '/elite' : e.enemy;
+          if (!sizes.has(key)) {
+            const size = state.enemies?.find(enemy => enemy.id === e.id)?.size;
+            if (size > 0) sizes.set(key, size);
+          }
+          play(e.boss ? 'roar' : 'rustle', e, e.boss ? 6 : 0);
+          break;
+        }
+        case 'newEnemy': play('open', null, 3); break;
+        case 'shot': {
+          let name = SHOTS[e.kind];
+          if (e.kind === 'pinecone') {
+            const tower = e.owner !== 'hero' && state.towers?.find(t => t.id === e.owner);
+            name = tower?.branchId === 'rapid' ? 'rapid' : 'sling';
+          }
+          if (name) play(name, e, 2);
+          break;
+        }
+        case 'hit':
+          play(e.blocked ? 'armor' : e.crit ? 'crit' : 'hit', e, e.crit ? 3 : 1, e.big);
+          break;
+        case 'dot': play('drip', e, 0); break;
+        case 'heal': play('heal', e, 0); break;
+        case 'status':
+          if (e.on && STATUS[e.status]) play(STATUS[e.status], e, 1);
+          break;
+        case 'explode': {
+          if (e.kind === 'bossSlam') { play('slam', e, 6); break; }
+          const big = e.kind === 'mortar' || e.r >= 2.5 || e.power >= 0.82;
+          const small = e.kind === 'spike' || (e.r <= 1.25 && e.power < 0.5);
+          play(small ? 'smallBlast' : big ? 'bigBlast' : 'mediumBlast', e, e.kind === 'ult' ? 5 : 3);
+          break;
+        }
+        case 'chain': {
+          const p = e.points?.[0];
+          play(e.kind === 'coil' ? 'coil' : e.kind === 'storm' ? 'storm' : 'lightning',
+            p && { x: p[0], z: p[2] }, 3);
+          break;
+        }
+        case 'pulse': play(e.kind === 'fountain' ? 'splash' : e.kind, e, 2); break;
+        case 'knock': play('rustle', e, 0); break;
+        case 'kill': defeat(e, ending); break;
+        case 'transform': play('transform', e, 3); break;
+        case 'leak': play('leak', null, 5); break;
+        case 'coinSpawn': play('seeds', e, 0); break;
+        case 'coinPick': play(e.golden ? 'gold' : 'coin', e, e.golden ? 4 : 3, e.streak); break;
+        case 'coinAuto': play('auto', null, 1); break;
+        case 'coinSteal': play('steal', null, 3); break;
+        case 'pay': play('pay', null, 3, e.progress); break;
+        case 'build': play('build', null, 5); break;
+        case 'upgrade': play('upgrade', null, 5, e.level); break;
+        case 'sell': play('sell', null, 5); break;
+        case 'targetMode': play('click', null, 3); break;
+        case 'stun': case 'disable': play('dizzy', null, 4); break;
+        case 'wake': play('wake', null, 4); break;
+        case 'bossAbility': if (BOSS[e.ability]) play(BOSS[e.ability], e, 6); break;
+        case 'levelUp': play('level', null, 6); break;
+        case 'perkOffer': play('flip', null, 4); break;
+        case 'perkPick': play('pick', null, 5); break;
+        case 'ultReady': play('ready', null, 5); break;
+        case 'ult': play('ult', e, 6); break;
+        case 'crateDrop': airborne.add(e.id); play('crateDrop', e, 4); break;
+        case 'crateOpen':
+          if (airborne.delete(e.id)) play('land', null, 3);
+          play('crateOpen', null, 5);
+          break;
+        case 'toad': play('toad', null, 5); break;
+        case 'chapterClear': if (!victory) play('chapterClear', null, 8); break;
+        case 'victory': play('victory', null, 9); break;
+        case 'lost': play('lost', null, 8); break;
+        case 'barnLow': if (!ending) alarm(state); break;
+        case 'combo': play('combo', null, 4, e.count); break;
+      }
+    }
+  }
+  function update(state, dt) {
+    if (!state) return;
+    mode = musicMode(state);
+    hasState = true;
+    if (!synth) return;
+    score.setMode(mode);
+    syncClock();
+    if (!live() || !sound) return;
+    if (state.t < previousSimTime) {
+      nextAlarm = -Infinity;
+      airborne.clear();
+    }
+    previousSimTime = state.t;
+    if (REST.has(state.phase)) beam.stop();
+    else beam.update(state.towers || EMPTY);
+    for (const crate of state.crates || EMPTY) {
+      if (!crate.landed) airborne.add(crate.id);
+      else if (airborne.delete(crate.id)) play('land', crate, 3);
+    }
+    const hp = state.barn?.hp;
+    if (hp > 0 && hp < 30 && !REST.has(state.phase)) {
+      if (state.t >= nextAlarm) alarm(state);
+    } else if (hp >= 30) nextAlarm = -Infinity;
+  }
+  return { unlock, handle, update, ui, setSettings };
+}

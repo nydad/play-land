@@ -1,0 +1,179 @@
+const bounds = { minX: -50, maxX: 50, minZ: -48, maxZ: 52 };
+const footprint = { hero: 0.35, tower: 1, padRadius: 0.9, barn: 3.2 };
+const barn = { x: 0, z: 0, r: footprint.barn, doors: { N: [0,-3.6], E: [3.6,0], W: [-3.6,0], S: [0,3.6] } };
+const heroStart = [0, -9];
+const regions = [
+  { chapter: 1, rect: [-18,-46,18,12] },
+  { chapter: 2, rect: [10,-22,50,22] },
+  { chapter: 3, rect: [-50,-26,-10,26] },
+  { chapter: 4, rect: [-22,8,22,52] },
+  { chapter: 5, rect: [-50,-48,50,52] },
+];
+const paths = [
+  { id: 'N', chapter: 1, air: false, points: [[-10,-44],[-10,-33],[9,-33],[9,-23],[-9,-23],[-9,-13],[0,-13],barn.doors.N] },
+  { id: 'E', chapter: 2, air: false, points: [[46,8],[36,8],[36,-8],[26,-8],[26,8],[16,8],[16,0],barn.doors.E] },
+  { id: 'W', chapter: 3, air: false, points: [[-46,-6],[-36,-6],[-36,8],[-14,8],[-14,0],barn.doors.W] },
+  { id: 'A1', chapter: 3, air: true, points: [[-44,-30],[-2.5,-2.5]] },
+  { id: 'S', chapter: 4, air: false, points: [[8,48],[8,40],[-11,40],[-11,30],[11,30],[11,20],[-7,20],[-7,11],[0,11],barn.doors.S] },
+  { id: 'A2', chapter: 5, air: true, points: [[44,-36],[2.5,-2.5]] },
+];
+const water = [{ chapter: 3, rect: [-25,-26,-21,26] }];
+const bridges = [{ chapter: 3, rect: [-26,6.5,-20,9.5] }, { chapter: 3, rect: [-26,-13,-20,-11] }];
+const beds = (chapter, prefix, positions) => positions.map(([x,z,dx = 0,dz = 2.25], i) => ({
+  id: prefix + (i + 1), chapter, x, z, pad: [x + dx, z + dz],
+}));
+const plots = [
+  ...beds(1, 'N', [[-3,-28],[4,-28],[-3,-18],[4,-18],[-5,-7],[5,-8],[-5,-38],[14,-28]]),
+  ...beds(2, 'E', [[31,0],[21,3],[31,-13],[41,0],[10,5],[10,-5]]),
+  ...beds(3, 'W', [[-31,1],[-41,2],[-18,2],[-9,5],[-30,13],[-17,-8]]),
+  ...beds(4, 'S', [[0,35],[-6,25],[6,25],[-16,35],[-2,15],[6,12],[13,44]]),
+  ...beds(5, 'X', [[4,-3.5,2.25,0],[-4,4]]),
+];
+const burrows = paths.map(({ id, points: [[x,z],[nextX,nextZ]] }) => ({
+  pathId: id, x, z, yaw: Math.atan2(nextX - x, nextZ - z),
+}));
+
+function inside(x, z, [left, top, right, bottom], margin = 0) {
+  return x >= left - margin && x <= right + margin && z >= top - margin && z <= bottom + margin;
+}
+const firstChapter = (x, z) => regions.find(region => inside(x, z, region.rect))?.chapter;
+
+// Split the shared forest edges at rectangle corners. Each gate belongs to the
+// later side, including the small notches where three clearings meet.
+function forestGates() {
+  const cuts = axis => [...new Set(regions.flatMap(({ rect }) => [rect[axis], rect[axis + 2]]))].sort((a,b) => a-b);
+  const xs = cuts(0), zs = cuts(1), gates = [];
+  function edge(x, z, dx, dz, length) {
+    const a = firstChapter(x - dz * 0.1, z + dx * 0.1);
+    const b = firstChapter(x + dz * 0.1, z - dx * 0.1);
+    if (!a || !b || a === b) return;
+    const count = Math.ceil(length / 6);
+    for (let i = 0; i < count; i++) {
+      const shift = length * ((i + 0.5) / count - 0.5);
+      gates.push({ chapter: Math.max(a,b), x: x + dx * shift, z: z + dz * shift,
+        len: length / count, yaw: dx ? 0 : Math.PI / 2 });
+    }
+  }
+  for (const x of xs) for (let j = 1; j < zs.length; j++)
+    edge(x, (zs[j-1]+zs[j])/2, 0, 1, zs[j]-zs[j-1]);
+  for (const z of zs) for (let i = 1; i < xs.length; i++)
+    edge((xs[i-1]+xs[i])/2, z, 1, 0, xs[i]-xs[i-1]);
+  return gates;
+}
+
+// The grove layout is identical for every run. Quantize the final positions so
+// the exported data, the renderer and the offline clearance check agree.
+let seed = 0xacc047;
+function random() {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+const pick = items => items[Math.floor(random() * items.length)];
+const snap = n => Math.round(n * 100) / 100;
+const segments = paths.flatMap(({ points }) => points.slice(1).map(([bx,bz], i) => {
+  const [x,z] = points[i], dx = bx-x, dz = bz-z;
+  return { x, z, dx, dz, lengthSq: dx*dx + dz*dz };
+}));
+function nearLane(x, z, radius) {
+  return segments.some(seg => {
+    const t = Math.max(0, Math.min(1, ((x-seg.x)*seg.dx + (z-seg.z)*seg.dz) / seg.lengthSq));
+    return (x-seg.x-t*seg.dx)**2 + (z-seg.z-t*seg.dz)**2 < radius*radius;
+  });
+}
+const nearPlots = (x, z, base, pad) => plots.some(p =>
+  Math.hypot(x-p.x, z-p.z) < base || Math.hypot(x-p.pad[0], z-p.pad[1]) < pad);
+const nearStream = (x, z, margin) => [...water, ...bridges].some(r => inside(x, z, r.rect, margin));
+
+const crateSpots = [];
+// All drops are within an 18 m run from the barn. Later chapters introduce
+// different approach directions even where the chapter rectangles overlap.
+for (const { chapter, rect } of regions) {
+  for (let i = 0, accepted = 0; i < 5000 && accepted < 8; i++) {
+    const x = Math.round(random()*68-34)/2, z = Math.round(random()*68-34)/2;
+    const d = Math.hypot(x,z);
+    if (!inside(x,z,rect,-0.4) || d < 4.2 || d > 18 || nearPlots(x,z,1.8,1.8) || nearStream(x,z,0.4)) continue;
+    if (crateSpots.some(p => Math.hypot(x-p.x,z-p.z) < 2.1)) continue;
+    crateSpots.push({ x, z, chapter });
+    accepted++;
+  }
+}
+
+const decor = [];
+function place(kind, x, z, s, yaw, chapter, until) {
+  x = snap(x); z = snap(z);
+  const wood = kind.startsWith('maple') || ['pine','hut','windmill','bigMushroom','bunting'].includes(kind);
+  const space = wood ? 1.6*s : 0.7*s;
+  if (!inside(x,z,regions[4].rect,-space) || Math.hypot(x,z) < barn.r + Math.max(1.2,space)
+    || nearLane(x,z,1.1 + Math.max(1.22,space)) || nearStream(x,z,space)
+    || nearPlots(x,z,footprint.tower + Math.max(1.22,space), footprint.padRadius + Math.max(1.22,space))
+    || crateSpots.some(p => Math.hypot(x-p.x,z-p.z) < space + 0.6)
+    || Math.hypot(x-heroStart[0], z-heroStart[1]) < space + 0.8) return false;
+  if (decor.some(p => (!p.until || chapter < p.until) && (!until || p.chapter < until)
+    && (p.x-x)**2 + (p.z-z)**2 < (space + 0.5*p.s)**2)) return false;
+  const item = { kind, x, z, yaw: snap(yaw), s: snap(s), chapter };
+  if (until) item.until = until;
+  decor.push(item);
+  return true;
+}
+
+// Place landmarks before undergrowth. Search locally around each chosen
+// clearing to leave room for paths, late-game pads and basket landings.
+function landmark(kind, x, z, chapter, yaw, s = 1) {
+  for (let i = 0; i < 480; i++) {
+    const angle = i*2.39996, r = Math.sqrt(i)*0.32;
+    const px = x+r*Math.cos(angle), pz = z+r*Math.sin(angle);
+    if (firstChapter(px,pz) <= chapter && place(kind,px,pz,s,yaw,chapter)) return;
+  }
+}
+landmark('windmill', 11,-10,1,-0.35);
+landmark('hut', -12,-6,1,0.5);
+landmark('hut', 13,-13,1,-0.7);
+landmark('hut', -13,4,1,1.1);
+for (const [x,z,yaw] of [[9,9,-0.3],[-9,-9,0.4],[7,-13,0.2],[-13,12,-0.5]]) {
+  landmark('bunting',x,z,5,yaw,0.85);
+  landmark('lantern',x+2.3,z+1.1,5,yaw);
+}
+
+const trees = ['mapleOrange','mapleRed','mapleYellow','pine'];
+const brush = ['leafPile','flowers','bush','rock','stump','log','fence'];
+function scatter(chapter, count, palette, zone) {
+  const rect = regions[chapter-1].rect;
+  const [left,top,right,bottom] = rect;
+  for (let i = 0, n = 0; i < count*160 && n < count; i++) {
+    let x = left+random()*(right-left), z = top+random()*(bottom-top);
+    if (zone === 'edge') {
+      const inset = 1.3+random()*2.7;
+      switch (Math.floor(random()*4)) {
+        case 0: x = left+inset; break;
+        case 1: x = right-inset; break;
+        case 2: z = top+inset; break;
+        default: z = bottom-inset;
+      }
+    }
+    if (firstChapter(x,z) !== chapter) continue;
+    const closed = zone === 'closed';
+    if (place(pick(palette),x,z,0.74+random()*0.52,random()*Math.PI*2,closed ? 1 : chapter,closed ? chapter : undefined)) n++;
+  }
+}
+for (const { chapter } of regions) {
+  scatter(chapter, [34,34,40,36,62][chapter-1], trees, 'edge');
+  if (chapter === 4) {
+    // Small fairy rings give each grove a silhouette of its own on the south run.
+    scatter(4, 10, ['bigMushroom'], 'clearing');
+    for (const cap of decor.filter(d => d.kind === 'bigMushroom')) {
+      for (let j = 0; j < 5; j++) {
+        const a = cap.yaw + j*Math.PI*2/5;
+        const x = cap.x + 2.2*Math.cos(a), z = cap.z + 2.2*Math.sin(a);
+        if (firstChapter(x,z) === 4) place('mushroom',x,z,0.85,a,4);
+      }
+    }
+  }
+  scatter(chapter, [31,27,30,65,32][chapter-1],
+    chapter === 4 ? ['mushroom','bigMushroom','mushroom','bigMushroom',...brush.slice(0,4)] : brush, 'clearing');
+  if (chapter > 1) scatter(chapter, [0,60,70,64,100][chapter-1], trees, 'closed');
+}
+
+export const MAP = {
+  bounds, footprint, barn, heroStart, regions, paths, plots, water, bridges,
+  barricades: forestGates(), burrows, decor, crateSpots,
+};

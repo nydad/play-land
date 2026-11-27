@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { mkdir, readFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
+import { preview } from 'vite';
+import { withBrowser } from '../scripts/browser.mjs';
+
+const health = JSON.parse(await readFile('E:/workspace/resmon/logs/status.json', 'utf8'));
+if (health.state !== 'OK') throw new Error('Smoke deferred: resmon state ' + health.state);
+await mkdir('tests/out', { recursive: true });
+const server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false }, logLevel: 'error' });
+const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
+async function exercise(page) {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.stack || error.message));
+  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+  const clean = () => assert.deepEqual(errors, [], 'Browser errors: ' + errors.join('\n'));
+  const shot = name => page.screenshot({ path: 'tests/out/' + name + '.png', timeout: 30000 });
+  async function sample() {
+    return page.evaluate(() => {
+      const s = window.acornDock.state();
+      return { t: s.t, chapter: s.chapter, wave: s.wave.latest, kills: s.stats.kills, towers: s.towers.length, phase: s.phase };
+    });
+  }
+
+  await page.goto(origin + '/?bot=good&nosave&speed=6&seed=7');
+  clean();
+  await page.waitForFunction(() => window.acornDock?.state()?.wave.latest > 0);
+  const start = performance.now(), first = await sample();
+  assert.equal(first.chapter, 1);
+  let last;
+  for (const seconds of [10, 60, 120]) {
+    await delay(Math.max(0, start + seconds * 1000 - performance.now()));
+    await shot('bot-' + seconds + 's');
+    last = await sample();
+    console.log(seconds + 's', last);
+    clean();
+  }
+  assert.ok(last.wave > first.wave && last.kills > 0 && last.towers > 0, 'Bot did not progress: ' + JSON.stringify(last));
+  assert.equal(await page.evaluate(() => localStorage.getItem('acorn-guard-save-v1')), null);
+
+  await page.goto(origin);
+  await page.getByRole('button', { name: '새로 시작' }).waitFor();
+  await page.locator('.ag-logo-img').waitFor({ state: 'visible' });
+  await shot('title-portrait');
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await shot('title-landscape');
+
+  await page.getByRole('button', { name: '새로 시작' }).click();
+  await page.getByRole('button', { name: /^보통/ }).click();
+  await page.waitForFunction(() => localStorage.getItem('acorn-guard-save-v1'));
+  await page.reload();
+  await page.getByRole('button', { name: /^이어 하기/ }).click();
+  const resumed = await sample();
+  assert.equal(resumed.chapter, 1);
+  assert.ok(await page.evaluate(() => window.acornDock.state().gen > 0), 'Continue must restore the checkpoint');
+
+  await page.evaluate(() => {
+    window.acornDock.jump(5);
+    window.acornDock.bot(true, 'good');
+  });
+  await delay(60000);
+  assert.equal((await sample()).chapter, 5);
+  await shot('chapter-5-landscape');
+  clean();
+}
+
+let started = false;
+async function run(flags) {
+  await withBrowser({ args: flags }, async browser => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const renderer = await page.evaluate(() => {
+      const gl = document.createElement('canvas').getContext('webgl2');
+      if (!gl) throw new Error('WebGL 2 unavailable');
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const id = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return id;
+    });
+    console.log('Renderer:', renderer);
+    started = true;
+    await exercise(page);
+    await page.close();
+  });
+}
+try {
+  try { await run(['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']); }
+  catch (error) {
+    if (started) throw error;
+    console.warn('GPU initialization failed:', error.message);
+    await run(['--use-angle=swiftshader', '--enable-unsafe-swiftshader']);
+  }
+  console.log('Smoke passed.');
+} finally {
+  server.httpServer.closeAllConnections();
+  await server.close();
+}

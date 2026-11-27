@@ -1,0 +1,89 @@
+# 도토리 수비대: 코드 구조
+
+브라우저 하나로 도는 정적 게임이다. 서버가 없다. three.js로 그리고, Vite로 HTML 한 장에 묶는다(`vite.config.js`: `base: './'`, 한 파일 빌드). 모듈 사이의 약속(상태, 사건, 명령, API, 확정 규칙)은 [CONTRACT.md](CONTRACT.md)가 기준이다.
+
+## 큰 그림
+
+```
+          ┌──────────── src/data (순수 자료) ───────────┐
+          │ towers enemies constants map waves chapters │
+          │ perks text tuning                           │
+          └──────────────────────┬──────────────────────┘
+                                 │
+ 입력 ─► src/ui ──명령──► src/sim (결정적 시뮬레이션, 노드에서도 돈다) ──사건──┬─► src/view (three.js, 타격감)
+          ▲                         │  state (읽기 전용)                     ├─► src/ui (HUD·판·카드·미니맵)
+          └───────── state ─────────┘                                         └─► src/audio (Web Audio 합성)
+                                 src/main.js + src/game (루프, 저장, 연습 판, 검사 손잡이)
+```
+
+- **시뮬레이션과 그림을 나눴다.** `src/sim`은 three·DOM·`Math.random`·시계를 쓰지 않는다. 그래서 같은 코드가 브라우저에서도, 노드의 밸런스 도구와 검사에서도 돈다.
+- 한 프레임: `sim.setMove(ui.move)` → `sim.step(dt × view.timeScale())` → `sim.drainEvents()`를 view·ui·audio에 나눠 줌 → 각자 `update(state)` → 그리기. 멈춤(창 숨김·메뉴)은 루프가 `step`을 부르지 않는 것으로 한다.
+- 시뮬레이션은 1/60초 고정 틱으로 돈다. 한 번에 넘기는 시간과 틱 수에 상관없이 같은 입력이면 같은 결과다(`step(0.25)` = 1/60초씩 15번).
+
+## src 구조
+
+### 시뮬레이션 `src/sim`
+
+| 파일 | 하는 일 |
+| --- | --- |
+| `index.js` | `createSim`(새 판·끝없는 숲·저장본에서), `step`, `cmd`, `drainEvents`, `save`, `towerInfo`, `buildOptions`, `recommendPlotId`, `todo`. 틱 차례(CONTRACT §13.1)를 돈다 |
+| `world.js` | 상태 만들기, 씨앗 난수, 지도 런타임(열린 땅·길·터), 걷기 판정 |
+| `waves.js` | 웨이브 시작·생성 일정·겹치기·지금 부르기·웨이브 끝 보너스·장 흐름·끝없는 숲 웨이브 만들기 |
+| `enemies.js` | 길 따라 걷기, 상태(느림·얼림·기절·젖음·독), 특성(껍질·굴리기·회복·도둑·변신), 보스 기술과 문턱, 새는 적 |
+| `towers.js` | 초소별 겨냥과 공격(탄·물결·번개·빛·부엉이·벌), 등불 버프, 응원, 기절·들썩 |
+| `combat.js` | 피해 계산 차례(CONTRACT §13.9), 탄 이동과 맞음, 폭발·번개 튐, 쓰러짐·도토리·경험치·연쇄 |
+| `economy.js` | 패드 머무름·장전·서서 내기, 짓기·갈래·팔기, 도토리(튀기·자석·도둑·만료), 나무 수확, 보급 바구니 |
+| `perks.js` | 카드 효과 해석(CONTRACT §3.6), 레벨업 줄, 카드 뽑기·다시 뽑기 |
+| `checkpoint.js` | 웨이브·장 저장본 찍기, 저장 묶음 검사(`badSave`), 되돌리기 |
+| `todo.js` | 할 일 줄 글 |
+| `bot.js` `bot-nav.js` | 자동 플레이 봇(잘함·보통·느긋)과 0.5m 격자 길찾기. 밸런스 도구·검사·`?bot`이 쓴다 |
+
+### 자료 `src/data`
+
+`towers.js`(초소 8종 × 단계·갈래, 값표), `enemies.js`(적·보스), `constants.js`(조정값 한곳), `map.js`(지도·길·터·장식, 고정 씨앗으로 장식을 흩뿌림), `waves.js`(50웨이브), `chapters.js`, `perks.js`(카드 31장 + 대체 카드), `text.js`(이야기·적 소개·팁·하는 법), `tuning.js`(밸런스 도구가 고쳐 쓰는 배율).
+
+### 그림 `src/view`
+
+| 파일 | 하는 일 |
+| --- | --- |
+| `index.js` | `createView`: 사건을 받아 연출을 띄우고 상태에 맞춰 모델을 움직인다. `worldToScreen`, `setOverview`, `setRecommend`, `timeScale` |
+| `renderer.js` `lighting.js` `postfx.js` | 렌더러, 가을 오후 빛, 후처리(잉크 외곽선·n8ao·블룸·톤매핑·SMAA)와 자동 화질 조절 |
+| `camera.js` | 수비대장 따라가기, 숲 전체 보기, 장 열림 투어, 보스 비추기, 흔들림 |
+| `terrain.js` `village.js` | 땅(풀·흙길·개울 그림), 장식·울타리·다리·곳간·터·패드·장전/납부 고리, 장 열림 연출 |
+| `enemies.js` `instances.js` `rig-parts.js` `art.js` `portable.js` | 적 인스턴싱(번쩍임·납작·상태 색), 보스·초소·수비대장 리그 연결, 기기 호환 |
+| `items.js` `effects.js` `numbers.js` `feel.js` | 탄·도토리·보급, 폭발·번개·빛줄기·쓰러짐·첫눈·축제, 피해 숫자(2D 캔버스), 타격감 상수 한곳 |
+
+### 화면 `src/ui`
+
+`index.js`(HUD, 사건 반응, 보스 줄, 연속 처치, 할 일 줄, 다음 웨이브 칩), `input.js`(떠다니는 조이스틱·키보드, 창이 뜨거나 멈추면 입력을 비움), `tray.js`(짓기 판·초소 판·갈래 카드·팔기 길게 누르기), `world.js`(패드 값표·추천 띠·! 말풍선·화면 밖 핀·미니맵), `screens.js`(시작 화면·난이도·멈춤 메뉴·하는 법·도감·설정·카드 고르기·장 끝·짐·마지막 카드), `share.js`(기록 링크·기록·설정·닉네임 저장), `icons.js`(초소·적 SVG 아이콘), `src/style.css`.
+
+### 모델 `src/art`
+
+모든 모델을 코드로 깎는다. `palette.js`(색 한곳), `geo.js`·`rig.js`(정점 색·합치기·리그 캐시, 같은 모델은 지오메트리·재질 공유), `hero.js`, `enemies.js`, `bosses.js`, `towers.js`·`tower-details.js`, `village.js`(곳간·패드·터), `props.js`(나무·버섯·오두막·다리…), `items.js`(탄·도토리·보급 바구니), `details.js`. `art.html` + `src/artgallery.js`는 개발용 모델 갤러리다.
+
+### 소리 `src/audio`
+
+`synth.js`(목소리 제한이 있는 합성기), `effects.js`(효과음 조리법), `music.js`(앞을 내다보는 박자 예약, 평소·웨이브·보스·축제 층), `index.js`(사건 → 소리, 같은 종류 묶기, 빛줄기 지속음, 큰 사건 때 음악 줄이기).
+
+### 묶음 `src/main.js` `src/game`
+
+`main.js`(부팅, 주소 옵션, 메뉴 흐름, 루프, 멈춤, 충돌 화면, 검사 손잡이 `window.acornDock`), `game/save.js`(저장 묶음 읽고 쓰기, `-prev`·`-bad`, 다른 탭 감지, 저장 실패 알림), `game/practice.js`(연습 판: 원하는 장의 시작 상태 만들기).
+
+## 결정성
+
+- 시뮬레이션 난수는 상태 안의 씨앗 난수 하나다. 저장본에 그 상태가 들어간다.
+- 배열은 순서를 지켜 줄이고(맨 끝과 바꿔 지우지 않음), 겨냥이 같으면 먼저 나온 적을 고른다.
+- 그림·소리는 결정성과 상관없다(자유롭게 `Math.random`을 쓴다). 히트스톱·슬로모션은 루프가 `step`에 넘기는 시간만 줄인다.
+
+## 저장
+
+- 열쇠 `acorn-guard-save-v1`: `{ v, rules, run, checkpoints: { wave, chapter } }`. 웨이브 저장본은 그 웨이브가 시작되기 직전 틱에 시뮬레이션이 스스로 찍고(`checkpoint` 사건), 루프가 그때 쓴다. 숲의 적·탄·바닥 도토리는 저장하지 않는다.
+- 쓰기 전에 앞 값을 `-prev`에 둔다. 깨졌거나 규칙 번호(`RULES_VERSION`)가 다르면 `-bad`로 옮기고 새로 시작한다. 저장이 안 되는 브라우저에서도 판은 계속된다.
+- 연습 판·봇·`?nosave`는 저장하지 않는다. `run`(시작 난이도, 도움 받음, 연습 판)은 다시 하기로 되돌려도 지워지지 않는다.
+- 그 밖의 열쇠: `acorn-guard-records-v1`(이 기기 기록·끝없는 숲 열림), `acorn-guard-settings-v1`, `acorn-guard-nick-v1`.
+
+## 성능
+
+- 같은 모양은 인스턴스 한 묶음으로 그린다(적 종류마다, 탄 종류마다, 도토리, 가루). 초소 리그는 메시 3개 이하, 보스 5개 이하. 정적 장식은 합친다. 매 프레임 새 객체를 만들지 않는다.
+- 시뮬레이션은 4m 격자로 겨냥·폭발·번개·자석·도둑을 찾는다. 적 300마리 + 초소 29개에서 한 틱 평균 0.2ms(노드).
+- 자동 화질 조절: AO 반해상도 → AO 끔 → 블룸 끔 → 렌더 배율 낮춤 순으로 내리고, 넉넉해지면 천천히 올린다.

@@ -1,0 +1,207 @@
+import { clamp, hz } from './synth.js';
+
+function tune(s, notes, step, { at = 0, gain = 0.10, dur = 0.26, wave = 'triangle' } = {}) {
+  notes.forEach((m, i) => {
+    if (m != null) s.tone(hz(m), dur, gain, { at: at + i * step, wave, lp: 2100 });
+  });
+}
+
+function bell(s, f, at = 0, gain = 0.105, dur = 0.3) {
+  s.tone(f, dur, gain, { at });
+  s.tone(f * 2.71, dur * 0.32, gain * 0.2, { at, priority: -1 });
+}
+
+function knock(s, at = 0, gain = 0.12) {
+  s.tone(375, 0.08, gain, { wave: 'triangle', to: 160, at });
+  s.noise(980, 0.032, gain * 0.8, { at, q: 1.8 });
+}
+
+function boom(s, weight, at = 0) {
+  const dur = 0.15 + weight * 0.22;
+  s.tone(174 - 33 * weight, dur, 0.13 + weight * 0.10, { to: 66 - 25 * weight, at });
+  s.noise(2000 - 450 * weight, dur * 0.85, 0.21 + weight * 0.15,
+    { to: 220, filter: 'lowpass', at });
+  s.noise(680, dur * 1.2, 0.14 * weight, { to: 320, at: at + 0.026, priority: -1 });
+}
+
+function buzz(s, f, dur) {
+  s.tone(f, dur, 0.09, { wave: 'sawtooth', to: f * 0.8, lp: f * 4.6,
+    attack: 0.024, hold: 0.35, wobble: [34, 65] });
+}
+
+function zap(s, power) {
+  s.noise(2900, 0.08 * power, 0.17, { to: 800, q: 1.25 });
+  s.tone(980 / power, 0.085 * power, 0.076,
+    { wave: 'square', to: 165 / power, lp: 2400, wobble: [58, 105] });
+}
+
+function pop(s, f, gain = 0.12) {
+  s.tone(f, 0.115, gain, { to: f * 0.37 });
+  s.tone(f * 1.45, 0.035, gain * 0.44, { to: f * 1.85, wave: 'triangle' });
+}
+
+function wing(s, f = 1250) {
+  s.noise(f, 0.13, 0.12, { to: 340, attack: 0.025 });
+  s.noise(f * 1.5, 0.12, 0.09, { at: 0.085, to: 680 });
+}
+
+function brass(s, midi, at, dur, gain) {
+  const f = hz(midi);
+  s.tone(f * 0.96, dur, gain, { at, wave: 'sawtooth', to: f, lp: f * 4,
+    attack: 0.032, hold: 0.48, wobble: [5.6, 9] });
+}
+
+function salute(s, melody, step) {
+  melody.forEach((n, i) => {
+    if (n == null) return;
+    brass(s, n, i * step, i === melody.length - 1 ? 0.48 : step * 0.92, 0.092);
+  });
+  const end = (melody.length - 1) * step;
+  bell(s, hz(melody.at(-1) + 12), end + 0.015, 0.07, 0.65);
+  s.tone(hz(50), 0.55, 0.085, { at: end, wave: 'triangle' });
+}
+
+const PENTA = [0, 2, 4, 7, 9];
+export const effects = {
+  sling(s) {
+    s.tone(480, 0.083, 0.15, { wave: 'triangle', to: 128, wobble: [41, 90] });
+    s.noise(1100, 0.066, 0.115, { to: 2850, at: 0.012 });
+  },
+  sniper(s) {
+    knock(s, 0, 0.17);
+    s.noise(3200, 0.076, 0.25, { to: 780, at: 0.015 });
+    s.tone(230, 0.12, 0.082, { to: 89, wave: 'square', lp: 940 });
+  },
+  rapid(s) {
+    for (const at of [0, 0.037, 0.078]) {
+      s.tone(410 + at * 850, 0.044, 0.105, { to: 175, wave: 'triangle', at });
+    }
+    s.noise(1750, 0.055, 0.10, { to: 3300 });
+  },
+  cannon(s) {
+    s.tone(182, 0.23, 0.24, { to: 55 });
+    s.noise(1250, 0.11, 0.27, { to: 260, filter: 'lowpass' });
+  },
+  mortar(s) {
+    s.tone(280, 0.14, 0.21, { to: 78, wave: 'triangle' });
+    s.noise(620, 0.11, 0.18, { to: 300 });
+    s.tone(610, 0.30, 0.077, { to: 1160, at: 0.055, attack: 0.038 });
+  },
+  spike(s) {
+    [1090, 1440, 850].forEach((f, i) => s.tone(f, 0.065, 0.06,
+      { wave: 'triangle', to: f * 0.87, at: i * 0.028 }));
+  },
+  smallBlast: s => boom(s, 0.25),
+  mediumBlast: s => boom(s, 0.67),
+  bigBlast: s => boom(s, 1.15),
+  splash(s) {
+    s.noise(2500, 0.24, 0.28, { to: 450, filter: 'lowpass', attack: 0.021 });
+    s.tone(550, 0.105, 0.076, { to: 880, at: 0.055 });
+  },
+  freeze(s) {
+    s.noise(2700, 0.16, 0.13, { to: 1100 });
+    [1460, 2010, 1220].forEach((f, i) => bell(s, f, i * 0.037, 0.048, 0.10));
+  },
+  jet(s) {
+    s.noise(560, 0.24, 0.27, { to: 2950, hold: 0.24 });
+    s.tone(345, 0.12, 0.081, { to: 720, wave: 'triangle' });
+  },
+  bee: s => buzz(s, 260, 0.135),
+  hornet: s => buzz(s, 152, 0.23),
+  owl(s) { wing(s); s.tone(660, 0.13, 0.055, { to: 530, at: 0.035 }); },
+  lightning: s => zap(s, 1),
+  storm(s) { zap(s, 1.18); s.noise(1860, 0.1, 0.14, { at: 0.09, to: 460 }); },
+  coil(s) { zap(s, 1.8); s.tone(178, 0.22, 0.15, { to: 61, at: 0.06 }); },
+  lantern: s => bell(s, 995, 0, 0.077, 0.4),
+  hit(s, weight) {
+    s.tone(weight ? 210 : 285, 0.051, weight ? 0.079 : 0.045, { to: 115, wave: 'triangle' });
+    s.noise(800, 0.027, 0.041, { to: 420 });
+  },
+  armor: s => bell(s, 1180, 0, 0.065, 0.105),
+  crit(s) { bell(s, 1320, 0, 0.10, 0.17); s.tone(690, 0.06, 0.076, { to: 995 }); },
+  pop: (s, pitch) => pop(s, pitch),
+  bigPop(s, pitch) { pop(s, pitch, 0.18); tune(s, [78, 81], 0.063, { at: 0.073, gain: 0.055 }); },
+  coin(s, streak) {
+    const i = clamp(Math.floor(streak || 1) - 1, 0, 10);
+    bell(s, hz(74 + PENTA[i % 5] + 12 * Math.floor(i / 5)), 0, 0.085, 0.20);
+  },
+  gold(s, streak) {
+    effects.coin(s, streak);
+    tune(s, [86, 90, 93], 0.052, { at: 0.055, gain: 0.047, wave: 'sine' });
+  },
+  auto: s => bell(s, hz(74), 0, 0.043, 0.24),
+  pay(s, progress) {
+    const f = 520 * 2 ** (1.4 * clamp(progress || 0, 0, 1));
+    s.tone(f, 0.077, 0.072, { wave: 'triangle' });
+    s.tone(f * 1.49, 0.045, 0.036, { at: 0.033 });
+  },
+  build(s) { knock(s); s.tone(270, 0.21, 0.15, { to: 790, at: 0.065, wave: 'triangle' }); },
+  upgrade(s, level) {
+    const notes = level >= 5 ? [62, 66, 69, 74, 78, 81] : level === 4 ? [62, 66, 69, 74, 78] : [66, 69, 74];
+    tune(s, notes, 0.072);
+    if (level >= 4) { knock(s); bell(s, hz(notes.at(-1)), notes.length * 0.072, 0.085, 0.52); }
+  },
+  sell: s => tune(s, [86, 81, 74], 0.065, { gain: 0.085 }),
+  level: s => salute(s, [66, 69, 74, null, 78], 0.108),
+  flip(s) {
+    for (const at of [0, 0.069, 0.14]) s.noise(1600, 0.082, 0.11, { at, to: 3200, attack: 0.016 });
+  },
+  pick(s) { knock(s, 0, 0.067); tune(s, [74, 81], 0.095, { at: 0.02 }); },
+  ready: s => tune(s, [69, 76, 81], 0.082, { gain: 0.082 }),
+  ult(s) {
+    s.noise(280, 0.44, 0.31, { to: 3300, attack: 0.18 });
+    s.tone(150, 0.34, 0.10, { to: 1050, wave: 'triangle', attack: 0.04 });
+    // The subsequent barrage follows the sim's individual ult impact events.
+  },
+  falling: s => s.tone(950, 0.16, 0.050, { to: 410, attack: 0.022 }),
+  crateDrop: s => s.tone(1240, 0.63, 0.09, { to: 480, wobble: [7, 55], attack: 0.054 }),
+  land(s) { knock(s, 0, 0.15); s.tone(145, 0.14, 0.12, { to: 72 }); },
+  crateOpen(s) { pop(s, 800); tune(s, [74, 78, 81], 0.073, { at: 0.09 }); },
+  toad(s) { pop(s, 360); tune(s, [81, 86, 90, 88, 93], 0.082, { at: 0.05, gain: 0.083, wave: 'sine' }); },
+  horn(s) { brass(s, 62, 0, 0.17, 0.12); brass(s, 69, 0.19, 0.34, 0.13); },
+  waveClear: s => tune(s, [69, 73, 74, null, 78], 0.094),
+  call(s) { bell(s, 880); bell(s, 1320, 0.075); },
+  leak(s) {
+    [0, 0.034, 0.075].forEach(at => s.noise(1900, 0.052, 0.21, { to: 560, at }));
+    s.tone(370, 0.24, 0.13, { to: 205, wave: 'triangle', at: 0.11 });
+  },
+  alarm(s) { bell(s, 554, 0, 0.083, 0.36); bell(s, 494, 0.24, 0.066, 0.43); },
+  dizzy: s => s.tone(450, 0.29, 0.115, { to: 268, wave: 'triangle', wobble: [9, 170] }),
+  wake: s => pop(s, 920),
+  roar(s) {
+    s.noise(880, 0.69, 0.33, { to: 260, filter: 'lowpass', attack: 0.065, hold: 0.31 });
+    s.tone(154, 0.67, 0.17, { to: 62, wave: 'sawtooth', lp: 620, wobble: [19, 84], attack: 0.05, hold: 0.36 });
+  },
+  charge(s) { [0, 0.145, 0.245].forEach(at => boom(s, 0.33, at)); },
+  burrow(s) {
+    s.noise(510, 0.52, 0.31, { to: 145, filter: 'lowpass', hold: 0.3 });
+    s.tone(101, 0.42, 0.12, { to: 70, wave: 'triangle', wobble: [23, 95] });
+  },
+  surface(s) { s.noise(250, 0.22, 0.33, { to: 1700 }); knock(s, 0.11); },
+  swoop(s) { wing(s, 2200); s.tone(920, 0.27, 0.088, { to: 250, attack: 0.032 }); },
+  shell(s) {
+    s.noise(3100, 0.11, 0.23, { to: 630 });
+    [840, 520, 370].forEach((f, i) => s.tone(f, 0.089, 0.095, { at: i * 0.04, to: f * 0.48, wave: 'triangle' }));
+  },
+  summon: s => tune(s, [59, 66, 71], 0.085, { gain: 0.096 }),
+  slam(s) { boom(s, 1.3); knock(s, 0.14); },
+  bossDefeat(s) { boom(s, 1.05); salute(s, [62, 66, 69, null, 74, 78], 0.12); },
+  chapterClear: s => salute(s, [69, 74, 78, 76, null, 74], 0.14),
+  victory(s) {
+    salute(s, [62, 66, 69, 74, null, 78, 76, 74, 81, null, 86], 0.15);
+    [54, 57, 62].forEach((n, i) => brass(s, n, 0.75 + 0.3 * i, 0.29, 0.065));
+  },
+  lost: s => tune(s, [74, 71, 69, null, 66, 62], 0.225, { gain: 0.09, wave: 'sine', dur: 0.46 }),
+  chapter: s => tune(s, [62, 69, 78], 0.15, { gain: 0.096, dur: 0.4 }),
+  combo: (s, count) => tune(s, count >= 50 ? [74, 78, 81, 86] : [74, 78], 0.065, { gain: 0.075 }),
+  click: s => s.tone(650, 0.065, 0.095, { to: 445, wave: 'triangle' }),
+  open: s => tune(s, [69, 74], 0.059, { gain: 0.079, dur: 0.13 }),
+  close: s => tune(s, [74, 69], 0.054, { gain: 0.068, dur: 0.12 }),
+  error: s => tune(s, [62, 60], 0.11, { dur: 0.115, gain: 0.085 }),
+  rustle: s => s.noise(1150, 0.09, 0.055, { to: 460, attack: 0.019 }),
+  drip: s => s.tone(420, 0.07, 0.033, { to: 640 }),
+  heal: s => s.tone(622, 0.13, 0.03, { to: 830, attack: 0.022 }),
+  transform(s) { wing(s); tune(s, [74, 78], 0.078, { gain: 0.064 }); },
+  steal: s => tune(s, [78, 72], 0.05, { dur: 0.11, gain: 0.064 }),
+  seeds: s => { knock(s, 0, 0.04); knock(s, 0.047, 0.029); },
+};

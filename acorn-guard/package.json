@@ -1,0 +1,24 @@
+{
+  "name": "acorn-guard",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "도토리 수비대(Acorn Guard) — 가을 숲 다람쥐 마을의 도토리 곳간을 지키는 타워 디펜스",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node tests/run.mjs",
+    "balance": "node tools/balance.mjs"
+  },
+  "dependencies": {
+    "n8ao": "2.0.1",
+    "postprocessing": "6.39.5",
+    "three": "0.186.1"
+  },
+  "devDependencies": {
+    "playwright": "1.64.1",
+    "vite": "6.4.5",
+    "vite-plugin-singlefile": "2.1.0"
+  }
+}

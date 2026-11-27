@@ -1,0 +1,168 @@
+import * as THREE from 'three';
+import { FEEL } from './feel.js';
+
+export function routesOf(map) {
+  const routes = new Map();
+  for (const path of map.paths) {
+    const lengths = [0],
+      points = path.points;
+    for (let i = 1; i < points.length; i++)
+      lengths.push(lengths[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+    routes.set(path.id, { ...path, lengths, length: lengths[lengths.length - 1] });
+  }
+  return routes;
+}
+// Out contains x,z and the tangent yaw. Distances follow the sim's polyline exactly.
+export function sampleRoute(path, d, out) {
+  let i = 1;
+  while (i < path.lengths.length - 1 && d > path.lengths[i]) i++;
+  const a = path.points[i - 1],
+    b = path.points[i],
+    dx = b[0] - a[0],
+    dz = b[1] - a[1];
+  const u = THREE.MathUtils.clamp((d - path.lengths[i - 1]) / (path.lengths[i] - path.lengths[i - 1] || 1), 0, 1);
+  out.x = a[0] + dx * u;
+  out.z = a[1] + dz * u;
+  out.yaw = Math.atan2(dx, dz);
+  return out;
+}
+export class CameraFollow {
+  constructor(map, routes) {
+    this.map = map;
+    this.routes = routes;
+    this.camera = new THREE.PerspectiveCamera(34, 1, 0.25, 600);
+    this.point = new THREE.Vector3();
+    this.projected = new THREE.Vector3();
+    this.screenPoint = {};
+    this.sample = {};
+    this.overview = false;
+    this.pitch = THREE.MathUtils.degToRad(49);
+    this.zoom = 1;
+    this.resize(1, 1);
+    this.reset();
+  }
+  resize(w, h) {
+    this.w = w;
+    this.h = h;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.halfFov = Math.tan((this.camera.fov * Math.PI) / 360);
+  }
+  reset() {
+    this.snap = true;
+    this.lastX = this.lastZ = null;
+    this.leadX = this.leadZ = 0;
+    this.bossTime = 0;
+    this.bossId = null;
+    this.tour = null;
+    this.overview = false;
+  }
+  open(ids) {
+    this.tour = this.routes.get(ids.find((id) => !this.routes.get(id)?.air) ?? ids[0]);
+    this.tourT = 0;
+    this.snap = !!this.tour;
+  }
+  boss(id, x, z) {
+    this.bossId = id;
+    this.bossX = x;
+    this.bossZ = z;
+    this.bossTime = FEEL.introTime;
+  }
+  update(s, dt, feel) {
+    const h = s.hero,
+      a = this.camera.aspect;
+    const width = a < 1 ? 13 : 22;
+    let distance = width / (2 * this.halfFov * a * this.zoom);
+    const dx = h.x - (this.lastX ?? h.x), dz = h.z - (this.lastZ ?? h.z);
+    const step = Math.hypot(dx, dz);
+    this.lastX = h.x;
+    this.lastZ = h.z;
+    const stride = h.moving && step > 0.001 ? Math.min(1.4, h.speed * 0.23) / step : 0;
+    let aheadX = dx * stride, aheadZ = dz * stride;
+    let nearest, radiusSq = 49;
+    for (const e of s.enemies) {
+      if (e.hidden && !e.revealed) continue;
+      const d = (e.x - h.x) ** 2 + (e.z - h.z) ** 2;
+      if (d < radiusSq) { nearest = e; radiusSq = d; }
+    }
+    if (nearest) {
+      const weight = 0.25 * (1 - radiusSq / 49);
+      aheadX += (nearest.x - h.x) * weight;
+      aheadZ += (nearest.z - h.z) * weight;
+    }
+    const damping = 1 - Math.exp(-dt * 2.8);
+    this.leadX += (aheadX - this.leadX) * damping;
+    this.leadZ += (aheadZ - this.leadZ) * damping;
+    // Leave the brief event banners above the combat area on tall phones.
+    let x = h.x + this.leadX, z = h.z + this.leadZ - (a < 1 ? 1.65 / this.zoom : 0);
+    if (this.tour && s.phase !== 'chapterIntro') this.tour = null;
+    if (this.overview) {
+      let left = Infinity,
+        right = -Infinity,
+        top = Infinity,
+        bottom = -Infinity;
+      for (const r of this.map.regions) {
+        if (r.chapter > s.chapter && s.mode !== 'endless') continue;
+        left = Math.min(left, r.rect[0]);
+        right = Math.max(right, r.rect[2]);
+        top = Math.min(top, r.rect[1]);
+        bottom = Math.max(bottom, r.rect[3]);
+      }
+      x = (left + right) / 2;
+      z = (top + bottom) / 2;
+      const depth = (bottom - top) / 2 + 3;
+      // The two nearest corners have the least perspective clearance.
+      distance =
+        depth * Math.cos(this.pitch) +
+        Math.max((right - left + 6) / (2 * this.halfFov * a), (depth * Math.sin(this.pitch)) / this.halfFov) +
+        5;
+    } else if (s.phase === 'victory') {
+      x = s.barn.x;
+      z = s.barn.z + 2.4;
+      distance *= 0.86;
+    } else if (this.bossTime > 0) {
+      let b;
+      for (const e of s.enemies)
+        if (e.id === this.bossId) {
+          b = e;
+          break;
+        }
+      x = b?.x ?? this.bossX;
+      z = b?.z ?? this.bossZ;
+      distance *= 0.71;
+    } else if (this.tour) {
+      const k = Math.min(1, this.tourT / FEEL.tourTime);
+      const u = k * k * (3 - 2 * k);
+      sampleRoute(this.tour, u * this.tour.length, this.sample);
+      x = this.sample.x;
+      z = this.sample.z;
+      this.tourT += dt;
+      if (k >= 1) this.tour = null;
+    }
+    this.bossTime = Math.max(0, this.bossTime - dt);
+    const bounds = this.map.bounds;
+    const k = this.snap ? 1 : 1 - Math.exp(-dt * (this.bossTime > 0 ? 8 : 5.8));
+    x = THREE.MathUtils.clamp(x, bounds.minX, bounds.maxX);
+    z = THREE.MathUtils.clamp(z, bounds.minZ, bounds.maxZ);
+    this.point.x += (x - this.point.x) * k;
+    this.point.z += (z - this.point.z) * k;
+    this.distance = this.snap ? distance : this.distance + (distance - this.distance) * k;
+    this.snap = false;
+    const c = this.camera;
+    c.position.set(
+      this.point.x + feel.x,
+      this.distance * Math.sin(this.pitch),
+      this.point.z + this.distance * Math.cos(this.pitch) + feel.z,
+    );
+    c.rotation.order = 'YXZ';
+    c.rotation.set(-this.pitch, 0, feel.roll);
+    c.updateMatrixWorld();
+  }
+  project(x, y, z, out = this.screenPoint) {
+    const v = this.projected.set(x, y, z).project(this.camera);
+    out.x = (v.x + 1) * 0.5 * this.w;
+    out.y = (1 - v.y) * 0.5 * this.h;
+    out.onScreen = v.z >= -1 && v.z <= 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1;
+    return out;
+  }
+}

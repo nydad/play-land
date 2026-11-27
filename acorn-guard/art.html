@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>숲 모형 도감 · 도토리 수비대</title>
+  <style>
+    :root { color-scheme:light; font-family:Jua,"Malgun Gothic",sans-serif; color:#382e24; background:#fff5de; }
+    * { box-sizing:border-box; }
+    body { margin:0; height:100dvh; display:flex; flex-direction:column; }
+    header { background:#fff6df; border-bottom:2px solid #81664a; padding:13px clamp(14px,3vw,50px) 10px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px 20px; }
+    h1 { font-size:clamp(17px,1.5vw,23px); margin:0; letter-spacing:-.07em; display:flex; align-items:center; gap:10px; }
+    h1 small { font-size:.75em; font-weight:600; color:#77634a; letter-spacing:-.045em; }
+    .acorn { position:relative; display:inline-block; width:21px; height:23px; border:2px solid #59422e; border-radius:40% 44% 68% 65%; background:#d59751; transform:rotate(20deg); }
+    .acorn:before { content:""; position:absolute; left:-4px; top:-3px; width:21px; height:9px; border:2px solid #59422e; background:#936344; border-radius:75% 75% 38% 38%; }
+    .acorn:after { content:""; position:absolute; top:-7px; left:10px; width:4px; height:6px; background:#59422e; border-radius:3px; }
+    nav, #filters { display:flex; gap:5px; overflow-x:auto; scrollbar-width:thin; max-width:100%; }
+    button { font:inherit; color:inherit; white-space:nowrap; border:1px solid transparent; border-radius:9px; background:transparent; cursor:pointer; padding:7px 12px; font-size:14px; font-weight:700; }
+    button:hover { background:#efe2c5; }
+    button[aria-pressed="true"] { color:#fff6de; background:#4e6244; border-color:#405438; }
+    button:focus-visible { outline:3px solid #267f9d; outline-offset:-2px; }
+    #filters { background:#fbedd0; justify-content:safe center; }
+    #filters:not(:empty) { padding:5px; border-bottom:1px solid #baaa82; }
+    #filters button { font-size:12px; padding:4px 11px; }
+    main { flex:1; position:relative; overflow:hidden; min-height:0; }
+    canvas { display:block;width:100%;height:100%; touch-action:none; }
+    #labels { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+    .label { position:absolute; left:0; top:0; display:block; text-align:center; white-space:nowrap; color:#423626; font-weight:800; font-size:clamp(11px,1.03vw,16px); letter-spacing:-.05em; background:#fff5dceb; border:1px solid #8d795788; border-radius:20px; padding:3px 10px 4px; box-shadow:0 2px 0 #5f532332; }
+    .dense .label { font-size:clamp(9px,.82vw,13px); padding:1px 6px; }
+    .overview .label { white-space:pre-line; font-size:clamp(9px,.72vw,12px); line-height:1.14; padding:2px 5px; border-radius:8px; }
+    footer { display:flex; justify-content:space-between; gap:10px; padding:8px clamp(14px,3vw,50px); font-size:12px; background:#fbefd8; color:#695740; border-top:1px solid #a79870; }
+    #status { position:absolute; inset:45% 0 auto; text-align:center; pointer-events:none; }
+    @media(max-width:650px){ header {padding:9px 12px 6px;gap:6px;} nav button {padding:5px 9px;font-size:12px;} footer{font-size:10px;} .label{padding:1px 5px;} }
+  </style>
+</head>
+<body>
+  <header><h1><i class="acorn" aria-hidden="true"></i>도토리 수비대 <small>숲 모형 도감</small></h1><nav aria-label="모형 분류"></nav></header>
+  <div id="filters" role="group" aria-label="초소 종류"></div>
+  <main><canvas aria-label="가을 숲 모형을 돌려 보세요"></canvas><div id="labels"></div><div id="status" role="status">숲 친구들을 불러요…</div></main>
+  <footer><strong id="caption"></strong><span>끌어서 회전 · 휠이나 두 손가락으로 확대 · 숫자 1~7로 이동</span></footer>
+  <script type="module" src="/src/artgallery.js"></script>
+</body>
+</html>

@@ -1,0 +1,180 @@
+import { MAP } from '../data/map.js';
+import { icon,towerColors } from './icons.js';
+import { el,visible,flag,label } from './dom.js';
+
+export function makeMap(canvas) {
+  // Draw the terrain once per chapter. Fixed internal resolution is crisp at both HUD sizes.
+  canvas.width=canvas.height=256;
+  const ctx=canvas.getContext('2d');
+  const terrain=document.createElement('canvas');
+  terrain.width=terrain.height=256;
+  const bg=terrain.getContext('2d');
+  const bounds=MAP.bounds;
+  const scale=211/Math.max(bounds.maxX-bounds.minX,bounds.maxZ-bounds.minZ);
+  const tx=128-scale*(bounds.maxX+bounds.minX)/2, ty=128-scale*(bounds.maxZ+bounds.minZ)/2;
+  let cached='';
+  function area(context,rect,color) {
+    context.fillStyle=color;
+    context.fillRect(rect[0],rect[1],rect[2]-rect[0],rect[3]-rect[1]);
+  }
+  function point(x,z,r,color,outline) {
+    ctx.beginPath(); ctx.arc(x,z,r,0,Math.PI*2);
+    ctx.fillStyle=color; ctx.fill();
+    if(outline) { ctx.lineWidth=1; ctx.strokeStyle=outline; ctx.stroke(); }
+  }
+  return function draw(s) {
+    const key=s.chapter+'|'+s.openPaths.join(',');
+    if(key !== cached) {
+      cached=key;
+      bg.setTransform(1,0,0,1,0,0);
+      bg.fillStyle='#586648'; bg.fillRect(0,0,256,256);
+      bg.setTransform(scale,0,0,scale,tx,ty);
+      for(const region of MAP.regions) if(region.chapter<=s.chapter || s.mode==='endless') area(bg,region.rect,'#c1c67c');
+      for(const water of MAP.water) if(water.chapter<=s.chapter) area(bg,water.rect,'#70bdcb');
+      bg.lineJoin='round'; bg.lineCap='round';
+      for(const path of MAP.paths) {
+        if(!s.openPaths.includes(path.id)) continue;
+        bg.beginPath(); bg.setLineDash(path.air?[1.2,2]:[]);
+        bg.strokeStyle=path.air?'#ffefd0':'#a8784b'; bg.lineWidth=path.air ? 0.9 : 2.3;
+        for(let i=0;i<path.points.length;i++) {
+          const p=path.points[i];
+          if(i) bg.lineTo(p[0],p[1]); else bg.moveTo(p[0],p[1]);
+        }
+        bg.stroke();
+      }
+      for(const bridge of MAP.bridges) if(bridge.chapter<=s.chapter) area(bg,bridge.rect,'#ad8057');
+    }
+    ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(terrain,0,0);
+    ctx.setTransform(scale,0,0,scale,tx,ty);
+    const b=s.barn;
+    ctx.fillStyle='#844b32'; ctx.fillRect(b.x-2.3,b.z-2.2,4.6,4.4);
+    ctx.beginPath(); ctx.moveTo(b.x-3.6,b.z-1.4); ctx.lineTo(b.x,b.z-5); ctx.lineTo(b.x+3.6,b.z-1.4); ctx.fillStyle='#f8b865'; ctx.fill();
+    for(const t of s.towers) point(t.x,t.z,1.8,towerColors[t.type],'#473628');
+    for(const e of s.enemies) point(e.x,e.z,e.boss?3.6:1.17,e.boss?'#b72138':'#df5840',e.boss?'#ffdb72':null);
+    for(const c of s.crates) {ctx.fillStyle='#ffcd3e';ctx.fillRect(c.x-1.9,c.z-1.9,3.8,3.8);}
+    point(s.hero.x,s.hero.z,2.5,'#fffdf0','#217aab');
+  };
+}
+
+const rotations=Array.from({length:361},(_,i)=>'rotate('+(i-180)+'deg)');
+export function makeWorld(layer, tray, safe, project) {
+  const pixels=[];
+  const tags=[], pins=[], alerts=[], near=[], targets=[], towerMap=new Map();
+  let tagCount=0, pinCount=0, alertCount=0, width=0,height=0,left=0,right=0,top=0,bottom=0,trayHeight=0;
+  function measure() {
+    width=window.innerWidth; height=window.innerHeight;
+    for(let i=pixels.length;i<=Math.max(width,height);i++) pixels.push(i+'px');
+    const style=getComputedStyle(safe);
+    left=parseFloat(style.paddingLeft)||0; right=parseFloat(style.paddingRight)||0;
+    top=parseFloat(style.paddingTop)||0; bottom=parseFloat(style.paddingBottom)||0;
+    const measured=Math.ceil(tray.getBoundingClientRect().height);
+    if(measured!==trayHeight) {
+      trayHeight=measured;
+      tray.parentElement.style.setProperty('--sheet-h',measured+'px');
+    }
+  }
+  window.addEventListener('resize',measure);
+  const observer=new ResizeObserver(measure);
+  observer.observe(tray); observer.observe(safe);
+  measure();
+  function place(node,x,y) {
+    x=Math.round(x);y=Math.round(y);
+    if(node._agX!==x) {node._agX=x;node.style.setProperty('--x',pixels[x] ?? x+'px');}
+    if(node._agY!==y) {node._agY=y;node.style.setProperty('--y',pixels[y] ?? y+'px');}
+  }
+  function reset() {
+    for(const n of tags) visible(n,false);
+    for(const n of pins) visible(n,false);
+    for(const n of alerts) visible(n,false);
+    near.length=targets.length=0; tagCount=pinCount=alertCount=0; towerMap.clear();
+  }
+  function tagAt(i) {
+    if(tags[i]) return tags[i];
+    const n=el('div','ag-world-tag');
+    n.append(el('span','ag-tag-band','추천'),el('b','ag-tag-text'));
+    layer.append(n); return tags[i]=n;
+  }
+  function pinAt(i) {
+    if(pins[i]) return pins[i];
+    const n=el('div','ag-pin');
+    n.append(el('i'),el('span'));
+    layer.append(n); return pins[i]=n;
+  }
+  function refresh(s,sim,recommended) {
+    near.length=targets.length=0;
+    towerMap.clear();
+    for(const t of s.towers) {
+      towerMap.set(t.id,t);
+      if(t.stunned>0 || t.disabled>0) targets.push({obj:t,art:'warn',y:3,near:(t.x-s.hero.x)**2+(t.z-s.hero.z)**2<=196});
+    }
+    for(const p of s.plots) {
+      if(!p.open || (p.padX-s.hero.x)**2+(p.padZ-s.hero.z)**2>196) continue;
+      const t=towerMap.get(p.towerId);
+      const info=t ? sim.towerInfo(t.id) : null;
+      const n=tagAt(near.length);
+      label(n.children[1],t ? (info?.nextCost ? '강화 '+Math.max(0,info.nextCost-info.paid) : t.level===5?'최고 단계':'갈래 선택') : '+ 짓기');
+      visible(n.children[0],p.id===recommended);
+      near.push(p);
+    }
+    for(let i=near.length;i<tagCount;i++) visible(tags[i],false);
+    tagCount=near.length;
+    for(const e of s.enemies) if(e.boss || e.type==='toad') targets.push({obj:e,art:e.type,y:1.5});
+    for(const c of s.crates) targets.push({obj:c,art:'crate',y:1});
+    if(s.barn.hp<30) targets.push({obj:s.barn,art:'barn',y:1});
+  }
+  function position() {
+    // CONTRACT-GAP: projection result allocation belongs to worldToScreen. The UI
+    // consumes each result immediately, so the view can safely reuse one object.
+    for(let i=0;i<near.length;i++) {
+      const p=near[i], n=tags[i], pos=project(p.padX,.42,p.padZ);
+      visible(n,pos.onScreen);
+      if(pos.onScreen) place(n,pos.x,pos.y);
+    }
+    let count=0,warnings=0;
+    const cx=width/2,cy=height/2;
+    const x0=left+21,x1=width-right-21,y0=top+68;
+    const y1=Math.max(y0+32,height-bottom-23-(tray.classList.contains('open')?trayHeight:0));
+    for(let i=0;i<targets.length;i++) {
+      const target=targets[i], p=target.obj, pos=project(p.x,target.y,p.z);
+      if(pos.onScreen) {
+        if(target.near) {
+          let bubble=alerts[warnings];
+          if(!bubble) {
+            bubble=el('div','ag-world-tag');
+            bubble.append(el('span','ag-alert','!'));
+            layer.append(bubble);alerts[warnings]=bubble;
+          }
+          visible(bubble,true);place(bubble,pos.x,pos.y);warnings++;
+        }
+        continue;
+      }
+      if(!Number.isFinite(pos.x) || !Number.isFinite(pos.y)) continue;
+      const dx=pos.x-cx,dy=pos.y-cy;
+      const k=Math.min(dx>0?(x1-cx)/dx:dx<0?(x0-cx)/dx:Infinity,
+        dy>0?(y1-cy)/dy:dy<0?(y0-cy)/dy:Infinity);
+      if(!Number.isFinite(k)) continue;
+      const n=pinAt(count++);
+      visible(n,true);
+      if(n._art!==target.art) {
+        n._art=target.art; n.lastChild.innerHTML=icon(target.art);
+        flag(n,'danger',target.art==='warn'||target.art==='barn');
+      }
+      let x=Math.max(x0,Math.min(x1,cx+dx*k)), y=Math.max(y0,Math.min(y1,cy+dy*k));
+      // Spread co-located edge targets along the same edge.
+      for(let j=0;j<count-1;j++) {
+        if(Math.abs(x-pins[j]._agX)<28 && Math.abs(y-pins[j]._agY)<28) {
+          if(x===x0 || x===x1) y=pins[j]._agY+30<=y1?pins[j]._agY+30:pins[j]._agY-30;
+          else x=pins[j]._agX+30<=x1?pins[j]._agX+30:pins[j]._agX-30;
+        }
+      }
+      place(n,Math.max(x0,Math.min(x1,x)),Math.max(y0,Math.min(y1,y)));
+      const angle=Math.round(Math.atan2(dy,dx)*180/Math.PI);
+      if(n._angle!==angle) {n._angle=angle;n.firstChild.style.transform=rotations[angle+180];}
+    }
+    for(let i=count;i<pinCount;i++) visible(pins[i],false);
+    for(let i=warnings;i<alertCount;i++) visible(alerts[i],false);
+    pinCount=count;
+    alertCount=warnings;
+  }
+  return {refresh,position,reset};
+}

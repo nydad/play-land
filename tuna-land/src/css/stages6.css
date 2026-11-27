@@ -1,0 +1,182 @@
+/* main.js가 불러오는 4~6단계 공통 꾸밈이다. 상태 딱지 .chip.ev4(파티 타임)·.chip.ev5(바다 건너 손님 배)·.chip.ev6(임금님 시식회)와
+   완성 카드 .finale-card.party·nation·fest의 테를 그린다. 사건 배너 기본색은 style.css에 있다.
+   참치 나라와 참치 페스티벌의 덧꾸밈은 nation.js와 festival.js가 각각 불러온다 */
+
+/* 파티 타임: 고깔모자 분홍·주황 */
+.chip.ev4 {
+  --chip-dot: #fff3c0;
+  border-color: rgba(255, 236, 214, 0.8);
+  background: linear-gradient(160deg, #ff6f91, #e0532f);
+}
+/* 바다 건너 손님 배: 바다 파랑에 나라 깃발 금빛 점 */
+.chip.ev5 {
+  --chip-dot: #ffd04a;
+  border-color: rgba(255, 240, 214, 0.85);
+  background: linear-gradient(160deg, #2f7fb0, #1d4f86);
+}
+/* 임금님 시식회: 왕실 보라에 금빛 점 */
+.chip.ev6 {
+  --chip-dot: #ffd04a;
+  border-color: rgba(255, 236, 190, 0.85);
+  background: linear-gradient(160deg, #8a52c4, #4a2678);
+}
+.chip.ev4.warn,
+.chip.ev5.warn,
+.chip.ev6.warn {
+  border-color: #ffd04a;
+  background: rgba(14, 34, 56, 0.74);
+  color: #ffe9a8;
+  animation: tideWarn 0.7s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip.ev4.warn,
+  .chip.ev5.warn,
+  .chip.ev6.warn {
+    animation: none;
+  }
+}
+
+/* 4~6단계 완성 카드의 테 */
+.finale-card.party {
+  box-shadow: 0 0 0 3px #ff6f91, 0 18px 50px rgba(70, 20, 30, 0.5);
+}
+.finale-card.nation {
+  box-shadow: 0 0 0 3px #2f7fb0, 0 0 0 7px rgba(255, 208, 74, 0.55), 0 18px 50px rgba(18, 40, 80, 0.55);
+}
+/* 마지막 카드(참치랜드 완성!): 금빛 테 위에 만국기 빛 테 하나 더 */
+.finale-card.fest {
+  box-shadow: 0 0 0 3px #ffd04a, 0 0 0 7px rgba(255, 111, 145, 0.5), 0 18px 50px rgba(40, 20, 70, 0.55);
+}
+
+/* ── 할 일 줄(4~6단계, ui.setTodos) ── 목표 띠 바로 밑(--todo-t: ui.placeTodo가 잰다)에 최대 세 줄. 줄마다 음식 그림 · 짧은 말 · 진행 고리.
+   go 흰 줄(할 일) · low 주황 테(모자라요) · event 그 단계 사건 딱지 색 · run 흐리게(혼자 도는 중). 누를 수 없어 화면 터치를 막지 않는다 */
+.todo {
+  position: absolute;
+  top: var(--todo-t, calc(var(--safe-t) + 80px + var(--status-h, 0px)));
+  left: calc(var(--safe-l) + 12px);
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  max-width: min(300px, calc(100% - 24px - var(--safe-l) - var(--safe-r)));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.2;
+  pointer-events: none;
+  transition: top 0.25s ease-out;
+}
+.todo[hidden] {
+  display: none;
+}
+.todo-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  max-width: 100%;
+  padding: 0 9px 0 2px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  background: rgba(14, 34, 56, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.todo-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.todo-row.go {
+  border-color: rgba(23, 50, 77, 0.14);
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--ink);
+}
+.todo-row.low {
+  border: 1.5px solid #ffb547;
+  background: rgba(14, 34, 56, 0.74);
+  color: #ffe9a8;
+}
+.todo-row.event {
+  border-color: rgba(255, 236, 214, 0.8);
+  background: linear-gradient(160deg, #ff6f91, #e0532f);
+}
+.todo[data-ev="ev5"] .todo-row.event {
+  background: linear-gradient(160deg, #2f7fb0, #1d4f86);
+}
+.todo[data-ev="ev6"] .todo-row.event {
+  background: linear-gradient(160deg, #8a52c4, #4a2678);
+}
+.todo-row.run {
+  opacity: 0.55;
+}
+.todo-ico {
+  flex: none;
+  display: grid;
+}
+/* 음식 그림(foodflags.js foodIconHTML): 흰 동그라미에 그 음식 색 테. 깃발 칸·말풍선과 같은 색 */
+.food-ico {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--food, #17324d);
+  vertical-align: middle;
+}
+.food-ico svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+/* 진행 고리(ratio): 찬 만큼 시계 방향으로 차는 작은 고리 */
+.todo-gauge {
+  flex: none;
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: conic-gradient(var(--mustard) calc(var(--p, 0) * 360deg), rgba(127, 140, 160, 0.35) 0);
+}
+.todo-gauge::after {
+  content: "";
+  position: absolute;
+  inset: 3.5px;
+  border-radius: 50%;
+  background: rgba(14, 34, 56, 0.85);
+}
+.todo-row.go .todo-gauge::after {
+  background: #fff;
+}
+.todo-row.low .todo-gauge {
+  background: conic-gradient(#ff6f61 calc(var(--p, 0) * 360deg), rgba(127, 140, 160, 0.35) 0);
+}
+/* 좁은 폰: 목표 띠(style.css의 360px 줄)와 같은 왼쪽 끝·너비 */
+@media (max-width: 360px) {
+  .todo {
+    left: calc(var(--safe-l) + 10px);
+    max-width: min(300px, calc(100% - 20px - var(--safe-l) - var(--safe-r)));
+  }
+}
+/* 넓은 화면: 목표 띠처럼 글씨를 조금 키운다 */
+@media (min-width: 900px) and (min-height: 600px) {
+  .todo {
+    font-size: 14px;
+    max-width: 340px;
+  }
+  .todo-row {
+    height: 27px;
+  }
+}
+/* 낮은 가로 화면: 목표 띠가 윗줄 가운데라 할 일 줄도 가운데 */
+@media (max-height: 480px) and (orientation: landscape) {
+  .todo {
+    left: 50%;
+    transform: translateX(-50%);
+    justify-items: center;
+  }
+}

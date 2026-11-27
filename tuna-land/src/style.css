@@ -1,0 +1,2610 @@
+/* 레이아웃: 화면 전체가 3D 바다, UI는 가장자리에 떠 있는 두꺼운 스티커처럼 */
+/* Jua가 못 오는 폰(첫 로드·오프라인·글꼴 차단)은 시스템 고딕으로 그리는데, 한글이 Jua보다 22%쯤 넓어
+   좁은 띠가 잘린다. 같은 고딕을 82%로 줄인 얼굴을 Jua 다음에 두어 글 폭을 Jua에 맞춘다(맑은 고딕 기준). */
+@font-face {
+  font-family: "Jua Fallback";
+  src: local("Apple SD Gothic Neo"), local("AppleSDGothicNeo-Regular"), local("Malgun Gothic"), local("Noto Sans KR"), local("NotoSansKR-Regular");
+  size-adjust: 82%;
+}
+:root {
+  --ink: #17324d;
+  --ink-glass: rgba(14, 34, 56, 0.62);
+  --paper: #fff8ec;
+  --mustard: #f6c344;
+  --mustard-deep: #c9922a;
+  --tomato: #ef5a3c;
+  --cash: #46d27a;
+  --sea: #1a6aa0;
+  --gold: #ffd04a;
+  --font: "Jua", "Jua Fallback", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  color-scheme: light;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--sea);
+  color: var(--ink);
+  font-family: var(--font);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  outline: none;
+  /* 놀이 화면: 끌기·두 번 톡·길게 누르기가 스크롤·확대·선택·메뉴로 새지 않게(조이스틱이 다 받는다) */
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#labels {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* ── 돈 ── (id로 고른다: 떠오르는 숫자도 money 클래스를 쓴다) */
+#money {
+  position: absolute;
+  top: calc(var(--safe-t) + 10px);
+  left: calc(var(--safe-l) + 12px);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 16px 4px 8px;
+  border-radius: 999px;
+  background: var(--ink-glass);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 6px 18px rgba(6, 20, 36, 0.28);
+  color: #fff;
+  font-size: 25px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transform-origin: 20% 50%;
+}
+#money b {
+  font-weight: 400;
+  min-width: 2ch;
+  letter-spacing: 0.01em;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+.money-icon {
+  display: grid;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.25));
+}
+#money.bump {
+  animation: bump 0.28s ease-out;
+}
+@keyframes bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+/* ── 상태 딱지 ── 돈 바로 아래에 분당 매출과 주문·미식가·금빛 물결을 붙인다.
+   좁은 폰에서는 두 줄까지 접히고, 그 높이(--status-h, ui.js가 잰다)만큼 안내 줄과 알림이 내려간다.
+   오른쪽 위 버튼 줄(10~54px) 바로 밑에서 시작한다(딱지는 얇게: 두 줄이 되어도 위 띠가 덜 내려오게) */
+.status {
+  position: absolute;
+  top: calc(var(--safe-t) + 55px);
+  left: calc(var(--safe-l) + 12px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 5px;
+  max-width: calc(100% - 24px - var(--safe-l) - var(--safe-r));
+  font-size: 12.5px;
+  line-height: 1.15;
+}
+/* 3D 화면 위에서 매 프레임 흐림을 다시 계산하지 않게 딱지에는 backdrop-filter를 쓰지 않고 조금 더 진하게 칠한다 */
+.status > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px 2px 8px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(14, 34, 56, 0.74);
+  color: #fff;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 3px 10px rgba(6, 20, 36, 0.22);
+}
+.status .rate {
+  padding-left: 9px;
+  color: #9af0b7;
+}
+/* 딱지 앞 점: 세상 속 같은 것의 색(주문 구역 주황, 미식가 모자 금색)으로 이어 준다 */
+.chip::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--chip-dot, #fff);
+}
+.chip.order {
+  --chip-dot: #ff9f46;
+  border-color: rgba(255, 159, 70, 0.8);
+}
+/* 남은 시간이 짧으면 빨갛게 깜빡인다(동작 줄이기면 빨간 채로 멈춘다) */
+.chip.order.almost {
+  --chip-dot: #fff;
+  border-color: #ffd2c4;
+  background: rgba(214, 72, 44, 0.92);
+  animation: chipAlmost 0.5s ease-in-out infinite alternate;
+}
+@keyframes chipAlmost {
+  to { background: rgba(14, 34, 56, 0.74); }
+}
+.chip.gourmet {
+  --chip-dot: #e6b84a;
+  border-color: rgba(230, 184, 74, 0.85);
+  background: rgba(107, 79, 160, 0.92);
+}
+/* 금빛 물결: 오는 중(warn)은 금테만 두르고 숨 쉬듯, 들어오면 금색으로 꽉 채운다 */
+.chip.tide {
+  --chip-dot: #fff;
+  border-color: rgba(255, 255, 255, 0.6);
+  background: linear-gradient(160deg, #ffe08a, #e9a325);
+  color: var(--ink);
+}
+.chip.tide.warn {
+  --chip-dot: var(--gold);
+  border-color: var(--gold);
+  background: rgba(14, 34, 56, 0.74);
+  color: var(--gold);
+  animation: tideWarn 0.7s ease-in-out infinite alternate;
+}
+@keyframes tideWarn {
+  to { box-shadow: 0 0 0 3px rgba(255, 208, 74, 0.45), 0 3px 10px rgba(6, 20, 36, 0.22); }
+}
+/* 관광객 러시: 주황 딱지. 썰매가 오는 중(warn)은 테만 숨 쉬듯 */
+.chip.tour {
+  --chip-dot: #fff;
+  border-color: rgba(255, 255, 255, 0.7);
+  background: linear-gradient(160deg, #ffb066, #e8702a);
+}
+.chip.tour.warn {
+  --chip-dot: #ffb066;
+  border-color: #ffb066;
+  background: rgba(14, 34, 56, 0.74);
+  color: #ffd2a8;
+  animation: tideWarn 0.7s ease-in-out infinite alternate;
+}
+/* 대왕 참치: 바다색 딱지에 흰 테. 다가오는 중(warn)은 테만 숨 쉬듯 */
+.chip.giant {
+  --chip-dot: #fff;
+  border-color: rgba(255, 255, 255, 0.75);
+  background: linear-gradient(160deg, #3fa6d9, #1d5f9e);
+}
+.chip.giant.warn {
+  --chip-dot: #8fd8ff;
+  border-color: #8fd8ff;
+  background: rgba(14, 34, 56, 0.74);
+  color: #bfe9ff;
+  animation: tideWarn 0.7s ease-in-out infinite alternate;
+}
+/* 수출선(2단계 항구): 뱃전 남색에 붉은 점. 들어오는 중·시간이 얼마 안 남았을 때(warn)는 테만 숨 쉬듯 */
+.chip.ship {
+  --chip-dot: #ff8a7a;
+  border-color: rgba(255, 255, 255, 0.7);
+  background: linear-gradient(160deg, #3f6596, #2c4466);
+}
+.chip.ship.warn {
+  --chip-dot: #ff8a7a;
+  border-color: #ff8a7a;
+  background: rgba(14, 34, 56, 0.74);
+  color: #ffd2c8;
+  animation: tideWarn 0.7s ease-in-out infinite alternate;
+}
+
+/* 3단계 왕실 행차: 보라 바탕에 금빛 점 */
+.chip.royal {
+  --chip-dot: #ffd24a;
+  border-color: rgba(255, 236, 170, 0.8);
+  background: linear-gradient(160deg, #8a52c8, #5a2d82);
+}
+.chip.royal.warn {
+  --chip-dot: #ffd24a;
+  border-color: #ffd24a;
+  background: rgba(14, 34, 56, 0.74);
+  color: #ffe9a8;
+  animation: tideWarn 0.7s ease-in-out infinite alternate;
+}
+/* 좁은 세로·낮은 가로 화면: 큰 사건이 오면 그 딱지와 '1분에 $'만 앞세워(ui.setStatus lead) 딱지가 안내 띠·배너를 덮지 않게 한다.
+   숨은 딱지의 일은 말풍선·소리가 알린다 */
+@media (max-width: 600px), (max-height: 480px) and (orientation: landscape) {
+  .status.lead > .chip:not(.lead) {
+    display: none;
+  }
+  /* 4~6단계(ui.setStatus late): 사건이 끝나도 딱지는 두 줄까지(높이 = 딱지 두 줄 + 간격, 셋째 줄은 잘린다) — 안내 띠를 덮지 않게.
+     돈·자리 비움·사건·주문 썰매·화물선·고래가 앞에 서고 1~3단계 딱지는 뒤로 간다 */
+  .status.late {
+    max-height: calc(2 * (1.15em + 7px) + 3px);
+    overflow: clip;
+  }
+  .status.late > .rate { order: -6; }
+  .status.late > .away { order: -5; }
+  .status.late > .ev4,
+  .status.late > .ev5,
+  .status.late > .ev6 { order: -4; }
+  .status.late > .order { order: -3; }
+  .status.late > .ship { order: -2; }
+  .status.late > .whale { order: -1; }
+  .status.late > .tide,
+  .status.late > .tour { order: 1; }
+  .status.late > .gourmet,
+  .status.late > .royal { order: 2; }
+}
+
+/* 3단계 완성 카드: 보라 테 */
+.finale-card.royal {
+  box-shadow: 0 0 0 3px #f6c344, 0 18px 50px rgba(40, 10, 70, 0.55);
+}
+
+/* ── 오른쪽 위 버튼 ── */
+.hud-buttons {
+  position: absolute;
+  top: calc(var(--safe-t) + 10px);
+  right: calc(var(--safe-r) + 12px);
+  display: flex;
+  gap: 7px;
+  pointer-events: auto;
+}
+.icon-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  background: var(--ink-glass);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 6px 18px rgba(6, 20, 36, 0.25);
+}
+.icon-btn:active {
+  transform: scale(0.94);
+}
+.icon-btn:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--mustard);
+  outline-offset: 3px;
+}
+#btn-sound .off,
+#btn-sound[aria-pressed="true"] .on {
+  display: none;
+}
+#btn-sound[aria-pressed="true"] .off {
+  display: block;
+}
+/* 해금 칩은 캠프 계획 단추다. 해금한 수와 단계에 맞춘 전체 수(game.unlockTotal)를 위에, 달리는 시계를 아래에 둔다 */
+.plan-chip {
+  height: 44px;
+  min-width: 44px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 11px 0 8px;
+  border-radius: 22px;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  background: var(--ink-glass);
+  color: #fff;
+  font-family: var(--font);
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 6px 18px rgba(6, 20, 36, 0.25);
+}
+.plan-chip:active {
+  transform: scale(0.95);
+}
+.plan-ico {
+  flex: none;
+  color: var(--mustard);
+}
+.plan-nums {
+  display: grid;
+  justify-items: start;
+  line-height: 1.08;
+  font-variant-numeric: tabular-nums;
+}
+.goal-step {
+  font-size: 16px;
+  color: var(--mustard);
+}
+.run-clock {
+  font-size: 12px;
+  opacity: 0.85;
+}
+/* 시계 이름표는 #run-clock 밖에서 붙인다. 시계 글은 숫자만 갱신한다 */
+.run-clock::before {
+  content: "시간";
+  margin-right: 3px;
+  font-size: 10px;
+  opacity: 0.8;
+}
+.run-clock:empty {
+  display: none;
+}
+
+/* ── 안내 줄 ── 할 일 한 줄(넘치면 말줄임)과 얇은 진행 막대. 돈·딱지 밑에 작고 조용하게 붙는다 */
+.goal {
+  position: absolute;
+  top: calc(var(--safe-t) + 54px + var(--status-h, 0px));
+  left: calc(var(--safe-l) + 12px);
+  box-sizing: border-box;
+  max-width: calc(100% - 24px - var(--safe-l) - var(--safe-r));
+  padding: 2px 12px 4px;
+  border-radius: 999px;
+  background: rgba(14, 34, 56, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  /* 상태 딱지가 한 줄 늘거나 줄면 툭 튀지 않고 미끄러진다 */
+  transition: top 0.25s ease-out;
+}
+#goal-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* 글씨 크기가 바뀌는 즉시 폭을 잰다(ui.js fitGoal): 동작 줄이기의 0.01ms 전환도 타지 않게 */
+  transition: none;
+}
+/* 분할 납부 진행 막대: 알약 아래 가장자리(.goal이 이미 absolute라 기준 상자가 된다) */
+.goal-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 1px;
+  height: 2.5px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.16);
+}
+.goal-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--mustard);
+  transform: scaleX(var(--p, 0));
+  transform-origin: left center;
+  transition: transform 0.15s linear;
+}
+/* 처음 배우는 순간의 안내(튜토리얼, 새 설비의 첫 안내)는 크고 밝게: 글을 읽어야 하는 때는 이때뿐이다 */
+.goal.teach {
+  padding: 4px 14px 6px;
+  background: var(--paper);
+  border-color: rgba(23, 50, 77, 0.12);
+  color: var(--ink);
+  font-size: 16px;
+  box-shadow: 0 3px 0 rgba(23, 50, 77, 0.14), 0 8px 18px rgba(6, 20, 36, 0.2);
+}
+.goal.teach .goal-bar {
+  background: rgba(23, 50, 77, 0.14);
+}
+/* 큰 글씨 첫 안내가 띠 폭을 넘으면 ui.js의 fitGoal이 한 단계 작은 글씨를 고른다 */
+.goal.teach.fit {
+  font-size: 15px;
+}
+/* 작게 해도 넘치는 큰 글씨 안내(320px 폰의 5단계 첫 줄)는 두 줄로 접는다(ui.js fitGoal). 알림·배너는 띠 아래 끝(--goal-b)을 재서 그만큼 내려간다 */
+.goal.teach.wrap {
+  white-space: normal;
+  word-break: keep-all;
+  border-radius: 16px;
+  text-wrap: balance;
+}
+.goal.teach.wrap #goal-text {
+  text-overflow: clip;
+}
+.goal.flip {
+  animation: goalSlide 0.4s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes goalSlide {
+  0% { transform: translateY(-6px) scale(0.94); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+/* 가로 화면에서는 윗줄 가운데에 둔다(.goal에 translateX(-50%)) */
+@keyframes goalIn {
+  0% { transform: translate(-50%, -10px) scale(0.92); opacity: 0; }
+  100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+}
+
+/* ── 월드 말풍선 ── */
+.bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 11px 4px 8px;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 19px;
+  line-height: 1.1;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 rgba(23, 50, 77, 0.16), 0 6px 14px rgba(6, 20, 36, 0.2);
+  will-change: transform;
+}
+.bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  background: inherit;
+  transform: rotate(45deg);
+  border-radius: 2px;
+  z-index: -1;
+}
+.bubble b {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.bubble svg {
+  display: block;
+}
+.bubble.order.now {
+  box-shadow: 0 0 0 3px var(--mustard), 0 6px 14px rgba(6, 20, 36, 0.25);
+}
+.bubble.happy {
+  background: #ffe4ea;
+  padding: 4px 9px;
+}
+.bubble.warn {
+  background: var(--tomato);
+  color: #fff;
+  font-size: 15px;
+  padding: 5px 11px;
+  /* 손님 주문 말풍선이 경고 글씨를 덮지 않게 경고를 위에 그린다 */
+  z-index: 1;
+}
+/* 오래 떠 있는 경고는 느낌표 하나로 접힌다(ui.js foldWarn: 글이 바뀌거나 플레이어가 다가오면 다시 펼친다).
+   글은 DOM에 그대로 두고 크기만 0으로 줄인다. 깜빡이지 않게 움직임은 넣지 않는다 */
+.bubble.warn.mini {
+  gap: 0;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 0;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 3px 8px rgba(6, 20, 36, 0.25);
+}
+.bubble.warn.mini::before {
+  content: "!";
+  font-size: 17px;
+  line-height: 1;
+}
+.bubble.warn.mini::after {
+  bottom: -4px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+}
+.bubble.max {
+  background: var(--mustard);
+  color: var(--ink);
+  font-size: 17px;
+  padding: 3px 10px;
+  letter-spacing: 0.06em;
+  animation: maxPulse 0.8s ease-in-out infinite alternate;
+}
+@keyframes maxPulse {
+  to { box-shadow: 0 0 0 4px rgba(246, 195, 68, 0.45), 0 6px 14px rgba(6, 20, 36, 0.2); }
+}
+.bubble.truck,
+.bubble.order-sled {
+  font-size: 17px;
+  padding: 3px 11px;
+}
+.bubble.truck small,
+.bubble.order-sled small {
+  font-size: 13px;
+  opacity: 0.55;
+}
+.bubble.truck.almost {
+  box-shadow: 0 0 0 3px var(--cash), 0 6px 14px rgba(6, 20, 36, 0.2);
+}
+/* 주문 썰매: 바닥의 주문 구역과 같은 주황 테. 그림·숫자·남은 시간은 한 줄에 두고 '빨리 채우면' 안내만 아랫줄로 뺀다
+   (flex로 두면 안내까지 한 줄로 이어져 폰 화면 폭을 거의 다 먹는다) */
+.bubble.order-sled {
+  display: block;
+  padding: 4px 12px 5px;
+  text-align: center;
+  box-shadow: 0 0 0 3px #ff9f46, 0 6px 14px rgba(6, 20, 36, 0.22);
+}
+.bubble.order-sled svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin: -4px 1px 0 0;
+}
+.bubble.order-sled small {
+  display: block;
+  margin-top: 1px;
+  color: #c4561a;
+  opacity: 1;
+}
+.bubble.order-sled.almost {
+  box-shadow: 0 0 0 3px var(--tomato), 0 6px 14px rgba(6, 20, 36, 0.22);
+  animation: sledAlmost 0.5s ease-in-out infinite alternate;
+}
+@keyframes sledAlmost {
+  to { box-shadow: 0 0 0 6px rgba(239, 90, 60, 0.5), 0 6px 14px rgba(6, 20, 36, 0.22); }
+}
+/* 미식가: 보라 테(미식가 외투 색)와 아래 참을성 막대. 막대는 shop.js가 말풍선 안에 넣는 <span class="pat" style="--p:0.85">
+   (1 → 0)이다. 칸의 왼쪽 30%를 붉게 깔아 두면 금색 막대가 거기까지 줄었을 때 곧 떠난다는 것이 보인다 */
+.bubble.order.gourmet {
+  padding-bottom: 11px;
+  box-shadow: 0 0 0 3px #8f6fd0, 0 6px 14px rgba(6, 20, 36, 0.22);
+}
+.bubble.order.gourmet.now {
+  box-shadow: 0 0 0 3px #8f6fd0, 0 0 0 6px var(--mustard), 0 6px 14px rgba(6, 20, 36, 0.25);
+}
+.bubble .pat {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 4px;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: linear-gradient(90deg, rgba(239, 90, 60, 0.45) 0 30%, rgba(107, 79, 160, 0.22) 30%);
+}
+.bubble .pat::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #e6b84a;
+  transform: scaleX(var(--p, 1));
+  transform-origin: left center;
+}
+/* 부르는 쪽이 late를 붙이면(참을성 0.3 아래) 막대를 빨갛게 칠한다 */
+.bubble.gourmet.late .pat::before {
+  background: var(--tomato);
+}
+/* 굽기·끓이기 진행 막대(0 → 1): 참을성 막대와 같은 자리에서 초록으로 차오른다 */
+.bubble.order.work {
+  padding-bottom: 11px;
+}
+.bubble .pat.work {
+  background: rgba(23, 50, 77, 0.16);
+}
+.bubble .pat.work::before {
+  background: var(--cash);
+}
+.bubble.go {
+  background: var(--cash);
+  color: #fff;
+}
+.bubble.pad {
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 12px 6px;
+  background: var(--ink-glass);
+  color: #fff;
+  font-size: 17px;
+  text-align: center;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.bubble.pad small {
+  font-size: 12.5px;
+  opacity: 0.82;
+}
+.bubble.pad.ok {
+  background: rgba(30, 120, 70, 0.82);
+}
+.bubble.below::after {
+  bottom: auto;
+  top: -6px;
+}
+/* 화면 밖 일의 경고와 급한 주문은 화면 가장자리 안에 붙고(ui.js endFrame: edge-l·r·u·d), 꼬리가 그 일이 있는 쪽을 가리킨다 */
+.bubble.edge-l::after,
+.bubble.edge-r::after {
+  top: 50%;
+  bottom: auto;
+  margin-left: 0;
+  margin-top: -7px;
+}
+.bubble.edge-l::after {
+  left: -6px;
+}
+.bubble.edge-r::after {
+  left: auto;
+  right: -6px;
+}
+.bubble.edge-u::after {
+  top: -6px;
+  bottom: auto;
+}
+.bubble.warn.mini.edge-l::after,
+.bubble.warn.mini.edge-r::after {
+  bottom: auto;
+  margin-left: 0;
+  margin-top: -4.5px;
+}
+.bubble.warn.mini.edge-l::after {
+  left: -4px;
+}
+.bubble.warn.mini.edge-r::after {
+  right: -4px;
+}
+.bubble.warn.mini.edge-u::after {
+  top: -4px;
+  bottom: auto;
+}
+/* 4~6단계 큰 일(사건·대왕 고래·대왕 참치)의 자리가 화면 밖일 때 가장자리에 붙는 노란 핀(game.js updateGoal). 꼬리가 그쪽을 가리킨다 */
+.bubble.goal-edge {
+  background: var(--mustard);
+  color: var(--ink);
+  font-size: 16px;
+  padding: 4px 10px;
+  z-index: 1;
+}
+
+/* ── 떠오르는 숫자 ── */
+.float {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  color: var(--cash);
+  font-size: 28px;
+  white-space: nowrap;
+  -webkit-text-stroke: 3px rgba(12, 40, 30, 0.9);
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 rgba(12, 40, 30, 0.55);
+  animation: rise 1.25s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+.float.tip {
+  color: var(--gold);
+}
+.float.big {
+  font-size: 36px;
+}
+/* 산 순간 '무엇이 좋아졌나'(showoff.js): 좋아진 그 설비 위에 조금 작게, 조금 오래. 갈래마다 글자 색(속도 연노랑 · 값 금 · 담는 양 민트 · 일손 흰 · 등급 분홍 · 강화 금) */
+.float.up {
+  font-size: 22px;
+  color: #eef7ff;
+  -webkit-text-stroke: 3px rgba(16, 38, 70, 0.92);
+  text-shadow: 0 3px 0 rgba(16, 38, 70, 0.5);
+  animation: riseUp 2.2s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+.float.up small {
+  display: block;
+  font-size: 16px;
+  text-align: center;
+}
+.float.up.sp {
+  color: #ffe08a;
+}
+.float.up.val,
+.float.up.lv {
+  color: #ffd86a;
+}
+.float.up.cap {
+  color: #9ff2cf;
+}
+.float.up.tier {
+  color: #ffc2e2;
+}
+@keyframes riseUp {
+  0% { transform: translate(-50%, -30%) scale(0.7); opacity: 0; }
+  12% { transform: translate(-50%, -60%) scale(1.08); opacity: 1; }
+  22% { transform: translate(-50%, -70%) scale(1); }
+  78% { opacity: 1; }
+  100% { transform: translate(-50%, -150%) scale(1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .float.up { animation: fadeUp 2.2s linear forwards; }
+}
+@keyframes fadeUp {
+  0% { transform: translate(-50%, -80%); opacity: 0; }
+  10% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translate(-50%, -80%); opacity: 0; }
+}
+@keyframes rise {
+  0% { transform: translate(-50%, -30%) scale(0.6); opacity: 0; }
+  15% { transform: translate(-50%, -60%) scale(1.15); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(-50%, -190%) scale(1); opacity: 0; }
+}
+
+/* ── 토스트 ── */
+/* 안내 띠 아래 끝(--goal-b)에서 --toast-gap만큼 내린다. 띠가 없으면 안전 여백과 상태 딱지 높이로 자리를 잡는다.
+   한국어는 낱말 가운데서 줄을 바꾸지 않는다(keep-all): 긴 줄은 띄어쓰기에서만 접히고, 두 줄이면 길이를 고르게 나눈다 */
+.toast {
+  position: fixed;
+  z-index: 4;
+  left: 50%;
+  top: calc(var(--goal-b, calc(var(--safe-t) + 73px + var(--status-h, 0px))) + var(--toast-gap, 15px));
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  /* 폭은 글 길이만큼(상한은 max-width): left: 50%인 상자는 그냥 두면 화면 오른쪽 절반 폭에서 줄이 접힌다 */
+  width: max-content;
+  min-width: 220px;
+  max-width: calc(100% - 32px);
+  padding: 12px 24px 13px;
+  border-radius: 20px;
+  background: var(--ink);
+  color: #fff;
+  text-align: center;
+  line-height: 1.25;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+  pointer-events: none;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.18), 0 16px 34px rgba(6, 20, 36, 0.35);
+  transform: translate(-50%, -16px) scale(0.85);
+  opacity: 0;
+  transition: transform 0.38s cubic-bezier(0.2, 1.5, 0.4, 1), opacity 0.25s;
+}
+.toast.show {
+  transform: translate(-50%, 0) scale(1);
+  opacity: 1;
+}
+.toast b {
+  font-weight: 400;
+  font-size: 26px;
+  color: var(--mustard);
+}
+.toast span {
+  font-size: 15px;
+  opacity: 0.9;
+}
+.toast.gold {
+  background: linear-gradient(160deg, #ffe08a, #e9a325);
+  color: var(--ink);
+}
+.toast.gold b {
+  color: var(--ink);
+}
+/* 금빛 물결 예고·끝: gold 꾸밈은 다른 토스트가 떠 있으면 버려져서(ui.toast) 따로 둔다 */
+.toast.tide {
+  background: linear-gradient(160deg, #3a4a63, #1f2a3d);
+  box-shadow: 0 0 0 3px #ffd04a, 0 6px 0 rgba(0, 0, 0, 0.18), 0 16px 34px rgba(6, 20, 36, 0.35);
+}
+.toast.tide b {
+  color: #ffd04a;
+}
+/* 플레이어를 덮는 동안(ui.js coverToast)에는 비쳐 보이게 */
+.toast.show.see {
+  opacity: 0.3;
+}
+/* 폰: 경기장 한가운데를 덮지 않게 글씨·여백·폭을 줄이고 안내 띠에 바짝 붙인다(가로로 쥔 폰은 아래 낮은 화면 규칙이 크기를 정한다) */
+@media (max-width: 600px) {
+  .toast {
+    --toast-gap: 6px;
+    gap: 1px;
+    min-width: 0;
+    /* 폭 상한은 여백까지 친 겉폭이다(안폭이면 여백 28px이 더해져 320px 폰에서 화면 밖으로 나간다) */
+    box-sizing: border-box;
+    max-width: min(296px, calc(100% - 24px));
+    padding: 6px 14px 7px;
+    border-radius: 14px;
+    box-shadow: 0 4px 0 rgba(0, 0, 0, 0.16), 0 10px 22px rgba(6, 20, 36, 0.3);
+  }
+  .toast b {
+    font-size: 18px;
+  }
+  .toast span {
+    font-size: 12.5px;
+  }
+  .toast.tide {
+    box-shadow: 0 0 0 2px #ffd04a, 0 4px 0 rgba(0, 0, 0, 0.16), 0 10px 22px rgba(6, 20, 36, 0.3);
+  }
+}
+
+/* ── 이벤트 배너(game.announce) ── 큰 사건이 시작될 때 안내 띠 바로 밑에 3초 남짓 뜬다. 토스트와 따로 줄을 선다
+   (넘치면 급하지 않은 배너부터 버린다: ui.banner·trimBanners). 떠 있는 토스트는 배너 밑으로 내려간다(ui.placeToast) */
+.ebanner {
+  --eb-ring: rgba(255, 255, 255, 0.92);
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  /* 안내 띠 바로 아래(--goal-b: ui.placeBanner가 잰다). 띠가 없을 때는 토스트의 기본 자리 */
+  top: calc(var(--goal-b, calc(var(--safe-t) + 73px + var(--status-h, 0px))) + 6px);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto;
+  gap: 3px;
+  justify-items: center;
+  align-items: center;
+  width: max-content;
+  min-width: min(360px, calc(100% - 24px));
+  max-width: min(560px, calc(100% - 24px));
+  padding: 12px 28px 14px;
+  border-radius: 22px;
+  background: linear-gradient(160deg, #2f5d93, #18304f);
+  color: #fff;
+  text-align: center;
+  line-height: 1.2;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+  pointer-events: none;
+  box-shadow: 0 0 0 3px var(--eb-ring), 0 7px 0 rgba(0, 0, 0, 0.2), 0 18px 40px rgba(6, 20, 36, 0.45);
+  transform: translate(-50%, -26px) scale(0.72);
+  opacity: 0;
+  transition: transform 0.42s cubic-bezier(0.18, 1.6, 0.4, 1), opacity 0.22s;
+}
+/* display: grid가 [hidden](기본 display: none)을 이기므로 숨김을 따로 적는다(숨은 배너가 보조 기술에 남지 않게) */
+.ebanner[hidden] {
+  display: none;
+}
+.ebanner.show {
+  transform: translate(-50%, 0) scale(1);
+  opacity: 1;
+  animation: ebannerRing 1s ease-in-out 0.45s 2;
+}
+@keyframes ebannerRing {
+  50% {
+    box-shadow: 0 0 0 7px var(--eb-ring), 0 7px 0 rgba(0, 0, 0, 0.2), 0 18px 40px rgba(6, 20, 36, 0.45);
+  }
+}
+.ebanner b {
+  font-weight: 400;
+  font-size: 34px;
+  color: #ffd34d;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+.ebanner span {
+  font-size: 17px;
+  opacity: 0.96;
+}
+/* 그림이 있는 사건(고래): 왼쪽 동그라미에 그림, 글은 오른쪽 두 줄 */
+.ebanner.has-ico {
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  justify-items: start;
+  text-align: left;
+}
+.ebanner .eb-ico {
+  grid-row: 1 / span 2;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.ebanner .eb-ico[hidden] {
+  display: none;
+}
+/* 짧은 배너(자주 오는 사건의 두 번째부터): 제목만 */
+.ebanner.compact {
+  min-width: 0;
+  padding: 7px 22px 9px;
+}
+.ebanner.compact b {
+  font-size: 24px;
+}
+/* 플레이어를 덮는 동안(ui.coverToast)은 비쳐 보이게 */
+.ebanner.show.see {
+  opacity: 0.35;
+}
+/* 사건마다 색을 입힌다(대왕 참치는 기본 바다색) */
+.ebanner.t-tide {
+  --eb-ring: #ffd04a;
+  background: linear-gradient(160deg, #3a4a63, #1f2a3d);
+}
+.ebanner.t-tour {
+  background: linear-gradient(160deg, #e45d79, #a8304d);
+}
+.ebanner.t-tour b {
+  color: #fff3c4;
+}
+.ebanner.t-ship {
+  background: linear-gradient(160deg, #23859a, #135566);
+}
+.ebanner.t-ship b {
+  color: #ffe8a3;
+}
+.ebanner.t-royal {
+  --eb-ring: #ffd04a;
+  background: linear-gradient(160deg, #7a49b5, #44246b);
+}
+.ebanner.t-party {
+  background: linear-gradient(160deg, #ff6f91, #c8402a);
+}
+.ebanner.t-party b {
+  color: #fff1c9;
+}
+.ebanner.t-nation {
+  --eb-ring: #ffd04a;
+  background: linear-gradient(160deg, #2f7fb0, #1a4a7a);
+}
+.ebanner.t-nation b {
+  color: #fffbe8;
+}
+.ebanner.t-fest {
+  --eb-ring: #ffd04a;
+  background: linear-gradient(160deg, #8a52c4, #4a2678);
+}
+.ebanner.t-fest b {
+  color: #ffe8a3;
+}
+.ebanner.t-whale {
+  --eb-ring: #bfe9ff;
+  background: linear-gradient(160deg, #2c70b8, #163f6e);
+}
+.ebanner.t-whale b {
+  color: #d7f2ff;
+}
+.ebanner.t-goldwhale {
+  --eb-ring: #fff3c0;
+  background: linear-gradient(160deg, #ffe08a, #e09a1f);
+  color: var(--ink);
+}
+.ebanner.t-goldwhale b {
+  color: var(--ink);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+/* 폰 세로: 그래도 토스트(18px)보다 크게. 폭은 화면에서 양옆 12px */
+@media (max-width: 600px) {
+  .ebanner {
+    gap: 2px;
+    min-width: 0;
+    max-width: min(336px, calc(100% - 24px));
+    padding: 10px 16px 11px;
+    border-radius: 18px;
+  }
+  .ebanner b {
+    font-size: 24px;
+  }
+  .ebanner span {
+    font-size: 14px;
+  }
+  .ebanner .eb-ico {
+    width: 28px;
+    height: 28px;
+  }
+  .ebanner.compact b {
+    font-size: 18px;
+  }
+  .ebanner.compact {
+    padding: 6px 16px 7px;
+  }
+}
+/* 낮은 화면(가로로 쥔 폰): 윗줄 바로 밑에 낮게. 폭은 알림과 같은 340px까지(왼쪽 딱지 줄이 그 밖에서 줄을 바꾼다: .status) */
+@media (max-height: 480px) and (orientation: landscape) {
+  .ebanner {
+    padding: 6px 20px 8px;
+    gap: 1px;
+    min-width: 0;
+    max-width: min(340px, calc(100% - 32px));
+  }
+  .ebanner b {
+    font-size: 20px;
+  }
+  .ebanner span {
+    font-size: 12.5px;
+  }
+  .ebanner .eb-ico {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+/* ── 조이스틱 ── 고리 반지름 --joy-r는 input.js가 화면에 맞춰 정한다(짧은 변의 15%, 52~76px).
+   손잡이 중심은 고리 반지름까지만 간다. 터치 화면에서는 .rest(쉬는 자리, 흐리게)로 늘 떠 있고, 손을 떼면 .home이 붙어
+   손잡이는 튕겨 돌아오고 고리는 제자리로 미끄러진다 */
+.joy {
+  --r: var(--joy-r, 58px);
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.joy-base {
+  position: absolute;
+  box-sizing: border-box;
+  width: calc(var(--r) * 2 + 6px);
+  height: calc(var(--r) * 2 + 6px);
+  margin: calc(var(--r) * -1 - 3px) 0 0 calc(var(--r) * -1 - 3px);
+  border-radius: 50%;
+  /* 눈밭(흰 바닥) 위에서도 보이게 안쪽을 남색으로 살짝 깐다 */
+  background: radial-gradient(circle, rgba(14, 34, 56, 0.1), rgba(14, 34, 56, 0.24));
+  border: 3px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 4px 18px rgba(6, 20, 36, 0.25), inset 0 0 0 1px rgba(14, 34, 56, 0.25);
+}
+/* 미는 쪽 고리 가장자리가 세기(--m)만큼 밝아진다(--a: 위가 0도, 시계 방향) */
+.joy-dir {
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(from calc(var(--a, 0deg) - 50deg), rgba(255, 232, 160, 0.95) 0deg 100deg, transparent 100deg);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 10px), #000 calc(100% - 9px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 10px), #000 calc(100% - 9px));
+  opacity: var(--m, 0);
+}
+.joy-knob {
+  position: absolute;
+  width: calc(var(--r) * 0.9);
+  height: calc(var(--r) * 0.9);
+  margin: calc(var(--r) * -0.45) 0 0 calc(var(--r) * -0.45);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 0 rgba(23, 50, 77, 0.25), 0 6px 14px rgba(6, 20, 36, 0.3);
+}
+.joy.rest .joy-base,
+.joy.rest .joy-knob {
+  opacity: 0.42;
+}
+.joy.home {
+  transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.joy.home .joy-base {
+  transition: opacity 0.3s;
+}
+.joy.home .joy-knob {
+  transition: transform 0.38s cubic-bezier(0.3, 1.8, 0.5, 1), opacity 0.3s;
+}
+/* 첫 이동 전까지: 쉬는 조이스틱 위에 '끌어서 이동', 손잡이가 위로 살짝 끌려 보인다 */
+.joy-tip {
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--r) + 12px);
+  transform: translateX(-50%);
+  display: none;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--ink-glass);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.joy.rest.tip .joy-tip {
+  display: block;
+}
+.joy.rest.tip .joy-knob {
+  animation: joyNudge 1.8s ease-in-out infinite;
+}
+@keyframes joyNudge {
+  0%, 60%, 100% { translate: 0 0; }
+  30% { translate: 0 calc(var(--r) * -0.42); }
+}
+/* 쉬는 자리: 세로는 아래 가운데, 가로는 왼쪽 아래(안전 영역 위). input.js가 이 점을 읽어 간다 */
+.joy-home {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--safe-b) + 26px + var(--joy-r, 58px));
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+@media (orientation: landscape) {
+  .joy-home {
+    left: calc(var(--safe-l) + 30px + var(--joy-r, 58px));
+    bottom: calc(var(--safe-b) + 22px + var(--joy-r, 58px));
+  }
+}
+body.prestart .joy {
+  display: none;
+}
+
+/* ── 메뉴: 화면 거리(멀리 / 가까이) ── */
+.view-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+  font-size: 16px;
+}
+.seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(23, 50, 77, 0.1);
+}
+.seg button {
+  min-width: 72px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 17px;
+  cursor: pointer;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--mustard);
+  box-shadow: 0 3px 0 var(--mustard-deep);
+}
+
+/* ── 전체 화면 패널 ── */
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--safe-t) + 16px) max(16px, var(--safe-r)) calc(var(--safe-b) + 16px) max(16px, var(--safe-l));
+  font-family: var(--font);
+}
+.screen.dim {
+  background: rgba(8, 24, 40, 0.55);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.start {
+  grid-template-rows: 1fr auto;
+  place-items: initial;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(8, 30, 52, 0.35) 0%, rgba(8, 30, 52, 0) 32%, rgba(8, 30, 52, 0) 60%, rgba(8, 30, 52, 0.62) 100%);
+  cursor: pointer;
+}
+.logo {
+  position: relative;
+  align-self: start;
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  margin-top: 3vh;
+  text-align: center;
+  color: #fff;
+}
+.logo-kicker {
+  display: inline-block;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: var(--mustard);
+  color: var(--ink);
+  font-size: 18px;
+  transform: rotate(-3deg);
+  box-shadow: 0 4px 0 var(--mustard-deep);
+  animation: logoIn 0.9s cubic-bezier(0.2, 1.3, 0.35, 1) both;
+}
+.logo h1 {
+  margin: 8px 0 0;
+  font-weight: 400;
+  font-size: clamp(64px, 19vw, 118px);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: #fff;
+  -webkit-text-stroke: 12px var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0 9px 0 var(--ink), 0 18px 30px rgba(4, 18, 32, 0.45);
+  text-wrap: balance;
+}
+.logo-text {
+  display: inline-block;
+  animation: logoIn 0.9s cubic-bezier(0.2, 1.3, 0.35, 1) both;
+}
+/* 그림 로고: 받아지면 글자 로고를 대신한다(못 받으면 글자 로고가 그대로 남는다). 매달린 간판처럼 떨어져 흔들린다 */
+.logo-art {
+  display: none;
+  width: min(94vw, 470px);
+  height: auto;
+  filter: drop-shadow(0 9px 0 rgba(8, 26, 44, 0.3)) drop-shadow(0 20px 26px rgba(4, 18, 32, 0.4));
+  transform-origin: 50% -30%;
+  animation: signDrop 1s cubic-bezier(0.2, 1.25, 0.35, 1) both, signSway 6s ease-in-out 1s infinite;
+}
+body.has-logo .logo-art {
+  display: block;
+}
+body.has-logo .logo h1 {
+  margin: 0;
+  font-size: 0;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
+body.has-logo .logo-text,
+body.has-logo .logo-kicker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@keyframes signDrop {
+  0% { transform: translateY(-115%) rotate(-7deg); }
+  100% { transform: none; }
+}
+@keyframes signSway {
+  0%, 100% { transform: rotate(-1.1deg); }
+  50% { transform: rotate(1.1deg); }
+}
+@keyframes logoIn {
+  0% { transform: translateY(-30px) scale(0.8); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+/* 잡고 · 썰고 · 팔고: 삐뚤게 붙인 딱지 세 장이 차례로 튀어나온다 */
+.verbs {
+  display: flex;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.verbs li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 13px 5px 8px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1.2;
+  box-shadow: 0 4px 0 rgba(23, 50, 77, 0.28), 0 10px 18px rgba(6, 20, 36, 0.22);
+  animation: chipIn 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.verbs li:nth-child(1) { rotate: -4deg; animation-delay: 0.7s; }
+.verbs li:nth-child(2) { rotate: 2deg; translate: 0 5px; animation-delay: 0.85s; }
+.verbs li:nth-child(3) { rotate: -2deg; animation-delay: 1s; }
+.verbs svg {
+  display: block;
+}
+@keyframes chipIn {
+  0% { transform: scale(0.3); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+/* 눈: 무늬 두 겹을 한 칸씩 내려 보내 끝없이 내리게 한다(비스듬히 눕혀 바람결을 준다) */
+.snow,
+.snow::after {
+  position: absolute;
+  inset: -420px -140px -40px -140px;
+  pointer-events: none;
+}
+.snow {
+  transform: rotate(9deg);
+}
+.snow::before,
+.snow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat;
+}
+.snow::before {
+  background-image: radial-gradient(circle at 24px 38px, rgba(255, 255, 255, 0.95) 0 2.2px, transparent 2.8px), radial-gradient(circle at 132px 112px, rgba(255, 255, 255, 0.8) 0 1.5px, transparent 2.1px), radial-gradient(circle at 76px 188px, rgba(255, 255, 255, 0.9) 0 2.7px, transparent 3.3px), radial-gradient(circle at 196px 22px, #fff 0 1.3px, transparent 1.9px);
+  background-size: 240px 240px;
+  animation: snowA 12s linear infinite;
+}
+.snow::after {
+  background-image: radial-gradient(circle at 60px 70px, rgba(255, 255, 255, 0.9) 0 3.6px, transparent 4.6px), radial-gradient(circle at 250px 210px, rgba(255, 255, 255, 0.75) 0 4.4px, transparent 5.6px), radial-gradient(circle at 170px 320px, rgba(255, 255, 255, 0.85) 0 3px, transparent 4px);
+  background-size: 380px 380px;
+  animation: snowB 8s linear infinite;
+}
+@keyframes snowA {
+  to { transform: translate3d(0, 240px, 0); }
+}
+@keyframes snowB {
+  to { transform: translate3d(0, 380px, 0); }
+}
+/* 시작하면 간판은 위로, 아래 묶음은 아래로 빠진다 */
+.start.leaving {
+  pointer-events: none;
+  background: transparent;
+  transition: background 0.45s;
+}
+.start.leaving .logo {
+  animation: logoOut 0.45s cubic-bezier(0.5, 0, 0.9, 0.4) forwards;
+}
+.start.leaving .start-bottom {
+  animation: bottomOut 0.4s cubic-bezier(0.5, 0, 0.9, 0.4) forwards;
+}
+.start.leaving .snow {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+@keyframes logoOut {
+  to { transform: translateY(-130%) rotate(4deg); opacity: 0; }
+}
+@keyframes bottomOut {
+  to { transform: translateY(120%); opacity: 0; }
+}
+.start-bottom {
+  align-self: end;
+  justify-self: center;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  margin-bottom: 4vh;
+}
+.hint {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 15px;
+  text-align: center;
+}
+.hint.best {
+  color: var(--gold);
+  font-size: 16px;
+}
+/* 이어하기 요약: 지난 캠프가 어디까지 왔는지 딱지 몇 장으로 */
+.resume {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+}
+.resume span {
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--ink-glass);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.resume b {
+  font-weight: 400;
+  color: var(--mustard);
+}
+/* 이어서 하는 사람에게 조작 안내는 다시 보여 주지 않는다(낮은 화면에서 자리도 모자란다) */
+body.has-save .start-bottom .hint:not(.best) {
+  display: none;
+}
+.textlink {
+  padding: 4px 10px;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.9);
+  font-family: var(--font);
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  -webkit-text-stroke: 3px rgba(14, 34, 56, 0.7);
+  paint-order: stroke fill;
+}
+.fresh-confirm {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 12px 16px 14px;
+  border-radius: 20px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 6px 0 rgba(23, 50, 77, 0.2), 0 14px 26px rgba(4, 18, 32, 0.35);
+  cursor: default;
+}
+.fresh-confirm p {
+  margin: 0;
+  font-size: 15px;
+}
+.fresh-confirm .row {
+  display: flex;
+  gap: 8px;
+}
+
+.cta,
+.ghost,
+.danger {
+  font-family: var(--font);
+  font-size: 22px;
+  border-radius: 999px;
+  padding: 13px 34px 14px;
+  cursor: pointer;
+  border: 0;
+  pointer-events: auto;
+}
+.cta {
+  background: var(--mustard);
+  color: var(--ink);
+  box-shadow: 0 6px 0 var(--mustard-deep), 0 14px 26px rgba(6, 20, 36, 0.3);
+  animation: ctaBreath 1.6s ease-in-out infinite;
+}
+.cta:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--mustard-deep), 0 8px 16px rgba(6, 20, 36, 0.3);
+}
+@keyframes ctaBreath {
+  50% { transform: scale(1.04); }
+}
+.cta:disabled {
+  animation: none;
+  opacity: 0.6;
+  cursor: progress;
+}
+.ghost {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px rgba(23, 50, 77, 0.35);
+  font-size: 18px;
+}
+.danger {
+  background: var(--tomato);
+  color: #fff;
+  font-size: 18px;
+  box-shadow: 0 5px 0 #b13a22;
+}
+
+/* 낮은 가로 화면에서도 카드가 화면 안에서 스크롤되게 행을 화면 높이로 묶는다 */
+.screen.dim {
+  grid-template-rows: minmax(0, 1fr);
+}
+.card {
+  box-sizing: border-box;
+  width: min(100%, 424px);
+  max-height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  padding: 24px 22px;
+  border-radius: 26px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: center;
+  box-shadow: 0 8px 0 rgba(23, 50, 77, 0.2), 0 24px 50px rgba(4, 18, 32, 0.4);
+  animation: cardIn 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.card h2 {
+  margin: 0;
+  font-weight: 400;
+  font-size: 32px;
+  text-wrap: balance;
+}
+.card p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  /* 한글은 낱말 중간에서 줄이 바뀌지 않게 */
+  word-break: keep-all;
+}
+.menu-progress {
+  opacity: 0.75;
+}
+.card .menu-save {
+  margin-top: -6px;
+  font-size: 14px;
+  opacity: 0.6;
+}
+.menu-save:empty,
+.best-line:empty {
+  display: none;
+}
+.confirm {
+  display: grid;
+  gap: 10px;
+}
+.confirm .row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+@keyframes cardIn {
+  0% { transform: scale(0.85); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+.finale-card .kicker {
+  color: var(--tomato);
+  font-size: 17px;
+}
+.stats {
+  width: 100%;
+  margin: 4px 0 6px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.stats div {
+  padding: 10px 8px;
+  border-radius: 16px;
+  background: rgba(23, 50, 77, 0.07);
+}
+.stats dt {
+  font-size: 13px;
+  opacity: 0.7;
+}
+.stats dd {
+  margin: 2px 0 0;
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+}
+/* 팔린 요리(구이 n판 · 덮밥 n그릇)는 반 칸에 들어가지 않아 한 줄을 다 쓴다 */
+.stats .wide {
+  grid-column: 1 / -1;
+}
+.stats .wide dd {
+  word-break: keep-all;
+}
+/* 박람회 카드의 전체 시간: 판의 기록이라 크게 */
+.finale-card .stats .total {
+  background: rgba(246, 195, 68, 0.24);
+}
+.finale-card .stats .total dd {
+  font-size: 30px;
+}
+.finale-card .best-line {
+  margin-top: -4px;
+  font-size: 15px;
+  opacity: 0.75;
+}
+/* 완성 카드의 소문 한 줄(이야기가 다음 단계로 이어진다): 제목 바로 밑에 작게 */
+.finale-card .rumor {
+  margin: -6px 0 0;
+  font-size: 14px;
+  line-height: 1.35;
+  opacity: 0.72;
+  word-break: keep-all;
+}
+.finale-card .rumor:empty {
+  display: none;
+}
+.finale-actions {
+  width: 100%;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+/* 카드가 화면을 넘을 때만 소문 줄을 접는다(cards.js fitCard가 .tight를 단다: 카드가 뜰 때·화면 크기가 바뀔 때 잰다).
+   낮은 화면이라도 들어가면 다음 단계 예고가 보인다 */
+.card.finale-card.tight .rumor {
+  display: none;
+}
+/* 카드를 재는 동안(cards.js fitCard)은 전환 없이 바로 바뀐 값으로 잰다 */
+.card.fitting,
+.card.fitting * {
+  transition-property: none !important;
+}
+/* 소문 줄을 접어도 넘치면(.tighter: 최고 기록 줄이 붙은 카드 등) 줄 사이와 칸 안쪽을 좁힌다(누르는 단추 높이는 그대로).
+   늘 .tight와 함께 붙는다: 화면 크기별 카드 규칙(.has-run 등)보다 앞서게 둘을 같이 쓴다 */
+.card.finale-card.tight.tighter {
+  gap: 3px;
+  padding-top: 8px;
+  padding-bottom: 9px;
+}
+.card.finale-card.tight.tighter .stats {
+  gap: 4px;
+}
+.card.finale-card.tight.tighter .stats div {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+.card.finale-card.tight.tighter .run-rec {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.card.finale-card.tight.tighter .finale-actions {
+  gap: 6px;
+}
+
+/* ── 마지막 단계 카드(참치랜드 완성!, cards.js) ── 트로피와 판 전체 시간, 여섯 단계 시간을 점으로 이은 시간줄(가로 화면은 트로피 옆),
+   이 단계 칸 셋, 잡은 것 한 줄, 맺음 줄 순이다. 시간은 한 꼴(12:34 · 1:02:03) */
+.run-rec {
+  box-sizing: border-box;
+  width: 100%;
+  display: grid;
+  gap: 9px;
+  padding: 11px 10px 10px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(246, 195, 68, 0.34), rgba(246, 195, 68, 0.13));
+  box-shadow: inset 0 0 0 2px rgba(201, 146, 42, 0.32);
+}
+.run-hero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.run-trophy {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  filter: drop-shadow(0 2px 0 rgba(140, 90, 10, 0.3));
+}
+.card .run-total {
+  display: grid;
+  justify-items: start;
+  line-height: 1.05;
+  text-align: left;
+}
+.run-total span {
+  font-size: 13px;
+  opacity: 0.72;
+}
+.run-total b {
+  font-weight: 400;
+  font-size: 36px;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+/* 시간줄: 여섯 단계가 점으로 이어진다(칸 사이를 잇는 선 위에 단계 점, 마지막 단계 점은 토마토색) */
+.run-splits {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.run-splits::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 10%;
+  right: 10%;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(201, 146, 42, 0.5);
+}
+.run-splits li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  padding-top: 16px;
+}
+.run-splits li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 13px;
+  height: 13px;
+  margin-left: -6.5px;
+  border-radius: 50%;
+  background: var(--mustard);
+  box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 4px rgba(201, 146, 42, 0.45);
+}
+.run-splits li:last-child::before {
+  background: var(--tomato);
+}
+.run-splits span {
+  font-size: 11.5px;
+  line-height: 1.2;
+  opacity: 0.7;
+}
+/* 320px 폰에서도 여섯 단계 칸에 '12:34'가 들어가게 글씨를 맞춘다 */
+.run-splits b {
+  font-weight: 400;
+  font-size: 15.5px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* 한 시간이 넘는 구간(1:02:03)이 있으면 일곱 글자가 칸을 넘지 않게 여섯 칸을 함께 줄인다(cards.js의 .long) */
+.run-splits.long b {
+  font-size: 12.5px;
+  letter-spacing: -0.2px;
+}
+/* 이 단계 칸 셋은 한 줄(총 매출 칸이 조금 넓다) */
+.finale-card .stats.run-stats {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr);
+  margin: 0;
+}
+.finale-card .run-stats dd {
+  white-space: nowrap;
+  font-size: 19px;
+}
+.card .run-feats {
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+.run-feats:empty {
+  display: none;
+}
+.card .run-thanks {
+  font-size: 18px;
+  line-height: 1.3;
+  color: var(--tomato);
+}
+/* 넓고 낮은 화면(노트북 1280×720 등): 마지막 카드는 조금 넓게 펴고 시간줄을 트로피 옆에 둔다(단추까지 들어가게) */
+@media (min-width: 700px) and (min-height: 481px) and (max-height: 820px) and (orientation: landscape) {
+  .card.finale-card.has-run {
+    width: min(100%, 600px);
+  }
+  .run-rec {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 6px 18px;
+    padding: 10px 16px;
+  }
+}
+/* 흔한 폰 높이(641~720px 세로): 시간줄을 조금 줄인다 */
+@media (max-height: 720px) and (orientation: portrait) {
+  .run-rec {
+    gap: 7px;
+    padding: 8px;
+  }
+  .run-trophy {
+    width: 38px;
+    height: 38px;
+  }
+  .run-total b {
+    font-size: 30px;
+  }
+  .card .run-thanks {
+    font-size: 16px;
+  }
+}
+/* 아주 낮은 세로 폰(320×568 등): 단추까지 스크롤 없이 들어가게 더 줄인다 */
+@media (max-height: 640px) and (orientation: portrait) {
+  .run-rec {
+    gap: 5px;
+    padding: 6px 6px 7px;
+    border-radius: 14px;
+  }
+  .run-hero {
+    gap: 8px;
+  }
+  .run-trophy {
+    width: 32px;
+    height: 32px;
+  }
+  .run-total span {
+    font-size: 11.5px;
+  }
+  .run-total b {
+    font-size: 26px;
+  }
+  .run-splits li {
+    padding-top: 14px;
+  }
+  .run-splits b {
+    font-size: 15.5px;
+  }
+  .card .run-feats {
+    font-size: 12.5px;
+    line-height: 1.3;
+  }
+  .card .run-thanks {
+    font-size: 15px;
+  }
+}
+/* 가로 폰: 시간줄을 트로피 옆 한 줄로, 칸 셋은 이름과 값을 한 줄에, 줄 사이를 좁혀 최고 기록 줄이 붙어도
+   단추까지 들어가게(844×390에서 이렇게 줄이지 않으면 단추가 화면 밖으로 넘친다) */
+@media (max-height: 480px) and (orientation: landscape) {
+  .card.finale-card.has-run {
+    gap: 5px;
+    padding-top: 10px;
+    padding-bottom: 12px;
+  }
+  .finale-card.has-run .run-stats div {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 6px;
+    padding: 4px 8px;
+  }
+  .finale-card.has-run .run-stats dd {
+    margin: 0;
+  }
+  .run-rec {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 14px;
+    padding: 6px 12px;
+    border-radius: 14px;
+  }
+  .run-trophy {
+    width: 32px;
+    height: 32px;
+  }
+  .run-total span {
+    font-size: 11px;
+  }
+  .run-total b {
+    font-size: 25px;
+  }
+  .run-splits li {
+    padding-top: 14px;
+  }
+  .run-splits b {
+    font-size: 15.5px;
+  }
+  .card .run-feats {
+    font-size: 12.5px;
+    line-height: 1.3;
+  }
+  .card .run-thanks {
+    font-size: 15px;
+  }
+}
+
+/* ── 캠프 계획 ── 차례(마디)마다 한 줄: 지은 것은 그림 띠, 지금·다음 차례와 단계 끝만 칸(패드 그림·이름·상태).
+   머리와 설명 칸은 제자리에 두고 줄 묶음만 스크롤한다(.card.plan-card는 가로 화면 .card 규칙보다 앞선다).
+   폰에서는 화면 가장자리 여백을 줄여 칸 다섯이 한 줄에 들어가게 한다 */
+.screen.plan {
+  padding: calc(var(--safe-t) + 8px) max(6px, var(--safe-r)) calc(var(--safe-b) + 8px) max(6px, var(--safe-l));
+}
+.card.plan-card {
+  width: min(100%, 560px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  padding: 10px 9px 9px;
+  overflow: hidden;
+  text-align: left;
+}
+.plan-card > * {
+  flex: none;
+}
+.plan-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 6px;
+}
+.plan-titles {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+}
+.card .plan-titles h2 {
+  font-size: 24px;
+}
+.card .plan-meta {
+  display: flex;
+  gap: 10px;
+  font-size: 15px;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+.plan-meta b {
+  font-weight: 400;
+}
+.pm-clock::before {
+  content: "⏱ ";
+}
+.plan-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(23, 50, 77, 0.09);
+  color: var(--ink);
+  cursor: pointer;
+}
+.plan-close:active {
+  transform: scale(0.94);
+}
+.card .plan-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding-left: 6px;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.plan-legend .lg {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.plan-legend .own {
+  color: #23733b;
+}
+.plan-legend .can {
+  color: #1f7a45;
+}
+.plan-legend .can::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 2px var(--cash);
+  background: #effcf3;
+}
+.plan-legend .lock {
+  color: #8a5530;
+}
+.plan-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+/* 줄 묶음은 세로로만 스크롤한다(옆으로 넘치는 것은 각 줄이 따로 민다) */
+.plan-rows {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 1px;
+}
+.plan-row {
+  min-width: 0;
+}
+.card .plan-row h3 {
+  margin: 0 0 -2px 7px;
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 1.2;
+  opacity: 0.6;
+}
+/* 단계 머리글(1단계 · 참치 캠프 / 2단계 · 부두 시장) */
+.card .plan-stage {
+  margin: 6px 0 0 4px;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.card .plan-stage:first-child {
+  margin-top: 0;
+}
+.card .plan-stage.later {
+  opacity: 0.55;
+}
+/* 지금 차례 줄: 머리글을 진하게, 줄 바탕을 옅은 금색으로(바닥에 지금 떠 있는 패드가 이 줄이다) */
+.plan-row.now {
+  border-radius: 14px;
+  background: rgba(246, 195, 68, 0.16);
+}
+.card .plan-row.now h3 {
+  padding-top: 5px;
+  opacity: 1;
+  color: #8a5a00;
+}
+.card .plan-row.final h3 {
+  opacity: 0.75;
+}
+/* 지은 것: 작은 그림 띠(누를 칸이 아니다) */
+.plan-done {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 4px 4px;
+}
+.plan-done .pi {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: #2f8a4b;
+}
+/* 그 뒤 차례: 이름 없이 남은 수만 */
+.card .plan-later {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 2px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(23, 50, 77, 0.2);
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: rgba(23, 50, 77, 0.7);
+}
+.pl-dots {
+  display: inline-flex;
+  flex: none;
+  gap: 3px;
+}
+.pl-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: rgba(23, 50, 77, 0.22);
+}
+.plan-chain {
+  display: flex;
+  align-items: stretch;
+  overflow-x: auto;
+  touch-action: pan-x pan-y;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding: 7px 2px 3px;
+  /* 칸 사이(고른 칸·초점 테두리 3px가 옆 칸에 겹치지 않게) */
+  gap: 6px;
+}
+.plan-chain::-webkit-scrollbar {
+  display: none;
+}
+/* 칸 폭은 줄 폭에 맞춰 62~84px 사이로 늘고 준다: 그보다 좁아지면 줄이 옆으로 스크롤된다 */
+.plan-node {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 62px;
+  max-width: 84px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px 5px;
+  border: 0;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px rgba(23, 50, 77, 0.14);
+  color: var(--ink);
+  font-family: var(--font);
+  text-align: center;
+  cursor: pointer;
+  touch-action: pan-x pan-y;
+}
+.plan-node:active {
+  transform: scale(0.96);
+}
+.plan-node .pi,
+.pd-top .pi {
+  display: block;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: #44566e;
+}
+.plan-node .pn {
+  font-size: 12.5px;
+  line-height: 1.1;
+  word-break: keep-all;
+}
+.plan-node .ps {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin-top: auto;
+  font-size: 11.5px;
+  line-height: 1.12;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+}
+.plan-node .pc {
+  font-size: 10.5px;
+  line-height: 1.12;
+  color: #8a5530;
+  word-break: keep-all;
+}
+.plan-node .g-lock,
+.plan-node .g-check {
+  flex: none;
+}
+/* 지었어요: 초록 그림, ✓ */
+.plan-node.owned {
+  background: rgba(70, 210, 122, 0.1);
+  box-shadow: inset 0 0 0 1.5px rgba(47, 138, 75, 0.3);
+}
+.plan-node.owned .pi,
+.pd-top .pi.owned {
+  background: #2f8a4b;
+}
+.plan-node.owned .ps {
+  color: #23733b;
+}
+/* 지금 살 수 있어요: 초록 테와 초록 값 */
+.plan-node.can {
+  background: #effcf3;
+  box-shadow: inset 0 0 0 2.5px var(--cash);
+}
+.plan-node.can .pi,
+.pd-top .pi.can {
+  background: #2e9a58;
+}
+.plan-node.can .ps {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #2f9a55;
+  color: #fff;
+}
+/* 잠김: 흐린 바탕과 회색 그림, 무엇이 먼저 필요한지 */
+.plan-node.locked {
+  background: rgba(23, 50, 77, 0.05);
+  box-shadow: inset 0 0 0 1.5px rgba(23, 50, 77, 0.07);
+}
+.plan-node.locked .pi,
+.pd-top .pi.locked {
+  background: #9aa5b3;
+}
+.plan-node.locked .pn {
+  opacity: 0.8;
+}
+.plan-node.locked .ps {
+  align-items: flex-start;
+  color: #8a5530;
+  font-size: 10.5px;
+}
+.plan-node.locked .ps .g-lock {
+  margin-top: 1px;
+}
+.plan-node.locked .ps span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.plan-node.sel {
+  outline: 3px solid var(--ink);
+  outline-offset: 1px;
+}
+/* 칸 위 꼬리표: 추천(노랑) */
+.plan-node .pt {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--mustard);
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.plan-node .pt:empty {
+  display: none;
+}
+/* 추천(바닥의 '추천' 띠와 같은 칸): 금색 꼬리표와 금색 테 */
+.plan-node.rec {
+  box-shadow: inset 0 0 0 2.5px var(--mustard);
+}
+.plan-node.rec .pt {
+  background: var(--mustard);
+  color: var(--ink);
+}
+.plan-node:focus-visible {
+  outline: 3px solid var(--mustard);
+  outline-offset: 1px;
+}
+/* 고른 칸의 설명: 이름·상태, 아래에 효과와 언제 바닥에 뜨는지 */
+.plan-detail {
+  flex: none;
+  box-sizing: border-box;
+  display: grid;
+  align-content: center;
+  padding: 8px 10px;
+  border-radius: 15px;
+  background: rgba(246, 195, 68, 0.2);
+}
+.card .pd-hint {
+  font-size: 13.5px;
+  line-height: 1.35;
+  opacity: 0.75;
+  text-align: center;
+}
+.pd-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 8px;
+}
+.pd-top {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.pd-titles {
+  display: grid;
+  min-width: 0;
+}
+.pd-name {
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 1.2;
+}
+.pd-state {
+  font-size: 13px;
+  line-height: 1.25;
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+.pd-state.can {
+  color: #1f7a45;
+  opacity: 1;
+}
+.pd-state.locked {
+  color: #8a5530;
+  opacity: 1;
+}
+.card .pd-desc {
+  grid-column: 1 / -1;
+  font-size: 14.5px;
+  line-height: 1.35;
+}
+.card .pd-need {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #8a5530;
+  white-space: pre-line;
+}
+/* 넓은 화면(가로 폰·PC): 여백을 되돌리고 설명 칸을 오른쪽 옆에 세운다 */
+@media (min-width: 700px) {
+  .screen.plan {
+    padding: calc(var(--safe-t) + 12px) max(16px, var(--safe-r)) calc(var(--safe-b) + 12px) max(16px, var(--safe-l));
+  }
+  .card.plan-card {
+    width: min(100%, 800px);
+    padding: 12px 12px 12px;
+  }
+  .plan-body {
+    flex-direction: row;
+    align-items: stretch;
+  }
+  .plan-rows {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  /* 설명 칸은 글 높이만큼만 둬서 줄 묶음이 길어도 오른쪽에 빈 상자가 늘어나지 않게 한다. 열 때는 추천 칸을 고른다(treeui.js) */
+  .plan-detail {
+    width: 236px;
+    align-self: flex-start;
+    align-content: start;
+    max-height: 100%;
+    overflow-y: auto;
+    padding: 10px 12px;
+  }
+  .pd-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  /* 고른 칸 설명 밑의 안내 한 줄 */
+  .pd-body:not([hidden]) + .pd-hint {
+    margin-top: 8px;
+    padding-top: 7px;
+    border-top: 1.5px dashed rgba(23, 50, 77, 0.16);
+    font-size: 12.5px;
+  }
+}
+
+/* ── 시작 화면 링크 ── */
+.start-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body.prestart #money,
+body.prestart #status,
+body.prestart .goal {
+  display: none !important;
+}
+/* 시작 화면에서도 소리 버튼은 눌린다(HUD를 시작 화면 위에 둔다: 시작 화면이 덮으면 버튼을 누른 것이 게임 시작이 된다) */
+body.prestart #hud {
+  z-index: 6;
+}
+body.prestart #btn-menu,
+body.prestart #btn-plan {
+  display: none;
+}
+
+/* 320~360px 폰: 돈 알약과 오른쪽 버튼 셋(계획·소리·메뉴)이 한 줄에 들어가게 조금씩 줄인다 */
+/* 폰(430px 이하)에서는 시계 그림으로 이름을 붙여 계획 칩이 돈의 끝자리를 덮지 않게 한다 */
+@media (max-width: 430px) {
+  .run-clock::before {
+    content: "";
+    display: inline-block;
+    box-sizing: border-box;
+    width: 8px;
+    height: 8px;
+    margin-right: 3px;
+    vertical-align: -0.5px;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    background: linear-gradient(currentColor, currentColor) 50% 1px / 1.2px 3px no-repeat, linear-gradient(currentColor, currentColor) 2.6px 50% / 2.4px 1.2px no-repeat;
+    opacity: 0.8;
+  }
+}
+/* 아주 좁은 폰(380px 이하): 시계 그림과 계획 그림을 빼고 수와 시계만. 시계가 1:13:45까지 길어지면 계획 칩이
+   여섯 자리 돈('999,999', $1M부터는 줄여 쓴다)을 덮기 때문이다 */
+@media (max-width: 380px) {
+  .run-clock::before {
+    display: none;
+  }
+  .plan-ico {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  #money {
+    left: calc(var(--safe-l) + 10px);
+    gap: 5px;
+    padding: 4px 12px 4px 7px;
+    font-size: 21px;
+  }
+  .money-icon svg {
+    width: 28px;
+    height: 18px;
+  }
+  .hud-buttons {
+    right: calc(var(--safe-r) + 10px);
+    gap: 4px;
+  }
+  /* 좁은 폰에서는 계획 그림을 빼고 수와 시계만(돈이 여섯 자리가 되어도 버튼과 닿지 않게) */
+  .plan-chip {
+    padding: 0 8px;
+  }
+  /* 320px 폰에서 해금 수의 자릿수가 늘어도 돈을 덮지 않게 해금 글씨를 조금 줄인다 */
+  .goal-step {
+    font-size: 14px;
+  }
+  .plan-ico {
+    display: none;
+  }
+  .status,
+  .goal {
+    left: calc(var(--safe-l) + 10px);
+    max-width: calc(100% - 20px - var(--safe-l) - var(--safe-r));
+  }
+}
+
+/* 넓은 화면: 상태 딱지와 안내 줄 글씨를 조금 키운다(높이는 ui.js가 재서 안내 줄을 그만큼 내린다) */
+@media (min-width: 900px) and (min-height: 600px) {
+  .status {
+    gap: 5px 6px;
+    font-size: 15px;
+  }
+  .goal {
+    padding: 4px 14px 6px;
+    font-size: 15px;
+  }
+}
+
+/* 낮은 세로 화면(375×667 등): 완성 카드에 요리·미식가·주문 줄이 늘어도 스크롤 없이 들어가게 통계 칸을 줄인다 */
+@media (max-height: 720px) and (orientation: portrait) {
+  .stats div {
+    padding: 7px 8px;
+  }
+  .stats dd {
+    font-size: 19px;
+  }
+}
+
+/* 아주 낮은 세로 화면(320×568 등): 완성 카드가 스크롤 없이 들어가게 더 줄인다 */
+@media (max-height: 640px) and (orientation: portrait) {
+  .card.finale-card {
+    gap: 6px;
+    padding: 12px 14px 14px;
+  }
+  .finale-card h2 {
+    font-size: 24px;
+    line-height: 1.15;
+  }
+  .card.finale-card .kicker {
+    font-size: 15px;
+    line-height: 1.3;
+  }
+}
+/* 흔한 폰 높이(641~720px 세로)와 낮은 가로 화면: 칸과 줄을 줄인다. 소문 줄은 카드가 넘칠 때만 접는다(.tight: cards.js fitCard) */
+@media (max-height: 720px) and (orientation: portrait), (max-height: 420px) and (orientation: landscape) {
+  .finale-card .stats {
+    gap: 5px;
+    margin: 0;
+  }
+  .finale-card .stats div {
+    padding: 3px 6px 4px;
+    border-radius: 12px;
+  }
+  .finale-card .stats dt {
+    font-size: 11.5px;
+  }
+  .finale-card .stats dd {
+    margin-top: 0;
+    font-size: 16.5px;
+  }
+  .finale-card .stats .total dd {
+    font-size: 23px;
+  }
+  .card.finale-card .best-line {
+    margin-top: 0;
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .finale-actions {
+    gap: 7px;
+  }
+  /* 버튼은 줄여도 누르는 높이 44px는 지킨다 */
+  .finale-actions .cta {
+    min-height: 46px;
+    padding: 9px 28px 10px;
+    font-size: 19px;
+  }
+  .finale-actions .ghost {
+    min-height: 44px;
+    padding: 8px 22px;
+    font-size: 16px;
+  }
+}
+
+/* 가로 폰: 완성 카드 버튼은 낮게 줄여도 누르는 높이 44px는 지킨다 */
+@media (max-height: 480px) and (orientation: landscape) {
+  .finale-actions .cta,
+  .finale-actions .ghost {
+    min-height: 44px;
+  }
+}
+
+/* 낮은 화면(폰을 가로로 쥐었을 때): 세로 기준 배치를 그대로 쓰면 목표 띠와 알림이 화면 한가운데의 캐릭터를 덮는다.
+   위쪽 띠들을 한 줄로 모으고 알림은 그 바로 아래에 작게, 카드는 넓고 낮게 편다 */
+@media (max-height: 480px) and (orientation: landscape) {
+  #money {
+    font-size: 22px;
+    padding: 4px 14px 4px 8px;
+  }
+  /* 돈 알약이 낮아진 만큼 딱지를 올리고, 가운데 알림·배너(폭 340px까지) 밑으로 뻗지 않게 왼쪽 반에서 줄을 바꾼다
+     (오른쪽 끝 = 가운데 − 배너 최대 폭의 반 − 간격).
+     목표 띠는 윗줄이라 딱지에 밀리지 않는다(아래 .goal·.toast의 top에는 --status-h를 넣지 않는다) */
+  .status {
+    top: calc(var(--safe-t) + 56px);
+    max-width: min(480px, calc(50% - 190px - var(--safe-l)));
+  }
+  /* 안내 줄은 윗줄 가운데: 왼쪽 돈 알약과 오른쪽 버튼 셋(계획·소리·메뉴) 사이 */
+  .goal {
+    top: calc(var(--safe-t) + 17px);
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: max(150px, calc(100% - 420px - 2 * max(var(--safe-l), var(--safe-r))));
+    padding: 4px 14px 6px;
+    font-size: 14px;
+  }
+  .goal.flip {
+    animation-name: goalIn;
+  }
+  .toast {
+    --toast-gap: 6px;
+    top: calc(var(--goal-b, calc(var(--safe-t) + 46px)) + var(--toast-gap));
+    gap: 1px;
+    min-width: 0;
+    max-width: min(340px, calc(100% - 32px));
+    padding: 5px 14px 6px;
+    border-radius: 14px;
+  }
+  .toast b {
+    font-size: 17px;
+  }
+  .toast span {
+    font-size: 12.5px;
+  }
+  .logo {
+    margin-top: 2vh;
+  }
+  .logo h1 {
+    margin-top: 4px;
+    font-size: clamp(48px, 24vh, 96px);
+    -webkit-text-stroke-width: 9px;
+  }
+  .logo-art {
+    width: auto;
+    height: min(44vh, 200px);
+  }
+  .verbs {
+    margin-top: 2px;
+  }
+  .verbs li {
+    padding: 3px 11px 3px 7px;
+    font-size: 15px;
+  }
+  .start-bottom {
+    gap: 7px;
+    margin-bottom: 1vh;
+  }
+  .cta {
+    padding: 9px 28px 10px;
+    font-size: 19px;
+  }
+  .ghost,
+  .danger {
+    padding: 8px 20px 9px;
+    font-size: 16px;
+  }
+  .card {
+    width: min(100%, 580px);
+    gap: 8px;
+    padding: 14px 20px 16px;
+    border-radius: 22px;
+  }
+  .card h2 {
+    font-size: 24px;
+  }
+  .card p {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .stats {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin: 2px 0;
+  }
+  .stats div {
+    padding: 6px 4px;
+    border-radius: 12px;
+  }
+  .stats dd {
+    font-size: 17px;
+  }
+  /* 네 칸짜리 줄에서 팔린 요리는 두 칸, 미식가·주문이 한 칸씩: 두 줄에 꼭 맞는다(박람회 카드는 전체 시간이 두 칸) */
+  .stats .wide {
+    grid-column: span 2;
+  }
+  .finale-card .stats .total dd {
+    font-size: 20px;
+  }
+  /* 완성 카드의 버튼들은 나란히(좁으면 줄을 바꾼다) */
+  .finale-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+/* 말풍선(속·꼬리까지)은 전환 없이 바로 바뀐다: 위 움직임 줄이기의 0.01ms 전환이 붙으면 첫 프레임을 옛 값으로 그려
+   새 말풍선이 화면 왼쪽 위에 깜빡 뜨거나 속이 늦게 보여 빈 풍선이 된다 */
+.bubble,
+.bubble *,
+.bubble::before,
+.bubble::after {
+  transition: none;
+}

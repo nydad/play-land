@@ -1,0 +1,25 @@
+/* 5단계 「참치 나라」 꾸밈(src/nation.js가 불러온다). 바탕 꾸밈(딱지 .chip.ev5·완성 카드 .finale-card.nation)은 css/stages6.css.
+   여기는 배 말풍선(여객선·손님 배: 종류마다 그림과 수가 한 줄)과 화덕 '졸고 있어요' 말풍선 */
+
+/* 여객선·손님 배 말풍선: 그림 셋까지 한 줄로(폰 320px에서도 두 줄로 접히지 않게 그림을 조금 작게) */
+.bubble.order-sled svg + b {
+  margin-right: 2px;
+}
+.bubble.order-sled b + svg {
+  margin-left: 2px;
+}
+
+/* 사건 배너(바다 건너 손님 배): 바다 파랑에 금빛 테(style.css .ebanner.t-nation 위에 덮는다) */
+.ebanner.t-nation {
+  border-color: #ffd04a;
+}
+
+/* 화덕 발판이 조는 동안(조이스틱이 45초 동안 안 움직였다): 경고 말풍선을 조금 흐리게 숨 쉬듯 */
+.bubble.warn.nation-doze {
+  animation: tideWarn 0.9s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bubble.warn.nation-doze {
+    animation: none;
+  }
+}

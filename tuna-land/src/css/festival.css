@@ -1,0 +1,52 @@
+/* 6단계 참치 페스티벌: 상태 딱지 .chip.ev6(임금님 시식회·축제 썰매), 말풍선 안 코스 번호 동그라미(.fest-dot), 완성 카드 .finale-card.fest.
+   festival.js가 불러온다. 시식회 시작·결과 알림은 바탕의 큰 사건 배너(style.css .ebanner)가 맡는다 */
+
+/* 임금님 시식회: 붉은 비단 바탕에 금빛 점. 오는 중·시간이 얼마 안 남았을 때(warn)는 테만 숨 쉬듯(동작 줄이기면 멈춘다) */
+.chip.ev6 {
+  --chip-dot: #ffe08a;
+  border-color: rgba(255, 228, 160, 0.85);
+  background: linear-gradient(160deg, #c0303f, #7a1f2a);
+}
+.chip.ev6.warn {
+  --chip-dot: #ffd34d;
+  border-color: #ffd34d;
+  background: rgba(14, 34, 56, 0.74);
+  color: #ffe9b0;
+  animation: tideWarn 0.7s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip.ev6.warn {
+    animation: none;
+  }
+}
+
+/* 코스 번호 동그라미(①②③④): 코스 색 바탕(--c)에 흰 숫자 */
+.fest-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25em;
+  height: 1.25em;
+  margin: 0 0.08em;
+  border-radius: 50%;
+  background: var(--c, #7a1f2a);
+  color: #fff;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 0.92em;
+  line-height: 1;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+}
+.fest-dot.done {
+  background: #f2c14e;
+  color: #5a3a00;
+}
+.fest-judges {
+  display: inline-flex;
+  gap: 0.1em;
+}
+
+/* 6단계 완성 카드(판 전체를 맺는다): 금빛 테와 붉은 비단 그늘 */
+.finale-card.fest {
+  box-shadow: 0 0 0 3px #f2c14e, 0 0 0 6px #c0303f, 0 18px 50px rgba(90, 20, 30, 0.5);
+}

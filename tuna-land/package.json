@@ -1,0 +1,28 @@
+{
+  "name": "tuna-land",
+  "private": true,
+  "version": "4.1.0",
+  "type": "module",
+  "description": "참치랜드(Tuna Land) — 참치를 잡아 레이저로 손질하고 팔아서 작은 캠프를 참치랜드로 키우는 아케이드 게임",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "icons": "node scripts/make-icons.mjs",
+    "navmap": "node tests/navmap.mjs",
+    "regress": "node tests/regress.mjs",
+    "test": "node tests/tree.mjs && node tests/unlock-table.mjs",
+    "deploy": "vite build && firebase deploy --only hosting:tuna-land --project nydad-labs",
+    "deploy:rc": "vite build && firebase hosting:channel:deploy rc --only tuna-land --project nydad-labs"
+  },
+  "dependencies": {
+    "n8ao": "2.0.1",
+    "postprocessing": "6.39.5",
+    "three": "0.186.1"
+  },
+  "devDependencies": {
+    "playwright": "1.64.1",
+    "vite": "6.4.5",
+    "vite-plugin-singlefile": "2.1.0"
+  }
+}

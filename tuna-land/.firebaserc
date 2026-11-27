@@ -1,0 +1,12 @@
+{
+  "projects": {
+    "default": "nydad-labs"
+  },
+  "targets": {
+    "nydad-labs": {
+      "hosting": {
+        "tuna-land": ["tuna-land"]
+      }
+    }
+  }
+}

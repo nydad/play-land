@@ -1,0 +1,13 @@
+/* cash.js가 불러오는 자리 비움 딱지(.chip.away) 꾸밈이다. 흐린 회색 바탕에 흰 점이 고정돼 있다 */
+.chip.away {
+  --chip-dot: #e8eef5;
+  border-color: rgba(214, 224, 236, 0.75);
+  background: rgba(64, 76, 94, 0.9);
+  color: #eef3f8;
+}
+/* 폰에서 큰 사건 딱지가 앞장선 동안(.status.lead: 다른 딱지는 숨는다)에도 자리 비움 딱지는 보인다 */
+@media (max-width: 600px), (max-height: 480px) and (orientation: landscape) {
+  .status.lead > .chip.away {
+    display: inline-flex;
+  }
+}

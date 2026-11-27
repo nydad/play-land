@@ -1,0 +1,43 @@
+/* 대왕 고래(src/whale.js가 불러온다): 상태 딱지 .chip.whale, 줄다리기 말풍선 .bubble.whale-tug.
+   말풍선 색은 늘 글·발판 고리 색·자세와 짝이다(당겨요! 초록 테 + 뒤로 젖힌 몸 · 곧 버둥대요 노랑 + 든 꼬리 · 놓아요! 빨강 + 팽팽한 밧줄):
+   색을 못 가려도 글과 자세로 읽힌다 */
+.chip.whale {
+  --chip-dot: #d7f2ff;
+  border-color: rgba(215, 242, 255, 0.8);
+  background: linear-gradient(160deg, #3c74c4, #1f3f7a);
+}
+/* 오는 중(예고): 테만 숨 쉬듯(대왕 참치·왕실 행차 딱지와 같은 꼴) */
+.chip.whale.warn {
+  --chip-dot: #8fd8ff;
+  border-color: #8fd8ff;
+  background: rgba(14, 34, 56, 0.74);
+  color: #cdeeff;
+  animation: tideWarn 0.7s ease-in-out infinite alternate;
+}
+/* 줄다리기 말풍선은 글과 당긴 만큼 차오르는 막대를 표시한다. 라벨 층(#labels) 맨 위에 둬서 '놓아요!'가 떠오르는 숫자
+   (z 없음, 나중에 붙어 위에 그려진다)·경고 말풍선(.bubble.warn z 1)·손님 주문 말풍선에 덮이지 않게 */
+.bubble.whale-tug {
+  font-size: 18px;
+  z-index: 3;
+}
+.bubble.whale-tug.pull {
+  box-shadow: 0 0 0 3px #4fd17c, 0 6px 14px rgba(6, 20, 36, 0.25);
+}
+.bubble.whale-tug.tell {
+  background: #ffd04a;
+  box-shadow: 0 0 0 3px #fff6cf, 0 6px 14px rgba(6, 20, 36, 0.25);
+}
+.bubble.whale-tug.let {
+  background: #ef5a3c;
+  color: #fff;
+  box-shadow: 0 0 0 3px #ffd2c4, 0 6px 14px rgba(6, 20, 36, 0.25);
+}
+.bubble.whale-tug .pat.work::before {
+  background: #3fa6d9;
+}
+.bubble.whale-tug.let .pat.work {
+  background: rgba(255, 255, 255, 0.35);
+}
+.bubble.whale-tug.let .pat.work::before {
+  background: #fff;
+}

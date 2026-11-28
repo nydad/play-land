@@ -194,7 +194,7 @@ export function options(c,plotId) {
     const row = { family,name:f.name,role:f.role,cost,affordable:c.s.money>=cost,locked,limitReached,covers:covers(c,plotId,family),
       air:f.air,detect:!!f.levels[0].detect,armorGood:['blast','poison','elec','beam','pierce'].includes(f.dtype),
       kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,
-      dps,perHundred:per100(dps,cost) };
+      dps,perHundred:per100(dps,cost),fit:p?.open?fitFor(c,p,family):0 };
     if (family === 'tree') {
       row.yieldPerWave = yieldPerWave(c,b);
       row.paybackWaves = payback(c,cost,row.yieldPerWave);
@@ -316,13 +316,16 @@ function describe(c,t,b,buffDamage=towerMemory(c,t).buffDamage) {
 // (story: the remaining waves' groups at tuned counts and HP; endless: the preview) and recommend the
 // branch whose strong/weak role tags answer them best. null when the branches tie (within 10 %).
 export function threatWeights(c,t) {
+  const b=towerMemory(c,t).base;
+  return laneWeights(c,t.x,t.z,(t.range||b.range||b.detect||0)+NOMINAL_ENEMY_RADIUS+1,b.air,!!b.detect);
+}
+function laneWeights(c,x,z,reach,air,detect,lanes=null) {
   const s=c.s, weights=Object.create(null), tuning=c.data.TUNING, ch=s.chapter-1;
-  const b=towerMemory(c,t).base, reach=(t.range||b.range||b.detect||0)+NOMINAL_ENEMY_RADIUS+1;
   const reaches=new Map();
   const covers=path=>{
     if (!reaches.has(path)) {
       const route=c.paths.get(path);
-      reaches.set(path,!!route && (!route.air || b.air || !!b.detect) && coverage(route,t.x,t.z,reach)>=2);
+      reaches.set(path,!!route && (!route.air || air || detect) && coverage(route,x,z,reach)>=2);
     }
     return reaches.get(path);
   };
@@ -330,7 +333,10 @@ export function threatWeights(c,t) {
     const a=ENEMIES[type];
     if (!a || a.traits.includes('event') || !covers(path)) return;
     const hp=a.boss ? a.hp*(tuning.bossHpMul?.[ch]??1) : a.hp*(tuning.chapterHpMul?.[ch]??1)*count*(elite?4:1);
-    for (const tag of threatsOf({type,elite})) weights[tag]=(weights[tag]??0)+hp;
+    for (const tag of threatsOf({type,elite})) {
+      weights[tag]=(weights[tag]??0)+hp;
+      if (lanes) { lanes[path]??=Object.create(null); lanes[path][tag]=(lanes[path][tag]??0)+hp; }
+    }
   };
   if (s.mode==='story') {
     const waves=c.data.WAVES[s.chapter-1]??[];
@@ -340,6 +346,36 @@ export function threatWeights(c,t) {
     }
   } else for (const row of s.wave.preview) for (const enemy of row.enemies) add(enemy,row.pathId,10,false);
   return weights;
+}
+// How well a family fits a plot for the rest of the chapter: (strong − ¼ weak threat HP) / all threat
+// HP on the lanes its Lv1 reaches, in [−0.25, 1]. Cached; the tray ribbon and the bots read it.
+// A threat already answered on a lane counts less for each tower that answers it there, so the
+// ribbon spreads roles instead of stacking the same tower.
+function fitFor(c,p,family) {
+  const s=c.s;
+  const key=s.chapter+'/'+s.wave.latestIndex+'/'+s.mode+'/'+s.towers.map(t=>t.id+':'+t.level+(t.branch??'')).join(',');
+  if (c.fitCache?.key!==key) c.fitCache={key,rows:new Map()};
+  const id=p.id+'/'+family;
+  if (!c.fitCache.rows.has(id)) {
+    const f=TOWERS[family], b=f.levels[0];
+    let fit=0;
+    if (f.kind!=='economy') {
+      const lanes=Object.create(null);
+      const w=laneWeights(c,p.x,p.z,(b.range??b.detect??0)+NOMINAL_ENEMY_RADIUS+1,f.air,!!b.detect,lanes);
+      const total=Object.values(w).reduce((a,v)=>a+v,0), r=towerRoles(family);
+      let score=0;
+      for (const [path,tags] of Object.entries(lanes)) for (const [tag,hp] of Object.entries(tags)) {
+        // A weakness only wastes shots, so it counts a quarter of a strength.
+        const sign=r.strong.includes(tag)?1:r.weak.includes(tag)?-0.25:0;
+        if (!sign) continue;
+        const answered=sign>0 ? s.towers.filter(t=>coversThreat(c,t,path,tag)).length : 0;
+        score+=sign*hp/(1+answered);
+      }
+      if (total) fit=score/total;
+    }
+    c.fitCache.rows.set(id,Math.round(fit*100)/100);
+  }
+  return c.fitCache.rows.get(id);
 }
 export function branchAdvice(c,t) {
   const f=TOWERS[t.type];
@@ -526,17 +562,42 @@ export function recommend(c, needs=forecastNeeds(c)) {
   }
   return upgrade?.plotId ?? null;
 }
+// Raw HP still to come this chapter on each lane (story: the remaining waves at tuned counts).
+export function lanePressure(c) {
+  const s=c.s, key=s.chapter+'/'+s.wave.latestIndex+'/'+s.mode;
+  if (c.pressureCache?.key===key) return c.pressureCache.map;
+  const map=new Map(), tuning=c.data.TUNING, ch=s.chapter-1;
+  if (s.mode==='story') {
+    const waves=c.data.WAVES[ch]??[];
+    for (let i=Math.max(0,s.wave.latestIndex);i<waves.length;i++) for (const g of waves[i].groups) {
+      const a=ENEMIES[g.enemy];
+      if (!a || a.traits.includes('event')) continue;
+      const hp=a.boss ? a.hp*(tuning.bossHpMul?.[ch]??1) : a.hp*(tuning.chapterHpMul?.[ch]??1)*g.count*(tuning.countMul?.[ch]??1)*(g.elite?4:1);
+      map.set(g.path,(map.get(g.path)??0)+hp);
+    }
+  } else for (const row of s.wave.preview) map.set(row.pathId,1);
+  c.pressureCache={key,map};
+  return map;
+}
 function bestUpgrade(c,defenders) {
   const s=c.s;
   let best=null, bestNeed=-1;
   const need=new Map();
   if (s.openPaths.length>1) {
-    // Give the newer front a working upgrade even when the original towers
-    // have accumulated much more lifetime damage.
-    for (const lane of defenders.values()) {
-      const strength=lane.reduce((sum,t)=>sum+t.level,0);
-      for (const t of lane) need.set(t.id,Math.max(need.get(t.id)??0,1/strength));
+    // v2: grow the towers of the lane with the most threat still to come per defender level, so
+    // a newly opened or piled-up road gets its upgrades before the old front.
+    const pressure=lanePressure(c), total=[...pressure.values()].reduce((a,b)=>a+b,0)||1;
+    for (const id of s.openPaths) {
+      const share=(pressure.get(id)??0)/total;
+      if (!share) continue;
+      const lane=s.towers.filter(t=>towerMemory(c,t).base.rate>0 && c.coverage.get(t.plotId).get(id).families.includes(t.type));
+      const strength=lane.reduce((sum,t)=>sum+t.level,0)||1;
+      for (const t of lane) need.set(t.id,Math.max(need.get(t.id)??0,share/strength));
     }
+    // The surge lane of the next wave counts double.
+    if (s.wave.nextMod==='surge' && s.wave.nextSurge)
+      for (const t of s.towers) if (c.coverage.get(t.plotId).get(s.wave.nextSurge)?.families.includes(t.type))
+        need.set(t.id,(need.get(t.id)??0)*2);
   }
   for (const t of s.towers) {
     if (t.level===5 || price(c,t)-c.plotById.get(t.plotId).paid>s.money) continue;

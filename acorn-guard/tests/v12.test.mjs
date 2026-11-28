@@ -258,8 +258,9 @@ test('§20.9 / D14 / D15 rare loud jackpots, fractional kill values and stars on
 test('§20.10 / D8 trees report yield and payback; payback is null past the remaining story',()=>{
   const sim=createSim({seed:1}), card=sim.buildOptions('N3').find(o=>o.family==='tree');
   near(card.yieldPerWave,TOWERS.tree.levels[0].yield*TUNING.treeMul[0]);
-  assert.ok(card.paybackWaves>=6 && card.paybackWaves<=8,'new tree '+card.paybackWaves);
-  // Upgrades pay back in 4–6 waves (golden pieces at their expected value).
+  // v2: trees are a long investment (kills pay more, harvests less): a new tree repays in 8–11 waves.
+  assert.ok(card.paybackWaves>=8 && card.paybackWaves<=11,'new tree '+card.paybackWaves);
+  // Upgrades pay back in 4–6 waves of the raw table (golden pieces at their expected value).
   const levels=[...TOWERS.tree.levels,...TOWERS.tree.branches.A.levels];
   const value=b=>b.yield*(1+b.goldShare*(COIN.goldMul-1));
   for (let l=2;l<=5;l++) {

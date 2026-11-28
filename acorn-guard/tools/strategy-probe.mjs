@@ -9,6 +9,7 @@ import { coverage, routes } from '../src/sim/world.js';
 import { MAP } from '../src/data/map.js';
 import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
 import { checkMonitor, median, parseOptions, runJobs, serveJobs } from './fun-metrics.mjs';
+import { recommendedBuild } from '../src/ui/counters.js';
 
 // Port of the original fun/newbie mover and hintFollower, including its
 // reaction delay, first-card picks and independent seeded decisions.
@@ -126,7 +127,11 @@ function hintFollower(sim, rnd, mover) {
       return { key: 'crate' + c.id, kind: 'point', goal: { x: c.x, z: c.z, radius: 0.75, key: 'crate' + c.id } };
     }
     const r = rec ? plot(rec) : null;
-    if (r && !r.towerId) return { key: 'build' + r.id, kind: 'build', plot: r };
+    if (r && !r.towerId) {
+      const card = family(r, todo);
+      if (card && !card.affordable && piles(s).length) return { key: 'coin', kind: 'coin' };
+      return { key: 'build' + r.id, kind: 'build', plot: r };
+    }
     if (has('도토리를 주워요')) return { key: 'coin', kind: 'coin' };
     if (has('보스가 곳간에')) {
       const boss = s.enemies.find(e => e.boss);
@@ -140,17 +145,19 @@ function hintFollower(sim, rnd, mover) {
     }
     return null;
   }
+  // The todo line first, then the card with the "추천" ribbon, then the new-animal notice. A wanted
+  // card may be too dear: the newcomer saves (and picks up acorns) for it. Else the leftmost card.
   function family(p, todo) {
-    const opts = sim.buildOptions(p.id).filter(o => !o.locked && !o.limitReached && o.affordable && o.covers !== false);
-    if (!opts.length) return null;
-    const want = todoHint(todo) ?? (hinted && hinted.until > now ? hinted.family : null);
-    if (want) {
-      const o = opts.find(o => o.family === want);
+    const options = sim.buildOptions(p.id);
+    const usable = options.filter(o => !o.locked && !o.limitReached && o.covers !== false);
+    if (!usable.length) return null;
+    for (const want of [todoHint(todo), recommendedBuild(options, s), hinted && hinted.until > now ? hinted.family : null]) {
+      const o = want && usable.find(o => o.family === want);
+      if (!o) continue;
       const owned = s.towers.filter(t => t.type === want);
-      const ok = want === 'lantern' ? !owned.some(t => dist(t, p) < 14) : owned.length < 3;
-      if (o && ok) return want;
+      if (want === 'lantern' ? !owned.some(t => dist(t, p) < 14) : owned.length < 3) return o;
     }
-    return opts.find(o => o.family !== 'tree')?.family ?? null;   // leftmost affordable card
+    return usable.find(o => o.family !== 'tree' && o.affordable) ?? null;
   }
   return {
     reset() { action = pending = null; onPadSince = branchAt = null; },
@@ -185,8 +192,8 @@ function hintFollower(sim, rnd, mover) {
       if (!arrived) { onPadSince = null; return; }
       if (onPadSince === null) onPadSince = now;
       if (a.kind === 'build' && !p.towerId && now - onPadSince >= 1 + rnd()) {
-        const f = family(p, todo);
-        if (f) sim.cmd({ type: 'build', plotId: p.id, family: f });
+        const card = family(p, todo);
+        if (card?.affordable) sim.cmd({ type: 'build', plotId: p.id, family: card.family });
       }
       if (a.kind === 'upgrade' || a.kind === 'wake') {
         const t = s.towers.find(o => o.id === p.towerId);

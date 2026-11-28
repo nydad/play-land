@@ -60,13 +60,21 @@ function counterHint(c) {
     return '단단한 적 — '+names([card.family,...['cannon','hive','shroom','mirror'].filter(id=>id!==card.family)])+' 초소가 좋아요';
   }
 }
-function restingPile(c) {
+function restingPile(c,least=30) {
   let total=0;
   for (const q of c.s.coins) {
     if (q.state==='rest' && q.age-c.coinMem.get(q).restSince>=3-1e-9) total+=q.value;
-    if (total>=30) return true;
+    if (total>=least) return true;
   }
   return false;
+}
+// v2 economy lesson: from the second chapter-1 wave, a story run with no acorn tree is told that one
+// repays itself (the tree card shows the waves); trees are what keep later chapters' wallets full.
+const treeHint='도토리 나무를 심어요 — 웨이브마다 도토리가 열려요';
+function wantsTree(c) {
+  const s=c.s;
+  return s.mode==='story' && s.chapter<=2 && s.wave.latest>=2 && s.unlocked.includes('tree') &&
+    !s.towers.some(t=>t.type==='tree') && s.towers.filter(t=>t.type!=='tree').length>=3;
 }
 function candidates(c) {
   const s=c.s, lines=[];
@@ -84,7 +92,10 @@ function candidates(c) {
   if (s.wave.nextMod==='surge' && groundLane[s.wave.nextSurge])
     lines.push(groundLane[s.wave.nextSurge]+' 길로 몰려와요 — 그 길 초소를 키워요');
   const collect=restingPile(c);
-  if (collect && (!s.stats.collected || counter===saveForLamp || counter===saveForCannon)) lines.push(coinHint);
+  // A big resting pile is worth a reminder at any time; a small one before the first pickup.
+  if (collect && (!s.stats.collected || counter===saveForLamp || counter===saveForCannon || restingPile(c,80)))
+    lines.push(coinHint);
+  if (wantsTree(c)) lines.push(treeHint);
   if (s.towers.length && !c.everUpgrade) lines.push('초소 패드에 서 있으면 강화돼요');
   if (!lines.length && s.towers.length && s.money>0) {
     const plot=c.plotById.get(recommend(c));

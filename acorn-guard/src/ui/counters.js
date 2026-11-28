@@ -87,3 +87,32 @@ export function threatExamples(threat) {
   if(threat==='tank') names.push('왕관 쓴 정예','보스');
   return names;
 }
+
+const attacking=o=>o.kind ? o.kind==='attack' : o.family!=='tree' && o.family!=='lantern' && o.family!=='fountain';
+// The "추천" ribbon. The first defender is the cheapest attacking tower that reaches the lane (the
+// chapter 1 lesson's sling), not the splash answer to the next wave. After that, the ribbon follows
+// the next wave's threats that no built tower answers yet, so it teaches building wide for roles.
+export function recommendedBuild(options,s) {
+  const usable=options.filter(o=>!o.locked && !o.limitReached && o.covers!==false);
+  const defenders=s.towers.filter(t=>t.type!=='tree' && t.type!=='lantern' && t.type!=='fountain');
+  if(!defenders.length) {
+    const first=usable.filter(o=>attacking(o) && o.affordable).sort((a,b)=>a.cost-b.cost)[0];
+    if(first) return first.family;
+  }
+  const threats=previewThreats(s.wave);
+  const covered=new Set(s.towers.flatMap(t=>roles(t.type,null,t.level>=4 ? t.branchId : null).strong));
+  let best=null,bestScore=-Infinity;
+  for(const o of usable) {
+    const r=roles(o.family,o);
+    // fit (sim): how this family answers the threats still coming on the lanes this plot reaches,
+    // after the towers that already answer them there. The next wave adds a nudge.
+    let score=Number(o.affordable)*2 + Number(attacking(o)) + 8*(Number.isFinite(o.fit) ? o.fit : 0);
+    for(const threat of threats) {
+      const open=!covered.has(threat);
+      if(r.strong.includes(threat)) score+=(open ? 3 : 0.5)*(threat==='hidden' && open ? 2 : 1);
+      if(r.weak.includes(threat)) score-=open ? 1 : 0.25;
+    }
+    if(score>bestScore) {best=o;bestScore=score;}
+  }
+  return best?.family;
+}

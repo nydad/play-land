@@ -3,7 +3,7 @@ import { TOWER_ORDER } from '../data/towers.js';
 import { DT, ENDLESS, WAVE, COIN, PERK_RULE } from '../data/constants.js';
 import { spawn, waveHp } from './enemies.js';
 import { treeIncome, clearBonus, vacuum } from './economy.js';
-import { addMoney, dec, random, clone } from './world.js';
+import { addMoney, dec, random, clone, startPoint } from './world.js';
 import { auras, towerMemory } from './towers.js';
 import { finishCast } from './combat.js';
 import { levels } from './perks.js';
@@ -142,6 +142,10 @@ export function chapter(c,initial,nextMod,nextChampions) {
       towerMemory(c,t).chapterDamage=0;
     }
     auras(c);
+    // v2: the hero steps to the barn door facing the new road (as a reload does), so the chapter gift
+    // does not drain into whatever pad the last chapter ended on.
+    const [hx,hz]=startPoint(c);
+    Object.assign(s.hero,{x:hx,z:hz,speed:0,moving:false,padPlotId:null,padDwell:0,armT:0});
   }
   c.chapterTick=c.tick;
   c.skippedCountdown=0;

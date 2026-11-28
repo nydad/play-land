@@ -2,7 +2,7 @@ import {art,button,el,flag,label,visible,number,meter,bar} from './dom.js';
 import {PAD} from '../data/constants.js';
 import {TOWERS} from '../data/towers.js';
 import {WAVES} from '../data/waves.js';
-import {roles,threatList,previewThreats,THREAT_LONG} from './counters.js';
+import {roles,threatList,previewThreats,THREAT_LONG,recommendedBuild} from './counters.js';
 
 const modes=['first','strong','close','last'];
 // Targeting ids stay; the words say what each one means (CONTRACT §20.13).
@@ -18,32 +18,6 @@ const decimal=value=>Number(value.toFixed(1));
 const finite=v=>typeof v==='number' && Number.isFinite(v);
 const per=v=>v>=10 ? String(Math.round(v)) : String(decimal(v));
 
-const attacking=o=>o.kind ? o.kind==='attack' : o.family!=='tree' && o.family!=='lantern' && o.family!=='fountain';
-// The "추천" ribbon. The first defender is the cheapest attacking tower that reaches the lane (the
-// chapter 1 lesson's sling), not the splash answer to the next wave. After that, the ribbon follows
-// the next wave's threats that no built tower answers yet, so it teaches building wide for roles.
-function recommendedBuild(options,s) {
-  const usable=options.filter(o=>!o.locked && !o.limitReached && o.covers!==false);
-  const defenders=s.towers.filter(t=>t.type!=='tree' && t.type!=='lantern' && t.type!=='fountain');
-  if(!defenders.length) {
-    const first=usable.filter(o=>attacking(o) && o.affordable).sort((a,b)=>a.cost-b.cost)[0];
-    if(first) return first.family;
-  }
-  const threats=previewThreats(s.wave);
-  const covered=new Set(s.towers.flatMap(t=>roles(t.type,null,t.level>=4 ? t.branchId : null).strong));
-  let best=null,bestScore=-Infinity;
-  for(const o of usable) {
-    const r=roles(o.family,o);
-    let score=Number(o.affordable)*2 + Number(attacking(o));
-    for(const threat of threats) {
-      const weight=covered.has(threat) ? 0.25 : 1;
-      if(r.strong.includes(threat)) score+=(threat==='hidden'?8:4)*weight;
-      if(r.weak.includes(threat)) score-=2*weight;
-    }
-    if(score>bestScore) {best=o;bestScore=score;}
-  }
-  return best?.family;
-}
 function treeYield(level,key) {
   const f=TOWERS.tree, stats=level>=4 ? f.branches[key]?.levels[level-4] : f.levels[level-1];
   return stats?.yield ?? 0;

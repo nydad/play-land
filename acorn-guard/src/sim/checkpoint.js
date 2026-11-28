@@ -274,7 +274,12 @@ export function restore(c,cp,reason,from) {
   // The surge lanes are derived (seed + wave index); preview() fills nextSurge again.
   s.wave={...clone(cp.wave),total:s.mode==='endless'?null:c.data.WAVES[s.chapter-1].length,nextIn:WAVE.retry,running:[],canCall:false,callBonus:0,preview:[],
     surge:null,nextSurge:null};
-  if (reason==='retry') { run.retries=Math.min(MAX_COUNTER,run.retries+1); c.cp.wave=cp; }
+  if (reason==='retry') {
+    run.retries=Math.min(MAX_COUNTER,run.retries+1); c.cp.wave=cp;
+    // v2: a retry is a fresh roll of the dice. The saved wave (its modifier, surge lane and crowned
+    // champions) stays; crits, drops, toads, crates and later waves' modifiers roll again.
+    c.rng=(Math.imul((cp.rng^Math.imul(run.retries,0x9e3779b1))>>>0,2246822519)^0x5bd1e995)>>>0 || 1;
+  }
   if (cp.cleared) {
     nextChapter(c);
   } else if (c.replayCountdown) {

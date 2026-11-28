@@ -69,7 +69,7 @@ export const TOWERS = {
       { strong: ['armored', 'tank', 'flying'] })),
   // v2: lightning runs through the ground, so mushrooms leave the sky to slings, hives, mirrors and owls.
   shroom: family('shroom', '번개 버섯', '땅 위의 적에게 번개가 튀어요', 4, 200, false, 'elec',
-    roles('attack', ['swarm', 'armored'], ['tank', 'flying']),
+    roles('attack', ['swarm', 'armored', 'fast'], ['tank', 'flying']),
     // v2: a fifth less damage at every level (the curve keeps its shape), so the ground-only chain
     // shares the late roads with hives, cannons, slings and mirrors.
     [arc(14.4, 0.9, 5.5, 3), arc(25.6, 1, 5.5, 3), arc(41.6, 1, 6.0, 4)],

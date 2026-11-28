@@ -16,7 +16,7 @@ const FALLBACK={
   fountain:{strong:['fast'],weak:['tank'],support:'느리게'},
   lantern:{strong:['hidden'],weak:[],support:'곁 초소 돕기'},
   hive:{strong:['armored','flying'],weak:['swarm']},
-  shroom:{strong:['swarm','armored'],weak:['tank']},
+  shroom:{strong:['swarm','armored','fast'],weak:['tank','flying']},
   mirror:{strong:['tank','flying'],weak:['swarm']},
   tree:{strong:[],weak:[],support:'도토리 수확'},
 };

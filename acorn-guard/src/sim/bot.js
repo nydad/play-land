@@ -121,6 +121,13 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
         return null;
       }
     }
+    // v2 west road: rolling hedgehogs shrug off pinecones. Once the south bend has three towers, trade
+    // the outer west sling for lightning (the lazy player never notices).
+    if (s.chapter===4 && !lazy && s.money>=600 && s.towers.filter(t=>t.plotId[0]==='S').length>=3) {
+      const pebble=s.towers.find(t=>t.plotId==='W2' && t.type==='sling');
+      if (pebble && sim.buildOptions('W2').some(o=>o.family===F('shroom') && o.covers))
+        return lock={id:'W2',towerId:pebble.id,replace:F('shroom')};
+    }
     const queue=[...buildOrders[s.chapter-1],...buildOrders.slice(0,s.chapter-1).flat()];
     for (const [id,planned] of queue) {
       const p=plots.get(id);
@@ -140,7 +147,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     }
     // Once the final lanes have basic coverage, trade the remaining harvests for
     // mirrors on those occupied bends. Keep a reserve to level the new tower.
-    if (s.chapter===5 && s.money>=1800) {
+    if (s.chapter===5 && s.money>=1200) {
       const tree=s.towers.find(t=>t.type==='tree' && sim.buildOptions(t.plotId).some(o=>o.family===F('mirror') && o.covers));
       if (tree) return lock={id:tree.plotId,towerId:tree.id,replace:F('mirror')};
       // A lens and a prism screen the armored packs at the west entrance. W3

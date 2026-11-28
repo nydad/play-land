@@ -846,11 +846,16 @@ test('overlap checkpoint replays wave effects once, discards earlier enemies and
   assert.equal(s.enemies.length,0); assert.equal(s.money,cash);
   for (const game of [sim,loaded]) game.drainEvents();
   until(sim,()=>s.phase==='lost'); until(loaded,()=>loaded.state.phase==='lost');
-  const events=sim.drainEvents(); assert.deepEqual(events,loaded.drainEvents());
-  assert.equal(events.filter(e=>e.type==='coinSpawn').length,1);
-  assert.deepEqual(events.slice(-2).map(e=>e.type),['bossLeak','lost']);
-  const states=[s,loaded.state].map(value=>{const x=structuredClone(value); delete x.run.retries; return x;});
-  assert.deepEqual(...states);
+  // v2: a retry restores the checkpoint like a reload but rolls the dice again (crits, drops, crates),
+  // so the replay matches the reload in outcome, not tick for tick.
+  const events=sim.drainEvents(), reloaded=loaded.drainEvents();
+  for (const list of [events,reloaded]) {
+    assert.equal(list.filter(e=>e.type==='coinSpawn').length,1);
+    assert.deepEqual(list.slice(-2).map(e=>e.type),['bossLeak','lost']);
+  }
+  const outcome=x=>({phase:x.phase,barn:x.barn.hp,wave:x.wave.latest,towers:x.towers.map(t=>[t.plotId,t.type,t.level]),
+    kills:x.stats.kills,leaks:x.stats.leaks});
+  assert.deepEqual(outcome(s),outcome(loaded.state));
   const bad=structuredClone(save); bad.checkpoints.wave.money=-1;
   assert.throws(()=>createSim({data,save:bad}),/badSave/);
 });

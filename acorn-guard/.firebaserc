@@ -5,7 +5,12 @@
   "targets": {
     "nydad-labs": {
       "hosting": {
-        "acorn-guard": ["acorn-guard"]
+        "acorn-defense": [
+          "acorn-defense"
+        ],
+        "acorn-guard-redirect": [
+          "acorn-guard"
+        ]
       }
     }
   }

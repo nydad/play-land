@@ -5,7 +5,7 @@
 폰과 PC의 브라우저에서 돌고, 화면 글은 모두 한국어다. [참치랜드](../tuna-land/)와 같은 손으로 만든 형제 게임이다. 참치랜드가 겨울 바다의 경영 게임이라면 이쪽은 가을 숲의 디펜스 게임이다.
 
 - 버전: **1.1.0**. 바뀐 것은 [CHANGELOG.md](CHANGELOG.md)에 있다.
-- 플레이: <https://acorn-guard.web.app/>
+- 플레이: <https://acorn-defense.web.app/>
 
 ## 하는 법
 

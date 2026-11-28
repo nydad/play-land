@@ -354,12 +354,12 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     const tip=TARGET_TIPS[info.targetMode] || TARGET_TIPS.first;
     if(targetBtn.title!==tip) {targetBtn.title=tip;targetBtn.setAttribute('aria-description',tip);}
     label(sellBtn.firstChild,'꾹 눌러 팔기 · '+number(info.sellValue));
-    const s=getState(), choosing=info.level===3 && !info.branchId;
-    const boost=info.level===5 && info.boostable;
-    const due=boost ? Math.ceil(10*info.boostCostPerSecond) : Math.max(0,info.nextCost-info.paid);
+    // The button pays the rest of the next level, or 10 s of Lv5 boost.
+    const choosing=info.level===3 && !info.branchId, boost=info.level===5 && info.boostable;
+    const cost=boost ? Math.ceil(10*info.boostCostPerSecond) : due;
     visible(upgradeBtn,!choosing && (info.level<5 || boost));
-    label(upgradeBtn,(boost ? '가속 10초 · ' : '강화 · ')+number(due));
-    upgradeBtn.disabled=!(s?.money>=due);
+    label(upgradeBtn,(boost ? '가속 10초 · ' : '강화 · ')+number(cost));
+    upgradeBtn.disabled=!(s?.money>=cost);
   }
   function buyUpgrade() {
     if(currentPlot()?.towerId===towerId) command({type:'upgrade',plotId});

@@ -50,6 +50,8 @@ async function exercise(page) {
   await page.waitForFunction(() => localStorage.getItem('acorn-guard-save-v1'));
   await page.reload();
   await page.getByRole('button', { name: /^이어 하기/ }).click();
+  // Continue reads the save asynchronously; wait for the restored run before sampling it.
+  await page.waitForFunction(() => window.acornDock.state()?.gen > 0, null, { timeout: 30000 });
   const resumed = await sample();
   assert.equal(resumed.chapter, 1);
   assert.ok(await page.evaluate(() => window.acornDock.state().gen > 0), 'Continue must restore the checkpoint');

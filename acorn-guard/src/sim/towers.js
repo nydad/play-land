@@ -365,7 +365,9 @@ function laneWeights(c,x,z,reach,air,detect,lanes=null) {
   const add=(type,path,count,elite)=>{
     const a=ENEMIES[type];
     if (!a || a.traits.includes('event') || !covers(path)) return;
-    const hp=a.boss ? a.hp*(tuning.bossHpMul?.[ch]??1) : a.hp*(tuning.chapterHpMul?.[ch]??1)*count*(elite?4:1);
+    // v2: the damage a lane needs per second is HP × speed (a fast animal spends less time in reach),
+    // so slow armoured bodies no longer outweigh the runners that actually reach the barn.
+    const hp=(a.boss ? a.hp*(tuning.bossHpMul?.[ch]??1) : a.hp*(tuning.chapterHpMul?.[ch]??1)*count*(elite?4:1))*a.speed;
     for (const tag of threatsOf({type,elite})) {
       // A swarm is many small bodies: it costs a single-target tower far more than its HP says.
       const w=tag==='swarm' ? hp*SWARM_WEIGHT : hp;
@@ -578,11 +580,28 @@ export function recommend(c, needs=forecastNeeds(c)) {
     }
   }
   const upgrade = bestUpgrade(c,defenders);
-  // Once a bend has a pair of defenders, finish a working tower before filling
-  // the remaining pads. A missing counter or a newly opened lane comes first.
-  if (upgrade && s.chapter<=2 && s.wave.preview.length && !needs.length &&
-      [...defenders.values()].every(towers=>towers.length>=2))
-    return upgrade.plotId;
+  // Once every lane on the forecast has a pair of defenders and no threat lacks an answer, grow what
+  // is there before filling more pads. A missing counter or a newly opened lane comes first.
+  const calm=s.wave.preview.length && !needs.length && [...defenders.values()].every(towers=>towers.length>=2);
+  // v2: an empty tree plot (one tree per chapter up to GROW.trees), then in the first GROW.treeEarly
+  // waves of a chapter, while the barn is still at GROW.treeBarn, a tree that repays its next level
+  // within GROW.treeWaves (invest early, defend late; chapter 1 trees stop at GROW.treeLevel1).
+  // Trees are what keep later chapters' wallets full.
+  const orchard=calm ? orchardPlot(c) : null;
+  if (orchard) return orchard.id;
+  const tree=calm && s.mode==='story' && s.wave.latestIndex<GROW.treeEarly &&
+    s.barn.hp>=GROW.treeBarn*s.barn.maxHp ? treeUpgrade(c) : null;
+  if (tree) return tree.plotId;
+  if (calm && s.chapter===1 && upgrade) return upgrade.plotId;
+  // v2, from chapter 2 (two roads, Lv4/5 pay the most per acorn): the attacker the roads need most
+  // that answers the animals coming, also while the player is still saving for it. New pads come
+  // back into the advice once the defenders of every lane average GROW.full levels.
+  if (calm && s.chapter>=2) {
+    if ([...defenders.values()].some(towers=>towers.reduce((sum,t)=>sum+t.level,0)<GROW.full*towers.length)) {
+      const grow=bestUpgrade(c,defenders,true);
+      if (grow) return grow.plotId;
+    }
+  }
   const available = s.unlocked.filter(f=>levelCost(f,1)<=s.money &&
     (TOWERS[f].limit===null || s.towers.filter(t=>t.type===f).length<TOWERS[f].limit));
   if (available.length) {
@@ -653,18 +672,64 @@ export function towerNeeds(c) {
   }
   return need;
 }
-function bestUpgrade(c,defenders) {
+// v2 growth advice (recommend): the mean defender level per lane at which new pads come back into
+// the advice, the most waves a tree upgrade may take to repay itself, and the chapter waves (from
+// its first) in which a tree upgrade comes before the towers.
+const GROW={ full:4, treeWaves:8, treeEarly:4, treeBarn:0.9, treeLevel1:3, trees:2 };
+// The open tree plot nearest the hero while a story run has fewer trees than its chapter (at most
+// GROW.trees), at least three attackers and the acorns for a sapling.
+function orchardPlot(c) {
+  const s=c.s;
+  if (s.mode!=='story' || !s.unlocked.includes('tree') || s.money<levelCost('tree',1)) return null;
+  const trees=s.towers.filter(t=>t.type==='tree').length;
+  if (trees>=Math.min(s.chapter,GROW.trees) || s.towers.length-trees<3 || s.wave.latest<2) return null;
+  let best=null;
+  for (const p of s.plots) if (p.open && !p.towerId && orchardOf(c,p.id) && (!best || dist2(p,s.hero)<dist2(best,s.hero))) best=p;
+  return best;
+}
+// The tree whose affordable next level repays itself soonest, within GROW.treeWaves of harvest.
+function treeUpgrade(c) {
+  const s=c.s;
+  let best=null, bestWaves=GROW.treeWaves+1e-9;
+  for (const t of s.towers) {
+    if (t.type!=='tree' || t.level>=(s.chapter===1 ? GROW.treeLevel1 : 5) ||
+        price(c,t)-c.plotById.get(t.plotId).paid>s.money) continue;
+    const row=info(c,t.id), rows=row.branchChoice ?? [row.next];
+    for (const r of rows) if (r?.paybackWaves!=null && r.paybackWaves<bestWaves) { best=t; bestWaves=r.paybackWaves; }
+  }
+  return best;
+}
+// The attacker to grow: the most needed (towerNeeds), then the one that has dealt the most damage.
+// `saving` also counts towers the player cannot pay for yet, and weighs the need by how well the
+// tower's role answers the animals still to come on its lanes (growthFit).
+function bestUpgrade(c,defenders,saving=false) {
   const s=c.s;
   let best=null, bestNeed=-1;
   const need=towerNeeds(c);
   for (const t of s.towers) {
-    if (t.level===5 || price(c,t)-c.plotById.get(t.plotId).paid>s.money) continue;
-    const priority=need.get(t.id)??0;
+    if (t.level===5 || (!saving && price(c,t)-c.plotById.get(t.plotId).paid>s.money)) continue;
+    if (saving && (t.type==='tree' || !(towerMemory(c,t).base.rate>0) || t.disabled)) continue;
+    // One open lane has no towerNeeds: every tower then weighs the same before its fit.
+    const priority=(need.size ? need.get(t.id)??0 : 1)*(saving ? growthFit(c,t) : 1);
     if (priority>bestNeed || (priority===bestNeed && t.dmgDealt>best.dmgDealt)) {
       best=t; bestNeed=priority;
     }
   }
   return best;
+}
+// How well a tower's role answers what is coming on the lanes it reaches: the next wave's threat
+// tags (weight 0.6) and the threat HP still to come this chapter (0.4). 1 with no strength or
+// weakness in play, up to 2 when all of it is a strength, down to 0.75 for a weakness.
+function growthFit(c,t) {
+  const r=towerRoles(t.type,Math.max(4,t.level),t.branch), sign=tag=>r.strong.includes(tag)?1:r.weak.includes(tag)?-0.25:0;
+  const w=threatWeights(c,t), total=Object.values(w).reduce((a,v)=>a+v,0);
+  let rest=0, next=0, tags=0;
+  for (const [tag,hp] of Object.entries(w)) rest+=sign(tag)*hp;
+  for (const row of c.s.wave.preview) {
+    if (!c.coverage.get(t.plotId).get(row.pathId)?.families.includes(t.type)) continue;
+    for (const tag of row.threats ?? row.traits) { next+=sign(tag); tags++; }
+  }
+  return 1+0.4*(total ? rest/total : 0)+0.6*(tags ? next/tags : 0);
 }
 // Hints and recommendations read the role table (§20.1): a family counters a threat it lists as
 // strong. Hidden animals need a detector; flying ones need an air-capable attacker.

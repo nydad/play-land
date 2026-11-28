@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { levelCost } from '../data/towers.js';
 import { upgradeDiscount } from './reward-cues.js';
 import { FEEL } from './feel.js';
+import { MAP } from '../data/map.js';
+
+const MAP_ORCHARDS = new Set(MAP.plots.filter((p) => p.orchard).map((p) => p.id));
 
 const warm = new THREE.Color(0xfff6bb),
   hot = new THREE.Color(0xff741e),
@@ -32,6 +35,7 @@ export class Village {
     this.lastTime = 0;
     this.padModel = assets.rig('makePad').root;
     this.baseModel = assets.rig('makePlotBase').root;
+    this.orchardModel = assets.rig('makeOrchardBase').root;
   }
   clear() {
     this.batches.remove(this.hero);
@@ -124,13 +128,15 @@ export class Village {
     let rec = this.plots.get(p.id);
     if (!p.open && !rec) return;
     if (!rec) {
-      const pad = { root: this.padModel.clone() },
-        base = { root: this.baseModel.clone() };
+      // v2: empty orchard plots show a fenced sapling instead of the build marker.
+      const orchard = MAP_ORCHARDS.has(p.id),
+        pad = { root: this.padModel.clone() },
+        base = { root: (orchard ? this.orchardModel : this.baseModel).clone() };
       pad.root.position.set(p.padX, 0, p.padZ);
       base.root.position.set(p.x, 0, p.z);
       rec = {
         pad: this.batches.attach(pad, 'pad', false),
-        base: this.batches.attach(base, 'empty', false),
+        base: this.batches.attach(base, orchard ? 'orchard' : 'empty', false),
         wasOpen: null,
         empty: null,
       };

@@ -8,6 +8,7 @@ import { navigator } from '../src/sim/bot-nav.js';
 import { coverage, routes } from '../src/sim/world.js';
 import { MAP } from '../src/data/map.js';
 import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
+import { PAD } from '../src/data/constants.js';
 import { checkMonitor, median, parseOptions, runJobs, serveJobs } from './fun-metrics.mjs';
 import { recommendedBuild } from '../src/ui/counters.js';
 
@@ -141,7 +142,12 @@ function hintFollower(sim, rnd, mover, style = null) {
       const boss = s.enemies.find(e => e.boss);
       if (boss) return { key: 'boss', kind: 'chase', target: boss };
     }
-    if (r) return { key: 'up' + r.id, kind: 'upgrade', plot: r };
+    if (r) {
+      // An upgrade button they cannot pay for yet sends the newcomer to pick up acorns first.
+      const info = sim.towerInfo(r.towerId);
+      if (info && info.nextCost - info.paid > s.money && piles(s).length) return { key: 'coin', kind: 'coin' };
+      return { key: 'up' + r.id, kind: 'upgrade', plot: r };
+    }
     if (has('강화돼요')) {
       let best = null;
       for (const t of s.towers) if (t.level < 5 && (!best || dist(plot(t.plotId), s.hero) < dist(plot(best.plotId), s.hero))) best = t;
@@ -155,11 +161,15 @@ function hintFollower(sim, rnd, mover, style = null) {
     const options = sim.buildOptions(p.id);
     const usable = options.filter(o => !o.locked && !o.limitReached && o.covers !== false);
     if (!usable.length) return null;
-    for (const want of [todoHint(todo), recommendedBuild(options, s), hinted && hinted.until > now ? hinted.family : null]) {
+    // The todo line and the ribbon are followed as shown; the new-animal notice only while the
+    // newcomer has fewer than three of that tower. A second lantern never goes up next to the first.
+    const wants = [[todoHint(todo), Infinity], [recommendedBuild(options, s), Infinity],
+      [hinted && hinted.until > now ? hinted.family : null, 3]];
+    for (const [want, cap] of wants) {
       const o = want && usable.find(o => o.family === want);
       if (!o) continue;
       const owned = s.towers.filter(t => t.type === want);
-      if (want === 'lantern' ? !owned.some(t => dist(t, p) < 14) : owned.length < 3) return o;
+      if (want === 'lantern' ? !owned.some(t => dist(t, p) < 14) : owned.length < cap) return o;
     }
     return usable.find(o => o.family !== 'tree' && o.affordable) ?? null;
   }
@@ -396,6 +406,14 @@ function advance(sim) {
   return ticks;
 }
 
+// The game buys upgrades with a button: a scripted or newcomer player who stands still on a tower pad
+// (what used to pour acorns in) presses it. The bot-driven policies press it themselves; the Lv1-only
+// policy never does.
+export function pressUpgrade(sim, policy) {
+  const s = sim.state, id = s.hero.padPlotId;
+  if (!sim.manualUpgrade || botPolicy(policy) || policy === 'wide-lv1' || !id || s.hero.armT < PAD.arm - 1e-9) return;
+  if (s.plots.find(p => p.id === id)?.towerId) sim.cmd({ type: 'upgrade', plotId: id });
+}
 export function playChapter(sim, player, policy, introTicks = 0) {
   const s = sim.state, losses = [], retried = new Set();
   let ticks = introTicks, chapterRetry = false, furthestWave = 0;
@@ -446,7 +464,10 @@ export function playChapter(sim, player, policy, introTicks = 0) {
       if (isNewbie(policy)) { sim.todo(); sim.recommendPlotId(); }
       sim.setMove(0, 0);
     }
-    else player.tick(dt);
+    else {
+      player.tick(dt);
+      pressUpgrade(sim, policy);
+    }
     ticks += advance(sim);
     if (ticks > 4 * 3600 * 60) throw Error('장 측정 시간을 초과했어요. ' + policy);
   }
@@ -466,12 +487,14 @@ function liquidate(sim, seed) {
       command(sim, { type: 'pickPerk', offerId: s.perks.offer.id, index: 0 });
       continue;
     }
+    // Standing anywhere on the pad is enough to sell; the pad centre can sit a hair out of reach.
     const p = nearest(s.plots.filter(p => p.towerId), s.hero, padOf);
-    if (mover.go(padOf(p), dt) && s.hero.padPlotId === p.id)
-      command(sim, { type: 'sell', plotId: p.id });
+    if (s.hero.padPlotId === p.id) command(sim, { type: 'sell', plotId: p.id });
+    else mover.go(padOf(p), dt);
     ticks += sim.step(dt);
     sim.drainEvents();
-    if (ticks > 600 * 60) throw Error('이전 장의 초소를 거두지 못했어요. ' + s.chapter);
+    if (ticks > 600 * 60) throw Error('이전 장의 초소를 거두지 못했어요. ' + s.chapter + ' ' +
+      s.towers.map(t => t.plotId).join(',') + ' 대장 ' + s.hero.x.toFixed(1) + ',' + s.hero.z.toFixed(1));
   }
   mover.stop();
 }
@@ -486,7 +509,7 @@ function singleTower(seed, end) {
     for (const family of families.filter(f => TOWERS[f].unlockChapter <= ch)) {
       for (const [branch, def] of Object.entries(TOWERS[family].branches)) {
         if (!def.levels.some(attacks)) continue;
-        const sim = createSim({ seed, save, practice: true });
+        const sim = createSim({ seed, save, practice: true, manualUpgrade: true });
         const variant = { family, branch };
         const row = playChapter(sim, newPlayer(sim, 'single-tower', seed, variant), 'single-tower');
         candidates.push({ row: { ...row, ...variant }, save: ch < end && row.result !== 'failed' ? sim.save() : null });
@@ -505,7 +528,7 @@ function singleTower(seed, end) {
 function play({ seed: index, policy, end, from = 1 }) {
   const seed = index + from - 1;
   if (policy === 'single-tower') return { policy, seed: index, chapters: singleTower(seed, end) };
-  const sim = createSim({ seed, practice: true }), activeFrom = unlock(policy);
+  const sim = createSim({ seed, practice: true, manualUpgrade: true }), activeFrom = unlock(policy);
   const chapters = [];
   let current, player, introTicks = 0;
   for (let ch = 1; ch <= end; ch++) {

@@ -59,7 +59,7 @@ function snapshot(sim) {
   return {hp:s.barn.hp,money:s.money,towers:s.towers.length,levels,dps:f(dps),hero:s.hero.level};
 }
 function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
-  const sim=createSim({seed,difficulty,practice:true,data:{TUNING:tuning}});
+  const sim=createSim({seed,difficulty,practice:true,data:{TUNING:tuning},manualUpgrade:true});
   const bot=createBot(sim,{skill,seed}), s=sim.state;
   const waves=[], chapters=[], retriesByWave=new Map(), attempts=new Map(), active=new Map(), origin=new Map();
   const routes=new Map(), recentBites=[], failures=[];

@@ -254,6 +254,32 @@ function buildPlotBase() {
   return bake(p);
 }
 export function makePlotBase() {return cached('plotBase',buildPlotBase).clone();}
+// v2 orchard plot: a tilled mound with a sapling inside a low picket fence, so a tree plot reads as
+// one from across the map before its '+ 나무 터' tag is in range.
+function buildOrchardBase() {
+  const p=group();
+  oval(p,'#8a5a3c',0,.06,0,.86,.09,.86,16,5);
+  oval(p,'#6f4630',0,.12,0,.5,.07,.5,14,4);
+  for(let i=0;i<5;i++) {
+    const a=i*TAU/5+.3;
+    oval(p,'#5c3a29',.32*Math.sin(a),.165,.32*Math.cos(a),.05,.022,.05,6,3);
+  }
+  rod(p,P.bark,[0,.13,0],[.02,.66,.01],.036,.022);
+  for(const [yaw,c,y,len,tilt] of [[0,P.leaf,.6,.36,-.85],[0,P.leafLight,.63,.34,.9],[Math.PI/2,P.leaf,.52,.3,-1],[Math.PI/2,P.leafLight,.55,.28,1.05]]) {
+    const g=group(p,.02,0,.01);
+    g.rotation.y=yaw;
+    leaf(g,c,0,y,0,len,.16,tilt);
+  }
+  oval(p,P.leafLight,.02,.68,.01,.08,.1,.08,10,6);
+  const posts=12, r=.98;
+  for(let i=0;i<posts;i++) {
+    const a=i*TAU/posts;
+    box(p,P.woodLight,r*Math.sin(a),.17,r*Math.cos(a),.07,.34,.07,.015).rotation.y=a;
+  }
+  for(const y of [.13,.27]) hoop(p,P.wood,0,y,0,r,.018);
+  return bake(p);
+}
+export function makeOrchardBase() {return cached('orchardBase',buildOrchardBase).clone();}
 function buildCrate() {
   const root=group(),chute=joint(root,'chute',0,.52,0);
   acornBasket(root,0,0,0,.48);

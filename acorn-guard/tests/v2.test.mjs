@@ -211,3 +211,54 @@ test('v2 orchards: acorn trees grow only on the orchard plots, and nothing else 
   assert.ok(!road.find(o => o.family === 'sling').misplaced);
   assert.equal(MAP.plots.filter(p => p.orchard).length, 4);
 });
+
+test('v2 lane fit weighs HP by speed: chapter 2 weasel road no longer asks for cannons five to one', () => {
+  const options = practiceSim(2, { seed: 5 }).buildOptions('E1');
+  const fit = family => options.find(o => o.family === family).fit;
+  assert.ok(fit('sling') >= 0.9 * fit('cannon'), JSON.stringify([fit('sling'), fit('cannon')]));
+});
+
+test('v2 growth advice: a second tree plot, then the needed tower even while saving, then new pads', () => {
+  const sim = practiceSim(2, { seed: 5, manualUpgrade: true }), s = sim.state;
+  const stand = (x, z) => { Object.assign(s.hero, { x, z }); for (let i = 0; i < 30; i++) sim.step(DT); };
+  const build = (plotId, family) => {
+    const p = s.plots.find(x => x.id === plotId);
+    stand(p.padX, p.padZ);
+    ok(sim, { type: 'build', plotId, family });
+  };
+  s.money = 2000;
+  build('E6', 'lantern'); build('E1', 'sling'); build('E5', 'cannon');
+  stand(0, 0);
+  assert.equal(sim.recommendPlotId(), 'T2');
+  build('T2', 'tree');
+  stand(0, 0);
+  s.money = 20;
+  const grow = sim.recommendPlotId(), tower = s.towers.find(t => t.plotId === grow);
+  assert.ok(tower && ['sling', 'cannon'].includes(tower.type) && sim.towerInfo(tower.id).nextCost > s.money, grow);
+  // Grown roads (and a full-grown tree) send the advice back to the empty pads.
+  for (const t of s.towers) {
+    if (t.plotId.startsWith('E') && t.type !== 'lantern') Object.assign(t, { level: 4, branch: 'A' });
+    if (t.type === 'tree') Object.assign(t, { level: 5, branch: 'A' });
+  }
+  s.money = 120;
+  const next = sim.recommendPlotId();
+  assert.ok(next && !s.plots.find(p => p.id === next).towerId, next);
+});
+
+test('v2 the armour line only shows while an armoured road has no armour answer', () => {
+  const armoured = families => {
+    const sim = createSim({ seed: 1 }), s = sim.state;
+    ok(sim, { type: 'skipIntro' });
+    s.money = 1000;
+    for (const [plotId, family] of families) {
+      const p = s.plots.find(x => x.id === plotId);
+      Object.assign(s.hero, { x: p.padX, z: p.padZ });
+      for (let i = 0; i < 30; i++) sim.step(DT);
+      ok(sim, { type: 'build', plotId, family });
+    }
+    s.wave.preview = [{ pathId: 'N', air: false, enemies: ['snail'], traits: ['armored'], threats: ['armored'], champions: 0 }];
+    return sim.todo().some(line => line.startsWith('단단한 적'));
+  };
+  assert.equal(armoured([['N3', 'sling']]), true);
+  assert.equal(armoured([['N3', 'sling'], ['N2', 'cannon']]), false);
+});

@@ -118,7 +118,8 @@ function costToMax(s) {
 
 function play({ seed: index, skill, from = 1 }, supported) {
   const seed = index + from - 1;
-  const sim = createSim({ seed, mode: 'story', difficulty: 'normal', practice: true });
+  // v2: the game buys upgrades with a button, so the bots do too (they press it on their target pad).
+  const sim = createSim({ seed, mode: 'story', difficulty: 'normal', practice: true, manualUpgrade: true });
   const s = sim.state;
   const chapters = [], origins = new Map(), retries = new Map(), chapterRestarts = new Set();
   const ledgers = new WeakMap();

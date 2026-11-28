@@ -1360,7 +1360,7 @@ test('bot rerolls follow planned families, all-common offers and lazy play',()=>
 });
 
 test('rules version 9 round-trips luck state and rejects old rules or invalid saved luck',()=>{
-  const save=createSim().save(); assert.equal(RULES_VERSION,9); assert.equal(save.rules,RULES_VERSION);
+  const save=createSim().save(); assert.equal(RULES_VERSION,10); assert.equal(save.rules,RULES_VERSION);
   for (const rules of [5,6,7,8]) assert.throws(()=>createSim({save:{...save,rules}}),/badSave/);
   for (const change of [cp=>cp.fever.gauge=1.01,cp=>cp.fever.t=FEVER.duration+DT,cp=>cp.feverGrace=-1,
     cp=>cp.wave.nextMod='other',cp=>cp.rain={ticks:-1,remaining:10}]) {

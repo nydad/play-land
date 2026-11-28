@@ -10,7 +10,23 @@ import { levels } from './perks.js';
 import { threatsOf } from './roles.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug'];
+// v2 endless: wave k replays the story wave (k−1) mod 50 + 1 with its own chapter's counts and spacing
+// (so the forest ramps up like the story instead of opening with late animals); every lap brings
+// ENDLESS.lapCount more animals (capped at maxLaps) on top of the endless HP growth and boss growth.
 function endlessSpec(c,k) {
+  // A one-chapter test forest has no story arc to replay; it keeps the random endless mix.
+  const chapters=c.data.WAVES, story=chapters.flat();
+  if (chapters.length<2 || !story.length) return randomSpec(c,k);
+  const lap=Math.floor((k-1)/story.length);
+  let local=(k-1)%story.length, ch=0;
+  while (ch<chapters.length-1 && local>=chapters[ch].length) local-=chapters[ch++].length;
+  const t=c.data.TUNING, last=c.data.CHAPTERS.length-1;
+  const count=(t.countMul[ch]??1)/(t.countMul[last]??1)*(1+ENDLESS.lapCount*Math.min(lap,ENDLESS.maxLaps));
+  const gap=(t.intervalMul?.[ch]??1)/(t.intervalMul?.[last]??1);
+  return {groups:chapters[ch][local].groups.map(g=>ENEMIES[g.enemy].boss ? {...g} :
+    {...g,count:Math.max(1,Math.round(g.count*count)),interval:g.interval*gap})};
+}
+function randomSpec(c,k) {
   // Previewing a future wave never advances the gameplay RNG.
   const stream={rng:(c.s.run.seed ^ Math.imul(k,0x9e3779b1))>>>0};
   const air=c.data.MAP.paths.filter(p=>p.air), ground=c.data.MAP.paths.filter(p=>!p.air);

@@ -115,7 +115,7 @@ test('depth 2 - paid boost banks seconds, respects the cap, decays away and repl
   const rate=TOWERS.sling.branches.A.levels[1].rate;
   assert.equal(shotsInTenSeconds(0),1+Math.floor(599*DT*rate));
   assert.equal(shotsInTenSeconds(saved),1+Math.floor(599*DT*rate*1.5));
-  assert.equal(RULES_VERSION,9);
+  assert.equal(RULES_VERSION,10);
   assert.throws(()=>createSim({data,save:{...save,rules:8}}),/badSave/);
   for (const invalid of [-1,30.01]) {
     save.checkpoints.wave.towers[0].overdrive=invalid;

@@ -103,7 +103,11 @@ function ultButton(sim, rnd, lo, hi, needEnemy) {
 }
 
 // (1) Does exactly what the todo lines and the gold "추천" band say, 1.5–3 s late.
-function hintFollower(sim, rnd, mover) {
+// style (ported from the old newcomer harness): 'turtle' keeps to the barn (no pickups or chases
+// beyond 14 m of it); 'wanderer' now and then strolls to a random open pad for a few seconds.
+function hintFollower(sim, rnd, mover, style = null) {
+  let wanderUntil = -1, wanderGoal = null;
+  const nearBarn = p => dist(p, sim.state.barn) <= 14;
   const s = sim.state, plot = id => s.plots.find(p => p.id === id);
   let now = 0, action = null, pending = null, onPadSince = null, branchAt = null, hinted = null;
   const seen = new Set();
@@ -163,6 +167,15 @@ function hintFollower(sim, rnd, mover) {
     reset() { action = pending = null; onPadSince = branchAt = null; },
     tick(dt, { todo, rec }) {
       now += dt;
+      if (style === 'wanderer') {
+        if (now < wanderUntil) { mover.go(wanderGoal, dt); return; }
+        if (rnd() < 0.004) {
+          const open = s.plots.filter(p => p.open);
+          const p = open[Math.floor(rnd() * open.length)];
+          wanderGoal = { x: p.padX + 1, z: p.padZ + 1, radius: 0.6, key: 'wander' + p.id };
+          wanderUntil = now + 4;
+        }
+      }
       for (const e of s.enemies) if (!seen.has(e.type)) {
         seen.add(e.type);
         if (introHint[e.type] && s.unlocked.includes(introHint[e.type])) hinted = { family: introHint[e.type], until: now + 60 };
@@ -175,6 +188,15 @@ function hintFollower(sim, rnd, mover) {
       } else { pending = null; if (want) action = want; }
       const a = action;
       if (!a) { mover.stop(); return; }
+      if (style === 'turtle' && (a.kind === 'chase' || a.kind === 'point' || a.kind === 'coin')) {
+        const target = a.kind === 'point' ? a.goal : a.kind === 'chase' ? s.enemies.find(e => e.id === a.target.id) : null;
+        if (a.kind === 'coin') {
+          const near = piles(s).filter(nearBarn).sort((x, y) => dist(x, s.hero) - dist(y, s.hero))[0];
+          if (near) mover.go(near, dt); else mover.stop();
+          return;
+        }
+        if (!target || !nearBarn(target)) { mover.stop(); return; }
+      }
       if (a.kind === 'chase') {
         const t = s.enemies.find(e => e.id === a.target.id) ?? s.enemies.find(e => e.boss);
         if (!t) { mover.stop(); return; }
@@ -217,12 +239,14 @@ const families = TOWER_ORDER.filter(f => [...TOWERS[f].levels,
 // §20.D D4: every damage family is also tried with the support families (lantern bell, fountain,
 // one tree) beside it, and the hero alone or with trees only. Acceptance takes the best variant.
 const supported = families.filter(f => TOWERS[f].kind === 'attack');
+// D4: a mono family also tries both of its branches side by side (mono-X-mix alternates A and B).
 const policies = ['cannon-only', 'single-tower', 'sling-only', ...families.map(f => 'mono-' + f),
-  ...supported.map(f => 'mono-' + f + '+sup'), 'hero-only', 'hero-tree',
-  'wide-lv1', 'tall', 'mixed', 'hint-follower', 'misplaced', ...supported.map(f => 'no-' + f)];
+  ...supported.map(f => 'mono-' + f + '-mix'), ...supported.map(f => 'mono-' + f + '+sup'), 'hero-only', 'hero-tree',
+  'wide-lv1', 'tall', 'mixed', 'hint-follower', 'newbie-turtle', 'newbie-wanderer', 'misplaced', ...supported.map(f => 'no-' + f)];
 const familyOf = policy => policy === 'sling-only' ? 'sling' : policy === 'cannon-only' ? 'cannon' :
-  policy === 'hero-tree' ? 'tree' : policy.startsWith('mono-') ? policy.slice(5).replace('+sup', '') : null;
+  policy === 'hero-tree' ? 'tree' : policy.startsWith('mono-') ? policy.slice(5).replace('+sup', '').replace('-mix', '') : null;
 const supportsOf = policy => policy.endsWith('+sup');
+const isNewbie = policy => policy === 'hint-follower' || policy.startsWith('newbie-');
 // Policies the normal bot drives itself (cards, intros and chapter changes included).
 const botPolicy = policy => policy === 'mixed' || policy === 'misplaced' || policy.startsWith('no-');
 const unlock = policy => TOWERS[familyOf(policy)]?.unlockChapter ?? 1;
@@ -272,7 +296,9 @@ function scripted(sim, policy, seed, variant) {
   const s = sim.state, rng = lcg(seed), mover = makeMover(sim, rng);
   const single = policy === 'single-tower', wide = policy === 'wide-lv1', tall = policy === 'tall';
   const forced = variant?.family ?? familyOf(policy), sup = supportsOf(policy);
+  const mix = policy.endsWith('-mix');
   const branchFor = f => variant?.branch ?? (sup && f !== forced ? 'A' :
+    mix ? (s.towers.filter(t => t.type === f && t.branch).length % 2 ? 'B' : 'A') :
     policy === 'mono-sling' || policy === 'mono-cannon' ? 'B' : preferred[f] ?? 'A');
   const allowedTypes = new Set([forced, ...(sup ? ['lantern', 'fountain', 'tree'] : [])]);
   let job = null, timer = 0;
@@ -351,8 +377,9 @@ export function newPlayer(sim, policy, seed, variant) {
   // v2 controls: the mixed bot with its chapter 3–5 towers on rotated plots, or without one family.
   if (policy === 'misplaced') return createBot(sim, { skill: 'normal', seed, shuffle: true });
   if (policy.startsWith('no-')) return createBot(sim, { skill: 'normal', seed, ban: policy.slice(3) });
-  if (policy !== 'hint-follower') return scripted(sim, policy, seed, variant);
-  const rng = lcg(seed * 7919 + 13), player = hintFollower(sim, rng, makeMover(sim, rng));
+  const newbie = { 'hint-follower': null, 'newbie-turtle': 'turtle', 'newbie-wanderer': 'wanderer' };
+  if (!(policy in newbie)) return scripted(sim, policy, seed, variant);
+  const rng = lcg(seed * 7919 + 13), player = hintFollower(sim, rng, makeMover(sim, rng), newbie[policy]);
   return { reset: player.reset, tick() {
     player.tick(dt, { todo: sim.todo(), rec: sim.recommendPlotId() });
   } };
@@ -391,7 +418,7 @@ export function playChapter(sim, player, policy, introTicks = 0) {
     if (s.phase === 'lost') {
       const wave = s.wave.latest;
       const from = losses.length === 5 ? null :
-        policy !== 'hint-follower' && retried.has(wave) && !chapterRetry ? 'chapter' : 'wave';
+        !isNewbie(policy) && retried.has(wave) && !chapterRetry ? 'chapter' : 'wave';
       losses.push({ wave, from });
       if (!from) break;
       command(sim, { type: 'retry', from });
@@ -403,7 +430,7 @@ export function playChapter(sim, player, policy, introTicks = 0) {
     if (!botPolicy(policy) && s.phase === 'perk') {
       const offer = s.perks.offer;
       let index = 0;
-      if (policy !== 'hint-follower') {
+      if (!isNewbie(policy)) {
         const family = s.towers[0]?.type;
         const priorities = ['chainPop', 'bossHunter', ...(family === 'cannon' ? ['shrapnel'] : []),
           'allRange', 'blessing', 'crit', 'allDmg', 'heroDmg'];
@@ -416,7 +443,7 @@ export function playChapter(sim, player, policy, introTicks = 0) {
       continue;
     }
     if (s.phase === 'chapterIntro' && !botPolicy(policy)) {
-      if (policy === 'hint-follower') { sim.todo(); sim.recommendPlotId(); }
+      if (isNewbie(policy)) { sim.todo(); sim.recommendPlotId(); }
       sim.setMove(0, 0);
     }
     else player.tick(dt);
@@ -608,7 +635,7 @@ export async function runStrategyProbe(argv = []) {
   const end = options.chapters.at(-1), jobs = [];
   for (const policy of policies) {
     if (unlock(policy) > end || (only && !only.has(policy))) continue;
-    const seeds = policy === 'hint-follower' ? Math.max(5, options.seeds) : options.seeds;
+    const seeds = isNewbie(policy) ? Math.max(5, options.seeds) : options.seeds;
     for (let seed = 1; seed <= seeds; seed++)
       jobs.push({ seed, policy, end: seed <= options.seeds ? end : Math.min(2, end) });
   }

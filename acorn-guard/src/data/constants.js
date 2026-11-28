@@ -75,6 +75,7 @@ export const CRATE = { minTime: 75, maxTime: 110, ttl: 18, range: 18, openR: 1.2
   reel: Object.freeze(['shower','ult','fever','star','xp','rain']), money: 40, waveMoney: 10, scale: 0.6,
   rainTime: 5, rainInterval: 0.5, xp: 0.6, rate: 0.5, fall: 1 };
 export const ENDLESS = { money: 4000, barn: 100, offset: 50, hpOffset: 8, buildTime: 25, bossEvery: 10, bossGrowth: 1.25,
+  lapCount: 0.25, maxLaps: 12,
   bosses: ['boar','moleking','crowking','kingbeetle','bear'], heal: 10, maxMultiplier: 1e9, maxRewardIndex: 1e9 };
 export const FLIGHT = { retarget: 3, life: 4, height: 1.8,
   shardMinR: 0.35, shardSpread: 1, shrapnelSplash: 1,

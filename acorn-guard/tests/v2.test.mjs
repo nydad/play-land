@@ -1,0 +1,169 @@
+// v2.0 regression tests: lane identities, surge waves, re-rolled retries, the overlap premium,
+// ground-only lightning, tank and swarm matchups, lane-aware advice, endless replay and practice boards.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createSim, RULES_VERSION } from '../src/sim/index.js';
+import { createBot } from '../src/sim/bot.js';
+import { MAP } from '../src/data/map.js';
+import { WAVES } from '../src/data/waves.js';
+import { PERKS } from '../src/data/perks.js';
+import { TUNING } from '../src/data/tuning.js';
+import { ENEMIES } from '../src/data/enemies.js';
+import { TOWERS, towerRoles } from '../src/data/towers.js';
+import { COIN, DT, MATCHUP, WAVE } from '../src/data/constants.js';
+import { initWorld } from '../src/sim/world.js';
+import { spawn } from '../src/sim/enemies.js';
+import { hit, payload } from '../src/sim/combat.js';
+import { refresh, perkCatalog } from '../src/sim/perks.js';
+import { earlyBonus } from '../src/sim/waves.js';
+import { retrySeed } from '../src/sim/checkpoint.js';
+import { skyPlot } from '../src/sim/towers.js';
+import { practiceSim } from '../src/game/practice.js';
+
+const ok = (sim, cmd) => assert.deepEqual(sim.cmd(cmd), { ok: true }, JSON.stringify(cmd));
+const clone = value => JSON.parse(JSON.stringify(value));
+function arena(chapter = 1) {
+  const c = { data: { MAP, TUNING: { ...TUNING, chapterHpMul: Array(5).fill(1), bossHpMul: Array(5).fill(1) } },
+    foot: MAP.footprint, rng: 1, nextId: 1, tick: 0, revision: 0, seen: new Set(), cards: perkCatalog(PERKS),
+    mob: new WeakMap(), coinMem: new WeakMap(), shotMem: new WeakMap(), towerMem: new WeakMap(),
+    events: [], deaths: [], killWindow: [], lastMultiKillTick: null, lamps: [], heroCooldown: 0,
+    emit(type, fields) { this.events.push({ type, ...fields }); } };
+  c.s = { chapter, mode: 'story', difficulty: 'normal', run: { seenElite: true }, money: 0, wave: { latest: 1, hpMul: 1, running: [] },
+    fever: { gauge: 0, t: 0 }, crates: [], hero: { x: 0, z: 12, level: 1, xp: 0, ult: 0, casting: 0, stage: 0, honeyCd: 0 },
+    perks: { owned: [] }, bosses: [], towers: [], projectiles: [], coins: [], enemies: [], pools: [], unlocked: [],
+    barn: { hp: 100, maxHp: 100 }, stats: { dmgDealt: 0, kills: 0, leaks: 0, chapterStats: { kills: 0, leaks: 0, dmgDealt: 0 } } };
+  initWorld(c); refresh(c);
+  for (let w = 1; w <= 60; w++) c.waveById.set(w, { alive: 0, mod: null });
+  return c;
+}
+const strike = (c, e, dtype, dmg = 10) => { const before = e.hp; hit(c, e, payload(c, null, null, null, dmg, dtype, true), e.x, e.z); return before - e.hp; };
+
+test('v2 rules version is 10', () => assert.equal(RULES_VERSION, 10));
+
+test('v2 matchups: ants resist pinecones, crowned elites and bosses take sunbeams and darts harder', () => {
+  const c = arena();
+  assert.equal(strike(c, spawn(c, 'ant', 'N', 1, false, 2), 'phys'), 10 * MATCHUP.swarm.phys);
+  assert.equal(strike(c, spawn(c, 'mouse', 'N', 1, false, 3), 'beam'), 10);
+  assert.equal(strike(c, spawn(c, 'mouse', 'N', 1, true, 4), 'beam'), 10 * MATCHUP.tank.beam);
+  assert.equal(strike(c, spawn(c, 'mouse', 'N', 1, true, 5), 'pierce'), 10 * MATCHUP.tank.pierce);
+  assert.equal(strike(c, spawn(c, 'mouse', 'N', 1, true, 6), 'elec'), 10);
+});
+
+test('v2 lightning runs through the ground: shrooms cannot hit the sky and say so', () => {
+  assert.equal(TOWERS.shroom.air, false);
+  for (const key of [null, 'A', 'B']) assert.ok(towerRoles('shroom', key ? 4 : 1, key).weak.includes('flying'));
+  assert.ok(towerRoles('shroom').strong.includes('fast'));
+  // The rapid sling stays weak to swarms (ants resist every pinecone).
+  assert.ok(towerRoles('sling', 4, 'B').weak.includes('swarm'));
+});
+
+test('v2 surge: the preview names one ground lane, its groups pile up, the others thin, and reload agrees', () => {
+  const save = clone(practiceSim(4, { seed: 3 }).save());
+  for (const cp of [save.checkpoints.wave, save.checkpoints.chapter]) Object.assign(cp.wave, { nextMod: 'surge', nextChampions: [] });
+  const sim = createSim({ save }), s = sim.state;
+  const lane = s.wave.nextSurge, groups = WAVES[3][0].groups;
+  assert.ok(['S', 'E'].includes(lane), lane);
+  assert.deepEqual(s.wave.preview.filter(r => r.surge).map(r => r.pathId), [lane]);
+  assert.equal(createSim({ save: clone(sim.save()) }).state.wave.nextSurge, lane);
+  ok(sim, { type: 'callWave' });
+  const spawned = {};
+  for (let i = 0; i < 6000 && s.wave.running[0]?.spawning; i++) {
+    sim.step(DT);
+    for (const e of sim.drainEvents()) if (e.type === 'spawn' && e.origin === 'scheduled') {
+      const enemy = s.enemies.find(x => x.id === e.id);
+      if (enemy) spawned[enemy.pathId] = (spawned[enemy.pathId] ?? 0) + 1;
+    }
+  }
+  for (const g of groups) {
+    const air = MAP.paths.find(p => p.id === g.path).air;
+    const mul = air ? 1 : g.path === lane ? WAVE.surgeMul : WAVE.surgeRest;
+    assert.equal(spawned[g.path], Math.round(g.count * TUNING.countMul[3] * mul), g.path);
+  }
+  // Chapters before WAVE.surgeFrom never carry a surge.
+  const early = clone(practiceSim(2, { seed: 3 }).save());
+  early.checkpoints.wave.wave.nextMod = 'surge';
+  assert.throws(() => createSim({ save: early }), /badSave/);
+});
+
+test('v2 retries roll the dice again from the same checkpoint', () => {
+  assert.notEqual(retrySeed(12345, 1), 12345);
+  assert.notEqual(retrySeed(12345, 1), retrySeed(12345, 2));
+  assert.equal(retrySeed(12345, 2), retrySeed(12345, 2));
+  assert.ok(retrySeed(0, 0) > 0);
+});
+
+test('v2 overlap call: animals still on the road raise the early-call bonus by overlapMul', () => {
+  const sim = practiceSim(4, { seed: 7 }), s = sim.state;
+  ok(sim, { type: 'ready' });
+  for (let i = 0; i < 6000 && !s.wave.canCall; i++) {
+    if (s.phase === 'perk') sim.cmd({ type: 'pickPerk', offerId: s.perks.offer.id, index: 0 });
+    else sim.step(DT);
+  }
+  assert.ok(s.wave.callField > 0);
+  assert.equal(s.wave.callBonus, Math.floor(earlyBonus(s.wave, s.wave.nextIn) * COIN.overlapMul));
+});
+
+test('v2 endless replays the story arc: wave one is the opening mice at story density', () => {
+  const sim = createSim({ seed: 4, mode: 'endless' }), s = sim.state;
+  ok(sim, { type: 'skipIntro' }); ok(sim, { type: 'ready' });
+  let mice = 0, others = 0;
+  for (let i = 0; i < 6000 && (s.wave.running[0]?.spawning ?? true); i++) {
+    sim.step(DT);
+    for (const e of sim.drainEvents()) if (e.type === 'spawn' && e.origin === 'scheduled') e.enemy === 'mouse' ? mice++ : others++;
+  }
+  assert.equal(others, 0);
+  assert.equal(mice, Math.round(WAVES[0][0].groups[0].count * TUNING.countMul[0]));
+});
+
+test('v2 branch advice: a chapter 1 sling facing weasel files gets the rapid ribbon', () => {
+  const sim = createSim({ seed: 1 }), s = sim.state;
+  ok(sim, { type: 'skipIntro' });
+  const p = s.plots.find(x => x.id === 'N3');
+  Object.assign(s.hero, { x: p.padX, z: p.padZ });
+  for (let i = 0; i < 30; i++) sim.step(DT);
+  ok(sim, { type: 'build', plotId: 'N3', family: 'sling' });
+  s.towers[0].level = 3;
+  const choice = sim.towerInfo(s.towers[0].id).branchChoice;
+  assert.deepEqual(choice.filter(b => b.recommended).map(b => b.key), ['B']);
+});
+
+test('v2 plot fit: a lane whose hidden animals already have a lantern asks for an attacker next', () => {
+  const sim = practiceSim(2, { seed: 5 }), s = sim.state;
+  const before = sim.buildOptions('E1').find(o => o.family === 'lantern').fit;
+  const p = s.plots.find(x => x.id === 'E6');
+  Object.assign(s.hero, { x: p.padX, z: p.padZ });
+  for (let i = 0; i < 30; i++) sim.step(DT);
+  ok(sim, { type: 'build', plotId: 'E6', family: 'lantern' });
+  const options = sim.buildOptions('E1');
+  assert.ok(options.find(o => o.family === 'lantern').fit < before);
+  assert.ok(options.find(o => o.family === 'cannon').fit > options.find(o => o.family === 'lantern').fit);
+});
+
+test('v2 sky leaks point at the plot under the sky lane, anti-air plots first', () => {
+  const c = arena(3), s = c.s;
+  Object.assign(s, { t: 1, money: 500, unlocked: ['sling', 'cannon', 'hive'] });
+  s.plots = MAP.plots.map(p => ({ id: p.id, chapter: p.chapter, x: p.x, z: p.z, padX: p.pad[0], padZ: p.pad[1], towerId: null, open: p.chapter <= 3 }));
+  assert.equal(skyPlot(c, 'A1').id, 'W6');
+  assert.equal(skyPlot(c, 'N'), null);
+});
+
+test('v2 chapter start: the hero waits at the barn door facing the new road, off every pad', () => {
+  const sim = createSim({ seed: 2, practice: true }), s = sim.state;
+  const bot = createBot(sim, { skill: 'good', seed: 2 });
+  for (let i = 0; i < 20 * 60 * 60 && s.chapter === 1; i++) {
+    bot.tick(DT);
+    sim.step(DT);
+    sim.drainEvents();
+  }
+  assert.equal(s.chapter, 2);
+  assert.deepEqual([s.hero.x, s.hero.z], MAP.barn.doors.E);
+  assert.equal(s.hero.padPlotId, null);
+});
+
+test('v2 practice boards carry the average defence of the chapters before', () => {
+  const sim = practiceSim(5, { seed: 1 }), towers = sim.state.towers;
+  assert.ok(towers.length >= 25, String(towers.length));
+  assert.equal(towers.find(t => t.plotId === 'W2').type, 'shroom');
+  assert.ok(towers.filter(t => t.level === 5).length >= 15);
+  assert.ok(Object.values(sim.towerNeeds()).some(v => v > 0));
+});

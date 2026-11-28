@@ -9,7 +9,10 @@ import { validRain, cratePurse } from './economy.js';
 import { honeyCooldown } from './combat.js';
 
 // 9 (v1.2): hero stage and honey cooldown, previewed champions, per-chapter fever, new bites and level data.
-export const RULES_VERSION=9;
+// 10 (v2.0): surge modifier, retries re-roll luck, overlap call premium, lane-identity waves and retuned data.
+export const RULES_VERSION=10;
+// The RNG state a retry resumes from (v2): fixed by the checkpoint's state and the run's retry count.
+export const retrySeed=(rng,retries)=>(Math.imul((rng^Math.imul(retries,0x9e3779b1))>>>0,2246822519)^0x5bd1e995)>>>0 || 1;
 export const MAX_COUNTER = 2 ** 40;
 export const validRecordSeconds = value => Number.isFinite(value) && value >= 0 && value <= MAX_COUNTER * DT;
 export const validEndlessWave = value => Number.isSafeInteger(value) && value >= 0 && value <= MAX_COUNTER;
@@ -279,7 +282,7 @@ export function restore(c,cp,reason,from) {
     run.retries=Math.min(MAX_COUNTER,run.retries+1); c.cp.wave=cp;
     // v2: a retry is a fresh roll of the dice. The saved wave (its modifier, surge lane and crowned
     // champions) stays; crits, drops, toads, crates and later waves' modifiers roll again.
-    c.rng=(Math.imul((cp.rng^Math.imul(run.retries,0x9e3779b1))>>>0,2246822519)^0x5bd1e995)>>>0 || 1;
+    c.rng=retrySeed(cp.rng,run.retries);
   }
   if (cp.cleared) {
     nextChapter(c);

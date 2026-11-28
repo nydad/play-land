@@ -502,8 +502,9 @@ function singleTower(seed, end) {
   return chapters;
 }
 
-function play({ seed, policy, end }) {
-  if (policy === 'single-tower') return { policy, seed, chapters: singleTower(seed, end) };
+function play({ seed: index, policy, end, from = 1 }) {
+  const seed = index + from - 1;
+  if (policy === 'single-tower') return { policy, seed: index, chapters: singleTower(seed, end) };
   const sim = createSim({ seed, practice: true }), activeFrom = unlock(policy);
   const chapters = [];
   let current, player, introTicks = 0;
@@ -522,7 +523,7 @@ function play({ seed, policy, end }) {
     // the first decision interval of the intro before it can skip the camera.
     introTicks = botPolicy(effective) && ch + 1 !== activeFrom ? advance(sim) : 0;
   }
-  return { policy, seed, chapters };
+  return { policy, seed: index, actualSeed: seed, chapters };
 }
 
 function summarize(runs, options) {
@@ -637,7 +638,7 @@ export async function runStrategyProbe(argv = []) {
     if (unlock(policy) > end || (only && !only.has(policy))) continue;
     const seeds = isNewbie(policy) ? Math.max(5, options.seeds) : options.seeds;
     for (let seed = 1; seed <= seeds; seed++)
-      jobs.push({ seed, policy, end: seed <= options.seeds ? end : Math.min(2, end) });
+      jobs.push({ seed, policy, from: options.from, end: seed <= options.seeds ? end : Math.min(2, end) });
   }
   const runs = await runJobs(new URL(import.meta.url), jobs, { probe: true });
   const report = { schema: 1, rules: RULES_VERSION, options, runs,

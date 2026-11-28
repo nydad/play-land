@@ -44,12 +44,16 @@ const labels = {
 };
 
 export function parseOptions(argv, allowSkill = true) {
-  const options = { ...(allowSkill && { skill: 'normal' }), seeds: 3, chapters: [1, 2, 3, 4, 5], json: null };
+  // --from=N starts the seeds at N (validation runs use 11–15, D20); reports still number them 1…seeds.
+  const options = { ...(allowSkill && { skill: 'normal' }), seeds: 3, from: 1, chapters: [1, 2, 3, 4, 5], json: null };
   for (const arg of argv) {
-    const m = /^--(skill|seeds|chapters|json)=(.+)$/.exec(arg);
+    const m = /^--(skill|seeds|from|chapters|json)=(.+)$/.exec(arg);
     if (!m || !Object.hasOwn(options, m[1])) throw Error('옵션을 확인해 주세요. ' + arg);
     const [, key, value] = m;
-    if (key === 'seeds') {
+    if (key === 'from') {
+      options.from = Number(value);
+      if (!/^\d+$/.test(value) || options.from < 1) throw Error('시작 씨앗은 양의 정수로 입력해 주세요.');
+    } else if (key === 'seeds') {
       options.seeds = Number(value);
       if (!/^\d+$/.test(value) || !Number.isSafeInteger(options.seeds) || options.seeds < 1)
         throw Error('씨앗 수는 양의 정수로 입력해 주세요.');
@@ -112,7 +116,8 @@ function costToMax(s) {
   return empty ? Infinity : total;
 }
 
-function play({ seed, skill }, supported) {
+function play({ seed: index, skill, from = 1 }, supported) {
+  const seed = index + from - 1;
   const sim = createSim({ seed, mode: 'story', difficulty: 'normal', practice: true });
   const s = sim.state;
   const chapters = [], origins = new Map(), retries = new Map(), chapterRestarts = new Set();
@@ -477,7 +482,7 @@ async function simulate(options) {
   await checkMonitor();
   const supported = await supportedEvents();
   const selected = options.skill === 'all' ? skills : [options.skill];
-  const jobs = selected.flatMap(skill => Array.from({ length: options.seeds }, (_, i) => ({ skill, seed: i + 1 })));
+  const jobs = selected.flatMap(skill => Array.from({ length: options.seeds }, (_, i) => ({ skill, seed: i + 1, from: options.from })));
   return runJobs(new URL(import.meta.url), jobs, { fun: true, supported });
 }
 

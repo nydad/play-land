@@ -508,3 +508,32 @@ Review: `rvx-v12-design.md` in the session scratch. Decisions by the lead design
 - **D23** RULES_VERSION bumps; `s.hero.stage`, `s.hero.honeyCd` and the champion plan are persisted and validated; the replay countdown freezes the honey cooldown like other timed effects (§13.21).
 - **D24 Performance**: add a 10×-density stress case with healer clusters to the self-check; ladybug healing scans are bounded (≤ 8 neighbours); p95 sim tick under 8 ms on this desktop.
 
+
+## 21. v2.0 difficulty, lane identity, luck and placement (2026-11-28, playtest: "난이도 너무 쉽지 않게", "대충 하면 못 깨는 느낌", "후반부는 운도 좋아야", "공격 타워마다 개성", "실력이 뛰어나면 깰 수는 있게", "배치와 강화 선택이 후반에 영향")
+
+Rules version 10. Where this section differs from §20, it wins.
+
+Matchups and roles:
+1. `MATCHUP.swarm = { phys: 0.5 }` (ants resist pinecones; the rapid sling lists `swarm` as weak again) and `MATCHUP.tank = { beam: 1.5, pierce: 1.25 }`. Bosses carry `tank` as a species tag; a crowned elite gets the tank row in `hit()` through `matchupOf(enemy, dtype)` (`src/sim/roles.js`).
+2. Shrooms are ground-only (`air: false`, weak `['tank', 'flying']`, strong `['swarm', 'armored', 'fast']`). Every shroom level deals 0.8× and every mirror level 1.25× of v1.2; hive stings and poison 1.25×; the sling's Lv2 hits 13. The D9 efficiency budget still holds for every branch.
+3. Freeze Lv4 freezes every 4th pulse for 0.8 s, Lv5 every 3rd for 1 s.
+4. Hints, recommendations and forecasts read the role table: `countersTrait`/`coversThreat` (`src/sim/towers.js`) count a tower against a threat it lists as strong (hidden: a detector; flying: an air-capable attacker not weak to flying).
+
+Lanes and waves:
+5. From chapter 4 the story lanes have a character: S armored columns with healers (and the king beetle), W runners (rolling hedgehogs, weasels), E burrowers and shells (moles, snails, raccoons), N swarms, caterpillars and crowned elites (and the bear), A1/A2 crows. Wave raw-HP budgets and the validator's ratios are unchanged.
+6. Every `line('weasel', …)` group has `minInterval: 0.6`.
+7. **Surge**: from chapter `WAVE.surgeFrom` (4) an ordinary wave rolls a modifier with `WAVE.lateModChance` (0.4) from `WAVE.lateMods` (gold, swarm, rush, surge); chapters 2–3 keep `modChance`/`mods`. A surge needs two ground lanes. Its lane is `surgeLane(c, index, groups)` — derived from the run seed and wave index (never stored) — and that lane's groups spawn `surgeMul` (1.8)× while the other ground lanes spawn `surgeRest` (0.75)×; air lanes and bosses are unchanged; kills pay `surgeCoin` (1.2)×. `s.wave.nextSurge`/`s.wave.surge` name the lane, preview rows carry `surge: true`, `waveMod` carries `lane`. Checkpoints accept `surge` only from chapter `surgeFrom`; champion slots are validated against the surge counts.
+8. **Retries re-roll luck**: `restore(…, 'retry')` resumes from `retrySeed(cp.rng, run.retries)`. The saved wave (modifier, surge lane, champions) stays; crits, drops, toads, crates and later previews roll again. A reload (`'load'`) stays deterministic.
+9. **Overlap premium**: when animals (not the toad) are still on the road, `callBonus = floor(earlyBonus × COIN.overlapMul)` (1.5); `s.wave.callField` counts them. Checkpoint validation allows up to the premium.
+10. At every chapter change the hero stands at `startPoint(c)` (the barn door facing the new road), off any pad.
+11. **Endless** replays the story: wave k is story wave (k−1) mod 50 + 1 with its own chapter's count and spacing scale, plus `ENDLESS.lapCount` (0.25) more animals per lap up to `maxLaps` (12); HP and boss growth as before. A one-chapter test forest keeps the random mix.
+
+Advice:
+12. `buildOptions()` rows carry `fit` ∈ [−0.25, 1]: the share of this chapter's remaining threat HP on the lanes the plot reaches that the family lists as strong, each (lane, threat) divided by 1 + the towers already answering it there, minus a quarter for weaknesses; swarms weigh 4× their HP. The "추천" ribbon adds 8× fit to its score.
+13. `towerInfo().branchChoice[].recommended` marks the branch whose strong/weak tags best answer the chapter's remaining threats on the tower's lanes (`branchAdvice`; none on a tie within 10 %).
+14. `sim.towerNeeds()` returns, per tower id, its lane's share of the remaining chapter threat per defender level (the next surge lane doubled). `recommend()` upgrades by it; the bots read it from chapter 3.
+15. A non-boss flying leak sets `c.airLeak` (not persisted, cleared on restore); for 15 s `recommend()` returns `skyPlot()` (the open plot best covering that sky lane for an affordable air attacker, anti-air plots ×1.5) and the todo says "하늘길이 뚫렸어요 — …". From wave 2 of chapter 1 to chapter 2, a story run with three attackers and no tree gets the tree todo; a resting pile of 80+ acorns gets the coin todo.
+
+Economy and data: `coinMul [0.72, 0.2, 0.13, 0.14, 0.17]`, `treeMul [0.75, 0.8, 0.86, 0.92, 0.96]` (a new tree repays in 8–11 waves), `chapterHpMul [3.1, 9.3, 3.2, 1.9, 2.0]`, `bossHpMul [4.8, 1.85, 0.8, 0.75, 0.72]`. Chapter 1 waves 4–8 bring tight ant swarms beside the weasel files.
+
+Acceptance (`tools/strategy-probe.mjs`, `tools/fun-metrics.mjs`, seeds 1–5 and 11–15): the good bot clears every run; the normal bot clears most runs, with retries and a wide spread of barn HP in chapters 4–5; the lazy bot fails; cannon-only, single-tower and every mono build fail by the chapter after their unlock; `misplaced` (the worst-fit attacker on every chapter 3–5 plot) and every `no-<family>` control end worse than the mixed bot summed over the seeds; the hint follower clears chapter 1 first try in ≥ 4/5.

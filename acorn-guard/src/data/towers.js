@@ -41,7 +41,7 @@ export const TOWERS = {
       { air: true, dtype: 'pierce', limit: 8, strong: ['tank', 'armored', 'flying'], weak: ['swarm'] }),
     branch('rapid', '연발 새총', '솔방울을 여러 발씩 쏴요',
       [shot(19, 1.5, 6, { shots: 3 }), shot(23, 1.8, 6.5, { shots: 4 })],
-      { strong: ['fast', 'flying'], weak: ['armored'] })),
+      { strong: ['fast', 'flying'], weak: ['armored', 'swarm'] })),
   cannon: family('cannon', '밤송이 대포', '밤송이가 터져 땅 위의 무리를 맞혀요', 1, 150, false, 'blast',
     roles('attack', ['swarm', 'armored'], ['fast', 'flying', 'hidden']),
     [shot(22, 0.6, 6, { splash: 1.4 }), shot(39, 0.65, 6, { splash: 1.5 }), shot(65, 0.7, 6.5, { splash: 1.7 })],

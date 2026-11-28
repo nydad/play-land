@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { preview } from 'vite';
 import { withBrowser } from '../scripts/browser.mjs';
+import { machineState } from '../scripts/monitor.mjs';
 
-const health = JSON.parse(await readFile('E:/workspace/resmon/logs/status.json', 'utf8'));
-if (health.state !== 'OK') throw new Error('Smoke deferred: resmon state ' + health.state);
+const state = await machineState();
+if (state !== 'OK') throw new Error('Smoke deferred: resmon state ' + state);
 await mkdir('tests/out', { recursive: true });
 const server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false }, logLevel: 'error' });
 const origin = 'http://127.0.0.1:' + server.httpServer.address().port;

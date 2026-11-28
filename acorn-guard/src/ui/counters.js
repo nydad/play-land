@@ -20,10 +20,10 @@ const FALLBACK={
   mirror:{strong:['tank','flying'],weak:['swarm']},
   tree:{strong:[],weak:[],support:'도토리 수확'},
 };
-// Branches that change a family's matchups (D1: "sniper: armored not weak; rapid: swarm not weak").
+// Branches that change a family's matchups (D1: "sniper: armored not weak"; v2: ants resist every pinecone).
 const BRANCH_FALLBACK={
   sniper:{strong:['tank','flying'],weak:['swarm']},
-  rapid:{strong:['fast','flying'],weak:['armored']},
+  rapid:{strong:['fast','flying'],weak:['armored','swarm']},
 };
 const known=list=>Array.isArray(list) ? [...new Set(list.map(alias).filter(tag=>THREATS.includes(tag)))] : null;
 function branchData(family,branchId) {

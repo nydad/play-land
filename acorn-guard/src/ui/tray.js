@@ -112,6 +112,8 @@ function branchCard(c,choose,family,base) {
   const matchups=el('span','ag-roles ag-branch-roles');
   if(family && family!=='tree') roleChips(matchups,family,c,c.id);
   b.append(art(c.id),el('b','',c.name),el('small','ag-branch-desc',c.desc),chips,matchups,el('span','ag-branch-output',output),price);
+  // The branch that answers this chapter's coming threats on this tower's lanes (sim branchAdvice).
+  if(c.recommended) b.append(el('span','ag-build-ribbon ag-branch-ribbon','추천'));
   return b;
 }
 

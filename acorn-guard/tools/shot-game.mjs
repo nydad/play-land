@@ -1,9 +1,10 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
+import { machineState } from '../scripts/monitor.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const output = join(root, 'tools', 'out');
@@ -26,8 +27,8 @@ async function waitForCaptureSlot() {
   }
 }
 if (compact) await waitForCaptureSlot();
-const status = JSON.parse((await readFile('E:/workspace/resmon/logs/status.json', 'utf8')).replace(/^\uFEFF/, ''));
-if (status.state !== 'OK') throw new Error('Resource monitor: ' + status.state);
+const state = await machineState();
+if (state !== 'OK') throw new Error('Resource monitor: ' + state);
 if (await fetch(url, { signal: AbortSignal.timeout(800) }).then(() => true, () => false))
   throw new Error('Port 5182 is already in use');
 await mkdir(output, { recursive: true });
@@ -431,8 +432,8 @@ export default { ...project, cacheDir: ${JSON.stringify(join(temp, 'cache'))}, s
   }
   if (!ready) throw new Error('Vite startup timed out');
   if (compact) {
-    const resource = JSON.parse((await readFile('E:/workspace/resmon/logs/status.json','utf8')).replace(/^\uFEFF/,''));
-    if (resource.state !== 'OK') throw new Error('Resource monitor: '+resource.state);
+    const resource = await machineState();
+    if (resource !== 'OK') throw new Error('Resource monitor: '+resource);
     deadline = setTimeout(()=>process.exit(124),165000);
   }
   browserServer = await chromium.launchServer({ headless: true,

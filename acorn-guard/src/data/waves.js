@@ -21,11 +21,13 @@ export const WAVES = [
     lesson('들쥐가 굴에서 나와요. 곳간에 닿으면 도토리를 물어 가요. 길을 많이 덮는 발판에 새총을 세워요.', line('mouse', 'N', 6, 0, 28)),
     lesson('개미가 줄을 이어요. 밤송이 한 발로 여럿을 맞혀요.', ants('N', 2, 0), line('mouse', 'N', 5, 6, 27), ants('N', 4, 23)),
     lesson('족제비가 곳간 앞에서 더 빨라져요. 굽이의 새총으로 일찍 막아요.', runners('N', 2, 0), line('mouse', 'N', 3, 8, 26), bendAnts(5, 16), runners('N', 2, 18)),
-    wave(runners('N', 3, 0), bendAnts(4, 10), runners('N', 2, 11), runners('N', 2, 22), line('mouse', 'N', 2, 4, 24)),
-    { ...lesson('족제비 무리에 왕관이 보여요. 대장 족제비는 네 배 튼튼해요.', bendAnts(5, 0), runners('N', 3, 2), runners('N', 3, 12), bendAnts(4, 23), runners('N', 3, 24)), champions: 1 },
-    wave(runners('N', 3, 0), runners('N', 3, 11), bendAnts(5, 18), runners('N', 3, 21), line('mouse', 'N', 2, 10, 32)),
-    wave(runners('N', 3, 0), bendAnts(4, 8), runners('N', 3, 9), runners('N', 3, 20), bendAnts(3, 30), runners('N', 2, 31), line('mouse', 'N', 1, 15, 15)),
-    lesson('멧돼지가 포효하면 초소 곁으로 가서 깨워요. 뒤따르는 족제비도 살펴요.', boss('boar', 'N', 25), line('mouse', 'N', 2, 3, 24), bendAnts(4, 6), runners('N', 4, 0), runners('N', 3, 10), bendAnts(4, 21), runners('N', 3, 23), runners('N', 3, 30)),
+    // From wave 4 the ants come as tight swarms (one chestnut shell pops many) while weasel files
+    // overlap them, so a lone sling drowns in ants and a lone cannon lets the weasels through.
+    wave(runners('N', 3, 0), ants('N', 5, 10), runners('N', 2, 11), runners('N', 2, 22), line('mouse', 'N', 2, 4, 24)),
+    { ...lesson('족제비 무리에 왕관이 보여요. 대장 족제비는 네 배 튼튼해요.', ants('N', 6, 0), runners('N', 3, 2), runners('N', 3, 12), ants('N', 5, 23), runners('N', 3, 24)), champions: 1 },
+    wave(runners('N', 3, 0), runners('N', 3, 11), ants('N', 6, 18), runners('N', 3, 21), line('mouse', 'N', 2, 10, 32)),
+    wave(runners('N', 3, 0), ants('N', 5, 8), runners('N', 3, 9), runners('N', 3, 20), ants('N', 4, 30), runners('N', 2, 31), line('mouse', 'N', 1, 15, 15)),
+    lesson('멧돼지가 포효하면 초소 곁으로 가서 깨워요. 뒤따르는 족제비도 살펴요.', boss('boar', 'N', 25), line('mouse', 'N', 2, 3, 24), ants('N', 5, 6), runners('N', 4, 0), runners('N', 3, 10), ants('N', 6, 21), runners('N', 3, 23), runners('N', 3, 30)),
   ],
   [
     lesson('동쪽 흙더미가 움직여요. 반딧불 등으로 두더지를 찾아요.', line('mole', 'E', 1, 0, 0), line('mouse', 'N', 11, 9, 39)),

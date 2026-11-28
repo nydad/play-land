@@ -4,6 +4,8 @@ import { treeScale } from './economy.js';
 import { stat } from './perks.js';
 import { newId, addMoney, coverage, coversLane, dist2, walkable, dec, random } from './world.js';
 import { canStar, giveStar } from './luck.js';
+import { ENEMIES } from '../data/enemies.js';
+import { threatsOf } from './roles.js';
 
 export function price(c,t) { return t.level < 5 ? Math.round(levelCost(t.type,t.level+1)*c.discount) : 0; }
 const refundFor=(t,p)=>Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
@@ -310,7 +312,49 @@ function describe(c,t,b,buffDamage=towerMemory(c,t).buffDamage) {
   if (b.waveBonus) parts.push('보너스 +'+Math.round(b.waveBonus*100)+'%');
   return { dps:Math.round(damage*10)/10,dpsNote:b.beam?'가열 최대':b.bees?'독 최대':'',utility:parts.join(' · ') };
 }
-function previewBranch(c,t,key,branch,cost) {
+// v2 branch advice: weigh the threats still to come this chapter on the lanes this tower reaches
+// (story: the remaining waves' groups at tuned counts and HP; endless: the preview) and recommend the
+// branch whose strong/weak role tags answer them best. null when the branches tie (within 10 %).
+export function threatWeights(c,t) {
+  const s=c.s, weights=Object.create(null), tuning=c.data.TUNING, ch=s.chapter-1;
+  const b=towerMemory(c,t).base, reach=(t.range||b.range||b.detect||0)+NOMINAL_ENEMY_RADIUS+1;
+  const reaches=new Map();
+  const covers=path=>{
+    if (!reaches.has(path)) {
+      const route=c.paths.get(path);
+      reaches.set(path,!!route && (!route.air || b.air || !!b.detect) && coverage(route,t.x,t.z,reach)>=2);
+    }
+    return reaches.get(path);
+  };
+  const add=(type,path,count,elite)=>{
+    const a=ENEMIES[type];
+    if (!a || a.traits.includes('event') || !covers(path)) return;
+    const hp=a.boss ? a.hp*(tuning.bossHpMul?.[ch]??1) : a.hp*(tuning.chapterHpMul?.[ch]??1)*count*(elite?4:1);
+    for (const tag of threatsOf({type,elite})) weights[tag]=(weights[tag]??0)+hp;
+  };
+  if (s.mode==='story') {
+    const waves=c.data.WAVES[s.chapter-1]??[];
+    for (let i=Math.max(0,s.wave.latestIndex);i<waves.length;i++) for (const g of waves[i].groups) {
+      const boss=!!ENEMIES[g.enemy]?.boss;
+      add(g.enemy,g.path,boss?1:Math.max(1,Math.round(g.count*(tuning.countMul?.[ch]??1))),g.elite);
+    }
+  } else for (const row of s.wave.preview) for (const enemy of row.enemies) add(enemy,row.pathId,10,false);
+  return weights;
+}
+export function branchAdvice(c,t) {
+  const f=TOWERS[t.type];
+  if (t.level!==3 || t.branch || f.kind==='economy') return null;
+  const w=threatWeights(c,t), total=Object.values(w).reduce((a,b)=>a+b,0);
+  if (!total) return null;
+  const score=key=>{
+    const r=towerRoles(t.type,4,key);
+    return r.strong.reduce((n,tag)=>n+(w[tag]??0),0)-r.weak.reduce((n,tag)=>n+(w[tag]??0),0);
+  };
+  const [a,b]=['A','B'].map(score);
+  if (Math.abs(a-b)<0.1*total) return null;
+  return a>b?'A':'B';
+}
+function previewBranch(c,t,key,branch,cost,advice=null) {
   const b=model(c,t.type,4,key,t.stars);
   const lamp=b.rate && bestLamp(c,t);
   const buff=lamp ? towerMemory(c,lamp).base : null;
@@ -332,7 +376,7 @@ function previewBranch(c,t,key,branch,cost) {
     range,targets,shots,chains:b.chains,beams:b.beam?.beams??0,splash,air:b.air,detect:b.detect,dtype:b.dtype,
     dps,dpsNote,utility,dpsTotal:dpsTotal===null?null:Math.round(dpsTotal*10)/10,
     strong:roles.strong,weak:roles.weak,dpsGain:before>0 ? Math.round((total-before)/before*1000)/1000 : null,
-    perHundred:per100(total,t.invested+cost),gainPerHundred:per100(total-before,cost) };
+    perHundred:per100(total,t.invested+cost),gainPerHundred:per100(total-before,cost),recommended:advice===key };
   if (t.type==='tree') {
     row.yieldPerWave=yieldPerWave(c,b,t);
     row.paybackWaves=payback(c,cost,row.yieldPerWave-yieldPerWave(c,base,t));
@@ -359,7 +403,7 @@ export function info(c,id) {
     range:t.range,dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,nextCost,paid:p.paid,
     overdrive:t.overdrive,boostable,boostCostPerSecond:boostable?boostPrice(t):null,
     armed:!inBuildGrace(t) && c.s.hero.padPlotId === p.id && c.s.hero.armT >= PAD.arm-1e-9,nextPreview,next,
-    branchChoice:choice ? Object.entries(f.branches).map(([key,v])=>previewBranch(c,t,key,v,nextCost)) : null,
+    branchChoice:choice ? (advice=>Object.entries(f.branches).map(([key,v])=>previewBranch(c,t,key,v,nextCost,advice)))(branchAdvice(c,t)) : null,
     sellValue:refundFor(t,p) };
   if (t.type === 'tree') {
     row.yieldPerWave = yieldPerWave(c,b,t); row.wavesLeft = wavesLeft(c);
@@ -503,12 +547,13 @@ function bestUpgrade(c,defenders) {
   }
   return best;
 }
+// Hints and recommendations read the role table (§20.1): a family counters a threat it lists as
+// strong. Hidden animals need a detector; flying ones need an air-capable attacker.
 function countersTrait(family,trait) {
   const f=TOWERS[family], base=f.levels[0];
   if (trait==='hidden') return !!base.detect;
-  if (trait==='flying') return f.air;
-  if (trait==='fast') return f.strong.includes('fast');
-  return !!(base.splash || base.pulse);
+  if (trait==='flying') return f.air && f.kind==='attack' && !f.weak.includes('flying');
+  return f.strong.includes(trait);
 }
 export function forecastNeeds(c) {
   const needs=[];
@@ -535,10 +580,10 @@ export function prepareCoverage(c) {
   }
 }
 export function coversThreat(c,t,pathId,trait) {
-  const b=towerMemory(c,t).base;
-  const splash=b.splash || b.burst || (t.type==='fountain' && !b.knock);
-  const fast=trait==='fast' && b.rate>0 && towerRoles(t.type,t.level,t.branch).strong.includes('fast');
-  const reach=trait==='hidden' ? b.detect : (trait==='swarm' ? splash : trait==='fast' ? fast : b.air && b.rate) ? t.range : 0;
+  const b=towerMemory(c,t).base, roles=towerRoles(t.type,t.level,t.branch);
+  const strong=b.rate>0 && roles.strong.includes(trait);
+  const air=b.air && b.rate>0 && !roles.weak.includes('flying');
+  const reach=trait==='hidden' ? b.detect : (trait==='flying' ? air : strong) ? t.range : 0;
   if (!reach) return false;
   const base=TOWERS[t.type].levels[0];
   if (reach===(base.detect??base.range)) return c.coverage.get(t.plotId).get(pathId).families.includes(t.type);

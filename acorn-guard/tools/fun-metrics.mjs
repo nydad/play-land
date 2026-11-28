@@ -11,13 +11,14 @@ import { MAP } from '../src/data/map.js';
 import { PERKS } from '../src/data/perks.js';
 import { PAD, PERK_RULE } from '../src/data/constants.js';
 import { TOWERS, levelCost } from '../src/data/towers.js';
+import { machineState } from '../scripts/monitor.mjs';
 
 const skills = ['normal', 'good', 'lazy'];
-const monitor = 'E:/workspace/resmon/logs/status.json';
 const step = 1 / 60;
 const paused = new Set(['perk', 'lost', 'victory', 'chapterClear']);
 const actionEvents = new Set(['build', 'upgrade', 'sell', 'perkPick', 'ult', 'wake', 'crateOpen']);
 const investmentEvents = new Set(['build', 'upgrade', 'pay', 'sell']);
+const shareFamilies = ['sling', 'cannon', 'fountain', 'hive', 'shroom', 'mirror', 'lantern'];
 const outcomes = {
   jackpot: ['gold', 'mega', 'toad'],
   crateRoll: ['shower', 'ult', 'fever', 'star', 'xp', 'rain'],
@@ -37,6 +38,9 @@ const labels = {
   bossProgress: '처치한 보스의 길 진행률(%)', bossKilled: '보스 처치 여부(0/1)', ultBossPct: '보스 피해 중 폭격(%)',
   bossMargin: '보스 처치 여유(초)', bossSlowPct: '보스 느려진 시간(%)', honeyWave: '꿀단지/웨이브',
   honeyEffWave: '효과 본 꿀단지/웨이브', leakWave: '샌 웨이브 평균 피해', leakEarly: '첫 4웨이브 웨이브당 피해',
+  'share.sling': '피해 비중 새총(%)', 'share.cannon': '피해 비중 대포(%)', 'share.fountain': '피해 비중 분수(%)',
+  'share.hive': '피해 비중 벌집(%)', 'share.shroom': '피해 비중 버섯(%)', 'share.mirror': '피해 비중 거울(%)',
+  'share.lantern': '피해 비중 등·부엉이(%)',
 };
 
 export function parseOptions(argv, allowSkill = true) {
@@ -125,6 +129,7 @@ function play({ seed, skill }, supported) {
     const newChapter = row?.id !== s.chapter;
     if (newChapter) {
       row = chapter(s.chapter, ticks, wallet);
+      row.damageStart = new Map(s.towers.map(t => [t.id, t.dmgDealt]));
       chapters.push(row);
     }
     let reset = false, invested = false, sold = false, checkpoint = false, boost = 0, pricesChanged = newChapter;
@@ -233,6 +238,10 @@ function play({ seed, skill }, supported) {
           row.clear = true;
           row.hp = 100 * s.barn.hp / s.barn.maxHp;
           row.wallet = s.money;
+          // Tower damage this chapter by family (towers sold during the chapter drop out).
+          row.familyDamage = {};
+          for (const t of s.towers) row.familyDamage[t.type] = (row.familyDamage[t.type] ?? 0) +
+            Math.max(0, t.dmgDealt - (row.damageStart.get(t.id) ?? 0));
           break;
         case 'jackpot': case 'crateRoll': case 'waveMod': {
           const kind = e.tier ?? e.result ?? e.kind;
@@ -400,6 +409,11 @@ function measure(rows, features) {
     stats[key] = features.has(feature) ? (key === 'feverSec' ? sum('feverTicks') * step : counts[key] ?? 0) : null;
   }
   if (!['toad', 'jackpot', 'crateRoll', 'fever', 'luckyUpgrade', 'waveMod'].some(k => features.has(k))) stats.luckMin = null;
+  // Share of tower damage per attacking family (one chapter only).
+  if (rows.length === 1 && last.familyDamage) {
+    const total = Object.values(last.familyDamage).reduce((a, b) => a + b, 0);
+    for (const family of shareFamilies) stats['share.' + family] = total ? 100 * (last.familyDamage[family] ?? 0) / total : 0;
+  }
   return { clear: last.clear, stats, damageWaves: waves, bosses: fights };
 }
 
@@ -417,8 +431,8 @@ async function supportedEvents() {
 }
 
 export async function checkMonitor() {
-  const health = JSON.parse((await readFile(monitor, 'utf8')).replace(/^\uFEFF/, ''));
-  if (health.state !== 'OK') throw Error('공유 PC 상태가 ' + health.state + '라서 측정을 시작할 수 없어요.');
+  const state = await machineState();
+  if (state !== 'OK') throw Error('공유 PC 상태가 ' + state + '라서 측정을 시작할 수 없어요.');
 }
 
 export async function runJobs(url, jobs, data) {

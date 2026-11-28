@@ -51,9 +51,12 @@ export const WAVE = { growth: 1.06, eliteHp: 4, eliteSize: 1.35, eliteCoin: 3, e
 // a `rush` wave modifier (the larger wins). Non-boss speed is capped at maxSpeed after all multipliers.
 export const THREAT = { rushDistance: 10, warnDistance: 14, rushSpeed: 1.25, modRushSpeed: 1.3, rushFrom: 3, maxSpeed: 5 };
 // Mechanical matchups (§20.D D1), applied in hit() before armor: damage-type multipliers by archetype.
+// v2: ants are too small and too many for pinecones (swarm takes phys ×0.5), so every sling,
+// branch included, needs a splash or chain partner on an ant lane.
 export const MATCHUP = Object.freeze({
   armored: Object.freeze({ phys: 0.5, pierce: 0.8, poison: 1.2 }),
   fast: Object.freeze({ blast: 0.08 }),
+  swarm: Object.freeze({ phys: 0.5 }),
 });
 // bossCap: one barrage removes at most this fraction of a boss's max HP in total.
 export const ULT = { range: 10, duration: 1.6, count: 14, dmg: 60, waveDmg: 12, bossDamage: 0.35, bossCap: 0.15, splash: 1.6, knock: 0.8 };

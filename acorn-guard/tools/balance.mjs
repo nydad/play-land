@@ -12,6 +12,7 @@ import { DT, PAD } from '../src/data/constants.js';
 import { MAP } from '../src/data/map.js';
 import { TOWERS } from '../src/data/towers.js';
 import { coverage as laneLength, routes as makeRoutes } from '../src/sim/world.js';
+import { machineState } from '../scripts/monitor.mjs';
 
 const skills=['good','normal','lazy'];
 const targetMinutes=[8,12,12,13,15];
@@ -267,8 +268,8 @@ async function pool(jobs) {
 let simulated=0;
 async function sample(o,tuning,selected,end=o.end,probe=false) {
   const jobs=selected.flatMap(skill=>Array.from({length:o.skillSeeds?.[skill]??o.seeds},(_,i)=>({ ...o,end,seed:i+1,skill,tuning,probe })));
-  const health=JSON.parse((await readFile('E:/workspace/resmon/logs/status.json','utf8')).replace(/^\uFEFF/,''));
-  if (health.state!=='OK') throw Error('Shared PC state '+health.state+'; balance batch deferred.');
+  const state=await machineState();
+  if (state!=='OK') throw Error('Shared PC state '+state+'; balance batch deferred.');
   const runs=await pool(jobs);
   simulated+=runs.reduce((n,r)=>n+r.simSeconds,0);
   return runs;

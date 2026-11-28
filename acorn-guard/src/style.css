@@ -328,6 +328,8 @@ html, body {
 .ag-tower-stats .ag-roles > span { font-size: 11px; }
 .ag-book-entry .ag-roles { grid-column: 2; justify-content: start; margin: 0; }
 .ag-branch .ag-branch-roles { grid-column: 1/-1; justify-content: start; margin: 0; }
+#ui .ag-branch { position: relative; }
+.ag-branch-ribbon { top: -7px; left: auto; right: 6px; }
 .ag-branch .ag-branch-roles:empty { display: none; }
 .ag-income { padding: 1px 5px; border-radius: 7px; background: #e5f1c8; color: #3d5a22; font-size: 11px; line-height: 1.15; text-align: center; }
 .ag-compare { color: #3c5f6a !important; }

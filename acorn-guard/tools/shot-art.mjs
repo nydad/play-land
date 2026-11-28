@@ -1,17 +1,18 @@
 import { spawn,spawnSync } from 'node:child_process';
-import { mkdir,mkdtemp,readFile,rm } from 'node:fs/promises';
+import { mkdir,mkdtemp,rm } from 'node:fs/promises';
 import { dirname,join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
+import { machineState } from '../scripts/monitor.mjs';
 
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 const standard=['hero','enemies','bosses','towers','barn','props','projectiles'];
 const allowed=new Set([...standard,'sling','cannon','fountain','hive','shroom','mirror','lantern','tree']);
 const sections=process.argv.length>2?process.argv.slice(2):standard;
 for(const section of sections) if(!allowed.has(section)) throw new Error('Unknown gallery section '+section);
-const status=JSON.parse((await readFile('E:/workspace/resmon/logs/status.json','utf8')).replace(/^\uFEFF/,''));
-if(status.state!=='OK')throw new Error('Resource monitor state is '+status.state);
+const state=await machineState();
+if(state!=='OK')throw new Error('Resource monitor state is '+state);
 const url='http://127.0.0.1:5181',output=join(root,'tools','out');
 await mkdir(output,{recursive:true});
 const cacheDir=await mkdtemp(join(output,'art-vite-'));

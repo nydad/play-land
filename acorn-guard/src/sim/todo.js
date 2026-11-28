@@ -35,9 +35,9 @@ function counterHint(c) {
   let card, best=-1;
   for (const o of options(c,plot.id)) {
     if (o.locked || o.limitReached || !o.covers) continue;
-    const base=TOWERS[o.family].levels[0];
+    // Role table (§20.1): a card answers a threat it lists as strong.
     const score=8*Number(traits.has('hidden') && o.detect) + 4*Number(traits.has('flying') && o.air)
-      + 4*Number(armor && o.armorGood) + 4*Number(traits.has('swarm') && !!(base.splash || base.pulse))
+      + 4*Number(armor && o.armorGood) + 4*Number(traits.has('swarm') && o.strong.includes('swarm'))
       + 4*Number(traits.has('fast') && o.strong.includes('fast'))
       + 2*Number(o.affordable) + Number(o.family!=='tree' && o.family!=='lantern');
     if (score>best) { card=o; best=score; }

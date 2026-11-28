@@ -71,11 +71,21 @@ function piles(s, filter = () => true) {
 const padOf = p => ({ x: p.padX, z: p.padZ, radius: 0.45, key: 'pad' + p.id });
 const introHint = { mouse: 'sling', weasel: 'sling', ant: 'cannon', mole: 'lantern', snail: 'cannon', crow: 'sling', caterpillar: 'hive',
   butterfly: 'sling', beetle: 'shroom', hedgehog: 'hive' };
+// A newcomer builds the first tower a todo line names after its dash ("다음은 떼로 와요 — 밤송이
+// 대포를 세워요", "단단한 적 — 벌집·번개 초소가 좋아요"). Full and short card names both count.
+const hintNames = TOWER_ORDER.flatMap(f => [[TOWERS[f].name, f], [TOWERS[f].name.split(' ').at(-1), f]])
+  .concat([['대포', 'cannon'], ['새총', 'sling'], ['번개', 'shroom'], ['햇살', 'mirror'], ['벌집', 'hive']])
+  .filter(([name]) => name.length >= 2);
 function todoHint(todo) {
   for (const l of todo) {
-    if (l.includes('반딧불 등을 세워요')) return 'lantern';
-    if (l.startsWith('하늘로 와요')) return l.includes('새총') ? 'sling' : 'hive';
-    if (l.startsWith('단단한 적')) return 'cannon';
+    const advice = l.includes('—') ? l.slice(l.indexOf('—') + 1) : null;
+    if (!advice) continue;
+    let best = null, at = Infinity;
+    for (const [name, family] of hintNames) {
+      const i = advice.indexOf(name);
+      if (i >= 0 && i < at) { best = family; at = i; }
+    }
+    if (best) return best;
   }
   return null;
 }
@@ -182,7 +192,11 @@ function hintFollower(sim, rnd, mover) {
         const t = s.towers.find(o => o.id === p.towerId);
         if (t?.level === 3 && !t.branch) {
           if (branchAt === null) branchAt = now + react();
-          else if (now >= branchAt) { sim.cmd({ type: 'branch', plotId: p.id, branch: 'A' }); branchAt = null; }
+          else if (now >= branchAt) {
+            // The newcomer takes the card with the "추천" ribbon, else the left card.
+            const advised = sim.towerInfo(t.id).branchChoice?.find(b => b.recommended)?.key ?? 'A';
+            sim.cmd({ type: 'branch', plotId: p.id, branch: advised }); branchAt = null;
+          }
         }
       }
     },
@@ -323,7 +337,7 @@ function scripted(sim, policy, seed, variant) {
   };
 }
 
-function newPlayer(sim, policy, seed, variant) {
+export function newPlayer(sim, policy, seed, variant) {
   if (policy === 'mixed') return createBot(sim, { skill: 'normal', seed });
   if (policy !== 'hint-follower') return scripted(sim, policy, seed, variant);
   const rng = lcg(seed * 7919 + 13), player = hintFollower(sim, rng, makeMover(sim, rng));
@@ -343,7 +357,7 @@ function advance(sim) {
   return ticks;
 }
 
-function playChapter(sim, player, policy, introTicks = 0) {
+export function playChapter(sim, player, policy, introTicks = 0) {
   const s = sim.state, losses = [], retried = new Set();
   let ticks = introTicks, chapterRetry = false, furthestWave = 0;
   let builds = 0, upgrades = 0, maxTowers = s.towers.length, maxLevel = 0;
@@ -493,7 +507,7 @@ export function strategyChecks(runs, options) {
   const checks = [], end = options.chapters.at(-1);
   function check(policy, name, chapter, predicate, needed = options.seeds, sample = options.seeds) {
     const peers = runs.filter(r => r.policy === policy && r.seed <= sample);
-    const eligible = end >= chapter;
+    const eligible = end >= chapter && peers.length > 0;
     const passed = eligible ? peers.filter(predicate).length : null;
     checks.push({ policy, name, chapter, passed, sample, needed,
       status: !eligible ? 'n/a' : passed >= needed ? 'PASS' : 'FAIL' });
@@ -546,11 +560,15 @@ function print(report) {
 }
 
 export async function runStrategyProbe(argv = []) {
-  const options = parseOptions(argv, false);
+  // --policies=a,b runs a subset (checks for absent policies read n/a).
+  const pick = argv.find(arg => arg.startsWith('--policies='));
+  const only = pick ? new Set(pick.slice(11).split(',')) : null;
+  for (const name of only ?? []) if (!policies.includes(name)) throw Error('없는 전략이에요. ' + name);
+  const options = parseOptions(argv.filter(arg => arg !== pick), false);
   await checkMonitor();
   const end = options.chapters.at(-1), jobs = [];
   for (const policy of policies) {
-    if (unlock(policy) > end) continue;
+    if (unlock(policy) > end || (only && !only.has(policy))) continue;
     const seeds = policy === 'hint-follower' ? Math.max(5, options.seeds) : options.seeds;
     for (let seed = 1; seed <= seeds; seed++)
       jobs.push({ seed, policy, end: seed <= options.seeds ? end : Math.min(2, end) });

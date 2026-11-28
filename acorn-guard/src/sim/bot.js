@@ -134,7 +134,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       const p=plots.get(id);
       if (!p?.open || p.towerId) continue;
       if (planned==='tree' && (s.wave.latest>=24 || s.chapter>=4 ||
-          s.towers.filter(t=>t.type==='tree').length>=(good?3:lazy?1:2))) continue;
+          s.towers.filter(t=>t.type==='tree').length>=(lazy?1:2))) continue;
       const family=pick(id,planned);
       const option=sim.buildOptions(id).find(o=>o.family===family);
       if (!option?.covers || option.locked || option.limitReached) continue;
@@ -275,7 +275,8 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     if (s.wave.canCall && !lazy && !boss && !bossWave && prepared &&
         !(s.phase==='build' && s.wave.preview.some(p=>p.traits.includes('hidden')) &&
           !s.towers.some(t=>t.type==='lantern')) &&
-        (!s.enemies.length || (good && safeOverlap()))) {
+        // The expert overlaps waves only while the barn is healthy and the roads are few.
+        (!s.enemies.length || (good && s.chapter<=2 && s.barn.hp>=70 && safeOverlap()))) {
       sim.cmd({type:'callWave'});
     }
     if (boss) {

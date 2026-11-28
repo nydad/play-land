@@ -787,7 +787,7 @@ test('bot early calls depend on skill, observed DPS, barn distance and boss pres
   const runner={id:1,type:'mouse',pathId:'N',d:1,x:-10,z:-43,hp:20,size:ENEMIES.mouse.size};
   function calls(skill,enemies,preview=[]) {
     const s={gen:0,t:0,chapter:1,phase:'wave',mode:'story',run:{seed:1,retries:0},
-      stats:{dmgDealt:0},barn:MAP.barn,hero:{x:-10,z:-43,ultReady:false},perks:{owned:[]},
+      stats:{dmgDealt:0},barn:{...MAP.barn,hp:100},hero:{x:-10,z:-43,ultReady:false},perks:{owned:[]},
       plots:[{id:'P',open:true,padX:-10,padZ:-43}],towers:[],enemies,crates:[],coins:[],money:0,
       wave:{latest:2,running:[],preview,nextIn:5,canCall:false}};
     const commands=[];

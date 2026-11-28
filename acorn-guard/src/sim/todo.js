@@ -100,7 +100,7 @@ function candidates(c) {
   if (collect && (!s.stats.collected || counter===saveForLamp || counter===saveForCannon || restingPile(c,80)))
     lines.push(coinHint);
   if (wantsTree(c)) lines.push(treeHint);
-  if (s.towers.length && !c.everUpgrade) lines.push('초소 패드에 서 있으면 강화돼요');
+  if (s.towers.length && !c.everUpgrade) lines.push(c.manualUpgrade ? '초소 패드에 서서 강화 버튼(U)을 눌러요' : '초소 패드에 서 있으면 강화돼요');
   if (!lines.length && s.towers.length && s.money>0) {
     const plot=c.plotById.get(recommend(c));
     if (plot?.towerId) lines.push('추천 초소의 발판에 서서 강화해요');

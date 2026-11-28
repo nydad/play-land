@@ -144,7 +144,8 @@ function boot() {
   }
   function fresh(mode, fromChapter) {
     startRequest++;
-    const options = { seed: seed(), runId: newRunId(), difficulty: 'normal', mode, practice: params.has('chapter') || botRun || dockTouched || speed !== 1 };
+    const options = { seed: seed(), runId: newRunId(), difficulty: 'normal', mode, manualUpgrade: true,
+      practice: params.has('chapter') || botRun || dockTouched || speed !== 1 };
     enter(mode === 'story' && fromChapter ? practiceSim(fromChapter, options) : createSim(options));
   }
   async function startRun(mode, resume = false) {

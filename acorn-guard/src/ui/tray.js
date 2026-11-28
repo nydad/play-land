@@ -97,7 +97,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
   root.dataset.widget='';
   root.setAttribute('aria-label','초소 관리');
   root.append(heading,body);
-  let slots=[],portrait,details,roleLine,preview,hint,compare,progress,branches,sellBtn,targetBtn;
+  let slots=[],portrait,details,roleLine,preview,hint,compare,progress,branches,sellBtn,targetBtn,upgradeBtn;
   function clearHold() {
     clearTimeout(hold);
     hold=holdSource=null;
@@ -204,6 +204,9 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     next.append(preview,progress,hint,compare);summary.append(portrait,details,next);
     branches=el('div','ag-branches');
     const actions=el('div','ag-tower-actions');
+    // v2: upgrades are bought with this button (or U); standing on the pad no longer spends acorns.
+    upgradeBtn=button('',buyUpgrade,'ag-upgrade');
+    upgradeBtn.setAttribute('aria-keyshortcuts','U');
     targetBtn=button('',cycle);
     targetBtn.setAttribute('aria-keyshortcuts','T');
     sellBtn=el('button','ag-sell');
@@ -225,7 +228,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     });
     sellBtn.addEventListener('keyup',e=>{if(holdSource==='button') cancelSell();});
     sellBtn.addEventListener('blur',()=>{if(holdSource==='button') cancelSell();});
-    actions.append(targetBtn,sellBtn); body.append(summary,branches,actions);
+    actions.append(upgradeBtn,targetBtn,sellBtn); body.append(summary,branches,actions);
     faceKey=branchId=roleKey='';
   }
   // The upgrade line: "강화 240 · 초당 피해 +56%" (§20.12), or the range/yield it buys.
@@ -349,7 +352,16 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     const tip=TARGET_TIPS[info.targetMode] || TARGET_TIPS.first;
     if(targetBtn.title!==tip) {targetBtn.title=tip;targetBtn.setAttribute('aria-description',tip);}
     label(sellBtn.firstChild,'꾹 눌러 팔기 · '+number(info.sellValue));
+    const s=getState(), choosing=info.level===3 && !info.branchId;
+    const boost=info.level===5 && info.boostable;
+    const due=boost ? Math.ceil(10*info.boostCostPerSecond) : Math.max(0,info.nextCost-info.paid);
+    visible(upgradeBtn,!choosing && (info.level<5 || boost));
+    label(upgradeBtn,(boost ? '가속 10초 · ' : '강화 · ')+number(due));
+    upgradeBtn.disabled=!(s?.money>=due);
+  }
+  function buyUpgrade() {
+    if(currentPlot()?.towerId===towerId) command({type:'upgrade',plotId});
   }
   root.inert=true;
-  return {refresh,close,cancelSell,holdSell,buildAt,branch,cycle};
+  return {refresh,close,cancelSell,holdSell,buildAt,branch,cycle,buyUpgrade};
 }

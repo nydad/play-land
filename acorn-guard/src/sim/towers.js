@@ -7,6 +7,7 @@ import { canStar, giveStar } from './luck.js';
 import { ENEMIES } from '../data/enemies.js';
 import { threatsOf } from './roles.js';
 
+const BOOST_BUY=10;
 export function price(c,t) { return t.level < 5 ? Math.round(levelCost(t.type,t.level+1)*c.discount) : 0; }
 const refundFor=(t,p)=>Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
 const boostPrice=t=>Math.max(1,Math.round(t.invested*PAD.boostValuePerSecond));
@@ -157,6 +158,7 @@ export function pads(c) {
   if (!t || h.speed >= PAD.still || c.sellHold === pad.id) { h.armT = 0; return; }
   if (h.armT < PAD.arm - 1e-9) { h.armT = Math.min(PAD.arm,h.armT+DT); return; }
   if (inBuildGrace(t) || (t.level===3 && !t.branch)) return;
+  if (c.manualUpgrade) return; // v2: the `upgrade` command pays instead
   if (t.level===5) {
     if (c.replayCountdown || !boostPhase(c.s.phase) || !canBoost(t.level,towerMemory(c,t).base.rate)) return;
     const pricePerSecond=boostPrice(t);
@@ -234,6 +236,23 @@ export function padCommand(c,cmd) {
     c.towerById.delete(t.id); c.s.towers.splice(c.s.towers.indexOf(t),1); auras(c);
     c.emit('sell',{plotId:p.id,refund}); return;
   }
+  if (cmd.type === 'upgrade') {
+    // v2 manual upgrade: the whole next level at once, or BOOST_BUY s of Lv5 boost.
+    if (t.level===3 && !t.branch) return 'branch';
+    if (t.level===5) {
+      if (c.replayCountdown || !boostPhase(c.s.phase) || !canBoost(t.level,towerMemory(c,t).base.rate)) return 'phase';
+      const perSecond=boostPrice(t), seconds=Math.min(BOOST_BUY,PAD.boostCap-t.overdrive);
+      const cost=Math.ceil(seconds*perSecond);
+      if (seconds<=1e-9) return 'limit';
+      if (c.s.money<cost) return 'money';
+      c.s.money-=cost; t.invested+=0; t.overdrive=Math.min(PAD.boostCap,t.overdrive+seconds);
+      c.emit('boost',{towerId:t.id,t:t.overdrive,amount:cost}); return;
+    }
+    const cost=price(c,t), due=Math.max(0,cost-p.paid);
+    if (c.s.money<due) return 'money';
+    c.s.money-=due; p.paid+=due; c.emit('pay',{plotId:p.id,amount:due,progress:1});
+    upgrade(c,t,p,cost); return;
+  }
   if (cmd.type === 'targetMode') {
     if (!['first','strong','close','last'].includes(cmd.mode)) return 'badArg';
     t.targetMode = cmd.mode; c.emit('targetMode',{towerId:t.id,mode:cmd.mode}); return;
@@ -244,6 +263,11 @@ export function padCommand(c,cmd) {
   const limit=TOWERS[t.type].branches[cmd.branch].limit;
   if (limit!=null && branchCount(c,t.type,cmd.branch)>=limit) return 'limit';
   t.branch = cmd.branch;
+  // With manual upgrades the branch card is also the Lv4 purchase when it is affordable.
+  if (c.manualUpgrade) {
+    const cost=price(c,t), due=Math.max(0,cost-p.paid);
+    if (c.s.money>=due) { c.s.money-=due; p.paid+=due; c.emit('pay',{plotId:p.id,amount:due,progress:1}); upgrade(c,t,p,cost); }
+  }
 }
 // Panel economics (§20.D D17): DPS per 100 acorns on one stationary target (the panel's dps: mirror
 // at full heat, a shared poison pool once). Compare a new build's perHundred with an upgrade's

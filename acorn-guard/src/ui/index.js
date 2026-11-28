@@ -183,6 +183,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'KeyQ':tray.branch('A');break;
       case 'KeyE':tray.branch('B');break;
       case 'KeyT':tray.cycle();break;
+      case 'KeyU':tray.buyUpgrade();break;
       case 'KeyX':tray.holdSell('keyboard');break;
       case 'KeyN':case 'Enter':waveCall();break;
       case 'Space':command({type:'ult'});break;

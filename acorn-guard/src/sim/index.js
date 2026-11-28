@@ -20,7 +20,7 @@ export { ROLE_TAGS, threatsOf, matchup } from './roles.js';
 
 const padPhases=['build','countdown','wave','chapterClear'];
 const phases={
-  build:padPhases,branch:padPhases,sell:padPhases,holdSell:padPhases,targetMode:padPhases,
+  build:padPhases,branch:padPhases,sell:padPhases,holdSell:padPhases,targetMode:padPhases,upgrade:padPhases,
   callWave:['build','countdown','wave'],ready:['build'],ult:['countdown','wave'],honey:['countdown','wave'],pickPerk:['perk'],reroll:['perk'],
   skipIntro:['chapterIntro'],nextChapter:['chapterClear'],retry:['lost'],difficulty:['chapterIntro','build','countdown','wave','chapterClear'],
 };
@@ -46,7 +46,7 @@ function command(c,cmd) {
   if (cmd.type==='holdSell' && cmd.on===false) { c.sellHold=null; return; }
   if (!phases[cmd.type].includes(c.s.phase)) return 'phase';
   switch (cmd.type) {
-    case 'build': case 'branch': case 'targetMode': case 'sell': case 'holdSell': return padCommand(c,cmd);
+    case 'build': case 'branch': case 'targetMode': case 'sell': case 'holdSell': case 'upgrade': return padCommand(c,cmd);
     case 'skipIntro': finishIntro(c); break;
     case 'nextChapter': nextChapter(c); break;
     case 'callWave': case 'ready':
@@ -108,12 +108,14 @@ function seedFor(seed) {
   for (const ch of String(seed??1)) hash=Math.imul(hash^ch.charCodeAt(0),16777619);
   return hash>>>0;
 }
-export function createSim({seed=1,runId,mode='story',practice=false,save=null,data=null}={}) {
+// manualUpgrade (v2, a play setting, not saved): standing on a pad no longer pours acorns into the
+// tower; the `upgrade` command pays the next level (or 10 s of Lv5 boost) in one go.
+export function createSim({seed=1,runId,mode='story',practice=false,save=null,data=null,manualUpgrade=false}={}) {
   if (runId!==undefined && !validRunId(runId)) throw Error('badSave');
   const c={
     data:{MAP,WAVES,CHAPTERS,PERKS,TUNING,...data},events:[],cp:{wave:null,chapter:null},acc:0,tick:0,chapterTick:0,
     mx:0,mz:0,heroCooldown:0,rng:seedFor(seed),nextId:1,revision:0,seen:new Set(),cast:null,savedOffer:null,padId:null,deaths:[],lamps:[],
-    feverGrace:0,rain:null,skippedCountdown:0,replayCountdown:false,
+    feverGrace:0,rain:null,skippedCountdown:0,replayCountdown:false,manualUpgrade:!!manualUpgrade,
     towerMem:new WeakMap(),shotMem:new WeakMap(),coinMem:new WeakMap(),mob:new WeakMap(),schedules:new WeakMap(),
     comboT:0,killWindow:[],lastMultiKillTick:null,pickT:0,streak:0,autoCarry:0,coinCarry:Object.create(null),everUpgrade:false,sellHold:null,todoLines:[],
     emit(type,fields) { this.events.push({type,...fields}); },
@@ -155,6 +157,7 @@ export function createSim({seed=1,runId,mode='story',practice=false,save=null,da
   bindCheckpointCounters(c);
   return {
     state:s,
+    manualUpgrade:c.manualUpgrade,
     get checkpoints() { return Object.freeze({...c.cp}); },
     save() { return clone({v:1,rules:RULES_VERSION,run:s.run,checkpoints:c.cp}); },
     setMove(x,z) {

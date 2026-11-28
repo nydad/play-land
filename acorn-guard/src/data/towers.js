@@ -37,37 +37,37 @@ export const TOWERS = {
     roles('attack', ['fast', 'flying', 'tank'], ['armored', 'swarm']),
     // v2: Lv2 hits 13 (was 12), so the first upgrade adds more damage per acorn than a new Lv1 sling.
     [shot(7, 1.6, 5.5), shot(13, 1.8, 5.5), shot(22, 2, 6)],
-    branch('sniper', '저격 망루', '멀리서 한 마리를 겨눠 갑옷을 뚫어요',
+    branch('sniper', '저격 망루', '보스·정예·갑옷 한 마리에 좋아요 · 멀리서 큰 한 발',
       [shot(154, 0.55, 10), shot(230, 0.6, 12, { crit: 0.25 })],
       { air: true, dtype: 'pierce', limit: 8, strong: ['tank', 'armored', 'flying'], weak: ['swarm'] }),
-    branch('rapid', '연발 새총', '솔방울을 여러 발씩 쏴요',
+    branch('rapid', '연발 새총', '빠른 적과 하늘 무리에 좋아요 · 여러 발씩',
       [shot(19, 1.5, 6, { shots: 3 }), shot(23, 1.8, 6.5, { shots: 4 })],
       { strong: ['fast', 'flying'], weak: ['armored', 'swarm'] })),
   cannon: family('cannon', '밤송이 대포', '밤송이가 터져 땅 위의 무리를 맞혀요', 1, 150, false, 'blast',
     roles('attack', ['swarm', 'armored'], ['fast', 'flying', 'hidden']),
     [shot(22, 0.6, 6, { splash: 1.4 }), shot(39, 0.65, 6, { splash: 1.5 }), shot(65, 0.7, 6.5, { splash: 1.7 })],
-    branch('mortar', '박격포', '멀리 있는 적을 밀어내요',
+    branch('mortar', '박격포', '먼 굽이의 떼·갑옷에 좋아요 · 멀리 밀어내요',
       [shot(197, 0.4, 9.5, { minRange: 2, splash: 2.1, knock: 0.6 }), shot(305, 0.45, 10.5, { minRange: 2, splash: 2.5, knock: 0.8 })]),
-    branch('burst', '가시 폭탄', '밤송이가 터지면 가시가 흩어져요',
+    branch('burst', '가시 폭탄', '가까이 몰린 큰 떼에 좋아요 · 가시가 흩어져요',
       [shot(111, 0.7, 7, { splash: 1.4, burst: { count: 5, dmg: 49, splash: 1 } }),
        shot(169, 0.8, 7, { splash: 1.5, burst: { count: 8, dmg: 72, splash: 1 } })])),
   fountain: family('fountain', '옹달샘 분수', '물결이 적을 적시고 느리게 해요', 2, 120, false, 'frost',
     roles('support', ['fast'], ['tank'], 'slow'),
     [water(1.2, 4, 0.30, 5.0), water(1.1, 7, 0.35, 5.3), water(1, 12, 0.40, 5.6)],
-    branch('freeze', '얼음 샘', '차가운 물결로 적을 얼려요',
+    branch('freeze', '얼음 샘', '빠른 무리를 묶어 둘 때 · 가끔 얼려요',
       // v2: a support, not a wall: Lv5 freezes for 1 s every third pulse (about a third of the time).
       [water(1, 23, 0.4, 5.6, { freezeEvery: 4, freezeDur: 0.8 }), water(1, 43, 0.45, 6.0, { freezeEvery: 3, freezeDur: 1.0 })],
       { strong: ['fast', 'swarm'] }),
-    branch('jet', '물대포', '센 물줄기가 적을 뒤로 밀어요',
+    branch('jet', '물대포', '곳간 앞에서 밀어낼 때 · 뒤로 밀어요',
       [water(1, 25, 0, 6, { knock: 1.6, pierce: 1 }), water(1.2, 61, 0.3, 6.5, { knock: 2.4, pierce: 3 })],
       { weak: ['tank', 'flying'] })),
   hive: family('hive', '꿀벌집', '벌떼가 갑옷을 뚫는 독침을 쏴요', 3, 175, true, 'poison',
     roles('attack', ['armored', 'flying'], ['swarm']),
     // v2: stings and poison a quarter stronger at every level, so the hive owns armored and sky roads.
     [hive(2, 5, 3.75), hive(3, 8.75, 6.25), hive(4, 13.75, 11.25)],
-    branch('queen', '여왕벌', '벌들이 흩어져 여러 적에게 독침을 쏴요', [hive(7, 18.75, 15), hive(10, 23.75, 18.75, 8)],
+    branch('queen', '여왕벌', '여러 마리·떼·하늘 무리에 좋아요 · 벌이 흩어져요', [hive(7, 18.75, 15), hive(10, 23.75, 18.75, 8)],
       { strong: ['swarm', 'flying', 'armored'], weak: ['tank'] }),
-    branch('hornet', '말벌', '굵은 독침이 갑옷을 약하게 해요', [hive(4, 38.75, 11.25, 5, 2), hive(6, 58.75, 12.5, 5, 2)],
+    branch('hornet', '말벌', '갑옷·보스 한 마리에 좋아요 · 독이 갑옷을 녹여요', [hive(4, 38.75, 11.25, 5, 2), hive(6, 58.75, 12.5, 5, 2)],
       { strong: ['armored', 'tank', 'flying'] })),
   // v2: lightning runs through the ground, so mushrooms leave the sky to slings, hives, mirrors and owls.
   shroom: family('shroom', '번개 버섯', '땅 위의 적에게 번개가 튀어요', 4, 200, false, 'elec',
@@ -75,22 +75,22 @@ export const TOWERS = {
     // v2: a fifth less damage at every level (the curve keeps its shape), so the ground-only chain
     // shares the late roads with hives, cannons, slings and mirrors.
     [arc(14.4, 0.9, 5.5, 3), arc(25.6, 1, 5.5, 3), arc(41.6, 1, 6.0, 4)],
-    branch('storm', '천둥 버섯', '번개가 더 멀리 여러 번 튀어요', [arc(60.8, 1, 6.0, 7, 3.2), arc(89.6, 1.2, 6.5, 10, 3.2)]),
-    branch('coil', '감전 버섯', '강한 번개가 적을 잠시 멈춰요',
+    branch('storm', '천둥 버섯', '떼와 빠른 무리에 좋아요 · 번개가 멀리 튀어요', [arc(60.8, 1, 6.0, 7, 3.2), arc(89.6, 1.2, 6.5, 10, 3.2)]),
+    branch('coil', '감전 버섯', '갑옷·정예 한 마리에 좋아요 · 큰 번개와 기절',
       [{ ...arc(122.4, 0.8, 6.0, 1), stun: 0.5, splash: 0.6 }, { ...arc(219.2, 0.9, 6.5, 1), stun: 0.5, splash: 1 }],
       { strong: ['tank', 'armored'], weak: ['swarm', 'flying'] })),
   mirror: family('mirror', '햇살 거울', '한 적을 오래 비출수록 세져요', 5, 250, true, 'beam',
     roles('attack', ['tank', 'flying'], ['swarm']),
     // v2: a quarter brighter at every level; elites and bosses also take beam ×1.5 (MATCHUP.tank).
     [light(17.5, 6.5), light(35, 6.5), light(67.5, 7)],
-    branch('lens', '돋보기', '빛을 모아 한 적을 세게 비춰요', [light(66.25, 7, 8, 4), light(132.5, 8, 8, 4)]),
-    branch('prism', '프리즘', '빛을 나누어 여러 적을 비춰요', [light(58.75, 7, 3, 1.5, 3), light(70, 7.5, 3, 1.5, 5)],
+    branch('lens', '돋보기', '보스·정예에 좋아요 · 한 적을 아주 뜨겁게', [light(66.25, 7, 8, 4), light(132.5, 8, 8, 4)]),
+    branch('prism', '프리즘', '하늘과 여러 마리에 좋아요 · 빛을 나눠요', [light(58.75, 7, 3, 1.5, 3), light(70, 7.5, 3, 1.5, 5)],
       { strong: ['swarm', 'flying'], weak: ['tank'] })),
   lantern: family('lantern', '반딧불 등', '숨은 적을 찾고 곁의 초소를 도와요', 2, 125, false, 'phys',
     roles('support', ['hidden'], [], 'reveal'),
     [lamp(5.4, 0.1, 0.1), lamp(5.8, 0.12, 0.12), lamp(6.2, 0.15, 0.15)],
-    branch('bell', '경보 종', '곁의 초소가 더 세게 쏴요', [lamp(6.2, 0.15, 0.15, 0.2), lamp(7.0, 0.15, 0.2, 0.3)]),
-    branch('owl', '부엉이 둥지', '나는 적과 숨은 적부터 쪼아요', [owl(6.2, 1, 45), owl(6.6, 2, 70)],
+    branch('bell', '경보 종', '곁에 초소가 많을 때 · 피해를 키워요', [lamp(6.2, 0.15, 0.15, 0.2), lamp(7.0, 0.15, 0.2, 0.3)]),
+    branch('owl', '부엉이 둥지', '하늘·숨은 적이 올 때 · 부엉이가 사냥해요', [owl(6.2, 1, 45), owl(6.6, 2, 70)],
       { air: true, dtype: 'phys', strong: ['hidden', 'flying'] })),
   tree: family('tree', '도토리 나무', '웨이브마다 도토리가 열려요', 1, 60, false, 'phys',
     roles('economy', [], []),
@@ -101,6 +101,22 @@ export const TOWERS = {
     branch('market', '도토리 장터', '지갑을 채우고 웨이브 보너스를 늘려요',
       [tree(64, 0, true, 0.08), tree(116, 0, true, 0.15)])),
 };
+// v2 playtest ("타워 밀도가 낮고 커버 범위가 작다", "레벨 높은 장비의 메리트를 못 느낀다"): every
+// tower reaches RANGE_SCALE× farther, and branch levels hit harder (Lv4 ×HIGH_LEVEL[0], Lv5 ×HIGH_LEVEL[1])
+// on every damage field, so the efficiency curve rises to 1.3 / 1.6 (EFFICIENCY.curve).
+const RANGE_SCALE = 1.15, HIGH_LEVEL = [1.08, 1.18];
+for (const f of Object.values(TOWERS)) {
+  if (f.kind === 'economy') continue;
+  const all = [...f.levels, ...Object.values(f.branches).flatMap(b => b.levels)];
+  for (const b of all) if (b.range) b.range = Math.round(b.range * RANGE_SCALE * 100) / 100;
+  for (const br of Object.values(f.branches)) br.levels.forEach((b, i) => {
+    const k = HIGH_LEVEL[i];
+    for (const key of ['dmg', 'sting', 'poison']) if (b[key]) b[key] *= k;
+    if (b.beam) b.beam.base *= k;
+    if (b.owls) b.owls.dmg *= k;
+    if (b.burst) b.burst.dmg *= k;
+  });
+}
 export function levelCost(family, level) {
   return Math.round(TOWERS[family].baseCost * COST_MULT[level - 1]);
 }
@@ -115,7 +131,7 @@ export function towerRoles(family, level = 1, key = null) {
 // focused branches on single-target DPS, crowd branches on throughput = single-target DPS × typical
 // targets. Lv2–3 use the family metric. Targets: about 1.05× (Lv2), 1.1× (Lv3), 1.2× (Lv4) and at
 // most 1.35× (Lv5) of Lv1 on the same metric. Lanterns (support) and trees (payback) are excluded.
-export const EFFICIENCY = Object.freeze({ curve: Object.freeze([1, 1.05, 1.1, 1.2, 1.35]), spacing: 1.2, baseCrit: 0.06,
+export const EFFICIENCY = Object.freeze({ curve: Object.freeze([1, 1.05, 1.1, 1.3, 1.6]), spacing: 1.2, baseCrit: 0.06,
   crowd: Object.freeze({ cannon: true, fountain: true, shroom: true, storm: true, prism: true, queen: true, mortar: true,
     burst: true, freeze: true }) });
 function singleTarget(b) {

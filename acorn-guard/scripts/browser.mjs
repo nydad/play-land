@@ -3,7 +3,9 @@ import { spawnSync } from 'node:child_process';
 
 // Keep a process-tree handle even if the automation connection is interrupted.
 export async function withBrowser(options, use) {
-  const server = await chromium.launchServer({ headless: true, ...options });
+  // AG_CHROMIUM points at a preinstalled Chromium when playwright's own download is absent.
+  const executablePath = process.env.AG_CHROMIUM || undefined;
+  const server = await chromium.launchServer({ headless: true, ...(executablePath && { executablePath }), ...options });
   const child = server.process();
   try {
     const browser = await chromium.connect(server.wsEndpoint());

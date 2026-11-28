@@ -321,6 +321,8 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
         else {
           const t=s.towers.find(o=>o.id===p.towerId);
           if (t?.level===3 && !t.branch) sim.cmd({type:'branch',plotId:p.id,branch:branch(t)});
+          // Manual upgrades (the game's setting): press the button once the level is affordable.
+          else if (sim.manualUpgrade) sim.cmd({type:'upgrade',plotId:p.id});
         }
       } else if (job.replace) job.holdAt=null;
       return pad(p);

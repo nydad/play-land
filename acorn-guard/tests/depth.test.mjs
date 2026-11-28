@@ -464,7 +464,8 @@ test('depth 11 - hints follow uncovered preview lanes and upgraded air or detect
     data.MAP.plots[1].z=8; // Leave a buildable counter next to the second lane.
     return game(data,[[type,level,branch]]).todo().join(' ');
   }
-  const sniperReach=(TOWERS.sling.levels[0].range+TOWERS.sling.branches.A.levels[1].range)/2;
+  // Closer to the north lane than the far one even with v2's longer ranges.
+  const sniperReach=0.75*(TOWERS.sling.levels[0].range+TOWERS.sling.branches.A.levels[1].range)/2;
   const owlReach=TOWERS.lantern.branches.B.levels[1].detect;
   assert.doesNotMatch(hints('sling',5,'A','flying',['N'],sniperReach),/하늘/);
   assert.match(hints('sling',5,'A','flying',['N','E'],sniperReach),/하늘/);

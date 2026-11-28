@@ -14,7 +14,7 @@ function parseEntry(raw, mode, runId) {
   try {
     const save = JSON.parse(raw);
     if (!save) return null;
-    const sim = createSim({ save, runId });
+    const sim = createSim({ save, runId, manualUpgrade: true });
     if (sim.state.mode !== mode) return null;
     return { sim, checkpoint: save.checkpoints.wave ?? save.checkpoints.chapter,
       mvp: save.mvp == null ? undefined : normalizeMvpRows(save.mvp) };

@@ -44,5 +44,5 @@ export function practiceSim(chapter, options) {
     cp.plots.find(p => p.id === plotId).towerId = id;
   }
   save.checkpoints.chapter = cp;
-  return createSim({ save, practice: true });
+  return createSim({ save, practice: true, manualUpgrade: !!options?.manualUpgrade });
 }

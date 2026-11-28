@@ -70,16 +70,19 @@ export const TOWERS = {
   // v2: lightning runs through the ground, so mushrooms leave the sky to slings, hives, mirrors and owls.
   shroom: family('shroom', '번개 버섯', '땅 위의 적에게 번개가 튀어요', 4, 200, false, 'elec',
     roles('attack', ['swarm', 'armored'], ['tank', 'flying']),
-    [arc(18, 0.9, 5.5, 3), arc(32, 1, 5.5, 3), arc(52, 1, 6.0, 4)],
-    branch('storm', '천둥 버섯', '번개가 더 멀리 여러 번 튀어요', [arc(76, 1, 6.0, 7, 3.2), arc(112, 1.2, 6.5, 10, 3.2)]),
+    // v2: a fifth less damage at every level (the curve keeps its shape), so the ground-only chain
+    // shares the late roads with hives, cannons, slings and mirrors.
+    [arc(14.4, 0.9, 5.5, 3), arc(25.6, 1, 5.5, 3), arc(41.6, 1, 6.0, 4)],
+    branch('storm', '천둥 버섯', '번개가 더 멀리 여러 번 튀어요', [arc(60.8, 1, 6.0, 7, 3.2), arc(89.6, 1.2, 6.5, 10, 3.2)]),
     branch('coil', '감전 버섯', '강한 번개가 적을 잠시 멈춰요',
-      [{ ...arc(153, 0.8, 6.0, 1), stun: 0.5, splash: 0.6 }, { ...arc(274, 0.9, 6.5, 1), stun: 0.5, splash: 1 }],
+      [{ ...arc(122.4, 0.8, 6.0, 1), stun: 0.5, splash: 0.6 }, { ...arc(219.2, 0.9, 6.5, 1), stun: 0.5, splash: 1 }],
       { strong: ['tank', 'armored'], weak: ['swarm', 'flying'] })),
   mirror: family('mirror', '햇살 거울', '한 적을 오래 비출수록 세져요', 5, 250, true, 'beam',
     roles('attack', ['tank', 'flying'], ['swarm']),
-    [light(14, 6.5), light(28, 6.5), light(54, 7)],
-    branch('lens', '돋보기', '빛을 모아 한 적을 세게 비춰요', [light(53, 7, 8, 4), light(106, 8, 8, 4)]),
-    branch('prism', '프리즘', '빛을 나누어 여러 적을 비춰요', [light(47, 7, 3, 1.5, 3), light(56, 7.5, 3, 1.5, 5)],
+    // v2: a quarter brighter at every level; elites and bosses also take beam ×1.5 (MATCHUP.tank).
+    [light(17.5, 6.5), light(35, 6.5), light(67.5, 7)],
+    branch('lens', '돋보기', '빛을 모아 한 적을 세게 비춰요', [light(66.25, 7, 8, 4), light(132.5, 8, 8, 4)]),
+    branch('prism', '프리즘', '빛을 나누어 여러 적을 비춰요', [light(58.75, 7, 3, 1.5, 3), light(70, 7.5, 3, 1.5, 5)],
       { strong: ['swarm', 'flying'], weak: ['tank'] })),
   lantern: family('lantern', '반딧불 등', '숨은 적을 찾고 곁의 초소를 도와요', 2, 125, false, 'phys',
     roles('support', ['hidden'], [], 'reveal'),

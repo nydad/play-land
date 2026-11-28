@@ -315,6 +315,7 @@ function describe(c,t,b,buffDamage=towerMemory(c,t).buffDamage) {
 // v2 branch advice: weigh the threats still to come this chapter on the lanes this tower reaches
 // (story: the remaining waves' groups at tuned counts and HP; endless: the preview) and recommend the
 // branch whose strong/weak role tags answer them best. null when the branches tie (within 10 %).
+const SWARM_WEIGHT=4;
 export function threatWeights(c,t) {
   const b=towerMemory(c,t).base;
   return laneWeights(c,t.x,t.z,(t.range||b.range||b.detect||0)+NOMINAL_ENEMY_RADIUS+1,b.air,!!b.detect);
@@ -334,8 +335,10 @@ function laneWeights(c,x,z,reach,air,detect,lanes=null) {
     if (!a || a.traits.includes('event') || !covers(path)) return;
     const hp=a.boss ? a.hp*(tuning.bossHpMul?.[ch]??1) : a.hp*(tuning.chapterHpMul?.[ch]??1)*count*(elite?4:1);
     for (const tag of threatsOf({type,elite})) {
-      weights[tag]=(weights[tag]??0)+hp;
-      if (lanes) { lanes[path]??=Object.create(null); lanes[path][tag]=(lanes[path][tag]??0)+hp; }
+      // A swarm is many small bodies: it costs a single-target tower far more than its HP says.
+      const w=tag==='swarm' ? hp*SWARM_WEIGHT : hp;
+      weights[tag]=(weights[tag]??0)+w;
+      if (lanes) { lanes[path]??=Object.create(null); lanes[path][tag]=(lanes[path][tag]??0)+w; }
     }
   };
   if (s.mode==='story') {
@@ -579,10 +582,10 @@ export function lanePressure(c) {
   c.pressureCache={key,map};
   return map;
 }
-function bestUpgrade(c,defenders) {
-  const s=c.s;
-  let best=null, bestNeed=-1;
-  const need=new Map();
+// Upgrade need per tower id: the threat share still to come on its most pressed lane per defender
+// level there (the next wave's surge lane counts double). Empty with a single open lane.
+export function towerNeeds(c) {
+  const s=c.s, need=new Map();
   if (s.openPaths.length>1) {
     // v2: grow the towers of the lane with the most threat still to come per defender level, so
     // a newly opened or piled-up road gets its upgrades before the old front.
@@ -599,6 +602,12 @@ function bestUpgrade(c,defenders) {
       for (const t of s.towers) if (c.coverage.get(t.plotId).get(s.wave.nextSurge)?.families.includes(t.type))
         need.set(t.id,(need.get(t.id)??0)*2);
   }
+  return need;
+}
+function bestUpgrade(c,defenders) {
+  const s=c.s;
+  let best=null, bestNeed=-1;
+  const need=towerNeeds(c);
   for (const t of s.towers) {
     if (t.level===5 || price(c,t)-c.plotById.get(t.plotId).paid>s.money) continue;
     const priority=need.get(t.id)??0;

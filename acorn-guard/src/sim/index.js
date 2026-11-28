@@ -7,7 +7,7 @@ import { DT, HERO, HONEY, DIFFICULTY, ENDLESS, WAVE, PERK_RULE } from '../data/c
 import { initWorld, dec, clone } from './world.js';
 import { refresh, levels, pick, xpNext, perkCatalog, ownedEffects } from './perks.js';
 import { capture, restore, readSave, validRunId, bindCheckpointCounters, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
-import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, options } from './towers.js';
+import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, options, towerNeeds } from './towers.js';
 import { act, barrage, projectiles, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown } from './combat.js';
 import { deaths, leaks, coins, crates, crateInterval } from './economy.js';
 import { moveEnemies, abilities, reveal } from './enemies.js';
@@ -181,6 +181,8 @@ export function createSim({seed=1,runId,mode='story',practice=false,save=null,da
     },
     drainEvents() { const batch=c.events; c.events=[]; return batch; },
     towerInfo:id=>info(c,id),buildOptions:id=>options(c,id),recommendPlotId:()=>recommend(c),todo:()=>todo(c),
+    // v2: upgrade need per tower id (lane threat still to come per defender level), for hints and bots.
+    towerNeeds:()=>Object.fromEntries(towerNeeds(c)),
     // Combined effect of every owned defence card (they last the whole run).
     cardEffects:()=>ownedEffects(s.perks.owned,c.cards),
   };

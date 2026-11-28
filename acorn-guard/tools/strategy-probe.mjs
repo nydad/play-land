@@ -219,10 +219,12 @@ const families = TOWER_ORDER.filter(f => [...TOWERS[f].levels,
 const supported = families.filter(f => TOWERS[f].kind === 'attack');
 const policies = ['cannon-only', 'single-tower', 'sling-only', ...families.map(f => 'mono-' + f),
   ...supported.map(f => 'mono-' + f + '+sup'), 'hero-only', 'hero-tree',
-  'wide-lv1', 'tall', 'mixed', 'hint-follower'];
+  'wide-lv1', 'tall', 'mixed', 'hint-follower', 'misplaced', ...supported.map(f => 'no-' + f)];
 const familyOf = policy => policy === 'sling-only' ? 'sling' : policy === 'cannon-only' ? 'cannon' :
   policy === 'hero-tree' ? 'tree' : policy.startsWith('mono-') ? policy.slice(5).replace('+sup', '') : null;
 const supportsOf = policy => policy.endsWith('+sup');
+// Policies the normal bot drives itself (cards, intros and chapter changes included).
+const botPolicy = policy => policy === 'mixed' || policy === 'misplaced' || policy.startsWith('no-');
 const unlock = policy => TOWERS[familyOf(policy)]?.unlockChapter ?? 1;
 const dt = 0.1;
 
@@ -346,6 +348,9 @@ function scripted(sim, policy, seed, variant) {
 
 export function newPlayer(sim, policy, seed, variant) {
   if (policy === 'mixed') return createBot(sim, { skill: 'normal', seed });
+  // v2 controls: the mixed bot with its chapter 3–5 towers on rotated plots, or without one family.
+  if (policy === 'misplaced') return createBot(sim, { skill: 'normal', seed, shuffle: true });
+  if (policy.startsWith('no-')) return createBot(sim, { skill: 'normal', seed, ban: policy.slice(3) });
   if (policy !== 'hint-follower') return scripted(sim, policy, seed, variant);
   const rng = lcg(seed * 7919 + 13), player = hintFollower(sim, rng, makeMover(sim, rng));
   return { reset: player.reset, tick() {
@@ -395,7 +400,7 @@ export function playChapter(sim, player, policy, introTicks = 0) {
       player.reset?.();
       continue;
     }
-    if (policy !== 'mixed' && s.phase === 'perk') {
+    if (!botPolicy(policy) && s.phase === 'perk') {
       const offer = s.perks.offer;
       let index = 0;
       if (policy !== 'hint-follower') {
@@ -410,7 +415,7 @@ export function playChapter(sim, player, policy, introTicks = 0) {
       command(sim, { type: 'pickPerk', offerId: offer.id, index });
       continue;
     }
-    if (s.phase === 'chapterIntro' && policy !== 'mixed') {
+    if (s.phase === 'chapterIntro' && !botPolicy(policy)) {
       if (policy === 'hint-follower') { sim.todo(); sim.recommendPlotId(); }
       sim.setMove(0, 0);
     }
@@ -483,12 +488,12 @@ function play({ seed, policy, end }) {
     chapters.push({ ...row, warmup: ch < activeFrom });
     if (row.result === 'failed' || ch === end) break;
     if (ch + 1 === activeFrom) liquidate(sim, seed);
-    if (effective === 'mixed') player.tick(dt);
+    if (botPolicy(effective)) player.tick(dt);
     else command(sim, { type: 'nextChapter' });
     player.reset?.();
     // The normal bot issues nextChapter from tick(), then the meter advances
     // the first decision interval of the intro before it can skip the camera.
-    introTicks = effective === 'mixed' && ch + 1 !== activeFrom ? advance(sim) : 0;
+    introTicks = botPolicy(effective) && ch + 1 !== activeFrom ? advance(sim) : 0;
   }
   return { policy, seed, chapters };
 }
@@ -536,6 +541,22 @@ export function strategyChecks(runs, options) {
     }));
   }
   check('mixed', '다섯 장 통과', 5, r => r.chapters.length === 5 && r.chapters.every(c => c.result !== 'failed'));
+  // v2: placement and every attack family matter. A run "pays" against the mixed bot on the same seed
+  // when, over chapters from..5, it fails, loses more often, or keeps ≤ 85 % of the mixed barn total.
+  const pays = (r, from) => {
+    const mixed = runs.find(m => m.policy === 'mixed' && m.seed === r.seed)?.chapters ?? [];
+    const span = list => list.filter(c => c.chapter >= from);
+    const mine = span(r.chapters), base = span(mixed);
+    if (!base.length) return false;
+    if (mine.some(c => c.result === 'failed') || mine.length < base.length) return true;
+    const losses = list => list.reduce((n, c) => n + c.losses, 0), barn = list => list.reduce((n, c) => n + c.hp, 0);
+    return losses(mine) > losses(base) || barn(mine) <= 0.85 * barn(base);
+  };
+  check('misplaced', '3~5장 자리 바꾸면 손해', 5, r => pays(r, 3), Math.max(1, options.seeds - 1));
+  for (const family of supported) {
+    const from = TOWERS[family].unlockChapter;
+    check('no-' + family, from + '~5장 이 초소 없으면 손해', 5, r => pays(r, from), Math.max(1, options.seeds - 1));
+  }
   check('hint-follower', '1장 첫 시도 통과', 1,
     r => r.chapters[0].result === 'first', 4, 5);
   check('hint-follower', '2장 웨이브 재시도 두 번 이내 통과', 2,

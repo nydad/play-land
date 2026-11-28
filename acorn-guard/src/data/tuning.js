@@ -5,7 +5,7 @@ export const TUNING = {
   countMul: [12, 9.5, 3.27, 3.45, 1.36],
   intervalMul: [0.13, 0.141, 0.41, 0.415, 0.88],
   coinMul: [0.72, 0.24, 0.13, 0.14, 0.17],
-  chapterHpMul: [2.9, 8.6, 2.9, 1.68, 1.55],
+  chapterHpMul: [2.9, 8.6, 3.3, 1.85, 1.75],
   bossHpMul: [4.8, 1.85, 0.8, 0.95, 1.0],
   speedMul: [1.05, 1.28, 1.35, 1.22, 1.29],
   xpBase: 263, xpGrowth: 1.155,

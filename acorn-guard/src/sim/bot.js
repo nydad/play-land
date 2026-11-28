@@ -13,8 +13,9 @@ const orders = [
   [['E6','lantern'],['E5','cannon'],['E2','fountain'],['E4','sling'],['N1','lantern'],['E1','tree'],['E3','sling']],
   // W3 lights the west bend and buffs W4. W6 sits directly below A1.
   [['W6','hive'],['W4','sling'],['W3','lantern'],['W5','hive'],['W1','hive'],['W2','sling']],
-  // Wet the last south bend as beetles enter S6's field. S2 covers the preceding turn.
-  [['S6','shroom'],['S5','fountain'],['S2','shroom'],['N3','shroom'],['E1','shroom'],['S3','shroom'],['S1','shroom'],['S4','shroom'],['S7','shroom']],
+  // v2 south road: armored columns with healers, and a king beetle that takes off at half health.
+  // Wet the last bend for S6's lightning; hornets and a sniper also reach the air; a mortar works the far turns.
+  [['S6','shroom'],['S5','fountain'],['S2','hive'],['E1','shroom'],['S3','shroom'],['S7','sling'],['S1','cannon'],['S4','hive']],
   [['N6','mirror'],['X1','mirror'],['N3','mirror'],['N4','mirror'],['X2','mirror']],
 ];
 const lengths = new Map(MAP.paths.map(p => [p.id,p.points.slice(1).reduce((sum,[x,z],i) =>
@@ -27,7 +28,7 @@ const homeOpening = [['N3','sling'],['N2','cannon'],['N6','tree'],['N5','sling']
 // Honey: drop it on a boss in reach, or on a crowd pressing the barn (remaining road <= barnReach).
 const barnReach = 16;
 
-export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
+export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=false,ban=null}={}) {
   const s=sim.state, nav=navigator(s), plots=new Map(s.plots.map(p=>[p.id,p]));
   const good=skill==='good', lazy=skill==='lazy';
   let rng=2166136261;
@@ -42,6 +43,22 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
   let lastRetries=s.run.retries, retryWave=null, lastWave=s.wave.latest;
   const buildOrders=good?orders:[homeOpening,...orders.slice(1,4),
     [...orders[4],['N2','mirror'],['N7','mirror']]];
+  // v2: the upgrade merit reads the roads (sim towerNeeds) from chapter 3. Probe controls: `shuffle`
+  // puts the same towers on the same plots in a rotated order from chapter 3 (misplaced roles);
+  // `ban` never builds one family and takes its nearest stand-in instead.
+  const adapt=good?1:lazy?0:0.5;
+  const standIn={sling:'hive',cannon:'shroom',hive:'sling',shroom:'cannon',mirror:'hive'};
+  const F=family=>{
+    if (family!==ban) return family;
+    const want=standIn[ban];
+    return s.unlocked.includes(want) ? want : ['sling','cannon','hive','shroom'].find(f=>f!==ban && s.unlocked.includes(f));
+  };
+  function pick(id,planned) {
+    if (!shuffle || planned==='tree' || s.chapter<3) return F(planned);
+    const list=buildOrders[s.chapter-1].map(([,f])=>f).filter(f=>f!=='tree');
+    const i=buildOrders[s.chapter-1].filter(([,f])=>f!=='tree').findIndex(([plot])=>plot===id);
+    return F(i<0 ? planned : list[(i+1)%list.length]);
+  }
   function walkSpeed() {
     const perk=s.perks.owned.find(o=>o.id==='speed')?.stacks??0;
     return HERO.speed*(1+0.1*perk)*(s.fever?.t?FEVER.speed:1);
@@ -97,19 +114,20 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
     // prism before spending the upgrade budget on the bear's north-lane lenses.
     if (s.chapter===5) {
       const t=s.towers.find(o=>o.plotId==='N6');
-      if (t?.type==='tree' && sim.buildOptions('N6').some(o=>o.family==='mirror' && o.covers && o.affordable))
-        return lock={id:'N6',towerId:t.id,replace:'mirror'};
-      if (t?.type==='mirror' && t.level<5 && plots.get('X1')?.towerId) {
+      if (t?.type==='tree' && sim.buildOptions('N6').some(o=>o.family===F('mirror') && o.covers && o.affordable))
+        return lock={id:'N6',towerId:t.id,replace:F('mirror')};
+      if (t?.type===F('mirror') && t.level<5 && plots.get('X1')?.towerId) {
         if (sim.towerInfo(t.id).nextCost-plots.get('N6').paid<=s.money) return lock={id:'N6',level:t.level};
         return null;
       }
     }
     const queue=[...buildOrders[s.chapter-1],...buildOrders.slice(0,s.chapter-1).flat()];
-    for (const [id,family] of queue) {
+    for (const [id,planned] of queue) {
       const p=plots.get(id);
       if (!p?.open || p.towerId) continue;
-      if (family==='tree' && (s.wave.latest>=24 || s.chapter>=4 ||
+      if (planned==='tree' && (s.wave.latest>=24 || s.chapter>=4 ||
           s.towers.filter(t=>t.type==='tree').length>=(good?3:lazy?1:2))) continue;
+      const family=pick(id,planned);
       const option=sim.buildOptions(id).find(o=>o.family===family);
       if (!option?.covers || option.locked || option.limitReached) continue;
       // Save for this placement while coins are still on the ground.
@@ -117,25 +135,27 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
     }
     if (s.chapter===4 && s.money>=1400) {
       const orchard=s.towers.find(t=>t.type==='tree' && t.plotId==='E1');
-      if (orchard && sim.buildOptions('E1').some(o=>o.family==='shroom' && o.covers))
-        return lock={id:'E1',towerId:orchard.id,replace:'shroom'};
+      if (orchard && sim.buildOptions('E1').some(o=>o.family===F('shroom') && o.covers))
+        return lock={id:'E1',towerId:orchard.id,replace:F('shroom')};
     }
     // Once the final lanes have basic coverage, trade the remaining harvests for
     // mirrors on those occupied bends. Keep a reserve to level the new tower.
     if (s.chapter===5 && s.money>=1800) {
-      const tree=s.towers.find(t=>t.type==='tree' && sim.buildOptions(t.plotId).some(o=>o.family==='mirror' && o.covers));
-      if (tree) return lock={id:tree.plotId,towerId:tree.id,replace:'mirror'};
+      const tree=s.towers.find(t=>t.type==='tree' && sim.buildOptions(t.plotId).some(o=>o.family===F('mirror') && o.covers));
+      if (tree) return lock={id:tree.plotId,towerId:tree.id,replace:F('mirror')};
       // A lens and a prism screen the armored packs at the west entrance. W3
       // still reveals the bend for W4, and W6 remains on the flight path.
       if (s.wave.latest>=41 && s.money>=3000 && s.towers.every(t=>t.level===5)) {
         const backstop=s.towers.find(t=>t.plotId==='W5' && t.type==='hive') ??
           s.towers.find(t=>t.plotId==='W2' && t.type==='sling') ??
           s.towers.find(t=>t.type==='sling' && t.branchId==='rapid' && t.plotId!=='N5');
-        if (backstop && sim.buildOptions(backstop.plotId).some(o=>o.family==='mirror' && o.covers))
-          return lock={id:backstop.plotId,towerId:backstop.id,replace:'mirror'};
+        if (backstop && sim.buildOptions(backstop.plotId).some(o=>o.family===F('mirror') && o.covers))
+          return lock={id:backstop.plotId,towerId:backstop.id,replace:F('mirror')};
       }
     }
     if (lazy && !retryWave && random()<0.55) return null;
+    // Lane pressure (sim towerNeeds): grow the towers of the roads with the most threat still to come.
+    const needs=adapt && s.chapter>=3 ? sim.towerNeeds?.() ?? {} : {}, top=Math.max(1e-9,...Object.values(needs));
     let best=null, score=-Infinity;
     for (const t of s.towers) {
       if (t.level>=5 || t.type==='tree' && s.wave.latest>=24) continue;
@@ -148,7 +168,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
       if (t.type==='lantern' && s.chapter===2) merit+=7;
       if (t.type==='shroom' && s.chapter===4 || t.type==='mirror') merit+=17;
       if (t.type==='tree' && s.wave.latest<24) merit+=s.towers.length>5?13:5;
-      merit+=p.paid/info.nextCost*10 - distance(s.hero,p)/24;
+      merit+=p.paid/info.nextCost*10 - distance(s.hero,p)/24 + (good?14:6)*adapt*(needs[t.id]??0)/top;
       if (!good) merit-=3*t.level+distance(s.hero,p)/12;
       if (merit>score) { best={id:p.id,level:t.level}; score=merit; }
     }
@@ -164,7 +184,8 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
       if (!p) { p={x:0,z:0,value:0,key}; piles.set(key,p); }
       p.x+=q.x*q.value; p.z+=q.z*q.value; p.value+=q.value;
     }
-    let score=lazy?3:good?0.65:1.5, best=null;
+    // The expert sweeps acorns early on and keeps to the roads once the sky lanes open.
+    let score=lazy?3:good?(s.chapter>=3 ? 1.5 : 0.65):1.5, best=null;
     for (const p of piles.values()) {
       p.x/=p.value; p.z/=p.value;
       const rate=p.value/(1+distance(s.hero,p)/speed);

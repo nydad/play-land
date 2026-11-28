@@ -4,8 +4,11 @@
 // spacing within a file of runners. Overlapping files overtake ants at the bends.
 // A lesson may set `champions: n` (crowned elites picked after count expansion, §20.D D6).
 // Lessons introduce one threat at a time: bites (wave 1), barn rush (wave 3), champions (wave 5).
+// v2: a file of weasels keeps at least 0.6 s between runners at any chapter density, so a rush is a
+// stream a sling can work through rather than one blob.
 function line(enemy, path, count, first, last, elite = false) {
-  return { enemy, count, interval: count > 1 ? (last - first) / (count - 1) : 1, path, delay: first, elite };
+  return { enemy, count, interval: count > 1 ? (last - first) / (count - 1) : 1, path, delay: first, elite,
+    ...(enemy === 'weasel' && { minInterval: 0.6 }) };
 }
 const ants = (path, count, delay) => ({ enemy: 'ant', count, interval: 0.15, path, delay, elite: false });
 // After the ant lesson, columns march in from the burrow like every other animal.

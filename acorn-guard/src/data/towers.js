@@ -54,7 +54,8 @@ export const TOWERS = {
     roles('support', ['fast'], ['tank'], 'slow'),
     [water(1.2, 4, 0.30, 5.0), water(1.1, 7, 0.35, 5.3), water(1, 12, 0.40, 5.6)],
     branch('freeze', '얼음 샘', '차가운 물결로 적을 얼려요',
-      [water(1, 23, 0.4, 5.6, { freezeEvery: 3, freezeDur: 0.9 }), water(1, 43, 0.45, 6.0, { freezeEvery: 2, freezeDur: 1.3 })],
+      // v2: a support, not a wall: Lv5 freezes for 1 s every third pulse (about a third of the time).
+      [water(1, 23, 0.4, 5.6, { freezeEvery: 4, freezeDur: 0.8 }), water(1, 43, 0.45, 6.0, { freezeEvery: 3, freezeDur: 1.0 })],
       { strong: ['fast', 'swarm'] }),
     branch('jet', '물대포', '센 물줄기가 적을 뒤로 밀어요',
       [water(1, 25, 0, 6, { knock: 1.6, pierce: 1 }), water(1.2, 61, 0.3, 6.5, { knock: 2.4, pierce: 3 })],

@@ -152,7 +152,8 @@ function validateCheckpoint(c,cp) {
       for (const slot of w.nextChampions) {
         need(Array.isArray(slot) && slot.length===2 && whole(slot[0]) && whole(slot[1]) && slot[0]<wave.groups.length);
         const g=wave.groups[slot[0]], key=slot.join(':');
-        const lane=w.nextMod==='surge'?surgeLane(c,w.next,wave.groups):null;
+        // The saved run's seed: c.s.run is only replaced after validation.
+        const lane=w.nextMod==='surge'?surgeLane(c,w.next,wave.groups,c.validatingSeed):null;
         need(championEligible(g) && slot[1]<groupCount(c,g,w.nextMod,cp.chapter,lane) && !seen.has(key));
         seen.add(key);
       }
@@ -225,10 +226,12 @@ export function readSave(c,save) {
     need(typeof r.seenElite==='boolean');
     const cp=save.checkpoints;
     need(cp && (cp.wave||cp.chapter));
+    c.validatingSeed=r.seed;
     for (const value of [cp.wave,cp.chapter]) if (value!==null) validateCheckpoint(c,value);
     if (cp.chapter && cp.wave) need(cp.chapter.mode===cp.wave.mode && cp.chapter.chapter===cp.wave.chapter && cp.chapter.cleared===cp.wave.cleared);
     c.cp={wave:freeze(clone(cp.wave)),chapter:freeze(clone(cp.chapter))}; c.s.run=clone(r);
   } catch { throw Error('badSave'); }
+  finally { c.validatingSeed=undefined; }
 }
 export function restore(c,cp,reason,from) {
   const s=c.s,run=s.run,gen=Math.min(MAX_COUNTER,Math.max(s.gen,cp.gen)+1);

@@ -71,10 +71,10 @@ const groundLanes=(c,groups)=>[...new Set(groups.filter(g=>!ENEMIES[g.enemy].bos
   .map(g=>g.path))].sort();
 // The surge lane of wave `index` (v2): fixed by the run seed and the wave, so the preview, the wave,
 // a retry and a reloaded save agree without storing it.
-export function surgeLane(c,index,groups) {
+export function surgeLane(c,index,groups,seed=c.s.run.seed) {
   const lanes=groundLanes(c,groups);
   if (!lanes.length) return null;
-  let n=((c.s.run.seed>>>0)^Math.imul(index>>>0,0x9e3779b1))>>>0;
+  let n=((seed>>>0)^Math.imul(index>>>0,0x9e3779b1))>>>0;
   n=(Math.imul(n,1664525)+1013904223)>>>0; n=(Math.imul(n^(n>>>15),2246822519))>>>0;
   return lanes[n%lanes.length];
 }

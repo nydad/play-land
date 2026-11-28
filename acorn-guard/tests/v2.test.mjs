@@ -167,3 +167,19 @@ test('v2 practice boards carry the average defence of the chapters before', () =
   assert.ok(towers.filter(t => t.level === 5).length >= 15);
   assert.ok(Object.values(sim.towerNeeds()).some(v => v > 0));
 });
+
+test('v2 a surge wave whose champion stands in the piled group reloads under its own run seed', () => {
+  const save = clone(practiceSim(4, { seed: 9 }).save()), cp = save.checkpoints.wave;
+  Object.assign(cp.wave, { latest: 30, latestIndex: 1, next: 31, nextMod: 'surge', nextChampions: [] });
+  delete cp.buildLeft;
+  const lane = createSim({ save: clone(save) }).state.wave.nextSurge;
+  const groups = WAVES[3][2].groups, gi = groups.findIndex(g => g.path === lane && g.enemy !== 'ant');
+  assert.ok(gi >= 0, lane);
+  const piled = Math.round(groups[gi].count * TUNING.countMul[3] * WAVE.surgeMul);
+  cp.wave.nextChampions = [[gi, piled - 1]];
+  // A fresh sim starts from another seed; validation must still use the saved run's seed.
+  const loaded = createSim({ save: clone(save) });
+  assert.deepEqual(loaded.state.wave.nextChampions, [[gi, piled - 1]]);
+  cp.wave.nextChampions = [[gi, piled]];
+  assert.throws(() => createSim({ save: clone(save) }), /badSave/);
+});

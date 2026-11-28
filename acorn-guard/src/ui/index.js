@@ -15,7 +15,7 @@ import {makeScreens,currentEndless,eliteIntro} from './screens.js';
 import {loadSettings,saveSetting,makeMvpBook} from './share.js';
 import {previewThreats,countersFor,THREAT_ICONS,THREAT_LONG} from './counters.js';
 
-const {WAVE}=K;
+const {WAVE,COIN}=K;
 const rejects={money:'도토리가 모자라요',limit:'이 초소의 자리가 다 찼어요',notOnPad:'터의 발판 위에 서 주세요',
   locked:'아직 잠겨 있어요',phase:'지금은 잠깐 기다려요',occupied:'이미 초소가 있어요',empty:'먼저 초소를 세워요',
   notLv3:'3단계에서 갈래를 골라요',hasBranch:'이미 갈래를 골랐어요',noCall:'다음 무리를 조금만 기다려요',
@@ -491,7 +491,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     visible(call,(w.canCall || live.phase==='build') && w.next!=null);
     const secs=w.nextIn!=null && w.nextIn<=WAVE.autoNext ? (Math.ceil(10*w.nextIn)/10).toFixed(1) : Math.ceil(w.nextIn ?? live.phaseT);
     label(call.firstElementChild,live.phase==='build'?'준비 끝!':'지금 불러요');
-    label(call.lastElementChild,(w.nextIn!=null || live.phase==='build'?secs+'초 · ':'')+'+'+w.callBonus);
+    // An overlap (animals still on the road) pays more: say so, with how many are left.
+    label(call.lastElementChild,(w.nextIn!=null || live.phase==='build'?secs+'초 · ':'')+'+'+w.callBonus+
+      (w.callField ? ' · 남은 적 '+w.callField+' 겹치기 ×'+COIN.overlapMul : ''));
     forecast(live);
     const tip=live.mode==='story' && (live.phase==='build' || w.nextIn!=null) ? lessons[w.next-1] : '';
     const lines=sim.todo().filter(line=>!bossIntroLeft || line!==bossRule.textContent);

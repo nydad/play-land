@@ -17,7 +17,8 @@ export const PAD = { dwell: 0.12, arm: 0.35, buildGrace: 2, still: 0.3, rate: 1.
 // CONTRACT-GAP: chapter-specific lifetime needs economy.js to select the age and the view to use its blink time.
 export const COIN = { pieces: 6, compact: 400, goldChance: 0.015, goldMul: 5, age: 20, blink: 15, expiry: 0.5,
   magnetTime: 1.5, streak: 0.6, theftR: 2.2, pouch: 12, recovery: 1.5, growth: 0.035,
-  waveBase: 28, waveStep: 0.8, callBase: 2, callStep: 0.2, magnetSpeed: 6, magnetAccel: 36,
+  // v2: calling the next wave while animals are still on the field pays overlapMul× (risk premium).
+  waveBase: 28, waveStep: 0.8, callBase: 2, callStep: 0.2, overlapMul: 1.5, magnetSpeed: 6, magnetAccel: 36,
   gravity: 12, bounces: 2, restitution: 0.46, friction: 0.55 };
 export const DAMAGE = {
   phys: { floor: 0.2, armor: 1, rolling: 0.2 }, frost: { floor: 0.2, armor: 1, rolling: 0.2 },

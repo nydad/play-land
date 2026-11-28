@@ -122,7 +122,12 @@ export function earlyBonus(w,seconds) {
 export function callState(c) {
   const s=c.s,w=s.wave;
   w.canCall=w.next!==null && (s.phase==='build'||((s.phase==='wave'||s.phase==='countdown') && w.nextIn!==null));
-  w.callBonus=w.canCall ? (c.waveStart?.bonus ?? earlyBonus(w,(s.phase==='build'?s.phaseT:w.nextIn)+c.skippedCountdown)) : 0;
+  // v2 risk and reward: animals still on the road make an early call an overlap, which pays more.
+  let field=0;
+  for (const e of s.enemies) if (e.hp>0 && e.type!=='toad') field++;
+  w.callField=w.canCall ? field : 0;
+  const base=w.canCall ? earlyBonus(w,(s.phase==='build'?s.phaseT:w.nextIn)+c.skippedCountdown) : 0;
+  w.callBonus=w.canCall ? (c.waveStart?.bonus ?? Math.floor(base*(field ? COIN.overlapMul : 1))) : 0;
 }
 export function chapterStats() { return { kills:0,leaks:0,collected:0,dmgDealt:0,picks:[],mvp:null }; }
 export function nextChapter(c) {

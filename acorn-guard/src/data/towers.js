@@ -35,7 +35,8 @@ function family(id, name, role, unlockChapter, baseCost, air, dtype, tags, level
 export const TOWERS = {
   sling: family('sling', '솔방울 새총', '한 마리씩 빠르게 쏴요', 1, 100, true, 'phys',
     roles('attack', ['fast', 'flying', 'tank'], ['armored', 'swarm']),
-    [shot(7, 1.6, 5.5), shot(12, 1.8, 5.5), shot(22, 2, 6)],
+    // v2: Lv2 hits 13 (was 12), so the first upgrade adds more damage per acorn than a new Lv1 sling.
+    [shot(7, 1.6, 5.5), shot(13, 1.8, 5.5), shot(22, 2, 6)],
     branch('sniper', '저격 망루', '멀리서 한 마리를 겨눠 갑옷을 뚫어요',
       [shot(154, 0.55, 10), shot(230, 0.6, 12, { crit: 0.25 })],
       { air: true, dtype: 'pierce', limit: 8, strong: ['tank', 'armored', 'flying'], weak: ['swarm'] }),

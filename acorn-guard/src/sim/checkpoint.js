@@ -1,6 +1,6 @@
 import { TOWERS } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
-import { DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY } from '../data/constants.js';
+import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY } from '../data/constants.js';
 import { chapter, nextChapter, firstGlobal, finishIntro, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
 import { MAX_ID, MAX_MONEY, clone, startPoint } from './world.js';
 import { levels, refresh, xpNext, stageFor } from './perks.js';
@@ -162,7 +162,8 @@ function validateCheckpoint(c,cp) {
     const {called,bonus}=cp.waveStart;
     need(w.next!==null && typeof called==='boolean' && whole(bonus));
     const skippedBonus=earlyBonus(w,cp.skippedCountdown);
-    const maxBonus=earlyBonus(w,w.next===first?buildTime:countdown);
+    // An overlap call (v2) may pay COIN.overlapMul× the countdown bonus.
+    const maxBonus=Math.floor(earlyBonus(w,w.next===first?buildTime:countdown)*COIN.overlapMul);
     need(called ? bonus>=skippedBonus && bonus<=maxBonus : bonus===skippedBonus);
   }
   need(cp.endless.current===(cp.mode==='endless'?w.latestIndex+1:0) && cp.endless.wave>=cp.endless.current);

@@ -122,6 +122,8 @@ export function leaks(c) {
       if (bite) {
         const before=s.barn.hp;
         s.barn.hp=Math.max(0,before-bite); s.barn.hitT=0;
+        // A flying leak points the next hints at the sky lane it came down (v2, not persisted).
+        if (e.flying && !e.boss) c.airLeak={t:s.t,path:e.pathId};
         c.emit('leak',{id:e.id,enemy:e.type,bite,hp:s.barn.hp});
         if (before>=WAVE.barnLow && s.barn.hp<WAVE.barnLow) c.emit('barnLow',{hp:s.barn.hp});
       }

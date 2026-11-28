@@ -497,12 +497,29 @@ function laneSpot(route,{x,z}) {
   }
   return at;
 }
+// The open plot that best covers a sky lane for an affordable air attacker (anti-air plots first).
+export function skyPlot(c,pathId) {
+  const s=c.s, route=c.paths.get(pathId);
+  if (!route?.air) return null;
+  const fams=s.unlocked.filter(f=>TOWERS[f].air && TOWERS[f].kind==='attack' && levelCost(f,1)<=s.money);
+  let best=null, bestLength=0;
+  for (const p of s.plots) if (p.open && !p.towerId) for (const f of fams) {
+    const anti=c.data.MAP.plots.find(m=>m.id===p.id)?.antiAir ? 1.5 : 1;
+    const length=coverage(route,p.x,p.z,(TOWERS[f].levels[0].range??0)+NOMINAL_ENEMY_RADIUS)*anti;
+    if (length>bestLength) { best=p; bestLength=length; }
+  }
+  return bestLength>=2 ? best : null;
+}
+export const recentAirLeak=c=>c.airLeak && c.s.t-c.airLeak.t<15 ? c.airLeak : null;
 export function recommend(c, needs=forecastNeeds(c)) {
   const s = c.s;
   if (!s.towers.length && s.mode==='story' && s.chapter===1) {
     const first=firstPlot(c);
     if (first) return first.id;
   }
+  // v2: a crow just got through. Point at the plot under its sky lane.
+  const air=recentAirLeak(c), sky=air && skyPlot(c,air.path);
+  if (sky) return sky.id;
   const defenders=new Map(s.wave.preview.map(row=>[row.pathId,s.towers.filter(t=>
     towerMemory(c,t).base.rate>0 && c.coverage.get(t.plotId).get(row.pathId).families.includes(t.type))]));
   // Set up the newly opened east bend before sending the player back north.

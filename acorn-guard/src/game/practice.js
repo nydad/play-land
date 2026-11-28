@@ -3,12 +3,16 @@ import { WAVES } from '../data/waves.js';
 import { levelCost, TOWERS } from '../data/towers.js';
 import { createSim } from '../sim/index.js';
 
-// Previous chapters leave a few defenders along each road and at the barn doors.
+// v2: previous chapters leave the defence an average player has built by then (the normal bot's plan
+// and branches): older chapters at Lv5, the chapter just before at Lv4. A later chapter may rebuild a
+// plot (the chapter 4 shroom replaces the east orchard).
 const garrisons = [
-  [['N1', 'cannon'], ['N3', 'sling'], ['N5', 'sling'], ['N6', 'tree']],
-  [['E1', 'cannon'], ['E6', 'lantern'], ['E5', 'sling'], ['E2', 'fountain']],
-  [['W1', 'cannon'], ['W4', 'hive'], ['W3', 'hive'], ['W6', 'lantern']],
-  [['S1', 'cannon'], ['S3', 'shroom'], ['S5', 'shroom'], ['S6', 'hive']],
+  [['N3', 'sling', 'B'], ['N2', 'cannon', 'A'], ['N6', 'tree', 'A'], ['N5', 'sling', 'B'], ['N7', 'tree', 'A']],
+  [['E6', 'lantern', 'B'], ['E5', 'cannon', 'A'], ['E2', 'fountain', 'A'], ['E4', 'sling', 'A'], ['N1', 'lantern', 'B'],
+    ['E1', 'tree', 'A'], ['E3', 'sling', 'A']],
+  [['W6', 'hive', 'B'], ['W4', 'sling', 'A'], ['W3', 'lantern', 'B'], ['W5', 'hive', 'B'], ['W1', 'hive', 'B'], ['W2', 'sling', 'A']],
+  [['S6', 'shroom', 'A'], ['S5', 'fountain', 'A'], ['S2', 'hive', 'B'], ['E1', 'shroom', 'A'], ['S3', 'shroom', 'B'],
+    ['S7', 'sling', 'A'], ['S1', 'cannon', 'A'], ['S4', 'hive', 'B'], ['W2', 'shroom', 'A']],
 ];
 
 export function practiceSim(chapter, options) {
@@ -23,19 +27,21 @@ export function practiceSim(chapter, options) {
   cp.openPaths = chapters.flatMap(c => c.newPaths);
   cp.unlocked = chapters.flatMap(c => c.unlock);
   cp.seen = chapters.slice(0, -1).flatMap(c => [...c.newEnemies, c.boss]);
-  cp.money += CHAPTERS[chapter - 1].gift + 200 * (chapter - 1);
-  cp.hero.level = 1 + (chapter - 1) * 4;
+  cp.money += CHAPTERS[chapter - 1].gift + 300 * (chapter - 1);
+  cp.hero.level = 1 + (chapter - 1) * 5;
   cp.hero.ult = 0.6;
+  const placed = new Map();
   for (let i = 0; i < chapter - 1; i++) {
-    for (const [plotId, type] of garrisons[i]) {
-      const level = Math.min(5, chapter + 1 - Math.floor(i / 2));
-      const branch = level >= 4 ? 'A' : null;
-      const id = cp.nextId++;
-      const invested = Array.from({ length: level }, (_, j) => levelCost(type, j + 1)).reduce((a,b) => a+b);
-      cp.towers.push({ id, plotId, type, level, branch, branchId: branch ? TOWERS[type].branches[branch].id : null,
-        invested, targetMode: 'first', dmgDealt: 0, chapterDamage: 0, kills: 0, cooldown: 0, pulses: 0 });
-      cp.plots.find(p => p.id === plotId).towerId = id;
-    }
+    const level = i === chapter - 2 ? 4 : 5;
+    for (const [plotId, type, key] of garrisons[i]) placed.set(plotId, { type, level, key });
+  }
+  for (const [plotId, { type, level, key }] of placed) {
+    const branch = level >= 4 ? key : null;
+    const id = cp.nextId++;
+    const invested = Array.from({ length: level }, (_, j) => levelCost(type, j + 1)).reduce((a, b) => a + b);
+    cp.towers.push({ id, plotId, type, level, branch, branchId: branch ? TOWERS[type].branches[branch].id : null,
+      invested, targetMode: 'first', dmgDealt: 0, chapterDamage: 0, kills: 0, cooldown: 0, pulses: 0 });
+    cp.plots.find(p => p.id === plotId).towerId = id;
   }
   save.checkpoints.chapter = cp;
   return createSim({ save, practice: true });

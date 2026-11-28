@@ -1,7 +1,7 @@
 import { WAVE } from '../data/constants.js';
 import { STORY } from '../data/text.js';
 import { TOWERS } from '../data/towers.js';
-import { forecastNeeds, options, recommend } from './towers.js';
+import { forecastNeeds, options, recommend, recentAirLeak, skyPlot } from './towers.js';
 
 const coinHint='도토리를 주워요';
 const saveForLamp='두더지가 와요 — 반딧불 등 값을 모아요';
@@ -86,6 +86,10 @@ function candidates(c) {
   else if (s.towers.some(t=>t.stunned||t.disabled)) lines.push('초소가 기절했어요! 곁에 가서 깨워요');
   if (s.bosses.length && !lines.length) lines.push(s.bosses.some(b=>b.type==='bear')?STORY.bearRule:STORY.bossRule);
   if (!s.towers.length) lines.push('빈 터에 서서 초소를 세워요');
+  // v2: crows are slipping through. Point at the plot under that sky lane, or at the air towers.
+  const air=recentAirLeak(c);
+  if (air) lines.push(skyPlot(c,air.path) ? '하늘길이 뚫렸어요 — 하늘길 아래 빈 터에 새총·벌집을 세워요'
+    : '하늘길이 뚫렸어요 — 하늘을 맞히는 새총·벌집을 키워요');
   const counter=counterHint(c);
   if (counter) lines.push(counter);
   // v2 surge: name the piled lane while there is still time to grow its towers.

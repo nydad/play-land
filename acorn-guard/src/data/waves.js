@@ -4,8 +4,9 @@ function line(enemy, path, count, first, last, elite = false) {
   return { enemy, count, interval: count > 1 ? (last - first) / (count - 1) : 1, path, delay: first, elite };
 }
 const ants = (path, count, delay) => ({ enemy: 'ant', count, interval: 0.15, path, delay, elite: false });
-// After the ant lesson, columns emerge from the same bush at the north bend.
-const bendAnts = (count, delay) => ({ ...ants('N', count, delay), interval: 0.8, startD: 38 });
+// After the ant lesson, columns march in from the burrow like every other animal.
+// (Spawning them mid-lane at the north bend read as an endless stream out of bare ground.)
+const bendAnts = (count, delay) => ({ ...ants('N', count, delay), interval: 0.8 });
 const boss = (enemy, path, delay) => line(enemy, path, 1, delay, delay);
 const wave = (...groups) => ({ groups });
 const lesson = (tip, ...groups) => ({ groups, tip });

@@ -49,7 +49,7 @@ export function createView(canvas, options = {}) {
     goldWaves = new Set(),
     starBursts = new Set(),
     locations = new Map();
-  let latestWave = 0, lastSimTime = 0;
+  let latestWave = 0, lastSimTime = 0, lastMultiStop = -Infinity;
   let previewPlot = null, previewRange = 0;
   let gen = null,
     needsReset = true,
@@ -69,6 +69,7 @@ export function createView(canvas, options = {}) {
     starBursts.clear();
     ambient.reset();
     feel.reset();
+    lastMultiStop = -Infinity;
     delete canvas.dataset.levelBurst;
     camera.reset();
     scenery.reset();
@@ -197,7 +198,11 @@ export function createView(canvas, options = {}) {
         starBursts.add(e.towerId);
         break;
       case 'multiKill':
-        if (camera.project(e.x, 0.3, e.z).onScreen) feel.hitStop(FEEL.multiStop);
+        // Cannons clear ant swarms several times a second late in a fight: freeze at most every 1.2 s.
+        if (camera.project(e.x, 0.3, e.z).onScreen && feel.clock - lastMultiStop >= FEEL.multiStopGap) {
+          feel.hitStop(FEEL.multiStop);
+          lastMultiStop = feel.clock;
+        }
         fx.ring(e.x,e.z,2.2,0xffe580,.45,.90);
         fx.sparkles(e.x,.98,e.z,16,3.65,false,.82);
         numbers.add(e,e.count,e.x,2.35,e.z,'multi');

@@ -11,14 +11,18 @@ export const FEEL = Object.freeze({
   maxShift: 0.6,
   maxRoll: Math.PI / 120,
   maxFrameTrauma: 0.86,
-  blastFloor: 0.22,
-  explosion: 0.36,
+  // Tower splash lands every second or so in big fights: keep it a small, non-stacking kick.
+  blastFloor: 0.08,
+  explosion: 0.16,
+  towerBlastCap: 0.3,
+  ultExplosion: 0.36,
   blastFullRadius: 3.2,
   ultImpact: 0.42,
   blastFrameCap: 0.65,
   ultFrameTime: 2.05,
   coneScale: 3.1,
   multiStop: 0.030,
+  multiStopGap: 1.2,
   bigCritStop: 0.025,
   levelTime: 0.30,
   levelScale: 0.28,
@@ -123,11 +127,14 @@ export class Feel {
     this.frameTrauma = Math.min(FEEL.maxFrameTrauma, Math.max(this.frameTrauma, power));
   }
   blast({ kind, power, r }) {
-    const base = kind === 'ult' ? FEEL.ultImpact : FEEL.blastFloor;
+    const ult = kind === 'ult';
     const radius = unit(r / FEEL.blastFullRadius);
-    const kick = base + FEEL.explosion * unit(power) + 0.12 * radius;
-    // Repeated shrapnel/ult landings should never accumulate a full boss-sized shake.
-    this.bump(Math.min(kick, Math.max(0, FEEL.blastFrameCap - this.trauma)));
+    const kick = ult
+      ? FEEL.ultImpact + FEEL.ultExplosion * unit(power) + 0.12 * radius
+      : FEEL.blastFloor + FEEL.explosion * unit(power) + 0.05 * radius;
+    // Repeated tower splash never builds past a light tremor; only the barrage may shake hard.
+    const cap = ult ? FEEL.blastFrameCap : FEEL.towerBlastCap;
+    this.bump(Math.min(kick, Math.max(0, cap - this.trauma)));
   }
   hitStop(duration = FEEL.stopTime) {
     this.stop = Math.max(this.stop, duration);

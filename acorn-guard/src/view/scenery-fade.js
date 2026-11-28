@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FEEL } from './feel.js';
+import { windMaterial } from './wind.js';
 
 // Positions are in normalized device coordinates. The Bayer cells are actual
 // framebuffer pixels, independent of the phone's CSS size and quality level.
@@ -25,6 +26,9 @@ export class SceneryFade {
     };
     this.projected = new THREE.Vector3();
     this.materials = new Map();
+    this.wind = { value: 0 };
+    this.windMaterials = new Map();
+    this.windDepth = windMaterial(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), this.wind);
   }
   reset() {
     this.uniforms.heroFocus.value.w = this.uniforms.bossFocus.value.w = 0;
@@ -73,12 +77,19 @@ export class SceneryFade {
     };
     return material;
   }
-  shared(source) {
-    if (!this.materials.has(source)) this.materials.set(source, this.patch(source.clone()));
-    return this.materials.get(source);
+  shared(source, wind = false) {
+    const cache = wind ? this.windMaterials : this.materials;
+    if (!cache.has(source)) {
+      const material = this.patch(source.clone());
+      cache.set(source, wind ? windMaterial(material,this.wind) : material);
+    }
+    return cache.get(source);
   }
   dispose() {
     for (const material of this.materials.values()) material.dispose();
+    for (const material of this.windMaterials.values()) material.dispose();
+    this.windMaterials.clear();
+    this.windDepth.dispose();
     this.materials.clear();
   }
 }

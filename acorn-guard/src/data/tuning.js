@@ -1,10 +1,13 @@
-// 2026-11-27 | Three seeds per skill, sequential coarse/refined chapter probes.
-// 3 of 3 normal bots cleared through chapter 5, mean 59.29 min and 24 level-ups. Full acceptance and missed targets: tools/out/balance-report-2.txt.
+// 2026-11-28 | v1.1 round 2, newcomer ramp on the compact map (rules 7).
+// Normal seeds 1–5: hint followers and barn defenders cleared chapters 1–2 on their first try.
+// Chapter 1 peak: normal bot median 72 (seeds 1–3), maximum 105 across 15 newcomer runs.
 export const TUNING = {
-  countMul: [2.6, 1.9, 1.55, 1.83, 1],
-  intervalMul: [0.65, 0.6, 0.88, 0.85, 1.18],
-  coinMul: [0.6, 0.6, 0.72, 0.6, 0.7],
-  chapterHpMul: [2.5, 2.5, 2.23, 0.97, 0.66],
-  bossHpMul: [1.4, 0.85, 0.8, 1.06, 0.88],
-  xpBase: 12, xpGrowth: 1.27842, ultCost: 1500,
+  countMul: [12, 9.5, 3.27, 3.45, 1.36],
+  intervalMul: [0.13, 0.141, 0.41, 0.415, 0.88],
+  coinMul: [0.9, 0.27, 0.25, 0.18, 0.115],
+  chapterHpMul: [2.6, 7.6, 2.7, 1.63, 1.4],
+  bossHpMul: [1.08, 2.2, 3.5, 3.4, 0.82],
+  speedMul: [1.05, 1.28, 1.35, 1.22, 1.29],
+  xpBase: 263, xpGrowth: 1.155,
+  ultCost: [2850, 3100, 4400, 10500, 12200],
 };

@@ -17,7 +17,7 @@ export class Numbers {
     canvas.after(this.el);
     this.canvas = canvas;
     this.ctx = this.el.getContext('2d');
-    this.pool = Array.from({ length: FEEL.numberLimit }, () => ({ active: false }));
+    this.pool = Array.from({ length: FEEL.numberLimit }, () => ({ active: false, targets: new Set() }));
     this.screenHits = [];
   }
   resize(w, h) {
@@ -34,45 +34,71 @@ export class Numbers {
     this.h = h;
     this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   }
-  add(id, value, x, y, z, style, blocked = false) {
+  add(id, value, x, y, z, style, blocked = false, maxHp = 0, blast = false) {
     let chosen = null,
-      oldest = this.pool[0];
+      oldest = null;
+    let merge = null;
+    const damage = style !== 'multi' && style !== 'gold' && style !== 'upgrade';
     for (const n of this.pool) {
-      if (
-        n.active &&
-        n.id === id &&
-        this.clock - n.born < FEEL.numberWindow &&
-        (style === 'heal') === (n.style === 'heal')
-      ) {
-        n.value += value;
-        n.blocked ||= blocked;
-        if (style === 'crit' || (n.style === 'blocked' && style !== 'blocked')) n.style = style;
-        this.label(n);
-        return;
+      if (style==='upgrade' && n.active && n.style===style && n.id===id) {
+        chosen=n;
+        break;
+      }
+      if (damage && n.active) {
+        const age = this.clock - n.born;
+        if (age < FEEL.numberWindow && n.targets.has(id)) {
+          merge = n;
+          break;
+        }
+        if (blast && n.blast && age < FEEL.blastNumberWindow && (x - n.x) ** 2 + (z - n.z) ** 2 <= 1.8 ** 2)
+          merge ??= n;
       }
       if (!n.active && !chosen) chosen = n;
-      if (n.born < oldest.born) oldest = n;
+      if (n.style !== 'multi' && n.style !== 'gold' && n.style !== 'upgrade' && (!oldest || n.born < oldest.born)) oldest = n;
     }
-    const n = chosen || oldest;
-    Object.assign(n, {
-      id,
-      value,
-      x,
-      y: y + 0.35,
-      z,
-      style,
-      blocked,
-      born: this.clock,
-      active: true,
-      lift: 0,
-      drift: (Math.random() - 0.5) * 20,
-    });
-    this.label(n);
+    if (merge) {
+      merge.targets.add(id);
+      merge.value += value;
+      merge.weight += maxHp > 0 ? Math.min(1, value / maxHp) : 0;
+      merge.blocked ||= blocked;
+      if (style === 'crit' || (merge.style === 'blocked' && style !== 'blocked')) merge.style = style;
+      if (merge.targets.size === 1) {
+        merge.x = x;
+        merge.y = y + 0.35;
+        merge.z = z;
+      }
+      merge.popped = this.clock;
+      merge.dirty = true;
+      return;
+    }
+    const n = chosen || oldest || this.pool[0];
+    n.targets.clear();
+    if (damage) n.targets.add(id);
+    n.id = id;
+    n.value = value;
+    n.weight = maxHp > 0 ? Math.min(1, value / maxHp) : 0;
+    n.blast = blast;
+    n.x = x;
+    n.y = y + 0.35;
+    n.z = z;
+    n.style = style;
+    n.blocked = blocked;
+    n.born = this.clock;
+    n.popped = this.clock;
+    n.active = true;
+    n.lift = 0;
+    n.drift = style === 'multi' ? 0 : (Math.random() - 0.5) * 20;
+    n.dirty = true;
   }
   label(n) {
+    n.dirty = false;
     const amount = Math.max(1, Math.round(n.value));
-    n.text = (n.blocked ? '🛡︎ ' : '') + (n.style === 'crit' ? '치명! ' : n.style === 'heal' ? '+' : '') + amount;
-    const [color, size] = NUMBER_STYLE[n.style];
+    n.text = (n.blocked ? '🛡︎ ' : '') + (n.style === 'crit' ? '치명! ' : n.style === 'gold' ? '+' : '') + amount;
+    if (n.style === 'multi') n.text = '×' + amount + '!';
+    const upgrade=n.style==='upgrade';
+    if (upgrade) n.text='Lv '+amount+'!';
+    const [color, base] = upgrade ? (amount===5 ? ['#ffda4b',38] : ['#fff2a0',31]) : NUMBER_STYLE[n.style];
+    const size = upgrade || n.style === 'multi' ? base : Math.round(base * (0.83 + Math.min(0.70, 0.49 * Math.sqrt(n.weight))));
     n.color = color;
     n.font = size + 'px Jua, "Malgun Gothic", sans-serif';
     this.ctx.font = n.font;
@@ -92,17 +118,18 @@ export class Numbers {
     this.screenHits.length = 0;
     for (const n of this.pool) {
       if (!n.active) continue;
-      const k = (this.clock - n.born) / FEEL.numberLife;
+      const k = (this.clock - n.born) / (n.style==='upgrade' ? 1.15 : FEEL.numberLife);
       if (k >= 1) {
         n.active = false;
         continue;
       }
       const v = this.camera.project(n.x, n.y, n.z, this.screen);
       if (!v.onScreen) continue;
-      const scale =
-        k < 0.12
-          ? 0.78 + 0.45 * Math.sin((k / 0.12) * Math.PI * 0.68)
-          : 1 + 0.16 * Math.max(0, 1 - (k - 0.12) * 5);
+      if (n.dirty) this.label(n);
+      const popAge = n.popped === n.born ? k : (this.clock - n.popped) / FEEL.numberLife;
+      const scale = popAge < 0.12
+        ? 0.78 + 0.45 * Math.sin((popAge / 0.12) * Math.PI * 0.68)
+        : 1 + 0.16 * Math.max(0, 1 - (popAge - 0.12) * 5);
       const x = v.x + n.drift * k, y = v.y - 10 - 39 * k;
       n.left = x - n.width * scale * 0.5;
       n.right = x + n.width * scale * 0.5;
@@ -119,7 +146,8 @@ export class Numbers {
       n.bottom = center + half;
       let at = this.screenHits.length;
       while (at && this.screenHits[at - 1].top < n.top) at--;
-      this.screenHits.splice(at, 0, n);
+      for (let j = this.screenHits.length; j > at; j--) this.screenHits[j] = this.screenHits[j - 1];
+      this.screenHits[at] = n;
       c.save();
       c.translate(x, center);
       c.scale(scale, scale);

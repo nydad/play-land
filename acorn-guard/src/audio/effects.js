@@ -120,6 +120,10 @@ export const effects = {
   armor: s => bell(s, 1180, 0, 0.065, 0.105),
   crit(s) { bell(s, 1320, 0, 0.10, 0.17); s.tone(690, 0.06, 0.076, { to: 995 }); },
   pop: (s, pitch) => pop(s, pitch),
+  multiKill(s) {
+    pop(s, hz(69), 0.10);
+    tune(s, [74, 78, 81], 0.014, { dur: 0.15, gain: 0.052 });
+  },
   bigPop(s, pitch) { pop(s, pitch, 0.18); tune(s, [78, 81], 0.063, { at: 0.073, gain: 0.055 }); },
   coin(s, streak) {
     const i = clamp(Math.floor(streak || 1) - 1, 0, 10);
@@ -129,22 +133,46 @@ export const effects = {
     effects.coin(s, streak);
     tune(s, [86, 90, 93], 0.052, { at: 0.055, gain: 0.047, wave: 'sine' });
   },
+  goldDrop(s) {
+    bell(s, hz(86), 0, 0.091, 0.23);
+    bell(s, hz(93), 0.075, 0.08, 0.38);
+  },
+  jackpot: (s, tier) => salute(s, tier === 'mega' ? [69, 74, 78, 81, 86] : [74, 78, 81, 86], 0.074),
+  luckyStar(s) {
+    for (const [i, note] of [86, 93, 98].entries()) bell(s, hz(note), i * 0.071, 0.068, 0.36);
+  },
+  reel(s) {
+    for (const at of [0, .055, .12, .20, .30, .43, .60]) knock(s, at, 0.042);
+  },
+  'reward-shower': s => tune(s, [86, 81, 78, 86], .045),
+  'reward-ult': s => { brass(s, 69, 0, .12, .09); brass(s, 81, .10, .24, .10); },
+  'reward-fever': s => tune(s, [66, 73, 78, 85], .057),
+  'reward-star': s => effects.luckyStar(s),
+  'reward-xp': s => tune(s, [66, 69, 74], .09, {gain:.086}),
+  'reward-rain': s => { for (const [i, n] of [93, 90, 86, 81].entries()) bell(s, hz(n), i*.085, .062); },
+  feverStart: s => tune(s, [62, 69, 74, 78, 81], .065, {gain:.082}),
+  feverChime: s => bell(s, hz(81), 0, .065, .18),
   auto: s => bell(s, hz(74), 0, 0.043, 0.24),
   pay(s, progress) {
     const f = 520 * 2 ** (1.4 * clamp(progress || 0, 0, 1));
     s.tone(f, 0.077, 0.072, { wave: 'triangle' });
     s.tone(f * 1.49, 0.045, 0.036, { at: 0.033 });
   },
+  boost(s, fraction) {
+    const f=310 * 2 ** clamp(fraction,0,1);
+    s.tone(f,0.21,0.044,{to:f*1.26,attack:0.035,wave:'sine'});
+  },
   build(s) { knock(s); s.tone(270, 0.21, 0.15, { to: 790, at: 0.065, wave: 'triangle' }); },
   upgrade(s, level) {
     const notes = level >= 5 ? [62, 66, 69, 74, 78, 81] : level === 4 ? [62, 66, 69, 74, 78] : [66, 69, 74];
     tune(s, notes, 0.072);
-    if (level >= 4) { knock(s); bell(s, hz(notes.at(-1)), notes.length * 0.072, 0.085, 0.52); }
+    if (level >= 4) knock(s);
+    bell(s, hz(notes.at(-1)), notes.length * 0.072, level >= 4 ? 0.085 : 0.058, 0.52);
   },
   sell: s => tune(s, [86, 81, 74], 0.065, { gain: 0.085 }),
   level: s => salute(s, [66, 69, 74, null, 78], 0.108),
   flip(s) {
-    for (const at of [0, 0.069, 0.14]) s.noise(1600, 0.082, 0.11, { at, to: 3200, attack: 0.016 });
+    for (const at of [0, 0.11, 0.22]) s.noise(1600, 0.082, 0.11, { at, to: 3200, attack: 0.016 });
   },
   pick(s) { knock(s, 0, 0.067); tune(s, [74, 81], 0.095, { at: 0.02 }); },
   ready: s => tune(s, [69, 76, 81], 0.082, { gain: 0.082 }),

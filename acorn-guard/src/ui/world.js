@@ -108,12 +108,22 @@ export function makeWorld(layer, tray, safe, project) {
       if(t.stunned>0 || t.disabled>0) targets.push({obj:t,art:'warn',y:3,near:(t.x-s.hero.x)**2+(t.z-s.hero.z)**2<=196});
     }
     for(const p of s.plots) {
-      if(!p.open || (p.padX-s.hero.x)**2+(p.padZ-s.hero.z)**2>196) continue;
+      const suggested=p.id===recommended;
+      if(!p.open || (!suggested && (p.padX-s.hero.x)**2+(p.padZ-s.hero.z)**2>196)) continue;
       const t=towerMap.get(p.towerId);
       const info=t ? sim.towerInfo(t.id) : null;
       const n=tagAt(near.length);
-      label(n.children[1],t ? (info?.nextCost ? '강화 '+Math.max(0,info.nextCost-info.paid) : t.level===5?'최고 단계':'갈래 선택') : '+ 짓기');
-      visible(n.children[0],p.id===recommended);
+      // Lv5 pads are everywhere late in the game: a short tag, the full hint only right next to it.
+      const close=(p.padX-s.hero.x)**2+(p.padZ-s.hero.z)**2<=16;
+      let tag='+ 짓기';
+      if(info?.boostable) tag=close?'서 있으면 도토리로 가속':'가속';
+      else if(info?.level===5) tag='최고 단계';
+      else if(info?.branchChoice) tag='갈래 선택';
+      else if(info) tag='강화 '+Math.max(0,info.nextCost-info.paid);
+      label(n.children[1],tag);
+      flag(n,'boost-pad',!!info?.boostable);
+      visible(n.children[0],suggested);
+      if(suggested) targets.push({obj:{x:p.padX,z:p.padZ},art:'build',y:.42,suggested:true});
       near.push(p);
     }
     for(let i=near.length;i<tagCount;i++) visible(tags[i],false);
@@ -125,18 +135,19 @@ export function makeWorld(layer, tray, safe, project) {
   function position() {
     // CONTRACT-GAP: projection result allocation belongs to worldToScreen. The UI
     // consumes each result immediately, so the view can safely reuse one object.
+    const x0=left+23,x1=width-right-23,y0=top+68;
+    const y1=Math.max(y0+32,height-bottom-23-(tray.classList.contains('open')?trayHeight:0));
+    const inside=p=>p.onScreen && p.x>=x0 && p.x<=x1 && p.y>=y0+20 && p.y<=y1;
     for(let i=0;i<near.length;i++) {
       const p=near[i], n=tags[i], pos=project(p.padX,.42,p.padZ);
-      visible(n,pos.onScreen);
+      visible(n,n.firstChild.hidden ? pos.onScreen : inside(pos));
       if(pos.onScreen) place(n,pos.x,pos.y);
     }
     let count=0,warnings=0;
     const cx=width/2,cy=height/2;
-    const x0=left+21,x1=width-right-21,y0=top+68;
-    const y1=Math.max(y0+32,height-bottom-23-(tray.classList.contains('open')?trayHeight:0));
     for(let i=0;i<targets.length;i++) {
       const target=targets[i], p=target.obj, pos=project(p.x,target.y,p.z);
-      if(pos.onScreen) {
+      if(target.suggested ? inside(pos) : pos.onScreen) {
         if(target.near) {
           let bubble=alerts[warnings];
           if(!bubble) {
@@ -156,7 +167,10 @@ export function makeWorld(layer, tray, safe, project) {
       const n=pinAt(count++);
       visible(n,true);
       if(n._art!==target.art) {
-        n._art=target.art; n.lastChild.innerHTML=icon(target.art);
+        n._art=target.art;
+        if(target.suggested) n.lastChild.textContent='추천';
+        else n.lastChild.innerHTML=icon(target.art);
+        flag(n,'suggested',target.suggested);
         flag(n,'danger',target.art==='warn'||target.art==='barn');
       }
       let x=Math.max(x0,Math.min(x1,cx+dx*k)), y=Math.max(y0,Math.min(y1,cy+dy*k));

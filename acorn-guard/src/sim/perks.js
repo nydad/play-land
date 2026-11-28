@@ -1,6 +1,6 @@
-import { HERO, COIN, PERK_RULE as R } from '../data/constants.js';
+import { HERO, COIN, STATUS, PERK_RULE as R } from '../data/constants.js';
 import { TOWER_ORDER } from '../data/towers.js';
-import { clamp, random } from './world.js';
+import { newId, addMoney, clamp, random } from './world.js';
 
 export const PERK_STATS = {
   towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','detect','yield','crit'],
@@ -22,7 +22,7 @@ export function xpNext(c, level) {
 function apply(c, e, stacks, instant) {
   if (e.kind === 'multi') { for (const child of e.effects) apply(c, child, stacks, instant); return; }
   if (e.kind === 'instant') {
-    if (instant) c.s.money += Math.round(e.money * (e.perChapter ? c.s.chapter : 1));
+    if (instant) addMoney(c.s, Math.round(e.money * (e.perChapter ? c.s.chapter : 1)));
     return;
   }
   if (instant) return;
@@ -51,15 +51,16 @@ export function refresh(c) {
   c.walkSpeed = stat(c,'heroStat','speed',HERO.speed);
   c.cheer = stat(c,'heroStat','cheer',HERO.cheer);
   c.ultCharge = stat(c,'heroStat','ultCharge',1);
+  c.heroCrit = Math.min(R.maxCrit,stat(c,'all','crit',STATUS.baseCrit));
   c.discount = Math.max(R.minPrice, stat(c,'eco','upgradeCost',1));
   c.goldChance = clamp(stat(c,'eco','goldChance',COIN.goldChance),0,R.maxGold);
   c.doubleShot = Math.min(R.maxDouble, (c.special.doubleShot ?? 0)*R.doubleShot);
   c.revision++;
 }
-function offer(c) {
+function drawCards(c) {
   const cards = [], pool = [], counts = { common: 0, rare: 0, epic: 0 };
   for (const p of c.data.PERKS) {
-    if (p.id===BAG.id) continue;
+    if (p.id===BAG.id || c.s.chapter>p.lastOfferChapter) continue;
     const families = p.tags.filter(tag => TOWER_ORDER.includes(tag));
     if (families.some(f => !c.s.unlocked.includes(f))) continue;
     if ((c.s.perks.owned.find(o => o.id === p.id)?.stacks ?? 0) >= p.max) continue;
@@ -75,7 +76,13 @@ function offer(c) {
     cards.push(pool.splice(i,1)[0].p);
   }
   if (!cards.length) cards.push(c.cards.get(BAG.id));
-  const id = c.nextId++;
+  return cards;
+}
+function offer(c) {
+  const saved = c.savedOffer;
+  const cards = saved ? saved.cards.map(id => c.cards.get(id)) : drawCards(c);
+  const id = saved ? saved.id : newId(c);
+  c.savedOffer = null;
   c.s.perks.offer = { id, cards: cards.map(({id,name,desc,rarity}) => ({id,name,desc,rarity})) };
   c.emit('perkOffer', { offerId: id, cards: c.s.perks.offer.cards });
 }
@@ -85,7 +92,9 @@ export function levels(c) {
     h.xp -= h.xpNext; h.level++; h.xpNext = xpNext(c,h.level); p.pending++;
     c.emit('levelUp', { level: h.level });
   }
-  if (p.pending) {
+  // A carried clear-card offer follows the next chapter's opening and pauses its build timer.
+  const openingBuild = c.s.phase === 'chapterIntro' && c.s.wave.latestIndex === -1;
+  if (p.pending && !p.offer && !openingBuild) {
     c.s.suspended = { phase: c.s.phase, phaseT: c.s.phaseT };
     c.phase('perk'); offer(c);
   }

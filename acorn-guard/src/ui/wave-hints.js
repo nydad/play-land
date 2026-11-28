@@ -1,0 +1,48 @@
+import {label, visible} from './dom.js';
+
+export function makeWaveHints(button, preview, hint) {
+  let wave, current='', rotateAt=0, expandedUntil=0;
+  let lastText, lastHeading, lastExpanded;
+
+  function draw() {
+    const expanded=expandedUntil>0;
+    const heading=preview.hidden?'':preview.title;
+    if(current===lastText && heading===lastHeading && expanded===lastExpanded) return;
+    lastText=current;lastHeading=heading;lastExpanded=expanded;
+    const chars=Array.from(current);
+    label(hint,!expanded && chars.length>22 ? chars.slice(0,21).join('')+'…' : current);
+    visible(hint,!!current);
+    visible(button,!!current || !preview.hidden);
+    button.disabled=!current;
+    button.setAttribute('aria-expanded',String(expanded));
+    button.setAttribute('aria-label',[heading,current,current && (expanded?'접기':'펼쳐 보기')].filter(Boolean).join(' · '));
+  }
+  button.onclick=()=>{
+    const now=performance.now();
+    expandedUntil=expandedUntil ? 0 : now+4000;
+    rotateAt=(expandedUntil || now)+3000;
+    draw();
+  };
+  return {
+    reset() {
+      wave=undefined;current='';expandedUntil=rotateAt=0;
+      draw();
+    },
+    update(nextWave, candidates) {
+      const now=performance.now(), lines=[...new Set(candidates.filter(Boolean))];
+      if(nextWave!==wave) {
+        wave=nextWave;
+        if(!expandedUntil) current='';
+      }
+      if(now>=expandedUntil) {
+        expandedUntil=0;
+        const index=lines.indexOf(current);
+        if(index<0 || now>=rotateAt) {
+          current=lines[index+1] || lines[0] || '';
+          rotateAt=now+3000;
+        }
+      }
+      draw();
+    },
+  };
+}

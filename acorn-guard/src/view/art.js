@@ -1,8 +1,20 @@
 import * as THREE from 'three';
 import * as art from '../art/index.js';
 import { drawPart, removePart, syncPart } from './rig-parts.js';
+import { sways, windMaterial } from './wind.js';
 
 const noop = () => {};
+const towerBounds = new THREE.Box3();
+export function towerStarHeight(record) {
+  const root = record.rig.root;
+  // Each rebuilt rig gets a fresh record. Measure once so branch roofs,
+  // flags and build-pop scaling all keep their stars clear.
+  if (record.starHeight == null) {
+    towerBounds.setFromObject(root);
+    record.starHeight = (towerBounds.max.y - root.position.y) / root.scale.y;
+  }
+  return root.position.y + record.starHeight * root.scale.y + 0.58;
+}
 export class Assets {
   constructor() {
     this.warned = new Set();
@@ -60,6 +72,7 @@ export class RigBatches {
   }
   attach(rig, key, shadow = true) {
     const decor = !!this.scenery && (key === 'barn' || key.startsWith('prop/'));
+    const wind = decor && sways(key);
     const nodes = [],
       skins = [];
     let index = 0;
@@ -76,7 +89,7 @@ export class RigBatches {
         .sort()
         .map((k) => k + geo.attributes[k].itemSize + geo.attributes[k].normalized)
         .join('/');
-      const groupKey = m.uuid + '/' + decor + '/' + cast + '/' + !!geo.index + '/' + layout;
+      const groupKey = m.uuid + '/' + decor + '/' + wind + '/' + cast + '/' + !!geo.index + '/' + layout;
       let group = this.groups.get(groupKey);
       if (!group) {
         const vertices = Math.max(4096, geo.attributes.position.count);
@@ -102,7 +115,9 @@ export class RigBatches {
             );
         };
         if (decor) this.scenery.patch(material);
+        if (wind) windMaterial(material,this.scenery.wind);
         const mesh = new THREE.BatchedMesh(64, vertices, indices, material);
+        if (wind) mesh.customDepthMaterial = this.scenery.windDepth;
         mesh.castShadow = cast;
         mesh.receiveShadow = true;
         mesh.frustumCulled = false;

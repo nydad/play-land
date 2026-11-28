@@ -1,0 +1,87 @@
+import { FEVER } from '../data/constants.js';
+import { FEEL } from '../view/feel.js';
+import { art, bar, flag, label, visible } from './dom.js';
+
+export const modifiers = {
+  gold: ['황금 웨이브', 'gold', '도토리가 두 배예요'],
+  swarm: ['떼거리 웨이브', 'ant', '작은 친구들이 떼로 와요'],
+  rush: ['급행 웨이브', 'rush', '친구들이 더 빨리 와요'],
+};
+const rewards = {
+  shower: ['도토리 폭죽', 'coin'], ult: ['폭격 충전', 'ult'], fever: ['피버!', 'fever'],
+  star: ['행운 별!', 'star'], xp: ['경험치 선물', 'hero'], rain: ['도토리 비', 'rain'],
+};
+
+export function makeLuckHud(root, reduced, onReveal, onReelEnd) {
+  const gauge = root.querySelector('.ag-fever'), fill = gauge.querySelector('i');
+  const gaugeText = gauge.querySelector('b');
+  const edge = root.querySelector('.ag-gold-edge'), reel = root.querySelector('.ag-reel');
+  const strip = reel.querySelector('.ag-reel-strip'), caption = reel.querySelector('b');
+  let ring = -1, duration = FEVER.duration, trackKey = '', timer, spin, flash;
+
+  function sync(fever) {
+    const active = fever.t > 0;
+    flag(edge, 'active', active);
+    flag(gauge, 'active', active);
+    flag(gauge, 'near', !active && fever.gauge >= 0.8);
+    bar(fill, fever.gauge);
+    const remaining = active ? Math.min(100, Math.ceil(100 * fever.t / duration)) : 0;
+    const percent = active ? remaining : Math.round(fever.gauge * 100);
+    if (gauge._percent !== percent || gauge._active !== active) {
+      gauge._percent = percent; gauge._active = active;
+      gauge.setAttribute('aria-valuenow', percent);
+      gauge.setAttribute('aria-valuetext', active ? '피버 ' + Math.ceil(fever.t) + '초 남았어요' : percent + '%');
+      label(gaugeText, active ? Math.ceil(fever.t) + '초' : '피버');
+    }
+    if (remaining !== ring) {
+      ring = remaining;
+      gauge.style.setProperty('--remaining', remaining + '%');
+    }
+  }
+  function cancelReel() {
+    clearTimeout(timer);
+    spin?.cancel();
+    spin = null;
+    visible(reel, false);
+    flag(reel, 'landed', false);
+  }
+  function roll({reel: order, result}) {
+    const stop = order.indexOf(result);
+    if (stop < 0 || !rewards[result]) return false;
+    cancelReel();
+    const key = order.join(',');
+    if (trackKey !== key) {
+      trackKey = key;
+      strip.replaceChildren();
+      for (let lap = 0; lap < 5; lap++)
+        for (const id of order) strip.append(art(rewards[id][1]));
+    }
+    const start = order.length, end = 3 * order.length + stop;
+    const offset = i => 'translateX(' + (1 - i) + 'em)';
+    visible(reel, true);
+    label(caption, '바구니를 열어요');
+    strip.style.transform = offset(end);
+    if (!reduced.matches) spin = strip.animate([{transform:offset(start)}, {transform:offset(end)}],
+      {duration:FEEL.reelTime * 1000, easing:'cubic-bezier(.18,.64,.19,1)'});
+    timer = setTimeout(() => {
+      flag(reel, 'landed', true);
+      label(caption, rewards[result][0]);
+      onReveal?.(result);
+      timer = setTimeout(() => { cancelReel(); onReelEnd(); }, 1050);
+    }, FEEL.reelTime * 1000);
+    return true;
+  }
+  return {
+    sync, roll, cancelReel,
+    startFever(dur) { duration = dur || FEVER.duration; },
+    jackpot() {
+      if (root.classList.contains('ag-no-flash')) return;
+      flash?.cancel();
+      flash = edge.animate([{opacity:reduced.matches ? 0.28 : 0.87}, {}], {duration:450});
+    },
+    reset() {
+      cancelReel(); flash?.cancel(); duration = FEVER.duration;
+      flag(edge, 'active', false);
+    },
+  };
+}

@@ -1,31 +1,31 @@
 function animal(name, hp, speed, bite, coin, xp, armor, size, traits, desc, counter, ability = {}) {
   return { name, hp, speed, bite, coin, xp, armor, size, traits, desc, counter, ability };
 }
-function boss(name, hp, speed, coin, xp, armor, size, traits, desc, counter, ability) {
-  return { ...animal(name, hp, speed, 0, coin, xp, armor, size, ['boss', ...traits], desc, counter, ability), boss: true };
+function boss(name, hp, speed, bite, coin, xp, armor, size, traits, desc, counter, ability) {
+  return { ...animal(name, hp, speed, bite, coin, xp, armor, size, ['boss', ...traits], desc, counter, ability), boss: true };
 }
 export const ENEMIES = {
-  mouse: animal('들쥐', 32, 1.7, 2, 4, 3, 0, 0.55, [], '작은 발로 곳간을 향해 달려요', '새총으로 한 마리씩 막아요'),
-  weasel: animal('족제비', 22, 3, 2, 4, 3, 0, 0.54, ['fast'], '몸을 낮추고 빠르게 달려요', '길모퉁이에 새총을 세워요'),
-  ant: animal('개미', 9, 2.2, 1, 1, 1, 0, 0.28, ['swarm'], '친구들과 줄지어 와요', '밤송이 대포로 무리를 맞혀요'),
-  snail: animal('달팽이', 110, 0.9, 4, 10, 6, 5, 0.65, ['armored'], '껍데기가 깨지면 빨라져요', '밤송이 대포로 껍데기를 깨요', { threshold: 0.5, crackedSpeed: 1.3 }),
-  raccoon: animal('너구리', 70, 2, 3, 7, 5, 0, 0.65, ['thief'], '바닥의 도토리를 자루에 담아요', '먼저 줍거나 자루를 되찾아요'),
-  mole: animal('두더지', 60, 1.6, 3, 8, 5, 0, 0.52, ['hidden'], '땅속으로 숨어서 와요', '반딧불 등이나 대장이 찾아내요'),
-  crow: animal('까마귀', 40, 2.3, 3, 6, 4, 0, 0.55, ['flying'], '날개를 펴고 하늘길로 와요', '새총과 벌집이 하늘을 지켜요'),
-  caterpillar: animal('애벌레', 70, 1.2, 3, 5, 4, 0, 0.6, ['transform'], '쓰러지면 나비 둘이 날아올라요', '하늘을 겨눌 새총도 준비해요', { children: 2 }),
-  butterfly: animal('나비', 18, 2.6, 1, 2, 1, 0, 0.4, ['flying'], '애벌레가 걷던 길 위를 날아요', '새총과 벌이 따라가요'),
-  beetle: animal('장수풍뎅이', 260, 0.9, 6, 18, 10, 12, 0.77, ['armored'], '등에 두꺼운 갑옷을 입었어요', '독과 번개가 갑옷을 뚫어요'),
-  hedgehog: animal('고슴도치', 90, 1.5, 3, 9, 6, 0, 0.6, ['rolling'], '동그랗게 말아 빠르게 굴러요', '구를 때도 독과 번개가 잘 들어요', { interval: 4.5, duration: 1.6, speedMul: 1.8 }),
-  ladybug: animal('무당벌레', 55, 1.5, 2, 8, 5, 0, 0.47, ['healer'], '곁에 있는 친구들의 체력을 채워요', '무당벌레부터 돌려보내요', { radius: 3, heal: 0.04, bossHeal: 0.005 }),
-  toad: animal('황금 두꺼비', 120, 3.4, 0, 120, 10, 0, 0.64, ['event'], '도토리를 가득 안고 뛰어요', '달아나기 전에 따라잡아요'),
-  boar: boss('멧돼지 대장', 2400, 1.1, 250, 40, 3, 1.25, [], '포효로 초소를 놀라게 하고 돌진해요', '초소 곁에 가서 깨워요',
-    { interval: 9, duration: 2.5, speedMul: 2.2, roarRadius: 4.5, stun: 4 }),
-  moleking: boss('두더지 왕', 7000, 1, 500, 70, 0, 1.25, ['hidden'], '땅 위로 나올 때 초소를 들쑤셔요', '반딧불 등으로 찾고 들썩이는 초소 곁에 서요',
+  mouse: animal('들쥐', 32, 1.7, 0.25, 5, 5, 0, 0.55, [], '작은 발로 곳간을 향해 달려요', '새총으로 한 마리씩 막아요'),
+  weasel: animal('족제비', 22, 3, 0.25, 4, 1, 0, 0.54, ['fast'], '몸을 낮추고 빠르게 달려요', '길모퉁이에 새총을 세워요'),
+  ant: animal('개미', 9, 2.2, 0.125, 1, 1, 0, 0.28, ['swarm'], '친구들과 줄지어 와요', '밤송이 대포로 무리를 맞혀요'),
+  snail: animal('달팽이', 110, 0.9, 0.5, 10, 3, 5, 0.65, ['armored'], '껍데기가 깨지면 빨라져요', '밤송이 대포로 껍데기를 깨요', { threshold: 0.5, crackedSpeed: 1.3 }),
+  raccoon: animal('너구리', 70, 2, 0.25, 7, 3, 0, 0.65, ['thief'], '바닥의 도토리를 자루에 담아요', '먼저 줍거나 자루를 되찾아요'),
+  mole: animal('두더지', 60, 1.6, 0.625, 8, 4, 0, 0.52, ['hidden'], '땅속으로 숨어서 와요', '반딧불 등이나 대장이 찾아내요'),
+  crow: animal('까마귀', 40, 2.3, 2, 6, 17, 0, 0.55, ['flying'], '날개를 펴고 하늘길로 와요', '새총과 벌집이 하늘을 지켜요'),
+  caterpillar: animal('애벌레', 70, 1.2, 3, 5, 16, 0, 0.6, ['transform'], '쓰러지면 나비 둘이 날아올라요', '하늘을 겨눌 새총도 준비해요', { children: 2 }),
+  butterfly: animal('나비', 18, 2.6, 0.5, 2, 1, 0, 0.4, ['flying'], '애벌레가 걷던 길 위를 날아요', '새총과 벌이 따라가요'),
+  beetle: animal('장수풍뎅이', 260, 0.9, 6, 18, 30, 12, 0.77, ['armored'], '등에 두꺼운 갑옷을 입었어요', '독과 번개가 갑옷을 뚫어요'),
+  hedgehog: animal('고슴도치', 90, 1.5, 3, 9, 20, 0, 0.6, ['rolling'], '동그랗게 말아 빠르게 굴러요', '구를 때도 독과 번개가 잘 들어요', { interval: 4.5, duration: 1.6, speedMul: 1.8 }),
+  ladybug: animal('무당벌레', 55, 1.5, 2, 8, 22, 0, 0.47, ['healer'], '곁에 있는 친구들의 체력을 채워요', '무당벌레부터 돌려보내요', { radius: 3, heal: 0.04, bossHeal: 0.005 }),
+  toad: animal('황금 두꺼비', 120, 3.7, 0, 120, 10, 0, 0.64, ['event'], '도토리를 가득 안고 뛰어요', '달아나기 전에 따라잡아요'),
+  boar: boss('멧돼지 대장', 2400, 1.1, 16, 250, 40, 3, 1.25, [], '포효로 초소를 놀라게 하고 돌진해요', '초소 곁에 가서 깨워요',
+    { interval: 9, duration: 2.5, speedMul: 2.2, roarRadius: 9, stun: 4 }),
+  moleking: boss('두더지 왕', 7000, 1.13, 16, 500, 70, 0, 1.25, ['hidden'], '땅 위로 나올 때 초소를 들쑤셔요', '반딧불 등으로 찾고 들썩이는 초소 곁에 서요',
     { burrow: 6, surface: 4, radius: 6, disable: 6, summon: 'mole', count: 3 }),
-  crowking: boss('까마귀 왕', 12000, 0.9, 800, 100, 0, 1.35, ['flying', 'thief'], '내려와 도토리를 훔치고 까마귀를 불러요', '새총과 벌집을 세우고 도토리를 먼저 주워요',
-    { swoopEvery: 8, radius: 8, summonEvery: 12, summon: 'crow', count: 4 }),
-  kingbeetle: boss('대왕 풍뎅이', 45000, 0.6, 1200, 140, 20, 1.4, ['armored'], '껍데기 세 겹이 깨지고 날개를 펴요', '갑옷을 뚫고 하늘도 겨누는 초소를 세워요',
+  crowking: boss('까마귀 왕', 12000, 1.12, 25, 800, 100, 0, 1.35, ['flying', 'thief'], '내려와 도토리를 훔치고 까마귀를 불러요', '새총과 벌집을 세우고 도토리를 먼저 주워요',
+    { swoopEvery: 8, radius: 14, summonEvery: 12, summon: 'crow', count: 4 }),
+  kingbeetle: boss('대왕 풍뎅이', 45000, 1.18, 28, 1200, 140, 20, 1.4, ['armored'], '껍데기 세 겹이 깨지고 날개를 펴요', '갑옷을 뚫고 하늘도 겨누는 초소를 세워요',
     { thresholds: [0.75, 0.5, 0.25], armor: [12, 6, 0], takeoffAt: 0.5, summon: 'beetle', count: 2 }),
-  bear: boss('대왕 곰', 150000, 0.8, 2000, 0, 8, 1.7, ['armored'], '발을 쿵 구르고 큰 소리로 울어요', '곁의 초소를 깨우고 햇살을 오래 비춰요',
+  bear: boss('대왕 곰', 150000, 0.73, 0, 2000, 0, 8, 1.7, ['armored'], '발을 쿵 구르고 큰 소리로 울어요', '곁의 초소를 깨우고 햇살을 오래 비춰요',
     { roarEvery: 10, roarRadius: 6, stun: 4, slamEvery: 14, slamCount: 2, disable: 8, enrageAt: 0.3, speedMul: 1.4, summonEvery: 8, summon: 'ant', count: 20 }),
 };

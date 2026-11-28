@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { canPlaceSpawnBush } from '../data/map.js';
 import { FEEL } from './feel.js';
 import { Layers, place } from './instances.js';
 import { sampleRoute } from './camera.js';
@@ -184,7 +185,10 @@ function makeGround(map, routes, store) {
   mask.needsUpdate = true;
   const tile = store.own(grass());
   tile.anisotropy = 4;
-  tile.repeat.set(w / 25, h / 25);
+  // Let overviews see continuous meadow behind the outer treeline. Keep the lane
+  // mask at its original texel density on the playable part of the ground.
+  const horizon = Math.max(w, h);
+  tile.repeat.set((w + 2 * horizon) / 25, (h + 2 * horizon) / 25);
   const mat = store.own(new THREE.MeshStandardMaterial({ map: tile, roughness: 1 }));
   const uniforms = {
     laneMask: { value: mask },
@@ -192,6 +196,7 @@ function makeGround(map, routes, store) {
     opened: { value: reveal },
     chapter: { value: 1 },
     snow: { value: 0 },
+    breeze: { value: 0 },
   };
   const rectCode = map.regions
     .map(
@@ -217,7 +222,7 @@ function makeGround(map, routes, store) {
     shader.fragmentShader =
       'varying vec2 vLand; uniform sampler2D laneMask,trailDetail; uniform float opened[' +
       reveal.length +
-      ']; uniform float chapter,snow;\n' +
+      ']; uniform float chapter,snow,breeze;\n' +
       shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
@@ -235,10 +240,16 @@ function makeGround(map, routes, store) {
       vec3 sand=dirt*mix(rim,worn,.7*smoothstep(.02,.25,lane.a)+.3*smoothstep(.14,.85,lane.a))*(.88+.24*grain);
       float openLand=0.; ${rectCode}
       turf=mix(turf*vec3(.63,.79,.74),turf,openLand);
+      // The meadow darkens in small travelling patches as grass bends away
+      // from the sun. The baked path, stones and dirt keep their own shading.
+      float sweep=sin(.81*p.x+.49*p.y-1.55*breeze+.8*sin(.74*p.y))+
+                  .55*sin(1.31*p.y-.54*p.x+.83*breeze);
+      turf*=1.-.14*smoothstep(.67,1.31,sweep);
       diffuseColor.rgb=mix(mix(turf,sand,road),vec3(.92,.89,.85),snow*(.45+.45*grain)*(1.-road*.65));`,
     );
   };
-  const geo = store.own(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2).translate(x0 + w / 2, 0, z0 + h / 2));
+  const geo = store.own(new THREE.PlaneGeometry(w + 2 * horizon, h + 2 * horizon)
+    .rotateX(-Math.PI / 2).translate(x0 + w / 2, 0, z0 + h / 2));
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return { mesh, reveal, uniforms };
@@ -273,13 +284,15 @@ function forestHorizon(scene, b, store, scenery) {
   const meshes = [], color = new THREE.Color();
   const foliage = [0xe99636, 0xd45832, 0xd6a337, 0xbd4837, 0xffb749, 0xd57430];
   for (let side = 0; side < 4; side++) {
-    const ridges = new THREE.InstancedMesh(rounded, mat, 28);
-    const trunks = new THREE.InstancedMesh(trunk, mat, 140);
-    const crowns = new THREE.InstancedMesh(rounded, mat, 420);
-    const pines = new THREE.InstancedMesh(needle, mat, 280);
+    const start = side < 2 ? b.minX : b.minZ, end = side < 2 ? b.maxX : b.maxZ;
+    const rows = Math.ceil((end - start + 20) / 3.4);
+    const ridges = new THREE.InstancedMesh(rounded, mat, rows);
+    const trunks = new THREE.InstancedMesh(trunk, mat, rows * 5);
+    const crowns = new THREE.InstancedMesh(rounded, mat, rows * 15);
+    const pines = new THREE.InstancedMesh(needle, mat, rows * 10);
     let crownCount = 0, pineCount = 0;
-    for (let i = 0; i < 28; i++) {
-      const along = (i + 0.5) / 28,
+    for (let i = 0; i < rows; i++) {
+      const along = (i + 0.5) / rows,
         margin = 7 + random() * 9;
       const x =
         side < 2 ? b.minX - 10 + (b.maxX - b.minX + 20) * along : side === 2 ? b.minX - margin : b.maxX + margin;
@@ -289,9 +302,15 @@ function forestHorizon(scene, b, store, scenery) {
       ridges.setMatrixAt(i, place(x, -1.3, z, 5 + random() * 3, h, 5 + random() * 3, random() * 3));
       ridges.setColorAt(i, color.setHex(0x8fa956).offsetHSL(random() * 0.025, 0, random() * 0.04));
       for (let j = 0; j < 5; j++) {
-        const tx = x + (random() - 0.5) * 9, tz = z + (random() - 0.5) * 9;
+        let tx = x + (random() - 0.5) * 9, tz = z + (random() - 0.5) * 9;
+        if (j < 2) {
+          const line = start - 2 + (end - start + 4) * (i + (j + 0.5) / 2) / rows;
+          const inset = 2.3 + random() * 0.7;
+          tx = side < 2 ? line : side === 2 ? b.minX - inset : b.maxX + inset;
+          tz = side >= 2 ? line : side === 0 ? b.minZ - inset : b.maxZ + inset;
+        }
         const size = 0.82 + random() * 0.82, idx = i * 5 + j;
-        const base = h * 0.45 - 0.86;
+        const base = -0.16;
         trunks.setMatrixAt(idx, place(tx, base + size, tz, size, 2.1 * size, size));
         trunks.setColorAt(idx, color.setHex(0x805334));
         if (random() < 0.22) {
@@ -329,6 +348,8 @@ export class Terrain {
     this.fx = fx;
     this.layers = new Layers(scene);
     this.props = [];
+    this.spawnBrush = [];
+    this.nextBrush = 0;
     this.templates = new Map();
     this.waters = [];
     this.opening = new Set();
@@ -354,18 +375,19 @@ export class Terrain {
     }
     let i = 0;
     for (const d of map.decor) this.prop(d, d.variant ?? (batches.portable ? 0 : i++ % 3));
+    this.lanterns = this.props.filter(p => p.d.kind === 'lantern');
     for (const d of map.barricades)
       this.prop({ kind: 'barricade', until: d.chapter, x: d.x, z: d.z, yaw: d.yaw, sx: d.len / 6 });
     for (const d of map.burrows) this.prop({ ...d, kind: 'burrow', chapter: routes.get(d.pathId)?.chapter ?? 1 });
     for (const b of map.bridges) {
       const [x, z, X, Z] = b.rect,
-        foot = b.kind === 'footbridge' || Z - z <= 2.1;
+        foot = b.kind === 'footbridge';
       this.prop({
         kind: foot ? 'footbridge' : 'bridge',
         chapter: b.chapter,
         x: (x + X) / 2,
         z: (z + Z) / 2,
-        sx: (X - x + 0.5) / 5,
+        sx: (X - x) / 5,
         sz: (Z - z) / (foot ? 0.94 : 3),
       });
     }
@@ -426,6 +448,10 @@ export class Terrain {
     this.props.push({ d, record, scale: root.scale.clone(), gone: 0 });
   }
   reset(s) {
+    for (const rec of this.spawnBrush) {
+      rec.rig.root.visible = false;
+      this.batches.sync(rec);
+    }
     this.opening.clear();
     this.chapter = s.mode === 'endless' ? 5 : s.chapter;
     for (const route of this.routes.values())
@@ -438,6 +464,47 @@ export class Terrain {
       this.batches.sync(p.record);
     }
     this.layers.clear();
+  }
+  bushSpawn(e, yaw) {
+    let x, z;
+    let rec;
+    let closest = 3.25;
+    for (const {d,record} of this.props) {
+      if (d.kind !== 'bush' || !record.rig.root.visible) continue;
+      const distance = Math.hypot(e.x-d.x,e.z-d.z);
+      if (distance < closest) { closest=distance; rec=record; }
+    }
+    if (!rec) for (const candidate of this.spawnBrush) {
+      const p = candidate.rig.root.position, distance = Math.hypot(e.x-p.x,e.z-p.z);
+      if (candidate.rig.root.visible && distance < closest) { closest=distance; rec=candidate; }
+    }
+    if (!rec) {
+      // Practice waves may emerge at other bends. Seat the bush on a free verge.
+      for (let i=0; i<8; i++) {
+        const angle=yaw+i*Math.PI/4;
+        x=e.x+2.55*Math.cos(angle); z=e.z-2.55*Math.sin(angle);
+        if (canPlaceSpawnBush(x,z,this.chapter)) break;
+        x=undefined;
+      }
+      if (x===undefined) {
+        this.fx.burst('leaf',e.x,.32,e.z,6,0x94be46,2);
+        return;
+      }
+      if (this.spawnBrush.length<8) {
+        const template=this.assets.rig('makeProp','bush',0);
+        rec=this.batches.attach(template,'prop/bush/0',false);
+        this.spawnBrush.push(rec);
+      } else rec=this.spawnBrush[this.nextBrush++ % this.spawnBrush.length];
+      const root=rec.rig.root;
+      root.visible=true;
+      root.position.set(x,this.height(x,z),z);
+      root.scale.setScalar(1.2);
+      root.rotation.y=yaw;
+      this.batches.sync(rec);
+    }
+    const p=rec.rig.root.position;
+    this.fx.burst('leaf',p.x,p.y+.40,p.z,6,0x94be46,2);
+    this.fx.burst('leaf',e.x,.32,e.z,3,0xfab649,1.65);
   }
   start(s, ids, chapter) {
     this.reset(s);
@@ -471,7 +538,7 @@ export class Terrain {
     for (const b of this.map.bridges) {
       const [l, n, r, s] = b.rect;
       if (b.chapter <= this.chapter && x >= l - 0.18 && x <= r + 0.18 && z >= n && z <= s)
-        return (s - n <= 2.1 ? 0.65 : 0.46) * Math.min(1, Math.max(0, Math.min(x - l + 0.2, r - x + 0.2) * 2.5));
+        return (b.kind === 'footbridge' ? 0.65 : 0.46) * Math.min(1, Math.max(0, Math.min(x - l + 0.2, r - x + 0.2) * 2.5));
     }
     return 0;
   }
@@ -479,6 +546,7 @@ export class Terrain {
     const ch = s.mode === 'endless' ? 5 : s.chapter;
     if (this.chapter !== ch) this.reset(s);
     const u = this.ground.uniforms;
+    u.breeze.value = t*this.fx.feel.motion;
     u.chapter.value = ch;
     u.snow.value =
       ch === 5
@@ -536,11 +604,20 @@ export class Terrain {
     this.layers.flush();
   }
   festival(t) {
-    for (const p of this.props)
-      if (p.d.kind === 'lantern' && p.record.rig.root.visible)
-        this.fx.glow(p.d.x, 1.7 * p.scale.y, p.d.z, 0.36 + 0.05 * Math.sin(t * 3 + p.d.x), 0xffc053);
+    const { barn } = this.map;
+    for (let i = 0; i < 4; i++) {
+      const yaw = i * Math.PI / 2 - 0.42;
+      this.fx.glow(barn.x + 2.92 * Math.sin(yaw), 1.96, barn.z + 2.92 * Math.cos(yaw),
+        0.52 + 0.07 * Math.sin(t * 2 + i), 0xffc053);
+    }
+    for (const { d, scale, record } of this.lanterns) {
+      if (!record.rig.root.visible) continue;
+      this.fx.glow(d.x + 0.44 * scale.x * Math.cos(d.yaw), 1.51 * scale.y,
+        d.z - 0.44 * scale.x * Math.sin(d.yaw), 0.42 + 0.05 * Math.sin(t * 3 + d.x), 0xffc053);
+    }
   }
   dispose() {
+    for (const rec of this.spawnBrush) this.batches.remove(rec);
     for (const p of this.props) this.batches.remove(p.record);
     this.ground.mesh.removeFromParent();
     for (const w of this.waters) w.group.removeFromParent();

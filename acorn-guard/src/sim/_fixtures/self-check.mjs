@@ -49,7 +49,7 @@ assert.equal(a.events===b.events,true,'same seed, identical event transcript');
 assert.equal(a.state===singles.state,true,'fixed-step batch state');
 assert.equal(a.events===singles.events,true,'fixed-step batch events');
 
-// Find the first cone's actual impact tick, then schedule 50 two-acorn leaks on it.
+// Find the first cone's actual impact tick, then schedule enough mouse leaks on it to empty the barn.
 const probe=createSim({data:terminalForest(2),seed});
 let impactTick=0;
 for (let i=1;i<=120;i++) {
@@ -61,8 +61,8 @@ const data=terminalForest((impactTick-1)*dt);
 const sim=createSim({data,seed});
 const envelope=JSON.parse(JSON.stringify(sim.save()));
 assert.deepEqual(envelope,sim.save());
-assert(sim.cmd({type:'skipIntro'}).ok);
 function toLoss(sim) {
+  assert(sim.cmd({type:'skipIntro'}).ok);
   let last;
   sim.drainEvents();
   for (let i=0;i<600;i++) {
@@ -94,7 +94,7 @@ const overlap=structuredClone(forest);
 overlap.MAP.heroStart=[...overlap.MAP.plots[0].pad];
 overlap.MAP.paths.push({id:'L',chapter:1,air:false,points:[[0,-3.61],[0,-3.6]]});
 overlap.CHAPTERS[0].newPaths.push('L');
-overlap.WAVES=[[{groups:[group('snail',2,5,0,'W')]},{groups:[group('boar',1,1,0,'L')]}]];
+overlap.WAVES=[[{groups:[group('snail',2,5,0,'W')]},{groups:[group('bear',1,1,0,'L')]}]];
 const farm=createSim({data:overlap,seed,practice:true});
 farm.cmd({type:'skipIntro'}); farm.step(0.25);
 assert(farm.cmd({type:'build',plotId:'P1',family:'tree'}).ok);

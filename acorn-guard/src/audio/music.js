@@ -1,7 +1,9 @@
 import { hz } from './synth.js';
 
-const BEAT = 60 / 110;
-const STEP = BEAT / 4;
+const chapters = [
+  { transpose: 0, bpm: 106 }, { transpose: 2, bpm: 110 }, { transpose: -3, bpm: 112 },
+  { transpose: 5, bpm: 115 }, { transpose: 7, bpm: 118 },
+];
 // Bass, two pad notes and five melody tones. Keep the upper voices close as the
 // harmony moves. The boss answer starts and resolves on B minor (D's relative minor).
 const MAJOR = [
@@ -35,11 +37,14 @@ export function createScore(synth) {
   const { ctx } = synth;
   const outputs = LAYERS.calm.map(gain => synth.bus(synth.duck, gain));
   let mode = 'calm';
+  let chapter = chapters[0], fever = false, beatLength = 60 / chapter.bpm;
   let next = 0;
   let step = 0;
   let timer = null;
 
-  function setMode(value) {
+  function setMode(value, active = false, chapterNumber = 1) {
+    chapter = chapters[chapterNumber-1] ?? chapters[0];
+    fever = active;
     if (value === mode) return;
     mode = value;
     outputs.forEach((out, i) => out.gain.setTargetAtTime(LAYERS[mode][i], ctx.currentTime, 0.18));
@@ -58,22 +63,23 @@ export function createScore(synth) {
     if (beat === 0) {
       const pad = voice(layer, t, 2);
       for (const m of [third, fifth]) {
-        pad.tone(hz(m), BEAT * 3.8, 0.053, { attack: 0.18, hold: 0.60 });
+        pad.tone(hz(m + chapter.transpose), beatLength * 3.8, 0.053, { attack: 0.18, hold: 0.60 });
       }
     }
     if (beat === 0 || beat === 8) {
       const bass = root + (beat === 8 && bar % 4 !== 3 ? 7 : 0);
-      voice(layer, t, 5).tone(hz(bass), BEAT * 1.65, 0.14, { wave: 'triangle', lp: 570, attack: 0.016 });
+      voice(layer, t, 5).tone(hz(bass + chapter.transpose), beatLength * 1.65, 0.14, { wave: 'triangle', lp: 570, attack: 0.016 });
     }
     if (beat % 2 === 0) {
       let degree = phrase[beat / 2];
       // A little pickup on alternate cadences. Odd eighths lay back slightly.
       if (degree < 0 && beat === 14 && bar % 4 === 3 && Math.random() < 0.52) degree = 1;
       if (degree >= 0) {
-        const f = hz(tones[degree]);
+        const f = hz(tones[degree] + chapter.transpose);
         const mallet = voice(layer, t + (beat % 4 ? 0.012 : 0), 6);
-        mallet.tone(f, 0.37, 0.115 + Math.random() * 0.016, { wave: 'triangle', lp: 1550 });
+        mallet.tone(f, 0.37, 0.115 + Math.random() * 0.016, { wave: 'triangle', lp: fever ? 2600 : 1550 });
         mallet.tone(f * 3.98, 0.060, 0.028, { priority: -5 });
+        if (fever) mallet.tone(f * 2, 0.24, 0.047, { at: 0.012, priority: -1 });
       }
     }
     if (mode !== 'calm') {
@@ -90,12 +96,12 @@ export function createScore(synth) {
     if (boss) {
       const accent = voice(3, t, 3);
       if (beat % 2 === 0 || (beat >= 13 && bar % 2)) accent.noise(4200, 0.040, 0.058);
-      if (beat === 2 || beat === 10) accent.tone(hz(root + 12), 0.19, 0.10,
+      if (beat === 2 || beat === 10) accent.tone(hz(root + 12 + chapter.transpose), 0.19, 0.10,
         { wave: 'sawtooth', lp: 620, attack: 0.019, hold: 0.32 });
     } else if (mode === 'finale') {
       const festival = voice(4, t, 4);
       if (beat === 6 || (beat === 14 && bar % 2 === 0)) {
-        const f = hz(tones[beat === 6 ? 0 : 2] + 12);
+        const f = hz(tones[beat === 6 ? 0 : 2] + 12 + chapter.transpose);
         festival.tone(f, 0.43, 0.068);
         festival.tone(f * 2.74, 0.09, 0.014);
       }
@@ -108,13 +114,14 @@ export function createScore(synth) {
     if (ctx.state !== 'running') return;
     const now = ctx.currentTime;
     if (next < now) {
-      const missed = Math.ceil((now - next) / STEP);
-      next += missed * STEP;
+      const missed = Math.ceil((now - next) / (beatLength / 4));
+      next += missed * beatLength / 4;
       step += missed;
     }
     while (next < now + 0.12) {
+      beatLength += (60 / chapter.bpm - beatLength) * 0.32;
       schedule(step++, next);
-      next += STEP;
+      next += beatLength / 4;
     }
   }
   function run(on) {

@@ -1,11 +1,11 @@
+import {TOWERS} from '../data/towers.js';
+import {MAX_COUNTER, validEndlessWave, validRecordSeconds} from '../sim/checkpoint.js';
+
 const SETTINGS = 'acorn-guard-settings-v1';
 const RECORDS = 'acorn-guard-records-v1';
 const NICK = 'acorn-guard-nick-v1';
-export const difficulties = { easy:'쉬움', normal:'보통', hard:'어려움' };
-const validDifficulty = d => typeof d === 'string' && Object.hasOwn(difficulties, d);
-const timeLimit = 315360000;
+const legacyDifficulties = ['easy', 'normal', 'hard'];
 const integer = (n, max) => Number.isSafeInteger(n) && n >= 0 && n <= max;
-const validTime = n => Number.isFinite(n) && n >= 0 && n <= timeLimit;
 const cleanNick = n => typeof n === 'string' ? Array.from(n.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim()).slice(0,12).join('') : '';
 const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
 const write = (key, value) => { try { localStorage.setItem(key, value); return true; } catch { return false; } };
@@ -36,9 +36,9 @@ export function clock(seconds) {
     : `${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;
 }
 export function validRecord(r) {
-  return !!r && r.v === 1 && typeof r.n === 'string' && cleanNick(r.n) === r.n && validDifficulty(r.d)
-    && Array.isArray(r.t) && r.t.length <= 5 && r.t.every(validTime)
-    && integer(r.k, Number.MAX_SAFE_INTEGER) && integer(r.w, 100000000) && (r.f === 1 || r.f === 0);
+  return !!r && r.v === 1 && typeof r.n === 'string' && cleanNick(r.n) === r.n && legacyDifficulties.includes(r.d)
+    && Array.isArray(r.t) && r.t.length <= 5 && r.t.every(validRecordSeconds)
+    && integer(r.k, MAX_COUNTER) && validEndlessWave(r.w) && (r.f === 1 || r.f === 0);
 }
 export function receivedRecord(hash) {
   if (!/^#r=[A-Za-z0-9_-]{1,1024}$/.test(hash)) return null;
@@ -50,13 +50,13 @@ export function receivedRecord(hash) {
   } catch { return null; }
 }
 export function runRecord(state, nick) {
-  return { v:1, n:cleanNick(nick), d:state.difficulty, t:state.stats.chapterTimes.slice(0,5).map(Math.round),
+  return { v:1, n:cleanNick(nick), d:'normal', t:state.stats.chapterTimes.slice(0,5).map(Math.round),
     k:state.stats.kills, w:state.mode === 'endless' ? state.endless.wave : 0,
     f:state.run.assisted || state.run.practice ? 0 : 1 };
 }
 export function recordLink(record, href) {
   if (!validRecord(record)) throw new Error('기록을 읽을 수 없어요');
-  const data = new TextEncoder().encode(JSON.stringify(record));
+  const data = new TextEncoder().encode(JSON.stringify({...record, d:'normal'}));
   const encoded = btoa(String.fromCharCode(...data)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
   const url = new URL(href);
   url.search = '';
@@ -83,71 +83,137 @@ export async function shareRecord(record, toast) {
   window.prompt('기록 링크를 복사해 주세요',url);
 }
 // Keep chapter splits and total bests separately so runs of different lengths can improve them independently.
-function readRows(saved) {
-  const result = {};
-  for (const d of Object.keys(difficulties)) {
-    const row = saved?.[d] || {};
-    result[d] = { times:Array.from({length:5},(_,i)=>validTime(row.times?.[i]) ? row.times[i] : null),
-      total:validTime(row.total) ? row.total : null, endless:integer(row.endless,100000000) ? row.endless : 0 };
+function bestTimes(a, b) {
+  if (!validRecordSeconds(b)) return a;
+  return a == null ? b : Math.min(a,b);
+}
+function readBest(saved) {
+  const best = { times:Array(5).fill(null), total:null, endless:0 };
+  // Accept current rows, grouped legacy rows, and the original ungrouped table.
+  for (const row of [saved, ...legacyDifficulties.map(d => saved?.[d])]) {
+    if (!row) continue;
+    best.times = best.times.map((time,i) => bestTimes(time,row.times?.[i]));
+    best.total = bestTimes(best.total,row.total);
+    if (validEndlessWave(row.endless)) best.endless = Math.max(best.endless,row.endless);
   }
-  return result;
+  return best;
 }
-export function records() {
-  const saved = readJson(RECORDS);
-  return { fair:readRows(saved?.fair ?? saved), assisted:readRows(saved?.assisted) };
+function recordGroups(saved) {
+  return { fair:readBest(saved?.fair ?? saved), assisted:readBest(saved?.assisted) };
 }
-export function remember(state) {
-  const all = records();
-  const group = state.run.assisted || state.run.practice ? all.assisted : all.fair;
-  const row = group[state.difficulty];
-  if (!row) return false;
+export function records(storage) {
+  try { return recordGroups(JSON.parse((storage ?? localStorage).getItem(RECORDS))); }
+  catch { return recordGroups(null); }
+}
+export function validRecordValues(state) {
+  if (state.mode === 'endless') return validEndlessWave(state.endless.wave);
+  return state.stats.chapterTimes.every(validRecordSeconds)
+    && (state.phase !== 'victory' || validRecordSeconds(state.t));
+}
+export function remember(state, storage = localStorage) {
+  if (!validRecordValues(state)) return false;
+  let saved;
+  try { saved = JSON.parse(storage.getItem(RECORDS)); }
+  catch (error) { if (!(error instanceof SyntaxError)) return false; }
+  const all = recordGroups(saved);
+  const group = state.run.assisted || state.run.practice ? 'assisted' : 'fair';
+  const row = all[group];
   if (state.mode === 'endless') row.endless = Math.max(row.endless,state.endless.wave);
   else {
     state.stats.chapterTimes.slice(0,5).forEach((t,i)=>{
-      if (validTime(t) && t > 0 && (row.times[i] == null || t < row.times[i])) row.times[i] = t;
+      if (row.times[i] == null || t < row.times[i]) row.times[i] = t;
     });
     if (state.phase === 'victory' && (row.total == null || state.t < row.total)) row.total = state.t;
   }
-  return write(RECORDS,JSON.stringify({...all, retired:readJson(RECORDS)?.retired}));
+  try {
+    storage.setItem(RECORDS,JSON.stringify({...all, retired:saved?.retired}));
+    if (state.mode === 'story' && state.phase === 'victory') {
+      const actual = records(storage)[group];
+      return actual.total === row.total && actual.endless === row.endless
+        && row.times.every((time, i) => time === actual.times[i]);
+    }
+    return true;
+  }
+  catch { return false; }
 }
 
-// A sold tower leaves the live array. Keep its record beside the device bests, at the
-// same wave and chapter boundaries as the sim, so a retry also rewinds its MVP entry.
-export function makeMvpBook(onStorageError) {
+function mvpScore(family, damage) {
+  if (typeof family === 'string' && Object.hasOwn(TOWERS,family) && Number.isFinite(damage) && damage >= 0 && damage <= 1e12)
+    return {family,damage};
+  return null;
+}
+export function normalizeMvpRows(source) {
+  const rows = {};
+  for (const kind of ['wave','chapter']) {
+    const row = source?.[kind];
+    if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+    const score = mvpScore(row.family,row.damage);
+    const chapters = {};
+    if (row.chapters && typeof row.chapters === 'object' && !Array.isArray(row.chapters)) {
+      for (let i = 1; i <= 5; i++) {
+        const entry = row.chapters[i];
+        const best = mvpScore(entry?.family,entry?.damage);
+        if (best) chapters[i] = best;
+      }
+    }
+    if (score || Object.keys(chapters).length) rows[kind] = {...score,chapters};
+  }
+  return rows;
+}
+
+// The wave and chapter rows travel in the same save envelope as their sim snapshots.
+export function makeMvpBook() {
   const plots=new Map();
-  let sold=null,history=null,hadArchive=false;
+  let sold=null,chapters={},rows={},captured={},loaded=null;
   function track(s) {
     for(const t of s.towers) plots.set(t.plotId,t);
   }
-  function reset(s,reason) {
+  function legacyRows(s,cp,chapterCp) {
+    const old=readJson(RECORDS)?.retired;
+    if(!old || old.seed!==s.run.seed || old.difficulty!==s.run.startDifficulty || !cp) return {};
+    const index=cp.wave.next;
+    const wave=[old.wave,old.chapter].find(row=>row?.index===index)
+      ?? (cp.wave.latestIndex===-1 && old.wave?.index===index-1 ? old.wave : null);
+    const opening=chapterCp?.wave.next;
+    const chapter=old.chapter?.index===opening ? old.chapter
+      : old.wave?.index===opening-1 ? old.wave : null;
+    return {wave,chapter};
+  }
+  function finishChapter(chapter,mvp) {
+    const best=mvpScore(mvp?.family,mvp?.dmgDealt);
+    if(best) chapters[chapter]=best;
+  }
+  function reset(s,reason,checkpoints) {
     plots.clear();track(s);
-    let saved=history;
-    if(reason!=='retry' || !history) saved=readJson(RECORDS)?.retired;
-    hadArchive=!!saved;
-    history={seed:s.run.seed,difficulty:s.run.startDifficulty,wave:null,chapter:null};
-    sold=null;
-    if(reason==='start' || s.mode!=='story' || saved?.seed!==history.seed || saved.difficulty!==history.difficulty) return;
-    history.chapter=saved.chapter;
-    const restored=[saved.wave,saved.chapter].find(row=>row?.index===s.wave.next);
-    if(restored) {
-      history.wave=restored;
-      if(typeof restored.family==='string' && Number.isFinite(restored.damage) && restored.damage>0)
-        sold={family:restored.family,damage:restored.damage};
+    if(reason==='retry') {
+      // A chapter retry can share its wave number with the first wave after building.
+      if(checkpoints.wave===captured.chapter) rows.wave=rows.chapter;
+    } else {
+      rows=reason==='load' && s.mode==='story'
+        ? normalizeMvpRows(loaded?.mvp ?? legacyRows(s,loaded?.checkpoint ?? checkpoints.wave,checkpoints.chapter)) : {};
     }
+    const row=rows.wave ?? rows.chapter;
+    sold=row && Number.isFinite(row.damage) && row.damage>0 ? {family:row.family,damage:row.damage} : null;
+    chapters={...row?.chapters};
+    if(loaded?.checkpoint.cleared) finishChapter(loaded.checkpoint.cleared,loaded.checkpoint.stats.chapterStats.mvp);
+    // A clear restore already created the next chapter's opening snapshots.
+    captured=loaded?.checkpoint.cleared ? {} : checkpoints;
+    loaded=null;
   }
   function sale(plotId) {
     const t=plots.get(plotId);
     if(t && t.dmgDealt>(sold?.damage || 0)) sold={family:t.type,damage:t.dmgDealt};
     plots.delete(plotId);
   }
-  function checkpoint(s,event) {
-    if(!history || s.mode!=='story' || (!sold && !hadArchive)) return;
-    const row={index:event.globalIndex,family:sold?.family ?? null,damage:sold?.damage ?? 0};
-    history.wave=row;
-    if(event.index===0) history.chapter=row;
-    const data=readJson(RECORDS) || {};
-    if(!write(RECORDS,JSON.stringify({...data,retired:history}))) onStorageError();
-    hadArchive=true;
+  function checkpoint(checkpoints) {
+    for(const kind of ['chapter','wave']) {
+      const cp=checkpoints[kind];
+      if(!cp || cp===captured[kind]) continue;
+      if(cp.cleared) finishChapter(cp.cleared,cp.stats.chapterStats.mvp);
+      rows[kind]={family:sold?.family ?? null,damage:sold?.damage ?? 0,chapters:{...chapters}};
+    }
+    captured=checkpoints;
   }
-  return {track,reset,sale,checkpoint,get best(){return sold;}};
+  return {track,reset,sale,checkpoint,finishChapter,load(entry){loaded=entry;},
+    get archive(){return rows;},get best(){return sold;},get chapters(){return chapters;}};
 }

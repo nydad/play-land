@@ -66,6 +66,7 @@ export class Layer {
     next.instanceColor.array.set(old.instanceColor.array);
     next.renderOrder = old.renderOrder;
     next.castShadow = old.castShadow;
+    next.customDepthMaterial = old.customDepthMaterial;
     next.receiveShadow = old.receiveShadow;
     if (this.keys)
       for (const [k] of this.keys) next.geometry.attributes[k].array.set(old.geometry.attributes[k].array);

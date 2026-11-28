@@ -75,7 +75,7 @@ export function makeInput(joy, blocked, action, modalKey, cancelSell) {
     else action(e.code);
   });
   window.addEventListener('keyup',e=>{
-    if (e.code === 'KeyX') cancelSell();
+    if (e.code === 'KeyX') cancelSell('keyboard');
     if (e.key === 'Meta') clear();
     else if (held.delete(e.code)) combine();
   });

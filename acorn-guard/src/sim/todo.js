@@ -1,6 +1,70 @@
 import { WAVE } from '../data/constants.js';
+import { STORY } from '../data/text.js';
+import { TOWERS } from '../data/towers.js';
+import { forecastNeeds, options, recommend } from './towers.js';
 
-export function todo(c) {
+const coinHint='도토리를 주워요';
+const saveForLamp='두더지가 와요 — 반딧불 등 값을 모아요';
+const saveForCannon='다음 무리를 막을 밤송이 대포 값을 모아요';
+const counters={cannon:'대포',hive:'벌집',shroom:'번개',mirror:'햇살',sling:'새총'};
+const groundLane={N:'북쪽',E:'동쪽',W:'서쪽',S:'남쪽'};
+function counterHint(c) {
+  const s=c.s;
+  const preview=s.wave.preview;
+  if (!preview.length) return;
+  const needs=forecastNeeds(c);
+  const armor=preview.some(row=>row.traits.includes('armored'));
+  if (!needs.length && !armor) return;
+  const pad=c.plotById.get(s.hero.padPlotId);
+  const plot=pad && !pad.towerId ? pad : c.plotById.get(recommend(c,needs));
+  if (!plot || plot.towerId) {
+    if (!plot && s.plots.some(p=>p.open && !p.towerId)) {
+      if (needs.some(n=>n.trait==='hidden') && s.unlocked.includes('lantern') && s.money<TOWERS.lantern.baseCost)
+        return saveForLamp;
+      if (needs.some(n=>n.trait==='swarm') && s.unlocked.includes('cannon') && s.money<TOWERS.cannon.baseCost)
+        return saveForCannon;
+    }
+    if (needs.some(n=>n.trait==='hidden')) return '흙더미 곁에서 두더지를 찾아요';
+    return;
+  }
+  // Match the trait weights and tray-order tie break of ui/tray.js.
+  const traits=new Set(preview.flatMap(row=>row.traits));
+  if (preview.some(row=>row.air)) traits.add('flying');
+  if (s.wave.nextMod==='swarm') traits.add('swarm');
+  let card, best=-1;
+  for (const o of options(c,plot.id)) {
+    if (o.locked || o.limitReached || !o.covers) continue;
+    const base=TOWERS[o.family].levels[0];
+    const score=8*Number(traits.has('hidden') && o.detect) + 4*Number(traits.has('flying') && o.air)
+      + 4*Number(armor && o.armorGood) + 4*Number(traits.has('swarm') && !!(base.splash || base.pulse))
+      + 2*Number(o.affordable) + Number(o.family!=='tree' && o.family!=='lantern');
+    if (score>best) { card=o; best=score; }
+  }
+  if (!card) return;
+  const uncovered=trait=>needs.some(n=>n.trait===trait);
+  const names=families=>families.filter(id=>s.unlocked.includes(id)).map(id=>counters[id]).join('·');
+  if (uncovered('hidden') && card.detect) {
+    const routes=needs.filter(n=>n.trait==='hidden').map(n=>n.row.pathId);
+    const path=routes.find(id=>c.coverage.get(plot.id).get(id).families.includes(card.family)) ?? routes[0];
+    const lane=groundLane[path];
+    return '두더지가 와요 — '+(lane ? lane+' 길에 ' : '')+'반딧불 등을 세워요';
+  }
+  if (uncovered('flying') && card.air) return '하늘로 와요 — '+card.name+' 초소에서 막아요';
+  if (uncovered('swarm') && card.family==='cannon') return '다음은 떼로 와요 — 밤송이 대포를 세워요';
+  if (uncovered('swarm') && card.family==='fountain') return '떼로 몰려와요 — 옹달샘 분수로 늦춰요';
+  if (armor && card.armorGood) {
+    return '단단한 적 — '+names([card.family,...['cannon','hive','shroom','mirror'].filter(id=>id!==card.family)])+' 초소가 좋아요';
+  }
+}
+function restingPile(c) {
+  let total=0;
+  for (const q of c.s.coins) {
+    if (q.state==='rest' && q.age-c.coinMem.get(q).restSince>=3-1e-9) total+=q.value;
+    if (total>=30) return true;
+  }
+  return false;
+}
+function candidates(c) {
   const s=c.s, lines=[];
   if (s.phase==='lost') return ['괜찮아요, 다시 지켜 봐요'];
   if (s.phase==='victory') return ['숲 친구들과 도토리 축제를 열어요!'];
@@ -8,14 +72,29 @@ export function todo(c) {
   if (s.towers.some(t=>t.disabled) && s.bosses.some(b=>b.type==='moleking'))
     lines.push('두더지 왕이 초소를 들쑤셔요! 가서 쫓아요');
   else if (s.towers.some(t=>t.stunned||t.disabled)) lines.push('초소가 기절했어요! 곁에 가서 깨워요');
-  if (s.bosses.length && !lines.length) lines.push('보스가 곳간에 닿으면 져요!');
+  if (s.bosses.length && !lines.length) lines.push(s.bosses.some(b=>b.type==='bear')?STORY.bearRule:STORY.bossRule);
   if (!s.towers.length) lines.push('빈 터에 서서 초소를 세워요');
-  const has=trait=>s.wave.preview.some(row=>row.traits.includes(trait));
-  if (has('hidden')) lines.push('두더지가 와요 — 반딧불 등을 세워요');
-  else if (has('flying')) lines.push('하늘로 와요 — 새총·벌집을 세워요');
-  else if (has('armored')) lines.push('단단한 적 — 대포·번개·햇살이 잘 들어요');
-  if (s.coins.length && !s.stats.collected) lines.push('도토리를 주워요');
+  const counter=counterHint(c);
+  if (counter) lines.push(counter);
+  const collect=restingPile(c);
+  if (collect && (!s.stats.collected || counter===saveForLamp || counter===saveForCannon)) lines.push(coinHint);
   if (s.towers.length && !c.everUpgrade) lines.push('초소 패드에 서 있으면 강화돼요');
-  if (!lines.length && s.coins.length) lines.push('도토리를 주워요');
+  if (!lines.length && s.towers.length && s.money>0) {
+    const plot=c.plotById.get(recommend(c));
+    if (plot?.towerId) lines.push('추천 초소의 발판에 서서 강화해요');
+  }
+  if (!lines.length && collect) lines.push(coinHint);
   return lines.slice(0,2);
+}
+export function todo(c) {
+  const now=c.s.t, previous=c.todoLines;
+  const visible=previous.filter(row=>now<row.until);
+  for (const line of candidates(c)) {
+    if (visible.length===2) break;
+    if (!visible.some(row=>row.line===line)) {
+      visible.push(previous.find(row=>row.line===line) ?? {line,until:now+3});
+    }
+  }
+  c.todoLines=visible;
+  return visible.map(row=>row.line);
 }

@@ -8,6 +8,24 @@ import { chromium } from 'playwright';
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const output = join(root, 'tools', 'out');
 const url = 'http://localhost:5182';
+const compact = process.argv.includes('--compact-map');
+// Only one capture job may use this shared GPU. WMIC has been retired on some
+// Windows installations. CIM reads the same Win32_Process command lines and IDs.
+async function waitForCaptureSlot() {
+  const query = "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" -ErrorAction Stop | " +
+    "Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress";
+  const deadline = Date.now() + 600000;
+  while (true) {
+    const result = spawnSync('powershell.exe', ['-NoProfile','-NonInteractive','-Command',query],
+      { encoding:'utf8', windowsHide:true, timeout:10000 });
+    if (result.status !== 0) throw new Error('Cannot read active capture processes: ' + result.stderr);
+    const processes = [].concat(JSON.parse(result.stdout.trim() || '[]'));
+    if (!processes.some(p => p.ProcessId !== process.pid && /shot-game\.mjs|smoke\.mjs|playwright/i.test(p.CommandLine))) return;
+    if (Date.now() >= deadline) throw new Error('Capture slot still occupied after ten minutes');
+    await delay(20000);
+  }
+}
+if (compact) await waitForCaptureSlot();
 const status = JSON.parse((await readFile('E:/workspace/resmon/logs/status.json', 'utf8')).replace(/^\uFEFF/, ''));
 if (status.state !== 'OK') throw new Error('Resource monitor: ' + status.state);
 if (await fetch(url, { signal: AbortSignal.timeout(800) }).then(() => true, () => false))
@@ -15,7 +33,7 @@ if (await fetch(url, { signal: AbortSignal.timeout(800) }).then(() => true, () =
 await mkdir(output, { recursive: true });
 const temp = await mkdtemp(join(output, 'game-vite-'));
 const config = join(temp, 'vite.config.mjs');
-let server, browserServer, browser;
+let server, browserServer, browser, deadline;
 function stopTree(child) {
   if (child?.pid && child.exitCode === null && child.signalCode === null)
     spawnSync('taskkill', ['/T', '/F', '/PID', String(child.pid)], { windowsHide: true, stdio: 'ignore' });
@@ -36,6 +54,92 @@ async function capture(page, name) {
   } finally {
     await page.evaluate(() => window.resumeCapture());
   }
+}
+async function captureCompactMap(page) {
+  const framingFailures = [];
+  // Observe the normal opening before touching the practice controls.
+  await capture(page, 'compact-intro-390');
+  await page.waitForFunction(() => window.acornDock.state().t >= 3.9);
+  await page.evaluate(() => {
+    const dock=window.acornDock;
+    dock.sim.cmd({type:'skipIntro'});
+    dock.speed(0.05);
+  });
+  for (const [width,height] of [[390,844],[320,568],[1366,768]]) {
+    await page.setViewportSize({width,height});
+    await delay(800);
+    const frame = await page.evaluate(async () => {
+      const { MAP } = await import('/src/data/map.js'), dock = window.acornDock;
+      const screen = (x,y,z) => dock.view.worldToScreen(x,y,z).onScreen;
+      const b = MAP.barn, n = MAP.paths.find(p=>p.id==='N');
+      return {
+        barn: screen(b.x,0,b.z+b.r) && screen(b.x,6,b.z),
+        lane: n.points.slice(1,-1).some(([x,z])=>screen(x,.1,z)),
+        plots: MAP.plots.filter(p=>p.chapter===1 && screen(p.x,0,p.z) && screen(p.pad[0],0,p.pad[1])).map(p=>p.id),
+      };
+    });
+    console.log(width+'x'+height, frame);
+    await capture(page, 'compact-start-'+width);
+    if (!frame.barn || !frame.lane || frame.plots.length < 2) framingFailures.push(width);
+  }
+  for (const chapter of [3,5]) {
+    await page.evaluate(async ch => {
+      const dock=window.acornDock;
+      if (ch === 3) {
+        dock.jump(1);
+        dock.sim.cmd({type:'skipIntro'});
+      }
+      const sim=dock.sim, s=sim.state;
+      dock.speed(1);
+      // Stage completed chapters in this unsaved practice run. Construction,
+      // chapter gifts, newly opened roads and retiring gates use the game commands.
+      const posts=[['N5','sling'],['E2','fountain'],['W4','hive'],['S2','shroom']];
+      while (s.chapter < ch) {
+        const [id,family]=posts[s.chapter-1], pad=s.plots.find(p=>p.id===id);
+        s.phase='chapterClear';
+        s.hero.x=pad.padX; s.hero.z=pad.padZ;
+        sim.setMove(0,0);
+        sim.step(.25);
+        if (!sim.cmd({type:'build',plotId:id,family}).ok) throw new Error('Could not build on '+id);
+        if (!sim.cmd({type:'nextChapter'}).ok) throw new Error('Chapter transition failed');
+        sim.cmd({type:'skipIntro'});
+      }
+      const {MAP}=await import('/src/data/map.js');
+      [s.hero.x,s.hero.z]=MAP.heroStart;
+    },chapter);
+    await page.waitForFunction(() => window.acornDock.state().phase==='build');
+    await page.getByRole('button',{name:'숲 전체 보기'}).click();
+    await page.waitForSelector('[aria-label="대장에게 돌아가기"][aria-pressed="true"]',{timeout:3000});
+    await delay(1700);
+    await capture(page, 'compact-ch'+chapter+'-overview');
+    await page.getByRole('button',{name:'대장에게 돌아가기'}).click();
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(() => {
+    const dock=window.acornDock;
+    dock.jump(1);
+    dock.sim.cmd({type:'skipIntro'});
+    const view=dock.view, handle=view.handle, render=view.render;
+    let hit;
+    view.handle=batch=>{
+      handle(batch);
+      hit=batch.find(e=>e.type==='hit' && e.dmg>0 && e.x!=null);
+    };
+    view.render=()=>{
+      render();
+      if (!hit || dock.state().enemies.length < 3 || dock.state().phase!=='wave') return;
+      const p=view.worldToScreen(hit.x,hit.y,hit.z);
+      if (p.onScreen && p.y>innerHeight*.2 && p.y<innerHeight*.80 && p.x>20 && p.x<innerWidth-20) {
+        window.compactHit=true;
+        window.freezeCapture();
+      }
+    };
+    dock.speed(3);
+    dock.bot(true,'normal');
+  });
+  await page.waitForFunction(()=>window.compactHit,undefined,{polling:100,timeout:40000});
+  await capture(page,'compact-midfight');
+  if (framingFailures.length) throw new Error('Opening framing failed at widths '+framingFailures.join(', '));
 }
 async function captureCombat(page) {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -107,7 +211,11 @@ async function captureReadability(page, chapter) {
     if (chapter === 5) {
       // Stand on the north side of the large cap by the southern lane.
       const { navigator } = await import('/src/sim/bot-nav.js');
-      route = navigator(state).route(state.hero, { x: 9.5, z: 43.5 });
+      const { MAP } = await import('/src/data/map.js');
+      const entrance = MAP.paths.find(p=>p.id==='S').points[0];
+      const cap = MAP.decor.filter(d=>d.kind==='bigMushroom')
+        .sort((a,b)=>Math.hypot(a.x-entrance[0],a.z-entrance[1])-Math.hypot(b.x-entrance[0],b.z-entrance[1]))[0];
+      route = navigator(state).route(state.hero, { x: cap.x, z: cap.z-1.8*cap.s });
       if (!route.length) throw new Error('Mushroom viewpoint is unreachable');
     }
     let events = [];
@@ -141,6 +249,170 @@ async function captureReadability(page, chapter) {
   console.log('Readability frame', await page.evaluate(() => window.shotEvidence));
   await capture(page, chapter === 5 ? 'portrait-explosion' : 'portrait-hit');
 }
+async function captureDensity(page) {
+  const report = { frames: {}, idleChanges: [] };
+  const events = await page.evaluateHandle(() => {
+    const dock = window.acornDock, original = dock.view.handle;
+    const data = { peak: 0, blast: null, multi: null };
+    dock.view.handle = batch => {
+      original(batch);
+      for (const e of batch) {
+        if (e.type === 'explode' && e.kind === 'chestnut') data.blast=e;
+        if (e.type === 'multiKill') data.multi=e;
+        if (e.type === 'ult') data.ult=e;
+        if (e.type === 'explode' && e.kind==='ult') data.impact=e;
+        if (e.type === 'levelUp') data.level=e;
+      }
+    };
+    const render = dock.view.render;
+    dock.view.render = () => {
+      render();
+      const calls=Number(document.querySelector('#view-stats').textContent.match(/\d+/)[0]);
+      data.peak=Math.max(calls,data.peak);
+      if (data.stopAt && dock.state().t >= data.stopAt) window.freezeCapture();
+      if (data.watch && (data.blast || data.multi)) window.freezeCapture();
+      if (data.watch && data.multi && data.multiScale==null) data.multiScale=dock.view.timeScale();
+    };
+    data.stopAt=10;
+    return data;
+  });
+  async function shot(name) {
+    const path=join(output,'game-density-'+name+'.png');
+    const frame=await page.evaluate(data => {
+      const dock=window.acornDock,s=dock.state();
+      return { t:s.t,calls:Number(document.querySelector('#view-stats').textContent.match(/\d+/)[0]),
+        enemies:s.enemies.length,phase:s.phase,scale:dock.view.timeScale(),peakCalls:data.peak };
+    },events);
+    report.frames[name]=frame;
+    console.log(name,frame);
+    return page.screenshot({path, timeout:20000});
+  }
+  await page.waitForFunction(()=>window.acornDock.state().t>=10,undefined,{polling:100,timeout:25000});
+  await shot('opening');
+  // Change only the in-memory practice wave. The sim builds the tower, moves
+  // the ants, fires, resolves damage and emits its regular event batch.
+  await page.evaluate(async data => {
+    const { WAVES }=await import('/src/data/waves.js'), { MAP }=await import('/src/data/map.js');
+    const dock=window.acornDock, first=WAVES[0][0], groups=first.groups, start=MAP.heroStart;
+    try {
+      const north=MAP.paths.find(p=>p.id==='N').points;
+      const startD=Math.hypot(north[1][0]-north[0][0],north[1][1]-north[0][1])+1;
+      first.groups=[{enemy:'ant',path:'N',count:48,interval:.15,startD,delay:10,elite:false}];
+      MAP.heroStart=MAP.plots.find(p=>p.id==='N1').pad;
+      dock.jump(1);
+    } finally {first.groups=groups; MAP.heroStart=start;}
+    dock.sim.cmd({type:'skipIntro'});
+    data.stopAt=0;
+    data.blast=data.multi=null;
+    const render=dock.view.render;
+    let built=false;
+    dock.view.render=()=>{
+      render();
+      const s=dock.state();
+      if (!built && s.hero.padPlotId==='N1') built=dock.sim.cmd({type:'build',plotId:'N1',family:'cannon'}).ok;
+      if (s.towers[0]?.level>=2 && s.hero.x>s.plots.find(p=>p.id==='N1').padX-1.7) dock.ui.move.x=-1;
+      else dock.ui.move.x=0;
+      if (!data.keepOffer && s.phase==='perk') dock.sim.cmd({type:'pickPerk',offerId:s.perks.offer.id,index:0});
+    };
+    data.stopAt=7;
+    window.resumeCapture();
+  },events);
+  await page.waitForFunction(()=>window.acornDock.state().t>=7,undefined,{polling:100,timeout:22000});
+  const idleImages=[];
+  for(let i=0;i<5;i++){
+    if(i) await page.evaluate(()=>window.advanceCapture(.125));
+    const state=await page.evaluate(()=>window.acornDock.state().enemies.length);
+    if(state) throw new Error('Idle capture contains enemies');
+    idleImages.push(await shot('idle-'+i));
+  }
+  report.idleChanges=await page.evaluate(async frames=>{
+    let previous;
+    const diff=[];
+    for(const encoded of frames){
+      const img=new Image();
+      img.src='data:image/png;base64,'+encoded;
+      await img.decode();
+      const c=document.createElement('canvas'); c.width=img.width;c.height=Math.round(img.height*.71);
+      const ctx=c.getContext('2d');ctx.drawImage(img,0,-Math.round(img.height*.17));
+      const next=ctx.getImageData(0,0,c.width,c.height).data;
+      if(previous){
+        let changes=0;
+        for(let i=0;i<next.length;i+=4)
+          if(Math.max(Math.abs(next[i]-previous[i]),Math.abs(next[i+1]-previous[i+1]),Math.abs(next[i+2]-previous[i+2]))>10) changes++;
+        diff.push(100*changes/(next.length/4));
+      }
+      previous=next;
+    }
+    return diff;
+  },idleImages.map(im=>im.toString('base64')));
+  await events.evaluate(data=>{data.stopAt=10.82;window.resumeCapture();});
+  await page.waitForFunction(()=>window.acornDock.state().t>=10.82,undefined,{polling:80,timeout:15000});
+  await shot('bush-swarm');
+  await events.evaluate(data=>{data.stopAt=0;data.watch=true;window.resumeCapture();});
+  await page.waitForFunction(data=>data.blast,events,{polling:100,timeout:25000});
+  await page.evaluate(()=>window.advanceCapture(1/30));
+  await shot('cannon');
+  await events.evaluate(data=>{
+    const dock=window.acornDock, s=dock.state(), view=dock.view;
+    view.update(s,0,0);
+    const kick={...view.worldToScreen(s.hero.x,1,s.hero.z)};
+    view.setSettings({shake:false});view.update(s,0,0);
+    const steady=view.worldToScreen(s.hero.x,1,s.hero.z);
+    data.cannonShake=Math.hypot(kick.x-steady.x,kick.y-steady.y);
+    view.setSettings({shake:true});view.update(s,0,0);
+    data.savedBlast=data.blast;
+    data.blast=null;
+    if (!data.multi) {
+      // Ignore further single impacts while looking for the first real multi-kill.
+      data.watch=false;
+      const render=window.acornDock.view.render;
+      window.acornDock.view.render=()=>{render();if(data.multi)window.freezeCapture();};
+      window.resumeCapture();
+    }
+  });
+  await page.waitForFunction(data=>data.multi,events,{polling:100,timeout:25000});
+  await page.evaluate(async()=>{for(let i=0;i<5;i++)await window.advanceCapture(.04);});
+  await shot('multikill');
+  report.cannonMultiCount=await events.evaluate(data=>data.multi.count);
+  // In the same held practice scene, charge the available action and use its
+  // normal command path. No synthetic view events or changes to disk saves.
+  await events.evaluate(async data=>{
+    const dock=window.acornDock,s=dock.state();
+    s.hero.ult=1;s.hero.ultReady=true;
+    if(!dock.sim.cmd({type:'ult'}).ok)throw new Error('Practice ult unavailable');
+    for(let i=0;i<12;i++)await window.advanceCapture(1/30);
+    const e=data.impact;
+    if(!e)throw new Error('No recorded ult impact');
+    data.framing={...dock.view.worldToScreen(e.x,.5,e.z)};
+    const view=dock.view;
+    view.update(s,0,0);
+    const shaken={...view.worldToScreen(s.hero.x,1,s.hero.z)};
+    view.setSettings({shake:false});view.update(s,0,0);
+    const steady=view.worldToScreen(s.hero.x,1,s.hero.z);
+    data.impactShake=Math.hypot(shaken.x-steady.x,shaken.y-steady.y);
+    view.setSettings({shake:true});view.update(s,0,0);view.render();
+  });
+  await shot('ult');
+  await events.evaluate(async data=>{
+    const dock=window.acornDock,s=dock.state();
+    data.keepOffer=true;
+    if(s.phase!=='perk')s.hero.xp=s.hero.xpNext;
+    for(let i=0;i<4;i++)await window.advanceCapture(.035);
+    const overlay=document.querySelector('[data-screen="perk"]');
+    data.perkHidden=!!overlay && getComputedStyle(overlay).visibility==='hidden';
+  });
+  await shot('level');
+  await events.evaluate(async data=>{
+    for(let i=0;i<8;i++)await window.advanceCapture(.04);
+    const overlay=document.querySelector('[data-screen="perk"]');
+    data.perkVisible=!!overlay && !overlay.hidden && getComputedStyle(overlay).visibility==='visible';
+  });
+  Object.assign(report,await events.evaluate(d=>({blast:d.savedBlast,cannonShakePx:d.cannonShake,lastMulti:d.multi,multiScale:d.multiScale,
+    ultImpact:d.impact,framing:d.framing,impactShakePx:d.impactShake,
+    perkHiddenDuringBurst:d.perkHidden,perkVisibleAfterBurst:d.perkVisible,peakCalls:d.peak})));
+  console.log(JSON.stringify(report,null,2));
+  await writeFile(join(output,'game-density-metrics.json'),JSON.stringify(report,null,2));
+}
 process.once('exit', () => { stopTree(browserServer?.process()); stopTree(server); });
 process.once('SIGINT', () => process.exit(130));
 process.once('SIGTERM', () => process.exit(143));
@@ -158,11 +430,18 @@ export default { ...project, cacheDir: ${JSON.stringify(join(temp, 'cache'))}, s
     await delay(200);
   }
   if (!ready) throw new Error('Vite startup timed out');
+  if (compact) {
+    const resource = JSON.parse((await readFile('E:/workspace/resmon/logs/status.json','utf8')).replace(/^\uFEFF/,''));
+    if (resource.state !== 'OK') throw new Error('Resource monitor: '+resource.state);
+    deadline = setTimeout(()=>process.exit(124),165000);
+  }
   browserServer = await chromium.launchServer({ headless: true,
     args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
   browser = await chromium.connect(browserServer.wsEndpoint());
   const readability = process.argv.includes('--readability');
-  const scenes = readability ? [
+  const density=process.argv.includes('--density');
+  const scenes = compact ? [['compact',390,844,'chapter=1&nosave&seed=7',[]]] :
+    density ? [['density',390,844,'chapter=1&nosave&stats&fixed&seed=7',[]]] : readability ? [
     ['portrait', 390, 844, 'bot=good&nosave&speed=4&seed=7', []],
     ['chapter5', 390, 844, 'chapter=5&nosave&speed=3&seed=7', []],
   ] : [
@@ -177,12 +456,18 @@ export default { ...project, cacheDir: ${JSON.stringify(join(temp, 'cache'))}, s
     // camera projection, damage canvas and HUD then all refer to the same frame.
     await page.addInitScript(() => {
       const next = requestAnimationFrame.bind(window), held = [];
-      let frozen = false;
-      window.requestAnimationFrame = fn => next(time => { if (frozen) held.push(fn); else fn(time); });
+      let frozen = false, presented=0, offset=0;
+      window.requestAnimationFrame = fn => next(time => { if (frozen) held.push(fn); else { presented=time-offset;fn(presented); } });
       window.freezeCapture = () => { frozen = true; };
+      window.advanceCapture = async seconds => {
+        await new Promise(resolve=>next(resolve));
+        presented+=seconds*1000;
+        for (const fn of held.splice(0)) fn(presented);
+      };
       window.resumeCapture = () => {
+        if(frozen) offset=performance.now()-presented;
         frozen = false;
-        for (const fn of held.splice(0)) next(fn);
+        for (const fn of held.splice(0)) window.requestAnimationFrame(fn);
       };
     });
     const errors = [];
@@ -190,6 +475,8 @@ export default { ...project, cacheDir: ${JSON.stringify(join(temp, 'cache'))}, s
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     await page.goto(url + '/?' + query, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.acornDock?.state()?.t > 0, undefined, { timeout: 60000 });
+    if (compact) await captureCompactMap(page);
+    if(density) await captureDensity(page);
     if (readability) await captureReadability(page, label === 'chapter5' ? 5 : 1);
     if (!readability && label === 'chapter5') await page.evaluate(() => {
       window.shotPeak = 0;
@@ -227,6 +514,7 @@ export default { ...project, cacheDir: ${JSON.stringify(join(temp, 'cache'))}, s
     await page.close();
   }
 } finally {
+  clearTimeout(deadline);
   try {
     stopTree(browserServer?.process());
     await browserServer?.close();

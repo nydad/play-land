@@ -1,15 +1,19 @@
 import { MAP } from '../data/map.js';
 import { PERKS } from '../data/perks.js';
+import { HERO, ULT, FEVER } from '../data/constants.js';
 import { navigator } from './bot-nav.js';
 
 // The first placements guard crossings. Leave several north-lane beds free for
 // long-heating mirrors when the final chapter opens.
 const orders = [
   [['N7','sling'],['N8','tree'],['N2','cannon'],['N5','sling']],
-  [['E2','lantern'],['E6','sling'],['E1','cannon'],['E5','fountain'],['E3','tree'],['E4','sling']],
-  [['W6','hive'],['W4','sling'],['W1','hive'],['W3','sling'],['W2','hive'],['W5','tree']],
-  [['S2','shroom'],['S3','shroom'],['S1','shroom'],['S5','fountain'],['S6','shroom'],['S4','shroom'],['S7','shroom']],
-  [['N1','mirror'],['N3','mirror'],['N4','mirror'],['X1','mirror'],['X2','mirror'],['N6','mirror']],
+  // The east lantern reveals moles beside the cannon and its owl can reach A2.
+  [['E6','lantern'],['E5','cannon'],['E2','fountain'],['E4','sling'],['N1','lantern'],['E1','tree'],['E3','sling']],
+  // W3 lights the west bend and buffs W4. W6 sits directly below A1.
+  [['W6','hive'],['W4','sling'],['W3','lantern'],['W5','hive'],['W1','hive'],['W2','sling']],
+  // Wet the last south bend as beetles enter S6's field. S2 covers the preceding turn.
+  [['S6','shroom'],['S5','fountain'],['S2','shroom'],['N3','shroom'],['E1','shroom'],['S3','shroom'],['S1','shroom'],['S4','shroom'],['S7','shroom']],
+  [['N6','mirror'],['X1','mirror'],['N3','mirror'],['N4','mirror'],['X2','mirror']],
 ];
 const lengths = new Map(MAP.paths.map(p => [p.id,p.points.slice(1).reduce((sum,[x,z],i) =>
   sum+Math.hypot(x-p.points[i][0],z-p.points[i][1]),0)]));
@@ -31,16 +35,31 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
   let decision=0, replan=0, path=[], goal=null, lock=null, gen=-1, prior='';
   let anchor=null, stalled=0, moving=false, bypass=null, bypassTime=0;
   let damageSamples=[];
-  let lastRetries=s.run.retries, retryWave=null;
+  let lastRetries=s.run.retries, retryWave=null, lastWave=s.wave.latest;
   const buildOrders=good?orders:[homeOpening,...orders.slice(1,4),
-    [['X1','mirror'],['N1','mirror'],['X2','mirror'],['E3','mirror'],['N3','mirror'],
-      ['W5','lantern'],['N4','mirror'],['N2','mirror'],['N7','mirror']]];
+    [...orders[4],['N2','mirror'],['N7','mirror']]];
+  function walkSpeed() {
+    const perk=s.perks.owned.find(o=>o.id==='speed')?.stacks??0;
+    return HERO.speed*(1+0.1*perk)*(s.fever?.t?FEVER.speed:1);
+  }
   function choosePerk() {
     const offer=s.perks.offer;
     let best=-Infinity, index=0;
-    const priority={ bossHunter:12, chainPop:11, allRange:9, blessing:9, goldenAcorn:s.chapter<4?10:5,
-      heroDmg:s.chapter<3?8:3, shrapnel:8, crit:8, allDmg:7, goldChance:6, discount:6,
+    const saving=s.chapter<=3;
+    const priority={ bossHunter:12, chainPop:11, allRange:9, blessing:9, goldenAcorn:saving?10:2,
+      heroDmg:s.chapter<3?8:3, shrapnel:8, crit:8, allDmg:7, goldChance:saving?6:2, discount:saving?6:3,
       plague:7, doubleShot:7, cheer:6, waveBonus:5, magnet:5, wetShock:8, mark:7 };
+    if (!lazy && s.perks.rerolls>0) {
+      const fitsPlan=card=>{
+        const tags=cards.get(card.id)?.tags??[];
+        if (!tags.length) return (priority[card.id]??0)>=6;
+        return tags.every(family=>s.towers.some(t=>t.type===family) ||
+          buildOrders[s.chapter-1].some(([,planned])=>planned===family));
+      };
+      const reroll=good ? !offer.cards.some(fitsPlan) :
+        offer.cards.length===3 && offer.cards.every(card=>card.rarity==='common');
+      if (reroll) { sim.cmd({type:'reroll',offerId:offer.id}); return; }
+    }
     offer.cards.forEach((card,i)=>{
       let score=priority[card.id] ?? 4;
       for (const tag of cards.get(card.id)?.tags ?? []) score+=s.towers.some(t=>t.type===tag)?1:-4;
@@ -51,45 +70,77 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
   }
   function branch(t) {
     const airOrHidden=s.chapter>=2 || s.wave.preview.some(p=>p.air || p.traits.includes('hidden'));
-    const partner=s.towers.some(o=>o.type==='shroom' && distance(o,t)<13);
-    const smart={ sling:airOrHidden || t.plotId==='N7'?'A':'B', cannon:t.plotId==='E1' && s.towers.some(o=>o.branchId==='mortar')?'B':'A',
-      lantern:airOrHidden?'B':'A', fountain:partner?'A':'B', hive:'B', shroom:t.plotId==='S1'?'A':'B', mirror:'A', tree:'B' }[t.type];
-    // These final-chapter stations specifically cover elite birds and hidden moles.
-    if (s.chapter===5 && ['E3','X1','W5'].includes(t.plotId)) return smart;
-    if (s.chapter===5 && !good && t.type==='mirror' && t.plotId==='N6') return 'B';
+    const partner=t.type==='fountain' && (t.plotId==='E2' || s.towers.some(o=>o.type==='shroom' && distance(o,t)<=t.range+o.range+1));
+    const smart={ sling:airOrHidden || t.plotId==='N7'?'A':'B', cannon:t.plotId==='E5' && s.towers.some(o=>o.branchId==='mortar')?'B':'A',
+      lantern:airOrHidden?'B':'A', fountain:partner?'A':'B', hive:'B', shroom:['S1','S6'].includes(t.plotId)?'A':'B', mirror:'A', tree:'B' }[t.type];
+    // Split beams among A2 flocks and west-lane packs. North-lane lenses heat up on the bear.
+    if (s.chapter===5 && t.type==='mirror') return ['N6','X1','E6','W2'].includes(t.plotId)?'B':'A';
+    if (['W3','E6'].includes(t.plotId) && t.type==='lantern') return 'B';
+    if (['W4','E3'].includes(t.plotId) && t.type==='sling') return 'A';
+    if (t.plotId==='W6' && t.type==='hive') return 'B';
+    if (partner) return 'A';
     return random()<(good?0:lazy?0.45:0.2) ? (smart==='A'?'B':'A') : smart;
   }
   function nextJob() {
-    // The starter tree sits underneath the second sky route. Once the remaining
-    // harvests cannot fund another useful purchase, convert it into flock coverage.
-    if (s.chapter===5 && s.money>=3000 && (s.barn.hp<75 || s.wave.latest>=46)) {
-      const station=s.towers.find(t=>t.plotId==='N6');
-      if (station?.type==='tree') return {id:'N6',replace:true};
-      if (station?.type==='mirror' && station.level<5) return lock={id:'N6',level:station.level};
-    }
     if (lock) {
       const p=plots.get(lock.id), t=s.towers.find(o=>o.id===p?.towerId);
-      if (p?.open && (lock.family?!t:t?.level===lock.level) && (lock.family || s.money>0)) return lock;
+      if (lock.replace) {
+        if (t?.id===lock.towerId) return lock;
+      } else if (p?.open && (lock.family?!t:t?.level===lock.level) && (lock.family || s.money>0)) return lock;
       lock=null;
     }
-    const queue=[...buildOrders[s.chapter-1],...buildOrders.slice(0,s.chapter-1).flat()];
-    const first=queue.find(([id,family])=>plots.get(id)?.open && !plots.get(id).towerId &&
-      !(family==='tree' && (s.chapter>=4 || s.towers.filter(t=>t.type==='tree').length>=(good?3:lazy?1:2))));
-    if (first) {
-      const [id,family]=first;
-      const option=sim.buildOptions(id).find(o=>o.family===family);
-      if (option?.affordable && !option.locked && !option.limitReached) return lock={id,family};
-      // Saving for the first tree and for the new lane prevents buying incidental upgrades.
-      if (!option?.locked && !option?.limitReached) return null;
+    // Commit the east-side orchard to A2 as soon as the lane opens. Finish one
+    // prism before spending the upgrade budget on the bear's north-lane lenses.
+    if (s.chapter===5) {
+      const t=s.towers.find(o=>o.plotId==='N6');
+      if (t?.type==='tree' && sim.buildOptions('N6').some(o=>o.family==='mirror' && o.covers && o.affordable))
+        return lock={id:'N6',towerId:t.id,replace:'mirror'};
+      if (t?.type==='mirror' && t.level<5 && plots.get('X1')?.towerId) {
+        if (sim.towerInfo(t.id).nextCost-plots.get('N6').paid<=s.money) return lock={id:'N6',level:t.level};
+        return null;
+      }
     }
-    if (lazy && random()<0.55) return null;
+    const queue=[...buildOrders[s.chapter-1],...buildOrders.slice(0,s.chapter-1).flat()];
+    for (const [id,family] of queue) {
+      const p=plots.get(id);
+      if (!p?.open || p.towerId) continue;
+      if (family==='tree' && (s.wave.latest>=24 || s.chapter>=4 ||
+          s.towers.filter(t=>t.type==='tree').length>=(good?3:lazy?1:2))) continue;
+      const option=sim.buildOptions(id).find(o=>o.family===family);
+      if (!option?.covers || option.locked || option.limitReached) continue;
+      // Save for this placement while coins are still on the ground.
+      return option.affordable ? lock={id,family} : null;
+    }
+    if (s.chapter===4 && s.money>=1400) {
+      const orchard=s.towers.find(t=>t.type==='tree' && t.plotId==='E1');
+      if (orchard && sim.buildOptions('E1').some(o=>o.family==='shroom' && o.covers))
+        return lock={id:'E1',towerId:orchard.id,replace:'shroom'};
+    }
+    // Once the final lanes have basic coverage, trade the remaining harvests for
+    // mirrors on those occupied bends. Keep a reserve to level the new tower.
+    if (s.chapter===5 && s.money>=1800) {
+      const tree=s.towers.find(t=>t.type==='tree' && sim.buildOptions(t.plotId).some(o=>o.family==='mirror' && o.covers));
+      if (tree) return lock={id:tree.plotId,towerId:tree.id,replace:'mirror'};
+      // A lens and a prism screen the armored packs at the west entrance. W3
+      // still reveals the bend for W4, and W6 remains on the flight path.
+      if (s.wave.latest>=41 && s.money>=3000 && s.towers.every(t=>t.level===5)) {
+        const backstop=s.towers.find(t=>t.plotId==='W5' && t.type==='hive') ??
+          s.towers.find(t=>t.plotId==='W2' && t.type==='sling') ??
+          s.towers.find(t=>t.type==='sling' && t.branchId==='rapid' && t.plotId!=='N5');
+        if (backstop && sim.buildOptions(backstop.plotId).some(o=>o.family==='mirror' && o.covers))
+          return lock={id:backstop.plotId,towerId:backstop.id,replace:'mirror'};
+      }
+    }
+    if (lazy && !retryWave && random()<0.55) return null;
     let best=null, score=-Infinity;
     for (const t of s.towers) {
-      if (t.level>=5 || (lazy && t.level>=3 && s.money<700 && !retryWave)) continue;
+      if (t.level>=5 || t.type==='tree' && s.wave.latest>=24) continue;
       const info=sim.towerInfo(t.id), p=plots.get(t.plotId);
-      if (info.nextCost-p.paid>s.money) continue;
+      const reserve=lazy && t.level>=3 && !retryWave?125:0;
+      if (info.nextCost-p.paid+reserve>s.money) continue;
       let merit=2*Math.log1p(t.dmgDealt)+t.level;
       if (t.plotId[0]==='W' && t.type==='hive' && s.chapter===3) merit+=13;
+      if (t.plotId==='W6' && t.type==='hive' && s.chapter>=3 && t.level<4) merit+=10;
       if (t.type==='lantern' && s.chapter===2) merit+=7;
       if (t.type==='shroom' && s.chapter===4 || t.type==='mirror') merit+=17;
       if (t.type==='tree' && s.wave.latest<24) merit+=s.towers.length>5?13:5;
@@ -101,8 +152,9 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
   }
   function coins() {
     const piles=new Map();
+    const speed=walkSpeed();
     for (const q of s.coins) {
-      if (q.state==='magnet' || q.age+Math.max(0,distance(s.hero,q)-s.hero.magnetR)/6>=20) continue;
+      if (q.state==='magnet' || q.age+Math.max(0,distance(s.hero,q)-s.hero.magnetR)/speed>=20) continue;
       const key=Math.floor(q.x/3)+','+Math.floor(q.z/3);
       let p=piles.get(key);
       if (!p) { p={x:0,z:0,value:0,key}; piles.set(key,p); }
@@ -111,7 +163,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
     let score=lazy?3:good?0.65:1.5, best=null;
     for (const p of piles.values()) {
       p.x/=p.value; p.z/=p.value;
-      const rate=p.value/(1+distance(s.hero,p)/6);
+      const rate=p.value/(1+distance(s.hero,p)/speed);
       if (rate>score) { score=rate; best=p; }
     }
     return best;
@@ -120,7 +172,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
     let target={ x:e.x, z:e.z, radius:1.4, key:'enemy'+e.id }, best=-Infinity;
     for (const t of s.towers) {
       const d=distance(t,e);
-      if (t.type==='tree' || d>t.range+2 || d>s.hero.auraR+4) continue;
+      if (!canAttack(t,e) || d>t.range+e.size || d>s.hero.auraR+4) continue;
       const score=t.level-d*0.25;
       if (score>best) {
         best=score;
@@ -130,12 +182,16 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
     }
     return target;
   }
+  function canAttack(t,e) {
+    return t.type!=='tree' && (t.type!=='lantern' || t.branchId==='owl') &&
+      (!e.flying || !['fountain','cannon'].includes(t.type)) && !t.disabled && !t.stunned;
+  }
   function holdLane(e) {
     // A casual player usually cheers a station on the threatened lane.
     // The expert ranges ahead of the towers to intercept individual runners.
     let best=null, nearest=Infinity;
     for (const t of s.towers) {
-      if (t.type==='tree' || (e.flying && ['fountain','cannon'].includes(t.type))) continue;
+      if (!canAttack(t,e)) continue;
       const d=distance(t,e);
       if (d<nearest) { nearest=d; best=t; }
     }
@@ -149,9 +205,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
     let hp=0;
     for (const e of s.enemies) {
       if (e.boss || remaining(e)<=25 || distance(e,s.barn)<=25 || (e.hidden && !e.revealed)) return false;
-      const covered=distance(s.hero,e)<=5 || s.towers.some(t=>!t.disabled && !t.stunned &&
-        t.type!=='tree' && (t.type!=='lantern' || t.branchId==='owl') &&
-        (!e.flying || !['cannon','fountain'].includes(t.type)) && distance(t,e)<t.range);
+      const covered=distance(s.hero,e)<=HERO.range+e.size || s.towers.some(t=>canAttack(t,e) && distance(t,e)<=t.range+e.size);
       if (!covered) return false;
       hp+=e.hp;
     }
@@ -166,60 +220,75 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
       while (damageSamples.length>1 && damageSamples[1].t<s.t-5) damageSamples.shift();
     }
     const boss=s.enemies.find(e=>e.boss);
-    const near=s.hero.ultReady?s.enemies.filter(e=>distance(s.hero,e)<=10):[];
-    if (near.some(e=>e.boss || near.filter(o=>distance(o,e)<=2).length>=(lazy?5:3))) sim.cmd({type:'ult'});
+    const near=s.hero.ultReady?s.enemies.filter(e=>distance(s.hero,e)<=ULT.range+e.size):[];
+    if (near.some(e=>e.boss || near.filter(o=>distance(o,e)<=ULT.splash+o.size).length>=(lazy?5:3))) sim.cmd({type:'ult'});
     let threat=null;
     for (const e of s.enemies) if (e.type!=='toad' && (!threat || remaining(e)<remaining(threat))) threat=e;
     const bossWave=s.mode==='endless' && s.wave.running.some(w=>(w.globalIndex-50)%10===0);
     const prepared=s.phase==='build' ? s.towers.some(t=>plots.get(t.plotId).chapter===s.chapter)
       : good || s.wave.nextIn<=5;
     if (s.wave.canCall && !lazy && !boss && !bossWave && prepared &&
+        !(s.phase==='build' && s.wave.preview.some(p=>p.traits.includes('hidden')) &&
+          !s.towers.some(t=>t.type==='lantern')) &&
         (!s.enemies.length || (good && safeOverlap()))) {
       sim.cmd({type:'callWave'});
     }
     if (boss) {
+      if (retryWave && threat && threat!==boss && remaining(threat)<22 && remaining(boss)>remaining(threat)+8) {
+        return defend(threat);
+      }
+      if (threat && threat!==boss && remaining(threat)<10 && remaining(boss)>25 && s.barn.hp<=35) {
+        return defend(threat);
+      }
       let best=null, nearest=Infinity;
       for (const t of s.towers) {
         const d=distance(s.hero,t);
         if (t.type!=='tree' && distance(t,boss)<t.range+5 && (t.disabled || t.stunned) && d<nearest &&
-            Math.max(0,d-2)/6+(t.disabled?0.3:0)<Math.max(t.disabled,t.stunned)) { best=t; nearest=d; }
+            Math.max(0,d-2)/walkSpeed()+(t.disabled?0.3:0)<Math.max(t.disabled,t.stunned)) { best=t; nearest=d; }
       }
       if (best) return {x:best.x,z:best.z,radius:2,key:'wake'+best.id};
       return defend(boss);
     }
     // After a failed defense, intercept escapees on that wave before leaving
     // the lane for crates. Construction is still possible between threats.
-    if (retryWave && threat && (remaining(threat)<24 || threat.hidden && !threat.revealed)) return defend(threat);
+    if (retryWave && s.wave.latest>=retryWave && threat && (remaining(threat)<24 || threat.hidden && !threat.revealed))
+      return defend(threat);
     // Finish the arming/payment dwell before making a detour for a crate.
     const working=lock && s.hero.padPlotId===lock.id;
     for (const q of working?[]:s.crates) {
       const route=nav.route(s.hero,q);
       let length=0, prev=s.hero;
       for (const p of route) { length+=distance(prev,p); prev=p; }
-      if (route.length && distance(prev,q)<1.25 && length/6+0.3<q.ttl) return {...q,radius:0.75,key:'crate'+q.id};
+      if (route.length && distance(prev,q)<1.25 && length/walkSpeed()+0.3<q.ttl) return {...q,radius:0.75,key:'crate'+q.id};
     }
     const job=nextJob();
     if (job) {
       const p=plots.get(job.id);
       if (s.hero.padPlotId===p.id && distance(s.hero,{x:p.padX,z:p.padZ})<=0.85) {
         if (job.replace) {
-          if (sim.cmd({type:'sell',plotId:p.id}).ok) sim.cmd({type:'build',plotId:p.id,family:'mirror'});
+          if (job.holdAt==null) {
+            if (sim.cmd({type:'holdSell',plotId:p.id,on:true}).ok) job.holdAt=s.t;
+          } else if (s.t-job.holdAt>=0.6 && sim.cmd({type:'sell',plotId:p.id}).ok) {
+            sim.cmd({type:'build',plotId:p.id,family:job.replace});
+          }
         } else if (job.family) sim.cmd({type:'build',plotId:p.id,family:job.family});
         else {
           const t=s.towers.find(o=>o.id===p.towerId);
           if (t?.level===3 && !t.branch) sim.cmd({type:'branch',plotId:p.id,branch:branch(t)});
         }
-      }
+      } else if (job.replace) job.holdAt=null;
       return pad(p);
     }
-    if (s.chapter===5 && s.money>=3000 && s.barn.hp<65) {
+    if (s.chapter===5 && s.barn.hp<65) {
       const bird=s.enemies.find(e=>e.pathId==='A2' && e.elite);
       if (bird) {
         if (s.hero.ultReady && distance(s.hero,bird)<9) sim.cmd({type:'ult'});
         return defend(bird);
       }
     }
-    if (!good && random()<(lazy?0.19:0.035)) {
+    // Meet the opening mice while saving for the next station.
+    if (s.wave.latest===1 && threat) return defend(threat);
+    if (!good && !retryWave && random()<(lazy?0.19:0.035)) {
       const available=s.plots.filter(p=>p.open);
       const p=available[Math.floor(random()*available.length)];
       return {x:p.padX+1,z:p.padZ+1,key:'wander'+p.id};
@@ -234,12 +303,15 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
   function tick(dt) {
     if (!Number.isFinite(dt) || dt<=0) return;
     if (gen!==s.gen || prior!==s.chapter) {
-      retryWave=s.run.retries>lastRetries?s.wave.next:null;
+      retryWave=s.run.retries>lastRetries?Math.max(lastWave,s.wave.next??0):null;
       lastRetries=s.run.retries;
       gen=s.gen; prior=s.chapter; decision=replan=stalled=0; path=[]; goal=lock=anchor=bypass=null; moving=false; damageSamples=[];
     }
-    if (retryWave && s.wave.latest>retryWave) retryWave=null;
+    lastWave=s.wave.latest;
+    // A later wave can start while the runners that broke the barn are still alive.
+    if (retryWave && lastWave>=retryWave && !s.wave.running.some(w=>w.globalIndex===retryWave)) retryWave=null;
     if (['lost','victory','perk','chapterIntro','chapterClear'].includes(s.phase)) {
+      if (lock?.holdAt!=null) lock.holdAt=null;
       sim.setMove(0,0);
       if (s.phase==='perk') choosePerk();
       else if (s.phase==='chapterIntro') sim.cmd({type:'skipIntro'});
@@ -250,6 +322,10 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
     decision-=dt; replan-=dt;
     if (decision<=0) {
       const next=decide();
+      if (lock?.holdAt!=null && next?.key!==lock.id) {
+        if (s.hero.padPlotId===lock.id) sim.cmd({type:'holdSell',plotId:lock.id,on:false});
+        lock.holdAt=null;
+      }
       if (!goal || !next || goal.key!==next.key || distance(goal,next)>1) replan=0;
       goal=next;
       decision=good?0.2:lazy?1.5+1.5*random():0.6+0.6*random();
@@ -276,7 +352,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
     const p=path[0];
     if (!p) { sim.setMove(0,0); moving=false; return; }
     const dx=p.x-h.x, dz=p.z-h.z;
-    const speed=6*(1+0.1*(s.perks.owned.find(o=>o.id==='speed')?.stacks??0));
+    const speed=walkSpeed();
     const scale=Math.max(speed*dt,Math.hypot(dx,dz));
     sim.setMove(dx/scale,dz/scale); moving=true;
   }

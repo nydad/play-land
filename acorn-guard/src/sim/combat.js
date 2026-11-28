@@ -1,7 +1,7 @@
-import { DAMAGE, DT, HERO, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS } from '../data/constants.js';
+import { DAMAGE, DT, HERO, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER } from '../data/constants.js';
 import { towerMemory } from './towers.js';
 import { addSlow, status, thresholds } from './enemies.js';
-import { random, dist2, position } from './world.js';
+import { newId, random, dist2, position } from './world.js';
 import { stat } from './perks.js';
 
 export function charge(c,amount) {
@@ -15,9 +15,9 @@ function select(c,source,r,mode,air,min=0,owl=false,exclude=null,secondary=false
   for (const e of c.grid.near(source.x,source.z,r,c.targets)) {
     if (e.hp<=0 || (!air && e.flying) || (!secondary && e.hidden && !e.revealed) || exclude?.includes(e.id)) continue;
     const d2=dist2(source,e);
-    if (d2<min*min) continue;
+    if (min && d2<Math.max(0,min-e.size)**2) continue;
     const left=c.paths.get(e.pathId).length-e.d;
-    const score=mode==='close'?d2:mode==='strong'?-e.hp:mode==='last'?-left:left;
+    const score=mode==='close'?d2:mode==='strong'?-e.maxHp:mode==='last'?-left:left;
     const priority=Number(owl && (e.hidden||e.flying));
     if (priority>bestPriority || (priority===bestPriority && (score<bestScore || (score===bestScore && e.id<best.id)))) {
       best=e; bestScore=score; bestPriority=priority;
@@ -51,17 +51,22 @@ export function poison(c,e,stacks,dps,max,shred,owner) {
   pool.dps=Math.max(pool.dps,dps); pool.shred=Math.max(pool.shred,shred);
   pool.owner=owner; pool.t=STATUS.poisonTime; e.poison=pool.stacks;
 }
-export function hit(c,e,p,x,z,scale=1) {
+export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.dtype==='beam') {
   if (e.hp<=0) return;
   const m=c.mob.get(e), table=DAMAGE[p.dtype];
   const vuln=(m.mark>0?m.markValue:0)+(e.frozen?p.shatter:0)+(e.wet && p.dtype==='elec'?STATUS.wetShock+p.wetShock:0)+(e.boss?p.bossHunter:0);
-  const raw=p.dmg*scale*(p.crit?STATUS.critMul:1)*(1+vuln)*(e.rolling?table.rolling:1);
+  const cover=area && e.hidden && !e.revealed ? STATUS.hiddenAreaDamage : 1;
+  const base=p.dmg*scale*cover*(e.boss && p.by==='ult' ? ULT.bossDamage : 1);
+  const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*(e.rolling?table.rolling:1);
   const armor=Math.max(0,e.armor-m.pool.shred*m.pool.stacks)*(1-p.armorPierce);
   const net=Math.max(raw*table.floor,raw-armor*table.armor);
   const dmg=Math.min(e.hp,Math.round(net*10)/10);
-  e.hp=Math.max(0,e.hp-dmg); e.hitT=0; e.hitX=e.x-x; e.hitZ=e.z-z;
+  e.hp=Math.max(0,e.hp-dmg);
   if (p.by==='dot') c.emit('dot',{id:e.id,dmg,dtype:p.dtype});
-  else c.emit('hit',{id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit});
+  else {
+    e.hitT=0; e.hitX=e.x-x; e.hitZ=e.z-z;
+    c.emit('hit',{id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit});
+  }
   const t=c.towerById.get(p.owner);
   if (t) {
     t.dmgDealt+=dmg;
@@ -75,7 +80,9 @@ export function hit(c,e,p,x,z,scale=1) {
   }
   c.s.stats.dmgDealt+=dmg; c.s.stats.chapterStats.dmgDealt+=dmg;
   if (p.by!=='ult' && !c.s.hero.casting && (p.owner==='hero'||typeof p.owner==='number')) {
-    charge(c,dmg*c.ultCharge/(c.data.TUNING.ultCost*c.s.wave.hpMul));
+    const cost=c.data.TUNING.ultCost;
+    const chapterCost=Array.isArray(cost)?cost[c.s.chapter-1]:cost;
+    charge(c,dmg*c.ultCharge/(chapterCost*c.s.wave.hpMul));
   }
   m.lastBy=p.by; m.lastTower=typeof p.owner==='number'?p.owner:null;
   if (p.poison) poison(c,e,1,p.poison,p.poisonMax,p.shred,p.owner);
@@ -102,7 +109,7 @@ export function hit(c,e,p,x,z,scale=1) {
 }
 function launch(c,kind,source,target,p,height=1.1) {
   const tx=target.x, ty=target.id!=null?target.y+target.size*0.6:0.12, tz=target.z;
-  const q={ id:c.nextId++,kind,x:source.x,y:height,z:source.z,vx:0,vy:0,vz:0,targetId:target.id??null,owner:p.owner,payload:p };
+  const q={ id:newId(c),kind,x:source.x,y:height,z:source.z,vx:0,vy:0,vz:0,targetId:target.id??null,owner:p.owner,payload:p };
   const ballistic=kind==='chestnut'||kind==='mortar'||kind==='spike'||kind==='ultCone';
   const m={ age:0,tx,ty,tz,sx:q.x,sy:q.y,sz:q.z,ballistic,life:Math.max(DT,Math.hypot(tx-q.x,ty-q.y,tz-q.z)/FLIGHT.speed[kind]),
     reach:0 };
@@ -135,13 +142,15 @@ function impact(c,q,m) {
   if (e && e.hp>0 && (p.air||!e.flying)) hit(c,e,p,m.sx,m.sz);
   if (q.kind==='jet' && p.pierce>1) {
     const dx=m.tx-m.sx,dz=m.tz-m.sz,len=Math.hypot(dx,dz)||1,ux=dx/len,uz=dz/len,candidates=[];
+    const jetRadius=0.2;
     for (const other of c.grid.near(m.sx,m.sz,m.reach,c.area)) {
       if (other===e||other.flying||other.hp<=0) continue;
       const dx=other.x-m.sx,dz=other.z-m.sz,along=dx*ux+dz*uz;
-      if (along>=0 && Math.abs(dx*uz-dz*ux)<=other.size+0.2) candidates.push({other,along});
+      const nearest=Math.min(m.reach,Math.max(0,along));
+      if ((dx-nearest*ux)**2+(dz-nearest*uz)**2 <= (other.size+jetRadius)**2) candidates.push({other,along});
     }
     candidates.sort((a,b)=>a.along-b.along || a.other.id-b.other.id);
-    for (let i=0;i<Math.min(p.pierce-1,candidates.length);i++) hit(c,candidates[i].other,p,m.sx,m.sz);
+    for (let i=0;i<Math.min(p.pierce-1,candidates.length);i++) hit(c,candidates[i].other,p,m.sx,m.sz,1,true);
   }
 }
 export function projectiles(c) {
@@ -195,16 +204,27 @@ function beams(c,t,b,p,first,elapsed) {
     const heat=old ? Math.min(1,old.heat+elapsed/b.beam.rampTime) : 0;
     next.push({targetId:e.id,heat}); used.push(e.id);
     hit(c,e,p,t.x,t.z,(1+heat*(b.beam.mult-1))/4);
-    if (i+1<b.beam.beams) e=select(c,t,t.range,t.targetMode,true,0,false,used);
+    if (i+1<b.beam.beams) e=select(c,t,t.range,t.targetMode,true,0,false,used,true);
   }
   t.beams=next;
+}
+function queenTargets(c,t,b,first) {
+  const targets=[first], used=c.chainIds;
+  used.length=0;
+  while (targets.length<b.bees) {
+    used.push(targets.at(-1).id);
+    const next=select(c,t,t.range,t.targetMode,b.air,b.minRange,false,used);
+    if (!next) break;
+    targets.push(next);
+  }
+  return targets;
 }
 function fire(c,t,b,e,elapsed) {
   const m=towerMemory(c,t), p=towerPayload(c,t,b);
   if (t.type==='fountain' && b.id!=='jet') {
     m.pulses++; if (b.freezeEvery && m.pulses%b.freezeEvery===0) p.freeze=b.freezeDur;
     c.emit('pulse',{towerId:t.id,x:t.x,z:t.z,r:t.range,kind:b.id??'fountain'});
-    for (const other of c.grid.near(t.x,t.z,t.range,c.area)) if (!other.flying) hit(c,other,p,t.x,t.z);
+    for (const other of c.grid.near(t.x,t.z,t.range,c.area)) if (!other.flying) hit(c,other,p,t.x,t.z,1,true);
   } else if (t.type==='shroom') lightning(c,t,b,p,e);
   else if (b.beam) beams(c,t,b,p,e,elapsed);
   else {
@@ -213,9 +233,10 @@ function fire(c,t,b,e,elapsed) {
     if (t.type==='sling'&&!kind) kind='pinecone';
     if (t.type==='cannon' && kind!=='mortar') kind='chestnut';
     const shots=b.bees||b.shots;
+    const swarm=b.id==='queen'?queenTargets(c,t,b,e):null;
     for (let i=0;i<shots;i++) {
       const part=i?{...p,crit:b.crit>0 && random(c)<b.crit}:p;
-      launch(c,kind,t,e,part).reach=t.range;
+      launch(c,kind,t,swarm?swarm[i%swarm.length]:e,part).reach=t.range;
       if ((t.type==='sling'||kind==='owl') && c.doubleShot && random(c)<c.doubleShot) {
         launch(c,kind,t,e,{...part,crit:b.crit>0 && random(c)<b.crit});
       }
@@ -229,6 +250,7 @@ export function act(c) {
     const e=select(c,h,HERO.range,'first',true);
     if (e) {
       const p=payload(c,'hero','hero',null,stat(c,'heroStat','dmg',HERO.dmg*(1+HERO.levelDmg*(h.level-1))),'phys',true,'hero');
+      p.crit=random(c)<c.heroCrit;
       launch(c,'pinecone',h,e,p,0.8); h.throwT=0;
       if (!h.moving) h.yaw=Math.atan2(e.x-h.x,e.z-h.z);
       c.heroCooldown=Math.max(-DT,c.heroCooldown)+1/HERO.rate;
@@ -241,7 +263,7 @@ export function act(c) {
       c.emit('pulse',{towerId:t.id,x:t.x,z:t.z,r:b.detect,kind:'lantern'}); m.glow=1;
     }
     if (!b.rate) continue;
-    const speed=(1+(t.cheered?c.cheer:0))*(t.overdrive?1+CRATE.rate:1);
+    const speed=(1+(t.cheered?c.cheer:0))*(t.overdrive?1+CRATE.rate:1)*(c.s.fever.t?FEVER.rate:1);
     // Cooldown is measured in attack cycles, so aura changes apply immediately.
     m.cooldown-=DT*b.rate*speed;
     if (m.cooldown>1e-9) continue;
@@ -278,9 +300,15 @@ export function startUlt(c) {
     for (const other of group) if (other.hp>0) count++;
     if (count>best || (count===best && e.id<target.id)) { best=count; target=e; }
   }
-  c.cast={x:target.x,z:target.z,fired:0,dmg:ULT.dmg+ULT.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex)};
+  const baseDamage=ULT.dmg+ULT.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex);
+  c.cast={x:target.x,z:target.z,fired:0,crateCharge:0,dmg:baseDamage*c.s.wave.hpMul};
   h.casting=ULT.duration; h.ult=0; h.ultReady=false;
   c.emit('ult',{x:target.x,z:target.z,r:ULT.splash});
+}
+export function finishCast(c) {
+  c.s.hero.casting=0;
+  if (c.cast?.crateCharge) charge(c,c.cast.crateCharge);
+  c.cast=null;
 }
 export function barrage(c) {
   const h=c.s.hero, cast=c.cast;

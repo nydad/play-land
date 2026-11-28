@@ -1,13 +1,14 @@
 import { ENEMIES } from '../data/enemies.js';
 import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY } from '../data/constants.js';
-import { dec, dist2, position } from './world.js';
+import { newId, dec, dist2, position } from './world.js';
 import { towerMemory } from './towers.js';
 
 export function waveHp(c,index) {
   const endless = c.s.mode==='endless', exponent = endless ? index-ENDLESS.offset+ENDLESS.hpOffset : index-1;
-  return Math.min(ENDLESS.maxMultiplier,WAVE.growth ** Math.min(400,exponent) * c.data.TUNING.chapterHpMul[c.s.chapter-1]) * DIFFICULTY[c.s.difficulty].hp;
+  const swarm=c.waveById.get(index)?.mod==='swarm';
+  return Math.min(ENDLESS.maxMultiplier,WAVE.growth ** Math.min(400,exponent) * c.data.TUNING.chapterHpMul[c.s.chapter-1]) * DIFFICULTY[c.s.difficulty].hp*(swarm?0.6:1);
 }
-export function spawn(c,type,pathId,wave,elite=false,d=0) {
+export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,bush=false) {
   const a = ENEMIES[type], boss = !!a.boss;
   let mul = waveHp(c,wave);
   if (boss) {
@@ -15,10 +16,10 @@ export function spawn(c,type,pathId,wave,elite=false,d=0) {
     if (c.s.mode==='endless') mul *= Math.min(ENDLESS.maxMultiplier,ENDLESS.bossGrowth ** Math.min(120,(wave-ENDLESS.offset)/ENDLESS.bossEvery));
   }
   const maxHp = a.hp*mul*(elite ? WAVE.eliteHp : 1), flying = a.traits.includes('flying');
-  const e = { id:c.nextId++,type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:a.armor,size:a.size*(elite?WAVE.eliteSize:1),
+  const e = { id:newId(c),type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:a.armor,size:a.size*(elite?WAVE.eliteSize:1),
     elite,boss,flying,hidden:a.traits.includes('hidden'),revealed:false,rolling:false,frozen:0,stunned:0,slow:0,wet:0,poison:0,
     hitT:99,hitX:0,hitZ:0,pouch:0,ability:null,abilityT:0,pathId,d,spawnT:0 };
-  const m = { segment:0, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
+  const m = { segment:0, lateral, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, fear:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0,
     pool:{stacks:0,dps:0,shred:0,t:0,max:0,owner:null,clock:0}, lastBy:'hero',lastTower:null, dead:false };
   position(e,c.paths.get(pathId),m);
@@ -26,7 +27,13 @@ export function spawn(c,type,pathId,wave,elite=false,d=0) {
   c.mob.set(e,m); c.enemyById.set(e.id,e); c.s.enemies.push(e); c.grid.add(e);
   c.waveById.get(wave).alive++;
   if (!c.seen.has(type)) { c.seen.add(type); c.emit('newEnemy',{enemy:type}); }
-  c.emit('spawn',{id:e.id,enemy:type,x:e.x,z:e.z,elite,boss});
+  c.emit('spawn',{id:e.id,enemy:type,x:e.x,z:e.z,elite,boss,...(bush && {bush:true})});
+  if (elite && !c.s.run.seenElite) {
+    c.s.run.seenElite=true;
+    c.emit('newElite',{});
+    // Persist the run flag even if this spawn was delayed past the wave checkpoint.
+    c.emit('checkpoint',{kind:'wave'});
+  }
   if (boss) {
     const hud = { id:e.id,type,hp:e.hp,maxHp:e.maxHp,phase:0 };
     m.hud = hud; c.s.bosses.push(hud); bossEvent(c,e,'intro',0);
@@ -73,8 +80,7 @@ export function reveal(c) {
     if (t.stunned || t.disabled) continue;
     const b=towerMemory(c,t).base;
     if (!b.detect) continue;
-    const r=b.id==='sniper'?t.range:b.detect;
-    for (const e of c.grid.near(t.x,t.z,r,c.neighbors)) {
+    for (const e of c.grid.near(t.x,t.z,b.detect,c.neighbors)) {
       c.mob.get(e).inLight=true;
     }
   }
@@ -87,6 +93,8 @@ export function reveal(c) {
   }
 }
 export function moveEnemies(c) {
+  const chapterSpeed=c.data.TUNING.speedMul?.[c.s.chapter-1]??WAVE.speedMul;
+  const speedMul=chapterSpeed*DIFFICULTY[c.s.difficulty].speed;
   for (const t of c.lamps) {
     const b=towerMemory(c,t).base;
     for (const e of c.grid.near(t.x,t.z,b.detect,c.neighbors)) {
@@ -114,7 +122,8 @@ export function moveEnemies(c) {
     if (m.enrage || m.charge>0) speed*=a.ability.speedMul;
     if (!e.frozen && !e.stunned) {
       const route=c.paths.get(e.pathId);
-      e.d=Math.min(route.length,e.d+DT*speed*DIFFICULTY[c.s.difficulty].speed*(1-Math.min(STATUS.maxSlow,e.slow)));
+      const rush=c.waveById.get(e.wave).mod==='rush'?1.3:1;
+      e.d=Math.min(route.length,e.d+DT*speed*speedMul*rush*(1-Math.min(STATUS.maxSlow,e.slow)));
       position(e,route,m);
     }
     if (e.frozen && !(e.frozen=dec(e.frozen,DT))) status(c,e,'frozen',false);

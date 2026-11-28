@@ -1,25 +1,11 @@
 import * as THREE from 'three';
-import { TOWERS, levelCost } from '../data/towers.js';
-import { PERKS } from '../data/perks.js';
+import { levelCost } from '../data/towers.js';
+import { upgradeDiscount } from './reward-cues.js';
 import { FEEL } from './feel.js';
 
-const perkData = new Map(PERKS.map((p) => [p.id, p.effect]));
 const warm = new THREE.Color(0xfff6bb),
   hot = new THREE.Color(0xff741e),
   beamColor = new THREE.Color();
-function multiplier(effect, kind, stat, stacks, family) {
-  if (!effect) return 0;
-  if (effect.kind === 'multi') {
-    let value = 0;
-    for (const e of effect.effects) value += multiplier(e, kind, stat, stacks, family);
-    return value;
-  }
-  return effect.kind === kind &&
-    effect.stat === stat &&
-    (!family || effect.family === family || effect.family === 'all')
-    ? ((effect.mul ?? 1) - 1) * stacks
-    : 0;
-}
 function turn(from, to, k) {
   return from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
 }
@@ -99,6 +85,16 @@ export class Village {
     p.t = time;
     rig.update(dt, p);
     this.batches.sync(rec, t.stunned ? 0xacacb7 : 0xffffff, 0, t.stunned ? 0.78 : 0);
+    if (t.buffed) {
+      // The muzzle follows the head height on every branch. Keep the orbit centered on the tower.
+      const height = rig.parts.muzzle ? this.tip.setFromMatrixPosition(rig.parts.muzzle.matrixWorld).y : 1.8;
+      const radius = 0.87 * root.scale.x;
+      for (let i = 0; i < 3; i++) {
+        const angle = time * 1.8 + t.id + i * Math.PI * 2 / 3;
+        this.fx.glow(t.x + radius * Math.cos(angle), height + 0.18 * Math.sin(2 * angle),
+          t.z + radius * Math.sin(angle), 0.18, 0xeaff79, 1);
+      }
+    }
     if (!periodic && !t.beams.length && !t.overdrive) return;
     if (t.disabled && periodic && (this.step + t.id) % 4 === 0)
       this.fx.burst('dust', t.x, 0.12, t.z, 2, 0xb8a48b, 0.8);
@@ -124,7 +120,7 @@ export class Village {
       if (periodic && (this.step + e.id) % 2 === 0) this.fx.burst('star', e.x, y, e.z, 1, 0xffc553, 1.35);
     }
   }
-  plot(p, t, h, time, discount, detectMul) {
+  plot(p, t, h, time, discount) {
     let rec = this.plots.get(p.id);
     if (!p.open && !rec) return;
     if (!rec) {
@@ -174,11 +170,8 @@ export class Village {
         this.fx.mark(p.padX, 0.28, p.padZ, 0.775, 0xa5edff, 0.95, 0.92, h.armT / 0.8);
         if (t.range > 0) this.fx.mark(t.x, 0.055, t.z, t.range, 0x93c9ee, 0.24, 0.985);
         if (t.type === 'lantern') {
-          const base =
-            t.level > 3
-              ? TOWERS.lantern.branches[t.branch]?.levels[t.level - 4]
-              : TOWERS.lantern.levels[t.level - 1];
-          if (base) this.fx.mark(t.x, 0.06, t.z, base.detect * detectMul, 0xffd369, 0.37, 0.985);
+          this.fx.mark(t.x, 0.06, t.z, t.detect, 0xffd369, 0.37, 0.985);
+          if (t.buffR > 0) this.fx.mark(t.x, 0.06, t.z, t.buffR, 0xeaff79, 0.23, 0.99);
         }
       }
     }
@@ -205,17 +198,11 @@ export class Village {
         this.towers.delete(id);
         this.towerById.delete(id);
       }
-    let discount = 1,
-      detectMul = 1;
-    for (const own of s.perks.owned) {
-      const e = perkData.get(own.id);
-      discount += multiplier(e, 'eco', 'upgradeCost', own.stacks);
-      detectMul += multiplier(e, 'towerStat', 'detect', own.stacks, 'lantern');
-    }
+    const discount = upgradeDiscount(s);
     const h = s.hero,
       ground = this.terrain.height(h.x, h.z);
     for (const p of s.plots)
-      this.plot(p, this.towerById.get(p.towerId), h, time, Math.max(0.6, discount), detectMul);
+      this.plot(p, this.towerById.get(p.towerId), h, time, discount);
     const root = this.hero.rig.root,
       p = this.params;
     root.position.set(h.x, ground + (h.padPlotId != null ? 0.22 : 0), h.z);
@@ -226,6 +213,7 @@ export class Village {
     p.onPad = h.padPlotId != null;
     p.t = time;
     if (s.phase === 'victory') {
+      p.t = this.fx.festivalAge;
       root.position.set(s.barn.x - 0.5, 0, s.barn.z + 5.1);
       root.rotation.y = 1.95;
       p.speed = 0;
@@ -260,7 +248,7 @@ export class Village {
         0.45,
       );
     p.hpFrac = s.barn.hp / s.barn.maxHp;
-    p.hitT = s.barn.hitT ?? 99;
+    p.hitT = s.phase === 'victory' || s.phase === 'perk' ? 99 : (s.barn.hitT ?? 99);
     this.barn.rig.update(dt, p);
     this.batches.sync(this.barn, 0xffffff, Math.max(0, 1 - p.hitT / FEEL.flash) * this.fx.feel.flash);
   }

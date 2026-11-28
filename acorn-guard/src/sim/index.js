@@ -3,22 +3,23 @@ import { WAVES } from '../data/waves.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { PERKS } from '../data/perks.js';
 import { TUNING } from '../data/tuning.js';
-import { DT, HERO, DIFFICULTY, ENDLESS, WAVE } from '../data/constants.js';
+import { DT, HERO, DIFFICULTY, ENDLESS, WAVE, PERK_RULE } from '../data/constants.js';
 import { initWorld, dec, clone } from './world.js';
 import { refresh, levels, pick, xpNext, perkCatalog } from './perks.js';
-import { capture, restore, readSave, RULES_VERSION } from './checkpoint.js';
+import { capture, restore, readSave, validRunId, bindCheckpointCounters, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
 import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, options } from './towers.js';
-import { act, barrage, projectiles, dots, startUlt } from './combat.js';
+import { act, barrage, projectiles, dots, startUlt, finishCast } from './combat.js';
 import { deaths, leaks, coins, crates, crateInterval } from './economy.js';
 import { moveEnemies, abilities, reveal } from './enemies.js';
-import { chapterStats, chapter, finishIntro, startWave, spawner, complete, callState } from './waves.js';
+import { chapterStats, chapter, nextChapter, finishIntro, startWave, spawner, complete, callState } from './waves.js';
 import { todo } from './todo.js';
+import { tickFever } from './luck.js';
 export { RULES_VERSION };
 export { PERK_STATS } from './perks.js';
 
+const padPhases=['build','countdown','wave','chapterClear'];
 const phases={
-  build:['build','countdown','wave','chapterClear'],branch:['build','countdown','wave','chapterClear'],
-  sell:['build','countdown','wave','chapterClear'],targetMode:['build','countdown','wave','chapterClear'],
+  build:padPhases,branch:padPhases,sell:padPhases,holdSell:padPhases,targetMode:padPhases,
   callWave:['build','countdown','wave'],ready:['build'],ult:['countdown','wave'],pickPerk:['perk'],reroll:['perk'],
   skipIntro:['chapterIntro'],nextChapter:['chapterClear'],retry:['lost'],difficulty:['chapterIntro','build','countdown','wave','chapterClear'],
 };
@@ -41,17 +42,24 @@ function changeDifficulty(c,value) {
 }
 function command(c,cmd) {
   if (!cmd || typeof cmd!=='object' || typeof cmd.type!=='string' || !Object.hasOwn(phases,cmd.type)) return 'badArg';
+  if (cmd.type==='holdSell' && cmd.on===false) { c.sellHold=null; return; }
   if (!phases[cmd.type].includes(c.s.phase)) return 'phase';
   switch (cmd.type) {
-    case 'build': case 'branch': case 'targetMode': case 'sell': return padCommand(c,cmd);
+    case 'build': case 'branch': case 'targetMode': case 'sell': case 'holdSell': return padCommand(c,cmd);
     case 'skipIntro': finishIntro(c); break;
-    case 'nextChapter': c.s.chapter++; chapter(c,false); break;
+    case 'nextChapter': nextChapter(c); break;
     case 'callWave': case 'ready':
       if (!c.s.wave.canCall) return 'noCall';
       startWave(c,true); break;
     case 'pickPerk': case 'reroll': {
+      const cleared=c.s.suspended?.phase==='chapterClear';
+      const chapterStart=c.s.suspended?.phase==='build';
       const reason=pick(c,cmd);
-      if (!reason) { reconcilePrices(c); auras(c); callState(c); }
+      if (!reason) {
+        reconcilePrices(c); auras(c); callState(c);
+        if (cleared) c.checkpoint(null);
+        else if (chapterStart) c.checkpoint(c.s.wave.next,true);
+      }
       return reason;
     }
     case 'ult': return startUlt(c);
@@ -59,15 +67,16 @@ function command(c,cmd) {
     case 'retry': {
       const from=cmd.from;
       if ((from!=='wave' && from!=='chapter') || !c.cp[from]) return 'noCheckpoint';
-      restore(c,c.cp[from],'retry'); break;
+      restore(c,c.cp[from],'retry',from); break;
     }
   }
 }
 function tick(c) {
   const s=c.s;
-  c.tick++; s.t=c.tick*DT;
+  c.tick=Math.min(MAX_COUNTER,c.tick+1); s.t=c.tick*DT;
   if (s.barn.hitT!==null) s.barn.hitT+=DT;
   c.comboT=dec(c.comboT,DT); if (!c.comboT) s.stats.combo=0;
+  if (s.phase!=='chapterClear' && !c.replayCountdown) tickFever(c);
   moveHero(c); wake(c); pads(c);
   spawner(c);
   auras(c); moveEnemies(c); abilities(c);
@@ -76,9 +85,16 @@ function tick(c) {
   act(c); barrage(c); projectiles(c); dots(c); deaths(c);
   if (leaks(c)) { callState(c); return; }
   coins(c); crates(c);
-  s.hero.casting=dec(s.hero.casting,DT); if (!s.hero.casting) c.cast=null;
-  complete(c);
+  if (s.hero.casting && !(s.hero.casting=dec(s.hero.casting,DT))) finishCast(c);
+  const cleared=complete(c);
+  // At the ceiling another endless wave reuses the final index. Wait until the
+  // previous wave clears so its living enemies keep their original wave owner.
+  if (s.mode==='endless' && s.wave.latest===MAX_COUNTER) {
+    if (s.wave.running.length) s.wave.nextIn=null;
+    else s.wave.nextIn??=c.data.CHAPTERS[s.chapter-1].countdown;
+  }
   if (s.phase!=='victory') levels(c);
+  if (cleared) c.checkpoint(null);
   callState(c);
 }
 function seedFor(seed) {
@@ -87,43 +103,50 @@ function seedFor(seed) {
   for (const ch of String(seed??1)) hash=Math.imul(hash^ch.charCodeAt(0),16777619);
   return hash>>>0;
 }
-export function createSim({seed=1,difficulty='normal',mode='story',practice=false,save=null,data=null}={}) {
+export function createSim({seed=1,runId,mode='story',practice=false,save=null,data=null}={}) {
+  if (runId!==undefined && !validRunId(runId)) throw Error('badSave');
   const c={
     data:{MAP,WAVES,CHAPTERS,PERKS,TUNING,...data},events:[],cp:{wave:null,chapter:null},acc:0,tick:0,chapterTick:0,
-    mx:0,mz:0,heroCooldown:0,rng:seedFor(seed),nextId:1,revision:0,seen:new Set(),cast:null,padId:null,deaths:[],lamps:[],
+    mx:0,mz:0,heroCooldown:0,rng:seedFor(seed),nextId:1,revision:0,seen:new Set(),cast:null,savedOffer:null,padId:null,deaths:[],lamps:[],
+    feverGrace:0,rain:null,skippedCountdown:0,replayCountdown:false,
     towerMem:new WeakMap(),shotMem:new WeakMap(),coinMem:new WeakMap(),mob:new WeakMap(),schedules:new WeakMap(),
-    comboT:0,pickT:0,streak:0,autoCarry:0,everUpgrade:false,
+    comboT:0,killWindow:[],lastMultiKillTick:null,pickT:0,streak:0,autoCarry:0,everUpgrade:false,sellHold:null,todoLines:[],
     emit(type,fields) { this.events.push({type,...fields}); },
     phase(phase,time=0) {
       const s=this.s,prev=s.phase;
       s.phase=phase; s.phaseT=time;
+      if (this.sellHold && !padPhases.includes(phase)) this.sellHold=null;
       if (prev!==phase) this.emit('phase',{phase,prev});
     },
-    checkpoint(next) { capture(this,next); },
+    checkpoint(next,chapterStart) { capture(this,next,chapterStart); },
   };
   initWorld(c); prepareCoverage(c); c.cards=perkCatalog(c.data.PERKS);
-  difficulty=typeof difficulty==='string' && Object.hasOwn(DIFFICULTY,difficulty)?difficulty:'normal';
+  const difficulty='normal'; // New runs accept legacy options and always start on the story curve.
   const endless=mode==='endless', hp=endless?ENDLESS.barn:DIFFICULTY[difficulty].barn;
   const map=c.data.MAP,[x,z]=map.heroStart;
   const s=c.s={
-    gen:0,t:0,run:{seed:c.rng,startDifficulty:difficulty,difficulty,assisted:false,practice:!!practice,retries:0},
+    gen:0,t:0,run:{...(runId !== undefined && {id:runId}),seed:c.rng,startDifficulty:difficulty,difficulty,assisted:false,practice:!!practice,retries:0,seenElite:false},
     mode:endless?'endless':'story',difficulty,chapter:endless?c.data.CHAPTERS.length:1,phase:'chapterIntro',phaseT:WAVE.intro,suspended:null,wave:null,
     money:endless?ENDLESS.money:(c.data.CHAPTERS[0].startMoney??WAVE.openingMoney),barn:{x:map.barn.x,z:map.barn.z,hp,maxHp:hp,hitT:null},
     hero:{x,z,yaw:0,speed:0,moving:false,level:1,xp:0,xpNext:xpNext(c,1),ult:0,ultReady:false,casting:0,throwT:99,
       magnetR:HERO.magnet,revealR:HERO.reveal,auraR:HERO.auraR,padPlotId:null,padDwell:0,armT:0},
-    bosses:[],enemies:[],towers:[],projectiles:[],coins:[],crates:[],
+    fever:{gauge:0,t:0},bosses:[],enemies:[],towers:[],projectiles:[],coins:[],crates:[],
     plots:map.plots.map(p=>({id:p.id,chapter:p.chapter,x:p.x,z:p.z,padX:p.pad[0],padZ:p.pad[1],towerId:null,paid:0,payCarry:0,open:false})),
-    perks:{owned:[],offer:null,pending:0,rerolls:1},unlocked:[],openPaths:[],
-    stats:{kills:0,leaks:0,collected:0,autoCollected:0,stolen:0,dmgDealt:0,combo:0,bestCombo:0,chapterTimes:[],chapterStats:chapterStats(),picks:[]},endless:{wave:0},
+    perks:{owned:[],offer:null,pending:0,rerolls:PERK_RULE.rerolls},unlocked:[],openPaths:[],
+    stats:{kills:0,leaks:0,collected:0,autoCollected:0,stolen:0,dmgDealt:0,combo:0,bestCombo:0,chapterTimes:[],chapterStats:chapterStats(),picks:[]},endless:{wave:0,current:0},
   };
   for (const p of s.plots) c.plotById.set(p.id,p);
   refresh(c);
   if (save!==null) {
     readSave(c,save);
+    const assignId=s.run.id===undefined && runId!==undefined;
+    if (assignId) s.run.id=runId;
     if (practice) s.run.practice=true;
     restore(c,c.cp.wave??c.cp.chapter,'load');
+    if (assignId && !c.events.some(e=>e.type==='checkpoint')) c.emit('checkpoint',{kind:c.cp.wave?'wave':'chapter'});
   }
   else { c.emit('reset',{gen:s.gen,reason:'start'}); c.crateT=crateInterval(c); chapter(c,true); }
+  bindCheckpointCounters(c);
   return {
     state:s,
     get checkpoints() { return Object.freeze({...c.cp}); },
@@ -137,6 +160,7 @@ export function createSim({seed=1,difficulty='normal',mode='story',practice=fals
     cmd(cmd) {
       const reason=command(c,cmd);
       if (reason) { c.emit('reject',{cmd:typeof cmd?.type==='string'?cmd.type:null,reason}); return {ok:false,reason}; }
+      if (cmd.type==='build' || cmd.type==='retry' || cmd.type==='nextChapter') bindCheckpointCounters(c);
       return {ok:true};
     },
     step(dt) {

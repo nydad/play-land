@@ -1,0 +1,1032 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CHAPTERS } from '../src/data/chapters.js';
+import { CRATE, DT, WAVE } from '../src/data/constants.js';
+import { practiceSim } from '../src/game/practice.js';
+import { createSaveStore } from '../src/game/save.js';
+import { createSim } from '../src/sim/index.js';
+import { makeMvpBook, records, remember } from '../src/ui/share.js';
+
+const STORY = 'acorn-guard-save-v1', FOREST = 'acorn-guard-endless-v1';
+const RECORDS = 'acorn-guard-records-v1', LEASE = 'acorn-guard-lease';
+const FIRST = 'aa00000000000007', SECOND = 'bb00000000000007';
+const conflict = '다른 탭에서 바뀐 기록이 있어요. 여기서는 저장하지 않아요';
+const checkpoint = [{ type: 'checkpoint' }];
+
+function envelope(wave = 1, id = FIRST, mode = 'story') {
+  const save = createSim({ seed: 7, runId: id, mode }).save();
+  if (wave > 1) {
+    const cp = structuredClone(save.checkpoints.wave);
+    save.checkpoints.wave = cp;
+    const next = (mode === 'endless' ? 50 : 0) + wave;
+    Object.assign(cp.wave, { latest: next - 1, latestIndex: wave - 2, next });
+    cp.waveStart = { called: false, bonus: 0 };
+    cp.tick = wave * 60;
+    cp.t = wave;
+    if (mode === 'endless') cp.endless = { current: wave - 1, wave: wave - 1 };
+  }
+  return save;
+}
+
+test('wave 30 replays the 80-acorn call exactly once', () => {
+  const sim = practiceSim(4, { seed: 7 }), state = sim.state;
+  assert.ok(sim.cmd({ type: 'ready' }).ok);
+  for (let i = 0; i < 6000 && !state.wave.canCall; i++) {
+    if (state.phase === 'perk') sim.cmd({ type: 'pickPerk', offerId: state.perks.offer.id, index: 0 });
+    else sim.step(DT);
+  }
+  assert.deepEqual([state.wave.next, state.wave.nextIn, state.wave.callBonus], [30, 10, 80]);
+  // Use the review's wallet so changes to chapter 4 loot do not alter this replay fixture.
+  state.money = 2151;
+  assert.ok(sim.cmd({ type: 'callWave' }).ok);
+  assert.equal(state.money, 2231);
+  const save = JSON.parse(JSON.stringify(sim.save()));
+  assert.equal(save.checkpoints.wave.money, 2151);
+  assert.deepEqual(save.checkpoints.wave.waveStart, { called: true, bonus: 80 });
+
+  for (const manual of [true, false]) {
+    const replay = createSim({ save });
+    assert.equal(replay.state.money, 2151);
+    assert.equal(replay.state.wave.callBonus, 80);
+    if (manual) assert.ok(replay.cmd({ type: 'callWave' }).ok);
+    else for (let i = 0; i < Math.round(WAVE.retry / DT); i++) replay.step(DT);
+    assert.equal(replay.state.money, 2231);
+    assert.equal(replay.state.wave.latest, 30);
+    assert.equal(replay.cmd({ type: 'callWave' }).ok, false);
+    const events = replay.drainEvents();
+    assert.deepEqual(events.filter(e => e.type === 'callEarly'), [{ type: 'callEarly', globalIndex: 30, bonus: 80 }]);
+    assert.deepEqual(events.filter(e => e.type === 'waveStart').map(e => e.called), [true]);
+    const again = createSim({ save: replay.save() });
+    assert.equal(again.state.money, 2151);
+    assert.ok(again.cmd({ type: 'callWave' }).ok);
+    assert.equal(again.state.money, 2231);
+  }
+
+  const natural = envelope(2); // A timer expired with no skipped time.
+  const replay = createSim({ save: natural }), wallet = replay.state.money;
+  assert.equal(replay.state.wave.callBonus, 0);
+  assert.ok(replay.cmd({ type: 'callWave' }).ok);
+  assert.equal(replay.state.money, wallet);
+  assert.ok(!replay.drainEvents().some(e => e.type === 'callEarly'));
+  for (const bonus of [-1, 0.5, 81, 2 ** 40]) {
+    save.checkpoints.wave.waveStart.bonus = bonus;
+    assert.throws(() => createSim({ save }), /badSave/);
+  }
+});
+
+test('wave 2 rejects impossible skipped countdown time', () => {
+  const save = envelope(2), cp = save.checkpoints.wave;
+  const countdown = CHAPTERS[0].countdown, maxSkip = countdown - WAVE.autoNext;
+  const bonus = Math.floor(countdown * (2 + 0.2 * cp.wave.next));
+  Object.assign(cp, { skippedCountdown: maxSkip, waveStart: { called: true, bonus } });
+  assert.doesNotThrow(() => createSim({ save }));
+  for (const bad of [2 ** 40, countdown + 1, maxSkip + DT, -DT]) {
+    cp.skippedCountdown = bad;
+    assert.throws(() => createSim({ save }), /badSave/);
+  }
+  cp.skippedCountdown = 0;
+  for (const mode of ['story', 'endless']) {
+    const opening = envelope(1, FIRST, mode);
+    opening.checkpoints.chapter.skippedCountdown = DT;
+    assert.throws(() => createSim({ save: opening }), /badSave/);
+  }
+  const cleared = envelope(8);
+  const card = cleared.checkpoints.wave;
+  Object.assign(card, { cleared: 1, waveStart: null });
+  Object.assign(card.wave, { next: null, latestIndex: 7, latest: 8 });
+  cleared.checkpoints.chapter = card;
+  assert.doesNotThrow(() => createSim({ save: cleared }));
+  card.skippedCountdown = DT;
+  assert.throws(() => createSim({ save: cleared }), /badSave/);
+});
+
+test('rain needs a future drop and a purse earned by the saved wave', () => {
+  const save = practiceSim(4, { seed: 7 }).save(), cp = save.checkpoints.wave;
+  const period = Math.round(CRATE.rainInterval / DT);
+  const purse = CRATE.money + CRATE.waveMoney * cp.wave.latest;
+  for (const rain of [{ ticks: 1, remaining: 100 }, { ticks: period - 1, remaining: 1 },
+    { ticks: period, remaining: purse + 1 }]) {
+    cp.rain = rain;
+    assert.throws(() => createSim({ save }), /badSave/);
+  }
+  cp.rain = { ticks: 1, remaining: 0 };
+  assert.doesNotThrow(() => createSim({ save }));
+  cp.rain = { ticks: period, remaining: purse };
+  const replay = createSim({ save });
+  replay.step(DT);
+  assert.deepEqual(replay.drainEvents().filter(e => e.type === 'coinSpawn').map(e => e.value), [purse]);
+});
+
+class FifoLocks {
+  queue = [];
+  owner = null;
+  forTab(tab) {
+    return { request: (name, grant) => {
+      assert.equal(name, 'acorn-guard-save');
+      return new Promise((resolve, reject) => this.queue.push({ tab, grant, resolve, reject }));
+    } };
+  }
+  async drain() {
+    while (this.queue.length) {
+      await Promise.resolve(); // A request never runs its callback inline.
+      const { tab, grant, resolve, reject } = this.queue.shift();
+      assert.equal(this.owner, null);
+      this.owner = tab;
+      try {
+        const result = grant();
+        assert.equal(result?.then, undefined, 'the critical section must be synchronous');
+        resolve(result);
+      } catch (error) { reject(error); throw error; }
+      finally { this.owner = null; }
+    }
+    await Promise.resolve();
+  }
+}
+
+function environment(t, locked = true) {
+  let now = 50000;
+  t.mock.method(Date, 'now', () => now);
+  const data = new Map(), writes = [], failures = new Map();
+  const locks = new FifoLocks();
+  const env = {
+    data, writes, locks, beforeSet: null,
+    advance(ms) { now += ms; },
+    fail(op, key) { failures.set(op + key, 1); },
+    settle() { return locks.drain(); },
+    tab(name) {
+      function check(op, key) {
+        if (failures.delete(op + key)) throw Error('injected storage failure');
+      }
+      const storage = {
+        getItem(key) { check('get', key); return data.get(key) ?? null; },
+        setItem(key, raw) {
+          check('set', key);
+          env.beforeSet?.(name, key);
+          writes.push({ name, key, lock: locks.owner, op: 'set' });
+          data.set(key, String(raw));
+        },
+        removeItem(key) {
+          check('remove', key);
+          writes.push({ name, key, lock: locks.owner, op: 'remove' });
+          data.delete(key);
+        },
+      };
+      const host = Object.assign(new EventTarget(), { document: new EventTarget(), localStorage: storage,
+        navigator: locked ? { locks: locks.forTab(name) } : {} });
+      const messages = [];
+      const store = createSaveStore({ host, toast: message => messages.push(message) });
+      return { host, store, messages, storage };
+    },
+    assertLocked() {
+      assert.ok(writes.length);
+      for (const write of writes) assert.equal(write.lock, locked ? write.name : null, write.op + ' ' + write.key);
+    },
+  };
+  return env;
+}
+
+for (const locked of [true, false]) {
+  const variant = locked ? 'Web Locks' : 'synchronous fallback';
+  test('stale tab preserves the newer checkpoint and its backup / ' + variant, async t => {
+    const env = environment(t, locked), a = env.tab('A'), b = env.tab('B');
+    const original = JSON.stringify(envelope(2));
+    env.data.set(STORY, original);
+    const stale = a.store.read();
+    a.store.setRunning(true);
+    await env.settle();
+    b.store.read();
+    env.advance(15001);
+    b.store.setRunning(true);
+    b.store.persist(createSim({ save: envelope(4) }), checkpoint);
+    await env.settle();
+    const newer = env.data.get(STORY);
+    assert.equal(JSON.parse(newer).checkpoints.wave.wave.next, 4);
+    a.store.persist(stale, checkpoint);
+    await env.settle(); // B still has the lease.
+    env.advance(15001);
+    a.store.retry();
+    await env.settle();
+    a.store.persist(stale, checkpoint);
+    assert.equal(env.data.get(STORY), newer);
+    assert.equal(env.data.get(STORY + '-prev'), original);
+    assert.equal(a.messages.filter(message => message === conflict).length, 1);
+    assert.ok(a.store.readOnly);
+    env.assertLocked();
+  });
+
+  test('same seed with a different run id cannot overwrite a replacement / ' + variant, async t => {
+    const env = environment(t, locked), a = env.tab('A'), b = env.tab('B');
+    const original = JSON.stringify(envelope(5));
+    env.data.set(STORY, original);
+    const stale = a.store.read();
+    b.store.read();
+    b.store.setRunning(true);
+    b.store.persist(createSim({ seed: 7, runId: SECOND }), checkpoint);
+    await env.settle();
+    b.store.setRunning(false);
+    await env.settle();
+    a.store.setRunning(true);
+    a.store.persist(stale, checkpoint);
+    await env.settle();
+    assert.equal(JSON.parse(env.data.get(STORY)).run.id, SECOND);
+    assert.equal(env.data.get(STORY + '-prev'), original);
+    assert.ok(a.store.readOnly);
+    env.assertLocked();
+  });
+}
+
+test('FIFO lock serializes interleaved comparisons and commits only the latest envelope', async t => {
+  const env = environment(t), a = env.tab('A'), b = env.tab('B');
+  a.store.read();
+  b.store.read();
+  a.store.setRunning(true);
+  a.store.persist(createSim({ save: envelope(2) }), checkpoint);
+  a.store.persist(createSim({ save: envelope(3) }), checkpoint);
+  assert.equal(env.locks.queue.length, 1);
+  let interrupted = false;
+  env.beforeSet = (tab, key) => {
+    if (tab !== 'A' || key !== STORY) return;
+    interrupted = true;
+    // A has compared the empty slot. Its lease expires before the write.
+    env.advance(15001);
+    b.store.setRunning(true);
+    b.store.persist(createSim({ seed: 7, runId: SECOND }), checkpoint);
+  };
+  assert.equal(env.data.has(STORY), false);
+  await env.settle();
+  assert.ok(interrupted);
+  assert.ok(b.store.readOnly);
+  assert.equal(JSON.parse(env.data.get(STORY)).checkpoints.wave.wave.next, 3);
+  assert.deepEqual(env.writes.filter(w => w.key === STORY).map(w => w.name), ['A']);
+  assert.equal(env.data.has(STORY + '-prev'), false);
+  env.assertLocked();
+});
+
+for (const event of ['pagehide', 'visibilitychange']) {
+  test(event + ' flushes a pending checkpoint inside its lock grant', async t => {
+    const env = environment(t), { store, host } = env.tab('A');
+    const first = JSON.stringify(envelope(2));
+    env.data.set(STORY, first);
+    store.read();
+    store.setRunning(true);
+    store.persist(createSim({ save: envelope(3) }), checkpoint);
+    if (event === 'pagehide') host.dispatchEvent(new Event(event));
+    else { host.document.hidden = true; host.document.dispatchEvent(new Event(event)); }
+    assert.equal(env.data.get(STORY), first);
+    assert.equal(env.data.has(LEASE), false);
+    await env.settle();
+    assert.equal(JSON.parse(env.data.get(STORY)).checkpoints.wave.wave.next, 3);
+    assert.equal(env.data.get(STORY + '-prev'), first);
+    env.assertLocked();
+    assert.equal(env.writes.filter(w => w.key === STORY).length, 1);
+    assert.equal(env.data.has(LEASE), event !== 'pagehide');
+  });
+}
+
+test('pagehide flush rechecks a foreign lease and a changed slot', async t => {
+  const env = environment(t), a = env.tab('A'), b = env.tab('B');
+  const original = JSON.stringify(envelope(3));
+  env.data.set(STORY, original);
+  const stale = a.store.read();
+  b.store.read();
+  b.store.setRunning(true);
+  b.store.persist(createSim({ seed: 7, runId: SECOND }), checkpoint);
+  await env.settle();
+  a.store.setRunning(true);
+  a.store.persist(stale, checkpoint);
+  a.host.document.hidden = true;
+  a.host.document.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(a.messages.length, 0);
+  env.advance(15001);
+  a.host.dispatchEvent(new Event('pagehide'));
+  await env.settle();
+  assert.ok(a.messages.includes(conflict));
+  assert.equal(JSON.parse(env.data.get(STORY)).run.id, SECOND);
+  assert.equal(env.data.get(STORY + '-prev'), original);
+});
+
+test('failed checkpoint write retries on title with its backup intact', async t => {
+  const env = environment(t), { store } = env.tab('A');
+  const original = JSON.stringify(envelope(2));
+  env.data.set(STORY, original);
+  store.read();
+  store.setRunning(true);
+  env.fail('set', STORY);
+  store.persist(createSim({ save: envelope(4) }), checkpoint);
+  await env.settle();
+  assert.equal(env.data.get(STORY), original);
+  store.setRunning(false);
+  await env.settle();
+  assert.equal(store.readEntry().checkpoint.wave.next, 4);
+  env.advance(2001);
+  store.retry();
+  await env.settle();
+  assert.equal(JSON.parse(env.data.get(STORY)).checkpoints.wave.wave.next, 4);
+  assert.equal(env.data.get(STORY + '-prev'), original);
+  assert.equal(env.data.has(LEASE), false);
+  env.assertLocked();
+});
+
+for (const restart of [false, true]) {
+  test('immutable record retries across title' + (restart ? ' and a new run' : ''), async t => {
+    const env = environment(t), { store } = env.tab('A');
+    function startEndlessWave(runId) {
+      const sim = createSim({ seed: 7, runId, mode: 'endless' });
+      assert.deepEqual(sim.cmd({ type: 'skipIntro' }), { ok: true });
+      assert.equal(sim.state.phase, 'build');
+      assert.ok(!sim.drainEvents().some(e => e.type === 'waveStart'));
+      assert.deepEqual(sim.cmd({ type: 'ready' }), { ok: true });
+      const events = sim.drainEvents();
+      assert.deepEqual(events.filter(e => e.type === 'waveStart').map(e => e.index), [0]);
+      return { sim, events };
+    }
+    const { sim, events } = startEndlessWave(FIRST);
+    store.setRunning(true, 'endless');
+    sim.state.endless.wave = 19;
+    env.fail('set', RECORDS);
+    store.persist(sim, events);
+    await env.settle();
+    assert.equal(env.data.has(RECORDS), false);
+    sim.state.run.assisted = true;
+    sim.state.endless.wave = 99;
+    store.setRunning(false);
+    await env.settle();
+    if (restart) {
+      store.read('endless');
+      store.setRunning(true, 'endless');
+      const fresh = startEndlessWave(SECOND);
+      store.persist(fresh.sim, fresh.events);
+      await env.settle();
+    }
+    env.advance(2001);
+    store.retry();
+    await env.settle();
+    const records = JSON.parse(env.data.get(RECORDS));
+    assert.equal(records.fair.endless, 19);
+    assert.equal(records.assisted.endless, 0);
+    assert.equal(env.data.has(LEASE), restart);
+    env.assertLocked();
+  });
+}
+
+test('victory removes only its own slot after the immutable record is durable', async t => {
+  const env = environment(t), { store } = env.tab('A');
+  const original = JSON.stringify(envelope(5));
+  env.data.set(STORY, original);
+  const sim = store.read();
+  store.setRunning(true);
+  Object.assign(sim.state, { phase: 'victory', t: 3500 });
+  sim.state.stats.chapterTimes = [500, 600, 700, 800, 900];
+  env.fail('set', RECORDS);
+  store.persist(sim, [{ type: 'victory' }]);
+  await env.settle();
+  assert.equal(env.data.get(STORY), original);
+  sim.state.stats.chapterTimes[0] = 42;
+  store.setRunning(false);
+  env.advance(2001);
+  store.retry();
+  await env.settle();
+  assert.equal(env.data.has(STORY), false);
+  const row = JSON.parse(env.data.get(RECORDS)).fair;
+  assert.equal(row.times[0], 500);
+  assert.equal(row.total, 3500);
+  const recordWrite = env.writes.findIndex(w => w.key === RECORDS);
+  assert.ok(recordWrite >= 0 && recordWrite < env.writes.findIndex(w => w.key === STORY && w.op === 'remove'));
+  env.assertLocked();
+});
+
+test('delayed victory removal preserves a replacement from another tab', async t => {
+  const env = environment(t), a = env.tab('A'), b = env.tab('B');
+  const original = JSON.stringify(envelope(5));
+  env.data.set(STORY, original);
+  const sim = a.store.read();
+  a.store.setRunning(true);
+  Object.assign(sim.state, { phase:'victory', t:3500 });
+  env.fail('set', RECORDS);
+  a.store.persist(sim, [{ type:'victory' }]);
+  await env.settle();
+  a.store.setRunning(false);
+  await env.settle();
+  b.store.read();
+  b.store.setRunning(true);
+  b.store.persist(createSim({ seed:7, runId:SECOND }), checkpoint);
+  await env.settle();
+  b.store.setRunning(false);
+  await env.settle();
+  env.advance(2001);
+  a.store.retry();
+  await env.settle();
+  assert.equal(JSON.parse(env.data.get(RECORDS)).fair.total, 3500);
+  assert.equal(JSON.parse(env.data.get(STORY)).run.id, SECOND);
+  assert.equal(env.data.get(STORY + '-prev'), original);
+  env.assertLocked();
+});
+
+for (const [mode, key, otherMode, otherKey] of [
+  ['story', STORY, 'endless', FOREST], ['endless', FOREST, 'story', STORY],
+]) {
+  test('wrong-mode envelope is quarantined verbatim in the ' + mode + ' slot', async t => {
+    const env = environment(t), { store, messages } = env.tab('A');
+    const wrong = JSON.stringify(envelope(3, FIRST, otherMode), null, 2);
+    const other = JSON.stringify(envelope(4, SECOND, otherMode));
+    const backup = JSON.stringify(envelope(2, FIRST, mode));
+    env.data.set(key, wrong);
+    env.data.set(key + '-prev', backup);
+    env.data.set(key + '-bad', 'earlier unreadable bytes');
+    env.data.set(otherKey, other);
+    env.fail('set', key + '-bad');
+    assert.equal(store.read(mode), null);
+    assert.equal(store.read(mode), null);
+    await env.settle();
+    assert.equal(env.data.get(key), wrong);
+    env.advance(2001);
+    store.retry();
+    await env.settle();
+    assert.equal(env.data.has(key), false);
+    assert.equal(env.data.get(key + '-bad'), wrong);
+    assert.equal(env.data.get(key + '-prev'), backup);
+    assert.equal(env.data.get(otherKey), other);
+    assert.equal(messages.filter(m => m.includes('읽을 수 없어서')).length, 1);
+    env.assertLocked();
+  });
+}
+
+test('checkpoints after quarantine preserve bad bytes and rotate the last good primary', async t => {
+  const env = environment(t), { store } = env.tab('A');
+  const backup = JSON.stringify(envelope(2), null, 2);
+  env.data.set(STORY + '-prev', backup);
+  env.data.set(STORY, 'broken JSON');
+  assert.equal(store.read(), null);
+  store.setRunning(true);
+  const first = createSim({ save: envelope(3) });
+  store.persist(first, checkpoint);
+  await env.settle();
+  const primary = env.data.get(STORY);
+  assert.equal(env.data.get(STORY + '-prev'), backup);
+  assert.equal(createSim({ save: JSON.parse(primary) }).checkpoints.wave.wave.next, 3);
+
+  const next = createSim({ save: envelope(4) });
+  env.fail('set', STORY);
+  store.persist(next, checkpoint);
+  await env.settle();
+  assert.equal(env.data.get(STORY), primary);
+  env.advance(2001);
+  store.retry();
+  await env.settle();
+  assert.equal(env.data.get(STORY + '-prev'), primary);
+  assert.equal(store.readEntry().checkpoint.wave.next, 4);
+  assert.equal(env.data.get(STORY + '-bad'), 'broken JSON');
+  assert.equal(env.writes.filter(w => w.key === STORY + '-bad').length, 1);
+  env.assertLocked();
+});
+
+test('a changed unreadable primary stays untouched until a title read authorizes quarantine', async t => {
+  const env = environment(t), { store, host } = env.tab('A');
+  const backup = JSON.stringify(envelope(2));
+  env.data.set(STORY + '-prev', backup);
+  env.data.set(STORY, JSON.stringify(envelope(3)));
+  store.read();
+  store.setRunning(true);
+  store.persist(createSim({ save: envelope(4) }), checkpoint);
+  const bad = JSON.stringify({ ...envelope(2), rules: 3 }, null, 2);
+  env.data.set(STORY, bad);
+  host.document.hidden = true;
+  host.document.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(env.data.get(STORY), bad);
+  await env.settle();
+  assert.equal(env.data.get(STORY + '-prev'), backup);
+  assert.equal(env.data.get(STORY), bad);
+  assert.equal(env.data.has(STORY + '-bad'), false);
+  assert.ok(store.readOnly);
+  store.setRunning(false);
+  assert.equal(store.readEntry(), null);
+  await env.settle();
+  assert.equal(env.data.get(STORY + '-bad'), bad);
+  assert.equal(env.data.has(STORY), false);
+  env.assertLocked();
+});
+
+test('10,000 failed record attempts keep bounded rows and recover once per key', async t => {
+  const env = environment(t), { store } = env.tab('A');
+  let failedWrites = 0;
+  env.beforeSet = (_, key) => {
+    if (key === RECORDS) { failedWrites++; throw Error('storage full'); }
+  };
+  const forest = createSim({ seed: 7, mode: 'endless' });
+  const started = [{ type: 'waveStart' }];
+  for (let i = 0; i < 10000; i++) {
+    if (i % 100 === 0) store.setRunning(true, 'endless');
+    forest.state.endless.wave = 10000 - i;
+    store.persist(forest, started);
+    await env.settle();
+  }
+  assert.equal(failedWrites, 10000);
+  assert.equal(store.pendingRecordCount, 1);
+
+  const original = JSON.stringify(envelope(5));
+  env.data.set(STORY, original);
+  const story = store.read();
+  store.setRunning(true, 'story');
+  for (const [phase, t, times] of [
+    ['victory', 500, [30, 90, 55, 50, 40]],
+    ['victory', 450, [40, 80, 30, 40, 50]],
+    ['chapterClear', 20, [20]],
+  ]) {
+    Object.assign(story.state, { phase, t });
+    story.state.stats.chapterTimes = times;
+    store.persist(story, [{ type: phase }]);
+    await env.settle();
+  }
+  assert.equal(store.pendingRecordCount, 2);
+  assert.equal(env.data.get(STORY), original);
+
+  env.beforeSet = null;
+  const before = env.writes.length;
+  env.advance(2001);
+  store.retry();
+  await env.settle();
+  assert.deepEqual(env.writes.slice(before).map(w => [w.op, w.key]),
+    [['set', RECORDS], ['set', RECORDS], ['remove', STORY]]);
+  assert.equal(store.pendingRecordCount, 0);
+  const row = JSON.parse(env.data.get(RECORDS)).fair;
+  assert.deepEqual(row, { times: [20, 80, 30, 40, 40], total: 450, endless: 10000 });
+  env.assertLocked();
+});
+
+test('saved and legacy MVP rows drop garbage and retain valid chapter winners', t => {
+  const env = environment(t, false), { store, storage } = env.tab('A');
+  const recordDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
+  t.after(() => {
+    if (recordDescriptor) Object.defineProperty(globalThis, 'localStorage', recordDescriptor);
+    else delete globalThis.localStorage;
+  });
+  const hostile = { family: { toString: null, valueOf: null }, damage: 1e300 };
+  const best = { family: 'cannon', damage: 1e12 };
+  const wave = { ...hostile, chapters: { 0:best, 1:best, 2:hostile, 3:{family:'constructor',damage:1},
+    4:{family:'sling',damage:'3'}, 5:{family:'sling',damage:-1}, 6:best, '01':best } };
+  const chapter = { family:'sling', damage:3, chapters:[] };
+  for (const legacy of [false, true]) {
+    const save = envelope(2);
+    if (legacy) env.data.set(RECORDS, JSON.stringify({ retired: { seed:7, difficulty:'normal',
+      wave:{...wave,index:2}, chapter:{...chapter,index:1} } }));
+    else save.mvp = { wave, chapter, extra:hostile };
+    env.data.set(STORY, JSON.stringify(save).replaceAll('1e+300','1e400'));
+    const entry = store.readEntry(), book = makeMvpBook();
+    assert.ok(entry);
+    if (!legacy) assert.deepEqual(entry.mvp.wave, {chapters:{1:best}});
+    book.load(entry);
+    book.reset(entry.sim.state, 'load', entry.sim.checkpoints);
+    assert.equal(book.best, null);
+    assert.deepEqual(book.chapters, { 1:best });
+    assert.deepEqual(book.archive, { wave:{chapters:{1:best}}, chapter:{...chapter,chapters:{}} });
+  }
+});
+
+test('id counter overflow is rejected in either checkpoint', () => {
+  for (const kind of ['wave', 'chapter']) {
+    for (const value of [2 ** 40 + 1, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER + 1, 1.5, 0, -1]) {
+      const save = envelope();
+      save.checkpoints[kind] = { ...save.checkpoints[kind], nextId:value };
+      assert.throws(() => createSim({ save }), /^Error: badSave$/);
+    }
+    const save = envelope();
+    save.checkpoints[kind] = { ...save.checkpoints[kind], nextId:2 ** 40 };
+    assert.doesNotThrow(() => createSim({ save }));
+  }
+});
+
+test('legacy continue assigns one run id and retry preserves it', async t => {
+  const env = environment(t), { store } = env.tab('A');
+  const save = envelope(2);
+  delete save.run.id;
+  env.data.set(STORY, JSON.stringify(save));
+  assert.equal(store.read().state.run.id, undefined);
+  const sim = store.read('story', FIRST);
+  assert.equal(sim.state.run.id, FIRST);
+  store.setRunning(true);
+  store.persist(sim, sim.drainEvents());
+  await env.settle();
+  assert.equal(JSON.parse(env.data.get(STORY)).run.id, FIRST);
+  sim.state.phase = 'lost';
+  assert.ok(sim.cmd({ type:'retry', from:'wave' }).ok);
+  assert.equal(sim.save().run.id, FIRST);
+  assert.equal(store.read('story', SECOND).state.run.id, FIRST);
+  for (const id of [null, 7, {}, 'short', 'x'.repeat(41), 'INVALID-ID']) {
+    save.run.id = id;
+    assert.throws(() => createSim({ save }), /^Error: badSave$/);
+    assert.throws(() => createSim({ runId:id }), /^Error: badSave$/);
+  }
+});
+
+test('earlier playtest rules are quarantined verbatim under the lock', async t => {
+  const env = environment(t), { store } = env.tab('A');
+  for (const rules of [2, 3, 4, 5, 6, 7]) {
+    const bad = JSON.stringify({ ...envelope(), rules }, null, 1);
+    env.data.set(STORY, bad);
+    env.advance(2001);
+    assert.equal(store.readEntry(), null);
+    assert.equal(env.data.get(STORY), bad);
+    await env.settle();
+    assert.equal(env.data.get(STORY + '-bad'), bad);
+    assert.equal(env.data.has(STORY), false);
+  }
+  env.assertLocked();
+});
+
+test('queued quarantine rechecks the slot before removing it', async t => {
+  const env = environment(t), { store } = env.tab('A');
+  env.data.set(STORY, 'broken');
+  assert.equal(store.readEntry(), null);
+  const replacement = JSON.stringify(envelope());
+  env.data.set(STORY, replacement);
+  await env.settle();
+  assert.equal(env.data.get(STORY), replacement);
+  assert.equal(env.data.has(STORY + '-bad'), false);
+  store.setRunning(true);
+  store.persist(createSim(), checkpoint);
+  await env.settle();
+  assert.ok(store.readOnly);
+  assert.equal(env.data.get(STORY), replacement);
+  assert.deepEqual(env.writes, []);
+});
+
+function retryToWaveTwo(sim) {
+  sim.state.phase = 'lost';
+  assert.ok(sim.cmd({ type: 'retry', from: 'chapter' }).ok);
+  assert.ok(sim.cmd({ type: 'skipIntro' }).ok);
+  sim.state.wave.nextIn = 0;
+  sim.step(1 / 60);
+  assert.equal(sim.checkpoints.wave.wave.next, 2);
+  assert.equal(sim.state.run.retries, 1);
+  return sim.drainEvents();
+}
+
+for (const locked of [true, false]) {
+  const variant = locked ? 'Web Locks' : 'synchronous fallback';
+  test('wave 5 cannot overwrite wave 2 after a chapter retry / ' + variant, async t => {
+    const env = environment(t, locked), a = env.tab('A'), b = env.tab('B');
+    const original = JSON.stringify(envelope(5));
+    env.data.set(STORY, original);
+    const stale = a.store.read(), owner = b.store.read();
+    b.store.setRunning(true);
+    b.store.persist(owner, retryToWaveTwo(owner));
+    await env.settle();
+    const retried = env.data.get(STORY);
+    assert.equal(JSON.parse(retried).checkpoints.wave.wave.next, 2);
+    assert.equal(JSON.parse(retried).run.retries, 1);
+
+    a.store.setRunning(true);
+    a.store.persist(stale, checkpoint);
+    await env.settle();
+    env.advance(15001);
+    a.store.retry();
+    await env.settle();
+    assert.ok(a.store.readOnly);
+    assert.equal(env.data.get(STORY), retried);
+    assert.equal(env.data.get(STORY + '-prev'), original);
+
+    // Even if the exact old bytes reappear, only reading the slot unlocks it.
+    env.data.set(STORY, original);
+    a.store.setRunning(false);
+    a.store.setRunning(true);
+    a.store.persist(stale, checkpoint);
+    await env.settle();
+    assert.ok(a.store.readOnly);
+    assert.deepEqual(a.messages.filter(m => m === conflict), [conflict]);
+    assert.ok(!env.writes.some(w => w.name === 'A' && w.key === STORY));
+
+    a.store.setRunning(false);
+    a.store.read();
+    a.store.setRunning(true);
+    a.store.persist(createSim({ save: envelope(6) }), checkpoint);
+    await env.settle();
+    assert.equal(JSON.parse(env.data.get(STORY)).checkpoints.wave.wave.next, 6);
+    env.assertLocked();
+  });
+}
+
+test('delayed victory cleanup preserves the other tab’s chapter retry', async t => {
+  const env = environment(t), a = env.tab('A'), b = env.tab('B');
+  const original = JSON.stringify(envelope(5));
+  env.data.set(STORY, original);
+  const winner = a.store.read(), owner = b.store.read();
+  a.store.setRunning(true);
+  Object.assign(winner.state, { phase: 'victory', t: 3500 });
+  env.fail('set', RECORDS);
+  a.store.persist(winner, [{ type: 'victory' }]);
+  await env.settle();
+  a.store.setRunning(false);
+  await env.settle();
+  b.store.setRunning(true);
+  b.store.persist(owner, retryToWaveTwo(owner));
+  await env.settle();
+  const retried = env.data.get(STORY);
+  b.store.setRunning(false);
+  await env.settle();
+  env.advance(2001);
+  a.store.retry();
+  await env.settle();
+  assert.equal(JSON.parse(env.data.get(RECORDS)).fair.total, 3500);
+  assert.equal(env.data.get(STORY), retried);
+  assert.equal(env.data.get(STORY + '-prev'), original);
+  assert.deepEqual(a.messages.filter(m => m === conflict), [conflict]);
+  env.assertLocked();
+});
+
+test('one tab acknowledges every consecutive checkpoint', async t => {
+  const env = environment(t), { store, messages } = env.tab('A');
+  assert.equal(store.read('endless'), null);
+  store.setRunning(true, 'endless');
+  let previous = null;
+  for (let wave = 1; wave <= 32; wave++) {
+    const sim = createSim({ save: envelope(wave, FIRST, 'endless') });
+    store.persist(sim, checkpoint);
+    await env.settle();
+    assert.equal(env.data.get(FOREST + '-prev') ?? null, previous);
+    previous = env.data.get(FOREST);
+    assert.equal(JSON.parse(previous).checkpoints.wave.wave.next, wave + 50);
+    assert.equal(store.readOnly, false);
+  }
+  assert.deepEqual(messages, []);
+  env.assertLocked();
+});
+
+for (const changed of [false, true]) {
+  test('takeover after owner closes with ' + (changed ? 'changed bytes' : 'unchanged bytes'), async t => {
+    const env = environment(t), a = env.tab('A'), b = env.tab('B');
+    const original = JSON.stringify(envelope(5), null, 2);
+    env.data.set(STORY, original);
+    const owner = a.store.read();
+    b.store.read();
+    a.store.setRunning(true);
+    if (changed) a.store.persist(owner, checkpoint); // same checkpoint, different raw bytes
+    await env.settle();
+    b.store.setRunning(true);
+    await env.settle();
+    a.host.dispatchEvent(new Event('pagehide'));
+    await env.settle();
+    env.advance(5001);
+    b.store.retry();
+    await env.settle();
+    assert.equal(b.store.readOnly, changed);
+    b.store.persist(createSim({ save: envelope(6) }), checkpoint);
+    await env.settle();
+    const disk = env.data.get(STORY);
+    assert.equal(JSON.parse(disk).checkpoints.wave.wave.next, changed ? 5 : 6);
+    assert.equal(b.messages.includes(conflict), changed);
+    env.assertLocked();
+  });
+}
+
+const counterCeiling = 2 ** 40;
+const checkpointCounters = [
+  'gen', 'tick', 'chapterTick', 'hero.level', 'perks.pending', 'endless.wave',
+  'stats.kills', 'stats.leaks', 'stats.collected', 'stats.autoCollected', 'stats.stolen',
+  'stats.combo', 'stats.bestCombo', 'stats.chapterStats.kills', 'stats.chapterStats.leaks',
+  'stats.chapterStats.collected', 'towers.0.invested', 'towers.0.kills', 'towers.0.pulses',
+];
+
+function counterEnvelope() {
+  const save = envelope(5);
+  for (const cp of Object.values(save.checkpoints)) {
+    const plot = cp.plots[0];
+    plot.towerId = 1;
+    cp.towers = [{ id: 1, plotId: plot.id, type: 'sling', level: 1, branch: null, branchId: null,
+      invested: 100, dmgDealt: 0, kills: 0, targetMode: 'first', cooldown: 0, pulses: 0, chapterDamage: 0 }];
+    cp.nextId = 2;
+  }
+  return save;
+}
+
+function counterField(object, path) {
+  const fields = path.split('.');
+  const key = fields.pop();
+  return [fields.reduce((row, field) => row[field], object), key];
+}
+
+test('run and checkpoint counters reject out-of-domain integers and fractions', () => {
+  const save = counterEnvelope();
+  assert.doesNotThrow(() => createSim({ save }));
+  for (const [row, fields] of [
+    [save.run, ['retries', 'endlessBest']],
+    ...Object.values(save.checkpoints).map(cp => [cp, checkpointCounters]),
+  ]) {
+    for (const path of fields) {
+      const [owner, key] = counterField(row, path);
+      const original = owner[key];
+      for (const invalid of [-1, 0.5, counterCeiling + 1, Number.MAX_SAFE_INTEGER + 1]) {
+        owner[key] = invalid;
+        assert.throws(() => createSim({ save }), /badSave/, path + ' = ' + invalid);
+      }
+      if (original === undefined) delete owner[key];
+      else owner[key] = original;
+    }
+  }
+});
+
+test('an external clear blocks only the affected slot', async t => {
+  const env = environment(t), { store, messages } = env.tab('A');
+  env.data.set(STORY, JSON.stringify(envelope(2)));
+  const story = store.read();
+  store.read('endless');
+  store.setRunning(true);
+  await env.settle();
+  env.data.delete(STORY);
+  store.persist(story, checkpoint);
+  await env.settle();
+  assert.ok(store.readOnly);
+  assert.equal(env.data.has(STORY), false);
+  store.setRunning(true, 'endless');
+  store.persist(createSim({ mode: 'endless' }), checkpoint);
+  await env.settle();
+  assert.equal(store.readOnly, false);
+  assert.ok(env.data.has(FOREST));
+  assert.deepEqual(messages, [conflict]);
+  env.assertLocked();
+});
+
+test('maximum counters survive store load, retry, wave capture and reload', async t => {
+  const env = environment(t), { store } = env.tab('A');
+  const save = counterEnvelope();
+  save.run.retries = save.run.endlessBest = counterCeiling;
+  for (const cp of Object.values(save.checkpoints)) {
+    for (const path of checkpointCounters) {
+      const [owner, key] = counterField(cp, path);
+      owner[key] = counterCeiling;
+    }
+  }
+  env.data.set(STORY, JSON.stringify(save));
+  const sim = store.read();
+  assert.ok(sim);
+  assert.equal(sim.state.gen, counterCeiling);
+  store.setRunning(true);
+  sim.state.phase = 'lost';
+  assert.ok(sim.cmd({ type: 'retry', from: 'wave' }).ok);
+  assert.equal(sim.state.run.retries, counterCeiling);
+  // The first tick starts the restored wave, capturing the new generation and clock.
+  sim.state.wave.nextIn = 0;
+  sim.step(1 / 60);
+  store.persist(sim, sim.drainEvents());
+  await env.settle();
+  const saved = JSON.parse(env.data.get(STORY));
+  assert.equal(saved.run.retries, counterCeiling);
+  assert.equal(saved.run.endlessBest, counterCeiling);
+  for (const path of checkpointCounters) {
+    const [owner, key] = counterField(saved.checkpoints.wave, path);
+    assert.equal(owner[key], path === 'stats.combo' ? 0 : counterCeiling, path);
+  }
+  const loaded = env.tab('B').store.read();
+  assert.equal(loaded.state.gen, counterCeiling);
+  assert.equal(loaded.state.run.retries, counterCeiling);
+  assert.equal(env.data.has(STORY + '-bad'), false);
+  env.assertLocked();
+});
+
+test('failed quarantine retries without blocking the other slot or records', async t => {
+  const env = environment(t), { store, storage } = env.tab('A');
+  const previous = JSON.stringify(envelope(2, FIRST, 'endless'));
+  env.data.set(STORY, 'broken');
+  env.data.set(FOREST, previous);
+  env.beforeSet = (_, key) => { if (key === STORY + '-bad') throw Error('quota'); };
+  store.read();
+  store.setRunning(true);
+  store.persist(createSim({runId:SECOND}), checkpoint);
+  store.read('endless');
+  const forest = createSim({save:envelope(4, FIRST, 'endless')});
+  store.setRunning(true, 'endless');
+  forest.state.endless.wave = 12;
+  store.persist(forest, [...checkpoint, {type:'waveStart'}]);
+  await env.settle();
+  assert.equal(env.data.get(STORY), 'broken');
+  assert.equal(env.data.has(STORY + '-prev'), false);
+  assert.equal(env.data.get(FOREST + '-prev'), previous);
+  assert.equal(JSON.parse(env.data.get(FOREST)).checkpoints.wave.wave.next, 54);
+  assert.equal(records(storage).fair.endless, 12);
+  env.beforeSet = null;
+  env.advance(2001);
+  store.retry();
+  await env.settle();
+  assert.equal(env.data.get(STORY + '-bad'), 'broken');
+  assert.equal(JSON.parse(env.data.get(STORY)).run.id, SECOND);
+  env.assertLocked();
+});
+
+test('run startup recovers a failed slot read and keeps its observed revision', async t => {
+  for (const action of ['new', 'continue', 'read fails again']) {
+    const env = environment(t), { store, storage, messages } = env.tab('A');
+    const original = JSON.stringify(envelope(3), null, 2);
+    env.data.set(STORY, original);
+    const reads = [], get = storage.getItem;
+    t.mock.method(storage, 'getItem', key => {
+      if (key === STORY) reads.push(env.locks.owner);
+      return get(key);
+    });
+    env.fail('get', STORY);
+    assert.equal(store.readEntry(), undefined);
+    if (action === 'read fails again') env.fail('get', STORY);
+    const pendingStart = store.readForStart('story', SECOND);
+    await env.settle();
+    const entry = await pendingStart;
+    assert.deepEqual(reads, [null, 'A']);
+    if (action === 'read fails again') assert.equal(entry, undefined);
+    else assert.equal(entry.checkpoint.wave.next, 3);
+    const sim = action === 'continue' ? entry.sim : createSim({runId:SECOND});
+    store.setRunning(true);
+    store.persist(sim, checkpoint);
+    await env.settle();
+    assert.equal(store.readOnly, false);
+    assert.equal(env.data.get(STORY + '-prev'), original);
+    assert.equal(JSON.parse(env.data.get(STORY)).run.id, sim.state.run.id);
+    const replacement = JSON.stringify(envelope(6));
+    env.data.set(STORY, replacement);
+    store.persist(sim, checkpoint);
+    await env.settle();
+    assert.equal(store.readOnly, true);
+    assert.equal(env.data.get(STORY), replacement);
+    assert.equal(messages.filter(m => m === conflict).length, 1);
+    env.assertLocked();
+  }
+});
+
+test('record bounds round-trip and victory cleanup waits for valid readback', async t => {
+  const env = environment(t), { store, storage } = env.tab('A');
+  const maxWave = 2 ** 40, maxSeconds = maxWave / 60;
+  const save = envelope(2, FIRST, 'endless');
+  const cp = save.checkpoints.wave;
+  cp.tick = maxWave;
+  cp.t = maxSeconds;
+  cp.stats.chapterTimes = [maxSeconds];
+  cp.endless.wave = save.run.endlessBest = maxWave;
+  for (const [row, key] of [[cp, 'tick'], [cp, 't'], [cp.stats.chapterTimes, 0],
+    [cp.endless, 'wave'], [save.run, 'endlessBest']]) {
+    const limit = row[key];
+    row[key] = limit + 1;
+    assert.throws(() => createSim({save}), /badSave/);
+    row[key] = limit;
+  }
+  const forest = createSim({save});
+  store.setRunning(true, 'endless');
+  store.persist(forest, [{type:'waveStart'}]);
+  await env.settle();
+  assert.equal(records(storage).fair.endless, maxWave);
+  forest.state.endless.wave++;
+  assert.equal(remember(forest.state, storage), false);
+
+  const original = JSON.stringify(envelope(5));
+  env.data.set(STORY, original);
+  const story = store.read();
+  store.setRunning(true);
+  Object.assign(story.state, {phase:'victory', t:maxSeconds + 1});
+  assert.equal(remember(story.state, storage), false);
+  story.state.t = maxSeconds;
+  story.state.stats.chapterTimes = [0, maxSeconds];
+  const set = storage.setItem;
+  const corrupt = t.mock.method(storage, 'setItem', (key, raw) => {
+    if (key === RECORDS) {
+      const data = JSON.parse(raw);
+      data.fair.total = maxSeconds + 1;
+      raw = JSON.stringify(data);
+    }
+    set(key, raw);
+  });
+  store.persist(story, [{type:'victory'}]);
+  await env.settle();
+  assert.equal(records(storage).fair.total, null);
+  assert.equal(env.data.get(STORY), original);
+  assert.equal(store.pendingRecordCount, 1);
+  corrupt.mock.restore();
+  env.advance(2001);
+  store.retry();
+  await env.settle();
+  assert.deepEqual(records(storage).fair, {
+    times:[0, maxSeconds, null, null, null], total:maxSeconds, endless:maxWave,
+  });
+  assert.equal(env.data.has(STORY), false);
+});
+
+test('lifecycle flush retries immediately after a transient lease read failure', async t => {
+  for (const locked of [true, false]) {
+    for (const event of ['pagehide', 'visibilitychange']) {
+      const env = environment(t, locked), { store, host } = env.tab('A');
+      const original = JSON.stringify(envelope(2));
+      env.data.set(STORY, original);
+      store.read();
+      store.setRunning(true);
+      await env.settle();
+      env.fail('get', LEASE);
+      store.persist(createSim({save:envelope(4)}), checkpoint);
+      await env.settle();
+      store.retry();
+      await env.settle();
+      assert.equal(env.data.get(STORY), original);
+      host.document.hidden = true;
+      (event === 'pagehide' ? host : host.document).dispatchEvent(new Event(event));
+      await env.settle();
+      assert.equal(JSON.parse(env.data.get(STORY)).checkpoints.wave.wave.next, 4);
+      assert.equal(env.data.get(STORY + '-prev'), original);
+      assert.equal(env.data.has(LEASE), event !== 'pagehide');
+      env.assertLocked();
+    }
+  }
+});

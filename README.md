@@ -5,7 +5,7 @@
 | 게임 | 폴더 | 한 줄 | 플레이 |
 | --- | --- | --- | --- |
 | 참치랜드 (Tuna Land) | [tuna-land/](tuna-land/) | 참치를 잡아 손질하고 팔아서 작은 캠프를 참치랜드로 키우는 3D 아케이드 경영 게임 | <https://tuna-land.web.app/> |
-| 도토리 수비대 (Acorn Guard) | [acorn-guard/](acorn-guard/) | 가을 숲 다람쥐 마을의 도토리 곳간을 지키는 3D 타워 디펜스. 뛰어다니며 도토리를 줍고 초소를 세워 다섯 장(약 1시간)을 버틴다 | 아직 안 올림 |
+| 도토리 수비대 (Acorn Guard) | [acorn-guard/](acorn-guard/) | v1.1.0 · 가을 숲에서 도토리를 줍고 초소를 키우는 3D 타워 디펜스. 다섯 장(약 1시간)을 지나 대왕 곰에게서 곳간을 지킨다 | <https://acorn-guard.web.app/> |
 
 게임을 띄우는 법은 각 폴더의 README에 있다. 참치랜드라면(도토리 수비대는 `cd acorn-guard`):
 

@@ -46,7 +46,6 @@ async function exercise(page) {
   await shot('title-landscape');
 
   await page.getByRole('button', { name: '새로 시작' }).click();
-  await page.getByRole('button', { name: /^보통/ }).click();
   await page.waitForFunction(() => localStorage.getItem('acorn-guard-save-v1'));
   await page.reload();
   await page.getByRole('button', { name: /^이어 하기/ }).click();

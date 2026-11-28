@@ -1,33 +1,40 @@
-const bounds = { minX: -50, maxX: 50, minZ: -48, maxZ: 52 };
+const bounds = { minX: -36, maxX: 36, minZ: -34.5, maxZ: 37.5 };
 const footprint = { hero: 0.35, tower: 1, padRadius: 0.9, barn: 3.2 };
 const barn = { x: 0, z: 0, r: footprint.barn, doors: { N: [0,-3.6], E: [3.6,0], W: [-3.6,0], S: [0,3.6] } };
-const heroStart = [0, -9];
+const heroStart = [0, -7.25];
 const regions = [
-  { chapter: 1, rect: [-18,-46,18,12] },
-  { chapter: 2, rect: [10,-22,50,22] },
-  { chapter: 3, rect: [-50,-26,-10,26] },
-  { chapter: 4, rect: [-22,8,22,52] },
-  { chapter: 5, rect: [-50,-48,50,52] },
+  { chapter: 1, rect: [-13,-33,13,9] },
+  { chapter: 2, rect: [7,-16,36,16] },
+  { chapter: 3, rect: [-36,-19,-7,19] },
+  { chapter: 4, rect: [-16,5.5,16,37.5] },
+  { chapter: 5, rect: [bounds.minX,bounds.minZ,bounds.maxX,bounds.maxZ] },
 ];
 const paths = [
-  { id: 'N', chapter: 1, air: false, points: [[-10,-44],[-10,-33],[9,-33],[9,-23],[-9,-23],[-9,-13],[0,-13],barn.doors.N] },
-  { id: 'E', chapter: 2, air: false, points: [[46,8],[36,8],[36,-8],[26,-8],[26,8],[16,8],[16,0],barn.doors.E] },
-  { id: 'W', chapter: 3, air: false, points: [[-46,-6],[-36,-6],[-36,8],[-14,8],[-14,0],barn.doors.W] },
-  { id: 'A1', chapter: 3, air: true, points: [[-44,-30],[-2.5,-2.5]] },
-  { id: 'S', chapter: 4, air: false, points: [[8,48],[8,40],[-11,40],[-11,30],[11,30],[11,20],[-7,20],[-7,11],[0,11],barn.doors.S] },
-  { id: 'A2', chapter: 5, air: true, points: [[44,-36],[2.5,-2.5]] },
+  { id: 'N', chapter: 1, air: false, points: [[-7,-31.5],[-7,-24],[6.5,-24],[6.5,-16.5],[-6.5,-16.5],[-6.5,-9.5],[0,-9.5],barn.doors.N] },
+  { id: 'E', chapter: 2, air: false, points: [[33,6],[26,6],[26,-6],[18.5,-6],[18.5,6],[11.5,6],[11.5,0],barn.doors.E] },
+  { id: 'W', chapter: 3, air: false, points: [[-33,-4.5],[-26,-4.5],[-26,6],[-10,6],[-10,0],barn.doors.W] },
+  { id: 'A1', chapter: 3, air: true, points: [[-31.5,-21.5],[-2.5,-2.5]] },
+  { id: 'S', chapter: 4, air: false, points: [[6,34.5],[6,29],[-8,29],[-8,21.5],[8,21.5],[8,14.5],[-5,14.5],[-5,8],[0,8],barn.doors.S] },
+  { id: 'A2', chapter: 5, air: true, points: [[31.5,-26],[2.5,-2.5]] },
 ];
-const water = [{ chapter: 3, rect: [-25,-26,-21,26] }];
-const bridges = [{ chapter: 3, rect: [-26,6.5,-20,9.5] }, { chapter: 3, rect: [-26,-13,-20,-11] }];
+const water = [{ chapter: 3, rect: [-18,-19,-15,19] }];
+const bridges = [
+  { chapter: 3, kind: 'bridge', rect: [-19,4.8,-14,7.2] },
+  { chapter: 3, kind: 'footbridge', rect: [-19,-9.5,-14,-8] },
+];
 const beds = (chapter, prefix, positions) => positions.map(([x,z,dx = 0,dz = 2.25], i) => ({
   id: prefix + (i + 1), chapter, x, z, pad: [x + dx, z + dz],
 }));
+const diagonal = 2.25 * Math.SQRT1_2;
 const plots = [
-  ...beds(1, 'N', [[-3,-28],[4,-28],[-3,-18],[4,-18],[-5,-7],[5,-8],[-5,-38],[14,-28]]),
-  ...beds(2, 'E', [[31,0],[21,3],[31,-13],[41,0],[10,5],[10,-5]]),
-  ...beds(3, 'W', [[-31,1],[-41,2],[-18,2],[-9,5],[-30,13],[-17,-8]]),
-  ...beds(4, 'S', [[0,35],[-6,25],[6,25],[-16,35],[-2,15],[6,12],[13,44]]),
-  ...beds(5, 'X', [[4,-3.5,2.25,0],[-4,4]]),
+  ...beds(1, 'N', [[-2,-20,-2.25,0],[3,-20,-2.25,0],[-2,-13,2.25,0],[3,-13],
+    [-3.5,-5,0,-2.25],[3,-8],[-3.5,-27.5,2.25,0],[10,-20]]),
+  ...beds(2, 'E', [[22.5,0],[15,2,0,-2.25],[22.5,-9.5,2.25,0],[29.5,0],[7.25,3.75],[8.75,-3.75,2.25,0]]),
+  ...beds(3, 'W', [[-22.5,0.75],[-29.5,1.5],[-13,1.5],[-7,3],[-21.5,9.5]]),
+  { id:'W6', chapter:3, x:-13, z:-6, pad:[-13,-3.75], antiAir:true },
+  ...beds(4, 'S', [[0,25,2.25,0],[-4.25,18,2.25,0],[4.25,18,-2.25,0],[-11.5,25],
+    [-1.5,11,2.25,0],[3,5.75],[9.5,31.75]]),
+  ...beds(5, 'X', [[4,-3.5,2.25,0],[-3,5.25,-diagonal,-diagonal]]),
 ];
 const burrows = paths.map(({ id, points: [[x,z],[nextX,nextZ]] }) => ({
   pathId: id, x, z, yaw: Math.atan2(nextX - x, nextZ - z),
@@ -99,17 +106,25 @@ for (const { chapter, rect } of regions) {
 }
 
 const decor = [];
-function place(kind, x, z, s, yaw, chapter, until) {
-  x = snap(x); z = snap(z);
-  const wood = kind.startsWith('maple') || ['pine','hut','windmill','bigMushroom','bunting'].includes(kind);
-  const space = wood ? 1.6*s : 0.7*s;
+function roomForProp(x, z, space, chapter, until) {
   if (!inside(x,z,regions[4].rect,-space) || Math.hypot(x,z) < barn.r + Math.max(1.2,space)
     || nearLane(x,z,1.1 + Math.max(1.22,space)) || nearStream(x,z,space)
     || nearPlots(x,z,footprint.tower + Math.max(1.22,space), footprint.padRadius + Math.max(1.22,space))
     || crateSpots.some(p => Math.hypot(x-p.x,z-p.z) < space + 0.6)
     || Math.hypot(x-heroStart[0], z-heroStart[1]) < space + 0.8) return false;
-  if (decor.some(p => (!p.until || chapter < p.until) && (!until || p.chapter < until)
-    && (p.x-x)**2 + (p.z-z)**2 < (space + 0.5*p.s)**2)) return false;
+  return !decor.some(p => (!p.until || chapter < p.until) && (!until || p.chapter < until)
+    && (p.x-x)**2 + (p.z-z)**2 < (space + 0.5*p.s)**2);
+}
+// A practice wave can supply any startD. Its temporary bush uses the same
+// physical clearances as the permanent grove and disappears at the next chapter.
+export function canPlaceSpawnBush(x, z, chapter) {
+  return regions.some(r=>r.chapter<=chapter && inside(x,z,r.rect,-1)) &&
+    roomForProp(x,z,0.84,chapter,chapter+1);
+}
+function place(kind, x, z, s, yaw, chapter, until) {
+  x = snap(x); z = snap(z);
+  const wood = kind.startsWith('maple') || ['pine','hut','windmill','bigMushroom','bunting'].includes(kind);
+  if (!roomForProp(x,z,(wood ? 1.6 : 0.7)*s,chapter,until)) return false;
   const item = { kind, x, z, yaw: snap(yaw), s: snap(s), chapter };
   if (until) item.until = until;
   decor.push(item);
@@ -125,11 +140,12 @@ function landmark(kind, x, z, chapter, yaw, s = 1) {
     if (firstChapter(px,pz) <= chapter && place(kind,px,pz,s,yaw,chapter)) return;
   }
 }
-landmark('windmill', 11,-10,1,-0.35);
-landmark('hut', -12,-6,1,0.5);
-landmark('hut', 13,-13,1,-0.7);
-landmark('hut', -13,4,1,1.1);
-for (const [x,z,yaw] of [[9,9,-0.3],[-9,-9,0.4],[7,-13,0.2],[-13,12,-0.5]]) {
+landmark('bush', -9,-14,1,0.25); // Beside the first wave's upstream spawn.
+landmark('windmill', 8,-8,1,-0.35);
+landmark('hut', -9,-5,1,0.5);
+landmark('hut', 10,-10,1,-0.7);
+landmark('hut', -10,3,1,1.1);
+for (const [x,z,yaw] of [[6.5,6.5,-0.3],[-6.5,-6.5,0.4],[5,-9.5,0.2],[-9.5,8.5,-0.5]]) {
   landmark('bunting',x,z,5,yaw,0.85);
   landmark('lantern',x+2.3,z+1.1,5,yaw);
 }

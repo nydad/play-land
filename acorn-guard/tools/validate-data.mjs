@@ -5,7 +5,9 @@ import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
+import { TOWERS } from '../src/data/towers.js';
 import * as copy from '../src/data/text.js';
+import { routes, coversLane } from '../src/sim/world.js';
 
 // Optional during parallel authoring. Missing dependencies of a present module
 // must still surface as errors. The validator never constructs a simulation.
@@ -14,7 +16,6 @@ async function optional(path) {
   return existsSync(url) ? import(url.href) : {};
 }
 const { ENEMIES } = await optional('../src/data/enemies.js');
-const { TOWERS } = await optional('../src/data/towers.js');
 const { FOOTPRINT } = await optional('../src/data/constants.js');
 const simStats = (await optional('../src/sim/perks.js')).PERK_STATS
   ?? (await optional('../src/sim/index.js')).PERK_STATS;
@@ -58,6 +59,29 @@ function segmentGap(a,b,c,d) {
 }
 const edges = path => path.points.slice(1).map((b,i) => [path.points[i],b]);
 const toPath = (p,path) => Math.min(...edges(path).map(([a,b]) => toSegment(p,a,b)));
+
+export function checkCoverage(map=MAP, catalog=TOWERS) {
+  const errors=[], geometry=routes(map);
+  for (const plot of map.plots) {
+    const open=map.paths.filter(path=>path.chapter<=plot.chapter);
+    const reachable=open.some(path=>
+      (path.air ? plot.antiAir===true && toPath(coordinates(plot),path)<=4 : toPath(coordinates(plot),path)<=5.2));
+    if (!reachable) errors.push('plot '+plot.id+' has no lane in reach');
+    if (!open.some(path=>coversLane(geometry.get(path.id),plot,TOWERS.sling)))
+      errors.push('plot '+plot.id+' cannot cover 2 m of an open lane with a Lv1 sling');
+    if (plot.antiAir && !open.some(path=>path.air && toPath(coordinates(plot),path)<=4))
+      errors.push('plot '+plot.id+' needs an open air lane');
+  }
+  for (const family of Object.values(catalog)) {
+    if (family.family==='tree') continue; // Its harvest has no attack radius.
+    const plots=map.plots.filter(p=>p.chapter<=family.unlockChapter);
+    const paths=map.paths.filter(p=>p.chapter<=family.unlockChapter).map(p=>geometry.get(p.id));
+    const covered=plots.filter(p=>paths.some(path=>coversLane(path,p,family)));
+    if (covered.length<=plots.length/2) errors.push(
+      family.family+' Lv1 covers 2 m of lane from '+covered.length+'/'+plots.length+' open plots');
+  }
+  return errors;
+}
 
 // Split exactly at the 3 m door circles. Only portions outside all entrance
 // zones have to keep a full 2.2 m road width from another centerline.
@@ -126,7 +150,12 @@ export function checkMap(map = MAP) {
   for (const [key,value] of Object.entries({ hero: 0.35,tower: 1,padRadius: 0.9,barn: 3.2 }))
     required(foot[key]===value && (!FOOTPRINT || FOOTPRINT[key]===value),'footprint '+key);
   required(map.barn.r===foot.barn,'barn radius');
-  required(point(map.heroStart) && distance(map.heroStart,[0,-9])===0,'hero start');
+  const home=map.regions.find(r=>r.chapter===1).rect;
+  required(Math.abs(home[2]-home[0]-26)<=1 && Math.abs(home[3]-home[1]-42)<=1,'compact opening clearing');
+  required(point(map.heroStart) && ['N5','N6'].every(id=>{
+    const p=map.plots.find(p=>p.id===id);
+    return p && distance(map.heroStart,p.pad)<=5;
+  }),'hero start near opening pads');
   const bounds=[map.bounds.minX,map.bounds.minZ,map.bounds.maxX,map.bounds.maxZ];
   const dry = (p,margin=0) => map.water.every(r=>!inside(p,r.rect,-margin));
   for (const area of [...map.regions,...map.water,...map.bridges]) {
@@ -175,7 +204,6 @@ export function checkMap(map = MAP) {
     required(chapterId(plot.chapter) && point(p) && point(pad),name+' shape');
     required(map.plots.slice(i+1).every(q=>distance(p,coordinates(q))>=4.5),name+' plot spacing');
     required(ground.every(path=>toPath(p,path)>=2.6),name+' road clearance');
-    required(map.paths.some(path=>path.chapter<=plot.chapter && toPath(p,path)<=6.5),name+' has no lane in reach');
     required(map.regions.some(r=>r.chapter<=plot.chapter && inside(p,r.rect,foot.tower)),name+' outside open region');
     required(dry(p,foot.tower) && distance(p,coordinates(map.barn))>=foot.barn+foot.tower,name+' overlaps water/barn');
     required(distance(p,pad)>=2.1 && ground.every(path=>toPath(pad,path)>=1.1+foot.padRadius),name+' pad offset or road clearance');
@@ -183,8 +211,10 @@ export function checkMap(map = MAP) {
     required(map.plots.every(q=>distance(pad,coordinates(q))>=foot.tower+foot.padRadius),name+' pad overlaps tower');
     required(map.plots.slice(i+1).every(q=>distance(pad,q.pad)>=2*foot.padRadius),name+' overlapping pads');
     required(grids[plot.chapter-1]?.(pad),name+' pad unreachable');
+    required(map.regions.some(r=>r.chapter<=plot.chapter && inside(pad,r.rect,foot.padRadius)),name+' pad outside open region');
     if (plot.id.startsWith('X')) required(ground.filter(path=>toPath(p,path)<=6).length>=2,name+' needs two lanes');
   }
+  errors.push(...checkCoverage(map));
   for (const c of map.crateSpots) {
     const p=coordinates(c);
     required(grids[c.chapter-1]?.(p) && dry(p) && distance(p,coordinates(map.barn))<=18
@@ -207,6 +237,22 @@ export function checkMap(map = MAP) {
     required(finite(gate.len) && gate.len>0 && sides.every(chapterId) && sides[0]!==sides[1]
       && Math.max(...sides)===gate.chapter,'gate away from opening at '+coordinates(gate));
   }
+  // A valid gate midpoint alone cannot detect a missing or shortened fence.
+  // Measure each shared edge between successive region corners, in both axes.
+  const cuts=[0,1].map(axis=>[...new Set(map.regions.flatMap(r=>[r.rect[axis],r.rect[axis+2]]))].sort((a,b)=>a-b));
+  for (const axis of [0,1]) {
+    const along=cuts[1-axis], normal=axis?'z':'x', tangent=axis?'x':'z';
+    for (const edge of cuts[axis]) for (let i=1;i<along.length;i++) {
+      const start=along[i-1], end=along[i], mid=(start+end)/2;
+      const sides=[-0.01,0.01].map(d=>map.regions.find(r=>inside(axis?[mid,edge+d]:[edge+d,mid],r.rect))?.chapter);
+      if (!sides.every(chapterId) || sides[0]===sides[1]) continue;
+      const pieces=map.barricades.filter(g=>g.chapter===Math.max(...sides) && Math.abs(g[normal]-edge)<1e-6 &&
+        Math.abs(axis?Math.sin(g.yaw):Math.cos(g.yaw))<1e-6).sort((a,b)=>a[tangent]-b[tangent]);
+      let covered=start;
+      for (const g of pieces) if (g[tangent]-g.len/2<=covered+1e-6) covered=Math.max(covered,g[tangent]+g.len/2);
+      required(covered>=end-1e-6,'gap in forest wall at '+normal+'='+edge+' between '+start+' and '+end);
+    }
+  }
   return errors;
 }
 
@@ -226,6 +272,9 @@ export function waveBudgets(waves = WAVES, catalog = enemies) {
 
 export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalog = enemies) {
   const errors=[], rows=waveBudgets(waves,catalog), seen=new Set();
+  const geometry=routes(map), opening=waves[0]?.[0]?.groups??[];
+  const bushMice=opening.filter(g=>g.startD!==undefined && g.enemy==='mouse');
+  const tutorialHp=bushMice.reduce((hp,g)=>hp+g.count*(catalog.mouse?.hp??0),0);
   let index=0;
   if (waves.length!==5) errors.push('expected five chapters of waves');
   waves.forEach((list,i)=>{
@@ -239,6 +288,8 @@ export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalo
         const path=map.paths.find(p=>p.id===g.path), enemy=catalog[g.enemy];
         if (!path || !enemy || path.chapter>i+1 || path.air!==['crow','crowking'].includes(g.enemy)
           || ['toad','butterfly'].includes(g.enemy)) errors.push(name+' illegal route/enemy '+g.path+'/'+g.enemy);
+        if (g.startD!==undefined && !(path && finite(g.startD) && g.startD>=0 && g.startD<geometry.get(g.path).length-10))
+          errors.push(name+' invalid startD on '+g.path);
         if (enemy?.boss) bossGroups.push(g);
         else if (!available.includes(g.enemy)) errors.push(name+' enemy not introduced in chapter '+g.enemy);
         if (!seen.has(g.enemy)) firsts.add(g.enemy);
@@ -261,11 +312,15 @@ export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalo
       if (!(row.seconds>=min-1e-8 && row.seconds<=max+1e-8)) errors.push(name+' spawn length '+row.seconds);
       // Whole animals limit precision, especially for six mice or four snails.
       const [low,high]=j===0 ? [0.8,0.98] : finale ? [1.25,1.35] : [1.035,1.18];
-      if (row.ratio!==null && !(row.ratio>=low && row.ratio<=high)) errors.push(name+' raw HP ratio '+row.ratio);
+      // Compare the regular waves. The three nearby tutorial mice are a one-off encounter.
+      const ratio=row.wave===2 ? row.rawHp/(rows[0].rawHp-tutorialHp) : row.ratio;
+      if (ratio!==null && !(ratio>=low && ratio<=high)) errors.push(name+' raw HP ratio '+ratio);
     });
   });
-  const opening=waves[0]?.[0]?.groups??[], final=waves.at(-1)?.at(-1)?.groups??[];
-  if (opening.length!==1 || opening[0].enemy!=='mouse' || opening[0].count!==6 || opening[0].delay!==0) errors.push('opening mice');
+  const final=waves.at(-1)?.at(-1)?.groups??[];
+  if (!opening.some(g=>g.enemy==='mouse' && g.path==='N' && g.startD===undefined && g.delay===0)
+    || bushMice.length!==1 || bushMice[0].path!=='N' || bushMice[0].count!==3 || bushMice[0].delay!==0.5)
+    errors.push('opening mice');
   if (!final.some(g=>g.enemy==='bear' && g.path==='N') || map.paths.some(p=>!final.some(g=>g.path===p.id && !catalog[g.enemy]?.boss)))
     errors.push('wave 50 needs bear on N and escorts on six lanes');
   for (const id of Object.keys(catalog))
@@ -279,7 +334,7 @@ export function checkChapters(chapters = CHAPTERS, map = MAP) {
   for (const [i,ch] of chapters.entries()) {
     const n=i+1, paths=map.paths.filter(p=>p.chapter===n).map(p=>p.id);
     if (ch.id!==n || ![ch.name,ch.intro,ch.clear].every(words) || ch.boss!==bosses[i] || !enemies[ch.boss]?.boss
-      || ch.buildTime!==(i===0?0:25) || ch.countdown!==(i<2?12:10) || (i===0 ? ch.startMoney!==300 :
+      || ch.buildTime!==(i===0?0:25) || ch.countdown!==(i<2?12:10) || (i===0 ? !(Number.isSafeInteger(ch.startMoney) && ch.startMoney>=0) :
         !(Number.isInteger(ch.gift) && ch.gift>0))) errors.push('invalid chapter '+n);
     if (ch.newPaths.length!==paths.length || paths.some(id=>!ch.newPaths.includes(id))) errors.push('new paths in chapter '+n);
     for (const id of ch.unlock) {
@@ -338,25 +393,32 @@ export function checkPerks(perks = PERKS, registry = simStats) {
 
 export function checkText({ STORY,ENEMY_INTRO,TIPS,HOWTO } = copy) {
   const errors=[];
-  if (![STORY?.tagline,STORY?.lost].every(words) || STORY?.bossRule!=='보스가 곳간에 닿으면 져요!'
+  if (![STORY?.tagline,STORY?.lost].every(words) || STORY?.bossRule!=='보스가 곳간에 닿으면 크게 털려요!' || STORY?.bearRule!=='곰이 곳간에 닿으면 져요!'
     || STORY.chapters?.length!==5 || !STORY.chapters.every((ch,i)=>ch.intro===CHAPTERS[i].intro && ch.clear===CHAPTERS[i].clear)
     || !Array.isArray(STORY.finale) || STORY.finale.length<1 || !STORY.finale.every(words)) errors.push('story text');
-  for (const id of Object.keys(enemies)) if (!words(ENEMY_INTRO?.[id])) errors.push('missing introduction '+id);
+  for (const id of [...Object.keys(enemies),'elite']) if (!words(ENEMY_INTRO?.[id])) errors.push('missing introduction '+id);
   if (!Array.isArray(TIPS) || TIPS.length<15 || TIPS.length>25 || !TIPS.every(words)) errors.push('tips');
   if (!Array.isArray(HOWTO) || HOWTO.length<5 || HOWTO.length>6 ||
     !HOWTO.every(card=>words(card.title) && words(card.body) && typeof card.icon==='string' && card.icon.length)) errors.push('how-to cards');
   return errors;
 }
 
-export function validateData() {
-  const errors = [...checkMap(), ...checkChapters(), ...checkWaves(), ...checkPerks(), ...checkText()];
+export function checkTuning(tuning=TUNING) {
+  const errors=[];
+  const positive=n=>finite(n) && n>0;
+  const perChapter=values=>Array.isArray(values) && values.length===5 && [...values].every(positive);
   for (const key of ['chapterHpMul','bossHpMul','countMul','coinMul']) {
-    const values=TUNING[key];
-    if (!Array.isArray(values) || values.length!==5 || !values.every(n=>finite(n) && n>0)) errors.push('tuning '+key);
+    if (!perChapter(tuning[key])) errors.push('tuning '+key);
   }
-  for (const key of ['xpBase','xpGrowth','ultCost'])
-    if (!finite(TUNING[key]) || TUNING[key]<=0) errors.push('tuning '+key);
+  for (const key of ['xpBase','xpGrowth'])
+    if (!positive(tuning[key])) errors.push('tuning '+key);
+  if (tuning.speedMul!==undefined && !perChapter(tuning.speedMul)) errors.push('tuning speedMul');
+  if (!positive(tuning.ultCost) && !perChapter(tuning.ultCost)) errors.push('tuning ultCost');
   return errors;
+}
+
+export function validateData() {
+  return [...checkMap(), ...checkChapters(), ...checkWaves(), ...checkPerks(), ...checkText(), ...checkTuning()];
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {

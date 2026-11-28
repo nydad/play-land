@@ -1,6 +1,7 @@
 export const FEEL = Object.freeze({
   flash: 0.07,
   squashTime: 0.12,
+  bossFlinchTime: 0.18,
   squashY: 0.85,
   squashXZ: 1.1,
   hitOffsetMin: 0.1,
@@ -9,7 +10,18 @@ export const FEEL = Object.freeze({
   traumaDecay: 1.6,
   maxShift: 0.6,
   maxRoll: Math.PI / 120,
-  explosion: 0.43,
+  maxFrameTrauma: 0.86,
+  blastFloor: 0.22,
+  explosion: 0.36,
+  blastFullRadius: 3.2,
+  ultImpact: 0.42,
+  blastFrameCap: 0.65,
+  ultFrameTime: 2.05,
+  coneScale: 3.1,
+  multiStop: 0.030,
+  bigCritStop: 0.025,
+  levelTime: 0.30,
+  levelScale: 0.28,
   bossAbility: 0.55,
   ultimate: 0.86,
   leak: 0.48,
@@ -22,27 +34,40 @@ export const FEEL = Object.freeze({
   introScale: 0.3,
   tourTime: 3,
   revealTime: 2.5,
-  popTime: 0.15,
-  popSize: 1.2,
+  popTime: 0.105,
+  popSize: 1.35,
   tumbleTime: 0.45,
   escapeTime: 0.6,
-  starsMin: 4,
-  starsMax: 8,
+  leakTime: 1.2,
+  jarLiftTime: 0.19,
+  leakLandingTime: 0.25,
+  leakRunDistance: 7.2,
+  dustInterval: 0.14,
+  festivalTime: 20,
+  starsMin: 6,
+  starsMax: 10,
   buildTime: 0.46,
   buildStart: 0.6,
   buildPeak: 1.15,
   chainTime: 0.12,
-  numberWindow: 0.15,
+  numberWindow: 0.4,
+  blastNumberWindow: 0.15,
   numberLife: 0.83,
   numberLimit: 60,
   sceneryFadeTime: 0.2,
   maxParticles: 3000,
-  muzzleTime: 0.095,
+  muzzleTime: 0.075,
+  recoilTime: 0.135,
+  sprintInterval: 0.075,
+  trailLife: 0.19,
+  magnetTail: 0.95,
+  starRadius: 0.29,
+  twinkleRate: 5.5,
+  fountainCoins: 15,
+  reelTime: 0.8,
   blastFlashTime: 0.15,
-  blastRingTime: 0.36,
+  blastRingTime: 0.44,
   scorchTime: 2.7,
-  explosionBase: 0.45,
-  explosionPower: 0.9,
   beamFlicker: 0.055,
   ultimateFall: 0.19,
 });
@@ -60,7 +85,7 @@ export const HIT_PARTICLES = {
 export const PARTICLE_PROFILE = {
   dust: [0.18, 0.51, -1.2],
   smoke: [0.34, 0.65, -0.7],
-  chip: [0.117, 0.42, 8],
+  chip: [0.16, 0.48, 9],
   star: [0.16, 0.43, 5],
   leaf: [0.14, 0.86, 3],
   plank: [0.46, 0.85, 10],
@@ -73,9 +98,10 @@ export const PARTICLE_PROFILE = {
 export const NUMBER_STYLE = {
   normal: ['#fff9ee', 22],
   crit: ['#ffda4b', 32],
+  multi: ['#fff082', 38],
+  gold: ['#ffdb54', 34],
   poison: ['#c3ee70', 17],
   blocked: ['#d5d6d8', 17],
-  heal: ['#94f29b', 20],
 };
 const unit = (v) => Math.max(0, Math.min(1, Number(v)));
 export class Feel {
@@ -89,14 +115,22 @@ export class Feel {
     if (s.flash != null) this.flash = unit(s.flash) * this.motion;
   }
   reset() {
-    this.trauma = this.stop = this.death = this.intro = this.clock = 0;
+    this.trauma = this.stop = this.death = this.intro = this.level = this.clock = 0;
+    this.frameTrauma = 0;
     this.x = this.z = this.roll = 0;
   }
   bump(power) {
-    this.trauma = Math.min(1, this.trauma + power);
+    this.frameTrauma = Math.min(FEEL.maxFrameTrauma, Math.max(this.frameTrauma, power));
   }
-  hitStop() {
-    this.stop = FEEL.stopTime;
+  blast({ kind, power, r }) {
+    const base = kind === 'ult' ? FEEL.ultImpact : FEEL.blastFloor;
+    const radius = unit(r / FEEL.blastFullRadius);
+    const kick = base + FEEL.explosion * unit(power) + 0.12 * radius;
+    // Repeated shrapnel/ult landings should never accumulate a full boss-sized shake.
+    this.bump(Math.min(kick, Math.max(0, FEEL.blastFrameCap - this.trauma)));
+  }
+  hitStop(duration = FEEL.stopTime) {
+    this.stop = Math.max(this.stop, duration);
   }
   bossIntro() {
     this.intro = FEEL.introTime;
@@ -106,10 +140,13 @@ export class Feel {
   }
   scale() {
     const death = this.death > 0 ? 1 - (1 - FEEL.deathScale) * Math.min(1, this.death / FEEL.deathEase) : 1;
-    return Math.min(death, this.stop > 0 ? FEEL.stopScale : 1, this.intro > 0 ? FEEL.introScale : 1);
+    return Math.min(death, this.stop > 0 ? FEEL.stopScale : 1, this.intro > 0 ? FEEL.introScale : 1,
+      this.level > 0 ? FEEL.levelScale : 1);
   }
   update(dt) {
     this.clock += dt;
+    this.trauma = Math.min(1, this.trauma + this.frameTrauma);
+    this.frameTrauma = 0;
     const a = this.trauma ** 2 * this.shake,
       p = this.clock;
     this.x = FEEL.maxShift * a * (0.65 * Math.sin(81 * p) + 0.35 * Math.sin(137 * p));
@@ -119,5 +156,6 @@ export class Feel {
     this.stop = Math.max(0, this.stop - dt);
     this.death = Math.max(0, this.death - dt);
     this.intro = Math.max(0, this.intro - dt);
+    this.level = Math.max(0, this.level - dt);
   }
 }

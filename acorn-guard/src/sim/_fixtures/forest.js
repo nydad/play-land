@@ -1,4 +1,6 @@
 import { PERKS } from '../../data/perks.js';
+import { ENEMIES } from '../../data/enemies.js';
+import { DIFFICULTY } from '../../data/constants.js';
 
 const trail=[[-12,-8],[15,-8],[15,-22]];
 for (let i=0;i<14;i++) {
@@ -31,7 +33,10 @@ export function terminalForest(delay) {
     {id:'L',chapter:1,air:false,points:[[0,-3.61],[0,-3.6]]},
   ];
   data.CHAPTERS[0].newPaths=['N','L'];
-  data.WAVES=[[{groups:[group('boar',1,1),group('mouse',50,0,delay,'L')]}]];
+  // Enough simultaneous mouse leaks to empty a full barn on the boss's death tick,
+  // whatever the tuned mouse bite is.
+  const leaks=Math.ceil(DIFFICULTY.normal.barn/ENEMIES.mouse.bite)+2;
+  data.WAVES=[[{groups:[group('boar',1,1),group('mouse',leaks,0,delay,'L')]}]];
   data.TUNING.bossHpMul=[0.001];
   return data;
 }

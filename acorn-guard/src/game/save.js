@@ -1,70 +1,320 @@
 import { createSim } from '../sim/index.js';
+import { normalizeMvpRows, remember, validRecordValues } from '../ui/share.js';
 
-const KEY = 'acorn-guard-save-v1';
+const STORY = 'acorn-guard-save-v1';
+const ENDLESS = 'acorn-guard-endless-v1';
+const LEASE = 'acorn-guard-lease';
+const LOCK = 'acorn-guard-save';
+const HEARTBEAT = 5000;
+const EXPIRES = 15000;
+const RETRY = 2000;
+const slotKey = mode => mode === 'endless' ? ENDLESS : STORY;
 
-export function createSaveStore({ disabled, toast }) {
-  let lastRaw, otherTab = false;
-  const warned = new Set();
-  function warn(message) {
-    if (warned.has(message)) return;
-    warned.add(message);
-    toast(message);
+function parseEntry(raw, mode, runId) {
+  try {
+    const save = JSON.parse(raw);
+    if (!save) return null;
+    const sim = createSim({ save, runId });
+    if (sim.state.mode !== mode) return null;
+    return { sim, checkpoint: save.checkpoints.wave ?? save.checkpoints.chapter,
+      mvp: save.mvp == null ? undefined : normalizeMvpRows(save.mvp) };
+  } catch { return null; }
+}
+
+function leaseOf(storage) {
+  try { return JSON.parse(storage.getItem(LEASE)); }
+  catch (error) { if (error instanceof SyntaxError) return null; throw error; }
+}
+
+// One detached row per mode and record group, even across restarts.
+function mergeRecord(records, state) {
+  const { mode, phase, t, run, stats, endless } = state;
+  const key = [mode, run.assisted ? 'assisted' : 'fair'].join('/');
+  let row = records.get(key);
+  if (!row) {
+    row = { mode, run: { assisted: run.assisted }, phase, t,
+      stats: { chapterTimes: [] }, endless: { wave: 0 } };
+    records.set(key, row);
   }
-  function storageFailed() { warn('저장이 안 돼요'); }
-  function stopWriting() {
-    otherTab = true;
-    warn('다른 탭에서 저장하고 있어요. 여기서는 저장을 쉬어요');
-  }
-  window.addEventListener('storage', event => {
-    try {
-      if (!disabled && (event.key === KEY || event.key === null) && event.storageArea === window.localStorage)
-        stopWriting();
-    } catch {
-      storageFailed();
+  if (mode === 'endless') row.endless.wave = Math.max(row.endless.wave, endless.wave);
+  else {
+    const times = row.stats.chapterTimes;
+    for (let i = 0; i < Math.min(5, stats.chapterTimes.length); i++) {
+      const time = stats.chapterTimes[i];
+      if (times[i] == null || time < times[i]) times[i] = time;
     }
-  });
+    if (phase === 'victory') {
+      row.t = row.phase === 'victory' ? Math.min(row.t, t) : t;
+      row.phase = 'victory';
+    }
+  }
+  return key;
+}
 
-  function read() {
+export function createSaveStore({ disabled, toast, onChange, onStorageFailure, host = window }) {
+  const tab = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+  const locks = host.navigator?.locks;
+  const warned = new Set(), quarantine = new Map();
+  const latest = new Map(), waiting = new Set();
+  let active = null, prepared = null, owned = false, announced = false, observed = null, nextCheck = 0;
+  const records = new Map();
+  let recordRetryAt = 0, maintenanceAt = 0, releaseDue = false, pageHidden = false;
+  let requested = false, lockRetryAt = 0;
+  function warn(message) {
+    if (!warned.has(message)) { warned.add(message); toast(message); }
+  }
+  const storageFailed = onStorageFailure ?? (() => warn('저장이 안 돼요'));
+
+  function foreign(lease, now) {
+    return typeof lease?.tab === 'string' && lease.tab !== tab && Number.isFinite(lease.at)
+      && lease.at <= now && now - lease.at < EXPIRES;
+  }
+  function heartbeat(storage, lease, now) {
+    if (!foreign(lease, now) && (lease?.tab !== tab || !Number.isFinite(lease.at) || lease.at > now || now - lease.at >= HEARTBEAT)) {
+      storage.setItem(LEASE, JSON.stringify({ tab, at: now }));
+      lease = leaseOf(storage);
+    }
+    const other = foreign(lease, now);
+    if (other && !announced && observed?.tab === lease.tab && observed.at !== lease.at) {
+      toast('다른 탭에서 저장하고 있어요. 여기서는 저장을 쉬어요');
+      announced = true;
+    }
+    observed = other ? lease : null;
+    owned = lease?.tab === tab;
+    nextCheck = other ? Math.min(now + HEARTBEAT, lease.at + EXPIRES) : now + HEARTBEAT;
+    if (owned) nextCheck = lease.at + HEARTBEAT;
+    return owned;
+  }
+
+  function newSlot(mode, raw) {
+    const job = { mode, raw, pending: null, remove: null, retryAt: 0, blocked: false, starting: false };
+    latest.set(mode, job);
+    return job;
+  }
+
+  function setRunning(on, mode = 'story') {
+    if (disabled) return;
+    if (on) {
+      active = prepared?.mode === mode ? prepared : latest.get(mode) ?? newSlot(mode, undefined);
+      active.starting = !active.blocked;
+      // A newly started run supersedes this slot's deferred victory cleanup.
+      active.remove = null;
+    } else {
+      if (active) releaseDue = true;
+      active = null;
+    }
+    prepared = null;
+    owned = announced = false;
+    observed = null;
+    nextCheck = 0;
+    retry();
+  }
+
+  function markCorrupt(job) {
+    quarantine.set(job.mode, job);
+    warn('저장 기록을 읽을 수 없어서 새로 시작해요');
+  }
+  function readEntry(mode = 'story', runId) {
     if (disabled) return null;
     try {
-      const storage = window.localStorage;
-      lastRaw = storage.getItem(KEY);
-      if (lastRaw === null) return null;
-      try {
-        const save = JSON.parse(lastRaw);
-        if (!save) throw new Error('badSave');
-        return createSim({ save });
-      } catch (error) {
-        if (!(error instanceof SyntaxError) && error.message !== 'badSave') throw error;
-        if (!otherTab && storage.getItem(KEY) === lastRaw) {
-          storage.setItem(KEY + '-bad', lastRaw);
-          storage.removeItem(KEY);
-          lastRaw = null;
-        }
-        warn('저장 기록을 읽을 수 없어서 새로 시작해요');
-        return null;
+      const disk = host.localStorage.getItem(slotKey(mode));
+      let job = latest.get(mode);
+      if (job && job.raw === undefined) {
+        job.raw = disk;
+        if (job.pending && disk !== null && !parseEntry(disk, mode)) markCorrupt(job);
       }
-    } catch { storageFailed(); return null; }
+      if (!job || job.blocked || job.raw !== disk) {
+        // A title/continue read acknowledges a new revision for the next run.
+        // Work queued by the old run must never inherit that permission.
+        if (job) { job.blocked = true; waiting.delete(job); quarantine.delete(mode); }
+        job = newSlot(mode, disk);
+      }
+      const raw = job.pending ?? disk;
+      if (raw === null) return null;
+      const entry = parseEntry(raw, mode, runId);
+      if (!entry && raw === disk) markCorrupt(job);
+      return entry;
+    } catch { storageFailed(); return undefined; }
+    finally { if (quarantine.size) retry(); }
   }
 
-  function persist(sim, events) {
-    if (disabled || otherTab || sim.state.run.practice) return;
-    const victory = sim.state.mode === 'story' && events.some(e => e.type === 'victory');
-    if (!victory && !events.some(e => e.type === 'checkpoint')) return;
-    try {
-      const storage = window.localStorage;
-      const old = storage.getItem(KEY);
-      if (lastRaw !== undefined && old !== lastRaw) { stopWriting(); return; }
-      if (victory) {
-        storage.removeItem(KEY);
-        lastRaw = null;
-      } else {
-        const next = JSON.stringify(sim.save());
-        if (old !== null && old !== next) storage.setItem(KEY + '-prev', old);
-        storage.setItem(KEY, next);
-        lastRaw = next;
-      }
-    } catch { storageFailed(); }
+  function matches(job, disk) {
+    if (job.blocked) return false;
+    if (job.raw === disk) return true;
+    job.blocked = true;
+    job.pending = job.remove = null;
+    waiting.delete(job);
+    quarantine.delete(job.mode);
+    if (active === job && owned) { releaseDue = true; owned = false; }
+    toast('다른 탭에서 바뀐 기록이 있어요. 여기서는 저장하지 않아요');
+    return false;
   }
-  return { read, persist, get readOnly() { return otherTab; } };
+
+  // A title read can fail. Establish the first baseline under the grant before
+  // activating a writer. Later takeovers always compare against that baseline.
+  function observeStart(job, storage) {
+    const disk = storage.getItem(slotKey(job.mode));
+    if (job.raw === undefined) {
+      job.raw = disk;
+      if (disk !== null && !parseEntry(disk, job.mode)) markCorrupt(job);
+    }
+    job.starting = false;
+    matches(job, disk);
+  }
+
+  function repair(storage, now) {
+    for (const [mode, job] of quarantine) {
+      const key = slotKey(mode);
+      try {
+        if (!matches(job, storage.getItem(key))) continue;
+        storage.setItem(key + '-bad', job.raw);
+        storage.removeItem(key);
+        job.raw = null;
+        quarantine.delete(mode);
+      } catch { storageFailed(); }
+    }
+    maintenanceAt = quarantine.size ? now + RETRY : 0;
+  }
+
+  function writeSlot(job, storage, remove) {
+    const key = slotKey(job.mode);
+    const old = storage.getItem(key);
+    if (!matches(job, old)) return;
+    if (remove) storage.removeItem(key);
+    else if (old !== job.pending) {
+      if (old !== null) storage.setItem(key + '-prev', old);
+      storage.setItem(key, job.pending);
+    }
+    job.raw = remove ? null : job.pending;
+    job.pending = null;
+    if (remove) job.remove = null;
+    if (active === job && announced) {
+      toast('이 탭에서 다시 저장해요');
+      announced = false;
+    }
+  }
+
+  // Called synchronously inside one exclusive lock grant (or by the fallback).
+  function service() {
+    const now = Date.now();
+    const due = Array.from(waiting).filter(job => now >= job.retryAt);
+    for (const job of due) job.retryAt = now + RETRY;
+    const recordDue = records.size && now >= recordRetryAt;
+    if (recordDue) recordRetryAt = now + RETRY;
+    const repairDue = quarantine.size && now >= maintenanceAt;
+    if (repairDue) maintenanceAt = now + RETRY;
+    try {
+      const storage = host.localStorage;
+      if (releaseDue) {
+        if (leaseOf(storage)?.tab === tab) storage.removeItem(LEASE);
+        releaseDue = false;
+        owned = false;
+      }
+      const lease = leaseOf(storage);
+      const starting = active?.starting;
+      if (starting) {
+        try { observeStart(active, storage); }
+        catch { nextCheck = now + RETRY; storageFailed(); }
+      }
+      if (active && !active.starting && !active.blocked && !pageHidden) {
+        const takingOver = !owned || lease?.tab !== tab;
+        if (!heartbeat(storage, lease, now)) return;
+        if (takingOver && !starting) matches(active, storage.getItem(slotKey(active.mode)));
+      } else if (foreign(lease, now)) return; // Title retries never claim a lease.
+      if (quarantine.size && (repairDue || due.length || starting)) repair(storage, now);
+      let changed = false;
+      if (recordDue) {
+        for (const [key, row] of records) {
+          if (remember(row, storage)) { records.delete(key); changed = true; }
+          else storageFailed();
+        }
+      }
+      for (const job of due) {
+        try {
+          if (job.starting) {
+            if (job === active) continue; // Its observation already failed this grant.
+            observeStart(job, storage);
+          }
+          if (quarantine.get(job.mode) === job) continue;
+          const remove = job.remove && !records.has(job.remove);
+          if (job.pending || remove) { writeSlot(job, storage, remove); changed = true; }
+          if (!job.pending && !job.remove) waiting.delete(job);
+        } catch { storageFailed(); }
+      }
+      if (changed) onChange?.();
+    } catch { lockRetryAt = now + RETRY; storageFailed(); }
+  }
+  function retry() {
+    const now = Date.now();
+    if (disabled || requested || now < lockRetryAt) return;
+    const leaseDue = releaseDue || (active && !active.blocked && !pageHidden && now >= nextCheck);
+    const repairDue = quarantine.size && now >= maintenanceAt;
+    const recordDue = records.size && now >= recordRetryAt;
+    if (!recordDue && !leaseDue && !repairDue && (!waiting.size || !Array.from(waiting).some(job => now >= job.retryAt))) return;
+    if (!locks?.request) { service(); return; }
+    requested = true;
+    function rejected() { requested = false; lockRetryAt = Date.now() + RETRY; storageFailed(); }
+    try {
+      locks.request(LOCK, () => {
+        try { service(); }
+        finally { requested = false; }
+      }).catch(rejected);
+    } catch { rejected(); }
+  }
+  function persist(sim, events, mvp) {
+    if (!active || active.blocked || active.mode !== sim.state.mode || sim.state.run.practice || !events.length) return;
+    const state = sim.state;
+    const checkpoint = events.some(e => e.type === 'checkpoint');
+    const victory = state.mode === 'story' && events.some(e => e.type === 'victory');
+    const best = victory || events.some(e => e.type === 'chapterClear'
+      || (state.mode === 'endless' && (e.type === 'waveStart' || e.type === 'lost')));
+    if (!checkpoint && !best) return;
+    if (checkpoint) {
+      const envelope = sim.save();
+      if (mvp && state.mode === 'story') envelope.mvp = mvp;
+      active.pending = JSON.stringify(envelope);
+    }
+    if (best && validRecordValues(state)) {
+      const key = mergeRecord(records, state);
+      if (victory) active.remove = key;
+      recordRetryAt = 0;
+    }
+    active.retryAt = 0;
+    if (active.pending || active.remove) waiting.add(active);
+    retry();
+  }
+
+  // A lifecycle flush uses the same exclusive grant as every other mutation.
+  function flushPending() {
+    lockRetryAt = recordRetryAt = maintenanceAt = 0;
+    for (const job of waiting) job.retryAt = 0;
+    retry();
+  }
+  host.document.addEventListener('visibilitychange', () => { if (host.document.hidden) flushPending(); });
+  host.addEventListener('pagehide', () => {
+    pageHidden = true;
+    if (active) releaseDue = true;
+    flushPending();
+  });
+  host.addEventListener('pageshow', () => { pageHidden = false; nextCheck = 0; retry(); });
+  host.addEventListener('storage', event => {
+    if (event.key === LEASE || event.key === null) nextCheck = 0;
+  });
+  function read(mode, runId) {
+    const entry = readEntry(mode, runId);
+    return entry ? entry.sim : entry;
+  }
+  async function readForStart(mode, runId) {
+    function observe() {
+      const entry = readEntry(mode, runId);
+      // A title refresh between this grant and activation cannot rebase this run.
+      prepared = latest.get(mode);
+      return entry;
+    }
+    if (disabled || !locks?.request) return observe();
+    try { return await locks.request(LOCK, observe); }
+    catch { prepared = null; storageFailed(); return undefined; }
+  }
+  return { read, readEntry, readForStart, persist, retry, setRunning, get pendingRecordCount() { return records.size; },
+    get readOnly() { return !owned || !active || !!active.blocked; } };
 }

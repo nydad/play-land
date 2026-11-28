@@ -3,34 +3,52 @@ import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { pathToFileURL } from 'node:url';
-import { createSim } from '../src/sim/index.js';
+import { createSim, RULES_VERSION } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { TUNING } from '../src/data/tuning.js';
 import { WAVES } from '../src/data/waves.js';
 import { ENEMIES } from '../src/data/enemies.js';
+import { DT, PAD } from '../src/data/constants.js';
+import { MAP } from '../src/data/map.js';
+import { TOWERS } from '../src/data/towers.js';
+import { coverage as laneLength, routes as makeRoutes } from '../src/sim/world.js';
 
 const skills=['good','normal','lazy'];
-const targetMinutes=[9,11,12,13,15];
+const targetMinutes=[8,12,12,13,15];
+const targetBarn=ch=>100-10*ch;
+const peakLimit=ch=>ch===1?110:160;
+const median=items=>{
+  if (!items.length) return null;
+  const values=[...items].sort((a,b)=>a-b), mid=Math.floor(values.length/2);
+  return values.length%2 ? values[mid] : (values[mid-1]+values[mid])/2;
+};
 const spawnLimits=[[20,52],[30,71.5],[30,71.5],[30,71.5],[40,91]];
 const outDir=new URL('./out/',import.meta.url);
 const tuningFile=new URL('../src/data/tuning.js',import.meta.url);
+const lanes=makeRoutes(MAP);
 const mean=a=>a.length?a.reduce((v,x)=>v+x,0)/a.length:0;
 const f=(n,k=1)=>Number(n.toFixed(k));
 function parse(argv) {
-  const o={skill:'all',seeds:3,difficulty:'normal',start:1,end:5,quiet:false,tune:false};
+  const o={skill:'all',seeds:3,difficulty:'normal',start:1,end:5,quiet:false,tune:false,probes:30};
   for (const arg of argv) {
     if (arg==='--quiet' || arg==='--tune') { o[arg.slice(2)]=true; continue; }
-    const m=/^--(skill|seeds|difficulty|chapters)=(.+)$/.exec(arg);
+    const m=/^--(skill|seeds|difficulty|chapters|probes)=(.+)$/.exec(arg);
     if (!m) throw Error('Unknown option '+arg);
     const [,key,value]=m;
     if (key==='chapters') {
       const range=/^([1-5])(?:-([1-5]))?$/.exec(value);
       if (!range) throw Error('Use --chapters=1-5 or a single chapter');
       o.start=Number(range[1]); o.end=Number(range[2]??range[1]);
-    } else o[key]=key==='seeds'?Number(value):value;
+    } else if (key==='seeds' && /^\d+,\d+,\d+$/.test(value)) {
+      // --seeds=3,5,3 runs good, normal and lazy in the same two-worker pool.
+      const counts=value.split(',').map(Number);
+      o.skillSeeds=Object.fromEntries(skills.map((skill,i)=>[skill,counts[i]]));
+    } else o[key]=key==='seeds' || key==='probes'?Number(value):value;
   }
   if (!['all',...skills].includes(o.skill) || !['normal','easy','hard'].includes(o.difficulty) ||
-      !Number.isSafeInteger(o.seeds) || o.seeds<1 || o.start>o.end) throw Error('Invalid balance options');
+      !Number.isSafeInteger(o.seeds) || o.seeds<1 || o.start>o.end ||
+      o.skillSeeds && (o.tune || o.skill!=='all' || Object.values(o.skillSeeds).some(n=>!Number.isSafeInteger(n) || n<1)) ||
+      !Number.isInteger(o.probes) || o.probes<o.end-o.start+1 || o.probes>40) throw Error('Invalid balance options');
   return o;
 }
 function snapshot(sim) {
@@ -42,11 +60,15 @@ function snapshot(sim) {
 function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
   const sim=createSim({seed,difficulty,practice:true,data:{TUNING:tuning}});
   const bot=createBot(sim,{skill,seed}), s=sim.state;
-  const waves=[], chapters=[], retriesByWave=new Map(), active=new Map(), origin=new Map();
+  const waves=[], chapters=[], retriesByWave=new Map(), attempts=new Map(), active=new Map(), origin=new Map();
   const routes=new Map(), recentBites=[], failures=[];
+  const coverage={air:null,firstMoles:{}};
   let seconds=0, chStart=0, losses=0, firstLevel=null, latest=0, chapterRetries=0, firstSelected=0;
   let selectedLosses=0, ticks=0, levelStart=1, lastCollected=0;
-  let bossWave=0, bossFailures=0, chapterLeaks=0, bossLeaks=0;
+  const capital=new Map();
+  let wallet=s.money, spent=0, income=0, levelUps=0, peak=0, boostPaid=0;
+  let bankBeforePayment=0, replayCountdown=false;
+  let measuredChapter=0, bossWave=0, bossFailures=0, chapterLeaks=0, bossLeaks=0, restarted=false;
   function close(row,result) {
     if (!row) return;
     row.seconds=f(seconds-row.start,2); row.result=result;
@@ -56,19 +78,34 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
   // Coin income has no source identifier in the API and is booked to the latest live wave.
   function events(batch) {
     const live=new Map();
-    let picked=0;
+    let picked=0, debit=0, refunds=0, reset=false;
+    const changedPlots=new Set();
     if (batch.some(e=>e.type==='spawn')) for (const e of s.enemies) live.set(e.id,e);
     let summoned=null;
     for (const e of batch) {
-      if (e.type==='chapterStart') {
+      if (e.type==='chapterStart' && measuredChapter!==e.chapter) {
+        spent=income=levelUps=peak=boostPaid=0;
+        measuredChapter=e.chapter;
+        restarted=false;
         routes.clear(); recentBites.length=0;
         chStart=seconds; chapterRetries=chapterLeaks=bossWave=bossFailures=bossLeaks=0;
         if (e.chapter===start) { firstSelected=seconds; levelStart=s.hero.level; }
       }
       if (e.type==='waveStart') {
+        replayCountdown=false;
         latest=e.globalIndex;
+        if (latest===44 && !coverage.air) {
+          coverage.air={};
+          for (const lane of ['A1','A2']) {
+            coverage.air[lane]=s.towers.filter(t=>(TOWERS[t.type].air || t.branchId==='owl') &&
+              laneLength(lanes.get(lane),t.x,t.z,t.range+ENEMIES.crow.size)>=2)
+              .map(t=>t.plotId+'/'+(t.branchId??t.type)+'/'+t.level);
+          }
+        }
         if (e.boss) bossWave=latest;
-        const row={wave:latest,ch:s.chapter,attempt:(retriesByWave.get(latest)??0)+1,start:seconds,kills:0,leaks:0,collected:0,auto:0,stolen:0};
+        const attempt=(attempts.get(latest)??0)+1;
+        attempts.set(latest,attempt);
+        const row={wave:latest,ch:s.chapter,attempt,start:seconds,kills:0,leaks:0,collected:0,auto:0,stolen:0};
         active.set(latest,row); waves.push(row);
       }
       if (e.type==='bossAbility') summoned=e.ability==='summon'?origin.get(e.id):null;
@@ -76,12 +113,26 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
         const enemy=live.get(e.id);
         origin.set(e.id,enemy?.wave??summoned??latest);
         if (enemy) routes.set(e.id,enemy.pathId);
+        if (enemy?.type==='mole' && !Object.hasOwn(coverage.firstMoles,enemy.pathId)) {
+          // Use the base detector radius as a conservative test, including the mole's body.
+          coverage.firstMoles[enemy.pathId]=s.towers.filter(t=>{
+            if (t.type!=='lantern') return false;
+            const lamp=TOWERS.lantern;
+            const stats=t.level<=3?lamp.levels[t.level-1]:lamp.branches[t.branch].levels[t.level-4];
+            return laneLength(lanes.get(enemy.pathId),t.x,t.z,stats.detect+enemy.size)>=2;
+          }).map(t=>t.plotId);
+        }
       }
       if (e.type==='transform') for (const id of e.toIds) origin.set(id,origin.get(e.fromId)??latest);
       if (['kill','leak','bossLeak'].includes(e.type)) {
         const row=active.get(origin.get(e.id)??latest);
-        if (row) row[e.type==='kill'?'kills':'leaks']++;
-        if (e.type==='leak' || e.type==='bossLeak') chapterLeaks++;
+        // A biting boss emits both leak and bossLeak. Only the bear has no bite event.
+        if (e.type==='kill') {
+          if (row) row.kills++;
+        } else if (e.type==='leak' || !ENEMIES[e.enemy].bite) {
+          if (row) row.leaks++;
+          chapterLeaks++;
+        }
         if (e.type==='bossLeak') bossLeaks++;
         if (e.type==='leak') recentBites.push({time:seconds,group:(routes.get(e.id)??'?')+'/'+e.enemy,bite:e.bite});
       }
@@ -96,9 +147,39 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
         if (e.type==='coinAuto') row.auto+=e.value;
         if (e.type==='coinSteal') row.stolen+=e.value;
       }
-      if (e.type==='levelUp' && firstLevel===null) firstLevel=latest;
+      if (e.type==='levelUp') { levelUps++; firstLevel??=latest; }
+      if (e.type==='reset') {
+        reset=true;
+        replayCountdown=s.phase==='countdown';
+      }
+      if (e.type==='boost') {
+        const price=sim.towerInfo(e.towerId).boostCostPerSecond;
+        boostPaid+=Math.round((e.t-bankBeforePayment)*price);
+      }
+      if (e.type==='sell') {
+        debit+=capital.get(e.plotId)??0;
+        refunds+=e.refund;
+      }
+      if (['pay','build','upgrade','sell'].includes(e.type)) changedPlots.add(e.plotId);
       if (e.type==='waveClear') close(active.get(e.globalIndex),'clear');
     }
+    // Same investment measure as fun-metrics. A sale and replacement can arrive together.
+    // Boosts consume cash without raising invested capital, so income here is net of boosts.
+    if (reset) {
+      capital.clear();
+      for (const p of s.plots) if (p.towerId!==null) changedPlots.add(p.id);
+    }
+    for (const id of changedPlots) {
+      const plot=s.plots.find(p=>p.id===id);
+      const value=plot.paid+(s.towers.find(t=>t.id===plot.towerId)?.invested??0);
+      debit+=value-(capital.get(id)??0);
+      capital.set(id,value);
+    }
+    if (!reset) {
+      spent+=debit;
+      income+=s.money-wallet+debit-refunds;
+    }
+    wallet=s.money;
     // A chapter vacuum is an immediate full-value collection outside of combat.
     const cleared=batch.some(e=>e.type==='chapterClear'||e.type==='victory');
     if (cleared) {
@@ -109,7 +190,10 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
   }
   function endChapter(result) {
     chapters.push({chapter:s.chapter,result,seconds:f(seconds-chStart,2),retries:chapterRetries,
-      leaks:chapterLeaks,bossFirst:result==='clear' && !!bossWave && !bossFailures,bossLeaks,...snapshot(sim)});
+      levelUps,peak,spent,income,boostPaid,spentPct:income>0?100*spent/income:null,
+      mirrors:s.towers.filter(t=>t.type==='mirror').length,
+      leaks:chapterLeaks,keptLeaks:s.stats.chapterStats.leaks,
+      bossFirst:result==='clear' && !!bossWave && !bossFailures,bossLeaks,...snapshot(sim)});
   }
   events(sim.drainEvents());
   while (true) {
@@ -121,8 +205,13 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
       const n=retriesByWave.get(latest)??0;
       if (n>=5) { endChapter('gave-up'); break; }
       chapterRetries++; retriesByWave.set(latest,n+1);
-      const result=sim.cmd({type:'retry',from:'wave'});
-      if (!result.ok) throw Error('Wave checkpoint retry failed: '+result.reason);
+      // After two losses on the same wave, rebuild from the chapter checkpoint once.
+      // This also recovers a nearly empty barn carried into a later wave's checkpoint.
+      const from=n>=1 && !restarted?'chapter':'wave';
+      if (from==='chapter') restarted=true;
+      failures.at(-1).retryFrom=from;
+      const result=sim.cmd({type:'retry',from});
+      if (!result.ok) throw Error(from+' checkpoint retry failed: '+result.reason);
       origin.clear(); routes.clear(); recentBites.length=0; latest=0; events(sim.drainEvents());
     }
     if (s.phase==='chapterClear') origin.clear();
@@ -131,8 +220,12 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
     // Six fixed ticks retain the browser movement cadence. Drain at wave boundaries
     // within the batch so timestamps and final wallet snapshots include the exact tick.
     for (let i=0;i<6;i++) {
+      if (s.hero.padPlotId && s.hero.armT>=PAD.arm-1e-9) {
+        const tower=s.towers.find(t=>t.plotId===s.hero.padPlotId);
+        bankBeforePayment=Math.max(0,(tower?.overdrive??0)-(replayCountdown?0:DT));
+      }
       const n=sim.step(1/60);
-      ticks+=n; seconds=ticks/60;
+      ticks+=n; seconds=ticks/60; peak=Math.max(peak,s.enemies.length);
       const batch=sim.drainEvents();
       if (batch.length) events(batch);
       if (!n || ['lost','perk','victory','chapterClear'].includes(s.phase)) break;
@@ -144,7 +237,8 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
   const selectedWaves=waves.filter(w=>w.ch>=start);
   return {seed,skill,chapters:relevant,waves:probe?[]:selectedWaves,seconds:relevant.length?f(seconds-firstSelected,2):0,
     simSeconds:seconds,losses:selectedLosses,warmupLosses:losses-selectedLosses,stoppedAt:s.chapter,finished,level:s.hero.level,
-    ups:s.hero.level-levelStart,firstLevel,failures,perks:s.stats.picks,leaks:selectedWaves.reduce((n,w)=>n+w.leaks,0),
+    maxWaveRetries:Math.max(0,...retriesByWave.values()),
+    ups:s.hero.level-levelStart,firstLevel,failures,coverage,perks:s.stats.picks,leaks:selectedWaves.reduce((n,w)=>n+w.leaks,0),
     xpEarned:Array.from({length:s.hero.level-1},(_,i)=>Math.round(tuning.xpBase*tuning.xpGrowth**i)).reduce((a,b)=>a+b,0)+s.hero.xp};
 }
 
@@ -172,7 +266,9 @@ async function pool(jobs) {
 }
 let simulated=0;
 async function sample(o,tuning,selected,end=o.end,probe=false) {
-  const jobs=selected.flatMap(skill=>Array.from({length:o.seeds},(_,i)=>({ ...o,end,seed:i+1,skill,tuning,probe })));
+  const jobs=selected.flatMap(skill=>Array.from({length:o.skillSeeds?.[skill]??o.seeds},(_,i)=>({ ...o,end,seed:i+1,skill,tuning,probe })));
+  const health=JSON.parse((await readFile('E:/workspace/resmon/logs/status.json','utf8')).replace(/^\uFEFF/,''));
+  if (health.state!=='OK') throw Error('Shared PC state '+health.state+'; balance batch deferred.');
   const runs=await pool(jobs);
   simulated+=runs.reduce((n,r)=>n+r.simSeconds,0);
   return runs;
@@ -183,10 +279,11 @@ function chapterMetrics(runs,skill,ch) {
   const wins=rows.filter(c=>c.result==='clear');
   return {n:group.length,clears:wins.length,clean:wins.filter(c=>!c.retries).length,
     bosses:wins.filter(c=>c.bossFirst).length,bossLeaks:rows.reduce((n,c)=>n+c.bossLeaks,0),
-    hp:wins.length?mean(wins.map(c=>c.hp)):null,leaks:mean(rows.map(c=>c.leaks)),
+    hp:median(wins.map(c=>c.hp)),levelUps:median(wins.map(c=>c.levelUps)),
+    spentPct:median(wins.map(c=>c.spentPct).filter(Number.isFinite)),leaks:mean(rows.map(c=>c.leaks)),
     wallet:mean(wins.map(c=>c.money)),towers:mean(wins.map(c=>c.towers)),
     minutes:wins.length?mean(wins.map(c=>c.seconds/60)):null,
-    retries:mean(rows.map(c=>c.retries)),perfect:wins.filter(c=>!c.leaks).length};
+    retries:mean(rows.map(c=>c.retries)),perfect:wins.filter(c=>!c.keptLeaks).length};
 }
 function checks(o,runs) {
   const misses=[];
@@ -195,27 +292,37 @@ function checks(o,runs) {
     const tag=r.skill+'/'+r.seed;
     if (!r.finished) misses.push(tag+' stopped in chapter '+r.stoppedAt);
     if (o.start===1 && r.firstLevel!==1) misses.push(tag+' first level-up wave '+r.firstLevel);
-    if (r.skill==='normal' && full) {
-      if (!r.finished || r.seconds/60<55 || r.seconds/60>65) misses.push(tag+' '+f(r.seconds/60)+' min (target 55–65, completed)');
-      if (!r.finished || Math.abs(r.ups-24)>2) misses.push(tag+' '+r.ups+' level-ups (target 24±2, completed)');
+    if (r.skill==='normal' && full && r.losses>1) misses.push(tag+' '+r.losses+' retries (budget 1)');
+    for (const c of r.chapters) if (c.peak>peakLimit(c.chapter))
+      misses.push(tag+' ch'+c.chapter+' peak '+c.peak+' (limit '+peakLimit(c.chapter)+')');
+    if (r.coverage.air) for (const [lane,towers] of Object.entries(r.coverage.air)) {
+      if (!towers.length) misses.push(tag+' no anti-air covering '+lane+' at wave 44 start');
     }
-    if (r.skill==='good' && r.losses>1) misses.push(tag+' '+r.losses+' losses (budget 1)');
-    if (r.skill==='good' && full && r.finished) {
-      const peer=runs.find(n=>n.skill==='normal' && n.seed===r.seed && n.finished);
-      if (peer && r.seconds>=peer.seconds) misses.push(tag+' did not finish faster than normal');
+    for (const [lane,lamps] of Object.entries(r.coverage.firstMoles)) {
+      if (!lamps.length) misses.push(tag+' no lantern covering '+lane+' at its first mole');
     }
-    if (r.skill==='lazy' && full && (r.losses<1 || r.losses>4)) misses.push(tag+' '+r.losses+' losses (target 1–4)');
-    if (r.skill==='lazy') for (const c of r.chapters) {
-      if (c.bossLeaks>1) misses.push(tag+' ch'+c.chapter+' boss reached the barn '+c.bossLeaks+' times (budget 1)');
+    if (r.skill==='good' && r.losses) misses.push(tag+' '+r.losses+' losses (budget 0)');
+    if (r.skill==='lazy') {
+      const early=r.chapters.filter(c=>c.chapter<=3).reduce((n,c)=>n+c.retries,0);
+      if (early>1) misses.push(tag+' '+early+' early losses (budget 1)');
     }
+  }
+  if (full) {
+    const normal=runs.filter(r=>r.skill==='normal' && r.finished);
+    const minutes=median(normal.map(r=>r.seconds/60));
+    if (minutes!==null && outside(minutes,55,62)) misses.push('normal median '+f(minutes)+' min (target 55–62)');
+    const losses=runs.filter(r=>r.skill==='lazy').flatMap(r=>r.chapters);
+    const early=losses.filter(c=>c.chapter<=3).reduce((n,c)=>n+c.retries,0);
+    const late=losses.filter(c=>c.chapter>=4).reduce((n,c)=>n+c.retries,0);
+    if (early && early>=late) misses.push('lazy losses early '+early+', late '+late+' (majority in chapters 4–5)');
   }
   for (let ch=o.start;ch<=o.end;ch++) {
     const m=chapterMetrics(runs,'normal',ch);
     if (!m.n) continue;
-    if (m.clean*3<m.n*2) misses.push('normal ch'+ch+' first try '+m.clean+'/'+m.n+' (target ≥2/3)');
-    if (m.bosses*3<m.n*2) misses.push('normal ch'+ch+' boss wave first try '+m.bosses+'/'+m.n+' (target ≥2/3)');
-    if (m.hp===null || m.hp<40 || m.hp>85) misses.push('normal ch'+ch+' mean clear HP '+(m.hp===null?'n/a':f(m.hp))+' (target 40–85)');
-    if (m.perfect) misses.push('normal ch'+ch+' '+m.perfect+'/'+m.n+' seed(s) had no leaks');
+    const hp=targetBarn(ch);
+    if (m.hp===null || outside(m.hp,hp-15,hp+15)) misses.push('normal ch'+ch+' median clear HP '+m.hp+' (target '+hp+'±15)');
+    if (m.levelUps===null || outside(m.levelUps,4,6)) misses.push('normal ch'+ch+' median level-ups '+m.levelUps+' (target 4–6)');
+    if (ch===5 && (m.spentPct===null || m.spentPct<80)) misses.push('normal ch5 investment/income '+f(m.spentPct??0)+'% (target ≥80%)');
   }
   return misses;
 }
@@ -226,8 +333,10 @@ function rowText(rows) {
   return vals.join(',');
 }
 function report(o,runs) {
-  console.log('Normal-difficulty targets use completed campaign time including retries, and HP averaged across clears.');
-  console.log('Sim edit: startWave multiplies group intervals by TUNING.intervalMul[chapter-1] (default 1). Delays and boss counts retain their authored values.');
+  console.log('v1.1 normal medians: 55–62 minutes including retries, 4–6 level-ups per chapter, barn 90/80/70/60/50 ±15 HP, ch5 investment/income ≥80%.');
+  console.log('Investment includes partial upgrades. Income excludes sale refunds and is net of Lv5 boost debits. Peak ≤110 in chapter 1 and ≤160 thereafter in every run.');
+  console.log('Leak totals include failed attempts. bossFirst counts first-attempt boss-wave clears.');
+  console.log('Rules '+RULES_VERSION+', difficulty '+o.difficulty+'. Spawn intervals scale by chapter. Delays and boss counts retain their authored values.');
   console.log('TUNING '+JSON.stringify(TUNING));
   console.log('Spawn windows by chapter (min..max seconds): '+WAVES.map((_,i)=>{
     const windows=spawnWindows(i,TUNING.countMul[i],TUNING.intervalMul?.[i]??1);
@@ -236,20 +345,22 @@ function report(o,runs) {
   console.log('Scheduled animals by chapter (authored → tuned, before summons and event toads): '+WAVES.map((waves,i)=>{
     const groups=waves.flatMap(w=>w.groups);
     const raw=groups.reduce((n,g)=>n+g.count,0);
-    const tuned=groups.reduce((n,g)=>n+(ENEMIES[g.enemy].boss?g.count:Math.max(1,Math.round(g.count*TUNING.countMul[i]))),0);
+    const tuned=waves.reduce((sum,w,j)=>sum+w.groups.reduce((n,g)=>n+scheduledCount(i,j,g,TUNING.countMul[i]),0),0);
     return raw+' → '+tuned;
   }).join(' | '));
   for (const skill of new Set(runs.map(r=>r.skill))) {
     const group=runs.filter(r=>r.skill===skill);
     const finished=group.filter(r=>r.finished);
-    console.log('MEAN '+skill+' n='+group.length+' cleared='+finished.length+' completed minutes='+
+    console.log('MEAN '+skill+' n='+group.length+' cleared='+finished.length+
+      ' firstTry='+finished.filter(r=>!r.losses).length+'/'+group.length+' completed minutes='+
       (finished.length?f(mean(finished.map(r=>r.seconds/60)),2):'n/a')+' losses='+f(mean(group.map(r=>r.losses)))+
-      ' level-ups='+ (finished.length?f(mean(finished.map(r=>r.ups))):'n/a'));
+      ' level-ups='+ (finished.length?f(mean(finished.map(r=>r.ups))):'n/a')+
+      ' final wallet='+(finished.length?f(mean(finished.map(r=>r.chapters.at(-1).money)),0):'n/a'));
     for (let n=o.start;n<=o.end;n++) {
       const m=chapterMetrics(runs,skill,n);
       console.log('  ch'+n+' cleared='+m.clears+'/'+m.n+' firstTry='+m.clean+'/'+m.n+' bossFirst='+m.bosses+'/'+m.n+
         ' min='+(m.minutes===null?'n/a':f(m.minutes,2))+' target~'+targetMinutes[n-1]+' retries='+f(m.retries)+
-        ' hp='+(m.hp===null?'n/a':f(m.hp))+' leaks='+f(m.leaks)+
+        ' medianHP='+(m.hp===null?'n/a':f(m.hp))+' medianUps='+m.levelUps+' medianInvest%='+f(m.spentPct??0)+' leaks='+f(m.leaks)+' leakyClears='+(m.clears-m.perfect)+'/'+m.clears+
         ' wallet='+(m.clears?f(m.wallet,0):'n/a')+' towers='+(m.clears?f(m.towers):'n/a'));
     }
   }
@@ -258,8 +369,13 @@ function report(o,runs) {
   if (!misses.length) console.log('CHECKS PASSED');
   for (const r of runs) {
     console.log('RUN '+r.skill+'/'+r.seed+' '+(r.finished?'cleared':'gave-up')+' '+f(r.seconds/60,2)+' min losses='+r.losses+
-      ' warmupLosses='+r.warmupLosses+' level-ups='+r.ups+' firstUp='+r.firstLevel+' perks='+r.perks.join(','));
+      ' maxRetriesOnOneWave='+r.maxWaveRetries+' warmupLosses='+r.warmupLosses+' level-ups='+r.ups+' firstUp='+r.firstLevel+
+      ' wallet='+r.chapters.at(-1)?.money+' perks='+r.perks.join(','));
     console.log('Chapters (chapter result minutes retries hp): '+r.chapters.map(c=>[c.chapter,c.result,f(c.seconds/60,2),c.retries,c.hp].join('/')).join(' '));
+    const last=r.chapters.find(c=>c.chapter===5);
+    if (last) console.log('Ch5 investments='+last.spent+' boost acorns='+last.boostPaid+
+      ' gross income='+ (last.income+last.boostPaid)+' mirrors='+last.mirrors+' peak='+last.peak);
+    console.log('Coverage (first wave 44 start, first mole on each route): '+JSON.stringify(r.coverage));
     if (r.failures.length) console.log('Losses (wave, reason, last 90 seconds of barn damage): '+JSON.stringify(r.failures));
   }
   if (o.quiet) return;
@@ -278,67 +394,25 @@ function report(o,runs) {
   }
 }
 
-function growthFor(total,base) {
-  // Aim halfway between reaching levels 25 and 26, allowing for integer XP costs.
-  let lo=1,hi=2;
-  for (let i=0;i<32;i++) {
-    const g=(lo+hi)/2;
-    let cost=0;
-    for (let j=0;j<24;j++) cost+=Math.round(base*g**j);
-    cost+=0.5*Math.round(base*g**24);
-    if (cost>total) hi=g; else lo=g;
-  }
-  return f((lo+hi)/2,5);
+function scheduledCount(ch,wave,g,count) {
+  return ENEMIES[g.enemy].boss || (ch===0 && wave===0 && g.startD!==undefined)
+    ? g.count : Math.max(1,Math.round(g.count*count));
 }
 function spawnWindows(i,count,interval) {
-  return WAVES[i].map(w=>Math.max(...w.groups.map(g=>{
-    const n=ENEMIES[g.enemy].boss?g.count:Math.max(1,Math.round(g.count*count));
+  return WAVES[i].map((w,j)=>Math.max(...w.groups.map(g=>{
+    const n=scheduledCount(i,j,g,count);
     return g.delay+(n-1)*g.interval*interval;
   })));
-}
-function pace(i,count,offset=0) {
-  // Solve for chapter spawn time after budgeting for countdowns, setup and boss travel.
-  const [min,max]=spawnLimits[i], waves=WAVES[i];
-  const budget=60*targetMinutes[i]-waves.length*8.5-[20,36,33,43,38][i]+offset;
-  let best=null,delta=Infinity;
-  for (let n=60;n<=120;n++) {
-    const interval=n/100, windows=spawnWindows(i,count,interval);
-    if (windows.some(v=>v<min-1e-8 || v>max+1e-8)) continue;
-    const error=Math.abs(windows.reduce((a,b)=>a+b,0)-budget);
-    if (error<delta) { best=interval; delta=error; }
-  }
-  return best;
 }
 const knobs=['countMul','intervalMul','coinMul','chapterHpMul','bossHpMul'];
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const outside=(x,low,high)=>Math.max(0,low-x,x-high);
-function candidate(i,count,hp,boss,offset=0,coin=clamp((i===4?0.7:1)/count,0.6,1)) {
-  const interval=pace(i,count,offset);
-  return interval===null?null:[count,interval,f(coin,2),f(clamp(hp,0.6,2.5),2),f(clamp(boss,0.5,3),2)];
-}
-function scoreProbe(runs,ch,params) {
-  const i=ch-1, m=chapterMetrics(runs,'normal',ch), g=chapterMetrics(runs,'good',ch);
-  const lazy=runs.filter(r=>r.skill==='lazy'), good=runs.filter(r=>r.skill==='good');
-  const hp=m.hp??0;
-  let score=1000*runs.filter(r=>!r.finished).length + 350*Math.max(0,2-m.clean) +
-    300*Math.max(0,2-m.bosses) + 180*good.reduce((n,r)=>n+Math.max(0,r.losses-1),0);
-  for (const r of lazy) score+=100*Math.max(0,r.losses-4)+(ch===5 && !r.losses?32:0)+
-    35*Math.max(0,(r.chapters.at(-1)?.bossLeaks??0)-1);
-  score+=3*outside(hp,40,85)+0.18*Math.abs(hp-65)+7*m.perfect;
-  score+=4*Math.abs((m.minutes??0)-targetMinutes[i])+1.5*(3-m.clean)+0.8*(3-g.clean);
-  for (const r of runs.filter(r=>r.skill==='normal')) {
-    if (r.firstLevel!==1) score+=50;
-    if (ch===5) score+=25*outside(r.seconds/60,55,65)+15*outside(r.ups,22,26);
-  }
-  // Prefer denser crowds and lighter individual targets at otherwise equal outcomes.
-  return score-params[0]+0.7*params[3];
-}
 async function atomicWrite(file,content) {
   const temp=new URL(file.href+'.tmp');
   await writeFile(temp,content,'utf8'); await rename(temp,file);
 }
 async function tuneKey() {
-  const hash=createHash('sha256').update('normal story / seeds 1-3 / probe v2');
+  const hash=createHash('sha256').update('normal story / seeds 1-3 / economy pass / rules '+RULES_VERSION);
   for (const path of ['../src/sim/','../src/data/']) {
     const dir=new URL(path,import.meta.url);
     for (const name of (await readdir(dir)).sort()) {
@@ -350,145 +424,142 @@ async function tuneKey() {
 }
 function prefixKey(tuning,ch) {
   // Future chapters have no effect on earlier combat, purchases or bot inputs.
-  return JSON.stringify([tuning.xpBase,tuning.xpGrowth,tuning.ultCost,...knobs.map(k=>tuning[k].slice(0,ch))]);
+  return JSON.stringify(Object.entries(tuning).map(([key,value])=>[key,Array.isArray(value)?value.slice(0,ch):value]));
 }
-function acceptable(entry,ch) {
-  const m=chapterMetrics(entry.runs,'normal',ch);
-  return m.hp>=40 && m.hp<=85 && !m.perfect && m.clean>=2 && m.bosses>=2 &&
-    entry.runs.every(r=>r.finished && r.firstLevel===1 &&
-      (r.skill!=='good' || r.losses<=1) &&
-      (r.skill!=='lazy' || r.losses<=4 && (ch<5 || r.losses>=1) && r.chapters.at(-1).bossLeaks<=1) &&
-      (r.skill!=='normal' || ch<5 || r.seconds>=3300 && r.seconds<=3900 && Math.abs(r.ups-24)<=2));
+// Search around the installed curve. A count change preserves the spawn span when
+// possible, so a harder crowd does not automatically make the campaign longer.
+function crowd(ch,base,count,gap) {
+  count=f(clamp(count,0.25,16),2);
+  gap??=base[1]*base[0]/count;
+  const [lo,hi]=spawnLimits[ch-1];
+  let best=null, delta=Infinity;
+  for (let n=5;n<=150;n++) {
+    const interval=n/100;
+    const windows=spawnWindows(ch-1,count,interval);
+    if (windows.some(v=>v<lo-1e-8 || v>hi+1e-8)) continue;
+    if (Math.abs(interval-gap)<delta) { best=[count,interval,...base.slice(2)]; delta=Math.abs(interval-gap); }
+  }
+  return best;
 }
+
+function probeScore(runs,ch) {
+  const normal=runs.filter(r=>r.skill==='normal'), lazy=runs.filter(r=>r.skill==='lazy');
+  const m=chapterMetrics(normal,'normal',ch);
+  const hp=targetBarn(ch);
+  let cost=1500*runs.filter(r=>!r.finished).length + 5*outside(m.hp??0,hp-15,hp+15)
+    + 35*outside(m.levelUps??0,4,6);
+  for (const r of runs) {
+    if (r.firstLevel!==1) cost+=200;
+    if (r.skill==='good') cost+=250*r.losses;
+    if (r.skill==='normal') cost+=200*Math.max(0,r.losses-1);
+    cost+=12*Math.max(0,(r.chapters.at(-1)?.peak??0)-peakLimit(ch));
+  }
+  if (ch===5) {
+    cost+=30*outside(median(normal.map(r=>r.seconds/60))??0,55,62);
+    cost+=3*Math.max(0,80-(m.spentPct??0));
+  }
+  for (const r of lazy) {
+    const early=r.chapters.filter(c=>c.chapter<=3).reduce((n,c)=>n+c.retries,0);
+    cost+=140*Math.max(0,early-1);
+  }
+  return cost+0.5*Math.abs((m.hp??0)-hp)+1.5*Math.abs((m.minutes??0)-targetMinutes[ch-1]);
+}
+function chapterPasses(runs,ch) {
+  return checks({start:1,end:ch},runs).length===0;
+}
+
+function tuningSource(tuning,stamp,headline) {
+  const entries=Object.entries(tuning).map(([key,value])=>
+    '  '+key+': '+JSON.stringify(value).replaceAll(',',', ')+',');
+  return ['// '+stamp+' | Rules '+RULES_VERSION+', campaign-prefix probes from installed tuning, seeds 1–3.',
+    '// '+headline,'// Chapter order is the story order, from the barn to the first snow.',
+    'export const TUNING = {',...entries,'};',''].join('\n');
+}
+
 async function tune(o) {
   if (o.difficulty!=='normal') throw Error('--tune calibrates normal difficulty');
-  const tuning=structuredClone(TUNING), key=await tuneKey();
-  const path=new URL('balance-progress.json',outDir);
+  const tuning=structuredClone(TUNING);
+  const key=await tuneKey(), path=new URL('balance-progress-5.json',outDir);
   await mkdir(outDir,{recursive:true});
-  let log={key,seeds:[1,2,3],probes:[],chosen:[]};
+  let log={key,probes:{},chosen:[]};
   try {
     const saved=JSON.parse(await readFile(path,'utf8'));
     if (saved.key===key) log=saved;
   } catch (err) { if (err.code!=='ENOENT') throw err; }
-  const cache=new Map(log.probes.map(p=>[prefixKey(JSON.parse(p.prefix),p.ch),p]));
-  const save=()=>atomicWrite(path,JSON.stringify(log,null,2)+'\n');
-  // Set the global curve before the first probe. A late XP change invalidates all earlier economies.
-  const coarse=[[2.2,2.6],[1.6,2.2],[1.55,2.25],[1.45,2.2],[1,1.12]];
-  if (o.start===1 && o.end===5) {
-    tuning.xpBase=12;
-    const xp=WAVES.reduce((total,waves,i)=>total+waves.flatMap(w=>w.groups).reduce((n,g)=>{
-      const expectedCount=[2.4,1.9,1.9,1.825,1.125][i];
-      const count=ENEMIES[g.enemy].boss?g.count:Math.max(1,Math.round(g.count*expectedCount));
-      return n+count*(ENEMIES[g.enemy].xp+(g.enemy==='caterpillar'?2*ENEMIES.butterfly.xp:0));
-    },0),0);
-    tuning.xpGrowth=growthFor(xp,tuning.xpBase);
-  }
-  const firstBoss=[1.4,0.85,0.8,0.85,0.7], highHp=[2.5,2.5,2.5,1.85,0.76], lowHp=[1,1,1.15,0.85,0.62];
-  console.log('Three seeds per skill; campaign prefix played from wave 1. ch # count interval coin hp boss | good/normal/lazy first-try | normal HP min | losses by skill and seed');
-  for (let i=o.start-1;i<o.end;i++) {
-    const ch=i+1, candidates=new Map();
+  const save=()=>atomicWrite(path,JSON.stringify(log)+'\n');
+  let left=o.probes;
+  for (let ch=o.start;ch<=o.end;ch++) {
+    const i=ch-1, base=knobs.map(k=>tuning[k][i]);
+    // A candidate is one five-knob setting, measured across all nine runs.
+    // Reserve slots for the final chapters even if an early chapter has no exact fit.
+    const budget=Math.min([7,7,8,8,10][i],left-(o.end-ch)), seen=new Map();
     function assign(params) { knobs.forEach((k,j)=>{tuning[k][i]=params[j];}); }
     async function probe(params) {
-      if (!params || candidates.has(params.join('/')) || candidates.size>=24) return;
-      const windows=spawnWindows(i,params[0],params[1]);
-      if (windows.some(v=>v<spawnLimits[i][0]-1e-8 || v>spawnLimits[i][1]+1e-8)) return;
+      if (!params || seen.size>=budget || seen.has(params.join('/'))) return;
       assign(params);
-      const key=prefixKey(tuning,ch);
-      let entry=cache.get(key);
-      if (!entry) {
-        const runs=await sample({...o,start:1,seeds:3},tuning,skills,ch,true);
-        entry={ch,params,prefix:JSON.stringify(tuning),score:scoreProbe(runs,ch,params),
-          runs:runs.map(({waves,perks,...summary})=>summary)};
-        log.probes.push(entry); cache.set(key,entry); await save();
+      const id=prefixKey(tuning,ch);
+      let entry=log.probes[id];
+      if (!entry || entry.runs.length!==9) {
+        const fresh=await sample({...o,start:1,seeds:3},tuning,skills,ch,true);
+        entry={params,runs:fresh.map(({waves,perks,...r})=>r)};
+        log.probes[id]=entry;
+        await save();
       }
-      entry.score=scoreProbe(entry.runs,ch,params);
-      candidates.set(params.join('/'),entry);
-      const stats=skills.map(skill=>chapterMetrics(entry.runs,skill,ch)), m=stats[1];
-      const losses=skills.map(skill=>entry.runs.filter(r=>r.skill===skill).map(r=>r.losses).join(','));
-      console.log(ch+' '+candidates.size+' '+params.join(' ')+' | '+stats.map(s=>s.clean+'/3').join(' ')+' | '+
-        (m.hp===null?'—':f(m.hp))+' '+(m.minutes===null?'—':f(m.minutes,2))+' | '+losses.join(' / ')+' | score '+f(entry.score));
+      seen.set(params.join('/'),entry);
+      const m=chapterMetrics(entry.runs,'normal',ch);
+      console.log('ch'+ch+' #'+seen.size+' ['+params+'] normal clean='+m.clean+'/3 hp='+f(m.hp??0)+
+        ' leakFree='+m.perfect+' wallet='+f(m.wallet,0)+' bossFirst='+m.bosses+'/3 losses good | normal | lazy '+
+        skills.map(skill=>entry.runs.filter(r=>r.skill===skill).map(r=>r.losses).join('/')).join(' | '));
+      return entry;
     }
-    const best=()=>[...candidates.values()].sort((a,b)=>
-      Number(acceptable(b,ch))-Number(acceptable(a,ch)) || a.score-b.score)[0];
-    // Count and the compatible spawn interval first; then bracket ordinary HP.
-    for (const count of coarse[i]) await probe(candidate(i,count,lowHp[i],firstBoss[i]));
-    for (const count of coarse[i]) await probe(candidate(i,count,highHp[i],firstBoss[i]));
-    if (i<2) {
-      await probe(candidate(i,coarse[i][1],highHp[i],firstBoss[i],-240));
-      const mid=f(mean(coarse[i]),2);
-      await probe(candidate(i,mid,highHp[i],firstBoss[i],-55));
-      await probe(candidate(i,mid,highHp[i],firstBoss[i],-100,0.65));
-    }
-    for (let round=0; round<2; round++) {
-      const lead=best(), [count,,coin,hp,boss]=lead.params;
-      const m=chapterMetrics(lead.runs,'normal',ch);
-      const hpDirection=(m.hp??0)>85?1:(m.hp??0)<40?-1:0;
-      const step=(highHp[i]-lowHp[i])/(2+round*2);
-      // One midpoint on each side of a discontinuous win/loss boundary is more
-      // informative than a binary search for a particular ending HP.
-      await probe(candidate(i,count,hp+(hpDirection||-1)*step,boss,0,coin));
-      const middle=f(mean(coarse[i]),2);
-      await probe(candidate(i,middle,hp+(hpDirection||1)*step/2,boss));
-      const failedBoss=lead.runs.some(r=>r.chapters.find(c=>c.chapter===ch)?.bossLeaks);
-      const bossTarget=failedBoss?boss*(round?0.67:0.8):boss*(round?1.55:1.25);
-      await probe(candidate(i,count,hp,bossTarget,0,coin));
-      if (m.clean>=2 && !m.perfect && m.hp>=40 && m.hp<=85 && lead.runs.every(r=>r.finished) &&
-          (ch<5 || lead.runs.every(r=>r.skill!=='lazy' || (r.losses>=1 && r.losses<=4)))) break;
-      // Trade spawn density against travel time while staying inside every wave's envelope.
-      await probe(candidate(i,count,hp,boss,Math.round(60*(targetMinutes[i]-(m.minutes??targetMinutes[i]))),coin));
-    }
-    // Search each count band separately when the highest-scoring joint probe
-    // remains too easy. Reducing the HP of an unwinnable dense wave can restore
-    // a lazy clear while still allowing a few normal leaks.
-    const pivot=best(), [count,interval,coin,hp,boss]=pivot.params;
-    const neighbors=[
-      [count,interval,f(clamp(coin+0.06,0.6,1.2),2),hp,boss],
-      [count,f(clamp(interval-0.02,0.6,1.2),2),coin,hp,boss],
-      candidate(i,f(clamp(count-0.1,1,2.6),2),hp,boss,0,coin),
-      candidate(i,coarse[i][0],lowHp[i]+0.66*(highHp[i]-lowHp[i]),firstBoss[i]),
-      candidate(i,coarse[i][1],lowHp[i]+0.34*(highHp[i]-lowHp[i]),firstBoss[i]),
-      [count,interval,f(clamp(coin+0.12,0.6,1.2),2),hp,boss],
-      candidate(i,coarse[i][0],lowHp[i]+0.8*(highHp[i]-lowHp[i]),firstBoss[i],-25,0.72),
-      candidate(i,coarse[i][1],highHp[i],firstBoss[i],-20,0.7),
-    ];
-    for (const params of neighbors) {
-      if (acceptable(best(),ch)) break;
-      await probe(params);
-    }
-    const edge=best();
-    if (!acceptable(edge,ch)) {
-      const [crowd,gap,payout,health,bossHealth]=edge.params;
-      const normal=chapterMetrics(edge.runs,'normal',ch);
-      const direction=normal.hp>85?1:-1;
-      const vary=(key,value)=>edge.params.map((v,k)=>k===key?value:v);
-      const fine=[
-        vary(1,f(clamp(gap-direction*0.01,0.6,1.2),2)),
-        vary(3,f(clamp(health+direction*0.1,0.6,2.5),2)),
-        vary(1,f(clamp(gap+direction*0.01,0.6,1.2),2)),
-        vary(2,f(clamp(payout+0.03,0.6,1.2),2)),
-        candidate(i,f(clamp(crowd-0.05,1,2.6),2),health,bossHealth,0,payout),
-        vary(4,f(clamp(bossHealth*0.8,0.5,3),2)),
-      ];
-      for (const params of fine) {
-        if (acceptable(best(),ch)) break;
-        await probe(params);
+    const rank=(a,b)=>Number(chapterPasses(b.runs,ch))-Number(chapterPasses(a.runs,ch)) ||
+      a.runs.filter(r=>!r.finished).length-b.runs.filter(r=>!r.finished).length ||
+      probeScore(a.runs,ch)-probeScore(b.runs,ch);
+    const best=()=>[...seen.values()].sort(rank)[0];
+    await probe(base);
+    for (let round=1;round<budget && !chapterPasses(best().runs,ch);round++) {
+      const lead=best(), a=[...lead.params], m=chapterMetrics(lead.runs,'normal',ch);
+      const current=lead.runs.flatMap(r=>r.chapters.filter(c=>c.chapter===ch));
+      const bossLoss=current.some(c=>c.bossLeaks && (c.result!=='clear' || c.bossLeaks>1)) ||
+        lead.runs.some(r=>r.skill!=='lazy' && r.chapters.some(c=>c.chapter===ch && c.bossLeaks));
+      const direction=(m.clean>=2 && (m.hp??0)>=targetBarn(ch))?1:-1;
+      const at=(k,n)=>a.map((x,j)=>j===k?f(n,3):x);
+      const alternatives=[a];
+      if (bossLoss) alternatives.push(at(4,clamp(a[4]*0.75,0.4,5)));
+      const hardest=direction>0;
+      const big=hardest && (m.hp??0)>94;
+      const steps=big?[0.42,0.22,0.65]:[0.16,0.32,0.08];
+      alternatives.push(crowd(ch,a,a[0]+direction*steps[0]));
+      if (ch<=3 && m.clean===3 && m.bosses===3 && big && !bossLoss) {
+        alternatives.push(at(4,clamp(a[4]*1.2,0.4,5)));
       }
+      if (ch===5 && m.spentPct!==null && m.spentPct<80) alternatives.push(at(2,clamp(a[2]*0.85,0.05,2)));
+      if (direction<0 && m.wallet<500) alternatives.push(at(2,clamp(a[2]+0.03,0.05,2)));
+      for (const step of steps.slice(1)) alternatives.push(crowd(ch,a,a[0]+direction*step));
+      alternatives.push(crowd(ch,a,a[0],a[1]-direction*0.09),
+        at(3,clamp(a[3]*(1+direction*(big?0.48:0.18)),0.25,12)),
+        crowd(ch,a,a[0]-direction*0.07,a[1]-direction*0.025),
+        at(3,clamp(a[3]*(1+direction*0.3),0.25,12)));
+      // Try adjacent brackets when the current best is on a boundary.
+      for (const step of [0.02,0.04,0.08,0.12,0.22]) {
+        alternatives.push(crowd(ch,a,a[0]-step,a[1]),crowd(ch,a,a[0]+step,a[1]),
+          crowd(ch,a,a[0],a[1]+step),crowd(ch,a,a[0],a[1]-step));
+      }
+      const next=alternatives.find(p=>p && !seen.has(p.join('/')));
+      if (!next) break;
+      await probe(next);
     }
     const winner=best();
-    if (!winner) throw Error('No legal spawn window for chapter '+ch);
-    assign(winner.params); log.chosen[i]={ch,params:winner.params,score:winner.score};
-    await save();
-    console.log('SELECT ch'+ch+' '+knobs.map((k,j)=>k+'='+winner.params[j]).join(' '));
+    left-=seen.size;
+    assign(winner.params);
+    log.chosen[i]=winner.params; await save();
+    console.log('SELECT ch'+ch+' '+winner.params.join(' ')+' checks '+(chapterPasses(winner.runs,ch)?'passed':'missed'));
     if (ch===o.end) {
-      const normal=winner.runs.filter(r=>r.skill==='normal' && r.finished);
-      const headline=normal.length+' of 3 normal bots cleared through chapter '+ch+
-        (normal.length?', mean '+f(mean(normal.map(r=>r.seconds/60)),2)+' min and '+f(mean(normal.map(r=>r.ups)))+' level-ups':'');
-      const stamp=new Date().toISOString().slice(0,10);
-      const lines=['// '+stamp+' | Three seeds per skill, sequential coarse/refined chapter probes.',
-        '// '+headline+'. Full acceptance and missed targets: tools/out/balance-report-2.txt.',
-        'export const TUNING = {',...knobs.map(k=>'  '+k+': ['+tuning[k].join(', ')+'],'),
-        '  xpBase: '+tuning.xpBase+', xpGrowth: '+tuning.xpGrowth+', ultCost: '+tuning.ultCost+',','};',''];
-      await atomicWrite(tuningFile,lines.join('\n'));
+      const n=winner.runs.filter(r=>r.skill==='normal' && r.finished);
+      const stamp=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+      const headline=n.length+'/3 normal clears through ch'+ch+', '+f(mean(n.map(r=>r.seconds/60)),2)+
+        ' min, '+f(mean(n.map(r=>r.ups)))+' level-ups, '+f(mean(n.map(r=>r.chapters.at(-1).money)),0)+' acorns.';
+      await atomicWrite(tuningFile,tuningSource(tuning,stamp,headline));
     }
   }
 }

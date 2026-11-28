@@ -4,14 +4,14 @@ export const CHAPTERS = [
     intro: '겨울이 오기 전, 다람쥐들이 곳간에 도토리를 모았어요. 북쪽 길에 첫 초소를 세워요!',
     clear: '마지막 도토리까지 잘 지켰어요. 동쪽 마을에서 문을 열어 줘요.',
     unlock: ['sling', 'cannon', 'tree'], newPaths: ['N'], newEnemies: ['mouse', 'weasel', 'ant'],
-    boss: 'boar', buildTime: 0, countdown: 12, startMoney: 300,
+    boss: 'boar', buildTime: 0, countdown: 12, startMoney: 720,
   },
   {
     id: 2, name: '다람쥐 마을',
     intro: '동쪽 오솔길에 흙더미가 들썩여요. 반딧불 등을 켜서 땅속 친구들을 찾아요.',
     clear: '흙더미가 잠잠해졌어요. 개울 건너 친구들이 다리를 내려 줘요.',
     unlock: ['lantern', 'fountain'], newPaths: ['E'], newEnemies: ['mole', 'snail', 'raccoon'],
-    boss: 'moleking', buildTime: 25, countdown: 12, gift: 200,
+    boss: 'moleking', buildTime: 25, countdown: 12, gift: 500,
   },
   {
     id: 3, name: '개울 건너',

@@ -19,7 +19,7 @@ export function practiceSim(chapter, options) {
   const chapters = CHAPTERS.slice(0, chapter);
   const previousWaves = WAVES.slice(0, chapter - 1).reduce((n, waves) => n + waves.length, 0);
   cp.chapter = chapter;
-  cp.wave = { latest: previousWaves, latestIndex: -1, next: previousWaves + 1, hpMul: 1 };
+  cp.wave = { latest: previousWaves, latestIndex: -1, next: previousWaves + 1, hpMul: 1, mod: null, nextMod: null };
   cp.openPaths = chapters.flatMap(c => c.newPaths);
   cp.unlocked = chapters.flatMap(c => c.unlock);
   cp.seen = chapters.slice(0, -1).flatMap(c => [...c.newEnemies, c.boss]);

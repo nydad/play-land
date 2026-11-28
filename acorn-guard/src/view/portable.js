@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Layer } from './instances.js';
+import { sways } from './wind.js';
 import { drawPart, removePart, syncPart, visiblePart } from './rig-parts.js';
 
 // The core WebGL2 path for phones without WEBGL_multi_draw. Static templates are
@@ -30,8 +31,10 @@ export class PortableRigs {
       let layers = this.layers.get(key);
       if (!layers) {
         layers = nodes.map((node) => {
-          const material = decor ? this.scenery.shared(node.material) : node.material;
+          const wind = decor && sways(key);
+          const material = decor ? this.scenery.shared(node.material, wind) : node.material;
           const l = new Layer(this.scene, node.geometry, material, 16);
+          if (wind) l.mesh.customDepthMaterial = this.scenery.windDepth;
           l.mesh.castShadow = shadow && !node.material.transparent;
           l.mesh.receiveShadow = true;
           return l;
@@ -39,19 +42,6 @@ export class PortableRigs {
         this.layers.set(key, layers);
       }
       rec.draws = layers;
-      const x = Math.floor(root.position.x / 12),
-        z = Math.floor(root.position.z / 12),
-        cell = x + ',' + z;
-      let chunk = this.chunks.get(cell);
-      if (!chunk) {
-        chunk = {
-          records: new Set(),
-          sphere: new THREE.Sphere(new THREE.Vector3((x + 0.5) * 12, 1.5, (z + 0.5) * 12), 15),
-        };
-        this.chunks.set(cell, chunk);
-      }
-      chunk.records.add(rec);
-      rec.chunk = chunk;
     } else {
       for (const node of nodes) rec.draws.push(drawPart(this.scene, node, shadow, key === 'hero', decor && this.scenery));
     }
@@ -61,6 +51,19 @@ export class PortableRigs {
   sync(rec, tint = 0xffffff, flash = 0, gray = 0) {
     rec.rig.root.updateMatrixWorld(true);
     if (rec.fixed) {
+      const p=rec.rig.root.position, x=Math.floor(p.x/12), z=Math.floor(p.z/12);
+      if (rec.cellX!==x || rec.cellZ!==z) {
+        rec.chunk?.records.delete(rec);
+        const key=x+','+z;
+        let chunk=this.chunks.get(key);
+        if (!chunk) {
+          chunk={records:new Set(),sphere:new THREE.Sphere(new THREE.Vector3((x+.5)*12,1.5,(z+.5)*12),15)};
+          this.chunks.set(key,chunk);
+        }
+        chunk.records.add(rec);
+        rec.chunk=chunk;
+        rec.cellX=x; rec.cellZ=z;
+      }
       rec.tint = tint;
       return;
     }

@@ -12,6 +12,7 @@ export class Items {
     this.material = this.layers.own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68 }));
     this.lastCoins = new Map();
     this.currentCoins = new Set();
+    this.goldDrops = new Set();
     this.crates = new Map();
     this.frame = 0;
     this.params = {};
@@ -37,6 +38,9 @@ export class Items {
     let l = this.layers.map.get(kind);
     if (!l) l = this.layers.layer(kind, this.assets.geometry('makeProjectileGeometry', kind), this.material, 64);
     return l;
+  }
+  gildDrop(ids) {
+    for (const id of ids) this.goldDrops.add(id);
   }
   steal(e, thief, s) {
     if (!thief) return;
@@ -69,39 +73,52 @@ export class Items {
   }
   update(s, dt, t) {
     this.frame++;
+    const heroY = this.terrain.height(s.hero.x, s.hero.z) + 0.6;
     for (const c of s.coins) {
       this.lastCoins.set(c.id, c);
       this.coinStamp.set(c, this.frame);
       const rest = c.state === 'rest',
         magnet = c.state === 'magnet';
+      const golden = c.golden || this.goldDrops.has(c.id);
       const bob = rest ? 0.081 * (0.5 + 0.5 * Math.sin(t * 3.8 + c.id)) : 0;
       const blink = !magnet && c.age >= 15 && Math.sin(t * 12 + c.id) < -0.2;
-      const scale = 1.6 * (c.golden ? 1.24 : 1) * (blink ? 0.75 : 1);
-      const y = Math.max(c.y, 0.135 * scale) + bob + this.terrain.height(c.x, c.z);
-      this.layer(c.golden ? 'goldCoin' : 'acornCoin').add(
+      const scale = 1.6 * (golden ? 1.24 : 1) * (blink ? 0.75 : 1);
+      // Accentuate the first airborne arc. The lift returns to zero before
+      // resting and carries continuously into an early magnet pickup.
+      const u = Math.min(1,c.age/.56);
+      const fountain = 4*u*(1-u)*(.77+.21*Math.sin(c.id));
+      const y = Math.max(c.y, 0.135 * scale) + bob + fountain + this.terrain.height(c.x, c.z);
+      this.layer(golden ? 'goldCoin' : 'acornCoin').add(
         place(c.x, y, c.z, scale, scale, scale, t * 2.8 + c.id, 0, Math.sin(c.id) * 0.18),
         blink ? 0x978576 : 0xffffff,
       );
-      if (c.golden && !blink) this.fx.glow(c.x, y + 0.17, c.z, 0.25, 0xffcb46);
+      if (golden) {
+        const glint = Math.max(0, Math.sin(t * FEEL.twinkleRate * this.fx.feel.motion + c.id));
+        this.fx.glow(c.x, y + 0.16, c.z, 0.25 + glint * 0.15, 0xffc43c);
+        if (glint > 0.35 && this.fx.feel.flash)
+          this.fx.facingStar(c.x + 0.16, y + 0.29, c.z, 0.15 * glint * this.fx.feel.flash, 0xffeda2);
+      }
       if (magnet) {
         const dx = s.hero.x - c.x,
           dz = s.hero.z - c.z,
-          dy = 0.6 - y,
+          dy = heroY - y,
           d = Math.hypot(dx, dy, dz) || 1;
+        const tail = Math.min(FEEL.magnetTail, 0.54 + 0.12 / d) * this.fx.feel.motion;
         this.fx.beam(
           c.x,
           y + 0.11,
           c.z,
-          c.x - (dx / d) * 0.41,
-          y + 0.1 - (dy / d) * 0.41,
-          c.z - (dz / d) * 0.41,
-          0.033,
-          0xffd47b,
+          c.x - (dx / d) * tail,
+          y + 0.1 - (dy / d) * tail,
+          c.z - (dz / d) * tail,
+          golden ? 0.055 : 0.04,
+          golden ? 0xffca39 : 0xffdc96,
         );
         if ((this.frame + c.id) % 5 === 0) this.fx.burst('star', c.x, y, c.z, 1, 0xffe8a0, 0.35);
       }
     }
     for (const c of this.lastCoins.values()) if (this.coinStamp.get(c) !== this.frame) this.lastCoins.delete(c.id);
+    for (const id of this.goldDrops) if (!this.lastCoins.has(id)) this.goldDrops.delete(id);
     for (const q of s.projectiles) {
       const bug = q.kind === 'bee' || q.kind === 'hornet',
         jet = q.kind === 'jet',
@@ -109,7 +126,7 @@ export class Items {
       const yaw = Math.atan2(q.vx, q.vz),
         pitch = -Math.atan2(q.vy, Math.hypot(q.vx, q.vz));
       const wobble = bug ? 0.074 * Math.sin(t * 28 + q.id) : 0;
-      const k = 1.5 * (ult ? 1.32 : jet ? 0.2 : 1);
+      const k = ult ? FEEL.coneScale : 1.5 * (jet ? 0.2 : 1);
       this.layer(q.kind).add(
         place(q.x + wobble, q.y + wobble, q.z, k, k, jet ? 1.23 : k, yaw, pitch, bug ? wobble * 4 : 0),
       );
@@ -129,7 +146,7 @@ export class Items {
       }
       const y = 0.08 + d.y * (1 - k * k),
         x = d.x + 0.32 * (1 - k);
-      this.layer('ultCone').add(place(x, y, d.z, 1.98, 1.98, 1.98, k * 2, k * 1.4));
+      this.layer('ultCone').add(place(x, y, d.z, FEEL.coneScale, FEEL.coneScale, FEEL.coneScale, k * 2, k * 1.4));
       this.fx.beam(x, y + 0.28, d.z, x + 0.13, y + 1.36, d.z, 0.13, 0xffca65);
       this.fx.glow(x, y + 0.37, d.z, 0.43, 0xffad43);
       this.drops[keep++] = d;
@@ -179,6 +196,7 @@ export class Items {
     this.crates.clear();
     this.currentCoins.clear();
     this.lastCoins.clear();
+    this.goldDrops.clear();
     this.drops.length = 0;
     this.layers.clear();
     this.frame = 0;

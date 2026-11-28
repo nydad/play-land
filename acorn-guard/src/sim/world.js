@@ -1,4 +1,20 @@
-import { FOOTPRINT } from '../data/constants.js';
+import { FOOTPRINT, NOMINAL_ENEMY_RADIUS } from '../data/constants.js';
+
+export const MAX_ID = 2 ** 40;
+export const MAX_MONEY = 1e12;
+
+export function newId(c) {
+  let id;
+  do {
+    id = c.nextId;
+    c.nextId = id === MAX_ID ? 1 : id + 1;
+  } while (c.towerById.has(id) || c.savedOffer?.id === id || c.s.perks.offer?.id === id);
+  return id;
+}
+
+export function addMoney(state, amount) {
+  state.money = Math.min(MAX_MONEY, state.money + amount);
+}
 
 export const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 export const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
@@ -13,13 +29,15 @@ export function random(c) {
 
 // Reuse bucket storage and caller-owned query buffers. Each point occupies exactly one cell.
 export class Grid {
-  constructor() { this.buckets = new Map(); this.active = []; }
+  constructor() { this.buckets = new Map(); this.active = []; this.maxSize = 0; }
   key(x, z) { return Math.floor(x / 4) * 65536 + Math.floor(z / 4); }
   clear() {
     for (const bucket of this.active) bucket.length = 0;
     this.active.length = 0;
+    this.maxSize = 0;
   }
   add(item) {
+    this.maxSize = Math.max(this.maxSize, item.size ?? 0);
     const key = this.key(item.x, item.z);
     let bucket = this.buckets.get(key);
     if (!bucket) this.buckets.set(key, bucket = []);
@@ -39,12 +57,13 @@ export class Grid {
   }
   near(x, z, r, out) {
     out.length = 0;
-    const rr = r * r, right = Math.floor((x + r) / 4), bottom = Math.floor((z + r) / 4);
-    for (let i = Math.floor((x - r) / 4); i <= right; i++) {
-      for (let j = Math.floor((z - r) / 4); j <= bottom; j++) {
+    // Bodies live in their center cell, including elites. Coins have zero radius.
+    const span = r + this.maxSize, right = Math.floor((x + span) / 4), bottom = Math.floor((z + span) / 4);
+    for (let i = Math.floor((x - span) / 4); i <= right; i++) {
+      for (let j = Math.floor((z - span) / 4); j <= bottom; j++) {
         const bucket = this.buckets.get(i * 65536 + j);
         if (bucket) for (const e of bucket) {
-          if ((e.x - x) ** 2 + (e.z - z) ** 2 <= rr) out.push(e);
+          if ((e.x - x) ** 2 + (e.z - z) ** 2 <= (r + (e.size ?? 0)) ** 2) out.push(e);
         }
       }
     }
@@ -76,6 +95,15 @@ export function position(e, route, memory) {
   memory.segment = i;
   e.x = s.x + s.dx * (e.d - s.start);
   e.z = s.z + s.dz * (e.d - s.start);
+  if (memory.lateral) {
+    // Blend the road normals for half a meter at corners so the flyers turn smoothly.
+    const along = e.d - s.start, left = s.end - e.d;
+    const turn = Math.min(0.5, (s.end - s.start) / 2);
+    const neighbor = along < turn ? route.segments[i-1] : left < turn ? route.segments[i+1] : null;
+    const mix = neighbor ? (1 - Math.min(along,left) / turn) / 2 : 0;
+    e.x += memory.lateral * (s.dz + mix * ((neighbor?.dz ?? s.dz) - s.dz));
+    e.z -= memory.lateral * (s.dx + mix * ((neighbor?.dx ?? s.dx) - s.dx));
+  }
   e.yaw = s.yaw;
 }
 export function coverage(route, x, z, r = 5.5) {
@@ -88,6 +116,14 @@ export function coverage(route, x, z, r = 5.5) {
     sum += Math.max(0, Math.min(s.end - s.start, along + half) - Math.max(0, along - half));
   }
   return sum;
+}
+export function coversLane(route, plot, family) {
+  if (family.family === 'tree') return true;
+  const base = family.levels[0];
+  // A lantern slows flying enemies too. Fountain pulse radius is stored as range.
+  if (route.air && !family.air && !base.detect) return false;
+  const radius = base.detect ?? base.range;
+  return coverage(route, plot.x, plot.z, radius + NOMINAL_ENEMY_RADIUS) >= 2;
 }
 function within(x, z, rect, margin) {
   return x >= rect[0]+margin && z >= rect[1]+margin && x <= rect[2]-margin && z <= rect[3]-margin;
@@ -112,10 +148,10 @@ export function walkable(c, x, z) {
   for (const t of c.s.towers) if ((x-t.x)**2 + (z-t.z)**2 < (r+c.foot.tower)**2) return false;
   return true;
 }
-export function startPoint(c) {
+export function startPoint(c, chapter = c.s.chapter) {
   const map = c.data.MAP;
-  if (c.s.chapter === 1) return map.heroStart;
-  const path = map.paths.find(p => p.id === c.data.CHAPTERS[c.s.chapter-1].newPaths[0]);
+  if (chapter === 1) return map.heroStart;
+  const path = map.paths.find(p => p.id === c.data.CHAPTERS[chapter-1].newPaths[0]);
   const [tx,tz] = path?.points.at(-1) ?? map.heroStart;
   let best = map.heroStart, score = Number.MAX_VALUE;
   for (const door of Object.values(map.barn.doors)) {

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Layers, place, pose, between } from './instances.js';
 import { FEEL, HIT_PARTICLES, PARTICLE_PROFILE } from './feel.js';
+import { HERO } from '../data/constants.js';
 
 const TAU = Math.PI * 2,
   rand = Math.random;
@@ -26,6 +27,38 @@ function noteGeometry() {
   shape.closePath();
   return new THREE.ShapeGeometry(shape);
 }
+function mapleLeaf() {
+  const outline = [[0,-1],[-.08,-.42],[-.67,-.35],[-.50,-.14],[-.93,.25],[-.56,.23],
+    [-.62,.65],[-.27,.44],[0,1],[.26,.45],[.61,.67],[.55,.24],[.94,.28],[.5,-.13],
+    [.67,-.35],[.08,-.42],[.07,-1]];
+  const geo = new THREE.ShapeGeometry(new THREE.Shape(outline.map(([x,y]) => new THREE.Vector2(x,y))));
+  const p = geo.attributes.position, colors = [];
+  for (let i = 0; i < p.count; i++) {
+    const light = p.getX(i) < 0 ? 0.84 : 1;
+    colors.push(light, light * (0.87 + 0.12 * p.getY(i)), light);
+    p.setZ(i, 0.16 * (1 - Math.abs(p.getX(i))));
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  return geo;
+}
+function smokeMaterial() {
+  // Overlapping translucent lobes, lit at the top. A single camera-facing
+  // quad has a soft silhouette even with the depth-based ink pass enabled.
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: `attribute float aFade; varying float fade; varying vec2 p; varying vec3 tint;
+      void main(){p=uv*2.-1.;fade=aFade;tint=instanceColor;
+      gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying float fade; varying vec2 p; varying vec3 tint;
+      void main(){float d=min(length(p-vec2(-.32,-.05))-.54,length(p-vec2(.33,-.08))-.49);
+      d=min(d,length(p-vec2(.04,.26))-.52);d=min(d,length(p-vec2(.02,-.25))-.47);
+      float a=1.-smoothstep(-.23,.12,d);
+      gl_FragColor=vec4(tint*(.77+.23*smoothstep(-.65,.35,p.y)),a*fade);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+  });
+}
 function decalMaterial() {
   return new THREE.ShaderMaterial({
     transparent: true,
@@ -45,8 +78,9 @@ function decalMaterial() {
   });
 }
 export class Effects {
-  constructor(scene, assets, camera, feel) {
-    this.camera = camera;
+  constructor(scene, assets, cameraFollow, feel) {
+    this.cameraFollow = cameraFollow;
+    this.camera = cameraFollow.camera;
     this.feel = feel;
     this.layers = new Layers(scene);
     const l = this.layers,
@@ -54,18 +88,15 @@ export class Effects {
     const clay = own(new THREE.MeshStandardMaterial({ roughness: 0.85 }));
     const bright = own(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
     const lit = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }));
-    const fog = own(new THREE.IcosahedronGeometry(1, 0)),
-      star = own(starGeometry()),
+    const star = own(starGeometry()),
       chip = own(new THREE.TetrahedronGeometry(1));
     const box = own(new THREE.BoxGeometry(1, 1, 1)),
       drop = own(new THREE.SphereGeometry(1, 7, 4));
-    const leaf = own(new THREE.OctahedronGeometry(1).scale(1, 0.2, 0.53));
+    const leaf = own(mapleLeaf());
     const pieces = {
-      dust: [fog, clay],
-      smoke: [fog, clay],
       star: [star, bright],
       chip: [chip, clay],
-      leaf: [leaf, clay],
+      leaf: [leaf, own(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }))],
       plank: [box, clay],
       drop: [drop, bright],
       confetti: [box, bright],
@@ -75,6 +106,8 @@ export class Effects {
     };
     this.pieces = {};
     for (const [kind, [g, m]] of Object.entries(pieces)) this.pieces[kind] = l.layer(kind, g, m, 32);
+    this.clouds = l.layer('clouds', own(new THREE.PlaneGeometry(2,2)), own(smokeMaterial()), 128, [['aFade',1]]);
+    this.clouds.mesh.renderOrder = 3;
     this.ringLayer = l.layer(
       'marks',
       own(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2)),
@@ -103,6 +136,22 @@ export class Effects {
     );
     this.glows = l.layer('glow', own(new THREE.PlaneGeometry(2, 2)), sprite);
     this.glows.mesh.renderOrder = 4;
+    const flare=own(new THREE.ShaderMaterial({
+      transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+      vertexShader:`varying vec2 p;void main(){p=uv*2.-1.;
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+      fragmentShader:`varying vec2 p;void main(){
+        float r=length(p), a=atan(p.y,p.x);
+        float rays=pow(abs(cos(a*4.)),12.)*.23+pow(abs(sin(a*3.+.6)),18.)*.14;
+        float core=1.-smoothstep(.10+rays,.29+rays,r);
+        float halo=(1.-smoothstep(.02,.98,r));
+        gl_FragColor=vec4(mix(vec3(1.9,.72,.12),vec3(2.8,2.5,1.45),core),core+.42*halo*halo);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    }));
+    this.flares=l.layer('impactFlare',own(new THREE.PlaneGeometry(2,2)),flare,32);
+    this.flares.mesh.renderOrder=5;
     const badge = document.createElement('canvas');
     badge.width = badge.height = 96;
     const pen = badge.getContext('2d');
@@ -142,22 +191,27 @@ export class Effects {
     this.particles = [];
     this.free = [];
     this.marks = [];
+    this.freeMarks = [];
     this.bolts = [];
     this.zips = [];
     this.frame = 0;
     this.time = 0;
     this.firework = 0;
+    this.stride = 0;
   }
   reset() {
     this.pin.visible = false;
     this.free.push(...this.particles);
+    this.freeMarks.push(...this.marks);
     this.particles.length = this.marks.length = this.bolts.length = this.zips.length = 0;
     this.layers.clear();
     this.frame = 0;
     this.time = 0;
     this.firework = 0;
     this.finale = false;
+    this.festivalAge = 0;
     this.snowCarry = 0;
+    this.stride = 0;
   }
   locateHero(position, overview) {
     this.pin.visible = true;
@@ -219,15 +273,70 @@ export class Effects {
     this.ringLayer.mesh.geometry.attributes.aMark.setXYZ(i, inner, Math.min(1, fraction), alpha);
   }
   ring(x, z, r, tint, life = 0.4, inner = 0.87, y = 0.067) {
-    this.marks.push({ x, y, z, r, tint, life, age: 0, inner, type: 'ring' });
+    this.transient('ring', x, y, z, r, tint, life, inner);
   }
-  glow(x, y, z, r, tint) {
-    if (this.feel.flash <= 0) return;
+  transient(type, x, y, z, r, tint, life, inner = 0) {
+    const m = this.freeMarks.pop() ?? {};
+    m.type = type; m.x = x; m.y = y; m.z = z;
+    m.r = r; m.tint = tint; m.life = life; m.inner = inner; m.age = 0;
+    this.marks.push(m);
+  }
+  cloud(x,y,z,size,tint,fade) {
+    pose.position.set(x,y,z);
+    pose.scale.setScalar(size);
+    pose.quaternion.copy(this.camera.quaternion);
+    pose.updateMatrix();
+    const i = this.clouds.add(pose.matrix,tint);
+    this.clouds.mesh.geometry.attributes.aFade.setX(i,fade);
+  }
+  glow(x, y, z, r, tint, strength = this.feel.flash) {
+    if (strength <= 0) return;
     pose.position.set(x, y, z);
-    pose.scale.setScalar(r * this.feel.flash);
+    pose.scale.setScalar(r * strength);
     pose.quaternion.copy(this.camera.quaternion);
     pose.updateMatrix();
     this.glows.add(pose.matrix, tint);
+  }
+  facingStar(x, y, z, size, tint) {
+    pose.position.set(x, y, z);
+    pose.scale.setScalar(size);
+    pose.quaternion.copy(this.camera.quaternion);
+    pose.updateMatrix();
+    this.pieces.star.add(pose.matrix, tint);
+  }
+  jackpot(e, ground) {
+    const {x, z} = e;
+    this.sparkles(x, ground + 0.72, z, e.tier === 'gold' ? 7 : 14, 2.4);
+    if (e.tier === 'gold') {
+      this.particle('coin', x, ground + 0.4, z, 0, 3.5, 0, 0xffffff, 2.5, 0.65, 9);
+      return;
+    }
+    const count = FEEL.fountainCoins + (e.tier === 'mega' ? 7 : 0);
+    const start = rand() * TAU;
+    for (let i = 0; i < count; i++) {
+      const a = start + i * 2.39996, speed = 1.1 + rand() * 2.6;
+      const vy = 3.9 + rand() * 3;
+      this.particle('coin', x, ground + 0.4, z, Math.cos(a) * speed, vy,
+        Math.sin(a) * speed, 0xffffff, 1.35 + rand() * 0.75, vy / 6.5, 13);
+    }
+    this.ring(x, z, 2.3, 0xffce51, 0.48, 0.92, ground + 0.06);
+  }
+  runner(hero, ground, fever, dt) {
+    if (!hero.moving || (!fever && hero.speed < HERO.speed * 0.94)) {
+      this.stride = 0;
+      return;
+    }
+    if (dt <= 0) return;
+    this.stride -= dt;
+    if (this.stride > 0) return;
+    this.stride = FEEL.sprintInterval / this.feel.motion;
+    const dx = Math.sin(hero.yaw), dz = Math.cos(hero.yaw);
+    const side = rand() < 0.5 ? -0.34 : 0.34;
+    const x = hero.x - dx * 0.39 + side * dz, z = hero.z - dz * 0.39 - side * dx;
+    this.particle('dust', x, ground + 0.10, z, -dx, 0.36, -dz, 0xd5b885, 0.24, 0.32, -0.25);
+    this.particle('streak', x, ground + 0.34 + rand() * 0.42, z, -dx * 3.2, 0, -dz * 3.2,
+      fever ? 0xffc343 : 0xffedd2, fever ? 0.065 : 0.035, FEEL.trailLife, 0);
+    if (fever) this.particle('star', x, ground + 0.68, z, -dx, 0.48, -dz, 0xffdf64, 0.14, 0.37, 1);
   }
   beam(ax, ay, az, bx, by, bz, r, tint) {
     this.beams.add(between(ax, ay, az, bx, by, bz, r), tint);
@@ -274,20 +383,12 @@ export class Effects {
       }
     }
   }
-  shot(e, source) {
+  shot(e, source, fever) {
     const water = e.kind === 'jet',
-      color = water ? 0x89e6ff : e.family === 'shroom' ? 0xc092ff : 0xffdc85;
+      color = fever ? 0xffc02b : water ? 0x89e6ff : e.family === 'shroom' ? 0xc092ff : 0xffdc85;
     const { x, y, z } = source ?? e;
-    this.marks.push({
-      type: 'flash',
-      x,
-      y,
-      z,
-      r: e.family === 'cannon' ? 0.68 : 0.32,
-      tint: color,
-      age: 0,
-      life: FEEL.muzzleTime,
-    });
+    this.transient('flash', x, y, z, (e.family === 'cannon' ? 1.0 : 0.57) * (fever ? 1.4 : 1), color, FEEL.muzzleTime);
+    if (fever) this.burst('star', x, y, z, 2, color, 1.45);
     this.burst(water ? 'drop' : 'smoke', x, y, z, e.family === 'cannon' ? 4 : 1, water ? color : 0xe2c8a4, 0.65);
   }
   hit(e, y) {
@@ -297,49 +398,46 @@ export class Effects {
   }
   explode(e) {
     const { x, z, r, power } = e;
-    this.ring(x, z, r * 1.2, 0xffd583, FEEL.blastRingTime, 0.83);
-    this.marks.push({
-      type: 'flash',
-      x,
-      y: 0.52,
-      z,
-      r: r * (0.72 + power * 0.45),
-      tint: 0xffdf8c,
-      age: 0,
-      life: FEEL.blastFlashTime,
-    });
-    this.marks.push({
-      type: 'scorch',
-      x,
-      y: 0.022,
-      z,
-      r: r * 0.76,
-      tint: 0x70412d,
-      age: 0,
-      life: FEEL.scorchTime,
-    });
+    const heavy = e.kind === 'mortar' || e.kind === 'ult';
+    this.transient('wave',x,.084,z,r*(heavy?1.55:1.32),0xffdd99,FEEL.blastRingTime,.71);
+    this.transient('impact', x, 1.0, z, r * (1.05 + power * 0.48), 0xffdf94, FEEL.blastFlashTime);
+    this.transient('scorch', x, 0.022, z, r * 0.76, 0x70412d, FEEL.scorchTime);
+    this.burst('leaf', x, 0.45, z, heavy ? 8 : 4, 0xf48c34, r * 1.8);
+    if (heavy) this.burst('dust', x, 0.12, z, 10, 0xd9b482, r * 1.25);
     this.burst('chip', x, 0.35, z, 5 + Math.round(power * 8), 0xa16b42, r * 1.6);
     this.burst('smoke', x, 0.22, z, 3 + Math.round(power * 4), 0xdabf9a, r * 0.65);
-    this.feel.bump(FEEL.explosion * (FEEL.explosionBase + FEEL.explosionPower * power));
+    if (this.cameraFollow.project(x, 0.3, z).onScreen) this.feel.blast(e);
   }
   poof(x, y, z, big) {
     this.burst('smoke', x, y + 0.16, z, big ? 13 : 4, 0xe9d8bf, big ? 2.5 : 1.2);
-    this.burst(
-      'star',
-      x,
-      y + 0.32,
-      z,
-      FEEL.starsMin + Math.floor(rand() * (FEEL.starsMax - FEEL.starsMin + 1)),
-      0xffd356,
-      big ? 3 : 1.7,
-    );
+    const count = big ? FEEL.starsMax : FEEL.starsMin + Math.floor(rand() * 5);
+    this.sparkles(x, y + 0.36, z, count, big ? 3.8 : 2.3, true);
+  }
+  sparkles(x, y, z, count, speed, leaves = false, radius = 0) {
+    const phase = rand() * TAU;
+    for (let i = 0; i < count; i++) {
+      const a = phase + TAU * i / count;
+      const leaf = leaves && i % 3 === 0;
+      this.particle(leaf ? 'leaf' : 'star', x+radius*Math.cos(a), y, z+radius*Math.sin(a), Math.cos(a)*speed, 1.8 + rand()*1.1,
+        Math.sin(a)*speed, leaf ? 0xe97e38 : i % 2 ? 0xffcc47 : 0xffedaa, 0.16 + rand()*0.08, 0.53, 4);
+    }
+  }
+  levelUp(x, z) {
+    this.ring(x,z,3.25,0xffd054,0.62,0.76);
+    this.transient('pillar',x,0,z,1.4,0xffd05c,0.66);
+    this.sparkles(x,0.7,z,16,2.9);
   }
   build(x, z, level) {
-    this.ring(x, z, 1.62, 0xffe4a7, 0.44);
+    const top=level===5;
+    this.ring(x,z,top?3.7:level>1?2.6:1.62,top?0xffbf39:0xffe4a7,level>1?0.72:0.44);
+    if (level>1) {
+      this.sparkles(x,0.8,z,top?24:12,top?4.2:2.6,false,1);
+      if (top) this.ring(x,z,2.7,0xffec8a,0.54,0.87);
+    }
     this.burst('dust', x, 0.08, z, 12, 0xd8b789, 2.3);
     for (const color of [0xfb7453, 0xffdc65, 0x6fcfd0]) this.burst('confetti', x, 1.25, z, 4, color, 2.6);
     if (level >= 4) {
-      this.marks.push({ type: 'pillar', x, y: 0, z, r: 1.02, tint: 0xffda72, age: 0, life: 0.7 });
+      this.transient('pillar', x, 0, z, 1.02, 0xffda72, 0.7);
       this.burst('smoke', x, 1, z, 10, 0xffe8bc, 1.65);
     }
   }
@@ -364,20 +462,24 @@ export class Effects {
       }
     }
     if (this.finale) {
+      this.festivalAge += dt;
       this.firework -= dt;
       if (this.firework <= 0) {
-        this.firework = 0.53 + rand() * 0.45;
-        const x = s.barn.x + (rand() - 0.5) * 10,
-          z = s.barn.z + (rand() - 0.5) * 7,
-          y = 4 + rand() * 3;
+        const opening = this.festivalAge < FEEL.festivalTime;
+        this.firework = opening ? 0.75 + rand() * 0.45 : 2.4 + rand() * 1.2;
+        const x = s.barn.x + (rand() < 0.5 ? -1 : 1) * (2 + rand() * 1.5),
+          z = s.barn.z + 2 + rand() * 2,
+          y = 4.5 + rand() * 1.2;
         const tint = [0xff795e, 0xffdf71, 0x8ddbed, 0xf7a1c9][this.frame % 4];
-        for (let i = 0; i < 32; i++) {
-          const a = (TAU * i) / 32,
+        const stars = opening ? 32 : 16;
+        for (let i = 0; i < stars; i++) {
+          const a = (TAU * i) / stars,
             b = (rand() - 0.5) * 2,
-            r = 3.6 * Math.sqrt(1 - b * b);
-          this.particle('star', x, y, z, Math.cos(a) * r, 3.6 * b, Math.sin(a) * r, tint, 0.11, 0.72, 2.8);
+            r = 4.2 * Math.sqrt(1 - b * b);
+          this.particle('star', x, y, z, Math.cos(a) * r, 4.2 * b, Math.sin(a) * r, tint, 0.2, 0.88, 2.8);
         }
-        this.burst('confetti', x, y, z, 14, tint, 2.8);
+        this.burst('confetti', x, y, z, opening ? 14 : 6, tint, 2.8);
+        if (opening) this.burst('coin', x, y - 1, z, 4, 0xffffff, 1.4);
       }
     }
   }
@@ -399,7 +501,16 @@ export class Effects {
       p.y += p.vy * dt;
       const k = p.age / p.life,
         smoke = p.kind === 'smoke' || p.kind === 'dust';
-      const size = p.size * (smoke ? 0.62 + k : 1) * Math.min(1, (1 - k) * 3.4);
+      if (smoke) {
+        this.cloud(p.x,p.y,p.z,p.size*(0.85+1.95*k),p.tint,0.75*(1-k));
+        continue;
+      }
+      if (p.kind === 'streak') {
+        this.beam(p.x, p.y, p.z, p.x + p.vx * 0.21, p.y, p.z + p.vz * 0.21,
+          p.size * (1 - k), p.tint);
+        continue;
+      }
+      const size = p.size * Math.min(1, (1 - k) * 3.4);
       const flat = p.kind === 'confetti' || p.kind === 'plank';
       this.pieces[p.kind].add(
         place(
@@ -421,12 +532,24 @@ export class Effects {
     for (const m of this.marks) {
       const k = m.age / m.life;
       m.age += dt;
-      if (k >= 1) continue;
+      if (k >= 1) {
+        this.freeMarks.push(m);
+        continue;
+      }
       this.marks[n++] = m;
       if (m.type === 'flash') this.glow(m.x, m.y, m.z, m.r * (1 - k), m.tint);
+      else if (m.type === 'impact') {
+        if (!this.feel.flash) continue;
+        pose.position.set(m.x,m.y,m.z);
+        pose.quaternion.copy(this.camera.quaternion);
+        pose.scale.setScalar(m.r*(1-k)*this.feel.flash);
+        pose.updateMatrix();
+        this.flares.add(pose.matrix);
+      } else if (m.type === 'wave') this.mark(m.x,m.y,m.z,m.r*(.47+.53*(1-(1-k)**2)),m.tint,(1-k)*.96,m.inner);
       else if (m.type === 'scorch') this.mark(m.x, m.y, m.z, m.r, m.tint, 0.49 * (1 - k), 0);
       else if (m.type === 'pillar') {
-        this.beam(m.x, 0.1, m.z, m.x, 4.8 * (1 - k) + 0.2, m.z, 0.2 * m.r * (1 - k), m.tint);
+        if (this.feel.flash) this.halos.add(between(m.x, 0.1, m.z, m.x, 4.8 * (1 - k) + 0.2, m.z,
+          0.65 * m.r * (1 - k) * this.feel.flash), m.tint);
         this.glow(m.x, 1.9, m.z, m.r * (1 - k), m.tint);
       } else this.mark(m.x, m.y, m.z, m.r * (0.14 + 0.86 * (1 - (1 - k) ** 2)), m.tint, (1 - k) * 0.8, m.inner);
     }

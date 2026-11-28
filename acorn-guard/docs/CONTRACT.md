@@ -343,9 +343,11 @@ Hidden tab → pause. Records and the "1 hour" budget are measured in sim second
 15. **Trees and markets.** At each wave start (after the checkpoint) every tree pays once: piles at its base (goldtree 20% golden pieces), markets pay directly. Wave clear bonus × (1 + waveBonus perks + the two strongest market bonuses).
 16. **Chapter transition.** `nextChapter`: barn hp → max, rerolls → 1, tower statuses cleared, field cleared (coins were vacuumed at clear), `gift` added, money/towers/perks/hero level/xp/ult/plot paid carried. Chapter 5 clear → `victory` directly (no chapterClear card).
 17. **Opening.** New game: chapter 1 `chapterIntro` 3 s (skippable) shows the burrow while wave 1 already spawns (wave 1 starts at intro start), then the camera returns to the hero at `MAP.heroStart` next to plots N5/N6 with a "여기 서서 초소를 세워요" hint. Chapters 2–5: intro 3 s → `build` 25 s → wave.
-18. **Endless.** A new run (`mode: 'endless'`) on the whole map: all regions/paths/plots open, all families unlocked, money 2000, barn 100. Wave k (k = 1, 2, …): generated deterministically from the enemy pool (weights grow with k), HP mul = 1.06^(k + 20) × chapterHpMul[4], every 10th wave a boss cycling boar → moleking → crowking → kingbeetle → bear with HP × 1.25^(k/10); `globalIndex = 50 + k`; checkpoint each wave; +10 barn hp (cap max) per boss defeated. `endless.wave` = best wave reached. Guard every growth with `Math.min` so numbers stay finite.
+18. **Endless.** A new endless run opens the whole map and every tower family with 4000 acorns and 100 barn HP. After the intro, the player has 25 seconds to build before wave 1 and can call it early for the usual build bonus. Wave k (k = 1, 2, …) draws deterministically from the enemy pool with weights growing with k. The HP multiplier is 1.06^(k + 8) × chapterHpMul[4]. Every tenth wave brings a boss cycling boar → moleking → crowking → kingbeetle → bear with HP × 1.25^(k/10). Each wave has `globalIndex = 50 + k` and a checkpoint. Each defeated boss heals 10 barn HP up to its maximum. `endless.wave` tracks the best wave reached. Cap exponential growth to keep numbers finite.
 19. **Entity counts.** The sim never drops gameplay entities. Rendering budgets are the view's job (dynamic instance capacity growth).
 20. **Footprints.** hero radius 0.35, tower collision radius 1.0, pad radius 0.9 (interaction: hero center within it), pad offset ≥ 2.1 m from the plot center, barn radius 3.2. Validation uses these.
+
+21. **Wave-start replay (rules 8, supersedes §14.2 and §15.5 for committed starts).** Opening checkpoints resume preparation, with `buildLeft` preserving any build time already spent. A checkpoint taken at Ready, call or countdown expiry records `waveStart: { called, bonus }` before payout. Continue and wave retry hold boost, fever, build grace and rain through the extra three-second countdown, then pay the recorded bonus once whether the player calls or waits.
 
 ## 14. v3 additions (after the completeness audit, 2026-11-27)
 
@@ -363,3 +365,75 @@ These rules fix confirmed audit findings. They win over anything above that disa
 10. **todo()**: counter hints name only unlocked families (armored: cannon → +hive (ch3) → +shroom (ch4) → +mirror (ch5)). The coin hint shows only while ≥ 30 acorns' worth of coins have rested on the ground for ≥ 3 s, and every line stays at least 3 s once shown.
 11. **Separate save slots.** Story: `acorn-guard-save-v1`; endless: `acorn-guard-endless-v1` (each with its own `-prev`/`-bad`). Title data: `ui.showTitle({ hasSave, saveInfo, endless: { unlocked, save: { wave, difficulty } | null } })`; menu action `{ action: 'endless', difficulty, resume }`. Endless offers the difficulty picker; the title labels an endless save as "끝없는 숲 · 웨이브 N", never as a story chapter.
 12. **Multi-tab lease.** Only a tab with a running (non-title) game takes the lease: it writes `acorn-guard-lease` = `{ tab, at }` every 5 s. A tab refuses to save only while another tab's lease is fresher than 15 s; when that lease goes stale it resumes saving (toast once). Title-only tabs never block others.
+
+## 15. v3.1 additions (after the fix verification, 2026-11-28)
+
+1. **Lantern buff reach.** A lantern buffs towers whose plot center is within `2 × detect` of it (strongest lantern only, as before). `towerInfo(lantern).utility` states how many towers it currently buffs. Reveal/fear radius stays `detect`.
+2. **Boar roar radius is 6.0** (was 4.5; plots sit 5 m from the lane, so 4.5 could never stun).
+3. **`buildOptions()[i].covers`** (boolean): false when that family's Lv1 reach from this plot (range + 0.5; lantern: detect; fountain: pulse radius; tree: always true) covers less than 2 m of any lane it can act on (ground-only families ignore air lanes). The build tray shows a "길에 안 닿아요" warning on such cards (still buildable). `recommendPlotId()` never recommends an empty plot where no affordable unlocked family covers a lane.
+4. **Chapter-clear checkpoint.** On `chapterClear` for chapters 1–4 (after the coin vacuum) the sim captures `checkpoints.wave` and `checkpoints.chapter` with `cleared: <chapter>` and emits `checkpoint`. Restoring a `cleared` checkpoint performs the `nextChapter` transition immediately (gift once, barn refill, the next chapter's intro/build) and then captures the usual chapter-start checkpoint. The integration's title `saveInfo` for such a save is `{ chapter: cleared + 1, waveIndex: 0 }`.
+5. **Endless opening saves.** The initial chapter checkpoint restores the intro and the 25-second build phase. A wave-one checkpoint taken during preparation restores the built towers, wallet and remaining build time. Calling the wave then awards the bonus for that remaining time.
+6. **`holdSell` with `on: false`** always succeeds and never emits `reject`.
+7. **After `retry`** (wave or chapter) the sim emits a `checkpoint` event so the restored state is persisted immediately.
+8. **View:** `view.replayFinale()` restarts the full festival sequence. Buffed towers (`tower.buffed`) show a small firefly sparkle; on a lantern's pad the view draws a second faint ring at the buff radius (`2 × detect`).
+9. **No pause during `victory`.** Esc/P and blur-pause do nothing while phase is `victory` (the festival intro and the victory card own the screen).
+
+## 16. v3.2 additions (after the round-2 verification, 2026-11-28)
+
+1. **Wake on own pad.** A hero standing on a stunned/disabled tower's own pad wakes it (wake distance 2.6 m).
+2. **Lantern state fields.** Lantern towers carry `tower.detect` (effective detection radius, perks included) and `tower.buffR` (buff radius; 0 when this lantern gives no buff, e.g. the owl nest). The view draws its rings from these. `tower.buffed` is true only for towers that actually gain something.
+3. **Cleared-checkpoint restore** emits `chapterStart` and runs `chapterIntro` before `build`, like a normal `nextChapter`.
+4. **Save safety.** A tab never overwrites a slot that holds a different run or a further-along checkpoint than the one it last read or wrote; it goes read-only for that slot and says so once. Failed writes are retried. The story save is removed at victory only after the record write succeeded.
+5. **Confirmations.** Starting a new story run over an existing story save, starting a new endless run over an existing endless save, and restarting an endless run from the lost card all ask first.
+
+## 17. v1.1 density pass (2026-11-28, after the first playtest: "밀도가 낮다")
+
+Measured before (normal bot): kills/min 42 | 29 | 58 | 70 | 103 per chapter; hits/s 2.5 | 6.5 | 16 | 29 | 41; first kill at ~44 s; idle on-screen motion 0.8 %; no camera shake from cannons and no crits/hit-stop before chapter 4; 234 centre banners per run. Targets after (normal bot, same ~60 min): kills/min ≥ 80 | 80 | 100 | 110 | 130; hits/s ch1 ≥ 6, ch2 ≥ 10; peak concurrent enemies ch1 ≥ 60; first kill ≤ 8 s; purchase gap median ch1 ≤ 20 s, longest ≤ 60 s; level-ups ≈ 5 per chapter; idle motion ≥ 3 %.
+
+1. **Wave groups may set `startD`** (meters along the path, default 0): those animals pop out of the bushes at that point (`spawn` event gets `bush: true`). Wave 1 opens with a small group at `startD` near the hero start so the first kill comes within seconds.
+2. **Base crit.** Every damaging tower and the hero have a base crit chance of 6 % (×2, perks add on top). The crit flag and `hit.big` already exist.
+3. **Event `multiKill { count, x, z }`** when ≥ 4 kills land within 0.35 s (x,z = centroid); at most one per 0.35 s window.
+4. **Ult vs bosses.** Ult cones deal ×0.35 to bosses. `TUNING.ultCost` may be a number or a 5-element array (per chapter); charge uses the current chapter's value.
+5. **Wave retry refill.** `retry { from: 'wave' }` restores the checkpoint and then raises barn hp to at least 50 % of max (story only). The lost card says so.
+6. **Tuning may change `CHAPTERS[].startMoney` (chapter 1) and `waves.js` counts/intervals/startD** for density, in addition to `tuning.js`.
+7. **One difficulty, rising curve (user decision).** The player never chooses or lowers difficulty: the title, endless start, pause settings and lost card have no difficulty controls; the sim's `difficulty` option stays internally `'normal'`; the `difficulty` command is removed from every UI path (the sim may keep accepting it for old tests). Records are a single table (no per-difficulty split); share links keep `d: 'normal'` for format compatibility. Difficulty comes from the curve instead: chapter 1 is dense but forgiving and each chapter is a little harder; target normal-bot chapter-end barn hp ≈ 90 | 80 | 70 | 60 | 50 and lazy-bot losses concentrated in chapters 4–5.
+8. **Boss leak rule.** A boss that reaches the barn bites it and runs off (counts as gone for wave clear): boar 40, mole king 50, crow king 50, king beetle 60. The bear (final boss) still ends the run on contact. Barn hp 0 is a loss as before. Boss intro text follows: chapters 1–4 "보스가 곳간에 닿으면 크게 털려요!", chapter 5 "곰이 곳간에 닿으면 져요!".
+9. **RULES_VERSION bump** for this pass; earlier playtest saves go to `-bad` (pre-release, acceptable).
+
+## 18. v1.1 speed, luck and a compact map (2026-11-28, playtest: "좀 더 속도감 있게", "랜덤성으로 도파민", "모바일로 하기엔 맵이 초반부터 넓다")
+
+Speed (the balance agent may retune every number here):
+1. `HERO.speed` 6 → 7.2, `HERO.magnet` 2.8 → 3.6, coin magnet speed/accel ×1.5.
+2. `PAD.dwell` 0.25 → 0.12 s, `PAD.arm` 0.8 → 0.35 s, `PAD.rate` ×1.5 (towers fill faster).
+3. **Auto-next wave**: once every spawn of the current wave is out and the field is clear, the next wave starts after 2.5 s automatically and pays the early-call bonus for the countdown it skipped. Chapter-intro countdown 12 → 6 s. The call-early button stays.
+4. `TUNING.speedMul` (5 per-chapter enemy speed multipliers, default 1.15).
+5. Projectile speeds ×1.3.
+
+Luck (all rolls from the deterministic run rng; checkpoint replay must reproduce them):
+6. **Golden toad** (existing `toad`) from wave 2 (`toadFrom` 1), chance 0.45 per non-boss wave, a little faster; its kill emits `jackpot { x, z, amount, tier: 'toad' }`.
+7. **Lucky drops**: each kill rolls 3 % for a golden acorn (×8 that kill's coins, tier `gold`) and 0.4 % for a jackpot pouch (×40, tier `mega`); event `jackpot { x, z, amount, tier }`. The coins drop as normal coin items (one item may carry a large value).
+8. **Crate roulette**: opening a supply crate rolls one of `shower` (acorn burst around the hero), `ult` (full charge), `fever` (starts fever), `star` (a lucky star on the nearest tower, see 10), `xp` (+60 % of the current level), `rain` (5 s of coins falling around the hero). Event `crateRoll { result, reel }` where `reel` is the fixed 6-entry display order; the reward applies immediately.
+9. **Fever** (`s.fever { gauge 0..1, t }`, persisted in checkpoints): each kill adds 1/40; the gauge decays 0.06/s after 2 s without a kill; when full, 8 s of fever: tower attack rate ×1.4, hero speed ×1.2, kill coins ×2. Events `fever { on: true, dur }` / `fever { on: false }`.
+10. **Lucky stars**: every paid tower level-up rolls 10 %: the tower gains a star (+15 % damage, max 3, persisted, kept on branch). Event `luckyUpgrade { towerId, stars }`.
+11. **Wave modifiers** from chapter 2: each non-boss wave rolls 30 % for one of `gold` (kill coins ×2), `swarm` (count ×1.5, hp ×0.6), `rush` (speed ×1.3, coins ×1.3); never two modified waves in a row; the next-wave preview knows it; event `waveMod { kind, wave }` at wave start.
+12. **Card reroll**: one free reroll per chapter on the level-up cards (command `reroll`; the cards re-emit). Card rarity odds unchanged.
+
+Compact map:
+13. The whole map is scaled to about 0.72 around the barn so chapter 1 fits roughly 26 × 42 m and later chapters stay proportionally smaller; plots keep every validator rule (nudge them where needed); on a 390×844 portrait screen the start view shows the barn, the lane and at least two plots. The view (terrain, forest walls, water, bridges, decor, village, camera bounds) follows the map data.
+14. RULES_VERSION bumps again (fever and stars are persisted).
+
+## 19. v1.1 strategic depth (2026-11-28, fun audit "depth" lens 4/10, every item confirmed by a second verifier)
+
+The audit found that one cheap build (sling → sniper on every plot) clears all 50 waves with nothing left to buy, new chapter towers are optional, branch choices are blind and several branches are strictly worse.
+1. **Branch placement limits** (benchmark: Tower Defense Simulator's per-tower placement limits): a branch may carry `limit`; the sniper branch is limited to 8 towers. Choosing a full branch is rejected (`reject { reason: 'limit' }`); `towerInfo().branchChoice[]` shows `count/limit`.
+2. **Lv5 boost (money sink)**: standing armed on a Lv5 tower's pad pays acorns at the pad rate to bank overdrive time (+50 % attack speed, the existing crate overdrive) — price per second scales with the tower's total value, bank capped at 30 s, it keeps running after the hero leaves. Event `boost { towerId, t }`.
+3. **Targeting `strong`** ranks by max hp (ties by id), not current hp.
+4. **Hidden enemies** that are not revealed take ×0.5 from splash, chain and beam damage (direct shots need a reveal anyway).
+5. **Branch info**: `branchChoice[]` carries range, target count (shots/chains/beams/splash), air, detect, damage type and dps × targets so the card can show three chips.
+6. **Dominated branches**: queen bee splits its bees across enemies in range; water cannon Lv5 slow 0 → 0.3; coil Lv4 splash 0.6 and Lv5 stun 0.8 → 0.5; sniper Lv4 dmg 70 → 100; the sniper loses `detect` (hidden enemies are the lantern's, owl's and hero's job); mirror ramp time 3 → 1.5 s.
+7. **Build-then-upgrade guard**: after a build on a pad, auto-pay for upgrading that tower waits 2 s (newcomers lost their money to an instant upgrade).
+8. **Endless**: `ENDLESS.hpOffset` 20 → 8, starting money 2000 → 4000, and a 25 s build phase before endless wave 1 (supersedes the earlier "same opening" rule).
+9. **Signature mechanics that never fired**: boar roar radius 6 → 9 m, crow king swoop radius 8 → 14 m; the hero-damage card leaves the offer pool from chapter 3.
+10. **Ult damage** scales with the current wave's hp multiplier (it stays ×0.35 on bosses).
+11. **Todo hints** skip "build anti-air/detection" when the previewed lane is already covered (`c.coverage`).
+Balance (data) follow-ups go to the balance pass: boss spawn delays (~25 s ch1, ~40 s ch2–5, bear ~30 s), wave 48 beetle count, XP curve (~6 level-ups per chapter), chapter 2 danger, coin age.

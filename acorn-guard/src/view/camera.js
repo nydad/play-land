@@ -36,7 +36,7 @@ export class CameraFollow {
     this.screenPoint = {};
     this.sample = {};
     this.overview = false;
-    this.pitch = THREE.MathUtils.degToRad(49);
+    this.pitch = THREE.MathUtils.degToRad(55);
     this.zoom = 1;
     this.resize(1, 1);
     this.reset();
@@ -53,6 +53,8 @@ export class CameraFollow {
     this.lastX = this.lastZ = null;
     this.leadX = this.leadZ = 0;
     this.bossTime = 0;
+    this.ultTime = 0;
+    this.ultRadius = 0;
     this.bossId = null;
     this.tour = null;
     this.overview = false;
@@ -68,10 +70,26 @@ export class CameraFollow {
     this.bossZ = z;
     this.bossTime = FEEL.introTime;
   }
+  ultimate(x, z, radius) {
+    this.ultX = x;
+    this.ultZ = z;
+    this.ultRadius = radius;
+    this.ultTime = FEEL.ultFrameTime;
+  }
+  // Fit the ground rectangle in perspective, leaving room for the HUD above the far edge.
+  fitGround(left, top, right, bottom, x, z) {
+    const near = bottom - z, far = z - top;
+    const sin = Math.sin(this.pitch), cos = Math.cos(this.pitch);
+    return Math.max(
+      Math.max(right - x, x - left) / (this.halfFov * this.camera.aspect * 0.94) + near * cos,
+      near * (sin / (this.halfFov * 0.88) + cos),
+      far * (sin / (this.halfFov * 0.74) - cos),
+    );
+  }
   update(s, dt, feel) {
     const h = s.hero,
       a = this.camera.aspect;
-    const width = a < 1 ? 13 : 22;
+    const width = a < 1 ? 15 : Math.max(22, a * 16);
     let distance = width / (2 * this.halfFov * a * this.zoom);
     const dx = h.x - (this.lastX ?? h.x), dz = h.z - (this.lastZ ?? h.z);
     const step = Math.hypot(dx, dz);
@@ -94,9 +112,19 @@ export class CameraFollow {
     this.leadX += (aheadX - this.leadX) * damping;
     this.leadZ += (aheadZ - this.leadZ) * damping;
     // Leave the brief event banners above the combat area on tall phones.
-    let x = h.x + this.leadX, z = h.z + this.leadZ - (a < 1 ? 1.65 / this.zoom : 0);
+    let x = h.x + this.leadX, z = h.z + this.leadZ - (a < 1 ? 1 / this.zoom : 0);
+    if (a >= 1 && s.chapter === 1) {
+      const [hx, hz] = this.map.heroStart;
+      const home = Math.max(0, 1 - Math.hypot(h.x - hx, h.z - hz) / 6);
+      z += (this.map.barn.z - hz) * 0.5 * home;
+    }
     if (this.tour && s.phase !== 'chapterIntro') this.tour = null;
-    if (this.overview) {
+    if (s.phase === 'victory') {
+      x = s.barn.x;
+      z = s.barn.z + 2.4;
+      // Keep both the seated pair and the fireworks in frame even after a close zoom.
+      distance = Math.max(20, width * 0.86 / (2 * this.halfFov * a));
+    } else if (this.overview) {
       let left = Infinity,
         right = -Infinity,
         top = Infinity,
@@ -110,16 +138,19 @@ export class CameraFollow {
       }
       x = (left + right) / 2;
       z = (top + bottom) / 2;
-      const depth = (bottom - top) / 2 + 3;
-      // The two nearest corners have the least perspective clearance.
-      distance =
-        depth * Math.cos(this.pitch) +
-        Math.max((right - left + 6) / (2 * this.halfFov * a), (depth * Math.sin(this.pitch)) / this.halfFov) +
-        5;
-    } else if (s.phase === 'victory') {
-      x = s.barn.x;
-      z = s.barn.z + 2.4;
-      distance *= 0.86;
+      distance = this.fitGround(left - 2, top - 4, right + 2, bottom + 2, x, z);
+    } else if (feel.level > 0) {
+      x = h.x;
+      z = h.z;
+    } else if (this.ultTime > 0 || (s.hero.casting && this.ultRadius)) {
+      // Reserve the central playfield for the entire landing circle, including
+      // the near edge on wide monitors and the side edges on narrow phones.
+      const radius = this.ultRadius + 1.6;
+      distance = Math.max(distance, radius / (this.halfFov * Math.min(a, 1) * 0.70));
+      const safeX = Math.max(0, distance * this.halfFov * a * 0.68 - radius);
+      const safeZ = Math.max(0, distance * this.halfFov * 0.64 - radius);
+      x = THREE.MathUtils.clamp(x, this.ultX - safeX, this.ultX + safeX);
+      z = THREE.MathUtils.clamp(z, this.ultZ - safeZ, this.ultZ + safeZ);
     } else if (this.bossTime > 0) {
       let b;
       for (const e of s.enemies)
@@ -134,14 +165,26 @@ export class CameraFollow {
       const k = Math.min(1, this.tourT / FEEL.tourTime);
       const u = k * k * (3 - 2 * k);
       sampleRoute(this.tour, u * this.tour.length, this.sample);
-      x = this.sample.x;
-      z = this.sample.z;
+      if (s.chapter === 1 && s.mode !== 'endless') {
+        // Follow the first mice into the clearing with their destination in sight.
+        const b = this.map.barn, p = this.sample;
+        x = THREE.MathUtils.lerp((p.x + b.x) / 2, x, u);
+        z = THREE.MathUtils.lerp((p.z + b.z) / 2, z, u);
+        distance = Math.max(distance, this.fitGround(
+          Math.min(p.x - 2, b.x - b.r - 1), Math.min(p.z - 3, h.z - 2),
+          Math.max(p.x + 2, b.x + b.r + 1), b.z + b.r, x, z));
+      } else {
+        x = this.sample.x;
+        z = this.sample.z;
+      }
       this.tourT += dt;
       if (k >= 1) this.tour = null;
     }
     this.bossTime = Math.max(0, this.bossTime - dt);
     const bounds = this.map.bounds;
-    const k = this.snap ? 1 : 1 - Math.exp(-dt * (this.bossTime > 0 ? 8 : 5.8));
+    const framing = this.ultTime > 0;
+    this.ultTime = Math.max(0, this.ultTime - dt);
+    const k = this.snap ? 1 : 1 - Math.exp(-dt * (framing ? 24 : this.bossTime > 0 ? 8 : 5.8));
     x = THREE.MathUtils.clamp(x, bounds.minX, bounds.maxX);
     z = THREE.MathUtils.clamp(z, bounds.minZ, bounds.maxZ);
     this.point.x += (x - this.point.x) * k;

@@ -1,5 +1,7 @@
 import { MAP } from '../data/map.js';
-import { Assets, RigBatches } from './art.js';
+import { ENEMIES } from '../data/enemies.js';
+import { PAD } from '../data/constants.js';
+import { Assets, RigBatches, towerStarHeight } from './art.js';
 import { PortableRigs } from './portable.js';
 import { FEEL, Feel, SHAKING_ABILITIES } from './feel.js';
 import { Stage } from './renderer.js';
@@ -10,7 +12,10 @@ import { Enemies } from './enemies.js';
 import { Items } from './items.js';
 import { Village } from './village.js';
 import { Numbers } from './numbers.js';
+import { jackpotFundsPurchase } from './reward-cues.js';
 import { SceneryFade } from './scenery-fade.js';
+import { Ambient } from './ambient.js';
+import './level-up.css';
 
 function findId(list, id) {
   for (const row of list) if (row.id === id) return row;
@@ -25,8 +30,9 @@ export function createView(canvas, options = {}) {
   const batches = stage.renderer.extensions.has('WEBGL_multi_draw')
     ? new RigBatches(stage.scene, scenery)
     : new PortableRigs(stage.scene, scenery);
-  const fx = new Effects(stage.scene, assets, camera.camera, feel);
+  const fx = new Effects(stage.scene, assets, camera, feel);
   const terrain = new Terrain(stage.scene, MAP, routes, assets, batches, fx, scenery);
+  const ambient = new Ambient(stage.scene, terrain, fx, scenery);
   const enemies = new Enemies(stage.scene, assets, batches, terrain, fx, camera.camera, feel);
   const items = new Items(stage.scene, assets, batches, terrain, fx);
   const village = new Village(assets, batches, terrain, fx, enemies),
@@ -40,19 +46,30 @@ export function createView(canvas, options = {}) {
   canvas.addEventListener('wheel', wheel, { passive: false });
   const pending = [],
     bossIds = new Set(),
+    goldWaves = new Set(),
+    starBursts = new Set(),
     locations = new Map();
+  let latestWave = 0, lastSimTime = 0;
+  let previewPlot = null, previewRange = 0;
   let gen = null,
     needsReset = true,
     load = false,
     ready = false,
     disposed = false,
     clock = 0,
-    renderDt = 0;
+    renderDt = 0, blast = null;
   function clear(s) {
     gen = s.gen;
     needsReset = false;
     clock = 0;
+    previewPlot = null;
+    latestWave = s.wave.latest;
+    lastSimTime = s.t;
+    goldWaves.clear();
+    starBursts.clear();
+    ambient.reset();
     feel.reset();
+    delete canvas.dataset.levelBurst;
     camera.reset();
     scenery.reset();
     numbers.reset();
@@ -63,7 +80,13 @@ export function createView(canvas, options = {}) {
     village.reset(s);
     locations.clear();
     bossIds.clear();
-    fx.finale = s.phase === 'victory';
+    if (s.phase === 'victory') startFinale();
+  }
+  function startFinale() {
+    camera.overview = false;
+    fx.finale = true;
+    fx.festivalAge = 0;
+    fx.firework = 0;
   }
   function resize(w, h) {
     if (disposed) return;
@@ -74,11 +97,17 @@ export function createView(canvas, options = {}) {
     scenery.resize(w, h);
     numbers.resize(w, h);
   }
-  function event(e, s) {
+  function event(e, s, index) {
     const h = s.hero;
     switch (e.type) {
+      case 'waveStart':
+        latestWave = e.globalIndex;
+        break;
+      case 'waveMod':
+        if (e.kind === 'gold') goldWaves.add(e.wave);
+        break;
       case 'chapterStart':
-        if (!load && s.mode !== 'endless' && e.newPaths?.length) {
+        if ((!load || e.chapter > 1) && s.mode !== 'endless' && e.newPaths?.length) {
           terrain.start(s, e.newPaths, e.chapter);
           camera.open(e.newPaths);
         }
@@ -98,42 +127,80 @@ export function createView(canvas, options = {}) {
         break;
       case 'shot':
         if (e.kind === 'ultCone') items.fallingCone(e, s);
-        else fx.shot(e, village.muzzle(e.owner));
+        else fx.shot(e, village.muzzle(e.owner), s.fever.t > 0);
+        break;
+      case 'spawn':
+        if (e.bush) {
+          const animal=enemies.find(e.id);
+          terrain.bushSpawn(e,animal?.yaw ?? 0);
+          if (animal && enemies.byId.has(e.id)) enemies.bushSpawns.add(e.id);
+        }
         break;
       case 'hit': {
-        const enemy = enemies.find(e.id);
-        const height = enemies.headHeight(enemy ?? locations.get(e.id));
+        const enemy = enemies.find(e.id) ?? locations.get(e.id);
+        const height = enemies.headHeight(enemy);
         const y = e.y + height + terrain.height(e.x, e.z);
+        const group = e.dtype === 'blast' && blast &&
+          (e.x-blast.x)**2+(e.z-blast.z)**2 <= (blast.r+(enemy?.size ?? 1.8))**2 ? blast : null;
+        const def = ENEMIES[enemy?.enemy ?? enemy?.type];
+        const maxHp = enemy?.maxHp ?? (def?.hp ?? e.dmg)*s.wave.hpMul*(enemy?.elite ? 4 : 1);
         numbers.add(
           e.id,
           e.dmg,
-          e.x,
+          group?.x ?? e.x,
           y,
-          e.z,
+          group?.z ?? e.z,
           e.crit ? 'crit' : e.blocked ? 'blocked' : e.dtype === 'poison' ? 'poison' : 'normal',
           e.blocked,
+          maxHp, !!group,
         );
         enemies.hit(e.id);
         fx.hit(e, y - height * 0.25);
         if (e.crit && (enemy?.boss || bossIds.has(e.id))) feel.hitStop();
+        else if (e.crit && enemy?.elite) feel.hitStop(FEEL.bigCritStop);
         break;
       }
       case 'dot':
       case 'heal': {
         const m = enemies.find(e.id) ?? locations.get(e.id);
-        if (m)
-          numbers.add(
-            e.id,
-            e.dmg ?? e.amount,
-            m.x,
-            (m.y ?? 0) + enemies.headHeight(m) + terrain.height(m.x, m.z),
-            m.z,
-            e.type === 'heal' ? 'heal' : 'poison',
-          );
+        if (!m) break;
+        const y = (m.y ?? 0) + enemies.headHeight(m) + terrain.height(m.x, m.z);
+        if (e.type === 'heal') fx.particle('star', m.x, y, m.z, 0, 0.8, 0, 0x82ed92, 0.18, 0.32, 0);
+        else numbers.add(e.id, e.dmg, m.x, y, m.z, 'poison', false, m.maxHp);
         break;
       }
-      case 'kill':
+      case 'kill': {
+        const wave = enemies.find(e.id)?.wave ?? latestWave;
+        if (e.enemy === 'toad' || goldWaves.has(wave)) {
+          // A kill follows its coinSpawn (and a second pile for stolen loot).
+          // Keep the tint on these IDs even if the wave ends before pickup.
+          for (let i = index - 1; i >= 0; i--) {
+            const drop = pending[i];
+            if (drop.type !== 'coinSpawn' || drop.x !== e.x || drop.z !== e.z) break;
+            items.gildDrop(drop.ids);
+          }
+        }
         enemies.kill(e, s.mode !== 'endless');
+        break;
+      }
+      case 'jackpot': {
+        // A lucky toad can emit both its rolled tier and its toad tier for the same drop.
+        const next = pending[index + 1];
+        if (next?.type === 'jackpot' && next.tier === 'toad' && next.x === e.x &&
+            next.z === e.z && next.amount === e.amount) break;
+        const y = terrain.height(e.x, e.z);
+        if (jackpotFundsPurchase(s, e.amount)) fx.jackpot(e, y);
+        numbers.add(e, e.amount, e.x, y + 1.6, e.z, 'gold');
+        break;
+      }
+      case 'luckyUpgrade':
+        starBursts.add(e.towerId);
+        break;
+      case 'multiKill':
+        if (camera.project(e.x, 0.3, e.z).onScreen) feel.hitStop(FEEL.multiStop);
+        fx.ring(e.x,e.z,2.2,0xffe580,.45,.90);
+        fx.sparkles(e.x,.98,e.z,16,3.65,false,.82);
+        numbers.add(e,e.count,e.x,2.35,e.z,'multi');
         break;
       case 'chain': {
         const origin = e.points[0];
@@ -142,6 +209,7 @@ export function createView(canvas, options = {}) {
         break;
       }
       case 'explode':
+        blast = e;
         if (!items.deferImpact(e)) fx.explode(e);
         break;
       case 'pulse':
@@ -182,7 +250,8 @@ export function createView(canvas, options = {}) {
         break;
       }
       case 'ult':
-        feel.bump(FEEL.ultimate);
+        camera.ultimate(e.x,e.z,e.r);
+        feel.bump(FEEL.ultImpact);
         fx.ring(e.x, e.z, e.r * 1.45, 0xffb242, 0.64, 0.945);
         break;
       case 'coinPick':
@@ -200,6 +269,10 @@ export function createView(canvas, options = {}) {
         for (let i = 0; i < count; i++)
           fx.zip(h.x + Math.sin(i * 2) * 0.27, 0.74, h.z + Math.cos(i) * 0.2, p.padX, 0.26, p.padZ, i * 0.036);
         if (e.type !== 'pay') fx.build(p.x, p.z, e.level ?? 1);
+        if (e.type === 'upgrade') {
+          const y = terrain.height(p.x,p.z) + 2.9;
+          numbers.add(e.towerId,e.level,p.x,y,p.z,'upgrade');
+        }
         break;
       }
       case 'sell': {
@@ -217,22 +290,25 @@ export function createView(canvas, options = {}) {
       }
       case 'leak':
       case 'bossLeak':
-        feel.bump(FEEL.leak);
+        if (e.type === 'leak' && ENEMIES[e.enemy]?.boss) break;
+        enemies.leak(e, s, locations.get(e.id));
+        feel.bump(e.type === 'bossLeak' ? FEEL.maxFrameTrauma : FEEL.leak * Math.min(1.5, Math.sqrt(e.bite / 2)));
         fx.burst('chip', s.barn.x, 1.4, s.barn.z, 5, 0xb88253, 2);
         break;
       case 'levelUp':
-        fx.ring(h.x, h.z, 2.4, 0xffcf56, 0.55);
-        fx.burst('star', h.x, 1, h.z, 9, 0xffe285, 2);
+        feel.level = FEEL.levelTime;
+        canvas.dataset.levelBurst = '';
+        fx.levelUp(h.x,h.z);
         break;
       case 'crateOpen':
         fx.burst('confetti', h.x, 1, h.z, 10, 0xffbd5b, 2);
         break;
       case 'chapterClear':
         fx.burst('coin', s.barn.x, 3, s.barn.z, 22, 0xffffff, 3.4);
+        fx.sparkles(h.x,1,h.z,20,3.8);
         break;
       case 'victory':
-        fx.finale = true;
-        fx.firework = 0;
+        startFinale();
         break;
     }
   }
@@ -250,6 +326,43 @@ export function createView(canvas, options = {}) {
       } else pending.push(e);
     }
   }
+  function towerAccents(s) {
+    for (const tower of s.towers) {
+      const rec = village.towers.get(tower.id);
+      if (!rec) continue;
+      if (tower.level===5 && tower.overdrive>0) {
+        const y=terrain.height(tower.x,tower.z)+0.09;
+        fx.mark(tower.x,y,tower.z,1.63,0x5a482d,0.66,0.89);
+        fx.mark(tower.x,y+0.006,tower.z,1.63,0xffcf46,0.98,0.89,tower.overdrive/PAD.boostCap);
+      }
+      if (tower.fireT < FEEL.recoilTime && !tower.disabled && !tower.stunned) {
+        const recoil = rec.recoil ??= rec.rig.parts.head.getObjectByName('recoil');
+        if (recoil) {
+          const kick = (1 - tower.fireT / FEEL.recoilTime) ** 2 * feel.motion;
+          // The rig restores its articulated joint before each frame's accent.
+          recoil.position.z = -(tower.type === 'cannon' ? 0.34 : 0.13) * kick;
+          batches.sync(rec);
+        }
+        if (s.fever.t > 0 && tower.type !== 'tree') {
+          const tip = village.muzzle(tower.id);
+          if (tip) fx.glow(tip.x, tip.y, tip.z, 0.8 * (1 - tower.fireT / FEEL.recoilTime), 0xffb727);
+        }
+      }
+      if (!tower.stars) continue;
+      const y = towerStarHeight(rec);
+      if (starBursts.has(tower.id)) fx.sparkles(tower.x, y, tower.z, 12, 2.3);
+      const right = camera.camera.matrixWorld.elements;
+      for (let i = 0; i < tower.stars; i++) {
+        const offset = (i - (tower.stars - 1) * 0.5) * FEEL.starRadius * 2.15;
+        const x = tower.x + offset * right[0], z = tower.z + offset * right[2];
+        const top = y + 0.04 * Math.sin(clock * 3 + i);
+        fx.facingStar(x, top, z, FEEL.starRadius, 0x87541b);
+        fx.facingStar(x + right[8] * 0.04, top + right[9] * 0.04, z + right[10] * 0.04,
+          FEEL.starRadius * 0.83, 0xffdf57);
+      }
+    }
+    starBursts.clear();
+  }
   function update(s, dt, realDt = dt) {
     if (disposed) return;
     if (!needsReset && s.gen !== gen) pending.length = 0;
@@ -257,9 +370,12 @@ export function createView(canvas, options = {}) {
     ready = true;
     dt = Math.max(0, Math.min(0.25, dt || 0));
     realDt = Math.max(0, Math.min(0.25, realDt || 0));
+    // Result cards can stay open indefinitely while the simulation stands still.
+    if (s.phase === 'victory') dt = realDt;
     renderDt = realDt;
     clock += dt;
     feel.update(realDt);
+    if (!feel.level && canvas.hasAttribute('data-level-burst')) delete canvas.dataset.levelBurst;
     enemies.index(s);
     bossIds.clear();
     locations.clear();
@@ -268,21 +384,38 @@ export function createView(canvas, options = {}) {
         locations.set(e.id, e);
         if (e.boss) bossIds.add(e.id);
       }
-    for (const e of pending) event(e, s);
+    blast = null;
+    for (const w of s.wave.running) if (w.mod === 'gold') goldWaves.add(w.globalIndex);
+    for (let i = 0; i < pending.length; i++) event(pending[i], s, i);
+    for (const id of goldWaves) {
+      let alive = false;
+      for (const w of s.wave.running) if (id === w.globalIndex) { alive = true; break; }
+      if (!alive) goldWaves.delete(id);
+    }
+    blast = null;
     pending.length = 0;
     load = false;
     camera.update(s, realDt, feel);
     stage.lightAt(camera.point, camera.distance);
     terrain.update(s, dt, clock);
+    ambient.update(s,clock*feel.motion,camera.point);
     enemies.update(s, dt, s.t, realDt);
     village.update(s, dt, clock, camera.overview);
+    if (previewPlot && previewRange>0 && previewPlot===s.hero.padPlotId) {
+      const plot=findId(s.plots,previewPlot);
+      if (plot && plot.towerId==null)
+        fx.mark(plot.x,terrain.height(plot.x,plot.z)+0.07,plot.z,previewRange,0x8ee9ff,0.84,0.977);
+    }
+    towerAccents(s);
+    fx.runner(s.hero, village.hero.rig.root.position.y, s.fever.t > 0, Math.max(0, s.t - lastSimTime));
+    lastSimTime = s.t;
     scenery.focus(scenery.uniforms.heroFocus, camera.camera, village.hero.rig.root.position, 0.85, realDt);
     const boss = s.bosses[0], root = boss && enemies.bosses.get(boss.id)?.rig.root;
     scenery.focus(scenery.uniforms.bossFocus, camera.camera, root?.visible && root.position,
       root ? enemies.headHeight(enemies.find(boss.id)) * 0.5 : 0, realDt);
     items.update(s, dt, clock);
-    if (fx.finale) terrain.festival(clock);
-    fx.update(dt, s, camera.point);
+    if (fx.finale) terrain.festival(fx.festivalAge);
+    fx.update(s.phase === 'lost' ? realDt : dt, s, camera.point);
     batches.present?.(camera.camera);
     numbers.update(dt);
     stage.watchPerf(realDt);
@@ -298,6 +431,9 @@ export function createView(canvas, options = {}) {
     handle,
     update,
     resize,
+    replayFinale() {
+      if (fx.finale && !needsReset && !disposed) startFinale();
+    },
     render() {
       if (ready && !disposed) {
         stage.render(renderDt);
@@ -313,6 +449,10 @@ export function createView(canvas, options = {}) {
     setRecommend(plotId) {
       village.recommend = plotId ?? null;
     },
+    setBuildPreview(plotId,range) {
+      previewPlot=plotId;
+      previewRange=range;
+    },
     setSettings(settings) {
       feel.settings(settings);
       if (settings.quality && settings.quality !== stage.quality) stage.setQuality(settings.quality);
@@ -323,6 +463,7 @@ export function createView(canvas, options = {}) {
     dispose() {
       if (disposed) return;
       disposed = true;
+      delete canvas.dataset.levelBurst;
       canvas.removeEventListener('wheel', wheel);
       pending.length = 0;
       locations.clear();
@@ -331,6 +472,7 @@ export function createView(canvas, options = {}) {
       village.clear();
       items.dispose();
       enemies.dispose();
+      ambient.dispose();
       terrain.dispose();
       fx.dispose();
       batches.dispose();

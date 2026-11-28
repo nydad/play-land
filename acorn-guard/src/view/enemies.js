@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { ENEMIES } from '../data/enemies.js';
+import { FLIGHT } from '../data/constants.js';
 import { Layers, place, pose } from './instances.js';
 import { FEEL } from './feel.js';
+import { LeakRunners } from './leak-runners.js';
 
 const hitAttributes = [
   ['aFlash', 1],
@@ -46,7 +48,15 @@ function variant(e) {
   return e.type;
 }
 function artScale(type, boss) {
-  return boss ? 1.15 : type === 'ant' ? 2 : 1.6;
+  return boss ? 1.15 : type === 'ant' ? 1.27 : 1.6;
+}
+// A stable lane for each ant at both life and death. Successive ids sample
+// separate sides of the path even when several spawn on the same sim tick.
+function antLane(id) {
+  return ((id * 0.61803398875 % 1) - 0.5) * 1.72;
+}
+function flyingHeight(y, id, t) {
+  return Math.max(2.2, y) + 0.105 * Math.sin(t * 6 + id);
 }
 export class Enemies {
   constructor(scene, assets, batches, terrain, fx, camera, feel) {
@@ -63,6 +73,7 @@ export class Enemies {
       new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.28, roughness: 0.46 }),
     );
     this.crowns = this.layers.layer('crowns', assets.geometry('makeCrownGeometry'), gold, 32);
+    this.runners = new LeakRunners(this, gold);
     this.bars = this.layers.layer(
       'bars',
       this.layers.own(new THREE.PlaneGeometry(1, 1)),
@@ -80,6 +91,7 @@ export class Enemies {
     this.clock = 0;
     this.hitClock = 0;
     this.hits = new Map();
+    this.bushSpawns = new Set();
     this.tick = 0;
     this.shells = new Map();
     this.stamps = new WeakMap();
@@ -89,6 +101,7 @@ export class Enemies {
     this.sphere = new THREE.Sphere();
   }
   reset() {
+    this.runners.clear();
     for (const rec of this.bosses.values()) this.batches.remove(rec);
     for (const d of this.dead) {
       this.batches.remove(d.rig);
@@ -101,6 +114,7 @@ export class Enemies {
     this.knownBosses.clear();
     this.last.clear();
     this.hits.clear();
+    this.bushSpawns.clear();
     this.hitClock = 0;
     this.byId.clear();
     this.layers.clear();
@@ -119,6 +133,7 @@ export class Enemies {
       if (this.stamps.get(e) !== frame) {
         this.byId.delete(e.id);
         this.last.set(e.id, e);
+        this.bushSpawns.delete(e.id);
       }
     this.knownBosses.clear();
     for (const b of s.bosses) this.knownBosses.add(b.id);
@@ -188,7 +203,7 @@ export class Enemies {
     p.abilityT = e.abilityT;
     p.hpFrac = hp;
     p.flying = e.flying;
-    p.hitT = e.hitT;
+    p.hitT = hitAge;
     p.t = t;
     rig.update(dt, p);
     if (e.type === 'kingbeetle') {
@@ -216,11 +231,15 @@ export class Enemies {
       const ground = this.terrain.height(e.x, e.z),
         hp = e.hp / e.maxHp;
       const size = artScale(e.type, boss);
-      const hitAge = Math.min(e.hitT, this.hitClock - (this.hits.get(e.id) ?? -100));
+      const hitStart = this.hits.get(e.id);
+      const hitAge = hitStart === undefined ? 99 : this.hitClock - hitStart;
       const k = Math.max(0, 1 - hitAge / FEEL.squashTime);
       const offset = size * k * THREE.MathUtils.clamp(e.size * FEEL.hitOffsetRadius, FEEL.hitOffsetMin, FEEL.hitOffsetMax);
       const norm = Math.hypot(e.hitX, e.hitZ) || 1;
-      const x = e.x + offset * e.hitX / norm, z = e.z + offset * e.hitZ / norm;
+      const ant = e.type === 'ant', lateral = ant ? antLane(e.id) : 0;
+      const along = ant ? .13 * Math.sin(e.id * 17.17) : 0;
+      const x = e.x + offset * e.hitX / norm + lateral*Math.cos(e.yaw) + along*Math.sin(e.yaw);
+      const z = e.z + offset * e.hitZ / norm - lateral*Math.sin(e.yaw) + along*Math.cos(e.yaw);
       this.fx.mark(x, ground + 0.037, z, e.size * size * 1.2, 0x33213c, e.flying ? 0.31 : 0.53, 0);
       if (boss) {
         this.shellPhase = 0;
@@ -228,11 +247,13 @@ export class Enemies {
         this.boss(e, dt, t, ground, hp, hitAge, x, z);
         continue;
       }
-      const phase = e.d * 5.9 + e.id * 1.73,
+      const phase = ant ? e.d*(6.5+.6*Math.sin(e.id))+e.id*2.39996 : e.d*5.9+e.id*1.73,
         walk = Math.sin(phase),
         fly = e.flying;
-      const hop = e.type === 'toad' ? 0.38 : e.type === 'ant' ? 0.12 : 0.067;
-      const base = fly ? Math.max(2.2, e.y) + 0.105 * Math.sin(t * 6 + e.id) : ground + Math.abs(walk) * hop;
+      const hop = e.type === 'toad' ? 0.38 : ant ? 0.19 : 0.067;
+      const sprout = this.bushSpawns.has(e.id) ? Math.min(1, e.spawnT / .32) : 0;
+      if (sprout >= 1) this.bushSpawns.delete(e.id);
+      const base = fly ? flyingHeight(e.y, e.id, t) : ground + Math.abs(walk) * hop + 1.9*sprout*(1-sprout);
       const flash = Math.max(0, 1 - hitAge / FEEL.flash) * this.feel.flash;
       const type = variant(e),
         layer = this.model(type);
@@ -264,10 +285,27 @@ export class Enemies {
         this.batches.remove(rec);
         this.bosses.delete(id);
       }
-    this.updateDead(dt, s.phase === 'victory' ? this.clock : t, s);
+    this.updateDead(dt, s.phase === 'victory' ? this.fx.festivalAge : t, s);
+    this.runners.update(dt > 0 || s.phase === 'lost' ? realDt : 0);
     this.hitClock += realDt;
-    for (const [id, start] of this.hits) if (this.hitClock - start >= FEEL.squashTime) this.hits.delete(id);
+    const hitDuration = Math.max(FEEL.squashTime, FEEL.flash, FEEL.bossFlinchTime);
+    for (const [id, start] of this.hits) if (this.hitClock - start >= hitDuration) this.hits.delete(id);
     this.layers.flush();
+  }
+  takeBoss(id, type) {
+    const rig = this.bosses.get(id) ?? this.batches.attach(this.assets.rig('makeBoss', type), 'boss/' + type);
+    this.bosses.delete(id);
+    this.shells.delete(id);
+    return rig;
+  }
+  leak(e, s, spawn) {
+    const old = this.find(e.id) ?? spawn;
+    const boss = e.type === 'bossLeak';
+    const scale = artScale(e.enemy, boss) * (old?.elite ? 1.35 : 1);
+    const flying = old?.flying ?? ENEMIES[e.enemy]?.traits.includes('flying');
+    const y = old?.y ?? FLIGHT.height;
+    const altitude = flying ? (boss ? y : flyingHeight(y, e.id, s.t)) : 0;
+    this.runners.start(e, old, s, scale, altitude);
   }
   kill(e, story = true) {
     const old = this.find(e.id),
@@ -279,15 +317,16 @@ export class Enemies {
     d.y = e.y + this.terrain.height(e.x, e.z);
     d.z = e.z;
     d.yaw = old?.yaw ?? 0;
+    if (e.enemy === 'ant') {
+      d.x += antLane(e.id)*Math.cos(d.yaw);
+      d.z -= antLane(e.id)*Math.sin(d.yaw);
+    }
     d.scale = artScale(e.enemy, e.boss) * (e.elite ? 1.35 : 1);
     d.age = 0;
     d.big = !!(e.elite || e.boss || (ENEMIES[e.enemy]?.size ?? 0) >= 0.75);
     d.boss = e.boss;
     d.sit = e.boss && story && e.enemy === 'bear';
-    d.rig = this.bosses.get(e.id) ?? null;
-    if (e.boss && !d.rig) d.rig = this.batches.attach(this.assets.rig('makeBoss', e.enemy), 'boss/' + e.enemy);
-    this.bosses.delete(e.id);
-    this.shells.delete(e.id);
+    d.rig = e.boss ? this.takeBoss(e.id, e.enemy) : null;
     d.popped = false;
     if (d.rig) d.rig.rig.root.visible = true;
     const length = Math.hypot(e.x, e.z) || 1;
@@ -302,6 +341,11 @@ export class Enemies {
     } else if (e.elite) this.feel.hitStop();
   }
   updateDead(dt, t, s) {
+    // A view attached after the victory tick has no bear kill event to replay.
+    if (s.phase === 'victory' && !this.dead.some(d => d.sit)) {
+      const rig = this.batches.attach(this.assets.rig('makeBoss', 'bear'), 'boss/bear');
+      this.dead.push({ sit: true, age: 0, scale: artScale('bear', true), rig });
+    }
     let n = 0;
     for (const d of this.dead) {
       d.age += dt;
@@ -309,6 +353,7 @@ export class Enemies {
         const p = this.params;
         p.speed = 0;
         p.ability = '';
+        p.abilityT = 0;
         p.hpFrac = 0;
         p.flying = false;
         p.hitT = 99;
@@ -329,6 +374,7 @@ export class Enemies {
         }
         d.rig.rig.root.position.set(d.x, 0, d.z);
         d.rig.rig.root.rotation.set(0, d.yaw, 0);
+        d.rig.rig.root.scale.setScalar(d.scale);
         d.rig.rig.update(dt, p);
         this.batches.sync(d.rig);
         this.dead[n++] = d;
@@ -342,14 +388,16 @@ export class Enemies {
         y = d.y + 4 * arc * (1 - arc) * 1.4;
       if (d.age < popEnd) {
         const k = Math.max(0, (d.age - tumble) / FEEL.popTime);
-        const pulse = (k < 0.24 ? 1 + ((FEEL.popSize - 1) * k) / 0.24 : (FEEL.popSize * (1 - k)) / 0.76) * d.scale;
+        const swell = 1-(1-k)**2;
+        const pulse = (1+(FEEL.popSize-1)*swell)*d.scale;
+        const height = (1-.19*swell)*d.scale;
         if (d.rig) {
           const root = d.rig.rig.root;
           root.position.set(x, y, z);
           root.rotation.set(arc * 2.6, d.yaw, arc * 1.7);
-          root.scale.setScalar(pulse);
+          root.scale.set(pulse,height,pulse);
           this.batches.sync(d.rig);
-        } else this.body(this.model(d.variant), place(x, y, z, pulse, pulse, pulse, d.yaw, arc * 3.4, arc * 1.2));
+        } else this.body(this.model(d.variant), place(x, y, z, pulse, height, pulse, d.yaw, arc * 3.4, arc * 1.2));
       } else {
         if (!d.popped) {
           this.fx.poof(x, y, z, d.big);

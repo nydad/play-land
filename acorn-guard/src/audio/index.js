@@ -1,24 +1,30 @@
 import { clamp, createBeam, createSynth } from './synth.js';
 import { effects } from './effects.js';
 import { createScore } from './music.js';
+import { PAD } from '../data/constants.js';
+import { feverCues, jackpotFundsPurchase } from '../view/reward-cues.js';
 
 // [maximum starts, rolling window in seconds]. Simultaneous copies share an
 // attack. Their gain rises at most 26%, even if an entire swarm is struck.
 const LIMITS = {
   hit: [3, 0.06], pop: [4, 0.08], bigPop: [2, 0.12], sling: [3, 0.1],
   rapid: [1, 0.13], sniper: [2, 0.10], bee: [2, 0.14], hornet: [2, 0.16],
-  armor: [2, 0.10], crit: [2, 0.12], spike: [1, 0.09], coin: [3, 0.11],
-  pay: [1, 0.072], auto: [1, 0.28], gold: [2, 0.19], seeds: [1, 0.23],
+  armor: [2, 0.10], crit: [1, 0.16], multiKill: [1, 0.45], spike: [1, 0.09], coin: [3, 0.11],
+  pay: [1, 0.072], boost: [1, 0.26], auto: [1, 0.28], gold: [2, 0.19], seeds: [1, 0.23],
   rustle: [1, 0.35], heal: [1, 0.8], drip: [1, 0.32], freeze: [1, 0.18],
   lightning: [2, 0.12], splash: [1, 0.13], roar: [1, 0.75], slam: [1, 0.38],
   falling: [1, 0.15], alarm: [1, 5.8], shell: [1, 0.20], land: [1, 0.14],
+  goldDrop: [1, 1.5],
 };
 const DEFAULT_LIMIT = [2, 0.12];
 const MELODIC = new Set([
   'gold', 'coin', 'pay', 'upgrade', 'sell', 'level', 'pick', 'ready', 'toad',
   'horn', 'waveClear', 'call', 'alarm', 'bossDefeat', 'chapterClear', 'victory', 'lost', 'chapter', 'combo',
+  'goldDrop', 'jackpot', 'luckyStar', 'feverStart', 'feverChime', 'reward-shower', 'reward-ult', 'reward-fever',
+  'reward-star', 'reward-xp', 'reward-rain',
 ]);
-const UI = new Set(['click', 'open', 'close', 'error']);
+const UI = new Set(['click', 'open', 'close', 'error', 'reward-shower', 'reward-ult',
+  'reward-fever', 'reward-star', 'reward-xp', 'reward-rain']);
 const SHOTS = {
   sniper: 'sniper', rapid: 'rapid', chestnut: 'cannon', mortar: 'mortar', spike: 'spike', jet: 'jet',
   bee: 'bee', hornet: 'hornet', owl: 'owl', ultCone: 'falling',
@@ -45,7 +51,8 @@ export function createAudio() {
   let synth, score, beam, doc;
   let sound = true;
   let music = true;
-  let mode = 'calm';
+  let mode = 'calm', chapter = 1;
+  let fever = false;
   let hasState = false;
   let nextAlarm = -Infinity;
   let previousSimTime = -Infinity;
@@ -57,6 +64,7 @@ export function createAudio() {
   const live = () => synth?.ctx.state === 'running' && !doc?.hidden;
 
   function quiet() {
+    if (!synth) return;
     beam.stop(true);
     synth.clear('sfx');
     gates.clear();
@@ -94,7 +102,7 @@ export function createAudio() {
       beam = createBeam(synth);
       synth.sfx.gain.value = sound ? 1 : 0;
       synth.music.gain.value = music ? 0.62 : 0;
-      score.setMode(mode);
+      score.setMode(mode, fever, chapter);
       doc = globalThis.document;
       doc?.addEventListener('visibilitychange', power);
       ctx.addEventListener('statechange', syncClock);
@@ -144,16 +152,19 @@ export function createAudio() {
     play('alarm', null, 5);
     nextAlarm = (state.t ?? 0) + 6.4;
   }
-  function defeat(e, ending) {
+  function defeat(e, ending, combo) {
     if (e.boss) return play(ending ? 'bigBlast' : 'bossDefeat', e, 7);
     const key = e.elite ? e.enemy + '/elite' : e.enemy;
     const size = sizes.get(key) ?? (
       e.elite ? 1.25 : ['beetle', 'toad', 'snail'].includes(e.enemy) ? 0.96 : e.enemy === 'ant' ? 0.3 : 0.55
     );
-    play(e.elite || size >= 0.85 ? 'bigPop' : 'pop', e, e.elite ? 4 : 2, 620 / (size + 0.43));
+    const pitch = (620 / (size + 0.43)) * 2 ** ((Math.random()*2-1)/12 + Math.min(combo,12)/24);
+    play(e.elite || size >= 0.85 ? 'bigPop' : 'pop', e, e.elite ? 4 : 2, pitch);
   }
   function handle(events, state) {
-    if (!live() || !events?.length) return;
+    if (!events?.length) return;
+    const feverStarts = feverCues(events, state);
+    if (!live()) return;
     heroX = state.hero?.x ?? 0;
     heroZ = state.hero?.z ?? 0;
     // A chapter-ending hit can close the wave, chapter and story in one drain.
@@ -173,8 +184,11 @@ export function createAudio() {
           syncClock();
           nextAlarm = -Infinity;
           break;
-        case 'reject': play('error', null, 4); break;
-        case 'bossLeak': play('leak', null, 7); play('roar', e, 6); break;
+        case 'reject': if (e.cmd !== 'holdSell') play('error', null, 4); break;
+        case 'bossLeak':
+          if (e.enemy === 'bear') play('leak', null, 7);
+          play('roar', e, 6);
+          break;
         case 'chapterStart':
           airborne.clear();
           nextAlarm = -Infinity;
@@ -208,7 +222,7 @@ export function createAudio() {
           break;
         }
         case 'hit':
-          play(e.blocked ? 'armor' : e.crit ? 'crit' : 'hit', e, e.crit ? 3 : 1, e.big);
+          play(e.crit ? 'crit' : e.blocked ? 'armor' : 'hit', e, e.crit ? 3 : 1, e.big);
           break;
         case 'dot': play('drip', e, 0); break;
         case 'heal': play('heal', e, 0); break;
@@ -230,7 +244,19 @@ export function createAudio() {
         }
         case 'pulse': play(e.kind === 'fountain' ? 'splash' : e.kind, e, 2); break;
         case 'knock': play('rustle', e, 0); break;
-        case 'kill': defeat(e, ending); break;
+        case 'kill': defeat(e, ending, state.stats?.combo ?? 0); break;
+        case 'jackpot':
+          if (jackpotFundsPurchase(state, e.amount)) play('jackpot', e, 6, e.tier);
+          else play('goldDrop', e, 3);
+          break;
+        case 'fever': {
+          const cue = feverStarts.get(e);
+          if (cue === 'first') play('feverStart', null, 6);
+          if (cue === 'repeat') play('feverChime', null, 3);
+          break;
+        }
+        case 'luckyUpgrade': play('luckyStar', null, 6); break;
+        case 'multiKill': play('multiKill', e, 4); break;
         case 'transform': play('transform', e, 3); break;
         case 'leak': play('leak', null, 5); break;
         case 'coinSpawn': play('seeds', e, 0); break;
@@ -238,6 +264,7 @@ export function createAudio() {
         case 'coinAuto': play('auto', null, 1); break;
         case 'coinSteal': play('steal', null, 3); break;
         case 'pay': play('pay', null, 3, e.progress); break;
+        case 'boost': play('boost', null, 2, e.t/PAD.boostCap); break;
         case 'build': play('build', null, 5); break;
         case 'upgrade': play('upgrade', null, 5, e.level); break;
         case 'sell': play('sell', null, 5); break;
@@ -251,25 +278,27 @@ export function createAudio() {
         case 'ultReady': play('ready', null, 5); break;
         case 'ult': play('ult', e, 6); break;
         case 'crateDrop': airborne.add(e.id); play('crateDrop', e, 4); break;
+        case 'crateRoll': play('reel', null, 4); break;
         case 'crateOpen':
           if (airborne.delete(e.id)) play('land', null, 3);
-          play('crateOpen', null, 5);
           break;
         case 'toad': play('toad', null, 5); break;
         case 'chapterClear': if (!victory) play('chapterClear', null, 8); break;
         case 'victory': play('victory', null, 9); break;
         case 'lost': play('lost', null, 8); break;
         case 'barnLow': if (!ending) alarm(state); break;
-        case 'combo': play('combo', null, 4, e.count); break;
+        case 'combo': if (e.count >= 50) play('combo', null, 4, e.count); break;
       }
     }
   }
   function update(state, dt) {
     if (!state) return;
     mode = musicMode(state);
+    chapter = state.chapter;
+    fever = state.fever?.t > 0 && !REST.has(state.phase);
     hasState = true;
     if (!synth) return;
-    score.setMode(mode);
+    score.setMode(mode, fever, chapter);
     syncClock();
     if (!live() || !sound) return;
     if (state.t < previousSimTime) {
@@ -288,5 +317,5 @@ export function createAudio() {
       if (state.t >= nextAlarm) alarm(state);
     } else if (hp >= 30) nextAlarm = -Infinity;
   }
-  return { unlock, handle, update, ui, setSettings };
+  return { unlock, handle, update, ui, setSettings, hush: quiet };
 }

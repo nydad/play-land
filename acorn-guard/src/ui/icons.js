@@ -36,6 +36,12 @@ const butterfly = path('M19 20C7-2 0 5 3 15c1 6 6 8 11 8-12 1-10 14-3 11l9-9 9 9
 const face = (c,e,marks='') => fur(c,e,marks+eyes()+muzzle);
 const symbols = {
   acorn,leaf,sling,cannon,tree,lantern,fountain,hive,shroom,mirror,owl,
+  move:oval(15,29,11,6,'#86cde5')+path('m15 28 7-14','none',wood,5)+oval(23,12,7,7,'#ed9765'),
+  coin:acorn+path('m30 3 1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z',gold),
+  build:path('m8 31 16-19 5 4-16 20z',wood)+path('m16 11 6-8 13 10-6 8z','#9cbcc7'),
+  branch:path('M17 35V22L6 13l-3 4V4h14l-5 5 8 7 8-7-5-5h14v13l-4-4-10 9v13z','#97bf69'),
+  target:oval(18,19,14,14,cream)+oval(18,19,9,9,'#dd8065')+dot(18,19,4,cream)+path('m18 19 13-12m-2 2 1-6 3 1 3 3-7 2z',gold),
+  elite:path('m4 11 9 7 7-12 7 12 9-7-4 21H8z',gold)+path('m9 28 22 0')+oval(20,23,3,4,'#ed7965'),
   hero: face('#d78146',pointed('#bf6c40'),path('m12 16 5 2m8-2-3 2','none','#ffda97',2.8))+scarf,
   barn: path('M7 18h26v17H7z','#c88350')+path('M3 18 9 9l11-6 12 6 6 9z','#d76542')+path('M14 35V23l6-5 6 5v12z','#745040')+path('M20 23v12','none','#c99362'),
   mouse: face('#aca0bc',roundEars('#b5a5bb')), weasel: face('#dbac7a',pointed('#bd925f')),
@@ -65,6 +71,11 @@ const symbols = {
 const detail = (baseIcon, motif) => `<g transform="translate(-1 3) scale(.88)">${baseIcon}</g><g transform="translate(18 0) scale(.56)">${motif}</g>`;
 const bolt = path('m19 2-13 21h12l-2 15 19-25H22l5-11z',gold);
 Object.assign(symbols,{
+  fever:path('M21 2q1 11 6 14l3-7q11 15 4 23-5 6-14 6-16 0-16-14 0-8 9-15-2 9 2 11 6-5 6-18z','#ef7e34')+
+    path('M21 18q1 6 6 9-1 7-7 7-8-1-7-8 4 3 8-8z',gold),
+  rush:bolt+path('M4 9h8M2 16h5m20 14h7','none','#87cce1',2.6),
+  gold:acorn.replace('#d89045','#ffda58').replace('#815235','#c38a30')+shine('m29 4 2-3m3 9 4-1'),
+  rain:detail(fountain,acorn),
   sniper:detail(sling,mirror),rapid:detail(sling,sling),mortar:detail(cannon,cannon),
   burst:detail(cannon,path('m20 2 4 10 9-5-2 12 8 4-10 4 1 10-10-6-8 6 1-11-10-3 9-6-2-9 9 4z','#d28d65')),
   freeze:detail(fountain,path('m20 2 12 16-12 19L7 18z','#b9efff')+shine('m18 15 3-5')),

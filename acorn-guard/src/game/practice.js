@@ -5,14 +5,15 @@ import { createSim } from '../sim/index.js';
 
 // v2: previous chapters leave the defence an average player has built by then (the normal bot's plan
 // and branches): older chapters at Lv5, the chapter just before at Lv4. A later chapter may rebuild a
-// plot (the chapter 4 shroom replaces the east orchard).
+// plot (the chapter 4 shroom replaces the outer west sling). Trees stand on the orchard plots.
 const garrisons = [
-  [['N3', 'sling', 'B'], ['N2', 'cannon', 'A'], ['N6', 'tree', 'A'], ['N5', 'sling', 'B'], ['N7', 'tree', 'A']],
+  [['N3', 'sling', 'B'], ['N2', 'cannon', 'A'], ['T1', 'tree', 'A'], ['N5', 'sling', 'B'], ['N7', 'cannon', 'A'], ['N11', 'sling', 'B']],
   [['E6', 'lantern', 'B'], ['E5', 'cannon', 'A'], ['E2', 'fountain', 'A'], ['E4', 'sling', 'A'], ['N1', 'lantern', 'B'],
-    ['E1', 'tree', 'A'], ['E3', 'sling', 'A']],
-  [['W6', 'hive', 'B'], ['W4', 'sling', 'A'], ['W3', 'lantern', 'B'], ['W5', 'hive', 'B'], ['W1', 'hive', 'B'], ['W2', 'sling', 'A']],
+    ['T2', 'tree', 'A'], ['E3', 'sling', 'A'], ['E10', 'sling', 'B'], ['E11', 'cannon', 'A']],
+  [['W6', 'hive', 'B'], ['W4', 'sling', 'A'], ['W3', 'lantern', 'B'], ['W5', 'hive', 'B'], ['W1', 'hive', 'B'], ['W2', 'sling', 'A'],
+    ['W10', 'hive', 'A'], ['W11', 'sling', 'B']],
   [['S6', 'shroom', 'A'], ['S5', 'fountain', 'A'], ['S2', 'hive', 'B'], ['E1', 'shroom', 'A'], ['S3', 'shroom', 'B'],
-    ['S7', 'sling', 'A'], ['S1', 'cannon', 'A'], ['S4', 'hive', 'B'], ['W2', 'shroom', 'A']],
+    ['S7', 'sling', 'A'], ['S1', 'cannon', 'A'], ['S4', 'hive', 'B'], ['W2', 'shroom', 'A'], ['S10', 'shroom', 'A'], ['S11', 'hive', 'B']],
 ];
 
 export function practiceSim(chapter, options) {

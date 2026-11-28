@@ -36,6 +36,14 @@ const plots = [
   ...beds(4, 'S', [[0,25,2.25,0],[-4.25,18,2.25,0],[4.25,18,-2.25,0],[-11.5,25],
     [-1.5,11,2.25,0],[3,5.75],[9.5,31.75]]),
   ...beds(5, 'X', [[4,-3.5,2.25,0],[-3,5.25,-diagonal,-diagonal]]),
+  // v2 (playtest: "설치할 곳이 너무 적다"): two more defence plots per road, placed by the validator.
+  { id:'N10', chapter:1, x:-6.5, z:-21, pad:[-6.5,-18.75] }, { id:'N11', chapter:1, x:-9.5, z:-13, pad:[-9.5,-10.75] },
+  { id:'E10', chapter:2, x:21.5, z:4.5, pad:[21.5,6.75] }, { id:'E11', chapter:2, x:15.5, z:-3, pad:[15.5,-5.25] },
+  { id:'W10', chapter:3, x:-13.5, z:9, pad:[-13.5,11.25] }, { id:'W11', chapter:3, x:-27.5, z:-7.5, pad:[-27.5,-9.75] },
+  { id:'S10', chapter:4, x:-4.5, z:26, pad:[-4.5,23.75] }, { id:'S11', chapter:4, x:0.5, z:32, pad:[0.5,34.25] },
+  // Orchards: off the roads, only acorn trees grow here (and trees grow nowhere else).
+  { id:'T1', chapter:1, x:-8, z:-3, pad:[-8,-5.25], orchard:true }, { id:'T2', chapter:2, x:8.5, z:11.5, pad:[8.5,9.25], orchard:true },
+  { id:'T3', chapter:3, x:-8.5, z:12.5, pad:[-8.5,14.75], orchard:true }, { id:'T4', chapter:4, x:14.5, z:12.5, pad:[14.5,14.75], orchard:true },
 ];
 const burrows = paths.map(({ id, points: [[x,z],[nextX,nextZ]] }) => ({
   pathId: id, x, z, yaw: Math.atan2(nextX - x, nextZ - z),

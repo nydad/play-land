@@ -286,6 +286,8 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
           if(offset<0 || offset+slot.b.offsetWidth>row.clientWidth)
             row.scrollLeft+=offset-(row.clientWidth-slot.b.offsetWidth)/2;
         }
+        // v2 orchards: an orchard plot offers only the tree card, a road plot never offers it.
+        visible(slot.b,!o.misplaced);
         const tree=o.family==='tree';
         label(slot.income,tree?treeLine(o,o.cost,treeYield(1),storyWavesLeft(s)):'');visible(slot.income,tree);
         visible(slot.reach,o.covers===false);

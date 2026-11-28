@@ -64,6 +64,7 @@ const toPath = (p,path) => Math.min(...edges(path).map(([a,b]) => toSegment(p,a,
 export function checkCoverage(map=MAP, catalog=TOWERS) {
   const errors=[], geometry=routes(map);
   for (const plot of map.plots) {
+    if (plot.orchard) continue; // v2 orchards hold only trees, away from the roads
     const open=map.paths.filter(path=>path.chapter<=plot.chapter);
     const reachable=open.some(path=>
       (path.air ? plot.antiAir===true && toPath(coordinates(plot),path)<=4 : toPath(coordinates(plot),path)<=5.2));
@@ -225,8 +226,11 @@ export function checkMap(map = MAP) {
   }
   const grids = map.regions.map(({chapter})=>reachableGrid(map,chapter));
   required(grids[0](map.heroStart),'hero start blocked');
-  const expectedPlots=[8,6,6,7,2].flatMap((n,i)=>Array.from({length:n},(_,j)=>'NEWSX'[i]+(j+1)));
-  required(map.plots.length===29 && expectedPlots.every(id=>map.plots.some(p=>p.id===id)),'plot roster');
+  // v2: two extra defence plots per road (N10…S11) and four orchards (T1–T4).
+  const expectedPlots=[...[8,6,6,7,2].flatMap((n,i)=>Array.from({length:n},(_,j)=>'NEWSX'[i]+(j+1))),
+    ...['N','E','W','S'].flatMap(k=>[k+'10',k+'11']),'T1','T2','T3','T4'];
+  required(map.plots.length===expectedPlots.length && expectedPlots.every(id=>map.plots.some(p=>p.id===id)),'plot roster');
+  required(map.plots.filter(p=>p.orchard).every(p=>/^T\d$/.test(p.id)),'orchard ids');
   for (const [i,plot] of map.plots.entries()) {
     const p=coordinates(plot), pad=plot.pad, name='plot '+plot.id;
     required(chapterId(plot.chapter) && point(p) && point(pad),name+' shape');

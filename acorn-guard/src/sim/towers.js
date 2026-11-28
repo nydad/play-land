@@ -184,16 +184,24 @@ function covers(c,plotId,family) {
   const lanes=c.coverage.get(plotId);
   return !!lanes && c.s.openPaths.some(id=>lanes.get(id).families.includes(family));
 }
+// v2 orchards: on a map with orchard plots, acorn trees grow only there and nothing else does.
+const orchardOf=(c,plotId)=>{
+  c.orchards??=new Map(c.data.MAP.plots.map(p=>[p.id,!!p.orchard]));
+  c.hasOrchards??=c.data.MAP.plots.some(p=>p.orchard);
+  return c.orchards.get(plotId)??false;
+};
 export function options(c,plotId) {
-  const p = c.plotById.get(plotId);
+  const p = c.plotById.get(plotId), orchard = orchardOf(c,plotId);
   return TOWER_ORDER.map(family => {
     const f = TOWERS[family], cost = levelCost(family,1);
-    const locked = !c.s.unlocked.includes(family) || !p?.open;
+    const misplaced = c.hasOrchards && (family==='tree') !== orchard;
+    const locked = !c.s.unlocked.includes(family) || !p?.open || misplaced;
     const limitReached = f.limit !== null && c.s.towers.filter(t=>t.type===family).length >= f.limit;
     // perHundred: Lv1 damage per second per 100 acorns, comparable with towerInfo().next.gainPerHundred.
     const b = model(c,family,1,null,0), dps = estimate(c,family,b).dps;
     const roles = towerRoles(family);
     const row = { family,name:f.name,role:f.role,cost,affordable:c.s.money>=cost,locked,limitReached,covers:covers(c,plotId,family),
+      orchard,misplaced,
       air:f.air,detect:!!f.levels[0].detect,armorGood:['blast','poison','elec','beam','pierce'].includes(f.dtype),
       kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,
       dps,perHundred:per100(dps,cost),fit:p?.open?fitFor(c,p,family):0 };

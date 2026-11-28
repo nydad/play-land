@@ -8,14 +8,16 @@ import { navigator } from './bot-nav.js';
 const orders = [
   // The opening sling takes N3, the recommended plot with the most lane; weasel runners need
   // slings, ant columns the cannon.
-  [['N3','sling'],['N2','cannon'],['N7','sling'],['N8','tree'],['N5','sling']],
+  [['N3','sling'],['N2','cannon'],['N7','sling'],['T1','tree'],['N5','sling'],['N11','cannon'],['N10','sling']],
   // The east lantern reveals moles beside the cannon and its owl can reach A2.
-  [['E6','lantern'],['E5','cannon'],['E2','fountain'],['E4','sling'],['N1','lantern'],['E1','tree'],['E3','sling']],
+  [['E6','lantern'],['E5','cannon'],['E2','fountain'],['E4','sling'],['N1','lantern'],['T2','tree'],['E3','sling'],
+    ['E10','sling'],['E11','cannon']],
   // W3 lights the west bend and buffs W4. W6 sits directly below A1.
-  [['W6','hive'],['W4','sling'],['W3','lantern'],['W5','hive'],['W1','hive'],['W2','sling']],
+  [['W6','hive'],['W4','sling'],['W3','lantern'],['W5','hive'],['W1','hive'],['W2','sling'],['W10','hive'],['W11','sling']],
   // v2 south road: armored columns with healers, and a king beetle that takes off at half health.
   // Wet the last bend for S6's lightning; hornets and a sniper also reach the air; a mortar works the far turns.
-  [['S6','shroom'],['S5','fountain'],['S2','hive'],['E1','shroom'],['S3','shroom'],['S7','sling'],['S1','cannon'],['S4','hive']],
+  [['S6','shroom'],['S5','fountain'],['S2','hive'],['E1','shroom'],['S3','shroom'],['S7','sling'],['S1','cannon'],['S4','hive'],
+    ['S10','shroom'],['S11','hive']],
   [['N6','mirror'],['X1','mirror'],['N3','mirror'],['N4','mirror'],['X2','mirror']],
 ];
 const lengths = new Map(MAP.paths.map(p => [p.id,p.points.slice(1).reduce((sum,[x,z],i) =>
@@ -24,7 +26,8 @@ const cards = new Map(PERKS.map(p=>[p.id,p]));
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const pad = p => ({ x:p.padX, z:p.padZ, radius:0.45, key:p.id });
 const remaining = e => (lengths.get(e.pathId) ?? 100)-e.d;
-const homeOpening = [['N3','sling'],['N2','cannon'],['N6','tree'],['N5','sling'],['N7','tree']];
+// v2: trees grow on the orchard plots (T1, T2) only.
+const homeOpening = [['N3','sling'],['N2','cannon'],['T1','tree'],['N5','sling'],['N7','cannon'],['N11','sling']];
 // Honey: drop it on a boss in reach, or on a crowd pressing the barn (remaining road <= barnReach).
 const barnReach = 16;
 

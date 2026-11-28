@@ -1614,7 +1614,7 @@ test('endless exhausted perk pool offers the fallback and picking it awards chap
   assert.equal(s.money-before,100*s.chapter);
 });
 
-test('maximum-load tick measurement with 300 active enemies and 29 armed towers',t=>{
+test('maximum-load tick measurement with 300 active enemies and every plot armed',t=>{
   const data={TUNING:{...TUNING,countMul:Array(5).fill(1),chapterHpMul:Array(5).fill(1000),xpBase:1e9},
     WAVES:CHAPTERS.map(()=>[wave(...['N','S','E','W','A1','A2'].map(path=>group(path.startsWith('A')?'crow':'beetle',50,path,0,0)))])};
   const save=createSim({data}).save(),cp=save.checkpoints.wave;
@@ -1627,13 +1627,13 @@ test('maximum-load tick measurement with 300 active enemies and 29 armed towers'
   });
   cp.nextId++; save.checkpoints.chapter=null;
   const sim=createSim({data,save}); sample(sim,{type:'callWave'}); ticks(sim,1);
-  assert.equal(sim.state.towers.length,29); assert.ok(sim.state.enemies.length>=300);
+  assert.equal(sim.state.towers.length,MAP.plots.length); assert.ok(sim.state.enemies.length>=300);
   const ms=[];
   for (let i=0;i<120;i++) {
     const begin=performance.now(); sim.step(DT); ms.push(performance.now()-begin); sim.drainEvents();
   }
   ms.sort((a,b)=>a-b);
-  t.diagnostic('120 fixed ticks, 300 enemies / 29 towers: mean '+(ms.reduce((a,b)=>a+b)/ms.length).toFixed(3)+
+  t.diagnostic('120 fixed ticks, 300 enemies / '+MAP.plots.length+' towers: mean '+(ms.reduce((a,b)=>a+b)/ms.length).toFixed(3)+
     ' ms, p95 '+ms[113].toFixed(3)+' ms, max '+ms.at(-1).toFixed(3)+' ms');
 });
 

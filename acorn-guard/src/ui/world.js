@@ -2,6 +2,7 @@ import { MAP } from '../data/map.js';
 import { icon,towerColors } from './icons.js';
 import { el,visible,flag,label } from './dom.js';
 
+const MAP_ORCHARDS=new Set(MAP.plots.filter(p=>p.orchard).map(p=>p.id));
 export function makeMap(canvas) {
   // Draw the terrain once per chapter. Fixed internal resolution is crisp at both HUD sizes.
   canvas.width=canvas.height=256;
@@ -115,8 +116,9 @@ export function makeWorld(layer, tray, safe, project) {
       const n=tagAt(near.length);
       // Lv5 pads are everywhere late in the game: a short tag, the full hint only right next to it.
       const close=(p.padX-s.hero.x)**2+(p.padZ-s.hero.z)**2<=16;
-      let tag='+ 짓기';
-      if(info?.boostable) tag=close?'서 있으면 도토리로 가속':'가속';
+      // v2: orchard plots say so; upgrades and boosts are bought with the panel button (U).
+      let tag=MAP_ORCHARDS.has(p.id) ? '+ 나무 터' : '+ 짓기';
+      if(info?.boostable) tag=close?'가속 버튼으로 10초':'가속';
       else if(info?.level===5) tag='최고 단계';
       else if(info?.branchChoice) tag='갈래 선택';
       else if(info) {

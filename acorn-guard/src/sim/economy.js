@@ -67,8 +67,10 @@ export function deaths(c) {
     // is not floored at one acorn per body.
     const exact=a.coin*(1+COIN.growth*Math.min(e.wave-1,ENDLESS.maxRewardIndex))*DIFFICULTY[s.difficulty].coin*
       c.data.TUNING.coinMul[ch]*stat(c,'eco','coinValue',1)*(e.elite?WAVE.eliteCoin:1);
+    // v2: a boss pays its fixed bounty (a jackpot tier on a boss could fund a whole chapter). The roll
+    // is still drawn so every other outcome keeps its place in the stream.
     const roll=random(c);
-    const tier=roll<LUCK.megaChance?'mega':roll<LUCK.megaChance+c.goldChance?'gold':null;
+    const tier=e.boss?null:roll<LUCK.megaChance?'mega':roll<LUCK.megaChance+c.goldChance?'gold':null;
     const waveMul=mod==='rush'?1.3:mod==='gold'?2:mod==='surge'?WAVE.surgeCoin:1;
     const carry=c.coinCarry??=Object.create(null);
     const total=exact*waveMul*(s.fever.t?FEVER.coins:1)*(tier==='mega'?LUCK.megaCoins:tier==='gold'?LUCK.goldCoins:1)+(carry[e.type]??0);

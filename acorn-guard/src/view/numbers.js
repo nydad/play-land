@@ -95,6 +95,8 @@ export class Numbers {
     const amount = Math.max(1, Math.round(n.value));
     n.text = (n.blocked ? '🛡︎ ' : '') + (n.style === 'crit' ? '치명! ' : n.style === 'gold' ? '+' : '') + amount;
     if (n.style === 'multi') n.text = '×' + amount + '!';
+    // Barn bites merge per 0.4 s into one red "곳간 −N" (bites may be fractional, e.g. ants 0.5).
+    if (n.style === 'bite') n.text = '곳간 −' + Math.max(0.1, Math.round(n.value * 10) / 10);
     const upgrade=n.style==='upgrade';
     if (upgrade) n.text='Lv '+amount+'!';
     const [color, base] = upgrade ? (amount===5 ? ['#ffda4b',38] : ['#fff2a0',31]) : NUMBER_STYLE[n.style];

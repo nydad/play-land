@@ -1,13 +1,14 @@
-// 2026-11-28 | v1.1 round 2, newcomer ramp on the compact map (rules 7).
-// Normal seeds 1–5: hint followers and barn defenders cleared chapters 1–2 on their first try.
-// Chapter 1 peak: normal bot median 72 (seeds 1–3), maximum 105 across 15 newcomer runs.
+// 2026-11-28 | v1.2 balance pass 1 (rules 9): scarcer coins from chapter 2, bosses retuned, fever per chapter.
+// Normal bot seeds 1–3 clears all five chapters; chapter 1 is still too easy for cannon-only (see balance-report).
+// Not yet validated on seeds 11–15 (§20.D D20); chapter 2 newcomer clears remain below target.
 export const TUNING = {
   countMul: [12, 9.5, 3.27, 3.45, 1.36],
   intervalMul: [0.13, 0.141, 0.41, 0.415, 0.88],
-  coinMul: [0.9, 0.27, 0.25, 0.18, 0.115],
-  chapterHpMul: [2.6, 7.6, 2.7, 1.63, 1.4],
-  bossHpMul: [1.08, 2.2, 3.5, 3.4, 0.82],
+  coinMul: [0.72, 0.145, 0.105, 0.115, 0.14],
+  chapterHpMul: [2.6, 4.6, 2.9, 1.68, 1.55],
+  bossHpMul: [4.8, 1.85, 1.3, 1.5, 1.0],
   speedMul: [1.05, 1.28, 1.35, 1.22, 1.29],
   xpBase: 263, xpGrowth: 1.155,
   ultCost: [2850, 3100, 4400, 10500, 12200],
+  treeMul: [1, 1.08, 1.16, 1.24, 1.3],
 };

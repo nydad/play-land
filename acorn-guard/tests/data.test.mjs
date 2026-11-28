@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateData, checkCoverage, checkTuning, checkWaves } from '../tools/validate-data.mjs';
+import { validateData, checkCoverage, checkTuning, checkWaves, openingPlot } from '../tools/validate-data.mjs';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
 import { CHAPTERS } from '../src/data/chapters.js';
@@ -15,24 +15,26 @@ import { TUNING } from '../src/data/tuning.js';
 test('production map, waves, chapters, perks, copy and tuning satisfy the content validator',()=>{
   assert.deepEqual(validateData(),[]);
 });
-test('startD respects lane length and the opening sits upstream of the hero',()=>{
-  const lane=routes(MAP).get('N'), [hx,hz]=MAP.heroStart;
-  const closest=lane.segments.map(s=>{
-    const along=Math.max(0,Math.min(s.end-s.start,(hx-s.x)*s.dx+(hz-s.z)*s.dz));
-    return {d:s.start+along,distance:Math.hypot(hx-s.x-along*s.dx,hz-s.z-along*s.dz)};
-  }).sort((a,b)=>a.distance-b.distance)[0];
-  const bush=WAVES[0][0].groups.find(g=>g.startD!==undefined);
-  assert.ok(bush && bush.path==='N' && bush.enemy==='mouse');
-  assert.ok(bush.startD>0 && bush.startD<closest.d);
+test('story animals leave their burrows and the hero starts beside the recommended opening plot',()=>{
+  for (const wave of WAVES.flat()) for (const g of wave.groups) assert.equal(g.startD,undefined,g.enemy+' on '+g.path);
   const waves=structuredClone(WAVES), group=waves[0][1].groups[0];
-  const groupLane=routes(MAP).get(group.path);
-  const error='wave 2 invalid startD on '+group.path;
-  for (const valid of [0,groupLane.length-10.001]) {
-    group.startD=valid; assert.ok(!checkWaves(waves).includes(error));
-  }
-  for (const invalid of [-0.01,groupLane.length-10,groupLane.length,NaN,Infinity,null,'10']) {
-    group.startD=invalid; assert.ok(checkWaves(waves).includes(error));
-  }
+  group.startD=10;
+  assert.ok(checkWaves(waves).includes('wave 2 story startD on '+group.path));
+  const opening=WAVES[0][0].groups;
+  assert.ok(opening.every(g=>g.enemy==='mouse' && g.path==='N') && opening.some(g=>g.delay===0));
+  // The plot with the most Lv1 lane coverage (range + body) is the first recommendation.
+  const lane=routes(MAP).get('N'), first=openingPlot();
+  const reach=family=>TOWERS[family].levels[0].range+0.5;
+  for (const p of MAP.plots.filter(p=>p.chapter===1)) for (const family of ['sling','cannon'])
+    assert.ok(coverage(lane,p.x,p.z,reach(family))<=Math.max(...['sling','cannon'].map(f=>coverage(lane,first.x,first.z,reach(f))))+1e-9,p.id);
+  assert.ok(Math.hypot(MAP.heroStart[0]-first.pad[0],MAP.heroStart[1]-first.pad[1])<=4);
+});
+test('chapter-one weasels arrive as spaced runners after their lesson',()=>{
+  const runners=WAVES[0].slice(2).flatMap(w=>w.groups).filter(g=>g.enemy==='weasel');
+  assert.ok(runners.length>=8 && runners.every(g=>g.minInterval>=0.8));
+  const waves=structuredClone(WAVES);
+  waves[0][3].groups.find(g=>g.enemy==='weasel').minInterval=-1;
+  assert.ok(checkWaves(waves).some(e=>e.includes('invalid minInterval')));
 });
 test('ultCost accepts a positive number or five positive chapter costs',()=>{
   for (const ultCost of [200,[100,200,300,400,500]]) assert.deepEqual(checkTuning({...TUNING,ultCost}),[]);
@@ -56,9 +58,9 @@ test('story chapter multipliers produce finite, ordered spawn schedules',()=>{
   }
   WAVES.forEach((chapter,i)=>chapter.forEach((wave,w)=>{
     for (const g of wave.groups) {
-      const fixed=ENEMIES[g.enemy].boss || (i===0 && w===0 && g.startD!==undefined);
+      const fixed=ENEMIES[g.enemy].boss;
       const count=fixed?g.count:Math.max(1,Math.round(g.count*TUNING.countMul[i]));
-      const interval=g.interval*(TUNING.intervalMul?.[i]??1);
+      const interval=Math.max(g.interval*(TUNING.intervalMul?.[i]??1),g.minInterval??0);
       const last=g.delay+(count-1)*interval;
       const label='chapter '+(i+1)+' wave '+(w+1)+' '+g.enemy;
       assert.ok(Number.isSafeInteger(count) && count>0,label);
@@ -123,6 +125,6 @@ test('a Lv1 lantern can buff a neighbor from most chapter-two plots',()=>{
   assert.ok(covered.length>plots.length/2);
 });
 test('elite introduction and tip explain the crown and its reward',()=>{
-  assert.equal(ENEMY_INTRO.elite,'왕관 쓴 정예 · 네 배 튼튼해요 · 도토리도 세 배');
+  assert.equal(ENEMY_INTRO.elite,'왕관 쓴 정예 · 네 배 튼튼하고 더 세게 물어요 · 도토리도 세 배');
   assert.ok(TIPS.some(t=>t.includes('정예') && t.includes('도토리')));
 });

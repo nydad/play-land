@@ -57,10 +57,20 @@ export class CameraFollow {
     this.ultRadius = 0;
     this.bossId = null;
     this.tour = null;
+    this.tourSeconds = null;
+    this.tourLeg = 0;
     this.overview = false;
   }
-  open(ids) {
-    this.tour = this.routes.get(ids.find((id) => !this.routes.get(id)?.air) ?? ids[0]);
+  // The intro sweep (§20.19): CHAPTERS[].tour { paths, seconds } lists the lanes to follow from
+  // their burrows to the barn, one after another within `seconds`. Without it, the first new
+  // ground lane is swept in FEEL.tourTime.
+  open(ids, tour = null) {
+    const listed = Array.isArray(tour?.paths) && tour.paths.length ? tour.paths : null;
+    const legs = (listed ?? [ids.find((id) => !this.routes.get(id)?.air) ?? ids[0]])
+      .map((id) => this.routes.get(id)).filter((route) => route && route.length > 0);
+    this.tour = legs.length ? legs : null;
+    this.tourSeconds = Number.isFinite(tour?.seconds) && tour.seconds > 0 ? tour.seconds : null;
+    this.tourLeg = 0;
     this.tourT = 0;
     this.snap = !!this.tour;
   }
@@ -162,23 +172,28 @@ export class CameraFollow {
       z = b?.z ?? this.bossZ;
       distance *= 0.71;
     } else if (this.tour) {
-      const k = Math.min(1, this.tourT / FEEL.tourTime);
+      const opening = s.chapter === 1 && s.mode !== 'endless';
+      const total = this.tourSeconds ?? (opening ? FEEL.openingTourTime : FEEL.tourTime);
+      const per = total / this.tour.length;
+      const leg = Math.min(this.tour.length - 1, Math.floor(this.tourT / per));
+      // Cut, not glide, from one lane's barn end to the next lane's burrow.
+      if (leg !== this.tourLeg) { this.tourLeg = leg; this.snap = true; }
+      const route = this.tour[leg];
+      const k = Math.min(1, (this.tourT - leg * per) / per);
       const u = k * k * (3 - 2 * k);
-      sampleRoute(this.tour, u * this.tour.length, this.sample);
-      if (s.chapter === 1 && s.mode !== 'endless') {
-        // Follow the first mice into the clearing with their destination in sight.
-        const b = this.map.barn, p = this.sample;
-        x = THREE.MathUtils.lerp((p.x + b.x) / 2, x, u);
-        z = THREE.MathUtils.lerp((p.z + b.z) / 2, z, u);
-        distance = Math.max(distance, this.fitGround(
-          Math.min(p.x - 2, b.x - b.r - 1), Math.min(p.z - 3, h.z - 2),
-          Math.max(p.x + 2, b.x + b.r + 1), b.z + b.r, x, z));
-      } else {
-        x = this.sample.x;
-        z = this.sample.z;
+      sampleRoute(route, u * route.length, this.sample);
+      x = this.sample.x;
+      z = this.sample.z;
+      if (opening && leg === this.tour.length - 1) {
+        // Chapter 1 opening (§20.19): start at the north burrow, glide down the lane and settle on
+        // the barn. The camera waits there until control starts, then returns to the hero.
+        const b = this.map.barn;
+        x = THREE.MathUtils.lerp(x, b.x, u * u);
+        z = THREE.MathUtils.lerp(z, b.z, u * u);
+        distance *= 1.12;
       }
       this.tourT += dt;
-      if (k >= 1) this.tour = null;
+      if (this.tourT >= total && !opening) this.tour = null;
     }
     this.bossTime = Math.max(0, this.bossTime - dt);
     const bounds = this.map.bounds;

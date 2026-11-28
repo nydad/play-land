@@ -37,6 +37,19 @@ export const FEEL = Object.freeze({
   introTime: 1.2,
   introScale: 0.3,
   tourTime: 3,
+  // Chapter 1 opening: burrow → lane → barn before control starts (CONTRACT §20.19).
+  openingTourTime: 4.6,
+  // Threat feedback (§20.5 with D5): a red "!" from 14 m along the route, the red rush glow from the sim flag.
+  rushWarn: 14,
+  maxWarnings: 28,
+  // Honey pool (§20.16 with D11): 4 s, 6 s once evolved; slowed enemies keep their amber tint 1 s after leaving.
+  honeyTime: 4,
+  honeyEvolvedTime: 6,
+  honeyLinger: 1,
+  honeyGrow: 0.18,
+  // Staggering hero throws (§20.15): dizzy stars for the 1.5 s slow.
+  staggerTime: 1.5,
+  heroShotWindow: 0.7,
   revealTime: 2.5,
   popTime: 0.105,
   popSize: 1.35,
@@ -106,6 +119,7 @@ export const NUMBER_STYLE = {
   gold: ['#ffdb54', 34],
   poison: ['#c3ee70', 17],
   blocked: ['#d5d6d8', 17],
+  bite: ['#ff6b4f', 27],
 };
 const unit = (v) => Math.max(0, Math.min(1, Number(v)));
 export class Feel {

@@ -1,4 +1,4 @@
-import { DT, FEVER, LUCK } from '../data/constants.js';
+import { DT, FEVER, LUCK, feverKills } from '../data/constants.js';
 import { dec } from './world.js';
 
 export function startFever(c) {
@@ -8,10 +8,12 @@ export function startFever(c) {
   c.emit('fever',{on:true,dur:FEVER.duration});
 }
 
+// The gauge needs FEVER.kills[chapter-1] kills and cannot refill while fever runs.
 export function killFever(c) {
   c.feverGrace=FEVER.grace;
   const fever=c.s.fever;
-  fever.gauge=Math.min(1,fever.gauge+1/FEVER.kills);
+  if (fever.t) return;
+  fever.gauge=Math.min(1,fever.gauge+1/feverKills(c.s.chapter));
   if (fever.gauge>=1-1e-9) startFever(c);
 }
 
@@ -22,6 +24,10 @@ export function tickFever(c) {
   else fever.gauge=Math.max(0,fever.gauge-FEVER.decay*DT);
 }
 
+// Stars multiply damage, so only towers that deal damage can carry one.
+export function canStar(c,tower,base) {
+  return tower.stars<LUCK.maxStars && base.rate>0 && base.dmg>0;
+}
 export function giveStar(c,tower) {
   if (tower.stars>=LUCK.maxStars) return;
   tower.stars++;

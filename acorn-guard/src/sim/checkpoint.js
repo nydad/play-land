@@ -1,13 +1,15 @@
 import { TOWERS } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
-import { DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD } from '../data/constants.js';
-import { chapter, nextChapter, firstGlobal, finishIntro, preview, callState, earlyBonus } from './waves.js';
+import { DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY } from '../data/constants.js';
+import { chapter, nextChapter, firstGlobal, finishIntro, preview, callState, earlyBonus, championWave, championEligible, groupCount } from './waves.js';
 import { MAX_ID, MAX_MONEY, clone, startPoint } from './world.js';
-import { levels, refresh, xpNext } from './perks.js';
+import { levels, refresh, xpNext, stageFor } from './perks.js';
 import { auras, towerMemory } from './towers.js';
-import { validRain } from './economy.js';
+import { validRain, cratePurse } from './economy.js';
+import { honeyCooldown } from './combat.js';
 
-export const RULES_VERSION=8;
+// 9 (v1.2): hero stage and honey cooldown, previewed champions, per-chapter fever, new bites and level data.
+export const RULES_VERSION=9;
 export const MAX_COUNTER = 2 ** 40;
 export const validRecordSeconds = value => Number.isFinite(value) && value >= 0 && value <= MAX_COUNTER * DT;
 export const validEndlessWave = value => Number.isSafeInteger(value) && value >= 0 && value <= MAX_COUNTER;
@@ -63,18 +65,18 @@ export function capture(c,next,chapterStart=false) {
     gen:s.gen,t:s.t,tick:c.tick,chapterTick:c.chapterTick,rng:c.rng,nextId:c.nextId,chapter:s.chapter,mode:s.mode,difficulty:s.difficulty,
     money:s.money,barn:{hp:s.barn.hp,maxHp:s.barn.maxHp},
     fever:{...s.fever},feverGrace:c.feverGrace,rain:clone(c.rain),skippedCountdown:c.skippedCountdown,
-    hero:{level:s.hero.level,xp:s.hero.xp,ult:Math.min(1,s.hero.ult+(c.cast?.crateCharge??0))},
+    hero:{level:s.hero.level,xp:s.hero.xp,ult:Math.min(1,s.hero.ult+(c.cast?.crateCharge??0)),stage:s.hero.stage,honeyCd:s.hero.honeyCd},
     towers:s.towers.map(t=>({ id:t.id,plotId:t.plotId,type:t.type,level:t.level,stars:t.stars,branch:t.branch,branchId:t.branchId,invested:t.invested,
       overdrive:t.overdrive,buildT:t.buildT,
       dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,cooldown:towerMemory(c,t).cooldown,pulses:towerMemory(c,t).pulses,
       chapterDamage:towerMemory(c,t).chapterDamage })),
     plots:s.plots.map(p=>({id:p.id,towerId:p.towerId,paid:p.paid,payCarry:p.payCarry})),
     perks:{owned:clone(s.perks.owned),rerolls:s.perks.rerolls,pending:s.perks.pending,...(offer && {offer})},
-    wave:{latest:w.latest,latestIndex:w.latestIndex,next,hpMul:w.hpMul,mod:w.mod,nextMod:w.nextMod},
+    wave:{latest:w.latest,latestIndex:w.latestIndex,next,hpMul:w.hpMul,mod:w.mod,nextMod:w.nextMod,nextChampions:(w.nextChampions??[]).map(slot=>[...slot])},
     waveStart:c.waveStart??null,
     ...(!c.waveStart && phase.phase==='build' && {buildLeft:phase.phaseT}),
     stats:clone(s.stats),endless:clone(s.endless),unlocked:[...s.unlocked],openPaths:[...s.openPaths],seen:[...c.seen],
-    autoCarry:c.autoCarry,crateT:c.crateT,everUpgrade:c.everUpgrade,
+    autoCarry:c.autoCarry,coinCarry:{...c.coinCarry},crateT:c.crateT,everUpgrade:c.everUpgrade,
   });
   c.cp.wave=cp; c.emit('checkpoint',{kind:'wave'});
   if (chapterStart || next===null || (next===firstGlobal(c) && (!c.cp.chapter || c.cp.chapter.chapter!==s.chapter))) {
@@ -104,7 +106,11 @@ function validateCheckpoint(c,cp) {
   need(whole(cp.nextId,1) && cp.nextId<=MAX_ID && whole(cp.rng) && cp.rng<=0xffffffff && whole(cp.money) && cp.money<=MAX_MONEY);
   need(num(cp.barn.hp) && num(cp.barn.maxHp,1) && cp.barn.hp<=cp.barn.maxHp);
   need(whole(cp.hero.level,1) && num(cp.hero.xp) && cp.hero.xp<xpNext(c,cp.hero.level) && num(cp.hero.ult) && cp.hero.ult<=1);
+  // Evolutions follow the level; a saved stage may lag (restore promotes it) but never lead.
+  need(whole(cp.hero.stage) && cp.hero.stage<=stageFor(cp.hero.level) && num(cp.hero.honeyCd) && cp.hero.honeyCd<=HONEY.cooldown);
   need(num(cp.autoCarry) && cp.autoCarry<1 && num(cp.crateT) && typeof cp.everUpgrade==='boolean');
+  need(cp.coinCarry && typeof cp.coinCarry==='object' && !Array.isArray(cp.coinCarry) &&
+    Object.entries(cp.coinCarry).every(([type,value])=>has(ENEMIES,type) && num(value) && value<1));
   need(num(cp.fever.gauge) && cp.fever.gauge<=1 && num(cp.fever.t) && cp.fever.t<=FEVER.duration);
   need(num(cp.feverGrace) && cp.feverGrace<=FEVER.grace);
   need(validEndlessWave(cp.endless.wave) && whole(cp.perks.rerolls) && cp.perks.rerolls<=1 && whole(cp.perks.pending));
@@ -126,7 +132,28 @@ function validateCheckpoint(c,cp) {
   const buildTime=cp.mode==='endless'?ENDLESS.buildTime:(ch.buildTime??WAVE.build);
   const countdown=w.next!==null && w.latestIndex>=0 ? ch.countdown : 0;
   need(num(cp.skippedCountdown) && cp.skippedCountdown<=Math.max(0,countdown-WAVE.autoNext));
-  need(validRain(cp.rain,w.latest));
+  // A rain earned in the previous chapter's last wave can still be falling when the next chapter opens
+  // (it pauses on the clear card and lasts CRATE.rainTime s), so an opening allows that chapter's purse too.
+  let purse=cratePurse(c,w.latest,cp.chapter);
+  if (cp.mode==='story' && cp.cleared===undefined && w.latestIndex===-1 && cp.chapter>1)
+    purse=Math.max(purse,cratePurse(c,w.latest,cp.chapter-1));
+  need(validRain(cp.rain,purse));
+  // The champion plan (D6): at most maxChamps distinct, eligible spawn slots of the next story wave.
+  // undefined means not planned yet (a hand-made practice checkpoint); it is planned at the next preview.
+  if (w.nextChampions!==undefined) {
+    need(Array.isArray(w.nextChampions) && w.nextChampions.length<=WAVE.maxChamps);
+    if (w.nextChampions.length) {
+      const wave=cp.mode==='story' && w.next!==null ? c.data.WAVES[cp.chapter-1][w.next-first] : null;
+      need(championWave(c,w.next,wave,cp.mode));
+      const seen=new Set();
+      for (const slot of w.nextChampions) {
+        need(Array.isArray(slot) && slot.length===2 && whole(slot[0]) && whole(slot[1]) && slot[0]<wave.groups.length);
+        const g=wave.groups[slot[0]], key=slot.join(':');
+        need(championEligible(g) && slot[1]<groupCount(c,g,w.nextMod,cp.chapter) && !seen.has(key));
+        seen.add(key);
+      }
+    }
+  }
   if (cp.buildLeft!==undefined) need(cp.waveStart===null && w.next===first && num(cp.buildLeft) && cp.buildLeft<=buildTime);
   if (cp.waveStart===null) {
     need(cp.skippedCountdown===0);
@@ -208,7 +235,7 @@ export function restore(c,cp,reason,from) {
   c.skippedCountdown=cp.skippedCountdown;
   c.replayCountdown=!cp.cleared && (cp.waveStart!==null || cp.wave.latestIndex>=0);
   c.waveStart=cp.waveStart ?? (c.replayCountdown ? {called:false,bonus:0} : null);
-  c.autoCarry=cp.autoCarry; c.everUpgrade=cp.everUpgrade; c.comboT=0; c.pickT=0; c.streak=0; c.seen=new Set(cp.seen);
+  c.autoCarry=cp.autoCarry; c.coinCarry=Object.assign(Object.create(null),cp.coinCarry); c.everUpgrade=cp.everUpgrade; c.comboT=0; c.pickT=0; c.streak=0; c.seen=new Set(cp.seen);
   c.enemyById.clear(); c.towerById.clear(); c.waveById.clear(); c.grid.clear(); c.coinGrid.clear();
   s.gen=gen; s.t=cp.t; s.chapter=cp.chapter; s.mode=cp.mode; s.difficulty=run.difficulty;
   s.barn.maxHp=s.mode==='endless'?ENDLESS.barn:DIFFICULTY[s.difficulty].barn;
@@ -221,18 +248,20 @@ export function restore(c,cp,reason,from) {
   s.money=cp.money; s.stats=clone(cp.stats); s.endless=clone(cp.endless);
   if (s.mode==='endless') s.endless.wave=Math.max(s.endless.wave,run.endlessBest??0);
   s.unlocked=[...cp.unlocked]; s.openPaths=[...cp.openPaths];
-  s.enemies.length=s.bosses.length=s.projectiles.length=s.coins.length=s.crates.length=s.towers.length=0;
+  s.enemies.length=s.bosses.length=s.projectiles.length=s.coins.length=s.crates.length=s.towers.length=s.pools.length=0;
+  // No cone survives a restore, so cast ids restart and a replay matches a fresh load.
+  c.ultLedger=c.prevUltLedger=null; c.castSeq=0;
   const opening=cp.wave.latestIndex===-1 && (s.mode==='endless' || s.chapter===1);
   const [x,z]=opening ? c.data.MAP.heroStart : startPoint(c,cp.cleared ? cp.chapter+1 : cp.chapter);
   Object.assign(s.hero,{...cp.hero,x,z,yaw:0,speed:0,moving:false,xpNext:xpNext(c,cp.hero.level),ultReady:cp.hero.ult>=1,
-    casting:0,throwT:99,padPlotId:null,padDwell:0,armT:0});
+    casting:0,throwT:99,padPlotId:null,padDwell:0,armT:0,stage:stageFor(cp.hero.level)});
   c.savedOffer=cp.perks.offer ?? null;
   s.perks={...clone(cp.perks),offer:null}; s.suspended=null;
   for (const row of cp.plots) {
     const p=c.plotById.get(row.id);
     p.towerId=row.towerId; p.paid=row.paid; p.payCarry=row.payCarry; p.open=s.mode==='endless'||p.chapter<=s.chapter;
   }
-  refresh(c);
+  refresh(c); s.hero.honeyCdMax=honeyCooldown(c);
   for (const saved of cp.towers) {
     const { cooldown,pulses,chapterDamage,...row }=saved, p=c.plotById.get(row.plotId);
     const t={...row,stars:row.stars??0,x:p.x,z:p.z,yaw:0,targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,buffed:false,
@@ -253,7 +282,7 @@ export function restore(c,cp,reason,from) {
     if (s.perks.pending) levels(c);
     callState(c);
   } else if (opening) {
-    chapter(c,true,cp.wave.nextMod);
+    chapter(c,true,cp.wave.nextMod,cp.wave.nextChampions);
   } else {
     preview(c); finishIntro(c);
   }

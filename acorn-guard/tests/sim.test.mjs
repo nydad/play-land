@@ -11,7 +11,7 @@ import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
-import { COIN, CRATE, DIFFICULTY, DT, ENDLESS, FEVER, FLIGHT, HERO, LUCK, PAD, PERK_RULE, STATUS, ULT, WAVE } from '../src/data/constants.js';
+import { COIN, CRATE, DIFFICULTY, DT, ENDLESS, FEVER, FLIGHT, HERO, LUCK, PAD, PERK_RULE, STATUS, ULT, WAVE, feverKills } from '../src/data/constants.js';
 import { initWorld, walkable, routes, coverage, position, random } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, reveal } from '../src/sim/enemies.js';
 import { act, hit, payload, areaHit, dots, poison, startUlt, barrage, projectiles } from '../src/sim/combat.js';
@@ -65,13 +65,14 @@ test('armor, per-dtype floors, rolling and wet electricity compose in contract o
   const expected={phys:[8,0.8],frost:[8,0.8],blast:[14,4],pierce:[20,10],elec:[20,20],poison:[20,20],beam:[20,20]};
   // 20 physical × 0.2 while rolling = 4 before armor, minimum 0.8.
 
+  // A mouse carries no archetype matchup (§20.D D1), so only the armor table applies.
   for (const [dtype,[normal,rolling]] of Object.entries(expected)) {
-    const c=arena(), e=mob(c,'beetle');
+    const c=arena(), e=mob(c,'mouse');
     e.armor=12; e.hp=e.maxHp=100; // Known armor and health for the damage table.
     near(strike(c,e,20,dtype),normal);
     e.rolling=true; near(strike(c,e,20,dtype),rolling);
   }
-  const c=arena(), e=mob(c,'beetle');
+  const c=arena(), e=mob(c,'mouse');
   e.armor=12; e.hp=e.maxHp=100;
   near(strike(c,e,5,'phys'),1); near(strike(c,e,5,'blast'),2);
   strike(c,e,0,'frost',{wet:2,slow:0.4});
@@ -94,7 +95,7 @@ test('freeze and stun refresh independently, stop movement, and have boss resist
 });
 
 test('poison shares a capped refreshed pool, strongest DPS and per-stack armor shred',()=>{
-  const c=arena(), e=mob(c,'beetle');
+  const c=arena(), e=mob(c,'mouse');
   e.armor=12; e.hp=e.maxHp=200;
   poison(c,e,3,5,5,2,1); poison(c,e,4,3,5,0,2);
   assert.equal(e.poison,5);
@@ -264,7 +265,7 @@ test('body queries cross cell boundaries for hero attacks, reveal, healing, spla
   moveEnemies(c); assert.ok(boss.hp>hp);
 });
 test('poison ticks deal damage without refreshing the direct hit flash or direction',()=>{
-  const c=arena(), e=mob(c,'beetle');
+  const c=arena(), e=mob(c,'mouse');
   hit(c,e,payload(c,'hero','hero',null,1,'phys',true,'hero'),e.x+1,e.z-2);
   near(e.hitT,0);
   poison(c,e,1,4,5,0,17);
@@ -486,6 +487,7 @@ test('interval tuning scales spacing, preserves the group delay, and defaults to
     if (scale===undefined) delete data.TUNING.intervalMul;
     else data.TUNING.intervalMul=[scale];
     const sim=createSim({data}), times=[];
+    sample(sim,{type:'skipIntro'}); // The opening wave waits in the burrow until control starts.
     for (let frame=0;frame<200;frame++) {
       sim.step(DT);
       for (const e of sim.drainEvents()) if (e.type==='spawn') times.push(frame);
@@ -493,34 +495,24 @@ test('interval tuning scales spacing, preserves the group delay, and defaults to
     assert.deepEqual(times,[0,1,2].map(i=>Math.round(60*(0.5+i*(scale??1)))));
   }
 });
-test('opening bush mice reach the hero within eight seconds',t=>{
-  const sim=createSim({seed:1}), bushIds=[];
-  const opening=WAVES[0][0].groups.find(g=>g.startD!==undefined);
-  const lane=routes(MAP).get(opening.path);
-  const spot={d:opening.startD};
-  position(spot,lane,{segment:0});
-  const interval=opening.interval*(TUNING.intervalMul?.[0]??1);
-  const lastBushTick=ticksFor(opening.delay+(opening.count-1)*interval);
-  const deadline=ticksFor(8);
-  let firstKill, firstKillTime;
-  for (let tick=0;tick<Math.max(lastBushTick+1,deadline);tick++) {
-    if (sim.state.phase==='perk') sample(sim,{type:'pickPerk',offerId:sim.state.perks.offer.id,index:0});
-    sim.step(DT);
-    for (const e of sim.drainEvents()) {
-      if (e.type==='spawn' && e.bush) {
-        assert.equal(tick,ticksFor(opening.delay+bushIds.length*interval));
-        assert.equal(e.enemy,opening.enemy); near(e.x,spot.x); near(e.z,spot.z); bushIds.push(e.id);
-      } else if (e.type==='spawn') {
+test('opening mice leave the burrow once control starts and every scheduled spawn is at a burrow',t=>{
+  for (const skip of [true,false]) {
+    const sim=createSim({seed:1}), lane=routes(MAP).get('N');
+    if (skip) sample(sim,{type:'skipIntro'});
+    let control=skip?0:null, first=null;
+    for (let tick=0;tick<ticksFor(60) && first===null;tick++) {
+      if (sim.state.phase==='perk') sample(sim,{type:'pickPerk',offerId:sim.state.perks.offer.id,index:0});
+      sim.step(DT);
+      if (control===null && sim.state.phase!=='chapterIntro') control=sim.state.t;
+      for (const e of sim.drainEvents()) if (e.type==='spawn') {
+        if (first===null) first=sim.state.t;
+        assert.equal(e.origin,'scheduled'); assert.ok(!e.bush);
         near(e.x,lane.segments[0].x); near(e.z,lane.segments[0].z);
-      } else if (e.type==='kill' && !firstKill) {
-        firstKill=e; firstKillTime=sim.state.t;
       }
     }
-    if (firstKill && tick>=lastBushTick) break;
+    assert.ok(first!==null && control!==null && first-control<=2*DT+1e-9,'spawn waits for control: '+first+' / '+control);
+    t.diagnostic((skip?'skipped':'watched')+' intro: first mouse at '+first.toFixed(2)+' s');
   }
-  assert.equal(bushIds.length,opening.count);
-  assert.ok(firstKillTime<=8 && bushIds.includes(firstKill.id));
-  assert.equal(firstKill.by,'hero'); t.diagnostic('First kill at '+firstKillTime.toFixed(2)+' s');
 });
 
 test('base crit applies to every damaging family and the hero',()=>{
@@ -686,7 +678,7 @@ test('armored todo names only counter families unlocked in this chapter',()=>{
 test('caterpillar preview includes flying only on the affected ground path',()=>{
   const sim=chapterPreview(3,[group('caterpillar'),group('caterpillar'),group('snail',1,'E')]);
   const [north,east]=sim.state.wave.preview;
-  assert.deepEqual(north,{pathId:'N',air:false,enemies:['caterpillar'],traits:['transform','flying'],mod:null});
+  assert.deepEqual(north,{pathId:'N',air:false,enemies:['caterpillar'],traits:['transform','flying'],threats:['flying'],champions:0,mod:null});
   assert.deepEqual(east.traits,['armored']);
   assert.ok(sim.todo().some(line=>line.includes('하늘')));
 });
@@ -876,6 +868,7 @@ function lethalLeakField(delay) {
 }
 test('barn zero on the boss kill tick takes precedence over victory and perk offers',()=>{
   const probe=createSim({data:lethalLeakField(2),seed:2601});
+  sample(probe,{type:'skipIntro'});
   let impact=0;
   for (let n=1;n<120 && !impact;n++) {
     probe.step(DT);
@@ -883,6 +876,7 @@ test('barn zero on the boss kill tick takes precedence over victory and perk off
   }
   assert.ok(impact>1);
   const sim=createSim({data:lethalLeakField((impact-1)*DT),seed:2601});
+  sample(sim,{type:'skipIntro'});
   ticks(sim,impact-1); sim.drainEvents(); ticks(sim,1);
   const events=sim.drainEvents();
   assert.ok(events.some(e=>e.type==='kill' && e.boss));
@@ -973,7 +967,7 @@ test('boss bites remove the boss and bear contact ends the run',()=>{
     const sim=createSim({data}), s=sim.state;
     const bite=ENEMIES[type].bite, hp=s.barn.hp-bite;
     assert.ok(bite>0 && hp>0);
-    ticks(sim,1);
+    sample(sim,{type:'skipIntro'}); ticks(sim,1);
     const events=sim.drainEvents(), id=events.find(e=>e.type==='spawn' && e.boss).id;
     assert.deepEqual(events.find(e=>e.type==='leak'),{type:'leak',id,enemy:type,bite,hp});
     assert.deepEqual(events.find(e=>e.type==='bossLeak'),{type:'bossLeak',id,enemy:type,lost:false});
@@ -985,7 +979,7 @@ test('boss bites remove the boss and bear contact ends the run',()=>{
   }
   for (const [type,hp,reason] of [['boar',ENEMIES.boar.bite,'barn'],['bear',DIFFICULTY.normal.barn,'boss']]) {
     const data=clearCardField(); data.WAVES[0]=[wave(group(type,1,'L'))];
-    const sim=createSim({data}); sim.state.barn.hp=hp; ticks(sim,1);
+    const sim=createSim({data}); sim.state.barn.hp=hp; sample(sim,{type:'skipIntro'}); ticks(sim,1);
     const events=sim.drainEvents();
     assert.equal(sim.state.phase,'lost'); assert.equal(sim.state.barn.hp,type==='bear'?hp:0);
     assert.equal(events.at(-2).type,'bossLeak'); assert.equal(events.at(-2).lost,true);
@@ -1155,7 +1149,7 @@ test('each kill rolls one gold or mega tier and drops its full value as collecti
     c.rng=rollNear(boundary,above,width);
     strike(c,e,Math.ceil(e.hp),'beam'); deaths(c);
     const base=ENEMIES.mouse.coin*(1+COIN.growth*(index-1))*DIFFICULTY.normal.coin*TUNING.coinMul[0];
-    const amount=Math.max(1,Math.round(base))*mult;
+    const amount=Math.floor(base*mult+1e-9); // Fractional value; the remainder carries (§20.D D14).
     assert.equal(c.s.hero.xp,ENEMIES.mouse.xp);
     const events=c.events.filter(ev=>ev.type==='jackpot');
     assert.deepEqual(events,tier?[{type:'jackpot',x:e.x,z:e.z,amount,tier}]:[]);
@@ -1189,7 +1183,8 @@ test('crate roulette applies each reward immediately and rain follows the hero f
       const drops=c.events.filter(e=>e.type==='coinSpawn');
       assert.equal(drops.length,Math.floor(Math.round(CRATE.rainTime/DT)/Math.round(CRATE.rainInterval/DT))); assert.ok(drops.slice(1).every(e=>Math.hypot(e.x-h.x,e.z-h.z)<=3.5));
     }
-    if (result==='rain' || result==='shower') assert.equal(c.s.coins.reduce((n,q)=>n+q.value,0),CRATE.money+CRATE.waveMoney*c.s.wave.latest);
+    if (result==='rain' || result==='shower') assert.equal(c.s.coins.reduce((n,q)=>n+q.value,0),
+      Math.round((CRATE.money+CRATE.waveMoney*c.s.wave.latest)*CRATE.scale));
   }
 });
 test('kill streaks fill and decay the fever gauge, then boost attacks and kill rewards until expiry',()=>{
@@ -1199,19 +1194,21 @@ test('kill streaks fill and decay the fever gauge, then boost attacks and kill r
     strike(c,e,Math.ceil(e.hp),'beam'); deaths(c);
     return c.events.filter(ev=>ev.type==='kill').at(-1).value;
   }
-  const kills=Math.floor(FEVER.kills/2), graceTicks=ticksFor(FEVER.grace);
+  const need=feverKills(c.s.chapter), kills=Math.floor(need/2), graceTicks=ticksFor(FEVER.grace);
   for (let i=0;i<kills;i++) kill();
   for (let i=0;i<graceTicks;i++) tickFever(c);
-  near(c.s.fever.gauge,kills/FEVER.kills);
-  const decayTicks=Math.max(1,Math.min(ticksFor(1),Math.floor(kills/FEVER.kills/(FEVER.decay*DT))));
+  near(c.s.fever.gauge,kills/need);
+  const decayTicks=Math.max(1,Math.min(ticksFor(1),Math.floor(kills/need/(FEVER.decay*DT))));
   for (let i=0;i<decayTicks;i++) tickFever(c);
-  const gauge=Math.max(0,kills/FEVER.kills-decayTicks*DT*FEVER.decay);
+  const gauge=Math.max(0,kills/need-decayTicks*DT*FEVER.decay);
   near(c.s.fever.gauge,gauge);
-  const needed=Math.ceil((1-gauge)*FEVER.kills-1e-9);
+  const needed=Math.ceil((1-gauge)*need-1e-9);
   for (let i=1;i<needed;i++) kill();
   assert.equal(c.s.fever.t,0); kill(); near(c.s.fever.t,FEVER.duration); near(c.s.fever.gauge,0);
   assert.deepEqual(c.events.filter(e=>e.type==='fever'),[{type:'fever',on:true,dur:FEVER.duration}]);
-  assert.equal(kill(),ENEMIES.mouse.coin*FEVER.coins); near(c.s.fever.gauge,1/FEVER.kills);
+  // v1.2: fever no longer multiplies coins and the gauge cannot refill while it runs.
+  assert.equal(FEVER.coins,1);
+  assert.equal(kill(),ENEMIES.mouse.coin*FEVER.coins); near(c.s.fever.gauge,0);
   const target=mob(c,'beetle');
   const sling=tower(c,'sling',1,null,target.x,target.z);
   const shots=(n)=>{ c.events=[]; for (let i=0;i<n;i++) act(c); return c.events.filter(e=>e.type==='shot' && e.owner===sling.id).length; };
@@ -1244,11 +1241,11 @@ test('rain resumes its remaining drops from a wave checkpoint without advancing 
 test('active fever and its decay grace survive a wave checkpoint and replay countdown',()=>{
   const data=quietField();
   data.MAP.paths=[{...MAP.paths[0],points:[[-12.5,-8],[-12.5,-40]]}];
-  data.WAVES=[[wave(group('ant',FEVER.kills,'N',0,0)),wave(group('bear',1,'N',100))]];
+  data.WAVES=[[wave(group('ant',feverKills(1),'N',0,0)),wave(group('bear',1,'N',100))]];
   const sim=createSim({data}); sample(sim,{type:'skipIntro'}); ticks(sim,1);
   sim.state.hero.ult=1; sim.state.hero.ultReady=true; sample(sim,{type:'ult'});
   until(sim,()=>sim.state.fever.t>0);
-  assert.equal(sim.state.stats.kills,FEVER.kills);
+  assert.equal(sim.state.stats.kills,feverKills(1));
   sim.setMove(1,0); ticks(sim,1); near(sim.state.hero.speed,HERO.speed*FEVER.speed);
   sample(sim,{type:'callWave'});
   const save=JSON.parse(JSON.stringify(sim.save())), cp=save.checkpoints.wave;
@@ -1292,7 +1289,7 @@ test('wave modifiers are rolled once at preview, replay identically and stay wit
   data.WAVES[1]=[wave(group('snail',4,'N',0,0)),wave(group('snail',1,'N',0)),wave(group('boar',1,'N',0))];
   data.MAP.paths[0]={...data.MAP.paths[0],points:[[-30,-30],[-30,-80]]};
   data.TUNING.chapterHpMul=[1,1]; data.TUNING.coinMul=[1,1]; data.TUNING.speedMul=[1,1];
-  const initial=createSim({data}); ticks(initial,1);
+  const initial=createSim({data}); sample(initial,{type:'skipIntro'}); ticks(initial,1);
   assert.equal(initial.state.phase,'chapterClear'); assert.equal(initial.state.wave.mod,null);
   for (const kind of ['gold','swarm','rush',null]) {
     const save=initial.save();
@@ -1357,9 +1354,9 @@ test('bot rerolls follow planned families, all-common offers and lazy play',()=>
   }
 });
 
-test('rules version 8 round-trips luck state and rejects old rules or invalid saved luck',()=>{
-  const save=createSim().save(); assert.equal(RULES_VERSION,8); assert.equal(save.rules,RULES_VERSION);
-  for (const rules of [5,6,7]) assert.throws(()=>createSim({save:{...save,rules}}),/badSave/);
+test('rules version 9 round-trips luck state and rejects old rules or invalid saved luck',()=>{
+  const save=createSim().save(); assert.equal(RULES_VERSION,9); assert.equal(save.rules,RULES_VERSION);
+  for (const rules of [5,6,7,8]) assert.throws(()=>createSim({save:{...save,rules}}),/badSave/);
   for (const change of [cp=>cp.fever.gauge=1.01,cp=>cp.fever.t=FEVER.duration+DT,cp=>cp.feverGrace=-1,
     cp=>cp.wave.nextMod='other',cp=>cp.rain={ticks:-1,remaining:10}]) {
     const bad=structuredClone(save); change(bad.checkpoints.wave);
@@ -1384,16 +1381,19 @@ test('id ceiling wraps past a tower and a saved offer, then re-captures a loadab
   cp.perks.offer={id:2,cards:['acornBag']};
   cp.money=1e12;
   const game=createSim({data,save});
-  ticks(game,1);
-  assert.deepEqual(game.drainEvents().filter(e=>e.type==='spawn').map(e=>e.id),[ceiling,3]);
+  // The opening waits for control; skipping shows the saved offer (its id stays reserved).
+  sample(game,{type:'skipIntro'});
   assert.equal(game.state.perks.offer.id,2);
+  for (const id of [1,2,ceiling-1]) assert.notEqual(game.state.perks.offer.id===id?null:id,ceiling);
   sample(game,{type:'pickPerk',offerId:2,index:0});
   assert.equal(game.state.money,1e12);
-  sample(game,{type:'skipIntro'});
+  ticks(game,1);
+  // The counter wraps past tower 1; the picked offer released id 2.
+  assert.deepEqual(game.drainEvents().filter(e=>e.type==='spawn').map(e=>e.id),[ceiling,2]);
   sample(game,{type:'callWave'});
   const captured=JSON.parse(JSON.stringify(game.save()));
   assert.equal(captured.checkpoints.wave.wave.next,2);
-  assert.equal(captured.checkpoints.wave.nextId,4);
+  assert.equal(captured.checkpoints.wave.nextId,3);
   const restored=createSim({data,save:captured});
   assert.deepEqual(restored.state.towers.map(t=>t.id),[1,ceiling-1]);
   assert.equal(restored.state.money,1e12);

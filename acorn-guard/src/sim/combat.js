@@ -1,8 +1,9 @@
-import { DAMAGE, DT, HERO, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER } from '../data/constants.js';
+import { DAMAGE, DT, HERO, HONEY, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER } from '../data/constants.js';
 import { towerMemory } from './towers.js';
 import { addSlow, status, thresholds } from './enemies.js';
-import { newId, random, dist2, position } from './world.js';
+import { newId, random, dist2, position, dec } from './world.js';
 import { stat } from './perks.js';
+import { matchup } from './roles.js';
 
 export function charge(c,amount) {
   const h=c.s.hero;
@@ -29,7 +30,8 @@ export function payload(c,owner,family,branchId,dmg,dtype,air,by='tower') {
   // Public projectile.payload is the fire-time snapshot. Only the receiving
   // enemy's vulnerabilities, defenses and remaining HP are read on impact.
   return { owner,family,branchId,dmg,dtype,air,by,crit:false,armorPierce:0,splash:0,knock:0,wet:0,slow:0,freeze:0,stun:0,
-    poison:0,poisonMax:0,shred:0,mark:0,burst:null,shards:0,pierce:1,wetShock:(c.special.wetShock??0)*R.wetShock,
+    poison:0,poisonMax:0,shred:0,mark:0,burst:null,shards:0,pierce:1,stagger:0,staggerT:0,flinch:0,castId:0,
+    wetShock:(c.special.wetShock??0)*R.wetShock,
     shatter:(c.special.shatter??0)*R.shatter,bossHunter:(c.special.bossHunter??0)*R.bossHunter };
 }
 function towerPayload(c,t,b) {
@@ -51,21 +53,48 @@ export function poison(c,e,stacks,dps,max,shred,owner) {
   pool.dps=Math.max(pool.dps,dps); pool.shred=Math.max(pool.shred,shred);
   pool.owner=owner; pool.t=STATUS.poisonTime; e.poison=pool.stacks;
 }
+const slowFor=(e,amount)=>e.boss?amount*STATUS.bossSlow:amount;
+// Seconds a new freeze/stun/flinch may still hold the animal: a stop starts with its first
+// application and ends no later than start + the longest single duration applied to it (D3).
+// m.stopT counts the stop's elapsed seconds in moveEnemies (not the tick counter, which saturates).
+function stopFor(c,e,m,duration) {
+  if ((!e.frozen && !e.stunned) || !Number.isFinite(m.stopT)) m.stopT=0;
+  return Math.max(0,duration-m.stopT);
+}
+// A boss can be knocked back at most bossKnockCap m within any bossKnockWindow s (D3).
+function bossKnockAllowance(c,m) {
+  m.knockLog??=[];
+  const window=Math.round(STATUS.bossKnockWindow/DT);
+  let keep=0, used=0;
+  for (const row of m.knockLog) if (c.tick-row.tick<window) { m.knockLog[keep++]=row; used+=row.d; }
+  m.knockLog.length=keep;
+  return Math.max(0,STATUS.bossKnockCap-used);
+}
 export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.dtype==='beam') {
   if (e.hp<=0) return;
   const m=c.mob.get(e), table=DAMAGE[p.dtype];
   const vuln=(m.mark>0?m.markValue:0)+(e.frozen?p.shatter:0)+(e.wet && p.dtype==='elec'?STATUS.wetShock+p.wetShock:0)+(e.boss?p.bossHunter:0);
   const cover=area && e.hidden && !e.revealed ? STATUS.hiddenAreaDamage : 1;
   const base=p.dmg*scale*cover*(e.boss && p.by==='ult' ? ULT.bossDamage : 1);
-  const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*(e.rolling?table.rolling:1);
+  // Archetype matchups (§20.D D1) come before armor: e.g. armored takes phys ×0.5, runners blast ×0.6.
+  const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*(e.rolling?table.rolling:1)*matchup(e.type,p.dtype);
   const armor=Math.max(0,e.armor-m.pool.shred*m.pool.stacks)*(1-p.armorPierce);
   const net=Math.max(raw*table.floor,raw-armor*table.armor);
-  const dmg=Math.min(e.hp,Math.round(net*10)/10);
+  let dmg=Math.min(e.hp,Math.round(net*10)/10), capped=false;
+  // One barrage removes at most ULT.bossCap of a boss's max HP in total, before HP, stats or thresholds.
+  // A cone still falling after the next cast began keeps its own cast's ledger; an unknown cast has none left.
+  if (p.by==='ult' && e.boss && p.castId) {
+    const ledger=c.ultLedger?.castId===p.castId ? c.ultLedger : c.prevUltLedger?.castId===p.castId ? c.prevUltLedger : null;
+    const used=ledger ? ledger.dealt.get(e.id)??0 : ULT.bossCap*e.maxHp;
+    const left=Math.max(0,Math.floor((ULT.bossCap*e.maxHp-used)*10+1e-6)/10);
+    if (dmg>left) { dmg=left; capped=true; }
+    ledger?.dealt.set(e.id,used+dmg);
+  }
   e.hp=Math.max(0,e.hp-dmg);
   if (p.by==='dot') c.emit('dot',{id:e.id,dmg,dtype:p.dtype});
   else {
     e.hitT=0; e.hitX=e.x-x; e.hitZ=e.z-z;
-    c.emit('hit',{id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit});
+    c.emit('hit',{id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw||capped,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by});
   }
   const t=c.towerById.get(p.owner);
   if (t) {
@@ -90,27 +119,50 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   if (!e.hp) { c.deaths.push(e); return; }
   if (p.wet) {
     if (!e.wet) status(c,e,'wet',true);
-    e.wet=Math.max(e.wet,p.wet); addSlow(m,p.slow,p.wet); e.slow=Math.max(e.slow,p.slow);
+    const slow=slowFor(e,p.slow);
+    e.wet=Math.max(e.wet,p.wet); addSlow(m,slow,p.wet); e.slow=Math.max(e.slow,slow);
   }
+  // Control recovery (D3): a fresh freeze or stun needs the last one to have worn off controlImmune s ago,
+  // and one stop (overlapping freezes and stuns) never outlasts its longest single application, so
+  // staggered freeze fountains or coils cannot hold an animal in place.
   if (p.freeze) {
     if (e.boss) { addSlow(m,STATUS.bossFreeze,p.freeze); e.slow=Math.max(e.slow,STATUS.bossFreeze); }
-    else { if (!e.frozen) status(c,e,'frozen',true); e.frozen=Math.max(e.frozen,p.freeze); }
+    else if (e.frozen || !m.controlImmune) {
+      const time=stopFor(c,e,m,p.freeze);
+      if (time>0) { if (!e.frozen) status(c,e,'frozen',true); e.frozen=Math.max(e.frozen,time); }
+    }
   }
-  if (p.stun) {
-    if (!e.stunned) status(c,e,'stun',true);
-    e.stunned=Math.max(e.stunned,p.stun*(e.boss?STATUS.bossControl:1));
+  // Hero throws stagger (bosses take half) and, once evolved, make crowned animals flinch.
+  if (p.stagger) {
+    const amount=p.stagger*(e.boss?HERO.bossStagger:1);
+    addSlow(m,amount,p.staggerT); e.slow=Math.max(e.slow,amount);
+  }
+  // The evolved flinch is a 0.4 s stop after resistance (bosses are not reduced), 4 s per target.
+  if (p.flinch && (e.elite || e.boss) && !m.flinch && (e.stunned || !m.controlImmune)) {
+    const time=stopFor(c,e,m,p.flinch);
+    if (time>0) { if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); m.flinch=HERO.flinchCooldown; }
+  }
+  if (p.stun && (e.stunned || !m.controlImmune)) {
+    const time=stopFor(c,e,m,p.stun*(e.boss?STATUS.bossControl:1));
+    if (time>0) { if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); }
   }
   if (p.mark) { m.markValue=m.mark?Math.max(m.markValue,p.mark):p.mark; m.mark=R.markTime; }
   if (p.knock && !e.flying && !m.knock) {
-    const ox=e.x, oz=e.z, distance=Math.min(e.d,p.knock*(e.boss?STATUS.bossControl:1));
-    e.d-=distance; position(e,c.paths.get(e.pathId),m); c.grid.moved(e,ox,oz);
-    m.knock=STATUS.knockImmune; c.emit('knock',{id:e.id,dist:distance});
+    const ox=e.x, oz=e.z;
+    let distance=Math.min(e.d,p.knock*(e.boss?STATUS.bossControl:1));
+    if (e.boss) distance=Math.min(distance,bossKnockAllowance(c,m));
+    if (distance>0) {
+      if (e.boss) m.knockLog.push({tick:c.tick,d:distance});
+      e.d-=distance; position(e,c.paths.get(e.pathId),m); c.grid.moved(e,ox,oz);
+      m.knock=STATUS.knockImmune; c.emit('knock',{id:e.id,dist:distance});
+    }
   }
 }
 function launch(c,kind,source,target,p,height=1.1) {
   const tx=target.x, ty=target.id!=null?target.y+target.size*0.6:0.12, tz=target.z;
   const q={ id:newId(c),kind,x:source.x,y:height,z:source.z,vx:0,vy:0,vz:0,targetId:target.id??null,owner:p.owner,payload:p };
   const ballistic=kind==='chestnut'||kind==='mortar'||kind==='spike'||kind==='ultCone';
+  // Lobbed shells land where the target stood at launch (no lead).
   const m={ age:0,tx,ty,tz,sx:q.x,sy:q.y,sz:q.z,ballistic,life:Math.max(DT,Math.hypot(tx-q.x,ty-q.y,tz-q.z)/FLIGHT.speed[kind]),
     reach:0 };
   c.shotMem.set(q,m); c.s.projectiles.push(q);
@@ -249,9 +301,14 @@ export function act(c) {
   if (c.heroCooldown<=1e-9) {
     const e=select(c,h,HERO.range,'first',true);
     if (e) {
-      const p=payload(c,'hero','hero',null,stat(c,'heroStat','dmg',HERO.dmg*(1+HERO.levelDmg*(h.level-1))),'phys',true,'hero');
+      const stage=h.stage??0, p=heroPayload(c);
+      p.stagger=stage>=1?HERO.staggerEvolved:HERO.stagger; p.staggerT=HERO.staggerTime;
+      p.flinch=stage>=3?HERO.flinch:0;
       p.crit=random(c)<c.heroCrit;
       launch(c,'pinecone',h,e,p,0.8); h.throwT=0;
+      // Evolution 2: a second animal in reach takes its own pinecone (own crit roll).
+      const second=stage>=2 ? select(c,h,HERO.range,'first',true,0,false,[e.id]) : null;
+      if (second) launch(c,'pinecone',h,second,{...p,crit:random(c)<c.heroCrit},0.8);
       if (!h.moving) h.yaw=Math.atan2(e.x-h.x,e.z-h.z);
       c.heroCooldown=Math.max(-DT,c.heroCooldown)+1/HERO.rate;
     } else c.heroCooldown=0;
@@ -301,7 +358,8 @@ export function startUlt(c) {
     if (count>best || (count===best && e.id<target.id)) { best=count; target=e; }
   }
   const baseDamage=ULT.dmg+ULT.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex);
-  c.cast={x:target.x,z:target.z,fired:0,crateCharge:0,dmg:baseDamage*c.s.wave.hpMul};
+  c.castSeq=(c.castSeq??0)+1; c.prevUltLedger=c.ultLedger??null; c.ultLedger={castId:c.castSeq,dealt:new Map()};
+  c.cast={id:c.castSeq,x:target.x,z:target.z,fired:0,crateCharge:0,dmg:baseDamage*c.s.wave.hpMul};
   h.casting=ULT.duration; h.ult=0; h.ultReady=false;
   c.emit('ult',{x:target.x,z:target.z,r:ULT.splash});
 }
@@ -318,8 +376,72 @@ export function barrage(c) {
   while (cast.fired<due) {
     const a=random(c)*Math.PI*2,r=Math.sqrt(random(c))*ULT.splash*0.7;
     const x=cast.x+r*Math.cos(a),z=cast.z+r*Math.sin(a);
-    const p=payload(c,'hero','hero',null,cast.dmg,'blast',true,'ult'); p.splash=ULT.splash; p.knock=ULT.knock;
+    const p=payload(c,'hero','hero',null,cast.dmg,'blast',true,'ult'); p.splash=ULT.splash; p.knock=ULT.knock; p.castId=cast.id;
     launch(c,'ultCone',{x,z},{x,z},p,5.6); cast.fired++;
   }
 }
 
+// ---- Hero controller (v1.2) ----
+export function heroDamage(c) {
+  const h=c.s.hero;
+  return stat(c,'heroStat','dmg',HERO.dmg*(1+HERO.levelDmg*(h.level-1))*HERO.chapterDmg**(Math.max(1,c.s.chapter)-1));
+}
+function heroPayload(c) { return payload(c,'hero','hero',null,heroDamage(c),'phys',true,'hero'); }
+export function honeyRadius(c) {
+  return ((c.s.hero.stage??0)>=4?HONEY.evolvedRadius:HONEY.radius)*(c.honeyR??1);
+}
+export function honeyTime(c) { return (c.s.hero.stage??0)>=4?HONEY.evolvedTime:HONEY.time; }
+export function honeyCooldown(c) { return Math.max(HONEY.minCooldown,HONEY.cooldown*(c.honeyCd??1)); }
+const honeySlow=e=>HONEY.slow*(e.boss?HONEY.bossSlow:1);
+// A boss in reach first, then a requested live target in reach, then the densest group (ties: lower id).
+export function honeyCenter(c,targetId) {
+  const h=c.s.hero, r=honeyRadius(c), inReach=e=>e && e.hp>0 && dist2(e,h)<=(HONEY.reach+e.size)**2;
+  let boss=null;
+  for (const hud of c.s.bosses) {
+    const e=c.enemyById.get(hud.id);
+    if (inReach(e) && (!boss || dist2(e,h)<dist2(boss,h))) boss=e;
+  }
+  if (boss) return boss;
+  const wanted=targetId===undefined?null:c.enemyById.get(targetId);
+  if (inReach(wanted)) return wanted;
+  let best=null, bestCount=0;
+  for (const e of c.grid.near(h.x,h.z,HONEY.reach,c.neighbors)) {
+    if (e.hp<=0) continue;
+    let count=0;
+    for (const other of c.grid.near(e.x,e.z,r,c.area)) if (other.hp>0) count++;
+    if (count>bestCount || (count===bestCount && best && e.id<best.id)) { best=e; bestCount=count; }
+  }
+  return best;
+}
+export function startHoney(c,cmd) {
+  const h=c.s.hero;
+  if (cmd.targetId!==undefined && !(Number.isSafeInteger(cmd.targetId) && cmd.targetId>0)) return 'badArg';
+  if (h.honeyCd>1e-9) return 'cooldown';
+  const center=honeyCenter(c,cmd.targetId), x=center?.x??h.x, z=center?.z??h.z;
+  const r=honeyRadius(c), time=honeyTime(c);
+  const p=heroPayload(c); p.dmg*=HONEY.dmg;
+  const victims=c.grid.near(x,z,r,c.area).filter(e=>e.hp>0);
+  let boss=false;
+  for (const e of victims) {
+    const amount=honeySlow(e);
+    addSlow(c.mob.get(e),amount,HONEY.linger); e.slow=Math.max(e.slow,amount);
+    boss||=e.boss;
+    hit(c,e,p,x,z,1,true);
+  }
+  c.s.pools.push({id:newId(c),x,z,r,t:time,dur:time});
+  h.honeyCd=h.honeyCdMax=honeyCooldown(c);
+  // effective: a boss affected or at least three animals slowed (D11 measurement).
+  c.emit('honey',{x,z,r,hits:victims.length,boss,effective:boss || victims.length>=3});
+}
+// The puddle keeps slowing animals that walk in: while inside and HONEY.linger s after.
+export function honeyPools(c) {
+  const pools=c.s.pools;
+  if (!pools?.length) return;
+  let keep=0;
+  for (const pool of pools) {
+    for (const e of c.grid.near(pool.x,pool.z,pool.r,c.area)) if (e.hp>0) addSlow(c.mob.get(e),honeySlow(e),HONEY.linger);
+    pool.t=dec(pool.t,DT);
+    if (pool.t) pools[keep++]=pool;
+  }
+  pools.length=keep;
+}

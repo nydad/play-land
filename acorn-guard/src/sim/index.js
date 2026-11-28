@@ -3,24 +3,25 @@ import { WAVES } from '../data/waves.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { PERKS } from '../data/perks.js';
 import { TUNING } from '../data/tuning.js';
-import { DT, HERO, DIFFICULTY, ENDLESS, WAVE, PERK_RULE } from '../data/constants.js';
+import { DT, HERO, HONEY, DIFFICULTY, ENDLESS, WAVE, PERK_RULE } from '../data/constants.js';
 import { initWorld, dec, clone } from './world.js';
-import { refresh, levels, pick, xpNext, perkCatalog } from './perks.js';
+import { refresh, levels, pick, xpNext, perkCatalog, ownedEffects } from './perks.js';
 import { capture, restore, readSave, validRunId, bindCheckpointCounters, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
 import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, options } from './towers.js';
-import { act, barrage, projectiles, dots, startUlt, finishCast } from './combat.js';
+import { act, barrage, projectiles, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown } from './combat.js';
 import { deaths, leaks, coins, crates, crateInterval } from './economy.js';
 import { moveEnemies, abilities, reveal } from './enemies.js';
 import { chapterStats, chapter, nextChapter, finishIntro, startWave, spawner, complete, callState } from './waves.js';
 import { todo } from './todo.js';
 import { tickFever } from './luck.js';
 export { RULES_VERSION };
-export { PERK_STATS } from './perks.js';
+export { PERK_STATS, ownedEffects, stageFor } from './perks.js';
+export { ROLE_TAGS, threatsOf, matchup } from './roles.js';
 
 const padPhases=['build','countdown','wave','chapterClear'];
 const phases={
   build:padPhases,branch:padPhases,sell:padPhases,holdSell:padPhases,targetMode:padPhases,
-  callWave:['build','countdown','wave'],ready:['build'],ult:['countdown','wave'],pickPerk:['perk'],reroll:['perk'],
+  callWave:['build','countdown','wave'],ready:['build'],ult:['countdown','wave'],honey:['countdown','wave'],pickPerk:['perk'],reroll:['perk'],
   skipIntro:['chapterIntro'],nextChapter:['chapterClear'],retry:['lost'],difficulty:['chapterIntro','build','countdown','wave','chapterClear'],
 };
 const frozen=phase=>phase==='perk'||phase==='lost'||phase==='victory';
@@ -63,6 +64,7 @@ function command(c,cmd) {
       return reason;
     }
     case 'ult': return startUlt(c);
+    case 'honey': return startHoney(c,cmd);
     case 'difficulty': return changeDifficulty(c,cmd.value);
     case 'retry': {
       const from=cmd.from;
@@ -77,8 +79,11 @@ function tick(c) {
   if (s.barn.hitT!==null) s.barn.hitT+=DT;
   c.comboT=dec(c.comboT,DT); if (!c.comboT) s.stats.combo=0;
   if (s.phase!=='chapterClear' && !c.replayCountdown) tickFever(c);
+  // The honey cooldown holds through the replay countdown, like boost, fever and rain.
+  if (s.hero.honeyCd && !c.replayCountdown && !(s.hero.honeyCd=dec(s.hero.honeyCd,DT))) c.emit('honeyReady',{});
   moveHero(c); wake(c); pads(c);
   spawner(c);
+  honeyPools(c);
   auras(c); moveEnemies(c); abilities(c);
   if (s.bosses.length) auras(c);
   reveal(c);
@@ -110,7 +115,7 @@ export function createSim({seed=1,runId,mode='story',practice=false,save=null,da
     mx:0,mz:0,heroCooldown:0,rng:seedFor(seed),nextId:1,revision:0,seen:new Set(),cast:null,savedOffer:null,padId:null,deaths:[],lamps:[],
     feverGrace:0,rain:null,skippedCountdown:0,replayCountdown:false,
     towerMem:new WeakMap(),shotMem:new WeakMap(),coinMem:new WeakMap(),mob:new WeakMap(),schedules:new WeakMap(),
-    comboT:0,killWindow:[],lastMultiKillTick:null,pickT:0,streak:0,autoCarry:0,everUpgrade:false,sellHold:null,todoLines:[],
+    comboT:0,killWindow:[],lastMultiKillTick:null,pickT:0,streak:0,autoCarry:0,coinCarry:Object.create(null),everUpgrade:false,sellHold:null,todoLines:[],
     emit(type,fields) { this.events.push({type,...fields}); },
     phase(phase,time=0) {
       const s=this.s,prev=s.phase;
@@ -129,14 +134,15 @@ export function createSim({seed=1,runId,mode='story',practice=false,save=null,da
     mode:endless?'endless':'story',difficulty,chapter:endless?c.data.CHAPTERS.length:1,phase:'chapterIntro',phaseT:WAVE.intro,suspended:null,wave:null,
     money:endless?ENDLESS.money:(c.data.CHAPTERS[0].startMoney??WAVE.openingMoney),barn:{x:map.barn.x,z:map.barn.z,hp,maxHp:hp,hitT:null},
     hero:{x,z,yaw:0,speed:0,moving:false,level:1,xp:0,xpNext:xpNext(c,1),ult:0,ultReady:false,casting:0,throwT:99,
-      magnetR:HERO.magnet,revealR:HERO.reveal,auraR:HERO.auraR,padPlotId:null,padDwell:0,armT:0},
-    fever:{gauge:0,t:0},bosses:[],enemies:[],towers:[],projectiles:[],coins:[],crates:[],
+      magnetR:HERO.magnet,revealR:HERO.reveal,auraR:HERO.auraR,padPlotId:null,padDwell:0,armT:0,
+      stage:0,honeyCd:0,honeyCdMax:HONEY.cooldown},
+    fever:{gauge:0,t:0},bosses:[],enemies:[],towers:[],projectiles:[],coins:[],crates:[],pools:[],
     plots:map.plots.map(p=>({id:p.id,chapter:p.chapter,x:p.x,z:p.z,padX:p.pad[0],padZ:p.pad[1],towerId:null,paid:0,payCarry:0,open:false})),
     perks:{owned:[],offer:null,pending:0,rerolls:PERK_RULE.rerolls},unlocked:[],openPaths:[],
     stats:{kills:0,leaks:0,collected:0,autoCollected:0,stolen:0,dmgDealt:0,combo:0,bestCombo:0,chapterTimes:[],chapterStats:chapterStats(),picks:[]},endless:{wave:0,current:0},
   };
   for (const p of s.plots) c.plotById.set(p.id,p);
-  refresh(c);
+  refresh(c); s.hero.honeyCdMax=honeyCooldown(c);
   if (save!==null) {
     readSave(c,save);
     const assignId=s.run.id===undefined && runId!==undefined;
@@ -175,5 +181,7 @@ export function createSim({seed=1,runId,mode='story',practice=false,save=null,da
     },
     drainEvents() { const batch=c.events; c.events=[]; return batch; },
     towerInfo:id=>info(c,id),buildOptions:id=>options(c,id),recommendPlotId:()=>recommend(c),todo:()=>todo(c),
+    // Combined effect of every owned defence card (they last the whole run).
+    cardEffects:()=>ownedEffects(s.perks.owned,c.cards),
   };
 }

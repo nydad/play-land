@@ -119,7 +119,17 @@ export function makeWorld(layer, tray, safe, project) {
       if(info?.boostable) tag=close?'서 있으면 도토리로 가속':'가속';
       else if(info?.level===5) tag='최고 단계';
       else if(info?.branchChoice) tag='갈래 선택';
-      else if(info) tag='강화 '+Math.max(0,info.nextCost-info.paid);
+      else if(info) {
+        // "강화 240 · 초당 피해 +56%" next to the pad, "강화 240 · +56%" from afar (§20.12).
+        const nextDps=Number.isFinite(info.next?.dps) ? info.next.dps : info.nextPreview?.dps;
+        const pct=!(info.dps>0) ? 0 : Number.isFinite(info.next?.dpsGain) ? Math.round(info.next.dpsGain*100) :
+          nextDps>0 ? Math.round((nextDps/info.dps-1)*100) : 0;
+        tag='강화 '+Math.max(0,info.nextCost-info.paid)+(pct>0?(close?' · 초당 피해 +':' · +')+pct+'%':'');
+        // Trees: what the next level adds to each wave's harvest (§20.10), only up close.
+        const more=info.family==='tree' && Number.isFinite(info.next?.yieldPerWave) && Number.isFinite(info.yieldPerWave) ?
+          Math.round(info.next.yieldPerWave-info.yieldPerWave) : 0;
+        if(close && more>0) tag+=' · 웨이브마다 +'+more;
+      }
       label(n.children[1],tag);
       flag(n,'boost-pad',!!info?.boostable);
       visible(n.children[0],suggested);

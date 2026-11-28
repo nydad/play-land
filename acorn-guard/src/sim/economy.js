@@ -5,7 +5,7 @@ import { removeEnemy, spawn, waveHp } from './enemies.js';
 import { payload, areaHit, poison, charge } from './combat.js';
 import { stat } from './perks.js';
 import { towerMemory } from './towers.js';
-import { giveStar, killFever, startFever } from './luck.js';
+import { canStar, giveStar, killFever, startFever } from './luck.js';
 
 export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25) {
   if (amount<=0) return 0;
@@ -21,10 +21,15 @@ export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25)
   }
   c.emit('coinSpawn',{ids,x,z,value}); return value;
 }
+// Tree harvests follow an independent per-chapter curve (TUNING.treeMul, default 1).
+export function treeScale(c,chapter=c.s.chapter) {
+  return c.data.TUNING.treeMul?.[Math.min(c.data.TUNING.treeMul.length,chapter)-1] ?? 1;
+}
+export function treeYield(c,b,chapter) { return Math.max(0,Math.round(b.yield*treeScale(c,chapter))); }
 export function treeIncome(c) {
   for (const t of c.s.towers) if (t.type==='tree') {
-    const b=towerMemory(c,t).base;
-    if (b.direct) addMoney(c.s, b.yield); else drop(c,t.x,t.z,b.yield,b.goldShare);
+    const b=towerMemory(c,t).base, amount=treeYield(c,b);
+    if (b.direct) addMoney(c.s, amount); else drop(c,t.x,t.z,amount,b.goldShare);
   }
 }
 export function clearBonus(c,index) {
@@ -58,12 +63,17 @@ export function deaths(c) {
     if (m.dead) continue;
     removeEnemy(c,e);
     const mod=c.waveById.get(e.wave).mod;
-    const base=Math.max(1,Math.round(a.coin*(1+COIN.growth*Math.min(e.wave-1,ENDLESS.maxRewardIndex))*DIFFICULTY[s.difficulty].coin*
-      c.data.TUNING.coinMul[ch]*stat(c,'eco','coinValue',1)*(e.elite?WAVE.eliteCoin:1)));
+    // Kill values stay fractional (§20.D D14): each species carries its remainder, so a cheap swarm
+    // is not floored at one acorn per body.
+    const exact=a.coin*(1+COIN.growth*Math.min(e.wave-1,ENDLESS.maxRewardIndex))*DIFFICULTY[s.difficulty].coin*
+      c.data.TUNING.coinMul[ch]*stat(c,'eco','coinValue',1)*(e.elite?WAVE.eliteCoin:1);
     const roll=random(c);
     const tier=roll<LUCK.megaChance?'mega':roll<LUCK.megaChance+c.goldChance?'gold':null;
-    const waveValue=mod==='rush'?Math.round(base*1.3):mod==='gold'?base*2:base;
-    const amount=waveValue*(s.fever.t?FEVER.coins:1)*(tier==='mega'?LUCK.megaCoins:tier==='gold'?LUCK.goldCoins:1);
+    const waveMul=mod==='rush'?1.3:mod==='gold'?2:1;
+    const carry=c.coinCarry??=Object.create(null);
+    const total=exact*waveMul*(s.fever.t?FEVER.coins:1)*(tier==='mega'?LUCK.megaCoins:tier==='gold'?LUCK.goldCoins:1)+(carry[e.type]??0);
+    const amount=Math.floor(total+1e-9);
+    carry[e.type]=Math.min(1-1e-9,Math.max(0,total-amount));
     const value=drop(c,e.x,e.z,amount,0,false,!!tier)+drop(c,e.x,e.z,Math.floor(e.pouch*COIN.recovery),0,true);
     s.stats.kills++; s.stats.chapterStats.kills++; s.hero.xp+=a.xp;
     const t=c.towerById.get(m.lastTower);
@@ -78,7 +88,7 @@ export function deaths(c) {
       const route=c.paths.get(e.pathId), spacing=Math.min(0.6,route.length);
       const back=Math.max(0,e.d-spacing);
       for (let j=0;j<a.ability.children;j++) {
-        ids.push(spawn(c,'butterfly',e.pathId,e.wave,false,back+j*spacing,j===0?-0.5:0.5).id);
+        ids.push(spawn(c,'butterfly',e.pathId,e.wave,false,back+j*spacing,j===0?-0.5:0.5,false,'transform').id);
       }
       c.emit('transform',{fromId:e.id,toIds:ids,enemy:'butterfly'});
     }
@@ -106,7 +116,8 @@ export function leaks(c) {
     if (e.hp<=0) continue;
     if (!fatalBoss && (s.barn.hp>0 || e.type==='bear') && e.d>=c.paths.get(e.pathId).length) {
       removeEnemy(c,e);
-      const bite=ENEMIES[e.type].bite;
+      // Crowned elites bite harder.
+      const bite=ENEMIES[e.type].bite*(e.elite?WAVE.eliteBite:1);
       if (bite || e.boss) { s.stats.leaks++; s.stats.chapterStats.leaks++; }
       if (bite) {
         const before=s.barn.hp;
@@ -214,11 +225,15 @@ function scatter(c,amount,rain) {
   drop(c,x+radius*Math.cos(angle),z+radius*Math.sin(angle),amount,0,false,false,rain?5:0.6);
 }
 const rainTicks=Math.round(CRATE.rainTime/DT), rainPeriod=Math.round(CRATE.rainInterval/DT);
-const cratePurse=wave=>CRATE.money+CRATE.waveMoney*Math.min(wave,ENDLESS.maxRewardIndex);
-export function validRain(rain,wave) {
+// Crate purses follow the chapter's coin scale (coinMul relative to chapter 1), scaled down by CRATE.scale.
+export function cratePurse(c,wave,chapter=c.s.chapter) {
+  const mul=c.data.TUNING.coinMul, scale=(mul?.[Math.min(mul.length,chapter)-1]??1)/(mul?.[0]||1);
+  return Math.max(1,Math.round((CRATE.money+CRATE.waveMoney*Math.min(wave,ENDLESS.maxRewardIndex))*CRATE.scale*scale));
+}
+export function validRain(rain,purse) {
   if (rain===null) return true;
   return Number.isInteger(rain.ticks) && rain.ticks>=1 && rain.ticks<=rainTicks &&
-    Number.isSafeInteger(rain.remaining) && rain.remaining>=0 && rain.remaining<=cratePurse(wave) &&
+    Number.isSafeInteger(rain.remaining) && rain.remaining>=0 && rain.remaining<=purse &&
     (rain.remaining===0 || rain.ticks>=rainPeriod);
 }
 function tickRain(c) {
@@ -235,7 +250,7 @@ function openCrate(c,q) {
   const s=c.s, reel=CRATE.reel;
   let nearest=null, nearestDistance=Infinity;
   for (const t of s.towers) {
-    if (t.stars>=LUCK.maxStars) continue;
+    if (!canStar(c,t,towerMemory(c,t).base)) continue;
     const distance=dist2(s.hero,t);
     if (distance<nearestDistance || (distance===nearestDistance && t.id<nearest.id)) {
       nearest=t; nearestDistance=distance;
@@ -243,7 +258,7 @@ function openCrate(c,q) {
   }
   const eligible=nearest?reel:reel.filter(kind=>kind!=='star');
   const result=eligible[Math.floor(random(c)*eligible.length)];
-  const purse=cratePurse(s.wave.latest);
+  const purse=cratePurse(c,s.wave.latest);
   let amount;
   c.emit('crateRoll',{result,reel:[...reel]});
   switch (result) {

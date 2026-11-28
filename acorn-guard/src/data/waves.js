@@ -1,42 +1,46 @@
 // Each line specifies when its first and last animal leave the burrow, in seconds.
 // Ants march shoulder to shoulder, so their last spawn follows from their count.
+// v1.2: every story animal leaves its burrow (no startD). `minInterval` (s) floors the tuned
+// spacing within a file of runners. Overlapping files overtake ants at the bends.
+// A lesson may set `champions: n` (crowned elites picked after count expansion, §20.D D6).
+// Lessons introduce one threat at a time: bites (wave 1), barn rush (wave 3), champions (wave 5).
 function line(enemy, path, count, first, last, elite = false) {
   return { enemy, count, interval: count > 1 ? (last - first) / (count - 1) : 1, path, delay: first, elite };
 }
 const ants = (path, count, delay) => ({ enemy: 'ant', count, interval: 0.15, path, delay, elite: false });
 // After the ant lesson, columns march in from the burrow like every other animal.
-// (Spawning them mid-lane at the north bend read as an endless stream out of bare ground.)
 const bendAnts = (count, delay) => ({ ...ants('N', count, delay), interval: 0.8 });
+const runners = (path, count, delay, gap = 0.84) =>
+  ({ enemy: 'weasel', count, interval: gap, path, delay, elite: false, minInterval: gap });
 const boss = (enemy, path, delay) => line(enemy, path, 1, delay, delay);
 const wave = (...groups) => ({ groups });
 const lesson = (tip, ...groups) => ({ groups, tip });
 
 export const WAVES = [
   [
-    lesson('들쥐가 북쪽 길을 돌아와요. 발판에서 첫 새총을 골라요.', line('mouse', 'N', 6, 0, 28),
-      { ...line('mouse', 'N', 3, 0.5, 2.5), startD: 48.5 }),
+    lesson('들쥐가 굴에서 나와요. 곳간에 닿으면 도토리를 물어 가요. 길을 많이 덮는 발판에 새총을 세워요.', line('mouse', 'N', 6, 0, 28)),
     lesson('개미가 줄을 이어요. 밤송이 한 발로 여럿을 맞혀요.', ants('N', 2, 0), line('mouse', 'N', 5, 6, 27), ants('N', 4, 23)),
-    lesson('족제비는 빨라요. 다음 굽이에서 새총과 함께 기다려요.', line('weasel', 'N', 3, 0, 6), line('weasel', 'N', 6, 15, 33), bendAnts(5, 26)),
-    wave(line('weasel', 'N', 6, 0, 14), line('weasel', 'N', 4, 13, 32), bendAnts(5, 31)),
-    wave(bendAnts(6, 0), bendAnts(6, 8), bendAnts(6, 16), bendAnts(7, 24), bendAnts(7, 33)),
-    wave(line('weasel', 'N', 6, 0, 19), bendAnts(5, 9), bendAnts(5, 25), line('weasel', 'N', 5, 21, 34)),
-    wave({ ...line('weasel', 'N', 5, 0, 18), startD: 10 }, { ...line('weasel', 'N', 4, 8, 26), startD: 10 }, bendAnts(7, 8), bendAnts(5, 21), bendAnts(5, 34)),
-    lesson('멧돼지가 포효하면 초소 곁으로 달려가서 깨워요.', boss('boar', 'N', 25), line('mouse', 'N', 4, 3, 24), bendAnts(5, 13), bendAnts(5, 29), { ...line('weasel', 'N', 7, 23, 38), startD: 10 }, { ...line('weasel', 'N', 2, 7, 13), startD: 10 }, bendAnts(5, 4)),
+    lesson('족제비가 곳간 앞에서 더 빨라져요. 굽이의 새총으로 일찍 막아요.', runners('N', 2, 0), line('mouse', 'N', 3, 8, 26), bendAnts(5, 16), runners('N', 2, 18)),
+    wave(runners('N', 3, 0), bendAnts(4, 10), runners('N', 2, 11), runners('N', 2, 22), line('mouse', 'N', 2, 4, 24)),
+    { ...lesson('족제비 무리에 왕관이 보여요. 대장 족제비는 네 배 튼튼해요.', bendAnts(5, 0), runners('N', 3, 2), runners('N', 3, 12), bendAnts(4, 23), runners('N', 3, 24)), champions: 1 },
+    wave(runners('N', 3, 0), runners('N', 3, 11), bendAnts(5, 18), runners('N', 3, 21), line('mouse', 'N', 2, 10, 32)),
+    wave(runners('N', 3, 0), bendAnts(4, 8), runners('N', 3, 9), runners('N', 3, 20), bendAnts(3, 30), runners('N', 2, 31), line('mouse', 'N', 1, 15, 15)),
+    lesson('멧돼지가 포효하면 초소 곁으로 가서 깨워요. 뒤따르는 족제비도 살펴요.', boss('boar', 'N', 25), line('mouse', 'N', 2, 3, 24), bendAnts(4, 6), runners('N', 4, 0), runners('N', 3, 10), bendAnts(4, 21), runners('N', 3, 23), runners('N', 3, 30)),
   ],
   [
     lesson('동쪽 흙더미가 움직여요. 반딧불 등으로 두더지를 찾아요.', line('mole', 'E', 1, 0, 0), line('mouse', 'N', 11, 9, 39)),
-    lesson('달팽이의 껍데기는 단단해요. 밤송이 대포를 써 봐요.', line('snail', 'N', 2, 0, 6), line('weasel', 'N', 8, 10, 36), line('weasel', 'E', 2, 18, 30)),
-    wave(line('snail', 'N', 2, 0, 18), line('mole', 'E', 3, 9, 31), ants('N', 4, 28), ants('N', 5, 38)),
+    lesson('동쪽에 단단한 달팽이가 와요. 반딧불 등 곁에 밤송이 대포를 세워요.', line('snail', 'E', 1, 0, 0), line('snail', 'N', 1, 10, 10), line('weasel', 'N', 8, 10, 36), line('weasel', 'E', 2, 18, 30)),
+    wave(line('snail', 'N', 2, 0, 18), line('mole', 'E', 1, 10, 10), line('mole', 'N', 2, 26, 39), ants('N', 4, 28), ants('N', 4, 38)),
     lesson('너구리가 도토리를 주워 가요. 길을 따라 먼저 주워요.', line('raccoon', 'N', 3, 0, 8), line('raccoon', 'E', 3, 16, 40), line('weasel', 'N', 4, 20, 31), line('weasel', 'E', 2, 22, 33)),
-    wave(line('snail', 'E', 3, 0, 30), line('weasel', 'N', 8, 8, 38), ants('E', 5, 29), ants('E', 5, 40)),
-    wave(line('mole', 'E', 3, 0, 32), line('mouse', 'E', 4, 9, 26), line('raccoon', 'N', 4, 12, 40), ants('N', 4, 29), ants('N', 5, 42)),
-    wave(line('snail', 'N', 3, 0, 36), line('weasel', 'E', 3, 27, 31.8), ants('E', 6, 5), ants('E', 6, 37), line('mole', 'E', 2, 20, 44), { ...line('mole', 'E', 1, 34, 34), startD: 49 }, { ...line('weasel', 'E', 2, 31, 31.6), startD: 46 }),
+    wave(line('snail', 'E', 3, 0, 30), line('weasel', 'N', 8, 8, 38), ants('E', 2, 16), ants('N', 4, 29), ants('E', 2, 40)),
+    wave(line('mole', 'E', 3, 0, 32), line('mouse', 'E', 4, 9, 26), line('raccoon', 'N', 4, 12, 40), ants('N', 3, 29), ants('N', 3, 42)),
+    wave(line('snail', 'N', 3, 0, 36), line('weasel', 'E', 3, 27, 31.8), ants('E', 4, 5), ants('E', 4, 37), line('mole', 'E', 2, 20, 44), line('mole', 'E', 1, 34, 34), line('weasel', 'E', 2, 31, 31.6)),
     wave(line('raccoon', 'E', 5, 0, 33), line('snail', 'N', 3, 8, 41), line('weasel', 'E', 6, 30, 46)),
-    wave(line('mole', 'N', 1, 0, 0), { ...line('mole', 'N', 1, 23, 23), startD: 47 }, line('mouse', 'N', 7, 6, 36), line('snail', 'E', 3, 10, 46), line('weasel', 'E', 3, 29, 34), ants('N', 6, 35), ants('N', 6, 47), { ...line('weasel', 'E', 2, 39, 39.65), startD: 46 }),
+    wave(line('mole', 'N', 1, 0, 0), line('mole', 'N', 1, 23, 23), line('mouse', 'N', 7, 6, 36), line('snail', 'E', 3, 10, 46), line('weasel', 'E', 3, 29, 34), ants('N', 4, 35), ants('N', 5, 47), line('weasel', 'E', 2, 39, 39.65)),
     lesson('두더지 왕이 초소 밑으로 숨어요. 흔들리는 초소 곁에 잠깐 서요.', boss('moleking', 'E', 40), line('snail', 'E', 3, 5, 44), line('snail', 'N', 2, 12, 30), line('mole', 'E', 3, 13, 38), line('mouse', 'N', 7, 20, 48), line('raccoon', 'N', 3, 38, 52)),
   ],
   [
-    lesson('서쪽 하늘에 까마귀가 보여요. 하늘길 아래에 새총이나 벌집을 세워요.', { ...line('crow', 'A1', 3, 0, 8), startD: 18 }, line('snail', 'W', 4, 16, 41.5), line('raccoon', 'N', 3, 22, 36), { ...line('mole', 'E', 4, 18, 25.5), startD: 29 }),
+    lesson('서쪽 하늘에 까마귀가 보여요. 하늘길 아래에 새총이나 벌집을 세워요.', line('crow', 'A1', 3, 0, 8), line('snail', 'W', 4, 16, 41.5), line('raccoon', 'N', 3, 22, 36), line('mole', 'E', 4, 18, 25.5)),
     lesson('애벌레가 가던 길에 나비 둘이 남아요. 그 길에서도 하늘을 지켜요.', line('caterpillar', 'W', 3, 0, 8), line('mole', 'E', 10, 16, 43), line('crow', 'A1', 7, 24, 39)),
     wave(line('caterpillar', 'W', 8, 0, 33), line('crow', 'A1', 8, 9, 39), line('snail', 'N', 3, 22, 44)),
     wave(line('snail', 'W', 7, 0, 33), line('crow', 'A1', 9, 11, 40), line('weasel', 'E', 10, 28, 45)),
@@ -50,27 +54,27 @@ export const WAVES = [
   [
     lesson('남쪽에서 장수풍뎅이가 와요. 번개 버섯은 두꺼운 갑옷도 뚫어요.', line('beetle', 'S', 3, 0, 10), line('snail', 'E', 10, 17, 44), line('crow', 'A1', 15, 24, 41)),
     lesson('고슴도치가 공처럼 굴러요. 벌의 독과 버섯 번개로 막아요.', line('hedgehog', 'S', 4, 0, 9), line('beetle', 'W', 7, 17, 45), line('crow', 'A1', 14, 28, 42)),
-    wave(line('beetle', 'S', 7, 0, 36), line('hedgehog', 'N', 7, 9, 41.4), line('weasel', 'W', 15, 24, 46), { ...line('hedgehog', 'W', 3, 27, 28.7), startD: 35.5 }),
+    wave(line('beetle', 'S', 7, 0, 36), line('hedgehog', 'N', 7, 9, 41.4), line('weasel', 'W', 15, 24, 46), line('hedgehog', 'W', 3, 27, 28.7)),
     lesson('무당벌레는 곁에 있는 친구를 치료해요. 대장이 먼저 찾아가요.', line('ladybug', 'S', 4, 0, 8), line('beetle', 'E', 8, 17, 44), line('snail', 'W', 10, 22, 47)),
     wave(line('beetle', 'S', 9, 0, 38), line('ladybug', 'S', 8, 7, 36), line('caterpillar', 'N', 14, 19, 48)),
-    wave(line('hedgehog', 'W', 16, 0, 36), line('beetle', 'E', 9, 9, 44), line('crow', 'A1', 7, 26, 48.8), { ...line('crow', 'A1', 3, 31, 32.1), startD: 22.5 }),
+    wave(line('hedgehog', 'W', 16, 0, 36), line('beetle', 'E', 9, 9, 44), line('crow', 'A1', 7, 26, 48.8), line('crow', 'A1', 3, 31, 32.1)),
     wave(line('snail', 'S', 15, 0, 36), line('beetle', 'N', 9, 7, 44), line('ladybug', 'N', 12, 20, 50)),
-    wave(line('beetle', 'W', 11, 0, 39), line('mole', 'E', 16, 9, 44), line('hedgehog', 'S', 12, 21, 50.7), { ...line('hedgehog', 'W', 3, 38, 39.7), startD: 35.5 }),
+    wave(line('beetle', 'W', 11, 0, 39), line('mole', 'E', 16, 9, 44), line('hedgehog', 'S', 12, 21, 50.7), line('hedgehog', 'W', 3, 38, 39.7)),
     wave(line('beetle', 'S', 12, 0, 40), line('ladybug', 'S', 12, 7, 41), line('snail', 'E', 12, 17, 48), line('crow', 'A1', 16, 28, 52)),
     lesson('대왕 풍뎅이는 껍데기가 깨지면 날아요. 남쪽 길에도 하늘 초소를 세워요.', boss('kingbeetle', 'S', 40), line('beetle', 'S', 15, 4, 42), line('hedgehog', 'W', 15, 12, 45.6), line('caterpillar', 'E', 16, 21, 49), line('crow', 'A1', 12, 31, 54), line('snail', 'S', 6, 12, 38.5)),
   ],
   [
-    lesson('왕관 쓴 장수풍뎅이가 와요. 햇살 거울로 오래 비춰요.', line('beetle', 'N', 1, 0, 0, true), line('beetle', 'S', 16, 12, 47), line('snail', 'E', 10, 18, 44), line('crow', 'A2', 12, 25, 47), { ...line('crow', 'A2', 6, 26, 31, true), startD: 25.5 }),
+    lesson('왕관 쓴 장수풍뎅이가 와요. 햇살 거울로 오래 비춰요.', line('beetle', 'N', 1, 0, 0, true), line('beetle', 'S', 16, 12, 47), line('snail', 'E', 10, 18, 44), line('crow', 'A2', 12, 25, 47), line('crow', 'A2', 6, 26, 31, true)),
     wave(line('beetle', 'W', 15, 0, 41), line('hedgehog', 'S', 18, 7, 43), line('mouse', 'N', 8, 13, 35), line('crow', 'A1', 16, 16, 48), line('crow', 'A2', 13, 27, 50)),
     wave(line('beetle', 'E', 17, 0, 43), line('mole', 'N', 20, 8, 46), line('raccoon', 'W', 16, 17, 50), line('crow', 'A2', 18, 27, 53), line('snail', 'E', 2, 10, 28, true)),
-    wave(line('beetle', 'S', 17, 0, 43.2), line('ladybug', 'S', 18, 6, 40), line('caterpillar', 'E', 24, 15, 49), line('crow', 'A1', 16, 26, 55), line('crow', 'A2', 1, 32, 32, true), { ...line('beetle', 'E', 3, 21, 24, true), startD: 47 }),
+    wave(line('beetle', 'S', 17, 0, 43.2), line('ladybug', 'S', 18, 6, 40), line('caterpillar', 'E', 24, 15, 49), line('crow', 'A1', 16, 26, 55), line('crow', 'A2', 1, 32, 32, true), line('beetle', 'E', 3, 21, 24, true)),
     wave(line('beetle', 'W', 20, 0, 44), line('snail', 'N', 20, 9, 50), line('hedgehog', 'E', 16, 19, 54), ants('S', 18, 31), line('weasel', 'S', 12, 34, 50), line('crow', 'A2', 6, 37, 57)),
-    wave(line('beetle', 'N', 18, 0, 45.9), line('snail', 'E', 22, 7, 50), line('mole', 'W', 20, 16, 53), line('crow', 'A1', 18, 26, 58), line('crow', 'A2', 12, 34, 55, true), { ...line('beetle', 'W', 4, 32, 35, true), startD: 35 }),
+    wave(line('beetle', 'N', 18, 0, 45.9), line('snail', 'E', 22, 7, 50), line('mole', 'W', 20, 16, 53), line('crow', 'A1', 18, 26, 58), line('crow', 'A2', 12, 34, 55, true), line('beetle', 'W', 4, 32, 35, true)),
     wave(line('beetle', 'S', 24, 0, 46), line('ladybug', 'S', 20, 5, 45), line('hedgehog', 'W', 28, 13, 54), line('caterpillar', 'N', 20, 22, 57), line('crow', 'A2', 11, 33, 60)),
-    wave(line('beetle', 'E', 21, 0, 47), { ...line('beetle', 'E', 4, 28, 35), startD: 45 }, line('snail', 'W', 30, 8, 53), line('raccoon', 'N', 24, 16, 55), line('crow', 'A1', 22, 26, 60), line('crow', 'A2', 15, 37, 58, true)),
-    wave(line('beetle', 'N', 25, 0, 48), line('hedgehog', 'S', 30, 7, 55), line('mole', 'E', 28, 14, 56), line('caterpillar', 'W', 24, 23, 60), line('crow', 'A2', 20, 36, 62), { ...line('beetle', 'S', 4, 31, 36.4, true), startD: 68 }),
+    wave(line('beetle', 'E', 21, 0, 47), line('beetle', 'E', 4, 28, 35), line('snail', 'W', 30, 8, 53), line('raccoon', 'N', 24, 16, 55), line('crow', 'A1', 22, 26, 60), line('crow', 'A2', 15, 37, 58, true)),
+    wave(line('beetle', 'N', 25, 0, 48), line('hedgehog', 'S', 30, 7, 55), line('mole', 'E', 28, 14, 56), line('caterpillar', 'W', 24, 23, 60), line('crow', 'A2', 20, 36, 62), line('beetle', 'S', 4, 31, 36.4, true)),
     wave(line('beetle', 'W', 16, 0, 50), line('beetle', 'E', 7, 6, 39), line('hedgehog', 'S', 24, 19, 50), line('ladybug', 'E', 24, 14, 49.65), line('snail', 'S', 32, 13, 55), line('raccoon', 'E', 19, 21, 58), line('crow', 'A1', 26, 30, 61), line('crow', 'A2', 6, 40, 64, true), line('crow', 'A2', 6, 13, 30)),
-    wave(line('beetle', 'S', 32, 0, 52), line('hedgehog', 'N', 36, 6, 55), line('snail', 'E', 28, 12, 58), line('mole', 'W', 22, 19, 61), line('crow', 'A1', 19, 28, 63), line('crow', 'A2', 6, 39, 65, true), { ...line('beetle', 'W', 3, 33, 36, true), startD: 30 }),
+    wave(line('beetle', 'S', 32, 0, 52), line('hedgehog', 'N', 36, 6, 55), line('snail', 'E', 28, 12, 58), line('mole', 'W', 22, 19, 61), line('crow', 'A1', 19, 28, 63), line('crow', 'A2', 6, 39, 65, true), line('beetle', 'W', 3, 33, 36, true)),
     lesson('곰이 북문으로 와요. 다른 다섯 길의 친구들도 살펴요!', boss('bear', 'N', 30), line('beetle', 'S', 38, 2, 51), line('beetle', 'N', 9, 30, 55), line('snail', 'W', 22, 6, 55), line('hedgehog', 'E', 40, 10, 56), line('ladybug', 'S', 26, 12, 50), line('caterpillar', 'N', 24, 17, 61), line('crow', 'A1', 30, 24, 64), ants('E', 18, 32), line('crow', 'A2', 4, 18, 34), line('crow', 'A2', 14, 32, 63, true)),
   ],
 ];

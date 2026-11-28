@@ -6,6 +6,8 @@ import {PERKS} from '../data/perks.js';
 import {art,button,el,number} from './dom.js';
 import {clock,records,receivedRecord,runRecord,shareRecord} from './share.js';
 import {ENDLESS} from '../data/constants.js';
+import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,threatList,threatExamples} from './counters.js';
+import {ownedCards} from './perk-effects.js';
 
 export const eliteIntro=()=>ENEMY_INTRO.elite || '왕관 쓴 정예 · 네 배 튼튼해요 · 도토리도 세 배예요';
 export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-ENDLESS.offset);
@@ -15,6 +17,24 @@ const traits={fast:'빠름',swarm:'무리',flying:'하늘',hidden:'숨기',armor
 const rarityName={common:'보통',rare:'귀함',epic:'전설'};
 const settingNames={sound:'소리',music:'음악',shake:'흔들림',flash:'번쩍임',vibrate:'진동'};
 const perkImages={allDmg:'sling',allRange:'sniper',heroDmg:'hero',magnet:'acorn',speed:'hero',auraRange:'hero',waveBonus:'tree',discount:'market',wetShock:'shroom',shatter:'freeze',plague:'hornet',shrapnel:'burst',mark:'owl',cheer:'hero',ultCharge:'ult',acornValue:'acorn',goldChance:'goldtree',crit:'sniper',chainPop:'burst',bossHunter:'bear',doubleShot:'rapid',blessing:'leaf',goldenAcorn:'goldtree'};
+// Honey cards (§20.18) arrive with the sim's ids; recognise them by id or stat.
+function perkArt(id) {
+  const card=perkById.get(id);
+  const family=card?.tags?.find(t=>TOWERS[t]);
+  if(family) return family;
+  if(perkImages[id]) return perkImages[id];
+  const key=id+' '+(card?.effect?.stat || '');
+  if(/honey/i.test(key)) return /cd|cool|fast|quick|speed/i.test(key)?'honeyFast':'honeyWide';
+  return card?.effect?.kind==='heroStat' ? 'hero' : 'acorn';
+}
+// offer: the sim's offer card ({ id, owned, max }); its counts win over the local data.
+function stackLine(offer,owned) {
+  const id=offer.id,card=perkById.get(id);
+  if(!card || card.fallback || card.effect?.kind==='instant') return '바로 받아요';
+  const max=Number.isFinite(offer.max) ? offer.max : card.max ?? 1;
+  const have=Number.isFinite(offer.owned) ? offer.owned : owned.find(o=>o.id===id)?.stacks ?? 0;
+  return '가진 것 '+have+'/'+max+'→'+Math.min(max,have+1)+'/'+max;
+}
 const focusQuery='button:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex="0"]';
 const festivalSeconds=12;
 const goButton=(name,fn)=>button(name,fn,'ag-primary');
@@ -163,16 +183,67 @@ export function makeScreens(overlay, game, api) {
   function pause() {
     open('pause','잠깐 쉬어요');
     panel.prepend(art('leaf'));
-    panel.append(goButton('계속하기',()=>menu({action:'resume'})),
-      button('하는 법 · 도감',()=>guide('how')),button('설정',preferences),
+    const count=(state()?.perks?.owned || []).length;
+    const cards=button('내 카드',myCards);
+    cards.append(el('small','',count?count+'장 · 이 판 내내 적용돼요':'아직 고른 카드가 없어요'));
+    panel.append(goButton('계속하기',()=>menu({action:'resume'})),cards,
+      button('하는 법 · 상성표 · 도감',()=>guide('how')),button('설정',preferences),
       button('처음부터',confirmRestart),button('제목 화면',()=>menu({action:'title'}),'ag-secondary'));
     focus();
+  }
+  // "내 카드": every owned defence card with its stacks and combined effect (§20.14).
+  function myCards() {
+    open('cards','내 카드');
+    panel.append(el('p','ag-perk-note','고른 카드는 이 판이 끝날 때까지 계속 적용돼요. 장이 바뀌어도 그대로예요.'));
+    const owned=ownedCards(state());
+    const list=el('div','ag-book-list');
+    if(!owned.length) list.append(el('p','','레벨이 오를 때마다 카드를 한 장씩 골라요.'));
+    for(const c of owned) {
+      const row=entry(perkArt(c.id),c.name+(c.stacks>1?' ×'+c.stacks:''),c.effect || perkById.get(c.id)?.desc || '');
+      row.classList.add('ag-card-entry',c.rarity);
+      row.append(el('small','ag-traits',rarityName[c.rarity]+' · '+c.stacks+'/'+c.max+(c.stacks>=c.max?' · 다 모았어요':'')));
+      list.append(row);
+    }
+    panel.append(list);back(pause);focus();
+  }
+  // 상성표: towers × threats (§20.1). ◎ strong, × weak, blank = ordinary.
+  function counterChart(list) {
+    const s=state(),unlocked=s?.unlocked || [];
+    const table=el('table','ag-counter-table');
+    const caption=el('caption','','초소마다 잘 잡는 적과 못 잡는 적이 달라요');
+    table.append(caption);
+    const head=table.createTHead().insertRow();
+    head.append(el('th','','초소'));
+    for(const threat of THREATS) {
+      const th=el('th');th.scope='col';th.title=THREAT_LONG[threat];
+      th.append(art(THREAT_ICONS[threat]),el('span','',THREAT_NAMES[threat]));head.append(th);
+    }
+    const body=table.createTBody();
+    for(const family of TOWER_ORDER) {
+      const t=TOWERS[family],r=roles(family),line=body.insertRow();
+      const name=el('th');name.scope='row';
+      name.append(art(family),el('span','',t.name));
+      if(r.support) name.append(el('small','',r.support));
+      if(s && !unlocked.includes(family)) {line.classList.add('locked');name.append(el('small','',t.unlockChapter+'장에 열려요'));}
+      line.append(name);
+      for(const threat of THREATS) {
+        const good=r.strong.includes(threat),bad=r.weak.includes(threat);
+        const cell=el('td',good?'good':bad?'weak':'',good?'◎':bad?'×':'');
+        cell.setAttribute('aria-label',THREAT_LONG[threat]+' '+(good?'잘 잡아요':bad?'잘 못 잡아요':'보통이에요'));
+        line.append(cell);
+      }
+    }
+    list.append(table,el('small','ag-legend','◎ 잘 잡아요 · × 잘 못 잡아요 · 빈칸은 보통이에요'));
+    for(const threat of THREATS) {
+      const best=TOWER_ORDER.filter(f=>roles(f).strong.includes(threat)).map(f=>TOWERS[f].name).join(', ');
+      list.append(entry(THREAT_ICONS[threat],THREAT_LONG[threat],threatExamples(threat).join(' · ')+(best?' — '+best:'')));
+    }
   }
   function guide(which) {
     tab=which;open('guide','수비대 안내서');
     const tabs=el('nav','ag-tabs');
     tabs.setAttribute('aria-label','안내서 목록');
-    for(const [k,name] of [['how','하는 법'],['tower','초소 도감'],['enemy','친구 도감']]) {
+    for(const [k,name] of [['how','하는 법'],['counter','상성표'],['tower','초소 도감'],['enemy','친구 도감']]) {
       const b=button(name,()=>guide(k),k===tab?'selected':'');
       b.setAttribute('aria-pressed',String(k===tab));
       if(k===tab) b.dataset.initial='';
@@ -182,12 +253,31 @@ export function makeScreens(overlay, game, api) {
     const list=el('div','ag-book-list');
     if(which==='how') {
       for(const h of HOWTO) list.append(entry(h.icon,h.title,h.body));
-      list.append(entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~8로 짓고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 부르고 Space로 폭격해요. Tab은 지도, Esc·P는 멈춤이에요.'));
-    } else if(which==='tower') {
+      list.append(entry('honey','끈끈이 꿀단지','폭격 옆 꿀단지 버튼이나 F를 눌러요. 대장 앞 무리에 꿀을 쏟아 잠깐 느리게 해요. 하늘 적도 날개가 끈적여요.'),
+        entry('target','겨냥 바꾸기','초소 판의 겨냥 버튼이나 T로 곳간 앞 적 · 체력 큰 적 · 초소 곁 적 · 곳간에서 먼 적 중에서 골라요.'),
+        entry('evolve','수비 카드','고른 카드는 이 판이 끝날 때까지 계속 적용돼요. 멈춤 화면의 내 카드에서 합친 효과를 봐요.'),
+        entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~8로 짓고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 부르고 Space로 폭격, F로 꿀단지를 써요. Tab은 지도, Esc·P는 멈춤이에요.'));
+    } else if(which==='counter') counterChart(list);
+    else if(which==='tower') {
       for(const family of TOWER_ORDER) {
-        const t=TOWERS[family],row=entry(family,t.name,t.role);
+        const t=TOWERS[family],row=entry(family,t.name,t.role),r=roles(family);
+        if(r.strong.length || r.weak.length) {
+          const chips=el('div','ag-roles');
+          if(r.strong.length) chips.append(el('span','good','잘 잡는 '+threatList(r.strong)));
+          if(r.weak.length) chips.append(el('span','weak','못 잡는 '+threatList(r.weak)));
+          row.append(chips);
+        }
         for(const b of Object.values(t.branches)) {
-          const branch=el('div','ag-book-branch');branch.append(art(b.id),el('span','',b.name+' · '+b.desc));row.append(branch);
+          const branch=el('div','ag-book-branch');branch.append(art(b.id),el('span','',b.name+' · '+b.desc));
+          // A branch that changes the family's matchups (D1) says so in its own words.
+          const own=family!=='tree' && (b.strong || b.weak) ? roles(family,null,b.id) : null;
+          if(own && (own.strong.join()!==r.strong.join() || own.weak.join()!==r.weak.join())) {
+            const chips=el('span','ag-roles');
+            if(own.strong.length) chips.append(el('span','good','잘 잡는 '+threatList(own.strong)));
+            if(own.weak.length) chips.append(el('span','weak','못 잡는 '+threatList(own.weak)));
+            branch.append(chips);
+          }
+          row.append(branch);
         }
         list.append(row);
       }
@@ -245,12 +335,15 @@ export function makeScreens(overlay, game, api) {
   function perks(s) {
     const offer=s.perks.offer;
     open('perk','수비 카드 한 장을 골라요');offerId=offer.id;
+    // Most common/rare cards stack to 3 and epics to 1, but honey cards stop at 2 (D11): each card says its own limit.
+    panel.append(el('p','ag-perk-note','이 판 끝까지 계속 적용돼요 · 겹치면 효과가 더해져요'));
     const cards=el('div','ag-perk-deck');
+    const owned=s.perks.owned || [];
     offer.cards.forEach((p,i)=>{
-      const family=perkById.get(p.id)?.tags.find(t=>TOWERS[t]);
       const card=button('',()=>command({type:'pickPerk',offerId:offer.id,index:i}),'ag-perk-card '+p.rarity);
       card.style.setProperty('--deal',i*110+'ms');
-      card.append(el('small','ag-rarity',rarityName[p.rarity]),art(family || perkImages[p.id] || 'acorn'),el('b','',p.name),el('span','',p.desc));
+      card.append(el('small','ag-rarity',rarityName[p.rarity]),art(perkArt(p.id)),el('b','',p.name),el('span','',p.desc),
+        el('small','ag-stacks',stackLine(p,owned)));
       cards.append(card);
     });
     const reroll=button('다시 뽑기 ('+s.perks.rerolls+')',()=>command({type:'reroll',offerId:offer.id}),'ag-secondary ag-reroll');

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { createSim } from '../index.js';
 import { forest, group, terminalForest } from './forest.js';
+import { TOWERS } from '../../data/towers.js';
 const dt=1/60, seed=2601;
 function drive(batch) {
   const sim=createSim({data:forest,seed});
@@ -51,6 +52,7 @@ assert.equal(a.events===singles.events,true,'fixed-step batch events');
 
 // Find the first cone's actual impact tick, then schedule enough mouse leaks on it to empty the barn.
 const probe=createSim({data:terminalForest(2),seed});
+assert(probe.cmd({type:'skipIntro'}).ok); // Opening spawns wait until control starts (§20.D D21).
 let impactTick=0;
 for (let i=1;i<=120;i++) {
   probe.step(dt);
@@ -110,7 +112,7 @@ function harvest() {
   return out.filter(e=>e.type==='coinSpawn');
 }
 const firstHarvest=harvest(), farmSave=farm.save();
-assert.equal(firstHarvest.length,1); assert.equal(firstHarvest[0].value,60);
+assert.equal(firstHarvest.length,1); assert.equal(firstHarvest[0].value,TOWERS.tree.levels[2].yield); // Lv3 by wave 2.
 assert.equal(farm.state.enemies.length,2);
 assert.equal(farmSave.checkpoints.wave.wave.next,2);
 assert.equal(farmSave.checkpoints.chapter.wave.next,1);
@@ -130,7 +132,38 @@ for (const mutate of [
   const bad=structuredClone(farmSave); mutate(bad);
   assert.throws(()=>createSim({save:bad,data:overlap}),{message:'badSave'});
 }
+// D24 stress: ten times the usual crowd, packed around clusters of healers, with honey and
+// stacked control. Healing scans are bounded; the p95 tick must stay under 8 ms on this desktop.
+const crowd=structuredClone(forest);
+crowd.WAVES=[[{groups:[group('snail',900,0.004),group('ladybug',500,0.007),group('beetle',500,0.008,0,'W'),group('ladybug',300,0.01,0,'W')]},
+  {groups:[group('bear',1,1,999)]}]];
+crowd.TUNING.chapterHpMul=[60];
+const dense=createSim({data:crowd,seed,practice:true});
+assert(dense.cmd({type:'skipIntro'}).ok);
+for (let i=0;i<20;i++) dense.step(0.25);
+for (const e of dense.state.enemies) e.hp=e.maxHp*0.5;
+const times=[];
+for (let i=0;i<240;i++) {
+  if (i%60===0 && dense.state.hero.honeyCd===0) dense.cmd({type:'honey'});
+  const t0=process.hrtime.bigint(); dense.step(1/60); times.push(Number(process.hrtime.bigint()-t0)/1e6);
+  dense.drainEvents();
+}
+times.sort((a,b)=>a-b);
+const p95=times[Math.floor(times.length*0.95)];
+// The same crowd at full health: healers find nobody to tend and must not scan the clump to learn it.
+for (const e of dense.state.enemies) e.hp=e.maxHp;
+const healthy=[];
+for (let i=0;i<120;i++) {
+  const t0=process.hrtime.bigint(); dense.step(1/60); healthy.push(Number(process.hrtime.bigint()-t0)/1e6);
+  dense.drainEvents();
+}
+healthy.sort((a,b)=>a-b);
+const healthyP95=healthy[Math.floor(healthy.length*0.95)];
+assert(healthyP95<8,'healthy healer clump p95 tick '+healthyP95.toFixed(2)+' ms');
+assert(dense.state.enemies.length>=2000,'dense field '+dense.state.enemies.length);
+assert(p95<8,'p95 tick '+p95.toFixed(2)+' ms');
 console.log(JSON.stringify({simSeconds:180,wallSeconds:+seconds.toFixed(3),simSecondsPerRealSecond:Math.round(180/seconds),
   peakEnemies:a.peak,meanEnemies:a.meanEnemies,kills:a.kills,heroLevel:a.level,terminalTick:impactTick,
-  deterministic:true,batchInvariant:true,checkpointReplay:true,terminalPrecedence:true}));
+  deterministic:true,batchInvariant:true,checkpointReplay:true,terminalPrecedence:true,
+  denseEnemies:dense.state.enemies.length,denseP95Ms:+p95.toFixed(2),healthyClumpP95Ms:+healthyP95.toFixed(2)}));
 

@@ -15,13 +15,15 @@ const LIMITS = {
   lightning: [2, 0.12], splash: [1, 0.13], roar: [1, 0.75], slam: [1, 0.38],
   falling: [1, 0.15], alarm: [1, 5.8], shell: [1, 0.20], land: [1, 0.14],
   goldDrop: [1, 1.5],
+  // A leaking column is one clear alarm per beat, not a machine gun; rush sniffs are sparse.
+  leak: [1, 0.22], rush: [1, 0.7], honey: [1, 0.3], honeyReady: [1, 1], evolve: [1, 1],
 };
 const DEFAULT_LIMIT = [2, 0.12];
 const MELODIC = new Set([
   'gold', 'coin', 'pay', 'upgrade', 'sell', 'level', 'pick', 'ready', 'toad',
   'horn', 'waveClear', 'call', 'alarm', 'bossDefeat', 'chapterClear', 'victory', 'lost', 'chapter', 'combo',
   'goldDrop', 'jackpot', 'luckyStar', 'feverStart', 'feverChime', 'reward-shower', 'reward-ult', 'reward-fever',
-  'reward-star', 'reward-xp', 'reward-rain',
+  'reward-star', 'reward-xp', 'reward-rain', 'evolve', 'leak', 'honeyReady',
 ]);
 const UI = new Set(['click', 'open', 'close', 'error', 'reward-shower', 'reward-ult',
   'reward-fever', 'reward-star', 'reward-xp', 'reward-rain']);
@@ -258,7 +260,11 @@ export function createAudio() {
         case 'luckyUpgrade': play('luckyStar', null, 6); break;
         case 'multiKill': play('multiKill', e, 4); break;
         case 'transform': play('transform', e, 3); break;
-        case 'leak': play('leak', null, 5); break;
+        case 'leak': play('leak', null, 6); break;
+        case 'rush': play('rush', state.enemies?.find(enemy => enemy.id === e.id), 3); break;
+        case 'honey': play('honey', e, 5); break;
+        case 'honeyReady': play('honeyReady', null, 2); break;
+        case 'heroEvolve': play('evolve', null, 6); break;
         case 'coinSpawn': play('seeds', e, 0); break;
         case 'coinPick': play(e.golden ? 'gold' : 'coin', e, e.golden ? 4 : 3, e.streak); break;
         case 'coinAuto': play('auto', null, 1); break;

@@ -1,0 +1,45 @@
+// Threat classification shared by previews, build cards, hints, bots and probes (§20.1 with §20.D D1/D10).
+// Archetypes are stable per species: swarm (ants), fast = the "runner" archetype (weasel, rolling
+// hedgehog), armored (snail, beetle, king beetle, bear), flying (incl. a caterpillar's butterflies),
+// hidden; tank comes from crowns (elites/champions) and bosses.
+import { ENEMIES } from '../data/enemies.js';
+import { ROLE_TAGS, towerRoles } from '../data/towers.js';
+import { MATCHUP } from '../data/constants.js';
+
+export { ROLE_TAGS };
+function speciesTags(type) {
+  const a = ENEMIES[type], t = a.traits, tags = new Set();
+  if (t.includes('swarm')) tags.add('swarm');
+  if (!a.boss && (t.includes('fast') || t.includes('rolling'))) tags.add('fast');
+  if (t.includes('armored')) tags.add('armored');
+  if (t.includes('flying') || type === 'caterpillar') tags.add('flying');
+  if (t.includes('hidden')) tags.add('hidden');
+  if (a.boss) tags.add('tank');
+  return ROLE_TAGS.filter(tag => tags.has(tag));
+}
+const SPECIES = new Map(Object.keys(ENEMIES).map(type => [type, speciesTags(type)]));
+// Damage multiplier of a damage type against a species (product over its archetypes).
+const MATCH = new Map(Object.keys(ENEMIES).map(type => {
+  const row = Object.create(null);
+  for (const tag of SPECIES.get(type)) for (const [dtype, mul] of Object.entries(MATCHUP[tag] ?? {}))
+    row[dtype] = (row[dtype] ?? 1) * mul;
+  return [type, row];
+}));
+export const matchup = (type, dtype) => MATCH.get(type)?.[dtype] ?? 1;
+
+// enemy: a live enemy, `{ type, elite }`, or a species id. state is accepted for the shared
+// signature (threatsOf(enemy, state)); archetypes never depend on chapter speed.
+export function threatsOf(enemy, state) {
+  const type = typeof enemy === 'string' ? enemy : enemy?.type;
+  const base = SPECIES.get(type);
+  if (!base) return [];
+  const elite = typeof enemy === 'object' && (enemy.elite || enemy.boss);
+  // A king beetle that took off also counts as flying.
+  const flying = typeof enemy === 'object' && enemy.flying && !base.includes('flying');
+  if (!elite && !flying) return [...base];
+  return ROLE_TAGS.filter(tag => base.includes(tag) || (tag === 'tank' && elite) || (tag === 'flying' && flying));
+}
+// Does this family (at this level/branch) list the tag among its strengths?
+export function counters(family, tag, level = 1, key = null) {
+  return towerRoles(family, level, key).strong.includes(tag);
+}

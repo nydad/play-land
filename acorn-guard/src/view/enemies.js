@@ -28,7 +28,9 @@ function furMaterial(ghost = false) {
           '#include <color_fragment>',
           `#include <color_fragment>
         float lum=dot(diffuseColor.rgb,vec3(.28,.58,.14));
-        if(vHit.y>4.5) diffuseColor.rgb=vec3(.12,.074,.068);
+        if(vHit.y>6.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.2,.12)*(.62+lum),.52);
+        else if(vHit.y>5.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.66,.14)*(.55+lum),.6);
+        else if(vHit.y>4.5) diffuseColor.rgb=vec3(.12,.074,.068);
         else if(vHit.y>3.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(lum)*vec3(.94,.89,1.03),.89);
         else if(vHit.y>2.5) diffuseColor.rgb*=vec3(.54,.73,.96);
         else if(vHit.y>1.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.60,.08)*(.45+lum),.58);
@@ -92,6 +94,11 @@ export class Enemies {
     this.hitClock = 0;
     this.hits = new Map();
     this.bushSpawns = new Set();
+    // v1.2 controller feedback. Routes give the distance left to the barn for the rush "!".
+    this.routes = null;
+    this.pools = [];
+    this.staggered = new Map();
+    this.sticky = new Map();
     this.tick = 0;
     this.shells = new Map();
     this.stamps = new WeakMap();
@@ -115,6 +122,8 @@ export class Enemies {
     this.last.clear();
     this.hits.clear();
     this.bushSpawns.clear();
+    this.staggered.clear();
+    this.sticky.clear();
     this.hitClock = 0;
     this.byId.clear();
     this.layers.clear();
@@ -144,6 +153,42 @@ export class Enemies {
   hit(id) {
     this.hits.set(id, this.hitClock);
   }
+  // A hero hit slows and dazes its target (§20.15); the sim flag wins when it exists.
+  stagger(id, time = FEEL.staggerTime) {
+    this.staggered.set(id, this.clock + time);
+  }
+  dazed(e) {
+    const own = e.stagger ?? e.staggerT ?? e.dazed;
+    if (typeof own === 'number') return own > 0;
+    if (typeof own === 'boolean') return own;
+    const until = this.staggered.get(e.id);
+    return until !== undefined && until > this.clock;
+  }
+  // Amber while honey holds an enemy: the sim's own timer if it reports one, else being in a pool.
+  honeyed(e) {
+    const own = e.honey ?? e.honeyT ?? e.sticky;
+    if (typeof own === 'number') return own > 0;
+    if (typeof own === 'boolean') return own;
+    for (const p of this.pools)
+      if (p.age < p.life && (e.x - p.x) ** 2 + (e.z - p.z) ** 2 <= (p.r + (e.size ?? 0.5)) ** 2) {
+        this.sticky.set(e.id, this.clock + FEEL.honeyLinger);
+        return true;
+      }
+    const until = this.sticky.get(e.id);
+    return until !== undefined && until > this.clock;
+  }
+  remaining(e) {
+    const route = this.routes?.get(e.pathId);
+    return route ? route.length - (e.d ?? 0) : Infinity;
+  }
+  // A small red "!" drawn from the shared particle layers (no extra draw call, no text).
+  warn(x, y, z, t, id) {
+    const bob = 0.05 * Math.sin(t * 9 + id);
+    const pieces = this.fx.pieces;
+    pieces.confetti.add(place(x, y + 0.27 + bob, z, 0.075, 0.25, 0.075), 0xff3324);
+    pieces.drop.add(place(x, y + 0.075 + bob, z, 0.052, 0.052, 0.052), 0xff3324);
+    this.fx.glow(x, y + 0.2 + bob, z, 0.36, 0xff4a2e, 0.8 * this.feel.flash + 0.2);
+  }
   headHeight(e) {
     if (!e) return 1;
     const type = e.enemy ?? e.type;
@@ -168,19 +213,28 @@ export class Enemies {
     attr.aFlash.setX(i, flash);
     attr.aTint.setX(i, tint);
   }
-  bar(x, y, z, width, hp) {
+  // Champions (crowned elites) get a thicker, gold-framed bar (§20.6).
+  bar(x, y, z, width, hp, champion = false) {
     pose.quaternion.copy(this.camera.quaternion);
     pose.position.set(x, y, z);
-    pose.scale.set(width, 0.145, 1);
+    const tall = champion ? 0.25 : 0.145, inner = champion ? 0.17 : 0.088;
+    if (champion) {
+      pose.scale.set(width + 0.07, tall + 0.07, 1);
+      pose.position.z -= 0.006;
+      pose.updateMatrix();
+      this.bars.add(pose.matrix, 0xffcf4a);
+      pose.position.z += 0.006;
+    }
+    pose.scale.set(width, tall, 1);
     pose.updateMatrix();
-    this.bars.add(pose.matrix, 0x503a40);
+    this.bars.add(pose.matrix, champion ? 0x3c1f26 : 0x503a40);
     const w = (width - 0.038) * Math.min(1, Math.max(0.008, hp));
     pose.position.x += (w - width + 0.038) / 2;
     pose.position.y += 0.004;
     pose.position.z += 0.008;
-    pose.scale.set(w, 0.088, 1);
+    pose.scale.set(w, inner, 1);
     pose.updateMatrix();
-    this.bars.add(pose.matrix, hp < 0.28 ? 0xff755b : 0xffc65d);
+    this.bars.add(pose.matrix, hp < 0.28 ? 0xff755b : champion ? 0xff9c3a : 0xffc65d);
   }
   boss(e, dt, t, ground, hp, hitAge, x, z) {
     let rec = this.bosses.get(e.id);
@@ -213,8 +267,19 @@ export class Enemies {
       if (rig.parts.shell2) rig.parts.shell2.visible = shells < 2;
       if (rig.parts.shell3) rig.parts.shell3.visible = shells < 3;
     }
-    this.batches.sync(rec, 0xffffff, Math.max(0, 1 - hitAge / FEEL.flash) * this.feel.flash);
+    // Bosses show honey (amber) and the hero's stagger (dizzy stars) like any animal (§20.15–16).
+    const sticky = this.honeyed(e);
+    this.batches.sync(rec, sticky ? 0xffc56a : 0xffffff, Math.max(0, 1 - hitAge / FEEL.flash) * this.feel.flash);
     if (e.hidden) this.body(this.model('mound'), place(e.x, ground, e.z, 2.3, 1.4, 2.3, e.yaw));
+    if (root.visible && (!e.hidden || e.revealed)) {
+      const head = root.position.y + this.headHeight(e) + 0.25;
+      if (this.dazed(e))
+        for (let i = 0; i < 4; i++) {
+          const a = t * 5 + i * Math.PI / 2;
+          this.fx.facingStar(x + 0.75 * Math.cos(a), head + 0.06 * Math.sin(a * 2), z + 0.75 * Math.sin(a), 0.12, 0xffe27a);
+        }
+      if (sticky && dt > 0 && Math.random() < 0.12) this.fx.burst('drop', x, ground + 0.15, z, 1, 0xf0a52a, 0.5);
+    }
   }
   update(s, dt, t, realDt) {
     this.clock += dt;
@@ -223,6 +288,7 @@ export class Enemies {
     this.tick = tick;
     this.matrix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.matrix);
+    let warned = 0;
     for (const e of s.enemies) {
       const boss = e.boss || this.knownBosses.has(e.id);
       this.sphere.center.set(e.x, e.y + 0.7, e.z);
@@ -253,15 +319,19 @@ export class Enemies {
       const hop = e.type === 'toad' ? 0.38 : ant ? 0.19 : 0.067;
       const sprout = this.bushSpawns.has(e.id) ? Math.min(1, e.spawnT / .32) : 0;
       if (sprout >= 1) this.bushSpawns.delete(e.id);
-      const base = fly ? flyingHeight(e.y, e.id, t) : ground + Math.abs(walk) * hop + 1.9*sprout*(1-sprout);
+      const sticky = this.honeyed(e);
+      const rushing = e.rush === true && e.type !== 'toad';
+      // Honey drags the feet: a lower hop and a slight squat (§20.16).
+      const base = fly ? flyingHeight(e.y, e.id, t) - (sticky ? 0.25 : 0) :
+        ground + Math.abs(walk) * hop * (sticky ? 0.35 : 1) + 1.9*sprout*(1-sprout);
       const flash = Math.max(0, 1 - hitAge / FEEL.flash) * this.feel.flash;
       const type = variant(e),
         layer = this.model(type);
       // Respect the gameplay radius, including elite size; artist radii include tails and wings.
       const scale = size * e.size / (ENEMIES[e.type]?.size || e.size);
-      const sx = scale * (1 + (FEEL.squashXZ - 1) * k) * (fly ? 1 + 0.13 * Math.sin(t * 15 + phase) : 1);
-      const sy = scale * (1 - (1 - FEEL.squashY) * k);
-      const tint = e.frozen ? 1 : e.stunned ? 4 : e.poison ? 2 : e.wet ? 3 : 0;
+      const sx = scale * (1 + (FEEL.squashXZ - 1) * k) * (fly ? 1 + 0.13 * Math.sin(t * 15 + phase) * (sticky ? 0.4 : 1) : 1);
+      const sy = scale * (1 - (1 - FEEL.squashY) * k) * (sticky ? 0.93 : 1);
+      const tint = e.frozen ? 1 : e.stunned ? 4 : sticky ? 6 : rushing ? 7 : e.poison ? 2 : e.wet ? 3 : 0;
       let y = base,
         rx = 0;
       if (e.rolling) {
@@ -273,8 +343,29 @@ export class Enemies {
         this.body(this.model('mole', true), place(x, y + 0.08, z, scale, scale, scale, e.yaw), flash, tint);
       const top = base + (e.hidden && e.revealed ? this.model('mole', true).height : layer.height) * scale;
       if (e.elite) this.crowns.add(place(x, top + 0.02, z, scale * 1.15, scale * 1.15, scale * 1.15, e.yaw));
-      if (hp < 1) this.bar(x, top + (e.elite ? 0.42 * scale : 0.24), z, Math.max(0.86, e.size * size * 1.35), hp);
+      // Champions always show their (thicker) bar so the threat reads before the first hit.
+      const barY = top + (e.elite ? 0.42 * scale + 0.06 : 0.24);
+      if (hp < 1 || e.elite) this.bar(x, barY, z, Math.max(0.86, e.size * size * 1.35) * (e.elite ? 1.18 : 1), hp, e.elite);
+      const visibleBody = !e.hidden || e.revealed;
+      // Bosses never rush (they returned above). A long leaking column shows a capped number of marks.
+      // The sim flags the telegraph (`rushWarn`, D5); the route distance is the fallback.
+      const warning = typeof e.rushWarn === 'boolean' ? e.rushWarn || e.rush === true : this.remaining(e) <= FEEL.rushWarn;
+      if (visibleBody && warning && e.type !== 'toad' && warned < FEEL.maxWarnings) {
+        warned++;
+        this.warn(x, hp < 1 || e.elite ? barY + 0.1 : top + 0.1, z, t, e.id);
+      }
+      if (visibleBody && this.dazed(e)) {
+        const ring = 0.26 * Math.max(0.8, scale), y = top + 0.14;
+        for (let i = 0; i < 3; i++) {
+          const a = t * 7 + e.id + i * 2.0944;
+          this.fx.facingStar(x + ring * Math.cos(a), y + 0.04 * Math.sin(a * 2), z + ring * Math.sin(a), 0.075, 0xffe27a);
+        }
+      }
       if (emit && e.type === 'toad') this.fx.burst('star', x, base + 0.2, z, 1, 0xffd34b, 0.72);
+      if (emit && rushing && (tick + e.id) % 2 === 0)
+        this.fx.burst('dust', x - 0.3 * Math.sin(e.yaw), ground + 0.08, z - 0.3 * Math.cos(e.yaw), 1, 0xc9a477, 0.7);
+      if (emit && sticky && (tick + e.id) % 3 === 0)
+        this.fx.burst('drop', x, (fly ? base : ground) + 0.12, z, 1, 0xf0a52a, 0.35);
       if (emit && (tick + e.id) % 4 === 0) {
         if (e.wet || e.frozen) this.fx.burst('drop', x, base + 0.2, z, 1, e.frozen ? 0xbcefff : 0x5eaace, 0.55);
         if (e.stunned) this.fx.burst('star', x, top, z, 1, 0xffda6b, 0.48);
@@ -285,6 +376,8 @@ export class Enemies {
         this.batches.remove(rec);
         this.bosses.delete(id);
       }
+    for (const [id, until] of this.staggered) if (until <= this.clock) this.staggered.delete(id);
+    for (const [id, until] of this.sticky) if (until <= this.clock) this.sticky.delete(id);
     this.updateDead(dt, s.phase === 'victory' ? this.fx.festivalAge : t, s);
     this.runners.update(dt > 0 || s.phase === 'lost' ? realDt : 0);
     this.hitClock += realDt;

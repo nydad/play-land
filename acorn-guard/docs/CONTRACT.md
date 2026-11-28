@@ -196,10 +196,10 @@ Every event has `type`. Positions are world meters. Order inside a batch = order
 | `waveSpawned` | `globalIndex` |
 | `waveClear` | `globalIndex, bonus` |
 | `callEarly` | `globalIndex, bonus` |
-| `spawn` | `id, enemy, x, z, elite, boss` |
+| `spawn` | `id, enemy, x, z, elite, boss, origin ('scheduled'|'summon'|'transform'|'event', §20.D D22)` |
 | `newEnemy` | `enemy` |
 | `shot` | `owner ('hero'|towerId), family, branchId, kind, x, y, z, tx, ty, tz, targetId` |
-| `hit` | `id, dmg, dtype, crit, blocked, x, y, z, big` |
+| `hit` | `id, dmg, dtype, crit, blocked, x, y, z, big, by ('tower'|'hero'|'ult'|'pop'; hero throws and honey are 'hero')` |
 | `dot` | `id, dmg, dtype` (per enemy per 0.25 s) |
 | `heal` | `id, amount` |
 | `status` | `id, status ('frozen'|'stun'|'wet'|'revealed'|'rolling'|'shellBreak'|'enrage'|'burrow'|'surface'|'fly'), on` |
@@ -238,6 +238,9 @@ Every event has `type`. Positions are world meters. Order inside a batch = order
 | `barnLow` | `hp` |
 | `combo` | `count` (at 10, 25, 50, 100, 200) |
 | `reject` | `cmd, reason` (when a command was rejected — UI shows the right toast) |
+| `rush` | `id` — once, when an animal starts its barn rush (§20.5) |
+| `honey` | `x, z, r, hits, boss, effective` (§20.16, D11) |
+| `heroEvolve` | `stage` (1–4, §20.17) |
 
 ## 7. Commands (`sim.cmd({ type, … })`)
 
@@ -437,3 +440,71 @@ The audit found that one cheap build (sling → sniper on every plot) clears all
 10. **Ult damage** scales with the current wave's hp multiplier (it stays ×0.35 on bosses).
 11. **Todo hints** skip "build anti-air/detection" when the previewed lane is already covered (`c.coverage`).
 Balance (data) follow-ups go to the balance pass: boss spawn delays (~25 s ch1, ~40 s ch2–5, bear ~30 s), wave 48 beetle count, XP curve (~6 level-ups per chapter), chapter 2 danger, coin age.
+
+## 20. v1.2 counters, threat and scarcity (2026-11-28, playtest: "너무 쉽다", "대포 하나만 키워도 1장이 다 깨진다", "몬스터가 위협적이지 않다", "공격 무기가 대포만 하면 되나? 설계가 애매하다", "강화 구조가 직관적이지 않다", "하나를 키울지 여러 개를 지을지 구분이 안 된다", "도토리 나무 가성비?", "겨냥 앞/뒤가 뭔지 모르겠다")
+
+Design goal: every wave mixes at least two threats that need different towers; no single family (and no single tower) clears any chapter; leaks hurt; money is scarce enough that each purchase is a choice; upgrading versus building wide is a readable trade-off.
+
+Counters (enforced by rules, shown on cards):
+1. **Role table** in `src/data/towers.js`: each family gets `strong` and `weak` tag lists from {swarm, fast, armored, flying, hidden, tank} — sling strong [fast, flying, tank] weak [armored, swarm]; cannon strong [swarm, armored] weak [fast, flying, hidden]; fountain strong [fast] (support: slow) weak [tank]; lantern strong [hidden] (support) ; hive strong [armored, flying] weak [swarm]; shroom strong [swarm, armored] weak [tank]; mirror strong [tank, flying] weak [swarm]; tree economy. Enemies already carry traits; `fast` is any speed ≥ 2.8 m/s after chapter speed (weasel, rolling hedgehog, rushing animals), `tank` = elites and bosses.
+2. **Cannon shells do not lead**: they lob to where the target stood when fired, with a flight time of about 0.6–0.8 s (lower `FLIGHT.speed.chestnut`, keep mortar slower still). Dense columns still get hit; a lone fast animal is usually out of the blast when it lands. Splash cannot hit flying or unrevealed hidden enemies (already true / §19.4).
+3. **Weasels are the chapter 1 sling test**: fast and numerous enough that a cannon-only defence leaks them.
+
+Threat:
+4. **Bites matter again** (balance sets the values): small animals bite 1–2, so a leaking column visibly empties the barn.
+5. **Barn rush**: an animal within 10 m of the barn along its path runs ×1.3 (`rush: true` on its state; event `rush { id }` once). Bosses are exempt.
+6. **Champions early**: from wave 4 on, normal waves may carry 1–2 crowned elites (×4 hp, ×1.5 bite, `tank`), rolled deterministically like wave modifiers (balance sets the rate per chapter).
+7. **Ult vs bosses is capped**: one barrage removes at most 15 % of a boss's max hp in total (sum over its cones), on top of §17.4's ×0.35.
+
+Scarcity:
+8. **Fever no longer doubles coins** (`FEVER.coins` 1; keep the attack-rate and speed buffs), cannot refill while active, and needs `FEVER.kills[chapter]` kills (per-chapter array) so it is up about 10–20 % of play.
+9. Lucky drops become rare and loud (balance: mega ≈ 0.4 % × 40, gold smaller), crate coin rewards scale down; the economy target is a chapter-end wallet ≤ ~3k and purchases until the chapter ends.
+10. **Acorn tree** yield scales with the chapter's coin scale (`TUNING.coinMul` relative to chapter 1) so it stays worth building; `towerInfo()` reports `yieldPerWave` and `paybackWaves` for an unbuilt or next-level tree.
+
+Readable upgrades:
+11. **Rising upgrade efficiency** (data): damage per acorn rises with level — roughly Lv2 1.05×, Lv3 1.1×, Lv4 1.2×, Lv5 1.35× of Lv1 for every attacking family/branch (balance tunes exact numbers). Building wide buys coverage (more lane segments, more roles); upgrading buys efficiency, range and the branch skill.
+12. `towerInfo()` gains `next { dps, dpsGain, range, rangeGain, perHundred }` and `perHundred` for the current level (damage per second per 100 acorns invested), and `buildOptions()` gains `perHundred` and `strong`/`weak` for each card, so the UI can say "강화 240 · 초당 피해 +56%" and compare with a new build.
+13. **Targeting modes** keep their ids; the UI names them by meaning: first "곳간 앞 적", last "막 들어온 적", strong "체력 큰 적", close "초소 곁 적", with a one-line description on change.
+
+14. **Defence cards are explained**: the card panel says they last until the end of the run (they carry across chapters; common/rare stack to 3, epic 1); each card shows owned stacks ("가진 것 1/3 → 2/3"); the pause menu gets a "내 카드" list with each owned card, its stacks and the combined effect (e.g. 새총 연사 ×2 = +44 %). The sim already exposes `s.perks.owned`; add a pure helper that returns the combined effect per owned card.
+
+Hero as a controller (playtest: "대장 데미지가 너무 약하다", then "대장은 데미지보단 느려지게 한다든가 그런 스킬류가 나은 것 같다"; measured hero damage share 11 % in chapter 1 → 1 % in chapter 5). Towers deal the damage; the hero slows, holds and supports:
+15. **Staggering throws**: every hero hit slows the target by 15 % for 1.5 s (non-stacking, refreshes; bosses take half the slow). Hero damage scales mildly with chapter (about ×1.4 per chapter) so the hero still clears stragglers.
+16. **Active skill "끈끈이 꿀단지"** (command `honey`, keyboard F / a HUD button next to the ult): drops a honey pool centred on the densest enemy group within 6 m of the hero (or at the hero if none): enemies inside 3.5 m are slowed 50 % for 4 s while in or after leaving it (flying enemies included — wet wings), light damage (hero damage × 1). Cooldown 10 s (`s.hero.honeyCd`, persisted); event `honey { x, z, r, hits }`. Bots use it on boss lanes and when ≥ 4 enemies are within reach of the barn.
+17. **Controller evolutions** at hero levels 5, 10, 15 and 20 (automatic, permanent for the run; `s.hero.stage` persisted; event `heroEvolve { stage }`): throws slow 25 % → throws hit two enemies → throws make elites and bosses flinch (0.4 s stop, 4 s per-target cooldown) → honey pool radius 4.5 m and 6 s.
+18. **Hero cards** stay in the offer pool for the whole run (remove `lastOfferChapter` on `heroDmg`), plus "넓은 꿀단지" (honey radius +25 %, max 2), "재빠른 꿀단지" (honey cooldown −20 %, max 2) and "큰 응원" stays.
+
+Opening (playtest: "시작하자마자 몬스터가 굴에서 안 나오고 이상한 데서 시작해서 타워를 이상한 데 설치하게 유도된다"):
+19. **Every story animal leaves its burrow**: remove every `startD` from story waves (the opener and any other); the bush-spawn path stays only for event/endless use if still needed, otherwise remove it. The chapter 1 intro tour pans from the north burrow along the lane to the barn before control starts.
+20. **The first recommendation is a good plot**: the recommended first build is the open plot whose tower would cover the most lane length (range including body radius), ties broken toward the middle of the lane; the hero starts within ~4 m of its pad. The first mice reach that plot's range about 15–20 s after control starts, so the player builds first and sees the first kills next to their tower.
+
+Acceptance (tools/strategy-probe.mjs + tools/fun-metrics.mjs): first kill in chapter 1 within 25 s by a tower or the hero near the recommended plot; no story spawn away from a burrow; cannon-only and single-tower defences fail chapter 1; every mono-family build (what is unlocked) fails by the chapter after its unlock; the mixed normal bot clears every chapter with barn ≈ 80/70/60/50/40 % (±15); hint-follower newcomers clear chapter 1 first try in ≥ 4/5 seeds and chapter 2 in ≥ 3/5; fever up 10–20 %; chapter-end wallet ≤ 3k for chapters 1–4; last purchase within 90 s of each chapter's end; normal-bot bosses die at 60–95 % of their path (boar, mole king, bear) and the crow king and king beetle are killed in ≥ 50 % of normal runs; honey is used at least once per wave on average by the normal bot and boss waves see the boss slowed ≥ 25 % of its path time; 55–65 min.
+
+### 20.D Design-review decisions (rvx FIX-FIRST, 2026-11-28 — these OVERRIDE items 1–20 where they differ)
+
+Review: `rvx-v12-design.md` in the session scratch. Decisions by the lead designer:
+- **D1 Weaknesses are mechanical**, via one damage-type × archetype table in `src/data/constants.js` (`MATCHUP`), applied in `hit()` before armor: armored ← phys ×0.5, pierce ×0.8, poison ×1.2; runner ← blast ×0.6; flying ← ground-only towers cannot hit (existing). Archetypes are stable per species (shared helper `threatsOf(enemy, state)` used by preview, cards, hints and probes): `swarm` (ant), `runner` (weasel, rolling hedgehog), `armored` (snail, beetle, king beetle, bear), `flying`, `hidden`, `tank` (champions/elites/bosses). Role tags `strong`/`weak` are defined per family AND overridden per branch where the branch changes them (e.g. sniper: armored not weak; rapid: swarm not weak). Tutorial waves 1–2 are exempt from the two-threat rule.
+- **D2** Drop "no lead / slower flight" (cannons already aim at the launch point); the runner ×0.6 blast factor carries the cannon weakness.
+- **D3 Control recovery**: after a freeze or stun ends an enemy is immune to freeze/stun for 0.75 s; combined slow is capped at 70 %; bosses take half slow and have a cumulative knockback cap of 3 m per 10 s.
+- **D4** The strategy probe adds branch mixtures, one damage family + supports (lantern/fountain/tree), hero-only and hero+economy policies and reports the best result per family; acceptance uses the best policy.
+- **D5 Threat ramp**: chapter 1 small bites are 1 (ants 0.5); rush ×1.25 and every non-boss animal's speed is capped at 5 m/s after all multipliers; rushing animals are telegraphed from 14 m (red "!"); bites (wave 1), rush (wave 3) and champions (wave 5) are introduced in separate lessons; ordinary early leakage is budgeted at 10–20 hp per wave.
+- **D6 Champions** are chosen after count expansion: at most 1–2 eligible animals per wave (never bosses, event animals or authored elites), stored in the wave preview/checkpoint plan so retries reproduce them; their ×1.5 bite is applied in the leak resolver.
+- **D7** Keep §19.4: unrevealed hidden enemies take ×0.5 from area damage (blast, chain, beam, pulse, shards, honey); §20.2's "cannot hit hidden" is withdrawn.
+- **D8 Tree**: an independent yield table per chapter so a new tree pays back in 6–8 waves and each upgrade in 4–6; `paybackWaves` is `null` when it cannot repay within the remaining story waves (the UI then says "이번 판 안에 본전 못 찾아요").
+- **D9 Efficiency budget**: rising efficiency is measured on each branch's primary metric — single-target dps per acorn for single-target families, crowd throughput (dps × typical targets) for area families, control-seconds for support; no Lv5 branch exceeds 1.35× its Lv1 efficiency on that metric; prism and storm are checked explicitly.
+- **D10** Forecast, cards, hints and probes all use `threatsOf`; champions appear in the preview.
+- **D11 Honey**: pool lives 4 s (evolved 6 s), slow lingers 1 s after leaving, cooldown never below 8 s (cards −10 % each, max 2 each), bosses take half slow, honey damage is light phys, hidden only if revealed (else ×0.5 per D7). Targeting prefers a boss within 6 m, else the densest group. Evolution flinch is 0.4 s after resistance. Measure *effective* casts (a boss affected or ≥ 3 threats slowed).
+- **D12 Ult cap**: every cone carries a `castId`; a per-cast, per-boss allowance (15 % of max hp) clips damage before hp, statistics and threshold/summon processing.
+- **D13 Boss bites**: boar 25, mole king 30, crow king 35, king beetle 40 (update §17.8 and the data); normal-bot boss kills target 60–85 % of the route with ≥ 6 s margin; report kill and escape cohorts separately.
+- **D14 Economy budget**: budget every income source (kills, luck, crates, trees, markets, gifts, cards); lower ordinary income rather than jackpot size; coin values may be fractional internally (accumulated per enemy type) so swarms are not floored at 1 acorn each.
+- **D15** Lucky stars go only to damaging towers; crate `star` is ineligible when none exists.
+- **D16** `FEVER.kills` is a 5-element array read with `[chapter − 1]`, validated (positive, finite); endless uses the last entry; no gauge gain while fever is active.
+- **D17 Upgrade display**: show marginal `ΔDPS / cost` for the next level beside new-build `DPS / cost`, under documented assumptions (single stationary target; mirror at full heat labelled "최대"; shared poison counted once); trees show payback instead.
+- **D18** The owned-card helper uses the same modifier rules as `stat()` (two +20 % cards = +40 %).
+- **D19** Targeting labels: first "곳간 앞 적", last "곳간에서 먼 적", strong "체력 큰 적", close "초소 곁 적".
+- **D20 Acceptance**: a chapter × family matrix (mono builds — best policy per D4 — must fail by the chapter after their unlock or finish ≥ 25 % lower in barn hp than the mixed bot); first-attempt statistics reported separately; normal bot ≤ 1 retry per run; tune on seeds 1–5, validate on seeds 11–15.
+- **D21 Opening clock**: spawning waits until control starts (skipped or not); first-kill gate 25 s, measured near the recommended plot.
+- **D22** "Burrow only" applies to scheduled arrivals; spawn events carry `origin` (`scheduled`, `summon`, `transform`, `event`).
+- **D23** RULES_VERSION bumps; `s.hero.stage`, `s.hero.honeyCd` and the champion plan are persisted and validated; the replay countdown freezes the honey cooldown like other timed effects (§13.21).
+- **D24 Performance**: add a 10×-density stress case with healer clusters to the self-check; ladybug healing scans are bounded (≤ 8 neighbours); p95 sim tick under 8 ms on this desktop.
+

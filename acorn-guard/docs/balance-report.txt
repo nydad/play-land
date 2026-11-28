@@ -1,3 +1,110 @@
+== v1.2 balance pass 1 (2026-11-28, rules 9) ==
+Commands: AG_WORKERS=3 node tools/strategy-probe.mjs --seeds=3 and AG_WORKERS=3 node tools/fun-metrics.mjs --seeds=3 --skill=normal,
+run side by side (6 worker threads in total, resmon OK). Tuned on seeds 1-3 (hint-follower 1-5). NOT yet validated on seeds 11-15 (D20),
+and good/lazy skills were not re-measured in this pass.
+
+Data changes (BALANCE):
+- tuning.js: coinMul 0.9/0.27/0.25/0.18/0.115 -> 0.9/0.18/0.10/0.095/0.095; chapterHpMul 2.6/7.6/2.7/1.63/1.4 -> 2.6/7.6/2.9/1.68/1.55;
+  bossHpMul 1.08/2.2/3.5/3.4/0.82 -> 5.0/2.2/1.6/1.8/1.0.
+- constants.js: MATCHUP runner(fast) blast 0.6 -> 0.4; FEVER.kills 60/75/90/110/130 -> 80/75/75/85/100.
+- towers.js: mortar Lv4 range 11 -> 9.5, splash 2.6 -> 2.1, dmg 171 -> 197; Lv5 range 13 -> 10.5, splash 3.2 -> 2.5, dmg 264 -> 305
+  (D9 crowd-metric ratios now 1.20 / 1.31, inside the 1.35 budget).
+- enemies.js: mouse xp 5 -> 4; weasel speed 3.0 -> 3.2. waves.js: runner spacing floor 0.9 -> 1.2 s; chapter 2 ant columns trimmed
+  (waves 11, 13-15, 17) while keeping the validator's raw-HP ratios. perks.js: goldChance card +4 %p -> +2 %p.
+- Tools: fun-metrics adds honey per wave (all / effective, D11), boss slowed % of alive time, boss kill margin (s), leak hp per leaking
+  wave and per early wave (D5), D13 boss window 60-85 % + >= 6 s, first-kill gate 25 s (D21), AG_WORKERS cap. strategy-probe adds the
+  D4 policies (mono-X+sup with lantern bell/fountain/one tree, hero-only, hero-tree) and the D20 rule (fail by the deadline OR finish
+  the deadline chapter <= 75 % of the mixed bot's barn).
+
+Baseline before this pass (same commands, rules 9): normal barn 100/99/63/60/73; wallets 1.1k/6.1k/10.0k/10.6k; fever 21/13/11/9/9 %;
+boar died at 18 % of its road, crow king and king beetle 0/3; cannon-only and single mortar cleared ch1 at 100 %; hint-follower ch2 0/5.
+
+Target status after the pass:
+PASS  mixed clears all five chapters (3/3); 62.6 min; fever 11-18 % every chapter; effective honey 3.1 / wave; bosses slowed 66-96 %;
+      boss kill margin >= 6 s (ch1/2/5); hint-follower ch1 5/5 first try (median barn 54 %); every mono family fails by the chapter after
+      unlock or ends >= 25 % below mixed; early leakage <= 20 hp / wave; ch1 peak 103 (<= 110).
+FAIL  cannon-only and single-tower (mortar) still clear ch1 at 100 %.
+FAIL  hint-follower ch2 first try 0/5 (loses at waves 11-13: ant columns + snails + moles; was 0/5 before too).
+FAIL  normal-bot barn 100/100/65/60/73 vs 80/70/60/50/40 (+-15): ch1, ch2 and ch5 too easy; leaking waves 0/0/1/1/1 (need >= 2).
+FAIL  chapter-end wallet 1.8k/5.0k/7.5k/7.1k (ch2-4 over 3k); last purchase 7-8 min before the end of ch2-4.
+FAIL  boss road position 57/67/-/-/68 % (median inside 60-85 except ch1 57 %, but seed spread fails the per-seed rule);
+      crow king and king beetle killed in 1/3 runs each (need >= 50 %).
+FAIL  level-ups ch1 7 (4-6); longest gap between big moments 72 s in ch1.
+
+-- strategy probe (final data) --
+규칙 9 · 씨앗 1–3 · 초보자 기준은 씨앗 1–5예요.
+첫 통과/재시도 통과/실패/미도달 · 총 패배 · 종료 곳간 % 중앙값 · 실제 플레이 분 중앙값
+전략 | 1장 | 2장 | 3장 | 4장 | 5장
+cannon-only | 3/0/0/0 · 0 · 100 · 7.35 | 0/0/3/0 · 18 · 0 · 18.56 | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · —
+single-tower | 3/0/0/0 · 0 · 100 · 7.45 | 0/0/3/0 · 18 · 0 · 13.17 | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · —
+sling-only | 0/0/3/0 · 18 · 0 · 11.84 | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · —
+mono-sling | 3/0/0/0 · 0 · 100 · 7.97 | 0/0/3/0 · 18 · 0 · 17.83 | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · —
+mono-cannon | 3/0/0/0 · 0 · 100 · 7.87 | 1/0/2/0 · 12 · 0 · 14.85 | 0/0/1/2 · 6 · 0 · 9.93 | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · —
+mono-lantern | 잠김 | 0/0/3/0 · 18 · 0 · 11.7 | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · —
+mono-fountain | 잠김 | 3/0/0/0 · 0 · 62 · 13.9 | 0/0/3/0 · 18 · 0 · 9.78 | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · —
+mono-hive | 잠김 | 잠김 | 0/3/0/0 · 3 · 7 · 13.27 | 0/0/3/0 · 18 · 0 · 23.03 | 0/0/0/3 · 0 · — · —
+mono-shroom | 잠김 | 잠김 | 잠김 | 1/2/0/0 · 3 · 10 · 15.04 | 0/0/3/0 · 18 · 0 · 19.11
+mono-mirror | 잠김 | 잠김 | 잠김 | 잠김 | 0/0/3/0 · 18 · 0 · 16.1
+mono-sling+sup | 0/0/3/0 · 18 · 0 · 8.61 | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · —
+mono-cannon+sup | 0/0/3/0 · 18 · 0 · 10.11 | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · —
+mono-hive+sup | 잠김 | 잠김 | 0/0/3/0 · 18 · 0 · 16.88 | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · —
+mono-shroom+sup | 잠김 | 잠김 | 잠김 | 0/0/3/0 · 18 · 0 · 12.21 | 0/0/0/3 · 0 · — · —
+mono-mirror+sup | 잠김 | 잠김 | 잠김 | 잠김 | 0/0/3/0 · 18 · 0 · 9.41
+hero-only | 0/0/3/0 · 18 · 0 · 8.4 | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · —
+hero-tree | 0/0/3/0 · 18 · 0 · 8.4 | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · —
+wide-lv1 | 3/0/0/0 · 0 · 61 · 8.55 | 0/0/3/0 · 18 · 0 · 6.93 | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · —
+tall | 2/1/0/0 · 1 · 25.5 · 7.99 | 0/0/3/0 · 18 · 0 · 15.13 | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · —
+mixed | 3/0/0/0 · 0 · 100 · 7.82 | 3/0/0/0 · 0 · 100 · 14.43 | 3/0/0/0 · 0 · 65 · 11.79 | 3/0/0/0 · 0 · 100 · 12.8 | 3/0/0/0 · 0 · 71 · 15.96
+hint-follower | 5/0/0/0 · 0 · 54 · 8.27 | 0/0/5/0 · 30 · 0 · 19.86 | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · — | 0/0/0/3 · 0 · — · —
+한 초소 · 씨앗 1 | 1장 cannon/A | 2장 cannon/A
+한 초소 · 씨앗 2 | 1장 cannon/A | 2장 cannon/A
+한 초소 · 씨앗 3 | 1장 cannon/A | 2장 cannon/A
+
+전략 | 목표 | 맞춘 판 | 필요 | 판정
+cannon-only | 1장 실패 | 0/3 | 3/3 | FAIL
+single-tower | 1장 실패 | 0/3 | 3/3 | FAIL
+mono-sling | 2장까지 실패 또는 곳간 25%↓ | 3/3 | 3/3 | PASS
+mono-cannon | 2장까지 실패 또는 곳간 25%↓ | 3/3 | 3/3 | PASS
+mono-lantern | 3장까지 실패 또는 곳간 25%↓ | 3/3 | 3/3 | PASS
+mono-fountain | 3장까지 실패 또는 곳간 25%↓ | 3/3 | 3/3 | PASS
+mono-hive | 4장까지 실패 또는 곳간 25%↓ | 3/3 | 3/3 | PASS
+mono-shroom | 5장까지 실패 또는 곳간 25%↓ | 3/3 | 3/3 | PASS
+mono-mirror | 5장까지 실패 또는 곳간 25%↓ | 3/3 | 3/3 | PASS
+mixed | 다섯 장 통과 | 3/3 | 3/3 | PASS
+hint-follower | 1장 첫 시도 통과 | 5/5 | 4/5 | PASS
+hint-follower | 2장 첫 시도 통과 | 0/5 | 3/5 | FAIL
+
+-- fun metrics, normal bot (final data) --
+v1.2 목표 | 기준 | 1장 | 2장 | 3장 | 4장 | 5장 | 전체 | 판정
+처치/분 | ≥80/≥80/≥100/≥110/≥130 | 215.41 | 122.64 | 109.02 | 117.05 | 138.21 | · | PASS
+타격/초 | ≥6/≥10 | 7.43 | 13.74 | · | · | · | · | PASS
+동시 적 최대 | ≥60 | 103 | · | · | · | · | · | PASS
+첫 처치(초) | ≤25 | 10.45 | · | · | · | · | · | PASS
+구매 간격 중앙(초) | ≤20 | 17.61 | · | · | · | · | · | PASS
+구매 간격 최대(초) | ≤60 | 42.13 | · | · | · | · | · | PASS
+레벨업 | 4–6 | 7 × | 5 | 6 | 5 | 5 | · | FAIL
+폭격 충전(초) | 35–60 | 48.76 | 40.41 | 43.93 | 41.38 | 44.57 | · | PASS
+행운 순간/분 | ≥1 | 7.71 | 4.9 | 4 | 5.86 | 5.83 | · | PASS
+큰 순간 간격 최대(초) | ≤60 | 72.48 × | 56.43 | 51.02 | 60.87 × | 59.72 | 72.48 × | FAIL
+전체 시간(분) | 55–65 | · | · | · | · | · | 62.61 | PASS
+종료 곳간(%) | 65–95/55–85/45–75/35–65/25–55 | 100 × | 100 × | 65 | 60 | 73 × | · | FAIL
+피버 시간(%) | 10–20 | 17.91 [17.84–18.02] | 12.46 [11.78–13.36] | 11.73 [11.03–11.91] | 11.56 [11.18–11.72] | 11.28 [10.65–11.33] | · | PASS
+종료 지갑 | ≤3000 | 1824 [1192–1845] | 5020 [4033–5327] × | 7456 [5804–9010] × | 7085 [3959–8927] × | · | · | FAIL
+시작 지갑+수입 대비 지출(%) | ≥80 | 80.22 [79.32–85.28] × | 60.9 [58.51–65.32] × | 52.52 [49.93–58.99] × | 67.68 [65.59–79.78] × | 85.57 [83.48–91.09] | · | FAIL
+마지막 구매 뒤(분) | ≤1.5 | 0.91 [0.56–0.93] | 6.99 [6.5–7.11] × | 7.88 [7.28–8.21] × | 7.02 [4.36–7.06] × | 1.88 [0.01–2.66] × | · | FAIL
+모든 터 Lv5 가능 시간(%) | ≤20 | 0 | 22.51 [15.16–23.64] × | 41.09 [31.6–49.93] × | 32.07 [19.42–44.8] × | 60.87 [40.07–77.47] × | · | FAIL
+보스 처치 위치(%) | 60–85 | 56.61 [47.48–60.13] × | 66.87 [57.11–78.71] × | · | · | 67.55 [53.03–75.9] × | · | FAIL
+보스 처치 여유(초) | ≥6 | 22.88 [21.02–27.69] | 13.6 [8.74–17.62] | · | · | 20.98 [15.59–30.37] | · | PASS
+보스 느려진 시간(%) | ≥25 | 87.63 | 66.34 | 78.63 | 95.02 | 95.88 | · | PASS
+효과 본 꿀단지/웨이브 | ≥1 | · | · | · | · | · | 3.14 | PASS
+피해 웨이브 수 | ≥2 | 0 × | 0 × | 1 × | 1 × | 1 × | · | FAIL
+첫 4웨이브 웨이브당 피해 | ≤20 | 0 | · | · | · | · | · | PASS
+보스 처치 판(%) | ≥50 | · | · | 33.33 × | 33.33 × | · | · | FAIL
+보스 피해 중 폭격(%) | ≤30 | 0 | 15 [15–15] | 15.47 [15–17.74] | 0 [0–16.8] | 0 [0–15] | · | PASS
+보통 완주 | 모든 판 완주 | · | · | · | · | · | 3/3 | PASS
+잘함 무패 | 모든 판 패배 0 | · | · | · | · | · | n/a | n/a
+
+== earlier passes ==
 
 > acorn-guard@1.0.0 balance
 > node tools/balance.mjs --seeds=3,5,3 --skill=all

@@ -53,6 +53,22 @@ async function exercise(page) {
   assert.equal(resumed.chapter, 1);
   assert.ok(await page.evaluate(() => window.acornDock.state().gen > 0), 'Continue must restore the checkpoint');
 
+  // v1.2 presentation: the honey button sits beside the ult, and the pause menu explains
+  // defence cards ("내 카드") and the tower × threat counter chart ("상성표").
+  if (await page.evaluate(() => Number.isFinite(window.acornDock.state().hero.honeyCd)))
+    await page.locator('.ag-honey').waitFor({ state: 'attached' });
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^내 카드/ }).click();
+  await page.locator('.ag-cards').waitFor();
+  await page.getByRole('button', { name: '돌아가기' }).click();
+  await page.getByRole('button', { name: /^하는 법/ }).click();
+  await page.getByRole('button', { name: '상성표' }).click();
+  await page.locator('.ag-counter-table').waitFor();
+  await shot('counter-chart');
+  await page.getByRole('button', { name: '돌아가기' }).click();
+  await page.getByRole('button', { name: '계속하기' }).click();
+  clean();
+
   await page.evaluate(() => {
     window.acornDock.jump(5);
     window.acornDock.bot(true, 'good');

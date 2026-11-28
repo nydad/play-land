@@ -13,7 +13,7 @@ function counterHint(c) {
   const preview=s.wave.preview;
   if (!preview.length) return;
   const needs=forecastNeeds(c);
-  const armor=preview.some(row=>row.traits.includes('armored'));
+  const armor=preview.some(row=>(row.threats ?? row.traits).includes('armored'));
   if (!needs.length && !armor) return;
   const pad=c.plotById.get(s.hero.padPlotId);
   const plot=pad && !pad.towerId ? pad : c.plotById.get(recommend(c,needs));
@@ -28,8 +28,9 @@ function counterHint(c) {
     return;
   }
   // Match the trait weights and tray-order tie break of ui/tray.js.
-  const traits=new Set(preview.flatMap(row=>row.traits));
+  const traits=new Set(preview.flatMap(row=>row.threats ?? row.traits));
   if (preview.some(row=>row.air)) traits.add('flying');
+  if (needs.some(n=>n.trait==='fast')) traits.add('fast');
   if (s.wave.nextMod==='swarm') traits.add('swarm');
   let card, best=-1;
   for (const o of options(c,plot.id)) {
@@ -37,6 +38,7 @@ function counterHint(c) {
     const base=TOWERS[o.family].levels[0];
     const score=8*Number(traits.has('hidden') && o.detect) + 4*Number(traits.has('flying') && o.air)
       + 4*Number(armor && o.armorGood) + 4*Number(traits.has('swarm') && !!(base.splash || base.pulse))
+      + 4*Number(traits.has('fast') && o.strong.includes('fast'))
       + 2*Number(o.affordable) + Number(o.family!=='tree' && o.family!=='lantern');
     if (score>best) { card=o; best=score; }
   }
@@ -52,6 +54,8 @@ function counterHint(c) {
   if (uncovered('flying') && card.air) return '하늘로 와요 — '+card.name+' 초소에서 막아요';
   if (uncovered('swarm') && card.family==='cannon') return '다음은 떼로 와요 — 밤송이 대포를 세워요';
   if (uncovered('swarm') && card.family==='fountain') return '떼로 몰려와요 — 옹달샘 분수로 늦춰요';
+  if (uncovered('fast') && card.family==='sling') return '빠른 족제비가 와요 — 솔방울 새총을 세워요';
+  if (uncovered('fast') && card.family==='fountain') return '빠른 적이 와요 — 옹달샘 분수로 늦춰요';
   if (armor && card.armorGood) {
     return '단단한 적 — '+names([card.family,...['cannon','hive','shroom','mirror'].filter(id=>id!==card.family)])+' 초소가 좋아요';
   }

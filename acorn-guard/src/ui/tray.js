@@ -1,31 +1,85 @@
 import {art,button,el,flag,label,visible,number,meter,bar} from './dom.js';
 import {PAD} from '../data/constants.js';
 import {TOWERS} from '../data/towers.js';
+import {WAVES} from '../data/waves.js';
+import {roles,threatList,previewThreats,THREAT_LONG} from './counters.js';
 
 const modes=['first','strong','close','last'];
-const targets={first:'앞',strong:'강한',close:'가까운',last:'뒤'};
-const badges=[['air','air','대공'],['detect','detect','탐지'],['armorGood','armor','갑옷에 강함']];
+// Targeting ids stay; the words say what each one means (CONTRACT §20.13).
+// D19 renames "last": it ranks by route distance, so it is the enemy furthest from the barn.
+export const TARGETS={first:'곳간 앞 적',strong:'체력 큰 적',close:'초소 곁 적',last:'곳간에서 먼 적'};
+export const TARGET_TIPS={first:'곳간에 가장 가까운 적부터 쏴요',strong:'체력이 가장 큰 적부터 쏴요',
+  close:'초소에 가장 가까운 적부터 쏴요',last:'곳간까지 길이 가장 많이 남은 적부터 쏴요'};
 const damageNames={phys:'물리',pierce:'관통',blast:'폭발',frost:'냉기',poison:'독',elec:'전기',beam:'햇살'};
 const fullBranch=c=>c.limit!=null && c.count>=c.limit;
+// Fountains pulse around themselves (only the jet aims); trees and plain lanterns deal no damage.
+const aims=info=>info.dps>0 && !(info.family==='fountain' && info.branchId!=='jet');
 const decimal=value=>Number(value.toFixed(1));
+const finite=v=>typeof v==='number' && Number.isFinite(v);
+const per=v=>v>=10 ? String(Math.round(v)) : String(decimal(v));
 
-function recommendedBuild(options,wave) {
-  const traits=new Set(wave.preview.flatMap(route=>route.traits));
-  if(wave.preview.some(route=>route.air)) traits.add('flying');
-  if(wave.nextMod==='swarm') traits.add('swarm');
-  let best=null,bestScore=-1;
-  for(const o of options) {
-    if(o.locked || o.limitReached || o.covers===false) continue;
-    const base=TOWERS[o.family].levels[0];
-    const score=Number(traits.has('hidden') && o.detect)*8 + Number(traits.has('flying') && o.air)*4
-      + Number(traits.has('armored') && o.armorGood)*4 + Number(traits.has('swarm') && !!(base.splash || base.pulse))*4
-      + Number(o.affordable)*2 + Number(o.family!=='tree' && o.family!=='lantern');
+const attacking=o=>o.kind ? o.kind==='attack' : o.family!=='tree' && o.family!=='lantern' && o.family!=='fountain';
+// The "추천" ribbon. The first defender is the cheapest attacking tower that reaches the lane (the
+// chapter 1 lesson's sling), not the splash answer to the next wave. After that, the ribbon follows
+// the next wave's threats that no built tower answers yet, so it teaches building wide for roles.
+function recommendedBuild(options,s) {
+  const usable=options.filter(o=>!o.locked && !o.limitReached && o.covers!==false);
+  const defenders=s.towers.filter(t=>t.type!=='tree' && t.type!=='lantern' && t.type!=='fountain');
+  if(!defenders.length) {
+    const first=usable.filter(o=>attacking(o) && o.affordable).sort((a,b)=>a.cost-b.cost)[0];
+    if(first) return first.family;
+  }
+  const threats=previewThreats(s.wave);
+  const covered=new Set(s.towers.flatMap(t=>roles(t.type,null,t.level>=4 ? t.branchId : null).strong));
+  let best=null,bestScore=-Infinity;
+  for(const o of usable) {
+    const r=roles(o.family,o);
+    let score=Number(o.affordable)*2 + Number(attacking(o));
+    for(const threat of threats) {
+      const weight=covered.has(threat) ? 0.25 : 1;
+      if(r.strong.includes(threat)) score+=(threat==='hidden'?8:4)*weight;
+      if(r.weak.includes(threat)) score-=2*weight;
+    }
     if(score>bestScore) {best=o;bestScore=score;}
   }
   return best?.family;
 }
+function treeYield(level,key) {
+  const f=TOWERS.tree, stats=level>=4 ? f.branches[key]?.levels[level-4] : f.levels[level-1];
+  return stats?.yield ?? 0;
+}
+// "웨이브마다 +N · 본전 M웨이브" (§20.10): what this purchase adds per wave and how many
+// waves repay it. The sim's numbers win; the data fallback ignores yield cards and chapter scale.
+// source: { yieldPerWave (what this purchase adds), paybackWaves } from the sim, if it reports them.
+export function treeLine(source,cost,fallbackIncome,wavesLeft=null) {
+  const income=finite(source?.yieldPerWave) ? source.yieldPerWave : fallbackIncome;
+  const head='웨이브마다 +'+number(Math.round(income));
+  const reported=source && Object.hasOwn(source,'paybackWaves');
+  const payback=finite(source?.paybackWaves) ? source.paybackWaves :
+    !reported && income>0 && cost>0 ? cost/income : null;
+  // D8: no payback (null) or more waves than the story has left means it cannot repay in this run.
+  if((reported && payback==null) || (payback!=null && finite(wavesLeft) && payback>wavesLeft))
+    return head+' · 이번 판 안에 본전 못 찾아요';
+  return head+(payback!=null?' · 본전 '+number(Math.ceil(payback-1e-9))+'웨이브':'');
+}
+// Story waves still to start (the current one already paid its tree income).
+function storyWavesLeft(s) {
+  if(s.mode!=='story') return null;
+  return Math.max(0,WAVES.reduce((n,w)=>n+w.length,0)-(s.wave.latest || 0));
+}
+function roleChips(node,family,source,branchId=source?.branchId) {
+  const r=roles(family,source,branchId);
+  node.replaceChildren();
+  if(r.strong.length) node.append(el('span','good','잘 잡는 '+threatList(r.strong)));
+  if(r.weak.length) node.append(el('span','weak','못 잡는 '+threatList(r.weak)));
+  if(r.support) node.append(el('span','support',r.support));
+  const words=[r.strong.length && '잘 잡는 적: '+r.strong.map(t=>THREAT_LONG[t]).join(', '),
+    r.weak.length && '못 잡는 적: '+r.weak.map(t=>THREAT_LONG[t]).join(', ')].filter(Boolean).join(' / ');
+  node.title=words;
+  return words;
+}
 
-function branchCard(c,choose) {
+function branchCard(c,choose,family,base) {
   const b=button('',choose,'ag-branch');
   b.setAttribute('aria-keyshortcuts',c.key==='A'?'Q':'E');
   b.disabled=fullBranch(c);
@@ -45,20 +99,29 @@ function branchCard(c,choose) {
       output=Math.abs(c.dps*c.targets-c.dpsTotal)<0.11 ? output+' = '+c.dpsTotal :
         c.targets+'마리 합계 · 초당 '+c.dpsTotal+perTarget;
     }
+    if(finite(c.gainPerHundred) && c.gainPerHundred>0) output+=' · 도토리 100당 +'+per(c.gainPerHundred);
+  } else if(family==='tree' && finite(c.yieldPerWave)) {
+    // Tree branches: what the branch adds per wave and how fast it repays (§20.10, D8).
+    const added={yieldPerWave:c.yieldPerWave-(finite(base?.yieldPerWave)?base.yieldPerWave:0),paybackWaves:c.paybackWaves};
+    const bonus=(c.utility||'').split(' · ').filter(part=>part.startsWith('보너스'));
+    output=[treeLine(added,c.cost,0,base?.wavesLeft),...bonus].join(' · ');
   }
   const price=el('span','ag-branch-price','도토리 '+number(c.cost)+'개');
   if(c.limit!=null) price.append(el('strong','ag-branch-limit',c.count+'/'+c.limit+(b.disabled?' · 자리가 다 찼어요':'')));
-  b.append(art(c.id),el('b','',c.name),el('small','ag-branch-desc',c.desc),chips,el('span','ag-branch-output',output),price);
+  // A branch can change the family's matchups (D1), so its card says what it is good against.
+  const matchups=el('span','ag-roles ag-branch-roles');
+  if(family && family!=='tree') roleChips(matchups,family,c,c.id);
+  b.append(art(c.id),el('b','',c.name),el('small','ag-branch-desc',c.desc),chips,matchups,el('span','ag-branch-output',output),price);
   return b;
 }
 
-export function makeTray(root, getState, command, reject, onBuildPreview) {
-  let plotId=null,towerId=null,options=[],info=null,mode='',hold=null,holdSource=null,branchId='',faceKey='';
+export function makeTray(root, getState, command, reject, onBuildPreview, notify) {
+  let plotId=null,towerId=null,options=[],info=null,mode='',hold=null,holdSource=null,branchId='',faceKey='',roleKey='';
   const heading=el('h2','ag-tray-title'), body=el('div','ag-tray-body');
   root.dataset.widget='';
   root.setAttribute('aria-label','초소 관리');
   root.append(heading,body);
-  let slots=[],portrait,details,preview,hint,progress,branches,sellBtn,targetBtn;
+  let slots=[],portrait,details,roleLine,preview,hint,compare,progress,branches,sellBtn,targetBtn;
   function clearHold() {
     clearTimeout(hold);
     hold=holdSource=null;
@@ -101,9 +164,11 @@ export function makeTray(root, getState, command, reject, onBuildPreview) {
     if(currentPlot()?.towerId===towerId && choice && !fullBranch(choice)) command({type:'branch',plotId,branch:key});
   }
   function cycle() {
-    if(!info || currentPlot()?.towerId!==towerId) return;
+    if(!info || !aims(info) || currentPlot()?.towerId!==towerId) return;
     const live=getState().towers.find(t=>t.id===towerId);
-    if(live) command({type:'targetMode',plotId,mode:modes[(modes.indexOf(live.targetMode)+1)%modes.length]});
+    if(!live) return;
+    const next=modes[(modes.indexOf(live.targetMode)+1)%modes.length];
+    if(command({type:'targetMode',plotId,mode:next})?.ok===true) notify?.(TARGETS[next]+' · '+TARGET_TIPS[next]);
   }
   function close() {
     if(mode) {
@@ -137,17 +202,17 @@ export function makeTray(root, getState, command, reject, onBuildPreview) {
       for(const event of ['pointerenter','pointerdown','focus']) b.addEventListener(event,showReach);
       for(const event of ['pointerleave','pointercancel','blur']) b.addEventListener(event,hideReach);
       b.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse') hideReach();});
-      const flags=el('span','ag-badges');
-      for(const [prop,id,text] of badges) if(o[prop]) {
-        const tag=el('span','ag-badge'); tag.append(art(id),text); flags.append(tag);
-      }
+      const chips=el('span','ag-roles');
+      const words=o.family==='tree' ? '' : roleChips(chips,o.family,o);
+      if(words) b.setAttribute('aria-description',words);
+      const income=el('small','ag-income');
       const price=el('span','ag-price');
       price.append(art('acorn'),el('b','',number(o.cost)));
       const why=el('small','ag-reason');
       const reach=el('small','ag-reach-warning','길에 안 닿아요');
-      b.append(flags,reach,price,why); row.append(b);
+      b.append(chips,income,reach,price,why); row.append(b);
       b.setAttribute('aria-keyshortcuts',String(index+1));
-      return {b,why,price,reach,ribbon};
+      return {b,why,price,reach,ribbon,income,chips};
     });
     body.append(row);
   }
@@ -156,13 +221,15 @@ export function makeTray(root, getState, command, reject, onBuildPreview) {
     const summary=el('div','ag-tower-summary');
     portrait=el('span','ag-tower-portrait');
     details=el('div','ag-tower-stats');
-    details.append(el('b'),el('span'));
+    roleLine=el('span','ag-roles');
+    details.append(el('b'),el('span'),roleLine);
     const next=el('div','ag-upgrade');
-    preview=el('b'); hint=el('small');progress=meter();
-    next.append(preview,progress,hint);summary.append(portrait,details,next);
+    preview=el('b'); hint=el('small');progress=meter();compare=el('small','ag-compare');
+    next.append(preview,progress,hint,compare);summary.append(portrait,details,next);
     branches=el('div','ag-branches');
     const actions=el('div','ag-tower-actions');
     targetBtn=button('',cycle);
+    targetBtn.setAttribute('aria-keyshortcuts','T');
     sellBtn=el('button','ag-sell');
     sellBtn.type='button';
     sellBtn.setAttribute('aria-keyshortcuts','X');
@@ -183,7 +250,40 @@ export function makeTray(root, getState, command, reject, onBuildPreview) {
     sellBtn.addEventListener('keyup',e=>{if(holdSource==='button') cancelSell();});
     sellBtn.addEventListener('blur',()=>{if(holdSource==='button') cancelSell();});
     actions.append(targetBtn,sellBtn); body.append(summary,branches,actions);
-    faceKey=branchId='';
+    faceKey=branchId=roleKey='';
+  }
+  // The upgrade line: "강화 240 · 초당 피해 +56%" (§20.12), or the range/yield it buys.
+  function upgradeText(info,next,tower,wavesLeft) {
+    const remaining=Math.max(0,info.nextCost-info.paid);
+    const nextDps=finite(next?.dps) ? next.dps : info.nextPreview?.dps;
+    let gain='';
+    if(info.family==='tree') {
+      const level=tower?.level ?? info.level, key=tower?.branch;
+      // next.yieldPerWave is the next level's whole income; the line shows what the upgrade adds.
+      const added=finite(next?.yieldPerWave) && finite(info.yieldPerWave) ?
+        {yieldPerWave:next.yieldPerWave-info.yieldPerWave,paybackWaves:next.paybackWaves} : null;
+      gain=' · '+treeLine(added,info.nextCost,treeYield(level+1,key)-treeYield(level,key),info.wavesLeft ?? wavesLeft);
+    } else if(info.dps>0 && (finite(next?.dpsGain) || nextDps>0)) {
+      // dpsGain is a fraction of throughput (chains and beams count every target).
+      const pct=Math.round((finite(next?.dpsGain) ? next.dpsGain : nextDps/info.dps-1)*100);
+      if(pct>0) gain=' · 초당 피해 +'+pct+'%';
+    }
+    if(!gain) {
+      const reach=finite(next?.rangeGain) ? next.rangeGain : finite(next?.range) && finite(info.range) ? next.range-info.range : 0;
+      if(reach>0.05) gain=' · 사거리 +'+decimal(reach)+'m';
+    }
+    return '강화 '+number(remaining)+gain;
+  }
+  // "도토리 100당 초당 피해 12 (새로 짓기 11)" (§20.12): D17 compares the upgrade's marginal
+  // ΔDPS per acorn with a new Lv1 build; mirrors and hives assume full heat or poison.
+  function compareText(sim,info,next) {
+    if(!(info.dps>0)) return '';
+    const marginal=finite(next?.gainPerHundred) ? next.gainPerHundred : null;
+    const own=marginal ?? (finite(next?.perHundred) ? next.perHundred : finite(info.perHundred) ? info.perHundred : null);
+    if(own==null) return '';
+    const fresh=sim.buildOptions?.(plotId)?.find(o=>o.family===info.family)?.perHundred;
+    const text='도토리 100당 초당 피해 '+per(Math.max(0,own))+(finite(fresh)?' (새로 짓기 '+per(fresh)+')':'')+(info.dpsNote?' · '+info.dpsNote:'');
+    return next ? '강화하면 '+text : text;
   }
   function refresh(s,sim) {
     const p=s.plots.find(p=>p.id===s.hero.padPlotId);
@@ -197,7 +297,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview) {
       info=null;options=sim.buildOptions(plotId);
       label(heading,'초소를 세워요');
       if(changed || slots.length!==options.length) buildList();
-      const recommended=recommendedBuild(options,s.wave);
+      const recommended=recommendedBuild(options,s);
       options.forEach((o,i)=>{
         const slot=slots[i];
         visible(slot.ribbon,o.family===recommended);
@@ -207,6 +307,8 @@ export function makeTray(root, getState, command, reject, onBuildPreview) {
           if(offset<0 || offset+slot.b.offsetWidth>row.clientWidth)
             row.scrollLeft+=offset-(row.clientWidth-slot.b.offsetWidth)/2;
         }
+        const tree=o.family==='tree';
+        label(slot.income,tree?treeLine(o,o.cost,treeYield(1),storyWavesLeft(s)):'');visible(slot.income,tree);
         visible(slot.reach,o.covers===false);
         flag(slot.b,'short-reach',o.covers===false);
         const why=o.locked?'잠겨 있어요':o.limitReached?'더 못 세워요':!o.affordable?'도토리 '+number(Math.max(0,o.cost-s.money))+'개 더':'';
@@ -226,32 +328,50 @@ export function makeTray(root, getState, command, reject, onBuildPreview) {
     const face=info.branchId || info.family;
     if(face!==faceKey) {portrait.replaceChildren(art(face));faceKey=face;}
     const attack=info.dps>0?'초당 피해 '+(Math.round(info.dps*10)/10)+(info.dpsNote?' · '+info.dpsNote:''):'';
-    label(details.firstChild,[attack,info.utility].filter(Boolean).join(' · '));
-    label(details.lastChild,'이번 판 피해 '+number(info.dmgDealt)+' · 처치 '+number(info.kills));
+    // The sim's utility text names the raw data yield; the cards and the upgrade line use the
+    // chapter-scaled yieldPerWave (§20.10, D8), so the panel says the same number.
+    let utility=info.utility || '';
+    if(info.family==='tree' && finite(info.yieldPerWave))
+      utility=utility.replace(/웨이브마다 도토리 [\d.,]+/,'웨이브마다 도토리 '+number(Math.round(info.yieldPerWave)));
+    label(details.firstChild,[attack,utility].filter(Boolean).join(' · '));
+    label(details.children[1],'이번 판 피해 '+number(info.dmgDealt)+' · 처치 '+number(info.kills));
+    const roleStamp=info.family+'|'+info.branchId+'|'+(info.strong||'')+'|'+(info.weak||'');
+    if(roleStamp!==roleKey) {
+      roleKey=roleStamp;
+      if(info.family==='tree') {roleLine.replaceChildren();roleLine.title='';}
+      else roleChips(roleLine,info.family,info);
+      visible(roleLine,info.family!=='tree');
+    }
     const choice=info.branchChoice;
+    const next=info.next && typeof info.next==='object' ? info.next : null;
     let description=info.boostable?'서 있으면 도토리로 가속':'최고 단계예요';
     if(choice?.length) description='갈래를 골라요';
-    else if(info.nextCost>0) {
-      const pct=info.dps>0 && info.nextPreview?.dps>0 ? Math.round((info.nextPreview.dps/info.dps-1)*100) : 0;
-      description='다음 단계 '+info.nextCost+'개'+(pct>0?' · 초당 피해 +'+pct+'%':'');
-    }
+    else if(info.nextCost>0) description=upgradeText(info,next,s.towers.find(t=>t.id===towerId),storyWavesLeft(s));
     label(preview,description);
     const paying=!choice?.length && info.nextCost>0;
     visible(progress,paying);
     if(paying) bar(progress.firstChild,info.paid/info.nextCost);
-    let note=paying ? (!info.armed && s.hero.armT<PAD.arm?'잠깐 서 있으면 강화가 시작돼요':s.money>0?'강화 중…':'도토리를 더 모아요') : '';
+    // A fresh build waits PAD.buildGrace before auto-pay (§19.7): armed is false then even when standing still.
+    let note=paying ? (!info.armed ? (s.hero.armT<PAD.arm?'잠깐 서 있으면 강화가 시작돼요':'곧 강화가 시작돼요') :
+      s.money>0?'강화 중…':'도토리를 더 모아요') : '';
     if(paying) note+= ' · '+info.paid+'/'+info.nextCost;
-    if(paying && info.nextPreview?.desc && !info.dps) note+=' · '+info.nextPreview.desc;
+    if(paying && info.nextPreview?.desc && !info.dps && info.family!=='tree') note+=' · '+info.nextPreview.desc;
     if(info.boostable) note='가속 '+Math.ceil(info.overdrive)+'/'+PAD.boostCap+'초 · 1초에 도토리 '+info.boostCostPerSecond+'개';
     label(hint,note); visible(hint,!!note);
+    const versus=compareText(sim,info,paying?next:null);
+    label(compare,versus); visible(compare,!!versus);
     const stamp=choice?.length ? JSON.stringify(choice) : '';
     visible(branches,!!stamp);
     if(stamp!==branchId) {
       branchId=stamp;
       branches.replaceChildren();
-      for(const c of choice || []) branches.append(branchCard(c,()=>branch(c.key)));
+      for(const c of choice || []) branches.append(branchCard(c,()=>branch(c.key),info.family,info));
     }
-    label(targetBtn,'겨냥 · '+(targets[info.targetMode] || targets.first));
+    // Only towers that pick a target can change it: trees, plain lanterns and pulse fountains never aim.
+    visible(targetBtn,aims(info));
+    label(targetBtn,'겨냥 · '+(TARGETS[info.targetMode] || TARGETS.first));
+    const tip=TARGET_TIPS[info.targetMode] || TARGET_TIPS.first;
+    if(targetBtn.title!==tip) {targetBtn.title=tip;targetBtn.setAttribute('aria-description',tip);}
     label(sellBtn.firstChild,'꾹 눌러 팔기 · '+number(info.sellValue));
   }
   root.inert=true;

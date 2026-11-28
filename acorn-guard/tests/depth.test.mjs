@@ -115,8 +115,8 @@ test('depth 2 - paid boost banks seconds, respects the cap, decays away and repl
   const rate=TOWERS.sling.branches.A.levels[1].rate;
   assert.equal(shotsInTenSeconds(0),1+Math.floor(599*DT*rate));
   assert.equal(shotsInTenSeconds(saved),1+Math.floor(599*DT*rate*1.5));
-  assert.equal(RULES_VERSION,8);
-  assert.throws(()=>createSim({data,save:{...save,rules:7}}),/badSave/);
+  assert.equal(RULES_VERSION,9);
+  assert.throws(()=>createSim({data,save:{...save,rules:8}}),/badSave/);
   for (const invalid of [-1,30.01]) {
     save.checkpoints.wave.towers[0].overdrive=invalid;
     assert.throws(()=>createSim({data,save}),/badSave/);
@@ -321,6 +321,8 @@ test('depth 8 - endless funds 25 seconds of preparation and replays wave one at 
 test('endless Ready preserves 14.16 seconds of boost at wave 51',()=>{
   const sim=createSim({seed:7,mode:'endless'});
   cmd(sim,'skipIntro');
+  // The timeline below was measured from the v1.1 start point beside N5.
+  Object.assign(sim.state.hero,{x:0,z:-7.25});
   sim.setMove(-1,0); ticks(sim,29); sim.setMove(0,0); ticks(sim,10);
   cmd(sim,'build',{plotId:'N5',family:'sling'});
   const [tower]=sim.state.towers;
@@ -340,7 +342,8 @@ test('endless Ready preserves 14.16 seconds of boost at wave 51',()=>{
   // Seed the other two saved timers at a boundary where a single stray tick is observable.
   wave.fever={gauge:0.5,t:2};
   wave.feverGrace=1;
-  wave.rain={ticks:Math.round(CRATE.rainInterval/DT),remaining:20};
+  // v1.2 crate purses follow the chapter coin scale; two acorns fit the wave-0 endless purse.
+  wave.rain={ticks:Math.round(CRATE.rainInterval/DT),remaining:2};
   const replay=createSim({save});
   assert.equal(replay.state.phase,'countdown');
   ticks(replay,ticksFor(WAVE.retry)-1);
@@ -355,7 +358,7 @@ test('endless Ready preserves 14.16 seconds of boost at wave 51',()=>{
   assert.equal(replay.checkpoints.wave.feverGrace,wave.feverGrace);
   assert.deepEqual(replay.checkpoints.wave.rain,wave.rain);
   assert.equal(replay.checkpoints.wave.rng,wave.rng);
-  assert.deepEqual(replay.drainEvents().filter(e=>e.type==='coinSpawn').map(e=>e.value),[20]);
+  assert.deepEqual(replay.drainEvents().filter(e=>e.type==='coinSpawn').map(e=>e.value),[2]);
   ticks(replay,1); near(replay.state.towers[0].overdrive,tower.overdrive-DT);
 
   // A save still in build has a live clock and earns the bonus for the time actually left.
@@ -400,7 +403,7 @@ test('endless retry preserves the record, barn damage and the new opening',()=>{
 test('endless exhausted offers pay the chapter-scaled bag during preparation',()=>{
   const data=field();
   data.CHAPTERS=Array.from({length:5},(_,i)=>({...data.CHAPTERS[0],id:i+1}));
-  data.PERKS=PERKS.filter(p=>p.id==='heroDmg');
+  data.PERKS=[]; // Only the fallback bag remains.
   const sim=createSim({data,mode:'endless'}), s=sim.state;
   cmd(sim,'skipIntro');
   s.hero.xp=s.hero.xpNext; ticks(sim,1);
@@ -410,7 +413,7 @@ test('endless exhausted offers pay the chapter-scaled bag during preparation',()
   assert.equal(s.money,cash+100*s.chapter); assert.equal(s.phase,'build');
 });
 
-test('depth 9 - widened boss abilities reach the lane and hero damage leaves later offers',()=>{
+test('depth 9 - widened boss abilities reach the lane and hero damage stays in later offers',()=>{
   const data=field([group('boar'),group('crowking')]);
   data.MAP.plots[0]={id:'P0',chapter:1,x:0,z:-4,pad:[0,-1.8]};
   const sim=game(data,[['tree',1]]);
@@ -427,7 +430,7 @@ test('depth 9 - widened boss abilities reach the lane and hero damage leaves lat
     const sim=game(data,[],[{id:'heroDmg',stacks:1}],chapter);
     sim.state.hero.xp=sim.state.hero.xpNext;
     ticks(sim,1);
-    const expected=chapter===2?'heroDmg':'acornBag';
+    const expected='heroDmg'; // v1.2: hero cards stay in the pool for the whole run.
     assert.deepEqual(sim.state.perks.offer.cards.map(c=>c.id),[expected]);
     cmd(sim,'reroll',{offerId:sim.state.perks.offer.id});
     assert.deepEqual(sim.state.perks.offer.cards.map(c=>c.id),[expected]);

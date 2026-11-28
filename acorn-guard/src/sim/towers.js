@@ -1,8 +1,9 @@
-import { TOWERS, TOWER_ORDER, levelCost } from '../data/towers.js';
-import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK } from '../data/constants.js';
+import { TOWERS, TOWER_ORDER, levelCost, towerRoles } from '../data/towers.js';
+import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, COIN, ENDLESS } from '../data/constants.js';
+import { treeScale } from './economy.js';
 import { stat } from './perks.js';
 import { newId, addMoney, coverage, coversLane, dist2, walkable, dec, random } from './world.js';
-import { giveStar } from './luck.js';
+import { canStar, giveStar } from './luck.js';
 
 export function price(c,t) { return t.level < 5 ? Math.round(levelCost(t.type,t.level+1)*c.discount) : 0; }
 const refundFor=(t,p)=>Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
@@ -123,7 +124,8 @@ function upgrade(c,t,p,cost) {
   t.level++; t.branchId = t.level >= 4 ? TOWERS[t.type].branches[t.branch].id : null;
   t.buildT = 0; if (c.padId===p.id) c.s.hero.armT = 0; c.everUpgrade = true;
   c.emit('upgrade',{ plotId:p.id,towerId:t.id,level:t.level,branch:t.branch,branchId:t.branchId });
-  if (random(c)<LUCK.starChance) giveStar(c,t);
+  // The roll always happens (replays stay aligned); only damaging towers can keep a star.
+  if (random(c)<LUCK.starChance && canStar(c,t,towerMemory(c,t).base)) giveStar(c,t);
 }
 export function reconcilePrices(c) {
   for (const t of c.s.towers) {
@@ -184,8 +186,18 @@ export function options(c,plotId) {
     const f = TOWERS[family], cost = levelCost(family,1);
     const locked = !c.s.unlocked.includes(family) || !p?.open;
     const limitReached = f.limit !== null && c.s.towers.filter(t=>t.type===family).length >= f.limit;
-    return { family,name:f.name,role:f.role,cost,affordable:c.s.money>=cost,locked,limitReached,covers:covers(c,plotId,family),
-      air:f.air,detect:!!f.levels[0].detect,armorGood:['blast','poison','elec','beam','pierce'].includes(f.dtype) };
+    // perHundred: Lv1 damage per second per 100 acorns, comparable with towerInfo().next.gainPerHundred.
+    const b = model(c,family,1,null,0), dps = estimate(c,family,b).dps;
+    const roles = towerRoles(family);
+    const row = { family,name:f.name,role:f.role,cost,affordable:c.s.money>=cost,locked,limitReached,covers:covers(c,plotId,family),
+      air:f.air,detect:!!f.levels[0].detect,armorGood:['blast','poison','elec','beam','pierce'].includes(f.dtype),
+      kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,
+      dps,perHundred:per100(dps,cost) };
+    if (family === 'tree') {
+      row.yieldPerWave = yieldPerWave(c,b);
+      row.paybackWaves = payback(c,cost,row.yieldPerWave);
+    }
+    return row;
   });
 }
 export function padCommand(c,cmd) {
@@ -231,8 +243,39 @@ export function padCommand(c,cmd) {
   if (limit!=null && branchCount(c,t.type,cmd.branch)>=limit) return 'limit';
   t.branch = cmd.branch;
 }
+// Panel economics (§20.D D17): DPS per 100 acorns on one stationary target (the panel's dps: mirror
+// at full heat, a shared poison pool once). Compare a new build's perHundred with an upgrade's
+// gainPerHundred (marginal ΔDPS per 100 acorns of its price).
+const per100=(dps,acorns)=>acorns>0 ? Math.round(dps/acorns*1000)/10 : 0;
+// Expected acorns per wave: gold pieces are worth COIN.goldMul, markets add their share of the clear bonus.
+// The clear bonus counts only the two strongest markets, so a market adds what it lifts that pair by over
+// the other trees (t: the tree itself, left out of the pair; undefined for an unbuilt tree).
+function yieldPerWave(c,b,t) {
+  if (!b.yield) return 0;
+  let value=b.yield*treeScale(c)*(1+b.goldShare*(COIN.goldMul-1));
+  if (b.waveBonus) {
+    const others=c.s.towers.filter(o=>o.type==='tree' && o!==t).map(o=>towerMemory(c,o).base.waveBonus);
+    const pair=list=>{ const [a=0,b2=0]=[...list].sort((x,y)=>y-x); return a+b2; };
+    const share=pair([...others,b.waveBonus])-pair(others);
+    value+=share*(COIN.waveBase+COIN.waveStep*Math.min(c.s.wave.next??c.s.wave.latest,ENDLESS.maxRewardIndex));
+  }
+  return Math.round(value*10)/10;
+}
+// Waves of harvest that repay a purchase; null when it cannot repay within the story waves left (D8).
+function payback(c,cost,gain) {
+  if (!(gain>0)) return null;
+  const waves=Math.round(cost/gain*10)/10, left=wavesLeft(c);
+  return left!==null && waves>left ? null : waves;
+}
+function wavesLeft(c) {
+  if (c.s.mode==='endless') return null;
+  const total=c.data.WAVES.reduce((n,w)=>n+w.length,0);
+  return Math.max(0,total-c.s.wave.latest);
+}
+// A family's panel DPS for an unbuilt tower (no lantern buff, no stars).
+function estimate(c,family,b) { return describe(c,{type:family},b,0); }
 function describe(c,t,b,buffDamage=towerMemory(c,t).buffDamage) {
-  const m = towerMemory(c,t), mult = 1+buffDamage;
+  const m = t.id!==undefined ? towerMemory(c,t) : { base:null, buffCount:0 }, mult = 1+buffDamage;
   const shots = b.bees || b.shots;
   const dps = b.beam ? b.dmg*b.beam.mult*b.rate/4 : b.dmg*b.rate*shots;
   const extra = t.type === 'sling' || b.id === 'owl' ? 1+c.doubleShot : 1;
@@ -262,7 +305,8 @@ function describe(c,t,b,buffDamage=towerMemory(c,t).buffDamage) {
       if (b.dmgBuff) parts.push('피해 +'+Math.round(b.dmgBuff*100)+'%');
     }
   }
-  if (b.yield) parts.push('웨이브마다 도토리 '+b.yield);
+  // The chapter-scaled expected harvest (§20.10, D8), the same number as yieldPerWave on every row.
+  if (b.yield) parts.push('웨이브마다 도토리 '+Math.round(yieldPerWave(c,b,t.id!==undefined?t:undefined)));
   if (b.waveBonus) parts.push('보너스 +'+Math.round(b.waveBonus*100)+'%');
   return { dps:Math.round(damage*10)/10,dpsNote:b.beam?'가열 최대':b.bees?'독 최대':'',utility:parts.join(' · ') };
 }
@@ -282,9 +326,18 @@ function previewBranch(c,t,key,branch,cost) {
     // Single-target DPS already includes every sting. Only the poison pool repeats per victim.
     dpsTotal=dps+(targets-1)*b.poison*b.poisonMax*(1+(buff?.dmgBuff??0));
   }
-  return { key,id:branch.id,name:branch.name,desc:branch.desc,cost,count:branchCount(c,t.type,key),limit:branch.limit??null,
+  const roles=towerRoles(t.type,4,key), base=towerMemory(c,t).base, now=describe(c,t,base);
+  const before=now.dps, total=dps;
+  const row={ key,id:branch.id,name:branch.name,desc:branch.desc,cost,count:branchCount(c,t.type,key),limit:branch.limit??null,
     range,targets,shots,chains:b.chains,beams:b.beam?.beams??0,splash,air:b.air,detect:b.detect,dtype:b.dtype,
-    dps,dpsNote,utility,dpsTotal:dpsTotal===null?null:Math.round(dpsTotal*10)/10 };
+    dps,dpsNote,utility,dpsTotal:dpsTotal===null?null:Math.round(dpsTotal*10)/10,
+    strong:roles.strong,weak:roles.weak,dpsGain:before>0 ? Math.round((total-before)/before*1000)/1000 : null,
+    perHundred:per100(total,t.invested+cost),gainPerHundred:per100(total-before,cost) };
+  if (t.type==='tree') {
+    row.yieldPerWave=yieldPerWave(c,b,t);
+    row.paybackWaves=payback(c,cost,row.yieldPerWave-yieldPerWave(c,base,t));
+  }
+  return row;
 }
 export function info(c,id) {
   const t = c.towerById.get(id);
@@ -293,22 +346,105 @@ export function info(c,id) {
   const branch = t.branch ? f.branches[t.branch] : null;
   const choice = t.level === 3 && !branch;
   const boostable = canBoost(t.level,b.rate);
-  let nextPreview = null;
+  const now = describe(c,t,b), invested = t.invested;
+  let nextPreview = null, next = null;
   if (nextCost && !choice) {
-    const n = describe(c,t,model(c,t.type,t.level+1,t.branch,t.stars));
+    const nb = model(c,t.type,t.level+1,t.branch,t.stars), n = describe(c,t,nb);
     nextPreview = { dps:n.dps, desc:n.utility || ('초당 피해 '+n.dps) };
+    next = upgradeRow(c,t,b,nb,now,n,nextCost);
   }
-  return { family:t.type,name:f.name,level:t.level,stars:t.stars,branchId:t.branchId,branchName:t.level>=4?branch.name:null,...describe(c,t,b),
+  const roles = towerRoles(t.type,t.level,t.branch);
+  const row = { family:t.type,name:f.name,level:t.level,stars:t.stars,branchId:t.branchId,branchName:t.level>=4?branch.name:null,...now,
+    kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,perHundred:per100(now.dps,invested),
     range:t.range,dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,nextCost,paid:p.paid,
     overdrive:t.overdrive,boostable,boostCostPerSecond:boostable?boostPrice(t):null,
-    armed:!inBuildGrace(t) && c.s.hero.padPlotId === p.id && c.s.hero.armT >= PAD.arm-1e-9,nextPreview,
+    armed:!inBuildGrace(t) && c.s.hero.padPlotId === p.id && c.s.hero.armT >= PAD.arm-1e-9,nextPreview,next,
     branchChoice:choice ? Object.entries(f.branches).map(([key,v])=>previewBranch(c,t,key,v,nextCost)) : null,
     sellValue:refundFor(t,p) };
+  if (t.type === 'tree') {
+    row.yieldPerWave = yieldPerWave(c,b,t); row.wavesLeft = wavesLeft(c);
+    row.paybackWaves = next ? next.paybackWaves : null;
+  }
+  return row;
+}
+// What the next level buys: absolute values, gains, and the marginal damage per 100 acorns spent
+// (compare with buildOptions().perHundred of a new Lv1 tower).
+function upgradeRow(c,t,b,nb,now,n,cost) {
+  const range = nb.rate ? nb.range*(1+towerMemory(c,t).buffRange) : nb.detect;
+  const total = n.dps, before = now.dps;
+  const row = { level:t.level+1,cost,dps:n.dps,dpsGain:before>0 ? Math.round((total-before)/before*1000)/1000 : null,
+    range:Math.round(range*100)/100,rangeGain:Math.round((range-t.range)*100)/100,
+    perHundred:per100(total,t.invested+cost),gainPerHundred:per100(total-before,cost),utility:n.utility };
+  if (t.type === 'tree') {
+    row.yieldPerWave = yieldPerWave(c,nb,t);
+    row.paybackWaves = payback(c,cost,row.yieldPerWave-yieldPerWave(c,b,t));
+  }
+  return row;
+}
+// v1.2 opening: before the first tower, recommend the open plot whose Lv1 tower (best affordable
+// attacking family) covers the most lane, range including a nominal body; ties go toward the
+// middle of the lane, then plot order.
+export function firstPlot(c) {
+  const s=c.s, open=s.openPaths.map(id=>c.paths.get(id));
+  const families=s.unlocked.filter(f=>TOWERS[f].kind==='attack' && levelCost(f,1)<=s.money);
+  let best=null, bestLength=0, bestMiddle=0;
+  for (const p of s.plots) if (p.open && !p.towerId) {
+    let length=0, middle=Number.MAX_VALUE;
+    for (const family of families) {
+      const b=TOWERS[family].levels[0], reach=(b.range??0)+NOMINAL_ENEMY_RADIUS;
+      let sum=0;
+      for (const route of open) if (!route.air || TOWERS[family].air) sum+=coverage(route,p.x,p.z,reach);
+      length=Math.max(length,sum);
+    }
+    if (length<2) continue;
+    for (const route of open) if (!route.air) middle=Math.min(middle,Math.abs(laneSpot(route,p)-route.length/2));
+    if (length>bestLength+1e-6 || (Math.abs(length-bestLength)<=1e-6 && middle<bestMiddle-1e-6)) {
+      best=p; bestLength=length; bestMiddle=middle;
+    }
+  }
+  return best;
+}
+// Route distance of the lane point nearest to (x, z).
+function laneSpot(route,{x,z}) {
+  let best=Number.MAX_VALUE, at=0;
+  for (const seg of route.segments) {
+    const t=Math.max(0,Math.min(seg.end-seg.start,(x-seg.x)*seg.dx+(z-seg.z)*seg.dz));
+    const d=(seg.x+seg.dx*t-x)**2+(seg.z+seg.dz*t-z)**2;
+    if (d<best) { best=d; at=seg.start+t; }
+  }
+  return at;
 }
 export function recommend(c, needs=forecastNeeds(c)) {
   const s = c.s;
+  if (!s.towers.length && s.mode==='story' && s.chapter===1) {
+    const first=firstPlot(c);
+    if (first) return first.id;
+  }
   const defenders=new Map(s.wave.preview.map(row=>[row.pathId,s.towers.filter(t=>
     towerMemory(c,t).base.rate>0 && c.coverage.get(t.plotId).get(row.pathId).families.includes(t.type))]));
+  // Set up the newly opened east bend before sending the player back north.
+  // Reveal and attack circles need to overlap on the road for the pair to work.
+  if (s.mode==='story' && s.chapter===2 && s.wave.latestIndex<=2 && c.paths.has('E')) {
+    const east=c.paths.get('E');
+    const hidden=needs.some(n=>n.row.pathId==='E' && n.trait==='hidden');
+    const light=s.towers.find(t=>t.type==='lantern' && coversThreat(c,t,'E','hidden'));
+    const guard=s.towers.filter(t=>t.type!=='tree' && t.type!=='lantern' &&
+      c.coverage.get(t.plotId).get('E').families.includes(t.type));
+    if (hidden || guard.length<2) {
+      const family=hidden?'lantern':guard.some(t=>t.type==='cannon')?'sling':'cannon';
+      const base=TOWERS[family].levels[0], reach=base.detect??base.range;
+      if (s.money<levelCost(family,1)) return null;
+      let best=null, score=0;
+      for (const p of s.plots) if (p.open && !p.towerId && p.chapter===2 &&
+        c.coverage.get(p.id).get('E').families.includes(family)) {
+        const partner=hidden ? guard : light?[light]:[];
+        const overlap=partner.some(t=>dist2(p,t)<(reach+(t.detect||t.range))**2);
+        const length=coverage(east,p.x,p.z,reach+NOMINAL_ENEMY_RADIUS)*(overlap?2:1);
+        if (length>score) { best=p; score=length; }
+      }
+      if (best) return best.id;
+    }
+  }
   const upgrade = bestUpgrade(c,defenders);
   // Once a bend has a pair of defenders, finish a working tower before filling
   // the remaining pads. A missing counter or a newly opened lane comes first.
@@ -371,13 +507,16 @@ function countersTrait(family,trait) {
   const f=TOWERS[family], base=f.levels[0];
   if (trait==='hidden') return !!base.detect;
   if (trait==='flying') return f.air;
+  if (trait==='fast') return f.strong.includes('fast');
   return !!(base.splash || base.pulse);
 }
 export function forecastNeeds(c) {
   const needs=[];
   for (const row of c.s.wave.preview) {
-    for (const trait of ['hidden','flying','swarm']) {
-      if (!(row.traits.includes(trait) || (trait==='flying' && row.air) ||
+    for (const trait of ['hidden','flying','swarm','fast']) {
+      // Shared threat classification (§20.D D10): preview rows carry threatsOf() tags.
+      const threats=row.threats ?? row.traits;
+      if (!(threats.includes(trait) || (trait==='flying' && row.air) ||
           (trait==='swarm' && c.s.wave.nextMod==='swarm'))) continue;
       if (!c.s.towers.some(t=>coversThreat(c,t,row.pathId,trait))) needs.push({row,trait});
     }
@@ -398,7 +537,8 @@ export function prepareCoverage(c) {
 export function coversThreat(c,t,pathId,trait) {
   const b=towerMemory(c,t).base;
   const splash=b.splash || b.burst || (t.type==='fountain' && !b.knock);
-  const reach=trait==='hidden' ? b.detect : (trait==='swarm' ? splash : b.air && b.rate) ? t.range : 0;
+  const fast=trait==='fast' && b.rate>0 && towerRoles(t.type,t.level,t.branch).strong.includes('fast');
+  const reach=trait==='hidden' ? b.detect : (trait==='swarm' ? splash : trait==='fast' ? fast : b.air && b.rate) ? t.range : 0;
   if (!reach) return false;
   const base=TOWERS[t.type].levels[0];
   if (reach===(base.detect??base.range)) return c.coverage.get(t.plotId).get(pathId).families.includes(t.type);

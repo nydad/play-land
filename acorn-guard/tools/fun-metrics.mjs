@@ -6,6 +6,11 @@ import { pathToFileURL } from 'node:url';
 import { createSim, RULES_VERSION } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { TUNING } from '../src/data/tuning.js';
+import { ENEMIES } from '../src/data/enemies.js';
+import { MAP } from '../src/data/map.js';
+import { PERKS } from '../src/data/perks.js';
+import { PAD, PERK_RULE } from '../src/data/constants.js';
+import { TOWERS, levelCost } from '../src/data/towers.js';
 
 const skills = ['normal', 'good', 'lazy'];
 const monitor = 'E:/workspace/resmon/logs/status.json';
@@ -27,14 +32,18 @@ const labels = {
   fever: '피버 시작', feverSec: '피버 시간(초)', stars: '행운 별', rerolls: '다시 뽑기',
   toads: '두꺼비 등장', toadKills: '두꺼비 처치', luckMin: '행운 순간/분', bigMin: '큰 순간/분',
   bigMax: '큰 순간 간격 최대(초)', earned: '도토리 수입', spent: '도토리 지출', wallet: '종료 지갑',
-  spentPct: '수입 대비 지출(%)',
+  opening: '시작 지갑', boostSpent: '가속 지출', spentPct: '시작 지갑+수입 대비 지출(%)',
+  tailMin: '마지막 구매 뒤(분)', maxablePct: '모든 터 Lv5 가능 시간(%)', feverPct: '피버 시간(%)',
+  bossProgress: '처치한 보스의 길 진행률(%)', bossKilled: '보스 처치 여부(0/1)', ultBossPct: '보스 피해 중 폭격(%)',
+  bossMargin: '보스 처치 여유(초)', bossSlowPct: '보스 느려진 시간(%)', honeyWave: '꿀단지/웨이브',
+  honeyEffWave: '효과 본 꿀단지/웨이브', leakWave: '샌 웨이브 평균 피해', leakEarly: '첫 4웨이브 웨이브당 피해',
 };
 
-function parse(argv) {
-  const options = { skill: 'normal', seeds: 3, chapters: [1, 2, 3, 4, 5], json: null };
+export function parseOptions(argv, allowSkill = true) {
+  const options = { ...(allowSkill && { skill: 'normal' }), seeds: 3, chapters: [1, 2, 3, 4, 5], json: null };
   for (const arg of argv) {
     const m = /^--(skill|seeds|chapters|json)=(.+)$/.exec(arg);
-    if (!m) throw Error('옵션을 확인해 주세요. ' + arg);
+    if (!m || !Object.hasOwn(options, m[1])) throw Error('옵션을 확인해 주세요. ' + arg);
     const [, key, value] = m;
     if (key === 'seeds') {
       options.seeds = Number(value);
@@ -46,41 +55,88 @@ function parse(argv) {
       options.chapters = [1, 2, 3, 4, 5].filter(n => n >= +range[1] && n <= +(range[2] ?? range[1]));
     } else options[key] = value;
   }
-  if (![...skills, 'all'].includes(options.skill)) throw Error('솜씨는 normal, good, lazy, all 중 하나로 골라 주세요.');
+  if (allowSkill && ![...skills, 'all'].includes(options.skill)) throw Error('솜씨는 normal, good, lazy, all 중 하나로 골라 주세요.');
   return options;
 }
 
-function chapter(id, start) {
-  return { id, start, ticks: 0, kills: 0, hits: 0, moved: 0, meters: 0, actions: 0,
+function chapter(id, start, opening) {
+  return { id, start, opening, ticks: 0, kills: 0, hits: 0, moved: 0, meters: 0, actions: 0,
+    maxableTicks: 0, boostSpent: 0, bosses: [], honey: 0, honeyEffective: 0, waveIds: new Set(), bites: {},
+    bossTicks: 0, bossSlowTicks: 0, margins: [],
     ults: 0, retries: 0, losses: 0, earned: 0, spent: 0, feverTicks: 0,
     firstWave: null, firstWaveAt: null, firstKill: null, hp: null, wallet: null, clear: false,
     buys: [], ups: [], big: [], charges: [], luck: new Set(), waves: new Set(), crowd: [], counts: {} };
 }
 function bump(obj, key) { obj[key] = (obj[key] ?? 0) + 1; }
 
+const pathLengths = new Map(MAP.paths.map(({ id, points }) => [id, points.slice(1).reduce(
+  (sum, [x, z], i) => sum + Math.hypot(x - points[i][0], z - points[i][1]), 0)]));
+const cards = new Map(PERKS.map(card => [card.id, card]));
+
+// Existing families stay put. Fill empty pads with the cheapest legal Lv5
+// builds, respecting family limits. Only levels 2–5 receive the perk discount.
+function costToMax(s) {
+  let adjustment = 0;
+  function apply(effect, stacks) {
+    if (effect?.kind === 'multi') effect.effects.forEach(e => apply(e, stacks));
+    if (effect?.kind === 'eco' && effect.stat === 'upgradeCost')
+      adjustment += stacks * ((effect.mul ?? 1) - 1 + (effect.add ?? 0));
+  }
+  for (const p of s.perks.owned) apply(cards.get(p.id)?.effect, p.stacks);
+  const discount = Math.max(PERK_RULE.minPrice, 1 + adjustment);
+  function upgrades(family, level) {
+    let sum = 0;
+    for (let l = level + 1; l <= 5; l++) sum += Math.round(levelCost(family, l) * discount);
+    return sum;
+  }
+  const owned = new Map(s.towers.map(t => [t.id, t]));
+  let empty = 0, total = 0;
+  for (const p of s.plots) {
+    if (!p.open) continue;
+    const t = owned.get(p.towerId);
+    if (t) total += Math.max(0, upgrades(t.type, t.level) - p.paid);
+    else empty++;
+  }
+  const choices = s.unlocked.map(family => ({ family, cost: levelCost(family, 1) + upgrades(family, 1) }));
+  for (const { family, cost } of choices.sort((a, b) => a.cost - b.cost)) {
+    const count = s.towers.filter(t => t.type === family).length;
+    const n = Math.min(empty, Math.max(0, (TOWERS[family].limit ?? Infinity) - count));
+    total += n * cost;
+    empty -= n;
+    if (!empty) break;
+  }
+  return empty ? Infinity : total;
+}
+
 function play({ seed, skill }, supported) {
   const sim = createSim({ seed, mode: 'story', difficulty: 'normal', practice: true });
   const s = sim.state;
   const chapters = [], origins = new Map(), retries = new Map(), chapterRestarts = new Set();
+  const ledgers = new WeakMap();
   const features = new Set(supported);
   if (typeof s.perks?.rerolls === 'number') features.add('reroll');
   let ticks = 0, row, latest = 0, cast = null, feverOn = false;
-  let wallet = s.money, capital = 0;
+  let wallet = s.money, capital = 0, maxCost = 0, liveBoss = null;
+  let boostBefore = 0, boostRate = 0;
   const towerCapital = () => s.towers.reduce((v, t) => v + t.invested, 0) + s.plots.reduce((v, p) => v + p.paid, 0);
 
   function drain() {
     const events = sim.drainEvents();
-    if (row?.id !== s.chapter) {
-      row = chapter(s.chapter, ticks);
+    const newChapter = row?.id !== s.chapter;
+    if (newChapter) {
+      row = chapter(s.chapter, ticks, wallet);
       chapters.push(row);
     }
-    let reset = false, invested = false, sold = false, refund = 0;
+    let reset = false, invested = false, sold = false, checkpoint = false, boost = 0, pricesChanged = newChapter;
+    let explosion = null;
     for (const e of events) {
       if (actionEvents.has(e.type)) row.actions++;
       if (investmentEvents.has(e.type)) invested = true;
       switch (e.type) {
+        case 'checkpoint': checkpoint = true; break;
         case 'reset':
           reset = true;
+          liveBoss = null;
           cast = null;
           origins.clear();
           latest = s.wave.latest;
@@ -92,6 +148,7 @@ function play({ seed, skill }, supported) {
           break;
         case 'waveStart':
           latest = e.globalIndex;
+          row.waveIds.add(e.globalIndex);
           if (e.index === 0 && row.firstWave === null) {
             row.firstWave = latest;
             row.firstWaveAt = ticks;
@@ -99,8 +156,14 @@ function play({ seed, skill }, supported) {
           if (e.called) row.actions++;
           break;
         case 'spawn': {
-          const wave = e.wave ?? s.enemies.find(enemy => enemy.id === e.id)?.wave ?? latest;
+          const enemy = s.enemies.find(enemy => enemy.id === e.id);
+          const wave = e.wave ?? enemy?.wave ?? latest;
           origins.set(e.id, wave);
+          if (e.boss) {
+            const fight = { type: e.enemy, result: 'interrupted', damage: 0, ultDamage: 0, progress: null };
+            row.bosses.push(fight);
+            liveBoss = { id: e.id, enemy, fight };
+          }
           if (e.enemy === 'toad') {
             features.add('toad');
             bump(row.counts, 'toads');
@@ -108,17 +171,52 @@ function play({ seed, skill }, supported) {
           }
           break;
         }
-        case 'hit': row.hits++; break;
+        case 'explode': explosion = e.kind; break;
+        case 'hit': case 'dot':
+          if (e.type === 'hit') row.hits++;
+          if (e.id === liveBoss?.id) {
+            liveBoss.fight.damage += e.dmg;
+            // On older rules every blast hit is inside an ordered explode
+            // block. Cannons, shards and chain pops each emit their own block.
+            if ((e.by ?? (e.dtype === 'blast' ? explosion : null)) === 'ult') liveBoss.fight.ultDamage += e.dmg;
+          }
+          break;
         case 'kill':
           row.kills++;
+          if (e.id === liveBoss?.id) {
+            const { enemy, fight } = liveBoss;
+            fight.result = 'kill';
+            if (enemy) {
+              const length = pathLengths.get(enemy.pathId), speed = ENEMIES[enemy.type].speed * (TUNING.speedMul?.[s.chapter - 1] ?? 1);
+              fight.progress = 100 * enemy.d / length;
+              row.margins.push((length - enemy.d) / speed);
+            }
+            liveBoss = null;
+          }
           if (e.enemy === 'toad') bump(row.counts, 'toadKills');
           if (row.firstKill === null && row.firstWave !== null && (e.wave ?? origins.get(e.id)) === row.firstWave)
             row.firstKill = (ticks - row.firstWaveAt) * step;
           break;
         case 'leak':
-          if (e.bite > 0) row.waves.add(e.wave ?? origins.get(e.id) ?? latest);
+          if (e.bite > 0) {
+            const wave = e.wave ?? origins.get(e.id) ?? latest;
+            row.waves.add(wave);
+            row.bites[wave] = (row.bites[wave] ?? 0) + e.bite;
+          }
           break;
-        case 'sell': sold = true; refund += e.refund; break;
+        case 'honey':
+          row.honey++;
+          if (e.effective) row.honeyEffective++;
+          break;
+        case 'bossLeak':
+          if (e.id === liveBoss?.id) { liveBoss.fight.result = 'leak'; liveBoss = null; }
+          break;
+        case 'perkPick': pricesChanged = true; break;
+        case 'boost':
+          // wake() consumes one tick of banked time before the pad buys more.
+          boost += e.amount ?? Math.round((e.t - Math.max(0, boostBefore - step)) * boostRate);
+          break;
+        case 'sell': sold = true; break;
         case 'build': case 'upgrade': row.buys.push(ticks); break;
         case 'levelUp': row.ups.push(ticks); row.big.push(ticks); break;
         case 'ult': cast = ticks; row.ults++; row.big.push(ticks); break;
@@ -149,8 +247,9 @@ function play({ seed, skill }, supported) {
           features.add(e.type); bump(row.counts, 'stars'); row.luck.add(ticks);
           break;
         case 'fever':
-          features.add(e.type); feverOn = e.on;
-          if (e.on) { bump(row.counts, 'fever'); row.luck.add(ticks); row.big.push(ticks); }
+          features.add(e.type);
+          if (e.on && !feverOn) { bump(row.counts, 'fever'); row.luck.add(ticks); row.big.push(ticks); }
+          feverOn = e.on;
           break;
       }
     }
@@ -164,15 +263,24 @@ function play({ seed, skill }, supported) {
       capital = next;
     }
     if (!reset) {
-      row.spent += spent;
-      row.earned += s.money - wallet + spent - refund;
+      row.boostSpent += boost;
+      row.spent += spent + boost;
     }
+    // The cash ledger follows the retained timeline. Sale proceeds and gifts
+    // can finance purchases. A reverted payment cannot fund a second debit.
+    row.earned = s.money - row.opening + row.spent;
+    if (checkpoint) for (const cp of Object.values(sim.checkpoints)) {
+      if (cp && !ledgers.has(cp)) ledgers.set(cp, { spent: row.spent, boostSpent: row.boostSpent });
+    }
+    if (reset || pricesChanged || invested) maxCost = costToMax(s);
     wallet = s.money;
   }
   drain();
   const driver = Object.create(sim);
   driver.cmd = cmd => {
+    const ledger = cmd.type === 'retry' ? ledgers.get(sim.checkpoints[cmd.from]) : null;
     const result = sim.cmd(cmd);
+    if (result.ok && ledger) Object.assign(row, ledger);
     drain();
     if (result.ok && cmd.type === 'reroll') {
       features.add('reroll'); bump(row.counts, 'rerolls'); row.actions++;
@@ -197,12 +305,23 @@ function play({ seed, skill }, supported) {
     for (let i = 0; i < 6; i++) {
       const { x, z } = s.hero;
       const activeFever = s.fever ? s.fever.t > 0 : feverOn;
+      const maxable = s.money >= maxCost;
+      const padTower = s.hero.padPlotId && s.towers.find(t => t.plotId === s.hero.padPlotId && t.level === 5);
+      if (padTower) {
+        boostBefore = padTower.overdrive;
+        boostRate = Math.max(1, Math.round(padTower.invested * PAD.boostValuePerSecond));
+      }
       const n = sim.step(step);
       ticks += n;
       if (n) {
         row.ticks += n;
+        if (maxable) row.maxableTicks += n;
         if (activeFever) row.feverTicks += n;
         if (s.hero.moving) row.moved += n;
+        if (liveBoss?.enemy && liveBoss.enemy.hp > 0) {
+          row.bossTicks += n;
+          if (liveBoss.enemy.slow > 0) row.bossSlowTicks += n;
+        }
         row.meters += Math.hypot(s.hero.x - x, s.hero.z - z);
         bump(row.crowd, s.enemies.length);
       }
@@ -217,7 +336,7 @@ function play({ seed, skill }, supported) {
     chapters: Object.fromEntries(chapters.map(c => [c.id, measure([c], features)])), overall };
 }
 
-function median(values) {
+export function median(values) {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b), half = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
@@ -242,7 +361,9 @@ function measure(rows, features) {
     for (const [key, n] of Object.entries(r.counts)) counts[key] = (counts[key] ?? 0) + n;
     r.crowd.forEach((n, i) => { hist[i] = (hist[i] ?? 0) + n; });
   }
-  const earned = sum('earned'), spent = sum('spent');
+  const earned = sum('earned'), spent = sum('spent'), available = first.opening + earned;
+  const fights = list('bosses'), kills = fights.filter(f => f.result === 'kill');
+  const bossDamage = fights.reduce((sum, f) => sum + f.damage, 0);
   const stats = { minutes, losses: sum('losses'), retries: sum('retries'),
     killsMin: sum('kills') / minutes, hitsSec: sum('hits') / (ticks * step),
     peak: hist.length - 1, concurrent: crowdMedian(hist, ticks), firstKill: first.firstKill,
@@ -252,7 +373,21 @@ function measure(rows, features) {
     metersMin: sum('meters') / minutes, hp: last.hp, damaged: waves.length,
     luckMin: rows.reduce((n, r) => n + r.luck.size, 0) / minutes,
     bigMin: big.length / minutes, bigMax: Math.max(...gaps([first.start, ...big, last.start + last.ticks])),
-    earned, spent, wallet: last.wallet, spentPct: earned ? 100 * spent / earned : null };
+    earned, spent, opening: first.opening, boostSpent: sum('boostSpent'), wallet: last.wallet,
+    spentPct: available > 0 ? 100 * spent / available : null,
+    tailMin: last.clear && buys.length ? (last.start + last.ticks - buys.at(-1)) * step / 60 : null,
+    maxablePct: 100 * sum('maxableTicks') / ticks, feverPct: features.has('fever') ? 100 * sum('feverTicks') / ticks : null,
+    bossProgress: median(kills.map(f => f.progress).filter(Number.isFinite)),
+    bossKilled: rows.length === 1 ? Number(kills.length > 0) : null,
+    ultBossPct: bossDamage ? 100 * fights.reduce((sum, f) => sum + f.ultDamage, 0) / bossDamage : null,
+    bossMargin: median(list('margins')), bossSlowPct: sum('bossTicks') ? 100 * sum('bossSlowTicks') / sum('bossTicks') : null };
+  const waveCount = rows.reduce((n, r) => n + r.waveIds.size, 0);
+  stats.honeyWave = waveCount ? sum('honey') / waveCount : null;
+  stats.honeyEffWave = waveCount ? sum('honeyEffective') / waveCount : null;
+  const bites = rows.flatMap(r => Object.values(r.bites));
+  stats.leakWave = bites.length ? bites.reduce((a, b) => a + b, 0) / bites.length : 0;
+  const early = rows.flatMap(r => [...r.waveIds].sort((a, b) => a - b).slice(0, 4).map(w => r.bites[w] ?? 0));
+  stats.leakEarly = early.length ? early.reduce((a, b) => a + b, 0) / early.length : null;
   for (const [feature, keys] of Object.entries(outcomes)) {
     for (const key of keys) {
       const name = feature + '.' + key;
@@ -265,7 +400,7 @@ function measure(rows, features) {
     stats[key] = features.has(feature) ? (key === 'feverSec' ? sum('feverTicks') * step : counts[key] ?? 0) : null;
   }
   if (!['toad', 'jackpot', 'crateRoll', 'fever', 'luckyUpgrade', 'waveMod'].some(k => features.has(k))) stats.luckMin = null;
-  return { clear: last.clear, stats, damageWaves: waves };
+  return { clear: last.clear, stats, damageWaves: waves, bosses: fights };
 }
 
 // The sim has no event registry. Literal emitters distinguish a supported but
@@ -281,34 +416,55 @@ async function supportedEvents() {
   return ['jackpot', 'crateRoll', 'waveMod', 'fever', 'luckyUpgrade', 'toad'].filter(k => names.has(k));
 }
 
-async function simulate(options) {
+export async function checkMonitor() {
   const health = JSON.parse((await readFile(monitor, 'utf8')).replace(/^\uFEFF/, ''));
   if (health.state !== 'OK') throw Error('공유 PC 상태가 ' + health.state + '라서 측정을 시작할 수 없어요.');
-  const supported = await supportedEvents();
-  const selected = options.skill === 'all' ? skills : [options.skill];
-  const jobs = selected.flatMap(skill => Array.from({ length: options.seeds }, (_, i) => ({ skill, seed: i + 1 })));
-  const count = Math.min(6, availableParallelism(), jobs.length);
-  const workers = [];
+}
+
+export async function runJobs(url, jobs, data) {
+  // AG_WORKERS lets concurrent measurement runs share the machine's 6-thread budget.
+  const cap = Math.max(1, Math.min(6, Number(process.env.AG_WORKERS) || 6));
+  const count = Math.min(cap, availableParallelism(), jobs.length);
+  const workers = [], results = [];
+  let next = 0;
   try {
-    const batches = await Promise.all(Array.from({ length: count }, (_, lane) => {
-      const worker = new Worker(new URL(import.meta.url), {
-        workerData: { fun: true, jobs: jobs.filter((_, i) => i % count === lane), supported },
-      });
+    await Promise.all(Array.from({ length: count }, () => {
+      const worker = new Worker(url, { workerData: data });
       workers.push(worker);
       return new Promise((resolve, reject) => {
-        let batch;
+        let index;
+        function dispatch() {
+          index = next++;
+          worker.postMessage(index < jobs.length ? jobs[index] : null);
+        }
         worker.once('error', reject);
-        worker.once('message', result => { batch = result; });
+        worker.on('message', result => { results[index] = result; dispatch(); });
         worker.once('exit', code => {
-          if (code === 0 && batch) resolve(batch);
+          if (code === 0 && index >= jobs.length) resolve();
           else reject(Error('측정 작업이 중단됐어요. ' + code));
         });
+        dispatch();
       });
     }));
-    return batches.flat().sort((a, b) => skills.indexOf(a.skill) - skills.indexOf(b.skill) || a.seed - b.seed);
+    return results;
   } finally {
     await Promise.all(workers.map(w => w.terminate()));
   }
+}
+
+export function serveJobs(run) {
+  parentPort.on('message', job => {
+    if (job === null) parentPort.close();
+    else parentPort.postMessage(run(job));
+  });
+}
+
+async function simulate(options) {
+  await checkMonitor();
+  const supported = await supportedEvents();
+  const selected = options.skill === 'all' ? skills : [options.skill];
+  const jobs = selected.flatMap(skill => Array.from({ length: options.seeds }, (_, i) => ({ skill, seed: i + 1 })));
+  return runJobs(new URL(import.meta.url), jobs, { fun: true, supported });
 }
 
 function summary(runs, chapters) {
@@ -344,7 +500,7 @@ function targets(runs, summary, chapters) {
   function check(name, target, values, applies, skill = 'normal') {
     checks.push({ name, skill, target, values, status: !applies ? 'n/a' : values.every(v => v.pass) ? 'PASS' : 'FAIL' });
   }
-  function metric(name, key, limits, scope = chapters) {
+  function metric(name, key, limits, scope = chapters, eachSeed = false) {
     const selected = scope.filter(ch => ch === 'overall' || chapters.includes(ch));
     if (!selected.length) return;
     const bounds = selected.map(ch => limits(ch));
@@ -352,8 +508,10 @@ function targets(runs, summary, chapters) {
     const values = selected.map((ch, i) => {
       const col = summary.normal?.[ch], stat = col?.stats[key];
       const [lo, hi] = bounds[i];
-      return { ch, value: stat?.median ?? null, pass: !!stat && stat.n === normal.length && col.clears === normal.length &&
-        (lo === null || stat.median >= lo) && (hi === null || stat.median <= hi) };
+      const value = eachSeed && stat ? range(stat) : stat?.median ?? null;
+      return { ch, value, pass: !!stat && stat.n === normal.length && col.clears === normal.length &&
+        (lo === null || (eachSeed ? stat.min : stat.median) >= lo) &&
+        (hi === null || (eachSeed ? stat.max : stat.median) <= hi) };
     });
     const descriptions = bounds.map(describe);
     check(name, new Set(descriptions).size === 1 ? descriptions[0] : descriptions.join('/'), values, normal.length);
@@ -361,22 +519,42 @@ function targets(runs, summary, chapters) {
   metric('처치/분', 'killsMin', ch => [[80, 80, 100, 110, 130][ch - 1], null]);
   metric('타격/초', 'hitsSec', ch => [ch === 1 ? 6 : 10, null], [1, 2]);
   metric('동시 적 최대', 'peak', () => [60, null], [1]);
-  metric('첫 처치(초)', 'firstKill', () => [null, 8], [1]);
+  metric('첫 처치(초)', 'firstKill', () => [null, 25], [1]); // §20.D D21
   metric('구매 간격 중앙(초)', 'buyGap', () => [null, 20], [1]);
   metric('구매 간격 최대(초)', 'buyMax', () => [null, 60], [1]);
   metric('레벨업', 'levels', () => [4, 6]);
   metric('폭격 충전(초)', 'charge', () => [35, 60]);
   metric('행운 순간/분', 'luckMin', () => [1, null]);
   metric('큰 순간 간격 최대(초)', 'bigMax', () => [null, 60], [...chapters, 'overall']);
-  metric('전체 시간(분)', 'minutes', () => [55, 62], ['overall']);
-  metric('종료 곳간(%)', 'hp', ch => [100 - 10 * ch - 15, 100 - 10 * ch + 15]);
-  metric('수입 대비 지출(%)', 'spentPct', () => [80, null], [5]);
+  metric('전체 시간(분)', 'minutes', () => [55, 65], ['overall']);
+  metric('종료 곳간(%)', 'hp', ch => {
+    const target = 90 - 10 * ch, tolerance = ch <= 2 ? 10 : 15;
+    return [target - tolerance, target + tolerance];
+  });
+  metric('피버 시간(%)', 'feverPct', () => [10, 20], chapters, true);
+  metric('종료 지갑', 'wallet', () => [null, 3000], [1, 2, 3, 4], true);
+  metric('시작 지갑+수입 대비 지출(%)', 'spentPct', () => [80, null], chapters, true);
+  metric('마지막 구매 뒤(분)', 'tailMin', () => [null, 1.5], chapters, true);
+  metric('모든 터 Lv5 가능 시간(%)', 'maxablePct', () => [null, 20], chapters, true);
+  metric('보스 처치 위치(%)', 'bossProgress', () => [60, 85], [1, 2, 5], true);
+  metric('보스 처치 여유(초)', 'bossMargin', () => [6, null], [1, 2, 5], true);
+  metric('보스 느려진 시간(%)', 'bossSlowPct', () => [25, null]);
+  metric('효과 본 꿀단지/웨이브', 'honeyEffWave', () => [1, null], ['overall']);
+  metric('피해 웨이브 수', 'damaged', () => [2, null]);
+  metric('첫 4웨이브 웨이브당 피해', 'leakEarly', () => [null, 20], [1]);
+  const birdsAndBeetles = chapters.filter(ch => ch === 3 || ch === 4);
+  if (birdsAndBeetles.length) check('보스 처치 판(%)', '≥50', birdsAndBeetles.map(ch => {
+    const wins = normal.filter(r => r.chapters[ch]?.stats.bossKilled).length;
+    const value = normal.length ? 100 * wins / normal.length : null;
+    return { ch, value, pass: value !== null && value >= 50 };
+  }), normal.length);
+  metric('보스 피해 중 폭격(%)', 'ultBossPct', () => [null, 30], chapters, true);
   function allSeeds(name, skill, peers, target, predicate) {
     const passed = peers.filter(predicate).length;
     check(name, target, [{ ch: 'overall', value: peers.length ? passed + '/' + peers.length : null, pass: passed === peers.length }],
       peers.length, skill);
   }
-  allSeeds('보통 완주', 'normal', normal, '모든 판 재시도 ≤1', r => r.cleared && r.overall.stats.retries <= 1);
+  allSeeds('보통 완주', 'normal', normal, '모든 판 완주 · 재시도 ≤1', r => r.cleared && r.overall.stats.retries <= 1);
   allSeeds('잘함 무패', 'good', good, '모든 판 패배 0', r => r.cleared && !r.overall.stats.losses);
   return checks;
 }
@@ -405,7 +583,7 @@ function print(report) {
       }).join(' | '));
     }
   }
-  console.log('\nv1.1 목표 | 기준 | ' + columnIds.map(heading).join(' | ') + ' | 판정');
+  console.log('\nv1.2 목표 | 기준 | ' + columnIds.map(heading).join(' | ') + ' | 판정');
   for (const row of report.checks) {
     console.log([row.name, row.target, ...columnIds.map(ch => {
       const v = row.values.find(v => v.ch === ch);
@@ -417,10 +595,10 @@ function print(report) {
 }
 
 export async function runFunMetrics(argv = []) {
-  const options = parse(argv);
+  const options = parseOptions(argv);
   const runs = await simulate(options);
   const totals = summary(runs, options.chapters);
-  const report = { schema: 1, rules: RULES_VERSION, tuning: TUNING, options, runs, summary: totals,
+  const report = { schema: 2, rules: RULES_VERSION, tuning: TUNING, options, runs, summary: totals,
     checks: targets(runs, totals, options.chapters) };
   print(report);
   if (options.json) {
@@ -431,7 +609,7 @@ export async function runFunMetrics(argv = []) {
 }
 
 if (!isMainThread && workerData?.fun) {
-  parentPort.postMessage(workerData.jobs.map(job => play(job, workerData.supported)));
+  serveJobs(job => play(job, workerData.supported));
 } else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   try { await runFunMetrics(process.argv.slice(2)); }
   catch (error) { console.error(error.message); process.exitCode = 1; }

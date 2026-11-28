@@ -7,6 +7,7 @@ import { addMoney, dec, random, clone } from './world.js';
 import { auras, towerMemory } from './towers.js';
 import { finishCast } from './combat.js';
 import { levels } from './perks.js';
+import { threatsOf } from './roles.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug'];
 function endlessSpec(c,k) {
@@ -46,20 +47,54 @@ function rollModifier(c,groups) {
   if (c.s.chapter<2 || w.mod || groups.some(g=>ENEMIES[g.enemy].boss)) return null;
   return random(c)<WAVE.modChance ? WAVE.mods[Math.floor(random(c)*WAVE.mods.length)] : null;
 }
+// Expanded spawn count of a group (bosses keep their authored count).
+export function groupCount(c,g,mod,chapter=c.s.chapter) {
+  if (ENEMIES[g.enemy].boss) return g.count;
+  return Math.max(1,Math.round(g.count*c.data.TUNING.countMul[chapter-1]*(mod==='swarm'?1.5:1)));
+}
+// Story waves from champFrom on that are ordinary (no lesson, no boss) or a lesson that authors
+// `champions` may bring crowned champions (§20.6 with D5/D6).
+export function championWave(c,index,wave,mode=c.s.mode) {
+  return mode==='story' && !!wave && index>=WAVE.champFrom && (wave.tip===undefined || wave.champions!==undefined)
+    && !wave.groups.some(g=>ENEMIES[g.enemy].boss);
+}
+export const championEligible=g=>!g.elite && !ENEMIES[g.enemy].boss && !ENEMIES[g.enemy].traits.includes('swarm')
+  && !ENEMIES[g.enemy].traits.includes('event');
+// The plan names spawn slots after count expansion: [[groupIndex, spawnIndex], ...] in slot order.
+function planChampions(c,index,wave,mod) {
+  if (!championWave(c,index,wave)) return [];
+  let count=wave.champions;
+  if (count===undefined) {
+    const ch=Math.min(WAVE.champChance.length,c.s.chapter)-1;
+    count=random(c)<WAVE.champChance[ch] ? (random(c)<WAVE.champTwo[ch] ? 2 : 1) : 0;
+  }
+  const slots=[];
+  wave.groups.forEach((g,i)=>{ if (championEligible(g)) for (let j=0;j<groupCount(c,g,mod);j++) slots.push([i,j]); });
+  const plan=[];
+  for (let k=0;k<Math.min(count,WAVE.maxChamps) && slots.length;k++) plan.push(slots.splice(Math.floor(random(c)*slots.length),1)[0]);
+  return plan.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+}
 export function preview(c) {
   const w=c.s.wave; w.preview=[];
-  if (w.next===null) { w.nextMod=null; return; }
-  const groups=spec(c,w.next).groups;
-  // undefined means this wave has never been previewed. null is a saved, ordinary wave.
+  if (w.next===null) { w.nextMod=null; w.nextChampions=[]; return; }
+  const wave=spec(c,w.next), groups=wave.groups;
+  // undefined means this wave has never been previewed. null/[] is a saved, ordinary wave.
   if (w.nextMod===undefined) w.nextMod=rollModifier(c,groups);
+  if (w.nextChampions===undefined) w.nextChampions=planChampions(c,w.next,wave,w.nextMod);
   const paths=new Map();
-  for (const g of groups) {
+  groups.forEach((g,i)=>{
     let row=paths.get(g.path);
-    if (!row) { row={pathId:g.path,air:c.paths.get(g.path).air,enemies:[],traits:[],mod:w.nextMod}; paths.set(g.path,row); w.preview.push(row); }
+    if (!row) {
+      row={pathId:g.path,air:c.paths.get(g.path).air,enemies:[],traits:[],threats:[],champions:0,mod:w.nextMod};
+      paths.set(g.path,row); w.preview.push(row);
+    }
     if (!row.enemies.includes(g.enemy)) row.enemies.push(g.enemy);
     for (const trait of ENEMIES[g.enemy].traits) if (!row.traits.includes(trait)) row.traits.push(trait);
     if (g.enemy==='caterpillar' && !row.traits.includes('flying')) row.traits.push('flying');
-  }
+    const crowned=w.nextChampions.filter(([group])=>group===i).length;
+    row.champions+=crowned;
+    for (const tag of threatsOf({type:g.enemy,elite:g.elite || crowned>0})) if (!row.threats.includes(tag)) row.threats.push(tag);
+  });
 }
 export function earlyBonus(w,seconds) {
   return Math.floor(seconds*(COIN.callBase+COIN.callStep*Math.min(w.next,ENDLESS.maxRewardIndex))+1e-9);
@@ -74,13 +109,13 @@ export function nextChapter(c) {
   c.s.chapter++;
   chapter(c,false);
 }
-export function chapter(c,initial,nextMod) {
+export function chapter(c,initial,nextMod,nextChampions) {
   const s=c.s,ch=c.data.CHAPTERS[s.chapter-1],endless=s.mode==='endless';
   const gift=initial?0:(ch.gift??0);
   if (!initial) {
     c.killWindow.length=0; c.lastMultiKillTick=null;
     s.stats.chapterStats=chapterStats(); addMoney(s, gift); s.barn.hp=s.barn.maxHp; s.barn.hitT=null;
-    s.perks.rerolls=PERK_RULE.rerolls; s.projectiles.length=s.crates.length=s.coins.length=s.enemies.length=s.bosses.length=0;
+    s.perks.rerolls=PERK_RULE.rerolls; s.projectiles.length=s.crates.length=s.coins.length=s.enemies.length=s.bosses.length=s.pools.length=0;
     c.waveById.clear(); c.enemyById.clear(); c.grid.clear(); finishCast(c);
     for (const t of s.towers) {
       t.stunned=t.disabled=t.wakeDwell=0; t.beams.length=0; t.targetId=null;
@@ -94,7 +129,7 @@ export function chapter(c,initial,nextMod) {
   s.openPaths=endless?c.data.MAP.paths.map(p=>p.id):[...new Set([...s.openPaths,...ch.newPaths])];
   for (const p of s.plots) p.open=endless||p.chapter<=s.chapter;
   s.wave={latest:initial?0:firstGlobal(c)-1,latestIndex:-1,total:endless?null:c.data.WAVES[s.chapter-1].length,next:firstGlobal(c),
-    mod:null,nextMod,nextIn:null,running:[],canCall:false,callBonus:0,preview:[],hpMul:1};
+    mod:null,nextMod,nextChampions,nextIn:null,running:[],canCall:false,callBonus:0,preview:[],hpMul:1};
   preview(c); c.phase('chapterIntro',WAVE.intro);
   c.emit('chapterStart',{chapter:s.chapter,newPaths:endless?[...s.openPaths]:[...ch.newPaths],unlocked:endless?[...s.unlocked]:[...ch.unlock],gift});
   if (!initial || !c.cp.wave) c.checkpoint(s.wave.next);
@@ -111,7 +146,7 @@ export function finishIntro(c) {
   callState(c);
 }
 export function startWave(c,called,intro=false) {
-  const s=c.s,w=s.wave,index=w.next,local=index-firstGlobal(c),mod=w.nextMod;
+  const s=c.s,w=s.wave,index=w.next,local=index-firstGlobal(c),mod=w.nextMod,plan=w.nextChampions??[];
   // The checkpoint precedes the payment but includes the decision that earned it.
   const start=c.waveStart ?? {called,bonus:called?w.callBonus:earlyBonus(w,c.skippedCountdown)};
   c.waveStart=start;
@@ -121,23 +156,30 @@ export function startWave(c,called,intro=false) {
   const intervalMul=c.data.TUNING.intervalMul?.[s.chapter-1] ?? 1;
   const schedule=[];
   let boss=false;
-  for (const g of groups) {
-    const isBoss=!!ENEMIES[g.enemy].boss; boss||=isBoss;
-    // Keep the small opening encounter at its authored size as horde density changes.
-    const openingBush=index===1 && g.startD!==undefined;
-    const count=isBoss || openingBush ? g.count : Math.max(1,Math.round(g.count*tuning*(mod==='swarm'?1.5:1)));
-    for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,startD:g.startD,elite:!!g.elite,at:g.delay+i*g.interval*intervalMul});
+  groups.forEach((g,gi)=>{
+    boss||=!!ENEMIES[g.enemy].boss;
+    const count=groupCount(c,g,mod);
+    // minInterval keeps fast runners apart however densely the chapter packs its columns.
+    const gap=Math.max(g.interval*intervalMul,g.minInterval??0);
+    for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,startD:g.startD,elite:!!g.elite,at:g.delay+i*gap,
+      origin:'scheduled',g:gi,j:i});
+  });
+  // Champions follow the saved plan (chosen after count expansion at preview), so retries match.
+  for (const [gi,j] of plan) {
+    const slot=schedule.find(x=>x.g===gi && x.j===j);
+    if (slot) slot.elite=true;
   }
   const runIndex=s.mode==='endless'?local:index-1;
   if (!boss && runIndex>=WAVE.toadFrom && random(c)<WAVE.toadChance) {
     const path=groups.find(g=>!c.paths.get(g.path).air)?.path ?? s.openPaths.find(id=>!c.paths.get(id).air);
-    if (path) schedule.push({enemy:'toad',path,elite:false,at:WAVE.toadMinDelay+random(c)*(WAVE.toadMaxDelay-WAVE.toadMinDelay)});
+    if (path) schedule.push({enemy:'toad',path,elite:false,at:WAVE.toadMinDelay+random(c)*(WAVE.toadMaxDelay-WAVE.toadMinDelay),origin:'event'});
   }
   schedule.sort((a,b)=>a.at-b.at);
-  const row={ globalIndex:index,mod,spawning:true,cursor:0,pendingSpawns:schedule.length,alive:0 };
+  // The chapter-1 opening starts with the intro but its animals wait in the burrow until control starts.
+  const row={ globalIndex:index,mod,champions:plan.length,spawning:true,cursor:0,pendingSpawns:schedule.length,alive:0,hold:intro };
   c.schedules.set(row,{schedule,ticks:0}); w.running.push(row); c.waveById.set(index,row);
   w.latest=index; w.latestIndex=local; w.mod=mod; w.hpMul=waveHp(c,index);
-  w.next=w.total===null||local+1<w.total?index+1:null; w.nextIn=null; w.nextMod=undefined;
+  w.next=w.total===null||local+1<w.total?index+1:null; w.nextIn=null; w.nextMod=undefined; w.nextChampions=undefined;
   c.skippedCountdown=0;
   c.replayCountdown=false;
   if (s.mode==='endless') {
@@ -162,10 +204,11 @@ export function spawner(c) {
     s.phaseT=dec(s.phaseT,DT); w.nextIn=s.phaseT; if (!s.phaseT) startWave(c,false);
   } else if (w.nextIn!==null && !(w.nextIn=dec(w.nextIn,DT))) startWave(c,false);
   for (const row of w.running) if (row.spawning) {
+    if (row.hold) { if (s.phase==='chapterIntro') continue; row.hold=false; }
     const m=c.schedules.get(row), elapsed=m.ticks++*DT;
     while (row.cursor<m.schedule.length && m.schedule[row.cursor].at<=elapsed+1e-9) {
       const g=m.schedule[row.cursor++]; row.pendingSpawns--;
-      spawn(c,g.enemy,g.path,row.globalIndex,g.elite,g.startD,0,g.startD!==undefined);
+      spawn(c,g.enemy,g.path,row.globalIndex,g.elite,g.startD,0,g.startD!==undefined,g.origin);
     }
     if (!row.pendingSpawns) {
       row.spawning=false; c.emit('waveSpawned',{globalIndex:row.globalIndex});

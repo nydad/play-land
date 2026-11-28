@@ -5,9 +5,9 @@ import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
-import { TOWERS } from '../src/data/towers.js';
+import { TOWERS, efficiencyTable, EFFICIENCY } from '../src/data/towers.js';
 import * as copy from '../src/data/text.js';
-import { routes, coversLane } from '../src/sim/world.js';
+import { routes, coversLane, coverage } from '../src/sim/world.js';
 
 // Optional during parallel authoring. Missing dependencies of a present module
 // must still surface as errors. The validator never constructs a simulation.
@@ -16,7 +16,8 @@ async function optional(path) {
   return existsSync(url) ? import(url.href) : {};
 }
 const { ENEMIES } = await optional('../src/data/enemies.js');
-const { FOOTPRINT } = await optional('../src/data/constants.js');
+const { FOOTPRINT, FEVER, WAVE, NOMINAL_ENEMY_RADIUS = 0.5 } = await optional('../src/data/constants.js');
+const ROLE_TAGS = ['swarm','fast','armored','flying','hidden','tank'];
 const simStats = (await optional('../src/sim/perks.js')).PERK_STATS
   ?? (await optional('../src/sim/index.js')).PERK_STATS;
 
@@ -31,7 +32,7 @@ const decorKinds = ['mapleOrange','mapleRed','mapleYellow','pine','bush','rock',
   'leafPile','fence','hut','windmill','flowers','lantern','bunting','stump','log'];
 const statNames = {
   towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','detect','yield','crit'],
-  heroStat: ['dmg','magnet','speed','auraR','cheer','ultCharge'],
+  heroStat: ['dmg','magnet','speed','auraR','cheer','ultCharge','honeyR','honeyCd'],
   eco: ['waveBonus','upgradeCost','coinValue','goldChance'],
   special: ['wetShock','shatter','plague','shrapnel','mark','chainPop','bossHunter','doubleShot'],
   instant: ['money'], multi: ['effects'],
@@ -142,6 +143,34 @@ function reachableGrid(map, chapter) {
   };
 }
 
+// The opening plot the sim recommends first (sim/towers.js firstPlot): the chapter-1 plot whose Lv1
+// sling or cannon covers the most open lane (range + a nominal body), ties toward the lane middle.
+export function openingPlot(map = MAP, catalog = TOWERS) {
+  const geometry=routes(map), lanes=map.paths.filter(p=>p.chapter===1).map(p=>geometry.get(p.id));
+  let best=null, bestLength=0, bestMiddle=0;
+  for (const plot of map.plots.filter(p=>p.chapter===1)) {
+    let length=0;
+    for (const family of ['sling','cannon']) {
+      const reach=(catalog[family]?.levels[0].range??0)+NOMINAL_ENEMY_RADIUS;
+      length=Math.max(length,lanes.reduce((sum,route)=>sum+(route.air && !catalog[family]?.air ? 0 : coverage(route,plot.x,plot.z,reach)),0));
+    }
+    let middle=Infinity;
+    for (const route of lanes) if (!route.air) {
+      let near=Infinity, at=0;
+      for (const seg of route.segments) {
+        const t=Math.max(0,Math.min(seg.end-seg.start,(plot.x-seg.x)*seg.dx+(plot.z-seg.z)*seg.dz));
+        const d=Math.hypot(seg.x+seg.dx*t-plot.x,seg.z+seg.dz*t-plot.z);
+        if (d<near) { near=d; at=seg.start+t; }
+      }
+      middle=Math.min(middle,Math.abs(at-route.length/2));
+    }
+    if (length>bestLength+1e-6 || (Math.abs(length-bestLength)<=1e-6 && middle<bestMiddle-1e-6)) {
+      best=plot; bestLength=length; bestMiddle=middle;
+    }
+  }
+  return best;
+}
+
 // Each check returns an array of diagnostics (empty means pass). Callers may
 // supply modified data; no check mutates it or starts any gameplay.
 export function checkMap(map = MAP) {
@@ -152,10 +181,9 @@ export function checkMap(map = MAP) {
   required(map.barn.r===foot.barn,'barn radius');
   const home=map.regions.find(r=>r.chapter===1).rect;
   required(Math.abs(home[2]-home[0]-26)<=1 && Math.abs(home[3]-home[1]-42)<=1,'compact opening clearing');
-  required(point(map.heroStart) && ['N5','N6'].every(id=>{
-    const p=map.plots.find(p=>p.id===id);
-    return p && distance(map.heroStart,p.pad)<=5;
-  }),'hero start near opening pads');
+  const first=openingPlot(map);
+  required(point(map.heroStart) && first && distance(map.heroStart,first.pad)<=4
+    && map.plots.every(p=>distance(map.heroStart,p.pad)>foot.padRadius),'hero start beside the recommended opening plot '+first?.id);
   const bounds=[map.bounds.minX,map.bounds.minZ,map.bounds.maxX,map.bounds.maxZ];
   const dry = (p,margin=0) => map.water.every(r=>!inside(p,r.rect,-margin));
   for (const area of [...map.regions,...map.water,...map.bridges]) {
@@ -272,9 +300,7 @@ export function waveBudgets(waves = WAVES, catalog = enemies) {
 
 export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalog = enemies) {
   const errors=[], rows=waveBudgets(waves,catalog), seen=new Set();
-  const geometry=routes(map), opening=waves[0]?.[0]?.groups??[];
-  const bushMice=opening.filter(g=>g.startD!==undefined && g.enemy==='mouse');
-  const tutorialHp=bushMice.reduce((hp,g)=>hp+g.count*(catalog.mouse?.hp??0),0);
+  const opening=waves[0]?.[0]?.groups??[];
   let index=0;
   if (waves.length!==5) errors.push('expected five chapters of waves');
   waves.forEach((list,i)=>{
@@ -283,13 +309,18 @@ export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalo
     list.forEach(({groups,tip},j)=>{
       const row=rows[index++], name='wave '+row.wave, finale=j===list.length-1;
       if (!groups.length || (tip!==undefined && !words(tip))) errors.push(name+' empty wave/tip');
+      const champions=list[j].champions;
+      if (champions!==undefined && !(Number.isInteger(champions) && champions>=1 && champions<=(WAVE?.maxChamps??2)
+        && tip!==undefined && row.wave>=(WAVE?.champFrom??1) && !finale)) errors.push(name+' champion lesson');
       const firsts=new Set(), bossGroups=[];
       for (const g of groups) {
         const path=map.paths.find(p=>p.id===g.path), enemy=catalog[g.enemy];
         if (!path || !enemy || path.chapter>i+1 || path.air!==['crow','crowking'].includes(g.enemy)
           || ['toad','butterfly'].includes(g.enemy)) errors.push(name+' illegal route/enemy '+g.path+'/'+g.enemy);
-        if (g.startD!==undefined && !(path && finite(g.startD) && g.startD>=0 && g.startD<geometry.get(g.path).length-10))
-          errors.push(name+' invalid startD on '+g.path);
+        // v1.2: every story animal leaves its burrow. startD stays a test/event-only field.
+        if (g.startD!==undefined) errors.push(name+' story startD on '+g.path);
+        if (g.minInterval!==undefined && !(finite(g.minInterval) && g.minInterval>0 && g.minInterval<=5))
+          errors.push(name+' invalid minInterval on '+g.path);
         if (enemy?.boss) bossGroups.push(g);
         else if (!available.includes(g.enemy)) errors.push(name+' enemy not introduced in chapter '+g.enemy);
         if (!seen.has(g.enemy)) firsts.add(g.enemy);
@@ -312,15 +343,16 @@ export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalo
       if (!(row.seconds>=min-1e-8 && row.seconds<=max+1e-8)) errors.push(name+' spawn length '+row.seconds);
       // Whole animals limit precision, especially for six mice or four snails.
       const [low,high]=j===0 ? [0.8,0.98] : finale ? [1.25,1.35] : [1.035,1.18];
-      // Compare the regular waves. The three nearby tutorial mice are a one-off encounter.
-      const ratio=row.wave===2 ? row.rawHp/(rows[0].rawHp-tutorialHp) : row.ratio;
+      const ratio=row.ratio;
       if (ratio!==null && !(ratio>=low && ratio<=high)) errors.push(name+' raw HP ratio '+ratio);
     });
   });
   const final=waves.at(-1)?.at(-1)?.groups??[];
-  if (!opening.some(g=>g.enemy==='mouse' && g.path==='N' && g.startD===undefined && g.delay===0)
-    || bushMice.length!==1 || bushMice[0].path!=='N' || bushMice[0].count!==3 || bushMice[0].delay!==0.5)
-    errors.push('opening mice');
+  if (!opening.length || !opening.every(g=>g.enemy==='mouse' && g.path==='N' && g.startD===undefined)
+    || !opening.some(g=>g.delay===0)) errors.push('opening mice');
+  // Weasels are the chapter-1 sling test: spaced runners after their lesson.
+  const runners=(waves[0]??[]).slice(2).flatMap(w=>w.groups).filter(g=>g.enemy==='weasel');
+  if (!runners.length || runners.some(g=>!(g.minInterval>=0.8))) errors.push('chapter 1 weasel runners');
   if (!final.some(g=>g.enemy==='bear' && g.path==='N') || map.paths.some(p=>!final.some(g=>g.path===p.id && !catalog[g.enemy]?.boss)))
     errors.push('wave 50 needs bear on N and escorts on six lanes');
   for (const id of Object.keys(catalog))
@@ -337,6 +369,9 @@ export function checkChapters(chapters = CHAPTERS, map = MAP) {
       || ch.buildTime!==(i===0?0:25) || ch.countdown!==(i<2?12:10) || (i===0 ? !(Number.isSafeInteger(ch.startMoney) && ch.startMoney>=0) :
         !(Number.isInteger(ch.gift) && ch.gift>0))) errors.push('invalid chapter '+n);
     if (ch.newPaths.length!==paths.length || paths.some(id=>!ch.newPaths.includes(id))) errors.push('new paths in chapter '+n);
+    const tour=ch.tour;
+    if (!tour || !Array.isArray(tour.paths) || !tour.paths.length || !tour.paths.every(id=>ch.newPaths.includes(id))
+      || !(finite(tour.seconds) && tour.seconds>0 && tour.seconds<=6)) errors.push('intro tour in chapter '+n);
     for (const id of ch.unlock) {
       if (!families.includes(id) || unlocked.has(id) || (TOWERS && TOWERS[id]?.unlockChapter!==n)) errors.push('unlock '+id+' in chapter '+n);
       unlocked.add(id);
@@ -355,8 +390,9 @@ const perkIds = [
   'slingRate','cannonRadius','fountainSlow','hiveBee','shroomChain','mirrorHeat','lanternRadius','treeYield',
   'allDmg','allRange','heroDmg','magnet','speed','auraRange','waveBonus','discount','wetShock','shatter',
   'plague','shrapnel','mark','cheer','ultCharge','acornValue','goldChance','crit','chainPop','bossHunter',
-  'doubleShot','blessing','goldenAcorn','acornBag',
+  'doubleShot','blessing','goldenAcorn','acornBag','honeyWide','honeyQuick',
 ];
+const perkMax = { acornBag: 99, honeyWide: 2, honeyQuick: 2 };
 const addOnly = ['slow','bees','chains','crit','cheer','goldChance'];
 function validEffect(e, registry) {
   if (!e || !Object.hasOwn(statNames,e.kind)) return false;
@@ -379,7 +415,7 @@ export function checkPerks(perks = PERKS, registry = simStats) {
   for (const p of perks) {
     const bag=p.id==='acornBag';
     if (![p.name,p.desc].every(words) || !['common','rare','epic'].includes(p.rarity)
-      || p.max!==(bag?99:p.rarity==='epic'?1:3) || Boolean(p.fallback)!==bag
+      || p.max!==(perkMax[p.id]??(p.rarity==='epic'?1:3)) || Boolean(p.fallback)!==bag || p.lastOfferChapter!==undefined
       || !Array.isArray(p.tags) || !p.tags.every(t=>typeof t==='string') || !validEffect(p.effect,registry)) errors.push('perk '+p.id);
     if (bag && (p.rarity!=='common' || p.effect?.kind!=='instant' || p.effect.money!==100)) errors.push('fallback card');
     if (p.id==='goldenAcorn') {
@@ -403,6 +439,45 @@ export function checkText({ STORY,ENEMY_INTRO,TIPS,HOWTO } = copy) {
   return errors;
 }
 
+export function checkRoles(catalog=TOWERS) {
+  const errors=[], tags=list=>Array.isArray(list) && list.every(t=>ROLE_TAGS.includes(t)) && new Set(list).size===list.length;
+  for (const [id,f] of Object.entries(catalog)) {
+    const ok=(strong,weak)=>tags(strong) && tags(weak) && strong.every(t=>!weak.includes(t));
+    if (!['attack','support','economy'].includes(f.kind) || !ok(f.strong,f.weak)
+      || (f.kind==='support') !== ['slow','reveal'].includes(f.support) || (f.kind==='economy' && (f.strong.length || f.weak.length)))
+      errors.push('roles of '+id);
+    for (const b of Object.values(f.branches)) if (!ok(b.strong??f.strong,b.weak??f.weak)) errors.push('roles of '+b.id);
+  }
+  return errors;
+}
+// §20.D D9: damage per acorn rises with level on each branch's primary metric and no level
+// exceeds the Lv5 budget (1.35× Lv1).
+export function checkEfficiency(catalog=TOWERS, table=efficiencyTable) {
+  const errors=[], cap=EFFICIENCY.curve.at(-1)+1e-9;
+  for (const family of Object.keys(catalog)) {
+    const rows=table(family);
+    if (!rows.length) continue;
+    const pre=rows.filter(r=>!r.key);
+    if (pre.some((r,i)=>i && r.ratio<pre[i-1].ratio-1e-9) || pre.some(r=>r.ratio<1-1e-9 || r.ratio>cap))
+      errors.push('efficiency of '+family+' Lv1–3');
+    for (const key of ['A','B']) {
+      const br=rows.filter(r=>r.key===key);
+      if (br.some(r=>r.ratio<1-1e-9 || r.ratio>cap) || br[1].ratio<br[0].ratio-1e-9)
+        errors.push('efficiency of '+family+' branch '+br[0].id);
+    }
+  }
+  return errors;
+}
+export function checkConstants() {
+  const errors=[];
+  if (FEVER && !(Array.isArray(FEVER.kills) && FEVER.kills.length===5 && FEVER.kills.every(n=>finite(n) && n>=1) && FEVER.coins===1))
+    errors.push('fever kills per chapter');
+  if (WAVE && !(Array.isArray(WAVE.champChance) && WAVE.champChance.length===5 && WAVE.champChance.every(p=>p>=0 && p<=1)
+    && Array.isArray(WAVE.champTwo) && WAVE.champTwo.length===5 && WAVE.champTwo.every(p=>p>=0 && p<=1) && WAVE.champFrom>=1))
+    errors.push('champion rates');
+  return errors;
+}
+
 export function checkTuning(tuning=TUNING) {
   const errors=[];
   const positive=n=>finite(n) && n>0;
@@ -413,12 +488,14 @@ export function checkTuning(tuning=TUNING) {
   for (const key of ['xpBase','xpGrowth'])
     if (!positive(tuning[key])) errors.push('tuning '+key);
   if (tuning.speedMul!==undefined && !perChapter(tuning.speedMul)) errors.push('tuning speedMul');
+  if (tuning.treeMul!==undefined && !perChapter(tuning.treeMul)) errors.push('tuning treeMul');
   if (!positive(tuning.ultCost) && !perChapter(tuning.ultCost)) errors.push('tuning ultCost');
   return errors;
 }
 
 export function validateData() {
-  return [...checkMap(), ...checkChapters(), ...checkWaves(), ...checkPerks(), ...checkText(), ...checkTuning()];
+  return [...checkMap(), ...checkChapters(), ...checkWaves(), ...checkPerks(), ...checkText(), ...checkTuning(),
+    ...checkRoles(), ...checkConstants(), ...checkEfficiency()];
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {

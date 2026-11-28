@@ -7,6 +7,12 @@
 // mirror: range, beam:{base,mult,rampTime,beams}
 // lantern: detect, fear (slow), rangeBuff, dmgBuff, range, owls:{count,dmg,rate,armorPierce}
 // tree: yield, direct, waveBonus, goldShare. All distances are meters, chances are fractions.
+//
+// v1.2 roles: every family has `kind` ('attack' | 'support' | 'economy'), `strong` and `weak`
+// lists of ROLE_TAGS and, for supports, `support` ('slow' | 'reveal'). A branch may override
+// `strong`/`weak` when its mechanics change the matchup (e.g. the armor-piercing sniper).
+// Upgrade efficiency rises with level (see EFFICIENCY below and efficiencyTable()).
+export const ROLE_TAGS = Object.freeze(['swarm', 'fast', 'armored', 'flying', 'hidden', 'tank']);
 export const TOWER_ORDER = ['sling', 'cannon', 'tree', 'lantern', 'fountain', 'hive', 'shroom', 'mirror'];
 export const COST_MULT = [1, 0.9, 1.6, 2.8, 5];
 const shot = (dmg, rate, range, extra = {}) => ({ dmg, rate, range, ...extra });
@@ -20,54 +26,128 @@ const owl = (detect, count, dmg) => ({
 });
 const tree = (income, goldShare = 0, direct = false, waveBonus = 0) => ({ yield: income, goldShare, direct, waveBonus });
 const branch = (id, name, desc, levels, overrides = {}) => ({ id, name, desc, levels, ...overrides });
-function family(id, name, role, unlockChapter, baseCost, air, dtype, levels, A, B) {
-  return { family: id, name, role, unlockChapter, baseCost, air, dtype, ground: true,
+const roles = (kind, strong, weak, support = null) => ({ kind, strong, weak, support });
+function family(id, name, role, unlockChapter, baseCost, air, dtype, tags, levels, A, B) {
+  return { family: id, name, role, unlockChapter, baseCost, air, dtype, ground: true, ...tags,
     limit: id === 'tree' ? 5 : null, levels, branches: { A, B } };
 }
 
 export const TOWERS = {
   sling: family('sling', '솔방울 새총', '한 마리씩 빠르게 쏴요', 1, 100, true, 'phys',
-    [shot(7, 1.6, 5.5), shot(10, 1.8, 5.5), shot(14, 2, 6)],
+    roles('attack', ['fast', 'flying', 'tank'], ['armored', 'swarm']),
+    [shot(7, 1.6, 5.5), shot(12, 1.8, 5.5), shot(22, 2, 6)],
     branch('sniper', '저격 망루', '멀리서 한 마리를 겨눠 갑옷을 뚫어요',
-      [shot(100, 0.55, 10), shot(160, 0.6, 12, { crit: 0.25 })], { air: true, dtype: 'pierce', limit: 8 }),
+      [shot(154, 0.55, 10), shot(230, 0.6, 12, { crit: 0.25 })],
+      { air: true, dtype: 'pierce', limit: 8, strong: ['tank', 'armored', 'flying'], weak: ['swarm'] }),
     branch('rapid', '연발 새총', '솔방울을 여러 발씩 쏴요',
-      [shot(12, 1.5, 6, { shots: 3 }), shot(16, 1.8, 6.5, { shots: 4 })])),
+      [shot(19, 1.5, 6, { shots: 3 }), shot(23, 1.8, 6.5, { shots: 4 })],
+      { strong: ['fast', 'flying'], weak: ['armored'] })),
   cannon: family('cannon', '밤송이 대포', '밤송이가 터져 땅 위의 무리를 맞혀요', 1, 150, false, 'blast',
-    [shot(22, 0.6, 6, { splash: 1.4 }), shot(32, 0.65, 6, { splash: 1.5 }), shot(46, 0.7, 6.5, { splash: 1.7 })],
+    roles('attack', ['swarm', 'armored'], ['fast', 'flying', 'hidden']),
+    [shot(22, 0.6, 6, { splash: 1.4 }), shot(39, 0.65, 6, { splash: 1.5 }), shot(65, 0.7, 6.5, { splash: 1.7 })],
     branch('mortar', '박격포', '멀리 있는 적을 밀어내요',
-      [shot(120, 0.4, 11, { minRange: 2, splash: 2.6, knock: 0.6 }), shot(260, 0.45, 13, { minRange: 2, splash: 3.2, knock: 0.8 })]),
+      [shot(197, 0.4, 9.5, { minRange: 2, splash: 2.1, knock: 0.6 }), shot(305, 0.45, 10.5, { minRange: 2, splash: 2.5, knock: 0.8 })]),
     branch('burst', '가시 폭탄', '밤송이가 터지면 가시가 흩어져요',
-      [shot(50, 0.7, 7, { splash: 1.4, burst: { count: 5, dmg: 22, splash: 1 } }),
-       shot(80, 0.8, 7, { splash: 1.5, burst: { count: 8, dmg: 34, splash: 1 } })])),
+      [shot(111, 0.7, 7, { splash: 1.4, burst: { count: 5, dmg: 49, splash: 1 } }),
+       shot(169, 0.8, 7, { splash: 1.5, burst: { count: 8, dmg: 72, splash: 1 } })])),
   fountain: family('fountain', '옹달샘 분수', '물결이 적을 적시고 느리게 해요', 2, 120, false, 'frost',
-    [water(1.2, 4, 0.30, 5.0), water(1.1, 6, 0.35, 5.3), water(1, 9, 0.40, 5.6)],
+    roles('support', ['fast'], ['tank'], 'slow'),
+    [water(1.2, 4, 0.30, 5.0), water(1.1, 7, 0.35, 5.3), water(1, 12, 0.40, 5.6)],
     branch('freeze', '얼음 샘', '차가운 물결로 적을 얼려요',
-      [water(1, 16, 0.4, 5.6, { freezeEvery: 3, freezeDur: 0.9 }), water(1, 28, 0.45, 6.0, { freezeEvery: 2, freezeDur: 1.3 })]),
+      [water(1, 23, 0.4, 5.6, { freezeEvery: 3, freezeDur: 0.9 }), water(1, 43, 0.45, 6.0, { freezeEvery: 2, freezeDur: 1.3 })],
+      { strong: ['fast', 'swarm'] }),
     branch('jet', '물대포', '센 물줄기가 적을 뒤로 밀어요',
-      [water(1, 30, 0, 6, { knock: 1.6, pierce: 1 }), water(1.2, 60, 0.3, 6.5, { knock: 2.4, pierce: 3 })])),
+      [water(1, 25, 0, 6, { knock: 1.6, pierce: 1 }), water(1.2, 61, 0.3, 6.5, { knock: 2.4, pierce: 3 })],
+      { weak: ['tank', 'flying'] })),
   hive: family('hive', '꿀벌집', '벌떼가 갑옷을 뚫는 독침을 쏴요', 3, 175, true, 'poison',
-    [hive(2, 4, 3), hive(3, 4, 3), hive(4, 5, 4)],
-    branch('queen', '여왕벌', '벌들이 흩어져 여러 적에게 독침을 쏴요', [hive(7, 5, 4), hive(10, 6, 5, 8)]),
-    branch('hornet', '말벌', '굵은 독침이 갑옷을 약하게 해요', [hive(4, 18, 5, 5, 2), hive(6, 30, 7, 5, 2)])),
+    roles('attack', ['armored', 'flying'], ['swarm']),
+    [hive(2, 4, 3), hive(3, 7, 5), hive(4, 11, 9)],
+    branch('queen', '여왕벌', '벌들이 흩어져 여러 적에게 독침을 쏴요', [hive(7, 15, 12), hive(10, 19, 15, 8)],
+      { strong: ['swarm', 'flying', 'armored'], weak: ['tank'] }),
+    branch('hornet', '말벌', '굵은 독침이 갑옷을 약하게 해요', [hive(4, 31, 9, 5, 2), hive(6, 47, 10, 5, 2)],
+      { strong: ['armored', 'tank', 'flying'] })),
   shroom: family('shroom', '번개 버섯', '번개가 가까운 적에게 튀어요', 4, 200, true, 'elec',
-    [arc(18, 0.9, 5.5, 3), arc(26, 1, 5.5, 3), arc(36, 1, 6.0, 4)],
-    branch('storm', '천둥 버섯', '번개가 더 멀리 여러 번 튀어요', [arc(50, 1, 6.0, 7, 3.2), arc(85, 1.2, 6.5, 10, 3.2)]),
+    roles('attack', ['swarm', 'armored'], ['tank']),
+    [arc(18, 0.9, 5.5, 3), arc(32, 1, 5.5, 3), arc(52, 1, 6.0, 4)],
+    branch('storm', '천둥 버섯', '번개가 더 멀리 여러 번 튀어요', [arc(76, 1, 6.0, 7, 3.2), arc(112, 1.2, 6.5, 10, 3.2)]),
     branch('coil', '감전 버섯', '강한 번개가 적을 잠시 멈춰요',
-      [{ ...arc(130, 0.8, 6.0, 1), stun: 0.5, splash: 0.6 }, { ...arc(260, 0.9, 6.5, 1), stun: 0.5, splash: 1 }])),
+      [{ ...arc(153, 0.8, 6.0, 1), stun: 0.5, splash: 0.6 }, { ...arc(274, 0.9, 6.5, 1), stun: 0.5, splash: 1 }],
+      { strong: ['tank', 'armored'], weak: ['swarm'] })),
   mirror: family('mirror', '햇살 거울', '한 적을 오래 비출수록 세져요', 5, 250, true, 'beam',
-    [light(14, 6.5), light(20, 6.5), light(28, 7)],
-    branch('lens', '돋보기', '빛을 모아 한 적을 세게 비춰요', [light(40, 7, 8, 4), light(70, 8, 8, 4)]),
-    branch('prism', '프리즘', '빛을 나누어 여러 적을 비춰요', [light(26, 7, 3, 1.5, 3), light(38, 7.5, 3, 1.5, 5)])),
+    roles('attack', ['tank', 'flying'], ['swarm']),
+    [light(14, 6.5), light(28, 6.5), light(54, 7)],
+    branch('lens', '돋보기', '빛을 모아 한 적을 세게 비춰요', [light(53, 7, 8, 4), light(106, 8, 8, 4)]),
+    branch('prism', '프리즘', '빛을 나누어 여러 적을 비춰요', [light(47, 7, 3, 1.5, 3), light(56, 7.5, 3, 1.5, 5)],
+      { strong: ['swarm', 'flying'], weak: ['tank'] })),
   lantern: family('lantern', '반딧불 등', '숨은 적을 찾고 곁의 초소를 도와요', 2, 125, false, 'phys',
+    roles('support', ['hidden'], [], 'reveal'),
     [lamp(5.4, 0.1, 0.1), lamp(5.8, 0.12, 0.12), lamp(6.2, 0.15, 0.15)],
     branch('bell', '경보 종', '곁의 초소가 더 세게 쏴요', [lamp(6.2, 0.15, 0.15, 0.2), lamp(7.0, 0.15, 0.2, 0.3)]),
-    branch('owl', '부엉이 둥지', '나는 적과 숨은 적부터 쪼아요', [owl(6.2, 1, 45), owl(6.6, 2, 70)], { air: true, dtype: 'phys' })),
-  tree: family('tree', '도토리 나무', '웨이브마다 도토리가 열려요', 1, 150, false, 'phys',
-    [tree(25), tree(40), tree(60)],
-    branch('goldtree', '황금 도토리나무', '귀한 황금 도토리가 열려요', [tree(110, 0.2), tree(190, 0.2)]),
+    branch('owl', '부엉이 둥지', '나는 적과 숨은 적부터 쪼아요', [owl(6.2, 1, 45), owl(6.6, 2, 70)],
+      { air: true, dtype: 'phys', strong: ['hidden', 'flying'] })),
+  tree: family('tree', '도토리 나무', '웨이브마다 도토리가 열려요', 1, 60, false, 'phys',
+    roles('economy', [], []),
+    // §20.D D8: a new tree pays back in 6–8 waves, each upgrade in 4–6 (golden pieces are worth
+    // COIN.goldMul, markets add their clear-bonus share); TUNING.treeMul scales the table per chapter.
+    [tree(8), tree(18), tree(36)],
+    branch('goldtree', '황금 도토리나무', '귀한 황금 도토리가 열려요', [tree(37, 0.2), tree(67, 0.2)]),
     branch('market', '도토리 장터', '지갑을 채우고 웨이브 보너스를 늘려요',
-      [tree(80, 0, true, 0.1), tree(140, 0, true, 0.2)])),
+      [tree(64, 0, true, 0.08), tree(116, 0, true, 0.15)])),
 };
 export function levelCost(family, level) {
   return Math.round(TOWERS[family].baseCost * COST_MULT[level - 1]);
+}
+// Role tags of a family at a level (Lv4–5 use the branch's override when it has one).
+export function towerRoles(family, level = 1, key = null) {
+  const f = TOWERS[family], b = level >= 4 && key ? f.branches[key] : null;
+  return { kind: f.kind, support: f.support, strong: [...(b?.strong ?? f.strong)], weak: [...(b?.weak ?? f.weak)] };
+}
+
+// ---- Upgrade efficiency budget (§20.11 with §20.D D9) ----
+// Each branch is measured on its primary metric per acorn invested (cumulative level costs):
+// focused branches on single-target DPS, crowd branches on throughput = single-target DPS × typical
+// targets. Lv2–3 use the family metric. Targets: about 1.05× (Lv2), 1.1× (Lv3), 1.2× (Lv4) and at
+// most 1.35× (Lv5) of Lv1 on the same metric. Lanterns (support) and trees (payback) are excluded.
+export const EFFICIENCY = Object.freeze({ curve: Object.freeze([1, 1.05, 1.1, 1.2, 1.35]), spacing: 1.2, baseCrit: 0.06,
+  crowd: Object.freeze({ cannon: true, fountain: true, shroom: true, storm: true, prism: true, queen: true, mortar: true,
+    burst: true, freeze: true }) });
+function singleTarget(b) {
+  const crit = 1 + EFFICIENCY.baseCrit + (b.crit ?? 0);
+  if (b.beam) return b.beam.base * b.beam.mult * crit;
+  if (b.owls) return b.owls.dmg * b.owls.rate * b.owls.count * crit;
+  if (b.bees) return b.bees * b.sting * b.rate * crit + b.poison * b.poisonMax;
+  if (b.pulse) return b.dmg / b.pulse * crit;
+  return (b.dmg ?? 0) * (b.rate ?? 0) * (b.shots ?? 1) * crit;
+}
+function targets(b) {
+  if (b.beam?.beams > 1) return b.beam.beams;
+  if (b.chains > 1) return (1 - 0.8 ** b.chains) / (1 - 0.8);
+  if (b.pulse) return 1 + b.range / EFFICIENCY.spacing;
+  if (b.splash) return 1 + b.splash / EFFICIENCY.spacing;
+  return 1;
+}
+export function efficiencyMetric(b, crowd) {
+  if (!crowd) return singleTarget(b);
+  let total = singleTarget(b) * targets(b);
+  if (b.burst) total += b.burst.count * b.burst.dmg * b.rate * 0.3;          // about 30 % of shards land on a body
+  if (b.bees > 1 && b.poisonMax) total += b.poison * b.poisonMax * (Math.min(b.bees, 3) - 1); // a spread swarm poisons up to 3 bodies
+  return total;
+}
+// [{ level, key, id, ratio }] for every attacking level of a family (ratio vs Lv1 on the same metric).
+export function efficiencyTable(family) {
+  const f = TOWERS[family], rows = [];
+  if (f.kind === 'economy' || family === 'lantern') return rows;
+  let invested = 0;
+  const cum = [];
+  for (let l = 1; l <= 5; l++) { invested += levelCost(family, l); cum.push(invested); }
+  const familyCrowd = !!EFFICIENCY.crowd[family];
+  const per = (b, l, crowd) => efficiencyMetric(b, crowd) / cum[l - 1];
+  f.levels.forEach((b, i) => rows.push({ level: i + 1, key: null, id: null,
+    ratio: per(b, i + 1, familyCrowd) / per(f.levels[0], 1, familyCrowd) }));
+  for (const [key, br] of Object.entries(f.branches)) {
+    const crowd = !!EFFICIENCY.crowd[br.id];
+    br.levels.forEach((b, i) => rows.push({ level: i + 4, key, id: br.id,
+      ratio: per(b, i + 4, crowd) / per(f.levels[0], 1, crowd) }));
+  }
+  return rows;
 }

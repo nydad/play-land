@@ -85,6 +85,15 @@ Object.assign(symbols,{
   prism:detail(mirror,path('m20 2 16 32H4z','#b2e0f6')+path('m19 17 13 9m-12-6 13 10','none','#ed9889')),
   bell:detail(lantern,path('M5 30q6-3 6-13 1-15 14-11 6 2 6 13l4 11z',gold)+dot(20,33,3,wood)),
   goldtree:detail(tree,acorn),market:detail(tree,path('M6 18h28v18H6z',wood)+path('m3 18 6-12h22l6 12q-4 6-9 1-5 5-9 0-5 5-9 0-5 5-7-1z','#ec765b')),
+  honey:path('m25 15 9-12','none',wood,3.2)+path('M7 19q-3 16 13 17 16-1 13-17z','#e7a13a')+
+    path('M8 28q12 4 24 0','none','#fff1cd',2.4)+oval(20,18,13.5,4.2,'#c9792b')+
+    path('M10 18q1 7 3.5 6.5 2-.5 2.3-3.4.5 5.5 3.4 5.6 2.6 0 2.8-4 .6 3.6 2.8 3.4 2.2-.4 2.7-5.4','#ffd15c','#a5621f',1.6)+shine('M11 27q1 3 3 5'),
+});
+// Hero controller cards draw the honey pot with a hint of the boost they give.
+Object.assign(symbols,{
+  honeyWide:detail(symbols.honey,oval(20,20,15,15,'none','#e7a13a',4)+oval(20,20,7,7,'#ffd15c')),
+  honeyFast:detail(symbols.honey,bolt),
+  evolve:detail(symbols.hero,symbols.star),
 });
 export const towerColors = {sling:'#a47345',cannon:'#78667c',tree:'#719849',lantern:'#f4c54f',fountain:'#61b9d8',hive:'#efa234',shroom:'#9c72b6',mirror:'#e5dd8a'};
 const markup = Object.create(null);

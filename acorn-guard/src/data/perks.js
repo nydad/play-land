@@ -3,6 +3,8 @@
  * mul is a factor (1.20 for +20%); add is in stat units (0.08 for eight points).
  * special uses its contract key; instant grants money × chapter; multi applies
  * its effects in order. Family tags identify relevant towers for the offer tray.
+ * Cards last for the whole run (they carry across chapters). Common and rare cards stack
+ * to max (3 unless set), epics once. Percent bonuses of one stat add, never compound.
  */
 const tower = (family, stat, change) => ({ kind: 'towerStat', family, stat, ...change });
 const hero = (stat, change) => ({ kind: 'heroStat', stat, ...change });
@@ -24,7 +26,9 @@ export const PERKS = [
   card('common', 'treeYield', '풍년', '도토리 나무의 수확이 20% 늘어요.', ['tree'], tower('tree', 'yield', { mul: 1.2 })),
   card('common', 'allDmg', '수비대 훈련', '모든 초소의 피해가 6% 늘어요.', [], tower('all', 'dmg', { mul: 1.06 })),
   card('common', 'allRange', '높은 망루', '모든 초소가 6% 더 멀리 닿아요.', [], tower('all', 'range', { mul: 1.06 })),
-  { ...card('common', 'heroDmg', '대장의 팔심', '대장이 던지는 솔방울의 피해가 30% 늘어요.', [], hero('dmg', { mul: 1.3 })), lastOfferChapter: 2 },
+  card('common', 'heroDmg', '대장의 팔심', '대장이 던지는 솔방울의 피해가 30% 늘어요.', [], hero('dmg', { mul: 1.3 })),
+  { ...card('common', 'honeyWide', '넓은 꿀단지', '끈끈이 꿀단지가 25% 더 넓게 퍼져요.', [], hero('honeyR', { mul: 1.25 })), max: 2 },
+  { ...card('common', 'honeyQuick', '재빠른 꿀단지', '끈끈이 꿀단지를 10% 더 빨리 다시 써요.', [], hero('honeyCd', { mul: 0.9 })), max: 2 },
   card('common', 'magnet', '큰 볼주머니', '도토리를 35% 더 멀리서 당겨요.', [], hero('magnet', { mul: 1.35 })),
   card('common', 'speed', '날쌘 발', '대장이 10% 더 빨리 달려요.', [], hero('speed', { mul: 1.1 })),
   card('common', 'auraRange', '큰 목소리', '대장의 응원이 25% 더 멀리 닿아요.', [], hero('auraR', { mul: 1.25 })),
@@ -38,7 +42,7 @@ export const PERKS = [
   card('rare', 'cheer', '신나는 응원', '응원하면 초소 공격 속도가 15%p 더 올라요.', [], hero('cheer', { add: 0.15 })),
   card('rare', 'ultCharge', '솔방울 장전', '솔방울 폭격의 힘이 30% 더 빨리 차요.', [], hero('ultCharge', { mul: 1.3 })),
   card('rare', 'acornValue', '통통한 도토리', '도토리 한 알의 값이 12% 올라요.', [], eco('coinValue', { mul: 1.12 })),
-  card('rare', 'goldChance', '황금빛 숲', '황금 도토리가 나올 확률이 4%p 올라요.', [], eco('goldChance', { add: 0.04 })),
+  card('rare', 'goldChance', '황금빛 숲', '황금 도토리가 나올 확률이 2%p 올라요.', [], eco('goldChance', { add: 0.02 })),
   card('rare', 'crit', '급소 찌르기', '대장과 초소가 두 배 피해를 줄 확률이 8%p 올라요.', [], tower('all', 'crit', { add: 0.08 })),
   card('epic', 'chainPop', '펑펑 연쇄', '적이 쓰러지면 8% 확률로 1.6m 안에서 펑 터져요. 피해는 40에서 웨이브와 함께 자라요.', [], special('chainPop')),
   card('epic', 'bossHunter', '보스 사냥꾼', '보스가 받는 피해가 25% 늘어요.', [], special('bossHunter')),

@@ -1,4 +1,5 @@
 import { MAP } from '../data/map.js';
+import { CHAPTERS } from '../data/chapters.js';
 import { ENEMIES } from '../data/enemies.js';
 import { PAD } from '../data/constants.js';
 import { Assets, RigBatches, towerStarHeight } from './art.js';
@@ -20,6 +21,9 @@ import './level-up.css';
 function findId(list, id) {
   for (const row of list) if (row.id === id) return row;
 }
+// Hero controller stages 1–4 (levels 5/10/15/20, §20.17): each wears its own glow.
+const STAGE_COLORS = [0xffffff, 0x8fe3ff, 0xa8f07a, 0xffa94d, 0xffd23f];
+const HONEY = 0xf2a62a, HONEY_DARK = 0xb8661c, HONEY_LIGHT = 0xffe29a;
 export function createView(canvas, options = {}) {
   const routes = routesOf(MAP),
     camera = new CameraFollow(MAP, routes),
@@ -34,6 +38,7 @@ export function createView(canvas, options = {}) {
   const terrain = new Terrain(stage.scene, MAP, routes, assets, batches, fx, scenery);
   const ambient = new Ambient(stage.scene, terrain, fx, scenery);
   const enemies = new Enemies(stage.scene, assets, batches, terrain, fx, camera.camera, feel);
+  enemies.routes = routes;
   const items = new Items(stage.scene, assets, batches, terrain, fx);
   const village = new Village(assets, batches, terrain, fx, enemies),
     numbers = new Numbers(canvas, camera);
@@ -48,7 +53,10 @@ export function createView(canvas, options = {}) {
     bossIds = new Set(),
     goldWaves = new Set(),
     starBursts = new Set(),
-    locations = new Map();
+    locations = new Map(),
+    // Honey pools live in the view from their event; enemies read the same list for the amber tint.
+    pools = enemies.pools,
+    heroShots = new Map();
   let latestWave = 0, lastSimTime = 0, lastMultiStop = -Infinity;
   let previewPlot = null, previewRange = 0;
   let gen = null,
@@ -67,6 +75,8 @@ export function createView(canvas, options = {}) {
     lastSimTime = s.t;
     goldWaves.clear();
     starBursts.clear();
+    pools.length = 0;
+    heroShots.clear();
     ambient.reset();
     feel.reset();
     lastMultiStop = -Infinity;
@@ -98,6 +108,105 @@ export function createView(canvas, options = {}) {
     scenery.resize(w, h);
     numbers.resize(w, h);
   }
+  function poolRecord(x, z, r, life, id) {
+    // Blobs around the rim make the pool read as poured honey, not a range ring.
+    const seed = Math.abs(x * 12.9898 + z * 78.233) % 1;
+    const blobs = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (seed + i / 6 + 0.07 * Math.sin(i * 2.3)) * Math.PI * 2;
+      blobs.push([Math.cos(a), Math.sin(a), 0.2 + 0.12 * ((i * 0.618 + seed) % 1)]);
+    }
+    return { id, x, z, y: terrain.height(x, z), r, life, age: 0, drip: 0, blobs, seen: 0 };
+  }
+  function honeyPool(e, s) {
+    if (!Number.isFinite(e.x) || !Number.isFinite(e.z)) return;
+    const r = Number.isFinite(e.r) && e.r > 0 ? e.r : 3.5;
+    const evolved = (s.hero.stage ?? 0) >= 4;
+    const life = [e.dur, e.life].find(v => Number.isFinite(v) && v > 0) ??
+      (evolved ? FEEL.honeyEvolvedTime : FEEL.honeyTime);
+    const y = terrain.height(e.x, e.z);
+    // Without the sim's pool list, keep our own from the event.
+    if (!Array.isArray(s.pools)) {
+      pools.push(poolRecord(e.x, e.z, r, life, null));
+      if (pools.length > 6) pools.shift();
+    }
+    // Animals caught by the drop keep the slow for the pool's whole time, even after walking out.
+    for (const m of s.enemies)
+      if ((m.x - e.x) ** 2 + (m.z - e.z) ** 2 <= (r + (m.size ?? 0.5)) ** 2) enemies.sticky.set(m.id, enemies.clock + life);
+    // The pot tips over: honey pours from above and splashes.
+    for (let i = 0; i < 10; i++) {
+      const a = i * 2.39996, d = 0.25 * r * Math.sqrt((i + 0.5) / 10);
+      fx.particle('drop', e.x + d * Math.cos(a), y + 2.4 + 0.25 * (i % 3), e.z + d * Math.sin(a),
+        0, -1.5, 0, i % 2 ? HONEY : HONEY_LIGHT, 0.11, 0.42, 9);
+    }
+    fx.burst('drop', e.x, y + 0.15, e.z, 12, HONEY, 2.2);
+    fx.ring(e.x, e.z, r * 1.05, HONEY, 0.45, 0.88, y + 0.07);
+    if (camera.project(e.x, 0.3, e.z).onScreen) feel.bump(0.12);
+  }
+  // The sim keeps `s.pools` ({ id, x, z, r, t, dur }); mirror it so drips and blobs persist per pool.
+  function syncPools(s) {
+    if (!Array.isArray(s.pools)) return;
+    const mark = ++syncPools.frame;
+    for (const sp of s.pools) {
+      if (!Number.isFinite(sp.x) || !Number.isFinite(sp.z)) continue;
+      let p = pools.find(row => row.id === sp.id);
+      if (!p) {
+        p = poolRecord(sp.x, sp.z, sp.r > 0 ? sp.r : 3.5, sp.dur > 0 ? sp.dur : FEEL.honeyTime, sp.id);
+        pools.push(p);
+      }
+      p.r = sp.r > 0 ? sp.r : p.r;
+      p.life = sp.dur > 0 ? sp.dur : p.life;
+      if (Number.isFinite(sp.t)) p.age = Math.max(0, p.life - sp.t);
+      p.seen = mark;
+    }
+    let n = 0;
+    for (const p of pools) if (p.seen === mark) pools[n++] = p;
+    pools.length = n;
+  }
+  syncPools.frame = 0;
+  function drawPools(s, dt) {
+    syncPools(s);
+    const own = !Array.isArray(s.pools);
+    let n = 0;
+    for (const p of pools) {
+      if (own) p.age += dt;
+      if (p.age >= p.life) continue;
+      pools[n++] = p;
+      const grow = Math.min(1, p.age / FEEL.honeyGrow);
+      const fade = Math.min(1, (p.life - p.age) / 0.5);
+      const r = p.r * (0.55 + 0.45 * (1 - (1 - grow) ** 2));
+      const y = p.y + 0.031;
+      fx.mark(p.x, y, p.z, r, HONEY, 0.5 * fade, 0.001);
+      fx.mark(p.x, y + 0.002, p.z, r, HONEY_DARK, 0.62 * fade, 0.9);
+      for (const [cx, cz, size] of p.blobs)
+        fx.mark(p.x + cx * r * 0.93, y + 0.001, p.z + cz * r * 0.93, r * size, HONEY, 0.5 * fade, 0.001);
+      fx.mark(p.x - r * 0.22, y + 0.004, p.z - r * 0.18, r * 0.24, HONEY_LIGHT, 0.42 * fade, 0.001);
+      fx.mark(p.x + r * 0.3, y + 0.004, p.z + r * 0.12, r * 0.12, HONEY_LIGHT, 0.36 * fade, 0.001);
+      // Slow bubbles and drips keep the pool alive without new draw calls.
+      p.drip -= dt;
+      if (p.drip <= 0 && fade > 0.3) {
+        p.drip = 0.11 / feel.motion;
+        const a = Math.random() * Math.PI * 2, d = r * Math.sqrt(Math.random()) * 0.85;
+        fx.particle('drop', p.x + d * Math.cos(a), y + 0.02, p.z + d * Math.sin(a), 0, 0.7, 0,
+          Math.random() < 0.5 ? HONEY : HONEY_LIGHT, 0.075, 0.34, 3.5);
+      }
+    }
+    pools.length = n;
+  }
+  function heroGlow(s, time) {
+    const stage = Math.max(0, Math.min(STAGE_COLORS.length - 1, s.hero.stage | 0));
+    if (!stage || s.phase === 'victory') return;
+    const tint = STAGE_COLORS[stage], h = s.hero;
+    const y = terrain.height(h.x, h.z) + (h.padPlotId != null ? 0.22 : 0);
+    const pulse = 0.5 + 0.5 * Math.sin(time * 3.2);
+    fx.mark(h.x, y + 0.058, h.z, 1.05 + 0.04 * pulse, tint, 0.42 + 0.2 * pulse, 0.9);
+    fx.glow(h.x, y + 0.75, h.z, 0.75 + 0.12 * pulse, tint, 0.35 * feel.flash);
+    // One orbiting spark per stage: a quiet rank badge around the feet.
+    for (let i = 0; i < stage; i++) {
+      const a = time * 1.7 + i * Math.PI * 2 / stage;
+      fx.facingStar(h.x + 0.82 * Math.cos(a), y + 0.22 + 0.05 * Math.sin(time * 4 + i), h.z + 0.82 * Math.sin(a), 0.07, tint);
+    }
+  }
   function event(e, s, index) {
     const h = s.hero;
     switch (e.type) {
@@ -110,7 +219,7 @@ export function createView(canvas, options = {}) {
       case 'chapterStart':
         if ((!load || e.chapter > 1) && s.mode !== 'endless' && e.newPaths?.length) {
           terrain.start(s, e.newPaths, e.chapter);
-          camera.open(e.newPaths);
+          camera.open(e.newPaths, CHAPTERS[e.chapter - 1]?.tour);
         }
         break;
       case 'bossAbility':
@@ -129,7 +238,27 @@ export function createView(canvas, options = {}) {
       case 'shot':
         if (e.kind === 'ultCone') items.fallingCone(e, s);
         else fx.shot(e, village.muzzle(e.owner), s.fever.t > 0);
+        if (e.owner === 'hero' && e.targetId != null) heroShots.set(e.targetId, clock);
         break;
+      case 'honey':
+        honeyPool(e, s);
+        break;
+      case 'rush': {
+        const m = enemies.find(e.id);
+        if (m) {
+          const y = terrain.height(m.x, m.z);
+          fx.burst('dust', m.x, y + 0.1, m.z, 5, 0xc9a477, 1.4);
+          fx.ring(m.x, m.z, 0.9, 0xff5a3c, 0.32, 0.8, y + 0.06);
+        }
+        break;
+      }
+      case 'heroEvolve': {
+        const tint = STAGE_COLORS[Math.min(STAGE_COLORS.length - 1, Math.max(1, e.stage | 0))];
+        fx.levelUp(h.x, h.z);
+        fx.ring(h.x, h.z, 4.2, tint, 0.8, 0.82);
+        fx.sparkles(h.x, 1.1, h.z, 22, 3.4, false, 0.6);
+        break;
+      }
       case 'spawn':
         if (e.bush) {
           const animal=enemies.find(e.id);
@@ -156,6 +285,15 @@ export function createView(canvas, options = {}) {
           maxHp, !!group,
         );
         enemies.hit(e.id);
+        // Hero throws stagger their target (§20.15). Hits name their source in `by`; an event
+        // without it falls back to matching the hero's recent shot at this target.
+        const thrown = heroShots.get(e.id);
+        const fromHero = e.by !== undefined ? e.by === 'hero'
+          : e.owner === 'hero' || (thrown !== undefined && clock - thrown <= FEEL.heroShotWindow);
+        if (fromHero) {
+          heroShots.delete(e.id);
+          enemies.stagger(e.id);
+        }
         fx.hit(e, y - height * 0.25);
         if (e.crit && (enemy?.boss || bossIds.has(e.id))) feel.hitStop();
         else if (e.crit && enemy?.elite) feel.hitStop(FEEL.bigCritStop);
@@ -297,8 +435,12 @@ export function createView(canvas, options = {}) {
       case 'bossLeak':
         if (e.type === 'leak' && ENEMIES[e.enemy]?.boss) break;
         enemies.leak(e, s, locations.get(e.id));
-        feel.bump(e.type === 'bossLeak' ? FEEL.maxFrameTrauma : FEEL.leak * Math.min(1.5, Math.sqrt(e.bite / 2)));
+        feel.bump(e.type === 'bossLeak' ? FEEL.maxFrameTrauma : FEEL.leak * Math.min(1.5, Math.sqrt((e.bite || 1) / 2)));
         fx.burst('chip', s.barn.x, 1.4, s.barn.z, 5, 0xb88253, 2);
+        // A leak must read as damage: a red pulse around the barn and the bite above it (§20 threat feedback).
+        fx.ring(s.barn.x, s.barn.z, MAP.barn.r + 1.1, 0xff4b36, 0.5, 0.84);
+        if (e.type === 'leak' && e.bite > 0)
+          numbers.add('barn', e.bite, s.barn.x, terrain.height(s.barn.x, s.barn.z) + 3.4, s.barn.z, 'bite', false, s.barn.maxHp);
         break;
       case 'levelUp':
         feel.level = FEEL.levelTime;
@@ -392,6 +534,7 @@ export function createView(canvas, options = {}) {
     blast = null;
     for (const w of s.wave.running) if (w.mod === 'gold') goldWaves.add(w.globalIndex);
     for (let i = 0; i < pending.length; i++) event(pending[i], s, i);
+    for (const [id, at] of heroShots) if (clock - at > FEEL.heroShotWindow) heroShots.delete(id);
     for (const id of goldWaves) {
       let alive = false;
       for (const w of s.wave.running) if (id === w.globalIndex) { alive = true; break; }
@@ -404,8 +547,10 @@ export function createView(canvas, options = {}) {
     stage.lightAt(camera.point, camera.distance);
     terrain.update(s, dt, clock);
     ambient.update(s,clock*feel.motion,camera.point);
+    drawPools(s, dt);
     enemies.update(s, dt, s.t, realDt);
     village.update(s, dt, clock, camera.overview);
+    heroGlow(s, clock);
     if (previewPlot && previewRange>0 && previewPlot===s.hero.padPlotId) {
       const plot=findId(s.plots,previewPlot);
       if (plot && plot.towerId==null)

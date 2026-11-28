@@ -55,7 +55,8 @@ export class Grid {
     const index = bucket?.indexOf(item) ?? -1;
     if (index >= 0) bucket.splice(index, 1);
   }
-  near(x, z, r, out) {
+  // limit/accept bound a scan (e.g. a ladybug's neighbours): stop after `limit` accepted bodies.
+  near(x, z, r, out, limit = Infinity, accept = null) {
     out.length = 0;
     // Bodies live in their center cell, including elites. Coins have zero radius.
     const span = r + this.maxSize, right = Math.floor((x + span) / 4), bottom = Math.floor((z + span) / 4);
@@ -63,7 +64,10 @@ export class Grid {
       for (let j = Math.floor((z - span) / 4); j <= bottom; j++) {
         const bucket = this.buckets.get(i * 65536 + j);
         if (bucket) for (const e of bucket) {
-          if ((e.x - x) ** 2 + (e.z - z) ** 2 <= (r + (e.size ?? 0)) ** 2) out.push(e);
+          if ((e.x - x) ** 2 + (e.z - z) ** 2 <= (r + (e.size ?? 0)) ** 2 && (!accept || accept(e))) {
+            out.push(e);
+            if (out.length >= limit) return out;
+          }
         }
       }
     }

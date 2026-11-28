@@ -1,0 +1,573 @@
+import { isMainThread, workerData } from 'node:worker_threads';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createSim, RULES_VERSION } from '../src/sim/index.js';
+import { createBot } from '../src/sim/bot.js';
+import { navigator } from '../src/sim/bot-nav.js';
+import { coverage, routes } from '../src/sim/world.js';
+import { MAP } from '../src/data/map.js';
+import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
+import { checkMonitor, median, parseOptions, runJobs, serveJobs } from './fun-metrics.mjs';
+
+// Port of the original fun/newbie mover and hintFollower, including its
+// reaction delay, first-card picks and independent seeded decisions.
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+function lcg(seed) {
+  let n = (seed * 2654435761) >>> 0 || 1;
+  return () => { n = (Math.imul(n, 1664525) + 1013904223) >>> 0; return n / 4294967296; };
+}
+const lengths = new Map(MAP.paths.map(p => [p.id, p.points.slice(1).reduce((sum, [x, z], i) =>
+  sum + Math.hypot(x - p.points[i][0], z - p.points[i][1]), 0)]));
+const remaining = e => (lengths.get(e.pathId) ?? 100) - e.d;
+
+function makeMover(sim, rnd) {
+  const s = sim.state, nav = navigator(s);
+  let path = [], replan = 0, anchor = null, stalled = 0, bypass = null, bypassTime = 0, moving = false, lastKey = null;
+  return {
+    stop() { sim.setMove(0, 0); moving = false; stalled = 0; bypass = null; },
+    // returns true when arrived
+    go(goal, dt) {
+      const h = s.hero;
+      if (!goal) { this.stop(); return true; }
+      const key = goal.key ?? (Math.round(goal.x * 2) + ',' + Math.round(goal.z * 2));
+      if (key !== lastKey) { replan = 0; lastKey = key; }
+      replan -= dt;
+      if (dist(h, goal) <= (goal.radius ?? 0.4)) { this.stop(); return true; }
+      if (!anchor || dist(h, anchor) > 0.35) { anchor = { x: h.x, z: h.z }; stalled = 0; }
+      else if (moving) stalled += dt;
+      if (stalled > 0.75) {
+        const a = rnd() * Math.PI * 2;
+        bypass = { x: Math.cos(a), z: Math.sin(a) }; bypassTime = 0.35; replan = stalled = 0;
+      }
+      if (bypass) { sim.setMove(bypass.x, bypass.z); bypassTime -= dt; if (bypassTime <= 0) bypass = null; return false; }
+      if (replan <= 0) { path = nav.route(h, goal); replan = 0.5; }
+      while (path.length && dist(h, path[0]) < 0.22) path.shift();
+      const p = path[0];
+      if (!p) { sim.setMove(0, 0); moving = false; return false; }
+      const dx = p.x - h.x, dz = p.z - h.z;
+      const speed = 6 * (1 + 0.1 * (s.perks.owned.find(o => o.id === 'speed')?.stacks ?? 0));
+      const scale = Math.max(speed * dt, Math.hypot(dx, dz));
+      sim.setMove(dx / scale, dz / scale); moving = true;
+      return false;
+    },
+  };
+}
+
+function piles(s, filter = () => true) {
+  const map = new Map();
+  for (const q of s.coins) {
+    if (q.state !== 'rest' || !filter(q)) continue;
+    const key = Math.floor(q.x / 3) + ',' + Math.floor(q.z / 3);
+    let p = map.get(key);
+    if (!p) { p = { x: 0, z: 0, value: 0, key: 'pile' + key }; map.set(key, p); }
+    p.x += q.x * q.value; p.z += q.z * q.value; p.value += q.value;
+  }
+  const out = [...map.values()];
+  for (const p of out) { p.x /= p.value; p.z /= p.value; p.radius = 1; }
+  return out;
+}
+
+const padOf = p => ({ x: p.padX, z: p.padZ, radius: 0.45, key: 'pad' + p.id });
+const introHint = { mouse: 'sling', weasel: 'sling', ant: 'cannon', mole: 'lantern', snail: 'cannon', crow: 'sling', caterpillar: 'hive',
+  butterfly: 'sling', beetle: 'shroom', hedgehog: 'hive' };
+function todoHint(todo) {
+  for (const l of todo) {
+    if (l.includes('반딧불 등을 세워요')) return 'lantern';
+    if (l.startsWith('하늘로 와요')) return l.includes('새총') ? 'sling' : 'hive';
+    if (l.startsWith('단단한 적')) return 'cannon';
+  }
+  return null;
+}
+function ultButton(sim, rnd, lo, hi, needEnemy) {
+  const s = sim.state; let at = null;
+  return now => {
+    if (!s.hero.ultReady) { at = null; return; }
+    if (at === null) at = now + lo + (hi - lo) * rnd();
+    if (now >= at && (s.phase === 'wave' || s.phase === 'countdown')) {
+      if (needEnemy && !s.enemies.some(e => dist(e, s.hero) <= 10)) return;
+      sim.cmd({ type: 'ult' }); at = null;
+    }
+  };
+}
+
+// (1) Does exactly what the todo lines and the gold "추천" band say, 1.5–3 s late.
+function hintFollower(sim, rnd, mover) {
+  const s = sim.state, plot = id => s.plots.find(p => p.id === id);
+  let now = 0, action = null, pending = null, onPadSince = null, branchAt = null, hinted = null;
+  const seen = new Set();
+  const ult = ultButton(sim, rnd, 2, 4, false);
+  const react = () => 1.5 + 1.5 * rnd();
+  function desired(todo, rec) {
+    const has = txt => todo.some(l => l.includes(txt));
+    if (has('기절했어요') || has('들쑤셔요')) {
+      let best = null;
+      for (const t of s.towers) if ((t.stunned || t.disabled) && t.type !== 'tree' && (!best || dist(t, s.hero) < dist(best, s.hero))) best = t;
+      if (best) return { key: 'wake' + best.id, kind: 'wake', plot: plot(best.plotId) };
+    }
+    if (has('곳간이 위험해요')) {
+      let lead = null;
+      for (const e of s.enemies) if (e.type !== 'toad' && (!lead || remaining(e) < remaining(lead))) lead = e;
+      if (lead && remaining(lead) < 30) return { key: 'guard', kind: 'chase', target: lead };
+    }
+    if (s.crates.length) {
+      let c = null;
+      for (const q of s.crates) if (!c || dist(q, s.hero) < dist(c, s.hero)) c = q;
+      return { key: 'crate' + c.id, kind: 'point', goal: { x: c.x, z: c.z, radius: 0.75, key: 'crate' + c.id } };
+    }
+    const r = rec ? plot(rec) : null;
+    if (r && !r.towerId) return { key: 'build' + r.id, kind: 'build', plot: r };
+    if (has('도토리를 주워요')) return { key: 'coin', kind: 'coin' };
+    if (has('보스가 곳간에')) {
+      const boss = s.enemies.find(e => e.boss);
+      if (boss) return { key: 'boss', kind: 'chase', target: boss };
+    }
+    if (r) return { key: 'up' + r.id, kind: 'upgrade', plot: r };
+    if (has('강화돼요')) {
+      let best = null;
+      for (const t of s.towers) if (t.level < 5 && (!best || dist(plot(t.plotId), s.hero) < dist(plot(best.plotId), s.hero))) best = t;
+      if (best) return { key: 'up' + best.plotId, kind: 'upgrade', plot: plot(best.plotId) };
+    }
+    return null;
+  }
+  function family(p, todo) {
+    const opts = sim.buildOptions(p.id).filter(o => !o.locked && !o.limitReached && o.affordable && o.covers !== false);
+    if (!opts.length) return null;
+    const want = todoHint(todo) ?? (hinted && hinted.until > now ? hinted.family : null);
+    if (want) {
+      const o = opts.find(o => o.family === want);
+      const owned = s.towers.filter(t => t.type === want);
+      const ok = want === 'lantern' ? !owned.some(t => dist(t, p) < 14) : owned.length < 3;
+      if (o && ok) return want;
+    }
+    return opts.find(o => o.family !== 'tree')?.family ?? null;   // leftmost affordable card
+  }
+  return {
+    reset() { action = pending = null; onPadSince = branchAt = null; },
+    tick(dt, { todo, rec }) {
+      now += dt;
+      for (const e of s.enemies) if (!seen.has(e.type)) {
+        seen.add(e.type);
+        if (introHint[e.type] && s.unlocked.includes(introHint[e.type])) hinted = { family: introHint[e.type], until: now + 60 };
+      }
+      ult(now);
+      const want = desired(todo, rec);
+      if ((want?.key ?? null) !== (action?.key ?? null)) {
+        if (!pending || pending.key !== (want?.key ?? null)) pending = { key: want?.key ?? null, at: now + react() };
+        if (now >= pending.at) { action = want; pending = null; onPadSince = branchAt = null; }
+      } else { pending = null; if (want) action = want; }
+      const a = action;
+      if (!a) { mover.stop(); return; }
+      if (a.kind === 'chase') {
+        const t = s.enemies.find(e => e.id === a.target.id) ?? s.enemies.find(e => e.boss);
+        if (!t) { mover.stop(); return; }
+        mover.go({ x: t.x, z: t.z, radius: 3.2, key: 'chase' + t.id }, dt); return;
+      }
+      if (a.kind === 'point') { mover.go(a.goal, dt); return; }
+      if (a.kind === 'coin') {
+        let best = null, score = 0;
+        for (const p of piles(s)) { const r = p.value / (1 + dist(s.hero, p) / 6); if (r > score) { score = r; best = p; } }
+        if (best) mover.go(best, dt); else mover.stop();
+        return;
+      }
+      const p = a.plot;
+      const arrived = mover.go(padOf(p), dt) && s.hero.padPlotId === p.id;
+      if (!arrived) { onPadSince = null; return; }
+      if (onPadSince === null) onPadSince = now;
+      if (a.kind === 'build' && !p.towerId && now - onPadSince >= 1 + rnd()) {
+        const f = family(p, todo);
+        if (f) sim.cmd({ type: 'build', plotId: p.id, family: f });
+      }
+      if (a.kind === 'upgrade' || a.kind === 'wake') {
+        const t = s.towers.find(o => o.id === p.towerId);
+        if (t?.level === 3 && !t.branch) {
+          if (branchAt === null) branchAt = now + react();
+          else if (now >= branchAt) { sim.cmd({ type: 'branch', plotId: p.id, branch: 'A' }); branchAt = null; }
+        }
+      }
+    },
+  };
+}
+
+const lanes = routes(MAP);
+const attacks = level => !!(level.dmg || level.sting || level.beam || level.owls);
+const families = TOWER_ORDER.filter(f => [...TOWERS[f].levels,
+  ...Object.values(TOWERS[f].branches).flatMap(b => b.levels)].some(attacks));
+// §20.D D4: every damage family is also tried with the support families (lantern bell, fountain,
+// one tree) beside it, and the hero alone or with trees only. Acceptance takes the best variant.
+const supported = families.filter(f => TOWERS[f].kind === 'attack');
+const policies = ['cannon-only', 'single-tower', 'sling-only', ...families.map(f => 'mono-' + f),
+  ...supported.map(f => 'mono-' + f + '+sup'), 'hero-only', 'hero-tree',
+  'wide-lv1', 'tall', 'mixed', 'hint-follower'];
+const familyOf = policy => policy === 'sling-only' ? 'sling' : policy === 'cannon-only' ? 'cannon' :
+  policy === 'hero-tree' ? 'tree' : policy.startsWith('mono-') ? policy.slice(5).replace('+sup', '') : null;
+const supportsOf = policy => policy.endsWith('+sup');
+const unlock = policy => TOWERS[familyOf(policy)]?.unlockChapter ?? 1;
+const dt = 0.1;
+
+function command(sim, cmd) {
+  const result = sim.cmd(cmd);
+  if (!result.ok) throw Error(cmd.type + ' 명령을 실행할 수 없어요. ' + result.reason);
+}
+
+function nearest(list, hero, point = x => x) {
+  let best = null, distance = Infinity;
+  for (const item of list) {
+    const d = dist(hero, point(item));
+    if (d < distance) { best = item; distance = d; }
+  }
+  return best;
+}
+
+// Use actual lane intersections at both ends of the upgrade path. Prefer
+// uncovered approaches when several pads can buy the same tower.
+function bestPad(s, family, branch, wide) {
+  const f = TOWERS[family], top = f.branches[branch].levels.at(-1);
+  const start = f.levels[0].range ?? f.levels[0].detect;
+  const reach = wide ? start : top.range ?? top.detect;
+  const air = wide ? f.air : f.branches[branch].air ?? f.air;
+  let best = null, highest = -Infinity;
+  for (const p of s.plots) {
+    if (!p.open || p.towerId) continue;
+    let score = 0;
+    for (const id of s.openPaths) {
+      const route = lanes.get(id);
+      if (route.air && !air) continue;
+      const owned = s.towers.filter(t => coverage(route, t.x, t.z, t.range + 0.5) >= 2).length;
+      score += (coverage(route, p.x, p.z, reach + 0.5) +
+        coverage(route, p.x, p.z, start + 0.5)) / (1 + owned);
+    }
+    score -= dist(s.hero, padOf(p)) / 8;
+    if (score > highest) { best = p; highest = score; }
+  }
+  return best;
+}
+
+const mixedOrder = ['sling', 'cannon', 'lantern', 'hive', 'fountain', 'shroom', 'mirror'];
+const preferred = { sling: 'A', cannon: 'A', lantern: 'B', fountain: 'A', hive: 'B', shroom: 'A', mirror: 'A' };
+function scripted(sim, policy, seed, variant) {
+  const s = sim.state, rng = lcg(seed), mover = makeMover(sim, rng);
+  const single = policy === 'single-tower', wide = policy === 'wide-lv1', tall = policy === 'tall';
+  const forced = variant?.family ?? familyOf(policy), sup = supportsOf(policy);
+  const branchFor = f => variant?.branch ?? (sup && f !== forced ? 'A' :
+    policy === 'mono-sling' || policy === 'mono-cannon' ? 'B' : preferred[f] ?? 'A');
+  const allowedTypes = new Set([forced, ...(sup ? ['lantern', 'fountain', 'tree'] : [])]);
+  let job = null, timer = 0;
+  const pad = id => s.plots.find(p => p.id === id);
+  function plan() {
+    if (policy === 'hero-only') return null;
+    const foreign = forced && s.towers.find(t => !allowedTypes.has(t.type) ||
+      (single && variant.branch && t.branch && t.branch !== variant.branch));
+    if (foreign) return { kind: 'sell', plot: pad(foreign.plotId) };
+    const allowed = mixedOrder.filter(f => s.unlocked.includes(f));
+    const counts = f => s.towers.filter(t => t.type === f).length;
+    // A supported damage family keeps three damage towers per support and at most one tree.
+    const weight = f => f === forced ? 3 : 1;
+    const family = sup ? [...allowedTypes].filter(f => s.unlocked.includes(f) && (f !== 'tree' || !counts('tree')))
+      .sort((a, b) => counts(a) / weight(a) - counts(b) / weight(b) || weight(b) - weight(a))[0]
+      : forced ?? allowed.sort((a, b) => counts(a) - counts(b))[0];
+    const upgrading = s.towers.filter(t => t.level < 5);
+    // Tall commits each tower to Lv5 before opening the next of three slots.
+    // Mono buys a first pair for coverage before growing one branch at a time.
+    if (!wide && upgrading.length && (single || tall || s.towers.length >= 2) && s.money > 0) {
+      const t = upgrading.sort((a, b) => b.level - a.level || b.dmgDealt - a.dmgDealt)[0];
+      return { kind: 'upgrade', plot: pad(t.plotId) };
+    }
+    const limit = single ? 1 : tall ? 3 : Infinity;
+    if (s.towers.length < limit && s.money >= TOWERS[family].baseCost && s.plots.some(p => p.open && !p.towerId)) {
+      const p = bestPad(s, family, branchFor(family), wide);
+      if (p && sim.buildOptions(p.id).some(o => o.family === family && o.affordable && !o.locked && !o.limitReached))
+        return { kind: 'build', plot: p, family };
+    }
+    if (single && s.towers[0]?.level === 5 && s.money > 0)
+      return { kind: 'boost', plot: pad(s.towers[0].plotId) };
+    return null;
+  }
+  return {
+    reset() { job = null; timer = 0; mover.stop(); },
+    tick() {
+      const here = s.hero.padPlotId && pad(s.hero.padPlotId);
+      if (wide && here?.towerId) command(sim, { type: 'holdSell', on: true, plotId: here.id });
+      if (s.hero.ultReady && s.enemies.some(e => dist(s.hero, e) < 9 + e.size))
+        sim.cmd({ type: 'ult' });
+      timer -= dt;
+      if (timer <= 0) { job = plan(); timer = 0.5; }
+      if (job) {
+        const { plot: p, kind } = job;
+        if (!mover.go(padOf(p), dt) || s.hero.padPlotId !== p.id) return;
+        if (kind === 'build') {
+          if (!p.towerId && sim.buildOptions(p.id).some(o => o.family === job.family && o.affordable))
+            command(sim, { type: 'build', plotId: p.id, family: job.family });
+        } else if (kind === 'sell' && p.towerId) {
+          command(sim, { type: 'sell', plotId: p.id });
+        } else {
+          const t = s.towers.find(t => t.id === p.towerId);
+          if (t?.level === 3 && !t.branch) {
+            const choice = sim.towerInfo(t.id).branchChoice;
+            const legal = choice.filter(b => b.limit == null || b.count < b.limit);
+            const branch = legal.find(b => b.key === branchFor(t.type)) ?? legal[0];
+            if (branch) command(sim, { type: 'branch', plotId: p.id, branch: branch.key });
+          }
+        }
+        timer = 0;
+        return;
+      }
+      const boss = s.enemies.find(e => e.boss);
+      let lead = null;
+      for (const e of s.enemies) if (e.type !== 'toad' && (!lead || remaining(e) < remaining(lead))) lead = e;
+      let goal = boss || (lead && remaining(lead) < 12 ? lead : null);
+      if (!goal) goal = nearest(s.crates, s.hero) ?? nearest(piles(s), s.hero) ?? lead;
+      if (goal) mover.go({ ...goal, key: goal.key ?? 'target' + goal.id, radius: goal.hp ? 2.5 : 0.7 }, dt);
+      else mover.stop();
+    },
+  };
+}
+
+function newPlayer(sim, policy, seed, variant) {
+  if (policy === 'mixed') return createBot(sim, { skill: 'normal', seed });
+  if (policy !== 'hint-follower') return scripted(sim, policy, seed, variant);
+  const rng = lcg(seed * 7919 + 13), player = hintFollower(sim, rng, makeMover(sim, rng));
+  return { reset: player.reset, tick() {
+    player.tick(dt, { todo: sim.todo(), rec: sim.recommendPlotId() });
+  } };
+}
+
+function advance(sim) {
+  const s = sim.state;
+  let ticks = 0;
+  for (let i = 0; i < 6; i++) {
+    const n = sim.step(1 / 60);
+    ticks += n;
+    if (!n || ['lost', 'perk', 'victory', 'chapterClear'].includes(s.phase)) break;
+  }
+  return ticks;
+}
+
+function playChapter(sim, player, policy, introTicks = 0) {
+  const s = sim.state, losses = [], retried = new Set();
+  let ticks = introTicks, chapterRetry = false, furthestWave = 0;
+  let builds = 0, upgrades = 0, maxTowers = s.towers.length, maxLevel = 0;
+  function events() {
+    for (const e of sim.drainEvents()) {
+      if (e.type === 'build') builds++;
+      if (e.type === 'upgrade') {
+        upgrades++;
+        if (policy === 'wide-lv1') throw Error('1단계 전략에서 강화가 일어났어요.');
+      }
+    }
+  }
+  while (true) {
+    events();
+    furthestWave = Math.max(furthestWave, s.wave.latest);
+    maxTowers = Math.max(maxTowers, s.towers.length);
+    if (policy === 'single-tower' && maxTowers > 1) throw Error('한 초소 전략의 초소 수가 늘었어요.');
+    if (s.phase === 'victory' || s.phase === 'chapterClear') break;
+    if (s.phase === 'lost') {
+      const wave = s.wave.latest;
+      const from = losses.length === 5 ? null :
+        policy !== 'hint-follower' && retried.has(wave) && !chapterRetry ? 'chapter' : 'wave';
+      losses.push({ wave, from });
+      if (!from) break;
+      command(sim, { type: 'retry', from });
+      retried.add(wave);
+      if (from === 'chapter') chapterRetry = true;
+      player.reset?.();
+      continue;
+    }
+    if (policy !== 'mixed' && s.phase === 'perk') {
+      const offer = s.perks.offer;
+      let index = 0;
+      if (policy !== 'hint-follower') {
+        const family = s.towers[0]?.type;
+        const priorities = ['chainPop', 'bossHunter', ...(family === 'cannon' ? ['shrapnel'] : []),
+          'allRange', 'blessing', 'crit', 'allDmg', 'heroDmg'];
+        for (const id of priorities) {
+          const i = offer.cards.findIndex(c => c.id === id);
+          if (i >= 0) { index = i; break; }
+        }
+      }
+      command(sim, { type: 'pickPerk', offerId: offer.id, index });
+      continue;
+    }
+    if (s.phase === 'chapterIntro' && policy !== 'mixed') {
+      if (policy === 'hint-follower') { sim.todo(); sim.recommendPlotId(); }
+      sim.setMove(0, 0);
+    }
+    else player.tick(dt);
+    ticks += advance(sim);
+    if (ticks > 4 * 3600 * 60) throw Error('장 측정 시간을 초과했어요. ' + policy);
+  }
+  for (const t of s.towers) maxLevel = Math.max(maxLevel, t.level);
+  return { chapter: s.chapter, result: s.phase === 'lost' ? 'failed' : losses.length ? 'retry' : 'first',
+    losses: losses.length, retries: losses, hp: 100 * s.barn.hp / s.barn.maxHp, minutes: ticks / 3600,
+    furthestWave, builds, upgrades, maxTowers, endMaxLevel: maxLevel };
+}
+
+// The previous chapter is already clear. Walk to each off-family tower and
+// take its actual sell refund before the next chapter checkpoint is captured.
+function liquidate(sim, seed) {
+  const s = sim.state, mover = makeMover(sim, lcg(seed));
+  let ticks = 0;
+  while (s.towers.length) {
+    if (s.phase === 'perk') {
+      command(sim, { type: 'pickPerk', offerId: s.perks.offer.id, index: 0 });
+      continue;
+    }
+    const p = nearest(s.plots.filter(p => p.towerId), s.hero, padOf);
+    if (mover.go(padOf(p), dt) && s.hero.padPlotId === p.id)
+      command(sim, { type: 'sell', plotId: p.id });
+    ticks += sim.step(dt);
+    sim.drainEvents();
+    if (ticks > 600 * 60) throw Error('이전 장의 초소를 거두지 못했어요. ' + s.chapter);
+  }
+  mover.stop();
+}
+
+// Every candidate receives the same unmodified, cleared story checkpoint. Carry
+// only the best candidate forward. Never splice towers or wallet into a save.
+function singleTower(seed, end) {
+  const chapters = [];
+  let save = null;
+  for (let ch = 1; ch <= end; ch++) {
+    const candidates = [];
+    for (const family of families.filter(f => TOWERS[f].unlockChapter <= ch)) {
+      for (const [branch, def] of Object.entries(TOWERS[family].branches)) {
+        if (!def.levels.some(attacks)) continue;
+        const sim = createSim({ seed, save, practice: true });
+        const variant = { family, branch };
+        const row = playChapter(sim, newPlayer(sim, 'single-tower', seed, variant), 'single-tower');
+        candidates.push({ row: { ...row, ...variant }, save: ch < end && row.result !== 'failed' ? sim.save() : null });
+      }
+    }
+    candidates.sort((a, b) => a.row.losses - b.row.losses || b.row.furthestWave - a.row.furthestWave ||
+      b.row.hp - a.row.hp || a.row.minutes - b.row.minutes);
+    const best = candidates[0];
+    chapters.push({ ...best.row, candidates: candidates.map(c => c.row) });
+    if (best.row.result === 'failed') break;
+    save = best.save;
+  }
+  return chapters;
+}
+
+function play({ seed, policy, end }) {
+  if (policy === 'single-tower') return { policy, seed, chapters: singleTower(seed, end) };
+  const sim = createSim({ seed, practice: true }), activeFrom = unlock(policy);
+  const chapters = [];
+  let current, player, introTicks = 0;
+  for (let ch = 1; ch <= end; ch++) {
+    const effective = ch < activeFrom ? 'mixed' : policy;
+    if (effective !== current) player = newPlayer(sim, effective, seed);
+    current = effective;
+    const row = playChapter(sim, player, effective, introTicks);
+    chapters.push({ ...row, warmup: ch < activeFrom });
+    if (row.result === 'failed' || ch === end) break;
+    if (ch + 1 === activeFrom) liquidate(sim, seed);
+    if (effective === 'mixed') player.tick(dt);
+    else command(sim, { type: 'nextChapter' });
+    player.reset?.();
+    // The normal bot issues nextChapter from tick(), then the meter advances
+    // the first decision interval of the intro before it can skip the camera.
+    introTicks = effective === 'mixed' && ch + 1 !== activeFrom ? advance(sim) : 0;
+  }
+  return { policy, seed, chapters };
+}
+
+function summarize(runs, options) {
+  const summary = {};
+  for (const policy of policies) {
+    summary[policy] = {};
+    for (const ch of options.chapters) {
+      const peers = runs.filter(r => r.policy === policy && (r.seed <= options.seeds || ch <= 2));
+      const rows = peers.flatMap(r => r.chapters.filter(c => c.chapter === ch && !c.warmup));
+      const count = status => rows.filter(r => r.result === status).length;
+      summary[policy][ch] = { seeds: peers.length, locked: ch < unlock(policy), first: count('first'),
+        retry: count('retry'), failed: count('failed'), unreached: peers.length - rows.length,
+        losses: rows.reduce((n, r) => n + r.losses, 0),
+        hp: median(rows.map(r => r.hp)), minutes: median(rows.map(r => r.minutes)) };
+    }
+  }
+  return summary;
+}
+
+export function strategyChecks(runs, options) {
+  const checks = [], end = options.chapters.at(-1);
+  function check(policy, name, chapter, predicate, needed = options.seeds, sample = options.seeds) {
+    const peers = runs.filter(r => r.policy === policy && r.seed <= sample);
+    const eligible = end >= chapter;
+    const passed = eligible ? peers.filter(predicate).length : null;
+    checks.push({ policy, name, chapter, passed, sample, needed,
+      status: !eligible ? 'n/a' : passed >= needed ? 'PASS' : 'FAIL' });
+  }
+  for (const policy of ['cannon-only', 'single-tower'])
+    check(policy, '1장 실패', 1, r => r.chapters[0].result === 'failed');
+  for (const family of families) {
+    const policy = 'mono-' + family, deadline = Math.min(5, unlock(policy) + 1);
+    // The dedicated sling and cannon policies prefer the other branch.
+    // Either branch surviving the deadline disproves the family-level target.
+    const variants = policies.filter(p => familyOf(p) === family && p !== 'hero-tree');
+    // §20.D D20: every variant fails by the deadline or ends that chapter >= 25 % below the mixed bot.
+    check(policy, deadline + '장까지 실패 또는 곳간 25%↓', deadline, r => variants.every(p => {
+      const chapters = runs.find(candidate => candidate.policy === p && candidate.seed === r.seed)?.chapters ?? [];
+      if (chapters.some(c => !c.warmup && c.chapter <= deadline && c.result === 'failed')) return true;
+      const mixed = runs.find(m => m.policy === 'mixed' && m.seed === r.seed)?.chapters.find(c => c.chapter === deadline);
+      const mine = chapters.find(c => c.chapter === deadline);
+      return !!mixed && !!mine && mine.hp <= 0.75 * mixed.hp;
+    }));
+  }
+  check('mixed', '다섯 장 통과', 5, r => r.chapters.length === 5 && r.chapters.every(c => c.result !== 'failed'));
+  check('hint-follower', '1장 첫 시도 통과', 1,
+    r => r.chapters[0].result === 'first', 4, 5);
+  check('hint-follower', '2장 웨이브 재시도 두 번 이내 통과', 2,
+    r => r.chapters.some(c => c.chapter === 2 && c.result !== 'failed' && c.losses <= 2 &&
+      c.retries.every(retry => retry.from === 'wave')), 4, 5);
+  return checks;
+}
+
+function print(report) {
+  const { options, summary, checks } = report;
+  const fmt = v => v === null ? '—' : Number(v.toFixed(2));
+  console.log('규칙 ' + report.rules + ' · 씨앗 1–' + options.seeds + ' · 초보자 기준은 씨앗 1–5예요.');
+  console.log('첫 통과/재시도 통과/실패/미도달 · 총 패배 · 종료 곳간 % 중앙값 · 실제 플레이 분 중앙값');
+  console.log(['전략', ...options.chapters.map(ch => ch + '장')].join(' | '));
+  for (const [policy, cols] of Object.entries(summary)) {
+    console.log([policy, ...options.chapters.map(ch => {
+      const r = cols[ch];
+      if (r.locked) return '잠김';
+      return [r.first, r.retry, r.failed, r.unreached].join('/') +
+        ' · ' + r.losses + ' · ' + fmt(r.hp) + ' · ' + fmt(r.minutes);
+    })].join(' | '));
+  }
+  for (const r of report.runs.filter(r => r.policy === 'single-tower'))
+    console.log('한 초소 · 씨앗 ' + r.seed + ' | ' + r.chapters.filter(c => options.chapters.includes(c.chapter))
+      .map(c => c.chapter + '장 ' + c.family + '/' + c.branch).join(' | '));
+  console.log('\n전략 | 목표 | 맞춘 판 | 필요 | 판정');
+  for (const c of checks) console.log([c.policy, c.name, c.passed === null ? '—' : c.passed + '/' + c.sample,
+    c.needed + '/' + c.sample, c.status].join(' | '));
+}
+
+export async function runStrategyProbe(argv = []) {
+  const options = parseOptions(argv, false);
+  await checkMonitor();
+  const end = options.chapters.at(-1), jobs = [];
+  for (const policy of policies) {
+    if (unlock(policy) > end) continue;
+    const seeds = policy === 'hint-follower' ? Math.max(5, options.seeds) : options.seeds;
+    for (let seed = 1; seed <= seeds; seed++)
+      jobs.push({ seed, policy, end: seed <= options.seeds ? end : Math.min(2, end) });
+  }
+  const runs = await runJobs(new URL(import.meta.url), jobs, { probe: true });
+  const report = { schema: 1, rules: RULES_VERSION, options, runs,
+    summary: summarize(runs, options), checks: strategyChecks(runs, options) };
+  print(report);
+  if (options.json) {
+    await mkdir(dirname(options.json), { recursive: true });
+    await writeFile(options.json, JSON.stringify(report, null, 2) + '\n');
+  }
+  return report;
+}
+
+if (!isMainThread && workerData?.probe) serveJobs(play);
+else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  try { await runStrategyProbe(process.argv.slice(2)); }
+  catch (error) { console.error(error.message); process.exitCode = 1; }
+}

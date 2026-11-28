@@ -189,9 +189,33 @@ export const effects = {
   horn(s) { brass(s, 62, 0, 0.17, 0.12); brass(s, 69, 0.19, 0.34, 0.13); },
   waveClear: s => tune(s, [69, 73, 74, null, 78], 0.094),
   call(s) { bell(s, 880); bell(s, 1320, 0.075); },
+  // '와삭' + a falling two-note '뿌-우' and a low thud: a leak must be heard over a busy fight.
   leak(s) {
-    [0, 0.034, 0.075].forEach(at => s.noise(1900, 0.052, 0.21, { to: 560, at }));
-    s.tone(370, 0.24, 0.13, { to: 205, wave: 'triangle', at: 0.11 });
+    [0, 0.03, 0.068, 0.1].forEach((at, i) => s.noise(2300 - i * 260, 0.05, 0.24, { to: 520, at, q: 1.4 }));
+    s.tone(118, 0.2, 0.17, { to: 58, at: 0.02 });
+    s.tone(hz(72), 0.17, 0.12, { wave: 'square', lp: 1500, at: 0.12, to: hz(71) });
+    s.tone(hz(66), 0.34, 0.13, { wave: 'square', lp: 1300, at: 0.29, to: hz(62), hold: 0.3 });
+  },
+  // A sniff and a quick scuffle when an animal smells the barn and starts to run.
+  rush(s) {
+    s.noise(3100, 0.07, 0.07, { to: 1500, q: 2.2 });
+    s.noise(2700, 0.06, 0.06, { to: 1300, q: 2.2, at: 0.085 });
+    [0.16, 0.2, 0.24].forEach(at => s.noise(700, 0.03, 0.08, { to: 300, at }));
+  },
+  // '꿀렁': a heavy, wobbling glide into a sticky splat, then two lazy bubbles.
+  honey(s) {
+    s.tone(260, 0.32, 0.16, { to: 92, wave: 'sine', wobble: [11, 140], attack: 0.02 });
+    s.noise(520, 0.26, 0.2, { to: 160, filter: 'lowpass', attack: 0.03, at: 0.05 });
+    s.tone(140, 0.2, 0.12, { to: 70, wave: 'triangle', at: 0.06 });
+    [0.3, 0.44].forEach((at, i) => s.tone(300 + i * 90, 0.07, 0.07, { to: 620 + i * 140, at }));
+  },
+  honeyReady: s => { s.tone(hz(76), 0.09, 0.045, { wave: 'sine', to: hz(81) }); bell(s, hz(88), 0.06, 0.03, 0.22); },
+  // Evolutions arrive with a level-up: wait for its fanfare, then a brighter rising call.
+  evolve(s) {
+    const at = 0.62;
+    [62, 69, 74, 78, 81].forEach((n, i) => brass(s, n, at + i * 0.085, i === 4 ? 0.46 : 0.08, 0.086));
+    bell(s, hz(93), at + 0.36, 0.07, 0.6);
+    bell(s, hz(98), at + 0.45, 0.05, 0.5);
   },
   alarm(s) { bell(s, 554, 0, 0.083, 0.36); bell(s, 494, 0.24, 0.066, 0.43); },
   dizzy: s => s.tone(450, 0.29, 0.115, { to: 268, wave: 'triangle', wobble: [9, 170] }),

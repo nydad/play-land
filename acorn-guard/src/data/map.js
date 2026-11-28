@@ -1,7 +1,8 @@
 const bounds = { minX: -36, maxX: 36, minZ: -34.5, maxZ: 37.5 };
 const footprint = { hero: 0.35, tower: 1, padRadius: 0.9, barn: 3.2 };
 const barn = { x: 0, z: 0, r: footprint.barn, doors: { N: [0,-3.6], E: [3.6,0], W: [-3.6,0], S: [0,3.6] } };
-const heroStart = [0, -7.25];
+// v1.2: the hero starts beside N3's pad, the opening plot whose Lv1 sling covers the most of lane N.
+const heroStart = [0.5, -9.75];
 const regions = [
   { chapter: 1, rect: [-13,-33,13,9] },
   { chapter: 2, rect: [7,-16,36,16] },
@@ -115,8 +116,8 @@ function roomForProp(x, z, space, chapter, until) {
   return !decor.some(p => (!p.until || chapter < p.until) && (!until || p.chapter < until)
     && (p.x-x)**2 + (p.z-z)**2 < (space + 0.5*p.s)**2);
 }
-// A practice wave can supply any startD. Its temporary bush uses the same
-// physical clearances as the permanent grove and disappears at the next chapter.
+// Story waves never use startD (v1.2), but test and event waves still may. Their temporary
+// bush uses the same physical clearances as the permanent grove and disappears at the next chapter.
 export function canPlaceSpawnBush(x, z, chapter) {
   return regions.some(r=>r.chapter<=chapter && inside(x,z,r.rect,-1)) &&
     roomForProp(x,z,0.84,chapter,chapter+1);
@@ -140,7 +141,7 @@ function landmark(kind, x, z, chapter, yaw, s = 1) {
     if (firstChapter(px,pz) <= chapter && place(kind,px,pz,s,yaw,chapter)) return;
   }
 }
-landmark('bush', -9,-14,1,0.25); // Beside the first wave's upstream spawn.
+landmark('bush', -9,-14,1,0.25); // A bush on the first bend (story animals all leave the burrow).
 landmark('windmill', 8,-8,1,-0.35);
 landmark('hut', -9,-5,1,0.5);
 landmark('hut', 10,-10,1,-0.7);

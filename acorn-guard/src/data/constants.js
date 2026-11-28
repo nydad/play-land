@@ -1,21 +1,35 @@
 export const DT = 1 / 60;
 export const NOMINAL_ENEMY_RADIUS = 0.5; // Representative body for lane coverage and panel DPS estimates.
-export const HERO = { speed: 7.2, dmg: 10, levelDmg: 0.15, rate: 2.2, range: 5.5, magnet: 3.6,
-  reveal: 4.5, revealLinger: 1, auraR: 4.5, cheer: 0.25, wakeR: 2.2, wakeTime: 0.3 };
+// v1.2: the hero controls the field. Throws stagger (slow) every target; damage grows
+// mildly per chapter; evolutions at evolveAt levels widen the controller kit.
+export const HERO = { speed: 7.2, dmg: 6, levelDmg: 0.15, chapterDmg: 1.4, rate: 2.2, range: 5.5, magnet: 3.6,
+  reveal: 4.5, revealLinger: 1, auraR: 4.5, cheer: 0.25, wakeR: 2.2, wakeTime: 0.3,
+  stagger: 0.15, staggerEvolved: 0.25, staggerTime: 1.5, bossStagger: 0.5,
+  evolveAt: Object.freeze([5, 10, 15, 20]), flinch: 0.4, flinchCooldown: 4 };
+// Honey pot skill (§20.D D11). The puddle lives `time` s (evolved: evolvedTime); animals inside
+// are slowed `slow` while inside and `linger` s after leaving; bosses take half. Cooldown cards
+// never take it below minCooldown. Damage is light phys (hero damage × dmg).
+export const HONEY = { reach: 6, radius: 3.5, slow: 0.5, time: 4, linger: 1, cooldown: 10, minCooldown: 8, bossSlow: 0.5,
+  dmg: 1, evolvedRadius: 4.5, evolvedTime: 6 };
 export const FOOTPRINT = { hero: 0.35, tower: 1, padRadius: 0.9, padOffset: 2.1, barn: 3.2 };
 export const PAD = { dwell: 0.12, arm: 0.35, buildGrace: 2, still: 0.3, rate: 1.8, minRate: 120, refund: 0.7,
   boostValuePerSecond: 0.025, boostCap: 30 };
 // CONTRACT-GAP: chapter-specific lifetime needs economy.js to select the age and the view to use its blink time.
-export const COIN = { pieces: 6, compact: 400, goldChance: 0.03, goldMul: 5, age: 20, blink: 15, expiry: 0.5,
+export const COIN = { pieces: 6, compact: 400, goldChance: 0.015, goldMul: 5, age: 20, blink: 15, expiry: 0.5,
   magnetTime: 1.5, streak: 0.6, theftR: 2.2, pouch: 12, recovery: 1.5, growth: 0.035,
-  waveBase: 30, waveStep: 6, callBase: 2, callStep: 0.2, magnetSpeed: 6, magnetAccel: 36,
+  waveBase: 28, waveStep: 0.8, callBase: 2, callStep: 0.2, magnetSpeed: 6, magnetAccel: 36,
   gravity: 12, bounces: 2, restitution: 0.46, friction: 0.55 };
 export const DAMAGE = {
   phys: { floor: 0.2, armor: 1, rolling: 0.2 }, frost: { floor: 0.2, armor: 1, rolling: 0.2 },
   blast: { floor: 0.4, armor: 0.5, rolling: 0.5 }, pierce: { floor: 1, armor: 0, rolling: 0.5 },
   elec: { floor: 1, armor: 0, rolling: 1 }, poison: { floor: 1, armor: 0, rolling: 1 }, beam: { floor: 1, armor: 0, rolling: 1 },
 };
-export const STATUS = { maxSlow: 0.7, bossFreeze: 0.6, bossControl: 0.2, knockImmune: 0.5,
+// Control recovery (§20.D D3): when a freeze or stun ends, the animal ignores new freezes and
+// stuns for controlImmune s. Bosses take bossSlow× of every slow (the freeze substitute
+// bossFreeze excepted) and at most bossKnockCap m of knockback per bossKnockWindow s.
+// healNeighbours bounds each ladybug's healing scan (D24).
+export const STATUS = { maxSlow: 0.7, bossFreeze: 0.6, bossControl: 0.2, knockImmune: 0.5, controlImmune: 0.75,
+  bossSlow: 0.5, bossKnockCap: 3, bossKnockWindow: 10, healNeighbours: 8,
   wetShock: 0.4, poisonTime: 4, dotPeriod: 0.25, chainFalloff: 0.8, hiddenAreaDamage: 0.5, baseCrit: 0.06, critMul: 2 };
 export const PERK_RULE = { weights: { common: 60, rare: 30, epic: 10 }, ownedWeight: 3, cards: 3, rerolls: 1,
   maxCrit: 0.6, maxGold: 0.5, minPrice: 0.6, maxDouble: 0.5, wetShock: 0.5, shatter: 0.3,
@@ -23,15 +37,32 @@ export const PERK_RULE = { weights: { common: 60, rare: 30, epic: 10 }, ownedWei
   popR: 1.6, bossHunter: 0.25, doubleShot: 0.15, fallbackMoney: 100 };
 export const DIFFICULTY = { easy: { rank: 0, hp: 0.7, speed: 1, coin: 1.15, barn: 150 },
   normal: { rank: 1, hp: 1, speed: 1, coin: 1, barn: 100 }, hard: { rank: 2, hp: 1.35, speed: 1.08, coin: 0.95, barn: 100 } };
-export const WAVE = { growth: 1.06, eliteHp: 4, eliteSize: 1.35, eliteCoin: 3, intro: 6, build: 25, retry: 3,
+// Champions (§20.D D6): from global wave champFrom on, an ordinary story wave (no lesson, no boss)
+// rolls champChance[chapter] at preview for one crowned elite and champTwo[chapter] for a second.
+// A lesson may author `champions: n`. The plan picks spawn slots after count expansion and is saved.
+export const WAVE = { growth: 1.06, eliteHp: 4, eliteSize: 1.35, eliteCoin: 3, eliteBite: 1.5, intro: 6, build: 25, retry: 3,
   autoNext: 2.5, speedMul: 1.15, modChance: 0.30, mods: ['gold','swarm','rush'],
   openingMoney: 300, barnLow: 30, toadChance: 0.45, toadFrom: 1, toadMinDelay: 2, toadMaxDelay: 10,
+  champFrom: 5, champChance: Object.freeze([0.45, 0.55, 0.6, 0.65, 0.7]), champTwo: Object.freeze([0.15, 0.25, 0.35, 0.45, 0.55]),
+  maxChamps: 2,
   retryBarnFloor: 0.5, multiKillTime: 0.35, multiKillMin: 4, comboTime: 1.5, milestones: [10,25,50,100,200] };
-export const ULT = { range: 10, duration: 1.6, count: 14, dmg: 60, waveDmg: 12, bossDamage: 0.35, splash: 1.6, knock: 0.8 };
-export const FEVER = { kills: 21, grace: 4, decay: 0.03, duration: 6, rate: 1.25, speed: 1.2, coins: 2 };
-export const LUCK = { megaChance: 0.014, megaCoins: 12, goldCoins: 4, starChance: 0.1, starDamage: 0.15, maxStars: 3 };
+// Threat rules (§20.5 with D5). From global wave rushFrom on, an animal whose road has rushDistance m
+// left runs rushSpeed× (bosses exempt), flagged `rushWarn` from warnDistance m. It does not stack with
+// a `rush` wave modifier (the larger wins). Non-boss speed is capped at maxSpeed after all multipliers.
+export const THREAT = { rushDistance: 10, warnDistance: 14, rushSpeed: 1.25, modRushSpeed: 1.3, rushFrom: 3, maxSpeed: 5 };
+// Mechanical matchups (§20.D D1), applied in hit() before armor: damage-type multipliers by archetype.
+export const MATCHUP = Object.freeze({
+  armored: Object.freeze({ phys: 0.5, pierce: 0.8, poison: 1.2 }),
+  fast: Object.freeze({ blast: 0.08 }),
+});
+// bossCap: one barrage removes at most this fraction of a boss's max HP in total.
+export const ULT = { range: 10, duration: 1.6, count: 14, dmg: 60, waveDmg: 12, bossDamage: 0.35, bossCap: 0.15, splash: 1.6, knock: 0.8 };
+// kills[chapter-1] kill steps fill the gauge (endless uses the last entry). No refill while active.
+export const FEVER = { kills: Object.freeze([80, 75, 75, 85, 100]), grace: 4, decay: 0.03, duration: 6, rate: 1.25, speed: 1.2, coins: 1 };
+export const LUCK = { megaChance: 0.004, megaCoins: 40, goldCoins: 3, starChance: 0.1, starDamage: 0.15, maxStars: 3 };
+// Crate purses scale with the chapter's coin scale (TUNING.coinMul relative to chapter 1) × scale.
 export const CRATE = { minTime: 75, maxTime: 110, ttl: 18, range: 18, openR: 1.25,
-  reel: Object.freeze(['shower','ult','fever','star','xp','rain']), money: 40, waveMoney: 10,
+  reel: Object.freeze(['shower','ult','fever','star','xp','rain']), money: 40, waveMoney: 10, scale: 0.6,
   rainTime: 5, rainInterval: 0.5, xp: 0.6, rate: 0.5, fall: 1 };
 export const ENDLESS = { money: 4000, barn: 100, offset: 50, hpOffset: 8, buildTime: 25, bossEvery: 10, bossGrowth: 1.25,
   bosses: ['boar','moleking','crowking','kingbeetle','bear'], heal: 10, maxMultiplier: 1e9, maxRewardIndex: 1e9 };
@@ -39,3 +70,4 @@ export const FLIGHT = { retarget: 3, life: 4, height: 1.8,
   shardMinR: 0.35, shardSpread: 1, shrapnelSplash: 1,
   speed: { pinecone: 22.1, rapid: 27.3, sniper: 58.5, chestnut: 16.9, mortar: 20.8, spike: 18.2,
     jet: 31.2, bee: 13, hornet: 18.2, owl: 20.8, ultCone: 39 } };
+export const feverKills = chapter => FEVER.kills[Math.min(FEVER.kills.length, Math.max(1, chapter)) - 1];

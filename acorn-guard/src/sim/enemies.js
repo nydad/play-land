@@ -1,6 +1,6 @@
 import { ENEMIES } from '../data/enemies.js';
-import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY } from '../data/constants.js';
-import { newId, dec, dist2, position } from './world.js';
+import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT } from '../data/constants.js';
+import { newId, dec, dist2, position, Grid } from './world.js';
 import { towerMemory } from './towers.js';
 
 export function waveHp(c,index) {
@@ -8,7 +8,10 @@ export function waveHp(c,index) {
   const swarm=c.waveById.get(index)?.mod==='swarm';
   return Math.min(ENDLESS.maxMultiplier,WAVE.growth ** Math.min(400,exponent) * c.data.TUNING.chapterHpMul[c.s.chapter-1]) * DIFFICULTY[c.s.difficulty].hp*(swarm?0.6:1);
 }
-export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,bush=false) {
+// origin (§20.D D22): 'scheduled' (left a burrow on the wave schedule), 'event' (a scheduled event
+// animal such as the toad), 'summon' (a boss call) or 'transform' (butterflies). Only test waves
+// may start mid-lane (bush); every story arrival leaves its burrow.
+export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,bush=false,origin='scheduled') {
   const a = ENEMIES[type], boss = !!a.boss;
   let mul = waveHp(c,wave);
   if (boss) {
@@ -17,17 +20,17 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,bush=false) {
   }
   const maxHp = a.hp*mul*(elite ? WAVE.eliteHp : 1), flying = a.traits.includes('flying');
   const e = { id:newId(c),type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:a.armor,size:a.size*(elite?WAVE.eliteSize:1),
-    elite,boss,flying,hidden:a.traits.includes('hidden'),revealed:false,rolling:false,frozen:0,stunned:0,slow:0,wet:0,poison:0,
+    elite,boss,flying,hidden:a.traits.includes('hidden'),revealed:false,rolling:false,rushWarn:false,rush:false,frozen:0,stunned:0,slow:0,wet:0,poison:0,
     hitT:99,hitX:0,hitZ:0,pouch:0,ability:null,abilityT:0,pathId,d,spawnT:0 };
   const m = { segment:0, lateral, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
-    reveal:0, fear:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0,
+    reveal:0, fear:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,t:0,max:0,owner:null,clock:0}, lastBy:'hero',lastTower:null, dead:false };
   position(e,c.paths.get(pathId),m);
   if (type==='moleking') m.timer=a.ability.burrow;
   c.mob.set(e,m); c.enemyById.set(e.id,e); c.s.enemies.push(e); c.grid.add(e);
   c.waveById.get(wave).alive++;
   if (!c.seen.has(type)) { c.seen.add(type); c.emit('newEnemy',{enemy:type}); }
-  c.emit('spawn',{id:e.id,enemy:type,x:e.x,z:e.z,elite,boss,...(bush && {bush:true})});
+  c.emit('spawn',{id:e.id,enemy:type,x:e.x,z:e.z,elite,boss,origin,...(bush && {bush:true})});
   if (elite && !c.s.run.seenElite) {
     c.s.run.seenElite=true;
     c.emit('newElite',{});
@@ -47,7 +50,7 @@ function bossEvent(c,e,ability,r) {
 }
 function summon(c,e,a) {
   bossEvent(c,e,'summon',0);
-  for (let i=0;i<a.count;i++) spawn(c,a.summon,e.pathId,e.wave,false,Math.max(0,e.d-i*0.12));
+  for (let i=0;i<a.count;i++) spawn(c,a.summon,e.pathId,e.wave,false,Math.max(0,e.d-i*0.12),0,false,'summon');
 }
 export function thresholds(c,e) {
   const m=c.mob.get(e), a=ENEMIES[e.type].ability, ratio=e.hp/e.maxHp;
@@ -98,7 +101,7 @@ export function moveEnemies(c) {
   for (const t of c.lamps) {
     const b=towerMemory(c,t).base;
     for (const e of c.grid.near(t.x,t.z,b.detect,c.neighbors)) {
-      const m=c.mob.get(e); m.fear=Math.max(m.fear,b.fear);
+      const m=c.mob.get(e); m.fear=Math.max(m.fear,e.boss?b.fear*STATUS.bossSlow:b.fear);
     }
   }
   c.grid.clear();
@@ -120,24 +123,43 @@ export function moveEnemies(c) {
       if (rolling) speed*=a.ability.speedMul;
     }
     if (m.enrage || m.charge>0) speed*=a.ability.speedMul;
+    const route=c.paths.get(e.pathId), left=route.length-e.d;
+    // Barn rush (from global wave rushFrom): flagged at warnDistance, ×rushSpeed for the last
+    // rushDistance meters, once per animal. Bosses keep their pace.
+    if (!e.boss && e.wave>=THREAT.rushFrom) {
+      if (!e.rushWarn && left<=THREAT.warnDistance+1e-9) { e.rushWarn=true; c.emit('rushWarn',{id:e.id}); }
+      if (!e.rush && left<=THREAT.rushDistance+1e-9) { e.rush=true; c.emit('rush',{id:e.id}); }
+    }
+    // A rush wave and the barn rush do not stack; the larger multiplier wins. Non-boss speed is capped.
+    const rush=Math.max(c.waveById.get(e.wave)?.mod==='rush'?THREAT.modRushSpeed:1,e.rush?THREAT.rushSpeed:1);
+    const nominal=e.boss ? speed*speedMul*rush : Math.min(THREAT.maxSpeed,speed*speedMul*rush);
     if (!e.frozen && !e.stunned) {
-      const route=c.paths.get(e.pathId);
-      const rush=c.waveById.get(e.wave).mod==='rush'?1.3:1;
-      e.d=Math.min(route.length,e.d+DT*speed*speedMul*rush*(1-Math.min(STATUS.maxSlow,e.slow)));
+      e.d=Math.min(route.length,e.d+DT*nominal*(1-Math.min(STATUS.maxSlow,e.slow)));
       position(e,route,m);
     }
-    if (e.frozen && !(e.frozen=dec(e.frozen,DT))) status(c,e,'frozen',false);
-    if (e.stunned && !(e.stunned=dec(e.stunned,DT))) status(c,e,'stun',false);
+    // Control recovery (D3): a thaw or a stun ending grants controlImmune s against both.
+    m.controlImmune=dec(m.controlImmune,DT); m.flinch=dec(m.flinch,DT);
+    if (e.frozen || e.stunned) m.stopT+=DT;
+    if (e.frozen && !(e.frozen=dec(e.frozen,DT))) { status(c,e,'frozen',false); m.controlImmune=STATUS.controlImmune; }
+    if (e.stunned && !(e.stunned=dec(e.stunned,DT))) { status(c,e,'stun',false); m.controlImmune=STATUS.controlImmune; }
     if (e.wet && !(e.wet=dec(e.wet,DT))) status(c,e,'wet',false);
     m.charge=dec(m.charge,DT); e.hitT=Math.min(99,e.hitT+DT); e.spawnT+=DT;
     e.abilityT=dec(e.abilityT,DT); if (!e.abilityT) e.ability=null;
     c.grid.add(e);
   }
-  for (const e of c.s.enemies) if (e.type==='ladybug' && e.hp>0 && !e.frozen && !e.stunned) {
+  // Each ladybug tends at most STATUS.healNeighbours wounded friends (grid order), bounding dense clusters
+  // (D24). Healers scan an index of wounded animals only, so a healthy crowd costs nothing to skip; it is
+  // filled in enemy order like the main grid, so the chosen friends are the same.
+  if (c.s.enemies.some(e=>e.type==='ladybug' && e.hp>0 && !e.frozen && !e.stunned)) {
+    const wounded=c.wounded??=new Grid();
+    wounded.clear();
+    for (const e of c.s.enemies) if (e.hp>0 && e.hp<e.maxHp) wounded.add(e);
     const a=ENEMIES.ladybug.ability;
-    for (const other of c.grid.near(e.x,e.z,a.radius,c.neighbors)) if (other!==e && other.hp>0 && other.hp<other.maxHp) {
-      const m=c.mob.get(other);
-      m.heal=Math.max(m.heal,(other.boss?a.bossHeal:a.heal)*other.maxHp*DT);
+    for (const e of c.s.enemies) if (e.type==='ladybug' && e.hp>0 && !e.frozen && !e.stunned) {
+      for (const other of wounded.near(e.x,e.z,a.radius,c.neighbors,STATUS.healNeighbours,other=>other!==e)) {
+        const m=c.mob.get(other);
+        m.heal=Math.max(m.heal,(other.boss?a.bossHeal:a.heal)*other.maxHp*DT);
+      }
     }
   }
   for (const e of c.s.enemies) {

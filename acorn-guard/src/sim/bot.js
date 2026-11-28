@@ -1,12 +1,14 @@
 import { MAP } from '../data/map.js';
 import { PERKS } from '../data/perks.js';
-import { HERO, ULT, FEVER } from '../data/constants.js';
+import { HERO, HONEY, ULT, FEVER } from '../data/constants.js';
 import { navigator } from './bot-nav.js';
 
 // The first placements guard crossings. Leave several north-lane beds free for
 // long-heating mirrors when the final chapter opens.
 const orders = [
-  [['N7','sling'],['N8','tree'],['N2','cannon'],['N5','sling']],
+  // The opening sling takes N3, the recommended plot with the most lane; weasel runners need
+  // slings, ant columns the cannon.
+  [['N3','sling'],['N2','cannon'],['N7','sling'],['N8','tree'],['N5','sling']],
   // The east lantern reveals moles beside the cannon and its owl can reach A2.
   [['E6','lantern'],['E5','cannon'],['E2','fountain'],['E4','sling'],['N1','lantern'],['E1','tree'],['E3','sling']],
   // W3 lights the west bend and buffs W4. W6 sits directly below A1.
@@ -21,7 +23,9 @@ const cards = new Map(PERKS.map(p=>[p.id,p]));
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const pad = p => ({ x:p.padX, z:p.padZ, radius:0.45, key:p.id });
 const remaining = e => (lengths.get(e.pathId) ?? 100)-e.d;
-const homeOpening = [['N5','sling'],['N6','tree'],['N7','tree'],['N8','cannon']];
+const homeOpening = [['N3','sling'],['N2','cannon'],['N6','tree'],['N5','sling'],['N7','tree']];
+// Honey: drop it on a boss in reach, or on a crowd pressing the barn (remaining road <= barnReach).
+const barnReach = 16;
 
 export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
   const s=sim.state, nav=navigator(s), plots=new Map(s.plots.map(p=>[p.id,p]));
@@ -214,6 +218,17 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
     const dps=(s.stats.dmgDealt-oldest.damage)/span;
     return hp < 0.5*dps*(s.wave.nextIn-1);
   }
+  function honey(boss) {
+    if (s.hero.honeyCd>0 || (s.phase!=='wave' && s.phase!=='countdown')) return;
+    if (boss && distance(s.hero,boss)<=HONEY.reach+boss.size) { sim.cmd({type:'honey',targetId:boss.id}); return; }
+    let pressing=0, crowd=0;
+    for (const e of s.enemies) {
+      if (e.type==='toad' || distance(s.hero,e)>HONEY.reach+e.size) continue;
+      crowd++;
+      if (remaining(e)<=barnReach) pressing++;
+    }
+    if (pressing>=4 || (!lazy && crowd>=(good?5:6))) sim.cmd({type:'honey'});
+  }
   function decide() {
     if (good) {
       damageSamples.push({t:s.t,damage:s.stats.dmgDealt});
@@ -222,6 +237,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed}={}) {
     const boss=s.enemies.find(e=>e.boss);
     const near=s.hero.ultReady?s.enemies.filter(e=>distance(s.hero,e)<=ULT.range+e.size):[];
     if (near.some(e=>e.boss || near.filter(o=>distance(o,e)<=ULT.splash+o.size).length>=(lazy?5:3))) sim.cmd({type:'ult'});
+    honey(boss);
     let threat=null;
     for (const e of s.enemies) if (e.type!=='toad' && (!threat || remaining(e)<remaining(threat))) threat=e;
     const bossWave=s.mode==='endless' && s.wave.running.some(w=>(w.globalIndex-50)%10===0);

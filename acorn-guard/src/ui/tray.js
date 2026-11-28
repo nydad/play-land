@@ -325,16 +325,16 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     }
     const choice=info.branchChoice;
     const next=info.next && typeof info.next==='object' ? info.next : null;
-    let description=info.boostable?'서 있으면 도토리로 가속':'최고 단계예요';
+    let description=info.boostable?'가속 버튼으로 10초씩 빨라져요':'최고 단계예요';
     if(choice?.length) description='갈래를 골라요';
     else if(info.nextCost>0) description=upgradeText(info,next,s.towers.find(t=>t.id===towerId),storyWavesLeft(s));
     label(preview,description);
     const paying=!choice?.length && info.nextCost>0;
     visible(progress,paying);
     if(paying) bar(progress.firstChild,info.paid/info.nextCost);
-    // A fresh build waits PAD.buildGrace before auto-pay (§19.7): armed is false then even when standing still.
-    let note=paying ? (!info.armed ? (s.hero.armT<PAD.arm?'잠깐 서 있으면 강화가 시작돼요':'곧 강화가 시작돼요') :
-      s.money>0?'강화 중…':'도토리를 더 모아요') : '';
+    // v2: upgrades are bought with the button; the note says what is still missing.
+    const due=Math.max(0,info.nextCost-info.paid);
+    let note=paying ? (s.money>=due ? '강화 버튼(U)을 눌러요' : '도토리 '+number(due-s.money)+'개 더 모아요') : '';
     if(paying) note+= ' · '+info.paid+'/'+info.nextCost;
     if(paying && info.nextPreview?.desc && !info.dps && info.family!=='tree') note+=' · '+info.nextPreview.desc;
     if(info.boostable) note='가속 '+Math.ceil(info.overdrive)+'/'+PAD.boostCap+'초 · 1초에 도토리 '+info.boostCostPerSecond+'개';

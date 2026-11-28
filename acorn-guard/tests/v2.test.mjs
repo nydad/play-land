@@ -183,3 +183,31 @@ test('v2 a surge wave whose champion stands in the piled group reloads under its
   cp.wave.nextChampions = [[gi, piled]];
   assert.throws(() => createSim({ save: clone(save) }), /badSave/);
 });
+
+test('v2 manual upgrades: standing spends nothing, the upgrade button buys the whole level at once', () => {
+  const sim = createSim({ seed: 1, manualUpgrade: true }), s = sim.state;
+  ok(sim, { type: 'skipIntro' });
+  const p = s.plots.find(x => x.id === 'N3');
+  Object.assign(s.hero, { x: p.padX, z: p.padZ });
+  for (let i = 0; i < 30; i++) sim.step(DT);
+  ok(sim, { type: 'build', plotId: 'N3', family: 'sling' });
+  const wallet = s.money;
+  for (let i = 0; i < 5 / DT; i++) sim.step(DT);
+  assert.equal(s.towers[0].level, 1);
+  assert.equal(s.money >= wallet, true);
+  const cost = sim.towerInfo(s.towers[0].id).nextCost, before = s.money;
+  ok(sim, { type: 'upgrade', plotId: 'N3' });
+  assert.equal(s.towers[0].level, 2);
+  assert.equal(s.money, before - cost);
+  s.money = 0;
+  assert.equal(sim.cmd({ type: 'upgrade', plotId: 'N3' }).reason, 'money');
+});
+
+test('v2 orchards: acorn trees grow only on the orchard plots, and nothing else grows there', () => {
+  const sim = createSim({ seed: 1 });
+  const orchard = sim.buildOptions('T1'), road = sim.buildOptions('N3');
+  assert.deepEqual(orchard.filter(o => !o.misplaced).map(o => o.family), ['tree']);
+  assert.ok(road.find(o => o.family === 'tree').misplaced && road.find(o => o.family === 'tree').locked);
+  assert.ok(!road.find(o => o.family === 'sling').misplaced);
+  assert.equal(MAP.plots.filter(p => p.orchard).length, 4);
+});

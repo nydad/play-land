@@ -26,6 +26,9 @@ const MATCH = new Map(Object.keys(ENEMIES).map(type => {
   return [type, row];
 }));
 export const matchup = (type, dtype) => MATCH.get(type)?.[dtype] ?? 1;
+// A live animal: species matchups, plus the tank row for a crowned elite (bosses carry it already).
+export const matchupOf = (e, dtype) => matchup(e.type, dtype) *
+  (e.elite && !ENEMIES[e.type]?.boss ? MATCHUP.tank?.[dtype] ?? 1 : 1);
 
 // enemy: a live enemy, `{ type, elite }`, or a species id. state is accepted for the shared
 // signature (threatsOf(enemy, state)); archetypes never depend on chapter speed.

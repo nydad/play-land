@@ -69,7 +69,7 @@ export function deaths(c) {
       c.data.TUNING.coinMul[ch]*stat(c,'eco','coinValue',1)*(e.elite?WAVE.eliteCoin:1);
     const roll=random(c);
     const tier=roll<LUCK.megaChance?'mega':roll<LUCK.megaChance+c.goldChance?'gold':null;
-    const waveMul=mod==='rush'?1.3:mod==='gold'?2:1;
+    const waveMul=mod==='rush'?1.3:mod==='gold'?2:mod==='surge'?WAVE.surgeCoin:1;
     const carry=c.coinCarry??=Object.create(null);
     const total=exact*waveMul*(s.fever.t?FEVER.coins:1)*(tier==='mega'?LUCK.megaCoins:tier==='gold'?LUCK.goldCoins:1)+(carry[e.type]??0);
     const amount=Math.floor(total+1e-9);

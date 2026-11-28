@@ -3,7 +3,7 @@ import { towerMemory } from './towers.js';
 import { addSlow, status, thresholds } from './enemies.js';
 import { newId, random, dist2, position, dec } from './world.js';
 import { stat } from './perks.js';
-import { matchup } from './roles.js';
+import { matchupOf } from './roles.js';
 
 export function charge(c,amount) {
   const h=c.s.hero;
@@ -77,7 +77,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   const cover=area && e.hidden && !e.revealed ? STATUS.hiddenAreaDamage : 1;
   const base=p.dmg*scale*cover*(e.boss && p.by==='ult' ? ULT.bossDamage : 1);
   // Archetype matchups (§20.D D1) come before armor: e.g. armored takes phys ×0.5, runners blast ×0.6.
-  const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*(e.rolling?table.rolling:1)*matchup(e.type,p.dtype);
+  const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*(e.rolling?table.rolling:1)*matchupOf(e,p.dtype);
   const armor=Math.max(0,e.armor-m.pool.shred*m.pool.stacks)*(1-p.armorPierce);
   const net=Math.max(raw*table.floor,raw-armor*table.armor);
   let dmg=Math.min(e.hp,Math.round(net*10)/10), capped=false;

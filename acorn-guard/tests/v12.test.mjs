@@ -62,8 +62,10 @@ test('§20.1 role table: every family and branch carries valid strong/weak tags 
   }
   assert.deepEqual([TOWERS.sling.strong,TOWERS.sling.weak],[['fast','flying','tank'],['armored','swarm']]);
   assert.deepEqual([TOWERS.cannon.strong,TOWERS.cannon.weak],[['swarm','armored'],['fast','flying','hidden']]);
-  // D1: branches that change a matchup override it (sniper: armored not weak; rapid: swarm not weak).
-  assert.ok(!TOWERS.sling.branches.A.weak.includes('armored') && !TOWERS.sling.branches.B.weak.includes('swarm'));
+  // D1: branches that change a matchup override it (sniper: armored not weak). v2: ants resist every
+  // pinecone (swarm takes phys ×0.5), so the rapid sling stays weak to swarms as its data says.
+  assert.ok(!TOWERS.sling.branches.A.weak.includes('armored') && TOWERS.sling.branches.B.weak.includes('swarm'));
+  assert.equal(MATCHUP.swarm.phys,0.5);
   const sim=createSim({seed:1});
   const card=sim.buildOptions('N3').find(o=>o.family==='cannon');
   assert.deepEqual([card.strong,card.weak,card.kind],[TOWERS.cannon.strong,TOWERS.cannon.weak,'attack']);

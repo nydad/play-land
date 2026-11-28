@@ -577,7 +577,7 @@ test('ult cones scale boss damage and charge uses the chapter cost',()=>{
     c.data.TUNING.ultCost=cost;
     for (let ch=1;ch<=5;ch++) {
       c.s.chapter=ch; c.s.wave.hpMul=2; c.s.hero.ult=0;
-      strike(c,boss,10,'beam');
+      strike(c,boss,10,'elec'); // beam and pierce carry the v2 tank bonus
       near(c.s.hero.ult,10/(2*(Array.isArray(cost)?cost[ch-1]:cost)));
     }
   }
@@ -678,7 +678,7 @@ test('armored todo names only counter families unlocked in this chapter',()=>{
 test('caterpillar preview includes flying only on the affected ground path',()=>{
   const sim=chapterPreview(3,[group('caterpillar'),group('caterpillar'),group('snail',1,'E')]);
   const [north,east]=sim.state.wave.preview;
-  assert.deepEqual(north,{pathId:'N',air:false,enemies:['caterpillar'],traits:['transform','flying'],threats:['flying'],champions:0,mod:null});
+  assert.deepEqual(north,{pathId:'N',air:false,enemies:['caterpillar'],traits:['transform','flying'],threats:['flying'],champions:0,mod:null,surge:false});
   assert.deepEqual(east.traits,['armored']);
   assert.ok(sim.todo().some(line=>line.includes('하늘')));
 });

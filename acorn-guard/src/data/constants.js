@@ -42,6 +42,10 @@ export const DIFFICULTY = { easy: { rank: 0, hp: 0.7, speed: 1, coin: 1.15, barn
 // A lesson may author `champions: n`. The plan picks spawn slots after count expansion and is saved.
 export const WAVE = { growth: 1.06, eliteHp: 4, eliteSize: 1.35, eliteCoin: 3, eliteBite: 1.5, intro: 6, build: 25, retry: 3,
   autoNext: 2.5, speedMul: 1.15, modChance: 0.30, mods: ['gold','swarm','rush'],
+  // v2 surge (chapter surgeFrom on, lateModChance per ordinary wave, drawn from lateMods): one ground lane
+  // of the wave, chosen from the run seed and wave index, brings surgeMul× its groups while the other
+  // ground lanes bring surgeRest×; kills pay surgeCoin×. The preview names the lane.
+  lateModChance: 0.4, lateMods: ['gold','swarm','rush','surge'], surgeFrom: 4, surgeMul: 1.8, surgeRest: 0.75, surgeCoin: 1.2,
   openingMoney: 300, barnLow: 30, toadChance: 0.45, toadFrom: 1, toadMinDelay: 2, toadMaxDelay: 10,
   champFrom: 5, champChance: Object.freeze([0.45, 0.55, 0.6, 0.65, 0.7]), champTwo: Object.freeze([0.15, 0.25, 0.35, 0.45, 0.55]),
   maxChamps: 2,
@@ -57,6 +61,8 @@ export const MATCHUP = Object.freeze({
   armored: Object.freeze({ phys: 0.5, pierce: 0.8, poison: 1.2 }),
   fast: Object.freeze({ blast: 0.08 }),
   swarm: Object.freeze({ phys: 0.5 }),
+  // v2: crowned elites and bosses wilt under a long sunbeam and a sniper's dart.
+  tank: Object.freeze({ beam: 1.5, pierce: 1.25 }),
 });
 // bossCap: one barrage removes at most this fraction of a boss's max HP in total.
 export const ULT = { range: 10, duration: 1.6, count: 14, dmg: 60, waveDmg: 12, bossDamage: 0.35, bossCap: 0.15, splash: 1.6, knock: 0.8 };

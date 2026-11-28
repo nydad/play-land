@@ -1,7 +1,7 @@
 import { TOWERS } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
 import { DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY } from '../data/constants.js';
-import { chapter, nextChapter, firstGlobal, finishIntro, preview, callState, earlyBonus, championWave, championEligible, groupCount } from './waves.js';
+import { chapter, nextChapter, firstGlobal, finishIntro, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
 import { MAX_ID, MAX_MONEY, clone, startPoint } from './world.js';
 import { levels, refresh, xpNext, stageFor } from './perks.js';
 import { auras, towerMemory } from './towers.js';
@@ -116,7 +116,7 @@ function validateCheckpoint(c,cp) {
   need(validEndlessWave(cp.endless.wave) && whole(cp.perks.rerolls) && cp.perks.rerolls<=1 && whole(cp.perks.pending));
   const first=cp.mode==='endless'?ENDLESS.offset+1:1+c.data.WAVES.slice(0,cp.chapter-1).reduce((n,ch)=>n+ch.length,0);
   const w=cp.wave;
-  for (const mod of [w.mod,w.nextMod]) need(mod===null || WAVE.mods.includes(mod));
+  for (const mod of [w.mod,w.nextMod]) need(mod===null || (cp.chapter>=WAVE.surgeFrom ? WAVE.lateMods : WAVE.mods).includes(mod));
   need(!(w.mod && w.nextMod) && !(w.next===null && w.nextMod));
   need(whole(w.latest) && whole(w.latestIndex,-1) && num(w.hpMul,Number.MIN_VALUE));
   if (cp.cleared!==undefined) {
@@ -149,7 +149,8 @@ function validateCheckpoint(c,cp) {
       for (const slot of w.nextChampions) {
         need(Array.isArray(slot) && slot.length===2 && whole(slot[0]) && whole(slot[1]) && slot[0]<wave.groups.length);
         const g=wave.groups[slot[0]], key=slot.join(':');
-        need(championEligible(g) && slot[1]<groupCount(c,g,w.nextMod,cp.chapter) && !seen.has(key));
+        const lane=w.nextMod==='surge'?surgeLane(c,w.next,wave.groups):null;
+        need(championEligible(g) && slot[1]<groupCount(c,g,w.nextMod,cp.chapter,lane) && !seen.has(key));
         seen.add(key);
       }
     }
@@ -270,7 +271,9 @@ export function restore(c,cp,reason,from) {
     Object.assign(towerMemory(c,t),{cooldown,pulses,chapterDamage});
   }
   auras(c);
-  s.wave={...clone(cp.wave),total:s.mode==='endless'?null:c.data.WAVES[s.chapter-1].length,nextIn:WAVE.retry,running:[],canCall:false,callBonus:0,preview:[]};
+  // The surge lanes are derived (seed + wave index); preview() fills nextSurge again.
+  s.wave={...clone(cp.wave),total:s.mode==='endless'?null:c.data.WAVES[s.chapter-1].length,nextIn:WAVE.retry,running:[],canCall:false,callBonus:0,preview:[],
+    surge:null,nextSurge:null};
   if (reason==='retry') { run.retries=Math.min(MAX_COUNTER,run.retries+1); c.cp.wave=cp; }
   if (cp.cleared) {
     nextChapter(c);

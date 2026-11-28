@@ -6,7 +6,10 @@ export const modifiers = {
   gold: ['황금 웨이브', 'gold', '도토리가 두 배예요'],
   swarm: ['떼거리 웨이브', 'ant', '작은 친구들이 떼로 와요'],
   rush: ['급행 웨이브', 'rush', '친구들이 더 빨리 와요'],
+  surge: ['몰이 웨이브', 'warn', '한 길로 몰려와요. 그 길 초소를 키워요'],
 };
+// Ground lanes by burrow side, for the surge lane of a wave (v2).
+export const laneNames = { N: '북쪽', E: '동쪽', W: '서쪽', S: '남쪽' };
 const rewards = {
   shower: ['도토리 폭죽', 'coin'], ult: ['폭격 충전', 'ult'], fever: ['피버!', 'fever'],
   star: ['행운 별!', 'star'], xp: ['경험치 선물', 'hero'], rain: ['도토리 비', 'rain'],

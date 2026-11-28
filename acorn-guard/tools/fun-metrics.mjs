@@ -22,7 +22,7 @@ const shareFamilies = ['sling', 'cannon', 'fountain', 'hive', 'shroom', 'mirror'
 const outcomes = {
   jackpot: ['gold', 'mega', 'toad'],
   crateRoll: ['shower', 'ult', 'fever', 'star', 'xp', 'rain'],
-  waveMod: ['gold', 'swarm', 'rush'],
+  waveMod: ['gold', 'swarm', 'rush', 'surge'],
 };
 const labels = {
   minutes: '시간(분)', losses: '패배', retries: '재시도', killsMin: '처치/분', hitsSec: '타격/초',

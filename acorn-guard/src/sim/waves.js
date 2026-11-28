@@ -45,12 +45,29 @@ function spec(c,index) {
 function rollModifier(c,groups) {
   const w=c.s.wave;
   if (c.s.chapter<2 || w.mod || groups.some(g=>ENEMIES[g.enemy].boss)) return null;
-  return random(c)<WAVE.modChance ? WAVE.mods[Math.floor(random(c)*WAVE.mods.length)] : null;
+  const late=c.s.chapter>=WAVE.surgeFrom, pool=late?WAVE.lateMods:WAVE.mods;
+  if (!(random(c)<(late?WAVE.lateModChance:WAVE.modChance))) return null;
+  const mod=pool[Math.floor(random(c)*pool.length)];
+  // A surge needs two ground lanes to pile onto one of them.
+  return mod==='surge' && groundLanes(c,groups).length<2 ? null : mod;
 }
-// Expanded spawn count of a group (bosses keep their authored count).
-export function groupCount(c,g,mod,chapter=c.s.chapter) {
+const groundLanes=(c,groups)=>[...new Set(groups.filter(g=>!ENEMIES[g.enemy].boss && !c.paths.get(g.path)?.air)
+  .map(g=>g.path))].sort();
+// The surge lane of wave `index` (v2): fixed by the run seed and the wave, so the preview, the wave,
+// a retry and a reloaded save agree without storing it.
+export function surgeLane(c,index,groups) {
+  const lanes=groundLanes(c,groups);
+  if (!lanes.length) return null;
+  let n=((c.s.run.seed>>>0)^Math.imul(index>>>0,0x9e3779b1))>>>0;
+  n=(Math.imul(n,1664525)+1013904223)>>>0; n=(Math.imul(n^(n>>>15),2246822519))>>>0;
+  return lanes[n%lanes.length];
+}
+// Expanded spawn count of a group (bosses keep their authored count). `lane` is the surge lane.
+export function groupCount(c,g,mod,chapter=c.s.chapter,lane=null) {
   if (ENEMIES[g.enemy].boss) return g.count;
-  return Math.max(1,Math.round(g.count*c.data.TUNING.countMul[chapter-1]*(mod==='swarm'?1.5:1)));
+  let mul=mod==='swarm'?1.5:1;
+  if (mod==='surge' && lane && !c.paths.get(g.path)?.air) mul=g.path===lane?WAVE.surgeMul:WAVE.surgeRest;
+  return Math.max(1,Math.round(g.count*c.data.TUNING.countMul[chapter-1]*mul));
 }
 // Story waves from champFrom on that are ordinary (no lesson, no boss) or a lesson that authors
 // `champions` may bring crowned champions (§20.6 with D5/D6).
@@ -63,29 +80,32 @@ export const championEligible=g=>!g.elite && !ENEMIES[g.enemy].boss && !ENEMIES[
 // The plan names spawn slots after count expansion: [[groupIndex, spawnIndex], ...] in slot order.
 function planChampions(c,index,wave,mod) {
   if (!championWave(c,index,wave)) return [];
+  const lane=mod==='surge'?surgeLane(c,index,wave.groups):null;
   let count=wave.champions;
   if (count===undefined) {
     const ch=Math.min(WAVE.champChance.length,c.s.chapter)-1;
     count=random(c)<WAVE.champChance[ch] ? (random(c)<WAVE.champTwo[ch] ? 2 : 1) : 0;
   }
   const slots=[];
-  wave.groups.forEach((g,i)=>{ if (championEligible(g)) for (let j=0;j<groupCount(c,g,mod);j++) slots.push([i,j]); });
+  wave.groups.forEach((g,i)=>{ if (championEligible(g)) for (let j=0;j<groupCount(c,g,mod,c.s.chapter,lane);j++) slots.push([i,j]); });
   const plan=[];
   for (let k=0;k<Math.min(count,WAVE.maxChamps) && slots.length;k++) plan.push(slots.splice(Math.floor(random(c)*slots.length),1)[0]);
   return plan.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
 }
 export function preview(c) {
   const w=c.s.wave; w.preview=[];
-  if (w.next===null) { w.nextMod=null; w.nextChampions=[]; return; }
+  if (w.next===null) { w.nextMod=null; w.nextChampions=[]; w.nextSurge=null; return; }
   const wave=spec(c,w.next), groups=wave.groups;
   // undefined means this wave has never been previewed. null/[] is a saved, ordinary wave.
   if (w.nextMod===undefined) w.nextMod=rollModifier(c,groups);
   if (w.nextChampions===undefined) w.nextChampions=planChampions(c,w.next,wave,w.nextMod);
+  w.nextSurge=w.nextMod==='surge'?surgeLane(c,w.next,groups):null;
   const paths=new Map();
   groups.forEach((g,i)=>{
     let row=paths.get(g.path);
     if (!row) {
-      row={pathId:g.path,air:c.paths.get(g.path).air,enemies:[],traits:[],threats:[],champions:0,mod:w.nextMod};
+      row={pathId:g.path,air:c.paths.get(g.path).air,enemies:[],traits:[],threats:[],champions:0,mod:w.nextMod,
+        surge:w.nextSurge===g.path};
       paths.set(g.path,row); w.preview.push(row);
     }
     if (!row.enemies.includes(g.enemy)) row.enemies.push(g.enemy);
@@ -129,7 +149,7 @@ export function chapter(c,initial,nextMod,nextChampions) {
   s.openPaths=endless?c.data.MAP.paths.map(p=>p.id):[...new Set([...s.openPaths,...ch.newPaths])];
   for (const p of s.plots) p.open=endless||p.chapter<=s.chapter;
   s.wave={latest:initial?0:firstGlobal(c)-1,latestIndex:-1,total:endless?null:c.data.WAVES[s.chapter-1].length,next:firstGlobal(c),
-    mod:null,nextMod,nextChampions,nextIn:null,running:[],canCall:false,callBonus:0,preview:[],hpMul:1};
+    mod:null,surge:null,nextMod,nextChampions,nextSurge:null,nextIn:null,running:[],canCall:false,callBonus:0,preview:[],hpMul:1};
   preview(c); c.phase('chapterIntro',WAVE.intro);
   c.emit('chapterStart',{chapter:s.chapter,newPaths:endless?[...s.openPaths]:[...ch.newPaths],unlocked:endless?[...s.unlocked]:[...ch.unlock],gift});
   if (!initial || !c.cp.wave) c.checkpoint(s.wave.next);
@@ -152,13 +172,13 @@ export function startWave(c,called,intro=false) {
   c.waveStart=start;
   if (!intro || c.cp.wave?.wave.next!==index) c.checkpoint(index);
   c.waveStart=null;
-  const groups=spec(c,index).groups, tuning=c.data.TUNING.countMul[s.chapter-1];
+  const groups=spec(c,index).groups, lane=mod==='surge'?surgeLane(c,index,groups):null;
   const intervalMul=c.data.TUNING.intervalMul?.[s.chapter-1] ?? 1;
   const schedule=[];
   let boss=false;
   groups.forEach((g,gi)=>{
     boss||=!!ENEMIES[g.enemy].boss;
-    const count=groupCount(c,g,mod);
+    const count=groupCount(c,g,mod,s.chapter,lane);
     // minInterval keeps fast runners apart however densely the chapter packs its columns.
     const gap=Math.max(g.interval*intervalMul,g.minInterval??0);
     for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,startD:g.startD,elite:!!g.elite,at:g.delay+i*gap,
@@ -178,7 +198,7 @@ export function startWave(c,called,intro=false) {
   // The chapter-1 opening starts with the intro but its animals wait in the burrow until control starts.
   const row={ globalIndex:index,mod,champions:plan.length,spawning:true,cursor:0,pendingSpawns:schedule.length,alive:0,hold:intro };
   c.schedules.set(row,{schedule,ticks:0}); w.running.push(row); c.waveById.set(index,row);
-  w.latest=index; w.latestIndex=local; w.mod=mod; w.hpMul=waveHp(c,index);
+  w.latest=index; w.latestIndex=local; w.mod=mod; w.surge=lane; w.hpMul=waveHp(c,index);
   w.next=w.total===null||local+1<w.total?index+1:null; w.nextIn=null; w.nextMod=undefined; w.nextChampions=undefined;
   c.skippedCountdown=0;
   c.replayCountdown=false;
@@ -190,7 +210,7 @@ export function startWave(c,called,intro=false) {
   if (start.called || start.bonus) { addMoney(s,start.bonus); c.emit('callEarly',{globalIndex:index,bonus:start.bonus}); }
   treeIncome(c); if (!intro) c.phase('wave');
   c.emit('waveStart',{globalIndex:index,index:local,chapter:s.chapter,boss,called:start.called});
-  if (mod) c.emit('waveMod',{kind:mod,wave:index});
+  if (mod) c.emit('waveMod',{kind:mod,wave:index,...(lane && {lane})});
   preview(c); callState(c);
 }
 export function spawner(c) {

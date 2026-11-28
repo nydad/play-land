@@ -6,7 +6,7 @@ import {WAVES} from '../data/waves.js';
 import {icon} from './icons.js';
 import {art,label,flag,visible,number,bar} from './dom.js';
 import {makeInput} from './input.js';
-import {makeLuckHud, modifiers} from './luck.js';
+import {makeLuckHud, modifiers, laneNames} from './luck.js';
 import {feverCues,jackpotFundsPurchase} from '../view/reward-cues.js';
 import {makeWaveHints} from './wave-hints.js';
 import {makeMap,makeWorld} from './world.js';
@@ -320,7 +320,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         enqueue('웨이브 '+(live.mode==='endless' && live.wave.latest===e.globalIndex?currentEndless(live):e.index+1)+' 시작!',e.called?'다음 무리가 일찍 왔어요':'','barn');break;
       case 'waveMod': {
         const [title,id,desc]=modifiers[e.kind];
-        enqueue(title,desc,id,'modifier');break;
+        enqueue(title,e.lane && laneNames[e.lane] ? laneNames[e.lane]+' 길로 몰려와요! 그 길 초소를 키워요' : desc,id,'modifier');break;
       }
       case 'waveClear':if(!ending) enqueue('웨이브를 막았어요 · 도토리 +'+e.bonus,'',null,'toast');break;
       case 'newEnemy':if(!ENEMIES[e.enemy]?.boss) enemyNotice(e.enemy);break;
@@ -417,7 +417,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const planned=Array.isArray(w.nextChampions) ? w.nextChampions.length :
       w.preview.reduce((n,r)=>n+(Number.isFinite(r.champions)?r.champions:0),0);
     const champs=Math.max(0,Math.min(9,planned|0));
-    const key=live.chapter+'/'+w.next+'/'+w.nextMod+'/'+champs+'/'+live.unlocked.join(',')+'/'+routes;
+    const key=live.chapter+'/'+w.next+'/'+w.nextMod+'/'+(w.nextSurge??'')+'/'+champs+'/'+live.unlocked.join(',')+'/'+routes;
     if(key===previewKey) return;previewKey=key;
     const ids=new Set();
     for(const route of w.preview) for(const id of route.enemies) ids.add(id);
@@ -439,7 +439,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       spoken.push(words);
     }
     visible(chips,threats.length>0);
-    label(preview.firstChild,mod?'다음 · '+mod[0]:'다음 웨이브');
+    // A surge names its lane (v2): the player can still grow the towers on that road.
+    const surge=w.nextMod==='surge' && laneNames[w.nextSurge] ? ' · '+laneNames[w.nextSurge]+' 길' : '';
+    label(preview.firstChild,mod?'다음 · '+mod[0]+surge:'다음 웨이브');
     const crowns=champs ? '왕관 쓴 정예 '+champs+'마리' : '';
     preview.title=[preview.firstChild.textContent,...Array.from(ids,id=>ENEMIES[id]?.name),crowns,...spoken].filter(Boolean).join(' · ');
     const faces=preview.querySelector('.ag-forecast-art');

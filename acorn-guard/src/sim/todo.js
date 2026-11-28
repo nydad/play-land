@@ -80,6 +80,9 @@ function candidates(c) {
   if (!s.towers.length) lines.push('빈 터에 서서 초소를 세워요');
   const counter=counterHint(c);
   if (counter) lines.push(counter);
+  // v2 surge: name the piled lane while there is still time to grow its towers.
+  if (s.wave.nextMod==='surge' && groundLane[s.wave.nextSurge])
+    lines.push(groundLane[s.wave.nextSurge]+' 길로 몰려와요 — 그 길 초소를 키워요');
   const collect=restingPile(c);
   if (collect && (!s.stats.collected || counter===saveForLamp || counter===saveForCannon)) lines.push(coinHint);
   if (s.towers.length && !c.everUpgrade) lines.push('초소 패드에 서 있으면 강화돼요');

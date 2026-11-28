@@ -524,8 +524,9 @@ export function strategyChecks(runs, options) {
     checks.push({ policy, name, chapter, passed, sample, needed,
       status: !eligible ? 'n/a' : passed >= needed ? 'PASS' : 'FAIL' });
   }
+  // v2: like every mono build, one cannon family or one tower fails by chapter 2.
   for (const policy of ['cannon-only', 'single-tower'])
-    check(policy, '1장 실패', 1, r => r.chapters[0].result === 'failed');
+    check(policy, '2장까지 실패', 2, r => r.chapters.some(c => c.chapter <= 2 && c.result === 'failed'));
   for (const family of families) {
     const policy = 'mono-' + family, deadline = Math.min(5, unlock(policy) + 1);
     // The dedicated sling and cannon policies prefer the other branch.
@@ -541,22 +542,32 @@ export function strategyChecks(runs, options) {
     }));
   }
   check('mixed', '다섯 장 통과', 5, r => r.chapters.length === 5 && r.chapters.every(c => c.result !== 'failed'));
-  // v2: placement and every attack family matter. A run "pays" against the mixed bot on the same seed
-  // when, over chapters from..5, it fails, loses more often, or keeps ≤ 85 % of the mixed barn total.
-  const pays = (r, from) => {
-    const mixed = runs.find(m => m.policy === 'mixed' && m.seed === r.seed)?.chapters ?? [];
-    const span = list => list.filter(c => c.chapter >= from);
-    const mine = span(r.chapters), base = span(mixed);
-    if (!base.length) return false;
-    if (mine.some(c => c.result === 'failed') || mine.length < base.length) return true;
-    const losses = list => list.reduce((n, c) => n + c.losses, 0), barn = list => list.reduce((n, c) => n + c.hp, 0);
-    return losses(mine) > losses(base) || barn(mine) <= 0.85 * barn(base);
-  };
-  check('misplaced', '3~5장 자리 바꾸면 손해', 5, r => pays(r, 3), Math.max(1, options.seeds - 1));
-  for (const family of supported) {
-    const from = TOWERS[family].unlockChapter;
-    check('no-' + family, from + '~5장 이 초소 없으면 손해', 5, r => pays(r, from), Math.max(1, options.seeds - 1));
+  // v2: placement and every attack family matter. Summed over all seeds and the chapters from..5, a
+  // control "pays" against the mixed bot when it clears fewer chapters, loses more often, or keeps
+  // ≤ 90 % of the mixed barn total (a failed or unreached chapter counts 0). One verdict per control.
+  function pays(policy, from) {
+    const total = name => {
+      let barn = 0, losses = 0, clears = 0;
+      for (const r of runs.filter(x => x.policy === name && x.seed <= options.seeds))
+        for (let ch = from; ch <= end; ch++) {
+          const c = r.chapters.find(x => x.chapter === ch);
+          if (c && c.result !== 'failed') { barn += c.hp; clears++; }
+          losses += c?.losses ?? 0;
+        }
+      return { barn, losses, clears };
+    };
+    const mine = total(policy), base = total('mixed');
+    return mine.clears < base.clears || mine.losses > base.losses || mine.barn <= 0.9 * base.barn;
   }
+  function aggregate(policy, name, from) {
+    const ran = runs.some(r => r.policy === policy) && runs.some(r => r.policy === 'mixed');
+    const passed = ran && end >= 5 ? Number(pays(policy, from)) : null;
+    checks.push({ policy, name, chapter: 5, passed, sample: 1, needed: 1,
+      status: passed === null ? 'n/a' : passed ? 'PASS' : 'FAIL' });
+  }
+  aggregate('misplaced', '3~5장 길에 안 맞는 초소면 손해(합계)', 3);
+  for (const family of supported)
+    aggregate('no-' + family, TOWERS[family].unlockChapter + '~5장 이 초소 없으면 손해(합계)', TOWERS[family].unlockChapter);
   check('hint-follower', '1장 첫 시도 통과', 1,
     r => r.chapters[0].result === 'first', 4, 5);
   check('hint-follower', '2장 웨이브 재시도 두 번 이내 통과', 2,

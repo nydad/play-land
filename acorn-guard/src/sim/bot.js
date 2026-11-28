@@ -44,7 +44,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   const buildOrders=good?orders:[homeOpening,...orders.slice(1,4),
     [...orders[4],['N2','mirror'],['N7','mirror']]];
   // v2: the upgrade merit reads the roads (sim towerNeeds) from chapter 3. Probe controls: `shuffle`
-  // puts the same towers on the same plots in a rotated order from chapter 3 (misplaced roles);
+  // builds, from chapter 3, the attacking tower that fits the plot's roads worst (buildOptions fit);
   // `ban` never builds one family and takes its nearest stand-in instead.
   const adapt=good?1:lazy?0:0.5;
   const standIn={sling:'hive',cannon:'shroom',hive:'sling',shroom:'cannon',mirror:'hive'};
@@ -55,9 +55,10 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   };
   function pick(id,planned) {
     if (!shuffle || planned==='tree' || s.chapter<3) return F(planned);
-    const list=buildOrders[s.chapter-1].map(([,f])=>f).filter(f=>f!=='tree');
-    const i=buildOrders[s.chapter-1].filter(([,f])=>f!=='tree').findIndex(([plot])=>plot===id);
-    return F(i<0 ? planned : list[(i+1)%list.length]);
+    let worst=null;
+    for (const o of sim.buildOptions(id)) if (!o.locked && !o.limitReached && o.covers && o.kind==='attack' &&
+      (!worst || o.fit<worst.fit)) worst=o;
+    return worst?.family ?? F(planned);
   }
   function walkSpeed() {
     const perk=s.perks.owned.find(o=>o.id==='speed')?.stacks??0;

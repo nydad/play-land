@@ -62,10 +62,11 @@ export const TOWERS = {
       { weak: ['tank', 'flying'] })),
   hive: family('hive', '꿀벌집', '벌떼가 갑옷을 뚫는 독침을 쏴요', 3, 175, true, 'poison',
     roles('attack', ['armored', 'flying'], ['swarm']),
-    [hive(2, 4, 3), hive(3, 7, 5), hive(4, 11, 9)],
-    branch('queen', '여왕벌', '벌들이 흩어져 여러 적에게 독침을 쏴요', [hive(7, 15, 12), hive(10, 19, 15, 8)],
+    // v2: stings and poison a quarter stronger at every level, so the hive owns armored and sky roads.
+    [hive(2, 5, 3.75), hive(3, 8.75, 6.25), hive(4, 13.75, 11.25)],
+    branch('queen', '여왕벌', '벌들이 흩어져 여러 적에게 독침을 쏴요', [hive(7, 18.75, 15), hive(10, 23.75, 18.75, 8)],
       { strong: ['swarm', 'flying', 'armored'], weak: ['tank'] }),
-    branch('hornet', '말벌', '굵은 독침이 갑옷을 약하게 해요', [hive(4, 31, 9, 5, 2), hive(6, 47, 10, 5, 2)],
+    branch('hornet', '말벌', '굵은 독침이 갑옷을 약하게 해요', [hive(4, 38.75, 11.25, 5, 2), hive(6, 58.75, 12.5, 5, 2)],
       { strong: ['armored', 'tank', 'flying'] })),
   // v2: lightning runs through the ground, so mushrooms leave the sky to slings, hives, mirrors and owls.
   shroom: family('shroom', '번개 버섯', '땅 위의 적에게 번개가 튀어요', 4, 200, false, 'elec',

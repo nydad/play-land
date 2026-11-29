@@ -38,18 +38,22 @@ function counterHint(c) {
   if (preview.some(row=>row.air)) traits.add('flying');
   if (needs.some(n=>n.trait==='fast')) traits.add('fast');
   if (s.wave.nextMod==='swarm') traits.add('swarm');
+  const uncovered=trait=>needs.some(n=>n.trait===trait);
   let card, best=-1;
   for (const o of options(c,plot.id)) {
     if (o.locked || o.limitReached || !o.covers) continue;
-    // Role table (§20.1): a card answers a threat it lists as strong.
-    const score=8*Number(traits.has('hidden') && o.detect) + 4*Number(traits.has('flying') && o.air)
+    // Role table (§20.1): a card answers a threat it lists as strong. v2.1: a threat nobody answers yet on
+    // a road this card reaches from here (answers) outweighs one that is merely on the forecast, or the
+    // line stayed silent about the swarm while the lantern card won on a mole somebody already lights.
+    const open=trait=>o.answers.includes(trait);
+    const score=16*Number(open('hidden')) + 8*Number(open('flying') || open('swarm') || open('fast'))
+      + 8*Number(traits.has('hidden') && o.detect && uncovered('hidden')) + 4*Number(traits.has('flying') && o.air)
       + 4*Number(armor && o.armorGood) + 4*Number(traits.has('swarm') && o.strong.includes('swarm'))
       + 4*Number(traits.has('fast') && o.strong.includes('fast'))
       + 2*Number(o.affordable) + Number(o.family!=='tree' && o.family!=='lantern');
     if (score>best) { card=o; best=score; }
   }
   if (!card) return;
-  const uncovered=trait=>needs.some(n=>n.trait===trait);
   const names=families=>families.filter(id=>s.unlocked.includes(id)).map(id=>counters[id]).join('·');
   if (uncovered('hidden') && card.detect) {
     const routes=needs.filter(n=>n.trait==='hidden').map(n=>n.row.pathId);
@@ -61,6 +65,7 @@ function counterHint(c) {
   if (uncovered('flying') && card.air) return '하늘로 날아와요 — '+card.name+' 초소에서 막아요';
   if (uncovered('swarm') && card.family==='cannon') return '다음은 떼로 와요 — 밤송이 대포를 세워요';
   if (uncovered('swarm') && card.family==='fountain') return '떼로 몰려와요 — 옹달샘 분수로 늦춰요';
+  if (uncovered('swarm') && card.answers.includes('swarm')) return '떼로 몰려와요 — '+card.name+' 초소가 좋아요';
   if (uncovered('fast') && card.family==='sling') return '빠른 족제비가 와요 — 솔방울 새총을 세워요';
   if (uncovered('fast') && card.family==='fountain') return '빠른 적이 와요 — 옹달샘 분수로 늦춰요';
   if (armor && card.armorGood) {

@@ -21,6 +21,7 @@ import { earlyBonus } from '../src/sim/waves.js';
 import { retrySeed } from '../src/sim/checkpoint.js';
 import { skyPlot } from '../src/sim/towers.js';
 import { practiceSim } from '../src/game/practice.js';
+import { recommendedBuild } from '../src/ui/counters.js';
 
 const ok = (sim, cmd) => assert.deepEqual(sim.cmd(cmd), { ok: true }, JSON.stringify(cmd));
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -523,4 +524,55 @@ test('v2.1 mid-chapter bosses: the boss of the chapter before returns once in ch
   for (let i = 0; i < 9 * 60 * 30 && !boar && s.phase !== 'lost'; i++) { bot.tick(1 / 30); sim.step(1 / 30); boar = s.enemies.find(e => e.type === 'boar'); }
   assert.ok(boar, 'the boar returns');
   assert.ok(Math.abs(boar.maxHp - ENEMIES.boar.hp * TUNING.returnBossHp[1]) < 1e-6);
+});
+
+test('v2.1 retry supplies: the n-th retry of the same wave brings n times retryGift (three at most); a new wave starts over', () => {
+  const sim = createSim({ seed: 3, practice: true }), s = sim.state;
+  const lose = () => { for (let i = 0; i < 200000 && s.phase !== 'lost'; i++) sim.step(DT); assert.equal(s.phase, 'lost'); };
+  const retry = () => { const wave = s.wave.latest; ok(sim, { type: 'retry', from: 'wave' }); return wave; };
+  // An empty village loses wave after wave: follow one wave through four retries.
+  const gifts = [];
+  let wave = null, money = null;
+  for (let i = 0; i < 8 && gifts.length < 4; i++) {
+    lose();
+    const lostAt = retry();
+    if (lostAt !== wave) { wave = lostAt; gifts.length = 0; }
+    else gifts.push(s.money - money);
+    money = s.money;
+  }
+  // The first retry of that wave brought one gift; these are the second to fifth.
+  const base = WAVE.retryGift[0];
+  assert.deepEqual(gifts, [2, 3, 3, 3].map(n => n * base));
+  // The step rides on the save: a reload neither loses it nor pays again.
+  const save = clone(sim.save());
+  assert.equal(save.checkpoints.wave.retried, WAVE.retryGiftSteps);
+  assert.equal(save.checkpoints.chapter.retried, undefined);
+  assert.equal(createSim({ save }).state.money, s.money);
+  assert.throws(() => createSim({ save: { ...save, checkpoints: { ...save.checkpoints, wave: { ...save.checkpoints.wave, retried: WAVE.retryGiftSteps + 1 } } } }), /badSave/);
+});
+
+test('v2.1 advice: the ribbon and the todo line name the card that answers the threat; a road with no pad left says to sell', () => {
+  const sim = practiceSim(2, { seed: 5, manualUpgrade: true }), s = sim.state;
+  const stand = (x, z) => { Object.assign(s.hero, { x, z }); for (let i = 0; i < 30; i++) sim.step(DT); };
+  const lantern = id => sim.buildOptions(id).find(o => o.family === 'lantern');
+  // Moles are coming down the east road and nothing lights it.
+  assert.deepEqual(s.wave.preview.find(row => row.pathId === 'E').threats, ['hidden']);
+  assert.deepEqual(lantern('E2').answers, ['hidden']);
+  assert.deepEqual(lantern('N3').answers, []);                      // a north pad does not light the east road
+  assert.deepEqual(sim.buildOptions('E2').find(o => o.family === 'sling').answers, []);
+  assert.equal(recommendedBuild(sim.buildOptions('E2'), s), 'lantern');
+  assert.ok(lantern(sim.recommendPlotId()).lanes.includes('E'));
+  assert.ok(sim.todo().includes('두더지가 와요 — 동쪽 길에 반딧불 등을 세워요'));
+  // Every pad that could light the east road is taken by slings: the marker stops pointing at other
+  // roads' pads for it (it grows what stands, or plants the orchard) and the line says to sell.
+  s.money = 20000;
+  for (const p of s.plots.filter(p => p.open && !p.towerId && lantern(p.id).lanes.includes('E'))) {
+    stand(p.padX, p.padZ);
+    ok(sim, { type: 'build', plotId: p.id, family: 'sling' });
+  }
+  stand(0, 0);
+  s.money = 20;
+  stand(0, 0);
+  assert.ok(s.plots.find(p => p.id === sim.recommendPlotId()).towerId, sim.recommendPlotId());
+  assert.ok(sim.todo().includes('동쪽 길에 빈 터가 없어요 — 초소 하나를 팔고 반딧불 등을 세워요'), sim.todo().join('|'));
 });

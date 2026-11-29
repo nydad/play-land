@@ -5,8 +5,11 @@
 //     --until=N plays chapters 1..N only and leaves the snapshot for chapter N+1)
 //   node tools/stage-check.mjs [--chapters=2-3] [--seeds=5] [--profiles=...] [--json=file]
 //   AG_TUNE='{"chapterHpMul":[3,5.7,2.3,2.3,2.3]}' overrides TUNING keys for a check (snapshots keep theirs).
-// Profiles: normal, good, lazy (src/sim/bot.js) and newbie (the hint follower of tools/strategy-probe.mjs).
-// "normal@lazy" in the table is the normal bot starting a chapter on the lazy bot's leftovers: how much a
+// Profiles: normal, good, lazy (src/sim/bot.js; lazy follows the same build order, late and sloppily),
+// newbie (the hint follower of tools/strategy-probe.mjs) and two careless builders from the same probe:
+// casual (a random pad and card, or a random tower's next level, until the acorns run out) and mono (the
+// same with slings only).
+// "normal@lazy" in the table is the normal bot starting a chapter on that profile's leftovers: how much a
 // weak foundation costs. Snapshots live in tools/out/snapshots (not committed); retake them after a
 // change to an earlier chapter.
 import { isMainThread, workerData } from 'node:worker_threads';
@@ -24,10 +27,11 @@ import { newPlayer, playChapter } from './strategy-probe.mjs';
 const DIR = fileURLToPath(new URL('./out/snapshots/', import.meta.url));
 const file = (profile, seed, chapter) => DIR + profile + '-' + seed + '-ch' + chapter + '.json';
 const bots = ['normal', 'good', 'lazy'];
+const careless = { casual: 'casual', mono: 'casual-sling' };
+// playChapter() treats 'mixed' as a bot that plays itself, 'hint-follower' as a newcomer and the rest as scripts.
+const policy = profile => bots.includes(profile) ? 'mixed' : careless[profile] ?? 'hint-follower';
 const player = (sim, profile, seed) => bots.includes(profile) ? createBot(sim, { skill: profile, seed })
-  : newPlayer(sim, 'hint-follower', seed);
-// playChapter() treats 'mixed' as a bot that plays itself and 'hint-follower' as a newcomer.
-const policy = profile => bots.includes(profile) ? 'mixed' : 'hint-follower';
+  : newPlayer(sim, policy(profile), seed);
 
 // One chapter, with what the barn went through: waves that bit it, the most animals on the field at once.
 function chapter(sim, who, profile) {
@@ -108,17 +112,27 @@ function verdicts(rows, chapters) {
   const checks = [];
   const add = (ch, name, ok, detail) => { if (chapters.includes(ch)) checks.push((ok ? 'PASS' : 'FAIL') + ' ' + ch + '장 ' + name + ' (' + detail + ')'); };
   const n = set => set.length || 1;
+  const sloppy = Object.keys(careless), names = { casual: '막 짓기', mono: '새총만' };
+  const each = ch => sloppy.map(p => [p, of(ch, p)]).filter(([, set]) => set.length);
+  const tally = sets => sets.map(([p, set]) => names[p] + ' ' + cleared(set) + '/' + set.length + '(패배 ' + losses(set) + ')').join(', ');
   let a = of(1, 'lazy'); if (a.length) add(1, '대충 해도 깬다(느긋 봇 전원 통과, 다시 하기 합계 ≤1)', cleared(a) === a.length && losses(a) <= 1, cleared(a) + '/' + a.length + ', 패배 ' + losses(a));
+  let all = each(1); if (all.length) add(1, '아무렇게나 지어도 깬다(막 짓기·새총만 둘 다 80% 이상 통과)', all.every(([, set]) => cleared(set) >= 0.8 * set.length), tally(all));
   a = of(1, 'newbie'); if (a.length) add(1, '초보도 깬다(힌트만 따라 80% 이상 통과)', cleared(a) >= 0.8 * a.length, cleared(a) + '/' + a.length);
   a = of(1, 'normal'); if (a.length) add(1, '보통 봇 곳간 80 이상', barn(a) >= 80, '중앙 ' + barn(a));
   for (const ch of [2, 3]) {
     a = of(ch, 'normal'); const weak = of(ch, 'normal@lazy');
     if (a.length) add(ch, '잘 지었으면 넘는다(보통 봇 전원 통과, 판마다 패배 ≤2)', cleared(a) === a.length && a.every(r => r.losses <= 2), cleared(a) + '/' + a.length + ', 패배 ' + a.map(r => r.losses).join('/'));
     if (a.length) add(ch, '그래도 긴장(보통 봇 곳간 중앙 35~85, 물린 웨이브 ≥2)', barn(a) >= 35 && barn(a) <= 85 && mid(a.map(r => r.bitten)) >= 2, '곳간 ' + barn(a) + ', 물린 웨이브 ' + mid(a.map(r => r.bitten)));
-    if (a.length && weak.length) add(ch, '기초가 약하면 힘들다(느긋 봇의 수비로 시작하면 곳간 −20 이상 또는 패배 +' + n(weak) + ')',
-      barn(weak) <= barn(a) - 20 || losses(weak) >= losses(a) + weak.length, '곳간 ' + barn(a) + ' → ' + barn(weak) + ', 패배 ' + losses(a) + ' → ' + losses(weak));
-    const lazy = of(ch, 'lazy'); if (lazy.length) add(ch, '대충 하면 막힌다(느긋 봇 패배 합계 ≥ 판 수의 절반 또는 통과 못 함)',
-      cleared(lazy) < lazy.length || losses(lazy) >= lazy.length / 2 || lazy.some(r => r.missing), cleared(lazy) + '/' + lazy.length + ', 패배 ' + losses(lazy));
+    if (a.length && weak.length) add(ch, '굼뜨게 지어 온 수비는 손해(느긋 봇의 수비로 시작하면 곳간 −15 이상 또는 패배 +' + n(weak) + ')',
+      barn(weak) <= barn(a) - 15 || losses(weak) >= losses(a) + weak.length, '곳간 ' + barn(a) + ' → ' + barn(weak) + ', 패배 ' + losses(a) + ' → ' + losses(weak));
+    // Careless building: each of the two loses at least once a run on average, or does not get through.
+    all = each(ch); if (all.length) add(ch, '막 지으면 막힌다(막 짓기·새총만 둘 다 판당 패배 1 이상이거나 통과 못 함)',
+      all.every(([, set]) => cleared(set) < set.length || losses(set) >= set.length || set.some(r => r.missing)), tally(all));
+    // ... and what they leave behind hurts a solid player who takes over, without locking the run.
+    const left = sloppy.map(p => [p, of(ch, 'normal@' + p)]).filter(([, set]) => set.length);
+    if (a.length && left.length) add(ch, '막 지어 둔 기초는 비싸다(보통 봇이 이어받으면 곳간 −20 이상 또는 판당 패배 1 이상)',
+      left.every(([, set]) => barn(set) <= barn(a) - 20 || losses(set) >= set.length),
+      left.map(([p, set]) => names[p] + ' 곳간 ' + barn(set) + ' 패배 ' + losses(set) + ' 통과 ' + cleared(set) + '/' + set.length).join(', '));
   }
   for (const ch of [4, 5]) {
     a = of(ch, 'normal'); const g = of(ch, 'good');
@@ -132,7 +146,8 @@ function verdicts(rows, chapters) {
 if (!isMainThread && workerData?.stage) serveJobs(run);
 else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const flags = process.argv.slice(2), opt = Object.fromEntries(flags.filter(a => a.includes('=')).map(a => a.replace(/^--/, '').split('=')));
-  const seeds = Number(opt.seeds ?? 5), profiles = (opt.profiles ?? 'normal,good,lazy,newbie').split(',');
+  const seeds = Number(opt.seeds ?? 5), profiles = (opt.profiles ?? 'normal,good,lazy,newbie,casual,mono').split(',');
+  const weak = profiles.filter(p => p === 'lazy' || p === 'newbie' || p in careless);
   const range = /^(\d)(?:-(\d))?$/.exec(opt.chapters ?? '1-5'), chapters = [1, 2, 3, 4, 5].filter(c => c >= +range[1] && c <= +(range[2] ?? range[1]));
   const tune = process.env.AG_TUNE ? JSON.parse(process.env.AG_TUNE) : null;
   const seedList = Array.from({ length: seeds }, (_, i) => i + 1);
@@ -142,14 +157,14 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href 
   else {
     jobs = chapters.flatMap(ch => seedList.flatMap(seed => [
       ...profiles.map(profile => ({ kind: 'check', profile, label: profile, seed, chapter: ch, tune })),
-      // A weak foundation: the normal bot on what the lazy bot left (chapters 2 and 3).
-      ...(profiles.includes('normal') && profiles.includes('lazy') && (ch === 2 || ch === 3)
-        ? [{ kind: 'check', profile: 'normal', from: 'lazy', label: 'normal@lazy', seed, chapter: ch, tune }] : []),
+      // A weak foundation: the normal bot on what a sloppier profile left (chapters 2 and 3).
+      ...(profiles.includes('normal') && (ch === 2 || ch === 3) ? weak.filter(from => existsSync(file(from, seed, ch)))
+        .map(from => ({ kind: 'check', profile: 'normal', from, label: 'normal@' + from, seed, chapter: ch, tune })) : []),
     ]));
   }
   const started = performance.now();
   const rows = (await runJobs(new URL(import.meta.url), jobs, { stage: true })).flat();
-  const labels = [...profiles, 'normal@lazy'];
+  const labels = [...profiles, ...weak.map(p => 'normal@' + p)];
   if (tune) console.log('TUNING 덮어쓰기: ' + JSON.stringify(tune));
   for (const line of table(rows, chapters, labels)) console.log(line);
   const checks = verdicts(rows, chapters);

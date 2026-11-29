@@ -204,6 +204,9 @@ const orchardOf=(c,plotId)=>{
 };
 export function options(c,plotId) {
   const p = c.plotById.get(plotId), orchard = orchardOf(c,plotId);
+  // v2.1 answers: the threats of the next wave nobody answers yet on a road this card reaches from here.
+  // The marker sends the player to a pad for such a threat; the ribbon and the todo line name the card.
+  const open = p?.open ? [...forecastNeeds(c),...forecastNeeds(c,['armored'])] : [];
   return TOWER_ORDER.map(family => {
     const f = TOWERS[family], cost = levelCost(family,1);
     const misplaced = c.hasOrchards && (family==='tree') !== orchard;
@@ -214,8 +217,9 @@ export function options(c,plotId) {
     const roles = towerRoles(family);
     // lanes (v2.1): the open roads this family reaches from this plot, for the "닿는 길" chips.
     const lanes = family==='tree' || !p ? [] : (c.s.openPaths??[]).filter(id=>c.coverage.get(plotId).get(id).families.includes(family));
+    const answers = [...new Set(open.filter(n=>lanes.includes(n.row.pathId) && countersTrait(family,n.trait)).map(n=>n.trait))];
     const row = { family,name:f.name,role:f.role,cost,affordable:c.s.money>=cost,locked,limitReached,covers:covers(c,plotId,family),
-      orchard,misplaced,lanes,high:!!p?.high,
+      orchard,misplaced,lanes,answers,high:!!p?.high,
       air:f.air,detect:!!f.levels[0].detect,armorGood:['blast','poison','elec','beam','pierce'].includes(f.dtype),
       kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,
       dps,perHundred:per100(dps,cost),fit:p?.open?fitFor(c,p,family):0 };

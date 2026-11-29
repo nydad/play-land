@@ -254,6 +254,48 @@ function hintFollower(sim, rnd, mover, style = null) {
   };
 }
 
+// (2) v2.1 yardstick for careless play ("대충"): spends every acorn without a plan. A random open pad
+// gets a random card it can pay for, or a random tower gets its next level (the button is mashed while
+// the acorns last); counters, roads and trees are luck. Presses a lit skill button, picks up acorns
+// when there is nothing to buy. `only` keeps it to one family ("새총만").
+function casual(sim, rnd, mover, only = null) {
+  const s = sim.state, plot = id => s.plots.find(p => p.id === id), pick = list => list[Math.floor(rnd() * list.length)];
+  const ult = ultButton(sim, rnd, 2, 4, true);
+  const rally = skillButton(sim, rnd, 3, 8, 'rallyCd', 'rally'), log = skillButton(sim, rnd, 3, 8, 'logCd', 'logRoll');
+  const cards = p => sim.buildOptions(p.id).filter(o => o.affordable && !o.locked && !o.limitReached && o.covers !== false && (!only || o.family === only));
+  let now = 0, job = null, think = 0;
+  function plan() {
+    const pads = s.plots.filter(p => p.open && !p.towerId && cards(p).length);
+    const grown = s.towers.filter(t => t.level < 5 && sim.towerInfo(t.id).due <= s.money);
+    if (!pads.length && !grown.length) return null;
+    if (!grown.length || (pads.length && rnd() < 0.5)) { const p = pick(pads); return { kind: 'build', plot: p, family: pick(cards(p)).family }; }
+    const t = pick(grown);
+    return { kind: 'upgrade', plot: plot(t.plotId), level: t.level, until: now + 6 };
+  }
+  return {
+    reset() { job = null; think = 0; mover.stop(); },
+    tick() {
+      now += dt; ult(now); rally(now); log(now);
+      if (!job && (think -= dt) <= 0) { job = plan(); think = 1 + rnd(); }
+      if (!job) {
+        const pile = nearest(piles(s), s.hero);
+        if (pile) mover.go(pile, dt); else mover.stop();
+        return;
+      }
+      const p = job.plot, t = s.towers.find(o => o.id === p.towerId);
+      if (job.kind === 'build' ? t : !t || t.level > job.level || now > job.until) { job = null; return; }
+      if (!mover.go(padOf(p), dt) || s.hero.padPlotId !== p.id) return;
+      if (job.kind === 'build') {
+        if (cards(p).some(o => o.family === job.family)) sim.cmd({ type: 'build', plotId: p.id, family: job.family });
+        job = null;
+      } else if (t.level === 3 && !t.branch) {
+        const legal = sim.towerInfo(t.id).branchChoice.filter(b => b.limit == null || b.count < b.limit);
+        if (legal.length) sim.cmd({ type: 'branch', plotId: p.id, branch: pick(legal).key });
+      }
+    },
+  };
+}
+
 const lanes = routes(MAP);
 const attacks = level => !!(level.dmg || level.sting || level.beam || level.owls);
 const families = TOWER_ORDER.filter(f => [...TOWERS[f].levels,
@@ -399,6 +441,10 @@ export function newPlayer(sim, policy, seed, variant) {
   // v2 controls: the mixed bot with its chapter 3–5 towers on rotated plots, or without one family.
   if (policy === 'misplaced') return createBot(sim, { skill: 'normal', seed, shuffle: true });
   if (policy.startsWith('no-')) return createBot(sim, { skill: 'normal', seed, ban: policy.slice(3) });
+  if (policy.startsWith('casual')) {
+    const rng = lcg(seed * 104729 + 7);
+    return casual(sim, rng, makeMover(sim, rng), policy.split('-')[1] ?? null);
+  }
   const newbie = { 'hint-follower': null, 'newbie-turtle': 'turtle', 'newbie-wanderer': 'wanderer' };
   if (!(policy in newbie)) return scripted(sim, policy, seed, variant);
   const rng = lcg(seed * 7919 + 13), player = hintFollower(sim, rng, makeMover(sim, rng), newbie[policy]);

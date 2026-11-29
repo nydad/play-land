@@ -363,6 +363,9 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     const stamp=choice?.length ? JSON.stringify(choice) : '';
     visible(branches,!!stamp);
     if(stamp!==branchId) {
+      // A branch is picked: the sheet shows the new level from its top. On a 320×568 phone the cards sit below the
+      // sheet's fold, so the pick was made scrolled down and left the new level's first lines above it (v2.1 review).
+      if(branchId && !stamp) body.scrollTop=0;
       branchId=stamp;
       branches.replaceChildren();
       for(const c of choice || []) branches.append(branchCard(c,()=>branch(c.key),info.family,info));

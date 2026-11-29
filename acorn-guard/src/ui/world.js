@@ -94,7 +94,8 @@ export function makeMap(canvas) {
       if(p.high) hill(p.x,p.z,u);
       else if(p.towerId==null && ORCHARD_IDS.has(p.id)) tree(p.x,p.z,u);
     }
-    for(const t of s.towers) point(t.x,t.z,1.8,towerColors[t.type],'#473628');
+    // A tower kind without a map colour yet (a new tower) still shows (an unset fillStyle keeps the last one).
+    for(const t of s.towers) point(t.x,t.z,1.8,towerColors[t.type] ?? '#c9b48a','#473628');
     for(const e of s.enemies) point(e.x,e.z,e.boss?3.6:1.17,e.boss?'#b72138':'#df5840',e.boss?'#ffdb72':null);
     for(const c of s.crates) {ctx.fillStyle='#ffcd3e';ctx.fillRect(c.x-1.9,c.z-1.9,3.8,3.8);}
     point(s.hero.x,s.hero.z,2.5,'#fffdf0','#217aab');
@@ -265,7 +266,8 @@ export function makeWorld(layer, tray, safe, project) {
       if(!Number.isFinite(pos.x) || !Number.isFinite(pos.y)) continue;
       // v2.1: a point behind the camera projects mirrored; the same edge rules as the pointers.
       const flip=pos.behind?-1:1, dx=(pos.x-(x0+x1)/2)*flip, dy=(pos.y-(y0+y1)/2)*flip;
-      if(!edgeSpot(dx,dy,box,keepOut,taken,17,spot)) continue;
+      // The pin's pointer reaches 22 px from its centre (style.css .ag-pin > i).
+      if(!edgeSpot(dx,dy,box,keepOut,taken,17,spot,22)) continue;
       const n=pinAt(count++);
       visible(n,true);
       if(n._art!==target.art) {

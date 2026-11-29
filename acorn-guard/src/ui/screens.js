@@ -19,10 +19,13 @@ const traits={fast:'빠름',swarm:'떼',flying:'하늘',hidden:'숨어 옴',armo
 const rarityName={common:'보통',rare:'귀함',epic:'전설'};
 // v2.1 start screen: the difficulty of a new run (DIFFICULTY in constants.js). 보통 is the default.
 export const levelNames={easy:'쉬움',normal:'보통',hard:'어려움'};
-function levelNote(key) {
+// forest: the endless forest is on the title too. Its barn is ENDLESS.barn on every level, so where that differs
+// from the story's the note says so ('곳간 150(끝없는 숲은 100)'), rather than promise the story's barn there.
+function levelNote(key,forest) {
   const d=DIFFICULTY[key],n=DIFFICULTY.normal;
   if(key==='normal') return '처음 지키는 숲에 알맞아요';
-  const parts=['곳간 '+d.barn,'동물 체력 '+Math.round(d.hp*100)+'%'];
+  const barn='곳간 '+d.barn+(forest && ENDLESS.barn!==d.barn ? '(끝없는 숲은 '+ENDLESS.barn+')' : '');
+  const parts=[barn,'동물 체력 '+Math.round(d.hp*100)+'%'];
   if(d.speed>n.speed) parts.push('조금 더 빨라요');
   if(d.rank<n.rank) parts.push('도움받은 기록이 돼요');
   return parts.join(' · ');
@@ -133,7 +136,7 @@ export function makeScreens(overlay, game, api) {
         const on=b.dataset.level===settings.difficulty;
         b.setAttribute('aria-pressed',String(on));b.classList.toggle('selected',on);
       }
-      note.textContent=levelNote(settings.difficulty);
+      note.textContent=levelNote(settings.difficulty,!!titleData?.endless?.unlocked);
     };
     for(const key of Object.keys(levelNames)) {
       if(!DIFFICULTY[key]) continue;

@@ -84,6 +84,6 @@ export const WAVES = [
     wave(line('beetle', 'S', 25, 0, 48), line('hedgehog', 'W', 30, 7, 55), line('mole', 'E', 28, 14, 56), line('caterpillar', 'N', 24, 23, 60), line('crow', 'W', 20, 36, 62), line('beetle', 'N', 4, 31, 36.4, true)),
     wave(line('beetle', 'S', 16, 0, 50), line('beetle', 'N', 7, 6, 39), line('hedgehog', 'W', 24, 19, 50), line('ladybug', 'S', 24, 14, 49.65), line('snail', 'E', 32, 13, 55), line('raccoon', 'E', 19, 21, 58), line('crow', 'N', 26, 30, 61), line('crow', 'S', 6, 40, 64, true), line('crow', 'E', 6, 13, 30)),
     wave(line('beetle', 'S', 32, 0, 52), line('hedgehog', 'W', 36, 6, 55), line('snail', 'E', 28, 12, 58), line('mole', 'E', 22, 19, 61), line('crow', 'W', 19, 28, 63), line('crow', 'N', 6, 39, 65, true), line('beetle', 'N', 3, 33, 36, true)),
-    lesson('곰이 북문으로 와요. 다른 다섯 길의 친구들도 살펴요!', boss('bear', 'N', 30), line('beetle', 'S', 38, 2, 51), line('beetle', 'N', 9, 30, 55), line('snail', 'E', 22, 6, 55), line('hedgehog', 'W', 40, 10, 56), line('ladybug', 'S', 26, 12, 50), line('caterpillar', 'N', 24, 17, 61), line('crow', 'S', 30, 24, 64), ants('N', 18, 32), line('crow', 'E', 4, 18, 34), line('crow', 'W', 14, 32, 63, true)),
+    lesson('곰이 북문으로 와요. 다른 세 길의 친구들도 살펴요!', boss('bear', 'N', 30), line('beetle', 'S', 38, 2, 51), line('beetle', 'N', 9, 30, 55), line('snail', 'E', 22, 6, 55), line('hedgehog', 'W', 40, 10, 56), line('ladybug', 'S', 26, 12, 50), line('caterpillar', 'N', 24, 17, 61), line('crow', 'S', 30, 24, 64), ants('N', 18, 32), line('crow', 'E', 4, 18, 34), line('crow', 'W', 14, 32, 63, true)),
   ],
 ];

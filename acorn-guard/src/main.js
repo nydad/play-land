@@ -2,7 +2,7 @@ import { createSim } from './sim/index.js';
 import { createBot } from './sim/bot.js';
 import { createView } from './view/index.js';
 import { createUI } from './ui/index.js';
-import { makeMvpBook, records } from './ui/share.js';
+import { makeMvpBook, records, PACES, DIFFICULTIES } from './ui/share.js';
 import { createAudio } from './audio/index.js';
 import { practiceSim } from './game/practice.js';
 import { createSaveStore } from './game/save.js';
@@ -143,14 +143,16 @@ function boot() {
     if (sim.state.run.practice) ui.toast('연습 판이에요');
     if (document.hidden) pause(true, true);
   }
-  function fresh(mode, fromChapter) {
+  // v2.1: the start screen's difficulty (쉬움·보통·어려움); anything else plays 보통.
+  const levelOf = raw => DIFFICULTIES.includes(raw) ? raw : 'normal';
+  function fresh(mode, fromChapter, difficulty) {
     startRequest++;
     // holdIntro: a chapter starts when the player confirms its briefing; a bot runs unattended.
-    const options = { seed: seed(), runId: newRunId(), difficulty: 'normal', mode, manualUpgrade: true, holdIntro: !botSkill,
+    const options = { seed: seed(), runId: newRunId(), difficulty: levelOf(difficulty), mode, manualUpgrade: true, holdIntro: !botSkill,
       practice: params.has('chapter') || botRun || dockTouched || speed !== 1 };
     enter(mode === 'story' && fromChapter ? practiceSim(fromChapter, options) : createSim(options));
   }
-  async function startRun(mode, resume = false) {
+  async function startRun(mode, resume = false, difficulty) {
     const request = ++startRequest;
     if (resume || !(disableSaving || dockTouched || botSkill || speed !== 1)) {
       const entry = await saves.readForStart(mode, resume ? newRunId() : undefined);
@@ -163,7 +165,7 @@ function boot() {
         return;
       }
     }
-    fresh(mode, params.has('chapter') ? chapter : undefined);
+    fresh(mode, params.has('chapter') ? chapter : undefined, difficulty);
   }
   function pause(on, quick = false) {
     if (onTitle || paused === on || (on && sim?.state.phase === 'victory')) return;
@@ -177,10 +179,11 @@ function boot() {
   }
   function menu(message) {
     switch (message.action) {
-      case 'newGame': void startRun('story'); break;
+      case 'newGame': void startRun('story', false, message.difficulty); break;
       case 'continue': void startRun('story', true); break;
-      case 'endless': void startRun('endless', message.resume); break;
-      case 'restart': void startRun(sim?.state.mode ?? 'story'); break;
+      case 'endless': void startRun('endless', message.resume, message.difficulty); break;
+      // 처음부터 keeps the difficulty the run started on.
+      case 'restart': void startRun(sim?.state.mode ?? 'story', false, sim?.state.run.startDifficulty); break;
       case 'replayFinale': if (sim?.state.phase === 'victory') view?.replayFinale?.(); break;
       case 'pause': pause(true); break;
       case 'resume': pause(false); break;
@@ -239,7 +242,9 @@ function boot() {
       const realDt = Math.max(0, Math.min(0.25, (now - last) / 1000));
       last = now;
       if (sim && !onTitle) {
-        const dt = paused ? 0 : realDt * view.timeScale() * speed;
+        // v2.1: the player's play speed (settings.pace) multiplies the test speed; only the latter marks practice.
+        const pace = PACES.includes(settings.pace) ? settings.pace : 1;
+        const dt = paused ? 0 : realDt * view.timeScale() * speed * pace;
         // While the player reads the chapter briefing the run clock rests (chapter times and records).
         const briefing = !bot && sim.state.phase === 'chapterIntro';
         if (!paused && !briefing) {

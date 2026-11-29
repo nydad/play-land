@@ -12,7 +12,8 @@
     "balance": "node tools/balance.mjs",
     "fun": "node tools/fun-metrics.mjs",
     "probe": "node tools/strategy-probe.mjs",
-    "deploy": "vite build && firebase deploy --only hosting:acorn-defense --project nydad-labs"
+    "deploy": "vite build && firebase deploy --only hosting:acorn-defense --project nydad-labs",
+    "apk": "vite build && cap sync android && cd android && ./gradlew assembleRelease"
   },
   "dependencies": {
     "n8ao": "2.0.1",
@@ -20,6 +21,9 @@
     "three": "0.186.1"
   },
   "devDependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/cli": "7.6.11",
+    "@capacitor/core": "7.6.11",
     "playwright": "1.64.1",
     "vite": "6.4.5",
     "vite-plugin-singlefile": "2.1.0"

@@ -47,3 +47,30 @@ firebase hosting:channel:deploy playtest --only acorn-defense --project nydad-la
 ## 다른 정적 호스팅
 
 `dist/`를 통째로 올린다. GitHub Pages라면 저장소 하위 경로에서도 그대로 돈다. `file://`로 직접 열면 브라우저에 따라 모듈·저장이 막힐 수 있으니 `npm run preview`나 정적 서버로 연다.
+
+## Android 앱(APK)
+
+같은 빌드(`dist/`)를 [Capacitor](https://capacitorjs.com/) 7로 감싼 안드로이드 앱이다. 게임 코드는 그대로이고, 앱 안의 웹뷰가 `https://localhost`에서 `dist/`를 연다(바깥으로 나가는 요청 없음). 저장은 웹과 같은 `localStorage`라서 앱 데이터에 남는다. 앱을 지우면 저장도 지워진다.
+
+- 앱 ID `io.github.nydad.acornguard`, 이름 '도토리 수비대', 버전 `2.0.0`(versionCode 20000). 최소 Android 6.0(API 23), 대상 API 35.
+- 받기: <https://nydad.github.io/play-land/apk/acorn-guard.apk>. 게임 목록 첫 화면에도 링크가 있다. 폰에서 받아 열고 '출처를 알 수 없는 앱 설치'를 한 번 허용하면 깔린다(스토어 앱이 아니다).
+- 앱에서 달라지는 것(`android/app/src/main/java/.../MainActivity.java`): 상태 줄과 내비게이션 줄을 숨긴다(가장자리를 밀면 잠깐 나온다). 게임 중에는 화면이 꺼지지 않는다. 뒤로 가기 버튼은 게임의 Esc와 같다(멈춤 메뉴를 열고 닫는다). 1.5초 안에 두 번 누르면 나간다. 기록 공유 링크는 `https://localhost` 대신 공개 주소를 쓴다(`src/ui/share.js`의 `shareBase`).
+- 아이콘과 시작 그림은 `public/icon-512.png`, `public/logo.webp`로 `python3 tools/android-assets.py`가 만든다.
+
+### 빌드
+
+필요한 것: JDK 21, Android SDK(플랫폼 35, 빌드 도구 35.0.0). `android/local.properties`에 `sdk.dir=…`를 적거나 `ANDROID_HOME`을 둔다.
+
+```bash
+npm test
+node tests/smoke.mjs
+npm run apk                   # vite build → cap sync android → gradlew assembleRelease
+```
+
+결과는 `android/app/build/outputs/apk/release/app-release.apk`다. 올릴 때는 `gh-pages` 브랜치의 `apk/acorn-guard.apk`로 바꿔 넣는다.
+
+### 서명 키
+
+- 릴리스 서명은 `android/keystore.properties`(`storeFile`, `storePassword`, `keyAlias`, `keyPassword`)와 그 키 파일(`*.jks`)을 읽는다. 둘 다 git에 올리지 않는다(`android/.gitignore`).
+- 파일이 없으면 디버그 키로 서명한다. 그래도 깔리지만, 서명이 다른 APK는 기존 앱 위에 덮어 깔 수 없다. 지우고 다시 깔면 저장이 사라진다. 다음 판도 덮어 깔리게 하려면 v2.0.0을 서명한 키(`acorn-guard-release.jks`, SHA-256 `775b0595…084e6c`)로 다시 서명한다.
+- 이 컨테이너에서 Maven Central(`repo.maven.apache.org`)이 429를 돌려줄 때는 `~/.gradle/init.d/`에 구글의 Maven Central 미러(`maven-central.storage-download.googleapis.com/maven2/`)로 바꾸는 초기화 스크립트를 두고 빌드했다. 저장소의 빌드 설정은 그대로다.

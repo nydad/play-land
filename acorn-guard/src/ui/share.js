@@ -63,8 +63,11 @@ export function recordLink(record, href) {
   url.hash = 'r='+encoded;
   return url.href;
 }
+// The Android app serves the game from https://localhost: its record links point at the public page.
+export const PUBLIC_URL = 'https://nydad.github.io/play-land/acorn-guard/';
+export const shareBase = () => globalThis.Capacitor?.isNativePlatform?.() ? PUBLIC_URL : location.href;
 export async function shareRecord(record, toast) {
-  const url = recordLink(record, location.href);
+  const url = recordLink(record, shareBase());
   if (typeof navigator.share === 'function') {
     try { await navigator.share({title:'도토리 수비대',text:'우리 숲의 수비 기록이에요!',url}); return; }
     catch (error) { if (error.name === 'AbortError') return; }

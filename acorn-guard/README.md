@@ -6,6 +6,7 @@
 
 - 버전: **2.0.0**. 바뀐 것은 [CHANGELOG.md](CHANGELOG.md)에 있다.
 - 플레이: <https://nydad.github.io/play-land/acorn-guard/> (GitHub Pages, v2.0.0) · <https://acorn-defense.web.app/> (Firebase, 이전 판)
+- 안드로이드 앱: <https://nydad.github.io/play-land/apk/acorn-guard.apk> (APK 7.7MB, Android 6.0 이상. 폰에서 받아 열고 '출처를 알 수 없는 앱 설치'를 허용한다). 빌드는 `npm run apk`, 자세한 것은 [docs/DEPLOY.md](docs/DEPLOY.md#android-앱apk).
 - GitHub Pages 배포: `npm run build` 뒤 `dist/` 내용을 `gh-pages` 브랜치의 `acorn-guard/` 폴더에 올린다(첫 화면은 게임 목록).
 
 ## 하는 법

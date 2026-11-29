@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.nydad.acornguard",
+  "appName": "도토리 수비대",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#2f4a2a"
+  }
+}

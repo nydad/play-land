@@ -293,11 +293,11 @@ test('v2 branch specials: the rapid sling hunts runners and flyers, the hornet m
   hit(c, target, sting, target.x, target.z);
   assert.equal(dealt(target, payload(c, null, 'cannon', null, 10, 'elec', false)), 13);
   assert.equal(TOWERS.hive.branches.B.levels[1].melt, 0.3);
-  assert.ok(TOWERS.sling.branches.B.levels.every(l => l.hunt.mul === 2.4));
+  assert.ok(TOWERS.sling.branches.B.levels.every(l => l.hunt.mul === 2.2));
   // The sniper hunts crowned elites, bosses and armour.
   const bolt = () => { const p = payload(c, null, 'sling', 'sniper', 10, 'pierce', true); p.hunt = TOWERS.sling.branches.A.levels[1].hunt; return p; };
   const elite = hp(spawn(c, 'mouse', 'N', 1, true, 5)), plain = hp(spawn(c, 'mouse', 'N', 1, false, 6));
-  assert.equal(dealt(elite, bolt()), 10 * 3 * MATCHUP.tank.pierce);
+  assert.equal(dealt(elite, bolt()), 10 * 2.6 * MATCHUP.tank.pierce);
   assert.equal(dealt(plain, bolt()), 10);
   // A caterpillar walks: its butterflies are sky prey, it is not yet.
   const crawler = hp(spawn(c, 'caterpillar', 'N', 1, false, 7));

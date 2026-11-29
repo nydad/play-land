@@ -30,7 +30,7 @@ export function payload(c,owner,family,branchId,dmg,dtype,air,by='tower') {
   // Public projectile.payload is the fire-time snapshot. Only the receiving
   // enemy's vulnerabilities, defenses and remaining HP are read on impact.
   return { owner,family,branchId,dmg,dtype,air,by,crit:false,armorPierce:0,splash:0,knock:0,wet:0,slow:0,freeze:0,stun:0,
-    poison:0,poisonMax:0,shred:0,mark:0,burst:null,shards:0,pierce:1,stagger:0,staggerT:0,flinch:0,castId:0,
+    poison:0,poisonMax:0,shred:0,melt:0,mark:0,burst:null,shards:0,pierce:1,stagger:0,staggerT:0,flinch:0,castId:0,
     wetShock:(c.special.wetShock??0)*R.wetShock,
     shatter:(c.special.shatter??0)*R.shatter,bossHunter:(c.special.bossHunter??0)*R.bossHunter };
 }
@@ -39,7 +39,7 @@ function towerPayload(c,t,b) {
   const p=payload(c,t.id,t.type,b.id,b.dmg*mult,b.dtype,b.air);
   p.crit=b.crit>0 && random(c)<b.crit; p.armorPierce=b.armorPierce;
   p.splash=b.splash; p.knock=b.knock; p.wet=b.wet; p.slow=b.slow; p.stun=b.stun;
-  p.poison=b.poison*mult; p.poisonMax=b.poisonMax; p.shred=b.shred; p.pierce=b.pierce;
+  p.poison=b.poison*mult; p.poisonMax=b.poisonMax; p.shred=b.shred; p.melt=b.melt; p.pierce=b.pierce;
   if (b.burst) p.burst={...b.burst,dmg:b.burst.dmg*mult};
   if (t.type==='cannon' && c.special.shrapnel) {
     p.shards=R.shards+c.special.shrapnel-1; p.shardSplash=stat(c,t.type,'splash',FLIGHT.shrapnelSplash);
@@ -47,10 +47,12 @@ function towerPayload(c,t,b) {
   if (b.id==='owl'||b.id==='sniper') p.mark=(c.special.mark??0)*R.mark;
   return p;
 }
-export function poison(c,e,stacks,dps,max,shred,owner) {
+// v2 third round: a hornet's poison also melts the animal (`melt`): while poisoned it takes that
+// much more damage from every source.
+export function poison(c,e,stacks,dps,max,shred,owner,melt=0) {
   const pool=c.mob.get(e).pool;
   pool.max=Math.max(pool.max,max); pool.stacks=Math.min(pool.max,pool.stacks+stacks);
-  pool.dps=Math.max(pool.dps,dps); pool.shred=Math.max(pool.shred,shred);
+  pool.dps=Math.max(pool.dps,dps); pool.shred=Math.max(pool.shred,shred); pool.melt=Math.max(pool.melt??0,melt);
   pool.owner=owner; pool.t=STATUS.poisonTime; e.poison=pool.stacks;
 }
 const slowFor=(e,amount)=>e.boss?amount*STATUS.bossSlow:amount;
@@ -73,7 +75,7 @@ function bossKnockAllowance(c,m) {
 export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.dtype==='beam') {
   if (e.hp<=0) return;
   const m=c.mob.get(e), table=DAMAGE[p.dtype];
-  const vuln=(m.mark>0?m.markValue:0)+(e.frozen?p.shatter:0)+(e.wet && p.dtype==='elec'?STATUS.wetShock+p.wetShock:0)+(e.boss?p.bossHunter:0);
+  const vuln=(m.mark>0?m.markValue:0)+(m.pool.t>0?m.pool.melt??0:0)+(e.frozen?p.shatter:0)+(e.wet && p.dtype==='elec'?STATUS.wetShock+p.wetShock:0)+(e.boss?p.bossHunter:0);
   const cover=area && e.hidden && !e.revealed ? STATUS.hiddenAreaDamage : 1;
   const base=p.dmg*scale*cover*(e.boss && p.by==='ult' ? ULT.bossDamage : 1);
   // Archetype matchups (§20.D D1) come before armor: e.g. armored takes phys ×0.5, runners blast ×0.6.
@@ -114,7 +116,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     charge(c,dmg*c.ultCharge/(chapterCost*c.s.wave.hpMul));
   }
   m.lastBy=p.by; m.lastTower=typeof p.owner==='number'?p.owner:null;
-  if (p.poison) poison(c,e,1,p.poison,p.poisonMax,p.shred,p.owner);
+  if (p.poison) poison(c,e,1,p.poison,p.poisonMax,p.shred,p.owner,p.melt);
   if (e.boss || e.type==='snail') thresholds(c,e);
   if (!e.hp) { c.deaths.push(e); return; }
   if (p.wet) {
@@ -343,7 +345,7 @@ export function dots(c) {
       pool.clock=0;
       hit(c,e,payload(c,pool.owner,'hive',null,pool.dps*pool.stacks*STATUS.dotPeriod,'poison',true,'dot'),e.x,e.z);
     }
-    if (pool.t<=1e-9 && e.hp>0) { pool.t=pool.max=pool.dps=pool.shred=pool.stacks=pool.clock=e.poison=0; pool.owner=null; }
+    if (pool.t<=1e-9 && e.hp>0) { pool.t=pool.max=pool.dps=pool.shred=pool.melt=pool.stacks=pool.clock=e.poison=0; pool.owner=null; }
   }
 }
 export function startUlt(c) {

@@ -17,7 +17,7 @@ export const TOWER_ORDER = ['sling', 'cannon', 'tree', 'lantern', 'fountain', 'h
 export const COST_MULT = [1, 0.9, 1.6, 2.8, 5];
 const shot = (dmg, rate, range, extra = {}) => ({ dmg, rate, range, ...extra });
 const water = (pulse, dmg, slow, range, extra = {}) => ({ pulse, dmg, slow, range, wet: 2, ...extra });
-const hive = (bees, sting, poison, poisonMax = 5, shred = 0) => ({ bees, sting, poison, poisonMax, shred, range: 6, rate: 1 });
+const hive = (bees, sting, poison, poisonMax = 5, shred = 0, melt = 0) => ({ bees, sting, poison, poisonMax, shred, melt, range: 6, rate: 1 });
 const arc = (dmg, rate, range, chains, jump = 2.5) => ({ dmg, rate, range, chains, jump });
 const light = (base, range, mult = 4, rampTime = 1.5, beams = 1) => ({ range, beam: { base, mult, rampTime, beams } });
 const lamp = (detect, fear, rangeBuff, dmgBuff = 0) => ({ detect, fear, rangeBuff, dmgBuff });
@@ -64,28 +64,36 @@ export const TOWERS = {
   hive: family('hive', '꿀벌집', '벌떼가 갑옷을 뚫는 독침을 쏴요', 3, 175, true, 'poison',
     roles('attack', ['armored', 'flying'], ['swarm']),
     // v2: stings and poison a quarter stronger at every level, so the hive owns armored and sky roads.
-    [hive(2, 5, 3.75), hive(3, 8.75, 6.25), hive(4, 13.75, 11.25)],
-    branch('queen', '여왕벌', '여러 마리·떼·하늘 무리에 좋아요 · 벌이 흩어져요', [hive(7, 18.75, 15), hive(10, 23.75, 18.75, 8)],
+    // Third round: then 15 % less at every level; the cheapest of the dear towers had become the best
+    // at everything, above the shroom and the mirror on their own roads (tools/tower-duel.mjs).
+    [hive(2, 4.25, 3.2), hive(3, 7.45, 5.3), hive(4, 11.7, 9.55)],
+    branch('queen', '여왕벌', '여러 마리·떼·하늘 무리에 좋아요 · 벌이 흩어져요', [hive(7, 15.95, 12.75), hive(10, 20.2, 15.95, 8)],
       { strong: ['swarm', 'flying', 'armored'], weak: ['tank'] }),
-    branch('hornet', '말벌', '갑옷·보스 한 마리에 좋아요 · 독이 갑옷을 녹여요', [hive(4, 38.75, 11.25, 5, 2), hive(6, 58.75, 12.5, 5, 2)],
+    // Third round: the hornet's poison melts its target, which takes +20 % / +30 % from every tower.
+    branch('hornet', '말벌', '갑옷·보스 한 마리에 좋아요 · 독 맞은 적이 모든 피해를 더 받아요', [hive(4, 32.95, 9.55, 5, 2, 0.2), hive(6, 49.95, 10.65, 5, 2, 0.3)],
       { strong: ['armored', 'tank', 'flying'] })),
   // v2: lightning runs through the ground, so mushrooms leave the sky to slings, hives, mirrors and owls.
   shroom: family('shroom', '번개 버섯', '땅 위의 적에게 번개가 튀어요', 4, 200, false, 'elec',
     roles('attack', ['swarm', 'armored', 'fast'], ['tank', 'flying']),
-    // v2: a fifth less damage at every level (the curve keeps its shape), so the ground-only chain
-    // shares the late roads with hives, cannons, slings and mirrors.
-    [arc(14.4, 0.9, 5.5, 3), arc(25.6, 1, 5.5, 3), arc(41.6, 1, 6.0, 4)],
-    branch('storm', '천둥 버섯', '떼와 빠른 무리에 좋아요 · 번개가 멀리 튀어요', [arc(60.8, 1, 6.0, 7, 3.2), arc(89.6, 1.2, 6.5, 10, 3.2)]),
+    // v2 third round: ground-only and dearer than the hive, so every level hits 2.2× the earlier v2
+    // numbers: on its roads (armour, runners, ground crowds) it beats the hive and the cannon
+    // (tools/tower-duel.mjs).
+    [arc(32, 0.9, 5.5, 3), arc(56, 1, 5.5, 3), arc(92, 1, 6.0, 4)],
+    branch('storm', '천둥 버섯', '떼와 빠른 무리에 좋아요 · 번개가 멀리 튀어요',
+      [arc(134, 1, 6.0, 7, 3.2), arc(197, 1.2, 6.5, 10, 3.2)]),
     branch('coil', '감전 버섯', '갑옷·정예 한 마리에 좋아요 · 큰 번개와 기절',
-      [{ ...arc(122.4, 0.8, 6.0, 1), stun: 0.5, splash: 0.6 }, { ...arc(219.2, 0.9, 6.5, 1), stun: 0.5, splash: 1 }],
+      [{ ...arc(269, 0.8, 6.0, 1), stun: 0.5, splash: 0.6 }, { ...arc(482, 0.9, 6.5, 1), stun: 0.5, splash: 1 }],
       { strong: ['tank', 'armored'], weak: ['swarm', 'flying'] })),
   mirror: family('mirror', '햇살 거울', '한 적을 오래 비출수록 세져요', 5, 250, true, 'beam',
-    roles('attack', ['tank', 'flying'], ['swarm']),
+    // Third round: the role tags follow the duels. A beam that has to start over on every new body is
+    // poor against swarms and runners and best on long-lived armour, elites and bosses.
+    roles('attack', ['tank', 'armored'], ['swarm', 'fast']),
     // v2: a quarter brighter at every level; elites and bosses also take beam ×1.5 (MATCHUP.tank).
-    [light(17.5, 6.5), light(35, 6.5), light(67.5, 7)],
-    branch('lens', '돋보기', '보스·정예에 좋아요 · 한 적을 아주 뜨겁게', [light(66.25, 7, 8, 4), light(132.5, 8, 8, 4)]),
-    branch('prism', '프리즘', '하늘과 여러 마리에 좋아요 · 빛을 나눠요', [light(58.75, 7, 3, 1.5, 3), light(70, 7.5, 3, 1.5, 5)],
-      { strong: ['swarm', 'flying'], weak: ['tank'] })),
+    // Third round: 15 % brighter again, so the dearest tower leads on its own roads.
+    [light(20.1, 6.5), light(40.25, 6.5), light(77.6, 7)],
+    branch('lens', '돋보기', '보스·정예에 좋아요 · 한 적을 아주 뜨겁게', [light(76.2, 7, 8, 4), light(152.4, 8, 8, 4)]),
+    branch('prism', '프리즘', '갑옷 무리·정예·하늘에 좋아요 · 빛을 나눠 여럿을 달궈요', [light(67.55, 7, 3, 1.5, 3), light(80.5, 7.5, 3, 1.5, 5)],
+      { strong: ['armored', 'tank', 'flying'], weak: ['swarm'] })),
   lantern: family('lantern', '반딧불 등', '숨은 적을 찾고 곁의 초소를 도와요', 2, 125, false, 'phys',
     roles('support', ['hidden'], [], 'reveal'),
     [lamp(5.4, 0.1, 0.1), lamp(5.8, 0.12, 0.12), lamp(6.2, 0.15, 0.15)],

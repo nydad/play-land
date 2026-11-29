@@ -97,7 +97,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     const airOrHidden=s.chapter>=2 || s.wave.preview.some(p=>p.air || p.traits.includes('hidden'));
     const partner=t.type==='fountain' && (t.plotId==='E2' || s.towers.some(o=>o.type==='shroom' && distance(o,t)<=t.range+o.range+1));
     const smart={ sling:airOrHidden || t.plotId==='N7'?'A':'B', cannon:t.plotId==='E5' && s.towers.some(o=>o.branchId==='mortar')?'B':'A',
-      lantern:airOrHidden?'B':'A', fountain:partner?'A':'B', hive:'B', shroom:['S1','S6'].includes(t.plotId)?'A':'B', mirror:'A', tree:'B' }[t.type];
+      lantern:airOrHidden?'B':'A', fountain:partner?'A':'B', hive:'B', shroom:['S1','S6'].includes(t.plotId) || t.plotId[0]==='W'?'A':'B', mirror:'A', tree:'B' }[t.type];
     // Split beams among A2 flocks and west-lane packs. North-lane lenses heat up on the bear.
     if (s.chapter===5 && t.type==='mirror') return ['N6','X1','E6','W2'].includes(t.plotId)?'B':'A';
     if (['W3','E6'].includes(t.plotId) && t.type==='lantern') return 'B';
@@ -126,11 +126,13 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       }
     }
     // v2 west road: rolling hedgehogs shrug off pinecones. Once the south bend has three towers, trade
-    // the outer west sling for lightning (the lazy player never notices).
+    // the outer west slings for storm lightning (the lazy player never notices).
     if (s.chapter===4 && !lazy && s.money>=600 && s.towers.filter(t=>t.plotId[0]==='S').length>=3) {
-      const pebble=s.towers.find(t=>t.plotId==='W2' && t.type==='sling');
-      if (pebble && sim.buildOptions('W2').some(o=>o.family===F('shroom') && o.covers))
-        return lock={id:'W2',towerId:pebble.id,replace:F('shroom')};
+      for (const id of ['W2','W11']) {
+        const pebble=s.towers.find(t=>t.plotId===id && t.type==='sling');
+        if (pebble && sim.buildOptions(id).some(o=>o.family===F('shroom') && o.covers))
+          return lock={id,towerId:pebble.id,replace:F('shroom')};
+      }
     }
     const queue=[...buildOrders[s.chapter-1],...buildOrders.slice(0,s.chapter-1).flat()];
     for (const [id,planned] of queue) {

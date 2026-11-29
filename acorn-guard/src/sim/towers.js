@@ -35,7 +35,7 @@ export function model(c, family, level, key, stars=0) {
     slow: Math.min(STATUS.maxSlow,get('slow',b.slow ?? 0)), wet: b.wet ?? 0, pierce: b.pierce ?? 1,
     freezeEvery: b.freezeEvery ?? 0, freezeDur: b.freezeDur ?? 0, shots: b.shots ?? owls?.count ?? 1,
     bees: b.bees ? get('bees',b.bees) : 0, poison: scaledDamage(b.poison ?? 0), poisonMax: b.poisonMax ?? 0,
-    shred: b.shred ?? 0, chains: b.chains ? get('chains',b.chains) : 1, jump: b.jump ?? 0, stun: b.stun ?? 0,
+    shred: b.shred ?? 0, melt: b.melt ?? 0, chains: b.chains ? get('chains',b.chains) : 1, jump: b.jump ?? 0, stun: b.stun ?? 0,
     detect: family==='lantern'?get('range',detect):detect, fear: b.fear ? Math.min(STATUS.maxSlow,get('slow',b.fear)) : 0,
     rangeBuff: b.rangeBuff ?? 0, dmgBuff: b.dmgBuff ?? 0,
     crit: damage ? Math.min(PERK_RULE.maxCrit,get('crit',STATUS.baseCrit+(b.crit ?? 0))) : 0,
@@ -339,6 +339,7 @@ function describe(c,t,b,buffDamage=towerMemory(c,t).buffDamage) {
       if (b.dmgBuff) parts.push('피해 +'+Math.round(b.dmgBuff*100)+'%');
     }
   }
+  if (b.melt) parts.push('독 맞은 적이 받는 피해 +'+Math.round(b.melt*100)+'%');
   // The chapter-scaled expected harvest (§20.10, D8), the same number as yieldPerWave on every row.
   if (b.yield) parts.push('웨이브마다 도토리 '+Math.round(yieldPerWave(c,b,t.id!==undefined?t:undefined)));
   if (b.waveBonus) parts.push('보너스 +'+Math.round(b.waveBonus*100)+'%');

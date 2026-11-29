@@ -24,7 +24,7 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,bush=false,or
     hitT:99,hitX:0,hitZ:0,pouch:0,ability:null,abilityT:0,pathId,d,spawnT:0 };
   const m = { segment:0, lateral, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, fear:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, stopT:0, flinch:0, knockLog:[],
-    pool:{stacks:0,dps:0,shred:0,t:0,max:0,owner:null,clock:0}, lastBy:'hero',lastTower:null, dead:false };
+    pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,clock:0}, lastBy:'hero',lastTower:null, dead:false };
   position(e,c.paths.get(pathId),m);
   if (type==='moleking') m.timer=a.ability.burrow;
   c.mob.set(e,m); c.enemyById.set(e.id,e); c.s.enemies.push(e); c.grid.add(e);

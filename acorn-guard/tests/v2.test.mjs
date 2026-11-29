@@ -131,6 +131,22 @@ test('v2 branch advice: a chapter 1 sling facing weasel files gets the rapid rib
   assert.deepEqual(choice.filter(b => b.recommended).map(b => b.key), ['B']);
 });
 
+// v2.1: the flip lays its traps at the heaviest animal's feet, so runners slip past it ('fast' is one of its
+// weaknesses). The east road of chapter 2 (moles and weasel files) then marks the carpet; the armoured
+// south road of chapter 4 still marks the flip. With no ribbon the hint follower took the left card (flip).
+test('v2.1 branch advice: a Lv3 leaf trap gets the carpet ribbon on the chapter 2 east road and the flip on the chapter 4 south road', () => {
+  for (const [chapter, plotId, key] of [[2, 'E2', 'B'], [4, 'S3', 'A']]) {
+    const sim = practiceSim(chapter, { seed: 5 }), s = sim.state, p = s.plots.find(x => x.id === plotId);
+    Object.assign(s.hero, { x: p.padX, z: p.padZ });
+    for (let i = 0; i < 30; i++) sim.step(DT);
+    ok(sim, { type: 'build', plotId, family: 'trap' });
+    const t = s.towers.find(x => x.plotId === plotId);
+    t.level = 3;
+    assert.deepEqual(sim.towerInfo(t.id).branchChoice.filter(b => b.recommended).map(b => b.key), [key], plotId);
+  }
+  assert.deepEqual(towerRoles('trap', 4, 'A').weak, ['swarm', 'fast', 'flying']);
+});
+
 test('v2 plot fit: a lane whose moles already have a leaf trap asks for another attacker next', () => {
   const sim = practiceSim(2, { seed: 5 }), s = sim.state;
   const fit = (options, family) => options.find(o => o.family === family).fit;

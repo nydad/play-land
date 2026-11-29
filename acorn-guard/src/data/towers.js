@@ -136,7 +136,7 @@ export const TOWERS = {
     branch('flip', '뒤집기 덫', '갑옷·정예에 좋아요 · 큰 적 발밑에서 퐁, 뒤집히면 갑옷이 안 통해요',
       [snare(331, 0.55, 6, 3, 1.0, { surface: 3, armorPierce: 1, bare: 3, hunt: { mul: 1.6, tags: ['tank', 'armored'] } }),
        snare(576, 0.6, 6.5, 4, 1.2, { surface: 3, armorPierce: 1, bare: 3, hunt: { mul: 1.6, tags: ['tank', 'armored'] } })],
-      { strong: ['armored', 'tank', 'hidden'], weak: ['swarm', 'flying'] }),
+      { strong: ['armored', 'tank', 'hidden'], weak: ['swarm', 'fast', 'flying'] }),
     branch('carpet', '줄줄이 덫', '빠른 무리·두더지 줄에 좋아요 · 덫을 줄줄이 깔아 여럿을 한꺼번에 튕겨요',
       [snare(67, 1.4, 5.5, 8, 0.35, { pop: 1.1, surface: 3.5 }), snare(92, 1.8, 6, 10, 0.35, { pop: 1.3, surface: 3.5 })],
       { strong: ['fast', 'hidden'], weak: ['tank', 'flying'] })),

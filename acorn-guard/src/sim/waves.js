@@ -23,8 +23,10 @@ function endlessSpec(c,k) {
   const t=c.data.TUNING, last=c.data.CHAPTERS.length-1;
   const count=(t.countMul[ch]??1)/(t.countMul[last]??1)*(1+ENDLESS.lapCount*Math.min(lap,ENDLESS.maxLaps));
   const gap=(t.intervalMul?.[ch]??1)/(t.intervalMul?.[last]??1);
-  return {groups:chapters[ch][local].groups.map(g=>ENEMIES[g.enemy].boss ? {...g} :
-    {...g,count:Math.max(1,Math.round(g.count*count)),interval:g.interval*gap})};
+  const wave=chapters[ch][local];
+  // A crowned pack keeps its authored count, like a boss (v2.1).
+  return {groups:wave.groups.map(g=>ENEMIES[g.enemy].boss || g.pack ? {...g} :
+    {...g,count:Math.max(1,Math.round(g.count*count)),interval:g.interval*gap}),...(wave.crunch && {crunch:wave.crunch})};
 }
 function randomSpec(c,k) {
   // Previewing a future wave never advances the gameplay RNG.
@@ -58,9 +60,10 @@ export function firstGlobal(c) {
 function spec(c,index) {
   return c.s.mode==='endless'?endlessSpec(c,index-ENDLESS.offset):c.data.WAVES[c.s.chapter-1][index-firstGlobal(c)];
 }
-function rollModifier(c,groups) {
-  const w=c.s.wave;
-  if (c.s.chapter<2 || w.mod || groups.some(g=>ENEMIES[g.enemy].boss)) return null;
+// A chapter's crunch (v2.1) is a set piece: like a boss wave it never rolls a modifier.
+function rollModifier(c,wave) {
+  const w=c.s.wave, groups=wave.groups;
+  if (c.s.chapter<2 || w.mod || wave.crunch || groups.some(g=>ENEMIES[g.enemy].boss)) return null;
   const late=c.s.chapter>=WAVE.surgeFrom, pool=late?WAVE.lateMods:WAVE.mods;
   if (!(random(c)<(late?WAVE.lateModChance:WAVE.modChance))) return null;
   const mod=pool[Math.floor(random(c)*pool.length)];
@@ -78,9 +81,9 @@ export function surgeLane(c,index,groups,seed=c.s.run.seed) {
   n=(Math.imul(n,1664525)+1013904223)>>>0; n=(Math.imul(n^(n>>>15),2246822519))>>>0;
   return lanes[n%lanes.length];
 }
-// Expanded spawn count of a group (bosses keep their authored count). `lane` is the surge lane.
+// Expanded spawn count of a group (bosses and crowned packs keep their authored count). `lane` is the surge lane.
 export function groupCount(c,g,mod,chapter=c.s.chapter,lane=null) {
-  if (ENEMIES[g.enemy].boss) return g.count;
+  if (ENEMIES[g.enemy].boss || g.pack) return g.count;
   let mul=mod==='swarm'?1.5:1;
   if (mod==='surge' && lane && !c.paths.get(g.path)?.air) mul=g.path===lane?WAVE.surgeMul:WAVE.surgeRest;
   return Math.max(1,Math.round(g.count*c.data.TUNING.countMul[chapter-1]*mul));
@@ -113,21 +116,23 @@ export function preview(c) {
   if (w.next===null) { w.nextMod=null; w.nextChampions=[]; w.nextSurge=null; return; }
   const wave=spec(c,w.next), groups=wave.groups;
   // undefined means this wave has never been previewed. null/[] is a saved, ordinary wave.
-  if (w.nextMod===undefined) w.nextMod=rollModifier(c,groups);
+  if (w.nextMod===undefined) w.nextMod=rollModifier(c,wave);
   if (w.nextChampions===undefined) w.nextChampions=planChampions(c,w.next,wave,w.nextMod);
   w.nextSurge=w.nextMod==='surge'?surgeLane(c,w.next,groups):null;
   const paths=new Map();
   groups.forEach((g,i)=>{
     let row=paths.get(g.path);
     if (!row) {
+      // crunch (v2.1): the chapter's mid-chapter set piece, 'pack' (a crowned pack) or 'pincer' (two roads at once).
       row={pathId:g.path,air:c.paths.get(g.path).air,enemies:[],traits:[],threats:[],champions:0,mod:w.nextMod,
-        surge:w.nextSurge===g.path};
+        surge:w.nextSurge===g.path,crunch:wave.crunch ?? null};
       paths.set(g.path,row); w.preview.push(row);
     }
     if (!row.enemies.includes(g.enemy)) row.enemies.push(g.enemy);
     for (const trait of ENEMIES[g.enemy].traits) if (!row.traits.includes(trait)) row.traits.push(trait);
     if (g.enemy==='caterpillar' && !row.traits.includes('flying')) row.traits.push('flying');
-    const crowned=w.nextChampions.filter(([group])=>group===i).length;
+    // Every animal of a crowned pack wears a crown, and the road's row shows them.
+    const crowned=w.nextChampions.filter(([group])=>group===i).length+(g.pack ? g.count : 0);
     row.champions+=crowned;
     for (const tag of threatsOf({type:g.enemy,elite:g.elite || crowned>0})) if (!row.threats.includes(tag)) row.threats.push(tag);
   });
@@ -197,7 +202,7 @@ export function startWave(c,called,intro=false) {
   c.waveStart=start;
   if (!intro || c.cp.wave?.wave.next!==index) c.checkpoint(index);
   c.waveStart=null;
-  const groups=spec(c,index).groups, lane=mod==='surge'?surgeLane(c,index,groups):null;
+  const wave=spec(c,index), groups=wave.groups, lane=mod==='surge'?surgeLane(c,index,groups):null;
   const intervalMul=c.data.TUNING.intervalMul?.[s.chapter-1] ?? 1;
   // v2.1 tempo: the whole schedule (group delays and gaps) plays `tempo` times as long (< 1: brisker waves).
   const tempo=c.data.TUNING.tempo?.[s.chapter-1] ?? 1;
@@ -236,8 +241,10 @@ export function startWave(c,called,intro=false) {
   }
   if (start.called || start.bonus) { addMoney(s,start.bonus); c.emit('callEarly',{globalIndex:index,bonus:start.bonus}); }
   treeIncome(c); if (!intro) c.phase('wave');
-  // paths (v2.1): the roads this wave comes down, for the HUD's "북쪽·동쪽 길에서 와요".
-  c.emit('waveStart',{globalIndex:index,index:local,chapter:s.chapter,boss,called:start.called,paths:[...new Set(groups.map(g=>g.path))]});
+  // paths (v2.1): the roads this wave comes down, for the HUD's "북쪽·동쪽 길에서 와요". crunch and packs: the
+  // chapter's mid-chapter crunch says what it is ("왕관 무리", "한꺼번에") and where the crowns come from.
+  c.emit('waveStart',{globalIndex:index,index:local,chapter:s.chapter,boss,called:start.called,paths:[...new Set(groups.map(g=>g.path))],
+    crunch:wave.crunch ?? null,packs:groups.filter(g=>g.pack).map(g=>({enemy:g.enemy,path:g.path,count:g.count}))});
   if (mod) c.emit('waveMod',{kind:mod,wave:index,...(lane && {lane})});
   // v2.1: every wave starts with full leaf trap stocks, so a retry or a reload starts it like the first play.
   refillTraps(c);

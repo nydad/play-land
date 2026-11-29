@@ -899,7 +899,7 @@ test('armored todo names only counter families unlocked in this chapter',()=>{
 test('caterpillar preview includes flying only on the affected ground path',()=>{
   const sim=chapterPreview(3,[group('caterpillar'),group('caterpillar'),group('snail',1,'E')]);
   const [north,east]=sim.state.wave.preview;
-  assert.deepEqual(north,{pathId:'N',air:false,enemies:['caterpillar'],traits:['transform','flying'],threats:['flying'],champions:0,mod:null,surge:false});
+  assert.deepEqual(north,{pathId:'N',air:false,enemies:['caterpillar'],traits:['transform','flying'],threats:['flying'],champions:0,mod:null,surge:false,crunch:null});
   assert.deepEqual(east.traits,['armored']);
   assert.ok(sim.todo().some(line=>line.includes('하늘')));
 });

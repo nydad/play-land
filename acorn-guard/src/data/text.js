@@ -23,6 +23,11 @@ export const BOSS_GIMMICK = {
   kingbeetle: a => `껍데기가 깨질 때마다 충격파로 ${a.shock}m 안 초소를 ${a.stun}초 멈추고, 반쯤 다치면 날아올라요`,
   bear: () => '울음과 발 구르기로 초소를 멈추고, 크게 다치면 개미 떼를 불러요 · 곳간에 닿으면 져요',
 };
+// v2.1 mid-chapter crunch (src/data/waves.js `crunch`): the forecast label, and the wave-start notice that says where it comes from.
+export const CRUNCH = {
+  pack: { name: '왕관 무리', title: () => '왕관 무리가 와요!', line: (who, road) => `왕관 쓴 ${who}가 ${road}로 함께 달려와요` },
+  pincer: { name: '양쪽 협공', title: roads => `${roads} 길에서 한꺼번에 와요!`, line: () => '길마다 초소를 키워 둬요' },
+};
 export const SKILL_BRIEF = {
   rally: r => `모든 초소가 ${r.time}초 동안 ${Math.round(r.rate * 100)}% 빨리 쏘고, 멈춘 초소가 깨어나요`,
   log: () => '길 옆에 서서 쓰면 통나무가 굴 쪽으로 굴러가며 걷는 적을 밀어내요',

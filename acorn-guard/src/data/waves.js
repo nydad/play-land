@@ -16,8 +16,16 @@ const bendAnts = (count, delay) => ({ ...ants('N', count, delay), interval: 0.8 
 const runners = (path, count, delay, gap = 0.84) =>
   ({ enemy: 'weasel', count, interval: gap, path, delay, elite: false, minInterval: gap });
 const boss = (enemy, path, delay) => line(enemy, path, 1, delay, delay);
+// v2.1 crowned pack (왕관 무리): `count` crowned animals in one tight file. Like a boss it keeps its authored count
+// (no chapter count scaling), so the set piece is the same on every seed and at every tuning.
+const pack = (enemy, path, count, delay, gap = 0.9) =>
+  ({ enemy, count, interval: gap, path, delay, elite: true, pack: true, minInterval: gap });
 const wave = (...groups) => ({ groups });
 const lesson = (tip, ...groups) => ({ groups, tip });
+// v2.1 mid-chapter crunch (장 중간 고비, playtest: "2~3장은 기반을 잘 안 다지면 어렵게"): one wave around the middle of
+// chapters 1-3 is a set piece. 'pack': a crowned pack on one road. 'pincer': heavy files on two roads at the same moment,
+// so each road has to hold on its own while the hero helps the other. Its tip and the wave-start notice say where it comes from.
+const crunch = (kind, tip, ...groups) => ({ groups, tip, crunch: kind });
 
 export const WAVES = [
   [
@@ -27,7 +35,8 @@ export const WAVES = [
     // From wave 4 the ants come as tight swarms (one chestnut shell pops many) while weasel files
     // overlap them, so a lone sling drowns in ants and a lone cannon lets the weasels through.
     wave(runners('N', 3, 0), ants('N', 5, 10), runners('N', 2, 11), runners('N', 2, 22), line('mouse', 'N', 2, 4, 24)),
-    { ...lesson('족제비 무리에 왕관이 보여요. 대장 족제비는 네 배 튼튼해요.', ants('N', 6, 0), runners('N', 3, 2), runners('N', 3, 12), ants('N', 5, 23), runners('N', 3, 24)), champions: 1 },
+    // The crunch: four crowned weasels in one file, timed with the second ant swarm (the slings are busy with the ants).
+    crunch('pack', '왕관 쓴 족제비 넷이 한 줄로 달려와요. 대장 족제비는 네 배 튼튼해요 — 굽이 새총을 키워요.', ants('N', 6, 0), runners('N', 3, 2), runners('N', 3, 12), pack('weasel', 'N', 4, 22, 0.8), ants('N', 5, 23), runners('N', 3, 24)),
     wave(runners('N', 3, 0), runners('N', 3, 11), ants('N', 6, 18), runners('N', 3, 21), line('mouse', 'N', 2, 10, 32)),
     wave(runners('N', 3, 0), ants('N', 5, 8), runners('N', 3, 9), runners('N', 3, 20), ants('N', 4, 30), runners('N', 2, 31), line('mouse', 'N', 1, 15, 15)),
     lesson('멧돼지가 포효하면 초소 곁으로 가서 깨워요. 뒤따르는 족제비도 살펴요.', boss('boar', 'N', 25), line('mouse', 'N', 2, 3, 24), ants('N', 5, 6), runners('N', 4, 0), runners('N', 3, 10), ants('N', 6, 21), runners('N', 3, 23), runners('N', 3, 30)),
@@ -37,7 +46,8 @@ export const WAVES = [
     lesson('동쪽에 단단한 달팽이가 와요. 낙엽 덫 곁에 밤송이 대포를 세워요.', line('snail', 'E', 1, 0, 0), line('snail', 'N', 1, 10, 10), line('weasel', 'N', 8, 10, 36), line('weasel', 'E', 2, 18, 30)),
     wave(line('snail', 'N', 2, 0, 18), line('mole', 'E', 1, 10, 10), line('mole', 'N', 2, 26, 39), ants('N', 4, 28), ants('N', 4, 38)),
     lesson('너구리가 도토리를 주워 가요. 길을 따라 먼저 주워요.', line('raccoon', 'N', 3, 0, 8), line('raccoon', 'E', 3, 16, 40), line('weasel', 'N', 4, 20, 31), line('weasel', 'E', 2, 22, 33)),
-    lesson('멧돼지 대장이 돌아왔어요! 포효에 놀란 초소 곁으로 가서 깨워요.', boss('boar', 'N', 14), line('snail', 'E', 3, 0, 30), line('weasel', 'N', 8, 8, 38), ants('E', 2, 16), ants('N', 4, 29), ants('E', 2, 40)),
+    // The crunch: while the boar's roar stops the north towers, the east road has to hold alone.
+    crunch('pincer', '멧돼지 대장이 북쪽으로 오는 사이 동쪽에서 달팽이 행렬과 너구리가 한꺼번에 와요. 두 길을 함께 지켜요!', boss('boar', 'N', 12), line('weasel', 'N', 4, 4, 34), line('snail', 'E', 3, 12, 20), line('raccoon', 'E', 2, 14, 20), ants('E', 2, 14), ants('E', 2, 34)),
     wave(line('mole', 'E', 3, 0, 32), line('mouse', 'E', 4, 9, 26), line('raccoon', 'N', 4, 12, 40), ants('N', 3, 29), ants('N', 3, 42)),
     wave(line('snail', 'N', 3, 0, 36), line('weasel', 'E', 3, 27, 31.8), ants('E', 4, 5), ants('E', 4, 37), line('mole', 'E', 2, 20, 44), line('mole', 'E', 1, 34, 34), line('weasel', 'E', 2, 31, 31.6)),
     wave(line('raccoon', 'E', 5, 0, 33), line('snail', 'N', 3, 8, 41), line('weasel', 'E', 6, 30, 46)),
@@ -48,7 +58,8 @@ export const WAVES = [
     lesson('까마귀가 서쪽 길 위로 날아와요. 그 길에 새총이나 벌집을 세워요.', line('crow', 'W', 3, 0, 8), line('snail', 'W', 4, 16, 41.5), line('raccoon', 'N', 3, 22, 36), line('mole', 'E', 4, 18, 25.5)),
     lesson('애벌레가 가던 길에 나비 둘이 남아요. 그 길에서도 하늘을 지켜요.', line('caterpillar', 'W', 3, 0, 8), line('mole', 'E', 10, 16, 43), line('crow', 'N', 7, 24, 39)),
     wave(line('caterpillar', 'W', 8, 0, 33), line('crow', 'E', 8, 9, 39), line('snail', 'N', 3, 22, 44)),
-    wave(line('snail', 'W', 7, 0, 33), line('crow', 'N', 9, 11, 40), line('weasel', 'E', 10, 28, 45)),
+    // The crunch: two crow flocks fly the west and east roads at the same moment; every road needs its own sky guard.
+    crunch('pincer', '까마귀 떼가 서쪽과 동쪽 길 위로 한꺼번에 날아와요. 두 길 모두 하늘을 지켜요!', line('snail', 'N', 5, 0, 30), line('crow', 'W', 9, 14, 24), line('crow', 'E', 9, 14, 24), line('weasel', 'W', 6, 26, 36)),
     wave(line('mole', 'W', 10, 0, 34), line('raccoon', 'E', 8, 9, 42), line('crow', 'W', 8, 27, 46)),
     lesson('두더지 왕이 다시 굴을 파요. 흙에 덮인 초소를 파내 줘요.', boss('moleking', 'E', 16), line('caterpillar', 'N', 9, 0, 36), line('snail', 'E', 8, 8, 40), ants('W', 17, 44)),
     wave(line('snail', 'W', 9, 0, 37), line('caterpillar', 'E', 8, 10, 43), line('crow', 'N', 7, 26, 48)),

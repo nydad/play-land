@@ -194,7 +194,7 @@ Every event has `type`. Positions are world meters. Order inside a batch = order
 | `checkpoint` | `kind ('wave'|'chapter')` |
 | `chapterStart` | `chapter, newPaths, unlocked, gift` |
 | `phase` | `phase, prev` |
-| `waveStart` | `globalIndex, index, chapter, boss, called` |
+| `waveStart` | `globalIndex, index, chapter, boss, called` (v2.1: `paths`, `crunch` ('pack'|'pincer'|null), `packs` [{enemy, path, count}], §23) |
 | `waveSpawned` | `globalIndex` |
 | `waveClear` | `globalIndex, bonus` |
 | `callEarly` | `globalIndex, bonus` |
@@ -581,3 +581,14 @@ The lantern only helped other towers. The leaf trap (`trap`, unlocked in chapter
 9. **View and audio.** Piles `trap`/`trapFlip`/`trapCarpet` (projectile geometry) with a live-trap ring; a `leafBundle` arcs from the arm to the spot on `trapLay`; `trapPop` rings, leaves and a view-only hop (bosses squash); a flipped animal is drawn belly-up while stopped and bare, with a pale ring while bare. Sounds `trapLay`, `trapPop` (pitch steps along a carpet row), `flipOver` (status `bare`), `peek` (moles, status `revealed`).
 10. **Saves.** `RULES_VERSION` stays 11 (v2.1 is unreleased). A development save that holds a lantern no longer validates and is quarantined like any corrupt slot.
 11. **Card role lines** (`TOWERS[f].role`, one sentence per tower that says its verb): sling '한 마리씩 빠르게 쏴요 · 하늘도 맞혀요', cannon '펑! 땅 위에 몰린 무리를 한꺼번에 맞혀요', tree '웨이브마다 도토리가 열려요', trap '길에 낙엽 덫을 깔아요 · 밟으면 퐁!', fountain '물결로 적셔서 느리게 해요', hive '벌떼가 독침을 쏴요 · 갑옷을 뚫고 하늘도 쫓아요', shroom '번개가 땅 위 적들 사이를 튀어 다녀요', mirror '한 적을 오래 비출수록 뜨거워져요'.
+
+## 23. v2.1 mid-chapter crunch (장 중간 고비; playtest: "2~3장은 기반을 잘 안 다지면 어렵게", "보스 기믹", TODO §6 "왕관 무리·양쪽 협공 웨이브")
+
+Chapters 1-3 each have one set piece around their middle, so the curve has a peak before the boss and a weak road shows before the finale.
+
+1. **Data** (`src/data/waves.js`). A wave may set `crunch: 'pack' | 'pincer'`; it is a lesson (its tip tells the player what comes and from where). Chapter 1 wave 5 `pack`: four crowned weasels in one file at 0.8 s (the first crowns of the run, replacing the single-champion lesson), timed with the second ant swarm. Chapter 2 wave 5 `pincer`: the boar returns on the north road while a snail column and raccoons press the east road at the same moment (the roar stops the north towers, so the east road holds alone). Chapter 3 wave 4 `pincer`: two crow flocks fly the west and east roads at the same moment, with snails on the north road and weasels behind the west flock.
+2. **Crowned pack.** A group with `pack: true` (always `elite: true`) keeps its authored count like a boss: `groupCount`, `laneWeights`, `lanePressure` and the endless replay do not scale it, wave modifiers do not touch it, and its raw HP stays out of the validator's ramp. Every member spawns crowned (elite rules: HP ×4, size ×1.35, bite ×1.5, acorns ×3).
+3. **Never rolled.** A crunch wave rolls no modifier (`rollModifier` returns null, as for a boss wave) and, being a lesson without `champions`, plans no random crowns.
+4. **Told.** Preview rows carry `crunch` (the kind, or null) and count the pack's crowns in `champions` (so the forecast shows the crowns on the pack's road and the `tank` chip). `waveStart` carries `crunch` and `packs`. The HUD labels the forecast "다음 · 왕관 무리" / "다음 · 양쪽 협공" and replaces the wave-start line with "웨이브 N · 왕관 무리가 와요!" + "왕관 쓴 족제비 4마리가 북쪽 길로 함께 달려와요", or "웨이브 N · 북쪽·동쪽 길에서 한꺼번에 와요!" ("모든 길" when every open road of three or more comes) + "길마다 초소를 키워 둬요" (`CRUNCH` in `src/data/text.js`).
+5. **Validator.** `crunch` only in waves 4-5 of chapters 1-3, on a lesson; a pack crunch has a pack group, a pincer has files on two roads whose spawn windows overlap. A pack has 2-4 crowned animals of a species met in an earlier wave (no boss, swarm or event animal) and appears only in a pack crunch. Chapter 1 weasels, the pack included, keep at least 0.8 s apart.
+

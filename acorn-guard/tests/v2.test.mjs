@@ -615,3 +615,64 @@ test('v2.1 advice: a pad whose leaf trap misses the moles\' road gets neither th
   // An east pad still gets the trap ribbon.
   assert.equal(recommendedBuild(sim.buildOptions('E2'), s), 'trap');
 });
+
+// v2.1 mid-chapter crunch (장 중간 고비): chapters 1-3 each have one set piece in wave 4 or 5 on roads open in that chapter.
+// A crowned pack keeps its authored count at any tuning; a crunch never rolls a modifier or random crowns; the forecast
+// rows and the wave-start event say what it is and where it comes from.
+test('v2.1 crunch waves: one per chapter 1-3, on open roads, never rolled, previewed and announced with their roads', () => {
+  const TINY = { ...TUNING, countMul: TUNING.countMul.map(() => 0.05) };
+  for (const chapter of [1, 2, 3]) {
+    const waves = WAVES[chapter - 1], at = waves.findIndex(w => w.crunch), w = waves[at];
+    assert.ok(at === 3 || at === 4, 'chapter ' + chapter + ' crunch at wave ' + (at + 1));
+    assert.equal(waves.filter(x => x.crunch).length, 1);
+    const open = CHAPTERS.slice(0, chapter).flatMap(c => c.newPaths), roads = [...new Set(w.groups.map(g => g.path))];
+    assert.ok(/[가-힣]/.test(w.tip) && roads.every(id => open.includes(id)), 'chapter ' + chapter);
+    const packs = w.groups.filter(g => g.pack);
+    assert.equal(packs.length > 0, w.crunch === 'pack');
+    if (w.crunch === 'pincer') assert.ok(roads.length >= 2);
+    for (const seed of [3, 4, 5]) {
+      // The checkpoint of the wave before the crunch: starting that wave previews the crunch with a fresh roll.
+      const save = practiceSim(chapter, { seed, data: { TUNING: TINY } }).save(), cp = save.checkpoints.wave;
+      const first = WAVES.slice(0, chapter - 1).reduce((n, list) => n + list.length, 0) + 1;
+      Object.assign(cp.wave, { latest: first + at - 2, latestIndex: at - 2, next: first + at - 1, hpMul: 1, nextMod: null, nextChampions: [] });
+      Object.assign(cp, { waveStart: { called: false, bonus: 0 }, skippedCountdown: 0 });
+      delete cp.buildLeft;
+      save.checkpoints.chapter = null;
+      const sim = createSim({ save, data: { TUNING: TINY } }), s = sim.state, starts = [], crowned = [];
+      sim.drainEvents();
+      for (let i = 0; i < 120 / DT && starts.length < 2; i++) {
+        if (s.phase === 'perk') { ok(sim, { type: 'pickPerk', offerId: s.perks.offer.id, index: 0 }); continue; }
+        if (starts.length === 1 && s.wave.canCall) sim.cmd({ type: 'callWave' });
+        sim.step(DT);
+        for (const e of sim.drainEvents()) if (e.type === 'waveStart') {
+          starts.push(e);
+          if (starts.length > 1) continue;
+          assert.equal(s.wave.next, first + at);
+          assert.equal(s.wave.nextMod, null); assert.deepEqual(s.wave.nextChampions, []);
+          assert.deepEqual(s.wave.preview.map(r => r.pathId).sort(), [...roads].sort());
+          assert.ok(s.wave.preview.every(r => r.crunch === w.crunch));
+          for (const row of s.wave.preview) {
+            const crowns = packs.filter(g => g.path === row.pathId).reduce((n, g) => n + g.count, 0);
+            assert.equal(row.champions, crowns, row.pathId);
+            if (crowns) assert.ok(row.threats.includes('tank'));
+          }
+        }
+      }
+      assert.equal(starts.length, 2, 'chapter ' + chapter + ' seed ' + seed);
+      assert.equal(starts[1].globalIndex, first + at);
+      assert.equal(starts[1].crunch, w.crunch);
+      assert.deepEqual([...starts[1].paths].sort(), [...roads].sort());
+      assert.deepEqual(starts[1].packs, packs.map(g => ({ enemy: g.enemy, path: g.path, count: g.count })));
+      for (let i = 0; i < 30 / DT && s.phase !== 'lost'; i++) {
+        if (s.phase === 'perk') { ok(sim, { type: 'pickPerk', offerId: s.perks.offer.id, index: 0 }); continue; }
+        sim.step(DT);
+        for (const e of sim.drainEvents()) if (e.type === 'spawn' && e.elite) {
+          const animal = s.enemies.find(x => x.id === e.id);
+          if (animal.wave === first + at) crowned.push(animal.type + ':' + animal.pathId);
+        }
+      }
+      // Every member of a pack spawns crowned, whatever the chapter's count scale; nothing else is crowned.
+      assert.deepEqual(crowned, packs.flatMap(g => Array(g.count).fill(g.enemy + ':' + g.path)), 'chapter ' + chapter);
+    }
+  }
+});

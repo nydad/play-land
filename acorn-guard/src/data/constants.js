@@ -19,8 +19,8 @@ export const RALLY = { time: 8, evolvedTime: 10, cooldown: 40, minCooldown: 28, 
 // toward the burrow for `length` m at `speed` m/s. Every walking animal it meets (within `width` along
 // the road) takes (dmg + waveDmg × wave) × the wave's HP scale as crush damage (bosses bossDamage of it)
 // and is knocked `knock` m back. Flyers and animals still underground are not touched.
-export const LOGROLL = { reach: 4, length: 18, speed: 10, width: 1.3, dmg: 18, waveDmg: 1.2, bossDamage: 0.35, knock: 3,
-  cooldown: 30 };
+export const LOGROLL = { reach: 4, length: 14, speed: 10, width: 1.3, dmg: 9, waveDmg: 0.6, bossDamage: 0.35, knock: 1.5,
+  cooldown: 40, maxHits: 12 };
 export const FOOTPRINT = { hero: 0.35, tower: 1, padRadius: 0.9, padOffset: 2.1, barn: 3.2 };
 // v2.1 high ground (언덕 터, playtest: "사거리 높은 타워로 다른 방향 몬스터들도 커버하는 재미"): a plot between two
 // roads. Whatever stands on it reaches `range` times as far (attack range, detection, pulse radius), so a
@@ -63,10 +63,9 @@ export const DIFFICULTY = { easy: { rank: 0, hp: 0.7, speed: 1, coin: 1.15, barn
 // A lesson may author `champions: n`. The plan picks spawn slots after count expansion and is saved.
 export const WAVE = { growth: 1.06, eliteHp: 4, eliteSize: 1.35, eliteCoin: 3, eliteBite: 1.5, intro: 6, build: 25, retry: 3,
   autoNext: 2.5, speedMul: 1.15, modChance: 0.30, mods: ['gold','swarm','rush'],
-  // v2 surge (chapter surgeFrom on, lateModChance per ordinary wave, drawn from lateMods): one ground lane
-  // of the wave, chosen from the run seed and wave index, brings surgeMul× its groups while the other
-  // ground lanes bring surgeRest×; kills pay surgeCoin×. The preview names the lane.
-  lateModChance: 0.4, lateMods: ['gold','swarm','rush','surge'], surgeFrom: 4, surgeMul: 1.8, surgeRest: 0.75, surgeCoin: 1.2,
+  // Later chapters draw the same three modifiers more frequently.
+  lateModChance: 0.4, lateMods: ['gold','swarm','rush'], lateModFrom: 4,
+  surgeMul: 1.8, surgeRest: 0.75, surgeCoin: 1.2,
   // v2.1: every wave retry of a story run brings supply acorns (retryGift[chapter-1]), on top of the barn
   // refill, so a wave lost three times is not a wall: each attempt can afford a little more.
   retryGift: Object.freeze([40, 70, 110, 170, 240]),
@@ -89,7 +88,7 @@ export const MATCHUP = Object.freeze({
   tank: Object.freeze({ beam: 1.5, pierce: 1.25 }),
 });
 // bossCap: one barrage removes at most this fraction of a boss's max HP in total.
-export const ULT = { range: 10, duration: 1.6, count: 14, dmg: 60, waveDmg: 12, bossDamage: 0.35, bossCap: 0.15, splash: 1.6, knock: 0.8 };
+export const ULT = { range: 10, duration: 1.6, count: 12, dmg: 36, waveDmg: 7, bossDamage: 0.35, bossCap: 0.15, splash: 1.6, knock: 0.8 };
 // kills[chapter-1] kill steps fill the gauge (endless uses the last entry). No refill while active.
 export const FEVER = { kills: Object.freeze([104, 98, 98, 110, 130]), grace: 4, decay: 0.03, duration: 6, rate: 1.25, speed: 1.2, coins: 1 };
 export const LUCK = { megaChance: 0.004, megaCoins: 40, goldCoins: 3, starChance: 0.1, starDamage: 0.15, maxStars: 3 };

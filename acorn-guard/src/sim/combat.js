@@ -1,14 +1,15 @@
 import { DAMAGE, DT, HERO, HONEY, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL } from '../data/constants.js';
-import { towerMemory } from './towers.js';
+import { markBonus, shrapnelCount, towerMemory } from './towers.js';
 import { addSlow, status, thresholds } from './enemies.js';
 import { TIERS, TIER_TRAIT } from '../data/enemies.js';
 import { newId, random, dist2, position, dec } from './world.js';
 import { stat } from './perks.js';
 import { matchupOf, huntable } from './roles.js';
+import { chapterSkills } from '../data/chapters.js';
 
 export function charge(c,amount) {
   const h=c.s.hero;
-  if (h.casting) return;
+  if (h.casting || !chapterSkills(c.s,c.data.CHAPTERS).includes('ult')) return;
   h.ult=Math.min(1,h.ult+amount);
   if (h.ult===1 && !h.ultReady) { h.ultReady=true; c.emit('ultReady',{}); }
 }
@@ -40,21 +41,22 @@ function towerPayload(c,t,b) {
   const p=payload(c,t.id,t.type,b.id,b.dmg*mult,b.dtype,b.air);
   p.crit=b.crit>0 && random(c)<b.crit; p.armorPierce=b.armorPierce;
   p.splash=b.splash; p.knock=b.knock; p.wet=b.wet; p.slow=b.slow; p.stun=b.stun;
-  p.poison=b.poison*mult; p.poisonMax=b.poisonMax; p.shred=b.shred; p.melt=b.melt; p.hunt=b.hunt; p.pierce=b.pierce;
+  p.poison=b.poison*mult; p.poisonMax=b.poisonMax; p.shred=b.shred; p.melt=b.melt; p.localPlague=!!b.special.plague;
+  p.hunt=b.special.hunt && b.hunt ? {...b.hunt,mul:b.hunt.mul+0.15} : b.hunt;
+  p.pierce=b.pierce; p.wetShock+=b.wetShock; p.mark=markBonus(c,b);
   if (b.burst) p.burst={...b.burst,dmg:b.burst.dmg*mult};
-  if (t.type==='cannon' && c.special.shrapnel) {
-    p.shards=R.shards+c.special.shrapnel-1; p.shardSplash=stat(c,t.type,'splash',FLIGHT.shrapnelSplash);
+  if (t.type==='cannon') {
+    p.shards=shrapnelCount(c,b); p.shardSplash=b.shardSplash;
   }
-  if (b.id==='owl'||b.id==='sniper') p.mark=(c.special.mark??0)*R.mark;
   return p;
 }
 // v2 third round: a hornet's poison also melts the animal (`melt`): while poisoned it takes that
 // much more damage from every source.
-export function poison(c,e,stacks,dps,max,shred,owner,melt=0) {
+export function poison(c,e,stacks,dps,max,shred,owner,melt=0,localPlague=false) {
   const pool=c.mob.get(e).pool;
   pool.max=Math.max(pool.max,max); pool.stacks=Math.min(pool.max,pool.stacks+stacks);
   pool.dps=Math.max(pool.dps,dps); pool.shred=Math.max(pool.shred,shred); pool.melt=Math.max(pool.melt,melt);
-  pool.owner=owner; pool.t=STATUS.poisonTime; e.poison=pool.stacks;
+  pool.owner=owner; pool.localPlague=localPlague; pool.t=STATUS.poisonTime; e.poison=pool.stacks;
 }
 const slowFor=(e,amount)=>e.boss?amount*STATUS.bossSlow:amount;
 // Seconds a new freeze/stun/flinch may still hold the animal: a stop starts with its first
@@ -128,7 +130,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     charge(c,dmg*c.ultCharge/(chapterCost*c.s.wave.hpMul));
   }
   m.lastBy=p.by; m.lastTower=typeof p.owner==='number'?p.owner:null;
-  if (p.poison) poison(c,e,1,p.poison,p.poisonMax,p.shred,p.owner,p.melt);
+  if (p.poison) poison(c,e,1,p.poison,p.poisonMax,p.shred,p.owner,p.melt,p.localPlague);
   if (e.boss || e.type==='snail') thresholds(c,e);
   if (!e.hp) { c.deaths.push(e); return; }
   if (p.wet) {
@@ -163,7 +165,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   if (p.mark) { m.markValue=m.mark?Math.max(m.markValue,p.mark):p.mark; m.mark=R.markTime; }
   if (p.knock && !e.flying && !m.knock) {
     const ox=e.x, oz=e.z;
-    let distance=Math.min(e.d,p.knock*(e.boss?STATUS.bossControl:1));
+    let distance=Math.min(e.d-c.paths.get(e.pathId).spawnD,p.knock*(e.boss?STATUS.bossControl:1));
     if (e.boss) distance=Math.min(distance,bossKnockAllowance(c,m));
     if (distance>0) {
       if (e.boss) m.knockLog.push({tick:c.tick,d:distance});
@@ -358,7 +360,7 @@ export function dots(c) {
       pool.clock=0;
       hit(c,e,payload(c,pool.owner,'hive',null,pool.dps*pool.stacks*STATUS.dotPeriod,'poison',true,'dot'),e.x,e.z);
     }
-    if (pool.t<=1e-9 && e.hp>0) { pool.t=pool.max=pool.dps=pool.shred=pool.melt=pool.stacks=pool.clock=e.poison=0; pool.owner=null; }
+    if (pool.t<=1e-9 && e.hp>0) { pool.t=pool.max=pool.dps=pool.shred=pool.melt=pool.stacks=pool.clock=e.poison=0; pool.owner=null; pool.localPlague=false; }
   }
 }
 export function startUlt(c) {
@@ -448,7 +450,8 @@ export function startLogRoll(c) {
   if (h.logCd>1e-9) return 'cooldown';
   const road=roadBeside(c);
   if (!road) return 'noRoad';
-  const log={id:newId(c),pathId:road.pathId,d:road.at,end:Math.max(0,road.at-LOGROLL.length),x:0,z:0,yaw:0};
+  const end=Math.max(c.paths.get(road.pathId).spawnD,road.at-LOGROLL.length);
+  const log={id:newId(c),pathId:road.pathId,d:road.at,end,x:0,z:0,yaw:0};
   const mem={segment:0,hit:new Set(),
     dmg:(LOGROLL.dmg+LOGROLL.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex))*c.s.wave.hpMul};
   position(log,c.paths.get(log.pathId),mem);
@@ -472,10 +475,13 @@ export function logs(c) {
       mem.hit.add(e.id);
       const p=payload(c,'hero','hero',null,mem.dmg*(e.boss?LOGROLL.bossDamage:1),'crush',false,'log');
       p.knock=LOGROLL.knock;
+      c.emit('logHit',{id:log.id,enemyId:e.id,x:e.x,z:e.z});
       hit(c,e,p,log.x,log.z);
+      if (mem.hit.size===LOGROLL.maxHits) break;
     }
-    if (log.d>log.end+1e-9) list[keep++]=log;
-    else c.emit('logEnd',{id:log.id,x:log.x,z:log.z});
+    const broken=mem.hit.size===LOGROLL.maxHits;
+    if (!broken && log.d>log.end+1e-9) list[keep++]=log;
+    else c.emit('logEnd',{id:log.id,x:log.x,z:log.z,broken});
   }
   list.length=keep;
 }

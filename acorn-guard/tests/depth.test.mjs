@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim, RULES_VERSION } from '../src/sim/index.js';
-import { COIN, CRATE, DT, PAD, ULT, WAVE } from '../src/data/constants.js';
+import { COIN, CRATE, DT, ENDLESS, PAD, ULT, WAVE } from '../src/data/constants.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { PERKS } from '../src/data/perks.js';
@@ -81,105 +81,75 @@ test('depth 1 - sniper reservations count immediately, survive reload and releas
   cmd(replay,'branch',{plotId:visit(replay,9),branch:'A'});
 });
 
-test('depth 2 - paid boost banks seconds, respects the cap, decays away and replays',()=>{
-  const data=field(undefined,[group('beetle')]);
-  data.TUNING.chapterHpMul=[100];
-  const sim=game(data,[['sling',5,'A'],['mirror',5,'A']]);
-  const s=sim.state, t=s.towers[0], info=()=>sim.towerInfo(t.id);
-  const price=info().boostCostPerSecond;
-  assert.ok(price>0 && price<sim.towerInfo(s.towers[1].id).boostCostPerSecond);
-  const cash=s.money, refund=info().sellValue;
-  visit(sim,0); ticks(sim,ticksFor(PAD.arm)-ticksFor(PAD.dwell)); assert.equal(s.money,cash);
-  ticks(sim,1);
-  near(t.overdrive,(cash-s.money)/price);
-  assert.deepEqual(sim.drainEvents().filter(e=>e.type==='boost'),[{type:'boost',towerId:t.id,t:t.overdrive}]);
-  ticks(sim,600);
-  assert.ok(t.overdrive<=30 && t.overdrive>30-1/price-DT);
-  near(info().overdrive,t.overdrive); assert.equal(info().sellValue,refund);
-  const bank=t.overdrive, remaining=s.money;
-  Object.assign(s.hero,{x:-32,z:-2}); ticks(sim,60);
-  near(t.overdrive,bank-1); assert.equal(s.money,remaining);
+test('a paid Lv6, its traits and the same pending choice survive continue and wave retry',()=>{
+  const data=field(undefined,[group('bear',95)]);
+  const sim=game(data,[['sling',5,'A']]), s=sim.state, [tower]=s.towers;
+  const plotId=visit(sim,0);
+  tower.traits=[{id:'slingRate',stacks:1}];
+  tower.rollPity=4;
+  const cost=sim.towerInfo(tower.id).nextCost, cash=s.money;
+  cmd(sim,'upgrade',{plotId});
+  assert.equal(tower.level,6); assert.equal(s.money,cash-cost);
+  const offer=structuredClone(tower.traitOffer);
+  assert.equal(offer.options.length,2); assert.equal(tower.rollPity,0);
+  assert.equal(sim.cmd({type:'upgrade',plotId}).reason,'pickTrait');
   cmd(sim,'callWave');
-  const save=JSON.parse(JSON.stringify(sim.save())), replay=createSim({data,save});
-  const saved=save.checkpoints.wave.towers[0].overdrive;
-  near(replay.towerInfo(t.id).overdrive,saved);
-  ticks(replay,180); near(replay.state.towers[0].overdrive,saved);
-  ticks(replay,60); near(replay.state.towers[0].overdrive,saved-1);
-  function shotsInTenSeconds(bank) {
-    const copy=structuredClone(save);
-    copy.checkpoints.wave.towers[0].overdrive=bank;
-    const sim=createSim({data,save:copy});
-    cmd(sim,'callWave'); ticks(sim,599); // Exclude the next volley on the ten-second boundary.
-    return sim.drainEvents().filter(e=>e.type==='shot' && e.owner===t.id).length;
+  const save=JSON.parse(JSON.stringify(sim.save()));
+  const choose={plotId,offerId:offer.offerId,traitId:offer.options[0]};
+  cmd(sim,'pickTrait',choose);
+  ticks(sim,1); assert.equal(s.phase,'lost');
+  cmd(sim,'retry',{from:'wave'});
+  for (const run of [sim,createSim({data,save})]) {
+    const [t]=run.state.towers;
+    assert.deepEqual([t.level,t.traits,t.rollPity,t.traitOffer],[6,[{id:'slingRate',stacks:1}],0,offer]);
+    visit(run,0);
+    assert.equal(run.cmd({type:'pickTrait',...choose,offerId:offer.offerId+1}).reason,'noOffer');
+    cmd(run,'pickTrait',choose);
+    assert.equal(t.traitOffer,null); assert.deepEqual(run.checkpoints.wave.towers[0].traitOffer,offer);
   }
-  const rate=TOWERS.sling.branches.A.levels[1].rate;
-  assert.equal(shotsInTenSeconds(0),1+Math.floor(599*DT*rate));
-  assert.equal(shotsInTenSeconds(saved),1+Math.floor(599*DT*rate*1.5));
-  assert.equal(RULES_VERSION,11);
-  assert.throws(()=>createSim({data,save:{...save,rules:8}}),/badSave/);
-  for (const invalid of [-1,30.01]) {
-    save.checkpoints.wave.towers[0].overdrive=invalid;
-    assert.throws(()=>createSim({data,save}),/badSave/);
+  assert.equal(save.rules,RULES_VERSION);
+  for (const invalid of [
+    {level:0},{level:5.5},{level:1e12+1},{rollPity:5},{traits:[{id:'owlMark',stacks:1}]},
+    {traits:[{id:'slingRate',stacks:3}]},{traitOffer:{...offer,offerId:tower.id}},
+    {traitOffer:{...offer,options:[offer.options[0],offer.options[0]]}},
+  ]) {
+    const copy=structuredClone(save);
+    Object.assign(copy.checkpoints.wave.towers[0],invalid);
+    assert.throws(()=>createSim({data,save:copy}),/badSave/);
   }
 });
 
-test('Lv5 boost pauses on the chapter card and intro, then resumes with its bank',()=>{
+test('chapter clear and the next chapter preserve a paid level and its roll progress',()=>{
   const data=field();
   data.CHAPTERS.push({...data.CHAPTERS[0],id:2,buildTime:25,gift:100});
   data.WAVES=[[{groups:[{...group('mouse'),delay:2}]}],data.WAVES[0]];
-  const sim=game(data,[['sling',5,'A']]), s=sim.state, [tower]=s.towers;
-  visit(sim,0);
+  const sim=game(data,[['sling',5,'A']]), s=sim.state;
+  cmd(sim,'upgrade',{plotId:visit(sim,0)});
+  Object.assign(s.hero,{x:-32,z:-2});
   for (let i=0;i<240 && s.phase==='wave';i++) ticks(sim,1);
   assert.equal(s.phase,'chapterClear');
-  const cash=s.money, bank=tower.overdrive;
-  assert.ok(bank>0 && bank<PAD.boostCap);
-  sim.drainEvents();
-  ticks(sim,120);
-  assert.equal(s.money,cash);
-  assert.equal(tower.overdrive,bank);
-  assert.ok(!sim.drainEvents().some(e=>e.type==='boost'));
-
-  const restored=createSim({data,save:sim.save()});
+  const cash=s.money, saved=sim.save(), cp=saved.checkpoints.wave.towers[0];
+  assert.equal(cp.level,6);
   cmd(sim,'nextChapter');
-  for (const run of [sim,restored]) {
+  for (const run of [sim,createSim({data,save:saved})]) {
     const state=run.state, [t]=state.towers;
     assert.equal(state.phase,'chapterIntro');
-    assert.equal(t.overdrive,bank);
-    visit(run,0);
-    ticks(run,60);
-    assert.equal(state.money,cash+100);
-    assert.equal(t.overdrive,bank);
-    assert.ok(!run.drainEvents().some(e=>e.type==='boost'));
-    cmd(run,'skipIntro');
-    assert.equal(state.phase,'build');
-    Object.assign(state.hero,{x:-32,z:-2});
-    ticks(run,1);
-    near(t.overdrive,bank-DT);
+    assert.deepEqual([t.level,t.rollPity,t.traits,t.traitOffer],[6,cp.rollPity,cp.traits,cp.traitOffer]);
+    cmd(run,'skipIntro'); assert.equal(state.phase,'build'); assert.equal(state.money,cash+100);
   }
 });
 
-test('Lv5 boost charges only towers with a positive attack rate',()=>{
+test('both support and attacking towers can buy permanent upgrades beyond Lv5',()=>{
   const data=field();
   data.CHAPTERS.push({...data.CHAPTERS[0],id:2,buildTime:25});
   data.WAVES.push(data.WAVES[0]);
   const sim=game(data,[['tree',5,'A'],['tree',5,'B'],['lantern',5,'A'],['lantern',5,'B']],[],2);
-  const s=sim.state;
-  for (const [i,t] of s.towers.entries()) {
-    const info=sim.towerInfo(t.id), attacks=t.branchId==='owl';
-    assert.equal(info.boostable,attacks,t.branchId);
-    if (attacks) assert.ok(info.boostCostPerSecond>0);
-    else assert.equal(info.boostCostPerSecond,null);
-    const cash=s.money;
-    visit(sim,i);
-    ticks(sim,ticksFor(PAD.arm)+1);
-    const boosted=sim.drainEvents().some(e=>e.type==='boost' && e.towerId===t.id);
-    assert.equal(boosted,attacks,t.branchId);
-    if (attacks) {
-      assert.ok(s.money<cash && t.overdrive>0);
-    } else {
-      assert.equal(s.money,cash,t.branchId);
-      assert.equal(t.overdrive,0,t.branchId);
-    }
+  for (const [i,t] of sim.state.towers.entries()) {
+    const plotId=visit(sim,i), cash=sim.state.money, cost=levelCost(t.type,6);
+    assert.equal(sim.towerInfo(t.id).nextCost,cost);
+    cmd(sim,'upgrade',{plotId});
+    assert.equal(t.level,6); assert.equal(sim.state.money,cash-cost);
+    assert.deepEqual(sim.drainEvents().filter(e=>e.type==='upgradeRoll').map(e=>[e.towerId,e.level]),[[t.id,6]]);
   }
 });
 
@@ -318,22 +288,21 @@ test('depth 8 - endless funds 25 seconds of preparation and replays wave one at 
   assert.equal(resumed.state.money,4000+bonus);
 });
 
-test('endless Ready preserves 14.16 seconds of boost at wave 51',()=>{
-  const sim=createSim({seed:7,mode:'endless'});
+test('endless Ready preserves a Lv6 tower and replays the wave 51 timers',()=>{
+  const sim=createSim({seed:7,mode:'endless',manualUpgrade:true});
   cmd(sim,'skipIntro');
-  // The timeline below was measured from the v1.1 start point beside N5.
-  Object.assign(sim.state.hero,{x:0,z:-7.25});
-  sim.setMove(-1,0); ticks(sim,29); sim.setMove(0,0); ticks(sim,10);
-  cmd(sim,'build',{plotId:'N5',family:'sling'});
-  const [tower]=sim.state.towers;
-  for (let i=0;i<600;i++) {
-    if (tower.level===3 && !tower.branch) cmd(sim,'branch',{plotId:'N5',branch:'A'});
-    ticks(sim,1);
+  const s=sim.state, pad=s.plots.find(p=>p.id==='N5'), plotId=pad.id;
+  Object.assign(s.hero,{x:pad.padX,z:pad.padZ});
+  ticks(sim,ticksFor(PAD.dwell));
+  cmd(sim,'build',{plotId,family:'sling'});
+  const [tower]=s.towers;
+  while (tower.level<6) {
+    if (tower.traitOffer) cmd(sim,'pickTrait',{offerId:tower.traitOffer.offerId,traitId:tower.traitOffer.options[0]});
+    if (tower.level===3) cmd(sim,'branch',{plotId,branch:'A'});
+    else cmd(sim,'upgrade',{plotId});
   }
-  sim.setMove(1,0); ticks(sim,9); sim.setMove(0,0);
-  assert.equal(tower.level,5);
-  assert.equal(tower.overdrive.toFixed(2),'14.16');
-  near(sim.state.phaseT,14.2);
+  ticks(sim,ticksFor(ENDLESS.buildTime-14.2)-ticksFor(PAD.dwell));
+  near(s.phaseT,14.2);
   cmd(sim,'ready');
   const save=JSON.parse(JSON.stringify(sim.save())), wave=save.checkpoints.wave;
   assert.equal(save.checkpoints.chapter.waveStart,null);
@@ -348,18 +317,18 @@ test('endless Ready preserves 14.16 seconds of boost at wave 51',()=>{
   assert.equal(replay.state.phase,'countdown');
   ticks(replay,ticksFor(WAVE.retry)-1);
   assert.deepEqual(replay.state.fever,wave.fever);
-  assert.equal(replay.state.towers[0].overdrive,tower.overdrive);
+  assert.equal(replay.state.towers[0].level,6);
   assert.ok(!replay.drainEvents().some(e=>e.type==='coinSpawn'));
   ticks(replay,1);
   assert.equal(replay.state.wave.latest,51);
   assert.equal(replay.state.money,sim.state.money);
-  assert.equal(replay.state.towers[0].overdrive,tower.overdrive);
+  assert.deepEqual(replay.state.towers[0].traits,tower.traits);
   assert.deepEqual(replay.checkpoints.wave.fever,wave.fever);
   assert.equal(replay.checkpoints.wave.feverGrace,wave.feverGrace);
   assert.deepEqual(replay.checkpoints.wave.rain,wave.rain);
   assert.equal(replay.checkpoints.wave.rng,wave.rng);
   assert.deepEqual(replay.drainEvents().filter(e=>e.type==='coinSpawn').map(e=>e.value),[2]);
-  ticks(replay,1); near(replay.state.towers[0].overdrive,tower.overdrive-DT);
+  ticks(replay,1); assert.deepEqual(replay.state.towers[0].traitOffer,tower.traitOffer);
 
   // A save still in build has a live clock and earns the bonus for the time actually left.
   const preparing=structuredClone(save);
@@ -367,7 +336,7 @@ test('endless Ready preserves 14.16 seconds of boost at wave 51',()=>{
   const build=createSim({save:preparing});
   assert.equal(build.state.phase,'build'); near(build.state.phaseT,14.2);
   ticks(build,60); near(build.state.phaseT,13.2);
-  near(build.state.towers[0].overdrive,tower.overdrive-1);
+  assert.equal(build.state.towers[0].rollPity,tower.rollPity);
   const bonus=build.state.wave.callBonus;
   cmd(build,'ready');
   assert.deepEqual(build.checkpoints.wave.waveStart,{called:true,bonus});
@@ -440,6 +409,7 @@ test('depth 9 - widened boss abilities reach the lane and hero damage stays in l
 
 test('depth 10 - ult snapshots wave HP scaling and keeps the boss multiplier on impact',()=>{
   const data=field([group('boar'),group('beetle')]);
+  data.CHAPTERS[0].skills=['honey','rally','ult'];
   data.TUNING.chapterHpMul=[3];
   const sim=game(data); ticks(sim,1);
   const s=sim.state, [boss,escort]=s.enemies;

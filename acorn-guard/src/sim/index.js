@@ -1,6 +1,6 @@
 import { MAP } from '../data/map.js';
 import { WAVES } from '../data/waves.js';
-import { CHAPTERS } from '../data/chapters.js';
+import { CHAPTERS, HERO_SKILLS, chapterSkills } from '../data/chapters.js';
 import { PERKS } from '../data/perks.js';
 import { TUNING } from '../data/tuning.js';
 import { DT, HERO, HONEY, DIFFICULTY, ENDLESS, WAVE, PERK_RULE, RALLY, LOGROLL } from '../data/constants.js';
@@ -20,7 +20,7 @@ export { ROLE_TAGS, threatsOf, matchup } from './roles.js';
 
 const padPhases=['build','countdown','wave','chapterClear'];
 const phases={
-  build:padPhases,branch:padPhases,sell:padPhases,holdSell:padPhases,targetMode:padPhases,upgrade:padPhases,
+  build:padPhases,branch:padPhases,sell:padPhases,holdSell:padPhases,targetMode:padPhases,upgrade:padPhases,pickTrait:padPhases,
   callWave:['build','countdown','wave'],ready:['build'],ult:['countdown','wave'],honey:['countdown','wave'],rally:['countdown','wave'],logRoll:['countdown','wave'],pickPerk:['perk'],reroll:['perk'],
   skipIntro:['chapterIntro'],nextChapter:['chapterClear'],retry:['lost'],difficulty:['chapterIntro','build','countdown','wave','chapterClear'],
 };
@@ -42,12 +42,13 @@ function changeDifficulty(c,value) {
   if (s.wave.latestIndex>=0) s.wave.hpMul*=ratio;
 }
 function command(c,cmd) {
-  c.commands++;
   if (!cmd || typeof cmd!=='object' || typeof cmd.type!=='string' || !Object.hasOwn(phases,cmd.type)) return 'badArg';
+  if (Object.hasOwn(HERO_SKILLS,cmd.type) && !c.s.skills.includes(cmd.type)) return 'locked';
+  c.commands++;
   if (cmd.type==='holdSell' && cmd.on===false) { c.sellHold=null; return; }
   if (!phases[cmd.type].includes(c.s.phase)) return 'phase';
   switch (cmd.type) {
-    case 'build': case 'branch': case 'targetMode': case 'sell': case 'holdSell': case 'upgrade': return padCommand(c,cmd);
+    case 'build': case 'branch': case 'targetMode': case 'sell': case 'holdSell': case 'upgrade': case 'pickTrait': return padCommand(c,cmd);
     case 'skipIntro': finishIntro(c); break;
     case 'nextChapter': nextChapter(c); break;
     case 'callWave': case 'ready':
@@ -140,6 +141,7 @@ export function createSim({seed=1,runId,mode='story',practice=false,save=null,da
   const endless=mode==='endless', hp=endless?ENDLESS.barn:DIFFICULTY[difficulty].barn;
   const map=c.data.MAP,[x,z]=map.heroStart;
   const s=c.s={
+    get skills() { return chapterSkills(this,c.data.CHAPTERS); },
     gen:0,t:0,run:{...(runId !== undefined && {id:runId}),seed:c.rng,startDifficulty:difficulty,difficulty,assisted:false,practice:!!practice,retries:0,seenElite:false},
     mode:endless?'endless':'story',difficulty,chapter:endless?c.data.CHAPTERS.length:1,phase:'chapterIntro',phaseT:WAVE.intro,suspended:null,wave:null,
     money:endless?ENDLESS.money:(c.data.CHAPTERS[0].startMoney??WAVE.openingMoney),barn:{x:map.barn.x,z:map.barn.z,hp,maxHp:hp,hitT:null},

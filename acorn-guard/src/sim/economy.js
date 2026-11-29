@@ -1,4 +1,5 @@
 import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK } from '../data/constants.js';
+import { chapterSkills } from '../data/chapters.js';
 import { ENEMIES, TIERS } from '../data/enemies.js';
 import { newId, addMoney, random, dist2, walkable, dec } from './world.js';
 import { removeEnemy, spawn, waveHp } from './enemies.js';
@@ -87,18 +88,18 @@ export function deaths(c) {
     count++; x+=e.x; z+=e.z;
     if (e.type==='caterpillar') {
       const ids=[];
-      const route=c.paths.get(e.pathId), spacing=Math.min(0.6,route.length);
-      const back=Math.max(0,e.d-spacing);
+      const route=c.paths.get(e.pathId), spacing=Math.min(0.6,route.length-route.spawnD);
+      const back=Math.max(route.spawnD,e.d-spacing);
       for (let j=0;j<a.ability.children;j++) {
         ids.push(spawn(c,'butterfly',e.pathId,e.wave,false,back+j*spacing,j===0?-0.5:0.5,false,'transform').id);
       }
       c.emit('transform',{fromId:e.id,toIds:ids,enemy:'butterfly'});
     }
     if (e.boss && s.mode==='endless' && s.barn.hp>0) s.barn.hp=Math.min(s.barn.maxHp,s.barn.hp+ENDLESS.heal);
-    if (c.special.plague && e.poison) {
-      const pool=m.pool;
+    const pool=m.pool, plague=(c.special.plague??0)+Number(!!pool.localPlague);
+    if (plague && e.poison) {
       for (const other of c.grid.near(e.x,e.z,R.plagueR,c.effects)) if (other.hp>0) {
-        poison(c,other,R.plagueStacks*c.special.plague,pool.dps,pool.max,pool.shred,pool.owner,pool.melt);
+        poison(c,other,R.plagueStacks*plague,pool.dps,pool.max,pool.shred,pool.owner,pool.melt,pool.localPlague);
       }
     }
     if (c.special.chainPop && random(c)<Math.min(1,R.popChance*c.special.chainPop)) {
@@ -258,7 +259,7 @@ function tickRain(c) {
   if (--rain.ticks===0) c.rain=null;
 }
 function openCrate(c,q) {
-  const s=c.s, reel=CRATE.reel;
+  const s=c.s, reel=chapterSkills(s,c.data.CHAPTERS).includes('ult') ? CRATE.reel : CRATE.reel.filter(kind=>kind!=='ult');
   let nearest=null, nearestDistance=Infinity;
   for (const t of s.towers) {
     if (!canStar(c,t,towerMemory(c,t).base)) continue;

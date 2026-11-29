@@ -42,6 +42,7 @@ function boot() {
   const ui = createUI(document.getElementById('ui'), {
     onCommand(command) { if (sim && !paused && !onTitle) return sim.cmd(command); },
     onMenu: menu,
+    rouletteSfx: audio.roulette,
     onCrateResult: result => { if (!paused && !onTitle) audio.ui('reward-' + result); },
     onOverview(on) { view?.setOverview(on); },
     onBuildPreview(plotId,range) { view?.setBuildPreview(plotId,range); },

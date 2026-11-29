@@ -1,4 +1,6 @@
-// All levels are independent. rate is attacks/s; pulse and beam.rampTime are seconds.
+import { MAX_MONEY } from '../sim/world.js';
+
+// Lv1–5 are independent. rate is attacks/s; pulse and beam.rampTime are seconds.
 // sling: dmg, rate, range, shots, crit
 // cannon: dmg, rate, range, minRange, splash, knock, burst:{count,dmg,splash}
 // fountain: pulse, dmg, range, slow, wet, freezeEvery, freezeDur, knock, pierce
@@ -154,10 +156,12 @@ for (const f of Object.values(TOWERS)) {
     if (b.burst) b.burst.dmg *= k;
   });
 }
-export function levelCost(family, level) {
-  return Math.round(TOWERS[family].baseCost * COST_MULT[level - 1]);
+export function levelCost(family, level, discount = 1) {
+  const base = TOWERS[family].baseCost, k = Math.max(0, level - 5);
+  const cost = k ? Math.round(base * COST_MULT[4]) * 1.28 ** k : base * COST_MULT[level - 1];
+  return Math.min(MAX_MONEY, Math.round(Math.round(cost) * discount));
 }
-// Role tags of a family at a level (Lv4–5 use the branch's override when it has one).
+// Role tags of a family at a level (branched towers use the branch's override when it has one).
 export function towerRoles(family, level = 1, key = null) {
   const f = TOWERS[family], b = level >= 4 && key ? f.branches[key] : null;
   return { kind: f.kind, support: f.support, strong: [...(b?.strong ?? f.strong)], weak: [...(b?.weak ?? f.weak)] };

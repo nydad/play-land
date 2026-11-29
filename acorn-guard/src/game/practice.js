@@ -32,7 +32,7 @@ export function practiceSim(chapter, options) {
   cp.seen = chapters.slice(0, -1).flatMap(c => [...c.newEnemies, c.boss]);
   cp.money += CHAPTERS[chapter - 1].gift + 300 * (chapter - 1);
   cp.hero.level = 1 + (chapter - 1) * 5;
-  cp.hero.ult = 0.6;
+  cp.hero.ult = chapters.at(-1).skills.includes('ult') ? 0.6 : 0;
   const placed = new Map();
   for (let i = 0; i < chapter - 1; i++) {
     const level = i === chapter - 2 ? 4 : 5;

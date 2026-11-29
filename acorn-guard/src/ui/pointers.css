@@ -26,6 +26,7 @@
   font-size: 13px; color: #fff; text-shadow: 0 1px 0 #2b3a17; background: #5f9b3c; box-shadow: 0 2px 0 #63462c;
 }
 .ag-field-tag.hill > b { background: #a27c45; text-shadow: 0 1px 0 #4a3214; }
+.ag-field-tag.below > b { translate: -50% 0; }
 .ag-field-tag .ag-icon { width: 20px; height: 20px; }
 @media (max-width: 600px) {
   .ag-field-tag > b { font-size: 12px; }

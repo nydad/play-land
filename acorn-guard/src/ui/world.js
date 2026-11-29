@@ -143,6 +143,11 @@ export function makeWorld(layer, tray, safe, project) {
     if(node._agY!==y) {node._agY=y;node.style.setProperty('--y',pixels[y] ?? y+'px');}
   }
   const pointers=makePointers(layer,project,place);
+  // Whether a field tag whose bottom centre is at (x, y) would lie under a HUD control (about 76 × 26 px).
+  function underHud(x,y) {
+    for(const b of keepOut) if(x+38>b.left && x-38<b.right && y>b.top && y-26<b.bottom) return true;
+    return false;
+  }
   function reset() {
     for(const n of tags) visible(n,false);
     for(const n of pins) visible(n,false);
@@ -247,9 +252,14 @@ export function makeWorld(layer, tray, safe, project) {
       if(pos.onScreen) place(n,pos.x,pos.y);
     }
     for(let i=0;i<fields.length;i++) {
-      const p=fields[i], n=fieldTags[i], pos=project(p.x,(p.high?HILL.top:0)+2.2,p.z);
+      const p=fields[i], n=fieldTags[i], base=p.high?HILL.top:0;
+      let pos=project(p.x,base+2.2,p.z), below=false;
+      // On a short landscape screen a plot north of the hero puts its tag under the forecast row or a notice:
+      // then it hangs below the plot instead (v2.1 review).
+      if(pos.onScreen && underHud(pos.x,pos.y)) { pos=project(p.x,base,p.z); below=true; }
       visible(n,pos.onScreen);
-      if(pos.onScreen) place(n,pos.x,pos.y);
+      if(n._agBelow!==below) { n._agBelow=below; flag(n,'below',below); }
+      if(pos.onScreen) place(n,pos.x,below?pos.y+14:pos.y);
     }
     let count=0,warnings=0;
     const cx=width/2,cy=height/2;

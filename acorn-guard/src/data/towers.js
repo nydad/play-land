@@ -87,11 +87,10 @@ export const TOWERS = {
     [hive(2, 4.25, 3.2), hive(3, 7.45, 5.3), hive(4, 11.7, 9.55)],
     // Fourth round: the tags follow tools/tower-duel.mjs. The queen leads on air, armour and runners
     // (and even crowned columns); the hornet only on a lone boss, plus its melt for every tower.
-    // Fifth round: stings and poison 10 % lighter at Lv5, 7 % at Lv4 (the D9 floor; most of its damage
-    // is the poison it spreads). The
-    // queen led per acorn on armour, runners and air at Lv4 and Lv5 alike; now it ties the storm on
-    // runners and keeps the lead on the sky and armour.
-    branch('queen', '여왕벌', '하늘·갑옷·빠른 무리에 좋아요 · 벌이 흩어져요', [hive(7, 14.85, 11.85), hive(10, 18.2, 14.35, 8)],
+    // Fifth round: the duels put the queen first per acorn on armour, runners and air, but on the real
+    // map the hives already trail: the chapter 5 west road held better with Lv5 slings in their place
+    // (the sniper's reach covers two roads and a sky lane; strategy-probe no-hive, ten seeds). Kept.
+    branch('queen', '여왕벌', '하늘·갑옷·빠른 무리에 좋아요 · 벌이 흩어져요', [hive(7, 15.95, 12.75), hive(10, 20.2, 15.95, 8)],
       { strong: ['flying', 'armored', 'fast'], weak: ['swarm'] }),
     // Third round: the hornet's poison melts its target, which takes +20 % / +30 % from every tower.
     branch('hornet', '말벌', '보스 한 마리에 좋아요 · 독 맞은 적이 모든 피해를 더 받아요', [hive(4, 32.95, 9.55, 5, 2, 0.2), hive(6, 49.95, 10.65, 5, 2, 0.3)],

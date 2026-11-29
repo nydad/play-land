@@ -102,7 +102,6 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     if (s.chapter===5 && t.type==='mirror') return ['N6','X1','E6','W2'].includes(t.plotId)?'B':'A';
     if (['W3','E6'].includes(t.plotId) && t.type==='lantern') return 'B';
     if (['W4','E3'].includes(t.plotId) && t.type==='sling') return 'A';
-    if (t.plotId==='W6' && t.type==='hive') return 'B';
     if (partner) return 'A';
     // Third round: like a player, take the branch card the game marks 추천 when it marks one.
     const advised=sim.towerInfo?.(t.id)?.branchChoice?.find(b=>b.recommended)?.key ?? smart;

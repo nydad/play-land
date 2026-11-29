@@ -770,6 +770,16 @@ html, body {
   .ag-levels {padding:2px 6px 3px;gap:1px 6px;}
   #ui .ag-level-row button {min-height:30px;padding-block:0;font-size:14px;}
   .ag-level-note {font-size:11px;line-height:1.1;}
+  /* v2.1: with the play speed row the settings take three toggles a row and put graphics beside speed, so
+     돌아가기 stays in view. */
+  .ag-settings-grid {grid-template-columns:repeat(6,1fr);gap:6px;}
+  .ag-settings-grid > .ag-toggle {grid-column:span 2;}
+  .ag-settings-grid > .ag-setting-row {grid-column:span 3;}
+  .ag-settings-grid > .ag-setting-row:last-child {grid-column:1/-1;}
+  /* The pause menu lays its buttons two by two (계속하기 keeps a row of its own), so all of them fit. */
+  .ag-panel.ag-pause {display:grid;grid-template-columns:1fr 1fr;align-content:start;width:min(100%,560px);}
+  .ag-panel.ag-pause > :not(button), .ag-panel.ag-pause > .ag-primary {grid-column:1/-1;}
+  .ag-panel.ag-pause > .ag-art {justify-self:center;}
   .ag-tray-body {max-height:36dvh;}
   /* v2.1: the skill pad keeps its corner, so the tower panel is narrower and its lines wrap: the sheet grows to
      fit it, and where it still has to scroll (568×320) the upgrade, aim and sell buttons stay pinned in view.

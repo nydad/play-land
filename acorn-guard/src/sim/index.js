@@ -118,7 +118,9 @@ function seedFor(seed) {
 }
 // manualUpgrade (v2, a play setting, not saved): standing on a pad no longer pours acorns into the
 // tower; the `upgrade` command pays the next level (or 10 s of Lv5 boost) in one go.
-export function createSim({seed=1,runId,mode='story',practice=false,save=null,data=null,manualUpgrade=false,holdIntro=false}={}) {
+// difficulty (v2.1, the start screen's choice): a DIFFICULTY key, anything else plays 'normal'. An easy run
+// counts as a helped one (assisted), as a run lowered to easy by the difficulty command does.
+export function createSim({seed=1,runId,mode='story',difficulty:level='normal',practice=false,save=null,data=null,manualUpgrade=false,holdIntro=false}={}) {
   if (runId!==undefined && !validRunId(runId)) throw Error('badSave');
   const c={
     data:{MAP,WAVES,CHAPTERS,PERKS,TUNING,...data},events:[],cp:{wave:null,chapter:null},acc:0,tick:0,chapterTick:0,
@@ -136,11 +138,12 @@ export function createSim({seed=1,runId,mode='story',practice=false,save=null,da
     checkpoint(next,chapterStart) { capture(this,next,chapterStart); },
   };
   initWorld(c); prepareCoverage(c); c.cards=perkCatalog(c.data.PERKS);
-  const difficulty='normal'; // New runs accept legacy options and always start on the story curve.
+  const difficulty=typeof level==='string' && Object.hasOwn(DIFFICULTY,level) ? level : 'normal';
   const endless=mode==='endless', hp=endless?ENDLESS.barn:DIFFICULTY[difficulty].barn;
   const map=c.data.MAP,[x,z]=map.heroStart;
   const s=c.s={
-    gen:0,t:0,run:{...(runId !== undefined && {id:runId}),seed:c.rng,startDifficulty:difficulty,difficulty,assisted:false,practice:!!practice,retries:0,seenElite:false},
+    gen:0,t:0,run:{...(runId !== undefined && {id:runId}),seed:c.rng,startDifficulty:difficulty,difficulty,
+      assisted:DIFFICULTY[difficulty].rank<DIFFICULTY.normal.rank,practice:!!practice,retries:0,seenElite:false},
     mode:endless?'endless':'story',difficulty,chapter:endless?c.data.CHAPTERS.length:1,phase:'chapterIntro',phaseT:WAVE.intro,suspended:null,wave:null,
     money:endless?ENDLESS.money:(c.data.CHAPTERS[0].startMoney??WAVE.openingMoney),barn:{x:map.barn.x,z:map.barn.z,hp,maxHp:hp,hitT:null},
     hero:{x,z,yaw:0,speed:0,moving:false,level:1,xp:0,xpNext:xpNext(c,1),ult:0,ultReady:false,casting:0,throwT:99,

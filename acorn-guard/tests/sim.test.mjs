@@ -1028,15 +1028,34 @@ test('story wave retry persists a half-full barn',()=>{
   assert.equal(sim.state.barn.hp,1); assert.equal(sim.checkpoints.wave.barn.hp,1);
 });
 
-test('new runs force normal and the internal difficulty command still works',()=>{
-  for (const mode of ['story','endless']) for (const difficulty of [undefined,'easy','hard']) {
+// v2.1: the start screen picks the difficulty of a new run (보통 by default); unknown values play normal.
+test('new runs start on the chosen difficulty and the internal difficulty command still works',()=>{
+  for (const mode of ['story','endless']) for (const difficulty of [undefined,'normal','bogus',7]) {
     const sim=createSim({mode,difficulty}), s=sim.state;
     assert.deepEqual([s.difficulty,s.run.startDifficulty,s.run.difficulty],['normal','normal','normal']);
     assert.equal(s.barn.maxHp,mode==='story'?DIFFICULTY.normal.barn:ENDLESS.barn); assert.equal(sim.checkpoints.wave.difficulty,'normal');
+    assert.equal(s.run.assisted,false);
     sample(sim,{type:'difficulty',value:'easy'});
     assert.equal(s.run.startDifficulty,'normal'); assert.equal(s.difficulty,'easy'); assert.equal(s.run.assisted,true);
     assert.equal(createSim({save:sim.save()}).state.difficulty,'easy');
   }
+  for (const mode of ['story','endless']) for (const difficulty of ['easy','hard']) {
+    const sim=createSim({mode,difficulty}), s=sim.state;
+    assert.deepEqual([s.difficulty,s.run.startDifficulty,s.run.difficulty],[difficulty,difficulty,difficulty]);
+    assert.equal(s.barn.maxHp,mode==='story'?DIFFICULTY[difficulty].barn:ENDLESS.barn);
+    assert.equal(s.barn.hp,s.barn.maxHp); assert.equal(sim.checkpoints.wave.difficulty,difficulty);
+    // An easy run is a helped one in the records; a hard one is not.
+    assert.equal(s.run.assisted,difficulty==='easy');
+    const loaded=createSim({save:sim.save()}).state;
+    assert.deepEqual([loaded.difficulty,loaded.run.startDifficulty,loaded.barn.maxHp],[difficulty,difficulty,s.barn.maxHp]);
+  }
+  // The command only lowers: a hard run can step down, an easy one cannot step up.
+  const hard=createSim({difficulty:'hard'});
+  sample(hard,{type:'difficulty',value:'normal'});
+  assert.equal(hard.state.difficulty,'normal'); assert.equal(hard.state.run.startDifficulty,'hard'); assert.equal(hard.state.run.assisted,true);
+  assert.equal(createSim({save:hard.save()}).state.difficulty,'normal');
+  const easy=createSim({difficulty:'easy'});
+  assert.deepEqual(easy.cmd({type:'difficulty',value:'normal'}),{ok:false,reason:'notLower'});
 });
 
 test('density rules reject version 4 saves',()=>{

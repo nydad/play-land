@@ -236,7 +236,8 @@ export function startWave(c,called,intro=false) {
   }
   if (start.called || start.bonus) { addMoney(s,start.bonus); c.emit('callEarly',{globalIndex:index,bonus:start.bonus}); }
   treeIncome(c); if (!intro) c.phase('wave');
-  c.emit('waveStart',{globalIndex:index,index:local,chapter:s.chapter,boss,called:start.called});
+  // paths (v2.1): the roads this wave comes down, for the HUD's "북쪽·동쪽 길에서 와요".
+  c.emit('waveStart',{globalIndex:index,index:local,chapter:s.chapter,boss,called:start.called,paths:[...new Set(groups.map(g=>g.path))]});
   if (mod) c.emit('waveMod',{kind:mod,wave:index,...(lane && {lane})});
   preview(c); callState(c);
 }

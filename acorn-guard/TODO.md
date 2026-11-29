@@ -23,6 +23,7 @@
 | 다시 하기 보급: 웨이브 다시 하기마다 도토리 40/70/110/170/240(장별) | `WAVE.retryGift`, `src/sim/checkpoint.js` `restore()`, 이벤트 `retryGift` | 알림 없음 |
 | **장 브리핑**: 장 시작마다 길별 동물·잘 듣는 초소·보스를 보여 주고 '확인' 버튼으로 시작(`holdIntro`) | `src/ui/briefing.js`, `src/ui/screens.js` `intro()`, `src/main.js` | 됨. 폰 화면 검토는 안 함 |
 | 봇·도구: 새 터 사용(여분 터는 평균 Lv3, 잘함 봇은 Lv4부터), 잘함 봇은 길목 지키기, 찬 갈래는 다른 갈래로. `tools/chapter-check.mjs`(연습 판 한 장 빠른 점검) | `src/sim/bot.js`, `src/game/practice.js` | — |
+| **낙엽 덫**(반딧불 등 대신, 2장): 길목에 덫을 깔고 밟으면 퐁. 초소가 기절·덮여도 깔린 덫은 터짐. 뒤집기 덫(갑옷 0)·줄줄이 덫(여럿을 튕김). 두더지는 다 함께 2.4초 숨고 1.2초 고개를 내밈. 여덟 초소의 카드 한 줄 설명 | `src/data/towers.js`, `constants.js` `TRAP`, `src/sim/combat.js` `lay`·`traps`·`refillTraps`, `src/sim/enemies.js` 두더지 박자, 모델 `src/art/towers.js` `snare`·`src/art/items.js`, `src/view/items.js`·`enemies.js`, `tools/pair.mjs` | 됨(카드·판·덫 더미·퐁·뒤집힘·소리). 아이콘 `trap`·`flip`·`carpet`·`mound` |
 
 ## 마지막 측정 (단계 성질·통나무를 넣기 **전** 값)
 
@@ -75,6 +76,7 @@ node tools/chapter-check.mjs --chapter=3 --seeds=4                 # 연습 판�
 
 ### 6. 다시 재고 맞추기
 - [ ] 위 '마지막 측정'의 목표로 `chapterHpMul` 재조정(단계 성질·통나무 반영).
+- [ ] 낙엽 덫 뒤: 2장 연습 판 보통 봇 패배가 씨앗 8개에 12→16번(두더지 왕은 이제 땅속에 있을 때 대장 곁이나 덫이 터질 때만 드러난다). 설계안은 5장 `chapterHpMul` 2.3→2.4를 권했다(5장 연습 판 곳간이 지금 HEAD 26→19라 그대로 뒀다). 힌트만 따르는 초보는 2장 동쪽 덫 갈래가 동점일 때 왼쪽(뒤집기 덫)을 골라 흔들린다(씨앗 10개: 줄줄이 덫이면 패배 6번, 뒤집기 덫이면 28번). 동점 기준(전체 위협의 10%)이나 갈래 순서를 볼 것.
 - [ ] 거울 빼기 대조군: 5장에서 거울이 없어도 손해가 아니다. 5장 체력을 올리거나 거울 몫(정예·보스)을 키운다.
 - [ ] 검은 단계(첫 한 방 무효)는 5장에 84마리뿐이라 존재감이 약하다. 5장에 1장 동물(들쥐·족제비·개미)을 더 넣을지.
 - [ ] 장 중간 고비(왕관 무리·양쪽 협공 웨이브)는 손대지 않았다. `src/data/waves.js`에서 1~3장 4~5번째 웨이브에 넣는다.

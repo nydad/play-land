@@ -29,9 +29,9 @@
 | `index.js` | `createSim`(새 판·끝없는 숲·저장본에서), `step`, `cmd`, `drainEvents`, `save`, `towerInfo`, `buildOptions`, `recommendPlotId`, `todo`. 틱 차례(CONTRACT §13.1)를 돈다 |
 | `world.js` | 상태 만들기, 씨앗 난수, 지도 런타임(열린 땅·길·터), 걷기 판정 |
 | `waves.js` | 수풀 출현(`startD`), 다음 웨이브 변형 예고, 겹쳐 부르기·자동 출발과 보너스, 장 흐름·끝없는 숲 무리 만들기 |
-| `enemies.js` | 길 따라 걷기, 느림·젖음·껍질·굴리기·회복 등 적 상태, 보스 기술과 체력 문턱 |
-| `towers.js` | 초소 능력치·등불·응원·깨우기, 패드 납부와 갈래 한도, Lv5 가속, 짓기·갈래 카드와 추천 터에 쓸 값 |
-| `combat.js` | 겨냥과 공격, 탄 이동·폭발·연쇄·독, 치명타와 숨은 적의 범위 피해, 솔방울 폭격 |
+| `enemies.js` | 길 따라 걷기, 느림·젖음·껍질·굴리기·회복·두더지 박자·뒤집힘 등 적 상태, 보스 기술과 체력 문턱 |
+| `towers.js` | 초소 능력치·응원·깨우기, 패드 납부와 갈래 한도, Lv5 가속, 짓기·갈래 카드와 추천 터에 쓸 값 |
+| `combat.js` | 겨냥과 공격, 탄 이동·폭발·연쇄·독, 낙엽 덫 깔기·터지기(`s.traps`), 치명타와 숨은 적의 범위 피해, 솔방울 폭격 |
 | `economy.js` | 처치와 곳간 피해 판정, 도토리의 생성·자석·도둑·만료, 나무 수확, 대박과 보급 룰렛 보상 |
 | `luck.js` | 처치로 피버 게이지 채우기, 피버 시작·종료와 남은 시간, 초소에 행운 별 붙이기. `fever`·`luckyUpgrade` 사건을 보낸다 |
 | `perks.js` | 카드 효과 해석(CONTRACT §3.6), 레벨업 줄, 카드 뽑기·다시 뽑기 |
@@ -65,7 +65,7 @@
 
 ### 모델 `src/art`
 
-모든 모델을 코드로 깎는다. `palette.js`(색 한곳), `geo.js`·`rig.js`(정점 색·합치기·리그 캐시, 같은 모델은 지오메트리·재질 공유), `hero.js`, `enemies.js`, `bosses.js`, `towers.js`·`tower-details.js`, `village.js`(곳간·패드·터), `props.js`(나무·버섯·오두막·다리…), `items.js`(탄·도토리·보급 바구니), `details.js`. `art.html` + `src/artgallery.js`는 개발용 모델 갤러리다.
+모든 모델을 코드로 깎는다. `palette.js`(색 한곳), `geo.js`·`rig.js`(정점 색·합치기·리그 캐시, 같은 모델은 지오메트리·재질 공유), `hero.js`, `enemies.js`, `bosses.js`, `towers.js`·`tower-details.js`, `village.js`(곳간·패드·터), `props.js`(나무·버섯·오두막·다리…), `items.js`(탄·낙엽 덫 더미·도토리·보급 바구니), `details.js`. `art.html` + `src/artgallery.js`는 개발용 모델 갤러리다.
 
 ### 소리 `src/audio`
 

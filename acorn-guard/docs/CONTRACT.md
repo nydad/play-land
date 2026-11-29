@@ -35,7 +35,7 @@ Never edit files you do not own. Never edit `package.json`, `vite.config.js`, `p
 
 ### 3.1 `towers.js` (SIM)
 ```js
-export const TOWER_ORDER = ['sling','cannon','tree','lantern','fountain','hive','shroom','mirror']; // tray order
+export const TOWER_ORDER = ['sling','cannon','tree','trap','fountain','hive','shroom','mirror']; // tray order
 export const TOWERS = {
   sling: {
     family: 'sling', name: '솔방울 새총', role: '한 마리씩 빠르게 쏴요', unlockChapter: 1,
@@ -53,7 +53,7 @@ export function levelCost(family, level) {}   // integer: Math.round(baseCost * 
 ```
 - A tower's identity is ALWAYS its family (`sling`, `cannon`, …). Branch ids (`sniper`, `rapid`, …) are labels for Lv4–5 only. Limits, perk targeting and art (`makeTower(family, level, branch)`) all use the family.
 - Every level object is complete (no inheritance between levels). A branch may override `air`, `dtype`, `ground` for its levels; otherwise family defaults apply.
-- Stat keys (document per tower at the top of the file): `dmg, rate, range, minRange, splash, knock, shots, burst:{count,dmg,splash}, pulse, slow, freezeEvery, freezeDur, wet, pierce, bees, sting, poison, poisonMax, shred, chains, jump, stun, beam:{base,mult,rampTime,beams}, detect, fear, rangeBuff, dmgBuff, owls:{count,dmg,rate,armorPierce}, yield, direct, waveBonus, crit, armorPierce, goldShare`.
+- Stat keys (document per tower at the top of the file): `dmg, rate, range, minRange, splash, knock, shots, burst:{count,dmg,splash}, pulse, slow, freezeEvery, freezeDur, wet, pierce, bees, sting, poison, poisonMax, shred, chains, jump, stun, beam:{base,mult,rampTime,beams}, traps, pop, surface, bare, hunt:{mul,tags}, yield, direct, waveBonus, crit, armorPierce, goldShare`.
 
 ### 3.2 `enemies.js` (SIM)
 ```js
@@ -99,7 +99,7 @@ export const CHAPTERS = [ { id, name, intro, clear, unlock: [...families], newPa
 export const PERKS = [ { id, name, desc, rarity: 'common'|'rare'|'epic', max, tags: [...], effect }, … ];
 ```
 Effect shapes (nothing else):
-- `{ kind: 'towerStat', family: '<family>'|'all', stat, mul?|add? }` — stats: `rate` (mul), `dmg` (mul), `range` (mul), `splash` (mul), `slow` (add, fraction e.g. 0.08), `bees` (add), `chains` (add), `rampSpeed` (mul: heat ramps faster), `detect` (mul), `yield` (mul), `crit` (add, probability).
+- `{ kind: 'towerStat', family: '<family>'|'all', stat, mul?|add? }` — stats: `rate` (mul), `dmg` (mul), `range` (mul), `splash` (mul), `slow` (add, fraction e.g. 0.08), `bees` (add), `chains` (add), `rampSpeed` (mul: heat ramps faster), `traps` (add: whole leaf traps on the road, v2.1), `yield` (mul), `crit` (add, probability).
 - `{ kind: 'heroStat', stat: 'dmg'|'magnet'|'speed'|'auraR'|'cheer'|'ultCharge', mul?|add? }` (`cheer` add = extra attack-speed fraction).
 - `{ kind: 'eco', stat: 'waveBonus'|'upgradeCost'|'coinValue'|'goldChance', mul?|add? }`.
 - `{ kind: 'special', key: 'wetShock'|'shatter'|'plague'|'shrapnel'|'mark'|'chainPop'|'bossHunter'|'doubleShot' }`.
@@ -109,7 +109,7 @@ Stacking: for each (target, stat) the sim recomputes from immutable base stats: 
 
 ### 3.7 `text.js` (CONTENT) — exports exactly `STORY`, `ENEMY_INTRO`, `TIPS`, `HOWTO`.
 - `STORY = { tagline, chapters: [{ intro, clear }…5], finale: [lines…], lost, bossRule }`
-- `ENEMY_INTRO = { [enemyId]: '두더지 · 땅속으로 와요 · 반딧불 등이 찾아내요', … }` (bosses too)
+- `ENEMY_INTRO = { [enemyId]: '두더지 · 땅속으로 오다가 다 함께 고개를 내밀어요 · …', … }` (bosses too)
 - `TIPS = [string…]`, `HOWTO = [{ title, body, icon }…]`.
 
 ### 3.8 `tuning.js` (CONTENT creates, balance tool rewrites)
@@ -131,7 +131,7 @@ const sim = createSim({ seed, difficulty: 'normal', mode: 'story'|'endless', sav
 - `sim.checkpoints` → `{ wave: Checkpoint|null, chapter: Checkpoint|null }` — immutable JSON clones captured automatically (§13.3). A `checkpoint` event is emitted whenever one is captured.
 - `sim.save()` → persisted envelope `{ v: 1, rules: RULES_VERSION, run: state.run, checkpoints }` (integration stores it). `createSim({ save })` validates and restores from `save.checkpoints.wave` (or chapter), keeping `save.run` meta; on validation failure it throws `Error('badSave')`.
 - `sim.towerInfo(towerId)` → `{ family, name, level, branchId, branchName, dps, dpsNote ('' | '가열 최대' | '독 최대'), utility /* string for support/economy */, range, dmgDealt, kills, targetMode, nextCost, paid, armed, nextPreview: { dps, desc }|null, branchChoice: [{ key:'A', id, name, desc, cost }, { key:'B', … }]|null, sellValue }`.
-- `sim.buildOptions(plotId)` → `[{ family, name, role, cost, affordable, locked, limitReached, air, detect, armorGood }]` in `TOWER_ORDER`.
+- `sim.buildOptions(plotId)` → `[{ family, name, role, cost, affordable, locked, limitReached, air, traps, armorGood }]` in `TOWER_ORDER` (`traps`: the Lv1 leaf trap stock on this plot, 0 for other families).
 - `sim.recommendPlotId()` → plot id or null. `sim.todo()` → up to 2 Korean lines.
 - `RULES_VERSION` exported (integer, bump when rules/ids change).
 
@@ -164,12 +164,14 @@ const sim = createSim({ seed, difficulty: 'normal', mode: 'story'|'endless', sav
   bosses: [ { id, type, hp, maxHp, phase } ],
   enemies: [ { id, type, wave /*origin globalIndex, inherited by descendants*/, x, y, z, yaw, hp, maxHp, armor, size,
                elite, boss, flying, hidden, revealed, rolling, frozen, stunned, slow, wet, poison /*stacks*/,
-               hitT /*s since last hit, 99 if never*/, hitX, hitZ, pouch /*value*/, ability, abilityT, pathId, d, spawnT } ],
+               hitT /*s since last hit, 99 if never*/, hitX, hitZ, pouch /*value*/, ability, abilityT, pathId, d, spawnT,
+               bare /*v2.1: s its armour still counts 0 after a flip trap*/ } ],
   towers: [ { id, plotId, type /*family*/, level, branch, branchId, x, z, yaw, targetId, fireT,
-              beams: [{ targetId, heat }], stunned, disabled, wakeDwell, cheered, buffed, overdrive,
+              beams: [{ targetId, heat }], stunned, disabled, wakeDwell, cheered, overdrive,
               range, targetMode: 'first'|'strong'|'close'|'last', dmgDealt, kills, invested, buildT /*s since built/upgraded*/ } ],
   plots: [ { id, chapter, x, z, padX, padZ, towerId, paid, open } ],
   projectiles: [ { id, kind, x, y, z, vx, vy, vz, targetId, owner } ],
+  traps: [ { id, owner /*towerId*/, pathId, d /*route distance*/, x, z, armT /*s until it can pop*/ } ],   // v2.1 leaf traps, never saved
   coins: [ { id, x, y, z, value, golden, age, state: 'air'|'rest'|'magnet' } ],
   crates: [ { id, x, y, z, ttl, landed } ],
   perks: { owned: [{ id, stacks }], offer: null | { id /*offerId*/, cards: [{ id, name, desc, rarity }] }, pending, rerolls },
@@ -180,7 +182,7 @@ const sim = createSim({ seed, difficulty: 'normal', mode: 'story'|'endless', sav
 ```
 Arrays keep a stable order (order-preserving compaction, not swap-remove); match by `id` anyway. Ids are unique per run and continue from the checkpoint after a restore.
 
-Projectile `kind`: `'pinecone'` (hero & sling Lv1–3), `'rapid'`, `'sniper'`, `'chestnut'`, `'mortar'`, `'spike'`, `'jet'`, `'bee'`, `'hornet'`, `'owl'`, `'ultCone'`.
+Projectile `kind`: `'pinecone'` (hero & sling Lv1–3), `'rapid'`, `'sniper'`, `'chestnut'`, `'mortar'`, `'spike'`, `'jet'`, `'bee'`, `'hornet'`, `'ultCone'`. Leaf traps are not projectiles: they live in `state.traps` and announce themselves with `trapLay`/`trapPop`.
 
 ## 6. Events (`sim.drainEvents()`)
 
@@ -202,10 +204,12 @@ Every event has `type`. Positions are world meters. Order inside a batch = order
 | `hit` | `id, dmg, dtype, crit, blocked, x, y, z, big, by ('tower'|'hero'|'ult'|'pop'; hero throws and honey are 'hero')` |
 | `dot` | `id, dmg, dtype` (per enemy per 0.25 s) |
 | `heal` | `id, amount` |
-| `status` | `id, status ('frozen'|'stun'|'wet'|'revealed'|'rolling'|'shellBreak'|'enrage'|'burrow'|'surface'|'fly'), on` |
+| `status` | `id, status ('frozen'|'stun'|'wet'|'revealed'|'rolling'|'shellBreak'|'enrage'|'burrow'|'surface'|'fly'|'bare'), on` (v2.1: moles emit `burrow`/`surface` on the shared beat; `bare` on/off around a flip) |
 | `explode` | `x, z, r, kind ('chestnut'|'mortar'|'spike'|'ult'|'pop'|'shrapnel'|'bossSlam'), power (0..1)` |
 | `chain` | `points: [[x,y,z]…], kind ('shroom'|'storm'|'coil')` |
-| `pulse` | `towerId, x, z, r, kind ('fountain'|'freeze'|'lantern')` |
+| `pulse` | `towerId, x, z, r, kind ('fountain'|'freeze')` |
+| `trapLay` | `towerId, id, x, z, tx, tz` — a leaf trap tower flicked trap `id` from (x, z) onto the road at (tx, tz) (v2.1) |
+| `trapPop` | `id, towerId, x, z, ids, rearm` — trap `id` popped under the animals `ids`; `rearm` when the double-shot card springs it again (v2.1) |
 | `knock` | `id, dist` |
 | `kill` | `id, enemy, x, y, z, elite, boss, value, by ('hero'|'tower'|'ult'|'dot'|'pop'), towerId` |
 | `transform` | `fromId, toIds, enemy` |
@@ -336,7 +340,7 @@ Hidden tab → pause. Records and the "1 hour" budget are measured in sim second
 5. **Build** is atomic on acceptance: money deducted, tower created at Lv1 immediately (`buildT = 0` drives the pop animation). No pending build state.
 6. **Payment.** Money is an integer. `tower.invested` = acorns in completed levels; `plot.paid` = acorns toward the next level (+ fractional `payCarry`). Arming: after the hero stands still (speed < 0.3) on a built tower's pad for 0.8 s (`hero.armT`), payment flows at max(price × 1.2, 80)/s using a fractional carry; whole acorns move. Price = `round(levelCost × upgradeCost multiplier)` evaluated each tick; when `paid ≥ price` the level completes and any excess returns to the wallet. At Lv3 without a branch nothing flows until `branch`. Sell refund = `floor(0.7 × (invested + paid))`; paid and carry clear atomically.
 7. **Projectiles** carry their full payload at fire time (dmg after buffs/perks, dtype, crit already rolled, splash, knock, effects, family, owner). Selling/upgrading the owner never changes or cancels a projectile in flight (stats credit dropped if the owner is gone). Homing kinds retarget to the nearest valid enemy within 3 m when the target dies, else fly to the last point and resolve there. Max life 4 s.
-8. **Targeting.** `first` = smallest remaining route distance to the barn (label "곳간에 가까운"); ties → lower id. Primary targets must be targetable (flying only by air-capable attacks; hidden only when revealed). Secondary hits: ground splash (cannon family, fountain pulses, jet pierce) hits ground enemies in radius including hidden, never flying; chains may jump to flying and hidden; ult and plague hit everything in radius. A target that hides after launch is still hit.
+8. **Targeting.** `first` = smallest remaining route distance to the barn (label "곳간에 가까운"); ties → lower id. Primary targets must be targetable (flying only by air-capable attacks; hidden only when revealed). Secondary hits: ground splash (cannon family, fountain pulses, jet pierce) hits ground enemies in radius including hidden, never flying; chains may jump to flying and hidden; ult and plague hit everything in radius. A target that hides after launch is still hit. v2.1: a leaf trap pop is not area damage — it hits a hidden animal in full and throws a mole above ground (a burrowed boss is only revealed, §22).
 9. **Damage pipeline.** base (buffs & perks) → crit (×2) → vulnerability sum (mark, shatter, wet+elec, bossHunter) → rolling multiplier → armor: `armorEff = max(0, armor − shred) × (1 − armorPierce)`; phys/frost `max(0.2×d, d − armorEff)`, blast `max(0.4×d, d − 0.5×armorEff)`, pierce/elec/poison/beam ignore armor → round to 0.1. Bee/hornet stings are `poison` dtype. Ult, chainPop, shrapnel are `blast`. Damage that counts for stats and ult charge is effective damage capped at the enemy's remaining hp.
 10. **Status composition.** Slow: strongest only, cap 0.7. Freeze/stun: refresh to max(remaining, new). Bosses: freeze → 60% slow for that duration; stun × 0.2; knock × 0.2. After a knock, the enemy is knock-immune for 0.5 s; `d` never < 0. Poison: one pool per enemy `{ stacks, dps (max of sources), shred (max of sources), t (refresh 4 s) }`, kill credit to the last applier. Healing: an enemy is healed only by the strongest ladybug in range, never by itself; clamp at max hp.
 11. **Wake.** `stunned` and `disabled` are independent timers. Hero within 2.2 m of a tower clears `stunned` instantly; `disabled` clears after 0.3 s accumulated in `tower.wakeDwell` (resets when the hero leaves). Stunned/disabled towers do not attack or buff; trees still pay.
@@ -356,7 +360,7 @@ Hidden tab → pause. Records and the "1 hour" budget are measured in sim second
 
 These rules fix confirmed audit findings. They win over anything above that disagrees.
 
-1. **Range semantics.** Every range/radius check against an enemy — tower targeting, hero throw, reveal/detection, lantern fear, fountain pulses, splash and pierce areas, chain jumps, healer radius, crate/ult areas — passes when `distance(center, enemy) ≤ r + enemy.size`. Tower-to-tower buffs (lantern range/damage buff) pass when `distance(plot centers) ≤ r + 1.0`. New ranges: lantern detect 5.4/5.8/6.2 (bell 6.2/7.0, owl 6.2/6.6), fountain pulse 5.0/5.3/5.6 (freeze 5.6/6.0; jet range unchanged), shroom 5.5/5.5/6.0 (storm 6.0/6.5, coil 6.0/6.5). Plot S6 sits at about (4, 8). Validator: every plot is within 5.2 m of a ground lane centerline unless it is an anti-air plot within 4 m of an air lane, and for each family's Lv1 reach (range + 0.5) the majority of the plots open in its unlock chapter cover ≥ 2 m of some lane.
+1. **Range semantics.** Every range/radius check against an enemy — tower targeting, hero throw, reveal, leaf trap triggers (r = `TRAP.trigger`, v2.1), fountain pulses, splash and pierce areas, chain jumps, healer radius, crate/ult areas — passes when `distance(center, enemy) ≤ r + enemy.size`. (The lantern's tower-to-tower buffs are gone in v2.1.) New ranges: fountain pulse 5.0/5.3/5.6 (freeze 5.6/6.0; jet range unchanged), shroom 5.5/5.5/6.0 (storm 6.0/6.5, coil 6.0/6.5). Plot S6 sits at about (4, 8). Validator: every plot is within 5.2 m of a ground lane centerline unless it is an anti-air plot within 4 m of an air lane, and for each family's Lv1 reach (range + 0.5) the majority of the plots open in its unlock chapter cover ≥ 2 m of some lane.
 2. **Chapter-start checkpoint.** `nextChapter` (after the gift) captures `checkpoints.chapter` and `checkpoints.wave` (wave pointer = the chapter's first wave) and emits `checkpoint`. Restoring a checkpoint whose pointer is a chapter's first wave resumes in `build` with the chapter's buildTime (chapter 1 resumes with its opening timeline); any other wave checkpoint resumes in `countdown` with `nextIn = 3`.
 3. **Command `{ type: 'holdSell', plotId, on }`** (same phases/rejects as `sell`): while on and the hero is on that pad, payment arming is suspended (`hero.armT` held at 0, nothing paid). Cleared by `on: false`, leaving the pad, or `sell`. The UI sends on=true when the sell hold starts and on=false when it is cancelled.
 4. **`state.endless.current`** = the endless wave k being played (0 before the first); `state.endless.wave` stays the best reached. The HUD shows `current`.
@@ -371,20 +375,20 @@ These rules fix confirmed audit findings. They win over anything above that disa
 
 ## 15. v3.1 additions (after the fix verification, 2026-11-28)
 
-1. **Lantern buff reach.** A lantern buffs towers whose plot center is within `2 × detect` of it (strongest lantern only, as before). `towerInfo(lantern).utility` states how many towers it currently buffs. Reveal/fear radius stays `detect`.
+1. ~~**Lantern buff reach.**~~ Removed in v2.1 with the lantern (§22).
 2. **Boar roar radius is 6.0** (was 4.5; plots sit 5 m from the lane, so 4.5 could never stun).
-3. **`buildOptions()[i].covers`** (boolean): false when that family's Lv1 reach from this plot (range + 0.5; lantern: detect; fountain: pulse radius; tree: always true) covers less than 2 m of any lane it can act on (ground-only families ignore air lanes). The build tray shows a "길에 안 닿아요" warning on such cards (still buildable). `recommendPlotId()` never recommends an empty plot where no affordable unlocked family covers a lane.
+3. **`buildOptions()[i].covers`** (boolean): false when that family's Lv1 reach from this plot (range + 0.5; fountain: pulse radius; leaf trap: the reach of its trap spots; tree: always true) covers less than 2 m of any lane it can act on (ground-only families ignore air lanes). The build tray shows a "길에 안 닿아요" warning on such cards (still buildable). `recommendPlotId()` never recommends an empty plot where no affordable unlocked family covers a lane.
 4. **Chapter-clear checkpoint.** On `chapterClear` for chapters 1–4 (after the coin vacuum) the sim captures `checkpoints.wave` and `checkpoints.chapter` with `cleared: <chapter>` and emits `checkpoint`. Restoring a `cleared` checkpoint performs the `nextChapter` transition immediately (gift once, barn refill, the next chapter's intro/build) and then captures the usual chapter-start checkpoint. The integration's title `saveInfo` for such a save is `{ chapter: cleared + 1, waveIndex: 0 }`.
 5. **Endless opening saves.** The initial chapter checkpoint restores the intro and the 25-second build phase. A wave-one checkpoint taken during preparation restores the built towers, wallet and remaining build time. Calling the wave then awards the bonus for that remaining time.
 6. **`holdSell` with `on: false`** always succeeds and never emits `reject`.
 7. **After `retry`** (wave or chapter) the sim emits a `checkpoint` event so the restored state is persisted immediately.
-8. **View:** `view.replayFinale()` restarts the full festival sequence. Buffed towers (`tower.buffed`) show a small firefly sparkle; on a lantern's pad the view draws a second faint ring at the buff radius (`2 × detect`).
+8. **View:** `view.replayFinale()` restarts the full festival sequence. (The lantern's buff sparkle and rings went with the lantern in v2.1.)
 9. **No pause during `victory`.** Esc/P and blur-pause do nothing while phase is `victory` (the festival intro and the victory card own the screen).
 
 ## 16. v3.2 additions (after the round-2 verification, 2026-11-28)
 
 1. **Wake on own pad.** A hero standing on a stunned/disabled tower's own pad wakes it (wake distance 2.6 m).
-2. **Lantern state fields.** Lantern towers carry `tower.detect` (effective detection radius, perks included) and `tower.buffR` (buff radius; 0 when this lantern gives no buff, e.g. the owl nest). The view draws its rings from these. `tower.buffed` is true only for towers that actually gain something.
+2. ~~**Lantern state fields.**~~ Removed in v2.1: towers no longer carry `detect`, `buffR` or `buffed`.
 3. **Cleared-checkpoint restore** emits `chapterStart` and runs `chapterIntro` before `build`, like a normal `nextChapter`.
 4. **Save safety.** A tab never overwrites a slot that holds a different run or a further-along checkpoint than the one it last read or wrote; it goes read-only for that slot and says so once. Failed writes are retried. The story save is removed at victory only after the record write succeeded.
 5. **Confirmations.** Starting a new story run over an existing story save, starting a new endless run over an existing endless save, and restarting an endless run from the lost card all ask first.
@@ -432,7 +436,7 @@ The audit found that one cheap build (sling → sniper on every plot) clears all
 2. **Lv5 boost (money sink)**: standing armed on a Lv5 tower's pad pays acorns at the pad rate to bank overdrive time (+50 % attack speed, the existing crate overdrive) — price per second scales with the tower's total value, bank capped at 30 s, it keeps running after the hero leaves. Event `boost { towerId, t }`.
 3. **Targeting `strong`** ranks by max hp (ties by id), not current hp.
 4. **Hidden enemies** that are not revealed take ×0.5 from splash, chain and beam damage (direct shots need a reveal anyway).
-5. **Branch info**: `branchChoice[]` carries range, target count (shots/chains/beams/splash), air, detect, damage type and dps × targets so the card can show three chips.
+5. **Branch info**: `branchChoice[]` carries range, target count (shots/chains/beams/splash; v2.1 the carpet trap's pop radius counts as splash), air, traps (v2.1, was detect), damage type and dps × targets so the card can show three chips.
 6. **Dominated branches**: queen bee splits its bees across enemies in range; water cannon Lv5 slow 0 → 0.3; coil Lv4 splash 0.6 and Lv5 stun 0.8 → 0.5; sniper Lv4 dmg 70 → 100; the sniper loses `detect` (hidden enemies are the lantern's, owl's and hero's job); mirror ramp time 3 → 1.5 s.
 7. **Build-then-upgrade guard**: after a build on a pad, auto-pay for upgrading that tower waits 2 s (newcomers lost their money to an instant upgrade).
 8. **Endless**: `ENDLESS.hpOffset` 20 → 8, starting money 2000 → 4000, and a 25 s build phase before endless wave 1 (supersedes the earlier "same opening" rule).
@@ -446,7 +450,7 @@ Balance (data) follow-ups go to the balance pass: boss spawn delays (~25 s ch1, 
 Design goal: every wave mixes at least two threats that need different towers; no single family (and no single tower) clears any chapter; leaks hurt; money is scarce enough that each purchase is a choice; upgrading versus building wide is a readable trade-off.
 
 Counters (enforced by rules, shown on cards):
-1. **Role table** in `src/data/towers.js`: each family gets `strong` and `weak` tag lists from {swarm, fast, armored, flying, hidden, tank} — sling strong [fast, flying, tank] weak [armored, swarm]; cannon strong [swarm, armored] weak [fast, flying, hidden]; fountain strong [fast] (support: slow) weak [tank]; lantern strong [hidden] (support) ; hive strong [armored, flying] weak [swarm]; shroom strong [swarm, armored] weak [tank]; mirror strong [tank, flying] weak [swarm]; tree economy. Enemies already carry traits; `fast` is any speed ≥ 2.8 m/s after chapter speed (weasel, rolling hedgehog, rushing animals), `tank` = elites and bosses.
+1. **Role table** in `src/data/towers.js`: each family gets `strong` and `weak` tag lists from {swarm, fast, armored, flying, hidden, tank} — sling strong [fast, flying, tank] weak [armored, swarm]; cannon strong [swarm, armored] weak [fast, flying, hidden]; fountain strong [fast] (support: slow) weak [tank]; trap (v2.1, replaces the lantern) strong [hidden, fast] weak [swarm, flying]; hive strong [armored, flying] weak [swarm]; shroom strong [swarm, armored] weak [tank]; mirror strong [tank, flying] weak [swarm]; tree economy. Enemies already carry traits; `fast` is any speed ≥ 2.8 m/s after chapter speed (weasel, rolling hedgehog, rushing animals), `tank` = elites and bosses.
 2. **Cannon shells do not lead**: they lob to where the target stood when fired, with a flight time of about 0.6–0.8 s (lower `FLIGHT.speed.chestnut`, keep mortar slower still). Dense columns still get hit; a lone fast animal is usually out of the blast when it lands. Splash cannot hit flying or unrevealed hidden enemies (already true / §19.4).
 3. **Weasels are the chapter 1 sling test**: fast and numerous enough that a cannon-only defence leaks them.
 
@@ -486,7 +490,7 @@ Review: `rvx-v12-design.md` in the session scratch. Decisions by the lead design
 - **D1 Weaknesses are mechanical**, via one damage-type × archetype table in `src/data/constants.js` (`MATCHUP`), applied in `hit()` before armor: armored ← phys ×0.5, pierce ×0.8, poison ×1.2; runner ← blast ×0.6; flying ← ground-only towers cannot hit (existing). Archetypes are stable per species (shared helper `threatsOf(enemy, state)` used by preview, cards, hints and probes): `swarm` (ant), `runner` (weasel, rolling hedgehog), `armored` (snail, beetle, king beetle, bear), `flying`, `hidden`, `tank` (champions/elites/bosses). Role tags `strong`/`weak` are defined per family AND overridden per branch where the branch changes them (e.g. sniper: armored not weak; rapid: swarm not weak). Tutorial waves 1–2 are exempt from the two-threat rule.
 - **D2** Drop "no lead / slower flight" (cannons already aim at the launch point); the runner ×0.6 blast factor carries the cannon weakness.
 - **D3 Control recovery**: after a freeze or stun ends an enemy is immune to freeze/stun for 0.75 s; combined slow is capped at 70 %; bosses take half slow and have a cumulative knockback cap of 3 m per 10 s.
-- **D4** The strategy probe adds branch mixtures, one damage family + supports (lantern/fountain/tree), hero-only and hero+economy policies and reports the best result per family; acceptance uses the best policy.
+- **D4** The strategy probe adds branch mixtures, one damage family + supports (fountain/tree; v2.1 the lantern is gone), hero-only and hero+economy policies and reports the best result per family; acceptance uses the best policy.
 - **D5 Threat ramp**: chapter 1 small bites are 1 (ants 0.5); rush ×1.25 and every non-boss animal's speed is capped at 5 m/s after all multipliers; rushing animals are telegraphed from 14 m (red "!"); bites (wave 1), rush (wave 3) and champions (wave 5) are introduced in separate lessons; ordinary early leakage is budgeted at 10–20 hp per wave.
 - **D6 Champions** are chosen after count expansion: at most 1–2 eligible animals per wave (never bosses, event animals or authored elites), stored in the wave preview/checkpoint plan so retries reproduce them; their ×1.5 bite is applied in the leak resolver.
 - **D7** Keep §19.4: unrevealed hidden enemies take ×0.5 from area damage (blast, chain, beam, pulse, shards, honey); §20.2's "cannot hit hidden" is withdrawn.
@@ -517,7 +521,7 @@ Matchups and roles:
 1. `MATCHUP.swarm = { phys: 0.5 }` (ants resist pinecones; the rapid sling lists `swarm` as weak again) and `MATCHUP.tank = { beam: 1.5, pierce: 1.25 }`. Bosses carry `tank` as a species tag; a crowned elite gets the tank row in `hit()` through `matchupOf(enemy, dtype)` (`src/sim/roles.js`).
 2. Shrooms are ground-only (`air: false`, weak `['tank', 'flying']`, strong `['swarm', 'armored', 'fast']`). Every shroom level deals 0.8× and every mirror level 1.25× of v1.2; hive stings and poison 1.25×; the sling's Lv2 hits 13. The D9 efficiency budget still holds for every branch.
 3. Freeze Lv4 freezes every 4th pulse for 0.8 s, Lv5 every 3rd for 1 s.
-4. Hints, recommendations and forecasts read the role table: `countersTrait`/`coversThreat` (`src/sim/towers.js`) count a tower against a threat it lists as strong (hidden: a detector; flying: an air-capable attacker not weak to flying).
+4. Hints, recommendations and forecasts read the role table: `countersTrait`/`coversThreat` (`src/sim/towers.js`) count a tower against a threat it lists as strong (flying: an air-capable attacker not weak to flying; v2.1: hidden is an ordinary strength, the leaf trap's).
 
 Lanes and waves:
 5. From chapter 4 the story lanes have a character: S armored columns with healers (and the king beetle), W runners (rolling hedgehogs, weasels), E burrowers and shells (moles, snails, raccoons), N swarms, caterpillars and crowned elites (and the bear), A1/A2 crows. Wave raw-HP budgets and the validator's ratios are unchanged.
@@ -561,3 +565,19 @@ Third-round acceptance (seeds 1–5 and 11–15, tools on the upgrade button): e
 Economy and data: `coinMul [0.94, 0.26, 0.17, 0.18, 0.22]`, `treeMul [0.75, 0.8, 0.86, 0.92, 0.96]` (a new tree repays in 8–11 waves), `chapterHpMul [3.5, 7.2, 4.3, 2.95, 3.3]`, `bossHpMul [4.5, 2.1, 0.75, 0.86, 0.77]` (third round: chapters 1–2 eased below the deployed v1.2 build; fourth round, after the tower pass: chapters 3–5 raised so the normal bot still clears with some chapter 4–5 retries, chapter 2 eased so the hint follower still passes it). Bosses never roll a gold or mega jackpot tier (the roll is still drawn). Chapter 1 waves 4–8 bring tight ant swarms beside the weasel files.
 
 Acceptance (`tools/strategy-probe.mjs`, `tools/fun-metrics.mjs`, seeds 1–5 and 11–15): the good bot clears every run; the normal bot clears most runs, with retries and a wide spread of barn HP in chapters 4–5; the lazy bot fails; cannon-only, single-tower and every mono build fail by the chapter after their unlock; `misplaced` (the worst-fit attacker on every chapter 3–5 plot) and every `no-<family>` control end worse than the mixed bot summed over the seeds; the hint follower clears chapter 1 first try in ≥ 4/5.
+
+## 22. v2.1 leaf trap (낙엽 덫, replaces the lantern; playtest: "타워별 특성 잘 드러나도록 반딧불은 없어도될거같고 다른거 찾아서 잘 대체해줘")
+
+The lantern only helped other towers. The leaf trap (`trap`, unlocked in chapter 2, 130) has its own verb: it lays traps on the road ahead of the animals. These rules win over anything above that mentions the lantern, the owl or `detect`.
+
+1. **Data.** Levels carry `dmg` (pop damage), `rate` (traps laid per s), `range` (reach of its trap spots), `traps` (stock on the road), `stun` (the toss, D3 rules), `pop` (0: only the frontmost animal; > 0: every ground animal within `pop` m), `surface` (s a popped mole stays up), `bare` (s a popped animal's armour counts 0). Branch A flip: `armorPierce` 1, `bare` 3, `hunt` ×1.6 on tank/armored. Branch B carpet: `pop` 1.1/1.3, eight/ten traps. Role tags: strong [hidden, fast], weak [swarm, flying]; flip strong [armored, tank, hidden] weak [swarm, flying]; carpet strong [fast, hidden] weak [tank, flying]. `DAMAGE.spring` = `{ floor: 0.5, armor: 1, rolling: 1 }`, `MATCHUP.swarm.spring` 0.5. Constants `TRAP` (arm 0.35 s, spacing 0.9 m, trigger 0.35 m, lead 1.8 m, heavyLead 0.9 m, look 3 m, bossReveal 1.5 s, bossBare 0.5).
+2. **Spots.** The road points `k × TRAP.spacing` (one lattice for every tower) inside the tower's reach on every open ground road, ranked per road by route distance (rank 0: where animals enter the reach). A spot is free when no trap of any tower lies within half a spacing of it.
+3. **Laying** (`act()`, the shared cooldown at `rate` × cheer/rally × overdrive × fever; skipped while stunned or disabled): if the tower has fewer than `traps` on the road it lays one — at the first free spot ≥ 0.9 m ahead of the heaviest tank/armoured ground animal within reach + 3 m for the flip, else ≥ 1.8 m ahead of the newest ground arrival (`select(…, 'last')`, hidden included, never a flyer), else at the first free entrance spot. A full stock keeps the cooldown at 0. Laying never rolls the RNG and ignores `targetMode` (no target button). `startWave` refills every awake trap tower to its stock (`refillTraps`), so a retry or reload starts the wave like the first play. `state.traps` is never saved; a new chapter, a checkpoint restore and selling the owner clear (or compact) it.
+4. **Popping** (`traps()`, after projectiles): an armed trap pops when a ground animal with HP touches it (body + `TRAP.trigger`), hidden ones too. The crit rolls at the pop. Victims: the touching animal with the largest `d`, or every ground animal within `pop` m (carpet). `hit()` with `area = false` (full damage to hidden), the toss as `stun`, the mark perk, the flip's `bare`. A hidden mole gets `surfaceT = surface`; a hidden boss `reveal = 1.5 s`. The double-shot card re-arms the trap at its chance (one more RNG roll), else the trap is spent. Laid traps keep popping while the owner is stunned or disabled; kills, damage and ult charge go to the owner.
+5. **Bare.** `enemy.bare` > 0 makes its armour count 0 for every hit (status `bare` on/off). Bosses get `bare × 0.5`. Tiers: a black animal's first pop only breaks the shield (a hidden mole still surfaces); a pop resets a purple animal's heal timer.
+6. **Mole beat.** A non-boss animal with `ability.dig` (moles: 2.4 s / peek 1.2 s) is hidden while `s.t mod (dig + peek) < dig` and its `surfaceT` is 0 — one beat for every mole on the map. The mole king keeps its own 5 s / 5 s cycle. The hero reveals within 4.5 m (1 s linger); `reveal = max(own, new)`.
+7. **Advice.** `countersTrait('hidden')` is the trap's strong tag; `coversThreat` reads `range`. `coversLane` reads `range` for every family. The chapter 2 east set-up points at a trap pad overlapping the guards, then at guards overlapping the trap. Todo lines: "두더지가 와요 — 동쪽 길에 낙엽 덫을 세워요", "… 길에 빈 터가 없어요 — 초소 하나를 팔고 낙엽 덫을 세워요", "두더지가 와요 — 낙엽 덫 값을 모아요", "빠른 적이 와요 — 낙엽 덫으로 튕겨요".
+8. **Cards.** `trapStock` (두툼한 낙엽, towerStat `traps` add 1, max 3) replaces `lanternRadius`; `mark` and `doubleShot` name the sling and the trap.
+9. **View and audio.** Piles `trap`/`trapFlip`/`trapCarpet` (projectile geometry) with a live-trap ring; a `leafBundle` arcs from the arm to the spot on `trapLay`; `trapPop` rings, leaves and a view-only hop (bosses squash); a flipped animal is drawn belly-up while stopped and bare, with a pale ring while bare. Sounds `trapLay`, `trapPop` (pitch steps along a carpet row), `flipOver` (status `bare`), `peek` (moles, status `revealed`).
+10. **Saves.** `RULES_VERSION` stays 11 (v2.1 is unreleased). A development save that holds a lantern no longer validates and is quarantined like any corrupt slot.
+11. **Card role lines** (`TOWERS[f].role`, one sentence per tower that says its verb): sling '한 마리씩 빠르게 쏴요 · 하늘도 맞혀요', cannon '펑! 땅 위에 몰린 무리를 한꺼번에 맞혀요', tree '웨이브마다 도토리가 열려요', trap '길에 낙엽 덫을 깔아요 · 밟으면 퐁!', fountain '물결로 적셔서 느리게 해요', hive '벌떼가 독침을 쏴요 · 갑옷을 뚫고 하늘도 쫓아요', shroom '번개가 땅 위 적들 사이를 튀어 다녀요', mirror '한 적을 오래 비출수록 뜨거워져요'.

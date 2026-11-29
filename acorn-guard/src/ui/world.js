@@ -119,6 +119,8 @@ export function makeWorld(layer, tray, safe, project) {
   // #ui: the controls to keep clear of live beside the world layer and in the band above it.
   const root=layer.parentElement?.parentElement ?? document;
   let tagCount=0, pinCount=0, alertCount=0, fieldCount=0, width=0,height=0,left=0,right=0,top=0,bottom=0,trayHeight=0,measured=0;
+  let remeasure=false;
+  const measureKeep=()=>{ remeasure=false; measureKeepOut(root,keepOut); };
   function measure() {
     width=window.innerWidth; height=window.innerHeight;
     for(let i=pixels.length;i<=Math.max(width,height);i++) pixels.push(i+'px');
@@ -227,8 +229,10 @@ export function makeWorld(layer, tray, safe, project) {
     if(s.barn.hp<30) targets.push({obj:s.barn,art:'barn',y:1});
     // v2.1: the recommended pad and the forecast burrows point from the screen edge (pointers.js).
     pointers.refresh(s,recommended);
-    // The HUD controls move (the tray opens, skill buttons come and go): re-measure them now and then.
-    if(++measured%4===1) measureKeepOut(root,keepOut);
+    // The HUD controls move (the tray opens, skill buttons come and go): re-measure them now and then, at the
+    // start of the next frame. Read here, after this frame's DOM writes, the rects forced a layout of the whole
+    // HUD, a frame-time spike twice a second (profile: the costliest UI call).
+    if(++measured%4===1 && !remeasure) { remeasure=true; requestAnimationFrame(measureKeep); }
   }
   function position() {
     // CONTRACT-GAP: projection result allocation belongs to worldToScreen. The UI

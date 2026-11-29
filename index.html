@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>play-land</title>
+    <meta name="description" content="브라우저에서 바로 하는 게임 모음" />
+    <link rel="icon" href="./acorn-guard/icon.svg" type="image/svg+xml" />
+    <style>
+      :root { color-scheme: light dark; --bg: #fff6df; --ink: #3a2414; --card: #fffaf0; --line: #50331d; --accent: #c8742e; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #1f1812; --ink: #f6e7cf; --card: #2b2119; --line: #c8742e; } }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+        font: 16px/1.6 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+      main { max-width: 720px; margin: 0 auto; padding: 40px 16px; }
+      h1 { font-size: 28px; margin: 0 0 4px; }
+      p.lead { margin: 0 0 28px; opacity: 0.8; }
+      a.game { display: block; padding: 18px 20px; margin: 0 0 14px; border: 2px solid var(--line); border-radius: 18px;
+        background: var(--card); color: inherit; text-decoration: none; }
+      a.game:hover, a.game:focus-visible { border-color: var(--accent); outline: none; }
+      a.game b { font-size: 20px; }
+      a.game span { display: block; opacity: 0.8; }
+      small { opacity: 0.6; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>play-land</h1>
+      <p class="lead">브라우저에서 바로 하는 게임 모음</p>
+      <a class="game" href="./acorn-guard/">
+        <b>도토리 수비대 (Acorn Guard)</b>
+        <span>가을 숲에서 도토리를 줍고 초소를 키우는 3D 타워 디펜스. 다섯 장을 지나 대왕 곰에게서 곳간을 지켜요.</span>
+      </a>
+      <a class="game" href="https://tuna-land.web.app/">
+        <b>참치랜드 (Tuna Land)</b>
+        <span>참치를 잡아 손질하고 팔아서 작은 캠프를 참치랜드로 키우는 3D 아케이드 경영 게임.</span>
+      </a>
+      <small>소스: <a href="https://github.com/nydad/play-land">github.com/nydad/play-land</a></small>
+    </main>
+  </body>
+</html>

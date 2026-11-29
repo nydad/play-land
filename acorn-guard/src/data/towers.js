@@ -76,11 +76,13 @@ export const TOWERS = {
     // Third round: then 15 % less at every level; the cheapest of the dear towers had become the best
     // at everything, above the shroom and the mirror on their own roads (tools/tower-duel.mjs).
     [hive(2, 4.25, 3.2), hive(3, 7.45, 5.3), hive(4, 11.7, 9.55)],
-    branch('queen', '여왕벌', '여러 마리·떼·하늘 무리에 좋아요 · 벌이 흩어져요', [hive(7, 15.95, 12.75), hive(10, 20.2, 15.95, 8)],
-      { strong: ['swarm', 'flying', 'armored'], weak: ['tank'] }),
+    // Fourth round: the tags follow tools/tower-duel.mjs. The queen leads on air, armour and runners
+    // (and even crowned columns); the hornet only on a lone boss, plus its melt for every tower.
+    branch('queen', '여왕벌', '하늘·갑옷·빠른 무리에 좋아요 · 벌이 흩어져요', [hive(7, 15.95, 12.75), hive(10, 20.2, 15.95, 8)],
+      { strong: ['flying', 'armored', 'fast'], weak: ['swarm'] }),
     // Third round: the hornet's poison melts its target, which takes +20 % / +30 % from every tower.
-    branch('hornet', '말벌', '갑옷·보스 한 마리에 좋아요 · 독 맞은 적이 모든 피해를 더 받아요', [hive(4, 32.95, 9.55, 5, 2, 0.2), hive(6, 49.95, 10.65, 5, 2, 0.3)],
-      { strong: ['armored', 'tank', 'flying'] })),
+    branch('hornet', '말벌', '보스 한 마리에 좋아요 · 독 맞은 적이 모든 피해를 더 받아요', [hive(4, 32.95, 9.55, 5, 2, 0.2), hive(6, 49.95, 10.65, 5, 2, 0.3)],
+      { strong: ['tank'], weak: ['swarm'] })),
   // v2: lightning runs through the ground, so mushrooms leave the sky to slings, hives, mirrors and owls.
   shroom: family('shroom', '번개 버섯', '땅 위의 적에게 번개가 튀어요', 4, 200, false, 'elec',
     roles('attack', ['swarm', 'armored', 'fast'], ['tank', 'flying']),

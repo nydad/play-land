@@ -1,8 +1,9 @@
 // play land site check. Serves ../site-dist (npm run site) under /play-land/ on port 5303 and checks, in
 // headless Chromium: the hub and its cards, the manifest and its icons, the root service worker on
-// localhost, the hub and both games with the network cut after one online visit, the retirement of Acorn
-// Guard v2.0's own worker (with no reload loop), the back-to-hub buttons in both games and none in the
-// standalone Acorn Guard build, and that no page logs an error.
+// localhost, the hub and both games with the network cut after one online visit, a server error and a
+// missing file, the retirement of Acorn Guard v2.0's own worker (with no reload loop), the back-to-hub
+// buttons in both games (and Tuna Land's menu on a landscape phone) and none in the standalone Acorn Guard
+// build, the install steps per phone, and that no page logs an error.
 // Usage (from hub/): npm run site && npm test
 //   PORT=5303           the server's port
 //   STANDALONE=<dir>    a standalone Acorn Guard build to check (default: one is built into a temp folder)
@@ -67,20 +68,26 @@ const browser = await launch({ args: ['--use-angle=swiftshader', '--enable-unsaf
 
 const errors = [];
 const IGNORED = [/AudioContext encountered an error from the audio device/];
-async function context(name, { fonts = true } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, reducedMotion: 'reduce' });
+const PHONES = {
+  android: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+  iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+};
+async function context(name, { fonts = true, userAgent, ignore = [] } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, reducedMotion: 'reduce', ...(userAgent && { userAgent }) });
   // Tuna Land asks Google Fonts for its font: an empty stylesheet (its fallback font), never the internet.
   if (fonts) await ctx.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, route => route.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   ctx.on('page', page => {
     page.setDefaultTimeout(60000);
     page.on('pageerror', error => errors.push(`${name} [pageerror] ${error.message}`));
     page.on('console', message => {
-      if (message.type() === 'error' && !IGNORED.some(rule => rule.test(message.text())))
+      if (message.type() === 'error' && ![...IGNORED, ...ignore].some(rule => rule.test(message.text())))
         errors.push(`${name} [console] ${message.text()} (${message.location().url})`);
     });
   });
   return ctx;
 }
+const stored = page => page.evaluate(async () => (await caches.has('play-land-v1'))
+  ? (await (await caches.open('play-land-v1')).keys()).map(r => new URL(r.url).pathname + new URL(r.url).search) : []);
 const workers = page => page.evaluate(async () => ({
   scopes: (await navigator.serviceWorker.getRegistrations()).map(r => r.scope),
   caches: await caches.keys(),
@@ -102,8 +109,13 @@ try {
     }
     check('acorn-guard/sw.js is the retiring copy (hub/acorn-guard-sw.js)', readFileSync(path.join(dist, 'acorn-guard', 'sw.js'), 'utf8')
       === readFileSync(path.join(root, 'hub', 'acorn-guard-sw.js'), 'utf8'));
-    check("sw.js: cache play-land-v1 and the site's file list", /const CACHE = 'play-land-v1';/.test(readFileSync(path.join(dist, 'sw.js'), 'utf8'))
-      && /const PRECACHE = \["\.\/",/.test(readFileSync(path.join(dist, 'sw.js'), 'utf8')));
+    const sw = readFileSync(path.join(dist, 'sw.js'), 'utf8');
+    check("sw.js: cache play-land-v1 and the site's file list", /const CACHE = 'play-land-v1';/.test(sw) && /const PRECACHE = \["\.\/",/.test(sw));
+    check('sw.js: a build hash of the stored files on its first line', /^\/\/ play land .* · build [0-9a-f]{12} /.test(sw));
+    const hubPage = readFileSync(path.join(dist, 'index.html'), 'utf8');
+    const linked = ['hub.css', 'hub.js'].map(name => hubPage.match(new RegExp(`"\\./(${name.replace('.', '\\.')}\\?v=[0-9a-f]{12})"`))?.[1]);
+    check('the hub links hub.css and hub.js by content (?v=), and the worker stores those addresses',
+      linked.every(url => url && sw.includes(`"./${url}"`)) && !/"\.\/hub\.(css|js)"/.test(sw), linked.join());
     check('.nojekyll', existsSync(path.join(dist, '.nojekyll')));
   });
 
@@ -136,11 +148,13 @@ try {
       button: !document.getElementById('install-button').checkVisibility(),
       iphone: document.querySelector('.ways .iphone')?.textContent,
       apk: document.querySelector('.ways .apk a')?.href,
+      shown: [...document.querySelectorAll('.ways li')].filter(li => li.checkVisibility()).map(li => li.className),
       offline: document.querySelector('.install .offline')?.textContent,
     }));
     check('install section: no 앱 설치 button without an install prompt', install.section && install.button, JSON.stringify(install));
-    check('install section: iPhone hint, APK link, offline note',
-      /공유/.test(install.iphone) && /홈 화면에 추가/.test(install.iphone) && install.apk === base + 'apk/play-land.apk' && !!install.offline);
+    check('install section: iPhone hint, APK link, offline note (a computer shows both ways)',
+      /공유/.test(install.iphone) && /홈 화면에 추가/.test(install.iphone) && install.apk === base + 'apk/play-land.apk' && !!install.offline
+      && install.shown.join() === 'iphone,apk', install.shown.join());
     if (existsSync(path.join(dist, 'apk', 'play-land.apk'))) {
       const size = await page.textContent('.ways .apk .size');
       const res = await page.request.head(base + 'apk/play-land.apk');
@@ -183,11 +197,14 @@ try {
     check('the root worker controls the hub', !!await poll(() => byRoot(page)));
     const state = await workers(page);
     check('caches: only play-land-v1', state.caches.length === 1 && state.caches[0] === 'play-land-v1', state.caches.join());
-    const stored = await page.evaluate(async () => (await (await caches.open('play-land-v1')).keys()).map(r => new URL(r.url).pathname));
+    const have = await stored(page);
+    const hubFiles = (await page.$$eval('link[rel="stylesheet"], script[src]', list => list.map(n => n.href || n.src)))
+      .map(url => new URL(url).pathname + new URL(url).search);
     const need = ['', 'manifest.webmanifest', 'icon-192.png', 'acorn-guard/', 'acorn-guard/jua.woff2', 'acorn-guard/logo.webp',
-      'tuna-land/', 'tuna-land/logo.webp'].map(p => BASE + p);
-    check('installing stored the hub and both games', need.every(p => stored.includes(p)), need.filter(p => !stored.includes(p)).join());
-    check('nothing stored from apk/, no worker script, no og.jpg', !stored.some(p => p.startsWith(BASE + 'apk/') || p.endsWith('/sw.js') || p.endsWith('og.jpg')));
+      'tuna-land/', 'tuna-land/logo.webp'].map(p => BASE + p).concat(hubFiles);
+    check('installing stored the hub (its hub.css?v= and hub.js?v=) and both games', hubFiles.length === 2
+      && need.every(p => have.includes(p)), need.filter(p => !have.includes(p)).join());
+    check('nothing stored from apk/, no worker script, no og.jpg', !have.some(p => p.startsWith(BASE + 'apk/') || p.endsWith('/sw.js') || p.endsWith('og.jpg')));
   });
 
   // The games were never opened online: the install's copies alone must be enough.
@@ -211,6 +228,18 @@ try {
     } finally {
       site.down = false;
       await ctx.setOffline(false);
+    }
+  });
+
+  // Online, but the host answers with an error (GitHub Pages down): the stored copy opens instead of the error.
+  await section('server error after one online visit', async () => {
+    site.override(BASE, { status: 503, body: 'Service Unavailable' });
+    try {
+      const res = await page.goto(base);
+      await imagesLoaded(page);
+      check('a 503 for the hub opens the stored hub', res.status() === 200 && (await page.locator('.game').count()) === 2, String(res.status()));
+    } finally {
+      site.clearOverrides();
     }
   });
 
@@ -257,6 +286,20 @@ try {
     await page.locator('#menu').waitFor({ state: 'visible' });
     check('menu: ← play land', await page.locator('#menu .hub-back').isVisible()
       && (await page.locator('#menu .hub-back').textContent()) === '← play land');
+    // A landscape phone: the menu still fits without scrolling (tuna-land/src/css/menu.css aims at 844×390).
+    await page.setViewportSize({ width: 844, height: 390 });
+    const menuFit = () => page.evaluate(() => {
+      const card = document.querySelector('#menu .card'), back = card.querySelector('.hub-back').getBoundingClientRect();
+      const title = document.getElementById('menu-title').getBoundingClientRect();
+      const fit = { scroll: card.scrollHeight, client: card.clientHeight, back: back.bottom <= innerHeight && back.top >= 0,
+        clear: back.right < title.left || back.bottom < title.top || back.top > title.bottom };
+      return { ...fit, ok: fit.scroll <= fit.client + 1 && fit.back && fit.clear };
+    });
+    // The rotated layout can take a few frames to settle under a software renderer.
+    const fit = await poll(async () => { const f = await menuFit(); return f.ok && f; }, 5000) || await menuFit();
+    check('menu on a landscape phone (844×390): fits without scrolling, ← play land beside the title', fit.ok, JSON.stringify(fit));
+    await page.setViewportSize({ width: 360, height: 740 });
+    await delay(500);
     await page.locator('#menu .hub-back').click();
     await page.waitForURL(base);
     check('← play land opens the hub', (await page.title()) === 'play land');
@@ -300,6 +343,16 @@ try {
       !await page.getByRole('button', { name: '앱 설치' }).isVisible() && !await page.locator('.ways').isVisible()
       && /설치한 앱/.test(await page.textContent('#installed')));
     await ctx.close();
+
+    // The way for the phone in hand: no iPhone steps on Android, no APK on an iPhone.
+    for (const [phone, want] of [['android', 'apk'], ['iphone', 'iphone']]) {
+      ctx = await context('install-' + phone, { userAgent: PHONES[phone] });
+      page = await ctx.newPage();
+      await page.goto(base);
+      const shown = await page.$$eval('.ways li', list => list.filter(li => li.checkVisibility()).map(li => li.className));
+      check(`${phone}: only the ${want === 'apk' ? 'APK link' : 'iPhone steps'} in the install section`, shown.join() === want, shown.join());
+      await ctx.close();
+    }
 
     // Inside the Android app (Capacitor): no install section, no service worker anywhere.
     ctx = await context('android-app');
@@ -390,6 +443,27 @@ self.addEventListener('fetch', e => {
     await page.getByRole('link', { name: '도토리 수비대 플레이' }).click();
     await acornTitle(page);
     check('the game opens under the root worker', !!await poll(() => byRoot(page), 40000));
+    await ctx.close();
+  });
+
+  // A deploy with one file missing (or a connection dropped on the way): the worker still installs with the rest,
+  // and a later page load fetches the missing file.
+  await section('one missing file does not stop the install', async () => {
+    const ctx = await context('missing-file');
+    const page = await ctx.newPage();
+    const missing = BASE + 'tuna-land/icon.svg';
+    site.override(missing, { status: 404, body: 'not found' });
+    try {
+      await page.goto(base);
+      check('the root worker installs and takes the hub anyway', !!await poll(() => byRoot(page)));
+      const have = await stored(page);
+      check('the hub and both games are stored, the missing file is not',
+        [BASE, BASE + 'acorn-guard/', BASE + 'tuna-land/'].every(p => have.includes(p)) && !have.includes(missing), `${have.length} files`);
+    } finally {
+      site.clearOverrides();
+    }
+    await page.reload();
+    check('the next page load fetches the missing file', !!await poll(async () => (await stored(page)).includes(missing), 20000));
     await ctx.close();
   });
 

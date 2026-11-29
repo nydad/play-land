@@ -22,6 +22,13 @@ else if (standalone()) {
   $('install-lead').hidden = true;
   section.querySelector('.ways').hidden = true;
   say('설치한 앱으로 열었어요.');
+} else {
+  // The way for the phone in hand: the iPhone steps on iPhone and iPad (iPadOS says Macintosh, with touch), the
+  // APK on Android. A computer shows both.
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  section.querySelector('.ways .iphone').hidden = /Android/.test(ua);
+  section.querySelector('.ways .apk').hidden = ios;
 }
 
 // Chrome and Samsung Internet offer the install prompt when the site is installable; the button shows it.

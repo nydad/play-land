@@ -17,6 +17,7 @@
 // answers a folder address ('./acorn-guard/') with the hub's own index.html, and its install section
 // starts hidden.
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,8 +33,12 @@ const HUB_APK = 'play-land.apk';
 // Never stored by the service worker: APK downloads, worker scripts, and the link-preview pictures (og.jpg),
 // which no page asks for.
 const NOT_PRECACHED = [/^apk\//, /(^|\/)sw\.js$/, /^\.nojekyll$/, /(^|\/)og\.jpg$/];
+// The hub page's own script and style, linked with a hash of their content (site only): a new hub page never runs
+// with an old copy from the worker's cache or the browser's (GitHub Pages lets browsers keep files 10 minutes).
+const VERSIONED = ['hub.css', 'hub.js'];
 
 const read = file => readFileSync(file, 'utf8');
+const hashOf = (...parts) => parts.reduce((hash, part) => hash.update(part), createHash('sha256')).digest('hex').slice(0, 12);
 const versionOf = dir => JSON.parse(read(path.join(dir, 'package.json'))).version;
 const mb = bytes => (bytes / 1e6).toFixed(1) + 'MB'; // as phones count it
 function fail(message) {
@@ -112,6 +117,12 @@ if (APP) {
   for (const game of GAMES) index = swap(index, `href="./${game}/"`, `href="./${game}/index.html"`, 2);
   index = swap(index, '<section id="install" class="install"', '<section id="install" class="install" hidden', 1);
 }
+// './hub.css' → './hub.css?v=<hash>' on the page and in the worker's list (the app has neither cache).
+const versioned = {};
+if (!APP) for (const name of VERSIONED) {
+  versioned[name] = `${name}?v=${hashOf(readFileSync(path.join(hub, name)))}`;
+  index = swap(index, `"./${name}"`, `"./${versioned[name]}"`, 1);
+}
 writeFileSync(path.join(out, 'index.html'), index);
 for (const name of HUB_FILES) copyFileSync(path.join(hub, name), path.join(out, name));
 const hubVersion = versionOf(hub);
@@ -125,16 +136,22 @@ if (APP) {
   writeFileSync(path.join(out, '.nojekyll'), '');
 
   // 4. The service worker stores the whole site on install (pages as their folder).
-  const precache = filesUnder(out)
+  const urlOf = file => './' + (versioned[file] ?? file.replace(/(^|\/)index\.html$/, '$1'));
+  const files = filesUnder(out)
     .filter(file => !NOT_PRECACHED.some(rule => rule.test(file)))
-    .map(file => './' + file.replace(/(^|\/)index\.html$/, '$1'))
-    .sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b));
+    .map(file => [urlOf(file), file])
+    .sort(([a], [b]) => a.split('/').length - b.split('/').length || a.localeCompare(b))
+    .map(([, file]) => file);
+  const precache = files.map(urlOf);
+  // The build line holds a hash of every stored file: any change, even a game fix without a new version number,
+  // changes sw.js, so browsers install it again and refresh the offline copy.
+  const build = hashOf(...files.flatMap(file => [file, readFileSync(path.join(out, file))]));
   const sw = read(path.join(hub, 'sw.js'));
   if (!/^const PRECACHE = .*;$/m.test(sw)) fail('sw.js: no PRECACHE line');
   writeFileSync(path.join(out, 'sw.js'),
-    `// play land ${hubVersion} · acorn-guard ${versions['acorn-guard']} · tuna-land ${versions['tuna-land']} (hub/build.mjs)\n`
+    `// play land ${hubVersion} · acorn-guard ${versions['acorn-guard']} · tuna-land ${versions['tuna-land']} · build ${build} (hub/build.mjs)\n`
     + sw.replace(/^const PRECACHE = .*;$/m, () => `const PRECACHE = ${JSON.stringify(precache)};`));
 
-  const bytes = precache.reduce((sum, url) => sum + statSync(path.join(out, url.endsWith('/') ? url + 'index.html' : url)).size, 0);
-  console.log(`\n✓ site-dist/: ${built}\n  precache ${precache.length} files, ${mb(bytes)}; APK ${apks.length ? apks.join(', ') : 'none'}`);
+  const bytes = files.reduce((sum, file) => sum + statSync(path.join(out, file)).size, 0);
+  console.log(`\n✓ site-dist/: ${built}\n  precache ${precache.length} files, ${mb(bytes)}, build ${build}; APK ${apks.length ? apks.join(', ') : 'none'}`);
 }

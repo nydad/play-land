@@ -21,7 +21,10 @@ try {
       const page = await browser.newPage({ viewport: { width, height }, colorScheme, deviceScaleFactor: width < 600 ? 2 : 1 });
       await page.goto(site.origin + '/play-land/');
       await page.waitForFunction(() => [...document.images].every(img => img.complete && img.naturalWidth > 0));
+      // decoding="async" pictures can still be blank in the first paint: wait until they are decoded and drawn.
+      await page.evaluate(() => Promise.all([...document.images].map(img => img.decode().catch(() => {}))));
       await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       for (const full of [false, true]) {
         const file = path.join(out, `hub-${width}x${height}-${colorScheme}${full ? '-full' : ''}.png`);
         await page.screenshot({ path: file, fullPage: full });

@@ -34,15 +34,16 @@ npm test                                    # site-dist/를 /play-land/ 아래�
 
 | 경로 | 무엇 |
 | --- | --- |
-| `index.html`, `hub.css`, `hub.js` | 허브: 게임 카드(간판, 이름, 한 줄, 버전, 플레이 단추)와 앱 설치 칸 |
+| `index.html`, `hub.css`, `hub.js` | 허브: 게임 카드(간판, 이름, 한 줄, 버전, 플레이 단추)와 앱 설치 칸. 페이지는 `hub.css?v=…`, `hub.js?v=…`처럼 내용 해시를 붙여 부른다 |
 | `manifest.webmanifest`, `icon.svg`, `icon-*.png`, `apple-touch-icon.png` | 'play land' 앱(`display: standalone`, 범위 `./`) |
-| `sw.js` | 사이트의 서비스 워커 하나(캐시 `play-land-v1`) |
+| `sw.js` | 사이트의 서비스 워커 하나(캐시 `play-land-v1`). 첫 줄의 `build …`는 받아 두는 파일 전체의 해시다 |
 | `acorn-guard/`, `tuna-land/` | 사이트용 게임 빌드(`PLAY_LAND_SITE=1`). 페이지가 허브의 매니페스트를 가리키고, 메뉴에 `← play land` 단추가 있다 |
 | `acorn-guard/sw.js` | v2.0이 깔아 둔 게임 전용 서비스 워커를 물리는 사본(`hub/acorn-guard-sw.js`) |
 | `apk/` | APK 파일(있을 때만) |
 | `.nojekyll` | Jekyll 끄기 |
 
 - 카드의 버전은 각 게임의 `package.json`에서 읽는다.
+- 설치 칸은 폰에 맞는 방법만 보여 준다: 안드로이드는 APK 링크(크롬이 설치를 권하면 '앱 설치' 단추도), 아이폰·아이패드는 사파리의 '홈 화면에 추가', 컴퓨터는 둘 다. 설치한 앱으로 열면 방법 대신 '설치한 앱으로 열었어요'가 뜬다.
 - APK는 git에 올리지 않는다. `hub/apk/`에 두거나(`npm run apk`가 만드는 `play-land.apk`, 옛 링크용 `acorn-guard.apk`) `PLAY_LAND_APK_DIR=<폴더> npm run site`로 다른 폴더를 준다. `play-land.apk`가 있으면 허브에 크기를 적고, 없으면 빌드가 경고하고 링크만 남는다. 지금 사이트에 있는 도토리 수비대 APK는 `git show origin/gh-pages:apk/acorn-guard.apk > hub/apk/acorn-guard.apk`로 꺼내 둔다(사이트를 통째로 바꿔 올리므로 빠뜨리면 옛 링크가 끊긴다).
 - 올리기: `site-dist/` 안의 파일을 그대로 `gh-pages` 브랜치 뿌리에 커밋한다. 서비스 워커와 옛 워커 물리기는 [acorn-guard/docs/DEPLOY.md](acorn-guard/docs/DEPLOY.md)의 'play land 사이트'에 있다.
 - 아이콘은 `hub/icon.svg`에서 `npm run icons`로 다시 그린다. 허브 스크린숏은 `npm run shots -- <폴더>`.
@@ -78,6 +79,6 @@ npm run app && npm run test:app   # 앱용 빌드를 앱의 웹뷰처럼(https:/
 
 ## 오프라인과 저장
 
-- 허브를 한 번 열면 서비스 워커가 허브와 두 게임(페이지, 간판, 아이콘, 도토리 수비대 글꼴)을 받아 둔다. 그 뒤로는 인터넷 없이 어느 게임이든 열린다. 페이지는 인터넷을 먼저 보고(4초 안에 답이 없으면 받아 둔 판), 나머지 파일은 받아 둔 것을 주고 뒤에서 새로 받는다.
+- 허브를 한 번 열면 서비스 워커가 허브와 두 게임(페이지, 간판, 아이콘, 도토리 수비대 글꼴)을 받아 둔다. 그 뒤로는 인터넷 없이 어느 게임이든 열린다. 페이지는 인터넷을 먼저 보고(4초 안에 답이 없거나 서버가 오류를 주면 받아 둔 판), 나머지 파일은 받아 둔 것을 주고 뒤에서 새로 받는다. 받다가 빠진 파일이 있어도 설치는 끝나고, 빠진 파일은 다음에 열 때 받는다. 사이트 파일이 하나라도 바뀌면 다음 방문 때 받아 둔 판을 모두 새로 받는다.
 - 참치랜드의 글꼴(Google Fonts)은 처음 받을 때 같이 받아 둔다. 받아 둔 것 없이 인터넷이 끊기면 기본 글꼴로 돈다.
 - 저장은 게임마다 이 주소(`nydad.github.io`)의 브라우저 저장소에 남는다. Firebase 주소에서 하던 판과는 따로다. 허브로 돌아가도 판은 남는다(도토리 수비대는 마지막 저장 지점부터, 참치랜드는 떠난 그 자리부터).

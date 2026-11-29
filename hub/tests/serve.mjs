@@ -1,7 +1,8 @@
 // A static server for the built site, like GitHub Pages under a subpath: '/play-land/' answers with
 // site-dist/index.html, a folder without its slash moves there (301). Used by tests/site.mjs and scripts/shots.mjs.
 //   mounts     { '/play-land/': '<dir>', ... }
-//   override   (pathname, { body, type, cache } | null): answer one path with something else (an old site)
+//   override   (pathname, { body, type, cache, status } | null): answer one path with something else (an old site,
+//              a missing file, a server error)
 //   down       true cuts the network: every request's connection is dropped
 //   log        every request as 'METHOD /path'
 import http from 'node:http';
@@ -30,7 +31,8 @@ export async function startServer({ port = 5303, host = '127.0.0.1', mounts }) {
     catch { res.writeHead(400).end(); return; }
     const answer = overrides.get(pathname);
     if (answer) {
-      res.writeHead(200, { 'Content-Type': answer.type, 'Cache-Control': answer.cache || 'no-cache' }).end(answer.body);
+      res.writeHead(answer.status || 200, { 'Content-Type': answer.type || 'text/plain', 'Cache-Control': answer.cache || 'no-cache' })
+        .end(answer.body ?? '');
       return;
     }
     const mount = Object.keys(mounts).find(prefix => pathname.startsWith(prefix) || pathname === prefix.slice(0, -1));

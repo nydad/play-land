@@ -188,9 +188,6 @@ html, body {
 .ag-way.surge { box-shadow: inset 0 0 0 1px #ffb15c; background: #ff9b5a33; }
 .ag-way-sign { display: inline-flex; align-items: center; gap: 0; padding: 0 4px 0 1px; margin-right: 1px; border-radius: 7px; background: var(--sky); color: var(--ink); font-size: 12px; line-height: 17px; }
 #ui .ag-way-sign .ag-art { width: 13px; height: 13px; }
-.ag-way [data-side="E"] { rotate: 90deg; }
-.ag-way [data-side="S"] { rotate: 180deg; }
-.ag-way [data-side="W"] { rotate: -90deg; }
 #ui .ag-way .ag-face { width: 19px; height: 19px; padding: 0; background: none; }
 .ag-way .ag-face.tiered { box-shadow: 0 0 0 1.5px var(--tier); }
 /* Next-wave threats, each with the unlocked towers that counter it. Stays on the one wave row; where the
@@ -775,9 +772,11 @@ html, body {
   .ag-level-note {font-size:11px;line-height:1.1;}
   .ag-tray-body {max-height:36dvh;}
   /* v2.1: the skill pad keeps its corner, so the tower panel is narrower and its lines wrap: the sheet grows to
-     fit it, and where it still has to scroll (568×320) the upgrade, aim and sell buttons stay pinned in view. */
-  .ag-tray-body:has(.ag-tower-summary) {max-height:46dvh;}
-  .ag-tray-body > .ag-tower-actions {position:sticky;bottom:0;z-index:1;margin-top:0;padding-top:6px;background:var(--paper);}
+     fit it, and where it still has to scroll (568×320) the upgrade, aim and sell buttons stay pinned in view.
+     Not over a branch choice: there the branch cards are what the player scrolls to. */
+  .ag-tray-body:has(.ag-tower-summary), .ag-tray-body:has(.ag-branches:not([hidden])) {max-height:46dvh;}
+  .ag-tray-body:not(:has(.ag-branches:not([hidden]))) > .ag-tower-actions {position:sticky;bottom:0;z-index:1;margin-top:0;
+    padding-top:6px;background:var(--paper);}
   /* A short screen keeps a build card to its face, name, matchups, roads and price (the role is in the book),
      and the sheet is one card tall so the price is never cut off. */
   .ag-build-card > .ag-art {width:30px;height:30px;}

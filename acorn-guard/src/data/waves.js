@@ -46,8 +46,9 @@ export const WAVES = [
     lesson('동쪽에 단단한 달팽이가 와요. 낙엽 덫 곁에 밤송이 대포를 세워요.', line('snail', 'E', 1, 0, 0), line('snail', 'N', 1, 10, 10), line('weasel', 'N', 8, 10, 36), line('weasel', 'E', 2, 18, 30)),
     wave(line('snail', 'N', 2, 0, 18), line('mole', 'E', 1, 10, 10), line('mole', 'N', 2, 26, 39), ants('N', 4, 28), ants('N', 4, 38)),
     lesson('너구리가 도토리를 주워 가요. 길을 따라 먼저 주워요.', line('raccoon', 'N', 3, 0, 8), line('raccoon', 'E', 3, 16, 40), line('weasel', 'N', 4, 20, 31), line('weasel', 'E', 2, 22, 33)),
-    // The crunch: while the boar's roar stops the north towers, the east road has to hold alone.
-    crunch('pincer', '멧돼지 대장이 북쪽으로 오는 사이 동쪽에서 달팽이 행렬과 너구리가 한꺼번에 와요. 두 길을 함께 지켜요!', boss('boar', 'N', 12), line('weasel', 'N', 4, 4, 34), line('snail', 'E', 3, 12, 20), line('raccoon', 'E', 2, 14, 20), ants('E', 2, 14), ants('E', 2, 34)),
+    // The crunch: the boar and a snail column test the north road built in chapter 1 (its roar stops the towers there)
+    // while raccoons and ant swarms press the east road, which has to hold alone.
+    crunch('pincer', '멧돼지 대장이 달팽이 행렬과 북쪽으로 오는 사이 동쪽에서 너구리와 개미 떼가 한꺼번에 와요. 두 길을 함께 지켜요!', boss('boar', 'N', 12), line('snail', 'N', 3, 12, 20), line('weasel', 'N', 2, 4, 34), line('raccoon', 'E', 2, 14, 20), ants('E', 4, 14), ants('E', 4, 30)),
     wave(line('mole', 'E', 3, 0, 32), line('mouse', 'E', 4, 9, 26), line('raccoon', 'N', 4, 12, 40), ants('N', 3, 29), ants('N', 3, 42)),
     wave(line('snail', 'N', 3, 0, 36), line('weasel', 'E', 3, 27, 31.8), ants('E', 4, 5), ants('E', 4, 37), line('mole', 'E', 2, 20, 44), line('mole', 'E', 1, 34, 34), line('weasel', 'E', 2, 31, 31.6)),
     wave(line('raccoon', 'E', 5, 0, 33), line('snail', 'N', 3, 8, 41), line('weasel', 'E', 6, 30, 46)),

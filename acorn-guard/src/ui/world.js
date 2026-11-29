@@ -1,6 +1,9 @@
 import { MAP, ORCHARD_IDS } from '../data/map.js';
+import { HILL } from '../art/index.js';
+import { roadColor, roadsInPlay } from '../view/roads.js';
 import { icon,towerColors } from './icons.js';
 import { el,visible,flag,label } from './dom.js';
+import { makePointers, measureKeepOut, edgeSpot } from './pointers.js';
 
 export function makeMap(canvas) {
   // Draw the terrain once per chapter. Fixed internal resolution is crisp at both HUD sizes.
@@ -12,7 +15,10 @@ export function makeMap(canvas) {
   const bounds=MAP.bounds;
   const scale=211/Math.max(bounds.maxX-bounds.minX,bounds.maxZ-bounds.minZ);
   const tx=128-scale*(bounds.maxX+bounds.minX)/2, ty=128-scale*(bounds.maxZ+bounds.minZ)/2;
-  let cached='';
+  const forecast=new Set(), live=new Set();
+  let cached='', shown=96;
+  // The map's size on screen (47 px on a phone, 120 px on a desktop), for marks that keep a readable size.
+  new ResizeObserver(()=>{ shown=Math.max(40,canvas.clientWidth || 96); }).observe(canvas);
   function area(context,rect,color) {
     context.fillStyle=color;
     context.fillRect(rect[0],rect[1],rect[2]-rect[0],rect[3]-rect[1]);
@@ -21,6 +27,24 @@ export function makeMap(canvas) {
     ctx.beginPath(); ctx.arc(x,z,r,0,Math.PI*2);
     ctx.fillStyle=color; ctx.fill();
     if(outline) { ctx.lineWidth=1; ctx.strokeStyle=outline; ctx.stroke(); }
+  }
+  function road(path) {
+    ctx.beginPath();
+    for(let i=0;i<path.points.length;i++) {
+      const p=path.points[i];
+      if(i) ctx.lineTo(p[0],p[1]); else ctx.moveTo(p[0],p[1]);
+    }
+    ctx.stroke();
+  }
+  // v2.1 plot marks, sized in screen pixels (u: map metres per CSS pixel) so they still read on the 47 px phone map.
+  function tree(x,z,u) {
+    ctx.fillStyle='#6b4527'; ctx.fillRect(x-.8*u,z,1.6*u,2.6*u);
+    ctx.beginPath(); ctx.arc(x,z-.8*u,2.7*u,0,Math.PI*2);
+    ctx.fillStyle='#5fae3a'; ctx.fill(); ctx.lineWidth=.8*u; ctx.strokeStyle='#22401a'; ctx.stroke();
+  }
+  function hill(x,z,u) {
+    ctx.beginPath(); ctx.moveTo(x-3*u,z+1.6*u); ctx.quadraticCurveTo(x,z-3.4*u,x+3*u,z+1.6*u); ctx.closePath();
+    ctx.fillStyle='#b38d55'; ctx.fill(); ctx.lineWidth=.8*u; ctx.strokeStyle='#4a3214'; ctx.stroke();
   }
   return function draw(s) {
     const key=s.chapter+'|'+s.openPaths.join(',');
@@ -46,9 +70,30 @@ export function makeMap(canvas) {
     }
     ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(terrain,0,0);
     ctx.setTransform(scale,0,0,scale,tx,ty);
+    const u=256/(scale*shown);
+    // v2.1: the roads in play (the next wave's, the ones with animals now) in their colours, burrow first.
+    roadsInPlay(s,forecast,live);
+    ctx.lineJoin='round'; ctx.lineCap='round';
+    const blink=.78+.22*Math.sin(performance.now()/190);
+    for(const path of MAP.paths) {
+      if(!s.openPaths.includes(path.id) || !(forecast.has(path.id) || live.has(path.id))) continue;
+      const color=roadColor(path.id);
+      ctx.globalAlpha=forecast.has(path.id) && !live.has(path.id) ? blink : 1;
+      ctx.strokeStyle='#2a1a10'; ctx.lineWidth=4.4*u; road(path);
+      ctx.strokeStyle=color; ctx.lineWidth=2.8*u; road(path);
+      const [x,z]=path.points[0];
+      point(x,z,3.6*u,color,'#2a1a10');
+    }
+    ctx.globalAlpha=1;
     const b=s.barn;
     ctx.fillStyle='#844b32'; ctx.fillRect(b.x-2.3,b.z-2.2,4.6,4.4);
     ctx.beginPath(); ctx.moveTo(b.x-3.6,b.z-1.4); ctx.lineTo(b.x,b.z-5); ctx.lineTo(b.x+3.6,b.z-1.4); ctx.fillStyle='#f8b865'; ctx.fill();
+    // v2.1: high ground under whatever stands on it, a sapling on every empty orchard plot.
+    for(const p of s.plots) {
+      if(!p.open) continue;
+      if(p.high) hill(p.x,p.z,u);
+      else if(p.towerId==null && ORCHARD_IDS.has(p.id)) tree(p.x,p.z,u);
+    }
     for(const t of s.towers) point(t.x,t.z,1.8,towerColors[t.type],'#473628');
     for(const e of s.enemies) point(e.x,e.z,e.boss?3.6:1.17,e.boss?'#b72138':'#df5840',e.boss?'#ffdb72':null);
     for(const c of s.crates) {ctx.fillStyle='#ffcd3e';ctx.fillRect(c.x-1.9,c.z-1.9,3.8,3.8);}
@@ -57,10 +102,22 @@ export function makeMap(canvas) {
 }
 
 const rotations=Array.from({length:361},(_,i)=>'rotate('+(i-180)+'deg)');
+// v2.1 field tags: within FIELD_R m of an empty orchard or hill plot, its kind floats above the plot itself.
+const FIELD_R=4.5;
+// The 언덕 터 mark: the mound, its stone wall and red pennant, as the 3D plot has them.
+const HILL_ICON='<svg class="ag-icon" viewBox="0 0 40 40" aria-hidden="true" focusable="false" stroke-linejoin="round" stroke-linecap="round">'+
+  '<path d="M3 35q2-14 17-15 15 1 17 15z" fill="#93a659" stroke="#3a291f" stroke-width="2"/>'+
+  '<path d="M6 30h28" stroke="#c2c1b1" stroke-width="4"/><path d="M6 30h28" stroke="#757f84" stroke-width="1.2" stroke-dasharray="4 3"/>'+
+  '<path d="M25 20V4" stroke="#3a291f" stroke-width="2.2"/><path d="m25 4 10 3.5L25 11z" fill="#e2553f" stroke="#3a291f" stroke-width="1.6"/></svg>';
 export function makeWorld(layer, tray, safe, project) {
   const pixels=[];
-  const tags=[], pins=[], alerts=[], near=[], targets=[], towerMap=new Map();
-  let tagCount=0, pinCount=0, alertCount=0, width=0,height=0,left=0,right=0,top=0,bottom=0,trayHeight=0;
+  const tags=[], pins=[], alerts=[], near=[], targets=[], towerMap=new Map(), fields=[], fieldTags=[];
+  // The HUD controls edge arrows keep clear of, and the edge spots taken this frame.
+  const keepOut=[], taken=[], spot={x:0,y:0}, box={x0:0,x1:0,y0:0,y1:0}, pinSpots=[];
+  const inside=p=>p.onScreen && p.x>=box.x0 && p.x<=box.x1 && p.y>=box.y0+20 && p.y<=box.y1;
+  // #ui: the controls to keep clear of live beside the world layer and in the band above it.
+  const root=layer.parentElement?.parentElement ?? document;
+  let tagCount=0, pinCount=0, alertCount=0, fieldCount=0, width=0,height=0,left=0,right=0,top=0,bottom=0,trayHeight=0,measured=0;
   function measure() {
     width=window.innerWidth; height=window.innerHeight;
     for(let i=pixels.length;i<=Math.max(width,height);i++) pixels.push(i+'px');
@@ -82,11 +139,14 @@ export function makeWorld(layer, tray, safe, project) {
     if(node._agX!==x) {node._agX=x;node.style.setProperty('--x',pixels[x] ?? x+'px');}
     if(node._agY!==y) {node._agY=y;node.style.setProperty('--y',pixels[y] ?? y+'px');}
   }
+  const pointers=makePointers(layer,project,place);
   function reset() {
     for(const n of tags) visible(n,false);
     for(const n of pins) visible(n,false);
     for(const n of alerts) visible(n,false);
-    near.length=targets.length=0; tagCount=pinCount=alertCount=0; towerMap.clear();
+    for(const n of fieldTags) visible(n,false);
+    pointers.reset();
+    near.length=targets.length=fields.length=0; tagCount=pinCount=alertCount=fieldCount=0; towerMap.clear();
   }
   function tagAt(i) {
     if(tags[i]) return tags[i];
@@ -100,8 +160,14 @@ export function makeWorld(layer, tray, safe, project) {
     n.append(el('i'),el('span'));
     layer.append(n); return pins[i]=n;
   }
+  function fieldAt(i) {
+    if(fieldTags[i]) return fieldTags[i];
+    const n=el('div','ag-world-tag ag-field-tag');
+    n.append(el('b'));
+    layer.append(n); return fieldTags[i]=n;
+  }
   function refresh(s,sim,recommended) {
-    near.length=targets.length=0;
+    near.length=targets.length=fields.length=0;
     towerMap.clear();
     for(const t of s.towers) {
       towerMap.set(t.id,t);
@@ -109,14 +175,20 @@ export function makeWorld(layer, tray, safe, project) {
     }
     for(const p of s.plots) {
       const suggested=p.id===recommended;
+      const orchard=ORCHARD_IDS.has(p.id);
+      // v2.1: an empty orchard or hill plot close by names itself above the plot (the field tag); its pad
+      // tag then only keeps the 추천 band, if it has one.
+      const field=p.open && p.towerId==null && (orchard || p.high) &&
+        Math.min((p.x-s.hero.x)**2+(p.z-s.hero.z)**2,(p.padX-s.hero.x)**2+(p.padZ-s.hero.z)**2)<=FIELD_R**2;
+      if(field) fields.push(p);
       if(!p.open || (!suggested && (p.padX-s.hero.x)**2+(p.padZ-s.hero.z)**2>196)) continue;
       const t=towerMap.get(p.towerId);
       const info=t ? sim.towerInfo(t.id) : null;
       const n=tagAt(near.length);
       // Lv5 pads are everywhere late in the game: a short tag, the full hint only right next to it.
       const close=(p.padX-s.hero.x)**2+(p.padZ-s.hero.z)**2<=16;
-      // v2: orchard plots say so; upgrades and boosts are bought with the panel button (U).
-      let tag=ORCHARD_IDS.has(p.id) ? '+ 나무 터' : '+ 짓기';
+      // v2: orchard plots say so; upgrades and boosts are bought with the panel button (U). v2.1: so do hills.
+      let tag=orchard ? '+ 나무 터' : p.high ? '+ 언덕 터' : '+ 짓기';
       if(info?.boostable) tag=close?'가속 버튼으로 10초':'가속';
       else if(info?.level===5) tag='최고 단계';
       else if(info?.branchChoice) tag='갈래 선택';
@@ -132,33 +204,53 @@ export function makeWorld(layer, tray, safe, project) {
         if(close && more>0) tag+=' · 웨이브마다 +'+more;
       }
       label(n.children[1],tag);
+      visible(n.children[1],!field);
       flag(n,'boost-pad',!!info?.boostable);
       visible(n.children[0],suggested);
-      if(suggested) targets.push({obj:{x:p.padX,z:p.padZ},art:'build',y:.42,suggested:true});
       near.push(p);
     }
     for(let i=near.length;i<tagCount;i++) visible(tags[i],false);
     tagCount=near.length;
+    for(let i=0;i<fields.length;i++) {
+      const p=fields[i], n=fieldAt(i), hill=!ORCHARD_IDS.has(p.id);
+      if(n._agKind!==hill) {
+        n._agKind=hill;
+        flag(n,'hill',hill);
+        n.firstChild.innerHTML=(hill?HILL_ICON:icon('tree'))+(hill?'언덕 터':'나무 터');
+      }
+    }
+    for(let i=fields.length;i<fieldCount;i++) visible(fieldTags[i],false);
+    fieldCount=fields.length;
     for(const e of s.enemies) if(e.boss || e.type==='toad') targets.push({obj:e,art:e.type,y:1.5});
     for(const c of s.crates) targets.push({obj:c,art:'crate',y:1});
     if(s.barn.hp<30) targets.push({obj:s.barn,art:'barn',y:1});
+    // v2.1: the recommended pad and the forecast burrows point from the screen edge (pointers.js).
+    pointers.refresh(s,recommended);
+    // The HUD controls move (the tray opens, skill buttons come and go): re-measure them now and then.
+    if(++measured%4===1) measureKeepOut(root,keepOut);
   }
   function position() {
     // CONTRACT-GAP: projection result allocation belongs to worldToScreen. The UI
     // consumes each result immediately, so the view can safely reuse one object.
     const x0=left+23,x1=width-right-23,y0=top+68;
     const y1=Math.max(y0+32,height-bottom-23-(tray.classList.contains('open')?trayHeight:0));
-    const inside=p=>p.onScreen && p.x>=x0 && p.x<=x1 && p.y>=y0+20 && p.y<=y1;
+    box.x0=x0; box.x1=x1; box.y0=y0; box.y1=y1;
+    taken.length=0;
     for(let i=0;i<near.length;i++) {
       const p=near[i], n=tags[i], pos=project(p.padX,.42,p.padZ);
-      visible(n,n.firstChild.hidden ? pos.onScreen : inside(pos));
+      visible(n,n.firstChild.hidden ? pos.onScreen && !n.children[1].hidden : inside(pos));
+      if(pos.onScreen) place(n,pos.x,pos.y);
+    }
+    for(let i=0;i<fields.length;i++) {
+      const p=fields[i], n=fieldTags[i], pos=project(p.x,(p.high?HILL.top:0)+2.2,p.z);
+      visible(n,pos.onScreen);
       if(pos.onScreen) place(n,pos.x,pos.y);
     }
     let count=0,warnings=0;
     const cx=width/2,cy=height/2;
     for(let i=0;i<targets.length;i++) {
       const target=targets[i], p=target.obj, pos=project(p.x,target.y,p.z);
-      if(target.suggested ? inside(pos) : pos.onScreen) {
+      if(pos.onScreen) {
         if(target.near) {
           let bubble=alerts[warnings];
           if(!bubble) {
@@ -171,35 +263,27 @@ export function makeWorld(layer, tray, safe, project) {
         continue;
       }
       if(!Number.isFinite(pos.x) || !Number.isFinite(pos.y)) continue;
-      const dx=pos.x-cx,dy=pos.y-cy;
-      const k=Math.min(dx>0?(x1-cx)/dx:dx<0?(x0-cx)/dx:Infinity,
-        dy>0?(y1-cy)/dy:dy<0?(y0-cy)/dy:Infinity);
-      if(!Number.isFinite(k)) continue;
+      const dx=pos.x-(x0+x1)/2,dy=pos.y-(y0+y1)/2;
+      // v2.1: the same edge rules as the pointers: clear of the HUD controls and of each other.
+      if(!edgeSpot(dx,dy,box,keepOut,taken,17,spot)) continue;
       const n=pinAt(count++);
       visible(n,true);
       if(n._art!==target.art) {
         n._art=target.art;
-        if(target.suggested) n.lastChild.textContent='추천';
-        else n.lastChild.innerHTML=icon(target.art);
-        flag(n,'suggested',target.suggested);
+        n.lastChild.innerHTML=icon(target.art);
         flag(n,'danger',target.art==='warn'||target.art==='barn');
       }
-      let x=Math.max(x0,Math.min(x1,cx+dx*k)), y=Math.max(y0,Math.min(y1,cy+dy*k));
-      // Spread co-located edge targets along the same edge.
-      for(let j=0;j<count-1;j++) {
-        if(Math.abs(x-pins[j]._agX)<28 && Math.abs(y-pins[j]._agY)<28) {
-          if(x===x0 || x===x1) y=pins[j]._agY+30<=y1?pins[j]._agY+30:pins[j]._agY-30;
-          else x=pins[j]._agX+30<=x1?pins[j]._agX+30:pins[j]._agX-30;
-        }
-      }
-      place(n,Math.max(x0,Math.min(x1,x)),Math.max(y0,Math.min(y1,y)));
-      const angle=Math.round(Math.atan2(dy,dx)*180/Math.PI);
+      place(n,spot.x,spot.y);
+      const used=pinSpots[count] ?? (pinSpots[count]={x:0,y:0});
+      used.x=n._agX; used.y=n._agY; taken.push(used);
+      const angle=Math.round(Math.atan2(pos.y-cy,pos.x-cx)*180/Math.PI);
       if(n._angle!==angle) {n._angle=angle;n.firstChild.style.transform=rotations[angle+180];}
     }
     for(let i=count;i<pinCount;i++) visible(pins[i],false);
     for(let i=warnings;i<alertCount;i++) visible(alerts[i],false);
     pinCount=count;
     alertCount=warnings;
+    pointers.position(box,inside,keepOut,taken);
   }
   return {refresh,position,reset};
 }

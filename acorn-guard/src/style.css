@@ -478,6 +478,19 @@ html, body {
 #ui .ag-title > button { width:min(100%,266px); min-height:50px; padding:9px 20px; border-width:3px; border-radius:22px; font-size:22px; box-shadow:0 4px 0 #694326,0 8px 16px #39200e44; }
 #ui .ag-title > button.ag-secondary { width:min(100%,210px); min-height:44px; border-width:2px; font-size:16px; }
 .ag-title > button small { color:#354e51; }
+/* v2.1 review: a title with both saves (and, in the play land build, ← play land) overflowed 320×568 and every
+   landscape phone. The endless forest's continue and new run share one row in a box named after it, and
+   ← play land shares the last row with 이 기기 기록. */
+.ag-forest {position:relative;width:min(100%,266px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
+  margin-top:7px;padding:14px 6px 7px;border:2px solid var(--ink);border-radius:20px;background:#fff6dfe6;box-shadow:0 3px 0 #694326;}
+.ag-forest-label {position:absolute;top:-11px;left:50%;translate:-50% 0;padding:1px 10px;border:2px solid var(--ink);border-radius:10px;
+  background:var(--gold);font-size:14px;line-height:1.2;white-space:nowrap;}
+#ui .ag-forest > button {min-width:0;min-height:46px;padding:4px 6px;border-width:2px;border-radius:16px;background:var(--gold);
+  font-size:19px;line-height:1.1;box-shadow:0 3px 0 #8b6844;}
+.ag-title-row {display:flex;gap:6px;width:min(100%,266px);}
+#ui .ag-title-row > button {flex:1 1 0;min-width:0;min-height:44px;padding:4px 6px;border-width:2px;border-radius:20px;background:#fffaf0;
+  font-size:16px;line-height:1.1;box-shadow:0 4px 0 #694326,0 8px 16px #39200e44;}
+.ag-panel :is(.ag-forest,.ag-title-row) small {font-size:12px;color:#354e51;}
 .ag-guide { width:min(100%,650px); }
 .ag-tabs { display:flex; justify-content:center; gap:5px; }
 #ui .ag-tabs button {flex:1;font-size:15px; padding:5px 3px;box-shadow:0 2px 0 #b39166;}
@@ -711,6 +724,9 @@ html, body {
   .ag-logo {font-size:52px;}
   .ag-logo > .ag-art {width:40px;height:40px;}
   #ui .ag-title > button {min-height:46px;font-size:20px;width:min(100%,248px);}
+  .ag-forest, .ag-title-row {width:min(100%,248px);}
+  /* A title with both saves gives its buttons a little of the logo's height. */
+  .ag-panel.ag-title:has(.ag-forest) .ag-logo-img {max-height:20dvh;}
   .ag-panel {padding:16px 13px 18px;gap:8px;border-radius:21px;}
   .ag-perk-deck {grid-template-columns:1fr;gap:7px;}
   #ui .ag-perk-card {display:grid;grid-template-columns:49px auto 1fr;grid-template-rows:auto auto;column-gap:7px;row-gap:3px;align-content:center;text-align:left;min-height:74px;padding:8px 10px;}
@@ -771,6 +787,15 @@ html, body {
   .ag-levels {padding:2px 6px 3px;gap:1px 6px;}
   #ui .ag-level-row button {min-height:30px;padding-block:0;font-size:14px;}
   .ag-level-note {font-size:11px;line-height:1.1;}
+  /* With a story save 새로 시작 and 이어 하기 sit side by side, so a title with both saves fits (v2.1 review). */
+  .ag-panel.ag-title:has(> .ag-primary + .ag-primary) {display:grid;grid-template-columns:repeat(2,minmax(0,130px));
+    justify-content:center;justify-items:center;align-content:start;}
+  .ag-panel.ag-title:has(> .ag-primary + .ag-primary) > * {grid-column:1/-1;}
+  #ui .ag-panel.ag-title > .ag-primary:is(:has(+ .ag-primary), .ag-primary + *) {grid-column:auto;width:100%;padding-inline:6px;}
+  .ag-panel.ag-title > .ag-primary small {font-size:11px;}
+  .ag-panel.ag-title:has(.ag-forest) .ag-logo-img {max-height:17dvh;}
+  .ag-forest {margin-top:6px;padding-top:12px;}
+  #ui .ag-forest > button {min-height:44px;font-size:17px;}
   /* v2.1: with the play speed row the settings take three toggles a row and put graphics beside speed, so
      돌아가기 stays in view. */
   .ag-settings-grid {grid-template-columns:repeat(6,1fr);gap:6px;}

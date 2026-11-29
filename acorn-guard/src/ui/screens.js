@@ -166,23 +166,39 @@ export function makeScreens(overlay, game, api) {
       delete main.dataset.initial;c.dataset.initial='';panel.append(c);
     }
     const forest=titleData?.endless;
-    if(forest?.unlocked) endlessButtons(forest.save,title);
+    if(forest?.unlocked) endlessButtons(forest.save,title,true);
     const best=records().fair;
     const r=button('이 기기 기록',recordBook,'ag-secondary');
     const chapters=best.times.filter(t=>t!=null).length;
     if(best.total!=null) r.append(el('small','','전체 시간 · '+clock(best.total)));
     else if(best.endless) r.append(el('small','','끝없는 숲 · 웨이브 '+best.endless));
     else if(chapters) r.append(el('small','',chapters+'장까지 지켰어요'));
-    panel.append(r);focus();
-    if(PLAY_LAND) panel.append(hubButton(()=>menu({action:'hub'})));
+    // play land: ← play land shares the last row with 이 기기 기록 (v2.1 review: below the fold at 360×640 with saves).
+    if(PLAY_LAND) {
+      const row=el('div','ag-title-row');
+      row.append(r,hubButton(()=>menu({action:'hub'})));panel.append(row);
+    } else panel.append(r);
+    focus();
   }
-  function endlessButtons(save,backTo) {
+  // compact (the title): with a save the forest's two buttons share one row in a box named after it, so a title
+  // with both saves fits a 320×568 phone and a landscape screen without scrolling (v2.1 review).
+  function endlessButtons(save,backTo,compact=false) {
+    const again=()=>newRun('endless',backTo);
     if(save) {
-      const progress=['웨이브 '+save.wave,levelNames[save.difficulty]].filter(Boolean).join(' · ');
-      panel.append(button('끝없는 숲 이어 하기 ('+progress+')',
-        ()=>menu({action:'endless',resume:true}),'ag-gold'));
+      const progress='('+['웨이브 '+save.wave,levelNames[save.difficulty]].filter(Boolean).join(' · ')+')';
+      const resume=()=>menu({action:'endless',resume:true});
+      if(compact) {
+        const box=el('div','ag-forest'),go=button('이어 하기',resume,'ag-gold'),fresh=button('새로 시작',again,'ag-gold');
+        box.setAttribute('role','group');box.setAttribute('aria-label','끝없는 숲');
+        go.append(el('small','',progress));
+        // Named with the forest, as before (the story's 이어 하기 keeps its own name).
+        go.setAttribute('aria-label','끝없는 숲 이어 하기 '+progress);fresh.setAttribute('aria-label','끝없는 숲 새로 시작');
+        box.append(el('b','ag-forest-label','끝없는 숲'),go,fresh);panel.append(box);
+        return;
+      }
+      panel.append(button('끝없는 숲 이어 하기 '+progress,resume,'ag-gold'));
     }
-    panel.append(button(save?'끝없는 숲 새로 시작':'끝없는 숲',()=>newRun('endless',backTo),'ag-gold'));
+    panel.append(button(save?'끝없는 숲 새로 시작':'끝없는 숲',again,'ag-gold'));
   }
   function endlessSave() {
     return api.getEndlessSave ? api.getEndlessSave() : titleData?.endless?.save;

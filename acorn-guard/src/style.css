@@ -539,8 +539,9 @@ html, body {
   -webkit-mask-image:linear-gradient(transparent,#000 6px calc(100% - 14px),transparent);
   mask-image:linear-gradient(transparent,#000 6px calc(100% - 14px),transparent);
 }
-.ag-brief-body > *, .ag-brief-col > * {flex-shrink:0;}
-.ag-brief-col {display:contents;}
+.ag-brief-body > * {flex-shrink:0;}
+/* The sections, one under the other (two balanced columns on a short landscape screen). */
+.ag-brief-parts, .ag-brief-part {display:flex;flex-direction:column;gap:6px;}
 .ag-brief-body > p {font-size:15px;line-height:1.3;text-align:center;}
 .ag-brief-body .ag-subheading {font-size:14px;color:#715035;}
 .ag-roads {display:grid;gap:5px;}
@@ -736,6 +737,10 @@ html, body {
   .ag-perk-card > span:not(.ag-art) {grid-column:2/4;grid-row:2;font-size:14px;}
   .ag-perk-card.epic::after {top:3px;right:7px;font-size:15px;}
 }
+/* A narrow phone: a briefing row's name takes only its own width, so the notes beside it wrap less. */
+@media (max-width: 400px) {
+  .ag-brief-row, :is(.ag-brief-towers,.ag-brief-skills) .ag-brief-row {grid-template-columns:28px auto 1fr;}
+}
 /* Below 340 px the barn pill needs the room: the speed is chosen in the pause menu's settings (and G). */
 @media (max-width: 340px) {
   #ui .ag-tools .ag-speed {display:none;}
@@ -823,11 +828,13 @@ html, body {
   .ag-tray-body:has(.ag-build-list) {max-height:42dvh;}
   /* The call button's overlap line wraps, leaving the forecast its roads. */
   #ui .ag-call {max-width:150px;white-space:normal;text-align:center;}
-  /* The briefing spreads into two columns: the roads and bosses beside the tiers, newcomers and openings. */
-  .ag-panel.ag-briefing {width:min(100%,720px);}
-  .ag-panel > .ag-brief-body {display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:4px 14px;}
-  .ag-brief-body > p {grid-column:1/-1;}
-  .ag-brief-col {display:flex;flex-direction:column;gap:6px;min-width:0;}
+  /* The briefing's sections flow into two balanced columns, each section whole, and the heading and the
+     panel's foot give the rows a little more height. */
+  .ag-panel.ag-briefing {width:min(100%,720px);padding-bottom:10px;}
+  .ag-briefing .ag-heading {font-size:clamp(20px,3.4vw,24px);}
+  .ag-panel > .ag-brief-body {gap:4px;padding-bottom:8px;}
+  .ag-brief-parts {display:block;columns:2;column-gap:14px;}
+  .ag-brief-part {break-inside:avoid;margin-bottom:6px;}
 }
 /* play land build, anywhere but a short landscape screen: '← play land' shares the pause menu's last row with
    제목 화면, so the menu fits a 320×568 phone without scrolling. */

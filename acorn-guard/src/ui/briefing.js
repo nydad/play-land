@@ -22,10 +22,11 @@ function sideOf(id) {
   const dx=p.points[0][0]-MAP.barn.x,dz=p.points[0][1]-MAP.barn.z;
   return Math.abs(dx)>Math.abs(dz) ? (dx>0?'E':'W') : dz>0?'S':'N';
 }
-// v2.1: every lane is a road on the ground; flyers follow the roads above the walkers.
+// v2.1: every lane is a road on the ground; flyers follow the roads above the walkers. A line never breaks inside
+// its name ('남쪽 길' with a no-break space: the briefing's boss line left '길' alone on a 320 px phone).
 export function road(id) {
   const side=sideOf(id);
-  return {id,side,short:SHORT[side] ?? id,name:(side ? SIDES[side] : id)+' 길'};
+  return {id,side,short:SHORT[side] ?? id,name:(side ? SIDES[side] : id)+'\u00a0길'};
 }
 function rank(id) {
   const i=ORDER.indexOf(id);

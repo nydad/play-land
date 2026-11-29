@@ -450,18 +450,21 @@ export function makeScreens(overlay, game, api) {
     const brief=endless?endlessBrief(s):chapterBrief(s.chapter);
     open(review?'brief':'intro',endless?'끝없는 숲':s.chapter+'장 · '+ch.name);
     panel.classList.add('ag-briefing');briefAt=performance.now();
-    // Two columns on a short landscape screen (the roads and bosses, then the rest); one on a phone held upright.
-    const body=el('div','ag-brief-body'),where=el('div','ag-brief-col'),what=el('div','ag-brief-col');
-    let into=where;
-    const head=text=>into.append(el('h3','ag-subheading',text));
+    // Each section is one part. A phone held upright reads them in one column; on a short landscape screen they
+    // flow into two balanced columns (v2.1 review: the roads and bosses had a column of their own, half empty,
+    // while the other one scrolled two screens).
+    const body=el('div','ag-brief-body'),parts=el('div','ag-brief-parts');
+    let into=null;
+    const part=(...nodes)=>{into=parts.appendChild(el('section','ag-brief-part'));into.append(...nodes);};
+    const head=text=>part(el('h3','ag-subheading',text));
     const list=cls=>into.appendChild(el('div','ag-brief-list'+(cls?' '+cls:'')));
     function row(parent,id,name,...notes) {
       const line=el('div','ag-brief-row'),words=el('span','ag-brief-notes');
       words.append(...notes.filter(Boolean));
       line.append(art(id),el('b','',name),words);parent.append(line);
     }
-    const tip=(id,text)=>{const n=el('p','ag-brief-tip');n.append(art(id),text);into.append(n);};
-    body.append(el('p','',endless?'숲길이 모두 열렸어요. 몇 번째 무리까지 지킬 수 있을까요?':STORY.chapters[s.chapter-1].intro),where,what);
+    const tip=(id,text)=>{const n=el('p','ag-brief-tip');n.append(art(id),text);part(n);};
+    body.append(el('p','',endless?'숲길이 모두 열렸어요. 몇 번째 무리까지 지킬 수 있을까요?':STORY.chapters[s.chapter-1].intro),parts);
     if(brief.roads.length) {
       head(endless?'다음 무리가 오는 길':'이번 장의 길');
       const roads=el('div','ag-roads');
@@ -486,9 +489,8 @@ export function makeScreens(overlay, game, api) {
         : '웨이브 '+b.wave+' · '+b.name+(batchim(b.name)?'이 ':'가 ')+b.road+'로 돌아와요'));
       if(b.gimmick) line.append(el('small','',b.gimmick));
       if(own && b.tip) line.append(el('small','ag-brief-answer',b.tip));
-      into.append(line);
+      part(line);
     }
-    into=what;
     // v2.1 colour tiers: an animal met in an earlier chapter comes back tougher, in colour, with a trait.
     if(brief.tiers.length) {
       head('색이 바뀌어 돌아온 친구');

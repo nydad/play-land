@@ -22,6 +22,7 @@ import { retrySeed } from '../src/sim/checkpoint.js';
 import { skyPlot } from '../src/sim/towers.js';
 import { practiceSim } from '../src/game/practice.js';
 import { recommendedBuild } from '../src/ui/counters.js';
+import { scheduledCount } from '../tools/balance.mjs';
 
 const ok = (sim, cmd) => assert.deepEqual(sim.cmd(cmd), { ok: true }, JSON.stringify(cmd));
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -614,6 +615,18 @@ test('v2.1 advice: a pad whose leaf trap misses the moles\' road gets neither th
   }
   // An east pad still gets the trap ribbon.
   assert.equal(recommendedBuild(sim.buildOptions('E2'), s), 'trap');
+});
+
+// tools/balance.mjs counts the spawns of a wave for its spawn-window search and report. A crowned pack keeps its authored
+// count there too, as in the sim (it used to be scaled like a file: 62 crowned weasels in chapter 1 wave 5, not 4).
+test('v2.1 balance tool: a crowned pack keeps its authored count at every chapter density', () => {
+  const packs = WAVES.flatMap((list, ch) => list.flatMap((w, j) => w.groups.filter(g => g.pack).map(g => [ch, j, g])));
+  assert.ok(packs.length > 0);
+  for (const [ch, j, g] of packs) for (const count of [TUNING.countMul[ch], 0.05, 20])
+    assert.equal(scheduledCount(ch, j, g, count), g.count, 'chapter ' + (ch + 1) + ' wave ' + (j + 1));
+  // An ordinary file still scales.
+  const file = WAVES[0][4].groups.find(g => !g.pack && g.enemy === 'weasel');
+  assert.equal(scheduledCount(0, 4, file, TUNING.countMul[0]), Math.round(file.count * TUNING.countMul[0]));
 });
 
 // v2.1 mid-chapter crunch (장 중간 고비): chapters 1-3 each have one set piece in wave 4 or 5 on roads open in that chapter.

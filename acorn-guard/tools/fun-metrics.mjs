@@ -18,7 +18,7 @@ const step = 1 / 60;
 const paused = new Set(['perk', 'lost', 'victory', 'chapterClear']);
 const actionEvents = new Set(['build', 'upgrade', 'sell', 'perkPick', 'ult', 'wake', 'crateOpen']);
 const investmentEvents = new Set(['build', 'upgrade', 'pay', 'sell']);
-const shareFamilies = ['sling', 'cannon', 'fountain', 'hive', 'shroom', 'mirror', 'lantern'];
+const shareFamilies = ['sling', 'cannon', 'fountain', 'hive', 'shroom', 'mirror', 'trap'];
 const outcomes = {
   jackpot: ['gold', 'mega', 'toad'],
   crateRoll: ['shower', 'ult', 'fever', 'star', 'xp', 'rain'],
@@ -40,7 +40,7 @@ const labels = {
   honeyEffWave: '효과 본 꿀단지/웨이브', leakWave: '샌 웨이브 평균 피해', leakEarly: '첫 4웨이브 웨이브당 피해',
   'share.sling': '피해 비중 새총(%)', 'share.cannon': '피해 비중 대포(%)', 'share.fountain': '피해 비중 분수(%)',
   'share.hive': '피해 비중 벌집(%)', 'share.shroom': '피해 비중 버섯(%)', 'share.mirror': '피해 비중 거울(%)',
-  'share.lantern': '피해 비중 등·부엉이(%)',
+  'share.trap': '피해 비중 낙엽 덫(%)',
 };
 
 export function parseOptions(argv, allowSkill = true) {

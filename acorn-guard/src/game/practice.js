@@ -9,9 +9,9 @@ import { createSim } from '../sim/index.js';
 // high ground (H1-H4) holds snipers and a mortar, as the bots' plans do.
 const garrisons = [
   [['N3', 'sling', 'B'], ['N2', 'cannon', 'A'], ['T1', 'tree', 'A'], ['N5', 'sling', 'B'], ['N7', 'cannon', 'A'], ['N11', 'sling', 'B']],
-  [['E6', 'lantern', 'B'], ['E5', 'cannon', 'A'], ['E2', 'fountain', 'A'], ['E4', 'sling', 'A'], ['N1', 'lantern', 'B'],
+  [['E6', 'trap', 'B'], ['E5', 'cannon', 'A'], ['E2', 'fountain', 'A'], ['E4', 'sling', 'A'], ['N1', 'trap', 'A'],
     ['T2', 'tree', 'A'], ['H1', 'sling', 'A'], ['E3', 'sling', 'A'], ['E10', 'sling', 'B'], ['E11', 'cannon', 'A']],
-  [['W1', 'hive', 'B'], ['W4', 'sling', 'A'], ['W3', 'lantern', 'B'], ['W5', 'hive', 'A'], ['W6', 'hive', 'A'], ['H2', 'sling', 'A'], ['W2', 'sling', 'A'],
+  [['W1', 'hive', 'B'], ['W4', 'sling', 'A'], ['W3', 'trap', 'B'], ['W5', 'hive', 'A'], ['W6', 'hive', 'A'], ['H2', 'sling', 'A'], ['W2', 'sling', 'A'],
     ['W10', 'hive', 'A'], ['W11', 'sling', 'B']],
   [['S6', 'shroom', 'A'], ['S5', 'fountain', 'A'], ['S2', 'hive', 'B'], ['E1', 'shroom', 'A'], ['S3', 'shroom', 'B'],
     ['S7', 'sling', 'A'], ['S1', 'cannon', 'A'], ['S4', 'hive', 'B'], ['W2', 'shroom', 'A'], ['H3', 'cannon', 'A'], ['S10', 'shroom', 'A'],

@@ -60,6 +60,8 @@ function antLane(id) {
 function flyingHeight(y, id, t) {
   return Math.max(2.2, y) + 0.105 * Math.sin(t * 6 + id);
 }
+// v2.1 leaf trap pop: how far into its 0.45 s hop an animal is (null when it is not hopping).
+const HOP_TIME = 0.45;
 export class Enemies {
   constructor(scene, assets, batches, terrain, fx, camera, feel) {
     this.assets = assets;
@@ -101,6 +103,7 @@ export class Enemies {
     this.sticky = new Map();
     this.tick = 0;
     this.shells = new Map();
+    this.hops = new Map();
     this.stamps = new WeakMap();
     this.indexFrame = 0;
     this.frustum = new THREE.Frustum();
@@ -128,6 +131,7 @@ export class Enemies {
     this.byId.clear();
     this.layers.clear();
     this.shells.clear();
+    this.hops.clear();
     this.clock = 0;
     this.tick = 0;
   }
@@ -152,6 +156,22 @@ export class Enemies {
   }
   hit(id) {
     this.hits.set(id, this.hitClock);
+  }
+  // v2.1: a leaf trap popped under these animals. View-only: the hop plays even when control recovery (D3)
+  // blocks the sim's toss.
+  hop(ids) {
+    for (const id of ids ?? []) this.hops.set(id, this.clock);
+  }
+  hopPhase(id) {
+    const start = this.hops.get(id);
+    if (start === undefined) return null;
+    const f = (this.clock - start) / HOP_TIME;
+    if (f >= 1 || f < 0) { this.hops.delete(id); return null; }
+    return f;
+  }
+  // A flipped animal (e.bare) shows a pale ring underfoot while its armour does not count.
+  bareMark(e, x, z, ground) {
+    if (e.bare > 0) this.fx.mark(x, ground + 0.04, z, 0.3 + 0.5 * e.size, 0x9fd3ff, 0.5, 0.8);
   }
   // A hero hit slows and dazes its target (§20.15); the sim flag wins when it exists.
   stagger(id, time = FEEL.staggerTime) {
@@ -251,7 +271,10 @@ export class Enemies {
     root.position.set(x, e.y + rec.baseY + ground, z);
     root.rotation.y = e.yaw;
     const k = Math.max(0, 1 - hitAge / FEEL.squashTime);
-    root.scale.set(1 + 0.08 * k, 1 - 0.12 * k, 1 + 0.08 * k).multiplyScalar(artScale(e.type, true));
+    // A leaf trap under a boss only makes it squash (bosses are not tossed).
+    const hop = this.hopPhase(e.id), squash = hop === null ? 1 : 1 - 0.12 * Math.sin(Math.PI * hop);
+    root.scale.set(1 + 0.08 * k, (1 - 0.12 * k) * squash, 1 + 0.08 * k).multiplyScalar(artScale(e.type, true));
+    this.bareMark(e, x, z, ground);
     const p = this.params;
     p.speed = e.stunned || e.frozen ? 0 : (ENEMIES[e.type]?.speed ?? 1);
     p.ability = e.ability;
@@ -334,11 +357,17 @@ export class Enemies {
       const sy = scale * (1 - (1 - FEEL.squashY) * k) * (sticky ? 0.93 : 1);
       const tint = e.frozen ? 1 : e.stunned ? 4 : sticky ? 6 : rushing ? 7 : e.poison ? 2 : e.wet ? 3 : 0;
       let y = base,
-        rx = 0;
-      if (e.rolling) {
-        rx = phase * 1.4;
-        y += layer.height * scale * 0.5 * (1 - Math.cos(rx));
-      }
+        rx = e.rolling ? phase * 1.4 : 0;
+      // v2.1 leaf trap: popped animals hop and somersault; a flipped one lands on its back and stays belly-up
+      // while it is stopped and bare.
+      const toss = fly ? null : this.hopPhase(e.id), belly = toss === null && e.bare > 0 && e.stunned > 0;
+      if (toss !== null) {
+        y += 0.9 * 4 * toss * (1 - toss);
+        rx += Math.PI * toss * (e.bare > 0 ? 1 : 2);
+      } else if (belly) rx = Math.PI;
+      // The model stands on its feet: lift it while it turns so it never dips into the ground.
+      if (e.rolling || toss !== null || belly) y += layer.height * scale * 0.5 * (1 - Math.cos(rx));
+      if (!fly) this.bareMark(e, x, z, ground);
       this.body(layer, place(x, y, z, sx, sy, scale * (1 + (FEEL.squashXZ - 1) * k), e.yaw, rx, walk * 0.06), flash, tint,
         e.hidden ? 0xffffff : TIERS[e.tier ?? 0].tint);
       if (e.hidden && e.revealed)

@@ -26,7 +26,7 @@ const inBuildGrace=t=>t.level===1 && t.buildT<PAD.buildGrace-1e-9;
 function branchCount(c,family,key) {
   return c.s.towers.filter(t=>t.type===family && t.branch===key).length;
 }
-// v2.1: `reach` is the plot's range factor (HIGH_GROUND.range on high ground): attack range, detection
+// v2.1: `reach` is the plot's range factor (HIGH_GROUND.range on high ground): attack range, trap reach
 // and pulse radius all grow with it.
 export const plotReach=(c,plotId)=>c.plotById.get(plotId)?.high ? HIGH_GROUND.range : 1;
 export function model(c, family, level, key, stars=0, reach=1) {
@@ -34,69 +34,39 @@ export function model(c, family, level, key, stars=0, reach=1) {
   const b = branch ? branch.levels[level-4] : f.levels[level-1];
   const get = (key,base) => stat(c,family,key,base);
   const scaledDamage = base => get('dmg',base)*(1+stars*LUCK.starDamage);
-  const beam = b.beam, owls = b.owls;
-  const damage = b.dmg ?? b.sting ?? owls?.dmg ?? beam?.base ?? 0;
-  const detect=b.detect?get('detect',b.detect)*reach:0;
+  const beam = b.beam;
+  const damage = b.dmg ?? b.sting ?? beam?.base ?? 0;
   return {
     id: branch?.id ?? null, dtype: branch?.dtype ?? f.dtype, air: branch?.air ?? f.air,
     dmg: scaledDamage(damage),
-    rate: get('rate',b.rate ?? owls?.rate ?? (b.pulse ? 1/b.pulse : beam ? 4 : 0)),
-    range: get('range',b.range ?? b.detect ?? 0)*reach, minRange: b.minRange ?? 0,
+    rate: get('rate',b.rate ?? (b.pulse ? 1/b.pulse : beam ? 4 : 0)),
+    range: get('range',b.range ?? 0)*reach, minRange: b.minRange ?? 0,
     splash: get('splash',b.splash ?? 0), knock: b.knock ?? 0, burst: b.burst ? { count: b.burst.count,
       dmg: scaledDamage(b.burst.dmg), splash: get('splash',b.burst.splash) } : null,
     slow: Math.min(STATUS.maxSlow,get('slow',b.slow ?? 0)), wet: b.wet ?? 0, pierce: b.pierce ?? 1,
-    freezeEvery: b.freezeEvery ?? 0, freezeDur: b.freezeDur ?? 0, shots: b.shots ?? owls?.count ?? 1,
+    freezeEvery: b.freezeEvery ?? 0, freezeDur: b.freezeDur ?? 0, shots: b.shots ?? 1,
     bees: b.bees ? get('bees',b.bees) : 0, poison: scaledDamage(b.poison ?? 0), poisonMax: b.poisonMax ?? 0,
     shred: b.shred ?? 0, melt: b.melt ?? 0, hunt: b.hunt ?? null, chains: b.chains ? get('chains',b.chains) : 1, jump: b.jump ?? 0, stun: b.stun ?? 0,
-    detect: family==='lantern'?get('range',detect):detect, fear: b.fear ? Math.min(STATUS.maxSlow,get('slow',b.fear)) : 0,
-    rangeBuff: b.rangeBuff ?? 0, dmgBuff: b.dmgBuff ?? 0,
+    // v2.1 leaf trap: the stock on the road (cards add whole traps), pop radius, surfacing and bare times.
+    traps: b.traps ? Math.max(1,Math.round(get('traps',b.traps))) : 0, pop: b.pop ?? 0, surface: b.surface ?? 0, bare: b.bare ?? 0,
     crit: damage ? Math.min(PERK_RULE.maxCrit,get('crit',STATUS.baseCrit+(b.crit ?? 0))) : 0,
-    armorPierce: owls?.armorPierce ?? b.armorPierce ?? 0,
+    armorPierce: b.armorPierce ?? 0,
     beam: beam ? { ...beam, rampTime: beam.rampTime/get('rampSpeed',1) } : null,
     yield: Math.round(get('yield',b.yield ?? 0)), goldShare: b.goldShare ?? 0, direct: b.direct ?? false, waveBonus: b.waveBonus ?? 0,
   };
 }
 export function towerMemory(c,t) {
   let m = c.towerMem.get(t);
-  if (!m) { m = { rev: -1, level: -1, cooldown: 0, pulses: 0, glow: 0, buffDamage: 0, buffRange: 0, chapterDamage: 0 }; c.towerMem.set(t,m); }
+  if (!m) { m = { rev: -1, level: -1, cooldown: 0, pulses: 0, chapterDamage: 0 }; c.towerMem.set(t,m); }
   if (m.rev !== c.revision || m.level !== t.level || m.stars !== t.stars) {
     m.base = model(c,t.type,t.level,t.branch,t.stars,plotReach(c,t.plotId)); m.rev = c.revision; m.level = t.level; m.stars=t.stars;
   }
   return m;
 }
-function bestLamp(c,t) {
-  let source=null, range=0, damage=0;
-  for (const lamp of c.lamps) {
-    if (lamp===t || !lamp.buffR || dist2(t,lamp)>lamp.buffR**2) continue;
-    const b=towerMemory(c,lamp).base;
-    if (b.rangeBuff>range || (b.rangeBuff===range && b.dmgBuff>damage)) {
-      source=lamp; range=b.rangeBuff; damage=b.dmgBuff;
-    }
-  }
-  return source;
-}
 export function auras(c) {
-  const lamps = c.lamps;
-  lamps.length = 0;
-  for (const t of c.s.towers) if (t.type === 'lantern') {
-    const m = towerMemory(c,t);
-    m.buffCount = 0;
-    t.detect = m.base.detect;
-    t.buffR = (m.base.rangeBuff || m.base.dmgBuff) && !t.stunned && !t.disabled ? 2*t.detect : 0;
-    if (!t.stunned && !t.disabled) lamps.push(t);
-  }
   for (const t of c.s.towers) {
-    const m = towerMemory(c,t);
-    m.buffDamage = 0; m.buffRange = 0;
-    const source=m.base.rate>0 ? bestLamp(c,t) : null;
-    if (source) {
-      const b=towerMemory(c,source).base;
-      m.buffRange=b.rangeBuff; m.buffDamage=b.dmgBuff;
-    }
     t.cheered = dist2(t,c.s.hero) <= c.s.hero.auraR ** 2;
-    t.buffed = source !== null;
-    if (source) towerMemory(c,source).buffCount++;
-    t.range = t.type === 'lantern' && !m.base.rate ? m.base.detect : m.base.range*(1+m.buffRange);
+    t.range = towerMemory(c,t).base.range;
   }
 }
 export function moveHero(c) {
@@ -220,7 +190,7 @@ export function options(c,plotId) {
     const answers = [...new Set(open.filter(n=>lanes.includes(n.row.pathId) && countersTrait(family,n.trait)).map(n=>n.trait))];
     const row = { family,name:f.name,role:f.role,cost,affordable:c.s.money>=cost,locked,limitReached,covers:covers(c,plotId,family),
       orchard,misplaced,lanes,answers,high:!!p?.high,
-      air:f.air,detect:!!f.levels[0].detect,armorGood:['blast','poison','elec','beam','pierce'].includes(f.dtype),
+      air:f.air,traps:b.traps,armorGood:['blast','poison','elec','beam','pierce'].includes(f.dtype),
       kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,
       dps,perHundred:per100(dps,cost),fit:p?.open?fitFor(c,p,family):0 };
     if (family === 'tree') {
@@ -243,7 +213,7 @@ export function padCommand(c,cmd) {
     if (o.limitReached) return 'limit';
     if (!o.affordable) return 'money';
     const tower = { id:newId(c),plotId:p.id,type:o.family,level:1,stars:0,branch:null,branchId:null,x:p.x,z:p.z,yaw:0,
-      targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,buffed:false,overdrive:0,
+      targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,overdrive:0,
       range:0,targetMode:'first',dmgDealt:0,kills:0,invested:o.cost,buildT:0 };
     c.s.money -= o.cost; p.towerId = tower.id; c.s.hero.armT = 0;
     c.s.towers.push(tower); c.towerById.set(tower.id,tower); auras(c);
@@ -260,6 +230,10 @@ export function padCommand(c,cmd) {
     c.sellHold = null;
     addMoney(c.s, refund); p.paid = p.payCarry = 0; p.towerId = null; c.s.hero.armT = 0;
     c.towerById.delete(t.id); c.s.towers.splice(c.s.towers.indexOf(t),1); auras(c);
+    // v2.1: the sold tower's leaf traps leave the road with it.
+    let keep=0;
+    for (const q of c.s.traps) if (q.owner!==t.id) c.s.traps[keep++]=q;
+    c.s.traps.length=keep;
     c.emit('sell',{plotId:p.id,refund}); return;
   }
   if (cmd.type === 'upgrade') {
@@ -324,13 +298,14 @@ function wavesLeft(c) {
   const total=c.data.WAVES.reduce((n,w)=>n+w.length,0);
   return Math.max(0,total-c.s.wave.latest);
 }
-// A family's panel DPS for an unbuilt tower (no lantern buff, no stars).
-function estimate(c,family,b) { return describe(c,{type:family},b,0); }
-function describe(c,t,b,buffDamage=towerMemory(c,t).buffDamage) {
-  const m = t.id!==undefined ? towerMemory(c,t) : { base:null, buffCount:0 }, mult = 1+buffDamage;
+// A family's panel DPS for an unbuilt tower (no stars).
+function estimate(c,family,b) { return describe(c,{type:family},b); }
+function describe(c,t,b) {
+  const m = t.id!==undefined ? towerMemory(c,t) : { base:null };
   const shots = b.bees || b.shots;
   const dps = b.beam ? b.dmg*b.beam.mult*b.rate/4 : b.dmg*b.rate*shots;
-  const extra = t.type === 'sling' || b.id === 'owl' ? 1+c.doubleShot : 1;
+  // A second sling shot, or a leaf trap that springs again (v2.1).
+  const extra = t.type === 'sling' || t.type === 'trap' ? 1+c.doubleShot : 1;
   // Expected hits on one stationary, nominal 0.5 m body at the center of the shell.
   // Shards land at a uniform distance in [0.35,1.35) primary splash radii.
   let shardDps=0;
@@ -340,28 +315,24 @@ function describe(c,t,b,buffDamage=towerMemory(c,t).buffDamage) {
     if (c.special.shrapnel) shardDps+=b.rate*(PERK_RULE.shards+c.special.shrapnel-1)*b.dmg*PERK_RULE.shardDmg*
       chance(stat(c,t.type,'splash',FLIGHT.shrapnelSplash));
   }
-  const mark=b.id==='sniper'||b.id==='owl'?(c.special.mark??0)*PERK_RULE.mark:0;
+  const mark=b.id==='sniper'||t.type==='trap'?(c.special.mark??0)*PERK_RULE.mark:0;
   const frozenHits=b.freezeEvery?Math.min(b.freezeEvery,Math.max(0,Math.ceil(b.freezeDur*b.rate-1e-9)-1)):0;
   const shatter=b.freezeEvery?frozenHits/b.freezeEvery:0;
   const vulnerability=1+mark+shatter*(c.special.shatter??0)*PERK_RULE.shatter;
-  const damage = mult*((dps*extra+shardDps)*(1+b.crit)*vulnerability+(b.poison*b.poisonMax));
+  const damage = (dps*extra+shardDps)*(1+b.crit)*vulnerability+(b.poison*b.poisonMax);
   const parts = [];
-  if (t.type === 'lantern') {
-    parts.push('숨은 적 찾기 '+Number(b.detect.toFixed(1))+'m');
-    const current = b === m.base;
-    if (b.id === 'owl') parts.push('부엉이 '+b.shots+'마리가 공격해요');
-    else if (current && !m.buffCount) parts.push('닿는 초소 없음');
-    else {
-      const neighbors = current ? '곁 초소 '+m.buffCount+'곳 ' : '';
-      if (b.rangeBuff) parts.push(neighbors+'사거리 +'+Math.round(b.rangeBuff*100)+'%');
-      if (b.dmgBuff) parts.push('피해 +'+Math.round(b.dmgBuff*100)+'%');
-    }
+  if (t.type === 'trap') {
+    if (b.bare) parts.push('큰 적 발밑에 깔아요 · 뒤집히면 '+b.bare+'초 동안 갑옷이 안 통해요');
+    else if (b.pop) parts.push('덫 '+b.traps+'개까지 · 한 번에 '+b.pop+'m 안을 모두 튕겨요');
+    else parts.push('덫 '+b.traps+'개까지 · 퐁 '+b.stun+'초');
+    // The traps this tower has on the road now (its own level's card only).
+    if (b === m.base) parts.push('길에 깔린 덫 '+c.s.traps.filter(q=>q.owner===t.id).length+'개');
   }
   if (b.melt) parts.push('독 맞은 적이 받는 피해 +'+Math.round(b.melt*100)+'%');
   // The chapter-scaled expected harvest (§20.10, D8), the same number as yieldPerWave on every row.
   if (b.yield) parts.push('웨이브마다 도토리 '+Math.round(yieldPerWave(c,b,t.id!==undefined?t:undefined)));
   if (b.waveBonus) parts.push('보너스 +'+Math.round(b.waveBonus*100)+'%');
-  return { dps:Math.round(damage*10)/10,dpsNote:b.beam?'가열 최대':b.bees?'독 최대':'',utility:parts.join(' · ') };
+  return { dps:Math.round(damage*10)/10,dpsNote:b.beam?'가열 최대':b.bees?'독 최대':t.type==='trap'?'밟을 때':'',utility:parts.join(' · ') };
 }
 // v2 branch advice: weigh the threats still to come this chapter on the lanes this tower reaches
 // (story: the remaining waves' groups at tuned counts and HP; endless: the preview) and recommend the
@@ -369,15 +340,15 @@ function describe(c,t,b,buffDamage=towerMemory(c,t).buffDamage) {
 const SWARM_WEIGHT=4;
 export function threatWeights(c,t) {
   const b=towerMemory(c,t).base;
-  return laneWeights(c,t.x,t.z,(t.range||b.range||b.detect||0)+NOMINAL_ENEMY_RADIUS+1,b.air,!!b.detect);
+  return laneWeights(c,t.x,t.z,(t.range||b.range||0)+NOMINAL_ENEMY_RADIUS+1,b.air);
 }
-function laneWeights(c,x,z,reach,air,detect,lanes=null) {
+function laneWeights(c,x,z,reach,air,lanes=null) {
   const s=c.s, weights=Object.create(null), tuning=c.data.TUNING, ch=s.chapter-1;
   const reaches=new Map();
   const covers=path=>{
     if (!reaches.has(path)) {
       const route=c.paths.get(path);
-      reaches.set(path,!!route && (!route.air || air || detect) && coverage(route,x,z,reach)>=2);
+      reaches.set(path,!!route && (!route.air || air) && coverage(route,x,z,reach)>=2);
     }
     return reaches.get(path);
   };
@@ -417,7 +388,7 @@ function fitFor(c,p,family) {
     let fit=0;
     if (f.kind!=='economy') {
       const lanes=Object.create(null);
-      const w=laneWeights(c,p.x,p.z,(b.range??b.detect??0)*plotReach(c,p.id)+NOMINAL_ENEMY_RADIUS+1,f.air,!!b.detect,lanes);
+      const w=laneWeights(c,p.x,p.z,(b.range??0)*plotReach(c,p.id)+NOMINAL_ENEMY_RADIUS+1,f.air,lanes);
       const total=Object.values(w).reduce((a,v)=>a+v,0), r=towerRoles(family);
       let score=0;
       for (const [path,tags] of Object.entries(lanes)) for (const [tag,hp] of Object.entries(tags)) {
@@ -441,7 +412,7 @@ export function branchAdvice(c,t) {
   const f=TOWERS[t.type];
   if (t.level!==3 || t.branch || f.kind==='economy') return null;
   const b=towerMemory(c,t).base, lanes=Object.create(null);
-  laneWeights(c,t.x,t.z,(t.range||b.range||b.detect||0)+NOMINAL_ENEMY_RADIUS+1,b.air,!!b.detect,lanes);
+  laneWeights(c,t.x,t.z,(t.range||b.range||0)+NOMINAL_ENEMY_RADIUS+1,b.air,lanes);
   const need=Object.create(null);
   let total=0;
   for (const [path,tags] of Object.entries(lanes)) for (const [tag,hp] of Object.entries(tags)) {
@@ -464,11 +435,10 @@ export function branchAdvice(c,t) {
 }
 function previewBranch(c,t,key,branch,cost,advice=null) {
   const b=model(c,t.type,4,key,t.stars,plotReach(c,t.plotId));
-  const lamp=b.rate && bestLamp(c,t);
-  const buff=lamp ? towerMemory(c,lamp).base : null;
-  const range=b.rate ? b.range*(1+(buff?.rangeBuff??0)) : b.detect;
-  const {dps,dpsNote,utility}=describe(c,t,b,buff?.dmgBuff??0);
-  const splash=b.id==='freeze' ? range : b.splash;
+  const range=b.range;
+  const {dps,dpsNote,utility}=describe(c,t,b);
+  // The carpet trap tosses everyone within its pop radius: an area card.
+  const splash=b.id==='freeze' ? range : b.splash || b.pop;
   const shots=b.bees || b.shots;
   // Focused volleys share a target. Area attacks hit every body inside their radius.
   const targets=splash ? null : !b.rate ? 0 : b.id==='queen' ? shots : Math.max(b.chains,b.beam?.beams??1,b.pierce);
@@ -476,12 +446,12 @@ function previewBranch(c,t,key,branch,cost,advice=null) {
   if (b.chains>1 && targets!==null) dpsTotal=dps*(1-STATUS.chainFalloff**targets)/(1-STATUS.chainFalloff);
   if (b.id==='queen') {
     // Single-target DPS already includes every sting. Only the poison pool repeats per victim.
-    dpsTotal=dps+(targets-1)*b.poison*b.poisonMax*(1+(buff?.dmgBuff??0));
+    dpsTotal=dps+(targets-1)*b.poison*b.poisonMax;
   }
   const roles=towerRoles(t.type,4,key), base=towerMemory(c,t).base, now=describe(c,t,base);
   const before=now.dps, total=dps;
   const row={ key,id:branch.id,name:branch.name,desc:branch.desc,cost,count:branchCount(c,t.type,key),limit:branch.limit??null,
-    range,targets,shots,chains:b.chains,beams:b.beam?.beams??0,splash,air:b.air,detect:b.detect,dtype:b.dtype,
+    range,targets,shots,chains:b.chains,beams:b.beam?.beams??0,splash,air:b.air,traps:b.traps,dtype:b.dtype,
     dps,dpsNote,utility,dpsTotal:dpsTotal===null?null:Math.round(dpsTotal*10)/10,
     strong:roles.strong,weak:roles.weak,dpsGain:before>0 ? Math.round((total-before)/before*1000)/1000 : null,
     perHundred:per100(total,t.invested+cost),gainPerHundred:per100(total-before,cost),recommended:advice===key };
@@ -509,7 +479,7 @@ export function info(c,id) {
   const row = { family:t.type,name:f.name,level:t.level,stars:t.stars,branchId:t.branchId,branchName:t.level>=4?branch.name:null,pendingBranch:t.level===3 && branch ? branch.name : null,...now,
     kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,perHundred:per100(now.dps,invested),
     range:t.range,dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,nextCost,paid:p.paid,due:due(c,t),
-    lanes:t.type==='tree' ? [] : (c.s.openPaths??[]).filter(id=>coverage(c.paths.get(id),t.x,t.z,(t.range||t.detect||0)+NOMINAL_ENEMY_RADIUS)>=COVERED),
+    lanes:t.type==='tree' ? [] : (c.s.openPaths??[]).filter(id=>coverage(c.paths.get(id),t.x,t.z,(t.range||0)+NOMINAL_ENEMY_RADIUS)>=COVERED),
     high:!!p.high,
     overdrive:t.overdrive,boostable,boostCostPerSecond:boostable?boostPrice(t):null,
     boostNow:boostable && boostPhase(c.s.phase) && !c.replayCountdown,
@@ -525,7 +495,7 @@ export function info(c,id) {
 // What the next level buys: absolute values, gains, and the marginal damage per 100 acorns spent
 // (compare with buildOptions().perHundred of a new Lv1 tower).
 function upgradeRow(c,t,b,nb,now,n,cost) {
-  const range = nb.rate ? nb.range*(1+towerMemory(c,t).buffRange) : nb.detect;
+  const range = nb.range;
   const total = n.dps, before = now.dps;
   const row = { level:t.level+1,cost,dps:n.dps,dpsGain:before>0 ? Math.round((total-before)/before*1000)/1000 : null,
     range:Math.round(range*100)/100,rangeGain:Math.round((range-t.range)*100)/100,
@@ -613,22 +583,23 @@ function advise(c, all) {
   const defenders=new Map(s.wave.preview.map(row=>[row.pathId,s.towers.filter(t=>
     towerMemory(c,t).base.rate>0 && c.coverage.get(t.plotId).get(row.pathId).families.includes(t.type))]));
   // Set up the newly opened east bend before sending the player back north.
-  // Reveal and attack circles need to overlap on the road for the pair to work.
+  // v2.1: a leaf trap and an attacker whose circles overlap on the road work as a pair: the trap throws the moles up
+  // into the attacker's reach.
   if (s.mode==='story' && s.chapter===2 && s.wave.latestIndex<=2 && c.paths.has('E')) {
     const east=c.paths.get('E');
     const hidden=needs.some(n=>n.row.pathId==='E' && n.trait==='hidden');
-    const light=s.towers.find(t=>t.type==='lantern' && coversThreat(c,t,'E','hidden'));
-    const guard=s.towers.filter(t=>t.type!=='tree' && t.type!=='lantern' &&
+    const trap=s.towers.find(t=>t.type==='trap' && coversThreat(c,t,'E','hidden'));
+    const guard=s.towers.filter(t=>t.type!=='tree' && t.type!=='trap' &&
       c.coverage.get(t.plotId).get('E').families.includes(t.type));
     if (hidden || guard.length<2) {
-      const family=hidden?'lantern':guard.some(t=>t.type==='cannon')?'sling':'cannon';
-      const base=TOWERS[family].levels[0], reach=base.detect??base.range;
+      const family=hidden?'trap':guard.some(t=>t.type==='cannon')?'sling':'cannon';
+      const reach=TOWERS[family].levels[0].range;
       if (s.money<levelCost(family,1)) return null;
       let best=null, score=0;
       for (const p of s.plots) if (p.open && !p.towerId && p.chapter===2 &&
         c.coverage.get(p.id).get('E').families.includes(family)) {
-        const partner=hidden ? guard : light?[light]:[];
-        const overlap=partner.some(t=>dist2(p,t)<(reach+(t.detect||t.range))**2);
+        const partner=hidden ? guard : trap?[trap]:[];
+        const overlap=partner.some(t=>dist2(p,t)<(reach+t.range)**2);
         const length=coverage(east,p.x,p.z,reach+NOMINAL_ENEMY_RADIUS)*(overlap?2:1);
         if (length>score) { best=p; score=length; }
       }
@@ -699,7 +670,7 @@ function advise(c, all) {
         const length=Math.max(lane.length,COVERED);
         if (trait==='armored') { need+=length/2; continue; }
         const hasPartner=trait==='hidden' && defenders.get(row.pathId).some(t=>
-          dist2(p,t)<(t.range+TOWERS.lantern.levels[0].detect*plotReach(c,p.id))**2);
+          dist2(p,t)<(t.range+TOWERS.trap.levels[0].range*plotReach(c,p.id))**2);
         need+=length*(trait==='hidden'?2:1)*(hasPartner?2:1);
       }
       if (need>bestNeed || (need===bestNeed && (next>bestNext || (next===bestNext && total>bestTotal)))) {
@@ -822,10 +793,9 @@ function growthFit(c,t,defenders) {
   return fit;
 }
 // Hints and recommendations read the role table (§20.1): a family counters a threat it lists as
-// strong. Hidden animals need a detector; flying ones need an air-capable attacker.
+// strong; flying ones need an air-capable attacker. v2.1: 'hidden' is an ordinary strength (the leaf trap's).
 function countersTrait(family,trait) {
-  const f=TOWERS[family], base=f.levels[0];
-  if (trait==='hidden') return !!base.detect;
+  const f=TOWERS[family];
   if (trait==='flying') return f.air && f.kind==='attack' && !f.weak.includes('flying');
   return f.strong.includes(trait);
 }
@@ -857,9 +827,9 @@ export function coversThreat(c,t,pathId,trait) {
   const b=towerMemory(c,t).base, roles=towerRoles(t.type,t.level,t.branch);
   const strong=b.rate>0 && roles.strong.includes(trait);
   const air=b.air && b.rate>0 && !roles.weak.includes('flying');
-  const reach=trait==='hidden' ? b.detect : (trait==='flying' ? air : strong) ? t.range : 0;
+  const reach=(trait==='flying' ? air : strong) ? t.range : 0;
   if (!reach) return false;
   const base=TOWERS[t.type].levels[0];
-  if (reach===(base.detect??base.range)) return c.coverage.get(t.plotId).get(pathId).families.includes(t.type);
+  if (reach===base.range) return c.coverage.get(t.plotId).get(pathId).families.includes(t.type);
   return coverage(c.paths.get(pathId),t.x,t.z,reach+NOMINAL_ENEMY_RADIUS)>=2;
 }

@@ -33,8 +33,8 @@ export const WAVES = [
     lesson('멧돼지가 포효하면 초소 곁으로 가서 깨워요. 뒤따르는 족제비도 살펴요.', boss('boar', 'N', 25), line('mouse', 'N', 2, 3, 24), ants('N', 5, 6), runners('N', 4, 0), runners('N', 3, 10), ants('N', 6, 21), runners('N', 3, 23), runners('N', 3, 30)),
   ],
   [
-    lesson('동쪽 흙더미가 움직여요. 반딧불 등으로 두더지를 찾아요.', line('mole', 'E', 1, 0, 0), line('mouse', 'N', 11, 9, 39)),
-    lesson('동쪽에 단단한 달팽이가 와요. 반딧불 등 곁에 밤송이 대포를 세워요.', line('snail', 'E', 1, 0, 0), line('snail', 'N', 1, 10, 10), line('weasel', 'N', 8, 10, 36), line('weasel', 'E', 2, 18, 30)),
+    lesson('동쪽 흙더미가 움직여요. 낙엽 덫을 밟으면 두더지가 퐁 튀어나와요.', line('mole', 'E', 1, 0, 0), line('mouse', 'N', 11, 9, 39)),
+    lesson('동쪽에 단단한 달팽이가 와요. 낙엽 덫 곁에 밤송이 대포를 세워요.', line('snail', 'E', 1, 0, 0), line('snail', 'N', 1, 10, 10), line('weasel', 'N', 8, 10, 36), line('weasel', 'E', 2, 18, 30)),
     wave(line('snail', 'N', 2, 0, 18), line('mole', 'E', 1, 10, 10), line('mole', 'N', 2, 26, 39), ants('N', 4, 28), ants('N', 4, 38)),
     lesson('너구리가 도토리를 주워 가요. 길을 따라 먼저 주워요.', line('raccoon', 'N', 3, 0, 8), line('raccoon', 'E', 3, 16, 40), line('weasel', 'N', 4, 20, 31), line('weasel', 'E', 2, 22, 33)),
     lesson('멧돼지 대장이 돌아왔어요! 포효에 놀란 초소 곁으로 가서 깨워요.', boss('boar', 'N', 14), line('snail', 'E', 3, 0, 30), line('weasel', 'N', 8, 8, 38), ants('E', 2, 16), ants('N', 4, 29), ants('E', 2, 40)),
@@ -42,7 +42,7 @@ export const WAVES = [
     wave(line('snail', 'N', 3, 0, 36), line('weasel', 'E', 3, 27, 31.8), ants('E', 4, 5), ants('E', 4, 37), line('mole', 'E', 2, 20, 44), line('mole', 'E', 1, 34, 34), line('weasel', 'E', 2, 31, 31.6)),
     wave(line('raccoon', 'E', 5, 0, 33), line('snail', 'N', 3, 8, 41), line('weasel', 'E', 6, 30, 46)),
     wave(line('mole', 'N', 1, 0, 0), line('mole', 'N', 1, 23, 23), line('mouse', 'N', 7, 6, 36), line('snail', 'E', 3, 10, 46), line('weasel', 'E', 3, 29, 34), ants('N', 4, 35), ants('N', 5, 47), line('weasel', 'E', 2, 39, 39.65)),
-    lesson('두더지 왕이 초소 밑으로 숨어요. 흔들리는 초소 곁에 잠깐 서요.', boss('moleking', 'E', 40), line('snail', 'E', 3, 5, 44), line('snail', 'N', 2, 12, 30), line('mole', 'E', 3, 13, 38), line('mouse', 'N', 7, 20, 48), line('raccoon', 'N', 3, 38, 52)),
+    lesson('두더지 왕이 초소를 흙으로 덮어요. 곁에 잠깐 서서 파내요 — 길에 깔린 덫은 계속 터져요.', boss('moleking', 'E', 40), line('snail', 'E', 3, 5, 44), line('snail', 'N', 2, 12, 30), line('mole', 'E', 3, 13, 38), line('mouse', 'N', 7, 20, 48), line('raccoon', 'N', 3, 38, 52)),
   ],
   [
     lesson('까마귀가 서쪽 길 위로 날아와요. 그 길에 새총이나 벌집을 세워요.', line('crow', 'W', 3, 0, 8), line('snail', 'W', 4, 16, 41.5), line('raccoon', 'N', 3, 22, 36), line('mole', 'E', 4, 18, 25.5)),

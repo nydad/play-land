@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { FEEL } from './feel.js';
+import { TRAP } from '../data/constants.js';
 import { Layers, place } from './instances.js';
+
+// v2.1 leaf trap piles by the owner's branch.
+const PILES = { flip: 'trapFlip', carpet: 'trapCarpet' };
 
 export class Items {
   constructor(scene, assets, batches, terrain, fx) {
@@ -18,6 +22,38 @@ export class Items {
     this.params = {};
     this.drops = [];
     this.coinStamp = new WeakMap();
+    this.arcs = [];
+    this.trapOwners = new Map();
+  }
+  // A laid trap flies from the arm's cup to its spot as a leaf bundle over TRAP.arm s (it arms when it lands).
+  leafArc(e, muzzle) {
+    if (!Number.isFinite(e.tx) || !Number.isFinite(e.tz)) return;
+    this.arcs.push({ sx: muzzle?.x ?? e.x, sy: muzzle?.y ?? 1.2, sz: muzzle?.z ?? e.z, tx: e.tx, tz: e.tz, age: 0 });
+  }
+  traps(s, dt, t) {
+    const owners = this.trapOwners;
+    owners.clear();
+    for (const tower of s.towers) if (tower.type === 'trap') owners.set(tower.id, tower);
+    for (const q of s.traps ?? []) {
+      const g = this.terrain.height(q.x, q.z), owner = owners.get(q.owner);
+      const scale = q.armT > 0 ? 0.4 + 0.6 * (1 - q.armT / TRAP.arm) : 1 + 0.04 * Math.sin(4 * t + q.id);
+      this.layer(PILES[owner?.branchId] ?? 'trap').add(place(q.x, g + 0.02, q.z, scale, scale, scale, q.id * 2.4));
+      // A live-trap ring, so an armed pile never reads as scenery.
+      if (!(q.armT > 0)) this.fx.mark(q.x, g + 0.04, q.z, 0.55, 0xe0592f, 0.35, 0.82);
+    }
+    let keep = 0;
+    for (const a of this.arcs) {
+      a.age += dt;
+      const f = Math.min(1, a.age / TRAP.arm), ty = this.terrain.height(a.tx, a.tz) + 0.1;
+      if (f >= 1) {
+        this.fx.burst('leaf', a.tx, ty + 0.05, a.tz, 3, 0xee8a2a, 0.8);
+        continue;
+      }
+      const y = a.sy + (ty - a.sy) * f + 1.2 * 4 * f * (1 - f);
+      this.layer('leafBundle').add(place(a.sx + (a.tx - a.sx) * f, y, a.sz + (a.tz - a.sz) * f, 1, 1, 1, f * 9, f * 4));
+      this.arcs[keep++] = a;
+    }
+    this.arcs.length = keep;
   }
   fallingCone(e, s) {
     for (const q of s.projectiles) if (q.kind === 'ultCone' && q.x === e.x && q.z === e.z) return;
@@ -135,6 +171,7 @@ export class Items {
         this.fx.glow(q.x, q.y + 0.25, q.z, 0.41, 0xffb645);
       }
     }
+    this.traps(s, dt, t);
     this.params.t = t;
     let keep = 0;
     for (const d of this.drops) {
@@ -198,6 +235,7 @@ export class Items {
     this.lastCoins.clear();
     this.goldDrops.clear();
     this.drops.length = 0;
+    this.arcs.length = 0;
     this.layers.clear();
     this.frame = 0;
   }

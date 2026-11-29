@@ -30,7 +30,7 @@ const noticePriority={toast:1,intro:1,banner:2,ability:2,modifier:3,lucky:3,resi
 // Controller evolutions at hero levels 5, 10, 15 and 20 (CONTRACT §20.17).
 const evolutions={1:['대장이 자랐어요! · 끈끈한 솔방울','맞은 적이 25% 느려져요'],2:['대장이 자랐어요! · 두 갈래 솔방울','솔방울 하나가 두 적을 맞혀요'],
   3:['대장이 자랐어요! · 멈칫 솔방울','정예와 보스가 잠깐 멈칫해요'],4:['대장이 자랐어요! · 큰 꿀단지','꿀단지가 더 넓고 오래가요']};
-const shortNames={sling:'새총',cannon:'대포',tree:'나무',lantern:'반딧불 등',fountain:'분수',hive:'벌집',shroom:'번개 버섯',mirror:'햇살 거울'};
+const shortNames={sling:'새총',cannon:'대포',tree:'나무',trap:'낙엽 덫',fountain:'분수',hive:'벌집',shroom:'번개 버섯',mirror:'햇살 거울'};
 const honeyCooldown=K.HONEY?.cooldown ?? K.HONEY?.cd ?? K.HERO?.honeyCd ?? 10;
 let generalTip=0;
 const lessons=WAVES.flat().map(w=>w.tip || TIPS[generalTip++ % TIPS.length]);
@@ -527,7 +527,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       const bossLabel=ENEMIES[b.type].name+' · '+number(b.hp)+'/'+number(b.maxHp);
       if(boss.title!==bossLabel) boss.title=bossHp.title=bossLabel;
     }
-    if(!cheerShown && live.towers.some(t=>t.cheered && t.type!=='tree' && (t.type!=='lantern' || t.branchId==='owl'))) {
+    if(!cheerShown && live.towers.some(t=>t.cheered && t.type!=='tree')) {
       cheerShown=true;
       enqueue('수비대장 곁의 초소는 더 빨리 쏴요','','hero','toast',{duration:3000});
     }

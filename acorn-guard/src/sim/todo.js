@@ -4,9 +4,9 @@ import { TOWERS } from '../data/towers.js';
 import { due, forecastNeeds, options, recommend, recentAirLeak, skyPlot, unanswerable } from './towers.js';
 
 const coinHint='도토리를 주워요';
-const saveForLamp='두더지가 와요 — 반딧불 등 값을 모아요';
+const saveForTrap='두더지가 와요 — 낙엽 덫 값을 모아요';
 const saveForCannon='다음 무리를 막을 밤송이 대포 값을 모아요';
-const counters={cannon:'대포',hive:'벌집',shroom:'번개',mirror:'햇살',sling:'새총'};
+const counters={cannon:'대포',hive:'벌집',shroom:'번개',mirror:'햇살',sling:'새총',trap:'덫'};
 const groundLane={N:'북쪽',E:'동쪽',W:'서쪽',S:'남쪽'};
 function counterHint(c) {
   const s=c.s;
@@ -18,19 +18,19 @@ function counterHint(c) {
   const armor=forecastNeeds(c,['armored']).length>0;
   if (!needs.length && !armor) return;
   // v2.1: every pad beside the moles' road is taken. Selling one is the way out; say so instead of
-  // sending the player to build a lantern that cannot see that road.
+  // sending the player to build a leaf trap that cannot reach that road.
   const stuck=unanswerable(c,needs.filter(n=>n.trait==='hidden'))[0];
-  if (stuck && groundLane[stuck.row.pathId]) return groundLane[stuck.row.pathId]+' 길에 빈 터가 없어요 — 초소 하나를 팔고 반딧불 등을 세워요';
+  if (stuck && groundLane[stuck.row.pathId]) return groundLane[stuck.row.pathId]+' 길에 빈 터가 없어요 — 초소 하나를 팔고 낙엽 덫을 세워요';
   const pad=c.plotById.get(s.hero.padPlotId);
   const plot=pad && !pad.towerId ? pad : c.plotById.get(recommend(c));
   if (!plot || plot.towerId) {
     if (!plot && s.plots.some(p=>p.open && !p.towerId)) {
-      if (needs.some(n=>n.trait==='hidden') && s.unlocked.includes('lantern') && s.money<TOWERS.lantern.baseCost)
-        return saveForLamp;
+      if (needs.some(n=>n.trait==='hidden') && s.unlocked.includes('trap') && s.money<TOWERS.trap.baseCost)
+        return saveForTrap;
       if (needs.some(n=>n.trait==='swarm') && s.unlocked.includes('cannon') && s.money<TOWERS.cannon.baseCost)
         return saveForCannon;
     }
-    if (needs.some(n=>n.trait==='hidden')) return '흙더미 곁에서 두더지를 찾아요';
+    if (needs.some(n=>n.trait==='hidden')) return '흙더미 곁에 가면 두더지가 고개를 내밀어요';
     return;
   }
   // Match the trait weights and tray-order tie break of ui/tray.js.
@@ -44,29 +44,30 @@ function counterHint(c) {
     if (o.locked || o.limitReached || !o.covers) continue;
     // Role table (§20.1): a card answers a threat it lists as strong. v2.1: a threat nobody answers yet on
     // a road this card reaches from here (answers) outweighs one that is merely on the forecast, or the
-    // line stayed silent about the swarm while the lantern card won on a mole somebody already lights.
+    // line stayed silent about the swarm while the mole card won on a mole somebody already answers.
     const open=trait=>o.answers.includes(trait);
     const score=16*Number(open('hidden')) + 8*Number(open('flying') || open('swarm') || open('fast'))
-      + 8*Number(traits.has('hidden') && o.detect && uncovered('hidden')) + 4*Number(traits.has('flying') && o.air)
+      + 8*Number(traits.has('hidden') && o.strong.includes('hidden') && uncovered('hidden')) + 4*Number(traits.has('flying') && o.air)
       + 4*Number(armor && o.armorGood) + 4*Number(traits.has('swarm') && o.strong.includes('swarm'))
       + 4*Number(traits.has('fast') && o.strong.includes('fast'))
-      + 2*Number(o.affordable) + Number(o.family!=='tree' && o.family!=='lantern');
+      + 2*Number(o.affordable) + Number(o.family!=='tree');
     if (score>best) { card=o; best=score; }
   }
   if (!card) return;
   const names=families=>families.filter(id=>s.unlocked.includes(id)).map(id=>counters[id]).join('·');
-  if (uncovered('hidden') && card.detect) {
+  if (uncovered('hidden') && card.strong.includes('hidden')) {
     const routes=needs.filter(n=>n.trait==='hidden').map(n=>n.row.pathId);
     const path=routes.find(id=>c.coverage.get(plot.id).get(id).families.includes(card.family)) ?? routes[0];
     const lane=groundLane[path];
-    // On a hill the lantern lights the road from farther away: name the hill, or the line reads as a mistake.
-    return '두더지가 와요 — '+(lane ? lane+' 길'+(plot.high ? '이 보이는 언덕에 ' : '에 ') : '')+'반딧불 등을 세워요';
+    // On a hill the trap reaches the road from farther away: name the hill, or the line reads as a mistake.
+    return '두더지가 와요 — '+(lane ? lane+' 길'+(plot.high ? '이 보이는 언덕에 ' : '에 ') : '')+'낙엽 덫을 세워요';
   }
   if (uncovered('flying') && card.air) return '하늘로 날아와요 — '+card.name+' 초소에서 막아요';
   if (uncovered('swarm') && card.family==='cannon') return '다음은 떼로 와요 — 밤송이 대포를 세워요';
   if (uncovered('swarm') && card.family==='fountain') return '떼로 몰려와요 — 옹달샘 분수로 늦춰요';
   if (uncovered('swarm') && card.answers.includes('swarm')) return '떼로 몰려와요 — '+card.name+' 초소가 좋아요';
   if (uncovered('fast') && card.family==='sling') return '빠른 족제비가 와요 — 솔방울 새총을 세워요';
+  if (uncovered('fast') && card.family==='trap') return '빠른 적이 와요 — 낙엽 덫으로 튕겨요';
   if (uncovered('fast') && card.family==='fountain') return '빠른 적이 와요 — 옹달샘 분수로 늦춰요';
   if (armor && card.armorGood) {
     return '단단한 적 — '+names([card.family,...['cannon','hive','shroom','mirror'].filter(id=>id!==card.family)])+' 초소가 좋아요';
@@ -109,7 +110,7 @@ function candidates(c) {
     lines.push(groundLane[s.wave.nextSurge]+' 길로 몰려와요 — 그 길 초소를 키워요');
   const collect=restingPile(c);
   // A big resting pile is worth a reminder at any time; a small one before the first pickup.
-  if (collect && (!s.stats.collected || counter===saveForLamp || counter===saveForCannon || restingPile(c,80)))
+  if (collect && (!s.stats.collected || counter===saveForTrap || counter===saveForCannon || restingPile(c,80)))
     lines.push(coinHint);
   if (wantsTree(c)) lines.push(treeHint);
   if (s.towers.length && !c.everUpgrade) lines.push(c.manualUpgrade ? '초소 패드에 서서 강화 버튼(U)을 눌러요' : '초소 패드에 서 있으면 강화돼요');

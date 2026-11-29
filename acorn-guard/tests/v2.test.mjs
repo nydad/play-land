@@ -29,11 +29,11 @@ function arena(chapter = 1) {
   const c = { data: { MAP, TUNING: { ...TUNING, chapterHpMul: Array(5).fill(1), bossHpMul: Array(5).fill(1) } },
     foot: MAP.footprint, rng: 1, nextId: 1, tick: 0, revision: 0, seen: new Set(), cards: perkCatalog(PERKS),
     mob: new WeakMap(), coinMem: new WeakMap(), shotMem: new WeakMap(), towerMem: new WeakMap(),
-    events: [], deaths: [], killWindow: [], lastMultiKillTick: null, lamps: [], heroCooldown: 0,
+    events: [], deaths: [], killWindow: [], lastMultiKillTick: null, heroCooldown: 0,
     emit(type, fields) { this.events.push({ type, ...fields }); } };
-  c.s = { chapter, mode: 'story', difficulty: 'normal', run: { seenElite: true }, money: 0, wave: { latest: 1, hpMul: 1, running: [] },
+  c.s = { t: 0, chapter, mode: 'story', difficulty: 'normal', run: { seenElite: true }, money: 0, wave: { latest: 1, hpMul: 1, running: [] },
     fever: { gauge: 0, t: 0 }, crates: [], hero: { x: 0, z: 12, level: 1, xp: 0, ult: 0, casting: 0, stage: 0, honeyCd: 0 },
-    perks: { owned: [] }, bosses: [], towers: [], projectiles: [], coins: [], enemies: [], pools: [], unlocked: [],
+    perks: { owned: [] }, bosses: [], towers: [], projectiles: [], coins: [], enemies: [], pools: [], unlocked: [], traps: [], openPaths: [],
     barn: { hp: 100, maxHp: 100 }, stats: { dmgDealt: 0, kills: 0, leaks: 0, chapterStats: { kills: 0, leaks: 0, dmgDealt: 0 } } };
   initWorld(c); refresh(c);
   for (let w = 1; w <= 60; w++) c.waveById.set(w, { alive: 0, mod: null });
@@ -131,16 +131,17 @@ test('v2 branch advice: a chapter 1 sling facing weasel files gets the rapid rib
   assert.deepEqual(choice.filter(b => b.recommended).map(b => b.key), ['B']);
 });
 
-test('v2 plot fit: a lane whose hidden animals already have a lantern asks for an attacker next', () => {
+test('v2 plot fit: a lane whose moles already have a leaf trap asks for another attacker next', () => {
   const sim = practiceSim(2, { seed: 5 }), s = sim.state;
-  const before = sim.buildOptions('E1').find(o => o.family === 'lantern').fit;
+  const fit = (options, family) => options.find(o => o.family === family).fit;
+  const before = fit(sim.buildOptions('E1'), 'trap');
   const p = s.plots.find(x => x.id === 'E6');
   Object.assign(s.hero, { x: p.padX, z: p.padZ });
   for (let i = 0; i < 30; i++) sim.step(DT);
-  ok(sim, { type: 'build', plotId: 'E6', family: 'lantern' });
+  ok(sim, { type: 'build', plotId: 'E6', family: 'trap' });
   const options = sim.buildOptions('E1');
-  assert.ok(options.find(o => o.family === 'lantern').fit < before);
-  assert.ok(options.find(o => o.family === 'cannon').fit > options.find(o => o.family === 'lantern').fit);
+  assert.ok(fit(options, 'trap') < before, fit(options, 'trap') + ' < ' + before);
+  assert.ok(fit(options, 'cannon') > fit(options, 'trap'), JSON.stringify([fit(options, 'cannon'), fit(options, 'trap')]));
 });
 
 test('v2.1 flyers that slip through point at an open pad beside their road, for an air attacker', () => {
@@ -235,17 +236,18 @@ test('v2 growth advice: a second tree plot, then the needed tower even while sav
     ok(sim, { type: 'build', plotId, family });
   };
   s.money = 2000;
-  build('E6', 'lantern'); build('E1', 'sling'); build('E5', 'cannon');
+  build('E6', 'trap'); build('E1', 'sling'); build('E5', 'cannon');
   stand(0, 0);
   assert.equal(sim.recommendPlotId(), 'T2');
   build('T2', 'tree');
   stand(0, 0);
   s.money = 20;
   const grow = sim.recommendPlotId(), tower = s.towers.find(t => t.plotId === grow);
-  assert.ok(tower && ['sling', 'cannon'].includes(tower.type) && sim.towerInfo(tower.id).nextCost > s.money, grow);
+  // v2.1: the leaf trap is an attacker, so it is a growth candidate like the sling and the cannon.
+  assert.ok(tower && ['sling', 'cannon', 'trap'].includes(tower.type) && sim.towerInfo(tower.id).nextCost > s.money, grow);
   // Grown roads (and a full-grown tree) send the advice back to the empty pads.
   for (const t of s.towers) {
-    if (t.plotId.startsWith('E') && t.type !== 'lantern') Object.assign(t, { level: 4, branch: 'A' });
+    if (t.plotId.startsWith('E')) Object.assign(t, { level: 4, branch: 'A' });
     if (t.type === 'tree') Object.assign(t, { level: 5, branch: 'A' });
   }
   s.money = 120;
@@ -554,19 +556,22 @@ test('v2.1 retry supplies: the n-th retry of the same wave brings n times retryG
 test('v2.1 advice: the ribbon and the todo line name the card that answers the threat; a road with no pad left says to sell', () => {
   const sim = practiceSim(2, { seed: 5, manualUpgrade: true }), s = sim.state;
   const stand = (x, z) => { Object.assign(s.hero, { x, z }); for (let i = 0; i < 30; i++) sim.step(DT); };
-  const lantern = id => sim.buildOptions(id).find(o => o.family === 'lantern');
-  // Moles are coming down the east road and nothing lights it.
+  const trap = id => sim.buildOptions(id).find(o => o.family === 'trap');
+  // Moles are coming down the east road and nothing there answers them.
   assert.deepEqual(s.wave.preview.find(row => row.pathId === 'E').threats, ['hidden']);
-  assert.deepEqual(lantern('E2').answers, ['hidden']);
-  assert.deepEqual(lantern('N3').answers, []);                      // a north pad does not light the east road
+  assert.deepEqual(trap('E2').answers, ['hidden']);
+  assert.deepEqual(trap('N3').answers, []);                      // a north pad does not reach the east road
   assert.deepEqual(sim.buildOptions('E2').find(o => o.family === 'sling').answers, []);
-  assert.equal(recommendedBuild(sim.buildOptions('E2'), s), 'lantern');
-  assert.ok(lantern(sim.recommendPlotId()).lanes.includes('E'));
-  assert.ok(sim.todo().includes('두더지가 와요 — 동쪽 길에 반딧불 등을 세워요'));
-  // Every pad that could light the east road is taken by slings: the marker stops pointing at other
+  // v2.1: only the leaf trap card answers moles, and the marker still opens the chapter at E2.
+  assert.deepEqual(sim.buildOptions('E2').filter(o => o.answers.includes('hidden')).map(o => o.family), ['trap']);
+  assert.equal(sim.recommendPlotId(), 'E2');
+  assert.equal(recommendedBuild(sim.buildOptions('E2'), s), 'trap');
+  assert.ok(trap(sim.recommendPlotId()).lanes.includes('E'));
+  assert.ok(sim.todo().includes('두더지가 와요 — 동쪽 길에 낙엽 덫을 세워요'), sim.todo().join('|'));
+  // Every pad that could reach the east road is taken by slings: the marker stops pointing at other
   // roads' pads for it (it grows what stands, or plants the orchard) and the line says to sell.
   s.money = 20000;
-  for (const p of s.plots.filter(p => p.open && !p.towerId && lantern(p.id).lanes.includes('E'))) {
+  for (const p of s.plots.filter(p => p.open && !p.towerId && trap(p.id).lanes.includes('E'))) {
     stand(p.padX, p.padZ);
     ok(sim, { type: 'build', plotId: p.id, family: 'sling' });
   }
@@ -574,5 +579,5 @@ test('v2.1 advice: the ribbon and the todo line name the card that answers the t
   s.money = 20;
   stand(0, 0);
   assert.ok(s.plots.find(p => p.id === sim.recommendPlotId()).towerId, sim.recommendPlotId());
-  assert.ok(sim.todo().includes('동쪽 길에 빈 터가 없어요 — 초소 하나를 팔고 반딧불 등을 세워요'), sim.todo().join('|'));
+  assert.ok(sim.todo().includes('동쪽 길에 빈 터가 없어요 — 초소 하나를 팔고 낙엽 덫을 세워요'), sim.todo().join('|'));
 });

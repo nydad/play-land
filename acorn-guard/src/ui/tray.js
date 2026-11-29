@@ -10,10 +10,10 @@ const modes=['first','strong','close','last'];
 export const TARGETS={first:'곳간 앞 적',strong:'체력 큰 적',close:'초소 곁 적',last:'곳간에서 먼 적'};
 export const TARGET_TIPS={first:'곳간에 가장 가까운 적부터 쏴요',strong:'체력이 가장 큰 적부터 쏴요',
   close:'초소에 가장 가까운 적부터 쏴요',last:'곳간까지 길이 가장 많이 남은 적부터 쏴요'};
-const damageNames={phys:'물리',pierce:'관통',blast:'폭발',frost:'냉기',poison:'독',elec:'전기',beam:'햇살'};
+const damageNames={phys:'물리',pierce:'관통',blast:'폭발',frost:'냉기',poison:'독',elec:'전기',beam:'햇살',spring:'튕김'};
 const fullBranch=c=>c.limit!=null && c.count>=c.limit;
-// Fountains pulse around themselves (only the jet aims); trees and plain lanterns deal no damage.
-const aims=info=>info.dps>0 && !(info.family==='fountain' && info.branchId!=='jet');
+// Fountains pulse around themselves (only the jet aims); trees deal no damage; leaf traps lie where animals come (v2.1).
+const aims=info=>info.dps>0 && !(info.family==='fountain' && info.branchId!=='jet') && info.family!=='trap';
 const decimal=value=>Number(value.toFixed(1));
 const finite=v=>typeof v==='number' && Number.isFinite(v);
 const per=v=>v>=10 ? String(Math.round(v)) : String(decimal(v));
@@ -61,7 +61,7 @@ function branchCard(c,choose,family,base) {
   const damage=c.dps>0;
   const target=c.splash?'반경 '+decimal(c.splash)+'m':c.targets===0?'공격 없음':
     c.targets+'마리'+(c.shots>1 && c.targets===1?' · '+c.shots+'발':'');
-  const traits=[damage && (c.air?'대공':'지상'),c.detect && '탐지',damage && damageNames[c.dtype]].filter(Boolean);
+  const traits=[damage && (c.air?'대공':'지상'),c.traps && '덫 '+c.traps+'개',damage && damageNames[c.dtype]].filter(Boolean);
   chips.append(el('span','',c.range?'거리 '+decimal(c.range)+'m':'거리 없음'),el('span','',target),
     el('span','',traits.join(' · ') || '수확'));
   let output=c.utility;
@@ -160,7 +160,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     const row=el('div','ag-build-list');
     function previewOption(index) {
       const base=TOWERS[options[index].family].levels[0];
-      onBuildPreview?.(plotId,base.detect ?? base.range ?? 0);
+      onBuildPreview?.(plotId,base.range ?? 0);
     }
     row.addEventListener('pointermove',e=>{
       if(e.pointerType!=='touch') return;
@@ -348,7 +348,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
       branches.replaceChildren();
       for(const c of choice || []) branches.append(branchCard(c,()=>branch(c.key),info.family,info));
     }
-    // Only towers that pick a target can change it: trees, plain lanterns and pulse fountains never aim.
+    // Only towers that pick a target can change it: trees, leaf traps and pulse fountains never aim.
     visible(targetBtn,aims(info));
     label(targetBtn,'겨냥 · '+(TARGETS[info.targetMode] || TARGETS.first));
     const tip=TARGET_TIPS[info.targetMode] || TARGET_TIPS.first;

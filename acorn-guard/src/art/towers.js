@@ -2,9 +2,9 @@ import { instance,pack } from './rig.js';
 import { PAL as P } from './palette.js';
 import { group,joint,oval,box,cyl,rod,hoop,profile,sweep,leaf,sides,TAU,bake,MAT } from './geo.js';
 import { basket,burr,pinecone,flag,cutout,crown,acorn,stamp } from './details.js';
-import { foundation,guard,stoneRing,stripedAwning,mushroom,lantern,smallOwl,acornBasket } from './tower-details.js';
+import { foundation,guard,stoneRing,stripedAwning,mushroom,acornBasket } from './tower-details.js';
 
-const colors={sling:P.scarf,cannon:P.ruby,fountain:P.sky,hive:P.honey,shroom:P.lilac,mirror:P.gold,lantern:P.teal,tree:P.leaf};
+const colors={sling:P.scarf,cannon:P.ruby,fountain:P.sky,hive:P.honey,shroom:P.lilac,mirror:P.gold,trap:P.teal,tree:P.leaf};
 function post(p,h,r=.22) {
   profile(p,P.wood,0,0,0,[[r*1.3,0],[r*1.37,.12],[r*1.15,.22],[r*.91,h*.8],[r,h]],10);
   cyl(p,P.heartwood,0,h-.036,0,r*1.08,r*1.05,.085,10);
@@ -198,36 +198,55 @@ function mirror(ctx){
   }
   ctx.tip(0,.68,.21);
 }
-function lightTower(ctx){
-  const {p,branch,swivel,parts}=ctx;
-  if(branch==='B'){
-    post(p,1.06,.34);
-    const h=swivel(1.08);
-    for(let i=0;i<16;i++){
-      const a=i*TAU/16;
-      rod(h,i%2?P.woodLight:P.bark,[.42*Math.cos(a),.019,.42*Math.sin(a)],[.48*Math.cos(a+.91),.182+(i%3)*.03,.48*Math.sin(a+.91)],.068,.047);
-    }
-    oval(h,'#a78060',0,.223,0,.275,.306,.224);
-    parts.owl=joint(h,'owl',0,.51,.022);
-    smallOwl(parts.owl);
-    ctx.tip(0,.51,.30);
-  } else if(branch==='A'){
-    for(const s of sides) rod(p,P.bark,[s*.45,0,0],[s*.41,1.47,0],.127,.094);
-    rod(p,P.woodLight,[-.54,1.44,0],[.54,1.44,0],.102,.097);
-    cyl(p,P.teal,0,1.63,0,.055,.71,.42,4).rotation.y=Math.PI/4;
-    const h=swivel(.49);
-    profile(h,P.gold,0,0,0,[[.37,.11],[.459,.14],[.47,.23],[.366,.31],[.27,.54],[.219,.74],[.083,.81],[0,.81]],16,MAT.metal);
-    oval(h,P.brass,0,.105,0,.10,.14,.102);
-    lantern(p,-.46,.16,.215,.18);
-    ctx.tip(0,.35,.38);
-  } else {
-    post(p,.65,.184);
-    const h=swivel(.65);
-    lantern(h,0,0,0,.49);
-    const loop=hoop(h,P.brass,0,1.05,0,.117,.028);
-    loop.rotation.x=Math.PI/2;
-    ctx.tip(0,.49,0);
+// v2.1 leaf trap: a stump with a basket of maple leaves and a bent-branch catapult arm that flicks leaf-covered
+// spring traps onto the road. The flip stands on a plank seesaw with an upturned beetle on the basket rim; the carpet
+// has a wide, overflowing basket and two arms. (A fifth larger than first drawn: beside the other towers it read as a
+// stray stump on a phone.)
+function heap(p,x,y,z,r,colors,count=7){
+  for(let i=0;i<count;i++){
+    const a=i*2.4, d=r*Math.sqrt((i+.5)/count);
+    const g=leaf(p,colors[i%colors.length],x+d*Math.cos(a),y+.024*(i%3),z+d*Math.sin(a),.24,.09);
+    g.rotation.set(-1.05+.25*(i%2),a,0,'YXZ');
   }
+}
+function catapult(h,name,x,cup){
+  const arm=joint(h,name,x,.19,.1);
+  rod(arm,P.wood,[0,0,0],[0,.7,.31],.072,.054);
+  oval(arm,P.woodLight,0,.72,.36,.156,.06,.156);
+  oval(arm,cup,0,.79,.36,.108,.084,.108);
+  return arm;
+}
+function snare(ctx){
+  const {p,branch,swivel,level,parts}=ctx, flip=branch==='A', carpet=branch==='B';
+  if(flip){
+    // The seesaw: a plank tilted on a sideways log.
+    cyl(p,P.bark,0,.14,0,.14,.14,.74,10).rotation.z=Math.PI/2;
+    box(p,P.woodLight,0,.4,0,1.2,.11,.36,.036).rotation.z=.12;
+  }
+  post(p,.48,.3);
+  const h=swivel(.5);
+  const leaves=flip?['#a3402c',P.mapleRed,'#c75a2e']:carpet?[P.mapleYellow,P.mapleYellow,P.mapleOrange]:[P.mapleRed,P.mapleOrange,P.mapleYellow];
+  if(carpet){
+    basket(h,0,.07,-.24,.5);
+    heap(h,0,.53,-.24,.36,leaves,10);
+  } else {
+    basket(h,0,.07,-.29,.36);
+    heap(h,0,.36,-.29,.24,leaves);
+  }
+  if(flip){
+    // A small belly-up beetle on the basket rim, legs in the air.
+    oval(h,'#5b3a6e',.31,.43,-.29,.11,.06,.13);
+    for(const s of sides) for(const z of [-.05,.05]) rod(h,P.barkDark,[.31+s*.06,.47,-.29+z],[.31+s*.11,.56,-.29+z*1.6],.014,.01,4);
+  }
+  const coil=flip?P.iron:P.brass;
+  if(level>=2) for(const y of [.19,.25]) hoop(h,flip?P.iron:P.straw,0,y,.1,.13,.034);
+  if(level>=3) for(let i=0;i<3;i++) hoop(h,coil,0,.1+i*.06,-.02,.11,.026,MAT.metal);
+  const cup=flip?'#a3402c':P.mapleOrange;
+  if(carpet){
+    parts.arm=catapult(h,'arm',-.26,cup);
+    parts.arm2=catapult(h,'arm2',.26,P.mapleYellow);
+  } else parts.arm=catapult(h,'arm',0,cup);
+  ctx.tip(0,.79,.36);
 }
 function tree(ctx){
   const {p,branch,swivel,level}=ctx, golden=branch==='A', market=branch==='B';
@@ -257,7 +276,7 @@ function tree(ctx){
   }
   ctx.tip(0,1.35,0);
 }
-const builders={sling,cannon,fountain,hive,shroom,mirror,lantern:lightTower,tree};
+const builders={sling,cannon,fountain,hive,shroom,mirror,trap:snare,tree};
 function buildTower(type,level,branch) {
   if(!Object.hasOwn(builders,type)) throw new RangeError('Unknown tower '+type);
   const root=group(),parts={},model=joint(root,'model');
@@ -327,14 +346,12 @@ export function makeTower(type,level=1,branch=null) {
     recoil.rotation.x=type==='cannon'?-.13*kick:0;
     recoil.rotation.z=(type==='tree'||type==='hive'||type==='shroom')?Math.sin(clock*2.5)*.021+kick*.13:0;
     if(parts.band) parts.band.scale.z=1+kick*1.65;
-    if(parts.owl) parts.owl.rotation.y=active?0:.46*Math.sin(clock*1.85);
-    if(type==='fountain'||type==='lantern'||type==='mirror'||type==='shroom'){
+    // v2.1 leaf trap: the arm rests cocked back over the basket and flicks forward as a trap is laid (fireT resets).
+    for(const arm of [parts.arm,parts.arm2]) if(arm) arm.rotation.x=-.45+1.25*kick;
+    if(type==='fountain'||type==='mirror'||type==='shroom'){
       const pulse=1+kick*.065+(active?.02:0)*Math.sin(clock*6)+Math.min(4,heat)*.012;
       recoil.scale.setScalar(pulse);
-    }
-    for(const lamp of lamps){
-      const flicker=type==='lantern'?.045*Math.sin(clock*4.5):0;
-      lamp.scale.setScalar(1+flicker+kick*.07+Math.min(4,heat)*.012);
-    }
+    } else if(type==='trap') recoil.scale.setScalar(1+.015*Math.sin(clock*2));
+    for(const lamp of lamps) lamp.scale.setScalar(1+kick*.07+Math.min(4,heat)*.012);
   }};
 }

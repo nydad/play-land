@@ -128,9 +128,9 @@ export const reachOf = plot => plot?.high ? HIGH_GROUND.range : 1;
 export function coversLane(route, plot, family) {
   if (family.family === 'tree') return true;
   const base = family.levels[0];
-  // A lantern slows flying enemies too. Fountain pulse radius is stored as range.
-  if (route.air && !family.air && !base.detect) return false;
-  const radius = (base.detect ?? base.range) * reachOf(plot);
+  // Fountain pulse radius and the leaf trap's reach are stored as range.
+  if (route.air && !family.air) return false;
+  const radius = (base.range ?? 0) * reachOf(plot);
   return coverage(route, plot.x, plot.z, radius + NOMINAL_ENEMY_RADIUS) >= COVERED;
 }
 function within(x, z, rect, margin) {

@@ -141,7 +141,6 @@ export class Ambient {
     }
     for (const p of this.terrain.lanterns) if (p.record.rig.root.visible)
       this.fireflies(p.d.x,1.65*p.scale.y,p.d.z,t);
-    for (const tower of s.towers) if(tower.type==='lantern') this.fireflies(tower.x,1.75,tower.z,t);
     const c=this.chimney.position;
     for(let i=0;i<6;i++) {
       const u=(t*.49+i/6)%1;

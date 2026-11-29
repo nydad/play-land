@@ -20,8 +20,10 @@ const SCENARIOS = {
   crow: { enemy: 'crow', hp: 75, interval: 0.5, air: true, note: '하늘길 까마귀(0.5초)' },
   swarm: { enemy: 'ant', hp: 2.35, interval: 0.02, note: '진짜 체력 개미 떼(4장 체력, 0.02초): 초당 처리한 체력' },
   boss: { enemy: 'beetle', hp: 3000, interval: 1000, count: 1, elite: true, note: '혼자 지나가는 거대 정예: 한 번 지나가는 동안의 총 피해 ÷ 100(사거리도 실력)' },
+  // v2.1: the leaf trap's road. Moles bob on one beat (2.4 s underground, 1.2 s up), so most towers only hit them half the time.
+  mole: { enemy: 'mole', hp: 100, interval: 1, note: '두더지 줄(다 함께 2.4초 땅속·1.2초 위, 1초 간격)' },
 };
-const ATTACKERS = ['sling', 'cannon', 'fountain', 'hive', 'shroom', 'mirror'];
+const ATTACKERS = ['sling', 'cannon', 'fountain', 'hive', 'shroom', 'mirror', 'trap'];
 const args = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')));
 const level = Number(args.level ?? 5), seconds = Number(args.seconds ?? 60);
 const names = (args.scenarios ?? Object.keys(SCENARIOS).join(',')).split(',');

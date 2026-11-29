@@ -89,16 +89,6 @@ export class Village {
     p.t = time;
     rig.update(dt, p);
     this.batches.sync(rec, t.stunned ? 0xacacb7 : 0xffffff, 0, t.stunned ? 0.78 : 0);
-    if (t.buffed) {
-      // The muzzle follows the head height on every branch. Keep the orbit centered on the tower.
-      const height = rig.parts.muzzle ? this.tip.setFromMatrixPosition(rig.parts.muzzle.matrixWorld).y : 1.8;
-      const radius = 0.87 * root.scale.x;
-      for (let i = 0; i < 3; i++) {
-        const angle = time * 1.8 + t.id + i * Math.PI * 2 / 3;
-        this.fx.glow(t.x + radius * Math.cos(angle), height + 0.18 * Math.sin(2 * angle),
-          t.z + radius * Math.sin(angle), 0.18, 0xeaff79, 1);
-      }
-    }
     if (!periodic && !t.beams.length && !t.overdrive) return;
     if (t.disabled && periodic && (this.step + t.id) % 4 === 0)
       this.fx.burst('dust', t.x, 0.12, t.z, 2, 0xb8a48b, 0.8);
@@ -185,10 +175,6 @@ export class Village {
       if (t) {
         this.fx.mark(p.padX, 0.28, p.padZ, 0.775, 0xa5edff, 0.95, 0.92, h.armT / 0.8);
         if (t.range > 0) this.fx.mark(t.x, 0.055, t.z, t.range, 0x93c9ee, 0.24, 0.985);
-        if (t.type === 'lantern') {
-          this.fx.mark(t.x, 0.06, t.z, t.detect, 0xffd369, 0.37, 0.985);
-          if (t.buffR > 0) this.fx.mark(t.x, 0.06, t.z, t.buffR, 0xeaff79, 0.23, 0.99);
-        }
       }
     }
     if (this.recommend === p.id) {

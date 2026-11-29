@@ -12,7 +12,8 @@ export const ENEMIES = {
   ant: animal('개미', 9, 2.0, 0.5, 1, 1, 0, 0.28, ['swarm'], '친구들과 줄지어 와요', '솔방울은 절반만 · 밤송이 대포·얼음 샘으로 한꺼번에'),
   snail: animal('달팽이', 110, 0.9, 1.5, 10, 3, 5, 0.65, ['armored'], '껍데기가 깨지면 빨라져요', '솔방울은 껍데기에 막혀요 · 대포·벌·번개', { threshold: 0.5, crackedSpeed: 1.3 }),
   raccoon: animal('너구리', 70, 2, 1, 7, 3, 0, 0.65, ['thief'], '바닥의 도토리를 자루에 담아요', '먼저 줍거나 자루를 되찾아요'),
-  mole: animal('두더지', 60, 1.6, 1, 8, 4, 0, 0.52, ['hidden'], '땅속으로 숨어서 와요', '반딧불 등이나 대장이 찾아내요'),
+  // v2.1: moles bob on one beat (sim time): every mole on the map digs for `dig` s, then peeks for `peek` s.
+  mole: animal('두더지', 60, 1.6, 1, 8, 4, 0, 0.52, ['hidden'], '땅속으로 오다가 다 함께 고개를 내밀어요', '땅속에 있을 땐 못 겨눠요 · 낙엽 덫을 밟으면 퐁 튀어나와요', { dig: 2.4, peek: 1.2 }),
   crow: animal('까마귀', 40, 2.3, 2, 6, 17, 0, 0.55, ['flying'], '날개를 펴고 하늘길로 와요', '대포·분수·번개는 못 맞혀요 · 새총·벌집·거울'),
   caterpillar: animal('애벌레', 70, 1.2, 3, 5, 16, 0, 0.6, ['transform'], '쓰러지면 나비 둘이 날아올라요', '하늘을 겨눌 새총도 준비해요', { children: 2 }),
   butterfly: animal('나비', 18, 2.6, 1, 2, 1, 0, 0.4, ['flying'], '애벌레가 걷던 길 위를 날아요', '대포·번개는 못 맞혀요 · 새총과 벌이 따라가요'),
@@ -25,7 +26,7 @@ export const ENEMIES = {
   // v2.1 (playtest: "스테이지2 보스는 뭐가 없었어"): each time it surfaces it buries the `bury` nearest towers within
   // `radius` (disabled until the hero digs them out, `disable` s at most) and at `flankAt` of its health it
   // sends `flankCount` moles down another road.
-  moleking: boss('두더지 왕', 7000, 1.13, 30, 500, 70, 0, 1.25, ['hidden'], '땅 위로 솟을 때마다 곁의 초소 셋을 흙으로 덮어요', '덮인 초소 곁에 가서 파내요 · 반딧불 등으로 찾아요',
+  moleking: boss('두더지 왕', 7000, 1.13, 30, 500, 70, 0, 1.25, ['hidden'], '땅 위로 솟을 때마다 곁의 초소 셋을 흙으로 덮어요', '덮인 초소 곁에 가서 파내요 · 길에 깔린 낙엽 덫은 계속 터져요',
     { burrow: 5, surface: 5, radius: 7, bury: 3, disable: 9, summon: 'mole', count: 4, flankAt: 0.5, flank: 'mole', flankCount: 8 }),
   // v2.1: its swoop comes with a screech that stuns the towers within screechRadius for `stun` s.
   crowking: boss('까마귀 왕', 12000, 1.12, 35, 800, 100, 0, 1.35, ['flying', 'thief'], '내려와 도토리를 훔치고, 울음으로 곁의 초소를 멈춰요', '새총과 벌집을 세우고 멈춘 초소를 깨워요 · 도토리를 먼저 주워요',

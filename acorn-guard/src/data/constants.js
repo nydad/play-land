@@ -23,7 +23,7 @@ export const LOGROLL = { reach: 4, length: 18, speed: 10, width: 1.3, dmg: 18, w
   cooldown: 30 };
 export const FOOTPRINT = { hero: 0.35, tower: 1, padRadius: 0.9, padOffset: 2.1, barn: 3.2 };
 // v2.1 high ground (언덕 터, playtest: "사거리 높은 타워로 다른 방향 몬스터들도 커버하는 재미"): a plot between two
-// roads. Whatever stands on it reaches `range` times as far (attack range, detection, pulse radius), so a
+// roads. Whatever stands on it reaches `range` times as far (attack range, trap reach, pulse radius), so a
 // long-range tower there watches two roads at once.
 export const HIGH_GROUND = { range: 1.35 };
 export const PAD = { dwell: 0.12, arm: 0.35, buildGrace: 2, still: 0.3, rate: 1.8, minRate: 120, refund: 0.7,
@@ -42,7 +42,14 @@ export const DAMAGE = {
   elec: { floor: 1, armor: 0, rolling: 1 }, poison: { floor: 1, armor: 0, rolling: 1 }, beam: { floor: 1, armor: 0, rolling: 1 },
   // v2.1: a rolling log crushes whatever walks: no armour, no matchup.
   crush: { floor: 1, armor: 0, rolling: 1 },
+  // v2.1 leaf trap: flat armour counts, but a rolling hedgehog takes the pop in full (the trap's edge on the west road).
+  spring: { floor: 0.5, armor: 1, rolling: 1 },
 };
+// v2.1 낙엽 덫. arm: s before a new trap can pop; spacing: m between trap spots (global lattice d = k × spacing); trigger: m
+// added to a body to touch a trap; lead: m ahead of the newest arrival; heavyLead: m ahead of the flip's heavy target;
+// look: m beyond reach the tower watches; bossReveal: s a burrowed boss stays revealed after a pop; bossBare: share of bare a
+// boss gets.
+export const TRAP = { arm: 0.35, spacing: 0.9, trigger: 0.35, lead: 1.8, heavyLead: 0.9, look: 3, bossReveal: 1.5, bossBare: 0.5 };
 // Control recovery (§20.D D3): when a freeze or stun ends, the animal ignores new freezes and
 // stuns for controlImmune s. Bosses take bossSlow× of every slow (the freeze substitute
 // bossFreeze excepted) and at most bossKnockCap m of knockback per bossKnockWindow s.
@@ -86,7 +93,8 @@ export const THREAT = { rushDistance: 10, warnDistance: 14, rushSpeed: 1.25, mod
 export const MATCHUP = Object.freeze({
   armored: Object.freeze({ phys: 0.5, pierce: 0.8, poison: 1.2 }),
   fast: Object.freeze({ blast: 0.08 }),
-  swarm: Object.freeze({ phys: 0.5 }),
+  // v2.1: ants are too light to spring a leaf trap fully.
+  swarm: Object.freeze({ phys: 0.5, spring: 0.5 }),
   // v2: crowned elites and bosses wilt under a long sunbeam and a sniper's dart.
   tank: Object.freeze({ beam: 1.5, pierce: 1.25 }),
 });
@@ -105,5 +113,5 @@ export const ENDLESS = { money: 4000, barn: 100, offset: 50, hpOffset: 8, buildT
 export const FLIGHT = { retarget: 3, life: 4, height: 1.8,
   shardMinR: 0.35, shardSpread: 1, shrapnelSplash: 1,
   speed: { pinecone: 22.1, rapid: 27.3, sniper: 58.5, chestnut: 16.9, mortar: 20.8, spike: 18.2,
-    jet: 31.2, bee: 13, hornet: 18.2, owl: 20.8, ultCone: 39 } };
+    jet: 31.2, bee: 13, hornet: 18.2, ultCone: 39 } };
 export const feverKills = chapter => FEVER.kills[Math.min(FEVER.kills.length, Math.max(1, chapter)) - 1];

@@ -9,7 +9,7 @@ import { PERKS } from '../src/data/perks.js';
 import { ENEMY_INTRO, TIPS } from '../src/data/text.js';
 import { MAP } from '../src/data/map.js';
 import { routes, coverage } from '../src/sim/world.js';
-import { ENDLESS } from '../src/data/constants.js';
+import { ENDLESS, HIGH_GROUND, TRAP } from '../src/data/constants.js';
 import { TUNING } from '../src/data/tuning.js';
 
 test('production map, waves, chapters, perks, copy and tuning satisfy the content validator',()=>{
@@ -107,8 +107,8 @@ test('S6 covers the south lane and the validator rejects unreachable plots and i
   const open=MAP.plots.filter(p=>p.chapter<=narrow.unlockChapter).length;
   assert.deepEqual(checkCoverage(MAP,{fountain:narrow}),['fountain Lv1 covers 2 m of lane from 0/'+open+' open plots']);
 });
-test('lantern, fountain and shroom keep usable reach through all five levels of both branches',()=>{
-  for (const [family,stat] of [['lantern','detect'],['fountain','range'],['shroom','range']]) {
+test('trap, fountain and shroom keep usable reach through all five levels of both branches',()=>{
+  for (const [family,stat] of [['trap','range'],['fountain','range'],['shroom','range']]) {
     const f=TOWERS[family];
     for (const branch of Object.values(f.branches)) {
       const levels=[...f.levels,...branch.levels];
@@ -122,10 +122,27 @@ test('lantern, fountain and shroom keep usable reach through all five levels of 
     }
   }
 });
-test('a Lv1 lantern can buff a neighbor from most chapter-two plots',()=>{
-  const plots=MAP.plots.filter(p=>p.chapter<=2), reach=2*TOWERS.lantern.levels[0].detect;
-  const covered=plots.filter(p=>plots.some(q=>q!==p && Math.hypot(p.x-q.x,p.z-q.z)<=reach));
-  assert.ok(covered.length>plots.length/2);
+test('v2.1: every plot open from chapter 2 whose Lv1 leaf trap reaches a road has room for its whole stock',()=>{
+  // Trap spots are the road points k × TRAP.spacing inside the tower's reach (sim/combat.js spotsFor).
+  const lanes=routes(MAP), base=TOWERS.trap.levels[0], roads=MAP.paths.filter(p=>!p.air && p.chapter<=2);
+  const spots=(p,reach)=>roads.reduce((n,road)=>{
+    const seen=new Set();
+    for (const g of lanes.get(road.id).segments) {
+      const dx=p.x-g.x, dz=p.z-g.z, along=dx*g.dx+dz*g.dz, half2=reach**2-(dx*g.dz-dz*g.dx)**2;
+      if (half2<=0) continue;
+      const half=Math.sqrt(half2), lo=g.start+Math.max(0,along-half), hi=g.start+Math.min(g.end-g.start,along+half);
+      for (let k=Math.ceil(lo/TRAP.spacing-1e-9); k*TRAP.spacing<=hi+1e-9; k++) seen.add(k);
+    }
+    return n+seen.size;
+  },0);
+  let checked=0;
+  for (const p of MAP.plots.filter(p=>p.chapter<=2 && !p.orchard)) {
+    const reach=base.range*(p.high ? HIGH_GROUND.range : 1);
+    if (!roads.some(road=>coverage(lanes.get(road.id),p.x,p.z,reach+0.5)>=2)) continue;
+    checked++;
+    assert.ok(spots(p,reach)>=base.traps,p.id+' has '+spots(p,reach)+' spots');
+  }
+  assert.ok(checked>=20,checked+' plots');
 });
 test('elite introduction and tip explain the crown and its reward',()=>{
   assert.equal(ENEMY_INTRO.elite,'왕관 쓴 정예 · 네 배 튼튼하고 더 세게 물어요 · 도토리도 세 배');

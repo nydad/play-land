@@ -1,4 +1,5 @@
-import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK } from '../data/constants.js';
+import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK, PRESSURE } from '../data/constants.js';
+import { chapterSkills } from '../data/chapters.js';
 import { ENEMIES, TIERS } from '../data/enemies.js';
 import { newId, addMoney, random, dist2, walkable, dec } from './world.js';
 import { removeEnemy, spawn, waveHp } from './enemies.js';
@@ -38,7 +39,11 @@ export function clearBonus(c,index) {
     const b=towerMemory(c,t).base.waveBonus;
     if (b>=first) { second=first;first=b; } else second=Math.max(second,b);
   }
-  return Math.floor((COIN.waveBase+COIN.waveStep*Math.min(index,ENDLESS.maxRewardIndex))*(stat(c,'eco','waveBonus',1)+first+second)+1e-9);
+  return Math.floor(wavePurse(c,index)*(stat(c,'eco','waveBonus',1)+first+second)+1e-9);
+}
+export function wavePurse(c,index) {
+  const step=c.s.mode==='endless'?COIN.endlessWaveStep:c.data.TUNING.waveStep?.[c.s.chapter-1]??COIN.waveStep;
+  return COIN.waveBase+step*Math.min(index,ENDLESS.maxRewardIndex);
 }
 const multiKillTicks=Math.round(WAVE.multiKillTime/DT);
 function recordKills(c,count,x,z) {
@@ -66,7 +71,8 @@ export function deaths(c) {
     // Kill values stay fractional (§20.D D14): each species carries its remainder, so a cheap swarm
     // is not floored at one acorn per body.
     const exact=a.coin*TIERS[e.tier??0].coin*(1+COIN.growth*Math.min(e.wave-1,ENDLESS.maxRewardIndex))*DIFFICULTY[s.difficulty].coin*
-      c.data.TUNING.coinMul[ch]*stat(c,'eco','coinValue',1)*(e.elite?WAVE.eliteCoin:1);
+      c.data.TUNING.coinMul[ch]*stat(c,'eco','coinValue',1)*(e.elite?WAVE.eliteCoin:1)*
+      (1+PRESSURE.coin*((c.waveById.get(e.wave).pressure??1)-1));
     // v2: a boss pays its fixed bounty (a jackpot tier on a boss could fund a whole chapter). The roll
     // is still drawn so every other outcome keeps its place in the stream.
     const roll=random(c);
@@ -87,18 +93,18 @@ export function deaths(c) {
     count++; x+=e.x; z+=e.z;
     if (e.type==='caterpillar') {
       const ids=[];
-      const route=c.paths.get(e.pathId), spacing=Math.min(0.6,route.length);
-      const back=Math.max(0,e.d-spacing);
+      const route=c.paths.get(e.pathId), spacing=Math.min(0.6,route.length-route.spawnD);
+      const back=Math.max(route.spawnD,e.d-spacing);
       for (let j=0;j<a.ability.children;j++) {
         ids.push(spawn(c,'butterfly',e.pathId,e.wave,false,back+j*spacing,j===0?-0.5:0.5,false,'transform').id);
       }
       c.emit('transform',{fromId:e.id,toIds:ids,enemy:'butterfly'});
     }
     if (e.boss && s.mode==='endless' && s.barn.hp>0) s.barn.hp=Math.min(s.barn.maxHp,s.barn.hp+ENDLESS.heal);
-    if (c.special.plague && e.poison) {
-      const pool=m.pool;
+    const pool=m.pool, plague=(c.special.plague??0)+Number(!!pool.localPlague);
+    if (plague && e.poison) {
       for (const other of c.grid.near(e.x,e.z,R.plagueR,c.effects)) if (other.hp>0) {
-        poison(c,other,R.plagueStacks*c.special.plague,pool.dps,pool.max,pool.shred,pool.owner,pool.melt);
+        poison(c,other,R.plagueStacks*plague,pool.dps,pool.max,pool.shred,pool.owner,pool.melt,pool.localPlague);
       }
     }
     if (c.special.chainPop && random(c)<Math.min(1,R.popChance*c.special.chainPop)) {
@@ -122,6 +128,8 @@ export function leaks(c) {
       const bite=ENEMIES[e.type].bite*(e.elite?WAVE.eliteBite:1);
       if (bite || e.boss) { s.stats.leaks++; s.stats.chapterStats.leaks++; }
       if (bite) {
+        const row=c.waveById.get(e.wave);
+        if (row) row.leaked=true;
         const before=s.barn.hp;
         s.barn.hp=Math.max(0,before-bite); s.barn.hitT=0;
         // A flying leak points the next hints at the sky lane it came down (v2, not persisted).
@@ -258,7 +266,7 @@ function tickRain(c) {
   if (--rain.ticks===0) c.rain=null;
 }
 function openCrate(c,q) {
-  const s=c.s, reel=CRATE.reel;
+  const s=c.s, reel=chapterSkills(s,c.data.CHAPTERS).includes('ult') ? CRATE.reel : CRATE.reel.filter(kind=>kind!=='ult');
   let nearest=null, nearestDistance=Infinity;
   for (const t of s.towers) {
     if (!canStar(c,t,towerMemory(c,t).base)) continue;

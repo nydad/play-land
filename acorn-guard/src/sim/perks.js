@@ -34,14 +34,17 @@ function apply(c, e, stacks, instant) {
   if (instant) return;
   if (e.kind === 'special') { c.special[e.key] = (c.special[e.key] ?? 0) + stacks; return; }
   const target = e.kind === 'towerStat' ? e.family : e.kind;
-  const modifiers = c.mods[target];
+  addModifier(c.mods[target], e, stacks);
+}
+export function addModifier(modifiers, e, stacks) {
   const m = modifiers[e.stat] ??= { pct: 0, add: 0 };
   m.pct += ((e.mul ?? 1) - 1) * stacks;
   m.add += (e.add ?? 0) * stacks;
 }
-export function stat(c, target, key, base) {
+export function stat(c, target, key, base, local) {
   const m = c.mods[target]?.[key], all = TOWER_ORDER.includes(target) ? c.mods.all[key] : null;
-  return base * (1 + (m?.pct ?? 0) + (all?.pct ?? 0)) + (m?.add ?? 0) + (all?.add ?? 0);
+  const trait = local?.[key];
+  return base * (1 + (m?.pct ?? 0) + (all?.pct ?? 0) + (trait?.pct ?? 0)) + (m?.add ?? 0) + (all?.add ?? 0) + (trait?.add ?? 0);
 }
 export function refresh(c) {
   c.mods = Object.create(null);
@@ -67,10 +70,11 @@ export function refresh(c) {
   c.doubleShot = Math.min(R.maxDouble, (c.special.doubleShot ?? 0)*R.doubleShot);
   c.revision++;
 }
-function drawCards(c) {
-  const cards = [], pool = [], counts = { common: 0, rare: 0, epic: 0 };
+const skillEligible=(c,p)=>!p.skill || c.s.skills.includes(p.skill);
+function drawCards(c,cards=[]) {
+  const pool = [], counts = { common: 0, rare: 0, epic: 0 };
   for (const p of c.data.PERKS) {
-    if (p.id===BAG.id || c.s.chapter>p.lastOfferChapter) continue;
+    if (p.id===BAG.id || c.s.chapter>p.lastOfferChapter || !skillEligible(c,p) || cards.includes(p)) continue;
     const families = p.tags.filter(tag => TOWER_ORDER.includes(tag));
     if (families.some(f => !c.s.unlocked.includes(f))) continue;
     if ((c.s.perks.owned.find(o => o.id === p.id)?.stacks ?? 0) >= p.max) continue;
@@ -90,7 +94,8 @@ function drawCards(c) {
 }
 function offer(c) {
   const saved = c.savedOffer;
-  const cards = saved ? saved.cards.map(id => c.cards.get(id)) : drawCards(c);
+  let cards = saved ? saved.cards.map(id=>c.cards.get(id)).filter(p=>skillEligible(c,p)) : [];
+  if (!saved || cards.length<saved.cards.length) cards=drawCards(c,cards);
   const id = saved ? saved.id : newId(c);
   c.savedOffer = null;
   // owned/max let the card say "가진 것 1/3 → 2/3".

@@ -1,4 +1,4 @@
-import {CHAPTERS} from '../data/chapters.js';
+import {CHAPTERS,HERO_SKILLS,newChapterSkills} from '../data/chapters.js';
 import {TOWERS,TOWER_ORDER} from '../data/towers.js';
 import {ENEMIES} from '../data/enemies.js';
 import {HOWTO,STORY,ENEMY_INTRO} from '../data/text.js';
@@ -109,7 +109,7 @@ export function makeScreens(overlay, game, api) {
       const save=titleData.saveInfo;
       if(save) {
         const progress=save.waveIndex===0?'준비 중':'웨이브 '+(save.waveIndex+1)+' 전';
-        c.append(el('small','','('+save.chapter+'장 · '+progress+')'));
+        c.append(el('small','','('+save.chapter+'스테이지 · '+progress+')'));
       }
       c.dataset.initial='';panel.append(c);
     }
@@ -120,7 +120,7 @@ export function makeScreens(overlay, game, api) {
     const chapters=best.times.filter(t=>t!=null).length;
     if(best.total!=null) r.append(el('small','','전체 시간 · '+clock(best.total)));
     else if(best.endless) r.append(el('small','','끝없는 숲 · 웨이브 '+best.endless));
-    else if(chapters) r.append(el('small','',chapters+'장까지 지켰어요'));
+    else if(chapters) r.append(el('small','',chapters+'스테이지까지 깼어요'));
     panel.append(r);focus();
   }
   function endlessButtons(save,backTo) {
@@ -139,7 +139,7 @@ export function makeScreens(overlay, game, api) {
     const start=()=>menu(endless?{action,difficulty:'normal',resume:false}:{action,difficulty:'normal'});
     const save=endless?endlessSave():titleData?.saveInfo;
     if(!(endless?save:titleData?.hasSave)) {start();return;}
-    const progress=endless?'웨이브 '+save.wave:save?save.chapter+'장 · 웨이브 '+(save.waveIndex+1):'이야기';
+    const progress=endless?'웨이브 '+save.wave:save?save.chapter+'스테이지 · 웨이브 '+(save.waveIndex+1):'이야기';
     open(endless?'replaceEndless':'replaceStory',endless?'끝없는 숲을 새로 시작할까요?':'이야기를 새로 시작할까요?');
     panel.append(el('p','','저장한 '+progress+' 기록이 새 판으로 바뀌어요.'),
       goButton('기록을 남길래요',backTo),button('새로 시작',start,'ag-danger-btn'));
@@ -160,11 +160,11 @@ export function makeScreens(overlay, game, api) {
         const heading=el('th','',name);heading.scope='row';line.append(heading);
         for(const value of values) line.append(el('td','',value==null?'—':format(value)));
       }
-      for(let i=0;i<5;i++) row((i+1)+'장',groups.map(([,r])=>r.times[i]),clock);
+      for(let i=0;i<5;i++) row('스테이지 '+(i+1),groups.map(([,r])=>r.times[i]),clock);
       row('전체 시간',groups.map(([,r])=>r.total),clock);
       row('끝없는 숲',groups.map(([,r])=>r.endless || null),wave=>'웨이브 '+wave);
       panel.append(table);
-    } else panel.append(el('p','','첫 장을 지키면 여기에 기록이 남아요.'));
+    } else panel.append(el('p','','첫 스테이지를 깨면 여기에 기록이 남아요.'));
     back(title);focus();
   }
   function receivedCard(r) {
@@ -173,7 +173,7 @@ export function makeScreens(overlay, game, api) {
     panel.append(el('p','',(r.n || '다람쥐 대장')+'의 수비 기록이에요.'));
     const grid=el('div','ag-stats');
     statPair(grid,'처치',number(r.k));
-    r.t.forEach((t,i)=>statPair(grid,(i+1)+'장',clock(t)));
+    r.t.forEach((t,i)=>statPair(grid,'스테이지 '+(i+1),clock(t)));
     if(r.t.length) statPair(grid,'전체 시간',clock(r.t.reduce((a,b)=>a+b,0)));
     if(r.w) statPair(grid,'끝없는 숲',r.w+' 웨이브');
     panel.append(grid,el('small','',r.f?'도움 없이 지켰어요':'도움받은 기록이에요'),goButton('숲으로 가요',title));focus();
@@ -222,7 +222,7 @@ export function makeScreens(overlay, game, api) {
       const name=el('th');name.scope='row';
       name.append(art(family),el('span','',t.name));
       if(r.support) name.append(el('small','',r.support));
-      if(s && !unlocked.includes(family)) {line.classList.add('locked');name.append(el('small','',t.unlockChapter+'장에 열려요'));}
+      if(s && !unlocked.includes(family)) {line.classList.add('locked');name.append(el('small','',t.unlockChapter+'스테이지에 열려요'));}
       line.append(name);
       for(const threat of THREATS) {
         const good=r.strong.includes(threat),bad=r.weak.includes(threat);
@@ -251,10 +251,10 @@ export function makeScreens(overlay, game, api) {
     const list=el('div','ag-book-list');
     if(which==='how') {
       for(const h of HOWTO) list.append(entry(h.icon,h.title,h.body));
-      list.append(entry('honey','끈끈이 꿀단지','폭격 옆 꿀단지 버튼이나 F를 눌러요. 대장 앞 무리에 꿀을 쏟아 잠깐 느리게 해요. 하늘 적도 날개가 끈적여요.'),
+      list.append(entry('honey','끈끈이 꿀단지','꿀단지 버튼이나 F를 눌러요. 대장 앞 무리에 꿀을 쏟아 잠깐 느리게 해요. 하늘 적도 날개가 끈적여요.'),
         entry('target','겨냥 바꾸기','초소 판의 겨냥 버튼이나 T로 곳간 앞 적 · 체력 큰 적 · 초소 곁 적 · 곳간에서 먼 적 중에서 골라요.'),
         entry('evolve','수비 카드','고른 카드는 이 판이 끝날 때까지 계속 적용돼요. 멈춤 화면의 내 카드에서 합친 효과를 봐요.'),
-        entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~8로 짓고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 부르고 Space로 폭격, F로 꿀단지를 써요. Tab은 지도, Esc·P는 멈춤이에요.'));
+        entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~8로 짓고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 불러요. 기술이 열리면 F로 꿀단지, C로 나팔, Space로 폭격, V로 통나무를 써요. Tab은 지도, Esc·P는 멈춤이에요.'));
     } else if(which==='counter') counterChart(list);
     else if(which==='tower') {
       for(const family of TOWER_ORDER) {
@@ -360,11 +360,15 @@ export function makeScreens(overlay, game, api) {
   function briefing(s,review=false) {
     const endless=s.mode==='endless',ch=CHAPTERS[s.chapter-1];
     const brief=endless?endlessBrief(s):chapterBrief(s.chapter);
-    open(review?'brief':'intro',endless?'끝없는 숲':s.chapter+'장 · '+ch.name);
+    open(review?'brief':'intro',endless?'끝없는 숲':'스테이지 '+s.chapter+' · '+ch.name);
     panel.classList.add('ag-briefing');briefAt=performance.now();
     const body=el('div','ag-brief-body');
     const head=text=>body.append(el('h3','ag-subheading',text));
     body.append(el('p','',endless?'숲길이 모두 열렸어요. 몇 번째 무리까지 지킬 수 있을까요?':STORY.chapters[s.chapter-1].intro));
+    if(!endless) for(const id of newChapterSkills(s.chapter)) {
+      const {name,tip}=HERO_SKILLS[id];
+      body.append(el('p','ag-brief-tip','새 기술: '+name+' · '+tip));
+    }
     if(brief.roads.length) {
       head(endless?'다음 무리가 오는 길':'이번 장의 길');
       const roads=el('div','ag-roads');
@@ -454,7 +458,7 @@ export function makeScreens(overlay, game, api) {
     void shareRecord(r,toast).catch(()=>toast('기록 링크를 만들 수 없어요'));
   }
   function result(s,final) {
-    open(final?'victory':'chapterClear',final?'도토리 축제가 열렸어요!':s.chapter+'장을 지켰어요!');
+    open(final?'victory':'chapterClear',final?'도토리 축제가 열렸어요!':'스테이지 '+s.chapter+' 클리어!');
     panel.prepend(art(final?'hero':'barn'));
     panel.append(el('p','ag-story',final?STORY.finale.join(' '):STORY.chapters[s.chapter-1].clear));
     const grid=el('div','ag-stats');
@@ -481,7 +485,7 @@ export function makeScreens(overlay, game, api) {
       s.stats.chapterTimes.forEach((t,i)=>{
         const family=mvp.chapters[i+1]?.family;
         const winner=Object.hasOwn(TOWERS,family)?' · '+TOWERS[family].name:'';
-        splits.append(el('span','',(i+1)+'장 '+clock(t)+winner));
+        splits.append(el('span','','스테이지 '+(i+1)+' '+clock(t)+winner));
       });
       panel.append(splits);
     }
@@ -494,7 +498,7 @@ export function makeScreens(overlay, game, api) {
     }
     if(s.run.assisted || s.run.practice) panel.append(el('small','','도움받은 기록이에요'));
     if(final) endlessButtons(endlessSave(),()=>result(s,true));
-    else panel.append(goButton('다음 장으로',()=>command({type:'nextChapter'})));
+    else panel.append(goButton('다음 스테이지로',()=>command({type:'nextChapter'})));
     panel.append(button('기록 자랑하기',share));
     if(final) panel.append(button('축제 다시 보기',()=>{menu({action:'replayFinale'});festivalLeft=festivalSeconds;festival(s);}));
     if(final) panel.append(button('제목 화면',()=>menu({action:'title'}),'ag-secondary'));
@@ -510,7 +514,7 @@ export function makeScreens(overlay, game, api) {
     if(celebrationLeft>0 && (s.phase==='chapterClear' || s.suspended?.phase==='chapterClear')) {
       celebrationLeft=Math.max(0,celebrationLeft-dt);
       if(celebrationLeft>0) {
-        if(screen!=='celebration') {open('celebration',s.chapter+'장을 지켰어요!');focus();}
+        if(screen!=='celebration') {open('celebration','스테이지 '+s.chapter+' 클리어!');focus();}
         return;
       }
     }

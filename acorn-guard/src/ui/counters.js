@@ -102,6 +102,13 @@ export function recommendedBuild(options,s) {
     const first=usable.filter(o=>attacking(o) && o.affordable).sort((a,b)=>a.cost-b.cost)[0];
     if(first) return first.family;
   }
+  // v2.1: a card that answers a threat nobody answers yet on a road it reaches from this pad (sim: answers)
+  // takes the ribbon. The marker and the todo line send the player here for that threat; the ribbon used to
+  // weigh the whole village instead, and a newcomer answered "떼로 와요" on the west road with three hives.
+  const urgent={hidden:8,flying:4,swarm:4,fast:4,armored:2};
+  const weight=o=>(o.answers ?? []).reduce((sum,trait)=>sum+(urgent[trait] ?? 0),0);
+  const answer=usable.filter(o=>weight(o)>0).sort((a,b)=>weight(b)-weight(a) || Number(b.affordable)-Number(a.affordable) || a.cost-b.cost)[0];
+  if(answer) return answer.family;
   const threats=previewThreats(s.wave);
   const covered=new Set(s.towers.flatMap(t=>roles(t.type,null,t.level>=4 ? t.branchId : null).strong));
   let best=null,bestScore=-Infinity;

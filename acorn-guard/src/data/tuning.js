@@ -11,8 +11,11 @@ export const TUNING = {
   intervalMul: [0.1, 0.108, 0.315, 0.36, 0.8],
   tempo: [0.8, 0.78, 0.75, 0.78, 0.82],
   coinMul: [0.723, 0.2, 0.131, 0.138, 0.169],
-  chapterHpMul: [3.15, 5.7, 2.3, 2.3, 2.3],
+  chapterHpMul: [2.7, 6.6, 2.3, 2.3, 2.3],
   bossHpMul: [4.5, 2.1, 0.75, 0.86, 0.77],
+  // v2.1 mid-chapter bosses: the boss of the chapter before returns in waves 5-7 (boar in 2, mole king in 3,
+  // crow king in 4, king beetle in 5) at its base HP times this.
+  returnBossHp: [1, 3.2, 1.3, 1.6, 1.1],
   speedMul: [1.05, 1.28, 1.35, 1.22, 1.29],
   xpBase: 342, xpGrowth: 1.155,
   ultCost: [3700, 4030, 5720, 13650, 15860],

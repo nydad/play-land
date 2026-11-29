@@ -1,7 +1,7 @@
 import { WAVE } from '../data/constants.js';
 import { STORY } from '../data/text.js';
 import { TOWERS } from '../data/towers.js';
-import { due, forecastNeeds, options, recommend, recentAirLeak, skyPlot } from './towers.js';
+import { due, forecastNeeds, options, recommend, recentAirLeak, skyPlot, unanswerable } from './towers.js';
 
 const coinHint='도토리를 주워요';
 const saveForLamp='두더지가 와요 — 반딧불 등 값을 모아요';
@@ -17,6 +17,10 @@ function counterHint(c) {
   // otherwise every snail wave sent newcomers to build cannons on fast-animal roads.
   const armor=forecastNeeds(c,['armored']).length>0;
   if (!needs.length && !armor) return;
+  // v2.1: every pad beside the moles' road is taken. Selling one is the way out; say so instead of
+  // sending the player to build a lantern that cannot see that road.
+  const stuck=unanswerable(c,needs.filter(n=>n.trait==='hidden'))[0];
+  if (stuck && groundLane[stuck.row.pathId]) return groundLane[stuck.row.pathId]+' 길에 빈 터가 없어요 — 초소 하나를 팔고 반딧불 등을 세워요';
   const pad=c.plotById.get(s.hero.padPlotId);
   const plot=pad && !pad.towerId ? pad : c.plotById.get(recommend(c));
   if (!plot || plot.towerId) {
@@ -34,28 +38,34 @@ function counterHint(c) {
   if (preview.some(row=>row.air)) traits.add('flying');
   if (needs.some(n=>n.trait==='fast')) traits.add('fast');
   if (s.wave.nextMod==='swarm') traits.add('swarm');
+  const uncovered=trait=>needs.some(n=>n.trait===trait);
   let card, best=-1;
   for (const o of options(c,plot.id)) {
     if (o.locked || o.limitReached || !o.covers) continue;
-    // Role table (§20.1): a card answers a threat it lists as strong.
-    const score=8*Number(traits.has('hidden') && o.detect) + 4*Number(traits.has('flying') && o.air)
+    // Role table (§20.1): a card answers a threat it lists as strong. v2.1: a threat nobody answers yet on
+    // a road this card reaches from here (answers) outweighs one that is merely on the forecast, or the
+    // line stayed silent about the swarm while the lantern card won on a mole somebody already lights.
+    const open=trait=>o.answers.includes(trait);
+    const score=16*Number(open('hidden')) + 8*Number(open('flying') || open('swarm') || open('fast'))
+      + 8*Number(traits.has('hidden') && o.detect && uncovered('hidden')) + 4*Number(traits.has('flying') && o.air)
       + 4*Number(armor && o.armorGood) + 4*Number(traits.has('swarm') && o.strong.includes('swarm'))
       + 4*Number(traits.has('fast') && o.strong.includes('fast'))
       + 2*Number(o.affordable) + Number(o.family!=='tree' && o.family!=='lantern');
     if (score>best) { card=o; best=score; }
   }
   if (!card) return;
-  const uncovered=trait=>needs.some(n=>n.trait===trait);
   const names=families=>families.filter(id=>s.unlocked.includes(id)).map(id=>counters[id]).join('·');
   if (uncovered('hidden') && card.detect) {
     const routes=needs.filter(n=>n.trait==='hidden').map(n=>n.row.pathId);
     const path=routes.find(id=>c.coverage.get(plot.id).get(id).families.includes(card.family)) ?? routes[0];
     const lane=groundLane[path];
-    return '두더지가 와요 — '+(lane ? lane+' 길에 ' : '')+'반딧불 등을 세워요';
+    // On a hill the lantern lights the road from farther away: name the hill, or the line reads as a mistake.
+    return '두더지가 와요 — '+(lane ? lane+' 길'+(plot.high ? '이 보이는 언덕에 ' : '에 ') : '')+'반딧불 등을 세워요';
   }
   if (uncovered('flying') && card.air) return '하늘로 날아와요 — '+card.name+' 초소에서 막아요';
   if (uncovered('swarm') && card.family==='cannon') return '다음은 떼로 와요 — 밤송이 대포를 세워요';
   if (uncovered('swarm') && card.family==='fountain') return '떼로 몰려와요 — 옹달샘 분수로 늦춰요';
+  if (uncovered('swarm') && card.answers.includes('swarm')) return '떼로 몰려와요 — '+card.name+' 초소가 좋아요';
   if (uncovered('fast') && card.family==='sling') return '빠른 족제비가 와요 — 솔방울 새총을 세워요';
   if (uncovered('fast') && card.family==='fountain') return '빠른 적이 와요 — 옹달샘 분수로 늦춰요';
   if (armor && card.armorGood) {

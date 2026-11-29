@@ -768,6 +768,11 @@ html, body {
   #ui .ag-call {max-width:118px;white-space:normal;text-align:center;}
   .ag-forecast-art {order:2;flex:1 0 100%;flex-wrap:wrap;gap:2px 4px;}
   .ag-bottom {--skills-w:0px;}
+  /* The 추천 ribbon and the 지금 필요 badge hang over a build card's top edge, as the branch cards' ribbon does: on a
+     card this narrow the badge covered a quarter of the tower's picture (the leaf trap's dome, v2.1 review). */
+  .ag-build-list {padding-top:9px;}
+  .ag-build-card > :is(.ag-build-ribbon, .ag-need) {top:-7px;}
+  .ag-tray-body:has(.ag-build-list) {max-height:max(36dvh,218px);}
   .ag-bottom:has(.ag-tray.open) .ag-skills {bottom:calc(var(--sheet-h,180px) + 10px);grid-template-columns:repeat(4,auto);}
   .ag-bottom:has(.ag-tray.open) .ag-skills > * {grid-area:auto;}
 }

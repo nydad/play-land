@@ -102,6 +102,16 @@ function ultButton(sim, rnd, lo, hi, needEnemy) {
     }
   };
 }
+// v2.1: the two skill buttons beside the ult (응원 C, 통나무 V). A newcomer presses a lit button a few
+// seconds late, in a wave with animals on the field; a log with no road beside the hero just stays lit.
+function skillButton(sim, rnd, lo, hi, cooldown, type) {
+  const s = sim.state; let at = null;
+  return now => {
+    if (s.hero[cooldown] > 0 || s.phase !== 'wave' || !s.enemies.length) { at = null; return; }
+    if (at === null) at = now + lo + (hi - lo) * rnd();
+    if (now >= at) { sim.cmd({ type }); at = null; }
+  };
+}
 
 // (1) Does exactly what the todo lines and the gold "추천" band say, 1.5–3 s late.
 // style (ported from the old newcomer harness): 'turtle' keeps to the barn (no pickups or chases
@@ -113,6 +123,7 @@ function hintFollower(sim, rnd, mover, style = null) {
   let now = 0, action = null, pending = null, onPadSince = null, branchAt = null, hinted = null;
   const seen = new Set();
   const ult = ultButton(sim, rnd, 2, 4, false);
+  const rally = skillButton(sim, rnd, 3, 8, 'rallyCd', 'rally'), log = skillButton(sim, rnd, 3, 8, 'logCd', 'logRoll');
   const react = () => 1.5 + 1.5 * rnd();
   function desired(todo, rec) {
     const has = txt => todo.some(l => l.includes(txt));
@@ -161,14 +172,16 @@ function hintFollower(sim, rnd, mover, style = null) {
     const usable = options.filter(o => !o.locked && !o.limitReached && o.covers !== false);
     if (!usable.length) return null;
     // The todo line and the ribbon are followed as shown; the new-animal notice only while the
-    // newcomer has fewer than three of that tower. A second lantern never goes up next to the first.
+    // newcomer has fewer than three of that tower. A lantern goes up only where it lights a road
+    // none of theirs lights yet ("닿는 길" on the card).
     const wants = [[todoHint(todo), Infinity], [recommendedBuild(options, s), Infinity],
       [hinted && hinted.until > now ? hinted.family : null, 3]];
     for (const [want, cap] of wants) {
       const o = want && usable.find(o => o.family === want);
       if (!o) continue;
       const owned = s.towers.filter(t => t.type === want);
-      if (want === 'lantern' ? !owned.some(t => dist(t, p) < 14) : owned.length < cap) return o;
+      if (want === 'lantern' ? o.lanes.some(id => !owned.some(t => sim.towerInfo(t.id).lanes.includes(id)))
+        : owned.length < cap) return o;
     }
     return usable.find(o => o.family !== 'tree' && o.affordable) ?? null;
   }
@@ -189,7 +202,7 @@ function hintFollower(sim, rnd, mover, style = null) {
         seen.add(e.type);
         if (introHint[e.type] && s.unlocked.includes(introHint[e.type])) hinted = { family: introHint[e.type], until: now + 60 };
       }
-      ult(now);
+      ult(now); rally(now); log(now);
       const want = desired(todo, rec);
       if ((want?.key ?? null) !== (action?.key ?? null)) {
         if (!pending || pending.key !== (want?.key ?? null)) pending = { key: want?.key ?? null, at: now + react() };
@@ -236,6 +249,48 @@ function hintFollower(sim, rnd, mover, style = null) {
             sim.cmd({ type: 'branch', plotId: p.id, branch: advised }); branchAt = null;
           }
         }
+      }
+    },
+  };
+}
+
+// (2) v2.1 yardstick for careless play ("대충"): spends every acorn without a plan. A random open pad
+// gets a random card it can pay for, or a random tower gets its next level (the button is mashed while
+// the acorns last); counters, roads and trees are luck. Presses a lit skill button, picks up acorns
+// when there is nothing to buy. `only` keeps it to one family ("새총만").
+function casual(sim, rnd, mover, only = null) {
+  const s = sim.state, plot = id => s.plots.find(p => p.id === id), pick = list => list[Math.floor(rnd() * list.length)];
+  const ult = ultButton(sim, rnd, 2, 4, true);
+  const rally = skillButton(sim, rnd, 3, 8, 'rallyCd', 'rally'), log = skillButton(sim, rnd, 3, 8, 'logCd', 'logRoll');
+  const cards = p => sim.buildOptions(p.id).filter(o => o.affordable && !o.locked && !o.limitReached && o.covers !== false && (!only || o.family === only));
+  let now = 0, job = null, think = 0;
+  function plan() {
+    const pads = s.plots.filter(p => p.open && !p.towerId && cards(p).length);
+    const grown = s.towers.filter(t => t.level < 5 && sim.towerInfo(t.id).due <= s.money);
+    if (!pads.length && !grown.length) return null;
+    if (!grown.length || (pads.length && rnd() < 0.5)) { const p = pick(pads); return { kind: 'build', plot: p, family: pick(cards(p)).family }; }
+    const t = pick(grown);
+    return { kind: 'upgrade', plot: plot(t.plotId), level: t.level, until: now + 6 };
+  }
+  return {
+    reset() { job = null; think = 0; mover.stop(); },
+    tick() {
+      now += dt; ult(now); rally(now); log(now);
+      if (!job && (think -= dt) <= 0) { job = plan(); think = 1 + rnd(); }
+      if (!job) {
+        const pile = nearest(piles(s), s.hero);
+        if (pile) mover.go(pile, dt); else mover.stop();
+        return;
+      }
+      const p = job.plot, t = s.towers.find(o => o.id === p.towerId);
+      if (job.kind === 'build' ? t : !t || t.level > job.level || now > job.until) { job = null; return; }
+      if (!mover.go(padOf(p), dt) || s.hero.padPlotId !== p.id) return;
+      if (job.kind === 'build') {
+        if (cards(p).some(o => o.family === job.family)) sim.cmd({ type: 'build', plotId: p.id, family: job.family });
+        job = null;
+      } else if (t.level === 3 && !t.branch) {
+        const legal = sim.towerInfo(t.id).branchChoice.filter(b => b.limit == null || b.count < b.limit);
+        if (legal.length) sim.cmd({ type: 'branch', plotId: p.id, branch: pick(legal).key });
       }
     },
   };
@@ -386,6 +441,10 @@ export function newPlayer(sim, policy, seed, variant) {
   // v2 controls: the mixed bot with its chapter 3–5 towers on rotated plots, or without one family.
   if (policy === 'misplaced') return createBot(sim, { skill: 'normal', seed, shuffle: true });
   if (policy.startsWith('no-')) return createBot(sim, { skill: 'normal', seed, ban: policy.slice(3) });
+  if (policy.startsWith('casual')) {
+    const rng = lcg(seed * 104729 + 7);
+    return casual(sim, rng, makeMover(sim, rng), policy.split('-')[1] ?? null);
+  }
   const newbie = { 'hint-follower': null, 'newbie-turtle': 'turtle', 'newbie-wanderer': 'wanderer' };
   if (!(policy in newbie)) return scripted(sim, policy, seed, variant);
   const rng = lcg(seed * 7919 + 13), player = hintFollower(sim, rng, makeMover(sim, rng), newbie[policy]);

@@ -110,7 +110,9 @@ export function position(e, route, memory) {
   }
   e.yaw = s.yaw;
 }
-export function coverage(route, x, z, r = 5.5) {
+// A typical Lv1 circle, and the road length inside a circle that counts as covering the road.
+export const NOMINAL_REACH = 5.5, COVERED = 2;
+export function coverage(route, x, z, r = NOMINAL_REACH) {
   let sum = 0;
   for (const s of route.segments) {
     const dx = x - s.x, dz = z - s.z, along = dx * s.dx + dz * s.dz;
@@ -129,7 +131,7 @@ export function coversLane(route, plot, family) {
   // A lantern slows flying enemies too. Fountain pulse radius is stored as range.
   if (route.air && !family.air && !base.detect) return false;
   const radius = (base.detect ?? base.range) * reachOf(plot);
-  return coverage(route, plot.x, plot.z, radius + NOMINAL_ENEMY_RADIUS) >= 2;
+  return coverage(route, plot.x, plot.z, radius + NOMINAL_ENEMY_RADIUS) >= COVERED;
 }
 function within(x, z, rect, margin) {
   return x >= rect[0]+margin && z >= rect[1]+margin && x <= rect[2]-margin && z <= rect[3]-margin;

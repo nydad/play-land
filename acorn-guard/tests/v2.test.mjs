@@ -6,13 +6,14 @@ import { createSim, RULES_VERSION } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { MAP } from '../src/data/map.js';
 import { WAVES } from '../src/data/waves.js';
+import { CHAPTERS } from '../src/data/chapters.js';
 import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES, TIERS, TIER_TRAIT, tierOf, tierName } from '../src/data/enemies.js';
 import { TOWERS, towerRoles } from '../src/data/towers.js';
 import { COIN, DT, HIGH_GROUND, LOGROLL, MATCHUP, RALLY, WAVE } from '../src/data/constants.js';
 import { initWorld, coverage } from '../src/sim/world.js';
-import { spawn, moveEnemies } from '../src/sim/enemies.js';
+import { spawn, moveEnemies, abilities, thresholds } from '../src/sim/enemies.js';
 import { hit, payload } from '../src/sim/combat.js';
 import { deaths } from '../src/sim/economy.js';
 import { refresh, perkCatalog } from '../src/sim/perks.js';
@@ -20,6 +21,7 @@ import { earlyBonus } from '../src/sim/waves.js';
 import { retrySeed } from '../src/sim/checkpoint.js';
 import { skyPlot } from '../src/sim/towers.js';
 import { practiceSim } from '../src/game/practice.js';
+import { recommendedBuild } from '../src/ui/counters.js';
 
 const ok = (sim, cmd) => assert.deepEqual(sim.cmd(cmd), { ok: true }, JSON.stringify(cmd));
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -474,4 +476,103 @@ test('v2.1 log roll: beside a road the hero rolls a log against the march; walke
   assert.ok(crushed.length >= 1 && knocked >= 1, crushed.length + ' hits, ' + knocked + ' knocks');
   assert.equal(new Set(crushed).size, crushed.length, 'each walker is crushed at most once');
   assert.ok(s.hero.logCd > 0 && s.hero.logCd < LOGROLL.cooldown);
+});
+
+test('v2.1 boss gimmicks: the mole king buries three towers and flanks, the crow king screeches, the king beetle shocks', () => {
+  const tower = (c, id, x, z) => { const t = { id, plotId: 'p' + id, type: 'sling', level: 1, x, z, stunned: 0, disabled: 0, range: 6 }; c.s.towers.push(t); return t; };
+  const ticks = (c, seconds) => { for (let i = 0; i < Math.round(seconds / DT); i++) abilities(c); };
+  // Mole king: surfacing buries the three nearest towers in reach; at half health moles come down another road.
+  let c = arena(2); c.s.openPaths = ['N', 'E'];
+  let boss = spawn(c, 'moleking', 'E', 1, false, 20);
+  const a = ENEMIES.moleking.ability;
+  const near = [1, 2, 3, 4].map(i => tower(c, i, boss.x + i, boss.z)), far = tower(c, 9, boss.x + 30, boss.z);
+  ticks(c, a.burrow + 0.1);
+  assert.equal(boss.hidden, false);
+  assert.deepEqual(near.map(t => t.disabled > 0), [true, true, true, false]);
+  assert.equal(far.disabled, 0);
+  assert.equal(c.events.some(e => e.type === 'flank'), false);
+  boss.hp = boss.maxHp * 0.49; ticks(c, 0.1);
+  const flank = c.events.find(e => e.type === 'flank');
+  assert.deepEqual([flank.pathId, flank.count], ['N', a.flankCount]);
+  assert.equal(c.s.enemies.filter(e => e.type === 'mole' && e.pathId === 'N').length, a.flankCount);
+  ticks(c, 1);
+  assert.equal(c.events.filter(e => e.type === 'flank').length, 1);
+  // Crow king: the swoop comes with a screech that stuns towers in reach.
+  c = arena(3); c.s.openPaths = ['N', 'E', 'W'];
+  boss = spawn(c, 'crowking', 'W', 1, false, 20);
+  const close = tower(c, 1, boss.x + 3, boss.z), away = tower(c, 2, boss.x + 20, boss.z);
+  ticks(c, ENEMIES.crowking.ability.swoopEvery + 0.1);
+  assert.deepEqual([close.stunned, away.stunned], [ENEMIES.crowking.ability.stun, 0]);
+  // King beetle: each broken shell stuns the towers around it.
+  c = arena(4); c.s.openPaths = ['N', 'E', 'W', 'S'];
+  boss = spawn(c, 'kingbeetle', 'S', 1, false, 20);
+  const guard = tower(c, 1, boss.x + 4, boss.z);
+  boss.hp = boss.maxHp * 0.7; thresholds(c, boss);
+  assert.equal(guard.stunned, ENEMIES.kingbeetle.ability.stun);
+});
+
+test('v2.1 mid-chapter bosses: the boss of the chapter before returns once in chapters 2-5 at returnBossHp', () => {
+  for (let ch = 1; ch < 5; ch++) {
+    const mids = WAVES[ch].slice(0, -1).flatMap((w, j) => w.groups.filter(g => ENEMIES[g.enemy].boss).map(g => [j, g.enemy]));
+    assert.deepEqual(mids.map(m => m[1]), [CHAPTERS[ch - 1].boss], 'chapter ' + (ch + 1));
+    assert.ok(mids[0][0] >= 3);
+  }
+  assert.ok(TUNING.returnBossHp.slice(1).every(v => v > 0));
+  // In chapter 2 the returning boar is tougher than its chapter 1 self would be at this chapter's boss scale.
+  const sim = practiceSim(2, { seed: 2, manualUpgrade: true }), s = sim.state, bot = createBot(sim, { skill: 'normal', seed: 2 });
+  let boar = null;
+  for (let i = 0; i < 9 * 60 * 30 && !boar && s.phase !== 'lost'; i++) { bot.tick(1 / 30); sim.step(1 / 30); boar = s.enemies.find(e => e.type === 'boar'); }
+  assert.ok(boar, 'the boar returns');
+  assert.ok(Math.abs(boar.maxHp - ENEMIES.boar.hp * TUNING.returnBossHp[1]) < 1e-6);
+});
+
+test('v2.1 retry supplies: the n-th retry of the same wave brings n times retryGift (three at most); a new wave starts over', () => {
+  const sim = createSim({ seed: 3, practice: true }), s = sim.state;
+  const lose = () => { for (let i = 0; i < 200000 && s.phase !== 'lost'; i++) sim.step(DT); assert.equal(s.phase, 'lost'); };
+  const retry = () => { const wave = s.wave.latest; ok(sim, { type: 'retry', from: 'wave' }); return wave; };
+  // An empty village loses wave after wave: follow one wave through four retries.
+  const gifts = [];
+  let wave = null, money = null;
+  for (let i = 0; i < 8 && gifts.length < 4; i++) {
+    lose();
+    const lostAt = retry();
+    if (lostAt !== wave) { wave = lostAt; gifts.length = 0; }
+    else gifts.push(s.money - money);
+    money = s.money;
+  }
+  // The first retry of that wave brought one gift; these are the second to fifth.
+  const base = WAVE.retryGift[0];
+  assert.deepEqual(gifts, [2, 3, 3, 3].map(n => n * base));
+  // The step rides on the save: a reload neither loses it nor pays again.
+  const save = clone(sim.save());
+  assert.equal(save.checkpoints.wave.retried, WAVE.retryGiftSteps);
+  assert.equal(save.checkpoints.chapter.retried, undefined);
+  assert.equal(createSim({ save }).state.money, s.money);
+  assert.throws(() => createSim({ save: { ...save, checkpoints: { ...save.checkpoints, wave: { ...save.checkpoints.wave, retried: WAVE.retryGiftSteps + 1 } } } }), /badSave/);
+});
+
+test('v2.1 advice: the ribbon and the todo line name the card that answers the threat; a road with no pad left says to sell', () => {
+  const sim = practiceSim(2, { seed: 5, manualUpgrade: true }), s = sim.state;
+  const stand = (x, z) => { Object.assign(s.hero, { x, z }); for (let i = 0; i < 30; i++) sim.step(DT); };
+  const lantern = id => sim.buildOptions(id).find(o => o.family === 'lantern');
+  // Moles are coming down the east road and nothing lights it.
+  assert.deepEqual(s.wave.preview.find(row => row.pathId === 'E').threats, ['hidden']);
+  assert.deepEqual(lantern('E2').answers, ['hidden']);
+  assert.deepEqual(lantern('N3').answers, []);                      // a north pad does not light the east road
+  assert.deepEqual(sim.buildOptions('E2').find(o => o.family === 'sling').answers, []);
+  assert.equal(recommendedBuild(sim.buildOptions('E2'), s), 'lantern');
+  assert.ok(lantern(sim.recommendPlotId()).lanes.includes('E'));
+  assert.ok(sim.todo().includes('두더지가 와요 — 동쪽 길에 반딧불 등을 세워요'));
+  // Every pad that could light the east road is taken by slings: the marker stops pointing at other
+  // roads' pads for it (it grows what stands, or plants the orchard) and the line says to sell.
+  s.money = 20000;
+  for (const p of s.plots.filter(p => p.open && !p.towerId && lantern(p.id).lanes.includes('E'))) {
+    stand(p.padX, p.padZ);
+    ok(sim, { type: 'build', plotId: p.id, family: 'sling' });
+  }
+  stand(0, 0);
+  s.money = 20;
+  stand(0, 0);
+  assert.ok(s.plots.find(p => p.id === sim.recommendPlotId()).towerId, sim.recommendPlotId());
+  assert.ok(sim.todo().includes('동쪽 길에 빈 터가 없어요 — 초소 하나를 팔고 반딧불 등을 세워요'), sim.todo().join('|'));
 });

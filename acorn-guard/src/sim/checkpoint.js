@@ -81,6 +81,8 @@ export function capture(c,next,chapterStart=false) {
     ...(!c.waveStart && phase.phase==='build' && {buildLeft:phase.phaseT}),
     stats:clone(s.stats),endless:clone(s.endless),unlocked:[...s.unlocked],openPaths:[...s.openPaths],seen:[...c.seen],
     autoCarry:c.autoCarry,coinCarry:{...c.coinCarry},crateT:c.crateT,everUpgrade:c.everUpgrade,
+    // v2.1: the same wave saved again during its replay keeps the supply step its retries have reached.
+    ...(c.cp.wave?.retried && c.cp.wave.wave.next===next && c.cp.wave.chapter===s.chapter && c.cp.wave.mode===s.mode && {retried:c.cp.wave.retried}),
   });
   c.cp.wave=cp; c.emit('checkpoint',{kind:'wave'});
   if (chapterStart || next===null || (next===firstGlobal(c) && (!c.cp.chapter || c.cp.chapter.chapter!==s.chapter))) {
@@ -114,6 +116,8 @@ function validateCheckpoint(c,cp) {
   need(whole(cp.hero.stage) && cp.hero.stage<=stageFor(cp.hero.level) && num(cp.hero.honeyCd) && cp.hero.honeyCd<=HONEY.cooldown
     && num(cp.hero.rallyCd) && cp.hero.rallyCd<=RALLY.cooldown && num(cp.hero.logCd) && cp.hero.logCd<=LOGROLL.cooldown);
   need(num(cp.autoCarry) && cp.autoCarry<1 && num(cp.crateT) && typeof cp.everUpgrade==='boolean');
+  // retried (v2.1): how many supply steps this wave's retries have reached; absent before the first.
+  need(cp.retried===undefined || (whole(cp.retried,1) && cp.retried<=WAVE.retryGiftSteps && cp.mode==='story'));
   need(cp.coinCarry && typeof cp.coinCarry==='object' && !Array.isArray(cp.coinCarry) &&
     Object.entries(cp.coinCarry).every(([type,value])=>has(ENEMIES,type) && num(value) && value<1));
   need(num(cp.fever.gauge) && cp.fever.gauge<=1 && num(cp.fever.t) && cp.fever.t<=FEVER.duration);
@@ -255,8 +259,11 @@ export function restore(c,cp,reason,from) {
     s.barn.hp=Math.max(s.barn.hp,s.barn.maxHp*WAVE.retryBarnFloor);
     // v2.1: supply acorns for the new attempt. Saved with the refill before the replay begins, so a
     // reload of this attempt keeps both and the next retry adds again.
-    retryGift=WAVE.retryGift?.[s.chapter-1]??0;
-    cp=Object.freeze({...cp,difficulty:s.difficulty,money:Math.min(MAX_MONEY,cp.money+retryGift),
+    // The n-th retry of the same wave brings n times as much (retryGiftSteps at most). The step rides on
+    // the wave's checkpoints (capture) until a later wave is saved.
+    const retried=Math.min(WAVE.retryGiftSteps,(cp.retried??0)+1);
+    retryGift=(WAVE.retryGift?.[s.chapter-1]??0)*retried;
+    cp=Object.freeze({...cp,difficulty:s.difficulty,money:Math.min(MAX_MONEY,cp.money+retryGift),retried,
       barn:Object.freeze({hp:s.barn.hp,maxHp:s.barn.maxHp})});
   }
   s.money=cp.money; s.stats=clone(cp.stats); s.endless=clone(cp.endless);

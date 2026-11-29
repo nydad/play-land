@@ -270,3 +270,8 @@ function crash(error) {
 window.addEventListener('error', event => { if (event.error) crash(event.error); });
 window.addEventListener('unhandledrejection', event => crash(event.reason));
 try { boot(); } catch (error) { crash(error); }
+// Installed from the browser ("앱 설치"), the game also starts offline (public/sw.js). Not in the Android
+// app (its files are on the phone) or on http test servers.
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}

@@ -34,7 +34,8 @@ export class Numbers {
     this.h = h;
     this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   }
-  add(id, value, x, y, z, style, blocked = false, maxHp = 0, blast = false) {
+  // resist: the matchup left half or less (weasels under cannon fire, rolling hedgehogs): a ▼ mark.
+  add(id, value, x, y, z, style, blocked = false, maxHp = 0, blast = false, resist = false) {
     let chosen = null,
       oldest = null;
     let merge = null;
@@ -61,6 +62,7 @@ export class Numbers {
       merge.value += value;
       merge.weight += maxHp > 0 ? Math.min(1, value / maxHp) : 0;
       merge.blocked ||= blocked;
+      merge.resist ||= resist;
       if (style === 'crit' || (merge.style === 'blocked' && style !== 'blocked')) merge.style = style;
       if (merge.targets.size === 1) {
         merge.x = x;
@@ -83,6 +85,7 @@ export class Numbers {
     n.z = z;
     n.style = style;
     n.blocked = blocked;
+    n.resist = resist;
     n.born = this.clock;
     n.popped = this.clock;
     n.active = true;
@@ -93,7 +96,7 @@ export class Numbers {
   label(n) {
     n.dirty = false;
     const amount = Math.max(1, Math.round(n.value));
-    n.text = (n.blocked ? '🛡︎ ' : '') + (n.style === 'crit' ? '치명! ' : n.style === 'gold' ? '+' : '') + amount;
+    n.text = (n.resist ? '▼ ' : n.blocked ? '🛡︎ ' : '') + (n.style === 'crit' ? '치명! ' : n.style === 'gold' ? '+' : '') + amount;
     if (n.style === 'multi') n.text = '×' + amount + '!';
     // Barn bites merge per 0.4 s into one red "곳간 −N" (bites may be fractional, e.g. ants 0.5).
     if (n.style === 'bite') n.text = '곳간 −' + Math.max(0.1, Math.round(n.value * 10) / 10);

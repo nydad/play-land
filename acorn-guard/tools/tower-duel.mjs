@@ -19,6 +19,7 @@ const SCENARIOS = {
   weasel: { enemy: 'weasel', hp: 177, interval: 0.65, note: '빠른 족제비(0.65초)' },
   elite: { enemy: 'beetle', hp: 23, interval: 4, elite: true, note: '왕관 정예 딱정벌레(tank, 체력 ×4, 4초)' },
   crow: { enemy: 'crow', hp: 75, interval: 0.5, air: true, note: '하늘길 까마귀(0.5초)' },
+  swarm: { enemy: 'ant', hp: 2.35, interval: 0.02, note: '진짜 체력 개미 떼(4장 체력, 0.02초): 초당 처리한 체력' },
   boss: { enemy: 'beetle', hp: 3000, interval: 1000, count: 1, elite: true, note: '혼자 지나가는 거대 정예: 한 번 지나가는 동안의 총 피해 ÷ 100(사거리도 실력)' },
 };
 const ATTACKERS = ['sling', 'cannon', 'fountain', 'hive', 'shroom', 'mirror'];

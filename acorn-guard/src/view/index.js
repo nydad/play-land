@@ -280,9 +280,9 @@ export function createView(canvas, options = {}) {
           group?.x ?? e.x,
           y,
           group?.z ?? e.z,
-          e.crit ? 'crit' : e.blocked ? 'blocked' : e.dtype === 'poison' ? 'poison' : 'normal',
+          e.crit ? 'crit' : e.blocked || e.resist ? 'blocked' : e.dtype === 'poison' ? 'poison' : 'normal',
           e.blocked,
-          maxHp, !!group,
+          maxHp, !!group, !!e.resist,
         );
         enemies.hit(e.id);
         // Hero throws stagger their target (§20.15). Hits name their source in `by`; an event

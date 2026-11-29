@@ -3,6 +3,7 @@ import * as K from '../data/constants.js';
 import {ENEMIES} from '../data/enemies.js';
 import {ENEMY_INTRO,STORY,TIPS} from '../data/text.js';
 import {WAVES} from '../data/waves.js';
+import {TOWERS} from '../data/towers.js';
 import {icon} from './icons.js';
 import {art,label,flag,visible,number,bar} from './dom.js';
 import {makeInput} from './input.js';
@@ -284,6 +285,12 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     n.ends=now+n.duration;
     noticeTimer=setTimeout(finishNotice,n.duration);
   }
+  function resistLine(e) {
+    const tower=TOWERS[e.family]?.name ?? '', enemy=ENEMIES[e.enemy];
+    const last=tower.charCodeAt(tower.length-1), batchim=last>=0xac00 && last<=0xd7a3 && (last-0xac00)%28!==0;
+    const better=enemy?.counter?.split(' · ').at(-1) ?? '';
+    return (enemy?.name ?? '')+'에게 '+tower+(batchim?'은':'는')+' 거의 안 들어요'+(better ? ' · '+better : '');
+  }
   function enemyNotice(id) {
     const message=id==='elite'?eliteIntro():ENEMY_INTRO[id] || ENEMIES[id]?.name;
     if(message) enqueue(message,'',id,'intro');
@@ -325,6 +332,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       }
       case 'waveClear':if(!ending) enqueue('웨이브를 막았어요 · 도토리 +'+e.bonus,'',null,'toast');break;
       case 'newEnemy':if(!ENEMIES[e.enemy]?.boss) enemyNotice(e.enemy);break;
+      // Third round: once per tower family and animal, say when a tower barely hurts it and what does.
+      case 'resist':toast(resistLine(e));break;
       case 'newElite':enemyNotice('elite');break;
       case 'bossAbility': {
         const b=live.bosses.find(b=>b.id===e.id);

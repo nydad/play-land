@@ -37,20 +37,29 @@ export const TOWERS = {
     roles('attack', ['fast', 'flying', 'tank'], ['armored', 'swarm']),
     // v2: Lv2 hits 13 (was 12), so the first upgrade adds more damage per acorn than a new Lv1 sling.
     [shot(7, 1.6, 5.5), shot(13, 1.8, 5.5), shot(22, 2, 6)],
-    branch('sniper', '저격 망루', '보스·정예·갑옷 한 마리에 좋아요 · 멀리서 큰 한 발',
+    // Third round: the two branches split their prey. The sniper keeps the long reach, the crit and
+    // the armour-piercing dart for elites, bosses and shells; the rapid sling hits runners and
+    // anything in the air 1.6× (`hunt`), where the sniper used to tie it.
+    branch('sniper', '저격 망루', '보스·정예·갑옷 한 마리에 좋아요 · 아주 멀리서 갑옷을 뚫는 한 발',
       [shot(154, 0.55, 10), shot(230, 0.6, 12, { crit: 0.25 })],
       { air: true, dtype: 'pierce', limit: 8, strong: ['tank', 'armored', 'flying'], weak: ['swarm'] }),
-    branch('rapid', '연발 새총', '빠른 적과 하늘 무리에 좋아요 · 여러 발씩',
-      [shot(19, 1.5, 6, { shots: 3 }), shot(23, 1.8, 6.5, { shots: 4 })],
+    branch('rapid', '연발 새총', '빠른 적과 하늘 무리에 좋아요 · 그들에게 1.6배',
+      [shot(19, 1.5, 6, { shots: 3, hunt: 1.6 }), shot(23, 1.8, 6.5, { shots: 4, hunt: 1.6 })],
       { strong: ['fast', 'flying'], weak: ['armored', 'swarm'] })),
   cannon: family('cannon', '밤송이 대포', '밤송이가 터져 땅 위의 무리를 맞혀요', 1, 150, false, 'blast',
     roles('attack', ['swarm', 'armored'], ['fast', 'flying', 'hidden']),
     [shot(22, 0.6, 6, { splash: 1.4 }), shot(39, 0.65, 6, { splash: 1.5 }), shot(65, 0.7, 6.5, { splash: 1.7 })],
-    branch('mortar', '박격포', '먼 굽이의 떼·갑옷에 좋아요 · 멀리 밀어내요',
-      [shot(197, 0.4, 9.5, { minRange: 2, splash: 2.1, knock: 0.6 }), shot(305, 0.45, 10.5, { minRange: 2, splash: 2.5, knock: 0.8 })]),
-    branch('burst', '가시 폭탄', '가까이 몰린 큰 떼에 좋아요 · 가시가 흩어져요',
-      [shot(111, 0.7, 7, { splash: 1.4, burst: { count: 5, dmg: 49, splash: 1 } }),
-       shot(169, 0.8, 7, { splash: 1.5, burst: { count: 8, dmg: 72, splash: 1 } })])),
+    // Third round: the burst's spikes outdid the mortar everywhere. The mortar now fires heavier
+    // shells with a tighter blast that crack armour (half of it), from far enough to cover two bends;
+    // the burst keeps its spikes for close swarms with fewer, lighter shards.
+    branch('mortar', '박격포', '갑옷 행렬·큰 적에 좋아요 · 아주 멀리서 갑옷을 깨는 큰 포탄',
+      [shot(232, 0.4, 9.5, { minRange: 2, splash: 1.6, knock: 0.6, armorPierce: 0.5 }),
+       shot(363, 0.45, 10.5, { minRange: 2, splash: 1.9, knock: 0.8, armorPierce: 0.5 })],
+      { strong: ['armored', 'tank'], weak: ['fast', 'flying', 'hidden'] }),
+    branch('burst', '가시 폭탄', '가까이 몰린 떼에 좋아요 · 터지며 가시가 흩어져요',
+      [shot(111, 0.7, 7, { splash: 1.4, burst: { count: 4, dmg: 33, splash: 1 } }),
+       shot(169, 0.8, 7, { splash: 1.5, burst: { count: 6, dmg: 46, splash: 1 } })],
+      { strong: ['swarm'], weak: ['fast', 'flying', 'hidden', 'tank'] })),
   fountain: family('fountain', '옹달샘 분수', '물결이 적을 적시고 느리게 해요', 2, 120, false, 'frost',
     roles('support', ['fast'], ['tank'], 'slow'),
     [water(1.2, 4, 0.30, 5.0), water(1.1, 7, 0.35, 5.3), water(1, 12, 0.40, 5.6)],
@@ -79,10 +88,13 @@ export const TOWERS = {
     // numbers: on its roads (armour, runners, ground crowds) it beats the hive and the cannon
     // (tools/tower-duel.mjs).
     [arc(32, 0.9, 5.5, 3), arc(56, 1, 5.5, 3), arc(92, 1, 6.0, 4)],
-    branch('storm', '천둥 버섯', '떼와 빠른 무리에 좋아요 · 번개가 멀리 튀어요',
-      [arc(134, 1, 6.0, 7, 3.2), arc(197, 1.2, 6.5, 10, 3.2)]),
-    branch('coil', '감전 버섯', '갑옷·정예 한 마리에 좋아요 · 큰 번개와 기절',
-      [{ ...arc(269, 0.8, 6.0, 1), stun: 0.5, splash: 0.6 }, { ...arc(482, 0.9, 6.5, 1), stun: 0.5, splash: 1 }],
+    branch('storm', '천둥 버섯', '빠른 무리·줄지은 갑옷에 좋아요 · 번개가 열 마리까지 튀어요',
+      [arc(134, 1, 6.0, 7, 3.2), arc(197, 1.2, 6.5, 10, 3.2)],
+      { strong: ['fast', 'armored'], weak: ['tank', 'flying'] }),
+    branch('coil', '감전 버섯', '정예·보스 한 마리에 좋아요 · 큰 번개와 기절',
+      // Third round: a tighter bolt (splash 0.3/0.4) so the coil is the single-target branch and the
+      // storm owns crowds and runners.
+      [{ ...arc(269, 0.8, 6.0, 1), stun: 0.5, splash: 0.3 }, { ...arc(482, 0.9, 6.5, 1), stun: 0.5, splash: 0.4 }],
       { strong: ['tank', 'armored'], weak: ['swarm', 'flying'] })),
   mirror: family('mirror', '햇살 거울', '한 적을 오래 비출수록 세져요', 5, 250, true, 'beam',
     // Third round: the role tags follow the duels. A beam that has to start over on every new body is
@@ -91,7 +103,8 @@ export const TOWERS = {
     // v2: a quarter brighter at every level; elites and bosses also take beam ×1.5 (MATCHUP.tank).
     // Third round: 15 % brighter again, so the dearest tower leads on its own roads.
     [light(20.1, 6.5), light(40.25, 6.5), light(77.6, 7)],
-    branch('lens', '돋보기', '보스·정예에 좋아요 · 한 적을 아주 뜨겁게', [light(76.2, 7, 8, 4), light(152.4, 8, 8, 4)]),
+    // Third round: the lens heats up in 2.5 s (was 4), so it clearly leads on elites and bosses.
+    branch('lens', '돋보기', '보스·정예에 좋아요 · 한 적을 빠르게 아주 뜨겁게', [light(76.2, 7, 8, 2.5), light(152.4, 8, 8, 2.5)]),
     branch('prism', '프리즘', '갑옷 무리·정예·하늘에 좋아요 · 빛을 나눠 여럿을 달궈요', [light(67.55, 7, 3, 1.5, 3), light(80.5, 7.5, 3, 1.5, 5)],
       { strong: ['armored', 'tank', 'flying'], weak: ['swarm'] })),
   lantern: family('lantern', '반딧불 등', '숨은 적을 찾고 곁의 초소를 도와요', 2, 125, false, 'phys',
@@ -160,7 +173,7 @@ function targets(b) {
 export function efficiencyMetric(b, crowd) {
   if (!crowd) return singleTarget(b);
   let total = singleTarget(b) * targets(b);
-  if (b.burst) total += b.burst.count * b.burst.dmg * b.rate * 0.3;          // about 30 % of shards land on a body
+  if (b.burst) total += b.burst.count * b.burst.dmg * b.rate * 0.6;          // about 60 % of shards land on a body (tower-duel)
   if (b.bees > 1 && b.poisonMax) total += b.poison * b.poisonMax * (Math.min(b.bees, 3) - 1); // a spread swarm poisons up to 3 bodies
   return total;
 }

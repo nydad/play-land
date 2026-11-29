@@ -3,7 +3,7 @@ import { towerMemory } from './towers.js';
 import { addSlow, status, thresholds } from './enemies.js';
 import { newId, random, dist2, position, dec } from './world.js';
 import { stat } from './perks.js';
-import { matchupOf } from './roles.js';
+import { matchupOf, huntable } from './roles.js';
 
 export function charge(c,amount) {
   const h=c.s.hero;
@@ -30,7 +30,7 @@ export function payload(c,owner,family,branchId,dmg,dtype,air,by='tower') {
   // Public projectile.payload is the fire-time snapshot. Only the receiving
   // enemy's vulnerabilities, defenses and remaining HP are read on impact.
   return { owner,family,branchId,dmg,dtype,air,by,crit:false,armorPierce:0,splash:0,knock:0,wet:0,slow:0,freeze:0,stun:0,
-    poison:0,poisonMax:0,shred:0,melt:0,mark:0,burst:null,shards:0,pierce:1,stagger:0,staggerT:0,flinch:0,castId:0,
+    poison:0,poisonMax:0,shred:0,melt:0,hunt:0,mark:0,burst:null,shards:0,pierce:1,stagger:0,staggerT:0,flinch:0,castId:0,
     wetShock:(c.special.wetShock??0)*R.wetShock,
     shatter:(c.special.shatter??0)*R.shatter,bossHunter:(c.special.bossHunter??0)*R.bossHunter };
 }
@@ -39,7 +39,7 @@ function towerPayload(c,t,b) {
   const p=payload(c,t.id,t.type,b.id,b.dmg*mult,b.dtype,b.air);
   p.crit=b.crit>0 && random(c)<b.crit; p.armorPierce=b.armorPierce;
   p.splash=b.splash; p.knock=b.knock; p.wet=b.wet; p.slow=b.slow; p.stun=b.stun;
-  p.poison=b.poison*mult; p.poisonMax=b.poisonMax; p.shred=b.shred; p.melt=b.melt; p.pierce=b.pierce;
+  p.poison=b.poison*mult; p.poisonMax=b.poisonMax; p.shred=b.shred; p.melt=b.melt; p.hunt=b.hunt; p.pierce=b.pierce;
   if (b.burst) p.burst={...b.burst,dmg:b.burst.dmg*mult};
   if (t.type==='cannon' && c.special.shrapnel) {
     p.shards=R.shards+c.special.shrapnel-1; p.shardSplash=stat(c,t.type,'splash',FLIGHT.shrapnelSplash);
@@ -79,7 +79,15 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   const cover=area && e.hidden && !e.revealed ? STATUS.hiddenAreaDamage : 1;
   const base=p.dmg*scale*cover*(e.boss && p.by==='ult' ? ULT.bossDamage : 1);
   // Archetype matchups (§20.D D1) come before armor: e.g. armored takes phys ×0.5, runners blast ×0.6.
-  const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*(e.rolling?table.rolling:1)*matchupOf(e,p.dtype);
+  // Third round: the rapid sling hunts runners and flyers (`hunt` ×).
+  const prey=p.hunt && huntable(e) ? p.hunt : 1, affinity=(e.rolling?table.rolling:1)*matchupOf(e,p.dtype);
+  const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey;
+  // Third round: say it once per tower family and animal when the matchup leaves a quarter or less.
+  if (affinity<=0.25 && p.by==='tower' && p.family) {
+    c.resistSeen??=new Set();
+    const key=p.family+'/'+e.type;
+    if (!c.resistSeen.has(key)) { c.resistSeen.add(key); c.emit('resist',{family:p.family,enemy:e.type,mul:affinity}); }
+  }
   const armor=Math.max(0,e.armor-m.pool.shred*m.pool.stacks)*(1-p.armorPierce);
   const net=Math.max(raw*table.floor,raw-armor*table.armor);
   let dmg=Math.min(e.hp,Math.round(net*10)/10), capped=false;
@@ -96,7 +104,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   if (p.by==='dot') c.emit('dot',{id:e.id,dmg,dtype:p.dtype});
   else {
     e.hitT=0; e.hitX=e.x-x; e.hitZ=e.z-z;
-    c.emit('hit',{id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw||capped,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by});
+    c.emit('hit',{id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw||capped,resist:affinity<=0.5,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by});
   }
   const t=c.towerById.get(p.owner);
   if (t) {

@@ -262,3 +262,33 @@ test('v2 the armour line only shows while an armoured road has no armour answer'
   assert.equal(armoured([['N3', 'sling']]), true);
   assert.equal(armoured([['N3', 'sling'], ['N2', 'cannon']]), false);
 });
+
+test('v2 resistances show: a cannon shell on a weasel flags the hit and says so once', () => {
+  const c = arena();
+  const shell = () => { const p = payload(c, null, 'cannon', null, 50, 'blast', false); p.by = 'tower'; return p; };
+  const e = spawn(c, 'weasel', 'N', 1, false, 2);
+  e.hp = e.maxHp = 1e6;
+  hit(c, e, shell(), e.x, e.z);
+  hit(c, e, shell(), e.x, e.z);
+  assert.deepEqual(c.events.filter(v => v.type === 'resist').map(v => [v.family, v.enemy]), [['cannon', 'weasel']]);
+  assert.ok(c.events.filter(v => v.type === 'hit').every(v => v.resist));
+  const m = spawn(c, 'mouse', 'N', 1, false, 3);
+  hit(c, m, shell(), m.x, m.z);
+  assert.equal(c.events.filter(v => v.type === 'hit').at(-1).resist, false);
+});
+
+test('v2 branch specials: the rapid sling hunts runners and flyers, the hornet melts its target', () => {
+  const c = arena();
+  const dart = hunt => { const p = payload(c, null, 'sling', 'rapid', 10, 'phys', true); p.hunt = hunt; return p; };
+  const hp = e => { e.hp = e.maxHp = 1e6; return e; };
+  const dealt = (e, p) => { const before = e.hp; hit(c, e, p, e.x, e.z); return before - e.hp; };
+  assert.equal(dealt(hp(spawn(c, 'weasel', 'N', 1, false, 2)), dart(1.6)), 16);
+  assert.equal(dealt(hp(spawn(c, 'mouse', 'N', 1, false, 3)), dart(1.6)), 10);
+  const target = hp(spawn(c, 'mouse', 'N', 1, false, 4));
+  const sting = payload(c, null, 'hive', 'hornet', 0, 'poison', true);
+  Object.assign(sting, { poison: 1, poisonMax: 5, melt: 0.3 });
+  hit(c, target, sting, target.x, target.z);
+  assert.equal(dealt(target, payload(c, null, 'cannon', null, 10, 'elec', false)), 13);
+  assert.equal(TOWERS.hive.branches.B.levels[1].melt, 0.3);
+  assert.ok(TOWERS.sling.branches.B.levels.every(l => l.hunt === 1.6));
+});

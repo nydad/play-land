@@ -208,14 +208,14 @@ export function createBeam(synth) {
       src.stop(ctx.currentTime + 0.064);
     }
   }
-  function update(towers) {
+  function update(towers, combatTick) {
     let count = 0;
     let heat = 0;
     for (const tower of towers) {
-      if (tower.type !== 'mirror' || tower.stunned > 0 || tower.disabled > 0) continue;
+      if (tower.family !== 'mirror' || tower.disabledUntil > combatTick) continue;
       for (const beam of tower.beams || []) {
         count++;
-        heat += clamp(beam.heat || 0, 0, 1);
+        heat += clamp(beam.heatTicks / Math.max(1,tower.stats.rampTicks), 0, 1);
       }
     }
     if (!count) return stop();

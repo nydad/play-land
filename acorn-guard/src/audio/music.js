@@ -143,5 +143,5 @@ export function createScore(synth) {
     g.setTargetAtTime(0.5, t, 0.018);
     g.setTargetAtTime(1, t + 0.6, 0.13);
   }
-  return { setMode, run, duck };
+  return { setMode, run, duck, get transpose() { return chapter.transpose; } };
 }

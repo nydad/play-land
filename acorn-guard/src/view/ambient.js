@@ -1,57 +1,11 @@
 import * as THREE from 'three';
 import { Layers, place } from './instances.js';
+import { COMBAT } from '../content/combat.js';
 import { windMaterial } from './wind.js';
 
 const TAU = 2*Math.PI;
 const leaves = [0xf6ac26,0xd64423,0xffcf56,0xd96a26];
 const wrap = (v, width) => v - width * Math.floor(v / width + 0.5);
-
-function meadow(scene, map, store, clock) {
-  // A clump has a green foot and sunlit blade tips. All clumps share one draw
-  // and static instance matrices; only the wind uniform changes while playing.
-  const vertices = [], colors = [];
-  for (let i = 0; i < 7; i++) {
-    const a = i*2.4, x = .28*Math.cos(a), z = .24*Math.sin(a);
-    vertices.push(x-.060,0,z-.022, x+.075,0,z+.025, x+.12*Math.cos(a),.23+.065*(i%3),z+.11*Math.sin(a));
-    colors.push(.17,.29,.055, .26,.37,.068, .62,.69,.18);
-  }
-  const geo = store.own(new THREE.BufferGeometry());
-  geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
-  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-  const material = store.own(windMaterial(new THREE.MeshBasicMaterial({
-    vertexColors:true, side:THREE.DoubleSide,transparent:true,opacity:.88,depthWrite:false,
-  }),clock,true));
-  const {minX,minZ,maxX,maxZ} = map.bounds;
-  const waterAndDecks = [...map.water, ...map.bridges];
-  const samples = Math.ceil((maxX-minX)*(maxZ-minZ)*0.65);
-  const mesh = new THREE.InstancedMesh(geo,material,samples);
-  let seed = 625300, count = 0;
-  const random = () => ((seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-  for (let i=0;i<samples;i++) {
-    const x=minX+(maxX-minX)*random(), z=minZ+(maxZ-minZ)*random();
-    if (Math.hypot(x-map.barn.x,z-map.barn.z)<map.barn.r+.35 ||
-        waterAndDecks.some(w => x>w.rect[0]-.3 && x<w.rect[2]+.3 && z>w.rect[1]-.3 && z<w.rect[3]+.3) ||
-        map.plots.some(p => Math.hypot(x-p.x,z-p.z)<1.3 || Math.hypot(x-p.pad[0],z-p.pad[1])<1.05)) continue;
-    let lane=false;
-    for (const path of map.paths) {
-      if (path.air) continue;
-      for (let j=1;j<path.points.length;j++) {
-        const [ax,az]=path.points[j-1], [bx,bz]=path.points[j];
-        const dx=bx-ax,dz=bz-az;
-        const u=THREE.MathUtils.clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1);
-        if ((x-ax-u*dx)**2+(z-az-u*dz)**2<1.65**2) {lane=true;break;}
-      }
-      if (lane) break;
-    }
-    if (lane) continue;
-    const size=.65+random()*.65;
-    mesh.setMatrixAt(count++,place(x,.014,z,size,size,size,random()*TAU));
-  }
-  mesh.count=count;
-  mesh.renderOrder=-1;
-  scene.add(mesh);
-  return mesh;
-}
 
 export class Ambient {
   constructor(scene, terrain, fx, scenery) {
@@ -59,7 +13,17 @@ export class Ambient {
     this.fx=fx;
     this.clock=scenery.wind;
     this.layers=new Layers(scene);
-    this.meadow=meadow(scene,terrain.map,this.layers,this.clock);
+    const blades=[], colors=[];
+    for(let i=0;i<7;i++) {
+      const a=i*2.4,x=.21*Math.cos(a),z=.20*Math.sin(a);
+      blades.push(x-.05,0,z,x+.06,0,z+.02,x+.11*Math.cos(a),.17+.04*(i%3),z+.09*Math.sin(a));
+      colors.push(.17,.29,.055,.26,.37,.068,.62,.69,.18);
+    }
+    const grass=this.layers.own(new THREE.BufferGeometry());
+    grass.setAttribute('position',new THREE.Float32BufferAttribute(blades,3));
+    grass.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+    this.tufts=this.layers.layer('meadow',grass,this.layers.own(windMaterial(new THREE.MeshBasicMaterial({
+      vertexColors:true,side:THREE.DoubleSide}),this.clock,true)));
     const clay=this.layers.own(new THREE.MeshStandardMaterial({roughness:.88}));
     const geo=this.layers.own(new THREE.SphereGeometry(1,9,7));
     this.round=this.layers.layer('villagers',geo,clay,128);
@@ -70,14 +34,6 @@ export class Ambient {
       this.layers.own(new THREE.MeshBasicMaterial({side:THREE.DoubleSide})),12);
     this.local=new THREE.Matrix4();
     this.partMatrix=new THREE.Matrix4();
-    this.huts=terrain.props.filter(p=>p.d.kind==='hut');
-    const pipe=new THREE.LatheGeometry([[.21,0],[.21,.8],[.29,.81],[.29,.98],[.18,.98],[.18,.79]]
-      .map(([r,y])=>new THREE.Vector2(r,y)),10);
-    this.chimney=new THREE.Mesh(this.layers.own(pipe), this.layers.own(new THREE.MeshStandardMaterial({
-      color:0x895a43,side:THREE.DoubleSide,
-    })));
-    this.chimney.position.set(terrain.map.barn.x-1.48,5.85,terrain.map.barn.z+.28);
-    scene.add(this.chimney);
   }
   part(x,y,z,w,h,d,color,lean=0) {
     this.partMatrix.multiplyMatrices(this.local,place(x,y,z,w,h,d,0,0,lean));
@@ -116,10 +72,10 @@ export class Ambient {
       this.fx.glow(xx,yy,zz,.10+.10*pulse,0xffec77,1);
     }
   }
-  update(s,t,focus) {
+  update(s,t,focus,low) {
     this.clock.value=t;
     // Wrap in world space, so running under a leaf doesn't drag it with the camera.
-    for (let i=0;i<100;i++) {
+    for (let i=0;i<(low?9:21);i++) {
       const phase=i*2.39996, size=.14+.105*(.5+.5*Math.sin(i*47.7));
       const x=focus.x+wrap(i*13.79+t*.98+.58*Math.sin(t*1.7+phase)-focus.x,25);
       const z=focus.z+wrap(i*i*3.71+t*.31+.47*Math.sin(t*1.2+phase)-focus.z,30);
@@ -128,25 +84,16 @@ export class Ambient {
       this.fx.pieces.leaf.add(place(x,y,z,taper,taper,taper,phase+t*1.9,
         .64*Math.sin(phase+t*2.5),phase+.9*t),leaves[i%leaves.length]);
     }
-    const b=s.barn;
-    this.villager(b.x-2.1,b.z-3.05,.62,t,0x689c8c);
-    for (const hut of this.huts) {
-      if (!hut.record.rig.root.visible) continue;
-      const d=hut.d;
-      this.villager(d.x+1.52*Math.sin(d.yaw+.44),d.z+1.52*Math.cos(d.yaw+.44),d.yaw-.38,t+d.x,0xe4a644);
-    }
-    for(let i=0;i<4;i++) {
-      const a=i*Math.PI/2-.42;
-      this.fireflies(b.x+2.92*Math.sin(a),1.96,b.z+2.92*Math.cos(a),t+i);
-    }
-    for (const p of this.terrain.lanterns) if (p.record.rig.root.visible)
-      this.fireflies(p.d.x,1.65*p.scale.y,p.d.z,t);
-    for (const tower of s.towers) if(tower.type==='lantern') this.fireflies(tower.x,1.75,tower.z,t);
-    const c=this.chimney.position;
-    for(let i=0;i<6;i++) {
-      const u=(t*.49+i/6)%1;
-      this.fx.cloud(c.x+1.14*u+.12*Math.sin(t*2+i)*u,c.y+.96+2.3*u,c.z+.23*u,
-        .19+.47*u,0xffebcf,Math.min(1,u*12)*.66*(1-u));
+    const b=this.terrain.barn.rig.root.position;
+    this.villager(b.x+.53,b.z+1.56,.42,t,0x689c8c);
+    this.fireflies(b.x-.8,1.4,b.z+.8,t);
+    for(const tower of s.towers) if(tower.family==='lantern' && tower.point)
+      this.fireflies(tower.point.xU/COMBAT.unitsPerMeter,1.7,tower.point.zU/COMBAT.unitsPerMeter,t);
+    const road=this.terrain.board,step=low?3:2,m=this.terrain.tileM;
+    for(let i=1;i<road.tiles.length-1;i+=step) {
+      const p=road.tiles[i],q=road.tiles[i-1],side=i%3===0?-1:1;
+      const x=(p.x+(p.z-q.z)*side*.61)*m,z=(p.z-(p.x-q.x)*side*.61)*m;
+      this.tufts.add(place(x,.016,z,.7,.8,.7,i*1.37));
     }
     const cycle=Math.floor((t+3)/17), pass=(t+3)%17;
     if (cycle!==this.cycle) {this.cycle=cycle;this.flockX=focus.x;this.flockZ=focus.z;}
@@ -163,9 +110,6 @@ export class Ambient {
   }
   reset(){this.cycle=-1;}
   dispose(){
-    this.meadow.removeFromParent();
-    this.meadow.dispose();
-    this.chimney.removeFromParent();
     this.layers.dispose();
   }
 }

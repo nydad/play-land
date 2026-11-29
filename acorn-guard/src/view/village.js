@@ -1,282 +1,131 @@
 import * as THREE from 'three';
-import { levelCost } from '../data/towers.js';
-import { upgradeDiscount } from './reward-cues.js';
-import { FEEL } from './feel.js';
-import { ORCHARD_IDS } from '../data/map.js';
+import { towerForm } from '../art/star-forms.js';
+import { U_PER_M } from './terrain.js';
+import { Layers, place } from './instances.js';
 
-const warm = new THREE.Color(0xfff6bb),
-  hot = new THREE.Color(0xff741e),
-  beamColor = new THREE.Color();
-function turn(from, to, k) {
-  return from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
-}
-function pop(age) {
-  const k = age / FEEL.buildTime;
-  if (k >= 1) return 1;
-  if (k < 0.38) return FEEL.buildStart + (FEEL.buildPeak - FEEL.buildStart) * (1 - (1 - k / 0.38) ** 2);
-  return 1 + (FEEL.buildPeak - 1) * Math.cos((k - 0.38) * 11) * (1 - (k - 0.38) / 0.62) ** 2;
-}
+const projectile={
+  sling:['pinecone','sniper','rapid'],cannon:['chestnut','mortar','spike'],tree:['acornCoin','acornCoin','acornCoin'],
+  fountain:['jet','jet','jet'],hive:['bee','bee','hornet'],lantern:['acornCoin','acornCoin','owl'],
+};
+const clamp = THREE.MathUtils.clamp;
 export class Village {
-  constructor(assets, batches, terrain, fx, enemies) {
-    this.assets = assets;
-    this.batches = batches;
-    this.terrain = terrain;
-    this.fx = fx;
-    this.enemies = enemies;
-    this.towers = new Map();
-    this.plots = new Map();
-    this.towerById = new Map();
-    this.params = {};
-    this.tip = new THREE.Vector3();
-    this.frame = 0;
-    this.step = 0;
-    this.lastTime = 0;
-    this.padModel = assets.rig('makePad').root;
-    this.baseModel = assets.rig('makePlotBase').root;
-    this.orchardModel = assets.rig('makeOrchardBase').root;
-    this.hillModel = assets.rig('makeHillBase').root;
+  constructor(scene,assets,batches,terrain,fx) {
+    Object.assign(this,{assets,batches,terrain,fx});
+    this.layers=new Layers(scene);
+    this.clay=this.layers.own(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.68}));
+    this.towers=new Map(); this.logs=new Map(); this.attacks=new Map(); this.growth=new Map();
+    this.muzzlePos=new THREE.Vector3(); this.clock=0; this.barnHit=-100;
   }
-  clear() {
-    this.batches.remove(this.hero);
-    this.batches.remove(this.barn);
-    for (const r of this.towers.values()) this.batches.remove(r);
-    for (const r of this.plots.values()) {
-      this.batches.remove(r.pad);
-      this.batches.remove(r.base);
-      if (r.hill) this.batches.remove(r.hill);
-    }
-    this.hero = this.barn = null;
-    this.towers.clear();
-    this.towerById.clear();
-    this.plots.clear();
-    this.recommend = null;
-    this.wake = 0;
-    this.step = 0;
-    this.lastTime = 0;
-    this.frame = 0;
+  reset() {
+    for(const r of this.towers.values()) this.batches.remove(r.rec);
+    for(const r of this.logs.values()) this.batches.remove(r);
+    this.towers.clear(); this.logs.clear(); this.attacks.clear(); this.growth.clear();
+    this.layers.clear(); this.clock=0; this.barnHit=-100;
   }
-  reset(s) {
-    this.clear();
-    this.hero = this.batches.attach(this.assets.rig('makeHero'), 'hero');
-    this.barn = this.batches.attach(this.assets.rig('makeBarn'), 'barn');
-    this.hero.rig.root.rotation.y = s.hero.yaw;
-    this.hero.rig.root.scale.setScalar(1.35);
-    this.barn.rig.root.position.set(s.barn.x, 0, s.barn.z);
+  muzzle(id,point) {
+    const model=this.towers.get(id)?.rec.rig;
+    if(!model?.parts.muzzle) return {x:point.xU/U_PER_M,y:1.1,z:point.zU/U_PER_M};
+    model.parts.muzzle.getWorldPosition(this.muzzlePos);
+    return this.muzzlePos.clone();
   }
-  tower(t, dt, time, periodic) {
-    let rec = this.towers.get(t.id);
-    if (!rec || rec.level !== t.level || rec.branch !== t.branch || rec.family !== t.type) {
-      this.batches.remove(rec);
-      rec = this.batches.attach(
-        this.assets.rig('makeTower', t.type, t.level, t.branch),
-        'tower/' + t.type + '/' + t.level + '/' + t.branch,
-      );
-      Object.assign(rec, { level: t.level, branch: t.branch, family: t.type, yaw: t.yaw });
-      this.towers.set(t.id, rec);
+  fire(p) {
+    const t=this.towers.get(p.ownerId);
+    if(t) {
+      t.fire=this.clock;
+      t.yaw=Math.atan2(p.aim.xU-p.from.xU,p.aim.zU-p.from.zU);
+      t.rec.rig.parts.head.rotation.y=t.yaw;
     }
-    const rig = rec.rig,
-      root = rig.root;
-    root.position.set(t.x, 0, t.z);
-    root.scale.setScalar(1.2 * pop(t.buildT));
-    rec.yaw = turn(rec.yaw, t.yaw, 1 - Math.exp(-dt * 16));
-    const p = this.params;
-    p.yaw = rec.yaw;
-    p.fireT = t.fireT;
-    p.active = t.targetId != null || t.fireT < 0.22;
-    p.stunned = t.stunned;
-    p.disabled = t.disabled;
-    p.heat = t.beams[0]?.heat ?? 0;
-    p.t = time;
-    rig.update(dt, p);
-    this.batches.sync(rec, t.stunned ? 0xacacb7 : 0xffffff, 0, t.stunned ? 0.78 : 0);
-    if (t.buffed) {
-      // The muzzle follows the head height on every branch. Keep the orbit centered on the tower.
-      const height = rig.parts.muzzle ? this.tip.setFromMatrixPosition(rig.parts.muzzle.matrixWorld).y : 1.8;
-      const radius = 0.87 * root.scale.x;
-      for (let i = 0; i < 3; i++) {
-        const angle = time * 1.8 + t.id + i * Math.PI * 2 / 3;
-        this.fx.glow(t.x + radius * Math.cos(angle), height + 0.18 * Math.sin(2 * angle),
-          t.z + radius * Math.sin(angle), 0.18, 0xeaff79, 1);
-      }
-    }
-    if (!periodic && !t.beams.length && !t.overdrive) return;
-    if (t.disabled && periodic && (this.step + t.id) % 4 === 0)
-      this.fx.burst('dust', t.x, 0.12, t.z, 2, 0xb8a48b, 0.8);
-    if (t.cheered && periodic && (this.step + t.id) % 12 === 0)
-      this.fx.burst('note', t.x + 0.4, 1.65, t.z, 1, 0x80ddd7, 0.65);
-    if (t.overdrive) {
-      this.fx.mark(t.x, 0.05, t.z, 1 + 0.06 * Math.sin(time * 6), 0xff872d, 0.48, 0.89);
-      this.fx.glow(t.x, 1.12, t.z, 0.48, 0xff842e);
-    }
-    if (!t.beams.length || t.disabled || t.stunned) return;
-    const tip = this.tip;
-    if (rig.parts.muzzle) rig.parts.muzzle.getWorldPosition(tip);
-    else tip.set(t.x, 1.8, t.z);
-    for (const b of t.beams) {
-      const e = this.enemies.byId.get(b.targetId);
-      if (!e) continue;
-      const q = Math.min(1, Math.max(0, b.heat)),
-        r = (0.065 + 0.11 * q) * (1 + FEEL.beamFlicker * this.fx.feel.flash * Math.sin(time * 60 + e.id));
-      const y = e.y + this.enemies.headHeight(e) * 0.58 + this.terrain.height(e.x, e.z);
-      beamColor.copy(warm).lerp(hot, q).multiplyScalar(1.3);
-      this.fx.lightBeam(tip.x, tip.y, tip.z, e.x, y, e.z, r, beamColor);
-      this.fx.glow(e.x, y, e.z, 0.29 + q * 0.37, 0xffb335);
-      if (periodic && (this.step + e.id) % 2 === 0) this.fx.burst('star', e.x, y, e.z, 1, 0xffc553, 1.35);
-    }
+    const from=this.muzzle(p.ownerId,p.from);
+    this.attacks.set(p.attackId,{from,family:p.family});
+    this.fx.shot(p,from,false);
   }
-  plot(p, t, h, time, discount) {
-    let rec = this.plots.get(p.id);
-    if (!p.open && !rec) return;
-    if (!rec) {
-      // v2: empty orchard plots show a fenced sapling instead of the build marker.
-      const orchard = ORCHARD_IDS.has(p.id),
-        pad = { root: this.padModel.clone() },
-        base = { root: (orchard ? this.orchardModel : this.baseModel).clone() };
-      pad.root.position.set(p.padX, 0, p.padZ);
-      base.root.position.set(p.x, 0, p.z);
-      rec = {
-        pad: this.batches.attach(pad, 'pad', false),
-        base: this.batches.attach(base, orchard ? 'orchard' : 'empty', false),
-        wasOpen: null,
-        empty: null,
-      };
-      // v2.1: high ground keeps its mound and pennant under the tower.
-      if (p.high) {
-        const hill = { root: this.hillModel.clone() };
-        hill.root.position.set(p.x, 0, p.z);
-        rec.hill = this.batches.attach(hill, 'hill', false);
-      }
-      this.plots.set(p.id, rec);
-    }
-    const empty = p.open && !t;
-    if (rec.wasOpen !== p.open) {
-      rec.pad.rig.root.visible = p.open;
-      this.batches.sync(rec.pad);
-      if (rec.hill) {
-        rec.hill.rig.root.visible = p.open;
-        this.batches.sync(rec.hill);
-      }
-      rec.wasOpen = p.open;
-    }
-    if (rec.empty !== empty) {
-      rec.base.rig.root.visible = empty;
-      this.batches.sync(rec.base);
-      rec.empty = empty;
-    }
-    if (!p.open) return;
-    const on = h.padPlotId === p.id;
-    if (t && t.level < 5) {
-      const price = Math.max(1, Math.round(levelCost(t.type, t.level + 1) * discount));
-      const paid = Math.min(1, p.paid / price);
-      this.fx.mark(p.padX, 0.265, p.padZ, 0.639, 0x694e3c, 0.4, 0.875);
-      this.fx.mark(
-        p.padX,
-        0.272,
-        p.padZ,
-        0.642 + 0.023 * paid,
-        on ? 0xffdb57 : 0xf4b853,
-        on ? 0.95 : 0.78,
-        0.86,
-        paid,
-      );
-    }
-    if (on) {
-      this.fx.mark(p.padX, 0.05, p.padZ, 1.12, 0x92ecff, 0.61, 0.93);
-      if (t) {
-        this.fx.mark(p.padX, 0.28, p.padZ, 0.775, 0xa5edff, 0.95, 0.92, h.armT / 0.8);
-        if (t.range > 0) this.fx.mark(t.x, 0.055, t.z, t.range, 0x93c9ee, 0.24, 0.985);
-        if (t.type === 'lantern') {
-          this.fx.mark(t.x, 0.06, t.z, t.detect, 0xffd369, 0.37, 0.985);
-          if (t.buffR > 0) this.fx.mark(t.x, 0.06, t.z, t.buffR, 0xeaff79, 0.23, 0.99);
+  grow(event,p) {
+    this.growth.set(p.towerId,{type:event,start:this.clock,duration:{towerPlaced:.65,towerMerged:.48,seedsFed:.40,starChosen:.95}[event]});
+  }
+  towersAt(s,dt,time,enemies) {
+    const tick=s.run.combatTick;
+    for(const t of s.towers) {
+      let r=this.towers.get(t.id);
+      const plot=this.terrain.plots.get(t.plotId);
+      if(!plot) continue;
+      if(!r || r.level!==t.level || r.stars!==t.stars || r.branch!==t.branch) {
+        const form=towerForm(t);
+        if(!r || r.key!==form.key) {
+          this.batches.remove(r?.rec);
+          const rig=this.assets.rig('makeTower',t.family,form.legacy,t.branch,form.band,form.ornament);
+          rig.root.position.copy(plot.rig.root.position);
+          r={key:form.key,plot,rec:this.batches.attach(rig,'tower/'+form.key),yaw:r?.yaw??.22,fire:r?.fire??-100};
+          this.towers.set(t.id,r);
         }
+        Object.assign(r,{level:t.level,stars:t.stars,branch:t.branch});
+        if(plot.rig.root.visible) {plot.rig.root.visible=false;this.batches.sync(plot);}
       }
-    }
-    if (this.recommend === p.id) {
-      const pulse = 0.5 + 0.5 * Math.sin(time * 4);
-      this.fx.mark(p.padX, 0.065, p.padZ, 1.12 + 0.13 * pulse, 0xffcc36, 0.53 + 0.35 * pulse, 0.92);
-    }
-  }
-  update(s, dt, time, overview) {
-    this.frame++;
-    const step = Math.floor(time * 12),
-      periodic = step !== this.step;
-    this.step = step;
-    let cheering = false;
-    for (const t of s.towers) {
-      this.towerById.set(t.id, t);
-      this.tower(t, dt, time, periodic);
-      this.towers.get(t.id).frame = this.frame;
-      if (t.cheered) cheering = true;
-    }
-    for (const [id, r] of this.towers)
-      if (r.frame !== this.frame) {
-        this.batches.remove(r);
-        this.towers.delete(id);
-        this.towerById.delete(id);
+      r.seen=this.frame;
+      const rig=r.rec.rig,pos=rig.root.position,growth=this.growth.get(t.id);
+      let scale=1,flash=0;
+      if(growth) {
+        const k=clamp((this.clock-growth.start)/growth.duration,0,1);
+        if(growth.type==='towerPlaced') scale=k<.47?.001:Math.min(1,(k-.47)*3.4)+.13*Math.sin(Math.max(0,k-.47)/.53*Math.PI);
+        else if(growth.type==='starChosen') {scale=1+.13*Math.sin(k*Math.PI);flash=.43*(1-k);}
+        else scale=1+.12*Math.sin(k*Math.PI);
+        if(k===1) this.growth.delete(t.id);
       }
-    const discount = upgradeDiscount(s);
-    const h = s.hero,
-      ground = this.terrain.height(h.x, h.z);
-    for (const p of s.plots)
-      this.plot(p, this.towerById.get(p.towerId), h, time, discount);
-    const root = this.hero.rig.root,
-      p = this.params;
-    root.position.set(h.x, ground + (h.padPlotId != null ? 0.22 : 0), h.z);
-    root.rotation.y = turn(root.rotation.y, h.yaw, 1 - Math.exp(-dt * 19));
-    p.speed = h.speed;
-    p.throwT = h.throwT;
-    p.cheering = cheering && !h.moving && h.throwT > 0.24;
-    p.onPad = h.padPlotId != null;
-    p.t = time;
-    if (s.phase === 'victory') {
-      p.t = this.fx.festivalAge;
-      root.position.set(s.barn.x - 0.5, 0, s.barn.z + 5.1);
-      root.rotation.y = 1.95;
-      p.speed = 0;
-      p.cheering = true;
-      p.onPad = false;
-    } else {
-      const r = 0.84 + 0.035 * Math.sin(time * 3);
-      this.fx.mark(h.x, root.position.y + 0.051, h.z, r + 0.05, 0x144e98, 0.89, 0.84);
-      this.fx.mark(h.x, root.position.y + 0.054, h.z, r, 0x4edfff, 0.98, 0.88);
-      this.fx.mark(
-        h.x,
-        ground + 0.04,
-        h.z,
-        h.auraR,
-        0x87ccea,
-        0.085 + 0.42 * this.wake * this.fx.feel.flash,
-        0.988,
-      );
+      const target=enemies.positions.get(t.targetId);
+      if(target) {
+        const angle=Math.atan2(target.x-pos.x,target.z-pos.z)-r.yaw;
+        r.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*15));
+      }
+      rig.root.scale.setScalar(scale);
+      const disabled=t.disabledUntil>tick;
+      rig.update(dt,{yaw:r.yaw,fireT:this.clock-r.fire,active:!!target,stunned:disabled,disabled,
+        heat:t.beams?.length||0,t:time});
+      this.batches.sync(r.rec,0xffffff,flash,disabled?.68:0);
+      if(s.hero.rallyUntil>tick) this.fx.mark(pos.x,.04,pos.z,.93,0xffcb64,.65,.91);
     }
-    this.hero.rig.update(dt, p);
-    this.fx.locateHero(root.position, overview);
-    this.batches.sync(this.hero);
-    this.wake = Math.max(0, this.wake - dt * 2.2);
-    if (h.moving && periodic && step % 2 === 0)
-      this.fx.burst(
-        'dust',
-        h.x - 0.22 * Math.sin(h.yaw),
-        ground + 0.06,
-        h.z - 0.22 * Math.cos(h.yaw),
-        1,
-        0xc5a974,
-        0.45,
-      );
-    p.hpFrac = s.barn.hp / s.barn.maxHp;
-    p.hitT = s.phase === 'victory' || s.phase === 'perk' ? 99 : (s.barn.hitT ?? 99);
-    this.barn.rig.update(dt, p);
-    this.batches.sync(this.barn, 0xffffff, Math.max(0, 1 - p.hitT / FEEL.flash) * this.fx.feel.flash);
-  }
-  wakeAt(t) {
-    this.wake = 1;
-    if (t) {
-      this.fx.ring(t.x, t.z, 2.2, 0xa7ebff, 0.4);
-      this.fx.burst('star', t.x, 1.6, t.z, 6, 0xffe274, 1.8);
+    for(const [id,r] of this.towers) if(r.seen!==this.frame) {
+      this.batches.remove(r.rec); this.towers.delete(id); this.growth.delete(id);
+      r.plot.rig.root.visible=!s.towers.some(t=>this.terrain.plots.get(t.plotId)===r.plot);
+      this.batches.sync(r.plot);
     }
   }
-  muzzle(owner) {
-    const part = owner === 'hero' ? this.hero.rig.parts.sling : this.towers.get(owner)?.rig.parts.muzzle;
-    return part ? part.getWorldPosition(this.tip) : null;
+  projectilesAt(s,enemies) {
+    for(const p of s.projectiles) {
+      const u=clamp((s.run.combatTick-p.firedAt)/Math.max(1,p.dueAt-p.firedAt),0,1);
+      const from=this.attacks.get(p.id)?.from??{x:p.from.xU/U_PER_M,y:1.2,z:p.from.zU/U_PER_M};
+      const aim=(p.kind==='homing' && enemies.positions.get(p.targetId))||{x:p.aim.xU/U_PER_M,y:.34,z:p.aim.zU/U_PER_M};
+      const kind=projectile[p.family]?.[p.branch==='A'?1:p.branch==='B'?2:0]||'pinecone';
+      let layer=this.layers.map.get(kind);
+      if(!layer) layer=this.layers.layer(kind,this.assets.geometry('makeProjectileGeometry',kind),this.clay);
+      const x=from.x+(aim.x-from.x)*u,z=from.z+(aim.z-from.z)*u;
+      const arc=p.kind==='blast'?2.6:.36;
+      const y=from.y+(aim.y-from.y)*u+Math.sin(u*Math.PI)*arc;
+      const scale=kind==='jet'?.62:1.48;
+      layer.add(place(x,y,z,scale,scale,scale,Math.atan2(aim.x-from.x,aim.z-from.z),p.kind==='blast'?u*8:0));
+    }
+    this.layers.flush();
+    for(const log of s.effects) {
+      if(log.kind!=='log') continue;
+      let r=this.logs.get(log.id);
+      if(!r) {
+        r=this.batches.attach(this.assets.rig('makeProp','log',0),'prop/log/0');
+        this.logs.set(log.id,r);
+      }
+      const p=this.terrain.sample(log.u),root=r.rig.root,angle=log.u/U_PER_M*2;
+      root.scale.setScalar(1.18); root.position.set(p.x,.37-.31*Math.cos(angle),p.z);
+      root.rotation.set(angle,Math.atan2(-p.dx,-p.dz),0,'YXZ');
+      this.batches.sync(r); r.seen=this.frame;
+      this.fx.mark(p.x,.04,p.z,.79,0x684637,.38,.0);
+    }
+    for(const [id,r] of this.logs) if(r.seen!==this.frame) {this.batches.remove(r);this.logs.delete(id);}
   }
+  update(s,combatDt,realDt,t,enemies) {
+    this.clock+=realDt; this.frame=(this.frame||0)+1;
+    this.towersAt(s,combatDt,t,enemies);
+    this.projectilesAt(s,enemies);
+    const {barn,flag}=this.terrain;
+    barn.rig.update(realDt,{t,hpFrac:s.barn.acorns/s.barn.maxAcorns,hitT:this.clock-this.barnHit});
+    this.batches.sync(barn);
+    if(flag.rig.root.visible!==(s.phase==='victory')) {flag.rig.root.visible=s.phase==='victory';this.batches.sync(flag);}
+  }
+  dispose() {this.reset();this.layers.dispose();}
 }

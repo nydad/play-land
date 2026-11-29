@@ -1,13 +1,13 @@
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { MAP } from '../src/data/map.js';
+import { MAP, ROAD_ID, BURROW } from '../src/data/map.js';
 import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { TOWERS, efficiencyTable, EFFICIENCY } from '../src/data/towers.js';
 import * as copy from '../src/data/text.js';
-import { routes, coversLane, coverage } from '../src/sim/world.js';
+import { routes, coversLane, coverage, reachOf, walkable as heroCanStand } from '../src/sim/world.js';
 
 // Optional during parallel authoring. Missing dependencies of a present module
 // must still surface as errors. The validator never constructs a simulation.
@@ -16,7 +16,7 @@ async function optional(path) {
   return existsSync(url) ? import(url.href) : {};
 }
 const { ENEMIES } = await optional('../src/data/enemies.js');
-const { FOOTPRINT, FEVER, WAVE, HIGH_GROUND, NOMINAL_ENEMY_RADIUS = 0.5 } = await optional('../src/data/constants.js');
+const { FOOTPRINT, FEVER, WAVE, NOMINAL_ENEMY_RADIUS = 0.5, PAD = { reach: 2.6 } } = await optional('../src/data/constants.js');
 const ROLE_TAGS = ['swarm','fast','armored','flying','hidden','tank'];
 const simStats = (await optional('../src/sim/perks.js')).PERK_STATS
   ?? (await optional('../src/sim/index.js')).PERK_STATS;
@@ -62,68 +62,45 @@ const edges = path => path.points.slice(1).map((b,i) => [path.points[i],b]);
 const toPath = (p,path) => Math.min(...edges(path).map(([a,b]) => toSegment(p,a,b)));
 
 export function checkCoverage(map=MAP, catalog=TOWERS) {
-  const errors=[], geometry=routes(map);
-  for (const plot of map.plots) {
-    if (plot.orchard) continue; // v2 orchards hold only trees, away from the roads
-    const open=map.paths.filter(path=>path.chapter<=plot.chapter);
-    if (plot.high) {
-      // v2.1 high ground: between roads (5.5 m or more from each), and a sniper on it (Lv5 range with
-      // the high-ground bonus) watches 8 m or more of two different open roads.
-      const reach=(catalog.sling?.branches.A.levels[1].range??12)*(HIGH_GROUND?.range??1)+NOMINAL_ENEMY_RADIUS;
-      const watched=open.filter(path=>!path.air && coverage(geometry.get(path.id),plot.x,plot.z,reach)>=8);
-      if (map.paths.some(path=>!path.air && toPath(coordinates(plot),path)<5.5)) errors.push('high plot '+plot.id+' hugs a road');
-      if (watched.length<2) errors.push('high plot '+plot.id+' watches '+watched.length+' roads');
-      continue;
+  const errors=[], path=map.paths.find(p=>p.id===ROAD_ID);
+  if (!path) return ['missing forest road'];
+  for (const {chapter} of map.regions) {
+    const route=routes(map,chapter).get(ROAD_ID);
+    const entry=map.burrows.find(b=>b.chapter===chapter);
+    const oldFrom=map.burrows.find(b=>b.chapter===chapter-1)?.spawnD ?? route.length;
+    const open={points:path.points.slice(entry?.entryPointIndex??0)};
+    let twin=false;
+    for (const p of map.plots.filter(p=>p.chapter===chapter && !p.orchard)) {
+      if (p.high) {
+        const spans=[], reach=TOWERS.sling.levels[0].range*reachOf(p)+NOMINAL_ENEMY_RADIUS;
+        coverage(route,p.x,p.z,reach,spans);
+        const useful=spans.filter(([a,b])=>b-a>=2);
+        // At least 2 m in the new fold and a second pass after leaving range.
+        // v3: one long unbroken stretch around a bend (20 m or more) is as good a view as two separate ones.
+        const total=useful.reduce((n,[a,b])=>n+b-a,0);
+        if ((useful.length>=2 || total>=20) && useful.some(([a,b])=>Math.min(b,oldFrom)-a>=2)) twin=true;
+        else errors.push('high plot '+p.id+' needs two separate stretches including the new fold');
+        if (toPath(coordinates(p),path)<5.5) errors.push('high plot '+p.id+' hugs a road');
+      } else if (toPath(coordinates(p),open)>5.2 || !coversLane(route,p,TOWERS.sling))
+        errors.push('plot '+p.id+' cannot cover the open road in chapter '+chapter);
     }
-    const reachable=open.some(path=>
-      (path.air ? plot.antiAir===true && toPath(coordinates(plot),path)<=4 : toPath(coordinates(plot),path)<=5.2));
-    if (!reachable) errors.push('plot '+plot.id+' has no lane in reach');
-    if (!open.some(path=>coversLane(geometry.get(path.id),plot,TOWERS.sling)))
-      errors.push('plot '+plot.id+' cannot cover 2 m of an open lane with a Lv1 sling');
-    if (plot.antiAir && !open.some(path=>path.air && toPath(coordinates(plot),path)<=4))
-      errors.push('plot '+plot.id+' needs an open air lane');
-  }
-  for (const family of Object.values(catalog)) {
-    if (family.family==='tree') continue; // Its harvest has no attack radius.
-    const plots=map.plots.filter(p=>p.chapter<=family.unlockChapter);
-    const paths=map.paths.filter(p=>p.chapter<=family.unlockChapter).map(p=>geometry.get(p.id));
-    const covered=plots.filter(p=>paths.some(path=>coversLane(path,p,family)));
-    if (covered.length<=plots.length/2) errors.push(
-      family.family+' Lv1 covers 2 m of lane from '+covered.length+'/'+plots.length+' open plots');
+    if (!twin) errors.push('no new high-ground plot covers two stretches in chapter '+chapter);
+    for (const f of Object.values(catalog)) {
+      if (f.family==='tree' || f.unlockChapter!==chapter) continue;
+      const plots=map.plots.filter(p=>p.chapter<=chapter && !p.orchard);
+      const count=plots.filter(p=>coversLane(route,p,f)).length;
+      if (count<=plots.length/2) errors.push(f.family+' Lv1 covers 2 m of road from '+count+'/'+plots.length+' defence plots');
+    }
   }
   return errors;
 }
 
-// Split exactly at the 3 m door circles. Only portions outside all entrance
-// zones have to keep a full 2.2 m road width from another centerline.
-function outsideDoors(a,b,doors) {
-  const dx=b[0]-a[0], dz=b[1]-a[1], lenSq=dx*dx+dz*dz, cuts=[0,1];
-  for (const [x,z] of doors) {
-    const dot=(a[0]-x)*dx+(a[1]-z)*dz;
-    const disc=dot*dot-lenSq*((a[0]-x)**2+(a[1]-z)**2-9);
-    if (disc<=0) continue;
-    for (const t of [(-dot-Math.sqrt(disc))/lenSq,(-dot+Math.sqrt(disc))/lenSq])
-      if (t>0 && t<1) cuts.push(t);
-  }
-  cuts.sort((x,y) => x-y);
-  return cuts.slice(1).flatMap((end,i) => {
-    const mid=between(a,b,(cuts[i]+end)/2);
-    return doors.every(d=>distance(mid,d)>=3) ? [[between(a,b,cuts[i]),between(a,b,end)]] : [];
-  });
-}
-
-function reachableGrid(map, chapter) {
-  const { minX,maxX,minZ,maxZ } = map.bounds, { hero,tower,barn } = map.footprint;
+function reachableGrid(map, chapter, built=true) {
+  const { minX,maxX,minZ,maxZ } = map.bounds;
   const width = Math.floor((maxX-minX)*2)+1, height = Math.floor((maxZ-minZ)*2)+1;
-  const regions = map.regions.filter(r => r.chapter<=chapter);
-  const water = map.water.filter(r => r.chapter<=chapter), bridges = map.bridges.filter(r => r.chapter<=chapter);
-  const open = p => regions.some(r => inside(p,r.rect));
-  function walkable([x,z]) {
-    if (!open([x-hero,z]) || !open([x+hero,z]) || !open([x,z-hero]) || !open([x,z+hero])) return false;
-    if (water.some(r => inside([x,z],r.rect,-hero)) && !bridges.some(r => inside([x,z],r.rect,hero))) return false;
-    if ((x-map.barn.x)**2+(z-map.barn.z)**2 < (hero+barn)**2) return false;
-    return !map.plots.some(p => (p.x-x)**2+(p.z-z)**2 < (hero+tower)**2);
-  }
+  const towers=built ? map.plots.filter(p=>p.chapter<=chapter) : [];
+  const world={data:{MAP:map},foot:map.footprint,s:{chapter,towers}};
+  const walkable=([x,z])=>heroCanStand(world,x,z);
   const grid = new Uint8Array(width*height), queue = new Int32Array(grid.length);
   const coord = id => [minX+(id%width)/2,minZ+Math.floor(id/width)/2];
   let head=0, tail=0;
@@ -156,12 +133,12 @@ function reachableGrid(map, chapter) {
 // The opening plot the sim recommends first (sim/towers.js firstPlot): the chapter-1 plot whose Lv1
 // sling or cannon covers the most open lane (range + a nominal body), ties toward the lane middle.
 export function openingPlot(map = MAP, catalog = TOWERS) {
-  const geometry=routes(map), lanes=map.paths.filter(p=>p.chapter===1).map(p=>geometry.get(p.id));
+  const geometry=routes(map,1), lanes=map.paths.filter(p=>p.chapter===1).map(p=>geometry.get(p.id));
   let best=null, bestLength=0, bestMiddle=0;
-  for (const plot of map.plots.filter(p=>p.chapter===1)) {
+  for (const plot of map.plots.filter(p=>p.chapter===1 && !p.orchard)) {
     let length=0;
     for (const family of ['sling','cannon']) {
-      const reach=(catalog[family]?.levels[0].range??0)+NOMINAL_ENEMY_RADIUS;
+      const reach=(catalog[family]?.levels[0].range??0)*reachOf(plot)+NOMINAL_ENEMY_RADIUS;
       length=Math.max(length,lanes.reduce((sum,route)=>sum+(route.air && !catalog[family]?.air ? 0 : coverage(route,plot.x,plot.z,reach)),0));
     }
     let middle=Infinity;
@@ -172,7 +149,7 @@ export function openingPlot(map = MAP, catalog = TOWERS) {
         const d=Math.hypot(seg.x+seg.dx*t-plot.x,seg.z+seg.dz*t-plot.z);
         if (d<near) { near=d; at=seg.start+t; }
       }
-      middle=Math.min(middle,Math.abs(at-route.length/2));
+      middle=Math.min(middle,Math.abs(at-(route.spawnD+route.length)/2));
     }
     if (length>bestLength+1e-6 || (Math.abs(length-bestLength)<=1e-6 && middle<bestMiddle-1e-6)) {
       best=plot; bestLength=length; bestMiddle=middle;
@@ -185,15 +162,16 @@ export function openingPlot(map = MAP, catalog = TOWERS) {
 // supply modified data; no check mutates it or starts any gameplay.
 export function checkMap(map = MAP) {
   const errors = [], required = (ok,msg) => { if (!ok) errors.push(msg); };
-  const foot = map.footprint, doors = Object.values(map.barn.doors);
+  const foot = map.footprint;
   for (const [key,value] of Object.entries({ hero: 0.35,tower: 1,padRadius: 0.9,barn: 3.2 }))
     required(foot[key]===value && (!FOOTPRINT || FOOTPRINT[key]===value),'footprint '+key);
   required(map.barn.r===foot.barn,'barn radius');
   const home=map.regions.find(r=>r.chapter===1).rect;
   required(Math.abs(home[2]-home[0]-26)<=1 && Math.abs(home[3]-home[1]-42)<=1,'compact opening clearing');
   const first=openingPlot(map);
-  required(point(map.heroStart) && first && distance(map.heroStart,first.pad)<=4
-    && map.plots.every(p=>distance(map.heroStart,p.pad)>foot.padRadius),'hero start beside the recommended opening plot '+first?.id);
+  // v3: the hero starts near the opening site but out of reach of every site, so no panel opens by itself.
+  required(point(map.heroStart) && first?.id==='N3' && distance(map.heroStart,first.pad)<=4
+    && map.plots.every(p=>distance(map.heroStart,p.pad)>foot.padRadius && distance(map.heroStart,coordinates(p))>PAD.reach),'hero start beside the recommended opening plot '+first?.id);
   const bounds=[map.bounds.minX,map.bounds.minZ,map.bounds.maxX,map.bounds.maxZ];
   const dry = (p,margin=0) => map.water.every(r=>!inside(p,r.rect,-margin));
   for (const area of [...map.regions,...map.water,...map.bridges]) {
@@ -201,61 +179,70 @@ export function checkMap(map = MAP) {
     required(chapterId(area.chapter) && r.length===4 && r.every(finite) && r[0]<r[2] && r[1]<r[3]
       && inside(r.slice(0,2),bounds) && inside(r.slice(2),bounds),'invalid map rectangle');
   }
-  const ground = map.paths.filter(p=>!p.air), segments=[];
-  required(new Set(map.paths.map(p=>p.id)).size===map.paths.length,'duplicate path id');
-  for (const path of map.paths) {
-    const name='path '+path.id, pts=path.points;
-    required(chapterId(path.chapter) && typeof path.air==='boolean',name+' shape');
-    if (pts.length<2 || !pts.every(p=>point(p) && inside(p,bounds))) { errors.push(name+' vertices'); continue; }
-    const end=pts.at(-1);
-    required(path.air ? distance(end,coordinates(map.barn))<=foot.barn+1 :
-      point(map.barn.doors[path.id]) && distance(end,map.barn.doors[path.id])<1e-6,name+' barn approach');
-    const holes=map.burrows.filter(b=>b.pathId===path.id);
-    required(holes.length===1 && distance(coordinates(holes[0]),pts[0])<1e-6 && finite(holes[0].yaw),name+' burrow');
-    for (const [index,[a,b]] of edges(path).entries()) {
-      const len=distance(a,b);
-      required(len>0,name+' repeated vertex');
-      if (path.air || !len) continue;
-      segments.push({ id:path.id,index,a,b });
-      const steps=Math.ceil(len*4);
-      for (let i=0;i<=steps;i++) {
-        const p=between(a,b,i/steps);
-        if (!map.regions.some(r=>r.chapter<=path.chapter && inside(p,r.rect))
-          || (!dry(p) && !map.bridges.some(r=>r.chapter<=path.chapter && inside(p,r.rect)))) {
-          errors.push(name+' leaves an open clearing or bridge at '+p); break;
+  const ground=map.paths, path=ground[0];
+  required(ground.length===1 && path?.id===ROAD_ID && path.name==='숲길' && path.air===false && path.chapter===1,'expected one forest road');
+  if (!path || path.points.length<2 || !path.points.every(p=>point(p) && inside(p,bounds))) return [...errors,'invalid road vertices'];
+  required(distance(path.points.at(-1),map.barn.doors.N)<1e-6,'road must meet the north barn door');
+  const segments=edges(path), lengths=[0];
+  for (const [i,[a,b]] of segments.entries()) {
+    const length=distance(a,b);
+    required(length>0,'repeated road vertex '+i);
+    lengths.push(lengths[i]+length);
+    if (i && !orient(...segments[i-1],b)) {
+      const prev=segments[i-1][0];
+      required((a[0]-prev[0])*(b[0]-a[0])+(a[1]-prev[1])*(b[1]-a[1])>0,'road doubles back at '+i);
+    }
+    for (let j=0;j<i-1;j++) required(segmentGap(a,b,...segments[j])>=2.2,'road crosses or overlaps at segments '+j+' and '+i);
+  }
+  const grids = map.regions.map(({chapter})=>reachableGrid(map,chapter));
+  const clearings = map.regions.map(({chapter})=>reachableGrid(map,chapter,false));
+  required(grids[0](map.heroStart),'hero start blocked');
+  required(map.burrows.length===5,'expected five chapter entrances');
+  let previous=segments.length;
+  for (let chapter=1;chapter<=5;chapter++) {
+    const h=map.burrows.find(b=>b.chapter===chapter), i=h?.entryPointIndex;
+    if (!h || !Number.isInteger(i) || i<0 || i>=previous || i>=segments.length) {
+      errors.push('invalid or non-growing entrance in chapter '+chapter); continue;
+    }
+    const [a,b]=segments[i];
+    required(h.pathId===ROAD_ID && h.spawnD===lengths[i] && distance(coordinates(h),a)<1e-6 &&
+      Math.abs(h.yaw-Math.atan2(b[0]-a[0],b[1]-a[1]))<1e-6,'disconnected burrow in chapter '+chapter);
+    required(grids[chapter-1]?.(a),'unreachable burrow in chapter '+chapter);
+    for (const plot of map.plots.filter(p=>p.chapter<=chapter))
+      required(distance(coordinates(plot),a)>=BURROW.plotClearance,'plot '+plot.id+' too close to chapter '+chapter+' burrow');
+    required(chapter!==5 || i===0,'last chapter must open the entire road');
+    required(segments.slice(i+1,previous).some(([p,q],j)=>Math.abs(orient(segments[i+j][0],p,q))>1e-6),
+      'no new bend in chapter '+chapter);
+    for (const [p,q] of segments.slice(i)) {
+      const steps=Math.ceil(distance(p,q)*4);
+      for (let j=0;j<=steps;j++) {
+        const at=between(p,q,j/steps);
+        if (!map.regions.some(r=>r.chapter<=chapter && inside(at,r.rect)) ||
+          (map.water.some(w=>w.chapter<=chapter && inside(at,w.rect)) && !map.bridges.some(b=>b.chapter<=chapter && inside(at,b.rect)))) {
+          errors.push('road leaves clearing or bridge in chapter '+chapter+' at '+at); break;
         }
       }
     }
+    previous=i;
   }
-  for (const [i,s] of segments.entries()) for (const t of segments.slice(i+1)) {
-    if (s.id===t.id && Math.abs(s.index-t.index)===1) continue;
-    if (segmentGap(s.a,s.b,t.a,t.b)>=2.2) continue;
-    const clash=(u,v)=>outsideDoors(u.a,u.b,doors).some(([a,b])=>segmentGap(a,b,v.a,v.b)<2.2);
-    required(!clash(s,t) && !clash(t,s),'overlapping roads '+s.id+' / '+t.id);
-  }
-  const grids = map.regions.map(({chapter})=>reachableGrid(map,chapter));
-  required(grids[0](map.heroStart),'hero start blocked');
-  // v2: two extra defence plots per road (N10…S11) and four orchards (T1–T4). v2.1: two more per road
-  // (N12…S13) and four high-ground plots (H1–H4).
-  const expectedPlots=[...[8,6,6,7,2].flatMap((n,i)=>Array.from({length:n},(_,j)=>'NEWSX'[i]+(j+1))),
-    ...['N','E','W','S'].flatMap(k=>[k+'10',k+'11',k+'12',k+'13']),'H1','H2','H3','H4','T1','T2','T3','T4'];
-  required(map.plots.filter(p=>p.high).every(p=>/^H\d$/.test(p.id)) && map.plots.filter(p=>/^H\d$/.test(p.id)).every(p=>p.high),'high-ground ids');
-  required(map.plots.length===expectedPlots.length && expectedPlots.every(id=>map.plots.some(p=>p.id===id)),'plot roster');
-  required(map.plots.filter(p=>p.orchard).every(p=>/^T\d$/.test(p.id)),'orchard ids');
+  required(new Set(map.plots.map(p=>p.id)).size===map.plots.length,'duplicate plot id');
+  required(map.plots.filter(p=>p.orchard).map(p=>p.id).sort().join(',')==='T1,T2,T3,T4','orchard roster');
   for (const [i,plot] of map.plots.entries()) {
     const p=coordinates(plot), pad=plot.pad, name='plot '+plot.id;
     required(chapterId(plot.chapter) && point(p) && point(pad),name+' shape');
-    required(map.plots.slice(i+1).every(q=>distance(p,coordinates(q))>=4.5),name+' plot spacing');
+    // v3: sites sit close together (posts 3.2 m apart leave the hero room to slip between them).
+    required(map.plots.slice(i+1).every(q=>distance(p,coordinates(q))>=3.2),name+' plot spacing');
     required(ground.every(path=>toPath(p,path)>=2.6),name+' road clearance');
     required(map.regions.some(r=>r.chapter<=plot.chapter && inside(p,r.rect,foot.tower)),name+' outside open region');
     required(dry(p,foot.tower) && distance(p,coordinates(map.barn))>=foot.barn+foot.tower,name+' overlaps water/barn');
-    required(distance(p,pad)>=2.1 && ground.every(path=>toPath(pad,path)>=1.1+foot.padRadius),name+' pad offset or road clearance');
+    // v3: `pad` is only the standing spot beside a site (there are no pad models): it may sit on the road.
+    required(distance(p,pad)>=2.1 && distance(p,pad)<=2.4,name+' standing spot offset');
     required(dry(pad,foot.padRadius) && distance(pad,coordinates(map.barn))>=foot.barn+foot.padRadius,name+' pad overlaps water/barn');
-    required(map.plots.every(q=>distance(pad,coordinates(q))>=foot.tower+foot.padRadius),name+' pad overlaps tower');
-    required(map.plots.slice(i+1).every(q=>distance(pad,q.pad)>=2*foot.padRadius),name+' overlapping pads');
-    required(grids[plot.chapter-1]?.(pad),name+' pad unreachable');
+    required(map.plots.every(q=>q===plot || distance(pad,coordinates(q))>=distance(pad,p)+0.6),name+' standing spot is nearer another site');
+    required(clearings[plot.chapter-1]?.(p),name+' unreachable before building');
+    required(grids.slice(plot.chapter-1).every(reached=>reached(pad)),name+' pad unreachable');
     required(map.regions.some(r=>r.chapter<=plot.chapter && inside(pad,r.rect,foot.padRadius)),name+' pad outside open region');
-    if (plot.id.startsWith('X')) required(ground.filter(path=>toPath(p,path)<=6).length>=2,name+' needs two lanes');
+    if (plot.orchard) required(toPath(p,path)>=5 && !plot.high,name+' must be an off-road orchard');
   }
   errors.push(...checkCoverage(map));
   for (const c of map.crateSpots) {
@@ -327,16 +314,19 @@ export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalo
       const champions=list[j].champions;
       if (champions!==undefined && !(Number.isInteger(champions) && champions>=1 && champions<=(WAVE?.maxChamps??2)
         && tip!==undefined && row.wave>=(WAVE?.champFrom??1) && !finale)) errors.push(name+' champion lesson');
-      const firsts=new Set(), bossGroups=[];
+      const firsts=new Set(), bossGroups=[], departures=new Set();
       for (const g of groups) {
         const path=map.paths.find(p=>p.id===g.path), enemy=catalog[g.enemy];
-        // v2.1: flyers follow the roads. A sky lane, where a map still has one, carries only flyers.
-        if (!path || !enemy || path.chapter>i+1 || (path.air && !['crow','crowking'].includes(g.enemy))
+        if (departures.has(g.delay)) errors.push(name+' simultaneous group departures');
+        departures.add(g.delay);
+        if (!path || path.id!==ROAD_ID || path.air || !enemy
           || ['toad','butterfly'].includes(g.enemy)) errors.push(name+' illegal route/enemy '+g.path+'/'+g.enemy);
         // v1.2: every story animal leaves its burrow. startD stays a test/event-only field.
         if (g.startD!==undefined) errors.push(name+' story startD on '+g.path);
         if (g.minInterval!==undefined && !(finite(g.minInterval) && g.minInterval>0 && g.minInterval<=5))
           errors.push(name+' invalid minInterval on '+g.path);
+        if ((g.enemy==='ant' && !(g.minInterval>=0.15)) || (g.enemy==='weasel' && !(g.minInterval>=0.6)))
+          errors.push(name+' missing minimum spacing for '+g.enemy);
         if (enemy?.boss) bossGroups.push(g);
         else if (!available.includes(g.enemy)) errors.push(name+' enemy not introduced in chapter '+g.enemy);
         if (!seen.has(g.enemy)) firsts.add(g.enemy);
@@ -370,7 +360,7 @@ export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalo
   const runners=(waves[0]??[]).slice(2).flatMap(w=>w.groups).filter(g=>g.enemy==='weasel');
   if (!runners.length || runners.some(g=>!(g.minInterval>=0.8))) errors.push('chapter 1 weasel runners');
   if (!final.some(g=>g.enemy==='bear' && g.path==='N') || map.paths.some(p=>!final.some(g=>g.path===p.id && !catalog[g.enemy]?.boss)))
-    errors.push('wave 50 needs bear on N and escorts on six lanes');
+    errors.push('wave 50 needs the bear and escorts on the forest road');
   for (const id of Object.keys(catalog))
     if (!['toad','butterfly'].includes(id) && !seen.has(id)) errors.push('missing enemy '+id);
   return errors;
@@ -386,9 +376,7 @@ export function checkChapters(chapters = CHAPTERS, map = MAP) {
         !(Number.isInteger(ch.gift) && ch.gift>0))) errors.push('invalid chapter '+n);
     if (ch.newPaths.length!==paths.length || paths.some(id=>!ch.newPaths.includes(id))) errors.push('new paths in chapter '+n);
     const tour=ch.tour;
-    // v2.1: chapter 5 opens no road of its own (flyers use the roads); its camera sweeps the open ones.
-    const toured=ch.newPaths.length ? ch.newPaths : map.paths.filter(p=>p.chapter<=n).map(p=>p.id);
-    if (!tour || !Array.isArray(tour.paths) || !tour.paths.length || !tour.paths.every(id=>toured.includes(id))
+    if (!tour || tour.paths?.length!==1 || tour.paths[0]!==ROAD_ID
       || !(finite(tour.seconds) && tour.seconds>0 && tour.seconds<=6)) errors.push('intro tour in chapter '+n);
     for (const id of ch.unlock) {
       if (!families.includes(id) || unlocked.has(id) || (TOWERS && TOWERS[id]?.unlockChapter!==n)) errors.push('unlock '+id+' in chapter '+n);
@@ -452,7 +440,7 @@ export function checkText({ STORY,ENEMY_INTRO,TIPS,HOWTO } = copy) {
     || !Array.isArray(STORY.finale) || STORY.finale.length<1 || !STORY.finale.every(words)) errors.push('story text');
   for (const id of [...Object.keys(enemies),'elite']) if (!words(ENEMY_INTRO?.[id])) errors.push('missing introduction '+id);
   if (!Array.isArray(TIPS) || TIPS.length<15 || TIPS.length>25 || !TIPS.every(words)) errors.push('tips');
-  if (!Array.isArray(HOWTO) || HOWTO.length<5 || HOWTO.length>6 ||
+  if (!Array.isArray(HOWTO) || HOWTO.length<5 || HOWTO.length>7 ||
     !HOWTO.every(card=>words(card.title) && words(card.body) && typeof card.icon==='string' && card.icon.length)) errors.push('how-to cards');
   return errors;
 }
@@ -488,6 +476,7 @@ export function checkEfficiency(catalog=TOWERS, table=efficiencyTable) {
 }
 export function checkConstants() {
   const errors=[];
+  if (WAVE && [...WAVE.lateMods].sort().join()!=='gold,rush,swarm') errors.push('late forest modifiers');
   if (FEVER && !(Array.isArray(FEVER.kills) && FEVER.kills.length===5 && FEVER.kills.every(n=>finite(n) && n>=1) && FEVER.coins===1))
     errors.push('fever kills per chapter');
   if (WAVE && !(Array.isArray(WAVE.champChance) && WAVE.champChance.length===5 && WAVE.champChance.every(p=>p>=0 && p<=1)
@@ -505,8 +494,9 @@ export function checkTuning(tuning=TUNING) {
   }
   for (const key of ['xpBase','xpGrowth'])
     if (!positive(tuning[key])) errors.push('tuning '+key);
-  if (tuning.speedMul!==undefined && !perChapter(tuning.speedMul)) errors.push('tuning speedMul');
-  if (tuning.treeMul!==undefined && !perChapter(tuning.treeMul)) errors.push('tuning treeMul');
+  for (const key of ['speedMul','treeMul','intervalMul','tempo','waveStep'])
+    if (tuning[key]!==undefined && !perChapter(tuning[key])) errors.push('tuning '+key);
+  if (tuning.fieldLimit!=null && (!Number.isInteger(tuning.fieldLimit) || tuning.fieldLimit<3)) errors.push('tuning fieldLimit');
   if (!positive(tuning.ultCost) && !perChapter(tuning.ultCost)) errors.push('tuning ultCost');
   return errors;
 }

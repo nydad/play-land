@@ -1,5 +1,6 @@
 import { CHAPTERS } from '../data/chapters.js';
 import { WAVES } from '../data/waves.js';
+import { MAP } from '../data/map.js';
 import { levelCost, TOWERS } from '../data/towers.js';
 import { createSim } from '../sim/index.js';
 
@@ -26,13 +27,14 @@ export function practiceSim(chapter, options) {
   const chapters = CHAPTERS.slice(0, chapter);
   const previousWaves = WAVES.slice(0, chapter - 1).reduce((n, waves) => n + waves.length, 0);
   cp.chapter = chapter;
+  cp.road.spawnD = (options?.data?.MAP ?? MAP).burrows.find(b => b.chapter === chapter).spawnD;
   cp.wave = { latest: previousWaves, latestIndex: -1, next: previousWaves + 1, hpMul: 1, mod: null, nextMod: null };
   cp.openPaths = chapters.flatMap(c => c.newPaths);
   cp.unlocked = chapters.flatMap(c => c.unlock);
   cp.seen = chapters.slice(0, -1).flatMap(c => [...c.newEnemies, c.boss]);
   cp.money += CHAPTERS[chapter - 1].gift + 300 * (chapter - 1);
   cp.hero.level = 1 + (chapter - 1) * 5;
-  cp.hero.ult = 0.6;
+  cp.hero.ult = chapters.at(-1).skills.includes('ult') ? 0.6 : 0;
   const placed = new Map();
   for (let i = 0; i < chapter - 1; i++) {
     const level = i === chapter - 2 ? 4 : 5;

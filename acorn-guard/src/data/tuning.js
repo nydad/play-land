@@ -1,20 +1,16 @@
-// 2026-11-29 | v2.0.0 (rules 10), third to fifth playtest rounds ("the deployed v1.2 build is a
-// little tight"; towers earn their price; "the start a little easier still"). Chapters 1-2 sit
-// clearly below the deployed tuning (3.2/6.7 after the fifth round);
-// chapters 3-5 keep late luck: the normal bot clears with a few chapter 4-5 retries, the lazy bot
-// stalls in chapters 3-4. Chapter 3-5 HP rose with the stronger shroom/mirror and branch edges.
-// Numbers and the deployed baseline are in docs/balance-report.txt (v2.0 section).
+// v3: the entire horde passes every older defence. Counts scale the authored groups;
+// intervalMul and tempo pace their ranks. fieldLimit leaves headroom for summons and butterflies.
 export const TUNING = {
-  // v2.1 (playtest: "몬스터를 더 나오게", "속도감"): 1.3 times the animals at 1/1.3 the health and acorns each,
-  // and the whole wave schedule plays in `tempo` of its authored time.
-  countMul: [15.6, 12.35, 4.25, 4.0, 1.5],
-  intervalMul: [0.1, 0.108, 0.315, 0.36, 0.8],
+  fieldLimit: 300,
+  countMul: [25, 24.7, 8.5, 8, 3],
+  intervalMul: [0.065, 0.06, 0.17, 0.23, 0.5],
   tempo: [0.8, 0.78, 0.75, 0.78, 0.82],
-  coinMul: [0.723, 0.2, 0.131, 0.138, 0.169],
-  chapterHpMul: [3.15, 5.7, 2.3, 2.3, 2.3],
-  bossHpMul: [4.5, 2.1, 0.75, 0.86, 0.77],
-  speedMul: [1.05, 1.28, 1.35, 1.22, 1.29],
+  coinMul: [0.50, 0.171, 0.113, 0.129, 0.165],
+  waveStep: [8.8, 8.8, 8.8, 8.8, 22],
+  chapterHpMul: [2.95, 11.2, 10, 7.35, 4.4],
+  bossHpMul: [6.3, 20, 4.3, 5.5, 1.35],
+  speedMul: [1.05, 1.365, 1.58, 1.68, 1.65],
   xpBase: 342, xpGrowth: 1.155,
-  ultCost: [3700, 4030, 5720, 13650, 15860],
+  ultCost: [4995, 5440.5, 7722, 18427.5, 21411],
   treeMul: [0.75, 0.8, 0.86, 0.92, 0.96],
 };

@@ -1,8 +1,9 @@
 import {art,button,el,flag,label,visible,number,meter,bar} from './dom.js';
-import {PAD} from '../data/constants.js';
 import {TOWERS} from '../data/towers.js';
 import {WAVES} from '../data/waves.js';
 import {roles,strongLine,weakLine,previewThreats,THREAT_LONG,recommendedBuild} from './counters.js';
+import {createRoulette} from './roulette.js';
+import {TRAIT_BY_ID} from '../data/tower-traits.js';
 
 const modes=['first','strong','close','last'];
 // Targeting ids stay; the words say what each one means (CONTRACT §20.13).
@@ -19,8 +20,8 @@ const finite=v=>typeof v==='number' && Number.isFinite(v);
 const per=v=>v>=10 ? String(Math.round(v)) : String(decimal(v));
 
 function treeYield(level,key) {
-  const f=TOWERS.tree, stats=level>=4 ? f.branches[key]?.levels[level-4] : f.levels[level-1];
-  return stats?.yield ?? 0;
+  const f=TOWERS.tree, stats=level>=4 ? f.branches[key]?.levels[Math.min(level,5)-4] : f.levels[level-1];
+  return Math.round((stats?.yield ?? 0)*(1+0.06*Math.max(0,level-5)));
 }
 // "웨이브마다 +N · 본전 M웨이브" (§20.10): what this purchase adds per wave and how many
 // waves repay it. The sim's numbers win; the data fallback ignores yield cards and chapter scale.
@@ -91,13 +92,26 @@ function branchCard(c,choose,family,base) {
   return b;
 }
 
-export function makeTray(root, getState, command, reject, onBuildPreview, notify) {
+export function makeTray(root, getState, command, reject, onBuildPreview, notify, rouletteOptions={}) {
   let plotId=null,towerId=null,options=[],info=null,mode='',hold=null,holdSource=null,branchId='',faceKey='',roleKey='';
   const heading=el('h2','ag-tray-title'), body=el('div','ag-tray-body');
   root.dataset.widget='';
   root.setAttribute('aria-label','초소 관리');
   root.append(heading,body);
-  let slots=[],portrait,details,roleLine,preview,hint,compare,progress,branches,sellBtn,targetBtn,upgradeBtn;
+  const offerHost=el('div');
+  const roulette=createRoulette(root,{...rouletteOptions,offerHost,onPick});
+  let slots=[],portrait,details,roleLine,traitLine,preview,hint,compare,progress,branches,sellBtn,targetBtn,upgradeBtn;
+  let traitKey='';
+  // v3: sites are entered by walking up to them, so the panel waits for the hero to slow down beside one
+  // (or to stay in reach for a moment) and never flashes while he runs along a row of posts.
+  let reachPlot=null,reachSince=0,shownPlot=null;
+  function plotInHand(s) {
+    const id=s?.hero.padPlotId ?? null;
+    if(id==null) {reachPlot=shownPlot=null;return null;}
+    if(id!==reachPlot) {reachPlot=id;reachSince=performance.now();}
+    if(shownPlot!==id && (!(s.hero.speed>2.8) || performance.now()-reachSince>650)) shownPlot=id;
+    return shownPlot===id ? id : null;
+  }
   function clearHold() {
     clearTimeout(hold);
     hold=holdSource=null;
@@ -112,6 +126,36 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     const s=getState();
     return s?.hero.padPlotId===plotId && ['build','countdown','wave','chapterClear'].includes(s.phase)
       && s.plots.find(p=>p.id===plotId);
+  }
+  function currentTower() {
+    if(!info || currentPlot()?.towerId!==towerId) return null;
+    return getState().towers.find(t=>t.id===towerId);
+  }
+  function onPick(offerId,traitId) {
+    const tower=currentTower();
+    if(!tower?.traitOffer || tower.traitOffer.offerId!==offerId) {reject('noOffer');return false;}
+    return command({type:'pickTrait',plotId,towerId,offerId,traitId}) ?? false;
+  }
+  // What the level bought, as "초당 피해 12 → 25": the panel's own numbers before and after the upgrade.
+  function statChange(before,after) {
+    if(!before || !after || before.towerId!==after.towerId) return null;
+    const one=v=>v>=100 ? number(Math.round(v)) : String(decimal(v));
+    if(after.dps>0 && before.dps>0 && after.dps!==before.dps) return {label:'초당 피해',from:one(before.dps),to:one(after.dps)};
+    if(after.family==='tree' && finite(after.yieldPerWave) && finite(before.yieldPerWave) && after.yieldPerWave!==before.yieldPerWave)
+      return {label:'웨이브마다 도토리',from:one(before.yieldPerWave),to:one(after.yieldPerWave)};
+    if(finite(after.range) && finite(before.range) && after.range-before.range>0.05)
+      return {label:'사거리',from:decimal(before.range)+'m',to:decimal(after.range)+'m'};
+    return null;
+  }
+  function playUpgradeRoll(event,sim) {
+    const s=getState();
+    const skipped=()=>{if(event.deferred) rouletteOptions.onReveal?.(event);return Promise.resolve();};
+    // The wheel turns at roulette points only; a plain upgrade just celebrates on the post.
+    if(!event.point || s?.hero.padPlotId!==event.plotId) return skipped();
+    const before=info && towerId===event.towerId ? {...info,towerId} : null;
+    if(sim) refresh(s,sim);
+    if(towerId!==event.towerId || !currentTower()) return skipped();
+    return roulette.play(event,info,{stat:statChange(before,{...info,towerId})});
   }
   function holdSell(source) {
     const p=currentPlot();
@@ -137,7 +181,9 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
   }
   function branch(key) {
     const choice=info?.branchChoice?.find(c=>c.key===key);
-    if(currentPlot()?.towerId===towerId && choice && !fullBranch(choice)) command({type:'branch',plotId,branch:key});
+    const tower=currentTower();
+    if(tower && !tower.traitOffer && tower.level===info.level && choice && !fullBranch(choice))
+      command({type:'branch',plotId,branch:key,towerId,expectedLevel:info.level});
   }
   function cycle() {
     if(!info || !aims(info) || currentPlot()?.towerId!==towerId) return;
@@ -148,6 +194,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
   }
   function close() {
     if(mode) {
+      roulette.hide();
       onBuildPreview?.(null,0);
       flag(root,'open',false);
       root.inert=true;
@@ -198,7 +245,9 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     portrait=el('span','ag-tower-portrait');
     details=el('div','ag-tower-stats');
     roleLine=el('span','ag-roles');
-    details.append(el('b'),el('span'),roleLine);
+    traitLine=el('span','ag-tower-traits');
+    traitLine.setAttribute('aria-label','초소 특성');
+    details.append(el('b'),el('span'),roleLine,traitLine);
     const next=el('div','ag-upgrade');
     preview=el('b'); hint=el('small');progress=meter();compare=el('small','ag-compare');
     next.append(preview,progress,hint,compare);summary.append(portrait,details,next);
@@ -206,6 +255,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     const actions=el('div','ag-tower-actions');
     // v2: upgrades are bought with this button (or U); standing on the pad no longer spends acorns.
     upgradeBtn=button('',buyUpgrade,'ag-upgrade');
+    upgradeBtn.append(el('b'),el('small'));
     upgradeBtn.setAttribute('aria-keyshortcuts','U');
     targetBtn=button('',cycle);
     targetBtn.setAttribute('aria-keyshortcuts','T');
@@ -228,8 +278,8 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     });
     sellBtn.addEventListener('keyup',e=>{if(holdSource==='button') cancelSell();});
     sellBtn.addEventListener('blur',()=>{if(holdSource==='button') cancelSell();});
-    actions.append(upgradeBtn,targetBtn,sellBtn); body.append(summary,branches,actions);
-    faceKey=branchId=roleKey='';
+    actions.append(upgradeBtn,targetBtn,sellBtn); body.append(summary,offerHost,branches,actions);
+    faceKey=branchId=roleKey=traitKey='';
   }
   // The upgrade line: "강화 240 · 초당 피해 +56%" (§20.12), or the range/yield it buys.
   function upgradeText(info,next,tower,wavesLeft) {
@@ -265,11 +315,12 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     return next ? '강화하면 '+text : text;
   }
   function refresh(s,sim) {
-    const p=s.plots.find(p=>p.id===s.hero.padPlotId);
+    const hand=plotInHand(s);
+    const p=hand==null ? null : s.plots.find(p=>p.id===hand);
     if(!p?.open) {close();return;}
     const nextMode=p.towerId==null?'build':'tower';
     const changed=mode!==nextMode || plotId!==p.id || towerId!==p.towerId;
-    if(changed) {cancelSell();onBuildPreview?.(null,0);body.scrollTop=0;}
+    if(changed) {roulette.hide();cancelSell();onBuildPreview?.(null,0);body.scrollTop=0;}
     plotId=p.id; towerId=p.towerId; mode=nextMode;
     flag(root,'open',true);if(root.inert) root.inert=false;
     if(mode==='build') {
@@ -323,13 +374,27 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
       else roleChips(roleLine,info.family,info);
       visible(roleLine,info.family!=='tree');
     }
-    const choice=info.branchChoice;
+    const traits=info.traits || [];
+    const traitStamp=traits.map(t=>t.id+'='+t.stacks).join('|');
+    if(traitStamp!==traitKey) {
+      traitKey=traitStamp;
+      // The chip says what the trait does ("공격 속도 +20% ×2"); its name is the tooltip.
+      traitLine.replaceChildren(...traits.map(t=>{
+        const chip=el('span','ag-trait-chip',(TRAIT_BY_ID.get(t.id)?.short ?? t.name)+(t.stacks>1 ? ' ×'+t.stacks : ''));
+        chip.title=t.name+' · '+t.desc;
+        return chip;
+      }));
+    }
+    visible(traitLine,traits.length>0);
+    roulette.showOffer(info);
+    const choice=info.traitOffer ? null : info.branchChoice;
     const next=info.next && typeof info.next==='object' ? info.next : null;
-    let description=info.boostable?'가속 버튼으로 10초씩 빨라져요':'최고 단계예요';
+    let description='';
     if(choice?.length) description='갈래를 골라요';
     else if(info.nextCost>0) description=upgradeText(info,next,s.towers.find(t=>t.id===towerId),storyWavesLeft(s));
     label(preview,description);
-    const paying=!choice?.length && info.nextCost>0;
+    visible(preview.parentElement,!info.traitOffer);
+    const paying=!info.traitOffer && !choice?.length && info.nextCost>0;
     visible(progress,paying);
     if(paying) bar(progress.firstChild,info.paid/info.nextCost);
     // v2: upgrades are bought with the button; the note says what is still missing.
@@ -337,7 +402,6 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     let note=paying ? (s.money>=due ? '강화 버튼(U)을 눌러요' : '도토리 '+number(due-s.money)+'개 더 모아요') : '';
     if(paying) note+= ' · '+info.paid+'/'+info.nextCost;
     if(paying && info.nextPreview?.desc && !info.dps && info.family!=='tree') note+=' · '+info.nextPreview.desc;
-    if(info.boostable) note='가속 '+Math.ceil(info.overdrive)+'/'+PAD.boostCap+'초 · 1초에 도토리 '+info.boostCostPerSecond+'개';
     label(hint,note); visible(hint,!!note);
     const versus=compareText(sim,info,paying?next:null);
     label(compare,versus); visible(compare,!!versus);
@@ -354,20 +418,21 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     const tip=TARGET_TIPS[info.targetMode] || TARGET_TIPS.first;
     if(targetBtn.title!==tip) {targetBtn.title=tip;targetBtn.setAttribute('aria-description',tip);}
     label(sellBtn.firstChild,'꾹 눌러 팔기 · '+number(info.sellValue));
-    // The button pays the rest of the next level, or 10 s of Lv5 boost.
-    // Still choosing only while the branch cards are up: a branch picked while short of acorns waits
-    // at Lv3 for this button (it used to hide both the cards and the button).
-    // A boost sells only what still fits under the cap (as the sim does), and only while it can run.
-    const choosing=!!choice?.length, boost=info.level===5 && info.boostable;
-    const seconds=boost ? Math.min(10,PAD.boostCap-info.overdrive) : 0;
-    const cost=boost ? Math.ceil(seconds*info.boostCostPerSecond) : due;
-    visible(upgradeBtn,!choosing && (info.level<5 || boost));
-    label(upgradeBtn,(boost ? '가속 '+Math.ceil(seconds)+'초 · ' : '강화 · ')+number(cost));
-    upgradeBtn.disabled=s.money<cost || (boost && (seconds<=1e-9 || !info.boostNow));
+    visible(upgradeBtn,paying);
+    label(upgradeBtn.firstChild,'강화 · '+number(due));
+    // The wheel turns when the post reaches a roulette point (Lv3, Lv5, Lv7, ...).
+    label(upgradeBtn.lastChild,info.rouletteIn===1 ? '룰렛이 돌아요!' : info.rouletteIn===2 ? '다음 강화에 룰렛' : '');
+    flag(upgradeBtn,'ag-upgrade-roll',info.rouletteIn===1);
+    upgradeBtn.disabled=!paying || s.money<due;
   }
   function buyUpgrade() {
-    if(currentPlot()?.towerId===towerId) command({type:'upgrade',plotId});
+    const tower=currentTower();
+    if(!tower || roulette.skip()) return;
+    if(tower.traitOffer) {reject('pickTrait');return;}
+    if(tower.level===info.level && !upgradeBtn.hidden)
+      command({type:'upgrade',plotId,towerId,expectedLevel:info.level});
   }
   root.inert=true;
-  return {refresh,close,cancelSell,holdSell,buildAt,branch,cycle,buyUpgrade};
+  return {refresh,close,cancelSell,holdSell,buildAt,branch,cycle,buyUpgrade,playUpgradeRoll,pickTraitAt:roulette.pickAt,
+    rouletteActive:roulette.active,rouletteTime:roulette.timeScale,skipRoulette:roulette.skip,dismissRoulette:()=>{if(roulette.active()) roulette.hide();}};
 }

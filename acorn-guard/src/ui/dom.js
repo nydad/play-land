@@ -40,3 +40,8 @@ export function meter() {
   return n;
 }
 export const number = Intl.NumberFormat('ko-KR',{maximumFractionDigits:0}).format;
+// A line of joined phrases ('초당 피해 25.4 · 덫 3개까지 · 퐁 0.6초') never breaks before ' · ' or a number, nor inside
+// brackets: no line starts with a lone dot or splits '퐁 0.6초' or '(밟을 때)' (v2.1 review, the leaf trap's cards at
+// 320 px). Other spaces wrap as before.
+export const keepTogether = text => String(text ?? '').replace(/\([^)]*\)/g, m => m.replace(/ /g, '\u00a0'))
+  .replace(/ (?=· |[\d+])/g, '\u00a0');

@@ -97,9 +97,10 @@ Object.assign(symbols,{
   // The flip trap: a beetle turned on its back over the spring, legs in the air, one red leaf.
   flip:base+spring()+path('m11 17-4-6m8 3-2-7m7 6v-8m4 8 2-7m4 6 4-6','none',ink,2.2)+oval(20,21,13,7.5,'#5b3a6e')+
     path('M9 21q11 5 22 0','none','#8a6a9c',1.6)+path('M26 9q5-7 11-3-4 6-11 3z','#d9452f'),
-  // The carpet trap: three small leaf mounds in a row.
-  carpet:base+[[3,'#d9452f'],[14,'#ee8a2a'],[25,'#f2c230']].map(([x,c])=>path('M'+x+' 31q1-9 6-9 5 0 6 9z',c)+
-    path('M'+(x+2)+' 33l2-2 2 2 2-2 2 2','none','#ce904b',1.8)).join(''),
+  // The carpet trap: a row of three leaf traps, the middle one popping (v2.1 review: the three low mounds it had
+  // filled a quarter of the die and read as a smudge at the 27 px of a phone's branch card).
+  carpet:base+[[1,'#d9452f',13],[24,'#f2c230',13],[12.5,'#ee8a2a',16]].map(([x,c,h])=>path('M'+x+' 31q1-'+h+' 7.5-'+h+' 6.5 0 7.5 '+h+'z',c)+
+    path('M'+(x+7.5)+' '+(34-h)+'v'+(h-5),'none','#a8471f',1.3)).join('')+path('M14 12q6-5 12 0','none',ink,2)+path('m11 9 2 2M29 9l-2 2M20 5v2.6','none',ink,1.7),
   goldtree:detail(tree,acorn),market:detail(tree,path('M6 18h28v18H6z',wood)+path('m3 18 6-12h22l6 12q-4 6-9 1-5 5-9 0-5 5-9 0-5 5-7-1z','#ec765b')),
   honey:path('m25 15 9-12','none',wood,3.2)+path('M7 19q-3 16 13 17 16-1 13-17z','#e7a13a')+
     path('M8 28q12 4 24 0','none','#fff1cd',2.4)+oval(20,18,13.5,4.2,'#c9792b')+

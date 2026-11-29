@@ -516,7 +516,10 @@ export function makeScreens(overlay, game, api) {
     }
     const restart=()=>command({type:'retry',from:'chapter'});
     const retryWave=goButton('이번 웨이브 다시',()=>command({type:'retry',from:'wave'}));
-    const gift=WAVE.retryGift?.[s.chapter-1];
+    // v2.1: the n-th retry of the same wave brings n times the supply (retryGiftSteps at most), as restore() pays
+    // it; the wave checkpoint counts the retries so far.
+    const retried=Math.min(WAVE.retryGiftSteps ?? 1,(api.checkpoints?.()?.wave?.retried ?? 0)+1);
+    const gift=(WAVE.retryGift?.[s.chapter-1] ?? 0)*retried;
     if(!endless) retryWave.append(el('small','',gift?'곳간을 절반까지 채우고 도토리 '+gift+'개도 드려요':'곳간을 절반까지 채워 드려요'));
     panel.append(retryWave,
       button(endless?'처음부터 다시':'이 장 처음부터',endless?()=>{

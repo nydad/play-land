@@ -2,7 +2,7 @@ import { TOWERS, TOWER_ORDER, levelCost, towerRoles } from '../data/towers.js';
 import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, COIN, ENDLESS, WAVE, HIGH_GROUND } from '../data/constants.js';
 import { treeScale } from './economy.js';
 import { stat } from './perks.js';
-import { newId, addMoney, coverage, coversLane, dist2, walkable, dec, random } from './world.js';
+import { newId, addMoney, coverage, coversLane, dist2, walkable, dec, random, reachOf, NOMINAL_REACH, COVERED } from './world.js';
 import { canStar, giveStar } from './luck.js';
 import { ENEMIES } from '../data/enemies.js';
 import { threatsOf } from './roles.js';
@@ -505,7 +505,7 @@ export function info(c,id) {
   const row = { family:t.type,name:f.name,level:t.level,stars:t.stars,branchId:t.branchId,branchName:t.level>=4?branch.name:null,pendingBranch:t.level===3 && branch ? branch.name : null,...now,
     kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,perHundred:per100(now.dps,invested),
     range:t.range,dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,nextCost,paid:p.paid,due:due(c,t),
-    lanes:t.type==='tree' ? [] : (c.s.openPaths??[]).filter(id=>coverage(c.paths.get(id),t.x,t.z,(t.range||t.detect||0)+NOMINAL_ENEMY_RADIUS)>=2),
+    lanes:t.type==='tree' ? [] : (c.s.openPaths??[]).filter(id=>coverage(c.paths.get(id),t.x,t.z,(t.range||t.detect||0)+NOMINAL_ENEMY_RADIUS)>=COVERED),
     high:!!p.high,
     overdrive:t.overdrive,boostable,boostCostPerSecond:boostable?boostPrice(t):null,
     boostNow:boostable && boostPhase(c.s.phase) && !c.replayCountdown,
@@ -587,8 +587,18 @@ export function recommend(c) {
   if (c.recommendMemo?.key!==key) c.recommendMemo={key,id:advise(c,forecastNeeds(c))};
   return c.recommendMemo.id;
 }
-function advise(c, needs) {
+// A family the player has unlocked and may still build (its limit).
+const buildable=(s,f)=>s.unlocked.includes(f) && (TOWERS[f].limit===null || s.towers.filter(t=>t.type===f).length<TOWERS[f].limit);
+// An open pad where such a tower answers this need on its road.
+const answers=(c,p,n)=>p.open && !p.towerId && c.coverage.get(p.id).get(n.row.pathId).families.some(f=>
+  buildable(c.s,f) && countersTrait(f,n.trait));
+// Needs with no such pad left: only selling a tower beside that road makes room (todo.js says so).
+export const unanswerable=(c,needs)=>needs.filter(n=>!c.s.plots.some(p=>answers(c,p,n)));
+function advise(c, all) {
   const s = c.s;
+  // v2.1: a need no open pad can answer no longer sends the marker to some other road's pad (a newcomer
+  // with a full north road put seven towers on the east road while the moles walked in from the north).
+  const stuck=unanswerable(c,all), needs=stuck.length ? all.filter(n=>!stuck.includes(n)) : all;
   if (!s.towers.length && s.mode==='story' && s.chapter===1) {
     const first=firstPlot(c);
     if (first) return first.id;
@@ -621,26 +631,47 @@ function advise(c, needs) {
       if (best) return best.id;
     }
   }
-  const need=towerNeeds(c), lanes=[...defenders.values()], armour=forecastNeeds(c,['armored']);
-  // Once every lane on the forecast has a pair of defenders and no threat lacks an answer, grow what
-  // is there before filling more pads (v2, GROW). A missing counter (armour included) or a newly opened
-  // lane comes first.
-  if (s.wave.preview.length && !needs.length && !armour.length && lanes.every(towers=>towers.length>=2)) {
-    const grove=orchardPlot(c)?.id ?? treeUpgrade(c)?.plotId;
+  const need=towerNeeds(c), armour=forecastNeeds(c,['armored']);
+  // v2.1 tall before wide, road by road. Once every road on the forecast has a pair of defenders and
+  // nothing coming lacks an answer (a missing counter, armour included, still comes first: only a new
+  // tower answers it), the marker follows the front: the open road with the most threat still to come
+  // per defender level. Its towers grow to an average of GROW.full levels, also while the next level
+  // still has to be saved for; after that the front gets one more tower.
+  // (v2 grew the whole village to GROW.full and never looked at which road was thin: the hint
+  // follower held the new east road of chapter 2 with two towers. Before that the marker offered a
+  // new pad during every wave, and the same follower ended the chapter with 25 towers at Lv3.)
+  const guards=s.towers.filter(t=>towerMemory(c,t).base.rate>0);
+  const lane=id=>guards.filter(t=>c.coverage.get(t.plotId).get(id).families.includes(t.type));
+  const forecast=defenders.size ? [...defenders.values()] : s.openPaths.map(lane);
+  if (forecast.length && !needs.length && !armour.length && forecast.every(towers=>towers.length>=2)) {
+    const grove=s.wave.preview.length ? orchardPlot(c)?.id ?? treeUpgrade(c)?.plotId : null;
     if (grove) return grove;
-    if (s.chapter===1) {
-      const upgrade=bestUpgrade(c,need);
-      if (upgrade) return upgrade.plotId;
-    // From chapter 2 (two roads, Lv4/5 pay the most per acorn): the attacker the roads need most that
-    // answers the animals coming, also while the player is still saving for it, until every lane's
-    // defenders average GROW.full levels.
-    } else if (lanes.some(towers=>towers.reduce((sum,t)=>sum+t.level,0)<GROW.full*towers.length)) {
-      const grow=bestUpgrade(c,need,defenders);
+    const pressure=lanePressure(c);
+    let front=null, most=0, towers=[];
+    for (const id of s.openPaths) {
+      const here=lane(id), weight=(pressure.get(id)??0)/(here.reduce((sum,t)=>sum+t.level,0)||0.5);
+      if (weight>most) { front=id; most=weight; towers=here; }
+    }
+    if (front) {
+      const levels=towers.reduce((sum,t)=>sum+t.level,0);
+      if (towers.length>=2 && levels<GROW.full*towers.length) {
+        const grow=bestUpgrade(c,need,new Map([[front,towers]]),towers);
+        if (grow) return grow.plotId;
+      }
+      // One more tower on the front, where the most of that road is in reach; the player may still be
+      // saving for it.
+      let best=null, reach=0;
+      for (const p of s.plots) if (p.open && !p.towerId) {
+        const row=c.coverage.get(p.id).get(front);
+        if (row.length>reach && row.families.some(f=>f!=='tree' && TOWERS[f].kind==='attack' && buildable(s,f))) { best=p; reach=row.length; }
+      }
+      if (best) return best.id;
+      // The front is full: grow whatever stands, anywhere.
+      const grow=bestUpgrade(c,need,new Map(s.openPaths.map(id=>[id,lane(id)])));
       if (grow) return grow.plotId;
     }
   }
-  const available = s.unlocked.filter(f=>levelCost(f,1)<=s.money &&
-    (TOWERS[f].limit===null || s.towers.filter(t=>t.type===f).length<TOWERS[f].limit));
+  const available = s.unlocked.filter(f=>levelCost(f,1)<=s.money && buildable(s,f));
   if (available.length) {
     let best = null, bestNeed = -1, bestNext = -1, bestTotal = -1, saving=false;
     for (const p of s.plots) if (p.open && !p.towerId) {
@@ -659,10 +690,13 @@ function advise(c, needs) {
         const counters=lane.families.filter(f=>s.unlocked.includes(f) && countersTrait(f,trait));
         if (!counters.length) continue;
         if (!counters.some(f=>available.includes(f))) { saving||=trait!=='armored'; continue; }
-        if (trait==='armored') { need+=lane.length/2; continue; }
+        // The counter reaches the road from here (coversLane: at least COVERED of it), also from a hill
+        // whose nominal circle misses it.
+        const length=Math.max(lane.length,COVERED);
+        if (trait==='armored') { need+=length/2; continue; }
         const hasPartner=trait==='hidden' && defenders.get(row.pathId).some(t=>
-          dist2(p,t)<(t.range+TOWERS.lantern.levels[0].detect)**2);
-        need+=lane.length*(trait==='hidden'?2:1)*(hasPartner?2:1);
+          dist2(p,t)<(t.range+TOWERS.lantern.levels[0].detect*plotReach(c,p.id))**2);
+        need+=length*(trait==='hidden'?2:1)*(hasPartner?2:1);
       }
       if (need>bestNeed || (need===bestNeed && (next>bestNext || (next===bestNext && total>bestTotal)))) {
         best=p; bestNeed=need; bestNext=next; bestTotal=total;
@@ -713,7 +747,7 @@ export function towerNeeds(c) {
 }
 // v2 growth advice (recommend). Trees are what keep later chapters' wallets full.
 const GROW={
-  full:4,        // mean defender level per lane at which new pads come back into the advice
+  full:4,        // mean defender level on the front road at which it gets another tower (measured: Lv4 beats Lv2/Lv3 targets in chapters 1-2)
   trees:2,       // one tree per chapter, at most this many
   treeEarly:4,   // tree levels come first only in a chapter's first waves (invest early, defend late)
   treeBarn:0.9,  // ... and while the barn is at least this full
@@ -747,10 +781,10 @@ function treeUpgrade(c) {
 // The attacker to grow: the most needed (towerNeeds `need`), then the one that has dealt the most
 // damage. With `defenders` (lane → its towers) it is saving advice: it also counts towers the player
 // cannot pay for yet, and weighs the need by how well the tower answers what is coming (growthFit).
-function bestUpgrade(c,need,defenders=null) {
+function bestUpgrade(c,need,defenders=null,among=c.s.towers) {
   const s=c.s, saving=!!defenders;
   let best=null, bestNeed=-1;
-  for (const t of s.towers) {
+  for (const t of among) {
     if (t.level===5 || (!saving && due(c,t)>s.money)) continue;
     if (saving && (t.type==='tree' || !(towerMemory(c,t).base.rate>0) || t.disabled)) continue;
     // One open lane has no towerNeeds: every tower then weighs the same before its fit.
@@ -809,7 +843,7 @@ export function prepareCoverage(c) {
   for (const p of c.data.MAP.plots) {
     const row = new Map();
     for (const [id,path] of c.paths) row.set(id,{
-      length:coverage(path,p.x,p.z),
+      length:coverage(path,p.x,p.z,NOMINAL_REACH*reachOf(p)),
       families:TOWER_ORDER.filter(f=>coversLane(path,p,TOWERS[f])),
     });
     c.coverage.set(p.id,row);

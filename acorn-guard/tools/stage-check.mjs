@@ -1,7 +1,8 @@
 // Stage-wise checks. A full five-chapter run per profile and seed is taken once (--snap), saving the run
 // at every chapter start; after that each chapter is played alone from its snapshot, all of them in
 // parallel workers, so tuning chapter 4 does not replay chapters 1-3.
-//   node tools/stage-check.mjs --snap [--seeds=5] [--profiles=normal,good,lazy,newbie]   (also prints the table)
+//   node tools/stage-check.mjs --snap [--seeds=5] [--profiles=normal,good,lazy,newbie] [--until=2]   (also prints the table;
+//     --until=N plays chapters 1..N only and leaves the snapshot for chapter N+1)
 //   node tools/stage-check.mjs [--chapters=2-3] [--seeds=5] [--profiles=...] [--json=file]
 //   AG_TUNE='{"chapterHpMul":[3,5.7,2.3,2.3,2.3]}' overrides TUNING keys for a check (snapshots keep theirs).
 // Profiles: normal, good, lazy (src/sim/bot.js) and newbie (the hint follower of tools/strategy-probe.mjs).
@@ -59,7 +60,14 @@ function run(job) {
       writeFileSync(file(job.profile, job.seed, ch), JSON.stringify(sim.save()));
       const row = chapter(sim, who, job.profile);
       rows.push({ ...row, profile: job.profile, seed: job.seed });
-      if (!row.cleared || ch === CHAPTERS.length) break;
+      if (!row.cleared || ch === CHAPTERS.length || ch === (job.until ?? CHAPTERS.length)) {
+        // --until=N: stop after chapter N, leaving the snapshot for chapter N+1.
+        if (row.cleared && ch < CHAPTERS.length) {
+          if (bots.includes(job.profile)) who.tick(0.1); else sim.cmd({ type: 'nextChapter' });
+          writeFileSync(file(job.profile, job.seed, ch + 1), JSON.stringify(sim.save()));
+        }
+        break;
+      }
       if (bots.includes(job.profile)) who.tick(0.1); else sim.cmd({ type: 'nextChapter' });
       who.reset?.();
       for (let i = 0; i < 6; i++) sim.step(1 / 60);
@@ -130,7 +138,7 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href 
   const seedList = Array.from({ length: seeds }, (_, i) => i + 1);
   mkdirSync(DIR, { recursive: true });
   let jobs;
-  if (flags.includes('--snap')) jobs = profiles.flatMap(profile => seedList.map(seed => ({ kind: 'snap', profile, seed })));
+  if (flags.includes('--snap')) jobs = profiles.flatMap(profile => seedList.map(seed => ({ kind: 'snap', profile, seed, ...(opt.until && { until: +opt.until }) })));
   else {
     jobs = chapters.flatMap(ch => seedList.flatMap(seed => [
       ...profiles.map(profile => ({ kind: 'check', profile, label: profile, seed, chapter: ch, tune })),

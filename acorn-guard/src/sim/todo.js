@@ -1,7 +1,7 @@
 import { WAVE } from '../data/constants.js';
 import { STORY } from '../data/text.js';
 import { TOWERS } from '../data/towers.js';
-import { due, forecastNeeds, options, recommend, recentAirLeak, skyPlot } from './towers.js';
+import { due, forecastNeeds, options, recommend, recentAirLeak, skyPlot, unanswerable } from './towers.js';
 
 const coinHint='도토리를 주워요';
 const saveForLamp='두더지가 와요 — 반딧불 등 값을 모아요';
@@ -17,6 +17,10 @@ function counterHint(c) {
   // otherwise every snail wave sent newcomers to build cannons on fast-animal roads.
   const armor=forecastNeeds(c,['armored']).length>0;
   if (!needs.length && !armor) return;
+  // v2.1: every pad beside the moles' road is taken. Selling one is the way out; say so instead of
+  // sending the player to build a lantern that cannot see that road.
+  const stuck=unanswerable(c,needs.filter(n=>n.trait==='hidden'))[0];
+  if (stuck && groundLane[stuck.row.pathId]) return groundLane[stuck.row.pathId]+' 길에 빈 터가 없어요 — 초소 하나를 팔고 반딧불 등을 세워요';
   const pad=c.plotById.get(s.hero.padPlotId);
   const plot=pad && !pad.towerId ? pad : c.plotById.get(recommend(c));
   if (!plot || plot.towerId) {
@@ -51,7 +55,8 @@ function counterHint(c) {
     const routes=needs.filter(n=>n.trait==='hidden').map(n=>n.row.pathId);
     const path=routes.find(id=>c.coverage.get(plot.id).get(id).families.includes(card.family)) ?? routes[0];
     const lane=groundLane[path];
-    return '두더지가 와요 — '+(lane ? lane+' 길에 ' : '')+'반딧불 등을 세워요';
+    // On a hill the lantern lights the road from farther away: name the hill, or the line reads as a mistake.
+    return '두더지가 와요 — '+(lane ? lane+' 길'+(plot.high ? '이 보이는 언덕에 ' : '에 ') : '')+'반딧불 등을 세워요';
   }
   if (uncovered('flying') && card.air) return '하늘로 날아와요 — '+card.name+' 초소에서 막아요';
   if (uncovered('swarm') && card.family==='cannon') return '다음은 떼로 와요 — 밤송이 대포를 세워요';

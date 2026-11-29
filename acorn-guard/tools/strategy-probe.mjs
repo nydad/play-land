@@ -102,6 +102,16 @@ function ultButton(sim, rnd, lo, hi, needEnemy) {
     }
   };
 }
+// v2.1: the two skill buttons beside the ult (응원 C, 통나무 V). A newcomer presses a lit button a few
+// seconds late, in a wave with animals on the field; a log with no road beside the hero just stays lit.
+function skillButton(sim, rnd, lo, hi, cooldown, type) {
+  const s = sim.state; let at = null;
+  return now => {
+    if (s.hero[cooldown] > 0 || s.phase !== 'wave' || !s.enemies.length) { at = null; return; }
+    if (at === null) at = now + lo + (hi - lo) * rnd();
+    if (now >= at) { sim.cmd({ type }); at = null; }
+  };
+}
 
 // (1) Does exactly what the todo lines and the gold "추천" band say, 1.5–3 s late.
 // style (ported from the old newcomer harness): 'turtle' keeps to the barn (no pickups or chases
@@ -113,6 +123,7 @@ function hintFollower(sim, rnd, mover, style = null) {
   let now = 0, action = null, pending = null, onPadSince = null, branchAt = null, hinted = null;
   const seen = new Set();
   const ult = ultButton(sim, rnd, 2, 4, false);
+  const rally = skillButton(sim, rnd, 3, 8, 'rallyCd', 'rally'), log = skillButton(sim, rnd, 3, 8, 'logCd', 'logRoll');
   const react = () => 1.5 + 1.5 * rnd();
   function desired(todo, rec) {
     const has = txt => todo.some(l => l.includes(txt));
@@ -161,14 +172,16 @@ function hintFollower(sim, rnd, mover, style = null) {
     const usable = options.filter(o => !o.locked && !o.limitReached && o.covers !== false);
     if (!usable.length) return null;
     // The todo line and the ribbon are followed as shown; the new-animal notice only while the
-    // newcomer has fewer than three of that tower. A second lantern never goes up next to the first.
+    // newcomer has fewer than three of that tower. A lantern goes up only where it lights a road
+    // none of theirs lights yet ("닿는 길" on the card).
     const wants = [[todoHint(todo), Infinity], [recommendedBuild(options, s), Infinity],
       [hinted && hinted.until > now ? hinted.family : null, 3]];
     for (const [want, cap] of wants) {
       const o = want && usable.find(o => o.family === want);
       if (!o) continue;
       const owned = s.towers.filter(t => t.type === want);
-      if (want === 'lantern' ? !owned.some(t => dist(t, p) < 14) : owned.length < cap) return o;
+      if (want === 'lantern' ? o.lanes.some(id => !owned.some(t => sim.towerInfo(t.id).lanes.includes(id)))
+        : owned.length < cap) return o;
     }
     return usable.find(o => o.family !== 'tree' && o.affordable) ?? null;
   }
@@ -189,7 +202,7 @@ function hintFollower(sim, rnd, mover, style = null) {
         seen.add(e.type);
         if (introHint[e.type] && s.unlocked.includes(introHint[e.type])) hinted = { family: introHint[e.type], until: now + 60 };
       }
-      ult(now);
+      ult(now); rally(now); log(now);
       const want = desired(todo, rec);
       if ((want?.key ?? null) !== (action?.key ?? null)) {
         if (!pending || pending.key !== (want?.key ?? null)) pending = { key: want?.key ?? null, at: now + react() };

@@ -12,13 +12,21 @@ const write = (key, value) => { try { localStorage.setItem(key, value); return t
 function readJson(key) {
   try { return JSON.parse(read(key)); } catch { return null; }
 }
+// v2.1 play speed (the HUD's speed button, G): how many times as fast the simulation runs. It is a
+// preference, unlike the ?speed= test speed, which marks a run as practice and turns saving off.
+export const PACES = Object.freeze([1, 1.5, 2]);
+// v2.1: the start screen's choice for a new run (보통 unless the player picked another).
+export const DIFFICULTIES = Object.freeze(['easy', 'normal', 'hard']);
 export function loadSettings() {
   const saved = readJson(SETTINGS);
-  const defaults = { sound:true, music:true, shake:true, flash:true, vibrate:true, quality:'auto', nick:cleanNick(read(NICK)) };
+  const defaults = { sound:true, music:true, shake:true, flash:true, vibrate:true, quality:'auto', pace:1, difficulty:'normal',
+    nick:cleanNick(read(NICK)) };
   for (const key of ['sound','music','shake','flash','vibrate']) {
     if (typeof saved?.[key] === 'boolean') defaults[key] = saved[key];
   }
   if (['auto','high','low'].includes(saved?.quality)) defaults.quality = saved.quality;
+  if (PACES.includes(saved?.pace)) defaults.pace = saved.pace;
+  if (DIFFICULTIES.includes(saved?.difficulty)) defaults.difficulty = saved.difficulty;
   return defaults;
 }
 export function saveSetting(settings, key, value) {

@@ -2,7 +2,8 @@ import {art,button,el,flag,label,visible,number,meter,bar} from './dom.js';
 import {PAD} from '../data/constants.js';
 import {TOWERS} from '../data/towers.js';
 import {WAVES} from '../data/waves.js';
-import {roles,strongLine,weakLine,previewThreats,THREAT_LONG,recommendedBuild} from './counters.js';
+import {roles,strongLine,weakLine,previewThreats,THREAT_LONG,THREAT_NAMES,recommendedBuild} from './counters.js';
+import {byRoad,hillRange,road} from './briefing.js';
 
 const modes=['first','strong','close','last'];
 // Targeting ids stay; the words say what each one means (CONTRACT §20.13).
@@ -17,6 +18,9 @@ const aims=info=>info.dps>0 && !(info.family==='fountain' && info.branchId!=='je
 const decimal=value=>Number(value.toFixed(1));
 const finite=v=>typeof v==='number' && Number.isFinite(v);
 const per=v=>v>=10 ? String(Math.round(v)) : String(decimal(v));
+// v2.1: the roads a tower reaches from its pad, "닿는 길: 북·동" (sim lanes; N is the top of the screen).
+const reachLine=lanes=>lanes?.length ? '닿는 길: '+[...lanes].sort(byRoad).map(id=>road(id).short).join('·') : '';
+const HILL='언덕 터 · 사거리 +'+hillRange+'%';
 
 function treeYield(level,key) {
   const f=TOWERS.tree, stats=level>=4 ? f.branches[key]?.levels[level-4] : f.levels[level-1];
@@ -186,9 +190,12 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
       price.append(art('acorn'),el('b','',number(o.cost)));
       const why=el('small','ag-reason');
       const reach=el('small','ag-reach-warning','길에 안 닿아요');
-      b.append(chips,income,reach,price,why); row.append(b);
+      const lanes=el('small','ag-lanes');
+      // v2.1 answers (sim options): this card answers a threat of the next wave that nobody answers yet.
+      const need=el('small','ag-need','지금 필요');
+      b.append(need,chips,income,lanes,reach,price,why); row.append(b);
       b.setAttribute('aria-keyshortcuts',String(index+1));
-      return {b,why,price,reach,ribbon,income,chips};
+      return {b,why,price,reach,ribbon,income,chips,lanes,need};
     });
     body.append(row);
   }
@@ -198,7 +205,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     portrait=el('span','ag-tower-portrait');
     details=el('div','ag-tower-stats');
     roleLine=el('span','ag-roles');
-    details.append(el('b'),el('span'),roleLine);
+    details.append(el('b'),el('span'),el('small','ag-lanes'),roleLine);
     const next=el('div','ag-upgrade');
     preview=el('b'); hint=el('small');progress=meter();compare=el('small','ag-compare');
     next.append(preview,progress,hint,compare);summary.append(portrait,details,next);
@@ -274,7 +281,9 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     flag(root,'open',true);if(root.inert) root.inert=false;
     if(mode==='build') {
       info=null;options=sim.buildOptions(plotId);
-      label(heading,'초소를 세워요');
+      // v2.1 high ground: everything built here reaches HIGH_GROUND.range times as far.
+      label(heading,'초소를 세워요'+(p.high ? ' · '+HILL : ''));
+      flag(heading,'hill',!!p.high);
       if(changed || slots.length!==options.length) buildList();
       const recommended=recommendedBuild(options,s);
       options.forEach((o,i)=>{
@@ -292,6 +301,12 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
         label(slot.income,tree?treeLine(o,o.cost,treeYield(1),storyWavesLeft(s)):'');visible(slot.income,tree);
         visible(slot.reach,o.covers===false);
         flag(slot.b,'short-reach',o.covers===false);
+        const lanes=o.family==='tree' || o.covers===false ? '' : reachLine(o.lanes);
+        label(slot.lanes,lanes);visible(slot.lanes,!!lanes);
+        const needs=o.locked || o.misplaced ? [] : o.answers ?? [];
+        visible(slot.need,needs.length>0);
+        const needWords=needs.length ? '지금 필요 · 다음 웨이브에 아직 아무도 못 막는 '+needs.map(t=>THREAT_NAMES[t] ?? t).join('·') : '';
+        if(slot.need.title!==needWords) {slot.need.title=needWords;slot.need.setAttribute('aria-label',needWords);}
         const why=o.locked?'잠겨 있어요':o.limitReached?'더 못 세워요':!o.affordable?'도토리 '+number(Math.max(0,o.cost-s.money))+'개 더':'';
         label(slot.why,why); visible(slot.why,!!why);
         flag(slot.b,'unavailable',!!why);
@@ -316,6 +331,9 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
       utility=utility.replace(/웨이브마다 도토리 [\d.,]+/,'웨이브마다 도토리 '+number(Math.round(info.yieldPerWave)));
     label(details.firstChild,[attack,utility].filter(Boolean).join(' · '));
     label(details.children[1],'이번 판 피해 '+number(info.dmgDealt)+' · 처치 '+number(info.kills));
+    const where=[reachLine(info.lanes),info.high && HILL].filter(Boolean).join(' · ');
+    label(details.children[2],where);visible(details.children[2],!!where);
+    flag(details.children[2],'hill',!!info.high);
     const roleStamp=info.family+'|'+info.branchId+'|'+(info.strong||'')+'|'+(info.weak||'');
     if(roleStamp!==roleKey) {
       roleKey=roleStamp;

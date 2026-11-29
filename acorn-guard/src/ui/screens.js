@@ -1,14 +1,14 @@
 import {CHAPTERS} from '../data/chapters.js';
 import {TOWERS,TOWER_ORDER} from '../data/towers.js';
-import {ENEMIES} from '../data/enemies.js';
+import {ENEMIES,tierName} from '../data/enemies.js';
 import {HOWTO,STORY,ENEMY_INTRO} from '../data/text.js';
 import {PERKS} from '../data/perks.js';
 import {art,button,el,number} from './dom.js';
-import {clock,records,receivedRecord,runRecord,shareRecord} from './share.js';
-import {ENDLESS,RALLY,WAVE} from '../data/constants.js';
+import {PACES,clock,records,receivedRecord,runRecord,shareRecord} from './share.js';
+import {DIFFICULTY,ENDLESS,RALLY,WAVE} from '../data/constants.js';
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,strongLine,weakLine,threatExamples} from './counters.js';
 import {ownedCards} from './perk-effects.js';
-import {chapterBrief,endlessBrief} from './briefing.js';
+import {SIDES,batchim,chapterBrief,endlessBrief,hillRange,roadNames,tierColor} from './briefing.js';
 
 export const eliteIntro=()=>ENEMY_INTRO.elite || '왕관 쓴 정예 · 네 배 튼튼해요 · 도토리도 세 배예요';
 export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-ENDLESS.offset);
@@ -16,6 +16,16 @@ export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-END
 const perkById=new Map(PERKS.map(p=>[p.id,p]));
 const traits={fast:'빠름',swarm:'떼',flying:'하늘',hidden:'숨어 옴',armored:'갑옷',rolling:'구르기',healer:'회복',transform:'변신',thief:'도둑',event:'황금 친구',boss:'보스'};
 const rarityName={common:'보통',rare:'귀함',epic:'전설'};
+// v2.1 start screen: the difficulty of a new run (DIFFICULTY in constants.js). 보통 is the default.
+export const levelNames={easy:'쉬움',normal:'보통',hard:'어려움'};
+function levelNote(key) {
+  const d=DIFFICULTY[key],n=DIFFICULTY.normal;
+  if(key==='normal') return '처음 지키는 숲에 알맞아요';
+  const parts=['곳간 '+d.barn,'동물 체력 '+Math.round(d.hp*100)+'%'];
+  if(d.speed>n.speed) parts.push('조금 더 빨라요');
+  if(d.rank<n.rank) parts.push('도움받은 기록이 돼요');
+  return parts.join(' · ');
+}
 const settingNames={sound:'소리',music:'음악',shake:'흔들림',flash:'번쩍임',vibrate:'진동'};
 const perkImages={allDmg:'sling',allRange:'sniper',heroDmg:'hero',magnet:'acorn',speed:'hero',auraRange:'hero',waveBonus:'tree',discount:'market',wetShock:'shroom',shatter:'freeze',plague:'hornet',shrapnel:'burst',mark:'owl',cheer:'hero',ultCharge:'ult',acornValue:'acorn',goldChance:'goldtree',crit:'sniper',chainPop:'burst',bossHunter:'bear',doubleShot:'rapid',blessing:'leaf',goldenAcorn:'goldtree'};
 // Honey cards (§20.18) arrive with the sim's ids; recognise them by id or stat.
@@ -44,6 +54,17 @@ const goButton=(name,fn)=>button(name,fn,'ag-primary');
 function statPair(parent,key,value) {
   const cell=el('div','ag-stat');
   cell.append(el('span','',key),el('b','',value));parent.append(cell);
+}
+// An animal's face: its icon, a ring in its colour tier's tint (v2.1) and a dot when it is new this chapter.
+// The name is the face's label and tooltip, so a road of six animals still reads as one line.
+export function animalFace(a) {
+  const face=art(a.id);
+  face.classList.add('ag-face');
+  if(a.tier) {face.classList.add('tiered');face.style.setProperty('--tier',tierColor(a.tier));}
+  if(a.isNew) face.classList.add('new');
+  face.title=a.name+(a.isNew?' · 새 동물':'');
+  face.setAttribute('role','img');face.setAttribute('aria-label',face.title);
+  return face;
 }
 function entry(id,title,desc) {
   const row=el('article','ag-book-entry');
@@ -100,19 +121,39 @@ export function makeScreens(overlay, game, api) {
     }
     return brand;
   }
+  // 쉬움 · 보통 · 어려움 for the next new run (story or endless). The choice is remembered in the settings.
+  function levelPicker() {
+    const box=el('div','ag-levels'),row=el('div','ag-level-row'),note=el('small','ag-level-note');
+    row.setAttribute('role','group');row.setAttribute('aria-label','난이도');
+    const sync=()=>{
+      for(const b of row.children) {
+        const on=b.dataset.level===settings.difficulty;
+        b.setAttribute('aria-pressed',String(on));b.classList.toggle('selected',on);
+      }
+      note.textContent=levelNote(settings.difficulty);
+    };
+    for(const key of Object.keys(levelNames)) {
+      if(!DIFFICULTY[key]) continue;
+      const b=button(levelNames[key],()=>{setting('difficulty',key);sync();});
+      b.dataset.level=key;row.append(b);
+    }
+    box.append(el('span','ag-level-label','난이도'),row,note);sync();
+    return box;
+  }
   function title() {
     open('title','도토리 수비대');
-    panel.append(displayLogo());
+    panel.append(displayLogo(),levelPicker());
     const main=goButton('새로 시작',()=>newRun('newGame'));
-    panel.append(main);
+    main.dataset.initial='';panel.append(main);
     if(titleData?.hasSave) {
       const c=goButton('이어 하기',()=>menu({action:'continue'}));
       const save=titleData.saveInfo;
       if(save) {
         const progress=save.waveIndex===0?'준비 중':'웨이브 '+(save.waveIndex+1)+' 전';
-        c.append(el('small','','('+save.chapter+'장 · '+progress+')'));
+        // v2.1: the saved run's difficulty rides on the card (a new run's choice does not change it).
+        c.append(el('small','','('+[save.chapter+'장',progress,levelNames[save.difficulty]].filter(Boolean).join(' · ')+')'));
       }
-      c.dataset.initial='';panel.append(c);
+      delete main.dataset.initial;c.dataset.initial='';panel.append(c);
     }
     const forest=titleData?.endless;
     if(forest?.unlocked) endlessButtons(forest.save,title);
@@ -126,9 +167,9 @@ export function makeScreens(overlay, game, api) {
   }
   function endlessButtons(save,backTo) {
     if(save) {
-      const progress='웨이브 '+save.wave;
+      const progress=['웨이브 '+save.wave,levelNames[save.difficulty]].filter(Boolean).join(' · ');
       panel.append(button('끝없는 숲 이어 하기 ('+progress+')',
-        ()=>menu({action:'endless',difficulty:'normal',resume:true}),'ag-gold'));
+        ()=>menu({action:'endless',resume:true}),'ag-gold'));
     }
     panel.append(button(save?'끝없는 숲 새로 시작':'끝없는 숲',()=>newRun('endless',backTo),'ag-gold'));
   }
@@ -137,7 +178,8 @@ export function makeScreens(overlay, game, api) {
   }
   function newRun(action,backTo=title) {
     const endless=action==='endless';
-    const start=()=>menu(endless?{action,difficulty:'normal',resume:false}:{action,difficulty:'normal'});
+    const difficulty=DIFFICULTY[settings.difficulty] ? settings.difficulty : 'normal';
+    const start=()=>menu(endless?{action,difficulty,resume:false}:{action,difficulty});
     const save=endless?endlessSave():titleData?.saveInfo;
     if(!(endless?save:titleData?.hasSave)) {start();return;}
     const progress=endless?'웨이브 '+save.wave:save?save.chapter+'장 · 웨이브 '+(save.waveIndex+1):'이야기';
@@ -257,7 +299,7 @@ export function makeScreens(overlay, game, api) {
         entry('log','통나무 굴리기','길 옆에 서서 통나무 버튼이나 V를 눌러요. 통나무가 굴 쪽으로 굴러가며 걷는 적을 치고 밀어내요. 하늘 적은 못 맞혀요.'),
         entry('target','겨냥 바꾸기','초소 판의 겨냥 버튼이나 T로 곳간 앞 적 · 체력 큰 적 · 초소 곁 적 · 곳간에서 먼 적 중에서 골라요.'),
         entry('evolve','수비 카드','고른 카드는 이 판이 끝날 때까지 계속 적용돼요. 멈춤 화면의 내 카드에서 합친 효과를 봐요.'),
-        entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~8로 짓고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 부르고 Space로 폭격, F로 꿀단지, C로 나팔, V로 통나무를 써요. Tab은 지도, Esc·P는 멈춤이에요.'));
+        entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~8로 짓고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 부르고 Space로 폭격, F로 꿀단지, C로 나팔, V로 통나무를 써요. G로 빠르기를 바꾸고, Tab은 지도, Esc·P는 멈춤이에요.'));
     } else if(which==='counter') counterChart(list);
     else if(which==='tower') {
       for(const family of TOWER_ORDER) {
@@ -315,6 +357,11 @@ export function makeScreens(overlay, game, api) {
     }
     quality.value=settings.quality;
     quality.onchange=()=>setting('quality',quality.value);q.append(quality);
+    // v2.1 play speed, also on the HUD's speed button (G): it never makes the run a practice run.
+    const pace=el('label','ag-setting-row','빠르기'),paces=el('select');
+    for(const n of PACES) {const opt=el('option','',n+'배');opt.value=String(n);paces.append(opt);}
+    paces.value=String(settings.pace);
+    paces.onchange=()=>setting('pace',Number(paces.value));pace.append(paces);
     const nick=el('label','ag-setting-row','닉네임'), input=el('input');
     input.maxLength=12;input.type='text';input.placeholder='다람쥐 대장';input.value=settings.nick;
     input.autocomplete='off';
@@ -323,7 +370,7 @@ export function makeScreens(overlay, game, api) {
       input.value=settings.nick;
     };
     input.onchange=commitNickname;
-    nick.append(input);form.append(q,nick);
+    nick.append(input);form.append(q,pace,nick);
     panel.append(form);
     back(pause);focus();
   }
@@ -357,67 +404,94 @@ export function makeScreens(overlay, game, api) {
     if(performance.now()-briefAt<350 || state()?.phase!=='chapterIntro') return;
     command({type:'skipIntro'});sync(state());
   }
-  // Chapter briefing: the roads of this chapter, who uses them and what works on them. At a chapter
-  // start only its button begins the chapter (the sim holds the intro); `review` is the read-only
-  // copy from the pause menu.
+  // Chapter briefing (v2.1, sized for a 360×740 phone): one line per road (where its animals come from, a
+  // coloured ring for a returning animal's tier), the bosses with what they do, the colour tiers, the
+  // newcomers and what works on them, then what the chapter opens (towers, high ground; the hero skills in
+  // the first chapter). At a chapter start only its button begins the chapter (the sim holds the intro);
+  // `review` is the read-only copy from the pause menu.
   function briefing(s,review=false) {
     const endless=s.mode==='endless',ch=CHAPTERS[s.chapter-1];
     const brief=endless?endlessBrief(s):chapterBrief(s.chapter);
     open(review?'brief':'intro',endless?'끝없는 숲':s.chapter+'장 · '+ch.name);
     panel.classList.add('ag-briefing');briefAt=performance.now();
-    const body=el('div','ag-brief-body');
-    const head=text=>body.append(el('h3','ag-subheading',text));
-    body.append(el('p','',endless?'숲길이 모두 열렸어요. 몇 번째 무리까지 지킬 수 있을까요?':STORY.chapters[s.chapter-1].intro));
+    // Two columns on a short landscape screen (the roads and bosses, then the rest); one on a phone held upright.
+    const body=el('div','ag-brief-body'),where=el('div','ag-brief-col'),what=el('div','ag-brief-col');
+    let into=where;
+    const head=text=>into.append(el('h3','ag-subheading',text));
+    const list=cls=>into.appendChild(el('div','ag-brief-list'+(cls?' '+cls:'')));
+    function row(parent,id,name,...notes) {
+      const line=el('div','ag-brief-row'),words=el('span','ag-brief-notes');
+      words.append(...notes.filter(Boolean));
+      line.append(art(id),el('b','',name),words);parent.append(line);
+    }
+    const tip=(id,text)=>{const n=el('p','ag-brief-tip');n.append(art(id),text);into.append(n);};
+    body.append(el('p','',endless?'숲길이 모두 열렸어요. 몇 번째 무리까지 지킬 수 있을까요?':STORY.chapters[s.chapter-1].intro),where,what);
     if(brief.roads.length) {
       head(endless?'다음 무리가 오는 길':'이번 장의 길');
       const roads=el('div','ag-roads');
       for(const r of brief.roads) {
-        const block=el('div','ag-road'+(r.isNew?' new':'')),sign=el('b','ag-road-sign');
+        const line=el('div','ag-road'+(r.isNew?' new':'')),sign=el('b','ag-road-sign'),faces=el('span','ag-road-faces');
         const arrow=art('arrow');arrow.dataset.side=r.side;
-        sign.append(arrow,r.name);block.append(sign);
-        if(r.isNew) block.append(el('small','ag-tag','새 길'));
-        if(r.busiest) block.append(el('small','ag-tag busy','가장 붐벼요'));
-        for(const a of r.animals) {
-          const chip=el('span','ag-face');
-          chip.append(art(a.id),a.name);
-          if(a.isNew) chip.append(el('small','','새 동물'));
-          block.append(chip);
-        }
-        roads.append(block);
+        sign.append(arrow,SIDES[r.side] ?? r.name);line.append(sign);
+        if(r.isNew) line.append(el('small','ag-tag','새 길'));
+        if(r.busiest) line.append(el('small','ag-tag busy','붐벼요'));
+        for(const a of r.animals) faces.append(animalFace(a));
+        line.append(faces);
+        line.setAttribute('role','group');
+        line.setAttribute('aria-label',[r.name+(r.isNew?' (새 길)':''),r.animals.map(a=>a.name+(a.isNew?'(새 동물)':'')).join(', '),r.busiest && '가장 붐벼요'].filter(Boolean).join(' · '));
+        roads.append(line);
       }
-      body.append(roads);
+      into.append(roads);
     }
-    if(brief.boss) {
-      const b=brief.boss,row=el('div','ag-brief-boss');
-      row.append(art(b.id),el('b','',[b.last?'마지막 웨이브':'웨이브 '+b.wave,b.name,b.road].join(' · ')),el('small','',b.tip));
-      body.append(row);
+    // v2.1: an old boss that comes back mid-chapter, then the chapter's own boss, each with what it does.
+    for(const b of [...brief.returning,brief.boss].filter(Boolean)) {
+      const own=b===brief.boss,line=el('div','ag-brief-boss'+(own?'':' back'));
+      line.append(art(b.id),el('b','',own ? [b.last?'마지막 웨이브':'웨이브 '+b.wave,b.name,b.road].join(' · ')
+        : '웨이브 '+b.wave+' · '+b.name+(batchim(b.name)?'이 ':'가 ')+b.road+'로 돌아와요'));
+      if(b.gimmick) line.append(el('small','',b.gimmick));
+      if(own && b.tip) line.append(el('small','ag-brief-answer',b.tip));
+      into.append(line);
+    }
+    into=what;
+    // v2.1 colour tiers: an animal met in an earlier chapter comes back tougher, in colour, with a trait.
+    if(brief.tiers.length) {
+      head('색이 바뀌어 돌아온 친구');
+      const tiers=list('ag-brief-tiers');
+      for(const t of brief.tiers) {
+        const line=el('div','ag-tier-row'),chip=el('b','ag-tier-chip',t.prefix);
+        line.style.setProperty('--tier',t.color);
+        line.append(chip,el('span','',t.names.join('·')),el('small','',t.note));
+        tiers.append(line);
+      }
     }
     if(brief.animals.length) {
-      head('이렇게 막아요');
-      const list=el('div','ag-brief-list');
-      for(const a of brief.animals) {
-        const row=el('div','ag-brief-row'),notes=el('span','ag-brief-notes');
-        if(a.good) notes.append(el('span','good','잘 듣는 초소: '+a.good));
-        if(a.bad) notes.append(el('span','weak',a.bad));
-        if(a.tip) notes.append(el('span','',a.tip));
-        row.append(art(a.id),el('b','',a.name),notes);list.append(row);
-      }
-      body.append(list);
+      head('새 친구는 이렇게 막아요');
+      const animals=list();
+      for(const a of brief.animals) row(animals,a.id,a.name,a.good && el('span','good','잘 듣는 초소: '+a.good),
+        a.bad && el('span','weak',a.bad),a.tip && el('span','',a.tip));
     }
     if(!endless && ch.unlock.length) {
       head('새 초소');
-      const list=el('div','ag-brief-list ag-brief-towers');
+      const towers=list('ag-brief-towers');
       for(const family of ch.unlock) {
-        const t=TOWERS[family],row=el('div','ag-brief-row'),notes=el('span','ag-brief-notes');
-        notes.append(el('span','',t.desc ?? t.role));
-        row.append(art(family),el('b','',t.name),notes);list.append(row);
+        const t=TOWERS[family];
+        if(t) row(towers,family,t.name,el('span','',t.desc ?? t.role));
       }
-      body.append(list);
     }
-    if(!endless && s.chapter<=2) {
-      const tip=el('p','ag-brief-tip');
-      tip.append(art('tree'),'도토리 나무는 울타리 친 나무 터에만 심어요');body.append(tip);
+    if(brief.skills.length) {
+      head('대장 기술');
+      const skills=list('ag-brief-skills');
+      for(const k of brief.skills) {
+        const words=el('span');words.append(el('kbd','',k.key),' '+k.text);
+        row(skills,k.id,k.name,words);
+      }
     }
+    // v2.1 high ground opened in this chapter: the roads it watches and what it adds.
+    if(brief.hills.length) {
+      const between=brief.hills.map(h=>roadNames(h.between)).join(', ');
+      tip('hill','언덕 터'+(brief.hills.length>1?' 둘':'')+'('+between+' 길 사이)에 세운 초소는 사거리 +'+hillRange+'%');
+    }
+    if(!endless && s.chapter<=2) tip('tree','도토리 나무는 울타리 친 나무 터에만 심어요');
     panel.append(body,goButton(review?'닫기':'확인했어요 · 시작!',review?pause:startChapter));focus();
   }
   function lost(s) {
@@ -431,7 +505,7 @@ export function makeScreens(overlay, game, api) {
       advice.append(el('h3','','이번에 놓친 친구'));
       for(const [id,count] of top) {
         const enemy=ENEMIES[id],row=el('div','ag-loss-row');
-        row.append(art(id),el('b','',enemy.name+' · '+count+'마리'),el('span','',enemy.counter));
+        row.append(art(id),el('b','',tierName(id,s.chapter)+' · '+count+'마리'),el('span','',enemy.counter));
         advice.append(row);
       }
       panel.append(advice);

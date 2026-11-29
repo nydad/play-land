@@ -1,16 +1,19 @@
 import {CHAPTERS} from '../data/chapters.js';
-import {ENEMIES} from '../data/enemies.js';
+import {HIGH_GROUND,RALLY} from '../data/constants.js';
+import {ENEMIES,TIERS,tierOf,tierName} from '../data/enemies.js';
 import {MAP} from '../data/map.js';
-import {ENEMY_ANSWER} from '../data/text.js';
+import {BOSS_GIMMICK,ENEMY_ANSWER,SKILL_BRIEF} from '../data/text.js';
 import {WAVES} from '../data/waves.js';
 
 // Chapter briefing rows, read from the wave table: which animals use which road, what works on them
 // and what does not. Nothing here lists an animal or a lane by hand, so renamed or tiered animals
 // and lanes that move follow the data.
-const SIDES={N:'북쪽',E:'동쪽',W:'서쪽',S:'남쪽'};
+// A road is named after the side of the barn its burrow is on. The default camera looks north, so N is
+// the top of the screen: a road chip's arrow points to where its animals come from (↑북 →동 ←서 ↓남).
+export const SIDES={N:'북쪽',E:'동쪽',W:'서쪽',S:'남쪽'};
+const SHORT={N:'북',E:'동',W:'서',S:'남'};
 const ORDER=Object.keys(SIDES);
 const lane=id=>MAP.paths.find(p=>p.id===id);
-const nameOf=id=>ENEMIES[id]?.name ?? id;
 // A lane other than the four roads is named after the side of the barn it starts on.
 function sideOf(id) {
   if(SIDES[id]) return id;
@@ -19,16 +22,26 @@ function sideOf(id) {
   const dx=p.points[0][0]-MAP.barn.x,dz=p.points[0][1]-MAP.barn.z;
   return Math.abs(dx)>Math.abs(dz) ? (dx>0?'E':'W') : dz>0?'S':'N';
 }
-// side: where the lane enters the map (N is the top; the barn sits in the middle).
+// v2.1: every lane is a road on the ground; flyers follow the roads above the walkers.
 export function road(id) {
   const side=sideOf(id);
-  return {id,side,name:side ? SIDES[side]+(lane(id)?.air?' 하늘길':' 길') : id+' 길'};
+  return {id,side,short:SHORT[side] ?? id,name:(side ? SIDES[side] : id)+' 길'};
 }
 function rank(id) {
   const i=ORDER.indexOf(id);
   return i>=0 ? i : ORDER.length+Math.max(0,MAP.paths.findIndex(p=>p.id===id));
 }
-const inOrder=rows=>rows.sort((a,b)=>rank(a.id)-rank(b.id));
+export const byRoad=(a,b)=>rank(a)-rank(b);
+const inOrder=rows=>rows.sort((a,b)=>byRoad(a.id,b.id));
+// "북쪽·동쪽" for some roads, in compass order.
+export const roadNames=ids=>[...new Set(ids)].sort(byRoad).map(id=>{const side=sideOf(id);return side ? SIDES[side] : id;}).join('·');
+// Korean particles after a word: 은/는, 이/가 depend on whether its last syllable has a final consonant.
+export function batchim(word) {
+  const last=String(word).charCodeAt(String(word).length-1);
+  return last>=0xac00 && last<=0xd7a3 && (last-0xac00)%28!==0;
+}
+// TIERS[].tint as a CSS colour, for the ring that marks a tiered animal.
+export const tierColor=tier=>'#'+TIERS[tier].tint.toString(16).padStart(6,'0');
 // ENEMIES[].counter reads "what fails · what works" for an animal that shrugs a tower off.
 // ENEMY_ANSWER names the towers that do work when it lists the animal.
 export function matchup(id) {
@@ -36,20 +49,59 @@ export function matchup(id) {
   const good=ENEMY_ANSWER[id] || (split?parts[parts.length-1]:'');
   return {good,bad:split?parts[0]:'',tip:good || split?'':parts[0]};
 }
-// { roads:[{id,side,name,isNew,busiest,animals:[{id,name,isNew}]}],
-//   animals:[{id,name,isNew,good,bad,tip}], boss:{id,name,road,wave,last,tip}|null }
+// What a boss does to the defence, in one sentence (text.js, numbers from ENEMIES[].ability).
+export const bossGimmick=id=>BOSS_GIMMICK[id]?.(ENEMIES[id]?.ability ?? {}) ?? '';
+// v2.1 colour tiers among some animals: [{tier,prefix,color,note,ids,names}] from the mildest. A caterpillar
+// brings its butterflies, which wear the same chapter's tier.
+function tiersOf(ids,chapter) {
+  const rows=[],all=[...ids];
+  if(all.includes('caterpillar') && !all.includes('butterfly') && ENEMIES.butterfly) all.push('butterfly');
+  for(const id of all) {
+    const tier=tierOf(id,chapter);
+    if(!tier) continue;
+    rows[tier]??={tier,prefix:TIERS[tier].prefix,color:tierColor(tier),note:TIERS[tier].note,ids:[]};
+    rows[tier].ids.push(id);
+  }
+  const order=Object.keys(ENEMIES),byKind=(a,b)=>order.indexOf(a)-order.indexOf(b);
+  return rows.filter(Boolean).map(r=>({...r,ids:r.ids.sort(byKind),names:r.ids.map(id=>ENEMIES[id].name)}));
+}
+function roadDistance(p,x,z) {
+  let best=Infinity;
+  for(let i=1;i<p.points.length;i++) {
+    const [ax,az]=p.points[i-1],[bx,bz]=p.points[i],dx=bx-ax,dz=bz-az,len=dx*dx+dz*dz;
+    const t=len?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/len)):0;
+    best=Math.min(best,Math.hypot(ax+dx*t-x,az+dz*t-z));
+  }
+  return best;
+}
+// v2.1 high ground opened in this chapter, each with the two roads it sits between (map.js).
+function hillsOf(chapter) {
+  return MAP.plots.filter(p=>p.high && p.chapter===chapter).map(p=>({id:p.id,
+    between:MAP.paths.map(r=>[r.id,roadDistance(r,p.x,p.z)]).sort((a,b)=>a[1]-b[1]).slice(0,2).map(([id])=>id).sort(byRoad)}));
+}
+// "+35%": what a hill pad adds to range, detection and pulse radius (HIGH_GROUND.range).
+export const hillRange=Math.round((HIGH_GROUND.range-1)*100);
+// v2.1 hero skills, told in the first chapter: the horn and the log both help from the first waves.
+const skillsOf=chapter=>chapter===1 ? [
+  {id:'rally',key:'C',name:'응원 나팔',text:SKILL_BRIEF.rally(RALLY)},
+  {id:'log',key:'V',name:'통나무 굴리기',text:SKILL_BRIEF.log()},
+] : [];
+// { roads:[{id,side,short,name,isNew,busiest,animals:[{id,name,isNew,tier}]}],
+//   animals:[{id,name,isNew,tier,good,bad,tip}] (this chapter's newcomers), tiers:[{tier,prefix,color,note,ids,names}],
+//   boss:{id,name,road,wave,last,tip,gimmick}|null (the last wave's), returning:[same] (a boss of an earlier
+//   chapter that comes back mid-chapter), hills:[{id,between}], skills:[{id,key,name,text}] }
 export function chapterBrief(chapter) {
   const ch=CHAPTERS[chapter-1],waves=WAVES[chapter-1] || [];
-  const roads=new Map(),seen=[];
-  let boss=null;
+  const roads=new Map(),seen=[],bosses=[];
   waves.forEach((wave,i)=>{
     for(const g of wave.groups) {
       const e=ENEMIES[g.enemy];
       if(!e) continue;
       let r=roads.get(g.path);
-      if(!r) roads.set(g.path,r={...road(g.path),isNew:ch.newPaths.includes(g.path),busiest:false,ids:[],count:0});
+      // Everything is new in the first chapter: "new" marks only what a later chapter adds.
+      if(!r) roads.set(g.path,r={...road(g.path),isNew:chapter>1 && ch.newPaths.includes(g.path),busiest:false,ids:[],count:0});
       if(e.boss) {
-        boss??={id:g.enemy,name:e.name,road:r.name,wave:i+1,last:i===waves.length-1,tip:e.counter || ''};
+        bosses.push({id:g.enemy,name:e.name,road:r.name,wave:i+1,last:i===waves.length-1,tip:e.counter || '',gimmick:bossGimmick(g.enemy)});
         continue;
       }
       r.count+=g.count;
@@ -59,22 +111,29 @@ export function chapterBrief(chapter) {
   });
   const list=inOrder([...roads.values()]);
   if(list.length>1) list.reduce((a,b)=>b.count>a.count?b:a).busiest=true;
-  const face=id=>({id,name:nameOf(id),isNew:ch.newEnemies.includes(id)});
+  const face=id=>({id,name:tierName(id,chapter),isNew:chapter>1 && ch.newEnemies.includes(id),tier:tierOf(id,chapter)});
+  // v2.1: the chapter's own boss closes its last wave; a boss in any other wave is an old one returning.
+  const boss=bosses.find(b=>b.last) ?? null;
   return {
     roads:list.map(({ids,count,...r})=>({...r,animals:ids.map(face)})),
-    // New animals first, the rest as the waves bring them.
-    animals:seen.map(face).sort((a,b)=>b.isNew-a.isNew).map(a=>({...a,...matchup(a.id)})),
-    boss,
+    // Newcomers only: the animals met before are told by their colour tier.
+    animals:seen.filter(id=>ch.newEnemies.includes(id)).map(id=>({...face(id),...matchup(id)})),
+    tiers:tiersOf(seen,chapter),
+    boss,returning:bosses.filter(b=>b!==boss),
+    hills:hillsOf(chapter),skills:skillsOf(chapter),
   };
 }
 // Endless has no wave table: the roads of the next wave come from the sim's preview.
 export function endlessBrief(s) {
-  const roads=new Map();
+  const roads=new Map(),ids=[];
   for(const row of s.wave?.preview || []) {
     let r=roads.get(row.pathId);
     if(!r) roads.set(row.pathId,r={...road(row.pathId),isNew:false,busiest:false,animals:[]});
-    for(const id of row.enemies || [])
-      if(ENEMIES[id] && !r.animals.some(a=>a.id===id)) r.animals.push({id,name:nameOf(id),isNew:false});
+    for(const id of row.enemies || []) {
+      if(!ENEMIES[id] || r.animals.some(a=>a.id===id)) continue;
+      r.animals.push({id,name:tierName(id,s.chapter),isNew:false,tier:tierOf(id,s.chapter)});
+      if(!ids.includes(id)) ids.push(id);
+    }
   }
-  return {roads:inOrder([...roads.values()]),animals:[],boss:null};
+  return {roads:inOrder([...roads.values()]),animals:[],tiers:tiersOf(ids,s.chapter),boss:null,returning:[],hills:[],skills:[]};
 }

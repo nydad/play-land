@@ -1,5 +1,5 @@
 const moveKeys = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
-const gameKeys = new Set(['KeyQ','KeyE','KeyT','KeyU','KeyX','KeyN','KeyF','KeyC','KeyV','Enter','Space','Tab','Escape','KeyP',
+const gameKeys = new Set(['KeyQ','KeyE','KeyT','KeyU','KeyX','KeyN','KeyF','KeyC','KeyV','KeyG','Enter','Space','Tab','Escape','KeyP',
   'Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8']);
 export function makeInput(joy, blocked, action, modalKey, cancelSell) {
   const move = {x:0,z:0};

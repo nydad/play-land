@@ -68,6 +68,9 @@ const symbols = {
   star:path('m20 2 5 11 12 2-9 9 2 13-10-6-11 6 2-13-9-9 13-2z',gold),
   // Points up (north); the chapter briefing turns it to the side a road comes from.
   arrow:path('M20 4 35 21h-9v14H14V21H5z',cream),
+  // v2.1 high ground (언덕 터): a grassy mound with a flag on top.
+  hill:path('M2 35q7-17 18-17t18 17z','#9ec965')+path('M20 18V4','none',ink,2.2)+path('m21 4 10 3.5-10 3.5z','#eb6551')+
+    path('m9 31 4-5m11 5 4-4','none','#6f8f3e',1.8),
 };
 // Branch miniatures retain the base silhouette with a distinct piece of equipment.
 const detail = (baseIcon, motif) => `<g transform="translate(-1 3) scale(.88)">${baseIcon}</g><g transform="translate(18 0) scale(.56)">${motif}</g>`;

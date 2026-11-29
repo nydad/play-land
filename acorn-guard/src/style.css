@@ -131,6 +131,9 @@ html, body {
 .ag-tools { position: absolute; right: 0; top: 0; display: flex; gap: 7px; }
 #ui .ag-tools button { padding: 5px; width: 46px; height: 46px; border-radius: 17px; display: grid; place-items: center; }
 .ag-tools .ag-icon { width: 27px; height: 27px; }
+/* v2.1 play speed: 1× / 1.5× / 2×, lit while the forest runs fast. */
+#ui .ag-tools .ag-speed { width: auto; min-width: 46px; padding: 3px 6px; font-size: 17px; letter-spacing: -.03em; }
+#ui .ag-tools .ag-speed.fast { background: var(--gold); }
 #ui .ag-map {
   position: absolute; right: 0; top: 60px;
   width: 120px; height: 120px; padding: 3px;
@@ -175,10 +178,24 @@ html, body {
 }
 #ui .ag-context:disabled { opacity: 1; }
 .ag-preview { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; white-space: nowrap; }
-.ag-forecast-art { display: flex; min-width: 0; overflow: hidden; }
+.ag-forecast-art { display: flex; flex: none; align-items: center; gap: 5px; }
+.ag-forecast-mod { display: flex; flex: none; }
+.ag-forecast-mod:empty { display: none; }
+.ag-forecast-mod .ag-art { width: 19px; height: 19px; }
 .ag-forecast-art .ag-art { width: 19px; height: 19px; }
-/* Next-wave threats, each with the unlocked towers that counter it. Stays on the one wave row. */
-.ag-forecast-threats { display: flex; flex: none; gap: 3px; }
+/* v2.1: the next wave by road. The arrow points to the side the road comes from (N up, as the camera looks). */
+.ag-way { display: inline-flex; flex: none; align-items: center; gap: 1px; padding-right: 2px; border-radius: 8px; background: #fff3d61a; }
+.ag-way.surge { box-shadow: inset 0 0 0 1px #ffb15c; background: #ff9b5a33; }
+.ag-way-sign { display: inline-flex; align-items: center; gap: 0; padding: 0 4px 0 1px; margin-right: 1px; border-radius: 7px; background: var(--sky); color: var(--ink); font-size: 12px; line-height: 17px; }
+#ui .ag-way-sign .ag-art { width: 13px; height: 13px; }
+.ag-way [data-side="E"] { rotate: 90deg; }
+.ag-way [data-side="S"] { rotate: 180deg; }
+.ag-way [data-side="W"] { rotate: -90deg; }
+#ui .ag-way .ag-face { width: 19px; height: 19px; padding: 0; background: none; }
+.ag-way .ag-face.tiered { box-shadow: 0 0 0 1.5px var(--tier); }
+/* Next-wave threats, each with the unlocked towers that counter it. Stays on the one wave row; where the
+   row is short the roads keep their room and the last threats are cut. */
+.ag-forecast-threats { display: flex; flex: 0 1 auto; min-width: 0; overflow: hidden; gap: 3px; }
 .ag-threat { display: inline-flex; align-items: center; padding: 0 3px 0 1px; border-radius: 8px; background: #fff3d61f; box-shadow: inset 0 0 0 1px #ffe2a35c; }
 .ag-threat > .ag-art { width: 17px; height: 17px; }
 .ag-threat > .ag-art + .ag-art { width: 14px; height: 14px; margin-left: -1px; }
@@ -337,6 +354,13 @@ html, body {
 .ag-price { display: inline-flex; gap: 2px; align-items:center; justify-content: center; padding: 1px 7px; border-radius: 12px; background: #fae6ac; font-size: 14px; }
 .ag-price .ag-art { width: 18px; height: 18px; }
 .ag-reason { color: #7c3e2e; font-size: 12px; }
+/* v2.1 tray: the roads a tower reaches, a hill pad's longer reach and the "지금 필요" badge. */
+.ag-lanes { color: #3d5a62; font-size: 11px; line-height: 1.15; }
+.ag-lanes.hill { color: #3d5a22; }
+.ag-tray-title.hill { color: #3d5a22; }
+/* Pinned to the card's corner like the 추천 ribbon, so it never makes the card taller. */
+.ag-need { position: absolute; top: 4px; right: 3px; padding: 1px 4px; border: 1px solid #b5573f; border-radius: 7px 3px;
+  background: #ffe0d1; color: #7a3424; font-size: 10px; line-height: 1.2; rotate: 5deg; box-shadow: 0 1px 0 #b5573f; }
 /* "잘 잡는 / 못 잡는" chips on build cards, the tower panel and the tower book (§20.1). */
 .ag-roles { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 3px; margin-bottom: auto; line-height: 1.15; }
 .ag-roles > span { padding: 1px 4px; border-radius: 6px; font-size: 10px; border: 1px solid; }
@@ -445,6 +469,14 @@ html, body {
 }
 .ag-logo > .ag-art { width:.93em; height:.93em; margin-top:3px; margin-bottom:-.08em; rotate:14deg; }
 .ag-logo > b { color:#fffbeb; }
+/* v2.1 start screen: the difficulty of a new run. */
+.ag-levels { width:min(100%,266px); display:grid; grid-template-columns:auto 1fr; align-items:center; gap:3px 7px;
+  padding:5px 7px 6px; border:2px solid var(--ink); border-radius:18px; background:#fff6dfe6; box-shadow:0 3px 0 #694326; }
+.ag-level-label { font-size:15px; }
+.ag-level-row { display:flex; gap:4px; }
+#ui .ag-level-row button { flex:1; min-width:0; min-height:36px; padding:3px 4px; border-radius:12px; font-size:15px; box-shadow:0 2px 0 #8b6844; }
+#ui .ag-level-row button.selected { background:var(--gold); }
+.ag-level-note { grid-column:1/-1; font-size:12px; line-height:1.2; color:#5a4030; text-align:center; }
 #ui .ag-title > button { width:min(100%,266px); min-height:50px; padding:9px 20px; border-width:3px; border-radius:22px; font-size:22px; box-shadow:0 4px 0 #694326,0 8px 16px #39200e44; }
 #ui .ag-title > button.ag-secondary { width:min(100%,210px); min-height:44px; border-width:2px; font-size:16px; }
 .ag-title > button small { color:#354e51; }
@@ -488,7 +520,7 @@ html, body {
 .ag-panel.ag-briefing {width:min(100%,560px);overflow:hidden;padding-bottom:17px;}
 .ag-briefing .ag-heading {font-size:clamp(22px,4vw,27px);}
 .ag-panel > .ag-brief-body {
-  flex:0 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px;
+  flex:0 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px;
   margin:-5px -9px 0;padding:5px 9px 12px;text-align:left;
   overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
   scrollbar-width:thin;scrollbar-color:#c8a17a transparent;
@@ -496,34 +528,49 @@ html, body {
   -webkit-mask-image:linear-gradient(transparent,#000 6px calc(100% - 14px),transparent);
   mask-image:linear-gradient(transparent,#000 6px calc(100% - 14px),transparent);
 }
-.ag-brief-body > * {flex-shrink:0;}
+.ag-brief-body > *, .ag-brief-col > * {flex-shrink:0;}
+.ag-brief-col {display:contents;}
 .ag-brief-body > p {font-size:15px;line-height:1.3;text-align:center;}
-.ag-brief-body .ag-subheading {margin-top:2px;font-size:15px;color:#715035;}
-.ag-roads {display:grid;gap:6px;}
-.ag-road {display:flex;align-items:center;flex-wrap:wrap;gap:4px 5px;padding:6px 7px;border:1.5px solid #c6a780;border-radius:14px;background:#fffaf0;}
+.ag-brief-body .ag-subheading {font-size:14px;color:#715035;}
+.ag-roads {display:grid;gap:5px;}
+/* One line per road (v2.1): where it comes from, then its animals' faces. */
+.ag-road {display:flex;align-items:center;gap:4px;padding:3px 5px 3px 4px;border:1px solid #c6a780;border-radius:13px;background:#fffaf0;}
 .ag-road.new {border-color:#b98a2c;background:#fff1c9;}
-.ag-road-sign {display:inline-flex;align-items:center;gap:4px;padding:2px 9px 2px 4px;border:1.5px solid var(--ink);border-radius:11px;background:var(--sky);font-size:16px;}
-.ag-road-sign .ag-art {width:21px;height:21px;}
-.ag-road-sign [data-side="E"] {rotate:90deg;}
-.ag-road-sign [data-side="S"] {rotate:180deg;}
-.ag-road-sign [data-side="W"] {rotate:-90deg;}
-.ag-tag {padding:1px 6px;border:1px solid #876133;border-radius:3px 7px;background:var(--gold);font-size:12px;}
+.ag-road-sign {display:inline-flex;flex:none;align-items:center;gap:2px;padding:1px 6px 1px 2px;border:1.5px solid var(--ink);border-radius:11px;background:var(--sky);font-size:14px;}
+.ag-road-sign .ag-art {width:18px;height:18px;}
+:is(.ag-road-sign,.ag-way) [data-side="E"] {rotate:90deg;}
+:is(.ag-road-sign,.ag-way) [data-side="S"] {rotate:180deg;}
+:is(.ag-road-sign,.ag-way) [data-side="W"] {rotate:-90deg;}
+.ag-road-faces {display:flex;flex-wrap:wrap;gap:4px 3px;min-width:0;flex:1;padding:2px;}
+.ag-tag {flex:none;padding:0 4px;border:1px solid #876133;border-radius:3px 7px;background:var(--gold);font-size:11px;}
 .ag-tag.busy {border-color:#d9a28f;background:#f9ddd2;color:#7a3424;}
-.ag-face {display:inline-flex;align-items:center;gap:3px;padding:2px 7px 2px 3px;border-radius:10px;background:#f6e2b7;font-size:14px;}
-.ag-face .ag-art {width:23px;height:23px;}
-.ag-face small {padding:0 4px;border-radius:6px;background:var(--gold);font-size:11px;}
-.ag-brief-boss {display:grid;grid-template-columns:36px 1fr;gap:0 8px;align-items:center;padding:6px 9px;border:1.5px solid #6d3227;border-radius:14px;background:#ffe3d3;}
-.ag-brief-boss .ag-art {grid-row:1/3;width:36px;height:36px;}
-.ag-brief-boss b {font-size:15px;}
-.ag-brief-boss small {font-size:13px;color:#624c39;}
+/* An animal's face; a ring in its colour tier's tint, a gold dot when it is new this chapter. */
+.ag-face {position:relative;width:23px;height:23px;padding:2px;border-radius:50%;background:#f6e2b7;}
+.ag-face.tiered {box-shadow:0 0 0 2px var(--tier);}
+.ag-face.new::after {content:'';position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:var(--gold);border:1.5px solid var(--ink);}
+.ag-brief-boss {display:grid;grid-template-columns:34px 1fr;gap:1px 8px;align-items:center;padding:4px 8px;border:1.5px solid #6d3227;border-radius:14px;background:#ffe3d3;}
+.ag-brief-boss .ag-art {grid-row:1/4;width:34px;height:34px;}
+.ag-brief-boss b {font-size:15px;line-height:1.2;}
+.ag-brief-boss small {font-size:13px;line-height:1.25;color:#624c39;}
+.ag-brief-boss .ag-brief-answer {color:#2e5531;}
+.ag-brief-boss.back {border-style:dashed;background:#fff1e6;}
+.ag-brief-boss.back .ag-art {width:28px;height:28px;}
+.ag-brief-boss.back b {font-size:14px;}
+/* v2.1 colour tiers: the tint names the trait. */
+.ag-brief-tiers {gap:4px;}
+.ag-tier-row {display:grid;grid-template-columns:auto 1fr;gap:0 7px;align-items:center;font-size:14px;line-height:1.2;}
+.ag-tier-chip {grid-row:1/3;min-width:3.6em;padding:2px 6px;border:2px solid var(--tier);border-radius:9px;text-align:center;font-size:13px;
+  background:#f6e2b7;background:color-mix(in srgb,var(--tier) 45%,#fff8ea);}
+.ag-tier-row small {font-size:12.5px;color:#624c39;}
 .ag-brief-list {display:grid;}
-.ag-brief-row {display:grid;grid-template-columns:28px 4.7em 1fr;gap:2px 7px;align-items:center;padding:5px 2px;font-size:15px;}
+.ag-brief-row {display:grid;grid-template-columns:28px 4.7em 1fr;gap:2px 7px;align-items:center;padding:3px 2px;font-size:15px;}
 .ag-brief-row + .ag-brief-row {border-top:1px dashed #d8c19c;}
 .ag-brief-row > .ag-art {width:28px;height:28px;}
-.ag-brief-towers .ag-brief-row {grid-template-columns:28px 5.8em 1fr;}
+.ag-brief-towers .ag-brief-row, .ag-brief-skills .ag-brief-row {grid-template-columns:28px 5.8em 1fr;}
+.ag-brief-notes kbd {padding:0 5px;border:1.5px solid var(--ink);border-bottom-width:2.5px;border-radius:6px;background:#fff;font:inherit;font-size:12px;}
 .ag-brief-notes {display:flex;flex-wrap:wrap;gap:3px 4px;font-size:13px;line-height:1.2;color:#624c39;}
 .ag-brief-notes > :is(.good,.weak) {padding:1px 5px;border:1px solid;border-radius:6px;}
-.ag-brief-body > .ag-brief-tip {display:flex;align-items:center;justify-content:center;gap:5px;padding:5px 9px;border-radius:12px;background:#e1f0d4;color:#2e5531;font-size:14px;}
+.ag-brief-body .ag-brief-tip {display:flex;align-items:center;justify-content:center;gap:5px;padding:5px 9px;border-radius:12px;background:#e1f0d4;color:#2e5531;font-size:14px;line-height:1.25;text-align:left;}
 .ag-brief-tip .ag-art {width:24px;height:24px;}
 
 .ag-overlay[data-screen="festival"] {place-items:end;background:transparent;}
@@ -586,7 +633,7 @@ html, body {
 }
 @media (max-width: 600px) {
   .ag-hud {inset:calc(var(--safe-t) + 7px) calc(var(--safe-r) + 6px) auto calc(var(--safe-l) + 6px);
-    display:grid;grid-template-columns:minmax(64px,1fr) minmax(117px,1.35fr) 92px;align-items:start;gap:4px;}
+    display:grid;grid-template-columns:minmax(60px,1fr) minmax(112px,1.35fr) auto;align-items:start;gap:4px;}
   .ag-wallet,.ag-barn-pill,.ag-tools {position:static;transform:none;}
   .ag-wallet {justify-self:start;max-width:100%;gap:1px;font-size:clamp(16px,5.1vw,23px);min-height:39px;padding:2px 6px 2px 3px;}
   .ag-wallet b {min-width:0;overflow:hidden;text-overflow:ellipsis;}
@@ -595,8 +642,9 @@ html, body {
   .ag-barn-pill > div {min-width:0;}
   .ag-barn-pill .ag-icon {width:23px;height:23px;}
   .ag-hp-line small {font-size:10px;}
-  .ag-tools {gap:4px;}
+  .ag-tools {gap:3px;}
   #ui .ag-tools button {width:44px;height:44px;border-radius:15px;}
+  #ui .ag-tools .ag-speed {width:auto;min-width:32px;padding:2px;font-size:13px;letter-spacing:-.05em;}
   .ag-wallet {min-height:23px;height:23px;padding-block:0;font-size:17px;border-radius:10px;box-shadow:0 2px 0 #805a35;}
   .ag-wallet .ag-icon {width:19px;height:19px;}
   .ag-level {top:26px;gap:2px;padding:0 4px;font-size:11px;box-shadow:0 2px 0 #805a35;}
@@ -612,7 +660,8 @@ html, body {
   .ag-context[aria-expanded="true"] .ag-lesson {max-height:4.8em;overflow-y:auto;touch-action:pan-y;}
   .ag-boss {min-width:min(180px,100%);padding:3px 5px;gap:1px 3px;font-size:12px;}
   .ag-boss-art .ag-icon {width:20px;height:20px;}
-  .ag-forecast-art .ag-art {width:16px;height:16px;}
+  :is(.ag-forecast-art,.ag-forecast-mod) .ag-art {width:16px;height:16px;}
+  #ui .ag-way .ag-face {width:17px;height:17px;}
   .ag-streak {left:auto;right:0;top:104px;justify-items:end;}
   .ag-combo {gap:1px;padding:2px 4px;font-size:12px;}
   .ag-fever-ring {width:18px;height:18px;}
@@ -673,8 +722,12 @@ html, body {
   .ag-perk-card > span:not(.ag-art) {grid-column:2/4;grid-row:2;font-size:14px;}
   .ag-perk-card.epic::after {top:3px;right:7px;font-size:15px;}
 }
+/* Below 340 px the barn pill needs the room: the speed is chosen in the pause menu's settings (and G). */
+@media (max-width: 340px) {
+  #ui .ag-tools .ag-speed {display:none;}
+}
 @media (max-width: 370px) {
-  .ag-hud {grid-template-columns:minmax(64px,1fr) minmax(108px,1.2fr) 92px;gap:2px;}
+  .ag-hud {grid-template-columns:minmax(58px,1fr) minmax(106px,1.2fr) auto;gap:2px;}
   .ag-wallet {padding-right:4px;font-size:16px;}
   .ag-wallet .ag-icon {width:22px;}
   .ag-barn-pill {font-size:12px;}
@@ -689,6 +742,12 @@ html, body {
 /* An upright phone: the sheet spans the screen, so the skills unfold into one row above it.
    Everywhere else the sheet leaves them their corner and they never move. */
 @media (max-width: 600px) and (min-height: 501px), (max-width: 600px) and (orientation:portrait) {
+  /* The label and the threats on the first line, the roads on their own line below (two at most). */
+  .ag-preview {flex-wrap:wrap;row-gap:2px;}
+  .ag-forecast-threats {order:1;flex:1 1 0;}
+  /* The call button's overlap line wraps instead of squeezing the forecast into a column. */
+  #ui .ag-call {max-width:118px;white-space:normal;text-align:center;}
+  .ag-forecast-art {order:2;flex:1 0 100%;flex-wrap:wrap;gap:2px 4px;}
   .ag-bottom {--skills-w:0px;}
   .ag-bottom:has(.ag-tray.open) .ag-skills {bottom:calc(var(--sheet-h,180px) + 10px);grid-template-columns:repeat(4,auto);}
   .ag-bottom:has(.ag-tray.open) .ag-skills > * {grid-area:auto;}
@@ -697,6 +756,8 @@ html, body {
   .ag-streak {top:0;left:clamp(105px,17vw,158px);right:auto;justify-items:start;}
   .ag-band:has(.ag-events:not([hidden]),.ag-reel:not([hidden])) {flex-direction:row;align-items:start;justify-content:center;}
   .ag-band .ag-wave-row {width:auto;min-width:0;flex:0 1 auto;}
+  /* A notice beside the wave row keeps a readable width; the forecast gives way while it shows. */
+  .ag-band .ag-notice-slot {flex:0 0 auto;min-width:min(40%,190px);max-width:50%;}
   .ag-overlay {padding-block:calc(var(--safe-t) + 6px) calc(var(--safe-b) + 7px);}
   .ag-panel {padding-block:10px;gap:6px;}
   .ag-panel > .ag-art {width:36px;height:36px;}
@@ -706,6 +767,18 @@ html, body {
   .ag-logo {font-size:32px;display:flex;align-items:center;gap:3px;}
   #ui .ag-title > button {min-height:44px;font-size:17px;padding-block:4px;}
   .ag-tray-body {max-height:36dvh;}
+  /* A short screen keeps a build card to its face, name, matchups, roads and price (the role is in the book),
+     and the sheet is one card tall so the price is never cut off. */
+  .ag-build-card > .ag-art {width:30px;height:30px;}
+  .ag-build-card > .ag-role {display:none;}
+  .ag-tray-body:has(.ag-build-list) {max-height:42dvh;}
+  /* The call button's overlap line wraps, leaving the forecast its roads. */
+  #ui .ag-call {max-width:150px;white-space:normal;text-align:center;}
+  /* The briefing spreads into two columns: the roads and bosses beside the tiers, newcomers and openings. */
+  .ag-panel.ag-briefing {width:min(100%,720px);}
+  .ag-panel > .ag-brief-body {display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:4px 14px;}
+  .ag-brief-body > p {grid-column:1/-1;}
+  .ag-brief-col {display:flex;flex-direction:column;gap:6px;min-width:0;}
 }
 .ag-no-flash .ag-edge.low {animation:none;opacity:.15;}
 .ag-no-shake .ag-barn-pill.low .ag-icon {animation:none;}

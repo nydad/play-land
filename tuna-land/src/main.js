@@ -8,6 +8,7 @@ import { initShareButtons, showSharedRecord } from './share.js';
 import { initPlanUI } from './treeui.js';
 import { CARD_IDS, buildStageCards, anyCardOpen } from './cards.js';
 import { adminStage, initAdmin, restartForAdmin, buyAdminDoor } from './admin.js';
+import { initPlayLand } from './playland.js';
 // 메뉴 설정과 낮은 세로 화면의 완성 카드 간격
 import './css/menu.css';
 // 4~6단계 공통 딱지와 카드 테를 불러온다. 참치 나라와 참치 페스티벌의 덧꾸밈은 nation.js와 festival.js가 각각 불러온다.
@@ -434,6 +435,8 @@ $('btn-retry').addEventListener('click', () => {
   $('btn-reset').hidden = true;
 });
 $('btn-reload').addEventListener('click', () => location.reload());
+// play land 사이트 빌드에서만: 허브로 돌아가는 단추와 사이트의 서비스 워커(playland.js)
+initPlayLand({ save: () => game && game.save() });
 document.addEventListener('visibilitychange', () => {
   if (!game) return;
   if (document.hidden) {

@@ -754,19 +754,30 @@ html, body {
 }
 @media (max-height: 500px) and (orientation:landscape) {
   .ag-streak {top:0;left:clamp(105px,17vw,158px);right:auto;justify-items:start;}
-  .ag-band:has(.ag-events:not([hidden]),.ag-reel:not([hidden])) {flex-direction:row;align-items:start;justify-content:center;}
+  /* v2.1: a notice beside the wave row keeps a readable width (the forecast gives way while it shows), and
+     the band grows to the notice's two or three lines instead of clipping its second half. */
+  .ag-band:has(.ag-events:not([hidden]),.ag-reel:not([hidden])) {flex-direction:row;align-items:start;justify-content:center;
+    max-height:calc(43dvh - var(--band-top));}
   .ag-band .ag-wave-row {width:auto;min-width:0;flex:0 1 auto;}
-  /* A notice beside the wave row keeps a readable width; the forecast gives way while it shows. */
-  .ag-band .ag-notice-slot {flex:0 0 auto;min-width:min(40%,190px);max-width:50%;}
+  .ag-band .ag-notice-slot {flex:0 0 auto;min-width:min(40%,190px);max-width:62%;}
+  .ag-events[data-kind="boss"] {font-size:17px;}
   .ag-overlay {padding-block:calc(var(--safe-t) + 6px) calc(var(--safe-b) + 7px);}
   .ag-panel {padding-block:10px;gap:6px;}
   .ag-panel > .ag-art {width:36px;height:36px;}
-  .ag-panel.ag-title {padding-block:3px 9px;gap:6px;}
+  /* v2.1: the difficulty picker takes one short row, so a title with a save and the endless forest still fits. */
+  .ag-panel.ag-title {padding-block:3px 9px;gap:5px;}
   .ag-brand {margin:0;min-height:0;}
-  .ag-logo-img {max-height:24dvh;}
+  .ag-logo-img {max-height:20dvh;}
   .ag-logo {font-size:32px;display:flex;align-items:center;gap:3px;}
   #ui .ag-title > button {min-height:44px;font-size:17px;padding-block:4px;}
+  .ag-levels {padding:2px 6px 3px;gap:1px 6px;}
+  #ui .ag-level-row button {min-height:30px;padding-block:0;font-size:14px;}
+  .ag-level-note {font-size:11px;line-height:1.1;}
   .ag-tray-body {max-height:36dvh;}
+  /* v2.1: the skill pad keeps its corner, so the tower panel is narrower and its lines wrap: the sheet grows to
+     fit it, and where it still has to scroll (568×320) the upgrade, aim and sell buttons stay pinned in view. */
+  .ag-tray-body:has(.ag-tower-summary) {max-height:46dvh;}
+  .ag-tray-body > .ag-tower-actions {position:sticky;bottom:0;z-index:1;margin-top:0;padding-top:6px;background:var(--paper);}
   /* A short screen keeps a build card to its face, name, matchups, roads and price (the role is in the book),
      and the sheet is one card tall so the price is never cut off. */
   .ag-build-card > .ag-art {width:30px;height:30px;}

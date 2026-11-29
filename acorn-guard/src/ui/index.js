@@ -117,13 +117,38 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const xpBar=level.querySelector('i'),levelText=level.querySelector('b'),hpBar=barn.querySelector('i'),barnText=barn.querySelector('b'),hpText=barn.querySelector('small');
   const audio=find('audio'),map=find('map'),call=find('call'),preview=find('preview'),boss=find('boss'),ult=find('ult'),combo=find('combo');
   const eventBox=find('events'),edge=find('edge'),danger=find('danger'),trayNode=find('tray'),honey=find('honey');
-  const rally=find('rally'),log=find('log'),hpMeter=hpBar.parentElement,speed=find('speed');
+  const rally=find('rally'),log=find('log'),hpMeter=hpBar.parentElement,speed=find('speed'),skills=find('skills'),bottom=find('bottom');
   const waveHints=makeWaveHints(find('context'),preview,find('lesson'));
   const eventArt=eventBox.firstChild,eventTitle=eventBox.querySelector('b'),eventDesc=eventBox.querySelector('small');
   const bossTitle=boss.querySelector('b'),bossCount=boss.querySelector('em'),bossBar=boss.querySelector('i');
   const bossHp=find('boss-hp'),bossHpName=bossHp.querySelector('small'),bossHpBar=bossHp.querySelector('i');
   const drawMap=makeMap(map.querySelector('canvas')),world=makeWorld(find('world'),trayNode,find('safe'),worldToScreen);
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+  // v2.1 review: on an upright phone the hero skills sit in a row above the open build sheet (style.css). The sheet
+  // opening, closing or changing height used to move them at once while it slid: they snapped between the corner
+  // and the row and dropped behind the rising sheet for most of its slide (a blink). Now the pad takes its new
+  // place at once and each button glides there from where it was, on the sheet's own curve (.ag-tray), so it stays
+  // above the sheet's edge all the way.
+  const SHEET_GLIDE={duration:190,easing:'cubic-bezier(.2,.9,.3,1.1)'};
+  let sheetH=0;
+  function moveSkills(change) {
+    const buttons=[...skills.children].filter(b=>!b.hidden),from=buttons.map(b=>b.getBoundingClientRect());
+    for(const b of buttons) b._agGlide?.cancel();
+    change();
+    if(game.hidden || game.inert || reduced.matches) return;
+    buttons.forEach((b,i)=>{
+      const to=b.getBoundingClientRect(),dx=Math.round(from[i].left-to.left),dy=Math.round(from[i].top-to.top);
+      if(dx || dy) b._agGlide=b.animate([{translate:dx+'px '+dy+'px'},{translate:'0px 0px'}],SHEET_GLIDE);
+    });
+  }
+  // --sheet-h: the sheet's height, for the row above it.
+  function setSheet(h) {
+    if(h!==sheetH) {sheetH=h;bottom.style.setProperty('--sheet-h',h+'px');}
+  }
+  new ResizeObserver(()=>{
+    const h=Math.ceil(trayNode.getBoundingClientRect().height);
+    if(h!==sheetH) moveSkills(()=>setSheet(h));
+  }).observe(trayNode);
   const luck=makeLuckHud(root,reduced,onCrateResult,finishNotice);
   const settings=loadSettings();
   const comboCount=combo.firstElementChild,multi=combo.lastElementChild;
@@ -687,7 +712,12 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     }
     slow-=dt;
     if(slow<=0 || lastPad!==live.hero.padPlotId) {
-      slow=.12;lastPad=live.hero.padPlotId;hud(live,sim);tray.refresh(live,sim);mvp.track(live);
+      slow=.12;lastPad=live.hero.padPlotId;hud(live,sim);
+      // The sheet opens or closes in this refresh: the skill pad glides to its new place (moveSkills).
+      if(!!live.plots.find(p=>p.id===live.hero.padPlotId)?.open!==trayNode.classList.contains('open'))
+        moveSkills(()=>{tray.refresh(live,sim);setSheet(Math.ceil(trayNode.getBoundingClientRect().height));});
+      else tray.refresh(live,sim);
+      mvp.track(live);
       world.refresh(live,sim,sim.recommendPlotId());drawMap(live);
     }
     world.position();

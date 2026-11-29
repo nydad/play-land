@@ -281,11 +281,12 @@ html, body {
 .ag-pin.suggested > span {left:-19px; width:38px; border-radius:10px; background:var(--gold); font-size:13px;}
 .boost-pad .ag-tag-text {width:max-content;max-width:104px;white-space:normal;word-break:keep-all;text-align:center;line-height:1.12;background:#ffedbd;}
 /* --skills-w: the corner the build sheet leaves to the hero skills (0 where the sheet spans the screen). */
-.ag-bottom { --skills-w: 152px; position: absolute; bottom: calc(var(--safe-b) + 13px); left: calc(var(--safe-l) + 13px); right: calc(var(--safe-r) + 13px); }
-/* Hero skills (v2.1): a 2x2 pad in the corner. Horn and log on top, honey beside the barrage. */
+.ag-bottom { --skills-w: 152px; position: absolute; bottom: calc(var(--safe-b) + 13px); left: calc(var(--safe-l) + 13px); right: calc(var(--safe-r) + 13px); isolation: isolate; }
+/* Hero skills (v2.1): a 2x2 pad in the corner. Horn and log on top, honey beside the barrage. Drawn over the sheet,
+   which a gliding button may cross while the sheet grows (ui/index.js moveSkills). */
 .ag-skills {
-  position: absolute; bottom: 0; right: 3px; display: grid; grid-template-columns: auto auto; gap: 6px 8px;
-  place-items: center; transition: bottom .2s ease-out;
+  position: absolute; bottom: 0; right: 3px; z-index: 1; display: grid; grid-template-columns: auto auto; gap: 6px 8px;
+  place-items: center;
 }
 .ag-skills > :nth-child(1) { grid-area: 1/1; }
 .ag-skills > :nth-child(2) { grid-area: 1/2; }
@@ -736,8 +737,8 @@ html, body {
   .ag-build-card .ag-role {font-size:11px;}
   .ag-panel .ag-heading {font-size:23px;}
 }
-/* An upright phone: the sheet spans the screen, so the skills unfold into one row above it.
-   Everywhere else the sheet leaves them their corner and they never move. */
+/* An upright phone: the sheet spans the screen, so the skills unfold into one row above it (each button glides
+   there with the sheet: ui/index.js moveSkills). Everywhere else the sheet leaves them their corner and they never move. */
 @media (max-width: 600px) and (min-height: 501px), (max-width: 600px) and (orientation:portrait) {
   /* The label and the threats on the first line, the roads on their own line below (two at most). */
   .ag-preview {flex-wrap:wrap;row-gap:2px;}

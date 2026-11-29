@@ -42,18 +42,18 @@ export const TOWERS = {
     // 160-200 DPS on anything, the least per acorn of every Lv5 branch); the rapid sling hits runners
     // and anything in the air 1.6×.
     // Fifth round (value check): at 2.4× the Lv5 sniper sat fifth per acorn on elites and below
-    // half the queen on armour, so a maxed sniper felt like a plain sling. Now 2.6× (the crit stays
-    // inside the D9 budget): level with the lens on a lone boss per acorn, behind the dear mirrors on
-    // crowned columns. At 3× it out-killed every boss so cheaply that slings beat hives in chapters
-    // 4-5 (strategy-probe no-hive, ten seeds).
-    branch('sniper', '저격 망루', '보스·정예·갑옷 한 마리에 좋아요 · 그들에게 2.6배, 아주 멀리서',
-      [shot(154, 0.55, 10, { hunt: { mul: 2.6, tags: ['tank', 'armored'] } }),
-       shot(230, 0.6, 12, { crit: 0.25, hunt: { mul: 2.6, tags: ['tank', 'armored'] } })],
+    // half the queen on armour, so a maxed sniper felt like a plain sling. Now 3× (the crit stays
+    // inside the D9 budget): the cheapest boss killer per acorn (the lens still hits a boss twice as
+    // hard per plot), behind the dear mirrors on crowned columns. 2.6× left newcomers stuck in
+    // chapter 2 and did not change the no-hive control (the reach, not the multiplier, decides it).
+    branch('sniper', '저격 망루', '보스·정예·갑옷 한 마리에 좋아요 · 그들에게 3배, 아주 멀리서',
+      [shot(154, 0.55, 10, { hunt: { mul: 3, tags: ['tank', 'armored'] } }),
+       shot(230, 0.6, 12, { crit: 0.25, hunt: { mul: 3, tags: ['tank', 'armored'] } })],
       { air: true, dtype: 'pierce', limit: 8, strong: ['tank', 'armored', 'flying'], weak: ['swarm'] }),
-    // Fifth round: 2.2× (was 1.6×); on its own prey it did half the queen's damage per acorn.
-    branch('rapid', '연발 새총', '빠른 적과 하늘 무리에 좋아요 · 그들에게 2.2배',
-      [shot(19, 1.5, 6, { shots: 3, hunt: { mul: 2.2, tags: ['fast', 'flying'] } }),
-       shot(23, 1.8, 6.5, { shots: 4, hunt: { mul: 2.2, tags: ['fast', 'flying'] } })],
+    // Fifth round: 2.4× (was 1.6×); on its own prey it did half the queen's damage per acorn.
+    branch('rapid', '연발 새총', '빠른 적과 하늘 무리에 좋아요 · 그들에게 2.4배',
+      [shot(19, 1.5, 6, { shots: 3, hunt: { mul: 2.4, tags: ['fast', 'flying'] } }),
+       shot(23, 1.8, 6.5, { shots: 4, hunt: { mul: 2.4, tags: ['fast', 'flying'] } })],
       { strong: ['fast', 'flying'], weak: ['armored', 'swarm'] })),
   cannon: family('cannon', '밤송이 대포', '밤송이가 터져 땅 위의 무리를 맞혀요', 1, 150, false, 'blast',
     roles('attack', ['swarm', 'armored'], ['fast', 'flying', 'hidden']),

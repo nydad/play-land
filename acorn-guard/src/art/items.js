@@ -1,6 +1,6 @@
 import { cached } from './rig.js';
 import { PAL as P } from './palette.js';
-import { group,oval,rod,sweep,geometryOf,sides } from './geo.js';
+import { group,oval,rod,box,sweep,geometryOf,sides,TAU } from './geo.js';
 import { acorn,burr,pinecone,cutout,stamp } from './details.js';
 
 function insect(p,hornet) {
@@ -53,3 +53,34 @@ export function makeProjectileGeometry(kind) {
   const model=kind==='rapid'?'pinecone':kind;
   return cached('projectile:'+model,()=>buildProjectile(model));
 }
+// v2.1 log roll: an oak log lying along X, centred on its own axis so the view can spin it about X.
+// Pale sawn ends, bark ridges, branch stubs and a moss patch break the tube so the roll reads from above.
+export const LOG = Object.freeze({ radius:.5, length:2.3 });
+function buildLog() {
+  const p=group(), r=LOG.radius, half=LOG.length/2;
+  rod(p,'#a06a42',[-half+.1,0,0],[half-.1,0,0],r,r*.94,12);
+  for(const s of sides){
+    const x=s*half, cap=s<0?r:r*.94;
+    // The sawn end: a pale rim seen from above, growth rings seen from the side.
+    rod(p,P.heartwood,[x-s*.1,0,0],[x,0,0],cap*1.02,cap*1.02,12);
+    rod(p,P.woodLight,[x,0,0],[x+s*.02,0,0],cap*.72,cap*.7,10);
+    rod(p,P.heartwood,[x+s*.02,0,0],[x+s*.035,0,0],cap*.42,cap*.4,8);
+    rod(p,P.wood,[x+s*.035,0,0],[x+s*.045,0,0],cap*.14,cap*.12,6);
+  }
+  // Bark ridges: [along X, angle around the log, length, colour].
+  for(const [x,a,len,c] of [[-.38,.3,1.1,P.barkDark],[.36,1.3,.9,'#c58f5e'],[-.1,2.3,1.5,P.barkDark],[.42,3.3,.8,'#c58f5e'],
+    [-.5,4.3,.8,P.barkDark],[.12,5.3,1.2,'#c58f5e']]){
+    const strip=box(p,c,x,r*.97*Math.cos(a),r*.97*Math.sin(a),len,.07,.17);
+    strip.rotation.x=a;
+  }
+  // Sawn-off branch stubs.
+  for(const [x,a,h] of [[-.6,.8,.22],[.62,2.85,.19],[.05,4.8,.16]]){
+    const c=Math.cos(a), n=Math.sin(a);
+    rod(p,'#8a5a3a',[x,r*.8*c,r*.8*n],[x,(r+h)*c,(r+h)*n],.12,.095,7);
+    rod(p,P.heartwood,[x,(r+h)*c,(r+h)*n],[x,(r+h+.015)*c,(r+h+.015)*n],.085,.08,7);
+  }
+  const moss=oval(p,P.leaf,.3,r*.97*Math.cos(TAU*.6),r*.97*Math.sin(TAU*.6),.34,.05,.22,8,4);
+  moss.rotation.x=TAU*.6;
+  return geometryOf(p,false);
+}
+export function makeLogGeometry() { return cached('log',buildLog); }

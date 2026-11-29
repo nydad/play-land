@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FEEL } from './feel.js';
 import { Layers, place } from './instances.js';
+import { HILL, LOG } from '../art/index.js';
 
 export class Items {
   constructor(scene, assets, batches, terrain, fx) {
@@ -18,6 +19,10 @@ export class Items {
     this.params = {};
     this.drops = [];
     this.coinStamp = new WeakMap();
+    // v2.1: rolling logs (age per id for the pop-in) and towers standing on high ground (Village.raised).
+    this.logAge = new Map();
+    this.logTick = 0;
+    this.raised = null;
   }
   fallingCone(e, s) {
     for (const q of s.projectiles) if (q.kind === 'ultCone' && q.x === e.x && q.z === e.z) return;
@@ -69,6 +74,35 @@ export class Items {
         thief,
       );
       n++;
+    }
+  }
+  // v2.1 log roll: each log lies across its road and rolls toward the burrow, spinning by the distance it
+  // has covered (log.d shrinks as it goes), with a small bounce and dust kicked up on the barn side.
+  rollLogs(s, dt, t) {
+    const fx = this.fx, r = LOG.radius;
+    let layer = this.layers.map.get('log');
+    if (!layer) layer = this.layers.layer('log', this.assets.geometry('makeLogGeometry'), this.material, 4);
+    const tick = Math.floor(t * 22), emit = tick !== this.logTick;
+    this.logTick = tick;
+    if (this.logAge.size > s.logs.length)
+      for (const id of this.logAge.keys()) if (!s.logs.some(log => log.id === id)) this.logAge.delete(id);
+    for (const log of s.logs) {
+      const age = this.logAge.get(log.id) ?? 0;
+      this.logAge.set(log.id, age + dt);
+      const grow = Math.min(1, age / 0.16), k = 0.5 + 0.5 * (1 - (1 - grow) ** 2);
+      const ground = this.terrain.height(log.x, log.z);
+      const ax = Math.cos(log.yaw), az = -Math.sin(log.yaw), bx = -az, bz = ax;
+      const y = ground + r * k + 0.09 * Math.abs(Math.sin(log.d * 1.7));
+      layer.add(place(log.x, y, log.z, k, k, k, log.yaw, log.d / r));
+      for (let i = -1; i <= 1; i++)
+        fx.mark(log.x + ax * i * 0.72, ground + 0.036, log.z + az * i * 0.72, 0.95 * k, 0x33213c, 0.5, 0);
+      if (!emit) continue;
+      const side = ((tick + log.id) % 3 - 1) * 0.78;
+      fx.particle('dust', log.x + bx * 0.6 + ax * side, ground + 0.2, log.z + bz * 0.6 + az * side,
+        bx * 1.3, 0.7, bz * 1.3, 0xf3e3c4, 0.42, 0.7, -0.5);
+      if (tick % 2 === 0)
+        fx.particle(tick % 4 ? 'leaf' : 'chip', log.x + ax * side, ground + 0.35, log.z + az * side,
+          bx * 2.2 + ax * side, 3, bz * 2.2 + az * side, tick % 4 ? 0xf08a2c : 0x9b6a43, 0.16, 0.6, 8);
     }
   }
   update(s, dt, t) {
@@ -127,14 +161,19 @@ export class Items {
         pitch = -Math.atan2(q.vy, Math.hypot(q.vx, q.vz));
       const wobble = bug ? 0.074 * Math.sin(t * 28 + q.id) : 0;
       const k = ult ? FEEL.coneScale : 1.5 * (jet ? 0.2 : 1);
+      // A tower on high ground stands HILL.top above the sim's muzzle: its shots ease down over 6 m.
+      const hill = this.raised?.get(q.owner);
+      const lift = hill ? HILL.top * Math.max(0, 1 - ((q.x - hill.x) ** 2 + (q.z - hill.z) ** 2) / 36) : 0;
       this.layer(q.kind).add(
-        place(q.x + wobble, q.y + wobble, q.z, k, k, jet ? 1.23 : k, yaw, pitch, bug ? wobble * 4 : 0),
+        place(q.x + wobble, q.y + lift + wobble, q.z, k, k, jet ? 1.23 : k, yaw, pitch, bug ? wobble * 4 : 0),
       );
       if (ult) {
         this.fx.beam(q.x, q.y + 0.2, q.z, q.x, q.y + 1.17, q.z, 0.13, 0xffcc67);
         this.fx.glow(q.x, q.y + 0.25, q.z, 0.41, 0xffb645);
       }
     }
+    if (s.logs?.length) this.rollLogs(s, dt, t);
+    else if (this.logAge.size) this.logAge.clear();
     this.params.t = t;
     let keep = 0;
     for (const d of this.drops) {
@@ -197,6 +236,7 @@ export class Items {
     this.currentCoins.clear();
     this.lastCoins.clear();
     this.goldDrops.clear();
+    this.logAge.clear();
     this.drops.length = 0;
     this.layers.clear();
     this.frame = 0;

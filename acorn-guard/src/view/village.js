@@ -3,7 +3,11 @@ import { levelCost } from '../data/towers.js';
 import { upgradeDiscount } from './reward-cues.js';
 import { FEEL } from './feel.js';
 import { ORCHARD_IDS } from '../data/map.js';
+import { HILL } from '../art/index.js';
 
+// v2.1 rally horn: the warm gold every tower wears while the horn's buff lasts.
+export const RALLY_TINT = 0xffc65a;
+const RALLY_GLOW = 0xa8691f, RALLY_WARM = 0xfff1cf;
 const warm = new THREE.Color(0xfff6bb),
   hot = new THREE.Color(0xff741e),
   beamColor = new THREE.Color();
@@ -34,7 +38,11 @@ export class Village {
     this.padModel = assets.rig('makePad').root;
     this.baseModel = assets.rig('makePlotBase').root;
     this.orchardModel = assets.rig('makeOrchardBase').root;
-    this.hillModel = assets.rig('makeHillBase').root;
+    // v2.1: plots on high ground, and the towers standing on them (id -> x,z) for the shots they launch.
+    this.high = new Set();
+    this.raised = new Map();
+    this.rally = false;
+    this.hornT = 0;
   }
   clear() {
     this.batches.remove(this.hero);
@@ -49,6 +57,10 @@ export class Village {
     this.towers.clear();
     this.towerById.clear();
     this.plots.clear();
+    this.high.clear();
+    this.raised.clear();
+    this.rally = false;
+    this.hornT = 0;
     this.recommend = null;
     this.wake = 0;
     this.step = 0;
@@ -62,6 +74,7 @@ export class Village {
     this.hero.rig.root.rotation.y = s.hero.yaw;
     this.hero.rig.root.scale.setScalar(1.35);
     this.barn.rig.root.position.set(s.barn.x, 0, s.barn.z);
+    for (const p of s.plots) if (p.high) this.high.add(p.id);
   }
   tower(t, dt, time, periodic) {
     let rec = this.towers.get(t.id);
@@ -71,12 +84,16 @@ export class Village {
         this.assets.rig('makeTower', t.type, t.level, t.branch),
         'tower/' + t.type + '/' + t.level + '/' + t.branch,
       );
-      Object.assign(rec, { level: t.level, branch: t.branch, family: t.type, yaw: t.yaw });
+      // High ground lifts the whole tower onto the mound (HILL.top).
+      Object.assign(rec, { level: t.level, branch: t.branch, family: t.type, yaw: t.yaw,
+        lift: this.high.has(t.plotId) ? HILL.top : 0 });
       this.towers.set(t.id, rec);
+      if (rec.lift) this.raised.set(t.id, t);
     }
     const rig = rec.rig,
-      root = rig.root;
-    root.position.set(t.x, 0, t.z);
+      root = rig.root,
+      lift = rec.lift;
+    root.position.set(t.x, lift, t.z);
     root.scale.setScalar(1.2 * pop(t.buildT));
     rec.yaw = turn(rec.yaw, t.yaw, 1 - Math.exp(-dt * 16));
     const p = this.params;
@@ -88,7 +105,22 @@ export class Village {
     p.heat = t.beams[0]?.heat ?? 0;
     p.t = time;
     rig.update(dt, p);
-    this.batches.sync(rec, t.stunned ? 0xacacb7 : 0xffffff, 0, t.stunned ? 0.78 : 0);
+    // v2.1 rally horn: while its buff lasts every working tower pulses warm, stands in a gold ring and
+    // sheds rising sparks (the notes below are the hero's own cheer).
+    const rallied = this.rally > 0 && t.type !== 'tree' && !t.stunned && !t.disabled;
+    const pulse = rallied ? 0.5 + 0.5 * Math.sin(time * 5.5 + t.id) : 0,
+      fade = rallied ? Math.min(1, this.rally / 0.8) : 0;
+    this.batches.sync(rec, t.stunned ? 0xacacb7 : rallied ? RALLY_WARM : 0xffffff,
+      (0.02 + 0.05 * pulse) * fade * this.fx.feel.flash, t.stunned ? 0.78 : 0);
+    if (rallied) {
+      this.fx.mark(t.x, 0.06, t.z, (lift ? 1.8 : 1.55) + 0.08 * pulse, RALLY_TINT, (0.5 + 0.4 * pulse) * fade, 0.9);
+      this.fx.glow(t.x, lift + 1.4, t.z, (2 + 0.25 * pulse) * fade, RALLY_GLOW, 0.4 + 0.6 * this.fx.feel.flash);
+      for (let i = 0; i < 2; i++) {
+        const a = time * 2.2 + t.id * 1.7 + i * Math.PI, rise = (time * 0.7 + t.id * 0.31 + i * 0.5) % 1;
+        this.fx.facingStar(t.x + 1.05 * Math.cos(a), lift + 0.5 + 2.1 * rise, t.z + 1.05 * Math.sin(a),
+          0.02 + 0.1 * Math.sin(Math.PI * rise) * fade, 0xffdf6a);
+      }
+    }
     if (t.buffed) {
       // The muzzle follows the head height on every branch. Keep the orbit centered on the tower.
       const height = rig.parts.muzzle ? this.tip.setFromMatrixPosition(rig.parts.muzzle.matrixWorld).y : 1.8;
@@ -101,17 +133,17 @@ export class Village {
     }
     if (!periodic && !t.beams.length && !t.overdrive) return;
     if (t.disabled && periodic && (this.step + t.id) % 4 === 0)
-      this.fx.burst('dust', t.x, 0.12, t.z, 2, 0xb8a48b, 0.8);
-    if (t.cheered && periodic && (this.step + t.id) % 12 === 0)
-      this.fx.burst('note', t.x + 0.4, 1.65, t.z, 1, 0x80ddd7, 0.65);
+      this.fx.burst('dust', t.x, lift + 0.12, t.z, 2, 0xb8a48b, 0.8);
+    if (rallied ? periodic && (this.step + t.id) % 7 === 0 : t.cheered && periodic && (this.step + t.id) % 12 === 0)
+      this.fx.burst('note', t.x + 0.4, lift + 1.65, t.z, 1, rallied ? 0xffd66e : 0x80ddd7, 0.65);
     if (t.overdrive) {
-      this.fx.mark(t.x, 0.05, t.z, 1 + 0.06 * Math.sin(time * 6), 0xff872d, 0.48, 0.89);
-      this.fx.glow(t.x, 1.12, t.z, 0.48, 0xff842e);
+      this.fx.mark(t.x, lift + 0.05, t.z, 1 + 0.06 * Math.sin(time * 6), 0xff872d, 0.48, 0.89);
+      this.fx.glow(t.x, lift + 1.12, t.z, 0.48, 0xff842e);
     }
     if (!t.beams.length || t.disabled || t.stunned) return;
     const tip = this.tip;
     if (rig.parts.muzzle) rig.parts.muzzle.getWorldPosition(tip);
-    else tip.set(t.x, 1.8, t.z);
+    else tip.set(t.x, lift + 1.8, t.z);
     for (const b of t.beams) {
       const e = this.enemies.byId.get(b.targetId);
       if (!e) continue;
@@ -133,7 +165,7 @@ export class Village {
         pad = { root: this.padModel.clone() },
         base = { root: (orchard ? this.orchardModel : this.baseModel).clone() };
       pad.root.position.set(p.padX, 0, p.padZ);
-      base.root.position.set(p.x, 0, p.z);
+      base.root.position.set(p.x, p.high ? HILL.top : 0, p.z);
       rec = {
         pad: this.batches.attach(pad, 'pad', false),
         base: this.batches.attach(base, orchard ? 'orchard' : 'empty', false),
@@ -142,9 +174,11 @@ export class Village {
       };
       // v2.1: high ground keeps its mound and pennant under the tower.
       if (p.high) {
-        const hill = { root: this.hillModel.clone() };
+        // Its step faces the pad (a quarter turn per side).
+        const side = (Math.round(Math.atan2(p.padX - p.x, p.padZ - p.z) / (Math.PI / 2)) + 4) % 4;
+        const hill = { root: this.assets.rig('makeHillBase', side).root };
         hill.root.position.set(p.x, 0, p.z);
-        rec.hill = this.batches.attach(hill, 'hill', false);
+        rec.hill = this.batches.attach(hill, 'hill/' + side, false);
       }
       this.plots.set(p.id, rec);
     }
@@ -202,6 +236,8 @@ export class Village {
       periodic = step !== this.step;
     this.step = step;
     let cheering = false;
+    this.rally = s.hero.rallyT > 0 ? s.hero.rallyT : 0;
+    this.hornT = Math.max(0, this.hornT - dt);
     for (const t of s.towers) {
       this.towerById.set(t.id, t);
       this.tower(t, dt, time, periodic);
@@ -213,6 +249,7 @@ export class Village {
         this.batches.remove(r);
         this.towers.delete(id);
         this.towerById.delete(id);
+        this.raised.delete(id);
       }
     const discount = upgradeDiscount(s);
     const h = s.hero,
@@ -225,7 +262,7 @@ export class Village {
     root.rotation.y = turn(root.rotation.y, h.yaw, 1 - Math.exp(-dt * 19));
     p.speed = h.speed;
     p.throwT = h.throwT;
-    p.cheering = cheering && !h.moving && h.throwT > 0.24;
+    p.cheering = (cheering && !h.moving && h.throwT > 0.24) || this.hornT > 0;
     p.onPad = h.padPlotId != null;
     p.t = time;
     if (s.phase === 'victory') {
@@ -267,6 +304,10 @@ export class Village {
     p.hitT = s.phase === 'victory' || s.phase === 'perk' ? 99 : (s.barn.hitT ?? 99);
     this.barn.rig.update(dt, p);
     this.batches.sync(this.barn, 0xffffff, Math.max(0, 1 - p.hitT / FEEL.flash) * this.fx.feel.flash);
+  }
+  // The hero throws both arms up for the horn call.
+  horn() {
+    this.hornT = 0.9;
   }
   wakeAt(t) {
     this.wake = 1;

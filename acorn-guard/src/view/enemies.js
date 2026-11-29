@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ENEMIES, TIERS } from '../data/enemies.js';
+import { ENEMIES } from '../data/enemies.js';
 import { FLIGHT } from '../data/constants.js';
 import { Layers, place, pose } from './instances.js';
 import { FEEL } from './feel.js';
@@ -8,6 +8,17 @@ import { LeakRunners } from './leak-runners.js';
 const hitAttributes = [
   ['aFlash', 1],
   ['aTint', 1],
+  ['aTier', 1],
+];
+// v2.1 tier coats (붉은, 푸른, 보랏빛, 검은), indexed by tier - 1: [r, g, b, strength]. The data's pale
+// TIERS tint multiplied into the fur turned blue and purple to grey on the orange animals, so the view
+// recolours instead: the coat moves toward the tier's hue and keeps the model's own light and dark, so a
+// blue weasel reads blue and still shows its belly, ears and eyes.
+const TIER_COATS = [
+  [0.95, 0.15, 0.1, 0.74],
+  [0.13, 0.42, 1, 0.78],
+  [0.62, 0.27, 0.98, 0.76],
+  [0.16, 0.15, 0.24, 0.86],
 ];
 function furMaterial(ghost = false) {
   const m = new THREE.MeshStandardMaterial({
@@ -19,15 +30,21 @@ function furMaterial(ghost = false) {
   });
   m.onBeforeCompile = (shader) => {
     shader.vertexShader =
-      'attribute float aFlash,aTint; varying vec2 vHit;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHit=vec2(aFlash,aTint);');
+      'attribute float aFlash,aTint,aTier; varying vec3 vHit;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHit=vec3(aFlash,aTint,aTier);');
+    const coats = TIER_COATS.map((c, i) => `if(vHit.z>${i + 0.5})coat=vec4(${c.map(v => v.toFixed(3))});`)
+      .reverse().join('else ');
     shader.fragmentShader =
-      'varying vec2 vHit;\n' +
+      'varying vec3 vHit;\n' +
       shader.fragmentShader
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
         float lum=dot(diffuseColor.rgb,vec3(.28,.58,.14));
+        vec4 coat=vec4(0.);
+        ${coats}
+        diffuseColor.rgb=mix(diffuseColor.rgb,coat.rgb*(.42+.9*lum),coat.a);
+        lum=dot(diffuseColor.rgb,vec3(.28,.58,.14));
         if(vHit.y>6.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.2,.12)*(.62+lum),.52);
         else if(vHit.y>5.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.66,.14)*(.55+lum),.6);
         else if(vHit.y>4.5) diffuseColor.rgb=vec3(.12,.074,.068);
@@ -60,6 +77,9 @@ function antLane(id) {
 function flyingHeight(y, id, t) {
   return Math.max(2.2, y) + 0.105 * Math.sin(t * 6 + id);
 }
+// v2.1 tier trait cues: the regen plus and the shield bubble (pale against the black tier's dark coat).
+const HEAL_TINT = 0x86f593, HEAL_GLOW = 0x1f8a3a, SHIELD_TINT = 0xdcebff;
+const quarterTurn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
 export class Enemies {
   constructor(scene, assets, batches, terrain, fx, camera, feel) {
     this.assets = assets;
@@ -106,6 +126,9 @@ export class Enemies {
     this.frustum = new THREE.Frustum();
     this.matrix = new THREE.Matrix4();
     this.sphere = new THREE.Sphere();
+    // Turns the flat ground-decal quad to face the camera (the shield bubble).
+    this.facing = new THREE.Quaternion();
+    this.toCamera = new THREE.Vector3();
   }
   reset() {
     this.runners.clear();
@@ -189,6 +212,36 @@ export class Enemies {
     pieces.drop.add(place(x, y + 0.075 + bob, z, 0.052, 0.052, 0.052), 0xff3324);
     this.fx.glow(x, y + 0.2 + bob, z, 0.36, 0xff4a2e, 0.8 * this.feel.flash + 0.2);
   }
+  // v2.1 regen (보랏빛): a green plus rises above a healing animal every half second. It is drawn from the
+  // shared confetti and glow layers and placed by the clock, so it costs three instances and no state.
+  plus(x, y, z, id, scale) {
+    const beat = this.clock * 2 + id * 0.37, cycle = Math.floor(beat), k = beat - cycle;
+    const size = (0.24 + 0.07 * scale) * Math.min(1, k * 6, (1 - k) * 2.5);
+    const drift = 0.2 * scale * Math.sin(cycle * 12.9898 + id);
+    const right = this.camera.matrixWorld.elements;
+    const px = x + drift * right[0], py = y + 0.1 + 0.6 * k, pz = z + drift * right[2];
+    this.fx.glow(px, py, pz, size * 1.5, HEAL_GLOW, 1);
+    pose.position.set(px, py, pz);
+    pose.quaternion.copy(this.camera.quaternion);
+    pose.scale.set(size, size * 0.34, size * 0.2);
+    pose.updateMatrix();
+    this.fx.pieces.confetti.add(pose.matrix, HEAL_TINT);
+    pose.scale.set(size * 0.34, size, size * 0.2);
+    pose.updateMatrix();
+    this.fx.pieces.confetti.add(pose.matrix, HEAL_TINT);
+  }
+  // v2.1 shield (검은): a pale bubble facing the camera until the first hit breaks it (two decals).
+  bubble(x, y, z, r, id, t) {
+    const rings = this.fx.ringLayer, marks = rings.mesh.geometry.attributes.aMark;
+    const shimmer = 0.5 + 0.5 * Math.sin(t * 4.2 + id * 1.9);
+    // Slightly toward the camera so the film lies over the body, not through it.
+    pose.position.set(x, y, z).addScaledVector(this.toCamera, r * 0.55);
+    pose.quaternion.copy(this.facing);
+    pose.scale.set(r, 1, r);
+    pose.updateMatrix();
+    marks.setXYZ(rings.add(pose.matrix, SHIELD_TINT), 0.001, 1, 0.07 + 0.05 * shimmer);
+    marks.setXYZ(rings.add(pose.matrix, SHIELD_TINT), 0.88, 1, 0.66 + 0.3 * shimmer);
+  }
   headHeight(e) {
     if (!e) return 1;
     const type = e.enemy ?? e.type;
@@ -207,12 +260,13 @@ export class Enemies {
     }
     return layer;
   }
-  // colour: the animal's tier tint (v2.1), multiplied into the model's own colours.
-  body(layer, matrix, flash = 0, tint = 0, colour = 0xffffff) {
-    const i = layer.add(matrix, colour),
+  // tier: the animal's colour tier (v2.1), recoloured in the fur shader (TIER_COATS).
+  body(layer, matrix, flash = 0, tint = 0, tier = 0) {
+    const i = layer.add(matrix),
       attr = layer.mesh.geometry.attributes;
     attr.aFlash.setX(i, flash);
     attr.aTint.setX(i, tint);
+    attr.aTier.setX(i, tier);
   }
   // Champions (crowned elites) get a thicker, gold-framed bar (§20.6).
   bar(x, y, z, width, hp, champion = false) {
@@ -289,6 +343,8 @@ export class Enemies {
     this.tick = tick;
     this.matrix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.matrix);
+    this.facing.copy(this.camera.quaternion).multiply(quarterTurn);
+    this.camera.getWorldDirection(this.toCamera).negate();
     let warned = 0;
     for (const e of s.enemies) {
       const boss = e.boss || this.knownBosses.has(e.id);
@@ -325,14 +381,17 @@ export class Enemies {
       // Honey drags the feet: a lower hop and a slight squat (§20.16).
       const base = fly ? flyingHeight(e.y, e.id, t) - (sticky ? 0.25 : 0) :
         ground + Math.abs(walk) * hop * (sticky ? 0.35 : 1) + 1.9*sprout*(1-sprout);
-      const flash = Math.max(0, 1 - hitAge / FEEL.flash) * this.feel.flash;
+      // v2.1 enrage (붉은): a hurt red animal runs faster, wears the rush red and throbs.
+      const angry = e.angry === true;
+      const flash = Math.max(Math.max(0, 1 - hitAge / FEEL.flash), angry ? 0.08 + 0.06 * Math.sin(t * 15 + e.id) : 0) *
+        this.feel.flash;
       const type = variant(e),
         layer = this.model(type);
       // Respect the gameplay radius, including elite size; artist radii include tails and wings.
       const scale = size * e.size / (ENEMIES[e.type]?.size || e.size);
       const sx = scale * (1 + (FEEL.squashXZ - 1) * k) * (fly ? 1 + 0.13 * Math.sin(t * 15 + phase) * (sticky ? 0.4 : 1) : 1);
       const sy = scale * (1 - (1 - FEEL.squashY) * k) * (sticky ? 0.93 : 1);
-      const tint = e.frozen ? 1 : e.stunned ? 4 : sticky ? 6 : rushing ? 7 : e.poison ? 2 : e.wet ? 3 : 0;
+      const tint = e.frozen ? 1 : e.stunned ? 4 : sticky ? 6 : rushing || angry ? 7 : e.poison ? 2 : e.wet ? 3 : 0;
       let y = base,
         rx = 0;
       if (e.rolling) {
@@ -340,9 +399,9 @@ export class Enemies {
         y += layer.height * scale * 0.5 * (1 - Math.cos(rx));
       }
       this.body(layer, place(x, y, z, sx, sy, scale * (1 + (FEEL.squashXZ - 1) * k), e.yaw, rx, walk * 0.06), flash, tint,
-        e.hidden ? 0xffffff : TIERS[e.tier ?? 0].tint);
+        e.hidden ? 0 : e.tier ?? 0);
       if (e.hidden && e.revealed)
-        this.body(this.model('mole', true), place(x, y + 0.08, z, scale, scale, scale, e.yaw), flash, tint);
+        this.body(this.model('mole', true), place(x, y + 0.08, z, scale, scale, scale, e.yaw), flash, tint, e.tier ?? 0);
       const top = base + (e.hidden && e.revealed ? this.model('mole', true).height : layer.height) * scale;
       if (e.elite) this.crowns.add(place(x, top + 0.02, z, scale * 1.15, scale * 1.15, scale * 1.15, e.yaw));
       // Champions always show their (thicker) bar so the threat reads before the first hit.
@@ -363,9 +422,15 @@ export class Enemies {
           this.fx.facingStar(x + ring * Math.cos(a), y + 0.04 * Math.sin(a * 2), z + ring * Math.sin(a), 0.075, 0xffe27a);
         }
       }
+      if (visibleBody && e.healing) this.plus(x, hp < 1 || e.elite ? barY + 0.12 : top + 0.1, z, e.id, scale);
+      if (visibleBody && e.shield)
+        this.bubble(x, base + layer.height * scale * 0.5, z, 0.62 * layer.height * scale + 0.22, e.id, t);
       if (emit && e.type === 'toad') this.fx.burst('star', x, base + 0.2, z, 1, 0xffd34b, 0.72);
       if (emit && rushing && (tick + e.id) % 2 === 0)
         this.fx.burst('dust', x - 0.3 * Math.sin(e.yaw), ground + 0.08, z - 0.3 * Math.cos(e.yaw), 1, 0xc9a477, 0.7);
+      // An angry animal kicks up dust now and then (ants come in dozens: half as often).
+      else if (emit && angry && !fly && (tick + e.id) % (ant ? 10 : 5) === 0)
+        this.fx.burst('dust', x - 0.3 * Math.sin(e.yaw), ground + 0.08, z - 0.3 * Math.cos(e.yaw), 1, 0xd9a58a, 0.6);
       if (emit && sticky && (tick + e.id) % 3 === 0)
         this.fx.burst('drop', x, (fly ? base : ground) + 0.12, z, 1, 0xf0a52a, 0.35);
       if (emit && (tick + e.id) % 4 === 0) {
@@ -408,6 +473,7 @@ export class Enemies {
     d.id = e.id;
     d.type = e.enemy;
     d.variant = old && !e.boss ? variant(old) : e.enemy;
+    d.tier = old?.tier ?? 0;
     d.x = e.x;
     d.y = e.y + this.terrain.height(e.x, e.z);
     d.z = e.z;
@@ -492,7 +558,7 @@ export class Enemies {
           root.rotation.set(arc * 2.6, d.yaw, arc * 1.7);
           root.scale.set(pulse,height,pulse);
           this.batches.sync(d.rig);
-        } else this.body(this.model(d.variant), place(x, y, z, pulse, height, pulse, d.yaw, arc * 3.4, arc * 1.2));
+        } else this.body(this.model(d.variant), place(x, y, z, pulse, height, pulse, d.yaw, arc * 3.4, arc * 1.2), 0, 0, d.tier);
       } else {
         if (!d.popped) {
           this.fx.poof(x, y, z, d.big);

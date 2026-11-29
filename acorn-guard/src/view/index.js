@@ -11,7 +11,7 @@ import { Terrain } from './terrain.js';
 import { Effects } from './effects.js';
 import { Enemies } from './enemies.js';
 import { Items } from './items.js';
-import { Village } from './village.js';
+import { Village, RALLY_TINT } from './village.js';
 import { Numbers } from './numbers.js';
 import { jackpotFundsPurchase } from './reward-cues.js';
 import { SceneryFade } from './scenery-fade.js';
@@ -24,6 +24,8 @@ function findId(list, id) {
 // Hero controller stages 1–4 (levels 5/10/15/20, §20.17): each wears its own glow.
 const STAGE_COLORS = [0xffffff, 0x8fe3ff, 0xa8f07a, 0xffa94d, 0xffd23f];
 const HONEY = 0xf2a62a, HONEY_DARK = 0xb8661c, HONEY_LIGHT = 0xffe29a;
+// v2.1 rally horn: its call sweeps the map at HORN.speed m/s and pings each tower as it passes.
+const RALLY_LIGHT = 0xffe7a6, HORN = { speed: 36, draw: 34, reach: 110 };
 export function createView(canvas, options = {}) {
   const routes = routesOf(MAP),
     camera = new CameraFollow(MAP, routes),
@@ -42,6 +44,7 @@ export function createView(canvas, options = {}) {
   const items = new Items(stage.scene, assets, batches, terrain, fx);
   const village = new Village(assets, batches, terrain, fx, enemies),
     numbers = new Numbers(canvas, camera);
+  items.raised = village.raised;
   function wheel(e) {
     if (camera.overview || e.ctrlKey || !e.deltaY) return;
     e.preventDefault();
@@ -59,6 +62,7 @@ export function createView(canvas, options = {}) {
     heroShots = new Map();
   let latestWave = 0, lastSimTime = 0, lastMultiStop = -Infinity;
   let previewPlot = null, previewRange = 0;
+  let horn = null;
   let gen = null,
     needsReset = true,
     load = false,
@@ -71,6 +75,7 @@ export function createView(canvas, options = {}) {
     needsReset = false;
     clock = 0;
     previewPlot = null;
+    horn = null;
     latestWave = s.wave.latest;
     lastSimTime = s.t;
     goldWaves.clear();
@@ -207,6 +212,37 @@ export function createView(canvas, options = {}) {
       fx.facingStar(h.x + 0.82 * Math.cos(a), y + 0.22 + 0.05 * Math.sin(time * 4 + i), h.z + 0.82 * Math.sin(a), 0.07, tint);
     }
   }
+  // v2.1 rally horn. The call is a thin ring racing outward from where the hero blew it; every tower it
+  // passes answers with a ring and a note, so the player sees the whole village take the buff.
+  function hornCall(s) {
+    const h = s.hero, y = terrain.height(h.x, h.z) + (h.padPlotId != null ? 0.22 : 0);
+    horn = { x: h.x, z: h.z, y: y + 0.075, age: 0, seen: new Set() };
+    fx.ring(h.x, h.z, 6.5, RALLY_TINT, 0.7, 0.8, y + 0.07);
+    fx.transient('pillar', h.x, 0, h.z, 1.15, RALLY_TINT, 0.62);
+    fx.sparkles(h.x, y + 1.1, h.z, 22, 3.8, false, 0.5);
+    fx.burst('note', h.x, y + 1.7, h.z, 8, RALLY_LIGHT, 2.2);
+    village.horn();
+    feel.bump(0.14);
+  }
+  function hornWave(s, dt) {
+    if (!horn) return;
+    horn.age += dt;
+    const r = horn.age * HORN.speed;
+    if (r >= HORN.reach) { horn = null; return; }
+    if (r < HORN.draw) {
+      const fade = 1 - r / HORN.draw;
+      fx.mark(horn.x, horn.y, horn.z, r, RALLY_LIGHT, 0.85 * fade, 1 - 0.7 / Math.max(1.4, r));
+      fx.mark(horn.x, horn.y, horn.z, r * 0.94, RALLY_TINT, 0.45 * fade, 1 - 0.35 / Math.max(1.4, r));
+    }
+    for (const t of s.towers) {
+      if (t.type === 'tree' || horn.seen.has(t.id) || (t.x - horn.x) ** 2 + (t.z - horn.z) ** 2 > r * r) continue;
+      horn.seen.add(t.id);
+      const lift = village.towers.get(t.id)?.lift ?? 0;
+      fx.ring(t.x, t.z, 2.1, RALLY_LIGHT, 0.5, 0.82, lift + 0.07);
+      fx.burst('note', t.x, lift + 2, t.z, 2, RALLY_LIGHT, 1.3);
+      fx.burst('star', t.x, lift + 1.7, t.z, 3, RALLY_TINT, 1.5);
+    }
+  }
   function event(e, s, index) {
     const h = s.hero;
     switch (e.type) {
@@ -243,6 +279,37 @@ export function createView(canvas, options = {}) {
       case 'honey':
         honeyPool(e, s);
         break;
+      case 'rally':
+        hornCall(s);
+        break;
+      case 'logRoll': {
+        // The log drops onto the road with a thump.
+        const y = terrain.height(e.x, e.z);
+        fx.burst('dust', e.x, y + 0.15, e.z, 9, 0xd2b48a, 1.9);
+        fx.ring(e.x, e.z, 1.7, 0xf2d9b1, 0.34, 0.84, y + 0.07);
+        feel.bump(0.1);
+        break;
+      }
+      case 'logEnd': {
+        // Spent, it breaks apart.
+        const y = terrain.height(e.x, e.z);
+        fx.burst('plank', e.x, y + 0.45, e.z, 5, 0x8a5c3c, 2.1);
+        fx.burst('chip', e.x, y + 0.45, e.z, 9, 0xc08a58, 2.6);
+        fx.burst('dust', e.x, y + 0.15, e.z, 9, 0xd2b48a, 2);
+        fx.burst('leaf', e.x, y + 0.5, e.z, 4, 0xe59232, 2.4);
+        fx.ring(e.x, e.z, 1.9, 0xf2d9b1, 0.36, 0.84, y + 0.07);
+        break;
+      }
+      case 'shieldBreak': {
+        // v2.1 black tier: the first hit only pops the bubble: a short white burst where it was.
+        const m = enemies.find(e.id);
+        const y = terrain.height(e.x, e.z) + (m?.y ?? 0) + enemies.headHeight(m) * 0.5;
+        fx.transient('flash', e.x, y, e.z, 1.5, 0xf4f8ff, 0.14);
+        fx.burst('star', e.x, y, e.z, 6, 0xffffff, 2);
+        fx.burst('chip', e.x, y, e.z, 4, 0xdcebff, 2.2);
+        fx.ring(e.x, e.z, 1.25, 0xf4f8ff, 0.26, 0.8, terrain.height(e.x, e.z) + 0.065);
+        break;
+      }
       case 'rush': {
         const m = enemies.find(e.id);
         if (m) {
@@ -383,6 +450,11 @@ export function createView(canvas, options = {}) {
           fx.burst('chip', m.x, y, m.z, 9, 0x7e6290, 2.6);
           if (m.type === 'kingbeetle') enemies.shells.set(e.id, (enemies.shells.get(e.id) ?? 0) + 1);
         } else if (e.status === 'stun' || e.status === 'revealed') fx.burst('star', m.x, y, m.z, 4, 0xffce65, 1.2);
+        // v2.1 red tier: the moment a hurt animal turns angry and speeds up.
+        else if (e.status === 'enrage' && !m.boss) {
+          fx.ring(m.x, m.z, 0.55 + (m.size ?? 0.5), 0xff5a3c, 0.3, 0.78, terrain.height(m.x, m.z) + 0.06);
+          if ((m.size ?? 0.5) > 0.4) fx.burst('dust', m.x, 0.12, m.z, 2, 0xd9a58a, 1.1);
+        }
         else if (e.status === 'wet' || e.status === 'frozen')
           fx.burst('drop', m.x, y * 0.7, m.z, 6, e.status === 'wet' ? 0x64c6ee : 0xcffaff, 1.6);
         break;
@@ -548,6 +620,7 @@ export function createView(canvas, options = {}) {
     terrain.update(s, dt, clock);
     ambient.update(s,clock*feel.motion,camera.point);
     drawPools(s, dt);
+    hornWave(s, dt);
     enemies.update(s, dt, s.t, realDt);
     village.update(s, dt, clock, camera.overview);
     heroGlow(s, clock);

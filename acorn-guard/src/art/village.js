@@ -280,19 +280,35 @@ function buildOrchardBase() {
   return bake(p);
 }
 export function makeOrchardBase() {return cached('orchardBase',buildOrchardBase).clone();}
-// v2.1 high-ground plot (언덕 터): a broad grassy mound ringed with stones and a red pennant. It stays
-// under the tower, so a tower on high ground reads as one from across the map.
-function buildHillBase() {
-  const p=group();
-  oval(p,'#86995a',0,0,0,1.85,.17,1.85,18,5);
-  oval(p,'#a3b46a',0,.05,0,1.3,.115,1.3,16,4);
-  stoneRing(p,0,.02,0,1.58,.21,15);
-  rod(p,P.wood,[1.32,.05,-1.05],[1.32,2.05,-1.05],.045,.03);
-  box(p,'#e2553f',1.57,1.86,-1.05,.46,.27,.03,.01);
-  box(p,'#f7c552',1.57,1.86,-1.05,.2,.09,.036,.01);
+// v2.1 high-ground plot (언덕 터): a raised mound behind a dry-stone wall, with a step on the pad side and
+// a red pennant. The tower, or the empty plot's marker, stands on its flat top HILL.top above the field,
+// so high ground reads as higher beside an ordinary plot and from across the map. `side` turns the step
+// toward the pad in quarter turns from +Z; the pennant always faces the camera.
+export const HILL = Object.freeze({ top:.7 });
+function buildHillBase(side) {
+  const p=group(), top=HILL.top;
+  oval(p,'#86995a',0,0,0,1.86,.15,1.86,18,5);
+  stoneRing(p,0,0,0,1.52,top*.8,13);
+  // A second, narrower course so the wall steps in toward the top.
+  const upper=group(p);upper.rotation.y=TAU/26;
+  stoneRing(upper,0,top*.42,0,1.36,top*.42,11);
+  profile(p,'#93a659',0,0,0,[[1.36,top*.74],[1.33,top*.9],[1.19,top],[0,top]],20);
+  oval(p,'#a9b96c',0,top-.012,0,.93,.03,.93,16,4);
+  const step=group(p);step.rotation.y=side*Math.PI/2;
+  box(step,'#c2c1b1',0,.32,1.5,.76,.16,.36,.045);
+  for(const [a,len,tilt] of [[.75,.3,-.5],[1.02,.24,.55],[2.5,.28,-.6],[3.75,.3,.5],[4.1,.22,-.45],[5.45,.26,.6]]){
+    const tuft=group(p,1.27*Math.sin(a),top*.9,1.27*Math.cos(a));
+    tuft.rotation.y=a;
+    leaf(tuft,a%2>1?P.leaf:P.leafLight,0,0,0,len,.07,tilt);
+  }
+  for(const [x,z,r] of [[-1.62,.72,.17],[1.5,1.02,.13],[-.86,-1.6,.15]]) oval(p,'#a2aca7',x,.07,z,r,r*.7,r*.85,7,4);
+  rod(p,P.wood,[1.02,top*.7,-.98],[1.02,top+2,-.98],.048,.032);
+  box(p,'#e2553f',1.28,top+1.8,-.98,.48,.29,.03,.01);
+  box(p,'#f7c552',1.28,top+1.8,-.98,.21,.1,.036,.01);
+  oval(p,P.gold,1.02,top+2.02,-.98,.06,.06,.06,8,5);
   return bake(p);
 }
-export function makeHillBase() {return cached('hillBase',buildHillBase).clone();}
+export function makeHillBase(side=0) {return cached('hillBase:'+side,()=>buildHillBase(side)).clone();}
 function buildCrate() {
   const root=group(),chute=joint(root,'chute',0,.52,0);
   acornBasket(root,0,0,0,.48);

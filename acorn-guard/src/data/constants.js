@@ -63,8 +63,10 @@ export const PERK_RULE = { weights: { common: 60, rare: 30, epic: 10 }, ownedWei
   maxCrit: 0.6, maxGold: 0.5, minPrice: 0.6, maxDouble: 0.5, wetShock: 0.5, shatter: 0.3,
   plagueStacks: 2, plagueR: 2, shards: 3, shardDmg: 0.3, mark: 0.15, markTime: 3, popChance: 0.08, popDmg: 40,
   popR: 1.6, bossHunter: 0.25, doubleShot: 0.15, fallbackMoney: 100 };
+// v2.1 어려움 (hp 1.35 -> 1.1, speed 1.08 -> 1): the good bot lost chapters 3-5 outright. Faster runners and barn rushes
+// were the wall more than HP; at 1.1 and normal speed it clears every chapter of seeds 1-5 (seeds 6-10: chapter 5 4/5).
 export const DIFFICULTY = { easy: { rank: 0, hp: 0.7, speed: 1, coin: 1.15, barn: 150 },
-  normal: { rank: 1, hp: 1, speed: 1, coin: 1, barn: 100 }, hard: { rank: 2, hp: 1.35, speed: 1.08, coin: 0.95, barn: 100 } };
+  normal: { rank: 1, hp: 1, speed: 1, coin: 1, barn: 100 }, hard: { rank: 2, hp: 1.1, speed: 1, coin: 0.95, barn: 100 } };
 // Champions (§20.D D6): from global wave champFrom on, an ordinary story wave (no lesson, no boss)
 // rolls champChance[chapter] at preview for one crowned elite and champTwo[chapter] for a second.
 // A lesson may author `champions: n`. The plan picks spawn slots after count expansion and is saved.

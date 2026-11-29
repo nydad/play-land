@@ -6,14 +6,14 @@ import {PERKS} from '../data/perks.js';
 import {art,button,el,number} from './dom.js';
 import {clock,records,receivedRecord,runRecord,shareRecord} from './share.js';
 import {ENDLESS} from '../data/constants.js';
-import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,threatList,threatExamples} from './counters.js';
+import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,strongLine,weakLine,threatExamples} from './counters.js';
 import {ownedCards} from './perk-effects.js';
 
 export const eliteIntro=()=>ENEMY_INTRO.elite || '왕관 쓴 정예 · 네 배 튼튼해요 · 도토리도 세 배예요';
 export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-ENDLESS.offset);
 
 const perkById=new Map(PERKS.map(p=>[p.id,p]));
-const traits={fast:'빠름',swarm:'무리',flying:'하늘',hidden:'숨기',armored:'갑옷',rolling:'구르기',healer:'회복',transform:'변신',thief:'도둑',event:'황금 친구',boss:'보스'};
+const traits={fast:'빠름',swarm:'떼',flying:'하늘',hidden:'숨어 옴',armored:'갑옷',rolling:'구르기',healer:'회복',transform:'변신',thief:'도둑',event:'황금 친구',boss:'보스'};
 const rarityName={common:'보통',rare:'귀함',epic:'전설'};
 const settingNames={sound:'소리',music:'음악',shake:'흔들림',flash:'번쩍임',vibrate:'진동'};
 const perkImages={allDmg:'sling',allRange:'sniper',heroDmg:'hero',magnet:'acorn',speed:'hero',auraRange:'hero',waveBonus:'tree',discount:'market',wetShock:'shroom',shatter:'freeze',plague:'hornet',shrapnel:'burst',mark:'owl',cheer:'hero',ultCharge:'ult',acornValue:'acorn',goldChance:'goldtree',crit:'sniper',chainPop:'burst',bossHunter:'bear',doubleShot:'rapid',blessing:'leaf',goldenAcorn:'goldtree'};
@@ -263,8 +263,8 @@ export function makeScreens(overlay, game, api) {
         const t=TOWERS[family],row=entry(family,t.name,t.role),r=roles(family);
         if(r.strong.length || r.weak.length) {
           const chips=el('div','ag-roles');
-          if(r.strong.length) chips.append(el('span','good','잘 잡는 '+threatList(r.strong)));
-          if(r.weak.length) chips.append(el('span','weak','못 잡는 '+threatList(r.weak)));
+          if(r.strong.length) chips.append(el('span','good',strongLine(r.strong)));
+          if(r.weak.length) chips.append(el('span','weak',weakLine(r.weak)));
           row.append(chips);
         }
         for(const b of Object.values(t.branches)) {
@@ -273,8 +273,8 @@ export function makeScreens(overlay, game, api) {
           const own=family!=='tree' && (b.strong || b.weak) ? roles(family,null,b.id) : null;
           if(own && (own.strong.join()!==r.strong.join() || own.weak.join()!==r.weak.join())) {
             const chips=el('span','ag-roles');
-            if(own.strong.length) chips.append(el('span','good','잘 잡는 '+threatList(own.strong)));
-            if(own.weak.length) chips.append(el('span','weak','못 잡는 '+threatList(own.weak)));
+            if(own.strong.length) chips.append(el('span','good',strongLine(own.strong)));
+            if(own.weak.length) chips.append(el('span','weak',weakLine(own.weak)));
             branch.append(chips);
           }
           row.append(branch);

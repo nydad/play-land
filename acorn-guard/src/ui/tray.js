@@ -2,7 +2,7 @@ import {art,button,el,flag,label,visible,number,meter,bar} from './dom.js';
 import {PAD} from '../data/constants.js';
 import {TOWERS} from '../data/towers.js';
 import {WAVES} from '../data/waves.js';
-import {roles,threatList,previewThreats,THREAT_LONG,recommendedBuild} from './counters.js';
+import {roles,strongLine,weakLine,previewThreats,THREAT_LONG,recommendedBuild} from './counters.js';
 
 const modes=['first','strong','close','last'];
 // Targeting ids stay; the words say what each one means (CONTRACT §20.13).
@@ -44,8 +44,8 @@ function storyWavesLeft(s) {
 function roleChips(node,family,source,branchId=source?.branchId) {
   const r=roles(family,source,branchId);
   node.replaceChildren();
-  if(r.strong.length) node.append(el('span','good','잘 잡는 '+threatList(r.strong)));
-  if(r.weak.length) node.append(el('span','weak','못 잡는 '+threatList(r.weak)));
+  if(r.strong.length) node.append(el('span','good',strongLine(r.strong)));
+  if(r.weak.length) node.append(el('span','weak',weakLine(r.weak)));
   if(r.support) node.append(el('span','support',r.support));
   const words=[r.strong.length && '잘 잡는 적: '+r.strong.map(t=>THREAT_LONG[t]).join(', '),
     r.weak.length && '못 잡는 적: '+r.weak.map(t=>THREAT_LONG[t]).join(', ')].filter(Boolean).join(' / ');

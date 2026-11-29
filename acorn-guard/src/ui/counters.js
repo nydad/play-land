@@ -3,7 +3,7 @@ import {ENEMIES} from '../data/enemies.js';
 
 // Threat tags of the v1.2 role table (CONTRACT §20.1 with §20.D D1; data ROLE_TAGS), in display order.
 export const THREATS=['swarm','fast','armored','flying','hidden','tank'];
-export const THREAT_NAMES={swarm:'떼',fast:'빠름',armored:'갑옷',flying:'하늘',hidden:'숨음',tank:'튼튼'};
+export const THREAT_NAMES={swarm:'떼',fast:'빠른 적',armored:'갑옷',flying:'하늘',hidden:'숨은 적',tank:'정예·보스'};
 export const THREAT_LONG={swarm:'떼로 오는 적',fast:'빠른 적',armored:'갑옷 입은 적',flying:'하늘을 나는 적',hidden:'숨은 적',tank:'튼튼한 정예·보스'};
 export const THREAT_ICONS={swarm:'ant',fast:'rush',armored:'armor',flying:'air',hidden:'detect',tank:'elite'};
 // D1 calls the fast archetype "runner"; the data keeps "fast". Accept both spellings.
@@ -40,6 +40,9 @@ export function roles(family,source,branchId=source?.branchId) {
   };
 }
 export const threatList=tags=>tags.map(tag=>THREAT_NAMES[tag]).join('·');
+// Role chips read as sentences: "떼·갑옷에 강해요" / "빠른 적·하늘에 약해요".
+export const strongLine=tags=>threatList(tags)+'에 강해요';
+export const weakLine=tags=>threatList(tags)+'에 약해요';
 // Unlocked families that are strong against a threat, in tray order.
 export function countersFor(threat,unlocked) {
   return TOWER_ORDER.filter(f=>unlocked.includes(f) && roles(f).strong.includes(threat));

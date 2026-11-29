@@ -181,18 +181,22 @@ function steal(c,e,m) {
 export function coins(c) {
   const s=c.s, h=s.hero, grid=c.coinGrid;
   grid.clear(); c.pickT=dec(c.pickT,DT);
+  const landed=c.coinsLanded??=[];
+  landed.length=0;
   for (const q of s.coins) {
     const m=c.coinMem.get(q); q.age+=DT;
     if (q.state==='air') {
       m.vy-=DT*COIN.gravity; q.y+=m.vy*DT; q.x+=m.vx*DT; q.z+=m.vz*DT;
       if (q.y<=0.1 && m.vy<0) {
         q.y=0.1;
-        if (++m.bounces>COIN.bounces) { q.state='rest'; m.restSince=q.age; }
-        else { m.vy*=-COIN.restitution; m.vx*=COIN.friction; m.vz*=COIN.friction; }
+        if (++m.bounces>COIN.bounces) { q.state='rest'; m.restSince=q.age; landed.push(q); continue; }
+        m.vy*=-COIN.restitution; m.vx*=COIN.friction; m.vz*=COIN.friction;
       }
     }
     if (q.state!=='magnet') grid.add(q);
   }
+  // Pieces that came to rest this tick look for a pile among everything already on the ground.
+  for (const q of landed) if (!pile(c,q,grid)) grid.add(q);
   for (const q of grid.near(h.x,h.z,h.magnetR,c.coinsNear)) q.state='magnet';
   for (const q of s.coins) if (q.state==='magnet') {
     const m=c.coinMem.get(q); m.flight+=DT;
@@ -205,16 +209,19 @@ export function coins(c) {
     const m=c.mob.get(e);
     if (s.coins.length) steal(c,e,m); else m.swoop=false;
   }
-  let keep=0,auto=0;
-  for (const q of s.coins) {
-    if (c.coinMem.get(q).claimed) continue;
-    if (q.state!=='magnet' && q.age>=COIN.age-1e-9) {
-      const total=q.value*COIN.expiry+c.autoCarry, value=Math.floor(total);
-      c.autoCarry=total-value; auto+=value;
-    } else s.coins[keep++]=q;
-  }
+  // v2.1: nothing expires. Claimed pieces (picked up, stolen or joined to a pile) leave the list.
+  let keep=0;
+  for (const q of s.coins) if (!c.coinMem.get(q).claimed) s.coins[keep++]=q;
   s.coins.length=keep;
-  if (auto) { addMoney(s, auto); s.stats.autoCollected+=auto; c.emit('coinAuto',{value:auto}); }
+}
+// A piece that lands beside a resting pile of the same kind joins it: one body per COIN.pileR, so a long
+// wave leaves heaps on the road instead of thousands of bodies. Older pieces sit earlier in the list.
+function pile(c,q,grid) {
+  for (const other of grid.near(q.x,q.z,COIN.pileR,c.coinsNear)) {
+    if (other.state!=='rest' || other.loot!==q.loot || c.coinMem.get(other).claimed) continue;
+    other.value+=q.value; other.golden||=q.golden; c.coinMem.get(q).claimed=true; return true;
+  }
+  return false;
 }
 export function vacuum(c) {
   let total=0;

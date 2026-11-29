@@ -243,7 +243,8 @@ export function spawner(c) {
   if (s.phase==='chapterClear') return;
   if (s.phase==='chapterIntro') {
     if (w.nextIn!==null && !(w.nextIn=dec(w.nextIn,DT))) startWave(c,false,true);
-    if (!(s.phaseT=dec(s.phaseT,DT))) finishIntro(c);
+    // holdIntro (a play setting): the chapter briefing waits for skipIntro instead of timing out.
+    if (!c.holdIntro && !(s.phaseT=dec(s.phaseT,DT))) finishIntro(c);
   }
   else if (s.phase==='build') {
     s.phaseT=dec(s.phaseT,DT); w.nextIn=s.phaseT; if (!s.phaseT) startWave(c,false);

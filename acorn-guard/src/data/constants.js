@@ -15,7 +15,9 @@ export const FOOTPRINT = { hero: 0.35, tower: 1, padRadius: 0.9, padOffset: 2.1,
 export const PAD = { dwell: 0.12, arm: 0.35, buildGrace: 2, still: 0.3, rate: 1.8, minRate: 120, refund: 0.7,
   boostValuePerSecond: 0.025, boostCap: 30 };
 // CONTRACT-GAP: chapter-specific lifetime needs economy.js to select the age and the view to use its blink time.
-export const COIN = { pieces: 6, compact: 400, goldChance: 0.015, goldMul: 5, age: 20, blink: 15, expiry: 0.5,
+// v2.1 (playtest: "떨어진 도토리가 사라져 버린다"): acorns stay on the ground until the hero, a thief or the
+// chapter-end sweep takes them. A piece that comes to rest within pileR of a resting pile joins it.
+export const COIN = { pieces: 6, compact: 400, goldChance: 0.015, goldMul: 5, pileR: 0.75,
   magnetTime: 1.5, streak: 0.6, theftR: 2.2, pouch: 12, recovery: 1.5, growth: 0.035,
   // v2: calling the next wave while animals are still on the field pays overlapMul× (risk premium).
   waveBase: 28, waveStep: 0.8, callBase: 2, callStep: 0.2, overlapMul: 1.5, magnetSpeed: 6, magnetAccel: 36,

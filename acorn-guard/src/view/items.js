@@ -81,8 +81,8 @@ export class Items {
         magnet = c.state === 'magnet';
       const golden = c.golden || this.goldDrops.has(c.id);
       const bob = rest ? 0.081 * (0.5 + 0.5 * Math.sin(t * 3.8 + c.id)) : 0;
-      const blink = !magnet && c.age >= 15 && Math.sin(t * 12 + c.id) < -0.2;
-      const scale = 1.6 * (golden ? 1.24 : 1) * (blink ? 0.75 : 1);
+      // v2.1: acorns never expire (no blink); a pile that other pieces joined looks bigger.
+      const scale = 1.6 * (golden ? 1.24 : 1) * Math.min(1.9, 1 + 0.15 * Math.log2(Math.max(1, c.value / 6)));
       // Accentuate the first airborne arc. The lift returns to zero before
       // resting and carries continuously into an early magnet pickup.
       const u = Math.min(1,c.age/.56);
@@ -90,7 +90,7 @@ export class Items {
       const y = Math.max(c.y, 0.135 * scale) + bob + fountain + this.terrain.height(c.x, c.z);
       this.layer(golden ? 'goldCoin' : 'acornCoin').add(
         place(c.x, y, c.z, scale, scale, scale, t * 2.8 + c.id, 0, Math.sin(c.id) * 0.18),
-        blink ? 0x978576 : 0xffffff,
+        0xffffff,
       );
       if (golden) {
         const glint = Math.max(0, Math.sin(t * FEEL.twinkleRate * this.fx.feel.motion + c.id));

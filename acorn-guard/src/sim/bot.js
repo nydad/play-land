@@ -194,7 +194,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     const piles=new Map();
     const speed=walkSpeed();
     for (const q of s.coins) {
-      if (q.state==='magnet' || q.age+Math.max(0,distance(s.hero,q)-s.hero.magnetR)/speed>=20) continue;
+      if (q.state==='magnet') continue;
       const key=Math.floor(q.x/3)+','+Math.floor(q.z/3);
       let p=piles.get(key);
       if (!p) { p={x:0,z:0,value:0,key}; piles.set(key,p); }

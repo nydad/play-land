@@ -393,14 +393,23 @@ test('crow king ignores recovered coins when choosing and raiding a pile',()=>{
   assert.equal(c.s.stats.stolen,11);
   assert.ok(c.s.coins.every(q=>q.loot)); assert.equal(c.s.coins.reduce((n,q)=>n+q.value,0),300);
 });
-test('Coin expiry credits half with carry, magnet claims beat theft and expiry',()=>{
+test('Coins never expire, pieces landing beside a resting pile join it, magnet claims beat theft',()=>{
   const c=arena(), thief=mob(c,'raccoon',3);
-  drop(c,thief.x+5,thief.z,1,0); drop(c,thief.x+5,thief.z,1,0);
-  for (const q of c.s.coins) { q.state='rest'; q.age=COIN.age-DT; }
-  coins(c); assert.equal(c.s.money,1); assert.equal(c.s.stats.autoCollected,1);
+  drop(c,thief.x+5,thief.z,1,0);
+  for (const q of c.s.coins) q.state='rest';
+  for (let i=0;i<ticksFor(120);i++) coins(c);
+  assert.equal(c.s.coins.length,1); assert.equal(c.s.money,0); assert.equal(c.s.stats.autoCollected,0);
+  // A second drop on the same spot bounces, comes to rest within pileR and joins the first piece.
+  drop(c,thief.x+5,thief.z,6,0);
+  const before=c.s.coins.reduce((n,q)=>n+q.value,0);
+  for (let i=0;i<ticksFor(6);i++) coins(c);
+  assert.equal(c.s.coins.reduce((n,q)=>n+q.value,0),before);
+  assert.ok(c.s.coins.every(q=>q.state==='rest'));
+  for (const a of c.s.coins) for (const b of c.s.coins) if (a!==b) assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>COIN.pileR-1e-9,'piles keep apart');
+  c.s.coins.length=0;
   Object.assign(c.s.hero,{x:thief.x,z:thief.z});
   drop(c,thief.x,thief.z,4,0);
-  for (const q of c.s.coins) { q.state='rest'; q.age=COIN.age-DT; }
+  for (const q of c.s.coins) q.state='rest';
   for (let i=0;i<ticksFor(COIN.magnetTime);i++) coins(c);
   assert.equal(thief.pouch,0); assert.equal(c.s.stats.collected,4);
 });

@@ -111,12 +111,12 @@ function seedFor(seed) {
 }
 // manualUpgrade (v2, a play setting, not saved): standing on a pad no longer pours acorns into the
 // tower; the `upgrade` command pays the next level (or 10 s of Lv5 boost) in one go.
-export function createSim({seed=1,runId,mode='story',practice=false,save=null,data=null,manualUpgrade=false}={}) {
+export function createSim({seed=1,runId,mode='story',practice=false,save=null,data=null,manualUpgrade=false,holdIntro=false}={}) {
   if (runId!==undefined && !validRunId(runId)) throw Error('badSave');
   const c={
     data:{MAP,WAVES,CHAPTERS,PERKS,TUNING,...data},events:[],cp:{wave:null,chapter:null},acc:0,tick:0,chapterTick:0,
     mx:0,mz:0,heroCooldown:0,rng:seedFor(seed),nextId:1,revision:0,commands:0,resistSeen:{},seen:new Set(),cast:null,savedOffer:null,padId:null,deaths:[],lamps:[],
-    feverGrace:0,rain:null,skippedCountdown:0,replayCountdown:false,manualUpgrade:!!manualUpgrade,
+    feverGrace:0,rain:null,skippedCountdown:0,replayCountdown:false,manualUpgrade:!!manualUpgrade,holdIntro:!!holdIntro,
     towerMem:new WeakMap(),shotMem:new WeakMap(),coinMem:new WeakMap(),mob:new WeakMap(),schedules:new WeakMap(),
     comboT:0,killWindow:[],lastMultiKillTick:null,pickT:0,streak:0,autoCarry:0,coinCarry:Object.create(null),everUpgrade:false,sellHold:null,todoLines:[],
     emit(type,fields) { this.events.push({type,...fields}); },

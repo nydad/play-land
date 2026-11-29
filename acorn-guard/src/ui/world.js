@@ -263,8 +263,8 @@ export function makeWorld(layer, tray, safe, project) {
         continue;
       }
       if(!Number.isFinite(pos.x) || !Number.isFinite(pos.y)) continue;
-      const dx=pos.x-(x0+x1)/2,dy=pos.y-(y0+y1)/2;
-      // v2.1: the same edge rules as the pointers: clear of the HUD controls and of each other.
+      // v2.1: a point behind the camera projects mirrored; the same edge rules as the pointers.
+      const flip=pos.behind?-1:1, dx=(pos.x-(x0+x1)/2)*flip, dy=(pos.y-(y0+y1)/2)*flip;
       if(!edgeSpot(dx,dy,box,keepOut,taken,17,spot)) continue;
       const n=pinAt(count++);
       visible(n,true);
@@ -276,7 +276,7 @@ export function makeWorld(layer, tray, safe, project) {
       place(n,spot.x,spot.y);
       const used=pinSpots[count] ?? (pinSpots[count]={x:0,y:0});
       used.x=n._agX; used.y=n._agY; taken.push(used);
-      const angle=Math.round(Math.atan2(pos.y-cy,pos.x-cx)*180/Math.PI);
+      const angle=Math.round(Math.atan2((pos.y-cy)*flip,(pos.x-cx)*flip)*180/Math.PI);
       if(n._angle!==angle) {n._angle=angle;n.firstChild.style.transform=rotations[angle+180];}
     }
     for(let i=count;i<pinCount;i++) visible(pins[i],false);

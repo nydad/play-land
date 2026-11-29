@@ -107,7 +107,7 @@ export function makePointers(layer, project, place) {
     for (const target of targets) {
       const pos = project(target.x, target.y, target.z);
       if (inside(pos) || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) continue;
-      const dx = pos.x - cx, dy = pos.y - cy, road = target.road;
+      const flip = pos.behind ? -1 : 1, dx = (pos.x - cx) * flip, dy = (pos.y - cy) * flip, road = target.road;
       const spot = spots[n] ?? (spots[n] = { x: 0, y: 0 });
       // Room for the arrowhead (it reaches 36 px from a gold badge's centre, 28 from a road's) on the sides
       // and the bottom; the top edge already runs below the HUD.

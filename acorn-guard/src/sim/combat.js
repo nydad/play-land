@@ -420,7 +420,8 @@ export function lay(c,t,b,refill=false) {
   c.emit('trapLay',{towerId:t.id,id:q.id,x:t.x,z:t.z,tx:q.x,tz:q.z});
   return true;
 }
-// Every wave starts with full stocks (a visible ritual), so a retry or a reload starts the wave like the first play.
+// Every wave starts with full stocks (a visible ritual). Traps still on the road stay where they are; the missing ones go
+// to the entrance spots, so after a retry or a reload (no trap survives a restore) every trap starts there.
 export function refillTraps(c) {
   for (const t of c.s.towers) if (t.type==='trap' && !t.stunned && !t.disabled) {
     const b=towerMemory(c,t).base;

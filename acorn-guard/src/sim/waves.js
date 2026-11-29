@@ -246,7 +246,9 @@ export function startWave(c,called,intro=false) {
   c.emit('waveStart',{globalIndex:index,index:local,chapter:s.chapter,boss,called:start.called,paths:[...new Set(groups.map(g=>g.path))],
     crunch:wave.crunch ?? null,packs:groups.filter(g=>g.pack).map(g=>({enemy:g.enemy,path:g.path,count:g.count}))});
   if (mod) c.emit('waveMod',{kind:mod,wave:index,...(lane && {lane})});
-  // v2.1: every wave starts with full leaf trap stocks, so a retry or a reload starts it like the first play.
+  // v2.1: every wave starts with full leaf trap stocks. On a first play the traps left from the wave before stay where
+  // they were and only the missing ones go to the entrance spots; after a retry or a reload no trap is left (traps are
+  // never saved), so every trap starts at the entrance spots. Two loads of one save replay identically.
   refillTraps(c);
   preview(c); callState(c);
 }

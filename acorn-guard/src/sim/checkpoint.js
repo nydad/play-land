@@ -1,6 +1,6 @@
 import { TOWERS } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
-import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY } from '../data/constants.js';
+import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL } from '../data/constants.js';
 import { chapter, nextChapter, firstGlobal, finishIntro, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
 import { MAX_ID, MAX_MONEY, clone, startPoint } from './world.js';
 import { levels, refresh, xpNext, stageFor } from './perks.js';
@@ -69,7 +69,7 @@ export function capture(c,next,chapterStart=false) {
     gen:s.gen,t:s.t,tick:c.tick,chapterTick:c.chapterTick,rng:c.rng,nextId:c.nextId,chapter:s.chapter,mode:s.mode,difficulty:s.difficulty,
     money:s.money,barn:{hp:s.barn.hp,maxHp:s.barn.maxHp},
     fever:{...s.fever},feverGrace:c.feverGrace,rain:clone(c.rain),skippedCountdown:c.skippedCountdown,
-    hero:{level:s.hero.level,xp:s.hero.xp,ult:Math.min(1,s.hero.ult+(c.cast?.crateCharge??0)),stage:s.hero.stage,honeyCd:s.hero.honeyCd,rallyCd:s.hero.rallyCd},
+    hero:{level:s.hero.level,xp:s.hero.xp,ult:Math.min(1,s.hero.ult+(c.cast?.crateCharge??0)),stage:s.hero.stage,honeyCd:s.hero.honeyCd,rallyCd:s.hero.rallyCd,logCd:s.hero.logCd},
     towers:s.towers.map(t=>({ id:t.id,plotId:t.plotId,type:t.type,level:t.level,stars:t.stars,branch:t.branch,branchId:t.branchId,invested:t.invested,
       overdrive:t.overdrive,buildT:t.buildT,
       dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,cooldown:towerMemory(c,t).cooldown,pulses:towerMemory(c,t).pulses,
@@ -112,7 +112,7 @@ function validateCheckpoint(c,cp) {
   need(whole(cp.hero.level,1) && num(cp.hero.xp) && cp.hero.xp<xpNext(c,cp.hero.level) && num(cp.hero.ult) && cp.hero.ult<=1);
   // Evolutions follow the level; a saved stage may lag (restore promotes it) but never lead.
   need(whole(cp.hero.stage) && cp.hero.stage<=stageFor(cp.hero.level) && num(cp.hero.honeyCd) && cp.hero.honeyCd<=HONEY.cooldown
-    && num(cp.hero.rallyCd) && cp.hero.rallyCd<=RALLY.cooldown);
+    && num(cp.hero.rallyCd) && cp.hero.rallyCd<=RALLY.cooldown && num(cp.hero.logCd) && cp.hero.logCd<=LOGROLL.cooldown);
   need(num(cp.autoCarry) && cp.autoCarry<1 && num(cp.crateT) && typeof cp.everUpgrade==='boolean');
   need(cp.coinCarry && typeof cp.coinCarry==='object' && !Array.isArray(cp.coinCarry) &&
     Object.entries(cp.coinCarry).every(([type,value])=>has(ENEMIES,type) && num(value) && value<1));
@@ -263,13 +263,13 @@ export function restore(c,cp,reason,from) {
   if (retryGift) c.emit('retryGift',{amount:retryGift});
   if (s.mode==='endless') s.endless.wave=Math.max(s.endless.wave,run.endlessBest??0);
   s.unlocked=[...cp.unlocked]; s.openPaths=[...cp.openPaths];
-  s.enemies.length=s.bosses.length=s.projectiles.length=s.coins.length=s.crates.length=s.towers.length=s.pools.length=0;
+  s.enemies.length=s.bosses.length=s.projectiles.length=s.coins.length=s.crates.length=s.towers.length=s.pools.length=s.logs.length=0;
   // No cone survives a restore, so cast ids restart and a replay matches a fresh load.
   c.ultLedger=c.prevUltLedger=null; c.castSeq=0;
   const opening=cp.wave.latestIndex===-1 && (s.mode==='endless' || s.chapter===1);
   const [x,z]=opening ? c.data.MAP.heroStart : startPoint(c,cp.cleared ? cp.chapter+1 : cp.chapter);
   Object.assign(s.hero,{...cp.hero,x,z,yaw:0,speed:0,moving:false,xpNext:xpNext(c,cp.hero.level),ultReady:cp.hero.ult>=1,
-    casting:0,throwT:99,padPlotId:null,padDwell:0,armT:0,stage:stageFor(cp.hero.level),rallyT:0});
+    casting:0,throwT:99,padPlotId:null,padDwell:0,armT:0,stage:stageFor(cp.hero.level),rallyT:0,logCdMax:LOGROLL.cooldown});
   c.savedOffer=cp.perks.offer ?? null;
   s.perks={...clone(cp.perks),offer:null}; s.suspended=null;
   for (const row of cp.plots) {

@@ -15,6 +15,12 @@ export const HONEY = { reach: 6, radius: 3.5, slow: 0.5, time: 4, linger: 1, coo
 // attacks `rate` faster for `time` s (evolved at hero stage 3: evolvedTime) and stunned or disabled towers
 // wake at once. The cooldown runs from the cast; cooldown cards never take it below minCooldown.
 export const RALLY = { time: 8, evolvedTime: 10, cooldown: 40, minCooldown: 28, rate: 0.35 };
+// v2.1 log roll (통나무 굴리기): standing within `reach` m of a road, the hero sends a log rolling along it
+// toward the burrow for `length` m at `speed` m/s. Every walking animal it meets (within `width` along
+// the road) takes (dmg + waveDmg × wave) × the wave's HP scale as crush damage (bosses bossDamage of it)
+// and is knocked `knock` m back. Flyers and animals still underground are not touched.
+export const LOGROLL = { reach: 4, length: 18, speed: 10, width: 1.3, dmg: 18, waveDmg: 1.2, bossDamage: 0.35, knock: 3,
+  cooldown: 30 };
 export const FOOTPRINT = { hero: 0.35, tower: 1, padRadius: 0.9, padOffset: 2.1, barn: 3.2 };
 // v2.1 high ground (언덕 터, playtest: "사거리 높은 타워로 다른 방향 몬스터들도 커버하는 재미"): a plot between two
 // roads. Whatever stands on it reaches `range` times as far (attack range, detection, pulse radius), so a
@@ -34,6 +40,8 @@ export const DAMAGE = {
   phys: { floor: 0.2, armor: 1, rolling: 0.2 }, frost: { floor: 0.2, armor: 1, rolling: 0.2 },
   blast: { floor: 0.4, armor: 0.5, rolling: 0.5 }, pierce: { floor: 1, armor: 0, rolling: 0.5 },
   elec: { floor: 1, armor: 0, rolling: 1 }, poison: { floor: 1, armor: 0, rolling: 1 }, beam: { floor: 1, armor: 0, rolling: 1 },
+  // v2.1: a rolling log crushes whatever walks: no armour, no matchup.
+  crush: { floor: 1, armor: 0, rolling: 1 },
 };
 // Control recovery (§20.D D3): when a freeze or stun ends, the animal ignores new freezes and
 // stuns for controlImmune s. Bosses take bossSlow× of every slow (the freeze substitute

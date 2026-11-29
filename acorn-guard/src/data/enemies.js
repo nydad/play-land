@@ -36,13 +36,19 @@ export const ENEMIES = {
 // back in a later chapter wears that chapter's colour and is tougher, faster and worth more. Its tier is
 // the number of chapters since its species first appeared (DEBUT; bosses and the toad have no tier), so a
 // newcomer always looks plain in its own chapter. `tint` multiplies the model's colours in the view.
+// Each tier also behaves differently (trait), so a chapter's old acquaintances ask for different towers:
+//   enrage (붉은): below TIER_TRAIT.enrageAt of its health it runs enrageSpeed times as fast: finish it quickly.
+//   frost  (푸른): slows, freezes and stuns reach it at frostResist of their strength and length: bring damage.
+//   regen  (보랏빛): after regenAfter s without a hit it heals regen of its health per second: keep hitting it.
+//   shield (검은): the first hit on it does nothing: many small hits beat one big one.
 export const TIERS = Object.freeze([
-  { prefix: '', tint: 0xffffff, hp: 1, speed: 1, coin: 1 },
-  { prefix: '붉은', tint: 0xff8e78, hp: 1.25, speed: 1.04, coin: 1.15 },
-  { prefix: '푸른', tint: 0x7fb4ff, hp: 1.5, speed: 1.08, coin: 1.3 },
-  { prefix: '보랏빛', tint: 0xc08cff, hp: 1.8, speed: 1.12, coin: 1.45 },
-  { prefix: '검은', tint: 0x6a6878, hp: 2.2, speed: 1.16, coin: 1.6 },
+  { prefix: '', tint: 0xffffff, hp: 1, speed: 1, coin: 1, trait: null, note: '' },
+  { prefix: '붉은', tint: 0xff8e78, hp: 1.25, speed: 1.04, coin: 1.15, trait: 'enrage', note: '다치면 더 빨리 달려요' },
+  { prefix: '푸른', tint: 0x7fb4ff, hp: 1.5, speed: 1.08, coin: 1.3, trait: 'frost', note: '느려짐·얼음·기절이 덜 들어요' },
+  { prefix: '보랏빛', tint: 0xc08cff, hp: 1.8, speed: 1.12, coin: 1.45, trait: 'regen', note: '가만두면 상처가 아물어요' },
+  { prefix: '검은', tint: 0x6a6878, hp: 2.2, speed: 1.16, coin: 1.6, trait: 'shield', note: '첫 한 방을 막아요' },
 ]);
+export const TIER_TRAIT = Object.freeze({ enrageAt: 0.5, enrageSpeed: 1.3, frostResist: 0.6, regenAfter: 2, regen: 0.025 });
 const DEBUT = Object.freeze({ mouse: 1, weasel: 1, ant: 1, mole: 2, snail: 2, raccoon: 2, crow: 3, caterpillar: 3, butterfly: 3,
   beetle: 4, hedgehog: 4, ladybug: 4 });
 export const tierOf = (type, chapter) => DEBUT[type] ? Math.max(0, Math.min(TIERS.length - 1, chapter - DEBUT[type])) : 0;

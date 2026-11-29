@@ -8,11 +8,11 @@ import { MAP } from '../src/data/map.js';
 import { WAVES } from '../src/data/waves.js';
 import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
-import { ENEMIES, TIERS, tierOf, tierName } from '../src/data/enemies.js';
+import { ENEMIES, TIERS, TIER_TRAIT, tierOf, tierName } from '../src/data/enemies.js';
 import { TOWERS, towerRoles } from '../src/data/towers.js';
-import { COIN, DT, HIGH_GROUND, MATCHUP, RALLY, WAVE } from '../src/data/constants.js';
+import { COIN, DT, HIGH_GROUND, LOGROLL, MATCHUP, RALLY, WAVE } from '../src/data/constants.js';
 import { initWorld, coverage } from '../src/sim/world.js';
-import { spawn } from '../src/sim/enemies.js';
+import { spawn, moveEnemies } from '../src/sim/enemies.js';
 import { hit, payload } from '../src/sim/combat.js';
 import { deaths } from '../src/sim/economy.js';
 import { refresh, perkCatalog } from '../src/sim/perks.js';
@@ -418,4 +418,60 @@ test('v2.1 tempo: TUNING.tempo plays a wave schedule (delays and gaps) in that s
   assert.deepEqual(spawnTimes(null), [0, 2, 4]);
   assert.deepEqual(spawnTimes(0.5), [0, 1, 2]);
   assert.ok(TUNING.tempo.every(v => v > 0.5 && v <= 1));
+});
+
+test('v2.1 tier traits: red runs when hurt, blue shrugs off slows, purple heals when left alone, black blocks the first hit', () => {
+  assert.deepEqual(TIERS.map(t => t.trait), [null, 'enrage', 'frost', 'regen', 'shield']);
+  const far = (c, type) => { const e = spawn(c, type, 'N', 1, false, 2); e.hp = e.maxHp = 1000; return e; };
+  const walk = (c, e, seconds = 1) => { const from = e.d; for (let i = 0; i < Math.round(seconds / DT); i++) moveEnemies(c); return e.d - from; };
+  // Red (a mouse in chapter 2): below half health it runs enrageSpeed times as fast.
+  let c = arena(2), e = far(c, 'mouse');
+  const calm = walk(c, e);
+  e.hp = e.maxHp * 0.4;
+  assert.ok(Math.abs(walk(c, e) / calm - TIER_TRAIT.enrageSpeed) < 0.02);
+  assert.equal(e.angry, true);
+  // Blue (a mouse in chapter 3): a 50 % slow costs it only 30 %.
+  c = arena(3); e = far(c, 'mouse');
+  const free = walk(c, e);
+  c.mob.get(e).slows.push({ amount: 0.5, t: 5 });
+  assert.ok(Math.abs(walk(c, e) / free - (1 - 0.5 * TIER_TRAIT.frostResist)) < 0.02);
+  // Purple (a mouse in chapter 4): hit, it does not heal for regenAfter s, then regains regen per second.
+  c = arena(4); e = far(c, 'mouse');
+  e.hp = 500; e.hitT = 0;
+  walk(c, e, TIER_TRAIT.regenAfter - 0.1);
+  assert.equal(e.hp, 500);
+  walk(c, e, 1.1);
+  assert.ok(Math.abs(e.hp - 500 - 1000 * TIER_TRAIT.regen) < 2, String(e.hp));
+  // Black (a mouse in chapter 5): the first hit breaks the shield and does nothing else.
+  c = arena(5); e = far(c, 'mouse');
+  assert.equal(e.shield, true);
+  assert.equal(strike(c, e, 'phys', 50), 0);
+  assert.deepEqual([e.shield, c.events.some(v => v.type === 'shieldBreak' && v.id === e.id)], [false, true]);
+  assert.ok(strike(c, e, 'phys', 50) > 0);
+});
+
+test('v2.1 log roll: beside a road the hero rolls a log against the march; walkers are crushed once and thrown back', () => {
+  const sim = createSim({ seed: 3 }), s = sim.state;
+  ok(sim, { type: 'skipIntro' });
+  Object.assign(s.hero, { x: 30, z: 30 }); // nowhere near the north road
+  for (let i = 0; i < 5; i++) sim.step(DT);
+  assert.deepEqual(sim.cmd({ type: 'logRoll' }), { ok: false, reason: 'noRoad' });
+  // Wait for mice on the road, then stand beside its last straight before the barn.
+  for (let i = 0; i < 40 / DT && s.enemies.filter(e => e.d > 8).length < 3; i++) sim.step(DT);
+  const lead = s.enemies.reduce((a, b) => (a.d > b.d ? a : b));
+  Object.assign(s.hero, { x: lead.x + 2.5, z: lead.z });
+  sim.step(DT); sim.drainEvents();
+  ok(sim, { type: 'logRoll' });
+  assert.equal(s.logs.length, 1);
+  assert.deepEqual(sim.cmd({ type: 'logRoll' }), { ok: false, reason: 'cooldown' });
+  let knocked = 0;
+  const crushed = [];
+  for (let i = 0; i < Math.round((LOGROLL.length / LOGROLL.speed + 0.5) / DT); i++) {
+    sim.step(DT);
+    for (const e of sim.drainEvents()) { if (e.type === 'knock') knocked++; if (e.type === 'hit' && e.by === 'log') crushed.push(e.id); }
+  }
+  assert.equal(s.logs.length, 0);
+  assert.ok(crushed.length >= 1 && knocked >= 1, crushed.length + ' hits, ' + knocked + ' knocks');
+  assert.equal(new Set(crushed).size, crushed.length, 'each walker is crushed at most once');
+  assert.ok(s.hero.logCd > 0 && s.hero.logCd < LOGROLL.cooldown);
 });

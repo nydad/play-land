@@ -3,12 +3,12 @@ import { WAVES } from '../data/waves.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { PERKS } from '../data/perks.js';
 import { TUNING } from '../data/tuning.js';
-import { DT, HERO, HONEY, DIFFICULTY, ENDLESS, WAVE, PERK_RULE, RALLY } from '../data/constants.js';
+import { DT, HERO, HONEY, DIFFICULTY, ENDLESS, WAVE, PERK_RULE, RALLY, LOGROLL } from '../data/constants.js';
 import { initWorld, dec, clone } from './world.js';
 import { refresh, levels, pick, xpNext, perkCatalog, ownedEffects } from './perks.js';
 import { capture, restore, readSave, validRunId, bindCheckpointCounters, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
 import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, options, towerNeeds } from './towers.js';
-import { act, barrage, projectiles, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, startRally, rallyCooldown } from './combat.js';
+import { act, barrage, projectiles, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, startRally, rallyCooldown, startLogRoll, logs } from './combat.js';
 import { deaths, leaks, coins, crates, crateInterval } from './economy.js';
 import { moveEnemies, abilities, reveal } from './enemies.js';
 import { chapterStats, chapter, nextChapter, finishIntro, startWave, spawner, complete, callState } from './waves.js';
@@ -21,7 +21,7 @@ export { ROLE_TAGS, threatsOf, matchup } from './roles.js';
 const padPhases=['build','countdown','wave','chapterClear'];
 const phases={
   build:padPhases,branch:padPhases,sell:padPhases,holdSell:padPhases,targetMode:padPhases,upgrade:padPhases,
-  callWave:['build','countdown','wave'],ready:['build'],ult:['countdown','wave'],honey:['countdown','wave'],rally:['countdown','wave'],pickPerk:['perk'],reroll:['perk'],
+  callWave:['build','countdown','wave'],ready:['build'],ult:['countdown','wave'],honey:['countdown','wave'],rally:['countdown','wave'],logRoll:['countdown','wave'],pickPerk:['perk'],reroll:['perk'],
   skipIntro:['chapterIntro'],nextChapter:['chapterClear'],retry:['lost'],difficulty:['chapterIntro','build','countdown','wave','chapterClear'],
 };
 const frozen=phase=>phase==='perk'||phase==='lost'||phase==='victory';
@@ -67,6 +67,7 @@ function command(c,cmd) {
     case 'ult': return startUlt(c);
     case 'honey': return startHoney(c,cmd);
     case 'rally': return startRally(c);
+    case 'logRoll': return startLogRoll(c);
     case 'difficulty': return changeDifficulty(c,cmd.value);
     case 'retry': {
       const from=cmd.from;
@@ -86,11 +87,12 @@ function tick(c) {
   if (!c.replayCountdown) {
     if (s.hero.rallyT && !(s.hero.rallyT=dec(s.hero.rallyT,DT))) c.emit('rallyEnd',{});
     if (s.hero.rallyCd && !(s.hero.rallyCd=dec(s.hero.rallyCd,DT))) c.emit('rallyReady',{});
+    if (s.hero.logCd && !(s.hero.logCd=dec(s.hero.logCd,DT))) c.emit('logReady',{});
   }
   moveHero(c); wake(c); pads(c);
   spawner(c);
   honeyPools(c);
-  auras(c); moveEnemies(c); abilities(c);
+  auras(c); moveEnemies(c); logs(c); abilities(c);
   if (s.bosses.length) auras(c);
   reveal(c);
   act(c); barrage(c); projectiles(c); dots(c); deaths(c);
@@ -143,8 +145,8 @@ export function createSim({seed=1,runId,mode='story',practice=false,save=null,da
     money:endless?ENDLESS.money:(c.data.CHAPTERS[0].startMoney??WAVE.openingMoney),barn:{x:map.barn.x,z:map.barn.z,hp,maxHp:hp,hitT:null},
     hero:{x,z,yaw:0,speed:0,moving:false,level:1,xp:0,xpNext:xpNext(c,1),ult:0,ultReady:false,casting:0,throwT:99,
       magnetR:HERO.magnet,revealR:HERO.reveal,auraR:HERO.auraR,padPlotId:null,padDwell:0,armT:0,
-      stage:0,honeyCd:0,honeyCdMax:HONEY.cooldown,rallyT:0,rallyCd:0,rallyCdMax:RALLY.cooldown},
-    fever:{gauge:0,t:0},bosses:[],enemies:[],towers:[],projectiles:[],coins:[],crates:[],pools:[],
+      stage:0,honeyCd:0,honeyCdMax:HONEY.cooldown,rallyT:0,rallyCd:0,rallyCdMax:RALLY.cooldown,logCd:0,logCdMax:LOGROLL.cooldown},
+    fever:{gauge:0,t:0},bosses:[],enemies:[],towers:[],projectiles:[],coins:[],crates:[],pools:[],logs:[],
     plots:map.plots.map(p=>({id:p.id,chapter:p.chapter,x:p.x,z:p.z,padX:p.pad[0],padZ:p.pad[1],towerId:null,paid:0,payCarry:0,open:false,
       ...(p.high && {high:true})})),
     perks:{owned:[],offer:null,pending:0,rerolls:PERK_RULE.rerolls},unlocked:[],openPaths:[],

@@ -1,4 +1,4 @@
-import { ENEMIES, TIERS, tierOf } from '../data/enemies.js';
+import { ENEMIES, TIERS, TIER_TRAIT, tierOf } from '../data/enemies.js';
 import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT } from '../data/constants.js';
 import { newId, dec, dist2, position, Grid } from './world.js';
 import { towerMemory } from './towers.js';
@@ -23,7 +23,9 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,bush=false,or
   const maxHp = a.hp*mul*(elite ? WAVE.eliteHp : 1)*TIERS[tier].hp, flying = a.traits.includes('flying');
   const e = { id:newId(c),type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:a.armor,size:a.size*(elite?WAVE.eliteSize:1),
     elite,boss,flying,hidden:a.traits.includes('hidden'),revealed:false,rolling:false,rushWarn:false,rush:false,frozen:0,stunned:0,slow:0,wet:0,poison:0,
-    hitT:99,hitX:0,hitZ:0,pouch:0,ability:null,abilityT:0,pathId,d,spawnT:0,tier };
+    hitT:99,hitX:0,hitZ:0,pouch:0,ability:null,abilityT:0,pathId,d,spawnT:0,tier,
+    // Tier trait state (v2.1): a black animal starts shielded; angry and healing are set while they hold.
+    shield:TIERS[tier].trait==='shield',angry:false,healing:false };
   const m = { segment:0, lateral, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, fear:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,clock:0}, lastBy:'hero',lastTower:null, dead:false };
@@ -117,7 +119,17 @@ export function moveEnemies(c) {
       if (slow.t) m.slows[kept++]=slow;
     }
     m.slows.length=kept;
+    const trait=TIERS[e.tier??0].trait;
     let speed=a.speed*TIERS[e.tier??0].speed;
+    if (trait==='enrage') {
+      const angry=e.hp<e.maxHp*TIER_TRAIT.enrageAt;
+      if (angry!==e.angry) { e.angry=angry; status(c,e,'enrage',angry); }
+      if (angry) speed*=TIER_TRAIT.enrageSpeed;
+    } else if (trait==='regen') {
+      const healing=e.hitT>=TIER_TRAIT.regenAfter && e.hp<e.maxHp;
+      if (healing) e.hp=Math.min(e.maxHp,e.hp+e.maxHp*TIER_TRAIT.regen*DT);
+      e.healing=healing;
+    }
     if (e.type==='snail' && m.threshold) speed=a.ability.crackedSpeed;
     if (e.type==='hedgehog') {
       const rolling=(e.spawnT+DT+1e-9)>=a.ability.interval && ((e.spawnT+DT+1e-9)%a.ability.interval)<a.ability.duration;
@@ -136,7 +148,7 @@ export function moveEnemies(c) {
     const rush=Math.max(c.waveById.get(e.wave)?.mod==='rush'?THREAT.modRushSpeed:1,e.rush?THREAT.rushSpeed:1);
     const nominal=e.boss ? speed*speedMul*rush : Math.min(THREAT.maxSpeed,speed*speedMul*rush);
     if (!e.frozen && !e.stunned) {
-      e.d=Math.min(route.length,e.d+DT*nominal*(1-Math.min(STATUS.maxSlow,e.slow)));
+      e.d=Math.min(route.length,e.d+DT*nominal*(1-Math.min(STATUS.maxSlow,e.slow)*(trait==='frost'?TIER_TRAIT.frostResist:1)));
       position(e,route,m);
     }
     // Control recovery (D3): a thaw or a stun ending grants controlImmune s against both.

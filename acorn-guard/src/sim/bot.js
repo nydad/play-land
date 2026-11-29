@@ -306,6 +306,8 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     const near=s.hero.ultReady?s.enemies.filter(e=>distance(s.hero,e)<=ULT.range+e.size):[];
     if (near.some(e=>e.boss || near.filter(o=>distance(o,e)<=ULT.splash+o.size).length>=(lazy?5:3))) sim.cmd({type:'ult'});
     honey(boss); rally(boss);
+    // v2.1 log roll: the sim refuses it away from a road; five walkers on the field make it worth a try.
+    if (!lazy && !s.hero.logCd && s.phase==='wave' && s.enemies.filter(e=>!e.flying && e.type!=='toad').length>=5) sim.cmd({type:'logRoll'});
     let threat=null;
     for (const e of s.enemies) if (e.type!=='toad' && (!threat || remaining(e)<remaining(threat))) threat=e;
     const bossWave=s.mode==='endless' && s.wave.running.some(w=>(w.globalIndex-50)%10===0);

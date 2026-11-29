@@ -1,6 +1,7 @@
-import { DAMAGE, DT, HERO, HONEY, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY } from '../data/constants.js';
+import { DAMAGE, DT, HERO, HONEY, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL } from '../data/constants.js';
 import { towerMemory } from './towers.js';
 import { addSlow, status, thresholds } from './enemies.js';
+import { TIERS, TIER_TRAIT } from '../data/enemies.js';
 import { newId, random, dist2, position, dec } from './world.js';
 import { stat } from './perks.js';
 import { matchupOf, huntable } from './roles.js';
@@ -59,6 +60,8 @@ const slowFor=(e,amount)=>e.boss?amount*STATUS.bossSlow:amount;
 // Seconds a new freeze/stun/flinch may still hold the animal: a stop starts with its first
 // application and ends no later than start + the longest single duration applied to it (D3).
 // m.stopT counts the stop's elapsed seconds in moveEnemies (not the tick counter, which saturates).
+// v2.1 blue tier: freezes and stuns last TIER_TRAIT.frostResist as long (slows are cut where they apply).
+const frostResist=e=>TIERS[e.tier??0].trait==='frost' ? TIER_TRAIT.frostResist : 1;
 function stopFor(c,e,m,duration) {
   if ((!e.frozen && !e.stunned) || !Number.isFinite(m.stopT)) m.stopT=0;
   return Math.max(0,duration-m.stopT);
@@ -74,6 +77,8 @@ function bossKnockAllowance(c,m) {
 }
 export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.dtype==='beam') {
   if (e.hp<=0) return;
+  // v2.1 black tier: the first hit on a shielded animal does nothing but break the shield.
+  if (e.shield) { e.shield=false; e.hitT=0; c.emit('shieldBreak',{id:e.id,x:e.x,z:e.z}); return; }
   const m=c.mob.get(e), table=DAMAGE[p.dtype];
   const vuln=(m.mark>0?m.markValue:0)+m.pool.melt+(e.frozen?p.shatter:0)+(e.wet && p.dtype==='elec'?STATUS.wetShock+p.wetShock:0)+(e.boss?p.bossHunter:0);
   const cover=area && e.hidden && !e.revealed ? STATUS.hiddenAreaDamage : 1;
@@ -137,7 +142,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   if (p.freeze) {
     if (e.boss) { addSlow(m,STATUS.bossFreeze,p.freeze); e.slow=Math.max(e.slow,STATUS.bossFreeze); }
     else if (e.frozen || !m.controlImmune) {
-      const time=stopFor(c,e,m,p.freeze);
+      const time=stopFor(c,e,m,p.freeze*frostResist(e));
       if (time>0) { if (!e.frozen) status(c,e,'frozen',true); e.frozen=Math.max(e.frozen,time); }
     }
   }
@@ -152,7 +157,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     if (time>0) { if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); m.flinch=HERO.flinchCooldown; }
   }
   if (p.stun && (e.stunned || !m.controlImmune)) {
-    const time=stopFor(c,e,m,p.stun*(e.boss?STATUS.bossControl:1));
+    const time=stopFor(c,e,m,p.stun*(e.boss?STATUS.bossControl:1)*frostResist(e));
     if (time>0) { if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); }
   }
   if (p.mark) { m.markValue=m.mark?Math.max(m.markValue,p.mark):p.mark; m.mark=R.markTime; }
@@ -422,6 +427,57 @@ export function honeyCenter(c,targetId) {
     if (count>bestCount || (count===bestCount && best && e.id<best.id)) { best=e; bestCount=count; }
   }
   return best;
+}
+// v2.1 log roll. The nearest ground road within LOGROLL.reach of the hero, and where on it the hero stands.
+function roadBeside(c) {
+  const h=c.s.hero;
+  let best=null;
+  for (const id of c.s.openPaths) {
+    const route=c.paths.get(id);
+    if (!route || route.air) continue;
+    for (const g of route.segments) {
+      const t=Math.max(0,Math.min(g.end-g.start,(h.x-g.x)*g.dx+(h.z-g.z)*g.dz));
+      const d=Math.hypot(g.x+g.dx*t-h.x,g.z+g.dz*t-h.z);
+      if (d<=LOGROLL.reach && (!best || d<best.dist-1e-9)) best={pathId:id,at:g.start+t,dist:d};
+    }
+  }
+  return best;
+}
+export function startLogRoll(c) {
+  const h=c.s.hero;
+  if (h.logCd>1e-9) return 'cooldown';
+  const road=roadBeside(c);
+  if (!road) return 'noRoad';
+  const log={id:newId(c),pathId:road.pathId,d:road.at,end:Math.max(0,road.at-LOGROLL.length),x:0,z:0,yaw:0};
+  const mem={segment:0,hit:new Set(),
+    dmg:(LOGROLL.dmg+LOGROLL.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex))*c.s.wave.hpMul};
+  position(log,c.paths.get(log.pathId),mem);
+  (c.logMem??=new WeakMap()).set(log,mem);
+  c.s.logs.push(log);
+  h.logCd=h.logCdMax=LOGROLL.cooldown;
+  c.emit('logRoll',{id:log.id,pathId:log.pathId,x:log.x,z:log.z,length:log.d-log.end});
+}
+// The log rolls against the animals' march; whoever it reaches is crushed once and thrown back.
+export function logs(c) {
+  const list=c.s.logs;
+  if (!list?.length) return;
+  let keep=0;
+  for (const log of list) {
+    const mem=c.logMem.get(log), from=log.d;
+    log.d=Math.max(log.end,log.d-LOGROLL.speed*DT);
+    position(log,c.paths.get(log.pathId),mem);
+    for (const e of c.s.enemies) {
+      if (e.pathId!==log.pathId || e.hp<=0 || e.flying || (e.hidden && !e.revealed) || mem.hit.has(e.id)) continue;
+      if (e.d<log.d-LOGROLL.width || e.d>from+LOGROLL.width) continue;
+      mem.hit.add(e.id);
+      const p=payload(c,'hero','hero',null,mem.dmg*(e.boss?LOGROLL.bossDamage:1),'crush',false,'log');
+      p.knock=LOGROLL.knock;
+      hit(c,e,p,log.x,log.z);
+    }
+    if (log.d>log.end+1e-9) list[keep++]=log;
+    else c.emit('logEnd',{id:log.id,x:log.x,z:log.z});
+  }
+  list.length=keep;
 }
 // v2.1 rally horn: all towers faster for a while, every stunned or disabled tower awake.
 export function rallyTime(c) { return ((c.s.hero.stage??0)>=3?RALLY.evolvedTime:RALLY.time)*(c.rallyT??1); }

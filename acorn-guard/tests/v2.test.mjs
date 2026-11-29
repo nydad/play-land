@@ -14,6 +14,7 @@ import { COIN, DT, MATCHUP, WAVE } from '../src/data/constants.js';
 import { initWorld } from '../src/sim/world.js';
 import { spawn } from '../src/sim/enemies.js';
 import { hit, payload } from '../src/sim/combat.js';
+import { deaths } from '../src/sim/economy.js';
 import { refresh, perkCatalog } from '../src/sim/perks.js';
 import { earlyBonus } from '../src/sim/waves.js';
 import { retrySeed } from '../src/sim/checkpoint.js';
@@ -261,6 +262,8 @@ test('v2 the armour line only shows while an armoured road has no armour answer'
   };
   assert.equal(armoured([['N3', 'sling']]), true);
   assert.equal(armoured([['N3', 'sling'], ['N2', 'cannon']]), false);
+  // Two slings: the road is "calm" for the growth advice, but the snails still have no answer.
+  assert.equal(armoured([['N3', 'sling'], ['N2', 'sling']]), true);
 });
 
 test('v2 resistances show: a cannon shell on a weasel flags the hit and says so once', () => {
@@ -282,20 +285,39 @@ test('v2 branch specials: the rapid sling hunts runners and flyers, the hornet m
   const dart = mul => { const p = payload(c, null, 'sling', 'rapid', 10, 'phys', true); p.hunt = { mul, tags: ['fast', 'flying'] }; return p; };
   const hp = e => { e.hp = e.maxHp = 1e6; return e; };
   const dealt = (e, p) => { const before = e.hp; hit(c, e, p, e.x, e.z); return before - e.hp; };
-  assert.equal(dealt(hp(spawn(c, 'weasel', 'N', 1, false, 2)), dart(1.6)), 16);
-  assert.equal(dealt(hp(spawn(c, 'mouse', 'N', 1, false, 3)), dart(1.6)), 10);
+  assert.equal(dealt(hp(spawn(c, 'weasel', 'N', 1, false, 2)), dart(2)), 20);
+  assert.equal(dealt(hp(spawn(c, 'mouse', 'N', 1, false, 3)), dart(2)), 10);
   const target = hp(spawn(c, 'mouse', 'N', 1, false, 4));
   const sting = payload(c, null, 'hive', 'hornet', 0, 'poison', true);
   Object.assign(sting, { poison: 1, poisonMax: 5, melt: 0.3 });
   hit(c, target, sting, target.x, target.z);
   assert.equal(dealt(target, payload(c, null, 'cannon', null, 10, 'elec', false)), 13);
   assert.equal(TOWERS.hive.branches.B.levels[1].melt, 0.3);
-  assert.ok(TOWERS.sling.branches.B.levels.every(l => l.hunt.mul === 1.6));
+  assert.ok(TOWERS.sling.branches.B.levels.every(l => l.hunt.mul === 2.4));
   // The sniper hunts crowned elites, bosses and armour.
   const bolt = () => { const p = payload(c, null, 'sling', 'sniper', 10, 'pierce', true); p.hunt = TOWERS.sling.branches.A.levels[1].hunt; return p; };
   const elite = hp(spawn(c, 'mouse', 'N', 1, true, 5)), plain = hp(spawn(c, 'mouse', 'N', 1, false, 6));
-  assert.equal(dealt(elite, bolt()), 10 * 2.4 * MATCHUP.tank.pierce);
+  assert.equal(dealt(elite, bolt()), 10 * 3 * MATCHUP.tank.pierce);
   assert.equal(dealt(plain, bolt()), 10);
+  // A caterpillar walks: its butterflies are sky prey, it is not yet.
+  const crawler = hp(spawn(c, 'caterpillar', 'N', 1, false, 7));
+  assert.equal(dealt(crawler, dart(2)), dealt(crawler, dart(1)));
+});
+
+test('v2 the plague card spreads the hornet melt along with its shred', () => {
+  const c = arena();
+  c.special.plague = 1;
+  const host = spawn(c, 'mouse', 'N', 1, false, 2), other = spawn(c, 'mouse', 'N', 1, false, 2.2);
+  other.hp = other.maxHp = 1e6;
+  const sting = payload(c, null, 'hive', 'hornet', 0, 'poison', true);
+  Object.assign(sting, { poison: 1, poisonMax: 5, shred: 2, melt: 0.3 });
+  hit(c, host, sting, host.x, host.z);
+  // A lethal sting puts the host on the death list the way combat does.
+  hit(c, host, payload(c, null, 'cannon', null, 1e6, 'blast', false), host.x, host.z);
+  deaths(c);
+  const pool = c.mob.get(other).pool;
+  assert.ok(other.poison > 0);
+  assert.deepEqual([pool.shred, pool.melt], [2, 0.3]);
 });
 
 test('v2 a branch picked while short of acorns waits at Lv3 and the upgrade button buys Lv4', () => {

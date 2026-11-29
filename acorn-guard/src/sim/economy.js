@@ -98,7 +98,7 @@ export function deaths(c) {
     if (c.special.plague && e.poison) {
       const pool=m.pool;
       for (const other of c.grid.near(e.x,e.z,R.plagueR,c.effects)) if (other.hp>0) {
-        poison(c,other,R.plagueStacks*c.special.plague,pool.dps,pool.max,pool.shred,pool.owner);
+        poison(c,other,R.plagueStacks*c.special.plague,pool.dps,pool.max,pool.shred,pool.owner,pool.melt);
       }
     }
     if (c.special.chainPop && random(c)<Math.min(1,R.popChance*c.special.chainPop)) {

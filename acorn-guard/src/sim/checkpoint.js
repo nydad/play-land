@@ -237,7 +237,7 @@ export function restore(c,cp,reason,from) {
   const s=c.s,run=s.run,gen=Math.min(MAX_COUNTER,Math.max(s.gen,cp.gen)+1);
   c.events.length=0; c.emit('reset',{gen,reason});
   c.acc=0; c.mx=c.mz=0; c.padId=null; c.sellHold=null; c.todoLines=[]; c.heroCooldown=0; c.cast=null; c.deaths.length=0;
-  c.killWindow.length=0; c.lastMultiKillTick=null; c.airLeak=null;
+  c.killWindow.length=0; c.lastMultiKillTick=null; c.airLeak=null; c.resistSeen={};
   c.tick=cp.tick; c.chapterTick=cp.chapterTick; c.rng=cp.rng; c.nextId=cp.nextId; c.crateT=cp.crateT;
   s.fever={...cp.fever}; c.feverGrace=cp.feverGrace; c.rain=clone(cp.rain);
   c.skippedCountdown=cp.skippedCountdown;

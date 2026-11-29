@@ -58,11 +58,13 @@ export class Numbers {
       if (n.style !== 'multi' && n.style !== 'gold' && n.style !== 'upgrade' && (!oldest || n.born < oldest.born)) oldest = n;
     }
     if (merge) {
+      // ▼ marks a number that only resisted hits went into: one weasel in a blast of mice is not.
+      const fresh = !merge.targets.has(id);
       merge.targets.add(id);
       merge.value += value;
       merge.weight += maxHp > 0 ? Math.min(1, value / maxHp) : 0;
       merge.blocked ||= blocked;
-      merge.resist ||= resist;
+      merge.resist = fresh ? merge.resist && resist : merge.resist || resist;
       if (style === 'crit' || (merge.style === 'blocked' && style !== 'blocked')) merge.style = style;
       if (merge.targets.size === 1) {
         merge.x = x;

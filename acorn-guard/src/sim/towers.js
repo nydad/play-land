@@ -484,6 +484,7 @@ export function info(c,id) {
     kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,perHundred:per100(now.dps,invested),
     range:t.range,dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,nextCost,paid:p.paid,due:due(c,t),
     overdrive:t.overdrive,boostable,boostCostPerSecond:boostable?boostPrice(t):null,
+    boostNow:boostable && boostPhase(c.s.phase) && !c.replayCountdown,
     armed:!inBuildGrace(t) && c.s.hero.padPlotId === p.id && c.s.hero.armT >= PAD.arm-1e-9,nextPreview,next,
     branchChoice:choice ? (advice=>Object.entries(f.branches).map(([key,v])=>previewBranch(c,t,key,v,nextCost,advice)))(branchAdvice(c,t)) : null,
     sellValue:refundFor(t,p) };
@@ -595,10 +596,11 @@ function advise(c, needs) {
       if (best) return best.id;
     }
   }
-  const need=towerNeeds(c), lanes=[...defenders.values()];
+  const need=towerNeeds(c), lanes=[...defenders.values()], armour=forecastNeeds(c,['armored']);
   // Once every lane on the forecast has a pair of defenders and no threat lacks an answer, grow what
-  // is there before filling more pads (v2, GROW). A missing counter or a newly opened lane comes first.
-  if (s.wave.preview.length && !needs.length && lanes.every(towers=>towers.length>=2)) {
+  // is there before filling more pads (v2, GROW). A missing counter (armour included) or a newly opened
+  // lane comes first.
+  if (s.wave.preview.length && !needs.length && !armour.length && lanes.every(towers=>towers.length>=2)) {
     const grove=orchardPlot(c)?.id ?? treeUpgrade(c)?.plotId;
     if (grove) return grove;
     if (s.chapter===1) {
@@ -625,11 +627,14 @@ function advise(c, needs) {
         if (defenders.has(id)) next += len/(s.chapter<=2 ? 1+defenders.get(id).length : 1);
       }
       let need = 0;
-      for (const {row,trait} of needs) {
+      // An armoured row without an answer points at a pad that can hold one on its lane (half weight,
+      // and never a reason to save up: the cannon is always cheap).
+      for (const {row,trait} of [...needs,...armour]) {
         const lane=c.coverage.get(p.id).get(row.pathId);
         const counters=lane.families.filter(f=>s.unlocked.includes(f) && countersTrait(f,trait));
         if (!counters.length) continue;
-        if (!counters.some(f=>available.includes(f))) { saving=true; continue; }
+        if (!counters.some(f=>available.includes(f))) { saving||=trait!=='armored'; continue; }
+        if (trait==='armored') { need+=lane.length/2; continue; }
         const hasPartner=trait==='hidden' && defenders.get(row.pathId).some(t=>
           dist2(p,t)<(t.range+TOWERS.lantern.levels[0].detect)**2);
         need+=lane.length*(trait==='hidden'?2:1)*(hasPartner?2:1);

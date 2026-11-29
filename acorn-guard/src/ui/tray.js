@@ -357,11 +357,13 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     // The button pays the rest of the next level, or 10 s of Lv5 boost.
     // Still choosing only while the branch cards are up: a branch picked while short of acorns waits
     // at Lv3 for this button (it used to hide both the cards and the button).
+    // A boost sells only what still fits under the cap (as the sim does), and only while it can run.
     const choosing=!!choice?.length, boost=info.level===5 && info.boostable;
-    const cost=boost ? Math.ceil(10*info.boostCostPerSecond) : due;
+    const seconds=boost ? Math.min(10,PAD.boostCap-info.overdrive) : 0;
+    const cost=boost ? Math.ceil(seconds*info.boostCostPerSecond) : due;
     visible(upgradeBtn,!choosing && (info.level<5 || boost));
-    label(upgradeBtn,(boost ? '가속 10초 · ' : '강화 · ')+number(cost));
-    upgradeBtn.disabled=s.money<cost;
+    label(upgradeBtn,(boost ? '가속 '+Math.ceil(seconds)+'초 · ' : '강화 · ')+number(cost));
+    upgradeBtn.disabled=s.money<cost || (boost && (seconds<=1e-9 || !info.boostNow));
   }
   function buyUpgrade() {
     if(currentPlot()?.towerId===towerId) command({type:'upgrade',plotId});

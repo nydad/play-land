@@ -1,3 +1,170 @@
+== v2.0.0, fourth playtest round (2026-11-29, rules 10) ==
+Feedback: "살려 줘 버섯 등 공격무기 특장점", "비싼 걸 설치했는데 대포보다 안 좋으면 실망", "가시 폭탄이 박격포보다 좋다, 갈래마다
+장점", "대포를 덜 받는 몬스터를 유저가 알 수 있나". New tool: node tools/tower-duel.mjs (one tower beside a straight road, one
+animal type at real chapter 4-5 spacing, HP scaled so supply outruns damage; plus a real-HP ant swarm and a lone boss pass).
+Commands as in the third round; final tuning chapterHpMul [3.5, 7.2, 4.3, 2.95, 3.3].
+
+Summary
+- towers: shroom x2.2, hive x0.85, mirror x1.15 (all levels); branch edges: mortar (heavy shells, armour 1/2, long reach) vs burst
+  (spikes for close swarms), rapid (x1.6 on runners and flyers) vs sniper (reach, crit, armour pierce), storm (runners, lined
+  armour) vs coil (elites, bosses), lens (2.5 s ramp: elites, bosses) vs prism (armour packs, elites, air), queen (air, armour,
+  runners) vs hornet (lone boss + melt: poisoned animals take +30 % from every tower). Role tags follow the duels.
+- visible matchups: ▼ on damage numbers cut to half or less; a one-time toast per tower/animal when a tower barely hurts it;
+  enemy intros name what does not work and what does.
+- bots: normal 10/10 cleared (losses per run 0/0/0/0/0 and 6/0/1/0/0; chapter 5 barn 7-97 and 15-100 - luck), good 9/10, lazy 1/10.
+- probe (5 seeds): every check passes - cannon-only, single-tower and every mono fail; misplaced and every no-<family> control
+  end worse than mixed; hint follower chapter 1 first try 5/5, chapter 2 within two wave retries 4/5 (chapter 2 HP went 7.8 -> 7.2
+  after the branch split cost the newcomer its cannons' spike damage).
+- 10-seed controls are luck-bound in chapters 4-5 (one or two failures decide the sums): mirror removal clearly hurts (chapter 5
+  lost in 4/10 vs 1/10), the hive clearly helps in chapter 3; shroom/hive chapter 4-5 shares sit inside the noise there.
+- /simplify left the results unchanged (the hint follower's five runs matched move for move before and after).
+
+-- tower duel, Lv5 --
+Lv5 실측 초당 피해(넘친 피해 제외) · 도토리 100개당 · 같은 Lv 대포(가장 센 갈래) 대비
+갈래                              beetle            hedgehog                ants              weasel               elite                crow               swarm                boss
+sling/sniper 1130       159 14.1 ×0.18      190 16.8 ×4.75      192 17.0 ×0.05      199 17.6 ×4.79      199 17.6 ×0.39         199 17.6 ×-        12 1.1 ×0.01        57 5.0 ×0.89
+sling/rapid 1130          23 2.0 ×0.03        65 5.8 ×1.63       100 8.9 ×0.03      325 28.8 ×7.83        23 2.0 ×0.05         325 28.8 ×-        82 7.2 ×0.08         3 0.3 ×0.05
+cannon/mortar 1695      879 51.9 ×1.00        40 2.4 ×1.00    2787 164.4 ×0.74        30 1.8 ×0.71      510 30.1 ×1.00            0 0.0 ×-      761 44.9 ×0.71        64 3.8 ×1.00
+cannon/burst 1695       590 34.8 ×0.67        25 1.4 ×0.61    3759 221.8 ×1.00        42 2.5 ×1.00      361 21.3 ×0.71            0 0.0 ×-     1076 63.5 ×1.00        55 3.2 ×0.86
+fountain/freeze 1356      466 34.3 ×0.53     469 34.6 ×11.72    5641 416.0 ×1.50     690 50.9 ×16.58      245 18.1 ×0.48            0 0.0 ×-     1058 78.0 ×0.98        15 1.1 ×0.24
+fountain/jet 1356       152 11.2 ×0.17       127 9.4 ×3.18      202 14.9 ×0.05       101 7.4 ×2.42       125 9.2 ×0.25            0 0.0 ×-        53 3.9 ×0.05        95 7.0 ×1.48
+hive/queen 1978        1290 65.2 ×1.47    1247 63.1 ×31.18     1024 51.8 ×0.27    1250 63.2 ×30.06      889 44.9 ×1.74        1326 67.0 ×-      226 11.4 ×0.21        68 3.4 ×1.07
+hive/hornet 1978        773 39.1 ×0.88     773 39.1 ×19.32      602 30.4 ×0.16     787 39.8 ×18.91      728 36.8 ×1.43         775 39.2 ×-       133 6.7 ×0.12        91 4.6 ×1.42
+shroom/storm 2260      1127 49.9 ×1.28    1331 58.9 ×33.26     1273 56.3 ×0.34    1329 58.8 ×31.96      302 13.4 ×0.59            0 0.0 ×-      289 12.8 ×0.27        40 1.7 ×0.62
+shroom/coil 2260        815 36.1 ×0.93     626 27.7 ×15.64    2502 110.7 ×0.67     720 31.9 ×17.32      626 27.7 ×1.23            0 0.0 ×-      539 23.8 ×0.50        91 4.0 ×1.43
+mirror/lens 2825        948 33.6 ×1.08     432 15.3 ×10.80       207 7.3 ×0.05      297 10.5 ×7.15     1805 63.9 ×3.54         307 10.9 ×-        89 3.1 ×0.08      362 12.8 ×5.68
+mirror/prism 2825      1391 49.2 ×1.58    1340 47.4 ×33.48      633 22.4 ×0.17    1237 43.8 ×29.75     1574 55.7 ×3.08        1167 41.3 ×-      486 17.2 ×0.45        70 2.5 ×1.10
+beetle: 갑옷 행렬(갑옷 12, 2초 간격)
+hedgehog: 구르는 무리(굴 때 물리 ×0.2·폭발 ×0.5, 1초)
+ants: 개미 떼(물리 ×0.5, 0.1초)
+weasel: 빠른 족제비(0.65초)
+elite: 왕관 정예 딱정벌레(tank, 체력 ×4, 4초)
+crow: 하늘길 까마귀(0.5초)
+swarm: 진짜 체력 개미 떼(4장 체력, 0.02초): 초당 처리한 체력
+boss: 혼자 지나가는 거대 정예: 한 번 지나가는 동안의 총 피해 ÷ 100(사거리도 실력)
+
+-- tower duel, Lv3 --
+Lv3 실측 초당 피해(넘친 피해 제외) · 도토리 100개당 · 같은 Lv 대포(가장 센 갈래) 대비
+갈래                              beetle            hedgehog                ants              weasel               elite                crow               swarm                boss
+sling 350                  5 1.6 ×0.06         9 2.7 ×1.93        23 6.7 ×0.03       47 13.4 ×6.15         5 1.6 ×0.13          47 13.4 ×-        23 6.6 ×0.02         1 0.2 ×0.11
+cannon 525               87 16.6 ×1.00         5 0.9 ×1.00     761 144.9 ×1.00         8 1.5 ×1.00        43 8.3 ×1.00            0 0.0 ×-    1029 196.1 ×1.00         6 1.1 ×1.00
+fountain 420              27 6.5 ×0.31      71 17.0 ×14.69     970 230.9 ×1.27      96 22.9 ×12.59        14 3.4 ×0.33            0 0.0 ×-    1065 253.6 ×1.03         0 0.1 ×0.08
+hive 613                173 28.3 ×1.99     196 31.9 ×40.34      192 31.3 ×0.25     202 32.9 ×26.47      150 24.4 ×3.44         199 32.5 ×-        44 7.2 ×0.04        17 2.7 ×2.84
+shroom 700              289 41.2 ×3.32     299 42.7 ×61.56      299 42.7 ×0.39     299 42.7 ×39.17      101 14.5 ×2.33            0 0.0 ×-       87 12.5 ×0.08        12 1.7 ×2.03
+mirror 875              253 28.9 ×2.91     150 17.1 ×30.91        85 9.7 ×0.11     117 13.3 ×15.30     435 49.7 ×10.01         104 11.9 ×-        77 8.8 ×0.07       70 8.0 ×11.90
+beetle: 갑옷 행렬(갑옷 12, 2초 간격)
+hedgehog: 구르는 무리(굴 때 물리 ×0.2·폭발 ×0.5, 1초)
+ants: 개미 떼(물리 ×0.5, 0.1초)
+weasel: 빠른 족제비(0.65초)
+elite: 왕관 정예 딱정벌레(tank, 체력 ×4, 4초)
+crow: 하늘길 까마귀(0.5초)
+swarm: 진짜 체력 개미 떼(4장 체력, 0.02초): 초당 처리한 체력
+boss: 혼자 지나가는 거대 정예: 한 번 지나가는 동안의 총 피해 ÷ 100(사거리도 실력)
+
+-- fun metrics, seeds 1-5 --
+good: cleared 5/5  total min 62/61/65/63/62  losses 0/0/2/1/0
+ch | hp per seed | losses | wallet | tail | spent% | boss kill/prog | dmgW | lvl | shares sl/ca/fo/hi/sh/mi/la
+1 | 100 100 100 100 100 | 0 0 0 0 0 | 351 430 240 213 224 | 0.4 0.3 0.2 0.2 0.2 | 96 95 97 97 97 | 11111/27 30 45 39 29 | 0 0 0 0 0 | 6 6 6 6 6 | 75/25/0/0/0/0/0
+2 | 90 87 82 98 99 | 0 0 0 0 0 | 192 130 85 479 309 | 0.5 0.2 0.1 0.6 0.4 | 98 98 99 94 96 | 11111/35 25 47 50 29 | 1 1 2 2 1 | 4 5 5 4 5 | 50/42/8/0/0/0/1
+3 | 100 100 50 99 99 | 0 0 1 0 0 | 198 283 209 100 387 | 0.2 0.3 0.2 0.0 0.2 | 97 96 97 99 94 | 11111/67 67 78 81 77 | 0 0 7 1 1 | 6 6 6 6 5 | 57/6/2/31/0/0/1
+4 | 86 100 29 88 98 | 0 0 0 0 0 | 1783 1370 1360 2591 1583 | 1.3 0.1 1.0 0.0 1.0 | 84 89 87 79 87 | 11111/64 55 82 44 73 | 2 0 2 1 1 | 6 5 6 6 7 | 23/27/2/26/21/0/1
+5 | 17 100 42 91 31 | 0 0 1 1 0 | 991 5004 3659 4145 635 | 0.2 1.5 1.7 1.9 0.0 | 96 80 84 82 97 | 11111/53 63 93 74 63 | 3 0 1 1 2 | 4 5 4 5 3 | 20/25/1/22/23/7/2
+
+normal: cleared 5/5  total min 65/62/63/63/62  losses 0/0/0/0/0
+ch | hp per seed | losses | wallet | tail | spent% | boss kill/prog | dmgW | lvl | shares sl/ca/fo/hi/sh/mi/la
+1 | 100 86 100 100 94 | 0 0 0 0 0 | 844 276 1367 1446 406 | 0.0 0.1 0.9 0.8 0.2 | 90 96 85 84 94 | 11111/78 66 27 27 65 | 0 1 0 0 1 | 6 5 5 6 6 | 29/71/0/0/0/0/0
+2 | 100 100 99 100 77 | 0 0 0 0 0 | 435 91 490 76 420 | 0.5 0.3 0.4 0.1 0.5 | 95 99 95 99 94 | 11111/42 39 27 36 48 | 0 0 1 0 4 | 5 6 6 5 4 | 27/68/5/0/0/0/0
+3 | 81 71 96 76 70 | 0 0 0 0 0 | 319 446 314 477 537 | 0.3 0.3 0.5 0.3 0.3 | 96 94 95 93 92 | 11111/73 62 68 85 70 | 3 2 1 5 4 | 6 5 5 6 7 | 51/21/2/22/0/0/2
+4 | 4 68 100 77 48 | 0 0 0 0 0 | 997 1583 1573 166 524 | 0.1 1.4 1.1 0.0 0.1 | 93 88 89 99 96 | 11111/69 81 81 89 49 | 2 3 0 2 2 | 6 6 6 5 6 | 15/33/1/25/24/0/1
+5 | 91 15 97 10 7 | 0 0 0 0 0 | 749 1893 3240 2128 1823 | 0.1 0.1 0.0 0.1 0.0 | 97 91 87 89 91 | 11111/43 62 54 73 82 | 1 2 1 3 3 | 5 5 4 5 4 | 15/31/1/23/24/7/2
+
+lazy: cleared 0/5  total min 74/70/54/55/65  losses 16/11/7/9/12
+ch | hp per seed | losses | wallet | tail | spent% | boss kill/prog | dmgW | lvl | shares sl/ca/fo/hi/sh/mi/la
+1 | 96 90 86 42 6 | 0 0 0 0 1 | 1275 1650 1563 1624 1371 | 0.1 0.8 1.1 1.1 1.1 | 84 80 78 79 81 | 11100/68 71 86 - - | 1 1 2 4 6 | 6 5 5 5 5 | 37/63/0/0/0/0/0
+2 | 100 98 58 99 96 | 0 0 0 0 0 | 484 547 486 525 491 | 0.3 0.4 0.5 0.4 0.5 | 94 94 94 94 95 | 11111/83 72 62 63 58 | 0 1 3 1 1 | 5 6 5 5 6 | 23/65/12/0/0/0/0
+3 | 55 50 26 X 13 | 1 1 1 9 1 | 817 804 789 - 971 | 2.9 1.3 1.5 - 1.6 | 83 87 83 93 80 | 11101/78 75 83 - 100 | 6 7 9 9 7 | 6 7 6 15 5 | 51/31/3/17/0/0/1
+4 | X X X X | 15 10 6 10 | - - - - | - - - - | 94 91 94 96 | 0000/- - - - | 10 9 4 6 | 9 10 11 9 | -/-/-/-/-/-/-
+
+-- fun metrics, seeds 11-15 --
+good: cleared 4/5  total min 62/62/84/67/86  losses 0/0/8/2/10
+ch | hp per seed | losses | wallet | tail | spent% | boss kill/prog | dmgW | lvl | shares sl/ca/fo/hi/sh/mi/la
+1 | 100 100 100 100 100 | 0 0 0 0 0 | 446 426 675 176 673 | 0.3 0.2 0.4 0.2 0.3 | 95 95 92 98 92 | 11111/32 41 32 40 48 | 0 0 0 0 0 | 6 6 6 6 6 | 70/30/0/0/0/0/0
+2 | 92 61 47 88 19 | 0 0 0 0 0 | 515 399 482 243 311 | 0.5 0.6 0.6 0.4 0.4 | 93 94 94 97 97 | 11111/46 33 54 54 45 | 2 2 5 2 3 | 5 6 6 5 5 | 41/49/11/0/0/0/0
+3 | 55 100 27 4 27 | 0 0 0 0 0 | 497 426 219 154 351 | 0.2 0.4 0.3 0.2 0.1 | 93 93 97 97 95 | 11111/77 95 84 91 97 | 4 0 6 9 8 | 6 5 5 4 6 | 60/10/2/26/0/0/1
+4 | 86 29 27 16 90 | 0 0 3 0 0 | 1611 1719 319 856 1437 | 1.0 0.0 0.2 0.0 1.0 | 89 85 97 93 88 | 11111/71 83 91 99 73 | 1 2 7 2 1 | 5 6 5 8 6 | 18/31/1/24/25/0/1
+5 | 92 18 48 15 X | 0 0 5 2 10 | 1365 341 2822 659 - | 0.0 0.2 1.8 0.0 - | 94 98 86 97 94 | 11110/51 59 93 89 - | 2 4 7 6 6 | 4 4 10 5 10 | 17/30/1/22/29/8/2
+
+normal: cleared 5/5  total min 82/63/64/62/62  losses 6/0/1/0/0
+ch | hp per seed | losses | wallet | tail | spent% | boss kill/prog | dmgW | lvl | shares sl/ca/fo/hi/sh/mi/la
+1 | 88 100 100 100 100 | 0 0 0 0 0 | 981 777 720 1199 6001 | 0.0 0.2 0.3 0.3 2.8 | 87 90 90 86 55 | 11111/85 70 53 51 24 | 1 0 0 0 0 | 5 6 6 6 6 | 22/78/0/0/0/0/0
+2 | 76 38 98 99 97 | 0 0 0 0 0 | 410 321 556 349 3348 | 0.5 0.4 0.5 0.4 4.6 | 95 96 94 96 78 | 11111/50 75 37 27 27 | 3 5 1 1 1 | 5 5 5 5 5 | 21/73/8/0/0/0/0
+3 | 40 5 41 65 100 | 0 0 0 0 0 | 220 124 307 406 398 | 0.1 0.1 0.2 0.2 0.1 | 97 98 96 95 96 | 11111/77 96 83 74 60 | 8 8 8 5 0 | 6 6 5 5 6 | 45/30/2/22/0/0/1
+4 | 10 83 43 89 100 | 0 0 0 0 0 | 1524 696 348 1836 1887 | 1.1 0.1 0.0 1.7 1.4 | 87 95 97 86 86 | 11111/78 55 91 93 74 | 5 2 3 1 0 | 6 7 6 7 5 | 12/39/2/25/19/0/1
+5 | 16 75 16 77 100 | 6 0 1 0 0 | 3433 560 340 698 470 | 1.7 0.0 0.1 0.3 0.2 | 83 98 98 97 98 | 11111/99 31 74 35 40 | 8 1 7 2 0 | 9 4 4 4 5 | 12/36/1/20/19/7/1
+
+lazy: cleared 1/5  total min 53/74/71/71/65  losses 14/21/13/18/0
+ch | hp per seed | losses | wallet | tail | spent% | boss kill/prog | dmgW | lvl | shares sl/ca/fo/hi/sh/mi/la
+1 | 84 72 90 77 92 | 0 0 0 0 0 | 2018 1007 1072 342 1675 | 1.4 0.0 0.1 0.0 0.2 | 75 87 87 95 82 | 11111/65 78 66 63 61 | 3 3 1 2 1 | 5 5 5 5 6 | 37/63/0/0/0/0/0
+2 | 100 36 100 47 100 | 0 0 0 0 0 | 238 245 528 456 268 | 0.2 0.2 0.5 0.3 0.3 | 97 97 94 93 97 | 11111/69 97 49 83 40 | 0 6 0 5 0 | 6 5 6 5 6 | 24/65/11/0/0/0/0
+3 | X 27 41 2 58 | 14 1 1 3 0 | - 637 440 404 615 | - 1.5 0.3 0.3 0.4 | 90 85 92 93 90 | 01111/- 98 87 92 69 | 8 8 6 8 3 | 9 7 5 7 6 | 53/28/5/21/0/0/1
+4 | X X X 64 | 20 12 15 0 | - - - 1138 | - - - 0.1 | 93 92 90 89 | 0001/- - - 92 | 10 9 10 3 | 8 19 8 5 | 25/34/3/18/20/0/0
+5 | 46 | 0 | 241 | 0.0 | 99 | 1/60 | 1 | 4 | 20/35/1/16/19/8/1
+
+-- strategy probe, seeds 1-5 --
+probe (per seed: ch:result/hp, F=fail R=retry-pass P=first-pass)
+cannon-only      1F0x6  1F0x6  1F0x6  1F0x6  1F0x6
+single-tower     1P53,2F0x6  1R1x1,2F0x6  1P52,2F0x6  1P15,2F0x6  1R8x4,2F0x6
+sling-only       1F0x6  1F0x6  1F0x6  1F0x6  1F0x6
+mono-sling       1P65,2F0x6  1P75,2F0x6  1P35,2F0x6  1P67,2F0x6  1P67,2F0x6
+mono-cannon      1F0x6  1F0x6  1F0x6  1F0x6  1F0x6
+mono-lantern     2F0x6  2F0x6  2F0x6  2F0x6  2F0x6
+mono-fountain    2P61,3F0x6  2P61,3F0x6  2P61,3F0x6  2P61,3F0x6  2P64,3F0x6
+mono-hive        3F0x6  3F0x6  3F0x6  3F0x6  3F0x6
+mono-shroom      4F0x6  4F0x6  4F0x6  4F0x6  4F0x6
+mono-mirror      5F0x6  5F0x6  5F0x6  5F0x6  5F0x6
+mono-sling-mix   1F0x6  1F0x6  1F0x6  1F0x6  1F0x6
+mono-cannon-mix  1F0x6  1F0x6  1F0x6  1F0x6  1F0x6
+mono-hive-mix    3F0x6  3F0x6  3F0x6  3F0x6  3F0x6
+mono-shroom-mix  4F0x6  4F0x6  4F0x6  4F0x6  4F0x6
+mono-mirror-mix  5F0x6  5F0x6  5F0x6  5F0x6  5F0x6
+mono-sling+sup   1F0x6  1F0x6  1F0x6  1F0x6  1F0x6
+mono-cannon+sup  1F0x6  1F0x6  1F0x6  1F0x6  1F0x6
+mono-hive+sup    3F0x6  3F0x6  3F0x6  3F0x6  3F0x6
+mono-shroom+sup  4F0x6  4F0x6  4F0x6  4F0x6  4F0x6
+mono-mirror+sup  5F0x6  5F0x6  5F0x6  5F0x6  5F0x6
+hero-only        1F0x6  1F0x6  1F0x6  1F0x6  1F0x6
+hero-tree        1F0x6  1F0x6  1F0x6  1F0x6  1F0x6
+wide-lv1         1F0x6  1F0x6  1F0x6  1F0x6  1F0x6
+tall             1F0x6  1F0x6  1F0x6  1F0x6  1F0x6
+mixed            1P100,2P100,3P81,4P4,5P91  1P86,2P100,3P71,4P68,5P15  1P100,2P99,3P96,4P100,5P97  1P100,2P100,3P76,4P77,5P10  1P94,2P77,3P70,4P48,5P7
+hint-follower    1P100,2F0x6  1P98,2R1x2,3R27x1,4R19x1,5F0x6  1P100,2R5x1,3R3x2,4R1x1,5F0x6  1P100,2R6x2,3R38x1,4R7x3,5F0x6  1P91,2P12,3F0x6
+newbie-turtle    1R25x3,2F0x6  1R17x1,2F0x6  1R9x3,2F0x6  1R12x4,2F0x6  1R12x2,2R17x3,3F0x6
+newbie-wanderer  1P98,2R19x1,3F0x6  1P100,2R20x3,3F0x6  1P91,2R9x2,3F0x6  1P84,2P10,3R13x1,4R7x2,5F0x6  1P92,2R1x1,3F0x6
+misplaced        1P100,2P100,3P32,4F0x6  1P86,2P100,3P10,4P32,5F0x6  1P100,2P99,3P63,4R38x1,5F0x6  1P100,2P100,3P41,4R46x1,5R17x1  1P94,2P77,3P33,4F0x6
+no-sling         1F0x6  1F0x6  1F0x6  1F0x6  1F0x6
+no-cannon        1F0x6  1R9x2,2P100,3P100,4P12,5P82  1F0x6  1F0x6  1R25x4,2R67x3,3P20,4R10x3,5R67x4
+no-hive          1P100,2P100,3P75,4P100,5P79  1P86,2P100,3R43x3,4R10x1,5R45x1  1P100,2P99,3P87,4P100,5P92  1P100,2P100,3P51,4P100,5P100  1P94,2P77,3P82,4P100,5P94
+no-shroom        1P100,2P100,3P81,4P100,5P11  1P86,2P100,3P71,4P51,5R47x2  1P100,2P99,3P96,4P100,5P36  1P100,2P100,3P76,4P99,5P100  1P94,2P77,3P70,4P93,5R47x1
+no-mirror        1P100,2P100,3P81,4P4,5P44  1P86,2P100,3P71,4P68,5F0x6  1P100,2P99,3P96,4P100,5P30  1P100,2P100,3P76,4P77,5F0x6  1P94,2P77,3P70,4P48,5F0x6
+PROBE: cannon-only 2장까지 실패 PASS 5/5
+       single-tower 2장까지 실패 PASS 5/5
+       mono-sling 2장까지 실패 또는 곳간 25%↓ PASS 5/5
+       mono-cannon 2장까지 실패 또는 곳간 25%↓ PASS 5/5
+       mono-lantern 3장까지 실패 또는 곳간 25%↓ PASS 5/5
+       mono-fountain 3장까지 실패 또는 곳간 25%↓ PASS 5/5
+       mono-hive 4장까지 실패 또는 곳간 25%↓ PASS 5/5
+       mono-shroom 5장까지 실패 또는 곳간 25%↓ PASS 5/5
+       mono-mirror 5장까지 실패 또는 곳간 25%↓ PASS 5/5
+       mixed 다섯 장 통과 PASS 5/5
+       misplaced 3~5장 길에 안 맞는 초소면 손해(합계) PASS 1/1
+       no-sling 1~5장 이 초소 없으면 손해(합계) PASS 1/1
+       no-cannon 1~5장 이 초소 없으면 손해(합계) PASS 1/1
+       no-hive 3~5장 이 초소 없으면 손해(합계) PASS 1/1
+       no-shroom 4~5장 이 초소 없으면 손해(합계) PASS 1/1
+       no-mirror 5~5장 이 초소 없으면 손해(합계) PASS 1/1
+       hint-follower 1장 첫 시도 통과 PASS 5/5
+       hint-follower 2장 웨이브 재시도 두 번 이내 통과 PASS 4/5
+
 == v2.0.0, third playtest round (2026-11-28, rules 10) ==
 Feedback: "the deployed build (v1.2 work-in-progress tuning) is a little tight". Goal: below the deployed tightness, careless
 play still fails, late chapters still need luck, skilled play clears.

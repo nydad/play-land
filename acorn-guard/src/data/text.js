@@ -36,6 +36,12 @@ export const ENEMY_INTRO = {
   bear: '대왕 곰 · 발을 구르면 초소가 들썩여요 · 대장이 달려가서 깨워요.',
 };
 
+// Fourth round: the towers that do work when a tower barely hurts an animal (the resist notice).
+export const ENEMY_ANSWER = {
+  weasel: '연발 새총·천둥 버섯', hedgehog: '벌·번개·햇살', ant: '밤송이 대포·얼음 샘', snail: '대포·벌·번개',
+  beetle: '벌·번개·햇살', crow: '새총·벌집·거울', butterfly: '새총·벌집', mole: '반딧불 등과 대포·벌',
+};
+
 export const TIPS = [
   '길이 접힌 곳에 새총을 세우면 같은 들쥐를 두 번 만나요.',
   '빈 발판 위에 잠깐 서면 지을 수 있는 초소가 보여요.',

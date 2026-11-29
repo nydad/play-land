@@ -1,7 +1,7 @@
 import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES} from '../data/enemies.js';
-import {ENEMY_INTRO,STORY,TIPS} from '../data/text.js';
+import {ENEMY_ANSWER,ENEMY_INTRO,STORY,TIPS} from '../data/text.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
 import {icon} from './icons.js';
@@ -26,7 +26,7 @@ const honeyRejects={phase:'꿀단지는 적이 올 때 써요',cooldown:'꿀단�
 const shouts={50:'숲이 들썩여요!',100:'대단한 수비대예요!',200:'온 숲이 응원해요!'};
 const abilities={roar:'포효해요',charge:'돌진해요',burrow:'땅속에 숨어요',surface:'올라와요',dig:'땅을 파요',swoop:'내려와요',summon:'친구를 불러요',shell:'껍데기가 깨져요',takeoff:'날아올라요',slam:'내려쳐요',enrage:'빨라져요'};
 const phaseAbilities=new Set(['shell','takeoff','enrage']);
-const noticePriority={toast:1,intro:1,banner:2,ability:2,modifier:3,lucky:3,fever:4,jackpot:4,reel:4,evolve:4,bite:5};
+const noticePriority={toast:1,intro:1,banner:2,ability:2,modifier:3,lucky:3,resist:4,fever:4,jackpot:4,reel:4,evolve:4,bite:5};
 // Controller evolutions at hero levels 5, 10, 15 and 20 (CONTRACT §20.17).
 const evolutions={1:['대장이 자랐어요! · 끈끈한 솔방울','맞은 적이 25% 느려져요'],2:['대장이 자랐어요! · 두 갈래 솔방울','솔방울 하나가 두 적을 맞혀요'],
   3:['대장이 자랐어요! · 멈칫 솔방울','정예와 보스가 잠깐 멈칫해요'],4:['대장이 자랐어요! · 큰 꿀단지','꿀단지가 더 넓고 오래가요']};
@@ -230,10 +230,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   function hideTitle() {
     showingTitle=false;screens.hideTitle();visible(game,true);slow=0;input.clear();
   }
-  function enqueue(title,desc,id,kind='banner',{overModal=false,duration=1600,roll=null}={}) {
+  // ttl: how long a notice may wait for its turn (lucky and jackpot captions crowd the strip).
+  function enqueue(title,desc,id,kind='banner',{overModal=false,duration=1600,roll=null,ttl=3000}={}) {
     const now=performance.now();
     if(!roll && (currentNotice?.title===title || notices.some(n=>n.title===title && now<n.expires))) return;
-    notices.push({title,desc,id,kind,priority:noticePriority[kind],overModal,duration,roll,expires:now+3000});
+    notices.push({title,desc,id,kind,priority:noticePriority[kind],overModal,duration,roll,expires:now+ttl});
     notices.sort((a,b)=>b.priority-a.priority);
     // Batch events from the same tick before choosing the next caption.
     if(notices.length===1) queueMicrotask(notifications);
@@ -285,11 +286,15 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     n.ends=now+n.duration;
     noticeTimer=setTimeout(finishNotice,n.duration);
   }
+  // Korean particles after a word: 은/는, 이/가 depend on whether its last syllable has a final consonant.
+  function batchim(word) {
+    const last=word.charCodeAt(word.length-1);
+    return last>=0xac00 && last<=0xd7a3 && (last-0xac00)%28!==0;
+  }
   function resistLine(e) {
-    const tower=TOWERS[e.family]?.name ?? '', enemy=ENEMIES[e.enemy];
-    const last=tower.charCodeAt(tower.length-1), batchim=last>=0xac00 && last<=0xd7a3 && (last-0xac00)%28!==0;
-    const better=enemy?.counter?.split(' · ').at(-1) ?? '';
-    return (enemy?.name ?? '')+'에게 '+tower+(batchim?'은':'는')+' 거의 안 들어요'+(better ? ' · '+better : '');
+    const tower=TOWERS[e.family]?.name ?? '', answer=ENEMY_ANSWER[e.enemy] ?? '';
+    return [(ENEMIES[e.enemy]?.name ?? '')+'에게 '+tower+(batchim(tower)?'은':'는')+' 거의 안 들어요',
+      answer ? answer+(batchim(answer)?'이':'가')+' 좋아요' : ''];
   }
   function enemyNotice(id) {
     const message=id==='elite'?eliteIntro():ENEMY_INTRO[id] || ENEMIES[id]?.name;
@@ -333,7 +338,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'waveClear':if(!ending) enqueue('웨이브를 막았어요 · 도토리 +'+e.bonus,'',null,'toast');break;
       case 'newEnemy':if(!ENEMIES[e.enemy]?.boss) enemyNotice(e.enemy);break;
       // Third round: once per tower family and animal, say when a tower barely hurts it and what does.
-      case 'resist':toast(resistLine(e));break;
+      // It waits up to 10 s for its turn so lucky and jackpot captions cannot crowd it out.
+      case 'resist':{const [title,desc]=resistLine(e);enqueue(title,desc,e.enemy,'resist',{duration:2800,ttl:10000});break;}
       case 'newElite':enemyNotice('elite');break;
       case 'bossAbility': {
         const b=live.bosses.find(b=>b.id===e.id);

@@ -235,6 +235,7 @@ html, body {
 .ag-events b, .ag-events small { display: block; }
 .ag-events small { font-size: 13px; }
 .ag-events .ag-icon { width: 26px; height: 26px; }
+.ag-events[data-kind="resist"] { color: var(--ink); background: #d9ecff; border: 2px solid var(--ink); box-shadow: 0 2px 0 #805a35; }
 .ag-events:is([data-kind="banner"],[data-kind="boss"],[data-kind="bite"]) {
   color: var(--ink); background: #ffda86; border: 2px solid var(--ink); box-shadow: 0 2px 0 #805a35;
 }

@@ -42,6 +42,8 @@ function boot() {
   const ui = createUI(document.getElementById('ui'), {
     onCommand(command) { if (sim && !paused && !onTitle) return sim.cmd(command); },
     onMenu: menu,
+    rouletteSfx: audio.roulette,
+    onRollReveal: event => view?.rollReveal(event),
     onCrateResult: result => { if (!paused && !onTitle) audio.ui('reward-' + result); },
     onOverview(on) { view?.setOverview(on); },
     onBuildPreview(plotId,range) { view?.setBuildPreview(plotId,range); },
@@ -119,6 +121,8 @@ function boot() {
   }
   function deliver() {
     const events = sim.drainEvents();
+    // The roulette overlay shows an upgrade's result first; the tower celebrates when it closes (onRollReveal).
+    if (!bot) for (const e of events) if (e.type === 'upgradeRoll') e.deferred = true;
     view.handle(events);
     ui.handle(events);
     if (!paused) audio.handle(events, sim.state);
@@ -231,10 +235,10 @@ function boot() {
       const realDt = Math.max(0, Math.min(0.25, (now - last) / 1000));
       last = now;
       if (sim && !onTitle) {
-        const dt = paused ? 0 : realDt * view.timeScale() * speed;
+        const dt = paused ? 0 : realDt * view.timeScale() * speed * (bot ? 1 : ui.timeScale());
         // While the player reads the chapter briefing the run clock rests (chapter times and records).
         const briefing = !bot && sim.state.phase === 'chapterIntro';
-        if (!paused && !briefing) {
+        if (!paused && !briefing && dt > 0) {
           if (!bot) sim.setMove(ui.move.x, ui.move.z);
           // step() caps each call at 250 ms. Keep the controller on the same clock at high test speeds.
           let remaining = dt;

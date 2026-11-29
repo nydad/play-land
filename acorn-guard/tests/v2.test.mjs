@@ -11,7 +11,7 @@ import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES, TIERS, TIER_TRAIT, tierOf, tierName } from '../src/data/enemies.js';
 import { TOWERS, towerRoles } from '../src/data/towers.js';
 import { COIN, DT, HIGH_GROUND, LOGROLL, MATCHUP, RALLY, WAVE } from '../src/data/constants.js';
-import { initWorld, coverage } from '../src/sim/world.js';
+import { initWorld, coverage, routes } from '../src/sim/world.js';
 import { spawn, moveEnemies } from '../src/sim/enemies.js';
 import { hit, payload } from '../src/sim/combat.js';
 import { deaths } from '../src/sim/economy.js';
@@ -39,7 +39,7 @@ function arena(chapter = 1) {
 }
 const strike = (c, e, dtype, dmg = 10) => { const before = e.hp; hit(c, e, payload(c, null, null, null, dmg, dtype, true), e.x, e.z); return before - e.hp; };
 
-test('v2.1 rules version is 11', () => assert.equal(RULES_VERSION, 11));
+test('v3 save rules version is 13', () => assert.equal(RULES_VERSION, 13));
 
 test('v2 matchups: ants resist pinecones, crowned elites and bosses take sunbeams and darts harder', () => {
   const c = arena();
@@ -58,32 +58,15 @@ test('v2 lightning runs through the ground: shrooms cannot hit the sky and say s
   assert.ok(towerRoles('sling', 4, 'B').weak.includes('swarm'));
 });
 
-test('v2 surge: the preview names one ground lane, its groups pile up, the others thin, and reload agrees', () => {
-  const save = clone(practiceSim(4, { seed: 3 }).save());
-  for (const cp of [save.checkpoints.wave, save.checkpoints.chapter]) Object.assign(cp.wave, { nextMod: 'surge', nextChampions: [] });
-  const sim = createSim({ save }), s = sim.state;
-  const lane = s.wave.nextSurge, groups = WAVES[3][0].groups;
-  assert.ok(['S', 'E', 'W'].includes(lane), lane); // v2.1: crows fly the west road, a road like any other
-  assert.deepEqual(s.wave.preview.filter(r => r.surge).map(r => r.pathId), [lane]);
-  assert.equal(createSim({ save: clone(sim.save()) }).state.wave.nextSurge, lane);
-  ok(sim, { type: 'callWave' });
-  const spawned = {};
-  for (let i = 0; i < 6000 && s.wave.running[0]?.spawning; i++) {
-    sim.step(DT);
-    for (const e of sim.drainEvents()) if (e.type === 'spawn' && e.origin === 'scheduled') {
-      const enemy = s.enemies.find(x => x.id === e.id);
-      if (enemy) spawned[enemy.pathId] = (spawned[enemy.pathId] ?? 0) + 1;
-    }
+test('late chapters preview one road and reject saves with a lane surge', () => {
+  for (const chapter of [2,4,5]) {
+    const sim=practiceSim(chapter,{seed:3}), save=clone(sim.save());
+    assert.deepEqual(sim.state.wave.preview.map(row=>row.pathId),['N']);
+    assert.deepEqual(createSim({save}).state.wave.preview,sim.state.wave.preview);
+    assert.ok(!WAVE.lateMods.includes('surge'));
+    save.checkpoints.wave.wave.nextMod='surge';
+    assert.throws(()=>createSim({save}),/badSave/);
   }
-  for (const g of groups) {
-    const air = MAP.paths.find(p => p.id === g.path).air;
-    const mul = air ? 1 : g.path === lane ? WAVE.surgeMul : WAVE.surgeRest;
-    assert.equal(spawned[g.path], Math.round(g.count * TUNING.countMul[3] * mul), g.path);
-  }
-  // Chapters before WAVE.surgeFrom never carry a surge.
-  const early = clone(practiceSim(2, { seed: 3 }).save());
-  early.checkpoints.wave.wave.nextMod = 'surge';
-  assert.throws(() => createSim({ save: early }), /badSave/);
 });
 
 test('v2 retries roll the dice again from the same checkpoint', () => {
@@ -145,11 +128,12 @@ test('v2.1 flyers that slip through point at an open pad beside their road, for 
   const c = arena(3), s = c.s;
   Object.assign(s, { t: 1, money: 500, unlocked: ['sling', 'cannon', 'hive'] });
   s.plots = MAP.plots.map(p => ({ id: p.id, chapter: p.chapter, x: p.x, z: p.z, padX: p.pad[0], padZ: p.pad[1], towerId: null, open: p.chapter <= 3 }));
-  const west = skyPlot(c, 'W');
-  assert.ok(west && !MAP.plots.find(p => p.id === west.id).orchard, west?.id);
-  assert.ok(coverage(c.paths.get('W'), west.x, west.z, TOWERS.sling.levels[0].range + 0.5) >= 2);
-  s.money = 0; // nothing affordable: no pad to point at
-  assert.equal(skyPlot(c, 'W'), null);
+  c.paths=routes(MAP,s.chapter);
+  const pad=skyPlot(c,'N');
+  assert.ok(pad && !MAP.plots.find(p=>p.id===pad.id).orchard,pad?.id);
+  assert.ok(coverage(c.paths.get('N'),pad.x,pad.z,TOWERS.sling.levels[0].range+0.5)>=2);
+  s.money=0;
+  assert.equal(skyPlot(c,'N'),null);
   assert.equal(MAP.paths.some(p => p.air), false);
 });
 
@@ -162,7 +146,7 @@ test('v2 chapter start: the hero waits at the barn door facing the new road, off
     sim.drainEvents();
   }
   assert.equal(s.chapter, 2);
-  assert.deepEqual([s.hero.x, s.hero.z], MAP.barn.doors.E);
+  assert.deepEqual([s.hero.x, s.hero.z], MAP.barn.doors.N);
   assert.equal(s.hero.padPlotId, null);
 });
 
@@ -174,20 +158,17 @@ test('v2 practice boards carry the average defence of the chapters before', () =
   assert.ok(Object.values(sim.towerNeeds()).some(v => v > 0));
 });
 
-test('v2 a surge wave whose champion stands in the piled group reloads under its own run seed', () => {
-  const save = clone(practiceSim(4, { seed: 9 }).save()), cp = save.checkpoints.wave;
-  Object.assign(cp.wave, { latest: 30, latestIndex: 1, next: 31, nextMod: 'surge', nextChampions: [] });
+test('a champion in the last slot of a swollen single-road group survives reload', () => {
+  const save=clone(practiceSim(4,{seed:9}).save()), cp=save.checkpoints.wave;
+  Object.assign(cp.wave,{latest:30,latestIndex:1,next:31,nextMod:'swarm',nextChampions:[]});
   delete cp.buildLeft;
-  const lane = createSim({ save: clone(save) }).state.wave.nextSurge;
-  const groups = WAVES[3][2].groups, gi = groups.findIndex(g => g.path === lane && g.enemy !== 'ant');
-  assert.ok(gi >= 0, lane);
-  const piled = Math.round(groups[gi].count * TUNING.countMul[3] * WAVE.surgeMul);
-  cp.wave.nextChampions = [[gi, piled - 1]];
-  // A fresh sim starts from another seed; validation must still use the saved run's seed.
-  const loaded = createSim({ save: clone(save) });
-  assert.deepEqual(loaded.state.wave.nextChampions, [[gi, piled - 1]]);
-  cp.wave.nextChampions = [[gi, piled]];
-  assert.throws(() => createSim({ save: clone(save) }), /badSave/);
+  const groups=WAVES[3][2].groups, gi=groups.findIndex(g=>g.path==='N' && g.enemy==='beetle');
+  assert.ok(gi>=0);
+  const count=Math.round(groups[gi].count*TUNING.countMul[3]*1.5);
+  cp.wave.nextChampions=[[gi,count-1]];
+  assert.deepEqual(createSim({save:clone(save)}).state.wave.nextChampions,[[gi,count-1]]);
+  cp.wave.nextChampions=[[gi,count]];
+  assert.throws(()=>createSim({save:clone(save)}),/badSave/);
 });
 
 test('v2 manual upgrades: standing spends nothing, the upgrade button buys the whole level at once', () => {
@@ -218,10 +199,13 @@ test('v2 orchards: acorn trees grow only on the orchard plots, and nothing else 
   assert.equal(MAP.plots.filter(p => p.orchard).length, 4);
 });
 
-test('v2 lane fit weighs HP by speed: chapter 2 weasel road no longer asks for cannons five to one', () => {
-  const options = practiceSim(2, { seed: 5 }).buildOptions('E1');
-  const fit = family => options.find(o => o.family === family).fit;
-  assert.ok(fit('sling') >= 0.9 * fit('cannon'), JSON.stringify([fit('sling'), fit('cannon')]));
+test('plot fit weighs fast weasels against slower armored enemies on the same road', () => {
+  const waves=structuredClone(WAVES);
+  const groups=['weasel','snail'].map((enemy,i)=>({enemy,count:i===0?4:1,interval:1,delay:i*10,path:'N',elite:false}));
+  waves[1]=waves[1].map(()=>({groups}));
+  const options=practiceSim(2,{seed:5,data:{WAVES:waves}}).buildOptions('E1');
+  const fit=family=>options.find(o=>o.family===family).fit;
+  assert.ok(fit('sling')>fit('cannon'),JSON.stringify([fit('sling'),fit('cannon')]));
 });
 
 test('v2 growth advice: a second tree plot, then the needed tower even while saving, then new pads', () => {
@@ -351,7 +335,7 @@ test('v2 a branch picked while short of acorns waits at Lv3 and the upgrade butt
   assert.deepEqual([t.level, t.branchId, info.pendingBranch], [4, 'burst', null]);
 });
 
-test('v2.1 high ground: a tower on a hill plot reaches HIGH_GROUND.range times as far and watches two roads', () => {
+test('high ground extends range and watches two stretches of the growing road', () => {
   const sim = practiceSim(2, { seed: 4, manualUpgrade: true }), s = sim.state;
   const stand = id => { const p = s.plots.find(x => x.id === id); Object.assign(s.hero, { x: p.padX, z: p.padZ }); for (let i = 0; i < 30; i++) sim.step(DT); };
   s.money = 5000;
@@ -364,14 +348,16 @@ test('v2.1 high ground: a tower on a hill plot reaches HIGH_GROUND.range times a
   assert.ok(Math.abs(hill.range - flat.range * HIGH_GROUND.range) < 1e-9);
   const card = sim.buildOptions('H2').find(o => o.family === 'sling');
   assert.equal(card.high, true);
-  // Lv5 sniper on H1: the north and the east road both.
+  const spans=[];
+  coverage(routes(MAP,s.chapter).get('N'),hill.x,hill.z,hill.range+0.5,spans);
+  assert.ok(spans.filter(([a,b])=>b-a>=2).length>=2);
   stand('H1');
   for (let i = 0; i < 2; i++) ok(sim, { type: 'upgrade', plotId: 'H1' });
   ok(sim, { type: 'branch', plotId: 'H1', branch: 'A' });
   ok(sim, { type: 'upgrade', plotId: 'H1' });
   for (let i = 0; i < 5; i++) sim.step(DT);
   const info = sim.towerInfo(hill.id);
-  assert.deepEqual([info.high, hill.level, info.lanes.includes('N'), info.lanes.includes('E')], [true, 5, true, true]);
+  assert.deepEqual([info.high,hill.level,info.lanes],[true,5,['N']]);
 });
 
 test('v2.1 tiers: a species that returns in a later chapter is recoloured, tougher, faster and worth more', () => {
@@ -451,13 +437,13 @@ test('v2.1 tier traits: red runs when hurt, blue shrugs off slows, purple heals 
 });
 
 test('v2.1 log roll: beside a road the hero rolls a log against the march; walkers are crushed once and thrown back', () => {
-  const sim = createSim({ seed: 3 }), s = sim.state;
-  ok(sim, { type: 'skipIntro' });
-  Object.assign(s.hero, { x: 30, z: 30 }); // nowhere near the north road
+  const sim = practiceSim(4, { seed: 3 }), s = sim.state;
+  ok(sim, { type: 'callWave' });
+  Object.assign(s.hero, { x: -30, z: 16 }); // An open clearing away from the road.
   for (let i = 0; i < 5; i++) sim.step(DT);
   assert.deepEqual(sim.cmd({ type: 'logRoll' }), { ok: false, reason: 'noRoad' });
-  // Wait for mice on the road, then stand beside its last straight before the barn.
-  for (let i = 0; i < 40 / DT && s.enemies.filter(e => e.d > 8).length < 3; i++) sim.step(DT);
+  // Wait for the beetles to leave their burrow, then stand beside their stretch.
+  for (let i = 0; i < 40 / DT && s.enemies.filter(e => !e.dusty).length < 3; i++) sim.step(DT);
   const lead = s.enemies.reduce((a, b) => (a.d > b.d ? a : b));
   Object.assign(s.hero, { x: lead.x + 2.5, z: lead.z });
   sim.step(DT); sim.drainEvents();
@@ -465,13 +451,66 @@ test('v2.1 log roll: beside a road the hero rolls a log against the march; walke
   assert.equal(s.logs.length, 1);
   assert.deepEqual(sim.cmd({ type: 'logRoll' }), { ok: false, reason: 'cooldown' });
   let knocked = 0;
-  const crushed = [];
+  const crushed = [], ends=[];
   for (let i = 0; i < Math.round((LOGROLL.length / LOGROLL.speed + 0.5) / DT); i++) {
     sim.step(DT);
-    for (const e of sim.drainEvents()) { if (e.type === 'knock') knocked++; if (e.type === 'hit' && e.by === 'log') crushed.push(e.id); }
+    for (const e of sim.drainEvents()) {
+      if (e.type === 'knock') knocked++;
+      if (e.type === 'hit' && e.by === 'log') crushed.push(e.id);
+      if (e.type === 'logEnd') ends.push(e);
+    }
   }
   assert.equal(s.logs.length, 0);
   assert.ok(crushed.length >= 1 && knocked >= 1, crushed.length + ' hits, ' + knocked + ' knocks');
   assert.equal(new Set(crushed).size, crushed.length, 'each walker is crushed at most once');
+  assert.deepEqual(ends.map(e=>e.broken),[false]);
   assert.ok(s.hero.logCd > 0 && s.hero.logCd < LOGROLL.cooldown);
+});
+
+test('a log breaks on its twelfth walker, even when more are in reach on the same tick', () => {
+  const waves=WAVES.map(ch=>[...ch]);
+  const burrow=MAP.burrows[3], count=16;
+  waves[3][0]={groups:[{path:'N',enemy:'beetle',count,interval:0,delay:0,startD:burrow.spawnD+5}]};
+  const data={WAVES:waves,TUNING:{...TUNING,countMul:[1,1,1,1,1]}};
+  const sim=practiceSim(4,{seed:2,data}), s=sim.state;
+  ok(sim,{type:'callWave'}); sim.step(DT);
+  const walkers=s.enemies.filter(e=>e.type==='beetle');
+  assert.equal(walkers.length,count);
+  Object.assign(s.hero,{x:walkers[0].x,z:walkers[0].z});
+  ok(sim,{type:'logRoll'});
+  const {id,end}=s.logs[0];
+  sim.step(DT);
+  const events=sim.drainEvents(), hits=events.filter(e=>e.type==='logHit' && e.id===id);
+  assert.equal(s.logs.length,0);
+  assert.equal(new Set(hits.map(e=>e.enemyId)).size,12);
+  assert.equal(hits.length,12);
+  assert.deepEqual(events.filter(e=>e.type==='logEnd').map(e=>[e.id,e.broken]),[[id,true]]);
+  assert.equal(end,s.road.spawnD);
+});
+
+test('practice, continue and retry derive skill access from the chapter, and endless opens all four', () => {
+  const all=['honey','rally','ult','logRoll'];
+  for (let ch=1;ch<=5;ch++) {
+    const practice=practiceSim(ch,{seed:1,holdIntro:true});
+    const expected=all.slice(0,ch);
+    assert.equal(practice.state.phase,'chapterIntro');
+    assert.deepEqual(practice.state.skills,expected);
+    const save=practice.save();
+    if (ch<3) save.checkpoints.wave.hero.ult=1; // A checkpoint from before chapter locks.
+    const game=createSim({save}), s=game.state;
+    for (const from of ['wave','chapter']) {
+      assert.deepEqual(s.skills,expected);
+      if (ch<3) assert.deepEqual([s.hero.ult,s.hero.ultReady],[0,false]);
+      if (s.phase==='chapterIntro') ok(game,{type:'skipIntro'});
+      if (s.phase==='build') ok(game,{type:'ready'});
+      const before=structuredClone(s); game.drainEvents();
+      for (const type of all.slice(ch)) {
+        assert.deepEqual(game.cmd({type}),{ok:false,reason:'locked'});
+        assert.deepEqual(game.drainEvents(),[{type:'reject',cmd:type,reason:'locked'}]);
+      }
+      assert.deepEqual(s,before);
+      s.phase='lost'; ok(game,{type:'retry',from}); assert.deepEqual(s.skills,expected);
+    }
+  }
+  assert.deepEqual(createSim({mode:'endless'}).state.skills,all);
 });

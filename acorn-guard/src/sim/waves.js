@@ -3,13 +3,14 @@ import { TOWER_ORDER } from '../data/towers.js';
 import { DT, ENDLESS, WAVE, COIN, PERK_RULE } from '../data/constants.js';
 import { spawn, waveHp } from './enemies.js';
 import { treeIncome, clearBonus, vacuum } from './economy.js';
-import { addMoney, dec, random, clone, startPoint } from './world.js';
-import { auras, towerMemory } from './towers.js';
+import { addMoney, dec, random, clone, startPoint, routes } from './world.js';
+import { auras, towerMemory, prepareCoverage } from './towers.js';
 import { finishCast } from './combat.js';
 import { levels } from './perks.js';
 import { threatsOf } from './roles.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug'];
+const PACK=new Set(['ant','mouse','weasel','crow']);
 // v2 endless: wave k replays the story wave (k−1) mod 50 + 1 with its own chapter's counts and spacing
 // (so the forest ramps up like the story instead of opening with late animals); every lap brings
 // ENDLESS.lapCount more animals (capped at maxLaps) on top of the endless HP growth and boss growth.
@@ -61,11 +62,9 @@ function spec(c,index) {
 function rollModifier(c,groups) {
   const w=c.s.wave;
   if (c.s.chapter<2 || w.mod || groups.some(g=>ENEMIES[g.enemy].boss)) return null;
-  const late=c.s.chapter>=WAVE.surgeFrom, pool=late?WAVE.lateMods:WAVE.mods;
+  const late=c.s.chapter>=WAVE.lateModFrom, pool=late?WAVE.lateMods:WAVE.mods;
   if (!(random(c)<(late?WAVE.lateModChance:WAVE.modChance))) return null;
-  const mod=pool[Math.floor(random(c)*pool.length)];
-  // A surge needs two ground lanes to pile onto one of them.
-  return mod==='surge' && groundLanes(c,groups).length<2 ? null : mod;
+  return pool[Math.floor(random(c)*pool.length)];
 }
 const groundLanes=(c,groups)=>[...new Set(groups.filter(g=>!ENEMIES[g.enemy].boss && !c.paths.get(g.path)?.air)
   .map(g=>g.path))].sort();
@@ -146,6 +145,16 @@ export function callState(c) {
   w.callBonus=w.canCall ? (c.waveStart?.bonus ?? Math.floor(base*(field ? COIN.overlapMul : 1))) : 0;
 }
 export function chapterStats() { return { kills:0,leaks:0,collected:0,dmgDealt:0,picks:[],mvp:null }; }
+export function chapterRoad(c,chapter) {
+  const map=c.data.MAP, burrow=map.burrows?.find(b=>b.chapter===chapter);
+  const pathId=burrow?.pathId ?? map.paths[0].id;
+  return {pathId,spawnD:burrow?.spawnD??0,endD:c.paths.get(pathId).length};
+}
+export function openRoad(c,road=chapterRoad(c,c.s.chapter)) {
+  c.s.road={...road};
+  c.paths=routes(c.data.MAP,c.s.chapter);
+  prepareCoverage(c);
+}
 export function nextChapter(c) {
   c.s.chapter++;
   chapter(c,false);
@@ -168,6 +177,8 @@ export function chapter(c,initial,nextMod,nextChampions) {
     const [hx,hz]=startPoint(c);
     Object.assign(s.hero,{x:hx,z:hz,speed:0,moving:false,padPlotId:null,padDwell:0,armT:0});
   }
+  const previousSpawnD=s.road?.spawnD;
+  openRoad(c);
   c.chapterTick=c.tick;
   c.skippedCountdown=0;
   s.unlocked=endless?[...TOWER_ORDER]:[...new Set([...s.unlocked,...ch.unlock])];
@@ -176,7 +187,7 @@ export function chapter(c,initial,nextMod,nextChampions) {
   s.wave={latest:initial?0:firstGlobal(c)-1,latestIndex:-1,total:endless?null:c.data.WAVES[s.chapter-1].length,next:firstGlobal(c),
     mod:null,surge:null,nextMod,nextChampions,nextSurge:null,nextIn:null,running:[],canCall:false,callBonus:0,preview:[],hpMul:1};
   preview(c); c.phase('chapterIntro',WAVE.intro);
-  c.emit('chapterStart',{chapter:s.chapter,newPaths:endless?[...s.openPaths]:[...ch.newPaths],unlocked:endless?[...s.unlocked]:[...ch.unlock],gift});
+  c.emit('chapterStart',{chapter:s.chapter,road:{...s.road},previousSpawnD:previousSpawnD??s.road.endD,newPaths:endless?[...s.openPaths]:[...ch.newPaths],unlocked:endless?[...s.unlocked]:[...ch.unlock],gift});
   if (!initial || !c.cp.wave) c.checkpoint(s.wave.next);
   if (initial && !endless && s.chapter===1) startWave(c,false,true);
 }
@@ -206,10 +217,15 @@ export function startWave(c,called,intro=false) {
   groups.forEach((g,gi)=>{
     boss||=!!ENEMIES[g.enemy].boss;
     const count=groupCount(c,g,mod,s.chapter,lane);
-    // minInterval keeps fast runners apart however densely the chapter packs its columns.
-    const gap=Math.max(g.interval*intervalMul*tempo,g.minInterval??0);
-    for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,startD:g.startD,elite:!!g.elite,at:g.delay*tempo+i*gap,
-      origin:'scheduled',g:gi,j:i});
+    const pack=g.pack && g.startD===undefined && PACK.has(g.enemy);
+    const gap=g.interval*intervalMul*tempo;
+    let at=g.delay*tempo;
+    for (let i=0,rank=gi;i<count;rank++) {
+      const left=count-i, width=pack ? Math.min(left,left===4 ? 2 : left===3 ? 3 : 2+(rank%2)) : 1;
+      for (let k=0;k<width;k++,i++) schedule.push({enemy:g.enemy,path:g.path,startD:g.startD,elite:!!g.elite,at,
+        lateral:(k-(width-1)/2)*0.64, cluster:k===0 && width>1 ? width : 0,origin:'scheduled',g:gi,j:i});
+      at+=Math.max(width*gap,g.minInterval??0);
+    }
   });
   // Champions follow the saved plan (chosen after count expansion at preview), so retries match.
   for (const [gi,j] of plan) {
@@ -253,10 +269,20 @@ export function spawner(c) {
   } else if (w.nextIn!==null && !(w.nextIn=dec(w.nextIn,DT))) startWave(c,false);
   for (const row of w.running) if (row.spawning) {
     if (row.hold) { if (s.phase==='chapterIntro') continue; row.hold=false; }
-    const m=c.schedules.get(row), elapsed=m.ticks++*DT;
+    const m=c.schedules.get(row), elapsed=m.ticks*DT, limit=c.data.TUNING.fieldLimit;
+    // Leave room for summons and butterflies. Slow the burrow clock as the road fills,
+    // so clearing a crowd resumes the stream without dumping a backlog on one tick.
+    if (limit && s.enemies.length>=limit) continue;
+    m.ticks+=limit ? Math.min(1,(limit-s.enemies.length)/48) : 1;
     while (row.cursor<m.schedule.length && m.schedule[row.cursor].at<=elapsed+1e-9) {
-      const g=m.schedule[row.cursor++]; row.pendingSpawns--;
-      spawn(c,g.enemy,g.path,row.globalIndex,g.elite,g.startD,0,g.startD!==undefined,g.origin);
+      const g=m.schedule[row.cursor];
+      if (limit && s.enemies.length+(g.cluster||1)>limit) break;
+      row.cursor++; row.pendingSpawns--;
+      spawn(c,g.enemy,g.path,row.globalIndex,g.elite,g.startD,g.lateral,g.startD!==undefined,g.origin);
+      if (g.cluster) {
+        const mouth=c.paths.get(g.path).segments[0];
+        c.emit('burrowCluster',{x:mouth.x,z:mouth.z});
+      }
     }
     if (!row.pendingSpawns) {
       row.spawning=false; c.emit('waveSpawned',{globalIndex:row.globalIndex});

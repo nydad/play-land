@@ -91,21 +91,20 @@ test('all authored enemy and family references resolve to the production catalog
   }
 });
 
-test('S6 covers the south lane and the validator rejects unreachable plots and ineffective Lv1 ranges',()=>{
-  const plot=MAP.plots.find(p=>p.id==='S6'), south=routes(MAP).get('S');
-  assert.ok(coverage(south,plot.x,plot.z,TOWERS.shroom.levels[0].range+0.5)>=2);
+test('S6 covers the forest road and the validator rejects unreachable plots and ineffective Lv1 ranges',()=>{
+  const plot=MAP.plots.find(p=>p.id==='S6'), road=routes(MAP,plot.chapter).get('N');
+  assert.ok(coverage(road,plot.x,plot.z,TOWERS.shroom.levels[0].range+0.5)>=2);
   const oldMap=structuredClone(MAP);
   Object.assign(oldMap.plots.find(p=>p.id==='S6'),{x:MAP.bounds.maxX-2,z:MAP.bounds.maxZ-2});
-  assert.ok(checkCoverage(oldMap).includes('plot S6 has no lane in reach'));
-  // v2.1: high ground sits between roads and must watch two of them with a boosted sniper.
+  assert.ok(checkCoverage(oldMap).includes('plot S6 cannot cover the open road in chapter 4'));
   Object.assign(oldMap.plots.find(p=>p.id==='H1'),{x:MAP.bounds.maxX-2,z:MAP.bounds.minZ+2});
-  assert.ok(checkCoverage(oldMap).includes('high plot H1 watches 0 roads'));
+  assert.ok(checkCoverage(oldMap).includes('high plot H1 needs two separate stretches including the new fold'));
   Object.assign(oldMap.plots.find(p=>p.id==='H2'),{x:-9.5,z:-13});
   assert.ok(checkCoverage(oldMap).includes('high plot H2 hugs a road'));
   const narrow=structuredClone(TOWERS.fountain);
   narrow.levels[0].range=2; // Even with a body radius, this falls inside the minimum plot clearance.
-  const open=MAP.plots.filter(p=>p.chapter<=narrow.unlockChapter).length;
-  assert.deepEqual(checkCoverage(MAP,{fountain:narrow}),['fountain Lv1 covers 2 m of lane from 0/'+open+' open plots']);
+  const open=MAP.plots.filter(p=>p.chapter<=narrow.unlockChapter && !p.orchard).length;
+  assert.deepEqual(checkCoverage(MAP,{fountain:narrow}),['fountain Lv1 covers 2 m of road from 0/'+open+' defence plots']);
 });
 test('lantern, fountain and shroom keep usable reach through all five levels of both branches',()=>{
   for (const [family,stat] of [['lantern','detect'],['fountain','range'],['shroom','range']]) {

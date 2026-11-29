@@ -60,6 +60,8 @@ export const FEEL = Object.freeze({
   leakLandingTime: 0.25,
   leakRunDistance: 7.2,
   dustInterval: 0.14,
+  logRadius: 0.59,
+  logTrailGap: 0.72,
   festivalTime: 20,
   starsMin: 6,
   starsMax: 10,
@@ -151,7 +153,10 @@ export class Feel {
     this.bump(Math.min(kick, Math.max(0, cap - this.trauma)));
   }
   hitStop(duration = FEEL.stopTime) {
+    // A horde crits all the time: after one stop the march runs free for a moment, or it stutters.
+    if (this.stopRest > 0) return;
     this.stop = Math.max(this.stop, duration);
+    this.stopRest = 0.7;
   }
   bossIntro() {
     this.intro = FEEL.introTime;
@@ -166,6 +171,7 @@ export class Feel {
   }
   update(dt) {
     this.clock += dt;
+    this.stopRest = Math.max(0, (this.stopRest ?? 0) - dt);
     this.trauma = Math.min(1, this.trauma + this.frameTrauma);
     this.frameTrauma = 0;
     const a = this.trauma ** 2 * this.shake,

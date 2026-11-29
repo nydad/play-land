@@ -210,6 +210,18 @@ export const effects = {
     [0.3, 0.44].forEach((at, i) => s.tone(300 + i * 90, 0.07, 0.07, { to: 620 + i * 140, at }));
   },
   honeyReady: s => { s.tone(hz(76), 0.09, 0.045, { wave: 'sine', to: hz(81) }); bell(s, hz(88), 0.06, 0.03, 0.22); },
+  rally(s) {
+    brass(s, 69, 0, .10, .11);
+    brass(s, 74, .11, .09, .12);
+    brass(s, 78, .21, .23, .13);
+  },
+  logRoll(s) {
+    s.noise(580, .45, .16, { to: 170, filter: 'lowpass', attack: .025, hold: .35 });
+    for (const [i, at] of [0, .08, .18, .31].entries()) knock(s, at, .13 - i * .022);
+  },
+  logHit: s => knock(s,0,.17),
+  logEnd: s => s.noise(1950,.11,.16,{to:480,q:1.3}),
+  skillReady: s => s.tone(760, .055, .045, { to: 520, wave: 'triangle' }),
   // Evolutions arrive with a level-up: wait for its fanfare, then a brighter rising call.
   evolve(s) {
     const at = 0.62;

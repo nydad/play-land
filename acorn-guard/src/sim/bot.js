@@ -3,28 +3,32 @@ import { PERKS } from '../data/perks.js';
 import { HERO, HONEY, ULT, FEVER } from '../data/constants.js';
 import { navigator } from './bot-nav.js';
 
-// The first placements guard crossings. Leave several north-lane beds free for
-// long-heating mirrors when the final chapter opens.
+// Historical plot IDs now group the garrison along successive folds.
 const orders = [
   // The opening sling takes N3, the recommended plot with the most lane; weasel runners need
   // slings, ant columns the cannon.
   [['N3','sling'],['N2','cannon'],['N7','sling'],['T1','tree'],['N5','sling'],['N11','cannon'],['N10','sling']],
-  // The east lantern reveals moles beside the cannon and its owl can reach A2.
-  // v2.1: H1 is high ground between the north and east roads; a sniper there watches both.
+  // The lantern and cannon cover the village bend; H1 looks across the return stretch.
   [['E6','lantern'],['E5','cannon'],['E2','fountain'],['E4','sling'],['N1','lantern'],['T2','tree'],['H1','sling'],['E3','sling'],
     ['E10','sling'],['E11','cannon']],
-  // W3 lights the west bend and buffs W4. v2.1: crows fly the west road; W6 guards its outer bend and H2
-  // (high ground) watches the north and west roads.
+  // W3 lights the creek bend and buffs W4. Crows follow the same road.
   [['W1','hive'],['W4','sling'],['W3','lantern'],['W5','hive'],['W6','hive'],['H2','sling'],['W2','sling'],['W10','hive'],['W11','sling']],
   // v2 south road: armored columns with healers, and a king beetle that takes off at half health.
   // Wet the last bend for S6's lightning; hornets and a sniper also reach the air; a mortar works the far turns.
   [['S6','shroom'],['S5','fountain'],['S2','hive'],['E1','shroom'],['S3','shroom'],['S7','sling'],['S1','cannon'],['S4','hive'],
     ['H3','cannon'],['S10','shroom'],['S11','hive'],['H4','sling']],
-  [['N6','mirror'],['X1','mirror'],['N3','mirror'],['N4','mirror'],['X2','mirror']],
+  [['N6','mirror'],['X1','mirror'],['H5','mirror'],['N3','mirror'],['N4','mirror'],['X2','mirror']],
 ];
 const lengths = new Map(MAP.paths.map(p => [p.id,p.points.slice(1).reduce((sum,[x,z],i) =>
   sum+Math.hypot(x-p.points[i][0],z-p.points[i][1]),0)]));
 const cards = new Map(PERKS.map(p=>[p.id,p]));
+// A specialized branch uses its signature trait first. Otherwise improve the family's main job.
+const traitPriority = {
+  sling:['sniperHunt','rapidHunt','slingRate','slingCrit'], cannon:['cannonSplash','cannonShrapnel','cannonDamage'],
+  fountain:['fountainSlow','fountainWet'], hive:['hiveBees','hivePlague'], hornet:['hivePoison','hivePlague','hiveBees'],
+  shroom:['coilHunt','shroomChain','shroomWetShock'], mirror:['mirrorHeat','mirrorBeam'],
+  lantern:['bellBuff','owlMark','lanternDetect'], tree:['goldtreeGold','marketBonus','treeYield','treeAcorns'],
+};
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const pad = p => ({ x:p.padX, z:p.padZ, radius:0.45, key:p.id });
 const remaining = e => (lengths.get(e.pathId) ?? 100)-e.d;
@@ -33,8 +37,8 @@ const homeOpening = [['N3','sling'],['N2','cannon'],['T1','tree'],['N5','sling']
 // v2.1: the extra pads of each road (N12…S13). Bots fill them only once their towers average Lv3 (the
 // expert: Lv4), so the planned defence grows tall before it grows wide. Filling them early spreads the
 // acorns thin: with the Lv3 rule the expert lost chapter 5 on every seed.
-const extras = [[['N12','sling'],['N13','cannon']],[['E12','sling'],['E13','cannon']],[['W12','hive'],['W13','sling']],
-  [['S12','shroom'],['S13','hive']],[]];
+const extras = [[['N12','sling'],['N13','cannon'],['H0','sling']],[],[],[['S12','shroom']],
+  [['E12','sling'],['E13','cannon'],['W12','hive'],['W13','sling'],['S13','hive']]];
 // Honey: drop it on a boss in reach, or on a crowd pressing the barn (remaining road <= barnReach).
 const barnReach = 16;
 
@@ -123,6 +127,9 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     return random()<(good?0:lazy?0.45:0.2) ? (advised==='A'?'B':'A') : advised;
   }
   function nextJob() {
+    // A saved offer can be waiting at another pad, even with an empty wallet.
+    const pending=s.towers.find(t=>t.traitOffer);
+    if (pending) return {id:pending.plotId};
     if (lock) {
       const p=plots.get(lock.id), t=s.towers.find(o=>o.id===p?.towerId);
       if (lock.replace) {
@@ -174,7 +181,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       if (tree) return lock={id:tree.plotId,towerId:tree.id,replace:F('mirror')};
       // A lens and a prism screen the armored packs at the west entrance. W3
       // still reveals the bend for W4, and W1 stays on the crows' road.
-      if (s.wave.latest>=41 && s.money>=3000 && s.towers.every(t=>t.level===5)) {
+      if (s.wave.latest>=41 && s.money>=3000 && s.towers.every(t=>t.level>=5)) {
         const backstop=s.towers.find(t=>t.plotId==='W5' && t.type==='hive') ??
           s.towers.find(t=>t.plotId==='W2' && t.type==='sling') ??
           s.towers.find(t=>t.type==='sling' && t.branchId==='rapid' && t.plotId!=='N5');
@@ -194,11 +201,11 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
         break;
       }
     }
-    // Lane pressure (sim towerNeeds): grow the towers of the roads with the most threat still to come.
+    // Grow the towers covering thin stretches that suit the upcoming threats.
     const needs=adapt && s.chapter>=3 ? sim.towerNeeds?.() ?? {} : {}, top=Math.max(1e-9,...Object.values(needs));
     let best=null, score=-Infinity;
     for (const t of s.towers) {
-      if (t.level>=5 || t.type==='tree' && s.wave.latest>=24) continue;
+      if (t.type==='tree' && s.wave.latest>=24) continue;
       const info=sim.towerInfo(t.id), p=plots.get(t.plotId);
       const reserve=lazy && t.level>=3 && !retryWave?125:0;
       if (info.nextCost-p.paid+reserve>s.money) continue;
@@ -298,16 +305,26 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     if ((boss || pressing>=3 || s.enemies.length>=(good?18:24)) && (!lazy || random()<0.02)) sim.cmd({type:'rally'});
   }
   function decide() {
+    const onPad=plots.get(s.hero.padPlotId);
+    if (onPad?.towerId) {
+      const tower=s.towers.find(t=>t.id===onPad.towerId), offer=tower?.traitOffer;
+      if (offer) {
+        const priority=traitPriority[tower.branchId] ?? traitPriority[tower.type];
+        const traitId=priority?.find(id=>offer.options.includes(id)) ?? offer.options[0];
+        sim.cmd({type:'pickTrait',plotId:onPad.id,offerId:offer.offerId,traitId});
+      }
+    }
     if (good) {
       damageSamples.push({t:s.t,damage:s.stats.dmgDealt});
       while (damageSamples.length>1 && damageSamples[1].t<s.t-5) damageSamples.shift();
     }
     const boss=s.enemies.find(e=>e.boss);
-    const near=s.hero.ultReady?s.enemies.filter(e=>distance(s.hero,e)<=ULT.range+e.size):[];
+    const near=s.skills.includes('ult') && s.hero.ultReady?s.enemies.filter(e=>distance(s.hero,e)<=ULT.range+e.size):[];
     if (near.some(e=>e.boss || near.filter(o=>distance(o,e)<=ULT.splash+o.size).length>=(lazy?5:3))) sim.cmd({type:'ult'});
-    honey(boss); rally(boss);
+    if (s.skills.includes('honey')) honey(boss);
+    if (s.skills.includes('rally')) rally(boss);
     // v2.1 log roll: the sim refuses it away from a road; five walkers on the field make it worth a try.
-    if (!lazy && !s.hero.logCd && s.phase==='wave' && s.enemies.filter(e=>!e.flying && e.type!=='toad').length>=5) sim.cmd({type:'logRoll'});
+    if (s.skills.includes('logRoll') && !lazy && !s.hero.logCd && s.phase==='wave' && s.enemies.filter(e=>!e.flying && e.type!=='toad').length>=5) sim.cmd({type:'logRoll'});
     let threat=null;
     for (const e of s.enemies) if (e.type!=='toad' && (!threat || remaining(e)<remaining(threat))) threat=e;
     const bossWave=s.mode==='endless' && s.wave.running.some(w=>(w.globalIndex-50)%10===0);
@@ -371,7 +388,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     if (s.chapter===5 && s.barn.hp<65) {
       const bird=s.enemies.find(e=>e.flying && e.elite && !e.boss);
       if (bird) {
-        if (s.hero.ultReady && distance(s.hero,bird)<9) sim.cmd({type:'ult'});
+        if (s.skills.includes('ult') && s.hero.ultReady && distance(s.hero,bird)<9) sim.cmd({type:'ult'});
         return defend(bird);
       }
     }

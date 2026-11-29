@@ -15,7 +15,10 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,bush=false,or
   const a = ENEMIES[type], boss = !!a.boss;
   let mul = waveHp(c,wave);
   if (boss) {
-    mul = c.data.TUNING.bossHpMul[c.s.chapter-1]*DIFFICULTY[c.s.difficulty].hp;
+    // v2.1: a boss of an earlier chapter that returns mid-chapter uses returnBossHp (its own base HP scaled
+    // to this chapter); the chapter's own boss and endless bosses keep bossHpMul.
+    const own=c.s.mode==='endless' || !c.data.CHAPTERS || c.data.CHAPTERS[c.s.chapter-1]?.boss===type;
+    mul = (own ? c.data.TUNING.bossHpMul[c.s.chapter-1] : c.data.TUNING.returnBossHp?.[c.s.chapter-1] ?? 1)*DIFFICULTY[c.s.difficulty].hp;
     if (c.s.mode==='endless') mul *= Math.min(ENDLESS.maxMultiplier,ENDLESS.bossGrowth ** Math.min(120,(wave-ENDLESS.offset)/ENDLESS.bossEvery));
   }
   // v2.1: a returning species wears the chapter's tier (colour in the view) and is tougher for it.
@@ -52,6 +55,15 @@ export function status(c,e,status,on) { c.emit('status',{id:e.id,status,on}); }
 function bossEvent(c,e,ability,r) {
   e.ability=ability; e.abilityT=1.2; c.emit('bossAbility',{id:e.id,ability,x:e.x,z:e.z,r});
 }
+// The flank comes out of the burrow of the next open ground road after the boss's own.
+function flank(c,e,a) {
+  const roads=c.s.openPaths.filter(id=>!c.paths.get(id)?.air), at=roads.indexOf(e.pathId);
+  if (roads.length<2) return;
+  const pathId=roads[(at+1)%roads.length];
+  bossEvent(c,e,'flank',0);
+  for (let i=0;i<a.flankCount;i++) spawn(c,a.flank,pathId,e.wave,false,i*0.6,0,false,'summon');
+  c.emit('flank',{by:e.id,enemy:a.flank,pathId,count:a.flankCount});
+}
 function summon(c,e,a) {
   bossEvent(c,e,'summon',0);
   for (let i=0;i<a.count;i++) spawn(c,a.summon,e.pathId,e.wave,false,Math.max(0,e.d-i*0.12),0,false,'summon');
@@ -66,6 +78,7 @@ export function thresholds(c,e) {
     while (m.threshold<a.thresholds.length && ratio<=a.thresholds[m.threshold]) {
       e.armor=a.armor[m.threshold]; m.hud.phase=++m.threshold;
       bossEvent(c,e,'shell',0); status(c,e,'shellBreak',true);
+      if (a.shock) roar(c,e,{roarRadius:a.shock,stun:a.stun});
       if (!e.flying && ratio<=a.takeoffAt && a.thresholds[m.threshold-1]<=a.takeoffAt) {
         e.flying=true; e.y=FLIGHT.height; bossEvent(c,e,'takeoff',0); status(c,e,'fly',true);
       }
@@ -204,11 +217,13 @@ export function abilities(c) {
     if (!e || e.hp<=0) continue;
     const a=ENEMIES[e.type].ability, m=c.mob.get(e);
     if (e.type==='moleking') {
+      // v2.1: at half health the mole king sends a flank down another open road (once).
+      if (!m.flanked && a.flankAt && e.hp<=e.maxHp*a.flankAt) { m.flanked=true; flank(c,e,a); }
       if (!(m.timer=dec(m.timer,DT))) {
         e.hidden=!e.hidden;
         m.timer=e.hidden?a.burrow:a.surface; hud.phase=e.hidden?0:1;
         const name=e.hidden?'burrow':'surface'; bossEvent(c,e,name,0); status(c,e,name,true);
-        if (!e.hidden) { bossEvent(c,e,'dig',a.radius); disable(c,e,a.radius,1,a.disable); summon(c,e,a); }
+        if (!e.hidden) { bossEvent(c,e,'dig',a.radius); disable(c,e,a.radius,a.bury??1,a.disable); summon(c,e,a); }
       }
       continue;
     }
@@ -216,7 +231,10 @@ export function abilities(c) {
     if (e.type==='boar' && m.timer>=a.interval-1e-9) {
       m.timer=0; m.charge=a.duration; roar(c,e,a); bossEvent(c,e,'charge',0); e.abilityT=a.duration;
     } else if (e.type==='crowking') {
-      if (m.timer>=a.swoopEvery-1e-9) { m.timer=0; m.swoop=true; bossEvent(c,e,'swoop',a.radius); }
+      if (m.timer>=a.swoopEvery-1e-9) {
+        m.timer=0; m.swoop=true; bossEvent(c,e,'swoop',a.radius);
+        if (a.screechRadius) roar(c,e,{roarRadius:a.screechRadius,stun:a.stun});
+      }
       if (m.timer2>=a.summonEvery-1e-9) { m.timer2=0; summon(c,e,a); }
     } else if (e.type==='bear') {
       if (m.timer>=a.roarEvery-1e-9) { m.timer=0; roar(c,e,a); }

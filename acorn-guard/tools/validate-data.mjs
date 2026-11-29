@@ -353,8 +353,11 @@ export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalo
             errors.push(name+' debut needs a small isolated introduction');
         }
       }
+      // v2.1: besides the finale, one wave from the fourth on may bring back the boss of an earlier chapter.
+      const returning=bossGroups.length===1 && j>=3 && chapters.slice(0,i).some(ch=>ch.boss===bossGroups[0].enemy)
+        && bossGroups[0].count===1 && !bossGroups[0].elite && groups.length>=2;
       if (finale ? bossGroups.length!==1 || bossGroups[0].enemy!==chapters[i]?.boss || bossGroups[0].count!==1
-        || bossGroups[0].elite || groups.length<2 : bossGroups.length>0) errors.push(name+' boss lineup');
+        || bossGroups[0].elite || groups.length<2 : bossGroups.length>0 && !returning) errors.push(name+' boss lineup');
       const [min,max]=i===0 ? [20,40] : i===4 ? [40,70] : [30,55];
       if (!(row.seconds>=min-1e-8 && row.seconds<=max+1e-8)) errors.push(name+' spawn length '+row.seconds);
       // Whole animals limit precision, especially for six mice or four snails.

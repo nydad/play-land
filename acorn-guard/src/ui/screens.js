@@ -55,7 +55,11 @@ const focusQuery='button:not(:disabled),input:not(:disabled),select:not(:disable
 const festivalSeconds=12;
 const goButton=(name,fn)=>button(name,fn,'ag-primary');
 // play land site build only (src/site.js): back to the hub.
-const hubButton=menu=>button('← play land',()=>menu({action:'hub'}),'ag-secondary ag-hub');
+const hubButton=go=>button('← play land',go,'ag-secondary ag-hub');
+// The pause menu's own pages: their 닫기, 돌아가기 and 계속 지킬래요 lead back to it.
+const pausePages=['brief','cards','guide','settings','restart'];
+// A tap this soon after a screen opened is the second half of a double tap on what opened it.
+const doubleTap=400;
 
 function statPair(parent,key,value) {
   const cell=el('div','ag-stat');
@@ -170,7 +174,7 @@ export function makeScreens(overlay, game, api) {
     else if(best.endless) r.append(el('small','','끝없는 숲 · 웨이브 '+best.endless));
     else if(chapters) r.append(el('small','',chapters+'장까지 지켰어요'));
     panel.append(r);focus();
-    if(PLAY_LAND) panel.append(hubButton(menu));
+    if(PLAY_LAND) panel.append(hubButton(()=>menu({action:'hub'})));
   }
   function endlessButtons(save,backTo) {
     if(save) {
@@ -230,6 +234,11 @@ export function makeScreens(overlay, game, api) {
     panel.append(grid,el('small','',levelNames[r.d]+' · '+(r.f?'도움 없이 지켰어요':'도움받은 기록이에요')),goButton('숲으로 가요',title));focus();
   }
   function pause() {
+    // Back from one of its pages the ways out of the run wait a moment: a quick double tap on the page's 닫기 or
+    // 돌아가기 landed its second tap on 제목 화면 or ← play land and left the run mid-wave (v2.1 review: the briefing's
+    // 닫기 at 320×568, 360×640 and 640×360).
+    const opened=performance.now(),back=pausePages.includes(screen);
+    const away=action=>()=>{if(!back || performance.now()-opened>=doubleTap) menu({action});};
     open('pause','잠깐 쉬어요');
     panel.prepend(art('leaf'));
     const count=(state()?.perks?.owned || []).length;
@@ -237,8 +246,8 @@ export function makeScreens(overlay, game, api) {
     cards.append(el('small','',count?count+'장 · 이 판 내내 적용돼요':'아직 고른 카드가 없어요'));
     panel.append(goButton('계속하기',()=>menu({action:'resume'})),cards,button('길 안내 다시 보기',()=>briefing(state(),true)),
       button('하는 법 · 상성표 · 도감',()=>guide('how')),button('설정',preferences),
-      button('처음부터',confirmRestart),button('제목 화면',()=>menu({action:'title'}),'ag-secondary'));
-    if(PLAY_LAND) panel.append(hubButton(menu));
+      button('처음부터',confirmRestart),button('제목 화면',away('title'),'ag-secondary'));
+    if(PLAY_LAND) panel.append(hubButton(away('hub')));
     focus();
   }
   // "내 카드": every owned defence card with its stacks and combined effect (§20.14).
@@ -384,9 +393,11 @@ export function makeScreens(overlay, game, api) {
     back(pause);focus();
   }
   function confirmRestart() {
+    // Opened by a tap on 처음부터: the same double tap must not start the run over.
+    const opened=performance.now();
     open('restart','처음부터 시작할까요?');
     panel.append(el('p','','이번 판의 저장 기록이 새 판으로 바뀌어요.'),
-      goButton('계속 지킬래요',pause),button('처음부터 시작',()=>menu({action:'restart'}),'ag-danger-btn'));
+      goButton('계속 지킬래요',pause),button('처음부터 시작',()=>{if(performance.now()-opened>=doubleTap) menu({action:'restart'});},'ag-danger-btn'));
     focus();
   }
   function perks(s) {

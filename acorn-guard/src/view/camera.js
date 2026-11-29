@@ -221,6 +221,9 @@ export class CameraFollow {
     out.x = (v.x + 1) * 0.5 * this.w;
     out.y = (1 - v.y) * 0.5 * this.h;
     out.onScreen = v.z >= -1 && v.z <= 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1;
+    // Behind the camera (far down the map in a wide, close view) the projection comes out mirrored: an edge
+    // arrow must flip its direction (v2.1).
+    out.behind = v.z > 1;
     return out;
   }
 }

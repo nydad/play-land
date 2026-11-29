@@ -3,6 +3,8 @@ import { canPlaceSpawnBush } from '../data/map.js';
 import { FEEL } from './feel.js';
 import { Layers, place } from './instances.js';
 import { sampleRoute } from './camera.js';
+import { CHEVRON_RUN } from './roads.js';
+import { HILL } from '../art/index.js';
 
 const N = 1536,
   PAD = 30;
@@ -353,6 +355,8 @@ export class Terrain {
     this.templates = new Map();
     this.waters = [];
     this.opening = new Set();
+    // v2.1: the high-ground plots, whose mounds raise whatever stands on them (Terrain.height).
+    this.hills = map.plots.filter(p => p.high);
     this.ground = makeGround(map, routes, this.layers);
     scene.add(this.ground.mesh);
     this.horizon = forestHorizon(scene, map.bounds, this.layers, scenery);
@@ -540,6 +544,14 @@ export class Terrain {
       if (b.chapter <= this.chapter && x >= l - 0.18 && x <= r + 0.18 && z >= n && z <= s)
         return (b.kind === 'footbridge' ? 0.65 : 0.46) * Math.min(1, Math.max(0, Math.min(x - l + 0.2, r - x + 0.2) * 2.5));
     }
+    // v2.1 high ground: an open hill plot's mound (flat top HILL.top, easing down to the field at its foot), so
+    // the hero, acorns and the marks at a raised tower stand on it instead of sinking into it.
+    for (const p of this.hills) {
+      const d2 = (x - p.x) ** 2 + (z - p.z) ** 2;
+      if (d2 >= HILL.foot ** 2 || !(p.chapter <= this.chapter)) continue;
+      const k = Math.min(1, (HILL.foot - Math.sqrt(d2)) / (HILL.foot - HILL.rim));
+      return HILL.top * k * k * (3 - 2 * k);
+    }
     return 0;
   }
   update(s, dt, t) {
@@ -595,8 +607,9 @@ export class Terrain {
           const i = this.dash.add(place(v.x, 0.047, v.z, 1, 1, 1, v.yaw));
           this.dash.mesh.geometry.attributes.aDash.setX(i, pulse);
         }
+      // The last CHEVRON_RUN m belong to the road cues' coloured chevrons (v2.1).
       if (active)
-        for (let d = (t * 2.8) % 3.3; d < r.length; d += 3.3) {
+        for (let d = (t * 2.8) % 3.3; d < r.length - CHEVRON_RUN; d += 3.3) {
           sampleRoute(r, d, v);
           this.arrow.add(place(v.x, 0.07 + this.height(v.x, v.z), v.z, 1, 1, 1, v.yaw));
         }

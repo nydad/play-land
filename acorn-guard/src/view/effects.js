@@ -427,15 +427,16 @@ export class Effects {
     this.transient('pillar',x,0,z,1.4,0xffd05c,0.66);
     this.sparkles(x,0.7,z,16,2.9);
   }
-  build(x, z, level) {
+  // y: the ground under the plot (a hill plot's mound top, v2.1).
+  build(x, z, level, y = 0) {
     const top=level===5;
-    this.ring(x,z,top?3.7:level>1?2.6:1.62,top?0xffbf39:0xffe4a7,level>1?0.72:0.44);
+    this.ring(x,z,top?3.7:level>1?2.6:1.62,top?0xffbf39:0xffe4a7,level>1?0.72:0.44,0.87,y+0.067);
     if (level>1) {
-      this.sparkles(x,0.8,z,top?24:12,top?4.2:2.6,false,1);
-      if (top) this.ring(x,z,2.7,0xffec8a,0.54,0.87);
+      this.sparkles(x,y+0.8,z,top?24:12,top?4.2:2.6,false,1);
+      if (top) this.ring(x,z,2.7,0xffec8a,0.54,0.87,y+0.067);
     }
-    this.burst('dust', x, 0.08, z, 12, 0xd8b789, 2.3);
-    for (const color of [0xfb7453, 0xffdc65, 0x6fcfd0]) this.burst('confetti', x, 1.25, z, 4, color, 2.6);
+    this.burst('dust', x, y + 0.08, z, 12, 0xd8b789, 2.3);
+    for (const color of [0xfb7453, 0xffdc65, 0x6fcfd0]) this.burst('confetti', x, y + 1.25, z, 4, color, 2.6);
     if (level >= 4) {
       this.transient('pillar', x, 0, z, 1.02, 0xffda72, 0.7);
       this.burst('smoke', x, 1, z, 10, 0xffe8bc, 1.65);

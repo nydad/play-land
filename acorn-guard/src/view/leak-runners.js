@@ -68,6 +68,7 @@ export class LeakRunners {
     r.layer = r.boss ? null : this.enemies.model(e.enemy === 'snail' && old?.armor === 0 ? 'snail_cracked' : e.enemy);
     r.scale = scale;
     r.elite = !!old?.elite;
+    r.tier = old?.tier ?? 0;
     r.radius = r.rig ? (old?.size ?? 1.4) * scale : r.layer.radius * scale;
     r.altitude = altitude;
     r.x = x;
@@ -120,7 +121,7 @@ export class LeakRunners {
         r.rig.rig.update(dt, p);
         batches.sync(r.rig);
       } else {
-        this.enemies.body(r.layer, place(x, y, z, size, size * crouch, size, yaw, 0, tilt));
+        this.enemies.body(r.layer, place(x, y, z, size, size * crouch, size, yaw, 0, tilt), 0, 0, r.tier);
         if (r.elite) this.enemies.crowns.add(place(x, y + r.layer.height * size * crouch, z, size * 1.15));
       }
       const jar = Math.max(0.60, r.radius * 0.86);

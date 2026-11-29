@@ -1,0 +1,34 @@
+/* v2.1 edge arrows (src/ui/pointers.js): a gold one for the recommended pad, a small one in the road's
+   colour for each forecast burrow. The arrowhead turns toward the target and nudges that way. */
+.ag-pointer { position: absolute; top: 0; left: 0; width: 0; height: 0; transform: translate3d(var(--x),var(--y),0); --road: var(--gold); }
+.ag-pointer > span {
+  position: absolute; left: -19px; top: -19px; width: 38px; height: 38px; display: grid; place-items: center;
+  border: 2px solid var(--ink); border-radius: 50%; background: var(--gold); font-size: 13px; line-height: 1;
+  box-shadow: 0 2px 0 #765335, 0 0 0 3px #fff4c0aa;
+}
+.ag-pointer > i { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.ag-pointer > i::before, .ag-pointer > i::after {
+  content: ''; position: absolute; width: 0; height: 0; border-style: solid; border-color: transparent;
+  animation: ag-pointer-nudge .8s ease-in-out infinite alternate;
+}
+.ag-pointer > i::before { left: 18px; top: -11px; border-width: 11px 0 11px 16px; border-left-color: var(--ink); }
+.ag-pointer > i::after { left: 19.5px; top: -7px; border-width: 7px 0 7px 10px; border-left-color: var(--road); }
+.ag-pointer.road > span { left: -14px; top: -14px; width: 28px; height: 28px; background: var(--road); color: #fff;
+  font-size: 14px; text-shadow: 0 1px 0 #3a2414, 0 0 2px #3a2414; box-shadow: 0 2px 0 #5f3c28; }
+.ag-pointer.road > i::before { left: 13px; top: -9px; border-width: 9px 0 9px 13px; }
+.ag-pointer.road > i::after { left: 14.5px; top: -5.5px; border-width: 5.5px 0 5.5px 8px; }
+@keyframes ag-pointer-nudge { to { translate: 4px 0; } }
+@media (prefers-reduced-motion: reduce) { .ag-pointer > i::before, .ag-pointer > i::after { animation: none; } }
+/* v2.1 field tags (src/ui/world.js): what an empty orchard or hill plot is, above the plot itself. */
+.ag-field-tag > b {
+  position: absolute; left: 0; top: 0; translate: -50% -100%; display: flex; align-items: center; gap: 3px;
+  white-space: nowrap; padding: 1px 8px 2px 4px; border: 1.5px solid var(--ink); border-radius: 10px;
+  font-size: 13px; color: #fff; text-shadow: 0 1px 0 #2b3a17; background: #5f9b3c; box-shadow: 0 2px 0 #63462c;
+}
+.ag-field-tag.hill > b { background: #a27c45; text-shadow: 0 1px 0 #4a3214; }
+.ag-field-tag.below > b { translate: -50% 0; }
+.ag-field-tag .ag-icon { width: 20px; height: 20px; }
+@media (max-width: 600px) {
+  .ag-field-tag > b { font-size: 12px; }
+  .ag-field-tag .ag-icon { width: 17px; height: 17px; }
+}

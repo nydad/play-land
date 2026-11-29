@@ -97,6 +97,8 @@ export const HIT_PARTICLES = {
   elec: ['star', 0x87cfff],
   poison: ['drop', 0xa5de49],
   beam: ['star', 0xffdf85],
+  // v2.1 log roll: bark splinters.
+  crush: ['chip', 0xb07a4c],
 };
 // Radius in metres, lifetime in seconds, downward acceleration in m/s².
 export const PARTICLE_PROFILE = {

@@ -300,8 +300,8 @@ function checks(o,runs) {
     if (r.coverage.air) for (const [lane,towers] of Object.entries(r.coverage.air)) {
       if (!towers.length) misses.push(tag+' no anti-air covering '+lane+' at wave 44 start');
     }
-    for (const [lane,lamps] of Object.entries(r.coverage.firstMoles)) {
-      if (!lamps.length) misses.push(tag+' no leaf trap reaching '+lane+' at its first mole');
+    for (const [lane,traps] of Object.entries(r.coverage.firstMoles)) {
+      if (!traps.length) misses.push(tag+' no leaf trap reaching '+lane+' at its first mole');
     }
     if (r.skill==='good' && r.losses) misses.push(tag+' '+r.losses+' losses (budget 0)');
     if (r.skill==='lazy') {

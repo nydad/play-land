@@ -11,11 +11,12 @@ import { Terrain } from './terrain.js';
 import { Effects } from './effects.js';
 import { Enemies } from './enemies.js';
 import { Items } from './items.js';
-import { Village, RALLY_TINT } from './village.js';
+import { Village, RALLY_TINT, RALLY_LIGHT } from './village.js';
 import { Numbers } from './numbers.js';
 import { jackpotFundsPurchase } from './reward-cues.js';
 import { SceneryFade } from './scenery-fade.js';
 import { Ambient } from './ambient.js';
+import { RoadCues } from './roads.js';
 import './level-up.css';
 
 function findId(list, id) {
@@ -25,7 +26,7 @@ function findId(list, id) {
 const STAGE_COLORS = [0xffffff, 0x8fe3ff, 0xa8f07a, 0xffa94d, 0xffd23f];
 const HONEY = 0xf2a62a, HONEY_DARK = 0xb8661c, HONEY_LIGHT = 0xffe29a;
 // v2.1 rally horn: its call sweeps the map at HORN.speed m/s and pings each tower as it passes.
-const RALLY_LIGHT = 0xffe7a6, HORN = { speed: 36, draw: 34, reach: 110 };
+const HORN = { speed: 36, draw: 34, reach: 110 };
 export function createView(canvas, options = {}) {
   const routes = routesOf(MAP),
     camera = new CameraFollow(MAP, routes),
@@ -42,6 +43,7 @@ export function createView(canvas, options = {}) {
   const enemies = new Enemies(stage.scene, assets, batches, terrain, fx, camera.camera, feel);
   enemies.routes = routes;
   const items = new Items(stage.scene, assets, batches, terrain, fx);
+  const roads = new RoadCues(stage.scene, routes, terrain, fx, camera.camera);
   const village = new Village(assets, batches, terrain, fx, enemies),
     numbers = new Numbers(canvas, camera);
   items.raised = village.raised;
@@ -92,6 +94,7 @@ export function createView(canvas, options = {}) {
     fx.reset();
     enemies.reset();
     items.reset();
+    roads.reset();
     terrain.reset(s);
     village.reset(s);
     locations.clear();
@@ -282,14 +285,10 @@ export function createView(canvas, options = {}) {
       case 'rally':
         hornCall(s);
         break;
-      case 'logRoll': {
-        // The log drops onto the road with a thump.
-        const y = terrain.height(e.x, e.z);
-        fx.burst('dust', e.x, y + 0.15, e.z, 9, 0xd2b48a, 1.9);
-        fx.ring(e.x, e.z, 1.7, 0xf2d9b1, 0.34, 0.84, y + 0.07);
-        feel.bump(0.1);
+      case 'logRoll':
+        // A puff where the hero heaves it; the log itself drops in and thumps down (Items.rollLogs).
+        fx.burst('dust', h.x, terrain.height(h.x, h.z) + 0.12, h.z, 4, 0xd2b48a, 1.2);
         break;
-      }
       case 'logEnd': {
         // Spent, it breaks apart.
         const y = terrain.height(e.x, e.z);
@@ -618,6 +617,8 @@ export function createView(canvas, options = {}) {
     camera.update(s, realDt, feel);
     stage.lightAt(camera.point, camera.distance);
     terrain.update(s, dt, clock);
+    // The burrow arrows grow with the camera distance so the overview still shows them.
+    roads.update(s, dt, clock, Math.min(2.6, Math.max(1, camera.distance / 48)));
     ambient.update(s,clock*feel.motion,camera.point);
     drawPools(s, dt);
     hornWave(s, dt);
@@ -694,6 +695,7 @@ export function createView(canvas, options = {}) {
       numbers.dispose();
       village.clear();
       items.dispose();
+      roads.dispose();
       enemies.dispose();
       ambient.dispose();
       terrain.dispose();

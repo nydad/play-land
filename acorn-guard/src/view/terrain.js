@@ -3,6 +3,7 @@ import { canPlaceSpawnBush } from '../data/map.js';
 import { FEEL } from './feel.js';
 import { Layers, place } from './instances.js';
 import { sampleRoute } from './camera.js';
+import { CHEVRON_RUN } from './roads.js';
 
 const N = 1536,
   PAD = 30;
@@ -595,8 +596,9 @@ export class Terrain {
           const i = this.dash.add(place(v.x, 0.047, v.z, 1, 1, 1, v.yaw));
           this.dash.mesh.geometry.attributes.aDash.setX(i, pulse);
         }
+      // The last CHEVRON_RUN m belong to the road cues' coloured chevrons (v2.1).
       if (active)
-        for (let d = (t * 2.8) % 3.3; d < r.length; d += 3.3) {
+        for (let d = (t * 2.8) % 3.3; d < r.length - CHEVRON_RUN; d += 3.3) {
           sampleRoute(r, d, v);
           this.arrow.add(place(v.x, 0.07 + this.height(v.x, v.z), v.z, 1, 1, 1, v.yaw));
         }

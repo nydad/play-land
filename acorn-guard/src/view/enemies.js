@@ -78,7 +78,7 @@ function flyingHeight(y, id, t) {
   return Math.max(2.2, y) + 0.105 * Math.sin(t * 6 + id);
 }
 // v2.1 tier trait cues: the regen plus and the shield bubble (pale against the black tier's dark coat).
-const HEAL_TINT = 0x86f593, HEAL_GLOW = 0x1f8a3a, SHIELD_TINT = 0xdcebff;
+const HEAL_TINT = 0x86f593, HEAL_GLOW = 0x1f8a3a, SHIELD_TINT = 0xdcebff, ANGRY_GLOW = 0xb3200c;
 const quarterTurn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
 export class Enemies {
   constructor(scene, assets, batches, terrain, fx, camera, feel) {
@@ -126,9 +126,11 @@ export class Enemies {
     this.frustum = new THREE.Frustum();
     this.matrix = new THREE.Matrix4();
     this.sphere = new THREE.Sphere();
-    // Turns the flat ground-decal quad to face the camera (the shield bubble).
+    // Turns the flat ground-decal quad to face the camera (the shield bubble); the camera's right axis.
     this.facing = new THREE.Quaternion();
     this.toCamera = new THREE.Vector3();
+    this.right = new THREE.Vector3();
+    this.up = new THREE.Vector3();
   }
   reset() {
     this.runners.clear();
@@ -232,15 +234,22 @@ export class Enemies {
   }
   // v2.1 shield (검은): a pale bubble facing the camera until the first hit breaks it (two decals).
   bubble(x, y, z, r, id, t) {
-    const rings = this.fx.ringLayer, marks = rings.mesh.geometry.attributes.aMark;
+    const rings = this.fx.ringLayer;
     const shimmer = 0.5 + 0.5 * Math.sin(t * 4.2 + id * 1.9);
     // Slightly toward the camera so the film lies over the body, not through it.
     pose.position.set(x, y, z).addScaledVector(this.toCamera, r * 0.55);
     pose.quaternion.copy(this.facing);
     pose.scale.set(r, 1, r);
     pose.updateMatrix();
-    marks.setXYZ(rings.add(pose.matrix, SHIELD_TINT), 0.001, 1, 0.07 + 0.05 * shimmer);
-    marks.setXYZ(rings.add(pose.matrix, SHIELD_TINT), 0.88, 1, 0.66 + 0.3 * shimmer);
+    // add() may grow the layer into a new mesh: read the attribute after it.
+    let i = rings.add(pose.matrix, SHIELD_TINT);
+    rings.mesh.geometry.attributes.aMark.setXYZ(i, 0.001, 1, 0.08 + 0.06 * shimmer);
+    i = rings.add(pose.matrix, SHIELD_TINT);
+    rings.mesh.geometry.attributes.aMark.setXYZ(i, 0.86, 1, 0.66 + 0.3 * shimmer);
+    // A glint that slides round the rim (in the camera's plane, like the film).
+    const c = 0.93 * r * Math.cos(t * 2.4 + id), n = 0.93 * r * Math.sin(t * 2.4 + id), R = this.right, U = this.up;
+    this.fx.facingStar(pose.position.x + c * R.x + n * U.x, pose.position.y + c * R.y + n * U.y,
+      pose.position.z + c * R.z + n * U.z, 0.07 + 0.04 * shimmer, 0xffffff);
   }
   headHeight(e) {
     if (!e) return 1;
@@ -345,6 +354,8 @@ export class Enemies {
     this.frustum.setFromProjectionMatrix(this.matrix);
     this.facing.copy(this.camera.quaternion).multiply(quarterTurn);
     this.camera.getWorldDirection(this.toCamera).negate();
+    this.right.setFromMatrixColumn(this.camera.matrixWorld, 0);
+    this.up.setFromMatrixColumn(this.camera.matrixWorld, 1);
     let warned = 0;
     for (const e of s.enemies) {
       const boss = e.boss || this.knownBosses.has(e.id);
@@ -422,6 +433,10 @@ export class Enemies {
           this.fx.facingStar(x + ring * Math.cos(a), y + 0.04 * Math.sin(a * 2), z + ring * Math.sin(a), 0.075, 0xffe27a);
         }
       }
+      // v2.1 enrage (붉은): a red heat throbbing round the body.
+      if (visibleBody && angry)
+        this.fx.glow(x, base + layer.height * scale * 0.45, z, (0.55 + 0.4 * layer.radius * scale) * (0.85 + 0.15 * Math.sin(t * 15 + e.id)),
+          ANGRY_GLOW, 0.55 + 0.45 * this.feel.flash);
       if (visibleBody && e.healing) this.plus(x, hp < 1 || e.elite ? barY + 0.12 : top + 0.1, z, e.id, scale);
       if (visibleBody && e.shield)
         this.bubble(x, base + layer.height * scale * 0.5, z, 0.62 * layer.height * scale + 0.22, e.id, t);

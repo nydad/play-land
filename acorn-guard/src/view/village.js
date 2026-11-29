@@ -6,8 +6,8 @@ import { ORCHARD_IDS } from '../data/map.js';
 import { HILL } from '../art/index.js';
 
 // v2.1 rally horn: the warm gold every tower wears while the horn's buff lasts.
-export const RALLY_TINT = 0xffc65a;
-const RALLY_GLOW = 0xa8691f, RALLY_WARM = 0xfff1cf;
+export const RALLY_TINT = 0xffc65a, RALLY_LIGHT = 0xffe7a6;
+const RALLY_GLOW = 0xa8691f, RALLY_WARM = 0xfff1cf, RALLY_BEAT = 2;
 const warm = new THREE.Color(0xfff6bb),
   hot = new THREE.Color(0xff741e),
   beamColor = new THREE.Color();
@@ -93,8 +93,13 @@ export class Village {
     const rig = rec.rig,
       root = rig.root,
       lift = rec.lift;
+    // v2.1 rally horn: while its buff lasts every working tower keeps the horn's beat (RALLY_BEAT a
+    // second, all in step): it bounces, flashes warm and sends a gold ripple out from its base.
+    const rallied = this.rally > 0 && t.type !== 'tree' && !t.stunned && !t.disabled;
+    const fade = rallied ? Math.min(1, this.rally / 0.8) : 0,
+      kick = rallied ? Math.max(0, 1 - (time * RALLY_BEAT % 1) / 0.4) ** 2 : 0, beat = kick * fade;
     root.position.set(t.x, lift, t.z);
-    root.scale.setScalar(1.2 * pop(t.buildT));
+    root.scale.setScalar(1.2 * pop(t.buildT) * (1 + 0.07 * beat * this.fx.feel.motion));
     rec.yaw = turn(rec.yaw, t.yaw, 1 - Math.exp(-dt * 16));
     const p = this.params;
     p.yaw = rec.yaw;
@@ -105,16 +110,14 @@ export class Village {
     p.heat = t.beams[0]?.heat ?? 0;
     p.t = time;
     rig.update(dt, p);
-    // v2.1 rally horn: while its buff lasts every working tower pulses warm, stands in a gold ring and
-    // sheds rising sparks (the notes below are the hero's own cheer).
-    const rallied = this.rally > 0 && t.type !== 'tree' && !t.stunned && !t.disabled;
-    const pulse = rallied ? 0.5 + 0.5 * Math.sin(time * 5.5 + t.id) : 0,
-      fade = rallied ? Math.min(1, this.rally / 0.8) : 0;
     this.batches.sync(rec, t.stunned ? 0xacacb7 : rallied ? RALLY_WARM : 0xffffff,
-      (0.02 + 0.05 * pulse) * fade * this.fx.feel.flash, t.stunned ? 0.78 : 0);
+      (0.02 * fade + 0.16 * beat) * this.fx.feel.flash, t.stunned ? 0.78 : 0);
     if (rallied) {
-      this.fx.mark(t.x, 0.06, t.z, (lift ? 1.8 : 1.55) + 0.08 * pulse, RALLY_TINT, (0.5 + 0.4 * pulse) * fade, 0.9);
-      this.fx.glow(t.x, lift + 1.4, t.z, (2 + 0.25 * pulse) * fade, RALLY_GLOW, 0.4 + 0.6 * this.fx.feel.flash);
+      // The ring sits on the mound's flat top for a tower on high ground.
+      const r = lift ? 1.12 : 1.5, y = lift + 0.06;
+      this.fx.mark(t.x, y, t.z, r, RALLY_TINT, 0.55 * fade + 0.35 * beat, 0.8);
+      this.fx.mark(t.x, y + 0.004, t.z, r + 0.9 * (1 - kick), RALLY_LIGHT, 0.6 * beat, 0.9);
+      this.fx.glow(t.x, lift + 1.4, t.z, (1.8 + 0.6 * beat) * fade, RALLY_GLOW, 0.4 + 0.6 * this.fx.feel.flash);
       for (let i = 0; i < 2; i++) {
         const a = time * 2.2 + t.id * 1.7 + i * Math.PI, rise = (time * 0.7 + t.id * 0.31 + i * 0.5) % 1;
         this.fx.facingStar(t.x + 1.05 * Math.cos(a), lift + 0.5 + 2.1 * rise, t.z + 1.05 * Math.sin(a),

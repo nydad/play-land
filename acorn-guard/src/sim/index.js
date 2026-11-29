@@ -8,7 +8,7 @@ import { initWorld, dec, clone } from './world.js';
 import { refresh, levels, pick, xpNext, perkCatalog, ownedEffects } from './perks.js';
 import { capture, restore, readSave, validRunId, bindCheckpointCounters, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
 import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, options, towerNeeds } from './towers.js';
-import { act, barrage, projectiles, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, startRally, rallyCooldown, startLogRoll, logs } from './combat.js';
+import { act, barrage, projectiles, traps, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, startRally, rallyCooldown, startLogRoll, logs } from './combat.js';
 import { deaths, leaks, coins, crates, crateInterval } from './economy.js';
 import { moveEnemies, abilities, reveal } from './enemies.js';
 import { chapterStats, chapter, nextChapter, finishIntro, startWave, spawner, complete, callState } from './waves.js';
@@ -95,7 +95,7 @@ function tick(c) {
   auras(c); moveEnemies(c); logs(c); abilities(c);
   if (s.bosses.length) auras(c);
   reveal(c);
-  act(c); barrage(c); projectiles(c); dots(c); deaths(c);
+  act(c); barrage(c); projectiles(c); traps(c); dots(c); deaths(c);
   if (leaks(c)) { callState(c); return; }
   coins(c); crates(c);
   if (s.hero.casting && !(s.hero.casting=dec(s.hero.casting,DT))) finishCast(c);
@@ -124,7 +124,7 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
   if (runId!==undefined && !validRunId(runId)) throw Error('badSave');
   const c={
     data:{MAP,WAVES,CHAPTERS,PERKS,TUNING,...data},events:[],cp:{wave:null,chapter:null},acc:0,tick:0,chapterTick:0,
-    mx:0,mz:0,heroCooldown:0,rng:seedFor(seed),nextId:1,revision:0,commands:0,resistSeen:{},seen:new Set(),cast:null,savedOffer:null,padId:null,deaths:[],lamps:[],
+    mx:0,mz:0,heroCooldown:0,rng:seedFor(seed),nextId:1,revision:0,commands:0,resistSeen:{},seen:new Set(),cast:null,savedOffer:null,padId:null,deaths:[],
     feverGrace:0,rain:null,skippedCountdown:0,replayCountdown:false,manualUpgrade:!!manualUpgrade,holdIntro:!!holdIntro,
     towerMem:new WeakMap(),shotMem:new WeakMap(),coinMem:new WeakMap(),mob:new WeakMap(),schedules:new WeakMap(),
     comboT:0,killWindow:[],lastMultiKillTick:null,pickT:0,streak:0,autoCarry:0,coinCarry:Object.create(null),everUpgrade:false,sellHold:null,todoLines:[],
@@ -149,7 +149,8 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
     hero:{x,z,yaw:0,speed:0,moving:false,level:1,xp:0,xpNext:xpNext(c,1),ult:0,ultReady:false,casting:0,throwT:99,
       magnetR:HERO.magnet,revealR:HERO.reveal,auraR:HERO.auraR,padPlotId:null,padDwell:0,armT:0,
       stage:0,honeyCd:0,honeyCdMax:HONEY.cooldown,rallyT:0,rallyCd:0,rallyCdMax:RALLY.cooldown,logCd:0,logCdMax:LOGROLL.cooldown},
-    fever:{gauge:0,t:0},bosses:[],enemies:[],towers:[],projectiles:[],coins:[],crates:[],pools:[],logs:[],
+    // traps (v2.1): the leaf traps on the road. Never saved: every wave start lays full stocks again.
+    fever:{gauge:0,t:0},bosses:[],enemies:[],towers:[],projectiles:[],coins:[],crates:[],pools:[],logs:[],traps:[],
     plots:map.plots.map(p=>({id:p.id,chapter:p.chapter,x:p.x,z:p.z,padX:p.pad[0],padZ:p.pad[1],towerId:null,paid:0,payCarry:0,open:false,
       ...(p.high && {high:true})})),
     perks:{owned:[],offer:null,pending:0,rerolls:PERK_RULE.rerolls},unlocked:[],openPaths:[],

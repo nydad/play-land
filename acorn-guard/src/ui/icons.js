@@ -21,13 +21,16 @@ const base = path('M6 33q14-5 28 0l-2 4H8z','#c3a37d');
 const sling = base+path('M16 32v-9L8 13l4-6 9 13 7-14 6 4-10 14v8z',wood)+path('m10 10 10 4 11-7','none','#62352e',2.3)+oval(19,14,3.6,2.3,'#e0ae66');
 const cannon = base+path('M9 23 26 9l7 9-18 12z','#697280')+oval(29.4,13.4,5.3,6.1,'#adb4b0')+oval(30.4,13.1,2.5,3.3,ink)+oval(14,28,6.7,6.7,wood)+dot(14,28,2,gold);
 const tree = base+path('m16 33 1-13h6l2 13z',wood)+path('M5 18q-2-8 7-10 4-10 13-4 8-1 9 7 7 8-1 12-7 6-14 2-11 4-14-7z','#8baa54')+dot(12,16,2.2,gold)+dot(26,20,2.4,'#ffdf78')+shine('m16 9 3-2');
-const lantern = base+path('M9 32V9l4-4h13v5H15v22z',wood)+path('M19 14h12l2 12-4 3h-8l-4-3z','#ffdf70')+path('m17 15 5-6h7l5 6z','#638761')+dot(25,22,3,'#fff9c9');
+// v2.1 leaf trap: a dome of maple leaves over a brass spring, and the little "퐁" it makes.
+const spring = (x=12) => path('M'+x+' 33l3-5 3 5 3-5 3 5 3-5 3 5','none','#ce904b',2.8);
+const pong = path('M12 10q8-7 16 0','none',ink,2.2)+path('m9 6 2.5 2.4M31 6l-2.5 2.4M20 1.5v3.2','none',ink,1.8);
+const trap = base+spring()+path('M7 27q1-15 13-16 12 1 13 16z','#ee8a2a')+path('M7 27q0-10 10-12-2 8-10 12z','#d9452f')+
+  path('M33 27q0-10-10-12 2 8 10 12z','#f2c230')+path('M20 12v13m-5-8 5 4 5-4','none','#a8471f',1.5)+pong;
 const fountain = base+path('M5 24q15 5 30 0-2 11-15 11T5 24z','#71bad4')+path('M10 23q1-12 8-7 0-14 4-13 5 2 0 13 8-8 10 1','none','#3988aa',3.5)+oval(20,24,14,3,'#a7e4ec')+path('m11 22 2-4m11 4 3-3','none','#a7e4ec',3);
 const hive = base+path('M8 32V9l6-5 17 2v4H15v22z',wood)+path('M19 13q6-8 11 0l5 9q2 7-10 8-12-1-11-8z','#f5b642')+path('m19 16 12-1m-15 6 16-1','none','#a56a38',1.5)+oval(25,26,3.1,3,ink);
 const shroom = base+path('m14 33 3-15h7l3 15z','#eedcc0')+path('M4 20Q6 5 20 4q11-1 17 16-15 6-33 0z','#9473b7')+path('m20 7-5 8h5l-1 5 8-10h-6l2-3z',gold,'none');
 const mirror = base+path('m15 32 4-15 5 1-2 15z',wood)+path('m11 18 5-13 14-2 3 13-11 9z',gold)+path('m15 17 4-9 9-2 1 9-8 6z','#9bddef')+shine('m19 15 6-5');
 const bee = oval(14,12,6,7,'#d8f6f1')+oval(25,12,6,7,'#d8f6f1')+oval(20,23,14,9,gold)+path('M14 16q-3 8 0 14m6-16q-3 9 0 17','none',ink,3)+dot(29,22,1.6,ink);
-const owl = fur('#c99461',pointed('#9e704e'),oval(14,23,6,6,cream)+oval(26,23,6,6,cream)+eyes(23)+path('m17 27 3 4 3-4z',gold));
 const crow = path('M6 27q2-13 13-14l-5-6 10 3 4-4 1 8q8 4 6 15-8 8-21 5l-9 1 5-6z','#545c78')+dot(25,21,3.5,cream)+dot(26,21,1.7,ink)+path('m28 25 10-1-10 6z',gold);
 const mole = fur('#82717d','',oval(20,28,9,5,'#cbb0a9','none')+eyes(22,7)+oval(20,25,4.5,3.7,'#ec9ca3'))+path('m2 31 5-4 6 9m13-1 7-7 5 5','#c59774');
 const horn = path('M18 19 17 9l-4-6 7 4 6-5-3 10 1 7z','#536075');
@@ -35,7 +38,7 @@ const beetle = oval(20,23,14,12,'#536488')+path('m20 16-1 17','none','#292e44')+
 const butterfly = path('M19 20C7-2 0 5 3 15c1 6 6 8 11 8-12 1-10 14-3 11l9-9 9 9c9 2 9-10-2-11 16-5 12-25 2-16z','#7acde7')+oval(11,26,4,5,gold)+oval(29,26,4,5,gold)+oval(20,22,2,9,'#62576c')+path('m20 15-5-5m5 5 5-5');
 const face = (c,e,marks='') => fur(c,e,marks+eyes()+muzzle);
 const symbols = {
-  acorn,leaf,sling,cannon,tree,lantern,fountain,hive,shroom,mirror,owl,
+  acorn,leaf,sling,cannon,tree,trap,fountain,hive,shroom,mirror,
   move:oval(15,29,11,6,'#86cde5')+path('m15 28 7-14','none',wood,5)+oval(23,12,7,7,'#ed9765'),
   coin:acorn+path('m30 3 1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z',gold),
   build:path('m8 31 16-19 5 4-16 20z',wood)+path('m16 11 6-8 13 10-6 8z','#9cbcc7'),
@@ -61,7 +64,10 @@ const symbols = {
   mute:path('M5 16h7l9-8v24l-9-8H5z','#d5baa1')+path('m26 15 9 11m0-11-9 11','none',ink,3),
   pause:path('M9 8h7v25H9zm15 0h7v25h-7z',wood),
   air:path('m3 22 13-4 10-13 5 1-6 13 10 6-2 4-11-3-6 8-4-1 3-10-10 3z','#86cde5'),
-  detect:path('M2 20q18-23 36 0-18 20-36 0z',cream)+oval(20,20,6,6,'#78b596')+dot(20,20,2.6,ink),
+  // The hidden-threat chip (v2.1): a dirt mound with a mole's pink nose and two claws peeking out.
+  mound:path('M3 34q3-15 17-16 14 1 17 16z','#a26f45')+path('M9 30q3-2 6 0m10 0q3-2 6 0','none','#7a5236',1.6)+
+    oval(20,17,5.2,3.8,'#ec9ca3')+dot(18.2,16.6,.95,ink)+dot(21.8,16.6,.95,ink)+
+    path('m8 23 1.5 4 1.5-3 1 3 1.5-4z','#f1d7c4',ink,1.6)+path('m32 23-1.5 4-1.5-3-1 3-1.5-4z','#f1d7c4',ink,1.6),
   armor:path('m20 4 14 6-2 15-12 11L8 25 6 10z','#9cbcc7')+path('m12 25 13-14-2 9h6l-13 12 3-10z',gold),
   ult:path('M12 32Q3 24 13 11q8-10 15-5 9 6 1 19-7 14-17 7z','#aa7047')+path('m14 14 3 5 7-2m-15 5 5 4 7-3m-6-13 5 3 6-3','none','#f5c483',2.5)+path('m24 5 4-4 4 2-3 5z','#71a362'),
   warn:path('m20 3 17 31H3z',gold)+path('M20 13v10m0 5v1','none',ink,3),
@@ -88,7 +94,12 @@ Object.assign(symbols,{
   storm:detail(shroom,bolt),coil:detail(shroom,path('M10 36V11q0-8 15-6 11 3-1 8L12 18q-5 6 11 4 14 0 5 8l-12 5','none','#5bb6cc',5)),
   lens:detail(mirror,oval(17,16,11,11,'#a8e5f1')+path('m24 25 9 10','none',wood,5)),
   prism:detail(mirror,path('m20 2 16 32H4z','#b2e0f6')+path('m19 17 13 9m-12-6 13 10','none','#ed9889')),
-  bell:detail(lantern,path('M5 30q6-3 6-13 1-15 14-11 6 2 6 13l4 11z',gold)+dot(20,33,3,wood)),
+  // The flip trap: a beetle turned on its back over the spring, legs in the air, one red leaf.
+  flip:base+spring()+path('m11 17-4-6m8 3-2-7m7 6v-8m4 8 2-7m4 6 4-6','none',ink,2.2)+oval(20,21,13,7.5,'#5b3a6e')+
+    path('M9 21q11 5 22 0','none','#8a6a9c',1.6)+path('M26 9q5-7 11-3-4 6-11 3z','#d9452f'),
+  // The carpet trap: three small leaf mounds in a row.
+  carpet:base+[[3,'#d9452f'],[14,'#ee8a2a'],[25,'#f2c230']].map(([x,c])=>path('M'+x+' 31q1-9 6-9 5 0 6 9z',c)+
+    path('M'+(x+2)+' 33l2-2 2 2 2-2 2 2','none','#ce904b',1.8)).join(''),
   goldtree:detail(tree,acorn),market:detail(tree,path('M6 18h28v18H6z',wood)+path('m3 18 6-12h22l6 12q-4 6-9 1-5 5-9 0-5 5-9 0-5 5-7-1z','#ec765b')),
   honey:path('m25 15 9-12','none',wood,3.2)+path('M7 19q-3 16 13 17 16-1 13-17z','#e7a13a')+
     path('M8 28q12 4 24 0','none','#fff1cd',2.4)+oval(20,18,13.5,4.2,'#c9792b')+
@@ -106,7 +117,7 @@ Object.assign(symbols,{
     path('m25 11 1-6 5 2-2 5','#a8683e')+path('M30 6q5-5 8 0-4 4-8 0z','#9ec965',ink,1.6)+
     oval(12,21,6,10,'#f3d7a3')+oval(12,21,2.6,4.8,'none','#b98654',1.6)+path('M3 36h9m4 0h4','none','#87cce1',2.4),
 });
-export const towerColors = {sling:'#a47345',cannon:'#78667c',tree:'#719849',lantern:'#f4c54f',fountain:'#61b9d8',hive:'#efa234',shroom:'#9c72b6',mirror:'#e5dd8a'};
+export const towerColors = {sling:'#a47345',cannon:'#78667c',tree:'#719849',trap:'#dd5f32',fountain:'#61b9d8',hive:'#efa234',shroom:'#9c72b6',mirror:'#e5dd8a'};
 const markup = Object.create(null);
 for (const [name, body] of Object.entries(symbols)) {
   markup[name] = `<svg class="ag-icon" viewBox="0 0 40 40" aria-hidden="true" focusable="false" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;

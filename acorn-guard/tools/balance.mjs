@@ -98,7 +98,7 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
         if (latest===44 && !coverage.air) {
           coverage.air={};
           for (const lane of ['A1','A2']) {
-            coverage.air[lane]=s.towers.filter(t=>(TOWERS[t.type].air || t.branchId==='owl') &&
+            coverage.air[lane]=s.towers.filter(t=>TOWERS[t.type].air &&
               laneLength(lanes.get(lane),t.x,t.z,t.range+ENEMIES.crow.size)>=2)
               .map(t=>t.plotId+'/'+(t.branchId??t.type)+'/'+t.level);
           }
@@ -115,12 +115,13 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
         origin.set(e.id,enemy?.wave??summoned??latest);
         if (enemy) routes.set(e.id,enemy.pathId);
         if (enemy?.type==='mole' && !Object.hasOwn(coverage.firstMoles,enemy.pathId)) {
-          // Use the base detector radius as a conservative test, including the mole's body.
+          // v2.1: a leaf trap reaching the mole's road. The data reach (no hill, no cards) is the conservative test,
+          // including the mole's body.
           coverage.firstMoles[enemy.pathId]=s.towers.filter(t=>{
-            if (t.type!=='lantern') return false;
-            const lamp=TOWERS.lantern;
-            const stats=t.level<=3?lamp.levels[t.level-1]:lamp.branches[t.branch].levels[t.level-4];
-            return laneLength(lanes.get(enemy.pathId),t.x,t.z,stats.detect+enemy.size)>=2;
+            if (t.type!=='trap') return false;
+            const trap=TOWERS.trap;
+            const stats=t.level<=3?trap.levels[t.level-1]:trap.branches[t.branch].levels[t.level-4];
+            return laneLength(lanes.get(enemy.pathId),t.x,t.z,stats.range+enemy.size)>=2;
           }).map(t=>t.plotId);
         }
       }
@@ -299,8 +300,8 @@ function checks(o,runs) {
     if (r.coverage.air) for (const [lane,towers] of Object.entries(r.coverage.air)) {
       if (!towers.length) misses.push(tag+' no anti-air covering '+lane+' at wave 44 start');
     }
-    for (const [lane,lamps] of Object.entries(r.coverage.firstMoles)) {
-      if (!lamps.length) misses.push(tag+' no lantern covering '+lane+' at its first mole');
+    for (const [lane,traps] of Object.entries(r.coverage.firstMoles)) {
+      if (!traps.length) misses.push(tag+' no leaf trap reaching '+lane+' at its first mole');
     }
     if (r.skill==='good' && r.losses) misses.push(tag+' '+r.losses+' losses (budget 0)');
     if (r.skill==='lazy') {

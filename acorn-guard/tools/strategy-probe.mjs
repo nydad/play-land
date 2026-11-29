@@ -71,7 +71,7 @@ function piles(s, filter = () => true) {
 }
 
 const padOf = p => ({ x: p.padX, z: p.padZ, radius: 0.45, key: 'pad' + p.id });
-const introHint = { mouse: 'sling', weasel: 'sling', ant: 'cannon', mole: 'lantern', snail: 'cannon', crow: 'sling', caterpillar: 'hive',
+const introHint = { mouse: 'sling', weasel: 'sling', ant: 'cannon', mole: 'trap', snail: 'cannon', crow: 'sling', caterpillar: 'hive',
   butterfly: 'sling', beetle: 'shroom', hedgehog: 'hive' };
 // A newcomer builds the first tower a todo line names after its dash ("다음은 떼로 와요 — 밤송이
 // 대포를 세워요", "단단한 적 — 벌집·번개 초소가 좋아요"). Full and short card names both count.
@@ -172,15 +172,15 @@ function hintFollower(sim, rnd, mover, style = null) {
     const usable = options.filter(o => !o.locked && !o.limitReached && o.covers !== false);
     if (!usable.length) return null;
     // The todo line and the ribbon are followed as shown; the new-animal notice only while the
-    // newcomer has fewer than three of that tower. A lantern goes up only where it lights a road
-    // none of theirs lights yet ("닿는 길" on the card).
+    // newcomer has fewer than three of that tower. A leaf trap goes up only where it reaches a road
+    // none of theirs reaches yet ("닿는 길" on the card).
     const wants = [[todoHint(todo), Infinity], [recommendedBuild(options, s), Infinity],
       [hinted && hinted.until > now ? hinted.family : null, 3]];
     for (const [want, cap] of wants) {
       const o = want && usable.find(o => o.family === want);
       if (!o) continue;
       const owned = s.towers.filter(t => t.type === want);
-      if (want === 'lantern' ? o.lanes.some(id => !owned.some(t => sim.towerInfo(t.id).lanes.includes(id)))
+      if (want === 'trap' ? o.lanes.some(id => !owned.some(t => sim.towerInfo(t.id).lanes.includes(id)))
         : owned.length < cap) return o;
     }
     return usable.find(o => o.family !== 'tree' && o.affordable) ?? null;
@@ -297,11 +297,11 @@ function casual(sim, rnd, mover, only = null) {
 }
 
 const lanes = routes(MAP);
-const attacks = level => !!(level.dmg || level.sting || level.beam || level.owls);
+const attacks = level => !!(level.dmg || level.sting || level.beam);
 const families = TOWER_ORDER.filter(f => [...TOWERS[f].levels,
   ...Object.values(TOWERS[f].branches).flatMap(b => b.levels)].some(attacks));
-// §20.D D4: every damage family is also tried with the support families (lantern bell, fountain,
-// one tree) beside it, and the hero alone or with trees only. Acceptance takes the best variant.
+// §20.D D4: every damage family is also tried with the support families (fountain, one tree) beside
+// it, and the hero alone or with trees only. Acceptance takes the best variant.
 const supported = families.filter(f => TOWERS[f].kind === 'attack');
 // D4: a mono family also tries both of its branches side by side (mono-X-mix alternates A and B).
 const policies = ['cannon-only', 'single-tower', 'sling-only', ...families.map(f => 'mono-' + f),
@@ -334,8 +334,8 @@ function nearest(list, hero, point = x => x) {
 // uncovered approaches when several pads can buy the same tower.
 function bestPad(s, family, branch, wide) {
   const f = TOWERS[family], top = f.branches[branch].levels.at(-1);
-  const start = f.levels[0].range ?? f.levels[0].detect;
-  const reach = wide ? start : top.range ?? top.detect;
+  const start = f.levels[0].range;
+  const reach = wide ? start : top.range;
   const air = wide ? f.air : f.branches[branch].air ?? f.air;
   let best = null, highest = -Infinity;
   for (const p of s.plots) {
@@ -354,8 +354,8 @@ function bestPad(s, family, branch, wide) {
   return best;
 }
 
-const mixedOrder = ['sling', 'cannon', 'lantern', 'hive', 'fountain', 'shroom', 'mirror'];
-const preferred = { sling: 'A', cannon: 'A', lantern: 'B', fountain: 'A', hive: 'B', shroom: 'A', mirror: 'A' };
+const mixedOrder = ['sling', 'cannon', 'trap', 'hive', 'fountain', 'shroom', 'mirror'];
+const preferred = { sling: 'A', cannon: 'A', trap: 'B', fountain: 'A', hive: 'B', shroom: 'A', mirror: 'A' };
 function scripted(sim, policy, seed, variant) {
   const s = sim.state, rng = lcg(seed), mover = makeMover(sim, rng);
   const single = policy === 'single-tower', wide = policy === 'wide-lv1', tall = policy === 'tall';
@@ -364,7 +364,7 @@ function scripted(sim, policy, seed, variant) {
   const branchFor = f => variant?.branch ?? (sup && f !== forced ? 'A' :
     mix ? (s.towers.filter(t => t.type === f && t.branch).length % 2 ? 'B' : 'A') :
     policy === 'mono-sling' || policy === 'mono-cannon' ? 'B' : preferred[f] ?? 'A');
-  const allowedTypes = new Set([forced, ...(sup ? ['lantern', 'fountain', 'tree'] : [])]);
+  const allowedTypes = new Set([forced, ...(sup ? ['fountain', 'tree'] : [])]);
   let job = null, timer = 0;
   const pad = id => s.plots.find(p => p.id === id);
   function plan() {

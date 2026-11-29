@@ -1,6 +1,6 @@
 import { cached } from './rig.js';
 import { PAL as P } from './palette.js';
-import { group,oval,rod,box,sweep,geometryOf,sides,TAU } from './geo.js';
+import { group,oval,rod,box,sweep,hoop,leaf,geometryOf,sides,TAU } from './geo.js';
 import { acorn,burr,pinecone,cutout,stamp } from './details.js';
 
 function insect(p,hornet) {
@@ -17,6 +17,19 @@ function insect(p,hornet) {
     stamp(insect,P.eye,s*.267,.18,1.05,.097,.117,s*.45,5);
   }
   if(hornet)rod(insect,P.eye,[0,0,-1.17],[0,-.07,-1.99],.16,0,4);
+}
+// v2.1 leaf trap piles: a dark mound under maple leaves with the brass spring peeking out (flip: bigger, dark red,
+// an iron coil; carpet: smaller, yellow and orange). Geometry in metres: the view draws them at scale 1.
+function trapPile(p,scale,colors,coil) {
+  const g=group(p);
+  g.scale.setScalar(scale);
+  oval(g,'#6b3f24',0,.03,0,.44,.06,.44);
+  for(let i=0;i<9;i++){
+    const a=i*2.4, d=.34*Math.sqrt((i+.5)/9);
+    const l=leaf(g,colors[i%colors.length],d*Math.cos(a),.06+.018*(i%3),d*Math.sin(a),.26,.095);
+    l.rotation.set(-1.32+.2*(i%2),a,0,'YXZ');
+  }
+  hoop(g,coil,0,.08,0,.07,.018);
 }
 function buildProjectile(kind) {
   const p=group();
@@ -37,12 +50,14 @@ function buildProjectile(kind) {
     case 'jet': oval(p,'#79cee9',0,0,0,.5,.5,.5,10,6);break;
     case 'bee': insect(p,false);break;
     case 'hornet': insect(p,true);break;
-    case 'owl': {
-      const feather=cutout(p,'#b39777',[[0,-.26],[-.093,-.18],[-.132,-.01],[-.069,-.041],[-.091,.077],[0,.22],[.099,.046],[.12,-.046],[.065,-.087],[.085,-.147]],.029);
-      feather.rotation.x=Math.PI/2;
-      rod(p,P.cream,[0,.019,-.32],[0,.019,.17],.018,.009,5);
+    case 'trap': trapPile(p,1,[P.mapleRed,P.mapleOrange,P.mapleYellow],P.brass);break;
+    case 'trapFlip': trapPile(p,1.25,['#a3402c','#c75a2e'],P.iron);break;
+    case 'trapCarpet': trapPile(p,.8,[P.mapleYellow,P.mapleOrange],P.brass);break;
+    case 'leafBundle':
+      // Three leaves tied at the stem, about 0.3 m: what the arm flicks onto the road.
+      for(let i=0;i<3;i++) leaf(p,[P.mapleRed,P.mapleOrange,P.mapleYellow][i],0,0,0,.3,.1,(i-1)*.55);
+      oval(p,P.straw,0,.02,0,.035,.03,.035);
       break;
-    }
     case 'acornCoin':
     case 'goldCoin': acorn(p,0,0,0,.131,kind==='goldCoin',true);break;
     default: throw new RangeError('Unknown projectile '+kind);

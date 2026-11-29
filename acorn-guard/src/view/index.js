@@ -2,6 +2,7 @@ import { MAP } from '../data/map.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { ENEMIES } from '../data/enemies.js';
 import { PAD } from '../data/constants.js';
+import { TOWERS } from '../data/towers.js';
 import { Assets, RigBatches, towerStarHeight } from './art.js';
 import { PortableRigs } from './portable.js';
 import { FEEL, Feel, SHAKING_ABILITIES } from './feel.js';
@@ -62,7 +63,7 @@ export function createView(canvas, options = {}) {
     // Honey pools live in the view from their event; enemies read the same list for the amber tint.
     pools = enemies.pools,
     heroShots = new Map();
-  let latestWave = 0, lastSimTime = 0, lastMultiStop = -Infinity;
+  let latestWave = 0, lastSimTime = 0, lastMultiStop = -Infinity, digs = 0;
   let previewPlot = null, previewRange = 0;
   let horn = null;
   let gen = null,
@@ -427,24 +428,23 @@ export function createView(canvas, options = {}) {
         if (!items.deferImpact(e)) fx.explode(e);
         break;
       case 'pulse':
-        fx.ring(
-          e.x,
-          e.z,
-          e.r,
-          e.kind === 'lantern' ? 0xffd584 : e.kind === 'freeze' ? 0xc7f4ff : 0x7fdbff,
-          0.52,
-          0.944,
-        );
-        fx.burst(
-          e.kind === 'lantern' ? 'star' : 'drop',
-          e.x,
-          0.44,
-          e.z,
-          5,
-          e.kind === 'lantern' ? 0xffdc78 : 0x98e2f5,
-          1.2,
-        );
+        fx.ring(e.x, e.z, e.r, e.kind === 'freeze' ? 0xc7f4ff : 0x7fdbff, 0.52, 0.944);
+        fx.burst('drop', e.x, 0.44, e.z, 5, 0x98e2f5, 1.2);
         break;
+      // v2.1 leaf trap: the arm flicks a leaf bundle onto the road; a pop goes 퐁 and tosses whatever stood on it.
+      case 'trapLay':
+        items.leafArc(e, village.muzzle(e.towerId));
+        break;
+      case 'trapPop': {
+        const owner = findId(s.towers, e.towerId), g = terrain.height(e.x, e.z);
+        const pop = owner?.level >= 4 ? TOWERS.trap.branches[owner.branch]?.levels[owner.level - 4]?.pop ?? 0 : 0;
+        fx.ring(e.x, e.z, Math.max(0.6, pop), 0xe0592f, 0.35, 0.87, g + 0.067);
+        fx.burst('leaf', e.x, g + 0.3, e.z, 12, 0xf48c34, 2.2);
+        fx.sparkles(e.x, g + 0.3, e.z, 6, 2, true);
+        enemies.hop(e.ids);
+        if (e.rearm) fx.burst('star', e.x, g + 0.4, e.z, 3, 0xffe27a, 1.2);
+        break;
+      }
       case 'status': {
         if (!e.on) break;
         const m = enemies.find(e.id) ?? locations.get(e.id);
@@ -458,6 +458,12 @@ export function createView(canvas, options = {}) {
         else if (e.status === 'enrage' && !m.boss) {
           fx.ring(m.x, m.z, 0.55 + (m.size ?? 0.5), 0xff5a3c, 0.3, 0.78, terrain.height(m.x, m.z) + 0.06);
           if ((m.size ?? 0.5) > 0.4) fx.burst('dust', m.x, 0.12, m.z, 2, 0xd9a58a, 1.1);
+        }
+        else if (e.status === 'bare') fx.burst('chip', m.x, y, m.z, 6, 0x9fd3ff, 1.8);
+        // v2.1: whole mole columns duck and peek on one beat; a few puffs of dirt each, capped per frame.
+        else if ((e.status === 'surface' || e.status === 'burrow') && !m.boss && digs < 12) {
+          digs++;
+          fx.burst('dust', m.x, 0.15, m.z, 4, 0xc6a57a, 1.0);
         }
         else if (e.status === 'wet' || e.status === 'frozen')
           fx.burst('drop', m.x, y * 0.7, m.z, 6, e.status === 'wet' ? 0x64c6ee : 0xcffaff, 1.6);
@@ -608,6 +614,7 @@ export function createView(canvas, options = {}) {
         if (e.boss) bossIds.add(e.id);
       }
     blast = null;
+    digs = 0;
     for (const w of s.wave.running) if (w.mod === 'gold') goldWaves.add(w.globalIndex);
     for (let i = 0; i < pending.length; i++) event(pending[i], s, i);
     for (const [id, at] of heroShots) if (clock - at > FEEL.heroShotWindow) heroShots.delete(id);

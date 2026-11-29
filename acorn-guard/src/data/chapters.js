@@ -12,9 +12,9 @@ export const CHAPTERS = [
   },
   {
     id: 2, name: '다람쥐 마을',
-    intro: '동쪽 오솔길에 흙더미가 들썩여요. 반딧불 등을 켜서 땅속 친구들을 찾아요.',
+    intro: '동쪽 오솔길에 흙더미가 들썩여요. 길에 낙엽 덫을 깔면 두더지가 퐁 튀어나와요.',
     clear: '흙더미가 잠잠해졌어요. 개울 건너 친구들이 다리를 내려 줘요.',
-    unlock: ['lantern', 'fountain'], newPaths: ['E'], newEnemies: ['mole', 'snail', 'raccoon'],
+    unlock: ['trap', 'fountain'], newPaths: ['E'], newEnemies: ['mole', 'snail', 'raccoon'],
     boss: 'moleking', buildTime: 25, countdown: 8, gift: 950,
     tour: tour(['E']),
   },

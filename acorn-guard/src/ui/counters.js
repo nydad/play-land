@@ -5,16 +5,16 @@ import {ENEMIES} from '../data/enemies.js';
 export const THREATS=['swarm','fast','armored','flying','hidden','tank'];
 export const THREAT_NAMES={swarm:'떼',fast:'빠른 적',armored:'갑옷',flying:'하늘',hidden:'숨은 적',tank:'정예·보스'};
 export const THREAT_LONG={swarm:'떼로 오는 적',fast:'빠른 적',armored:'갑옷 입은 적',flying:'하늘을 나는 적',hidden:'숨은 적',tank:'튼튼한 정예·보스'};
-export const THREAT_ICONS={swarm:'ant',fast:'rush',armored:'armor',flying:'air',hidden:'detect',tank:'elite'};
+export const THREAT_ICONS={swarm:'ant',fast:'rush',armored:'armor',flying:'air',hidden:'mound',tank:'elite'};
 // D1 calls the fast archetype "runner"; the data keeps "fast". Accept both spellings.
 const alias=tag=>tag==='runner'?'fast':tag;
-const SUPPORT_NAMES={slow:'느리게 해요',reveal:'숨은 적 찾기'};
+const SUPPORT_NAMES={slow:'느리게 해요'};
 // The data table wins. This copy of §20.1 / D1 keeps cards readable while the data catches up.
 const FALLBACK={
   sling:{strong:['fast','flying','tank'],weak:['armored','swarm']},
   cannon:{strong:['swarm','armored'],weak:['fast','flying','hidden']},
   fountain:{strong:['fast'],weak:['tank'],support:'느리게'},
-  lantern:{strong:['hidden'],weak:[],support:'곁 초소 돕기'},
+  trap:{strong:['hidden','fast'],weak:['swarm','flying']},
   hive:{strong:['armored','flying'],weak:['swarm']},
   shroom:{strong:['swarm','armored','fast'],weak:['tank','flying']},
   mirror:{strong:['tank','flying'],weak:['swarm']},
@@ -91,13 +91,13 @@ export function threatExamples(threat) {
   return names;
 }
 
-const attacking=o=>o.kind ? o.kind==='attack' : o.family!=='tree' && o.family!=='lantern' && o.family!=='fountain';
+const attacking=o=>o.kind ? o.kind==='attack' : o.family!=='tree' && o.family!=='fountain';
 // The "추천" ribbon. The first defender is the cheapest attacking tower that reaches the lane (the
 // chapter 1 lesson's sling), not the splash answer to the next wave. After that, the ribbon follows
 // the next wave's threats that no built tower answers yet, so it teaches building wide for roles.
 export function recommendedBuild(options,s) {
   const usable=options.filter(o=>!o.locked && !o.limitReached && o.covers!==false);
-  const defenders=s.towers.filter(t=>t.type!=='tree' && t.type!=='lantern' && t.type!=='fountain');
+  const defenders=s.towers.filter(t=>t.type!=='tree' && t.type!=='fountain');
   if(!defenders.length) {
     const first=usable.filter(o=>attacking(o) && o.affordable).sort((a,b)=>a.cost-b.cost)[0];
     if(first) return first.family;
@@ -111,6 +111,10 @@ export function recommendedBuild(options,s) {
   if(answer) return answer.family;
   const threats=previewThreats(s.wave);
   const covered=new Set(s.towers.flatMap(t=>roles(t.type,null,t.level>=4 ? t.branchId : null).strong));
+  // v2.1: the next wave's moles count only for a card that reaches their road from this pad (a leaf trap card on a
+  // north pad took the ribbon while the moles walked in from the east).
+  const moleRoads=new Set((s.wave?.preview || []).filter(row=>previewThreats({preview:[row]}).includes('hidden')).map(row=>row.pathId));
+  const nearMoles=o=>!Array.isArray(o.lanes) || o.lanes.some(id=>moleRoads.has(id));
   let best=null,bestScore=-Infinity;
   for(const o of usable) {
     const r=roles(o.family,o);
@@ -118,6 +122,7 @@ export function recommendedBuild(options,s) {
     // after the towers that already answer them there. The next wave adds a nudge.
     let score=Number(o.affordable)*2 + Number(attacking(o)) + 8*(Number.isFinite(o.fit) ? o.fit : 0);
     for(const threat of threats) {
+      if(threat==='hidden' && !nearMoles(o)) continue;
       const open=!covered.has(threat);
       if(r.strong.includes(threat)) score+=(open ? 3 : 0.5)*(threat==='hidden' && open ? 2 : 1);
       if(r.weak.includes(threat)) score-=open ? 1 : 0.25;

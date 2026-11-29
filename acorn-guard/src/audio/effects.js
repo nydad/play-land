@@ -112,7 +112,17 @@ export const effects = {
   lightning: s => zap(s, 1),
   storm(s) { zap(s, 1.18); s.noise(1860, 0.1, 0.14, { at: 0.09, to: 460 }); },
   coil(s) { zap(s, 1.8); s.tone(178, 0.22, 0.15, { to: 61, at: 0.06 }); },
-  lantern: s => bell(s, 995, 0, 0.077, 0.4),
+  // v2.1 leaf trap: a leafy flick as the arm throws a trap; '퐁' when one pops (step climbs along a carpet row);
+  // a hollow knock when a beetle is turned on its back (the perk card already owns 'flip'); a mole's squeak.
+  trapLay(s) { s.noise(1500, 0.07, 0.05, { to: 600 }); s.tone(330, 0.07, 0.035, { to: 520, wave: 'triangle' }); },
+  trapPop(s, step = 0) {
+    const f = 520 * 1.12 ** step;
+    s.tone(f, 0.09, 0.10, { to: f * 1.5 });
+    s.tone(f * 2, 0.03, 0.03, { at: 0.02, wave: 'triangle' });
+    s.noise(2400, 0.05, 0.04, { to: 900 });
+  },
+  flipOver(s) { knock(s, 0, 0.10); s.tone(120, 0.12, 0.09, { to: 80, at: 0.03 }); },
+  peek(s) { s.tone(880, 0.05, 0.03, { to: 1180, wave: 'square', lp: 2400 }); },
   hit(s, weight) {
     s.tone(weight ? 210 : 285, 0.051, weight ? 0.079 : 0.045, { to: 115, wave: 'triangle' });
     s.noise(800, 0.027, 0.041, { to: 420 });

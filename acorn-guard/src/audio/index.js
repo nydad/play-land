@@ -15,6 +15,8 @@ const LIMITS = {
   lightning: [2, 0.12], splash: [1, 0.13], roar: [1, 0.75], slam: [1, 0.38],
   falling: [1, 0.15], alarm: [1, 5.8], shell: [1, 0.20], land: [1, 0.14],
   goldDrop: [1, 1.5],
+  // v2.1 leaf trap: a carpet row may pop several traps a tick; a whole mole column peeks on one beat.
+  trapPop: [3, 0.1], trapLay: [2, 0.12], flipOver: [1, 0.2], peek: [1, 0.3],
   // A leaking column is one clear alarm per beat, not a machine gun; rush sniffs are sparse.
   leak: [1, 0.22], rush: [1, 0.7], honey: [1, 0.3], honeyReady: [1, 1], evolve: [1, 1],
 };
@@ -29,14 +31,14 @@ const UI = new Set(['click', 'open', 'close', 'error', 'reward-shower', 'reward-
   'reward-fever', 'reward-star', 'reward-xp', 'reward-rain']);
 const SHOTS = {
   sniper: 'sniper', rapid: 'rapid', chestnut: 'cannon', mortar: 'mortar', spike: 'spike', jet: 'jet',
-  bee: 'bee', hornet: 'hornet', owl: 'owl', ultCone: 'falling',
+  bee: 'bee', hornet: 'hornet', ultCone: 'falling',
 };
 const BOSS = {
   roar: 'roar', charge: 'charge', burrow: 'burrow', surface: 'surface', dig: 'burrow',
   swoop: 'swoop', summon: 'summon', shell: 'shell', takeoff: 'swoop', slam: 'slam', enrage: 'roar',
 };
 const STATUS = {
-  frozen: 'freeze', stun: 'dizzy', wet: 'drip', revealed: 'lantern', rolling: 'rustle',
+  frozen: 'freeze', stun: 'dizzy', wet: 'drip', revealed: 'peek', rolling: 'rustle', bare: 'flipOver',
   shellBreak: 'shell', enrage: 'roar', burrow: 'burrow', surface: 'surface', fly: 'owl',
 };
 const REST = new Set(['perk', 'chapterIntro', 'chapterClear', 'victory', 'lost']);
@@ -62,6 +64,8 @@ export function createAudio() {
   let heroZ = 0;
   const gates = new Map();
   const airborne = new Set();
+  // v2.1: per trap tower, its last pop (sim time) and the step of its run of pops.
+  const pops = new Map();
   const sizes = new Map();
   const live = () => synth?.ctx.state === 'running' && !doc?.hidden;
 
@@ -181,6 +185,7 @@ export function createAudio() {
       switch (e.type) {
         case 'reset':
           quiet();
+          pops.clear();
           // Drop the old run's music tails; syncClock restarts the score from the restored state.
           score.run(false);
           syncClock();
@@ -228,9 +233,22 @@ export function createAudio() {
           break;
         case 'dot': play('drip', e, 0); break;
         case 'heal': play('heal', e, 0); break;
-        case 'status':
-          if (e.on && STATUS[e.status]) play(STATUS[e.status], e, 1);
+        case 'status': {
+          if (!e.on || !STATUS[e.status]) break;
+          // Moles bob up and down on one beat: a squeak, not the mole king's rumble.
+          const dig = (e.status === 'burrow' || e.status === 'surface') && !state.bosses?.some(b => b.id === e.id);
+          play(dig ? 'peek' : STATUS[e.status], e, 1);
           break;
+        }
+        case 'trapLay': play('trapLay', e, 1); break;
+        case 'trapPop': {
+          // Pops of one tower within 0.3 s climb in pitch, so a carpet row sounds 퐁퐁퐁.
+          const last = pops.get(e.towerId), t = state.t ?? 0;
+          const step = last && t - last.t <= 0.3 ? Math.min(3, last.step + 1) : 0;
+          pops.set(e.towerId, { t, step });
+          play('trapPop', e, 2, step);
+          break;
+        }
         case 'explode': {
           if (e.kind === 'bossSlam') { play('slam', e, 6); break; }
           const big = e.kind === 'mortar' || e.r >= 2.5 || e.power >= 0.82;

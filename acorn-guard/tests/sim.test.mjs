@@ -11,16 +11,17 @@ import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
-import { COIN, CRATE, DIFFICULTY, DT, ENDLESS, FEVER, FLIGHT, HERO, LUCK, PAD, PERK_RULE, STATUS, ULT, WAVE, feverKills } from '../src/data/constants.js';
+import { COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FLIGHT, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, STATUS, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
 import { initWorld, walkable, routes, coverage, position, random } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, reveal } from '../src/sim/enemies.js';
-import { act, hit, payload, areaHit, dots, poison, startUlt, barrage, projectiles } from '../src/sim/combat.js';
+import { act, hit, payload, areaHit, dots, poison, startUlt, barrage, projectiles, traps, startLogRoll, logs } from '../src/sim/combat.js';
 import { drop, coins, deaths, leaks, clearBonus, crates } from '../src/sim/economy.js';
 import { tickFever } from '../src/sim/luck.js';
 import { auras, info, model, wake } from '../src/sim/towers.js';
 import { todo } from '../src/sim/todo.js';
 import { perkCatalog, refresh } from '../src/sim/perks.js';
 import { terminalForest } from '../src/sim/_fixtures/forest.js';
+import { practiceSim } from '../src/game/practice.js';
 
 const group=(enemy,count=1,path='N',delay=0,interval=1)=>({enemy,count,path,delay,interval,elite:false});
 const wave=(...groups)=>({groups});
@@ -41,10 +42,12 @@ function blastDamage(raw,enemy) {
 function arena() {
   const c={data:{MAP,TUNING:{...TUNING,chapterHpMul:[1],bossHpMul:[1],coinMul:[1],speedMul:[1]}},foot:MAP.footprint,rng:1,nextId:1,tick:0,revision:0,seen:new Set(),
     mob:new WeakMap(),coinMem:new WeakMap(),shotMem:new WeakMap(),towerMem:new WeakMap(),
-    events:[],deaths:[],killWindow:[],lastMultiKillTick:null,lamps:[],heroCooldown:0,pickT:0,streak:0,autoCarry:0,
+    events:[],deaths:[],killWindow:[],lastMultiKillTick:null,heroCooldown:0,pickT:0,streak:0,autoCarry:0,
     emit(type,fields) { this.events.push({type,...fields}); }};
-  c.s={chapter:1,mode:'story',difficulty:'normal',run:{seenElite:false},money:0,wave:{latest:1,hpMul:1,running:[]},fever:{gauge:0,t:0},crates:[],
+  // t (sim time) drives the mole beat; openPaths and traps feed the leaf trap's spots (v2.1).
+  c.s={t:0,chapter:1,mode:'story',difficulty:'normal',run:{seenElite:false},money:0,wave:{latest:1,hpMul:1,running:[]},fever:{gauge:0,t:0},crates:[],
     hero:{x:0,z:12,level:1,xp:0,ult:0,casting:0,throwT:0},perks:{owned:[]},bosses:[],towers:[],projectiles:[],coins:[],enemies:[],
+    openPaths:['N','E','W','S'],traps:[],logs:[],
     stats:{dmgDealt:0,kills:0,leaks:0,combo:0,bestCombo:0,stolen:0,collected:0,autoCollected:0,chapterStats:{kills:0,dmgDealt:0,collected:0}}};
   initWorld(c); refresh(c); c.waveById.set(1,{alive:0});
   return c;
@@ -154,67 +157,273 @@ function edgeDistance(c,path,tower,range,size) {
   }
   assert.fail(tower.plotId+' has no lane position at the edge of '+range);
 }
-test('Lv1 lantern on E2 reveals and slows a passing mole at the edge of its light',()=>{
-  const c=arena(), lamp=station(c,'E2','lantern');
-  const base=TOWERS.lantern.levels[0];
-  const mole=spawn(c,'mole','E',1,false,edgeDistance(c,'E',lamp,base.detect,ENEMIES.mole.size));
-  const d=Math.hypot(mole.x-lamp.x,mole.z-lamp.z);
-  assert.ok(d>base.detect && d<base.detect+mole.size);
-  moveEnemies(c); reveal(c);
-  assert.ok(mole.revealed); near(mole.slow,base.fear);
-  near(info(c,lamp.id).range,base.detect);
+// ---- v2.1 leaf trap (낙엽 덫) ----
+// Lay until the tower holds `count` traps (act() lays at the tower's rate) or `limit` ticks pass.
+function layTraps(c,t,count,limit=2000) {
+  for (let i=0;i<limit && c.s.traps.filter(q=>q.owner===t.id).length<count;i++) act(c);
+  return c.s.traps.filter(q=>q.owner===t.id);
+}
+// Arm and pop: run traps() until it emits a pop (at most a second), returning the pop events.
+function popTraps(c,limit=ticksFor(1)) {
+  for (let i=0;i<limit;i++) {
+    const from=c.events.length;
+    traps(c);
+    const pops=c.events.slice(from).filter(e=>e.type==='trapPop');
+    if (pops.length) return pops;
+  }
+  return [];
+}
+// Just behind the trap's own spot: on it, but clear of the next lattice spot (0.9 m on).
+const onTrap=(c,type,q,offset=-0.1)=>spawn(c,type,q.pathId,1,false,q.d+offset);
+const hitsOn=(c,e)=>c.events.filter(v=>v.type==='hit' && v.id===e.id);
+test('v2.1 leaf trap: a Lv1 trap lays its three traps at the entrance spots of its reach, without the RNG, and never a fourth',()=>{
+  const c=arena(), t=station(c,'E2','trap'), base=TOWERS.trap.levels[0], rng=c.rng;
+  const laid=layTraps(c,t,base.traps+1,ticksFor(30));
+  assert.equal(laid.length,base.traps);
+  assert.equal(c.rng,rng,'laying never rolls the RNG');
+  assert.equal(c.events.filter(e=>e.type==='trapLay').length,base.traps);
+  const lane=c.paths.get('E'), spot={d:0}, memory={segment:0};
+  for (const q of laid) {
+    near(q.d/TRAP.spacing,Math.round(q.d/TRAP.spacing)); // the global lattice
+    assert.ok(Math.hypot(q.x-t.x,q.z-t.z)<=t.range+1e-9,'inside the reach');
+    assert.equal(q.pathId,'E');
+  }
+  // The entrance: the lattice point before the first trap is out of reach, and the three are consecutive.
+  const ds=laid.map(q=>q.d).sort((a,b)=>a-b);
+  spot.d=ds[0]-TRAP.spacing; position(spot,lane,memory);
+  assert.ok(Math.hypot(spot.x-t.x,spot.z-t.z)>t.range);
+  ds.forEach((d,i)=>near(d,ds[0]+i*TRAP.spacing));
 });
-test('lantern utility counts only towers receiving its strongest buff within twice detect',()=>{
-  const c=arena(), lamp=station(c,'E1','lantern');
-  const base=TOWERS.lantern.levels[0], bell=TOWERS.lantern.branches.A.levels[0], sling=TOWERS.sling.levels[0];
-  const utility=t=>info(c,t.id).utility;
-  const label='숨은 적 찾기 '+Number(base.detect.toFixed(1))+'m · ';
-  const rangeText=b=>'사거리 +'+Math.round(100*b.rangeBuff)+'%';
-  assert.equal(utility(lamp),label+'닿는 초소 없음');
-  const left=station(c,'E2','sling'), right=station(c,'E4','sling');
-  assert.equal(utility(lamp),label+'곁 초소 2곳 '+rangeText(base));
-  near(left.range,sling.range*(1+base.rangeBuff)); near(right.range,sling.range*(1+base.rangeBuff));
-
-  // The second lamp reaches only the right-hand sling. At a tie the first lamp keeps it.
-  const other=tower(c,'lantern',1,null,right.x+base.detect+1,right.z);
-  other.plotId='other'; c.plotById.set('other',{paid:0});
-  auras(c); assert.match(utility(other),/닿는 초소 없음/);
-  other.level=4; other.branch='A'; auras(c);
-  assert.ok(utility(lamp).includes('곁 초소 1곳 '+rangeText(base)));
-  assert.ok(utility(other).includes('곁 초소 1곳 '+rangeText(bell)+' · 피해 +'+Math.round(bell.dmgBuff*100)+'%'));
-  near(right.range,sling.range*(1+bell.rangeBuff)); near(info(c,right.id).dps,roundDamage(shotDps(sling)*(1+bell.dmgBuff)));
-  other.stunned=4; auras(c);
-  assert.match(utility(lamp),/곁 초소 2곳/); assert.match(utility(other),/닿는 초소 없음/);
-
-  // A target on the inclusive boundary qualifies. Reveal and fear still use the smaller ring.
-  left.x=lamp.x; left.z=lamp.z+2*base.detect; auras(c); assert.ok(left.buffed);
-  left.z+=0.001; auras(c); assert.equal(left.buffed,false);
-  const mole=spawn(c,'mole','E',1,false,13); // East bend, level with E1.
-  moveEnemies(c); reveal(c); assert.ok(mole.revealed);
-  mole.d=8; moveEnemies(c); moveEnemies(c); reveal(c); // Near the corner, outside detect + body.
-  assert.equal(mole.revealed,false); near(mole.slow,0);
+test('v2.1 leaf trap: it lays 1.8 m ahead of the newest arrival; the flip lays 0.9 m ahead of the heaviest armoured animal',()=>{
+  const spotAfter=(c,t,d)=>{
+    // The first lattice point at or beyond d inside the tower's reach on the east road.
+    const lane=c.paths.get('E'), spot={d:Math.ceil(d/TRAP.spacing-1e-9)*TRAP.spacing}, memory={segment:0};
+    for (;spot.d<lane.length;spot.d+=TRAP.spacing) {
+      position(spot,lane,memory);
+      if (Math.hypot(spot.x-t.x,spot.z-t.z)<=t.range+1e-9) return spot.d;
+    }
+  };
+  let c=arena(), t=station(c,'E2','trap');
+  const newest=spawn(c,'mouse','E',1,false,29), ahead=spawn(c,'mouse','E',1,false,40);
+  act(c);
+  const [first]=c.s.traps;
+  near(first.d,spotAfter(c,t,newest.d+TRAP.lead));
+  assert.equal(t.targetId,newest.id); assert.notEqual(t.targetId,ahead.id);
+  c=arena(); t=station(c,'E2','trap'); t.level=4; t.branch='A'; auras(c);
+  const beetle=spawn(c,'beetle','E',1,false,40); spawn(c,'mouse','E',1,false,29);
+  act(c);
+  near(c.s.traps[0].d,spotAfter(c,t,beetle.d+TRAP.heavyLead));
+  assert.equal(t.targetId,beetle.id);
 });
-test('lanterns count attacking owls, skip support towers, and expose their perk-adjusted radii',()=>{
-  const c=arena(), lamp=station(c,'E1','lantern'), tree=station(c,'E2','tree'), nest=station(c,'E4','lantern');
-  for (const t of [lamp,tree,nest]) assert.equal(t.buffed,false);
-  for (const t of [lamp,nest]) assert.match(info(c,t.id).utility,/닿는 초소 없음/);
-  near(lamp.buffR,2*lamp.detect);
-
-  nest.level=4; nest.branch='B';
-  c.cards=perkCatalog(PERKS);
-  c.s.perks.owned=[{id:'lanternRadius',stacks:1},{id:'allRange',stacks:3}];
-  refresh(c); auras(c);
-  const base=TOWERS.lantern.levels[0], [owl,next]=TOWERS.lantern.branches.B.levels;
-  const rangeMul=stackedMul('allRange',3), detectMul=stackedMul('lanternRadius',1)*rangeMul;
-  near(lamp.detect,base.detect*detectMul); near(lamp.buffR,2*lamp.detect);
-  near(nest.detect,owl.detect*detectMul); near(nest.buffR,0);
-  near(nest.range,owl.range*rangeMul*(1+base.rangeBuff)); assert.equal(nest.buffed,true);
-  assert.equal(tree.buffed,false); assert.equal(lamp.buffed,false);
-  assert.match(info(c,lamp.id).utility,/곁 초소 1곳/);
-  assert.equal(info(c,nest.id).utility,'숨은 적 찾기 '+Number((owl.detect*detectMul).toFixed(1))+'m · 부엉이 '+owl.owls.count+'마리가 공격해요');
-  assert.ok(info(c,nest.id).nextPreview.desc.includes('부엉이 '+next.owls.count+'마리가 공격해요'));
-  lamp.disabled=1; auras(c);
-  near(lamp.buffR,0); assert.equal(nest.buffed,false); near(nest.range,owl.range*rangeMul);
+test('v2.1 leaf trap: a pop hits the frontmost animal in full and tosses it (D3); a mole underground takes it in full and stays up',()=>{
+  const c=arena(), t=station(c,'E2','trap'), base=TOWERS.trap.levels[0];
+  const [q,next]=layTraps(c,t,2);
+  c.rng=rollNear(STATUS.baseCrit,true); // no crit on the pop
+  const front=onTrap(c,'mouse',q), back=onTrap(c,'mouse',q,-0.5);
+  front.hp=front.maxHp=1000;
+  const [pop]=popTraps(c);
+  assert.deepEqual(pop.ids,[front.id]);
+  assert.equal(pop.towerId,t.id);
+  near(hitsOn(c,front)[0].dmg,base.dmg); assert.equal(hitsOn(c,back).length,0);
+  near(front.stunned,base.stun);
+  assert.ok(c.events.some(e=>e.type==='status' && e.id===front.id && e.status==='stun' && e.on));
+  assert.ok(!c.s.traps.includes(q),'a popped trap is spent');
+  back.hp=0;
+  // Control recovery: once the toss wears off, a second pop within controlImmune hurts but does not stop it.
+  for (let i=0;i<ticksFor(base.stun)+1;i++) moveEnemies(c);
+  assert.equal(front.stunned,0);
+  c.s.traps.push({id:9999,owner:t.id,pathId:front.pathId,d:front.d,x:front.x,z:front.z,armT:0});
+  c.rng=rollNear(STATUS.baseCrit,true);
+  assert.equal(popTraps(c).length,1); assert.equal(front.stunned,0);
+  // A mole digging into a trap from below takes the full pop and is thrown up for `surface` s.
+  c.s.t=0;
+  const mole=onTrap(c,'mole',next);
+  moveEnemies(c); assert.ok(mole.hidden && !mole.revealed);
+  c.rng=rollNear(STATUS.baseCrit,true);
+  const hp=mole.hp;
+  assert.equal(popTraps(c)[0].ids[0],mole.id);
+  near(hp-mole.hp,base.dmg);
+  moveEnemies(c); assert.equal(mole.hidden,false);
+  for (let i=1;i<ticksFor(base.surface)-1;i++) moveEnemies(c);
+  assert.equal(mole.hidden,false);
+  moveEnemies(c); assert.equal(mole.hidden,true,'back underground after '+base.surface+' s');
+  // A cannon shell on another underground mole only does half (STATUS.hiddenAreaDamage).
+  const other=mob(c,'mole',3);
+  moveEnemies(c); assert.ok(other.hidden && !other.revealed);
+  near(strike(c,other,20,'blast',{splash:1.4}),20*STATUS.hiddenAreaDamage);
+});
+test('v2.1 leaf trap: laid traps keep popping while the tower is stunned or buried; it lays none until it wakes',()=>{
+  for (const status of ['stunned','disabled']) {
+    const c=arena(), t=station(c,'E2','trap'), base=TOWERS.trap.levels[0];
+    const [q]=layTraps(c,t,base.traps);
+    t[status]=status==='stunned'?5:9;
+    const mouse=onTrap(c,'mouse',q);
+    const [pop]=popTraps(c);
+    assert.deepEqual(pop.ids,[mouse.id],status);
+    assert.equal(c.s.traps.filter(r=>r.owner===t.id).length,base.traps-1);
+    c.events.length=0;
+    for (let i=0;i<ticksFor(5);i++) act(c);
+    assert.equal(c.events.filter(e=>e.type==='trapLay').length,0,status+' lays nothing');
+    t[status]=0;
+    for (let i=0;i<=ticksFor(1/base.rate);i++) act(c);
+    assert.equal(c.events.filter(e=>e.type==='trapLay').length,1,status+' lays again on waking');
+  }
+});
+test('v2.1 leaf trap: flyers never spring a trap and ants take half',()=>{
+  const c=arena(), t=station(c,'E2','trap'), base=TOWERS.trap.levels[0];
+  const [q]=layTraps(c,t,1);
+  const crow=onTrap(c,'crow',q);
+  assert.ok(crow.flying);
+  assert.deepEqual(popTraps(c),[]);
+  assert.ok(c.s.traps.includes(q) && !q.armT,'still armed and waiting');
+  c.rng=rollNear(STATUS.baseCrit,true);
+  const ant=onTrap(c,'ant',q);
+  ant.hp=ant.maxHp=100;
+  const [pop]=popTraps(c);
+  assert.deepEqual(pop.ids,[ant.id]);
+  const [h]=hitsOn(c,ant);
+  near(h.dmg,base.dmg*MATCHUP.swarm.spring); assert.equal(h.resist,true);
+  assert.equal(hitsOn(c,crow).length,0);
+});
+test('v2.1 leaf trap: the carpet tosses every ground animal within its pop radius',()=>{
+  const c=arena(), t=station(c,'E2','trap');
+  t.level=4; t.branch='B'; auras(c);
+  const b=TOWERS.trap.branches.B.levels[0], [q]=layTraps(c,t,1);
+  c.s.traps.length=0; c.s.traps.push(q);
+  const inside=[0,0.8,-1].map(dx=>onTrap(c,'mouse',q,dx)), outside=onTrap(c,'mouse',q,b.pop+ENEMIES.mouse.size+0.4);
+  for (const e of [...inside,outside]) e.hp=e.maxHp=1000;
+  const reach=e=>Math.hypot(e.x-q.x,e.z-q.z)<=b.pop+e.size;
+  assert.ok(inside.every(reach) && !reach(outside));
+  const [pop]=popTraps(c);
+  assert.deepEqual([...pop.ids].sort((x,y)=>x-y),inside.map(e=>e.id).sort((x,y)=>x-y));
+  for (const e of inside) { assert.equal(hitsOn(c,e).length,1); assert.ok(e.stunned>0); }
+  assert.equal(hitsOn(c,outside).length,0);
+});
+test('v2.1 leaf trap: the flip bares armour for 3 s (a boss 1.5 s) and a sling ignores it meanwhile',()=>{
+  const c=arena(), t=station(c,'E2','trap');
+  t.level=4; t.branch='A'; auras(c);
+  const b=TOWERS.trap.branches.A.levels[0];
+  const [q,second]=layTraps(c,t,2);
+  const beetle=onTrap(c,'beetle',q,-0.5); // clear of the second trap 0.9 m on
+  beetle.hp=beetle.maxHp=1e5;
+  const sling=()=>strike(c,beetle,20,'phys');
+  near(sling(),20*MATCHUP.armored.phys*DAMAGE.phys.floor); // armour 12 blocks the pinecone
+  popTraps(c);
+  near(beetle.bare,b.bare);
+  assert.ok(c.events.some(e=>e.type==='status' && e.id===beetle.id && e.status==='bare' && e.on));
+  near(sling(),20*MATCHUP.armored.phys); // turned over: the armour counts nothing
+  for (let i=0;i<ticksFor(b.bare);i++) moveEnemies(c);
+  assert.equal(beetle.bare,0);
+  assert.ok(c.events.some(e=>e.type==='status' && e.id===beetle.id && e.status==='bare' && !e.on));
+  near(sling(),20*MATCHUP.armored.phys*DAMAGE.phys.floor);
+  beetle.hp=0;
+  const boar=onTrap(c,'boar',second);
+  popTraps(c);
+  near(boar.bare,b.bare*TRAP.bossBare);
+  assert.ok(boar.stunned<=b.stun*STATUS.bossControl+1e-9,'a boss only wobbles');
+});
+test('v2.1 leaf trap: a pop under the burrowed mole king reveals it for 1.5 s without bringing it up',()=>{
+  const c=arena(), t=station(c,'E2','trap');
+  const [q]=layTraps(c,t,1);
+  const king=onTrap(c,'moleking',q);
+  assert.ok(king.hidden && !king.revealed);
+  popTraps(c);
+  let revealedFor=0;
+  for (let i=0;i<ticksFor(3);i++) {
+    moveEnemies(c); reveal(c);
+    assert.equal(king.hidden,true,'the king stays underground');
+    if (king.revealed) revealedFor+=DT;
+  }
+  assert.ok(Math.abs(revealedFor-TRAP.bossReveal)<=DT+1e-9,revealedFor);
+  assert.equal(c.events.some(e=>e.type==='disable'),false);
+});
+test('v2.1 mole beat: every mole hides 2.4 s and peeks 1.2 s on sim time; the hero still startles them; logs skip them underground',()=>{
+  const c=arena(), a=ENEMIES.mole.ability, cycle=a.dig+a.peek;
+  const moles=[mob(c,'mole',4),mob(c,'mole',9)];
+  c.s.hero.x=40; c.s.hero.z=40;
+  for (let tick=0;tick<ticksFor(2*cycle);tick++) {
+    c.s.t=tick*DT; moveEnemies(c);
+    const hidden=(c.s.t%cycle)<a.dig;
+    for (const m of moles) assert.equal(m.hidden,hidden,'t='+c.s.t.toFixed(3));
+  }
+  moles[0].d=10; moles[1].d=30;
+  c.s.t=0; moveEnemies(c); reveal(c);
+  assert.ok(moles.every(m=>m.hidden && !m.revealed));
+  Object.assign(c.s.hero,{x:moles[0].x,z:moles[0].z+1});
+  reveal(c);
+  assert.equal(moles[0].revealed,true); assert.equal(moles[1].revealed,false);
+  // The log roll: underground moles let it pass; peeking ones are crushed.
+  for (const [t,crushed] of [[0,false],[a.dig+0.1,true]]) {
+    c.s.t=t; moveEnemies(c);
+    for (const m of moles) { c.mob.get(m).reveal=0; m.revealed=false; }
+    Object.assign(c.s.hero,{x:moles[1].x+2,z:moles[1].z,logCd:0});
+    c.events.length=0;
+    assert.equal(startLogRoll(c),undefined);
+    for (let i=0;i<ticksFor(LOGROLL.length/LOGROLL.speed+0.2);i++) logs(c);
+    assert.equal(moles.some(m=>c.events.some(e=>e.type==='hit' && e.id===m.id && e.by==='log')),crushed,'t='+t);
+  }
+});
+test('v2.1 leaf trap: selling takes its traps away, a retry and a new chapter clear them, every wave starts with full stocks',()=>{
+  const sim=practiceSim(3,{seed:4,manualUpgrade:true}), s=sim.state;
+  assert.equal(s.phase,'build');
+  const traps=s.towers.filter(t=>t.type==='trap');
+  assert.deepEqual(traps.map(t=>t.plotId+'/'+t.branchId).sort(),['E6/carpet','N1/flip']);
+  const stock=t=>TOWERS.trap.branches[t.branch].levels[t.level-4].traps;
+  const owned=t=>s.traps.filter(q=>q.owner===t.id).length;
+  for (let i=0;i<ticksFor(15);i++) sim.step(DT);
+  for (const t of traps) assert.equal(owned(t),stock(t),t.plotId);
+  // Wave start: every awake trap tower lays its whole stock at once; a stunned one waits.
+  s.traps.length=0; traps[1].stunned=5;
+  sample(sim,{type:'ready'});
+  assert.equal(owned(traps[0]),stock(traps[0])); assert.equal(owned(traps[1]),0);
+  traps[1].stunned=0;
+  // Selling.
+  const p=s.plots.find(p=>p.id===traps[0].plotId);
+  Object.assign(s.hero,{x:p.padX,z:p.padZ}); ticks(sim,ticksFor(PAD.dwell)+1);
+  const kept=s.traps.filter(q=>q.owner!==traps[0].id);
+  sample(sim,{type:'sell',plotId:p.id});
+  assert.equal(owned(traps[0]),0); assert.deepEqual(s.traps,kept);
+  // A retry restores the wave checkpoint without traps; the replayed wave start lays them again.
+  for (let i=0;i<ticksFor(3);i++) sim.step(DT);
+  assert.ok(s.traps.length>0);
+  s.phase='lost'; sample(sim,{type:'retry',from:'wave'});
+  assert.equal(s.traps.length,0);
+  // A new chapter starts with an empty road too.
+  for (let i=0;i<ticksFor(3);i++) sim.step(DT);
+  assert.ok(s.traps.length>0);
+  s.phase='chapterClear'; sample(sim,{type:'nextChapter'});
+  assert.equal(s.traps.length,0); assert.equal(s.chapter,4);
+  // Never saved: a reload starts with none.
+  assert.equal(createSim({save:sim.save()}).state.traps.length,0);
+});
+test('v2.1 leaf trap cards: thick leaves add a trap, double shot re-arms it, the mark comes with pops, high towers widen the spots',()=>{
+  const withCards=(owned)=>{ const c=arena(); c.cards=perkCatalog(PERKS); c.s.perks.owned=owned; refresh(c); return c; };
+  let c=withCards([{id:'trapStock',stacks:1}]);
+  assert.equal(model(c,'trap',1,null).traps,TOWERS.trap.levels[0].traps+1);
+  let t=station(c,'E2','trap');
+  assert.equal(layTraps(c,t,99,ticksFor(30)).length,TOWERS.trap.levels[0].traps+1);
+  // Double shot: the roll after the crit roll decides whether the trap springs again.
+  for (const [again,seed] of [[true,seedFor(next=>{ next(); return next()<PERK_RULE.doubleShot; })],
+    [false,seedFor(next=>{ next(); return next()>=PERK_RULE.doubleShot; })]]) {
+    c=withCards([{id:'doubleShot',stacks:1}]); t=station(c,'E2','trap');
+    const [q]=layTraps(c,t,1);
+    onTrap(c,'mouse',q).hp=1e4;
+    c.rng=seed;
+    const [pop]=popTraps(c);
+    assert.equal(pop.rearm,again);
+    assert.equal(c.s.traps.includes(q),again);
+    if (again) near(q.armT,TRAP.arm);
+  }
+  c=withCards([{id:'mark',stacks:1}]); t=station(c,'E2','trap');
+  const [q]=layTraps(c,t,1), marked=onTrap(c,'mouse',q);
+  marked.hp=marked.maxHp=1e4;
+  popTraps(c);
+  near(c.mob.get(marked).markValue,PERK_RULE.mark); near(c.mob.get(marked).mark,PERK_RULE.markTime);
+  // allRange: a longer reach finds an entrance spot farther up the road.
+  const entrance=owned=>{ const c=withCards(owned), t=station(c,'E2','trap'); act(c); return [c.s.traps[0],t]; };
+  const [plain]=entrance([]), [wide,tall]=entrance([{id:'allRange',stacks:3}]);
+  assert.ok(wide.d<plain.d,wide.d+' < '+plain.d);
+  assert.ok(Math.hypot(wide.x-tall.x,wide.z-tall.z)>TOWERS.trap.levels[0].range);
 });
 test('Lv1 fountains on N1 and E2 pulse and wet ground bodies at the edge of the ring',()=>{
   const base=TOWERS.fountain.levels[0];
@@ -445,7 +654,7 @@ test('build options report Lv1 lane coverage on W6 and ground-only cards remain 
   for (const option of options) {
     const f=TOWERS[option.family], base=f.levels[0];
     const expected=f.family==='tree' || lanes.some(lane=>
-      (!lane.air || f.air || base.detect) && coverage(lane,w6.x,w6.z,(base.detect??base.range)+0.5)>=2);
+      (!lane.air || f.air) && coverage(lane,w6.x,w6.z,(base.range??0)+0.5)>=2);
     assert.equal(option.covers,expected,option.family);
   }
   sample(sim,{type:'skipIntro'}); ticks(sim,ticksFor(PAD.dwell));
@@ -526,20 +735,22 @@ test('opening mice leave the burrow once control starts and every scheduled spaw
 });
 
 test('base crit applies to every damaging family and the hero',()=>{
-  for (const family of ['sling','cannon','fountain','hive','shroom','mirror','lantern','hero']) {
+  for (const family of ['sling','cannon','fountain','hive','shroom','mirror','trap','hero']) {
     const base=STATUS.baseCrit, extra=perkEffect('crit').add;
     for (const [stacks,expected,seed] of [[0,true,rollNear(base,false)],[0,false,rollNear(base,true)],
       [1,true,seedFor(next=>{ const r=next(); return r>=base && r<base+extra; })]]) {
-      const c=arena(), target=mob(c,'beetle'), owl=family==='lantern';
+      const c=arena(), target=mob(c,'beetle');
       c.cards=perkCatalog(PERKS); if (stacks) c.s.perks.owned=[{id:'crit',stacks}];
       refresh(c); c.rng=seed;
       if (family==='hero') Object.assign(c.s.hero,{x:target.x,z:target.z});
       else {
-        tower(c,family,owl?4:1,owl?'B':null,target.x,target.z);
-        near(model(c,family,owl?4:1,owl?'B':null).crit,base+extra*stacks);
+        tower(c,family,1,null,target.x,target.z);
+        near(model(c,family,1,null).crit,base+extra*stacks);
       }
       act(c);
       for (let i=0;i<60 && c.s.projectiles.length;i++) projectiles(c);
+      // A leaf trap rolls its crit when it pops: walk the beetle onto it.
+      if (family==='trap') { Object.assign(target,{d:c.s.traps[0].d}); moveEnemies(c); popTraps(c); }
       const first=c.events.find(e=>e.type==='hit');
       assert.equal(first?.crit,expected,family+' roll '+seed);
       if (expected) assert.equal(first.big,true);
@@ -550,7 +761,7 @@ test('base crit applies to every damaging family and the hero',()=>{
   c.cards=perkCatalog([{...PERKS.find(p=>p.id==='crit'),effect:{kind:'towerStat',family:'all',stat:'crit',add:0.9}}]);
   c.s.perks.owned=[{id:'crit',stacks:1}]; refresh(c);
   near(model(c,'sling',5,'A').crit,0.6); near(c.heroCrit,0.6);
-  near(model(c,'tree',1,null).crit,0); near(model(c,'lantern',4,'A').crit,0);
+  near(model(c,'tree',1,null).crit,0);
 });
 
 test('multiKill counts a rolling burst once at its centroid',()=>{
@@ -783,8 +994,8 @@ test('bot routes reach opened pads across the river with all 29 towers built',()
 });
 
 test('identical bot inputs, simulation seeds and commands replay identical state and events',()=>{
-  function trace() {
-    const sim=createSim({seed:123}), bot=createBot(sim,{skill:'normal',seed:45}), events=[];
+  function trace(make=()=>createSim({seed:123})) {
+    const sim=make(), bot=createBot(sim,{skill:'normal',seed:45}), events=[];
     for (let n=0;n<1500;n++) {
       bot.tick(0.1); sim.step(0.1); events.push(...sim.drainEvents());
     }
@@ -792,6 +1003,11 @@ test('identical bot inputs, simulation seeds and commands replay identical state
     return [sim.state,events];
   }
   assert.deepEqual(trace(),trace());
+  // v2.1: on the chapter 3 practice board the leaf traps (s.traps, lays and pops) replay as well.
+  const board=()=>practiceSim(3,{seed:123,manualUpgrade:true});
+  const first=trace(board);
+  assert.ok(first[1].some(e=>e.type==='trapPop') && first[1].some(e=>e.type==='trapLay'));
+  assert.deepEqual(first,trace(board));
 });
 test('bot early calls depend on skill, observed DPS, barn distance and boss presence',()=>{
   const runner={id:1,type:'mouse',pathId:'N',d:1,x:-10,z:-43,hp:20,size:ENEMIES.mouse.size};
@@ -1123,7 +1339,7 @@ test('enemy movement uses the chapter speed or its configured default',()=>{
 });
 
 test('all projectile kinds have flight speeds and tracking and ballistic shots use them',()=>{
-  const kinds=['pinecone','rapid','sniper','chestnut','mortar','spike','jet','bee','hornet','owl','ultCone'];
+  const kinds=['pinecone','rapid','sniper','chestnut','mortar','spike','jet','bee','hornet','ultCone'];
   assert.deepEqual(Object.keys(FLIGHT.speed).sort(),kinds.sort());
   for (const speed of Object.values(FLIGHT.speed)) assert.ok(Number.isFinite(speed) && speed>0);
   const c=arena(), target=mob(c,'snail');

@@ -5,7 +5,7 @@ import { spawn, waveHp } from './enemies.js';
 import { treeIncome, clearBonus, vacuum } from './economy.js';
 import { addMoney, dec, random, clone, startPoint } from './world.js';
 import { auras, towerMemory } from './towers.js';
-import { finishCast } from './combat.js';
+import { finishCast, refillTraps } from './combat.js';
 import { levels } from './perks.js';
 import { threatsOf } from './roles.js';
 
@@ -156,7 +156,7 @@ export function chapter(c,initial,nextMod,nextChampions) {
   if (!initial) {
     c.killWindow.length=0; c.lastMultiKillTick=null;
     s.stats.chapterStats=chapterStats(); addMoney(s, gift); s.barn.hp=s.barn.maxHp; s.barn.hitT=null;
-    s.perks.rerolls=PERK_RULE.rerolls; s.projectiles.length=s.crates.length=s.coins.length=s.enemies.length=s.bosses.length=s.pools.length=s.logs.length=0;
+    s.perks.rerolls=PERK_RULE.rerolls; s.projectiles.length=s.crates.length=s.coins.length=s.enemies.length=s.bosses.length=s.pools.length=s.logs.length=s.traps.length=0;
     c.waveById.clear(); c.enemyById.clear(); c.grid.clear(); finishCast(c);
     for (const t of s.towers) {
       t.stunned=t.disabled=t.wakeDwell=0; t.beams.length=0; t.targetId=null;
@@ -239,6 +239,8 @@ export function startWave(c,called,intro=false) {
   // paths (v2.1): the roads this wave comes down, for the HUD's "북쪽·동쪽 길에서 와요".
   c.emit('waveStart',{globalIndex:index,index:local,chapter:s.chapter,boss,called:start.called,paths:[...new Set(groups.map(g=>g.path))]});
   if (mod) c.emit('waveMod',{kind:mod,wave:index,...(lane && {lane})});
+  // v2.1: every wave starts with full leaf trap stocks, so a retry or a reload starts it like the first play.
+  refillTraps(c);
   preview(c); callState(c);
 }
 export function spawner(c) {

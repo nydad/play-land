@@ -9,13 +9,13 @@ const orders = [
   // The opening sling takes N3, the recommended plot with the most lane; weasel runners need
   // slings, ant columns the cannon.
   [['N3','sling'],['N2','cannon'],['N7','sling'],['T1','tree'],['N5','sling'],['N11','cannon'],['N10','sling']],
-  // The east lantern reveals moles beside the cannon and its owl can reach A2.
-  // v2.1: H1 is high ground between the north and east roads; a sniper there watches both.
-  [['E6','lantern'],['E5','cannon'],['E2','fountain'],['E4','sling'],['N1','lantern'],['T2','tree'],['H1','sling'],['E3','sling'],
+  // v2.1: the east trap pops moles up beside the cannon; N1's trap answers the north road's moles (flipped armour later).
+  // H1 is high ground between the north and east roads; a sniper there watches both.
+  [['E6','trap'],['E5','cannon'],['E2','fountain'],['E4','sling'],['N1','trap'],['T2','tree'],['H1','sling'],['E3','sling'],
     ['E10','sling'],['E11','cannon']],
-  // W3 lights the west bend and buffs W4. v2.1: crows fly the west road; W6 guards its outer bend and H2
+  // W3's carpet pops the west bend for W4. v2.1: crows fly the west road; W6 guards its outer bend and H2
   // (high ground) watches the north and west roads.
-  [['W1','hive'],['W4','sling'],['W3','lantern'],['W5','hive'],['W6','hive'],['H2','sling'],['W2','sling'],['W10','hive'],['W11','sling']],
+  [['W1','hive'],['W4','sling'],['W3','trap'],['W5','hive'],['W6','hive'],['H2','sling'],['W2','sling'],['W10','hive'],['W11','sling']],
   // v2 south road: armored columns with healers, and a king beetle that takes off at half health.
   // Wet the last bend for S6's lightning; hornets and a sniper also reach the air; a mortar works the far turns.
   [['S6','shroom'],['S5','fountain'],['S2','hive'],['E1','shroom'],['S3','shroom'],['S7','sling'],['S1','cannon'],['S4','hive'],
@@ -57,7 +57,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   // builds, from chapter 3, the attacking tower that fits the plot's roads worst (buildOptions fit);
   // `ban` never builds one family and takes its nearest stand-in instead.
   const adapt=good?1:lazy?0:0.5;
-  const standIn={sling:'hive',cannon:'shroom',hive:'sling',shroom:'cannon',mirror:'hive'};
+  const standIn={sling:'hive',cannon:'shroom',hive:'sling',shroom:'cannon',mirror:'hive',trap:'sling'};
   const F=family=>{
     if (family!==ban) return family;
     const want=standIn[ban];
@@ -109,10 +109,10 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     const airOrHidden=s.chapter>=2 || s.wave.preview.some(p=>p.air || p.traits.includes('hidden'));
     const partner=t.type==='fountain' && (t.plotId==='E2' || s.towers.some(o=>o.type==='shroom' && distance(o,t)<=t.range+o.range+1));
     const smart={ sling:airOrHidden || t.plotId==='N7'?'A':'B', cannon:t.plotId==='E5' && s.towers.some(o=>o.branchId==='mortar')?'B':'A',
-      lantern:airOrHidden?'B':'A', fountain:partner?'A':'B', hive:'B', shroom:['S1','S6'].includes(t.plotId) || t.plotId[0]==='W'?'A':'B', mirror:'A', tree:'B' }[t.type];
+      trap:t.plotId==='N1' || t.plotId[0]==='S'?'A':'B', fountain:partner?'A':'B', hive:'B', shroom:['S1','S6'].includes(t.plotId) || t.plotId[0]==='W'?'A':'B', mirror:'A', tree:'B' }[t.type];
     // Split beams among A2 flocks and west-lane packs. North-lane lenses heat up on the bear.
     if (s.chapter===5 && t.type==='mirror') return ['N6','X1','E6','W2'].includes(t.plotId)?'B':'A';
-    if (['W3','E6'].includes(t.plotId) && t.type==='lantern') return 'B';
+    if (['W3','E6'].includes(t.plotId) && t.type==='trap') return 'B';
     if (['W4','E3'].includes(t.plotId) && t.type==='sling') return 'A';
     // The chapter 3 crow king flies the west road past W1: its hornet melts the boss for every tower around.
     if (t.plotId==='W1' && t.type==='hive') return 'B';
@@ -205,7 +205,6 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       let merit=2*Math.log1p(t.dmgDealt)+t.level;
       if (t.plotId[0]==='W' && t.type==='hive' && s.chapter===3) merit+=13;
       if (t.plotId==='W1' && t.type==='hive' && s.chapter>=3 && t.level<4) merit+=10;
-      if (t.type==='lantern' && s.chapter===2) merit+=7;
       if (t.type==='shroom' && s.chapter===4 || t.type==='mirror') merit+=17;
       if (t.type==='tree' && s.wave.latest<24) merit+=s.towers.length>5?13:5;
       merit+=p.paid/info.nextCost*10 - distance(s.hero,p)/24 + (good?14:6)*adapt*(needs[t.id]??0)/top;
@@ -248,8 +247,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     return target;
   }
   function canAttack(t,e) {
-    return t.type!=='tree' && (t.type!=='lantern' || t.branchId==='owl') &&
-      (!e.flying || !['fountain','cannon'].includes(t.type)) && !t.disabled && !t.stunned;
+    return t.type!=='tree' && (!e.flying || !['fountain','cannon','trap'].includes(t.type)) && !t.disabled && !t.stunned;
   }
   function holdLane(e) {
     // A casual player usually cheers a station on the threatened lane.
@@ -315,7 +313,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       : good || s.wave.nextIn<=5;
     if (s.wave.canCall && !lazy && !boss && !bossWave && prepared &&
         !(s.phase==='build' && s.wave.preview.some(p=>p.traits.includes('hidden')) &&
-          !s.towers.some(t=>t.type==='lantern')) &&
+          !s.towers.some(t=>t.type==='trap')) &&
         // The expert overlaps waves only while the barn is healthy and the roads are few.
         (!s.enemies.length || (good && s.chapter<=2 && s.barn.hp>=70 && safeOverlap()))) {
       sim.cmd({type:'callWave'});

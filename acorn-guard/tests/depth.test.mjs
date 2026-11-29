@@ -162,10 +162,14 @@ test('Lv5 boost charges only towers with a positive attack rate',()=>{
   const data=field();
   data.CHAPTERS.push({...data.CHAPTERS[0],id:2,buildTime:25});
   data.WAVES.push(data.WAVES[0]);
-  const sim=game(data,[['tree',5,'A'],['tree',5,'B'],['lantern',5,'A'],['lantern',5,'B']],[],2);
+  const sim=game(data,[['tree',5,'A'],['tree',5,'B'],['trap',5,'A'],['trap',5,'B']],[],2);
   const s=sim.state;
+  // v2.1: both Lv5 leaf traps lay traps at a rate, so they attack and can be boosted.
+  const [flip,carpet]=s.towers.slice(2).map(t=>sim.towerInfo(t.id).utility);
+  assert.match(flip,/뒤집히면 3초 동안 갑옷이 안 통해요/);
+  assert.match(carpet,/덫 10개까지 · 한 번에 1\.3m 안을 모두 튕겨요/);
   for (const [i,t] of s.towers.entries()) {
-    const info=sim.towerInfo(t.id), attacks=t.branchId==='owl';
+    const info=sim.towerInfo(t.id), attacks=t.type==='trap';
     assert.equal(info.boostable,attacks,t.branchId);
     if (attacks) assert.ok(info.boostCostPerSecond>0);
     else assert.equal(info.boostCostPerSecond,null);
@@ -214,19 +218,22 @@ test('depth 4 - hidden bodies take half splash, pulse, chain and split beam dama
 });
 
 test('depth 5 - branch cards distinguish focused shots, beam targets, splash and support',()=>{
-  const sim=game(field(),['sling','shroom','mirror','cannon','lantern','hive','tree'].map(type=>[type,3]));
+  const sim=game(field(),['sling','shroom','mirror','cannon','trap','hive','tree'].map(type=>[type,3]));
   const branch=(family,key)=>TOWERS[family].branches[key].levels[0];
   const [sniper,rapid]=choices(sim);
-  assert.deepEqual([sniper.range,sniper.detect,sniper.air,sniper.dtype,sniper.targets],[branch('sling','A').range,0,true,'pierce',1]);
+  assert.deepEqual([sniper.range,sniper.traps,sniper.air,sniper.dtype,sniper.targets],[branch('sling','A').range,0,true,'pierce',1]);
   assert.deepEqual([rapid.shots,rapid.targets,rapid.dpsTotal],[branch('sling','B').shots,1,rapid.dps]);
   const [storm,coil]=choices(sim,1), [,prism]=choices(sim,2);
   assert.equal(storm.targets,branch('shroom','A').chains); assert.ok(storm.dpsTotal>storm.dps && storm.dpsTotal<storm.dps*storm.targets);
   assert.equal(coil.splash,branch('shroom','B').splash);
   const beams=branch('mirror','B').beam.beams;
   assert.deepEqual([prism.beams,prism.targets,prism.dpsTotal],[beams,beams,Math.round(prism.dps*beams*10)/10]);
-  const [mortar]=choices(sim,3), [bell,owl]=choices(sim,4), [queen,hornet]=choices(sim,5);
+  const [mortar]=choices(sim,3), [flip,carpet]=choices(sim,4), [queen,hornet]=choices(sim,5);
   assert.deepEqual([mortar.air,mortar.splash,mortar.targets,mortar.dpsTotal],[false,branch('cannon','A').splash,null,null]);
-  assert.deepEqual([bell.targets,bell.detect,owl.air,owl.targets],[0,branch('lantern','A').detect,true,1]);
+  // v2.1 leaf trap: the flip pops one animal; the carpet tosses a radius (an area card). Rows carry the stock.
+  assert.deepEqual([flip.targets,flip.traps,flip.splash,flip.air,flip.dtype],[1,branch('trap','A').traps,0,false,'spring']);
+  assert.deepEqual([carpet.targets,carpet.traps,carpet.splash,carpet.dpsTotal],[null,branch('trap','B').traps,branch('trap','B').pop,null]);
+  assert.ok(flip.dps>0 && carpet.dps>0 && flip.dpsNote==='밟을 때');
   const bees=branch('hive','A').bees;
   assert.deepEqual([queen.shots,queen.targets,hornet.shots,hornet.targets],[bees,bees,branch('hive','B').bees,1]);
   assert.ok(choices(sim,6).every(b=>b.dps===0 && b.utility.includes('도토리')));
@@ -248,7 +255,6 @@ test('depth 6 - queen fans out in target order, hornets focus and specialist sta
   const visible=game(field([group('beetle')]),[['sling',4,'A']]);
   ticks(visible,1);
   assert.equal(visible.state.projectiles[0].payload.dmg,TOWERS.sling.branches.A.levels[0].dmg);
-  assert.ok(TOWERS.sling.branches.A.levels.every(v=>!v.detect));
   const jet=game(field([group('beetle')]),[['fountain',5,'B']]);
   ticks(jet,25); near(jet.state.enemies[0].slow,TOWERS.fountain.branches.B.levels[1].slow);
   assert.ok(jet.state.enemies[0].slow>0);
@@ -456,7 +462,7 @@ test('depth 10 - ult snapshots wave HP scaling and keeps the boss multiplier on 
   }
 });
 
-test('depth 11 - hints follow uncovered preview lanes and upgraded air or detection reach',()=>{
+test('depth 11 - hints follow uncovered preview lanes and upgraded air or trap reach',()=>{
   function hints(type,level,branch,trait,paths,distance) {
     const enemy=trait==='hidden'?'mole':'caterpillar';
     const data=field(undefined,paths.map(path=>group(enemy,0,path)));
@@ -466,11 +472,12 @@ test('depth 11 - hints follow uncovered preview lanes and upgraded air or detect
   }
   // Closer to the north lane than the far one even with v2's longer ranges.
   const sniperReach=0.75*(TOWERS.sling.levels[0].range+TOWERS.sling.branches.A.levels[1].range)/2;
-  const owlReach=TOWERS.lantern.branches.B.levels[1].detect;
+  // v2.1: a Lv5 carpet answers moles on the road its longer reach covers, never the sky.
+  const trapReach=TOWERS.trap.branches.B.levels[1].range;
   assert.doesNotMatch(hints('sling',5,'A','flying',['N'],sniperReach),/하늘/);
   assert.match(hints('sling',5,'A','flying',['N','E'],sniperReach),/하늘/);
   assert.match(hints('sling',5,'A','hidden',['N'],4),/두더지/);
-  assert.doesNotMatch(hints('lantern',5,'B','hidden',['N'],owlReach),/두더지/);
-  assert.match(hints('lantern',5,'B','hidden',['N','E'],4),/두더지/);
-  assert.match(hints('lantern',4,'A','flying',['N'],4),/하늘/);
+  assert.doesNotMatch(hints('trap',5,'B','hidden',['N'],trapReach),/두더지/);
+  assert.match(hints('trap',5,'B','hidden',['N','E'],4),/두더지/);
+  assert.match(hints('trap',4,'A','flying',['N'],4),/하늘/);
 });

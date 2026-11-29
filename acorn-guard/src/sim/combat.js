@@ -1,4 +1,4 @@
-import { DAMAGE, DT, HERO, HONEY, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL } from '../data/constants.js';
+import { DAMAGE, DT, HERO, HONEY, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP } from '../data/constants.js';
 import { towerMemory } from './towers.js';
 import { addSlow, status, thresholds } from './enemies.js';
 import { TIERS, TIER_TRAIT } from '../data/enemies.js';
@@ -12,18 +12,17 @@ export function charge(c,amount) {
   h.ult=Math.min(1,h.ult+amount);
   if (h.ult===1 && !h.ultReady) { h.ultReady=true; c.emit('ultReady',{}); }
 }
-function select(c,source,r,mode,air,min=0,owl=false,exclude=null,secondary=false) {
-  let best=null, bestScore=Number.MAX_VALUE, bestPriority=-1;
+// v2.1: the seventh slot was the owl's hidden/flying priority. No caller asks for it any more; the slot stays so
+// positional callers keep their meaning.
+function select(c,source,r,mode,air,min=0,_priority=false,exclude=null,secondary=false) {
+  let best=null, bestScore=Number.MAX_VALUE;
   for (const e of c.grid.near(source.x,source.z,r,c.targets)) {
     if (e.hp<=0 || (!air && e.flying) || (!secondary && e.hidden && !e.revealed) || exclude?.includes(e.id)) continue;
     const d2=dist2(source,e);
     if (min && d2<Math.max(0,min-e.size)**2) continue;
     const left=c.paths.get(e.pathId).length-e.d;
     const score=mode==='close'?d2:mode==='strong'?-e.maxHp:mode==='last'?-left:left;
-    const priority=Number(owl && (e.hidden||e.flying));
-    if (priority>bestPriority || (priority===bestPriority && (score<bestScore || (score===bestScore && e.id<best.id)))) {
-      best=e; bestScore=score; bestPriority=priority;
-    }
+    if (!best || score<bestScore || (score===bestScore && e.id<best.id)) { best=e; bestScore=score; }
   }
   return best;
 }
@@ -31,21 +30,20 @@ export function payload(c,owner,family,branchId,dmg,dtype,air,by='tower') {
   // Public projectile.payload is the fire-time snapshot. Only the receiving
   // enemy's vulnerabilities, defenses and remaining HP are read on impact.
   return { owner,family,branchId,dmg,dtype,air,by,crit:false,armorPierce:0,splash:0,knock:0,wet:0,slow:0,freeze:0,stun:0,
-    poison:0,poisonMax:0,shred:0,melt:0,hunt:0,mark:0,burst:null,shards:0,pierce:1,stagger:0,staggerT:0,flinch:0,castId:0,
+    poison:0,poisonMax:0,shred:0,melt:0,hunt:0,mark:0,bare:0,burst:null,shards:0,pierce:1,stagger:0,staggerT:0,flinch:0,castId:0,
     wetShock:(c.special.wetShock??0)*R.wetShock,
     shatter:(c.special.shatter??0)*R.shatter,bossHunter:(c.special.bossHunter??0)*R.bossHunter };
 }
 function towerPayload(c,t,b) {
-  const mult=1+towerMemory(c,t).buffDamage;
-  const p=payload(c,t.id,t.type,b.id,b.dmg*mult,b.dtype,b.air);
+  const p=payload(c,t.id,t.type,b.id,b.dmg,b.dtype,b.air);
   p.crit=b.crit>0 && random(c)<b.crit; p.armorPierce=b.armorPierce;
   p.splash=b.splash; p.knock=b.knock; p.wet=b.wet; p.slow=b.slow; p.stun=b.stun;
-  p.poison=b.poison*mult; p.poisonMax=b.poisonMax; p.shred=b.shred; p.melt=b.melt; p.hunt=b.hunt; p.pierce=b.pierce;
-  if (b.burst) p.burst={...b.burst,dmg:b.burst.dmg*mult};
+  p.poison=b.poison; p.poisonMax=b.poisonMax; p.shred=b.shred; p.melt=b.melt; p.hunt=b.hunt; p.pierce=b.pierce; p.bare=b.bare;
+  if (b.burst) p.burst={...b.burst};
   if (t.type==='cannon' && c.special.shrapnel) {
     p.shards=R.shards+c.special.shrapnel-1; p.shardSplash=stat(c,t.type,'splash',FLIGHT.shrapnelSplash);
   }
-  if (b.id==='owl'||b.id==='sniper') p.mark=(c.special.mark??0)*R.mark;
+  if (b.id==='sniper' || t.type==='trap') p.mark=(c.special.mark??0)*R.mark;
   return p;
 }
 // v2 third round: a hornet's poison also melts the animal (`melt`): while poisoned it takes that
@@ -92,7 +90,8 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     const seen=(c.resistSeen??={})[p.family]??=new Set();
     if (!seen.has(e.type)) { seen.add(e.type); c.emit('resist',{family:p.family,enemy:e.type}); }
   }
-  const armor=Math.max(0,e.armor-m.pool.shred*m.pool.stacks)*(1-p.armorPierce);
+  // v2.1: a flipped (bare) animal's armour counts nothing for any hit.
+  const armor=(e.bare>0?0:Math.max(0,e.armor-m.pool.shred*m.pool.stacks))*(1-p.armorPierce);
   const net=Math.max(raw*table.floor,raw-armor*table.armor);
   let dmg=Math.min(e.hp,Math.round(net*10)/10), capped=false;
   // One barrage removes at most ULT.bossCap of a boss's max HP in total, before HP, stats or thresholds.
@@ -161,6 +160,12 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     if (time>0) { if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); }
   }
   if (p.mark) { m.markValue=m.mark?Math.max(m.markValue,p.mark):p.mark; m.mark=R.markTime; }
+  // v2.1 flip trap: turned over, the animal's armour counts nothing for `bare` s (bosses TRAP.bossBare of it).
+  if (p.bare) {
+    const time=p.bare*(e.boss?TRAP.bossBare:1);
+    if (!(e.bare>0)) status(c,e,'bare',true);
+    e.bare=Math.max(e.bare,time);
+  }
   if (p.knock && !e.flying && !m.knock) {
     const ox=e.x, oz=e.z;
     let distance=Math.min(e.d,p.knock*(e.boss?STATUS.bossControl:1));
@@ -303,7 +308,7 @@ function fire(c,t,b,e,elapsed) {
     for (let i=0;i<shots;i++) {
       const part=i?{...p,crit:b.crit>0 && random(c)<b.crit}:p;
       launch(c,kind,t,swarm?swarm[i%swarm.length]:e,part).reach=t.range;
-      if ((t.type==='sling'||kind==='owl') && c.doubleShot && random(c)<c.doubleShot) {
+      if (t.type==='sling' && c.doubleShot && random(c)<c.doubleShot) {
         launch(c,kind,t,e,{...part,crit:b.crit>0 && random(c)<b.crit});
       }
     }
@@ -330,25 +335,129 @@ export function act(c) {
   for (const t of c.s.towers) {
     const m=towerMemory(c,t), b=m.base;
     if (t.stunned || t.disabled) { t.targetId=null; t.beams.length=0; continue; }
-    if (t.type==='lantern' && (m.glow-=DT)<=0) {
-      c.emit('pulse',{towerId:t.id,x:t.x,z:t.z,r:b.detect,kind:'lantern'}); m.glow=1;
-    }
     if (!b.rate) continue;
     // The rally horn adds to the hero's own cheer (v2.1).
     const speed=(1+(t.cheered?c.cheer:0)+(c.s.hero.rallyT>0?RALLY.rate:0))*(t.overdrive?1+CRATE.rate:1)*(c.s.fever.t?FEVER.rate:1);
     // Cooldown is measured in attack cycles, so aura changes apply immediately.
     m.cooldown-=DT*b.rate*speed;
     if (m.cooldown>1e-9) continue;
+    // v2.1 leaf trap: a full stock keeps the cooldown at 0, so a popped trap is replaced on the next tick.
+    if (t.type==='trap') { m.cooldown=lay(c,t,b) ? Math.max(-DT*b.rate*speed,m.cooldown)+1 : 0; continue; }
     // A self-centered water pulse needs no target lock; even a hidden ground
     // animal can be inside it. Jets still acquire a visible primary target.
     const pulse=t.type==='fountain' && b.id!=='jet';
-    const e=select(c,t,t.range,t.targetMode,b.air,b.minRange,b.id==='owl',null,pulse);
+    const e=select(c,t,t.range,t.targetMode,b.air,b.minRange,false,null,pulse);
     t.targetId=e && (!pulse || !e.hidden || e.revealed)?e.id:null;
     if (!e) { t.beams.length=0; m.cooldown=0; continue; }
     t.yaw=Math.atan2(e.x-t.x,e.z-t.z);
     fire(c,t,b,e,t.fireT); t.fireT=0;
     m.cooldown=Math.max(-DT*b.rate*speed,m.cooldown)+1;
   }
+}
+// ---- v2.1 낙엽 덫 (leaf trap) ----
+// Trap spots of a tower: the road points k × TRAP.spacing (one global lattice, so two towers share spots) inside its
+// circle, on every open ground road. Per road they are ranked by route distance (rank 0: where animals enter the
+// reach); the list interleaves the roads rank by rank. Cached per reach and open roads.
+function spotsFor(c,t) {
+  const m=towerMemory(c,t), key=t.range+'|'+c.s.openPaths.join(',');
+  if (m.spotKey===key) return m.spots;
+  const spots=[];
+  c.s.openPaths.forEach((pathId,road)=>{
+    const route=c.paths.get(pathId);
+    if (!route || route.air) return;
+    const list=[], seen=new Set();
+    // The chord of the circle on each segment, as in world.coverage.
+    for (const g of route.segments) {
+      const dx=t.x-g.x, dz=t.z-g.z, along=dx*g.dx+dz*g.dz, half2=t.range**2-(dx*g.dz-dz*g.dx)**2;
+      if (half2<=0) continue;
+      const half=Math.sqrt(half2), lo=g.start+Math.max(0,along-half), hi=g.start+Math.min(g.end-g.start,along+half);
+      for (let k=Math.ceil(lo/TRAP.spacing-1e-9); k*TRAP.spacing<=hi+1e-9; k++) {
+        if (seen.has(k)) continue;
+        seen.add(k);
+        const d=k*TRAP.spacing;
+        list.push({pathId,road,d,x:g.x+g.dx*(d-g.start),z:g.z+g.dz*(d-g.start)});
+      }
+    }
+    list.sort((a,b)=>a.d-b.d).forEach((spot,rank)=>{ spot.rank=rank; spots.push(spot); });
+  });
+  spots.sort((a,b)=>a.rank-b.rank || a.road-b.road);
+  m.spots=spots; m.spotKey=key;
+  return spots;
+}
+// No trap of any tower lies on the spot.
+const free=(c,spot)=>!c.s.traps.some(q=>q.pathId===spot.pathId && Math.abs(q.d-spot.d)<TRAP.spacing/2);
+// The flip's prey: the ground animal with the largest max HP that its hunt names (snails, beetles, the king beetle, the
+// bear, crowned elites and every boss), within reach + look. Ties go to the lower id.
+function heaviest(c,t) {
+  let best=null;
+  for (const e of c.grid.near(t.x,t.z,t.range+TRAP.look,c.targets))
+    if (e.hp>0 && !e.flying && huntable(e,['armored','tank']) && (!best || e.maxHp>best.maxHp || (e.maxHp===best.maxHp && e.id<best.id))) best=e;
+  return best;
+}
+// Lay one trap, unless the tower's stock is on the road already. In front of the newest arrival within reach + look
+// (hidden ones too, never a flyer), or at the feet of the flip's heavy prey; else at the first free entrance spot.
+// refill (wave start) always takes the entrance spots. Never rolls the RNG and ignores the target mode.
+export function lay(c,t,b,refill=false) {
+  t.targetId=null;
+  let owned=0;
+  for (const q of c.s.traps) if (q.owner===t.id) owned++;
+  if (owned>=b.traps) return false;
+  const spots=spotsFor(c,t);
+  let e=null, spot=null;
+  if (!refill) {
+    const heavy=b.bare>0 ? heaviest(c,t) : null;
+    e=heavy ?? select(c,t,t.range+TRAP.look,'last',false,0,false,null,true);
+    if (e) {
+      const ahead=e.d+(heavy?TRAP.heavyLead:TRAP.lead)-1e-9;
+      for (const s of spots) if (s.pathId===e.pathId && s.d>=ahead && (!spot || s.d<spot.d) && free(c,s)) spot=s;
+    }
+  }
+  spot??=spots.find(s=>free(c,s));
+  if (!spot) return false;
+  const q={id:newId(c),owner:t.id,pathId:spot.pathId,d:spot.d,x:spot.x,z:spot.z,armT:TRAP.arm};
+  c.s.traps.push(q);
+  t.yaw=Math.atan2(q.x-t.x,q.z-t.z); t.fireT=0; t.targetId=e?.id ?? null;
+  c.emit('trapLay',{towerId:t.id,id:q.id,x:t.x,z:t.z,tx:q.x,tz:q.z});
+  return true;
+}
+// Every wave starts with full stocks (a visible ritual), so a retry or a reload starts the wave like the first play.
+export function refillTraps(c) {
+  for (const t of c.s.towers) if (t.type==='trap' && !t.stunned && !t.disabled) {
+    const b=towerMemory(c,t).base;
+    while (lay(c,t,b,true));
+  }
+}
+// An armed trap pops under the frontmost ground animal touching it (a mole digging into it from below too). The pop
+// hits in full (no hidden cover), tosses the animal (stun, D3) and throws a mole up for `surface` s; a burrowed boss is
+// only revealed. The carpet (pop > 0) tosses every ground animal within pop m. Traps keep working while their tower is
+// stunned or buried; only laying stops.
+export function traps(c) {
+  const list=c.s.traps;
+  if (!list.length) return;
+  let keep=0;
+  for (const q of list) {
+    if (q.armT>0) { q.armT=dec(q.armT,DT); list[keep++]=q; continue; }
+    let front=null;
+    for (const e of c.grid.near(q.x,q.z,TRAP.trigger,c.area))
+      if (e.hp>0 && !e.flying && (!front || e.d>front.d || (e.d===front.d && e.id<front.id))) front=e;
+    if (!front) { list[keep++]=q; continue; }
+    const owner=c.towerById.get(q.owner);
+    if (!owner) continue;
+    const b=towerMemory(c,owner).base, p=towerPayload(c,owner,b);
+    const victims=b.pop>0 ? c.grid.near(q.x,q.z,Math.max(TRAP.trigger,b.pop),c.area).filter(e=>e.hp>0 && !e.flying) : [front];
+    for (const e of victims) {
+      if (e.hidden) {
+        const m=c.mob.get(e);
+        if (e.boss) m.reveal=Math.max(m.reveal,TRAP.bossReveal);
+        else m.surfaceT=Math.max(m.surfaceT,b.surface);
+      }
+      hit(c,e,p,q.x,q.z,1,false);
+    }
+    const rearm=c.doubleShot>0 && random(c)<c.doubleShot;
+    c.emit('trapPop',{id:q.id,towerId:q.owner,x:q.x,z:q.z,ids:victims.map(e=>e.id),rearm});
+    if (rearm) { q.armT=TRAP.arm; list[keep++]=q; }
+  }
+  list.length=keep;
 }
 export function dots(c) {
   for (const e of c.s.enemies) if (e.hp>0 && e.poison) {

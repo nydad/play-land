@@ -47,19 +47,6 @@ export function mushroom(p,x,y,z,r,capColor,spots=P.cream,glow=false) {
   g.scale.setScalar(r);
   return g;
 }
-export function smallOwl(p) {
-  oval(p,'#976c50',0,0,0,.295,.29,.243);
-  for(const s of sides){
-    const tuft=cutout(p,'#825941',[[-.1,-.02],[.08,-.05],[s*.12,.206]],.065);
-    tuft.position.set(s*.158,.167,-.012);
-    stamp(p,P.cream,s*.111,.014,.204,.141,.143,s*.277);
-    stamp(p,P.honey,s*.112,.024,.232,.086,.09,s*.28);
-    stamp(p,P.eye,s*.113,.024,.25,.051,.067,s*.28);
-    stamp(p,P.white,s*.114-.013,.052,.264,.019,.018,s*.28);
-  }
-  const bill=cutout(p,P.brass,[[-.052,.035],[.052,.035],[0,-.077]],.056);
-  bill.position.set(0,-.05,.253);
-}
 export function lantern(p,x,y,z,r) {
   const g=group(p,x,y,z);
   profile(g,P.iron,0,0,0,[[0,0],[.81,0],[.99,.15],[.83,.27],[.63,.30]],8,MAT.metal);

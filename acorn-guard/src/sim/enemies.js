@@ -1,7 +1,6 @@
 import { ENEMIES, TIERS, TIER_TRAIT, tierOf } from '../data/enemies.js';
 import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT } from '../data/constants.js';
 import { newId, dec, dist2, position, Grid } from './world.js';
-import { towerMemory } from './towers.js';
 
 export function waveHp(c,index) {
   const endless = c.s.mode==='endless', exponent = endless ? index-ENDLESS.offset+ENDLESS.hpOffset : index-1;
@@ -26,11 +25,11 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,bush=false,or
   const maxHp = a.hp*mul*(elite ? WAVE.eliteHp : 1)*TIERS[tier].hp, flying = a.traits.includes('flying');
   const e = { id:newId(c),type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:a.armor,size:a.size*(elite?WAVE.eliteSize:1),
     elite,boss,flying,hidden:a.traits.includes('hidden'),revealed:false,rolling:false,rushWarn:false,rush:false,frozen:0,stunned:0,slow:0,wet:0,poison:0,
-    hitT:99,hitX:0,hitZ:0,pouch:0,ability:null,abilityT:0,pathId,d,spawnT:0,tier,
+    hitT:99,hitX:0,hitZ:0,pouch:0,ability:null,abilityT:0,pathId,d,spawnT:0,tier,bare:0,
     // Tier trait state (v2.1): a black animal starts shielded; angry and healing are set while they hold.
     shield:TIERS[tier].trait==='shield',angry:false,healing:false };
   const m = { segment:0, lateral, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
-    reveal:0, fear:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, stopT:0, flinch:0, knockLog:[],
+    reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,clock:0}, lastBy:'hero',lastTower:null, dead:false };
   position(e,c.paths.get(pathId),m);
   if (type==='moleking') m.timer=a.ability.burrow;
@@ -95,37 +94,37 @@ export function addSlow(m,amount,duration) {
   for (const slow of m.slows) if (slow.amount===amount) { slow.t=Math.max(slow.t,duration); return; }
   m.slows.push({amount,t:duration});
 }
+// The hero startles underground animals within HERO.reveal (they stay revealed revealLinger s after). v2.1: a leaf trap
+// popping under a burrowed boss reveals it for TRAP.bossReveal s; the larger reveal wins.
 export function reveal(c) {
-  for (const t of c.s.towers) {
-    if (t.stunned || t.disabled) continue;
-    const b=towerMemory(c,t).base;
-    if (!b.detect) continue;
-    for (const e of c.grid.near(t.x,t.z,b.detect,c.neighbors)) {
-      c.mob.get(e).inLight=true;
-    }
+  for (const e of c.grid.near(c.s.hero.x,c.s.hero.z,HERO.reveal,c.neighbors)) {
+    const m=c.mob.get(e); m.reveal=Math.max(m.reveal,HERO.revealLinger);
   }
-  for (const e of c.grid.near(c.s.hero.x,c.s.hero.z,HERO.reveal,c.neighbors)) c.mob.get(e).reveal=HERO.revealLinger;
   for (const e of c.s.enemies) {
     const m=c.mob.get(e);
-    const revealed=e.hidden && (m.reveal>0 || !!m.inLight);
+    const revealed=e.hidden && m.reveal>0;
     if (revealed!==e.revealed) { e.revealed=revealed; status(c,e,'revealed',revealed); }
-    m.reveal=dec(m.reveal,DT); m.inLight=false;
+    m.reveal=dec(m.reveal,DT);
   }
 }
 export function moveEnemies(c) {
   const chapterSpeed=c.data.TUNING.speedMul?.[c.s.chapter-1]??WAVE.speedMul;
   const speedMul=chapterSpeed*DIFFICULTY[c.s.difficulty].speed;
-  for (const t of c.lamps) {
-    const b=towerMemory(c,t).base;
-    for (const e of c.grid.near(t.x,t.z,b.detect,c.neighbors)) {
-      const m=c.mob.get(e); m.fear=Math.max(m.fear,e.boss?b.fear*STATUS.bossSlow:b.fear);
-    }
-  }
   c.grid.clear();
   for (const e of c.s.enemies) {
     const a=ENEMIES[e.type], m=c.mob.get(e);
     m.knock=dec(m.knock,DT); m.mark=dec(m.mark,DT);
-    e.slow=m.fear; m.fear=0; m.heal=0;
+    if (e.bare && !(e.bare=dec(e.bare,DT))) status(c,e,'bare',false);
+    // v2.1 mole beat: one beat on sim time for every digging animal on the map, so whole columns duck for `dig` s and
+    // peek for `peek` s together (s.t is restored, so retries and reloads keep the phase). A trap pop throws one up for
+    // its surfaceT. The mole king keeps its own cycle (it has no dig field).
+    if (!e.boss && a.ability?.dig) {
+      m.surfaceT=dec(m.surfaceT,DT);
+      const cycle=a.ability.dig+a.ability.peek;
+      const hidden=!m.surfaceT && (c.s.t%cycle)<a.ability.dig;
+      if (hidden!==e.hidden) { e.hidden=hidden; status(c,e,hidden?'burrow':'surface',true); }
+    }
+    e.slow=0; m.heal=0;
     let kept=0;
     for (const slow of m.slows) {
       e.slow=Math.max(e.slow,slow.amount); slow.t=dec(slow.t,DT);

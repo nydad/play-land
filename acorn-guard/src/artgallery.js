@@ -8,9 +8,9 @@ import * as art from './art/index.js';
 const sections={hero:'수비대장',enemies:'숲 친구',bosses:'우두머리',towers:'초소',barn:'곳간과 보급',props:'마을 풍경',projectiles:'탄과 도토리'};
 const enemies={mouse:'들쥐',weasel:'족제비',ant:'개미',snail:'달팽이',snail_cracked:'깨진 달팽이',raccoon:'너구리',mole:'두더지',mound:'흙더미',crow:'까마귀',caterpillar:'애벌레',butterfly:'나비',beetle:'장수풍뎅이',hedgehog:'고슴도치',hedgehog_ball:'구른 고슴도치',ladybug:'무당벌레',toad:'황금 두꺼비'};
 const bosses={boar:'멧돼지 대장',moleking:'두더지 왕',crowking:'까마귀 왕',kingbeetle:'대왕 풍뎅이',bear:'대왕 곰'};
-const towers={sling:['솔방울 새총','저격 망루','연발 새총'],cannon:['밤송이 대포','박격포','가시 폭탄'],fountain:['옹달샘 분수','얼음 샘','물대포'],hive:['꿀벌집','여왕벌','말벌'],shroom:['번개 버섯','천둥 버섯','감전 버섯'],mirror:['햇살 거울','돋보기','프리즘'],lantern:['반딧불 등','경보 종','부엉이 둥지'],tree:['도토리 나무','황금 도토리나무','도토리 장터']};
+const towers={sling:['솔방울 새총','저격 망루','연발 새총'],cannon:['밤송이 대포','박격포','가시 폭탄'],fountain:['옹달샘 분수','얼음 샘','물대포'],hive:['꿀벌집','여왕벌','말벌'],shroom:['번개 버섯','천둥 버섯','감전 버섯'],mirror:['햇살 거울','돋보기','프리즘'],trap:['낙엽 덫','뒤집기 덫','줄줄이 덫'],tree:['도토리 나무','황금 도토리나무','도토리 장터']};
 const props={mapleOrange:'주황 단풍',mapleRed:'빨강 단풍',mapleYellow:'노랑 단풍',pine:'소나무',bush:'덤불',rock:'바위',mushroom:'작은 버섯',bigMushroom:'키 큰 버섯',leafPile:'낙엽 더미',fence:'나무 울타리',hut:'다람쥐 오두막',windmill:'풍차',flowers:'들꽃',lantern:'축제 등불',bunting:'축제 깃발',stump:'그루터기',log:'통나무',burrow:'뿌리 굴',barricade:'숲 울타리',bridge:'개울 다리',footbridge:'통나무 다리',stage:'축제 무대',cloudPuff:'구름'};
-const items={pinecone:'솔방울',rapid:'연발 솔방울',sniper:'도토리 화살',chestnut:'밤송이',mortar:'큰 밤송이',spike:'밤 가시',jet:'물방울',bee:'꿀벌',hornet:'말벌',owl:'부엉이 깃털',ultCone:'폭격 솔방울',acornCoin:'도토리',goldCoin:'황금 도토리'};
+const items={pinecone:'솔방울',rapid:'연발 솔방울',sniper:'도토리 화살',chestnut:'밤송이',mortar:'큰 밤송이',spike:'밤 가시',jet:'물방울',bee:'꿀벌',hornet:'말벌',trap:'낙엽 덫',trapFlip:'뒤집기 덫',trapCarpet:'줄줄이 덫',leafBundle:'낙엽 뭉치',ultCone:'폭격 솔방울',acornCoin:'도토리',goldCoin:'황금 도토리'};
 const $=s=>document.querySelector(s);
 const canvas=$('canvas'), main=$('main'),labelLayer=$('#labels');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
@@ -146,7 +146,7 @@ function pageFor(id) {
     for(const [k,name] of Object.entries(items)){
       const g=art.makeProjectileGeometry(k);
       const extent=g.boundingBox.getSize(new THREE.Vector3());
-      add(mesh(g,['acornCoin','goldCoin'].includes(k)?gloss:clay),name,.66/Math.max(extent.x,extent.y,extent.z),{},['sniper','owl','spike'].includes(k)?-.93:-.42);
+      add(mesh(g,['acornCoin','goldCoin'].includes(k)?gloss:clay),name,.66/Math.max(extent.x,extent.y,extent.z),{},['sniper','spike'].includes(k)?-.93:-.42);
     }
   }
   pages.set(id,page);

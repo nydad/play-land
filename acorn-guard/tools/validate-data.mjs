@@ -26,12 +26,12 @@ const baseHp = { mouse: 32, weasel: 22, ant: 9, mole: 60, snail: 110, raccoon: 7
 const bosses = ['boar','moleking','crowking','kingbeetle','bear'];
 const enemies = ENEMIES ?? Object.fromEntries([...Object.entries(baseHp).map(([id,hp]) => [id,{ hp }]),
   ...bosses.map(id => [id,{ boss: true }])]);
-const families = ['sling','cannon','tree','lantern','fountain','hive','shroom','mirror'];
+const families = ['sling','cannon','tree','trap','fountain','hive','shroom','mirror'];
 const chapterSizes = [8,10,10,10,12];
 const decorKinds = ['mapleOrange','mapleRed','mapleYellow','pine','bush','rock','mushroom','bigMushroom',
   'leafPile','fence','hut','windmill','flowers','lantern','bunting','stump','log'];
 const statNames = {
-  towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','detect','yield','crit'],
+  towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','traps','yield','crit'],
   heroStat: ['dmg','magnet','speed','auraR','cheer','ultCharge','honeyR','honeyCd','rallyT','rallyCd'],
   eco: ['waveBonus','upgradeCost','coinValue','goldChance'],
   special: ['wetShock','shatter','plague','shrapnel','mark','chainPop','bossHunter','doubleShot'],
@@ -408,13 +408,13 @@ export function checkChapters(chapters = CHAPTERS, map = MAP) {
 }
 
 const perkIds = [
-  'slingRate','cannonRadius','fountainSlow','hiveBee','shroomChain','mirrorHeat','lanternRadius','treeYield',
+  'slingRate','cannonRadius','fountainSlow','hiveBee','shroomChain','mirrorHeat','trapStock','treeYield',
   'allDmg','allRange','heroDmg','magnet','speed','auraRange','waveBonus','discount','wetShock','shatter',
   'plague','shrapnel','mark','cheer','ultCharge','acornValue','goldChance','crit','chainPop','bossHunter',
   'doubleShot','blessing','goldenAcorn','acornBag','honeyWide','honeyQuick','rallyLong','rallyQuick',
 ];
 const perkMax = { acornBag: 99, honeyWide: 2, honeyQuick: 2, rallyLong: 2, rallyQuick: 2 };
-const addOnly = ['slow','bees','chains','crit','cheer','goldChance'];
+const addOnly = ['slow','bees','chains','traps','crit','cheer','goldChance'];
 function validEffect(e, registry) {
   if (!e || !Object.hasOwn(statNames,e.kind)) return false;
   const keys = (...allowed) => Object.keys(e).every(k=>k==='kind' || allowed.includes(k));
@@ -465,7 +465,7 @@ export function checkRoles(catalog=TOWERS) {
   for (const [id,f] of Object.entries(catalog)) {
     const ok=(strong,weak)=>tags(strong) && tags(weak) && strong.every(t=>!weak.includes(t));
     if (!['attack','support','economy'].includes(f.kind) || !ok(f.strong,f.weak)
-      || (f.kind==='support') !== ['slow','reveal'].includes(f.support) || (f.kind==='economy' && (f.strong.length || f.weak.length)))
+      || (f.kind==='support') !== (f.support==='slow') || (f.kind==='economy' && (f.strong.length || f.weak.length)))
       errors.push('roles of '+id);
     for (const b of Object.values(f.branches)) if (!ok(b.strong??f.strong,b.weak??f.weak)) errors.push('roles of '+b.id);
   }

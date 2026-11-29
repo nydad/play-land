@@ -104,7 +104,9 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     if (['W4','E3'].includes(t.plotId) && t.type==='sling') return 'A';
     if (t.plotId==='W6' && t.type==='hive') return 'B';
     if (partner) return 'A';
-    return random()<(good?0:lazy?0.45:0.2) ? (smart==='A'?'B':'A') : smart;
+    // Third round: like a player, take the branch card the game marks 추천 when it marks one.
+    const advised=sim.towerInfo?.(t.id)?.branchChoice?.find(b=>b.recommended)?.key ?? smart;
+    return random()<(good?0:lazy?0.45:0.2) ? (advised==='A'?'B':'A') : advised;
   }
   function nextJob() {
     if (lock) {

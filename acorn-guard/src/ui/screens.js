@@ -223,7 +223,8 @@ export function makeScreens(overlay, game, api) {
     r.t.forEach((t,i)=>statPair(grid,(i+1)+'장',clock(t)));
     if(r.t.length) statPair(grid,'전체 시간',clock(r.t.reduce((a,b)=>a+b,0)));
     if(r.w) statPair(grid,'끝없는 숲',r.w+' 웨이브');
-    panel.append(grid,el('small','',r.f?'도움 없이 지켰어요':'도움받은 기록이에요'),goButton('숲으로 가요',title));focus();
+    // v2.1: the difficulty the run was played at (a link from v1.1-v2.0 always says 보통, the one difficulty then).
+    panel.append(grid,el('small','',levelNames[r.d]+' · '+(r.f?'도움 없이 지켰어요':'도움받은 기록이에요')),goButton('숲으로 가요',title));focus();
   }
   function pause() {
     open('pause','잠깐 쉬어요');

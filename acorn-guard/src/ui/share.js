@@ -43,8 +43,10 @@ export function clock(seconds) {
   return n >= 3600 ? `${Math.floor(n/3600)}:${String(Math.floor(n/60)%60).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`
     : `${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;
 }
+// A shared record names its run's difficulty (d). v1.0 links carried it; v1.1-v2.0 had one difficulty and always
+// wrote 'normal', so their links still load (as 보통). v2.1 writes the run's own again.
 export function validRecord(r) {
-  return !!r && r.v === 1 && typeof r.n === 'string' && cleanNick(r.n) === r.n && legacyDifficulties.includes(r.d)
+  return !!r && r.v === 1 && typeof r.n === 'string' && cleanNick(r.n) === r.n && DIFFICULTIES.includes(r.d)
     && Array.isArray(r.t) && r.t.length <= 5 && r.t.every(validRecordSeconds)
     && integer(r.k, MAX_COUNTER) && validEndlessWave(r.w) && (r.f === 1 || r.f === 0);
 }
@@ -57,14 +59,16 @@ export function receivedRecord(hash) {
     return validRecord(r) ? r : null;
   } catch { return null; }
 }
+// d: the difficulty the run is played at (a run lowered part-way counts as the lower one, and as helped).
 export function runRecord(state, nick) {
-  return { v:1, n:cleanNick(nick), d:'normal', t:state.stats.chapterTimes.slice(0,5).map(Math.round),
+  const d = DIFFICULTIES.includes(state.difficulty) ? state.difficulty : 'normal';
+  return { v:1, n:cleanNick(nick), d, t:state.stats.chapterTimes.slice(0,5).map(Math.round),
     k:state.stats.kills, w:state.mode === 'endless' ? state.endless.wave : 0,
     f:state.run.assisted || state.run.practice ? 0 : 1 };
 }
 export function recordLink(record, href) {
   if (!validRecord(record)) throw new Error('기록을 읽을 수 없어요');
-  const data = new TextEncoder().encode(JSON.stringify({...record, d:'normal'}));
+  const data = new TextEncoder().encode(JSON.stringify(record));
   const encoded = btoa(String.fromCharCode(...data)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
   const url = new URL(href);
   url.search = '';

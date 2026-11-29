@@ -6,7 +6,7 @@ import { TUNING } from '../src/data/tuning.js';
 import { practiceSim } from '../src/game/practice.js';
 import { createSaveStore } from '../src/game/save.js';
 import { createSim } from '../src/sim/index.js';
-import { makeMvpBook, records, remember } from '../src/ui/share.js';
+import { makeMvpBook, receivedRecord, recordLink, records, remember, runRecord } from '../src/ui/share.js';
 
 const STORY = 'acorn-guard-save-v1', FOREST = 'acorn-guard-endless-v1';
 const RECORDS = 'acorn-guard-records-v1', LEASE = 'acorn-guard-lease';
@@ -1039,4 +1039,24 @@ test('lifecycle flush retries immediately after a transient lease read failure',
       env.assertLocked();
     }
   }
+});
+
+// v2.1: a shared record names the difficulty its run was played at; v1.1-v2.0 links (always 'normal') still load.
+test('a shared record carries its run\'s difficulty and older links still load', () => {
+  const hash = record => '#r=' + Buffer.from(JSON.stringify(record)).toString('base64')
+    .replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+  for (const difficulty of ['easy', 'normal', 'hard']) {
+    const sim = createSim({ seed: 7, difficulty });
+    sim.state.stats.chapterTimes = [612.4, 703];
+    const record = runRecord(sim.state, '다람쥐');
+    assert.equal(record.d, difficulty);
+    assert.equal(record.f, difficulty === 'easy' ? 0 : 1);
+    const link = recordLink(record, 'https://example.test/acorn-guard/?seed=3#old');
+    assert.deepEqual(receivedRecord(new URL(link).hash), record);
+  }
+  const old = { v: 1, n: '', d: 'normal', t: [612, 703, 655], k: 1840, w: 0, f: 1 };
+  assert.deepEqual(receivedRecord(hash(old)), old);
+  assert.deepEqual(receivedRecord(hash({ ...old, d: 'easy', f: 0 })), { ...old, d: 'easy', f: 0 });
+  assert.equal(receivedRecord(hash({ ...old, d: 'extreme' })), null);
+  assert.equal(receivedRecord(hash({ ...old, d: undefined })), null);
 });

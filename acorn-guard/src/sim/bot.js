@@ -266,6 +266,13 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     }
     if (pressing>=4 || (!lazy && crowd>=(good?5:6))) sim.cmd({type:'honey'});
   }
+  // v2.1 rally horn: for a boss, a crowded field or animals pressing the barn. The lazy bot forgets it half the time.
+  function rally(boss) {
+    if (s.hero.rallyCd>0 || s.phase!=='wave' || !s.towers.some(t=>t.type!=='tree')) return;
+    let pressing=0;
+    for (const e of s.enemies) if (e.type!=='toad' && remaining(e)<=barnReach) pressing++;
+    if ((boss || pressing>=3 || s.enemies.length>=(good?18:24)) && (!lazy || random()<0.02)) sim.cmd({type:'rally'});
+  }
   function decide() {
     if (good) {
       damageSamples.push({t:s.t,damage:s.stats.dmgDealt});
@@ -274,7 +281,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     const boss=s.enemies.find(e=>e.boss);
     const near=s.hero.ultReady?s.enemies.filter(e=>distance(s.hero,e)<=ULT.range+e.size):[];
     if (near.some(e=>e.boss || near.filter(o=>distance(o,e)<=ULT.splash+o.size).length>=(lazy?5:3))) sim.cmd({type:'ult'});
-    honey(boss);
+    honey(boss); rally(boss);
     let threat=null;
     for (const e of s.enemies) if (e.type!=='toad' && (!threat || remaining(e)<remaining(threat))) threat=e;
     const bossWave=s.mode==='endless' && s.wave.running.some(w=>(w.globalIndex-50)%10===0);

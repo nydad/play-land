@@ -1,4 +1,4 @@
-import { ENEMIES } from '../data/enemies.js';
+import { ENEMIES, TIERS, tierOf } from '../data/enemies.js';
 import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT } from '../data/constants.js';
 import { newId, dec, dist2, position, Grid } from './world.js';
 import { towerMemory } from './towers.js';
@@ -18,10 +18,12 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,bush=false,or
     mul = c.data.TUNING.bossHpMul[c.s.chapter-1]*DIFFICULTY[c.s.difficulty].hp;
     if (c.s.mode==='endless') mul *= Math.min(ENDLESS.maxMultiplier,ENDLESS.bossGrowth ** Math.min(120,(wave-ENDLESS.offset)/ENDLESS.bossEvery));
   }
-  const maxHp = a.hp*mul*(elite ? WAVE.eliteHp : 1), flying = a.traits.includes('flying');
+  // v2.1: a returning species wears the chapter's tier (colour in the view) and is tougher for it.
+  const tier = boss ? 0 : tierOf(type,c.s.chapter);
+  const maxHp = a.hp*mul*(elite ? WAVE.eliteHp : 1)*TIERS[tier].hp, flying = a.traits.includes('flying');
   const e = { id:newId(c),type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:a.armor,size:a.size*(elite?WAVE.eliteSize:1),
     elite,boss,flying,hidden:a.traits.includes('hidden'),revealed:false,rolling:false,rushWarn:false,rush:false,frozen:0,stunned:0,slow:0,wet:0,poison:0,
-    hitT:99,hitX:0,hitZ:0,pouch:0,ability:null,abilityT:0,pathId,d,spawnT:0 };
+    hitT:99,hitX:0,hitZ:0,pouch:0,ability:null,abilityT:0,pathId,d,spawnT:0,tier };
   const m = { segment:0, lateral, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, fear:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,clock:0}, lastBy:'hero',lastTower:null, dead:false };
@@ -115,7 +117,7 @@ export function moveEnemies(c) {
       if (slow.t) m.slows[kept++]=slow;
     }
     m.slows.length=kept;
-    let speed=a.speed;
+    let speed=a.speed*TIERS[e.tier??0].speed;
     if (e.type==='snail' && m.threshold) speed=a.ability.crackedSpeed;
     if (e.type==='hedgehog') {
       const rolling=(e.spawnT+DT+1e-9)>=a.ability.interval && ((e.spawnT+DT+1e-9)%a.ability.interval)<a.ability.duration;

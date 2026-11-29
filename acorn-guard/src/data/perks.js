@@ -29,6 +29,8 @@ export const PERKS = [
   card('common', 'heroDmg', '대장의 팔심', '대장이 던지는 솔방울의 피해가 30% 늘어요.', [], hero('dmg', { mul: 1.3 })),
   { ...card('common', 'honeyWide', '넓은 꿀단지', '끈끈이 꿀단지가 25% 더 넓게 퍼져요.', [], hero('honeyR', { mul: 1.25 })), max: 2 },
   { ...card('common', 'honeyQuick', '재빠른 꿀단지', '끈끈이 꿀단지를 10% 더 빨리 다시 써요.', [], hero('honeyCd', { mul: 0.9 })), max: 2 },
+  { ...card('common', 'rallyLong', '긴 나팔 소리', '응원 나팔이 25% 더 오래 울려요.', [], hero('rallyT', { mul: 1.25 })), max: 2 },
+  { ...card('common', 'rallyQuick', '재빠른 나팔', '응원 나팔을 10% 더 빨리 다시 불어요.', [], hero('rallyCd', { mul: 0.9 })), max: 2 },
   card('common', 'magnet', '큰 볼주머니', '도토리를 35% 더 멀리서 당겨요.', [], hero('magnet', { mul: 1.35 })),
   card('common', 'speed', '날쌘 발', '대장이 10% 더 빨리 달려요.', [], hero('speed', { mul: 1.1 })),
   card('common', 'auraRange', '큰 목소리', '대장의 응원이 25% 더 멀리 닿아요.', [], hero('auraR', { mul: 1.25 })),

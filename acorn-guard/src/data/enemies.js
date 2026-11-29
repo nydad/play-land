@@ -31,3 +31,23 @@ export const ENEMIES = {
   bear: boss('대왕 곰', 150000, 0.73, 0, 2000, 0, 8, 1.7, ['armored'], '발을 쿵 구르고 큰 소리로 울어요', '곁의 초소를 깨우고 햇살을 오래 비춰요',
     { roarEvery: 10, roarRadius: 6, stun: 4, slamEvery: 14, slamCount: 2, disable: 8, enrageAt: 0.3, speedMul: 1.4, summonEvery: 8, summon: 'ant', count: 20 }),
 };
+
+// v2.1 tiers (playtest: "같은 애들이 나오지 않고 스테이지 넘어가면 색깔 바꿔서 강화버전"): an animal that comes
+// back in a later chapter wears that chapter's colour and is tougher, faster and worth more. Its tier is
+// the number of chapters since its species first appeared (DEBUT; bosses and the toad have no tier), so a
+// newcomer always looks plain in its own chapter. `tint` multiplies the model's colours in the view.
+export const TIERS = Object.freeze([
+  { prefix: '', tint: 0xffffff, hp: 1, speed: 1, coin: 1 },
+  { prefix: '붉은', tint: 0xff8e78, hp: 1.25, speed: 1.04, coin: 1.15 },
+  { prefix: '푸른', tint: 0x7fb4ff, hp: 1.5, speed: 1.08, coin: 1.3 },
+  { prefix: '보랏빛', tint: 0xc08cff, hp: 1.8, speed: 1.12, coin: 1.45 },
+  { prefix: '검은', tint: 0x6a6878, hp: 2.2, speed: 1.16, coin: 1.6 },
+]);
+const DEBUT = Object.freeze({ mouse: 1, weasel: 1, ant: 1, mole: 2, snail: 2, raccoon: 2, crow: 3, caterpillar: 3, butterfly: 3,
+  beetle: 4, hedgehog: 4, ladybug: 4 });
+export const tierOf = (type, chapter) => DEBUT[type] ? Math.max(0, Math.min(TIERS.length - 1, chapter - DEBUT[type])) : 0;
+// "붉은 들쥐" in chapter 2, plain "들쥐" in chapter 1.
+export const tierName = (type, chapter) => {
+  const prefix = TIERS[tierOf(type, chapter)].prefix;
+  return (prefix ? prefix + ' ' : '') + (ENEMIES[type]?.name ?? type);
+};

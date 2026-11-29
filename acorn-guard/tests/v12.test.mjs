@@ -637,7 +637,7 @@ test('a market’s payback counts only what it adds to the two strongest market 
 });
 
 test('§20.D D23 rules version 9 persists hero stage, honey cooldown, the champion plan and coin carry',()=>{
-  assert.equal(RULES_VERSION,10);
+  assert.equal(RULES_VERSION,11);
   const save=createSim({seed:5}).save(), cp=save.checkpoints.wave;
   assert.deepEqual([cp.hero.stage,cp.hero.honeyCd,Array.isArray(cp.wave.nextChampions),typeof cp.coinCarry],[0,0,true,'object']);
   for (const change of [c=>c.hero.stage=-1,c=>c.hero.stage=1.5,c=>c.hero.honeyCd=NaN,c=>c.coinCarry={ant:1},

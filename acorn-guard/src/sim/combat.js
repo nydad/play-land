@@ -1,4 +1,4 @@
-import { DAMAGE, DT, HERO, HONEY, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER } from '../data/constants.js';
+import { DAMAGE, DT, HERO, HONEY, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY } from '../data/constants.js';
 import { towerMemory } from './towers.js';
 import { addSlow, status, thresholds } from './enemies.js';
 import { newId, random, dist2, position, dec } from './world.js';
@@ -329,7 +329,8 @@ export function act(c) {
       c.emit('pulse',{towerId:t.id,x:t.x,z:t.z,r:b.detect,kind:'lantern'}); m.glow=1;
     }
     if (!b.rate) continue;
-    const speed=(1+(t.cheered?c.cheer:0))*(t.overdrive?1+CRATE.rate:1)*(c.s.fever.t?FEVER.rate:1);
+    // The rally horn adds to the hero's own cheer (v2.1).
+    const speed=(1+(t.cheered?c.cheer:0)+(c.s.hero.rallyT>0?RALLY.rate:0))*(t.overdrive?1+CRATE.rate:1)*(c.s.fever.t?FEVER.rate:1);
     // Cooldown is measured in attack cycles, so aura changes apply immediately.
     m.cooldown-=DT*b.rate*speed;
     if (m.cooldown>1e-9) continue;
@@ -421,6 +422,19 @@ export function honeyCenter(c,targetId) {
     if (count>bestCount || (count===bestCount && best && e.id<best.id)) { best=e; bestCount=count; }
   }
   return best;
+}
+// v2.1 rally horn: all towers faster for a while, every stunned or disabled tower awake.
+export function rallyTime(c) { return ((c.s.hero.stage??0)>=3?RALLY.evolvedTime:RALLY.time)*(c.rallyT??1); }
+export function rallyCooldown(c) { return Math.max(RALLY.minCooldown,RALLY.cooldown*(c.rallyCd??1)); }
+export function startRally(c) {
+  const h=c.s.hero;
+  if (h.rallyCd>1e-9) return 'cooldown';
+  h.rallyT=rallyTime(c); h.rallyCd=h.rallyCdMax=rallyCooldown(c);
+  let woke=0;
+  for (const t of c.s.towers) if (t.stunned || t.disabled) {
+    t.stunned=t.disabled=0; t.wakeDwell=0; woke++; c.emit('wake',{towerId:t.id,what:'rally'});
+  }
+  c.emit('rally',{time:h.rallyT,woke});
 }
 export function startHoney(c,cmd) {
   const h=c.s.hero;

@@ -8,9 +8,9 @@ import { MAP } from '../src/data/map.js';
 import { WAVES } from '../src/data/waves.js';
 import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
-import { ENEMIES } from '../src/data/enemies.js';
+import { ENEMIES, TIERS, tierOf, tierName } from '../src/data/enemies.js';
 import { TOWERS, towerRoles } from '../src/data/towers.js';
-import { COIN, DT, HIGH_GROUND, MATCHUP, WAVE } from '../src/data/constants.js';
+import { COIN, DT, HIGH_GROUND, MATCHUP, RALLY, WAVE } from '../src/data/constants.js';
 import { initWorld, coverage } from '../src/sim/world.js';
 import { spawn } from '../src/sim/enemies.js';
 import { hit, payload } from '../src/sim/combat.js';
@@ -39,7 +39,7 @@ function arena(chapter = 1) {
 }
 const strike = (c, e, dtype, dmg = 10) => { const before = e.hp; hit(c, e, payload(c, null, null, null, dmg, dtype, true), e.x, e.z); return before - e.hp; };
 
-test('v2 rules version is 10', () => assert.equal(RULES_VERSION, 10));
+test('v2.1 rules version is 11', () => assert.equal(RULES_VERSION, 11));
 
 test('v2 matchups: ants resist pinecones, crowned elites and bosses take sunbeams and darts harder', () => {
   const c = arena();
@@ -371,4 +371,35 @@ test('v2.1 high ground: a tower on a hill plot reaches HIGH_GROUND.range times a
   for (let i = 0; i < 5; i++) sim.step(DT);
   const info = sim.towerInfo(hill.id);
   assert.deepEqual([info.high, hill.level, info.lanes.includes('N'), info.lanes.includes('E')], [true, 5, true, true]);
+});
+
+test('v2.1 tiers: a species that returns in a later chapter is recoloured, tougher, faster and worth more', () => {
+  assert.deepEqual([tierOf('mouse', 1), tierOf('mouse', 2), tierOf('mole', 2), tierOf('mouse', 5), tierOf('boar', 5)], [0, 1, 0, 4, 0]);
+  assert.deepEqual([tierName('mouse', 1), tierName('mouse', 2), tierName('beetle', 5)], ['들쥐', '붉은 들쥐', '붉은 장수풍뎅이']);
+  const c = arena(2);
+  const mouse = spawn(c, 'mouse', 'N', 1, false, 2), mole = spawn(c, 'mole', 'N', 1, false, 2);
+  assert.deepEqual([mouse.tier, mole.tier], [1, 0]);
+  assert.ok(Math.abs(mouse.maxHp - ENEMIES.mouse.hp * TIERS[1].hp) < 1e-9);
+  assert.ok(Math.abs(mole.maxHp - ENEMIES.mole.hp) < 1e-9);
+  assert.ok(TIERS.every((t, i) => !i || (t.hp > TIERS[i - 1].hp && t.prefix && t.tint !== 0xffffff)));
+});
+
+test('v2.1 rally horn: every tower attacks faster for RALLY.time, stunned towers wake, and the cooldown holds', () => {
+  const sim = practiceSim(2, { seed: 4, manualUpgrade: true }), s = sim.state;
+  if (s.phase === 'chapterIntro') ok(sim, { type: 'skipIntro' });
+  assert.equal(s.phase, 'build');
+  assert.deepEqual(sim.cmd({ type: 'rally' }), { ok: false, reason: 'phase' }); // not while building
+  ok(sim, { type: 'callWave' });
+  for (const t of s.towers.slice(0, 2)) t.stunned = 5;
+  sim.drainEvents();
+  ok(sim, { type: 'rally' });
+  const events = sim.drainEvents();
+  assert.equal(events.filter(e => e.type === 'wake' && e.what === 'rally').length, 2);
+  assert.deepEqual(events.find(e => e.type === 'rally'), { type: 'rally', time: RALLY.time, woke: 2 });
+  assert.ok(s.towers.every(t => !t.stunned));
+  assert.deepEqual([s.hero.rallyT, s.hero.rallyCd, s.hero.rallyCdMax], [RALLY.time, RALLY.cooldown, RALLY.cooldown]);
+  assert.deepEqual(sim.cmd({ type: 'rally' }), { ok: false, reason: 'cooldown' });
+  for (let i = 0; i < Math.round((RALLY.time + 0.5) / DT); i++) sim.step(DT);
+  assert.equal(s.hero.rallyT, 0);
+  assert.ok(s.hero.rallyCd > 0 && s.hero.rallyCd < RALLY.cooldown - RALLY.time);
 });

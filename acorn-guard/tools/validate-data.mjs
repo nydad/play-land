@@ -32,7 +32,7 @@ const decorKinds = ['mapleOrange','mapleRed','mapleYellow','pine','bush','rock',
   'leafPile','fence','hut','windmill','flowers','lantern','bunting','stump','log'];
 const statNames = {
   towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','detect','yield','crit'],
-  heroStat: ['dmg','magnet','speed','auraR','cheer','ultCharge','honeyR','honeyCd'],
+  heroStat: ['dmg','magnet','speed','auraR','cheer','ultCharge','honeyR','honeyCd','rallyT','rallyCd'],
   eco: ['waveBonus','upgradeCost','coinValue','goldChance'],
   special: ['wetShock','shatter','plague','shrapnel','mark','chainPop','bossHunter','doubleShot'],
   instant: ['money'], multi: ['effects'],
@@ -408,9 +408,9 @@ const perkIds = [
   'slingRate','cannonRadius','fountainSlow','hiveBee','shroomChain','mirrorHeat','lanternRadius','treeYield',
   'allDmg','allRange','heroDmg','magnet','speed','auraRange','waveBonus','discount','wetShock','shatter',
   'plague','shrapnel','mark','cheer','ultCharge','acornValue','goldChance','crit','chainPop','bossHunter',
-  'doubleShot','blessing','goldenAcorn','acornBag','honeyWide','honeyQuick',
+  'doubleShot','blessing','goldenAcorn','acornBag','honeyWide','honeyQuick','rallyLong','rallyQuick',
 ];
-const perkMax = { acornBag: 99, honeyWide: 2, honeyQuick: 2 };
+const perkMax = { acornBag: 99, honeyWide: 2, honeyQuick: 2, rallyLong: 2, rallyQuick: 2 };
 const addOnly = ['slow','bees','chains','crit','cheer','goldChance'];
 function validEffect(e, registry) {
   if (!e || !Object.hasOwn(statNames,e.kind)) return false;

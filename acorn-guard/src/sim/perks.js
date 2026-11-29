@@ -4,7 +4,7 @@ import { newId, addMoney, clamp, random } from './world.js';
 
 export const PERK_STATS = {
   towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','detect','yield','crit'],
-  heroStat: ['dmg','magnet','speed','auraR','cheer','ultCharge','honeyR','honeyCd'],
+  heroStat: ['dmg','magnet','speed','auraR','cheer','ultCharge','honeyR','honeyCd','rallyT','rallyCd'],
   eco: ['waveBonus','upgradeCost','coinValue','goldChance'],
   special: ['wetShock','shatter','plague','shrapnel','mark','chainPop','bossHunter','doubleShot'],
   instant: ['money'], multi: ['effects'],
@@ -59,6 +59,8 @@ export function refresh(c) {
   c.ultCharge = stat(c,'heroStat','ultCharge',1);
   c.honeyR = Math.max(0.1, stat(c,'heroStat','honeyR',1));
   c.honeyCd = Math.max(0.1, stat(c,'heroStat','honeyCd',1));
+  c.rallyT = Math.max(0.1, stat(c,'heroStat','rallyT',1));
+  c.rallyCd = Math.max(0.1, stat(c,'heroStat','rallyCd',1));
   c.heroCrit = Math.min(R.maxCrit,stat(c,'all','crit',STATUS.baseCrit));
   c.discount = Math.max(R.minPrice, stat(c,'eco','upgradeCost',1));
   c.goldChance = clamp(stat(c,'eco','goldChance',COIN.goldChance),0,R.maxGold);
@@ -142,7 +144,8 @@ const STAT_NAME = {
   towerStat: { rate: '공격 속도', dmg: '피해', range: '사거리', splash: '폭발 반지름', slow: '느려짐', bees: '벌',
     chains: '번개 튀는 수', rampSpeed: '빛이 달아오르는 빠르기', detect: '비추는 반지름', yield: '수확', crit: '치명 확률' },
   heroStat: { dmg: '대장 피해', magnet: '도토리 당기는 거리', speed: '대장 빠르기', auraR: '응원 반지름',
-    cheer: '응원 공격 속도', ultCharge: '폭격 충전 빠르기', honeyR: '꿀단지 넓이', honeyCd: '꿀단지 대기 시간' },
+    cheer: '응원 공격 속도', ultCharge: '폭격 충전 빠르기', honeyR: '꿀단지 넓이', honeyCd: '꿀단지 대기 시간',
+    rallyT: '나팔 소리 길이', rallyCd: '나팔 대기 시간' },
   eco: { waveBonus: '웨이브 보너스', upgradeCost: '강화 값', coinValue: '도토리 값', goldChance: '황금 도토리 확률' },
 };
 const ADD_UNIT = { slow: '%p', crit: '%p', cheer: '%p', goldChance: '%p', bees: '마리', chains: '번' };

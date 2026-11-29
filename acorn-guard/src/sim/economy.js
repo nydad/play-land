@@ -1,5 +1,5 @@
 import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK } from '../data/constants.js';
-import { ENEMIES } from '../data/enemies.js';
+import { ENEMIES, TIERS } from '../data/enemies.js';
 import { newId, addMoney, random, dist2, walkable, dec } from './world.js';
 import { removeEnemy, spawn, waveHp } from './enemies.js';
 import { payload, areaHit, poison, charge } from './combat.js';
@@ -65,7 +65,7 @@ export function deaths(c) {
     const mod=c.waveById.get(e.wave).mod;
     // Kill values stay fractional (§20.D D14): each species carries its remainder, so a cheap swarm
     // is not floored at one acorn per body.
-    const exact=a.coin*(1+COIN.growth*Math.min(e.wave-1,ENDLESS.maxRewardIndex))*DIFFICULTY[s.difficulty].coin*
+    const exact=a.coin*TIERS[e.tier??0].coin*(1+COIN.growth*Math.min(e.wave-1,ENDLESS.maxRewardIndex))*DIFFICULTY[s.difficulty].coin*
       c.data.TUNING.coinMul[ch]*stat(c,'eco','coinValue',1)*(e.elite?WAVE.eliteCoin:1);
     // v2: a boss pays its fixed bounty (a jackpot tier on a boss could fund a whole chapter). The roll
     // is still drawn so every other outcome keeps its place in the stream.

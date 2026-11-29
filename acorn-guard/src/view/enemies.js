@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ENEMIES } from '../data/enemies.js';
+import { ENEMIES, TIERS } from '../data/enemies.js';
 import { FLIGHT } from '../data/constants.js';
 import { Layers, place, pose } from './instances.js';
 import { FEEL } from './feel.js';
@@ -207,8 +207,9 @@ export class Enemies {
     }
     return layer;
   }
-  body(layer, matrix, flash = 0, tint = 0) {
-    const i = layer.add(matrix),
+  // colour: the animal's tier tint (v2.1), multiplied into the model's own colours.
+  body(layer, matrix, flash = 0, tint = 0, colour = 0xffffff) {
+    const i = layer.add(matrix, colour),
       attr = layer.mesh.geometry.attributes;
     attr.aFlash.setX(i, flash);
     attr.aTint.setX(i, tint);
@@ -338,7 +339,8 @@ export class Enemies {
         rx = phase * 1.4;
         y += layer.height * scale * 0.5 * (1 - Math.cos(rx));
       }
-      this.body(layer, place(x, y, z, sx, sy, scale * (1 + (FEEL.squashXZ - 1) * k), e.yaw, rx, walk * 0.06), flash, tint);
+      this.body(layer, place(x, y, z, sx, sy, scale * (1 + (FEEL.squashXZ - 1) * k), e.yaw, rx, walk * 0.06), flash, tint,
+        e.hidden ? 0xffffff : TIERS[e.tier ?? 0].tint);
       if (e.hidden && e.revealed)
         this.body(this.model('mole', true), place(x, y + 0.08, z, scale, scale, scale, e.yaw), flash, tint);
       const top = base + (e.hidden && e.revealed ? this.model('mole', true).height : layer.height) * scale;

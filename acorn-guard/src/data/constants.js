@@ -11,6 +11,10 @@ export const HERO = { speed: 7.2, dmg: 6, levelDmg: 0.15, chapterDmg: 1.4, rate:
 // never take it below minCooldown. Damage is light phys (hero damage × dmg).
 export const HONEY = { reach: 6, radius: 3.5, slow: 0.5, time: 4, linger: 1, cooldown: 10, minCooldown: 8, bossSlow: 0.5,
   dmg: 1, evolvedRadius: 4.5, evolvedTime: 6 };
+// v2.1 rally horn (응원 나팔, playtest: "응원 같은 스킬로 전체 타워 버프"): wherever the hero stands, every tower
+// attacks `rate` faster for `time` s (evolved at hero stage 3: evolvedTime) and stunned or disabled towers
+// wake at once. The cooldown runs from the cast; cooldown cards never take it below minCooldown.
+export const RALLY = { time: 8, evolvedTime: 10, cooldown: 40, minCooldown: 28, rate: 0.35 };
 export const FOOTPRINT = { hero: 0.35, tower: 1, padRadius: 0.9, padOffset: 2.1, barn: 3.2 };
 // v2.1 high ground (언덕 터, playtest: "사거리 높은 타워로 다른 방향 몬스터들도 커버하는 재미"): a plot between two
 // roads. Whatever stands on it reaches `range` times as far (attack range, detection, pulse radius), so a

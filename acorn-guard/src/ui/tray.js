@@ -359,7 +359,8 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     if(info.boostable) note='가속 '+Math.ceil(info.overdrive)+'/'+PAD.boostCap+'초 · 1초에 도토리 '+info.boostCostPerSecond+'개';
     label(hint,note); visible(hint,!!note);
     const versus=compareText(sim,info,paying?next:null);
-    label(compare,versus); visible(compare,!!versus);
+    // (keepTogether: at 740×360 this line broke inside '(새로 짓기 20)' and started a line with '· 밟을 때'.)
+    label(compare,keepTogether(versus)); visible(compare,!!versus);
     const stamp=choice?.length ? JSON.stringify(choice) : '';
     visible(branches,!!stamp);
     if(stamp!==branchId) {

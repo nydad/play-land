@@ -3,7 +3,7 @@ import {TOWERS,TOWER_ORDER} from '../data/towers.js';
 import {ENEMIES,tierName} from '../data/enemies.js';
 import {HOWTO,STORY,ENEMY_INTRO} from '../data/text.js';
 import {PERKS} from '../data/perks.js';
-import {art,button,el,number} from './dom.js';
+import {art,button,el,keepTogether,number} from './dom.js';
 import {PACES,clock,records,receivedRecord,runRecord,shareRecord} from './share.js';
 import {DIFFICULTY,ENDLESS,RALLY,WAVE} from '../data/constants.js';
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,strongLine,weakLine,threatExamples} from './counters.js';
@@ -487,8 +487,9 @@ export function makeScreens(overlay, game, api) {
       const own=b===brief.boss,line=el('div','ag-brief-boss'+(own?'':' back'));
       line.append(art(b.id),el('b','',own ? [b.last?'마지막 웨이브':'웨이브 '+b.wave,b.name,b.road].join(' · ')
         : '웨이브 '+b.wave+' · '+b.name+(batchim(b.name)?'이 ':'가 ')+b.road+'로 돌아와요'));
-      if(b.gimmick) line.append(el('small','',b.gimmick));
-      if(own && b.tip) line.append(el('small','ag-brief-answer',b.tip));
+      // (keepTogether: no line of a boss's words starts with a lone '·', as '· 도토리를 먼저 주워요' did at 320 px.)
+      if(b.gimmick) line.append(el('small','',keepTogether(b.gimmick)));
+      if(own && b.tip) line.append(el('small','ag-brief-answer',keepTogether(b.tip)));
       part(line);
     }
     // v2.1 colour tiers: an animal met in an earlier chapter comes back tougher, in colour, with a trait.
@@ -506,21 +507,21 @@ export function makeScreens(overlay, game, api) {
       head('새 친구는 이렇게 막아요');
       const animals=list();
       for(const a of brief.animals) row(animals,a.id,a.name,a.good && el('span','good','잘 듣는 초소: '+a.good),
-        a.bad && el('span','weak',a.bad),a.tip && el('span','',a.tip));
+        a.bad && el('span','weak',a.bad),a.tip && el('span','',keepTogether(a.tip)));
     }
     if(!endless && ch.unlock.length) {
       head('새 초소');
       const towers=list('ag-brief-towers');
       for(const family of ch.unlock) {
         const t=TOWERS[family];
-        if(t) row(towers,family,t.name,el('span','',t.desc ?? t.role));
+        if(t) row(towers,family,t.name,el('span','',keepTogether(t.desc ?? t.role)));
       }
     }
     if(brief.skills.length) {
       head('대장 기술');
       const skills=list('ag-brief-skills');
       for(const k of brief.skills) {
-        const words=el('span');words.append(el('kbd','',k.key),' '+k.text);
+        const words=el('span');words.append(el('kbd','',k.key),' '+keepTogether(k.text));
         row(skills,k.id,k.name,words);
       }
     }

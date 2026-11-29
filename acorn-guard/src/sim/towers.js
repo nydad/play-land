@@ -480,7 +480,7 @@ export function info(c,id) {
     next = upgradeRow(c,t,b,nb,now,n,nextCost);
   }
   const roles = towerRoles(t.type,t.level,t.branch);
-  const row = { family:t.type,name:f.name,level:t.level,stars:t.stars,branchId:t.branchId,branchName:t.level>=4?branch.name:null,...now,
+  const row = { family:t.type,name:f.name,level:t.level,stars:t.stars,branchId:t.branchId,branchName:t.level>=4?branch.name:null,pendingBranch:t.level===3 && branch ? branch.name : null,...now,
     kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,perHundred:per100(now.dps,invested),
     range:t.range,dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,nextCost,paid:p.paid,due:due(c,t),
     overdrive:t.overdrive,boostable,boostCostPerSecond:boostable?boostPrice(t):null,

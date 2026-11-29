@@ -303,7 +303,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     info=sim.towerInfo(towerId);
     if(!info) {close();return;}
     if(changed) towerPanel();
-    const name=info.branchName || info.name;
+    const name=(info.branchName || info.name)+(info.pendingBranch ? ' → '+info.pendingBranch : '');
     const stars=info.stars ? ' · 행운 '+'★'.repeat(info.stars) : '';
     label(heading,name+' · '+info.level+'단계'+stars);
     const face=info.branchId || info.family;
@@ -355,7 +355,9 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     if(targetBtn.title!==tip) {targetBtn.title=tip;targetBtn.setAttribute('aria-description',tip);}
     label(sellBtn.firstChild,'꾹 눌러 팔기 · '+number(info.sellValue));
     // The button pays the rest of the next level, or 10 s of Lv5 boost.
-    const choosing=info.level===3 && !info.branchId, boost=info.level===5 && info.boostable;
+    // Still choosing only while the branch cards are up: a branch picked while short of acorns waits
+    // at Lv3 for this button (it used to hide both the cards and the button).
+    const choosing=!!choice?.length, boost=info.level===5 && info.boostable;
     const cost=boost ? Math.ceil(10*info.boostCostPerSecond) : due;
     visible(upgradeBtn,!choosing && (info.level<5 || boost));
     label(upgradeBtn,(boost ? '가속 10초 · ' : '강화 · ')+number(cost));

@@ -292,3 +292,29 @@ test('v2 branch specials: the rapid sling hunts runners and flyers, the hornet m
   assert.equal(TOWERS.hive.branches.B.levels[1].melt, 0.3);
   assert.ok(TOWERS.sling.branches.B.levels.every(l => l.hunt === 1.6));
 });
+
+test('v2 a branch picked while short of acorns waits at Lv3 and the upgrade button buys Lv4', () => {
+  const sim = createSim({ seed: 1, manualUpgrade: true }), s = sim.state;
+  ok(sim, { type: 'skipIntro' });
+  const p = s.plots.find(x => x.id === 'N3');
+  Object.assign(s.hero, { x: p.padX, z: p.padZ });
+  for (let i = 0; i < 30; i++) sim.step(DT);
+  s.money = 5000;
+  ok(sim, { type: 'build', plotId: 'N3', family: 'cannon' });
+  ok(sim, { type: 'upgrade', plotId: 'N3' });
+  ok(sim, { type: 'upgrade', plotId: 'N3' });
+  const t = s.towers[0];
+  assert.equal(t.level, 3);
+  s.money = 10;
+  ok(sim, { type: 'branch', plotId: 'N3', branch: 'B' });
+  let info = sim.towerInfo(t.id);
+  // The cards are gone and the tray must offer the upgrade button for the picked branch.
+  assert.equal(t.level, 3);
+  assert.equal(info.branchChoice, null);
+  assert.equal(info.pendingBranch, TOWERS.cannon.branches.B.name);
+  assert.ok(info.nextCost > 0 && info.due > s.money);
+  s.money = 5000;
+  ok(sim, { type: 'upgrade', plotId: 'N3' });
+  info = sim.towerInfo(t.id);
+  assert.deepEqual([t.level, t.branchId, info.pendingBranch], [4, 'burst', null]);
+});

@@ -1,0 +1,79 @@
+apply plugin: 'com.android.application'
+
+// Release signing uses the Acorn Guard APK's key: both apps come from one signer. It reads a keystore.properties
+// (storeFile, storePassword, keyAlias, keyPassword; never committed and never copied here): KEYSTORE_PROPERTIES
+// when set (an absolute path), else ../../acorn-guard/android/keystore.properties from hub/android, the file the
+// Acorn Guard APK is signed with. storeFile is relative to that file's folder. Without it the release APK is signed
+// with the debug key so it still installs; npm run apk refuses to publish that one.
+def keystoreFile = rootProject.file(System.getenv('KEYSTORE_PROPERTIES') ?: '../../acorn-guard/android/keystore.properties')
+def keystore = new Properties()
+if (keystoreFile.exists()) keystoreFile.withInputStream { keystore.load(it) }
+else logger.warn("play land: no ${keystoreFile}, the release APK is signed with the debug key")
+def storeOf = { String name -> def file = new File(name); file.absolute ? file : new File(keystoreFile.parentFile, name) }
+
+// versionName follows hub/package.json. Raise versionCode by one for every APK you publish.
+def hubVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).version
+
+android {
+    namespace "io.github.nydad.playland"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "io.github.nydad.playland"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName hubVersion
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (keystoreFile.exists()) {
+                storeFile storeOf(keystore['storeFile'])
+                storePassword keystore['storePassword']
+                keyAlias keystore['keyAlias']
+                keyPassword keystore['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig keystoreFile.exists() ? signingConfigs.release : signingConfigs.debug
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.nydad.playland",
+  "appName": "play land",
+  "webDir": "app-dist",
+  "android": {
+    "backgroundColor": "#fff6df"
+  }
+}

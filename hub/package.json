@@ -6,11 +6,18 @@
   "description": "play land: the GitHub Pages hub that serves 도토리 수비대 and 참치랜드 and installs as one app",
   "scripts": {
     "site": "node build.mjs",
+    "app": "node build.mjs --app",
+    "apk": "node scripts/apk.mjs",
     "test": "node tests/site.mjs",
+    "test:app": "node tests/app.mjs",
     "icons": "node scripts/make-icons.mjs",
+    "android-assets": "node scripts/android-assets.mjs",
     "shots": "node scripts/shots.mjs"
   },
   "devDependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/cli": "7.6.11",
+    "@capacitor/core": "7.6.11",
     "playwright": "1.64.1"
   }
 }

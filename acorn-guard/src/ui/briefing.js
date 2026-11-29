@@ -112,14 +112,15 @@ export function chapterBrief(chapter) {
   const list=inOrder([...roads.values()]);
   if(list.length>1) list.reduce((a,b)=>b.count>a.count?b:a).busiest=true;
   const face=id=>({id,name:tierName(id,chapter),isNew:chapter>1 && ch.newEnemies.includes(id),tier:tierOf(id,chapter)});
-  // v2.1: the chapter's own boss closes its last wave; a boss in any other wave is an old one returning.
-  const boss=bosses.find(b=>b.last) ?? null;
+  // v2.1: the chapter's own boss (CHAPTERS[].boss, at its last appearance) closes the chapter; another
+  // chapter's boss in a wave before it is an old one returning.
+  const boss=bosses.findLast(b=>b.id===ch.boss) ?? bosses.find(b=>b.last) ?? null;
   return {
     roads:list.map(({ids,count,...r})=>({...r,animals:ids.map(face)})),
     // Newcomers only: the animals met before are told by their colour tier.
     animals:seen.filter(id=>ch.newEnemies.includes(id)).map(id=>({...face(id),...matchup(id)})),
     tiers:tiersOf(seen,chapter),
-    boss,returning:bosses.filter(b=>b!==boss),
+    boss,returning:bosses.filter(b=>b.id!==boss?.id),
     hills:hillsOf(chapter),skills:skillsOf(chapter),
   };
 }

@@ -128,6 +128,9 @@ function pageFor(id) {
     add(art.makePlotBase(),'빈 초소 터',1.25);
     add(art.makeOrchardBase(),'빈 나무 터',1.25);
     add(art.makeHillBase(),'언덕 터',1.25);
+    // v2.1 log roll: the log lies across the road (its axis along X) and rolls about it.
+    const log=mesh(art.makeLogGeometry());log.position.y=art.LOG.radius;
+    add(log,'굴리는 통나무',1.1,{},-.2);
   } else if(section==='props'){
     Object.assign(page,{cols:7,dx:2.65,dz:4.3,pitch:.48});
     for(const [k,name] of Object.entries(props)) {

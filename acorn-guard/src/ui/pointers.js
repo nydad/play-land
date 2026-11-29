@@ -10,9 +10,11 @@ import './pointers.css';
 // other. The world layer's own pins (boss, crate, ...) share edgeSpot() so nothing piles up on an edge.
 
 const rotations = Array.from({ length: 361 }, (_, i) => 'rotate(' + (i - 180) + 'deg)');
-// The HUD controls an edge arrow must not cover, measured a few times a second (they move: the tray opens,
-// skill buttons come and go).
-const KEEP_OUT = '.ag-bottom button:not([hidden]), .ag-map, .ag-streak > :not([hidden]), .ag-wave-row > :not([hidden])';
+// The HUD an edge arrow must not cover, measured a few times a second (it moves: the tray opens, skill
+// buttons come and go, notices drop in): the skill buttons (not the tray's own), the minimap, the streak
+// gauges, the wave row and the notices.
+const KEEP_OUT = '.ag-bottom > button:not([hidden]), .ag-bottom > :not(.ag-tray) button:not([hidden]), .ag-map, ' +
+  '.ag-streak > :not([hidden]), .ag-wave-row > :not([hidden]), .ag-notice-slot > :not([hidden])';
 export function measureKeepOut(root, out) {
   out.length = 0;
   for (const n of root.querySelectorAll(KEEP_OUT)) {

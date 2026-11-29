@@ -2,7 +2,11 @@ import * as THREE from 'three';
 import { setupLighting } from './lighting.js';
 import { PostFX } from './postfx.js';
 
+const HAZE = 0.146; // Fog density times the map's longer side: the far edge of any map is as hazy.
+const SHADE_RIM = 24; // Metres of shadow beyond the map's corners, for the treeline around it.
+
 export class Stage {
+  // options.bounds: the map's bounds ({ minX, maxX, minZ, maxZ }); the fog and the widest shadow follow them.
   constructor(canvas, camera, options, sceneryUniforms) {
     this.mobile = !!options.mobile;
     this.dpr = options.dpr;
@@ -17,7 +21,12 @@ export class Stage {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#ffd7ac');
-    this.scene.fog = new THREE.FogExp2('#f7ceb4', 0.0026);
+    const b = options.bounds,
+      wide = b.maxX - b.minX,
+      deep = b.maxZ - b.minZ;
+    this.scene.fog = new THREE.FogExp2('#f7ceb4', HAZE / Math.max(wide, deep));
+    this.shadeReach = Math.hypot(wide, deep) / 2 + SHADE_RIM;
+    this.look = null;
     this.lights = setupLighting(this.scene, this.renderer, { shadowSize: this.mobile ? 1024 : 2048 });
     this.camera = camera;
     this.sceneryUniforms = sceneryUniforms;
@@ -54,6 +63,7 @@ export class Stage {
     this.good = 0;
     this.locked = 0;
     this.probe = false;
+    this.probeFrom = this.floor;
     this.cap30 = false;
     this.restored = false;
     this.restoreAfter = 20;
@@ -85,9 +95,15 @@ export class Stage {
     const mean = this.elapsed / this.samples,
       locked = this.locked / this.samples > 0.88;
     if (locked && this.probe) {
-      this.apply(Math.max(this.floor, this.level - 1));
-      this.cap30 = true;
+      // Still a steady 30 fps after a cheaper step: a big horde may need AO and bloom off too, so try
+      // those before deciding the screen itself is capped at 30 and giving the quality back.
+      if (this.level < 3) this.apply(this.level + 1);
+      else {
+        this.apply(Math.max(this.floor, this.probeFrom));
+        this.cap30 = true;
+      }
     } else if (mean > 1 / 38 && !(locked && this.cap30)) {
+      if (locked && !this.probe) this.probeFrom = this.level;
       this.probe = locked && this.level < 5;
       if (this.level < 5) this.apply(this.level + 1);
       if (this.restored) this.restoreAfter = Math.min(120, this.restoreAfter * 2);
@@ -112,7 +128,7 @@ export class Stage {
   }
   lightAt(point, distance) {
     const { sun, sunOffset } = this.lights;
-    const extent = Math.max(18, Math.min(85, distance * 0.7));
+    const extent = Math.max(18, Math.min(this.shadeReach, distance * 0.7));
     if (Math.abs(extent - sun.shadow.camera.right) > 1) {
       const c = sun.shadow.camera;
       c.left = c.bottom = -extent;
@@ -124,6 +140,23 @@ export class Stage {
     const grid = (2 * extent) / sun.shadow.mapSize.x;
     sun.target.position.set(Math.round(point.x / grid) * grid, 0, Math.round(point.z / grid) * grid);
     sun.position.copy(sun.target.position).addScaledVector(sunOffset, Math.max(1, extent / 34));
+  }
+  // The light of the stage's season (season.js), eased over a couple of seconds; dt = Infinity snaps.
+  season(look, dt) {
+    const k = this.look ? 1 - Math.exp(-dt * 1.5) : 1;
+    this.look = look;
+    const { sun, hemi, sunOffset } = this.lights, scene = this.scene;
+    sun.color.lerp(look.sun, k);
+    sun.intensity += (look.sunPower - sun.intensity) * k;
+    sunOffset.lerp(look.offset, k);
+    hemi.color.lerp(look.sky, k);
+    hemi.groundColor.lerp(look.soil, k);
+    hemi.intensity += (look.skyPower - hemi.intensity) * k;
+    scene.environmentIntensity += (look.env - scene.environmentIntensity) * k;
+    scene.fog.color.lerp(look.fog, k);
+    scene.background.lerp(look.back, k);
+    const vignette = this.post?.vignette;
+    if (vignette) vignette.darkness += (look.vignette - vignette.darkness) * k;
   }
   render(dt) {
     if (this.stats) this.renderer.info.reset();

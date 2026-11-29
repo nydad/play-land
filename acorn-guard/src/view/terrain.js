@@ -1,11 +1,15 @@
 import * as THREE from 'three';
-import { canPlaceSpawnBush } from '../data/map.js';
+import * as mapData from '../data/map.js';
 import { FEEL } from './feel.js';
 import { Layers, place } from './instances.js';
-import { sampleRoute } from './camera.js';
+import { openRoads, sampleRoute, smooth } from './roads.js';
+import { LaneMask } from './lane-mask.js';
+import { seasonOf, stageOf, stageProgress } from './season.js';
 
-const N = 1536,
-  PAD = 30;
+const PAD = 30, // Meadow beyond the map's bounds, before the far horizon.
+  ARROW_GAP = 3.3; // Metres between the arrows that show where the next wave walks.
+const NONE = [];
+const mod = (a, n) => ((a % n) + n) % n;
 function seeded(seed) {
   return () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -139,61 +143,26 @@ function trailDetail() {
   texture.anisotropy = 4;
   return texture;
 }
-function makeGround(map, routes, store) {
+// lanes: the road surface (LaneMask), painted by the terrain whenever the open roads change.
+function makeGround(map, lanes, store) {
   const b = map.bounds,
     x0 = b.minX - PAD,
     z0 = b.minZ - PAD,
     w = b.maxX - b.minX + 2 * PAD,
     h = b.maxZ - b.minZ + 2 * PAD;
-  const data = new Uint8Array(N * N * 4);
-  const reveal = new Float32Array(routes.size + 1);
-  let index = 0;
-  for (const path of routes.values()) {
-    path.slot = ++index;
-    if (path.air) continue;
-    for (let i = 1; i < path.points.length; i++) {
-      const a = path.points[i - 1],
-        b = path.points[i],
-        dx = b[0] - a[0],
-        dz = b[1] - a[1],
-        dd = dx * dx + dz * dz;
-      const minX = Math.max(0, Math.floor(((Math.min(a[0], b[0]) - 1.65 - x0) * N) / w));
-      const maxX = Math.min(N - 1, Math.ceil(((Math.max(a[0], b[0]) + 1.65 - x0) * N) / w));
-      const minZ = Math.max(0, Math.floor(((Math.min(a[1], b[1]) - 1.65 - z0) * N) / h));
-      const maxZ = Math.min(N - 1, Math.ceil(((Math.max(a[1], b[1]) + 1.65 - z0) * N) / h));
-      for (let row = minZ; row <= maxZ; row++)
-        for (let col = minX; col <= maxX; col++) {
-          const x = x0 + ((col + 0.5) * w) / N - a[0],
-            z = z0 + ((row + 0.5) * h) / N - a[1];
-          const u = THREE.MathUtils.clamp((x * dx + z * dz) / (dd || 1), 0, 1);
-          const d = Math.hypot(x - dx * u, z - dz * u);
-          const noise = Math.sin(col * 2.42 + row * 4.13) * 0.052 + Math.sin(col * 0.33 + row * 0.22) * 0.065
-            + Math.sin(col * 0.078 - row * 0.12) * 0.048;
-          const alpha = Math.round(255 * THREE.MathUtils.clamp((1.22 + noise - d) / 0.19, 0, 1));
-          const k = (row * N + col) * 4;
-          const center = Math.round(255 * THREE.MathUtils.clamp(1 - (d - noise * 0.8) / 1.24, 0, 1));
-          if (!alpha || alpha < data[k + 2] || (alpha === data[k + 2] && center < data[k + 3])) continue;
-          data[k] = path.slot;
-          data[k + 1] = (255 * (path.lengths[i - 1] + Math.sqrt(dd) * u)) / path.length;
-          data[k + 2] = alpha;
-          data[k + 3] = center;
-        }
-    }
-  }
-  const mask = store.own(new THREE.DataTexture(data, N, N));
+  const mask = store.own(new THREE.DataTexture(lanes.data, lanes.cols, lanes.rows));
   mask.magFilter = mask.minFilter = THREE.LinearFilter;
   mask.needsUpdate = true;
   const tile = store.own(grass());
   tile.anisotropy = 4;
-  // Let overviews see continuous meadow behind the outer treeline. Keep the lane
-  // mask at its original texel density on the playable part of the ground.
+  // Let overviews see continuous meadow behind the outer treeline.
   const horizon = Math.max(w, h);
   tile.repeat.set((w + 2 * horizon) / 25, (h + 2 * horizon) / 25);
   const mat = store.own(new THREE.MeshStandardMaterial({ map: tile, roughness: 1 }));
   const uniforms = {
     laneMask: { value: mask },
     trailDetail: { value: store.own(trailDetail()) },
-    opened: { value: reveal },
+    reveal: { value: 1 },
     chapter: { value: 1 },
     snow: { value: 0 },
     breeze: { value: 0 },
@@ -220,19 +189,17 @@ function makeGround(map, routes, store) {
       'varying vec2 vLand;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand=position.xz;');
     shader.fragmentShader =
-      'varying vec2 vLand; uniform sampler2D laneMask,trailDetail; uniform float opened[' +
-      reveal.length +
-      ']; uniform float chapter,snow,breeze;\n' +
+      'varying vec2 vLand; uniform sampler2D laneMask,trailDetail; uniform float reveal,chapter,snow,breeze;\n' +
       shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       `#include <map_fragment>
       vec2 p=vLand;
-      vec4 lane=texture2D(laneMask,(p-vec2(${x0.toFixed(2)},${z0.toFixed(2)}))/vec2(${w.toFixed(2)},${h.toFixed(2)}));
-      vec2 laneUV=(p-vec2(${x0.toFixed(2)},${z0.toFixed(2)}))/vec2(${w.toFixed(2)},${h.toFixed(2)});
-      int slot=int(texelFetch(laneMask,ivec2(clamp(laneUV,0.,.999999)*${N}.),0).r*255.+.5);
-      float front=opened[slot];
-      float road=lane.b*smoothstep(-.016,.0,front-lane.g);
+      vec2 laneUV=(p-vec2(${lanes.x0.toFixed(3)},${lanes.z0.toFixed(3)}))/vec2(${lanes.w.toFixed(3)},${lanes.h.toFixed(3)});
+      vec4 lane=texture2D(laneMask,laneUV);
+      // During an opening a texel shows the road that was there (g) until the reveal reaches it (r).
+      float gate=texelFetch(laneMask,ivec2(clamp(laneUV,0.,.999999)*vec2(${lanes.cols}.,${lanes.rows}.)),0).r;
+      float road=mix(lane.g,lane.b,step(gate,reveal));
       vec3 turf=diffuseColor.rgb;
       float grain=dot(turf,vec3(.27,.62,.11));
       vec3 dirt=texture2D(trailDetail,p/7.).rgb;
@@ -252,7 +219,7 @@ function makeGround(map, routes, store) {
     .rotateX(-Math.PI / 2).translate(x0 + w / 2, 0, z0 + h / 2));
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
-  return { mesh, reveal, uniforms };
+  return { mesh, mask, uniforms };
 }
 function streamMaterial(store) {
   return store.own(
@@ -346,40 +313,50 @@ export class Terrain {
     this.assets = assets;
     this.batches = batches;
     this.fx = fx;
+    this.scenery = scenery;
     this.layers = new Layers(scene);
     this.props = [];
     this.spawnBrush = [];
     this.nextBrush = 0;
     this.templates = new Map();
     this.waters = [];
-    this.opening = new Set();
-    this.ground = makeGround(map, routes, this.layers);
+    // The open roads (roads.js), what is painted of them, and the opening that is playing (or null).
+    this.roads = [];
+    this.painted = null;
+    this.opening = null;
+    this.lanes = new LaneMask(routes);
+    this.ground = makeGround(map, this.lanes, this.layers);
     scene.add(this.ground.mesh);
     this.horizon = forestHorizon(scene, map.bounds, this.layers, scenery);
     this.sample = {};
-    this.waterMat = streamMaterial(this.layers);
-    const bankMat = this.layers.own(new THREE.MeshStandardMaterial({ color: '#aa8959', roughness: 1 }));
-    for (const water of map.water) {
-      const [x, z, X, Z] = water.rect;
-      const group = new THREE.Group();
-      scene.add(group);
-      for (const bank of [true, false]) {
-        const geo = this.layers.own(
-          new THREE.PlaneGeometry(X - x + (bank ? 0.55 : 0), Z - z + (bank ? 0.28 : 0)).rotateX(-Math.PI / 2),
-        );
-        const plane = new THREE.Mesh(geo, bank ? bankMat : this.waterMat);
-        plane.position.set((x + X) / 2, bank ? 0.014 : 0.032, (z + Z) / 2);
-        group.add(plane);
+    // A map without a stream has no water plane, banks or bridges at all.
+    this.waterMat = null;
+    const water = map.water ?? NONE;
+    if (water.length) {
+      this.waterMat = streamMaterial(this.layers);
+      const bankMat = this.layers.own(new THREE.MeshStandardMaterial({ color: '#aa8959', roughness: 1 }));
+      for (const { chapter, rect: [x, z, X, Z] } of water) {
+        const group = new THREE.Group();
+        scene.add(group);
+        for (const bank of [true, false]) {
+          const geo = this.layers.own(
+            new THREE.PlaneGeometry(X - x + (bank ? 0.55 : 0), Z - z + (bank ? 0.28 : 0)).rotateX(-Math.PI / 2),
+          );
+          const plane = new THREE.Mesh(geo, bank ? bankMat : this.waterMat);
+          plane.position.set((x + X) / 2, bank ? 0.014 : 0.032, (z + Z) / 2);
+          group.add(plane);
+        }
+        this.waters.push({ chapter, group });
       }
-      this.waters.push({ chapter: water.chapter, group });
     }
     let i = 0;
     for (const d of map.decor) this.prop(d, d.variant ?? (batches.portable ? 0 : i++ % 3));
     this.lanterns = this.props.filter(p => p.d.kind === 'lantern');
-    for (const d of map.barricades)
+    for (const d of map.barricades ?? NONE)
       this.prop({ kind: 'barricade', until: d.chapter, x: d.x, z: d.z, yaw: d.yaw, sx: d.len / 6 });
-    for (const d of map.burrows) this.prop({ ...d, kind: 'burrow', chapter: routes.get(d.pathId)?.chapter ?? 1 });
-    for (const b of map.bridges) {
+    // One burrow model for every burrow of the data; the one at the head of an open road shows.
+    this.burrows = (map.burrows ?? NONE).map(d => this.prop({ ...d, kind:'burrow', s:1.8, sx:1.16 }));
+    for (const b of map.bridges ?? NONE) {
       const [x, z, X, Z] = b.rect,
         foot = b.kind === 'footbridge';
       this.prop({
@@ -410,22 +387,6 @@ export class Terrain {
       }),
     );
     this.arrow = this.layers.layer('arrow', ag, am, 192);
-    const dashGeo = this.layers.own(new THREE.PlaneGeometry(0.17, 0.76).rotateX(-Math.PI / 2));
-    this.dashMat = this.layers.own(
-      new THREE.MeshBasicMaterial({ color: '#5b5064', transparent: true, depthWrite: false }),
-    );
-    this.dashMat.onBeforeCompile = (s) => {
-      s.vertexShader =
-        'attribute float aDash;varying float vDash;\n' +
-        s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDash=aDash;');
-      s.fragmentShader =
-        'varying float vDash;\n' +
-        s.fragmentShader.replace(
-          '#include <opaque_fragment>',
-          'diffuseColor.a*=vDash;\n#include <opaque_fragment>',
-        );
-    };
-    this.dash = this.layers.layer('dash', dashGeo, this.dashMat, 80, [['aDash', 1]]);
   }
   prop(d, v = 0) {
     const key = d.kind + '/' + v;
@@ -445,25 +406,71 @@ export class Terrain {
     root.rotation.y = d.yaw || 0;
     root.scale.set((d.sx ?? 1) * scale, scale, (d.sz ?? 1) * scale);
     const record = this.batches.attach(rig, 'prop/' + key, big.test(d.kind));
-    this.props.push({ d, record, scale: root.scale.clone(), gone: 0 });
+    const p = { d, record, scale: root.scale.clone(), gone: 0, rise: 0, wait: false };
+    this.props.push(p);
+    return p;
   }
+  // The stage as it stands, with nothing playing: a new run, a save, a practice board.
   reset(s) {
+    this.arrange(s, null);
+    this.paint(NONE);
+    this.weather(s, 1);
+  }
+  arrange(s, late) {
     for (const rec of this.spawnBrush) {
       rec.rig.root.visible = false;
       this.batches.sync(rec);
     }
-    this.opening.clear();
-    this.chapter = s.mode === 'endless' ? 5 : s.chapter;
-    for (const route of this.routes.values())
-      this.ground.reveal[route.slot] = s.openPaths.includes(route.id) ? 1.02 : -1;
+    this.opening = null;
+    this.chapter = stageOf(s);
+    openRoads(s, this.routes, this.roads, late);
+    const u = this.ground.uniforms;
+    u.reveal.value = 1;
+    u.chapter.value = this.chapter;
     for (const p of this.props) {
       const root = p.record.rig.root;
-      root.visible = (p.d.chapter ?? 1) <= this.chapter && (!p.d.until || p.d.until > this.chapter);
+      root.visible = p.d.kind === 'burrow' ? this.roads.some(r => this.heads(p.d, r)) :
+        (p.d.chapter ?? 1) <= this.chapter && (!p.d.until || p.d.until > this.chapter);
+      root.position.set(p.d.x,0,p.d.z);
       root.scale.copy(p.scale);
-      p.gone = 0;
+      p.gone = p.rise = 0;
+      p.wait = false;
       this.batches.sync(p.record);
     }
     this.layers.clear();
+  }
+  // A burrow stands where its road begins. (The old runs moved one road's start from burrow to burrow.)
+  heads(burrow, road) {
+    return burrow.pathId === road.pathId && Math.abs((burrow.spawnD ?? 0) - road.spawnD) < 0.05;
+  }
+  // Paint the road surface again when the roads on the ground are not these. openings: the stretches an
+  // opening is about to reveal.
+  paint(openings) {
+    let key = openings.length ? '*' : '';
+    for (const r of this.roads) key += r.pathId + ':' + r.spawnD + ':' + r.ownEnd + '|';
+    if (key === this.painted) return;
+    this.painted = key;
+    this.lanes.paint(this.roads, openings);
+    this.ground.mask.needsUpdate = true;
+  }
+  // Frost and snow on the ground and on roofs and tree tops, easing toward the stage's season.
+  weather(s, k) {
+    const look = seasonOf(s), deep = stageProgress(s);
+    const ground = this.ground.uniforms.snow, tops = this.scenery?.frost;
+    ground.value += (look.frost + look.drift * deep - ground.value) * k;
+    if (tops) tops.value += (look.rime + look.cap * deep - tops.value) * k;
+  }
+  // A burrow digs itself out of the ground.
+  dig(p) {
+    const { x, z } = p.d, root = p.record.rig.root;
+    p.wait = false;
+    p.rise = 0.001;
+    root.visible = true;
+    root.scale.copy(p.scale).multiplyScalar(0.001);
+    this.batches.sync(p.record);
+    this.fx.burst('dust', x, 0.3, z, 12, 0xc09970, 2.3);
+    this.fx.burst('chip', x, 0.45, z, 8, 0x8b6748, 2.6);
+    this.fx.ring(x, z, 2.7, 0xe7c796, 0.5);
   }
   bushSpawn(e, yaw) {
     let x, z;
@@ -483,7 +490,7 @@ export class Terrain {
       for (let i=0; i<8; i++) {
         const angle=yaw+i*Math.PI/4;
         x=e.x+2.55*Math.cos(angle); z=e.z-2.55*Math.sin(angle);
-        if (canPlaceSpawnBush(x,z,this.chapter)) break;
+        if (mapData.canPlaceSpawnBush?.(x,z,this.chapter)) break;
         x=undefined;
       }
       if (x===undefined) {
@@ -506,18 +513,44 @@ export class Terrain {
     this.fx.burst('leaf',p.x,p.y+.40,p.z,6,0x94be46,2);
     this.fx.burst('leaf',e.x,.32,e.z,3,0xfab649,1.65);
   }
-  start(s, ids, chapter) {
-    this.reset(s);
-    for (const id of ids) {
-      const route = this.routes.get(id);
-      if (route) {
-        this.opening.add(route);
-        this.ground.reveal[route.slot] = -0.016;
-      }
+  // A stage begins in front of the player. Its gates and closed groves part, and a road that is new draws
+  // itself: a road named in `e.newPaths`, or (the old runs) the stretch that moved one road's start from
+  // `e.previousSpawnD` out to `e.road.spawnD`. A road that runs into an older one appears from the junction
+  // out to its burrow, which digs itself out when the road arrives; a first road appears from its burrow.
+  // Returns the new stretches [{ road, from, to, out }] for the camera's tour.
+  start(s, e, seconds = FEEL.tourTime) {
+    const fresh = Array.isArray(e.newPaths) ? e.newPaths : NONE;
+    this.arrange(s, fresh);
+    this.weather(s, 1);
+    const stretches = [];
+    for (const road of this.roads) {
+      let to = -1;
+      if (fresh.includes(road.pathId)) to = road.ownEnd;
+      else if (e.road?.pathId === road.pathId && e.previousSpawnD > road.spawnD + 0.01)
+        to = Math.min(e.previousSpawnD, road.ownEnd);
+      if (to > road.spawnD) stretches.push({ road, from: road.spawnD, to, out: to < road.endD - 0.01 });
     }
-    this.age = 0;
+    this.paint(stretches);
+    let hole = this.map.barn;
+    if (stretches.length) {
+      const out = stretches.some(x => x.out);
+      this.opening = { age: 0, span: seconds * (out ? FEEL.tourOut : FEEL.revealLead) };
+      this.ground.uniforms.reveal.value = 0;
+      hole = sampleRoute(stretches[0].road.route, stretches[0].from, this.sample);
+      for (const p of this.burrows)
+        for (const x of stretches) {
+          if (!this.heads(p.d, x.road)) continue;
+          if (x.out) {
+            p.wait = true;
+            p.record.rig.root.visible = false;
+            this.batches.sync(p.record);
+          } else this.dig(p);
+        }
+    }
     for (const p of this.props)
-      if (p.d.until === chapter) {
+      if (p.d.until === this.chapter) {
+        const dx=p.d.x-hole.x, dz=p.d.z-hole.z, distance=Math.hypot(dx,dz)||1;
+        p.partX=dx/distance; p.partZ=dz/distance;
         p.gone = 0.001;
         p.record.rig.root.visible = true;
         this.batches.sync(p.record);
@@ -533,38 +566,61 @@ export class Terrain {
         );
         if (k) this.fx.burst('leaf', p.d.x, 0.7, p.d.z, 9, 0xe59232, 3);
       }
+    return stretches;
   }
   height(x, z) {
-    for (const b of this.map.bridges) {
+    for (const b of this.map.bridges ?? NONE) {
       const [l, n, r, s] = b.rect;
       if (b.chapter <= this.chapter && x >= l - 0.18 && x <= r + 0.18 && z >= n && z <= s)
         return (b.kind === 'footbridge' ? 0.65 : 0.46) * Math.min(1, Math.max(0, Math.min(x - l + 0.2, r - x + 0.2) * 2.5));
     }
     return 0;
   }
-  update(s, dt, t) {
-    const ch = s.mode === 'endless' ? 5 : s.chapter;
+  // realDt: the opening keeps the camera tour's clock (camera.js).
+  update(s, dt, t, realDt = dt) {
+    const ch = stageOf(s);
     if (this.chapter !== ch) this.reset(s);
+    // Dust drifts out of every open burrow.
+    for (const p of this.burrows) {
+      if (!p.record.rig.root.visible || p.rise) continue;
+      const mouth = p.d;
+      for (let i=0;i<3;i++) {
+        const phase=t*.85+i*2.1+mouth.x, along=.9+i*.52, side=Math.sin(phase)*.52;
+        this.fx.cloud(mouth.x+along*Math.sin(mouth.yaw)+side*Math.cos(mouth.yaw),.34+.12*Math.sin(phase*1.3),
+          mouth.z+along*Math.cos(mouth.yaw)-side*Math.sin(mouth.yaw),1.15+.13*Math.cos(phase),0xb79772,.16);
+      }
+    }
     const u = this.ground.uniforms;
     u.breeze.value = t*this.fx.feel.motion;
-    u.chapter.value = ch;
-    u.snow.value =
-      ch === 5
-        ? 0.09 + 0.31 * Math.min(1, Math.max(0, s.wave.latestIndex + 1) / Math.max(1, s.wave.total ?? 12))
-        : 0;
-    this.waterMat.uniforms.time.value = t;
+    this.weather(s, 1 - Math.exp(-realDt * 0.8));
+    if (this.waterMat) this.waterMat.uniforms.time.value = t;
     for (const w of this.waters) w.group.visible = ch >= w.chapter;
-    if (this.opening.size) {
-      this.age += dt;
-      const k = s.phase === 'chapterIntro' ? Math.min(1, this.age / FEEL.revealTime) : 1;
-      for (const r of this.opening) this.ground.reveal[r.slot] = k * 1.04 - 0.016;
-      if (k === 1) this.opening.clear();
+    const opening = this.opening;
+    if (opening) {
+      opening.age += realDt;
+      // Skipping the briefing finishes the opening at once.
+      const k = s.phase === 'chapterIntro' ? smooth(opening.age / opening.span) : 1;
+      u.reveal.value = k;
+      if (k >= 1) {
+        for (const p of this.burrows) if (p.wait) this.dig(p);
+        this.opening = null;
+        this.painted = this.painted.slice(1); // The same surface as if it had been painted with nothing opening.
+      }
     }
     for (const p of this.props) {
       const rig = p.record.rig;
-      if (p.gone) {
+      if (p.rise) {
+        p.rise += realDt;
+        const k = Math.min(1, p.rise / FEEL.digTime);
+        // Up with a small overshoot.
+        rig.root.scale.copy(p.scale).multiplyScalar(Math.max(0.001, 1 + 2.70158 * (k - 1) ** 3 + 1.70158 * (k - 1) ** 2));
+        if (k === 1) p.rise = 0;
+        this.batches.sync(p.record);
+      } else if (p.gone) {
         p.gone += dt;
         const k = Math.min(1, p.gone / 0.48);
+        rig.root.position.x = p.d.x + p.partX*k;
+        rig.root.position.z = p.d.z + p.partZ*k;
         rig.root.scale.copy(p.scale).multiplyScalar(Math.max(0.001, 1 - k * k));
         if (k === 1) {
           p.gone = 0;
@@ -578,28 +634,32 @@ export class Terrain {
     }
     const preview =
       s.phase === 'countdown' || s.phase === 'build' || (s.wave.nextIn != null && s.wave.nextIn <= 2);
-    for (const r of this.routes.values()) {
-      if (!s.openPaths.includes(r.id)) continue;
-      let active = false;
-      if (preview)
+    if (preview && !this.opening) {
+      const roads = this.roads, v = this.sample, phase = (t * 2.8) % ARROW_GAP;
+      for (let i = 0; i < roads.length; i++) {
+        const r = roads[i];
+        r.marked = false;
         for (const p of s.wave.preview)
-          if (p.pathId === r.id) {
-            active = true;
+          if (p.pathId === r.pathId) {
+            r.marked = true;
             break;
           }
-      const v = this.sample;
-      if (r.air)
-        for (let d = 0.4; d < r.length; d += 1.65) {
-          sampleRoute(r, d, v);
-          const pulse = active ? 0.43 + 0.26 * Math.sin(t * 5) : 0.2;
-          const i = this.dash.add(place(v.x, 0.047, v.z, 1, 1, 1, v.yaw));
-          this.dash.mesh.geometry.attributes.aDash.setX(i, pulse);
+        if (!r.marked) continue;
+        // A trunk carries one stream of arrows, those of the first marked road that walks it. A road that
+        // runs into it sends its own arrows to the junction in step with that stream, so the two merge.
+        let end = r.endD, start = r.spawnD + phase;
+        for (let j = 0; j < i; j++) {
+          const e = roads[j], at = e.marked ? r.route.joins.get(e.pathId) : undefined;
+          if (at === undefined || at >= end) continue;
+          end = at;
+          start = r.spawnD + mod(at - r.spawnD - (e.route.joins.get(r.pathId) - e.start), ARROW_GAP);
         }
-      if (active)
-        for (let d = (t * 2.8) % 3.3; d < r.length; d += 3.3) {
-          sampleRoute(r, d, v);
+        r.start = start;
+        for (let d = start; d < end; d += ARROW_GAP) {
+          sampleRoute(r.route, d, v);
           this.arrow.add(place(v.x, 0.07 + this.height(v.x, v.z), v.z, 1, 1, 1, v.yaw));
         }
+      }
     }
     this.layers.flush();
   }

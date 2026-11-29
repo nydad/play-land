@@ -1,34 +1,14 @@
 import {CHAPTERS} from '../data/chapters.js';
 import {ENEMIES} from '../data/enemies.js';
-import {MAP} from '../data/map.js';
 import {ENEMY_ANSWER} from '../data/text.js';
 import {WAVES} from '../data/waves.js';
+import {burrowName,burrowSides,compass,openRoads,pathOf,roadsAt} from './roads.js';
 
-// Chapter briefing rows, read from the wave table: which animals use which road, what works on them
-// and what does not. Nothing here lists an animal or a lane by hand, so renamed or tiered animals
-// and lanes that move follow the data.
-const SIDES={N:'북쪽',E:'동쪽',W:'서쪽',S:'남쪽'};
-const ORDER=Object.keys(SIDES);
-const lane=id=>MAP.paths.find(p=>p.id===id);
 const nameOf=id=>ENEMIES[id]?.name ?? id;
-// A lane other than the four roads is named after the side of the barn it starts on.
-function sideOf(id) {
-  if(SIDES[id]) return id;
-  const p=lane(id);
-  if(!p) return '';
-  const dx=p.points[0][0]-MAP.barn.x,dz=p.points[0][1]-MAP.barn.z;
-  return Math.abs(dx)>Math.abs(dz) ? (dx>0?'E':'W') : dz>0?'S':'N';
+// burrow ("왼쪽 굴") stays empty while one burrow is open: a lone road needs no name.
+function road(id,sides,stage) {
+  return {id,side:compass(id,stage),name:pathOf(id)?.name ?? id,burrow:burrowName(sides.get(id))};
 }
-// side: where the lane enters the map (N is the top; the barn sits in the middle).
-export function road(id) {
-  const side=sideOf(id);
-  return {id,side,name:side ? SIDES[side]+(lane(id)?.air?' 하늘길':' 길') : id+' 길'};
-}
-function rank(id) {
-  const i=ORDER.indexOf(id);
-  return i>=0 ? i : ORDER.length+Math.max(0,MAP.paths.findIndex(p=>p.id===id));
-}
-const inOrder=rows=>rows.sort((a,b)=>rank(a.id)-rank(b.id));
 // ENEMIES[].counter reads "what fails · what works" for an animal that shrugs a tower off.
 // ENEMY_ANSWER names the towers that do work when it lists the animal.
 export function matchup(id) {
@@ -36,20 +16,25 @@ export function matchup(id) {
   const good=ENEMY_ANSWER[id] || (split?parts[parts.length-1]:'');
   return {good,bad:split?parts[0]:'',tip:good || split?'':parts[0]};
 }
-// { roads:[{id,side,name,isNew,busiest,animals:[{id,name,isNew}]}],
-//   animals:[{id,name,isNew,good,bad,tip}], boss:{id,name,road,wave,last,tip}|null }
-export function chapterBrief(chapter) {
-  const ch=CHAPTERS[chapter-1],waves=WAVES[chapter-1] || [];
-  const roads=new Map(),seen=[];
-  let boss=null;
+// A stage's briefing, read from its wave table (`open`: the road ids the stage has open).
+// { roads:[{id,side,name,burrow,isNew,busiest,animals:[{id,name,isNew}]}],
+//   animals:[{id,name,isNew,good,bad,tip}], bosses:[{id,name,burrow,wave,last,tip}],
+//   opened:['오른쪽'] (the sides of the burrows this stage opens beside an older one) }
+export function chapterBrief(chapter,open=roadsAt(chapter)) {
+  const ch=CHAPTERS[chapter-1] ?? {},waves=WAVES[chapter-1] || [];
+  const sides=burrowSides(open,chapter);
+  const fresh=id=>sides.size>1 && ((ch.newPaths ?? []).includes(id) || pathOf(id)?.chapter===chapter);
+  const roads=new Map(),seen=[],bosses=[];
   waves.forEach((wave,i)=>{
     for(const g of wave.groups) {
       const e=ENEMIES[g.enemy];
       if(!e) continue;
       let r=roads.get(g.path);
-      if(!r) roads.set(g.path,r={...road(g.path),isNew:ch.newPaths.includes(g.path),busiest:false,ids:[],count:0});
+      if(!r) roads.set(g.path,r={...road(g.path,sides,chapter),isNew:fresh(g.path),busiest:false,ids:[],count:0});
       if(e.boss) {
-        boss??={id:g.enemy,name:e.name,road:r.name,wave:i+1,last:i===waves.length-1,tip:e.counter || ''};
+        // A finale may bring two or three bosses, each out of its own burrow.
+        if(!bosses.some(b=>b.id===g.enemy && b.wave===i+1))
+          bosses.push({id:g.enemy,name:e.name,burrow:r.burrow,wave:i+1,last:i===waves.length-1,tip:e.counter || ''});
         continue;
       }
       r.count+=g.count;
@@ -57,24 +42,29 @@ export function chapterBrief(chapter) {
       if(!seen.includes(g.enemy)) seen.push(g.enemy);
     }
   });
-  const list=inOrder([...roads.values()]);
-  if(list.length>1) list.reduce((a,b)=>b.count>a.count?b:a).busiest=true;
-  const face=id=>({id,name:nameOf(id),isNew:ch.newEnemies.includes(id)});
+  const order=id=>(open.indexOf(id)+1) || open.length+1;
+  const list=[...roads.values()].filter(r=>r.ids.length).sort((a,b)=>order(a.id)-order(b.id));
+  // Only a clear lead is worth a tag: the two burrows share most waves about evenly.
+  const [first,second]=[...list].sort((a,b)=>b.count-a.count);
+  if(second && first.count>=second.count*1.2) first.busiest=true;
+  const newEnemies=ch.newEnemies ?? [];
+  const face=id=>({id,name:nameOf(id),isNew:newEnemies.includes(id)});
   return {
     roads:list.map(({ids,count,...r})=>({...r,animals:ids.map(face)})),
     // New animals first, the rest as the waves bring them.
     animals:seen.map(face).sort((a,b)=>b.isNew-a.isNew).map(a=>({...a,...matchup(a.id)})),
-    boss,
+    bosses,
+    opened:open.filter(fresh).map(id=>sides.get(id)).filter(Boolean),
   };
 }
 // Endless has no wave table: the roads of the next wave come from the sim's preview.
 export function endlessBrief(s) {
-  const roads=new Map();
+  const sides=burrowSides(openRoads(s),s.chapter),roads=new Map();
   for(const row of s.wave?.preview || []) {
     let r=roads.get(row.pathId);
-    if(!r) roads.set(row.pathId,r={...road(row.pathId),isNew:false,busiest:false,animals:[]});
+    if(!r) roads.set(row.pathId,r={...road(row.pathId,sides,s.chapter),isNew:false,busiest:false,animals:[]});
     for(const id of row.enemies || [])
       if(ENEMIES[id] && !r.animals.some(a=>a.id===id)) r.animals.push({id,name:nameOf(id),isNew:false});
   }
-  return {roads:inOrder([...roads.values()]),animals:[],boss:null};
+  return {roads:[...roads.values()],animals:[],bosses:[],opened:[]};
 }

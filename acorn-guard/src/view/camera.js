@@ -1,31 +1,9 @@
 import * as THREE from 'three';
 import { FEEL } from './feel.js';
+import { routesOf, sampleRoute, smooth } from './roads.js';
 
-export function routesOf(map) {
-  const routes = new Map();
-  for (const path of map.paths) {
-    const lengths = [0],
-      points = path.points;
-    for (let i = 1; i < points.length; i++)
-      lengths.push(lengths[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
-    routes.set(path.id, { ...path, lengths, length: lengths[lengths.length - 1] });
-  }
-  return routes;
-}
-// Out contains x,z and the tangent yaw. Distances follow the sim's polyline exactly.
-export function sampleRoute(path, d, out) {
-  let i = 1;
-  while (i < path.lengths.length - 1 && d > path.lengths[i]) i++;
-  const a = path.points[i - 1],
-    b = path.points[i],
-    dx = b[0] - a[0],
-    dz = b[1] - a[1];
-  const u = THREE.MathUtils.clamp((d - path.lengths[i - 1]) / (path.lengths[i] - path.lengths[i - 1] || 1), 0, 1);
-  out.x = a[0] + dx * u;
-  out.z = a[1] + dz * u;
-  out.yaw = Math.atan2(dx, dz);
-  return out;
-}
+export { routesOf, sampleRoute };
+
 export class CameraFollow {
   constructor(map, routes) {
     this.map = map;
@@ -57,22 +35,31 @@ export class CameraFollow {
     this.ultRadius = 0;
     this.bossId = null;
     this.tour = null;
-    this.tourSeconds = null;
-    this.tourLeg = 0;
     this.overview = false;
   }
-  // The intro sweep (§20.19): CHAPTERS[].tour { paths, seconds } lists the lanes to follow from
-  // their burrows to the barn, one after another within `seconds`. Without it, the first new
-  // ground lane is swept in FEEL.tourTime.
-  open(ids, tour = null) {
-    const listed = Array.isArray(tour?.paths) && tour.paths.length ? tour.paths : null;
-    const legs = (listed ?? [ids.find((id) => !this.routes.get(id)?.air) ?? ids[0]])
-      .map((id) => this.routes.get(id)).filter((route) => route && route.length > 0);
-    this.tour = legs.length ? legs : null;
-    this.tourSeconds = Number.isFinite(tour?.seconds) && tour.seconds > 0 ? tour.seconds : null;
-    this.tourLeg = 0;
+  // The tour of a stage's new road: `stretches` as Terrain.start() returns them. A road that runs into an
+  // older one is flown from the junction straight to its new burrow and back; a first road is followed
+  // from its burrow to the barn. Several openings share the time, with a cut between them.
+  open(stretches, seconds = FEEL.tourTime) {
+    this.tour = null;
+    if (!stretches?.length) return;
+    const legs = [];
+    for (const { road, from, to, out } of stretches) {
+      const leg = { route: out ? null : road.route, from, to, ax: 0, az: 0, bx: 0, bz: 0 };
+      if (out) {
+        sampleRoute(road.route, to, this.sample);
+        leg.ax = this.sample.x;
+        leg.az = this.sample.z;
+        sampleRoute(road.route, from, this.sample);
+        leg.bx = this.sample.x;
+        leg.bz = this.sample.z;
+      }
+      legs.push(leg);
+    }
+    this.tour = { legs, seconds };
     this.tourT = 0;
-    this.snap = !!this.tour;
+    this.tourLeg = 0;
+    this.snap = true;
   }
   boss(id, x, z) {
     this.bossId = id;
@@ -135,20 +122,11 @@ export class CameraFollow {
       // Keep both the seated pair and the fireworks in frame even after a close zoom.
       distance = Math.max(20, width * 0.86 / (2 * this.halfFov * a));
     } else if (this.overview) {
-      let left = Infinity,
-        right = -Infinity,
-        top = Infinity,
-        bottom = -Infinity;
-      for (const r of this.map.regions) {
-        if (r.chapter > s.chapter && s.mode !== 'endless') continue;
-        left = Math.min(left, r.rect[0]);
-        right = Math.max(right, r.rect[2]);
-        top = Math.min(top, r.rect[1]);
-        bottom = Math.max(bottom, r.rect[3]);
-      }
-      x = (left + right) / 2;
-      z = (top + bottom) / 2;
-      distance = this.fitGround(left - 2, top - 4, right + 2, bottom + 2, x, z);
+      // The whole map, the groves that are still closed included: it never grows.
+      const b = this.map.bounds;
+      x = (b.minX + b.maxX) / 2;
+      z = (b.minZ + b.maxZ) / 2;
+      distance = this.fitGround(b.minX, b.minZ - 2, b.maxX, b.maxZ, x, z);
     } else if (feel.level > 0) {
       x = h.x;
       z = h.z;
@@ -172,28 +150,26 @@ export class CameraFollow {
       z = b?.z ?? this.bossZ;
       distance *= 0.71;
     } else if (this.tour) {
-      const opening = s.chapter === 1 && s.mode !== 'endless';
-      const total = this.tourSeconds ?? (opening ? FEEL.openingTourTime : FEEL.tourTime);
-      const per = total / this.tour.length;
-      const leg = Math.min(this.tour.length - 1, Math.floor(this.tourT / per));
-      // Cut, not glide, from one lane's barn end to the next lane's burrow.
-      if (leg !== this.tourLeg) { this.tourLeg = leg; this.snap = true; }
-      const route = this.tour[leg];
-      const k = Math.min(1, (this.tourT - leg * per) / per);
-      const u = k * k * (3 - 2 * k);
-      sampleRoute(route, u * route.length, this.sample);
-      x = this.sample.x;
-      z = this.sample.z;
-      if (opening && leg === this.tour.length - 1) {
-        // Chapter 1 opening (§20.19): start at the north burrow, glide down the lane and settle on
-        // the barn. The camera waits there until control starts, then returns to the hero.
-        const b = this.map.barn;
-        x = THREE.MathUtils.lerp(x, b.x, u * u);
-        z = THREE.MathUtils.lerp(z, b.z, u * u);
-        distance *= 1.12;
+      const { legs, seconds } = this.tour, per = seconds / legs.length;
+      const i = Math.min(legs.length - 1, Math.floor(this.tourT / per));
+      if (i !== this.tourLeg) {
+        this.tourLeg = i;
+        this.snap = true;
       }
+      const leg = legs[i], k = Math.min(1, (this.tourT - i * per) / per);
+      if (leg.route) {
+        sampleRoute(leg.route, leg.from + (leg.to - leg.from) * smooth(k), this.sample);
+        x = this.sample.x;
+        z = this.sample.z;
+      } else {
+        // Out to the burrow while its road draws itself (Terrain keeps the same clock), a look, and home.
+        const u = k < FEEL.tourBack ? smooth(k / FEEL.tourOut) : 1 - smooth((k - FEEL.tourBack) / (1 - FEEL.tourBack));
+        x = leg.ax + (leg.bx - leg.ax) * u;
+        z = leg.az + (leg.bz - leg.az) * u;
+      }
+      distance *= 1.12;
       this.tourT += dt;
-      if (this.tourT >= total && !opening) this.tour = null;
+      if (this.tourT >= seconds) this.tour = null;
     }
     this.bossTime = Math.max(0, this.bossTime - dt);
     const bounds = this.map.bounds;

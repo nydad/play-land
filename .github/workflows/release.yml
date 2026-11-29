@@ -1,0 +1,58 @@
+# Publishes a GitHub release with the Android APKs.
+# The APKs are built and signed on the maintainer's machine (the release key never leaves it) and
+# published on gh-pages under apk/. This workflow copies them from gh-pages into a release.
+# It runs when .github/release.env or .github/release-notes.md changes on main, or by hand.
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/release.env', '.github/release-notes.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the release name
+        id: meta
+        run: |
+          set -euo pipefail
+          . .github/release.env
+          test -n "${TAG:-}" && test -n "${TITLE:-}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "title=$TITLE" >> "$GITHUB_OUTPUT"
+
+      - name: Take the APKs from gh-pages
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin gh-pages
+          mkdir -p out
+          git archive FETCH_HEAD apk | tar -x -C out
+          ls -l out/apk
+          for f in out/apk/*.apk; do test -s "$f"; done
+          (cd out/apk && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          TITLE: ${{ steps.meta.outputs.title }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --notes-file .github/release-notes.md
+            gh release upload "$TAG" out/apk/*.apk out/apk/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" out/apk/*.apk out/apk/SHA256SUMS.txt \
+              --target "$GITHUB_SHA" --title "$TITLE" --notes-file .github/release-notes.md --latest
+          fi

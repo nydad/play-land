@@ -58,11 +58,12 @@ function nearestFree(want, lo, hi, at, horizontal, keepOut, taken, r) {
   }
   return best;
 }
-// Where the ray from the box centre toward (dx, dy) leaves the box [x0, x1] × [y0, y1], moved along that
-// edge to the nearest spot where the arrow (badge radius r, head reaching `reach` toward the target) clears
-// every keep-out rect and the spots already taken. An edge the HUD covers end to end (the forecast row along
-// the top of a phone) gives way to a line just inside it. `out` receives { x, y }; returns false when there
-// is no direction or no room.
+// Where the ray from the box centre toward (dx, dy) leaves the box [x0, x1] × [y0, y1], moved to a spot where
+// the arrow (badge radius r, head reaching `reach` toward the target) clears every keep-out rect and the spots
+// already taken: along that edge if a free spot lies within 30% of its length, else on a line just inside
+// the controls that block it (the forecast row along the top of a phone, the minimap and the sound buttons
+// on a landscape one), so the arrow stays near the side it points to. `out` receives { x, y }; returns false
+// when there is no direction or no room.
 export function edgeSpot(dx, dy, box, keepOut, taken, r, out, reach = r) {
   const { x0, x1, y0, y1 } = box, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   const k = Math.min(dx > 0 ? (x1 - cx) / dx : dx < 0 ? (x0 - cx) / dx : Infinity,
@@ -71,22 +72,25 @@ export function edgeSpot(dx, dy, box, keepOut, taken, r, out, reach = r) {
   footprint(dx, dy, r, reach);
   let x = Math.max(x0, Math.min(x1, cx + dx * k)), y = Math.max(y0, Math.min(y1, cy + dy * k));
   // A side edge runs vertically, the top and bottom edges horizontally.
-  const side = Math.abs(dx) * (y1 - y0) >= Math.abs(dy) * (x1 - x0);
+  const side = Math.abs(dx) * (y1 - y0) >= Math.abs(dy) * (x1 - x0), slide = 0.3 * (side ? y1 - y0 : x1 - x0);
   for (let pass = 0; pass < 3; pass++) {
+    const want = side ? y : x;
     const v = side ? nearestFree(y, y0, y1, x, false, keepOut, taken, r) : nearestFree(x, x0, x1, y, true, keepOut, taken, r);
-    if (!Number.isNaN(v)) {
+    if (!Number.isNaN(v) && (pass === 2 || Math.abs(v - want) <= slide)) {
       if (side) y = v; else x = v;
       out.x = x;
       out.y = y;
       return true;
     }
-    // Step inside past the rects on this line.
+    // Step inside past the rects that block this spot.
     let inward = side ? x : y;
     for (const b of keepOut) {
-      if (side ? x + foot.r <= b.left || x + foot.l >= b.right : y + foot.b <= b.top || y + foot.t >= b.bottom) continue;
+      if (x + foot.r <= b.left || x + foot.l >= b.right || y + foot.b <= b.top || y + foot.t >= b.bottom) continue;
       if (side) inward = dx > 0 ? Math.min(inward, b.left - foot.r) : Math.max(inward, b.right - foot.l);
       else inward = dy > 0 ? Math.min(inward, b.top - foot.b) : Math.max(inward, b.bottom - foot.t);
     }
+    // Past the middle of the screen an arrow no longer reads as an edge marker.
+    if (side ? (dx > 0 ? inward < cx : inward > cx) : (dy > 0 ? inward < cy : inward > cy)) return false;
     if (side) x = inward; else y = inward;
   }
   return false;

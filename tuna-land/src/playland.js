@@ -23,6 +23,12 @@ export function initPlayLand({ save }) {
   // 메뉴: '처음부터 다시' 위. 시작 화면: '새 캠프로 시작' 옆
   document.getElementById('btn-reset').before(back('ghost'));
   document.querySelector('#start .start-links').append(back('textlink'));
+  // 가로 폰(css/menu.css의 같은 조건)에서는 메뉴 단추를 카드 왼쪽 위 구석에 둔다: 한 줄을 더 쓰면 844×390에서 메뉴가 스크롤된다
+  const style = document.createElement('style');
+  style.textContent = '@media (max-height: 480px) and (orientation: landscape) {'
+    + ' #menu .card { position: relative; }'
+    + ' #menu .card > .hub-back { position: absolute; top: 18px; left: 18px; padding: 6px 16px; font-size: 16px; } }';
+  document.head.append(style);
   // https와 사이트 검사용 localhost에서만, 안드로이드 앱 안에서는 쓰지 않는다
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || local) && !globalThis.Capacitor?.isNativePlatform?.()) {

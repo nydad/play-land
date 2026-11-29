@@ -300,13 +300,18 @@ export function createView(canvas, options = {}) {
         break;
       }
       case 'shieldBreak': {
-        // v2.1 black tier: the first hit only pops the bubble: a short white burst where it was.
-        const m = enemies.find(e.id);
-        const y = terrain.height(e.x, e.z) + (m?.y ?? 0) + enemies.headHeight(m) * 0.5;
+        // v2.1 black tier: the first hit only pops the bubble: a short white flash, and its shards fly off the
+        // bubble's rim (from inside the body they hid behind the fur for half their life).
+        const m = enemies.find(e.id), head = enemies.headHeight(m), ground = terrain.height(e.x, e.z);
+        const y = ground + (m?.y ?? 0) + head * 0.5, rim = 0.62 * head + 0.22;
         fx.transient('flash', e.x, y, e.z, 1.5, 0xf4f8ff, 0.14);
-        fx.burst('star', e.x, y, e.z, 6, 0xffffff, 2);
+        for (let i = 0; i < 8; i++) {
+          const a = i * Math.PI / 4 + 0.4, c = Math.cos(a), n = Math.sin(a);
+          fx.particle('star', e.x + rim * c, y + 0.2 * (i % 3 - 1), e.z + rim * n, 2.4 * c, 1.1 + 0.5 * (i % 3), 2.4 * n,
+            i % 2 ? 0xffffff : 0xcfe6ff, 0.15, 0.42, 5);
+        }
         fx.burst('chip', e.x, y, e.z, 4, 0xdcebff, 2.2);
-        fx.ring(e.x, e.z, 1.25, 0xf4f8ff, 0.26, 0.8, terrain.height(e.x, e.z) + 0.065);
+        fx.ring(e.x, e.z, 1.25, 0xf4f8ff, 0.26, 0.8, ground + 0.065);
         break;
       }
       case 'rush': {

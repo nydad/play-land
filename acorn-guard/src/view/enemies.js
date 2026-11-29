@@ -77,8 +77,10 @@ function antLane(id) {
 function flyingHeight(y, id, t) {
   return Math.max(2.2, y) + 0.105 * Math.sin(t * 6 + id);
 }
-// v2.1 tier trait cues: the regen plus and the shield bubble (pale against the black tier's dark coat).
-const HEAL_TINT = 0x86f593, HEAL_GLOW = 0x1f8a3a, SHIELD_TINT = 0xdcebff, ANGRY_GLOW = 0xb3200c;
+// v2.1 tier trait cues: the regen plus (with a dark rim: a pale green plus alone vanished on the grass at
+// phone size), the shield bubble (pale against the black tier's dark coat) and the angry heat and steam.
+const HEAL_TINT = 0x86f593, HEAL_RIM = 0x174f24, HEAL_GLOW = 0x1f8a3a, SHIELD_TINT = 0xdcebff, ANGRY_GLOW = 0xb3200c,
+  STEAM = 0xffffff;
 const quarterTurn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
 export class Enemies {
   constructor(scene, assets, batches, terrain, fx, camera, feel) {
@@ -215,22 +217,26 @@ export class Enemies {
     this.fx.glow(x, y + 0.2 + bob, z, 0.36, 0xff4a2e, 0.8 * this.feel.flash + 0.2);
   }
   // v2.1 regen (보랏빛): a green plus rises above a healing animal every half second. It is drawn from the
-  // shared confetti and glow layers and placed by the clock, so it costs three instances and no state.
+  // shared confetti and glow layers and placed by the clock, so it costs five instances and no state.
   plus(x, y, z, id, scale) {
     const beat = this.clock * 2 + id * 0.37, cycle = Math.floor(beat), k = beat - cycle;
-    const size = (0.24 + 0.07 * scale) * Math.min(1, k * 6, (1 - k) * 2.5);
+    const size = (0.34 + 0.1 * scale) * Math.min(1, k * 6, (1 - k) * 2.5);
     const drift = 0.2 * scale * Math.sin(cycle * 12.9898 + id);
-    const right = this.camera.matrixWorld.elements;
-    const px = x + drift * right[0], py = y + 0.1 + 0.6 * k, pz = z + drift * right[2];
+    const R = this.right, back = this.toCamera;
+    const px = x + drift * R.x, py = y + 0.1 + 0.6 * k, pz = z + drift * R.z;
     this.fx.glow(px, py, pz, size * 1.5, HEAL_GLOW, 1);
-    pose.position.set(px, py, pz);
     pose.quaternion.copy(this.camera.quaternion);
-    pose.scale.set(size, size * 0.34, size * 0.2);
-    pose.updateMatrix();
-    this.fx.pieces.confetti.add(pose.matrix, HEAL_TINT);
-    pose.scale.set(size * 0.34, size, size * 0.2);
-    pose.updateMatrix();
-    this.fx.pieces.confetti.add(pose.matrix, HEAL_TINT);
+    // The rim: the same plus a little larger, just behind the bright one.
+    for (let i = 0; i < 2; i++) {
+      const grow = i ? 1 : 1.3, pad = i ? 0 : 0.12 * size, rim = i ? HEAL_TINT : HEAL_RIM, d = i ? 0 : -0.06;
+      pose.position.set(px + back.x * d, py + back.y * d, pz + back.z * d);
+      pose.scale.set(size * grow, size * 0.34 + 2 * pad, size * 0.2);
+      pose.updateMatrix();
+      this.fx.pieces.confetti.add(pose.matrix, rim);
+      pose.scale.set(size * 0.34 + 2 * pad, size * grow, size * 0.2);
+      pose.updateMatrix();
+      this.fx.pieces.confetti.add(pose.matrix, rim);
+    }
   }
   // v2.1 shield (검은): a pale bubble facing the camera until the first hit breaks it (two decals).
   bubble(x, y, z, r, id, t) {
@@ -447,6 +453,14 @@ export class Enemies {
       // An angry animal kicks up dust now and then (ants come in dozens: half as often).
       else if (emit && angry && !fly && (tick + e.id) % (ant ? 10 : 5) === 0)
         this.fx.burst('dust', x - 0.3 * Math.sin(e.yaw), ground + 0.08, z - 0.3 * Math.cos(e.yaw), 1, 0xd9a58a, 0.6);
+      // ...and fumes: a pair of steam puffs from its head. The red heat alone is red on a red coat (the tier's
+      // own colour), so the steam is what reads as angry on a phone.
+      if (emit && visibleBody && angry && (tick + e.id) % (ant ? 8 : 4) === 0)
+        for (let side = -1; side <= 1; side += 2) {
+          const R = this.right, w = 0.2 * scale * side;
+          this.fx.particle('smoke', x + w * R.x, top, z + w * R.z, 1.1 * side * R.x, 1.4, 1.1 * side * R.z, STEAM,
+            0.22 + 0.08 * scale, 0.45, -1.5);
+        }
       if (emit && sticky && (tick + e.id) % 3 === 0)
         this.fx.burst('drop', x, (fly ? base : ground) + 0.12, z, 1, 0xf0a52a, 0.35);
       if (emit && (tick + e.id) % 4 === 0) {

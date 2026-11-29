@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { EffectComposer,RenderPass,EffectPass,Effect,EffectAttribute,BloomEffect,ToneMappingEffect,ToneMappingMode,SMAAEffect } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
 import * as art from './art/index.js';
+import { towerForm } from './art/star-forms.js';
 
 const sections={hero:'수비대장',enemies:'숲 친구',bosses:'우두머리',towers:'초소',barn:'곳간과 보급',props:'마을 풍경',projectiles:'탄과 도토리'};
 const enemies={mouse:'들쥐',weasel:'족제비',ant:'개미',snail:'달팽이',snail_cracked:'깨진 달팽이',raccoon:'너구리',mole:'두더지',mound:'흙더미',crow:'까마귀',caterpillar:'애벌레',butterfly:'나비',beetle:'장수풍뎅이',hedgehog:'고슴도치',hedgehog_ball:'구른 고슴도치',ladybug:'무당벌레',toad:'황금 두꺼비'};
@@ -13,6 +14,8 @@ const props={mapleOrange:'주황 단풍',mapleRed:'빨강 단풍',mapleYellow:'�
 const items={pinecone:'솔방울',rapid:'연발 솔방울',sniper:'도토리 화살',chestnut:'밤송이',mortar:'큰 밤송이',spike:'밤 가시',jet:'물방울',bee:'꿀벌',hornet:'말벌',owl:'부엉이 깃털',ultCone:'폭격 솔방울',acornCoin:'도토리',goldCoin:'황금 도토리'};
 const $=s=>document.querySelector(s);
 const canvas=$('canvas'), main=$('main'),labelLayer=$('#labels');
+const levelSelect=$('#level');
+for(let level=1;level<=30;level++) levelSelect.add(new Option(level+'단계',level));
 const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
@@ -63,17 +66,17 @@ const mesh=(g,material=clay)=>{const m=new THREE.Mesh(g,material);m.castShadow=m
 const pages=new Map();
 let active,section,key,viewWidth,viewHeight,batches;
 let records=[];
-function pageFor(id) {
-  if(pages.has(id)) return pages.get(id);
+function pageFor(id,level) {
+  if(!level && pages.has(id)) return pages.get(id);
   const section=Object.hasOwn(towers,id)?'towers':id;
   const page={root:new THREE.Group(),entries:[],cols:4,dx:2.30,dz:3.40,pitch:.47};
-  function add(model,name,scale=1,state={},yaw=-.38,pose) {
+  function add(model,name,scale=1,state={},yaw=-.38,pose,batchKey) {
     const node=model.root??model;
     const wrapper=new THREE.Group();wrapper.add(node);
     node.rotation.y=yaw;wrapper.scale.setScalar(scale);
     page.root.add(wrapper);
     const el=document.createElement('span');el.className='label';el.textContent=name;
-    page.entries.push({wrapper,el,state,pose,update:model.update?.bind(model),anchor:new THREE.Vector3()});
+    page.entries.push({wrapper,el,state,pose,batchKey,update:model.update?.bind(model),anchor:new THREE.Vector3()});
   }
   if(section==='hero'){
     Object.assign(page,{cols:3,dx:1.38,dz:2,pitch:.27});
@@ -109,15 +112,18 @@ function pageFor(id) {
     add(flying,'껍질 두 겹이 깨졌어요',1,{flying:true},-.76);
   } else if(section==='towers'){
     const all=id==='towers';
-    Object.assign(page,{cols:all?14:4,dx:all?2.55:2.35,pitch:all?.44:.42});
+    const forms=level ? (level<4?[[level,null]]:[[level,'A'],[level,'B']])
+      : [[1,null],[2,null],[3,null],[4,'A'],[5,'A'],[4,'B'],[5,'B']];
+    Object.assign(page,{cols:all&&!level?14:4,dx:all?2.55:2.35,pitch:all?.44:.42});
     for(const [k,names] of Object.entries(towers)){
       if(!all&&id!==k)continue;
-      for(const [level,branch] of [[1,null],[2,null],[3,null],[4,'A'],[5,'A'],[4,'B'],[5,'B']]){
+      for(const [level,branch] of forms){
         const name=names[branch==='A'?1:branch==='B'?2:0];
+        const form=towerForm({family:k,level,branch});
         add(art.makeTower(k,level,branch),name+(all?'\n':' ')+level+'단계',1,{},-.32,all?undefined:(state,t)=>{
           state.fireT=t%2.3;
           state.yaw=Math.sin(t*.48)*.23;
-        });
+        },'tower/'+form.key);
       }
     }
   } else if(section==='barn'){
@@ -146,7 +152,7 @@ function pageFor(id) {
       add(mesh(g,['acornCoin','goldCoin'].includes(k)?gloss:clay),name,.66/Math.max(extent.x,extent.y,extent.z),{},['sniper','owl','spike'].includes(k)?-.93:-.42);
     }
   }
-  pages.set(id,page);
+  if(!level) pages.set(id,page);
   return page;
 }
 function button(parent,name,id,selected) {
@@ -204,14 +210,21 @@ function frame() {
   Object.assign(sun.shadow.camera,{left:-shadowSize,right:shadowSize,top:shadowSize,bottom:-shadowSize,near:.5,far:85});
   sun.shadow.camera.updateProjectionMatrix();
 }
-function select(id,historyEntry=false) {
+function select(id,historyEntry=false,level=Number(levelSelect.value)) {
   if(!Object.hasOwn(sections,id)&&!Object.hasOwn(towers,id)) id='hero';
   key=id;section=Object.hasOwn(towers,id)?'towers':id;
+  if(!Number.isInteger(level)||level<1||level>30)level=0;
+  levelSelect.value=String(level);
+  $('#tower-level').hidden=section!=='towers';
+  if(section!=='towers')level=0;
   if(active)scene.remove(active.root);
   if(batches) for(const record of records) batches.remove(record);
-  active=pageFor(id);
+  // Level previews own only rig instances. The art cache keeps the shared geometry.
+  if(active?.preview)active.root.traverse(o=>o.skeleton?.dispose());
+  active=pageFor(id,level);
+  active.preview=!!level;
   if(batches && ['towers','bosses','hero','barn'].includes(section)){
-    records=active.entries.map(({wrapper},i)=>batches.attach({root:wrapper},id+'/'+i));
+    records=active.entries.map(({wrapper,batchKey},i)=>batches.attach({root:wrapper},batchKey??id+'/'+i));
   } else {
     records=[];
     scene.add(active.root);
@@ -226,19 +239,27 @@ function select(id,historyEntry=false) {
     button(filters,'모두','towers',id==='towers');
     for(const [k,n] of Object.entries(towers))button(filters,n[0],k,k===id);
   }
-  $('#caption').textContent=section==='projectiles'?'탄과 도토리를 확대했어요':Object.hasOwn(towers,id)?towers[id][0]+' · 1~5단계':sections[section]+' · '+active.entries.length+'개';
+  $('#caption').textContent=section==='towers'?(towers[id]?.[0]??sections.towers)+' · '+(level||'1~5')+'단계'
+    :section==='projectiles'?'탄과 도토리를 확대했어요':sections[section]+' · '+active.entries.length+'개';
   if(historyEntry){
-    const u=new URL(location.href);u.searchParams.set('shot',id);history.pushState({},'',u);
+    const u=new URL(location.href);u.searchParams.set('shot',id);
+    if(level)u.searchParams.set('level',level);else u.searchParams.delete('level');
+    history.pushState({},'',u);
   }
   frame();
 }
+levelSelect.addEventListener('change',()=>select(key,true));
 addEventListener('keydown',e=>{
   const keys=Object.keys(sections),i=keys.indexOf(section);
-  if(e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.altKey||e.ctrlKey||e.metaKey||e.target===levelSelect)return;
   if(/^[1-7]$/.test(e.key))select(keys[Number(e.key)-1],true);
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();select(keys[(i+(e.key==='ArrowRight'?1:-1)+keys.length)%keys.length],true);}
 });
-addEventListener('popstate',()=>select(new URLSearchParams(location.search).get('shot')));
+function selectFromUrl(){
+  const query=new URLSearchParams(location.search);
+  select(query.get('shot'),false,Number(query.get('level')));
+}
+addEventListener('popstate',selectFromUrl);
 addEventListener('resize',frame);
 let last=performance.now(),elapsed=0;
 const pos=new THREE.Vector3();
@@ -264,7 +285,7 @@ async function start() {
     const {RigBatches}=await import(/* @vite-ignore */ viewModule);
     batches=new RigBatches(scene);
   }
-  select(query.get('shot'));
+  selectFromUrl();
   requestAnimationFrame(animate);
 }
 start();

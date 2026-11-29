@@ -1,4 +1,4 @@
-import {CHAPTERS} from '../data/chapters.js';
+import {CHAPTERS,HERO_SKILLS,newChapterSkills} from '../data/chapters.js';
 import {TOWERS,TOWER_ORDER} from '../data/towers.js';
 import {ENEMIES} from '../data/enemies.js';
 import {HOWTO,STORY,ENEMY_INTRO} from '../data/text.js';
@@ -251,10 +251,10 @@ export function makeScreens(overlay, game, api) {
     const list=el('div','ag-book-list');
     if(which==='how') {
       for(const h of HOWTO) list.append(entry(h.icon,h.title,h.body));
-      list.append(entry('honey','끈끈이 꿀단지','폭격 옆 꿀단지 버튼이나 F를 눌러요. 대장 앞 무리에 꿀을 쏟아 잠깐 느리게 해요. 하늘 적도 날개가 끈적여요.'),
+      list.append(entry('honey','끈끈이 꿀단지','꿀단지 버튼이나 F를 눌러요. 대장 앞 무리에 꿀을 쏟아 잠깐 느리게 해요. 하늘 적도 날개가 끈적여요.'),
         entry('target','겨냥 바꾸기','초소 판의 겨냥 버튼이나 T로 곳간 앞 적 · 체력 큰 적 · 초소 곁 적 · 곳간에서 먼 적 중에서 골라요.'),
         entry('evolve','수비 카드','고른 카드는 이 판이 끝날 때까지 계속 적용돼요. 멈춤 화면의 내 카드에서 합친 효과를 봐요.'),
-        entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~8로 짓고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 부르고 Space로 폭격, F로 꿀단지를 써요. Tab은 지도, Esc·P는 멈춤이에요.'));
+        entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~8로 짓고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 불러요. 기술이 열리면 F로 꿀단지, C로 나팔, Space로 폭격, V로 통나무를 써요. Tab은 지도, Esc·P는 멈춤이에요.'));
     } else if(which==='counter') counterChart(list);
     else if(which==='tower') {
       for(const family of TOWER_ORDER) {
@@ -365,6 +365,10 @@ export function makeScreens(overlay, game, api) {
     const body=el('div','ag-brief-body');
     const head=text=>body.append(el('h3','ag-subheading',text));
     body.append(el('p','',endless?'숲길이 모두 열렸어요. 몇 번째 무리까지 지킬 수 있을까요?':STORY.chapters[s.chapter-1].intro));
+    if(!endless) for(const id of newChapterSkills(s.chapter)) {
+      const {name,tip}=HERO_SKILLS[id];
+      body.append(el('p','ag-brief-tip','새 기술: '+name+' · '+tip));
+    }
     if(brief.roads.length) {
       head(endless?'다음 무리가 오는 길':'이번 장의 길');
       const roads=el('div','ag-roads');

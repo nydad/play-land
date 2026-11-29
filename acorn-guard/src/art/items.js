@@ -21,6 +21,22 @@ function insect(p,hornet) {
 function buildProjectile(kind) {
   const p=group();
   switch(kind){
+    case 'logRoll': {
+      // The axle runs across the road (local X). Leave the geometry centred on it for rolling.
+      rod(p,P.bark,[-1.28,0,0],[1.28,0,0],.59,.56,12);
+      for(let i=0;i<9;i++) {
+        const a=i*Math.PI*2/9, y=.545*Math.cos(a), z=.545*Math.sin(a);
+        rod(p,i%3===0?P.wood:P.barkDark,[-1.2,y,z],[1.18,y*.98,z*.98],.058,.045,5);
+      }
+      for(const side of sides) {
+        for(const [offset,r,color] of [[0,.51,P.heartwood],[.015,.36,P.wood],[.03,.29,P.woodLight],[.045,.11,P.wood]]) {
+          const x=side*(1.28+offset);
+          rod(p,color,[x,0,0],[x+side*.018,0,0],r,r,12);
+        }
+      }
+      rod(p,P.bark,[-.55,.42,.12],[-.35,.72,.22],.16,.11,7);
+      return geometryOf(p,false);
+    }
     case 'pinecone': pinecone(p,0,0,0,.127,true).rotation.x=.98;break;
     case 'ultCone': pinecone(p,0,0,0,.488).rotation.x=.24;break;
     case 'sniper':

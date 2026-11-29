@@ -54,6 +54,7 @@ export class Stage {
     this.good = 0;
     this.locked = 0;
     this.probe = false;
+    this.probeFrom = this.floor;
     this.cap30 = false;
     this.restored = false;
     this.restoreAfter = 20;
@@ -85,9 +86,15 @@ export class Stage {
     const mean = this.elapsed / this.samples,
       locked = this.locked / this.samples > 0.88;
     if (locked && this.probe) {
-      this.apply(Math.max(this.floor, this.level - 1));
-      this.cap30 = true;
+      // Still a steady 30 fps after a cheaper step: a big horde may need AO and bloom off too, so try
+      // those before deciding the screen itself is capped at 30 and giving the quality back.
+      if (this.level < 3) this.apply(this.level + 1);
+      else {
+        this.apply(Math.max(this.floor, this.probeFrom));
+        this.cap30 = true;
+      }
     } else if (mean > 1 / 38 && !(locked && this.cap30)) {
+      if (locked && !this.probe) this.probeFrom = this.level;
       this.probe = locked && this.level < 5;
       if (this.level < 5) this.apply(this.level + 1);
       if (this.restored) this.restoreAfter = Math.min(120, this.restoreAfter * 2);

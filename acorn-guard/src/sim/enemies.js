@@ -1,4 +1,5 @@
 import { ENEMIES, TIERS, TIER_TRAIT, tierOf } from '../data/enemies.js';
+import { BURROW } from '../data/map.js';
 import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT } from '../data/constants.js';
 import { newId, dec, dist2, position, Grid } from './world.js';
 import { towerMemory } from './towers.js';
@@ -11,7 +12,9 @@ export function waveHp(c,index) {
 // origin (§20.D D22): 'scheduled' (left a burrow on the wave schedule), 'event' (a scheduled event
 // animal such as the toad), 'summon' (a boss call) or 'transform' (butterflies). Only test waves
 // may start mid-lane (bush); every story arrival leaves its burrow.
-export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,bush=false,origin='scheduled') {
+export function spawn(c,type,pathId,wave,elite=false,d,lateral=0,bush=false,origin='scheduled') {
+  const route=c.paths.get(pathId);
+  d=Math.min(route.length,Math.max(route.spawnD,d??route.spawnD));
   const a = ENEMIES[type], boss = !!a.boss;
   let mul = waveHp(c,wave);
   if (boss) {
@@ -24,17 +27,19 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,bush=false,or
   const e = { id:newId(c),type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:a.armor,size:a.size*(elite?WAVE.eliteSize:1),
     elite,boss,flying,hidden:a.traits.includes('hidden'),revealed:false,rolling:false,rushWarn:false,rush:false,frozen:0,stunned:0,slow:0,wet:0,poison:0,
     hitT:99,hitX:0,hitZ:0,pouch:0,ability:null,abilityT:0,pathId,d,spawnT:0,tier,
+    dusty:!boss && !!route.burrow && d-route.spawnD<BURROW.dust,
     // Tier trait state (v2.1): a black animal starts shielded; angry and healing are set while they hold.
     shield:TIERS[tier].trait==='shield',angry:false,healing:false };
   const m = { segment:0, lateral, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, fear:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,clock:0}, lastBy:'hero',lastTower:null, dead:false };
-  position(e,c.paths.get(pathId),m);
+  position(e,route,m);
   if (type==='moleking') m.timer=a.ability.burrow;
   c.mob.set(e,m); c.enemyById.set(e.id,e); c.s.enemies.push(e); c.grid.add(e);
   c.waveById.get(wave).alive++;
   if (!c.seen.has(type)) { c.seen.add(type); c.emit('newEnemy',{enemy:type}); }
-  c.emit('spawn',{id:e.id,enemy:type,x:e.x,z:e.z,elite,boss,origin,...(bush && {bush:true})});
+  const mouth=origin==='scheduled' && d===route.spawnD ? route.segments[0] : e;
+  c.emit('spawn',{id:e.id,enemy:type,x:mouth.x,z:mouth.z,elite,boss,origin,...(bush && {bush:true})});
   if (elite && !c.s.run.seenElite) {
     c.s.run.seenElite=true;
     c.emit('newElite',{});
@@ -54,7 +59,7 @@ function bossEvent(c,e,ability,r) {
 }
 function summon(c,e,a) {
   bossEvent(c,e,'summon',0);
-  for (let i=0;i<a.count;i++) spawn(c,a.summon,e.pathId,e.wave,false,Math.max(0,e.d-i*0.12),0,false,'summon');
+  for (let i=0;i<a.count;i++) spawn(c,a.summon,e.pathId,e.wave,false,e.d-i*0.12,0,false,'summon');
 }
 export function thresholds(c,e) {
   const m=c.mob.get(e), a=ENEMIES[e.type].ability, ratio=e.hp/e.maxHp;
@@ -105,7 +110,7 @@ export function moveEnemies(c) {
   for (const t of c.lamps) {
     const b=towerMemory(c,t).base;
     for (const e of c.grid.near(t.x,t.z,b.detect,c.neighbors)) {
-      const m=c.mob.get(e); m.fear=Math.max(m.fear,e.boss?b.fear*STATUS.bossSlow:b.fear);
+      if (!e.dusty) { const m=c.mob.get(e); m.fear=Math.max(m.fear,e.boss?b.fear*STATUS.bossSlow:b.fear); }
     }
   }
   c.grid.clear();
@@ -150,6 +155,7 @@ export function moveEnemies(c) {
     if (!e.frozen && !e.stunned) {
       e.d=Math.min(route.length,e.d+DT*nominal*(1-Math.min(STATUS.maxSlow,e.slow)*(trait==='frost'?TIER_TRAIT.frostResist:1)));
       position(e,route,m);
+      if (e.dusty && e.d-route.spawnD>=BURROW.dust) e.dusty=false;
     }
     // Control recovery (D3): a thaw or a stun ending grants controlImmune s against both.
     m.controlImmune=dec(m.controlImmune,DT); m.flinch=dec(m.flinch,DT);

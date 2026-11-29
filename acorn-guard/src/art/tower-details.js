@@ -83,6 +83,8 @@ export function acornBasket(p,x,y,z,r) {
   }
 }
 export function foundation(p,level,color) {
+  // v3: levels have no cap; the pedestal stops growing at Lv5 (star-forms.js adds the rest).
+  level=Math.max(0,Math.min(5,level|0));
   const r=[0,.62,.73,.77,.80,.83][level];
   const deck=[0,.20,.36,.46,.49,.53][level];
   if(level>=2) stoneRing(p,0,0,0,r,deck-.11);

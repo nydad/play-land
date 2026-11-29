@@ -1,11 +1,12 @@
 const moveKeys = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
-const gameKeys = new Set(['KeyQ','KeyE','KeyT','KeyU','KeyX','KeyN','KeyF','Enter','Space','Tab','Escape','KeyP',
+const gameKeys = new Set(['KeyQ','KeyE','KeyT','KeyU','KeyX','KeyN','KeyF','KeyC','KeyV','Enter','Space','Tab','Escape','KeyP',
   'Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8']);
-export function makeInput(joy, blocked, action, modalKey, cancelSell) {
+export function makeInput(joy, controls, blocked, action, modalKey, cancelSell) {
   const move = {x:0,z:0};
   const held = new Set();
   const knob = joy.firstElementChild;
   let pointer = null, originX=0, originY=0, stickX=0, stickZ=0, surface=null;
+  let thumbTap=null;
   function combine() {
     let x = stickX, z = stickZ;
     if (held.has('KeyA') || held.has('ArrowLeft')) x--;
@@ -27,9 +28,34 @@ export function makeInput(joy, blocked, action, modalKey, cancelSell) {
   }
   function clear() {
     held.clear();
+    thumbTap=null;
     release();
     cancelSell();
   }
+  // Browsers can omit click for a second finger while the stick is held.
+  // Keep the native single-finger tap, horizontal card scroll and sell hold.
+  controls.addEventListener('touchstart',e=>{
+    if(pointer==null || e.touches.length!==2 || blocked()) return;
+    const t=e.changedTouches[0],button=t.target.closest?.('button:not(.ag-sell):enabled');
+    if(button) thumbTap={id:t.identifier,button,x:t.clientX,y:t.clientY};
+  },{passive:true});
+  function trackTap(e) {
+    if(!thumbTap) return;
+    for(const t of e.changedTouches) {
+      if(t.identifier!==thumbTap.id) continue;
+      const {button,x,y}=thumbTap,dragged=Math.hypot(t.clientX-x,t.clientY-y)>9;
+      if(e.type==='touchmove' && !dragged) return;
+      thumbTap=null;
+      if(e.type==='touchend' && !dragged && !blocked() && document.elementFromPoint(t.clientX,t.clientY)?.closest('button')===button) {
+        e.preventDefault();
+        button.click();
+      }
+      return;
+    }
+  }
+  controls.addEventListener('touchmove',trackTap,{passive:true});
+  controls.addEventListener('touchcancel',trackTap,{passive:true});
+  controls.addEventListener('touchend',trackTap,{passive:false});
   window.addEventListener('pointerdown',e=>{
     if (e.button !== 0 || pointer != null || blocked() || e.target.closest?.('button,input,select,textarea,a,[data-widget],[role="dialog"]')) return;
     e.preventDefault();

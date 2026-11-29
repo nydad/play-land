@@ -61,6 +61,106 @@ function tower(c,type,level,branch,x,z) {
   c.s.towers.push(t); c.towerById.set(t.id,t); return t;
 }
 
+test('five pack animals leave in centred ranks of two and three and a boss leaves alone',()=>{
+  const data={TUNING:{...TUNING,countMul:[1],tempo:[1],intervalMul:[1]},WAVES:[[
+    wave({...group('mouse',5),pack:true},group('boar'))]]};
+  const sim=createSim({data}), s=sim.state, b=MAP.burrows[0];
+  sample(sim,{type:'skipIntro'}); ticks(sim,1);
+  const mice=()=>s.enemies.filter(e=>e.type==='mouse');
+  const offsets=list=>list.map(e=>Math.round((e.x-b.x)*100));
+  assert.deepEqual(offsets(mice()),[-32,32]);
+  assert.equal(s.enemies.find(e=>e.boss).x,b.x);
+  ticks(sim,120);
+  assert.equal(mice().length,5);
+  assert.deepEqual(offsets(mice().slice(2)),[-64,0,64]);
+  assert.equal(sim.drainEvents().filter(e=>e.type==='burrowCluster').length,2);
+});
+
+test('burrow dust halves splash and stops control for five metres from the active chapter entrance',()=>{
+  const c=arena();
+  c.paths=routes(MAP,4);
+  const start=c.paths.get('N').spawnD, e=mob(c,'mouse',start+4.99), boss=mob(c,'boar',start+2);
+  const control={wet:1,slow:.5,freeze:1,stun:.5,knock:2,splash:1};
+  assert.ok(e.dusty && !boss.dusty);
+  near(strike(c,e,10,'frost',control),5);
+  near(strike(c,e,10,'phys'),10);
+  assert.deepEqual([e.slow,e.frozen,e.stunned,e.d],[0,0,0,start+4.99]);
+  moveEnemies(c);
+  assert.equal(e.dusty,false);
+  near(strike(c,e,10,'frost',control),10);
+  assert.ok(e.slow && e.frozen && e.stunned && e.d>=start+5);
+  strike(c,boss,10,'frost',control);
+  assert.ok(boss.slow>0 && !boss.frozen);
+});
+
+test('a sling cone pierces only the nearest follower and the sniper keeps its damage type',()=>{
+  for (const [level,branch] of [[1,null],[5,'A'],[5,'B']]) {
+    const c=arena(), lead=mob(c,'mouse',8), behind=mob(c,'mouse',7.1), further=mob(c,'mouse',7);
+    for (const e of c.s.enemies) e.hp=e.maxHp=10000;
+    c.heroCooldown=99;
+    const t=tower(c,'sling',level,branch,lead.x+2,lead.z);
+    auras(c); act(c);
+    const q=c.s.projectiles[0];
+    c.s.projectiles.splice(1); q.payload.crit=false;
+    assert.equal(q.targetId,lead.id);
+    assert.equal(q.payload.dtype,branch==='A'?'pierce':'phys');
+    for (let i=0;i<60 && c.s.projectiles.length;i++) projectiles(c);
+    near(lead.maxHp-lead.hp,roundDamage(q.payload.dmg));
+    near(behind.maxHp-behind.hp,roundDamage(q.payload.dmg*.5));
+    near(further.hp,further.maxHp);
+    near(t.dmgDealt,(lead.maxHp-lead.hp)+(behind.maxHp-behind.hp));
+  }
+});
+
+test('tower shots combine local shrapnel, mark and hunt with the global cards at fire time',()=>{
+  for (const [family,branch,trait] of [['cannon','A','cannonShrapnel'],['lantern','B','owlMark'],['sling','A','sniperHunt']]) {
+    const c=arena(), target=mob(c,'beetle',4);
+    c.special.shrapnel=c.special.mark=1; c.heroCooldown=10;
+    const pair=[0,1].map(()=>tower(c,family,5,branch,target.x+4,target.z));
+    pair[0].traits=[{id:trait,stacks:1}]; auras(c); act(c);
+    const [local,plain]=pair.map(t=>c.s.projectiles.find(q=>q.owner===t.id).payload);
+    if (family==='cannon') assert.deepEqual([local.shards,plain.shards],[PERK_RULE.shards+1,PERK_RULE.shards]);
+    if (family==='lantern') assert.deepEqual([local.mark,plain.mark],[2*PERK_RULE.mark,PERK_RULE.mark]);
+    if (family==='sling') {
+      near(local.hunt.mul,plain.hunt.mul+0.5);
+      assert.deepEqual(local.hunt.tags,plain.hunt.tags);
+      near(plain.hunt.mul,TOWERS.sling.branches.A.levels[1].hunt.mul);
+    }
+  }
+});
+
+test('only the trained coil adds its wet-shock and hunt bonuses to wet elite damage',()=>{
+  const c=arena(), target=spawn(c,'beetle','N',1,true,4);
+  target.hp=target.maxHp=10000; target.wet=2;
+  c.heroCooldown=10; c.special.wetShock=1;
+  const pair=[0,1].map(()=>tower(c,'shroom',5,'B',target.x+2,target.z));
+  pair[0].traits=[{id:'shroomWetShock',stacks:2},{id:'coilHunt',stacks:1}];
+  c.rng=seedFor(next=>next()>0.6 && next()>0.6); auras(c); act(c);
+  const b=TOWERS.shroom.branches.B.levels[1], wet=1+STATUS.wetShock+PERK_RULE.wetShock;
+  near(pair[0].dmgDealt,roundDamage(b.dmg*(b.hunt.mul+0.5)*(wet+0.6)));
+  near(pair[1].dmgDealt,roundDamage(b.dmg*b.hunt.mul*wet));
+});
+
+test('poison spreads from its last hive after sale, even if the hero lands the kill',()=>{
+  for (const global of [0,1]) for (const trainedLast of [false,true]) {
+    const c=arena(), victim=mob(c,'beetle',4), neighbor=mob(c,'beetle',4);
+    c.heroCooldown=10; c.special.plague=global;
+    const pair=[0,1].map(()=>tower(c,'hive',5,'B',victim.x+1,victim.z));
+    pair[0].traits=[{id:'hivePlague',stacks:1}]; auras(c); act(c);
+    const shots=pair.map(t=>c.s.projectiles.find(q=>q.owner===t.id).payload);
+    c.towerById.clear(); c.s.towers.length=0;
+    for (const shot of trainedLast ? shots.reverse() : shots) hit(c,victim,shot,victim.x,victim.z);
+    assert.ok(victim.hp>0);
+    strike(c,victim,10000,'beam'); deaths(c);
+    const stacks=(global+Number(trainedLast))*PERK_RULE.plagueStacks;
+    assert.equal(neighbor.poison,stacks);
+    if(stacks) {
+      const pool=c.mob.get(neighbor).pool;
+      assert.equal(pool.owner,shots.at(-1).owner); assert.equal(pool.localPlague,trainedLast);
+    }
+  }
+});
+
 test('armor, per-dtype floors, rolling and wet electricity compose in contract order',()=>{
   const expected={phys:[8,0.8],frost:[8,0.8],blast:[14,4],pierce:[20,10],elec:[20,20],poison:[20,20],beam:[20,20]};
   // 20 physical × 0.2 while rolling = 4 before armor, minimum 0.8.
@@ -157,7 +257,7 @@ function edgeDistance(c,path,tower,range,size) {
 test('Lv1 lantern on E2 reveals and slows a passing mole at the edge of its light',()=>{
   const c=arena(), lamp=station(c,'E2','lantern');
   const base=TOWERS.lantern.levels[0];
-  const mole=spawn(c,'mole','E',1,false,edgeDistance(c,'E',lamp,base.detect,ENEMIES.mole.size));
+  const mole=spawn(c,'mole','N',1,false,edgeDistance(c,'N',lamp,base.detect,ENEMIES.mole.size));
   const d=Math.hypot(mole.x-lamp.x,mole.z-lamp.z);
   assert.ok(d>base.detect && d<base.detect+mole.size);
   moveEnemies(c); reveal(c);
@@ -165,13 +265,13 @@ test('Lv1 lantern on E2 reveals and slows a passing mole at the edge of its ligh
   near(info(c,lamp.id).range,base.detect);
 });
 test('lantern utility counts only towers receiving its strongest buff within twice detect',()=>{
-  const c=arena(), lamp=station(c,'E1','lantern');
+  const c=arena(), lamp=station(c,'N1','lantern');
   const base=TOWERS.lantern.levels[0], bell=TOWERS.lantern.branches.A.levels[0], sling=TOWERS.sling.levels[0];
   const utility=t=>info(c,t.id).utility;
   const label='숨은 적 찾기 '+Number(base.detect.toFixed(1))+'m · ';
   const rangeText=b=>'사거리 +'+Math.round(100*b.rangeBuff)+'%';
   assert.equal(utility(lamp),label+'닿는 초소 없음');
-  const left=station(c,'E2','sling'), right=station(c,'E4','sling');
+  const left=station(c,'N10','sling'), right=station(c,'N2','sling');
   assert.equal(utility(lamp),label+'곁 초소 2곳 '+rangeText(base));
   near(left.range,sling.range*(1+base.rangeBuff)); near(right.range,sling.range*(1+base.rangeBuff));
 
@@ -189,13 +289,13 @@ test('lantern utility counts only towers receiving its strongest buff within twi
   // A target on the inclusive boundary qualifies. Reveal and fear still use the smaller ring.
   left.x=lamp.x; left.z=lamp.z+2*base.detect; auras(c); assert.ok(left.buffed);
   left.z+=0.001; auras(c); assert.equal(left.buffed,false);
-  const mole=spawn(c,'mole','E',1,false,13); // East bend, level with E1.
+  const mole=mob(c,'mole',edgeDistance(c,'N',lamp,base.detect,ENEMIES.mole.size));
   moveEnemies(c); reveal(c); assert.ok(mole.revealed);
-  mole.d=8; moveEnemies(c); moveEnemies(c); reveal(c); // Near the corner, outside detect + body.
+  mole.d=0; moveEnemies(c); moveEnemies(c); reveal(c); // Back at the outer burrow, beyond either lamp.
   assert.equal(mole.revealed,false); near(mole.slow,0);
 });
 test('lanterns count attacking owls, skip support towers, and expose their perk-adjusted radii',()=>{
-  const c=arena(), lamp=station(c,'E1','lantern'), tree=station(c,'E2','tree'), nest=station(c,'E4','lantern');
+  const c=arena(), lamp=station(c,'N1','lantern'), tree=station(c,'N10','tree'), nest=station(c,'N2','lantern');
   for (const t of [lamp,tree,nest]) assert.equal(t.buffed,false);
   for (const t of [lamp,nest]) assert.match(info(c,t.id).utility,/닿는 초소 없음/);
   near(lamp.buffR,2*lamp.detect);
@@ -218,7 +318,8 @@ test('lanterns count attacking owls, skip support towers, and expose their perk-
 });
 test('Lv1 fountains on N1 and E2 pulse and wet ground bodies at the edge of the ring',()=>{
   const base=TOWERS.fountain.levels[0];
-  for (const [id,path] of [['N1','N'],['E2','E']]) {
+  for (const id of ['N1','E2']) {
+    const path='N';
     const c=arena(), fountain=station(c,id,'fountain');
     const mole=spawn(c,'mole',path,1,false,edgeDistance(c,path,fountain,base.range,ENEMIES.mole.size));
     assert.ok(Math.hypot(mole.x-fountain.x,mole.z-fountain.z)>fountain.range);
@@ -227,11 +328,11 @@ test('Lv1 fountains on N1 and E2 pulse and wet ground bodies at the edge of the 
     near(mole.wet,base.wet); near(mole.slow,base.slow); near(fountain.dmgDealt,roundDamage(Math.max(base.dmg*0.5-ENEMIES.mole.armor,base.dmg*0.5*0.2)));
   }
 });
-test('Lv1 shroom on S2 hits a beetle and jumps to a second body beyond the jump radius',()=>{
-  const c=arena(), shroom=station(c,'S2','shroom'), base=TOWERS.shroom.levels[0];
+test('Lv1 shroom on S6 hits a beetle and jumps to a second body beyond the jump radius',()=>{
+  const c=arena(), shroom=station(c,'S6','shroom'), base=TOWERS.shroom.levels[0];
   const halfBody=ENEMIES.beetle.size/2;
   // Look for a pair on this lane such that the primary is in body range and only the jump can hit the second.
-  const route=c.paths.get('S'), p={}, q={};
+  const route=c.paths.get('N'), p={}, q={};
   let start;
   for (let d=0;d+base.jump+halfBody<=route.length;d+=0.05) {
     p.d=d; q.d=d+base.jump+halfBody; position(p,route,{segment:0}); position(q,route,{segment:0});
@@ -239,8 +340,8 @@ test('Lv1 shroom on S2 hits a beetle and jumps to a second body beyond the jump 
     if (dist>base.range && dist<base.range+2*halfBody && gap>base.jump &&
         Math.hypot(q.x-shroom.x,q.z-shroom.z)>base.range+2*halfBody) { start=d; break; }
   }
-  assert.ok(start!==undefined,'S2 needs a body-edge target and a chain-only neighbor');
-  const first=spawn(c,'beetle','S',1,false,start), second=spawn(c,'beetle','S',1,false,start+base.jump+halfBody);
+  assert.ok(start!==undefined,'S6 needs a body-edge target and a chain-only neighbor');
+  const first=mob(c,'beetle',start), second=mob(c,'beetle',start+base.jump+halfBody);
   assert.ok(Math.hypot(first.x-shroom.x,first.z-shroom.z)>shroom.range);
   act(c);
   assert.equal(shroom.targetId,first.id);
@@ -284,9 +385,10 @@ test('butterflies keep their own lateral and route spacing on the parent wave',(
   assert.equal(kids.length,2);
   assert.ok(c.events.filter(ev=>ev.type==='spawn').every(ev=>!ev.bush));
   for (const k of kids) assert.deepEqual([k.type,k.wave,k.pathId,k.flying],['butterfly',1,'N',true]);
-  near(kids[0].x,e.x-0.5); near(kids[1].x,e.x+0.5);
+  const [first,straight]=c.paths.get('N').segments;
+  near(kids[0].x,e.x-0.5*first.dz); near(kids[1].x,e.x+0.5*first.dz);
   near(kids[1].d-kids[0].d,0.6);
-  const straight=c.paths.get('N').segments[1], midpoint=(straight.start+straight.end)/2;
+  const midpoint=(straight.start+straight.end)/2;
   const travelTicks=ticksFor((midpoint-kids[0].d)/ENEMIES.butterfly.speed);
   for (let i=0;i<travelTicks;i++) moveEnemies(c);
   near(kids[1].d-kids[0].d,0.6);
@@ -329,7 +431,7 @@ test('standing on the outer edge of a tower’s own pad wakes both statuses',()=
     [[t.id,'stun'],[t.id,'disable']]);
 });
 test('boar walking lane N stuns a tower on the real N2 plot with its nine-meter roar',()=>{
-  const c=arena(), boss=mob(c,'boar'), sling=station(c,'N2','sling');
+  const c=arena(), boss=mob(c,'boar',MAP.burrows[0].spawnD), sling=station(c,'N2','sling');
   const {interval,stun}=ENEMIES.boar.ability;
   for (let i=0;i<Math.ceil(interval/DT);i++) { moveEnemies(c); abilities(c); }
   const roar=c.events.filter(e=>e.type==='bossAbility' && e.ability==='roar').at(-1);
@@ -423,7 +525,7 @@ test('wave reward counts only the two strongest market bonuses',()=>{
 
 function quietField(money=3000) {
   const plots=Array.from({length:6},(_,i)=>({id:'P'+i,chapter:1,x:-12.5+5*i,z:-8,pad:[-12.5+5*i,-5.75]}));
-  return {MAP:{...MAP,plots,heroStart:plots[0].pad},CHAPTERS:[{...CHAPTERS[0],unlock:[...TOWER_ORDER],startMoney:money}],
+  return {MAP:{...MAP,burrows:[],plots,heroStart:plots[0].pad},CHAPTERS:[{...CHAPTERS[0],unlock:[...TOWER_ORDER],startMoney:money}],
     WAVES:[[wave(group('mouse',1,'N',1000))]],TUNING:{...TUNING,countMul:Array(5).fill(1),intervalMul:Array(5).fill(1),xpBase:100000}};
 }
 function padGame(money) {
@@ -435,12 +537,10 @@ function until(sim,condition,maxTicks=1200) {
   assert.ok(condition(),'condition missed in '+sim.state.phase+' at t='+sim.state.t);
 }
 test('build options report Lv1 lane coverage on W6 and ground-only cards remain buildable',()=>{
-  const data=quietField();
   const w6=MAP.plots.find(p=>p.id==='W6');
-  data.MAP={...MAP,heroStart:w6.pad};
-  data.CHAPTERS[0]={...data.CHAPTERS[0],newPaths:MAP.paths.map(p=>p.id)};
+  const data={MAP:{...MAP,heroStart:w6.pad}};
   const sim=createSim({mode:'endless',data});
-  const lanes=Array.from(routes(data.MAP).values());
+  const lanes=Array.from(routes(data.MAP,sim.state.chapter).values());
   const options=sim.buildOptions('W6');
   for (const option of options) {
     const f=TOWERS[option.family], base=f.levels[0];
@@ -478,6 +578,46 @@ test('recommendation requires an affordable unlocked family covering two meters 
   ch.startMoney++;
   assert.equal(createSim({data}).recommendPlotId(),'air'); // Tree income works here.
 });
+test('one-road upgrades weigh shared firing stretches and the next wave matchup',()=>{
+  function scores(enemy) {
+    const data=quietField();
+    data.MAP.paths=[{id:'N',air:false,points:[[-30,-10],[30,-10]]}];
+    data.WAVES=[[wave(group('mouse',1,'N',1000)),wave(group(enemy,1,'N',1000))]];
+    const sim=createSim({data,manualUpgrade:true});
+    sample(sim,{type:'skipIntro'});
+    for (const plotId of ['P0','P1','P5']) {
+      const p=sim.state.plots.find(p=>p.id===plotId);
+      Object.assign(sim.state.hero,{x:p.padX,z:p.padZ}); ticks(sim,ticksFor(PAD.dwell));
+      sample(sim,{type:'build',plotId,family:'sling'});
+    }
+    const need=sim.towerNeeds(), [left,neighbor,alone]=sim.state.towers;
+    assert.ok(need[alone.id]>need[left.id] && need[left.id]>0);
+    near(need[left.id],need[neighbor.id]);
+    if (enemy==='weasel') assert.equal(sim.recommendPlotId(),alone.plotId);
+    return need[alone.id];
+  }
+  assert.ok(scores('weasel')>scores('ant'));
+});
+test('a detector and a distant guard on one road still need an attacker on the lit stretch',()=>{
+  const data=quietField();
+  data.MAP.paths=[{id:'N',air:false,points:[[-30,-10],[30,-10]]}];
+  data.CHAPTERS[0].unlock=['sling','lantern'];
+  data.WAVES=[[wave(group('mouse',1,'N',1000)),wave(group('mole',1,'N',1000))]];
+  const sim=createSim({data,manualUpgrade:true});
+  sample(sim,{type:'skipIntro'});
+  function build(plotId,family) {
+    const p=sim.state.plots.find(p=>p.id===plotId);
+    Object.assign(sim.state.hero,{x:p.padX,z:p.padZ}); ticks(sim,ticksFor(PAD.dwell));
+    sample(sim,{type:'build',plotId,family});
+  }
+  build('P0','sling'); build('P5','lantern');
+  const hint='반딧불 등이 밝힌 길에 공격 초소를 세워요';
+  assert.ok(sim.todo().includes(hint));
+  const next=sim.recommendPlotId();
+  assert.equal(next,'P4'); // Closest empty pad to the light.
+  build(next,'sling'); ticks(sim,ticksFor(3));
+  assert.ok(!sim.todo().includes(hint));
+});
 test('burst and perk shrapnel DPS include a nominal half-meter target body',()=>{
   const c=arena(), gun=station(c,'N1','cannon');
   gun.level=4; gun.branch='B';
@@ -507,7 +647,7 @@ test('interval tuning scales spacing, preserves the group delay, and defaults to
 });
 test('opening mice leave the burrow once control starts and every scheduled spawn is at a burrow',t=>{
   for (const skip of [true,false]) {
-    const sim=createSim({seed:1}), lane=routes(MAP).get('N');
+    const sim=createSim({seed:1}), lane=routes(MAP,1).get('N');
     if (skip) sample(sim,{type:'skipIntro'});
     let control=skip?0:null, first=null;
     for (let tick=0;tick<ticksFor(60) && first===null;tick++) {
@@ -562,12 +702,13 @@ test('multiKill counts a rolling burst once at its centroid',()=>{
     return c.events.filter(e=>e.type==='multiKill');
   }
   assert.deepEqual(burst(0,[0]),[]);
-  const [first,second]=c.paths.get('N').segments;
+  const [first,second,third]=c.paths.get('N').segments;
   assert.deepEqual(burst(10,[first.end,first.end+1]),[]);
   assert.deepEqual(burst(22,[second.end]),[]); // Tick 0 has expired.
   const [event]=burst(31,[second.end+1,second.end+2,second.end+3]); // Tick 10 is exactly 0.35 s old.
-  const [bx,bz]=MAP.paths.find(p=>p.id==='N').points[2];
-  assert.equal(event.count,6); near(event.x,(2*second.x+1+4*bx)/6); near(event.z,bz+1);
+  assert.equal(event.count,6);
+  near(event.x,(2*second.x+second.dx+4*third.x+6*third.dx)/6);
+  near(event.z,(2*second.z+second.dz+4*third.z+6*third.dz)/6);
   assert.deepEqual(burst(32,[0,0,0,0]),[]);
   assert.deepEqual(burst(52,[0]),[{type:'multiKill',count:5,x:first.x,z:first.z}]);
   assert.deepEqual(burst(74,[0]),[]); // Previously reported kills cannot be reused.
@@ -588,12 +729,19 @@ test('ult cones scale boss damage and charge uses the chapter cost',()=>{
     for (let ch=1;ch<=5;ch++) {
       c.s.chapter=ch; c.s.wave.hpMul=2; c.s.hero.ult=0;
       strike(c,boss,10,'elec'); // beam and pierce carry the v2 tank bonus
-      near(c.s.hero.ult,10/(2*(Array.isArray(cost)?cost[ch-1]:cost)));
+      near(c.s.hero.ult,ch<3 ? 0 : 10/(2*(Array.isArray(cost)?cost[ch-1]:cost)));
     }
   }
 });
 test('standing arms at the configured delay, first payment waits two seconds, and branch levels are paid on the pad',()=>{
   const sim=padGame(3000), s=sim.state;
+  function grow(level) {
+    until(sim,()=>{
+      const t=s.towers[0];
+      if(t.traitOffer) sample(sim,{type:'pickTrait',offerId:t.traitOffer.offerId,traitId:t.traitOffer.options[0]});
+      return t.level===level;
+    });
+  }
   sample(sim,{type:'build',plotId:'P0',family:'sling'});
   assert.equal(s.money,3000-levelCost('sling',1));
   const armTicks=ticksFor(PAD.arm);
@@ -601,14 +749,14 @@ test('standing arms at the configured delay, first payment waits two seconds, an
   ticks(sim,1); near(s.hero.armT,PAD.arm); assert.equal(s.plots[0].paid,0);
   ticks(sim,Math.ceil(2/DT)-armTicks-1); assert.equal(s.plots[0].paid,0);
   ticks(sim,1); assert.ok(s.plots[0].paid>0);
-  until(sim,()=>s.towers[0].level===3);
+  grow(3);
   const wallet=s.money; ticks(sim,150);
   assert.equal(s.money,wallet); assert.equal(s.plots[0].paid,0);
   sample(sim,{type:'branch',plotId:'P0',branch:'A'});
   assert.equal(s.towers[0].level,3); assert.equal(s.money,wallet);
-  until(sim,()=>s.towers[0].level===4); assert.equal(s.towers[0].branchId,'sniper');
+  grow(4); assert.equal(s.towers[0].branchId,'sniper');
   assert.equal(wallet-s.money,levelCost('sling',4));
-  until(sim,()=>s.towers[0].level===5);
+  grow(5);
   assert.equal(wallet-s.money,levelCost('sling',4)+levelCost('sling',5));
 });
 
@@ -685,11 +833,10 @@ test('armored todo names only counter families unlocked in this chapter',()=>{
     for (const [family,name] of counters) if (!sim.state.unlocked.includes(family)) assert.ok(!hint.includes(name),hint);
   }
 });
-test('caterpillar preview includes flying only on the affected ground path',()=>{
-  const sim=chapterPreview(3,[group('caterpillar'),group('caterpillar'),group('snail',1,'E')]);
-  const [north,east]=sim.state.wave.preview;
-  assert.deepEqual(north,{pathId:'N',air:false,enemies:['caterpillar'],traits:['transform','flying'],threats:['flying'],champions:0,mod:null,surge:false});
-  assert.deepEqual(east.traits,['armored']);
+test('one road previews both the caterpillar flyers and the armored escort',()=>{
+  const sim=chapterPreview(3,[group('caterpillar'),group('caterpillar'),group('snail')]);
+  assert.deepEqual(sim.state.wave.preview,[{pathId:'N',air:false,enemies:['caterpillar','snail'],
+    traits:['transform','flying','armored'],threats:['flying','armored'],champions:0,mod:null,surge:false}]);
   assert.ok(sim.todo().some(line=>line.includes('하늘')));
 });
 test('coin todo requires 30 rested acorns and holds each visible line for three seconds',()=>{
@@ -717,6 +864,7 @@ test('coin todo requires 30 rested acorns and holds each visible line for three 
 });
 test('crate charge collected during barrage is applied when casting ends',()=>{
   const data=quietField(), [x,z]=data.MAP.heroStart;
+  data.CHAPTERS[0].skills=CHAPTERS[2].skills;
   data.MAP.crateSpots=[{chapter:1,x,z}];
   const save=createSim({data}).save(),cp=save.checkpoints.wave;
   cp.crateT=DT; cp.hero.ult=1;
@@ -733,6 +881,35 @@ test('crate charge collected during barrage is applied when casting ends',()=>{
   near(h.ult,0); ticks(sim,ticksFor(ULT.duration)-2); assert.ok(h.casting>0); near(h.ult,0);
   ticks(sim,1); near(h.casting,0); near(h.ult,1);
   ticks(sim,60); near(h.ult,1);
+});
+test('early crates have no barrage slot and cannot charge the gauge',()=>{
+  for (const chapter of [1,2]) {
+    const c=arena(),h=c.s.hero;
+    c.s.chapter=chapter; h.xpNext=200;
+    tower(c,'sling',1,null,h.x+2,h.z);
+    c.s.crates.push({id:99,x:h.x,z:h.z,y:0,landed:true,ttl:10});
+    crates(c);
+    const roll=c.events.find(e=>e.type==='crateRoll');
+    assert.deepEqual(roll.reel,CRATE.reel.filter(id=>id!=='ult'));
+    assert.ok(roll.reel.includes(roll.result));
+    near(h.ult,0);
+  }
+});
+test('skill perks on draws, rerolls and restored offers follow the chapter locks',()=>{
+  for (let chapter=1;chapter<=3;chapter++) {
+    const data=quietField();
+    const gated=['honeyQuick','rallyLong','ultCharge'];
+    data.PERKS=PERKS.filter(card=>gated.includes(card.id));
+    data.CHAPTERS[0].skills=CHAPTERS[chapter-1].skills;
+    const save=createSim({data}).save(), cp=save.checkpoints.wave;
+    cp.perks.pending=1;
+    cp.perks.offer={id:cp.nextId++,cards:gated}; // A rules-12 offer made before chapter locks.
+    const sim=createSim({data,save}); sample(sim,{type:'skipIntro'});
+    const offered=()=>sim.state.perks.offer.cards.map(card=>card.id).sort();
+    assert.deepEqual(offered(),gated.slice(0,chapter).sort());
+    sample(sim,{type:'reroll',offerId:sim.state.perks.offer.id});
+    assert.deepEqual(offered(),gated.slice(0,chapter).sort());
+  }
 });
 test('sixth tree is rejected without charging its construction price',()=>{
   const sim=padGame(5000),s=sim.state;
@@ -751,6 +928,7 @@ test('sixth tree is rejected without charging its construction price',()=>{
 });
 test('owned perk effects alter actual stats, prices and branch damage',()=>{
   const data=quietField(), save=createSim({data}).save(), cp=save.checkpoints.wave;
+  cp.rng=normalUpgradeSeed(3);
   cp.perks.owned=[{id:'magnet',stacks:2},{id:'discount',stacks:2},{id:'allDmg',stacks:2}];
   const sim=createSim({data,save}),s=sim.state;
   sample(sim,{type:'skipIntro'});
@@ -793,10 +971,28 @@ test('identical bot inputs, simulation seeds and commands replay identical state
   }
   assert.deepEqual(trace(),trace());
 });
+test('the bot picks the role-matching trait on its pad and skips locked skills in a crowd',()=>{
+  const sim=createSim({seed:4,manualUpgrade:true}), s=sim.state;
+  sample(sim,{type:'skipIntro'});
+  const p=s.plots.find(p=>p.id==='N3');
+  Object.assign(s.hero,{x:p.padX,z:p.padZ}); sim.step(.2);
+  sample(sim,{type:'build',plotId:p.id,family:'sling'});
+  const tower=s.towers[0]; tower.rollPity=4;
+  sample(sim,{type:'upgrade',plotId:p.id});
+  assert.deepEqual(tower.traitOffer.options,['slingCrit','slingRate']);
+  const bot=createBot(sim,{skill:'good'}); sim.drainEvents();
+  bot.tick(DT);
+  assert.equal(tower.traitOffer,null);
+  assert.ok(sim.drainEvents().some(e=>e.type==='traitChosen' && e.traitId==='slingRate'));
+  // Keep the hero on the pad while the opening wave reaches the bot's log and horn thresholds.
+  until(sim,()=>s.enemies.length>=24);
+  bot.tick(.25);
+  assert.ok(!sim.drainEvents().some(e=>e.type==='reject' && e.reason==='locked'));
+});
 test('bot early calls depend on skill, observed DPS, barn distance and boss presence',()=>{
   const runner={id:1,type:'mouse',pathId:'N',d:1,x:-10,z:-43,hp:20,size:ENEMIES.mouse.size};
   function calls(skill,enemies,preview=[]) {
-    const s={gen:0,t:0,chapter:1,phase:'wave',mode:'story',run:{seed:1,retries:0},
+    const s={gen:0,t:0,chapter:1,skills:CHAPTERS[0].skills,phase:'wave',mode:'story',run:{seed:1,retries:0},
       stats:{dmgDealt:0},barn:{...MAP.barn,hp:100},hero:{x:-10,z:-43,ultReady:false},perks:{owned:[]},
       plots:[{id:'P',open:true,padX:-10,padZ:-43}],towers:[],enemies,crates:[],coins:[],money:0,
       wave:{latest:2,running:[],preview,nextIn:5,canCall:false}};
@@ -912,6 +1108,7 @@ test('all five chapters transition through their public phases and preserve towe
   sample(sim,{type:'build',plotId:'P0',family:'sling'});
   for (let ch=1;ch<=5;ch++) {
     assert.equal(s.chapter,ch);
+    assert.deepEqual(s.skills,['honey','rally','ult','logRoll'].slice(0,ch));
     until(sim,()=>s.phase===(ch===5?'victory':'chapterClear'),4000);
     if (ch===5) {
       assert.equal(sim.checkpoints.wave.cleared,undefined);
@@ -921,6 +1118,7 @@ test('all five chapters transition through their public phases and preserve towe
     const wallet=s.money, towers=s.towers.map(t=>[t.id,t.level,t.invested]);
     const resumed=createSim({data,save:sim.save()}).state;
     assert.equal(resumed.chapter,ch+1); assert.equal(resumed.phase,'chapterIntro');
+    assert.deepEqual(resumed.skills,['honey','rally','ult','logRoll'].slice(0,ch+1));
     assert.equal(resumed.money,wallet+CHAPTERS[ch].gift);
     sample(sim,{type:'nextChapter'});
     assert.equal(s.money,wallet+CHAPTERS[ch].gift); assert.equal(s.barn.hp,s.barn.maxHp);
@@ -934,7 +1132,7 @@ test('all five chapters transition through their public phases and preserve towe
 test('chapter checkpoints preserve the gift during build and replay the chapter-one opening',()=>{
   const data=quietField();
   data.CHAPTERS=CHAPTERS.slice(0,2);
-  data.WAVES=[[wave(group('boar'))],[wave(group('snail',1,'E')),wave(group('snail',1,'E'))]];
+  data.WAVES=[[wave(group('boar'))],[wave(group('snail')),wave(group('snail'))]];
   data.MAP.paths=MAP.paths.map(p=>({...p,points:[[-12.5,-8],[-12.5,-25],[0,-3.6]]}));
   data.TUNING.bossHpMul=[1/ENEMIES.boar.hp,1];
   const opening=createSim({data,seed:24});
@@ -1131,6 +1329,17 @@ function rollNear(boundary,above,width=0.001) {
   });
 }
 const ordinaryKillSeed=()=>seedFor(next=>next()>=LUCK.megaChance+Math.min(COIN.goldChance,PERK_RULE.maxGold));
+// Isolate global cards and lucky stars from local traits. Each normal grade is followed by its star draw.
+function normalUpgradeSeed(count,firstStar=()=>true) {
+  return seedFor(next=>{
+    for (let i=0;i<count;i++) {
+      if (next()>=0.70) return false;
+      const star=next();
+      if (i===0 && !firstStar(star)) return false;
+    }
+    return true;
+  });
+}
 
 test('toads use the first eligible wave and chance, skip bosses, and pay a jackpot on kill',()=>{
   for (const [type,above,toads] of [['mouse',false,1],['mouse',true,0],['boar',false,0]]) {
@@ -1178,6 +1387,7 @@ test('crate roulette applies each reward immediately and rain follows the hero f
   const order=['shower','ult','fever','star','xp','rain'];
   for (const [i,result] of order.entries()) {
     const c=arena(), h=c.s.hero;
+    c.s.chapter=3;
     h.xpNext=120;
     const far=tower(c,'cannon',1,null,h.x-3,h.z), nearTower=tower(c,'sling',1,null,h.x+2,h.z);
     c.rng=seedFor(next=>Math.floor(next()*order.length)===i);
@@ -1256,6 +1466,7 @@ test('rain resumes its remaining drops from a wave checkpoint without advancing 
 
 test('active fever and its decay grace survive a wave checkpoint and replay countdown',()=>{
   const data=quietField();
+  data.CHAPTERS[0].skills=CHAPTERS[2].skills;
   data.MAP.paths=[{...MAP.paths[0],points:[[-12.5,-8],[-12.5,-40]]}];
   data.WAVES=[[wave(group('ant',feverKills(1),'N',0,0)),wave(group('bear',1,'N',100))]];
   const sim=createSim({data}); sample(sim,{type:'skipIntro'}); ticks(sim,1);
@@ -1277,7 +1488,8 @@ test('paid upgrades roll stars at the configured chance, retain them across bran
   data.WAVES=[[wave(group('snail')),wave(group('bear',1,'N',100))]];
   for (const [above,expected] of [[false,1],[true,0]]) {
     const save=createSim({data}).save();
-    save.checkpoints.wave.rng=rollNear(LUCK.starChance,above);
+    save.checkpoints.wave.rng=normalUpgradeSeed(3,r=>above ? r>=LUCK.starChance && r<LUCK.starChance+0.001 :
+      r<LUCK.starChance && r>=LUCK.starChance-0.001);
     const sim=createSim({data,save}); sample(sim,{type:'skipIntro'}); ticks(sim,ticksFor(PAD.dwell));
     sample(sim,{type:'build',plotId:'P0',family:'sling'});
     const t=sim.state.towers[0]; assert.equal(t.stars,0);
@@ -1291,7 +1503,7 @@ test('paid upgrades roll stars at the configured chance, retain them across bran
     const replay=createSim({data,save:JSON.parse(JSON.stringify(sim.save()))});
     assert.equal(replay.state.towers[0].stars,t.stars); assert.equal(replay.towerInfo(t.id).dps,sim.towerInfo(t.id).dps);
     const capped=sim.save();
-    capped.checkpoints.wave.rng=rollNear(LUCK.starChance,false); capped.checkpoints.wave.towers[0].stars=LUCK.maxStars;
+    capped.checkpoints.wave.rng=normalUpgradeSeed(1,r=>r<LUCK.starChance); capped.checkpoints.wave.towers[0].stars=LUCK.maxStars;
     const last=createSim({data,save:capped}), cappedTower=last.state.towers[0];
     Object.assign(last.state.hero,{x:last.state.plots[0].padX,z:last.state.plots[0].padZ});
     until(last,()=>cappedTower.level===5);
@@ -1370,9 +1582,9 @@ test('bot rerolls follow planned families, all-common offers and lazy play',()=>
   }
 });
 
-test('rules version 9 round-trips luck state and rejects old rules or invalid saved luck',()=>{
-  const save=createSim().save(); assert.equal(RULES_VERSION,11); assert.equal(save.rules,RULES_VERSION);
-  for (const rules of [5,6,7,8]) assert.throws(()=>createSim({save:{...save,rules}}),/badSave/);
+test('current saves round-trip luck state and reject old rules or invalid saved luck',()=>{
+  const save=createSim().save(); assert.equal(save.rules,RULES_VERSION);
+  for (const rules of [5,6,7,8,RULES_VERSION-1]) assert.throws(()=>createSim({save:{...save,rules}}),/badSave/);
   for (const change of [cp=>cp.fever.gauge=1.01,cp=>cp.fever.t=FEVER.duration+DT,cp=>cp.feverGrace=-1,
     cp=>cp.wave.nextMod='other',cp=>cp.rain={ticks:-1,remaining:10}]) {
     const bad=structuredClone(save); change(bad.checkpoints.wave);
@@ -1454,7 +1666,7 @@ test('chapter-clear reload and normal advancement give the same build, one gift 
   assert.equal(resumed.state.phase,'chapterIntro'); near(resumed.state.phaseT,WAVE.intro);
   sample(sim,{type:'nextChapter'});
   const started=sim.drainEvents().filter(e=>e.type==='chapterStart');
-  assert.deepEqual(started,[{type:'chapterStart',chapter:2,newPaths:ch.newPaths,unlocked:ch.unlock,gift:ch.gift}]);
+  assert.deepEqual(started,[{type:'chapterStart',chapter:2,road:sim.state.road,previousSpawnD:0,newPaths:ch.newPaths,unlocked:ch.unlock,gift:ch.gift}]);
   assert.deepEqual(opening.filter(e=>e.type==='chapterStart'),started);
   ticks(resumed,ticksFor(WAVE.intro)-1); assert.equal(resumed.state.phase,'chapterIntro'); ticks(resumed,1);
   const normal=createSim({data,save:sim.save()});
@@ -1627,9 +1839,10 @@ test('endless exhausted perk pool offers the fallback and picking it awards chap
 
 test('maximum-load tick measurement with 300 active enemies and every plot armed',t=>{
   const data={TUNING:{...TUNING,countMul:Array(5).fill(1),chapterHpMul:Array(5).fill(1000),xpBase:1e9},
-    WAVES:CHAPTERS.map(()=>[wave(...['N','S','E','W'].map(path=>group('beetle',50,path,0,0)),group('crow',50,'N',0,0),group('crow',50,'E',0,0))])};
+    WAVES:CHAPTERS.map(()=>[wave(group('beetle',200,'N',0,0),group('crow',100,'N',0,0))])};
   const save=createSim({data}).save(),cp=save.checkpoints.wave;
   cp.chapter=5; Object.assign(cp.wave,{latest:4,latestIndex:-1,next:5,hpMul:1});
+  cp.road.spawnD=MAP.burrows[4].spawnD;
   cp.unlocked=[...TOWER_ORDER]; cp.openPaths=MAP.paths.map(p=>p.id);
   cp.towers=cp.plots.map((p,i)=>{
     p.towerId=++cp.nextId;

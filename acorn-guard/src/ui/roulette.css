@@ -1,0 +1,181 @@
+/* The upgrade roulette: a dim over the field and a big wheel in the middle. */
+.ag-roll {
+  position:absolute; inset:0; z-index:11; display:grid; place-items:center; pointer-events:auto; touch-action:manipulation;
+  padding:calc(var(--safe-t) + 64px) calc(var(--safe-r) + 12px) calc(var(--safe-b) + 14px) calc(var(--safe-l) + 12px);
+  background:linear-gradient(transparent 58%,rgba(38,24,12,.82) 84%),radial-gradient(ellipse 100% 75% at 50% 40%,rgba(46,29,14,.5) 0,rgba(46,29,14,.84) 80%);
+  font-family:var(--font); animation:ag-roll-fade 140ms ease-out both; overflow:hidden;
+}
+@keyframes ag-roll-fade { from { opacity:0; } }
+.ag-roll-stage {
+  position:relative; display:flex; flex-direction:column; align-items:center; gap:10px;
+  width:min(100%,372px); max-height:100%;
+}
+.ag-roll-title {
+  padding:2px 14px 3px; border:2.5px solid var(--ink); border-radius:14px; background:var(--paper); color:var(--ink);
+  box-shadow:0 3px 0 #735031; font-size:17px; white-space:nowrap;
+}
+.ag-roll-wheel {
+  position:relative; flex:none; width:min(68vw,270px,33dvh); aspect-ratio:1; margin-top:14px; isolation:isolate;
+  animation:ag-roll-in 200ms cubic-bezier(.2,1.5,.4,1) both;
+}
+@keyframes ag-roll-in { from { scale:.5; opacity:0; } }
+/* The still frame: rim, drop shadow, bulbs. */
+.ag-roll-track {
+  position:absolute; inset:0; border:4px solid var(--ink); border-radius:50%; background:#a86a3f; overflow:hidden;
+  box-shadow:0 6px 0 #5a3a22,0 7px 0 3px #fff6df,0 14px 26px rgba(30,18,8,.5);
+}
+.ag-roll-bulbs { position:absolute; inset:-5px; z-index:2; pointer-events:none; }
+.ag-roll-bulbs i { position:absolute; inset:0; transform:rotate(var(--turn)); }
+.ag-roll-bulbs i::before {
+  content:''; position:absolute; left:50%; top:1px; width:9px; height:9px; margin-left:-4.5px; border-radius:50%;
+  background:#fff3b8; border:1.5px solid var(--ink); animation:ag-roll-bulb 360ms steps(1) infinite;
+}
+.ag-roll-bulbs i:nth-child(even)::before { animation-delay:180ms; }
+@keyframes ag-roll-bulb { 50% { background:#ff9d4d; box-shadow:0 0 7px 2px #ffcf6a; } }
+.ag-roll-landed .ag-roll-bulbs i::before { animation-duration:170ms; }
+/* The disc turns: its paint (the wedges) is set from the script. */
+.ag-roll-disc { position:absolute; inset:9px; border-radius:50%; will-change:transform; box-shadow:inset 0 0 0 2px #ffe8b6; }
+.ag-roll-lit { position:absolute; inset:0; border-radius:50%; opacity:0; }
+.ag-roll-landed .ag-roll-lit { opacity:.3; animation:ag-roll-blink 260ms steps(1) 5; }
+@keyframes ag-roll-blink { 0% { opacity:.8; } 50% { opacity:0; } }
+.ag-roll-wedge { position:absolute; inset:0; transform:rotate(var(--turn)); pointer-events:none; }
+.ag-roll-wedge > b {
+  position:absolute; left:50%; top:4.5%; translate:-50% 0; color:var(--ink); font-size:clamp(13px,4.3vw,17px); white-space:nowrap;
+}
+.ag-roll-wedge[data-symbol="trait"] > b { color:#2f5b1c; }
+.ag-roll-wedge > .ag-art {
+  position:absolute; left:50%; top:16.5%; width:15%; height:15%; translate:-50% 0;
+  filter:drop-shadow(0 1px 0 rgba(100,66,44,.5));
+}
+.ag-roll-wedge[data-symbol="jackpot"] > .ag-art { top:3.5%; width:11%; height:11%; }
+.ag-roll-sure .ag-roll-wedge[data-symbol="up"] { opacity:.32; }
+/* The hub does not turn: it shows whose upgrade this is and the level it reaches. */
+.ag-roll-face {
+  position:absolute; inset:31%; z-index:3; display:grid; place-items:center; border-radius:50%;
+  border:3px solid var(--ink); background:#fff6df; box-shadow:inset 0 -4px 0 #ecd3a3,0 3px 0 rgba(59,36,20,.35);
+}
+.ag-roll-face-art { display:grid; place-items:center; width:74%; height:74%; margin-top:-8%; }
+.ag-roll-face-art > svg { width:100%; height:100%; }
+.ag-roll-face > b {
+  position:absolute; left:50%; bottom:-9px; translate:-50% 0; padding:0 8px 1px; white-space:nowrap;
+  border:2px solid var(--ink); border-radius:10px; background:#ffdf90; font-size:13px;
+}
+.ag-roll-pointer {
+  position:absolute; z-index:4; left:50%; top:-19px; width:34px; height:42px; margin-left:-17px;
+  transform-origin:50% 24%; filter:drop-shadow(0 3px 0 rgba(30,18,8,.45));
+}
+.ag-roll-pointer > svg { display:block; width:100%; height:100%; }
+.ag-roll-landed .ag-roll-pointer { animation:ag-roll-nod 400ms cubic-bezier(.3,1.7,.5,1) both; }
+@keyframes ag-roll-nod { 0% { transform:translateY(-7px) scale(1.22); } 100% { transform:none; } }
+/* The result shouted over the wheel, as a sticker. */
+.ag-roll-cheer {
+  position:absolute; z-index:5; left:50%; top:50%; translate:-50% -50%; rotate:-6deg; white-space:nowrap;
+  padding:2px 20px 5px; border:3.5px solid var(--ink); border-radius:20px; background:#fff3d4; color:var(--ink);
+  box-shadow:0 5px 0 #735031,0 0 0 4px rgba(255,255,255,.55); font-size:38px; line-height:1.12;
+  animation:ag-roll-cheer 460ms cubic-bezier(.2,1.8,.4,1) both;
+}
+.ag-roll[data-grade="trait"] .ag-roll-cheer { background:#c9ea8d; font-size:44px; }
+.ag-roll[data-grade="jackpot"] .ag-roll-cheer { background:#ffcd3c; font-size:52px; rotate:-9deg; animation-duration:560ms; }
+@keyframes ag-roll-cheer { from { scale:.2; opacity:0; } 55% { opacity:1; } }
+.ag-roll[data-grade="trait"] .ag-roll-track { box-shadow:0 0 0 6px #c7e886,0 0 34px 16px rgba(190,230,120,.8),0 6px 0 #5a3a22; }
+.ag-roll[data-grade="jackpot"] .ag-roll-track { box-shadow:0 0 0 6px #ffd75e,0 0 44px 22px rgba(255,214,94,.9),0 6px 0 #5a3a22; }
+.ag-roll[data-grade="jackpot"] .ag-roll-wheel::before {
+  content:''; position:absolute; inset:-46%; z-index:-1; border-radius:50%;
+  background:repeating-conic-gradient(from 6deg,transparent 0 12deg,rgba(255,224,130,.75) 13deg 22deg,transparent 23deg 30deg);
+  mask-image:radial-gradient(circle,#000 38%,transparent 70%); -webkit-mask-image:radial-gradient(circle,#000 38%,transparent 70%);
+  animation:ag-roll-rays 6s linear infinite;
+}
+@keyframes ag-roll-rays { to { rotate:360deg; } }
+/* A flash across the screen when the wheel stops on something good. */
+.ag-roll[data-grade="trait"]::after,.ag-roll[data-grade="jackpot"]::after {
+  content:''; position:absolute; inset:0; pointer-events:none; background:radial-gradient(circle at 50% 40%,#fffbe0,transparent 62%);
+  animation:ag-roll-flash 420ms ease-out both;
+}
+@keyframes ag-roll-flash { from { opacity:.9; } to { opacity:0; } }
+#ui.ag-no-flash .ag-roll::after { display:none; }
+/* What the spin gave. */
+.ag-roll-panel {
+  display:flex; flex-direction:column; align-items:stretch; gap:6px; width:100%; min-height:96px; margin-top:16px;
+  text-align:center; color:#fff6df;
+}
+.ag-roll-odds { display:flex; justify-content:center; gap:6px; font-size:14px; }
+.ag-roll-odds > span,.ag-roll-odds > b {
+  padding:1px 9px 2px; border:2px solid var(--ink); border-radius:11px; background:#fff3d8; color:var(--ink);
+}
+.ag-roll-odds > .ag-roll-odd-trait,.ag-roll-odds > b { background:#bfe38c; }
+.ag-roll-odds > .ag-roll-odd-jackpot { background:#ffc93f; }
+.ag-roll-line { font-size:21px; text-shadow:0 2px 0 rgba(30,18,8,.6); animation:ag-roll-rise 260ms ease-out both; }
+.ag-roll-stat {
+  align-self:center; display:flex; align-items:baseline; gap:7px; padding:3px 14px 5px; border:2.5px solid var(--ink);
+  border-radius:14px; background:var(--paper); color:var(--ink); box-shadow:0 3px 0 #735031; font-size:16px;
+  animation:ag-roll-rise 260ms 90ms ease-out both;
+}
+.ag-roll-stat > s { color:#8a6a4c; text-decoration:none; font-size:18px; }
+.ag-roll-stat > i { font-style:normal; color:#8a6a4c; }
+.ag-roll-stat > b { color:#2f7d32; font-size:25px; }
+.ag-roll-note { font-size:13px; color:#ffe9c0; }
+.ag-roll-hint { min-height:16px; font-size:13px; color:#ffe9c0; opacity:.9; text-shadow:0 1px 0 rgba(30,18,8,.6); }
+@keyframes ag-roll-rise { from { translate:0 10px; opacity:0; } }
+.ag-roll-panel .ag-trait-cards { grid-template-columns:1fr; gap:8px; padding:2px 0; }
+#ui .ag-roll-panel .ag-trait-card {
+  min-height:68px; padding:9px 12px 10px; border:3px solid var(--ink); border-radius:16px; background:linear-gradient(140deg,#f6fbdc,#dcedb0);
+  box-shadow:inset 0 0 0 2px #fffdf1,0 4px 0 #5b6b33; animation:ag-roll-deal 300ms cubic-bezier(.2,1.3,.4,1) var(--deal,0s) both;
+}
+.ag-roll-panel .ag-trait-card { color:var(--ink); text-align:left; }
+.ag-roll-panel .ag-trait-card > b { font-size:21px; }
+.ag-roll-panel .ag-trait-card > small { font-size:12px; padding:1px 7px 2px; }
+.ag-roll-panel .ag-trait-card > span { font-size:14px; }
+#ui .ag-roll-panel .ag-trait-won { background:linear-gradient(140deg,#fff5bb,#f6c95a); box-shadow:inset 0 0 0 2px #fffdf1,0 4px 0 #87612d,0 0 18px 6px rgba(255,220,110,.75); }
+.ag-roll-panel .ag-trait-won > small { background:#fff6d6; color:#7a4d12; }
+.ag-roll-panel .ag-trait-lost { opacity:.35; }
+@keyframes ag-roll-deal { from { translate:0 26px; scale:.9; opacity:0; } }
+/* Confetti thrown from the wheel. */
+.ag-roll-burst { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+.ag-roll-burst i {
+  position:absolute; width:11px; height:11px; margin:-5px; border:1.5px solid rgba(58,36,20,.7); border-radius:3px;
+  animation:ag-roll-bit 1050ms cubic-bezier(.12,.7,.3,1) both;
+}
+.ag-roll-burst i.ag-roll-leafbit { width:10px; height:16px; border-radius:80% 5% 80% 10%; }
+@keyframes ag-roll-bit {
+  from { transform:translate(0,0) rotate(0) scale(.4); opacity:1; }
+  70% { opacity:1; }
+  to { transform:translate(var(--dx),calc(var(--dy) + 90px)) rotate(var(--spin)) scale(1); opacity:0; }
+}
+.ag-roll-still .ag-roll-cheer,.ag-roll-still .ag-roll-pointer,.ag-roll-still .ag-roll-lit,.ag-roll-still .ag-roll-wheel,
+.ag-roll-still .ag-roll-bulbs i::before,.ag-roll-still .ag-roll-wheel::before,.ag-roll-still .ag-trait-card { animation:none; }
+@media (prefers-reduced-motion:reduce) {
+  .ag-roll,.ag-roll-cheer,.ag-roll-pointer,.ag-roll-lit,.ag-roll-wheel,.ag-roll-bulbs i::before,.ag-roll-wheel::before,
+  .ag-roll-panel .ag-trait-card,.ag-roll-line,.ag-roll-stat { animation:none; }
+}
+@media (max-height:560px) {
+  .ag-roll { padding-top:calc(var(--safe-t) + 8px); }
+  .ag-roll-stage { flex-direction:row; flex-wrap:wrap; justify-content:center; width:min(100%,720px); }
+  .ag-roll-title,.ag-roll-hint { display:none; }
+  .ag-roll-wheel { width:min(44dvh,230px); margin-top:8px; }
+  .ag-roll-panel { width:min(52%,340px); margin-top:0; align-self:center; }
+}
+
+#ui .ag-tower-actions .ag-upgrade {
+  display:flex; flex:1.3; flex-direction:column; align-items:center; justify-content:center;
+  gap:2px; background:#ffdf90; line-height:1.1;
+}
+#ui .ag-tower-actions .ag-upgrade small { font-size:11px; color:#63421e; }
+.ag-tower-traits { display:flex; align-items:center; flex-wrap:wrap; gap:3px; }
+#ui .ag-trait-chip {
+  padding:1px 5px; border:1px solid #a58b4b; border-radius:8px;
+  color:#53441f; background:#f6e8b7; font-size:11px; line-height:1.25;
+}
+.ag-roll-choices { margin-top:5px; }
+.ag-roll-choices > b { font-size:14px; }
+.ag-trait-cards {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,154px),1fr)); gap:6px; padding:3px 2px;
+}
+#ui .ag-trait-card {
+  display:grid; grid-template-columns:1fr auto; align-content:center; align-items:center; gap:3px;
+  min-width:0; min-height:46px; padding:5px 7px; text-align:left; font-size:14px;
+  border-radius:11px; background:#f2f4d7; box-shadow:0 2px 0 #837143;
+}
+.ag-trait-card > b { font-size:16px; }
+.ag-trait-card small { padding:1px 5px; border-radius:6px; font-size:11px; background:#d8e6ac; color:#415529; }
+.ag-trait-card > span { grid-column:1/-1; color:#5c503d; font-size:12px; line-height:1.2; }
+}

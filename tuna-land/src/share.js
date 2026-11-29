@@ -9,6 +9,7 @@ import { GAME_NAME } from './brand.js';
 import { CARD_IDS } from './cards.js';
 import { loadName, cleanName, NAME_MAX } from './nick.js';
 import { formatClock } from './ui.js';
+import { PLAY_LAND } from './playland.js';
 
 const VERSION = 1;
 const MAX_SEC = 360000; // 100시간
@@ -44,9 +45,13 @@ function shareRecord(game) {
   return { v: VERSION, n: loadName() || '', t, r: Math.round(s.revenue || 0), c: Math.round(s.caught || 0), f: fair ? 1 : 0 };
 }
 
+// play land 안드로이드 앱 안의 주소는 https://localhost/…라서 받은 사람이 열 수 없다: 사이트의 공개 주소로 보낸다
+const APP_SHARE_BASE = 'https://nydad.github.io/play-land/tuna-land/';
+
 // 지금 주소에서 ?…·#…만 뗀다(파일로 연 판은 location.origin이 'null'인 브라우저가 있어 origin을 쓰지 않는다)
 function shareUrl(rec) {
-  return `${location.href.replace(/[?#].*$/, '')}#r=${encode(rec)}`;
+  const base = PLAY_LAND && globalThis.Capacitor?.isNativePlatform?.() ? APP_SHARE_BASE : location.href.replace(/[?#].*$/, '');
+  return `${base}#r=${encode(rec)}`;
 }
 
 // 링크의 기록을 읽는다: 모양이 어긋나면 null

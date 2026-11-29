@@ -95,8 +95,15 @@ export class Items {
     for (const log of s.logs) {
       let rec = null;
       for (const row of this.rolling) if (row.id === log.id) rec = row;
-      if (!rec) this.rolling.push(rec = { id: log.id, age: 0, x: 0, z: 0, yaw: 0, spin: 0, frame });
-      rec.x = log.x; rec.z = log.z; rec.yaw = log.yaw; rec.spin = log.d / r; rec.frame = frame;
+      if (!rec) this.rolling.push(rec = { id: log.id, age: 0, x: 0, z: 0, yaw: log.yaw, d: log.d, spin: 0, frame });
+      // At a bend the road turns a quarter: the log swings round in a moment instead of snapping. It reads the
+      // same end for end, so it swings the short way (mod π) and rolls by the cosine of its lag, which keeps
+      // the roll the right way round and continuous through the swing.
+      let lag = log.yaw - rec.yaw;
+      lag -= Math.PI * Math.round(lag / Math.PI);
+      rec.yaw += lag * Math.min(1, dt * 14);
+      rec.spin += Math.cos(log.yaw - rec.yaw) * (log.d - rec.d) / r;
+      rec.d = log.d; rec.x = log.x; rec.z = log.z; rec.frame = frame;
       const k = Math.min(1, rec.age / LOG_DROP), fall = (1 - k) ** 2;
       const ground = this.terrain.height(log.x, log.z);
       if (rec.age < LOG_DROP && rec.age + dt >= LOG_DROP) {
@@ -106,10 +113,11 @@ export class Items {
         fx.feel.bump(0.1);
       }
       rec.age += dt;
-      const ax = Math.cos(log.yaw), az = -Math.sin(log.yaw), bx = -az, bz = ax;
+      // a: along the log as drawn; b: the march (toward the barn), where the dust it kicks up goes.
+      const ax = Math.cos(rec.yaw), az = -Math.sin(rec.yaw), bx = Math.sin(log.yaw), bz = Math.cos(log.yaw);
       const y = ground + r + 1.5 * fall + 0.09 * Math.abs(Math.sin(log.d * 1.7)) * k;
       const size = 0.7 + 0.3 * k;
-      layer.add(place(log.x, y, log.z, size, size, size, log.yaw, rec.spin));
+      layer.add(place(log.x, y, log.z, size, size, size, rec.yaw, rec.spin));
       for (let i = -1; i <= 1; i++)
         fx.mark(log.x + ax * i * 0.72, ground + 0.036, log.z + az * i * 0.72, 0.95 * size, 0x33213c, 0.5 * (1 - 0.6 * fall), 0);
       if (!emit || k < 1) continue;

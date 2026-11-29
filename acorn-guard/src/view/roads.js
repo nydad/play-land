@@ -6,7 +6,9 @@ import { sampleRoute } from './camera.js';
 // chevrons, the burrow markers, the minimap and the edge arrows paint a road the same colour, so "the blue
 // road" means one thing everywhere.
 export const ROAD_TINTS = Object.freeze({ N: 0x4db8ff, E: 0xff6fae, W: 0x3fd6a8, S: 0xa98bff });
-export const roadColor = id => '#' + (ROAD_TINTS[id] ?? 0xfff1cd).toString(16).padStart(6, '0');
+const ROAD_CSS = Object.fromEntries(Object.entries(ROAD_TINTS).map(([id, c]) => [id, '#' + c.toString(16).padStart(6, '0')]));
+// The CSS colour of a road (the minimap redraws it several times a second: no new strings).
+export const roadColor = id => ROAD_CSS[id] ?? '#fff1cd';
 // The chevrons run over the last CHEVRON_RUN m before the barn door (the terrain's own march arrows stop there).
 export const CHEVRON_RUN = 10.5;
 
@@ -90,7 +92,9 @@ export class RoadCues {
     this.sample = {};
   }
   add(layer, matrix, tint, alpha) {
-    layer.mesh.geometry.attributes.aFade.setX(layer.add(matrix, tint), alpha);
+    // add() may grow the layer into a new mesh: read the attribute after it.
+    const i = layer.add(matrix, tint);
+    layer.mesh.geometry.attributes.aFade.setX(i, alpha);
   }
   march(route, tint, level, t) {
     const v = this.sample, end = route.length - 0.9, start = route.length - CHEVRON_RUN, gap = 2.15;

@@ -26,9 +26,14 @@ const MATCH = new Map(Object.keys(ENEMIES).map(type => {
   return [type, row];
 }));
 export const matchup = (type, dtype) => MATCH.get(type)?.[dtype] ?? 1;
-// A runner (fast archetype) or anything in the air right now: the rapid sling's prey.
-const PREY = new Set([...SPECIES].filter(([, tags]) => tags.includes('fast') || tags.includes('flying')).map(([type]) => type));
-export const huntable = e => e.flying || PREY.has(e.type);
+// A branch special `hunt: { mul, tags }` hits animals carrying one of its threat tags harder: the rapid
+// sling runners and flyers, the sniper elites, bosses and armour. Flying counts while airborne,
+// tank for a crowned elite as well as a boss.
+const SPECIES_TAGS = new Map([...SPECIES].map(([type, tags]) => [type, new Set(tags)]));
+export const huntable = (e, tags) => tags.some(tag =>
+  tag === 'flying' ? e.flying || SPECIES_TAGS.get(e.type)?.has('flying') :
+  tag === 'tank' ? !!e.elite || SPECIES_TAGS.get(e.type)?.has('tank') :
+  SPECIES_TAGS.get(e.type)?.has(tag));
 // A live animal: species matchups, plus the tank row for a crowned elite (bosses carry it already).
 export const matchupOf = (e, dtype) => matchup(e.type, dtype) *
   (e.elite && !ENEMIES[e.type]?.boss ? MATCHUP.tank?.[dtype] ?? 1 : 1);

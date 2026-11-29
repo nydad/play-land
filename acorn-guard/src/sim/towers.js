@@ -44,7 +44,7 @@ export function model(c, family, level, key, stars=0) {
     slow: Math.min(STATUS.maxSlow,get('slow',b.slow ?? 0)), wet: b.wet ?? 0, pierce: b.pierce ?? 1,
     freezeEvery: b.freezeEvery ?? 0, freezeDur: b.freezeDur ?? 0, shots: b.shots ?? owls?.count ?? 1,
     bees: b.bees ? get('bees',b.bees) : 0, poison: scaledDamage(b.poison ?? 0), poisonMax: b.poisonMax ?? 0,
-    shred: b.shred ?? 0, melt: b.melt ?? 0, hunt: b.hunt ?? 0, chains: b.chains ? get('chains',b.chains) : 1, jump: b.jump ?? 0, stun: b.stun ?? 0,
+    shred: b.shred ?? 0, melt: b.melt ?? 0, hunt: b.hunt ?? null, chains: b.chains ? get('chains',b.chains) : 1, jump: b.jump ?? 0, stun: b.stun ?? 0,
     detect: family==='lantern'?get('range',detect):detect, fear: b.fear ? Math.min(STATUS.maxSlow,get('slow',b.fear)) : 0,
     rangeBuff: b.rangeBuff ?? 0, dmgBuff: b.dmgBuff ?? 0,
     crit: damage ? Math.min(PERK_RULE.maxCrit,get('crit',STATUS.baseCrit+(b.crit ?? 0))) : 0,

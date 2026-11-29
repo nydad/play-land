@@ -79,8 +79,8 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   const cover=area && e.hidden && !e.revealed ? STATUS.hiddenAreaDamage : 1;
   const base=p.dmg*scale*cover*(e.boss && p.by==='ult' ? ULT.bossDamage : 1);
   // Archetype matchups (§20.D D1) come before armor: e.g. armored takes phys ×0.5, runners blast ×0.6.
-  // Third round: the rapid sling hunts runners and flyers (`hunt` ×).
-  const prey=p.hunt && huntable(e) ? p.hunt : 1, affinity=(e.rolling?table.rolling:1)*matchupOf(e,p.dtype);
+  // Fourth round: branch specials hunt their prey (`hunt: { mul, tags }`).
+  const prey=p.hunt && huntable(e,p.hunt.tags) ? p.hunt.mul : 1, affinity=(e.rolling?table.rolling:1)*matchupOf(e,p.dtype);
   const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey;
   // Third round: say it once per tower family and animal when the matchup leaves little.
   if (affinity<=STATUS.resistNote && p.by==='tower') {

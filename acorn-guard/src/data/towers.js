@@ -37,14 +37,17 @@ export const TOWERS = {
     roles('attack', ['fast', 'flying', 'tank'], ['armored', 'swarm']),
     // v2: Lv2 hits 13 (was 12), so the first upgrade adds more damage per acorn than a new Lv1 sling.
     [shot(7, 1.6, 5.5), shot(13, 1.8, 5.5), shot(22, 2, 6)],
-    // Third round: the two branches split their prey. The sniper keeps the long reach, the crit and
-    // the armour-piercing dart for elites, bosses and shells; the rapid sling hits runners and
-    // anything in the air 1.6× (`hunt`), where the sniper used to tie it.
-    branch('sniper', '저격 망루', '보스·정예·갑옷 한 마리에 좋아요 · 아주 멀리서 갑옷을 뚫는 한 발',
-      [shot(154, 0.55, 10), shot(230, 0.6, 12, { crit: 0.25 })],
+    // Third/fourth round: the two branches split their prey (`hunt`). The sniper keeps the long reach,
+    // the crit and the armour-piercing dart and hits elites, bosses and armour 2.4× (at Lv5 it did
+    // 160-200 DPS on anything, the least per acorn of every Lv5 branch); the rapid sling hits runners
+    // and anything in the air 1.6×.
+    branch('sniper', '저격 망루', '보스·정예·갑옷 한 마리에 좋아요 · 그들에게 2.4배, 아주 멀리서',
+      [shot(154, 0.55, 10, { hunt: { mul: 2.4, tags: ['tank', 'armored'] } }),
+       shot(230, 0.6, 12, { crit: 0.25, hunt: { mul: 2.4, tags: ['tank', 'armored'] } })],
       { air: true, dtype: 'pierce', limit: 8, strong: ['tank', 'armored', 'flying'], weak: ['swarm'] }),
     branch('rapid', '연발 새총', '빠른 적과 하늘 무리에 좋아요 · 그들에게 1.6배',
-      [shot(19, 1.5, 6, { shots: 3, hunt: 1.6 }), shot(23, 1.8, 6.5, { shots: 4, hunt: 1.6 })],
+      [shot(19, 1.5, 6, { shots: 3, hunt: { mul: 1.6, tags: ['fast', 'flying'] } }),
+       shot(23, 1.8, 6.5, { shots: 4, hunt: { mul: 1.6, tags: ['fast', 'flying'] } })],
       { strong: ['fast', 'flying'], weak: ['armored', 'swarm'] })),
   cannon: family('cannon', '밤송이 대포', '밤송이가 터져 땅 위의 무리를 맞혀요', 1, 150, false, 'blast',
     roles('attack', ['swarm', 'armored'], ['fast', 'flying', 'hidden']),
@@ -93,10 +96,12 @@ export const TOWERS = {
     branch('storm', '천둥 버섯', '빠른 무리·줄지은 갑옷에 좋아요 · 번개가 열 마리까지 튀어요',
       [arc(134, 1, 6.0, 7, 3.2), arc(197, 1.2, 6.5, 10, 3.2)],
       { strong: ['fast', 'armored'], weak: ['tank', 'flying'] }),
-    branch('coil', '감전 버섯', '정예·보스 한 마리에 좋아요 · 큰 번개와 기절',
+    branch('coil', '감전 버섯', '정예·보스 한 마리에 좋아요 · 그들에게 1.8배, 큰 번개와 기절',
       // Third round: a tighter bolt (splash 0.3/0.4) so the coil is the single-target branch and the
-      // storm owns crowds and runners.
-      [{ ...arc(269, 0.8, 6.0, 1), stun: 0.5, splash: 0.3 }, { ...arc(482, 0.9, 6.5, 1), stun: 0.5, splash: 0.4 }],
+      // storm owns crowds and runners. Fourth round: 1.8× on elites and bosses (`hunt`), where it
+      // trailed the cheaper sniper per acorn.
+      [{ ...arc(269, 0.8, 6.0, 1), stun: 0.5, splash: 0.3, hunt: { mul: 1.8, tags: ['tank'] } },
+       { ...arc(482, 0.9, 6.5, 1), stun: 0.5, splash: 0.4, hunt: { mul: 1.8, tags: ['tank'] } }],
       { strong: ['tank', 'armored'], weak: ['swarm', 'flying'] })),
   mirror: family('mirror', '햇살 거울', '한 적을 오래 비출수록 세져요', 5, 250, true, 'beam',
     // Third round: the role tags follow the duels. A beam that has to start over on every new body is

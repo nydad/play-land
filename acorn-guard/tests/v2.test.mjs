@@ -279,7 +279,7 @@ test('v2 resistances show: a cannon shell on a weasel flags the hit and says so 
 
 test('v2 branch specials: the rapid sling hunts runners and flyers, the hornet melts its target', () => {
   const c = arena();
-  const dart = hunt => { const p = payload(c, null, 'sling', 'rapid', 10, 'phys', true); p.hunt = hunt; return p; };
+  const dart = mul => { const p = payload(c, null, 'sling', 'rapid', 10, 'phys', true); p.hunt = { mul, tags: ['fast', 'flying'] }; return p; };
   const hp = e => { e.hp = e.maxHp = 1e6; return e; };
   const dealt = (e, p) => { const before = e.hp; hit(c, e, p, e.x, e.z); return before - e.hp; };
   assert.equal(dealt(hp(spawn(c, 'weasel', 'N', 1, false, 2)), dart(1.6)), 16);
@@ -290,7 +290,12 @@ test('v2 branch specials: the rapid sling hunts runners and flyers, the hornet m
   hit(c, target, sting, target.x, target.z);
   assert.equal(dealt(target, payload(c, null, 'cannon', null, 10, 'elec', false)), 13);
   assert.equal(TOWERS.hive.branches.B.levels[1].melt, 0.3);
-  assert.ok(TOWERS.sling.branches.B.levels.every(l => l.hunt === 1.6));
+  assert.ok(TOWERS.sling.branches.B.levels.every(l => l.hunt.mul === 1.6));
+  // The sniper hunts crowned elites, bosses and armour.
+  const bolt = () => { const p = payload(c, null, 'sling', 'sniper', 10, 'pierce', true); p.hunt = TOWERS.sling.branches.A.levels[1].hunt; return p; };
+  const elite = hp(spawn(c, 'mouse', 'N', 1, true, 5)), plain = hp(spawn(c, 'mouse', 'N', 1, false, 6));
+  assert.equal(dealt(elite, bolt()), 10 * 2.4 * MATCHUP.tank.pierce);
+  assert.equal(dealt(plain, bolt()), 10);
 });
 
 test('v2 a branch picked while short of acorns waits at Lv3 and the upgrade button buys Lv4', () => {

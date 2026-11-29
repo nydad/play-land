@@ -1,6 +1,100 @@
 # 도토리 수비대: 다음에 할 일
 
-2026-11-29 v2.0.0(5차 플레이 의견까지)을 올리면서 남긴 목록이다. 근거와 수치는 `docs/balance-report.txt`(v2.0 절), 설계는 `docs/CONTRACT.md` §21과 `docs/DESIGN.md` §25에 있다.
+2026-11-29 기준. **v2.1 리뉴얼 작업이 `acorn-guard` 브랜치에 진행 중인 상태로 올라가 있다.** `main`, GitHub Pages, APK는 v2.0.0 그대로다(v2.1은 아직 배포하면 안 된다. 새 스킬에 버튼이 없다).
+
+- 6차 플레이 의견: "사방을 막아야 해서 운영이 애매", "도토리가 사라진다", "터를 더", "몬스터를 더", "사거리 긴 타워로 다른 방향도 커버", "속도감", "장 넘어갈 때 확인 버튼 있는 브리핑", "전체가 밋밋, 리뉴얼 요소가 있어야", "대장 스킬이 단조롭다(전체 버프 같은 것)", "나무 터 위치를 모르겠다", "장이 넘어가면 색 바뀐 강화판 몬스터", "날아오는 적도 기존 길로".
+- 저장 규칙 번호가 **11**이 됐다(`src/sim/checkpoint.js`). 배포하면 v2.0 진행 저장은 이어지지 않는다.
+- 검사: `node tests/run.mjs`(207개 통과), `node tools/validate-data.mjs`(PASS), `npx vite build`, `AG_CHROMIUM=/opt/pw-browsers/chromium node tests/smoke.mjs`(통과). 마지막 커밋 기준.
+
+## v2.1에서 끝낸 것 (시뮬레이션 + 테스트까지)
+
+| 무엇 | 어디 | 화면(UI) |
+| --- | --- | --- |
+| 도토리가 사라지지 않는다. 가까이 떨어진 것은 더미로 합쳐진다(`COIN.pileR` 0.75m) | `src/sim/economy.js` `coins()`·`pile()`, `src/view/items.js`(더미 크기) | 됨 |
+| 하늘길(A1·A2) 삭제. 까마귀는 네 길 위를 웨이브마다 번갈아 난다 | `src/data/map.js`, `waves.js`, `chapters.js`, `tools/validate-data.mjs` | 됨 |
+| 터 53곳: 길마다 2곳 추가(N12·N13 … S12·S13) | `src/data/map.js` | 됨 |
+| **언덕 터** H1~H4(길과 길 사이). 그 위 초소는 사거리·탐지·물결 반경 ×1.35(`HIGH_GROUND.range`) | `src/sim/world.js` `reachOf`, `src/sim/towers.js` `plotReach`·`model()`, 둔덕 모델 `src/art/village.js` `makeHillBase` | 둔덕은 보임. 판(트레이)에 '언덕 터' 글자 없음 |
+| **색깔 단계**: 다시 나오는 종은 붉은→푸른→보랏빛→검은(체력·빠르기·도토리 증가) | `src/data/enemies.js` `TIERS`·`tierOf`·`tierName`, `src/sim/enemies.js`, 색 입히기 `src/view/enemies.js` | 색은 보임. 이름('붉은 들쥐')은 화면에 아직 안 씀 |
+| **단계 성질**: 붉은=체력 절반 아래서 1.3배 빨라짐, 푸른=느려짐·얼음·기절 0.6배, 보랏빛=2초 안 맞으면 초당 2.5% 회복, 검은=첫 한 방 무효 | `TIER_TRAIT`(`src/data/enemies.js`), `src/sim/enemies.js` `moveEnemies`, `src/sim/combat.js` `hit()`·`frostResist` | **표시 없음**(`e.angry`·`e.healing`·`e.shield`, 이벤트 `shieldBreak`) |
+| **응원 나팔**(명령 `rally`): 모든 초소 공격 속도 +35% 8초, 기절·고장 초소 즉시 깨움, 대기 40초. 카드 2장(긴 나팔 소리·재빠른 나팔) | `RALLY`(`constants.js`), `src/sim/combat.js` `startRally`, `src/data/perks.js` | **버튼 없음** |
+| **통나무 굴리기**(명령 `logRoll`): 길 4m 안에 서서 쓰면 통나무가 굴 쪽으로 18m 굴러가며 걷는 적을 한 번씩 치고 3m 밀어냄, 대기 30초 | `LOGROLL`·`DAMAGE.crush`(`constants.js`), `src/sim/combat.js` `startLogRoll`·`logs`, 상태 `s.logs[{pathId,d,x,z,yaw}]` | **버튼·통나무 모델 없음** |
+| 템포: 동물 1.3배·체력과 도토리는 1/1.3, 웨이브 일정을 `TUNING.tempo`(0.75~0.82)로 압축, 웨이브 사이 7~8초 | `src/data/tuning.js`, `chapters.js`, `src/sim/waves.js` | 됨 |
+| 갈래 추천 수정: 그 길의 다른 초소가 이미 맡은 위협은 절반으로 치고, 보스·정예는 두 배, 한도(저격 8곳)가 찬 갈래는 권하지 않는다 | `src/sim/towers.js` `branchAdvice` | 됨(추천 띠) |
+| 다시 하기 보급: 웨이브 다시 하기마다 도토리 40/70/110/170/240(장별) | `WAVE.retryGift`, `src/sim/checkpoint.js` `restore()`, 이벤트 `retryGift` | 알림 없음 |
+| **장 브리핑**: 장 시작마다 길별 동물·잘 듣는 초소·보스를 보여 주고 '확인' 버튼으로 시작(`holdIntro`) | `src/ui/briefing.js`, `src/ui/screens.js` `intro()`, `src/main.js` | 됨. 폰 화면 검토는 안 함 |
+| 봇·도구: 새 터 사용(여분 터는 평균 Lv3, 잘함 봇은 Lv4부터), 잘함 봇은 길목 지키기, 찬 갈래는 다른 갈래로. `tools/chapter-check.mjs`(연습 판 한 장 빠른 점검) | `src/sim/bot.js`, `src/game/practice.js` | — |
+
+## 마지막 측정 (단계 성질·통나무를 넣기 **전** 값)
+
+체력 배율 `[3.15, 5.7, 2.3, 2.3, 2.3]`, 씨앗 1~5:
+
+- 보통 봇 5/5 완주, 패배 0/4/1/4/0. 장 끝 곳간 77~99 / 47~97 / 57~99 / 20~100 / 14~88. 전체 51~67분(v2.0은 62분). 동시 적 최대 118~170.
+- 잘함 봇 5/5 완주, 패배 0/2/3/0/0.
+- 전략 측정(그 직전 값 기준): 대포만·초소 하나만·한 계열만은 모두 실패(목표대로). 벌집 빼기는 이제 손해(통과). **거울 빼기가 손해가 아님(실패)**. 힌트만 따르는 초보는 1장 첫 시도 4/5, 2장 3/5(목표 4/5 미달).
+- **단계 성질과 통나무를 넣은 뒤로는 다시 재지 않았다.** 붉은 단계(2장 들쥐·족제비·개미)가 빨라져서 2장부터 더 어려워졌을 것이다.
+
+다시 재는 법(한 번에 1~5분):
+
+```bash
+AG_WORKERS=2 node tools/fun-metrics.mjs --seeds=5 --skill=normal   # good, lazy도
+AG_WORKERS=4 node tools/strategy-probe.mjs --seeds=5
+node tools/chapter-check.mjs --chapter=3 --seeds=4                 # 연습 판은 카드가 없어 실제보다 어렵게 나온다
+```
+
+목표: 보통 봇 장 끝 곳간 70~90 / 60~80 / 45~75 / 35~65 / 25~55, 장마다 피해 웨이브 2개 이상, 4·5장은 가끔 지고 다시 하기. 고칠 값은 `src/data/tuning.js`의 `chapterHpMul`, `countMul`·`intervalMul`·`tempo`.
+
+## 남은 것 (위에서부터 급한 순)
+
+### 1. 새 스킬 버튼 (없으면 배포 불가)
+- [ ] **응원 나팔 버튼**: `src/ui/index.js`의 꿀단지 버튼(`.ag-honey`, `honeyHud()`, `useHoney()`)을 그대로 본뜬다. 상태 `s.hero.rallyT`(남은 효과), `rallyCd`, `rallyCdMax`. 명령 `{type:'rally'}`. 거절 사유 `phase`(웨이브 중에만), `cooldown`. 이벤트 `rally {time,woke}`·`rallyEnd`·`rallyReady`. 단축키는 `src/ui/input.js`의 `gameKeys`와 `index.js`의 키 switch에 추가(C 추천).
+- [ ] **통나무 굴리기 버튼**: 상태 `s.hero.logCd`·`logCdMax`. 명령 `{type:'logRoll'}`. 거절 사유 `noRoad`(길에서 4m 밖: "길 옆에서 써요"), `cooldown`, `phase`. 이벤트 `logRoll {id,pathId,x,z,length}`·`logEnd`·`logReady`.
+- [ ] 폰 HUD에 버튼이 넷(꿀단지·나팔·통나무·폭격)이 된다. 360px에서 겹치지 않게 배치(`src/style.css` 282행 근처 `.ag-honey`).
+
+### 2. 새 요소가 보이게 (뷰)
+- [ ] 통나무 모델과 굴러가는 모습: `s.logs`의 `x,z,yaw`를 매 프레임 그린다(`src/view/items.js`에 레이어 추가, 모델은 `src/art`의 `rod()`로 충분).
+- [ ] 나팔 효과: `rally` 이벤트에 대장 둘레 고리(`fx.ring`), `s.hero.rallyT>0` 동안 초소 반짝임(`src/view/village.js` 105행 `t.cheered` 처리 참고).
+- [ ] 단계 성질 표시: `e.angry`(붉은 기운·먼지), `e.healing`(초록 +), `e.shield`(옅은 막), `shieldBreak` 이벤트(깨지는 반짝임). 자리: `src/view/enemies.js` 334행의 상태 tint.
+- [ ] 다시 하기 보급 알림: `retryGift {amount}` → `src/ui/index.js` 이벤트 switch에서 `enqueue('보급 도토리 +N', …)`.
+
+### 3. 글자로 알려 주기
+- [ ] 화면의 동물 이름을 `tierName(type, chapter)`로: 다음 웨이브 예보(`src/ui/index.js` 462행 근처), 상성 알림(`resistLine`), 브리핑(`src/ui/briefing.js`).
+- [ ] 브리핑에 단계 성질 한 줄(`TIERS[tier].note`: '다치면 더 빨리 달려요' 등)과 새 스킬·언덕 터 설명.
+- [ ] 짓기 카드·초소 판에 '닿는 길: 북·동'(`buildOptions()[i].lanes`, `towerInfo().lanes`)과 '언덕 터 · 사거리 +35%'(`high`). 자리: `src/ui/tray.js`.
+- [ ] 까마귀 소개 글('하늘길로 와요')과 `src/data/text.js`의 하늘길 문구를 길 위로 난다는 말로 고친다(`grep -n 하늘길 src/data`).
+
+### 4. 어느 쪽에서 오는지 (미착수)
+- [ ] 다음 웨이브 예보를 길별로 묶기: `s.wave.preview` 행마다 방향 칩(↑북 →동 ←서 ↓남) + 그 길의 동물 얼굴.
+- [ ] 예보된 길에만 바닥 화살표(곳간 앞 10m)와 굴 위 표시. 화면 밖이면 가장자리 화살표.
+- [ ] 미니맵(`src/ui/world.js`)에 예보된 길 강조, 빈 나무 터에 나무 아이콘, 가까이 가면 '나무 터' 꼬리표.
+- [ ] 웨이브 시작 알림 "북쪽·동쪽 길에서 와요!".
+- [ ] 추천 발판이 화면 밖일 때 금색 가장자리 화살표.
+
+### 5. 속도와 난이도 (미착수)
+- [ ] **속도 버튼 1×/1.5×/2×**: `src/main.js` `frame()`에서 시뮬레이션 시간에 곱한다. 기존 시험용 `speed`(연습 판으로 표시되고 저장이 꺼진다)와 **따로** 둬야 한다. 설정에 저장(`src/ui/share.js` `loadSettings`/`saveSetting`).
+- [ ] **난이도 선택(쉬움·보통·어려움)**: 값은 이미 있다(`DIFFICULTY`, `constants.js` 51행: 쉬움 체력 0.7·곳간 150). 시작 화면은 늘 `difficulty:'normal'`로 연다(`src/ui/screens.js` 132·141행). 고르는 버튼만 달면 된다. 초보가 2장에서 막히는 문제의 답이기도 하다.
+
+### 6. 다시 재고 맞추기
+- [ ] 위 '마지막 측정'의 목표로 `chapterHpMul` 재조정(단계 성질·통나무 반영).
+- [ ] 거울 빼기 대조군: 5장에서 거울이 없어도 손해가 아니다. 5장 체력을 올리거나 거울 몫(정예·보스)을 키운다.
+- [ ] 검은 단계(첫 한 방 무효)는 5장에 84마리뿐이라 존재감이 약하다. 5장에 1장 동물(들쥐·족제비·개미)을 더 넣을지.
+- [ ] 장 중간 고비(왕관 무리·양쪽 협공 웨이브)는 손대지 않았다. `src/data/waves.js`에서 1~3장 4~5번째 웨이브에 넣는다.
+- [ ] 결투 측정(`tools/tower-duel.mjs`)의 까마귀 칸은 하늘길 기준 설명이 남아 있다.
+
+### 7. 브리핑 검토
+- [ ] 360×740, 가로 화면 스크린샷으로 확인. 5장은 길 넷이라 길다.
+- [ ] 멈춤 메뉴의 '길 안내 다시 보기'가 들어갔는지, 진행 중에 `skipIntro`를 보내지 않는지 확인.
+
+### 8. 문서와 배포
+- [ ] `CHANGELOG.md`에 v2.1 절(지금은 '작업 중' 요약만), `docs/GAME.md`(하늘길 삭제, 터 53곳, 언덕 터, 스킬 넷, 단계), `docs/CONTRACT.md`(§21 뒤에 v2.1 항목), `docs/DESIGN.md` 6차 의견, `docs/balance-report.txt`.
+- [ ] `package.json` 버전 2.1.0, `android/app/build.gradle` versionCode·versionName, `public/sw.js`의 `CACHE` 이름.
+- [ ] `npm test && npx vite build && node tests/smoke.mjs` 뒤 `main`에 합치고 `gh-pages`의 `acorn-guard/`를 `dist/`로 바꾼다. APK는 `npm run apk`(서명 키는 전에 보낸 zip, `docs/DEPLOY.md`).
+
+### 9. play land 허브 (미착수)
+- [ ] `gh-pages` 첫 화면을 게임 카드 화면으로(참치랜드·도토리 수비대). 지금은 목록 한 장이고 참치랜드는 바깥 주소(`tuna-land.web.app`)로 나간다.
+- [ ] 참치랜드를 `tuna-land/` 하위 경로로 함께 올리기(`cd tuna-land && npm run build`, `tests/pages.mjs`가 하위 경로 검사).
+- [ ] 설치하면 'play land'로 깔리게: 첫 화면에 매니페스트 하나, 서비스 워커 하나(지금은 도토리 수비대만 `public/sw.js`를 가진다. 허브 빌드에서는 게임 쪽 등록을 꺼야 한다).
+- [ ] 게임 안에서 허브로 돌아가는 버튼(멈춤 메뉴). 허브용 APK(지금 APK는 도토리 수비대 단독).
+- 참치랜드 밸런스는 손대지 않는다(확인 끝났다고 함).
 
 ## v1.2 목록에서 끝낸 것
 

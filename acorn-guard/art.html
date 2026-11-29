@@ -21,6 +21,8 @@
     #filters { background:#fbedd0; justify-content:safe center; }
     #filters:not(:empty) { padding:5px; border-bottom:1px solid #baaa82; }
     #filters button { font-size:12px; padding:4px 11px; }
+    #tower-level { align-self:center; padding:4px 8px; font-size:13px; }
+    #tower-level select { font:inherit; color:inherit; background:#fff6df; border:1px solid #baaa82; border-radius:6px; padding:4px 6px; }
     main { flex:1; position:relative; overflow:hidden; min-height:0; }
     canvas { display:block;width:100%;height:100%; touch-action:none; }
     #labels { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
@@ -35,6 +37,7 @@
 <body>
   <header><h1><i class="acorn" aria-hidden="true"></i>도토리 수비대 <small>숲 모형 도감</small></h1><nav aria-label="모형 분류"></nav></header>
   <div id="filters" role="group" aria-label="초소 종류"></div>
+  <label id="tower-level" hidden>초소 단계 <select id="level"><option value="0">1~5단계 모음</option></select></label>
   <main><canvas aria-label="가을 숲 모형을 돌려 보세요"></canvas><div id="labels"></div><div id="status" role="status">숲 친구들을 불러요…</div></main>
   <footer><strong id="caption"></strong><span>끌어서 회전 · 휠이나 두 손가락으로 확대 · 숫자 1~7로 이동</span></footer>
   <script type="module" src="/src/artgallery.js"></script>

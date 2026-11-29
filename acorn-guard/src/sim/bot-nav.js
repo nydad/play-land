@@ -104,10 +104,14 @@ export function navigator(s) {
     }
     if (grazes(MAP.barn,MAP.footprint.barn+MAP.footprint.hero)) return false;
     for (const t of s.towers) if (grazes(t,MAP.footprint.tower+MAP.footprint.hero)) return false;
-    const steps=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/(0.45*cell));
+    // Fine steps: a shortcut must not clip the corner of a bridge deck between two samples.
+    const steps=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/(0.19*cell));
+    // Keep a hand's width free on both sides: a line that only just misses a bridge rail or a bank is
+    // not a path (a walker sampled at other points would catch the sliver).
+    const length=Math.sqrt(squared) || 1, nx=-dz/length*0.12, nz=dx/length*0.12;
     for (let k=1; k<=steps; k++) {
       const x=a.x+dx*k/steps, z=a.z+dz*k/steps;
-      if (!open[indexAt(x,z)] || !walkable(geography,x,z)) return false;
+      if (!open[indexAt(x,z)] || !walkable(geography,x,z) || !walkable(geography,x+nx,z+nz) || !walkable(geography,x-nx,z-nz)) return false;
     }
     return true;
   }

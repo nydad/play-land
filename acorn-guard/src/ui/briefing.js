@@ -4,31 +4,11 @@ import {MAP} from '../data/map.js';
 import {ENEMY_ANSWER} from '../data/text.js';
 import {WAVES} from '../data/waves.js';
 
-// Chapter briefing rows, read from the wave table: which animals use which road, what works on them
-// and what does not. Nothing here lists an animal or a lane by hand, so renamed or tiered animals
-// and lanes that move follow the data.
-const SIDES={N:'북쪽',E:'동쪽',W:'서쪽',S:'남쪽'};
-const ORDER=Object.keys(SIDES);
-const lane=id=>MAP.paths.find(p=>p.id===id);
 const nameOf=id=>ENEMIES[id]?.name ?? id;
-// A lane other than the four roads is named after the side of the barn it starts on.
-function sideOf(id) {
-  if(SIDES[id]) return id;
-  const p=lane(id);
-  if(!p) return '';
-  const dx=p.points[0][0]-MAP.barn.x,dz=p.points[0][1]-MAP.barn.z;
-  return Math.abs(dx)>Math.abs(dz) ? (dx>0?'E':'W') : dz>0?'S':'N';
-}
-// side: where the lane enters the map (N is the top; the barn sits in the middle).
 export function road(id) {
-  const side=sideOf(id);
-  return {id,side,name:side ? SIDES[side]+(lane(id)?.air?' 하늘길':' 길') : id+' 길'};
+  const path=MAP.paths.find(p=>p.id===id);
+  return {id,side:id,name:path?.name??id};
 }
-function rank(id) {
-  const i=ORDER.indexOf(id);
-  return i>=0 ? i : ORDER.length+Math.max(0,MAP.paths.findIndex(p=>p.id===id));
-}
-const inOrder=rows=>rows.sort((a,b)=>rank(a.id)-rank(b.id));
 // ENEMIES[].counter reads "what fails · what works" for an animal that shrugs a tower off.
 // ENEMY_ANSWER names the towers that do work when it lists the animal.
 export function matchup(id) {
@@ -57,7 +37,7 @@ export function chapterBrief(chapter) {
       if(!seen.includes(g.enemy)) seen.push(g.enemy);
     }
   });
-  const list=inOrder([...roads.values()]);
+  const list=[...roads.values()];
   if(list.length>1) list.reduce((a,b)=>b.count>a.count?b:a).busiest=true;
   const face=id=>({id,name:nameOf(id),isNew:ch.newEnemies.includes(id)});
   return {
@@ -76,5 +56,5 @@ export function endlessBrief(s) {
     for(const id of row.enemies || [])
       if(ENEMIES[id] && !r.animals.some(a=>a.id===id)) r.animals.push({id,name:nameOf(id),isNew:false});
   }
-  return {roads:inOrder([...roads.values()]),animals:[],boss:null};
+  return {roads:[...roads.values()],animals:[],boss:null};
 }

@@ -435,7 +435,8 @@ export class Enemies {
       }
       // v2.1 enrage (붉은): a red heat throbbing round the body.
       if (visibleBody && angry)
-        this.fx.glow(x, base + layer.height * scale * 0.45, z, (0.55 + 0.4 * layer.radius * scale) * (0.85 + 0.15 * Math.sin(t * 15 + e.id)),
+        this.fx.glow(x, base + layer.height * scale * 0.45, z,
+          (0.55 + 0.4 * layer.radius * scale) * (0.85 + 0.15 * this.feel.flash * Math.sin(t * 15 + e.id)),
           ANGRY_GLOW, 0.55 + 0.45 * this.feel.flash);
       if (visibleBody && e.healing) this.plus(x, hp < 1 || e.elite ? barY + 0.12 : top + 0.1, z, e.id, scale);
       if (visibleBody && e.shield)

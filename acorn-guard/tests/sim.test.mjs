@@ -495,6 +495,7 @@ test('interval tuning scales spacing, preserves the group delay, and defaults to
     data.WAVES=[[wave(group('snail',3,'N',0.5,1))]];
     if (scale===undefined) delete data.TUNING.intervalMul;
     else data.TUNING.intervalMul=[scale];
+    delete data.TUNING.tempo; // v2.1: the schedule tempo has its own check in tests/v2.test.mjs
     const sim=createSim({data}), times=[];
     sample(sim,{type:'skipIntro'}); // The opening wave waits in the burrow until control starts.
     for (let frame=0;frame<200;frame++) {

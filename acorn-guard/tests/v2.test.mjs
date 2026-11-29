@@ -403,3 +403,18 @@ test('v2.1 rally horn: every tower attacks faster for RALLY.time, stunned towers
   assert.equal(s.hero.rallyT, 0);
   assert.ok(s.hero.rallyCd > 0 && s.hero.rallyCd < RALLY.cooldown - RALLY.time);
 });
+
+test('v2.1 tempo: TUNING.tempo plays a wave schedule (delays and gaps) in that share of its authored time', () => {
+  const spawnTimes = tempo => {
+    const data = { TUNING: { ...TUNING, countMul: [1, 1, 1, 1, 1], intervalMul: [1, 1, 1, 1, 1], tempo: tempo && [tempo, 1, 1, 1, 1] },
+      WAVES: [[{ groups: [{ enemy: 'mouse', count: 3, interval: 2, path: 'N', delay: 4, elite: false }] }], ...WAVES.slice(1)] };
+    if (!tempo) delete data.TUNING.tempo;
+    const sim = createSim({ data, seed: 1 }), times = [];
+    ok(sim, { type: 'skipIntro' });
+    for (let i = 0; i < 12 / DT; i++) { sim.step(DT); for (const e of sim.drainEvents()) if (e.type === 'spawn' && e.enemy === 'mouse') times.push(Math.round(sim.state.t * 10) / 10); }
+    return times.map(t => Math.round((t - times[0]) * 10) / 10);
+  };
+  assert.deepEqual(spawnTimes(null), [0, 2, 4]);
+  assert.deepEqual(spawnTimes(0.5), [0, 1, 2]);
+  assert.ok(TUNING.tempo.every(v => v > 0.5 && v <= 1));
+});

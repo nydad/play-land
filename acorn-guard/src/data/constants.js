@@ -80,7 +80,7 @@ export const MATCHUP = Object.freeze({
 // bossCap: one barrage removes at most this fraction of a boss's max HP in total.
 export const ULT = { range: 10, duration: 1.6, count: 14, dmg: 60, waveDmg: 12, bossDamage: 0.35, bossCap: 0.15, splash: 1.6, knock: 0.8 };
 // kills[chapter-1] kill steps fill the gauge (endless uses the last entry). No refill while active.
-export const FEVER = { kills: Object.freeze([80, 75, 75, 85, 100]), grace: 4, decay: 0.03, duration: 6, rate: 1.25, speed: 1.2, coins: 1 };
+export const FEVER = { kills: Object.freeze([104, 98, 98, 110, 130]), grace: 4, decay: 0.03, duration: 6, rate: 1.25, speed: 1.2, coins: 1 };
 export const LUCK = { megaChance: 0.004, megaCoins: 40, goldCoins: 3, starChance: 0.1, starDamage: 0.15, maxStars: 3 };
 // Crate purses scale with the chapter's coin scale (TUNING.coinMul relative to chapter 1) × scale.
 export const CRATE = { minTime: 75, maxTime: 110, ttl: 18, range: 18, openR: 1.25,

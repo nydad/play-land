@@ -30,38 +30,41 @@ function envelope(wave = 1, id = FIRST, mode = 'story') {
 }
 
 // v2: animals are still on the road, so the 80-acorn call pays the overlap premium (×1.5 = 120).
-test('wave 30 replays the 120-acorn overlap call exactly once', () => {
+test('wave 30 replays its overlap call bonus exactly once', () => {
   const sim = practiceSim(4, { seed: 7 }), state = sim.state;
   assert.ok(sim.cmd({ type: 'ready' }).ok);
   for (let i = 0; i < 6000 && !state.wave.canCall; i++) {
     if (state.phase === 'perk') sim.cmd({ type: 'pickPerk', offerId: state.perks.offer.id, index: 0 });
     else sim.step(DT);
   }
-  assert.deepEqual([state.wave.next, state.wave.nextIn, state.wave.callBonus], [30, 10, 120]);
+  // v2.1: the countdown is 7 s (was 10), so the bonus follows it; the fixture reads it from the game.
+  const bonus = state.wave.callBonus;
+  assert.deepEqual([state.wave.next, state.wave.nextIn], [30, CHAPTERS[3].countdown]);
+  assert.ok(bonus >= 60 && bonus <= 130, String(bonus));
   // Use the review's wallet so changes to chapter 4 loot do not alter this replay fixture.
   state.money = 2151;
   assert.ok(sim.cmd({ type: 'callWave' }).ok);
-  assert.equal(state.money, 2271);
+  assert.equal(state.money, 2151 + bonus);
   const save = JSON.parse(JSON.stringify(sim.save()));
   assert.equal(save.checkpoints.wave.money, 2151);
-  assert.deepEqual(save.checkpoints.wave.waveStart, { called: true, bonus: 120 });
+  assert.deepEqual(save.checkpoints.wave.waveStart, { called: true, bonus });
 
   for (const manual of [true, false]) {
     const replay = createSim({ save });
     assert.equal(replay.state.money, 2151);
-    assert.equal(replay.state.wave.callBonus, 120);
+    assert.equal(replay.state.wave.callBonus, bonus);
     if (manual) assert.ok(replay.cmd({ type: 'callWave' }).ok);
     else for (let i = 0; i < Math.round(WAVE.retry / DT); i++) replay.step(DT);
-    assert.equal(replay.state.money, 2271);
+    assert.equal(replay.state.money, 2151 + bonus);
     assert.equal(replay.state.wave.latest, 30);
     assert.equal(replay.cmd({ type: 'callWave' }).ok, false);
     const events = replay.drainEvents();
-    assert.deepEqual(events.filter(e => e.type === 'callEarly'), [{ type: 'callEarly', globalIndex: 30, bonus: 120 }]);
+    assert.deepEqual(events.filter(e => e.type === 'callEarly'), [{ type: 'callEarly', globalIndex: 30, bonus }]);
     assert.deepEqual(events.filter(e => e.type === 'waveStart').map(e => e.called), [true]);
     const again = createSim({ save: replay.save() });
     assert.equal(again.state.money, 2151);
     assert.ok(again.cmd({ type: 'callWave' }).ok);
-    assert.equal(again.state.money, 2271);
+    assert.equal(again.state.money, 2151 + bonus);
   }
 
   const natural = envelope(2); // A timer expired with no skipped time.

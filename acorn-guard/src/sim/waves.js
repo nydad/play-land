@@ -199,14 +199,16 @@ export function startWave(c,called,intro=false) {
   c.waveStart=null;
   const groups=spec(c,index).groups, lane=mod==='surge'?surgeLane(c,index,groups):null;
   const intervalMul=c.data.TUNING.intervalMul?.[s.chapter-1] ?? 1;
+  // v2.1 tempo: the whole schedule (group delays and gaps) plays `tempo` times as long (< 1: brisker waves).
+  const tempo=c.data.TUNING.tempo?.[s.chapter-1] ?? 1;
   const schedule=[];
   let boss=false;
   groups.forEach((g,gi)=>{
     boss||=!!ENEMIES[g.enemy].boss;
     const count=groupCount(c,g,mod,s.chapter,lane);
     // minInterval keeps fast runners apart however densely the chapter packs its columns.
-    const gap=Math.max(g.interval*intervalMul,g.minInterval??0);
-    for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,startD:g.startD,elite:!!g.elite,at:g.delay+i*gap,
+    const gap=Math.max(g.interval*intervalMul*tempo,g.minInterval??0);
+    for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,startD:g.startD,elite:!!g.elite,at:g.delay*tempo+i*gap,
       origin:'scheduled',g:gi,j:i});
   });
   // Champions follow the saved plan (chosen after count expansion at preview), so retries match.

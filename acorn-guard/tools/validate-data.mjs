@@ -382,7 +382,7 @@ export function checkChapters(chapters = CHAPTERS, map = MAP) {
   for (const [i,ch] of chapters.entries()) {
     const n=i+1, paths=map.paths.filter(p=>p.chapter===n).map(p=>p.id);
     if (ch.id!==n || ![ch.name,ch.intro,ch.clear].every(words) || ch.boss!==bosses[i] || !enemies[ch.boss]?.boss
-      || ch.buildTime!==(i===0?0:25) || ch.countdown!==(i<2?12:10) || (i===0 ? !(Number.isSafeInteger(ch.startMoney) && ch.startMoney>=0) :
+      || ch.buildTime!==(i===0?0:15) || ch.countdown!==(i<2?8:7) || (i===0 ? !(Number.isSafeInteger(ch.startMoney) && ch.startMoney>=0) :
         !(Number.isInteger(ch.gift) && ch.gift>0))) errors.push('invalid chapter '+n);
     if (ch.newPaths.length!==paths.length || paths.some(id=>!ch.newPaths.includes(id))) errors.push('new paths in chapter '+n);
     const tour=ch.tour;

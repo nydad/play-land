@@ -10,14 +10,16 @@ const orders = [
   // slings, ant columns the cannon.
   [['N3','sling'],['N2','cannon'],['N7','sling'],['T1','tree'],['N5','sling'],['N11','cannon'],['N10','sling']],
   // The east lantern reveals moles beside the cannon and its owl can reach A2.
-  [['E6','lantern'],['E5','cannon'],['E2','fountain'],['E4','sling'],['N1','lantern'],['T2','tree'],['E3','sling'],
+  // v2.1: H1 is high ground between the north and east roads; a sniper there watches both.
+  [['E6','lantern'],['E5','cannon'],['E2','fountain'],['E4','sling'],['N1','lantern'],['T2','tree'],['H1','sling'],['E3','sling'],
     ['E10','sling'],['E11','cannon']],
-  // W3 lights the west bend and buffs W4. W6 sits directly below A1.
-  [['W6','hive'],['W4','sling'],['W3','lantern'],['W5','hive'],['W1','hive'],['W2','sling'],['W10','hive'],['W11','sling']],
+  // W3 lights the west bend and buffs W4. v2.1: crows fly the west road; W6 guards its outer bend and H2
+  // (high ground) watches the north and west roads.
+  [['W1','hive'],['W4','sling'],['W3','lantern'],['W5','hive'],['W6','hive'],['H2','sling'],['W2','sling'],['W10','hive'],['W11','sling']],
   // v2 south road: armored columns with healers, and a king beetle that takes off at half health.
   // Wet the last bend for S6's lightning; hornets and a sniper also reach the air; a mortar works the far turns.
   [['S6','shroom'],['S5','fountain'],['S2','hive'],['E1','shroom'],['S3','shroom'],['S7','sling'],['S1','cannon'],['S4','hive'],
-    ['S10','shroom'],['S11','hive']],
+    ['H3','cannon'],['S10','shroom'],['S11','hive'],['H4','sling']],
   [['N6','mirror'],['X1','mirror'],['N3','mirror'],['N4','mirror'],['X2','mirror']],
 ];
 const lengths = new Map(MAP.paths.map(p => [p.id,p.points.slice(1).reduce((sum,[x,z],i) =>
@@ -28,6 +30,10 @@ const pad = p => ({ x:p.padX, z:p.padZ, radius:0.45, key:p.id });
 const remaining = e => (lengths.get(e.pathId) ?? 100)-e.d;
 // v2: trees grow on the orchard plots (T1, T2) only.
 const homeOpening = [['N3','sling'],['N2','cannon'],['T1','tree'],['N5','sling'],['N7','cannon'],['N11','sling']];
+// v2.1: the extra pads of each road (N12…S13). Bots fill them only once their towers average Lv3, so the
+// planned defence grows tall before it grows wide.
+const extras = [[['N12','sling'],['N13','cannon']],[['E12','sling'],['E13','cannon']],[['W12','hive'],['W13','sling']],
+  [['S12','shroom'],['S13','hive']],[]];
 // Honey: drop it on a boss in reach, or on a crowd pressing the barn (remaining road <= barnReach).
 const barnReach = 16;
 
@@ -102,8 +108,8 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     if (s.chapter===5 && t.type==='mirror') return ['N6','X1','E6','W2'].includes(t.plotId)?'B':'A';
     if (['W3','E6'].includes(t.plotId) && t.type==='lantern') return 'B';
     if (['W4','E3'].includes(t.plotId) && t.type==='sling') return 'A';
-    // The chapter 3 crow king flies over W6 (A1): its hornet melts the boss for every tower around.
-    if (t.plotId==='W6' && t.type==='hive') return 'B';
+    // The chapter 3 crow king flies the west road past W1: its hornet melts the boss for every tower around.
+    if (t.plotId==='W1' && t.type==='hive') return 'B';
     if (partner) return 'A';
     // Third round: like a player, take the branch card the game marks 추천 when it marks one.
     const advised=sim.towerInfo?.(t.id)?.branchChoice?.find(b=>b.recommended)?.key ?? smart;
@@ -160,7 +166,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       const tree=s.towers.find(t=>t.type==='tree' && sim.buildOptions(t.plotId).some(o=>o.family===F('mirror') && o.covers));
       if (tree) return lock={id:tree.plotId,towerId:tree.id,replace:F('mirror')};
       // A lens and a prism screen the armored packs at the west entrance. W3
-      // still reveals the bend for W4, and W6 remains on the flight path.
+      // still reveals the bend for W4, and W1 stays on the crows' road.
       if (s.wave.latest>=41 && s.money>=3000 && s.towers.every(t=>t.level===5)) {
         const backstop=s.towers.find(t=>t.plotId==='W5' && t.type==='hive') ??
           s.towers.find(t=>t.plotId==='W2' && t.type==='sling') ??
@@ -170,6 +176,17 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       }
     }
     if (lazy && !retryWave && random()<0.55) return null;
+    // v2.1: with the planned towers at Lv3 on average, take the next spare pad of an open road.
+    const guards=s.towers.filter(t=>t.type!=='tree');
+    if (!lazy && guards.length && guards.reduce((n,t)=>n+t.level,0)>=3*guards.length) {
+      for (const [id,planned] of extras.slice(0,s.chapter).flat()) {
+        const p=plots.get(id), family=F(planned);
+        if (!p?.open || p.towerId) continue;
+        const option=sim.buildOptions(id).find(o=>o.family===family);
+        if (option?.covers && !option.locked && !option.limitReached && option.affordable) return lock={id,family};
+        break;
+      }
+    }
     // Lane pressure (sim towerNeeds): grow the towers of the roads with the most threat still to come.
     const needs=adapt && s.chapter>=3 ? sim.towerNeeds?.() ?? {} : {}, top=Math.max(1e-9,...Object.values(needs));
     let best=null, score=-Infinity;
@@ -180,7 +197,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       if (info.nextCost-p.paid+reserve>s.money) continue;
       let merit=2*Math.log1p(t.dmgDealt)+t.level;
       if (t.plotId[0]==='W' && t.type==='hive' && s.chapter===3) merit+=13;
-      if (t.plotId==='W6' && t.type==='hive' && s.chapter>=3 && t.level<4) merit+=10;
+      if (t.plotId==='W1' && t.type==='hive' && s.chapter>=3 && t.level<4) merit+=10;
       if (t.type==='lantern' && s.chapter===2) merit+=7;
       if (t.type==='shroom' && s.chapter===4 || t.type==='mirror') merit+=17;
       if (t.type==='tree' && s.wave.latest<24) merit+=s.towers.length>5?13:5;

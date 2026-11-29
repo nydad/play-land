@@ -43,9 +43,38 @@ npm test                                    # site-dist/를 /play-land/ 아래�
 | `.nojekyll` | Jekyll 끄기 |
 
 - 카드의 버전은 각 게임의 `package.json`에서 읽는다.
-- APK는 git에 올리지 않는다. `hub/apk/`에 두거나(`play-land.apk`, 옛 링크용 `acorn-guard.apk`) `PLAY_LAND_APK_DIR=<폴더> npm run site`로 다른 폴더를 준다. `play-land.apk`가 있으면 허브에 크기를 적고, 없으면 빌드가 경고하고 링크만 남는다. 지금 사이트에 있는 도토리 수비대 APK는 `git show origin/gh-pages:apk/acorn-guard.apk > hub/apk/acorn-guard.apk`로 꺼내 둔다(사이트를 통째로 바꿔 올리므로 빠뜨리면 옛 링크가 끊긴다).
+- APK는 git에 올리지 않는다. `hub/apk/`에 두거나(`npm run apk`가 만드는 `play-land.apk`, 옛 링크용 `acorn-guard.apk`) `PLAY_LAND_APK_DIR=<폴더> npm run site`로 다른 폴더를 준다. `play-land.apk`가 있으면 허브에 크기를 적고, 없으면 빌드가 경고하고 링크만 남는다. 지금 사이트에 있는 도토리 수비대 APK는 `git show origin/gh-pages:apk/acorn-guard.apk > hub/apk/acorn-guard.apk`로 꺼내 둔다(사이트를 통째로 바꿔 올리므로 빠뜨리면 옛 링크가 끊긴다).
 - 올리기: `site-dist/` 안의 파일을 그대로 `gh-pages` 브랜치 뿌리에 커밋한다. 서비스 워커와 옛 워커 물리기는 [acorn-guard/docs/DEPLOY.md](acorn-guard/docs/DEPLOY.md)의 'play land 사이트'에 있다.
 - 아이콘은 `hub/icon.svg`에서 `npm run icons`로 다시 그린다. 허브 스크린숏은 `npm run shots -- <폴더>`.
+
+## 안드로이드 앱(play land APK)
+
+허브와 두 게임을 [Capacitor](https://capacitorjs.com/) 7로 감싼 앱 하나다. 앱 ID `io.github.nydad.playland`, 이름 'play land', 최소 Android 6.0(API 23), 대상 API 35. 파일이 모두 폰 안에 있어 처음부터 인터넷 없이 돈다. 프로젝트는 [hub/android/](hub/android/)이고, 도토리 수비대 단독 APK(`acorn-guard/android/`)와 같은 방식으로 git에 올린다(빌드 결과, `local.properties`, 서명 키는 올리지 않는다).
+
+```bash
+(cd acorn-guard && npm ci) && (cd tuna-land && npm ci)   # 게임 패키지(한 번)
+cd hub
+npm ci                    # Capacitor 7.6.11, Playwright(한 번)
+npm run apk               # 앱용 빌드(app-dist/) → cap sync android → gradlew assembleRelease → apk/play-land.apk
+npm run site              # 사이트를 다시 만들면 apk/play-land.apk가 함께 올라가고 허브에 크기가 적힌다
+npm run app && npm run test:app   # 앱용 빌드를 앱의 웹뷰처럼(https://localhost) 열어 브라우저로 검사
+```
+
+- 필요한 것: JDK 21, Android SDK(플랫폼 35, 빌드 도구 35). `ANDROID_HOME`을 두거나 `hub/android/local.properties`에 `sdk.dir=…`를 적는다.
+- 서명: 도토리 수비대 APK와 **같은 릴리스 키**다. `hub/android/app/build.gradle`이 `acorn-guard/android/keystore.properties`(`hub/android`에서 `../../acorn-guard/android/keystore.properties`)를 읽고, 그 안의 `storeFile`은 이 파일이 있는 폴더 기준으로 찾는다. 다른 곳에 두었으면 `KEYSTORE_PROPERTIES=<keystore.properties 경로> npm run apk`. 키 파일을 `hub/`로 복사하지 않는다. 파일이 없으면 `npm run apk`는 빌드 전에 멈춘다(`gradlew`를 직접 부르면 디버그 키로 서명되고, 그 APK는 올리지 않는다).
+- `npm run apk`는 끝에 `apksigner verify`로 서명을 확인하고(디버그 키나 서명 없는 APK는 복사하지 않는다) 인증서 SHA-256을 찍는다. `hub/apk/acorn-guard.apk`가 있으면 같은 키인지도 본다. 지금 키의 SHA-256은 `775b0595…084e6c`다.
+- `npm run apk -- --acorn-guard`는 도토리 수비대 단독 APK도 만들어(`cd acorn-guard && npm run apk`) 같은 키인지 확인하고 `hub/apk/acorn-guard.apk`로 둔다.
+- 파일 이름: `hub/apk/play-land.apk` → 사이트의 `apk/play-land.apk`, `hub/apk/acorn-guard.apk` → `apk/acorn-guard.apk`(옛 링크). 빌드 결과 원본은 `hub/android/app/build/outputs/apk/release/app-release.apk`다.
+- 버전: `versionName`은 `hub/package.json`의 버전을 따른다. `versionCode`(지금 1)는 `hub/android/app/build.gradle`에서 올린다. 새 APK를 올릴 때마다 하나씩 올려야 깔린 앱 위에 덮어 깔린다.
+- 아이콘과 시작 그림은 `hub/icon.svg`에서 `npm run android-assets`가 그린다(적응형 아이콘은 하늘·바다 뒷면과 앞면 그림 두 장, 시작 그림은 아이콘과 'play land' 글자). `npx cap add android`를 새로 했을 때도 이것을 돌린다.
+
+앱에서 달라지는 것:
+
+- 앱의 웹 파일(`app-dist/`, `npm run app`)은 사이트와 같되 `apk/`, 서비스 워커(`sw.js`), `.nojekyll`, 링크 미리보기 그림(`og.jpg`)이 없다. 앱 안의 서버가 확장자 없는 주소(`./acorn-guard/`)에 허브의 `index.html`을 주기 때문에, 허브의 카드는 `./acorn-guard/index.html`, `./tuna-land/index.html`을 가리킨다. 게임의 `← play land`는 `../`로 허브에 돌아온다.
+- 설치 칸은 처음부터 숨긴다. 서비스 워커는 등록하지 않는다(허브와 두 게임이 `Capacitor.isNativePlatform()`을 보고, 그래도 등록하려 하면 앱에 `sw.js`가 없다).
+- 뒤로 가기 버튼(`MainActivity.java`): 게임 안에서는 게임의 Esc와 같다(도토리 수비대는 멈춤 메뉴, 참치랜드는 메뉴). 1.5초 안에 한 번 더 누르면 게임의 `← play land` 단추를 눌러(저장하고) 허브로 간다. 허브에서는 1.5초 안에 두 번 누르면 나간다. 상태 줄과 내비게이션 줄을 숨기고, 화면이 꺼지지 않는다.
+- 참치랜드의 '기록 자랑하기' 링크는 앱 주소(`https://localhost`) 대신 사이트 주소(`https://nydad.github.io/play-land/tuna-land/`)로 보낸다. 도토리 수비대는 원래 공개 주소를 쓴다.
+- 저장은 앱 데이터의 `localStorage`에 남는다. 브라우저에서 하던 판, 도토리 수비대 단독 앱의 판과는 따로다. 앱을 지우면 저장도 지워진다.
 
 ## 오프라인과 저장
 

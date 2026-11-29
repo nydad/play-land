@@ -107,10 +107,15 @@ node tests/smoke.mjs
 npm run apk                   # vite build → cap sync android → gradlew assembleRelease
 ```
 
-결과는 `android/app/build/outputs/apk/release/app-release.apk`다. 올릴 때는 `acorn-guard.apk`라는 이름으로 `hub/apk/`(또는 `PLAY_LAND_APK_DIR`)에 두고 사이트를 다시 만든다(`cd hub && npm run site`). APK는 git에 올리지 않는다.
+결과는 `android/app/build/outputs/apk/release/app-release.apk`다. 올릴 때는 `acorn-guard.apk`라는 이름으로 `hub/apk/`(또는 `PLAY_LAND_APK_DIR`)에 두고 사이트를 다시 만든다(`cd hub && npm run site`). APK는 git에 올리지 않는다. `cd hub && npm run apk -- --acorn-guard`는 play land 앱과 이 APK를 한 번에 만들고, 같은 키로 서명됐는지 확인한 뒤 `hub/apk/play-land.apk`, `hub/apk/acorn-guard.apk`로 둔다.
 
 ### 서명 키
 
 - 릴리스 서명은 `android/keystore.properties`(`storeFile`, `storePassword`, `keyAlias`, `keyPassword`)와 그 키 파일(`*.jks`)을 읽는다. 둘 다 git에 올리지 않는다(`android/.gitignore`).
 - 파일이 없으면 디버그 키로 서명한다. 그래도 깔리지만, 서명이 다른 APK는 기존 앱 위에 덮어 깔 수 없다. 지우고 다시 깔면 저장이 사라진다. 다음 판도 덮어 깔리게 하려면 v2.0.0을 서명한 키(`acorn-guard-release.jks`, SHA-256 `775b0595…084e6c`)로 다시 서명한다.
+- 같은 키가 play land 앱(`hub/android/`, 사이트의 `apk/play-land.apk`)도 서명한다. `hub/android/app/build.gradle`이 이 폴더의 `keystore.properties`를 그대로 읽고(`storeFile`은 그 파일이 있는 폴더 기준), 다른 곳에 둔 파일은 `KEYSTORE_PROPERTIES=<경로>`로 준다. 키와 설정 파일은 이 폴더에만 두고 `hub/`로 복사하지 않는다. 두 앱은 앱 ID가 달라 한 폰에 함께 깔리고, 저장도 따로다.
 - 이 컨테이너에서 Maven Central(`repo.maven.apache.org`)이 429를 돌려줄 때는 `~/.gradle/init.d/`에 구글의 Maven Central 미러(`maven-central.storage-download.googleapis.com/maven2/`)로 바꾸는 초기화 스크립트를 두고 빌드했다. 저장소의 빌드 설정은 그대로다.
+
+### play land 앱(허브 APK)
+
+허브와 두 게임을 함께 담은 앱(앱 ID `io.github.nydad.playland`, 이름 'play land', `hub/android/`)이다. 이 게임은 사이트용 빌드(`PLAY_LAND_SITE=1`)가 들어가서 제목 화면과 멈춤 메뉴에 `← play land`가 있다. 만드는 법(`cd hub && npm run apk` → `hub/apk/play-land.apk`), 서명 확인, 앱용 웹 파일(`app-dist/`), 뒤로 가기 버튼, 검사(`npm run test:app`)는 저장소 맨 위 [README](../../README.md)의 '안드로이드 앱(play land APK)'에 있다.

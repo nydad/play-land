@@ -359,7 +359,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     const cost=boost ? Math.ceil(10*info.boostCostPerSecond) : due;
     visible(upgradeBtn,!choosing && (info.level<5 || boost));
     label(upgradeBtn,(boost ? '가속 10초 · ' : '강화 · ')+number(cost));
-    upgradeBtn.disabled=!(s?.money>=cost);
+    upgradeBtn.disabled=s.money<cost;
   }
   function buyUpgrade() {
     if(currentPlot()?.towerId===towerId) command({type:'upgrade',plotId});

@@ -31,7 +31,9 @@ export const DAMAGE = {
 // healNeighbours bounds each ladybug's healing scan (D24).
 export const STATUS = { maxSlow: 0.7, bossFreeze: 0.6, bossControl: 0.2, knockImmune: 0.5, controlImmune: 0.75,
   bossSlow: 0.5, bossKnockCap: 3, bossKnockWindow: 10, healNeighbours: 8,
-  wetShock: 0.4, poisonTime: 4, dotPeriod: 0.25, chainFalloff: 0.8, hiddenAreaDamage: 0.5, baseCrit: 0.06, critMul: 2 };
+  wetShock: 0.4, poisonTime: 4, dotPeriod: 0.25, chainFalloff: 0.8, hiddenAreaDamage: 0.5, baseCrit: 0.06, critMul: 2,
+  // A matchup that leaves this share or less marks the damage number (▼) / is said once per tower and animal.
+  resistMark: 0.5, resistNote: 0.25 };
 export const PERK_RULE = { weights: { common: 60, rare: 30, epic: 10 }, ownedWeight: 3, cards: 3, rerolls: 1,
   maxCrit: 0.6, maxGold: 0.5, minPrice: 0.6, maxDouble: 0.5, wetShock: 0.5, shatter: 0.3,
   plagueStacks: 2, plagueR: 2, shards: 3, shardDmg: 0.3, mark: 0.15, markTime: 3, popChance: 0.08, popDmg: 40,

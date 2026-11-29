@@ -144,8 +144,7 @@ function hintFollower(sim, rnd, mover, style = null) {
     }
     if (r) {
       // An upgrade button they cannot pay for yet sends the newcomer to pick up acorns first.
-      const info = sim.towerInfo(r.towerId);
-      if (info && info.nextCost - info.paid > s.money && piles(s).length) return { key: 'coin', kind: 'coin' };
+      if (piles(s).length && sim.towerInfo(r.towerId)?.due > s.money) return { key: 'coin', kind: 'coin' };
       return { key: 'up' + r.id, kind: 'upgrade', plot: r };
     }
     if (has('강화돼요')) {
@@ -409,9 +408,9 @@ function advance(sim) {
 // The game buys upgrades with a button: a scripted or newcomer player who stands still on a tower pad
 // (what used to pour acorns in) presses it. The bot-driven policies press it themselves; the Lv1-only
 // policy never does.
-export function pressUpgrade(sim, policy) {
+function pressUpgrade(sim, policy) {
   const s = sim.state, id = s.hero.padPlotId;
-  if (!sim.manualUpgrade || botPolicy(policy) || policy === 'wide-lv1' || !id || s.hero.armT < PAD.arm - 1e-9) return;
+  if (botPolicy(policy) || policy === 'wide-lv1' || !id || s.hero.armT < PAD.arm - 1e-9) return;
   if (s.plots.find(p => p.id === id)?.towerId) sim.cmd({ type: 'upgrade', plotId: id });
 }
 export function playChapter(sim, player, policy, introTicks = 0) {

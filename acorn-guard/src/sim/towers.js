@@ -1,5 +1,5 @@
 import { TOWERS, TOWER_ORDER, levelCost, towerRoles } from '../data/towers.js';
-import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, COIN, ENDLESS } from '../data/constants.js';
+import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, COIN, ENDLESS, WAVE } from '../data/constants.js';
 import { treeScale } from './economy.js';
 import { stat } from './perks.js';
 import { newId, addMoney, coverage, coversLane, dist2, walkable, dec, random } from './world.js';
@@ -9,6 +9,15 @@ import { threatsOf } from './roles.js';
 
 const BOOST_BUY=10;
 export function price(c,t) { return t.level < 5 ? Math.round(levelCost(t.type,t.level+1)*c.discount) : 0; }
+// What the next level still costs after the pad payment (0 at Lv5).
+export const due=(c,t)=>Math.max(0,price(c,t)-c.plotById.get(t.plotId).paid);
+// A family's role answer to a threat tag: a strength counts 1, a weakness only wastes shots (−¼).
+const roleSign=(r,tag)=>r.strong.includes(tag)?1:r.weak.includes(tag)?-0.25:0;
+// Raw HP of a wave group at the chapter's tuning (bosses at their own scale).
+function groupHp(c,a,count,elite) {
+  const tuning=c.data.TUNING, ch=c.s.chapter-1;
+  return a.boss ? a.hp*(tuning.bossHpMul?.[ch]??1) : a.hp*(tuning.chapterHpMul?.[ch]??1)*count*(elite?WAVE.eliteHp:1);
+}
 const refundFor=(t,p)=>Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
 const boostPrice=t=>Math.max(1,Math.round(t.invested*PAD.boostValuePerSecond));
 const boostPhase=phase=>phase==='build' || phase==='wave' || phase==='countdown';
@@ -368,7 +377,7 @@ function laneWeights(c,x,z,reach,air,detect,lanes=null) {
     if (!a || a.traits.includes('event') || !covers(path)) return;
     // v2: the damage a lane needs per second is HP × speed (a fast animal spends less time in reach),
     // so slow armoured bodies no longer outweigh the runners that actually reach the barn.
-    const hp=(a.boss ? a.hp*(tuning.bossHpMul?.[ch]??1) : a.hp*(tuning.chapterHpMul?.[ch]??1)*count*(elite?4:1))*a.speed;
+    const hp=groupHp(c,a,count,elite)*a.speed;
     for (const tag of threatsOf({type,elite})) {
       // A swarm is many small bodies: it costs a single-target tower far more than its HP says.
       const w=tag==='swarm' ? hp*SWARM_WEIGHT : hp;
@@ -403,8 +412,7 @@ function fitFor(c,p,family) {
       const total=Object.values(w).reduce((a,v)=>a+v,0), r=towerRoles(family);
       let score=0;
       for (const [path,tags] of Object.entries(lanes)) for (const [tag,hp] of Object.entries(tags)) {
-        // A weakness only wastes shots, so it counts a quarter of a strength.
-        const sign=r.strong.includes(tag)?1:r.weak.includes(tag)?-0.25:0;
+        const sign=roleSign(r,tag);
         if (!sign) continue;
         const answered=sign>0 ? s.towers.filter(t=>coversThreat(c,t,path,tag)).length : 0;
         score+=sign*hp/(1+answered);
@@ -474,7 +482,7 @@ export function info(c,id) {
   const roles = towerRoles(t.type,t.level,t.branch);
   const row = { family:t.type,name:f.name,level:t.level,stars:t.stars,branchId:t.branchId,branchName:t.level>=4?branch.name:null,...now,
     kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,perHundred:per100(now.dps,invested),
-    range:t.range,dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,nextCost,paid:p.paid,
+    range:t.range,dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,nextCost,paid:p.paid,due:due(c,t),
     overdrive:t.overdrive,boostable,boostCostPerSecond:boostable?boostPrice(t):null,
     armed:!inBuildGrace(t) && c.s.hero.padPlotId === p.id && c.s.hero.armT >= PAD.arm-1e-9,nextPreview,next,
     branchChoice:choice ? (advice=>Object.entries(f.branches).map(([key,v])=>previewBranch(c,t,key,v,nextCost,advice)))(branchAdvice(c,t)) : null,
@@ -546,7 +554,14 @@ export function skyPlot(c,pathId) {
   return bestLength>=2 ? best : null;
 }
 export const recentAirLeak=c=>c.airLeak && c.s.t-c.airLeak.t<15 ? c.airLeak : null;
-export function recommend(c, needs=forecastNeeds(c)) {
+// The marker is read by the todo line, the UI (every 200 ms) and the probe bots within one step:
+// work it out once per step (sim time), command and wallet.
+export function recommend(c) {
+  const key=c.s.t+'/'+c.commands+'/'+c.s.money;
+  if (c.recommendMemo?.key!==key) c.recommendMemo={key,id:advise(c,forecastNeeds(c))};
+  return c.recommendMemo.id;
+}
+function advise(c, needs) {
   const s = c.s;
   if (!s.towers.length && s.mode==='story' && s.chapter===1) {
     const first=firstPlot(c);
@@ -580,26 +595,20 @@ export function recommend(c, needs=forecastNeeds(c)) {
       if (best) return best.id;
     }
   }
-  const upgrade = bestUpgrade(c,defenders);
+  const need=towerNeeds(c), lanes=[...defenders.values()];
   // Once every lane on the forecast has a pair of defenders and no threat lacks an answer, grow what
-  // is there before filling more pads. A missing counter or a newly opened lane comes first.
-  const calm=s.wave.preview.length && !needs.length && [...defenders.values()].every(towers=>towers.length>=2);
-  // v2: an empty tree plot (one tree per chapter up to GROW.trees), then in the first GROW.treeEarly
-  // waves of a chapter, while the barn is still at GROW.treeBarn, a tree that repays its next level
-  // within GROW.treeWaves (invest early, defend late; chapter 1 trees stop at GROW.treeLevel1).
-  // Trees are what keep later chapters' wallets full.
-  const orchard=calm ? orchardPlot(c) : null;
-  if (orchard) return orchard.id;
-  const tree=calm && s.mode==='story' && s.wave.latestIndex<GROW.treeEarly &&
-    s.barn.hp>=GROW.treeBarn*s.barn.maxHp ? treeUpgrade(c) : null;
-  if (tree) return tree.plotId;
-  if (calm && s.chapter===1 && upgrade) return upgrade.plotId;
-  // v2, from chapter 2 (two roads, Lv4/5 pay the most per acorn): the attacker the roads need most
-  // that answers the animals coming, also while the player is still saving for it. New pads come
-  // back into the advice once the defenders of every lane average GROW.full levels.
-  if (calm && s.chapter>=2) {
-    if ([...defenders.values()].some(towers=>towers.reduce((sum,t)=>sum+t.level,0)<GROW.full*towers.length)) {
-      const grow=bestUpgrade(c,defenders,true);
+  // is there before filling more pads (v2, GROW). A missing counter or a newly opened lane comes first.
+  if (s.wave.preview.length && !needs.length && lanes.every(towers=>towers.length>=2)) {
+    const grove=orchardPlot(c)?.id ?? treeUpgrade(c)?.plotId;
+    if (grove) return grove;
+    if (s.chapter===1) {
+      const upgrade=bestUpgrade(c,need);
+      if (upgrade) return upgrade.plotId;
+    // From chapter 2 (two roads, Lv4/5 pay the most per acorn): the attacker the roads need most that
+    // answers the animals coming, also while the player is still saving for it, until every lane's
+    // defenders average GROW.full levels.
+    } else if (lanes.some(towers=>towers.reduce((sum,t)=>sum+t.level,0)<GROW.full*towers.length)) {
+      const grow=bestUpgrade(c,need,defenders);
       if (grow) return grow.plotId;
     }
   }
@@ -632,7 +641,7 @@ export function recommend(c, needs=forecastNeeds(c)) {
     if (saving && bestNeed<=0 && s.towers.length) return null;
     if (best) return best.id;
   }
-  return upgrade?.plotId ?? null;
+  return bestUpgrade(c,need)?.plotId ?? null;
 }
 // Raw HP still to come this chapter on each lane (story: the remaining waves at tuned counts).
 export function lanePressure(c) {
@@ -644,8 +653,7 @@ export function lanePressure(c) {
     for (let i=Math.max(0,s.wave.latestIndex);i<waves.length;i++) for (const g of waves[i].groups) {
       const a=ENEMIES[g.enemy];
       if (!a || a.traits.includes('event')) continue;
-      const hp=a.boss ? a.hp*(tuning.bossHpMul?.[ch]??1) : a.hp*(tuning.chapterHpMul?.[ch]??1)*g.count*(tuning.countMul?.[ch]??1)*(g.elite?4:1);
-      map.set(g.path,(map.get(g.path)??0)+hp);
+      map.set(g.path,(map.get(g.path)??0)+groupHp(c,a,g.count*(tuning.countMul?.[ch]??1),g.elite));
     }
   } else for (const row of s.wave.preview) map.set(row.pathId,1);
   c.pressureCache={key,map};
@@ -673,10 +681,15 @@ export function towerNeeds(c) {
   }
   return need;
 }
-// v2 growth advice (recommend): the mean defender level per lane at which new pads come back into
-// the advice, the most waves a tree upgrade may take to repay itself, and the chapter waves (from
-// its first) in which a tree upgrade comes before the towers.
-const GROW={ full:4, treeWaves:8, treeEarly:4, treeBarn:0.9, treeLevel1:3, trees:2 };
+// v2 growth advice (recommend). Trees are what keep later chapters' wallets full.
+const GROW={
+  full:4,        // mean defender level per lane at which new pads come back into the advice
+  trees:2,       // one tree per chapter, at most this many
+  treeEarly:4,   // tree levels come first only in a chapter's first waves (invest early, defend late)
+  treeBarn:0.9,  // ... and while the barn is at least this full
+  treeWaves:8,   // ... and when the level repays itself within this many waves of harvest
+  treeLevel1:3,  // chapter 1 trees stop here
+};
 // The open tree plot nearest the hero while a story run has fewer trees than its chapter (at most
 // GROW.trees), at least three attackers and the acorns for a sapling.
 function orchardPlot(c) {
@@ -688,30 +701,31 @@ function orchardPlot(c) {
   for (const p of s.plots) if (p.open && !p.towerId && orchardOf(c,p.id) && (!best || dist2(p,s.hero)<dist2(best,s.hero))) best=p;
   return best;
 }
-// The tree whose affordable next level repays itself soonest, within GROW.treeWaves of harvest.
+// Early in a story chapter with a healthy barn: the tree whose affordable next level repays itself
+// soonest, within GROW.treeWaves of harvest.
 function treeUpgrade(c) {
   const s=c.s;
+  if (s.mode!=='story' || s.wave.latestIndex>=GROW.treeEarly || s.barn.hp<GROW.treeBarn*s.barn.maxHp) return null;
   let best=null, bestWaves=GROW.treeWaves+1e-9;
   for (const t of s.towers) {
-    if (t.type!=='tree' || t.level>=(s.chapter===1 ? GROW.treeLevel1 : 5) ||
-        price(c,t)-c.plotById.get(t.plotId).paid>s.money) continue;
+    if (t.type!=='tree' || t.level>=(s.chapter===1 ? GROW.treeLevel1 : 5) || due(c,t)>s.money) continue;
     const row=info(c,t.id), rows=row.branchChoice ?? [row.next];
     for (const r of rows) if (r?.paybackWaves!=null && r.paybackWaves<bestWaves) { best=t; bestWaves=r.paybackWaves; }
   }
   return best;
 }
-// The attacker to grow: the most needed (towerNeeds), then the one that has dealt the most damage.
-// `saving` also counts towers the player cannot pay for yet, and weighs the need by how well the
-// tower's role answers the animals still to come on its lanes (growthFit).
-function bestUpgrade(c,defenders,saving=false) {
-  const s=c.s;
+// The attacker to grow: the most needed (towerNeeds `need`), then the one that has dealt the most
+// damage. With `defenders` (lane → its towers) it is saving advice: it also counts towers the player
+// cannot pay for yet, and weighs the need by how well the tower answers what is coming (growthFit).
+function bestUpgrade(c,need,defenders=null) {
+  const s=c.s, saving=!!defenders;
   let best=null, bestNeed=-1;
-  const need=towerNeeds(c);
   for (const t of s.towers) {
-    if (t.level===5 || (!saving && price(c,t)-c.plotById.get(t.plotId).paid>s.money)) continue;
+    if (t.level===5 || (!saving && due(c,t)>s.money)) continue;
     if (saving && (t.type==='tree' || !(towerMemory(c,t).base.rate>0) || t.disabled)) continue;
     // One open lane has no towerNeeds: every tower then weighs the same before its fit.
-    const priority=(need.size ? need.get(t.id)??0 : 1)*(saving ? growthFit(c,t) : 1);
+    const base=need.size ? need.get(t.id)??0 : 1;
+    const priority=saving && base ? base*growthFit(c,t,defenders) : base;
     if (priority>bestNeed || (priority===bestNeed && t.dmgDealt>best.dmgDealt)) {
       best=t; bestNeed=priority;
     }
@@ -721,16 +735,23 @@ function bestUpgrade(c,defenders,saving=false) {
 // How well a tower's role answers what is coming on the lanes it reaches: the next wave's threat
 // tags (weight 0.6) and the threat HP still to come this chapter (0.4). 1 with no strength or
 // weakness in play, up to 2 when all of it is a strength, down to 0.75 for a weakness.
-function growthFit(c,t) {
-  const r=towerRoles(t.type,Math.max(4,t.level),t.branch), sign=tag=>r.strong.includes(tag)?1:r.weak.includes(tag)?-0.25:0;
+// Cached per wave, perk revision and tower state (the advice is read several times a second).
+function growthFit(c,t,defenders) {
+  const s=c.s, key=s.chapter+'/'+s.wave.next+'/'+s.mode+'/'+c.revision, row=t.id+'/'+t.level+'/'+t.branch+'/'+t.range;
+  if (c.growthCache?.key!==key) c.growthCache={key,rows:new Map()};
+  const cached=c.growthCache.rows.get(row);
+  if (cached!==undefined) return cached;
+  const r=towerRoles(t.type,Math.max(4,t.level),t.branch);
   const w=threatWeights(c,t), total=Object.values(w).reduce((a,v)=>a+v,0);
   let rest=0, next=0, tags=0;
-  for (const [tag,hp] of Object.entries(w)) rest+=sign(tag)*hp;
-  for (const row of c.s.wave.preview) {
-    if (!c.coverage.get(t.plotId).get(row.pathId)?.families.includes(t.type)) continue;
-    for (const tag of row.threats ?? row.traits) { next+=sign(tag); tags++; }
+  for (const [tag,hp] of Object.entries(w)) rest+=roleSign(r,tag)*hp;
+  for (const lane of s.wave.preview) {
+    if (!defenders.get(lane.pathId)?.includes(t)) continue;
+    for (const tag of lane.threats ?? lane.traits) { next+=roleSign(r,tag); tags++; }
   }
-  return 1+0.4*(total ? rest/total : 0)+0.6*(tags ? next/tags : 0);
+  const fit=1+0.4*(total ? rest/total : 0)+0.6*(tags ? next/tags : 0);
+  c.growthCache.rows.set(row,fit);
+  return fit;
 }
 // Hints and recommendations read the role table (§20.1): a family counters a threat it lists as
 // strong. Hidden animals need a detector; flying ones need an air-capable attacker.
@@ -740,10 +761,10 @@ function countersTrait(family,trait) {
   if (trait==='flying') return f.air && f.kind==='attack' && !f.weak.includes('flying');
   return f.strong.includes(trait);
 }
-export function forecastNeeds(c) {
+export function forecastNeeds(c, traits=['hidden','flying','swarm','fast']) {
   const needs=[];
   for (const row of c.s.wave.preview) {
-    for (const trait of ['hidden','flying','swarm','fast']) {
+    for (const trait of traits) {
       // Shared threat classification (§20.D D10): preview rows carry threatsOf() tags.
       const threats=row.threats ?? row.traits;
       if (!(threats.includes(trait) || (trait==='flying' && row.air) ||

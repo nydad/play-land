@@ -27,7 +27,8 @@ const MATCH = new Map(Object.keys(ENEMIES).map(type => {
 }));
 export const matchup = (type, dtype) => MATCH.get(type)?.[dtype] ?? 1;
 // A runner (fast archetype) or anything in the air right now: the rapid sling's prey.
-export const huntable = e => e.flying || SPECIES.get(e.type)?.includes('fast') || SPECIES.get(e.type)?.includes('flying');
+const PREY = new Set([...SPECIES].filter(([, tags]) => tags.includes('fast') || tags.includes('flying')).map(([type]) => type));
+export const huntable = e => e.flying || PREY.has(e.type);
 // A live animal: species matchups, plus the tank row for a crowned elite (bosses carry it already).
 export const matchupOf = (e, dtype) => matchup(e.type, dtype) *
   (e.elite && !ENEMIES[e.type]?.boss ? MATCHUP.tank?.[dtype] ?? 1 : 1);

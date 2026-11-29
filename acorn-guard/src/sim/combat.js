@@ -52,7 +52,7 @@ function towerPayload(c,t,b) {
 export function poison(c,e,stacks,dps,max,shred,owner,melt=0) {
   const pool=c.mob.get(e).pool;
   pool.max=Math.max(pool.max,max); pool.stacks=Math.min(pool.max,pool.stacks+stacks);
-  pool.dps=Math.max(pool.dps,dps); pool.shred=Math.max(pool.shred,shred); pool.melt=Math.max(pool.melt??0,melt);
+  pool.dps=Math.max(pool.dps,dps); pool.shred=Math.max(pool.shred,shred); pool.melt=Math.max(pool.melt,melt);
   pool.owner=owner; pool.t=STATUS.poisonTime; e.poison=pool.stacks;
 }
 const slowFor=(e,amount)=>e.boss?amount*STATUS.bossSlow:amount;
@@ -75,18 +75,17 @@ function bossKnockAllowance(c,m) {
 export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.dtype==='beam') {
   if (e.hp<=0) return;
   const m=c.mob.get(e), table=DAMAGE[p.dtype];
-  const vuln=(m.mark>0?m.markValue:0)+(m.pool.t>0?m.pool.melt??0:0)+(e.frozen?p.shatter:0)+(e.wet && p.dtype==='elec'?STATUS.wetShock+p.wetShock:0)+(e.boss?p.bossHunter:0);
+  const vuln=(m.mark>0?m.markValue:0)+m.pool.melt+(e.frozen?p.shatter:0)+(e.wet && p.dtype==='elec'?STATUS.wetShock+p.wetShock:0)+(e.boss?p.bossHunter:0);
   const cover=area && e.hidden && !e.revealed ? STATUS.hiddenAreaDamage : 1;
   const base=p.dmg*scale*cover*(e.boss && p.by==='ult' ? ULT.bossDamage : 1);
   // Archetype matchups (§20.D D1) come before armor: e.g. armored takes phys ×0.5, runners blast ×0.6.
   // Third round: the rapid sling hunts runners and flyers (`hunt` ×).
   const prey=p.hunt && huntable(e) ? p.hunt : 1, affinity=(e.rolling?table.rolling:1)*matchupOf(e,p.dtype);
   const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey;
-  // Third round: say it once per tower family and animal when the matchup leaves a quarter or less.
-  if (affinity<=0.25 && p.by==='tower' && p.family) {
-    c.resistSeen??=new Set();
-    const key=p.family+'/'+e.type;
-    if (!c.resistSeen.has(key)) { c.resistSeen.add(key); c.emit('resist',{family:p.family,enemy:e.type,mul:affinity}); }
+  // Third round: say it once per tower family and animal when the matchup leaves little.
+  if (affinity<=STATUS.resistNote && p.by==='tower') {
+    const seen=(c.resistSeen??={})[p.family]??=new Set();
+    if (!seen.has(e.type)) { seen.add(e.type); c.emit('resist',{family:p.family,enemy:e.type}); }
   }
   const armor=Math.max(0,e.armor-m.pool.shred*m.pool.stacks)*(1-p.armorPierce);
   const net=Math.max(raw*table.floor,raw-armor*table.armor);
@@ -104,7 +103,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   if (p.by==='dot') c.emit('dot',{id:e.id,dmg,dtype:p.dtype});
   else {
     e.hitT=0; e.hitX=e.x-x; e.hitZ=e.z-z;
-    c.emit('hit',{id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw||capped,resist:affinity<=0.5,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by});
+    c.emit('hit',{id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw||capped,resist:affinity<=STATUS.resistMark,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by});
   }
   const t=c.towerById.get(p.owner);
   if (t) {

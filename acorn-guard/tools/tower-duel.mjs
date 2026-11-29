@@ -11,7 +11,6 @@ import { DT } from '../src/data/constants.js';
 
 // Spacing follows the real chapter 4-5 groups; the HP scale keeps every stream ahead of the strongest
 // tower (about 6000 HP/s of supply), so the number is the tower's sustained damage, not the supply.
-// Chapter 5 speed scale.
 const SCENARIOS = {
   beetle: { enemy: 'beetle', hp: 46, interval: 2, note: '갑옷 행렬(갑옷 12, 2초 간격)' },
   hedgehog: { enemy: 'hedgehog', hp: 67, interval: 1, note: '구르는 무리(굴 때 물리 ×0.2·폭발 ×0.5, 1초)' },
@@ -37,12 +36,13 @@ function field(sc) {
     CHAPTERS: [chapter],
     WAVES: [[{ groups: [{ enemy: sc.enemy, count, path: 'N', delay: 0, interval: sc.interval, elite: !!sc.elite }] }]],
     TUNING: { ...TUNING, countMul: [1, 1, 1, 1, 1], intervalMul: [1, 1, 1, 1, 1], chapterHpMul: [sc.hp, 1, 1, 1, 1],
-      speedMul: [TUNING.speedMul[4], 1, 1, 1, 1], xpBase: 1e9 },
+      speedMul: [TUNING.speedMul[4], 1, 1, 1, 1], xpBase: 1e9 }, // chapter 5 walking speed
   };
 }
 function duel(sc, family, lv, branch) {
   const sim = createSim({ data: field(sc), seed: 3, manualUpgrade: true }), s = sim.state;
   const run = n => { for (let i = 0; i < n; i++) sim.step(DT); };
+  const runUntil = (seconds, done) => { for (let i = 0; i < seconds / DT && !done(); i++) sim.step(DT); };
   const ok = cmd => { const r = sim.cmd(cmd); if (r && r.ok === false) throw Error(JSON.stringify(cmd) + ' ' + r.reason); };
   ok({ type: 'skipIntro' });
   run(30);
@@ -62,14 +62,14 @@ function duel(sc, family, lv, branch) {
   s.barn.hp = s.barn.maxHp = 1e12;
   // A lone boss: the damage of one whole pass (range counts), in hundreds so it sits beside the DPS columns.
   if (sc.count === 1) {
-    for (let i = 0; i < 400 / DT && (s.enemies.length || !t.dmgDealt); i++) sim.step(DT);
-    return { dps: t.dmgDealt / 100, invested: t.invested, range: t.range };
+    runUntil(400, () => t.dmgDealt && !s.enemies.length);
+    return { dps: t.dmgDealt / 100 };
   }
-  for (let i = 0; i < 120 / DT && !t.dmgDealt; i++) sim.step(DT);
+  runUntil(120, () => t.dmgDealt);
   run(Math.round(5 / DT));
   const before = t.dmgDealt;
   run(Math.round(seconds / DT));
-  return { dps: (t.dmgDealt - before) / seconds, invested: t.invested, range: t.range };
+  return { dps: (t.dmgDealt - before) / seconds };
 }
 
 const variants = [];
@@ -83,17 +83,18 @@ for (const name of names) {
   table[name] = {};
   for (const v of variants) {
     try { table[name][v.label] = duel(sc, v.family, level, v.branch); }
-    catch (error) { table[name][v.label] = { error: error.message }; if (process.env.DUEL_DEBUG) console.error(v.label, error.stack); }
+    catch (error) { table[name][v.label] = { error: error.message }; }
   }
 }
 const cost = f => [1, 2, 3, 4, 5].slice(0, level).reduce((n, l) => n + levelCost(f, l), 0);
 console.log('Lv' + level + ' 실측 초당 피해(넘친 피해 제외) · 도토리 100개당 · 같은 Lv 대포(가장 센 갈래) 대비');
 console.log('갈래'.padEnd(18) + names.map(n => n.padStart(20)).join(''));
+const cannons = Object.fromEntries(names.map(n => [n,
+  Math.max(...Object.entries(table[n]).filter(([k]) => k.startsWith('cannon')).map(([, x]) => x.dps ?? 0))]));
 for (const v of variants) {
   const cells = names.map(n => {
-    const r = table[n][v.label];
+    const r = table[n][v.label], cannon = cannons[n];
     if (r.error) return 'err'.padStart(20);
-    const cannon = Math.max(...Object.entries(table[n]).filter(([k]) => k.startsWith('cannon')).map(([, x]) => x.dps ?? 0));
     const rel = cannon > 0 ? (r.dps / cannon).toFixed(2) : '-';
     return (Math.round(r.dps) + ' ' + (100 * r.dps / cost(v.family)).toFixed(1) + ' ×' + rel).padStart(20);
   });

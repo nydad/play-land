@@ -202,3 +202,5 @@ export const MAP = {
   bounds, footprint, barn, heroStart, regions, paths, plots, water, bridges,
   barricades: forestGates(), burrows, decor, crateSpots,
 };
+// v2: the orchard plots (trees only), for the 2D tags and the 3D plot bases.
+export const ORCHARD_IDS = new Set(MAP.plots.filter(p => p.orchard).map(p => p.id));

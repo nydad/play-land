@@ -1,7 +1,7 @@
 import { WAVE } from '../data/constants.js';
 import { STORY } from '../data/text.js';
 import { TOWERS } from '../data/towers.js';
-import { coversThreat, forecastNeeds, options, price, recommend, recentAirLeak, skyPlot } from './towers.js';
+import { due, forecastNeeds, options, recommend, recentAirLeak, skyPlot } from './towers.js';
 
 const coinHint='도토리를 주워요';
 const saveForLamp='두더지가 와요 — 반딧불 등 값을 모아요';
@@ -15,11 +15,10 @@ function counterHint(c) {
   const needs=forecastNeeds(c);
   // v2: the armour line only while an armoured row's lane has no tower that lists armour as strong;
   // otherwise every snail wave sent newcomers to build cannons on fast-animal roads.
-  const armor=preview.some(row=>(row.threats ?? row.traits).includes('armored') &&
-    !s.towers.some(t=>coversThreat(c,t,row.pathId,'armored')));
+  const armor=forecastNeeds(c,['armored']).length>0;
   if (!needs.length && !armor) return;
   const pad=c.plotById.get(s.hero.padPlotId);
-  const plot=pad && !pad.towerId ? pad : c.plotById.get(recommend(c,needs));
+  const plot=pad && !pad.towerId ? pad : c.plotById.get(recommend(c));
   if (!plot || plot.towerId) {
     if (!plot && s.plots.some(p=>p.open && !p.towerId)) {
       if (needs.some(n=>n.trait==='hidden') && s.unlocked.includes('lantern') && s.money<TOWERS.lantern.baseCost)
@@ -105,9 +104,9 @@ function candidates(c) {
   if (wantsTree(c)) lines.push(treeHint);
   if (s.towers.length && !c.everUpgrade) lines.push(c.manualUpgrade ? '초소 패드에 서서 강화 버튼(U)을 눌러요' : '초소 패드에 서 있으면 강화돼요');
   if (!lines.length && s.towers.length && s.money>0) {
-    const plot=c.plotById.get(recommend(c)), t=plot?.towerId!=null ? c.towerById.get(plot.towerId) : null;
+    const t=c.towerById.get(c.plotById.get(recommend(c))?.towerId);
     // v2 growth advice can point at a level the player is still saving for.
-    if (t) lines.push(t.level<5 && price(c,t)-plot.paid>s.money ? '추천 초소를 키울 도토리를 모아요' : '추천 초소의 발판에 서서 강화해요');
+    if (t) lines.push(due(c,t)>s.money ? '추천 초소를 키울 도토리를 모아요' : '추천 초소의 발판에 서서 강화해요');
   }
   if (!lines.length && collect) lines.push(coinHint);
   return lines.slice(0,2);

@@ -42,6 +42,7 @@ function changeDifficulty(c,value) {
   if (s.wave.latestIndex>=0) s.wave.hpMul*=ratio;
 }
 function command(c,cmd) {
+  c.commands++;
   if (!cmd || typeof cmd!=='object' || typeof cmd.type!=='string' || !Object.hasOwn(phases,cmd.type)) return 'badArg';
   if (cmd.type==='holdSell' && cmd.on===false) { c.sellHold=null; return; }
   if (!phases[cmd.type].includes(c.s.phase)) return 'phase';
@@ -114,7 +115,7 @@ export function createSim({seed=1,runId,mode='story',practice=false,save=null,da
   if (runId!==undefined && !validRunId(runId)) throw Error('badSave');
   const c={
     data:{MAP,WAVES,CHAPTERS,PERKS,TUNING,...data},events:[],cp:{wave:null,chapter:null},acc:0,tick:0,chapterTick:0,
-    mx:0,mz:0,heroCooldown:0,rng:seedFor(seed),nextId:1,revision:0,seen:new Set(),cast:null,savedOffer:null,padId:null,deaths:[],lamps:[],
+    mx:0,mz:0,heroCooldown:0,rng:seedFor(seed),nextId:1,revision:0,commands:0,resistSeen:{},seen:new Set(),cast:null,savedOffer:null,padId:null,deaths:[],lamps:[],
     feverGrace:0,rain:null,skippedCountdown:0,replayCountdown:false,manualUpgrade:!!manualUpgrade,
     towerMem:new WeakMap(),shotMem:new WeakMap(),coinMem:new WeakMap(),mob:new WeakMap(),schedules:new WeakMap(),
     comboT:0,killWindow:[],lastMultiKillTick:null,pickT:0,streak:0,autoCarry:0,coinCarry:Object.create(null),everUpgrade:false,sellHold:null,todoLines:[],

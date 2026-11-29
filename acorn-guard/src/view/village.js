@@ -2,9 +2,7 @@ import * as THREE from 'three';
 import { levelCost } from '../data/towers.js';
 import { upgradeDiscount } from './reward-cues.js';
 import { FEEL } from './feel.js';
-import { MAP } from '../data/map.js';
-
-const MAP_ORCHARDS = new Set(MAP.plots.filter((p) => p.orchard).map((p) => p.id));
+import { ORCHARD_IDS } from '../data/map.js';
 
 const warm = new THREE.Color(0xfff6bb),
   hot = new THREE.Color(0xff741e),
@@ -129,7 +127,7 @@ export class Village {
     if (!p.open && !rec) return;
     if (!rec) {
       // v2: empty orchard plots show a fenced sapling instead of the build marker.
-      const orchard = MAP_ORCHARDS.has(p.id),
+      const orchard = ORCHARD_IDS.has(p.id),
         pad = { root: this.padModel.clone() },
         base = { root: (orchard ? this.orchardModel : this.baseModel).clone() };
       pad.root.position.set(p.padX, 0, p.padZ);

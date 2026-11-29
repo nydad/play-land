@@ -3,6 +3,7 @@ import { PAL as P } from './palette.js';
 import { group,joint,oval,box,cyl,rod,hoop,profile,sweep,leaf,sides,TAU,bake,MAT } from './geo.js';
 import { basket,burr,pinecone,flag,cutout,crown,acorn,stamp } from './details.js';
 import { foundation,guard,stoneRing,stripedAwning,mushroom,lantern,smallOwl,acornBasket } from './tower-details.js';
+import { towerForm,dressTower } from './star-forms.js';
 
 const colors={sling:P.scarf,cannon:P.ruby,fountain:P.sky,hive:P.honey,shroom:P.lilac,mirror:P.gold,lantern:P.teal,tree:P.leaf};
 function post(p,h,r=.22) {
@@ -258,7 +259,7 @@ function tree(ctx){
   ctx.tip(0,1.35,0);
 }
 const builders={sling,cannon,fountain,hive,shroom,mirror,lantern:lightTower,tree};
-function buildTower(type,level,branch) {
+function buildTower(type,{legacy:level,branch,band,ornament}) {
   if(!Object.hasOwn(builders,type)) throw new RangeError('Unknown tower '+type);
   const root=group(),parts={},model=joint(root,'model');
   model.scale.setScalar([0,.90,1,1.10,1.15,1.25][level]);
@@ -271,7 +272,7 @@ function buildTower(type,level,branch) {
     return recoil;
   }
   function tip(x,y,z){parts.muzzle=joint(recoil,'muzzle',x,y,z);}
-  builders[type]({p,level,branch:level>3?branch:null,parts,swivel,tip});
+  builders[type]({p,level,branch,parts,swivel,tip});
   if(level===5){
     const h=type==='sling'&&branch==='A'?2.40:2.23;
     const standard=group(p,-.58,0,-.24);
@@ -280,6 +281,8 @@ function buildTower(type,level,branch) {
     oval(p,P.gold,-.58,h,-.24,.063,.067,.064,7,4,MAT.amber);
     hoop(p,P.gold,0,.038,0,.59,.039,MAT.metal);
   }
+  dressTower(type,p,recoil,band,ornament,colors[type]);
+  parts.traitPins=joint(p,'traitPins',0,.13,level<3?.72:.91);
   const stars=joint(model,'stars',0,deck+1.85,0);
   for(let i=0;i<3;i++){
     const pts=Array.from({length:10},(_,j)=>{
@@ -310,7 +313,8 @@ function buildTower(type,level,branch) {
   return {root,parts};
 }
 export function makeTower(type,level=1,branch=null) {
-  const {root,parts}=instance(['tower',type,level,level>3?branch:''].join(':'),()=>buildTower(type,level,branch));
+  const form=towerForm({family:type,level,branch});
+  const {root,parts}=instance('tower/'+form.key,()=>buildTower(type,form));
   const p=root.getObjectByName('frame'),recoil=parts.head.getObjectByName('recoil'),stars=root.getObjectByName('stars');
   const lamps=[];
   recoil.traverse(o=>{if(/^lamp\d+$/.test(o.name)) lamps.push(o);});

@@ -57,7 +57,7 @@ export function ownedCards(state) {
     const card=perkById.get(o.id),row=bySim.get(o.id);
     // Instant cards read better as what already happened than as a formula.
     const parts=Array.isArray(row?.effects) ? row.effects.map(e=>e.kind==='instant' ?
-      '고를 때 도토리를 '+(e.perChapter?'장마다 '+e.money+'개씩':e.money+'개')+' 받았어요' : e.text).filter(Boolean) : null;
+      (e.perChapter?'고를 때 스테이지 수만큼 도토리를 '+e.money+'개씩':'고를 때 도토리를 '+e.money+'개')+' 받았어요' : e.text).filter(Boolean) : null;
     return {id:o.id,stacks:o.stacks,max:row?.max ?? card?.max ?? 1,name:row?.name || card?.name || '도토리 주머니',
       rarity:row?.rarity || card?.rarity || 'common',effect:parts?.length ? parts.join(' · ') : row?.summary || combinedEffect(o.id,o.stacks)};
   });

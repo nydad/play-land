@@ -1,7 +1,6 @@
 import { MAP } from '../data/map.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { ENEMIES } from '../data/enemies.js';
-import { PAD } from '../data/constants.js';
 import { Assets, RigBatches, towerStarHeight } from './art.js';
 import { PortableRigs } from './portable.js';
 import { FEEL, Feel, SHAKING_ABILITIES } from './feel.js';
@@ -16,6 +15,7 @@ import { Numbers } from './numbers.js';
 import { jackpotFundsPurchase } from './reward-cues.js';
 import { SceneryFade } from './scenery-fade.js';
 import { Ambient } from './ambient.js';
+import { seasonOf } from './season.js';
 import './level-up.css';
 
 function findId(list, id) {
@@ -29,7 +29,7 @@ export function createView(canvas, options = {}) {
     camera = new CameraFollow(MAP, routes),
     feel = new Feel(options.reducedMotion);
   const scenery = new SceneryFade(),
-    stage = new Stage(canvas, camera.camera, options, scenery.uniforms),
+    stage = new Stage(canvas, camera.camera, { ...options, bounds: MAP.bounds }, scenery.uniforms),
     assets = new Assets();
   const batches = stage.renderer.extensions.has('WEBGL_multi_draw')
     ? new RigBatches(stage.scene, scenery)
@@ -88,6 +88,7 @@ export function createView(canvas, options = {}) {
     enemies.reset();
     items.reset();
     terrain.reset(s);
+    stage.season(seasonOf(s), Infinity);
     village.reset(s);
     locations.clear();
     bossIds.clear();
@@ -217,9 +218,11 @@ export function createView(canvas, options = {}) {
         if (e.kind === 'gold') goldWaves.add(e.wave);
         break;
       case 'chapterStart':
-        if ((!load || e.chapter > 1) && s.mode !== 'endless' && e.newPaths?.length) {
-          terrain.start(s, e.newPaths, e.chapter);
-          camera.open(e.newPaths, CHAPTERS[e.chapter - 1]?.tour);
+        // A stage that opens a road (`e.newPaths`) shows it: the ground draws the road out to its burrow
+        // and the camera tours it. A save, a practice board and the endless forest show their roads at once.
+        if (!load && s.mode !== 'endless') {
+          const seconds = CHAPTERS[e.chapter - 1]?.tour?.seconds ?? FEEL.tourTime;
+          camera.open(terrain.start(s, e, seconds), seconds);
         }
         break;
       case 'bossAbility':
@@ -243,6 +246,27 @@ export function createView(canvas, options = {}) {
       case 'honey':
         honeyPool(e, s);
         break;
+      case 'rally':
+        fx.ring(h.x,h.z,8.5,0xffce54,.75,.94,terrain.height(h.x,h.z)+.11);
+        break;
+      case 'logRoll': {
+        const y=terrain.height(e.x,e.z);
+        fx.ring(e.x,e.z,1.9,0xffdb97,.36,.88,y+.08);
+        fx.burst('dust',e.x,y+.2,e.z,10,0xdcb78c,2.2);
+        break;
+      }
+      case 'logHit': {
+        const y=terrain.height(e.x,e.z);
+        fx.transient('impact',e.x,y+.65,e.z,.95,0xffdc91,.16);
+        fx.burst('chip',e.x,y+.4,e.z,3,0xeac28c,2.1);
+        break;
+      }
+      case 'logEnd': {
+        const y=terrain.height(e.x,e.z)+.55;
+        fx.burst('plank',e.x,y,e.z,e.broken?7:4,0xaf764b,2.4);
+        fx.burst('chip',e.x,y,e.z,e.broken?7:4,0xe7b57b,e.broken?3.4:2.3);
+        break;
+      }
       case 'rush': {
         const m = enemies.find(e.id);
         if (m) {
@@ -259,6 +283,9 @@ export function createView(canvas, options = {}) {
         fx.sparkles(h.x, 1.1, h.z, 22, 3.4, false, 0.6);
         break;
       }
+      case 'burrowCluster':
+        fx.burst('dust',e.x,.28,e.z,3,0xc09970,1.45);
+        break;
       case 'spawn':
         if (e.bush) {
           const animal=enemies.find(e.id);
@@ -410,14 +437,12 @@ export function createView(canvas, options = {}) {
         if (!p) break;
         const count = e.type === 'pay' ? 1 : 4;
         for (let i = 0; i < count; i++)
-          fx.zip(h.x + Math.sin(i * 2) * 0.27, 0.74, h.z + Math.cos(i) * 0.2, p.padX, 0.26, p.padZ, i * 0.036);
+          fx.zip(h.x + Math.sin(i * 2) * 0.27, 0.74, h.z + Math.cos(i) * 0.2, p.x, 0.6, p.z, i * 0.036);
         if (e.type !== 'pay') fx.build(p.x, p.z, e.level ?? 1);
-        if (e.type === 'upgrade') {
-          const y = terrain.height(p.x,p.z) + 2.9;
-          numbers.add(e.towerId,e.level,p.x,y,p.z,'upgrade');
-        }
         break;
       }
+      case 'upgradeRoll': if (!e.deferred) village.upgradeRoll(e, numbers); break;
+      case 'traitChosen': village.traitChosen(e); break;
       case 'sell': {
         const p = findId(s.plots, e.plotId);
         if (p) fx.burst('dust', p.x, 0.32, p.z, 9, 0xcfad87, 1.6);
@@ -477,11 +502,6 @@ export function createView(canvas, options = {}) {
     for (const tower of s.towers) {
       const rec = village.towers.get(tower.id);
       if (!rec) continue;
-      if (tower.level===5 && tower.overdrive>0) {
-        const y=terrain.height(tower.x,tower.z)+0.09;
-        fx.mark(tower.x,y,tower.z,1.63,0x5a482d,0.66,0.89);
-        fx.mark(tower.x,y+0.006,tower.z,1.63,0xffcf46,0.98,0.89,tower.overdrive/PAD.boostCap);
-      }
       if (tower.fireT < FEEL.recoilTime && !tower.disabled && !tower.stunned) {
         const recoil = rec.recoil ??= rec.rig.parts.head.getObjectByName('recoil');
         if (recoil) {
@@ -544,8 +564,9 @@ export function createView(canvas, options = {}) {
     pending.length = 0;
     load = false;
     camera.update(s, realDt, feel);
+    stage.season(seasonOf(s), realDt);
     stage.lightAt(camera.point, camera.distance);
-    terrain.update(s, dt, clock);
+    terrain.update(s, dt, clock, realDt);
     ambient.update(s,clock*feel.motion,camera.point);
     drawPools(s, dt);
     enemies.update(s, dt, s.t, realDt);
@@ -609,6 +630,10 @@ export function createView(canvas, options = {}) {
     },
     timeScale() {
       return feel.scale();
+    },
+    // The roulette overlay closed: celebrate the upgrade on the tower now.
+    rollReveal(e) {
+      if (!disposed) village.upgradeRoll(e, numbers);
     },
     dispose() {
       if (disposed) return;

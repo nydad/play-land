@@ -8,7 +8,8 @@ export function newId(c) {
   do {
     id = c.nextId;
     c.nextId = id === MAX_ID ? 1 : id + 1;
-  } while (c.towerById.has(id) || c.savedOffer?.id === id || c.s.perks.offer?.id === id);
+  } while (c.towerById.has(id) || c.savedOffer?.id === id || c.s.perks.offer?.id === id ||
+    c.s.towers.some(t=>t.traitOffer?.offerId===id));
   return id;
 }
 
@@ -75,7 +76,11 @@ export class Grid {
   }
 }
 
-export function routes(map) {
+// v4: nothing grows. Every road runs whole from its burrow (spawnD 0) to the barn door. `open` says whether
+// `stage` has opened it (every road when no stage is given, as in endless); `trunkD` is the distance along
+// it where the trunk it shares with the other roads begins (its whole length when it shares none);
+// `burrow` is true for a road that has a burrow on the map (every road of the game map).
+export function routes(map, stage) {
   const result = new Map();
   for (const path of map.paths) {
     const segments = [];
@@ -87,7 +92,9 @@ export function routes(map) {
       segments.push({ x, z, dx: (tx-x)/len, dz: (tz-z)/len, start: length, end: length + len, yaw: Math.atan2(tx-x,tz-z) });
       length += len;
     }
-    result.set(path.id, { segments, length, air: path.air });
+    result.set(path.id, { id: path.id, segments, length, spawnD: 0, trunkD: path.trunkD ?? length,
+      open: stage == null || (path.chapter ?? 1) <= stage,
+      burrow: !!map.burrows?.some(b => b.pathId === path.id), air: path.air });
   }
   return result;
 }
@@ -110,26 +117,34 @@ export function position(e, route, memory) {
   }
   e.yaw = s.yaw;
 }
-export function coverage(route, x, z, r = 5.5) {
+// Optionally collect continuous distance intervals, merging adjacent segments at corners.
+export function coverage(route, x, z, r = 5.5, spans) {
   let sum = 0;
   for (const s of route.segments) {
     const dx = x - s.x, dz = z - s.z, along = dx * s.dx + dz * s.dz;
     const half2 = r*r - (dx * s.dz - dz * s.dx) ** 2;
     if (half2 <= 0) continue;
     const half = Math.sqrt(half2);
-    sum += Math.max(0, Math.min(s.end - s.start, along + half) - Math.max(0, along - half));
+    const lo=Math.max(s.start,s.start+along-half), hi=Math.min(s.end,s.start+along+half);
+    if (hi<=lo) continue;
+    sum+=hi-lo;
+    if (spans) {
+      const last=spans.at(-1);
+      if (last && lo<=last[1]+1e-8) last[1]=hi;
+      else spans.push([lo,hi]);
+    }
   }
   return sum;
 }
 // v2.1: what stands on high ground reaches HIGH_GROUND.range times as far.
 export const reachOf = plot => plot?.high ? HIGH_GROUND.range : 1;
-export function coversLane(route, plot, family) {
+export function coversLane(route, plot, family, spans) {
   if (family.family === 'tree') return true;
   const base = family.levels[0];
   // A lantern slows flying enemies too. Fountain pulse radius is stored as range.
   if (route.air && !family.air && !base.detect) return false;
   const radius = (base.detect ?? base.range) * reachOf(plot);
-  return coverage(route, plot.x, plot.z, radius + NOMINAL_ENEMY_RADIUS) >= 2;
+  return coverage(route, plot.x, plot.z, radius + NOMINAL_ENEMY_RADIUS, spans) >= 2;
 }
 function within(x, z, rect, margin) {
   return x >= rect[0]+margin && z >= rect[1]+margin && x <= rect[2]-margin && z <= rect[3]-margin;
@@ -157,14 +172,9 @@ export function walkable(c, x, z) {
 export function startPoint(c, chapter = c.s.chapter) {
   const map = c.data.MAP;
   if (chapter === 1) return map.heroStart;
-  const path = map.paths.find(p => p.id === c.data.CHAPTERS[chapter-1].newPaths[0]);
-  const [tx,tz] = path?.points.at(-1) ?? map.heroStart;
-  let best = map.heroStart, score = Number.MAX_VALUE;
-  for (const door of Object.values(map.barn.doors)) {
-    const d = (door[0]-tx)**2 + (door[1]-tz)**2;
-    if (d < score) { best = door; score = d; }
-  }
-  return best;
+  const entry = map.burrows?.find(b => b.chapter === chapter);
+  const id = entry?.pathId ?? c.data.CHAPTERS[chapter-1]?.newPaths[0];
+  return map.barn.doors[id] ?? map.barn.doors.N ?? map.heroStart;
 }
 export function initWorld(c) {
   c.paths = routes(c.data.MAP);

@@ -1,76 +1,101 @@
-const bounds = { minX: -36, maxX: 36, minZ: -34.5, maxZ: 37.5 };
+// v4: a compact Y. Two burrows, left and right; their roads meet at JUNCTION and share one trunk to the
+// barn door. Nothing grows: stage 1 opens the left road, stage 3 the right one, and after that the map
+// stays and only the animals change. World units are metres; +x is right, +z is toward the screen bottom.
+export const ROADS = Object.freeze(['L','R']);
+export const ROAD_ID = ROADS[0]; // The first road, for older imports. Never "the only road".
+export const JUNCTION = Object.freeze([0,-19.5]);
+// Every open burrow: dust for the first `dust` m, no site within `plotClearance` m, area damage ×areaDamage.
+export const BURROW = Object.freeze({ dust:5, plotClearance:6, areaDamage:0.5 });
+const bounds = { minX: -28, maxX: 28, minZ: -34, maxZ: 12 };
 const footprint = { hero: 0.35, tower: 1, padRadius: 0.9, barn: 3.2 };
-const barn = { x: 0, z: 0, r: footprint.barn, doors: { N: [0,-3.6], E: [3.6,0], W: [-3.6,0], S: [0,3.6] } };
-// v1.2: the hero starts beside N3's pad, the opening plot whose Lv1 sling covers the most of lane N.
-const heroStart = [0.5, -9.75];
+const barn = { x: 0, z: 0, r: footprint.barn, doors: { N: [0,-3.6] } };
+const heroStart = [1.5,-6]; // By the barn door, outside PAD.reach of every site; the opening site is a second's run away.
+// Where the captain may walk and which grove is open: any number of rectangles per stage.
 const regions = [
-  { chapter: 1, rect: [-13,-33,13,9] },
-  { chapter: 2, rect: [7,-16,36,16] },
-  { chapter: 3, rect: [-36,-19,-7,19] },
-  { chapter: 4, rect: [-16,5.5,16,37.5] },
-  { chapter: 5, rect: [bounds.minX,bounds.minZ,bounds.maxX,bounds.maxZ] },
+  { chapter: 1, rect: [-26,-32,4.5,10] },
+  { chapter: 1, rect: [4.5,-16,17,10] },
+  { chapter: 3, rect: [4.5,-32,26,-16] },
 ];
-// v2.1 (playtest: "날아오는 적 경로도 굳이 다를 필요 없고 기존 길 따라서 오도록"): no sky lanes. Flyers follow
-// the four roads above the walkers, so there are four directions to hold, not six.
-const paths = [
-  { id: 'N', chapter: 1, air: false, points: [[-7,-31.5],[-7,-24],[6.5,-24],[6.5,-16.5],[-6.5,-16.5],[-6.5,-9.5],[0,-9.5],barn.doors.N] },
-  { id: 'E', chapter: 2, air: false, points: [[33,6],[26,6],[26,-6],[18.5,-6],[18.5,6],[11.5,6],[11.5,0],barn.doors.E] },
-  { id: 'W', chapter: 3, air: false, points: [[-33,-4.5],[-26,-4.5],[-26,6],[-10,6],[-10,0],barn.doors.W] },
-  { id: 'S', chapter: 4, air: false, points: [[6,34.5],[6,29],[-8,29],[-8,21.5],[8,21.5],[8,14.5],[-5,14.5],[-5,8],[0,8],barn.doors.S] },
+// The trunk runs from the junction to the barn door; each branch from its burrow to the junction.
+const trunk = [[0,-14.5],[-6.5,-14.5],[-6.5,-8.5],[0,-8.5],barn.doors.N];
+const branches = [
+  { id: 'L', name: '왼쪽 숲길', chapter: 1, points: [[-21,-19],[-13,-19],[-13,-26],[-5,-26],[-5,-19.5]] },
+  { id: 'R', name: '오른쪽 숲길', chapter: 3, points: [[21,-21],[13,-21],[13,-27.5],[5,-27.5],[5,-19.5]] },
 ];
-const water = [{ chapter: 3, rect: [-18,-19,-15,19] }];
-const bridges = [
-  { chapter: 3, kind: 'bridge', rect: [-19,4.8,-14,7.2] },
-  { chapter: 3, kind: 'footbridge', rect: [-19,-9.5,-14,-8] },
-];
-const beds = (chapter, prefix, positions) => positions.map(([x,z,dx = 0,dz = 2.25], i) => ({
-  id: prefix + (i + 1), chapter, x, z, pad: [x + dx, z + dz],
-}));
-const diagonal = 2.25 * Math.SQRT1_2;
-const plots = [
-  ...beds(1, 'N', [[-2,-20,-2.25,0],[3,-20,-2.25,0],[-2,-13,2.25,0],[3,-13],
-    [-3.5,-5,0,-2.25],[3,-8],[-3.5,-27.5,2.25,0],[10,-20]]),
-  ...beds(2, 'E', [[22.5,0],[15,2,0,-2.25],[22.5,-9.5,2.25,0],[29.5,0],[7.25,3.75],[8.75,-3.75,2.25,0]]),
-  ...beds(3, 'W', [[-22.5,0.75],[-29.5,1.5],[-13,1.5],[-7,3],[-21.5,9.5]]),
-  { id:'W6', chapter:3, x:-29, z:6, pad:[-29,8.25] },
-  ...beds(4, 'S', [[0,25,2.25,0],[-4.25,18,2.25,0],[4.25,18,-2.25,0],[-11.5,25],
-    [-1.5,11,2.25,0],[3,5.75],[9.5,31.75]]),
-  ...beds(5, 'X', [[4,-3.5,2.25,0],[-3,5.25,-diagonal,-diagonal]]),
-  // v2 (playtest: "설치할 곳이 너무 적다"): two more defence plots per road, placed by the validator.
-  { id:'N10', chapter:1, x:-6.5, z:-21, pad:[-6.5,-18.75] }, { id:'N11', chapter:1, x:-9.5, z:-13, pad:[-9.5,-10.75] },
-  { id:'E10', chapter:2, x:21.5, z:4.5, pad:[21.5,6.75] }, { id:'E11', chapter:2, x:15.5, z:-3, pad:[15.5,-5.25] },
-  { id:'W10', chapter:3, x:-13.5, z:9, pad:[-13.5,11.25] }, { id:'W11', chapter:3, x:-27.5, z:-7.5, pad:[-27.5,-9.75] },
-  { id:'S10', chapter:4, x:-4.5, z:26, pad:[-4.5,23.75] }, { id:'S11', chapter:4, x:0.5, z:32, pad:[0.5,34.25] },
-  // v2.1 (playtest: "타워를 지을 공간은 좀 더"): two more per road, on the outer stretches and bends.
-  { id:'N12', chapter:1, x:1, z:-27, pad:[1,-29.25] }, { id:'N13', chapter:1, x:-9.5, z:-17.5, pad:[-11.75,-17.5] },
-  { id:'E12', chapter:2, x:24, z:8.5, pad:[24,10.75] }, { id:'E13', chapter:2, x:29, z:-4.5, pad:[31.25,-4.5] },
-  { id:'W12', chapter:3, x:-23, z:-4, pad:[-23,-6.25] }, { id:'W13', chapter:3, x:-8, z:8, pad:[-8,10.25] },
-  { id:'S12', chapter:4, x:4.5, z:25, pad:[6.75,25] }, { id:'S13', chapter:4, x:-9, z:18, pad:[-11.25,18] },
-  // v2.1 high ground (HIGH_GROUND.range): between two roads, at least 5.5 m from both. H1 north/east,
-  // H2 north/west, H3 west/south, H4 east/south.
-  { id:'H1', chapter:2, x:7, z:-10.5, pad:[9.25,-10.5], high:true }, { id:'H2', chapter:3, x:-13.5, z:-10.5, pad:[-13.5,-8.25], high:true },
-  { id:'H3', chapter:4, x:-13.5, z:13.5, pad:[-13.5,15.75], high:true }, { id:'H4', chapter:4, x:15, z:17, pad:[15,19.25], high:true },
-  // Orchards: off the roads, only acorn trees grow here (and trees grow nowhere else).
-  { id:'T1', chapter:1, x:-8, z:-3, pad:[-8,-5.25], orchard:true }, { id:'T2', chapter:2, x:8.5, z:11.5, pad:[8.5,9.25], orchard:true },
-  { id:'T3', chapter:3, x:-8.5, z:12.5, pad:[-8.5,14.75], orchard:true }, { id:'T4', chapter:4, x:14.5, z:12.5, pad:[14.5,14.75], orchard:true },
-];
-const burrows = paths.map(({ id, points: [[x,z],[nextX,nextZ]] }) => ({
-  pathId: id, x, z, yaw: Math.atan2(nextX - x, nextZ - z),
-}));
+const span = points => points.slice(1).reduce((sum,[x,z],i) => sum + Math.hypot(x-points[i][0],z-points[i][1]), 0);
+// Each road is a complete route from its burrow to the barn door. `chapter` is the stage that opens it and
+// `trunkD` the distance along it where the trunk it shares with the other road begins.
+const paths = branches.map(({ id, name, chapter, points }) => ({ id, name, chapter, air: false,
+  points: [...points,JUNCTION,...trunk].map(([x,z]) => [x,z]), trunkD: span([...points,JUNCTION]) }));
+// One burrow per road, never moving. "The burrows of stage n" are those with chapter <= n.
+const burrows = paths.map(({ id, chapter, points: [[x,z],[tx,tz]] }) =>
+  ({ pathId: id, chapter, x, z, yaw: Math.atan2(tx-x,tz-z), spawnD: 0, entryPointIndex: 0 }));
+const water = [], bridges = []; // No stream on this map; the code paths that read them stay.
 
 function inside(x, z, [left, top, right, bottom], margin = 0) {
   return x >= left - margin && x <= right + margin && z >= top - margin && z <= bottom + margin;
 }
-const firstChapter = (x, z) => regions.find(region => inside(x, z, region.rect))?.chapter;
+// The stage that opens the ground at a point (undefined in the forest that never opens).
+const stageAt = (x, z) => regions.reduce((first, r) => inside(x,z,r.rect) && !(first <= r.chapter) ? r.chapter : first, undefined);
+// The union of the rectangles open at `stage`, shrunk by `margin`. Neighbours share their edge, so the
+// union is tested before shrinking (as walkable() does).
+const openGround = (x, z, stage, margin = 0) => [[0,0],[margin,0],[-margin,0],[0,margin],[0,-margin]]
+  .every(([dx,dz]) => regions.some(r => r.chapter <= stage && inside(x+dx,z+dz,r.rect)));
+const snap = n => Math.round(n * 100) / 100;
+const segments = paths.flatMap(({ chapter, points }) => points.slice(1).map(([bx,bz], i) => {
+  const [x,z] = points[i], dx = bx-x, dz = bz-z;
+  return { x, z, dx, dz, lengthSq: dx*dx + dz*dz, chapter };
+}));
+// Distance to the nearest road (only the roads open at `stage` when one is given).
+function roadGap(x, z, stage = Infinity) {
+  let best = Infinity;
+  for (const seg of segments) if (seg.chapter <= stage) {
+    const t = Math.max(0, Math.min(1, ((x-seg.x)*seg.dx + (z-seg.z)*seg.dz) / seg.lengthSq));
+    best = Math.min(best, Math.hypot(x-seg.x-t*seg.dx, z-seg.z-t*seg.dz));
+  }
+  return best;
+}
+const nearLane = (x, z, radius) => roadGap(x,z) < radius;
 
-// Split the shared forest edges at rectangle corners. Each gate belongs to the
-// later side, including the small notches where three clearings meet.
+// 24 tower sites and 3 orchards (tools/site-seats.mjs measures the seats). `chapter` is the stage that opens
+// a site: the trunk and the junction first, the right branch at stage 3. Ids starting with H stand on high
+// ground (range ×HIGH_GROUND.range), ids starting with T are orchards (trees only).
+const seats = [
+  [1, ['A1',-1,-11.75], ['A2',-7.75,-20], ['A3',-6,-5.75], ['A4',-10.25,-22], ['A5',2.25,-12.75], ['A6',-8.5,-16.5],
+    ['A7',-2.75,-5.75], ['A8',-16.5,-24], ['A9',-2.25,-22.25], ['T1',-9.5,-2.5]],
+  [2, ['H1',-12.25,-13.25], ['B1',2.75,-16.75], ['B2',-9.25,-11], ['B3',1,-22.25], ['B4',-2.25,-25.5], ['T2',8.5,-5.5]],
+  [3, ['C1',9.5,-22.5], ['C2',15.75,-25.25], ['C3',2.25,-25.5], ['C4',9.5,-30.25], ['C5',15,-18.25], ['C6',8,-19.5], ['T3',9.5,-9]],
+  [4, ['H2',5.5,-12.5], ['D1',6,-16.75], ['D2',-9.75,-28.75], ['D3',-11.75,-16.5]],
+];
+const plots = seats.flatMap(([chapter, ...rows]) => rows.map(([id,x,z]) => ({
+  id, chapter, x, z, pad: null, ...(id[0]==='H' && {high:true}), ...(id[0]==='T' && {orchard:true}),
+})));
+// `pad` is the standing spot beside a site (there are no pad models), by rule: SPOT m from the centre, on
+// open ground, clearly nearer its own site than any other, and beside the road that is open when the site
+// opens (about 1.3 m from its middle) rather than on any road.
+const SPOT = 2.25;
+for (const site of plots) {
+  let best = null;
+  for (let a = 0; a < 24; a++) {
+    const x = snap(site.x + SPOT*Math.sin(a*Math.PI/12)), z = snap(site.z + SPOT*Math.cos(a*Math.PI/12));
+    if (!openGround(x,z,site.chapter,footprint.padRadius) || Math.hypot(x-barn.x,z-barn.z) < barn.r+footprint.padRadius+0.2) continue;
+    if (plots.some(q => q !== site && Math.hypot(x-q.x,z-q.z) < SPOT+0.65)) continue;
+    if (Math.hypot(x-heroStart[0],z-heroStart[1]) < 1.2) continue;
+    const any = roadGap(x,z), cost = Math.abs(roadGap(x,z,site.chapter)-1.3) + (any < 1 ? 3 + (1-any) : 0);
+    if (!best || cost < best.cost - 1e-9) best = { x, z, cost };
+  }
+  site.pad = best ? [best.x,best.z] : [site.x,site.z+SPOT]; // The validator rejects a spot that breaks the rule.
+}
+const sitesOpen = [...new Set(plots.map(p => p.chapter))].sort((a,b) => a-b); // The stages that open sites.
+
+// Split the shared forest edges at rectangle corners. Each gate belongs to the later side: the wall of
+// the right grove opens with the right road.
 function forestGates() {
   const cuts = axis => [...new Set(regions.flatMap(({ rect }) => [rect[axis], rect[axis + 2]]))].sort((a,b) => a-b);
   const xs = cuts(0), zs = cuts(1), gates = [];
   function edge(x, z, dx, dz, length) {
-    const a = firstChapter(x - dz * 0.1, z + dx * 0.1);
-    const b = firstChapter(x + dz * 0.1, z - dx * 0.1);
+    const a = stageAt(x - dz * 0.1, z + dx * 0.1);
+    const b = stageAt(x + dz * 0.1, z - dx * 0.1);
     if (!a || !b || a === b) return;
     const count = Math.ceil(length / 6);
     for (let i = 0; i < count; i++) {
@@ -94,29 +119,20 @@ function random() {
   return seed / 4294967296;
 }
 const pick = items => items[Math.floor(random() * items.length)];
-const snap = n => Math.round(n * 100) / 100;
-const segments = paths.flatMap(({ points }) => points.slice(1).map(([bx,bz], i) => {
-  const [x,z] = points[i], dx = bx-x, dz = bz-z;
-  return { x, z, dx, dz, lengthSq: dx*dx + dz*dz };
-}));
-function nearLane(x, z, radius) {
-  return segments.some(seg => {
-    const t = Math.max(0, Math.min(1, ((x-seg.x)*seg.dx + (z-seg.z)*seg.dz) / seg.lengthSq));
-    return (x-seg.x-t*seg.dx)**2 + (z-seg.z-t*seg.dz)**2 < radius*radius;
-  });
-}
 const nearPlots = (x, z, base, pad) => plots.some(p =>
   Math.hypot(x-p.x, z-p.z) < base || Math.hypot(x-p.pad[0], z-p.pad[1]) < pad);
-const nearStream = (x, z, margin) => [...water, ...bridges].some(r => inside(x, z, r.rect, margin));
 
 const crateSpots = [];
-// All drops are within an 18 m run from the barn. Later chapters introduce
-// different approach directions even where the chapter rectangles overlap.
-for (const { chapter, rect } of regions) {
+// Basket landings: all within an 18 m run of the barn (CRATE.range), eight more with every stage that opens
+// sites, so later stages bring other approach directions. Ground that opens with the stage is tried first;
+// where it lies beyond the 18 m (the right grove), the clearing that is already open is used.
+for (const chapter of sitesOpen) {
+  const fresh = regions.some(r => r.chapter === chapter);
   for (let i = 0, accepted = 0; i < 5000 && accepted < 8; i++) {
     const x = Math.round(random()*68-34)/2, z = Math.round(random()*68-34)/2;
     const d = Math.hypot(x,z);
-    if (!inside(x,z,rect,-0.4) || d < 4.2 || d > 18 || nearPlots(x,z,1.8,1.8) || nearStream(x,z,0.4)) continue;
+    if (!openGround(x,z,chapter,0.4) || (fresh && i < 2500 && stageAt(x,z) !== chapter)) continue;
+    if (d < 4.2 || d > 18 || nearPlots(x,z,1.8,1.8)) continue;
     if (crateSpots.some(p => Math.hypot(x-p.x,z-p.z) < 2.1)) continue;
     crateSpots.push({ x, z, chapter });
     accepted++;
@@ -124,9 +140,10 @@ for (const { chapter, rect } of regions) {
 }
 
 const decor = [];
+const everywhere = [bounds.minX,bounds.minZ,bounds.maxX,bounds.maxZ];
 function roomForProp(x, z, space, chapter, until) {
-  if (!inside(x,z,regions[4].rect,-space) || Math.hypot(x,z) < barn.r + Math.max(1.2,space)
-    || nearLane(x,z,1.1 + Math.max(1.22,space)) || nearStream(x,z,space)
+  if (!inside(x,z,everywhere,-space) || Math.hypot(x,z) < barn.r + Math.max(1.2,space)
+    || nearLane(x,z,1.1 + Math.max(1.22,space))
     || nearPlots(x,z,footprint.tower + Math.max(1.22,space), footprint.padRadius + Math.max(1.22,space))
     || crateSpots.some(p => Math.hypot(x-p.x,z-p.z) < space + 0.6)
     || Math.hypot(x-heroStart[0], z-heroStart[1]) < space + 0.8) return false;
@@ -134,10 +151,9 @@ function roomForProp(x, z, space, chapter, until) {
     && (p.x-x)**2 + (p.z-z)**2 < (space + 0.5*p.s)**2);
 }
 // Story waves never use startD (v1.2), but test and event waves still may. Their temporary
-// bush uses the same physical clearances as the permanent grove and disappears at the next chapter.
+// bush uses the same physical clearances as the permanent grove and disappears at the next stage.
 export function canPlaceSpawnBush(x, z, chapter) {
-  return regions.some(r=>r.chapter<=chapter && inside(x,z,r.rect,-1)) &&
-    roomForProp(x,z,0.84,chapter,chapter+1);
+  return openGround(x,z,chapter,1) && roomForProp(x,z,0.84,chapter,chapter+1);
 }
 function place(kind, x, z, s, yaw, chapter, until) {
   x = snap(x); z = snap(z);
@@ -150,66 +166,80 @@ function place(kind, x, z, s, yaw, chapter, until) {
 }
 
 // Place landmarks before undergrowth. Search locally around each chosen
-// clearing to leave room for paths, late-game pads and basket landings.
+// spot to leave room for roads, sites and basket landings.
 function landmark(kind, x, z, chapter, yaw, s = 1) {
   for (let i = 0; i < 480; i++) {
     const angle = i*2.39996, r = Math.sqrt(i)*0.32;
     const px = x+r*Math.cos(angle), pz = z+r*Math.sin(angle);
-    if (firstChapter(px,pz) <= chapter && place(kind,px,pz,s,yaw,chapter)) return;
+    if (stageAt(px,pz) <= chapter && place(kind,px,pz,s,yaw,chapter)) return;
   }
 }
-landmark('bush', -9,-14,1,0.25); // A bush on the first bend (story animals all leave the burrow).
-landmark('windmill', 8,-8,1,-0.35);
-landmark('hut', -9,-5,1,0.5);
-landmark('hut', 10,-10,1,-0.7);
-landmark('hut', -10,3,1,1.1);
-for (const [x,z,yaw] of [[6.5,6.5,-0.3],[-6.5,-6.5,0.4],[5,-9.5,0.2],[-9.5,8.5,-0.5]]) {
-  landmark('bunting',x,z,5,yaw,0.85);
-  landmark('lantern',x+2.3,z+1.1,5,yaw);
+const FESTIVAL = 8, SPROUT = 4; // Stages: bunting and lanterns go up for the last one; mushrooms sprout with the beetles.
+landmark('bush', -16.5,-15.5,1,0.25); // A bush by the first bend of the left road.
+landmark('windmill', 11.5,2,1,-0.35);
+landmark('hut', -8.5,5,1,0.5);
+landmark('hut', 6.5,7,1,-0.7);
+landmark('hut', -16,0.5,1,1.1);
+landmark('hut', 13.5,-12.5,1,-0.2);
+for (const [x,z,yaw] of [[5.5,3.5,-0.3],[-5.5,3.5,0.4],[5.5,-2,0.2],[-12.5,-6.5,-0.5]]) {
+  landmark('bunting',x,z,FESTIVAL,yaw,0.85);
+  landmark('lantern',x+2.3,z+1.1,FESTIVAL,yaw);
 }
 
 const trees = ['mapleOrange','mapleRed','mapleYellow','pine'];
 const brush = ['leafPile','flowers','bush','rock','stump','log','fence'];
-function scatter(chapter, count, palette, zone) {
-  const rect = regions[chapter-1].rect;
-  const [left,top,right,bottom] = rect;
+// zone 'edge': along the rim of the clearing that faces the forest; 'clearing': anywhere in it;
+// 'closed': the trees that fill a grove until its stage opens it.
+function scatter({ chapter: opens, rect: [left,top,right,bottom] }, count, palette, zone, chapter = opens) {
   for (let i = 0, n = 0; i < count*160 && n < count; i++) {
     let x = left+random()*(right-left), z = top+random()*(bottom-top);
     if (zone === 'edge') {
       const inset = 1.3+random()*2.7;
+      let ox = x, oz = z; // A step beyond the chosen side.
       switch (Math.floor(random()*4)) {
-        case 0: x = left+inset; break;
-        case 1: x = right-inset; break;
-        case 2: z = top+inset; break;
-        default: z = bottom-inset;
+        case 0: x = left+inset; ox = left-0.5; break;
+        case 1: x = right-inset; ox = right+0.5; break;
+        case 2: z = top+inset; oz = top-0.5; break;
+        default: z = bottom-inset; oz = bottom+0.5;
       }
+      if (stageAt(ox,oz)) continue; // That side meets another clearing: no tree line across the middle of the map.
     }
-    if (firstChapter(x,z) !== chapter) continue;
+    if (stageAt(x,z) !== opens) continue;
     const closed = zone === 'closed';
-    if (place(pick(palette),x,z,0.74+random()*0.52,random()*Math.PI*2,closed ? 1 : chapter,closed ? chapter : undefined)) n++;
+    if (place(pick(palette),x,z,0.74+random()*0.52,random()*Math.PI*2,closed ? 1 : chapter,closed ? opens : undefined)) n++;
   }
 }
-for (const { chapter } of regions) {
-  scatter(chapter, [34,34,40,36,62][chapter-1], trees, 'edge');
-  if (chapter === 4) {
-    // Small fairy rings give each grove a silhouette of its own on the south run.
-    scatter(4, 10, ['bigMushroom'], 'clearing');
-    for (const cap of decor.filter(d => d.kind === 'bigMushroom')) {
-      for (let j = 0; j < 5; j++) {
-        const a = cap.yaw + j*Math.PI*2/5;
-        const x = cap.x + 2.2*Math.cos(a), z = cap.z + 2.2*Math.sin(a);
-        if (firstChapter(x,z) === 4) place('mushroom',x,z,0.85,a,4);
-      }
-    }
+const [home, yard, grove] = regions;
+// Fairy rings sprout with stage 4 (the mushroom stage), most of them in the right grove.
+scatter(grove, 4, ['bigMushroom'], 'clearing', SPROUT);
+scatter(home, 3, ['bigMushroom'], 'clearing', SPROUT);
+for (const cap of decor.filter(d => d.kind === 'bigMushroom')) {
+  for (let j = 0; j < 5; j++) {
+    const a = cap.yaw + j*Math.PI*2/5;
+    const x = cap.x + 2.2*Math.cos(a), z = cap.z + 2.2*Math.sin(a);
+    if (stageAt(x,z) <= SPROUT) place('mushroom',x,z,0.85,a,SPROUT);
   }
-  scatter(chapter, [31,27,30,65,32][chapter-1],
-    chapter === 4 ? ['mushroom','bigMushroom','mushroom','bigMushroom',...brush.slice(0,4)] : brush, 'clearing');
-  if (chapter > 1) scatter(chapter, [0,60,70,64,100][chapter-1], trees, 'closed');
+}
+scatter(home, 46, trees, 'edge');
+scatter(yard, 16, trees, 'edge');
+scatter(grove, 20, trees, 'edge');
+scatter(home, 62, brush, 'clearing');
+scatter(yard, 16, brush, 'clearing');
+scatter(grove, 18, brush, 'clearing');
+scatter(home, 8, ['mushroom','mushroom','bigMushroom'], 'clearing', SPROUT);
+scatter(grove, 6, ['mushroom','mushroom','bigMushroom'], 'clearing', SPROUT);
+scatter(grove, 44, trees, 'closed');
+// The forest beyond the clearings never opens.
+for (let i = 0, n = 0; i < 12000 && n < 70; i++) {
+  const x = bounds.minX+random()*(bounds.maxX-bounds.minX), z = bounds.minZ+random()*(bounds.maxZ-bounds.minZ);
+  if (!stageAt(x,z) && place(pick(trees),x,z,0.74+random()*0.52,random()*Math.PI*2,1)) n++;
 }
 
 export const MAP = {
   bounds, footprint, barn, heroStart, regions, paths, plots, water, bridges,
   barricades: forestGates(), burrows, decor, crateSpots,
+  // The first site the game points at: the seat inside the trunk's double bend, where both roads will pass.
+  openingSite: 'A1',
 };
 // v2: the orchard plots (trees only), for the 2D tags and the 3D plot bases.
 export const ORCHARD_IDS = new Set(MAP.plots.filter(p => p.orchard).map(p => p.id));

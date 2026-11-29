@@ -36,9 +36,18 @@ export const FEEL = Object.freeze({
   deathEase: 0.5,
   introTime: 1.2,
   introScale: 0.3,
-  tourTime: 3,
-  // Chapter 1 opening: burrow → lane → barn before control starts (CONTRACT §20.19).
-  openingTourTime: 4.6,
+  // The tour of a stage's new road, in seconds unless the stage's data says otherwise. A road that runs
+  // into an older one: the camera reaches the new burrow at tourOut of the time (the road draws itself
+  // ahead of it) and turns home at tourBack. A first road: burrow → road → barn, the road drawn by revealLead.
+  tourTime: 5,
+  tourOut: 0.46,
+  tourBack: 0.56,
+  revealLead: 0.8,
+  // A burrow digging itself out at the end of its new road.
+  digTime: 0.5,
+  // The camera distance the snowfall's volume was sized for (an upright phone's play view); from further
+  // away it falls wider with bigger flakes.
+  snowView: 53,
   // Threat feedback (§20.5 with D5): a red "!" from 14 m along the route, the red rush glow from the sim flag.
   rushWarn: 14,
   maxWarnings: 28,
@@ -50,7 +59,6 @@ export const FEEL = Object.freeze({
   // Staggering hero throws (§20.15): dizzy stars for the 1.5 s slow.
   staggerTime: 1.5,
   heroShotWindow: 0.7,
-  revealTime: 2.5,
   popTime: 0.105,
   popSize: 1.35,
   tumbleTime: 0.45,
@@ -60,6 +68,8 @@ export const FEEL = Object.freeze({
   leakLandingTime: 0.25,
   leakRunDistance: 7.2,
   dustInterval: 0.14,
+  logRadius: 0.59,
+  logTrailGap: 0.72,
   festivalTime: 20,
   starsMin: 6,
   starsMax: 10,
@@ -151,7 +161,10 @@ export class Feel {
     this.bump(Math.min(kick, Math.max(0, cap - this.trauma)));
   }
   hitStop(duration = FEEL.stopTime) {
+    // A horde crits all the time: after one stop the march runs free for a moment, or it stutters.
+    if (this.stopRest > 0) return;
     this.stop = Math.max(this.stop, duration);
+    this.stopRest = 0.7;
   }
   bossIntro() {
     this.intro = FEEL.introTime;
@@ -166,6 +179,7 @@ export class Feel {
   }
   update(dt) {
     this.clock += dt;
+    this.stopRest = Math.max(0, (this.stopRest ?? 0) - dt);
     this.trauma = Math.min(1, this.trauma + this.frameTrauma);
     this.frameTrauma = 0;
     const a = this.trauma ** 2 * this.shake,

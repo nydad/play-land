@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { Layers, place, pose, between } from './instances.js';
 import { FEEL, HIT_PARTICLES, PARTICLE_PROFILE } from './feel.js';
 import { HERO } from '../data/constants.js';
+import { seasonOf } from './season.js';
 
 const TAU = Math.PI * 2,
   rand = Math.random;
+const rollColors = [0xf56d62, 0xffaa4d, 0xffdf65, 0x65d891, 0x64c7ee, 0xab91e4];
 function starGeometry(n = 5) {
   const s = new THREE.Shape();
   for (let i = 0; i < 2 * n; i++) {
@@ -304,6 +306,59 @@ export class Effects {
     pose.updateMatrix();
     this.pieces.star.add(pose.matrix, tint);
   }
+  traitPin(x, y, z, radius, i, count, highlight) {
+    // Enamel leaves follow the near rim of the foundation, below the luck stars.
+    const right = this.camera.matrixWorld.elements;
+    const a = (i - (count - 1) / 2) * 0.36, side = radius * Math.sin(a), front = radius * Math.cos(a);
+    x += side * right[0] - front * right[2];
+    z += side * right[2] + front * right[0];
+    pose.position.set(x, y, z);
+    pose.quaternion.copy(this.camera.quaternion);
+    pose.scale.setScalar(radius * 0.24);
+    pose.updateMatrix();
+    this.pieces.leaf.add(pose.matrix, 0xffe476);
+    // A steady faint glow keeps the pins readable from the play camera; a fresh pin flares.
+    this.glow(x, y, z, 0.22 + highlight * 0.6, 0xffd35b);
+  }
+  // The roulette result lands on the tower. Rings, pillars and flashes are transients (kept with
+  // reduced motion); the particles on top only fly at full motion and share the particle limit.
+  upgradeRoll(x, y, z, grade) {
+    const full = this.feel.motion === 1;
+    if (grade === 'jackpot') {
+      this.transient('rainbow', x, y, z, 1, 0xffffff, 1.1);
+      this.transient('pillar', x, 0, z, 2.1, 0xffd04a, 1);
+      this.ring(x, z, 2.6, 0xffe27a, 0.55, 0.8);
+      this.ring(x, z, 3.8, 0xffc23f, 0.75, 0.86);
+      this.ring(x, z, 5, 0xfff1b0, 0.95, 0.9);
+      if (!full) return;
+      for (const tint of rollColors) this.burst('leaf', x, y, z, 3, tint, 2.5);
+      const start = rand() * TAU;
+      for (let i = 0; i < 12; i++) {
+        const a = start + i * 2.39996, speed = 1.1 + rand() * 2.4, vy = 3.9 + rand() * 2.8;
+        this.particle('coin', x, 0.4, z, Math.cos(a) * speed, vy, Math.sin(a) * speed, 0xffffff,
+          1.35 + rand() * 0.75, vy / 6.5, 13);
+      }
+      this.sparkles(x, y, z, 30, 3.2);
+    } else if (grade === 'trait') {
+      this.transient('flash', x, y, z, 1.9, 0xe6dc5a, 0.6);
+      this.transient('pillar', x, 0, z, 1.5, 0xd9e86a, 0.72);
+      this.ring(x, z, 2.4, 0xffd35b, 0.5, 0.82);
+      this.ring(x, z, 3.4, 0xbfe57a, 0.68, 0.88);
+      if (!full) return;
+      this.sparkles(x, y, z, 22, 2.8);
+      this.burst('star', x, y, z, 8, 0xfff0a0, 2.2);
+    } else {
+      this.transient('flash', x, y, z, 1.05, 0xffffff, 0.38);
+      this.ring(x, z, 2.2, 0xffdf9a, 0.42);
+      if (full) this.sparkles(x, y, z, 10, 2.1);
+    }
+  }
+  // A picked trait lands on its tower.
+  traitChosen(x, y, z) {
+    this.ring(x, z, 2, 0xffd35b, 0.5, 0.82);
+    this.transient('flash', x, y, z, 1.2, 0xffe27a, 0.45);
+    if (this.feel.motion === 1) this.sparkles(x, y, z, 12, 2.3);
+  }
   jackpot(e, ground) {
     const {x, z} = e;
     this.sparkles(x, ground + 0.72, z, e.tier === 'gold' ? 7 : 14, 2.4);
@@ -428,34 +483,33 @@ export class Effects {
     this.sparkles(x,0.7,z,16,2.9);
   }
   build(x, z, level) {
-    const top=level===5;
-    this.ring(x,z,top?3.7:level>1?2.6:1.62,top?0xffbf39:0xffe4a7,level>1?0.72:0.44);
-    if (level>1) {
-      this.sparkles(x,0.8,z,top?24:12,top?4.2:2.6,false,1);
-      if (top) this.ring(x,z,2.7,0xffec8a,0.54,0.87);
-    }
-    this.burst('dust', x, 0.08, z, 12, 0xd8b789, 2.3);
+    this.burst('dust', x, 0.08, z, level>1?4:12, 0xd8b789, 2.3);
+    if (level>1) return; // upgradeRoll supplies the light and particles for the actual grade.
+    this.ring(x,z,1.62,0xffe4a7,0.44);
     for (const color of [0xfb7453, 0xffdc65, 0x6fcfd0]) this.burst('confetti', x, 1.25, z, 4, color, 2.6);
-    if (level >= 4) {
-      this.transient('pillar', x, 0, z, 1.02, 0xffda72, 0.7);
-      this.burst('smoke', x, 1, z, 10, 0xffe8bc, 1.65);
-    }
   }
   weather(s, dt, focus) {
-    if (s.chapter === 5 || s.mode === 'endless') {
-      this.snowCarry = (this.snowCarry || 0) + dt * 15;
+    const flakes = seasonOf(s).snowfall;
+    if (flakes > 0) {
+      // Snow falls in the air the camera looks through. From the map view that is the whole map: a wider
+      // fall of bigger flakes, never far outside the map's bounds.
+      const reach = Math.min(4.5, Math.max(1, (this.cameraFollow.distance || 0) / FEEL.snowView));
+      const b = this.cameraFollow.map.bounds;
+      const left = Math.max(b.minX - 8, focus.x - 12.5 * reach), right = Math.min(b.maxX + 8, focus.x + 12.5 * reach);
+      const top = Math.max(b.minZ - 8, focus.z - 11.5 * reach), bottom = Math.min(b.maxZ + 8, focus.z + 11.5 * reach);
+      this.snowCarry = (this.snowCarry || 0) + dt * flakes * reach;
       while (this.snowCarry >= 1) {
         this.snowCarry--;
         this.particle(
           'snow',
-          focus.x + (rand() - 0.5) * 25,
+          left + rand() * (right - left),
           3 + rand() * 5,
-          focus.z + (rand() - 0.5) * 23,
+          top + rand() * (bottom - top),
           0.16,
           -0.8 - rand() * 0.7,
           0.08,
           0xfff4f1,
-          0.035 + rand() * 0.026,
+          (0.035 + rand() * 0.026) * reach,
           4 + rand(),
           0,
         );
@@ -551,6 +605,16 @@ export class Effects {
         if (this.feel.flash) this.halos.add(between(m.x, 0.1, m.z, m.x, 4.8 * (1 - k) + 0.2, m.z,
           0.65 * m.r * (1 - k) * this.feel.flash), m.tint);
         this.glow(m.x, 1.9, m.z, m.r * (1 - k), m.tint);
+      } else if (m.type === 'rainbow') {
+        const right = this.camera.matrixWorld.elements;
+        const fade = Math.min(1, (1 - k) * 3) * this.feel.flash;
+        if (!fade) continue;
+        for (let i = 0; i < rollColors.length; i++) {
+          const offset = (i - (rollColors.length - 1) / 2) * 0.21;
+          const x = m.x + right[0] * offset, z = m.z + right[2] * offset;
+          this.halos.add(between(x, m.y - 0.7, z, x, m.y + 1.55, z, 0.16 * fade), rollColors[i]);
+        }
+        this.glow(m.x, m.y, m.z, 0.78 * fade, m.tint, 1);
       } else this.mark(m.x, m.y, m.z, m.r * (0.14 + 0.86 * (1 - (1 - k) ** 2)), m.tint, (1 - k) * 0.8, m.inner);
     }
     this.marks.length = n;

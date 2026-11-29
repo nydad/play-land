@@ -22,7 +22,7 @@ function meadow(scene, map, store, clock) {
     vertexColors:true, side:THREE.DoubleSide,transparent:true,opacity:.88,depthWrite:false,
   }),clock,true));
   const {minX,minZ,maxX,maxZ} = map.bounds;
-  const waterAndDecks = [...map.water, ...map.bridges];
+  const waterAndDecks = [...(map.water ?? []), ...(map.bridges ?? [])];
   const samples = Math.ceil((maxX-minX)*(maxZ-minZ)*0.65);
   const mesh = new THREE.InstancedMesh(geo,material,samples);
   let seed = 625300, count = 0;

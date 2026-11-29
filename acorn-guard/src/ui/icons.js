@@ -66,8 +66,11 @@ const symbols = {
   ult:path('M12 32Q3 24 13 11q8-10 15-5 9 6 1 19-7 14-17 7z','#aa7047')+path('m14 14 3 5 7-2m-15 5 5 4 7-3m-6-13 5 3 6-3','none','#f5c483',2.5)+path('m24 5 4-4 4 2-3 5z','#71a362'),
   warn:path('m20 3 17 31H3z',gold)+path('M20 13v10m0 5v1','none',ink,3),
   star:path('m20 2 5 11 12 2-9 9 2 13-10-6-11 6 2-13-9-9 13-2z',gold),
-  // Points up (north); the chapter briefing turns it to the side a road comes from.
+  // Points up (north); the stage briefing turns it to the side a burrow is on.
   arrow:path('M20 4 35 21h-9v14H14V21H5z',cream),
+  // A burrow mouth with someone peeking out: where the animals come from.
+  burrow:path('M3 34Q4 12 20 12q16 0 17 22z','#bb8f62')+path('M11 34q0-14 9-14t9 14z',ink)+
+    dot(16.5,28,1.7,'#ffe9a8')+dot(23.5,28,1.7,'#ffe9a8')+path('m9 15-2-6m6 4 0-7m17 8 3-6','none','#7fa650',2.6),
 };
 // Branch miniatures retain the base silhouette with a distinct piece of equipment.
 const detail = (baseIcon, motif) => `<g transform="translate(-1 3) scale(.88)">${baseIcon}</g><g transform="translate(18 0) scale(.56)">${motif}</g>`;

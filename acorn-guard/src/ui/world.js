@@ -1,6 +1,7 @@
 import { MAP, ORCHARD_IDS } from '../data/map.js';
 import { icon,towerColors } from './icons.js';
 import { el,visible,flag,label } from './dom.js';
+import { openRoads,pathOf,roadHead,spawnD } from './roads.js';
 
 export function makeMap(canvas) {
   // Draw the terrain once per chapter. Fixed internal resolution is crisp at both HUD sizes.
@@ -23,32 +24,43 @@ export function makeMap(canvas) {
     if(outline) { ctx.lineWidth=1; ctx.strokeStyle=outline; ctx.stroke(); }
   }
   return function draw(s) {
-    const key=s.chapter+'|'+s.openPaths.join(',');
+    // Every open road from its burrow to the barn (the shared trunk is simply drawn over), then a burrow
+    // mark at the head of each.
+    const roads=openRoads(s);
+    const key=s.mode+'|'+s.chapter+'|'+roads.join(',');
     if(key !== cached) {
       cached=key;
       bg.setTransform(1,0,0,1,0,0);
       bg.fillStyle='#586648'; bg.fillRect(0,0,256,256);
       bg.setTransform(scale,0,0,scale,tx,ty);
       for(const region of MAP.regions) if(region.chapter<=s.chapter || s.mode==='endless') area(bg,region.rect,'#c1c67c');
-      for(const water of MAP.water) if(water.chapter<=s.chapter) area(bg,water.rect,'#70bdcb');
       bg.lineJoin='round'; bg.lineCap='round';
-      for(const path of MAP.paths) {
-        if(!s.openPaths.includes(path.id)) continue;
-        bg.beginPath(); bg.setLineDash(path.air?[1.2,2]:[]);
-        bg.strokeStyle=path.air?'#ffefd0':'#a8784b'; bg.lineWidth=path.air ? 0.9 : 2.3;
-        for(let i=0;i<path.points.length;i++) {
-          const p=path.points[i];
-          if(i) bg.lineTo(p[0],p[1]); else bg.moveTo(p[0],p[1]);
-        }
+      const holes=[];
+      for(const id of roads) {
+        const path=pathOf(id), head=roadHead(id,s.chapter);
+        bg.setLineDash(path.air ? [1.2,2] : []);
+        bg.strokeStyle=path.air ? '#ffefd0' : '#986b45'; bg.lineWidth=path.air ? 0.9 : 2.3;
+        bg.beginPath(); bg.moveTo(head.x,head.z);
+        for(let i=head.from+1;i<path.points.length;i++) bg.lineTo(path.points[i][0],path.points[i][1]);
         bg.stroke();
+        if(!path.air) holes.push(head);
       }
-      for(const bridge of MAP.bridges) if(bridge.chapter<=s.chapter) area(bg,bridge.rect,'#ad8057');
+      bg.setLineDash([]);
+      for(const hole of holes) {
+        bg.fillStyle='#513c2d'; bg.beginPath(); bg.arc(hole.x,hole.z,2.3,Math.PI,0);
+        bg.closePath(); bg.fill(); bg.lineWidth=0.7; bg.strokeStyle='#f5d19a'; bg.stroke();
+      }
     }
     ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(terrain,0,0);
     ctx.setTransform(scale,0,0,scale,tx,ty);
     const b=s.barn;
     ctx.fillStyle='#844b32'; ctx.fillRect(b.x-2.3,b.z-2.2,4.6,4.4);
     ctx.beginPath(); ctx.moveTo(b.x-3.6,b.z-1.4); ctx.lineTo(b.x,b.z-5); ctx.lineTo(b.x+3.6,b.z-1.4); ctx.fillStyle='#f8b865'; ctx.fill();
+    for(const p of s.plots) if(p.open && p.towerId===null && ORCHARD_IDS.has(p.id)) {
+      ctx.fillStyle='#785734'; ctx.fillRect(p.x-0.6,p.z,1.2,2.2);
+      point(p.x,p.z-0.6,1.9,'#54944f','#e3efb0');
+    }
+    // Posts, the marching animals, crates and the hero: where the wave is on the long road.
     for(const t of s.towers) point(t.x,t.z,1.8,towerColors[t.type],'#473628');
     for(const e of s.enemies) point(e.x,e.z,e.boss?3.6:1.17,e.boss?'#b72138':'#df5840',e.boss?'#ffdb72':null);
     for(const c of s.crates) {ctx.fillStyle='#ffcd3e';ctx.fillRect(c.x-1.9,c.z-1.9,3.8,3.8);}
@@ -59,7 +71,7 @@ export function makeMap(canvas) {
 const rotations=Array.from({length:361},(_,i)=>'rotate('+(i-180)+'deg)');
 export function makeWorld(layer, tray, safe, project) {
   const pixels=[];
-  const tags=[], pins=[], alerts=[], near=[], targets=[], towerMap=new Map();
+  const tags=[], pins=[], alerts=[], near=[], targets=[], towerMap=new Map(), sending=new Map();
   let tagCount=0, pinCount=0, alertCount=0, width=0,height=0,left=0,right=0,top=0,bottom=0,trayHeight=0;
   function measure() {
     width=window.innerWidth; height=window.innerHeight;
@@ -86,7 +98,7 @@ export function makeWorld(layer, tray, safe, project) {
     for(const n of tags) visible(n,false);
     for(const n of pins) visible(n,false);
     for(const n of alerts) visible(n,false);
-    near.length=targets.length=0; tagCount=pinCount=alertCount=0; towerMap.clear();
+    near.length=targets.length=0; tagCount=pinCount=alertCount=0; towerMap.clear(); sending.clear();
   }
   function tagAt(i) {
     if(tags[i]) return tags[i];
@@ -109,16 +121,19 @@ export function makeWorld(layer, tray, safe, project) {
     }
     for(const p of s.plots) {
       const suggested=p.id===recommended;
-      if(!p.open || (!suggested && (p.padX-s.hero.x)**2+(p.padZ-s.hero.z)**2>196)) continue;
+      if(!p.open || (!suggested && (p.x-s.hero.x)**2+(p.z-s.hero.z)**2>196)) continue;
       const t=towerMap.get(p.towerId);
       const info=t ? sim.towerInfo(t.id) : null;
+      // v3: fewer labels. An empty site is its "+" marker (only the recommended one is named); a post is
+      // labelled when it waits for a choice or when its next upgrade can be paid right now. The site the
+      // hero stands by has its panel open and needs no label.
+      const due=info ? Math.max(0,info.nextCost-info.paid) : 0;
+      const waiting=!!(info?.traitOffer || info?.branchChoice);
+      if(!suggested && (!info || p.id===s.hero.padPlotId || (!waiting && !(info.nextCost>0 && s.money>=due)))) continue;
       const n=tagAt(near.length);
-      // Lv5 pads are everywhere late in the game: a short tag, the full hint only right next to it.
-      const close=(p.padX-s.hero.x)**2+(p.padZ-s.hero.z)**2<=16;
-      // v2: orchard plots say so; upgrades and boosts are bought with the panel button (U).
+      const close=(p.x-s.hero.x)**2+(p.z-s.hero.z)**2<=25;
       let tag=ORCHARD_IDS.has(p.id) ? '+ 나무 터' : '+ 짓기';
-      if(info?.boostable) tag=close?'가속 버튼으로 10초':'가속';
-      else if(info?.level===5) tag='최고 단계';
+      if(info?.traitOffer) tag='특성 선택';
       else if(info?.branchChoice) tag='갈래 선택';
       else if(info) {
         // "강화 240 · 초당 피해 +56%" next to the pad, "강화 240 · +56%" from afar (§20.12).
@@ -132,9 +147,8 @@ export function makeWorld(layer, tray, safe, project) {
         if(close && more>0) tag+=' · 웨이브마다 +'+more;
       }
       label(n.children[1],tag);
-      flag(n,'boost-pad',!!info?.boostable);
       visible(n.children[0],suggested);
-      if(suggested) targets.push({obj:{x:p.padX,z:p.padZ},art:'build',y:.42,suggested:true});
+      if(suggested) targets.push({obj:{x:p.x,z:p.z},art:'build',y:.42,suggested:true});
       near.push(p);
     }
     for(let i=near.length;i<tagCount;i++) visible(tags[i],false);
@@ -142,6 +156,20 @@ export function makeWorld(layer, tray, safe, project) {
     for(const e of s.enemies) if(e.boss || e.type==='toad') targets.push({obj:e,art:e.type,y:1.5});
     for(const c of s.crates) targets.push({obj:c,art:'crate',y:1});
     if(s.barn.hp<30) targets.push({obj:s.barn,art:'barn',y:1});
+    // Where the animals come from: an arrow to every open burrow the next wave is about to leave, or
+    // that animals have just left. It holds for a few seconds so gaps in a wave do not make it blink.
+    const w=s.wave, soon=w.next!=null && (s.phase==='build' || s.phase==='countdown' || w.nextIn!=null);
+    for(const id of openRoads(s)) {
+      if(pathOf(id).air) continue;
+      let coming=soon && !!w.preview?.some(row=>row.pathId===id);
+      if(!coming) {
+        const mouth=spawnD(s,id);
+        for(const e of s.enemies)
+          if(e.pathId===id && e.spawnT<2 && e.d-mouth<12 && !(e.hidden && !e.revealed)) {coming=true;break;}
+      }
+      if(coming) sending.set(id,s.t+6);
+      if(sending.get(id)>s.t) targets.push({obj:roadHead(id,s.chapter),art:'burrow',y:1});
+    }
   }
   function position() {
     // CONTRACT-GAP: projection result allocation belongs to worldToScreen. The UI
@@ -150,7 +178,8 @@ export function makeWorld(layer, tray, safe, project) {
     const y1=Math.max(y0+32,height-bottom-23-(tray.classList.contains('open')?trayHeight:0));
     const inside=p=>p.onScreen && p.x>=x0 && p.x<=x1 && p.y>=y0+20 && p.y<=y1;
     for(let i=0;i<near.length;i++) {
-      const p=near[i], n=tags[i], pos=project(p.padX,.42,p.padZ);
+      // In front of the site (toward the camera), at its foot.
+      const p=near[i], n=tags[i], pos=project(p.x,.3,p.z+(p.towerId!=null ? 1.5 : 1.15));
       visible(n,n.firstChild.hidden ? pos.onScreen : inside(pos));
       if(pos.onScreen) place(n,pos.x,pos.y);
     }
@@ -183,6 +212,7 @@ export function makeWorld(layer, tray, safe, project) {
         else n.lastChild.innerHTML=icon(target.art);
         flag(n,'suggested',target.suggested);
         flag(n,'danger',target.art==='warn'||target.art==='barn');
+        flag(n,'burrow',target.art==='burrow');
       }
       let x=Math.max(x0,Math.min(x1,cx+dx*k)), y=Math.max(y0,Math.min(y1,cy+dy*k));
       // Spread co-located edge targets along the same edge.

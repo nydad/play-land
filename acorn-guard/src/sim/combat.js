@@ -1,14 +1,17 @@
 import { DAMAGE, DT, HERO, HONEY, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL } from '../data/constants.js';
-import { towerMemory } from './towers.js';
+import { markBonus, shrapnelCount, towerMemory } from './towers.js';
 import { addSlow, status, thresholds } from './enemies.js';
 import { TIERS, TIER_TRAIT } from '../data/enemies.js';
 import { newId, random, dist2, position, dec } from './world.js';
 import { stat } from './perks.js';
 import { matchupOf, huntable } from './roles.js';
+import { chapterSkills } from '../data/chapters.js';
+import { BURROW } from '../data/map.js';
+import { SLING_PIERCE } from '../data/towers.js';
 
 export function charge(c,amount) {
   const h=c.s.hero;
-  if (h.casting) return;
+  if (h.casting || !chapterSkills(c.s,c.data.CHAPTERS).includes('ult')) return;
   h.ult=Math.min(1,h.ult+amount);
   if (h.ult===1 && !h.ultReady) { h.ultReady=true; c.emit('ultReady',{}); }
 }
@@ -40,21 +43,22 @@ function towerPayload(c,t,b) {
   const p=payload(c,t.id,t.type,b.id,b.dmg*mult,b.dtype,b.air);
   p.crit=b.crit>0 && random(c)<b.crit; p.armorPierce=b.armorPierce;
   p.splash=b.splash; p.knock=b.knock; p.wet=b.wet; p.slow=b.slow; p.stun=b.stun;
-  p.poison=b.poison*mult; p.poisonMax=b.poisonMax; p.shred=b.shred; p.melt=b.melt; p.hunt=b.hunt; p.pierce=b.pierce;
+  p.poison=b.poison*mult; p.poisonMax=b.poisonMax; p.shred=b.shred; p.melt=b.melt; p.localPlague=!!b.special.plague;
+  p.hunt=b.special.hunt && b.hunt ? {...b.hunt,mul:b.hunt.mul+0.5} : b.hunt;
+  p.pierce=b.pierce; p.wetShock+=b.wetShock; p.mark=markBonus(c,b);
   if (b.burst) p.burst={...b.burst,dmg:b.burst.dmg*mult};
-  if (t.type==='cannon' && c.special.shrapnel) {
-    p.shards=R.shards+c.special.shrapnel-1; p.shardSplash=stat(c,t.type,'splash',FLIGHT.shrapnelSplash);
+  if (t.type==='cannon') {
+    p.shards=shrapnelCount(c,b); p.shardSplash=b.shardSplash;
   }
-  if (b.id==='owl'||b.id==='sniper') p.mark=(c.special.mark??0)*R.mark;
   return p;
 }
 // v2 third round: a hornet's poison also melts the animal (`melt`): while poisoned it takes that
 // much more damage from every source.
-export function poison(c,e,stacks,dps,max,shred,owner,melt=0) {
+export function poison(c,e,stacks,dps,max,shred,owner,melt=0,localPlague=false) {
   const pool=c.mob.get(e).pool;
   pool.max=Math.max(pool.max,max); pool.stacks=Math.min(pool.max,pool.stacks+stacks);
   pool.dps=Math.max(pool.dps,dps); pool.shred=Math.max(pool.shred,shred); pool.melt=Math.max(pool.melt,melt);
-  pool.owner=owner; pool.t=STATUS.poisonTime; e.poison=pool.stacks;
+  pool.owner=owner; pool.localPlague=localPlague; pool.t=STATUS.poisonTime; e.poison=pool.stacks;
 }
 const slowFor=(e,amount)=>e.boss?amount*STATUS.bossSlow:amount;
 // Seconds a new freeze/stun/flinch may still hold the animal: a stop starts with its first
@@ -94,7 +98,8 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   }
   const armor=Math.max(0,e.armor-m.pool.shred*m.pool.stacks)*(1-p.armorPierce);
   const net=Math.max(raw*table.floor,raw-armor*table.armor);
-  let dmg=Math.min(e.hp,Math.round(net*10)/10), capped=false;
+  const dust=e.dusty && area && p.dtype!=='beam' ? BURROW.areaDamage : 1;
+  let dmg=Math.min(e.hp,Math.round(net*dust*10)/10), capped=false;
   // One barrage removes at most ULT.bossCap of a boss's max HP in total, before HP, stats or thresholds.
   // A cone still falling after the next cast began keeps its own cast's ledger; an unknown cast has none left.
   if (p.by==='ult' && e.boss && p.castId) {
@@ -128,17 +133,19 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     charge(c,dmg*c.ultCharge/(chapterCost*c.s.wave.hpMul));
   }
   m.lastBy=p.by; m.lastTower=typeof p.owner==='number'?p.owner:null;
-  if (p.poison) poison(c,e,1,p.poison,p.poisonMax,p.shred,p.owner,p.melt);
+  if (p.poison) poison(c,e,1,p.poison,p.poisonMax,p.shred,p.owner,p.melt,p.localPlague);
   if (e.boss || e.type==='snail') thresholds(c,e);
   if (!e.hp) { c.deaths.push(e); return; }
   if (p.wet) {
     if (!e.wet) status(c,e,'wet',true);
-    const slow=slowFor(e,p.slow);
+    const slow=e.dusty?0:slowFor(e,p.slow);
     e.wet=Math.max(e.wet,p.wet); addSlow(m,slow,p.wet); e.slow=Math.max(e.slow,slow);
   }
   // Control recovery (D3): a fresh freeze or stun needs the last one to have worn off controlImmune s ago,
   // and one stop (overlapping freezes and stuns) never outlasts its longest single application, so
   // staggered freeze fountains or coils cannot hold an animal in place.
+  if (p.mark) { m.markValue=m.mark?Math.max(m.markValue,p.mark):p.mark; m.mark=R.markTime; }
+  if (e.dusty) return;
   if (p.freeze) {
     if (e.boss) { addSlow(m,STATUS.bossFreeze,p.freeze); e.slow=Math.max(e.slow,STATUS.bossFreeze); }
     else if (e.frozen || !m.controlImmune) {
@@ -160,10 +167,10 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     const time=stopFor(c,e,m,p.stun*(e.boss?STATUS.bossControl:1)*frostResist(e));
     if (time>0) { if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); }
   }
-  if (p.mark) { m.markValue=m.mark?Math.max(m.markValue,p.mark):p.mark; m.mark=R.markTime; }
   if (p.knock && !e.flying && !m.knock) {
     const ox=e.x, oz=e.z;
-    let distance=Math.min(e.d,p.knock*(e.boss?STATUS.bossControl:1));
+    const route=c.paths.get(e.pathId), floor=route.spawnD+(route.burrow && !e.boss ? BURROW.dust : 0);
+    let distance=Math.min(e.d-floor,p.knock*(e.boss?STATUS.bossControl:1));
     if (e.boss) distance=Math.min(distance,bossKnockAllowance(c,m));
     if (distance>0) {
       if (e.boss) m.knockLog.push({tick:c.tick,d:distance});
@@ -205,7 +212,19 @@ function impact(c,q,m) {
     return;
   }
   const e=c.enemyById.get(q.targetId);
-  if (e && e.hp>0 && (p.air||!e.flying)) hit(c,e,p,m.sx,m.sz);
+  if (e && e.hp>0 && (p.air||!e.flying)) {
+    hit(c,e,p,m.sx,m.sz);
+    if (p.family==='sling') {
+      let next=null, best=Infinity;
+      for (const other of c.grid.near(e.x,e.z,SLING_PIERCE.distance,c.area)) {
+        if (other===e || other.hp<=0 || other.pathId!==e.pathId || other.d>=e.d ||
+          e.d-other.d>SLING_PIERCE.distance || other.hidden && !other.revealed || !p.air && other.flying) continue;
+        const d2=dist2(e,other);
+        if (d2<=SLING_PIERCE.distance**2 && (d2<best || d2===best && other.id<next.id)) { best=d2; next=other; }
+      }
+      if (next) hit(c,next,p,e.x,e.z,SLING_PIERCE.damage);
+    }
+  }
   if (q.kind==='jet' && p.pierce>1) {
     const dx=m.tx-m.sx,dz=m.tz-m.sz,len=Math.hypot(dx,dz)||1,ux=dx/len,uz=dz/len,candidates=[];
     const jetRadius=0.2;
@@ -261,17 +280,39 @@ function lightning(c,t,b,p,first) {
   }
   c.emit('chain',{points,kind:b.id??'shroom'});
 }
+// Half the width of a sunbeam (m): what counts as standing in the ray.
+const BEAM_WIDTH=0.3;
 function beams(c,t,b,p,first,elapsed) {
-  const used=c.chainIds, previous=t.beams, next=[];
+  const used=c.chainIds, previous=t.beams, next=[], targets=[];
   used.length=0;
-  let e=first;
-  for (let i=0;i<b.beam.beams && e;i++) {
-    const old=previous.find(v=>v.targetId===e.id);
-    const heat=old ? Math.min(1,old.heat+elapsed/b.beam.rampTime) : 0;
-    next.push({targetId:e.id,heat}); used.push(e.id);
-    hit(c,e,p,t.x,t.z,(1+heat*(b.beam.mult-1))/4);
+  // Choose every ray's target first: a body one ray aims at is never also scorched by another ray's reach.
+  for (let i=0,e=first;i<b.beam.beams && e;i++) {
+    targets.push(e); used.push(e.id);
     if (i+1<b.beam.beams) e=select(c,t,t.range,t.targetMode,true,0,false,used,true);
   }
+  const struck=new Set(used);
+  targets.forEach((e,i)=>{
+    // v3.1 (owner: "거울은 도저히 언제써야할지 모르겠네"): the heat belongs to the ray, not to the animal. It keeps
+    // climbing while the mirror keeps shining, so a horde no longer resets it body by body; it is lost only
+    // when the mirror has nothing left to light.
+    const old=previous[i];
+    const heat=old ? Math.min(1,old.heat+elapsed/b.beam.rampTime) : 0;
+    const scale=(1+heat*(b.beam.mult-1))/4;
+    // The ray runs on through the file behind its target to the end of the mirror's reach (x, z: where it
+    // ends, for the view) and scorches what stands in it for `pierce` of its heat, once per body.
+    const dx=e.x-t.x, dz=e.z-t.z, len=Math.hypot(dx,dz) || 1, ux=dx/len, uz=dz/len, reach=Math.max(len,t.range);
+    next.push({targetId:e.id,heat,x:t.x+ux*reach,z:t.z+uz*reach});
+    if (e.hp>0) hit(c,e,p,t.x,t.z,scale);
+    if (!(b.beam.pierce>0)) return;
+    const row=[];
+    for (const other of c.grid.near(t.x,t.z,reach,c.area)) {
+      if (struck.has(other.id) || other.hp<=0 || (other.hidden && !other.revealed)) continue;
+      const ox=other.x-t.x, oz=other.z-t.z, along=ox*ux+oz*uz;
+      if (along>0 && along<=reach && (ox-along*ux)**2+(oz-along*uz)**2 <= (other.size+BEAM_WIDTH)**2) row.push({other,along});
+    }
+    row.sort((a,b)=>a.along-b.along || a.other.id-b.other.id);
+    for (const {other} of row) { struck.add(other.id); if (other.hp>0) hit(c,other,p,t.x,t.z,scale*b.beam.pierce); }
+  });
   t.beams=next;
 }
 function queenTargets(c,t,b,first) {
@@ -358,7 +399,7 @@ export function dots(c) {
       pool.clock=0;
       hit(c,e,payload(c,pool.owner,'hive',null,pool.dps*pool.stacks*STATUS.dotPeriod,'poison',true,'dot'),e.x,e.z);
     }
-    if (pool.t<=1e-9 && e.hp>0) { pool.t=pool.max=pool.dps=pool.shred=pool.melt=pool.stacks=pool.clock=e.poison=0; pool.owner=null; }
+    if (pool.t<=1e-9 && e.hp>0) { pool.t=pool.max=pool.dps=pool.shred=pool.melt=pool.stacks=pool.clock=e.poison=0; pool.owner=null; pool.localPlague=false; }
   }
 }
 export function startUlt(c) {
@@ -448,7 +489,8 @@ export function startLogRoll(c) {
   if (h.logCd>1e-9) return 'cooldown';
   const road=roadBeside(c);
   if (!road) return 'noRoad';
-  const log={id:newId(c),pathId:road.pathId,d:road.at,end:Math.max(0,road.at-LOGROLL.length),x:0,z:0,yaw:0};
+  const end=Math.max(c.paths.get(road.pathId).spawnD,road.at-LOGROLL.length);
+  const log={id:newId(c),pathId:road.pathId,d:road.at,end,x:0,z:0,yaw:0};
   const mem={segment:0,hit:new Set(),
     dmg:(LOGROLL.dmg+LOGROLL.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex))*c.s.wave.hpMul};
   position(log,c.paths.get(log.pathId),mem);
@@ -472,10 +514,13 @@ export function logs(c) {
       mem.hit.add(e.id);
       const p=payload(c,'hero','hero',null,mem.dmg*(e.boss?LOGROLL.bossDamage:1),'crush',false,'log');
       p.knock=LOGROLL.knock;
+      c.emit('logHit',{id:log.id,enemyId:e.id,x:e.x,z:e.z});
       hit(c,e,p,log.x,log.z);
+      if (mem.hit.size===LOGROLL.maxHits) break;
     }
-    if (log.d>log.end+1e-9) list[keep++]=log;
-    else c.emit('logEnd',{id:log.id,x:log.x,z:log.z});
+    const broken=mem.hit.size===LOGROLL.maxHits;
+    if (!broken && log.d>log.end+1e-9) list[keep++]=log;
+    else c.emit('logEnd',{id:log.id,x:log.x,z:log.z,broken});
   }
   list.length=keep;
 }
@@ -500,9 +545,10 @@ export function startHoney(c,cmd) {
   const r=honeyRadius(c), time=honeyTime(c);
   const p=heroPayload(c); p.dmg*=HONEY.dmg;
   const victims=c.grid.near(x,z,r,c.area).filter(e=>e.hp>0);
-  let boss=false;
+  let boss=false, slowed=0;
   for (const e of victims) {
-    const amount=honeySlow(e);
+    const amount=e.dusty?0:honeySlow(e);
+    if (amount) slowed++;
     addSlow(c.mob.get(e),amount,HONEY.linger); e.slow=Math.max(e.slow,amount);
     boss||=e.boss;
     hit(c,e,p,x,z,1,true);
@@ -510,7 +556,7 @@ export function startHoney(c,cmd) {
   c.s.pools.push({id:newId(c),x,z,r,t:time,dur:time});
   h.honeyCd=h.honeyCdMax=honeyCooldown(c);
   // effective: a boss affected or at least three animals slowed (D11 measurement).
-  c.emit('honey',{x,z,r,hits:victims.length,boss,effective:boss || victims.length>=3});
+  c.emit('honey',{x,z,r,hits:victims.length,boss,effective:boss || slowed>=3});
 }
 // The puddle keeps slowing animals that walk in: while inside and HONEY.linger s after.
 export function honeyPools(c) {
@@ -518,7 +564,7 @@ export function honeyPools(c) {
   if (!pools?.length) return;
   let keep=0;
   for (const pool of pools) {
-    for (const e of c.grid.near(pool.x,pool.z,pool.r,c.area)) if (e.hp>0) addSlow(c.mob.get(e),honeySlow(e),HONEY.linger);
+    for (const e of c.grid.near(pool.x,pool.z,pool.r,c.area)) if (e.hp>0 && !e.dusty) addSlow(c.mob.get(e),honeySlow(e),HONEY.linger);
     pool.t=dec(pool.t,DT);
     if (pool.t) pools[keep++]=pool;
   }

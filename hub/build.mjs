@@ -1,0 +1,114 @@
+// Builds the play land site (GitHub Pages) into ../site-dist.
+// Usage (from hub/): npm run site
+//   Needs each game's packages first (npm ci in ../acorn-guard and ../tuna-land).
+//   PLAY_LAND_APK_DIR=<folder>  takes the APK files from there instead of hub/apk/ (neither is committed).
+//
+// site-dist/
+//   index.html, hub.css, hub.js, manifest.webmanifest, icons   the hub (play land), installs as one app
+//   sw.js                                                       the one service worker (scope ./)
+//   acorn-guard/, tuna-land/                                    the games, built with PLAY_LAND_SITE=1
+//   acorn-guard/sw.js                                           retires Acorn Guard v2.0's own worker
+//   apk/                                                        APK files, when present
+//   .nojekyll
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const hub = path.dirname(fileURLToPath(import.meta.url));
+const root = path.dirname(hub);
+const out = path.join(root, 'site-dist');
+const GAMES = ['acorn-guard', 'tuna-land'];
+const HUB_FILES = ['hub.css', 'hub.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
+  'icon-maskable-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
+const HUB_APK = 'play-land.apk';
+// Never stored by the service worker: APK downloads, worker scripts, and the link-preview pictures (og.jpg),
+// which no page asks for.
+const NOT_PRECACHED = [/^apk\//, /(^|\/)sw\.js$/, /^\.nojekyll$/, /(^|\/)og\.jpg$/];
+
+const read = file => readFileSync(file, 'utf8');
+const versionOf = dir => JSON.parse(read(path.join(dir, 'package.json'))).version;
+const mb = bytes => (bytes / 1e6).toFixed(1) + 'MB'; // as phones count it
+function fail(message) {
+  console.error('site build: ' + message);
+  process.exit(1);
+}
+function filesUnder(dir, prefix = '') {
+  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory()
+    ? filesUnder(path.join(dir, entry.name), prefix + entry.name + '/')
+    : [prefix + entry.name]);
+}
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+
+// 1. The games, each with its own Vite (npx vite build) and the site flag.
+const versions = {};
+for (const game of GAMES) {
+  const dir = path.join(root, game);
+  const vite = path.join(dir, 'node_modules', 'vite', 'bin', 'vite.js');
+  if (!existsSync(vite)) fail(`${game} has no packages: run npm ci in ${game}/ first`);
+  console.log(`\n▶ ${game}: vite build (PLAY_LAND_SITE=1)`);
+  const run = spawnSync(process.execPath, [vite, 'build', '--outDir', path.join(out, game), '--emptyOutDir'],
+    { cwd: dir, stdio: 'inherit', env: { ...process.env, PLAY_LAND_SITE: '1' } });
+  if (run.status !== 0) fail(`${game} build failed`);
+  versions[game] = versionOf(dir);
+  // Installing from a game page installs play land: the page links the hub's manifest, and the iPhone
+  // home-screen name and icon are play land's too.
+  const page = path.join(out, game, 'index.html');
+  let html = read(page);
+  for (const [tag, from, to] of [
+    [/<link\b[^>]*\brel="manifest"[^>]*>/g, 'href="./manifest.webmanifest"', 'href="../manifest.webmanifest"'],
+    [/<link\b[^>]*\brel="apple-touch-icon"[^>]*>/g, 'href="./apple-touch-icon.png"', 'href="../apple-touch-icon.png"'],
+    [/<meta\b[^>]*\bname="apple-mobile-web-app-title"[^>]*>/g, /content="[^"]*"/, 'content="play land"'],
+  ]) {
+    const found = html.match(tag) || [];
+    const has = typeof from === 'string' ? found[0]?.includes(from) : from.test(found[0] ?? '');
+    if (found.length !== 1 || !has) fail(`${game}/index.html: expected one ${tag.source} with ${from}`);
+    html = html.replace(found[0], found[0].replace(from, to));
+  }
+  writeFileSync(page, html);
+}
+// Acorn Guard v2.0 registered acorn-guard/sw.js. The site build no longer does; this copy retires it.
+copyFileSync(path.join(hub, 'acorn-guard-sw.js'), path.join(out, 'acorn-guard', 'sw.js'));
+
+// 2. APK files (never committed): PLAY_LAND_APK_DIR or hub/apk/.
+const apkDir = process.env.PLAY_LAND_APK_DIR ? path.resolve(process.env.PLAY_LAND_APK_DIR) : path.join(hub, 'apk');
+const apks = existsSync(apkDir) ? readdirSync(apkDir).filter(name => name.endsWith('.apk')) : [];
+if (apks.length) {
+  mkdirSync(path.join(out, 'apk'));
+  for (const name of apks) copyFileSync(path.join(apkDir, name), path.join(out, 'apk', name));
+}
+const hubApk = path.join(out, 'apk', HUB_APK);
+const apkSize = existsSync(hubApk) ? mb(statSync(hubApk).size) : '';
+if (!apkSize) console.warn(`\n! No ${HUB_APK} in ${apkDir}: the hub links ./apk/${HUB_APK} without a size. Put the APK there before publishing.`);
+
+// 3. The hub: versions and the APK size go into the page.
+const tokens = {
+  ACORN_GUARD_VERSION: versions['acorn-guard'],
+  TUNA_LAND_VERSION: versions['tuna-land'],
+  APK_SIZE: apkSize,
+};
+const index = read(path.join(hub, 'index.html')).replace(/\{\{(\w+)\}\}/g, (match, name) => {
+  if (!(name in tokens)) fail(`index.html: unknown {{${name}}}`);
+  return tokens[name];
+});
+writeFileSync(path.join(out, 'index.html'), index);
+for (const name of HUB_FILES) copyFileSync(path.join(hub, name), path.join(out, name));
+writeFileSync(path.join(out, '.nojekyll'), '');
+
+// 4. The service worker stores the whole site on install (pages as their folder).
+const precache = filesUnder(out)
+  .filter(file => !NOT_PRECACHED.some(rule => rule.test(file)))
+  .map(file => './' + file.replace(/(^|\/)index\.html$/, '$1'))
+  .sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b));
+const hubVersion = versionOf(hub);
+const sw = read(path.join(hub, 'sw.js'));
+if (!/^const PRECACHE = .*;$/m.test(sw)) fail('sw.js: no PRECACHE line');
+writeFileSync(path.join(out, 'sw.js'),
+  `// play land ${hubVersion} · acorn-guard ${versions['acorn-guard']} · tuna-land ${versions['tuna-land']} (hub/build.mjs)\n`
+  + sw.replace(/^const PRECACHE = .*;$/m, () => `const PRECACHE = ${JSON.stringify(precache)};`));
+
+const bytes = precache.reduce((sum, url) => sum + statSync(path.join(out, url.endsWith('/') ? url + 'index.html' : url)).size, 0);
+console.log(`\n✓ site-dist/: play land ${hubVersion}, acorn-guard ${versions['acorn-guard']}, tuna-land ${versions['tuna-land']}`
+  + `\n  precache ${precache.length} files, ${mb(bytes)}; APK ${apks.length ? apks.join(', ') : 'none'}`);

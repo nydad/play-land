@@ -1,0 +1,16 @@
+{
+  "name": "play-land-hub",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "play land: the GitHub Pages hub that serves 도토리 수비대 and 참치랜드 and installs as one app",
+  "scripts": {
+    "site": "node build.mjs",
+    "test": "node tests/site.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "shots": "node scripts/shots.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.64.1"
+  }
+}

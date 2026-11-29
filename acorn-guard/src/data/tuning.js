@@ -1,6 +1,7 @@
-// 2026-11-28 | v2.0.0 (rules 10), third playtest round ("the deployed v1.2 build is a little tight").
-// Chapters 1-2 sit clearly below the deployed tuning; chapters 3-5 keep late luck: the normal bot
-// clears every seed with a few chapter 4-5 retries, the lazy bot stalls in chapters 3-4.
+// 2026-11-28 | v2.0.0 (rules 10), third and fourth playtest rounds ("the deployed v1.2 build is a
+// little tight"; towers earn their price). Chapters 1-2 sit clearly below the deployed tuning;
+// chapters 3-5 keep late luck: the normal bot clears with a few chapter 4-5 retries, the lazy bot
+// stalls in chapters 3-4. Chapter 3-5 HP rose with the stronger shroom/mirror and branch edges.
 // Numbers and the deployed baseline are in docs/balance-report.txt (v2.0 section).
 export const TUNING = {
   countMul: [12, 9.5, 3.27, 3.45, 1.36],

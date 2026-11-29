@@ -6,8 +6,8 @@ import { ORCHARD_IDS } from '../data/map.js';
 import { HILL } from '../art/index.js';
 
 // v2.1 rally horn: the warm gold every tower wears while the horn's buff lasts.
-export const RALLY_TINT = 0xffc65a, RALLY_LIGHT = 0xffe7a6;
-const RALLY_GLOW = 0xa8691f, RALLY_WARM = 0xfff1cf, RALLY_BEAT = 2;
+export const RALLY_TINT = 0xffab2e, RALLY_LIGHT = 0xfff0b8;
+const RALLY_GLOW = 0xa8691f, RALLY_WARM = 0xfff1cf, RALLY_RIM = 0x7a4210, RALLY_BEAT = 2;
 const warm = new THREE.Color(0xfff6bb),
   hot = new THREE.Color(0xff741e),
   beamColor = new THREE.Color();
@@ -113,15 +113,17 @@ export class Village {
     this.batches.sync(rec, t.stunned ? 0xacacb7 : rallied ? RALLY_WARM : 0xffffff,
       (0.02 * fade + 0.16 * beat) * this.fx.feel.flash, t.stunned ? 0.78 : 0);
     if (rallied) {
-      // The ring sits on the mound's flat top for a tower on high ground.
+      // An amber band with a dark rim (light gold alone vanishes on the sunny grass), just outside the
+      // tower's footing; on the mound's flat top for a tower on high ground.
       const r = lift ? 1.12 : 1.5, y = lift + 0.06;
-      this.fx.mark(t.x, y, t.z, r, RALLY_TINT, 0.55 * fade + 0.35 * beat, 0.8);
-      this.fx.mark(t.x, y + 0.004, t.z, r + 0.9 * (1 - kick), RALLY_LIGHT, 0.6 * beat, 0.9);
+      this.fx.mark(t.x, y, t.z, r + 0.07, RALLY_RIM, 0.55 * fade, 0.95);
+      this.fx.mark(t.x, y + 0.002, t.z, r, RALLY_TINT, 0.72 * fade + 0.28 * beat, 0.78);
+      this.fx.mark(t.x, y + 0.004, t.z, r + 1.1 * (1 - kick), RALLY_LIGHT, 0.75 * beat, 0.9);
       this.fx.glow(t.x, lift + 1.4, t.z, (1.8 + 0.6 * beat) * fade, RALLY_GLOW, 0.4 + 0.6 * this.fx.feel.flash);
       for (let i = 0; i < 2; i++) {
         const a = time * 2.2 + t.id * 1.7 + i * Math.PI, rise = (time * 0.7 + t.id * 0.31 + i * 0.5) % 1;
         this.fx.facingStar(t.x + 1.05 * Math.cos(a), lift + 0.5 + 2.1 * rise, t.z + 1.05 * Math.sin(a),
-          0.02 + 0.1 * Math.sin(Math.PI * rise) * fade, 0xffdf6a);
+          0.03 + 0.13 * Math.sin(Math.PI * rise) * fade, 0xffd34a);
       }
     }
     if (t.buffed) {

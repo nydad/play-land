@@ -135,7 +135,8 @@ export class RoadCues {
       this.levels.set(route.id, level);
       if (!level) continue;
       const tint = ROAD_TINTS[route.id] ?? 0xfff1cd;
-      this.march(route, tint, level, t);
+      // A road the chapter intro is still drawing in gets its chevrons once it reaches the barn.
+      if (!this.terrain.opening.has(route)) this.march(route, tint, level, t);
       this.burrow(route, tint, level, t, size, s.hero);
     }
     this.layers.flush();

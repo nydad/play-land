@@ -144,7 +144,8 @@ function boot() {
   }
   function fresh(mode, fromChapter) {
     startRequest++;
-    const options = { seed: seed(), runId: newRunId(), difficulty: 'normal', mode, manualUpgrade: true,
+    // holdIntro: a chapter starts when the player confirms its briefing; a bot runs unattended.
+    const options = { seed: seed(), runId: newRunId(), difficulty: 'normal', mode, manualUpgrade: true, holdIntro: !botSkill,
       practice: params.has('chapter') || botRun || dockTouched || speed !== 1 };
     enter(mode === 'story' && fromChapter ? practiceSim(fromChapter, options) : createSim(options));
   }
@@ -231,7 +232,9 @@ function boot() {
       last = now;
       if (sim && !onTitle) {
         const dt = paused ? 0 : realDt * view.timeScale() * speed;
-        if (!paused) {
+        // While the player reads the chapter briefing the run clock rests (chapter times and records).
+        const briefing = !bot && sim.state.phase === 'chapterIntro';
+        if (!paused && !briefing) {
           if (!bot) sim.setMove(ui.move.x, ui.move.z);
           // step() caps each call at 250 ms. Keep the controller on the same clock at high test speeds.
           let remaining = dt;

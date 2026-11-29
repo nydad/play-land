@@ -8,6 +8,7 @@ import {clock,records,receivedRecord,runRecord,shareRecord} from './share.js';
 import {ENDLESS} from '../data/constants.js';
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,strongLine,weakLine,threatExamples} from './counters.js';
 import {ownedCards} from './perk-effects.js';
+import {chapterBrief,endlessBrief} from './briefing.js';
 
 export const eliteIntro=()=>ENEMY_INTRO.elite || '왕관 쓴 정예 · 네 배 튼튼해요 · 도토리도 세 배예요';
 export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-ENDLESS.offset);
@@ -54,15 +55,12 @@ export function makeScreens(overlay, game, api) {
   let received=receivedRecord(location.hash),tab='how';
   let chapterDetail=null;
   let festivalLeft=null,commitNickname=null;
-  let celebrationLeft=0,lossReason=null;
+  let celebrationLeft=0,lossReason=null,briefAt=0;
   const leaks=new Map();
   const panel=el('section','ag-panel');
   panel.tabIndex=-1;
   panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');
   overlay.append(panel);overlay.hidden=true;
-  overlay.addEventListener('click',e=>{
-    if(screen==='intro' && !e.target.closest('button')) command({type:'skipIntro'});
-  });
   function open(name,title) {
     commitNickname?.();commitNickname=null;
     if(!screen) previousFocus=document.activeElement;
@@ -186,7 +184,7 @@ export function makeScreens(overlay, game, api) {
     const count=(state()?.perks?.owned || []).length;
     const cards=button('내 카드',myCards);
     cards.append(el('small','',count?count+'장 · 이 판 내내 적용돼요':'아직 고른 카드가 없어요'));
-    panel.append(goButton('계속하기',()=>menu({action:'resume'})),cards,
+    panel.append(goButton('계속하기',()=>menu({action:'resume'})),cards,button('길 안내 다시 보기',()=>briefing(state(),true)),
       button('하는 법 · 상성표 · 도감',()=>guide('how')),button('설정',preferences),
       button('처음부터',confirmRestart),button('제목 화면',()=>menu({action:'title'}),'ag-secondary'));
     focus();
@@ -351,14 +349,73 @@ export function makeScreens(overlay, game, api) {
     reroll.append(el('kbd','','R'));
     reroll.disabled=s.perks.rerolls<1;panel.append(cards,reroll);focus();
   }
-  function intro(s) {
-    const ch=CHAPTERS[s.chapter-1];
-    const endless=s.mode==='endless';
-    open('intro',endless?'끝없는 숲':s.chapter+'장 · '+ch.name);
-    panel.append(el('p','',endless?'숲길이 모두 열렸어요. 몇 번째 무리까지 지킬 수 있을까요?':STORY.chapters[s.chapter-1].intro));
-    const unlock=el('div','ag-unlocks');
-    for(const family of endless?s.unlocked:ch.unlock) {const chip=el('span');chip.append(art(family),TOWERS[family].name);unlock.append(chip);}
-    panel.append(unlock,goButton('숲으로 가요',()=>command({type:'skipIntro'})));focus();
+  function startChapter() {
+    // A double tap on the button that led here must not dismiss the briefing unread.
+    if(performance.now()-briefAt<350 || state()?.phase!=='chapterIntro') return;
+    command({type:'skipIntro'});sync(state());
+  }
+  // Chapter briefing: the roads of this chapter, who uses them and what works on them. At a chapter
+  // start only its button begins the chapter (the sim holds the intro); `review` is the read-only
+  // copy from the pause menu.
+  function briefing(s,review=false) {
+    const endless=s.mode==='endless',ch=CHAPTERS[s.chapter-1];
+    const brief=endless?endlessBrief(s):chapterBrief(s.chapter);
+    open(review?'brief':'intro',endless?'끝없는 숲':s.chapter+'장 · '+ch.name);
+    panel.classList.add('ag-briefing');briefAt=performance.now();
+    const body=el('div','ag-brief-body');
+    const head=text=>body.append(el('h3','ag-subheading',text));
+    body.append(el('p','',endless?'숲길이 모두 열렸어요. 몇 번째 무리까지 지킬 수 있을까요?':STORY.chapters[s.chapter-1].intro));
+    if(brief.roads.length) {
+      head(endless?'다음 무리가 오는 길':'이번 장의 길');
+      const roads=el('div','ag-roads');
+      for(const r of brief.roads) {
+        const block=el('div','ag-road'+(r.isNew?' new':'')),sign=el('b','ag-road-sign');
+        const arrow=art('arrow');arrow.dataset.side=r.side;
+        sign.append(arrow,r.name);block.append(sign);
+        if(r.isNew) block.append(el('small','ag-tag','새 길'));
+        if(r.busiest) block.append(el('small','ag-tag busy','가장 붐벼요'));
+        for(const a of r.animals) {
+          const chip=el('span','ag-face');
+          chip.append(art(a.id),a.name);
+          if(a.isNew) chip.append(el('small','','새 동물'));
+          block.append(chip);
+        }
+        roads.append(block);
+      }
+      body.append(roads);
+    }
+    if(brief.boss) {
+      const b=brief.boss,row=el('div','ag-brief-boss');
+      row.append(art(b.id),el('b','',[b.last?'마지막 웨이브':'웨이브 '+b.wave,b.name,b.road].join(' · ')),el('small','',b.tip));
+      body.append(row);
+    }
+    if(brief.animals.length) {
+      head('이렇게 막아요');
+      const list=el('div','ag-brief-list');
+      for(const a of brief.animals) {
+        const row=el('div','ag-brief-row'),notes=el('span','ag-brief-notes');
+        if(a.good) notes.append(el('span','good','잘 듣는 초소: '+a.good));
+        if(a.bad) notes.append(el('span','weak',a.bad));
+        if(a.tip) notes.append(el('span','',a.tip));
+        row.append(art(a.id),el('b','',a.name),notes);list.append(row);
+      }
+      body.append(list);
+    }
+    if(!endless && ch.unlock.length) {
+      head('새 초소');
+      const list=el('div','ag-brief-list ag-brief-towers');
+      for(const family of ch.unlock) {
+        const t=TOWERS[family],row=el('div','ag-brief-row'),notes=el('span','ag-brief-notes');
+        notes.append(el('span','',t.desc ?? t.role));
+        row.append(art(family),el('b','',t.name),notes);list.append(row);
+      }
+      body.append(list);
+    }
+    if(!endless && s.chapter<=2) {
+      const tip=el('p','ag-brief-tip');
+      tip.append(art('tree'),'도토리 나무는 울타리 친 나무 터에만 심어요');body.append(tip);
+    }
+    panel.append(body,goButton(review?'닫기':'확인했어요 · 시작!',review?pause:startChapter));focus();
   }
   function lost(s) {
     const bear=lossReason==='boss';
@@ -459,7 +516,7 @@ export function makeScreens(overlay, game, api) {
     }
     if(s.phase==='perk' && s.perks.offer) {
       if(screen!=='perk' || offerId!==s.perks.offer.id) perks(s);
-    } else if(s.phase==='chapterIntro') {if(screen!=='intro') intro(s);}
+    } else if(s.phase==='chapterIntro') {if(screen!=='intro') briefing(s);}
     else if(s.phase==='lost') {if(screen!=='lost' && screen!=='restartEndless') lost(s);}
     else if(s.phase==='victory') {
       if(screen==='replaceEndless') return;
@@ -480,7 +537,16 @@ export function makeScreens(overlay, game, api) {
       return;
     }
     if(e.target.matches?.('input,select,textarea') && e.code!=='Escape') return;
+    const briefed=screen==='intro' || screen==='brief';
+    const scroll=briefed && {ArrowDown:1,ArrowUp:-1,PageDown:5,PageUp:-5}[e.code];
+    if(scroll) {e.preventDefault();panel.querySelector('.ag-brief-body').scrollBy(0,scroll*56);return;}
     if(e.repeat) {e.preventDefault();return;}
+    // A focused button presses itself; anywhere else Enter and Space answer the briefing.
+    if(briefed && ['Enter','NumpadEnter','Space'].includes(e.code) && !e.target.closest?.('button')) {
+      e.preventDefault();
+      if(screen==='intro') startChapter();else pause();
+      return;
+    }
     if(screen==='perk') {
       const index=['Digit1','Digit2','Digit3'].indexOf(e.code),s=state();
       if(index>=0 && index<(s?.perks.offer?.cards.length||0)) {e.preventDefault();command({type:'pickPerk',offerId,index});return;}

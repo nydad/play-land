@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { COMBAT } from '../content/combat.js';
 import { FEEL } from './feel.js';
 import { place } from './instances.js';
 
@@ -30,7 +31,6 @@ export class LeakRunners {
     this.jars = layers.layer('stolenJars', layers.own(jarGeometry()), material, 8);
     this.active = [];
     this.free = [];
-    this.trees = enemies.terrain.map.decor.filter(d => d.kind === 'pine' || d.kind.startsWith('maple'));
   }
   clear() {
     for (const r of this.active) this.release(r);
@@ -41,40 +41,22 @@ export class LeakRunners {
     r.rig = null;
     this.free.push(r);
   }
-  start(e, old, state, scale, altitude) {
-    const { terrain } = this.enemies;
-    const { barn } = terrain.map;
-    let door = terrain.routes.get(old?.pathId)?.points.at(-1);
-    if (!door) {
-      const x = old?.x ?? barn.x, z = old?.z ?? barn.z;
-      for (const p of Object.values(barn.doors))
-        if (!door || Math.hypot(p[0] - x, p[1] - z) < Math.hypot(door[0] - x, door[1] - z)) door = p;
-    }
-    const [x, z] = door;
-    const outX = x - barn.x, outZ = z - barn.z;
-    let dx = outX, dz = outZ, nearest = Infinity;
-    for (const tree of this.trees) {
-      if (tree.chapter > state.chapter || tree.until <= state.chapter) continue;
-      const tx = tree.x - x, tz = tree.z - z, distance = Math.hypot(tx, tz);
-      if (distance < nearest && tx * outX + tz * outZ > 0) {
-        nearest = distance;
-        dx = tx;
-        dz = tz;
-      }
-    }
+  start(e, old, scale, altitude) {
+    const { terrain }=this.enemies, {x,z}=terrain.door;
+    const dx=terrain.door.dx+.15, dz=1;
     const r = this.free.pop() ?? {};
-    r.boss = e.type === 'bossLeak';
-    r.rig = r.boss ? this.enemies.takeBoss(e.id, e.enemy) : null;
-    r.layer = r.boss ? null : this.enemies.model(e.enemy === 'snail' && old?.armor === 0 ? 'snail_cracked' : e.enemy);
+    r.boss = e.boss;
+    r.rig = r.boss ? this.enemies.takeBoss(e.id, e.type) : null;
+    r.layer = r.boss ? null : this.enemies.model(e.type === 'snail' && old?.status?.shellBroken ? 'snail_cracked' : e.type);
     r.scale = scale;
-    r.elite = !!old?.elite;
-    r.radius = r.rig ? (old?.size ?? 1.4) * scale : r.layer.radius * scale;
+    r.elite = !!e.elite;
+    r.radius = r.rig ? (old?.radiusU / COMBAT.unitsPerMeter || 1.4) * scale : r.layer.radius * scale;
     r.altitude = altitude;
     r.x = x;
     r.z = z;
     r.yaw = Math.atan2(dx, dz);
-    r.startYaw = Math.atan2(-outX, -outZ);
-    r.distance = Math.min(nearest, FEEL.leakRunDistance * (r.boss ? 1.25 : 1));
+    r.startYaw = Math.atan2(terrain.door.dx,terrain.door.dz);
+    r.distance = FEEL.leakRunDistance * (r.boss ? 1.25 : 1);
     r.age = r.dust = 0;
     this.active.push(r);
   }
@@ -88,7 +70,7 @@ export class LeakRunners {
       const run = THREE.MathUtils.clamp((r.age - pickupTime) / (FEEL.leakTime - pickupTime), 0, 1);
       const travel = r.distance * run * (0.55 + 0.45 * run);
       const x = r.x + Math.sin(r.yaw) * travel, z = r.z + Math.cos(r.yaw) * travel;
-      const ground = terrain.height(x, z);
+      const ground = 0;
       const step = run * Math.PI * 6, hop = Math.abs(Math.sin(step));
       // Flyers descend to the jar, then carry it back up along the escape route.
       const descent = r.altitude * (1 - THREE.MathUtils.smoothstep(lift, 0, 1));

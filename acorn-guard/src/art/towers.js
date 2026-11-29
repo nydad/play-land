@@ -1,3 +1,4 @@
+import { dressTower,towerFormKey } from './star-forms.js';
 import { instance,pack } from './rig.js';
 import { PAL as P } from './palette.js';
 import { group,joint,oval,box,cyl,rod,hoop,profile,sweep,leaf,sides,TAU,bake,MAT } from './geo.js';
@@ -216,8 +217,19 @@ function lightTower(ctx){
     rod(p,P.woodLight,[-.54,1.44,0],[.54,1.44,0],.102,.097);
     cyl(p,P.teal,0,1.63,0,.055,.71,.42,4).rotation.y=Math.PI/4;
     const h=swivel(.49);
-    profile(h,P.gold,0,0,0,[[.37,.11],[.459,.14],[.47,.23],[.366,.31],[.27,.54],[.219,.74],[.083,.81],[0,.81]],16,MAT.metal);
-    oval(h,P.brass,0,.105,0,.10,.14,.102);
+    const drum=group(h,0,.46,.05);
+    drum.rotation.x=Math.PI/2;
+    cyl(drum,P.heartwood,0,0,0,.35,.35,.47,14);
+    for(const end of sides) {
+      cyl(drum,P.cream,0,end*.245,0,.35,.35,.031,14);
+      hoop(drum,P.brass,0,end*.21,0,.35,.033);
+    }
+    for(let i=0;i<8;i++) {
+      const a=i*TAU/8;
+      rod(drum,P.straw,[.35*Math.cos(a),-.20,.35*Math.sin(a)],[.35*Math.cos(a+.36),.20,.35*Math.sin(a+.36)],.022);
+    }
+    rod(h,P.woodLight,[-.4,.16,.32],[.20,.71,.40],.03);
+    oval(h,P.bark,.20,.71,.4,.077,.077,.08);
     lantern(p,-.46,.16,.215,.18);
     ctx.tip(0,.35,.38);
   } else {
@@ -258,7 +270,7 @@ function tree(ctx){
   ctx.tip(0,1.35,0);
 }
 const builders={sling,cannon,fountain,hive,shroom,mirror,lantern:lightTower,tree};
-function buildTower(type,level,branch) {
+function buildTower(type,level,branch,band,variant) {
   if(!Object.hasOwn(builders,type)) throw new RangeError('Unknown tower '+type);
   const root=group(),parts={},model=joint(root,'model');
   model.scale.setScalar([0,.90,1,1.10,1.15,1.25][level]);
@@ -280,6 +292,7 @@ function buildTower(type,level,branch) {
     oval(p,P.gold,-.58,h,-.24,.063,.067,.064,7,4,MAT.amber);
     hoop(p,P.gold,0,.038,0,.59,.039,MAT.metal);
   }
+  dressTower(type,p,recoil,band,variant,colors[type]);
   const stars=joint(model,'stars',0,deck+1.85,0);
   for(let i=0;i<3;i++){
     const pts=Array.from({length:10},(_,j)=>{
@@ -309,8 +322,10 @@ function buildTower(type,level,branch) {
   stars.scale.setScalar(0);
   return {root,parts};
 }
-export function makeTower(type,level=1,branch=null) {
-  const {root,parts}=instance(['tower',type,level,level>3?branch:''].join(':'),()=>buildTower(type,level,branch));
+export function makeTower(type,level=1,branch=null,band=0,variant=0) {
+  if (![1,2,3,4,5].includes(level) || ![null,'A','B'].includes(branch) ||
+      ![0,1,2,3,6,9].includes(band) || ![0,1,2].includes(variant)) throw new RangeError('Invalid tower form');
+  const {root,parts}=instance('tower:'+towerFormKey(type,level>3?branch:null,level,band,variant),()=>buildTower(type,level,branch,band,variant));
   const p=root.getObjectByName('frame'),recoil=parts.head.getObjectByName('recoil'),stars=root.getObjectByName('stars');
   const lamps=[];
   recoil.traverse(o=>{if(/^lamp\d+$/.test(o.name)) lamps.push(o);});

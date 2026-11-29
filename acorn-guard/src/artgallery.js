@@ -5,14 +5,34 @@ import { EffectComposer,RenderPass,EffectPass,Effect,EffectAttribute,BloomEffect
 import { N8AOPostPass } from 'n8ao';
 import * as art from './art/index.js';
 
-const sections={hero:'수비대장',enemies:'숲 친구',bosses:'우두머리',towers:'초소',barn:'곳간과 보급',props:'마을 풍경',projectiles:'탄과 도토리'};
-const enemies={mouse:'들쥐',weasel:'족제비',ant:'개미',snail:'달팽이',snail_cracked:'깨진 달팽이',raccoon:'너구리',mole:'두더지',mound:'흙더미',crow:'까마귀',caterpillar:'애벌레',butterfly:'나비',beetle:'장수풍뎅이',hedgehog:'고슴도치',hedgehog_ball:'구른 고슴도치',ladybug:'무당벌레',toad:'황금 두꺼비'};
-const bosses={boar:'멧돼지 대장',moleking:'두더지 왕',crowking:'까마귀 왕',kingbeetle:'대왕 풍뎅이',bear:'대왕 곰'};
-const towers={sling:['솔방울 새총','저격 망루','연발 새총'],cannon:['밤송이 대포','박격포','가시 폭탄'],fountain:['옹달샘 분수','얼음 샘','물대포'],hive:['꿀벌집','여왕벌','말벌'],shroom:['번개 버섯','천둥 버섯','감전 버섯'],mirror:['햇살 거울','돋보기','프리즘'],lantern:['반딧불 등','경보 종','부엉이 둥지'],tree:['도토리 나무','황금 도토리나무','도토리 장터']};
-const props={mapleOrange:'주황 단풍',mapleRed:'빨강 단풍',mapleYellow:'노랑 단풍',pine:'소나무',bush:'덤불',rock:'바위',mushroom:'작은 버섯',bigMushroom:'키 큰 버섯',leafPile:'낙엽 더미',fence:'나무 울타리',hut:'다람쥐 오두막',windmill:'풍차',flowers:'들꽃',lantern:'축제 등불',bunting:'축제 깃발',stump:'그루터기',log:'통나무',burrow:'뿌리 굴',barricade:'숲 울타리',bridge:'개울 다리',footbridge:'통나무 다리',stage:'축제 무대',cloudPuff:'구름'};
-const items={pinecone:'솔방울',rapid:'연발 솔방울',sniper:'도토리 화살',chestnut:'밤송이',mortar:'큰 밤송이',spike:'밤 가시',jet:'물방울',bee:'꿀벌',hornet:'말벌',owl:'부엉이 깃털',ultCone:'폭격 솔방울',acornCoin:'도토리',goldCoin:'황금 도토리'};
+import { ko } from './content/text.ko.js';
+import { FAMILIES, STARS } from './content/families.js';
+import { ENEMIES } from './content/enemies.js';
+import { towerForm } from './art/star-forms.js';
+import { RigBatches } from './view/art.js';
+
+const sections={hero:ko('symbol.wild'),enemies:ko('wave.forecast'),bosses:ko('tag.boss'),towers:ko('odds.family'),
+  barn:ko('hud.barnName'),props:'🌳',projectiles:ko('machine.acorns')};
+const enemies=Object.fromEntries(Object.values(ENEMIES).filter(e=>!e.boss).map(e=>[e.id,ko(e.nameKey)]));
+Object.assign(enemies,{snail_cracked:ko('enemy.snail')+' ◒',mound:ko('hud.burrow'),hedgehog_ball:ko('enemy.hedgehog')+' · '+ko('tag.rolling')});
+const bosses=Object.fromEntries(Object.values(ENEMIES).filter(e=>e.boss).map(e=>[e.id,ko(e.nameKey)]));
+const towers=Object.fromEntries(Object.values(FAMILIES).map(f=>[f.id,[ko(f.nameKey),ko(f.branches.A.nameKey),ko(f.branches.B.nameKey)]]));
+const props={mapleOrange:'🍁',mapleRed:'🍁',mapleYellow:'🍂',pine:'🌲',bush:'🌿',rock:'🪨',mushroom:'🍄',bigMushroom:'🍄',
+  leafPile:'🍂',fence:'🪵',hut:'🏡',windmill:'🌀',flowers:'🌼',lantern:ko('family.lantern'),bunting:'⚑',stump:'🪵',log:ko('hero.log'),
+  burrow:ko('hud.burrow'),barricade:'🪵',bridge:'🌉',footbridge:'🌉',stage:'⚑',cloudPuff:'☁'};
+const items={pinecone:ko('family.sling'),rapid:ko('branch.rapid'),sniper:ko('branch.sniper'),chestnut:ko('family.cannon'),
+  mortar:ko('branch.mortar'),spike:ko('branch.burst'),jet:ko('branch.jet'),bee:ko('family.hive'),hornet:ko('branch.hornet'),
+  owl:ko('symbol.feather'),acornCoin:ko('machine.acorns')};
+const step=BigInt(STARS.levelsPerStar);
+const forms=[...new Set(['1','2','3',String(step+1n),...[1,2,3,4,5,6,7,8,9,10,11,300].map(n=>String(BigInt(n)*step))])]
+  .sort((a,b)=>BigInt(a)<BigInt(b)?-1:1);
+const starsAt=level=>String(BigInt(level)/step);
+let inspectedLevel=String(step);
 const $=s=>document.querySelector(s);
 const canvas=$('canvas'), main=$('main'),labelLayer=$('#labels');
+$('#title').textContent=ko('menu.title');$('h1 small').textContent=ko('menu.guide');
+document.title=ko('menu.guide')+' · '+ko('menu.title');
+for(const selector of ['canvas','nav']) $(selector).setAttribute('aria-label',ko('menu.guide'));
 const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
@@ -77,16 +97,16 @@ function pageFor(id) {
   }
   if(section==='hero'){
     Object.assign(page,{cols:3,dx:1.38,dz:2,pitch:.27});
-    add(art.makeHero(),'수비대장',1,{},-.56);
-    add(art.makeHero(),'달리기',1,{speed:5.8},-.89,(state,t)=>{state.throwT=t%1.5;});
-    add(art.makeHero(),'응원',1,{cheering:true},.34);
+    add(art.makeHero(),ko('symbol.wild'),1,{},-.56);
+    add(art.makeHero(),'↗',1,{speed:5.8},-.89,(state,t)=>{state.throwT=t%1.5;});
+    add(art.makeHero(),ko('hero.rally'),1,{cheering:true},.34);
   } else if(section==='enemies'){
     Object.assign(page,{cols:6,dx:1.58,dz:2.59,pitch:.46});
     for(const [k,name] of Object.entries(enemies)) {
       const sideView=k.startsWith('snail')||k==='beetle'||k==='weasel'||k==='ant';
-      add(mesh(art.makeEnemyGeometry(k).geometry,['toad','beetle'].includes(k)?gloss:clay),name,k==='crow'?.66:k==='ant'?1.28:1,{},sideView?-.88:-.38);
+      add(mesh(art.makeEnemyGeometry(k).geometry,k==='beetle'?gloss:clay),name,k==='crow'?.66:k==='ant'?1.28:1,{},sideView?-.88:-.38);
     }
-    add(mesh(art.makeCrownGeometry(),gloss),'정예 왕관',1.83);
+    add(mesh(art.makeCrownGeometry(),gloss),ko('tag.elite'),1.83);
   } else if(section==='bosses'){
     Object.assign(page,{cols:3,dx:4.05,dz:5.78,pitch:.38});
     for(const [k,name] of Object.entries(bosses)){
@@ -103,31 +123,25 @@ function pageFor(id) {
         else state.ability=phase>6&&phase<7.5?'swoop':'';
       });
     }
-    const flying=art.makeBoss('kingbeetle');
-    flying.parts.shell1.visible=flying.parts.shell2.visible=false;
-    flying.update(0,{flying:true});
-    add(flying,'껍질 두 겹이 깨졌어요',1,{flying:true},-.76);
   } else if(section==='towers'){
-    const all=id==='towers';
-    Object.assign(page,{cols:all?14:4,dx:all?2.55:2.35,pitch:all?.44:.42});
-    for(const [k,names] of Object.entries(towers)){
-      if(!all&&id!==k)continue;
-      for(const [level,branch] of [[1,null],[2,null],[3,null],[4,'A'],[5,'A'],[4,'B'],[5,'B']]){
-        const name=names[branch==='A'?1:branch==='B'?2:0];
-        add(art.makeTower(k,level,branch),name+(all?'\n':' ')+level+'단계',1,{},-.32,all?undefined:(state,t)=>{
-          state.fireT=t%2.3;
-          state.yaw=Math.sin(t*.48)*.23;
+    const all=id==='towers',stars=starsAt(inspectedLevel);
+    Object.assign(page,{cols:all?4:2,dx:3.85,pitch:.47});
+    for(const [family,names] of Object.entries(towers)) {
+      if(!all && id!==family) continue;
+      for(const branch of stars==='0'?[null]:all?['A']:['A','B']) {
+        const form=towerForm({family,level:inspectedLevel,stars,branch});
+        const name=names[branch==='A'?1:branch==='B'?2:0],label=(all && branch?names[0]+' · ':'')+name+' ★'+stars;
+        add(art.makeTower(family,form.legacy,branch,form.band,form.ornament),label,1,{},-.33,(state,t)=>{
+          state.fireT=t%2.3; state.yaw=Math.sin(t*.48)*.28;
         });
+        page.entries.at(-1).formKey=form.key;
       }
     }
   } else if(section==='barn'){
-    Object.assign(page,{cols:2,dx:4.3,dz:4.7,pitch:.40});
-    add(art.makeBarn(),'도토리 곳간',.78,{},-.41);
-    add(art.makeCrate(),'보급 바구니',1);
-    add(art.makePad(),'납부 발판',1.24);
-    add(art.makePlotBase(),'빈 초소 터',1.25);
-    add(art.makeOrchardBase(),'빈 나무 터',1.25);
-    add(art.makeHillBase(),'언덕 터',1.25);
+    Object.assign(page,{cols:3,dx:3.9,pitch:.45});
+    add(art.makeBarn(),ko('hud.barnName'),.78,{},-.41);
+    add(art.makePlotBase(),ko('tower.plot'),1.25);
+    add(art.makeProp('burrow'),ko('hud.burrow'),1.25);
   } else if(section==='props'){
     Object.assign(page,{cols:7,dx:2.65,dz:4.3,pitch:.48});
     for(const [k,name] of Object.entries(props)) {
@@ -146,7 +160,7 @@ function pageFor(id) {
       add(mesh(g,['acornCoin','goldCoin'].includes(k)?gloss:clay),name,.66/Math.max(extent.x,extent.y,extent.z),{},['sniper','owl','spike'].includes(k)?-.93:-.42);
     }
   }
-  pages.set(id,page);
+  if(section!=='towers') pages.set(id,page);
   return page;
 }
 function button(parent,name,id,selected) {
@@ -205,13 +219,16 @@ function frame() {
   sun.shadow.camera.updateProjectionMatrix();
 }
 function select(id,historyEntry=false) {
-  if(!Object.hasOwn(sections,id)&&!Object.hasOwn(towers,id)) id='hero';
+  if(!Object.hasOwn(sections,id)&&!Object.hasOwn(towers,id)) id='towers';
+  if(active) {
+    scene.remove(active.root);
+    if(section==='towers') active.root.traverse(n=>n.skeleton?.dispose());
+  }
   key=id;section=Object.hasOwn(towers,id)?'towers':id;
-  if(active)scene.remove(active.root);
   if(batches) for(const record of records) batches.remove(record);
   active=pageFor(id);
   if(batches && ['towers','bosses','hero','barn'].includes(section)){
-    records=active.entries.map(({wrapper},i)=>batches.attach({root:wrapper},id+'/'+i));
+    records=active.entries.map(({wrapper,formKey},i)=>batches.attach({root:wrapper},'gallery/'+(formKey??id+'/'+i)));
   } else {
     records=[];
     scene.add(active.root);
@@ -220,13 +237,19 @@ function select(id,historyEntry=false) {
   labelLayer.classList.toggle('dense',id==='towers'||id==='props');
   labelLayer.classList.toggle('overview',id==='towers');
   const nav=$('nav'),filters=$('#filters');
-  nav.replaceChildren();filters.replaceChildren();
+  const stages=$('#stages');nav.replaceChildren();filters.replaceChildren();stages.replaceChildren();
   for(const [k,n] of Object.entries(sections))button(nav,n,k,k===section);
   if(section==='towers') {
-    button(filters,'모두','towers',id==='towers');
+    const levels=document.createElement('select');levels.setAttribute('aria-label',ko('tower.level',{n:''}).trim());
+    for(const level of forms) {
+      const option=document.createElement('option');option.value=level;
+      option.textContent=ko('tower.level',{n:level})+' · ★'+starsAt(level);levels.append(option);
+    }
+    levels.value=inspectedLevel;levels.onchange=()=>{inspectedLevel=levels.value;select(key);};stages.append(levels);
+    button(filters,'▦','towers',id==='towers');
     for(const [k,n] of Object.entries(towers))button(filters,n[0],k,k===id);
   }
-  $('#caption').textContent=section==='projectiles'?'탄과 도토리를 확대했어요':Object.hasOwn(towers,id)?towers[id][0]+' · 1~5단계':sections[section]+' · '+active.entries.length+'개';
+  $('#caption').textContent=(towers[id]?.[0]??sections[section])+(section==='towers'?' · '+ko('tower.level',{n:inspectedLevel}):'');
   if(historyEntry){
     const u=new URL(location.href);u.searchParams.set('shot',id);history.pushState({},'',u);
   }
@@ -235,6 +258,7 @@ function select(id,historyEntry=false) {
 addEventListener('keydown',e=>{
   const keys=Object.keys(sections),i=keys.indexOf(section);
   if(e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.target.tagName==='SELECT')return;
   if(/^[1-7]$/.test(e.key))select(keys[Number(e.key)-1],true);
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();select(keys[(i+(e.key==='ArrowRight'?1:-1)+keys.length)%keys.length],true);}
 });
@@ -256,12 +280,10 @@ function animate(now){
   if(canvas.dataset.ready!==key) {canvas.dataset.ready=key;$('#status').hidden=true;}
   requestAnimationFrame(animate);
 }
-async function start() {
+function start() {
   const query=new URLSearchParams(location.search);
   // The gallery also previews the game's material batches during an art shoot.
   if(query.has('batch')){
-    const viewModule='./view/art.js';
-    const {RigBatches}=await import(/* @vite-ignore */ viewModule);
     batches=new RigBatches(scene);
   }
   select(query.get('shot'));

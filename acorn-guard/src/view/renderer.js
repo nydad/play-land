@@ -66,8 +66,8 @@ export class Stage {
       while (p.level < Math.min(3, level)) p.degrade();
       p.restore(Math.max(this.floor, Math.min(3, level)));
     }
-    const cap = Math.min(window.devicePixelRatio || 1, this.mobile ? 1.5 : 2);
-    this.renderer.setPixelRatio(this.dpr ?? (level === 5 ? Math.min(1, cap * 0.75) : level === 4 ? cap * 0.8 : cap));
+    const cap = Math.min(window.devicePixelRatio || 1, 1.5);
+    this.renderer.setPixelRatio(Math.min(this.dpr ?? cap, level === 5 ? Math.min(1, cap * .75) : level === 4 ? cap * .8 : cap));
     this.resize(this.w, this.h);
   }
   resize(w, h) {
@@ -131,7 +131,7 @@ export class Stage {
     else this.renderer.render(this.scene, this.camera);
     if (this.stats) {
       const { calls, triangles } = this.renderer.info.render;
-      this.stats.textContent = `그리기 ${calls} · 삼각형 ${triangles.toLocaleString()}`;
+      this.stats.textContent = `${calls} calls · ${triangles.toLocaleString()} △`;
     }
   }
   dispose() {

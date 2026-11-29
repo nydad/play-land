@@ -2,8 +2,9 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>숲 모형 도감 · 도토리 수비대</title>
+  <title>Acorn Guard</title>
   <style>
+    @font-face {font-family:Jua;src:url('./jua.woff2') format('woff2');font-display:swap}
     :root { color-scheme:light; font-family:Jua,"Malgun Gothic",sans-serif; color:#382e24; background:#fff5de; }
     * { box-sizing:border-box; }
     body { margin:0; height:100dvh; display:flex; flex-direction:column; }
@@ -13,13 +14,16 @@
     .acorn { position:relative; display:inline-block; width:21px; height:23px; border:2px solid #59422e; border-radius:40% 44% 68% 65%; background:#d59751; transform:rotate(20deg); }
     .acorn:before { content:""; position:absolute; left:-4px; top:-3px; width:21px; height:9px; border:2px solid #59422e; background:#936344; border-radius:75% 75% 38% 38%; }
     .acorn:after { content:""; position:absolute; top:-7px; left:10px; width:4px; height:6px; background:#59422e; border-radius:3px; }
-    nav, #filters { display:flex; gap:5px; overflow-x:auto; scrollbar-width:thin; max-width:100%; }
+    nav, #filters, #stages { display:flex; gap:5px; overflow-x:auto; scrollbar-width:thin; max-width:100%; }
     button { font:inherit; color:inherit; white-space:nowrap; border:1px solid transparent; border-radius:9px; background:transparent; cursor:pointer; padding:7px 12px; font-size:14px; font-weight:700; }
     button:hover { background:#efe2c5; }
     button[aria-pressed="true"] { color:#fff6de; background:#4e6244; border-color:#405438; }
     button:focus-visible { outline:3px solid #267f9d; outline-offset:-2px; }
     #filters { background:#fbedd0; justify-content:safe center; }
     #filters:not(:empty) { padding:5px; border-bottom:1px solid #baaa82; }
+    #stages { justify-content:safe center; background:#fffaea; }
+    #stages:not(:empty) { padding:4px; }
+    #stages select { font:inherit; color:inherit; padding:6px 12px; border:1px solid #c6ae81; border-radius:7px; background:#fff6df; }
     #filters button { font-size:12px; padding:4px 11px; }
     main { flex:1; position:relative; overflow:hidden; min-height:0; }
     canvas { display:block;width:100%;height:100%; touch-action:none; }
@@ -33,10 +37,10 @@
   </style>
 </head>
 <body>
-  <header><h1><i class="acorn" aria-hidden="true"></i>도토리 수비대 <small>숲 모형 도감</small></h1><nav aria-label="모형 분류"></nav></header>
-  <div id="filters" role="group" aria-label="초소 종류"></div>
-  <main><canvas aria-label="가을 숲 모형을 돌려 보세요"></canvas><div id="labels"></div><div id="status" role="status">숲 친구들을 불러요…</div></main>
-  <footer><strong id="caption"></strong><span>끌어서 회전 · 휠이나 두 손가락으로 확대 · 숫자 1~7로 이동</span></footer>
+  <header><h1><i class="acorn" aria-hidden="true"></i><span id="title"></span> <small></small></h1><nav></nav></header>
+  <div id="filters" role="group"></div><div id="stages" role="group"></div>
+  <main><canvas></canvas><div id="labels"></div><div id="status" role="status">…</div></main>
+  <footer><strong id="caption"></strong><span aria-hidden="true">↔ ⟳ · ⊖ / ⊕</span></footer>
   <script type="module" src="/src/artgallery.js"></script>
 </body>
 </html>

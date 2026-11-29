@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { Layers, place, pose, between } from './instances.js';
 import { FEEL, HIT_PARTICLES, PARTICLE_PROFILE } from './feel.js';
-import { HERO } from '../data/constants.js';
 
 const TAU = Math.PI * 2,
   rand = Math.random;
@@ -87,7 +86,6 @@ export class Effects {
       own = (r) => l.own(r);
     const clay = own(new THREE.MeshStandardMaterial({ roughness: 0.85 }));
     const bright = own(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-    const lit = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }));
     const star = own(starGeometry()),
       chip = own(new THREE.TetrahedronGeometry(1));
     const box = own(new THREE.BoxGeometry(1, 1, 1)),
@@ -102,7 +100,6 @@ export class Effects {
       confetti: [box, bright],
       snow: [drop, bright],
       note: [own(noteGeometry()), bright],
-      coin: [assets.geometry('makeProjectileGeometry', 'goldCoin'), lit],
     };
     this.pieces = {};
     for (const [kind, [g, m]] of Object.entries(pieces)) this.pieces[kind] = l.layer(kind, g, m, 32);
@@ -152,58 +149,24 @@ export class Effects {
     }));
     this.flares=l.layer('impactFlare',own(new THREE.PlaneGeometry(2,2)),flare,32);
     this.flares.mesh.renderOrder=5;
-    const badge = document.createElement('canvas');
-    badge.width = badge.height = 96;
-    const pen = badge.getContext('2d');
-    pen.shadowColor = '#51dcff';
-    pen.shadowBlur = 9;
-    pen.lineWidth = 4;
-    pen.strokeStyle = '#12509a';
-    pen.fillStyle = '#42cfff';
-    pen.beginPath();
-    pen.moveTo(48, 88);
-    pen.bezierCurveTo(41, 76, 18, 56, 18, 39);
-    pen.arc(48, 39, 30, Math.PI, 0);
-    pen.bezierCurveTo(78, 56, 55, 76, 48, 88);
-    pen.fill();
-    pen.stroke();
-    pen.shadowBlur = 0;
-    pen.fillStyle = '#fff9df';
-    pen.beginPath();
-    pen.arc(48, 38, 12, 0, TAU);
-    pen.fill();
-    const badgeMap = own(new THREE.CanvasTexture(badge));
-    badgeMap.colorSpace = THREE.SRGBColorSpace;
-    this.pin = new THREE.Sprite(own(new THREE.SpriteMaterial({
-      map: badgeMap, sizeAttenuation: false, depthTest: false, depthWrite: false,
-    })));
-    this.pin.center.set(0.5, 0);
-    this.pin.renderOrder = 9;
-    this.toCamera = new THREE.Vector3();
-    this.pin.visible = false;
-    scene.add(this.pin);
     const shaft = own(new THREE.CylinderGeometry(0.62, 1, 1, 7, 1, true));
     this.beams = l.layer('beam', shaft, bright, 128);
     this.halos = l.layer('beamHalo', shaft, own(new THREE.MeshBasicMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.32,
     })), 64);
-    this.flights = l.layer('flyingCoin', assets.geometry('makeProjectileGeometry', 'acornCoin'), lit);
     this.particles = [];
     this.free = [];
     this.marks = [];
     this.freeMarks = [];
     this.bolts = [];
-    this.zips = [];
     this.frame = 0;
     this.time = 0;
     this.firework = 0;
-    this.stride = 0;
   }
   reset() {
-    this.pin.visible = false;
     this.free.push(...this.particles);
     this.freeMarks.push(...this.marks);
-    this.particles.length = this.marks.length = this.bolts.length = this.zips.length = 0;
+    this.particles.length = this.marks.length = this.bolts.length = 0;
     this.layers.clear();
     this.frame = 0;
     this.time = 0;
@@ -211,26 +174,9 @@ export class Effects {
     this.finale = false;
     this.festivalAge = 0;
     this.snowCarry = 0;
-    this.stride = 0;
-  }
-  locateHero(position, overview) {
-    this.pin.visible = true;
-    // In close view only a nearer opaque surface (a canopy or tower roof) reveals the marker.
-    this.pin.material.depthTest = !overview;
-    this.pin.material.depthFunc = THREE.GreaterDepth;
-    this.pin.position.copy(position);
-    this.pin.position.y += overview ? 0.4 : 0.96;
-    this.pin.center.y = overview ? 0 : 0.5;
-    if (!overview) {
-      // Test at chest height, just in front of the squirrel's own fur. A roof
-      // can hide the entire body even while the air above its head is clear.
-      this.toCamera.subVectors(this.camera.position, this.pin.position).normalize();
-      this.pin.position.addScaledVector(this.toCamera, 0.92);
-    }
-    this.pin.scale.setScalar((overview ? 32 : 22) * 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / window.innerHeight);
   }
   particle(kind, x, y, z, vx, vy, vz, tint, size, life, g) {
-    if (this.particles.length >= FEEL.maxParticles) return;
+    if (this.particles.length >= (this.limit ?? FEEL.maxParticles)) return;
     const p = this.free.pop() || {};
     p.kind = kind;
     p.x = x;
@@ -249,6 +195,7 @@ export class Effects {
   }
   burst(kind, x, y, z, count, tint, speed = 1) {
     const [size, life, g] = PARTICLE_PROFILE[kind];
+    count=Math.ceil(count*this.feel.motion);
     for (let i = 0; i < count; i++) {
       const a = rand() * TAU,
         r = (0.25 + rand() * 0.77) * speed;
@@ -280,6 +227,11 @@ export class Effects {
     m.type = type; m.x = x; m.y = y; m.z = z;
     m.r = r; m.tint = tint; m.life = life; m.inner = inner; m.age = 0;
     this.marks.push(m);
+    return m;
+  }
+  footprint(x,z,dx,dz) {
+    const m=this.transient('foot',x,.039,z,.18,0x87562e,.29);
+    m.dx=dx;m.dz=dz;
   }
   cloud(x,y,z,size,tint,fade) {
     pose.position.set(x,y,z);
@@ -304,49 +256,12 @@ export class Effects {
     pose.updateMatrix();
     this.pieces.star.add(pose.matrix, tint);
   }
-  jackpot(e, ground) {
-    const {x, z} = e;
-    this.sparkles(x, ground + 0.72, z, e.tier === 'gold' ? 7 : 14, 2.4);
-    if (e.tier === 'gold') {
-      this.particle('coin', x, ground + 0.4, z, 0, 3.5, 0, 0xffffff, 2.5, 0.65, 9);
-      return;
-    }
-    const count = FEEL.fountainCoins + (e.tier === 'mega' ? 7 : 0);
-    const start = rand() * TAU;
-    for (let i = 0; i < count; i++) {
-      const a = start + i * 2.39996, speed = 1.1 + rand() * 2.6;
-      const vy = 3.9 + rand() * 3;
-      this.particle('coin', x, ground + 0.4, z, Math.cos(a) * speed, vy,
-        Math.sin(a) * speed, 0xffffff, 1.35 + rand() * 0.75, vy / 6.5, 13);
-    }
-    this.ring(x, z, 2.3, 0xffce51, 0.48, 0.92, ground + 0.06);
-  }
-  runner(hero, ground, fever, dt) {
-    if (!hero.moving || (!fever && hero.speed < HERO.speed * 0.94)) {
-      this.stride = 0;
-      return;
-    }
-    if (dt <= 0) return;
-    this.stride -= dt;
-    if (this.stride > 0) return;
-    this.stride = FEEL.sprintInterval / this.feel.motion;
-    const dx = Math.sin(hero.yaw), dz = Math.cos(hero.yaw);
-    const side = rand() < 0.5 ? -0.34 : 0.34;
-    const x = hero.x - dx * 0.39 + side * dz, z = hero.z - dz * 0.39 - side * dx;
-    this.particle('dust', x, ground + 0.10, z, -dx, 0.36, -dz, 0xd5b885, 0.24, 0.32, -0.25);
-    this.particle('streak', x, ground + 0.34 + rand() * 0.42, z, -dx * 3.2, 0, -dz * 3.2,
-      fever ? 0xffc343 : 0xffedd2, fever ? 0.065 : 0.035, FEEL.trailLife, 0);
-    if (fever) this.particle('star', x, ground + 0.68, z, -dx, 0.48, -dz, 0xffdf64, 0.14, 0.37, 1);
-  }
   beam(ax, ay, az, bx, by, bz, r, tint) {
     this.beams.add(between(ax, ay, az, bx, by, bz, r), tint);
   }
   lightBeam(ax, ay, az, bx, by, bz, r, tint) {
     this.halos.add(between(ax, ay, az, bx, by, bz, r * 1.95), tint);
     this.beam(ax, ay, az, bx, by, bz, r * 0.75, 0xfff8e7);
-  }
-  zip(x, y, z, targetX, targetY, targetZ, delay = 0, target = null) {
-    this.zips.push({ x, y, z, targetX, targetY, targetZ, delay, age: 0, target });
   }
   chain(points, kind, muzzle) {
     const color = kind === 'storm' ? 0xc69aff : 0x94dbff;
@@ -427,20 +342,6 @@ export class Effects {
     this.transient('pillar',x,0,z,1.4,0xffd05c,0.66);
     this.sparkles(x,0.7,z,16,2.9);
   }
-  build(x, z, level) {
-    const top=level===5;
-    this.ring(x,z,top?3.7:level>1?2.6:1.62,top?0xffbf39:0xffe4a7,level>1?0.72:0.44);
-    if (level>1) {
-      this.sparkles(x,0.8,z,top?24:12,top?4.2:2.6,false,1);
-      if (top) this.ring(x,z,2.7,0xffec8a,0.54,0.87);
-    }
-    this.burst('dust', x, 0.08, z, 12, 0xd8b789, 2.3);
-    for (const color of [0xfb7453, 0xffdc65, 0x6fcfd0]) this.burst('confetti', x, 1.25, z, 4, color, 2.6);
-    if (level >= 4) {
-      this.transient('pillar', x, 0, z, 1.02, 0xffda72, 0.7);
-      this.burst('smoke', x, 1, z, 10, 0xffe8bc, 1.65);
-    }
-  }
   weather(s, dt, focus) {
     if (s.chapter === 5 || s.mode === 'endless') {
       this.snowCarry = (this.snowCarry || 0) + dt * 15;
@@ -479,7 +380,7 @@ export class Effects {
           this.particle('star', x, y, z, Math.cos(a) * r, 4.2 * b, Math.sin(a) * r, tint, 0.2, 0.88, 2.8);
         }
         this.burst('confetti', x, y, z, opening ? 14 : 6, tint, 2.8);
-        if (opening) this.burst('coin', x, y - 1, z, 4, 0xffffff, 1.4);
+        if (opening) this.burst('leaf', x, y - 1, z, 4, 0xe45c35, 1.4);
       }
     }
   }
@@ -545,6 +446,13 @@ export class Effects {
         pose.scale.setScalar(m.r*(1-k)*this.feel.flash);
         pose.updateMatrix();
         this.flares.add(pose.matrix);
+      } else if (m.type==='foot') {
+        const r=m.r*(1-.65*k), yaw=Math.atan2(m.dx,m.dz);
+        this.pieces.drop.add(place(m.x,m.y,m.z,r,.009,r*1.16,yaw),m.tint);
+        for(let j=-1;j<=1;j++) {
+          const along=r*(1.04-.16*Math.abs(j)),side=j*.89*r;
+          this.pieces.drop.add(place(m.x+m.dx*along+m.dz*side,m.y,m.z+m.dz*along-m.dx*side,r*.46,.008,r*.58,yaw),m.tint);
+        }
       } else if (m.type === 'wave') this.mark(m.x,m.y,m.z,m.r*(.47+.53*(1-(1-k)**2)),m.tint,(1-k)*.96,m.inner);
       else if (m.type === 'scorch') this.mark(m.x, m.y, m.z, m.r, m.tint, 0.49 * (1 - k), 0);
       else if (m.type === 'pillar') {
@@ -562,32 +470,9 @@ export class Effects {
       b.age += dt;
     }
     this.bolts.length = n;
-    n = 0;
-    for (const f of this.zips) {
-      const k = Math.max(0, (f.age - f.delay) / 0.33);
-      f.age += dt;
-      if (k >= 1) continue;
-      this.zips[n++] = f;
-      if (f.age < f.delay) continue;
-      const xx = f.target?.x ?? f.targetX,
-        zz = f.target?.z ?? f.targetZ;
-      this.flights.add(
-        place(
-          f.x + (xx - f.x) * k,
-          f.y + (f.targetY - f.y) * k + 2.8 * k * (1 - k),
-          f.z + (zz - f.z) * k,
-          1.3,
-          1.3,
-          1.3,
-          k * 6,
-        ),
-      );
-    }
-    this.zips.length = n;
     this.layers.flush();
   }
   dispose() {
-    this.pin.removeFromParent();
     this.layers.dispose();
   }
 }

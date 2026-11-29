@@ -1,5 +1,12 @@
-import {TOWERS} from '../data/towers.js';
-import {MAX_COUNTER, validEndlessWave, validRecordSeconds} from '../sim/checkpoint.js';
+import { FAMILY_ORDER } from '../content/families.js';
+import { BANNED_WORDS } from '../content/text.ko.js';
+import { t } from './labels.js';
+
+// Bounds used by the read-only v1 record reader and the retired save module.
+const MAX_COUNTER = 2 ** 40;
+const validEndlessWave = n => Number.isSafeInteger(n) && n >= 0 && n <= MAX_COUNTER;
+const validRecordSeconds = n => Number.isFinite(n) && n >= 0 && n <= MAX_COUNTER / 60;
+const RUN_RECORDS = 'acorn-guard-records-v3';
 
 const SETTINGS = 'acorn-guard-settings-v1';
 const RECORDS = 'acorn-guard-records-v1';
@@ -13,9 +20,10 @@ function readJson(key) {
   try { return JSON.parse(read(key)); } catch { return null; }
 }
 export function loadSettings() {
-  const saved = readJson(SETTINGS);
+  const saved = {...readJson(SETTINGS),...readJson('acorn-guard-settings-v3')};
   const defaults = { sound:true, music:true, shake:true, flash:true, vibrate:true, quality:'auto', nick:cleanNick(read(NICK)) };
-  for (const key of ['sound','music','shake','flash','vibrate']) {
+  defaults.nick = cleanNick(read('acorn-guard-nick-v3') ?? defaults.nick);
+  for (const key of ['sound','music','shake','flash','vibrate','reduceMotion']) {
     if (typeof saved?.[key] === 'boolean') defaults[key] = saved[key];
   }
   if (['auto','high','low'].includes(saved?.quality)) defaults.quality = saved.quality;
@@ -24,11 +32,11 @@ export function loadSettings() {
 export function saveSetting(settings, key, value) {
   if (key === 'nick') {
     settings.nick = cleanNick(value);
-    return write(NICK, settings.nick);
+    return write('acorn-guard-nick-v3', settings.nick);
   }
   settings[key] = value;
   const { nick, ...preferences } = settings;
-  return write(SETTINGS, JSON.stringify(preferences));
+  return write('acorn-guard-settings-v3', JSON.stringify(preferences));
 }
 export function clock(seconds) {
   const n = Math.floor(Math.max(0, seconds || 0));
@@ -36,6 +44,10 @@ export function clock(seconds) {
     : `${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;
 }
 export function validRecord(r) {
+  if (r?.v === 3) return typeof r.n === 'string' && cleanNick(r.n) === r.n &&
+    Number.isSafeInteger(r.w) && r.w >= 0 && Number.isSafeInteger(r.b) && r.b >= 0 &&
+    Number.isSafeInteger(r.retries) && r.retries >= 0 && /^(0|[1-9][0-9]*)$/.test(r.k) &&
+    /^(0|[1-9][0-9]*)$/.test(r.level) && ['story','endless'].includes(r.mode);
   return !!r && r.v === 1 && typeof r.n === 'string' && cleanNick(r.n) === r.n && legacyDifficulties.includes(r.d)
     && Array.isArray(r.t) && r.t.length <= 5 && r.t.every(validRecordSeconds)
     && integer(r.k, MAX_COUNTER) && validEndlessWave(r.w) && (r.f === 1 || r.f === 0);
@@ -50,13 +62,24 @@ export function receivedRecord(hash) {
   } catch { return null; }
 }
 export function runRecord(state, nick) {
-  return { v:1, n:cleanNick(nick), d:'normal', t:state.stats.chapterTimes.slice(0,5).map(Math.round),
-    k:state.stats.kills, w:state.mode === 'endless' ? state.endless.wave : 0,
-    f:state.run.assisted || state.run.practice ? 0 : 1 };
+  const level = state.towers.reduce((best,tower) => BigInt(tower.level) > best ? BigInt(tower.level) : best,0n);
+  return { v:3, n:BANNED_WORDS.some(word => cleanNick(nick).includes(word)) ? '' : cleanNick(nick),
+    w:state.progress.cleared, b:state.barn.acorns, k:state.progress.kills, level:String(level),
+    retries:state.run.retries, mode:state.run.mode };
+}
+export function renewalRecords() {
+  const rows = readJson(RUN_RECORDS);
+  return Array.isArray(rows) ? rows.filter(r => r?.v === 3 && validRecord(r)) : [];
+}
+export function rememberRun(state,nick) {
+  const record = runRecord(state,nick);
+  const saved = renewalRecords(), prior = saved.find(r => r.mode === record.mode);
+  if (prior && (prior.w > record.w || (prior.w === record.w && BigInt(prior.k) >= BigInt(record.k)))) return;
+  write(RUN_RECORDS,JSON.stringify([...saved.filter(r => r.mode !== record.mode),record]));
 }
 export function recordLink(record, href) {
-  if (!validRecord(record)) throw new Error('기록을 읽을 수 없어요');
-  const data = new TextEncoder().encode(JSON.stringify({...record, d:'normal'}));
+  if (!validRecord(record)) throw new Error('Invalid record');
+  const data = new TextEncoder().encode(JSON.stringify(record));
   const encoded = btoa(String.fromCharCode(...data)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
   const url = new URL(href);
   url.search = '';
@@ -69,21 +92,21 @@ export const shareBase = () => globalThis.Capacitor?.isNativePlatform?.() ? PUBL
 export async function shareRecord(record, toast) {
   const url = recordLink(record, shareBase());
   if (typeof navigator.share === 'function') {
-    try { await navigator.share({title:'도토리 수비대',text:'우리 숲의 수비 기록이에요!',url}); return; }
+    try { await navigator.share({title:t('menu.title'),text:t('share.caption'),url}); return; }
     catch (error) { if (error.name === 'AbortError') return; }
   }
-  try { await navigator.clipboard.writeText(url); toast('기록 링크를 복사했어요'); return; } catch {}
+  try { await navigator.clipboard.writeText(url); toast(t('share.copied')); return; } catch {}
   // Legacy clipboard support for local HTML and browsers without async clipboard access.
   const field = document.createElement('textarea');
   field.value = url;
-  field.setAttribute('aria-label','기록 링크');
+  field.setAttribute('aria-label',t('share.link'));
   field.className = 'ag-copy';
   const previous = document.activeElement;
   (document.querySelector('#ui [role="dialog"]') || document.getElementById('ui')).append(field);
   field.select();
-  try { if (document.execCommand('copy')) { toast('기록 링크를 복사했어요'); return; } } catch {}
+  try { if (document.execCommand('copy')) { toast(t('share.copied')); return; } } catch {}
   finally { field.remove(); previous?.focus({preventScroll:true}); }
-  window.prompt('기록 링크를 복사해 주세요',url);
+  window.prompt(t('share.link'),url);
 }
 // Keep chapter splits and total bests separately so runs of different lengths can improve them independently.
 function bestTimes(a, b) {
@@ -141,7 +164,7 @@ export function remember(state, storage = localStorage) {
 }
 
 function mvpScore(family, damage) {
-  if (typeof family === 'string' && Object.hasOwn(TOWERS,family) && Number.isFinite(damage) && damage >= 0 && damage <= 1e12)
+  if (typeof family === 'string' && FAMILY_ORDER.includes(family) && Number.isFinite(damage) && damage >= 0 && damage <= 1e12)
     return {family,damage};
   return null;
 }

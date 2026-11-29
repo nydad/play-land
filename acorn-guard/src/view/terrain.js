@@ -1,11 +1,10 @@
 import * as THREE from 'three';
-import { canPlaceSpawnBush } from '../data/map.js';
-import { FEEL } from './feel.js';
+import { samplePath } from '../core/board.js';
 import { Layers, place } from './instances.js';
-import { sampleRoute } from './camera.js';
 
-const N = 1536,
-  PAD = 30;
+import { COMBAT } from '../content/combat.js';
+
+export const U_PER_M = COMBAT.unitsPerMeter;
 function seeded(seed) {
   return () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -139,493 +138,318 @@ function trailDetail() {
   texture.anisotropy = 4;
   return texture;
 }
-function makeGround(map, routes, store) {
-  const b = map.bounds,
-    x0 = b.minX - PAD,
-    z0 = b.minZ - PAD,
-    w = b.maxX - b.minX + 2 * PAD,
-    h = b.maxZ - b.minZ + 2 * PAD;
-  const data = new Uint8Array(N * N * 4);
-  const reveal = new Float32Array(routes.size + 1);
-  let index = 0;
-  for (const path of routes.values()) {
-    path.slot = ++index;
-    if (path.air) continue;
-    for (let i = 1; i < path.points.length; i++) {
-      const a = path.points[i - 1],
-        b = path.points[i],
-        dx = b[0] - a[0],
-        dz = b[1] - a[1],
-        dd = dx * dx + dz * dz;
-      const minX = Math.max(0, Math.floor(((Math.min(a[0], b[0]) - 1.65 - x0) * N) / w));
-      const maxX = Math.min(N - 1, Math.ceil(((Math.max(a[0], b[0]) + 1.65 - x0) * N) / w));
-      const minZ = Math.max(0, Math.floor(((Math.min(a[1], b[1]) - 1.65 - z0) * N) / h));
-      const maxZ = Math.min(N - 1, Math.ceil(((Math.max(a[1], b[1]) + 1.65 - z0) * N) / h));
-      for (let row = minZ; row <= maxZ; row++)
-        for (let col = minX; col <= maxX; col++) {
-          const x = x0 + ((col + 0.5) * w) / N - a[0],
-            z = z0 + ((row + 0.5) * h) / N - a[1];
-          const u = THREE.MathUtils.clamp((x * dx + z * dz) / (dd || 1), 0, 1);
-          const d = Math.hypot(x - dx * u, z - dz * u);
-          const noise = Math.sin(col * 2.42 + row * 4.13) * 0.052 + Math.sin(col * 0.33 + row * 0.22) * 0.065
-            + Math.sin(col * 0.078 - row * 0.12) * 0.048;
-          const alpha = Math.round(255 * THREE.MathUtils.clamp((1.22 + noise - d) / 0.19, 0, 1));
-          const k = (row * N + col) * 4;
-          const center = Math.round(255 * THREE.MathUtils.clamp(1 - (d - noise * 0.8) / 1.24, 0, 1));
-          if (!alpha || alpha < data[k + 2] || (alpha === data[k + 2] && center < data[k + 3])) continue;
-          data[k] = path.slot;
-          data[k + 1] = (255 * (path.lengths[i - 1] + Math.sqrt(dd) * u)) / path.length;
-          data[k + 2] = alpha;
-          data[k + 3] = center;
-        }
-    }
-  }
-  const mask = store.own(new THREE.DataTexture(data, N, N));
-  mask.magFilter = mask.minFilter = THREE.LinearFilter;
-  mask.needsUpdate = true;
-  const tile = store.own(grass());
-  tile.anisotropy = 4;
-  // Let overviews see continuous meadow behind the outer treeline. Keep the lane
-  // mask at its original texel density on the playable part of the ground.
-  const horizon = Math.max(w, h);
-  tile.repeat.set((w + 2 * horizon) / 25, (h + 2 * horizon) / 25);
-  const mat = store.own(new THREE.MeshStandardMaterial({ map: tile, roughness: 1 }));
-  const uniforms = {
-    laneMask: { value: mask },
-    trailDetail: { value: store.own(trailDetail()) },
-    opened: { value: reveal },
-    chapter: { value: 1 },
-    snow: { value: 0 },
-    breeze: { value: 0 },
-  };
-  const rectCode = map.regions
-    .map(
-      ({ chapter, rect: [x, z, X, Z] }) =>
-        'if(chapter >= ' +
-        chapter.toFixed(1) +
-        ') openLand=max(openLand,smoothstep(-1.3,0.5,min(min(p.x-(' +
-        x.toFixed(2) +
-        '),(' +
-        X.toFixed(2) +
-        ')-p.x),min(p.y-(' +
-        z.toFixed(2) +
-        '),(' +
-        Z.toFixed(2) +
-        ')-p.y))));',
-    )
-    .join('\n');
-  mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader =
-      'varying vec2 vLand;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand=position.xz;');
-    shader.fragmentShader =
-      'varying vec2 vLand; uniform sampler2D laneMask,trailDetail; uniform float opened[' +
-      reveal.length +
-      ']; uniform float chapter,snow,breeze;\n' +
-      shader.fragmentShader;
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <map_fragment>',
-      `#include <map_fragment>
-      vec2 p=vLand;
-      vec4 lane=texture2D(laneMask,(p-vec2(${x0.toFixed(2)},${z0.toFixed(2)}))/vec2(${w.toFixed(2)},${h.toFixed(2)}));
-      vec2 laneUV=(p-vec2(${x0.toFixed(2)},${z0.toFixed(2)}))/vec2(${w.toFixed(2)},${h.toFixed(2)});
-      int slot=int(texelFetch(laneMask,ivec2(clamp(laneUV,0.,.999999)*${N}.),0).r*255.+.5);
-      float front=opened[slot];
-      float road=lane.b*smoothstep(-.016,.0,front-lane.g);
-      vec3 turf=diffuseColor.rgb;
-      float grain=dot(turf,vec3(.27,.62,.11));
-      vec3 dirt=texture2D(trailDetail,p/7.).rgb;
-      vec3 rim=vec3(.38,.26,.21), worn=vec3(.98,.83,.68);
-      vec3 sand=dirt*mix(rim,worn,.7*smoothstep(.02,.25,lane.a)+.3*smoothstep(.14,.85,lane.a))*(.88+.24*grain);
-      float openLand=0.; ${rectCode}
-      turf=mix(turf*vec3(.63,.79,.74),turf,openLand);
-      // The meadow darkens in small travelling patches as grass bends away
-      // from the sun. The baked path, stones and dirt keep their own shading.
-      float sweep=sin(.81*p.x+.49*p.y-1.55*breeze+.8*sin(.74*p.y))+
-                  .55*sin(1.31*p.y-.54*p.x+.83*breeze);
-      turf*=1.-.14*smoothstep(.67,1.31,sweep);
-      diffuseColor.rgb=mix(mix(turf,sand,road),vec3(.92,.89,.85),snow*(.45+.45*grain)*(1.-road*.65));`,
-    );
-  };
-  const geo = store.own(new THREE.PlaneGeometry(w + 2 * horizon, h + 2 * horizon)
-    .rotateX(-Math.PI / 2).translate(x0 + w / 2, 0, z0 + h / 2));
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.receiveShadow = true;
-  return { mesh, reveal, uniforms };
-}
-function streamMaterial(store) {
-  return store.own(
-    new THREE.ShaderMaterial({
-      uniforms: { time: { value: 0 } },
-      vertexShader: `varying vec2 vUv; varying vec2 p; void main(){vUv=uv; vec4 w=modelMatrix*vec4(position,1.);p=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `varying vec2 vUv;varying vec2 p;uniform float time;
-    void main(){float rip=sin(6.*p.y+time*2.2+sin(p.x*3.+time))+.34*sin(12.*p.y+time*4.+p.x*5.);
-      float shore=min(vUv.x,1.-vUv.x);float edge=1.-smoothstep(.015,.24,shore);
-      vec3 c=mix(vec3(.058,.34,.41),vec3(.29,.69,.64),edge+.05*rip);
-      c+=vec3(.44,.45,.32)*smoothstep(.89,1.30,rip)*(.37+.6*edge);
-      c=mix(c,vec3(.82,.85,.65),.62*(1.-smoothstep(.012,.037,shore+.007*rip)));
-      gl_FragColor=vec4(c,1.);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }`,
-    }),
-  );
-}
-const big = /maple|pine|hut|barricade|windmill|bigMushroom|stage|bridge/i;
-// Low ridges support an irregular treeline beyond the fence. Batch by side so
-// the close camera can cull the other three edges before drawing their foliage.
-function forestHorizon(scene, b, store, scenery) {
-  const random = seeded(45691),
-    rounded = store.own(new THREE.IcosahedronGeometry(1, 0)),
-    trunk = store.own(new THREE.CylinderGeometry(0.15, 0.24, 1, 6)),
-    needle = store.own(new THREE.ConeGeometry(1, 1, 8));
-  const mat = store.own(scenery.patch(new THREE.MeshStandardMaterial({ roughness: 1 })));
-  const meshes = [], color = new THREE.Color();
-  const foliage = [0xe99636, 0xd45832, 0xd6a337, 0xbd4837, 0xffb749, 0xd57430];
-  for (let side = 0; side < 4; side++) {
-    const start = side < 2 ? b.minX : b.minZ, end = side < 2 ? b.maxX : b.maxZ;
-    const rows = Math.ceil((end - start + 20) / 3.4);
-    const ridges = new THREE.InstancedMesh(rounded, mat, rows);
-    const trunks = new THREE.InstancedMesh(trunk, mat, rows * 5);
-    const crowns = new THREE.InstancedMesh(rounded, mat, rows * 15);
-    const pines = new THREE.InstancedMesh(needle, mat, rows * 10);
-    let crownCount = 0, pineCount = 0;
-    for (let i = 0; i < rows; i++) {
-      const along = (i + 0.5) / rows,
-        margin = 7 + random() * 9;
-      const x =
-        side < 2 ? b.minX - 10 + (b.maxX - b.minX + 20) * along : side === 2 ? b.minX - margin : b.maxX + margin;
-      const z =
-        side >= 2 ? b.minZ - 10 + (b.maxZ - b.minZ + 20) * along : side === 0 ? b.minZ - margin : b.maxZ + margin;
-      const h = 1.5 + random() * 1.2;
-      ridges.setMatrixAt(i, place(x, -1.3, z, 5 + random() * 3, h, 5 + random() * 3, random() * 3));
-      ridges.setColorAt(i, color.setHex(0x8fa956).offsetHSL(random() * 0.025, 0, random() * 0.04));
-      for (let j = 0; j < 5; j++) {
-        let tx = x + (random() - 0.5) * 9, tz = z + (random() - 0.5) * 9;
-        if (j < 2) {
-          const line = start - 2 + (end - start + 4) * (i + (j + 0.5) / 2) / rows;
-          const inset = 2.3 + random() * 0.7;
-          tx = side < 2 ? line : side === 2 ? b.minX - inset : b.maxX + inset;
-          tz = side >= 2 ? line : side === 0 ? b.minZ - inset : b.maxZ + inset;
-        }
-        const size = 0.82 + random() * 0.82, idx = i * 5 + j;
-        const base = -0.16;
-        trunks.setMatrixAt(idx, place(tx, base + size, tz, size, 2.1 * size, size));
-        trunks.setColorAt(idx, color.setHex(0x805334));
-        if (random() < 0.22) {
-          for (let tier = 0; tier < 2; tier++) {
-            const r = (1.15 - 0.35 * tier) * size;
-            pines.setMatrixAt(pineCount, place(tx, base + size * (2 + tier), tz, r, 2.2 * size, r));
-            pines.setColorAt(pineCount++, color.setHex(tier ? 0x779644 : 0x527942));
-          }
-        } else {
-          const hue = foliage[Math.floor(random() * foliage.length)], yaw = random() * Math.PI * 2;
-          for (let lobe = 0; lobe < 3; lobe++) {
-            const offset = (lobe - 1) * 0.73 * size, tall = lobe === 1;
-            const r = size * (tall ? 1.31 : 1.03);
-            crowns.setMatrixAt(crownCount, place(tx + offset * Math.cos(yaw),
-              base + size * (tall ? 3.05 : 2.47), tz + offset * Math.sin(yaw), r, r * 1.15, r, yaw + lobe));
-            crowns.setColorAt(crownCount++, color.setHex(hue).offsetHSL(0, 0, tall ? 0.035 : -0.015));
-          }
-        }
-      }
-    }
-    crowns.count = crownCount;
-    pines.count = pineCount;
-    meshes.push(ridges, trunks, crowns, pines);
-  }
-  scene.add(...meshes);
-  return meshes;
-}
-export class Terrain {
-  constructor(scene, map, routes, assets, batches, fx, scenery) {
-    this.scene = scene;
-    this.map = map;
-    this.routes = routes;
-    this.assets = assets;
-    this.batches = batches;
-    this.fx = fx;
-    this.layers = new Layers(scene);
-    this.props = [];
-    this.spawnBrush = [];
-    this.nextBrush = 0;
-    this.templates = new Map();
-    this.waters = [];
-    this.opening = new Set();
-    this.ground = makeGround(map, routes, this.layers);
-    scene.add(this.ground.mesh);
-    this.horizon = forestHorizon(scene, map.bounds, this.layers, scenery);
-    this.sample = {};
-    this.waterMat = streamMaterial(this.layers);
-    const bankMat = this.layers.own(new THREE.MeshStandardMaterial({ color: '#aa8959', roughness: 1 }));
-    for (const water of map.water) {
-      const [x, z, X, Z] = water.rect;
-      const group = new THREE.Group();
-      scene.add(group);
-      for (const bank of [true, false]) {
-        const geo = this.layers.own(
-          new THREE.PlaneGeometry(X - x + (bank ? 0.55 : 0), Z - z + (bank ? 0.28 : 0)).rotateX(-Math.PI / 2),
-        );
-        const plane = new THREE.Mesh(geo, bank ? bankMat : this.waterMat);
-        plane.position.set((x + X) / 2, bank ? 0.014 : 0.032, (z + Z) / 2);
-        group.add(plane);
-      }
-      this.waters.push({ chapter: water.chapter, group });
-    }
-    let i = 0;
-    for (const d of map.decor) this.prop(d, d.variant ?? (batches.portable ? 0 : i++ % 3));
-    this.lanterns = this.props.filter(p => p.d.kind === 'lantern');
-    for (const d of map.barricades)
-      this.prop({ kind: 'barricade', until: d.chapter, x: d.x, z: d.z, yaw: d.yaw, sx: d.len / 6 });
-    for (const d of map.burrows) this.prop({ ...d, kind: 'burrow', chapter: routes.get(d.pathId)?.chapter ?? 1 });
-    for (const b of map.bridges) {
-      const [x, z, X, Z] = b.rect,
-        foot = b.kind === 'footbridge';
-      this.prop({
-        kind: foot ? 'footbridge' : 'bridge',
-        chapter: b.chapter,
-        x: (x + X) / 2,
-        z: (z + Z) / 2,
-        sx: (X - x) / 5,
-        sz: (Z - z) / (foot ? 0.94 : 3),
-      });
-    }
-    const arrow = new THREE.Shape();
-    arrow.moveTo(-0.3, -0.19);
-    arrow.lineTo(0, 0.1);
-    arrow.lineTo(0.3, -0.19);
-    arrow.lineTo(0.3, 0.04);
-    arrow.lineTo(0, 0.34);
-    arrow.lineTo(-0.3, 0.04);
-    arrow.closePath();
-    const ag = this.layers.own(new THREE.ShapeGeometry(arrow).rotateX(Math.PI / 2));
-    const am = this.layers.own(
-      new THREE.MeshBasicMaterial({
-        color: '#fff6ce',
-        transparent: true,
-        opacity: 0.74,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      }),
-    );
-    this.arrow = this.layers.layer('arrow', ag, am, 192);
-    const dashGeo = this.layers.own(new THREE.PlaneGeometry(0.17, 0.76).rotateX(-Math.PI / 2));
-    this.dashMat = this.layers.own(
-      new THREE.MeshBasicMaterial({ color: '#5b5064', transparent: true, depthWrite: false }),
-    );
-    this.dashMat.onBeforeCompile = (s) => {
-      s.vertexShader =
-        'attribute float aDash;varying float vDash;\n' +
-        s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDash=aDash;');
-      s.fragmentShader =
-        'varying float vDash;\n' +
-        s.fragmentShader.replace(
-          '#include <opaque_fragment>',
-          'diffuseColor.a*=vDash;\n#include <opaque_fragment>',
-        );
+
+const clamp = THREE.MathUtils.clamp;
+const ease = k => k*k*(3-2*k);
+
+// Each square clips the union of its two half-segments. The join follows the
+// actual neighbours in path order, including when two folds pass close together.
+class Trail {
+  constructor(scene,store) {
+    this.scene=scene;
+    this.clock={value:0};
+    this.material=store.own(new THREE.MeshStandardMaterial({map:store.own(trailDetail()),roughness:1}));
+    this.material.onBeforeCompile=shader=>{
+      shader.uniforms.trailTime=this.clock;
+      shader.vertexShader='attribute vec4 links; attribute vec2 rollout; varying vec2 groundUV; varying vec4 roadLinks; varying vec2 grow;\n'+
+        shader.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+          groundUV=position.xz; roadLinks=links; grow=rollout;
+          vMapUv=(instanceMatrix*vec4(position,1.)).xz*.22;`);
+      shader.fragmentShader='uniform float trailTime; varying vec2 groundUV; varying vec4 roadLinks; varying vec2 grow;\n'+
+        shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+          vec2 p=groundUV, a=roadLinks.xy, b=roadLinks.zw;
+          float d=min(length(p-a*clamp(dot(p,a),0.,1.)),length(p-b*clamp(dot(p,b),0.,1.)));
+          float wav=.019*sin(vMapUv.x*24.+vMapUv.y*13.)+.015*cos(vMapUv.y*30.-vMapUv.x*12.);
+          float edge=d+wav;
+          if(edge>.88 || (grow.y>0. && trailTime-grow.x < (1.-dot(p,a))*.085)) discard;
+          diffuseColor.rgb*=mix(vec3(1.19,1.02,.89),vec3(.68,.52,.38),smoothstep(.48,.84,edge));
+        `);
     };
-    this.dash = this.layers.layer('dash', dashGeo, this.dashMat, 80, [['aDash', 1]]);
+    this.clear();
   }
-  prop(d, v = 0) {
-    const key = d.kind + '/' + v;
-    let rig;
-    if (d.kind === 'windmill') rig = this.assets.rig('makeProp', d.kind, v);
+  clear() {
+    if (this.mesh) { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.dispose(); }
+    this.mesh=null; this.size=0;
+  }
+  reserve(n) {
+    if (n<=this.size) return;
+    const old=this.mesh;
+    this.size=Math.max(32,2**Math.ceil(Math.log2(n)));
+    const geo=new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2);
+    for (const [key,size] of [['links',4],['rollout',2]]) {
+      const attr=new THREE.InstancedBufferAttribute(new Float32Array(this.size*size),size);
+      if (old) attr.array.set(old.geometry.attributes[key].array);
+      geo.setAttribute(key,attr);
+    }
+    const mesh=this.mesh=new THREE.InstancedMesh(geo,this.material,this.size);
+    mesh.frustumCulled=false; mesh.receiveShadow=true; mesh.count=0;
+    if (old) {
+      mesh.instanceMatrix.array.set(old.instanceMatrix.array);
+      old.removeFromParent(); old.geometry.dispose(); old.dispose();
+    }
+    this.scene.add(mesh);
+  }
+  finish(first) {
+    const attr=this.mesh.geometry.attributes.rollout;
+    for(let i=first;i<this.mesh.count;i++) attr.setXY(i,0,0);
+    attr.addUpdateRange(first*2,(this.mesh.count-first)*2);attr.needsUpdate=true;
+  }
+  append(board,first,tileM,animate) {
+    const tiles=board.tiles;
+    this.reserve(tiles.length);
+    const mesh=this.mesh,{links,rollout}=mesh.geometry.attributes;
+    for(let i=Math.max(0,first-1);i<tiles.length;i++) {
+      const p=tiles[i],a=tiles[i-1]||p,b=tiles[i+1]||p;
+      links.setXYZW(i,a.x-p.x,a.z-p.z,b.x-p.x,b.z-p.z);
+      if (i<first) continue;
+      mesh.setMatrixAt(i,place(p.x*tileM,.012,p.z*tileM,tileM/2,1,tileM/2));
+      rollout.setXY(i,animate?this.clock.value+.37+.96*(i-first)/(tiles.length-first):0,animate?1:0);
+    }
+    mesh.instanceMatrix.addUpdateRange(first*16,(tiles.length-first)*16);
+    const join=Math.max(0,first-1);
+    links.addUpdateRange(join*4,(tiles.length-join)*4);
+    rollout.addUpdateRange(first*2,(tiles.length-first)*2);
+    mesh.count=tiles.length; mesh.instanceMatrix.needsUpdate=links.needsUpdate=rollout.needsUpdate=true;
+  }
+}
+
+export class Terrain {
+  constructor(scene,assets,batches,fx) {
+    this.scene=scene; this.assets=assets; this.batches=batches; this.fx=fx;
+    this.store=new Layers(scene); this.records=[]; this.plots=new Map(); this.rows=new Set();
+    this.trail=new Trail(scene,this.store);
+    this.grass=this.store.own(grass());
+    this.ground=new THREE.Mesh(this.store.own(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2)),
+      this.store.own(new THREE.MeshStandardMaterial({map:this.grass,roughness:1})));
+    scene.add(this.ground); this.ground.receiveShadow=true;
+    this.preview=this.store.layer('coverage',this.store.own(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2)),
+      this.store.own(new THREE.MeshBasicMaterial({transparent:true,opacity:.56,depthWrite:false})));
+    this.preview.mesh.renderOrder=1;
+  }
+  attach(kind,x,z,scale=1,yaw=0,variant=0) {
+    const prop=kind!=='plot' && kind!=='barn';
+    const rig=prop?this.assets.rig('makeProp',kind,variant):this.assets.rig(kind==='barn'?'makeBarn':'makePlotBase');
+    rig.root.position.set(x,0,z); rig.root.scale.setScalar(scale); rig.root.rotation.y=yaw;
+    const rec=this.batches.attach(rig,prop?'prop/'+kind+'/'+variant:kind==='plot'?'empty':'barn');
+    this.records.push(rec);
+    return rec;
+  }
+  reset() {
+    for(const rec of this.records) this.batches.remove(rec);
+    this.records=[]; this.plots.clear(); this.rows.clear(); this.trail.clear(); this.store.clear();
+    this.board=null; this.bounds=null; this.growth=null; this.selection=null; this.dressedRows=new Set();
+  }
+  init(path) {
+    this.reset();
+    if (!path?.segments?.length) return;
+    this.board=path; this.tileM=path.segments[0].endU/U_PER_M;
+    this.trail.append(path,0,this.tileM,false);
+    const door=this.sample(0), tail=this.sample(path.lengthU);
+    this.door=door;
+    // Place the barn just behind the logical door. The first segment meets its porch.
+    const size=.58;
+    this.barn=this.attach('barn',door.x+door.dx*2.58*size,door.z+door.dz*2.58*size,size,Math.atan2(-door.dx,-door.dz));
+    this.burrow=this.attach('burrow',tail.x,tail.z,1.05,Math.atan2(tail.dx,tail.dz+.68));
+    this.bushes=[this.attach('bush',tail.x-.79,tail.z-.64,.65,.4),this.attach('bush',tail.x+.79,tail.z-.64,.77,-.6)];
+    this.canopy=[];
+    this.flag=this.attach('bunting',door.x-.3,door.z+1.5,.68,-.17);
+    this.flag.rig.root.visible=false; this.batches.sync(this.flag);
+    this.bounds=null;
+    this.addPlots(path.plots);
+    this.expand(path.tiles,path.plots);
+    this.sproutForest(); this.dressClearing(path.tiles);
+  }
+  expand(tiles,plots) {
+    let b=this.bounds;
+    if(!b) {
+      const p=this.barn.rig.root.position;
+      b=this.bounds={minX:p.x-2.2,maxX:p.x+2.2,minZ:p.z-1.8,maxZ:p.z+2.1};
+    }
+    for(const points of [tiles,plots]) for(const p of points) {
+      const x=p.x*this.tileM,z=p.z*this.tileM;
+      b.minX=Math.min(b.minX,x-1.24); b.maxX=Math.max(b.maxX,x+1.24);
+      b.minZ=Math.min(b.minZ,z-1.4); b.maxZ=Math.max(b.maxZ,z+1.35);
+    }
+    // Whole texture periods keep the old meadow UVs fixed as the clearing grows.
+    const depth=Math.ceil((Math.max(0,-b.minZ)+128)/16)*16;
+    this.ground.scale.set(160,1,depth); this.ground.position.set(0,-.007,64-depth/2);
+    this.grass.repeat.set(10,depth/16);
+  }
+  sproutForest() {
+    const b=this.bounds;
+    const trees=['mapleOrange','pine','mapleRed','mapleYellow'];
+    const row=(i)=>{
+      if(this.rows.has(i)) return;
+      this.rows.add(i);
+      const rng=seeded((i+301)*617);
+      for(const side of [-1,1]) {
+        const x=side<0?b.minX-1.1:b.maxX+1.8;
+        const z=i*3.7;
+        const pick=()=>Math.floor(rng()*3);
+        this.attach(trees[Math.floor(rng()*4)],x+side*rng(),z,.85+rng()*.33,rng()*6,pick());
+        this.attach(i%2?'flowers':'rock',x-side*.95,z+.83,.48+rng()*.3,rng()*6,pick());
+        if(i%2===0) this.attach('mushroom',x-side*1.24,z-.80,.95,rng()*6,pick());
+      }
+    };
+    for(let i=Math.floor(b.minZ/3.7)-2;i<=Math.ceil(b.maxZ/3.7)+1;i++) row(i);
+    if(!this.canopy.length) {
+      const random=seeded(98204);
+      for(let x=b.minX-1;x<=b.maxX+2;x+=2.65) {
+        const dz=-2-random()*2;
+        const r=this.attach(trees[Math.floor(random()*4)],x,b.minZ+dz,.87+.38*random(),random()*6,Math.floor(random()*3));
+        this.canopy.push({r,dz});
+        this.attach('bush',x,b.maxZ+2.2+random(),.68+random()*.4,random()*6,1);
+        if(x>b.minX+4) this.attach('mapleOrange',x+1,b.maxZ+4.8+random(),.88+random()*.4,random()*6,2);
+      }
+    }
+  }
+  dressClearing(tiles) {
+    // Only dress the strips already enclosed by the folded road; future choices
+    // can open either way without relocating a rock or covering an old plot.
+    const m=this.tileM,board=this.board;
+    for(const row of tiles) {
+      if(this.dressedRows.has(row.z) || row.z>=board.tiles[0].z) continue;
+      this.dressedRows.add(row.z);
+      const random=seeded(5813+Math.abs(row.z)*173),z=(row.z+.53)*m;
+      const xs=board.tiles[0].x*m,span=this.bounds.maxX-xs-1.24;
+      for(let j=0;j<3;j++) {
+        const x=xs+(j+.33+random()*.38)*span/3;
+        if(board.plots.some(p=>Math.hypot(p.x*m-x,p.z*m-z)<1.7)) continue;
+        const safe=board.segments.every((seg,i)=>{
+          const a=board.tiles[i],b=board.tiles[i+1],dx=b.x-a.x,dz=b.z-a.z;
+          const px=x-a.x*m,pz=z-a.z*m,k=clamp(px*dx+pz*dz,0,m);
+          return Math.hypot(px-dx*k,pz-dz*k)>1.18;
+        });
+        if(!safe) continue;
+        const decor=['leafPile','stump','bush','rock','mushroom','flowers'];
+        const kind=decor[Math.floor(random()*decor.length)];
+        this.attach(kind,x,z,.50+.25*random(),random()*6,Math.floor(random()*3));
+        this.attach('flowers',x-.38,z+.32,.34,random()*6,1);
+      }
+    }
+  }
+  addPlots(plots) {
+    for (const p of plots) {
+      if (this.plots.has(p.id)) continue;
+      const rec=this.attach('plot',p.x*this.tileM,p.z*this.tileM,1.03);
+      this.plots.set(p.id,rec);
+      const {x,z}=rec.rig.root.position;
+      this.attach('flowers',x-.88,z+.57,.42,.7,1);
+    }
+  }
+  sample(u) {
+    const {point,forward}=samplePath(this.board,clamp(u,0,this.board.lengthU));
+    return {x:point.xU/U_PER_M,z:point.zU/U_PER_M,dx:forward.dx,dz:forward.dz};
+  }
+  extend(p,animate) {
+    const old=this.board;
+    if(!old || p.previousRevision!==old.revision || p.revision!==old.revision+1) return false;
+    this.finishGrowth();
+    const board=this.board={...old,revision:p.revision,lengthU:p.lengthU,entranceId:p.entranceId,
+      choices:[...old.choices,p.shape],tiles:old.tiles.concat(p.addedTiles),
+      segments:old.segments.concat(p.addedSegments),plots:old.plots.concat(p.addedPlots)};
+    this.trail.append(board,old.tiles.length,this.tileM,animate);
+    this.addPlots(p.addedPlots);
+    this.expand(p.addedTiles,p.addedPlots); this.sproutForest(); this.dressClearing(p.addedTiles);
+    this.growth={age:0,first:old.tiles.length,canopyFrom:this.canopy[0].r.rig.root.position.z-this.canopy[0].dz,start:old.lengthU,plots:p.addedPlots.map(v=>this.plots.get(v.id)),nextStep:0,
+      old:this.sample(old.lengthU),end:this.sample(board.lengthU)};
+    if(!animate) this.finishGrowth();
     else {
-      let template = this.templates.get(key);
-      if (!template) {
-        template = this.assets.rig('makeProp', d.kind, v).root;
-        this.templates.set(key, template);
-      }
-      rig = { root: template.clone(), parts: {} };
+      const entry=this.growth.old;
+      this.fx.burst('leaf',entry.x,.7,entry.z,9,0xeaa341,2.8);
+      this.grow(0);
     }
-    const root = rig.root,
-      scale = d.s ?? 1;
-    root.position.set(d.x, 0, d.z);
-    root.rotation.y = d.yaw || 0;
-    root.scale.set((d.sx ?? 1) * scale, scale, (d.sz ?? 1) * scale);
-    const record = this.batches.attach(rig, 'prop/' + key, big.test(d.kind));
-    this.props.push({ d, record, scale: root.scale.clone(), gone: 0 });
+    this.setSelection(null);
+    return true;
   }
-  reset(s) {
-    for (const rec of this.spawnBrush) {
-      rec.rig.root.visible = false;
-      this.batches.sync(rec);
+  finishGrowth() { if(this.growth) {this.trail.finish(this.growth.first);this.grow(2);} }
+  grow(dt) {
+    const g=this.growth;
+    if(!g) return;
+    const t=Math.min(1.9,g.age+=dt);
+    const unfold=ease(clamp((t-.30)/1.05,0,1));
+    for(const {r,dz} of this.canopy) {
+      r.rig.root.position.z=dz+g.canopyFrom+(this.bounds.minZ-g.canopyFrom)*unfold;
+      this.batches.sync(r);
     }
-    this.opening.clear();
-    this.chapter = s.mode === 'endless' ? 5 : s.chapter;
-    for (const route of this.routes.values())
-      this.ground.reveal[route.slot] = s.openPaths.includes(route.id) ? 1.02 : -1;
-    for (const p of this.props) {
-      const root = p.record.rig.root;
-      root.visible = (p.d.chapter ?? 1) <= this.chapter && (!p.d.until || p.d.until > this.chapter);
-      root.scale.copy(p.scale);
-      p.gone = 0;
-      this.batches.sync(p.record);
+    const portal=this.sample(g.start+(this.board.lengthU-g.start)*unfold);
+    const root=this.burrow.rig.root;
+    root.position.set(portal.x,0,portal.z);
+    root.rotation.y=Math.atan2(g.end.dx,g.end.dz+.68);
+    root.scale.setScalar(1.05*(1-.95*Math.sin(unfold*Math.PI)**.55));
+    this.batches.sync(this.burrow);
+    this.bushes.forEach((r,i)=>{
+      const side=i?1:-1,k=ease(clamp(t/.64,0,1));
+      const p=r.rig.root;
+      p.position.set(portal.x+side*(.79+.65*Math.sin(t/1.9*Math.PI)),0,portal.z-.64);
+      p.rotation.z=-side*.42*Math.sin(k*Math.PI);
+      this.batches.sync(r);
+    });
+    for(const r of g.plots) {
+      r.rig.root.scale.setScalar(1.03*Math.max(.001,ease(clamp((t-1.1)/.42,0,1))));
+      this.batches.sync(r);
     }
-    this.layers.clear();
+    if(t>=1.45 && t<1.9 && t>=g.nextStep) {
+      const f=clamp((t-1.45)/.45,0,1);
+      const p=this.sample(this.board.lengthU*(1-f));
+      this.fx.footprint(p.x,p.z,p.dx,p.dz);
+      g.nextStep=t+.033;
+    }
+    if(t>=1.9) this.growth=null;
   }
-  bushSpawn(e, yaw) {
-    let x, z;
-    let rec;
-    let closest = 3.25;
-    for (const {d,record} of this.props) {
-      if (d.kind !== 'bush' || !record.rig.root.visible) continue;
-      const distance = Math.hypot(e.x-d.x,e.z-d.z);
-      if (distance < closest) { closest=distance; rec=record; }
-    }
-    if (!rec) for (const candidate of this.spawnBrush) {
-      const p = candidate.rig.root.position, distance = Math.hypot(e.x-p.x,e.z-p.z);
-      if (candidate.rig.root.visible && distance < closest) { closest=distance; rec=candidate; }
-    }
-    if (!rec) {
-      // Practice waves may emerge at other bends. Seat the bush on a free verge.
-      for (let i=0; i<8; i++) {
-        const angle=yaw+i*Math.PI/4;
-        x=e.x+2.55*Math.cos(angle); z=e.z-2.55*Math.sin(angle);
-        if (canPlaceSpawnBush(x,z,this.chapter)) break;
-        x=undefined;
-      }
-      if (x===undefined) {
-        this.fx.burst('leaf',e.x,.32,e.z,6,0x94be46,2);
-        return;
-      }
-      if (this.spawnBrush.length<8) {
-        const template=this.assets.rig('makeProp','bush',0);
-        rec=this.batches.attach(template,'prop/bush/0',false);
-        this.spawnBrush.push(rec);
-      } else rec=this.spawnBrush[this.nextBrush++ % this.spawnBrush.length];
-      const root=rec.rig.root;
-      root.visible=true;
-      root.position.set(x,this.height(x,z),z);
-      root.scale.setScalar(1.2);
-      root.rotation.y=yaw;
-      this.batches.sync(rec);
-    }
-    const p=rec.rig.root.position;
-    this.fx.burst('leaf',p.x,p.y+.40,p.z,6,0x94be46,2);
-    this.fx.burst('leaf',e.x,.32,e.z,3,0xfab649,1.65);
-  }
-  start(s, ids, chapter) {
-    this.reset(s);
-    for (const id of ids) {
-      const route = this.routes.get(id);
-      if (route) {
-        this.opening.add(route);
-        this.ground.reveal[route.slot] = -0.016;
+  setSelection(selection) {
+    if(selection===this.selection) return;
+    this.selection=selection;
+    this.selected=new Set(selection?.plotIds);
+    this.preview.clear();
+    if(!selection || !this.board) return;
+    for(const interval of selection.intervals||[]) {
+      const start=interval.startU??interval[0],end=interval.endU??interval[1];
+      for(const s of this.board.segments) {
+        const lo=Math.max(start,s.startU),hi=Math.min(end,s.endU);
+        if(!(hi>lo)) continue;
+        const a=this.sample(lo),b=this.sample(hi);
+        this.preview.add(place((a.x+b.x)/2,.037,(a.z+b.z)/2,1.36,1,(hi-lo)/U_PER_M,Math.atan2(b.x-a.x,b.z-a.z)),0xffdf75);
       }
     }
-    this.age = 0;
-    for (const p of this.props)
-      if (p.d.until === chapter) {
-        p.gone = 0.001;
-        p.record.rig.root.visible = true;
-        this.batches.sync(p.record);
-        const k = p.d.kind === 'barricade';
-        this.fx.burst(
-          k ? 'plank' : 'leaf',
-          p.d.x,
-          k ? 0.55 : 1.4,
-          p.d.z,
-          k ? 10 : 5,
-          k ? 0xab7040 : 0xf6aa3d,
-          2.5,
-        );
-        if (k) this.fx.burst('leaf', p.d.x, 0.7, p.d.z, 9, 0xe59232, 3);
-      }
+    this.preview.flush();
   }
-  height(x, z) {
-    for (const b of this.map.bridges) {
-      const [l, n, r, s] = b.rect;
-      if (b.chapter <= this.chapter && x >= l - 0.18 && x <= r + 0.18 && z >= n && z <= s)
-        return (b.kind === 'footbridge' ? 0.65 : 0.46) * Math.min(1, Math.max(0, Math.min(x - l + 0.2, r - x + 0.2) * 2.5));
+  update(dt) {
+    this.trail.clock.value+=dt; this.grow(dt);
+    if(!this.selection) return;
+    for(const id of this.selected) {
+      const p=this.plots.get(id)?.rig.root.position;
+      if(p) this.fx.mark(p.x,.044,p.z,1.07,0xffe5a4,.94,.85);
     }
-    return 0;
+    const {point,radiusU}=this.selection;
+    if(point && radiusU>0) this.fx.mark(point.xU/U_PER_M,.042,point.zU/U_PER_M,radiusU/U_PER_M,0xffdb78,.75,.981);
   }
-  update(s, dt, t) {
-    const ch = s.mode === 'endless' ? 5 : s.chapter;
-    if (this.chapter !== ch) this.reset(s);
-    const u = this.ground.uniforms;
-    u.breeze.value = t*this.fx.feel.motion;
-    u.chapter.value = ch;
-    u.snow.value =
-      ch === 5
-        ? 0.09 + 0.31 * Math.min(1, Math.max(0, s.wave.latestIndex + 1) / Math.max(1, s.wave.total ?? 12))
-        : 0;
-    this.waterMat.uniforms.time.value = t;
-    for (const w of this.waters) w.group.visible = ch >= w.chapter;
-    if (this.opening.size) {
-      this.age += dt;
-      const k = s.phase === 'chapterIntro' ? Math.min(1, this.age / FEEL.revealTime) : 1;
-      for (const r of this.opening) this.ground.reveal[r.slot] = k * 1.04 - 0.016;
-      if (k === 1) this.opening.clear();
-    }
-    for (const p of this.props) {
-      const rig = p.record.rig;
-      if (p.gone) {
-        p.gone += dt;
-        const k = Math.min(1, p.gone / 0.48);
-        rig.root.scale.copy(p.scale).multiplyScalar(Math.max(0.001, 1 - k * k));
-        if (k === 1) {
-          p.gone = 0;
-          rig.root.visible = false;
-        }
-        this.batches.sync(p.record);
-      } else if (rig.update && rig.root.visible) {
-        rig.update(dt);
-        this.batches.sync(p.record);
+  pick(field,x,y) {
+    const point=field.unproject(x,y);
+    if(!point || !this.board) return null;
+    const wx=point.x,wz=point.z, revision=this.board.revision;
+    let nearest=Infinity,plotId=null;
+    for(const [id,r] of this.plots) {
+      const p=r.rig.root.position;
+      const screen=field.project(p.x,.15,p.z);
+      const dist=(x-screen.x)**2+(y-screen.y)**2;
+      const head=!r.rig.root.visible && field.project(p.x,2.1,p.z);
+      const touchesTower=head && y>=head.y-8 && y<=screen.y && Math.abs(x-screen.x)<=15;
+      if(screen.onScreen && (dist<=22**2 || touchesTower) && (dist<nearest || (dist===nearest && id<plotId))) {
+        nearest=dist; plotId=id;
       }
     }
-    const preview =
-      s.phase === 'countdown' || s.phase === 'build' || (s.wave.nextIn != null && s.wave.nextIn <= 2);
-    for (const r of this.routes.values()) {
-      if (!s.openPaths.includes(r.id)) continue;
-      let active = false;
-      if (preview)
-        for (const p of s.wave.preview)
-          if (p.pathId === r.id) {
-            active = true;
-            break;
-          }
-      const v = this.sample;
-      if (r.air)
-        for (let d = 0.4; d < r.length; d += 1.65) {
-          sampleRoute(r, d, v);
-          const pulse = active ? 0.43 + 0.26 * Math.sin(t * 5) : 0.2;
-          const i = this.dash.add(place(v.x, 0.047, v.z, 1, 1, 1, v.yaw));
-          this.dash.mesh.geometry.attributes.aDash.setX(i, pulse);
-        }
-      if (active)
-        for (let d = (t * 2.8) % 3.3; d < r.length; d += 3.3) {
-          sampleRoute(r, d, v);
-          this.arrow.add(place(v.x, 0.07 + this.height(v.x, v.z), v.z, 1, 1, 1, v.yaw));
-        }
+    if(plotId) return {kind:'plot',plotId,pathRevision:revision};
+    let u=null; nearest=.98**2;
+    for(let i=0;i<this.board.segments.length;i++) {
+      const s=this.board.segments[i],a=this.board.tiles[i],b=this.board.tiles[i+1];
+      const dx=b.x-a.x,dz=b.z-a.z;
+      const cx=wx-a.x*this.tileM,cz=wz-a.z*this.tileM;
+      const along=clamp(cx*dx+cz*dz,0,this.tileM);
+      const d=(cx-along*dx)**2+(cz-along*dz)**2;
+      if(d<nearest) {nearest=d;u=Math.min(this.board.lengthU-1,s.startU+Math.round(along*U_PER_M));}
     }
-    this.layers.flush();
+    return u===null?null:{kind:'road',u,pathRevision:revision};
   }
-  festival(t) {
-    const { barn } = this.map;
-    for (let i = 0; i < 4; i++) {
-      const yaw = i * Math.PI / 2 - 0.42;
-      this.fx.glow(barn.x + 2.92 * Math.sin(yaw), 1.96, barn.z + 2.92 * Math.cos(yaw),
-        0.52 + 0.07 * Math.sin(t * 2 + i), 0xffc053);
-    }
-    for (const { d, scale, record } of this.lanterns) {
-      if (!record.rig.root.visible) continue;
-      this.fx.glow(d.x + 0.44 * scale.x * Math.cos(d.yaw), 1.51 * scale.y,
-        d.z - 0.44 * scale.x * Math.sin(d.yaw), 0.42 + 0.05 * Math.sin(t * 3 + d.x), 0xffc053);
-    }
-  }
-  dispose() {
-    for (const rec of this.spawnBrush) this.batches.remove(rec);
-    for (const p of this.props) this.batches.remove(p.record);
-    this.ground.mesh.removeFromParent();
-    for (const w of this.waters) w.group.removeFromParent();
-    for (const mesh of this.horizon) {
-      mesh.removeFromParent();
-      mesh.dispose();
-    }
-    this.layers.dispose();
-    this.templates.clear();
-  }
+  dispose() { this.reset(); this.ground.removeFromParent(); this.store.dispose(); }
 }

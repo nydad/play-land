@@ -57,10 +57,11 @@ function counterHint(c) {
   const names=families=>families.filter(id=>s.unlocked.includes(id)).map(id=>counters[id]).join('·');
   if (uncovered('hidden') && card.strong.includes('hidden')) {
     const routes=needs.filter(n=>n.trait==='hidden').map(n=>n.row.pathId);
-    const path=routes.find(id=>c.coverage.get(plot.id).get(id).families.includes(card.family)) ?? routes[0];
-    const lane=groundLane[path];
+    const reached=routes.find(id=>c.coverage.get(plot.id).get(id).families.includes(card.family));
+    const lane=groundLane[reached ?? routes[0]];
     // On a hill the trap reaches the road from farther away: name the hill, or the line reads as a mistake.
-    return '두더지가 와요 — '+(lane ? lane+' 길'+(plot.high ? '이 보이는 언덕에 ' : '에 ') : '')+'낙엽 덫을 세워요';
+    // v2.1: only a hill whose trap reaches that road (H1's trap sees the north road, not the east one).
+    return '두더지가 와요 — '+(lane ? lane+' 길'+(plot.high && reached ? '이 보이는 언덕에 ' : '에 ') : '')+'낙엽 덫을 세워요';
   }
   if (uncovered('flying') && card.air) return '하늘로 날아와요 — '+card.name+' 초소에서 막아요';
   if (uncovered('swarm') && card.family==='cannon') return '다음은 떼로 와요 — 밤송이 대포를 세워요';

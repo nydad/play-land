@@ -581,3 +581,21 @@ test('v2.1 advice: the ribbon and the todo line name the card that answers the t
   assert.ok(s.plots.find(p => p.id === sim.recommendPlotId()).towerId, sim.recommendPlotId());
   assert.ok(sim.todo().includes('동쪽 길에 빈 터가 없어요 — 초소 하나를 팔고 낙엽 덫을 세워요'), sim.todo().join('|'));
 });
+test('v2.1 advice: a pad whose leaf trap misses the moles\' road gets neither the trap ribbon nor the hill line', () => {
+  const sim = practiceSim(2, { seed: 5, manualUpgrade: true }), s = sim.state;
+  // The moles come down the east road; from N1 and the hill H1 a trap reaches only the north road.
+  assert.deepEqual(s.wave.preview.find(row => row.pathId === 'E').threats, ['hidden']);
+  for (const id of ['N1', 'H1']) {
+    const p = s.plots.find(q => q.id === id), options = sim.buildOptions(id);
+    assert.deepEqual(options.find(o => o.family === 'trap').lanes, ['N'], id);
+    assert.notEqual(recommendedBuild(options, s), 'trap', id);
+    // Long enough on the pad for older todo lines to fade (3 s).
+    Object.assign(s.hero, { x: p.padX, z: p.padZ });
+    for (let i = 0; i < 4 / DT; i++) sim.step(DT);
+    assert.equal(s.hero.padPlotId, id);
+    const line = sim.todo().find(l => l.startsWith('두더지가 와요'));
+    assert.equal(line, '두더지가 와요 — 동쪽 길에 낙엽 덫을 세워요', id);
+  }
+  // An east pad still gets the trap ribbon.
+  assert.equal(recommendedBuild(sim.buildOptions('E2'), s), 'trap');
+});

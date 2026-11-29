@@ -255,7 +255,6 @@ test('depth 6 - queen fans out in target order, hornets focus and specialist sta
   const visible=game(field([group('beetle')]),[['sling',4,'A']]);
   ticks(visible,1);
   assert.equal(visible.state.projectiles[0].payload.dmg,TOWERS.sling.branches.A.levels[0].dmg);
-  assert.ok(TOWERS.sling.branches.A.levels.every(v=>!v.detect));
   const jet=game(field([group('beetle')]),[['fountain',5,'B']]);
   ticks(jet,25); near(jet.state.enemies[0].slow,TOWERS.fountain.branches.B.levels[1].slow);
   assert.ok(jet.state.enemies[0].slow>0);

@@ -111,6 +111,10 @@ export function recommendedBuild(options,s) {
   if(answer) return answer.family;
   const threats=previewThreats(s.wave);
   const covered=new Set(s.towers.flatMap(t=>roles(t.type,null,t.level>=4 ? t.branchId : null).strong));
+  // v2.1: the next wave's moles count only for a card that reaches their road from this pad (a leaf trap card on a
+  // north pad took the ribbon while the moles walked in from the east).
+  const moleRoads=new Set((s.wave?.preview || []).filter(row=>previewThreats({preview:[row]}).includes('hidden')).map(row=>row.pathId));
+  const nearMoles=o=>!Array.isArray(o.lanes) || o.lanes.some(id=>moleRoads.has(id));
   let best=null,bestScore=-Infinity;
   for(const o of usable) {
     const r=roles(o.family,o);
@@ -118,6 +122,7 @@ export function recommendedBuild(options,s) {
     // after the towers that already answer them there. The next wave adds a nudge.
     let score=Number(o.affordable)*2 + Number(attacking(o)) + 8*(Number.isFinite(o.fit) ? o.fit : 0);
     for(const threat of threats) {
+      if(threat==='hidden' && !nearMoles(o)) continue;
       const open=!covered.has(threat);
       if(r.strong.includes(threat)) score+=(open ? 3 : 0.5)*(threat==='hidden' && open ? 2 : 1);
       if(r.weak.includes(threat)) score-=open ? 1 : 0.25;

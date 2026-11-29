@@ -31,7 +31,7 @@ function arena(chapter=1) {
   const c={data:{MAP,TUNING:{...TUNING,chapterHpMul:Array(5).fill(1),bossHpMul:Array(5).fill(1),coinMul:Array(5).fill(1),speedMul:Array(5).fill(1)}},
     foot:MAP.footprint,rng:1,nextId:1,tick:0,revision:0,seen:new Set(),cards:perkCatalog(PERKS),
     mob:new WeakMap(),coinMem:new WeakMap(),shotMem:new WeakMap(),towerMem:new WeakMap(),
-    events:[],deaths:[],killWindow:[],lastMultiKillTick:null,lamps:[],heroCooldown:0,pickT:0,streak:0,autoCarry:0,
+    events:[],deaths:[],killWindow:[],lastMultiKillTick:null,heroCooldown:0,pickT:0,streak:0,autoCarry:0,
     emit(type,fields) { this.events.push({type,...fields}); }};
   c.s={chapter,mode:'story',difficulty:'normal',run:{seenElite:false},money:0,wave:{latest:1,hpMul:1,running:[]},fever:{gauge:0,t:0},crates:[],
     hero:{x:0,z:12,level:1,xp:0,ult:0,casting:0,throwT:0,stage:0,honeyCd:0,moving:false},perks:{owned:[]},bosses:[],towers:[],

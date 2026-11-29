@@ -777,9 +777,12 @@ html, body {
   .ag-settings-grid > .ag-toggle {grid-column:span 2;}
   .ag-settings-grid > .ag-setting-row {grid-column:span 3;}
   .ag-settings-grid > .ag-setting-row:last-child {grid-column:1/-1;}
-  /* The pause menu lays its buttons two by two (계속하기 keeps a row of its own), so all of them fit. */
-  .ag-panel.ag-pause {display:grid;grid-template-columns:1fr 1fr;align-content:start;width:min(100%,560px);}
+  /* The pause menu lays its buttons two by two (계속하기 keeps a row of its own), so all of them fit. In the play
+     land build 처음부터, 제목 화면 and ← play land share the last row (640×360 had to scroll to it). */
+  .ag-panel.ag-pause {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-content:start;width:min(100%,560px);}
+  .ag-panel.ag-pause > button {grid-column:span 3;}
   .ag-panel.ag-pause > :not(button), .ag-panel.ag-pause > .ag-primary {grid-column:1/-1;}
+  .ag-panel.ag-pause > :is(.ag-hub, :has(+ .ag-hub), :has(+ * + .ag-hub)) {grid-column:span 2;}
   .ag-panel.ag-pause > .ag-art {justify-self:center;}
   .ag-tray-body {max-height:36dvh;}
   /* v2.1: the skill pad keeps its corner, so the tower panel is narrower and its lines wrap: the sheet grows to
@@ -800,6 +803,18 @@ html, body {
   .ag-panel > .ag-brief-body {display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:4px 14px;}
   .ag-brief-body > p {grid-column:1/-1;}
   .ag-brief-col {display:flex;flex-direction:column;gap:6px;min-width:0;}
+}
+/* play land build, anywhere but a short landscape screen: '← play land' shares the pause menu's last row with
+   제목 화면, so the menu fits a 320×568 phone without scrolling. */
+@media (min-height: 501px), (orientation: portrait) {
+  .ag-panel.ag-pause:has(> .ag-hub) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;}
+  .ag-panel.ag-pause:has(> .ag-hub) > * {grid-column:1/-1;}
+  .ag-panel.ag-pause:has(> .ag-hub) > :is(.ag-hub, :has(+ .ag-hub)) {grid-column:auto;}
+  .ag-panel.ag-pause:has(> .ag-hub) > .ag-art {justify-self:center;}
+}
+/* 568×320: the pause menu leaves out its leaf, so every button fits. */
+@media (max-height: 340px) and (orientation: landscape) {
+  .ag-panel.ag-pause > .ag-art {display:none;}
 }
 .ag-no-flash .ag-edge.low {animation:none;opacity:.15;}
 .ag-no-shake .ag-barn-pill.low .ag-icon {animation:none;}

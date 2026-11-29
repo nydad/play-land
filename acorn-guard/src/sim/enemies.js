@@ -11,7 +11,9 @@ export function waveHp(c,index) {
 // origin (§20.D D22): 'scheduled' (left a burrow on the wave schedule), 'event' (a scheduled event
 // animal such as the toad), 'summon' (a boss call) or 'transform' (butterflies). Only test waves
 // may start mid-lane (bush); every story arrival leaves its burrow.
-export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,bush=false,origin='scheduled') {
+export function spawn(c,type,pathId,wave,elite=false,d,lateral=0,bush=false,origin='scheduled') {
+  const route=c.paths.get(pathId);
+  d=Math.min(route.length,Math.max(route.spawnD,d??route.spawnD));
   const a = ENEMIES[type], boss = !!a.boss;
   let mul = waveHp(c,wave);
   if (boss) {
@@ -29,7 +31,7 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,bush=false,or
   const m = { segment:0, lateral, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, fear:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,clock:0}, lastBy:'hero',lastTower:null, dead:false };
-  position(e,c.paths.get(pathId),m);
+  position(e,route,m);
   if (type==='moleking') m.timer=a.ability.burrow;
   c.mob.set(e,m); c.enemyById.set(e.id,e); c.s.enemies.push(e); c.grid.add(e);
   c.waveById.get(wave).alive++;
@@ -54,7 +56,7 @@ function bossEvent(c,e,ability,r) {
 }
 function summon(c,e,a) {
   bossEvent(c,e,'summon',0);
-  for (let i=0;i<a.count;i++) spawn(c,a.summon,e.pathId,e.wave,false,Math.max(0,e.d-i*0.12),0,false,'summon');
+  for (let i=0;i<a.count;i++) spawn(c,a.summon,e.pathId,e.wave,false,e.d-i*0.12,0,false,'summon');
 }
 export function thresholds(c,e) {
   const m=c.mob.get(e), a=ENEMIES[e.type].ability, ratio=e.hp/e.maxHp;

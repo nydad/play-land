@@ -60,10 +60,10 @@ async function captureCompactMap(page) {
   const framingFailures = [];
   // Observe the normal opening before touching the practice controls.
   await capture(page, 'compact-intro-390');
+  await page.evaluate(()=>window.acornDock.sim.cmd({type:'skipIntro'}));
   await page.waitForFunction(() => window.acornDock.state().t >= 3.9);
   await page.evaluate(() => {
     const dock=window.acornDock;
-    dock.sim.cmd({type:'skipIntro'});
     dock.speed(0.05);
   });
   for (const [width,height] of [[390,844],[320,568],[1366,768]]) {
@@ -375,10 +375,13 @@ async function captureDensity(page) {
   await page.evaluate(async()=>{for(let i=0;i<5;i++)await window.advanceCapture(.04);});
   await shot('multikill');
   report.cannonMultiCount=await events.evaluate(data=>data.multi.count);
-  // In the same held practice scene, charge the available action and use its
-  // normal command path. No synthetic view events or changes to disk saves.
+  // The barrage first unlocks on the creek practice board.
   await events.evaluate(async data=>{
-    const dock=window.acornDock,s=dock.state();
+    const dock=window.acornDock;
+    dock.jump(3);
+    const s=dock.state();
+    if(s.phase==='chapterIntro')dock.sim.cmd({type:'skipIntro'});
+    dock.sim.cmd({type:'ready'});
     s.hero.ult=1;s.hero.ultReady=true;
     if(!dock.sim.cmd({type:'ult'}).ok)throw new Error('Practice ult unavailable');
     for(let i=0;i<12;i++)await window.advanceCapture(1/30);
@@ -475,7 +478,10 @@ export default { ...project, cacheDir: ${JSON.stringify(join(temp, 'cache'))}, s
     page.on('pageerror', e => errors.push(String(e)));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     await page.goto(url + '/?' + query, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => window.acornDock?.state()?.t > 0, undefined, { timeout: 60000 });
+    await page.waitForFunction(() => !!window.acornDock?.state(), undefined, { timeout: 60000 });
+    if(!compact && !query.includes('bot=')) await page.evaluate(()=>{
+      if(window.acornDock.state().phase==='chapterIntro') window.acornDock.sim.cmd({type:'skipIntro'});
+    });
     if (compact) await captureCompactMap(page);
     if(density) await captureDensity(page);
     if (readability) await captureReadability(page, label === 'chapter5' ? 5 : 1);

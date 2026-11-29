@@ -60,6 +60,8 @@ export const FEEL = Object.freeze({
   leakLandingTime: 0.25,
   leakRunDistance: 7.2,
   dustInterval: 0.14,
+  logRadius: 0.59,
+  logTrailGap: 0.72,
   festivalTime: 20,
   starsMin: 6,
   starsMax: 10,

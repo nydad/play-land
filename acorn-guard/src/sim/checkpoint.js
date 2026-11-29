@@ -1,7 +1,8 @@
 import { TOWERS } from '../data/towers.js';
+import { TOWER_TRAITS } from '../data/tower-traits.js';
 import { ENEMIES } from '../data/enemies.js';
 import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL } from '../data/constants.js';
-import { chapter, nextChapter, firstGlobal, finishIntro, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
+import { chapter, nextChapter, firstGlobal, chapterRoad, openRoad, finishIntro, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
 import { MAX_ID, MAX_MONEY, clone, startPoint } from './world.js';
 import { levels, refresh, xpNext, stageFor } from './perks.js';
 import { auras, towerMemory } from './towers.js';
@@ -11,7 +12,8 @@ import { honeyCooldown, rallyCooldown } from './combat.js';
 // 9 (v1.2): hero stage and honey cooldown, previewed champions, per-chapter fever, new bites and level data.
 // 10 (v2.0): surge modifier, retries re-roll luck, overlap call premium, lane-identity waves and retuned data.
 // 11 (v2.1): acorns never expire, flyers follow the roads, more plots and high ground, tiers, the rally horn.
-export const RULES_VERSION=11;
+// 12 (v3): one growing road, uncapped upgrades and per-tower roulette progress.
+export const RULES_VERSION=12;
 // The RNG state a retry resumes from (v2): fixed by the checkpoint's state and the run's retry count.
 export const retrySeed=(rng,retries)=>(Math.imul((rng^Math.imul(retries,0x9e3779b1))>>>0,2246822519)^0x5bd1e995)>>>0 || 1;
 export const MAX_COUNTER = 2 ** 40;
@@ -67,11 +69,11 @@ export function capture(c,next,chapterStart=false) {
   const cp=freeze({
     ...(next===null ? {cleared:s.chapter} : {}),
     gen:s.gen,t:s.t,tick:c.tick,chapterTick:c.chapterTick,rng:c.rng,nextId:c.nextId,chapter:s.chapter,mode:s.mode,difficulty:s.difficulty,
-    money:s.money,barn:{hp:s.barn.hp,maxHp:s.barn.maxHp},
+    road:{...s.road},money:s.money,barn:{hp:s.barn.hp,maxHp:s.barn.maxHp},
     fever:{...s.fever},feverGrace:c.feverGrace,rain:clone(c.rain),skippedCountdown:c.skippedCountdown,
     hero:{level:s.hero.level,xp:s.hero.xp,ult:Math.min(1,s.hero.ult+(c.cast?.crateCharge??0)),stage:s.hero.stage,honeyCd:s.hero.honeyCd,rallyCd:s.hero.rallyCd,logCd:s.hero.logCd},
     towers:s.towers.map(t=>({ id:t.id,plotId:t.plotId,type:t.type,level:t.level,stars:t.stars,branch:t.branch,branchId:t.branchId,invested:t.invested,
-      overdrive:t.overdrive,buildT:t.buildT,
+      traits:clone(t.traits),rollPity:t.rollPity,traitOffer:clone(t.traitOffer),overdrive:t.overdrive,buildT:t.buildT,
       dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,cooldown:towerMemory(c,t).cooldown,pulses:towerMemory(c,t).pulses,
       chapterDamage:towerMemory(c,t).chapterDamage })),
     plots:s.plots.map(p=>({id:p.id,towerId:p.towerId,paid:p.paid,payCarry:p.payCarry})),
@@ -104,6 +106,25 @@ function json(value,seen) {
 function uniqueStrings(values,valid) {
   need(Array.isArray(values) && new Set(values).size===values.length && values.every(valid));
 }
+const traitCatalog=new Map(TOWER_TRAITS.map(trait=>[trait.id,trait]));
+function validateTraits(t,ids) {
+  const eligible=id=>{
+    const trait=traitCatalog.get(id);
+    return trait?.family===t.type && (!trait.branch || (t.level>=4 && trait.branch===t.branch));
+  };
+  // Earlier rules-12 checkpoints and practice garrisons have no roulette fields.
+  const traits=t.traits===undefined ? [] : t.traits;
+  need(Array.isArray(traits));
+  uniqueStrings(traits.map(row=>row.id),eligible);
+  for (const row of traits) need(whole(row.stacks,1) && row.stacks<=traitCatalog.get(row.id).max);
+  need(t.rollPity===undefined || (whole(t.rollPity) && t.rollPity<=4));
+  if (t.traitOffer==null) return;
+  const {offerId,options}=t.traitOffer;
+  need(whole(offerId,1) && offerId<=MAX_ID && !ids.has(offerId));
+  ids.add(offerId);
+  uniqueStrings(options,id=>eligible(id) && (traits.find(row=>row.id===id)?.stacks??0)<traitCatalog.get(id).max);
+  need(options.length===2);
+}
 function validateCheckpoint(c,cp) {
   need(cp && (cp.mode==='story'||cp.mode==='endless') && whole(cp.chapter,1) && cp.chapter<=c.data.CHAPTERS.length);
   need(has(DIFFICULTY,cp.difficulty) && whole(cp.gen) && whole(cp.tick) && validRecordSeconds(cp.t) && whole(cp.chapterTick) && cp.chapterTick<=cp.tick);
@@ -121,7 +142,7 @@ function validateCheckpoint(c,cp) {
   need(validEndlessWave(cp.endless.wave) && whole(cp.perks.rerolls) && cp.perks.rerolls<=1 && whole(cp.perks.pending));
   const first=cp.mode==='endless'?ENDLESS.offset+1:1+c.data.WAVES.slice(0,cp.chapter-1).reduce((n,ch)=>n+ch.length,0);
   const w=cp.wave;
-  for (const mod of [w.mod,w.nextMod]) need(mod===null || (cp.chapter>=WAVE.surgeFrom ? WAVE.lateMods : WAVE.mods).includes(mod));
+  for (const mod of [w.mod,w.nextMod]) need(mod===null || (cp.chapter>=WAVE.lateModFrom ? WAVE.lateMods : WAVE.mods).includes(mod));
   need(!(w.mod && w.nextMod) && !(w.next===null && w.nextMod));
   need(whole(w.latest) && whole(w.latestIndex,-1) && num(w.hpMul,Number.MIN_VALUE));
   if (cp.cleared!==undefined) {
@@ -175,7 +196,9 @@ function validateCheckpoint(c,cp) {
   need(cp.endless.current===(cp.mode==='endless'?w.latestIndex+1:0) && cp.endless.wave>=cp.endless.current);
   uniqueStrings(cp.seen,id=>has(ENEMIES,id)); uniqueStrings(cp.unlocked,id=>has(TOWERS,id));
   uniqueStrings(cp.openPaths,id=>c.paths.has(id));
-  const plotIds=new Set(c.data.MAP.plots.map(p=>p.id)), towerIds=new Set();
+  const road=chapterRoad(c,cp.chapter);
+  need(cp.road?.pathId===road.pathId && cp.road.spawnD===road.spawnD && cp.road.endD===road.endD && cp.openPaths.includes(road.pathId));
+  const plotIds=new Set(c.data.MAP.plots.map(p=>p.id)), ids=new Set();
   need(Array.isArray(cp.plots) && cp.plots.length===plotIds.size);
   const plots=new Map();
   for (const p of cp.plots) {
@@ -185,14 +208,15 @@ function validateCheckpoint(c,cp) {
   need(Array.isArray(cp.towers));
   for (const t of cp.towers) {
     const p=plots.get(t.plotId);
-    need(p && p.towerId===t.id && whole(t.id,1) && t.id<=MAX_ID && !towerIds.has(t.id));
-    towerIds.add(t.id);
-    need(cp.unlocked.includes(t.type) && has(TOWERS,t.type) && whole(t.level,1) && t.level<=5 && whole(t.invested));
+    need(p && p.towerId===t.id && whole(t.id,1) && t.id<=MAX_ID && !ids.has(t.id));
+    ids.add(t.id);
+    need(cp.unlocked.includes(t.type) && has(TOWERS,t.type) && whole(t.level,1) && t.level<=MAX_MONEY && whole(t.invested));
     need(t.stars===undefined || (whole(t.stars) && t.stars<=LUCK.maxStars));
     need(t.overdrive===undefined || (num(t.overdrive) && t.overdrive<=PAD.boostCap));
     need(t.buildT===undefined || num(t.buildT));
     need(t.branch===null || ((t.branch==='A'||t.branch==='B') && t.level>=3));
     need(t.level>=4 ? t.branch && t.branchId===TOWERS[t.type].branches[t.branch].id : t.branchId===null);
+    validateTraits(t,ids);
     const limit=t.branch && TOWERS[t.type].branches[t.branch].limit;
     if (limit!=null) need(cp.towers.filter(other=>other.type===t.type && other.branch===t.branch).length<=limit);
     need(num(t.dmgDealt) && num(t.chapterDamage) && whole(t.kills) && num(t.cooldown) && whole(t.pulses) && ['first','strong','close','last'].includes(t.targetMode));
@@ -203,7 +227,7 @@ function validateCheckpoint(c,cp) {
   for (const o of cp.perks.owned) need(whole(o.stacks,1) && o.stacks<=c.cards.get(o.id).max);
   if (cp.perks.offer!==undefined) {
     const {id,cards}=cp.perks.offer;
-    need(cp.perks.pending>0 && whole(id,1) && id<=MAX_ID && !towerIds.has(id));
+    need(cp.perks.pending>0 && whole(id,1) && id<=MAX_ID && !ids.has(id));
     uniqueStrings(cards,key=>c.cards.has(key));
     need(cards.length>0 && cards.length<=PERK_RULE.cards);
   }
@@ -226,12 +250,17 @@ export function readSave(c,save) {
     need(typeof r.assisted==='boolean' && typeof r.practice==='boolean' && whole(r.retries) && DIFFICULTY[r.difficulty].rank<=DIFFICULTY[r.startDifficulty].rank);
     need(r.endlessBest===undefined || validEndlessWave(r.endlessBest));
     need(typeof r.seenElite==='boolean');
-    const cp=save.checkpoints;
+    const cp=clone(save.checkpoints);
     need(cp && (cp.wave||cp.chapter));
     c.validatingSeed=r.seed;
-    for (const value of [cp.wave,cp.chapter]) if (value!==null) validateCheckpoint(c,value);
+    for (const value of [cp.wave,cp.chapter]) if (value!==null) {
+      // The practice launcher builds a chapter opening from a fresh chapter-one checkpoint.
+      if (r.practice && value.tick===0 && value.wave.latestIndex===-1 && value.wave.nextChampions===undefined)
+        value.road=chapterRoad(c,value.chapter);
+      validateCheckpoint(c,value);
+    }
     if (cp.chapter && cp.wave) need(cp.chapter.mode===cp.wave.mode && cp.chapter.chapter===cp.wave.chapter && cp.chapter.cleared===cp.wave.cleared);
-    c.cp={wave:freeze(clone(cp.wave)),chapter:freeze(clone(cp.chapter))}; c.s.run=clone(r);
+    c.cp={wave:freeze(cp.wave),chapter:freeze(cp.chapter)}; c.s.run=clone(r);
   } catch { throw Error('badSave'); }
   finally { c.validatingSeed=undefined; }
 }
@@ -263,6 +292,7 @@ export function restore(c,cp,reason,from) {
   if (retryGift) c.emit('retryGift',{amount:retryGift});
   if (s.mode==='endless') s.endless.wave=Math.max(s.endless.wave,run.endlessBest??0);
   s.unlocked=[...cp.unlocked]; s.openPaths=[...cp.openPaths];
+  openRoad(c,cp.road);
   s.enemies.length=s.bosses.length=s.projectiles.length=s.coins.length=s.crates.length=s.towers.length=s.pools.length=s.logs.length=0;
   // No cone survives a restore, so cast ids restart and a replay matches a fresh load.
   c.ultLedger=c.prevUltLedger=null; c.castSeq=0;
@@ -270,6 +300,10 @@ export function restore(c,cp,reason,from) {
   const [x,z]=opening ? c.data.MAP.heroStart : startPoint(c,cp.cleared ? cp.chapter+1 : cp.chapter);
   Object.assign(s.hero,{...cp.hero,x,z,yaw:0,speed:0,moving:false,xpNext:xpNext(c,cp.hero.level),ultReady:cp.hero.ult>=1,
     casting:0,throwT:99,padPlotId:null,padDwell:0,armT:0,stage:stageFor(cp.hero.level),rallyT:0,logCdMax:LOGROLL.cooldown});
+  // Earlier rules-12 checkpoints could charge or cast these skills in the opening chapters.
+  if (!s.skills.includes('ult')) { s.hero.ult=0; s.hero.ultReady=false; }
+  if (!s.skills.includes('rally')) s.hero.rallyCd=0;
+  if (!s.skills.includes('logRoll')) s.hero.logCd=0;
   c.savedOffer=cp.perks.offer ?? null;
   s.perks={...clone(cp.perks),offer:null}; s.suspended=null;
   for (const row of cp.plots) {
@@ -279,7 +313,8 @@ export function restore(c,cp,reason,from) {
   refresh(c); s.hero.honeyCdMax=honeyCooldown(c); s.hero.rallyCdMax=rallyCooldown(c);
   for (const saved of cp.towers) {
     const { cooldown,pulses,chapterDamage,...row }=saved, p=c.plotById.get(row.plotId);
-    const t={...row,stars:row.stars??0,x:p.x,z:p.z,yaw:0,targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,buffed:false,
+    const t={...row,traits:clone(row.traits??[]),rollPity:row.rollPity??0,traitOffer:clone(row.traitOffer??null),
+      stars:row.stars??0,x:p.x,z:p.z,yaw:0,targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,buffed:false,
       overdrive:row.overdrive??0,range:0,buildT:row.buildT??PAD.buildGrace};
     s.towers.push(t); c.towerById.set(t.id,t);
     Object.assign(towerMemory(c,t),{cooldown,pulses,chapterDamage});
@@ -305,6 +340,9 @@ export function restore(c,cp,reason,from) {
     callState(c);
   } else if (opening) {
     chapter(c,true,cp.wave.nextMod,cp.wave.nextChampions);
+  } else if (reason==='load' && c.holdIntro && s.run.practice && cp.tick===0) {
+    // A fresh ?chapter=N jump starts at that chapter's briefing, before the build timer starts.
+    s.wave.nextIn=null; preview(c); c.phase('chapterIntro',WAVE.intro); callState(c);
   } else {
     preview(c); finishIntro(c);
   }

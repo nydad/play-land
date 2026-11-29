@@ -18,6 +18,7 @@ export class Items {
     this.params = {};
     this.drops = [];
     this.coinStamp = new WeakMap();
+    this.logTrail = new WeakMap();
   }
   fallingCone(e, s) {
     for (const q of s.projectiles) if (q.kind === 'ultCone' && q.x === e.x && q.z === e.z) return;
@@ -73,6 +74,17 @@ export class Items {
   }
   update(s, dt, t) {
     this.frame++;
+    for (const log of s.logs) {
+      const {x,z,yaw,d}=log, ground=this.terrain.height(x,z);
+      this.layer('logRoll').add(place(x,ground+FEEL.logRadius,z,1,1,1,yaw,d/FEEL.logRadius));
+      const last=this.logTrail.get(log);
+      if (last===undefined || last-d>=FEEL.logTrailGap/this.fx.feel.motion) {
+        this.logTrail.set(log,d);
+        const tx=x+.5*Math.sin(yaw), tz=z+.5*Math.cos(yaw);
+        this.fx.burst('dust',tx,ground+.12,tz,2,0xd7b38b,1.2);
+        this.fx.burst('leaf',tx,ground+.24,tz,1,0xb78a43,1.45);
+      }
+    }
     const heroY = this.terrain.height(s.hero.x, s.hero.z) + 0.6;
     for (const c of s.coins) {
       this.lastCoins.set(c.id, c);

@@ -5,6 +5,7 @@ import { HERO } from '../data/constants.js';
 
 const TAU = Math.PI * 2,
   rand = Math.random;
+const rollColors = [0xf56d62, 0xffaa4d, 0xffdf65, 0x65d891, 0x64c7ee, 0xab91e4];
 function starGeometry(n = 5) {
   const s = new THREE.Shape();
   for (let i = 0; i < 2 * n; i++) {
@@ -304,6 +305,29 @@ export class Effects {
     pose.updateMatrix();
     this.pieces.star.add(pose.matrix, tint);
   }
+  traitPin(x, y, z, radius, i, count, highlight) {
+    // Enamel leaves follow the near rim of the foundation, below the luck stars.
+    const right = this.camera.matrixWorld.elements;
+    const a = (i - (count - 1) / 2) * 0.36, side = radius * Math.sin(a), front = radius * Math.cos(a);
+    x += side * right[0] - front * right[2];
+    z += side * right[2] + front * right[0];
+    pose.position.set(x, y, z);
+    pose.quaternion.copy(this.camera.quaternion);
+    pose.scale.setScalar(radius * 0.17);
+    pose.updateMatrix();
+    this.pieces.leaf.add(pose.matrix, 0xffe476);
+    if (highlight > 0) this.glow(x, y, z, highlight * 0.6, 0xffd35b);
+  }
+  upgradeRoll(x, y, z, grade) {
+    if (grade === 'jackpot') {
+      this.transient('rainbow', x, y, z, 1, 0xffffff, 0.85);
+      if (this.feel.motion === 1)
+        for (const tint of rollColors) this.burst('leaf', x, y, z, 3, tint, 2.5);
+    } else if (grade === 'trait') {
+      this.transient('flash', x, y, z, 1.35, 0xffbd42, 0.55);
+      if (this.feel.motion === 1) this.sparkles(x, y, z, 12, 2.2);
+    } else this.transient('flash', x, y, z, 1.05, 0xffffff, 0.38);
+  }
   jackpot(e, ground) {
     const {x, z} = e;
     this.sparkles(x, ground + 0.72, z, e.tier === 'gold' ? 7 : 14, 2.4);
@@ -428,18 +452,10 @@ export class Effects {
     this.sparkles(x,0.7,z,16,2.9);
   }
   build(x, z, level) {
-    const top=level===5;
-    this.ring(x,z,top?3.7:level>1?2.6:1.62,top?0xffbf39:0xffe4a7,level>1?0.72:0.44);
-    if (level>1) {
-      this.sparkles(x,0.8,z,top?24:12,top?4.2:2.6,false,1);
-      if (top) this.ring(x,z,2.7,0xffec8a,0.54,0.87);
-    }
-    this.burst('dust', x, 0.08, z, 12, 0xd8b789, 2.3);
+    this.burst('dust', x, 0.08, z, level>1?4:12, 0xd8b789, 2.3);
+    if (level>1) return; // upgradeRoll supplies the light and particles for the actual grade.
+    this.ring(x,z,1.62,0xffe4a7,0.44);
     for (const color of [0xfb7453, 0xffdc65, 0x6fcfd0]) this.burst('confetti', x, 1.25, z, 4, color, 2.6);
-    if (level >= 4) {
-      this.transient('pillar', x, 0, z, 1.02, 0xffda72, 0.7);
-      this.burst('smoke', x, 1, z, 10, 0xffe8bc, 1.65);
-    }
   }
   weather(s, dt, focus) {
     if (s.chapter === 5 || s.mode === 'endless') {
@@ -551,6 +567,16 @@ export class Effects {
         if (this.feel.flash) this.halos.add(between(m.x, 0.1, m.z, m.x, 4.8 * (1 - k) + 0.2, m.z,
           0.65 * m.r * (1 - k) * this.feel.flash), m.tint);
         this.glow(m.x, 1.9, m.z, m.r * (1 - k), m.tint);
+      } else if (m.type === 'rainbow') {
+        const right = this.camera.matrixWorld.elements;
+        const fade = Math.min(1, (1 - k) * 3) * this.feel.flash;
+        if (!fade) continue;
+        for (let i = 0; i < rollColors.length; i++) {
+          const offset = (i - (rollColors.length - 1) / 2) * 0.21;
+          const x = m.x + right[0] * offset, z = m.z + right[2] * offset;
+          this.halos.add(between(x, m.y - 0.7, z, x, m.y + 1.55, z, 0.16 * fade), rollColors[i]);
+        }
+        this.glow(m.x, m.y, m.z, 0.78 * fade, m.tint, 1);
       } else this.mark(m.x, m.y, m.z, m.r * (0.14 + 0.86 * (1 - (1 - k) ** 2)), m.tint, (1 - k) * 0.8, m.inner);
     }
     this.marks.length = n;

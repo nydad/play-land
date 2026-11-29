@@ -454,16 +454,14 @@ test('§20.18 hero cards stay in the pool all run; honey cards cap at 2',()=>{
   near(c.s.hero.honeyCd,Math.max(HONEY.minCooldown,HONEY.cooldown*0.8));
 });
 
-test('§20.19 / D21 / D22 every story arrival leaves its burrow and the intro tour sweeps the new lanes',()=>{
+test('every story arrival leaves its chapter burrow and the intro tour follows the forest road',()=>{
   for (const w of WAVES.flat()) for (const group of w.groups) assert.equal(group.startD,undefined);
   for (const ch of CHAPTERS) {
-    // v2.1: a chapter without a new road (5) sweeps the open ones.
-    const toured=ch.newPaths.length ? ch.newPaths : MAP.paths.filter(p=>p.chapter<=ch.id).map(p=>p.id);
-    assert.ok(ch.tour.paths.length && ch.tour.paths.every(id=>toured.includes(id)));
+    assert.deepEqual(ch.tour.paths,['N']);
     assert.ok(ch.tour.seconds>0 && ch.tour.seconds<=WAVE.intro);
   }
   const sim=createSim({seed:4}), bot=createBot(sim,{skill:'normal',seed:4}), s=sim.state;
-  const lanes=routes(MAP);
+  const lanes=routes(MAP,1);
   for (let i=0;i<ticksFor(240) && s.chapter===1;i++) {
     bot.tick(DT); sim.step(DT);
     for (const e of sim.drainEvents()) if (e.type==='spawn' && e.origin==='scheduled') {
@@ -636,9 +634,9 @@ test('a market’s payback counts only what it adds to the two strongest market 
   near(info.yieldPerWave,Math.round((market.levels[1].yield+market.levels[1].waveBonus*bonusBase(next))*10)/10);
 });
 
-test('§20.D D23 rules version 9 persists hero stage, honey cooldown, the champion plan and coin carry',()=>{
-  assert.equal(RULES_VERSION,11);
+test('§20.D D23 current saves persist hero stage, honey cooldown, the champion plan and coin carry',()=>{
   const save=createSim({seed:5}).save(), cp=save.checkpoints.wave;
+  assert.equal(save.rules,RULES_VERSION);
   assert.deepEqual([cp.hero.stage,cp.hero.honeyCd,Array.isArray(cp.wave.nextChampions),typeof cp.coinCarry],[0,0,true,'object']);
   for (const change of [c=>c.hero.stage=-1,c=>c.hero.stage=1.5,c=>c.hero.honeyCd=NaN,c=>c.coinCarry={ant:1},
     c=>c.coinCarry={dragon:0.5},c=>c.wave.nextChampions=[[0,0]]]) {

@@ -1,5 +1,5 @@
 import { MAP, ORCHARD_IDS } from '../data/map.js';
-import { icon,towerColors } from './icons.js';
+import { icon } from './icons.js';
 import { el,visible,flag,label } from './dom.js';
 
 export function makeMap(canvas) {
@@ -23,36 +23,31 @@ export function makeMap(canvas) {
     if(outline) { ctx.lineWidth=1; ctx.strokeStyle=outline; ctx.stroke(); }
   }
   return function draw(s) {
-    const key=s.chapter+'|'+s.openPaths.join(',');
+    const key=s.chapter+'|'+s.road.spawnD;
     if(key !== cached) {
       cached=key;
       bg.setTransform(1,0,0,1,0,0);
       bg.fillStyle='#586648'; bg.fillRect(0,0,256,256);
       bg.setTransform(scale,0,0,scale,tx,ty);
       for(const region of MAP.regions) if(region.chapter<=s.chapter || s.mode==='endless') area(bg,region.rect,'#c1c67c');
-      for(const water of MAP.water) if(water.chapter<=s.chapter) area(bg,water.rect,'#70bdcb');
-      bg.lineJoin='round'; bg.lineCap='round';
-      for(const path of MAP.paths) {
-        if(!s.openPaths.includes(path.id)) continue;
-        bg.beginPath(); bg.setLineDash(path.air?[1.2,2]:[]);
-        bg.strokeStyle=path.air?'#ffefd0':'#a8784b'; bg.lineWidth=path.air ? 0.9 : 2.3;
-        for(let i=0;i<path.points.length;i++) {
-          const p=path.points[i];
-          if(i) bg.lineTo(p[0],p[1]); else bg.moveTo(p[0],p[1]);
-        }
-        bg.stroke();
-      }
-      for(const bridge of MAP.bridges) if(bridge.chapter<=s.chapter) area(bg,bridge.rect,'#ad8057');
+      const hole=MAP.burrows.find(b=>b.chapter===s.chapter);
+      const path=MAP.paths.find(p=>p.id===s.road.pathId);
+      bg.lineJoin='round'; bg.lineCap='round'; bg.strokeStyle='#986b45'; bg.lineWidth=2.3;
+      bg.beginPath(); bg.moveTo(hole.x,hole.z);
+      for(let i=hole.entryPointIndex+1;i<path.points.length;i++) bg.lineTo(...path.points[i]);
+      bg.stroke();
+      bg.fillStyle='#513c2d'; bg.beginPath(); bg.arc(hole.x,hole.z,2.1,Math.PI,0);
+      bg.closePath(); bg.fill(); bg.lineWidth=0.6; bg.strokeStyle='#f5d19a'; bg.stroke();
     }
     ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(terrain,0,0);
     ctx.setTransform(scale,0,0,scale,tx,ty);
     const b=s.barn;
     ctx.fillStyle='#844b32'; ctx.fillRect(b.x-2.3,b.z-2.2,4.6,4.4);
     ctx.beginPath(); ctx.moveTo(b.x-3.6,b.z-1.4); ctx.lineTo(b.x,b.z-5); ctx.lineTo(b.x+3.6,b.z-1.4); ctx.fillStyle='#f8b865'; ctx.fill();
-    for(const t of s.towers) point(t.x,t.z,1.8,towerColors[t.type],'#473628');
-    for(const e of s.enemies) point(e.x,e.z,e.boss?3.6:1.17,e.boss?'#b72138':'#df5840',e.boss?'#ffdb72':null);
-    for(const c of s.crates) {ctx.fillStyle='#ffcd3e';ctx.fillRect(c.x-1.9,c.z-1.9,3.8,3.8);}
-    point(s.hero.x,s.hero.z,2.5,'#fffdf0','#217aab');
+    for(const p of s.plots) if(p.open && p.towerId===null && ORCHARD_IDS.has(p.id)) {
+      ctx.fillStyle='#785734'; ctx.fillRect(p.x-0.6,p.z,1.2,2.2);
+      point(p.x,p.z-0.6,1.9,'#54944f','#e3efb0');
+    }
   };
 }
 
@@ -113,12 +108,9 @@ export function makeWorld(layer, tray, safe, project) {
       const t=towerMap.get(p.towerId);
       const info=t ? sim.towerInfo(t.id) : null;
       const n=tagAt(near.length);
-      // Lv5 pads are everywhere late in the game: a short tag, the full hint only right next to it.
       const close=(p.padX-s.hero.x)**2+(p.padZ-s.hero.z)**2<=16;
-      // v2: orchard plots say so; upgrades and boosts are bought with the panel button (U).
       let tag=ORCHARD_IDS.has(p.id) ? '+ 나무 터' : '+ 짓기';
-      if(info?.boostable) tag=close?'가속 버튼으로 10초':'가속';
-      else if(info?.level===5) tag='최고 단계';
+      if(info?.traitOffer) tag='특성 선택';
       else if(info?.branchChoice) tag='갈래 선택';
       else if(info) {
         // "강화 240 · 초당 피해 +56%" next to the pad, "강화 240 · +56%" from afar (§20.12).
@@ -132,7 +124,6 @@ export function makeWorld(layer, tray, safe, project) {
         if(close && more>0) tag+=' · 웨이브마다 +'+more;
       }
       label(n.children[1],tag);
-      flag(n,'boost-pad',!!info?.boostable);
       visible(n.children[0],suggested);
       if(suggested) targets.push({obj:{x:p.padX,z:p.padZ},art:'build',y:.42,suggested:true});
       near.push(p);

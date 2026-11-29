@@ -317,8 +317,9 @@ export class Village {
   wakeAt(t) {
     this.wake = 1;
     if (t) {
-      this.fx.ring(t.x, t.z, 2.2, 0xa7ebff, 0.4);
-      this.fx.burst('star', t.x, 1.6, t.z, 6, 0xffe274, 1.8);
+      const y = this.terrain.height(t.x, t.z);
+      this.fx.ring(t.x, t.z, 2.2, 0xa7ebff, 0.4, 0.87, y + 0.067);
+      this.fx.burst('star', t.x, y + 1.6, t.z, 6, 0xffe274, 1.8);
     }
   }
   muzzle(owner) {

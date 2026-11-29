@@ -284,10 +284,11 @@ export function makeOrchardBase() {return cached('orchardBase',buildOrchardBase)
 // a red pennant. The tower, or the empty plot's marker, stands on its flat top HILL.top above the field,
 // so high ground reads as higher beside an ordinary plot and from across the map. `side` turns the step
 // toward the pad in quarter turns from +Z; the pennant always faces the camera.
-export const HILL = Object.freeze({ top:.7 });
+// rim: where the flat top starts to fall away; foot: the edge of the grassy apron (for the view's ground height).
+export const HILL = Object.freeze({ top:.7, rim:1.2, foot:1.86 });
 function buildHillBase(side) {
   const p=group(), top=HILL.top;
-  oval(p,'#86995a',0,0,0,1.86,.15,1.86,18,5);
+  oval(p,'#86995a',0,0,0,HILL.foot,.15,HILL.foot,18,5);
   stoneRing(p,0,0,0,1.52,top*.8,13);
   // A second, narrower course so the wall steps in toward the top.
   const upper=group(p);upper.rotation.y=TAU/26;

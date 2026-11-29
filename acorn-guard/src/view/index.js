@@ -482,7 +482,7 @@ export function createView(canvas, options = {}) {
         const count = e.type === 'pay' ? 1 : 4;
         for (let i = 0; i < count; i++)
           fx.zip(h.x + Math.sin(i * 2) * 0.27, 0.74, h.z + Math.cos(i) * 0.2, p.padX, 0.26, p.padZ, i * 0.036);
-        if (e.type !== 'pay') fx.build(p.x, p.z, e.level ?? 1);
+        if (e.type !== 'pay') fx.build(p.x, p.z, e.level ?? 1, terrain.height(p.x, p.z));
         if (e.type === 'upgrade') {
           const y = terrain.height(p.x,p.z) + 2.9;
           numbers.add(e.towerId,e.level,p.x,y,p.z,'upgrade');
@@ -491,7 +491,7 @@ export function createView(canvas, options = {}) {
       }
       case 'sell': {
         const p = findId(s.plots, e.plotId);
-        if (p) fx.burst('dust', p.x, 0.32, p.z, 9, 0xcfad87, 1.6);
+        if (p) fx.burst('dust', p.x, terrain.height(p.x, p.z) + 0.32, p.z, 9, 0xcfad87, 1.6);
         break;
       }
       case 'wake':
@@ -499,7 +499,7 @@ export function createView(canvas, options = {}) {
         break;
       case 'disable': {
         const t = findId(s.towers, e.towerId);
-        if (t) fx.burst('dust', t.x, 0.15, t.z, 8, 0xc19c74, 1.6);
+        if (t) fx.burst('dust', t.x, terrain.height(t.x, t.z) + 0.15, t.z, 8, 0xc19c74, 1.6);
         break;
       }
       case 'leak':
@@ -627,8 +627,9 @@ export function createView(canvas, options = {}) {
     heroGlow(s, clock);
     if (previewPlot && previewRange>0 && previewPlot===s.hero.padPlotId) {
       const plot=findId(s.plots,previewPlot);
+      // The reach lies on the field: measure the ground at the pad, not on a hill plot's mound (v2.1).
       if (plot && plot.towerId==null)
-        fx.mark(plot.x,terrain.height(plot.x,plot.z)+0.07,plot.z,previewRange,0x8ee9ff,0.84,0.977);
+        fx.mark(plot.x,terrain.height(plot.padX,plot.padZ)+0.07,plot.z,previewRange,0x8ee9ff,0.84,0.977);
     }
     towerAccents(s);
     fx.runner(s.hero, village.hero.rig.root.position.y, s.fever.t > 0, Math.max(0, s.t - lastSimTime));

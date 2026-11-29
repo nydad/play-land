@@ -12,6 +12,10 @@ export const HERO = { speed: 7.2, dmg: 6, levelDmg: 0.15, chapterDmg: 1.4, rate:
 export const HONEY = { reach: 6, radius: 3.5, slow: 0.5, time: 4, linger: 1, cooldown: 10, minCooldown: 8, bossSlow: 0.5,
   dmg: 1, evolvedRadius: 4.5, evolvedTime: 6 };
 export const FOOTPRINT = { hero: 0.35, tower: 1, padRadius: 0.9, padOffset: 2.1, barn: 3.2 };
+// v2.1 high ground (언덕 터, playtest: "사거리 높은 타워로 다른 방향 몬스터들도 커버하는 재미"): a plot between two
+// roads. Whatever stands on it reaches `range` times as far (attack range, detection, pulse radius), so a
+// long-range tower there watches two roads at once.
+export const HIGH_GROUND = { range: 1.35 };
 export const PAD = { dwell: 0.12, arm: 0.35, buildGrace: 2, still: 0.3, rate: 1.8, minRate: 120, refund: 0.7,
   boostValuePerSecond: 0.025, boostCap: 30 };
 // CONTRACT-GAP: chapter-specific lifetime needs economy.js to select the age and the view to use its blink time.

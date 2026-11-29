@@ -10,8 +10,8 @@ import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, towerRoles } from '../src/data/towers.js';
-import { COIN, DT, MATCHUP, WAVE } from '../src/data/constants.js';
-import { initWorld } from '../src/sim/world.js';
+import { COIN, DT, HIGH_GROUND, MATCHUP, WAVE } from '../src/data/constants.js';
+import { initWorld, coverage } from '../src/sim/world.js';
 import { spawn } from '../src/sim/enemies.js';
 import { hit, payload } from '../src/sim/combat.js';
 import { deaths } from '../src/sim/economy.js';
@@ -63,7 +63,7 @@ test('v2 surge: the preview names one ground lane, its groups pile up, the other
   for (const cp of [save.checkpoints.wave, save.checkpoints.chapter]) Object.assign(cp.wave, { nextMod: 'surge', nextChampions: [] });
   const sim = createSim({ save }), s = sim.state;
   const lane = s.wave.nextSurge, groups = WAVES[3][0].groups;
-  assert.ok(['S', 'E'].includes(lane), lane);
+  assert.ok(['S', 'E', 'W'].includes(lane), lane); // v2.1: crows fly the west road, a road like any other
   assert.deepEqual(s.wave.preview.filter(r => r.surge).map(r => r.pathId), [lane]);
   assert.equal(createSim({ save: clone(sim.save()) }).state.wave.nextSurge, lane);
   ok(sim, { type: 'callWave' });
@@ -140,12 +140,16 @@ test('v2 plot fit: a lane whose hidden animals already have a lantern asks for a
   assert.ok(options.find(o => o.family === 'cannon').fit > options.find(o => o.family === 'lantern').fit);
 });
 
-test('v2 sky leaks point at the plot under the sky lane, anti-air plots first', () => {
+test('v2.1 flyers that slip through point at an open pad beside their road, for an air attacker', () => {
   const c = arena(3), s = c.s;
   Object.assign(s, { t: 1, money: 500, unlocked: ['sling', 'cannon', 'hive'] });
   s.plots = MAP.plots.map(p => ({ id: p.id, chapter: p.chapter, x: p.x, z: p.z, padX: p.pad[0], padZ: p.pad[1], towerId: null, open: p.chapter <= 3 }));
-  assert.equal(skyPlot(c, 'A1').id, 'W6');
-  assert.equal(skyPlot(c, 'N'), null);
+  const west = skyPlot(c, 'W');
+  assert.ok(west && !MAP.plots.find(p => p.id === west.id).orchard, west?.id);
+  assert.ok(coverage(c.paths.get('W'), west.x, west.z, TOWERS.sling.levels[0].range + 0.5) >= 2);
+  s.money = 0; // nothing affordable: no pad to point at
+  assert.equal(skyPlot(c, 'W'), null);
+  assert.equal(MAP.paths.some(p => p.air), false);
 });
 
 test('v2 chapter start: the hero waits at the barn door facing the new road, off every pad', () => {
@@ -344,4 +348,27 @@ test('v2 a branch picked while short of acorns waits at Lv3 and the upgrade butt
   ok(sim, { type: 'upgrade', plotId: 'N3' });
   info = sim.towerInfo(t.id);
   assert.deepEqual([t.level, t.branchId, info.pendingBranch], [4, 'burst', null]);
+});
+
+test('v2.1 high ground: a tower on a hill plot reaches HIGH_GROUND.range times as far and watches two roads', () => {
+  const sim = practiceSim(2, { seed: 4, manualUpgrade: true }), s = sim.state;
+  const stand = id => { const p = s.plots.find(x => x.id === id); Object.assign(s.hero, { x: p.padX, z: p.padZ }); for (let i = 0; i < 30; i++) sim.step(DT); };
+  s.money = 5000;
+  for (const t of [...s.towers]) if (['H1', 'E1'].includes(t.plotId)) { stand(t.plotId); ok(sim, { type: 'sell', plotId: t.plotId }); }
+  assert.ok(s.plots.find(p => p.id === 'H1').high);
+  stand('H1'); ok(sim, { type: 'build', plotId: 'H1', family: 'sling' });
+  stand('E1'); ok(sim, { type: 'build', plotId: 'E1', family: 'sling' });
+  for (let i = 0; i < 5; i++) sim.step(DT);
+  const hill = s.towers.find(t => t.plotId === 'H1'), flat = s.towers.find(t => t.plotId === 'E1');
+  assert.ok(Math.abs(hill.range - flat.range * HIGH_GROUND.range) < 1e-9);
+  const card = sim.buildOptions('H2').find(o => o.family === 'sling');
+  assert.equal(card.high, true);
+  // Lv5 sniper on H1: the north and the east road both.
+  stand('H1');
+  for (let i = 0; i < 2; i++) ok(sim, { type: 'upgrade', plotId: 'H1' });
+  ok(sim, { type: 'branch', plotId: 'H1', branch: 'A' });
+  ok(sim, { type: 'upgrade', plotId: 'H1' });
+  for (let i = 0; i < 5; i++) sim.step(DT);
+  const info = sim.towerInfo(hill.id);
+  assert.deepEqual([info.high, hill.level, info.lanes.includes('N'), info.lanes.includes('E')], [true, 5, true, true]);
 });

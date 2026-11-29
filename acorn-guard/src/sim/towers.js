@@ -1,5 +1,5 @@
 import { TOWERS, TOWER_ORDER, levelCost, towerRoles } from '../data/towers.js';
-import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, COIN, ENDLESS, WAVE } from '../data/constants.js';
+import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, COIN, ENDLESS, WAVE, HIGH_GROUND } from '../data/constants.js';
 import { treeScale } from './economy.js';
 import { stat } from './perks.js';
 import { newId, addMoney, coverage, coversLane, dist2, walkable, dec, random } from './world.js';
@@ -26,19 +26,22 @@ const inBuildGrace=t=>t.level===1 && t.buildT<PAD.buildGrace-1e-9;
 function branchCount(c,family,key) {
   return c.s.towers.filter(t=>t.type===family && t.branch===key).length;
 }
-export function model(c, family, level, key, stars=0) {
+// v2.1: `reach` is the plot's range factor (HIGH_GROUND.range on high ground): attack range, detection
+// and pulse radius all grow with it.
+export const plotReach=(c,plotId)=>c.plotById.get(plotId)?.high ? HIGH_GROUND.range : 1;
+export function model(c, family, level, key, stars=0, reach=1) {
   const f = TOWERS[family], branch = level >= 4 ? f.branches[key] : null;
   const b = branch ? branch.levels[level-4] : f.levels[level-1];
   const get = (key,base) => stat(c,family,key,base);
   const scaledDamage = base => get('dmg',base)*(1+stars*LUCK.starDamage);
   const beam = b.beam, owls = b.owls;
   const damage = b.dmg ?? b.sting ?? owls?.dmg ?? beam?.base ?? 0;
-  const detect=b.detect?get('detect',b.detect):0;
+  const detect=b.detect?get('detect',b.detect)*reach:0;
   return {
     id: branch?.id ?? null, dtype: branch?.dtype ?? f.dtype, air: branch?.air ?? f.air,
     dmg: scaledDamage(damage),
     rate: get('rate',b.rate ?? owls?.rate ?? (b.pulse ? 1/b.pulse : beam ? 4 : 0)),
-    range: get('range',b.range ?? b.detect ?? 0), minRange: b.minRange ?? 0,
+    range: get('range',b.range ?? b.detect ?? 0)*reach, minRange: b.minRange ?? 0,
     splash: get('splash',b.splash ?? 0), knock: b.knock ?? 0, burst: b.burst ? { count: b.burst.count,
       dmg: scaledDamage(b.burst.dmg), splash: get('splash',b.burst.splash) } : null,
     slow: Math.min(STATUS.maxSlow,get('slow',b.slow ?? 0)), wet: b.wet ?? 0, pierce: b.pierce ?? 1,
@@ -57,7 +60,7 @@ export function towerMemory(c,t) {
   let m = c.towerMem.get(t);
   if (!m) { m = { rev: -1, level: -1, cooldown: 0, pulses: 0, glow: 0, buffDamage: 0, buffRange: 0, chapterDamage: 0 }; c.towerMem.set(t,m); }
   if (m.rev !== c.revision || m.level !== t.level || m.stars !== t.stars) {
-    m.base = model(c,t.type,t.level,t.branch,t.stars); m.rev = c.revision; m.level = t.level; m.stars=t.stars;
+    m.base = model(c,t.type,t.level,t.branch,t.stars,plotReach(c,t.plotId)); m.rev = c.revision; m.level = t.level; m.stars=t.stars;
   }
   return m;
 }
@@ -207,10 +210,12 @@ export function options(c,plotId) {
     const locked = !c.s.unlocked.includes(family) || !p?.open || misplaced;
     const limitReached = f.limit !== null && c.s.towers.filter(t=>t.type===family).length >= f.limit;
     // perHundred: Lv1 damage per second per 100 acorns, comparable with towerInfo().next.gainPerHundred.
-    const b = model(c,family,1,null,0), dps = estimate(c,family,b).dps;
+    const b = model(c,family,1,null,0,plotReach(c,plotId)), dps = estimate(c,family,b).dps;
     const roles = towerRoles(family);
+    // lanes (v2.1): the open roads this family reaches from this plot, for the "닿는 길" chips.
+    const lanes = family==='tree' || !p ? [] : (c.s.openPaths??[]).filter(id=>c.coverage.get(plotId).get(id).families.includes(family));
     const row = { family,name:f.name,role:f.role,cost,affordable:c.s.money>=cost,locked,limitReached,covers:covers(c,plotId,family),
-      orchard,misplaced,
+      orchard,misplaced,lanes,high:!!p?.high,
       air:f.air,detect:!!f.levels[0].detect,armorGood:['blast','poison','elec','beam','pierce'].includes(f.dtype),
       kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,
       dps,perHundred:per100(dps,cost),fit:p?.open?fitFor(c,p,family):0 };
@@ -408,7 +413,7 @@ function fitFor(c,p,family) {
     let fit=0;
     if (f.kind!=='economy') {
       const lanes=Object.create(null);
-      const w=laneWeights(c,p.x,p.z,(b.range??b.detect??0)+NOMINAL_ENEMY_RADIUS+1,f.air,!!b.detect,lanes);
+      const w=laneWeights(c,p.x,p.z,(b.range??b.detect??0)*plotReach(c,p.id)+NOMINAL_ENEMY_RADIUS+1,f.air,!!b.detect,lanes);
       const total=Object.values(w).reduce((a,v)=>a+v,0), r=towerRoles(family);
       let score=0;
       for (const [path,tags] of Object.entries(lanes)) for (const [tag,hp] of Object.entries(tags)) {
@@ -437,7 +442,7 @@ export function branchAdvice(c,t) {
   return a>b?'A':'B';
 }
 function previewBranch(c,t,key,branch,cost,advice=null) {
-  const b=model(c,t.type,4,key,t.stars);
+  const b=model(c,t.type,4,key,t.stars,plotReach(c,t.plotId));
   const lamp=b.rate && bestLamp(c,t);
   const buff=lamp ? towerMemory(c,lamp).base : null;
   const range=b.rate ? b.range*(1+(buff?.rangeBuff??0)) : b.detect;
@@ -475,7 +480,7 @@ export function info(c,id) {
   const now = describe(c,t,b), invested = t.invested;
   let nextPreview = null, next = null;
   if (nextCost && !choice) {
-    const nb = model(c,t.type,t.level+1,t.branch,t.stars), n = describe(c,t,nb);
+    const nb = model(c,t.type,t.level+1,t.branch,t.stars,plotReach(c,t.plotId)), n = describe(c,t,nb);
     nextPreview = { dps:n.dps, desc:n.utility || ('초당 피해 '+n.dps) };
     next = upgradeRow(c,t,b,nb,now,n,nextCost);
   }
@@ -483,6 +488,8 @@ export function info(c,id) {
   const row = { family:t.type,name:f.name,level:t.level,stars:t.stars,branchId:t.branchId,branchName:t.level>=4?branch.name:null,pendingBranch:t.level===3 && branch ? branch.name : null,...now,
     kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,perHundred:per100(now.dps,invested),
     range:t.range,dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,nextCost,paid:p.paid,due:due(c,t),
+    lanes:t.type==='tree' ? [] : (c.s.openPaths??[]).filter(id=>coverage(c.paths.get(id),t.x,t.z,(t.range||t.detect||0)+NOMINAL_ENEMY_RADIUS)>=2),
+    high:!!p.high,
     overdrive:t.overdrive,boostable,boostCostPerSecond:boostable?boostPrice(t):null,
     boostNow:boostable && boostPhase(c.s.phase) && !c.replayCountdown,
     armed:!inBuildGrace(t) && c.s.hero.padPlotId === p.id && c.s.hero.armT >= PAD.arm-1e-9,nextPreview,next,
@@ -518,7 +525,7 @@ export function firstPlot(c) {
   for (const p of s.plots) if (p.open && !p.towerId) {
     let length=0, middle=Number.MAX_VALUE;
     for (const family of families) {
-      const b=TOWERS[family].levels[0], reach=(b.range??0)+NOMINAL_ENEMY_RADIUS;
+      const b=TOWERS[family].levels[0], reach=(b.range??0)*plotReach(c,p.id)+NOMINAL_ENEMY_RADIUS;
       let sum=0;
       for (const route of open) if (!route.air || TOWERS[family].air) sum+=coverage(route,p.x,p.z,reach);
       length=Math.max(length,sum);
@@ -541,15 +548,16 @@ function laneSpot(route,{x,z}) {
   }
   return at;
 }
-// The open plot that best covers a sky lane for an affordable air attacker (anti-air plots first).
+// The open plot that best covers a road (or a sky lane) for an affordable air attacker. v2.1: flyers
+// follow the roads, so this is the pad beside the road they slipped through on.
 export function skyPlot(c,pathId) {
   const s=c.s, route=c.paths.get(pathId);
-  if (!route?.air) return null;
+  if (!route) return null;
   const fams=s.unlocked.filter(f=>TOWERS[f].air && TOWERS[f].kind==='attack' && levelCost(f,1)<=s.money);
   let best=null, bestLength=0;
-  for (const p of s.plots) if (p.open && !p.towerId) for (const f of fams) {
+  for (const p of s.plots) if (p.open && !p.towerId && !orchardOf(c,p.id)) for (const f of fams) {
     const anti=c.data.MAP.plots.find(m=>m.id===p.id)?.antiAir ? 1.5 : 1;
-    const length=coverage(route,p.x,p.z,(TOWERS[f].levels[0].range??0)+NOMINAL_ENEMY_RADIUS)*anti;
+    const length=coverage(route,p.x,p.z,(TOWERS[f].levels[0].range??0)*plotReach(c,p.id)+NOMINAL_ENEMY_RADIUS)*anti;
     if (length>bestLength) { best=p; bestLength=length; }
   }
   return bestLength>=2 ? best : null;

@@ -16,7 +16,7 @@ async function optional(path) {
   return existsSync(url) ? import(url.href) : {};
 }
 const { ENEMIES } = await optional('../src/data/enemies.js');
-const { FOOTPRINT, FEVER, WAVE, NOMINAL_ENEMY_RADIUS = 0.5 } = await optional('../src/data/constants.js');
+const { FOOTPRINT, FEVER, WAVE, HIGH_GROUND, NOMINAL_ENEMY_RADIUS = 0.5 } = await optional('../src/data/constants.js');
 const ROLE_TAGS = ['swarm','fast','armored','flying','hidden','tank'];
 const simStats = (await optional('../src/sim/perks.js')).PERK_STATS
   ?? (await optional('../src/sim/index.js')).PERK_STATS;
@@ -66,6 +66,15 @@ export function checkCoverage(map=MAP, catalog=TOWERS) {
   for (const plot of map.plots) {
     if (plot.orchard) continue; // v2 orchards hold only trees, away from the roads
     const open=map.paths.filter(path=>path.chapter<=plot.chapter);
+    if (plot.high) {
+      // v2.1 high ground: between roads (5.5 m or more from each), and a sniper on it (Lv5 range with
+      // the high-ground bonus) watches 8 m or more of two different open roads.
+      const reach=(catalog.sling?.branches.A.levels[1].range??12)*(HIGH_GROUND?.range??1)+NOMINAL_ENEMY_RADIUS;
+      const watched=open.filter(path=>!path.air && coverage(geometry.get(path.id),plot.x,plot.z,reach)>=8);
+      if (map.paths.some(path=>!path.air && toPath(coordinates(plot),path)<5.5)) errors.push('high plot '+plot.id+' hugs a road');
+      if (watched.length<2) errors.push('high plot '+plot.id+' watches '+watched.length+' roads');
+      continue;
+    }
     const reachable=open.some(path=>
       (path.air ? plot.antiAir===true && toPath(coordinates(plot),path)<=4 : toPath(coordinates(plot),path)<=5.2));
     if (!reachable) errors.push('plot '+plot.id+' has no lane in reach');
@@ -226,9 +235,11 @@ export function checkMap(map = MAP) {
   }
   const grids = map.regions.map(({chapter})=>reachableGrid(map,chapter));
   required(grids[0](map.heroStart),'hero start blocked');
-  // v2: two extra defence plots per road (N10…S11) and four orchards (T1–T4).
+  // v2: two extra defence plots per road (N10…S11) and four orchards (T1–T4). v2.1: two more per road
+  // (N12…S13) and four high-ground plots (H1–H4).
   const expectedPlots=[...[8,6,6,7,2].flatMap((n,i)=>Array.from({length:n},(_,j)=>'NEWSX'[i]+(j+1))),
-    ...['N','E','W','S'].flatMap(k=>[k+'10',k+'11']),'T1','T2','T3','T4'];
+    ...['N','E','W','S'].flatMap(k=>[k+'10',k+'11',k+'12',k+'13']),'H1','H2','H3','H4','T1','T2','T3','T4'];
+  required(map.plots.filter(p=>p.high).every(p=>/^H\d$/.test(p.id)) && map.plots.filter(p=>/^H\d$/.test(p.id)).every(p=>p.high),'high-ground ids');
   required(map.plots.length===expectedPlots.length && expectedPlots.every(id=>map.plots.some(p=>p.id===id)),'plot roster');
   required(map.plots.filter(p=>p.orchard).every(p=>/^T\d$/.test(p.id)),'orchard ids');
   for (const [i,plot] of map.plots.entries()) {
@@ -319,7 +330,8 @@ export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalo
       const firsts=new Set(), bossGroups=[];
       for (const g of groups) {
         const path=map.paths.find(p=>p.id===g.path), enemy=catalog[g.enemy];
-        if (!path || !enemy || path.chapter>i+1 || path.air!==['crow','crowking'].includes(g.enemy)
+        // v2.1: flyers follow the roads. A sky lane, where a map still has one, carries only flyers.
+        if (!path || !enemy || path.chapter>i+1 || (path.air && !['crow','crowking'].includes(g.enemy))
           || ['toad','butterfly'].includes(g.enemy)) errors.push(name+' illegal route/enemy '+g.path+'/'+g.enemy);
         // v1.2: every story animal leaves its burrow. startD stays a test/event-only field.
         if (g.startD!==undefined) errors.push(name+' story startD on '+g.path);
@@ -374,7 +386,9 @@ export function checkChapters(chapters = CHAPTERS, map = MAP) {
         !(Number.isInteger(ch.gift) && ch.gift>0))) errors.push('invalid chapter '+n);
     if (ch.newPaths.length!==paths.length || paths.some(id=>!ch.newPaths.includes(id))) errors.push('new paths in chapter '+n);
     const tour=ch.tour;
-    if (!tour || !Array.isArray(tour.paths) || !tour.paths.length || !tour.paths.every(id=>ch.newPaths.includes(id))
+    // v2.1: chapter 5 opens no road of its own (flyers use the roads); its camera sweeps the open ones.
+    const toured=ch.newPaths.length ? ch.newPaths : map.paths.filter(p=>p.chapter<=n).map(p=>p.id);
+    if (!tour || !Array.isArray(tour.paths) || !tour.paths.length || !tour.paths.every(id=>toured.includes(id))
       || !(finite(tour.seconds) && tour.seconds>0 && tour.seconds<=6)) errors.push('intro tour in chapter '+n);
     for (const id of ch.unlock) {
       if (!families.includes(id) || unlocked.has(id) || (TOWERS && TOWERS[id]?.unlockChapter!==n)) errors.push('unlock '+id+' in chapter '+n);

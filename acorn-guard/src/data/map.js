@@ -10,13 +10,13 @@ const regions = [
   { chapter: 4, rect: [-16,5.5,16,37.5] },
   { chapter: 5, rect: [bounds.minX,bounds.minZ,bounds.maxX,bounds.maxZ] },
 ];
+// v2.1 (playtest: "날아오는 적 경로도 굳이 다를 필요 없고 기존 길 따라서 오도록"): no sky lanes. Flyers follow
+// the four roads above the walkers, so there are four directions to hold, not six.
 const paths = [
   { id: 'N', chapter: 1, air: false, points: [[-7,-31.5],[-7,-24],[6.5,-24],[6.5,-16.5],[-6.5,-16.5],[-6.5,-9.5],[0,-9.5],barn.doors.N] },
   { id: 'E', chapter: 2, air: false, points: [[33,6],[26,6],[26,-6],[18.5,-6],[18.5,6],[11.5,6],[11.5,0],barn.doors.E] },
   { id: 'W', chapter: 3, air: false, points: [[-33,-4.5],[-26,-4.5],[-26,6],[-10,6],[-10,0],barn.doors.W] },
-  { id: 'A1', chapter: 3, air: true, points: [[-31.5,-21.5],[-2.5,-2.5]] },
   { id: 'S', chapter: 4, air: false, points: [[6,34.5],[6,29],[-8,29],[-8,21.5],[8,21.5],[8,14.5],[-5,14.5],[-5,8],[0,8],barn.doors.S] },
-  { id: 'A2', chapter: 5, air: true, points: [[31.5,-26],[2.5,-2.5]] },
 ];
 const water = [{ chapter: 3, rect: [-18,-19,-15,19] }];
 const bridges = [
@@ -32,7 +32,7 @@ const plots = [
     [-3.5,-5,0,-2.25],[3,-8],[-3.5,-27.5,2.25,0],[10,-20]]),
   ...beds(2, 'E', [[22.5,0],[15,2,0,-2.25],[22.5,-9.5,2.25,0],[29.5,0],[7.25,3.75],[8.75,-3.75,2.25,0]]),
   ...beds(3, 'W', [[-22.5,0.75],[-29.5,1.5],[-13,1.5],[-7,3],[-21.5,9.5]]),
-  { id:'W6', chapter:3, x:-13, z:-6, pad:[-13,-3.75], antiAir:true },
+  { id:'W6', chapter:3, x:-29, z:6, pad:[-29,8.25] },
   ...beds(4, 'S', [[0,25,2.25,0],[-4.25,18,2.25,0],[4.25,18,-2.25,0],[-11.5,25],
     [-1.5,11,2.25,0],[3,5.75],[9.5,31.75]]),
   ...beds(5, 'X', [[4,-3.5,2.25,0],[-3,5.25,-diagonal,-diagonal]]),
@@ -41,6 +41,15 @@ const plots = [
   { id:'E10', chapter:2, x:21.5, z:4.5, pad:[21.5,6.75] }, { id:'E11', chapter:2, x:15.5, z:-3, pad:[15.5,-5.25] },
   { id:'W10', chapter:3, x:-13.5, z:9, pad:[-13.5,11.25] }, { id:'W11', chapter:3, x:-27.5, z:-7.5, pad:[-27.5,-9.75] },
   { id:'S10', chapter:4, x:-4.5, z:26, pad:[-4.5,23.75] }, { id:'S11', chapter:4, x:0.5, z:32, pad:[0.5,34.25] },
+  // v2.1 (playtest: "타워를 지을 공간은 좀 더"): two more per road, on the outer stretches and bends.
+  { id:'N12', chapter:1, x:1, z:-27, pad:[1,-29.25] }, { id:'N13', chapter:1, x:-9.5, z:-17.5, pad:[-11.75,-17.5] },
+  { id:'E12', chapter:2, x:24, z:8.5, pad:[24,10.75] }, { id:'E13', chapter:2, x:29, z:-4.5, pad:[31.25,-4.5] },
+  { id:'W12', chapter:3, x:-23, z:-4, pad:[-23,-6.25] }, { id:'W13', chapter:3, x:-8, z:8, pad:[-8,10.25] },
+  { id:'S12', chapter:4, x:4.5, z:25, pad:[6.75,25] }, { id:'S13', chapter:4, x:-9, z:18, pad:[-11.25,18] },
+  // v2.1 high ground (HIGH_GROUND.range): between two roads, at least 5.5 m from both. H1 north/east,
+  // H2 north/west, H3 west/south, H4 east/south.
+  { id:'H1', chapter:2, x:7, z:-10.5, pad:[9.25,-10.5], high:true }, { id:'H2', chapter:3, x:-13.5, z:-10.5, pad:[-13.5,-8.25], high:true },
+  { id:'H3', chapter:4, x:-13.5, z:13.5, pad:[-13.5,15.75], high:true }, { id:'H4', chapter:4, x:15, z:17, pad:[15,19.25], high:true },
   // Orchards: off the roads, only acorn trees grow here (and trees grow nowhere else).
   { id:'T1', chapter:1, x:-8, z:-3, pad:[-8,-5.25], orchard:true }, { id:'T2', chapter:2, x:8.5, z:11.5, pad:[8.5,9.25], orchard:true },
   { id:'T3', chapter:3, x:-8.5, z:12.5, pad:[-8.5,14.75], orchard:true }, { id:'T4', chapter:4, x:14.5, z:12.5, pad:[14.5,14.75], orchard:true },

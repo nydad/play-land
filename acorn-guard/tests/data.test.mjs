@@ -97,8 +97,11 @@ test('S6 covers the south lane and the validator rejects unreachable plots and i
   const oldMap=structuredClone(MAP);
   Object.assign(oldMap.plots.find(p=>p.id==='S6'),{x:MAP.bounds.maxX-2,z:MAP.bounds.maxZ-2});
   assert.ok(checkCoverage(oldMap).includes('plot S6 has no lane in reach'));
-  delete oldMap.plots.find(p=>p.id==='W6').antiAir;
-  assert.ok(checkCoverage(oldMap).includes('plot W6 has no lane in reach'));
+  // v2.1: high ground sits between roads and must watch two of them with a boosted sniper.
+  Object.assign(oldMap.plots.find(p=>p.id==='H1'),{x:MAP.bounds.maxX-2,z:MAP.bounds.minZ+2});
+  assert.ok(checkCoverage(oldMap).includes('high plot H1 watches 0 roads'));
+  Object.assign(oldMap.plots.find(p=>p.id==='H2'),{x:-9.5,z:-13});
+  assert.ok(checkCoverage(oldMap).includes('high plot H2 hugs a road'));
   const narrow=structuredClone(TOWERS.fountain);
   narrow.levels[0].range=2; // Even with a body radius, this falls inside the minimum plot clearance.
   const open=MAP.plots.filter(p=>p.chapter<=narrow.unlockChapter).length;

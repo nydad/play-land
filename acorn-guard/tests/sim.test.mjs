@@ -1625,7 +1625,7 @@ test('endless exhausted perk pool offers the fallback and picking it awards chap
 
 test('maximum-load tick measurement with 300 active enemies and every plot armed',t=>{
   const data={TUNING:{...TUNING,countMul:Array(5).fill(1),chapterHpMul:Array(5).fill(1000),xpBase:1e9},
-    WAVES:CHAPTERS.map(()=>[wave(...['N','S','E','W','A1','A2'].map(path=>group(path.startsWith('A')?'crow':'beetle',50,path,0,0)))])};
+    WAVES:CHAPTERS.map(()=>[wave(...['N','S','E','W'].map(path=>group('beetle',50,path,0,0)),group('crow',50,'N',0,0),group('crow',50,'E',0,0))])};
   const save=createSim({data}).save(),cp=save.checkpoints.wave;
   cp.chapter=5; Object.assign(cp.wave,{latest:4,latestIndex:-1,next:5,hpMul:1});
   cp.unlocked=[...TOWER_ORDER]; cp.openPaths=MAP.paths.map(p=>p.id);

@@ -53,7 +53,7 @@ function counterHint(c) {
     const lane=groundLane[path];
     return '두더지가 와요 — '+(lane ? lane+' 길에 ' : '')+'반딧불 등을 세워요';
   }
-  if (uncovered('flying') && card.air) return '하늘로 와요 — '+card.name+' 초소에서 막아요';
+  if (uncovered('flying') && card.air) return '하늘로 날아와요 — '+card.name+' 초소에서 막아요';
   if (uncovered('swarm') && card.family==='cannon') return '다음은 떼로 와요 — 밤송이 대포를 세워요';
   if (uncovered('swarm') && card.family==='fountain') return '떼로 몰려와요 — 옹달샘 분수로 늦춰요';
   if (uncovered('fast') && card.family==='sling') return '빠른 족제비가 와요 — 솔방울 새총을 세워요';
@@ -88,10 +88,10 @@ function candidates(c) {
   else if (s.towers.some(t=>t.stunned||t.disabled)) lines.push('초소가 기절했어요! 곁에 가서 깨워요');
   if (s.bosses.length && !lines.length) lines.push(s.bosses.some(b=>b.type==='bear')?STORY.bearRule:STORY.bossRule);
   if (!s.towers.length) lines.push('빈 터에 서서 초소를 세워요');
-  // v2: crows are slipping through. Point at the plot under that sky lane, or at the air towers.
+  // v2: crows are slipping through. Point at the pad beside their road, or at the air towers.
   const air=recentAirLeak(c);
-  if (air) lines.push(skyPlot(c,air.path) ? '하늘길이 뚫렸어요 — 하늘길 아래 빈 터에 새총·벌집을 세워요'
-    : '하늘길이 뚫렸어요 — 하늘을 맞히는 새총·벌집을 키워요');
+  if (air) lines.push(skyPlot(c,air.path) ? '날아서 빠져나갔어요 — 그 길 빈 터에 새총·벌집을 세워요'
+    : '날아서 빠져나갔어요 — 하늘을 맞히는 새총·벌집을 키워요');
   const counter=counterHint(c);
   if (counter) lines.push(counter);
   // v2 surge: name the piled lane while there is still time to grow its towers.

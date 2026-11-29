@@ -1,4 +1,4 @@
-import { FOOTPRINT, NOMINAL_ENEMY_RADIUS } from '../data/constants.js';
+import { FOOTPRINT, HIGH_GROUND, NOMINAL_ENEMY_RADIUS } from '../data/constants.js';
 
 export const MAX_ID = 2 ** 40;
 export const MAX_MONEY = 1e12;
@@ -121,12 +121,14 @@ export function coverage(route, x, z, r = 5.5) {
   }
   return sum;
 }
+// v2.1: what stands on high ground reaches HIGH_GROUND.range times as far.
+export const reachOf = plot => plot?.high ? HIGH_GROUND.range : 1;
 export function coversLane(route, plot, family) {
   if (family.family === 'tree') return true;
   const base = family.levels[0];
   // A lantern slows flying enemies too. Fountain pulse radius is stored as range.
   if (route.air && !family.air && !base.detect) return false;
-  const radius = base.detect ?? base.range;
+  const radius = (base.detect ?? base.range) * reachOf(plot);
   return coverage(route, plot.x, plot.z, radius + NOMINAL_ENEMY_RADIUS) >= 2;
 }
 function within(x, z, rect, margin) {

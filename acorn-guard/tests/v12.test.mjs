@@ -457,7 +457,9 @@ test('§20.18 hero cards stay in the pool all run; honey cards cap at 2',()=>{
 test('§20.19 / D21 / D22 every story arrival leaves its burrow and the intro tour sweeps the new lanes',()=>{
   for (const w of WAVES.flat()) for (const group of w.groups) assert.equal(group.startD,undefined);
   for (const ch of CHAPTERS) {
-    assert.ok(ch.tour.paths.length && ch.tour.paths.every(id=>ch.newPaths.includes(id)));
+    // v2.1: a chapter without a new road (5) sweeps the open ones.
+    const toured=ch.newPaths.length ? ch.newPaths : MAP.paths.filter(p=>p.chapter<=ch.id).map(p=>p.id);
+    assert.ok(ch.tour.paths.length && ch.tour.paths.every(id=>toured.includes(id)));
     assert.ok(ch.tour.seconds>0 && ch.tour.seconds<=WAVE.intro);
   }
   const sim=createSim({seed:4}), bot=createBot(sim,{skill:'normal',seed:4}), s=sim.state;

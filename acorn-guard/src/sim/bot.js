@@ -336,7 +336,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       return pad(p);
     }
     if (s.chapter===5 && s.barn.hp<65) {
-      const bird=s.enemies.find(e=>e.pathId==='A2' && e.elite);
+      const bird=s.enemies.find(e=>e.flying && e.elite && !e.boss);
       if (bird) {
         if (s.hero.ultReady && distance(s.hero,bird)<9) sim.cmd({type:'ult'});
         return defend(bird);

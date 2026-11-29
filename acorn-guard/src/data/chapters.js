@@ -22,9 +22,9 @@ export const CHAPTERS = [
     id: 3, name: '개울 건너',
     intro: '개울 위로 새 그림자가 스쳐요. 벌집을 세워 다리와 하늘을 함께 지켜요.',
     clear: '까마귀가 개울에 도토리를 우수수 놓고 갔어요. 남쪽 버섯 숲에도 소식이 닿았어요.',
-    unlock: ['hive'], newPaths: ['W', 'A1'], newEnemies: ['crow', 'caterpillar', 'butterfly'],
+    unlock: ['hive'], newPaths: ['W'], newEnemies: ['crow', 'caterpillar', 'butterfly'],
     boss: 'crowking', buildTime: 25, countdown: 10, gift: 200,
-    tour: tour(['W', 'A1']),
+    tour: tour(['W']),
   },
   {
     id: 4, name: '버섯 숲',
@@ -36,10 +36,10 @@ export const CHAPTERS = [
   },
   {
     id: 5, name: '첫눈 오는 날',
-    intro: '축제 등을 켜자 눈발 사이로 커다란 발자국이 보여요. 네 갈래 길과 두 하늘길을 지켜요.',
+    intro: '축제 등을 켜자 눈발 사이로 커다란 발자국이 보여요. 네 갈래 길을 모두 지켜요.',
     clear: '첫눈이 곳간 지붕에 소복이 쌓였어요. 이제 도토리를 나눌 시간이에요.',
-    unlock: ['mirror'], newPaths: ['A2'], newEnemies: [],
+    unlock: ['mirror'], newPaths: [], newEnemies: [],
     boss: 'bear', buildTime: 25, countdown: 10, gift: 350,
-    tour: tour(['A2']),
+    tour: tour(['N', 'E', 'W', 'S'], 6),
   },
 ];

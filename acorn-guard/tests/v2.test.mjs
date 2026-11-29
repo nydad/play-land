@@ -113,7 +113,8 @@ test('v2 endless replays the story arc: wave one is the opening mice at story de
     for (const e of sim.drainEvents()) if (e.type === 'spawn' && e.origin === 'scheduled') e.enemy === 'mouse' ? mice++ : others++;
   }
   assert.equal(others, 0);
-  assert.equal(mice, Math.round(WAVES[0][0].groups[0].count * TUNING.countMul[0]));
+  // Endless scales a story group to chapter 5 density and back (two roundings): within one mouse.
+  assert.ok(Math.abs(mice - Math.round(WAVES[0][0].groups[0].count * TUNING.countMul[0])) <= 1, String(mice));
 });
 
 test('v2 branch advice: a chapter 1 sling facing weasel files gets the rapid ribbon', () => {

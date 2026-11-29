@@ -280,6 +280,19 @@ function buildOrchardBase() {
   return bake(p);
 }
 export function makeOrchardBase() {return cached('orchardBase',buildOrchardBase).clone();}
+// v2.1 high-ground plot (언덕 터): a broad grassy mound ringed with stones and a red pennant. It stays
+// under the tower, so a tower on high ground reads as one from across the map.
+function buildHillBase() {
+  const p=group();
+  oval(p,'#86995a',0,0,0,1.85,.17,1.85,18,5);
+  oval(p,'#a3b46a',0,.05,0,1.3,.115,1.3,16,4);
+  stoneRing(p,0,.02,0,1.58,.21,15);
+  rod(p,P.wood,[1.32,.05,-1.05],[1.32,2.05,-1.05],.045,.03);
+  box(p,'#e2553f',1.57,1.86,-1.05,.46,.27,.03,.01);
+  box(p,'#f7c552',1.57,1.86,-1.05,.2,.09,.036,.01);
+  return bake(p);
+}
+export function makeHillBase() {return cached('hillBase',buildHillBase).clone();}
 function buildCrate() {
   const root=group(),chute=joint(root,'chute',0,.52,0);
   acornBasket(root,0,0,0,.48);

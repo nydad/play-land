@@ -15,7 +15,7 @@ export const CHAPTERS = [
     intro: '동쪽 오솔길에 흙더미가 들썩여요. 반딧불 등을 켜서 땅속 친구들을 찾아요.',
     clear: '흙더미가 잠잠해졌어요. 개울 건너 친구들이 다리를 내려 줘요.',
     unlock: ['lantern', 'fountain'], newPaths: ['E'], newEnemies: ['mole', 'snail', 'raccoon'],
-    boss: 'moleking', buildTime: 15, countdown: 8, gift: 950,
+    boss: 'moleking', buildTime: 25, countdown: 8, gift: 950,
     tour: tour(['E']),
   },
   {
@@ -23,7 +23,7 @@ export const CHAPTERS = [
     intro: '개울 위로 새 그림자가 스쳐요. 벌집을 세워 다리와 하늘을 함께 지켜요.',
     clear: '까마귀가 개울에 도토리를 우수수 놓고 갔어요. 남쪽 버섯 숲에도 소식이 닿았어요.',
     unlock: ['hive'], newPaths: ['W'], newEnemies: ['crow', 'caterpillar', 'butterfly'],
-    boss: 'crowking', buildTime: 15, countdown: 7, gift: 200,
+    boss: 'crowking', buildTime: 25, countdown: 7, gift: 200,
     tour: tour(['W']),
   },
   {
@@ -31,7 +31,7 @@ export const CHAPTERS = [
     intro: '남쪽 숲에 커다란 버섯이 우산처럼 폈어요. 굽잇길에 번개 버섯을 세워요.',
     clear: '풍뎅이가 날개를 접고 버섯 밑에서 쉬어요. 바람 끝에 눈 냄새가 나요.',
     unlock: ['shroom'], newPaths: ['S'], newEnemies: ['beetle', 'hedgehog', 'ladybug'],
-    boss: 'kingbeetle', buildTime: 15, countdown: 7, gift: 250,
+    boss: 'kingbeetle', buildTime: 25, countdown: 7, gift: 250,
     tour: tour(['S']),
   },
   {
@@ -39,7 +39,7 @@ export const CHAPTERS = [
     intro: '축제 등을 켜자 눈발 사이로 커다란 발자국이 보여요. 네 갈래 길을 모두 지켜요.',
     clear: '첫눈이 곳간 지붕에 소복이 쌓였어요. 이제 도토리를 나눌 시간이에요.',
     unlock: ['mirror'], newPaths: [], newEnemies: [],
-    boss: 'bear', buildTime: 15, countdown: 7, gift: 350,
+    boss: 'bear', buildTime: 25, countdown: 7, gift: 350,
     tour: tour(['N', 'E', 'W', 'S'], 6),
   },
 ];

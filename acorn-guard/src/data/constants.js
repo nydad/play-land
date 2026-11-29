@@ -59,6 +59,9 @@ export const WAVE = { growth: 1.06, eliteHp: 4, eliteSize: 1.35, eliteCoin: 3, e
   // of the wave, chosen from the run seed and wave index, brings surgeMul× its groups while the other
   // ground lanes bring surgeRest×; kills pay surgeCoin×. The preview names the lane.
   lateModChance: 0.4, lateMods: ['gold','swarm','rush','surge'], surgeFrom: 4, surgeMul: 1.8, surgeRest: 0.75, surgeCoin: 1.2,
+  // v2.1: every wave retry of a story run brings supply acorns (retryGift[chapter-1]), on top of the barn
+  // refill, so a wave lost three times is not a wall: each attempt can afford a little more.
+  retryGift: Object.freeze([40, 70, 110, 170, 240]),
   openingMoney: 300, barnLow: 30, toadChance: 0.45, toadFrom: 1, toadMinDelay: 2, toadMaxDelay: 10,
   champFrom: 5, champChance: Object.freeze([0.45, 0.55, 0.6, 0.65, 0.7]), champTwo: Object.freeze([0.15, 0.25, 0.35, 0.45, 0.55]),
   maxChamps: 2,

@@ -30,8 +30,9 @@ const pad = p => ({ x:p.padX, z:p.padZ, radius:0.45, key:p.id });
 const remaining = e => (lengths.get(e.pathId) ?? 100)-e.d;
 // v2: trees grow on the orchard plots (T1, T2) only.
 const homeOpening = [['N3','sling'],['N2','cannon'],['T1','tree'],['N5','sling'],['N7','cannon'],['N11','sling']];
-// v2.1: the extra pads of each road (N12…S13). Bots fill them only once their towers average Lv3, so the
-// planned defence grows tall before it grows wide.
+// v2.1: the extra pads of each road (N12…S13). Bots fill them only once their towers average Lv3 (the
+// expert: Lv4), so the planned defence grows tall before it grows wide. Filling them early spreads the
+// acorns thin: with the Lv3 rule the expert lost chapter 5 on every seed.
 const extras = [[['N12','sling'],['N13','cannon']],[['E12','sling'],['E13','cannon']],[['W12','hive'],['W13','sling']],
   [['S12','shroom'],['S13','hive']],[]];
 // Honey: drop it on a boss in reach, or on a crowd pressing the barn (remaining road <= barnReach).
@@ -99,7 +100,12 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     });
     sim.cmd({type:'pickPerk',offerId:offer.id,index});
   }
+  // A branch at its limit (eight snipers) cannot be taken: take the other instead of waiting forever.
   function branch(t) {
+    const key=planBranch(t), row=sim.towerInfo?.(t.id)?.branchChoice?.find(b=>b.key===key);
+    return row && row.limit!=null && row.count>=row.limit ? (key==='A'?'B':'A') : key;
+  }
+  function planBranch(t) {
     const airOrHidden=s.chapter>=2 || s.wave.preview.some(p=>p.air || p.traits.includes('hidden'));
     const partner=t.type==='fountain' && (t.plotId==='E2' || s.towers.some(o=>o.type==='shroom' && distance(o,t)<=t.range+o.range+1));
     const smart={ sling:airOrHidden || t.plotId==='N7'?'A':'B', cannon:t.plotId==='E5' && s.towers.some(o=>o.branchId==='mortar')?'B':'A',
@@ -112,7 +118,8 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     if (t.plotId==='W1' && t.type==='hive') return 'B';
     if (partner) return 'A';
     // Third round: like a player, take the branch card the game marks 추천 when it marks one.
-    const advised=sim.towerInfo?.(t.id)?.branchChoice?.find(b=>b.recommended)?.key ?? smart;
+    const choice=sim.towerInfo?.(t.id)?.branchChoice;
+    const advised=choice?.find(b=>b.recommended)?.key ?? smart;
     return random()<(good?0:lazy?0.45:0.2) ? (advised==='A'?'B':'A') : advised;
   }
   function nextJob() {
@@ -178,7 +185,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     if (lazy && !retryWave && random()<0.55) return null;
     // v2.1: with the planned towers at Lv3 on average, take the next spare pad of an open road.
     const guards=s.towers.filter(t=>t.type!=='tree');
-    if (!lazy && guards.length && guards.reduce((n,t)=>n+t.level,0)>=3*guards.length) {
+    if (!lazy && guards.length && guards.reduce((n,t)=>n+t.level,0)>=(good?4:3)*guards.length) {
       for (const [id,planned] of extras.slice(0,s.chapter).flat()) {
         const p=plots.get(id), family=F(planned);
         if (!p?.open || p.towerId) continue;
@@ -375,7 +382,9 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     }
     const pile=coins();
     if (pile && !(threat && remaining(threat)<9 && distance(s.hero,pile)>8)) return {...pile,radius:1};
-    if (threat) return good?defend(threat):holdLane(threat);
+    // v2.1: with four busy roads the expert holds its lane (and keeps gathering) like everyone else;
+    // chasing each leader across the map cost it a third of chapter 5's acorns.
+    if (threat) return holdLane(threat);
     const p=plots.get(sim.recommendPlotId());
     // Stay off idle pads to keep the wallet available for the next planned purchase.
     return p?{x:p.padX+1.6,z:p.padZ+0.5,key:'idle'+p.id,radius:0.5}:null;

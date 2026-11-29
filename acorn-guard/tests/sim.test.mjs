@@ -853,7 +853,8 @@ test('overlap checkpoint replays wave effects once, discards earlier enemies and
   sample(sim,{type:'retry',from:'wave'});
   const loaded=createSim({data,save});
   assert.equal(s.run.retries,1); assert.equal(loaded.state.run.retries,0);
-  assert.equal(s.enemies.length,0); assert.equal(s.money,cash);
+  // v2.1: a wave retry brings supply acorns; a reload of the same save does not.
+  assert.equal(s.enemies.length,0); assert.equal(s.money,cash+WAVE.retryGift[0]); assert.equal(loaded.state.money,cash);
   for (const game of [sim,loaded]) game.drainEvents();
   until(sim,()=>s.phase==='lost'); until(loaded,()=>loaded.state.phase==='lost');
   // v2: a retry restores the checkpoint like a reload but rolls the dice again (crits, drops, crates),

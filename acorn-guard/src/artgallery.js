@@ -127,6 +127,7 @@ function pageFor(id) {
     add(art.makePad(),'납부 발판',1.24);
     add(art.makePlotBase(),'빈 초소 터',1.25);
     add(art.makeOrchardBase(),'빈 나무 터',1.25);
+    add(art.makeHillBase(),'언덕 터',1.25);
   } else if(section==='props'){
     Object.assign(page,{cols:7,dx:2.65,dz:4.3,pitch:.48});
     for(const [k,name] of Object.entries(props)) {

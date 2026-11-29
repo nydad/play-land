@@ -250,12 +250,17 @@ export function restore(c,cp,reason,from) {
   s.gen=gen; s.t=cp.t; s.chapter=cp.chapter; s.mode=cp.mode; s.difficulty=run.difficulty;
   s.barn.maxHp=s.mode==='endless'?ENDLESS.barn:DIFFICULTY[s.difficulty].barn;
   s.barn.hp=Math.min(s.barn.maxHp,cp.barn.hp+Math.max(0,s.barn.maxHp-cp.barn.maxHp)); s.barn.hitT=null;
-  if (from==='wave' && s.mode==='story' && s.barn.hp<s.barn.maxHp*WAVE.retryBarnFloor) {
-    s.barn.hp=s.barn.maxHp*WAVE.retryBarnFloor;
-    // Save the refill before the replay begins, keeping its pre-wave RNG and economy.
-    cp=Object.freeze({...cp,difficulty:s.difficulty,barn:Object.freeze({hp:s.barn.hp,maxHp:s.barn.maxHp})});
+  let retryGift=0;
+  if (from==='wave' && s.mode==='story') {
+    s.barn.hp=Math.max(s.barn.hp,s.barn.maxHp*WAVE.retryBarnFloor);
+    // v2.1: supply acorns for the new attempt. Saved with the refill before the replay begins, so a
+    // reload of this attempt keeps both and the next retry adds again.
+    retryGift=WAVE.retryGift?.[s.chapter-1]??0;
+    cp=Object.freeze({...cp,difficulty:s.difficulty,money:Math.min(MAX_MONEY,cp.money+retryGift),
+      barn:Object.freeze({hp:s.barn.hp,maxHp:s.barn.maxHp})});
   }
   s.money=cp.money; s.stats=clone(cp.stats); s.endless=clone(cp.endless);
+  if (retryGift) c.emit('retryGift',{amount:retryGift});
   if (s.mode==='endless') s.endless.wave=Math.max(s.endless.wave,run.endlessBest??0);
   s.unlocked=[...cp.unlocked]; s.openPaths=[...cp.openPaths];
   s.enemies.length=s.bosses.length=s.projectiles.length=s.coins.length=s.crates.length=s.towers.length=s.pools.length=0;

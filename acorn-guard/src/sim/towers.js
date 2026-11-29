@@ -428,18 +428,35 @@ function fitFor(c,p,family) {
   }
   return c.fitCache.rows.get(id);
 }
+// v2.1: the advice reads each road the tower reaches. A threat that other branched towers on that road
+// already answer counts half as much per answering tower, so a road does not fill up with one branch
+// (with every sling advised 'rapid' against the crows of all four roads, nothing was left for the bear),
+// and crowned elites and bosses count double: a boss that reaches the barn ends the run.
+const TANK_WEIGHT=2, ANSWERED=0.5;
 export function branchAdvice(c,t) {
   const f=TOWERS[t.type];
   if (t.level!==3 || t.branch || f.kind==='economy') return null;
-  const w=threatWeights(c,t), total=Object.values(w).reduce((a,b)=>a+b,0);
+  const b=towerMemory(c,t).base, lanes=Object.create(null);
+  laneWeights(c,t.x,t.z,(t.range||b.range||b.detect||0)+NOMINAL_ENEMY_RADIUS+1,b.air,!!b.detect,lanes);
+  const need=Object.create(null);
+  let total=0;
+  for (const [path,tags] of Object.entries(lanes)) for (const [tag,hp] of Object.entries(tags)) {
+    const others=c.s.towers.filter(o=>o!==t && o.level>=4 && coversThreat(c,o,path,tag)).length;
+    const w=hp*(tag==='tank'?TANK_WEIGHT:1);
+    need[tag]=(need[tag]??0)+w*ANSWERED**others;
+    total+=w;
+  }
   if (!total) return null;
   const score=key=>{
     const r=towerRoles(t.type,4,key);
-    return r.strong.reduce((n,tag)=>n+(w[tag]??0),0)-r.weak.reduce((n,tag)=>n+(w[tag]??0),0);
+    return r.strong.reduce((n,tag)=>n+(need[tag]??0),0)-r.weak.reduce((n,tag)=>n+(need[tag]??0),0);
   };
-  const [a,b]=['A','B'].map(score);
-  if (Math.abs(a-b)<0.1*total) return null;
-  return a>b?'A':'B';
+  // A branch at its limit (eight snipers a run) is never advised: the other one is.
+  const full=key=>{ const limit=f.branches[key].limit; return limit!=null && branchCount(c,t.type,key)>=limit; };
+  if (full('A') || full('B')) return full('A') ? (full('B') ? null : 'B') : 'A';
+  const [a,b2]=['A','B'].map(score);
+  if (Math.abs(a-b2)<0.1*total) return null;
+  return a>b2?'A':'B';
 }
 function previewBranch(c,t,key,branch,cost,advice=null) {
   const b=model(c,t.type,4,key,t.stars,plotReach(c,t.plotId));

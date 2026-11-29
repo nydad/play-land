@@ -34,6 +34,7 @@ export class Village {
     this.padModel = assets.rig('makePad').root;
     this.baseModel = assets.rig('makePlotBase').root;
     this.orchardModel = assets.rig('makeOrchardBase').root;
+    this.hillModel = assets.rig('makeHillBase').root;
   }
   clear() {
     this.batches.remove(this.hero);
@@ -42,6 +43,7 @@ export class Village {
     for (const r of this.plots.values()) {
       this.batches.remove(r.pad);
       this.batches.remove(r.base);
+      if (r.hill) this.batches.remove(r.hill);
     }
     this.hero = this.barn = null;
     this.towers.clear();
@@ -138,12 +140,22 @@ export class Village {
         wasOpen: null,
         empty: null,
       };
+      // v2.1: high ground keeps its mound and pennant under the tower.
+      if (p.high) {
+        const hill = { root: this.hillModel.clone() };
+        hill.root.position.set(p.x, 0, p.z);
+        rec.hill = this.batches.attach(hill, 'hill', false);
+      }
       this.plots.set(p.id, rec);
     }
     const empty = p.open && !t;
     if (rec.wasOpen !== p.open) {
       rec.pad.rig.root.visible = p.open;
       this.batches.sync(rec.pad);
+      if (rec.hill) {
+        rec.hill.rig.root.visible = p.open;
+        this.batches.sync(rec.hill);
+      }
       rec.wasOpen = p.open;
     }
     if (rec.empty !== empty) {

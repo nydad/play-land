@@ -96,6 +96,12 @@ Object.assign(symbols,{
   honeyWide:detail(symbols.honey,oval(20,20,15,15,'none','#e7a13a',4)+oval(20,20,7,7,'#ffd15c')),
   honeyFast:detail(symbols.honey,bolt),
   evolve:detail(symbols.hero,symbols.star),
+  // v2.1 hero skills: the rally horn and the rolling log.
+  rally:`<g transform="rotate(-24 20 20)">`+path('M2 16h6v8H2z',wood)+path('M8 17h11q8-1 11-10v26q-3-9-11-10H8z',gold)+
+    oval(30,20,3.8,13,'#fff1cd')+path('m12 23-1 9 4-2 3 3V23z','#eb6551')+`</g>`+path('m33 3 2-2m2 8 2-1','none',ink,2.4),
+  log:path('M12 11h17q7 1 7 10t-7 10H12z','#a8683e')+path('m19 16 8 0m-4 6h9m-12 5h7','none','#6f4326',1.8)+
+    path('m25 11 1-6 5 2-2 5','#a8683e')+path('M30 6q5-5 8 0-4 4-8 0z','#9ec965',ink,1.6)+
+    oval(12,21,6,10,'#f3d7a3')+oval(12,21,2.6,4.8,'none','#b98654',1.6)+path('M3 36h9m4 0h4','none','#87cce1',2.4),
 });
 export const towerColors = {sling:'#a47345',cannon:'#78667c',tree:'#719849',lantern:'#f4c54f',fountain:'#61b9d8',hive:'#efa234',shroom:'#9c72b6',mirror:'#e5dd8a'};
 const markup = Object.create(null);

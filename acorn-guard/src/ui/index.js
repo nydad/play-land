@@ -1,6 +1,7 @@
 import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES} from '../data/enemies.js';
+import {MAP} from '../data/map.js';
 import {ENEMY_ANSWER,ENEMY_INTRO,STORY,TIPS} from '../data/text.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
@@ -22,7 +23,11 @@ const rejects={money:'도토리가 모자라요',limit:'이 초소의 자리가 
   notLv3:'3단계에서 갈래를 골라요',hasBranch:'이미 갈래를 골랐어요',noCall:'다음 무리를 조금만 기다려요',
   notReady:'솔방울을 모으고 있어요',staleOffer:'새 카드에서 골라 주세요',badIndex:'펼쳐진 카드를 골라 주세요',
   noReroll:'이번 장의 다시 뽑기를 다 썼어요',noCheckpoint:'다시 시작할 기록이 없어요',badArg:'다시 골라 주세요'};
-const honeyRejects={phase:'꿀단지는 적이 올 때 써요',cooldown:'꿀단지를 다시 채우고 있어요',notReady:'꿀단지를 다시 채우고 있어요'};
+// Hero skills answer in their own words (v2.1: the rally horn and the log roll join the honey pot).
+const skillRejects={
+  honey:{phase:'꿀단지는 적이 올 때 써요',cooldown:'꿀단지를 다시 채우고 있어요'},
+  rally:{phase:'응원 나팔은 적이 올 때 써요',cooldown:'응원 나팔은 조금 쉬었다 불어요',active:'응원 나팔이 울리고 있어요'},
+  logRoll:{phase:'통나무는 적이 올 때 써요',cooldown:'통나무를 새로 구해 오고 있어요',noRoad:'통나무는 길 옆에 서서 써요'}};
 const shouts={50:'숲이 들썩여요!',100:'대단한 수비대예요!',200:'온 숲이 응원해요!'};
 const abilities={roar:'포효해요',charge:'돌진해요',burrow:'땅속에 숨어요',surface:'올라와요',dig:'땅을 파요',swoop:'내려와요',summon:'친구를 불러요',shell:'껍데기가 깨져요',takeoff:'날아올라요',slam:'내려쳐요',enrage:'빨라져요'};
 const phaseAbilities=new Set(['shell','takeoff','enrage']);
@@ -32,6 +37,19 @@ const evolutions={1:['대장이 자랐어요! · 끈끈한 솔방울','맞은 �
   3:['대장이 자랐어요! · 멈칫 솔방울','정예와 보스가 잠깐 멈칫해요'],4:['대장이 자랐어요! · 큰 꿀단지','꿀단지가 더 넓고 오래가요']};
 const shortNames={sling:'새총',cannon:'대포',tree:'나무',lantern:'반딧불 등',fountain:'분수',hive:'벌집',shroom:'번개 버섯',mirror:'햇살 거울'};
 const honeyCooldown=K.HONEY?.cooldown ?? K.HONEY?.cd ?? K.HERO?.honeyCd ?? 10;
+// The log roll starts from a road within LOGROLL.reach of the hero: the sim's own test on the same road data.
+function besideRoad(s) {
+  const {x,z}=s.hero,reach=K.LOGROLL.reach;
+  for(const road of MAP.paths) {
+    if(road.air || !s.openPaths.includes(road.id)) continue;
+    for(let i=1;i<road.points.length;i++) {
+      const [ax,az]=road.points[i-1],[bx,bz]=road.points[i],dx=bx-ax,dz=bz-az,len=dx*dx+dz*dz;
+      const t=len?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/len)):0;
+      if(Math.hypot(ax+dx*t-x,az+dz*t-z)<=reach) return true;
+    }
+  }
+  return false;
+}
 let generalTip=0;
 const lessons=WAVES.flat().map(w=>w.tip || TIPS[generalTip++ % TIPS.length]);
 const SKELETON=`
@@ -54,7 +72,15 @@ const SKELETON=`
       </div>
     </div>
   </header>
-  <div class="ag-bottom"><button type="button" class="ag-honey" aria-label="끈끈이 꿀단지" aria-keyshortcuts="F" hidden>${icon('honey')}<b></b></button><button type="button" class="ag-ult" aria-label="솔방울 폭격" aria-keyshortcuts="Space">${icon('ult')}<b></b></button><section class="ag-tray"></section></div>
+  <div class="ag-bottom">
+    <div class="ag-skills" role="group" aria-label="대장 기술">
+      <button type="button" class="ag-skill ag-rally" aria-label="응원 나팔" aria-keyshortcuts="C">${icon('rally')}<b></b></button>
+      <button type="button" class="ag-skill ag-log" aria-label="통나무 굴리기" aria-keyshortcuts="V">${icon('log')}<b></b></button>
+      <button type="button" class="ag-skill ag-honey" aria-label="끈끈이 꿀단지" aria-keyshortcuts="F" hidden>${icon('honey')}<b></b></button>
+      <button type="button" class="ag-ult" aria-label="솔방울 폭격" aria-keyshortcuts="Space">${icon('ult')}<b></b></button>
+    </div>
+    <section class="ag-tray"></section>
+  </div>
   <div class="ag-joy" aria-hidden="true" hidden><i></i></div>
 </div>
 <div class="ag-overlay" hidden></div>
@@ -81,7 +107,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const xpBar=level.querySelector('i'),levelText=level.querySelector('b'),hpBar=barn.querySelector('i'),barnText=barn.querySelector('b'),hpText=barn.querySelector('small');
   const audio=find('audio'),map=find('map'),call=find('call'),preview=find('preview'),boss=find('boss'),ult=find('ult'),combo=find('combo');
   const eventBox=find('events'),edge=find('edge'),danger=find('danger'),trayNode=find('tray'),honey=find('honey');
-  const hpMeter=hpBar.parentElement,honeyText=honey.lastElementChild;
+  const rally=find('rally'),log=find('log'),hpMeter=hpBar.parentElement;
   const waveHints=makeWaveHints(find('context'),preview,find('lesson'));
   const eventArt=eventBox.firstChild,eventTitle=eventBox.querySelector('b'),eventDesc=eventBox.querySelector('small');
   const bossTitle=boss.querySelector('b'),bossCount=boss.querySelector('em'),bossBar=boss.querySelector('i');
@@ -95,7 +121,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   let moneyShown=NaN,lastMoney=NaN,lastBump=-10000,lastHaptic=-10000,lastPct=-1,lastReady=null,previewKey='';
   let storedWarning=false,lastBoss='',noticeTimer,multiTimer,currentNotice=null,forecastCounters=[];
   let nextAbilityToast=0,cheerShown=false,openingTipShown=false,rushShown=false,bossIntroLeft=0;
-  let honeyMax=honeyCooldown,lastHoneyCd=0,honeyKey='';
+  let honeyMax=honeyCooldown,lastHoneyCd=0,rallyMax=0,supply=0;
   const bossRule=find('boss-rule');
   const notices=[];
   const state=()=>getSim()?.state || s;
@@ -189,6 +215,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'KeyN':case 'Enter':waveCall();break;
       case 'Space':command({type:'ult'});break;
       case 'KeyF':useHoney();break;
+      case 'KeyC':command({type:'rally'});break;
+      case 'KeyV':command({type:'logRoll'});break;
       case 'Tab':toggleOverview();break;
       case 'Escape':case 'KeyP':menu({action:'pause'});break;
     }
@@ -196,6 +224,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   find('pause').onclick=()=>menu({action:'pause'});
   audio.onclick=()=>setting('sound',!settings.sound);
   call.onclick=waveCall;map.onclick=toggleOverview;ult.onclick=()=>command({type:'ult'});honey.onclick=useHoney;
+  rally.onclick=()=>command({type:'rally'});log.onclick=()=>command({type:'logRoll'});
   function setPaused(on) {
     if(showingTitle || (on && state()?.phase==='victory')) return;
     if(on) tray.cancelSell();
@@ -216,14 +245,15 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(simRef!==getSim()) {cheerShown=false;openingTipShown=false;rushShown=false;}
     generation=live?.gen;simRef=getSim();slow=0;lastPad=null;nextAbilityToast=0;
     if(live) mvp.reset(live,reason,getSim().checkpoints);
-    lastMoney=moneyShown=NaN;previewKey='';lastBoss='';lastReady=null;lastPct=-1;honeyKey='';
+    lastMoney=moneyShown=NaN;previewKey='';lastBoss='';lastReady=null;lastPct=-1;rallyMax=supply=0;
+    honey._agSkill=rally._agSkill=log._agSkill='';
     honeyMax=Math.max(honeyCooldown,live?.hero?.honeyCd || 0);lastHoneyCd=live?.hero?.honeyCd ?? 0;
     flag(edge,'low',false);edge.getAnimations?.().forEach(a=>a.cancel());danger.getAnimations?.().forEach(a=>a.cancel());
     // Pause belongs to the integration loop: if it paused us (blur/hidden) before this reset drained, keep the panel up.
     if(paused) screens.setPaused(true);
   }
   function showTitle(data) {
-    showingTitle=true;paused=false;s=null;simRef=null;input.clear();tray.close();world.reset();clearNotices();
+    showingTitle=true;paused=false;s=null;simRef=null;supply=0;input.clear();tray.close();world.reset();clearNotices();
     if(overview) toggleOverview();
     visible(game,false);screens.showTitle(data);
   }
@@ -307,9 +337,13 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(!reduced.matches) multi.animate?.([{scale:1.25},{scale:1}],{duration:180});
     multiTimer=setTimeout(()=>{visible(multi,false);visible(combo,(state()?.stats.combo ?? 0)>1);},650);
   }
+  function pulse(node) {
+    if(!reduced.matches && settings.flash) node.animate?.([{scale:1},{scale:1.16},{scale:1}],{duration:320});
+  }
   function haptic(ms) {
     const now=performance.now();
-    if(!settings.vibrate || now-lastHaptic<100 || document.hidden) return;
+    // Before the first touch the browser refuses to vibrate (a bot run, a skill the bot used).
+    if(!settings.vibrate || now-lastHaptic<100 || document.hidden || navigator.userActivation?.hasBeenActive===false) return;
     lastHaptic=now;
     try {navigator.vibrate?.(reduced.matches ? Math.ceil(ms/2) : ms);} catch {}
   }
@@ -391,9 +425,16 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
           enqueue('곳간 냄새를 맡으면 달려요!','곳간 앞에도 초소를 세워요','rush','toast',{duration:2600});
         }
         break;
-      case 'honeyReady':
-        if(!reduced.matches && settings.flash) honey.animate?.([{scale:1},{scale:1.16},{scale:1}],{duration:320});
-        break;
+      case 'honeyReady':pulse(honey);break;
+      case 'rallyReady':pulse(rally);break;
+      case 'logReady':pulse(log);break;
+      // v2.1 rally horn: say what it did (the stunned towers it woke matter most against a boss).
+      case 'rally':
+        enqueue('응원 나팔!',e.woke?'멈춘 초소 '+e.woke+'곳이 깨어났어요':'모든 초소가 '+Math.round(e.time)+'초 동안 빨리 쏴요','rally','toast',{duration:2000});
+        pulse(rally);haptic(24);slow=0;break;
+      case 'logRoll':pulse(log);haptic(18);slow=0;break;
+      // Said once the field is back in view: a retried opening wave shows the chapter briefing first.
+      case 'retryGift':supply=e.amount;break;
       case 'heroEvolve': {
         const [title,desc]=evolutions[e.stage] || ['대장이 자랐어요!',''];
         enqueue(title,desc,'evolve','evolve',{overModal:true,duration:2600});
@@ -406,8 +447,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'explode':if(e.power>=.6) haptic(18);break;
       case 'reject':
         // A pad exit or frozen phase already releases a hold in the simulation.
-        if(e.cmd==='honey') toast(honeyRejects[e.reason] || honeyRejects.cooldown);
-        else if(e.cmd!=='holdSell') reject(e.reason);
+        if(skillRejects[e.cmd]) {
+          const lines=skillRejects[e.cmd];
+          toast(e.reason==='cooldown' && e.cmd==='rally' && live.hero.rallyT>0 ? lines.active : lines[e.reason] || lines.cooldown);
+        } else if(e.cmd!=='holdSell') reject(e.reason);
         break;
       case 'phase':
         if(!openingTipShown && e.prev==='chapterIntro' && live.chapter===1 && live.mode==='story' && e.phase==='wave') {
@@ -472,24 +515,40 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     }
     forecastCounters=lines;
   }
-  function honeyHud(live) {
-    const cd=live.hero.honeyCd;
-    const has=Number.isFinite(cd);
+  // A round skill button: cooldown ring, seconds left and a glow while it can be used right now.
+  // wait: why a ready skill cannot be used yet. cue: why now is the moment. live/liveMax: seconds left of a running effect.
+  function skillHud(b,name,word,cd,max,{wait='',cue='',live=0,liveMax=0}={}) {
+    const ready=cd<=0,on=live>0,secs=Math.ceil(on?live:cd);
+    const pct=Math.round(100*Math.max(0,Math.min(1,on?live/(liveMax || live):ready?1:1-cd/(max || cd))));
+    const key=pct+'|'+secs+'|'+on+'|'+word+'|'+wait+'|'+cue;
+    if(b._agSkill===key) return;
+    b._agSkill=key;
+    b.style.setProperty('--charge',pct+'%');
+    label(b.lastElementChild,on || !ready?secs+'초':word);
+    b.setAttribute('aria-label',name+' · '+(on?'울리는 중 · '+secs+'초 남았어요':ready?wait || cue || '준비됐어요':secs+'초 남았어요'));
+    flag(b,'active',on);flag(b,'ready',ready && !wait);flag(b,'urgent',ready && !wait && !!cue);
+    b.setAttribute('aria-disabled',String(!ready));
+  }
+  function skillsHud(live) {
+    const h=live.hero,wait=live.phase==='wave' || live.phase==='countdown'?'':'적이 오면 쓸 수 있어요';
+    const cd=h.honeyCd,has=Number.isFinite(cd);
     visible(honey,has);
-    if(!has) return;
-    // The sim reports the full cooldown (cards shorten it); otherwise the value right after a use is the full ring.
-    if(Number.isFinite(live.hero.honeyCdMax) && live.hero.honeyCdMax>0) honeyMax=live.hero.honeyCdMax;
-    else if(cd>lastHoneyCd+0.05) honeyMax=Math.max(cd,0.1);
-    lastHoneyCd=cd;
-    const ready=cd<=0, phaseOk=live.phase==='wave' || live.phase==='countdown';
-    const pct=ready?100:Math.round(100*Math.max(0,Math.min(1,1-cd/honeyMax)));
-    const key=pct+'|'+ready+'|'+phaseOk+'|'+Math.ceil(cd);
-    if(key===honeyKey) return;
-    honeyKey=key;
-    honey.style.setProperty('--charge',pct+'%');
-    label(honeyText,ready?'꿀단지':Math.ceil(cd)+'초');
-    honey.setAttribute('aria-label','끈끈이 꿀단지 · '+(ready?'준비됐어요':Math.ceil(cd)+'초 남았어요'));
-    flag(honey,'ready',ready && phaseOk);honey.setAttribute('aria-disabled',String(!ready));
+    if(has) {
+      // The sim reports the full cooldown (cards shorten it); otherwise the value right after a use is the full ring.
+      if(Number.isFinite(h.honeyCdMax) && h.honeyCdMax>0) honeyMax=h.honeyCdMax;
+      else if(cd>lastHoneyCd+0.05) honeyMax=Math.max(cd,0.1);
+      lastHoneyCd=cd;
+      skillHud(honey,'끈끈이 꿀단지','꿀단지',cd,honeyMax,{wait});
+    }
+    // While the horn sounds its button counts the buff down; the cooldown ring takes over afterwards.
+    // A stunned or broken tower is the horn's cue: it wakes them all at once.
+    rallyMax=h.rallyT>0?Math.max(rallyMax,h.rallyT):0;
+    const asleep=!wait && h.rallyCd<=0 && live.towers.some(t=>t.stunned>0 || t.disabled>0);
+    skillHud(rally,'응원 나팔',asleep?'깨워요!':'나팔',h.rallyCd,h.rallyCdMax,
+      {wait,cue:asleep?'멈춘 초소를 깨울 수 있어요':'',live:h.rallyT,liveMax:rallyMax});
+    // The log only rolls from beside a road: a ready button says so until the hero stands there.
+    const far=!wait && h.logCd<=0 && !besideRoad(live);
+    skillHud(log,'통나무 굴리기',far?'길가에서':'통나무',h.logCd,h.logCdMax,{wait:far?'길 옆에 서면 쓸 수 있어요':wait});
   }
   function hud(live,sim) {
     const h=live.hero,w=live.wave;
@@ -514,7 +573,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const tip=live.mode==='story' && (live.phase==='build' || w.nextIn!=null) ? lessons[w.next-1] : '';
     const lines=sim.todo().filter(line=>!bossIntroLeft || line!==bossRule.textContent);
     waveHints.update(w.next,[tip,...lines,...forecastCounters]);
-    honeyHud(live);
+    skillsHud(live);
     visible(boss,live.bosses.length>0 && bossIntroLeft>0);
     visible(bossHp,live.bosses.length>0 && !bossIntroLeft);
     if(live.bosses.length) {
@@ -549,6 +608,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     visible(game,true);screens.sync(live,dt);
     notifications();
     if(screens.blocked()) return;
+    if(supply) {
+      enqueue('보급 도토리 +'+number(supply)+'개를 받았어요','새로 짓거나 초소를 키워요','coin','banner',{duration:2600});
+      supply=0;
+    }
     if(bossIntroLeft) {
       bossIntroLeft=live.bosses.length?Math.max(0,bossIntroLeft-dt):0;
       visible(bossRule,bossIntroLeft>0);

@@ -60,7 +60,7 @@ function antLane(id) {
 function flyingHeight(y, id, t) {
   return Math.max(2.2, y) + 0.105 * Math.sin(t * 6 + id);
 }
-// v2.1 leaf trap pop: how far into its 0.45 s hop an animal is (null when it is not hopping).
+// v2.1 leaf trap pop: a popped animal hops this long (seconds, view only).
 const HOP_TIME = 0.45;
 export class Enemies {
   constructor(scene, assets, batches, terrain, fx, camera, feel) {
@@ -162,6 +162,7 @@ export class Enemies {
   hop(ids) {
     for (const id of ids ?? []) this.hops.set(id, this.clock);
   }
+  // How far into its hop an animal is, 0..1 (null when it is not hopping).
   hopPhase(id) {
     const start = this.hops.get(id);
     if (start === undefined) return null;
@@ -409,6 +410,7 @@ export class Enemies {
       }
     for (const [id, until] of this.staggered) if (until <= this.clock) this.staggered.delete(id);
     for (const [id, until] of this.sticky) if (until <= this.clock) this.sticky.delete(id);
+    for (const [id, start] of this.hops) if (this.clock - start >= HOP_TIME) this.hops.delete(id);
     this.updateDead(dt, s.phase === 'victory' ? this.fx.festivalAge : t, s);
     this.runners.update(dt > 0 || s.phase === 'lost' ? realDt : 0);
     this.hitClock += realDt;

@@ -1,4 +1,6 @@
-// All levels are independent. rate is attacks/s; pulse and beam.rampTime are seconds.
+import { MAX_MONEY } from '../sim/world.js';
+
+// Lv1–5 are independent. rate is attacks/s; pulse and beam.rampTime are seconds.
 // sling: dmg, rate, range, shots, crit
 // cannon: dmg, rate, range, minRange, splash, knock, burst:{count,dmg,splash}
 // fountain: pulse, dmg, range, slow, wet, freezeEvery, freezeDur, knock, pierce
@@ -16,6 +18,8 @@ export const ROLE_TAGS = Object.freeze(['swarm', 'fast', 'armored', 'flying', 'h
 export const TOWER_ORDER = ['sling', 'cannon', 'tree', 'lantern', 'fountain', 'hive', 'shroom', 'mirror'];
 export const COST_MULT = [1, 0.9, 1.6, 2.8, 5];
 const shot = (dmg, rate, range, extra = {}) => ({ dmg, rate, range, ...extra });
+const sling = (dmg, rate, range, extra) => shot(dmg*1.3, rate*1.2, range*1.2, extra);
+export const SLING_PIERCE = Object.freeze({ distance: 1.2, damage: 0.5 });
 const water = (pulse, dmg, slow, range, extra = {}) => ({ pulse, dmg, slow, range, wet: 2, ...extra });
 const hive = (bees, sting, poison, poisonMax = 5, shred = 0, melt = 0) => ({ bees, sting, poison, poisonMax, shred, melt, range: 6, rate: 1 });
 const arc = (dmg, rate, range, chains, jump = 2.5) => ({ dmg, rate, range, chains, jump });
@@ -33,10 +37,10 @@ function family(id, name, role, unlockChapter, baseCost, air, dtype, tags, level
 }
 
 export const TOWERS = {
-  sling: family('sling', '솔방울 새총', '한 마리씩 빠르게 쏴요', 1, 100, true, 'phys',
+  sling: family('sling', '솔방울 새총', '뒤따르는 한 마리까지 빠르게 쏴요', 1, 100, true, 'phys',
     roles('attack', ['fast', 'flying', 'tank'], ['armored', 'swarm']),
     // v2: Lv2 hits 13 (was 12), so the first upgrade adds more damage per acorn than a new Lv1 sling.
-    [shot(7, 1.6, 5.5), shot(13, 1.8, 5.5), shot(22, 2, 6)],
+    [sling(7, 1.6, 5.5), sling(13, 1.8, 5.5), sling(22, 2, 6)],
     // Third/fourth round: the two branches split their prey (`hunt`). The sniper keeps the long reach,
     // the crit and the armour-piercing dart and hits elites, bosses and armour 2.4× (at Lv5 it did
     // 160-200 DPS on anything, the least per acorn of every Lv5 branch); the rapid sling hits runners
@@ -47,13 +51,13 @@ export const TOWERS = {
     // hard per plot), behind the dear mirrors on crowned columns. 2.6× left newcomers stuck in
     // chapter 2 and did not change the no-hive control (the reach, not the multiplier, decides it).
     branch('sniper', '저격 망루', '보스·정예·갑옷 한 마리에 좋아요 · 그들에게 3배, 아주 멀리서',
-      [shot(154, 0.55, 10, { hunt: { mul: 3, tags: ['tank', 'armored'] } }),
-       shot(230, 0.6, 12, { crit: 0.25, hunt: { mul: 3, tags: ['tank', 'armored'] } })],
+      [sling(154, 0.55, 10, { hunt: { mul: 3, tags: ['tank', 'armored'] } }),
+       sling(230, 0.6, 12, { crit: 0.25, hunt: { mul: 3, tags: ['tank', 'armored'] } })],
       { air: true, dtype: 'pierce', limit: 8, strong: ['tank', 'armored', 'flying'], weak: ['swarm'] }),
     // Fifth round: 2.4× (was 1.6×); on its own prey it did half the queen's damage per acorn.
     branch('rapid', '연발 새총', '빠른 적과 하늘 무리에 좋아요 · 그들에게 2.4배',
-      [shot(19, 1.5, 6, { shots: 3, hunt: { mul: 2.4, tags: ['fast', 'flying'] } }),
-       shot(23, 1.8, 6.5, { shots: 4, hunt: { mul: 2.4, tags: ['fast', 'flying'] } })],
+      [sling(19, 1.5, 6, { shots: 3, hunt: { mul: 2.4, tags: ['fast', 'flying'] } }),
+       sling(23, 1.8, 6.5, { shots: 4, hunt: { mul: 2.4, tags: ['fast', 'flying'] } })],
       { strong: ['fast', 'flying'], weak: ['armored', 'swarm'] })),
   cannon: family('cannon', '밤송이 대포', '밤송이가 터져 땅 위의 무리를 맞혀요', 1, 150, false, 'blast',
     roles('attack', ['swarm', 'armored'], ['fast', 'flying', 'hidden']),
@@ -63,11 +67,11 @@ export const TOWERS = {
     // the burst keeps its spikes for close swarms with fewer, lighter shards.
     branch('mortar', '박격포', '갑옷 행렬·큰 적에 좋아요 · 아주 멀리서 갑옷을 깨는 큰 포탄',
       [shot(232, 0.4, 9.5, { minRange: 2, splash: 1.6, knock: 0.6, armorPierce: 0.5 }),
-       shot(363, 0.45, 10.5, { minRange: 2, splash: 1.9, knock: 0.8, armorPierce: 0.5 })],
+       shot(363, 0.45, 10.5, { minRange: 2, splash: 1.45, knock: 0.8, armorPierce: 0.5 })],
       { strong: ['armored', 'tank'], weak: ['fast', 'flying', 'hidden'] }),
     branch('burst', '가시 폭탄', '가까이 몰린 떼에 좋아요 · 터지며 가시가 흩어져요',
-      [shot(111, 0.7, 7, { splash: 1.4, burst: { count: 4, dmg: 33, splash: 1 } }),
-       shot(169, 0.8, 7, { splash: 1.5, burst: { count: 6, dmg: 46, splash: 1 } })],
+      [shot(89, 0.7, 7, { splash: 1.4, burst: { count: 3, dmg: 25, splash: 0.8 } }),
+       shot(135, 0.8, 7, { splash: 1.5, burst: { count: 4, dmg: 34.5, splash: 0.8 } })],
       { strong: ['swarm'], weak: ['fast', 'flying', 'hidden', 'tank'] })),
   fountain: family('fountain', '옹달샘 분수', '물결이 적을 적시고 느리게 해요', 2, 120, false, 'frost',
     roles('support', ['fast'], ['tank'], 'slow'),
@@ -154,10 +158,12 @@ for (const f of Object.values(TOWERS)) {
     if (b.burst) b.burst.dmg *= k;
   });
 }
-export function levelCost(family, level) {
-  return Math.round(TOWERS[family].baseCost * COST_MULT[level - 1]);
+export function levelCost(family, level, discount = 1) {
+  const base = TOWERS[family].baseCost, k = Math.max(0, level - 5);
+  const cost = k ? Math.round(base * COST_MULT[4]) * 1.28 ** k : base * COST_MULT[level - 1];
+  return Math.min(MAX_MONEY, Math.round(Math.round(cost) * discount));
 }
-// Role tags of a family at a level (Lv4–5 use the branch's override when it has one).
+// Role tags of a family at a level (branched towers use the branch's override when it has one).
 export function towerRoles(family, level = 1, key = null) {
   const f = TOWERS[family], b = level >= 4 && key ? f.branches[key] : null;
   return { kind: f.kind, support: f.support, strong: [...(b?.strong ?? f.strong)], weak: [...(b?.weak ?? f.weak)] };
@@ -189,7 +195,9 @@ function targets(b) {
 export function efficiencyMetric(b, crowd) {
   if (!crowd) return singleTarget(b);
   let total = singleTarget(b) * targets(b);
-  if (b.burst) total += b.burst.count * b.burst.dmg * b.rate * 0.6;          // about 60 % of shards land on a body (tower-duel)
+  // A spike lands inside the column with ~60% probability. There it can splash neighbours
+  // on either side, unlike the primary shell aimed at the front of the column.
+  if (b.burst) total += b.burst.count * b.burst.dmg * b.rate * 0.6 * (1+2*b.burst.splash/EFFICIENCY.spacing);
   if (b.bees > 1 && b.poisonMax) total += b.poison * b.poisonMax * (Math.min(b.bees, 3) - 1); // a spread swarm poisons up to 3 bodies
   return total;
 }

@@ -7,33 +7,25 @@ const coinHint='도토리를 주워요';
 const saveForLamp='두더지가 와요 — 반딧불 등 값을 모아요';
 const saveForCannon='다음 무리를 막을 밤송이 대포 값을 모아요';
 const counters={cannon:'대포',hive:'벌집',shroom:'번개',mirror:'햇살',sling:'새총'};
-const groundLane={N:'북쪽',E:'동쪽',W:'서쪽',S:'남쪽'};
 function counterHint(c) {
   const s=c.s;
-  const preview=s.wave.preview;
-  if (!preview.length) return;
-  const needs=forecastNeeds(c);
-  // v2: the armour line only while an armoured row's lane has no tower that lists armour as strong;
-  // otherwise every snail wave sent newcomers to build cannons on fast-animal roads.
-  const armor=forecastNeeds(c,['armored']).length>0;
-  if (!needs.length && !armor) return;
+  const needs=forecastNeeds(c,['hidden','flying','swarm','fast','armored']);
+  if (!needs.length) return;
+  if (needs.some(n=>n.needsAttack)) return '반딧불 등이 밝힌 길에 공격 초소를 세워요';
+  const traits=new Set(needs.map(n=>n.trait)), armor=traits.has('armored');
   const pad=c.plotById.get(s.hero.padPlotId);
   const plot=pad && !pad.towerId ? pad : c.plotById.get(recommend(c));
   if (!plot || plot.towerId) {
     if (!plot && s.plots.some(p=>p.open && !p.towerId)) {
-      if (needs.some(n=>n.trait==='hidden') && s.unlocked.includes('lantern') && s.money<TOWERS.lantern.baseCost)
+      if (traits.has('hidden') && s.unlocked.includes('lantern') && s.money<TOWERS.lantern.baseCost)
         return saveForLamp;
-      if (needs.some(n=>n.trait==='swarm') && s.unlocked.includes('cannon') && s.money<TOWERS.cannon.baseCost)
+      if (traits.has('swarm') && s.unlocked.includes('cannon') && s.money<TOWERS.cannon.baseCost)
         return saveForCannon;
     }
-    if (needs.some(n=>n.trait==='hidden')) return '흙더미 곁에서 두더지를 찾아요';
+    if (traits.has('hidden')) return '흙더미 곁에서 두더지를 찾아요';
     return;
   }
-  // Match the trait weights and tray-order tie break of ui/tray.js.
-  const traits=new Set(preview.flatMap(row=>row.threats ?? row.traits));
-  if (preview.some(row=>row.air)) traits.add('flying');
-  if (needs.some(n=>n.trait==='fast')) traits.add('fast');
-  if (s.wave.nextMod==='swarm') traits.add('swarm');
+  // Use the tray's role weights for threats that still need a counter.
   let card, best=-1;
   for (const o of options(c,plot.id)) {
     if (o.locked || o.limitReached || !o.covers) continue;
@@ -45,19 +37,15 @@ function counterHint(c) {
     if (score>best) { card=o; best=score; }
   }
   if (!card) return;
-  const uncovered=trait=>needs.some(n=>n.trait===trait);
   const names=families=>families.filter(id=>s.unlocked.includes(id)).map(id=>counters[id]).join('·');
-  if (uncovered('hidden') && card.detect) {
-    const routes=needs.filter(n=>n.trait==='hidden').map(n=>n.row.pathId);
-    const path=routes.find(id=>c.coverage.get(plot.id).get(id).families.includes(card.family)) ?? routes[0];
-    const lane=groundLane[path];
-    return '두더지가 와요 — '+(lane ? lane+' 길에 ' : '')+'반딧불 등을 세워요';
+  if (traits.has('hidden') && card.detect) {
+    return '두더지가 와요 — 숲길에 반딧불 등을 세워요';
   }
-  if (uncovered('flying') && card.air) return '하늘로 날아와요 — '+card.name+' 초소에서 막아요';
-  if (uncovered('swarm') && card.family==='cannon') return '다음은 떼로 와요 — 밤송이 대포를 세워요';
-  if (uncovered('swarm') && card.family==='fountain') return '떼로 몰려와요 — 옹달샘 분수로 늦춰요';
-  if (uncovered('fast') && card.family==='sling') return '빠른 족제비가 와요 — 솔방울 새총을 세워요';
-  if (uncovered('fast') && card.family==='fountain') return '빠른 적이 와요 — 옹달샘 분수로 늦춰요';
+  if (traits.has('flying') && card.air) return '하늘로 날아와요 — '+card.name+' 초소에서 막아요';
+  if (traits.has('swarm') && card.family==='cannon') return '다음은 떼로 와요 — 밤송이 대포를 세워요';
+  if (traits.has('swarm') && card.family==='fountain') return '떼로 몰려와요 — 옹달샘 분수로 늦춰요';
+  if (traits.has('fast') && card.family==='sling') return '빠른 족제비가 와요 — 솔방울 새총을 세워요';
+  if (traits.has('fast') && card.family==='fountain') return '빠른 적이 와요 — 옹달샘 분수로 늦춰요';
   if (armor && card.armorGood) {
     return '단단한 적 — '+names([card.family,...['cannon','hive','shroom','mirror'].filter(id=>id!==card.family)])+' 초소가 좋아요';
   }
@@ -90,23 +78,23 @@ function candidates(c) {
   if (!s.towers.length) lines.push('빈 터에 서서 초소를 세워요');
   // v2: crows are slipping through. Point at the pad beside their road, or at the air towers.
   const air=recentAirLeak(c);
-  if (air) lines.push(skyPlot(c,air.path) ? '날아서 빠져나갔어요 — 그 길 빈 터에 새총·벌집을 세워요'
-    : '날아서 빠져나갔어요 — 하늘을 맞히는 새총·벌집을 키워요');
+  if (air) lines.push(skyPlot(c,air.path) ? '날아서 빠져나갔어요 — 추천 터에 하늘을 맞히는 초소를 세워요'
+    : '날아서 빠져나갔어요 — 하늘을 맞히는 초소를 키워요');
+  const onPad=c.towerById.get(c.plotById.get(s.hero.padPlotId)?.towerId);
+  if (onPad?.traitOffer) lines.push('이 초소의 강화 특성을 골라요');
   const counter=counterHint(c);
   if (counter) lines.push(counter);
-  // v2 surge: name the piled lane while there is still time to grow its towers.
-  if (s.wave.nextMod==='surge' && groundLane[s.wave.nextSurge])
-    lines.push(groundLane[s.wave.nextSurge]+' 길로 몰려와요 — 그 길 초소를 키워요');
   const collect=restingPile(c);
   // A big resting pile is worth a reminder at any time; a small one before the first pickup.
   if (collect && (!s.stats.collected || counter===saveForLamp || counter===saveForCannon || restingPile(c,80)))
     lines.push(coinHint);
   if (wantsTree(c)) lines.push(treeHint);
   if (s.towers.length && !c.everUpgrade) lines.push(c.manualUpgrade ? '초소 패드에 서서 강화 버튼(U)을 눌러요' : '초소 패드에 서 있으면 강화돼요');
-  if (!lines.length && s.towers.length && s.money>0) {
+  if (!lines.length && s.towers.length && (s.money>0 || s.towers.some(t=>t.traitOffer))) {
     const t=c.towerById.get(c.plotById.get(recommend(c))?.towerId);
     // v2 growth advice can point at a level the player is still saving for.
-    if (t) lines.push(due(c,t)>s.money ? '추천 초소를 키울 도토리를 모아요' : '추천 초소의 발판에 서서 강화해요');
+    if (t?.traitOffer) lines.push('추천 초소의 발판에서 강화 특성을 골라요');
+    else if (t) lines.push(due(c,t)>s.money ? '추천 초소를 키울 도토리를 모아요' : '추천 초소의 발판에 서서 강화해요');
   }
   if (!lines.length && collect) lines.push(coinHint);
   return lines.slice(0,2);

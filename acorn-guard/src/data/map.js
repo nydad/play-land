@@ -1,62 +1,60 @@
+export const ROAD_ID = 'N';
+export const BURROW = Object.freeze({ dust:5, plotClearance:6, areaDamage:0.5 });
 const bounds = { minX: -36, maxX: 36, minZ: -34.5, maxZ: 37.5 };
 const footprint = { hero: 0.35, tower: 1, padRadius: 0.9, barn: 3.2 };
-const barn = { x: 0, z: 0, r: footprint.barn, doors: { N: [0,-3.6], E: [3.6,0], W: [-3.6,0], S: [0,3.6] } };
-// v1.2: the hero starts beside N3's pad, the opening plot whose Lv1 sling covers the most of lane N.
-const heroStart = [0.5, -9.75];
+const barn = { x: 0, z: 0, r: footprint.barn, doors: { N: [0,-3.6] } };
+const heroStart = [0.5,-9.75]; // Beside the original N3 pad.
 const regions = [
   { chapter: 1, rect: [-13,-33,13,9] },
-  { chapter: 2, rect: [7,-16,36,16] },
-  { chapter: 3, rect: [-36,-19,-7,19] },
-  { chapter: 4, rect: [-16,5.5,16,37.5] },
+  { chapter: 2, rect: [-35,-34.5,-7,-12] },
+  { chapter: 3, rect: [-36,-19,-7,5] },
+  { chapter: 4, rect: [-33,-1,2,22] },
   { chapter: 5, rect: [bounds.minX,bounds.minZ,bounds.maxX,bounds.maxZ] },
 ];
-// v2.1 (playtest: "날아오는 적 경로도 굳이 다를 필요 없고 기존 길 따라서 오도록"): no sky lanes. Flyers follow
-// the four roads above the walkers, so there are four directions to hold, not six.
-const paths = [
-  { id: 'N', chapter: 1, air: false, points: [[-7,-31.5],[-7,-24],[6.5,-24],[6.5,-16.5],[-6.5,-16.5],[-6.5,-9.5],[0,-9.5],barn.doors.N] },
-  { id: 'E', chapter: 2, air: false, points: [[33,6],[26,6],[26,-6],[18.5,-6],[18.5,6],[11.5,6],[11.5,0],barn.doors.E] },
-  { id: 'W', chapter: 3, air: false, points: [[-33,-4.5],[-26,-4.5],[-26,6],[-10,6],[-10,0],barn.doors.W] },
-  { id: 'S', chapter: 4, air: false, points: [[6,34.5],[6,29],[-8,29],[-8,21.5],[8,21.5],[8,14.5],[-5,14.5],[-5,8],[0,8],barn.doors.S] },
+// Each fold starts at its burrow and joins the previous fold's first vertex.
+const folds = [
+  [[-7,-31.5],[-7,-24],[6.5,-24],[6.5,-16.5],[-6.5,-16.5],[-6.5,-9.5],[0,-9.5],barn.doors.N],
+  [[-15,-15],[-15,-21],[-25,-21],[-25,-31.5]],
+  [[-20,2],[-20,-5],[-29,-5],[-29,-15]],
+  [[-12,17],[-23,17],[-23,9],[-10,9],[-10,2]],
+  [[8,27],[8,17],[1,17],[1,25],[-12,25]],
 ];
-const water = [{ chapter: 3, rect: [-18,-19,-15,19] }];
+const points = folds.slice().reverse().flat();
+const paths = [{ id: ROAD_ID, name: '숲길', chapter: 1, air: false, points }];
+const lengths = [0];
+for (let i=1; i<points.length; i++)
+  lengths.push(lengths[i-1] + Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]));
+const burrows = folds.map((fold,i) => {
+  const entryPointIndex = points.indexOf(fold[0]), [[x,z],[tx,tz]] = fold;
+  return { chapter:i+1, pathId:ROAD_ID, entryPointIndex, spawnD:lengths[entryPointIndex], x,z, yaw:Math.atan2(tx-x,tz-z) };
+});
+const water = [{ chapter:3, rect:[-18.5,-18,-16,4.5] }];
 const bridges = [
-  { chapter: 3, kind: 'bridge', rect: [-19,4.8,-14,7.2] },
-  { chapter: 3, kind: 'footbridge', rect: [-19,-9.5,-14,-8] },
+  { chapter:3, kind:'footbridge', rect:[-19.5,-16.1,-15,-13.9] },
+  { chapter:3, kind:'bridge', rect:[-19.5,0.5,-15,3.5] },
 ];
-const beds = (chapter, prefix, positions) => positions.map(([x,z,dx = 0,dz = 2.25], i) => ({
-  id: prefix + (i + 1), chapter, x, z, pad: [x + dx, z + dz],
+// Historical IDs keep built garrisons and practice setups on their sites. v3 re-seated most sites where a
+// post covers more road (tools/site-seats.mjs); `pad` is only the standing spot beside a site now.
+const beds = (chapter,rows) => rows.map(([id,x,z,dx=0,dz=2.25]) => ({
+  id,chapter,x,z,pad:[x+dx,z+dz], ...(id[0]==='H' && {high:true}), ...(id[0]==='T' && {orchard:true}),
 }));
-const diagonal = 2.25 * Math.SQRT1_2;
 const plots = [
-  ...beds(1, 'N', [[-2,-20,-2.25,0],[3,-20,-2.25,0],[-2,-13,2.25,0],[3,-13],
-    [-3.5,-5,0,-2.25],[3,-8],[-3.5,-27.5,2.25,0],[10,-20]]),
-  ...beds(2, 'E', [[22.5,0],[15,2,0,-2.25],[22.5,-9.5,2.25,0],[29.5,0],[7.25,3.75],[8.75,-3.75,2.25,0]]),
-  ...beds(3, 'W', [[-22.5,0.75],[-29.5,1.5],[-13,1.5],[-7,3],[-21.5,9.5]]),
-  { id:'W6', chapter:3, x:-29, z:6, pad:[-29,8.25] },
-  ...beds(4, 'S', [[0,25,2.25,0],[-4.25,18,2.25,0],[4.25,18,-2.25,0],[-11.5,25],
-    [-1.5,11,2.25,0],[3,5.75],[9.5,31.75]]),
-  ...beds(5, 'X', [[4,-3.5,2.25,0],[-3,5.25,-diagonal,-diagonal]]),
-  // v2 (playtest: "설치할 곳이 너무 적다"): two more defence plots per road, placed by the validator.
-  { id:'N10', chapter:1, x:-6.5, z:-21, pad:[-6.5,-18.75] }, { id:'N11', chapter:1, x:-9.5, z:-13, pad:[-9.5,-10.75] },
-  { id:'E10', chapter:2, x:21.5, z:4.5, pad:[21.5,6.75] }, { id:'E11', chapter:2, x:15.5, z:-3, pad:[15.5,-5.25] },
-  { id:'W10', chapter:3, x:-13.5, z:9, pad:[-13.5,11.25] }, { id:'W11', chapter:3, x:-27.5, z:-7.5, pad:[-27.5,-9.75] },
-  { id:'S10', chapter:4, x:-4.5, z:26, pad:[-4.5,23.75] }, { id:'S11', chapter:4, x:0.5, z:32, pad:[0.5,34.25] },
-  // v2.1 (playtest: "타워를 지을 공간은 좀 더"): two more per road, on the outer stretches and bends.
-  { id:'N12', chapter:1, x:1, z:-27, pad:[1,-29.25] }, { id:'N13', chapter:1, x:-9.5, z:-17.5, pad:[-11.75,-17.5] },
-  { id:'E12', chapter:2, x:24, z:8.5, pad:[24,10.75] }, { id:'E13', chapter:2, x:29, z:-4.5, pad:[31.25,-4.5] },
-  { id:'W12', chapter:3, x:-23, z:-4, pad:[-23,-6.25] }, { id:'W13', chapter:3, x:-8, z:8, pad:[-8,10.25] },
-  { id:'S12', chapter:4, x:4.5, z:25, pad:[6.75,25] }, { id:'S13', chapter:4, x:-9, z:18, pad:[-11.25,18] },
-  // v2.1 high ground (HIGH_GROUND.range): between two roads, at least 5.5 m from both. H1 north/east,
-  // H2 north/west, H3 west/south, H4 east/south.
-  { id:'H1', chapter:2, x:7, z:-10.5, pad:[9.25,-10.5], high:true }, { id:'H2', chapter:3, x:-13.5, z:-10.5, pad:[-13.5,-8.25], high:true },
-  { id:'H3', chapter:4, x:-13.5, z:13.5, pad:[-13.5,15.75], high:true }, { id:'H4', chapter:4, x:15, z:17, pad:[15,19.25], high:true },
-  // Orchards: off the roads, only acorn trees grow here (and trees grow nowhere else).
-  { id:'T1', chapter:1, x:-8, z:-3, pad:[-8,-5.25], orchard:true }, { id:'T2', chapter:2, x:8.5, z:11.5, pad:[8.5,9.25], orchard:true },
-  { id:'T3', chapter:3, x:-8.5, z:12.5, pad:[-8.5,14.75], orchard:true }, { id:'T4', chapter:4, x:14.5, z:12.5, pad:[14.5,14.75], orchard:true },
+  ...beds(1, [
+    ['H0',-0.25,-29.75,1.12,1.95], ['N1',-2,-20,0.58,2.17], ['N2',3,-20,0.58,2.17], ['N3',-2,-13,0.58,2.17], ['N4',1.5,-13.75,1.59,-1.59], ['N5',-3,-5,1.59,-1.59], ['N6',3.5,-11,-1.59,1.59], ['N7',-5.75,-6.75,-1.59,-1.59], ['N8',9.25,-20.25,-1.59,-1.59], ['N10',-5.25,-20.25,0,2.25], ['N11',-9.25,-12.5,1.59,1.59], ['N12',-2.25,-27,1.59,1.59], ['N13',-8.5,-20.75,1.12,-1.95], ['T1',-8,-3,-0.58,-2.17],
+  ]),
+  ...beds(2, [
+    ['E1',-19.25,-28.75,1.59,-1.59], ['E2',-16.5,-26.75,0.58,-2.17], ['E3',-4.25,-29.5,-1.59,-1.59], ['E4',-9.25,-17.5,1.59,1.59], ['E5',-21.25,-26.25,-2.25,0], ['E6',-20.75,-18,1.59,-1.59], ['E10',-19.25,-23.75,1.59,1.59], ['E11',-10.25,-28.5,1.95,1.12], ['H1',-12.5,-26,2.17,0.58], ['T2',-31,-21,2.17,-0.58],
+  ]),
+  ...beds(3, [
+    ['H2',-26.75,0.75,-1.13,-1.95], ['T3',-31,1.5,0.58,-2.17], ['W1',-24.5,-11.5,0.58,-2.17], ['W2',-20.25,-10.5,0,-2.25], ['W3',-26.25,-8.75,-1.59,-1.59], ['W4',-23,-8.5,0.58,2.17], ['W5',-25,-2.25,1.59,-1.59], ['W6',-24.25,-18,1.12,1.95], ['W10',-12,-15.5,-1.95,1.12], ['W11',-27.5,-18.5,0.58,2.17],
+  ]),
+  ...beds(4, [
+    ['H3',-13.25,-3.75,0,2.25], ['H4',-25.5,3.75,2.17,-0.58], ['S1',-18,6,1.59,1.59], ['S2',-13,6,1.59,1.59], ['S3',-25.75,12.5,1.59,1.59], ['S4',-27.75,-26.5,1.59,1.59], ['S5',-19.25,19.75,1.59,-1.59], ['S6',-19,13.5,0.58,2.17], ['S7',-22.75,0.25,1.59,1.59], ['S10',-16,12.25,1.12,-1.95], ['S11',-21.25,6.25,-1.59,1.59], ['S12',-7.25,4.5,-1.59,-1.59], ['T4',-29,15,2.17,0.58],
+  ]),
+  ...beds(5, [
+    ['E12',10.75,20.75,-1.59,-1.59], ['E13',-14.75,22,1.59,1.59], ['H5',-5.5,19,-2.25,0], ['S13',-13,13.5,0.58,2.17], ['W12',-4.25,22,1.59,1.59], ['W13',-8.25,22,-1.59,1.59], ['X1',4,22.5,-1.59,-1.59], ['X2',-1.75,20,1.59,1.59],
+  ]),
 ];
-const burrows = paths.map(({ id, points: [[x,z],[nextX,nextZ]] }) => ({
-  pathId: id, x, z, yaw: Math.atan2(nextX - x, nextZ - z),
-}));
 
 function inside(x, z, [left, top, right, bottom], margin = 0) {
   return x >= left - margin && x <= right + margin && z >= top - margin && z <= bottom + margin;
@@ -116,7 +114,9 @@ for (const { chapter, rect } of regions) {
   for (let i = 0, accepted = 0; i < 5000 && accepted < 8; i++) {
     const x = Math.round(random()*68-34)/2, z = Math.round(random()*68-34)/2;
     const d = Math.hypot(x,z);
-    if (!inside(x,z,rect,-0.4) || d < 4.2 || d > 18 || nearPlots(x,z,1.8,1.8) || nearStream(x,z,0.4)) continue;
+    // If the new fold is outside the basket's 18 m radius, use an earlier clearing.
+    const open = i < 2500 ? inside(x,z,rect,-0.4) : regions.some(r => r.chapter<=chapter && inside(x,z,r.rect,-0.4));
+    if (!open || d < 4.2 || d > 18 || nearPlots(x,z,1.8,1.8) || nearStream(x,z,0.4)) continue;
     if (crateSpots.some(p => Math.hypot(x-p.x,z-p.z) < 2.1)) continue;
     crateSpots.push({ x, z, chapter });
     accepted++;

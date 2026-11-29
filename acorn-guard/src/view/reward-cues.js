@@ -27,9 +27,9 @@ export function jackpotFundsPurchase(state, amount) {
   }
   const discount = upgradeDiscount(state);
   return state.towers.some(t => {
-    if (t.level >= 5) return false;
+    if (t.traitOffer) return false;
     const plot = state.plots.find(p => p.id === t.plotId);
-    if (!plot?.open || amount < Math.round(levelCost(t.type, t.level + 1) * discount) - plot.paid) return false;
+    if (!plot?.open || amount < levelCost(t.type, t.level + 1, discount) - plot.paid) return false;
     if (t.level !== 3 || t.branch) return true;
     return Object.entries(TOWERS[t.type].branches).some(([key, branch]) =>
       branch.limit == null || state.towers.filter(other => other.type === t.type && other.branch === key).length < branch.limit);

@@ -1,16 +1,16 @@
 import { clamp, createBeam, createSynth } from './synth.js';
 import { effects } from './effects.js';
 import { createScore } from './music.js';
-import { PAD } from '../data/constants.js';
+import { createRouletteSfx } from './roulette-sfx.js';
 import { feverCues, jackpotFundsPurchase } from '../view/reward-cues.js';
 
 // [maximum starts, rolling window in seconds]. Simultaneous copies share an
 // attack. Their gain rises at most 26%, even if an entire swarm is struck.
 const LIMITS = {
-  hit: [3, 0.06], pop: [4, 0.08], bigPop: [2, 0.12], sling: [3, 0.1],
+  hit: [3, 0.06], logHit: [1, 0.08], pop: [4, 0.08], bigPop: [2, 0.12], sling: [3, 0.1],
   rapid: [1, 0.13], sniper: [2, 0.10], bee: [2, 0.14], hornet: [2, 0.16],
   armor: [2, 0.10], crit: [1, 0.16], multiKill: [1, 0.45], spike: [1, 0.09], coin: [3, 0.11],
-  pay: [1, 0.072], boost: [1, 0.26], auto: [1, 0.28], gold: [2, 0.19], seeds: [1, 0.23],
+  pay: [1, 0.072], rollTick: [1, 0.028], auto: [1, 0.28], gold: [2, 0.19], seeds: [1, 0.23],
   rustle: [1, 0.35], heal: [1, 0.8], drip: [1, 0.32], freeze: [1, 0.18],
   lightning: [2, 0.12], splash: [1, 0.13], roar: [1, 0.75], slam: [1, 0.38],
   falling: [1, 0.15], alarm: [1, 5.8], shell: [1, 0.20], land: [1, 0.14],
@@ -20,10 +20,10 @@ const LIMITS = {
 };
 const DEFAULT_LIMIT = [2, 0.12];
 const MELODIC = new Set([
-  'gold', 'coin', 'pay', 'upgrade', 'sell', 'level', 'pick', 'ready', 'toad',
+  'gold', 'coin', 'pay', 'rollStop', 'rollJackpot', 'rollPick', 'sell', 'level', 'pick', 'ready', 'toad',
   'horn', 'waveClear', 'call', 'alarm', 'bossDefeat', 'chapterClear', 'victory', 'lost', 'chapter', 'combo',
   'goldDrop', 'jackpot', 'luckyStar', 'feverStart', 'feverChime', 'reward-shower', 'reward-ult', 'reward-fever',
-  'reward-star', 'reward-xp', 'reward-rain', 'evolve', 'leak', 'honeyReady',
+  'reward-star', 'reward-xp', 'reward-rain', 'evolve', 'leak', 'honeyReady', 'rally',
 ]);
 const UI = new Set(['click', 'open', 'close', 'error', 'reward-shower', 'reward-ult',
   'reward-fever', 'reward-star', 'reward-xp', 'reward-rain']);
@@ -127,7 +127,7 @@ export function createAudio() {
 
   // Priority 0/1 is for surface details, 2/3 for weapons and pickups, 4/5
   // for decisions and warnings, and 6+ for boss and result phrases.
-  function play(name, event, priority = 2, arg) {
+  function play(name, event, priority = 2, arg, recipe = effects[name]) {
     const now = synth.ctx.currentTime;
     let gate = gates.get(name);
     if (!gate) {
@@ -145,8 +145,17 @@ export function createAudio() {
     const dz = (event?.z ?? heroZ) - heroZ;
     const distance = Math.hypot(dx, dz);
     const volume = 1 - (priority >= 5 ? 0.24 : 0.64) * clamp((distance - 4) / 30, 0, 1);
-    gate.boost = synth.effect(dx, volume, priority, MELODIC.has(name), s => effects[name](s, arg));
+    gate.boost = synth.effect(dx, volume, priority, MELODIC.has(name), s => recipe(s, arg));
   }
+  function rollCue(name, cue, priority, arg) {
+    if (live() && sound) play(name, null, priority, arg, (s, value) => createRouletteSfx(s)[cue](value));
+  }
+  const roulette = {
+    tick: step => rollCue('rollTick', 'tick', 3, step),
+    stop: grade => rollCue('rollStop', 'stop', 5, grade),
+    jackpot: () => rollCue('rollJackpot', 'jackpot', 6),
+    pick: () => rollCue('rollPick', 'pick', 5),
+  };
   function ui(name) {
     if (UI.has(name) && live() && sound) play(name, null, 5);
   }
@@ -224,6 +233,7 @@ export function createAudio() {
           break;
         }
         case 'hit':
+          if (e.by === 'log') break; // logHit supplies the wooden impact, including shield hits.
           play(e.crit ? 'crit' : e.blocked ? 'armor' : 'hit', e, e.crit ? 3 : 1, e.big);
           break;
         case 'dot': play('drip', e, 0); break;
@@ -264,15 +274,18 @@ export function createAudio() {
         case 'rush': play('rush', state.enemies?.find(enemy => enemy.id === e.id), 3); break;
         case 'honey': play('honey', e, 5); break;
         case 'honeyReady': play('honeyReady', null, 2); break;
+        case 'rally': play('rally', null, 5); break;
+        case 'logRoll': play('logRoll', e, 5); break;
+        case 'logHit': play('logHit', e, 2); break;
+        case 'logEnd': play('logEnd', e, 3); break;
+        case 'rallyReady': case 'logReady': play('skillReady', null, 2); break;
         case 'heroEvolve': play('evolve', null, 6); break;
         case 'coinSpawn': play('seeds', e, 0); break;
         case 'coinPick': play(e.golden ? 'gold' : 'coin', e, e.golden ? 4 : 3, e.streak); break;
         case 'coinAuto': play('auto', null, 1); break;
         case 'coinSteal': play('steal', null, 3); break;
         case 'pay': play('pay', null, 3, e.progress); break;
-        case 'boost': play('boost', null, 2, e.t/PAD.boostCap); break;
         case 'build': play('build', null, 5); break;
-        case 'upgrade': play('upgrade', null, 5, e.level); break;
         case 'sell': play('sell', null, 5); break;
         case 'targetMode': play('click', null, 3); break;
         case 'stun': case 'disable': play('dizzy', null, 4); break;
@@ -323,5 +336,5 @@ export function createAudio() {
       if (state.t >= nextAlarm) alarm(state);
     } else if (hp >= 30) nextAlarm = -Infinity;
   }
-  return { unlock, handle, update, ui, setSettings, hush: quiet };
+  return { unlock, handle, update, ui, roulette, setSettings, hush: quiet };
 }

@@ -96,7 +96,8 @@ export const MATCHUP = Object.freeze({
   // v2.1: ants are too light to spring a leaf trap fully.
   swarm: Object.freeze({ phys: 0.5, spring: 0.5 }),
   // v2: crowned elites and bosses wilt under a long sunbeam and a sniper's dart.
-  tank: Object.freeze({ beam: 1.5, pierce: 1.25 }),
+  // v2.1: beams ×2 (was ×1.5) on crowned elites and bosses, the mirror's own targets (a new mirror aims at '강한').
+  tank: Object.freeze({ beam: 2, pierce: 1.25 }),
 });
 // bossCap: one barrage removes at most this fraction of a boss's max HP in total.
 export const ULT = { range: 10, duration: 1.6, count: 14, dmg: 60, waveDmg: 12, bossDamage: 0.35, bossCap: 0.15, splash: 1.6, knock: 0.8 };

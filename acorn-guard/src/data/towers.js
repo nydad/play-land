@@ -27,9 +27,10 @@ const snare = (dmg, rate, range, traps, stun, extra = {}) => ({ dmg, rate, range
 const tree = (income, goldShare = 0, direct = false, waveBonus = 0) => ({ yield: income, goldShare, direct, waveBonus });
 const branch = (id, name, desc, levels, overrides = {}) => ({ id, name, desc, levels, ...overrides });
 const roles = (kind, strong, weak, support = null) => ({ kind, strong, weak, support });
-function family(id, name, role, unlockChapter, baseCost, air, dtype, tags, levels, A, B) {
+// target (v2.1): the target mode a new tower of the family starts with (default 'first'; the player can change it).
+function family(id, name, role, unlockChapter, baseCost, air, dtype, tags, levels, A, B, target = 'first') {
   return { family: id, name, role, unlockChapter, baseCost, air, dtype, ground: true, ...tags,
-    limit: id === 'tree' ? 5 : null, levels, branches: { A, B } };
+    limit: id === 'tree' ? 5 : null, levels, branches: { A, B }, target };
 }
 
 export const TOWERS = {
@@ -116,13 +117,17 @@ export const TOWERS = {
     // Third round: the role tags follow the duels. A beam that has to start over on every new body is
     // poor against swarms and runners and best on long-lived armour, elites and bosses.
     roles('attack', ['tank', 'armored'], ['swarm', 'fast']),
-    // v2: a quarter brighter at every level; elites and bosses also take beam ×1.5 (MATCHUP.tank).
+    // v2: a quarter brighter at every level; elites and bosses also take beam ×2 (MATCHUP.tank, ×1.5 before v2.1).
     // Third round: 15 % brighter again, so the dearest tower leads on its own roads.
     [light(20.1, 6.5), light(40.25, 6.5), light(77.6, 7)],
     // Third round: the lens heats up in 2.5 s (was 4), so it clearly leads on elites and bosses.
     branch('lens', '돋보기', '보스·정예에 좋아요 · 한 적을 빠르게 아주 뜨겁게', [light(76.2, 7, 8, 2.5), light(152.4, 8, 8, 2.5)]),
     branch('prism', '프리즘', '갑옷 무리·정예·하늘에 좋아요 · 빛을 나눠 여럿을 달궈요', [light(67.55, 7, 3, 1.5, 3), light(80.5, 7.5, 3, 1.5, 5)],
-      { strong: ['armored', 'tank', 'flying'], weak: ['swarm'] })),
+      { strong: ['armored', 'tank', 'flying'], weak: ['swarm'] }),
+    // v2.1: a beam heats only while it stays on one body, and "곳간에 가까운" kept jumping to the newest ant or mouse at
+    // the front, so a Lv5 mirror dealt about 1 % of chapter 5's damage. A new mirror starts on '강한' (the largest
+    // body in reach: crowned elites, bosses, beetles), the targets its verb is for.
+    'strong'),
   // v2.1 (playtest: "타워별 특성 잘 드러나도록 반딧불은 없어도될거같고 다른거 찾아서 잘 대체해줘"): the leaf trap
   // replaces the lantern. It is the only tower that works the road ahead of the animals: it flicks leaf-covered
   // spring traps onto the road, and whatever steps on one (a mole digging into it from below too) is popped and

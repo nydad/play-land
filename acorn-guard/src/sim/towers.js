@@ -214,7 +214,7 @@ export function padCommand(c,cmd) {
     if (!o.affordable) return 'money';
     const tower = { id:newId(c),plotId:p.id,type:o.family,level:1,stars:0,branch:null,branchId:null,x:p.x,z:p.z,yaw:0,
       targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,overdrive:0,
-      range:0,targetMode:'first',dmgDealt:0,kills:0,invested:o.cost,buildT:0 };
+      range:0,targetMode:TOWERS[o.family].target ?? 'first',dmgDealt:0,kills:0,invested:o.cost,buildT:0 };
     c.s.money -= o.cost; p.towerId = tower.id; c.s.hero.armT = 0;
     c.s.towers.push(tower); c.towerById.set(tower.id,tower); auras(c);
     c.emit('build',{plotId:p.id,towerId:tower.id,family:o.family}); return;

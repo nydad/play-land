@@ -676,3 +676,24 @@ test('v2.1 crunch waves: one per chapter 1-3, on open roads, never rolled, previ
     }
   }
 });
+
+// v2.1 chapter 5 (TODO §6): chapter 1's species return black in numbers, so many small hits matter there; a new mirror
+// aims at the largest body in reach (its beam heats only while it stays on one).
+test('v2.1 chapter 5: hundreds of black mice, weasels and ants; a new mirror starts on the strongest target', () => {
+  const black = WAVES[4].flatMap(w => w.groups).filter(g => tierOf(g.enemy, 5) === TIERS.length - 1)
+    .reduce((n, g) => n + Math.round(g.count * TUNING.countMul[4]), 0);
+  assert.ok(black >= 400, String(black));
+  assert.deepEqual([...new Set(WAVES[4].flatMap(w => w.groups).filter(g => tierOf(g.enemy, 5) === TIERS.length - 1).map(g => g.enemy))].sort(),
+    ['ant', 'mouse', 'weasel']);
+  assert.ok(WAVES[4].some(w => w.tip?.includes('첫 한 방')));
+  assert.ok(MATCHUP.tank.beam > MATCHUP.tank.pierce);
+  const sim = practiceSim(5, { seed: 2 }), s = sim.state;
+  for (const [plotId, family, mode] of [['N10', 'mirror', 'strong'], ['N8', 'sling', 'first']]) {
+    const p = s.plots.find(x => x.id === plotId);
+    Object.assign(s.hero, { x: p.padX, z: p.padZ });
+    for (let i = 0; i < 30; i++) sim.step(DT);
+    s.money = 5000;
+    ok(sim, { type: 'build', plotId, family });
+    assert.equal(s.towers.find(t => t.plotId === plotId).targetMode, mode, family);
+  }
+});

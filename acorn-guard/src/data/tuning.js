@@ -13,8 +13,11 @@ export const TUNING = {
   coinMul: [0.723, 0.2, 0.131, 0.138, 0.169],
   // v2.1 chapter 3 (2.3 -> 2.7): with the crow pincer the normal bot kept 75-87 of its barn; "2~3장은 기반을 잘 안 다지면
   // 어렵게" asks for 45-75 with bites, and a weak chapter 2 road (the lazy or careless bot's) costs 20-40 more.
-  chapterHpMul: [2.7, 6.6, 2.7, 2.3, 2.3],
-  bossHpMul: [4.5, 2.1, 0.75, 0.86, 0.77],
+  // v2.1 chapter 5 (2.3 -> 2.2): its black mice, weasels and ants carry 2.2x HP and a shield for the same raw HP as the
+  // beetles they replace, and the bear grows (0.77 -> 1.0) so the finale reaches the mirrors' road.
+  chapterHpMul: [2.7, 6.6, 2.7, 2.3, 2.2],
+  // v2.1: the king beetle 0.86 -> 0.8 (it decided the chapter 4 runs that failed outright); the bear 0.77 -> 1.0.
+  bossHpMul: [4.5, 2.1, 0.75, 0.8, 1.0],
   // v2.1 mid-chapter bosses: the boss of the chapter before returns in waves 5-7 (boar in 2, mole king in 3,
   // crow king in 4, king beetle in 5) at its base HP times this.
   returnBossHp: [1, 3.2, 1.3, 1.6, 1.1],

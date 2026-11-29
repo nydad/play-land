@@ -506,7 +506,8 @@ export function makeScreens(overlay, game, api) {
     if(brief.animals.length) {
       head('새 친구는 이렇게 막아요');
       const animals=list();
-      for(const a of brief.animals) row(animals,a.id,a.name,a.good && el('span','good','잘 듣는 초소: '+a.good),
+      // A tower's name in the list never breaks inside: '낙엽 덫' left '덫' alone on a line at 320 px (v2.1 review).
+      for(const a of brief.animals) row(animals,a.id,a.name,a.good && el('span','good','잘 듣는 초소: '+a.good.replaceAll(' ',' ')),
         a.bad && el('span','weak',a.bad),a.tip && el('span','',keepTogether(a.tip)));
     }
     if(!endless && ch.unlock.length) {
@@ -528,7 +529,8 @@ export function makeScreens(overlay, game, api) {
     // v2.1 high ground opened in this chapter: the roads it watches and what it adds.
     if(brief.hills.length) {
       const between=brief.hills.map(h=>roadNames(h.between)).join(', ');
-      tip('hill','언덕 터'+(brief.hills.length>1?' 둘':'')+'('+between+' 길 사이)에 세운 초소는 사거리 +'+hillRange+'%');
+      // ('사거리 +35%' stays on one line: '+35%' was alone on the next one at 360 px.)
+      tip('hill','언덕 터'+(brief.hills.length>1?' 둘':'')+'('+between+' 길 사이)에 세운 초소는 사거리 +'+hillRange+'%');
     }
     if(!endless && s.chapter<=2) tip('tree','도토리 나무는 울타리 친 나무 터에만 심어요');
     panel.append(body,goButton(review?'닫기':'확인했어요 · 시작!',review?pause:startChapter));focus();

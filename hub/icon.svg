@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="play land">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffdb8a"/>
+      <stop offset="1" stop-color="#f3a54e"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#43a6dd"/>
+      <stop offset="1" stop-color="#1c6aa3"/>
+    </linearGradient>
+    <!-- make-icons.mjs squares this off (rx 0) for the full-bleed maskable and Apple icons -->
+    <clipPath id="tile"><rect id="tile-shape" width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="512" height="512" fill="url(#sky)"/>
+    <path d="M0 404c43-22 85-22 128 0s85 22 128 0 85-22 128 0 85 22 128 0v108H0z" fill="url(#sea)"/>
+    <path d="M0 404c43-22 85-22 128 0s85 22 128 0 85-22 128 0 85 22 128 0" fill="none" stroke="#c9ecfa" stroke-width="9" stroke-linecap="round" opacity=".8"/>
+  </g>
+  <!-- make-icons.mjs shrinks this group into the maskable safe zone -->
+  <g id="art" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M190 140v232l200-116z" fill="#9a5222" stroke="#9a5222" stroke-width="64" opacity=".32" transform="translate(0 14)"/>
+    <path d="M190 140v232l200-116z" fill="#5a3526" stroke="#5a3526" stroke-width="64"/>
+    <path d="M190 140v232l200-116z" fill="#fff6df" stroke="#fff6df" stroke-width="26"/>
+    <g transform="translate(106 108) rotate(-18)" stroke="#5a3526" stroke-width="9">
+      <path d="M-34 6q0 46 34 58 34-12 34-58z" fill="#d9813f"/>
+      <path d="M-14 22q2 22 12 30" fill="none" stroke="#f2b071" stroke-width="7"/>
+      <path d="M-44 8q-4-34 44-36 48 2 44 36q-44 8-88 0z" fill="#855033"/>
+      <path d="M0-28q-2-16 10-24" fill="none" stroke-width="10"/>
+    </g>
+    <g transform="translate(404 420) rotate(-24)" stroke="#14263f" stroke-width="8">
+      <path d="M-46 0 -66 -18q6 18 0 36z" fill="#1c2f5e"/>
+      <path d="M-50 0c18-30 72-36 100 0-28 34-82 30-100 0z" fill="#2c4a8a"/>
+      <path d="M-44 6c26 10 60 10 88-4-26 28-70 26-88 4z" fill="#e6eef5" stroke="none"/>
+      <circle cx="26" cy="-6" r="7" fill="#f6c344" stroke-width="5"/>
+    </g>
+  </g>
+</svg>

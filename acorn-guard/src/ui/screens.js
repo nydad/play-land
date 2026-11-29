@@ -9,6 +9,7 @@ import {ENDLESS} from '../data/constants.js';
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,strongLine,weakLine,threatExamples} from './counters.js';
 import {ownedCards} from './perk-effects.js';
 import {chapterBrief,endlessBrief} from './briefing.js';
+import {PLAY_LAND} from '../site.js';
 
 export const eliteIntro=()=>ENEMY_INTRO.elite || '왕관 쓴 정예 · 네 배 튼튼해요 · 도토리도 세 배예요';
 export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-ENDLESS.offset);
@@ -39,6 +40,8 @@ function stackLine(offer,owned) {
 const focusQuery='button:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex="0"]';
 const festivalSeconds=12;
 const goButton=(name,fn)=>button(name,fn,'ag-primary');
+// play land site build only (src/site.js): back to the hub.
+const hubButton=menu=>button('← play land',()=>menu({action:'hub'}),'ag-secondary ag-hub');
 
 function statPair(parent,key,value) {
   const cell=el('div','ag-stat');
@@ -122,6 +125,7 @@ export function makeScreens(overlay, game, api) {
     else if(best.endless) r.append(el('small','','끝없는 숲 · 웨이브 '+best.endless));
     else if(chapters) r.append(el('small','',chapters+'장까지 지켰어요'));
     panel.append(r);focus();
+    if(PLAY_LAND) panel.append(hubButton(menu));
   }
   function endlessButtons(save,backTo) {
     if(save) {
@@ -187,6 +191,7 @@ export function makeScreens(overlay, game, api) {
     panel.append(goButton('계속하기',()=>menu({action:'resume'})),cards,button('길 안내 다시 보기',()=>briefing(state(),true)),
       button('하는 법 · 상성표 · 도감',()=>guide('how')),button('설정',preferences),
       button('처음부터',confirmRestart),button('제목 화면',()=>menu({action:'title'}),'ag-secondary'));
+    if(PLAY_LAND) panel.append(hubButton(menu));
     focus();
   }
   // "내 카드": every owned defence card with its stacks and combined effect (§20.14).

@@ -6,9 +6,9 @@
 
 - 버전: **2.0.0**. 바뀐 것은 [CHANGELOG.md](CHANGELOG.md)에 있다.
 - 플레이: <https://nydad.github.io/play-land/acorn-guard/> (GitHub Pages, v2.0.0) · <https://acorn-defense.web.app/> (Firebase, 이전 판)
-- 앱으로 설치: 폰 브라우저로 게임을 열고 메뉴의 '앱 설치'(사파리는 '홈 화면에 추가')를 누른다. 한 번 켠 뒤로는 인터넷 없이도 된다.
+- 앱으로 설치: 폰 브라우저로 게임을 열고 메뉴의 '앱 설치'(사파리는 '홈 화면에 추가')를 누른다. 한 번 켠 뒤로는 인터넷 없이도 된다. GitHub Pages에서는 참치랜드와 함께 'play land' 앱 하나로 깔린다.
 - 안드로이드 APK(보조): <https://nydad.github.io/play-land/apk/acorn-guard.apk> (APK 7.7MB, Android 6.0 이상. 폰에서 받아 열고 '출처를 알 수 없는 앱 설치'를 허용한다). 빌드는 `npm run apk`, 자세한 것은 [docs/DEPLOY.md](docs/DEPLOY.md#android-앱apk).
-- GitHub Pages 배포: `npm run build` 뒤 `dist/` 내용을 `gh-pages` 브랜치의 `acorn-guard/` 폴더에 올린다(첫 화면은 게임 목록).
+- GitHub Pages 배포: 이 폴더의 `dist/`를 따로 올리지 않는다. 저장소 맨 위의 play land 사이트 빌드(`cd ../hub && npm run site` → `site-dist/`)가 이 게임을 사이트용으로 빌드해 허브와 함께 올린다([README](../README.md), [docs/DEPLOY.md](docs/DEPLOY.md#play-land-사이트github-pages)).
 
 ## 하는 법
 

@@ -84,6 +84,16 @@ Firebase 공개판을 올린 뒤 같은 `dist/`로 갱신한다.
 2. `se-swdp/tuna-land`의 `main`에 push하면 Pages가 1~2분 안에 다시 빌드한다.
 3. `curl -sSL --compressed https://se-swdp.github.io/tuna-land/ | sha256sum`이 `dist/index.html`과 같은지, `node tests/smoke.mjs https://se-swdp.github.io/tuna-land/`가 통과하는지 본다.
 
+## play land 사이트
+
+<https://nydad.github.io/play-land/tuna-land/>는 도토리 수비대와 함께 올리는 play land 사이트의 한 칸이다. 저장소 맨 위의 `hub/build.mjs`(`cd ../hub && npm run site`)가 이 게임을 `PLAY_LAND_SITE=1`로 빌드해 `site-dist/tuna-land/`에 넣는다. 이 값은 `vite.config.js`가 `__PLAY_LAND__`로 넘기고 `src/playland.js`만 읽는다.
+
+- 사이트용 빌드는 허브의 서비스 워커(`../sw.js`)를 등록하고(https와 localhost에서만), 메뉴('처음부터 다시' 위)와 시작 화면에 허브로 돌아가는 `← play land` 단추를 단다. 누르면 진행을 저장하고 허브로 간다. 가로 폰(높이 480px 이하)에서는 메뉴 단추를 카드 왼쪽 위 구석에 둔다(한 줄을 더 쓰면 844×390에서 메뉴가 스크롤된다). 이 규칙도 `playland.js`가 사이트용 빌드에만 넣는다.
+- 페이지의 매니페스트, 아이폰 아이콘과 이름은 `build.mjs`가 허브의 것으로 바꾼다. 이 게임 페이지에서 설치해도 'play land'가 깔린다.
+- 규칙·밸런스는 따로 하는 빌드와 같다. 따로 하는 빌드(`npm run build`)에는 이 코드가 들어가지 않는다(빌드 결과가 같다).
+- 허브의 서비스 워커는 Google Fonts의 Jua를 받을 때 같이 받아 둔다. 받아 둔 것 없이 인터넷이 끊기면 기본 글꼴로 돈다.
+- 저장은 `nydad.github.io` 출처에 따로 남는다(공식 주소의 판과 이어지지 않는다).
+
 ## 출시 브랜치
 
 공개판은 이력 없는 커밋 하나짜리 출시 브랜치와 같은 커밋의 태그로 남긴다. 개발 이력은 `tuna-land` 브랜치에 둔다. 출시 브랜치는 마지막 것 하나만 두고, 앞 판은 태그로 남긴다.

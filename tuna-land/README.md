@@ -2,7 +2,7 @@
 
 얼음 바다 옆 작은 캠프에서 시작해 참치랜드를 만드는 3D 아케이드 경영 게임이다. 참치를 잡아 레이저 고리로 손질하고, 손님에게 팔고, 번 돈으로 설비를 사서 캠프를 키운다. 캠프는 여섯 단계를 거쳐 시장, 왕국, 파티장, 나라가 되고 마지막 페스티벌에서 참치랜드가 된다. 폰과 PC의 브라우저에서 돌고, 화면 글은 모두 한국어다.
 
-- 플레이: <https://tuna-land.web.app/> (GitHub Pages 사본: <https://se-swdp.github.io/tuna-land/>)
+- 플레이: <https://tuna-land.web.app/> (GitHub Pages 사본: <https://se-swdp.github.io/tuna-land/>, play land: <https://nydad.github.io/play-land/tuna-land/>)
 - 버전: **4.1.0**. 바뀐 것은 [CHANGELOG.md](CHANGELOG.md)에 있다.
 
 ## 조작

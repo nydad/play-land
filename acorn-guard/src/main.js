@@ -7,6 +7,7 @@ import { createAudio } from './audio/index.js';
 import { practiceSim } from './game/practice.js';
 import { createSaveStore } from './game/save.js';
 import { ENDLESS } from './data/constants.js';
+import { PLAY_LAND, HUB_URL, registerSiteWorker } from './site.js';
 
 function bounded(raw, fallback, min, max) {
   const n = raw == null || raw === '' ? NaN : Number(raw);
@@ -184,8 +185,15 @@ function boot() {
       case 'pause': pause(true); break;
       case 'resume': pause(false); break;
       case 'title': title(); break;
+      case 'hub': if (PLAY_LAND) void backToHub(); break;
       // The UI shares in the original click handler to retain transient activation.
     }
+  }
+  // play land: like 제목 화면 (the run stays saved at its last checkpoint), then the hub once the save is written.
+  async function backToHub() {
+    title();
+    await Promise.race([saves.flush(), new Promise(resolve => setTimeout(resolve, 1500))]);
+    location.assign(HUB_URL);
   }
   window.addEventListener('storage', e => {
     if (onTitle && (e.key === null || ['acorn-guard-save-v1','acorn-guard-endless-v1','acorn-guard-records-v1'].includes(e.key)))
@@ -274,7 +282,8 @@ window.addEventListener('error', event => { if (event.error) crash(event.error);
 window.addEventListener('unhandledrejection', event => crash(event.reason));
 try { boot(); } catch (error) { crash(error); }
 // Installed from the browser ("앱 설치"), the game also starts offline (public/sw.js). Not in the Android
-// app (its files are on the phone) or on http test servers.
-if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.Capacitor?.isNativePlatform?.()) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+// app (its files are on the phone) or on http test servers. On the play land site the hub's worker does it.
+if ('serviceWorker' in navigator && !globalThis.Capacitor?.isNativePlatform?.()) {
+  if (PLAY_LAND) window.addEventListener('load', () => registerSiteWorker());
+  else if (location.protocol === 'https:') window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }

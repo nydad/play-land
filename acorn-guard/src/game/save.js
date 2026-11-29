@@ -290,6 +290,12 @@ export function createSaveStore({ disabled, toast, onChange, onStorageFailure, h
     for (const job of waiting) job.retryAt = 0;
     retry();
   }
+  // Leaving on purpose (play land's hub button): resolves once the writes waiting now have had their grant.
+  function flush() {
+    flushPending();
+    if (disabled || !locks?.request) return Promise.resolve();
+    return locks.request(LOCK, () => {}).catch(() => {});
+  }
   host.document.addEventListener('visibilitychange', () => { if (host.document.hidden) flushPending(); });
   host.addEventListener('pagehide', () => {
     pageHidden = true;
@@ -315,6 +321,6 @@ export function createSaveStore({ disabled, toast, onChange, onStorageFailure, h
     try { return await locks.request(LOCK, observe); }
     catch { prepared = null; storageFailed(); return undefined; }
   }
-  return { read, readEntry, readForStart, persist, retry, setRunning, get pendingRecordCount() { return records.size; },
+  return { read, readEntry, readForStart, persist, retry, flush, setRunning, get pendingRecordCount() { return records.size; },
     get readOnly() { return !owned || !active || !!active.blocked; } };
 }

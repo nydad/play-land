@@ -324,7 +324,8 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       return;
     }
     const wave=s.wave.next!=null?'다음 웨이브':'이번 웨이브';
-    const nextMode=p.towerId==null?'build':s.hero.swapTowerId===p.towerId?'swap':'tower';
+    // Playtest 3.0.5 ("짓고 나왔다가 다시 근처로가면 정상이거든 짓자마자 그렇게 되도록해줘"): a fresh tower shows the same sheet as on a return.
+    const nextMode=p.towerId==null?'build':'tower';
     const changed=mode!==nextMode || plotId!==p.id || towerId!==p.towerId;
     if(changed) {
       cancelSell();previewKey=null;onBuildPreview?.(null,0);body.scrollTop=0;

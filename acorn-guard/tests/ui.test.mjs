@@ -267,7 +267,7 @@ test('a future site shows its opening stage, then offers cards on that stage',t=
   assert.ok(root.querySelector('.ag-build-list'));
 });
 
-test('a card tap builds at an empty plot, lets you swap, then upgrades normally', t => {
+test('a card tap builds at an empty plot and opens the normal tower sheet at once', t => {
   setupDom(t);
   const sim=createSim({seed:7,manualUpgrade:true,nearTowers:true}), s=sim.state;
   sim.cmd({type:'skipIntro'});
@@ -293,18 +293,15 @@ test('a card tap builds at an empty plot, lets you swap, then upgrades normally'
   const money=s.money;
   sim.step(.25);
   assert.equal(p.towerId,null);
-  cards[choices.indexOf(advised)].click();
-  assert.equal(s.towers[0].type,advised.family);
-  tray.refresh(s,sim);
-  assert.match(option.getAttribute('aria-label'),/초소 바꾸기/);
-  option.click(); option.click();
+  option.click();
+  assert.equal(s.towers[0].type,'mirror');
   assert.equal(s.money,money-mirror.cost);
   assert.equal(s.towers.length,1);
   tray.refresh(s,sim);
+  // Playtest 3.0.5: a fresh tower shows the same management sheet as a return visit, with no card row.
+  assert.equal(root.querySelector('.ag-build-list'),undefined);
   const info=sim.towerInfo(s.towers[0].id);
   assert.equal(info.heatTime,mirror.heatTime);
-  assert.equal(option.getAttribute('aria-pressed'),'true');
-  assert.equal(option.querySelector('.ag-card-damage').textContent,'최근 1분 피해 0');
   assert.equal(root.querySelector('.ag-tray-title').querySelector('button'),undefined);
   const firstUpgrade=root.querySelector('.ag-tower-actions').querySelector('.ag-upgrade');
   assert.equal(firstUpgrade.textContent,'강화 · '+info.nextCost);

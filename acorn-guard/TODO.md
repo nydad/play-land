@@ -2,16 +2,40 @@
 
 [요구사항과 확인 근거](docs/REQUIREMENTS.md) · [버전별 완료 이력](docs/HISTORY.md) · [배포 절차](docs/DEPLOY.md)
 
-## 3.0.0 소유자 플레이테스트
+2026-11-30 소유자 플레이테스트 1차는 3.0.5에서 닫았다("3.0.4까지 하고 나머진 todo로 해서 커밋푸시배포해놔"). 아래는 그때 남긴 일이다. 끝난 것은 [HISTORY](docs/HISTORY.md)로 옮긴다.
 
-- [ ] **리드가 테스트판을 전달한다.** 버전·캐시·허브 카드에 3.0.0을 반영한 같은 소스를 main, GitHub Pages와 Firebase 허브, 단독 Firebase에 게시하고 각각 실제 게임에 들어가 버전을 대조한다. 재접속·오프라인에서 지연 로드되는 `assets/`도 확인한다. [GitHub Pages](https://nydad.github.io/play-land/) · [Firebase 허브](https://play-land.web.app/) · [단독판](https://acorn-defense.web.app/)
-- [ ] **소유자가 한 판을 이어서 플레이한다.** 첫 처치와 첫 강화 회전 시각, 특성·대박을 본 시점, 스테이지별 소요 시간·패배·곳간 체력·남은 도토리를 기록한다. 첫 완주와 재도전·끝없는 숲에 쓴 시간은 따로 적는다. 첫 굴부터 기다림이 긴지, 기존 초소가 새 굴을 얼마나 막는지, 새총·벌·거울과 입구 얼음 샘·가시 폭탄 중 어떤 투자가 유리했는지 남긴다.
-- [ ] **폰의 두 방향을 확인한다.** 390×844 세로와 740×360 가로에서 제목→브리핑→정차 건설→허가 한도·교환·판매→룰렛→보스 경고→클리어를 따라간다. 추천과 겨냥, 통나무 본체·진동, 모션 감소, 카드·보상 후 복귀를 확인한다. 무리가 몰릴 때 지속 프레임·발열·조작 지연, 1.5×의 움직임, 수동 화질과 호환 렌더러의 가독성을 실제 기기에 기록한다. 기기에서 재현되면 배경 복귀·WebView 복구, 1.5× 자세 보간 등 보류 항목을 성능 보고서(`2e0d60e:acorn-guard/docs/PERFORMANCE.md`)와 대조한다.
+## 1. 3.0.5 플레이 확인
 
-## 피드백 반영과 v4.0.0 공개
+- [ ] 소유자가 3.0.5를 한 판 이어서 한다. 스테이지마다 2곳씩 열리는 터와 '터 예정지' 표시가 알아보기 쉬운지, 1~3스테이지 난이도, 퍼센트 통나무, 최근 1분 피해 표시, 날다람쥐·커진 굴(5~8스테이지)을 본다.
+- [ ] 휴대폰 세로 390×844, 가로 740×360에서 건설 카드·강화 버튼 위치, 연속 처치 배지("42 연속 ×42!")가 글자를 가리는지 확인한다.
 
-1. [ ] **스테이지 구간을 다시 잰다.** 피드백이 가리킨 구간부터 `acorn-guard/`에서 `node tools/stage-check.mjs --snap --chapters=2-3 --profiles=normal --seeds=2`처럼 좁혀 잰다. 곳간 체력·분당 처치·시간을 [8개 스테이지 기준](tools/targets.mjs)과 대조한다. 로컬 v3c 새총 사거리·연사 ×1.2, v3e 벌 독과 통합판 값을 비교해 추가 조정을 결정한다. 특히 스테이지 5의 시드 편차, 4·7의 5분 초과 표본, 첫 처치와 계열별 투자 효율을 함께 본다. 대박 없는 숙련·입구 방치 사례는 재현할 때만 추가한다. `tools/balance.mjs`의 `--chapters`는 문서 기준 커밋에서 5까지다. 6~8 검사는 위 스테이지 도구를 사용한다.
-2. [ ] 리드가 수정분을 주제별로 통합하고 `node tests/run.mjs`, `node tools/validate-data.mjs`, 운영 빌드·스모크 및 허브 검사를 통과시킨다. 버전·잠금 파일, 두 Android 앱의 versionName·증가한 versionCode, 웹 캐시·변경 기록을 v4.0.0으로 맞춘다.
-3. [ ] **기존 릴리스 키로 APK 두 개를 만든다.** JDK 21·Android SDK 35가 있는 기기에 `ANDROID_HOME`과 `acorn-guard/android/keystore.properties`·기존 키를 준비한다. `hub/`에서 `npm run apk -- --acorn-guard`를 실행한다. `hub/apk/play-land.apk`와 `hub/apk/acorn-guard.apk`의 버전, 두 인증서와 기존 배포 인증서 일치, 덮어 설치를 확인한다.
-4. [ ] 두 APK를 둔 채 `hub/`에서 `npm run site`와 `npm test`를 실행한다. `site-dist/` 전체를 먼저 `gh-pages`와 Firebase 허브에 올린다. 단독판도 같은 소스 버전으로 게시하고 두 APK 내려받기·게임 진입·오프라인을 확인한다.
-5. [ ] **GitHub 릴리스를 발행한다.** [release.env](../.github/release.env)의 `TAG=v4.0.0`, `TITLE="play land 4.0.0"`와 [공개 노트](../.github/release-notes.md)를 main에 반영한다. [릴리스 워크플로](../.github/workflows/release.yml)는 gh-pages의 `apk/`에서 파일을 가져온다. 릴리스 태그·커밋, APK 둘과 `SHA256SUMS.txt`를 사이트에 올린 파일과 대조한다.
+## 2. 초소 역할과 시너지 (브랜치 `next/roles-synergy`, 미완성)
+
+원문: "연발새총은 또 왜이렇게 약한거같지 다양한 몬스터 타입에 유불리가 있는 구조로 해주고 옹달샘분수 + 번개버섯 조합같은걸로 시너지 낼수있게 해줘", "초소별 특성이 구분되는게 아니라 하나만해도 가장 좋은거 아닌가?"
+
+- [ ] 동물 유형(떼·빠름·갑옷·하늘·숨음·구름·치유·보스)마다 도토리 100당 1등 초소가 있고, 모든 초소·5단계 갈래가 한 유형 이상에서 이기고 한 유형 이상에서 약하게 한다. 한 갈래가 세 유형 이상 1등이면 안 된다. 확인: `node tools/tower-duel.mjs --level=3`, `--level=5`.
+- [ ] 연발 새총을 빠른 적·하늘(날다람쥐 포함)의 최선책으로 올린다. 3.0.3 측정: 5스테이지 첫 웨이브 단독 Lv5 실제 초당 피해 새총 199, 프리즘 거울 1,766, 여왕벌 1,620, 연발 대포 771.
+- [ ] 시너지 3~4개를 한 표로 둔다. 필수: 옹달샘에 젖은 적에게 번개 피해 +50%, 젖은 적 사이로 연쇄 1~2번 더('감전'). 후보: 얼음+대포 깨짐, 뒤집기 함정+새총 치명, 독+거울 가열. 카드·도움말·첫 해금 브리핑에 한 줄씩 알리고 맞을 때 구분되는 효과를 낸다.
+- 브랜치에는 중간에 멈춘 미검증 수정이 있다(작업 지시: 이 항목). 3.0.5 위로 다시 시작하는 편이 빠를 수 있다.
+
+## 3. 휴대폰 성능 (브랜치 `next/mobile-perf`, 미완성)
+
+원문: "렉이좀 심한거같고", "전체적으로 후반가면 렉이좀 심해진다", "모바일에서 성능이 우선이긴해 편의상 pc로 하고있는거긴해"
+
+- [ ] 목표: CPU 4배 감속 휴대폰 흉내(390×844, DPR 3)에서 3·5·7·8스테이지 최다 웨이브 p95 33ms 이하, 봇 없이 플레이어처럼 측정. 3.0.0 마지막 측정: 데스크톱 16.8ms, 휴대폰 66.8~83.5ms. 남은 부담은 주 스레드(적 무리 시뮬·화면 갱신).
+- [ ] 화면 밖·멀리 있는 동물의 자세 갱신을 건너뛰거나 격프레임으로, 떼 동물 완전 인스턴싱, 휴대폰 등급에서 DPR 1.0·입자 예산 축소, 프레임 안 DOM 읽기 제거. 결정성 잠금 테스트는 그대로 통과해야 한다.
+- 브랜치에는 `fa237e2`(봇 없는 측정 도구), `e4312bb`(비활성 적 타이머 건너뛰기)와 중간에 멈춘 미검증 수정이 있다.
+
+## 4. 코드 정리 남은 것 (/simplify 2차)
+
+- [ ] 쓰지 않는 코드: 효과의 `logArrow`, 물·다리 그리기(`MAP.water`·`bridges`는 늘 빈 배열), 쓰이지 않는 export(`ORCHARD_IDS` 등).
+- [ ] 별 릴 CSS 두 세대 규칙 정리, `ui/index.js`의 여섯 갱신 시계를 하나로, 트레이 안내 문구 분기 하나로.
+- [ ] 같은 정보를 여러 곳에 쓰는 것: 길 이름 표(`ROAD_SIDES`), 애벌레→나비 변신 종 이름, 떼 동물 목록, 마지막 웨이브 계산을 데이터 한 곳에서 읽게. 바꾼 뒤 `JSON.stringify(WAVES)`가 같은지 확인한다.
+
+## 5. v4.0.0 공개
+
+1. [ ] 위 1~3을 반영한 뒤 스테이지 구간을 다시 잰다: `acorn-guard/`에서 `node tools/stage-check.mjs --snap --record`(시드 2개, 약 15~20분). 기준은 [targets.mjs](tools/targets.mjs).
+2. [ ] `node tests/run.mjs`, `node tools/validate-data.mjs`, 운영 빌드와 허브 검사를 통과시키고 두 앱의 versionName·versionCode, 웹 캐시, 변경 기록을 v4.0.0으로 맞춘다.
+3. [ ] **기존 릴리스 키로 APK 두 개를 만든다.** JDK 21·Android SDK 35가 있는 기기에서 `ANDROID_HOME`과 `acorn-guard/android/keystore.properties`·기존 키를 준비하고 `hub/`에서 `npm run apk -- --acorn-guard`. 지금 사이트의 APK는 v2.1.1이다(이 PC에는 Android SDK가 없다).
+4. [ ] 두 APK를 `hub/apk/`에 두고 `npm run site`, `npm test` 뒤 `site-dist/`를 gh-pages와 Firebase 허브(`firebase deploy --only hosting --project nydad-labs`, APK는 GitHub Pages로 넘긴다)에, 단독판(`acorn-guard/`에서 `firebase deploy --only hosting:acorn-defense --project nydad-labs`)에 올린다.
+5. [ ] [release.env](../.github/release.env)를 `TAG=v4.0.0`, `TITLE="play land 4.0.0"`로, [공개 노트](../.github/release-notes.md)를 쓰고 main에 올려 릴리스 워크플로를 돌린다.

@@ -182,17 +182,20 @@ function validateCheckpoint(c,cp) {
   need(cp.endless.current===(cp.mode==='endless'?w.latestIndex+1:0) && cp.endless.wave>=cp.endless.current);
   uniqueStrings(cp.seen,id=>has(ENEMIES,id)); uniqueStrings(cp.unlocked,id=>has(TOWERS,id));
   uniqueStrings(cp.openPaths,id=>c.paths.has(id));
-  const plotIds=new Set(c.data.MAP.plots.map(p=>p.id)), towerIds=new Set();
-  need(Array.isArray(cp.plots) && cp.plots.length===plotIds.size);
+  const sites=new Map(c.data.MAP.plots.map(p=>[p.id,p])), towerIds=new Set();
+  const hasOrchard=c.data.MAP.plots.some(p=>p.orchard);
+  need(Array.isArray(cp.plots) && cp.plots.length===sites.size);
   const plots=new Map();
   for (const p of cp.plots) {
-    need(plotIds.has(p.id) && !plots.has(p.id) && whole(p.paid) && num(p.payCarry) && p.payCarry<1);
+    need(sites.has(p.id) && !plots.has(p.id) && whole(p.paid) && num(p.payCarry) && p.payCarry<1);
     plots.set(p.id,p);
   }
   need(Array.isArray(cp.towers));
   for (const t of cp.towers) {
     const p=plots.get(t.plotId);
     need(p && p.towerId===t.id && whole(t.id,1) && t.id<=MAX_ID && !towerIds.has(t.id));
+    const site=sites.get(t.plotId);
+    need(site.chapter<=cp.chapter && (!hasOrchard || !!site.orchard===(t.type==='tree')));
     towerIds.add(t.id);
     need(cp.unlocked.includes(t.type) && has(TOWERS,t.type) && whole(t.level,1) && t.level<=5 && whole(t.invested));
     need(t.stars===undefined || (whole(t.stars) && t.stars<=LUCK.maxStars));

@@ -91,20 +91,20 @@ test('all authored enemy and family references resolve to the production catalog
   }
 });
 
-test('S6 covers the south lane and the validator rejects unreachable plots and ineffective Lv1 ranges',()=>{
-  const plot=MAP.plots.find(p=>p.id==='S6'), south=routes(MAP).get('S');
+test('S2 covers the south lane and the validator rejects unreachable plots and ineffective Lv1 ranges',()=>{
+  const plot=MAP.plots.find(p=>p.id==='S2'), south=routes(MAP).get('S');
   assert.ok(coverage(south,plot.x,plot.z,TOWERS.shroom.levels[0].range+0.5)>=2);
   const oldMap=structuredClone(MAP);
-  Object.assign(oldMap.plots.find(p=>p.id==='S6'),{x:MAP.bounds.maxX-2,z:MAP.bounds.maxZ-2});
-  assert.ok(checkCoverage(oldMap).includes('plot S6 has no lane in reach'));
+  Object.assign(oldMap.plots.find(p=>p.id==='S2'),{x:MAP.bounds.maxX+10,z:MAP.bounds.maxZ+10});
+  assert.ok(checkCoverage(oldMap).includes('plot S2 has no lane in reach'));
   // v2.1: high ground sits between roads and must watch two of them with a boosted sniper.
-  Object.assign(oldMap.plots.find(p=>p.id==='H1'),{x:MAP.bounds.maxX-2,z:MAP.bounds.minZ+2});
+  Object.assign(oldMap.plots.find(p=>p.id==='H1'),{x:MAP.bounds.maxX+10,z:MAP.bounds.minZ-10});
   assert.ok(checkCoverage(oldMap).includes('high plot H1 watches 0 roads'));
-  Object.assign(oldMap.plots.find(p=>p.id==='H2'),{x:-9.5,z:-13});
+  Object.assign(oldMap.plots.find(p=>p.id==='H2'),{x:-6,z:-18});
   assert.ok(checkCoverage(oldMap).includes('high plot H2 hugs a road'));
   const narrow=structuredClone(TOWERS.fountain);
   narrow.levels[0].range=2; // Even with a body radius, this falls inside the minimum plot clearance.
-  const open=MAP.plots.filter(p=>p.chapter<=narrow.unlockChapter).length;
+  const open=MAP.plots.filter(p=>!p.orchard && p.chapter<=narrow.unlockChapter).length;
   assert.deepEqual(checkCoverage(MAP,{fountain:narrow}),['fountain Lv1 covers 2 m of lane from 0/'+open+' open plots']);
 });
 test('trap, fountain and shroom keep usable reach through all five levels of both branches',()=>{
@@ -125,16 +125,20 @@ test('trap, fountain and shroom keep usable reach through all five levels of bot
 test('v2.1: every plot open from chapter 2 whose Lv1 leaf trap reaches a road has room for its whole stock',()=>{
   // Trap spots are the road points k × TRAP.spacing inside the tower's reach (sim/combat.js spotsFor).
   const lanes=routes(MAP), base=TOWERS.trap.levels[0], roads=MAP.paths.filter(p=>!p.air && p.chapter<=2);
-  const spots=(p,reach)=>roads.reduce((n,road)=>{
+  const spots=(p,reach)=>{
     const seen=new Set();
-    for (const g of lanes.get(road.id).segments) {
-      const dx=p.x-g.x, dz=p.z-g.z, along=dx*g.dx+dz*g.dz, half2=reach**2-(dx*g.dz-dz*g.dx)**2;
-      if (half2<=0) continue;
-      const half=Math.sqrt(half2), lo=g.start+Math.max(0,along-half), hi=g.start+Math.min(g.end-g.start,along+half);
-      for (let k=Math.ceil(lo/TRAP.spacing-1e-9); k*TRAP.spacing<=hi+1e-9; k++) seen.add(k);
+    for (const road of roads) {
+      const route=lanes.get(road.id);
+      for (const g of route.segments) {
+        for (let k=Math.ceil((route.length-g.end)/TRAP.spacing); k*TRAP.spacing<=route.length-g.start+1e-9; k++) {
+          const d=route.length-k*TRAP.spacing-g.start;
+          const x=g.x+g.dx*d, z=g.z+g.dz*d;
+          if (Math.hypot(p.x-x,p.z-z)<=reach) seen.add(x.toFixed(6)+','+z.toFixed(6));
+        }
+      }
     }
-    return n+seen.size;
-  },0);
+    return seen.size;
+  };
   let checked=0;
   for (const p of MAP.plots.filter(p=>p.chapter<=2 && !p.orchard)) {
     const reach=base.range*(p.high ? HIGH_GROUND.range : 1);
@@ -142,7 +146,7 @@ test('v2.1: every plot open from chapter 2 whose Lv1 leaf trap reaches a road ha
     checked++;
     assert.ok(spots(p,reach)>=base.traps,p.id+' has '+spots(p,reach)+' spots');
   }
-  assert.ok(checked>=20,checked+' plots');
+  assert.equal(checked,13);
 });
 test('elite introduction and tip explain the crown and its reward',()=>{
   assert.equal(ENEMY_INTRO.elite,'왕관 쓴 정예 · 네 배 튼튼하고 더 세게 물어요 · 도토리도 세 배');

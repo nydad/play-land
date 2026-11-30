@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HIGH_GROUND, NOMINAL_ENEMY_RADIUS } from '../src/data/constants.js';
 import { TOWERS } from '../src/data/towers.js';
+import { MAP } from '../src/data/map.js';
+import { routes, roadLegs } from '../src/sim/world.js';
 import { createSim } from '../src/sim/index.js';
 import { forest } from '../src/sim/_fixtures/forest.js';
 import { reachLine } from '../src/ui/tray.js';
@@ -71,4 +73,19 @@ test('a range card makes the same newly reachable pad eligible for advice and it
   assert.deepEqual(option(after).lanes,['N']);
   assert.ok(option(after).fit>0);
   assert.equal(after.recommendPlotId(),'edge');
+});
+
+test('the four routes draw seven physical legs and placement counts their pavement once',()=>{
+  const geometry=routes(MAP), ids=MAP.paths.map(p=>p.id);
+  const legs=roadLegs(geometry,ids);
+  assert.equal(legs.length,7);
+  const shared=legs.filter(l=>l.roads.length>1);
+  assert.deepEqual(shared.map(l=>[l.roads.join(''),+(l.to-l.from).toFixed(1)]),
+    [['NES',17],['NEWS',50.4],['ES',24]]);
+  near(legs.reduce((n,l)=>n+l.to-l.from,0),226.4);
+  const sim=createSim({mode:'endless'}), card=sim.buildOptions('N3').find(o=>o.family==='sling');
+  assert.deepEqual(card.placement.lanes,ids);
+  near(+card.placement.unique.toFixed(2),29.03);
+  assert.ok(card.placement.length<card.placement.unique);
+  assert.match(reachLine(card.placement),/4개 길 · 약 29m/);
 });

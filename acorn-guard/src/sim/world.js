@@ -94,14 +94,41 @@ export function mergeAt(routes, id, open) {
   for (const other of open) if (other !== id) shared = Math.max(shared, route.shared.get(other) ?? 0);
   return route.length - shared;
 }
+// v2.2 (playtest: "Y자가 이런의미가 아닌데"): the roads merge before the barn, so the open ground roads form a tree of
+// legs: each road's own branch, from its burrow to where it meets another open road, and every stretch two or more
+// roads share after that, listed once (by the first of its roads in `open` order). A leg { route, roads, from, to,
+// head } runs over route distances [from, to] of `route`; `head`: a shared leg that starts where own branches end.
+// Cached per route map and open set.
+const legMemo = new WeakMap();
+export function roadLegs(routes, open) {
+  const memo = legMemo.get(routes);
+  if (memo && memo.open.length === open.length && memo.open.every((id, i) => id === open[i])) return memo.legs;
+  const ids = open.filter(id => routes.get(id) && !routes.get(id).air), legs = [];
+  for (const id of ids) {
+    const route = routes.get(id);
+    let leg = null;
+    for (let i = 1; i < route.points.length; i++) {
+      const from = route.lengths[i - 1], to = route.lengths[i], before = route.length - from;
+      // The roads that walk this segment: those that share at least the way left from its start. The set only grows
+      // toward the barn, and once an earlier road walks it, that road lists the rest of the way.
+      const roads = ids.filter(o => o === id || (route.shared.get(o) ?? 0) >= before - 1e-6);
+      if (roads[0] !== id) break;
+      if (leg && leg.roads.length === roads.length) leg.to = to;
+      else legs.push(leg = { route, roads, from, to, head: !!leg && leg.roads.length === 1 });
+    }
+  }
+  legMemo.set(routes, { open: [...open], legs });
+  return legs;
+}
 export function routes(map) {
   const result = new Map();
   for (const path of map.paths) {
-    const segments = [];
+    const segments = [], lengths = [0];
     let length = 0;
     for (let i = 1; i < path.points.length; i++) {
       const [x,z] = path.points[i-1], [tx,tz] = path.points[i];
       const len = Math.hypot(tx - x, tz - z);
+      lengths.push(length + len);
       if (!len) continue;
       segments.push({ x, z, dx: (tx-x)/len, dz: (tz-z)/len, start: length, end: length + len, yaw: Math.atan2(tx-x,tz-z) });
       length += len;
@@ -112,7 +139,7 @@ export function routes(map) {
       const run = sharedRun(path.points, other.points);
       if (run > 0) shared.set(other.id, run);
     }
-    result.set(path.id, { segments, length, air: path.air, shared });
+    result.set(path.id, { ...path, segments, lengths, length, shared });
   }
   return result;
 }
@@ -134,6 +161,29 @@ export function position(e, route, memory) {
     e.z -= memory.lateral * (s.dx + mix * ((neighbor?.dx ?? s.dx) - s.dx));
   }
   e.yaw = s.yaw;
+}
+export function rankOpening(plots, lanes, score) {
+  let best=null, bestLength=0, bestMiddle=0;
+  for (const p of plots) {
+    const length=score(p);
+    let middle=Infinity;
+    if (length<COVERED) continue;
+    for (const route of lanes) if (!route.air) middle=Math.min(middle,Math.abs(laneSpot(route,p)-route.length/2));
+    if (length>bestLength+1e-6 || (Math.abs(length-bestLength)<=1e-6 && middle<bestMiddle-1e-6)) {
+      best=p; bestLength=length; bestMiddle=middle;
+    }
+  }
+  return best;
+}
+// Route distance of the lane point nearest to (x, z).
+function laneSpot(route,{x,z}) {
+  let best=Number.MAX_VALUE, at=0;
+  for (const seg of route.segments) {
+    const t=Math.max(0,Math.min(seg.end-seg.start,(x-seg.x)*seg.dx+(z-seg.z)*seg.dz));
+    const d=(seg.x+seg.dx*t-x)**2+(seg.z+seg.dz*t-z)**2;
+    if (d<best) { best=d; at=seg.start+t; }
+  }
+  return at;
 }
 // A typical Lv1 circle, and the road length inside a circle that counts as covering the road.
 export const NOMINAL_REACH = 5.5, COVERED = 2;

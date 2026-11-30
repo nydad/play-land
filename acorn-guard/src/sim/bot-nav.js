@@ -2,27 +2,8 @@ import { MAP } from '../data/map.js';
 import { walkable } from './world.js';
 
 const cell = 0.5;
-const { minX, minZ, maxX, maxZ } = MAP.bounds;
-const width = 1 + Math.round((maxX - minX) / cell);
-const height = 1 + Math.round((maxZ - minZ) / cell);
-const size = width * height;
-const terrain = new Map();
+const terrain = new WeakMap();
 const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
-const indexAt = (x,z) => Math.round((x-minX)/cell) + width*Math.round((z-minZ)/cell);
-const point = i => ({ x:minX + (i%width)*cell, z:minZ + Math.floor(i/width)*cell });
-
-function chapterGrid(chapter) {
-  if (!terrain.has(chapter)) {
-    const open = new Uint8Array(size);
-    const world = { data:{ MAP }, foot:MAP.footprint, s:{ chapter, towers:[] } };
-    for (let i=0; i<size; i++) {
-      const { x,z } = point(i);
-      open[i] = walkable(world,x,z);
-    }
-    terrain.set(chapter,open);
-  }
-  return terrain.get(chapter);
-}
 
 // Binary min-heap. Duplicate entries are discarded when a cell has already settled.
 function push(heap, item) {
@@ -52,9 +33,16 @@ function pop(heap) {
   return first.i;
 }
 
-export function navigator(s) {
+export function navigator(s, map = MAP) {
+  const { minX, minZ, maxX, maxZ } = map.bounds;
+  const width = 1 + Math.round((maxX-minX)/cell), height = 1 + Math.round((maxZ-minZ)/cell);
+  const size = width*height;
+  const indexAt = (x,z) => Math.round((x-minX)/cell) + width*Math.round((z-minZ)/cell);
+  const point = i => ({ x:minX + (i%width)*cell, z:minZ + Math.floor(i/width)*cell });
+  if (!terrain.has(map)) terrain.set(map,new Map());
+  const chapters=terrain.get(map);
   let open, layout;
-  const geography={ data:{MAP}, foot:MAP.footprint, s:{chapter:s.chapter,towers:[]} };
+  const geography={ data:{MAP:map}, foot:map.footprint, s:{chapter:s.chapter,towers:[]} };
   const cost = new Float64Array(size), parent = new Int32Array(size);
   const visited = new Uint32Array(size), closed = new Uint32Array(size);
   let search = 0;
@@ -63,8 +51,16 @@ export function navigator(s) {
     if (key === layout) return;
     layout = key;
     geography.s.chapter=s.chapter;
-    open = chapterGrid(s.chapter).slice();
-    const radius = MAP.footprint.tower + MAP.footprint.hero + 0.15;
+    if (!chapters.has(s.chapter)) {
+      const grid=new Uint8Array(size);
+      for (let i=0;i<size;i++) {
+        const {x,z}=point(i);
+        grid[i]=walkable(geography,x,z);
+      }
+      chapters.set(s.chapter,grid);
+    }
+    open = chapters.get(s.chapter).slice();
+    const radius = map.footprint.tower + map.footprint.hero + 0.15;
     for (const t of s.towers) {
       const center = indexAt(t.x,t.z);
       for (let dz=-4; dz<=4; dz++) for (let dx=-4; dx<=4; dx++) {
@@ -102,8 +98,8 @@ export function navigator(s) {
       const t=squared?Math.max(0,Math.min(1,((body.x-a.x)*dx+(body.z-a.z)*dz)/squared)):0;
       return (a.x+t*dx-body.x)**2+(a.z+t*dz-body.z)**2 < radius*radius;
     }
-    if (grazes(MAP.barn,MAP.footprint.barn+MAP.footprint.hero)) return false;
-    for (const t of s.towers) if (grazes(t,MAP.footprint.tower+MAP.footprint.hero)) return false;
+    if (grazes(map.barn,map.footprint.barn+map.footprint.hero)) return false;
+    for (const t of s.towers) if (grazes(t,map.footprint.tower+map.footprint.hero)) return false;
     const steps=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/(0.45*cell));
     for (let k=1; k<=steps; k++) {
       const x=a.x+dx*k/steps, z=a.z+dz*k/steps;

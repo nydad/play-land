@@ -3,30 +3,15 @@ import { PERKS } from '../data/perks.js';
 import { HERO, HONEY, ULT, FEVER, SKILL_CHAPTER } from '../data/constants.js';
 import { navigator } from './bot-nav.js';
 
-// The first placements guard crossings. Leave several north-lane beds free for
-// long-heating mirrors when the final chapter opens.
 const orders = [
-  // The opening sling takes N3, the recommended plot with the most lane; weasel runners need
-  // slings, ant columns the cannon.
-  [['N3','sling'],['N2','cannon'],['N7','sling'],['T1','tree'],['N5','sling'],['N11','cannon'],['N10','sling']],
-  // v2.1: the east trap pops moles up beside the cannon; N1's trap answers the north road's moles (flipped armour later).
-  // H1 is high ground between the north and east roads; a sniper there watches both.
-  [['E6','trap'],['E5','cannon'],['E2','fountain'],['E4','sling'],['N1','trap'],['T2','tree'],['H1','sling'],['E3','sling'],
-    ['E10','sling'],['E11','cannon']],
-  // W3's carpet pops the west bend for W4. v2.1: crows fly the west road; W6 guards its outer bend and H2
-  // (high ground) watches the north and west roads.
-  [['W1','hive'],['W4','sling'],['W3','trap'],['W5','hive'],['W6','hive'],['H2','sling'],['W2','sling'],['W10','hive'],['W11','sling']],
-  // v2 south road: armored columns with healers, and a king beetle that takes off at half health.
-  // Wet the last bend for S6's lightning; hornets and a sniper also reach the air; a mortar works the far turns.
-  [['S6','shroom'],['S5','fountain'],['S2','hive'],['E1','shroom'],['S3','shroom'],['S7','sling'],['S1','cannon'],['S4','hive'],
-    ['H3','cannon'],['S10','shroom'],['S11','hive'],['H4','sling']],
-  // v2.1: the north-lane bed left free for a mirror is N10 (N3 always holds the opening sling): from there a lens heats
-  // on the bear and the crowned beetles over most of their road. X2 and X1 watch the last stretch of all four roads,
-  // where crowned crows dive at the barn: prisms there. Then N6, N8 and N4.
-  [['N10','mirror'],['X2','mirror'],['X1','mirror'],['N6','mirror'],['N8','mirror'],['N4','mirror']],
+  [['N3','sling'],['N2','cannon'],['T1','tree'],['N5','sling'],['N7','cannon']],
+  [['E3','trap'],['H1','sling'],['E5','cannon'],['E2','fountain'],['N1','trap']],
+  [['W3','trap'],['W1','hive'],['H2','sling'],['W2','sling']],
+  [['S2','shroom'],['H3','cannon'],['S3','fountain'],['H4','sling']],
+  [['F1','mirror'],['F2','mirror'],['N4','mirror']],
 ];
-const lengths = new Map(MAP.paths.map(p => [p.id,p.points.slice(1).reduce((sum,[x,z],i) =>
-  sum+Math.hypot(x-p.points[i][0],z-p.points[i][1]),0)]));
+// Fill the remaining bends once the core defence has grown tall.
+const extras = [[['N6','sling']], [['E4','sling'],['E1','cannon']], [['W4','hive']], [], []];
 const cards = new Map(PERKS.map(p=>[p.id,p]));
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const pad = p => ({ x:p.padX, z:p.padZ, radius:0.45, key:p.id });
@@ -38,19 +23,15 @@ const beside = p => {
   const dx=p.padX-p.x, dz=p.padZ-p.z, d=Math.hypot(dx,dz);
   return { x:p.x+dx/d*BESIDE, z:p.z+dz/d*BESIDE, radius:0.18, key:p.id, direct:true };
 };
-const remaining = e => (lengths.get(e.pathId) ?? 100)-e.d;
-// v2: trees grow on the orchard plots (T1, T2) only.
-const homeOpening = [['N3','sling'],['N2','cannon'],['T1','tree'],['N5','sling'],['N7','cannon'],['N11','sling']];
-// v2.1: the extra pads of each road (N12…S13). Bots fill them only once their towers average Lv3 (the
-// expert: Lv4), so the planned defence grows tall before it grows wide. Filling them early spreads the
-// acorns thin: with the Lv3 rule the expert lost chapter 5 on every seed.
-const extras = [[['N12','sling'],['N13','cannon']],[['E12','sling'],['E13','cannon']],[['W12','hive'],['W13','sling']],
-  [['S12','shroom'],['S13','hive']],[]];
 // Honey: drop it on a boss in reach, or on a crowd pressing the barn (remaining road <= barnReach).
 const barnReach = 16;
 
 export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=false,ban=null}={}) {
-  const s=sim.state, nav=navigator(s), plots=new Map(s.plots.map(p=>[p.id,p]));
+  const map=sim.map ?? MAP;
+  const lengths=new Map(map.paths.map(p=>[p.id,p.points.slice(1).reduce((sum,[x,z],i)=>
+    sum+Math.hypot(x-p.points[i][0],z-p.points[i][1]),0)]));
+  const remaining=e=>(lengths.get(e.pathId) ?? 100)-e.d;
+  const s=sim.state, nav=navigator(s,map), plots=new Map(s.plots.map(p=>[p.id,p]));
   const good=skill==='good', lazy=skill==='lazy';
   let rng=2166136261;
   for (const c of String(seed)) rng=Math.imul(rng^c.charCodeAt(0),16777619);
@@ -62,9 +43,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   let anchor=null, stalled=0, moving=false, bypass=null, bypassTime=0;
   let damageSamples=[];
   let lastRetries=s.run.retries, retryWave=null, lastWave=s.wave.latest;
-  const strategy=good?orders:[homeOpening,...orders.slice(1,4),
-    [...orders[4],['N2','mirror'],['N7','mirror']]];
-  const buildOrders=strategy.map(rows=>rows.filter(([id])=>plots.has(id)));
+  const buildOrders=orders.map(rows=>rows.filter(([id])=>plots.has(id)));
   // v2: the upgrade merit reads the roads (sim towerNeeds) from chapter 3. Probe controls: `shuffle`
   // builds, from chapter 3, the attacking tower that fits the plot's roads worst (buildOptions fit);
   // `ban` never builds one family and takes its nearest stand-in instead.
@@ -122,11 +101,11 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     const airOrHidden=s.chapter>=2 || s.wave.preview.some(p=>p.air || p.traits.includes('hidden'));
     const partner=t.type==='fountain' && (t.plotId==='E2' || s.towers.some(o=>o.type==='shroom' && distance(o,t)<=t.range+o.range+1));
     const smart={ sling:airOrHidden || t.plotId==='N7'?'A':'B', cannon:t.plotId==='E5' && s.towers.some(o=>o.branchId==='mortar')?'B':'A',
-      trap:t.plotId==='N1' || t.plotId[0]==='S'?'A':'B', fountain:partner?'A':'B', hive:'B', shroom:['S1','S6'].includes(t.plotId) || t.plotId[0]==='W'?'A':'B', mirror:'A', tree:'B' }[t.type];
-    // Split beams among A2 flocks and west-lane packs. North-lane lenses heat up on the bear.
-    if (s.chapter===5 && t.type==='mirror') return ['N6','X1','X2','E6','W2'].includes(t.plotId)?'B':'A';
-    if (['W3','E6'].includes(t.plotId) && t.type==='trap') return 'B';
-    if (['W4','E3'].includes(t.plotId) && t.type==='sling') return 'A';
+      trap:t.plotId==='N1' || t.plotId[0]==='S'?'A':'B', fountain:partner?'A':'B', hive:'B', shroom:t.plotId==='S2' || t.plotId[0]==='W'?'A':'B', mirror:'A', tree:'B' }[t.type];
+    // The trunk prism splits its beams across arrivals from all four mouths.
+    if (s.chapter===5 && t.type==='mirror') return ['F1','W2'].includes(t.plotId)?'B':'A';
+    if (['W3','E3'].includes(t.plotId) && t.type==='trap') return 'B';
+    if (['H1','H2'].includes(t.plotId) && t.type==='sling') return 'A';
     // The chapter 3 crow king flies the west road past W1: its hornet melts the boss for every tower around.
     if (t.plotId==='W1' && t.type==='hive') return 'B';
     if (partner) return 'A';
@@ -146,59 +125,29 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       } else if (p?.open && (lock.family?!t:t?.level===lock.level) && (lock.family || s.money>0)) return lock;
       lock=null;
     }
-    // Commit the east-side orchard to A2 as soon as the lane opens. Finish one
-    // prism before spending the upgrade budget on the bear's north-lane lenses.
-    if (s.chapter===5) {
-      const t=s.towers.find(o=>o.plotId==='N6');
-      if (t?.type==='tree' && sim.buildOptions('N6').some(o=>o.family===F('mirror') && canBuild(o) && o.affordable))
-        return lock={id:'N6',towerId:t.id,replace:F('mirror')};
-      if (t?.type===F('mirror') && t.level<5 && plots.get('X1')?.towerId) {
-        if (sim.towerInfo(t.id).nextCost-plots.get('N6').paid<=s.money) return lock={id:'N6',level:t.level};
-        return null;
-      }
-    }
-    // v2 west road: rolling hedgehogs shrug off pinecones. Once the south bend has three towers, trade
-    // the outer west slings for storm lightning (the lazy player never notices).
-    if (s.chapter===4 && !lazy && s.money>=600 && s.towers.filter(t=>t.plotId[0]==='S').length>=3) {
-      for (const id of ['W2','W11']) {
-        const pebble=s.towers.find(t=>t.plotId===id && t.type==='sling');
-        if (pebble && sim.buildOptions(id).some(o=>o.family===F('shroom') && canBuild(o)))
-          return lock={id,towerId:pebble.id,replace:F('shroom')};
-      }
+    // A storm shroom at W2 covers rolling animals after S2 has been established.
+    if (s.chapter===4 && !lazy && s.money>=600 && plots.get('S2')?.towerId) {
+      const west=s.towers.find(t=>t.plotId==='W2' && t.type==='sling');
+      if (west && sim.buildOptions('W2').some(o=>o.family===F('shroom') && canBuild(o) && o.affordable))
+        return lock={id:'W2',towerId:west.id,replace:F('shroom')};
     }
     const queue=[...(buildOrders[s.chapter-1] ?? []),...buildOrders.slice(0,s.chapter-1).flat()];
     for (const [id,planned] of queue) {
       const p=plots.get(id);
       if (!p?.open || p.towerId) continue;
       if (planned==='tree' && (s.wave.latest>=24 || s.chapter>=4 ||
-          s.towers.filter(t=>t.type==='tree').length>=(lazy?1:2))) continue;
+          s.towers.some(t=>t.type==='tree'))) continue;
       const family=pick(id,planned);
       const option=sim.buildOptions(id).find(o=>o.family===family);
       if (!canBuild(option)) continue;
       // Save for this placement while coins are still on the ground.
       return option.affordable ? lock={id,family} : null;
     }
-    if (s.chapter===4 && s.money>=1400) {
-      const orchard=s.towers.find(t=>t.type==='tree' && t.plotId==='E1');
-      if (orchard && sim.buildOptions('E1').some(o=>o.family===F('shroom') && canBuild(o)))
-        return lock={id:'E1',towerId:orchard.id,replace:F('shroom')};
-    }
-    // Once the final lanes have basic coverage, trade the remaining harvests for
-    // mirrors on those occupied bends. Keep a reserve to level the new tower.
-    if (s.chapter===5 && s.money>=1200) {
-      // v2: orchard plots grow only trees, so only a tree off the orchard can become a mirror (the bot used to sell its
-      // orchard trees here and then find the mirror card locked).
-      const tree=s.towers.find(t=>t.type==='tree' && sim.buildOptions(t.plotId).some(o=>o.family===F('mirror') && canBuild(o)));
-      if (tree) return lock={id:tree.plotId,towerId:tree.id,replace:F('mirror')};
-      // A lens and a prism screen the armored packs at the west entrance. W3
-      // still reveals the bend for W4, and W1 stays on the crows' road.
-      if (s.wave.latest>=41 && s.money>=3000 && s.towers.every(t=>t.level===5)) {
-        const backstop=s.towers.find(t=>t.plotId==='W5' && t.type==='hive') ??
-          s.towers.find(t=>t.plotId==='W2' && t.type==='sling') ??
-          s.towers.find(t=>t.type==='sling' && t.branchId==='rapid' && t.plotId!=='N5');
-        if (backstop && sim.buildOptions(backstop.plotId).some(o=>o.family===F('mirror') && canBuild(o)))
-          return lock={id:backstop.plotId,towerId:backstop.id,replace:F('mirror')};
-      }
+    // Finish the new trunk batteries before converting a west backstop.
+    if (s.chapter===5 && !lazy && s.money>=3000 && s.towers.every(t=>t.level===5)) {
+      const west=s.towers.find(t=>t.plotId==='W2' && t.type!==F('mirror'));
+      if (west && sim.buildOptions('W2').some(o=>o.family===F('mirror') && canBuild(o) && o.affordable))
+        return lock={id:'W2',towerId:west.id,replace:F('mirror')};
     }
     if (lazy && !retryWave && random()<0.55) return null;
     // v2.1: with the planned towers at Lv3 on average, take the next spare pad of an open road.

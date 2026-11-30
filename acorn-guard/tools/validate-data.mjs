@@ -5,9 +5,9 @@ import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
-import { TOWERS, efficiencyTable, EFFICIENCY } from '../src/data/towers.js';
+import { TOWERS, levelCost, efficiencyTable, EFFICIENCY } from '../src/data/towers.js';
 import * as copy from '../src/data/text.js';
-import { routes, coversLane, coverage, sharedRun, mergeAt } from '../src/sim/world.js';
+import { routes, coversLane, coverage, sharedRun, mergeAt, rankOpening, reachOf } from '../src/sim/world.js';
 
 // Optional during parallel authoring. Missing dependencies of a present module
 // must still surface as errors. The validator never constructs a simulation.
@@ -70,7 +70,7 @@ export function checkCoverage(map=MAP, catalog=TOWERS) {
       // v2.1 high ground: between roads (5.5 m or more from each), and a sniper on it (Lv5 range with
       // the high-ground bonus) watches 8 m or more of two different open roads. v2.2: of each road's own branch,
       // before it meets another open road (the shared stretch counts for neither).
-      const reach=(catalog.sling?.branches.A.levels[1].range??12)*(HIGH_GROUND?.range??1)+NOMINAL_ENEMY_RADIUS;
+      const reach=(catalog.sling??TOWERS.sling).branches.A.levels[1].range*(HIGH_GROUND?.range??1)+NOMINAL_ENEMY_RADIUS;
       const ids=open.filter(path=>!path.air).map(path=>path.id);
       const watched=open.filter(path=>!path.air &&
         coverage(geometry.get(path.id),plot.x,plot.z,reach,mergeAt(geometry,path.id,ids))>=8);
@@ -88,7 +88,7 @@ export function checkCoverage(map=MAP, catalog=TOWERS) {
   }
   for (const family of Object.values(catalog)) {
     if (family.family==='tree') continue; // Its harvest has no attack radius.
-    const plots=map.plots.filter(p=>p.chapter<=family.unlockChapter);
+    const plots=map.plots.filter(p=>!p.orchard && p.chapter<=family.unlockChapter);
     const paths=map.paths.filter(p=>p.chapter<=family.unlockChapter).map(p=>geometry.get(p.id));
     const covered=plots.filter(p=>paths.some(path=>coversLane(path,p,family)));
     if (covered.length<=plots.length/2) errors.push(
@@ -159,29 +159,19 @@ function reachableGrid(map, chapter) {
 // The opening plot the sim recommends first (sim/towers.js firstPlot): the chapter-1 plot whose Lv1
 // sling or cannon covers the most open lane (range + a nominal body), ties toward the lane middle.
 export function openingPlot(map = MAP, catalog = TOWERS) {
-  const geometry=routes(map), lanes=map.paths.filter(p=>p.chapter===1).map(p=>geometry.get(p.id));
-  let best=null, bestLength=0, bestMiddle=0;
-  for (const plot of map.plots.filter(p=>p.chapter===1)) {
-    let length=0;
-    for (const family of ['sling','cannon']) {
-      const reach=(catalog[family]?.levels[0].range??0)+NOMINAL_ENEMY_RADIUS;
-      length=Math.max(length,lanes.reduce((sum,route)=>sum+(route.air && !catalog[family]?.air ? 0 : coverage(route,plot.x,plot.z,reach)),0));
+  const geometry=routes(map), stage=CHAPTERS[0], ids=stage.newPaths, lanes=ids.map(id=>geometry.get(id));
+  const families=stage.unlock.filter(id=>catalog[id]?.kind==='attack' && levelCost(id,1)<=stage.startMoney);
+  return rankOpening(map.plots.filter(p=>p.chapter===1 && !p.orchard),lanes,p=>{
+    let best=0;
+    for (const id of families) {
+      const family=catalog[id], radius=family.levels[0].range*reachOf(p)+NOMINAL_ENEMY_RADIUS;
+      let length=0;
+      for (const [i,route] of lanes.entries()) if (!route.air || family.air)
+        length+=coverage(route,p.x,p.z,radius,mergeAt(geometry,ids[i],ids.slice(0,i)));
+      best=Math.max(best,length);
     }
-    let middle=Infinity;
-    for (const route of lanes) if (!route.air) {
-      let near=Infinity, at=0;
-      for (const seg of route.segments) {
-        const t=Math.max(0,Math.min(seg.end-seg.start,(plot.x-seg.x)*seg.dx+(plot.z-seg.z)*seg.dz));
-        const d=Math.hypot(seg.x+seg.dx*t-plot.x,seg.z+seg.dz*t-plot.z);
-        if (d<near) { near=d; at=seg.start+t; }
-      }
-      middle=Math.min(middle,Math.abs(at-route.length/2));
-    }
-    if (length>bestLength+1e-6 || (Math.abs(length-bestLength)<=1e-6 && middle<bestMiddle-1e-6)) {
-      best=plot; bestLength=length; bestMiddle=middle;
-    }
-  }
-  return best;
+    return best;
+  });
 }
 
 // Each check returns an array of diagnostics (empty means pass). Callers may
@@ -193,7 +183,7 @@ export function checkMap(map = MAP) {
     required(foot[key]===value && (!FOOTPRINT || FOOTPRINT[key]===value),'footprint '+key);
   required(map.barn.r===foot.barn,'barn radius');
   const home=map.regions.find(r=>r.chapter===1).rect;
-  required(Math.abs(home[2]-home[0]-26)<=1 && Math.abs(home[3]-home[1]-42)<=1,'compact opening clearing');
+  required(home[2]-home[0]===26.5 && home[3]-home[1]===39,'compact opening clearing');
   const first=openingPlot(map);
   required(point(map.heroStart) && first && distance(map.heroStart,first.pad)<=4
     && map.plots.every(p=>distance(map.heroStart,p.pad)>foot.padRadius),'hero start beside the recommended opening plot '+first?.id);
@@ -257,17 +247,18 @@ export function checkMap(map = MAP) {
   }
   const grids = map.regions.map(({chapter})=>reachableGrid(map,chapter));
   required(grids[0](map.heroStart),'hero start blocked');
-  // v2: two extra defence plots per road (N10…S11) and four orchards (T1–T4). v2.1: two more per road
-  // (N12…S13) and four high-ground plots (H1–H4).
-  const expectedPlots=[...[8,6,6,7,2].flatMap((n,i)=>Array.from({length:n},(_,j)=>'NEWSX'[i]+(j+1))),
-    ...['N','E','W','S'].flatMap(k=>[k+'10',k+'11',k+'12',k+'13']),'H1','H2','H3','H4','T1','T2','T3','T4'];
+  const expectedPlots = 'N1 N2 N3 N4 N5 N6 N7 E1 E2 E3 E4 E5 H1 W1 W2 W3 W4 H2 H3 H4 S2 S3 F1 F2 T1'.split(' ');
+  for (const [i,count] of [7,6,5,4,2].entries())
+    required(map.plots.filter(p=>!p.orchard && p.chapter===i+1).length===count,'combat unlocks at stage '+(i+1));
   required(map.plots.filter(p=>p.high).every(p=>/^H\d$/.test(p.id)) && map.plots.filter(p=>/^H\d$/.test(p.id)).every(p=>p.high),'high-ground ids');
   required(map.plots.length===expectedPlots.length && expectedPlots.every(id=>map.plots.some(p=>p.id===id)),'plot roster');
-  required(map.plots.filter(p=>p.orchard).every(p=>/^T\d$/.test(p.id)),'orchard ids');
+  const orchards=map.plots.filter(p=>p.orchard);
+  required(orchards.length===1 && orchards[0].id==='T1' && orchards[0].chapter===1,'one opening orchard T1');
   for (const [i,plot] of map.plots.entries()) {
     const p=coordinates(plot), pad=plot.pad, name='plot '+plot.id;
     required(chapterId(plot.chapter) && point(p) && point(pad),name+' shape');
     required(map.plots.slice(i+1).every(q=>distance(p,coordinates(q))>=4.5),name+' plot spacing');
+    required(map.burrows.every(b=>distance(p,coordinates(b))>=6),name+' mouth clearance');
     required(ground.every(path=>toPath(p,path)>=2.6),name+' road clearance');
     required(map.regions.some(r=>r.chapter<=plot.chapter && inside(p,r.rect,foot.tower)),name+' outside open region');
     required(dry(p,foot.tower) && distance(p,coordinates(map.barn))>=foot.barn+foot.tower,name+' overlaps water/barn');
@@ -277,12 +268,12 @@ export function checkMap(map = MAP) {
     required(map.plots.slice(i+1).every(q=>distance(pad,q.pad)>=2*foot.padRadius),name+' overlapping pads');
     required(grids[plot.chapter-1]?.(pad),name+' pad unreachable');
     required(map.regions.some(r=>r.chapter<=plot.chapter && inside(pad,r.rect,foot.padRadius)),name+' pad outside open region');
-    if (plot.id.startsWith('X')) required(ground.filter(path=>toPath(p,path)<=6).length>=2,name+' needs two lanes');
+    if (plot.id.startsWith('F')) required(ground.filter(path=>toPath(p,path)<=6).length>=2,name+' needs two lanes');
   }
   errors.push(...checkCoverage(map));
   for (const c of map.crateSpots) {
     const p=coordinates(c);
-    required(grids[c.chapter-1]?.(p) && dry(p) && distance(p,coordinates(map.barn))<=18
+    required(map.burrows.every(b=>distance(p,coordinates(b))>=3) && grids[c.chapter-1]?.(p) && dry(p) && distance(p,coordinates(map.barn))<=18
       && map.plots.every(q=>distance(p,coordinates(q))>=1.6 && distance(p,q.pad)>=1.6),'crate '+p+' clearance/reach');
   }
   for (const d of map.decor) {
@@ -294,7 +285,7 @@ export function checkMap(map = MAP) {
       && map.paths.every(path=>toPath(p,path)>=2.3)
       && map.plots.every(q=>distance(p,coordinates(q))>=foot.tower+1.2 && distance(p,q.pad)>=foot.padRadius+1.2),name+' clearance');
   }
-  required(map.decor.length>=500 && map.decor.length<=800 && decorKinds.every(k=>map.decor.some(d=>d.kind===k)),'forest roster');
+  required(map.decor.length>=300 && map.decor.length<=550 && decorKinds.every(k=>map.decor.some(d=>d.kind===k)),'forest roster');
   required(map.crateSpots.length>=35 && map.crateSpots.length<=45 && map.regions.every(r=>map.crateSpots.some(c=>c.chapter===r.chapter)),'crate roster');
   for (const gate of map.barricades) {
     const dx=Math.sin(gate.yaw)*0.1, dz=Math.cos(gate.yaw)*0.1;

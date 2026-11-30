@@ -257,7 +257,7 @@ test('§20.9 / D14 / D15 rare loud jackpots, fractional kill values and stars on
 });
 
 test('§20.10 / D8 trees report yield and payback; payback is null past the remaining story',()=>{
-  const sim=createSim({seed:1}), card=sim.buildOptions('N3').find(o=>o.family==='tree');
+  const sim=createSim({seed:1}), card=sim.buildOptions('T1').find(o=>o.family==='tree');
   near(card.yieldPerWave,TOWERS.tree.levels[0].yield*TUNING.treeMul[0]);
   // v2: trees are a long investment (kills pay more, harvests less): a new tree repays in 8–11 waves.
   assert.ok(card.paybackWaves>=8 && card.paybackWaves<=11,'new tree '+card.paybackWaves);
@@ -346,7 +346,7 @@ test('§20.14 / D18 owned-card helper adds stacks like stat()',()=>{
 });
 
 test('§20.15 staggering throws: 15 % for 1.5 s, bosses half, damage ×1.4 per chapter',()=>{
-  const c=arena(), e=mob(c,'mouse',10), boss=mob(c,'boar',40);
+  const c=arena(), e=mob(c,'mouse',10), boss=mob(c,'boar',0);
   Object.assign(c.s.hero,{x:e.x+1,z:e.z});
   act(c);
   for (let i=0;i<120;i++) projectiles(c);
@@ -478,6 +478,7 @@ test('§20.20 the first recommendation covers the most lane; hero starts beside 
   const sim=createSim({seed:2}), s=sim.state, first=sim.recommendPlotId();
   const lane=routes(MAP).get('N'), reach=TOWERS.sling.levels[0].range+0.5;
   const best=Math.max(...s.plots.filter(p=>p.open).map(p=>coverage(lane,p.x,p.z,reach)));
+  assert.equal(first,'N3');
   const plot=s.plots.find(p=>p.id===first);
   near(coverage(lane,plot.x,plot.z,reach),best,1e-6);
   assert.ok(Math.hypot(s.hero.x-plot.padX,s.hero.z-plot.padZ)<=4);

@@ -7,7 +7,7 @@ import { canStar, giveStar, starUps, starPool, starBonus, spinStar } from './luc
 import { starLine } from '../data/text.js';
 import { ENEMIES } from '../data/enemies.js';
 import { threatsOf } from './roles.js';
-import { mergeAt } from './world.js';
+import { mergeAt, rankOpening } from './world.js';
 
 const BOOST_BUY=10;
 export function price(c,t) { return t.level < 5 ? Math.round(levelCost(t.type,t.level+1)*c.discount) : 0; }
@@ -238,7 +238,7 @@ function lv1Reach(c,p,family) {
   return {range:rangeOf(c,family,base.range,reachOf(p)),minRange:base.minRange??0,air:f.air};
 }
 // Length is the best individual route; roads that share a stretch never add its length together.
-const noReach=Object.freeze({lanes:Object.freeze([]),branches:Object.freeze([]),shared:Object.freeze([]),best:null,length:0});
+const noReach=Object.freeze({lanes:Object.freeze([]),branches:Object.freeze([]),shared:Object.freeze([]),best:null,length:0,unique:0});
 function plotCoverage(c,p,b) {
   if (!p || !b.range) return noReach;
   const open=c.s.openPaths;
@@ -250,10 +250,14 @@ function plotCoverage(c,p,b) {
   const cached=c.placementCache.get(key);
   if (cached) return cached;
   const lanes=[], branches=[], shared=[];
-  let best=null, length=0;
+  let best=null, length=0, unique=0;
+  const earlier=[];
   for (const id of open) {
     const path=c.paths.get(id);
     const total=lengthInRange(path,p,b);
+    // Only the prefix before the first join with an earlier route adds new pavement.
+    unique+=earlier.length ? lengthInRange(path,p,b,mergeAt(c.paths,id,earlier)) : total;
+    earlier.push(id);
     if (total<COVERED) continue;
     lanes.push(id);
     if (total>length) { length=total; best=id; }
@@ -262,7 +266,7 @@ function plotCoverage(c,p,b) {
     if (own>1e-6) branches.push(id);
     if (total-own>1e-6) shared.push(id);
   }
-  const result=Object.freeze({lanes:Object.freeze(lanes),branches:Object.freeze(branches),shared:Object.freeze(shared),best,length});
+  const result=Object.freeze({lanes:Object.freeze(lanes),branches:Object.freeze(branches),shared:Object.freeze(shared),best,length,unique});
   c.placementCache.set(key,result);
   return result;
 }
@@ -635,28 +639,8 @@ function upgradeRow(c,t,b,nb,now,n,cost) {
 export function firstPlot(c) {
   const s=c.s, open=s.openPaths.map(id=>c.paths.get(id));
   const families=s.unlocked.filter(f=>TOWERS[f].kind==='attack' && levelCost(f,1)<=s.money && buildable(s,f));
-  let best=null, bestLength=0, bestMiddle=0;
-  for (const p of s.plots) if (p.open && !p.towerId) {
-    let length=0, middle=Number.MAX_VALUE;
-    for (const family of families) if (siteAllows(c,p,family))
-      length=Math.max(length,plotCoverage(c,p,lv1Reach(c,p,family)).length);
-    if (length<COVERED) continue;
-    for (const route of open) if (!route.air) middle=Math.min(middle,Math.abs(laneSpot(route,p)-route.length/2));
-    if (length>bestLength+1e-6 || (Math.abs(length-bestLength)<=1e-6 && middle<bestMiddle-1e-6)) {
-      best=p; bestLength=length; bestMiddle=middle;
-    }
-  }
-  return best;
-}
-// Route distance of the lane point nearest to (x, z).
-function laneSpot(route,{x,z}) {
-  let best=Number.MAX_VALUE, at=0;
-  for (const seg of route.segments) {
-    const t=Math.max(0,Math.min(seg.end-seg.start,(x-seg.x)*seg.dx+(z-seg.z)*seg.dz));
-    const d=(seg.x+seg.dx*t-x)**2+(seg.z+seg.dz*t-z)**2;
-    if (d<best) { best=d; at=seg.start+t; }
-  }
-  return at;
+  return rankOpening(s.plots.filter(p=>p.open && !p.towerId && !orchardOf(c,p.id)),open,p=>
+    families.reduce((best,f)=>Math.max(best,plotCoverage(c,p,lv1Reach(c,p,f)).unique),0));
 }
 // The open plot that best covers a road (or a sky lane) for an affordable air attacker. v2.1: flyers
 // follow the roads, so this is the pad beside the road they slipped through on.
@@ -843,19 +827,17 @@ export function towerNeeds(c) {
 // v2 growth advice (recommend). Trees are what keep later chapters' wallets full.
 const GROW={
   full:4,        // mean defender level on the front road at which it gets another tower (measured: Lv4 beats Lv2/Lv3 targets in chapters 1-2)
-  trees:2,       // one tree per chapter, at most this many
   treeEarly:4,   // tree levels come first only in a chapter's first waves (invest early, defend late)
   treeBarn:0.9,  // ... and while the barn is at least this full
   treeWaves:8,   // ... and when the level repays itself within this many waves of harvest
   treeLevel1:3,  // chapter 1 trees stop here
 };
-// The open tree plot nearest the hero while a story run has fewer trees than its chapter (at most
-// GROW.trees), at least three attackers and the acorns for a sapling.
+// Plant the orchard after establishing the opening defence.
 function orchardPlot(c) {
   const s=c.s;
   if (s.mode!=='story' || !s.unlocked.includes('tree') || s.money<levelCost('tree',1)) return null;
   const trees=s.towers.filter(t=>t.type==='tree').length;
-  if (trees>=Math.min(s.chapter,GROW.trees) || s.towers.length-trees<3 || s.wave.latest<2) return null;
+  if (trees>0 || s.towers.length-trees<3 || s.wave.latest<2) return null;
   let best=null;
   for (const p of s.plots) if (p.open && !p.towerId && orchardOf(c,p.id) && (!best || dist2(p,s.hero)<dist2(best,s.hero))) best=p;
   return best;

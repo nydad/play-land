@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { Layers, place, pose } from './instances.js';
 import { sampleRoute } from './camera.js';
-import { mergeAt } from '../sim/world.js';
+export { roadLegs } from '../sim/world.js';
+import { mergeAt, roadLegs } from '../sim/world.js';
 
 // v2.1 road colours (북 blue, 동 pink, 서 mint, 남 violet; playtest: "어느 쪽에서 오는지"). The ground
 // chevrons, the burrow markers, the minimap and the edge arrows paint a road the same colour, so "the blue
@@ -16,32 +17,6 @@ export const CHEVRON_RUN = 10.5;
 // v2.2: a stretch that several roads share after they meet wears chevrons of this colour (no single road's).
 export const SHARED_TINT = 0xfff1cd;
 
-// v2.2 (playtest: "Y자가 이런의미가 아닌데"): the roads merge before the barn, so the open ground roads form a tree of
-// legs: each road's own branch, from its burrow to where it meets another open road, and every stretch two or more
-// roads share after that, listed once (by the first of its roads in `open` order). A leg { route, roads, from, to,
-// head } runs over route distances [from, to] of `route`; `head`: a shared leg that starts where own branches end.
-// `routes`: view routes (camera.js routesOf). Cached per open set.
-const legMemo = new WeakMap();
-export function roadLegs(routes, open) {
-  const memo = legMemo.get(routes);
-  if (memo && memo.open.length === open.length && memo.open.every((id, i) => id === open[i])) return memo.legs;
-  const ids = open.filter(id => routes.get(id) && !routes.get(id).air), legs = [];
-  for (const id of ids) {
-    const route = routes.get(id);
-    let leg = null;
-    for (let i = 1; i < route.points.length; i++) {
-      const from = route.lengths[i - 1], to = route.lengths[i], before = route.length - from;
-      // The roads that walk this segment: those that share at least the way left from its start. The set only grows
-      // toward the barn, and once an earlier road walks it, that road lists the rest of the way.
-      const roads = ids.filter(o => o === id || (route.shared.get(o) ?? 0) >= before - 1e-6);
-      if (roads[0] !== id) break;
-      if (leg && leg.roads.length === roads.length) leg.to = to;
-      else legs.push(leg = { route, roads, from, to, head: !!leg && leg.roads.length === 1 });
-    }
-  }
-  legMemo.set(routes, { open: [...open], legs });
-  return legs;
-}
 // Where a road's own branch ends among the open roads (route distance): its length when it meets none.
 export const ownEnd = mergeAt;
 

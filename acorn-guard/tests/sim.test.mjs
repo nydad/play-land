@@ -210,13 +210,13 @@ test('v2.1 leaf trap: it lays 1.8 m ahead of the newest arrival; the flip lays 0
     }
   };
   let c=arena(), t=station(c,'E2','trap');
-  const newest=spawn(c,'mouse','E',1,false,29), ahead=spawn(c,'mouse','E',1,false,40);
+  const newest=spawn(c,'mouse','E',1,false,4), ahead=spawn(c,'mouse','E',1,false,9);
   act(c);
   const [first]=c.s.traps;
   near(first.d,spotAfter(c,t,newest.d+TRAP.lead));
   assert.equal(t.targetId,newest.id); assert.notEqual(t.targetId,ahead.id);
   c=arena(); t=station(c,'E2','trap'); t.level=4; t.branch='A'; auras(c);
-  const beetle=spawn(c,'beetle','E',1,false,40); spawn(c,'mouse','E',1,false,29);
+  const beetle=spawn(c,'beetle','E',1,false,9); spawn(c,'mouse','E',1,false,4);
   act(c);
   near(c.s.traps[0].d,spotAfter(c,t,beetle.d+TRAP.heavyLead));
   assert.equal(t.targetId,beetle.id);
@@ -373,7 +373,7 @@ test('v2.1 leaf trap: selling takes its traps away, a retry and a new chapter cl
   const sim=practiceSim(3,{seed:4,manualUpgrade:true}), s=sim.state;
   assert.equal(s.phase,'build');
   const traps=s.towers.filter(t=>t.type==='trap');
-  assert.deepEqual(traps.map(t=>t.plotId+'/'+t.branchId).sort(),['E6/carpet','N1/flip']);
+  assert.deepEqual(traps.map(t=>t.plotId+'/'+t.branchId).sort(),['E3/carpet','N1/flip']);
   const stock=t=>TOWERS.trap.branches[t.branch].levels[t.level-4].traps;
   const owned=t=>s.traps.filter(q=>q.owner===t.id).length;
   for (let i=0;i<ticksFor(15);i++) sim.step(DT);
@@ -493,13 +493,13 @@ test('poison ticks deal damage without refreshing the direct hit flash or direct
 });
 
 test('butterflies keep their own lateral and route spacing on the parent wave',()=>{
-  const c=arena(), e=mob(c,'caterpillar',4);
+  const c=arena(), e=mob(c,'caterpillar',2);
   strike(c,e,Math.ceil(e.hp),'beam'); deaths(c);
   const kids=c.s.enemies.filter(k=>k.hp>0);
   assert.equal(kids.length,2);
   assert.ok(c.events.filter(ev=>ev.type==='spawn').every(ev=>!ev.bush));
   for (const k of kids) assert.deepEqual([k.type,k.wave,k.pathId,k.flying],['butterfly',1,'N',true]);
-  near(kids[0].x,e.x-0.5); near(kids[1].x,e.x+0.5);
+  near(kids[0].x,e.x+0.5); near(kids[1].x,e.x-0.5);
   near(kids[1].d-kids[0].d,0.6);
   const straight=c.paths.get('N').segments[1], midpoint=(straight.start+straight.end)/2;
   const travelTicks=ticksFor((midpoint-kids[0].d)/ENEMIES.butterfly.speed);
@@ -665,22 +665,22 @@ function until(sim,condition,maxTicks=1200) {
   for (let i=0;i<maxTicks && !condition();i++) sim.step(DT);
   assert.ok(condition(),'condition missed in '+sim.state.phase+' at t='+sim.state.t);
 }
-test('build options report Lv1 lane coverage on W6 and ground-only cards remain buildable',()=>{
+test('build options report Lv1 lane coverage on W3 and ground-only cards remain buildable',()=>{
   const data=quietField();
-  const w6=MAP.plots.find(p=>p.id==='W6');
-  data.MAP={...MAP,heroStart:w6.pad};
+  const w3=MAP.plots.find(p=>p.id==='W3');
+  data.MAP={...MAP,heroStart:w3.pad};
   data.CHAPTERS[0]={...data.CHAPTERS[0],newPaths:MAP.paths.map(p=>p.id)};
   const sim=createSim({mode:'endless',data});
   const lanes=Array.from(routes(data.MAP).values());
-  const options=sim.buildOptions('W6');
+  const options=sim.buildOptions('W3');
   for (const option of options) {
     const f=TOWERS[option.family], base=f.levels[0];
     const expected=f.family==='tree' || lanes.some(lane=>
-      (!lane.air || f.air) && coverage(lane,w6.x,w6.z,(base.range??0)+0.5)>=2);
+      (!lane.air || f.air) && coverage(lane,w3.x,w3.z,(base.range??0)+0.5)>=2);
     assert.equal(option.covers,expected,option.family);
   }
   sample(sim,{type:'skipIntro'}); ticks(sim,ticksFor(PAD.dwell));
-  sample(sim,{type:'build',plotId:'W6',family:'cannon'});
+  sample(sim,{type:'build',plotId:'W3',family:'cannon'});
 });
 test('recommendation requires an affordable unlocked family covering two meters of one open lane',()=>{
   const data=quietField(levelCost('fountain',1));
@@ -800,7 +800,7 @@ test('multiKill counts a rolling burst once at its centroid',()=>{
   assert.deepEqual(burst(22,[second.end]),[]); // Tick 0 has expired.
   const [event]=burst(31,[second.end+1,second.end+2,second.end+3]); // Tick 10 is exactly 0.35 s old.
   const [bx,bz]=MAP.paths.find(p=>p.id==='N').points[2];
-  assert.equal(event.count,6); near(event.x,(2*second.x+1+4*bx)/6); near(event.z,bz+1);
+  assert.equal(event.count,6); near(event.x,(2*second.x+1+4*bx)/6); near(event.z,bz-1);
   assert.deepEqual(burst(32,[0,0,0,0]),[]);
   assert.deepEqual(burst(52,[0]),[{type:'multiKill',count:5,x:first.x,z:first.z}]);
   assert.deepEqual(burst(74,[0]),[]); // Previously reported kills cannot be reused.
@@ -1054,10 +1054,10 @@ test('owned perk effects alter actual stats, prices and branch damage',()=>{
   near(sim.towerInfo(t.id).dps,roundDamage(shotDps(TOWERS.sling.branches.B.levels[0],t.stars)*stackedMul('allDmg',2)));
 });
 
-test('bot routes reach opened pads across the river with all 29 towers built',()=>{
+test('bot routes reach opened pads with all 25 compact sites occupied',()=>{
   const s={chapter:5,gen:0,towers:MAP.plots.map(p=>({...p,plotId:p.id}))};
   const nav=navigator(s), world={data:{MAP},s,foot:MAP.footprint};
-  for (const p of MAP.plots) {
+  for (const p of [...MAP.plots,...MAP.burrows.map(b=>({id:b.pathId,pad:[b.x,b.z]}))]) {
     let previous={x:MAP.heroStart[0],z:MAP.heroStart[1]};
     const end={x:p.pad[0],z:p.pad[1]}, route=nav.route(previous,end);
     assert.ok(route.length,p.id);
@@ -1071,6 +1071,19 @@ test('bot routes reach opened pads across the river with all 29 towers built',()
     }
     assert.ok(Math.hypot(previous.x-end.x,previous.z-end.z)<MAP.footprint.padRadius,p.id);
   }
+});
+
+test('navigation uses each map’s bounds and crosses water only on the open bridge',()=>{
+  const map={...MAP, bounds:{minX:80,maxX:100,minZ:0,maxZ:12},
+    regions:[{chapter:1,rect:[80,0,100,12]}], water:[{chapter:1,rect:[88,0,92,12]}],
+    bridges:[{chapter:1,rect:[87,8,93,10]}]};
+  const s={chapter:1,towers:[],gen:0}, world={data:{MAP:map},s,foot:map.footprint};
+  const from={x:84,z:2}, to={x:96,z:2};
+  assert.ok(!walkable(world,90,2) && walkable(world,90,9));
+  const way=navigator(s,map).route(from,to);
+  assert.deepEqual(way.at(-1),to);
+  assert.ok(way.some(p=>p.z>=8));
+  assert.deepEqual(navigator(s,{...map,bridges:[]}).route(from,to),[]);
 });
 
 test('identical bot inputs, simulation seeds and commands replay identical state and events',()=>{
@@ -1978,7 +1991,7 @@ test('maximum-load tick measurement with 300 active enemies and every plot armed
   cp.unlocked=[...TOWER_ORDER]; cp.openPaths=MAP.paths.map(p=>p.id);
   cp.towers=cp.plots.map((p,i)=>{
     p.towerId=++cp.nextId;
-    return {id:p.towerId,plotId:p.id,type:['sling','cannon','hive','shroom','mirror'][i%5],
+    return {id:p.towerId,plotId:p.id,type:p.id==='T1'?'tree':['sling','cannon','hive','shroom','mirror'][i%5],
       level:3,branch:null,branchId:null,invested:400,dmgDealt:0,kills:0,targetMode:'first',cooldown:0,pulses:0,chapterDamage:0};
   });
   cp.nextId++; save.checkpoints.chapter=null;

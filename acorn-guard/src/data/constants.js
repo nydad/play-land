@@ -171,7 +171,11 @@ export const SLOT = Object.freeze({
   weights: Object.freeze({ acorns: 30, dmg: 12, rate: 12, range: 12, cheap: 14, fever: 10, ult: 10 }),
   tiers: Object.freeze([{ id: 'normal', weight: 70, mul: 1 }, { id: 'big', weight: 25, mul: 2 }, { id: 'jackpot', weight: 5, mul: 1 }]),
   size: Object.freeze({ dmg: 0.05, rate: 0.05, range: 0.5, cheap: 3 }),
-  cap: Object.freeze({ dmg: 0.5, rate: 0.3, range: 3, cheap: 12 }),
+  // 3.0.12 halved the caps (3.0.9-3.0.11: dmg 0.5, rate 0.3, range 3): the simulation pass found a full set of buffs, which a run reaches
+  // by stage 12-16, turning every late stage into barn 100 for every bot while the same campaign without crates was tense. The
+  // size of one draw (the owner's +5%, +0.5 m) stays. legacyCap is what an older save may still carry; a load trims it to cap.
+  cap: Object.freeze({ dmg: 0.25, rate: 0.15, range: 1.5, cheap: 12 }),
+  legacyCap: Object.freeze({ dmg: 0.5, rate: 0.3, range: 3, cheap: 12 }),
   cheapOff: 0.2, jackpotPurse: 2, feverTime: 10 });
 // offset: the endless forest numbers its waves after the eight authored stages' 48 (as it always has), not after stage 20.
 export const ENDLESS = { money: 4000, barn: 100, offset: WAVES.slice(0, AUTHORED_STAGES).reduce((total, stage) => total + stage.length, 0), hpOffset: 8, buildTime: 25, bossEvery: 10, bossGrowth: 1.25,

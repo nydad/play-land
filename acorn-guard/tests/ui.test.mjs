@@ -626,8 +626,8 @@ test('the HUD chips show what the run holds, hold back what the reels have not t
   assert.equal(root.hidden,false);
   assert.deepEqual(Object.entries(rows).map(([key,c])=>[key,c.hidden]),[['dmg',false],['rate',true],['range',false],['cheap',false]]);
   assert.equal(rows.dmg.children[2].textContent,'+15%'); assert.equal(rows.range.children[2].textContent,'+1.5m'); assert.equal(rows.cheap.children[2].textContent,'-20% ×2'); assert.equal(rows.dmg.children[1].textContent,'공격');
-  assert.equal(rows.dmg.title,'모든 초소 공격력 +15% · 이번 판 내내 · 최대 +50%');
-  assert.equal(rows.range.title,chipTip('range',1.5)); assert.match(rows.range.title,/최대 \+3m/);
+  assert.equal(rows.dmg.title,'모든 초소 공격력 +15% · 이번 판 내내 · 최대 +'+Math.round(SLOT.cap.dmg*100)+'%');
+  assert.equal(rows.range.title,chipTip('range',1.5)); assert.match(rows.range.title,new RegExp('최대 \\+'+SLOT.cap.range+'m'));
   assert.equal(rows.cheap.title,'다음 강화 2번은 20% 싸요');
   assert.ok(rows.dmg.getAttribute('aria-label').includes('공격'));
   // The winning reel has not stopped yet: its chip shows what was there before.

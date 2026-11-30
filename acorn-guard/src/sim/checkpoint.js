@@ -141,7 +141,7 @@ function validateCheckpoint(c,cp,sites) {
   need(num(cp.fever.gauge) && cp.fever.gauge<=1 && num(cp.fever.t) && cp.fever.t<=MAX_FEVER);
   if (cp.buffs!==undefined) {
     need(cp.buffs && typeof cp.buffs==='object' && !Array.isArray(cp.buffs) && Object.keys(cp.buffs).length===BUFF_KEYS.length);
-    for (const key of BUFF_KEYS) need(num(cp.buffs[key]) && cp.buffs[key]<=SLOT.cap[key]+1e-9);
+    for (const key of BUFF_KEYS) need(num(cp.buffs[key]) && cp.buffs[key]<=SLOT.legacyCap[key]+1e-9);
     need(Number.isInteger(cp.buffs.cheap));
   }
   need(num(cp.feverGrace) && cp.feverGrace<=FEVER.grace);
@@ -363,7 +363,8 @@ export function restore(c,cp,reason,from) {
   c.acc=0; c.mx=c.mz=0; c.padId=null; c.sellHold=null; c.todoLines=[]; c.heroCooldown=0; c.cast=null; c.logAim=null; s.hero.logPreview=null; c.deaths.length=0;
   c.killWindow.length=0; c.lastMultiKillTick=null; c.airLeak=null; c.resistSeen={};
   c.tick=cp.tick; c.chapterTick=cp.chapterTick; c.rng=cp.rng; c.nextId=cp.nextId; c.crateT=cp.crateT;
-  s.fever={...cp.fever}; s.buffs={...noBuffs(),...cp.buffs}; c.feverGrace=cp.feverGrace; c.rain=clone(cp.rain);
+  // A save from before the caps were halved (3.0.12) keeps at most the new caps.
+  s.fever={...cp.fever}; s.buffs=Object.fromEntries(Object.entries({...noBuffs(),...cp.buffs}).map(([key,value])=>[key,Math.min(value,SLOT.cap[key])])); c.feverGrace=cp.feverGrace; c.rain=clone(cp.rain);
   c.skippedCountdown=cp.skippedCountdown;
   c.replayCountdown=!cp.cleared && cp.countdownLeft===undefined && (cp.waveStart!==null || cp.wave.latestIndex>=0);
   c.waveStart=cp.waveStart ?? (c.replayCountdown ? {called:false,bonus:0} : null);

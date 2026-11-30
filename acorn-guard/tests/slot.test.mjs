@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { practiceSim } from '../src/game/practice.js';
+import { practiceBuffs } from '../src/data/practice-kills.js';
 import { CRATE, DT, LUCK, PAD, SKILL_CHAPTER, SLOT, STAR } from '../src/data/constants.js';
 import { TOWER_ORDER, TOWERS, levelCost } from '../src/data/towers.js';
 import { forest } from '../src/sim/_fixtures/forest.js';
@@ -143,10 +144,11 @@ test('buffs add up to their caps and say what they really added', () => {
   const sim = game({ stations: [['sling', 1]] });
   const bag = sim.state.buffs;
   assert.deepEqual(bag, noBuffs());
-  assert.deepEqual(SLOT.cap, { dmg: 0.5, rate: 0.3, range: 3, cheap: 12 });
-  assert.equal(c.s.buffs.dmg, 0); assert.equal(buffRoom(c, 'range'), 3);
-  c.s.buffs.range = 2.75; assert.equal(buffRoom(c, 'range'), 0.25);
-  assert.equal(addBuff({ s: { buffs: { ...noBuffs(), dmg: 0.5 } } }, 'dmg', 0.05), 0);
+  // 3.0.12: caps halved after the simulation pass showed a full set of buffs turning every late stage into barn 100.
+  assert.deepEqual(SLOT.cap, { dmg: 0.25, rate: 0.15, range: 1.5, cheap: 12 });
+  assert.equal(c.s.buffs.dmg, 0); assert.equal(buffRoom(c, 'range'), SLOT.cap.range);
+  c.s.buffs.range = SLOT.cap.range - 0.25; assert.equal(buffRoom(c, 'range'), 0.25);
+  assert.equal(addBuff({ s: { buffs: { ...noBuffs(), dmg: SLOT.cap.dmg } } }, 'dmg', 0.05), 0);
 });
 
 test('every symbol pays at its tier: acorns pour, buffs raise all towers, fever and the barrage fire', () => {
@@ -289,7 +291,10 @@ test('buffs ride the checkpoints: a lost wave takes back its crates, a purchase 
   for (const cp of Object.values(old.checkpoints)) delete cp.buffs;
   assert.deepEqual(createSim({ data: field(), save: old }).state.buffs, noBuffs());
   const bad = edit => { const copy = JSON.parse(JSON.stringify(sim.save())); for (const cp of Object.values(copy.checkpoints)) if (cp) edit(cp); return copy; };
-  for (const edit of [cp => { cp.buffs.dmg = SLOT.cap.dmg + 0.01; }, cp => { cp.buffs.range = -1; }, cp => { cp.buffs.cheap = 1.5; },
+  // A save from before the caps were halved (3.0.12) may carry up to the old caps and loads trimmed to the new ones.
+  const legacy = bad(cp => { cp.buffs.dmg = SLOT.legacyCap.dmg; cp.buffs.range = SLOT.legacyCap.range; });
+  assert.deepEqual(createSim({ data: field(), save: legacy }).state.buffs, { dmg: SLOT.cap.dmg, rate: 0, range: SLOT.cap.range, cheap: 1 });
+  for (const edit of [cp => { cp.buffs.dmg = SLOT.legacyCap.dmg + 0.01; }, cp => { cp.buffs.range = -1; }, cp => { cp.buffs.cheap = 1.5; },
     cp => { cp.buffs.cheap = SLOT.cap.cheap + 1; }, cp => { cp.buffs.rate = 'x'; }, cp => { cp.buffs = [0, 0, 0, 0]; }, cp => { cp.buffs = { dmg: 0 }; }])
     assert.throws(() => createSim({ data: field(), save: bad(edit) }), /badSave/);
 });
@@ -338,8 +343,9 @@ test('a bot still opens the crates of a stage, and what the slot paid adds up to
       }
     }
     opened += rolls.length;
-    // No lost wave here, so nothing was taken back: dmg, rate and range are exactly what the crates paid.
-    for (const key of ['dmg', 'rate', 'range']) near(s.buffs[key], Math.round(paid[key] * 1e6) / 1e6, 1e-6);
+    // No lost wave here, so nothing was taken back: dmg, rate and range are what the board opened with (the buffs the recorded run carried
+    // out of stage 1) plus exactly what the crates paid, up to the caps.
+    for (const key of ['dmg', 'rate', 'range']) near(s.buffs[key], Math.min(SLOT.cap[key], Math.round((practiceBuffs[0][key] + paid[key]) * 1e6) / 1e6), 1e-6);
     assert.ok(s.buffs.cheap >= 0 && s.buffs.cheap <= paid.cheap);
     for (const roll of rolls) { assert.ok(['normal', 'big', 'jackpot'].includes(roll.tier)); assert.ok(roll.reel.includes(roll.result)); }
     // The buffs reach the towers: with a reach buff every tower's panel range exceeds its unbuffed model.

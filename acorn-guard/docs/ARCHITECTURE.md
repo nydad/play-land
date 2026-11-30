@@ -52,7 +52,7 @@
 | `camera.js` | 수비대장 따라가기, 숲 전체 보기, 장 열림 투어, 보스 비추기, 흔들림 |
 | `terrain.js` `village.js` | 땅(풀·흙길·개울 그림), 장식·울타리·다리·곳간·터·추천 고리, 장 열림 연출 |
 | `enemies.js` `instances.js` `rig-parts.js` `art.js` `portable.js` | 적 인스턴싱(번쩍임·납작·상태 색), 보스·초소·수비대장 리그 연결, 기기 호환 |
-| `items.js` `effects.js` `numbers.js` `feel.js` | 탄·도토리·보급, 폭발·번개·빛줄기·쓰러짐·첫눈·축제, 피해 숫자(2D 캔버스), 타격감 상수 한곳 |
+| `items.js` `effects.js` `numbers.js` `glyphs.js` `feel.js` | 탄·도토리·보급, 폭발·번개·빛줄기·쓰러짐·첫눈·축제, 피해 숫자와 ★N 글자(글자판 사각형, 장면 뒤에 그리기 호출 1번), 타격감 상수 한곳 |
 | `ambient.js` `wind.js` | 마을 다람쥐·새·반딧불·낙엽을 움직인다. 바람 셰이더가 풀과 나무의 뿌리를 고정하고 끝을 흔든다 |
 | `leak-runners.js` `scenery-fade.js` | 곳간을 턴 동물과 보스가 항아리를 들고 달아나는 연출, 수비대장·보스를 가리는 장식 비치게 하기 |
 | `level-up.css` | 대장의 레벨업 연출이 끝나면 화면 아래에 카드 판을 펼친다. 판과 입력은 UI가 맡는다 |

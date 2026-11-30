@@ -1,22 +1,13 @@
 import { noJackpotIncome, practiceKills } from '../data/practice-kills.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { ENEMIES } from '../data/enemies.js';
+import { garrisons } from '../data/garrisons.js';
 import { createSim } from '../sim/index.js';
 import { baseBounty, clearBonus, vacuum } from '../sim/economy.js';
 import { levels, pick, stat } from '../sim/perks.js';
 import { padCommand } from '../sim/towers.js';
 import { earnMoney, random } from '../sim/world.js';
 import { groupCount, nextChapter, startWave } from '../sim/waves.js';
-
-// Invest earlier stages' levels in the same road positions the bots use. W2 is
-// rebuilt in stage four, while T1 retains its investment throughout the campaign.
-const garrisons = [
-  [['N3','sling','B'], ['N2','cannon','A'], ['T1','tree','A'], ['N5','sling','B'], ['N7','cannon','A'], ['N6','sling','B']],
-  [['E3','trap','B'], ['H1','sling','A'], ['E5','cannon','A'], ['E2','fountain','A'], ['N1','trap','A'], ['E4','sling','B'], ['E1','cannon','A']],
-  [['W3','trap','B'], ['W1','hive','B'], ['H2','sling','A'], ['W2','sling','A'], ['W4','hive','A']],
-  [['S2','shroom','A'], ['H3','cannon','A'], ['S3','fountain','A'], ['H4','sling','A'], ['W2','shroom','A']],
-  [['F1','mirror','B'], ['F2','mirror','A'], ['N4','mirror','A']],
-];
 
 // Spend only the common base drops of observed clears. A seed can schedule
 // fewer animals of a species; the smaller count always wins. Tree income,
@@ -46,7 +37,8 @@ function planSites(s) {
   const seats=new Map();
   const hasOrchard=s.plots.some(p=>p.orchard);
   const legal=(p,type)=>p.open && (!hasOrchard || !!p.orchard===(type==='tree'));
-  for (const [id,type,branch] of garrisons.slice(0,s.chapter).flat()) {
+  const sites=garrisons.slice(0,s.chapter).flatMap(({orders,extras=[],rebuilds=[]})=>[...orders,...extras,...rebuilds]);
+  for (const [id,type,branch] of sites) {
     const p=s.plots.find(p=>p.id===id);
     if (p && legal(p,type) && s.unlocked.includes(type)) seats.set(p.id,{p,type,branch});
   }

@@ -1,18 +1,11 @@
 import { MAP } from '../data/map.js';
+import { garrisons } from '../data/garrisons.js';
 import { PERKS } from '../data/perks.js';
 import { HERO, HONEY, ULT, FEVER, SKILL_CHAPTER } from '../data/constants.js';
 import { navigator } from './bot-nav.js';
 import { routes } from './world.js';
 
-const orders = [
-  [['N3','sling'],['N2','cannon'],['T1','tree'],['N5','sling'],['N7','cannon']],
-  [['E3','trap'],['H1','sling'],['E5','cannon'],['E2','fountain'],['N1','trap']],
-  [['W3','trap'],['W1','hive'],['H2','sling'],['W2','sling']],
-  [['S2','shroom'],['H3','cannon'],['S3','fountain'],['H4','sling']],
-  [['F1','mirror'],['F2','mirror'],['N4','mirror']],
-];
-// Fill the remaining bends once the core defence has grown tall.
-const extras = [[['N6','sling']], [['E4','sling'],['E1','cannon']], [['W4','hive']], [], []];
+const extras = garrisons.map(stage=>stage.extras ?? []);
 const cards = new Map(PERKS.map(p=>[p.id,p]));
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const pad = p => ({ x:p.padX, z:p.padZ, radius:0.45, key:p.id });
@@ -44,7 +37,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   let damageSamples=[];
   let lastRetries=s.run.retries, retryWave=null, lastWave=s.wave.latest;
   const orchard=s.plots.find(p=>p.orchard);
-  const buildOrders=orders.map(rows=>rows.map(([id,family])=>[family==='tree' ? orchard?.id ?? id : id,family])
+  const buildOrders=garrisons.map(({orders})=>orders.map(([id,family])=>[family==='tree' ? orchard?.id ?? id : id,family])
     .filter(([id])=>plots.has(id)));
   // v2: the upgrade merit reads the roads (sim towerNeeds) from chapter 3. Probe controls: `shuffle`
   // builds, from chapter 3, the attacking tower that fits the plot's roads worst (buildOptions fit);

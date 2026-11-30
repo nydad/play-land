@@ -1,4 +1,4 @@
-import { MAP, ORCHARD_IDS } from '../data/map.js';
+import { MAP } from '../data/map.js';
 import { FOOTPRINT } from '../data/constants.js';
 import { HILL } from '../art/index.js';
 import { roadColor, roadsInPlay, roadLegs, SHARED_TINT } from '../view/roads.js';
@@ -6,6 +6,10 @@ import { routesOf } from '../view/camera.js';
 import { icon,towerColors } from './icons.js';
 import { el,visible,flag,label } from './dom.js';
 import { makePointers, measureKeepOut, edgeSpot } from './pointers.js';
+
+// One sprout silhouette for the screen-space sign and the minimap.
+const SPROUT='M-1 10V2Q-12 3 -12 -7Q-3 -8 0 -1Q2 -10 12 -10Q12 0 2 2V10Z';
+const SPROUT_ICON='<svg class="ag-icon" viewBox="-15 -15 30 30" aria-hidden="true"><path d="'+SPROUT+'" fill="#a7df77" stroke="#285225" stroke-width="2.4"/></svg>';
 
 function burialTime(bosses,towerId) {
   let time=Infinity;
@@ -37,7 +41,7 @@ export function makeMap(canvas) {
     if(outline) { ctx.lineWidth=1; ctx.strokeStyle=outline; ctx.stroke(); }
   }
   // v2.2: one leg of the road tree (view/roads.js roadLegs): route distances [from, to] of one road.
-  function road(leg) {
+  function road(context,leg) {
     const {route,from,to}=leg;
     let i=1;
     while(i<route.lengths.length-1 && route.lengths[i]<=from) i++;
@@ -45,19 +49,23 @@ export function makeMap(canvas) {
       const a=route.points[j-1], b=route.points[j], u=(d-route.lengths[j-1])/(route.lengths[j]-route.lengths[j-1] || 1);
       return [a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u];
     };
-    ctx.beginPath();
+    context.beginPath();
     const [x,z]=at(from,i);
-    ctx.moveTo(x,z);
-    for(;i<route.lengths.length-1 && route.lengths[i]<to;i++) ctx.lineTo(route.points[i][0],route.points[i][1]);
+    context.moveTo(x,z);
+    for(;i<route.lengths.length-1 && route.lengths[i]<to;i++) context.lineTo(route.points[i][0],route.points[i][1]);
     const [ex,ez]=at(to,i);
-    ctx.lineTo(ex,ez);
-    ctx.stroke();
+    context.lineTo(ex,ez);
+    context.stroke();
   }
   // v2.1 plot marks, sized in screen pixels (u: map metres per CSS pixel) so they still read on the 47 px phone map.
-  function tree(x,z,u) {
-    ctx.fillStyle='#6b4527'; ctx.fillRect(x-.8*u,z,1.6*u,2.6*u);
-    ctx.beginPath(); ctx.arc(x,z-.8*u,2.7*u,0,Math.PI*2);
-    ctx.fillStyle='#5fae3a'; ctx.fill(); ctx.lineWidth=.8*u; ctx.strokeStyle='#22401a'; ctx.stroke();
+  const sprout=new Path2D(SPROUT);
+  function drawSprout(p,u) {
+    ctx.save();
+    ctx.translate(p.x,p.z);
+    ctx.scale(u/3,u/3);
+    ctx.fillStyle='#a7df77'; ctx.strokeStyle='#285225'; ctx.lineWidth=2.4;
+    ctx.fill(sprout); ctx.stroke(sprout);
+    ctx.restore();
   }
   function hill(x,z,u) {
     ctx.beginPath(); ctx.moveTo(x-3*u,z+1.6*u); ctx.quadraticCurveTo(x,z-3.4*u,x+3*u,z+1.6*u); ctx.closePath();
@@ -73,16 +81,8 @@ export function makeMap(canvas) {
       for(const region of MAP.regions) if(region.chapter<=s.chapter || s.mode==='endless') area(bg,region.rect,'#c1c67c');
       for(const water of MAP.water) if(water.chapter<=s.chapter) area(bg,water.rect,'#70bdcb');
       bg.lineJoin='round'; bg.lineCap='round';
-      for(const path of MAP.paths) {
-        if(!s.openPaths.includes(path.id)) continue;
-        bg.beginPath(); bg.setLineDash(path.air?[1.2,2]:[]);
-        bg.strokeStyle=path.air?'#ffefd0':'#a8784b'; bg.lineWidth=path.air ? 0.9 : 2.3;
-        for(let i=0;i<path.points.length;i++) {
-          const p=path.points[i];
-          if(i) bg.lineTo(p[0],p[1]); else bg.moveTo(p[0],p[1]);
-        }
-        bg.stroke();
-      }
+      bg.strokeStyle='#a8784b'; bg.lineWidth=2.3;
+      for(const leg of roadLegs(routes,s.openPaths)) road(bg,leg);
       for(const bridge of MAP.bridges) if(bridge.chapter<=s.chapter) area(bg,bridge.rect,'#ad8057');
     }
     ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(terrain,0,0);
@@ -99,8 +99,8 @@ export function makeMap(canvas) {
       if(!on) continue;
       const color=leg.roads.length===1 ? roadColor(leg.route.id) : shared;
       ctx.globalAlpha=now ? 1 : blink;
-      ctx.strokeStyle='#2a1a10'; ctx.lineWidth=4.4*u; road(leg);
-      ctx.strokeStyle=color; ctx.lineWidth=2.8*u; road(leg);
+      ctx.strokeStyle='#2a1a10'; ctx.lineWidth=4.4*u; road(ctx,leg);
+      ctx.strokeStyle=color; ctx.lineWidth=2.8*u; road(ctx,leg);
     }
     for(const path of MAP.paths) {
       if(!s.openPaths.includes(path.id) || !(forecast.has(path.id) || live.has(path.id))) continue;
@@ -112,17 +112,17 @@ export function makeMap(canvas) {
     const b=s.barn;
     ctx.fillStyle='#844b32'; ctx.fillRect(b.x-2.3,b.z-2.2,4.6,4.4);
     ctx.beginPath(); ctx.moveTo(b.x-3.6,b.z-1.4); ctx.lineTo(b.x,b.z-5); ctx.lineTo(b.x+3.6,b.z-1.4); ctx.fillStyle='#f8b865'; ctx.fill();
-    // v2.1: high ground under whatever stands on it, a sapling on every empty orchard plot.
+    // The hill sits below the tower mark. The orchard sprout sits above it.
     for(const p of s.plots) {
       if(!p.open) continue;
       if(p.high) hill(p.x,p.z,u);
-      else if(p.towerId==null && ORCHARD_IDS.has(p.id)) tree(p.x,p.z,u);
     }
     // A tower kind without a map colour yet (a new tower) still shows (an unset fillStyle keeps the last one).
     for(const t of s.towers) {
       if(Number.isFinite(burialTime(s.bosses,t.id))) point(t.x,t.z,4*u,'#ffba5a','#5e2a12');
       point(t.x,t.z,1.8,towerColors[t.type] ?? '#c9b48a','#473628');
     }
+    for(const p of s.plots) if(p.open && p.orchard) drawSprout(p,u);
     for(const e of s.enemies) point(e.x,e.z,e.boss?3.6:1.17,e.boss?'#b72138':'#df5840',e.boss?'#ffdb72':null);
     for(const c of s.crates) {ctx.fillStyle='#ffcd3e';ctx.fillRect(c.x-1.9,c.z-1.9,3.8,3.8);}
     point(s.hero.x,s.hero.z,2.5,'#fffdf0','#217aab');
@@ -130,7 +130,7 @@ export function makeMap(canvas) {
 }
 
 const rotations=Array.from({length:361},(_,i)=>'rotate('+(i-180)+'deg)');
-// v2.1 field tags: within FIELD_R m of an empty orchard or hill plot, its kind floats above the plot itself.
+// Hill labels appear nearby. The orchard remains labelled at every distance.
 const FIELD_R=4.5;
 // The 언덕 터 mark: the mound, its stone wall and red pennant, as the 3D plot has them.
 const HILL_ICON='<svg class="ag-icon" viewBox="0 0 40 40" aria-hidden="true" focusable="false" stroke-linejoin="round" stroke-linecap="round">'+
@@ -198,7 +198,7 @@ export function makeWorld(layer, tray, safe, project) {
     n.append(el('b'));
     layer.append(n); return fieldTags[i]=n;
   }
-  function refresh(s,sim,recommended) {
+  function refresh(s,sim,recommended,overview) {
     near.length=targets.length=fields.length=0;
     towerMap.clear();
     for(const t of s.towers) {
@@ -212,20 +212,17 @@ export function makeWorld(layer, tray, safe, project) {
     }
     for(const p of s.plots) {
       const suggested=p.id===recommended;
-      const orchard=ORCHARD_IDS.has(p.id);
-      // v2.1: an empty orchard or hill plot close by names itself above the plot (the field tag); its plot
-      // tag then only keeps the 추천 band, if it has one. v2.1.1: not while the hero stands at it (the sheet names it).
-      const field=p.open && p.towerId==null && (orchard || p.high) && s.hero.padPlotId!==p.id &&
-        (p.x-s.hero.x)**2+(p.z-s.hero.z)**2<=FIELD_R**2;
+      const distance=(p.x-s.hero.x)**2+(p.z-s.hero.z)**2;
+      const field=p.open && (p.orchard || (p.high && !p.towerId && distance<=FIELD_R**2 && s.hero.padPlotId!==p.id));
       if(field) fields.push(p);
-      if(!p.open || (!suggested && (p.x-s.hero.x)**2+(p.z-s.hero.z)**2>196)) continue;
+      if(!p.open || (!suggested && (overview ? s.hero.padPlotId!==p.id : distance>196))) continue;
       const t=towerMap.get(p.towerId);
       const info=t ? sim.towerInfo(t.id) : null;
       const n=tagAt(near.length);
       // Lv5 pads are everywhere late in the game: a short tag, the full hint only right next to it.
       const close=(p.x-s.hero.x)**2+(p.z-s.hero.z)**2<=16;
       // v2: orchard plots say so; upgrades and boosts are bought with the panel button (U). v2.1: so do hills.
-      let tag=orchard ? '+ 나무 터' : p.high ? '+ 언덕 터' : '+ 짓기';
+      let tag=p.orchard ? '+ 나무 터' : p.high ? '+ 언덕 터' : '+ 짓기';
       // v2.2: a Lv5 tower's next star ("별 강화 ★3 · 500" up close, "★2/5" from afar), then the boost.
       if(info?.level===5 && info.starCost!=null) tag=close?'별 강화 ★'+(info.starLevel+1)+' · '+info.starDue:'★'+info.starLevel+'/'+info.starMax;
       else if(info?.boostable) tag=close?'가속 버튼으로 10초':'가속';
@@ -252,11 +249,12 @@ export function makeWorld(layer, tray, safe, project) {
     for(let i=near.length;i<tagCount;i++) visible(tags[i],false);
     tagCount=near.length;
     for(let i=0;i<fields.length;i++) {
-      const p=fields[i], n=fieldAt(i), hill=!ORCHARD_IDS.has(p.id);
-      if(n._agKind!==hill) {
-        n._agKind=hill;
-        flag(n,'hill',hill);
-        n.firstChild.innerHTML=(hill?HILL_ICON:icon('tree'))+(hill?'언덕 터':'나무 터');
+      const p=fields[i], n=fieldAt(i), t=towerMap.get(p.towerId);
+      const caption=p.orchard ? (t ? '도토리 나무 Lv'+t.level : '나무 심는 곳') : '언덕 터';
+      if(n._agCaption!==caption) {
+        n._agCaption=caption;
+        flag(n,'hill',!!p.high);
+        n.firstChild.innerHTML=(p.orchard ? SPROUT_ICON : HILL_ICON)+caption;
       }
     }
     for(let i=fields.length;i<fieldCount;i++) visible(fieldTags[i],false);

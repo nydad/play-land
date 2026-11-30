@@ -13,7 +13,7 @@ import { ENEMIES, TIERS, TIER_TRAIT, tierOf, tierName } from '../src/data/enemie
 import { TOWERS, towerRoles } from '../src/data/towers.js';
 import { COIN, DT, FOOTPRINT, HIGH_GROUND, LOGROLL, MATCHUP, RALLY, SKILL_CHAPTER, WAVE } from '../src/data/constants.js';
 import { initWorld, coverage } from '../src/sim/world.js';
-import { spawn, moveEnemies, abilities, thresholds } from '../src/sim/enemies.js';
+import { spawn, moveEnemies, abilities, thresholds, releaseReinforcements } from '../src/sim/enemies.js';
 import { hit, payload } from '../src/sim/combat.js';
 import { deaths } from '../src/sim/economy.js';
 import { refresh, perkCatalog } from '../src/sim/perks.js';
@@ -156,10 +156,10 @@ test('v2 plot fit: a lane whose moles already have a leaf trap asks for another 
   const sim = practiceSim(2, { seed: 5 }), s = sim.state;
   const fit = (options, family) => options.find(o => o.family === family).fit;
   const before = fit(sim.buildOptions('E1'), 'trap');
-  const p = s.plots.find(x => x.id === 'E6');
+  const p = s.plots.find(x => x.id === 'E3');
   Object.assign(s.hero, { x: p.padX, z: p.padZ });
   for (let i = 0; i < 30; i++) sim.step(DT);
-  ok(sim, { type: 'build', plotId: 'E6', family: 'trap' });
+  ok(sim, { type: 'build', plotId: 'E3', family: 'trap' });
   const options = sim.buildOptions('E1');
   assert.ok(fit(options, 'trap') < before, fit(options, 'trap') + ' < ' + before);
   assert.ok(fit(options, 'cannon') > fit(options, 'trap'), JSON.stringify([fit(options, 'cannon'), fit(options, 'trap')]));
@@ -178,26 +178,29 @@ test('v2.1 flyers that slip through point at an open pad beside their road, for 
 });
 
 test('v2.2 chapter start: the hero waits where the new road meets the north road, off every pad', () => {
-  const sim = createSim({ seed: 2, practice: true }), s = sim.state;
-  const bot = createBot(sim, { skill: 'good', seed: 2 });
-  for (let i = 0; i < 20 * 60 * 60 && s.chapter === 1; i++) {
-    bot.tick(DT);
-    sim.step(DT);
-    sim.drainEvents();
+  // Stop at the first transition, with one seed and the actual opening economy.
+  for (const skill of ['normal','good']) {
+    const sim=createSim({seed:2,practice:true,manualUpgrade:true,nearTowers:true}), s=sim.state;
+    const bot=createBot(sim,{skill,seed:2});
+    for (let i=0;i<600/DT && s.chapter===1 && s.phase!=='lost';i++) {
+      bot.tick(DT); sim.step(DT); sim.drainEvents();
+    }
+    assert.equal(s.chapter,2,skill);
+    assert.deepEqual(s.towers.slice(0,3).map(t=>[t.plotId,t.type]),[['N3','sling'],['N2','cannon'],['T1','tree']]);
+    assert.deepEqual([s.hero.x,s.hero.z],[3,-26]);
+    assert.equal(s.hero.padPlotId,null);
   }
-  assert.equal(s.chapter, 2);
-  // The east road joins the north road's corner in front of the barn; from there both run down one stem to its door.
-  const east = MAP.paths.find(p => p.id === 'E').points, north = MAP.paths.find(p => p.id === 'N').points;
-  assert.deepEqual([s.hero.x, s.hero.z], east.at(-2));
-  assert.deepEqual(east.at(-2), north.at(-2));
-  assert.equal(s.hero.padPlotId, null);
+  for (const [chapter,junction] of [[3,[-6,-18]],[4,[14,-13]],[5,[-6,-18]]]) {
+    const {hero}=practiceSim(chapter).state;
+    assert.deepEqual([hero.x,hero.z],junction);
+  }
 });
 
 test('v2 practice boards carry the average defence of the chapters before', () => {
   const sim = practiceSim(5, { seed: 1 }), towers = sim.state.towers;
-  assert.ok(towers.length >= 25, String(towers.length));
+  assert.equal(towers.length,22);
   assert.equal(towers.find(t => t.plotId === 'W2').type, 'shroom');
-  assert.ok(towers.filter(t => t.level === 5).length >= 15);
+  assert.ok(towers.filter(t => t.level === 5).length === 17);
   assert.ok(Object.values(sim.towerNeeds()).some(v => v > 0));
 });
 
@@ -242,7 +245,7 @@ test('v2 orchards: acorn trees grow only on the orchard plots, and nothing else 
   assert.deepEqual(orchard.filter(o => !o.misplaced).map(o => o.family), ['tree']);
   assert.ok(road.find(o => o.family === 'tree').misplaced && road.find(o => o.family === 'tree').locked);
   assert.ok(!road.find(o => o.family === 'sling').misplaced);
-  assert.equal(MAP.plots.filter(p => p.orchard).length, 4);
+  assert.deepEqual(sim.state.plots.filter(p => p.orchard).map(p=>[p.id,p.open]), [['T1',true]]);
 });
 
 test('v2 lane fit weighs HP by speed: chapter 2 weasel road no longer asks for cannons five to one', () => {
@@ -250,12 +253,12 @@ test('v2 lane fit weighs HP by speed: chapter 2 weasel road no longer asks for c
   // east road's last arm, so on the practice board the fit rightly leans to the cannon).
   const sim = practiceSim(2, { seed: 5 });
   sim.state.towers.length = 0;
-  const options = sim.buildOptions('E1');
+  const options = sim.buildOptions('E2');
   const fit = family => options.find(o => o.family === family).fit;
   assert.ok(fit('sling') >= 0.9 * fit('cannon'), JSON.stringify([fit('sling'), fit('cannon')]));
 });
 
-test('v2 growth advice: a second tree plot, then the needed tower even while saving, then new pads', () => {
+test('v2 growth advice: grow the existing orchard, then the needed tower even while saving, then new pads', () => {
   const sim = practiceSim(2, { seed: 5, manualUpgrade: true }), s = sim.state;
   const stand = (x, z) => { Object.assign(s.hero, { x, z }); for (let i = 0; i < 30; i++) sim.step(DT); };
   const build = (plotId, family) => {
@@ -264,10 +267,12 @@ test('v2 growth advice: a second tree plot, then the needed tower even while sav
     ok(sim, { type: 'build', plotId, family });
   };
   s.money = 2000;
-  build('E6', 'trap'); build('E1', 'sling'); build('E5', 'cannon');
+  build('E3', 'trap'); build('E1', 'sling'); build('E5', 'cannon');
   stand(0, 0);
-  assert.equal(sim.recommendPlotId(), 'T2');
-  build('T2', 'tree');
+  assert.equal(sim.recommendPlotId(), 'T1');
+  const orchard=s.plots.find(p=>p.id==='T1');
+  stand(orchard.padX, orchard.padZ);
+  ok(sim,{type:'upgrade',plotId:'T1'});
   stand(0, 0);
   s.money = 20;
   const grow = sim.recommendPlotId(), tower = s.towers.find(t => t.plotId === grow);
@@ -485,7 +490,7 @@ test('v2.1 tier traits: red runs when hurt, blue shrugs off slows, purple heals 
 
 test('v2.1 log roll: beside a road the hero rolls a log against the march; walkers are crushed once and thrown back', () => {
   const chapter = SKILL_CHAPTER.logRoll;
-  const wave = { groups: [{ enemy: 'mouse', path: 'N', count: 4, interval: 0.5, delay: 0, startD: 10 }] };
+  const wave = { groups: [{ enemy: 'mouse', path: 'N', count: 4, interval: 0.5, delay: 0 }] };
   const data = { WAVES: WAVES.map((stage, i) => i === chapter - 1 ? [wave] : stage) };
   const save = practiceSim(chapter, { seed: 3, data }).save(), cp = save.checkpoints.wave;
   cp.towers = [];
@@ -532,6 +537,19 @@ test('v2.1 boss gimmicks: the mole king buries three towers and flanks, the crow
   boss.hp = boss.maxHp * 0.49; ticks(c, 0.1);
   const flank = c.events.find(e => e.type === 'flank');
   assert.deepEqual([flank.pathId, flank.count], ['N', a.flankCount]);
+  const times=new Map();
+  for (let i=0;i<120;i++) {
+    c.tick++;
+    const start=c.events.length;
+    releaseReinforcements(c,Object.assign(c.waveById.get(1),{globalIndex:1}),new Set());
+    for (const ev of c.events.slice(start).filter(e=>e.type==='spawn')) {
+      const mouth=MAP.burrows.find(b=>b.pathId===ev.pathId);
+      assert.deepEqual([ev.x,ev.z],[mouth.x,mouth.z]);
+      assert.ok(!times.has(ev.pathId) || c.tick-times.get(ev.pathId)>=15);
+      times.set(ev.pathId,c.tick);
+    }
+  }
+  assert.deepEqual([...times.keys()].sort(),['E','N']);
   assert.equal(c.s.enemies.filter(e => e.type === 'mole' && e.pathId === 'N').length, a.flankCount);
   ticks(c, 1);
   assert.equal(c.events.filter(e => e.type === 'flank').length, 1);
@@ -596,16 +614,15 @@ test('v2.1 advice: the ribbon and the todo line name the card that answers the t
   // Moles are coming down the east road and nothing there answers them.
   assert.deepEqual(s.wave.preview.find(row => row.pathId === 'E').threats, ['hidden']);
   assert.deepEqual(trap('E2').answers, ['hidden']);
-  assert.deepEqual(trap('N1').answers, []);                      // a north pad up the road does not reach the east road
+  assert.deepEqual(trap('N1').answers, ['hidden']);              // opening investments also defend the new road
   assert.deepEqual(trap('N3').answers, ['hidden']);              // v2.2: by the junction it covers the east road's last arm
   assert.deepEqual(sim.buildOptions('E2').find(o => o.family === 'sling').answers, []);
-  // v2.1: only the leaf trap card answers moles, and the marker still opens the chapter at an east pad (v2.2: E6, beside
-  // the east road's last bend, where its traps meet the north road's slings by the junction).
+  // On this board the hill covers the east approach and overlaps the opening guards.
   assert.deepEqual(sim.buildOptions('E2').filter(o => o.answers.includes('hidden')).map(o => o.family), ['trap']);
-  assert.equal(sim.recommendPlotId(), 'E6');
-  assert.equal(recommendedBuild(sim.buildOptions('E6'), s), 'trap');
+  assert.equal(sim.recommendPlotId(), 'H1');
+  assert.equal(recommendedBuild(sim.buildOptions('H1'), s), 'trap');
   assert.ok(trap(sim.recommendPlotId()).lanes.includes('E'));
-  assert.ok(sim.todo().includes('두더지가 와요 — 동쪽 길에 낙엽 덫을 세워요'), sim.todo().join('|'));
+  assert.ok(sim.todo().includes('두더지가 와요 — 동쪽 길이 보이는 언덕에 낙엽 덫을 세워요'), sim.todo().join('|'));
   // Every pad that could reach the east road is taken by slings: the marker stops pointing at other
   // roads' pads for it (it grows what stands, or plants the orchard) and the line says to sell.
   s.money = 20000;
@@ -624,12 +641,15 @@ test('v2.1 advice: the ribbon and the todo line name the card that answers the t
   assert.ok(sim.todo().includes('동쪽 길에 빈 터가 없어요 — 초소 하나를 팔고 낙엽 덫을 세워요'), sim.todo().join('|'));
 });
 test('v2.1 advice: a pad whose leaf trap misses the moles\' road gets neither the trap ribbon nor the hill line', () => {
-  const sim = practiceSim(2, { seed: 5, manualUpgrade: true }), s = sim.state;
-  // The moles come down the east road; from N1 and N8 a trap reaches only the north road (v2.2: the hill H1 now stands
-  // above the junction, where its trap reaches the east road's last arm too).
+  // Every opening site on the campaign map reaches E. Move one pad up the north
+  // approach on this fixture to exercise the no-counter fallback.
+  const map=structuredClone(MAP);
+  Object.assign(map.plots.find(p=>p.id==='N4'),{x:-15,z:-26,pad:[-15,-28.25]});
+  const sim = practiceSim(2, { seed:5, manualUpgrade:true, data:{MAP:map} }), s = sim.state;
   assert.deepEqual(s.wave.preview.find(row => row.pathId === 'E').threats, ['hidden']);
   assert.deepEqual(sim.buildOptions('H1').find(o => o.family === 'trap').lanes, ['N', 'E']);
-  for (const id of ['N1', 'N8']) {
+  {
+    const id='N4';
     const p = s.plots.find(q => q.id === id), options = sim.buildOptions(id);
     assert.deepEqual(options.find(o => o.family === 'trap').lanes, ['N'], id);
     assert.notEqual(recommendedBuild(options, s), 'trap', id);
@@ -728,7 +748,7 @@ test('v2.1 chapter 5: hundreds of black mice, weasels and ants; a new mirror sta
   assert.ok(WAVES[4].some(w => w.tip?.includes('첫 한 방')));
   assert.ok(MATCHUP.tank.beam > MATCHUP.tank.pierce);
   const sim = practiceSim(5, { seed: 2 }), s = sim.state;
-  for (const [plotId, family, mode] of [['N10', 'mirror', 'strong'], ['N8', 'sling', 'first']]) {
+  for (const [plotId, family, mode] of [['F1', 'mirror', 'strong'], ['N4', 'sling', 'first']]) {
     const p = s.plots.find(x => x.id === plotId);
     Object.assign(s.hero, { x: p.padX, z: p.padZ });
     for (let i = 0; i < 30; i++) sim.step(DT);
@@ -771,7 +791,7 @@ test('v2.1.1 nearTowers: standing next to a plot or its tower opens it from any 
 test('v2.1.1 nearTowers: running past a plot opens nothing; stopping beside it opens it', () => {
   const sim = createSim({ seed: 1, nearTowers: true, manualUpgrade: true }), s = sim.state;
   ok(sim, { type: 'skipIntro' });
-  // z = -12 runs 1 m beside N3 (-2,-13) through open ground from x = -6 to 2.
+  // z = -12 passes 0.5 m from N3 through open ground from x = -6 to 2.
   Object.assign(s.hero, { x: -6, z: -12 });
   sim.setMove(1, 0);
   const seen = new Set();

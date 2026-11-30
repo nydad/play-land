@@ -1,0 +1,21 @@
+export const FOV = 34;
+export const PITCH = 55 * Math.PI / 180;
+
+// Project the eight corners of the open clearing (ground to canopy). Positive z
+// is closer to the camera, so the near edge needs extra room in perspective.
+export function clearingFrame(regions, chapter, aspect) {
+  let left=Infinity, right=-Infinity, top=Infinity, bottom=-Infinity;
+  for (const r of regions) if (r.chapter<=chapter) {
+    left=Math.min(left,r.rect[0]); right=Math.max(right,r.rect[2]);
+    top=Math.min(top,r.rect[1]); bottom=Math.max(bottom,r.rect[3]);
+  }
+  const x=(left+right)/2, z=(top+bottom)/2;
+  const tan=Math.tan(FOV*Math.PI/360), sin=Math.sin(PITCH), cos=Math.cos(PITCH);
+  let distance=0;
+  for (const dz of [top-z,bottom-z]) for (const y of [0,6]) {
+    const depth=dz*cos+y*sin;
+    distance=Math.max(distance,depth+(right-x)/(tan*aspect*0.88),
+      depth+Math.abs(y*cos-dz*sin)/(tan*0.68));
+  }
+  return {x,z,distance:Math.ceil(distance)};
+}

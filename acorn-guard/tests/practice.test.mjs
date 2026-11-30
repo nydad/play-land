@@ -55,7 +55,7 @@ test('each stage resumes at its own opening and retry retains investments', () =
 const quietWave = (enemy = 'mouse') => ({ groups:[{enemy, path:'N', count:1, interval:1, delay:30}] });
 
 test('practice fills legal seats on a smaller board and the bot starts without new plots', () => {
-  const sites = ['N3','N4','T1','E6','E12','W1','W4'];
+  const sites = ['N3','N4','T1','E3','E2','W1','W4'];
   const map = { ...MAP, plots:MAP.plots.filter(plot => sites.includes(plot.id)) };
   const waves = WAVES.map((_, i) => Array(i === 0 ? 2 : 1).fill(quietWave()));
   const sim = practiceSim(4, { seed:7, data:{ MAP:map, WAVES:waves } });
@@ -64,7 +64,7 @@ test('practice fills legal seats on a smaller board and the bot starts without n
   assert.deepEqual(new Set(state.towers.map(t => t.type)), new Set(CHAPTERS.slice(0,3).flatMap(stage => stage.unlock)));
   assert.deepEqual(state.towers.filter(t => t.type === 'tree').map(t => t.plotId), ['T1']);
   assert.equal(state.towers.find(t => t.type === 'cannon').plotId, 'N4');
-  assert.equal(state.towers.find(t => t.type === 'fountain').plotId, 'E12');
+  assert.equal(state.towers.find(t => t.type === 'fountain').plotId, 'E2');
   assert.ok(state.towers.every(t => sites.includes(t.plotId) && t.invested > 0));
   assert.equal(state.phase, 'build');
   createBot(sim).tick(DT);
@@ -96,10 +96,10 @@ test('a checkpoint cannot contain more splits than the authored campaign', () =>
 });
 
 test('clearing each stage carries the continuous run through to the last wave', () => {
-  // A single mouse at the barn door exercises the normal completion and checkpoint path quickly.
-  const tinyWave = { groups:[{enemy:'mouse', path:'N', count:1, interval:1, delay:0, startD:1e4}], champions:0 };
+  // One fast mouse per wave exercises the normal completion and checkpoint path quickly.
+  const tinyWave = { groups:[{enemy:'mouse', path:'N', count:1, interval:1, delay:0}], champions:0 };
   const waves = WAVES.map(stage => stage.map(() => tinyWave));
-  const tuning = { ...TUNING, countMul:CHAPTERS.map(() => 1) };
+  const tuning = { ...TUNING, countMul:CHAPTERS.map(() => 1), speedMul:CHAPTERS.map(()=>1000) };
   let sim = createSim({seed:7, holdIntro:true, data:{WAVES:waves, TUNING:tuning}});
   const cleared = [];
   for (let i = 0; sim.state.phase !== 'victory' && i < 20000; i++) {
@@ -119,4 +119,18 @@ test('clearing each stage carries the continuous run through to the last wave', 
   assert.deepEqual(cleared, CHAPTERS.slice(0,-1).map(stage => stage.id));
   assert.equal(sim.state.wave.latest, WAVES.flat().length);
   assert.equal(sim.state.stats.chapterTimes.length, CHAPTERS.length);
+});
+
+test('checkpoints require the current map roster and a legal tower on each site',()=>{
+  const save=practiceSim(2,{seed:7}).save();
+  for (const change of [
+    cp=>cp.plots.push({id:'retired',towerId:null,paid:0,payCarry:0}),
+    cp=>{cp.plots[0].id='unknown';},
+    cp=>{cp.plots[1].id=cp.plots[0].id;},
+    cp=>{const tree=cp.towers.find(t=>t.plotId==='T1'); Object.assign(tree,{type:'sling',branchId:'sniper'});},
+  ]) {
+    const invalid=structuredClone(save);
+    change(invalid.checkpoints.wave);
+    assert.throws(()=>createSim({save:invalid}),/badSave/);
+  }
 });

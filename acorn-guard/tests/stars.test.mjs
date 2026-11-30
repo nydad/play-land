@@ -17,7 +17,7 @@ const ok = (sim, cmd) => assert.deepEqual(sim.cmd(cmd), { ok: true }, JSON.strin
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} differs from ${b}`);
 const ticksFor = seconds => Math.ceil(seconds / DT - 1e-9);
 function ticks(sim, count) { for (let i = 0; i < count; i++) assert.equal(sim.step(DT), 1); }
-const group = (enemy, startD = 40, path = 'N') => ({ enemy, startD, path, count: 1, delay: 0, interval: 1, elite: false });
+const group = (enemy, path = 'N') => ({ enemy, path, count: 1, delay: 0, interval: 1, elite: false });
 // Two straight roads past ten plots, every family unlocked, a slow snail per wave and plenty of acorns.
 function field() {
   const data = structuredClone(forest);
@@ -25,7 +25,7 @@ function field() {
   data.MAP.paths = ['N', 'E'].map((id, i) => ({ id, chapter: 1, air: false, points: [[-40, -12 + 24 * i], [55, -12 + 24 * i]] }));
   data.MAP.plots = Array.from({ length: 10 }, (_, i) => ({ id: 'P' + i, chapter: 1, x: i * 5, z: -8, pad: [i * 5, -5.8] }));
   Object.assign(data.CHAPTERS[0], { newPaths: ['N', 'E'], unlock: TOWER_ORDER, countdown: 1000, startMoney: 30000 });
-  data.WAVES = [[{ groups: [group('snail', 0)] }, { groups: [group('snail', 0)] }]];
+  data.WAVES = [[{ groups: [group('snail')] }, { groups: [group('snail')] }]];
   Object.assign(data.TUNING, { chapterHpMul: [1], bossHpMul: [1], speedMul: [0], xpBase: 1e8 });
   return data;
 }
@@ -265,7 +265,15 @@ test('v2.2 trees roll yields (or a refund) and stop at ★5; fountains roll slow
 
 test('v2.2 a run that buys no star is untouched: refused presses and panel reads draw nothing and change nothing', () => {
   // Snails stand in the towers' reach, so crits and drops draw from the RNG all along.
-  const data = () => Object.assign(field(), { WAVES: [[{ groups: [{ ...group('snail', 38), count: 6, interval: 0.4 }] }, { groups: [group('snail', 0)] }]] });
+  const data = () => {
+    const d=field();
+    d.MAP.paths[0].points[0]=[-2,-12];
+    d.MAP.paths.push({id:'far',chapter:1,air:false,points:[[-40,12],[55,12]]});
+    d.CHAPTERS[0].newPaths.push('far');
+    d.WAVES[0][0].groups=[{...group('snail'),count:6,interval:0.4}];
+    d.WAVES[0][1].groups=[group('snail','far')];
+    return d;
+  };
   const runs = [0, 1].map(() => game({ stations: [['mirror', 5, 'A'], ['cannon', 3]], rng: 5, data: data() }));
   const plotId = runs[1].state.plots[0].id;
   // Both stand at the Lv5 tower (their wallets held below the star's price); the second reads its panel and presses the

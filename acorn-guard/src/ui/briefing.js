@@ -86,21 +86,20 @@ function hillsOf(chapter) {
     between:open.map(id=>[id,roadDistance(lanes.get(id),p.x,p.z,mergeAt(lanes,id,open))]).sort((a,b)=>a[1]-b[1]).slice(0,2).map(([id])=>id).sort(byRoad)}));
 }
 // v2.2 (playtest: "Y자가 이런의미가 아닌데"): each new road of the chapter and the older road it meets (the one it
-// shares the longest last stretch with). front: they meet right in front of the barn, on the stem every open road walks.
+// shares the longest last stretch with). Only a join on the last approach is right in front of the barn.
 function mergesOf(chapter) {
   const ch=CHAPTERS[chapter-1],open=MAP.paths.filter(r=>r.chapter<=chapter && !r.air);
   const rows=[];
   for(const id of ch?.newPaths ?? []) {
     const route=lanes.get(id);
     if(!route || route.air) continue;
-    let into=null,run=0,stem=Infinity;
+    let into=null,run=0;
     for(const other of open) {
       if(other.id===id) continue;
       const shared=route.shared.get(other.id) ?? 0;
-      stem=Math.min(stem,shared);
       if(other.chapter<chapter && shared>run) { into=other.id; run=shared; }
     }
-    if(into) rows.push({id,into,front:run<=stem+1e-6});
+    if(into) rows.push({id,into,front:run<=route.length-route.lengths.at(-2)+1e-6});
   }
   return rows;
 }

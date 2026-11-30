@@ -57,7 +57,7 @@ export const WAVES = [
   ],
   [
     lesson('까마귀가 서쪽 길 위로 날아와요. 그 길에 새총이나 벌집을 세워요.', line('crow', 'W', 3, 0, 8), line('snail', 'W', 4, 16, 41.5), line('raccoon', 'N', 3, 22, 36), line('mole', 'E', 4, 18, 25.5)),
-    lesson('애벌레가 가던 길에 나비 둘이 남아요. 그 길에서도 하늘을 지켜요.', line('caterpillar', 'W', 3, 0, 8), line('mole', 'E', 10, 16, 43), line('crow', 'N', 7, 24, 39)),
+    lesson('애벌레가 그 자리에서 나비로 변해요. 서쪽 굴에서도 한 마리가 더 날아와요.', line('caterpillar', 'W', 3, 0, 8), line('mole', 'E', 10, 16, 43), line('crow', 'N', 7, 24, 39)),
     wave(line('caterpillar', 'W', 8, 0, 33), line('crow', 'E', 8, 9, 39), line('snail', 'N', 3, 22, 44)),
     // The crunch: every road at once, and each asks for its own tower. A crow flock and weasels test the young west road's
     // sky guard; two blue ant swarms under a smaller flock test the east road built in chapter 2 (splash first); snails test

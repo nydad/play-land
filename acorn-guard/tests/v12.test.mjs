@@ -257,7 +257,7 @@ test('§20.9 / D14 / D15 rare loud jackpots, fractional kill values and stars on
 });
 
 test('§20.10 / D8 trees report yield and payback; payback is null past the remaining story',()=>{
-  const sim=createSim({seed:1}), card=sim.buildOptions('N3').find(o=>o.family==='tree');
+  const sim=createSim({seed:1}), card=sim.buildOptions('T1').find(o=>o.family==='tree');
   near(card.yieldPerWave,TOWERS.tree.levels[0].yield*TUNING.treeMul[0]);
   // v2: trees are a long investment (kills pay more, harvests less): a new tree repays in 8–11 waves.
   assert.ok(card.paybackWaves>=8 && card.paybackWaves<=11,'new tree '+card.paybackWaves);
@@ -347,7 +347,7 @@ test('§20.14 / D18 owned-card helper adds stacks like stat()',()=>{
 });
 
 test('§20.15 staggering throws: 15 % for 1.5 s, bosses half, damage grows gently per stage',()=>{
-  const c=arena(), e=mob(c,'mouse',10), boss=mob(c,'boar',40);
+  const c=arena(), e=mob(c,'mouse',10), boss=mob(c,'boar',0);
   Object.assign(c.s.hero,{x:e.x+1,z:e.z});
   act(c);
   for (let i=0;i<120;i++) projectiles(c);
@@ -361,14 +361,20 @@ test('§20.15 staggering throws: 15 % for 1.5 s, bosses half, damage grows gentl
   return Promise.all([damage(1),damage(3)]).then(([one,three])=>near(three-one,2*HERO.chapterDmg));
 });
 
-function honeyGame(enemies) {
-  const data=field([{groups:enemies},{groups:[g('mouse',1,'N',100)]}]);
+function honeyGameData(groups=[g('mouse',5,'N',0,0),g('mouse',1,'E')]) {
+  const data=field([{groups},{groups:[g('mouse',1,'N',100)]}]);
+  data.MAP.paths[0].points[0]=[-10,-12];
+  data.MAP.paths[1].points=[[-20,-12],[-20,12]];
   data.TUNING.speedMul=[0];
-  const sim=createSim({data}); ok(sim,{type:'skipIntro'}); ticks(sim,1);
+  return data;
+}
+function honeyGame(groups) {
+  const sim=createSim({data:honeyGameData(groups)});
+  ok(sim,{type:'skipIntro'}); ticks(sim,6);
   return sim;
 }
 test('§20.16 / D11 honey: densest group, pool + 1 s linger, half on bosses, 10 s cooldown persisted and held in replay',()=>{
-  const sim=honeyGame([g('mouse',5,'N',0,0,{startD:30}),g('mouse',1,'N',0,0,{startD:20})]);
+  const sim=honeyGame();
   const s=sim.state, h=s.hero;
   Object.assign(h,{x:-10,z:-10});
   assert.equal(sim.cmd({type:'honey'}).ok,true);
@@ -377,7 +383,7 @@ test('§20.16 / D11 honey: densest group, pool + 1 s linger, half on bosses, 10 
   near(h.honeyCd,HONEY.cooldown); assert.equal(s.pools.length,1);
   assert.equal(sim.cmd({type:'honey'}).reason,'cooldown');
   ticks(sim,1);
-  assert.ok(s.enemies.filter(e=>e.d===30).every(e=>e.slow===HONEY.slow));
+  assert.ok(s.enemies.filter(e=>e.pathId==='N').every(e=>e.slow===HONEY.slow));
   ticks(sim,ticksFor(HONEY.time));
   assert.equal(s.pools.length,0);
   ticks(sim,ticksFor(HONEY.linger)+1);
@@ -396,13 +402,8 @@ test('§20.16 / D11 honey: densest group, pool + 1 s linger, half on bosses, 10 
     assert.throws(()=>createSim({data:honeyGameData(),save:bad}),/badSave/);
   }
 });
-function honeyGameData() {
-  const data=field([{groups:[g('mouse',5,'N',0,0,{startD:30}),g('mouse',1,'N',0,0,{startD:20})]},{groups:[g('mouse',1,'N',100)]}]);
-  data.TUNING.speedMul=[0];
-  return data;
-}
 test('§20.16 / D11 honey prefers a boss in reach and slows it by half',()=>{
-  const sim=honeyGame([g('mouse',6,'N',0,0,{startD:30}),g('boar',1,'N',0,0,{startD:36})]);
+  const sim=honeyGame([g('mouse',6,'N',0,0),g('boar',1,'E')]);
   const s=sim.state, boss=s.enemies.find(e=>e.boss);
   Object.assign(s.hero,{x:boss.x-2,z:boss.z+2});
   ok(sim,{type:'honey'});
@@ -413,7 +414,7 @@ test('§20.16 / D11 honey prefers a boss in reach and slows it by half',()=>{
 
 test('§20.17 evolutions at levels 5/10/15/20: event, stage, second throw, flinch, bigger honey',()=>{
   assert.deepEqual([4,5,10,15,20].map(stageFor),[0,1,2,3,4]);
-  const data=field([{groups:[g('mouse',3,'N',0,0,{startD:30})]},{groups:[g('mouse',1,'N',100)]}]);
+  const data=field([{groups:[g('mouse',3,'N',0,0)]},{groups:[g('mouse',1,'N',100)]}]);
   data.TUNING.xpBase=10; data.TUNING.xpGrowth=1; data.PERKS=[];
   const sim=createSim({data}), s=sim.state; ok(sim,{type:'skipIntro'});
   s.hero.xp=10*9.5; ticks(sim,1);
@@ -464,21 +465,26 @@ test('§20.19 / D21 / D22 every story arrival leaves its burrow and the intro to
     assert.ok(ch.tour.paths.length && ch.tour.paths.every(id=>toured.includes(id)));
     assert.ok(ch.tour.seconds>0 && ch.tour.seconds<=WAVE.intro);
   }
-  const sim=createSim({seed:4}), bot=createBot(sim,{skill:'normal',seed:4}), s=sim.state;
-  const lanes=routes(MAP);
-  for (let i=0;i<ticksFor(240) && s.chapter===1;i++) {
-    bot.tick(DT); sim.step(DT);
-    for (const e of sim.drainEvents()) if (e.type==='spawn' && e.origin==='scheduled') {
-      const start=lanes.get(s.enemies.find(x=>x.id===e.id)?.pathId ?? 'N').segments[0];
-      near(e.x,start.x,1e-6); near(e.z,start.z,1e-6);
+  const groups=MAP.paths.flatMap(p=>[g('mouse',1,p.id),g('crow',1,p.id)]);
+  const data={WAVES:WAVES.map(()=>[{groups}]),TUNING:{...TUNING,countMul:Array(5).fill(1)}};
+  const sim=practiceSim(5,{seed:4,data});
+  ok(sim,{type:'ready'});
+  for (const species of ['mouse','crow']) {
+    sim.step(DT);
+    const arrivals=sim.drainEvents().filter(e=>e.type==='spawn' && e.origin==='scheduled');
+    assert.equal(arrivals.length,4);
+    for (const mouth of MAP.burrows) {
+      const animal=arrivals.find(e=>e.pathId===mouth.pathId);
+      assert.deepEqual([animal.enemy,animal.x,animal.z],[species,mouth.x,mouth.z]);
     }
   }
 });
 
-test('§20.20 the first recommendation covers the most lane; hero starts beside it; mice arrive 15–20 s after control',()=>{
+test('§20.20 the first recommendation covers the most lane; hero starts beside it; mice arrive 15–20 s after control',t=>{
   const sim=createSim({seed:2}), s=sim.state, first=sim.recommendPlotId();
   const lane=routes(MAP).get('N'), reach=TOWERS.sling.levels[0].range+0.5;
   const best=Math.max(...s.plots.filter(p=>p.open).map(p=>coverage(lane,p.x,p.z,reach)));
+  assert.equal(first,'N3');
   const plot=s.plots.find(p=>p.id===first);
   near(coverage(lane,plot.x,plot.z,reach),best,1e-6);
   assert.ok(Math.hypot(s.hero.x-plot.padX,s.hero.z-plot.padZ)<=4);
@@ -489,9 +495,10 @@ test('§20.20 the first recommendation covers the most lane; hero starts beside 
     for (let i=0;i<ticksFor(60) && arrival===null;i++) {
       game.step(DT);
       if (control===null && st.phase!=='chapterIntro') control=st.t;
-      for (const e of st.enemies) if (Math.hypot(e.x-plot.x,e.z-plot.z)<=TOWERS.sling.levels[0].range+e.size) { arrival=st.t; break; }
+      for (const e of st.enemies) if (e.type==='mouse' && Math.hypot(e.x-plot.x,e.z-plot.z)<=TOWERS.sling.levels[0].range+e.size) { arrival=st.t; break; }
     }
     const after=arrival-control;
+    t.diagnostic('Mouse reached N3 '+after.toFixed(2)+' s after control ('+(skip?'skipped':'watched')+' intro)');
     assert.ok(after>=15 && after<=20,(skip?'skipped':'watched')+' intro: '+after.toFixed(1)+' s');
   }
 });

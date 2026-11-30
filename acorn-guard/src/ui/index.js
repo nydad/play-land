@@ -63,7 +63,7 @@ const SKELETON=`
     <div class="ag-level">${icon('hero')}<b></b><span class="ag-meter" aria-label="경험치"><i></i></span><small class="ag-card-wait" role="status" hidden></small></div>
     <div class="ag-barn-pill">${icon('barn')}<div><b></b><span class="ag-hp-line"><span class="ag-meter"><i></i></span><small></small></span><span class="ag-boss-hp" hidden><small role="status"></small><span class="ag-meter"><i></i></span></span></div></div>
     <div class="ag-tools"><button type="button" class="ag-speed" aria-keyshortcuts="G"></button><button type="button" class="ag-audio"></button><button type="button" class="ag-pause" aria-label="잠깐 쉬어요">${icon('pause')}</button></div>
-    <button type="button" class="ag-map" aria-label="숲 전체 보기" aria-pressed="false"><canvas aria-hidden="true"></canvas><span aria-hidden="true">지도</span></button>
+    <button type="button" class="ag-map" aria-label="대장에게 돌아가기" aria-pressed="true"><canvas aria-hidden="true"></canvas><span aria-hidden="true">돌아가기</span></button>
     <div class="ag-streak">
       <div class="ag-combo" hidden><b></b><span class="ag-multi" hidden></span></div>
       <div class="ag-fever" role="progressbar" aria-label="피버 게이지" aria-valuemin="0" aria-valuemax="100">
@@ -147,7 +147,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   root.querySelector('.ag-band').prepend(starReels.band);
   const settings=loadSettings();
   const comboCount=combo.firstElementChild,multi=combo.lastElementChild;
-  let s=null,simRef=null,generation=null,overview=false,showingTitle=false,paused=false,slow=0,lastPad=null;
+  let s=null,simRef=null,generation=null,overview=true,showingTitle=false,paused=false,slow=0,lastPad=null;
   let moneyShown=NaN,lastMoney=NaN,lastBump=-10000,lastHaptic=-10000,lastPct=-1,lastReady=null,previewKey='';
   let storedWarning=false,lastBoss='',noticeTimer,multiTimer,currentNotice=null,forecastCounters=[];
   let nextAbilityToast=0,cheerShown=false,openingTipShown=false,rushShown=false,bossIntroLeft=0;
@@ -235,11 +235,12 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const screens=makeScreens(find('overlay'),game,{state,settings,command,menu,setting,mvp,getEndlessSave,clear:()=>{input.clear();tray.close();},toast,
     checkpoints:()=>getSim()?.checkpoints});
   const input=makeInput(find('joy'),()=>showingTitle || paused || !state() || screens.blocked(),key=>shortcut(key),e=>screens.key(e),source=>tray.cancelSell(source));
-  function toggleOverview() {
-    overview=!overview;onOverview(overview);
+  function setOverview(on) {
+    overview=on;onOverview(on);
     map.setAttribute('aria-pressed',String(overview));map.setAttribute('aria-label',overview?'대장에게 돌아가기':'숲 전체 보기');
     label(map.lastElementChild,overview?'돌아가기':'지도');
   }
+  const toggleOverview=()=>setOverview(!overview);
   function waveCall() {
     const live=state();
     if(live?.phase==='build') command({type:'ready'});
@@ -288,7 +289,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   function reset(live,reason) {
     clearNotices();starReels.reset();input.clear();tray.close();world.reset();screens.reset();
-    if(overview) toggleOverview();
+    setOverview(true);
     if(simRef!==getSim()) {cheerShown=false;openingTipShown=false;rushShown=false;}
     // A retry or a load starts the fight again: its gimmicks are told again.
     gimmicksSaid.clear();
@@ -304,7 +305,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   function showTitle(data) {
     showingTitle=true;paused=false;s=null;simRef=null;supply=0;input.clear();tray.close();world.reset();clearNotices();starReels.reset();
-    if(overview) toggleOverview();
+    setOverview(true);
     visible(game,false);screens.showTitle(data);
   }
   function hideTitle() {
@@ -431,7 +432,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'sell':mvp.sale(e.plotId);break;
       case 'checkpoint':if(live.mode==='story') mvp.checkpoint(getSim().checkpoints);break;
       case 'chapterStart':
-        learnedStage=e.chapter; learnedUntil=0;
+        learnedStage=e.chapter; learnedUntil=0; setOverview(true);
         clearNotices(true);nextAbilityToast=0;screens.chapterStart(live);break;
       case 'chapterClear':mvp.finishChapter(e.chapter,e.stats.mvp);clearNotices(true);screens.chapterClear(e);break;
       case 'victory':mvp.finishChapter(live.chapter,live.stats.chapterStats.mvp);clearNotices(true);break;
@@ -727,7 +728,14 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(showingTitle) return;
     visible(game,true);screens.sync(live,dt);
     notifications();
-    if(screens.blocked()) {starReels.sync();return;}
+    if(screens.blocked()) {
+      if (live.phase==='chapterIntro') {
+        if (slow<=0) {world.refresh(live,sim,sim.recommendPlotId(),overview);drawMap(live);slow=.12;}
+        slow-=dt;
+        world.position();
+      }
+      starReels.sync();return;
+    }
     if(supply) {
       enqueue('보급 도토리 +'+number(supply)+'개를 받았어요','새로 짓거나 초소를 키워요','coin','banner',{duration:2600});
       supply=0;
@@ -756,7 +764,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         moveSkills(()=>{tray.refresh(live,sim);setSheet(Math.ceil(trayNode.getBoundingClientRect().height));});
       else tray.refresh(live,sim);
       mvp.track(live);
-      world.refresh(live,sim,sim.recommendPlotId());drawMap(live);
+      world.refresh(live,sim,sim.recommendPlotId(),overview);drawMap(live);
     }
     starReels.sync();world.position();
   }

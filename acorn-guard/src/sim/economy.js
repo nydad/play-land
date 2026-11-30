@@ -1,7 +1,7 @@
 import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK, SKILL_CHAPTER } from '../data/constants.js';
 import { ENEMIES, TIERS } from '../data/enemies.js';
 import { newId, addMoney, random, dist2, walkable, dec } from './world.js';
-import { removeEnemy, spawn, waveHp } from './enemies.js';
+import { removeEnemy, spawn, queueReinforcements, waveHp } from './enemies.js';
 import { payload, areaHit, poison, charge } from './combat.js';
 import { stat } from './perks.js';
 import { towerMemory } from './towers.js';
@@ -86,13 +86,8 @@ export function deaths(c) {
     killFever(c);
     count++; x+=e.x; z+=e.z;
     if (e.type==='caterpillar') {
-      const ids=[];
-      const route=c.paths.get(e.pathId), spacing=Math.min(0.6,route.length);
-      const back=Math.max(0,e.d-spacing);
-      for (let j=0;j<a.ability.children;j++) {
-        ids.push(spawn(c,'butterfly',e.pathId,e.wave,false,back+j*spacing,j===0?-0.5:0.5,false,'transform').id);
-      }
-      c.emit('transform',{fromId:e.id,toIds:ids,enemy:'butterfly'});
+      spawn(c,'butterfly',e.pathId,e.wave,false,e.d,m.lateral,'transform',e.id);
+      queueReinforcements(c,e.wave,'butterfly',e.pathId,a.ability.children-1);
     }
     if (e.boss && s.mode==='endless' && s.barn.hp>0) s.barn.hp=Math.min(s.barn.maxHp,s.barn.hp+ENDLESS.heal);
     if (c.special.plague && e.poison) {

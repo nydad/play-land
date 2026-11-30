@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateData, checkCoverage, checkTuning, checkWaves, openingPlot } from '../tools/validate-data.mjs';
+import { validateData, checkMap, checkCoverage, checkTuning, checkWaves, openingPlot } from '../tools/validate-data.mjs';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { WAVES } from '../src/data/waves.js';
 import { PERKS } from '../src/data/perks.js';
 import { ENEMY_INTRO, TIPS } from '../src/data/text.js';
+import { clearingFrame, FOV, PITCH } from '../src/view/framing.js';
 import { MAP } from '../src/data/map.js';
 import { routes, coverage } from '../src/sim/world.js';
 import { ENDLESS, HIGH_GROUND, TRAP } from '../src/data/constants.js';
@@ -28,6 +29,20 @@ test('story animals leave their burrows and the hero starts beside the recommend
   for (const p of MAP.plots.filter(p=>p.chapter===1)) for (const family of ['sling','cannon'])
     assert.ok(coverage(lane,p.x,p.z,reach(family))<=Math.max(...['sling','cannon'].map(f=>coverage(lane,first.x,first.z,reach(f))))+1e-9,p.id);
   assert.ok(Math.hypot(MAP.heroStart[0]-first.pad[0],MAP.heroStart[1]-first.pad[1])<=4);
+});
+test('the validator checks every mouth anchor and the six-metre exclusion across stage boundaries',()=>{
+  const map=structuredClone(MAP);
+  const town=map.plots.find(p=>p.id==='N1');
+  const south=map.burrows.find(b=>b.pathId==='S');
+  town.x=south.x+5.99;
+  town.z=south.z;
+  map.burrows.find(b=>b.pathId==='N').yaw+=0.2;
+  map.burrows.find(b=>b.pathId==='E').s=1;
+  map.burrows.find(b=>b.pathId==='W').spawnD=1;
+  south.entryPointIndex=1;
+  const errors=checkMap(map);
+  for (const id of ['N','E','W','S']) assert.ok(errors.includes('path '+id+' burrow'));
+  assert.ok(errors.includes('plot N1 mouth clearance'));
 });
 test('chapter-one weasels arrive as spaced runners after their lesson',()=>{
   const runners=WAVES[0].slice(2).flatMap(w=>w.groups).filter(g=>g.enemy==='weasel');
@@ -93,20 +108,20 @@ test('all authored enemy and family references resolve to the production catalog
   }
 });
 
-test('S6 covers the south lane and the validator rejects unreachable plots and ineffective Lv1 ranges',()=>{
-  const plot=MAP.plots.find(p=>p.id==='S6'), south=routes(MAP).get('S');
+test('S2 covers the south lane and the validator rejects unreachable plots and ineffective Lv1 ranges',()=>{
+  const plot=MAP.plots.find(p=>p.id==='S2'), south=routes(MAP).get('S');
   assert.ok(coverage(south,plot.x,plot.z,TOWERS.shroom.levels[0].range+0.5)>=2);
   const oldMap=structuredClone(MAP);
-  Object.assign(oldMap.plots.find(p=>p.id==='S6'),{x:MAP.bounds.maxX-2,z:MAP.bounds.maxZ-2});
-  assert.ok(checkCoverage(oldMap).includes('plot S6 has no lane in reach'));
+  Object.assign(oldMap.plots.find(p=>p.id==='S2'),{x:MAP.bounds.maxX+10,z:MAP.bounds.maxZ+10});
+  assert.ok(checkCoverage(oldMap).includes('plot S2 has no lane in reach'));
   // v2.1: high ground sits between roads and must watch two of them with a boosted sniper.
-  Object.assign(oldMap.plots.find(p=>p.id==='H1'),{x:MAP.bounds.maxX-2,z:MAP.bounds.minZ+2});
+  Object.assign(oldMap.plots.find(p=>p.id==='H1'),{x:MAP.bounds.maxX+10,z:MAP.bounds.minZ-10});
   assert.ok(checkCoverage(oldMap).includes('high plot H1 watches 0 roads'));
-  Object.assign(oldMap.plots.find(p=>p.id==='H2'),{x:-9.5,z:-13});
+  Object.assign(oldMap.plots.find(p=>p.id==='H2'),{x:-6,z:-18});
   assert.ok(checkCoverage(oldMap).includes('high plot H2 hugs a road'));
   const narrow=structuredClone(TOWERS.fountain);
   narrow.levels[0].range=2; // Even with a body radius, this falls inside the minimum plot clearance.
-  const open=MAP.plots.filter(p=>p.chapter<=narrow.unlockChapter).length;
+  const open=MAP.plots.filter(p=>!p.orchard && p.chapter<=narrow.unlockChapter).length;
   assert.deepEqual(checkCoverage(MAP,{fountain:narrow}),['fountain Lv1 covers 2 m of lane from 0/'+open+' open plots']);
 });
 test('trap, fountain and shroom keep usable reach through all five levels of both branches',()=>{
@@ -127,16 +142,20 @@ test('trap, fountain and shroom keep usable reach through all five levels of bot
 test('v2.1: every plot open from chapter 2 whose Lv1 leaf trap reaches a road has room for its whole stock',()=>{
   // Trap spots are the road points k × TRAP.spacing inside the tower's reach (sim/combat.js spotsFor).
   const lanes=routes(MAP), base=TOWERS.trap.levels[0], roads=MAP.paths.filter(p=>!p.air && p.chapter<=2);
-  const spots=(p,reach)=>roads.reduce((n,road)=>{
+  const spots=(p,reach)=>{
     const seen=new Set();
-    for (const g of lanes.get(road.id).segments) {
-      const dx=p.x-g.x, dz=p.z-g.z, along=dx*g.dx+dz*g.dz, half2=reach**2-(dx*g.dz-dz*g.dx)**2;
-      if (half2<=0) continue;
-      const half=Math.sqrt(half2), lo=g.start+Math.max(0,along-half), hi=g.start+Math.min(g.end-g.start,along+half);
-      for (let k=Math.ceil(lo/TRAP.spacing-1e-9); k*TRAP.spacing<=hi+1e-9; k++) seen.add(k);
+    for (const road of roads) {
+      const route=lanes.get(road.id);
+      for (const g of route.segments) {
+        for (let k=Math.ceil((route.length-g.end)/TRAP.spacing); k*TRAP.spacing<=route.length-g.start+1e-9; k++) {
+          const d=route.length-k*TRAP.spacing-g.start;
+          const x=g.x+g.dx*d, z=g.z+g.dz*d;
+          if (Math.hypot(p.x-x,p.z-z)<=reach) seen.add(x.toFixed(6)+','+z.toFixed(6));
+        }
+      }
     }
-    return n+seen.size;
-  },0);
+    return seen.size;
+  };
   let checked=0;
   for (const p of MAP.plots.filter(p=>p.chapter<=2 && !p.orchard)) {
     const reach=base.range*(p.high ? HIGH_GROUND.range : 1);
@@ -144,9 +163,32 @@ test('v2.1: every plot open from chapter 2 whose Lv1 leaf trap reaches a road ha
     checked++;
     assert.ok(spots(p,reach)>=base.traps,p.id+' has '+spots(p,reach)+' spots');
   }
-  assert.ok(checked>=20,checked+' plots');
+  assert.equal(checked,13);
 });
 test('elite introduction and tip explain the crown and its reward',()=>{
   assert.equal(ENEMY_INTRO.elite,'왕관 쓴 정예 · 네 배 튼튼하고 더 세게 물어요 · 도토리도 세 배');
   assert.ok(TIPS.some(t=>t.includes('정예') && t.includes('도토리')));
+});
+
+test('stage overview fits every open clearing, mouth and six-metre canopy on both phone orientations',()=>{
+  const tan=Math.tan(FOV*Math.PI/360);
+  for (const [width,height,distances] of [[390,844,[123,190,211,211,215]],[844,390,[89,89,95,100,100]],[740,360,[89,89,95,100,100]]]) {
+    const aspect=width/height;
+    for (const {id} of CHAPTERS) {
+      const frame=clearingFrame(MAP.regions,id,aspect);
+      assert.equal(frame.distance,distances[id-1]);
+      if (id===1) assert.deepEqual([frame.x,frame.z],[-4.75,-12.5]);
+      if (id===5) assert.deepEqual([frame.x,frame.z],[0.5,-10]);
+      const fits=(x,y,z)=>{
+        const dz=z-frame.z, depth=frame.distance-dz*Math.cos(PITCH)-y*Math.sin(PITCH);
+        assert.ok(Math.abs(x-frame.x)/depth<=tan*aspect*.88);
+        assert.ok(Math.abs(y*Math.cos(PITCH)-dz*Math.sin(PITCH))/depth<=tan*.68);
+      };
+      for (const {rect,chapter} of MAP.regions) if (chapter<=id)
+        for (const x of [rect[0],rect[2]]) for (const z of [rect[1],rect[3]]) for (const y of [0,6]) fits(x,y,z);
+      for (const b of MAP.burrows) if (b.chapter<=id) fits(b.x,3,b.z);
+      const tree=MAP.plots.find(p=>p.orchard);
+      fits(tree.x,2.2,tree.z);
+    }
+  }
 });

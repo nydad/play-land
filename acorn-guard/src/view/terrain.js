@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { canPlaceSpawnBush } from '../data/map.js';
 import { FEEL } from './feel.js';
 import { Layers, place } from './instances.js';
 import { sampleRoute } from './camera.js';
@@ -158,6 +157,7 @@ function makeGround(map, routes, store) {
   let index = 0;
   for (const path of routes.values()) path.slot = ++index;
   const order = [...routes.values()].sort((a, b) => (a.chapter ?? 1) - (b.chapter ?? 1) || a.slot - b.slot);
+  const painted=new Set();
   for (const path of order) {
     if (path.air) continue;
     touched.length = 0;
@@ -167,6 +167,9 @@ function makeGround(map, routes, store) {
         dx = b[0] - a[0],
         dz = b[1] - a[1],
         dd = dx * dx + dz * dz;
+      const key=[...a,...b].join(',');
+      if (painted.has(key)) continue;
+      painted.add(key);
       const minX = Math.max(0, Math.floor(((Math.min(a[0], b[0]) - 1.65 - x0) * N) / w));
       const maxX = Math.min(N - 1, Math.ceil(((Math.max(a[0], b[0]) + 1.65 - x0) * N) / w));
       const minZ = Math.max(0, Math.floor(((Math.min(a[1], b[1]) - 1.65 - z0) * N) / h));
@@ -374,8 +377,6 @@ export class Terrain {
     this.fx = fx;
     this.layers = new Layers(scene);
     this.props = [];
-    this.spawnBrush = [];
-    this.nextBrush = 0;
     this.templates = new Map();
     this.waters = [];
     this.opening = new Set();
@@ -406,7 +407,12 @@ export class Terrain {
     this.lanterns = this.props.filter(p => p.d.kind === 'lantern');
     for (const d of map.barricades)
       this.prop({ kind: 'barricade', until: d.chapter, x: d.x, z: d.z, yaw: d.yaw, sx: d.len / 6 });
-    for (const d of map.burrows) this.prop({ ...d, kind: 'burrow', chapter: routes.get(d.pathId)?.chapter ?? 1 });
+    for (const mouth of map.burrows) {
+      // The model's dark opening is 0.455 local metres forward of its origin.
+      const offset=0.455*(mouth.s ?? 1);
+      this.prop({...mouth, kind:'burrow', chapter:routes.get(mouth.pathId).chapter,
+        x:mouth.x-Math.sin(mouth.yaw)*offset, z:mouth.z-Math.cos(mouth.yaw)*offset});
+    }
     for (const b of map.bridges) {
       const [x, z, X, Z] = b.rect,
         foot = b.kind === 'footbridge';
@@ -476,10 +482,6 @@ export class Terrain {
     this.props.push({ d, record, scale: root.scale.clone(), gone: 0 });
   }
   reset(s) {
-    for (const rec of this.spawnBrush) {
-      rec.rig.root.visible = false;
-      this.batches.sync(rec);
-    }
     this.opening.clear();
     this.chapter = s.mode === 'endless' ? 5 : s.chapter;
     for (const route of this.routes.values())
@@ -492,47 +494,6 @@ export class Terrain {
       this.batches.sync(p.record);
     }
     this.layers.clear();
-  }
-  bushSpawn(e, yaw) {
-    let x, z;
-    let rec;
-    let closest = 3.25;
-    for (const {d,record} of this.props) {
-      if (d.kind !== 'bush' || !record.rig.root.visible) continue;
-      const distance = Math.hypot(e.x-d.x,e.z-d.z);
-      if (distance < closest) { closest=distance; rec=record; }
-    }
-    if (!rec) for (const candidate of this.spawnBrush) {
-      const p = candidate.rig.root.position, distance = Math.hypot(e.x-p.x,e.z-p.z);
-      if (candidate.rig.root.visible && distance < closest) { closest=distance; rec=candidate; }
-    }
-    if (!rec) {
-      // Practice waves may emerge at other bends. Seat the bush on a free verge.
-      for (let i=0; i<8; i++) {
-        const angle=yaw+i*Math.PI/4;
-        x=e.x+2.55*Math.cos(angle); z=e.z-2.55*Math.sin(angle);
-        if (canPlaceSpawnBush(x,z,this.chapter)) break;
-        x=undefined;
-      }
-      if (x===undefined) {
-        this.fx.burst('leaf',e.x,.32,e.z,6,0x94be46,2);
-        return;
-      }
-      if (this.spawnBrush.length<8) {
-        const template=this.assets.rig('makeProp','bush',0);
-        rec=this.batches.attach(template,'prop/bush/0',false);
-        this.spawnBrush.push(rec);
-      } else rec=this.spawnBrush[this.nextBrush++ % this.spawnBrush.length];
-      const root=rec.rig.root;
-      root.visible=true;
-      root.position.set(x,this.height(x,z),z);
-      root.scale.setScalar(1.2);
-      root.rotation.y=yaw;
-      this.batches.sync(rec);
-    }
-    const p=rec.rig.root.position;
-    this.fx.burst('leaf',p.x,p.y+.40,p.z,6,0x94be46,2);
-    this.fx.burst('leaf',e.x,.32,e.z,3,0xfab649,1.65);
   }
   start(s, ids, chapter) {
     this.reset(s);
@@ -657,7 +618,6 @@ export class Terrain {
     }
   }
   dispose() {
-    for (const rec of this.spawnBrush) this.batches.remove(rec);
     for (const p of this.props) this.batches.remove(p.record);
     this.ground.mesh.removeFromParent();
     for (const w of this.waters) w.group.removeFromParent();

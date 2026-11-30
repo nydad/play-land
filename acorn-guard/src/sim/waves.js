@@ -1,7 +1,7 @@
 import { ENEMIES } from '../data/enemies.js';
 import { TOWER_ORDER } from '../data/towers.js';
 import { DT, ENDLESS, WAVE, COIN, PERK_RULE } from '../data/constants.js';
-import { spawn, waveHp } from './enemies.js';
+import { spawn, releaseReinforcements, waveHp } from './enemies.js';
 import { treeIncome, clearBonus, vacuum } from './economy.js';
 import { addMoney, dec, random, clone, startPoint } from './world.js';
 import { auras, towerMemory } from './towers.js';
@@ -213,7 +213,7 @@ export function startWave(c,called,intro=false) {
     const count=groupCount(c,g,mod,s.chapter,lane);
     // minInterval keeps fast runners apart however densely the chapter packs its columns.
     const gap=Math.max(g.interval*intervalMul*tempo,g.minInterval??0);
-    for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,startD:g.startD,elite:!!g.elite,at:g.delay*tempo+i*gap,
+    for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,elite:!!g.elite,at:g.delay*tempo+i*gap,
       origin:'scheduled',g:gi,j:i});
   });
   // Champions follow the saved plan (chosen after count expansion at preview), so retries match.
@@ -229,7 +229,12 @@ export function startWave(c,called,intro=false) {
   schedule.sort((a,b)=>a.at-b.at);
   // The chapter-1 opening starts with the intro but its animals wait in the burrow until control starts.
   const row={ globalIndex:index,mod,boss,champions:plan.length,spawning:true,cursor:0,pendingSpawns:schedule.length,alive:0,hold:intro };
-  c.schedules.set(row,{schedule,ticks:0}); w.running.push(row); c.waveById.set(index,row);
+  const mouths=new Map();
+  for (const slot of schedule) {
+    if (!mouths.has(slot.path)) mouths.set(slot.path,{slots:[],next:0});
+    mouths.get(slot.path).slots.push(slot);
+  }
+  c.schedules.set(row,{mouths,ticks:0}); w.running.push(row); c.waveById.set(index,row);
   w.latest=index; w.latestIndex=local; w.mod=mod; w.surge=lane; w.hpMul=waveHp(c,index);
   w.next=w.total===null||local+1<w.total?index+1:null; w.nextIn=null; w.nextMod=undefined; w.nextChampions=undefined;
   c.skippedCountdown=0;
@@ -263,12 +268,23 @@ export function spawner(c) {
   else if (s.phase==='build') {
     s.phaseT=dec(s.phaseT,DT); w.nextIn=s.phaseT; if (!s.phaseT) startWave(c,false);
   } else if (w.nextIn!==null && !(w.nextIn=dec(w.nextIn,DT))) startWave(c,false);
-  for (const row of w.running) if (row.spawning) {
+  const occupied=c.occupiedMouths??=new Set();
+  occupied.clear();
+  for (const row of w.running) {
+    releaseReinforcements(c,row,occupied);
+    if (!row.spawning) continue;
     if (row.hold) { if (s.phase==='chapterIntro') continue; row.hold=false; }
     const m=c.schedules.get(row), elapsed=m.ticks++*DT;
-    while (row.cursor<m.schedule.length && m.schedule[row.cursor].at<=elapsed+1e-9) {
-      const g=m.schedule[row.cursor++]; row.pendingSpawns--;
-      spawn(c,g.enemy,g.path,row.globalIndex,g.elite,g.startD,0,g.startD!==undefined,g.origin);
+    for (const [path,mouth] of m.mouths) {
+      // Physical burrows admit one animal per tick, including overlapping waves.
+      // Bare lanes on injected combat fields keep their authored simultaneous groups.
+      while (mouth.next<mouth.slots.length && !occupied.has(path)) {
+        const g=mouth.slots[mouth.next];
+        if (g.at>elapsed+1e-9) break;
+        spawn(c,g.enemy,path,row.globalIndex,g.elite,0,0,g.origin);
+        mouth.next++; row.cursor++; row.pendingSpawns--;
+        if (c.mouthIds.has(path)) occupied.add(path);
+      }
     }
     if (!row.pendingSpawns) {
       row.spawning=false; c.emit('waveSpawned',{globalIndex:row.globalIndex});
@@ -282,7 +298,7 @@ export function complete(c) {
   if (s.phase==='chapterClear' || s.phase==='build' || w.latestIndex<0) return;
   let keep=0;
   for (const row of w.running) {
-    if (row.spawning || row.alive) w.running[keep++]=row;
+    if (row.spawning || row.alive || row.reinforcements?.length) w.running[keep++]=row;
     else {
       const bonus=clearBonus(c,row.globalIndex);
       addMoney(s, bonus); c.waveById.delete(row.globalIndex);

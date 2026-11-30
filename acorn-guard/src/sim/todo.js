@@ -118,7 +118,8 @@ function candidates(c) {
   if (!lines.length && s.towers.length && s.money>0) {
     const t=c.towerById.get(c.plotById.get(recommend(c))?.towerId);
     // v2 growth advice can point at a level the player is still saving for.
-    if (t) lines.push(due(c,t)>s.money ? '추천 초소를 키울 도토리를 모아요' : '추천 초소 옆에 서서 강화해요');
+    if (t?.type==='tree') lines.push('도토리 나무를 키워 수확을 늘려요');
+    else if (t) lines.push(due(c,t)>s.money ? '추천 초소를 키울 도토리를 모아요' : '추천 초소 옆에 서서 강화해요');
   }
   if (!lines.length && collect) lines.push(coinHint);
   return lines.slice(0,2);

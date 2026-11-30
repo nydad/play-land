@@ -22,9 +22,9 @@ const per=v=>v>=10 ? String(Math.round(v)) : String(decimal(v));
 const shortRoads=lanes=>[...lanes].sort(byRoad).map(id=>road(id).short).join('·');
 export function reachLine(placement) {
   if (!placement?.lanes.length) return '길에 안 닿아요';
-  const {lanes,branches,shared,best,length}=placement;
-  const metres='약 '+Math.round(length)+'m', name=road(best).short;
-  if (lanes.length===1) return name+'길 '+metres+(shared.length ? ' · 합류 포함' : '');
+  const {lanes,branches,shared,unique}=placement;
+  const metres='약 '+Math.round(unique)+'m';
+  if (lanes.length===1) return road(lanes[0]).short+'길 '+metres+(shared.length ? ' · 합류 포함' : '');
   const parts=[];
   if (branches.length && branches.length===lanes.length && shared.length===lanes.length)
     parts.push(shortRoads(lanes)+' 갈래·합류');
@@ -32,7 +32,7 @@ export function reachLine(placement) {
     if (branches.length) parts.push(shortRoads(branches)+' 갈래');
     if (shared.length) parts.push(shortRoads(shared)+' 합류');
   }
-  parts.push('최장 '+name+' '+metres);
+  parts.push(lanes.length+'개 길 · '+metres);
   return parts.join(' · ');
 }
 const HILL='언덕 터 · 사거리 +'+hillRange+'%';

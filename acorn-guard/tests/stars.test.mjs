@@ -383,6 +383,22 @@ test('a simultaneous pity deadline triples the family trait and pays exactly the
   }
 });
 
+test('legacy streaks migrate onto both matching tower checkpoints before an immediate second reload',()=>{
+  const saved=game({stations:[['hive',5,'B']]}).save();
+  saved.checkpoints.chapter=structuredClone(saved.checkpoints.wave);
+  const [tower]=saved.checkpoints.wave.towers;
+  saved.run.starPity={jackpotIn:6,streaks:[{id:tower.id,type:tower.type,plotId:tower.plotId,count:4}]};
+  for(const from of ['wave','chapter']) {
+    const migrated=createSim({data:field(),save:saved}).save();
+    assert.equal(migrated.run.starPity.streaks,undefined);
+    assert.equal(migrated.checkpoints[from].towers[0].ordinary,4);
+    const sim=createSim({data:field(),save:migrated,manualUpgrade:true});
+    sim.state.phase='lost'; ok(sim,{type:'retry',from});
+    if(sim.state.phase==='chapterIntro') ok(sim,{type:'skipIntro'});
+    assert.equal(press(sim,0).result,STAR.traits.hive);
+  }
+});
+
 test('all bot profiles spend a surplus on the sixth star at a full-grown tower',()=>{
   for(const skill of ['normal','good','lazy']) {
     const sim=game({stations:[['sling',5,'B',Array(5).fill('range')]]});

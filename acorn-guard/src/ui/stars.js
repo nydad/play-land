@@ -117,6 +117,7 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
       queue.push(e); next();
     },
     finishOn(panel) {
+      if (document.hidden) return;
       const outstanding=[...(current && phase==='spin' ? [current] : []),...queue];
       queue.length=0; finish();
       for (const e of outstanding) {

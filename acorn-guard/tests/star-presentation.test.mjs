@@ -134,6 +134,10 @@ test('defeat and victory panels settle every still-spinning receipt exactly once
     const seen=[],panel=new Element(end),reels=makeStarReels({covered:()=>false,reduced:{matches:false},onLand:e=>seen.push(e.receipt)});
     reels.push({...event,receipt:1});
     reels.push({...event,receipt:2,star:2,jackpot:true,refund:300});
+    document.hidden=true;
+    reels.finishOn(panel);
+    assert.deepEqual(seen,[]);
+    document.hidden=false;
     reels.finishOn(panel);
     assert.deepEqual(seen,[1,2]);assert.match(panel.children[1].textContent,/대박!.*300개/);
     reels.finishOn(panel);reels.reset();assert.equal(panel.children.length,2);

@@ -627,6 +627,7 @@ export function makeScreens(overlay, game, api) {
   }
   function sync(s,dt=0) {
     if(titleData || paused || !s) return;
+    if (s.run?.starReceipts?.length && (screen==='lost' || screen==='victory')) api.finishStars?.(panel);
     if(celebrationLeft>0 && (s.phase==='chapterClear' || s.suspended?.phase==='chapterClear')) {
       celebrationLeft=Math.max(0,celebrationLeft-dt);
       if(celebrationLeft>0) {

@@ -308,7 +308,20 @@ export function readSave(c,save) {
     c.validatingSeed=r.seed;
     for (const value of [cp.wave,cp.chapter]) if (value!==null) validateCheckpoint(c,value);
     if (cp.chapter && cp.wave) need(cp.chapter.mode===cp.wave.mode && cp.chapter.chapter===cp.wave.chapter && cp.chapter.cleared===cp.wave.cleared);
-    c.cp={wave:freeze(clone(cp.wave)),chapter:freeze(clone(cp.chapter))}; c.s.run=clone(r);
+    const checkpoints=clone(cp), run=clone(r);
+    // Migrate legacy streaks once, before either retry point can be saved or restored again.
+    const current=checkpoints.wave??checkpoints.chapter;
+    for (const streak of run.starPity?.streaks??[]) {
+      const matches=t=>t.level===5 && t.id===streak.id && t.plotId===streak.plotId && t.type===streak.type;
+      const owner=current.towers.find(matches);
+      if (!owner) continue;
+      for (const point of [checkpoints.wave,checkpoints.chapter]) {
+        const tower=point?.towers.find(t=>matches(t) && t.branch===owner.branch);
+        if (tower) tower.ordinary??=streak.count;
+      }
+    }
+    if (run.starPity) delete run.starPity.streaks;
+    c.cp={wave:freeze(checkpoints.wave),chapter:freeze(checkpoints.chapter)}; c.s.run=run;
   } catch { throw Error('badSave'); }
   finally { c.validatingSeed=undefined; }
 }
@@ -364,13 +377,12 @@ export function restore(c,cp,reason,from) {
   for (const saved of cp.towers) {
     const { cooldown,pulses,chapterDamage,...row }=saved, p=c.plotById.get(row.plotId);
     // Earlier saves could reserve a Lv3 branch before it was paid for.
-    const t={...row,ordinary:row.ordinary??(row.level===5 ? run.starPity?.streaks?.find(v=>v.id===row.id && v.type===row.type && v.plotId===row.plotId)?.count : 0)??0,branch:row.level===3 ? null : row.branch,stars:row.stars??0,starUps:clone(row.starUps??[]),
+    const t={...row,ordinary:row.ordinary??0,branch:row.level===3 ? null : row.branch,stars:row.stars??0,starUps:clone(row.starUps??[]),
       ...(row.levelRoll && {levelRoll:{...row.levelRoll}}),x:p.x,z:p.z,yaw:0,targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,
       overdrive:row.overdrive??0,range:0,buildT:row.buildT??PAD.buildGrace};
     s.towers.push(t); c.towerById.set(t.id,t);
     Object.assign(towerMemory(c,t),{cooldown,pulses,chapterDamage});
   }
-  if (run.starPity) delete run.starPity.streaks;
   auras(c);
   // The surge lanes are derived (seed + wave index); preview() fills nextSurge again.
   s.wave={...clone(cp.wave),total:s.mode==='endless'?null:c.data.WAVES[s.chapter-1].length,nextIn:WAVE.retry,running:[],canCall:false,callBonus:0,preview:[],

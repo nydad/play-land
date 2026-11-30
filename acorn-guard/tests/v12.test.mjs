@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createSim, RULES_VERSION, ownedEffects, threatsOf, matchup, stageFor } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { MAP } from '../src/data/map.js';
+import { BURROW_GROWTH, growthEscorts } from '../src/data/burrows.js';
 import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { PERKS } from '../src/data/perks.js';
@@ -11,7 +12,7 @@ import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER, ROLE_TAGS, levelCost, efficiencyTable, EFFICIENCY } from '../src/data/towers.js';
 import { COIN, CRATE, DT, FEVER, HERO, HONEY, LUCK, MATCHUP, PERK_RULE, SKILL_CHAPTER, STATUS, THREAT, ULT, WAVE, feverKills } from '../src/data/constants.js';
-import { initWorld, routes, coverage, random } from '../src/sim/world.js';
+import { initWorld, routes, sampleRoute, coverage, random } from '../src/sim/world.js';
 import { spawn, moveEnemies } from '../src/sim/enemies.js';
 import { hit, payload, projectiles, startUlt, barrage, act, startHoney, honeyPools } from '../src/sim/combat.js';
 import { deaths, leaks, crates } from '../src/sim/economy.js';
@@ -466,17 +467,62 @@ test('§20.19 / D21 / D22 every story arrival leaves its burrow and the intro to
     assert.ok(ch.tour.seconds>0 && ch.tour.seconds<=WAVE.intro);
   }
   const groups=MAP.paths.flatMap(p=>[g('mouse',1,p.id),g('crow',1,p.id)]);
-  const data={WAVES:WAVES.map(()=>[{groups}]),TUNING:{...TUNING,countMul:Array(5).fill(1)}};
-  const sim=practiceSim(5,{seed:4,data});
-  ok(sim,{type:'ready'});
-  for (const species of ['mouse','crow']) {
-    sim.step(DT);
-    const arrivals=sim.drainEvents().filter(e=>e.type==='spawn' && e.origin==='scheduled');
-    assert.equal(arrivals.length,4);
-    for (const mouth of MAP.burrows) {
-      const animal=arrivals.find(e=>e.pathId===mouth.pathId);
-      assert.deepEqual([animal.enemy,animal.x,animal.z],[species,mouth.x,mouth.z]);
+  const data={WAVES:WAVES.map(()=>[{groups,crunch:'pincer'}])};
+  const lanes=routes(MAP);
+  for (const [stage,grown] of [[4,''],[5,'N'],[6,'NE'],[7,'NEW'],[8,'NEWS']]) {
+    const sim=practiceSim(stage,{seed:4,data});
+    ok(sim,{type:'ready'});
+    for (const tower of sim.state.towers) tower.stunned=10;
+    sim.state.traps.length=0;
+    // Keep the hero by the barn so the entrance remains clear for the whole merge.
+    Object.assign(sim.state.hero,{x:MAP.barn.x,z:MAP.barn.z});
+    for (const species of ['mouse','crow']) {
+      sim.step(DT);
+      const arrivals=sim.drainEvents().filter(e=>e.type==='spawn' && e.origin==='scheduled');
+      assert.equal(arrivals.length,4);
+      for (const mouth of MAP.burrows) {
+        const animal=arrivals.find(e=>e.pathId===mouth.pathId);
+        assert.equal(animal.enemy,species);
+        const side=grown.includes(mouth.pathId) ? (species==='mouse' ? -1 : 1)*BURROW_GROWTH.laneOffset : 0;
+        near(animal.x,mouth.x+side*Math.cos(mouth.yaw));
+        near(animal.z,mouth.z-side*Math.sin(mouth.yaw));
+      }
     }
+    ticks(sim,ticksFor(0.4));
+    for (const e of sim.state.enemies) {
+      const centre=sampleRoute(lanes.get(e.pathId),e.d,{});
+      const offset=Math.hypot(centre.x-e.x,centre.z-e.z);
+      if (grown.includes(e.pathId)) assert.ok(offset>0 && offset<BURROW_GROWTH.laneOffset);
+      else near(offset,0);
+    }
+    ticks(sim,ticksFor(1.8));
+    assert.equal(sim.state.enemies.length,8,'stage '+stage);
+    for (const e of sim.state.enemies) {
+      assert.ok(e.d>=BURROW_GROWTH.mergeDistance);
+      const centre=sampleRoute(lanes.get(e.pathId),e.d,{});
+      near(e.x,centre.x); near(e.z,centre.z);
+    }
+  }
+});
+
+test('a grown mouth releases the forecast ground and air counts at their configured HP',()=>{
+  const escorts=growthEscorts(5,0);
+  const groups=[g('ant'),g('crow'),...escorts];
+  const data={WAVES:WAVES.map((waves,i)=>i===4 ? [{groups,crunch:'pincer'}] : waves)};
+  const sim=practiceSim(5,{seed:4,data});
+  assert.deepEqual(sim.state.wave.preview[0].escorts,escorts.map(({enemy,count})=>({enemy,count})));
+  ok(sim,{type:'ready'});
+  const hp={ant:[],crow:[]};
+  for (let i=0;i<ticksFor(12);i++) {
+    sim.step(DT);
+    for (const ev of sim.drainEvents()) if (ev.type==='spawn' && ev.origin==='scheduled') {
+      hp[ev.enemy].push(sim.state.enemies.find(e=>e.id===ev.id).maxHp);
+    }
+  }
+  for (const g of escorts) {
+    const [base,...extra]=hp[g.enemy];
+    assert.equal(extra.length,g.count);
+    for (const value of extra) near(value,base*g.hpScale);
   }
 });
 

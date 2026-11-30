@@ -11,7 +11,7 @@ import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES, TIERS, TIER_TRAIT, tierOf, tierName } from '../src/data/enemies.js';
 import { TOWERS, towerRoles } from '../src/data/towers.js';
-import { COIN, DT, FOOTPRINT, HIGH_GROUND, LOGROLL, MATCHUP, PAD, RALLY, SKILL_CHAPTER, WAVE } from '../src/data/constants.js';
+import { COIN, DT, ENDLESS, FOOTPRINT, HIGH_GROUND, LOGROLL, MATCHUP, PAD, RALLY, SKILL_CHAPTER, WAVE } from '../src/data/constants.js';
 import { initWorld, coverage } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, thresholds, releaseReinforcements } from '../src/sim/enemies.js';
 import { hit, payload } from '../src/sim/combat.js';
@@ -112,17 +112,41 @@ test('v2 overlap call: animals still on the road raise the early-call bonus by o
   assert.equal(s.wave.callBonus, Math.floor(earlyBonus(s.wave, s.wave.nextIn) * COIN.overlapMul));
 });
 
-test('v2 endless replays the story arc: wave one is the opening mice at story density', () => {
+test('endless opens with the story mice plus the four grown mouths’ forecast escorts', () => {
   const sim = createSim({ seed: 4, mode: 'endless' }), s = sim.state;
+  const expected={};
+  assert.equal(s.wave.preview.length,4);
+  for (const row of s.wave.preview) {
+    assert.deepEqual(row.escorts.map(g=>g.enemy),['ant','crow']);
+    for (const g of row.escorts) expected[row.pathId+'/'+g.enemy]=g.count;
+  }
   ok(sim, { type: 'skipIntro' }); ok(sim, { type: 'ready' });
-  let mice = 0, others = 0;
+  let mice = 0;
+  const others={};
   for (let i = 0; i < 6000 && (s.wave.running[0]?.spawning ?? true); i++) {
     sim.step(DT);
-    for (const e of sim.drainEvents()) if (e.type === 'spawn' && e.origin === 'scheduled') e.enemy === 'mouse' ? mice++ : others++;
+    for (const e of sim.drainEvents()) if (e.type === 'spawn' && e.origin === 'scheduled') {
+      if (e.enemy==='mouse') mice++;
+      else { const key=e.pathId+'/'+e.enemy; others[key]=(others[key]??0)+1; }
+    }
   }
-  assert.equal(others, 0);
+  assert.deepEqual(others,expected);
   // Endless scales a story group to chapter 5 density and back (two roundings): within one mouse.
   assert.ok(Math.abs(mice - WAVES[0][0].groups.reduce((n,g)=>n+Math.round(g.count*TUNING.countMul[0]),0)) <= 1, String(mice));
+});
+
+test('the endless stage-five file previews and releases gliders alongside one escort pair per grown mouth',()=>{
+  const save=createSim({mode:'endless',seed:11}).save(), cp=save.checkpoints.wave;
+  const played=WAVES.slice(0,4).flat().length, latest=ENDLESS.offset+played;
+  Object.assign(cp.wave,{latest,latestIndex:played-1,next:latest+1,nextMod:null,nextChampions:[]});
+  cp.endless={wave:played,current:played};
+  save.run.endlessBest=played;
+  const sim=createSim({save});
+  assert.ok(sim.state.wave.preview.some(r=>r.enemies.includes('glider') && r.threats.includes('flying')));
+  assert.ok(sim.state.wave.preview.every(r=>r.escorts.length===2));
+  ok(sim,{type:'callWave'});
+  for(let i=0;i<60;i++) sim.step(DT);
+  assert.ok(sim.drainEvents().some(e=>e.type==='spawn' && e.enemy==='glider'));
 });
 
 const file=(enemy,path,count=6)=>({enemy,path,count,delay:12,interval:0.5,elite:false});

@@ -4,6 +4,7 @@ import { Layers, place } from './instances.js';
 import { mergeAt, sampleRoute } from '../sim/world.js';
 import { CHEVRON_RUN } from './roads.js';
 import { HILL } from '../data/constants.js';
+import { BURROW_GROWTH } from '../data/burrows.js';
 
 const N = 1024,
   PAD = 30;
@@ -398,9 +399,15 @@ export class Terrain {
       this.prop({ kind: 'barricade', until: d.chapter, x: d.x, z: d.z, yaw: d.yaw, sx: d.len / 6 });
     for (const mouth of map.burrows) {
       // The model's dark opening is 0.455 local metres forward of its origin.
-      const offset=0.455*(mouth.s ?? 1);
-      this.prop({...mouth, kind:'burrow', chapter:routes.get(mouth.pathId).chapter,
-        x:mouth.x-Math.sin(mouth.yaw)*offset, z:mouth.z-Math.cos(mouth.yaw)*offset});
+      const dx=Math.sin(mouth.yaw), dz=Math.cos(mouth.yaw), scale=mouth.s ?? 1;
+      const stage=BURROW_GROWTH.stage[mouth.pathId];
+      this.prop({...mouth, kind:'burrow', chapter:routes.get(mouth.pathId).chapter, until:stage,
+        x:mouth.x-dx*0.455*scale, z:mouth.z-dz*0.455*scale});
+      if (stage) for (const sign of [-1,1]) {
+        const side=sign*BURROW_GROWTH.laneOffset, s=scale*1.18;
+        this.prop({...mouth, kind:'grownBurrow', chapter:stage, s, sx:0.72,
+          x:mouth.x+dz*side-dx*0.455*s, z:mouth.z-dx*side-dz*0.455*s});
+      }
     }
     const arrow = new THREE.Shape();
     arrow.moveTo(-0.3, -0.19);
@@ -481,7 +488,8 @@ export class Terrain {
       this.ground.reveal[route.slot] = s.openPaths.includes(route.id) ? 1.02 : -1;
     for (const p of this.props) {
       const root = p.record.rig.root;
-      root.visible = (p.d.chapter ?? 1) <= this.chapter && (!p.d.until || p.d.until > this.chapter);
+      const chapter = p.d.pathId ? s.chapter : this.chapter;
+      root.visible = (p.d.chapter ?? 1) <= chapter && (!p.d.until || p.d.until > chapter);
       root.scale.copy(p.scale);
       p.gone = 0;
       this.batches.sync(p.record);

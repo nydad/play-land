@@ -1,4 +1,5 @@
 import { FOOTPRINT, HIGH_GROUND, NOMINAL_ENEMY_RADIUS } from '../data/constants.js';
+import { BURROW_GROWTH } from '../data/burrows.js';
 
 export const MAX_ID = 2 ** 40;
 export const MAX_MONEY = 1e12;
@@ -225,14 +226,16 @@ export function position(e, route, memory) {
   memory.segment = i;
   e.x = s.x + s.dx * (e.d - s.start);
   e.z = s.z + s.dz * (e.d - s.start);
-  if (memory.lateral) {
-    // Blend the road normals for half a meter at corners so the flyers turn smoothly.
+  if (memory.lateral && e.d < BURROW_GROWTH.mergeDistance) {
+    // Ease both mouths onto the centreline. Knockback and in-place transforms use the same distance.
+    const t=e.d/BURROW_GROWTH.mergeDistance;
+    const offset=memory.lateral*(1-t*t*(3-2*t));
     const along = e.d - s.start, left = s.end - e.d;
     const turn = Math.min(0.5, (s.end - s.start) / 2);
     const neighbor = along < turn ? route.segments[i-1] : left < turn ? route.segments[i+1] : null;
     const mix = neighbor ? (1 - Math.min(along,left) / turn) / 2 : 0;
-    e.x += memory.lateral * (s.dz + mix * ((neighbor?.dz ?? s.dz) - s.dz));
-    e.z -= memory.lateral * (s.dx + mix * ((neighbor?.dx ?? s.dx) - s.dx));
+    e.x += offset * (s.dz + mix * ((neighbor?.dz ?? s.dz) - s.dz));
+    e.z -= offset * (s.dx + mix * ((neighbor?.dx ?? s.dx) - s.dx));
   }
   e.yaw = s.yaw;
 }

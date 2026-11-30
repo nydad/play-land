@@ -105,6 +105,32 @@ test('stage briefings name the burrows, animals and an available counter', () =>
   }
 });
 
+test('the stage briefing announces each newly grown burrow and introduces the glider in stage five',t=>{
+  setupDom(t);
+  const sim=createSim({holdIntro:true}), sides=['북쪽','동쪽','서쪽','남쪽'];
+  for(const stage of CHAPTERS) {
+    const chapter=stage.id, early=chapter<5;
+    const line=early ? '' : sides[chapter-5]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.';
+    const brief=chapterBrief(chapter);
+    assert.equal(brief.growthLine,line);
+    for(const wave of WAVES[chapter-1]) {
+      assert.equal(wave.groups.some(g=>g.enemy==='glider'),!early);
+      const escorts=wave.groups.filter(g=>g.escort);
+      assert.equal(escorts.length,2*Math.max(0,chapter-4));
+      for (const path of 'NEWS'.slice(0,Math.max(0,chapter-4))) {
+        assert.deepEqual(escorts.filter(g=>g.path===path).map(g=>g.escort),['ground','air']);
+      }
+    }
+    if(early) continue;
+    Object.assign(sim.state,{chapter,phase:'chapterIntro',unlocked:CHAPTERS.slice(0,chapter).flatMap(ch=>ch.unlock)});
+    const {overlay}=screensFor(sim);
+    assert.ok(overlay.find(n=>n.children.includes(line)));
+    const glider=brief.animals.find(a=>a.id==='glider');
+    assert.equal(glider.isNew,chapter===5);
+    if(chapter===5) assert.match(briefCounter(brief,sim.state.unlocked).text,/날다람쥐.*새총/);
+  }
+});
+
 test('the next stage opens its briefing and its confirm button releases the build phase', t => {
   setupDom(t);
   const sim=createSim({holdIntro:true}),s=sim.state;

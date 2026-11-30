@@ -631,13 +631,20 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     for(const row of [...w.preview].sort((a,b)=>byRoad(a.pathId,b.pathId))) {
       const r=road(row.pathId),way=el('span','ag-way'+(row.surge?' surge':'')),sign=el('b','ag-way-sign'),arrow=art('arrow');
       arrow.dataset.side=r.side;sign.append(arrow,r.short);way.append(sign);
+      if(row.escorts?.length) {
+        const extra=row.escorts.map(g=>ENEMIES[g.enemy].name+' '+g.count+'마리').join(' · ');
+        lines.unshift('커진 '+r.short+'쪽 굴 · '+extra+' 추가');
+      }
       const crowns=Math.max(0,Math.min(9,Number.isFinite(row.champions)?row.champions|0:0));
       for(let i=0;i<crowns;i++) way.append(art('elite'));
       const names=[];
       for(const id of row.enemies) {
         if(!ENEMIES[id]) continue;
         const a={id,name:tierName(id,live.chapter),tier:tierOf(id,live.chapter)};
-        way.append(animalFace(a));names.push(a.name);
+        way.append(animalFace(a));
+        const extra=row.escorts?.find(g=>g.enemy===id);
+        if(extra) way.append(el('small','','+'+extra.count));
+        names.push(extra ? a.name+' (커진 굴에서 '+extra.count+'마리 더 와요)' : a.name);
       }
       const words=r.name+(row.surge?'(몰이)':'')+': '+[crowns && '왕관 쓴 정예 '+crowns+'마리',...names].filter(Boolean).join(', ');
       way.title=words;way.setAttribute('role','img');way.setAttribute('aria-label',words);

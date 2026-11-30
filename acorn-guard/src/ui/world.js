@@ -7,6 +7,7 @@ import { icon,towerColors } from './icons.js';
 import { el,visible,flag,label } from './dom.js';
 import { mapBackground, road } from './minimap-background.js';
 import { makePointers, measureKeepOut, edgeSpot } from './pointers.js';
+import { makePan } from './pan.js';
 
 export function makeMap(canvas) {
   // Draw the terrain once per chapter. Fixed internal resolution is crisp at both HUD sizes.
@@ -150,8 +151,14 @@ export function makeWorld(layer, tray, safe, project) {
     x=Math.round(x);y=Math.round(y);
     // One write of the translate property: two writes of registered custom properties (--x, --y) each cost a parse and
     // a style invalidation, about 2400 of them in ten seconds at stage 20, and kept every tag on its own 3D layer.
-    if(node._agX!==x || node._agY!==y) {node._agX=x;node._agY=y;node.style.translate=(pixels[x] ?? x+'px')+' '+(pixels[y] ?? y+'px');}
+    // A pin that is a pixel off stays where it is: an edge pin follows a target that drifts a pixel or two a frame.
+    if(!(Math.abs(node._agX-x)<=1 && Math.abs(node._agY-y)<=1)) {node._agX=x;node._agY=y;node.style.translate=(pixels[x] ?? x+'px')+' '+(pixels[y] ?? y+'px');}
   }
+  // Tags that stand on the field ride one panning layer (pan.js); pins and edge arrows stay on the world layer and
+  // keep their own writes.
+  const pan=el('div','ag-pan');
+  layer.append(pan);
+  const tagPan=makePan(pan,pixels), put=tagPan.put, flushTags=tagPan.flush;
   const pointers=makePointers(layer,project,place);
   // Whether a field tag whose bottom centre is at (x, y) would lie under a HUD control (about 76 × 26 px).
   function underHud(x,y) {
@@ -170,7 +177,7 @@ export function makeWorld(layer, tray, safe, project) {
     if(tags[i]) return tags[i];
     const n=el('div','ag-world-tag');
     n.append(el('span','ag-tag-band','추천'),el('b','ag-tag-text'));
-    layer.append(n); return tags[i]=n;
+    pan.append(n); return tags[i]=n;
   }
   function pinAt(i) {
     if(pins[i]) return pins[i];
@@ -182,7 +189,7 @@ export function makeWorld(layer, tray, safe, project) {
     if(fieldTags[i]) return fieldTags[i];
     const n=el('div','ag-world-tag ag-field-tag');
     n.append(el('b'));
-    layer.append(n); return fieldTags[i]=n;
+    pan.append(n); return fieldTags[i]=n;
   }
   function refresh(s,sim,recommended,overview) {
     near.length=targets.length=fields.length=0;
@@ -257,7 +264,7 @@ export function makeWorld(layer, tray, safe, project) {
   function overlapsSign(x,y,count) {
     for(let i=0;i<count;i++) {
       const other=fieldTags[i];
-      if(!other.hidden && Math.abs(x-other._agX)<84 && Math.abs(y-other._agMidY)<19) return true;
+      if(!other.hidden && Math.abs(x-other._agSX)<84 && Math.abs(y-other._agMidY)<19) return true;
     }
     return false;
   }
@@ -272,7 +279,7 @@ export function makeWorld(layer, tray, safe, project) {
       // v2.1.1: the tag stands at the front of the plot's ring (the camera looks from +z), where the pad was.
       const p=near[i], n=tags[i], pos=project(p.x,.42,p.z+FOOTPRINT.nearRadius);
       visible(n,n.firstChild.hidden ? pos.onScreen && !n.children[1].hidden : inside(pos));
-      if(pos.onScreen) place(n,pos.x,pos.y);
+      if(pos.onScreen) put(n,pos.x,pos.y);
     }
     for(let i=0;i<fields.length;i++) {
       const p=fields[i], n=fieldTags[i], base=p.high && p.open?HILL.top:0;
@@ -286,7 +293,7 @@ export function makeWorld(layer, tray, safe, project) {
       visible(n,pos.onScreen && readable);
       if(n._agBelow!==below) { n._agBelow=below; flag(n,'below',below); }
       n._agMidY=midY;
-      if(pos.onScreen && readable) place(n,x,y);
+      if(pos.onScreen && readable) put(n,x,y);
     }
     let count=0,warnings=0;
     const cx=width/2,cy=height/2;
@@ -298,13 +305,13 @@ export function makeWorld(layer, tray, safe, project) {
           if(!bubble) {
             bubble=el('div','ag-world-tag');
             bubble.append(el('span','ag-alert'));
-            layer.append(bubble);alerts[warnings]=bubble;
+            pan.append(bubble);alerts[warnings]=bubble;
           }
           label(bubble.firstChild,target.caption);
           flag(bubble.firstChild,'burial',target.caption!=='!' && target.art!=='crate');
           flag(bubble.firstChild,'crate',target.art==='crate');
           flag(bubble.firstChild,'late',!!target.late);
-          visible(bubble,true);place(bubble,pos.x,pos.y);warnings++;
+          visible(bubble,true);put(bubble,pos.x,pos.y);warnings++;
         }
         continue;
       }
@@ -325,12 +332,13 @@ export function makeWorld(layer, tray, safe, project) {
       const used=pinSpots[count] ?? (pinSpots[count]={x:0,y:0});
       used.x=n._agX; used.y=n._agY; taken.push(used);
       const angle=Math.round(Math.atan2((pos.y-cy)*flip,(pos.x-cx)*flip)*180/Math.PI);
-      if(n._angle!==angle) {n._angle=angle;n.firstChild.style.transform=rotations[angle+180];}
+      if(!(Math.abs(n._angle-angle)<=2)) {n._angle=angle;n.firstChild.style.transform=rotations[angle+180];}
     }
     for(let i=count;i<pinCount;i++) visible(pins[i],false);
     for(let i=warnings;i<alertCount;i++) visible(alerts[i],false);
     pinCount=count;
     alertCount=warnings;
+    flushTags();
     pointers.position(box,inside,keepOut,taken);
   }
   return {refresh,position,reset,measureKeep};

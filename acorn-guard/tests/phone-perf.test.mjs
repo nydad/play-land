@@ -10,6 +10,7 @@ import { Enemies } from '../src/view/enemies.js';
 import { Numbers } from '../src/view/numbers.js';
 import { readFileSync } from 'node:fs';
 import { Layer } from '../src/view/instances.js';
+import { makePan } from '../src/ui/pan.js';
 
 test('instance colors survive growth, skipped uploads and a mutable beam tint',()=>{
   const geometry=new BoxGeometry(), material=new MeshBasicMaterial();
@@ -134,6 +135,39 @@ test('the HUD asks the browser no :has() question outside the overlay panels', (
     assert.ok(css.includes(cls) && ui.includes(cls), cls + ' is set by the UI and read by the style sheet');
 });
 
+test('field tags ride one panning layer and are rewritten only when they drift a pixel', () => {
+  let nodeWrites = 0;
+  const counted = () => ({ style: { value: undefined, set translate(v) { nodeWrites++; this.value = v; }, get translate() { return this.value; } } });
+  const layer = { style: {} }, tags = Array.from({ length: 9 }, counted);
+  const pan = makePan(layer);
+  const parse = style => (style.translate ?? '0px 0px').split(' ').map(parseFloat);
+  const shown = n => { const [lx, ly] = parse(layer.style), [x, y] = parse(n.style); return [lx + x, ly + y]; };
+  let worst = 0;
+  // The camera follows the hero: the whole field slides about two pixels a frame, the nearer tags a little faster.
+  for (let frame = 0; frame < 240; frame++) {
+    tags.forEach((n, i) => pan.put(n, 40 + 30 * i - 2.3 * (1 + 0.012 * i) * frame, 300 + 20 * i + 1.1 * (1 + 0.012 * i) * frame));
+    pan.flush();
+    tags.forEach((n, i) => {
+      const [x, y] = shown(n);
+      worst = Math.max(worst, Math.abs(x - Math.round(40 + 30 * i - 2.3 * (1 + 0.012 * i) * frame)), Math.abs(y - Math.round(300 + 20 * i + 1.1 * (1 + 0.012 * i) * frame)));
+    });
+  }
+  assert.ok(worst <= 1, 'a tag is never more than a pixel from where it belongs (' + worst + ')');
+  // Nine tags over 240 frames used to be 2160 writes; now each is placed once and rewritten when it drifts.
+  assert.ok(nodeWrites < 2160 / 4, 'tag writes: ' + nodeWrites);
+  // A tag that was hidden for a frame is placed outright and does not steer the layer.
+  const before = layer.style.translate;
+  const stray = tags[0];
+  tags.slice(1).forEach((n, i) => pan.put(n, 40 + 30 * (i + 1) - 2.3 * (1 + 0.012 * (i + 1)) * 240, 300 + 20 * (i + 1) + 1.1 * (1 + 0.012 * (i + 1)) * 240));
+  pan.flush();
+  pan.put(stray, 1000, 1000);
+  tags.slice(1).forEach((n, i) => pan.put(n, 40 + 30 * (i + 1) - 2.3 * (1 + 0.012 * (i + 1)) * 241, 300 + 20 * (i + 1) + 1.1 * (1 + 0.012 * (i + 1)) * 241));
+  pan.flush();
+  const [x, y] = shown(stray);
+  assert.deepEqual([x, y], [1000, 1000]);
+  assert.ok(Math.abs(parse(layer.style)[0] - parse({ translate: before })[0]) < 10, 'a tag placed from nowhere does not drag the layer (the camera moved two frames, about 5 px)');
+});
+
 test('rig batches keep their per-instance culling (it halves the triangles a phone submits), and world tags move with one write', () => {
   // 3.0.10 tried switching it off: the throttled phone saved about 1.5 ms a frame, but each frame then submitted
   // 240-320k more triangles, which a GPU-bound phone pays for. The frame loop still skips them on screen.
@@ -141,6 +175,7 @@ test('rig batches keep their per-instance culling (it halves the triangles a pho
   assert.ok(!/perObjectFrustumCulled\s*=\s*false/.test(art));
   const world = readFileSync(new URL('../src/ui/world.js', import.meta.url), 'utf8');
   assert.match(world, /node\.style\.translate=/);
+  assert.match(world, /makePan\(pan,pixels\)/, 'the field tags ride the panning layer');
   assert.ok(!/setProperty\('--x'/.test(world));
   // The HUD boxes are read when the sheet opens or closes (it moves the skill row) and again once the glide has settled.
   assert.match(world, /let shown=tray\.classList\.contains\('open'\)/);

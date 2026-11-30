@@ -312,6 +312,7 @@ html, body {
 .ag-tower-stats .ag-starups > .ag-star-wait {animation:ag-beat .45s ease-in-out infinite alternate;}
 #ui .ag-tower-actions .ag-upgrade.star {background:linear-gradient(145deg,#dfe3ff,#9aa6f4);}
 .star-pad .ag-tag-text {background:#e6e9ff;}
+.ag-pan { position: absolute; inset: 0; will-change: translate; pointer-events: none; }
 .ag-world-tag, .ag-pin { position: absolute; top: 0; left: 0; width: 0; height: 0; }
 .ag-tag-text,.ag-tag-band,.ag-alert { position: absolute; white-space: nowrap; left: 0; border: 1.5px solid var(--ink); translate: -50% -100%; box-shadow: 0 2px 0 #63462c; }
 .ag-tag-text { top: 0; background: #fff5dfe8; border-radius: 8px; padding: 2px 6px; font-size: 13px; }

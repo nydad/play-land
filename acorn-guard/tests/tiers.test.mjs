@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Governor, RUNGS, LAST_RUNG, PHONE_START, LOW_END_START, startRung, planQuality } from '../src/view/tiers.js';
+import { Governor, RUNGS, LAST_RUNG, PHONE_START, LOW_END_START, RETURN_LIFT, startRung, planQuality } from '../src/view/tiers.js';
 
 const feed = (gov, dt, seconds) => { for (let t = 0; t < seconds; t += dt) gov.sample(dt); };
 const at = gov => [gov.level, gov.hz];
@@ -18,9 +18,17 @@ test('a phone picks its light rung before its first frame; a low-end phone start
   assert.deepEqual(RUNGS[LOW_END_START], [4, 60]);
   assert.equal(startRung({ mobile: false, floor: 0 }), 0, 'a desktop starts at full quality');
   assert.equal(startRung({ mobile: false, lowEnd: true, floor: 0 }), 0, 'low-end only matters on a phone');
-  // What an earlier session settled on wins, within the ladder and never below the device's floor.
-  assert.equal(startRung({ mobile: true, saved: 6, lowEnd: false, floor: 2 }), 6);
+  // A returning device starts one rung better than the rung it ended on (the end of a session is its busiest moment;
+  // a rung too high is given up in one window, a rung too low is climbed back at 20 s a rung), within the ladder and
+  // never better than the device's floor.
+  assert.equal(RETURN_LIFT, 1);
+  assert.equal(startRung({ mobile: true, saved: LAST_RUNG, lowEnd: false, floor: 2 }), LAST_RUNG - 1, 'ending on the lowest rung is not starting there');
+  assert.equal(startRung({ mobile: true, saved: 6, lowEnd: false, floor: 2 }), 5);
+  assert.equal(startRung({ mobile: true, saved: 3, lowEnd: true, floor: 2 }), 2);
+  assert.equal(startRung({ mobile: true, saved: 2, lowEnd: true, floor: 2 }), 2, 'the floor holds');
   assert.equal(startRung({ mobile: true, saved: 0, floor: 2 }), 2);
+  assert.equal(startRung({ mobile: false, saved: 4, floor: 0 }), 3);
+  assert.equal(startRung({ mobile: false, saved: 0, floor: 0 }), 0);
   for (const saved of [-1, 99, 2.5, 'x', null, undefined]) assert.equal(startRung({ mobile: true, saved, floor: 2 }), PHONE_START);
 });
 

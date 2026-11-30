@@ -3,6 +3,9 @@
 //   npx vite build --outDir <dist>            (or the committed dist)
 //   node tools/bench-player.mjs <dist> <label> [--devices=phone,desktop] [--stages=3,5,8,14,20]
 //        [--reps=3] [--seed=3] [--seconds=10] [--gpu=stub|real] [--overview] [--profile] [--trace[=inv]] [--dom] [--css=<ablation css>] [--eval=<js run in the page before sampling>] [--params=<query>] [--out=<dir>]
+//        [--throttle=4] [--tier=<rung the device remembers from its last session>] [--early]
+// --tier plants that remembered rung before the page loads; --early samples from the moment the throttle goes on (not 12 simulated seconds
+// later) so the first seconds of a session, where the start rung matters, are in the numbers. summary.rungLog is [seconds since throttle, rung] per change.
 //
 // Setup: the shipped good bot plays the practice stage at 30 steps per second up to twelve seconds before the
 // busiest ten seconds of that stage (SEEK below, found with tools/bench-peaks.mjs). The bot is then removed.
@@ -37,6 +40,7 @@ const reps = Number(flags.reps ?? 3), seed = Number(flags.seed ?? 3), seconds = 
 const game = fileURLToPath(new URL('../', import.meta.url));
 const out = resolve(flags.out ?? resolve(game, 'tools/out/player-pass'), label);
 const gpuMode = flags.gpu ?? 'stub';
+const throttle = Number(flags.throttle ?? 4);
 const executablePath = process.env.AG_CHROMIUM || '/opt/pw-browsers/chromium';
 const port = Number(flags.port ?? 5800), url = 'http://127.0.0.1:' + port;
 // Step index (1/30 s each) of the bot's seek per stage and seed, from `node tools/bench-peaks.mjs <stages> <seed>`.
@@ -190,6 +194,16 @@ try {
       // Ablation for finding where the main thread goes: --css='#fx2d{display:none}' injects a style sheet.
       if (flags.css) await page.addInitScript({ content: 'document.addEventListener("DOMContentLoaded",()=>{const s=document.createElement("style");s.textContent=' + JSON.stringify(flags.css) + ';document.head.append(s);})' });
       if (flags.dom) await page.addInitScript({ content: '(' + COUNT_DOM.toString() + ')()' });
+      // Rung changes the automatic graphics wrote to storage, timed from the moment the throttle goes on (window.throttledAt).
+      await page.addInitScript(({ tier }) => {
+        window.rungLog = [];
+        const set = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (k, v) {
+          if (String(k).startsWith('acorn-guard-tier-3-')) { try { window.rungLog.push([+(((performance.now() - (window.throttledAt ?? performance.now())) / 1000).toFixed(2)), JSON.parse(v).rung]); } catch {} }
+          return set.call(this, k, v);
+        };
+        if (tier !== undefined) set.call(localStorage, 'acorn-guard-tier-3-' + (matchMedia('(pointer: coarse)').matches ? 'mobile' : 'desktop'), JSON.stringify({ rung: tier, at: Date.now() }));
+      }, { tier: flags.tier === undefined ? undefined : Number(flags.tier) });
       await page.addInitScript(() => {
         window.__THREE_DEVTOOLS__ = new EventTarget();
         __THREE_DEVTOOLS__.addEventListener('observe', ({ detail }) => { if (detail.isWebGLRenderer) window.benchRenderer = detail; if (detail.isScene) (window.benchScenes ??= []).push(detail); });
@@ -240,9 +254,11 @@ try {
         return { start, gpu, multidraw: !!gl.getExtension('WEBGL_multi_draw'), towers: s.towers.length, money: s.money, wave: s.wave.latest };
       }, { ch, index: SEEK[ch][seed], overview: !!flags.overview });
       if (flags.eval) console.log(JSON.stringify(await page.evaluate(code => (0, eval)(code), flags.eval)));
-      if (phone) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      if (phone) await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
+      await page.evaluate(() => { window.throttledAt = performance.now(); });
+      if (flags.early) await page.evaluate(() => { window.collect = true; });
       if (flags.profile) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); }
-      await page.waitForFunction(start => window.acornDock.state().t >= start, setup.start, { polling: 100, timeout: 180000 });
+      if (!flags.early) await page.waitForFunction(start => window.acornDock.state().t >= start, setup.start, { polling: 100, timeout: 180000 });
       const heap0 = await cdp.send('Runtime.getHeapUsage');
       if (flags.profile) await cdp.send('Profiler.start');
       if (flags.trace) await browser.startTracing(page, { categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8', ...(flags.trace === 'inv' ? ['disabled-by-default-devtools.timeline.invalidationTracking'] : [])] });
@@ -254,7 +270,7 @@ try {
       const heap1 = await cdp.send('Runtime.getHeapUsage');
       const domCounts = flags.dom ? await page.evaluate(() => [...window.domCounts].sort((a, b) => b[1] - a[1]).slice(0, 60)) : null;
       if (domCounts) await writeFile(resolve(out, key + '.dom.json'), JSON.stringify(domCounts, null, 1));
-      const data = await page.evaluate(([a, b]) => ({ rows, long: longEntries.filter(([t, d]) => t >= a && t < b && d > 50),
+      const data = await page.evaluate(([a, b]) => ({ rows, rungLog: window.rungLog, long: longEntries.filter(([t, d]) => t >= a && t < b && d > 50),
         rung: (() => { try { return JSON.parse(localStorage.getItem('acorn-guard-tier-3-' + (matchMedia('(pointer: coarse)').matches ? 'mobile' : 'desktop')))?.rung; } catch { return null; } })(),
         dpr: benchRenderer.getPixelRatio(), shadow: benchRenderer.shadowMap.enabled, phase: window.acornDock.state().phase,
         end: { t: window.acornDock.state().t, money: window.acornDock.state().money, towers: window.acornDock.state().towers.length } }), [t0, t1]);
@@ -269,7 +285,7 @@ try {
       const summary = { key, device, gpuMode, stage: ch, rep: rep + 1, gpu: setup.gpu.replace(/ANGLE \(|\)$/g, '').slice(0, 60), frames: r.length, wallMs: +(t1 - t0).toFixed(0),
         interval: quantiles(gaps), over33: +(gaps.filter(g => g > 33.5).length / gaps.length).toFixed(3), long: data.long.length,
         longMax: Math.max(0, ...data.long.map(l => l[1])) | 0, heapMiB: +((heap1.usedSize - heap0.usedSize) / 1048576).toFixed(1),
-        rung: data.rung, dpr: data.dpr, shadow: data.shadow, peak: Math.max(...r.map(f => f.animals)), towers: data.end.towers, phase: data.phase,
+        rung: data.rung, rungLog: data.rungLog, dpr: data.dpr, shadow: data.shadow, peak: Math.max(...r.map(f => f.animals)), towers: data.end.towers, phase: data.phase,
         ...Object.fromEntries(['animals', 'calls', 'triangles', 'js', 'update', 'render', 'ui', 'sim'].map(k => [k, quantiles(r.map(f => f[k]))])) };
       summaries.push(summary);
       if (profile) await writeFile(resolve(out, key + '.cpuprofile'), JSON.stringify(profile));

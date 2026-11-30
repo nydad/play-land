@@ -725,7 +725,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(showingTitle) return;
     visible(game,true);screens.sync(live,dt);
     notifications();
-    if(screens.blocked()) return;
+    if(screens.blocked()) {starReels.sync();return;}
     if(supply) {
       enqueue('보급 도토리 +'+number(supply)+'개를 받았어요','새로 짓거나 초소를 키워요','coin','banner',{duration:2600});
       supply=0;
@@ -753,11 +753,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       if(!!live.plots.find(p=>p.id===live.hero.padPlotId)?.open!==trayNode.classList.contains('open'))
         moveSkills(()=>{tray.refresh(live,sim);setSheet(Math.ceil(trayNode.getBoundingClientRect().height));});
       else tray.refresh(live,sim);
-      starReels.sync();
       mvp.track(live);
       world.refresh(live,sim,sim.recommendPlotId());drawMap(live);
     }
-    world.position();
+    starReels.sync();world.position();
   }
   syncSettings();
   return {move:input.move,update,handle,showTitle,updateTitle:screens.updateTitle,hideTitle,setPaused,toast,storageFailed,setLogo:screens.setLogo};

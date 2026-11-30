@@ -1,7 +1,7 @@
 import { MAP } from '../data/map.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { ENEMIES } from '../data/enemies.js';
-import { PAD } from '../data/constants.js';
+import { PAD, STAR } from '../data/constants.js';
 import { TOWERS } from '../data/towers.js';
 import { Assets, RigBatches, towerStarHeight } from './art.js';
 import { PortableRigs } from './portable.js';
@@ -28,7 +28,15 @@ const STAGE_COLORS = [0xffffff, 0x8fe3ff, 0xa8f07a, 0xffa94d, 0xffd23f];
 const HONEY = 0xf2a62a, HONEY_DARK = 0xb8661c, HONEY_LIGHT = 0xffe29a;
 // v2.1 rally horn: its call sweeps the map at HORN.speed m/s and pings each tower as it passes.
 const HORN = { speed: 36, draw: 34, reach: 110 };
+// v3 marks over a tower: two kinds of star in two rows and two looks. Lucky stars (행운 ★, LUCK.maxStars at most, +15%
+// damage each) stay gold with a brown rim and bob on top. Bought star upgrades (별 강화 ★1..★5) are smaller violet stars
+// with an indigo rim and a pale core that hold still in the row below; at ★5 they rise into a crown with a steady glow.
+// Trees (the farm) wear the violet row too. size: one bought star's radius; pop: how long the newest star swells.
+const STAR_MARK = { violet: 0x7b6cf2, rim: 0x2a2768, core: 0xf3f0ff, light: 0xb9adff, glow: 0x8a78ff,
+  size: 0.2, gap: 2.25, crown: 0.17, pop: 0.45 };
 export function createView(canvas, options = {}) {
+  // Reduced motion: marks hold still and nothing bursts or swells (Feel halves shakes and flashes on its own).
+  const calm = !!options.reducedMotion;
   const routes = routesOf(MAP),
     camera = new CameraFollow(MAP, routes),
     feel = new Feel(options.reducedMotion);
@@ -46,7 +54,7 @@ export function createView(canvas, options = {}) {
   const items = new Items(stage.scene, assets, batches, terrain, fx);
   const roads = new RoadCues(stage.scene, routes, terrain, fx, camera.camera);
   const village = new Village(assets, batches, terrain, fx, enemies),
-    numbers = new Numbers(canvas, camera);
+    numbers = new Numbers(canvas, camera, calm);
   items.raised = village.raised;
   function wheel(e) {
     if (camera.overview || e.ctrlKey || !e.deltaY) return;
@@ -59,6 +67,8 @@ export function createView(canvas, options = {}) {
     bossIds = new Set(),
     goldWaves = new Set(),
     starBursts = new Set(),
+    // v3: tower id → view clock of its last bought star (the newest violet star swells for STAR_MARK.pop).
+    starPops = new Map(),
     locations = new Map(),
     // Honey pools live in the view from their event; enemies read the same list for the amber tint.
     pools = enemies.pools,
@@ -83,6 +93,7 @@ export function createView(canvas, options = {}) {
     lastSimTime = s.t;
     goldWaves.clear();
     starBursts.clear();
+    starPops.clear();
     pools.length = 0;
     heroShots.clear();
     ambient.reset();
@@ -407,6 +418,24 @@ export function createView(canvas, options = {}) {
       case 'luckyUpgrade':
         starBursts.add(e.towerId);
         break;
+      // v3 star upgrade: acorns fly to the tower, a violet ring, and "★n!" over it. The result itself is the reel's to
+      // tell (ui/stars.js, in the tower panel), so a jackpot is not given away here before that reel lands.
+      case 'starRoll': {
+        const p = findId(s.plots, e.plotId);
+        if (!p) break;
+        const g = terrain.height(p.x, p.z), top = e.star >= STAR.max;
+        if (!calm) {
+          for (let i = 0; i < 4; i++)
+            fx.zip(h.x + Math.sin(i * 2) * 0.27, 0.74, h.z + Math.cos(i) * 0.2, p.x, g + 0.5, p.z, i * 0.036);
+          if (feel.flash > 0) {
+            fx.ring(p.x, p.z, top ? 3.2 : 2.3, STAR_MARK.violet, top ? 0.7 : 0.55, 0.86, g + 0.067);
+            fx.burst('star', p.x, g + 1.7, p.z, top ? 12 : 6, STAR_MARK.light, top ? 2.2 : 1.5);
+          }
+          starPops.set(e.towerId, clock);
+        }
+        numbers.add(e.towerId, e.star, p.x, g + 2.9, p.z, 'starUp');
+        break;
+      }
       case 'multiKill':
         // Cannons clear ant swarms several times a second late in a fight: freeze at most every 1.2 s.
         if (camera.project(e.x, 0.3, e.z).onScreen && feel.clock - lastMultiStop >= FEEL.multiStopGap) {
@@ -556,6 +585,8 @@ export function createView(canvas, options = {}) {
     }
   }
   function towerAccents(s) {
+    for (const [id, at] of starPops)
+      if (clock - at >= STAR_MARK.pop || !s.towers.some(t => t.id === id)) starPops.delete(id);
     for (const tower of s.towers) {
       const rec = village.towers.get(tower.id);
       if (!rec) continue;
@@ -577,20 +608,45 @@ export function createView(canvas, options = {}) {
           if (tip) fx.glow(tip.x, tip.y, tip.z, 0.8 * (1 - tower.fireT / FEEL.recoilTime), 0xffb727);
         }
       }
-      if (!tower.stars) continue;
-      const y = towerStarHeight(rec);
-      if (starBursts.has(tower.id)) fx.sparkles(tower.x, y, tower.z, 12, 2.3);
-      const right = camera.camera.matrixWorld.elements;
-      for (let i = 0; i < tower.stars; i++) {
-        const offset = (i - (tower.stars - 1) * 0.5) * FEEL.starRadius * 2.15;
-        const x = tower.x + offset * right[0], z = tower.z + offset * right[2];
-        const top = y + 0.04 * Math.sin(clock * 3 + i);
-        fx.facingStar(x, top, z, FEEL.starRadius, 0x87541b);
-        fx.facingStar(x + right[8] * 0.04, top + right[9] * 0.04, z + right[10] * 0.04,
-          FEEL.starRadius * 0.83, 0xffdf57);
+      const bought = tower.starUps?.length ?? 0, lucky = tower.stars ?? 0;
+      if (!bought && !lucky) continue;
+      const base = towerStarHeight(rec);
+      // The violet row (별 강화) sits lowest; the gold row (행운 ★) rides above it.
+      const y = bought ? boughtStars(tower, bought, base) : base;
+      if (!lucky) continue;
+      if (starBursts.has(tower.id) && !calm) fx.sparkles(tower.x, y, tower.z, 12, 2.3);
+      for (let i = 0; i < lucky; i++) {
+        const offset = (i - (lucky - 1) * 0.5) * FEEL.starRadius * 2.15;
+        const top = y + (calm ? 0 : 0.04 * Math.sin(clock * 3 + i));
+        facing(tower.x + offset * view[0], top, tower.z + offset * view[2], FEEL.starRadius, 0x87541b, 0);
+        facing(tower.x + offset * view[0], top, tower.z + offset * view[2], FEEL.starRadius * 0.83, 0xffdf57, 0.04);
       }
     }
     starBursts.clear();
+  }
+  // The camera's axes (column-major): [0],[2] its right along the ground, [8..10] back toward the viewer.
+  const view = camera.camera.matrixWorld.elements;
+  // A star facing the camera, `toward` metres nearer to it than (x, y, z) so a face covers its rim.
+  function facing(x, y, z, size, tint, toward) {
+    fx.facingStar(x + view[8] * toward, y + view[9] * toward, z + view[10] * toward, size, tint);
+  }
+  // A tower's bought stars, centred over it at height y: a straight row, or at ★5 a crown (the middle star highest and
+  // biggest) over a steady violet glow. The newest one swells for a moment. Returns the height for the gold row above.
+  function boughtStars(tower, count, y) {
+    const crown = count >= STAR.max, popAt = starPops.get(tower.id);
+    const age = popAt === undefined ? Infinity : clock - popAt;
+    if (crown) fx.glow(tower.x - view[8] * 0.12, y + STAR_MARK.crown - view[9] * 0.12, tower.z - view[10] * 0.12, 0.9, STAR_MARK.glow);
+    for (let i = 0; i < count; i++) {
+      const k = i - (count - 1) * 0.5, offset = k * STAR_MARK.size * STAR_MARK.gap;
+      const x = tower.x + offset * view[0], z = tower.z + offset * view[2];
+      const top = y + (crown ? STAR_MARK.crown * (1 - (k / 2.6) ** 2) : 0);
+      let size = STAR_MARK.size * (crown && k === 0 ? 1.3 : 1);
+      if (i === count - 1 && age < STAR_MARK.pop) size *= 1 + 0.8 * (1 - age / STAR_MARK.pop) ** 2;
+      facing(x, top, z, size, STAR_MARK.rim, 0);
+      facing(x, top, z, size * 0.8, STAR_MARK.violet, 0.04);
+      facing(x, top, z, size * 0.3, STAR_MARK.core, 0.06);
+    }
+    return y + (crown ? 0.74 : 0.52);
   }
   function update(s, dt, realDt = dt) {
     if (disposed) return;

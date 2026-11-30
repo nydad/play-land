@@ -49,15 +49,15 @@ export function makeStarReels({reduced,panelTower,onLand,covered=null,clock=()=>
   let current=null,host=null,timer=0,spin=null,landed=false,wait=null;
   // after(seconds, then): run `then` once the reel has been in view that long. Polls every 200 ms for a covering screen.
   function after(seconds,then) {
-    wait={left:seconds*1000,at:clock(),then};
+    wait={left:seconds*1000,at:clock(),held:held(),then};
     pump();
   }
   function pump() {
     clearTimeout(timer);timer=0;
     if(!wait) return;
     const now=clock(),hold=held();
-    if(!hold) wait.left-=now-wait.at;
-    wait.at=now;
+    if(!wait.held) wait.left-=now-wait.at;
+    wait.at=now;wait.held=hold;
     if(spin?.playState==='running' && hold) spin.pause();
     else if(spin?.playState==='paused' && !hold) spin.play();
     if(!hold && wait.left<=0) {
@@ -95,7 +95,7 @@ export function makeStarReels({reduced,panelTower,onLand,covered=null,clock=()=>
     const {end}=strip(host,current.reel,Math.max(0,current.reel.indexOf(current.result)));
     host.strip.style.transform=offset(end);
     flag(host.node,'landed',true);
-    flag(host.node,'refund',current.result==='refund');
+    flag(host.node,'refund',current.result==='refund');flag(host.node,'trait',isStarTrait(current.result));
     label(host.caption,starCaption(current));
     onLand?.(current);
   }
@@ -113,17 +113,22 @@ export function makeStarReels({reduced,panelTower,onLand,covered=null,clock=()=>
     const stop=Math.max(0,e.reel.indexOf(e.result)),{start,end}=strip(reel,e.reel,stop);
     label(reel.badge,'★'+e.star);
     visible(reel.node,true);
-    if(still || reduced.matches) {
-      if(!landed) land();
-      else {
-        reel.strip.style.transform=offset(end);flag(reel.node,'landed',true);flag(reel.node,'refund',e.result==='refund');
-        label(reel.caption,starCaption(e));
-      }
-      after(still ? TIME.handover : quick ? TIME.quickStill : TIME.still,finish);
+    const stay=still ? TIME.handover : quick ? TIME.quickStill : TIME.still;
+    if(landed) {
+      reel.strip.style.transform=offset(end);flag(reel.node,'landed',true);flag(reel.node,'refund',e.result==='refund');
+      flag(reel.node,'trait',isStarTrait(e.result));
+      label(reel.caption,starCaption(e));
+      after(stay,finish);
       return;
     }
-    flag(reel.node,'landed',false);flag(reel.node,'refund',false);
+    flag(reel.node,'landed',false);flag(reel.node,'refund',false);flag(reel.node,'trait',false);
     label(reel.caption,'별 강화 · 룰렛!');
+    // Reduced motion: no spin. It lands at once, or as soon as a covering screen has closed.
+    if(still || reduced.matches) {
+      reel.strip.style.transform=offset(end);
+      after(0,()=>{land();after(stay,finish);});
+      return;
+    }
     reel.strip.style.transform=offset(end);
     const time=quick ? TIME.quickSpin : TIME.spin;
     spin=reel.strip.animate?.([{transform:offset(start)},{transform:offset(end)}],{duration:time*1000,easing:'cubic-bezier(.18,.64,.19,1)'}) ?? null;
@@ -146,13 +151,12 @@ export function makeStarReels({reduced,panelTower,onLand,covered=null,clock=()=>
     },
     // Called every frame: a roll whose panel has closed (or now shows another tower) finishes in the top strip.
     sync() {
-      if(!current || host!==panel || panelTower()===current.towerId) return;
-      cancel();spin?.cancel();spin=null;
-      visible(panel.node,false);delete panel.node.dataset.roll;
-      show(band,true);
+      if(current && host===panel && panelTower()!==current.towerId) {
+        cancel();spin?.cancel();spin=null;
+        visible(panel.node,false);delete panel.node.dataset.roll;
+        show(band,true);
+      } else if(wait && wait.held!==held()) pump();
     },
-    // A covering screen closed: go on at once instead of on the next 200 ms poll.
-    resume:()=>pump(),
     // Rolls of this tower still to land: the panel keeps their results hidden until they do.
     pending(towerId) {
       return queue.filter(e=>e.towerId===towerId).length+(current?.towerId===towerId && !landed ? 1 : 0);

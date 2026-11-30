@@ -881,3 +881,8 @@ html, body {
   #ui .ag-skill.urgent {outline:4px solid #be482f;}
   #ui .ag-sell.holding::before {animation:none !important;background:#e9a073;}
 }
+/* v3 star reel results (ui/stars.js): a family trait (특성) lands teal, a jackpot (대박) keeps its gold reel with a dark
+   caption; with flashes turned off the landing and the waiting chip hold still (reduced motion already stops them). */
+.ag-star-reel.landed.trait .ag-star-window {background:#3d9a86;}
+.ag-star-reel.landed.jackpot .ag-star-caption {color:#5a3206;}
+.ag-no-flash .ag-star-reel.landed, .ag-no-flash .ag-starups > .ag-star-wait {animation:none;}

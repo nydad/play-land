@@ -1,7 +1,9 @@
 import { FEEL, NUMBER_STYLE } from './feel.js';
 export class Numbers {
-  constructor(canvas, camera) {
+  // calm (reduced motion): numbers neither pop nor drift sideways, and rise less.
+  constructor(canvas, camera, calm = false) {
     this.camera = camera;
+    this.calm = !!calm;
     this.screen = {};
     this.clock = 0;
     this.el = document.createElement('canvas');
@@ -94,7 +96,7 @@ export class Numbers {
     n.popped = this.clock;
     n.active = true;
     n.lift = 0;
-    n.drift = style === 'multi' ? 0 : (Math.random() - 0.5) * 20;
+    n.drift = style === 'multi' || this.calm ? 0 : (Math.random() - 0.5) * 20;
     n.dirty = true;
   }
   label(n) {
@@ -106,8 +108,10 @@ export class Numbers {
     if (n.style === 'bite') n.text = '곳간 −' + Math.max(0.1, Math.round(n.value * 10) / 10);
     const upgrade=n.style==='upgrade', starUp=n.style==='starUp';
     if (upgrade) n.text='Lv '+amount+'!';
+    // v3: a bought star reads violet like its mark over the tower ("★3!"); the fifth one is bigger.
     if (starUp) n.text='★'+amount+'!';
-    const [color, base] = upgrade ? (amount===5 ? ['#ffda4b',38] : ['#fff2a0',31]) : starUp ? ['#cdd5ff',36] : NUMBER_STYLE[n.style];
+    const [color, base] = upgrade ? (amount===5 ? ['#ffda4b',38] : ['#fff2a0',31]) :
+      starUp ? (amount===5 ? ['#d6ccff',40] : ['#c4bcff',34]) : NUMBER_STYLE[n.style];
     const size = upgrade || starUp || n.style === 'multi' ? base : Math.round(base * (0.83 + Math.min(0.70, 0.49 * Math.sqrt(n.weight))));
     n.color = color;
     n.font = size + 'px Jua, "Malgun Gothic", sans-serif';
@@ -137,10 +141,10 @@ export class Numbers {
       if (!v.onScreen) continue;
       if (n.dirty) this.label(n);
       const popAge = n.popped === n.born ? k : (this.clock - n.popped) / FEEL.numberLife;
-      const scale = popAge < 0.12
+      const scale = this.calm ? 1 : popAge < 0.12
         ? 0.78 + 0.45 * Math.sin((popAge / 0.12) * Math.PI * 0.68)
         : 1 + 0.16 * Math.max(0, 1 - (popAge - 0.12) * 5);
-      const x = v.x + n.drift * k, y = v.y - 10 - 39 * k;
+      const x = v.x + n.drift * k, y = v.y - 10 - (this.calm ? 14 : 39) * k;
       n.left = x - n.width * scale * 0.5;
       n.right = x + n.width * scale * 0.5;
       const half = n.height * scale * 0.5;

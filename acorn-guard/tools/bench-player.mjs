@@ -191,7 +191,7 @@ try {
           };
         }
       });
-      // Ablation for finding where the main thread goes: --css='#fx2d{display:none}' injects a style sheet.
+      // Ablation for finding where the main thread goes: --css='#ui{display:none}' injects a style sheet.
       if (flags.css) await page.addInitScript({ content: 'document.addEventListener("DOMContentLoaded",()=>{const s=document.createElement("style");s.textContent=' + JSON.stringify(flags.css) + ';document.head.append(s);})' });
       if (flags.dom) await page.addInitScript({ content: '(' + COUNT_DOM.toString() + ')()' });
       // Rung changes the automatic graphics wrote to storage, timed from the moment the throttle goes on (window.throttledAt).

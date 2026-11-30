@@ -32,7 +32,7 @@
 | `src/data/towers.js`, `src/data/enemies.js`, `src/data/constants.js` | SIM | Tower/enemy/global numbers. |
 | `src/data/map.js`, `waves.js`, `perks.js`, `chapters.js`, `text.js`, `tuning.js`, `tools/validate-data.mjs` | CONTENT | Pure data (imports only other `src/data/*`). |
 | `src/art/**`, `art.html`, `src/artgallery.js`, `tools/shot-art.mjs` | ART | Procedural three.js models. No game logic. |
-| `src/view/**` | VIEW | Rendering, camera, FX, particles, damage numbers (`<canvas id="fx2d">` overlay it creates). |
+| `src/view/**` | VIEW | Rendering, camera, FX, particles, damage numbers and ★N labels (glyph quads the view draws into the game canvas after the scene; no 2D canvas over the game). |
 | `src/ui/**`, `src/style.css` | UI | DOM HUD, ALL DOM labels (prices, recommend band, "!" bubbles), trays, menus, cards, joystick+keyboard, minimap, pins, share links, records/settings/nick storage. |
 | `src/audio/**` | AUDIO | Web Audio synthesized SFX + music. |
 | `src/sim/bot*.js`, `tools/balance.mjs`, `tests/sim.test.mjs`, `tests/data.test.mjs` | BOT (later) | |

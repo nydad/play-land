@@ -4,7 +4,7 @@ import { WAVES } from '../src/data/waves.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TUNING } from '../src/data/tuning.js';
 import { DT, HERO } from '../src/data/constants.js';
-import { xpNext } from '../src/sim/perks.js';
+import { xpNext, stageFor } from '../src/sim/perks.js';
 import { groupCount } from '../src/sim/waves.js';
 import { createSim } from '../src/sim/index.js';
 import { heroDamage } from '../src/sim/combat.js';
@@ -20,6 +20,10 @@ test('authored kill XP reaches evolution 5 in the first boss wave and 10/15/20 i
   let xp=0, level=1;
   const milestones=[];
   for (let stage=1;stage<=7;stage++) {
+    if (stage<=WAVES.length) {
+      const h=practiceSim(stage,{seed:19}).state.hero;
+      assert.deepEqual([h.level,h.xp,h.stage],[level,xp,stageFor(level)],'stage '+stage+' practice opening');
+    }
     // Until all eight stages are authored, replay the latest authored XP yield as the estimate.
     const source=Math.min(stage,WAVES.length), waves=WAVES[source-1];
     for (const [i,wave] of waves.entries()) {
@@ -44,6 +48,15 @@ test('unmodified throws climb from 6 to 19 damage and stay bounded past stage 8 
   assert.equal(damage(2,2),7);
   assert.equal(damage(8,20),19);
   assert.equal(damage(100,1000),19);
+});
+
+test('level 20 reprices from new stage-seven counts without changing the first three milestones',()=>{
+  const waves=Array.from({length:8},(_,i)=>WAVES[Math.min(i,WAVES.length-1)]);
+  const counts=waves.map((_,i)=>TUNING.countMul[Math.min(i,TUNING.countMul.length-1)]);
+  const context=countMul=>({data:{WAVES:waves,TUNING:{...TUNING,countMul}}});
+  const original=context(counts), denser=context(counts.with(6,counts[6]*2));
+  for(let level=1;level<15;level++) assert.equal(xpNext(original,level),xpNext(denser,level));
+  assert.ok(xpNext(denser,19)>xpNext(original,19));
 });
 
 test('levels improve support immediately and deal only one queued card at each quiet wave end',()=>{

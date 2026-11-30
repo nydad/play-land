@@ -24,12 +24,15 @@ export function perkCatalog(cards) {
   if (!catalog.has(BAG.id)) catalog.set(BAG.id,BAG);
   return catalog;
 }
-function evolutionPrices(c, stages, growth) {
-  const waves=c.data.WAVES.map((stage,i)=>stage.map(w=>w.groups.reduce((sum,g)=>{
+function authoredXp(c) {
+  return c.authoredXp??=c.data.WAVES.map((stage,i)=>stage.map(w=>w.groups.reduce((sum,g)=>{
     const enemy=ENEMIES[g.enemy];
     const children=g.enemy==='caterpillar' ? enemy.ability.children*ENEMIES.butterfly.xp : 0;
     return sum+groupCount(c,g,null,i+1)*(enemy.xp+children);
   },0)));
+}
+function evolutionPrices(c, stages, growth) {
+  const waves=authoredXp(c);
   const prices=[];
   let earned=0, spent=0;
   for (let stage=1;stage<=stages.at(-1);stage++) {
@@ -59,6 +62,16 @@ export function xpNext(c, level) {
     base=prices.at(-1); steps=level-prices.length;
   }
   return Math.max(1,Math.round(Math.min(1e15,base*xpGrowth**steps)));
+}
+export function heroAtStage(data,chapter) {
+  const c={data};
+  let xp=authoredXp(c).slice(0,chapter-1).flat().reduce((sum,n)=>sum+n,0);
+  let level=1, price=xpNext(c,level);
+  while (xp>=price) {
+    xp-=price;
+    price=xpNext(c,++level);
+  }
+  return {level,xp,stage:stageFor(level)};
 }
 // Controller evolutions (HERO.evolveAt) are a pure function of the hero level.
 export function stageFor(level) {

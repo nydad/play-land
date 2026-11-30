@@ -487,7 +487,7 @@ test('v2.1 log roll: beside a road the hero rolls a log against the march; walke
   const chapter = SKILL_CHAPTER.logRoll;
   const wave = { groups: [{ enemy: 'mouse', path: 'N', count: 4, interval: 0.5, delay: 0, startD: 10 }] };
   const data = { WAVES: WAVES.map((stage, i) => i === chapter - 1 ? [wave] : stage) };
-  const save = practiceSim(chapter, { seed: 3 }).save(), cp = save.checkpoints.wave;
+  const save = practiceSim(chapter, { seed: 3, data }).save(), cp = save.checkpoints.wave;
   cp.towers = [];
   for (const plot of cp.plots) plot.towerId = null;
   save.checkpoints.chapter = cp;

@@ -58,14 +58,16 @@ self.addEventListener('activate', event => {
 });
 
 // Fetches and stores a copy of a good answer. The copy is taken before the page reads the body.
-function fetchAndStore(request, key, preload) {
+const cacheable = response => response.status === 200 || response.type === 'opaque';
+function fetchAndStore(request, key, preload, accept = cacheable) {
   const network = preload ? preload.then(r => r || fetch(request)) : fetch(request);
   const stored = network.then(response => {
-    if (response.status !== 200 && response.type !== 'opaque') return;
+    if (!accept(response)) return;
     const copy = response.clone();
     return caches.open(CACHE).then(async cache => {
       const etag=response.headers.get('etag');
       if (!etag || (await cache.match(key))?.headers.get('etag')!==etag) await cache.put(key, copy);
+      else copy.body?.cancel().catch(() => {});
     });
   }).catch(() => {});
   return [network, stored];
@@ -90,9 +92,9 @@ function file(event) {
     return caches.open(CACHE).then(async cache=>{
       const hit=await cache.match(event.request);
       if (hit) return hit;
-      const response=await fetch(event.request);
-      if (response.ok) await cache.put(event.request,response.clone());
-      return response;
+      const [network, stored] = fetchAndStore(event.request, event.request, null, response => response.ok);
+      event.waitUntil(stored);
+      return network;
     });
   }
   const [network, stored] = fetchAndStore(event.request, event.request);

@@ -284,6 +284,10 @@ html, body {
 .ag-star-reel.landed {animation:ag-reel-land .25s ease-out;}
 .ag-star-reel.landed .ag-star-window {background:#7080e6;}
 .ag-star-reel.landed.refund .ag-star-window {background:#c98a2b;}
+.ag-star-reel.landed.jackpot {background:linear-gradient(135deg,#fff2ac,#ffd063);border-color:#8c5518;}
+.ag-star-reel.landed.jackpot .ag-star-window::after {box-shadow:none;inset:0;border:1px solid #ffe08b;}
+.ag-star-reel .ag-star-caption {white-space:normal;word-break:keep-all;line-height:1.15;}
+@media (prefers-reduced-motion:reduce) { .ag-star-reel.landed, .ag-starups > .ag-star-wait {animation:none !important;} }
 .ag-tray-title {display:flex;align-items:center;flex-wrap:wrap;gap:2px 7px;}
 .ag-starup-badge {padding:0 6px;border-radius:8px;border:1.5px solid var(--ink);background:#7080e6;color:#fff;font-size:14px;line-height:1.3;}
 .ag-lucky {color:#9a6410;font-size:14px;}

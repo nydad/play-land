@@ -25,10 +25,10 @@ const MELODIC = new Set([
   'gold', 'coin', 'pay', 'upgrade', 'sell', 'level', 'pick', 'ready', 'toad',
   'horn', 'waveClear', 'call', 'alarm', 'bossDefeat', 'chapterClear', 'victory', 'lost', 'chapter', 'combo',
   'goldDrop', 'jackpot', 'luckyStar', 'feverStart', 'feverChime', 'reward-shower', 'reward-ult', 'reward-fever',
-  'reward-star', 'reward-xp', 'reward-rain', 'reward-starUp', 'evolve', 'leak', 'honeyReady',
+  'reward-star', 'reward-xp', 'reward-rain', 'reward-starUp', 'reward-starJackpot', 'evolve', 'leak', 'honeyReady',
 ]);
 const UI = new Set(['click', 'open', 'close', 'error', 'reward-shower', 'reward-ult',
-  'reward-fever', 'reward-star', 'reward-xp', 'reward-rain', 'reward-starUp']);
+  'reward-fever', 'reward-star', 'reward-xp', 'reward-rain', 'reward-starUp', 'reward-starJackpot']);
 const SHOTS = {
   sniper: 'sniper', rapid: 'rapid', chestnut: 'cannon', mortar: 'mortar', spike: 'spike', jet: 'jet',
   bee: 'bee', hornet: 'hornet', ultCone: 'falling',

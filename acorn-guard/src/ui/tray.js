@@ -2,7 +2,7 @@ import {art,button,el,flag,label,visible,number,meter,bar,keepTogether} from './
 import {PAD,STAR} from '../data/constants.js';
 import {TOWERS} from '../data/towers.js';
 import {WAVES} from '../data/waves.js';
-import {STAR_RESULT} from '../data/text.js';
+import {starGain,STAR_RESULT} from '../data/text.js';
 import {roles,strongLine,weakLine,previewThreats,THREAT_LONG,THREAT_NAMES,recommendedBuild} from './counters.js';
 import {byRoad,hillRange,road} from './briefing.js';
 
@@ -103,7 +103,7 @@ function starChips(node,rolls,pending) {
   const shown=rolls.slice(0,Math.max(0,rolls.length-pending)),count={};
   for(const key of shown) count[key]=(count[key] ?? 0)+1;
   const chips=Object.keys(STAR_RESULT).filter(key=>count[key]).map(key=>key==='refund' ?
-    STAR_RESULT.refund+' '+count.refund+'번' : STAR_RESULT[key]+' +'+Math.round(count[key]*(STAR.bonus[key] ?? 0)*100)+'%');
+    STAR_RESULT.refund+' '+count.refund+'번' : starGain(key,count[key]*STAR.bonus[key]));
   const key=chips.join('|')+'|'+pending;
   if(node._agKey===key) return;
   node._agKey=key;
@@ -379,11 +379,10 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     const next=info.next && typeof info.next==='object' ? info.next : null;
     // v2.2: after Lv5 come five star upgrades, each spinning a roulette, then the boost.
     const starNext=info.level===5 && info.starCost!=null;
-    const pool=(info.starPool ?? []).map(key=>STAR_RESULT[key]).filter(Boolean).join('·');
     let description=info.boostable?'가속 버튼으로 10초씩 빨라져요':'최고 단계예요';
     if(choice?.length) description='갈래를 골라요';
     else if(info.nextCost>0) description=upgradeText(info,next,s.towers.find(t=>t.id===towerId),storyWavesLeft(s));
-    else if(starNext) description='별 강화 ★'+(info.starLevel+1)+' · 룰렛이 하나를 올려요';
+    else if(starNext) description='일반 70% · 초소 특성 27% · 세 칸 일치 대박 3%';
     label(preview,description);
     if(starRow) {
       starChips(starRow,info.starRolls ?? [],stars?.pending(towerId) ?? 0);
@@ -397,7 +396,8 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     let note=paying ? (s.money>=due ? '강화 버튼(U)을 눌러요' : '도토리 '+number(due-s.money)+'개 더 모아요') : '';
     if(paying) note+= ' · '+info.paid+'/'+info.nextCost;
     if(paying && info.nextPreview?.desc && !info.dps && info.family!=='tree') note+=' · '+info.nextPreview.desc;
-    if(starNext) note=pool+' 중 하나'+(s.money>=info.starDue ? ' · 별 강화(U)' : ' · 도토리 '+number(info.starDue-s.money)+'개 더');
+    if(starNext) note=starGain(STAR.traits[info.family],STAR.bonus[STAR.traits[info.family]])+
+      (s.money>=info.starDue ? ' · 별 강화(U)' : ' · 도토리 '+number(info.starDue-s.money)+'개 더');
     if(info.boostable) note='가속 '+Math.ceil(info.overdrive)+'/'+PAD.boostCap+'초 · 1초에 도토리 '+info.boostCostPerSecond+'개';
     label(hint,note); visible(hint,!!note);
     const versus=compareText(sim,info,paying?next:null);

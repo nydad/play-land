@@ -155,7 +155,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   // v2.2 star upgrades: their roulette has its own queue (ui/stars.js), over the tower panel or, once that closes, at the
   // top of the strip. No notice can suspend or drop it. Its landing plays a reward sound.
   const starReels=makeStarReels({reduced,panelTower:()=>tray?.shownTower() ?? null,
-    onLand:e=>onCrateResult?.(e.result==='refund'?'shower':'starUp')});
+    onLand:e=>onCrateResult?.(e.jackpot?'starJackpot':e.result==='refund'?'shower':'starUp')});
   root.querySelector('.ag-band').prepend(starReels.band);
   const settings=loadSettings();
   const comboCount=combo.firstElementChild,multi=combo.lastElementChild;

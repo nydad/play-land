@@ -98,12 +98,25 @@ export const HOWTO = [
 ];
 
 // v2.2 star upgrades (별 강화): what each roulette result is called on the reel's caption and in the tower panel.
-export const STAR_RESULT = { dmg: '공격', rate: '속도', range: '사거리', crit: '치명타', slow: '감속', yield: '수확', refund: '돌려받기' };
+export const STAR_RESULT = { dmg: '공격', rate: '공격 속도', range: '사거리', crit: '치명타', slow: '감속', yield: '수확', refund: '돌려받기',
+  preyDamage: '사냥 본능', blastRadius: '넓은 폭발', clearReward: '풍년 잔치', trapStock: '여분의 덫',
+  wetTime: '오래가는 물방울', swarmSize: '벌떼', chainTargets: '갈래 번개', beamHeat: '빠른 가열' };
 const percent = value => Math.round(value * 100);
+const traitEffect = {
+  preyDamage: n=>'특화 대상 피해 배율 +'+n, blastRadius: n=>'포탄 폭발 반경 +'+n+'m',
+  clearReward: n=>'웨이브 보너스 +'+percent(n)+'%p', trapStock: n=>'설치 한도 +'+n+'개',
+  wetTime: n=>'젖음·감속 +'+n+'초', swarmSize: n=>'벌 +'+n+'마리',
+  chainTargets: n=>'연쇄 대상 +'+n+'마리', beamHeat: n=>'가열 속도 +'+percent(n)+'%',
+};
+export const isStarTrait = key=>Object.hasOwn(traitEffect,key);
+export function starGain(key,value) {
+  if (isStarTrait(key)) return STAR_RESULT[key]+' · '+traitEffect[key](Number(value.toFixed(2)));
+  return STAR_RESULT[key]+' +'+percent(value)+(key==='crit' || key==='slow' ? '%p' : '%');
+}
 // A tower's results added up: '공격 +40% · 속도 +15% · 돌려받기 1번' ('' before the first star).
 export function starLine(bonus, refunds = 0) {
   const parts = Object.keys(STAR_RESULT).filter(key => key !== 'refund' && bonus?.[key] > 0)
-    .map(key => STAR_RESULT[key] + ' +' + percent(bonus[key]) + '%');
+    .map(key => starGain(key,bonus[key]));
   if (refunds > 0) parts.push('돌려받기 ' + refunds + '번');
   return parts.join(' · ');
 }

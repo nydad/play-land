@@ -161,6 +161,7 @@ export const effects = {
   'reward-xp': s => tune(s, [66, 69, 74], .09, {gain:.086}),
   'reward-rain': s => { for (const [i, n] of [93, 90, 86, 81].entries()) bell(s, hz(n), i*.085, .062); },
   // v2.2: a star upgrade's roulette lands on a stat: a bright rising sparkle.
+  'reward-starJackpot': s => salute(s,[74,78,81,86,90,93],0.075),
   'reward-starUp': s => { for (const [i, n] of [81, 86, 90, 93, 98].entries()) bell(s, hz(n), i * .055, .06, .3); },
   feverStart: s => tune(s, [62, 69, 74, 78, 81], .065, {gain:.082}),
   feverChime: s => bell(s, hz(81), 0, .065, .18),

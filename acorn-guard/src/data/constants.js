@@ -121,8 +121,13 @@ export const LUCK = { megaChance: 0.004, megaCoins: 40, goldCoins: 3, starChance
 // yields more. Every pool can also pay back `refund` of that star's price (the star still counts). bonus: what one result
 // adds (dmg, rate, range, yield: a share of the stat, added up per tower; crit: chance; slow: fraction, capped at
 // STATUS.maxSlow). weights: how often a result lands. Lucky stars (LUCK) stay separate and do not roll on stars.
-export const STAR = Object.freeze({ max: 5, priceMul: Object.freeze([0.6, 0.8, 1, 1.25, 1.5]),
-  bonus: Object.freeze({ dmg: 0.2, rate: 0.15, range: 0.1, crit: 0.1, slow: 0.06, yield: 0.25, refund: 0.6 }),
+export const SKILL_CHAPTER = Object.freeze({ honey: 1, rally: 2, ult: 3, logRoll: 4 });
+// The family trait occupies the 27% between ordinary rolls and jackpots.
+export const STAR = Object.freeze({ max: 5, normalChance: 0.70, jackpotChance: 0.03, priceMul: Object.freeze([0.6, 0.8, 1, 1.25, 1.5]),
+  traits: Object.freeze({ sling: 'preyDamage', cannon: 'blastRadius', tree: 'clearReward', trap: 'trapStock',
+    fountain: 'wetTime', hive: 'swarmSize', shroom: 'chainTargets', mirror: 'beamHeat' }),
+  bonus: Object.freeze({ dmg: 0.2, rate: 0.15, range: 0.1, crit: 0.1, slow: 0.06, yield: 0.25, refund: 0.6,
+    preyDamage: 0.4, blastRadius: 0.4, clearReward: 0.05, trapStock: 2, wetTime: 0.8, swarmSize: 1, chainTargets: 1, beamHeat: 0.4 }),
   weights: Object.freeze({ dmg: 3, rate: 3, range: 2, crit: 2, slow: 3, yield: 4, refund: 1 }),
   pools: Object.freeze({ attack: Object.freeze(['dmg', 'rate', 'range', 'crit', 'refund']),
     support: Object.freeze(['slow', 'rate', 'range', 'dmg', 'refund']), economy: Object.freeze(['yield', 'refund']) }) });

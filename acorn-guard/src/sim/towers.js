@@ -53,18 +53,19 @@ export function model(c, family, level, key, stars=0, reach=1, ups=undefined) {
     dmg: scaledDamage(damage),
     rate: get('rate',b.rate ?? (b.pulse ? 1/b.pulse : beam ? 4 : 0))*(1+up.rate),
     range: get('range',b.range ?? 0)*reach*(1+up.range), minRange: b.minRange ?? 0,
-    splash: get('splash',b.splash ?? 0), knock: b.knock ?? 0, burst: b.burst ? { count: b.burst.count,
+    splash: get('splash',b.splash ?? 0)+(up.blastRadius??0), knock: b.knock ?? 0, burst: b.burst ? { count: b.burst.count,
       dmg: scaledDamage(b.burst.dmg), splash: get('splash',b.burst.splash) } : null,
-    slow: Math.min(STATUS.maxSlow,get('slow',b.slow ?? 0)+up.slow), wet: b.wet ?? 0, pierce: b.pierce ?? 1,
+    slow: Math.min(STATUS.maxSlow,get('slow',b.slow ?? 0)+up.slow), wet: (b.wet??0)+(up.wetTime??0), pierce: b.pierce ?? 1,
     freezeEvery: b.freezeEvery ?? 0, freezeDur: b.freezeDur ?? 0, shots: b.shots ?? 1,
-    bees: b.bees ? get('bees',b.bees) : 0, poison: scaledDamage(b.poison ?? 0), poisonMax: b.poisonMax ?? 0,
-    shred: b.shred ?? 0, melt: b.melt ?? 0, hunt: b.hunt ?? null, chains: b.chains ? get('chains',b.chains) : 1, jump: b.jump ?? 0, stun: b.stun ?? 0,
+    bees: b.bees ? get('bees',b.bees)+(up.swarmSize??0) : 0, poison: scaledDamage(b.poison ?? 0), poisonMax: b.poisonMax ?? 0,
+    shred: b.shred ?? 0, melt: b.melt ?? 0, hunt: b.hunt && up.preyDamage ? {...b.hunt,mul:b.hunt.mul+up.preyDamage} : b.hunt ?? null,
+    chains: b.chains ? get('chains',b.chains)+(up.chainTargets??0) : 1, jump: b.jump ?? 0, stun: b.stun ?? 0,
     // v2.1 leaf trap: the stock on the road (cards add whole traps), pop radius, surfacing and bare times.
-    traps: b.traps ? Math.max(1,Math.round(get('traps',b.traps))) : 0, pop: b.pop ?? 0, surface: b.surface ?? 0, bare: b.bare ?? 0,
+    traps: b.traps ? Math.max(1,Math.round(get('traps',b.traps)))+(up.trapStock??0) : 0, pop: b.pop ?? 0, surface: b.surface ?? 0, bare: b.bare ?? 0,
     crit: damage ? Math.min(PERK_RULE.maxCrit,get('crit',STATUS.baseCrit+(b.crit ?? 0))+up.crit) : 0,
     armorPierce: b.armorPierce ?? 0,
-    beam: beam ? { ...beam, rampTime: beam.rampTime/get('rampSpeed',1) } : null,
-    yield: Math.round(get('yield',b.yield ?? 0)*(1+up.yield)), goldShare: b.goldShare ?? 0, direct: b.direct ?? false, waveBonus: b.waveBonus ?? 0,
+    beam: beam ? { ...beam, rampTime: beam.rampTime/(get('rampSpeed',1)*(1+(up.beamHeat??0))) } : null,
+    yield: Math.round(get('yield',b.yield ?? 0)*(1+up.yield)), goldShare: b.goldShare ?? 0, direct: b.direct ?? false, waveBonus: (b.waveBonus??0)+(up.clearReward??0),
   };
 }
 export function towerMemory(c,t) {
@@ -164,14 +165,14 @@ function upgrade(c,t,p,cost) {
 // prices read it) net of the refund. Lucky stars do not roll here.
 function star(c,t,p,cost) {
   addMoney(c.s, p.paid-cost); p.paid = p.payCarry = 0;
-  const reel=starPool(t.type), result=spinStar(c,reel);
+  const reel=starPool(t.type), {result,jackpot}=spinStar(c,t.type);
   t.starUps=[...starUps(t),result];
-  const refund=result==='refund' ? Math.floor(cost*STAR.bonus.refund) : 0;
+  const refund=jackpot ? cost : result==='refund' ? Math.floor(cost*STAR.bonus.refund) : 0;
   if (refund) addMoney(c.s, refund);
   t.invested += cost-refund; t.buildT = 0; if (c.padId===p.id) c.s.hero.armT = 0; c.everUpgrade = true;
   t.range = towerMemory(c,t).base.range;   // a range star shows in the panel at once
   c.emit('starRoll',{ towerId:t.id,plotId:p.id,star:t.starUps.length,result,reel:[...reel],cost,
-    amount:refund || STAR.bonus[result] });
+    jackpot,amount:result==='refund' ? refund : STAR.bonus[result] });
 }
 export function reconcilePrices(c) {
   for (const t of c.s.towers) {

@@ -39,18 +39,23 @@ export function giveStar(c,tower) {
 // A tower's star results, oldest first (towers restored from an older save, or made by hand, have none).
 const NO_STARS=Object.freeze([]);
 export const starUps=tower=>tower.starUps ?? NO_STARS;
-// The results a tower's roulette can land on, in the reel's display order: one pool per family kind.
-export const starPool=family=>STAR.pools[TOWERS[family]?.kind] ?? STAR.pools.attack;
+const ordinaryPool=family=>STAR.pools[TOWERS[family]?.kind] ?? STAR.pools.attack;
+// The displayed reel and the allowed results in a checkpoint share the same symbols.
+export const starPool=family=>[...ordinaryPool(family),STAR.traits[family]];
 // What a tower's results add up to (shares of a stat; crit and slow are added fractions). Refunds add nothing.
 export function starBonus(ups=NO_STARS) {
   const bonus={dmg:0,rate:0,range:0,crit:0,slow:0,yield:0};
-  for (const key of ups) if (Object.hasOwn(bonus,key)) bonus[key]+=STAR.bonus[key];
+  for (const key of ups) if (key!=='refund' && Object.hasOwn(STAR.bonus,key)) bonus[key]=(bonus[key]??0)+STAR.bonus[key];
   return bonus;
 }
-// One spin of the roulette: a weighted pick from the pool with one draw of the run's RNG, so a reload lands the same.
-export function spinStar(c,pool) {
+function weightedSymbol(c,pool) {
   const total=pool.reduce((n,key)=>n+STAR.weights[key],0);
   let roll=random(c)*total;
   for (const key of pool) if ((roll-=STAR.weights[key])<0) return key;
   return pool[pool.length-1];
+}
+export function spinStar(c,family) {
+  const roll=random(c);
+  if (roll>=STAR.normalChance && roll<1-STAR.jackpotChance) return {result:STAR.traits[family],jackpot:false};
+  return {result:weightedSymbol(c,ordinaryPool(family)),jackpot:roll>=1-STAR.jackpotChance};
 }

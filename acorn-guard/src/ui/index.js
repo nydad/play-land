@@ -43,6 +43,7 @@ const shortNames={sling:'새총',cannon:'대포',tree:'나무',trap:'낙엽 덫'
 const towerName=f=>shortNames[f] ?? TOWERS[f]?.name ?? f;
 // v2.1 boss gimmicks that stop towers, said the first time in each fight (the horn wakes them at once).
 const stunLines={
+  boar:a=>['멧돼지가 돌진해요!',a.roarRadius+'m 안 초소가 멈춰요 · 곁에 가서 깨워요'],
   crowking:a=>['까마귀 왕이 울어요!',a.screechRadius+'m 안 초소가 '+a.stun+'초 멈춰요 · 응원 나팔로 깨워요'],
   kingbeetle:a=>['껍데기가 깨지며 충격파!',a.shock+'m 안 초소가 '+a.stun+'초 멈춰요 · 응원 나팔로 깨워요'],
 };
@@ -74,7 +75,7 @@ const SKELETON=`
   <header class="ag-hud" aria-label="수비 상황">
     <div class="ag-wallet" aria-label="가진 도토리">${icon('acorn')}<b></b></div>
     <div class="ag-level">${icon('hero')}<b></b><span class="ag-meter" aria-label="경험치"><i></i></span></div>
-    <div class="ag-barn-pill">${icon('barn')}<div><b></b><span class="ag-hp-line"><span class="ag-meter"><i></i></span><small></small></span><span class="ag-boss-hp" hidden><small></small><span class="ag-meter"><i></i></span></span></div></div>
+    <div class="ag-barn-pill">${icon('barn')}<div><b></b><span class="ag-hp-line"><span class="ag-meter"><i></i></span><small></small></span><span class="ag-boss-hp" hidden><small role="status"></small><span class="ag-meter"><i></i></span></span></div></div>
     <div class="ag-tools"><button type="button" class="ag-speed" aria-keyshortcuts="G"></button><button type="button" class="ag-audio"></button><button type="button" class="ag-pause" aria-label="잠깐 쉬어요">${icon('pause')}</button></div>
     <button type="button" class="ag-map" aria-label="숲 전체 보기" aria-pressed="false"><canvas aria-hidden="true"></canvas><span aria-hidden="true">지도</span></button>
     <div class="ag-streak">
@@ -477,6 +478,13 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         }
         haptic(38);break;
       }
+      case 'disable': {
+        const boss=live.bosses.find(b=>b.id===e.by);
+        if(boss && firstTime(e.by,'burial')) enqueue('초소가 흙에 묻혔어요!',
+          '곁에 '+K.HERO.wakeTime+'초 서서 파내요'+(live.chapter>=K.SKILL_CHAPTER.rally?' · 응원 나팔은 모두 깨워요':''),
+          boss.type,'boss',{duration:2600,ttl:2600});
+        break;
+      }
       // v2.1: at half health the mole king sends moles down another road. Said once per fight.
       case 'flank':
         if(firstTime(e.by,'flank')) enqueue(road(e.pathId).name+'로 '+nameOf(e.enemy)+' '+e.count+'마리!',
@@ -689,7 +697,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       let b=live.bosses[0];
       for(const other of live.bosses) if(other.maxHp>b.maxHp) b=other;
       if(lastBoss!==b.type) {lastBoss=b.type;boss.firstChild.innerHTML=icon(b.type);label(bossTitle,ENEMIES[b.type].name);}
-      label(bossHpName,ENEMIES[b.type].name+(live.bosses.length>1?' ×'+live.bosses.length:''));
+      const incoming=live.bosses.some(hud=>hud.burial?.towerIds.some(id=>live.towers.some(t=>t.id===id)));
+      label(bossHpName,incoming?'표시된 초소 곁으로!':ENEMIES[b.type].name+(live.bosses.length>1?' ×'+live.bosses.length:''));
       bar(bossHpBar,b.hp/b.maxHp);
       visible(bossCount,live.bosses.length>1);label(bossCount,'×'+live.bosses.length);bar(bossBar,b.hp/b.maxHp);
       const bossLabel=ENEMIES[b.type].name+' · '+number(b.hp)+'/'+number(b.maxHp);

@@ -203,12 +203,22 @@ function roar(c,e,a) {
   for (const t of c.s.towers) if (dist2(t,e)<=a.roarRadius**2) { t.stunned=Math.max(t.stunned,a.stun); towerIds.push(t.id); }
   if (towerIds.length) c.emit('stun',{towerIds,dur:a.stun,by:e.id});
 }
-function disable(c,e,r,count,dur) {
-  const near=c.s.towers.filter(t=>dist2(t,e)<=r*r).sort((a,b)=>dist2(a,e)-dist2(b,e)||a.id-b.id);
-  for (const t of near.slice(0,count)) {
+function warnBurial(c,e,hud,remaining,radius,count) {
+  if (remaining>ENEMIES[e.type].ability.warn+1e-9) return;
+  if (!hud.burial) {
+    const targets=c.s.towers.filter(t=>dist2(t,e)<=radius*radius)
+      .sort((a,b)=>dist2(a,e)-dist2(b,e) || a.id-b.id).slice(0,count);
+    hud.burial={towerIds:targets.map(t=>t.id),remaining};
+  }
+  hud.burial.remaining=Math.max(0,remaining);
+}
+function bury(c,e,hud,dur) {
+  // Resolve the marked identities even if the boss has moved or a tower was sold and rebuilt.
+  for (const t of c.s.towers) if (hud.burial?.towerIds.includes(t.id)) {
     t.disabled=Math.max(t.disabled,dur);
     c.emit('disable',{towerId:t.id,dur,by:e.id});
   }
+  hud.burial=null;
 }
 export function abilities(c) {
   for (const hud of c.s.bosses) {
@@ -218,11 +228,13 @@ export function abilities(c) {
     if (e.type==='moleking') {
       // v2.1: at half health the mole king sends a flank down another open road (once).
       if (!m.flanked && a.flankAt && e.hp<=e.maxHp*a.flankAt) { m.flanked=true; flank(c,e,a); }
-      if (!(m.timer=dec(m.timer,DT))) {
+      m.timer=dec(m.timer,DT);
+      if (e.hidden) warnBurial(c,e,hud,m.timer,a.radius,a.bury);
+      if (!m.timer) {
         e.hidden=!e.hidden;
         m.timer=e.hidden?a.burrow:a.surface; hud.phase=e.hidden?0:1;
         const name=e.hidden?'burrow':'surface'; bossEvent(c,e,name,0); status(c,e,name,true);
-        if (!e.hidden) { bossEvent(c,e,'dig',a.radius); disable(c,e,a.radius,a.bury??1,a.disable); summon(c,e,a); }
+        if (!e.hidden) { bossEvent(c,e,'dig',a.radius); bury(c,e,hud,a.disable); summon(c,e,a); }
       }
       continue;
     }
@@ -237,8 +249,9 @@ export function abilities(c) {
       if (m.timer2>=a.summonEvery-1e-9) { m.timer2=0; summon(c,e,a); }
     } else if (e.type==='bear') {
       if (m.timer>=a.roarEvery-1e-9) { m.timer=0; roar(c,e,a); }
+      warnBurial(c,e,hud,a.slamEvery-m.timer2,Infinity,a.slamCount);
       if (m.timer2>=a.slamEvery-1e-9) {
-        m.timer2=0; bossEvent(c,e,'slam',0); disable(c,e,1e6,a.slamCount,a.disable);
+        m.timer2=0; bossEvent(c,e,'slam',0); bury(c,e,hud,a.disable);
         c.emit('explode',{x:e.x,z:e.z,r:a.roarRadius,kind:'bossSlam',power:1});
       }
       if (m.enrage && !(m.summonT=dec(m.summonT,DT))) { m.summonT=a.summonEvery; summon(c,e,a); }

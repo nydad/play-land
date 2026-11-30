@@ -19,10 +19,10 @@ export const STORY = {
 // The numbers come from the data (ENEMIES[].ability, RALLY) so the words follow the tuning.
 export const BOSS_GIMMICK = {
   boar: a => `포효하면 ${a.roarRadius}m 안 초소가 ${a.stun}초 멈추고, 곧장 돌진해요`,
-  moleking: a => `땅 위로 솟을 때마다 곁의 초소 ${a.bury}곳을 흙으로 덮고, 반쯤 다치면 다른 길로 두더지 ${a.flankCount}마리를 보내요`,
+  moleking: a => `흙에 덮일 초소가 ${a.warn}초 전에 보여요. 최대 ${a.bury}곳이 묻히고, 체력이 절반이면 다른 길로 두더지 ${a.flankCount}마리가 와요`,
   crowking: a => `내려올 때마다 울어서 ${a.screechRadius}m 안 초소를 ${a.stun}초 멈추고, 도토리 더미를 낚아채요`,
   kingbeetle: a => `껍데기가 깨질 때마다 충격파로 ${a.shock}m 안 초소를 ${a.stun}초 멈추고, 반쯤 다치면 날아올라요`,
-  bear: () => '울음과 발 구르기로 초소를 멈추고, 크게 다치면 개미 떼를 불러요 · 곳간에 닿으면 져요',
+  bear: a => `발을 구르기 ${a.warn}초 전에 초소 ${a.slamCount}곳을 겨눠요. 크게 다치면 개미 떼를 불러요 · 곳간에 닿으면 져요`,
 };
 // v2.1 mid-chapter crunch (src/data/waves.js `crunch`): the forecast label, and the wave-start notice that says where it comes from.
 export const CRUNCH = {

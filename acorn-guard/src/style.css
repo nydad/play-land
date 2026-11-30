@@ -301,6 +301,7 @@ html, body {
 .ag-tag-text { top: 0; background: #fff5dfe8; border-radius: 8px; padding: 2px 6px; font-size: 13px; }
 .ag-tag-band { top: -20px; padding: 1px 7px; border-radius: 2px 7px; background: var(--gold); rotate: -5deg; font-size: 11px; }
 .ag-alert { top: 0; border-radius: 50%; padding: 1px 5px; color: var(--paper); background: #be482f; font-size: 16px; }
+.ag-alert.burial { border-radius: 6px; background: #75301d; color: #fff4d2; padding: 2px 5px; font-size: 12px; }
 .ag-pin > span { position: absolute; left: -15px; top: -15px; display: grid; place-items: center; width: 30px; height: 30px; background: #fff0bf; border: 2px solid var(--ink); border-radius: 50%; box-shadow: 0 2px 0 #765335; }
 .ag-pin .ag-icon { width: 24px; height: 24px; }
 .ag-pin > i { position: absolute; top: -5px; left: 0; width: 22px; height: 10px; transform-origin: 0 50%; }

@@ -26,16 +26,16 @@ export const ENEMIES = {
   // v2.1 (playtest: "스테이지2 보스는 뭐가 없었어"): each time it surfaces it buries the `bury` nearest towers within
   // `radius` (disabled until the hero digs them out, `disable` s at most) and at `flankAt` of its health it
   // sends `flankCount` moles down another road.
-  moleking: boss('두더지 왕', 7000, 1.13, 30, 500, 70, 0, 1.25, ['hidden'], '땅 위로 솟을 때마다 곁의 초소 셋을 흙으로 덮어요', '덮인 초소 곁에 가서 파내요 · 길에 깔린 낙엽 덫은 계속 터져요',
-    { burrow: 5, surface: 5, radius: 7, bury: 3, disable: 9, summon: 'mole', count: 4, flankAt: 0.5, flank: 'mole', flankCount: 8 }),
+  moleking: boss('두더지 왕', 7000, 1.13, 30, 500, 70, 0, 1.25, ['hidden'], '땅 위로 솟을 때마다 곁의 초소 셋을 흙으로 덮어요', '표시된 초소 곁에 미리 서면 흙을 곧바로 파내요 · 길에 깔린 낙엽 덫은 계속 터져요',
+    { burrow: 5, surface: 5, warn: 2, radius: 7, bury: 3, disable: 9, summon: 'mole', count: 4, flankAt: 0.5, flank: 'mole', flankCount: 8 }),
   // v2.1: its swoop comes with a screech that stuns the towers within screechRadius for `stun` s.
   crowking: boss('까마귀 왕', 12000, 1.12, 35, 800, 100, 0, 1.35, ['flying', 'thief'], '내려와 도토리를 훔치고, 울음으로 곁의 초소를 멈춰요', '새총과 벌집을 세우고 멈춘 초소를 깨워요 · 도토리를 먼저 주워요',
     { swoopEvery: 8, radius: 14, summonEvery: 12, summon: 'crow', count: 4, screechRadius: 7, stun: 3 }),
   // v2.1: every shell that breaks sends a shockwave: towers within `shock` are stunned for `stun` s.
   kingbeetle: boss('대왕 풍뎅이', 45000, 1.18, 40, 1200, 140, 20, 1.4, ['armored'], '껍데기가 깨질 때마다 충격파로 초소를 멈추고, 끝내 날개를 펴요', '갑옷을 뚫고 하늘도 겨누는 초소를 세워요 · 멈춘 초소를 깨워요',
     { thresholds: [0.75, 0.5, 0.25], armor: [12, 6, 0], takeoffAt: 0.5, summon: 'beetle', count: 2, shock: 8, stun: 3 }),
-  bear: boss('대왕 곰', 150000, 0.73, 0, 2000, 0, 8, 1.7, ['armored'], '발을 쿵 구르고 큰 소리로 울어요', '곁의 초소를 깨우고 햇살을 오래 비춰요',
-    { roarEvery: 10, roarRadius: 6, stun: 4, slamEvery: 14, slamCount: 2, disable: 8, enrageAt: 0.3, speedMul: 1.4, summonEvery: 8, summon: 'ant', count: 20 }),
+  bear: boss('대왕 곰', 150000, 0.73, 0, 2000, 0, 8, 1.7, ['armored'], '발을 쿵 구르고 큰 소리로 울어요', '표시된 초소 곁에서 파내거나, 발을 구른 뒤 응원 나팔로 모두 깨워요',
+    { roarEvery: 10, roarRadius: 6, stun: 4, slamEvery: 14, warn: 2, slamCount: 2, disable: 8, enrageAt: 0.3, speedMul: 1.4, summonEvery: 8, summon: 'ant', count: 20 }),
 };
 
 // v2.1 tiers (playtest: "같은 애들이 나오지 않고 스테이지 넘어가면 색깔 바꿔서 강화버전"): an animal that comes

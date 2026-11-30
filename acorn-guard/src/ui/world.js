@@ -7,6 +7,12 @@ import { icon,towerColors } from './icons.js';
 import { el,visible,flag,label } from './dom.js';
 import { makePointers, measureKeepOut, edgeSpot } from './pointers.js';
 
+function burialTime(bosses,towerId) {
+  let time=Infinity;
+  for(const boss of bosses) if(boss.burial?.towerIds.includes(towerId)) time=Math.min(time,boss.burial.remaining);
+  return time;
+}
+
 export function makeMap(canvas) {
   // Draw the terrain once per chapter. Fixed internal resolution is crisp at both HUD sizes.
   canvas.width=canvas.height=256;
@@ -113,7 +119,10 @@ export function makeMap(canvas) {
       else if(p.towerId==null && ORCHARD_IDS.has(p.id)) tree(p.x,p.z,u);
     }
     // A tower kind without a map colour yet (a new tower) still shows (an unset fillStyle keeps the last one).
-    for(const t of s.towers) point(t.x,t.z,1.8,towerColors[t.type] ?? '#c9b48a','#473628');
+    for(const t of s.towers) {
+      if(Number.isFinite(burialTime(s.bosses,t.id))) point(t.x,t.z,4*u,'#ffba5a','#5e2a12');
+      point(t.x,t.z,1.8,towerColors[t.type] ?? '#c9b48a','#473628');
+    }
     for(const e of s.enemies) point(e.x,e.z,e.boss?3.6:1.17,e.boss?'#b72138':'#df5840',e.boss?'#ffdb72':null);
     for(const c of s.crates) {ctx.fillStyle='#ffcd3e';ctx.fillRect(c.x-1.9,c.z-1.9,3.8,3.8);}
     point(s.hero.x,s.hero.z,2.5,'#fffdf0','#217aab');
@@ -194,7 +203,12 @@ export function makeWorld(layer, tray, safe, project) {
     towerMap.clear();
     for(const t of s.towers) {
       towerMap.set(t.id,t);
-      if(t.stunned>0 || t.disabled>0) targets.push({obj:t,art:'warn',y:3,near:(t.x-s.hero.x)**2+(t.z-s.hero.z)**2<=196});
+      const seconds=burialTime(s.bosses,t.id);
+      if(Number.isFinite(seconds)) {
+        targets.push({obj:t,art:'target',y:3.6,near:true,caption:'매몰 '+Math.max(1,Math.ceil(seconds-1e-9))+'초 전'});
+      } else if(t.stunned>0 || t.disabled>0) {
+        targets.push({obj:t,art:'warn',y:3,near:(t.x-s.hero.x)**2+(t.z-s.hero.z)**2<=196,caption:t.disabled?'곁에서 파내기':'!'});
+      }
     }
     for(const p of s.plots) {
       const suggested=p.id===recommended;
@@ -289,9 +303,11 @@ export function makeWorld(layer, tray, safe, project) {
           let bubble=alerts[warnings];
           if(!bubble) {
             bubble=el('div','ag-world-tag');
-            bubble.append(el('span','ag-alert','!'));
+            bubble.append(el('span','ag-alert'));
             layer.append(bubble);alerts[warnings]=bubble;
           }
+          label(bubble.firstChild,target.caption);
+          flag(bubble.firstChild,'burial',target.caption!=='!');
           visible(bubble,true);place(bubble,pos.x,pos.y);warnings++;
         }
         continue;
@@ -306,7 +322,7 @@ export function makeWorld(layer, tray, safe, project) {
       if(n._art!==target.art) {
         n._art=target.art;
         n.lastChild.innerHTML=icon(target.art);
-        flag(n,'danger',target.art==='warn'||target.art==='barn');
+        flag(n,'danger',target.art==='target'||target.art==='warn'||target.art==='barn');
       }
       place(n,spot.x,spot.y);
       const used=pinSpots[count] ?? (pinSpots[count]={x:0,y:0});

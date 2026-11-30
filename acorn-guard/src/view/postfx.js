@@ -80,7 +80,7 @@ class InkEffect extends Effect {
 
 export class PostFX {
   // The low-memory path keeps depth ink and SMAA using ordinary RGBA8 targets.
-  constructor(renderer, scene, camera, { mobile = false, floatTargets = true, sceneryUniforms }) {
+  constructor(renderer, scene, camera, { mobile = false, floatTargets = true, cheapAA = false, sceneryUniforms }) {
     this.renderer = renderer;
     this.floatTargets = floatTargets;
     this.composer = new EffectComposer(renderer, {
@@ -99,11 +99,8 @@ export class PostFX {
       c.distanceFalloff = 0.9;
       c.intensity = 2.7;
       c.color = new THREE.Color('#3a2233');
-      // 처음 값은 적어 둔다(시험 삼아 내린 단계를 restore()로 되돌릴 때 쓴다)
-      this.baseHalfRes = mobile && floatTargets;
-      this.baseQuality = mobile ? 'Medium' : 'High';
-      c.halfRes = this.baseHalfRes;
-      this.ao.setQualityMode(this.baseQuality);
+      c.halfRes = mobile;
+      this.ao.setQualityMode(mobile ? 'Medium' : 'High');
       this.composer.addPass(this.ao);
       this.bloom = new BloomEffect({
         intensity: 0.21,
@@ -119,12 +116,12 @@ export class PostFX {
     this.vignette = new VignetteEffect({ offset: 0.42, darkness: 0.2 });
     // 선 굵기는 화면 해상도에 맞춘다(세로 640px당 1px쯤)
     this.ink = new InkEffect({ thickness: Math.max(1, size.y / 640), strength: 0.69, sceneryUniforms });
-    this.fxList = [this.ink, this.bloom, tone, bc, color, this.vignette].filter(Boolean);
-    this.fxPass = new EffectPass(camera, ...this.fxList);
+    const fxList = [this.ink, this.bloom, tone, bc, color, this.vignette].filter(Boolean);
+    this.fxPass = new EffectPass(camera, ...fxList);
     this.composer.addPass(this.fxPass);
-    this.smaa = new EffectPass(camera, new SMAAEffect({ preset: mobile ? SMAAPreset.HIGH : SMAAPreset.ULTRA }));
+    this.smaa = new EffectPass(camera, new SMAAEffect({ preset: cheapAA ? SMAAPreset.LOW : mobile ? SMAAPreset.HIGH : SMAAPreset.ULTRA }));
     this.composer.addPass(this.smaa);
-    this.level = floatTargets ? 0 : 3;
+    this.bloomUpdate = this.bloom?.update;
   }
 
   setSize(w, h) {
@@ -133,17 +130,16 @@ export class PostFX {
     this.ink.uniforms.get('thickness').value = Math.max(1, size.y / 640);
   }
 
-  // 블룸을 효과 목록에서 빼거나(on false) 처음 차례 그대로 다시 넣는다. 버퍼는 놓지 않는다(되돌릴 때 다시 짓지 않게)
-  setBloom(on) {
-    const fx = this.fxPass;
-    if (on === fx.effects.includes(this.bloom)) return;
-    if (on) {
-      // 빠져 있는 동안은 composer가 크기를 알리지 않는다(효과 목록 밖): 지금 버퍼 크기로 맞춘다(composer.setSize와 같은 값)
-      const s = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-      this.bloom.setSize(s.x, s.y);
+  setLevel(level) {
+    if (this.ao) this.ao.enabled = level < 1;
+    if (this.bloom) {
+      // SCREEN blend at zero is the identity. Skip luminance/mip work without rebuilding the ink shader.
+      this.bloom.intensity = level < 2 ? 0.21 : 0;
+      this.bloom.update = level < 2 ? this.bloomUpdate : skipBloom;
     }
-    fx.setEffects(this.fxList.filter((e) => on || e !== this.bloom));
-    fx.recompile();
+    const aa = level < 3;
+    this.smaa.enabled = aa;
+    this.fxPass.renderToScreen = !aa;
   }
 
   render(dt) {
@@ -151,7 +147,6 @@ export class PostFX {
   }
 
   dispose() {
-    if (this.bloom && !this.fxPass.effects.includes(this.bloom)) this.bloom.dispose();
     // N8AO's Pass disposal sees render targets, but its fullscreen materials
     // live one level deeper. Leave the library's shared triangle geometry alone.
     if (this.ao)
@@ -167,35 +162,5 @@ export class PostFX {
       }
     this.composer.dispose();
   }
-
-  // 0: 전부, 1: AO 반해상도(R32F를 못 그리는 기기는 표본만 줄인다), 2: AO 끔, 3: 블룸까지 끔
-  degrade() {
-    this.level++;
-    if (this.level === 1) {
-      if (this.floatTargets) this.ao.configuration.halfRes = true;
-      this.ao.setQualityMode('Performance');
-    } else if (this.level === 2) {
-      this.ao.enabled = false;
-    } else if (this.level === 3) {
-      // 세기만 0으로 두면 휘도 추출과 밉 블러가 매 프레임 그대로 돈다: 효과 목록에서 빼고 셰이더를 다시 짠다.
-      // SCREEN 합성이라 효과 목록에 둔 채 세기를 0으로 한 그림과 같다. 버퍼는 남겨 되돌릴 수 있다(restore).
-      this.setBloom(false);
-    }
-    return this.level;
-  }
-
-  // 내렸던 단계를 level까지 되돌린다: 화면이 30Hz에 묶인 기기에서 시험 삼아 내려 본 것을 원래대로, 또는 넉넉한 창이 오래 이어졌을 때
-  // 한 계단씩(game.js watchPerf). 3단계에서 내려오면 블룸을 처음 차례 그대로 다시 넣는다
-  restore(level) {
-    level = Math.max(0, level);
-    if (level >= this.level) return this.level;
-    if (this.level >= 3 && level < 3) this.setBloom(true);
-    if (level < 2) this.ao.enabled = true;
-    if (level < 1) {
-      this.ao.configuration.halfRes = this.baseHalfRes;
-      this.ao.setQualityMode(this.baseQuality);
-    }
-    this.level = level;
-    return this.level;
-  }
 }
+function skipBloom() {}

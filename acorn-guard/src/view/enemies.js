@@ -6,11 +6,7 @@ import { FEEL } from './feel.js';
 import { LeakRunners } from './leak-runners.js';
 import { ownEnd } from './roads.js';
 
-const hitAttributes = [
-  ['aFlash', 1],
-  ['aTint', 1],
-  ['aTier', 1],
-];
+const hitAttributes = [['aHit', 3]];
 // v2.1 tier coats (붉은, 푸른, 보랏빛, 검은), indexed by tier - 1: [r, g, b, strength]. The data's pale
 // TIERS tint multiplied into the fur turned blue and purple to grey on the orange animals, so the view
 // recolours instead: the coat moves toward the tier's hue and keeps the model's own light and dark, so a
@@ -31,8 +27,8 @@ function furMaterial(ghost = false) {
   });
   m.onBeforeCompile = (shader) => {
     shader.vertexShader =
-      'attribute float aFlash,aTint,aTier; varying vec3 vHit;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHit=vec3(aFlash,aTint,aTier);');
+      'attribute vec3 aHit; varying vec3 vHit;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHit=aHit;');
     const coats = TIER_COATS.map((c, i) => `if(vHit.z>${i + 0.5})coat=vec4(${c.map(v => v.toFixed(3))});`)
       .reverse().join('else ');
     shader.fragmentShader =
@@ -114,7 +110,7 @@ export class Enemies {
       'bars',
       this.layers.own(new THREE.PlaneGeometry(1, 1)),
       this.layers.own(new THREE.MeshBasicMaterial()),
-      128,
+      640,
     );
     this.bars.mesh.renderOrder = 3;
     this.byId = new Map();
@@ -182,8 +178,11 @@ export class Enemies {
         this.byId.delete(e.id);
         this.last.set(e.id, e);
       }
-    this.knownBosses.clear();
-    for (const b of s.bosses) this.knownBosses.add(b.id);
+    const known = this.knownBosses;
+    if (known.size !== s.bosses.length || s.bosses.some(b => !known.has(b.id))) {
+      known.clear();
+      for (const b of s.bosses) known.add(b.id);
+    }
   }
   find(id) {
     return this.byId.get(id) ?? this.last.get(id);
@@ -297,7 +296,7 @@ export class Enemies {
     let layer = this.layers.map.get(key);
     if (!layer) {
       const art = this.assets.geometry('makeEnemyGeometry', type);
-      layer = this.layers.layer(key, art.geometry, ghost ? this.ghost : this.fur, 32, hitAttributes);
+      layer = this.layers.layer(key, art.geometry, ghost ? this.ghost : this.fur, ghost ? 32 : 128, hitAttributes);
       layer.height = art.height;
       layer.radius = art.size;
     }
@@ -307,9 +306,7 @@ export class Enemies {
   body(layer, matrix, flash = 0, tint = 0, tier = 0) {
     const i = layer.add(matrix),
       attr = layer.mesh.geometry.attributes;
-    attr.aFlash.setX(i, flash);
-    attr.aTint.setX(i, tint);
-    attr.aTier.setX(i, tier);
+    attr.aHit.setXYZ(i, flash, tint, tier);
   }
   // Champions (crowned elites) get a thicker, gold-framed bar (§20.6).
   bar(x, y, z, width, hp, champion = false) {
@@ -505,19 +502,19 @@ export class Enemies {
         if (e.stunned) this.fx.burst('star', x, top, z, 1, 0xffda6b, 0.48);
       }
     }
-    for (const [id, rec] of this.bosses)
+    for (const id of this.bosses.keys())
       if (!this.byId.has(id)) {
-        this.batches.remove(rec);
+        this.batches.remove(this.bosses.get(id));
         this.bosses.delete(id);
       }
-    for (const [id, until] of this.staggered) if (until <= this.clock) this.staggered.delete(id);
-    for (const [id, until] of this.sticky) if (until <= this.clock) this.sticky.delete(id);
-    for (const [id, start] of this.hops) if (this.clock - start >= HOP_TIME) this.hops.delete(id);
+    for (const id of this.staggered.keys()) if (this.staggered.get(id) <= this.clock) this.staggered.delete(id);
+    for (const id of this.sticky.keys()) if (this.sticky.get(id) <= this.clock) this.sticky.delete(id);
+    for (const id of this.hops.keys()) if (this.clock - this.hops.get(id) >= HOP_TIME) this.hops.delete(id);
     this.updateDead(dt, s.phase === 'victory' ? this.fx.festivalAge : t, s);
     this.runners.update(dt > 0 || s.phase === 'lost' ? realDt : 0);
     this.hitClock += realDt;
     const hitDuration = Math.max(FEEL.squashTime, FEEL.flash, FEEL.bossFlinchTime);
-    for (const [id, start] of this.hits) if (this.hitClock - start >= hitDuration) this.hits.delete(id);
+    for (const id of this.hits.keys()) if (this.hitClock - this.hits.get(id) >= hitDuration) this.hits.delete(id);
     this.layers.flush();
   }
   takeBoss(id, type) {

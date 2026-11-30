@@ -130,13 +130,54 @@ export function eyes(p, x, y, z, r, gleam = true, angle = .3) {
     if (gleam) oval(eye,P.white,-r*.26,r*.38,r*.44,r*.31,r*.32,r*.18,8,5);
   }
 }
-export function bake(root) {
+// Painted clay pieces carry Float32 position, normal and color. Weld only bit-identical tuples:
+// hard edges and the two coats on a seam stay distinct, including their triangle winding.
+function weldPainted(g) {
+  const n = g.attributes.position.count;
+  if (!g.index || n < 256) return g;
+  const attributes = Object.values(g.attributes);
+  if (!attributes.every(a => a.array instanceof Float32Array)) return g;
+  const words = attributes.map(a => new Uint32Array(a.array.buffer, a.array.byteOffset, a.array.length));
+  const pos = g.attributes.position, xyz = new Uint32Array(pos.array.buffer, pos.array.byteOffset, n * 3);
+  const heads = new Map(), next = new Int32Array(n), remap = new Uint32Array(n), unique = [];
+  for (let i = 0; i < n; i++) {
+    const off = i * 3;
+    const hash = Math.imul(Math.imul(xyz[off], 16777619) ^ xyz[off + 1], 16777619) ^ xyz[off + 2];
+    const head = heads.get(hash) ?? -1;
+    let j = head;
+    candidates: for (; j >= 0; j = next[j]) {
+      for (let k = 0; k < attributes.length; k++) {
+        const a = words[k], size = attributes[k].itemSize;
+        for (let v = 0; v < size; v++) if (a[i * size + v] !== a[j * size + v]) continue candidates;
+      }
+      break;
+    }
+    if (j >= 0) remap[i] = remap[j];
+    else {
+      next[i] = head;
+      heads.set(hash, i);
+      remap[i] = unique.length;
+      unique.push(i);
+    }
+  }
+  if (unique.length === n) return g;
+  for (const [key, attr] of Object.entries(g.attributes)) {
+    const size = attr.itemSize, data = new Float32Array(unique.length * size);
+    for (let i = 0; i < unique.length; i++)
+      for (let k = 0; k < size; k++) data[i * size + k] = attr.array[unique[i] * size + k];
+    g.setAttribute(key, new THREE.BufferAttribute(data, size, attr.normalized));
+  }
+  const indices = g.index.array;
+  for (let i = 0; i < indices.length; i++) indices[i] = remap[indices[i]];
+  return g;
+}
+export function bake(root, weld = false) {
   const buckets = new Map(), keep = [];
   function collect(o, parentMatrix) {
     o.updateMatrix();
     const matrix = parentMatrix.clone().multiply(o.matrix);
     if (pivots.has(o)) {
-      bake(o);
+      bake(o, weld);
       matrix.decompose(o.position,o.quaternion,o.scale);
       keep.push(o);
     } else if (o.isMesh) {
@@ -154,7 +195,8 @@ export function bake(root) {
   root.clear();
   for (const child of keep) root.add(child);
   for (const [mat, geos] of buckets) {
-    const m = new THREE.Mesh(geos.length === 1 ? geos[0] : mergeGeometries(geos), mat);
+    const geometry = geos.length === 1 ? geos[0] : mergeGeometries(geos);
+    const m = new THREE.Mesh(weld ? weldPainted(geometry) : geometry, mat);
     m.castShadow = !mat.transparent;
     m.receiveShadow = true;
     root.add(m);

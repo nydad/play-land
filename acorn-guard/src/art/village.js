@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { HILL } from '../data/constants.js';
+export { HILL };
 import { cached,instance,pack } from './rig.js';
 import { PAL as P } from './palette.js';
 import { group,joint,oval,cyl,rod,profile,hoop,sweep,box,leaf,piece,sides,TAU,bake,seatOnGround,MAT } from './geo.js';
@@ -192,7 +194,7 @@ function buildBarn() {
       storedAcorn(pile,radius*Math.cos(a)+row*.026,.266+row*.28+.03*Math.sin(i*4),radius*.74*Math.sin(a),.27+.025*Math.sin(i*3),.80*Math.cos(a));
     }
   }
-  bake(root);
+  bake(root,true);
   seatOnGround(house);seatOnGround(pile);
   pack(root,[parts.door,pile,stores]);
   return {root,parts};
@@ -285,7 +287,6 @@ export function makeOrchardBase() {return cached('orchardBase',buildOrchardBase)
 // so high ground reads as higher beside an ordinary plot and from across the map. `side` turns the step
 // toward the pad in quarter turns from +Z; the pennant always faces the camera.
 // rim: where the flat top starts to fall away; foot: the edge of the grassy apron (for the view's ground height).
-export const HILL = Object.freeze({ top:.7, rim:1.2, foot:1.86 });
 function buildHillBase(side) {
   const p=group(), top=HILL.top;
   oval(p,'#86995a',0,0,0,HILL.foot,.15,HILL.foot,18,5);

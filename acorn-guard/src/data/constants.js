@@ -140,3 +140,4 @@ export const FLIGHT = { retarget: 3, life: 4, height: 1.8,
   speed: { pinecone: 22.1, rapid: 27.3, sniper: 58.5, chestnut: 16.9, mortar: 20.8, spike: 18.2,
     jet: 31.2, bee: 13, hornet: 18.2, ultCone: 39 } };
 export const feverKills = chapter => FEVER.kills[Math.min(FEVER.kills.length, Math.max(1, chapter)) - 1];
+export const HILL = Object.freeze({ top:.7, rim:1.2, foot:1.86 });

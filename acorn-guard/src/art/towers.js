@@ -277,7 +277,7 @@ function tree(ctx){
   ctx.tip(0,1.35,0);
 }
 const builders={sling,cannon,fountain,hive,shroom,mirror,trap:snare,tree};
-function buildTower(type,level,branch) {
+function buildTower(type,level,branch,rigidParts) {
   if(!Object.hasOwn(builders,type)) throw new RangeError('Unknown tower '+type);
   const root=group(),parts={},model=joint(root,'model');
   model.scale.setScalar([0,.90,1,1.10,1.15,1.25][level]);
@@ -309,7 +309,7 @@ function buildTower(type,level,branch) {
     star.position.set(.42*Math.cos(i*TAU/3),0,.42*Math.sin(i*TAU/3));
   }
   stars.visible=false;
-  bake(root);
+  bake(root,true);
   const lights=[];
   recoil.traverse(o=>{
     if(o.material===MAT.amber||o.material===MAT.spark){
@@ -324,12 +324,12 @@ function buildTower(type,level,branch) {
     const lamp=joint(mesh.parent,'lamp'+i,...mesh.position.toArray());
     lamp.add(mesh);mesh.position.set(0,0,0);
   });
-  pack(root,[parts.head]);
+  pack(root,[parts.head],rigidParts);
   stars.scale.setScalar(0);
   return {root,parts};
 }
-export function makeTower(type,level=1,branch=null) {
-  const {root,parts}=instance(['tower',type,level,level>3?branch:''].join(':'),()=>buildTower(type,level,branch));
+export function makeTower(type,level=1,branch=null,rigidParts=false) {
+  const {root,parts}=instance(['tower',type,level,level>3?branch:'',rigidParts].join(':'),()=>buildTower(type,level,branch,rigidParts));
   const p=root.getObjectByName('frame'),recoil=parts.head.getObjectByName('recoil'),stars=root.getObjectByName('stars');
   const lamps=[];
   recoil.traverse(o=>{if(/^lamp\d+$/.test(o.name)) lamps.push(o);});

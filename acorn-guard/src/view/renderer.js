@@ -18,15 +18,28 @@ export class Stage {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#ffd7ac');
     this.scene.fog = new THREE.FogExp2('#f7ceb4', 0.0026);
-    this.lights = setupLighting(this.scene, this.renderer, { shadowSize: this.mobile ? 1024 : 2048 });
+    this.lights = setupLighting(this.scene, this.renderer);
     this.camera = camera;
     this.sceneryUniforms = sceneryUniforms;
     this.hdr = this.renderer.extensions.has('EXT_color_buffer_float');
-    this.post = options.noFx ? null : new PostFX(this.renderer, this.scene, camera, {
-      mobile: this.mobile,
-      floatTargets: this.hdr && options.quality !== 'low',
-      sceneryUniforms,
-    });
+    this.noFx = options.noFx;
+    this.post = null;
+    this.frameBins = new Uint16Array(65);
+    this.qualityKey = 'acorn-guard-auto-tier-2-' + (this.mobile ? 'mobile' : 'desktop');
+    try {
+      const saved = Number(sessionStorage.getItem(this.qualityKey));
+      if (Number.isInteger(saved) && saved >= 0 && saved <= 5) this.autoLevel = saved;
+    } catch { /* Storage is optional in embedded/private sessions. */ }
+    this.lightRay = new THREE.Vector3();
+    this.lightCorner = new THREE.Vector3();
+    const { sun, sunOffset } = this.lights;
+    sun.target.position.set(0, 0, 0);
+    sun.position.copy(sunOffset).multiplyScalar(2.8);
+    sun.shadow.camera.far = 180;
+    sun.updateMatrixWorld();
+    sun.target.updateMatrixWorld();
+    sun.shadow.updateMatrices(sun);
+    this.renderSize = new THREE.Vector2();
     this.w = canvas.clientWidth || 1;
     this.h = canvas.clientHeight || 1;
     this.level = 0;
@@ -41,91 +54,137 @@ export class Stage {
     this.setQuality(options.quality || 'auto');
   }
   setQuality(quality) {
-    if (this.post && quality !== 'low' && this.hdr && !this.post.floatTargets) {
-      this.post.dispose();
+    const cheap = quality === 'low' || (quality === 'auto' && this.mobile);
+    const floatTargets = this.hdr && !cheap;
+    if (!this.noFx && (!this.post || this.post.floatTargets !== floatTargets || this.cheapAA !== cheap)) {
+      this.post?.dispose();
+      this.cheapAA = cheap;
       this.post = new PostFX(this.renderer, this.scene, this.camera, {
-        mobile: this.mobile, floatTargets: true, sceneryUniforms: this.sceneryUniforms,
+        mobile: this.mobile, floatTargets, cheapAA: cheap, sceneryUniforms: this.sceneryUniforms,
       });
     }
-    this.floor = this.post?.floatTargets ? 0 : 3;
+    this.floor = cheap || !floatTargets ? 2 : 0;
     this.quality = quality;
-    this.samples = 0;
-    this.elapsed = 0;
-    this.good = 0;
-    this.locked = 0;
-    this.probe = false;
-    this.cap30 = false;
+    this.samples = this.missed = this.elapsed = this.good = 0;
+    this.frameBins.fill(0);
     this.restored = false;
+    this.failedRestores = new Uint8Array(6);
     this.restoreAfter = 20;
-    this.apply(quality === 'low' ? 5 : this.floor);
+    this.apply(quality === 'low' ? 5 : quality === 'auto' ? Math.max(this.floor, this.autoLevel ?? 0) : this.floor);
   }
   apply(level) {
     this.level = level;
-    const p = this.post;
-    if (p) {
-      while (p.level < Math.min(3, level)) p.degrade();
-      p.restore(Math.max(this.floor, Math.min(3, level)));
+    if (this.quality === 'auto' && this.autoLevel !== level) {
+      this.autoLevel = level;
+      try { sessionStorage.setItem(this.qualityKey, String(level)); } catch {}
     }
-    const cap = Math.min(window.devicePixelRatio || 1, this.mobile ? 1.5 : 2);
-    this.renderer.setPixelRatio(this.dpr ?? (level === 5 ? Math.min(1, cap * 0.75) : level === 4 ? cap * 0.8 : cap));
+    this.economy = this.quality === 'low' || (this.quality === 'auto' && (this.mobile || level >= 2));
+    this.post?.setLevel(level);
+    const shadow = this.lights.sun.shadow;
+    const size = this.economy ? 512 : this.mobile ? 1024 : 2048;
+    if (size !== shadow.mapSize.x) {
+      shadow.mapSize.set(size, size);
+      shadow.map?.dispose();
+      shadow.map = null;
+      shadow.needsUpdate = true;
+    }
+    const cap = this.mobile && this.quality === 'auto' ? 1.25 : this.mobile ? 1.5 : 2;
+    const dpr = this.dpr ?? Math.min(window.devicePixelRatio || 1, level >= 4 ? 1 : cap);
+    if (this.renderer.getPixelRatio() !== dpr) this.renderer.setPixelRatio(dpr);
     this.resize(this.w, this.h);
   }
   resize(w, h) {
     this.w = w;
     this.h = h;
-    this.renderer.setSize(w, h, false);
+    const old = this.renderer.getSize(this.renderSize);
+    if (old.x !== w || old.y !== h) this.renderer.setSize(w, h, false);
     this.post?.setSize(w, h);
   }
   watchPerf(dt) {
     if (this.quality !== 'auto' || dt <= 0 || document.hidden) return;
+    this.frameBins[Math.min(64, Math.round(dt * 1000))]++;
     this.elapsed += dt;
     this.samples++;
-    if (dt >= 0.03 && dt <= 0.037) this.locked++;
-    if (this.elapsed < 3 || (this.samples < 90 && this.elapsed < 5)) return;
-    const mean = this.elapsed / this.samples,
-      locked = this.locked / this.samples > 0.88;
-    if (locked && this.probe) {
-      this.apply(Math.max(this.floor, this.level - 1));
-      this.cap30 = true;
-    } else if (mean > 1 / 38 && !(locked && this.cap30)) {
-      this.probe = locked && this.level < 5;
-      if (this.level < 5) this.apply(this.level + 1);
-      if (this.restored) this.restoreAfter = Math.min(120, this.restoreAfter * 2);
-      this.restored = false;
-      this.good = 0;
-    } else if (mean < 1 / 50) {
-      this.good += this.elapsed;
-      this.probe = false;
-      this.cap30 = false;
-      if (this.good >= this.restoreAfter && this.level > this.floor) {
-        this.apply(this.level - 1);
-        this.good = 0;
-        this.restored = true;
+    if (dt > 1 / 48) this.missed++;
+    if (this.elapsed < 2) return;
+    let count = 0, p95 = 0;
+    const cutoff = Math.ceil(this.samples * 0.95);
+    for (; p95 < 64; p95++) {
+      count += this.frameBins[p95];
+      if (count >= cutoff) break;
+    }
+    const miss = this.missed / this.samples;
+    if (p95 > 21 || miss > 0.08) {
+      if (this.restored) {
+        this.failedRestores[this.level]++;
+        this.restoreAfter = Math.min(120, this.restoreAfter * 2);
       }
-    } else {
+      if (this.level < 5) this.apply(this.level + 1);
       this.good = 0;
-    }
-    if (locked && this.cap30) this.probe = false;
-    this.elapsed = 0;
-    this.samples = 0;
-    this.locked = 0;
+      this.restored = false;
+    } else if (p95 <= 18 && miss < 0.02) {
+      this.restored = false;
+      this.good += this.elapsed;
+      if (this.level > this.floor && this.failedRestores[this.level - 1] < 2 && this.good >= this.restoreAfter) {
+        this.apply(this.level - 1);
+        this.restored = true;
+        this.good = 0;
+      }
+    } else this.good = 0;
+    this.samples = this.elapsed = this.missed = 0;
+    this.frameBins.fill(0);
   }
-  lightAt(point, distance) {
-    const { sun, sunOffset } = this.lights;
-    const extent = Math.max(18, Math.min(85, distance * 0.7));
-    if (Math.abs(extent - sun.shadow.camera.right) > 1) {
-      const c = sun.shadow.camera;
-      c.left = c.bottom = -extent;
-      c.right = c.top = extent;
-      c.far = 90 + extent;
-      c.updateProjectionMatrix();
+  lightAt() {
+    const c = this.camera, shadow = this.lights.sun.shadow, sc = shadow.camera;
+    // Fit the visible ground and roofs in light space. The projected extent also includes
+    // offscreen casters whose shadows reach these receivers.
+    let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity;
+    for (let x = -1; x <= 1; x += 2) for (let y = -1; y <= 1; y += 2) {
+      const ray = this.lightRay.set(x, y, .5).unproject(c).sub(c.position);
+      for (let h = 0; h <= 6; h += 6) {
+        const t = Math.max(0, (h - c.position.y) / ray.y);
+        const p = this.lightCorner.copy(c.position).addScaledVector(ray, t).applyMatrix4(sc.matrixWorldInverse);
+        left = Math.min(left, p.x); right = Math.max(right, p.x);
+        bottom = Math.min(bottom, p.y); top = Math.max(top, p.y);
+      }
     }
-    // Quantize the sun's motion to reduce sub-texel shimmer while walking.
-    const grid = (2 * extent) / sun.shadow.mapSize.x;
-    sun.target.position.set(Math.round(point.x / grid) * grid, 0, Math.round(point.z / grid) * grid);
-    sun.position.copy(sun.target.position).addScaledVector(sunOffset, Math.max(1, extent / 34));
+    const w = 2 * Math.ceil((right - left + 3) / 2), h = 2 * Math.ceil((top - bottom + 3) / 2);
+    const tx = w / shadow.mapSize.x, ty = h / shadow.mapSize.y;
+    left = Math.round(((left + right - w) / 2) / tx) * tx;
+    bottom = Math.round(((bottom + top - h) / 2) / ty) * ty;
+    if (sc.left !== left || sc.bottom !== bottom || sc.right !== left + w || sc.top !== bottom + h) {
+      sc.left = left; sc.right = left + w;
+      sc.bottom = bottom; sc.top = bottom + h;
+      sc.updateProjectionMatrix();
+    }
+  }
+  async warmup() {
+    const r = this.renderer, target = r.getRenderTarget();
+    let ready;
+    try {
+      r.setRenderTarget(this.post?.composer.inputBuffer ?? null);
+      ready = r.compileAsync(this.scene, this.camera);
+    } finally {
+      r.setRenderTarget(target);
+    }
+    await ready;
+    if (this.post && this.quality === 'auto') {
+      // Ink has a separate output-color variant when SMAA is bypassed. Warm both under the cover.
+      this.post.setLevel(this.level < 3 ? 3 : this.floor);
+      this.render(0);
+      this.post.setLevel(this.level);
+    }
+    this.render(0);
   }
   render(dt) {
+    // On the final rung keep moving shadows at 30 Hz while ink, poses and tell marks render every frame.
+    const shadow = this.lights.sun.shadow;
+    shadow.autoUpdate = this.level < 5;
+    this.shadowAge = (this.shadowAge ?? 0) + dt;
+    if (!shadow.autoUpdate && (this.shadowAge >= 1 / 30 || dt === 0)) {
+      shadow.needsUpdate = true;
+      this.shadowAge = 0;
+    }
     if (this.stats) this.renderer.info.reset();
     if (this.post) this.post.render(dt);
     else this.renderer.render(this.scene, this.camera);

@@ -79,11 +79,11 @@ export class Village {
     if (!rec || rec.level !== t.level || rec.branch !== t.branch || rec.family !== t.type) {
       this.batches.remove(rec);
       rec = this.batches.attach(
-        this.assets.rig('makeTower', t.type, t.level, t.branch),
+        this.assets.rig('makeTower', t.type, t.level, t.branch, !this.batches.portable),
         'tower/' + t.type + '/' + t.level + '/' + t.branch,
       );
       // High ground lifts the whole tower onto the mound (HILL.top).
-      Object.assign(rec, { level: t.level, branch: t.branch, family: t.type, yaw: t.yaw,
+      Object.assign(rec, { id: t.id, level: t.level, branch: t.branch, family: t.type, yaw: t.yaw,
         lift: this.high.has(t.plotId) ? HILL.top : 0 });
       this.towers.set(t.id, rec);
       if (rec.lift) this.raised.set(t.id, t);
@@ -107,9 +107,22 @@ export class Village {
     p.disabled = t.disabled;
     p.heat = t.beams[0]?.heat ?? 0;
     p.t = time;
-    rig.update(dt, p);
-    this.batches.sync(rec, t.stunned ? 0xacacb7 : rallied ? RALLY_WARM : 0xffffff,
-      (0.02 * fade + 0.16 * beat) * this.fx.feel.flash, t.stunned ? 0.78 : 0);
+    const quiet = (t.type === 'sling' || t.type === 'cannon' || (!p.active && (t.type === 'fountain' || t.type === 'mirror')))
+      && !rallied && !t.stunned && !t.overdrive && t.buildT >= FEEL.buildTime && t.fireT >= Math.max(.22, FEEL.recoilTime)
+      && Math.abs(rec.yaw - t.yaw) < 0.0001;
+    if (!quiet || rec.restYaw !== t.yaw || rec.restDisabled !== t.disabled) {
+      if (quiet) p.yaw = rec.yaw = t.yaw;
+      rig.update(dt, p);
+      if (t.fireT < FEEL.recoilTime && !t.disabled && !t.stunned) {
+        const recoil = rec.recoil ??= rig.parts.head?.getObjectByName('recoil');
+        if (recoil) recoil.position.z = -(t.type === 'cannon' ? .34 : .13)
+          * (1 - t.fireT / FEEL.recoilTime) ** 2 * this.fx.feel.motion;
+      }
+      this.batches.sync(rec, t.stunned ? 0xacacb7 : rallied ? RALLY_WARM : 0xffffff,
+        (0.02 * fade + 0.16 * beat) * this.fx.feel.flash, t.stunned ? 0.78 : 0);
+      rec.restYaw = quiet ? t.yaw : null;
+      rec.restDisabled = t.disabled;
+    }
     if (rallied) {
       // An amber band with a dark rim (light gold alone vanishes on the sunny grass), just outside the
       // tower's footing; on the mound's flat top for a tower on high ground.
@@ -228,8 +241,9 @@ export class Village {
       this.towers.get(t.id).frame = this.frame;
       if (t.cheered) cheering = true;
     }
-    for (const [id, r] of this.towers)
+    for (const r of this.towers.values())
       if (r.frame !== this.frame) {
+        const id = r.id;
         this.batches.remove(r);
         this.towers.delete(id);
         this.towerById.delete(id);

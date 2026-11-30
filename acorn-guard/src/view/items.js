@@ -26,6 +26,7 @@ export class Items {
     this.params = {};
     this.drops = [];
     this.coinStamp = new WeakMap();
+    this.coinBounds = new THREE.Sphere();
     // v2.1: rolling logs (id -> where it was last drawn, for the drop-in and the break-up), spent logs
     // breaking apart, and towers standing on high ground (Village.raised).
     this.rolling = [];
@@ -43,8 +44,10 @@ export class Items {
   }
   traps(s, dt, t) {
     const owners = this.trapOwners;
-    owners.clear();
-    for (const tower of s.towers) if (tower.type === 'trap') owners.set(tower.id, tower);
+    if (s.traps?.length) {
+      owners.clear();
+      for (const tower of s.towers) if (tower.type === 'trap') owners.set(tower.id, tower);
+    }
     for (const q of s.traps ?? []) {
       const g = this.terrain.height(q.x, q.z), owner = owners.get(q.owner);
       const scale = q.armT > 0 ? 0.4 + 0.6 * (1 - q.armT / TRAP.arm) : 1 + 0.04 * Math.sin(4 * t + q.id);
@@ -193,12 +196,16 @@ export class Items {
     }
     this.spent.length = keep;
   }
-  update(s, dt, t) {
+  update(s, dt, t, frustum) {
     this.frame++;
     const heroY = this.terrain.height(s.hero.x, s.hero.z) + 0.6;
     for (const c of s.coins) {
       this.lastCoins.set(c.id, c);
       this.coinStamp.set(c, this.frame);
+      // Keep theft bookkeeping even for hidden coins. The sphere includes the mound, toss, glint and magnet trail.
+      this.coinBounds.center.set(c.x, c.y + 1, c.z);
+      this.coinBounds.radius = 3;
+      if (frustum && !frustum.intersectsSphere(this.coinBounds)) continue;
       const rest = c.state === 'rest',
         magnet = c.state === 'magnet';
       const golden = c.golden || this.goldDrops.has(c.id);
@@ -284,6 +291,7 @@ export class Items {
       if (!rec) {
         rec = this.batches.attach(this.assets.rig('makeCrate'), 'crate', false);
         rec.rig.root.scale.setScalar(1.3);
+        rec.id = c.id;
         rec.landed = false;
         rec.collapse = 1;
         this.crates.set(c.id, rec);
@@ -311,10 +319,10 @@ export class Items {
         this.fx.glow(c.x, g + 0.42, c.z, 0.46, 0xffd968);
       }
     }
-    for (const [id, r] of this.crates)
+    for (const r of this.crates.values())
       if (r.frame !== this.frame) {
         this.batches.remove(r);
-        this.crates.delete(id);
+        this.crates.delete(r.id);
       }
     this.layers.flush();
   }

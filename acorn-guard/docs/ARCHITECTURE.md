@@ -41,7 +41,7 @@
 
 ### 자료 `src/data`
 
-`towers.js`(초소 8종 × 단계·갈래, 값표), `enemies.js`(적·보스), `constants.js`(조정값 한곳), `map.js`(지도·길·터·장식, 고정 씨앗으로 장식을 흩뿌림), `waves.js`(8×6웨이브), `chapters.js`, `perks.js`(카드와 대체 카드), `text.js`(이야기·적 소개·팁·하는 법), `tuning.js`(밸런스 도구가 고쳐 쓰는 배율).
+`towers.js`(초소 8종 × 단계·갈래, 값표), `enemies.js`(적·보스), `constants.js`(조정값 한곳), `map.js`(지도·길·터·장식, 고정 씨앗으로 장식을 흩뿌림), `waves.js`(20×6웨이브), `chapters.js`, `late.js`(스테이지 9~20의 규칙: 체력 ×1.16 · 걸음 · 마릿수, 스테이지 5·6·7의 웨이브 묶음을 돌려 쓰고 20은 곰의 8), `perks.js`(카드와 대체 카드), `text.js`(이야기·적 소개·팁·하는 법), `tuning.js`(밸런스 도구가 고쳐 쓰는 배율).
 
 ### 그림 `src/view`
 

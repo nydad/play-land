@@ -5,7 +5,7 @@
 //   animal HP   × hpRise (1.16) per stage after stage 8 (stage 20: ×5.9), bosses the same
 //   animal pace +speedRise per stage (stage 20: +14%), capped like every animal by THREAT.maxSpeed
 //   head count  +headcountRise animals per wave per stage; flying squirrels grow from stage-3 to gliderCap
-//   gift        giftBase + giftStep per stage after 8, the wallet the next stage opens with
+//   gift        giftBase (stage 8's) + giftStep per stage after 8: the acorns a stage opens with (chapter.gift)
 //
 // This file is a leaf: chapters.js, tuning.js, waves.js and burrows.js read it, so it imports nothing.
 export const AUTHORED_STAGES = 8;

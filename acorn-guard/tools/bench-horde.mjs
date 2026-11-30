@@ -21,6 +21,12 @@ function field(env, seed, count, verify) {
   const data = { WAVES:Array.from({length:5}, () => [{groups}]), TUNING:{
     ...env.TUNING, countMul:Array(5).fill(1), chapterHpMul:Array(5).fill(verify ? 5 : 1000), xpBase:1e10,
   } };
+  if (!verify) {
+    // The fixed-size timing window needs all scheduled animals to survive.
+    // Campaign lane HP caps for ants/mice and a bonus toad would change its size.
+    data.TUNING.roadFactor={};
+    data.jackpots=false;
+  }
   const sim = env.practiceSim(5, { data, seed, manualUpgrade:true, nearTowers:true });
   if (sim.state.phase === 'chapterIntro') assert.ok(sim.cmd({type:'skipIntro'}).ok);
   assert.ok(sim.cmd({type:'callWave'}).ok);

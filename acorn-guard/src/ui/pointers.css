@@ -1,6 +1,6 @@
 /* v2.1 edge arrows (src/ui/pointers.js): a gold one for the recommended pad, a small one in the road's
    colour for each forecast burrow. The arrowhead turns toward the target and nudges that way. */
-.ag-pointer { position: absolute; top: 0; left: 0; width: 0; height: 0; transform: translate3d(var(--x),var(--y),0); --road: var(--gold); }
+.ag-pointer { position: absolute; top: 0; left: 0; width: 0; height: 0; --road: var(--gold); }
 .ag-pointer > span {
   position: absolute; left: -19px; top: -19px; width: 38px; height: 38px; display: grid; place-items: center;
   border: 2px solid var(--ink); border-radius: 50%; background: var(--gold); font-size: 13px; line-height: 1;

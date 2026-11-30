@@ -148,8 +148,9 @@ export function makeWorld(layer, tray, safe, project) {
   measure();
   function place(node,x,y) {
     x=Math.round(x);y=Math.round(y);
-    if(node._agX!==x) {node._agX=x;node.style.setProperty('--x',pixels[x] ?? x+'px');}
-    if(node._agY!==y) {node._agY=y;node.style.setProperty('--y',pixels[y] ?? y+'px');}
+    // One write of the translate property: two writes of registered custom properties (--x, --y) each cost a parse and
+    // a style invalidation, about 2400 of them in ten seconds at stage 20, and kept every tag on its own 3D layer.
+    if(node._agX!==x || node._agY!==y) {node._agX=x;node._agY=y;node.style.translate=(pixels[x] ?? x+'px')+' '+(pixels[y] ?? y+'px');}
   }
   const pointers=makePointers(layer,project,place);
   // Whether a field tag whose bottom centre is at (x, y) would lie under a HUD control (about 76 × 26 px).

@@ -93,7 +93,7 @@ export function edgeSpot(dx, dy, box, keepOut, taken, r, out, reach = r) {
   return false;
 }
 
-// place(node, x, y): the world layer's positioner (cached pixel strings in --x/--y, no per-frame strings).
+// place(node, x, y): the world layer's positioner (one write of the translate property, cached pixel strings).
 export function makePointers(layer, project, place) {
   const arrows = [], spots = [], targets = [], forecast = new Set(), live = new Set(), inner = { x0: 0, x1: 0, y0: 0, y1: 0 };
   let count = 0;

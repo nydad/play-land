@@ -308,15 +308,7 @@ async function captureCombat(page) {
 async function captureReadability(page, chapter) {
   await page.evaluate(async chapter => {
     const dock = window.acornDock, view = dock.view, sim = dock.sim, state = sim.state;
-    const ctx = document.querySelector('#fx2d').getContext('2d');
-    const fillText = ctx.fillText.bind(ctx), labels = [];
-    ctx.fillText = (label, ...args) => {
-      const m = ctx.getTransform(), ratio = ctx.canvas.height / innerHeight;
-      if (/\d\.\d/.test(label)) throw new Error('Fractional combat label: ' + label);
-      if (m.e / ratio > 20 && m.e / ratio < innerWidth - 20 && m.f / ratio > innerHeight * 0.3 &&
-          m.f / ratio < innerHeight * 0.85 && ctx.globalAlpha > 0.65) labels.push(label);
-      return fillText(label, ...args);
-    };
+    const labels = [];
     let route = [];
     if (chapter === 5) {
       // Stand on the north side of the large cap by the southern lane.
@@ -332,8 +324,13 @@ async function captureReadability(page, chapter) {
     const handle = view.handle, render = view.render;
     view.handle = batch => { events = batch; handle(batch); };
     view.render = () => {
-      labels.length = 0;
       render();
+      // The labels are glyph quads in the game canvas (view.numberLabels); read the ones this frame placed.
+      labels.length = 0;
+      for (const l of view.numberLabels()) {
+        if (/\d\.\d/.test(l.text)) throw new Error('Fractional combat label: ' + l.text);
+        if (l.x > 20 && l.x < innerWidth - 20 && l.y > innerHeight * 0.3 && l.y < innerHeight * 0.85 && l.alpha > 0.65) labels.push(l.text);
+      }
       if (chapter === 5) {
         const move = dock.ui.move, h = state.hero;
         while (route.length && Math.hypot(route[0].x - h.x, route[0].z - h.z) < 0.35) route.shift();

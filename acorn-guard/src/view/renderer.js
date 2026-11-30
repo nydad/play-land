@@ -174,6 +174,14 @@ export class Stage {
       this.stats.textContent = `그리기 ${calls} · 삼각형 ${triangles.toLocaleString()}`;
     }
   }
+  // The glyph quads of damage numbers and star labels: one draw into the finished frame, no clear, no depth.
+  drawOverlay(scene, camera) {
+    const r = this.renderer, clear = r.autoClear;
+    r.autoClear = false;
+    r.setRenderTarget(null);
+    r.render(scene, camera);
+    r.autoClear = clear;
+  }
   dispose() {
     this.stats?.remove();
     this.post?.dispose();

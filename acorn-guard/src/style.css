@@ -46,9 +46,8 @@ html, body {
   background: #b8bc74;
   color: var(--ink);
 }
-#game, #fx2d, #ui { position: fixed; inset: 0; width: 100%; height: 100%; }
+#game, #ui { position: fixed; inset: 0; width: 100%; height: 100%; }
 #game { display: block; touch-action: none; outline: none; }
-#fx2d { pointer-events: none; }
 #ui {
   z-index: 4;
   pointer-events: none;

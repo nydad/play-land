@@ -91,29 +91,38 @@ test('animals off the screen cost a frustum test: no pose, no shadow mark, no in
   assert.deepEqual(count(crowd), { marks: 1, instances: 1 }, 'three hundred animals far from the camera add no work');
 });
 
-test('economy tiers blit a cached star label at whole pixels; the exact path repaints text when a label moves', t => {
-  let strokes = 0, blits = 0, wobble = 0;
-  const makeCanvas = () => ({
-    style: {}, width: 1, height: 1, setAttribute() {}, after() {},
-    getContext: () => ({ setTransform() {}, fillText() {}, clearRect() {}, measureText: text => ({ width: text.length * 12 }),
-      drawImage() { blits++; }, strokeText() { strokes++; } }),
-  });
-  globalThis.document = { createElement: makeCanvas };
-  globalThis.window = { devicePixelRatio: 3 };
-  t.after(() => { delete globalThis.document; delete globalThis.window; });
+test('number and star labels are instanced glyph quads in the game canvas: no 2D canvas over the game, no text painted per frame', () => {
+  const counts = {};
+  const makeCanvas = () => ({ width: 1, height: 1, getContext: () => ({ clearRect() {}, measureText: text => ({ width: text.length * 12 }),
+    beginPath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, closePath() {}, stroke() {}, fill() {},
+    strokeText() { counts.text = (counts.text ?? 0) + 1; }, fillText() { counts.text = (counts.text ?? 0) + 1; },
+    getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) }) });
+  let wobble = 0;
   const camera = { project: (x, y, z, out) => Object.assign(out, { x: x + wobble, y, onScreen: true }) };
-  const ns = new Numbers(makeCanvas(), camera, false);
-  const roll = frames => { for (let i = 0; i < frames; i++) { wobble += 0.37; ns.draw(); } };
-  ns.starMarks.push({ x: 100, y: 200, z: 0, count: 7 });
+  const ns = new Numbers(null, camera, false, makeCanvas);
   ns.resize(390, 844);
-  ns.setBudget(true, 1.25);
-  roll(40);
-  assert.equal(strokes, 1, 'forty moving frames painted the text once');
-  assert.ok(blits >= 40, 'every frame blits the cached raster');
-  const painted = strokes;
-  ns.setBudget(false, 1.5);
-  roll(40);
-  assert.ok(strokes - painted >= 10, 'the full-quality path repaints a label that sits between pixels');
+  ns.setBudget(true);
+  ns.starMarks.push({ x: 100, y: 200, z: 0, count: 7 });
+  const painted = counts.text;
+  assert.ok(painted > 0, 'the atlas is painted once, when it is made');
+  for (let i = 0; i < 60; i++) { wobble += 0.37; ns.draw(); }
+  assert.equal(counts.text, painted, 'sixty moving frames paint no text');
+  assert.equal(ns.glyphs, 4, 'one star label is two glyphs, each an outline and a fill');
+  // Damage numbers: every digit is a glyph; the draw order is every outline, then every fill.
+  ns.add(1, 4821, 0, 1, 0, 'normal');
+  ns.update(0.016); ns.draw();
+  const q = ns.quads, rows = q.data, stride = 13, n = ns.glyphs;
+  assert.equal(n, 4 + 8, 'the star label and the four digits');
+  assert.ok(Array.from({ length: n / 2 }, (_, i) => rows[i * stride + 12]).every(pass => pass === 1), 'outlines first');
+  assert.ok(Array.from({ length: n / 2 }, (_, i) => rows[(n / 2 + i) * stride + 12]).every(pass => pass === 0), 'then the fills');
+  assert.equal(counts.text, painted, 'a new number paints nothing either (its digits are in the atlas)');
+  assert.equal(q.geometry.instanceCount, n);
+  // The page lays nothing over the game: the canvas and the HUD are the only full-screen layers.
+  for (const file of ['../index.html', '../src/style.css', '../src/view/numbers.js']) {
+    const text = readFileSync(new URL(file, import.meta.url), 'utf8');
+    assert.ok(!/fx2d/.test(text), file + ' has no #fx2d');
+  }
+  assert.ok(!/getContext\('2d'\)/.test(readFileSync(new URL('../src/view/numbers.js', import.meta.url), 'utf8')));
 });
 
 test('the HUD asks the browser no :has() question outside the overlay panels', () => {

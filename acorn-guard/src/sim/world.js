@@ -67,7 +67,7 @@ export function random(c) {
 // Common 4 m cells cover the entire forest. Injected maps outside this
 // window keep the sparse fallback and the same x/z, insertion-order visits.
 const GRID_WIDTH = 20, GRID_OFFSET = 10;
-export class Grid {
+class Grid {
   constructor() {
     this.cells = new Array(GRID_WIDTH * GRID_WIDTH);
     this.outside = new Map();
@@ -349,13 +349,6 @@ export function walkable(c, x, z) {
   if (!openAt(map.regions,ch,x-r,z,0) || !openAt(map.regions,ch,x+r,z,0)
     || !openAt(map.regions,ch,x,z-r,0) || !openAt(map.regions,ch,x,z+r,0)) return false;
   if ((x-map.barn.x)**2 + (z-map.barn.z)**2 < (r + c.foot.barn)**2) return false;
-  if (openAt(map.water,ch,x,z,-r) && !openAt(map.bridges,ch,x,z,r)) {
-    // The deck ends meet dry land; only the sides of the crossing constrain the footprint.
-    let crossing = false;
-    for (const b of map.bridges) if (b.chapter <= ch && x >= b.rect[0]-r && x <= b.rect[2]+r &&
-      z >= b.rect[1]+r && z <= b.rect[3]-r) crossing = true;
-    if (!crossing) return false;
-  }
   for (const t of c.s.towers) if ((x-t.x)**2 + (z-t.z)**2 < (r+c.foot.tower)**2) return false;
   return true;
 }

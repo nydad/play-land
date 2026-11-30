@@ -38,7 +38,7 @@ export function roles(family,source,branchId=source?.branchId) {
     support:SUPPORT_NAMES[b?.support ?? f?.support] || fallback.support || '',
   };
 }
-export const threatList=tags=>tags.map(tag=>THREAT_NAMES[tag]).join('·');
+const threatList=tags=>tags.map(tag=>THREAT_NAMES[tag]).join('·');
 // Role chips read as sentences: "떼·갑옷에 강해요" / "빠른 적·하늘에 약해요".
 export const strongLine=tags=>threatList(tags)+'에 강해요';
 export const weakLine=tags=>threatList(tags)+'에 약해요';
@@ -47,7 +47,7 @@ export function countersFor(threat,unlocked) {
   return TOWER_ORDER.filter(f=>unlocked.includes(f) && roles(f).strong.includes(threat));
 }
 // Stable per-species archetypes (D1): champions add `tank` through the preview.
-export function enemyThreats(id) {
+function enemyThreats(id) {
   const e=ENEMIES[id];
   if(!e) return [];
   const t=e.traits || [];

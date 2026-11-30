@@ -368,12 +368,6 @@ export class Effects {
   beam(ax, ay, az, bx, by, bz, r, tint) {
     this.beams.add(between(ax, ay, az, bx, by, bz, r), tint);
   }
-  logArrow({x,z,yaw},ground) {
-    const dx=Math.sin(yaw), dz=Math.cos(yaw), y=ground+0.15;
-    // A feather-green chevron with its point facing the burrow.
-    for (const side of [-1,1])
-      this.beam(x-dx*0.45,y,z-dz*0.45,x+dx*0.45+side*dz*0.52,y,z+dz*0.45-side*dx*0.52,0.11,0xc1f178);
-  }
   logBreak({x,z},y) {
     this.burst('plank',x,y+0.45,z,5,0x8a5c3c,2.1);
     this.burst('chip',x,y+0.45,z,9,0xc08a58,2.6);

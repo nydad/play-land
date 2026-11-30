@@ -81,7 +81,6 @@ export const FEEL = Object.freeze({
   starRadius: 0.29,
   twinkleRate: 5.5,
   fountainCoins: 15,
-  reelTime: 0.8,
   blastFlashTime: 0.15,
   blastRingTime: 0.44,
   scorchTime: 2.7,

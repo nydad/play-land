@@ -567,14 +567,14 @@ export function heroScale(c) {
   return Number.isFinite(scale) ? Math.max(1,scale) : 1;
 }
 function heroPayload(c) { return payload(c,'hero','hero',null,heroDamage(c),'phys',true,'hero'); }
-export function honeyRadius(c) {
+function honeyRadius(c) {
   return ((c.s.hero.stage??0)>=4?HONEY.evolvedRadius:HONEY.radius)*(c.honeyR??1);
 }
 export function honeyTime(c) { return (c.s.hero.stage??0)>=4?HONEY.evolvedTime:HONEY.time; }
 export function honeyCooldown(c) { return Math.max(HONEY.minCooldown,HONEY.cooldown*(c.honeyCd??1)); }
 const honeySlow=e=>HONEY.slow*(e.boss?HONEY.bossSlow:1);
 // A boss in reach first, then a requested live target in reach, then the densest group (ties: lower id).
-export function honeyCenter(c,targetId) {
+function honeyCenter(c,targetId) {
   const h=c.s.hero, r=honeyRadius(c), inReach=e=>e && e.hp>0 && dist2(e,h)<=(HONEY.reach+e.size)**2;
   let boss=null;
   for (const hud of c.s.bosses) {
@@ -687,7 +687,7 @@ export function logs(c) {
   list.length=keep;
 }
 // v2.1 rally horn: all towers faster for a while, every stunned or disabled tower awake.
-export function rallyTime(c) { return ((c.s.hero.stage??0)>=3?RALLY.evolvedTime:RALLY.time)*(c.rallyT??1); }
+function rallyTime(c) { return ((c.s.hero.stage??0)>=3?RALLY.evolvedTime:RALLY.time)*(c.rallyT??1); }
 export function rallyCooldown(c) { return Math.max(RALLY.minCooldown,RALLY.cooldown*(c.rallyCd??1)); }
 export function startRally(c) {
   const h=c.s.hero;

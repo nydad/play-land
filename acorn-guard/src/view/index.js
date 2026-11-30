@@ -750,7 +750,6 @@ export function createView(canvas, options = {}) {
     terrain.cullHorizon(enemies.frustum, camera.overview);
     village.update(s, dt, clock, camera.overview);
     heroGlow(s, clock);
-    // Playtest 3.0.1 ("대장이 길위로 가면 화살표 3개 초록색뜨는데 … 이거도 없애줘"): the log no longer paints aim arrows.
     if (previewPlot && previewRange>0 && previewPlot===s.hero.padPlotId) {
       const plot=findId(s.plots,previewPlot);
       // The reach lies on the field: measure the ground at the pad, not on a hill plot's mound (v2.1).

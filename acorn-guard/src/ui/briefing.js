@@ -63,7 +63,7 @@ export function briefCounter(brief,unlocked) {
   return family && {family,text:[lane,animal.name,bad,good+' 추천'].filter(Boolean).join(' · ')};
 }
 // What a boss does to the defence, in one sentence (text.js, numbers from ENEMIES[].ability).
-export const bossGimmick=id=>BOSS_GIMMICK[id]?.(ENEMIES[id]?.ability ?? {}) ?? '';
+const bossGimmick=id=>BOSS_GIMMICK[id]?.(ENEMIES[id]?.ability ?? {}) ?? '';
 // v2.1 colour tiers among some animals: [{tier,prefix,color,note,ids,names}] from the mildest. A caterpillar
 // brings its butterflies, which wear the same chapter's tier.
 function tiersOf(ids,chapter) {

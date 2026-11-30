@@ -84,7 +84,7 @@ export const MAP = {
   regions: [ { chapter: 1, rect: [minX, minZ, maxX, maxZ] }, … ],
   paths: [ { id: 'N', chapter: 1, air: false, points: [[x,z], …] }, { id: 'E', chapter: 2, air: false, points: [...] }, … ],
   plots: [ { id: 'N1', chapter: 1, x, z, pad: [x,z] }, … ],
-  water: [ { chapter: 3, rect: [...] } ], bridges: [ { chapter: 3, rect: [...] } ],
+  water: [], bridges: [],   // always empty (no stream is drawn or walked around); kept because the stage digest hashes the map
   barricades: [ { chapter: 2, x, z, len, yaw } ],
   burrows: [ { pathId: 'N', x, z, yaw } ],
   decor: [ { kind, x, z, yaw, s, chapter?, until? } ],   // chapter: appears from; until: disappears when that chapter opens

@@ -115,17 +115,11 @@ export const ULT = { range: 10, duration: 1.6, count: 14, dmg: 60, waveDmg: 12, 
 // kills[chapter-1] kill steps fill the gauge (endless uses the last entry). No refill while active.
 export const FEVER = { kills: Object.freeze([104, 98, 98, 110, 130]), grace: 4, decay: 0.03, duration: 6, rate: 1.25, speed: 1.2, coins: 1 };
 export const LUCK = { megaChance: 0.004, megaCoins: 40, goldCoins: 3, starChance: 0.1, starDamage: 0.15, maxStars: 3 };
-// v2.2 star upgrades (별 강화; playtest: "초보 레벨 업그레이드 끝이 금방나거든", "이전건 초소 레벨올릴때마다 룰렛이 돌았고
-// 룰렛 주기나 횟수조절 요청했었는데"). After Lv5 the upgrade button buys ★1..★max before the boost. Star k costs
-// round(levelCost(family, 5) × priceMul[k-1] × the upgrade discount), so a tower's five stars cost about 2.3 times its
-// five levels. Each star spins the roulette with the run's RNG and keeps one result from the pool of its tower's kind:
-// attack towers damage, attack speed, range or crit; the support fountain slows harder instead of critting; a tree
-// yields more. Every pool can also pay back `refund` of that star's price (the star still counts). bonus: what one result
-// adds (dmg, rate, range, yield: a share of the stat, added up per tower; crit: chance; slow: fraction, capped at
-// STATUS.maxSlow). weights: how often a result lands. Lucky stars (LUCK) stay separate and do not roll on stars.
 export const SKILL_CHAPTER = Object.freeze({ honey: 1, rally: 2, ult: 3, logRoll: 4 });
 // The family trait occupies the 27% between ordinary rolls and jackpots.
-export const STAR = Object.freeze({ max: 5, normalChance: 0.70, jackpotChance: 0.03, priceMul: Object.freeze([0.6, 0.8, 1, 1.25, 1.5]),
+export const STAR = Object.freeze({ max: 5, saveMax: 256, growth: 1.12, laterPrice: 1.25,
+  ordinaryLimit: 4, firstJackpotBy: 6, jackpotStrength: 3,
+  normalChance: 0.70, jackpotChance: 0.03, priceMul: Object.freeze([0.4, 0.7, 1, 1.25, 1.5]),
   traits: Object.freeze({ sling: 'preyDamage', cannon: 'blastRadius', tree: 'clearReward', trap: 'trapStock',
     fountain: 'wetTime', hive: 'swarmSize', shroom: 'chainTargets', mirror: 'beamHeat' }),
   bonus: Object.freeze({ dmg: 0.2, rate: 0.15, range: 0.1, crit: 0.1, slow: 0.06, yield: 0.25, refund: 0.6,
@@ -134,7 +128,7 @@ export const STAR = Object.freeze({ max: 5, normalChance: 0.70, jackpotChance: 0
   pools: Object.freeze({ attack: Object.freeze(['dmg', 'rate', 'range', 'crit', 'refund']),
     support: Object.freeze(['slow', 'rate', 'range', 'dmg', 'refund']), economy: Object.freeze(['yield', 'refund']) }) });
 // Crate purses scale with the chapter's coin scale (TUNING.coinMul relative to chapter 1) × scale.
-export const CRATE = { minTime: 75, maxTime: 110, ttl: 18, range: 18, openR: 1.25,
+export const CRATE = { minTime: 45, maxTime: 70, ttl: 18, range: 18, openR: 1.25,
   reel: Object.freeze(['shower','ult','fever','star','xp','rain']), money: 40, waveMoney: 10, scale: 0.6,
   rainTime: 5, rainInterval: 0.5, xp: 0.6, rate: 0.5, fall: 1 };
 export const ENDLESS = { money: 4000, barn: 100, offset: WAVES.reduce((total, stage) => total + stage.length, 0), hpOffset: 8, buildTime: 25, bossEvery: 10, bossGrowth: 1.25,

@@ -247,7 +247,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   // first. The lazy bot never notices the button.
   function starJob(needs,top,infoOf) {
     // Without a Lv5 attacker there is nothing to look at.
-    if (!s.towers.some(t=>t.level===5 && t.type!=='tree' && (t.starUps?.length ?? 0)<5)) return null;
+    if (!s.towers.some(t=>t.level===5 && t.type!=='tree')) return null;
     let reserve=0, plan=-Infinity;
     for (const t of s.towers) {
       if (t.level>=5 || t.type==='tree' && s.wave.latest>=24) continue;

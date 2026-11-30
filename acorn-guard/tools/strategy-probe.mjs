@@ -474,7 +474,7 @@ function pressUpgrade(sim, policy) {
   if (botPolicy(policy) || policy === 'wide-lv1' || !id || s.hero.armT < PAD.arm - 1e-9) return;
   const towerId = s.plots.find(p => p.id === id)?.towerId, t = towerId != null && s.towers.find(o => o.id === towerId);
   if (!t) return;
-  const star = t.level === 5 && (t.starUps?.length ?? 0) < STAR.max;
+  const star = t.level === 5 && (t.type !== 'tree' || (t.starUps?.length ?? 0) < STAR.max);
   // (A retry or a reload turns the clock back: a press 'after' now is forgotten.)
   const last = starPressed.get(sim);
   if (star && last !== undefined && s.t >= last && s.t < last + STAR_PRESS) return;

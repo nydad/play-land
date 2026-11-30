@@ -193,6 +193,15 @@ test('a rig batch uploads its list of drawn instances only when the list changes
   const v2 = texture.version;
   pass();
   assert.equal(texture.version, v2);
+  // A batch that outgrows its capacity (RigBatches doubles it) swaps in a new texture: the guard follows it, from its first list on.
+  mesh.setInstanceCount(32);
+  const grown = mesh._indirectTexture;
+  assert.notEqual(grown, texture, 'setInstanceCount made a new texture');
+  pass();
+  assert.ok(grown.version > 0, 'the new texture uploads its first list');
+  const v3 = grown.version;
+  for (let i = 0; i < 5; i++) pass();
+  assert.equal(grown.version, v3, 'and then stays steady');
   // RigBatches.sync leaves the matrix texture alone for a part that did not move.
   const scene = new Scene(), batches = new RigBatches(scene, null);
   const root = new Group(), part = new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ vertexColors: true }));

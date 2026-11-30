@@ -67,10 +67,12 @@ export class Assets {
 // texture parameter reset and a texSubImage2D: about 10 a frame on a phone. This keeps the version the GPU already holds when
 // the list is the one the last pass drew with. (three 0.186.1 internals, checked here: older or newer versions just draw as before.)
 export function steadyIndirect(mesh) {
-  const texture = mesh._indirectTexture, original = mesh.onBeforeRender;
-  if (!texture?.image?.data || typeof original !== 'function') return;
-  let last = new Uint32Array(0), lastCount = -1;
+  const original = mesh.onBeforeRender;
+  if (!mesh._indirectTexture?.image?.data || typeof original !== 'function') return;
+  let texture = null, last = new Uint32Array(0), lastCount = -1;
   mesh.onBeforeRender = function (...args) {
+    // setInstanceCount (a batch that outgrew its capacity) swaps in a new texture: follow it, and upload its first list.
+    if (this._indirectTexture !== texture) { texture = this._indirectTexture; lastCount = -1; }
     const version = texture.version;
     original.apply(this, args);
     const count = this._multiDrawCount, data = texture.image.data;

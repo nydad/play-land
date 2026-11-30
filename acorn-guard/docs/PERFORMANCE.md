@@ -34,7 +34,7 @@ Phone at a 2.5× throttle, two repetitions each (3.0.10 → 3.0.11): p95 33.4 �
 
 ### What cost frames (new findings)
 
-- **The rig batches' "0.4 ms each" was an upload, not a draw.** `BatchedMesh` marks its list of drawn instances (the indirect texture) for upload in every render pass, whether or not the list changed, and each upload is a texture parameter reset plus a `texSubImage2D`. Hiding the three smallest groups (1, 2 and 21 instances) was worth 1.3 ms a frame at 3.0.10 and is worth 0.3 ms now: the cost followed the number of groups because every group uploaded every pass. Merging groups through per-instance wind/fade flags (the plan in the brief) is therefore not needed and was not built. Texture uploads a frame at stage 20 fell from 19 to 12 and `texParameteri` calls from 76 to 48.
+- **The rig batches' "0.4 ms each" was an upload, not a draw.** `BatchedMesh` marks its list of drawn instances (the indirect texture) for upload in every render pass, whether or not the list changed, and each upload is a texture parameter reset plus a `texSubImage2D`. Hiding the three smallest groups (1, 2 and 21 instances) was worth 1.3 ms a frame at 3.0.10 and is worth 0.3 ms now: the cost followed the number of groups because every group uploaded every pass. Merging groups through per-instance wind/fade flags (the plan in the brief) is therefore not needed and was not built. Texture uploads (`texSubImage2D`) per rendered frame at stage 20 on the phone tier, counted by wrapping the context: about 21 at 3.0.10, 15 with the guard as first written (it kept the texture it saw at construction, and `setInstanceCount` swaps in a new one when a batch outgrows its 64-instance capacity, which the four biggest groups do), 12 with the guard following the swap (`steadyIndirect` re-reads `_indirectTexture` every pass; a test grows a batch to pin it).
 - **The overlay canvas.** Commit at stage 20 fell from 1225–1296 ms to 651–687 ms in ten seconds with the damage-number canvas gone; `drawImage` and the label rasters left the profile.
 - **Tag writes.** 1,170 style writes in ten seconds became about 500 (the tags' own writes 1,045 → 234 plus 225 of the layer's); the edge pins and arrows now skip a one-pixel move and a two-degree turn. `UpdateLayoutTree` itself moved little (754–796 → 710–773 ms): the rest is CSS transitions (the fever meter, the wallet number) and the boss HP bar.
 - **Endless HUD loops.** Ready-skill halos, the ult glow, the urgent skill, the fever halo, the low-barn pulse, the horn icon and the crate bob restyle and repaint every frame, and the wallet's gain bounce created two animations every 160 ms while acorns came in. They are the lean look below.
@@ -95,7 +95,7 @@ node tools/bench-player.mjs <dist> prof --devices=phone --stages=20 --reps=1 --p
 node tools/profile-top.mjs tools/out/player-pass/prof/phone-20-r1.cpuprofile 40 --inclusive
 node tools/profile-frames.mjs tools/out/player-pass/prof/phone-20-r1.cpuprofile   # slow frames against the rest
 node tools/trace-top.mjs tools/out/player-pass/prof/phone-20-r1.trace.json         # style, layout, commit, paint
-# ablations: --css='#fx2d{display:none}'  --params=nofx  --eval='window.benchRenderer.shadowMap.enabled=false'  --dom
+# ablations: --css='#ui{display:none}'  --params=nofx  --eval='window.benchRenderer.shadowMap.enabled=false'  --dom
 ```
 
 ### Before and after

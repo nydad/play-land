@@ -1,7 +1,7 @@
 import {CHAPTERS} from '../data/chapters.js';
 import {BURROW_GROWTH} from '../data/burrows.js';
 import {HIGH_GROUND,RALLY,SKILL_CHAPTER} from '../data/constants.js';
-import {ENEMIES,TIERS,tierOf,tierName} from '../data/enemies.js';
+import {ENEMIES,TIERS,TRANSFORMS,tierOf,tierName,withTransform} from '../data/enemies.js';
 import {MAP} from '../data/map.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {BOSS_GIMMICK,ENEMY_COUNTERS,SKILL_BRIEF} from '../data/text.js';
@@ -68,7 +68,7 @@ const bossGimmick=id=>BOSS_GIMMICK[id]?.(ENEMIES[id]?.ability ?? {}) ?? '';
 // brings its butterflies, which wear the same chapter's tier.
 function tiersOf(ids,chapter) {
   const rows=[],all=[...ids];
-  if(all.includes('caterpillar') && !all.includes('butterfly') && ENEMIES.butterfly) all.push('butterfly');
+  for(const id of ids) if(TRANSFORMS[id] && !all.includes(TRANSFORMS[id])) all.push(TRANSFORMS[id]);
   for(const id of all) {
     const tier=tierOf(id,chapter);
     if(!tier) continue;
@@ -142,7 +142,7 @@ export function chapterBrief(chapter) {
         continue;
       }
       r.count+=g.count;
-      for(const id of g.enemy==='caterpillar'?['caterpillar','butterfly']:[g.enemy]) {
+      for(const id of withTransform(g.enemy)) {
         if(!r.ids.includes(id)) r.ids.push(id);
         if(!firstRoad.has(id)) {seen.push(id);firstRoad.set(id,r.name);}
       }

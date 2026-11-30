@@ -1,5 +1,5 @@
 import {TOWERS,TOWER_ORDER} from '../data/towers.js';
-import {ENEMIES} from '../data/enemies.js';
+import {ENEMIES,TRANSFORMS} from '../data/enemies.js';
 
 // Threat tags of the v1.2 role table (CONTRACT §20.1 with §20.D D1; data ROLE_TAGS), in display order.
 export const THREATS=['swarm','fast','armored','flying','hidden','tank'];
@@ -56,7 +56,7 @@ function enemyThreats(id) {
   if(!e.boss && (t.includes('fast') || t.includes('rolling'))) out.push('fast');
   if(t.includes('armored') || e.armor>0) out.push('armored');
   // A caterpillar's butterflies take to the air on its route.
-  if(t.includes('flying') || id==='caterpillar') out.push('flying');
+  if(t.includes('flying') || ENEMIES[TRANSFORMS[id]]?.traits.includes('flying')) out.push('flying');
   if(t.includes('hidden')) out.push('hidden');
   if(e.boss) out.push('tank');
   return out;

@@ -1,4 +1,4 @@
-import { ENEMIES } from '../data/enemies.js';
+import { ENEMIES, FODDER, TRANSFORMS, flies } from '../data/enemies.js';
 import { BURROW_GROWTH, grownAt, growthEscorts } from '../data/burrows.js';
 import { TOWER_ORDER } from '../data/towers.js';
 import { DT, ENDLESS, WAVE, COIN, PERK_RULE } from '../data/constants.js';
@@ -91,7 +91,7 @@ export function surgeLane(c,index,groups,seed=c.s.run.seed) {
   n=(Math.imul(n,1664525)+1013904223)>>>0; n=(Math.imul(n^(n>>>15),2246822519))>>>0;
   return eligible[n%eligible.length];
 }
-const surgeFodder=g=>!g.elite && (g.enemy==='ant' || g.enemy==='mouse');
+const surgeFodder=g=>!g.elite && FODDER.includes(g.enemy);
 // Expanded spawn count of a group (bosses and crowned packs keep their authored count). `lane` is the surge lane.
 export function groupCount(c,g,mod,chapter=c.s.chapter,lane=null) {
   if (ENEMIES[g.enemy].boss || g.pack) return g.count;
@@ -117,9 +117,9 @@ export function roadHealth(c,index,groups,mod=null,lane=null) {
   for (const g of groups) {
     if (!ENEMIES[g.enemy]) continue;
     const count=groupCount(c,g,mod,c.s.chapter,lane);
-    const children=ENEMIES[g.enemy].ability.children??0;
+    const into=TRANSFORMS[g.enemy];
     const hp=enemyHp(c,g.enemy,g.path,index,g.elite,mod,g.hpScale)+
-      (children ? children*enemyHp(c,'butterfly',g.path,index,false,mod) : 0);
+      (into ? ENEMIES[g.enemy].ability.children*enemyHp(c,into,g.path,index,false,mod) : 0);
     totals[g.path]=(totals[g.path]??0)+count*hp;
   }
   return totals;
@@ -182,7 +182,7 @@ export function preview(c) {
     if (!row.enemies.includes(g.enemy)) row.enemies.push(g.enemy);
     if (g.escort) (row.escorts??=[]).push({enemy:g.enemy,count:groupCount(c,g,w.nextMod,c.s.chapter,w.nextSurge)});
     for (const trait of ENEMIES[g.enemy].traits) if (!row.traits.includes(trait)) row.traits.push(trait);
-    if ((g.enemy==='caterpillar' || g.enemy==='glider') && !row.traits.includes('flying')) row.traits.push('flying');
+    if (flies(g.enemy) && !row.traits.includes('flying')) row.traits.push('flying');
     // Every animal of a crowned pack wears a crown, and the road's row shows them.
     const crowned=w.nextChampions.filter(([group])=>group===i).length+(g.pack ? g.count : 0);
     row.champions+=crowned;

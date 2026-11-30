@@ -38,6 +38,17 @@ export const ENEMIES = {
   bear: boss('대왕 곰', 150000, 0.73, 0, 2000, 0, 8, 1.7, ['armored'], '발을 쿵 구르고 큰 소리로 울어요', '표시된 초소 곁에서 파내거나, 발을 구른 뒤 응원 나팔로 모두 깨워요',
     { roarEvery: 10, roarRadius: 6, stun: 4, slamEvery: 14, warn: 2, slamCount: 2, disable: 8, enrageAt: 0.3, speedMul: 1.4, summonEvery: 8, summon: 'ant', count: 20 }),
 };
+// What an animal with the `transform` trait leaves where it dies: `ability.children` of this species, down the same road.
+export const TRANSFORMS = Object.freeze({ caterpillar: 'butterfly' });
+// The species a wave row brings along: the animal and what it turns into.
+export const withTransform = type => TRANSFORMS[type] ? [type, TRANSFORMS[type]] : [type];
+// Does it take to the air? Fliers do, a flying squirrel glides, and a caterpillar's butterflies fly on its road.
+export const flies = type => {
+  const traits = ENEMIES[type].traits;
+  return traits.includes('flying') || traits.includes('glide') || (type in TRANSFORMS && flies(TRANSFORMS[type]));
+};
+// The small ordinary bodies: waves.js packs them in tight packets, a surge pulls them to its road, and their health is capped (storyHealth).
+export const FODDER = Object.freeze(['mouse', 'ant']);
 // v3.0.7 species matchups (damage type -> multiplier, on top of the archetypes' MATCHUP): a ladybug mends what
 // poison eats, so venom barely holds on a healer's flock.
 ENEMIES.ladybug.resist = { poison: 0.5 };
@@ -73,7 +84,7 @@ export const tierName = (type, chapter) => {
 export function storyHealth(type, stage, pathFactor, waveScale, elite, eliteScale = 4) {
   const tier = TIERS[tierOf(type,stage)].hp;
   const hp = ENEMIES[type].hp * waveScale * tier * pathFactor * (elite ? eliteScale : 1);
-  const fodder = type === 'mouse' || type === 'ant' || type === 'butterfly';
+  const fodder = FODDER.includes(type) || Object.values(TRANSFORMS).includes(type);
   return fodder && !elite ? Math.min(hp, (type === 'ant' ? 9 : 16) * (1 + (stage-1)*0.45)) : hp;
 }
 

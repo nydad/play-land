@@ -2,7 +2,7 @@ import { MAP } from '../data/map.js';
 import { Sphere } from 'three';
 import { billboard } from './instances.js';
 import { CHAPTERS } from '../data/chapters.js';
-import { ENEMIES } from '../data/enemies.js';
+import { ENEMIES, TRANSFORMS } from '../data/enemies.js';
 import { PAD, STAR } from '../data/constants.js';
 import { TOWERS } from '../data/towers.js';
 import { Assets, RigBatches, towerStarHeight } from './art.js';
@@ -438,7 +438,7 @@ export function createView(canvas, options = {}) {
             items.gildDrop(drop.ids);
           }
         }
-        if (e.enemy!=='caterpillar') enemies.kill(e, s.mode !== 'endless');
+        if (!TRANSFORMS[e.enemy]) enemies.kill(e, s.mode !== 'endless');
         break;
       }
       case 'jackpot': {

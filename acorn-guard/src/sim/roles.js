@@ -2,7 +2,7 @@
 // Archetypes are stable per species: swarm (ants), fast = the "runner" archetype (weasel, rolling
 // hedgehog), armored (snail, beetle, king beetle, bear), flying (incl. a caterpillar's butterflies),
 // hidden; tank comes from crowns (elites/champions) and bosses.
-import { ENEMIES } from '../data/enemies.js';
+import { ENEMIES, flies } from '../data/enemies.js';
 import { ROLE_TAGS, towerRoles } from '../data/towers.js';
 import { MATCHUP } from '../data/constants.js';
 
@@ -12,7 +12,7 @@ function speciesTags(type) {
   if (t.includes('swarm')) tags.add('swarm');
   if (!a.boss && (t.includes('fast') || t.includes('rolling'))) tags.add('fast');
   if (t.includes('armored')) tags.add('armored');
-  if (t.includes('flying') || t.includes('glide') || type === 'caterpillar') tags.add('flying');
+  if (flies(type)) tags.add('flying');
   if (t.includes('hidden')) tags.add('hidden');
   if (a.boss) tags.add('tank');
   return ROLE_TAGS.filter(tag => tags.has(tag));

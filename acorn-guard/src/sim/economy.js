@@ -1,5 +1,5 @@
 import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK, SLOT } from '../data/constants.js';
-import { ENEMIES, TIERS, tierOf } from '../data/enemies.js';
+import { ENEMIES, TIERS, TRANSFORMS, tierOf } from '../data/enemies.js';
 import { newId, earnMoney, bump, random, dist2, walkable, dec } from './world.js';
 import { removeEnemy, spawn, queueReinforcements, waveHp } from './enemies.js';
 import { payload, areaHit, poison, charge } from './combat.js';
@@ -78,9 +78,9 @@ export function deaths(c) {
     if (e.type==='toad') c.emit('jackpot',{x:e.x,z:e.z,amount,tier:'toad'});
     killFever(c);
     count++; x+=e.x; z+=e.z;
-    if (e.type==='caterpillar') {
-      spawn(c,'butterfly',e.pathId,e.wave,false,e.d,m.lateral,'transform',e.id);
-      queueReinforcements(c,e.wave,'butterfly',e.pathId,a.ability.children-1,'transform');
+    if (TRANSFORMS[e.type]) {
+      spawn(c,TRANSFORMS[e.type],e.pathId,e.wave,false,e.d,m.lateral,'transform',e.id);
+      queueReinforcements(c,e.wave,TRANSFORMS[e.type],e.pathId,a.ability.children-1,'transform');
     }
     if (e.boss && s.mode==='endless' && s.barn.hp>0) s.barn.hp=Math.min(s.barn.maxHp,s.barn.hp+ENDLESS.heal);
     if (c.special.plague && e.poison) {

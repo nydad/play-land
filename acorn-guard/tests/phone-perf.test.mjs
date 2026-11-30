@@ -5,7 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { createSim } from '../src/sim/index.js';
 import { practiceSim } from '../src/game/practice.js';
 import { TOWERS } from '../src/data/towers.js';
-import { BoxGeometry, Color, Matrix4, MeshBasicMaterial, Scene } from 'three';
+import { BoxGeometry, Color, Matrix4, MeshBasicMaterial, PerspectiveCamera, Scene } from 'three';
+import { Enemies } from '../src/view/enemies.js';
+import { Numbers } from '../src/view/numbers.js';
+import { readFileSync } from 'node:fs';
 import { Layer } from '../src/view/instances.js';
 
 test('instance colors survive growth, skipped uploads and a mutable beam tint',()=>{
@@ -58,4 +61,74 @@ test('light tower tags and single-family comparisons match the full panel at eve
       for (const o of sim.buildOptions(t.plotId)) assert.equal(sim.buildPerHundred(t.plotId,o.family),o.perHundred);
     }
   }
+});
+
+test('animals off the screen cost a frustum test: no pose, no shadow mark, no instance', () => {
+  const camera = new PerspectiveCamera(34, 390 / 844, 0.25, 600);
+  camera.position.set(0, 20, 12);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  const marks = [];
+  const fx = new Proxy({}, { get: (_, name) => (...args) => { if (name === 'mark') marks.push(args); } });
+  const assets = { geometry: (name) => name === 'makeEnemyGeometry' ? { geometry: new BoxGeometry(), height: 1, size: .5 } : new BoxGeometry(),
+    rig: () => ({ root: {} }) };
+  const batches = { remove() {}, attach: () => ({}), sync() {} };
+  const terrain = { map: { decor: [] }, routes: new Map(), height: () => 0 };
+  const enemies = new Enemies(new Scene(), assets, batches, terrain, fx, camera, { flash: 1 });
+  const animal = (id, x, z) => ({ id, type: 'beetle', x, y: 0, z, size: .5, hp: 5, maxHp: 5, hitX: 0, hitZ: 0, yaw: 0, d: id, hidden: false, spawnT: 1 });
+  const field = n => ({ enemies: Array.from({ length: n }, (_, i) => animal(i + 1, 300 + i, 300)), bosses: [], openPaths: [], phase: 'wave', t: 1 });
+  const near = field(0);
+  near.enemies.push(animal(1000, 0, 0));
+  const count = state => {
+    marks.length = 0;
+    enemies.index(state);
+    enemies.update(state, 1 / 60, state.t, 1 / 60);
+    return { marks: marks.length, instances: [...enemies.layers.map.values()].reduce((n, l) => n + l.mesh.count, 0) };
+  };
+  assert.deepEqual(count(near), { marks: 1, instances: 1 }, 'an animal on the screen is drawn');
+  const crowd = field(300);
+  crowd.enemies.push(animal(1000, 0, 0));
+  assert.deepEqual(count(crowd), { marks: 1, instances: 1 }, 'three hundred animals far from the camera add no work');
+});
+
+test('economy tiers blit a cached star label at whole pixels; the exact path repaints text when a label moves', t => {
+  let strokes = 0, blits = 0, wobble = 0;
+  const makeCanvas = () => ({
+    style: {}, width: 1, height: 1, setAttribute() {}, after() {},
+    getContext: () => ({ setTransform() {}, fillText() {}, clearRect() {}, measureText: text => ({ width: text.length * 12 }),
+      drawImage() { blits++; }, strokeText() { strokes++; } }),
+  });
+  globalThis.document = { createElement: makeCanvas };
+  globalThis.window = { devicePixelRatio: 3 };
+  t.after(() => { delete globalThis.document; delete globalThis.window; });
+  const camera = { project: (x, y, z, out) => Object.assign(out, { x: x + wobble, y, onScreen: true }) };
+  const ns = new Numbers(makeCanvas(), camera, false);
+  const roll = frames => { for (let i = 0; i < frames; i++) { wobble += 0.37; ns.draw(); } };
+  ns.starMarks.push({ x: 100, y: 200, z: 0, count: 7 });
+  ns.resize(390, 844);
+  ns.setBudget(true, 1.25);
+  roll(40);
+  assert.equal(strokes, 1, 'forty moving frames painted the text once');
+  assert.ok(blits >= 40, 'every frame blits the cached raster');
+  const painted = strokes;
+  ns.setBudget(false, 1.5);
+  roll(40);
+  assert.ok(strokes - painted >= 10, 'the full-quality path repaints a label that sits between pixels');
+});
+
+test('the HUD asks the browser no :has() question outside the overlay panels', () => {
+  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8') + readFileSync(new URL('../src/ui/pointers.css', import.meta.url), 'utf8');
+  // A :has() whose argument names [hidden] is re-tested on every hidden flip anywhere in the HUD (ui/index.js relate()).
+  for (const rule of css.split('}')) if (/:has\(/.test(rule.split('{')[0])) assert.match(rule.split('{')[0], /\.ag-panel/, rule.trim().slice(0, 80));
+  const ui = readFileSync(new URL('../src/ui/index.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/ui/tray.js', import.meta.url), 'utf8');
+  for (const cls of ['ag-boss-visible', 'ag-reel-visible', 'ag-has-event', 'ag-has-call', 'ag-idle', 'ag-has-speed', 'ag-tray-open', 'ag-has-summary', 'ag-has-branches', 'ag-has-builds'])
+    assert.ok(css.includes(cls) && ui.includes(cls), cls + ' is set by the UI and read by the style sheet');
+});
+
+test('rig batches skip their per-instance culling loop, and world tags move with one write', () => {
+  const art = readFileSync(new URL('../src/view/art.js', import.meta.url), 'utf8');
+  assert.match(art, /mesh\.perObjectFrustumCulled = false/);
+  const world = readFileSync(new URL('../src/ui/world.js', import.meta.url), 'utf8');
+  assert.match(world, /node\.style\.translate=/);
+  assert.ok(!/setProperty\('--x'/.test(world));
 });

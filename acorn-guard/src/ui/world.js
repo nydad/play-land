@@ -246,10 +246,13 @@ export function makeWorld(layer, tray, safe, project) {
     // The HUD controls move (the tray opens, skill buttons come and go): re-measure them at the start of the next
     // frame. Read here, after this frame's DOM writes, the rects forced a layout of the whole HUD, a frame-time
     // spike twice a second (profile: the costliest UI call). Now it runs when a control appears or disappears, and
-    // otherwise every few seconds for width changes (a longer wallet number).
-    let shown=0;
+    // otherwise every few seconds for width changes (a longer wallet number). The sheet opening or closing lifts or drops
+    // the skill row on an upright phone, and the row glides for 190 ms: the boxes are read at once and again about half
+    // a second later, once they have settled (else they stayed stale for over a second after the sheet closed).
+    let shown=tray.classList.contains('open')?2:1;
     for(const n of keepNodes) shown=(shown*3+(n.hidden?1:2))|0;
-    if(shown!==keepShown || ++measured%16===1) {keepShown=shown;remeasure=true;}
+    if(shown!==keepShown) {keepShown=shown;remeasure=true;measured=12;}
+    else if(++measured%16===1) remeasure=true;
   }
   function overlapsSign(x,y,count) {
     for(let i=0;i<count;i++) {

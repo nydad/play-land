@@ -133,4 +133,7 @@ test('rig batches keep their per-instance culling (it halves the triangles a pho
   const world = readFileSync(new URL('../src/ui/world.js', import.meta.url), 'utf8');
   assert.match(world, /node\.style\.translate=/);
   assert.ok(!/setProperty\('--x'/.test(world));
+  // The HUD boxes are read when the sheet opens or closes (it moves the skill row) and again once the glide has settled.
+  assert.match(world, /let shown=tray\.classList\.contains\('open'\)/);
+  assert.match(world, /measured=12/);
 });

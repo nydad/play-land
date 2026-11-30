@@ -1161,6 +1161,31 @@ test('legacy five-stage records and links survive the longer campaign', t => {
 });
 
 
+test('legacy eight-stage records keep their splits and endless wave, and their total stays apart from the twenty-stage best', t => {
+  const env = environment(t, false), { storage } = env.tab('A');
+  const times = [300, 310, 320, 330, 340, 350, 360, 370];
+  const legacy = {times, total:2700, endless:12};
+  storage.setItem(RECORDS, JSON.stringify({ fair:legacy, assisted:{ times:[...times.slice(0,3)], total:null, endless:0 } }));
+  const old = records(storage).fair;
+  assert.equal(old.legacyTotal8, legacy.total);
+  assert.equal(old.total, null);
+  assert.equal(old.legacyTotal, undefined);
+  assert.deepEqual(old.times, [...times, ...Array(CHAPTERS.length - 8).fill(null)]);
+  assert.equal(old.endless, legacy.endless);
+  // A twenty-stage victory records its own total and keeps the old one, and the splits stay the better of the two courses.
+  const story = createSim().state;
+  story.phase = 'victory';
+  story.stats.chapterTimes = CHAPTERS.map(() => 340);
+  story.t = CHAPTERS.length * 340;
+  assert.ok(remember(story, storage));
+  const updated = records(storage).fair;
+  assert.equal(updated.total, story.t);
+  assert.equal(updated.legacyTotal8, legacy.total);
+  assert.deepEqual(updated.times, CHAPTERS.map((_, i) => Math.min(340, times[i] ?? 340)));
+  // Reading it again (the page writes the merged row back) changes nothing.
+  assert.deepEqual(records(storage).fair, updated);
+});
+
 test('twenty best splits retain their stage MVP when the winning save is retired',async t=>{
   const env=environment(t), {store,storage}=env.tab('A');
   const sim=createSim(), s=sim.state;

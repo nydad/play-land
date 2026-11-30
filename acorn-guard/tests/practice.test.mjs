@@ -225,6 +225,25 @@ test('practice stages 1–8 use the compact sites, the garrison plan and earned 
   }
 });
 
+test('the endless forest after stage 20 is still stage 8\'s forest: its board, HP, replay and wave numbers',()=>{
+  const sim = createSim({mode:'endless', seed:3}), s = sim.state;
+  assert.equal(s.chapter, AUTHORED_STAGES);
+  assert.equal(s.openPaths.length, 4);
+  assert.equal(s.wave.next, ENDLESS.offset + 1);
+  assert.equal(ENDLESS.offset, 48);
+  // Wave 1 replays story wave 1 (mice on the north road, and all four mouths' escorts); a lap is 48 waves, not 120.
+  const roads = rows => rows.map(r => r.pathId + ':' + r.enemies.join('+'));
+  const first = roads(s.wave.preview);
+  assert.equal(first[0], 'N:mouse+ant+crow');
+  assert.equal(s.wave.preview.length, 4);
+  // HP: growth^(wave + 7) × stage 8's multiplier (a swarm wave ×0.6), as before the story grew to twenty stages.
+  sim.cmd({type:'skipIntro'});
+  for (let i = 0; i < 60 * 40 && s.wave.latest < ENDLESS.offset + 1; i++) sim.step(DT);
+  assert.equal(s.wave.latest, ENDLESS.offset + 1);
+  const expected = WAVE.growth ** (1 + ENDLESS.hpOffset) * TUNING.chapterHpMul[AUTHORED_STAGES - 1] * (s.wave.mod === 'swarm' ? 0.6 : 1);
+  assert.ok(Math.abs(s.wave.hpMul - expected) < 1e-9);
+});
+
 test('practice stages 9–20 open every site, fill the five last sites one a stage and keep adding stars',()=>{
   let stars=0;
   for (let stage=AUTHORED_STAGES+1;stage<=STORY_STAGES;stage++) {

@@ -11,6 +11,7 @@ import {ownedCards,perkCopy} from './perk-effects.js';
 import {feverNotice,feverFill} from './luck.js';
 import {SIDES,briefCounter,chapterBrief,endlessBrief,hillRange,roadNames,tierColor} from './briefing.js';
 import {PLAY_LAND} from '../site.js';
+import {AUTHORED_STAGES} from '../data/late.js';
 
 export const eliteIntro=()=>ENEMY_INTRO.elite || '왕관 쓴 정예 · 네 배 튼튼해요 · 도토리도 세 배예요';
 export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-ENDLESS.offset);
@@ -148,6 +149,7 @@ export function makeScreens(overlay, game, api) {
     const r=button('이 기기 기록',recordBook,'ag-secondary');
     const chapters=best.times.filter(t=>t!=null).length;
     if(best.total!=null) r.append(el('small','','전체 시간 · '+clock(best.total)));
+    else if(best.legacyTotal8!=null) r.append(el('small','','이전 8스테이지 · '+clock(best.legacyTotal8)));
     else if(best.legacyTotal!=null) r.append(el('small','','이전 5스테이지 · '+clock(best.legacyTotal)));
     else if(best.endless) r.append(el('small','','끝없는 숲 · 웨이브 '+best.endless));
     else if(chapters) r.append(el('small','','스테이지 '+chapters+' 클리어'));
@@ -195,7 +197,7 @@ export function makeScreens(overlay, game, api) {
   }
   function recordBook() {
     open('records','이 기기 최고 기록');
-    const groups=Object.entries(records()).filter(([,r])=>r.times.some(t=>t!=null) || r.endless || r.total!=null || r.legacyTotal!=null || r.legacyTimes?.some(t=>t!=null));
+    const groups=Object.entries(records()).filter(([,r])=>r.times.some(t=>t!=null) || r.endless || r.total!=null || r.legacyTotal!=null || r.legacyTotal8!=null || r.legacyTimes?.some(t=>t!=null));
     if(groups.length) {
       const table=el('table','ag-record-table');
       const header=table.createTHead().insertRow();
@@ -212,6 +214,7 @@ export function makeScreens(overlay, game, api) {
       for(let i=1;i<=CHAPTERS.length;i++) row('스테이지 '+i+' MVP',groups.map(([,r])=>r.stageMvps?.[i]),m=>TOWERS[m.family].name);
       for(let i=0;i<5;i++) row('이전 기록 · 스테이지 '+(i+1),groups.map(([,r])=>r.legacyTimes?.[i]),clock);
       row('이전 5스테이지 전체 시간',groups.map(([,r])=>r.legacyTotal),clock);
+      row('이전 8스테이지 전체 시간',groups.map(([,r])=>r.legacyTotal8),clock);
       row('전체 시간',groups.map(([,r])=>r.total),clock);
       row('끝없는 숲',groups.map(([,r])=>r.endless || null),wave=>'웨이브 '+wave);
       panel.append(table);
@@ -455,8 +458,10 @@ export function makeScreens(overlay, game, api) {
     }
     const tip=(id,text)=>{const n=el('p','ag-brief-tip');n.append(art(id),text);part(n);};
     body.append(el('p','',endless?'숲길이 모두 열렸어요. 몇 번째 무리까지 지킬 수 있을까요?':STORY.chapters[s.chapter-1].intro),parts);
-    if(!endless) tip('sling',s.chapter===1?'터 7곳에 초소를 지을 수 있어요. 점선은 앞으로 열릴 터예요.':'새 터 2곳이 열렸어요');
+    // Stages 2-8 open two sites each; from stage 9 every site is open and the stage only gets tougher (briefing.js lateLine).
+    if(!endless && s.chapter<=AUTHORED_STAGES) tip('sling',s.chapter===1?'터 7곳에 초소를 지을 수 있어요. 점선은 앞으로 열릴 터예요.':'새 터 2곳이 열렸어요');
     if(brief.growthLine) tip('branch',brief.growthLine);
+    if(brief.lateLine) tip('bear',brief.lateLine);
     if(brief.roads.length) {
       head(endless?'다음 무리가 오는 길':'이번 스테이지의 길');
       const roads=el('div','ag-roads');
@@ -485,6 +490,7 @@ export function makeScreens(overlay, game, api) {
       '동쪽 굽이(N6)와 서쪽 굽이(W1) 중 무리가 많은 길을 먼저 지켜요.',
       '동쪽 굽이(E2)와 남쪽 길목(S2)에 초소를 더 세울 수 있어요.'];
     if(!endless && advice[s.chapter-1]) tip('arrow',advice[s.chapter-1]);
+    else if(!endless && s.chapter>AUTHORED_STAGES) tip('arrow','빈 터에 초소를 먼저 채우고, 남는 도토리로 별을 올려요.');
     const counter=briefCounter(brief,s.unlocked);
     if(counter) tip(counter.family,counter.text);
     const details=el('details','ag-brief-details');

@@ -124,12 +124,17 @@ function readBest(saved) {
     if (!row) continue;
     // Earlier versions stored five-stage totals. Keep that course's best separately.
     const previousCourse = Array.isArray(row.times) && row.times.length === 5 && CHAPTERS.length > 5;
+    // 3.0.8 lengthened the story from eight stages to twenty: an eight-stage row's splits are stages 1-8 of this course too and
+    // keep counting, but its total belongs to the shorter course and is kept apart (legacyTotal8), so it never blocks a new best.
+    const eightStages = Array.isArray(row.times) && row.times.length === 8 && CHAPTERS.length > 8;
     const earlier=previousCourse ? row.times : row.legacyTimes;
     if (Array.isArray(earlier)) best.legacyTimes=Array.from({length:5},(_,i)=>bestTimes(best.legacyTimes?.[i]??null,earlier[i]));
     if (!previousCourse) best.times.forEach((_,i)=>keepSplit(best.times,best,i,row.times?.[i],row.stageMvps?.[i+1]));
     const legacy = bestTimes(best.legacyTotal ?? null, previousCourse ? row.total : row.legacyTotal);
     if (legacy !== null) best.legacyTotal = legacy;
-    if (!previousCourse) best.total = bestTimes(best.total,row.total);
+    const eight = bestTimes(best.legacyTotal8 ?? null, eightStages ? row.total : row.legacyTotal8);
+    if (eight !== null) best.legacyTotal8 = eight;
+    if (!previousCourse && !eightStages) best.total = bestTimes(best.total,row.total);
     if (validEndlessWave(row.endless)) best.endless = Math.max(best.endless,row.endless);
   }
   return best;
@@ -169,7 +174,7 @@ export function remember(state, storage = localStorage) {
       const actual = records(storage)[group];
       return actual.total === row.total && actual.endless === row.endless
         && row.times.every((time, i) => time === actual.times[i])
-        && row.legacyTotal===actual.legacyTotal && (row.legacyTimes??[]).every((time,i)=>time===actual.legacyTimes?.[i])
+        && row.legacyTotal===actual.legacyTotal && row.legacyTotal8===actual.legacyTotal8 && (row.legacyTimes??[]).every((time,i)=>time===actual.legacyTimes?.[i])
         && Object.entries(row.stageMvps??{}).every(([stage,m])=>
           m.family===actual.stageMvps?.[stage]?.family && m.damage===actual.stageMvps[stage].damage);
     }

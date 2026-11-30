@@ -1424,7 +1424,7 @@ test('barn zero on the boss kill tick takes precedence over victory and perk off
   assert.equal(sim.state.barn.hp,0); assert.equal(sim.state.phase,'lost'); assert.equal(sim.step(0.25),0);
 });
 
-test('all eight stages transition through their public phases and preserve towers and wallet plus gift',()=>{
+test('all twenty stages transition through their public phases and preserve towers and wallet plus gift',()=>{
   const data=quietField(400);
   data.CHAPTERS=CHAPTERS;
   data.WAVES=CHAPTERS.map(ch=>[wave(group(ch.boss,1,'N',2))]);

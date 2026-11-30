@@ -1,10 +1,12 @@
-// Stage-wise checks. A full five-chapter run per profile and seed is taken once (--snap), saving the run
+// Stage-wise checks. A campaign run per profile and seed is taken once (--snap), saving the run
 // at every chapter start; after that each chapter is played alone from its snapshot, all of them in
 // parallel workers, so tuning chapter 4 does not replay chapters 1-3.
 //   node tools/stage-check.mjs --snap [--seeds=5] [--profiles=normal,good,lazy,newbie] [--until=2]   (also prints the table;
 //     --until=N plays chapters 1..N only and leaves the snapshot for chapter N+1)
-//   node tools/stage-check.mjs [--chapters=2-3] [--seeds=5] [--profiles=...] [--json=file]
-//   AG_TUNE='{"chapterHpMul":[3,5.7,2.3,2.3,2.3]}' overrides TUNING keys for a check (snapshots keep theirs).
+//   node tools/stage-check.mjs [--chapters=2-3] [--seeds=5] [--profiles=...] [--json=file] [--tuned-snapshots]
+//   AG_TUNE='{"chapterHpMul":[3,5.7,2.3,2.3,2.3]}' overrides TUNING keys during both capture and play.
+//   Tuned captures use filenames keyed by that override. Checks start from baseline snapshots by default.
+//   Pass --tuned-snapshots and the same AG_TUNE to start from a tuned capture.
 //   --difficulty=easy|hard plays that start-screen choice (createSim {difficulty}; a check reads it from the snapshot),
 //     --from=N numbers the seeds N…N+seeds-1. Snapshots are per profile, seed and chapter, so an offset run keeps
 //     its own files, and a run on another difficulty is keyed by it (newbie-easy-3-ch2.json): it never overwrites
@@ -18,6 +20,7 @@
 // change to an earlier chapter.
 import { isMainThread, workerData } from 'node:worker_threads';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createSim } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
@@ -30,8 +33,9 @@ import { runJobs, serveJobs } from './fun-metrics.mjs';
 import { newPlayer, playChapter } from './strategy-probe.mjs';
 
 const DIR = fileURLToPath(new URL('./out/snapshots/', import.meta.url));
-const file = (profile, seed, chapter, difficulty = 'normal') =>
-  DIR + profile + (difficulty === 'normal' ? '' : '-' + difficulty) + '-' + seed + '-ch' + chapter + '.json';
+const file = (profile, seed, chapter, difficulty = 'normal', tuneKey = '') =>
+  DIR + profile + (difficulty === 'normal' ? '' : '-' + difficulty) + '-' + seed +
+  (tuneKey ? '-tuned-' + tuneKey : '') + '-ch' + chapter + '.json';
 const levelNames = { easy: '쉬움', normal: '보통', hard: '어려움' };
 const bots = ['normal', 'good', 'lazy'];
 const careless = { casual: 'casual', mono: 'casual-sling' };
@@ -65,18 +69,18 @@ function run(job) {
   const data = job.tune ? { MAP, CHAPTERS, WAVES, TUNING: { ...TUNING, ...job.tune } } : undefined;
   if (job.kind === 'snap') {
     // A whole run: save at every chapter start, measure every chapter on the way.
-    const sim = createSim({ seed: job.seed, difficulty: job.difficulty, practice: true, manualUpgrade: true }),
+    const sim = createSim({ seed: job.seed, difficulty: job.difficulty, practice: true, manualUpgrade: true, data }),
       who = player(sim, job.profile, job.seed);
     const rows = [];
     for (let ch = 1; ch <= CHAPTERS.length; ch++) {
-      writeFileSync(file(job.profile, job.seed, ch, job.difficulty), JSON.stringify(sim.save()));
+      writeFileSync(file(job.profile, job.seed, ch, job.difficulty, job.tuneKey), JSON.stringify(sim.save()));
       const row = chapter(sim, who, job.profile);
       rows.push({ ...row, profile: job.profile, seed: job.seed });
-      if (!row.cleared || ch === CHAPTERS.length || ch === (job.until ?? CHAPTERS.length)) {
+      if (!row.cleared || ch === job.until) {
         // --until=N: stop after chapter N, leaving the snapshot for chapter N+1.
         if (row.cleared && ch < CHAPTERS.length) {
           if (bots.includes(job.profile)) who.tick(0.1); else sim.cmd({ type: 'nextChapter' });
-          writeFileSync(file(job.profile, job.seed, ch + 1, job.difficulty), JSON.stringify(sim.save()));
+          writeFileSync(file(job.profile, job.seed, ch + 1, job.difficulty, job.tuneKey), JSON.stringify(sim.save()));
         }
         break;
       }
@@ -87,7 +91,7 @@ function run(job) {
     return rows;
   }
   // One chapter from a snapshot; `from` names whose snapshot (a weak foundation test plays normal on lazy's).
-  const path = file(job.from ?? job.profile, job.seed, job.chapter, job.difficulty);
+  const path = file(job.from ?? job.profile, job.seed, job.chapter, job.difficulty, job.tuneKey);
   if (!existsSync(path)) return [{ profile: job.label, seed: job.seed, chapter: job.chapter, missing: true }];
   const sim = createSim({ save: JSON.parse(readFileSync(path, 'utf8')), practice: true, manualUpgrade: true, ...(data && { data }) });
   if (sim.state.difficulty !== (job.difficulty ?? 'normal')) throw Error('스냅샷 난이도가 달라요. ' + path);
@@ -174,36 +178,58 @@ function levelVerdicts(rows, chapters, difficulty, seeds) {
 if (!isMainThread && workerData?.stage) serveJobs(run);
 else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const flags = process.argv.slice(2), opt = Object.fromEntries(flags.filter(a => a.includes('=')).map(a => a.replace(/^--/, '').split('=')));
+  if (flags.includes('--help')) {
+    console.log(`node tools/stage-check.mjs --snap [--until=N] [--seeds=N] [--profiles=LIST]
+node tools/stage-check.mjs [--chapters=1-${CHAPTERS.length}] [--seeds=N] [--profiles=LIST] [--tuned-snapshots]
+Both modes accept --difficulty=LEVEL, --from=SEED and --json=FILE.
+AG_TUNE overrides campaign tuning during capture and play. A tuned capture has its own snapshot files.
+Checks read baseline snapshots by default. Use --tuned-snapshots with the same AG_TUNE to read a tuned capture.`);
+    process.exit(0);
+  }
+  const snap = flags.includes('--snap'), tuned = flags.includes('--tuned-snapshots');
   const seeds = Number(opt.seeds ?? 5), profiles = (opt.profiles ?? 'normal,good,lazy,newbie,casual,mono').split(',');
   const difficulty = opt.difficulty ?? 'normal', first = Number(opt.from ?? 1);
   if (!Object.hasOwn(DIFFICULTY, difficulty)) throw Error('난이도는 easy, normal, hard 중 하나로 골라 주세요. ' + difficulty);
   if (!Number.isSafeInteger(first) || first < 1) throw Error('시작 씨앗은 양의 정수로 입력해 주세요. ' + opt.from);
   const weak = profiles.filter(p => p === 'lazy' || p === 'newbie' || p in careless);
-  const range = /^(\d)(?:-(\d))?$/.exec(opt.chapters ?? '1-5'), chapters = [1, 2, 3, 4, 5].filter(c => c >= +range[1] && c <= +(range[2] ?? range[1]));
+  const range = /^(\d+)(?:-(\d+))?$/.exec(opt.chapters ?? `1-${CHAPTERS.length}`);
+  const startStage = Number(range?.[1]), endStage = Number(range?.[2] ?? range?.[1]);
+  if (!(startStage >= 1 && startStage <= endStage && endStage <= CHAPTERS.length))
+    throw Error(`--chapters must select stages 1 through ${CHAPTERS.length}.`);
+  const chapters = CHAPTERS.map(stage => stage.id).filter(id => id >= startStage && id <= endStage);
+  const until = Number(opt.until ?? CHAPTERS.length);
+  if (snap && !(Number.isInteger(until) && until >= 1 && until <= CHAPTERS.length))
+    throw Error(`--until must select a stage from 1 through ${CHAPTERS.length}.`);
   const tune = process.env.AG_TUNE ? JSON.parse(process.env.AG_TUNE) : null;
+  if (tune !== null && (typeof tune !== 'object' || Array.isArray(tune))) throw Error('AG_TUNE must be a JSON object.');
+  if (tuned && !tune) throw Error('--tuned-snapshots requires the AG_TUNE used for capture.');
+  const tuneKey = tune && (snap || tuned) ? createHash('sha256')
+    .update(JSON.stringify(Object.keys(tune).sort().map(key => [key, tune[key]]))).digest('hex').slice(0, 16) : '';
   const seedList = Array.from({ length: seeds }, (_, i) => first + i);
   mkdirSync(DIR, { recursive: true });
   let jobs;
-  if (flags.includes('--snap')) jobs = profiles.flatMap(profile => seedList.map(seed => ({ kind: 'snap', profile, seed, difficulty,
-    ...(opt.until && { until: +opt.until }) })));
+  if (snap) jobs = profiles.flatMap(profile => seedList.map(seed => ({ kind: 'snap', profile, seed, difficulty, tune, tuneKey, until })));
   else {
     jobs = chapters.flatMap(ch => seedList.flatMap(seed => [
-      ...profiles.map(profile => ({ kind: 'check', profile, label: profile, seed, chapter: ch, difficulty, tune })),
+      ...profiles.map(profile => ({ kind: 'check', profile, label: profile, seed, chapter: ch, difficulty, tune, tuneKey })),
       // A weak foundation: the normal bot on what a sloppier profile left (chapters 2 and 3).
-      ...(profiles.includes('normal') && (ch === 2 || ch === 3) ? weak.filter(from => existsSync(file(from, seed, ch, difficulty)))
-        .map(from => ({ kind: 'check', profile: 'normal', from, label: 'normal@' + from, seed, chapter: ch, difficulty, tune })) : []),
+      ...(profiles.includes('normal') && (ch === 2 || ch === 3) ? weak.filter(from => existsSync(file(from, seed, ch, difficulty, tuneKey)))
+        .map(from => ({ kind: 'check', profile: 'normal', from, label: 'normal@' + from, seed, chapter: ch, difficulty, tune, tuneKey })) : []),
     ]));
   }
   const started = performance.now();
   const rows = (await runJobs(new URL(import.meta.url), jobs, { stage: true })).flat();
   const labels = [...profiles, ...weak.map(p => 'normal@' + p)];
-  if (tune) console.log('TUNING 덮어쓰기: ' + JSON.stringify(tune));
+  if (tune) {
+    console.log('TUNING 덮어쓰기: ' + JSON.stringify(tune));
+    console.log('스냅샷 그룹 · ' + (tuneKey ? 'tuned-' + tuneKey : '기본'));
+  }
   if (difficulty !== 'normal' || first !== 1) console.log('난이도 ' + levelNames[difficulty] + '(' + difficulty + ') · 씨앗 ' + first + '–' + seedList.at(-1));
   for (const line of table(rows, chapters, labels)) console.log(line);
   // --snap --until=N plays chapters 1..N only.
-  const played = flags.includes('--snap') && opt.until ? chapters.filter(c => c <= +opt.until) : chapters;
+  const played = snap ? chapters.filter(c => c <= until) : chapters;
   const checks = difficulty === 'normal' ? verdicts(rows, chapters) : levelVerdicts(rows, played, difficulty, seeds);
   for (const line of checks) console.log(line);
-  console.log((flags.includes('--snap') ? '스냅샷 ' + jobs.length + '판' : '장별 ' + jobs.length + '판') + ' · ' + Math.round((performance.now() - started) / 1000) + '초');
+  console.log((snap ? '스냅샷 ' + jobs.length + '판' : '장별 ' + jobs.length + '판') + ' · ' + Math.round((performance.now() - started) / 1000) + '초');
   if (opt.json) writeFileSync(opt.json, JSON.stringify({ difficulty, seeds: seedList, rows, checks }, null, 1));
 }

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { FEEL } from './feel.js';
-import { TRAP } from '../data/constants.js';
+import { HILL, TRAP } from '../data/constants.js';
 import { Layers, place } from './instances.js';
-import { HILL, LOG } from '../art/index.js';
+import { LOG } from '../art/index.js';
 
 // v2.1 log roll: the drop onto the road and the break-up at the end of the run, in seconds.
 const LOG_DROP = 0.18, LOG_BREAK = 0.3;

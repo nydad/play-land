@@ -39,8 +39,6 @@ export const FEEL = Object.freeze({
   introTime: 1.2,
   introScale: 0.3,
   tourTime: 3,
-  // Chapter 1 opening: burrow → lane → barn before control starts (CONTRACT §20.19).
-  openingTourTime: 4.6,
   // Threat feedback (§20.5 with D5): a red "!" from 14 m along the route, the red rush glow from the sim flag.
   rushWarn: 14,
   maxWarnings: 28,

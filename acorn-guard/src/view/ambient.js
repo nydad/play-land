@@ -22,7 +22,6 @@ function meadow(scene, map, store, clock) {
     vertexColors:true, side:THREE.DoubleSide,transparent:true,opacity:.88,depthWrite:false,
   }),clock,true));
   const {minX,minZ,maxX,maxZ} = map.bounds;
-  const waterAndDecks = [...map.water, ...map.bridges];
   const samples = Math.ceil((maxX-minX)*(maxZ-minZ)*0.65);
   const mesh = new THREE.InstancedMesh(geo,material,samples);
   let seed = 625300, count = 0;
@@ -30,7 +29,6 @@ function meadow(scene, map, store, clock) {
   for (let i=0;i<samples;i++) {
     const x=minX+(maxX-minX)*random(), z=minZ+(maxZ-minZ)*random();
     if (Math.hypot(x-map.barn.x,z-map.barn.z)<map.barn.r+.35 ||
-        waterAndDecks.some(w => x>w.rect[0]-.3 && x<w.rect[2]+.3 && z>w.rect[1]-.3 && z<w.rect[3]+.3) ||
         map.plots.some(p => Math.hypot(x-p.x,z-p.z)<1.3 || Math.hypot(x-p.pad[0],z-p.pad[1])<1.05)) continue;
     let lane=false;
     for (const path of map.paths) {

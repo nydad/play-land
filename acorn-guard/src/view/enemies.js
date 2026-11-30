@@ -4,7 +4,7 @@ import { FLIGHT } from '../data/constants.js';
 import { Layers, place, pose } from './instances.js';
 import { FEEL } from './feel.js';
 import { LeakRunners } from './leak-runners.js';
-import { ownEnd } from './roads.js';
+import { mergeAt } from '../sim/world.js';
 
 const hitAttributes = [['aHit', 3]];
 // v2.1 tier coats (붉은, 푸른, 보랏빛, 검은), indexed by tier - 1: [r, g, b, strength]. The data's pale
@@ -388,7 +388,7 @@ export class Enemies {
     this.open = [...open];
     this.ownEnds.clear();
     if (this.routes) {
-      for (const id of this.routes.keys()) this.ownEnds.set(id, ownEnd(this.routes, id, open));
+      for (const id of this.routes.keys()) this.ownEnds.set(id, mergeAt(this.routes, id, open));
     }
   }
   update(s, dt, t, realDt) {

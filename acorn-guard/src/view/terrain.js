@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { FEEL } from './feel.js';
 import { Layers, place } from './instances.js';
-import { sampleRoute } from './camera.js';
-import { CHEVRON_RUN, ownEnd } from './roads.js';
-import { HILL } from '../art/index.js';
+import { mergeAt, sampleRoute } from '../sim/world.js';
+import { CHEVRON_RUN } from './roads.js';
+import { HILL } from '../data/constants.js';
 
 const N = 1024,
   PAD = 30;
@@ -297,25 +297,7 @@ function makeGround(map, routes, store) {
   mesh.renderOrder = 1;
   return { mesh, reveal, uniforms, restoreMasks };
 }
-function streamMaterial(store) {
-  return store.own(
-    new THREE.ShaderMaterial({
-      uniforms: { time: { value: 0 } },
-      vertexShader: `varying vec2 vUv; varying vec2 p; void main(){vUv=uv; vec4 w=modelMatrix*vec4(position,1.);p=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `varying vec2 vUv;varying vec2 p;uniform float time;
-    void main(){float rip=sin(6.*p.y+time*2.2+sin(p.x*3.+time))+.34*sin(12.*p.y+time*4.+p.x*5.);
-      float shore=min(vUv.x,1.-vUv.x);float edge=1.-smoothstep(.015,.24,shore);
-      vec3 c=mix(vec3(.058,.34,.41),vec3(.29,.69,.64),edge+.05*rip);
-      c+=vec3(.44,.45,.32)*smoothstep(.89,1.30,rip)*(.37+.6*edge);
-      c=mix(c,vec3(.82,.85,.65),.62*(1.-smoothstep(.012,.037,shore+.007*rip)));
-      gl_FragColor=vec4(c,1.);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }`,
-    }),
-  );
-}
-const big = /maple|pine|hut|barricade|windmill|bigMushroom|stage|bridge/i;
+const big = /maple|pine|hut|barricade|windmill|bigMushroom|stage/i;
 // Low ridges support an irregular treeline beyond the fence. Batch by side so
 // the close camera can cull the other three edges before drawing their foliage.
 function forestHorizon(scene, b, store, scenery) {
@@ -392,7 +374,6 @@ export class Terrain {
     this.layers = new Layers(scene);
     this.props = [];
     this.templates = new Map();
-    this.waters = [];
     this.opening = new Set();
     // v2.1: the high-ground plots, whose mounds raise whatever stands on them (Terrain.height).
     this.hills = map.plots.filter(p => p.high);
@@ -410,22 +391,6 @@ export class Terrain {
     }
     this.outerCasters = new Set();
     this.sample = {};
-    this.waterMat = streamMaterial(this.layers);
-    const bankMat = this.layers.own(new THREE.MeshStandardMaterial({ color: '#aa8959', roughness: 1 }));
-    for (const water of map.water) {
-      const [x, z, X, Z] = water.rect;
-      const group = new THREE.Group();
-      scene.add(group);
-      for (const bank of [true, false]) {
-        const geo = this.layers.own(
-          new THREE.PlaneGeometry(X - x + (bank ? 0.55 : 0), Z - z + (bank ? 0.28 : 0)).rotateX(-Math.PI / 2),
-        );
-        const plane = new THREE.Mesh(geo, bank ? bankMat : this.waterMat);
-        plane.position.set((x + X) / 2, bank ? 0.014 : 0.032, (z + Z) / 2);
-        group.add(plane);
-      }
-      this.waters.push({ chapter: water.chapter, group });
-    }
     let i = 0;
     for (const d of map.decor) this.prop(d, d.variant ?? (batches.portable ? 0 : i++ % 3));
     this.lanterns = this.props.filter(p => p.d.kind === 'lantern');
@@ -436,18 +401,6 @@ export class Terrain {
       const offset=0.455*(mouth.s ?? 1);
       this.prop({...mouth, kind:'burrow', chapter:routes.get(mouth.pathId).chapter,
         x:mouth.x-Math.sin(mouth.yaw)*offset, z:mouth.z-Math.cos(mouth.yaw)*offset});
-    }
-    for (const b of map.bridges) {
-      const [x, z, X, Z] = b.rect,
-        foot = b.kind === 'footbridge';
-      this.prop({
-        kind: foot ? 'footbridge' : 'bridge',
-        chapter: b.chapter,
-        x: (x + X) / 2,
-        z: (z + Z) / 2,
-        sx: (X - x) / 5,
-        sz: (Z - z) / (foot ? 0.94 : 3),
-      });
     }
     const arrow = new THREE.Shape();
     arrow.moveTo(-0.3, -0.19);
@@ -501,7 +454,7 @@ export class Terrain {
       scale = d.s ?? 1;
     root.position.set(d.x, 0, d.z);
     root.rotation.y = d.yaw || 0;
-    root.scale.set((d.sx ?? 1) * scale, scale, (d.sz ?? 1) * scale);
+    root.scale.set((d.sx ?? 1) * scale, scale, scale);
     // Keep the near trees' contact shadows; group the outer forest separately on both draw backends.
     const outer = /^(maple|pine)/.test(d.kind) && Math.hypot(d.x - this.map.barn.x, d.z - this.map.barn.z) > 20;
     const record = this.batches.attach(rig, 'prop/' + key + (outer ? '/outer' : ''), big.test(d.kind));
@@ -564,11 +517,6 @@ export class Terrain {
       }
   }
   height(x, z) {
-    for (const b of this.map.bridges) {
-      const [l, n, r, s] = b.rect;
-      if (b.chapter <= this.chapter && x >= l - 0.18 && x <= r + 0.18 && z >= n && z <= s)
-        return (b.kind === 'footbridge' ? 0.65 : 0.46) * Math.min(1, Math.max(0, Math.min(x - l + 0.2, r - x + 0.2) * 2.5));
-    }
     // v2.1 high ground: an open hill plot's mound (flat top HILL.top, easing down to the field at its foot), so
     // the hero, acorns and the marks at a raised tower stand on it instead of sinking into it.
     for (const p of this.hills) {
@@ -589,8 +537,6 @@ export class Terrain {
       ch === 5
         ? 0.09 + 0.31 * Math.min(1, Math.max(0, s.wave.latestIndex + 1) / Math.max(1, s.wave.total ?? 12))
         : 0;
-    this.waterMat.uniforms.time.value = t;
-    for (const w of this.waters) w.group.visible = ch >= w.chapter;
     if (this.opening.size) {
       this.age += dt;
       const k = s.phase === 'chapterIntro' ? Math.min(1, this.age / FEEL.revealTime) : 1;
@@ -635,7 +581,7 @@ export class Terrain {
       // The last CHEVRON_RUN m of a road's own branch belong to the road cues' coloured chevrons (v2.1), and the
       // stretch it shares with other roads after its junction to their cream ones (v2.2).
       if (active) {
-        const end = (r.air ? r.length : ownEnd(this.routes, r.id, s.openPaths)) - CHEVRON_RUN;
+        const end = (r.air ? r.length : mergeAt(this.routes, r.id, s.openPaths)) - CHEVRON_RUN;
         for (let d = (t * 2.8) % 3.3; d < end; d += 3.3) {
           sampleRoute(r, d, v);
           this.arrow.add(place(v.x, 0.07 + this.height(v.x, v.z), v.z, 1, 1, 1, v.yaw));
@@ -660,7 +606,6 @@ export class Terrain {
   dispose() {
     for (const p of this.props) this.batches.remove(p.record);
     this.ground.mesh.removeFromParent();
-    for (const w of this.waters) w.group.removeFromParent();
     for (const mesh of this.horizon) {
       mesh.removeFromParent();
       mesh.dispose();

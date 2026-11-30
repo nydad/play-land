@@ -27,12 +27,10 @@ export function mapBackground(bg,map,routes,scale,tx,ty) {
       bg.fillStyle='#586648'; bg.fillRect(0,0,256,256);
       bg.setTransform(scale,0,0,scale,tx,ty);
       for(const region of map.regions) if(region.chapter<=s.chapter || s.mode==='endless') area(bg,region.rect,'#c1c67c');
-      for(const water of map.water) if(water.chapter<=s.chapter) area(bg,water.rect,'#70bdcb');
       bg.lineJoin='round'; bg.lineCap='round';
       bg.strokeStyle='#a8784b'; bg.lineWidth=2.3;
       legs=roadLegs(routes,s.openPaths);
       for(const leg of legs) road(bg,leg);
-      for(const bridge of map.bridges) if(bridge.chapter<=s.chapter) area(bg,bridge.rect,'#ad8057');
     }
     return legs;
   };

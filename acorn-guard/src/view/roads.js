@@ -1,13 +1,8 @@
 import * as THREE from 'three';
 import { Layers, place, pose } from './instances.js';
-import { sampleRoute } from './camera.js';
-export { roadLegs } from '../sim/world.js';
-import { mergeAt, roadLegs } from '../sim/world.js';
-
+import { roadLegs, sampleRoute } from '../sim/world.js';
 import { ROAD_TINTS, SHARED_TINT, roadsInPlay } from '../data/road-cues.js';
-export { ROAD_TINTS, SHARED_TINT, roadColor, roadsInPlay } from '../data/road-cues.js';
 export const CHEVRON_RUN = 10.5;
-export const ownEnd = mergeAt;
 
 // A chevron pointing +Y (the march) before it is laid flat: tip `a` ahead of the origin, half-width `w`,
 // wings sloping back 0.8 m per metre, stroke `t` measured along the march.

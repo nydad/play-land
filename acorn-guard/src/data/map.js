@@ -46,9 +46,6 @@ const burrows = paths.map(({ id, chapter, points: [[x,z], [nx,nz]] }) => ({
   spawnD: 0, entryPointIndex: 0, s: 1.6,
 }));
 
-const water = [];
-const bridges = [];
-
 const beds = (chapter, rows) => rows.map(([id, x, z, padX, padZ]) => ({
   id, chapter, x, z, pad: [padX, padZ],
   high: id.startsWith('H'), orchard: id === 'T1',
@@ -156,8 +153,6 @@ function nearLane(x, z, radius) {
 }
 const nearPlots = (x, z, base, pad) => plots.some(p =>
   (x-p.x)**2 + (z-p.z)**2 < base*base || (x-p.pad[0])**2 + (z-p.pad[1])**2 < pad*pad);
-const streamRects = [...water, ...bridges];
-const nearStream = (x, z, margin) => streamRects.some(r => inside(x, z, r.rect, margin));
 
 const nearMouth = (x, z, radius) => burrows.some(b => (x-b.x)**2 + (z-b.z)**2 < radius*radius);
 
@@ -168,7 +163,7 @@ for (const { chapter, rect } of regions) {
   for (let i = 0, accepted = 0; i < 5000 && accepted < 8; i++) {
     const x = Math.round(random()*68-34)/2, z = Math.round(random()*68-34)/2;
     const d = Math.hypot(x,z);
-    if (!inside(x,z,rect,-0.4) || d < 4.2 || d > 18 || nearMouth(x,z,3) || nearPlots(x,z,1.8,1.8) || nearStream(x,z,0.4)) continue;
+    if (!inside(x,z,rect,-0.4) || d < 4.2 || d > 18 || nearMouth(x,z,3) || nearPlots(x,z,1.8,1.8)) continue;
     if (crateSpots.some(p => Math.hypot(x-p.x,z-p.z) < 2.1)) continue;
     crateSpots.push({ x, z, chapter });
     accepted++;
@@ -181,7 +176,7 @@ let maxPropRadius = 0;
 const propKey = (i,j) => i*65536+j;
 function roomForProp(x, z, space, chapter, until) {
   if (!inside(x,z,regions[4].rect,-space) || Math.hypot(x,z) < barn.r + Math.max(1.2,space)
-    || nearMouth(x,z,2.25 + space) || nearLane(x,z,1.1 + Math.max(1.22,space)) || nearStream(x,z,space)
+    || nearMouth(x,z,2.25 + space) || nearLane(x,z,1.1 + Math.max(1.22,space))
     || nearPlots(x,z,footprint.tower + Math.max(1.22,space), footprint.padRadius + Math.max(1.22,space))
     || crateSpots.some(p => (x-p.x)**2 + (z-p.z)**2 < (space+0.6)**2)
     || Math.hypot(x-heroStart[0], z-heroStart[1]) < space + 0.8) return false;
@@ -269,8 +264,6 @@ for (const { chapter } of regions) {
 }
 
 export const MAP = {
-  bounds, footprint, barn, heroStart, regions, paths, plots, water, bridges,
+  bounds, footprint, barn, heroStart, regions, paths, plots, water: [], bridges: [],
   barricades: forestGates(), burrows, decor, crateSpots,
 };
-// v2: the orchard plots (trees only), for the 2D tags and the 3D plot bases.
-export const ORCHARD_IDS = new Set(MAP.plots.filter(p => p.orchard).map(p => p.id));

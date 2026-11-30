@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { FEEL } from './feel.js';
-import { HILL } from '../art/index.js';
-import { FOOTPRINT } from '../data/constants.js';
+import { FOOTPRINT, HILL } from '../data/constants.js';
 
 const NEAR_RING = FOOTPRINT.nearRadius;
 

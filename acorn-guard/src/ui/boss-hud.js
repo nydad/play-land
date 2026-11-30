@@ -1,7 +1,7 @@
 import {ENEMIES} from '../data/enemies.js';
 import {STORY} from '../data/text.js';
 import {bar,label,number,visible} from './dom.js';
-import {icon} from './icons.js';
+import {iconSource} from './icons.js';
 
 // The warning sits outside the modal. Read live targets even while the field and its controls are paused.
 export function makeBossHud(banner,pill) {
@@ -27,7 +27,10 @@ export function makeBossHud(banner,pill) {
     visible(banner,prominent);visible(pill,!!boss && !prominent);
     if(!boss) return;
     const who=ENEMIES[boss.type].name;
-    if(last!==boss.type) {last=boss.type;banner.firstChild.innerHTML=icon(last);label(title,who);}
+    if(last!==boss.type) {
+      last=boss.type;
+      banner.firstChild.src=iconSource(last);label(title,who);
+    }
     if(prominent) label(rule,warned ? (warning===boss.burial?'표시된 초소 곁으로!':'원 안의 초소가 멈춰요!')+' · '+Math.max(1,Math.ceil(warning.remaining-1e-9))+'초 남았어요' :
       boss.type==='bear'?STORY.bearRule:STORY.bossRule);
     label(name,who+(s.bosses.length>1?' ×'+s.bosses.length:''));

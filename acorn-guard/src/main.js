@@ -291,7 +291,6 @@ function boot() {
       const realDt = Math.max(0, Math.min(0.25, (now - last) / 1000));
       last = now;
       if (sim && !onTitle && !entering && (!botSkill || bot)) {
-        ui.measure?.();
         // v2.1: the player's play speed (settings.pace) multiplies the test speed; only the latter marks practice.
         const pace = PACES.includes(settings.pace) ? settings.pace : 1;
         let dt = paused ? 0 : realDt * view.timeScale() * speed * pace;

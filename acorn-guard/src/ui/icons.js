@@ -121,8 +121,12 @@ Object.assign(symbols,{
     oval(12,21,6,10,'#f3d7a3')+oval(12,21,2.6,4.8,'none','#b98654',1.6)+path('M3 36h9m4 0h4','none','#87cce1',2.4),
 });
 export const towerColors = {sling:'#a47345',cannon:'#78667c',tree:'#719849',trap:'#dd5f32',fountain:'#61b9d8',hive:'#efa234',shroom:'#9c72b6',mirror:'#e5dd8a'};
-const markup = Object.create(null);
+const sources = Object.create(null), markup = Object.create(null);
 for (const [name, body] of Object.entries(symbols)) {
-  markup[name] = `<svg class="ag-icon" viewBox="0 0 40 40" aria-hidden="true" focusable="false" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
+  // One replaced element keeps the paths out of HUD style and layout updates.
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
+  sources[name] = 'data:image/svg+xml,' + encodeURIComponent(svg);
+  markup[name] = `<img class="ag-icon" alt="" draggable="false" src="${sources[name]}">`;
 }
+export function iconSource(name) { return sources[name] ?? sources.acorn; }
 export function icon(name) { return markup[name] ?? markup.acorn; }

@@ -5,7 +5,7 @@ import {MAP} from '../data/map.js';
 import {CRUNCH,ENEMY_INTRO,TIPS} from '../data/text.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
-import {icon} from './icons.js';
+import {icon,iconSource} from './icons.js';
 import {art,el,label,flag,visible,number,bar} from './dom.js';
 import {makeInput} from './input.js';
 import {makeBossHud} from './boss-hud.js';
@@ -89,7 +89,7 @@ const SKELETON=`
 </div>
 <div class="ag-overlay" hidden></div>
 <div class="ag-band">
-  <div class="ag-boss" hidden><span class="ag-boss-art"></span><b></b><em></em><span class="ag-meter"><i></i></span><strong class="ag-boss-rule" role="alert"></strong></div>
+  <div class="ag-boss" hidden><img class="ag-boss-art ag-icon" alt="" draggable="false"><b></b><em></em><span class="ag-meter"><i></i></span><strong class="ag-boss-rule" role="alert"></strong></div>
   <div class="ag-notice-slot">
     <div class="ag-reel" role="status" hidden><div class="ag-reel-window" aria-hidden="true"><span class="ag-reel-strip"></span></div><b></b></div>
     <div class="ag-events" role="status" hidden><span></span><div><b></b><small></small></div></div>
@@ -112,42 +112,23 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const cardWait=find('card-wait');
   const audio=find('audio'),map=find('map'),call=find('call'),preview=find('preview'),boss=find('boss'),ult=find('ult'),combo=find('combo');
   const eventBox=find('events'),edge=find('edge'),danger=find('danger'),trayNode=find('tray'),honey=find('honey');
-  const rally=find('rally'),log=find('log'),hpMeter=hpBar.parentElement,speed=find('speed'),skills=find('skills'),bottom=find('bottom');
+  const rally=find('rally'),log=find('log'),hpMeter=hpBar.parentElement,speed=find('speed'),bottom=find('bottom');
   const waveHints=makeWaveHints(find('context'),preview,find('lesson'));
   const eventArt=eventBox.firstChild,eventTitle=eventBox.querySelector('b'),eventDesc=eventBox.querySelector('small');
+  const noticeIcon=el('img','ag-icon');
+  noticeIcon.alt='';noticeIcon.draggable=false;eventArt.append(noticeIcon);
   const bossHud=makeBossHud(boss,find('boss-hp'));
   const drawMap=makeMap(map.querySelector('canvas')),world=makeWorld(find('world'),trayNode,find('safe'),worldToScreen);
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
-  // v2.1 review: on an upright phone the hero skills sit in a row above the open build sheet (style.css). The sheet
-  // opening, closing or changing height used to move them at once while it slid: they snapped between the corner
-  // and the row and dropped behind the rising sheet for most of its slide (a blink). Now the pad takes its new
-  // place at once and each button glides there from where it was, on the sheet's own curve (.ag-tray), so it stays
-  // above the sheet's edge all the way.
-  const SHEET_GLIDE={duration:190,easing:'cubic-bezier(.2,.9,.3,1.1)'};
-  const upright=matchMedia('(max-width: 600px) and (min-height: 501px), (max-width: 600px) and (orientation: portrait)');
   const smallMap=matchMedia('(pointer:coarse), (max-width:600px), (max-height:500px)');
   let sheetH=0;
-  function moveSkills(change) {
-    if(game.hidden || game.inert || reduced.matches || !upright.matches) {change();return;}
-    const buttons=[...skills.children].filter(b=>!b.hidden),from=buttons.map(b=>b.getBoundingClientRect());
-    for(const b of buttons) b._agGlide?.cancel();
-    change();
-    requestAnimationFrame(()=>{
-      if(game.hidden || game.inert || reduced.matches) return;
-      const positions=buttons.map(b=>b.getBoundingClientRect());
-      buttons.forEach((b,i)=>{
-        const dx=Math.round(from[i].left-positions[i].left),dy=Math.round(from[i].top-positions[i].top);
-        if(!b.hidden && (dx || dy)) b._agGlide=b.animate([{translate:dx+'px '+dy+'px'},{translate:'0px 0px'}],SHEET_GLIDE);
-      });
-    });
-  }
   // --sheet-h: the sheet's height, for the row above it.
   function setSheet(h) {
     if(h!==sheetH) {sheetH=h;bottom.style.setProperty('--sheet-h',h+'px');}
   }
   new ResizeObserver(([entry])=>{
     const h=Math.ceil(entry.borderBoxSize?.[0]?.blockSize ?? trayNode.getBoundingClientRect().height);
-    if(h!==sheetH) moveSkills(()=>setSheet(h));
+    setSheet(h);
   }).observe(trayNode);
   const luck=makeLuckHud(root,reduced,onCrateResult,finishNotice);
   const starReels=makeStarReels({reduced,covered:()=>game.inert || game.hidden || document.hidden || ['lost','victory'].includes(state()?.phase),
@@ -298,7 +279,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     notices.length=0;
     hideNotice();luck.reset();waveHints.reset();
     notices.push(...carry);
-    bossHud.reset();
+    bossHud.reset();flag(root,'ag-boss-visible',false);
     clearTimeout(multiTimer);visible(multi,false);visible(combo,false);
   }
   function reset(live,reason) {
@@ -379,7 +360,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       return;
     }
     eventBox.dataset.kind=n.kind;
-    eventArt.innerHTML=n.id?icon(n.id):'';
+    if (n.id && eventArt._agIcon!==n.id) {eventArt._agIcon=n.id;noticeIcon.src=iconSource(n.id);}
     visible(eventArt,!!n.id);
     label(eventTitle,n.title);label(eventDesc,n.desc);visible(eventDesc,!!n.desc);
     visible(eventBox,true);
@@ -740,7 +721,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(refresh) slow=.12-hudTime%.12;
     if(!blocked) bossElapsed+=dt;
     if(refresh || live.phase!==bossPhase) {
-      bossHud.update(live,bossElapsed);
+      bossHud.update(live,bossElapsed);flag(root,'ag-boss-visible',!boss.hidden);
       bossPhase=live.phase;bossElapsed=0;
     }
     notifications();
@@ -764,7 +745,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       moneyShown+= (live.money-moneyShown)*Math.min(1,dt*14);
       if(Math.abs(live.money-moneyShown)<.6) moneyShown=live.money;
       const n=Math.round(moneyShown);
-      if(moneyNum._agValue!==n) {moneyNum._agValue=n;label(moneyNum,number(n));}
+      if(refresh && moneyNum._agValue!==n) {moneyNum._agValue=n;label(moneyNum,number(n));}
     }
     if(refresh) {
       recommended=sim.recommendPlotId();onRecommend?.(recommended);
@@ -773,10 +754,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(hudTime>=trayAt || lastPad!==live.hero.padPlotId) {
       lastPad=live.hero.padPlotId;
       trayAt=nextRefresh(.03);
-      // The sheet opens or closes in this refresh: the skill pad glides to its new place (moveSkills).
-      if(!!live.plots.find(p=>p.id===live.hero.padPlotId)?.open!==trayNode.classList.contains('open'))
-        moveSkills(()=>tray.refresh(live,sim));
-      else tray.refresh(live,sim);
+      tray.refresh(live,sim);
     }
     if(hudTime>=worldAt) {world.refresh(live,sim,recommended,overview);worldAt=nextRefresh(.06);}
     if(hudTime>=mapAt) {drawMap(live);mapAt=nextRefresh(.09,smallMap.matches ? .24 : .12);}
@@ -785,5 +763,5 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   // Keep periodic work on separate frames, including after a hitch or an immediate pad change.
   function nextRefresh(offset,period=.12) {return (Math.floor((hudTime-offset)/period)+1)*period+offset;}
   syncSettings();
-  return {move:input.move,measure:world.measureKeep,update,handle,showTitle,updateTitle:screens.updateTitle,presentTitleNotice:screens.presentTitleNotice,hideTitle,setPaused,toast,storageFailed,setLogo:screens.setLogo};
+  return {move:input.move,update,handle,showTitle,updateTitle:screens.updateTitle,presentTitleNotice:screens.presentTitleNotice,hideTitle,setPaused,toast,storageFailed,setLogo:screens.setLogo};
 }

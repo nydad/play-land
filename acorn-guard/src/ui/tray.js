@@ -336,12 +336,15 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
         if(o.family==='mirror') label(slot.role,mirrorAdvice(o.heatTime));
         label(slot.ribbon,info?'현재 초소':'추천');
         visible(slot.ribbon,o.family===(info?.family ?? recommended));
-        if(changed && o.family===family) globalThis.requestAnimationFrame?.(()=>{
-          if(mode==='tower' || plotId!==p.id || slot.b.hidden) return;
-          const offset=slot.b.getBoundingClientRect().left-buildRow.getBoundingClientRect().left;
-          const width=slot.b.offsetWidth, listWidth=buildRow.clientWidth;
-          if(offset<0 || offset+width>listWidth) buildRow.scrollLeft+=offset-(listWidth-width)/2;
-        });
+        if(changed && o.family===family && globalThis.IntersectionObserver) {
+          const observer=new IntersectionObserver(([entry])=>{
+            observer.disconnect();
+            if(mode==='tower' || plotId!==p.id || slot.b.hidden || !entry.rootBounds) return;
+            const box=entry.boundingClientRect, row=entry.rootBounds;
+            if(box.left<row.left || box.right>row.right) buildRow.scrollLeft+=box.left-row.left-(row.width-box.width)/2;
+          },{root:buildRow});
+          observer.observe(slot.b);
+        }
         // v2 orchards: an orchard plot offers only the tree card, a road plot never offers it.
         visible(slot.b,!o.misplaced);
         const tree=o.family==='tree';

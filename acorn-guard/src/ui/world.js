@@ -3,10 +3,10 @@ import { MAP } from '../data/map.js';
 import { FOOTPRINT, HILL } from '../data/constants.js';
 import { roadColor, roadsInPlay, SHARED_TINT } from '../data/road-cues.js';
 import { routes as routesOf } from '../sim/world.js';
-import { icon,towerColors } from './icons.js';
-import { el,visible,flag,label } from './dom.js';
+import { towerColors } from './icons.js';
+import { cachedArt,el,visible,flag,label } from './dom.js';
 import { mapBackground, road } from './minimap-background.js';
-import { makePointers, measureKeepOut, edgeSpot } from './pointers.js';
+import { makePointers, edgeSpot } from './pointers.js';
 
 // One sprout silhouette for the screen-space sign and the minimap.
 const SPROUT='M-1 10V2Q-12 3 -12 -7Q-3 -8 0 -1Q2 -10 12 -10Q12 0 2 2V10Z';
@@ -116,6 +116,12 @@ const HILL_ICON='<svg class="ag-icon" viewBox="0 0 40 40" aria-hidden="true" foc
   '<path d="M25 20V4" stroke="#3a291f" stroke-width="2.2"/><path d="m25 4 10 3.5L25 11z" fill="#e2553f" stroke="#3a291f" stroke-width="1.6"/></svg>';
 export function makeWorld(layer, tray, safe, project) {
   const pixels=[];
+  const pinArt=cachedArt();
+  const fieldIcons=[HILL_ICON,SPROUT_ICON].map(markup=>{
+    const template=el('template');
+    template.innerHTML=markup;
+    return template.content.firstElementChild;
+  });
   const tags=[], pins=[], alerts=[], near=[], targets=[], towerMap=new Map(), fields=[], fieldTags=[];
   // The HUD controls edge arrows keep clear of, and the edge spots taken this frame.
   const keepOut=[], taken=[], spot={x:0,y:0}, box={x0:0,x1:0,y0:0,y1:0}, pinSpots=[];
@@ -123,13 +129,14 @@ export function makeWorld(layer, tray, safe, project) {
   // #ui: the controls to keep clear of live beside the world layer and in the band above it.
   const root=layer.parentElement?.parentElement ?? document;
   let tagCount=0, pinCount=0, alertCount=0, fieldCount=0, width=0,height=0,left=0,right=0,top=0,bottom=0,trayHeight=0,measured=0;
-  let remeasure=false;
   const keepNodes=root.querySelectorAll('.ag-wallet,.ag-level,.ag-barn-pill,.ag-tools > button,.ag-skills > button,.ag-map-control,.ag-streak > *,.ag-wave-row > *,.ag-notice-slot > *');
-  function measureKeep() {
-    if (!remeasure) return;
-    remeasure=false;
-    measureKeepOut(keepNodes,keepOut);
-  }
+  // Request a snapshot after layout. A fresh observation also catches controls
+  // that moved without resizing or crossing a viewport edge.
+  const keepObserver=new IntersectionObserver(entries=>{
+    keepOut.length=0;
+    for (const {boundingClientRect:r} of entries) if (r.width && r.height) keepOut.push(r);
+    keepObserver.disconnect();
+  });
   function measure() {
     width=window.innerWidth; height=window.innerHeight;
     for(let i=pixels.length;i<=Math.max(width,height);i++) pixels.push(i+'px');
@@ -155,6 +162,7 @@ export function makeWorld(layer, tray, safe, project) {
     return false;
   }
   function reset() {
+    flag(root,'ag-orchard-visible',false);
     for(const n of tags) visible(n,false);
     for(const n of pins) visible(n,false);
     for(const n of alerts) visible(n,false);
@@ -236,7 +244,7 @@ export function makeWorld(layer, tray, safe, project) {
       if(n._agCaption!==caption) {
         n._agCaption=caption;
         flag(n,'hill',!!p.high);
-        n.firstChild.innerHTML=(p.orchard ? SPROUT_ICON : HILL_ICON)+caption;
+        n.firstChild.replaceChildren(fieldIcons[p.orchard ? 1 : 0].cloneNode(true),caption);
       }
     }
     for(let i=fields.length;i<fieldCount;i++) visible(fieldTags[i],false);
@@ -246,10 +254,7 @@ export function makeWorld(layer, tray, safe, project) {
     if(s.barn.hp<30) targets.push({obj:s.barn,art:'barn',y:1});
     // v2.1: the recommended pad and the forecast burrows point from the screen edge (pointers.js).
     pointers.refresh(s,recommended);
-    // The HUD controls move (the tray opens, skill buttons come and go): re-measure them now and then, at the
-    // start of the next frame. Read here, after this frame's DOM writes, the rects forced a layout of the whole
-    // HUD, a frame-time spike twice a second (profile: the costliest UI call).
-    if(++measured%4===1) remeasure=true;
+    if(++measured%4===1) for (const node of keepNodes) keepObserver.observe(node);
   }
   function position() {
     // CONTRACT-GAP: projection result allocation belongs to worldToScreen. The UI
@@ -264,12 +269,14 @@ export function makeWorld(layer, tray, safe, project) {
       visible(n,n.firstChild.hidden ? pos.onScreen && !n.children[1].hidden : inside(pos));
       if(pos.onScreen) place(n,pos.x,pos.y);
     }
+    let orchardVisible=false;
     for(let i=0;i<fields.length;i++) {
       const p=fields[i], n=fieldTags[i], base=p.high?HILL.top:0;
       let pos=project(p.x,base+2.2,p.z), below=false;
       // On a short landscape screen a plot north of the hero puts its tag under the forecast row or a notice:
       // then it hangs below the plot instead (v2.1 review).
       const inBriefing=n.parentElement===root;
+      if(inBriefing && pos.onScreen) orchardVisible=true;
       if(!inBriefing && pos.onScreen && underHud(pos.x,pos.y)) { pos=project(p.x,base,p.z); below=true; }
       visible(n,pos.onScreen);
       if(n._agBelow!==below) { n._agBelow=below; flag(n,'below',below); }
@@ -278,6 +285,7 @@ export function makeWorld(layer, tray, safe, project) {
         place(n,pos.x,below?pos.y+14:pos.y);
       }
     }
+    flag(root,'ag-orchard-visible',orchardVisible);
     let count=0,warnings=0;
     const cx=width/2,cy=height/2;
     for(let i=0;i<targets.length;i++) {
@@ -305,7 +313,7 @@ export function makeWorld(layer, tray, safe, project) {
       visible(n,true);
       if(n._art!==target.art) {
         n._art=target.art;
-        n.lastChild.innerHTML=icon(target.art);
+        n.lastChild.replaceChildren(pinArt(target.art).firstElementChild.cloneNode(true));
         flag(n,'danger',target.art==='target'||target.art==='warn'||target.art==='barn');
       }
       place(n,spot.x,spot.y);
@@ -320,5 +328,5 @@ export function makeWorld(layer, tray, safe, project) {
     alertCount=warnings;
     pointers.position(box,inside,keepOut,taken);
   }
-  return {refresh,position,reset,measureKeep};
+  return {refresh,position,reset};
 }

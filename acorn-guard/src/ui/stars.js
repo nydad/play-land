@@ -37,9 +37,14 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
   const queue=[];
   const reelArt=cachedArt();
   let current=null,phase='',elapsed=0,start=0,stop=0,origin=null;
+  const originObserver=globalThis.IntersectionObserver && new IntersectionObserver(([entry])=>{
+    if (entry.isIntersecting) origin=entry.boundingClientRect;
+  });
   const offset=i=>'translateX('+(1-i)+'em)';
 
   function land() {
+    originObserver?.disconnect();
+    originObserver?.observe(win);
     phase='hold';elapsed=0;
     strip.style.transform=offset(stop);
     flag(node,'landed',true);
@@ -77,6 +82,8 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
   }
 
   function finish() {
+    originObserver?.disconnect();
+    origin=null;
     visible(mark,false);visible(node,false);
     delete node.dataset.roll;
     current=null;phase='';
@@ -84,7 +91,9 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
   }
   function fly() {
     if (reduced.matches) {finish();return;}
-    const box=win.getBoundingClientRect();
+    originObserver?.disconnect();
+    const box=origin ?? (originObserver ? null : win.getBoundingClientRect());
+    if (!box) {finish();return;}
     origin={x:box.left+box.width/2,y:box.top+box.height/2};
     visible(node,false);
     visible(mark,true);

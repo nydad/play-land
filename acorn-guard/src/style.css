@@ -178,8 +178,8 @@ html, body {
 .ag-game:is([inert],[hidden]) ~ .ag-band .ag-wave-row { display: none; }
 .ag-game[hidden] ~ .ag-band .ag-boss { display:none; }
 #ui .ag-band:has(> .ag-boss:not([hidden])) { flex-direction:column; align-items:center; max-height:none; z-index:100; }
-#ui:has(> .ag-game[inert]) .ag-band:has(> .ag-boss:not([hidden])) { top:var(--safe-t); }
-#ui:has(.ag-boss:not([hidden])) > .ag-overlay { padding-top:calc(var(--safe-t) + 74px); }
+#ui > .ag-game[inert] ~ .ag-band:has(> .ag-boss:not([hidden])) { top:var(--safe-t); }
+#ui.ag-boss-visible > .ag-overlay { padding-top:calc(var(--safe-t) + 74px); }
 .ag-game:is([inert],[hidden]) ~ .ag-band {
   --band-top: calc(var(--safe-t) + 7px);
   left: calc(var(--safe-l) + 6px); right: calc(var(--safe-r) + 6px);
@@ -238,7 +238,7 @@ html, body {
   background: var(--paper); border-color: #6d3227; font-size: 14px;
 }
 .ag-boss-art { grid-row: 1/3; }
-.ag-boss-art .ag-icon { width: 25px; height: 25px; }
+.ag-boss-art.ag-icon { width: 25px; height: 25px; }
 .ag-boss em { font-style: normal; font-size: 12px; }
 .ag-boss .ag-meter { grid-column: 2/-1; height: 6px; }
 .ag-boss .ag-meter > i { background: #ec745b; }
@@ -335,7 +335,7 @@ html, body {
 /* --skills-w: the corner the build sheet leaves to the hero skills (0 where the sheet spans the screen). */
 .ag-bottom { --skills-w: 152px; position: absolute; bottom: calc(var(--safe-b) + 13px); left: calc(var(--safe-l) + 13px); right: calc(var(--safe-r) + 13px); isolation: isolate; }
 /* Hero skills (v2.1): a 2x2 pad in the corner. Horn and log on top, honey beside the barrage. Drawn over the sheet,
-   which a gliding button may cross while the sheet grows (ui/index.js moveSkills). */
+   which a gliding button may cross while the sheet grows. */
 .ag-skills {
   position: absolute; bottom: 0; right: 3px; z-index: 1; display: grid; grid-template-columns: auto auto; gap: 6px 8px;
   place-items: center;
@@ -368,6 +368,8 @@ html, body {
 #ui :is(.ag-skill.ready,.ag-ult.ready,.ag-skill.urgent)::after {content:'';position:absolute;inset:-3px;
   border-radius:inherit;pointer-events:none;opacity:0;box-shadow:0 0 0 3px var(--halo),0 0 16px var(--ring);
   animation:ag-halo 1.1s ease-in-out infinite alternate;}
+#ui.ag-lean :is(.ag-skill.ready,.ag-ult.ready,.ag-skill.urgent)::after {animation:none;opacity:.45;}
+#ui.ag-lean .ag-ult.ready {animation:none;}
 #ui .ag-ult.ready::after {box-shadow:0 0 0 4px #fff4aa,0 0 20px #ffd34b;animation-duration:1.05s;}
 #ui .ag-skill.urgent::after {box-shadow:0 0 0 4px #fff4aa,0 0 18px #ef5a3c;animation-duration:.45s;}
 #ui .ag-rally { --ring: #e8745a; --face: #ffe6d8; --rim: #b5573f; --halo: #ffc9b5; }
@@ -580,8 +582,8 @@ html, body {
    put, the rows between them scroll. */
 /* Keep the projected orchard caption outside the inert HUD and below the opening panel. */
 #ui > .ag-field-tag { z-index:1; pointer-events:none; }
-#ui:not(:has(> .ag-overlay[data-screen="intro"]:not([hidden]))) > .ag-field-tag { visibility:hidden; }
-#ui:has(> .ag-field-tag:not([hidden])) > .ag-overlay[data-screen="intro"] {
+#ui > .ag-overlay:is([hidden],:not([data-screen="intro"])) ~ .ag-field-tag { visibility:hidden; }
+#ui.ag-orchard-visible > .ag-overlay[data-screen="intro"] {
   grid-template-rows:minmax(0,1fr);
   padding-bottom:max(var(--safe-b),calc(100dvh - var(--orchard-y,75vh) + 35px));
 }
@@ -732,7 +734,7 @@ html, body {
   .ag-lesson {font-size:12px;}
   .ag-context[aria-expanded="true"] .ag-lesson {max-height:4.8em;overflow-y:auto;touch-action:pan-y;}
   .ag-boss {min-width:min(180px,100%);padding:3px 5px;gap:1px 3px;font-size:12px;}
-  .ag-boss-art .ag-icon {width:20px;height:20px;}
+  .ag-boss-art.ag-icon {width:20px;height:20px;}
   :is(.ag-forecast-art,.ag-forecast-mod) .ag-art {width:16px;height:16px;}
   #ui .ag-way .ag-face {width:17px;height:17px;}
   .ag-combo {gap:1px;padding:2px 4px;font-size:12px;}
@@ -846,6 +848,9 @@ html, body {
   .ag-tray-body:has(.ag-build-list) {max-height:max(36dvh,218px);}
   .ag-bottom:has(.ag-tray.open) .ag-skills {bottom:calc(var(--sheet-h,180px) + 10px);grid-template-columns:repeat(4,auto);}
   .ag-bottom:has(.ag-tray.open) .ag-skills > * {grid-area:auto;}
+  @media (prefers-reduced-motion:no-preference) {
+    .ag-skills {transition:bottom 190ms cubic-bezier(.2,.9,.3,1.1);}
+  }
 }
 @media (min-width:601px) and (max-width:950px) and (max-height:500px) and (orientation:landscape) {
   /* Stack the counters with the wallet so a multikill or active fever clears the wave notice. */
@@ -978,7 +983,7 @@ html, body {
 .ag-reel.landed .ag-reel-strip {animation:ag-basket-prize .26s ease-out;}
 @keyframes ag-basket-prize {from {opacity:0;translate:-10px 9px;} to {opacity:1;translate:0 0;}}
 @media (orientation:landscape) and (max-height:500px) {
-  #ui:has(.ag-boss:not([hidden])) .ag-star-reel.field {top:auto;bottom:calc(var(--safe-b) + 5px);}
+  #ui.ag-boss-visible .ag-star-reel.field {top:auto;bottom:calc(var(--safe-b) + 5px);}
   .ag-game:has(.ag-star-reel.field:not([hidden])) .ag-barn-pill {
     position:absolute;left:calc(50% - 140px);top:0;transform:translateX(-100%);min-height:34px;padding:3px 6px;
   }

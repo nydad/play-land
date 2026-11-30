@@ -10,17 +10,6 @@ import './pointers.css';
 // other. The world layer's own pins (boss, crate, ...) share edgeSpot() so nothing piles up on an edge.
 
 const rotations = Array.from({ length: 361 }, (_, i) => 'rotate(' + (i - 180) + 'deg)');
-// The HUD an edge arrow must not cover, measured a few times a second (it moves: the tray opens, skill
-// buttons come and go, notices drop in): the top row (acorns, level, barn, sound and pause), the skill buttons
-// (not the tray's own), the minimap, the streak gauges, the wave row and the notices.
-export function measureKeepOut(nodes, out) {
-  out.length = 0;
-  for (const n of nodes) {
-    const r = n.getBoundingClientRect();
-    if (r.width && r.height) out.push(r);
-  }
-  return out;
-}
 // An arrow's footprint around its badge's centre: the badge (radius r) and the arrowhead, whose tip reaches
 // `reach` px toward the target. The head lies under the HUD when only the badge keeps clear (v2.1 review:
 // an arrow under the forecast row pointed nowhere), so every test below uses the whole footprint.

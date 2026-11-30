@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim, RULES_VERSION } from '../src/sim/index.js';
-import { COIN, CRATE, DT, PAD, ULT, WAVE } from '../src/data/constants.js';
+import { COIN, CRATE, DT, PAD, SKILL_CHAPTER, ULT, WAVE } from '../src/data/constants.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { PERKS } from '../src/data/perks.js';
@@ -453,13 +453,21 @@ test('depth 9 - widened boss abilities reach the lane and hero damage stays in l
 
 test('depth 10 - ult snapshots wave HP scaling and keeps the boss multiplier on impact',()=>{
   const data=field([group('boar'),group('beetle')]);
-  data.TUNING.chapterHpMul=[3];
-  const sim=game(data); ticks(sim,1);
+  for (let id=2;id<=SKILL_CHAPTER.ult;id++) {
+    data.CHAPTERS.push({...data.CHAPTERS[0],id,newPaths:[],unlock:[],newEnemies:[]});
+    data.WAVES.push(data.WAVES[0]);
+  }
+  data.TUNING.chapterHpMul=[1,1,3];
+  data.TUNING.bossHpMul=[1,1,1];
+  data.TUNING.countMul=[1,1,1];
+  data.TUNING.speedMul=[0,0,0];
+  const sim=game(data,[],[],SKILL_CHAPTER.ult); cmd(sim,'ready'); ticks(sim,1);
   const s=sim.state, [boss,escort]=s.enemies;
   Object.assign(s.hero,{x:0,z:-12,ult:1,ultReady:true});
   cmd(sim,'ult'); ticks(sim,1);
   const cone=s.projectiles.find(p=>p.kind==='ultCone');
-  const raw=(ULT.dmg+ULT.waveDmg*s.wave.latest)*data.TUNING.chapterHpMul[0];
+  const scale=WAVE.growth**(s.wave.latest-1)*data.TUNING.chapterHpMul[s.chapter-1];
+  const raw=(ULT.dmg+ULT.waveDmg*s.wave.latest)*scale;
   near(cone.payload.dmg,raw);
   ticks(sim,10);
   const hits=sim.drainEvents().filter(e=>e.type==='hit' && e.dtype==='blast');

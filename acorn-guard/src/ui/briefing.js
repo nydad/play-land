@@ -1,5 +1,5 @@
 import {CHAPTERS} from '../data/chapters.js';
-import {HIGH_GROUND,RALLY} from '../data/constants.js';
+import {HIGH_GROUND,RALLY,SKILL_CHAPTER} from '../data/constants.js';
 import {ENEMIES,TIERS,tierOf,tierName} from '../data/enemies.js';
 import {MAP} from '../data/map.js';
 import {BOSS_GIMMICK,ENEMY_ANSWER,SKILL_BRIEF} from '../data/text.js';
@@ -106,11 +106,13 @@ function mergesOf(chapter) {
 }
 // "+35%": what a hill pad adds to range, detection and pulse radius (HIGH_GROUND.range).
 export const hillRange=Math.round((HIGH_GROUND.range-1)*100);
-// v2.1 hero skills, told in the first chapter: the horn and the log both help from the first waves.
-const skillsOf=chapter=>chapter===1 ? [
+// Teach each hero skill in the stage where the player can first use it.
+const skillsOf=chapter=>[
+  {id:'honey',key:'F',name:'끈끈이 꿀단지',text:'무리를 느리게 해서 초소가 한 번 더 쏠 시간을 벌어요.'},
   {id:'rally',key:'C',name:'응원 나팔',text:SKILL_BRIEF.rally(RALLY)},
+  {id:'ult',key:'Space',name:'솔방울 폭격',text:'힘이 차면 적이 모인 곳으로 달려가 폭격을 불러요.'},
   {id:'log',key:'V',name:'통나무 굴리기',text:SKILL_BRIEF.log()},
-] : [];
+].filter(skill=>SKILL_CHAPTER[skill.id==='log'?'logRoll':skill.id]===chapter);
 // { roads:[{id,side,short,name,isNew,busiest,animals:[{id,name,isNew,tier}]}],
 //   animals:[{id,name,isNew,tier,good,bad,tip}] (this chapter's newcomers), tiers:[{tier,prefix,color,note,ids,names}],
 //   boss:{id,name,road,wave,last,tip,gimmick}|null (the last wave's), returning:[same] (a boss of an earlier

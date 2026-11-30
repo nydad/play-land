@@ -1,4 +1,5 @@
 import { CHAPTERS } from './chapters.js';
+import { SKILL_CHAPTER } from './constants.js';
 
 export const STORY = {
   tagline: '첫눈이 올 때까지, 다람쥐 마을의 도토리를 지켜요!',
@@ -94,7 +95,7 @@ export const HOWTO = [
   { title: '초소 짓기·키우기', body: '빈 터 옆에 서서 초소를 골라요. 초소 옆에 서서 강화 버튼(U)을 누르면 한 단계 올라요. 도토리 나무는 나무 터에만 심어요.', icon: 'build' },
   { title: '갈래 고르기', body: '세 단계까지 키우면 초소 옆에서 갈래를 골라요. 다음 두 단계는 고른 모습으로 자라요.', icon: 'branch' },
   { title: '숨은 적·나는 적·갑옷', body: '두더지는 다 함께 숨었다가 고개를 내밀어요. 낙엽 덫을 밟으면 퐁 튀어나와요. 날면 새총으로 맞히고, 갑옷은 번개로 뚫어요.', icon: 'target' },
-  { title: '응원·꿀단지·폭격', body: '대장이 곁에 있으면 초소가 빨라져요. 꿀단지(F)로 무리를 늦추고, 힘이 차면 폭격을 눌러요.', icon: 'ult' },
+  { title: '응원·꿀단지·폭격', body: `대장이 곁에 있으면 초소가 빨라져요. 꿀단지(F)로 무리를 늦추고, ${SKILL_CHAPTER.ult}스테이지부터 힘이 차면 폭격을 눌러요.`, icon: 'ult' },
 ];
 
 // v2.2 star upgrades (별 강화): what each roulette result is called on the reel's caption and in the tower panel.

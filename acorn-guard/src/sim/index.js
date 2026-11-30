@@ -3,7 +3,7 @@ import { WAVES } from '../data/waves.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { PERKS } from '../data/perks.js';
 import { TUNING } from '../data/tuning.js';
-import { DT, HERO, HONEY, DIFFICULTY, ENDLESS, WAVE, PERK_RULE, RALLY, LOGROLL } from '../data/constants.js';
+import { DT, HERO, HONEY, DIFFICULTY, ENDLESS, WAVE, PERK_RULE, SKILL_CHAPTER, RALLY, LOGROLL } from '../data/constants.js';
 import { initWorld, dec, clone } from './world.js';
 import { refresh, levels, pick, xpNext, perkCatalog, ownedEffects } from './perks.js';
 import { capture, restore, readSave, validRunId, bindCheckpointCounters, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
@@ -46,6 +46,7 @@ function command(c,cmd) {
   if (!cmd || typeof cmd!=='object' || typeof cmd.type!=='string' || !Object.hasOwn(phases,cmd.type)) return 'badArg';
   if (cmd.type==='holdSell' && cmd.on===false) { c.sellHold=null; return; }
   if (!phases[cmd.type].includes(c.s.phase)) return 'phase';
+  if (Object.hasOwn(SKILL_CHAPTER,cmd.type) && c.s.chapter<SKILL_CHAPTER[cmd.type]) return 'skillLocked';
   switch (cmd.type) {
     case 'build': case 'branch': case 'targetMode': case 'sell': case 'holdSell': case 'upgrade': return padCommand(c,cmd);
     case 'skipIntro': finishIntro(c); break;

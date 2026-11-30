@@ -11,7 +11,7 @@ import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
-import { COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FLIGHT, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, STATUS, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
+import { COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FLIGHT, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, SKILL_CHAPTER, STATUS, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
 import { initWorld, walkable, routes, coverage, position, random } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, reveal } from '../src/sim/enemies.js';
 import { act, hit, payload, areaHit, dots, poison, startUlt, barrage, projectiles, traps, startLogRoll, logs } from '../src/sim/combat.js';
@@ -22,6 +22,7 @@ import { todo } from '../src/sim/todo.js';
 import { perkCatalog, refresh } from '../src/sim/perks.js';
 import { terminalForest } from '../src/sim/_fixtures/forest.js';
 import { practiceSim } from '../src/game/practice.js';
+import { chapterBrief } from '../src/ui/briefing.js';
 
 const group=(enemy,count=1,path='N',delay=0,interval=1)=>({enemy,count,path,delay,interval,elite:false});
 const wave=(...groups)=>({groups});
@@ -39,13 +40,14 @@ const shotDps=(stats,stars=0)=>stats.dmg*stats.rate*(stats.shots??1)*(1+STATUS.b
 function blastDamage(raw,enemy) {
   return Math.min(enemy.maxHp,roundDamage(Math.max(raw*0.4,raw-enemy.armor*0.5)));
 }
-function arena() {
-  const c={data:{MAP,TUNING:{...TUNING,chapterHpMul:[1],bossHpMul:[1],coinMul:[1],speedMul:[1]}},foot:MAP.footprint,rng:1,nextId:1,tick:0,revision:0,seen:new Set(),
+function arena(chapter=1) {
+  const ones=Array(CHAPTERS.length).fill(1);
+  const c={data:{MAP,TUNING:{...TUNING,chapterHpMul:ones,bossHpMul:ones,coinMul:ones,speedMul:ones}},foot:MAP.footprint,rng:1,nextId:1,tick:0,revision:0,seen:new Set(),
     mob:new WeakMap(),coinMem:new WeakMap(),shotMem:new WeakMap(),towerMem:new WeakMap(),
     events:[],deaths:[],killWindow:[],lastMultiKillTick:null,heroCooldown:0,pickT:0,streak:0,autoCarry:0,
     emit(type,fields) { this.events.push({type,...fields}); }};
   // t (sim time) drives the mole beat; openPaths and traps feed the leaf trap's spots (v2.1).
-  c.s={t:0,chapter:1,mode:'story',difficulty:'normal',run:{seenElite:false},money:0,wave:{latest:1,hpMul:1,running:[]},fever:{gauge:0,t:0},crates:[],
+  c.s={t:0,chapter,mode:'story',difficulty:'normal',run:{seenElite:false},money:0,wave:{latest:1,hpMul:1,running:[]},fever:{gauge:0,t:0},crates:[],
     hero:{x:0,z:12,level:1,xp:0,ult:0,casting:0,throwT:0},perks:{owned:[]},bosses:[],towers:[],projectiles:[],coins:[],enemies:[],
     openPaths:['N','E','W','S'],traps:[],logs:[],
     stats:{dmgDealt:0,kills:0,leaks:0,combo:0,bestCombo:0,stolen:0,collected:0,autoCollected:0,chapterStats:{kills:0,dmgDealt:0,collected:0}}};
@@ -342,7 +344,7 @@ test('v2.1 leaf trap: a pop under the burrowed mole king reveals it for 1.5 s wi
   assert.equal(c.events.some(e=>e.type==='disable'),false);
 });
 test('v2.1 mole beat: every mole hides 2.4 s and peeks 1.2 s on sim time; the hero still startles them; logs skip them underground',()=>{
-  const c=arena(), a=ENEMIES.mole.ability, cycle=a.dig+a.peek;
+  const c=arena(SKILL_CHAPTER.logRoll), a=ENEMIES.mole.ability, cycle=a.dig+a.peek;
   const moles=[mob(c,'mole',4),mob(c,'mole',9)];
   c.s.hero.x=40; c.s.hero.z=40;
   for (let tick=0;tick<ticksFor(2*cycle);tick++) {
@@ -461,7 +463,7 @@ test('Lv1 shroom on S2 hits a beetle and jumps to a second body beyond the jump 
   near(first.maxHp-first.hp,roundDamage(dmg)); near(second.maxHp-second.hp,roundDamage(dmg*STATUS.chainFalloff));
 });
 test('body queries cross cell boundaries for hero attacks, reveal, healing, splash and barrage targeting',()=>{
-  const c=arena(), boss=spawn(c,'bear','N',1,true,2), mole=mob(c,'mole',2);
+  const c=arena(SKILL_CHAPTER.ult), boss=spawn(c,'bear','N',1,true,2), mole=mob(c,'mole',2);
   const h=c.s.hero;
   Object.assign(h,{x:mole.x+HERO.reveal+mole.size*0.75,z:mole.z});
   reveal(c); assert.ok(mole.revealed);
@@ -639,6 +641,22 @@ function quietField(money=3000) {
   return {MAP:{...MAP,plots,heroStart:plots[0].pad},CHAPTERS:[{...CHAPTERS[0],unlock:[...TOWER_ORDER],startMoney:money}],
     WAVES:[[wave(group('mouse',1,'N',1000))]],TUNING:{...TUNING,countMul:Array(5).fill(1),intervalMul:Array(5).fill(1),xpBase:100000}};
 }
+function quietStage(chapter,waves) {
+  const data=quietField();
+  for (let id=2;id<=chapter;id++) {
+    data.CHAPTERS.push({...data.CHAPTERS[0],id,unlock:[],newPaths:[],newEnemies:[]});
+    data.WAVES.push(data.WAVES[0]);
+  }
+  if (waves) data.WAVES[chapter-1]=waves;
+  const save=createSim({data}).save();
+  if (chapter>1) {
+    const cp=save.checkpoints.wave, latest=data.WAVES.slice(0,chapter-1).flat().length;
+    cp.chapter=chapter;
+    Object.assign(cp.wave,{latest,latestIndex:-1,next:latest+1});
+    save.checkpoints.chapter=cp;
+  }
+  return {data,save};
+}
 function padGame(money) {
   const sim=createSim({data:quietField(money),seed:9});
   sample(sim,{type:'skipIntro'}); ticks(sim,ticksFor(PAD.dwell)); return sim;
@@ -788,8 +806,35 @@ test('multiKill counts a rolling burst once at its centroid',()=>{
   assert.deepEqual(burst(74,[0]),[]); // Previously reported kills cannot be reused.
 });
 
-test('ult cones scale boss damage and charge uses the chapter cost',()=>{
-  const c=arena(), boss=mob(c,'boar',10), escort=mob(c,'beetle',10);
+test('hero commands and briefings unlock honey, rally, barrage and log in order',()=>{
+  const unlocks=['honey','rally','ult','logRoll'];
+  assert.deepEqual(SKILL_CHAPTER,Object.fromEntries(unlocks.map((skill,index)=>[skill,index+1])));
+  for (const {id:chapter} of CHAPTERS) {
+    const sim=practiceSim(chapter,{seed:7}), h=sim.state.hero;
+    if (sim.state.phase==='chapterIntro') sample(sim,{type:'skipIntro'});
+    if (sim.state.phase==='build') sample(sim,{type:'ready'});
+    Object.assign(h,{x:0,z:-8,ult:1,ultReady:true});
+    for (const [index,type] of unlocks.entries()) {
+      const expected=chapter>index ? {ok:true} : {ok:false,reason:'skillLocked'};
+      assert.deepEqual(sim.cmd({type}),expected,`stage ${chapter}: ${type}`);
+    }
+    const brief=['honey','rally','ult','log'][chapter-1];
+    assert.deepEqual(chapterBrief(chapter).skills.map(skill=>skill.id),brief ? [brief] : []);
+  }
+});
+
+test('loading a rules-12 checkpoint only keeps barrage charge once the hero knows it',()=>{
+  for (const chapter of [1,2,3]) {
+    const {data,save}=quietStage(chapter);
+    save.checkpoints.wave.hero.ult=1;
+    const {hero}=createSim({data,save}).state;
+    assert.deepEqual([hero.ult,hero.ultReady],chapter===3 ? [1,true] : [0,false]);
+  }
+  assert.equal(practiceSim(2,{seed:7}).state.hero.ult,0);
+});
+
+test('ult cones scale boss damage and charge uses the chapter cost after unlock',()=>{
+  const c=arena(SKILL_CHAPTER.ult), boss=mob(c,'boar',10), escort=mob(c,'beetle',10);
   Object.assign(c.s.hero,{x:boss.x,z:boss.z,ult:1,ultReady:true});
   startUlt(c); barrage(c);
   while (c.s.projectiles.length) projectiles(c);
@@ -803,7 +848,8 @@ test('ult cones scale boss damage and charge uses the chapter cost',()=>{
     for (let ch=1;ch<=5;ch++) {
       c.s.chapter=ch; c.s.wave.hpMul=2; c.s.hero.ult=0;
       strike(c,boss,10,'elec'); // beam and pierce carry the v2 tank bonus
-      near(c.s.hero.ult,10/(2*(Array.isArray(cost)?cost[ch-1]:cost)));
+      const expected=ch<SKILL_CHAPTER.ult ? 0 : 10/(2*(Array.isArray(cost)?cost[ch-1]:cost));
+      near(c.s.hero.ult,expected);
     }
   }
 });
@@ -931,9 +977,9 @@ test('coin todo requires 30 rested acorns and holds each visible line for three 
   assert.ok(!updated.includes(hint)); assert.ok(updated.includes('곳간이 위험해요!'));
 });
 test('crate charge collected during barrage is applied when casting ends',()=>{
-  const data=quietField(), [x,z]=data.MAP.heroStart;
-  data.MAP.crateSpots=[{chapter:1,x,z}];
-  const save=createSim({data}).save(),cp=save.checkpoints.wave;
+  const chapter=SKILL_CHAPTER.ult, {data,save}=quietStage(chapter,[wave(group('boar',1,'N',1000))]);
+  const [x,z]=data.MAP.heroStart, cp=save.checkpoints.wave;
+  data.MAP.crateSpots=[{chapter,x,z}];
   cp.crateT=DT; cp.hero.ult=1;
   const eligible=CRATE.reel.filter(kind=>kind!=='star');
   cp.rng=seedFor(next=>{
@@ -941,7 +987,8 @@ test('crate charge collected during barrage is applied when casting ends',()=>{
     return eligible[Math.floor(next()*eligible.length)]==='ult';
   });
   const sim=createSim({data,save}), h=sim.state.hero;
-  sample(sim,{type:'skipIntro'}); ticks(sim,ticksFor(CRATE.fall)-1);
+  Object.assign(h,{x,z});
+  sample(sim,{type:'ready'}); ticks(sim,ticksFor(CRATE.fall)-1);
   assert.equal(sim.state.crates.length,1);
   sample(sim,{type:'ult'}); ticks(sim,1);
   assert.ok(sim.drainEvents().some(e=>e.type==='crateOpen' && e.reward==='ult' && e.amount===1));
@@ -1416,7 +1463,7 @@ test('each kill rolls one gold or mega tier and drops its full value as collecti
 test('crate roulette applies each reward immediately and rain follows the hero for its configured duration',()=>{
   const order=['shower','ult','fever','star','xp','rain'];
   for (const [i,result] of order.entries()) {
-    const c=arena(), h=c.s.hero;
+    const c=arena(SKILL_CHAPTER.ult), h=c.s.hero;
     h.xpNext=120;
     const far=tower(c,'cannon',1,null,h.x-3,h.z), nearTower=tower(c,'sling',1,null,h.x+2,h.z);
     c.rng=seedFor(next=>Math.floor(next()*order.length)===i);
@@ -1494,20 +1541,24 @@ test('rain resumes its remaining drops from a wave checkpoint without advancing 
 });
 
 test('active fever and its decay grace survive a wave checkpoint and replay countdown',()=>{
-  const data=quietField();
+  const chapter=SKILL_CHAPTER.ult, {data,save}=quietStage(chapter,
+    [wave(group('ant',feverKills(chapter),'N',0,0)),wave(group('bear',1,'N',100))]);
   data.MAP.paths=[{...MAP.paths[0],points:[[-12.5,-8],[-12.5,-40]]}];
-  data.WAVES=[[wave(group('ant',feverKills(1),'N',0,0)),wave(group('bear',1,'N',100))]];
-  const sim=createSim({data}); sample(sim,{type:'skipIntro'}); ticks(sim,1);
+  save.checkpoints.wave.rng=seedFor(next=>next()>=WAVE.toadChance);
+  const sim=createSim({data,save});
+  Object.assign(sim.state.hero,{x:-12.5,z:-5.75});
+  sample(sim,{type:'ready'}); ticks(sim,1);
   sim.state.hero.ult=1; sim.state.hero.ultReady=true; sample(sim,{type:'ult'});
   until(sim,()=>sim.state.fever.t>0);
-  assert.equal(sim.state.stats.kills,feverKills(1));
+  assert.equal(sim.state.stats.kills,feverKills(chapter));
   sim.setMove(1,0); ticks(sim,1); near(sim.state.hero.speed,HERO.speed*FEVER.speed);
+  const next=sim.state.wave.next;
   sample(sim,{type:'callWave'});
-  const save=JSON.parse(JSON.stringify(sim.save())), cp=save.checkpoints.wave;
+  const saved=JSON.parse(JSON.stringify(sim.save())), cp=saved.checkpoints.wave;
   assert.deepEqual(cp.fever,sim.state.fever); near(cp.feverGrace,Math.max(0,FEVER.grace-DT));
-  const replay=createSim({data,save}); ticks(replay,179);
+  const replay=createSim({data,save:saved}); ticks(replay,179);
   assert.deepEqual(replay.state.fever,cp.fever);
-  ticks(replay,1); assert.equal(replay.state.wave.latest,2);
+  ticks(replay,1); assert.equal(replay.state.wave.latest,next);
   assert.deepEqual(replay.checkpoints.wave.fever,cp.fever);
 });
 

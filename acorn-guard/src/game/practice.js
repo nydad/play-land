@@ -1,5 +1,6 @@
 import { CHAPTERS } from '../data/chapters.js';
 import { WAVES } from '../data/waves.js';
+import { SKILL_CHAPTER } from '../data/constants.js';
 import { levelCost, TOWERS } from '../data/towers.js';
 import { createSim } from '../sim/index.js';
 
@@ -32,7 +33,7 @@ export function practiceSim(chapter, options) {
   cp.seen = chapters.slice(0, -1).flatMap(c => [...c.newEnemies, c.boss]);
   cp.money += CHAPTERS[chapter - 1].gift + 300 * (chapter - 1);
   cp.hero.level = 1 + (chapter - 1) * 5;
-  cp.hero.ult = 0.6;
+  cp.hero.ult = chapter >= SKILL_CHAPTER.ult ? 0.6 : 0;
   const placed = new Map();
   for (let i = 0; i < chapter - 1; i++) {
     const level = i === chapter - 2 ? 4 : 5;

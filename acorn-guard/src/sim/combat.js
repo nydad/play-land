@@ -1,4 +1,4 @@
-import { DAMAGE, DT, HERO, HONEY, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP } from '../data/constants.js';
+import { DAMAGE, DT, HERO, HONEY, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP, SKILL_CHAPTER } from '../data/constants.js';
 import { towerMemory } from './towers.js';
 import { addSlow, status, thresholds } from './enemies.js';
 import { TIERS, TIER_TRAIT } from '../data/enemies.js';
@@ -8,7 +8,7 @@ import { matchupOf, huntable } from './roles.js';
 
 export function charge(c,amount) {
   const h=c.s.hero;
-  if (h.casting) return;
+  if (c.s.chapter<SKILL_CHAPTER.ult || h.casting) return;
   h.ult=Math.min(1,h.ult+amount);
   if (h.ult===1 && !h.ultReady) { h.ultReady=true; c.emit('ultReady',{}); }
 }

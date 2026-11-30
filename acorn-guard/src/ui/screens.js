@@ -5,7 +5,7 @@ import {HOWTO,STORY,ENEMY_INTRO} from '../data/text.js';
 import {PERKS} from '../data/perks.js';
 import {art,button,el,keepTogether,number} from './dom.js';
 import {PACES,clock,records,receivedRecord,runRecord,shareRecord} from './share.js';
-import {ENDLESS,RALLY,WAVE} from '../data/constants.js';
+import {ENDLESS,RALLY,SKILL_CHAPTER,WAVE} from '../data/constants.js';
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,strongLine,weakLine,threatExamples} from './counters.js';
 import {ownedCards} from './perk-effects.js';
 import {SIDES,batchim,chapterBrief,endlessBrief,hillRange,roadNames,tierColor} from './briefing.js';
@@ -295,9 +295,9 @@ export function makeScreens(overlay, game, api) {
     const list=el('div','ag-book-list');
     if(which==='how') {
       for(const h of HOWTO) list.append(entry(h.icon,h.title,h.body));
-      list.append(entry('honey','끈끈이 꿀단지','폭격 옆 꿀단지 버튼이나 F를 눌러요. 대장 앞 무리에 꿀을 쏟아 잠깐 느리게 해요. 하늘 적도 날개가 끈적여요.'),
-        entry('rally','응원 나팔','나팔 버튼이나 C를 눌러요. 모든 초소가 '+RALLY.time+'초 동안 더 빨리 쏘고, 멈춘 초소가 바로 깨어나요.'),
-        entry('log','통나무 굴리기','길 옆에 서서 통나무 버튼이나 V를 눌러요. 통나무가 굴 쪽으로 굴러가며 걷는 적을 치고 밀어내요. 하늘 적은 못 맞혀요.'),
+      list.append(entry('honey','끈끈이 꿀단지',SKILL_CHAPTER.honey+'스테이지부터 꿀단지 버튼이나 F를 눌러요. 대장 앞 무리에 꿀을 쏟아 잠깐 느리게 해요. 하늘 적도 날개가 끈적여요.'),
+        entry('rally','응원 나팔',SKILL_CHAPTER.rally+'스테이지부터 나팔 버튼이나 C를 눌러요. 모든 초소가 '+RALLY.time+'초 동안 더 빨리 쏘고, 멈춘 초소가 바로 깨어나요.'),
+        entry('log','통나무 굴리기',SKILL_CHAPTER.logRoll+'스테이지부터 길 옆에서 통나무 버튼이나 V를 눌러요. 통나무가 굴 쪽으로 굴러가며 걷는 적을 치고 밀어내요. 하늘 적은 못 맞혀요.'),
         entry('target','겨냥 바꾸기','초소 판의 겨냥 버튼이나 T로 곳간 앞 적 · 체력 큰 적 · 초소 곁 적 · 곳간에서 먼 적 중에서 골라요.'),
         entry('evolve','수비 카드','고른 카드는 이 판이 끝날 때까지 계속 적용돼요. 멈춤 화면의 내 카드에서 합친 효과를 봐요.'),
         entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~8로 짓고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 부르고 Space로 폭격, F로 꿀단지, C로 나팔, V로 통나무를 써요. G로 빠르기를 바꾸고, Tab은 지도, Esc·P는 멈춤이에요.'));

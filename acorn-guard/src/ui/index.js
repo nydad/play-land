@@ -86,10 +86,10 @@ const SKELETON=`
   </header>
   <div class="ag-bottom">
     <div class="ag-skills" role="group" aria-label="대장 기술">
-      <button type="button" class="ag-skill ag-rally" aria-label="응원 나팔" aria-keyshortcuts="C">${icon('rally')}<b></b></button>
-      <button type="button" class="ag-skill ag-log" aria-label="통나무 굴리기" aria-keyshortcuts="V">${icon('log')}<b></b></button>
+      <button type="button" class="ag-skill ag-rally" aria-label="응원 나팔" aria-keyshortcuts="C" hidden>${icon('rally')}<b></b></button>
+      <button type="button" class="ag-skill ag-log" aria-label="통나무 굴리기" aria-keyshortcuts="V" hidden>${icon('log')}<b></b></button>
       <button type="button" class="ag-skill ag-honey" aria-label="끈끈이 꿀단지" aria-keyshortcuts="F" hidden>${icon('honey')}<b></b></button>
-      <button type="button" class="ag-ult" aria-label="솔방울 폭격" aria-keyshortcuts="Space">${icon('ult')}<b></b></button>
+      <button type="button" class="ag-ult" aria-label="솔방울 폭격" aria-keyshortcuts="Space" hidden>${icon('ult')}<b></b></button>
     </div>
     <section class="ag-tray"></section>
   </div>
@@ -539,11 +539,12 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'lost':clearNotices();screens.recordLoss(e.reason);break;
       case 'combo':if(shouts[e.count]) enqueue(e.count+' 연속!',shouts[e.count],'star');break;
       case 'multiKill':multiPop(e.count);break;
-      case 'ultReady':toast('솔방울 폭격을 쓸 수 있어요');break;
+      case 'ultReady':if(live.chapter>=K.SKILL_CHAPTER.ult) toast('솔방울 폭격을 쓸 수 있어요');break;
       case 'explode':if(e.power>=.6) haptic(18);break;
       case 'reject':
         // A pad exit or frozen phase already releases a hold in the simulation.
-        if(skillRejects[e.cmd]) {
+        if(e.reason==='skillLocked') toast(K.SKILL_CHAPTER[e.cmd]+'스테이지에서 배우는 기술이에요');
+        else if(skillRejects[e.cmd]) {
           const lines=skillRejects[e.cmd];
           toast(e.reason==='cooldown' && e.cmd==='rally' && live.hero.rallyT>0 ? lines.active : lines[e.reason] || lines.cooldown);
         } else if(e.cmd!=='holdSell') reject(e.reason);
@@ -637,7 +638,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   function skillsHud(live) {
     const h=live.hero,wait=live.phase==='wave' || live.phase==='countdown'?'':'적이 오면 쓸 수 있어요';
     const cd=h.honeyCd,has=Number.isFinite(cd);
-    visible(honey,has);
+    visible(honey,has && live.chapter>=K.SKILL_CHAPTER.honey);
+    visible(rally,live.chapter>=K.SKILL_CHAPTER.rally);
+    visible(log,live.chapter>=K.SKILL_CHAPTER.logRoll);
+    visible(ult,live.chapter>=K.SKILL_CHAPTER.ult);
     if(has) {
       // The sim reports the full cooldown (cards shorten it); otherwise the value right after a use is the full ring.
       if(Number.isFinite(h.honeyCdMax) && h.honeyCdMax>0) honeyMax=h.honeyCdMax;

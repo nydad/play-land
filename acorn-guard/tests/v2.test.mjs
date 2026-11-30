@@ -11,7 +11,7 @@ import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES, TIERS, TIER_TRAIT, tierOf, tierName } from '../src/data/enemies.js';
 import { TOWERS, towerRoles } from '../src/data/towers.js';
-import { COIN, DT, FOOTPRINT, HIGH_GROUND, LOGROLL, MATCHUP, RALLY, WAVE } from '../src/data/constants.js';
+import { COIN, DT, FOOTPRINT, HIGH_GROUND, LOGROLL, MATCHUP, RALLY, SKILL_CHAPTER, WAVE } from '../src/data/constants.js';
 import { initWorld, coverage } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, thresholds } from '../src/sim/enemies.js';
 import { hit, payload } from '../src/sim/combat.js';
@@ -483,8 +483,15 @@ test('v2.1 tier traits: red runs when hurt, blue shrugs off slows, purple heals 
 });
 
 test('v2.1 log roll: beside a road the hero rolls a log against the march; walkers are crushed once and thrown back', () => {
-  const sim = createSim({ seed: 3 }), s = sim.state;
-  ok(sim, { type: 'skipIntro' });
+  const chapter = SKILL_CHAPTER.logRoll;
+  const wave = { groups: [{ enemy: 'mouse', path: 'N', count: 4, interval: 0.5, delay: 0, startD: 10 }] };
+  const data = { WAVES: WAVES.map((stage, i) => i === chapter - 1 ? [wave] : stage) };
+  const save = practiceSim(chapter, { seed: 3 }).save(), cp = save.checkpoints.wave;
+  cp.towers = [];
+  for (const plot of cp.plots) plot.towerId = null;
+  save.checkpoints.chapter = cp;
+  const sim = createSim({ data, save }), s = sim.state;
+  ok(sim, { type: 'ready' });
   Object.assign(s.hero, { x: 30, z: 30 }); // nowhere near the north road
   for (let i = 0; i < 5; i++) sim.step(DT);
   assert.deepEqual(sim.cmd({ type: 'logRoll' }), { ok: false, reason: 'noRoad' });

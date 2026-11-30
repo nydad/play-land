@@ -1,6 +1,6 @@
 import { MAP } from '../data/map.js';
 import { PERKS } from '../data/perks.js';
-import { HERO, HONEY, ULT, FEVER } from '../data/constants.js';
+import { HERO, HONEY, ULT, FEVER, SKILL_CHAPTER } from '../data/constants.js';
 import { navigator } from './bot-nav.js';
 
 // The first placements guard crossings. Leave several north-lane beds free for
@@ -337,7 +337,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   }
   // v2.1 rally horn: for a boss, a crowded field or animals pressing the barn. The lazy bot forgets it half the time.
   function rally(boss) {
-    if (s.hero.rallyCd>0 || s.phase!=='wave' || !s.towers.some(t=>t.type!=='tree')) return;
+    if (s.chapter<SKILL_CHAPTER.rally || s.hero.rallyCd>0 || s.phase!=='wave' || !s.towers.some(t=>t.type!=='tree')) return;
     let pressing=0;
     for (const e of s.enemies) if (e.type!=='toad' && remaining(e)<=barnReach) pressing++;
     if ((boss || pressing>=3 || s.enemies.length>=(good?18:24)) && (!lazy || random()<0.02)) sim.cmd({type:'rally'});
@@ -348,11 +348,11 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       while (damageSamples.length>1 && damageSamples[1].t<s.t-5) damageSamples.shift();
     }
     const boss=s.enemies.find(e=>e.boss);
-    const near=s.hero.ultReady?s.enemies.filter(e=>distance(s.hero,e)<=ULT.range+e.size):[];
+    const near=s.chapter>=SKILL_CHAPTER.ult && s.hero.ultReady?s.enemies.filter(e=>distance(s.hero,e)<=ULT.range+e.size):[];
     if (near.some(e=>e.boss || near.filter(o=>distance(o,e)<=ULT.splash+o.size).length>=(lazy?5:3))) sim.cmd({type:'ult'});
     honey(boss); rally(boss);
     // v2.1 log roll: the sim refuses it away from a road; five walkers on the field make it worth a try.
-    if (!lazy && !s.hero.logCd && s.phase==='wave' && s.enemies.filter(e=>!e.flying && e.type!=='toad').length>=5) sim.cmd({type:'logRoll'});
+    if (!lazy && s.chapter>=SKILL_CHAPTER.logRoll && !s.hero.logCd && s.phase==='wave' && s.enemies.filter(e=>!e.flying && e.type!=='toad').length>=5) sim.cmd({type:'logRoll'});
     let threat=null;
     for (const e of s.enemies) if (e.type!=='toad' && (!threat || remaining(e)<remaining(threat))) threat=e;
     const bossWave=s.mode==='endless' && s.wave.running.some(w=>(w.globalIndex-50)%10===0);
@@ -416,7 +416,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     if (s.chapter===5 && s.barn.hp<65) {
       const bird=s.enemies.find(e=>e.flying && e.elite && !e.boss);
       if (bird) {
-        if (s.hero.ultReady && distance(s.hero,bird)<9) sim.cmd({type:'ult'});
+        if (s.chapter>=SKILL_CHAPTER.ult && s.hero.ultReady && distance(s.hero,bird)<9) sim.cmd({type:'ult'});
         return defend(bird);
       }
     }

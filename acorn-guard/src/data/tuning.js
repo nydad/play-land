@@ -41,7 +41,7 @@ export const TUNING = {
   ultCost: [3700,4030,5720,10000,13500,15860,17500,19000],
 };
 
-// Stages 9-20 (late.js): no hand tuning. Animal and boss HP rise by LATE.hpRise per stage from stage 8's start, speed by
+// Stages 9-20 (late.js): no hand tuning. Animal and boss HP rise by hpRatio(stage) (1 + hpStep·d + hpCurve·d², late.js) from stage 8's start, speed by
 // LATE.speedRise; the pace, coin scale and counts stay at stage 8's. waveHp() is growth^(wave-1) × chapterHpMul, so the
 // multiplier here undoes the growth that the global wave number has already added. Bosses and returning bosses keep
 // the weights of the stage whose wave set they play (setOf), scaled by how much tougher the stage is than that one.

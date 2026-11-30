@@ -269,7 +269,7 @@ test('recorded normal snapshots clear the density, barn, duration and midgame pa
     if (i>=2 && i<=5) assert.ok(sample.packetWindows>0 && sample.quietWindows>0);
   }
   assert.ok(within(SNAPSHOTS.slice(0,AUTHORED_STAGES).reduce((sum,s)=>sum+s.minutes,0),campaignMinutes));
-  // The late curve: the normal bot is bitten in at least two of three late stages and loses 25 barn or more on average.
+  // The late curve (targets.mjs lateBites): the normal bot is untouched in at most five of the twelve late stages and loses 20 barn or more on average.
   assert.ok(SNAPSHOTS.slice(AUTHORED_STAGES).every(Boolean));
   assert.ok(lateBites(SNAPSHOTS.slice(AUTHORED_STAGES).map(s=>s.barn)).ok,'late stages bite');
 });

@@ -29,7 +29,7 @@ export const TARGETS = [...AUTHORED, ...Array.from({length:STORY_STAGES-AUTHORED
 // measured six seeds: the normal bot with its luck gets through about 40% of the late stages untouched, most of them the stage-5 pair.)
 export const lateBites=barns=>{
   const untouched=barns.filter(b=>b>=100).length, mean=barns.reduce((a,b)=>a+b,0)/barns.length;
-  return {untouched,mean,ok:untouched<=Math.ceil(barns.length*0.42) && mean<=80};
+  return {untouched,mean,ok:untouched<=Math.floor(barns.length*0.42) && mean<=80};
 };
 // The jackpot-free good bot clears both samples of every authored stage. A late stage is a coin flip it wins about nine times in ten
 // (six seeds, 3.0.12), so a late stage needs one clear in two and, of the twenty-four late samples, at most three may be lost.

@@ -23,6 +23,8 @@ export const CHAPTERS = [
     intro: '서쪽 굴에서 까마귀가 날아와요. 길이 만나는 곳에 벌집을 세워요.',
     clear: '까마귀가 숲길에 도토리를 우수수 떨어뜨렸어요. 남쪽 버섯 숲에도 소식이 닿았어요.',
     unlock: ['hive'], newPaths: ['W'], newEnemies: ['crow', 'caterpillar', 'butterfly'],
+    // The first sky road puts more of its barn damage on the flock a sling can intercept.
+    barnBites: { crow: 3.5, crowking: 15 },
     boss: 'crowking', gift: 200,
     tour: tour(['W']),
   },

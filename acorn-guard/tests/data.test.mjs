@@ -17,7 +17,7 @@ import { MAP } from '../src/data/map.js';
 import { routes, coverage } from '../src/sim/world.js';
 import { ENDLESS, HIGH_GROUND, TRAP, WAVE } from '../src/data/constants.js';
 import { TUNING } from '../src/data/tuning.js';
-import { TARGETS, SNAPSHOTS, stageMinutes, campaignMinutes } from '../tools/targets.mjs';
+import { TARGETS, SNAPSHOTS, measurements, lazyPass, carryPass, stageMinutes, campaignMinutes } from '../tools/targets.mjs';
 
 test('production map, waves, chapters, perks, copy and tuning satisfy the content validator',()=>{
   assert.deepEqual(validateData(),[]);
@@ -220,6 +220,21 @@ test('recorded normal snapshots clear the density, barn, duration and midgame pa
     if (i>=2 && i<=5) assert.ok(sample.packetWindows>0 && sample.quietWindows>0);
   }
   assert.ok(within(SNAPSHOTS.reduce((sum,s)=>sum+s.minutes,0),campaignMinutes));
+});
+
+test('lazy stage one needs 30 barn and both real lazy handoffs cost at least 60 barn',()=>{
+  assert.equal(lazyPass(1,{cleared:false,barn:30}),false);
+  assert.equal(lazyPass(1,{cleared:true,barn:29.9}),false);
+  assert.equal(lazyPass(1,{cleared:true,barn:30}),true);
+  assert.equal(carryPass({cleared:true,barn:40.1}),false);
+  assert.equal(carryPass({cleared:true,barn:40}),true);
+  for (const r of measurements.filter(r=>r.stage===2 || r.stage===3)) {
+    const previous=measurements.find(p=>p.stage===r.stage-1 && p.seed===r.seed).lazy;
+    assert.ok(previous.cleared && previous.nextInputHash);
+    assert.equal(r.carry.inputHash,previous.nextInputHash);
+    assert.equal(r.carry.openingIncome,previous.closedIncome);
+    assert.ok(carryPass(r.carry));
+  }
 });
 
 test('a boss interrupts either camera selection and returns to the selected view',()=>{

@@ -10,7 +10,7 @@ import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { MAP } from '../src/data/map.js';
 import { PERKS } from '../src/data/perks.js';
-import { PAD, PERK_RULE } from '../src/data/constants.js';
+import { PERK_RULE } from '../src/data/constants.js';
 import { TOWERS, levelCost } from '../src/data/towers.js';
 import { machineState } from '../scripts/monitor.mjs';
 
@@ -34,7 +34,7 @@ const labels = {
   fever: '피버 시작', feverSec: '피버 시간(초)', stars: '행운 별', rerolls: '다시 뽑기',
   toads: '두꺼비 등장', toadKills: '두꺼비 처치', luckMin: '행운 순간/분', bigMin: '큰 순간/분',
   bigMax: '큰 순간 간격 최대(초)', earned: '도토리 수입', spent: '도토리 지출', wallet: '종료 지갑',
-  opening: '시작 지갑', boostSpent: '가속 지출', spentPct: '시작 지갑+수입 대비 지출(%)',
+  opening: '시작 지갑', spentPct: '시작 지갑+수입 대비 지출(%)',
   tailMin: '마지막 구매 뒤(분)', maxablePct: '모든 터 Lv5 가능 시간(%)', feverPct: '피버 시간(%)',
   bossProgress: '처치한 보스의 길 진행률(%)', bossKilled: '보스 처치 여부(0/1)', ultBossPct: '보스 피해 중 폭격(%)',
   bossMargin: '보스 처치 여유(초)', bossSlowPct: '보스 느려진 시간(%)', honeyWave: '꿀단지/웨이브',
@@ -70,7 +70,7 @@ export function parseOptions(argv, allowSkill = true) {
 
 function chapter(id, start, opening) {
   return { id, start, opening, ticks: 0, kills: 0, hits: 0, moved: 0, meters: 0, actions: 0,
-    maxableTicks: 0, boostSpent: 0, bosses: [], honey: 0, honeyEffective: 0, waveIds: new Set(), bites: {},
+    maxableTicks: 0, bosses: [], honey: 0, honeyEffective: 0, waveIds: new Set(), bites: {},
     bossTicks: 0, bossSlowTicks: 0, margins: [],
     ults: 0, retries: 0, losses: 0, earned: 0, spent: 0, feverTicks: 0,
     firstWave: null, firstWaveAt: null, firstKill: null, hp: null, wallet: null, clear: false,
@@ -164,7 +164,6 @@ function play({ seed: index, skill, from = 1 }, supported) {
   let ticks = 0, row, latest = 0, cast = null, feverOn = false;
   let wallet = s.money, capital = 0, maxCost = 0;
   const fights=bossTracker();
-  let boostBefore = 0, boostRate = 0;
   const towerCapital = () => s.towers.reduce((v, t) => v + t.invested, 0) + s.plots.reduce((v, p) => v + p.paid, 0);
 
   function drain() {
@@ -175,7 +174,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
       row.damageStart = new Map(s.towers.map(t => [t.id, t.dmgDealt]));
       chapters.push(row);
     }
-    let reset = false, invested = false, sold = false, checkpoint = false, boost = 0, pricesChanged = newChapter;
+    let reset = false, invested = false, sold = false, checkpoint = false, pricesChanged = newChapter;
     let explosion = null;
     for (const e of events) {
       if (actionEvents.has(e.type)) row.actions++;
@@ -242,10 +241,6 @@ function play({ seed: index, skill, from = 1 }, supported) {
           fights.finish(e.id,'leak',row,s.chapter);
           break;
         case 'perkPick': pricesChanged = true; break;
-        case 'boost':
-          // wake() consumes one tick of banked time before the pad buys more.
-          boost += e.amount ?? Math.round((e.t - Math.max(0, boostBefore - step)) * boostRate);
-          break;
         case 'sell': sold = true; break;
         case 'build': case 'upgrade': row.buys.push(ticks); break;
         case 'starRoll':
@@ -301,15 +296,12 @@ function play({ seed: index, skill, from = 1 }, supported) {
       if (!sold && !reset) spent = next - capital;
       capital = next;
     }
-    if (!reset) {
-      row.boostSpent += boost;
-      row.spent += spent + boost;
-    }
+    if (!reset) row.spent += spent;
     // The cash ledger follows the retained timeline. Sale proceeds and gifts
     // can finance purchases. A reverted payment cannot fund a second debit.
     row.earned = s.money - row.opening + row.spent;
     if (checkpoint) for (const cp of Object.values(sim.checkpoints)) {
-      if (cp && !ledgers.has(cp)) ledgers.set(cp, { spent: row.spent, boostSpent: row.boostSpent });
+      if (cp && !ledgers.has(cp)) ledgers.set(cp, { spent: row.spent });
     }
     if (reset || pricesChanged || invested) maxCost = costToMax(s);
     wallet = s.money;
@@ -345,11 +337,6 @@ function play({ seed: index, skill, from = 1 }, supported) {
       const { x, z } = s.hero;
       const activeFever = s.fever ? s.fever.t > 0 : feverOn;
       const maxable = s.money >= maxCost;
-      const padTower = s.hero.padPlotId && s.towers.find(t => t.plotId === s.hero.padPlotId && t.level === 5);
-      if (padTower) {
-        boostBefore = padTower.overdrive;
-        boostRate = Math.max(1, Math.round(padTower.invested * PAD.boostValuePerSecond));
-      }
       const n = sim.step(step);
       ticks += n;
       if (n) {
@@ -409,7 +396,7 @@ function measure(rows, features) {
     metersMin: sum('meters') / minutes, hp: last.hp, damaged: waves.length,
     luckMin: rows.reduce((n, r) => n + r.luck.size, 0) / minutes,
     bigMin: big.length / minutes, bigMax: Math.max(...gaps([first.start, ...big, last.start + last.ticks])),
-    earned, spent, opening: first.opening, boostSpent: sum('boostSpent'), wallet: last.wallet,
+    earned, spent, opening: first.opening, wallet: last.wallet,
     spentPct: available > 0 ? 100 * spent / available : null,
     tailMin: last.clear && buys.length ? (last.start + last.ticks - buys.at(-1)) * step / 60 : null,
     maxablePct: 100 * sum('maxableTicks') / ticks, feverPct: features.has('fever') ? 100 * sum('feverTicks') / ticks : null,

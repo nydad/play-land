@@ -2,7 +2,6 @@ import { clamp, createBeam, createSynth } from './synth.js';
 import { effects } from './effects.js';
 import { createScore } from './music.js';
 import { CHAPTERS } from '../data/chapters.js';
-import { PAD } from '../data/constants.js';
 import { feverCues, jackpotFundsPurchase } from '../view/reward-cues.js';
 
 // [maximum starts, rolling window in seconds]. Simultaneous copies share an
@@ -11,7 +10,7 @@ const LIMITS = {
   hit: [3, 0.06], pop: [4, 0.08], bigPop: [2, 0.12], sling: [3, 0.1],
   rapid: [1, 0.13], sniper: [2, 0.10], bee: [2, 0.14], hornet: [2, 0.16],
   armor: [2, 0.10], crit: [1, 0.16], multiKill: [1, 0.45], spike: [1, 0.09], coin: [3, 0.11],
-  pay: [1, 0.072], boost: [1, 0.26], auto: [1, 0.28], gold: [2, 0.19], seeds: [1, 0.23],
+  pay: [1, 0.072], auto: [1, 0.28], gold: [2, 0.19], seeds: [1, 0.23],
   rustle: [1, 0.35], heal: [1, 0.8], drip: [1, 0.32], freeze: [1, 0.18],
   lightning: [2, 0.12], splash: [1, 0.13], roar: [1, 0.75], slam: [1, 0.38],
   falling: [1, 0.15], alarm: [1, 5.8], shell: [1, 0.20], land: [1, 0.14],
@@ -309,7 +308,6 @@ export function createAudio() {
         case 'coinAuto': play('auto', null, 1); break;
         case 'coinSteal': play('steal', null, 3); break;
         case 'pay': play('pay', null, 3, e.progress); break;
-        case 'boost': play('boost', null, 2, e.t/PAD.boostCap); break;
         case 'build': play('build', null, 5); break;
         case 'upgrade': if (e.level<5) play('upgrade', null, 5, e.level); break;
         // v2.2 star upgrade: the level-up chime one step above Lv5, and the roulette's clicks (the UI plays its landing).

@@ -151,7 +151,8 @@ function arrange(source, stage, local) {
   bosses.forEach((enemy,n)=>{
     const path=finale ? finalRoads[i][n] : source.groups.find(g=>g.enemy===enemy).path;
     // The three-leader finale opens immediately so the last leader still gets a full approach.
-    const at=bosses.length===3 ? 12.5*n : bosses.length===2 ? (stage===5 ? 3.5 : 6)+13*n : stage===4 && finale ? 2 : 23;
+    const solo=finale ? ({2:26,4:2}[stage] ?? 23) : 23;
+    const at=bosses.length===3 ? 12.5*n : bosses.length===2 ? (stage===5 ? 3.5 : 6)+13*n : solo;
     place(boss(enemy,path,at));
   });
   const escort=source.groups.filter(g=>!ENEMIES[g.enemy].boss);
@@ -161,7 +162,7 @@ function arrange(source, stage, local) {
   fixed.forEach(g=>place({...g,delay:18}));
   const files=hard.map(g=>({...g,count:Math.max(1,Math.round(target*hardShare[i]*g.count/raw)),
     elite:g.elite}));
-  if (stage===8) {
+  if (stage===8 && local>=4) {
     const crown=(type,count)=>{
       const file=files.find(g=>g.enemy===type && !g.elite);
       if (!file) return;
@@ -169,8 +170,8 @@ function arrange(source, stage, local) {
       file.count-=promoted;
       files.push({...file,count:promoted,elite:true});
     };
-    if (local>=4) crown('hedgehog',local===4 ? 5 : 10);
-    if (local>=4) crown('mole',4);
+    crown('hedgehog',local===4 ? 5 : 10);
+    crown('mole',4);
   }
   const filler=target-files.reduce((n,g)=>n+g.count,0)-fixed.reduce((n,g)=>n+g.count,0);
   const soft=escort.filter(light);

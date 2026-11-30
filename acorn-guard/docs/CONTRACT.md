@@ -223,7 +223,8 @@ Every event has `type`. Positions are world meters. Order inside a batch = order
 | `kill` | `id, enemy, x, y, z, elite, boss, value, by ('hero'|'tower'|'ult'|'dot'|'pop'), towerId` |
 | `transform` | `fromId, toIds, enemy` |
 | `leak` | `id, enemy, bite, hp` |
-| `bossLeak` | `id, enemy` (immediately followed by `lost`) |
+| `bossStunWarn` | `id, x, z, r, remaining`. The marked circle stays in place until the stun lands after 1.5 s. |
+| `bossLeak` | `id, enemy, bite, lost`. A fatal contact is followed by `lost`. |
 | `coinSpawn` | `ids, x, z, value` |
 | `coinPick` | `value, x, z, golden, streak` |
 | `coinAuto` | `value` |
@@ -414,7 +415,7 @@ Measured before (normal bot): kills/min 42 | 29 | 58 | 70 | 103 per chapter; hit
 5. **Wave retry refill.** `retry { from: 'wave' }` restores the checkpoint and then raises barn hp to at least 50 % of max (story only). The lost card says so.
 6. **Tuning may change `CHAPTERS[].startMoney` (chapter 1) and `waves.js` counts/intervals/startD** for density, in addition to `tuning.js`.
 7. **One difficulty, rising curve (user decision).** The player never chooses or lowers difficulty: the title, endless start, pause settings and lost card have no difficulty controls; the sim's `difficulty` option stays internally `'normal'`; the `difficulty` command is removed from every UI path (the sim may keep accepting it for old tests). Records are a single table (no per-difficulty split); share links keep `d: 'normal'` for format compatibility. Difficulty comes from the curve instead: chapter 1 is dense but forgiving and each chapter is a little harder; target normal-bot chapter-end barn hp ≈ 90 | 80 | 70 | 60 | 50 and lazy-bot losses concentrated in chapters 4–5.
-8. **Boss leak rule.** A boss that reaches the barn bites it and runs off (counts as gone for wave clear): boar 40, mole king 50, crow king 50, king beetle 60. The bear (final boss) still ends the run on contact. Barn hp 0 is a loss as before. Boss intro text follows: chapters 1–4 "보스가 곳간에 닿으면 크게 털려요!", chapter 5 "곰이 곳간에 닿으면 져요!".
+8. **Boss leak rule.** A boss that reaches the barn bites it and runs off (counts as gone for wave clear): boar 19, mole king 26, crow king 22 (15 on its stage 3 debut), king beetle 40. The debut crow flock takes 3.5 HP per ordinary leak. The bear (final boss) still ends the run on contact. Barn hp 0 is a loss as before. Boss intro text follows: chapters 1–4 "보스가 곳간에 닿으면 크게 털려요!", stage 8 "곰이 곳간에 닿으면 져요!".
 9. **RULES_VERSION bump** for this pass; earlier playtest saves go to `-bad` (pre-release, acceptable).
 
 ## 18. v1.1 speed, luck and a compact map (2026-11-28, playtest: "좀 더 속도감 있게", "랜덤성으로 도파민", "모바일로 하기엔 맵이 초반부터 넓다")
@@ -443,7 +444,7 @@ Compact map:
 
 The audit found that one cheap build (sling → sniper on every plot) clears all 50 waves with nothing left to buy, new chapter towers are optional, branch choices are blind and several branches are strictly worse.
 1. **Branch placement limits** (benchmark: Tower Defense Simulator's per-tower placement limits): a branch may carry `limit`; the sniper branch is limited to 8 towers. Choosing a full branch is rejected (`reject { reason: 'limit' }`); `towerInfo().branchChoice[]` shows `count/limit`.
-2. **Lv5 boost (money sink)**: standing armed on a Lv5 tower's pad pays acorns at the pad rate to bank overdrive time (+50 % attack speed, the existing crate overdrive) — price per second scales with the tower's total value, bank capped at 30 s, it keeps running after the hero leaves. Event `boost { towerId, t }`.
+2. **Lv5 boost (money sink)**: superseded by v3 paid stars. Previously banked overdrive and crate overdrive still expire on the combat clock.
 3. **Targeting `strong`** ranks by max hp (ties by id), not current hp.
 4. **Hidden enemies** that are not revealed take ×0.5 from splash, chain and beam damage (direct shots need a reveal anyway).
 5. **Branch info**: `branchChoice[]` carries range, target count (shots/chains/beams/splash; v2.1 the carpet trap's pop radius counts as splash), air, traps (v2.1, was detect), damage type and dps × targets so the card can show three chips.
@@ -490,7 +491,7 @@ Hero as a controller (playtest: "대장 데미지가 너무 약하다", then "�
 
 Opening (playtest: "시작하자마자 몬스터가 굴에서 안 나오고 이상한 데서 시작해서 타워를 이상한 데 설치하게 유도된다"):
 19. **Every story animal leaves its burrow**: remove every `startD` from story waves (the opener and any other); the bush-spawn path stays only for event/endless use if still needed, otherwise remove it. The chapter 1 intro tour pans from the north burrow along the lane to the barn before control starts.
-20. **The first recommendation is a good plot**: the recommended first build is the open plot whose tower would cover the most lane length (range including body radius), ties broken toward the middle of the lane; the hero starts within ~4 m of its pad. The first mice reach that plot's range about 15–20 s after control starts, so the player builds first and sees the first kills next to their tower.
+20. **The first recommendation is a good plot**: the recommended first build is the open plot whose tower would cover the most lane length (range including body radius), ties broken toward the middle of the lane; the hero starts within ~4 m of its pad. The first mice reach that plot's range about 14–20 s after control starts with the extended sling, so the player builds first and sees the first kills next to their tower.
 
 Acceptance (tools/strategy-probe.mjs + tools/fun-metrics.mjs): first kill in chapter 1 within 25 s by a tower or the hero near the recommended plot; no story spawn away from a burrow; cannon-only and single-tower defences fail chapter 1; every mono-family build (what is unlocked) fails by the chapter after its unlock; the mixed normal bot clears every chapter with barn ≈ 80/70/60/50/40 % (±15); hint-follower newcomers clear chapter 1 first try in ≥ 4/5 seeds and chapter 2 in ≥ 3/5; fever up 10–20 %; chapter-end wallet ≤ 3k for chapters 1–4; last purchase within 90 s of each chapter's end; normal-bot bosses die at 60–95 % of their path (boar, mole king, bear) and the crow king and king beetle are killed in ≥ 50 % of normal runs; honey is used at least once per wave on average by the normal bot and boss waves see the boss slowed ≥ 25 % of its path time; 55–65 min.
 
@@ -551,7 +552,7 @@ Advice:
 Second playtest round (same release: "타워 밀도·설치할 곳·커버 범위", "여왕벌·말벌 고르기", "도토리가 느리다", "나무 위치", "업그레이드는 버튼으로", "높은 레벨의 메리트"):
 16. The map has 41 plots: two more defence plots per road (N10/N11, E10/E11, W10/W11, S10/S11) and four orchard plots T1–T4 (`orchard: true`, one per chapter 1–4, off the roads; the validator exempts them from lane reach). On a map with orchards, `buildOptions()` locks the tree everywhere but an orchard and every other family on an orchard (`misplaced: true`; the tray hides those cards).
 17. Every tower `range` is ×1.15 (`RANGE_SCALE` in `towers.js`); branch levels deal Lv4 ×1.08 and Lv5 ×1.18 (`HIGH_LEVEL`) on every damage field; `EFFICIENCY.curve` is `[1, 1.05, 1.1, 1.3, 1.6]`.
-18. `createSim({ manualUpgrade: true })` (the game; tools and tests keep the pad payment): standing on a pad spends nothing. Command `upgrade { plotId }` (pad phases, hero on the pad) pays the rest of the next level and upgrades at once (`money` if short; `branch` while a Lv3 branch is unchosen); at Lv5 it buys 10 s of boost. With manual upgrades a `branch` command also buys Lv4 when affordable. `sim.manualUpgrade` exposes the setting; the bots press `upgrade` when it is on.
+18. `createSim({ manualUpgrade: true })` (the game; tools and tests keep the pad payment): standing on a pad spends nothing. Command `upgrade { plotId }` (pad phases, hero on the pad) pays the rest of the next level and upgrades at once (`money` if short; `branch` while a Lv3 branch is unchosen); at Lv5 the next purchase is a star. With manual upgrades a `branch` command also buys Lv4 when affordable. `sim.manualUpgrade` exposes the setting; the bots press `upgrade` when it is on.
 19. Branch descriptions say where the branch is good, then what it does.
 
 Third playtest round ("현재 배포 버전도 살짝 빠듯해"; the deployed build was the v1.2 work-in-progress tuning):
@@ -568,7 +569,7 @@ Fourth round ("버섯 등 공격무기 특장점", "비싼 무기가 대포보�
 26. Resistances show. `hit()` flags `resist` when the species/rolling matchup leaves ≤ 0.5 of the damage (the number gets a ▼); the first time a tower family's hit leaves ≤ 0.25 on an animal type, the sim emits `resist { family, enemy }` once per family and animal (`STATUS.resistMark` 0.5 / `resistNote` 0.25). The UI shows it as a `resist` notice (priority 4, waits up to 10 s for its turn, 2.8 s on screen, the animal's icon): "<animal>에게 <tower>은/는 거의 안 들어요" over "<ENEMY_ANSWER>이/가 좋아요" (`src/data/text.js`). Enemy intros and counter lines name what does not work and what does.
 27. Bots take the branch card the game marks 추천 when it marks one (the scripted branch otherwise; plots with a scripted reason keep it). In chapter 4 the normal and good bots trade the W2 and W11 slings for storm shrooms.
 28. Fifth round (value check, 2026-11-29). `hunt` is `{ mul, tags }` per branch: sniper ×3 on `tank`/`armored` (none when deployed), rapid ×2.4 on `fast`/`flying` (was 1.6), coil ×1.8 on `tank`. `flying` prey is airborne only (`e.flying`): a walking caterpillar is not. The queen keeps its fourth-round values: the duels put it first per acorn, but strategy-probe `no-hive` (ten seeds) shows the hives already trailing Lv5 slings on the real chapter 5 west road (the sniper's reach covers two roads and a sky lane). The plague perk spreads the hornet's `melt` with its shred. `restore()` clears `resistSeen`, so a retry shows the resist notices again as a reload does. The bots keep the W6 hornet: the chapter 3 crow king flies over it on A1.
-29. The Lv5 boost button sells what fits under `PAD.boostCap` (`min(10, cap − overdrive)` seconds at `boostCostPerSecond`, as the sim charges) and is disabled while `towerInfo().boostNow` is false (outside build/countdown/wave, or during a replayed countdown). A blast number shows ▼ only while every animal merged into it resisted.
+29. Combat and support towers can buy another permanent star after ★5. Previously banked overdrive runs down. A blast number shows ▼ only while every animal merged into it resisted.
 
 Third-round acceptance (seeds 1–5 and 11–15, tools on the upgrade button): every chapter 1–2 bot and newcomer number sits below the deployed v1.2 build's tightness measured with its own tools; the normal bot clears every run with some chapter 4–5 retries; the lazy bot fails most runs; the hint follower passes chapter 1 first try in ≥ 4/5 and chapter 2 within two wave retries in ≥ 4/5; every 5-seed control check passes.
 

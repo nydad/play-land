@@ -19,8 +19,9 @@ export const ROLE_TAGS = Object.freeze(['swarm', 'fast', 'armored', 'flying', 'h
 export const TOWER_ORDER = ['sling', 'cannon', 'tree', 'trap', 'fountain', 'hive', 'shroom', 'mirror'];
 export const COST_MULT = [1, 0.9, 1.6, 2.8, 5];
 const shot = (dmg, rate, range, extra = {}) => ({ dmg, rate, range, ...extra });
+const sling = (dmg, rate, range, extra) => shot(dmg, rate * 1.2, range * 1.2, extra);
 const water = (pulse, dmg, slow, range, extra = {}) => ({ pulse, dmg, slow, range, wet: 2, ...extra });
-const hive = (bees, sting, poison, poisonMax = 5, shred = 0, melt = 0) => ({ bees, sting, poison, poisonMax, shred, melt, range: 6, rate: 1 });
+const hive = (bees, sting, poison, poisonMax = 5, shred = 1, melt = 0) => ({ bees, sting, poison, poisonMax, shred, melt, range: 6, rate: 1 });
 const arc = (dmg, rate, range, chains, jump = 2.5) => ({ dmg, rate, range, chains, jump });
 const light = (base, range, mult = 4, rampTime = 1.5, beams = 1) => ({ range, beam: { base, mult, rampTime, beams } });
 const snare = (dmg, rate, range, traps, stun, extra = {}) => ({ dmg, rate, range, traps, stun, pop: 0, surface: 2.5, ...extra });
@@ -37,7 +38,7 @@ export const TOWERS = {
   sling: family('sling', '솔방울 새총', '한 마리씩 빠르게 쏴요 · 하늘도 맞혀요', 1, 100, true, 'phys',
     roles('attack', ['fast', 'flying', 'tank'], ['armored', 'swarm']),
     // v2: Lv2 hits 13 (was 12), so the first upgrade adds more damage per acorn than a new Lv1 sling.
-    [shot(7, 1.6, 5.5), shot(13, 1.8, 5.5), shot(22, 2, 6)],
+    [sling(7, 1.6, 5.5), sling(13, 1.8, 5.5), sling(22, 2, 6)],
     // Third/fourth round: the two branches split their prey (`hunt`). The sniper keeps the long reach,
     // the crit and the armour-piercing dart and hits elites, bosses and armour 2.4× (at Lv5 it did
     // 160-200 DPS on anything, the least per acorn of every Lv5 branch); the rapid sling hits runners
@@ -48,13 +49,13 @@ export const TOWERS = {
     // hard per plot), behind the dear mirrors on crowned columns. 2.6× left newcomers stuck in
     // chapter 2 and did not change the no-hive control (the reach, not the multiplier, decides it).
     branch('sniper', '저격 망루', '보스·정예·갑옷 한 마리에 좋아요 · 그들에게 3배, 아주 멀리서',
-      [shot(154, 0.55, 10, { hunt: { mul: 3, tags: ['tank', 'armored'] } }),
-       shot(230, 0.6, 12, { crit: 0.25, hunt: { mul: 3, tags: ['tank', 'armored'] } })],
+      [sling(154, 0.55, 10, { hunt: { mul: 3, tags: ['tank', 'armored'] } }),
+       sling(230, 0.6, 12, { crit: 0.25, hunt: { mul: 3, tags: ['tank', 'armored'] } })],
       { air: true, dtype: 'pierce', limit: 8, strong: ['tank', 'armored', 'flying'], weak: ['swarm'] }),
     // Fifth round: 2.4× (was 1.6×); on its own prey it did half the queen's damage per acorn.
     branch('rapid', '연발 새총', '빠른 적과 하늘 무리에 좋아요 · 그들에게 2.4배',
-      [shot(19, 1.5, 6, { shots: 3, hunt: { mul: 2.4, tags: ['fast', 'flying'] } }),
-       shot(23, 1.8, 6.5, { shots: 4, hunt: { mul: 2.4, tags: ['fast', 'flying'] } })],
+      [sling(19, 1.5, 6, { shots: 3, hunt: { mul: 2.4, tags: ['fast', 'flying'] } }),
+       sling(23, 1.8, 6.5, { shots: 4, hunt: { mul: 2.4, tags: ['fast', 'flying'] } })],
       { strong: ['fast', 'flying'], weak: ['armored', 'swarm'] })),
   cannon: family('cannon', '밤송이 대포', '펑! 땅 위에 몰린 무리를 한꺼번에 맞혀요', 1, 150, false, 'blast',
     roles('attack', ['swarm', 'armored'], ['fast', 'flying', 'hidden']),
@@ -67,8 +68,8 @@ export const TOWERS = {
        shot(363, 0.45, 10.5, { minRange: 2, splash: 1.9, knock: 0.8, armorPierce: 0.5 })],
       { strong: ['armored', 'tank'], weak: ['fast', 'flying', 'hidden'] }),
     branch('burst', '가시 폭탄', '가까이 몰린 떼에 좋아요 · 터지며 가시가 흩어져요',
-      [shot(111, 0.7, 7, { splash: 1.4, burst: { count: 4, dmg: 33, splash: 1 } }),
-       shot(169, 0.8, 7, { splash: 1.5, burst: { count: 6, dmg: 46, splash: 1 } })],
+      [shot(89, 0.7, 7, { splash: 1.4, burst: { count: 3, dmg: 25, splash: 0.8 } }),
+       shot(135, 0.8, 7, { splash: 1.5, burst: { count: 4, dmg: 34.5, splash: 0.8 } })],
       { strong: ['swarm'], weak: ['fast', 'flying', 'hidden', 'tank'] })),
   fountain: family('fountain', '옹달샘 분수', '물결로 적셔서 느리게 해요', 2, 120, false, 'frost',
     roles('support', ['fast'], ['tank'], 'slow'),
@@ -80,21 +81,21 @@ export const TOWERS = {
     branch('jet', '물대포', '곳간 앞에서 밀어낼 때 · 뒤로 밀어요',
       [water(1, 25, 0, 6, { knock: 1.6, pierce: 1 }), water(1.2, 61, 0.3, 6.5, { knock: 2.4, pierce: 3 })],
       { weak: ['tank', 'flying'] })),
-  hive: family('hive', '꿀벌집', '벌떼가 독침을 쏴요 · 갑옷을 뚫고 하늘도 쫓아요', 3, 175, true, 'poison',
+  hive: family('hive', '꿀벌집', '독이 쌓이면 갑옷이 약해져요 · 하늘도 쫓아요', 3, 175, true, 'poison',
     roles('attack', ['armored', 'flying'], ['swarm']),
     // v2: stings and poison a quarter stronger at every level, so the hive owns armored and sky roads.
     // Third round: then 15 % less at every level; the cheapest of the dear towers had become the best
     // at everything, above the shroom and the mirror on their own roads (tools/tower-duel.mjs).
-    [hive(2, 4.25, 3.2), hive(3, 7.45, 5.3), hive(4, 11.7, 9.55)],
+    [hive(2, 4.25, 4.8), hive(3, 7.45, 8), hive(4, 11.7, 14.3)],
     // Fourth round: the tags follow tools/tower-duel.mjs. The queen leads on air, armour and runners
     // (and even crowned columns); the hornet only on a lone boss, plus its melt for every tower.
     // Fifth round: the duels put the queen first per acorn on armour, runners and air, but on the real
     // map the hives already trail: the chapter 5 west road held better with Lv5 slings in their place
     // (the sniper's reach covers two roads and a sky lane; strategy-probe no-hive, ten seeds). Kept.
-    branch('queen', '여왕벌', '하늘·갑옷·빠른 무리에 좋아요 · 벌이 흩어져요', [hive(7, 15.95, 12.75), hive(10, 20.2, 15.95, 8)],
+    branch('queen', '여왕벌', '하늘·갑옷·빠른 무리에 좋아요 · 벌이 흩어져요', [hive(7, 15.95, 19, 5, 1.5), hive(10, 20.2, 24, 8, 1.5)],
       { strong: ['flying', 'armored', 'fast'], weak: ['swarm'] }),
     // Third round: the hornet's poison melts its target, which takes +20 % / +30 % from every tower.
-    branch('hornet', '말벌', '보스 한 마리에 좋아요 · 독 맞은 적이 모든 피해를 더 받아요', [hive(4, 32.95, 9.55, 5, 2, 0.2), hive(6, 49.95, 10.65, 5, 2, 0.3)],
+    branch('hornet', '말벌', '보스 한 마리에 좋아요 · 독 맞은 적이 모든 피해를 더 받아요', [hive(4, 38, 14.3, 5, 3, 0.2), hive(6, 55, 16, 5, 3, 0.3)],
       { strong: ['tank'], weak: ['swarm'] })),
   // v2: lightning runs through the ground, so mushrooms leave the sky to slings, hives and mirrors.
   shroom: family('shroom', '번개 버섯', '번개가 땅 위 적들 사이를 튀어 다녀요', 4, 200, false, 'elec',
@@ -204,7 +205,8 @@ function targets(b) {
 export function efficiencyMetric(b, crowd) {
   if (!crowd) return singleTarget(b);
   let total = singleTarget(b) * targets(b);
-  if (b.burst) total += b.burst.count * b.burst.dmg * b.rate * 0.6;          // about 60 % of shards land on a body (tower-duel)
+  // A shard landing inside a column can splash neighbours on either side.
+  if (b.burst) total += b.burst.count * b.burst.dmg * b.rate * 0.6 * (1 + 2*b.burst.splash/EFFICIENCY.spacing);
   if (b.bees > 1 && b.poisonMax) total += b.poison * b.poisonMax * (Math.min(b.bees, 3) - 1); // a spread swarm poisons up to 3 bodies
   return total;
 }

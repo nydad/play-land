@@ -1,3 +1,4 @@
+import { towerWarning } from './boss-hud.js';
 import { MAP } from '../data/map.js';
 import { FOOTPRINT, HILL } from '../data/constants.js';
 import { roadColor, roadsInPlay, SHARED_TINT } from '../data/road-cues.js';
@@ -10,12 +11,6 @@ import { makePointers, measureKeepOut, edgeSpot } from './pointers.js';
 // One sprout silhouette for the screen-space sign and the minimap.
 const SPROUT='M-1 10V2Q-12 3 -12 -7Q-3 -8 0 -1Q2 -10 12 -10Q12 0 2 2V10Z';
 const SPROUT_ICON='<svg class="ag-icon" viewBox="-15 -15 30 30" aria-hidden="true"><path d="'+SPROUT+'" fill="#a7df77" stroke="#285225" stroke-width="2.4"/></svg>';
-
-function burialTime(bosses,towerId) {
-  let time=Infinity;
-  for(const boss of bosses) if(boss.burial?.towerIds.includes(towerId)) time=Math.min(time,boss.burial.remaining);
-  return time;
-}
 
 export function makeMap(canvas) {
   // Draw the terrain once per chapter. Fixed internal resolution is crisp at both HUD sizes.
@@ -89,7 +84,7 @@ export function makeMap(canvas) {
     // A tower kind without a map colour yet (a new tower) still shows (an unset fillStyle keeps the last one).
     for(const group of byFamily.values()) group.length=0;
     for(const t of s.towers) {
-      if(Number.isFinite(burialTime(s.bosses,t.id))) point(t.x,t.z,4*u,'#ffba5a','#5e2a12');
+      if(towerWarning(s.bosses,t)) point(t.x,t.z,4*u,'#ffba5a','#5e2a12');
       if(!byFamily.has(t.type)) byFamily.set(t.type,[]);
       byFamily.get(t.type).push(t);
     }
@@ -186,9 +181,9 @@ export function makeWorld(layer, tray, safe, project) {
     towerMap.clear();
     for(const t of s.towers) {
       towerMap.set(t.id,t);
-      const seconds=burialTime(s.bosses,t.id);
-      if(Number.isFinite(seconds)) {
-        targets.push({obj:t,art:'target',y:3.6,near:true,caption:Math.max(1,Math.ceil(seconds-1e-9))+'초 뒤 묻혀요'});
+      const warning=towerWarning(s.bosses,t);
+      if(warning) {
+        targets.push({obj:t,art:'target',y:3.6,near:true,caption:Math.max(1,Math.ceil(warning.remaining-1e-9))+(warning.towerIds?'초 뒤 묻혀요':'초 뒤 멈춰요')});
       } else if(t.stunned>0 || t.disabled>0) {
         targets.push({obj:t,art:'warn',y:3,near:(t.x-s.hero.x)**2+(t.z-s.hero.z)**2<=196,caption:t.disabled?'곁에서 파내기':'!'});
       }
@@ -223,7 +218,6 @@ export function makeWorld(layer, tray, safe, project) {
       }
       label(n.children[1],tag);
       visible(n.children[1],!field || info?.level===5);
-      flag(n,'boost-pad',!!info?.boostable);
       flag(n,'star-pad',info?.level===5 && info.starCost!=null);
       visible(n.children[0],suggested);
       near.push(p);

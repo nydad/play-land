@@ -571,13 +571,15 @@ test('v2.1 boss gimmicks: the mole king buries three towers and flanks, the crow
   c = arena(3); c.s.openPaths = ['N', 'E', 'W'];
   boss = spawn(c, 'crowking', 'W', 1, false, 20);
   const close = tower(c, 1, boss.x + 3, boss.z), away = tower(c, 2, boss.x + 20, boss.z);
-  ticks(c, ENEMIES.crowking.ability.swoopEvery + 0.1);
+  ticks(c, ENEMIES.crowking.ability.swoopEvery + 1.5);
   assert.deepEqual([close.stunned, away.stunned], [ENEMIES.crowking.ability.stun, 0]);
   // King beetle: each broken shell stuns the towers around it.
   c = arena(4); c.s.openPaths = ['N', 'E', 'W', 'S'];
   boss = spawn(c, 'kingbeetle', 'S', 1, false, 20);
   const guard = tower(c, 1, boss.x + 4, boss.z);
   boss.hp = boss.maxHp * 0.7; thresholds(c, boss);
+  assert.equal(guard.stunned, 0);
+  ticks(c, 1.5);
   assert.equal(guard.stunned, ENEMIES.kingbeetle.ability.stun);
 });
 

@@ -17,7 +17,7 @@ import { PERKS } from '../src/data/perks.js';
 import { WAVES } from '../src/data/waves.js';
 import { group, terminalForest } from '../src/sim/_fixtures/forest.js';
 import { briefCounter, chapterBrief } from '../src/ui/briefing.js';
-import { makeBossHud } from '../src/ui/boss-hud.js';
+import { towerWarning, makeBossHud } from '../src/ui/boss-hud.js';
 import { feverFill, feverNotice, makeLuckHud } from '../src/ui/luck.js';
 import { perkCopy } from '../src/ui/perk-effects.js';
 import { makeScreens, stageProgress } from '../src/ui/screens.js';
@@ -211,6 +211,12 @@ test('the boss banner stays visible while a card holds the field and tracks the 
   assert.equal(banner.hidden,false);
   s.phase='wave';mole.burial=null;hud.update(s,2.1);
   assert.equal(banner.hidden,true);assert.equal(pill.hidden,false);
+  const stun={x:0,z:0,r:6,remaining:1.5};
+  s.bosses[0].stunWarnings=[stun];
+  hud.update(s,0);
+  assert.equal(banner.hidden,false);assert.match(rule.textContent,/초소가 멈춰요.*2초/);
+  assert.equal(towerWarning(s.bosses,{x:6,z:0}),stun);
+  assert.equal(towerWarning(s.bosses,{x:6.01,z:0}),null);
   hud.reset();assert.equal(pill.hidden,true);
 });
 

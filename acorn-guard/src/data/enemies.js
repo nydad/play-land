@@ -8,7 +8,7 @@ function boss(name, hp, speed, bite, coin, xp, armor, size, traits, desc, counte
 // Crowned elites bite WAVE.eliteBite× (see economy.leaks).
 export const ENEMIES = {
   mouse: animal('들쥐', 32, 1.7, 1, 5, 4, 0, 0.55, [], '작은 발로 곳간을 향해 달려요', '새총으로 한 마리씩 막아요'),
-  weasel: animal('족제비', 22, 3.2, 1, 4, 1, 0, 0.54, ['fast'], '몸을 낮추고 빠르게 달려요', '대포 폭발은 거의 안 들어요 · 새총·번개 버섯'),
+  weasel: animal('족제비', 22, 3.2, 1.1, 4, 1, 0, 0.54, ['fast'], '몸을 낮추고 빠르게 달려요', '대포 폭발은 거의 안 들어요 · 새총·번개 버섯'),
   ant: animal('개미', 9, 2.0, 0.5, 1, 1, 0, 0.28, ['swarm'], '친구들과 줄지어 와요', '솔방울은 절반만 · 밤송이 대포·얼음 샘으로 한꺼번에'),
   snail: animal('달팽이', 110, 0.9, 1.5, 10, 3, 5, 0.65, ['armored'], '껍데기가 깨지면 빨라져요', '솔방울은 껍데기에 막혀요 · 대포·벌·번개', { threshold: 0.5, crackedSpeed: 1.3 }),
   raccoon: animal('너구리', 70, 2, 1, 7, 3, 0, 0.65, ['thief'], '바닥의 도토리를 자루에 담아요', '먼저 줍거나 자루를 되찾아요'),
@@ -21,12 +21,12 @@ export const ENEMIES = {
   hedgehog: animal('고슴도치', 90, 1.5, 3, 9, 20, 0, 0.6, ['rolling'], '동그랗게 말아 빠르게 굴러요', '구를 때 솔방울·대포가 잘 안 들어요 · 독·번개·햇살', { interval: 4.5, duration: 1.6, speedMul: 1.8 }),
   ladybug: animal('무당벌레', 55, 1.5, 2, 8, 22, 0, 0.47, ['healer'], '곁에 있는 친구들의 체력을 채워요', '무당벌레부터 돌려보내요', { radius: 3, heal: 0.04, bossHeal: 0.005 }),
   toad: animal('황금 두꺼비', 120, 3.7, 0, 120, 10, 0, 0.64, ['event'], '도토리를 가득 안고 뛰어요', '달아나기 전에 따라잡아요'),
-  boar: boss('멧돼지 대장', 2400, 1.1, 25, 250, 40, 3, 1.25, [], '포효로 초소를 놀라게 하고 돌진해요', '초소 곁에 가서 깨워요',
+  boar: boss('멧돼지 대장', 2400, 1.1, 19, 250, 40, 3, 1.25, [], '포효로 초소를 놀라게 하고 돌진해요', '초소 곁에 가서 깨워요',
     { interval: 9, duration: 2.5, speedMul: 2.2, roarRadius: 9, stun: 4 }),
   // v2.1 (playtest: "스테이지2 보스는 뭐가 없었어"): each time it surfaces it buries the `bury` nearest towers within
   // `radius` (disabled until the hero digs them out, `disable` s at most) and at `flankAt` of its health it
   // sends `flankCount` moles down another road.
-  moleking: boss('두더지 왕', 7000, 1.13, 28, 500, 70, 0, 1.25, ['hidden'], '땅 위로 솟을 때마다 곁의 초소 셋을 흙으로 덮어요', '표시된 초소 곁에 미리 서면 흙을 곧바로 파내요 · 길에 깔린 낙엽 덫은 계속 터져요',
+  moleking: boss('두더지 왕', 7000, 1.13, 26, 500, 70, 0, 1.25, ['hidden'], '땅 위로 솟을 때마다 곁의 초소 셋을 흙으로 덮어요', '표시된 초소 곁에 미리 서면 흙을 곧바로 파내요 · 길에 깔린 낙엽 덫은 계속 터져요',
     { burrow: 5, surface: 5, warn: 2, radius: 7, bury: 3, disable: 9, summon: 'mole', count: 4, flankAt: 0.5, flank: 'mole', flankCount: 8 }),
   // v2.1: its swoop comes with a screech that stuns the towers within screechRadius for `stun` s.
   crowking: boss('까마귀 왕', 12000, 1.12, 22, 800, 100, 0, 1.35, ['flying', 'thief'], '내려와 도토리를 훔치고, 울음으로 곁의 초소를 멈춰요', '새총과 벌집을 세우고 멈춘 초소를 깨워요 · 도토리를 먼저 주워요',

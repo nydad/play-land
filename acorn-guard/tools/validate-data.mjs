@@ -1,7 +1,7 @@
 import { stageDigest } from './stage-digest.mjs';
 import { practiceSim } from '../src/game/practice.js';
 import { roadHealth, validFrontShare } from '../src/sim/waves.js';
-import { SNAPSHOTS, measurements, TARGETS, stageMinutes, campaignMinutes } from './targets.mjs';
+import { SNAPSHOTS, measurements, TARGETS, stageMinutes, campaignMinutes, lazyPass, carryPass } from './targets.mjs';
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { MAP } from '../src/data/map.js';
@@ -337,11 +337,11 @@ export function healthByRoad(groups,stage,local,tuning=TUNING,mod=null,lane=null
     data:{TUNING:tuning,WAVES}};
   return roadHealth(c,(stage-1)*6+local+1,groups,mod,lane);
 }
-export function pressureIndex(waves=WAVES,tuning=TUNING) {
+export function pressureIndex(waves=WAVES,tuning=TUNING,summaries=SNAPSHOTS) {
   return waves.map((waveList,i)=>{
     const total=waveList.reduce((sum,w,j)=>sum+Object.values(healthByRoad(w.groups,i+1,j,tuning)).reduce((a,b)=>a+b,0),0);
     const roads=fronts(i+1).flat(), mean=roads.reduce((sum,id)=>sum+roadLength[id],0)/roads.length;
-    const {minutes,army}=SNAPSHOTS[i]??{};
+    const {minutes,army}=summaries[i]??{};
     return total/minutes/(army*mean/60.9);
   });
 }
@@ -358,7 +358,7 @@ export function checkPressure(waves=WAVES,tuning=TUNING) {
     for (const row of rows) {
       for (const profile of ['normal','good','lazy']) {
         const measured=profile==='normal' ? row : row[profile];
-        if (!measured) continue;
+        if (!measured) { errors.push('stage '+stage+' missing '+profile+' seed '+row.seed); continue; }
         const opening=practiceSim(stage,{seed:row.seed,skill:profile,holdIntro:true,manualUpgrade:true,nearTowers:true,
           data:{WAVES:waves,TUNING:tuning,jackpots:profile!=='good'}}).save();
         if (stageDigest(stage,row.seed,opening,waves,tuning)!==measured.inputHash ||
@@ -371,13 +371,21 @@ export function checkPressure(waves=WAVES,tuning=TUNING) {
       if (row.good && (!row.good.cleared || row.good.jackpots!==0 || row.good.peak>WAVE.fieldLimit ||
           (next?.good && !(row.good.closedIncome>=next.good.openingIncome))))
         errors.push('stage '+stage+' seed '+row.seed+' jackpot-free clear or practice budget');
-      if (row.lazy && (row.lazy.peak>WAVE.fieldLimit || (stage===1 ? !row.lazy.cleared : !(row.lazy.barn<100))))
+      if (row.lazy && (row.lazy.peak>WAVE.fieldLimit || !lazyPass(stage,row.lazy)))
         errors.push('stage '+stage+' seed '+row.seed+' lazy result');
+      if (stage===2 || stage===3) {
+        const prior=measurements.find(r=>r.stage===stage-1 && r.seed===row.seed);
+        const source=prior?.lazy;
+        if (!source?.cleared || !row.carry || row.carry.inputHash!==source.nextInputHash ||
+            row.carry.openingIncome!==source.closedIncome || row.carry.peak>WAVE.fieldLimit || !carryPass(row.carry))
+          errors.push('stage '+stage+' seed '+row.seed+' lazy carry');
+      }
       if (!(row.killsMin>=target.killsMin && row.minutes>=stageMinutes[0] && row.minutes<=stageMinutes[1]))
         errors.push('stage '+stage+' seed '+row.seed+' density or duration');
       if (!row.cleared || row.peak>WAVE.fieldLimit ||
         (stage>=3 && stage<=6 && !(row.packetWindows>0 && row.quietWindows>0))) errors.push('stage '+stage+' seed '+row.seed+' clear/field/collection');
     }
+    if (i && summary.barn>SNAPSHOTS[i-1].barn) errors.push('stage '+stage+' normal median barn increased');
     if (!(summary.killsMin>=target.killsMin && summary.barn>=target.barn[0] && summary.barn<=target.barn[1] &&
       summary.minutes>=stageMinutes[0] && summary.minutes<=stageMinutes[1])) errors.push('stage '+stage+' measured targets');
   }

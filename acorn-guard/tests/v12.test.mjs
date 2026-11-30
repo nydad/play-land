@@ -118,7 +118,7 @@ test('§20.3 chapter-1 waves mix spaced weasel runners with ant columns',()=>{
 });
 
 test('§20.4 / D5 small animals bite 1–2 (ants 0.5) and the leak reports the bite',()=>{
-  assert.deepEqual([ENEMIES.mouse.bite,ENEMIES.weasel.bite,ENEMIES.ant.bite],[1,1,0.5]);
+  assert.deepEqual([ENEMIES.mouse.bite,ENEMIES.weasel.bite,ENEMIES.ant.bite],[1,1.1,0.5]);
   for (const id of ['snail','raccoon','mole','crow','butterfly','ladybug']) assert.ok(ENEMIES[id].bite>=1 && ENEMIES[id].bite<=2,id);
   const c=arena(), route=c.paths.get('N'), e=mob(c,'mouse',route.length);
   leaks(c);
@@ -480,7 +480,7 @@ test('§20.19 / D21 / D22 every story arrival leaves its burrow and the intro to
   }
 });
 
-test('§20.20 the first recommendation covers the most lane; hero starts beside it; mice arrive 15–20 s after control',t=>{
+test('§20.20 the first recommendation covers the most lane; hero starts beside it; the longer sling reaches the first mice before the old firing line',t=>{
   const sim=createSim({seed:2}), s=sim.state, first=sim.recommendPlotId();
   const lane=routes(MAP).get('N'), reach=TOWERS.sling.levels[0].range+0.5;
   const best=Math.max(...s.plots.filter(p=>p.open).map(p=>coverage(lane,p.x,p.z,reach)));
@@ -491,15 +491,25 @@ test('§20.20 the first recommendation covers the most lane; hero starts beside 
   for (const skip of [true,false]) {
     const game=createSim({seed:2}), st=game.state;
     if (skip) ok(game,{type:'skipIntro'});
-    let control=skip?0:null, arrival=null;
+    let control=skip?0:null, firstShot=null, arrival=null;
+    // Keep the original arrival window at the old firing line. The buff buys
+    // the sling extra time to fire before the same mice reach that line.
+    const oldRange=6.32;
     for (let i=0;i<ticksFor(60) && arrival===null;i++) {
       game.step(DT);
       if (control===null && st.phase!=='chapterIntro') control=st.t;
-      for (const e of st.enemies) if (e.type==='mouse' && Math.hypot(e.x-plot.x,e.z-plot.z)<=TOWERS.sling.levels[0].range+e.size) { arrival=st.t; break; }
+      for (const e of st.enemies) if (e.type==='mouse') {
+        const distance=Math.hypot(e.x-plot.x,e.z-plot.z)-e.size;
+        if (distance<=TOWERS.sling.levels[0].range) firstShot??=st.t;
+        if (distance<=oldRange) arrival??=st.t;
+      }
     }
+    assert.ok(arrival!==null && firstShot!==null);
     const after=arrival-control;
-    t.diagnostic('Mouse reached N3 '+after.toFixed(2)+' s after control ('+(skip?'skipped':'watched')+' intro)');
+    t.diagnostic('N3 firing range at '+(firstShot-control).toFixed(2)+' s, original line at '+after.toFixed(2)+' s');
     assert.ok(after>=15 && after<=20,(skip?'skipped':'watched')+' intro: '+after.toFixed(1)+' s');
+    assert.ok(firstShot-control>=14 && firstShot-control<=20);
+    assert.ok(firstShot<arrival-0.5);
   }
 });
 

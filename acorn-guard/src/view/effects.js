@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Layers, place, pose, between } from './instances.js';
 import { FEEL, HIT_PARTICLES, PARTICLE_PROFILE } from './feel.js';
 import { HERO } from '../data/constants.js';
-import { CHAPTERS } from '../data/chapters.js';
+import { emitSnow } from './weather.js';
 
 const TAU = Math.PI * 2,
   rand = Math.random;
@@ -479,25 +479,7 @@ export class Effects {
     }
   }
   weather(s, dt, focus) {
-    if (CHAPTERS[s.chapter-1]?.weather === 'snow' || s.mode === 'endless') {
-      this.snowCarry = (this.snowCarry || 0) + dt * 15;
-      while (this.snowCarry >= 1) {
-        this.snowCarry--;
-        this.particle(
-          'snow',
-          focus.x + (rand() - 0.5) * 25,
-          3 + rand() * 5,
-          focus.z + (rand() - 0.5) * 23,
-          0.16,
-          -0.8 - rand() * 0.7,
-          0.08,
-          0xfff4f1,
-          0.035 + rand() * 0.026,
-          4 + rand(),
-          0,
-        );
-      }
-    }
+    emitSnow(this,s,dt,focus);
     if (this.finale) {
       this.festivalAge += dt;
       this.firework -= dt;

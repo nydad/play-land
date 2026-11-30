@@ -67,6 +67,8 @@ function boot() {
   ui.setLogo('./logo.webp');
   const saves = createSaveStore({
     disabled: disableSaving,
+    titleVisible: () => onTitle && !entering && cover.hidden && screen()==='title',
+    presentNotice: ui.presentTitleNotice,
     toast: message => queueMicrotask(() => ui.toast(message)),
     onStorageFailure: () => queueMicrotask(ui.storageFailed),
     onChange: () => { if (onTitle) ui.updateTitle(titleData()); },

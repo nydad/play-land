@@ -117,7 +117,8 @@ export function leaks(c) {
     if (!fatalBoss && (s.barn.hp>0 || e.type==='bear') && e.d>=c.paths.get(e.pathId).length) {
       removeEnemy(c,e);
       // Crowned elites bite harder.
-      const bite=ENEMIES[e.type].bite*(e.elite?WAVE.eliteBite:1);
+      const baseBite=c.data.CHAPTERS?.[s.chapter-1]?.barnBites?.[e.type] ?? ENEMIES[e.type].bite;
+      const bite=baseBite*(e.elite?WAVE.eliteBite:1);
       if (bite || e.boss) { bump(s.stats,'leaks'); bump(s.stats.chapterStats,'leaks'); }
       if (bite) {
         const before=s.barn.hp;
@@ -128,15 +129,15 @@ export function leaks(c) {
         if (before>=WAVE.barnLow && s.barn.hp<WAVE.barnLow) c.emit('barnLow',{hp:s.barn.hp});
       }
       if (e.boss) {
-        if (e.type==='bear' || s.barn.hp===0) fatalBoss=e;
-        else c.emit('bossLeak',{id:e.id,enemy:e.type,lost:false});
+        if (e.type==='bear' || s.barn.hp===0) fatalBoss={id:e.id,type:e.type,bite};
+        else c.emit('bossLeak',{id:e.id,enemy:e.type,bite,lost:false});
       }
     } else s.enemies[keep++]=e;
   }
   s.enemies.length=keep;
   if (fatalBoss || s.barn.hp<=0) {
     c.phase('lost');
-    if (fatalBoss) c.emit('bossLeak',{id:fatalBoss.id,enemy:fatalBoss.type,lost:true});
+    if (fatalBoss) c.emit('bossLeak',{id:fatalBoss.id,enemy:fatalBoss.type,bite:fatalBoss.bite,lost:true});
     c.emit('lost',{chapter:s.chapter,globalIndex:s.wave.latest,reason:fatalBoss?.type==='bear'?'boss':'barn'});
     return true;
   }

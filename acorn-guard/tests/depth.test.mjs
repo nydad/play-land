@@ -466,7 +466,7 @@ test('depth 11 - hints follow uncovered preview lanes and upgraded air or trap r
   function hints(type,level,branch,trait,paths,distance) {
     const enemy=trait==='hidden'?'mole':'caterpillar';
     const data=field(undefined,paths.map(path=>group(enemy,path)));
-    data.MAP.plots[0].z=-12+distance;
+    data.MAP.plots[0].z=-12-distance;
     data.MAP.plots[1].z=8; // Leave a buildable counter next to the second lane.
     return game(data,[[type,level,branch]]).todo().join(' ');
   }

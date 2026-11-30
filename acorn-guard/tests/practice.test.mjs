@@ -242,7 +242,7 @@ test('focusing the opening sling earns its Lv5 roulette before the boar',()=>{
   assert.ok(s.wave.latest>0 && s.wave.latest<6);
 });
 
-test('an unattended entrance freeze fountain and spike cannon leak on the second road',()=>{
+test('an unattended entrance freeze fountain and spike cannon leak on the second road',t=>{
   const save=practiceSim(2,{seed:1}).save(), cp=save.checkpoints.wave;
   const towers=[['N1','fountain','A'],['N2','cannon','B']];
   cp.towers=towers.map(([plotId,type,branch],i)=>({...cp.towers[i],plotId,type,level:5,branch,
@@ -251,12 +251,19 @@ test('an unattended entrance freeze fountain and spike cannon leak on the second
   save.checkpoints.chapter=cp;
   const sim=createSim({save,manualUpgrade:true});
   playOpening(sim);
-  for (let i=0;i<120/DT && sim.state.barn.hp===100;i++) {
+  const east=new Set();
+  let eastLeaks=0;
+  for (let i=0;i<120/DT && sim.state.phase!=='lost';i++) {
     if (sim.state.phase==='perk') sim.cmd({type:'pickPerk',offerId:sim.state.perks.offer.id,index:0});
     sim.step(DT);
+    for (const e of sim.drainEvents()) {
+      if (e.type==='spawn' && e.pathId==='E') east.add(e.id);
+      if (e.type==='leak' && east.has(e.id)) eastLeaks++;
+    }
   }
-  assert.ok(sim.state.barn.hp<100);
-  assert.ok(sim.state.stats.chapterStats.leaks>0);
+  assert.ok(sim.state.barn.hp<=60, 'unattended barn HP '+sim.state.barn.hp);
+  assert.ok(eastLeaks>=10, 'east road leaks '+eastLeaks);
+  t.diagnostic(eastLeaks+' east-road leaks, '+sim.state.barn.hp.toFixed(2)+' barn HP');
 });
 
 test('an overlapping wave cannot consume the three reserved finale places',()=>{

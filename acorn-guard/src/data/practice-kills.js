@@ -62,4 +62,4 @@ export const practiceKills = [
 
 // Conservative stage income allowances below the two observed jackpot-free clears.
 // Rehearsal stops adding kill proceeds once harvest and wave income fill the allowance.
-export const noJackpotIncome = [3700,6000,5800,6100,9500,15000,10500];
+export const noJackpotIncome = [3700,6000,4500,6100,9500,15000,9800];

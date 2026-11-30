@@ -117,6 +117,39 @@ test('freeze and stun refresh independently, stop movement, and have boss resist
   moveEnemies(c); near(boss.d-before,ENEMIES.boar.speed*0.4*DT);
 });
 
+test('sling reach and fire rate increase at every level and on both branches',()=>{
+  const c=arena(), slots=[[1,null],[2,null],[3,null],[4,'A'],[5,'A'],[4,'B'],[5,'B']];
+  const ranges=[7.59,7.59,8.28,13.8,16.56,8.28,8.97], rates=[1.92,2.16,2.4,0.66,0.72,1.8,2.16];
+  slots.forEach(([level,key],i)=>{
+    const b=model(c,'sling',level,key);
+    near(b.range,ranges[i]); near(b.rate,rates[i]);
+  });
+});
+
+test('hive poison and armour shred reach the combat payload for base, queen and hornet',()=>{
+  const slots=[[1,null],[2,null],[3,null],[4,'A'],[5,'A'],[4,'B'],[5,'B']];
+  const dps=[4.8,8,14.3,20.52,28.32,15.444,18.88], shred=[1,1,1,1.5,1.5,3,3];
+  slots.forEach(([level,key],i)=>{
+    const c=arena();
+    // Attack setup copies the level's DoT and debuff onto each sting.
+    const h=tower(c,'hive',level,key,0,0), target=mob(c,'beetle');
+    Object.assign(h,{x:target.x+1,z:target.z});
+    act(c);
+    const bee=c.s.projectiles.find(p=>p.owner===h.id);
+    assert.ok(bee); const effect=bee.payload;
+    near(effect.poison,dps[i]); near(effect.shred,shred[i]);
+  });
+});
+
+test('spike bombs use the smaller archived shells and shard bursts at both branch levels',()=>{
+  const c=arena();
+  for (const [level,dmg,count,shard] of [[4,96.12,3,27],[5,159.3,4,40.71]]) {
+    const b=model(c,'cannon',level,'B');
+    near(b.dmg,dmg); near(b.burst.dmg,shard);
+    assert.equal(b.burst.count,count); near(b.burst.splash,0.8);
+  }
+});
+
 test('poison shares a capped refreshed pool, strongest DPS and per-stack armor shred',()=>{
   const c=arena(), e=mob(c,'mouse');
   e.armor=12; e.hp=e.maxHp=200;
@@ -389,6 +422,7 @@ test('v2.1 mole beat: every mole hides 2.4 s and peeks 1.2 s on sim time; the he
 });
 test('v2.1 leaf trap: selling takes its traps away, a retry and a new chapter clear them, every wave starts with full stocks',()=>{
   const data={CHAPTERS:CHAPTERS.map(ch=>({...ch,buildTime:25}))};
+  data.WAVES=WAVES.map((list,i)=>i===2 ? [wave(group('mouse',1,'N',30)),...list.slice(1)] : list);
   const sim=practiceSim(3,{seed:4,manualUpgrade:true,data}), s=sim.state;
   assert.equal(s.phase,'build');
   const traps=s.towers.filter(t=>t.type==='trap');
@@ -1034,7 +1068,7 @@ test('stage-one honey buys the defending sling another shot at a passing pack',(
     c.s.pools=[]; Object.assign(c.s.hero,{x:lead.x,z:lead.z});
     if (honey) assert.equal(startHoney(c,{}),undefined);
     Object.assign(c.s.hero,{x:40,z:40}); auras(c);
-    for(let i=0;i<ticksFor(8);i++) {
+    for(let i=0;i<ticksFor(18);i++) {
       c.tick++; c.s.t+=DT; honeyPools(c); moveEnemies(c); act(c); projectiles(c);
     }
     return c.events.filter(e=>e.type==='shot' && e.owner===sling.id).length;
@@ -1482,13 +1516,14 @@ test('boss bites remove the boss and bear contact ends the run',()=>{
     data.MAP.paths.push({...data.MAP.paths[1],id:'A1',air:true});
     data.CHAPTERS[0].newPaths.push('A1');
     data.WAVES[0]=[wave(group(type,1,type==='crowking'?'A1':'L'),group('mouse'))];
+    if (type==='crowking') data.CHAPTERS[0].barnBites=CHAPTERS[2].barnBites;
     const sim=createSim({data}), s=sim.state;
-    const bite=ENEMIES[type].bite, hp=s.barn.hp-bite;
+    const bite=type==='crowking' ? 15 : ENEMIES[type].bite, hp=s.barn.hp-bite;
     assert.ok(bite>0 && hp>0);
     sample(sim,{type:'skipIntro'}); ticks(sim,1);
     const events=sim.drainEvents(), id=events.find(e=>e.type==='spawn' && e.boss).id;
     assert.deepEqual(events.find(e=>e.type==='leak'),{type:'leak',id,enemy:type,bite,hp});
-    assert.deepEqual(events.find(e=>e.type==='bossLeak'),{type:'bossLeak',id,enemy:type,lost:false});
+    assert.deepEqual(events.find(e=>e.type==='bossLeak'),{type:'bossLeak',id,enemy:type,bite,lost:false});
     assert.equal(s.barn.hp,hp); assert.equal(s.stats.leaks,1); assert.equal(s.bosses.length,0);
     assert.equal(s.wave.running[0].alive,1); assert.ok(!events.some(e=>['lost','kill','waveClear'].includes(e.type)));
     until(sim,()=>s.phase==='chapterClear');

@@ -87,12 +87,12 @@ test('the four routes draw seven physical legs and placement counts their paveme
   near(legs.reduce((n,l)=>n+l.to-l.from,0),226.4);
   const sim=createSim({mode:'endless'}), card=sim.buildOptions('N3').find(o=>o.family==='sling');
   assert.deepEqual(card.placement.lanes,ids);
-  near(+card.placement.unique.toFixed(2),29.03);
+  near(+card.placement.unique.toFixed(2),38.63);
   const plot=MAP.plots.find(p=>p.id==='N3'), radius=card.range+NOMINAL_ENEMY_RADIUS;
   const traffic=ids.reduce((sum,id)=>sum+coverage(geometry.get(id),plot.x,plot.z,radius),0);
-  near(+traffic.toFixed(2),107.99);
+  near(+traffic.toFixed(2),138.86);
   assert.ok(card.placement.length<card.placement.unique && card.placement.unique<traffic);
-  assert.match(reachLine(card.placement),/4개 길 · 약 29m/);
+  assert.match(reachLine(card.placement),/4개 길 · 약 39m/);
 });
 
 test('cached minimap canvas paints each shared road segment once',()=>{

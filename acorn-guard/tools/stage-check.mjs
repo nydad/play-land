@@ -1,15 +1,17 @@
 // --snap constructs each stage's opening practice checkpoint independently. A loss ends that
-// sample. No job can play an earlier stage, retry, or advance into a later stage.
+// sample. The carry profile starts from a lazy bot's actual preceding clear checkpoint.
 import { isMainThread, workerData } from 'node:worker_threads';
+import { checkWaves, pressureIndex } from './validate-data.mjs';
 import { stageDigest } from './stage-digest.mjs';
 import { WAVES } from '../src/data/waves.js';
 import { TUNING } from '../src/data/tuning.js';
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { practiceSim } from '../src/game/practice.js';
+import { createSim } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { DT, WAVE } from '../src/data/constants.js';
-import { TARGETS, stageMinutes, campaignMinutes } from './targets.mjs';
+import { TARGETS, stageMinutes, campaignMinutes, lazyPass, carryPass } from './targets.mjs';
 import { median, runJobs, serveJobs } from './fun-metrics.mjs';
 
 // A four-second lull begins after a kill crest and must end with another
@@ -31,13 +33,16 @@ export function collectionMeter() {
   };
 }
 
-function sample({stage,seed,profile}) {
-  const sim=practiceSim(stage,{seed,skill:profile,manualUpgrade:true,nearTowers:true,holdIntro:true,data:{jackpots:profile!=='good'}});
+function sample({stage,seed,profile,save,keepNext}) {
+  const skill=profile==='carry' ? 'lazy' : profile;
+  const options={seed,skill,manualUpgrade:true,nearTowers:true,holdIntro:true,data:{jackpots:profile!=='good'}};
+  const sim=save ? createSim({...options,save}) : practiceSim(stage,options);
+  if (sim.state.chapter!==stage) throw Error('Unexpected carry checkpoint');
   const opening=sim.save(), openingIncome=opening.checkpoints.wave.income;
   const inputHash=stageDigest(stage,seed,opening,WAVES,TUNING);
   const openingJackpots=sim.state.towers.reduce((sum,t)=>sum+[t.levelRoll,...t.starUps].filter(r=>r?.jackpot).length,0);
   const meter=collectionMeter();
-  const s=sim.state, bot=createBot(sim,{seed,skill:profile});
+  const s=sim.state, bot=createBot(sim,{seed,skill});
   sim.cmd({type:'skipIntro'});
   const start=s.t, stats=s.stats.chapterStats;
   const bites={}, origins=new Map(), receipts=WAVES[stage-1].map(()=>({}));
@@ -80,26 +85,62 @@ function sample({stage,seed,profile}) {
     if (['chapterClear','victory','lost'].includes(s.phase)) break;
   }
   const minutes=(s.t-start)/60, cleared=['chapterClear','victory'].includes(s.phase);
+  if (!cleared && s.phase!=='lost') throw Error('Stage '+stage+' exceeded the short-check limit');
   const closedIncome=sim.checkpoints.wave.income;
-  return {stage,seed,profile,cleared,openingIncome,closedIncome,barn:s.barn.hp,killsMin:stats.kills/minutes,peak,minutes,crest,packetWindows,quietWindows:meter.gaps,inputHash,army,firstSpin,jackpots,bites,receipts,wave:s.wave.latest};
+  const barn=s.barn.hp, wave=s.wave.latest;
+  let nextOpening;
+  if (keepNext && cleared) {
+    const result=sim.cmd({type:'nextChapter'});
+    if (!result.ok) throw Error('Cannot carry the lazy board into stage '+(stage+1));
+    nextOpening=sim.save();
+  }
+  return {stage,seed,profile,cleared,nextOpening,openingIncome,closedIncome,barn,killsMin:stats.kills/minutes,peak,minutes,crest,packetWindows,quietWindows:meter.gaps,inputHash,army,firstSpin,jackpots,bites,receipts,wave};
 }
 
 if (!isMainThread && workerData?.stage) serveJobs(sample);
 else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   const opts=Object.fromEntries(process.argv.slice(2).map(a=>a.replace(/^--/,'').split('=')));
-  const usage='node tools/stage-check.mjs --snap [--chapters=1-8 | --until=8] [--profiles=normal,good,lazy] [--from=1] [--seeds=2] [--json=file] [--record]';
+  const usage='node tools/stage-check.mjs --snap [--chapters=1-8 | --until=8] [--profiles=normal,good,lazy,carry] [--from=1] [--seeds=2] [--json=file] [--record]';
   if ('help' in opts) { console.log(usage); process.exit(0); }
   const firstSeed=Number(opts.from??1);
   const selected=/^(\d+)(?:-(\d+))?$/.exec(opts.chapters ?? '1-'+(opts.until??8));
   const from=Number(selected?.[1]), end=Number(selected?.[2] ?? from);
-  const profiles=(opts.profiles ?? ('record' in opts ? 'normal,good,lazy' : 'normal')).split(',');
-  if (!(from>=1 && from<=end && end<=TARGETS.length) || profiles.some(p=>!['normal','good','lazy'].includes(p))
+  const profiles=(opts.profiles ?? 'normal,good,lazy,carry').split(',');
+  if (!(from>=1 && from<=end && end<=TARGETS.length) || profiles.some(p=>!['normal','good','lazy','carry'].includes(p))
       || !Number.isSafeInteger(firstSeed) || firstSeed<1 || Number(opts.seeds ?? 2)!==2) throw Error(usage);
+  if ('record' in opts) {
+    const errors=checkWaves();
+    if (errors.length) throw Error(errors.join('\n'));
+  }
   const jobs=[firstSeed,firstSeed+1].flatMap(seed=>TARGETS.flatMap((_,i)=>i+1>=from && i+1<=end ?
-    profiles.map(profile=>({stage:i+1,seed,profile})) : []));
+    profiles.filter(p=>p!=='carry').map(profile=>({stage:i+1,seed,profile})) : []));
   process.env.AG_WORKERS=String(Math.min(4,Number(process.env.AG_WORKERS)||4));
-  const rows=await runJobs(new URL(import.meta.url),jobs,{stage:true});
-  for (const row of rows.filter(r=>r.cleared && r.profile!=='lazy' && r.stage<end)) {
+  const carryStages=profiles.includes('carry') ? [2,3].filter(n=>from<=n && n<=end) : [];
+  for (const stage of carryStages) for (const seed of [firstSeed,firstSeed+1]) {
+    let source=jobs.find(j=>j.stage===stage-1 && j.profile==='lazy' && j.seed===seed);
+    if (!source) { source={stage:stage-1,profile:'lazy',seed}; jobs.push(source); }
+    source.keepNext=true;
+  }
+  const url=new URL(import.meta.url);
+  const rows=await runJobs(url,jobs,{stage:true});
+  const carryJobs=[];
+  for (const stage of carryStages) for (const seed of [firstSeed,firstSeed+1]) {
+    const source=rows.find(r=>r.stage===stage-1 && r.seed===seed && r.profile==='lazy');
+    if (!source?.nextOpening) {
+      console.error('No lazy clear to carry from stage '+(stage-1)+' seed '+seed);
+      process.exitCode=1; continue;
+    }
+    source.nextInputHash=stageDigest(stage,seed,source.nextOpening,WAVES,TUNING);
+    carryJobs.push({stage,seed,profile:'carry',save:source.nextOpening});
+  }
+  for (const carry of await runJobs(url,carryJobs,{stage:true})) {
+    const source=rows.find(r=>r.stage===carry.stage-1 && r.seed===carry.seed && r.profile==='lazy');
+    if (carry.inputHash!==source.nextInputHash || carry.openingIncome!==source.closedIncome)
+      throw Error('Lazy handoff changed between stages '+source.stage+' and '+carry.stage);
+    rows.push(carry);
+  }
+  for (const row of rows) delete row.nextOpening;
+  for (const row of rows.filter(r=>r.cleared && ['normal','good'].includes(r.profile) && r.stage<end)) {
     const next=rows.find(r=>r.stage===row.stage+1 && r.profile===row.profile && r.seed===row.seed);
     if (next && row.closedIncome<next.openingIncome) {
       console.error('Stage',row.stage,row.profile,'seed',row.seed,'earned',row.closedIncome-row.openingIncome,
@@ -108,9 +149,45 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href=
     }
   }
   if (opts.json) writeFileSync(opts.json,JSON.stringify(rows,null,2));
+  const report=[];
+  for (let stage=from;stage<=end;stage++) for (const profile of profiles) {
+    const pair=rows.filter(r=>r.stage===stage && r.profile===profile), target=TARGETS[stage-1];
+    if (!pair.length) continue;
+    const mid=k=>median(pair.map(r=>r[k]));
+    const show=n=>Number(n.toFixed(2));
+    const barn=mid('barn'), minutes=mid('minutes'), killsMin=mid('killsMin'), peak=Math.max(...pair.map(r=>r.peak));
+    const clears=pair.filter(r=>r.cleared).length;
+    const pass=pair.length===2 && peak<=WAVE.fieldLimit && (profile==='normal' ? clears===2 && barn>=target.barn[0] && barn<=target.barn[1] &&
+      (stage<3 || stage>6 || pair.every(r=>r.packetWindows>0 && r.quietWindows>0)) &&
+      pair.every(r=>r.killsMin>=target.killsMin && r.minutes>=stageMinutes[0] && r.minutes<=stageMinutes[1]) :
+      profile==='good' ? clears===2 && pair.every(r=>r.jackpots===0) : profile==='carry' ? pair.every(carryPass) : pair.every(r=>lazyPass(stage,r)));
+    report.push({stage,profile,clears,killsMin:show(killsMin),peak,barn:show(barn),minutes:show(minutes),
+      crest:mid('crest'),packets:mid('packetWindows'),quiet:mid('quietWindows'),army:mid('army'),result:pass?'PASS':'MISS'});
+  }
+  const normal=report.filter(r=>r.profile==='normal');
+  if (normal.some((r,i)=>i && r.barn>normal[i-1].barn)) {
+    console.error('Normal median barn HP increased between stages'); process.exitCode=1;
+  }
+  const summaries=TARGETS.map((_,i)=>{
+    const pair=rows.filter(r=>r.stage===i+1 && r.profile==='normal');
+    return pair.length ? {minutes:median(pair.map(r=>r.minutes)),army:median(pair.map(r=>r.army))} : null;
+  });
+  const pressure=pressureIndex(WAVES,TUNING,summaries);
+  for (const r of normal) {
+    const value=pressure[r.stage-1], previous=pressure[r.stage-2];
+    r.pressure=Number(value.toFixed(2));
+    if (!Number.isFinite(value) || value<previous*1.1) r.result='MISS';
+  }
+  console.table(report);
+  if (report.some(r=>r.result==='MISS')) process.exitCode=1;
+  if (from===1 && end===TARGETS.length && profiles.includes('normal')) {
+    const minutes=rows.filter(r=>r.profile==='normal').reduce((sum,r)=>sum+r.minutes/2,0);
+    console.log('Snapshot minutes',minutes.toFixed(2),'target',campaignMinutes.join('–'));
+    if (minutes<campaignMinutes[0] || minutes>campaignMinutes[1]) process.exitCode=1;
+  }
   if ('record' in opts) {
-    if (firstSeed!==1 || from!==1 || end!==TARGETS.length || !profiles.includes('normal'))
-      throw Error('--record needs all normal stages and seeds 1 and 2');
+    if (firstSeed!==1 || from!==1 || end!==TARGETS.length || !['normal','good','lazy','carry'].every(p=>profiles.includes(p)))
+      throw Error('--record needs all stages, profiles and seeds 1 and 2');
     const measurements=rows.filter(r=>r.profile==='normal').map(r=>({
       stage:r.stage,seed:r.seed,inputHash:r.inputHash,cleared:r.cleared,openingIncome:r.openingIncome,closedIncome:r.closedIncome,
       barn:r.barn,killsMin:r.killsMin,
@@ -119,29 +196,10 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href=
     for (const r of rows.filter(r=>r.profile!=='normal')) {
       const sample=measurements.find(row=>row.stage===r.stage && row.seed===r.seed);
       sample[r.profile]={cleared:r.cleared,barn:r.barn,peak:r.peak,jackpots:r.jackpots,
-        openingIncome:r.openingIncome,closedIncome:r.closedIncome,inputHash:r.inputHash};
+        killsMin:r.killsMin,minutes:r.minutes,openingIncome:r.openingIncome,closedIncome:r.closedIncome,inputHash:r.inputHash,
+        ...(r.nextInputHash && {nextInputHash:r.nextInputHash})};
     }
+    if (process.exitCode) throw Error('Snapshot gates failed; recording cancelled');
     writeFileSync(new URL('./stage-snapshots.json',import.meta.url),JSON.stringify(measurements,null,2)+'\n');
-  }
-  const report=[];
-  for (let stage=from;stage<=end;stage++) for (const profile of profiles) {
-    const pair=rows.filter(r=>r.stage===stage && r.profile===profile), target=TARGETS[stage-1];
-    const mid=k=>median(pair.map(r=>r[k]));
-    const show=n=>Number(n.toFixed(2));
-    const barn=mid('barn'), minutes=mid('minutes'), killsMin=mid('killsMin'), peak=Math.max(...pair.map(r=>r.peak));
-    const clears=pair.filter(r=>r.cleared).length;
-    const pass=peak<=WAVE.fieldLimit && (profile==='normal' ? clears===2 && barn>=target.barn[0] && barn<=target.barn[1] &&
-      (stage<3 || stage>6 || pair.every(r=>r.packetWindows>0 && r.quietWindows>0)) &&
-      pair.every(r=>r.killsMin>=target.killsMin && r.minutes>=stageMinutes[0] && r.minutes<=stageMinutes[1]) :
-      profile==='good' ? clears===2 && pair.every(r=>r.jackpots===0) : stage===1 ? clears===2 : pair.every(r=>r.barn<100));
-    report.push({stage,profile,clears,killsMin:show(killsMin),peak,barn:show(barn),minutes:show(minutes),
-      crest:mid('crest'),packets:mid('packetWindows'),quiet:mid('quietWindows'),army:mid('army'),result:pass?'PASS':'MISS'});
-  }
-  console.table(report);
-  if (report.some(r=>r.result==='MISS')) process.exitCode=1;
-  if (from===1 && end===TARGETS.length && profiles.includes('normal')) {
-    const minutes=rows.filter(r=>r.profile==='normal').reduce((sum,r)=>sum+r.minutes/2,0);
-    console.log('Snapshot minutes',minutes.toFixed(2),'target',campaignMinutes.join('–'));
-    if (minutes<campaignMinutes[0] || minutes>campaignMinutes[1]) process.exitCode=1;
   }
 }

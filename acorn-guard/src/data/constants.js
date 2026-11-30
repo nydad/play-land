@@ -36,7 +36,7 @@ export const HIGH_GROUND = { range: 1.35 };
 // than nearSlow m/s (stopped, or held up by the tower); at full speed it takes passDwell, longer than the 0.49 s a
 // running hero (7.2 m/s) spends crossing the 1.75 m ring, so walking past a tower does not flash the sheet.
 export const PAD = { dwell: 0.12, arm: 0.35, buildGrace: 2, still: 0.3, rate: 1.8, minRate: 120, refund: 0.7,
-  boostValuePerSecond: 0.025, boostCap: 30, nearSlow: 3, passDwell: 0.6 };
+  boostCap: 30, nearSlow: 3, passDwell: 0.6 };
 // CONTRACT-GAP: chapter-specific lifetime needs economy.js to select the age and the view to use its blink time.
 // v2.1 (playtest: "떨어진 도토리가 사라져 버린다"): acorns stay on the ground until the hero, a thief or the
 // chapter-end sweep takes them. A piece that comes to rest within pileR of a resting pile joins it.

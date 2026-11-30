@@ -522,12 +522,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         if(e.type==='leak' || e.enemy==='bear') screens.recordLeak(e.enemy);
         // A boss bite also emits an ordinary leak. Give the impact one caption and one pulse.
         if(e.type==='leak' && enemy?.boss) break;
-        if(e.type==='bossLeak' && enemy?.bite>0) {
-          const bite=enemy.bite;
+        const bite=e.bite ?? enemy?.bite ?? 1;
+        if(e.type==='bossLeak' && bite>0) {
           enqueue('곳간이 크게 털렸어요 −'+bite,'',e.enemy,'bite',{overModal:true});
         }
-        const bite=e.type==='bossLeak' ? Math.max(4,enemy?.bite ?? 4) : (e.bite ?? enemy?.bite ?? 1);
-        strongestBite=Math.max(strongestBite ?? 0,bite);
+        strongestBite=Math.max(strongestBite ?? 0,e.type==='bossLeak' ? Math.max(4,bite) : bite);
         break;
       }
       case 'rush':

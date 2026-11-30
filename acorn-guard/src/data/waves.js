@@ -1,3 +1,7 @@
+import { CHAPTERS } from './chapters.js';
+import { ENEMIES, storyHealth } from './enemies.js';
+import { TUNING, roadFactor, waveGrowth } from './tuning.js';
+
 // Each line specifies when its first and last animal leave the burrow, in seconds.
 // Ants march shoulder to shoulder, so their last spawn follows from their count.
 // v1.2: every story animal leaves its burrow (no startD). `minInterval` (s) floors the tuned
@@ -27,7 +31,7 @@ const lesson = (tip, ...groups) => ({ groups, tip });
 // so each road has to hold on its own while the hero helps the other. Its tip and the wave-start notice say where it comes from.
 const crunch = (kind, tip, ...groups) => ({ groups, tip, crunch: kind });
 
-export const WAVES = [
+const authored = [
   [
     lesson('들쥐가 굴에서 나와요. 곳간에 닿으면 도토리를 물어 가요. 길을 많이 덮는 터에 새총을 세워요.', line('mouse', 'N', 6, 0, 28)),
     lesson('개미가 줄을 이어요. 밤송이 한 발로 여럿을 맞혀요.', ants('N', 2, 0), line('mouse', 'N', 5, 6, 27), ants('N', 4, 23)),
@@ -108,3 +112,111 @@ export const WAVES = [
     lesson('곰이 북문으로 와요. 다른 세 길의 친구들도 살펴요!', boss('bear', 'N', 30), line('beetle', 'S', 36, 2, 51), line('beetle', 'N', 9, 30, 55), line('snail', 'E', 22, 6, 55), line('mouse', 'E', 5, 36, 46), line('hedgehog', 'W', 40, 10, 56), line('weasel', 'W', 12, 20, 40), line('ladybug', 'S', 26, 12, 50), line('caterpillar', 'N', 24, 17, 61), line('crow', 'S', 30, 24, 64), ants('N', 24, 32), line('crow', 'E', 4, 18, 34), line('crow', 'W', 14, 32, 63, true)),
   ],
 ];
+
+// Source coordinates are one-based. The additional stage-seven mix revisits the split
+// sky/armour escort from the south road. Finale bosses replace the source's boss.
+const course = [
+  [[1,1],[1,2],[1,3],[1,5],[1,7],[1,8]],
+  [[2,1],[2,2],[2,4],[2,6],[2,9],[2,10]],
+  [[3,1],[3,2],[3,4],[3,6],[3,9],[3,10]],
+  [[4,1],[4,2],[4,4],[4,6],[4,9],[4,10]],
+  [[5,1],[5,2],[5,3],[5,4],[5,5],[5,6]],
+  [[5,6],[5,7],[5,8],[4,8],[5,9],[5,9]],
+  [[3,8],[4,7],[5,10],[5,11],[4,9],[5,11]],
+  [[5,8],[5,9],[5,10],[5,11],[5,11],[5,12]],
+];
+const headcounts = [207,218,222,232,240,250,258,273];
+const hardShare = [0.24,0.24,0.34,0.32,0.34,0.36,0.38,0.4];
+const compass = ['N','E','W','S'];
+// Across three or four mouths, 40–60% applies to each of two fronts. The third
+// and fourth mouth share their front's budget with the first and second.
+export const fronts = stage => [compass.slice(0,stage).filter((_,i)=>i%2===0),
+  compass.slice(0,stage).filter((_,i)=>i%2===1)].filter(side=>side.length);
+
+function arrange(source, stage, local) {
+  const i=stage-1, finale=local===5, ch=CHAPTERS[i];
+  const sides=fronts(stage), roads=sides.flat(), load=Object.fromEntries(roads.map(id=>[id,0]));
+  const groups=[], bosses=finale ? ch.bosses : source.groups.filter(g=>ENEMIES[g.enemy].boss).map(g=>g.enemy);
+  const finalRoads=[['N'],['E'],['W'],['S'],['N','E'],['W','S'],['E','S','N'],['N']];
+  const scale=waveGrowth**(i*6+local)*TUNING.chapterHpMul[i];
+  const share=local%2 ? 0.46 : 0.54;
+  const desired=Object.fromEntries(sides.flatMap((side,k)=>side.map(id=>[id,(k ? 1-share : share)/side.length])));
+  function place(g) {
+    groups.push(g);
+    const factor=roadFactor[g.path];
+    const hp=ENEMIES[g.enemy].boss ? ENEMIES[g.enemy].hp*factor*
+      (finale ? TUNING.bossHpMul[i] : TUNING.returnBossHp[i]) : storyHealth(g.enemy,stage,factor,scale,g.elite);
+    load[g.path]+=g.count*hp;
+  }
+  bosses.forEach((enemy,n)=>{
+    const path=finale ? finalRoads[i][n] : source.groups.find(g=>g.enemy===enemy).path;
+    // The three-leader finale opens immediately so the last leader still gets a full approach.
+    const at=bosses.length===3 ? 12.5*n : bosses.length===2 ? 6+13*n : stage===4 && finale ? 17 : 23;
+    place(boss(enemy,path,at));
+  });
+  const escort=source.groups.filter(g=>!ENEMIES[g.enemy].boss);
+  const light=g=>g.enemy==='mouse' || g.enemy==='ant';
+  const hard=escort.filter(g=>!light(g) && !g.pack), raw=hard.reduce((n,g)=>n+g.count,0);
+  const target=headcounts[i]+(local-2)*8, fixed=escort.filter(g=>g.pack);
+  fixed.forEach(g=>place({...g,delay:18}));
+  const files=hard.map(g=>({...g,count:Math.max(1,Math.round(target*hardShare[i]*g.count/raw)),
+    elite:g.elite}));
+  if (stage===8 && local===4) {
+    const file=files.find(g=>g.enemy==='hedgehog');
+    file.count-=3;
+    files.push({...file,count:3,elite:true});
+  }
+  const filler=target-files.reduce((n,g)=>n+g.count,0)-fixed.reduce((n,g)=>n+g.count,0);
+  const soft=escort.filter(light);
+  if (!soft.length) soft.push(ants('N',1,15));
+  const weight=soft.reduce((n,g)=>n+g.count,0);
+  for (const g of soft) files.push({...g,count:Math.max(1,Math.round(filler*g.count/weight))});
+  // A file is a handful of runners or a tight packet of fodder. Offset the packets
+  // into four crests with gaps to collect. Start each lesson on its authored road.
+  let packet=0;
+  for (const g of files) {
+    let left=g.count, n=0;
+    while (left>0) {
+      const count=Math.min(left,light(g) ? 19 : 4);
+      const preferred=g.path;
+      const candidates=roads.filter(id=>id===preferred || (sides.length>1 && !sides.find(side=>side.includes(preferred)).includes(id)));
+      const path=n===0 && g.delay===0 && source.tip && groups.every(x=>x.enemy!==g.enemy) ? preferred :
+        candidates.reduce((a,b)=>load[b]/desired[b]<load[a]/desired[a] ? b : a,preferred);
+      const delay=n===0 && g.delay===0 ? 0 : (packet%4)*9 + Math.min(3,g.delay/16);
+      const gap=g.enemy==='weasel' ? 0.84 : light(g) ? 0.095 : 0.36;
+      place({...g,path,count,delay,interval:gap,...(g.enemy==='weasel' && {minInterval:gap})});
+      left-=count; packet++; n++;
+    }
+  }
+  // Large armoured packets are indivisible to the first pass. Move individual
+  // escort slots across the fronts to settle the HP budget without moving a boss.
+  if (sides.length===2) {
+    const frontHp=()=>sides[0].reduce((n,id)=>n+load[id],0);
+    const totalHp=()=>roads.reduce((n,id)=>n+load[id],0);
+    for (let pass=0;pass<target;pass++) {
+      const first=frontHp(), total=totalHp(), residual=first/total-share;
+      if (Math.abs(residual)<0.012) break;
+      const from=residual>0 ? 0 : 1, other=sides[1-from];
+      const dest=other.reduce((a,b)=>load[a]<load[b] ? a : b);
+      let choice=null, error=Math.abs(residual);
+      for (const g of groups) {
+        if (!sides[from].includes(g.path) || !g.count || g.pack || ENEMIES[g.enemy].boss) continue;
+        const old=storyHealth(g.enemy,stage,roadFactor[g.path],scale,g.elite);
+        const next=storyHealth(g.enemy,stage,roadFactor[dest],scale,g.elite);
+        const diff=Math.abs((first+(from===0 ? -old : next))/(total-old+next)-share);
+        if (diff<error) { error=diff; choice={g,old,next}; }
+      }
+      if (!choice) break;
+      const {g,old,next}=choice;
+      g.count--; load[g.path]-=old; load[dest]+=next;
+      const match=groups.find(h=>h.path===dest && h.enemy===g.enemy && h.elite===g.elite && h.delay===g.delay && h.interval===g.interval);
+      if (match) match.count++;
+      else groups.push({...g,path:dest,count:1});
+    }
+  }
+  let tip=source.tip;
+  if (i===1 && local===3) tip='두 굴에서 무리가 한꺼번에 나와요. 갈림길에 대포를 두고 두더지는 덫으로 끌어내요.';
+  if (finale && bosses.length>1) tip='대장들이 다른 굴에서 차례로 나와요. 첫 대장을 막는 동안 다음 길도 살펴요.';
+  return {...source,groups:groups.filter(g=>g.count),...(tip && {tip}),...(i===1 && local===3 && {crunch:'pincer'})};
+}
+export const WAVES=course.map((stage,i)=>stage.map(([c,w],j)=>arrange(authored[c-1][w-1],i+1,j)));

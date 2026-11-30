@@ -23,8 +23,6 @@ export function stageProgress(s) {
 const perkById=new Map(PERKS.map(p=>[p.id,p]));
 const traits={fast:'빠름',swarm:'떼',flying:'하늘',hidden:'숨어 옴',armored:'갑옷',rolling:'구르기',healer:'회복',transform:'변신',thief:'도둑',event:'황금 친구',boss:'보스'};
 const rarityName={common:'보통',rare:'귀함',epic:'전설'};
-// v2.1.1 plays 보통 only; a save started on 쉬움 or 어려움 in v2.1.0 still plays at it, and its card says so.
-const legacyLevel=key=>({easy:'쉬움',hard:'어려움'})[key];
 const settingNames={sound:'소리',music:'음악',shake:'흔들림',flash:'번쩍임',vibrate:'진동'};
 const perkImages={allDmg:'sling',allRange:'sniper',heroDmg:'hero',magnet:'acorn',speed:'hero',auraRange:'hero',waveBonus:'tree',discount:'market',wetShock:'shroom',shatter:'freeze',plague:'hornet',shrapnel:'burst',mark:'trap',cheer:'hero',ultCharge:'ult',acornValue:'acorn',goldChance:'goldtree',crit:'sniper',chainPop:'burst',bossHunter:'bear',doubleShot:'rapid',blessing:'leaf',goldenAcorn:'goldtree'};
 // Honey cards (§20.18) arrive with the sim's ids; recognise them by id or stat.
@@ -136,7 +134,7 @@ export function makeScreens(overlay, game, api) {
       const save=titleData.saveInfo;
       if(save) {
         const progress='웨이브 '+(save.waveIndex+1)+' 준비';
-        c.append(el('small','',['스테이지 '+save.chapter,progress,legacyLevel(save.difficulty)].filter(Boolean).join(' · ')));
+        c.append(el('small','','스테이지 '+save.chapter+' · '+progress));
       }
       delete main.dataset.initial;c.dataset.initial='';panel.append(c);
     }
@@ -146,8 +144,10 @@ export function makeScreens(overlay, game, api) {
     const r=button('이 기기 기록',recordBook,'ag-secondary');
     const chapters=best.times.filter(t=>t!=null).length;
     if(best.total!=null) r.append(el('small','','전체 시간 · '+clock(best.total)));
+    else if(best.legacyTotal!=null) r.append(el('small','','이전 5스테이지 · '+clock(best.legacyTotal)));
     else if(best.endless) r.append(el('small','','끝없는 숲 · 웨이브 '+best.endless));
     else if(chapters) r.append(el('small','','스테이지 '+chapters+' 클리어'));
+    else if(best.legacyTimes?.some(t=>t!=null)) r.append(el('small','','이전 스테이지 기록'));
     // play land: ← play land shares the last row with 이 기기 기록 (v2.1 review: below the fold at 360×640 with saves).
     if(PLAY_LAND) {
       const row=el('div','ag-title-row');
@@ -160,7 +160,7 @@ export function makeScreens(overlay, game, api) {
   function endlessButtons(save,backTo,compact=false) {
     const again=()=>newRun('endless',backTo);
     if(save) {
-      const progress='('+['웨이브 '+save.wave,legacyLevel(save.difficulty)].filter(Boolean).join(' · ')+')';
+      const progress='(웨이브 '+save.wave+')';
       const resume=()=>menu({action:'endless',resume:true});
       if(compact) {
         const box=el('div','ag-forest'),go=button('이어 하기',resume,'ag-gold'),fresh=button('새로 시작',again,'ag-gold');
@@ -191,7 +191,7 @@ export function makeScreens(overlay, game, api) {
   }
   function recordBook() {
     open('records','이 기기 최고 기록');
-    const groups=Object.entries(records()).filter(([,r])=>r.times.some(t=>t!=null) || r.endless || r.total!=null);
+    const groups=Object.entries(records()).filter(([,r])=>r.times.some(t=>t!=null) || r.endless || r.total!=null || r.legacyTotal!=null || r.legacyTimes?.some(t=>t!=null));
     if(groups.length) {
       const table=el('table','ag-record-table');
       const header=table.createTHead().insertRow();
@@ -205,6 +205,9 @@ export function makeScreens(overlay, game, api) {
         for(const value of values) line.append(el('td','',value==null?'—':format(value)));
       }
       for(let i=0;i<CHAPTERS.length;i++) row('스테이지 '+(i+1),groups.map(([,r])=>r.times[i]),clock);
+      for(let i=1;i<=CHAPTERS.length;i++) row('스테이지 '+i+' MVP',groups.map(([,r])=>r.stageMvps?.[i]),m=>TOWERS[m.family].name);
+      for(let i=0;i<5;i++) row('이전 기록 · 스테이지 '+(i+1),groups.map(([,r])=>r.legacyTimes?.[i]),clock);
+      row('이전 5스테이지 전체 시간',groups.map(([,r])=>r.legacyTotal),clock);
       row('전체 시간',groups.map(([,r])=>r.total),clock);
       row('끝없는 숲',groups.map(([,r])=>r.endless || null),wave=>'웨이브 '+wave);
       panel.append(table);
@@ -469,8 +472,8 @@ export function makeScreens(overlay, game, api) {
     // v2.2: where the new road meets an older one (the Y): one stand there guards both.
     for(const m of brief.merges) tip('arrow',SIDES[m.id]+' 길은 '+(m.front?'곳간 앞에서 ':'')+SIDES[m.into]+' 길과 만나요. 만나는 곳을 지키면 두 길을 함께 막아요');
     // v2.1: an old boss that comes back mid-chapter, then the chapter's own boss, each with what it does.
-    for(const b of [...brief.returning,brief.boss].filter(Boolean)) {
-      const own=b===brief.boss,line=el('div','ag-brief-boss'+(own?'':' back'));
+    for(const b of [...brief.returning,...brief.finales]) {
+      const own=b.last,line=el('div','ag-brief-boss'+(own?'':' back'));
       line.append(art(b.id),el('b','',[b.last?'마지막 웨이브':'웨이브 '+b.wave,b.name,b.road].join(' · ')));
       // (keepTogether: no line of a boss's words starts with a lone '·', as '· 도토리를 먼저 주워요' did at 320 px.)
       if(b.gimmick) line.append(el('small','',keepTogether(b.gimmick)));

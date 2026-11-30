@@ -27,7 +27,7 @@ import { scheduledCount } from '../tools/balance.mjs';
 const ok = (sim, cmd) => assert.deepEqual(sim.cmd(cmd), { ok: true }, JSON.stringify(cmd));
 const clone = value => JSON.parse(JSON.stringify(value));
 function arena(chapter = 1) {
-  const c = { data: { MAP, TUNING: { ...TUNING, chapterHpMul: Array(5).fill(1), bossHpMul: Array(5).fill(1) } },
+  const c = { data: { MAP, TUNING: { ...TUNING, chapterHpMul: CHAPTERS.map(()=>1), bossHpMul: CHAPTERS.map(()=>1), speedMul: CHAPTERS.map(()=>1) } },
     foot: MAP.footprint, rng: 1, nextId: 1, tick: 0, revision: 0, seen: new Set(), cards: perkCatalog(PERKS),
     mob: new WeakMap(), coinMem: new WeakMap(), shotMem: new WeakMap(), towerMem: new WeakMap(),
     events: [], deaths: [], killWindow: [], lastMultiKillTick: null, heroCooldown: 0,
@@ -42,10 +42,10 @@ function arena(chapter = 1) {
 }
 const strike = (c, e, dtype, dmg = 10) => { const before = e.hp; hit(c, e, payload(c, null, null, null, dmg, dtype, true), e.x, e.z); return before - e.hp; };
 
-test('v2.2 rules version is 12: a v2.1 save (rules 11) is refused', () => {
-  assert.equal(RULES_VERSION, 12);
+test('rules 13 refuse a rules-12 campaign', () => {
+  assert.equal(RULES_VERSION,13);
   const save = createSim({ seed: 3 }).save();
-  assert.throws(() => createSim({ save: { ...save, rules: 11 } }), /badSave/);
+  assert.throws(() => createSim({ save: { ...save, rules: 12 } }), /badSave/);
 });
 
 test('v2 matchups: ants resist pinecones, crowned elites and bosses take sunbeams and darts harder', () => {
@@ -70,7 +70,7 @@ test('v2 surge: the preview names one ground lane, its groups pile up, the other
   for (const cp of [save.checkpoints.wave, save.checkpoints.chapter]) Object.assign(cp.wave, { nextMod: 'surge', nextChampions: [] });
   const sim = createSim({ save }), s = sim.state;
   const lane = s.wave.nextSurge, groups = WAVES[3][0].groups;
-  assert.ok(['S', 'E', 'W'].includes(lane), lane); // v2.1: crows fly the west road, a road like any other
+  assert.ok(s.openPaths.includes(lane), lane); // v2.1: crows fly the west road, a road like any other
   assert.deepEqual(s.wave.preview.filter(r => r.surge).map(r => r.pathId), [lane]);
   assert.equal(createSim({ save: clone(sim.save()) }).state.wave.nextSurge, lane);
   ok(sim, { type: 'callWave' });
@@ -78,15 +78,16 @@ test('v2 surge: the preview names one ground lane, its groups pile up, the other
   for (let i = 0; i < 6000 && s.wave.running[0]?.spawning; i++) {
     sim.step(DT);
     for (const e of sim.drainEvents()) if (e.type === 'spawn' && e.origin === 'scheduled') {
-      const enemy = s.enemies.find(x => x.id === e.id);
-      if (enemy) spawned[enemy.pathId] = (spawned[enemy.pathId] ?? 0) + 1;
+      spawned[e.pathId] = (spawned[e.pathId] ?? 0) + 1;
     }
   }
+  const expected={};
   for (const g of groups) {
     const air = MAP.paths.find(p => p.id === g.path).air;
     const mul = air ? 1 : g.path === lane ? WAVE.surgeMul : WAVE.surgeRest;
-    assert.equal(spawned[g.path], Math.round(g.count * TUNING.countMul[3] * mul), g.path);
+    expected[g.path]=(expected[g.path]??0)+Math.max(1,Math.round(g.count*TUNING.countMul[3]*mul));
   }
+  assert.deepEqual(spawned,expected);
   // Chapters before WAVE.surgeFrom never carry a surge.
   const early = clone(practiceSim(2, { seed: 3 }).save());
   early.checkpoints.wave.wave.nextMod = 'surge';
@@ -121,11 +122,16 @@ test('v2 endless replays the story arc: wave one is the opening mice at story de
   }
   assert.equal(others, 0);
   // Endless scales a story group to chapter 5 density and back (two roundings): within one mouse.
-  assert.ok(Math.abs(mice - Math.round(WAVES[0][0].groups[0].count * TUNING.countMul[0])) <= 1, String(mice));
+  assert.ok(Math.abs(mice - WAVES[0][0].groups.reduce((n,g)=>n+Math.round(g.count*TUNING.countMul[0]),0)) <= 1, String(mice));
 });
 
+const file=(enemy,path,count=6)=>({enemy,path,count,delay:12,interval:0.5,elite:false});
+function forecast(stage,...groups) {
+  return {WAVES:WAVES.map((ws,i)=>i===stage-1 ? ws.map(()=>({groups})) : ws)};
+}
+
 test('v2 branch advice: a chapter 1 sling facing weasel files gets the rapid ribbon', () => {
-  const sim = createSim({ seed: 1 }), s = sim.state;
+  const sim = createSim({ seed: 1,data:forecast(1,file('weasel','N')) }), s = sim.state;
   ok(sim, { type: 'skipIntro' });
   const p = s.plots.find(x => x.id === 'N3');
   Object.assign(s.hero, { x: p.padX, z: p.padZ });
@@ -141,7 +147,7 @@ test('v2 branch advice: a chapter 1 sling facing weasel files gets the rapid rib
 // south road of chapter 4 still marks the flip. With no ribbon the hint follower took the left card (flip).
 test('v2.1 branch advice: a Lv3 leaf trap gets the carpet ribbon on the chapter 2 east road and the flip on the chapter 4 south road', () => {
   for (const [chapter, plotId, key] of [[2, 'E2', 'B'], [4, 'S3', 'A']]) {
-    const sim = practiceSim(chapter, { seed: 5 }), s = sim.state, p = s.plots.find(x => x.id === plotId);
+    const sim = practiceSim(chapter, { seed: 5, data:chapter===2 ? forecast(2,file('mole','E'),file('weasel','E')) : forecast(4,file('beetle','S')) }), s = sim.state, p = s.plots.find(x => x.id === plotId);
     Object.assign(s.hero, { x: p.padX, z: p.padZ });
     for (let i = 0; i < 30; i++) sim.step(DT);
     ok(sim, { type: 'build', plotId, family: 'trap' });
@@ -206,10 +212,10 @@ test('v2 practice boards carry the average defence of the chapters before', () =
 
 test('v2 a surge wave whose champion stands in the piled group reloads under its own run seed', () => {
   const save = clone(practiceSim(4, { seed: 9 }).save()), cp = save.checkpoints.wave;
-  Object.assign(cp.wave, { latest: 30, latestIndex: 1, next: 31, nextMod: 'surge', nextChampions: [] });
+  Object.assign(cp.wave, { latest: 22, latestIndex: 3, next: 23, nextMod: 'surge', nextChampions: [] });
   delete cp.buildLeft;
   const lane = createSim({ save: clone(save) }).state.wave.nextSurge;
-  const groups = WAVES[3][2].groups, gi = groups.findIndex(g => g.path === lane && g.enemy !== 'ant');
+  const groups = WAVES[3][4].groups, gi = groups.findIndex(g => g.path === lane && g.enemy !== 'ant');
   assert.ok(gi >= 0, lane);
   const piled = Math.round(groups[gi].count * TUNING.countMul[3] * WAVE.surgeMul);
   cp.wave.nextChampions = [[gi, piled - 1]];
@@ -251,7 +257,7 @@ test('v2 orchards: acorn trees grow only on the orchard plots, and nothing else 
 test('v2 lane fit weighs HP by speed: chapter 2 weasel road no longer asks for cannons five to one', () => {
   // On an empty board (v2.2: the north road's rapid slings by the junction already answer the east runners on the
   // east road's last arm, so on the practice board the fit rightly leans to the cannon).
-  const sim = practiceSim(2, { seed: 5 });
+  const sim = practiceSim(2, { seed: 5,data:forecast(2,file('weasel','E',12),file('snail','E',1)) });
   sim.state.towers.length = 0;
   const options = sim.buildOptions('E2');
   const fit = family => options.find(o => o.family === family).fit;
@@ -259,7 +265,7 @@ test('v2 lane fit weighs HP by speed: chapter 2 weasel road no longer asks for c
 });
 
 test('v2 growth advice: grow the existing orchard, then the needed tower even while saving, then new pads', () => {
-  const sim = practiceSim(2, { seed: 5, manualUpgrade: true }), s = sim.state;
+  const sim = practiceSim(2, { seed: 5, manualUpgrade: true,data:forecast(2,file('mole','E'),file('mouse','N')) }), s = sim.state;
   const stand = (x, z) => { Object.assign(s.hero, { x, z }); for (let i = 0; i < 30; i++) sim.step(DT); };
   const build = (plotId, family) => {
     const p = s.plots.find(x => x.id === plotId);
@@ -417,7 +423,7 @@ test('v2.1 tiers: a species that returns in a later chapter is recoloured, tough
   const c = arena(2);
   const mouse = spawn(c, 'mouse', 'N', 1, false, 2), mole = spawn(c, 'mole', 'N', 1, false, 2);
   assert.deepEqual([mouse.tier, mole.tier], [1, 0]);
-  assert.ok(Math.abs(mouse.maxHp - ENEMIES.mouse.hp * TIERS[1].hp) < 1e-9);
+  assert.ok(Math.abs(mouse.maxHp - Math.min(ENEMIES.mouse.hp * TIERS[1].hp,16*1.45)) < 1e-9);
   assert.ok(Math.abs(mole.maxHp - ENEMIES.mole.hp) < 1e-9);
   assert.ok(TIERS.every((t, i) => !i || (t.hp > TIERS[i - 1].hp && t.prefix && t.tint !== 0xffffff)));
 });
@@ -567,23 +573,17 @@ test('v2.1 boss gimmicks: the mole king buries three towers and flanks, the crow
   assert.equal(guard.stunned, ENEMIES.kingbeetle.ability.stun);
 });
 
-test('v2.1 mid-chapter bosses: the boss of the chapter before returns once in chapters 2-5 at returnBossHp', () => {
-  for (let ch = 1; ch < 5; ch++) {
-    const mids = WAVES[ch].slice(0, -1).flatMap((w, j) => w.groups.filter(g => ENEMIES[g.enemy].boss).map(g => [j, g.enemy]));
-    assert.deepEqual(mids.map(m => m[1]), [CHAPTERS[ch - 1].boss], 'chapter ' + (ch + 1));
-    assert.ok(mids[0][0] >= 3);
-  }
-  assert.ok(TUNING.returnBossHp.slice(1).every(v => v > 0));
-  // In chapter 2 the returning boar is tougher than its chapter 1 self would be at this chapter's boss scale.
-  const sim = practiceSim(2, { seed: 2, manualUpgrade: true }), s = sim.state, bot = createBot(sim, { skill: 'normal', seed: 2 });
-  let boar = null;
-  for (let i = 0; i < 9 * 60 * 30 && !boar && s.phase !== 'lost'; i++) { bot.tick(1 / 30); sim.step(1 / 30); boar = s.enemies.find(e => e.type === 'boar'); }
-  assert.ok(boar, 'the boar returns');
-  assert.ok(Math.abs(boar.maxHp - ENEMIES.boar.hp * TUNING.returnBossHp[1]) < 1e-6);
+test('returning mid-stage bosses follow the mapped escorts and use the return scale', () => {
+  const expected=[[],[],['moleking'],[],[],['kingbeetle'],['crowking'],[]];
+  WAVES.forEach((waves,i)=>assert.deepEqual(waves.slice(0,-1).flatMap(w=>w.groups.filter(g=>ENEMIES[g.enemy].boss).map(g=>g.enemy)),expected[i]));
+  const c=arena(3); c.data.CHAPTERS=CHAPTERS; c.data.WAVES=WAVES;
+  const king=spawn(c,'moleking','N',16);
+  assert.equal(king.maxHp,ENEMIES.moleking.hp*TUNING.returnBossHp[2]);
 });
 
 test('v2.1 retry supplies: the n-th retry of the same wave brings n times retryGift (three at most); a new wave starts over', () => {
-  const sim = createSim({ seed: 3, practice: true }), s = sim.state;
+  const data={WAVES:[[{groups:[{enemy:'weasel',count:200,path:'N',interval:0.05,delay:0}]}]]};
+  const sim = createSim({ seed: 3, practice: true, data }), s = sim.state;
   const lose = () => { for (let i = 0; i < 200000 && s.phase !== 'lost'; i++) sim.step(DT); assert.equal(s.phase, 'lost'); };
   const retry = () => { const wave = s.wave.latest; ok(sim, { type: 'retry', from: 'wave' }); return wave; };
   // An empty village loses wave after wave: follow one wave through four retries.
@@ -603,12 +603,12 @@ test('v2.1 retry supplies: the n-th retry of the same wave brings n times retryG
   const save = clone(sim.save());
   assert.equal(save.checkpoints.wave.retried, WAVE.retryGiftSteps);
   assert.equal(save.checkpoints.chapter.retried, undefined);
-  assert.equal(createSim({ save }).state.money, s.money);
+  assert.equal(createSim({ save,data }).state.money, s.money);
   assert.throws(() => createSim({ save: { ...save, checkpoints: { ...save.checkpoints, wave: { ...save.checkpoints.wave, retried: WAVE.retryGiftSteps + 1 } } } }), /badSave/);
 });
 
 test('v2.1 advice: the ribbon and the todo line name the card that answers the threat; a road with no pad left says to sell', () => {
-  const sim = practiceSim(2, { seed: 5, manualUpgrade: true }), s = sim.state;
+  const sim = practiceSim(2, { seed: 5, manualUpgrade: true, data:forecast(2,file('mole','E'),file('mouse','N')) }), s = sim.state;
   const stand = (x, z) => { Object.assign(s.hero, { x, z }); for (let i = 0; i < 30; i++) sim.step(DT); };
   const trap = id => sim.buildOptions(id).find(o => o.family === 'trap');
   // Moles are coming down the east road and nothing there answers them.
@@ -645,7 +645,7 @@ test('v2.1 advice: a pad whose leaf trap misses the moles\' road gets neither th
   // approach on this fixture to exercise the no-counter fallback.
   const map=structuredClone(MAP);
   Object.assign(map.plots.find(p=>p.id==='N4'),{x:-15,z:-26,pad:[-15,-28.25]});
-  const sim = practiceSim(2, { seed:5, manualUpgrade:true, data:{MAP:map} }), s = sim.state;
+  const sim = practiceSim(2, { seed:5, manualUpgrade:true, data:{MAP:map,...forecast(2,file('mole','E'),file('mouse','N'))} }), s = sim.state;
   assert.deepEqual(s.wave.preview.find(row => row.pathId === 'E').threats, ['hidden']);
   assert.deepEqual(sim.buildOptions('H1').find(o => o.family === 'trap').lanes, ['N', 'E']);
   {
@@ -672,8 +672,8 @@ test('v2.1 balance tool: a crowned pack keeps its authored count at every chapte
   for (const [ch, j, g] of packs) for (const count of [TUNING.countMul[ch], 0.05, 20])
     assert.equal(scheduledCount(ch, j, g, count), g.count, 'chapter ' + (ch + 1) + ' wave ' + (j + 1));
   // An ordinary file still scales.
-  const file = WAVES[0][4].groups.find(g => !g.pack && g.enemy === 'weasel');
-  assert.equal(scheduledCount(0, 4, file, TUNING.countMul[0]), Math.round(file.count * TUNING.countMul[0]));
+  const file = WAVES[0][3].groups.find(g => !g.pack && g.enemy === 'weasel');
+  assert.equal(scheduledCount(0, 3, file, TUNING.countMul[0]), Math.round(file.count * TUNING.countMul[0]));
 });
 
 // v2.1 mid-chapter crunch (장 중간 고비): chapters 1-3 each have one set piece in wave 4 or 5 on roads open in that chapter.
@@ -683,7 +683,7 @@ test('v2.1 crunch waves: one per chapter 1-3, on open roads, never rolled, previ
   const TINY = { ...TUNING, countMul: TUNING.countMul.map(() => 0.05) };
   for (const chapter of [1, 2, 3]) {
     const waves = WAVES[chapter - 1], at = waves.findIndex(w => w.crunch), w = waves[at];
-    assert.ok(at === 3 || at === 4, 'chapter ' + chapter + ' crunch at wave ' + (at + 1));
+    assert.equal(at, [3,3,2][chapter-1], 'chapter ' + chapter + ' crunch at wave ' + (at + 1));
     assert.equal(waves.filter(x => x.crunch).length, 1);
     const open = CHAPTERS.slice(0, chapter).flatMap(c => c.newPaths), roads = [...new Set(w.groups.map(g => g.path))];
     assert.ok(/[가-힣]/.test(w.tip) && roads.every(id => open.includes(id)), 'chapter ' + chapter);

@@ -107,8 +107,21 @@ function readBest(saved) {
   // Accept current rows, grouped legacy rows, and the original ungrouped table.
   for (const row of [saved, ...legacyDifficulties.map(d => saved?.[d])]) {
     if (!row) continue;
-    best.times = best.times.map((time,i) => bestTimes(time,row.times?.[i]));
-    best.total = bestTimes(best.total,row.total);
+    // Earlier versions stored five-stage totals. Keep that course's best separately.
+    const previousCourse = Array.isArray(row.times) && row.times.length === 5 && CHAPTERS.length > 5;
+    const earlier=previousCourse ? row.times : row.legacyTimes;
+    if (Array.isArray(earlier)) best.legacyTimes=Array.from({length:5},(_,i)=>bestTimes(best.legacyTimes?.[i]??null,earlier[i]));
+    if (!previousCourse) best.times.forEach((time,i)=>{
+      const split=row.times?.[i];
+      if (!validRecordSeconds(split) || (time!=null && time<=split)) return;
+      best.times[i]=split;
+      const m=row.stageMvps?.[i+1], score=mvpScore(m?.family,m?.damage);
+      if (score) (best.stageMvps??={})[i+1]=score;
+      else if (best.stageMvps) delete best.stageMvps[i+1];
+    });
+    const legacy = bestTimes(best.legacyTotal ?? null, previousCourse ? row.total : row.legacyTotal);
+    if (legacy !== null) best.legacyTotal = legacy;
+    if (!previousCourse) best.total = bestTimes(best.total,row.total);
     if (validEndlessWave(row.endless)) best.endless = Math.max(best.endless,row.endless);
   }
   return best;
@@ -136,7 +149,14 @@ export function remember(state, storage = localStorage) {
   if (state.mode === 'endless') row.endless = Math.max(row.endless,state.endless.wave);
   else {
     state.stats.chapterTimes.slice(0,CHAPTERS.length).forEach((t,i)=>{
-      if (row.times[i] == null || t < row.times[i]) row.times[i] = t;
+      if (row.times[i] == null || t < row.times[i]) {
+        row.times[i] = t;
+        const stored=state.stageMvps?.[i+1];
+        const current=state.chapter===i+1 ? state.stats.chapterStats?.mvp : null;
+        const best=stored ? mvpScore(stored.family,stored.damage) : mvpScore(current?.family,current?.dmgDealt);
+        if (best) (row.stageMvps??={})[i+1]=best;
+        else if (row.stageMvps) delete row.stageMvps[i+1];
+      }
     });
     if (state.phase === 'victory' && (row.total == null || state.t < row.total)) row.total = state.t;
   }
@@ -145,7 +165,10 @@ export function remember(state, storage = localStorage) {
     if (state.mode === 'story' && state.phase === 'victory') {
       const actual = records(storage)[group];
       return actual.total === row.total && actual.endless === row.endless
-        && row.times.every((time, i) => time === actual.times[i]);
+        && row.times.every((time, i) => time === actual.times[i])
+        && row.legacyTotal===actual.legacyTotal && (row.legacyTimes??[]).every((time,i)=>time===actual.legacyTimes?.[i])
+        && Object.entries(row.stageMvps??{}).every(([stage,m])=>
+          m.family===actual.stageMvps?.[stage]?.family && m.damage===actual.stageMvps[stage].damage);
     }
     return true;
   }

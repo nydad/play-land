@@ -1,5 +1,5 @@
 import { CHAPTERS } from '../data/chapters.js';
-import { createSim } from '../sim/index.js';
+import { createSim, RULES_VERSION } from '../sim/index.js';
 import { normalizeMvpRows, remember, validRecordValues } from '../ui/share.js';
 
 const STORY = 'acorn-guard-save-v1';
@@ -9,12 +9,16 @@ const LOCK = 'acorn-guard-save';
 const HEARTBEAT = 5000;
 const EXPIRES = 15000;
 const RETRY = 2000;
+const LEGACY = Symbol('legacy');
+const noticeKey = 'acorn-guard-rules-' + RULES_VERSION + '-notice';
+const transition = '새 버전이라 이전 진행은 이어갈 수 없어요. 기록은 그대로 남아 있어요';
 const slotKey = mode => mode === 'endless' ? ENDLESS : STORY;
 
 function parseEntry(raw, mode, runId) {
   try {
     const save = JSON.parse(raw);
     if (!save) return null;
+    if (save.v === 1 && Number.isInteger(save.rules) && save.rules >= 0 && save.rules < RULES_VERSION) return LEGACY;
     const sim = createSim({ save, runId, manualUpgrade: true, holdIntro: true, nearTowers: true });
     if (sim.state.mode !== mode) return null;
     return { sim, checkpoint: save.checkpoints.wave ?? save.checkpoints.chapter,
@@ -42,7 +46,12 @@ function mergeRecord(records, state) {
     const times = row.stats.chapterTimes;
     for (let i = 0; i < Math.min(CHAPTERS.length, stats.chapterTimes.length); i++) {
       const time = stats.chapterTimes[i];
-      if (times[i] == null || time < times[i]) times[i] = time;
+      if (times[i] == null || time < times[i]) {
+        times[i] = time;
+        const best=i+1===state.chapter && stats.chapterStats?.mvp;
+        if (best) (row.stageMvps??={})[i+1]={family:best.family,damage:best.dmgDealt};
+        else if (row.stageMvps) delete row.stageMvps[i+1];
+      }
     }
     if (phase === 'victory') {
       row.t = row.phase === 'victory' ? Math.min(row.t, t) : t;
@@ -55,7 +64,7 @@ function mergeRecord(records, state) {
 export function createSaveStore({ disabled, toast, onChange, onStorageFailure, host = window }) {
   const tab = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
   const locks = host.navigator?.locks;
-  const warned = new Set(), quarantine = new Map();
+  const warned = new Set(), archives = new Map();
   const latest = new Map(), waiting = new Set();
   let active = null, prepared = null, owned = false, announced = false, observed = null, nextCheck = 0;
   const records = new Map();
@@ -111,9 +120,12 @@ export function createSaveStore({ disabled, toast, onChange, onStorageFailure, h
     retry();
   }
 
-  function markCorrupt(job) {
-    quarantine.set(job.mode, job);
-    warn('저장 기록을 읽을 수 없어서 새로 시작해요');
+  function classify(job, entry) {
+    if (entry && entry !== LEGACY) return entry;
+    job.legacy = entry === LEGACY;
+    archives.set(job.mode,job);
+    if (!job.legacy) warn('저장 기록을 읽을 수 없어서 새로 시작해요');
+    return null;
   }
   function readEntry(mode = 'story', runId) {
     if (disabled) return null;
@@ -122,21 +134,20 @@ export function createSaveStore({ disabled, toast, onChange, onStorageFailure, h
       let job = latest.get(mode);
       if (job && job.raw === undefined) {
         job.raw = disk;
-        if (job.pending && disk !== null && !parseEntry(disk, mode)) markCorrupt(job);
+        if (job.pending && disk !== null) classify(job,parseEntry(disk,mode));
       }
       if (!job || job.blocked || job.raw !== disk) {
         // A title/continue read acknowledges a new revision for the next run.
         // Work queued by the old run must never inherit that permission.
-        if (job) { job.blocked = true; waiting.delete(job); quarantine.delete(mode); }
+        if (job) { job.blocked = true; waiting.delete(job); archives.delete(mode); }
         job = newSlot(mode, disk);
       }
       const raw = job.pending ?? disk;
       if (raw === null) return null;
       const entry = parseEntry(raw, mode, runId);
-      if (!entry && raw === disk) markCorrupt(job);
-      return entry;
+      return raw === disk ? classify(job,entry) : entry;
     } catch { storageFailed(); return undefined; }
-    finally { if (quarantine.size) retry(); }
+    finally { if (archives.size) retry(); }
   }
 
   function matches(job, disk) {
@@ -145,7 +156,7 @@ export function createSaveStore({ disabled, toast, onChange, onStorageFailure, h
     job.blocked = true;
     job.pending = job.remove = null;
     waiting.delete(job);
-    quarantine.delete(job.mode);
+    archives.delete(job.mode);
     if (active === job && owned) { releaseDue = true; owned = false; }
     toast('다른 탭에서 바뀐 기록이 있어요. 여기서는 저장하지 않아요');
     return false;
@@ -157,24 +168,40 @@ export function createSaveStore({ disabled, toast, onChange, onStorageFailure, h
     const disk = storage.getItem(slotKey(job.mode));
     if (job.raw === undefined) {
       job.raw = disk;
-      if (disk !== null && !parseEntry(disk, job.mode)) markCorrupt(job);
+      if (disk !== null) classify(job,parseEntry(disk,job.mode));
     }
     job.starting = false;
     matches(job, disk);
   }
 
   function repair(storage, now) {
-    for (const [mode, job] of quarantine) {
+    for (const [mode, job] of archives) {
       const key = slotKey(mode);
       try {
         if (!matches(job, storage.getItem(key))) continue;
-        storage.setItem(key + '-bad', job.raw);
+        if (job.legacy) {
+          // Archive before releasing the active slot, including when storage is full.
+          let dest=key+'-legacy', n=1;
+          let archived=storage.getItem(dest);
+          while (archived!==null && archived!==job.raw) {
+            dest=key+'-legacy-'+(++n);
+            archived=storage.getItem(dest);
+          }
+          if (archived!==job.raw) {
+            storage.setItem(dest,job.raw);
+            if (storage.getItem(dest)!==job.raw) throw Error('Legacy archive write failed');
+          }
+          if (storage.getItem(noticeKey)===null) {
+            storage.setItem(noticeKey,'1');
+            warn(transition);
+          }
+        } else storage.setItem(key+'-bad',job.raw);
         storage.removeItem(key);
         job.raw = null;
-        quarantine.delete(mode);
+        archives.delete(mode);
       } catch { storageFailed(); }
     }
-    maintenanceAt = quarantine.size ? now + RETRY : 0;
+    maintenanceAt = archives.size ? now + RETRY : 0;
   }
 
   function writeSlot(job, storage, remove) {
@@ -202,7 +229,7 @@ export function createSaveStore({ disabled, toast, onChange, onStorageFailure, h
     for (const job of due) job.retryAt = now + RETRY;
     const recordDue = records.size && now >= recordRetryAt;
     if (recordDue) recordRetryAt = now + RETRY;
-    const repairDue = quarantine.size && now >= maintenanceAt;
+    const repairDue = archives.size && now >= maintenanceAt;
     if (repairDue) maintenanceAt = now + RETRY;
     try {
       const storage = host.localStorage;
@@ -222,7 +249,7 @@ export function createSaveStore({ disabled, toast, onChange, onStorageFailure, h
         if (!heartbeat(storage, lease, now)) return;
         if (takingOver && !starting) matches(active, storage.getItem(slotKey(active.mode)));
       } else if (foreign(lease, now)) return; // Title retries never claim a lease.
-      if (quarantine.size && (repairDue || due.length || starting)) repair(storage, now);
+      if (archives.size && (repairDue || due.length || starting)) repair(storage, now);
       let changed = false;
       if (recordDue) {
         for (const [key, row] of records) {
@@ -236,7 +263,7 @@ export function createSaveStore({ disabled, toast, onChange, onStorageFailure, h
             if (job === active) continue; // Its observation already failed this grant.
             observeStart(job, storage);
           }
-          if (quarantine.get(job.mode) === job) continue;
+          if (archives.get(job.mode) === job) continue;
           const remove = job.remove && !records.has(job.remove);
           if (job.pending || remove) { writeSlot(job, storage, remove); changed = true; }
           if (!job.pending && !job.remove) waiting.delete(job);
@@ -249,7 +276,7 @@ export function createSaveStore({ disabled, toast, onChange, onStorageFailure, h
     const now = Date.now();
     if (disabled || requested || now < lockRetryAt) return;
     const leaseDue = releaseDue || (active && !active.blocked && !pageHidden && now >= nextCheck);
-    const repairDue = quarantine.size && now >= maintenanceAt;
+    const repairDue = archives.size && now >= maintenanceAt;
     const recordDue = records.size && now >= recordRetryAt;
     if (!recordDue && !leaseDue && !repairDue && (!waiting.size || !Array.from(waiting).some(job => now >= job.retryAt))) return;
     if (!locks?.request) { service(); return; }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim, RULES_VERSION } from '../src/sim/index.js';
-import { COIN, CRATE, DT, PAD, SKILL_CHAPTER, ULT, WAVE } from '../src/data/constants.js';
+import { COIN, CRATE, DT, ENDLESS, PAD, SKILL_CHAPTER, ULT, WAVE } from '../src/data/constants.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { PERKS } from '../src/data/perks.js';
@@ -109,7 +109,7 @@ test('previously banked boost decays, replays and still affects fire rate',()=>{
   const rate=TOWERS.sling.branches.A.levels[1].rate;
   assert.equal(shotsInTenSeconds(0),1+Math.floor(599*DT*rate));
   assert.equal(shotsInTenSeconds(saved),1+Math.floor(599*DT*rate*1.5));
-  assert.equal(RULES_VERSION,12);
+  assert.equal(RULES_VERSION,13);
   assert.throws(()=>createSim({data,save:{...save,rules:8}}),/badSave/);
   for (const invalid of [-1,30.01]) {
     save.checkpoints.wave.towers[0].overdrive=invalid;
@@ -301,14 +301,14 @@ test('depth 8 - endless funds 25 seconds of preparation and replays wave one at 
     Object.assign(sim.state.hero,{x:-32,z:-2});
     ticks(sim,ticksFor(25)-ticksFor(PAD.dwell)-1); assert.equal(sim.state.wave.latest,0); assert.equal(sim.state.enemies.length,0);
     ticks(sim,1);
-    assert.equal(sim.state.wave.latest,51); assert.equal(sim.state.endless.current,1);
+    assert.equal(sim.state.wave.latest,ENDLESS.offset+1); assert.equal(sim.state.endless.current,1);
     near(sim.state.wave.hpMul,WAVE.growth**(1+8)*(sim.state.wave.mod==='swarm'?0.6:1));
     assert.equal(sim.state.money,4000-levelCost('sling',1));
   }
   assert.deepEqual(restored.state.wave,fresh.state.wave);
   const called=createSim({data,seed:5,mode:'endless'}); cmd(called,'skipIntro'); ticks(called,60);
   const bonus=called.state.wave.callBonus;
-  assert.equal(bonus,Math.floor(24*(COIN.callBase+COIN.callStep*51)));
+  assert.equal(bonus,Math.floor(24*(COIN.callBase+COIN.callStep*(ENDLESS.offset+1))));
   cmd(called,'ready');
   const resumed=createSim({data,save:called.save()});
   assert.equal(resumed.state.phase,'countdown'); near(resumed.state.wave.nextIn,WAVE.retry);
@@ -352,7 +352,7 @@ test('endless Ready preserves a banked boost and the build clock after walking t
   assert.equal(replay.state.towers[0].overdrive,tower.overdrive);
   assert.ok(!replay.drainEvents().some(e=>e.type==='coinSpawn'));
   ticks(replay,1);
-  assert.equal(replay.state.wave.latest,51);
+  assert.equal(replay.state.wave.latest,ENDLESS.offset+1);
   assert.equal(replay.state.money,sim.state.money);
   assert.equal(replay.state.towers[0].overdrive,tower.overdrive);
   assert.deepEqual(replay.checkpoints.wave.fever,wave.fever);

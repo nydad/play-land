@@ -1,4 +1,4 @@
-import { ENEMIES, TIERS, TIER_TRAIT, tierOf } from '../data/enemies.js';
+import { ENEMIES, TIERS, TIER_TRAIT, tierOf, storyHealth } from '../data/enemies.js';
 import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT } from '../data/constants.js';
 import { newId, dec, dist2, position, Grid } from './world.js';
 
@@ -15,13 +15,17 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
   if (boss) {
     // v2.1: a boss of an earlier chapter that returns mid-chapter uses returnBossHp (its own base HP scaled
     // to this chapter); the chapter's own boss and endless bosses keep bossHpMul.
-    const own=c.s.mode==='endless' || !c.data.CHAPTERS || c.data.CHAPTERS[c.s.chapter-1]?.boss===type;
+    const own=c.s.mode==='endless' || !c.data.CHAPTERS || (c.data.CHAPTERS[c.s.chapter-1]?.bosses ?? [c.data.CHAPTERS[c.s.chapter-1]?.boss]).includes(type) &&
+      wave===c.data.WAVES.slice(0,c.s.chapter).reduce((n,w)=>n+w.length,0);
     mul = (own ? c.data.TUNING.bossHpMul[c.s.chapter-1] : c.data.TUNING.returnBossHp?.[c.s.chapter-1] ?? 1)*DIFFICULTY[c.s.difficulty].hp;
     if (c.s.mode==='endless') mul *= Math.min(ENDLESS.maxMultiplier,ENDLESS.bossGrowth ** Math.min(120,(wave-ENDLESS.offset)/ENDLESS.bossEvery));
   }
   // v2.1: a returning species wears the chapter's tier (colour in the view) and is tougher for it.
   const tier = boss ? 0 : tierOf(type,c.s.chapter);
-  const maxHp = a.hp*mul*(elite ? WAVE.eliteHp : 1)*TIERS[tier].hp, flying = a.traits.includes('flying');
+  const campaign=c.s.mode==='story' && c.data.TUNING.roadFactor?.[pathId]!==undefined;
+  const factor=campaign ? c.data.TUNING.roadFactor[pathId] : 1;
+  const maxHp=campaign && !boss ? storyHealth(type,c.s.chapter,factor,mul,elite,WAVE.eliteHp) :
+    a.hp*mul*factor*(elite ? WAVE.eliteHp : 1)*TIERS[tier].hp, flying = a.traits.includes('flying');
   const e = { id:fromId ?? newId(c),type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:a.armor,size:a.size*(elite?WAVE.eliteSize:1),
     elite,boss,flying,hidden:a.traits.includes('hidden'),revealed:false,rolling:false,rushWarn:false,rush:false,frozen:0,stunned:0,slow:0,wet:0,poison:0,
     hitT:99,hitX:0,hitZ:0,pouch:0,ability:null,abilityT:0,pathId,d,spawnT:0,tier,bare:0,
@@ -65,12 +69,12 @@ export function queueReinforcements(c,wave,type,pathId,count) {
     queue.push({type,pathId,at});
   }
 }
-export function releaseReinforcements(c,row,occupied) {
+export function releaseReinforcements(c,row,occupied,fieldLimit=WAVE.fieldLimit) {
   const queue=row.reinforcements;
   if (!queue?.length) return;
   let keep=0;
   for (const a of queue) {
-    if (a.at>c.tick || occupied.has(a.pathId)) { queue[keep++]=a; continue; }
+    if (c.s.enemies.length>=fieldLimit || a.at>c.tick || occupied.has(a.pathId)) { queue[keep++]=a; continue; }
     spawn(c,a.type,a.pathId,row.globalIndex,false,0,0,'summon');
     occupied.add(a.pathId);
   }

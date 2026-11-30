@@ -1,3 +1,4 @@
+import { TARGETS, stageMinutes, campaignMinutes } from './targets.mjs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -45,7 +46,7 @@ const labels = {
 
 export function parseOptions(argv, allowSkill = true) {
   // --from=N starts the seeds at N (validation runs use 11–15, D20); reports still number them 1…seeds.
-  const options = { ...(allowSkill && { skill: 'normal' }), seeds: 3, from: 1, chapters: [1, 2, 3, 4, 5], json: null };
+  const options = { ...(allowSkill && { skill: 'normal' }), seeds: 3, from: 1, chapters: TARGETS.map((_,i)=>i+1), json: null };
   for (const arg of argv) {
     const m = /^--(skill|seeds|from|chapters|json)=(.+)$/.exec(arg);
     if (!m || !Object.hasOwn(options, m[1])) throw Error('옵션을 확인해 주세요. ' + arg);
@@ -58,9 +59,9 @@ export function parseOptions(argv, allowSkill = true) {
       if (!/^\d+$/.test(value) || !Number.isSafeInteger(options.seeds) || options.seeds < 1)
         throw Error('씨앗 수는 양의 정수로 입력해 주세요.');
     } else if (key === 'chapters') {
-      const range = /^([1-5])(?:-([1-5]))?$/.exec(value);
-      if (!range || Number(range[2] ?? range[1]) < Number(range[1])) throw Error('장 범위는 1-5처럼 입력해 주세요.');
-      options.chapters = [1, 2, 3, 4, 5].filter(n => n >= +range[1] && n <= +(range[2] ?? range[1]));
+      const range = /^([1-8])(?:-([1-8]))?$/.exec(value);
+      if (!range || Number(range[2] ?? range[1]) < Number(range[1])) throw Error('스테이지 범위는 1-8처럼 입력해 주세요.');
+      options.chapters = TARGETS.map((_,i)=>i+1).filter(n => n >= +range[1] && n <= +(range[2] ?? range[1]));
     } else options[key] = value;
   }
   if (allowSkill && ![...skills, 'all'].includes(options.skill)) throw Error('솜씨는 normal, good, lazy, all 중 하나로 골라 주세요.');
@@ -541,9 +542,9 @@ function targets(runs, summary, chapters) {
     const descriptions = bounds.map(describe);
     check(name, new Set(descriptions).size === 1 ? descriptions[0] : descriptions.join('/'), values, normal.length);
   }
-  metric('처치/분', 'killsMin', ch => [[80, 80, 100, 110, 130][ch - 1], null]);
+  metric('처치/분', 'killsMin', ch => [TARGETS[ch-1].killsMin, null]);
   metric('타격/초', 'hitsSec', ch => [ch === 1 ? 6 : 10, null], [1, 2]);
-  metric('동시 적 최대', 'peak', () => [60, null], [1]);
+  metric('동시 적 최대', 'peak', () => [null, 300], chapters, true);
   metric('첫 처치(초)', 'firstKill', () => [null, 25], [1]); // §20.D D21
   metric('구매 간격 중앙(초)', 'buyGap', () => [null, 20], [1]);
   metric('구매 간격 최대(초)', 'buyMax', () => [null, 60], [1]);
@@ -551,10 +552,10 @@ function targets(runs, summary, chapters) {
   metric('폭격 충전(초)', 'charge', () => [35, 60]);
   metric('행운 순간/분', 'luckMin', () => [1, null]);
   metric('큰 순간 간격 최대(초)', 'bigMax', () => [null, 60], [...chapters, 'overall']);
-  metric('전체 시간(분)', 'minutes', () => [55, 65], ['overall']);
+  metric('스테이지 시간(분)', 'minutes', () => stageMinutes);
+  metric('전체 시간(분)', 'minutes', () => campaignMinutes, ['overall']);
   metric('종료 곳간(%)', 'hp', ch => {
-    const target = 90 - 10 * ch, tolerance = ch <= 2 ? 10 : 15;
-    return [target - tolerance, target + tolerance];
+    return TARGETS[ch-1].barn;
   });
   metric('피버 시간(%)', 'feverPct', () => [10, 20], chapters, true);
   metric('종료 지갑', 'wallet', () => [null, 3000], [1, 2, 3, 4], true);
@@ -589,7 +590,7 @@ function print(report) {
   console.log('규칙 ' + report.rules + ' · 씨앗 1–' + report.options.seeds +
     ' · 중앙값 [최소–최대] · 두 값이 같으면 한 번만 표시해요.');
   const columnIds = [...chapters, 'overall'];
-  const heading = ch => ch === 'overall' ? '전체' : ch + '장';
+  const heading = ch => ch === 'overall' ? '전체' : '스테이지 ' + ch;
   for (const [skill, columns] of Object.entries(report.summary)) {
     const peers = report.runs.filter(r => r.skill === skill);
     console.log('\n' + skill + ' | ' + columnIds.map(heading).join(' | '));

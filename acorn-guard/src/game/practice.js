@@ -2,7 +2,7 @@ import { CHAPTERS } from '../data/chapters.js';
 import { WAVES } from '../data/waves.js';
 import { TUNING } from '../data/tuning.js';
 import { MAP } from '../data/map.js';
-import { SKILL_CHAPTER } from '../data/constants.js';
+import { SKILL_CHAPTER, STAR } from '../data/constants.js';
 import { levelCost, TOWERS } from '../data/towers.js';
 import { createSim } from '../sim/index.js';
 import { heroAtStage } from '../sim/perks.js';
@@ -14,6 +14,7 @@ const garrisons = [
   [['E3','trap','B'], ['H1','sling','A'], ['E5','cannon','A'], ['E2','fountain','A'], ['N1','trap','A'], ['E4','sling','B'], ['E1','cannon','A']],
   [['W3','trap','B'], ['W1','hive','B'], ['H2','sling','A'], ['W2','sling','A'], ['W4','hive','A']],
   [['S2','shroom','A'], ['H3','cannon','A'], ['S3','fountain','A'], ['H4','sling','A'], ['W2','shroom','A']],
+  [['F1','mirror','B'], ['F2','mirror','A'], ['N4','mirror','A']],
 ];
 
 export function practiceSim(chapter, options) {
@@ -30,9 +31,24 @@ export function practiceSim(chapter, options) {
   cp.wave = { latest: previousWaves, latestIndex: -1, next: previousWaves + 1, hpMul: 1, mod: null, nextMod: null };
   cp.openPaths = [...new Set(chapters.flatMap(c => c.newPaths))];
   cp.unlocked = [...new Set(chapters.flatMap(c => c.unlock))];
-  cp.seen = [...new Set(chapters.slice(0, -1).flatMap(c => [...c.newEnemies, c.boss].filter(Boolean)))];
+  cp.seen = [...new Set(chapters.slice(0, -1).flatMap(c => [...c.newEnemies, ...(c.bosses ?? [c.boss])].filter(Boolean)))];
   cp.money += (stages[chapter - 1].gift ?? 0) + 300 * (chapter - 1);
   Object.assign(cp.hero,heroAtStage({WAVES:waves,TUNING:options?.data?.TUNING??TUNING},chapter));
+  const carried=['heroDmg','auraRange','slingRate','honeyWide','hiveBee','allRange','wetShock'];
+  const catalog=options?.data?.PERKS;
+  cp.perks.owned=carried.slice(0,chapter-1).filter(id=>!catalog || catalog.some(p=>p.id===id)).map(id=>({id,stacks:1}));
+  // A player who invested earlier level-up choices in the army can carry a stronger
+  // board for the same sites and tower budget. These are all common cards, capped at three.
+  if (options?.combatPerks) {
+    const choices=['allDmg','allRange','slingRate','cannonRadius','allDmg','allRange','slingRate','cannonRadius',
+      'allDmg','allRange','hiveBee','shroomChain','slingRate','hiveBee','heroDmg','hiveBee','cannonRadius','shroomChain','heroDmg'];
+    const counts=new Map();
+    for (const id of choices.slice(0,cp.hero.level-1)) {
+      if (!catalog || catalog.some(p=>p.id===id)) counts.set(id,(counts.get(id)??0)+1);
+    }
+    cp.perks.owned=Array.from(counts,([id,stacks])=>({id,stacks}));
+    cp.money-=300*(chapter-1); // This board took combat cards in place of acorn bags.
+  }
   cp.hero.ult = chapter >= SKILL_CHAPTER.ult ? 0.6 : 0;
   const placed = new Map(), unlocked = new Set();
   const plots = (options?.data?.MAP ?? MAP).plots;
@@ -58,9 +74,16 @@ export function practiceSim(chapter, options) {
   for (const [plotId, { type, level, key }] of placed) {
     const branch = level >= 4 ? key : null;
     const id = cp.nextId++;
-    const invested = Array.from({ length: level }, (_, j) => levelCost(type, j + 1)).reduce((a, b) => a + b);
+    const starUps = [];
+    if (level === 5 && chapter >= 6 && type !== 'tree' && (id + chapter) % 3 === 0) {
+      const rewards = STAR.pools[TOWERS[type].kind];
+      for (let n = 0; n < Math.min(chapter - 5, STAR.max); n++) starUps.push({result:rewards[n % rewards.length],jackpot:false});
+    }
+    const starCost = starUps.reduce((sum, _, i) => sum + Math.round(levelCost(type, 5) * STAR.priceMul[i]), 0);
+    const invested = starCost + Array.from({ length: level }, (_, j) => levelCost(type, j + 1)).reduce((a, b) => a + b);
     cp.towers.push({ id, plotId, type, level, branch, branchId: branch ? TOWERS[type].branches[branch].id : null,
-      invested, targetMode: 'first', dmgDealt: 0, chapterDamage: 0, kills: 0, cooldown: 0, pulses: 0 });
+      invested, starUps, ...(chapter>=6 && level===5 && {levelRoll:{result:STAR.traits[type],jackpot:false}}),
+      targetMode: 'first', dmgDealt: 0, chapterDamage: 0, kills: 0, cooldown: 0, pulses: 0 });
     checkpoints.get(plotId).towerId = id;
   }
   save.checkpoints.chapter = cp;

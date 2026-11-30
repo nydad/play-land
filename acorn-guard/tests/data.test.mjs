@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateData, checkMap, checkCoverage, checkTuning, checkWaves, openingPlot } from '../tools/validate-data.mjs';
+import { validateData, checkMap, checkCoverage, checkTuning, checkWaves, checkPressure, openingPlot } from '../tools/validate-data.mjs';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
 import { CHAPTERS } from '../src/data/chapters.js';
@@ -10,8 +10,9 @@ import { ENEMY_INTRO, TIPS } from '../src/data/text.js';
 import { clearingFrame, FOV, PITCH } from '../src/view/framing.js';
 import { MAP } from '../src/data/map.js';
 import { routes, coverage } from '../src/sim/world.js';
-import { ENDLESS, HIGH_GROUND, TRAP } from '../src/data/constants.js';
+import { ENDLESS, HIGH_GROUND, TRAP, WAVE } from '../src/data/constants.js';
 import { TUNING } from '../src/data/tuning.js';
+import { TARGETS, SNAPSHOTS, stageMinutes, campaignMinutes } from '../tools/targets.mjs';
 
 test('production map, waves, chapters, perks, copy and tuning satisfy the content validator',()=>{
   assert.deepEqual(validateData(),[]);
@@ -176,7 +177,7 @@ test('stage overview fits every open clearing, mouth and six-metre canopy on bot
     const aspect=width/height;
     for (const {id} of CHAPTERS) {
       const frame=clearingFrame(MAP.regions,id,aspect);
-      assert.equal(frame.distance,distances[id-1]);
+      assert.equal(frame.distance,distances[Math.min(id,distances.length)-1]);
       if (id===1) assert.deepEqual([frame.x,frame.z],[-4.75,-12.5]);
       if (id===5) assert.deepEqual([frame.x,frame.z],[0.5,-10]);
       const fits=(x,y,z)=>{
@@ -191,4 +192,27 @@ test('stage overview fits every open clearing, mouth and six-metre canopy on bot
       fits(tree.x,2.2,tree.z);
     }
   }
+});
+
+
+test('pressure validator rejects flat exposure-adjusted health even with six waves and every road',()=>{
+  assert.deepEqual(checkPressure(),[]);
+  const weaker={...TUNING,chapterHpMul:[...TUNING.chapterHpMul],bossHpMul:[...TUNING.bossHpMul]};
+  weaker.chapterHpMul[6]*=0.1;
+  weaker.bossHpMul[6]*=0.1;
+  assert.ok(checkPressure(WAVES,weaker).some(msg=>msg.startsWith('stage 7 ')));
+  const waves=structuredClone(WAVES);
+  for(const g of waves[3][1].groups) g.path='N';
+  assert.ok(checkWaves(waves).some(msg=>msg.includes('front HP share')));
+});
+
+test('recorded normal snapshots clear the density, barn, duration and midgame packet checks',()=>{
+  assert.equal(SNAPSHOTS.length,CHAPTERS.length);
+  const within=(value,[min,max])=>value>=min && value<=max;
+  for (const [i,sample] of SNAPSHOTS.entries()) {
+    assert.ok(sample.killsMin>=TARGETS[i].killsMin && sample.peak<=WAVE.fieldLimit);
+    assert.ok(within(sample.barn,TARGETS[i].barn) && within(sample.minutes,stageMinutes));
+    if (i>=2 && i<=5) assert.ok(sample.packetWindows>0 && sample.quietWindows>0);
+  }
+  assert.ok(within(SNAPSHOTS.reduce((sum,s)=>sum+s.minutes,0),campaignMinutes));
 });

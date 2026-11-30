@@ -370,7 +370,8 @@ test('v2.1 mole beat: every mole hides 2.4 s and peeks 1.2 s on sim time; the he
   }
 });
 test('v2.1 leaf trap: selling takes its traps away, a retry and a new chapter clear them, every wave starts with full stocks',()=>{
-  const sim=practiceSim(3,{seed:4,manualUpgrade:true}), s=sim.state;
+  const data={CHAPTERS:CHAPTERS.map(ch=>({...ch,buildTime:25}))};
+  const sim=practiceSim(3,{seed:4,manualUpgrade:true,data}), s=sim.state;
   assert.equal(s.phase,'build');
   const traps=s.towers.filter(t=>t.type==='trap');
   assert.deepEqual(traps.map(t=>t.plotId+'/'+t.branchId).sort(),['E3/carpet','N1/flip']);
@@ -994,10 +995,10 @@ test('ult cones scale boss damage and charge uses the chapter cost after unlock'
   near(boss.maxHp-boss.hp,blastDamage(raw*0.35,boss));
   near(escort.maxHp-escort.hp,blastDamage(raw,escort)); near(c.s.hero.ult,0);
   c.s.hero.casting=0;
-  const costs=[100,200,300,400,500];
+  const costs=CHAPTERS.map(ch=>100*ch.id);
   for (const cost of [200,costs]) {
     c.data.TUNING.ultCost=cost;
-    for (let ch=1;ch<=5;ch++) {
+    for (let ch=1;ch<=CHAPTERS.length;ch++) {
       c.s.chapter=ch; c.s.wave.hpMul=2; c.s.hero.ult=0;
       strike(c,boss,10,'elec'); // beam and pierce carry the v2 tank bonus
       const expected=ch<SKILL_CHAPTER.ult ? 0 : 10/(2*(Array.isArray(cost)?cost[ch-1]:cost));
@@ -1332,7 +1333,7 @@ test('barn zero on the boss kill tick takes precedence over victory and perk off
   assert.equal(sim.state.barn.hp,0); assert.equal(sim.state.phase,'lost'); assert.equal(sim.step(0.25),0);
 });
 
-test('all five chapters transition through their public phases and preserve towers and wallet plus gift',()=>{
+test('all eight stages transition through their public phases and preserve towers and wallet plus gift',()=>{
   const data=quietField(400);
   data.CHAPTERS=CHAPTERS;
   data.WAVES=CHAPTERS.map(ch=>[wave(group(ch.boss,1,'N',2))]);
@@ -1341,10 +1342,10 @@ test('all five chapters transition through their public phases and preserve towe
   const sim=createSim({data,seed:1}),s=sim.state;
   sample(sim,{type:'skipIntro'}); ticks(sim,ticksFor(PAD.dwell));
   sample(sim,{type:'build',plotId:'P0',family:'sling'});
-  for (let ch=1;ch<=5;ch++) {
+  for (let ch=1;ch<=CHAPTERS.length;ch++) {
     assert.equal(s.chapter,ch);
-    until(sim,()=>s.phase===(ch===5?'victory':'chapterClear'),4000);
-    if (ch===5) {
+    until(sim,()=>s.phase===(ch===CHAPTERS.length?'victory':'chapterClear'),4000);
+    if (ch===CHAPTERS.length) {
       assert.equal(sim.checkpoints.wave.cleared,undefined);
       break;
     }
@@ -1359,7 +1360,7 @@ test('all five chapters transition through their public phases and preserve towe
     assert.equal(s.phase,'chapterIntro'); sample(sim,{type:'skipIntro'}); assert.equal(s.phase,'build');
     sample(sim,{type:'ready'});
   }
-  assert.equal(s.stats.chapterTimes.length,5);
+  assert.equal(s.stats.chapterTimes.length,CHAPTERS.length);
 });
 
 test('chapter checkpoints preserve the gift during build and replay the chapter-one opening',()=>{
@@ -1860,7 +1861,7 @@ test('bot rerolls follow planned families, all-common offers and lazy play',()=>
 });
 
 test('rules version 9 round-trips luck state and rejects old rules or invalid saved luck',()=>{
-  const save=createSim().save(); assert.equal(RULES_VERSION,12); assert.equal(save.rules,RULES_VERSION);
+  const save=createSim().save(); assert.equal(RULES_VERSION,13); assert.equal(save.rules,RULES_VERSION);
   for (const rules of [5,6,7,8,11]) assert.throws(()=>createSim({save:{...save,rules}}),/badSave/);
   for (const change of [cp=>cp.fever.gauge=1.01,cp=>cp.fever.t=FEVER.duration+DT,cp=>cp.feverGrace=-1,
     cp=>cp.wave.nextMod='other',cp=>cp.rain={ticks:-1,remaining:10}]) {
@@ -2102,7 +2103,7 @@ test('endless exhausted perk pool offers the fallback and picking it awards chap
   data.CHAPTERS=CHAPTERS;
   data.MAP.paths=MAP.paths.map(p=>({...p,points:[[-12.5,-8],[-12.5,-25],[0,-3.6]]}));
   data.MAP.barn={...MAP.barn,doors:{N:[-12.5,-5.75]}};
-  data.TUNING={...TUNING,chapterHpMul:Array(5).fill(0.0001),xpBase:1};
+  data.TUNING={...TUNING,chapterHpMul:CHAPTERS.map(()=>0.0001),xpBase:1};
   data.PERKS=[{id:'only',rarity:'common',tags:[],max:1,name:'응원',desc:'응원해요',effect:{kind:'heroStat',stat:'dmg',mul:1.2}}];
   const save=createSim({data,mode:'endless',seed:8}).save();
   save.checkpoints.wave.perks.owned=[{id:'only',stacks:1}];
@@ -2143,8 +2144,8 @@ test('endless wave index saturates and replays a loadable final wave', () => {
   const cp = save.checkpoints.wave;
   for (const repeated of [false, true]) {
     const latest = repeated ? ceiling : ceiling - 1;
-    Object.assign(cp.wave, { latest, latestIndex: latest - 51, next: ceiling });
-    cp.endless = { wave: ceiling, current: latest - 50 };
+    Object.assign(cp.wave, { latest, latestIndex: latest - ENDLESS.offset - 1, next: ceiling });
+    cp.endless = { wave: ceiling, current: latest - ENDLESS.offset };
     save.run.endlessBest = ceiling;
     const sim = createSim({ save });
     sample(sim, { type: 'callWave' });

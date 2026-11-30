@@ -73,6 +73,13 @@ async function exercise(page) {
   clean();
 
   // 3.0.6: the HUD's 초소 설명 (H) stops the run and lists the towers and their pairings; Esc picks the run up again.
+  // A continued save waits on its stage briefing, where H does nothing; its button starts the stage.
+  const screen = () => page.evaluate(() => document.querySelector('.ag-overlay').dataset.screen);
+  if (await screen() === 'intro') {
+    await page.keyboard.press('h');
+    assert.equal(await screen(), 'intro', 'the guide must not open over a briefing');
+    await page.getByRole('button', { name: '확인하고 시작' }).click();
+  }
   await page.keyboard.press('h');
   await page.locator('.ag-towers .ag-synergy').first().waitFor();
   const frozen = (await sample()).t;

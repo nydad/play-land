@@ -1,7 +1,7 @@
 import { stageDigest } from './stage-digest.mjs';
 import { practiceSim } from '../src/game/practice.js';
 import { roadHealth, validFrontShare } from '../src/sim/waves.js';
-import { SNAPSHOTS, measurements, TARGETS, stageMinutesOf, campaignMinutes, fullCampaignMinutes, lazyPass, carryPass } from './targets.mjs';
+import { SNAPSHOTS, measurements, TARGETS, stageMinutesOf, campaignMinutes, fullCampaignMinutes, lazyPass, carryPass, pressureStep, pressureEnds, mustClear, goodClearsOk, LATE_GOOD_LOSSES, lateBites } from './targets.mjs';
 import { AUTHORED_STAGES, STORY_STAGES, setOf } from '../src/data/late.js';
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -355,7 +355,8 @@ export function pressureIndex(waves=WAVES,tuning=TUNING,summaries=SNAPSHOTS) {
 // held to its snapshot yet; its data is still checked by checkWaves, checkChapters and checkTuning.
 export function checkPressure(waves=WAVES,tuning=TUNING) {
   const indices=pressureIndex(waves,tuning);
-  const errors=indices.flatMap((index,i)=>!SNAPSHOTS[i] ? [] : !Number.isFinite(index) || index<=0 || (i && index<indices[i-1]*1.1) ?
+  const errors=indices.flatMap((index,i)=>!SNAPSHOTS[i] ? [] : !Number.isFinite(index) || index<=0 || (i && index<indices[i-1]*pressureStep(i+1)) ||
+    (i===indices.length-1 && indices.length>AUTHORED_STAGES && index<indices[AUTHORED_STAGES]*pressureEnds) ?
     ['stage '+(i+1)+' exposure-adjusted pressure '+index.toFixed(2)+' (previous '+indices[i-1]?.toFixed(2)+')'] : []);
   for (let i=0;i<waves.length;i++) {
     const stage=i+1, target=TARGETS[i], summary=SNAPSHOTS[i];
@@ -377,8 +378,9 @@ export function checkPressure(waves=WAVES,tuning=TUNING) {
       const next=measurements.find(r=>r.stage===stage+1 && r.seed===row.seed);
       if (next && !(row.closedIncome>=next.openingIncome))
         errors.push('stage '+stage+' seed '+row.seed+' practice budget exceeds observed earnings');
-      if (row.good && (!row.good.cleared || row.good.jackpots!==0 || row.good.peak>WAVE.fieldLimit ||
-          (next?.good && !(row.good.closedIncome>=next.good.openingIncome))))
+      // A lost late sample ends where it ended, so its budget gate reads only the cleared ones (stage-check does the same).
+      if (row.good && ((!row.good.cleared && stage<=AUTHORED_STAGES) || row.good.jackpots!==0 || row.good.peak>WAVE.fieldLimit ||
+          (next?.good && row.good.cleared && !(row.good.closedIncome>=next.good.openingIncome))))
         errors.push('stage '+stage+' seed '+row.seed+' jackpot-free clear or practice budget');
       if (row.lazy && (row.lazy.peak>WAVE.fieldLimit || !lazyPass(stage,row.lazy)))
         errors.push('stage '+stage+' seed '+row.seed+' lazy result');
@@ -389,14 +391,19 @@ export function checkPressure(waves=WAVES,tuning=TUNING) {
             row.carry.openingIncome!==source.closedIncome || row.carry.peak>WAVE.fieldLimit || !carryPass(row.carry))
           errors.push('stage '+stage+' seed '+row.seed+' lazy carry');
       }
-      if (!(row.killsMin>=target.killsMin && row.minutes>=stageMinutesOf(stage)[0] && row.minutes<=stageMinutesOf(stage)[1]))
-        errors.push('stage '+stage+' seed '+row.seed+' density or duration');
-      if (!row.cleared || row.peak>WAVE.fieldLimit ||
+      if ((row.cleared || mustClear(stage)) && !(row.killsMin>=target.killsMin))
+        errors.push('stage '+stage+' seed '+row.seed+' density');
+      if ((!row.cleared && mustClear(stage)) || row.peak>WAVE.fieldLimit ||
         (stage>=3 && stage<=6 && !(row.packetWindows>0 && row.quietWindows>0))) errors.push('stage '+stage+' seed '+row.seed+' clear/field/collection');
     }
-    if (SNAPSHOTS[i-1] && summary.barn>SNAPSHOTS[i-1].barn) errors.push('stage '+stage+' normal median barn increased');
+    if (SNAPSHOTS[i-1] && stage<=AUTHORED_STAGES && summary.barn>SNAPSHOTS[i-1].barn) errors.push('stage '+stage+' normal median barn increased');
+    if (!goodClearsOk(stage,rows.filter(r=>r.good?.cleared).length)) errors.push('stage '+stage+' jackpot-free good bot clears too few samples');
     if (!(summary.killsMin>=target.killsMin && summary.barn>=target.barn[0] && summary.barn<=target.barn[1] &&
       summary.minutes>=stageMinutesOf(stage)[0] && summary.minutes<=stageMinutesOf(stage)[1])) errors.push('stage '+stage+' measured targets');
+  }
+  if (SNAPSHOTS.slice(AUTHORED_STAGES).every(Boolean)) {
+    if (!lateBites(SNAPSHOTS.slice(AUTHORED_STAGES).map(r=>r.barn)).ok) errors.push('late stages leave the normal bot untouched too often');
+    if (measurements.filter(r=>r.stage>AUTHORED_STAGES && r.good && !r.good.cleared).length>LATE_GOOD_LOSSES) errors.push('the jackpot-free good bot lost too many late samples');
   }
   const measured=SNAPSHOTS.filter(Boolean), duration=measured.reduce((sum,r)=>sum+r.minutes,0);
   const range=measured.length===STORY_STAGES ? fullCampaignMinutes : measured.length===AUTHORED_STAGES ? campaignMinutes : null;

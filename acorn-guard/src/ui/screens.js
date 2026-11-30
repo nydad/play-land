@@ -5,7 +5,7 @@ import {HOWTO,STORY,ENEMY_INTRO} from '../data/text.js';
 import {PERKS} from '../data/perks.js';
 import {art,button,el,keepTogether,number} from './dom.js';
 import {PACES,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord} from './share.js';
-import {ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE} from '../data/constants.js';
+import {ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE,retryGiftOf} from '../data/constants.js';
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,strongLine,weakLine,threatExamples} from './counters.js';
 import {ownedCards,perkCopy} from './perk-effects.js';
 import {feverNotice,feverFill} from './luck.js';
@@ -570,7 +570,7 @@ export function makeScreens(overlay, game, api) {
     // v2.1: the n-th retry of the same wave brings n times the supply (retryGiftSteps at most), as restore() pays
     // it; the wave checkpoint counts the retries so far.
     const retried=Math.min(WAVE.retryGiftSteps ?? 1,(api.checkpoints?.()?.wave?.retried ?? 0)+1);
-    const gift=(WAVE.retryGift?.[s.chapter-1] ?? 0)*retried;
+    const gift=(WAVE.retryGift ? retryGiftOf(s.chapter) : 0)*retried;
     if(!endless) retryWave.append(el('small','',gift?'곳간을 절반까지 채우고 도토리 '+gift+'개도 드려요':'곳간을 절반까지 채워 드려요'));
     panel.append(retryWave,
       button(endless?'처음부터 다시':'이 스테이지 처음부터',endless?()=>{

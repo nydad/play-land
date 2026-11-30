@@ -1,5 +1,6 @@
 import { waveGrowth } from './tuning.js';
 import { WAVES } from './waves.js';
+import { AUTHORED_STAGES } from './late.js';
 
 export const DT = 1 / 60;
 export const NOMINAL_ENEMY_RADIUS = 0.5; // Representative body for lane coverage and panel DPS estimates.
@@ -135,12 +136,16 @@ export const STAR = Object.freeze({ max: 5, saveMax: 256, growth: 1.12, laterPri
 export const CRATE = { minTime: 45, maxTime: 70, ttl: 18, range: 18, openR: 1.25,
   reel: Object.freeze(['shower','ult','fever','star','xp','rain']), money: 40, waveMoney: 10, scale: 0.6,
   rainTime: 5, rainInterval: 0.5, xp: 0.6, rate: 0.5, fall: 1 };
-export const ENDLESS = { money: 4000, barn: 100, offset: WAVES.reduce((total, stage) => total + stage.length, 0), hpOffset: 8, buildTime: 25, bossEvery: 10, bossGrowth: 1.25,
+// offset: the endless forest numbers its waves after the eight authored stages' 48 (as it always has), not after stage 20.
+export const ENDLESS = { money: 4000, barn: 100, offset: WAVES.slice(0, AUTHORED_STAGES).reduce((total, stage) => total + stage.length, 0), hpOffset: 8, buildTime: 25, bossEvery: 10, bossGrowth: 1.25,
   lapCount: 0.25, maxLaps: 12,
   bosses: ['boar','moleking','crowking','kingbeetle','bear'], heal: 10, maxMultiplier: 1e9, maxRewardIndex: 1e9 };
 export const FLIGHT = { retarget: 3, life: 4, height: 1.8,
   shardMinR: 0.35, shardSpread: 1, shrapnelSplash: 1,
   speed: { pinecone: 22.1, rapid: 27.3, sniper: 58.5, chestnut: 16.9, mortar: 20.8, spike: 18.2,
     jet: 31.2, bee: 13, hornet: 18.2, ultCone: 39 } };
+// The per-stage arrays of WAVE (retryGift, champChance, champTwo) and FEVER.kills hold the eight authored stages; stages
+// 9-20 use the last entry.
+export const retryGiftOf = stage => WAVE.retryGift[Math.min(WAVE.retryGift.length, Math.max(1, stage)) - 1];
 export const feverKills = chapter => FEVER.kills[Math.min(FEVER.kills.length, Math.max(1, chapter)) - 1];
 export const HILL = Object.freeze({ top:.7, rim:1.2, foot:1.86 });

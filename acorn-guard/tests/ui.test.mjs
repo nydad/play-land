@@ -109,19 +109,20 @@ test('the stage briefing announces each newly grown burrow and introduces the gl
   setupDom(t);
   const sim=createSim({holdIntro:true}), sides=['북쪽','동쪽','서쪽','남쪽'];
   for(const stage of CHAPTERS) {
-    const chapter=stage.id, early=chapter<5;
-    const line=early ? '' : sides[chapter-5]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.';
+    // Stages 9-20 grow no further burrow: all four keep the escorts of stage 8.
+    const chapter=stage.id, early=chapter<5, grown=Math.min(4,Math.max(0,chapter-4));
+    const line=early || chapter>8 ? '' : sides[chapter-5]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.';
     const brief=chapterBrief(chapter);
     assert.equal(brief.growthLine,line);
     for(const wave of WAVES[chapter-1]) {
       assert.equal(wave.groups.some(g=>g.enemy==='glider'),!early);
       const escorts=wave.groups.filter(g=>g.escort);
-      assert.equal(escorts.length,2*Math.max(0,chapter-4));
-      for (const path of 'NEWS'.slice(0,Math.max(0,chapter-4))) {
+      assert.equal(escorts.length,2*grown);
+      for (const path of 'NEWS'.slice(0,grown)) {
         assert.deepEqual(escorts.filter(g=>g.path===path).map(g=>g.escort),['ground','air']);
       }
     }
-    if(early) continue;
+    if(early || chapter>8) continue;
     Object.assign(sim.state,{chapter,phase:'chapterIntro',unlocked:CHAPTERS.slice(0,chapter).flatMap(ch=>ch.unlock)});
     const {overlay}=screensFor(sim);
     assert.ok(overlay.find(n=>n.children.includes(line)));
@@ -452,8 +453,9 @@ test('boss and jackpot kicks respect shake and reduced motion settings', () => {
 });
 
 test('the winter stages retain snow and play their own key and tempo',()=>{
-  assert.deepEqual(CHAPTERS.filter(ch=>ch.weather==='snow').map(ch=>ch.id),[5,6,7,8]);
-  for (const [stage,transpose,bpm] of [[6,3,120],[7,-2,122],[8,7,124]]) {
+  assert.deepEqual(CHAPTERS.filter(ch=>ch.weather==='snow').map(ch=>ch.id),Array.from({length:CHAPTERS.length-4},(_,i)=>i+5));
+  // Stages 9-20 return to the winter keys in turn: 9 plays stage 5's, 12 stage 8's, 13 stage 5's again.
+  for (const [stage,transpose,bpm] of [[6,3,120],[7,-2,122],[8,7,124],[9,7,118],[12,7,124],[13,7,118],[20,7,124]]) {
     const tones=[];
     const score=createScore({ctx:{state:'running',currentTime:0},bus:()=>({}),clear(){},
       instrument:()=>({tone:(freq,seconds)=>tones.push([freq,seconds])})});

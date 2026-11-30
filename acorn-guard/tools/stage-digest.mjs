@@ -6,11 +6,22 @@ import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS } from '../src/data/towers.js';
 import * as rules from '../src/data/constants.js';
 import { PERKS } from '../src/data/perks.js';
+import { AUTHORED_STAGES } from '../src/data/late.js';
 
 // Only what changes play is bound: stage copy (intro, clear, tour) and the forest props are presentation.
 const play=({intro,clear,name,tour,...rest})=>rest;
+// A stage's inputs are the stages up to it (never the later ones), and at least the eight authored stages: adding the late
+// stages 9-20 (3.0.8) left every recorded digest of stages 1-8 as it was.
+const perStage=['countMul','intervalMul','tempo','coinMul','chapterHpMul','bossHpMul','returnBossHp','returnBossSpeed','speedMul','ultCost'];
+export function tuningUpTo(tuning,count) {
+  const out={...tuning};
+  for (const key of perStage) if (Array.isArray(out[key])) out[key]=out[key].slice(0,count);
+  if (out.finaleHpByBoss) out.finaleHpByBoss=Object.fromEntries(Object.entries(out.finaleHpByBoss).filter(([stage])=>stage<=count));
+  return out;
+}
 export function stageDigest(stage,seed,save,waves,tuning) {
-  const inputs={stage,seed,waves:waves.map(stageWaves=>stageWaves.map(({tip,...wave})=>wave)),tuning,
+  const bound=Math.max(stage,AUTHORED_STAGES);
+  const inputs={stage,seed,waves:waves.slice(0,bound).map(stageWaves=>stageWaves.map(({tip,...wave})=>wave)),tuning:tuningUpTo(tuning,bound),
     chapter:play(CHAPTERS[stage-1]),map:{...MAP,decor:undefined},burrows:BURROW_GROWTH,enemies:ENEMIES,towers:TOWERS,rules,perks:PERKS,
     run:save.run,opening:save.checkpoints.wave};
   return createHash('sha256').update(JSON.stringify(inputs)).digest('hex');

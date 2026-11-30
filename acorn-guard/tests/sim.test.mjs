@@ -1497,7 +1497,7 @@ function clearCardField() {
   return data;
 }
 test('boss bites remove the boss and bear contact ends the run',()=>{
-  for (const {boss:type} of CHAPTERS.slice(0,-1)) {
+  for (const type of [...new Set(CHAPTERS.map(ch=>ch.boss))].filter(boss=>boss!=='bear')) {
     const data=clearCardField();
     data.MAP.paths[0]={...data.MAP.paths[0],points:[[30,40],[34,40]]};
     data.MAP.paths.push({...data.MAP.paths[1],id:'A1',air:true});

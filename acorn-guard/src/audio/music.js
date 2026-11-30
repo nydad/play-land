@@ -43,8 +43,10 @@ export function createScore(synth) {
   let step = 0;
   let timer = null;
 
+  // Stages 9-20 repeat the four winter keys of stages 5-8 in turn (the finale has its own layer mix).
+  const keyOf = n => n <= chapters.length ? chapters[n-1] : chapters[chapters.length-4 + (n-chapters.length-1)%4];
   function setMode(value, active = false, chapterNumber = 1) {
-    chapter = chapters[chapterNumber-1] ?? chapters[0];
+    chapter = chapterNumber >= 1 ? keyOf(chapterNumber) : chapters[0];
     fever = active;
     if (value === mode) return;
     mode = value;

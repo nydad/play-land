@@ -1161,21 +1161,21 @@ test('legacy five-stage records and links survive the longer campaign', t => {
 });
 
 
-test('eight best splits retain their stage MVP when the winning save is retired',async t=>{
+test('twenty best splits retain their stage MVP when the winning save is retired',async t=>{
   const env=environment(t), {store,storage}=env.tab('A');
   const sim=createSim(), s=sim.state;
   store.setRunning(true);
-  for (let stage=1;stage<=8;stage++) {
+  for (let stage=1;stage<=CHAPTERS.length;stage++) {
     s.chapter=stage; s.stats.chapterTimes.push(240+stage); s.t+=240+stage;
     s.stats.chapterStats.mvp={family:'cannon',towerId:stage,dmgDealt:stage*100};
-    s.phase=stage===8 ? 'victory' : 'chapterClear';
+    s.phase=stage===CHAPTERS.length ? 'victory' : 'chapterClear';
     store.persist(sim,[{type:s.phase}]);
     await env.settle();
   }
   const best=records(storage).fair;
   assert.deepEqual(best.times,s.stats.chapterTimes);
   assert.equal(best.total,s.t);
-  assert.deepEqual(Object.values(best.stageMvps).map(m=>m.damage),[100,200,300,400,500,600,700,800]);
+  assert.deepEqual(Object.values(best.stageMvps).map(m=>m.damage),Array.from({length:CHAPTERS.length},(_,i)=>(i+1)*100));
 });
 
 test('an unavailable legacy archive leaves the original checkpoint and retries on the next grant',async t=>{
@@ -1236,10 +1236,14 @@ test('reloading a clear after a failed records write recovers the earlier split 
 });
 
 test('a late practice share carries its first actual stage and validates the split range',()=>{
-  const s=practiceSim(8,{seed:2}).state;
+  const last=CHAPTERS.length, s=practiceSim(last,{seed:2}).state;
   s.phase='victory'; s.stats.chapterTimes=[251];
   const record=runRecord(s,'');
-  assert.equal(record.start,8);
+  assert.equal(record.start,last);
   assert.deepEqual(receivedRecord(new URL(recordLink(record,'https://example.test')).hash).t,[251]);
   assert.throws(()=>recordLink({...record,t:[251,100]},'https://example.test'));
+  // A share from stage 8 can still run on through the twelve later stages, and a share of the old eight-stage course loads.
+  assert.ok(recordLink({...record,start:8,t:Array(13).fill(200)},'https://example.test'));
+  assert.throws(()=>recordLink({...record,start:8,t:Array(14).fill(200)},'https://example.test'));
+  assert.ok(receivedRecord(new URL(recordLink({...record,start:undefined,t:Array(8).fill(200)},'https://example.test')).hash));
 });

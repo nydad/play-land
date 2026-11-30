@@ -11,7 +11,7 @@ import { practiceSim } from '../src/game/practice.js';
 import { createSim } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { DT, WAVE } from '../src/data/constants.js';
-import { TARGETS, stageMinutes, campaignMinutes, lazyPass, carryPass } from './targets.mjs';
+import { TARGETS, stageMinutes, fullCampaignMinutes, lazyPass, carryPass, mustClear } from './targets.mjs';
 import { median, runJobs, serveJobs } from './fun-metrics.mjs';
 
 // A four-second lull begins after a kill crest and must end with another
@@ -100,10 +100,10 @@ function sample({stage,seed,profile,save,keepNext}) {
 if (!isMainThread && workerData?.stage) serveJobs(sample);
 else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   const opts=Object.fromEntries(process.argv.slice(2).map(a=>a.replace(/^--/,'').split('=')));
-  const usage='node tools/stage-check.mjs --snap [--chapters=1-8 | --until=8] [--profiles=normal,good,lazy,carry] [--from=1] [--seeds=2] [--json=file] [--record]';
+  const usage='node tools/stage-check.mjs --snap [--chapters=1-20 | --until=20] [--profiles=normal,good,lazy,carry] [--from=1] [--seeds=2] [--json=file] [--record]';
   if ('help' in opts) { console.log(usage); process.exit(0); }
   const firstSeed=Number(opts.from??1);
-  const selected=/^(\d+)(?:-(\d+))?$/.exec(opts.chapters ?? '1-'+(opts.until??8));
+  const selected=/^(\d+)(?:-(\d+))?$/.exec(opts.chapters ?? '1-'+(opts.until??TARGETS.length));
   const from=Number(selected?.[1]), end=Number(selected?.[2] ?? from);
   const profiles=(opts.profiles ?? 'normal,good,lazy,carry').split(',');
   if (!(from>=1 && from<=end && end<=TARGETS.length) || profiles.some(p=>!['normal','good','lazy','carry'].includes(p))
@@ -157,9 +157,11 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href=
     const show=n=>Number(n.toFixed(2));
     const barn=mid('barn'), minutes=mid('minutes'), killsMin=mid('killsMin'), peak=Math.max(...pair.map(r=>r.peak));
     const clears=pair.filter(r=>r.cleared).length;
-    const pass=pair.length===2 && peak<=WAVE.fieldLimit && (profile==='normal' ? clears===2 && barn>=target.barn[0] && barn<=target.barn[1] &&
+    // Late stages (targets.mjs LATE_CLEARS) are meant to bite: past the last must-clear stage a lost sample only has to leave
+    // the barn in range, and the density and duration gates apply to the samples that cleared.
+    const pass=pair.length===2 && peak<=WAVE.fieldLimit && (profile==='normal' ? (!mustClear(stage) || clears===2) && barn>=target.barn[0] && barn<=target.barn[1] &&
       (stage<3 || stage>6 || pair.every(r=>r.packetWindows>0 && r.quietWindows>0)) &&
-      pair.every(r=>r.killsMin>=target.killsMin && r.minutes>=stageMinutes[0] && r.minutes<=stageMinutes[1]) :
+      pair.every(r=>(!r.cleared && !mustClear(stage)) || (r.killsMin>=target.killsMin && r.minutes>=stageMinutes[0] && r.minutes<=stageMinutes[1])) :
       profile==='good' ? clears===2 && pair.every(r=>r.jackpots===0) : profile==='carry' ? pair.every(carryPass) : pair.every(r=>lazyPass(stage,r)));
     report.push({stage,profile,clears,killsMin:show(killsMin),peak,barn:show(barn),minutes:show(minutes),
       crest:mid('crest'),packets:mid('packetWindows'),quiet:mid('quietWindows'),army:mid('army'),result:pass?'PASS':'MISS'});
@@ -182,8 +184,8 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href=
   if (report.some(r=>r.result==='MISS')) process.exitCode=1;
   if (from===1 && end===TARGETS.length && profiles.includes('normal')) {
     const minutes=rows.filter(r=>r.profile==='normal').reduce((sum,r)=>sum+r.minutes/2,0);
-    console.log('Snapshot minutes',minutes.toFixed(2),'target',campaignMinutes.join('–'));
-    if (minutes<campaignMinutes[0] || minutes>campaignMinutes[1]) process.exitCode=1;
+    console.log('Snapshot minutes',minutes.toFixed(2),'target',fullCampaignMinutes.join('–'));
+    if (minutes<fullCampaignMinutes[0] || minutes>fullCampaignMinutes[1]) process.exitCode=1;
   }
   if ('record' in opts) {
     if (firstSeed!==1 || from!==1 || end!==TARGETS.length || !['normal','good','lazy','carry'].every(p=>profiles.includes(p)))

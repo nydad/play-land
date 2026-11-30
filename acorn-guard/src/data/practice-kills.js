@@ -1,3 +1,4 @@
+import { AUTHORED_STAGES, STORY_STAGES, setOf } from './late.js';
 // Base receipts from the previous jackpot-disabled clears (seeds 1/2), clipped to
 // the current schedule. Stage checks verify both seeds earn the next opening income.
 // Each row is one wave; * marks a crowned animal. Summons, transformations, event
@@ -59,7 +60,18 @@ export const practiceKills = [
     {"ant":170,"beetle":24,"crow":30,"ladybug":23,"snail":22},
     {"ant":101,"beetle":22,"beetle*":2,"boar":1,"crow":10,"crow*":1,"hedgehog":27,"mole":16,"mouse":74,"snail":21},
   ],
+  [ // Stage 8 (3.0.8: measured with `stage-check --snap --chapters=8 --profiles=normal`, seeds 1/2 agree)
+    {"ant":12,"beetle":12,"beetle*":3,"crow":15,"crow*":5,"glider":5,"mouse":185,"mouse*":1,"raccoon":15,"snail":25,"snail*":6,"weasel":4},
+    {"ant":141,"beetle":14,"beetle*":2,"caterpillar":15,"crow":14,"glider":5,"hedgehog":9,"mole":17,"mouse":65,"snail":15},
+    {"ant":171,"beetle":16,"caterpillar":15,"crow":12,"glider":5,"hedgehog":10,"ladybug":15,"mouse":40,"snail":14,"weasel":7},
+    {"ant":129,"beetle":17,"beetle*":2,"crow":13,"crow*":2,"glider":5,"hedgehog":11,"mole":13,"mouse":86,"mouse*":1,"snail":31,"snail*":1},
+    {"ant":132,"beetle":18,"beetle*":2,"crow":14,"crow*":2,"glider":5,"hedgehog":9,"hedgehog*":2,"mole":9,"mole*":4,"mouse":88,"snail":29,"snail*":5},
+    {"ant":189,"bear":1,"beetle":19,"caterpillar":10,"crow":15,"crow*":3,"glider":5,"hedgehog":6,"hedgehog*":2,"ladybug":11,"mouse":37,"snail":16,"snail*":11,"weasel":5},
+  ],
 ];
+// Stages 9-20 play the waves of an authored stage (late.js setOf), so they fund the next opening with that stage's
+// receipts; the clip to the current schedule keeps a late stage's larger counts from being credited beyond what was seen.
+for (let stage = AUTHORED_STAGES + 1; stage <= STORY_STAGES; stage++) practiceKills.push(practiceKills[setOf(stage) - 1]);
 
 // Conservative stage income allowances below the two observed jackpot-free clears.
 // Rehearsal stops adding kill proceeds once drops and wave income fill the allowance.

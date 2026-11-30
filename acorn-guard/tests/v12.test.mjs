@@ -7,6 +7,7 @@ import { MAP } from '../src/data/map.js';
 import { BURROW_GROWTH, growthEscorts } from '../src/data/burrows.js';
 import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
+import { AUTHORED_STAGES } from '../src/data/late.js';
 import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
@@ -219,9 +220,10 @@ test('§20.7 / D12 one barrage removes at most 15 % of a boss’s max HP',()=>{
 });
 
 test('§20.8 / D16 fever: per-chapter kill steps, no refill while active, no coin doubling',()=>{
-  assert.equal(FEVER.kills.length,CHAPTERS.length); assert.ok(FEVER.kills.every(n=>Number.isFinite(n) && n>0));
+  assert.equal(FEVER.kills.length,AUTHORED_STAGES); assert.ok(FEVER.kills.every(n=>Number.isFinite(n) && n>0));
   assert.equal(FEVER.coins,1);
-  assert.equal(feverKills(9),FEVER.kills.at(-1)); // endless reads the last entry
+  assert.equal(feverKills(9),FEVER.kills.at(-1)); // stages 9-20 and the endless forest read the last entry
+  assert.equal(feverKills(CHAPTERS.length),FEVER.kills.at(-1));
   const c=arena(3);
   killFever(c); near(c.s.fever.gauge,1/FEVER.kills[2]);
   c.s.fever.gauge=1-1e-12; killFever(c);

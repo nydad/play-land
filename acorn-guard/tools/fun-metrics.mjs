@@ -1,4 +1,4 @@
-import { TARGETS, stageMinutes, campaignMinutes } from './targets.mjs';
+import { TARGETS, stageMinutes, campaignMinutes, fullCampaignMinutes } from './targets.mjs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -59,8 +59,9 @@ export function parseOptions(argv, allowSkill = true) {
       if (!/^\d+$/.test(value) || !Number.isSafeInteger(options.seeds) || options.seeds < 1)
         throw Error('씨앗 수는 양의 정수로 입력해 주세요.');
     } else if (key === 'chapters') {
-      const range = /^([1-8])(?:-([1-8]))?$/.exec(value);
-      if (!range || Number(range[2] ?? range[1]) < Number(range[1])) throw Error('스테이지 범위는 1-8처럼 입력해 주세요.');
+      const range = /^(\d+)(?:-(\d+))?$/.exec(value);
+      if (!range || +range[1] < 1 || Number(range[2] ?? range[1]) < Number(range[1]) || +(range[2] ?? range[1]) > TARGETS.length)
+        throw Error('스테이지 범위는 1-'+TARGETS.length+'처럼 입력해 주세요.');
       options.chapters = TARGETS.map((_,i)=>i+1).filter(n => n >= +range[1] && n <= +(range[2] ?? range[1]));
     } else options[key] = value;
   }
@@ -555,7 +556,7 @@ function targets(runs, summary, chapters) {
   metric('행운 순간/분', 'luckMin', () => [1, null]);
   metric('큰 순간 간격 최대(초)', 'bigMax', () => [null, 60], [...chapters, 'overall']);
   metric('스테이지 시간(분)', 'minutes', () => stageMinutes);
-  metric('전체 시간(분)', 'minutes', () => campaignMinutes, ['overall']);
+  metric('전체 시간(분)', 'minutes', () => chapters.length===TARGETS.length ? fullCampaignMinutes : campaignMinutes, ['overall']);
   metric('종료 곳간(%)', 'hp', ch => {
     return TARGETS[ch-1].barn;
   });

@@ -373,12 +373,10 @@ export function padCommand(c,cmd) {
   if (t.branch) return 'hasBranch';
   const limit=TOWERS[t.type].branches[cmd.branch].limit;
   if (limit!=null && branchCount(c,t.type,cmd.branch)>=limit) return 'limit';
-  t.branch = cmd.branch;
-  // With manual upgrades the branch card is also the Lv4 purchase when it is affordable.
-  if (c.manualUpgrade) {
-    const cost=price(c,t), due=Math.max(0,cost-p.paid);
-    if (c.s.money>=due) { c.s.money-=due; p.paid+=due; c.emit('pay',{plotId:p.id,amount:due,progress:1}); upgrade(c,t,p,cost); }
-  }
+  const cost=price(c,t), remaining=Math.max(0,cost-p.paid);
+  if (c.s.money<remaining) return 'money';
+  t.branch=cmd.branch;
+  upgrade(c,t,p,cost);
 }
 // Panel economics (§20.D D17): DPS per 100 acorns on one stationary target (the panel's dps: mirror
 // at full heat, a shared poison pool once). Compare a new build's perHundred with an upgrade's

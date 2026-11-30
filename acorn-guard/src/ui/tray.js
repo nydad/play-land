@@ -130,6 +130,7 @@ function starChips(node,rolls,pending) {
 // tower it shows (shownTower) and keeps unlanded results out of its list (stars.pending).
 export function makeTray(root, getState, command, reject, onBuildPreview, notify, stars=null) {
   let plotId=null,towerId=null,options=[],info=null,mode='',hold=null,holdSource=null,branchId='',faceKey='',roleKey='';
+  let previewKey=null;
   const heading=el('h2','ag-tray-title'), body=el('div','ag-tray-body');
   // The title, a star upgrade badge (★2/5, Lv5 only) and the lucky stars (행운 ★★): two different stars, two looks.
   const headText=el('span'), starBadge=el('b','ag-starup-badge'), lucky=el('span','ag-lucky');
@@ -178,7 +179,10 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
   }
   function branch(key) {
     const choice=info?.branchChoice?.find(c=>c.key===key);
-    if(currentPlot()?.towerId===towerId && choice && !fullBranch(choice)) command({type:'branch',plotId,branch:key});
+    if(currentPlot()?.towerId!==towerId || !choice || fullBranch(choice)) return;
+    previewKey=key;
+    onBuildPreview?.(plotId,choice.range);
+    if(getState().money>=info.due) command({type:'branch',plotId,branch:key});
   }
   function cycle() {
     if(!info || !aims(info) || currentPlot()?.towerId!==towerId) return;
@@ -313,7 +317,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     if(!p?.open) {close();return;}
     const nextMode=p.towerId==null?'build':'tower';
     const changed=mode!==nextMode || plotId!==p.id || towerId!==p.towerId;
-    if(changed) {cancelSell();onBuildPreview?.(null,0);body.scrollTop=0;}
+    if(changed) {cancelSell();previewKey=null;onBuildPreview?.(null,0);body.scrollTop=0;}
     plotId=p.id; towerId=p.towerId; mode=nextMode;
     flag(root,'open',true);if(root.inert) root.inert=false;
     if(mode==='build') {
@@ -393,7 +397,8 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     // v2.2: after Lv5 come five star upgrades, each spinning a roulette, then the boost.
     const starNext=info.level===5 && info.starCost!=null;
     let description=info.boostable?'가속 버튼으로 10초씩 빨라져요':'최고 단계예요';
-    if(choice?.length) description='갈래를 골라요';
+    const selected=choice?.find(c=>c.key===previewKey);
+    if(choice?.length) description=selected ? selected.name+' · '+selected.desc : '4단계 갈래를 골라요';
     else if(info.nextCost>0) description=upgradeText(info,next,s.towers.find(t=>t.id===towerId),storyWavesLeft(s));
     else if(starNext) description='일반 70% · 초소 특성 27% · 세 칸 일치 대박 3%';
     label(preview,description);
@@ -412,6 +417,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     if(starNext) note=starGain(STAR.traits[info.family],STAR.bonus[STAR.traits[info.family]])+
       (s.money>=info.starDue ? ' · 별 강화(U)' : ' · 도토리 '+number(info.starDue-s.money)+'개 더');
     if(info.boostable) note='가속 '+Math.ceil(info.overdrive)+'/'+PAD.boostCap+'초 · 1초에 도토리 '+info.boostCostPerSecond+'개';
+    if(choice?.length && s.money<due) note='도토리 '+number(due-s.money)+'개 더 필요해요';
     label(hint,note); visible(hint,!!note);
     const versus=compareText(sim,info,paying?next:null);
     // (keepTogether: at 740×360 this line broke inside '(새로 짓기 20)' and started a line with '· 밟을 때'.)
@@ -421,7 +427,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     if(stamp!==branchId) {
       // A branch is picked: the sheet shows the new level from its top. On a 320×568 phone the cards sit below the
       // sheet's fold, so the pick was made scrolled down and left the new level's first lines above it (v2.1 review).
-      if(branchId && !stamp) body.scrollTop=0;
+      if(branchId && !stamp) {body.scrollTop=0;previewKey=null;onBuildPreview?.(null,0);}
       branchId=stamp;
       branches.replaceChildren();
       for(const c of choice || []) branches.append(branchCard(c,()=>branch(c.key),info.family,info));
@@ -440,8 +446,8 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     const choosing=!!choice?.length, boost=info.level===5 && info.boostable;
     const seconds=boost ? Math.min(10,PAD.boostCap-info.overdrive) : 0;
     const cost=starNext ? info.starDue : boost ? Math.ceil(seconds*info.boostCostPerSecond) : due;
-    visible(upgradeBtn,!choosing && (info.level<5 || starNext || boost));
-    label(upgradeBtn,(starNext ? '별 강화 ★'+(info.starLevel+1)+' · ' : boost ? '가속 '+Math.ceil(seconds)+'초 · ' : '강화 · ')+number(cost));
+    visible(upgradeBtn,info.level<5 || starNext || boost);
+    label(upgradeBtn,(choosing ? (selected?.name ?? '갈래 선택')+' · ' : starNext ? '별 강화 ★'+(info.starLevel+1)+' · ' : boost ? '가속 '+Math.ceil(seconds)+'초 · ' : '강화 · ')+number(cost));
     flag(upgradeBtn,'star',starNext);
     upgradeBtn.disabled=s.money<cost || (boost && (seconds<=1e-9 || !info.boostNow));
   }
@@ -450,7 +456,11 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     return mode==='tower' && root.classList.contains('open') ? towerId : null;
   }
   function buyUpgrade() {
-    if(currentPlot()?.towerId===towerId) command({type:'upgrade',plotId});
+    if(currentPlot()?.towerId!==towerId || !info) return;
+    if(info.branchChoice?.length) {
+      if(previewKey) branch(previewKey);
+      else branches.querySelector('button:not(:disabled)')?.focus();
+    } else command({type:'upgrade',plotId});
   }
   root.inert=true;
   return {refresh,close,cancelSell,holdSell,buildAt,branch,cycle,buyUpgrade,shownTower};

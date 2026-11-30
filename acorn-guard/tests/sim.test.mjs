@@ -895,8 +895,7 @@ test('standing arms at the configured delay, first payment waits two seconds, an
   const wallet=s.money; ticks(sim,150);
   assert.equal(s.money,wallet); assert.equal(s.plots[0].paid,0);
   sample(sim,{type:'branch',plotId:'P0',branch:'A'});
-  assert.equal(s.towers[0].level,3); assert.equal(s.money,wallet);
-  until(sim,()=>s.towers[0].level===4); assert.equal(s.towers[0].branchId,'sniper');
+  assert.equal(s.towers[0].level,4); assert.equal(s.towers[0].branchId,'sniper');
   assert.equal(wallet-s.money,levelCost('sling',4));
   until(sim,()=>s.towers[0].level===5);
   assert.equal(wallet-s.money,levelCost('sling',4)+levelCost('sling',5));
@@ -1627,8 +1626,8 @@ test('paid upgrades roll stars at the configured chance, retain them across bran
     near(sim.towerInfo(t.id).dps,roundDamage(shotDps(TOWERS.sling.levels[1],expected)));
     assert.equal(sim.drainEvents().filter(e=>e.type==='luckyUpgrade').length,expected);
     until(sim,()=>t.level===3); const stars=t.stars;
-    sample(sim,{type:'branch',plotId:'P0',branch:'A'}); assert.equal(t.stars,stars);
-    until(sim,()=>t.level===4); assert.ok(t.stars>=stars); assert.equal(t.branchId,'sniper');
+    sample(sim,{type:'branch',plotId:'P0',branch:'A'}); assert.equal(t.level,4);
+    assert.ok(t.stars>=stars && t.stars<=stars+1); assert.equal(t.branchId,'sniper');
     sample(sim,{type:'callWave'});
     const replay=createSim({data,save:JSON.parse(JSON.stringify(sim.save()))});
     assert.equal(replay.state.towers[0].stars,t.stars); assert.equal(replay.towerInfo(t.id).dps,sim.towerInfo(t.id).dps);

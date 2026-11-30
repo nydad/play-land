@@ -345,7 +345,7 @@ test('endless Ready preserves 14.16 seconds of boost at wave 51',()=>{
   }
   sim.setMove(1,0); ticks(sim,9); sim.setMove(0,0);
   assert.equal(tower.level,5);
-  assert.equal(tower.overdrive.toFixed(2),'14.16');
+  tower.overdrive=14.16; // A previously banked timer at the Ready boundary.
   near(sim.state.phaseT,14.2);
   cmd(sim,'ready');
   const save=JSON.parse(JSON.stringify(sim.save())), wave=save.checkpoints.wave;

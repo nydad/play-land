@@ -28,7 +28,7 @@
 
 - **D-01 · 11/30 14:40 KST · 반영** — “개발 속도도 고려해서 astra 6.2 xhigh로 개발 및 검토 해 앞으로”. Claude Opus 5.5가 리드하고 Codex Astra 6.2 xhigh가 개발·검토를 맡는다. 이미 시작한 Sol 작업은 그대로 마쳤다. 앞선 감시는 14:01에 종료했다. 영역별 반영 커밋은 [이력](HISTORY.md)에 있다.
 - **D-02 · 11/30 16시대 KST · 반영** — “작업 완료되면 너가 최종 검수자로서 역할해야해”. 리드가 규칙·자료 검사, 운영 빌드, 한국어 문구, 휴대폰 두 방향, 짧은 스테이지 검사와 배포 주소를 확인한다. 오너가 3.0.0을 직접 플레이한다.
-- **D-03 · 11/30 · 반영** — “하라는건 해야해 ... 오버하지말라”, “맥락 흔들리지말고”. 요청된 세부 개선과 성능에 집중한다. 같은 씨앗의 결과를 보존하고 긴 봇 전수 반복은 생략한다. 참치랜드는 허브 진입만 확인한다. 공개 전 남은 절차는 [TODO](../TODO.md)에 둔다.
+- **D-03 · 11/30 · 반영** — “하라는건 해야해 ... 오버하지말라”, “맥락 흔들리지말고”. 요청된 세부 개선에 집중하고 성능을 영역별로 점검한다. [성능 근거](#check-성능) 같은 씨앗의 결과를 보존하고 긴 봇 전수 반복은 생략한다. 참치랜드는 허브 진입만 확인한다. 공개 전 남은 절차는 [TODO](../TODO.md)에 둔다.
 - **D-04 · 11/30 · 반영(릴리스 방침)** — 리드의 `DECISIONS.md`에 기록된 일정은 “Public release will be v4.0.0 after the owner's own testing of 3.0.0.”이다. 같은 판을 `origin/main`, GitHub Pages와 Firebase의 play land 허브, 단독 acorn-defense에 맞춘다. 실제 게시·설치 확인은 릴리스 담당자가 맡는다. [배포 절차](DEPLOY.md)
 - **D-05 · 11/30 · 반영** — “todo가 완료된것들은 history 문서로 만들고 내 요구사항들은 requirement 문서로 잘 보관하는 구조로 깔끔하게 나중에 내가 봐도 처리가능하게”. 완료한 일에는 커밋을, 요구에는 원문과 근거를, 미완료에는 다음 확인 방법을 남긴다. [이력](HISTORY.md) · [남은 일](../TODO.md)
 - 영역 브랜치는 작은 주제별 커밋을 쌓고 리드가 통합한다. 커밋마다 `acorn-guard/`에서 `node tests/run.mjs`와 `node tools/validate-data.mjs`를 실행한다. 이 작업의 공통 지침은 영문 명령형 제목과 짧은 본문, 마지막 두 줄의 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`, `Claude-Session: https://claude.ai/code/session_01NGWQxDxJJWGxxg5MfB7TLZ`를 정했다.
@@ -283,7 +283,7 @@
 | <a id="check-검수"></a>검수 | [run.mjs](../tests/run.mjs) · [validate-data.mjs](../tools/validate-data.mjs) · [targets.mjs](../tools/targets.mjs) | [practice.test.mjs](../tests/practice.test.mjs) | 규칙 검사와 자료 검사를 실행한다. 재미·손맛은 390×844, 740×360 실플레이로 확인한다. 측정값은 씨앗·스테이지와 함께 남긴다. |
 | <a id="check-이력"></a>이력 | [HISTORY.md](../docs/HISTORY.md) · [REQUIREMENTS.md](../docs/REQUIREMENTS.md) · [TODO.md](../TODO.md) | 이력·수동 확인 | 원문 ID에서 판단과 구현을 찾고, 당시 상태는 이력의 커밋에서 확인한다. 완료 항목은 이력에, 남은 인수 작업은 TODO에 둔다. |
 | <a id="check-협업"></a>협업 | [HISTORY.md](../docs/HISTORY.md) | 이력·수동 확인 | 영역별 구현·검토·병합을 git log --first-parent 및 주제 커밋에서 확인한다. 일회성 시간 제한·진행 질문의 응답 시간은 재현할 수 없다. |
-| <a id="check-성능"></a>성능 | [main.js](../src/main.js) · [renderer.js](../src/view/renderer.js) | 이력·수동 확인 | v3-perf의 a6d9c28에 기기별 확인 절차와 데스크톱 p95가 있다. 381a59d 뒤 병합 대상이며 실제 폰의 지속 프레임과 오프라인 assets 로드는 통합 검수에서 잰다. |
+| <a id="check-성능"></a>성능 | [main.js](../src/main.js) · [renderer.js](../src/view/renderer.js) | 이력·수동 확인 | v3-perf의 a6d9c28에 기기별 확인 절차와 데스크톱 p95가 있다. 리드가 2e0d60e에서 성능 변경을 병합하고 허브 오프라인 실행을 확인했다. 실제 폰의 지속 프레임은 소유자 검수에서 잰다. |
 
 | ID | 날짜 · 출처 | 원문 | 상태 | 구현과 확인 |
 | --- | --- | --- | --- | --- |

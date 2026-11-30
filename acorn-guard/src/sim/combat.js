@@ -652,7 +652,8 @@ export function logs(c) {
       const d=onRoad(e,c.mob.get(e).route.length-e.d,mem.road);
       if (d===null || d<log.d-LOGROLL.width || d>from+LOGROLL.width) continue;
       mem.hit.add(e.id);
-      const p=payload(c,'hero','hero',null,mem.dmg*(e.boss?LOGROLL.bossDamage:1),'crush',false,'log');
+      const share=e.maxHp*(e.boss?LOGROLL.bossPct:LOGROLL.pctHp);
+      const p=payload(c,'hero','hero',null,Math.max(mem.dmg*(e.boss?LOGROLL.bossDamage:1),share),'crush',false,'log');
       p.knock=LOGROLL.knock; p.contact={logId:log.id,contactD:log.d};
       hit(c,e,p,log.x,log.z);
     }

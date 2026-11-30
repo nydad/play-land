@@ -24,7 +24,9 @@ export const RALLY = { time: 8, evolvedTime: 10, cooldown: 40, minCooldown: 28, 
 // the road) takes (dmg + waveDmg × wave) × the wave's HP scale as crush damage (bosses bossDamage of it)
 // and is knocked `knock` m back. Flyers and animals still underground are not touched.
 export const LOGROLL = { reach: 4, length: 14, evolutionLength: 1, speed: 10, width: 1.3, dmg: 9, waveDmg: 0.6,
-  bossDamage: 0.35, bossCap: 0.05, hitCap: 0.25, maxHits: 12, knock: 1.5, cooldown: 40 };
+  bossDamage: 0.35, bossCap: 0.05, hitCap: 0.35, maxHits: 12,
+  // Playtest 3.0.3: percent of each crushed animal's maximum HP (bosses bossPct), never below the flat hit.
+  pctHp: 0.35, bossPct: 0.05, knock: 1.5, cooldown: 40 };
 // nearRadius (v2.1.1, playtest: "초소 발판 말고 초소 옆에 붙으면 뜨게"): in the game the hero is at a plot when its
 // centre is this close. A tower blocks the hero at tower + hero = 1.35, leaving room to stand beside it.
 export const FOOTPRINT = { hero: 0.35, tower: 1, padRadius: 0.9, padOffset: 2.1, barn: 3.2, nearRadius: 1.75 };

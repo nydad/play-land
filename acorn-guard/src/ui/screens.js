@@ -5,7 +5,7 @@ import {HOWTO,STORY,ENEMY_INTRO} from '../data/text.js';
 import {PERKS} from '../data/perks.js';
 import {art,button,el,keepTogether,number} from './dom.js';
 import {PACES,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord} from './share.js';
-import {ENDLESS,RALLY,SKILL_CHAPTER,WAVE} from '../data/constants.js';
+import {ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE} from '../data/constants.js';
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,strongLine,weakLine,threatExamples} from './counters.js';
 import {ownedCards,perkCopy} from './perk-effects.js';
 import {feverNotice,feverFill} from './luck.js';
@@ -312,7 +312,7 @@ export function makeScreens(overlay, game, api) {
       for(const h of HOWTO) list.append(entry(h.icon,h.title,h.body));
       list.append(entry('honey','끈끈이 꿀단지',SKILL_CHAPTER.honey+'스테이지부터 꿀단지 버튼이나 F를 눌러요. 꿀이 묻으면 나는 적도 느려져요.'),
         entry('rally','응원 나팔',SKILL_CHAPTER.rally+'스테이지부터 나팔 버튼이나 C를 눌러요. 모든 초소가 '+RALLY.time+'초 동안 더 빨리 쏘고, 멈춘 초소가 바로 깨어나요.'),
-        entry('log','통나무 굴리기',SKILL_CHAPTER.logRoll+'스테이지부터 길 옆에서 통나무 버튼이나 V를 눌러요. 통나무가 길 위의 적을 굴 쪽으로 밀어내요. 나는 적에게는 닿지 않아요.'),
+        entry('log','통나무 굴리기',SKILL_CHAPTER.logRoll+'스테이지부터 길 옆에서 통나무 버튼이나 V를 눌러요. 통나무가 길 위의 적을 굴 쪽으로 밀어내고, 닿은 적은 최대 체력의 '+Math.round(LOGROLL.pctHp*100)+'%(보스는 '+Math.round(LOGROLL.bossPct*100)+'%)를 잃어요. 나는 적에게는 닿지 않아요.'),
         entry('target','겨냥 바꾸기','겨냥 버튼(T)을 누를 때마다 곳간에 가까운 적, 최대 체력이 높은 적, 초소에 가까운 적, 곳간에서 먼 적 순서로 바뀌어요.'),
         entry('evolve','수비 카드','카드마다 효과와 지속 시간이 적혀 있어요. 일시정지 메뉴의 내 카드에서 다시 볼 수 있어요.'),
         entry('fever','피버',feverFill+'. '+feverNotice()+'.'),

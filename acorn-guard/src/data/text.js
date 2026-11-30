@@ -1,5 +1,5 @@
 import { CHAPTERS } from './chapters.js';
-import { SKILL_CHAPTER } from './constants.js';
+import { SKILL_CHAPTER, LOGROLL } from './constants.js';
 
 export const STORY = {
   tagline: '첫눈이 올 때까지, 다람쥐 마을의 도토리를 지켜요!',
@@ -31,7 +31,7 @@ export const CRUNCH = {
 };
 export const SKILL_BRIEF = {
   rally: r => `모든 초소가 ${r.time}초 동안 ${Math.round(r.rate * 100)}% 빨리 쏘고, 멈춘 초소가 깨어나요`,
-  log: () => '길 옆에 서서 쓰면 통나무가 굴 쪽으로 굴러가며 걷는 적을 밀어내요',
+  log: () => '길 옆에 서서 쓰면 통나무가 굴 쪽으로 굴러가며 걷는 적을 밀어내고 최대 체력의 '+Math.round(LOGROLL.pctHp*100)+'%를 깎아요 (보스는 '+Math.round(LOGROLL.bossPct*100)+'%)',
 };
 
 export const ENEMY_INTRO = {

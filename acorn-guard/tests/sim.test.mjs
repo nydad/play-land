@@ -1021,8 +1021,18 @@ test('a log bruises and pushes at most twelve full-health walkers once each',()=
   assert.ok(end.d>c.events.find(e=>e.type==='logRoll').end+1);
   assert.equal(new Set(hits.map(e=>e.id)).size,12);
   assert.equal(c.events.filter(e=>e.type==='knock').length,12);
-  assert.ok(column.every(e=>e.hp>=e.maxHp*0.75-1e-7));
+  assert.ok(column.every(e=>e.hp>=e.maxHp*(1-LOGROLL.hitCap)-1e-7));
   assert.ok(column.some(e=>e.hp<e.maxHp*0.8));
+});
+// Playtest 3.0.3: the log takes a share of each animal's own maximum HP, so a late, high-HP column still feels it.
+test('a late log takes a percent of each crushed animal maximum HP, never less than its flat hit',()=>{
+  const c=arena(4), column=Array.from({length:3},(_,i)=>mob(c,'beetle',16-i*0.4));
+  for (const e of column) { e.maxHp=e.hp=5000; e.armor=0; }
+  Object.assign(c.s.hero,{x:column[0].x,z:column[0].z});
+  c.s.wave.hpMul=1;
+  assert.equal(startLogRoll(c),undefined);
+  while (c.s.logs.length) logs(c);
+  for (const e of column) assert.ok(Math.abs(e.hp-5000*(1-LOGROLL.pctHp))<1, 'hp '+e.hp);
 });
 test('barrage and log together cannot take more than a fifth of one boss',()=>{
   const c=arena(4), boss=mob(c,'boar',18);

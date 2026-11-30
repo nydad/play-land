@@ -1,22 +1,9 @@
 import * as THREE from 'three';
 import { FEEL } from './feel.js';
 import { framingMode, clearingFrame, FOV, PITCH } from './framing.js';
-export { routes as routesOf } from '../sim/world.js';
+import { sampleRoute } from '../sim/world.js';
+export { routes as routesOf, sampleRoute } from '../sim/world.js';
 
-// Out contains x,z and the tangent yaw. Distances follow the sim's polyline exactly.
-export function sampleRoute(path, d, out) {
-  let i = 1;
-  while (i < path.lengths.length - 1 && d > path.lengths[i]) i++;
-  const a = path.points[i - 1],
-    b = path.points[i],
-    dx = b[0] - a[0],
-    dz = b[1] - a[1];
-  const u = THREE.MathUtils.clamp((d - path.lengths[i - 1]) / (path.lengths[i] - path.lengths[i - 1] || 1), 0, 1);
-  out.x = a[0] + dx * u;
-  out.z = a[1] + dz * u;
-  out.yaw = Math.atan2(dx, dz);
-  return out;
-}
 export class CameraFollow {
   constructor(map, routes) {
     this.map = map;

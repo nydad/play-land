@@ -1,19 +1,15 @@
-import { roadLegs } from '../sim/world.js';
+import { roadLegs, sampleRoute } from '../sim/world.js';
 
 export function road(context,leg) {
   const {route,from,to}=leg;
-  let i=1;
-  while(i<route.lengths.length-1 && route.lengths[i]<=from) i++;
-  const at=(d,j)=>{
-    const a=route.points[j-1], b=route.points[j], u=(d-route.lengths[j-1])/(route.lengths[j]-route.lengths[j-1] || 1);
-    return [a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u];
-  };
+  const point=sampleRoute(route,from,{});
   context.beginPath();
-  const [x,z]=at(from,i);
-  context.moveTo(x,z);
-  for(;i<route.lengths.length-1 && route.lengths[i]<to;i++) context.lineTo(route.points[i][0],route.points[i][1]);
-  const [ex,ez]=at(to,i);
-  context.lineTo(ex,ez);
+  context.moveTo(point.x,point.z);
+  for(let i=1;i<route.lengths.length-1 && route.lengths[i]<to;i++) {
+    if (route.lengths[i]>from) context.lineTo(route.points[i][0],route.points[i][1]);
+  }
+  sampleRoute(route,to,point);
+  context.lineTo(point.x,point.z);
   context.stroke();
 }
 

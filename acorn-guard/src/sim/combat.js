@@ -12,16 +12,26 @@ export function charge(c,amount) {
   h.ult=Math.min(1,h.ult+amount);
   if (h.ult===1 && !h.ultReady) { h.ultReady=true; c.emit('ultReady',{}); }
 }
+// On merged roads, the animal with the shortest way left is in front.
+const left=(c,e)=>c.paths.get(e.pathId).length-e.d;
+function targetScore(c,source,e,mode,air,min,secondary) {
+  if (e.hp<=0 || (!air && e.flying) || (!secondary && e.hidden && !e.revealed)) return null;
+  if (min || mode==='close') {
+    const d2=dist2(source,e);
+    if (min && d2<Math.max(0,min-e.size)**2) return null;
+    if (mode==='close') return d2;
+  }
+  if (mode==='strong') return -e.maxHp;
+  return mode==='last' ? -left(c,e) : left(c,e);
+}
 // v2.1: the seventh slot was the owl's hidden/flying priority. No caller asks for it any more; the slot stays so
 // positional callers keep their meaning.
 function select(c,source,r,mode,air,min=0,_priority=false,exclude=null,secondary=false) {
   let best=null, bestScore=Number.MAX_VALUE;
   for (const e of c.grid.near(source.x,source.z,r,c.targets)) {
-    if (e.hp<=0 || (!air && e.flying) || (!secondary && e.hidden && !e.revealed) || exclude?.includes(e.id)) continue;
-    const d2=dist2(source,e);
-    if (min && d2<Math.max(0,min-e.size)**2) continue;
-    const left=c.paths.get(e.pathId).length-e.d;
-    const score=mode==='close'?d2:mode==='strong'?-e.maxHp:mode==='last'?-left:left;
+    if (exclude?.includes(e.id)) continue;
+    const score=targetScore(c,source,e,mode,air,min,secondary);
+    if (score===null) continue;
     if (!best || score<bestScore || (score===bestScore && e.id<best.id)) { best=e; bestScore=score; }
   }
   return best;
@@ -282,16 +292,22 @@ function beams(c,t,b,p,first,elapsed) {
   t.beams=next;
 }
 export function queenTargets(c,t,b) {
-  const candidates=[];
+  const picks=c.swarmTargets, scores=c.swarmScores;
+  picks.length=scores.length=0;
   for (const e of c.grid.near(t.x,t.z,t.range,c.targets)) {
-    if (e.hp<=0 || (!b.air && e.flying) || (e.hidden && !e.revealed)) continue;
-    const d2=dist2(t,e);
-    if (b.minRange && d2<Math.max(0,b.minRange-e.size)**2) continue;
-    const left=c.paths.get(e.pathId).length-e.d;
-    const score=t.targetMode==='close'?d2:t.targetMode==='strong'?-e.maxHp:t.targetMode==='last'?-left:left;
-    candidates.push({e,score});
+    const score=targetScore(c,t,e,t.targetMode,b.air,b.minRange,false);
+    if (score===null) continue;
+    let at=picks.length;
+    while (at>0 && (score<scores[at-1] || (score===scores[at-1] && e.id<picks[at-1].id))) at--;
+    if (at>=b.bees) continue;
+    for (let i=Math.min(picks.length,b.bees-1);i>at;i--) {
+      picks[i]=picks[i-1];
+      scores[i]=scores[i-1];
+    }
+    picks[at]=e;
+    scores[at]=score;
   }
-  return candidates.sort((a,b)=>a.score-b.score || a.e.id-b.e.id).slice(0,b.bees).map(row=>row.e);
+  return picks;
 }
 function fire(c,t,b,e,elapsed,swarm) {
   const m=towerMemory(c,t), p=towerPayload(c,t,b);
@@ -391,8 +407,6 @@ function spotsFor(c,t) {
 }
 // No trap of any tower lies on the spot (v2.2: on the ground, whichever road laid it: merged roads share their spots).
 const free=(c,spot)=>!c.s.traps.some(q=>(q.x-spot.x)**2+(q.z-spot.z)**2<(TRAP.spacing/2)**2);
-// v2.2: animals of merged roads walk one stretch; "in front" is the shorter way left to the barn (ties: the lower id).
-const left=(c,e)=>c.paths.get(e.pathId).length-e.d;
 // The flip's prey: the ground animal with the largest max HP that its hunt names (snails, beetles, the king beetle, the
 // bear, crowned elites and every boss), within reach + look. Ties go to the lower id.
 function heaviest(c,t) {
@@ -577,24 +591,28 @@ function roadBeside(c) {
   }
   const nearest=near.filter(road=>road.dist<=closest+1e-6);
   if (nearest.length<2) return nearest[0]??null;
-  let pick=null, most=-1;
-  for (const road of nearest) {
-    let count=0;
-    for (const e of c.s.enemies) {
-      if (e.hp<=0 || e.flying || (e.hidden && !e.revealed)) continue;
-      const d=onRoad(c,e,road.pathId);
-      if (d!==null && d<=road.at && d>=road.at-logReach(c)) count++;
+  const reach=logReach(c);
+  const roads=nearest.map(aim=>({aim,road:logRoad(c,aim.pathId),count:0}));
+  for (const e of c.s.enemies) {
+    if (e.hp<=0 || e.flying || (e.hidden && !e.revealed)) continue;
+    const way=c.mob.get(e).route.length-e.d;
+    for (const row of roads) {
+      const d=onRoad(e,way,row.road);
+      if (d!==null && d<=row.aim.at && d>=row.aim.at-reach) row.count++;
     }
-    if (count>most) { pick=road; most=count; }
   }
-  return pick;
+  let pick=roads[0];
+  for (const row of roads) if (row.count>pick.count) pick=row;
+  return pick.aim;
 }
-// v2.2: an animal's route distance on road `id`, when it walks a stretch of that road (its own road, or the shared last
-// stretch of a road that merged with it); null when it is elsewhere.
-function onRoad(c,e,id) {
-  if (e.pathId===id) return e.d;
-  const route=c.paths.get(e.pathId), way=route.length-e.d;
-  return way<=(route.shared.get(id)??-Infinity)+1e-9 ? c.paths.get(id).length-way : null;
+function logRoad(c,id) {
+  const route=c.paths.get(id);
+  return {route,shared:Object.fromEntries(route.shared)};
+}
+// A body on a shared stretch has the same distance left on either road.
+function onRoad(e,way,{route,shared}) {
+  if (e.pathId===route.id) return e.d;
+  return way<=(shared[e.pathId]??-Infinity)+1e-9 ? route.length-way : null;
 }
 // The arrow is the cast aim. Refresh it after resolved combat at most ten times
 // per second, or immediately when the hero has moved a meaningful distance.
@@ -614,9 +632,9 @@ export function startLogRoll(c) {
   const road=h.logPreview ?? roadBeside(c);
   if (!road) return 'noRoad';
   const log={id:newId(c),pathId:road.pathId,d:road.at,end:Math.max(0,road.at-logReach(c)),x:0,z:0,yaw:0};
-  const mem={segment:0,hit:new Set(),
+  const mem={segment:0,hit:new Set(),road:logRoad(c,road.pathId),
     dmg:(LOGROLL.dmg+LOGROLL.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex))*c.s.wave.hpMul};
-  position(log,c.paths.get(log.pathId),mem);
+  position(log,mem.road.route,mem);
   (c.logMem??=new WeakMap()).set(log,mem);
   c.s.logs.push(log);
   h.logCd=h.logCdMax=LOGROLL.cooldown; h.logPreview=null;
@@ -630,12 +648,12 @@ export function logs(c) {
   for (const log of list) {
     const mem=c.logMem.get(log), from=log.d;
     log.d=Math.max(log.end,log.d-LOGROLL.speed*DT);
-    position(log,c.paths.get(log.pathId),mem);
+    position(log,mem.road.route,mem);
     for (const e of c.s.enemies) {
       if (mem.hit.size>=LOGROLL.maxHits) break;
       if (e.hp<=0 || e.flying || (e.hidden && !e.revealed) || mem.hit.has(e.id)) continue;
       // v2.2: on a merged stretch it crushes the animals of every road that walks it.
-      const d=onRoad(c,e,log.pathId);
+      const d=onRoad(e,c.mob.get(e).route.length-e.d,mem.road);
       if (d===null || d<log.d-LOGROLL.width || d>from+LOGROLL.width) continue;
       mem.hit.add(e.id);
       const p=payload(c,'hero','hero',null,mem.dmg*(e.boss?LOGROLL.bossDamage:1),'crush',false,'log');

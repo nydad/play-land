@@ -2,6 +2,7 @@ import { MAP } from '../data/map.js';
 import { PERKS } from '../data/perks.js';
 import { HERO, HONEY, ULT, FEVER, SKILL_CHAPTER } from '../data/constants.js';
 import { navigator } from './bot-nav.js';
+import { routes } from './world.js';
 
 const orders = [
   [['N3','sling'],['N2','cannon'],['T1','tree'],['N5','sling'],['N7','cannon']],
@@ -28,9 +29,8 @@ const barnReach = 16;
 
 export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=false,ban=null}={}) {
   const map=sim.map ?? MAP;
-  const lengths=new Map(map.paths.map(p=>[p.id,p.points.slice(1).reduce((sum,[x,z],i)=>
-    sum+Math.hypot(x-p.points[i][0],z-p.points[i][1]),0)]));
-  const remaining=e=>(lengths.get(e.pathId) ?? 100)-e.d;
+  const paths=routes(map);
+  const remaining=e=>(paths.get(e.pathId)?.length ?? 100)-e.d;
   const s=sim.state, nav=navigator(s,map), plots=new Map(s.plots.map(p=>[p.id,p]));
   const good=skill==='good', lazy=skill==='lazy';
   let rng=2166136261;

@@ -203,6 +203,20 @@ export function routes(map) {
   }
   return result;
 }
+// Out contains x,z and the tangent yaw. Distances follow the sim's polyline exactly.
+export function sampleRoute(path, d, out) {
+  let i = 1;
+  while (i < path.lengths.length - 1 && d > path.lengths[i]) i++;
+  const a = path.points[i - 1],
+    b = path.points[i],
+    dx = b[0] - a[0],
+    dz = b[1] - a[1];
+  const u = clamp((d - path.lengths[i - 1]) / (path.lengths[i] - path.lengths[i - 1] || 1), 0, 1);
+  out.x = a[0] + dx * u;
+  out.z = a[1] + dz * u;
+  out.yaw = Math.atan2(dx, dz);
+  return out;
+}
 export function position(e, route, memory) {
   let i = memory.segment;
   while (i && e.d < route.segments[i].start) i--;
@@ -365,5 +379,6 @@ export function initWorld(c) {
   c.healers = []; c.healed = [];
   c.coinGrid = new Grid();
   c.targets = []; c.area = []; c.effects = []; c.neighbors = []; c.coinsNear = []; c.chainIds = [];
+  c.swarmTargets = []; c.swarmScores = [];
   c.enemyById = new Map(); c.towerById = new Map(); c.plotById = new Map(); c.waveById = new Map();
 }

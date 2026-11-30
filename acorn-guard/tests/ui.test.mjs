@@ -759,6 +759,16 @@ test('closing the tower guide resumes a run it paused, and goes back to the menu
   assert.equal(run.screens.screen,'guide');
 });
 
+test('the arrow and page keys scroll the tower guide body',t=>{
+  const sim=createSim({seed:1}), {screens,overlay}=menuFor(sim,t);
+  screens.setPaused(true);screens.towerGuide('run');
+  const body=overlay.querySelector('.ag-tg-body'), moves=[];
+  body.scrollBy=(x,y)=>moves.push(y);
+  for (const code of ['ArrowDown','ArrowUp','PageDown','PageUp']) screens.key(press(code));
+  assert.deepEqual(moves,[56,-56,280,-280]);
+  assert.equal(screens.screen,'towers');
+});
+
 test('H does not open the guide over a briefing, and the briefing still opens with the guide closed',t=>{
   const sim=createSim({seed:1,holdIntro:true}), s=sim.state;
   const {screens,overlay}=menuFor(sim,t);

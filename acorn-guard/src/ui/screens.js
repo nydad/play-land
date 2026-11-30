@@ -757,8 +757,10 @@ export function makeScreens(overlay, game, api) {
     }
     if(e.target.matches?.('input,select,textarea') && e.code!=='Escape') return;
     const briefed=screen==='intro' || screen==='brief';
-    const scroll=briefed && {ArrowDown:1,ArrowUp:-1,PageDown:5,PageUp:-5}[e.code];
-    if(scroll) {e.preventDefault();panel.querySelector('.ag-brief-body').scrollBy(0,scroll*56);return;}
+    // The briefing and the tower guide scroll their body from the keyboard (their button holds the focus).
+    const scroller={intro:'.ag-brief-body',brief:'.ag-brief-body',towers:'.ag-tg-body'}[screen];
+    const scroll=scroller && {ArrowDown:1,ArrowUp:-1,PageDown:5,PageUp:-5}[e.code];
+    if(scroll) {e.preventDefault();panel.querySelector(scroller).scrollBy(0,scroll*56);return;}
     if(e.repeat) {e.preventDefault();return;}
     // A focused button presses itself; anywhere else Enter and Space answer the briefing.
     if(briefed && ['Enter','NumpadEnter','Space'].includes(e.code) && !e.target.closest?.('button,summary')) {

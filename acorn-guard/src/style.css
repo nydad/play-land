@@ -942,7 +942,7 @@ html, body {
      돌아가기 stays in view. */
   .ag-settings-grid {grid-template-columns:repeat(6,1fr);gap:6px;}
   .ag-settings-grid > .ag-toggle {grid-column:span 2;}
-  .ag-settings-grid > .ag-setting-row {grid-column:span 3;}
+  .ag-settings-grid > .ag-setting-row {grid-column:span 3;grid-template-columns:auto minmax(0,1fr);gap:5px;}
   .ag-settings-grid > .wide {grid-column:1/-1;}
   /* The pause menu lays its buttons two by two (계속하기 keeps a row of its own), so all of them fit. In the play
      land build 처음부터, 제목 화면 and ← play land share the last row (640×360 had to scroll to it). */

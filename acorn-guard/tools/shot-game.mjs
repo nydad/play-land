@@ -147,7 +147,8 @@ async function captureCompactMap(page) {
     if(!dock.sim.cmd({type:'nextChapter'}).ok) throw Error('Could not open stage two');
   });
   const brief=page.locator('.ag-briefing:visible');
-  await brief.getByText('새 터 2곳이 열렸어요',{exact:true}).waitFor();
+  // The site line follows the sim's open plots (3.0.6), so wait for the briefing itself, not for a fixed sentence.
+  await brief.getByRole('button',{name:'확인하고 시작'}).waitFor();
   await brief.getByRole('button',{name:'확인하고 시작'}).click();
   await page.waitForFunction(()=>window.acornDock.state().phase==='build');
   await page.getByRole('button',{name:'전체 보기',pressed:false}).click();

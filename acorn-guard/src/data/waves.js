@@ -60,7 +60,10 @@ export const WAVES = [
     lesson('애벌레가 가던 길에 나비 둘이 남아요. 그 길에서도 하늘을 지켜요.', line('caterpillar', 'W', 3, 0, 8), line('mole', 'E', 10, 16, 43), line('crow', 'N', 7, 24, 39)),
     wave(line('caterpillar', 'W', 8, 0, 33), line('crow', 'E', 8, 9, 39), line('snail', 'N', 3, 22, 44)),
     // The crunch: two crow flocks fly the west and east roads at the same moment; every road needs its own sky guard.
-    crunch('pincer', '까마귀 떼가 서쪽과 동쪽 길 위로 한꺼번에 날아와요. 두 길 모두 하늘을 지켜요!', line('snail', 'N', 5, 0, 30), line('crow', 'W', 9, 14, 24), line('crow', 'E', 9, 14, 24), line('weasel', 'W', 6, 26, 36)),
+    // v2.1 fresh-seed check: at 9 crows a side (38 per road) the young west road broke on some seeds (seed 11 lost the wave
+    // three times; mean bite 33 a run on seeds 11-20 against 16 on seeds 1-10). 7 a side still bites most boards and costs
+    // a weak chapter 2 road twice as much; a small blue ant swarm walks the east road under its flock (the HP ramp).
+    crunch('pincer', '까마귀 떼가 서쪽과 동쪽 길 위로 한꺼번에 날아와요. 두 길 모두 하늘을 지켜요!', line('snail', 'N', 5, 0, 30), line('crow', 'W', 7, 14, 24), line('crow', 'E', 7, 14, 24), ants('E', 4, 16), line('weasel', 'W', 6, 26, 36)),
     wave(line('mole', 'W', 10, 0, 34), line('raccoon', 'E', 8, 9, 42), line('crow', 'W', 8, 27, 46)),
     lesson('두더지 왕이 다시 굴을 파요. 흙에 덮인 초소를 파내 줘요.', boss('moleking', 'E', 16), line('caterpillar', 'N', 9, 0, 36), line('snail', 'E', 8, 8, 40), ants('W', 17, 44)),
     wave(line('snail', 'W', 9, 0, 37), line('caterpillar', 'E', 8, 10, 43), line('crow', 'N', 7, 26, 48)),

@@ -1,7 +1,7 @@
 // Offline play for the installed web app. The page (index.html holds the whole game) is network first,
 // so a new deploy reaches players at once; offline, or after 4 s without an answer, the last copy plays.
 // Icons, logo and font are served from the cache and refreshed behind it.
-const CACHE = 'acorn-guard-v2';
+const CACHE = 'acorn-guard-v2.1';
 const CORE = ['./', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
   './apple-touch-icon.png', './logo.webp', './jua.woff2'];
 const PAGE = new URL('./', self.location).href;

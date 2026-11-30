@@ -1,3 +1,7 @@
+// 2026-11-30 | v2.1.0 (rules 11): 낙엽 덫 replaces the lantern; mid-chapter crunch waves (a crowned pack in
+// chapter 1, pincers in chapters 2-3), chapter 5's black tier, the mirror aims at the strongest, and the difficulty
+// select (hard: animals 1.05x HP). Numbers and checks on seeds 1-20 are in docs/balance-report.txt (v2.1 section).
+//
 // 2026-11-29 | v2.0.0 (rules 10), third to fifth playtest rounds ("the deployed v1.2 build is a
 // little tight"; towers earn their price; "the start a little easier still"). Chapters 1-2 sit
 // clearly below the deployed tuning (3.2/6.7 after the fifth round);

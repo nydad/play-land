@@ -1,11 +1,13 @@
 // v2.2 star upgrades (별 강화): after Lv5 the upgrade button buys ★1..★5, each spinning a roulette for that tower; after
 // ★5 it buys the boost as before. Prices, the roulette's determinism and effects, refunds, the panel's fields, saves
-// (with and without the new field), pad payment, trees and fountains.
+// (with and without the new field), pad payment, trees and fountains, and the bots.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim, RULES_VERSION } from '../src/sim/index.js';
+import { createBot } from '../src/sim/bot.js';
 import { model } from '../src/sim/towers.js';
 import { starPool, starBonus } from '../src/sim/luck.js';
+import { practiceSim } from '../src/game/practice.js';
 import { DT, PAD, STAR, STATUS } from '../src/data/constants.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { starLine } from '../src/data/text.js';
@@ -275,4 +277,25 @@ test('v2.2 a run that buys no star is untouched: refused presses and panel reads
   assert.ok(runs[0].state.stats.kills > 0 || runs[0].state.stats.dmgDealt > 0, 'the towers fought');
   assert.equal(JSON.stringify(runs[1].state), JSON.stringify(runs[0].state));
   assert.ok(runs[1].state.towers.every(t => t.starUps.length === 0));
+});
+
+test('v2.2 bots: normal and good spend acorns beyond their next planned upgrade on stars; lazy never does', () => {
+  // A chapter 1 opening with a deep wallet: the bots build, level up and star their attackers.
+  const play = (skill, seconds, stop) => {
+    const sim = practiceSim(1, { seed: 4, manualUpgrade: true }), s = sim.state, bot = createBot(sim, { skill, seed: 4 });
+    s.money = 60000;
+    let first = null;
+    for (let i = 0; i < 6 * seconds && s.phase !== 'lost' && !(stop && first); i++) {
+      bot.tick(1 / 6);
+      for (let k = 0; k < 10; k++) sim.step(1 / 60);
+      for (const e of sim.drainEvents()) if (e.type === 'starRoll' && !first) first = { e, money: s.money };
+    }
+    return { first, stars: s.towers.reduce((n, t) => n + t.starUps.length, 0) };
+  };
+  for (const skill of ['normal', 'good']) {
+    const { first } = play(skill, 300, true);
+    assert.ok(first, skill + ' bought no star');
+    assert.notEqual(first.e.reel.join(), starPool('tree').join(), 'stars go to attackers');
+  }
+  assert.equal(play('lazy', 300, false).stars, 0);
 });

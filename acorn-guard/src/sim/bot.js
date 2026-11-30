@@ -138,6 +138,9 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       const p=plots.get(lock.id), t=s.towers.find(o=>o.id===p?.towerId);
       if (lock.replace) {
         if (t?.id===lock.towerId) return lock;
+      } else if (lock.star!==undefined) {
+        // v2.2: a star job holds while that star is still the next one and the acorns for it are still there.
+        if (p?.open && t?.level===5 && (t.starUps?.length ?? 0)===lock.star && sim.towerInfo(t.id).starDue<=s.money) return lock;
       } else if (p?.open && (lock.family?!t:t?.level===lock.level) && (lock.family || s.money>0)) return lock;
       lock=null;
     }
@@ -209,22 +212,53 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     }
     // Lane pressure (sim towerNeeds): grow the towers of the roads with the most threat still to come.
     const needs=adapt && s.chapter>=3 ? sim.towerNeeds?.() ?? {} : {}, top=Math.max(1e-9,...Object.values(needs));
+    // One panel read per tower for this decision (the star check and the upgrade loop share them).
+    const infos=new Map(), infoOf=t=>{ if (!infos.has(t.id)) infos.set(t.id,sim.towerInfo(t.id)); return infos.get(t.id); };
+    // v2.2 star upgrades: acorns beyond what the plan's next upgrade needs buy a star first (never the lazy bot's).
+    const star=lazy ? null : starJob(needs,top,infoOf);
+    if (star) return lock=star;
     let best=null, score=-Infinity;
     for (const t of s.towers) {
       if (t.level>=5 || t.type==='tree' && s.wave.latest>=24) continue;
-      const info=sim.towerInfo(t.id), p=plots.get(t.plotId);
+      const info=infoOf(t), p=plots.get(t.plotId);
       const reserve=lazy && t.level>=3 && !retryWave?125:0;
       if (info.nextCost-p.paid+reserve>s.money) continue;
-      let merit=2*Math.log1p(t.dmgDealt)+t.level;
-      if (t.plotId[0]==='W' && t.type==='hive' && s.chapter===3) merit+=13;
-      if (t.plotId==='W1' && t.type==='hive' && s.chapter>=3 && t.level<4) merit+=10;
-      if (t.type==='shroom' && s.chapter===4 || t.type==='mirror') merit+=17;
-      if (t.type==='tree' && s.wave.latest<24) merit+=s.towers.length>5?13:5;
-      merit+=p.paid/info.nextCost*10 - distance(s.hero,p)/24 + (good?14:6)*adapt*(needs[t.id]??0)/top;
-      if (!good) merit-=3*t.level+distance(s.hero,p)/12;
+      const merit=upgradeMerit(t,info,p,needs,top);
       if (merit>score) { best={id:p.id,level:t.level}; score=merit; }
     }
     return lock=best;
+  }
+  function upgradeMerit(t,info,p,needs,top) {
+    let merit=2*Math.log1p(t.dmgDealt)+t.level;
+    if (t.plotId[0]==='W' && t.type==='hive' && s.chapter===3) merit+=13;
+    if (t.plotId==='W1' && t.type==='hive' && s.chapter>=3 && t.level<4) merit+=10;
+    if (t.type==='shroom' && s.chapter===4 || t.type==='mirror') merit+=17;
+    if (t.type==='tree' && s.wave.latest<24) merit+=s.towers.length>5?13:5;
+    merit+=p.paid/info.nextCost*10 - distance(s.hero,p)/24 + (good?14:6)*adapt*(needs[t.id]??0)/top;
+    if (!good) merit-=3*t.level+distance(s.hero,p)/12;
+    return merit;
+  }
+  // v2.2 star upgrades: the plan's next upgrade (the best merit below Lv5, affordable or not) keeps its acorns; what the
+  // wallet holds beyond them buys the next star of a Lv5 attacker, picked by damage dealt and the road's need, lower stars
+  // first. The lazy bot never notices the button.
+  function starJob(needs,top,infoOf) {
+    // Without a Lv5 attacker there is nothing to look at.
+    if (!s.towers.some(t=>t.level===5 && t.type!=='tree' && (t.starUps?.length ?? 0)<5)) return null;
+    let reserve=0, plan=-Infinity;
+    for (const t of s.towers) {
+      if (t.level>=5 || t.type==='tree' && s.wave.latest>=24) continue;
+      const info=infoOf(t), p=plots.get(t.plotId), merit=upgradeMerit(t,info,p,needs,top);
+      if (merit>plan) { plan=merit; reserve=Math.max(0,info.nextCost-p.paid); }
+    }
+    let best=null, score=-Infinity;
+    for (const t of s.towers) {
+      if (t.level<5 || t.type==='tree') continue;
+      const info=infoOf(t), p=plots.get(t.plotId);
+      if (!info.starCost || !(info.dps>0) || info.starDue+reserve>s.money) continue;
+      const merit=2*Math.log1p(t.dmgDealt) + (good?14:6)*adapt*(needs[t.id]??0)/top - 2*info.starLevel - distance(s.hero,p)/24;
+      if (merit>score) { best={id:p.id,level:5,star:info.starLevel}; score=merit; }
+    }
+    return best;
   }
   function coins() {
     const piles=new Map();

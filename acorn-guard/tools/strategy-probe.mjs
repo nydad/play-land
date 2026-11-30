@@ -8,7 +8,7 @@ import { navigator } from '../src/sim/bot-nav.js';
 import { coverage, routes } from '../src/sim/world.js';
 import { MAP } from '../src/data/map.js';
 import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
-import { PAD } from '../src/data/constants.js';
+import { PAD, STAR } from '../src/data/constants.js';
 import { checkMonitor, median, parseOptions, runJobs, serveJobs } from './fun-metrics.mjs';
 import { recommendedBuild } from '../src/ui/counters.js';
 
@@ -466,11 +466,19 @@ function advance(sim) {
 
 // The game buys upgrades with a button: a scripted or newcomer player who stands still on a tower pad
 // (what used to pour acorns in) presses it. The bot-driven policies press it themselves; the Lv1-only
-// policy never does.
+// policy never does. v2.2: at a Lv5 tower the button buys the next star upgrade and spins its roulette; the player
+// watches it land (STAR_PRESS s) before pressing again, so a stand buys one star per spin, not one per tick.
+const STAR_PRESS = 2.2, starPressed = new WeakMap();
 function pressUpgrade(sim, policy) {
   const s = sim.state, id = s.hero.padPlotId;
   if (botPolicy(policy) || policy === 'wide-lv1' || !id || s.hero.armT < PAD.arm - 1e-9) return;
-  if (s.plots.find(p => p.id === id)?.towerId) sim.cmd({ type: 'upgrade', plotId: id });
+  const towerId = s.plots.find(p => p.id === id)?.towerId, t = towerId != null && s.towers.find(o => o.id === towerId);
+  if (!t) return;
+  const star = t.level === 5 && (t.starUps?.length ?? 0) < STAR.max;
+  // (A retry or a reload turns the clock back: a press 'after' now is forgotten.)
+  const last = starPressed.get(sim);
+  if (star && last !== undefined && s.t >= last && s.t < last + STAR_PRESS) return;
+  if (sim.cmd({ type: 'upgrade', plotId: id }).ok && star) starPressed.set(sim, s.t);
 }
 export function playChapter(sim, player, policy, introTicks = 0) {
   const s = sim.state, losses = [], retried = new Set();

@@ -11,8 +11,6 @@ export const modifiers = {
   rush: ['급행 웨이브', 'rush', '친구들이 더 빨리 와요'],
   surge: ['몰이 웨이브', 'warn', '한 길로 몰려와요. 그 길 초소를 키워요'],
 };
-// Ground lanes by burrow side, for the surge lane of a wave (v2).
-export const laneNames = { N: '북쪽', E: '동쪽', W: '서쪽', S: '남쪽' };
 
 export function makeLuckHud(root, reduced) {
   const gauge = root.querySelector('.ag-fever'), fill = gauge.querySelector('i');

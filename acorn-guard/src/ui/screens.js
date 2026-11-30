@@ -10,9 +10,10 @@ import {CRATE,ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE,retryGiftOf} from '../dat
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,strongLine,weakLine,threatExamples} from './counters.js';
 import {ownedCards,perkCopy} from './perk-effects.js';
 import {feverNotice,feverFill} from './luck.js';
-import {SIDES,briefCounter,chapterBrief,endlessBrief,hillRange,roadNames,siteLine,tierColor} from './briefing.js';
+import {briefCounter,chapterBrief,endlessBrief,hillRange,roadNames,siteLine,tierColor} from './briefing.js';
 import {PLAY_LAND} from '../site.js';
 import {AUTHORED_STAGES} from '../data/late.js';
+import {ROAD_SIDES} from '../data/road-cues.js';
 
 export const eliteIntro=()=>ENEMY_INTRO.elite || '왕관 쓴 정예 · 네 배 튼튼해요 · 도토리도 세 배예요';
 export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-ENDLESS.offset);
@@ -549,7 +550,7 @@ export function makeScreens(overlay, game, api) {
       for(const r of brief.roads) {
         const line=el('div','ag-road'+(r.isNew?' new':'')),sign=el('b','ag-road-sign'),faces=el('span','ag-road-faces');
         const arrow=art('arrow');arrow.dataset.side=r.side;
-        sign.append(arrow,(SIDES[r.side] ?? r.name)+' 굴');line.append(sign);
+        sign.append(arrow,(ROAD_SIDES[r.side] ?? r.name)+' 굴');line.append(sign);
         if(r.isNew) line.append(el('small','ag-tag','열려요'));
         if(r.busiest) line.append(el('small','ag-tag busy','붐벼요'));
         for(const a of r.animals) {
@@ -580,7 +581,7 @@ export function makeScreens(overlay, game, api) {
     parts=el('div','ag-brief-parts');
     details.append(el('summary','','동물별 공략과 새로 열린 것'),parts);body.append(details);
     // v2.2: where the new road meets an older one (the Y): one stand there guards both.
-    for(const m of brief.merges) tip('arrow',SIDES[m.id]+' 길은 '+(m.front?'곳간 앞에서 ':'')+SIDES[m.into]+' 길과 만나요. 만나는 곳을 지키면 두 길을 함께 막아요');
+    for(const m of brief.merges) tip('arrow',ROAD_SIDES[m.id]+' 길은 '+(m.front?'곳간 앞에서 ':'')+ROAD_SIDES[m.into]+' 길과 만나요. 만나는 곳을 지키면 두 길을 함께 막아요');
     // v2.1: an old boss that comes back mid-chapter, then the chapter's own boss, each with what it does.
     for(const b of [...brief.returning,...brief.finales]) {
       const own=b.last,line=el('div','ag-brief-boss'+(own?'':' back'));

@@ -9,7 +9,7 @@ import {icon} from './icons.js';
 import {art,el,label,flag,visible,number,bar} from './dom.js';
 import {makeInput} from './input.js';
 import {makeBossHud} from './boss-hud.js';
-import {makeLuckHud, makeSlot, makeBuffChips, feverFill, feverNotice, modifiers, laneNames} from './luck.js';
+import {makeLuckHud, makeSlot, makeBuffChips, feverFill, feverNotice, modifiers} from './luck.js';
 import {makeStarReels} from './stars.js';
 import {feverCues,jackpotFundsPurchase} from '../view/reward-cues.js';
 import {makeWaveHints,stageNotices} from './wave-hints.js';
@@ -19,6 +19,7 @@ import {makeScreens,stageProgress,currentEndless,eliteIntro,animalFace} from './
 import {batchim,byRoad,matchup,road,roadNames} from './briefing.js';
 import {loadSettings,saveSetting,makeMvpBook,PACES} from './share.js';
 import {previewThreats,countersFor,THREAT_ICONS,THREAT_LONG} from './counters.js';
+import {ROAD_SIDES} from '../data/road-cues.js';
 
 const {WAVE,COIN}=K;
 const rejects={money:'도토리가 모자라요',notOnPad:'터나 초소 바로 옆에 서 주세요',
@@ -447,7 +448,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const kind=CRUNCH[e.crunch];
     if(e.crunch==='pack' && e.packs?.length) {
       const p=e.packs[0];
-      return [kind.title(),kind.line(tierName(p.enemy,live.chapter)+' '+p.count+'마리',(laneNames[p.path] ?? p.path)+' 길')];
+      return [kind.title(),kind.line(tierName(p.enemy,live.chapter)+' '+p.count+'마리',(ROAD_SIDES[p.path] ?? p.path)+' 길')];
     }
     const paths=e.paths ?? [],open=live.openPaths ?? [];
     return [kind.title(open.length>2 && open.every(id=>paths.includes(id)) ? '모든' : roadNames(paths)),kind.line()];
@@ -503,7 +504,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'waveMod': {
         const [title,id,desc]=modifiers[e.kind];
         const way=wayLine(events.find(other=>other.type==='waveStart' && other.globalIndex===e.wave)?.paths,live);
-        enqueue(title,e.lane && laneNames[e.lane] ? laneNames[e.lane]+' 길로 몰려와요! 그 길 초소를 키워요' : desc+(way?' · '+way:''),id,'modifier');break;
+        enqueue(title,e.lane && ROAD_SIDES[e.lane] ? ROAD_SIDES[e.lane]+' 길로 몰려와요! 그 길 초소를 키워요' : desc+(way?' · '+way:''),id,'modifier');break;
       }
       case 'waveClear':if(!ending) enqueue('웨이브 클리어! · 도토리 +'+e.bonus,'',null,'toast');break;
       case 'newEnemy':if(!ENEMIES[e.enemy]?.boss) enemyNotice(e.enemy);break;
@@ -657,7 +658,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     }
     visible(chips,threats.length>0);
     // A surge names its lane (v2): the player can still grow the towers on that road.
-    const surge=w.nextMod==='surge' && laneNames[w.nextSurge] ? ' · '+laneNames[w.nextSurge]+' 길' : '';
+    const surge=w.nextMod==='surge' && ROAD_SIDES[w.nextSurge] ? ' · '+ROAD_SIDES[w.nextSurge]+' 길' : '';
     // v2.1: the chapter's crunch is named before it comes ("다음 · 양쪽 협공").
     const crunch=CRUNCH[w.preview.find(r=>r.crunch)?.crunch];
     label(preview.firstChild,mod?'다음 · '+mod[0]+surge:crunch?'다음 · '+crunch.name:'다음 웨이브');

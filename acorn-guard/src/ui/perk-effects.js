@@ -1,11 +1,22 @@
 import {PERKS} from '../data/perks.js';
 import {PERK_RULE} from '../data/constants.js';
 import {TOWERS} from '../data/towers.js';
+import {number} from './dom.js';
 // The sim's pure helper (CONTRACT §20.14, D18) wins; the local copy keeps the page working without it.
 import * as simPerks from '../sim/perks.js';
 
 const perkById=new Map(PERKS.map(p=>[p.id,p]));
 export const perkInfo=id=>perkById.get(id);
+export function perkCopy(offer,chapter) {
+  const card=perkById.get(offer.id) ?? offer;
+  const effects=card.effect?.effects ?? [card.effect];
+  const gift=effects.find(e=>e?.kind==='instant');
+  if(!gift) return {duration:'이번 판 내내',desc:offer.desc};
+  const amount=number(gift.money*(gift.perChapter?chapter:1));
+  const value=effects.find(e=>e?.stat==='coinValue');
+  return value ? {duration:'즉시 · 이번 판 내내',desc:'도토리 '+amount+'개를 바로 받고, 이번 판 내내 도토리 값이 '+Math.round((value.mul-1)*100)+'% 올라요.'} :
+    {duration:'즉시',desc:'도토리 '+amount+'개를 바로 받아요.'};
+}
 const towerStat={rate:'공격 속도',dmg:'피해',range:'사거리',splash:'폭발 반지름',slow:'느려짐',bees:'벌',chains:'번개 튀는 수',
   rampSpeed:'빛이 뜨거워지는 빠르기',traps:'덫 수',yield:'수확',crit:'치명 확률'};
 const heroStat={dmg:'대장 솔방울 피해',magnet:'도토리 당기는 거리',speed:'대장 달리기',auraR:'응원 거리',cheer:'응원 공격 속도',
@@ -57,7 +68,7 @@ export function ownedCards(state) {
     const card=perkById.get(o.id),row=bySim.get(o.id);
     // Instant cards read better as what already happened than as a formula.
     const parts=Array.isArray(row?.effects) ? row.effects.map(e=>e.kind==='instant' ?
-      '고를 때 도토리를 '+(e.perChapter?'장마다 '+e.money+'개씩':e.money+'개')+' 받았어요' : e.text).filter(Boolean) : null;
+      '고를 때 도토리를 '+(e.perChapter?'스테이지 번호 × ':'')+e.money+'개 받았어요' : e.text).filter(Boolean) : null;
     return {id:o.id,stacks:o.stacks,max:row?.max ?? card?.max ?? 1,name:row?.name || card?.name || '도토리 주머니',
       rarity:row?.rarity || card?.rarity || 'common',effect:parts?.length ? parts.join(' · ') : row?.summary || combinedEffect(o.id,o.stacks)};
   });

@@ -2,7 +2,9 @@ import { FEVER } from '../data/constants.js';
 import { FEEL } from '../view/feel.js';
 import { art, bar, flag, label, visible } from './dom.js';
 
-export const feverEffect='초소 공격 속도 +'+Math.round((FEVER.rate-1)*100)+'% · 대장 이동 속도 +'+Math.round((FEVER.speed-1)*100)+'%';
+export const feverEffect='초소 공격 속도 +'+Math.round((FEVER.rate-1)*100)+'%, 대장 이동 속도 +'+Math.round((FEVER.speed-1)*100)+'%';
+export const feverNotice=(seconds=FEVER.duration)=>seconds+'초 동안 '+feverEffect;
+export const feverFill='연속 처치로 채워요';
 export const modifiers = {
   gold: ['황금 웨이브', 'gold', '도토리가 두 배예요'],
   swarm: ['떼거리 웨이브', 'ant', '작은 친구들이 떼로 와요'],
@@ -13,7 +15,7 @@ export const modifiers = {
 export const laneNames = { N: '북쪽', E: '동쪽', W: '서쪽', S: '남쪽' };
 const rewards = {
   shower: ['도토리 폭죽', 'coin'], ult: ['폭격 충전', 'ult'], fever: ['피버!', 'fever'],
-  star: ['행운 별!', 'star'], xp: ['경험치 선물', 'hero'], rain: ['도토리 비', 'rain'],
+  star: ['행운 별!', 'sparkle'], xp: ['경험치 선물', 'hero'], rain: ['도토리 비', 'rain'],
 };
 
 export function makeLuckHud(root, reduced, onReveal, onReelEnd) {
@@ -31,12 +33,13 @@ export function makeLuckHud(root, reduced, onReveal, onReelEnd) {
     const remaining = active ? Math.min(100, Math.ceil(100 * fever.t / duration)) : 0;
     const percent = active ? remaining : Math.round(fever.gauge * 100);
     bar(fill, percent / 100);
-    if (gauge._percent !== percent || gauge._active !== active) {
-      gauge._percent = percent; gauge._active = active;
+    const seconds=Math.ceil(fever.t);
+    if (gauge._percent !== percent || gauge._active !== active || gauge._seconds !== seconds) {
+      gauge._percent = percent; gauge._active = active; gauge._seconds=seconds;
       gauge.setAttribute('aria-valuenow', percent);
-      gauge.setAttribute('aria-valuetext', active ? '피버 ' + Math.ceil(fever.t) + '초 · '+feverEffect : '충전 '+percent + '%');
-      gauge.title=active ? feverEffect : '적을 잇달아 돌려보내면 피버 게이지가 차요';
-      label(gaugeText, active ? '피버 '+Math.ceil(fever.t) + '초' : '피버');
+      gauge.setAttribute('aria-valuetext', active ? '피버 ' + seconds + '초 · '+feverEffect : feverFill+' · '+percent + '%');
+      gauge.title=active ? feverEffect : feverFill;
+      label(gaugeText, active ? '피버 '+seconds + '초' : '피버');
     }
     if (remaining !== ring) {
       ring = remaining;

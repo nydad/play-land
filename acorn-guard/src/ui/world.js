@@ -205,7 +205,7 @@ export function makeWorld(layer, tray, safe, project) {
       towerMap.set(t.id,t);
       const seconds=burialTime(s.bosses,t.id);
       if(Number.isFinite(seconds)) {
-        targets.push({obj:t,art:'target',y:3.6,near:true,caption:'매몰 '+Math.max(1,Math.ceil(seconds-1e-9))+'초 전'});
+        targets.push({obj:t,art:'target',y:3.6,near:true,caption:Math.max(1,Math.ceil(seconds-1e-9))+'초 뒤 묻혀요'});
       } else if(t.stunned>0 || t.disabled>0) {
         targets.push({obj:t,art:'warn',y:3,near:(t.x-s.hero.x)**2+(t.z-s.hero.z)**2<=196,caption:t.disabled?'곁에서 파내기':'!'});
       }

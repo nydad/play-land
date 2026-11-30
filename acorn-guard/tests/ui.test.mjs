@@ -1,0 +1,292 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Feel, FEEL } from '../src/view/feel.js';
+import { createSim } from '../src/sim/index.js';
+import { TOWERS } from '../src/data/towers.js';
+import { makeTray, TARGETS, mirrorAdvice } from '../src/ui/tray.js';
+import { recommendedBuild, strongLine } from '../src/ui/counters.js';
+import { CHAPTERS } from '../src/data/chapters.js';
+import { DT, FEVER } from '../src/data/constants.js';
+import { PERKS } from '../src/data/perks.js';
+import { WAVES } from '../src/data/waves.js';
+import { group, terminalForest } from '../src/sim/_fixtures/forest.js';
+import { briefCounter, chapterBrief } from '../src/ui/briefing.js';
+import { makeBossHud } from '../src/ui/boss-hud.js';
+import { feverFill, feverNotice, makeLuckHud } from '../src/ui/luck.js';
+import { perkCopy } from '../src/ui/perk-effects.js';
+import { makeScreens, stageProgress } from '../src/ui/screens.js';
+
+// The sheet and screens use plain DOM buttons. Exercise their event handlers without WebGL.
+class Element extends EventTarget {
+  constructor(tag) {
+    super();
+    this.tag=tag;
+    this.children=[];
+    this.hidden=false;
+    this.dataset={};
+    this.attrs=new Map();
+    this.className='';
+    this.style={setProperty() {}};
+    this.classList={
+      contains:name=>this.className.split(' ').includes(name),
+      add:(...names)=>{ this.className+=' '+names.join(' '); },
+      toggle:(name,on)=>{
+        this.className=this.className.split(' ').filter(c=>c && c!==name).concat(on?[name]:[]).join(' ');
+      },
+    };
+  }
+  get firstChild() { return this.children[0]; }
+  get lastChild() { return this.children.at(-1); }
+  get childElementCount() { return this.children.length; }
+  appendChild(child) { this.append(child); return child; }
+  append(...children) {
+    for (const child of children) {
+      if (typeof child==='object') child.parentElement=this;
+      this.children.push(child);
+    }
+  }
+  prepend(...children) { this.children.unshift(...children); }
+  replaceChildren(...children) { this.children=[]; this.append(...children); }
+  setAttribute(key,value) { this.attrs.set(key,String(value)); }
+  getAttribute(key) { return this.attrs.get(key) ?? null; }
+  getBoundingClientRect() { return {left:0}; }
+  focus() {}
+  find(predicate) {
+    if (predicate(this)) return this;
+    for (const child of this.children) {
+      const match=child.find?.(predicate);
+      if (match) return match;
+    }
+  }
+  querySelector(selector) {
+    return this.find(n=>selector.startsWith('.') ? n.classList.contains(selector.slice(1)) : n.tag===selector);
+  }
+  click() { if (!this.disabled) this.dispatchEvent(new Event('click')); }
+}
+function setupDom(t) {
+  globalThis.document={createElement:tag=>new Element(tag)};
+  globalThis.location={hash:''};
+  t.after(()=>{ delete globalThis.document; delete globalThis.location; });
+}
+function child(parent,tag,cls) {
+  const node=new Element(tag);
+  node.className=cls ?? '';
+  return parent.appendChild(node);
+}
+function screensFor(sim) {
+  const game=new Element('div'),overlay=new Element('div');
+  const screens=makeScreens(overlay,game,{state:()=>sim.state,command:cmd=>sim.cmd(cmd),settings:{},clear() {}});
+  screens.sync(sim.state);
+  return {screens,overlay,game};
+}
+
+test('stage briefings name the burrows, animals and an available counter', () => {
+  const unlocked=[];
+  for(const stage of CHAPTERS) {
+    unlocked.push(...stage.unlock);
+    const brief=chapterBrief(stage.id), waves=WAVES[stage.id-1];
+    for(const wave of waves) for(const g of wave.groups) {
+      const road=brief.roads.find(r=>r.id===g.path);
+      assert.ok(road);
+      assert.equal(road.isNew,stage.newPaths.includes(g.path));
+      assert.ok(road.animals.some(a=>a.id===g.enemy));
+      if([brief.boss,...brief.returning].some(b=>b?.id===g.enemy)) continue;
+      const animal=brief.animals.find(a=>a.id===g.enemy);
+      assert.ok(animal.good && (animal.bad || animal.tip));
+    }
+    assert.ok(unlocked.includes(briefCounter(brief,unlocked).family));
+    assert.equal(stageProgress({chapter:stage.id,wave:{latestIndex:2,total:waves.length}}),stage.id+'스테이지 · 3/'+waves.length);
+  }
+});
+
+test('the next stage opens its briefing and its confirm button releases the build phase', t => {
+  setupDom(t);
+  const sim=createSim({holdIntro:true}),s=sim.state;
+  s.phase='chapterClear';
+  const {screens,overlay}=screensFor(sim);
+  assert.equal(overlay.querySelector('.ag-heading').textContent,'스테이지 1 클리어!');
+  overlay.querySelector('.ag-primary').click();
+  screens.sync(s);
+  assert.equal(s.chapter,2);assert.equal(screens.screen,'intro');
+  overlay.querySelector('.ag-primary').click();
+  assert.equal(screens.blocked(),false);assert.equal(s.phase,'build');
+  const start={x:s.hero.x,z:s.hero.z};
+  sim.setMove(1,0);sim.step(DT);
+  assert.ok(Math.hypot(s.hero.x-start.x,s.hero.z-start.z)>0);
+});
+
+test('confirming a briefing immediately returns movement, including with a carried card', t => {
+  setupDom(t);
+  const data=terminalForest(0);
+  data.WAVES=[[{groups:[group('mouse',1,1,0,'L')]},{groups:[group('boar',1,1)]}]];
+  const save=createSim({data,seed:4}).save();
+  const cp=save.checkpoints.wave;
+  cp.perks.pending=1;
+  for (const heldCard of [false,true]) {
+    const sim=createSim({data,holdIntro:true,...(heldCard && {save})});
+    const {screens,overlay,game}=screensFor(sim), s=sim.state;
+    assert.equal(screens.screen,'intro');
+    overlay.querySelector('.ag-primary').click();
+    assert.equal(screens.blocked(),false);
+    assert.equal(game.inert,false);
+    assert.equal(s.phase,'wave');
+    const x=s.hero.x;
+    sim.setMove(1,0);sim.step(DT);
+    assert.ok(s.hero.x>x);
+    if(heldCard) {
+      for(let i=0;i<120 && s.phase!=='perk';i++) sim.step(DT);
+      assert.equal(s.phase,'perk');
+      assert.equal(s.suspended.phase,'countdown');
+      assert.equal(s.perks.pending,1);
+    }
+  }
+});
+
+test('each offered card gives its duration and a single effect sentence', t => {
+  setupDom(t);
+  const sim=createSim({seed:7}),s=sim.state;
+  s.chapter=3;s.phase='perk';
+  s.perks.offer={id:42,cards:PERKS};
+  const {overlay}=screensFor(sim);
+  const buttons=overlay.querySelector('.ag-perk-deck').children;
+  assert.equal(buttons.length,PERKS.length);
+  PERKS.forEach((p,i)=>{
+    const {duration,desc}=perkCopy(p,s.chapter);
+    assert.equal(buttons[i].querySelector('.ag-duration').textContent,duration);
+    assert.ok(buttons[i].find(n=>n.textContent===desc));
+    assert.equal(desc.match(/[.!?](?:\s|$)/g)?.length,1,p.id);
+    if(p.id==='acornBag') { assert.equal(duration,'즉시'); assert.match(desc,/300개/); }
+    else if(p.id==='goldenAcorn') { assert.equal(duration,'즉시 · 이번 판 내내'); assert.match(desc,/900개.*8%/); }
+    else assert.equal(duration,'이번 판 내내');
+  });
+  assert.match(overlay.querySelector('.ag-reroll').textContent,/이번 스테이지 동안/);
+});
+
+test('the fever gauge explains charging and counts down the live bonus', () => {
+  const root=new Element('div'), gauge=child(root,'div','ag-fever');
+  child(gauge,'i');const title=child(gauge,'b');
+  child(root,'div','ag-gold-edge');
+  const reel=child(root,'div','ag-reel');child(reel,'span','ag-reel-strip');child(reel,'b');
+  const hud=makeLuckHud(root,{matches:true});
+  hud.sync({t:0,gauge:0.4});
+  assert.equal(gauge.getAttribute('aria-valuetext'),feverFill+' · 40%');
+  const bonus='초소 공격 속도 +'+Math.round((FEVER.rate-1)*100)+'%, 대장 이동 속도 +'+Math.round((FEVER.speed-1)*100)+'%';
+  assert.equal(feverNotice(),FEVER.duration+'초 동안 '+bonus);
+  for(const seconds of [FEVER.duration,2.1,1]) {
+    hud.sync({t:seconds,gauge:0});
+    assert.equal(title.textContent,'피버 '+Math.ceil(seconds)+'초');
+    assert.ok(gauge.getAttribute('aria-valuetext').includes(bonus));
+  }
+});
+
+test('the boss banner stays visible while a card holds the field and tracks the marked tower', () => {
+  const banner=new Element('div'),pill=new Element('div');
+  child(banner,'span');const title=child(banner,'b');child(banner,'em');child(banner,'i');
+  const rule=child(banner,'strong','ag-boss-rule');child(pill,'small');child(pill,'i');
+  const hud=makeBossHud(banner,pill);
+  const mole={type:'moleking',hp:10,maxHp:10,burial:{towerIds:[3],remaining:1.2}};
+  const s={phase:'perk',towers:[{id:3}],bosses:[{type:'bear',hp:20,maxHp:20},mole]};
+  hud.start();hud.update(s,0);
+  assert.equal(banner.hidden,false);assert.equal(pill.hidden,true);
+  assert.equal(title.textContent,'두더지 왕');assert.match(rule.textContent,/2초/);
+  hud.update(s,0);
+  assert.equal(banner.hidden,false);
+  s.phase='wave';mole.burial=null;hud.update(s,2.1);
+  assert.equal(banner.hidden,true);assert.equal(pill.hidden,false);
+  hud.reset();assert.equal(pill.hidden,true);
+});
+
+test('a walk-up selects the advised tower, lets you switch freely and buys once', t => {
+  setupDom(t);
+  const sim=createSim({seed:7,manualUpgrade:true}), s=sim.state;
+  sim.cmd({type:'skipIntro'});
+  s.hero.padPlotId=sim.recommendPlotId();
+  s.unlocked.push('mirror');
+  const root=new Element('section'), range=[];
+  const tray=makeTray(root,()=>s,cmd=>sim.cmd(cmd),assert.fail,(...args)=>range.push(args));
+  const choices=sim.buildOptions(s.hero.padPlotId);
+  const advised=choices.find(o=>o.family===recommendedBuild(choices,s));
+  tray.refresh(s,sim);
+  const buy=root.querySelector('.ag-build-confirm'), cards=root.querySelector('.ag-build-list').children;
+  assert.equal(buy.textContent,'짓기 · '+advised.cost);
+  assert.equal(cards[choices.indexOf(advised)].getAttribute('aria-pressed'),'true');
+  assert.deepEqual(range.at(-1),[s.hero.padPlotId,advised.range]);
+  const mirror=choices.find(o=>o.family==='mirror'), option=cards[choices.indexOf(mirror)];
+  assert.equal(mirror.heatTime,TOWERS.mirror.levels[0].beam.rampTime);
+  assert.equal(option.querySelector('.ag-role').textContent,mirrorAdvice(mirror.heatTime));
+  option.click();
+  tray.refresh(s,sim);
+  assert.equal(s.towers.length,0);
+  assert.equal(option.getAttribute('aria-pressed'),'true');
+  const money=s.money;
+  buy.click(); buy.click();
+  assert.equal(s.money,money-mirror.cost);
+  assert.equal(s.towers.length,1);
+  tray.refresh(s,sim);
+  const info=sim.towerInfo(s.towers[0].id);
+  assert.equal(info.heatTime,mirror.heatTime);
+  assert.ok(root.querySelector('.ag-tower-stats').firstChild.textContent.replaceAll('\u00a0',' ').includes(mirrorAdvice(info.heatTime)));
+  assert.equal(buy.hidden,true);
+  const upgrade=root.find(n=>n.tag==='button' && n.classList.contains('ag-upgrade'));
+  assert.equal(upgrade.textContent,'강화 · '+info.nextCost);
+  upgrade.click();
+  assert.equal(s.towers[0].level,2);
+  s.money=100000;
+  tray.refresh(s,sim);upgrade.click();
+  tray.refresh(s,sim);tray.branch('A');
+  tray.refresh(s,sim);upgrade.click();
+  tray.refresh(s,sim);
+  assert.equal(s.towers[0].level,5);
+  assert.ok(upgrade.textContent.endsWith(' · '+sim.towerInfo(s.towers[0].id).starDue.toLocaleString('ko-KR')));
+  upgrade.click();
+  assert.equal(sim.towerInfo(s.towers[0].id).starLevel,1);
+  assert.equal(TARGETS.first,'곳간에 가까운 적');
+  assert.equal(TARGETS.last,'곳간에서 먼 적');
+  assert.equal(strongLine(['swarm','armored']),'떼·갑옷에 강해요');
+});
+
+test('a mirror heat card shortens the time shown on its build option', () => {
+  const save=createSim({seed:7}).save();
+  save.checkpoints.wave.perks.owned=[{id:'mirrorHeat',stacks:1}];
+  const sim=createSim({save}),plot=sim.state.plots.find(p=>p.open);
+  const card=sim.buildOptions(plot.id).find(o=>o.family==='mirror');
+  const speed=PERKS.find(p=>p.id==='mirrorHeat').effect.mul;
+  assert.equal(card.heatTime,TOWERS.mirror.levels[0].beam.rampTime/speed);
+});
+
+test('overlapping splash uses the strongest kick and decays between hits', () => {
+  const feel = new Feel(false);
+  const blast = { kind:'tower', power:1, r:5 };
+  feel.blast(blast);
+  const single = feel.frameTrauma;
+  assert.ok(single > 0 && single <= FEEL.towerBlastCap);
+  for (let frame=0; frame<12; frame++) {
+    for (let hit=0; hit<24; hit++) feel.blast(blast);
+    feel.update(0);
+    assert.equal(feel.trauma, single);
+    feel.update(1/60);
+    assert.ok(feel.trauma < single);
+  }
+  feel.blast({...blast, kind:'ult'});
+  feel.bump(FEEL.bossHit);
+  feel.bump(FEEL.jackpot);
+  feel.update(0);
+  assert.equal(feel.trauma, FEEL.blastFrameCap);
+  feel.bump(10);
+  feel.update(0);
+  assert.equal(feel.trauma, FEEL.maxFrameTrauma);
+  feel.update(1);
+  assert.equal(feel.trauma, 0);
+});
+
+test('boss and jackpot kicks respect shake and reduced motion settings', () => {
+  for (const power of [FEEL.bossHit, FEEL.jackpot]) {
+    for (const [reduced, shake] of [[false,true], [false,false], [true,true]]) {
+      const feel = new Feel(reduced);
+      feel.settings({shake});
+      feel.bump(power);
+      feel.update(1/60);
+      assert.equal(Math.hypot(feel.x, feel.z, feel.roll) > 0, shake && !reduced);
+    }
+  }
+});

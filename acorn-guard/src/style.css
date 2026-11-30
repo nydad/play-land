@@ -160,7 +160,11 @@ html, body {
   box-shadow: 0 2px 0 #53331f;
 }
 .ag-wave-row:not(:has(> :not([hidden]))), .ag-notice-slot:not(:has(> :not([hidden]))),
-.ag-game:is([inert],[hidden]) ~ .ag-band :is(.ag-wave-row,.ag-boss) { display: none; }
+.ag-game:is([inert],[hidden]) ~ .ag-band .ag-wave-row { display: none; }
+.ag-game[hidden] ~ .ag-band .ag-boss { display:none; }
+#ui .ag-band:has(> .ag-boss:not([hidden])) { flex-direction:column; align-items:center; max-height:none; z-index:100; }
+#ui:has(> .ag-game[inert]) .ag-band:has(> .ag-boss:not([hidden])) { top:var(--safe-t); }
+#ui:has(.ag-boss:not([hidden])) > .ag-overlay { padding-top:calc(var(--safe-t) + 74px); }
 .ag-game:is([inert],[hidden]) ~ .ag-band {
   --band-top: calc(var(--safe-t) + 7px);
   left: calc(var(--safe-l) + 6px); right: calc(var(--safe-r) + 6px);
@@ -231,6 +235,8 @@ html, body {
   border-radius:14px; box-shadow:0 2px 0 #795333; font-size:11px; line-height:1; background:#fff2d4; }
 .ag-fever-ring { display:grid; place-items:center; width:23px; height:23px; border-radius:50%; }
 .ag-fever .ag-icon {width:17px;height:17px;}
+.ag-fever small {display:block;margin-top:2px;font-size:10px;}
+.ag-fever.active small {display:none;}
 .ag-fever .ag-meter {width:35px;height:5px;margin-top:2px;}
 .ag-fever .ag-meter i {background:linear-gradient(90deg,#ed9142,#ffe36b);transition:transform .12s linear;}
 .ag-fever.near {animation:ag-fever-pulse .65s ease-in-out alternate infinite;}
@@ -260,6 +266,7 @@ html, body {
   background:linear-gradient(145deg,#fff5c8,#ffce65); }
 .ag-events[data-kind="fever"] {background:linear-gradient(145deg,#ffe8a1,#ffae64);}
 .ag-reel {display:flex;align-items:center;gap:7px;padding:3px 9px 3px 4px;pointer-events:none;}
+.ag-reel > .ag-icon {width:28px;height:28px;}
 .ag-reel-window {font-size:26px;position:relative;width:3em;height:1em;overflow:hidden;border-radius:7px;background:#6b472f;}
 .ag-reel-window::after {content:'';position:absolute;inset:0 1em;border-inline:1px solid #ffebaa;
   box-shadow:-1em 0 #71492171,1em 0 #71492171;background:#fff0b324;}
@@ -372,6 +379,9 @@ html, body {
 }
 .ag-build-card > .ag-art { width: 40px; height: 40px; }
 .ag-build-card > b { font-size: 16px; }
+#ui .ag-build-card[aria-pressed="true"] { border-color:#386842; box-shadow:inset 0 0 0 2px #89ac64; }
+#ui .ag-build-confirm { margin-left:auto; min-height:44px; padding:4px 16px; background:var(--gold); }
+.ag-build-card[aria-pressed="true"] .ag-role { display:block; }
 .ag-build-ribbon {position:absolute;top:4px;left:3px;padding:2px 6px;border-radius:3px 7px;background:var(--gold);
   border:1px solid #876133;box-shadow:0 1px 0 #876133;color:var(--ink);font-size:11px;rotate:-6deg;}
 .ag-role { font-size: 12px; color: #664a35; }
@@ -575,6 +585,8 @@ html, body {
 :is(.ag-road-sign,.ag-way) [data-side="S"] {rotate:180deg;}
 :is(.ag-road-sign,.ag-way) [data-side="W"] {rotate:-90deg;}
 .ag-road-faces {display:flex;flex-wrap:wrap;gap:4px 3px;min-width:0;flex:1;padding:2px;}
+.ag-road-animal {display:inline-flex;align-items:center;gap:3px;font-size:12px;white-space:nowrap;}
+.ag-brief-details summary {padding:10px 4px;cursor:pointer;color:#5e422e;}
 .ag-tag {flex:none;padding:0 4px;border:1px solid #876133;border-radius:3px 7px;background:var(--gold);font-size:11px;}
 .ag-tag.busy {border-color:#d9a28f;background:#f9ddd2;color:#7a3424;}
 /* An animal's face; a ring in its colour tier's tint, a gold dot when it is new this chapter. */
@@ -636,6 +648,7 @@ html, body {
 .ag-perk-card.epic::after {content:'✦';position:absolute;right:8%;top:11%;font-size:22px;color:#fffdf0;text-shadow:0 1px #bc8b36;animation:ag-beat .8s ease-in-out alternate infinite;}
 .ag-perk-card .ag-art {width:63px;height:63px;}
 .ag-perk-card > b {font-size:21px;}
+.ag-duration {font-size:13px;color:#574027;}
 .ag-perk-card > span:not(.ag-art) {font-size:15px;line-height:1.25;}
 .ag-rarity {font-size:12px;border:1px solid #855b3799;border-radius:10px;padding:1px 8px;background:#fff7e7b8;}
 .ag-perk-note {font-size:14px !important;line-height:1.3 !important;color:#6b4c34;}
@@ -756,6 +769,8 @@ html, body {
   .ag-perk-card > b {grid-column:3;grid-row:1;font-size:18px;}
   .ag-perk-card .ag-rarity {grid-column:2;grid-row:1;font-size:11px;padding:1px 5px;}
   .ag-perk-card > span:not(.ag-art) {grid-column:2/4;grid-row:2;font-size:14px;}
+  .ag-perk-card .ag-duration {grid-column:2/4;grid-row:3;}
+  #ui .ag-perk-card .ag-stacks {grid-row:4;}
   .ag-perk-card.epic::after {top:3px;right:7px;font-size:15px;}
 }
 /* A narrow phone: a briefing row's name takes only its own width, so the notes beside it wrap less. */

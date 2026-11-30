@@ -281,6 +281,7 @@ export function options(c,plotId) {
       air:f.air,traps:b.traps,armorGood:['blast','poison','elec','beam','pierce'].includes(f.dtype),
       kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,
       dps,perHundred:per100(dps,cost),fit:p?.open?fitFor(c,p,family,lanes):0 };
+    if (b.beam) row.heatTime=b.beam.rampTime;
     if (family === 'tree') {
       row.yieldPerWave = yieldPerWave(c,b);
       row.paybackWaves = payback(c,cost,row.yieldPerWave);
@@ -580,6 +581,7 @@ export function info(c,id) {
     armed:!inBuildGrace(t) && c.s.hero.padPlotId === p.id && c.s.hero.armT >= PAD.arm-1e-9,nextPreview,next,
     branchChoice:choice ? (advice=>Object.entries(f.branches).map(([key,v])=>previewBranch(c,t,key,v,nextCost,advice)))(branchAdvice(c,t)) : null,
     sellValue:refundFor(t,p) };
+  if (b.beam) row.heatTime=b.beam.rampTime;
   if (t.type === 'tree') {
     row.yieldPerWave = yieldPerWave(c,b,t); row.wavesLeft = wavesLeft(c);
     row.paybackWaves = next ? next.paybackWaves : null;

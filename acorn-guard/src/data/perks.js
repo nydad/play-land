@@ -40,19 +40,19 @@ export const PERKS = [
   card('rare', 'wetShock', '찌릿한 물', '젖은 적에게 전기 피해 보너스가 50%p 더 붙어요.', ['fountain', 'shroom'], special('wetShock')),
   card('rare', 'shatter', '얼음 깨기', '얼어 있는 적이 받는 피해가 30% 늘어요.', ['fountain'], special('shatter')),
   card('rare', 'plague', '독 퍼짐', '독에 걸린 적이 쓰러지면 2m 안의 적에게 독 두 겹이 퍼져요.', ['hive'], special('plague')),
-  card('rare', 'shrapnel', '밤 껍질 파편', '대포가 피해 30%짜리 파편 셋을 뿌려요. 또 고르면 하나씩 늘어요.', ['cannon'], special('shrapnel')),
+  card('rare', 'shrapnel', '밤 껍질 파편', '대포가 피해 30%짜리 파편 세 개를 뿌리고, 또 고르면 하나씩 늘어요.', ['cannon'], special('shrapnel')),
   card('rare', 'mark', '표적 표시', '저격 망루나 낙엽 덫에 맞으면 3초 동안 피해를 15% 더 받아요.', ['sling', 'trap'], special('mark')),
   card('rare', 'cheer', '신나는 응원', '응원하면 초소 공격 속도가 15%p 더 올라요.', [], hero('cheer', { add: 0.15 })),
   card('rare', 'ultCharge', '솔방울 장전', '솔방울 폭격의 힘이 30% 더 빨리 차요.', [], hero('ultCharge', { mul: 1.3 })),
   card('rare', 'acornValue', '통통한 도토리', '도토리 한 알의 값이 12% 올라요.', [], eco('coinValue', { mul: 1.12 })),
   card('rare', 'goldChance', '황금빛 숲', '황금 도토리가 나올 확률이 2%p 올라요.', [], eco('goldChance', { add: 0.02 })),
   card('rare', 'crit', '급소 찌르기', '대장과 초소가 두 배 피해를 줄 확률이 8%p 올라요.', [], tower('all', 'crit', { add: 0.08 })),
-  card('epic', 'chainPop', '펑펑 연쇄', '적이 쓰러지면 8% 확률로 1.6m 안에서 펑 터져요. 피해는 40에서 웨이브와 함께 자라요.', [], special('chainPop')),
+  card('epic', 'chainPop', '펑펑 연쇄', '적이 쓰러지면 8% 확률로 1.6m 안이 폭발하고, 피해는 40부터 웨이브마다 늘어요.', [], special('chainPop')),
   card('epic', 'bossHunter', '보스 사냥꾼', '보스가 받는 피해가 25% 늘어요.', [], special('bossHunter')),
   card('epic', 'doubleShot', '두 번 쏘기', '새총은 15% 확률로 한 발 더 쏘고, 낙엽 덫은 15% 확률로 한 번 더 튀어요.', ['sling', 'trap'], special('doubleShot')),
   card('epic', 'blessing', '숲의 축복', '모든 초소가 10% 더 빨리 공격해요.', [], tower('all', 'rate', { mul: 1.1 })),
-  card('epic', 'goldenAcorn', '황금 도토리', '지금 장 수만큼 도토리 300개씩 받아요. 도토리 값도 8% 올라요.', [], {
+  card('epic', 'goldenAcorn', '황금 도토리', '도토리를 스테이지 번호 × 300개 받고, 이번 판 내내 도토리 값이 8% 올라요.', [], {
     kind: 'multi', effects: [instant(300), eco('coinValue', { mul: 1.08 })],
   }),
-  { ...card('common', 'acornBag', '도토리 주머니', '지금 장 수만큼 도토리 100개씩 받아요.', [], instant(100)), max: 99, fallback: true },
+  { ...card('common', 'acornBag', '도토리 주머니', '도토리를 스테이지 번호 × 100개 받아요.', [], instant(100)), max: 99, fallback: true },
 ];

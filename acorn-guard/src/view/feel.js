@@ -27,6 +27,8 @@ export const FEEL = Object.freeze({
   levelTime: 0.30,
   levelScale: 0.28,
   bossAbility: 0.55,
+  bossHit: 0.18,
+  jackpot: 0.24,
   ultimate: 0.86,
   leak: 0.48,
   stopTime: 0.045,
@@ -127,11 +129,13 @@ const unit = (v) => Math.max(0, Math.min(1, Number(v)));
 export class Feel {
   constructor(reduced) {
     this.motion = reduced ? 0.5 : 1;
-    this.shake = this.flash = this.motion;
+    this.shakeLimit = reduced ? 0 : 1;
+    this.shake = this.shakeLimit;
+    this.flash = this.motion;
     this.reset();
   }
   settings(s) {
-    if (s.shake != null) this.shake = unit(s.shake) * this.motion;
+    if (s.shake != null) this.shake = unit(s.shake) * this.shakeLimit;
     if (s.flash != null) this.flash = unit(s.flash) * this.motion;
   }
   reset() {
@@ -150,7 +154,7 @@ export class Feel {
       : FEEL.blastFloor + FEEL.explosion * unit(power) + 0.05 * radius;
     // Repeated tower splash never builds past a light tremor; only the barrage may shake hard.
     const cap = ult ? FEEL.blastFrameCap : FEEL.towerBlastCap;
-    this.bump(Math.min(kick, Math.max(0, cap - this.trauma)));
+    this.bump(Math.min(kick, cap));
   }
   hitStop(duration = FEEL.stopTime) {
     this.stop = Math.max(this.stop, duration);
@@ -168,7 +172,7 @@ export class Feel {
   }
   update(dt) {
     this.clock += dt;
-    this.trauma = Math.min(1, this.trauma + this.frameTrauma);
+    this.trauma = Math.max(this.trauma, this.frameTrauma);
     this.frameTrauma = 0;
     const a = this.trauma ** 2 * this.shake,
       p = this.clock;

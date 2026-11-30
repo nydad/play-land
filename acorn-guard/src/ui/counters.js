@@ -3,7 +3,7 @@ import {ENEMIES} from '../data/enemies.js';
 
 // Threat tags of the v1.2 role table (CONTRACT §20.1 with §20.D D1; data ROLE_TAGS), in display order.
 export const THREATS=['swarm','fast','armored','flying','hidden','tank'];
-export const THREAT_NAMES={swarm:'떼',fast:'빠른 적',armored:'갑옷',flying:'하늘',hidden:'숨은 적',tank:'정예·보스'};
+export const THREAT_NAMES={swarm:'떼',fast:'빠른 적',armored:'갑옷',flying:'나는 적',hidden:'숨은 적',tank:'정예·보스'};
 export const THREAT_LONG={swarm:'떼로 오는 적',fast:'빠른 적',armored:'갑옷 입은 적',flying:'하늘을 나는 적',hidden:'숨은 적',tank:'튼튼한 정예·보스'};
 export const THREAT_ICONS={swarm:'ant',fast:'rush',armored:'armor',flying:'air',hidden:'mound',tank:'elite'};
 // D1 calls the fast archetype "runner"; the data keeps "fast". Accept both spellings.

@@ -17,7 +17,7 @@ function effectUnlocked(effect,chapter) {
   const skill=effect.kind==='heroStat' ? SKILL_STAT[effect.stat] : null;
   return !skill || chapter>=SKILL_CHAPTER[skill];
 }
-const BAG = { id: 'acornBag', name: '도토리 주머니', desc: '장마다 도토리 100개씩 받아요', rarity: 'common', max: 99,
+const BAG = { id: 'acornBag', name: '도토리 주머니', desc: '도토리를 스테이지 번호 × 100개 받아요.', rarity: 'common', max: 99,
   effect: { kind: 'instant', money: R.fallbackMoney, perChapter: true } };
 export function perkCatalog(cards) {
   const catalog=new Map(cards.map(card=>[card.id,card]));
@@ -176,6 +176,9 @@ export function levels(c) {
     while ((h.stage ?? 0) < stage) { h.stage = (h.stage ?? 0) + 1; c.emit('heroEvolve', { stage: h.stage }); }
   }
   if (!p.pending || p.offer) return;
+  // A confirmed briefing releases movement first. The pending pick and any saved offer survive until the lull.
+  if (c.deferOpeningOffer && !['countdown','chapterClear'].includes(c.s.phase)) return;
+  c.deferOpeningOffer=false;
   const s=c.s, quiet=s.phase==='build' || s.phase==='countdown' || s.phase==='chapterClear';
   // An opening hand can be restored while the first pack is still held in its burrow.
   const opening=s.phase==='wave' && s.wave.running.length && s.wave.running.every(w=>w.hold);
@@ -233,7 +236,7 @@ function combined(e, stacks, out) {
   if (e.kind === 'multi') { for (const child of e.effects) combined(child, stacks, out); return; }
   if (e.kind === 'instant') {
     out.push({ kind: 'instant', money: e.money, perChapter: !!e.perChapter,
-      text: '고를 때 도토리 ' + e.money + (e.perChapter ? '×장' : '') + '개' });
+      text: '고를 때 도토리 ' + (e.perChapter ? '스테이지 번호 × ' : '') + e.money + '개' });
     return;
   }
   if (e.kind === 'special') {

@@ -568,11 +568,16 @@ function roadBeside(c) {
       const d=Math.hypot(g.x+g.dx*t-h.x,g.z+g.dz*t-h.z);
       if (d<=LOGROLL.reach && (!best || d<best.dist-1e-9)) best={pathId:id,at:g.start+t,dist:d};
     }
-    if (best) { near.push(best); closest=Math.min(closest,best.dist); }
+    if (best) {
+      // At a burrow mouth, set the log down one width inside the road so it has room to roll.
+      best.at=Math.max(best.at,Math.min(LOGROLL.width,route.length));
+      near.push(best); closest=Math.min(closest,best.dist);
+    }
   }
+  const nearest=near.filter(road=>road.dist<=closest+1e-6);
+  if (nearest.length<2) return nearest[0]??null;
   let pick=null, most=-1;
-  for (const road of near) {
-    if (road.dist>closest+1e-6) continue;
+  for (const road of nearest) {
     let count=0;
     for (const e of c.s.enemies) {
       if (e.hp<=0 || e.flying || (e.hidden && !e.revealed)) continue;
@@ -601,12 +606,14 @@ export function startLogRoll(c) {
   position(log,c.paths.get(log.pathId),mem);
   (c.logMem??=new WeakMap()).set(log,mem);
   c.s.logs.push(log);
-  h.logCd=h.logCdMax=LOGROLL.cooldown;
-  c.emit('logRoll',{id:log.id,pathId:log.pathId,x:log.x,z:log.z,length:log.d-log.end});
+  h.logCd=h.logCdMax=LOGROLL.cooldown; h.logPreview=null;
+  c.emit('logRoll',{...log,length:log.d-log.end});
 }
 // The log rolls against the animals' march; whoever it reaches is crushed once and thrown back.
 export function logs(c) {
-  const list=c.s.logs;
+  const s=c.s, h=s.hero, list=s.logs;
+  h.logPreview=s.chapter>=SKILL_CHAPTER.logRoll && !h.logCd && (s.phase==='wave' || s.phase==='countdown')
+    ? roadBeside(c) : null;
   if (!list?.length) return;
   let keep=0;
   for (const log of list) {

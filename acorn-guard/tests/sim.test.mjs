@@ -14,7 +14,7 @@ import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FLIGHT, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, SKILL_CHAPTER, STATUS, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
 import { initWorld, walkable, routes, coverage, position, random } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, reveal } from '../src/sim/enemies.js';
-import { act, hit, payload, areaHit, dots, poison, startUlt, barrage, projectiles, traps, startLogRoll, logs } from '../src/sim/combat.js';
+import { act, hit, payload, areaHit, dots, poison, startUlt, barrage, projectiles, traps, startLogRoll, logs, startHoney, honeyPools, startRally } from '../src/sim/combat.js';
 import { drop, coins, deaths, leaks, clearBonus, crates } from '../src/sim/economy.js';
 import { tickFever } from '../src/sim/luck.js';
 import { auras, info, model, wake } from '../src/sim/towers.js';
@@ -906,7 +906,7 @@ test('barrage and log together cannot take more than a fifth of one boss',()=>{
   near(dealt('log'),Math.floor(boss.maxHp*0.05*10)/10);
   assert.ok(boss.hp>=0.8*boss.maxHp-1e-7);
 });
-test('on a mixed board towers deal at least 70% of boss HP with the hero attacking and both skills cast',()=>{
+test('on a mixed board towers deal at least 70% of boss HP with the hero attacking and both skills cast',t=>{
   const c=arena(4), boss=mob(c,'boar',18);
   Object.assign(c.s.hero,{level:13,stage:2});
   tower(c,'sling',4,'A',boss.x-2,boss.z);
@@ -919,7 +919,38 @@ test('on a mixed board towers deal at least 70% of boss HP with the hero attacki
   const hits=c.events.filter(e=>e.type==='hit' && e.id===boss.id && e.dmg>0);
   for (const source of ['ult','log','hero','tower']) assert.ok(hits.some(e=>e.by===source),source);
   assert.ok(c.s.towers.every(t=>t.dmgDealt>0));
-  assert.ok(c.s.towers.reduce((sum,t)=>sum+t.dmgDealt,0)>=0.7*boss.maxHp);
+  const towerShare=c.s.towers.reduce((sum,t)=>sum+t.dmgDealt,0)/boss.maxHp;
+  assert.ok(towerShare>=0.7);
+  t.diagnostic('Tower share of boss HP: '+(100*towerShare).toFixed(1)+'%');
+});
+test('stage-one honey buys the defending sling another shot at a passing pack',()=>{
+  function shots(honey) {
+    const c=arena(1), pack=[0,0.5,1].map(d=>mob(c,'mouse',d)), lead=pack.at(-1);
+    for(const e of pack) e.hp=e.maxHp=1000;
+    const sling=tower(c,'sling',1,null,lead.x+2,lead.z);
+    c.s.pools=[]; Object.assign(c.s.hero,{x:lead.x,z:lead.z});
+    if (honey) assert.equal(startHoney(c,{}),undefined);
+    Object.assign(c.s.hero,{x:40,z:40}); auras(c);
+    for(let i=0;i<ticksFor(8);i++) {
+      c.tick++; c.s.t+=DT; honeyPools(c); moveEnemies(c); act(c); projectiles(c);
+    }
+    return c.events.filter(e=>e.type==='shot' && e.owner===sling.id).length;
+  }
+  const ordinary=shots(false);
+  assert.ok(ordinary>0 && shots(true)>=ordinary+1);
+});
+test('stage-two rally speeds both towers even when the captain stands outside their range',()=>{
+  function shots(rally) {
+    const c=arena(2), e=mob(c,'mouse',8);
+    e.hp=e.maxHp=10000;
+    const towers=['sling','cannon'].map((type,i)=>tower(c,type,1,null,e.x+2+i,e.z));
+    Object.assign(c.s.hero,{x:40,z:40}); auras(c);
+    if(rally) startRally(c);
+    for(let i=0;i<ticksFor(8);i++) { act(c); projectiles(c); }
+    return towers.map(t=>c.events.filter(e=>e.type==='shot' && e.owner===t.id).length);
+  }
+  const ordinary=shots(false), rallied=shots(true);
+  assert.ok(ordinary.every((n,i)=>n>0 && rallied[i]>n));
 });
 
 test('ult cones scale boss damage and charge uses the chapter cost after unlock',()=>{

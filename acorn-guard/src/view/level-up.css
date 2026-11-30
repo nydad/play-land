@@ -61,3 +61,9 @@
   #ui .ag-perk-card .ag-stacks {font-size:10.5px;padding:1px 4px;letter-spacing:-.2px;white-space:nowrap;}
 }
 @media(pointer:coarse) { .ag-reroll kbd {display:none;} }
+#ui .ag-skills .learned::after {
+  content:'새 기술'; position:absolute; top:-7px; left:50%; transform:translateX(-50%);
+  white-space:nowrap; padding:2px 5px; border:1px solid var(--ink); border-radius:8px;
+  color:var(--ink); background:#ffdf78; font-size:11px; line-height:1.1; pointer-events:none;
+}
+.ag-card-wait { font-size:.78em; white-space:nowrap; }

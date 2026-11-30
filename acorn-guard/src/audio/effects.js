@@ -200,6 +200,13 @@ export const effects = {
   crateOpen(s) { pop(s, 800); tune(s, [74, 78, 81], 0.073, { at: 0.09 }); },
   toad(s) { pop(s, 360); tune(s, [81, 86, 90, 88, 93], 0.082, { at: 0.05, gain: 0.083, wave: 'sine' }); },
   horn(s) { brass(s, 62, 0, 0.17, 0.12); brass(s, 69, 0.19, 0.34, 0.13); },
+  rally(s) { brass(s, 67, 0, 0.12, 0.12); brass(s, 74, 0.14, 0.4, 0.14); },
+  logRoll(s, seconds) {
+    const span=clamp(seconds,0.32,1.8);
+    s.noise(240,span,0.22,{to:100,filter:'lowpass',attack:0.035});
+    for (let at=0;at<span;at+=0.18)
+      s.tone(126,0.14,0.13,{at,to:64,wave:'triangle'});
+  },
   waveClear: s => tune(s, [69, 73, 74, null, 78], 0.094),
   call(s) { bell(s, 880); bell(s, 1320, 0.075); },
   // '와삭' + a falling two-note '뿌-우' and a low thud: a leak must be heard over a busy fight.

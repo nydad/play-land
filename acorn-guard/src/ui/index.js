@@ -1,7 +1,6 @@
 import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,tierName,tierOf} from '../data/enemies.js';
-import {MAP} from '../data/map.js';
 import {CRUNCH,ENEMY_ANSWER,ENEMY_INTRO,STORY,TIPS} from '../data/text.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
@@ -50,19 +49,6 @@ const stunLines={
 // Their later roars are a screech and a shock, not a roar.
 const roarWords={crowking:'울어요',kingbeetle:'충격파를 보내요'};
 const honeyCooldown=K.HONEY?.cooldown ?? K.HONEY?.cd ?? K.HERO?.honeyCd ?? 10;
-// The log roll starts from a road within LOGROLL.reach of the hero: the sim's own test on the same road data.
-function besideRoad(s) {
-  const {x,z}=s.hero,reach=K.LOGROLL.reach;
-  for(const road of MAP.paths) {
-    if(road.air || !s.openPaths.includes(road.id)) continue;
-    for(let i=1;i<road.points.length;i++) {
-      const [ax,az]=road.points[i-1],[bx,bz]=road.points[i],dx=bx-ax,dz=bz-az,len=dx*dx+dz*dz;
-      const t=len?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/len)):0;
-      if(Math.hypot(ax+dx*t-x,az+dz*t-z)<=reach) return true;
-    }
-  }
-  return false;
-}
 let generalTip=0;
 const lessons=WAVES.flat().map(w=>w.tip || TIPS[generalTip++ % TIPS.length]);
 const SKELETON=`
@@ -166,6 +152,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   let storedWarning=false,lastBoss='',noticeTimer,multiTimer,currentNotice=null,forecastCounters=[];
   let nextAbilityToast=0,cheerShown=false,openingTipShown=false,rushShown=false,bossIntroLeft=0;
   let honeyMax=honeyCooldown,lastHoneyCd=0,rallyMax=0,supply=0;
+  let learnedStage=0,learnedUntil=0;
+  const skillButtons={honey,rally,ult,logRoll:log};
   const gimmicksSaid=new Set();
   const bossRule=find('boss-rule');
   const notices=[];
@@ -288,9 +276,13 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(paused) input.clear();
     else slow=0;
   }
-  function clearNotices() {
+  function clearNotices(keepLevels=false) {
+    const levels=keepLevels ? notices.filter(n=>n.kind==='evolve') : [];
+    if(keepLevels && currentNotice?.kind==='evolve' && currentNotice.ends>performance.now())
+      levels.unshift({...currentNotice,duration:currentNotice.ends-performance.now()});
     notices.length=0;
     hideNotice();luck.reset();waveHints.reset();
+    notices.push(...levels);
     bossIntroLeft=0;visible(bossRule,false);
     clearTimeout(multiTimer);visible(multi,false);visible(combo,false);
   }
@@ -304,6 +296,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(live) mvp.reset(live,reason,getSim().checkpoints);
     lastMoney=moneyShown=NaN;previewKey='';lastBoss='';lastReady=null;lastPct=-1;rallyMax=supply=0;
     honey._agSkill=rally._agSkill=log._agSkill='';
+    learnedStage=live?.wave.latestIndex<0 ? live.chapter : 0; learnedUntil=0;
     honeyMax=Math.max(honeyCooldown,live?.hero?.honeyCd || 0);lastHoneyCd=live?.hero?.honeyCd ?? 0;
     flag(edge,'low',false);edge.getAnimations?.().forEach(a=>a.cancel());danger.getAnimations?.().forEach(a=>a.cancel());
     // Pause belongs to the integration loop: if it paused us (blur/hidden) before this reset drained, keep the panel up.
@@ -438,9 +431,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'sell':mvp.sale(e.plotId);break;
       case 'checkpoint':if(live.mode==='story') mvp.checkpoint(getSim().checkpoints);break;
       case 'chapterStart':
-        clearNotices();nextAbilityToast=0;screens.chapterStart(live);break;
-      case 'chapterClear':mvp.finishChapter(e.chapter,e.stats.mvp);clearNotices();screens.chapterClear(e);break;
-      case 'victory':mvp.finishChapter(live.chapter,live.stats.chapterStats.mvp);clearNotices();break;
+        learnedStage=e.chapter; learnedUntil=0;
+        clearNotices(true);nextAbilityToast=0;screens.chapterStart(live);break;
+      case 'chapterClear':mvp.finishChapter(e.chapter,e.stats.mvp);clearNotices(true);screens.chapterClear(e);break;
+      case 'victory':mvp.finishChapter(live.chapter,live.stats.chapterStats.mvp);clearNotices(true);break;
       case 'waveStart': {
         if(e.globalIndex===1 && live.mode==='story') break;
         if(events.some(other=>other.type==='waveMod' && other.wave===e.globalIndex)) break;
@@ -643,15 +637,18 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     label(b.lastElementChild,on || !ready?secs+'초':word);
     b.setAttribute('aria-label',name+' · '+(on?'울리는 중 · '+secs+'초 남았어요':ready?wait || cue || '준비됐어요':secs+'초 남았어요'));
     flag(b,'active',on);flag(b,'ready',ready && !wait);flag(b,'urgent',ready && !wait && !!cue);
-    b.setAttribute('aria-disabled',String(!ready));
+    b.setAttribute('aria-disabled',String(!ready || !!wait));
   }
   function skillsHud(live) {
     const h=live.hero,wait=live.phase==='wave' || live.phase==='countdown'?'':'적이 오면 쓸 수 있어요';
     const cd=h.honeyCd,has=Number.isFinite(cd);
-    visible(honey,has && live.chapter>=K.SKILL_CHAPTER.honey);
-    visible(rally,live.chapter>=K.SKILL_CHAPTER.rally);
-    visible(log,live.chapter>=K.SKILL_CHAPTER.logRoll);
-    visible(ult,live.chapter>=K.SKILL_CHAPTER.ult);
+    const now=performance.now();
+    if(learnedStage && !learnedUntil) learnedUntil=now+2800;
+    for(const [skill,button] of Object.entries(skillButtons)) {
+      const stage=K.SKILL_CHAPTER[skill];
+      visible(button,live.chapter>=stage && (skill!=='honey' || has));
+      flag(button,'learned',live.mode==='story' && live.chapter===learnedStage && stage===learnedStage && now<learnedUntil);
+    }
     if(has) {
       // The sim reports the full cooldown (cards shorten it); otherwise the value right after a use is the full ring.
       if(Number.isFinite(h.honeyCdMax) && h.honeyCdMax>0) honeyMax=h.honeyCdMax;
@@ -666,7 +663,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     skillHud(rally,'응원 나팔',asleep?'깨워요!':'나팔',h.rallyCd,h.rallyCdMax,
       {wait,cue:asleep?'멈춘 초소를 깨울 수 있어요':'',live:h.rallyT,liveMax:rallyMax});
     // The log only rolls from beside a road: a ready button says so until the hero stands there.
-    const far=!wait && h.logCd<=0 && !besideRoad(live);
+    const far=!wait && h.logCd<=0 && !h.logPreview;
     skillHud(log,'통나무 굴리기',far?'길가에서':'통나무',h.logCd,h.logCdMax,{wait:far?'길 옆에 서면 쓸 수 있어요':wait});
   }
   function hud(live,sim) {

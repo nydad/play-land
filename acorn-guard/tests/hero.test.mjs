@@ -9,6 +9,11 @@ import { groupCount } from '../src/sim/waves.js';
 import { createSim } from '../src/sim/index.js';
 import { heroDamage } from '../src/sim/combat.js';
 import { forest, group } from '../src/sim/_fixtures/forest.js';
+import { practiceSim } from '../src/game/practice.js';
+import { MAP } from '../src/data/map.js';
+import { position, routes } from '../src/sim/world.js';
+import { LogRollPlayback } from '../src/view/log-roll.js';
+import { effects } from '../src/audio/effects.js';
 
 test('authored kill XP reaches evolution 5 in the first boss wave and 10/15/20 in stages 3/5/7',()=>{
   const c={data:{WAVES,TUNING}};
@@ -72,4 +77,38 @@ test('levels improve support immediately and deal only one queued card at each q
   assert.equal(sim.save().checkpoints.wave.perks.pending,1);
   takeAtClear();
   assert.equal(s.perks.pending,0);
+});
+
+test('a ready log previews the cast road and a roll completed between frames still travels to its burrow',()=>{
+  const sim=practiceSim(4,{seed:19}), s=sim.state, h=s.hero;
+  if (s.phase==='chapterIntro') sim.cmd({type:'skipIntro'});
+  assert.ok(sim.cmd({type:'ready'}).ok);
+  const path=MAP.paths.find(p=>s.openPaths.includes(p.id) && !p.air);
+  const [[x,z]]=path.points;
+  Object.assign(h,{x,z}); sim.step(DT);
+  const aim=h.logPreview;
+  assert.equal(aim.pathId,path.id);
+  assert.ok(sim.cmd({type:'logRoll'}).ok); assert.equal(h.logPreview,null);
+  sim.step(0.25);
+  const events=sim.drainEvents(), launch=events.find(e=>e.type==='logRoll'), end=events.find(e=>e.type==='logEnd');
+  assert.deepEqual([launch.pathId,launch.d],[aim.pathId,aim.at]);
+  assert.ok(end && !s.logs.length,'the sim finished the entire roll in one presented frame');
+  const playback=new LogRollPlayback(), route=routes(MAP).get(path.id), points=[], breaks=[];
+  playback.start(launch);
+  for (let i=0;i<12;i++) {
+    const visible=playback.frame([],0.1,log=>position(log,route,{segment:0}),log=>breaks.push([log.x,log.z]));
+    for (const log of visible) points.push([log.d,log.x,log.z]);
+  }
+  assert.ok(points.length>=5);
+  assert.deepEqual(points[0],[launch.d,launch.x,launch.z]);
+  for(let i=1;i<points.length;i++) assert.ok(points[i][0]<points[i-1][0]);
+  assert.deepEqual(points.at(-1),[0,end.x,end.z]);
+  assert.deepEqual(breaks,[[end.x,end.z]]);
+});
+
+test('the log rumble has a low rolling beat over its dust trail',()=>{
+  const beats=[],noise=[];
+  effects.logRoll({tone:(...args)=>beats.push(args),noise:(...args)=>noise.push(args)},1.4);
+  assert.ok(beats.length>=3 && beats.every(([start,,,voice])=>voice.to<start));
+  assert.equal(noise[0][1],1.4);
 });

@@ -7,11 +7,12 @@ import { Assets, RigBatches, towerStarHeight } from './art.js';
 import { PortableRigs } from './portable.js';
 import { FEEL, Feel, SHAKING_ABILITIES } from './feel.js';
 import { Stage } from './renderer.js';
-import { CameraFollow, routesOf } from './camera.js';
+import { CameraFollow, routesOf, sampleRoute } from './camera.js';
 import { Terrain } from './terrain.js';
 import { Effects } from './effects.js';
 import { Enemies } from './enemies.js';
 import { Items } from './items.js';
+import { LogRollPlayback } from './log-roll.js';
 import { Village, RALLY_TINT, RALLY_LIGHT } from './village.js';
 import { Numbers } from './numbers.js';
 import { jackpotFundsPurchase } from './reward-cues.js';
@@ -52,6 +53,7 @@ export function createView(canvas, options = {}) {
   const enemies = new Enemies(stage.scene, assets, batches, terrain, fx, camera.camera, feel);
   enemies.routes = routes;
   const items = new Items(stage.scene, assets, batches, terrain, fx);
+  const logPlayback=new LogRollPlayback(), arrowPoint={};
   const roads = new RoadCues(stage.scene, routes, terrain, fx, camera.camera);
   const village = new Village(assets, batches, terrain, fx, enemies),
     numbers = new Numbers(canvas, camera, calm);
@@ -89,6 +91,7 @@ export function createView(canvas, options = {}) {
     clock = 0;
     previewPlot = null;
     horn = null;
+    logPlayback.rolls.clear();
     latestWave = s.wave.latest;
     lastSimTime = s.t;
     goldWaves.clear();
@@ -268,6 +271,7 @@ export function createView(canvas, options = {}) {
         if (e.kind === 'gold') goldWaves.add(e.wave);
         break;
       case 'chapterStart':
+        logPlayback.rolls.clear();
         if ((!load || e.chapter > 1) && s.mode !== 'endless' && e.newPaths?.length) {
           terrain.start(s, e.newPaths, e.chapter);
           camera.open(e.newPaths, CHAPTERS[e.chapter - 1]?.tour);
@@ -298,19 +302,9 @@ export function createView(canvas, options = {}) {
         hornCall(s);
         break;
       case 'logRoll':
-        // A puff where the hero heaves it; the log itself drops in and thumps down (Items.rollLogs).
+        logPlayback.start(e);
         fx.burst('dust', h.x, terrain.height(h.x, h.z) + 0.12, h.z, 4, 0xd2b48a, 1.2);
         break;
-      case 'logEnd': {
-        // Spent, it breaks apart.
-        const y = terrain.height(e.x, e.z);
-        fx.burst('plank', e.x, y + 0.45, e.z, 5, 0x8a5c3c, 2.1);
-        fx.burst('chip', e.x, y + 0.45, e.z, 9, 0xc08a58, 2.6);
-        fx.burst('dust', e.x, y + 0.15, e.z, 9, 0xd2b48a, 2);
-        fx.burst('leaf', e.x, y + 0.5, e.z, 4, 0xe59232, 2.4);
-        fx.ring(e.x, e.z, 1.9, 0xf2d9b1, 0.36, 0.84, y + 0.07);
-        break;
-      }
       case 'shieldBreak': {
         // v2.1 black tier: the first hit only pops the bubble: a short white flash, and its shards fly off the
         // bubble's rim (from inside the body they hid behind the fur for half their life).
@@ -368,6 +362,10 @@ export function createView(canvas, options = {}) {
           maxHp, !!group, !!e.resist,
         );
         enemies.hit(e.id);
+        if (e.by==='log') {
+          enemies.hop([e.id]);
+          fx.burst('chip',e.x,y-height*0.6,e.z,3,0xdeaa63,1.8);
+        }
         // Hero throws stagger their target (§20.15). Hits name their source in `by`; an event
         // without it falls back to matching the hero's recent shot at this target.
         const thrown = heroShots.get(e.id);
@@ -693,6 +691,15 @@ export function createView(canvas, options = {}) {
     enemies.update(s, dt, s.t, realDt);
     village.update(s, dt, clock, camera.overview);
     heroGlow(s, clock);
+    const aim=s.hero.logPreview;
+    if (aim && !s.hero.logCd && (s.phase==='wave' || s.phase==='countdown')) {
+      // Short arrows follow the actual lane around bends. Route yaw faces the barn.
+      const route=routes.get(aim.pathId);
+      for(let d=aim.at;d>=Math.max(0,aim.at-5);d-=1.8) {
+        sampleRoute(route,d,arrowPoint);
+        fx.logArrow(arrowPoint,terrain.height(arrowPoint.x,arrowPoint.z));
+      }
+    }
     if (previewPlot && previewRange>0 && previewPlot===s.hero.padPlotId) {
       const plot=findId(s.plots,previewPlot);
       // The reach lies on the field: measure the ground at the pad, not on a hill plot's mound (v2.1).
@@ -706,7 +713,10 @@ export function createView(canvas, options = {}) {
     const boss = s.bosses[0], root = boss && enemies.bosses.get(boss.id)?.rig.root;
     scenery.focus(scenery.uniforms.bossFocus, camera.camera, root?.visible && root.position,
       root ? enemies.headHeight(enemies.find(boss.id)) * 0.5 : 0, realDt);
-    items.update(s, dt, clock);
+    const logs=logPlayback.frame(s.logs,dt>0?realDt:0,
+      log=>sampleRoute(routes.get(log.pathId),log.d,log),
+      log=>fx.logBreak(log,terrain.height(log.x,log.z)));
+    items.update(logs===s.logs?s:{...s,logs}, dt, clock);
     if (fx.finale) terrain.festival(fx.festivalAge);
     fx.update(s.phase === 'lost' ? realDt : dt, s, camera.point);
     batches.present?.(camera.camera);

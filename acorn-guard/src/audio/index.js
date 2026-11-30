@@ -2,7 +2,7 @@ import { clamp, createBeam, createSynth } from './synth.js';
 import { effects } from './effects.js';
 import { createScore } from './music.js';
 import { CHAPTERS } from '../data/chapters.js';
-import { PAD } from '../data/constants.js';
+import { LOGROLL, PAD } from '../data/constants.js';
 import { feverCues, jackpotFundsPurchase } from '../view/reward-cues.js';
 
 // [maximum starts, rolling window in seconds]. Simultaneous copies share an
@@ -24,7 +24,7 @@ const LIMITS = {
 const DEFAULT_LIMIT = [2, 0.12];
 const MELODIC = new Set([
   'gold', 'coin', 'pay', 'upgrade', 'sell', 'level', 'pick', 'ready', 'toad',
-  'horn', 'waveClear', 'call', 'alarm', 'bossDefeat', 'chapterClear', 'victory', 'lost', 'chapter', 'combo',
+  'horn', 'rally', 'waveClear', 'call', 'alarm', 'bossDefeat', 'chapterClear', 'victory', 'lost', 'chapter', 'combo',
   'goldDrop', 'jackpot', 'luckyStar', 'feverStart', 'feverChime', 'reward-shower', 'reward-ult', 'reward-fever',
   'reward-star', 'reward-xp', 'reward-rain', 'reward-starUp', 'reward-starJackpot', 'evolve', 'leak', 'honeyReady',
 ]);
@@ -282,6 +282,8 @@ export function createAudio() {
         case 'leak': play('leak', null, 6); break;
         case 'rush': play('rush', state.enemies?.find(enemy => enemy.id === e.id), 3); break;
         case 'honey': play('honey', e, 5); break;
+        case 'rally': play('rally', null, 5); break;
+        case 'logRoll': play('logRoll', e, 5, e.length/LOGROLL.speed); break;
         case 'honeyReady': play('honeyReady', null, 2); break;
         case 'heroEvolve': play('evolve', null, 6); break;
         case 'coinSpawn': play('seeds', e, 0); break;

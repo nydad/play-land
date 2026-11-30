@@ -423,13 +423,14 @@ test('v2.1 rally horn: every tower attacks faster for RALLY.time, stunned towers
   assert.equal(s.phase, 'build');
   assert.deepEqual(sim.cmd({ type: 'rally' }), { ok: false, reason: 'phase' }); // not while building
   ok(sim, { type: 'callWave' });
-  for (const t of s.towers.slice(0, 2)) t.stunned = 5;
+  s.towers[0].stunned = 5;
+  s.towers[1].disabled = 5;
   sim.drainEvents();
   ok(sim, { type: 'rally' });
   const events = sim.drainEvents();
   assert.equal(events.filter(e => e.type === 'wake' && e.what === 'rally').length, 2);
   assert.deepEqual(events.find(e => e.type === 'rally'), { type: 'rally', time: RALLY.time, woke: 2 });
-  assert.ok(s.towers.every(t => !t.stunned));
+  assert.ok(s.towers.every(t => !t.stunned && !t.disabled));
   assert.deepEqual([s.hero.rallyT, s.hero.rallyCd, s.hero.rallyCdMax], [RALLY.time, RALLY.cooldown, RALLY.cooldown]);
   assert.deepEqual(sim.cmd({ type: 'rally' }), { ok: false, reason: 'cooldown' });
   for (let i = 0; i < Math.round((RALLY.time + 0.5) / DT); i++) sim.step(DT);

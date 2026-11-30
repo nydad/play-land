@@ -505,7 +505,7 @@ test('a changed unreadable primary stays untouched until a title read authorizes
   store.read();
   store.setRunning(true);
   store.persist(createSim({ save: envelope(4) }), checkpoint);
-  const bad = JSON.stringify({ ...envelope(2), rules: 3 }, null, 2);
+  const bad = JSON.stringify({ ...envelope(2), rules: 'broken' }, null, 2);
   env.data.set(STORY, bad);
   host.document.hidden = true;
   host.document.dispatchEvent(new Event('visibilitychange'));
@@ -636,18 +636,22 @@ test('legacy continue assigns one run id and retry preserves it', async t => {
   }
 });
 
-test('earlier playtest rules are quarantined verbatim under the lock', async t => {
-  const env = environment(t), { store } = env.tab('A');
-  for (const rules of [2, 3, 4, 5, 6, 7]) {
-    const bad = JSON.stringify({ ...envelope(), rules }, null, 1);
-    env.data.set(STORY, bad);
-    env.advance(2001);
-    assert.equal(store.readEntry(), null);
-    assert.equal(env.data.get(STORY), bad);
-    await env.settle();
-    assert.equal(env.data.get(STORY + '-bad'), bad);
-    assert.equal(env.data.has(STORY), false);
-  }
+test('old rules archive a 53-site run verbatim, once across title visits, without a corrupt slot', async t => {
+  const env = environment(t), { store, messages } = env.tab('A');
+  const old=envelope(); old.rules=12;
+  old.checkpoints.wave.plots=Array.from({length:53},(_,id)=>({id:'retired'+id}));
+  const raw=JSON.stringify(old,null,1);
+  env.data.set(STORY,raw);
+  const record='{"fair":{"times":[60,70,80,90,100],"total":400}}';
+  env.data.set(RECORDS,record);
+  assert.equal(store.readEntry(),null);
+  await env.settle();
+  const second=env.tab('B');
+  assert.equal(second.store.readEntry(),null);
+  assert.equal(env.data.get(STORY+'-legacy'),raw);
+  assert.equal(env.data.has(STORY+'-bad'),false);
+  assert.equal(env.data.get(RECORDS),record);
+  assert.deepEqual([...messages,...second.messages],['새 버전이라 이전 진행은 이어갈 수 없어요. 기록은 그대로 남아 있어요']);
   env.assertLocked();
 });
 
@@ -1091,4 +1095,66 @@ test('a mid-wave roulette flushes the run pity counters through app storage',asy
   const restored=store.read();
   assert.deepEqual(restored.state.run.starPity,s.run.starPity);
   assert.equal(restored.checkpoints.wave.tick,wave.tick);
+});
+
+test('legacy five-stage records and links survive the longer campaign', t => {
+  const env = environment(t, false), { storage } = env.tab('A');
+  const times = [300, 310, 320, 330, 340];
+  const legacy = {times, total:1600, endless:9};
+  storage.setItem(RECORDS, JSON.stringify({ fair:legacy }));
+  const old = records(storage).fair;
+  assert.equal(old.legacyTotal, legacy.total);
+  assert.equal(old.total, null);
+  assert.deepEqual(old.legacyTimes, times);
+  const link = {v:1, n:'', d:'normal', t:times, k:300, w:0, f:1};
+  assert.deepEqual(receivedRecord(new URL(recordLink(link, 'https://example.org/')).hash), link);
+  const story = createSim().state;
+  story.phase = 'victory';
+  story.stats.chapterTimes = CHAPTERS.map(() => 400);
+  story.t = CHAPTERS.length * 400;
+  assert.ok(remember(story, storage));
+  const updated = records(storage).fair;
+  assert.equal(updated.legacyTotal, legacy.total);
+  assert.equal(updated.total, story.t);
+  assert.equal(updated.endless, legacy.endless);
+  assert.deepEqual(updated.times, story.stats.chapterTimes);
+  const record = runRecord(story, '다람쥐');
+  assert.deepEqual(receivedRecord(new URL(recordLink(record, 'https://example.org/')).hash).t, story.stats.chapterTimes);
+});
+
+
+test('eight best splits retain their stage MVP when the winning save is retired',async t=>{
+  const env=environment(t), {store,storage}=env.tab('A');
+  const sim=createSim(), s=sim.state;
+  store.setRunning(true);
+  for (let stage=1;stage<=8;stage++) {
+    s.chapter=stage; s.stats.chapterTimes.push(240+stage); s.t+=240+stage;
+    s.stats.chapterStats.mvp={family:'cannon',towerId:stage,dmgDealt:stage*100};
+    s.phase=stage===8 ? 'victory' : 'chapterClear';
+    store.persist(sim,[{type:s.phase}]);
+    await env.settle();
+  }
+  const best=records(storage).fair;
+  assert.deepEqual(best.times,s.stats.chapterTimes);
+  assert.equal(best.total,s.t);
+  assert.deepEqual(Object.values(best.stageMvps).map(m=>m.damage),[100,200,300,400,500,600,700,800]);
+});
+
+test('an unavailable legacy archive leaves the original checkpoint and retries on the next grant',async t=>{
+  const env=environment(t), {store}=env.tab('A');
+  const raw=JSON.stringify({...envelope(),rules:11},null,2);
+  env.data.set(STORY,raw);
+  env.data.set(STORY+'-legacy','an earlier archive');
+  env.beforeSet=(_,key)=>{if (key===STORY+'-legacy-2') throw Error('quota');};
+  assert.equal(store.readEntry(),null);
+  await env.settle();
+  assert.equal(env.data.get(STORY),raw);
+  assert.equal(env.data.has(STORY+'-bad'),false);
+  env.beforeSet=null;
+  env.advance(2001);
+  store.retry();
+  await env.settle();
+  assert.equal(env.data.get(STORY+'-legacy-2'),raw);
+  assert.equal(env.data.get(STORY+'-legacy'),'an earlier archive');
+  assert.equal(env.data.has(STORY),false);
 });

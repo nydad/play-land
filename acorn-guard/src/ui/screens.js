@@ -146,8 +146,10 @@ export function makeScreens(overlay, game, api) {
     const r=button('이 기기 기록',recordBook,'ag-secondary');
     const chapters=best.times.filter(t=>t!=null).length;
     if(best.total!=null) r.append(el('small','','전체 시간 · '+clock(best.total)));
+    else if(best.legacyTotal!=null) r.append(el('small','','이전 5스테이지 · '+clock(best.legacyTotal)));
     else if(best.endless) r.append(el('small','','끝없는 숲 · 웨이브 '+best.endless));
     else if(chapters) r.append(el('small','','스테이지 '+chapters+' 클리어'));
+    else if(best.legacyTimes?.some(t=>t!=null)) r.append(el('small','','이전 스테이지 기록'));
     // play land: ← play land shares the last row with 이 기기 기록 (v2.1 review: below the fold at 360×640 with saves).
     if(PLAY_LAND) {
       const row=el('div','ag-title-row');
@@ -191,7 +193,7 @@ export function makeScreens(overlay, game, api) {
   }
   function recordBook() {
     open('records','이 기기 최고 기록');
-    const groups=Object.entries(records()).filter(([,r])=>r.times.some(t=>t!=null) || r.endless || r.total!=null);
+    const groups=Object.entries(records()).filter(([,r])=>r.times.some(t=>t!=null) || r.endless || r.total!=null || r.legacyTotal!=null || r.legacyTimes?.some(t=>t!=null));
     if(groups.length) {
       const table=el('table','ag-record-table');
       const header=table.createTHead().insertRow();
@@ -205,6 +207,9 @@ export function makeScreens(overlay, game, api) {
         for(const value of values) line.append(el('td','',value==null?'—':format(value)));
       }
       for(let i=0;i<CHAPTERS.length;i++) row('스테이지 '+(i+1),groups.map(([,r])=>r.times[i]),clock);
+      for(let i=1;i<=CHAPTERS.length;i++) row('스테이지 '+i+' MVP',groups.map(([,r])=>r.stageMvps?.[i]),m=>TOWERS[m.family].name);
+      for(let i=0;i<5;i++) row('이전 기록 · 스테이지 '+(i+1),groups.map(([,r])=>r.legacyTimes?.[i]),clock);
+      row('이전 5스테이지 전체 시간',groups.map(([,r])=>r.legacyTotal),clock);
       row('전체 시간',groups.map(([,r])=>r.total),clock);
       row('끝없는 숲',groups.map(([,r])=>r.endless || null),wave=>'웨이브 '+wave);
       panel.append(table);

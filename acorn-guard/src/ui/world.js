@@ -226,9 +226,9 @@ export function makeWorld(layer, tray, safe, project) {
       const close=(p.x-s.hero.x)**2+(p.z-s.hero.z)**2<=16;
       // v2: orchard plots say so; upgrades and boosts are bought with the panel button (U). v2.1: so do hills.
       let tag=orchard ? '+ 나무 터' : p.high ? '+ 언덕 터' : '+ 짓기';
-      // v2.2: a Lv5 tower's next star ("별 강화 ★3 · 500" up close, "★2/5" from afar), then the boost.
-      if(info?.level===5 && info.starCost!=null) tag=close?'별 강화 ★'+(info.starLevel+1)+' · '+info.starDue:'★'+info.starLevel+'/'+info.starMax;
-      else if(info?.boostable) tag=close?'가속 버튼으로 10초':'가속';
+      // Up close show the next purchase. A distant mark shows the paid star count.
+      if(info?.level===5 && info.starCost!=null) tag=close?'별 강화 ★'+(info.starLevel+1)+' · '+info.starDue:'★'+info.starLevel;
+      else if(info?.family==='tree' && info.level===5) tag='★'+info.starLevel+' · 다 자랐어요';
       else if(info?.level===5) tag='최고 단계';
       else if(info?.branchChoice) tag='갈래 선택';
       else if(info) {

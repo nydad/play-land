@@ -886,3 +886,45 @@ html, body {
 .ag-star-reel.landed.trait .ag-star-window {background:#3d9a86;}
 .ag-star-reel.landed.jackpot .ag-star-caption {color:#5a3206;}
 .ag-no-flash .ag-star-reel.landed, .ag-no-flash .ag-starups > .ag-star-wait {animation:none;}
+
+/* The paid reel belongs to the field. The bottom sheet and movement keep their input. */
+.ag-star-reel.field {
+  position:absolute; z-index:14; left:50%; top:max(var(--safe-t),16dvh); transform:translateX(-50%);
+  width:min(300px,calc(100% - 20px)); min-height:138px; padding:8px 10px;
+  display:grid; justify-items:center; align-content:center; gap:4px; text-align:center;
+  color:#f6f4ff; border:2px solid #b4baf6; border-radius:19px;
+  background:rgba(35,38,75,.83); box-shadow:0 3px 0 #26294f88,0 6px 20px #17243b44;
+  pointer-events:none;
+}
+.ag-star-reel.field .ag-star-num {font-size:15px;background:transparent;border:0;color:#d7ddff;}
+.ag-star-reel.field .ag-star-window {font-size:38px;background:#414571;}
+.ag-star-reel.field .ag-star-caption {font-size:21px;color:#fff;}
+.ag-star-detail {font-size:16px;line-height:1.15;color:#dce5ff;}
+.ag-star-reel.field.landed {animation:none;}
+.ag-star-reel.field.trait .ag-star-window {background:#387269;}
+.ag-star-reel.field.landed.jackpot {background:rgba(83,51,21,.88);border-color:#ffdc70;}
+.ag-star-reel.field.landed.jackpot .ag-star-caption {color:#fff;}
+.ag-star-reel.field.jackpot :is(.ag-star-num,.ag-star-detail) {color:#ffe797;}
+.ag-star-reel.field.jackpot .ag-star-window {background:#976921;}
+.ag-star-flight {position:absolute;z-index:15;left:0;top:0;pointer-events:none;color:#e8e2ff;font-size:33px;
+  line-height:1;text-shadow:0 1px 3px #453977,0 0 6px #978bff;}
+#ui .ag-build-card.tree {flex-basis:min(250px,100%);max-width:250px;}
+.ag-build-card.tree .ag-income {font-size:13px;line-height:1.25;}
+#ui .ag-branch[aria-pressed="true"] {outline:2px solid #564783;outline-offset:-3px;}
+.ag-reel .ag-reel-window {position:relative;overflow:visible;background:transparent;width:52px;height:36px;}
+.ag-reel .ag-reel-window::after {display:none;}
+.ag-basket {position:absolute;inset:2px auto 0 0;width:34px;height:34px;}
+.ag-reel .ag-reel-strip {position:absolute;right:0;top:0;}
+.ag-reel.landed .ag-basket path:nth-child(n+2) {transform:translateY(-5px) rotate(-9deg);transform-origin:9px 20px;}
+.ag-reel.landed .ag-reel-strip {animation:ag-basket-prize .26s ease-out;}
+@keyframes ag-basket-prize {from {opacity:0;translate:-10px 9px;} to {opacity:1;translate:0 0;}}
+@media (orientation:landscape) and (max-height:500px) {
+  .ag-star-reel.field {width:min(264px,calc(100% - 20px));min-height:112px;top:max(var(--safe-t),2dvh);padding:4px 8px;gap:2px;}
+  .ag-star-reel.field .ag-star-window {font-size:32px;}
+  .ag-star-reel.field .ag-star-caption {font-size:18px;}
+  .ag-star-detail,.ag-star-reel.field .ag-star-num {font-size:14px;}
+}
+@media (prefers-reduced-motion:reduce) {
+  .ag-star-flight {display:none;}
+  .ag-reel,.ag-reel.landed .ag-reel-strip {animation:none !important;}
+}

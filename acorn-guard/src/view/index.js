@@ -419,7 +419,7 @@ export function createView(canvas, options = {}) {
         starBursts.add(e.towerId);
         break;
       // v3 star upgrade: acorns fly to the tower, a violet ring, and "★n!" over it. The result itself is the reel's to
-      // tell (ui/stars.js, in the tower panel), so a jackpot is not given away here before that reel lands.
+      // tell (ui/stars.js), so a jackpot is not given away here before that reel lands.
       case 'starRoll': {
         const p = findId(s.plots, e.plotId);
         if (!p) break;
@@ -433,7 +433,7 @@ export function createView(canvas, options = {}) {
           }
           starPops.set(e.towerId, clock);
         }
-        numbers.add(e.towerId, e.star, p.x, g + 2.9, p.z, 'starUp');
+        if (e.star>0) numbers.add(e.towerId, e.star, p.x, g + 2.9, p.z, 'starUp');
         break;
       }
       case 'multiKill':
@@ -522,7 +522,7 @@ export function createView(canvas, options = {}) {
         const count = e.type === 'pay' ? 1 : 4;
         for (let i = 0; i < count; i++)
           fx.zip(h.x + Math.sin(i * 2) * 0.27, 0.74, h.z + Math.cos(i) * 0.2, p.x, terrain.height(p.x, p.z) + 0.5, p.z, i * 0.036);
-        if (e.type !== 'pay') fx.build(p.x, p.z, e.level ?? 1, terrain.height(p.x, p.z));
+        if (e.type !== 'pay' && e.level !== 5) fx.build(p.x, p.z, e.level ?? 1, terrain.height(p.x, p.z));
         if (e.type === 'upgrade') {
           const y = terrain.height(p.x,p.z) + 2.9;
           numbers.add(e.towerId,e.level,p.x,y,p.z,'upgrade');
@@ -585,6 +585,7 @@ export function createView(canvas, options = {}) {
     }
   }
   function towerAccents(s) {
+    numbers.starMarks.length=0;
     for (const [id, at] of starPops)
       if (clock - at >= STAR_MARK.pop || !s.towers.some(t => t.id === id)) starPops.delete(id);
     for (const tower of s.towers) {
@@ -614,7 +615,7 @@ export function createView(canvas, options = {}) {
       // The violet row (별 강화) sits lowest; the gold row (행운 ★) rides above it.
       const y = bought ? boughtStars(tower, bought, base) : base;
       if (!lucky) continue;
-      if (starBursts.has(tower.id) && !calm) fx.sparkles(tower.x, y, tower.z, 12, 2.3);
+      if (starBursts.has(tower.id) && !calm) fx.sparkles(tower.x, y, tower.z, 5, 0.9);
       for (let i = 0; i < lucky; i++) {
         const offset = (i - (lucky - 1) * 0.5) * FEEL.starRadius * 2.15;
         const top = y + (calm ? 0 : 0.04 * Math.sin(clock * 3 + i));
@@ -633,7 +634,11 @@ export function createView(canvas, options = {}) {
   // A tower's bought stars, centred over it at height y: a straight row, or at ★5 a crown (the middle star highest and
   // biggest) over a steady violet glow. The newest one swells for a moment. Returns the height for the gold row above.
   function boughtStars(tower, count, y) {
-    const crown = count >= STAR.max, popAt = starPops.get(tower.id);
+    if (count>STAR.max) {
+      numbers.starMarks.push({x:tower.x,y,z:tower.z,count});
+      return y+0.74;
+    }
+    const crown = count === STAR.max, popAt = starPops.get(tower.id);
     const age = popAt === undefined ? Infinity : clock - popAt;
     if (crown) fx.glow(tower.x - view[8] * 0.12, y + STAR_MARK.crown - view[9] * 0.12, tower.z - view[10] * 0.12, 0.9, STAR_MARK.glow);
     for (let i = 0; i < count; i++) {
@@ -696,7 +701,7 @@ export function createView(canvas, options = {}) {
     if (previewPlot && previewRange>0 && previewPlot===s.hero.padPlotId) {
       const plot=findId(s.plots,previewPlot);
       // The reach lies on the field: measure the ground at the pad, not on a hill plot's mound (v2.1).
-      if (plot && plot.towerId==null)
+      if (plot && (plot.towerId==null || findId(s.towers,plot.towerId)?.level===3))
         fx.mark(plot.x,terrain.height(plot.padX,plot.padZ)+0.07,plot.z,previewRange,0x8ee9ff,0.84,0.977);
     }
     towerAccents(s);

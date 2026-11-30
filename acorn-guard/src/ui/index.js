@@ -153,11 +153,13 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(h!==sheetH) moveSkills(()=>setSheet(h));
   }).observe(trayNode);
   const luck=makeLuckHud(root,reduced,onCrateResult,finishNotice);
-  // v2.2 star upgrades: their roulette has its own queue (ui/stars.js), over the tower panel or, once that closes, at the
-  // top of the strip. No notice can suspend or drop it. Its landing plays a reward sound.
-  const starReels=makeStarReels({reduced,panelTower:()=>tray?.shownTower() ?? null,
-    onLand:e=>onCrateResult?.(e.jackpot?'starJackpot':e.result==='refund'?'shower':'starUp')});
-  root.querySelector('.ag-band').prepend(starReels.band);
+  const starReels=makeStarReels({reduced,covered:()=>game.inert || game.hidden || document.hidden,
+    project:worldToScreen,onSpin:()=>onCrateResult?.('starSpin'),
+    onLand:e=>{
+      onCrateResult?.(e.jackpot ? 'starJackpot' : 'starUp');
+      if (e.jackpot && !reduced.matches) {luck.jackpot();haptic(48);}
+    }});
+  game.append(starReels.node,starReels.mark);
   const settings=loadSettings();
   const comboCount=combo.firstElementChild,multi=combo.lastElementChild;
   let s=null,simRef=null,generation=null,overview=false,showingTitle=false,paused=false,slow=0,lastPad=null;
@@ -506,8 +508,6 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         }
         luck.sync(live.fever);
         break;
-      // Lucky stars (행운 ★, +15% damage each) are not star upgrades (별 강화 ★n/5): their words differ.
-      case 'luckyUpgrade':enqueue('행운 별!', '초소에 행운 ★ '+e.stars+'개 · 피해 +'+15*e.stars+'%', 'star','lucky');break;
       case 'starRoll':starReels.push(e);break;
       case 'leak':case 'bossLeak': {
         const enemy=ENEMIES[e.enemy];
@@ -724,7 +724,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(showingTitle) return;
     visible(game,true);screens.sync(live,dt);
     notifications();
-    if(screens.blocked()) {starReels.sync();return;}
+    if(screens.blocked()) {starReels.sync(dt);return;}
     if(supply) {
       enqueue('보급 도토리 +'+number(supply)+'개를 받았어요','새로 짓거나 초소를 키워요','coin','banner',{duration:2600});
       supply=0;
@@ -755,7 +755,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       mvp.track(live);
       world.refresh(live,sim,sim.recommendPlotId());drawMap(live);
     }
-    starReels.sync();world.position();
+    starReels.sync(dt);world.position();
   }
   syncSettings();
   return {move:input.move,update,handle,showTitle,updateTitle:screens.updateTitle,hideTitle,setPaused,toast,storageFailed,setLogo:screens.setLogo};

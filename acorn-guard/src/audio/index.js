@@ -26,10 +26,10 @@ const MELODIC = new Set([
   'gold', 'coin', 'pay', 'upgrade', 'sell', 'level', 'pick', 'ready', 'toad',
   'horn', 'waveClear', 'call', 'alarm', 'bossDefeat', 'chapterClear', 'victory', 'lost', 'chapter', 'combo',
   'goldDrop', 'jackpot', 'luckyStar', 'feverStart', 'feverChime', 'reward-shower', 'reward-ult', 'reward-fever',
-  'reward-star', 'reward-xp', 'reward-rain', 'reward-starUp', 'reward-starJackpot', 'evolve', 'leak', 'honeyReady',
+  'reward-star', 'reward-xp', 'reward-rain', 'reward-starSpin', 'reward-starUp', 'reward-starJackpot', 'evolve', 'leak', 'honeyReady',
 ]);
 const UI = new Set(['click', 'open', 'close', 'error', 'reward-shower', 'reward-ult',
-  'reward-fever', 'reward-star', 'reward-xp', 'reward-rain', 'reward-starUp', 'reward-starJackpot']);
+  'reward-fever', 'reward-star', 'reward-xp', 'reward-rain', 'reward-starSpin', 'reward-starUp', 'reward-starJackpot']);
 const SHOTS = {
   sniper: 'sniper', rapid: 'rapid', chestnut: 'cannon', mortar: 'mortar', spike: 'spike', jet: 'jet',
   bee: 'bee', hornet: 'hornet', ultCone: 'falling',
@@ -153,7 +153,7 @@ export function createAudio() {
     gate.boost = synth.effect(dx, volume, priority, MELODIC.has(name), s => effects[name](s, arg));
   }
   function ui(name) {
-    if (UI.has(name) && live() && sound) play(name, null, 5);
+    if (UI.has(name) && live() && sound) play(name, null, name==='reward-starJackpot' ? 9 : 5);
   }
   function alarm(state) {
     play('alarm', null, 5);
@@ -291,9 +291,9 @@ export function createAudio() {
         case 'pay': play('pay', null, 3, e.progress); break;
         case 'boost': play('boost', null, 2, e.t/PAD.boostCap); break;
         case 'build': play('build', null, 5); break;
-        case 'upgrade': play('upgrade', null, 5, e.level); break;
+        case 'upgrade': if (e.level<5) play('upgrade', null, 5, e.level); break;
         // v2.2 star upgrade: the level-up chime one step above Lv5, and the roulette's clicks (the UI plays its landing).
-        case 'starRoll': play('upgrade', null, 5, 5 + e.star); play('reel', null, 4); break;
+        // The reel cues play when each queued spin and landing become visible.
         case 'sell': play('sell', null, 5); break;
         case 'targetMode': play('click', null, 3); break;
         case 'stun': case 'disable': play('dizzy', null, 4); break;
@@ -305,7 +305,7 @@ export function createAudio() {
         case 'ultReady': play('ready', null, 5); break;
         case 'ult': play('ult', e, 6); break;
         case 'crateDrop': airborne.add(e.id); play('crateDrop', e, 4); break;
-        case 'crateRoll': play('reel', null, 4); break;
+        case 'crateRoll': play('basket', null, 4); break;
         case 'crateOpen':
           if (airborne.delete(e.id)) play('land', null, 3);
           break;

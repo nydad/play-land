@@ -21,6 +21,7 @@ export class Numbers {
     this.ctx = this.el.getContext('2d');
     this.pool = Array.from({ length: FEEL.numberLimit }, () => ({ active: false, targets: new Set() }));
     this.screenHits = [];
+    this.starMarks = [];
   }
   resize(w, h) {
     const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -110,7 +111,7 @@ export class Numbers {
     if (upgrade) n.text='Lv '+amount+'!';
     // v3: a bought star reads violet like its mark over the tower ("★3!"); the fifth one is bigger.
     if (starUp) n.text='★'+amount+'!';
-    const [color, base] = upgrade ? (amount===5 ? ['#ffda4b',38] : ['#fff2a0',31]) :
+    const [color, base] = upgrade ? (amount===5 ? ['#d6ccff',38] : ['#fff2a0',31]) :
       starUp ? (amount===5 ? ['#d6ccff',40] : ['#c4bcff',34]) : NUMBER_STYLE[n.style];
     const size = upgrade || starUp || n.style === 'multi' ? base : Math.round(base * (0.83 + Math.min(0.70, 0.49 * Math.sqrt(n.weight))));
     n.color = color;
@@ -129,6 +130,17 @@ export class Numbers {
     c.textBaseline = 'middle';
     c.lineJoin = 'round';
     c.strokeStyle = '#332333';
+    if (this.starMarks.length) {
+      c.font='bold 16px Jua, "Malgun Gothic", sans-serif';
+      c.fillStyle='#eae6ff';
+      c.lineWidth=3.5;
+      for (const {x,y,z,count} of this.starMarks) {
+        const p=this.camera.project(x,y,z,this.screen);
+        if (!p.onScreen) continue;
+        c.strokeText('★'+count,p.x,p.y);
+        c.fillText('★'+count,p.x,p.y);
+      }
+    }
     this.screenHits.length = 0;
     for (const n of this.pool) {
       if (!n.active) continue;
@@ -175,6 +187,7 @@ export class Numbers {
     }
   }
   reset() {
+    this.starMarks.length=0;
     for (const n of this.pool) n.active = false;
     this.clock = 0;
     this.ctx.clearRect(0, 0, this.w, this.h);

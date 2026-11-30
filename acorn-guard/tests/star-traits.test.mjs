@@ -2,11 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STAR } from '../src/data/constants.js';
 import { TOWER_ORDER, TOWERS } from '../src/data/towers.js';
-import { starGain } from '../src/data/text.js';
 import { starPool, spinStar } from '../src/sim/luck.js';
 import { model } from '../src/sim/towers.js';
 import { random } from '../src/sim/world.js';
-import { starCaption, STAR_ICONS } from '../src/ui/stars.js';
+import { STAR_ICONS } from '../src/ui/stars.js';
 
 test('paid stars use disjoint 70/27/3 outcomes and jackpots roll power symbols', () => {
   for (const family of TOWER_ORDER) {
@@ -54,6 +53,5 @@ test('repeated family traits strengthen the matching mechanic on both branches',
         assert.ok(Math.abs(actual-expected)<1e-7,family+' '+branch+' ×'+count);
       }
     }
-    assert.equal(starCaption({result:trait,amount}), '특성! '+starGain(trait,amount));
   }
 });

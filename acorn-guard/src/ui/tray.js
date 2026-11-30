@@ -1,6 +1,7 @@
 import {art,button,el,flag,label,visible,number,meter,bar,keepTogether} from './dom.js';
-import {PAD,STAR} from '../data/constants.js';
+import {STAR} from '../data/constants.js';
 import {WAVES} from '../data/waves.js';
+import {strengthOf,symbolOf} from '../sim/luck.js';
 import {starGain,STAR_RESULT} from '../data/text.js';
 import {roles,strongLine,weakLine,previewThreats,THREAT_LONG,THREAT_NAMES,recommendedBuild} from './counters.js';
 import {byRoad,hillRange,road} from './briefing.js';
@@ -36,9 +37,10 @@ export function reachLine(placement) {
 }
 const HILL='언덕 터 · 사거리 +'+hillRange+'%';
 
+const harvestNumber=Intl.NumberFormat('ko-KR',{maximumFractionDigits:1}).format;
 export function treeLine(current,next,cost,wavesLeft=null) {
   const gain=next-current;
-  const head='지금 수확 '+number(current)+' → 다음 수확 '+number(next)+'개';
+  const head='지금 수확 '+harvestNumber(current)+' → 다음 수확 '+harvestNumber(next)+'개';
   if(gain<=0) return head;
   const waves=Math.ceil(cost/gain);
   return head+' · 본전까지 '+number(waves)+'웨이브'+
@@ -65,6 +67,7 @@ function branchCard(c,choose,family,base) {
   const b=button('',choose,'ag-branch');
   b.setAttribute('aria-keyshortcuts',c.key==='A'?'Q':'E');
   b.disabled=fullBranch(c);
+  b.dataset.branch=c.key;
   const chips=el('span','ag-branch-chips');
   const damage=c.dps>0;
   const target=c.splash?'반경 '+decimal(c.splash)+'m':c.targets===0?'공격 없음':
@@ -103,7 +106,10 @@ function branchCard(c,choose,family,base) {
 // behind a '…' chip until their reel lands.
 function starChips(node,rolls,pending) {
   const shown=rolls.slice(0,Math.max(0,rolls.length-pending)),count={};
-  for(const key of shown) count[key]=(count[key] ?? 0)+1;
+  for(const roll of shown) {
+    const key=symbolOf(roll);
+    count[key]=(count[key] ?? 0)+strengthOf(roll);
+  }
   const chips=Object.keys(STAR_RESULT).filter(key=>count[key]).map(key=>key==='refund' ?
     STAR_RESULT.refund+' '+count.refund+'번' : starGain(key,count[key]*STAR.bonus[key]));
   const key=chips.join('|')+'|'+pending;
@@ -114,19 +120,16 @@ function starChips(node,rolls,pending) {
   node.title=chips.length ? '별 강화: '+chips.join(', ') : '';
 }
 
-// stars (v2.2): the star reels (ui/stars.js). Their panel reel sits over this sheet's title row; the sheet reports the
-// tower it shows (shownTower) and keeps unlanded results out of its list (stars.pending).
 export function makeTray(root, getState, command, reject, onBuildPreview, notify, stars=null) {
   let plotId=null,towerId=null,options=[],info=null,mode='',hold=null,holdSource=null,branchId='',faceKey='',roleKey='';
   let previewKey=null;
   const heading=el('h2','ag-tray-title'), body=el('div','ag-tray-body');
-  // The title, a star upgrade badge (★2/5, Lv5 only) and the lucky stars (행운 ★★): two different stars, two looks.
+  // Paid stars and lucky damage stars have separate badges.
   const headText=el('span'), starBadge=el('b','ag-starup-badge'), lucky=el('span','ag-lucky');
   heading.append(headText,starBadge,lucky);
   root.dataset.widget='';
   root.setAttribute('aria-label','초소 관리');
   root.append(heading,body);
-  if(stars?.panel) root.append(stars.panel);
   let slots=[],portrait,details,roleLine,starRow,preview,hint,compare,progress,branches,sellBtn,targetBtn,upgradeBtn;
   function clearHold() {
     clearTimeout(hold);
@@ -170,7 +173,9 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     if(currentPlot()?.towerId!==towerId || !choice || fullBranch(choice)) return;
     previewKey=key;
     onBuildPreview?.(plotId,choice.range);
-    if(getState().money>=info.due) command({type:'branch',plotId,branch:key});
+    const missing=info.due-getState().money;
+    if(missing>0) notify?.('도토리 '+number(missing)+'개 더 필요해요');
+    else command({type:'branch',plotId,branch:key});
   }
   function cycle() {
     if(!info || !aims(info) || currentPlot()?.towerId!==towerId) return;
@@ -205,6 +210,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
       const ribbon=el('span','ag-build-ribbon','추천');
       b.append(ribbon,art(o.family),el('b','',o.name),el('small','ag-role',keepTogether(o.role)));
       b.dataset.slot=String(index);
+      flag(b,'tree',o.family==='tree');
       const showReach=()=>previewOption(index);
       const hideReach=()=>onBuildPreview?.(null,0);
       for(const event of ['pointerenter','pointerdown','focus']) b.addEventListener(event,showReach);
@@ -268,7 +274,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     faceKey=branchId=roleKey='';
   }
   // The upgrade line: "강화 240 · 초당 피해 +56%" (§20.12), or the range/yield it buys.
-  function upgradeText(info,next,tower,wavesLeft) {
+  function upgradeText(info,next,wavesLeft) {
     const remaining=Math.max(0,info.nextCost-info.paid);
     const nextDps=finite(next?.dps) ? next.dps : info.nextPreview?.dps;
     let gain='';
@@ -307,7 +313,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     if(mode==='build') {
       info=null;options=sim.buildOptions(plotId);
       // v2.1 high ground: everything built here reaches HIGH_GROUND.range times as far.
-      label(headText,'초소를 세워요'+(p.high ? ' · '+HILL : ''));
+      label(headText,options.some(o=>o.orchard) ? '도토리 나무 심는 곳' : '초소를 세워요'+(p.high ? ' · '+HILL : ''));
       visible(starBadge,false);visible(lucky,false);
       flag(heading,'hill',!!p.high);
       if(changed || slots.length!==options.length) buildList();
@@ -333,7 +339,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
         visible(slot.need,needs.length>0);
         const needWords=needs.length ? '지금 필요 · 다음 웨이브에 아직 아무도 못 막는 '+needs.map(t=>THREAT_NAMES[t] ?? t).join('·') : '';
         if(slot.need.title!==needWords) {slot.need.title=needWords;slot.need.setAttribute('aria-label',needWords);}
-        const why=o.locked?'잠겨 있어요':o.limitReached?'더 못 세워요':!o.affordable?'도토리 '+number(Math.max(0,o.cost-s.money))+'개 더':'';
+        const why=o.locked?'잠겨 있어요':o.limitReached?(tree?'나무는 한 그루만 심어요':'더 못 세워요'):!o.affordable?'도토리 '+number(Math.max(0,o.cost-s.money))+'개 더':'';
         label(slot.why,why); visible(slot.why,!!why);
         flag(slot.b,'unavailable',!!why);
         if(slot.b.getAttribute('aria-disabled')!==String(!!why)) slot.b.setAttribute('aria-disabled',String(!!why));
@@ -346,12 +352,12 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     if(changed) towerPanel();
     const name=(info.branchName || info.name)+(info.pendingBranch ? ' → '+info.pendingBranch : '');
     label(headText,name+' · '+info.level+'단계');
-    // v2.2: star upgrades read ★n/5 on a badge of their own; lucky stars keep their gold '행운 ★'.
+    // Paid and lucky stars have separate badges.
     const upgrades=info.level===5 && Number.isFinite(info.starLevel);
     visible(starBadge,upgrades);
     if(upgrades) {
-      label(starBadge,'★'+info.starLevel+'/'+info.starMax);
-      starBadge.title='별 강화 '+info.starLevel+'/'+info.starMax;
+      label(starBadge,'★'+info.starLevel);
+      starBadge.title='별 강화 '+info.starLevel+'회';
     }
     visible(lucky,info.stars>0);
     label(lucky,info.stars ? '행운 '+'★'.repeat(info.stars) : '');
@@ -378,13 +384,14 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     }
     const choice=info.branchChoice;
     const next=info.next && typeof info.next==='object' ? info.next : null;
-    // v2.2: after Lv5 come five star upgrades, each spinning a roulette, then the boost.
+    // Only the tree runs out of star purchases.
     const starNext=info.level===5 && info.starCost!=null;
-    let description=info.boostable?'가속 버튼으로 10초씩 빨라져요':'최고 단계예요';
+    let description='나무가 다 자랐어요';
     const selected=choice?.find(c=>c.key===previewKey);
     if(choice?.length) description=selected ? selected.name+' · '+selected.desc : '4단계 갈래를 골라요';
-    else if(info.nextCost>0) description=upgradeText(info,next,s.towers.find(t=>t.id===towerId),storyWavesLeft(s));
-    else if(starNext) description='일반 70% · 초소 특성 27% · 세 칸 일치 대박 3%';
+    else if(info.nextCost>0) description=upgradeText(info,next,storyWavesLeft(s));
+    else if(starNext) description=info.family==='tree' ? treeLine(info.yieldPerWave,info.nextStarYield,info.starCost,info.wavesLeft) :
+      '룰렛 · '+(info.kind==='support' ? '젖음·감속 시간' : '공격력')+' +'+Math.round((STAR.growth-1)*100)+'%';
     label(preview,description);
     if(starRow) {
       starChips(starRow,info.starRolls ?? [],stars?.pending(towerId) ?? 0);
@@ -398,9 +405,9 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     let note=paying ? (s.money>=due ? '강화 버튼(U)을 눌러요' : '도토리 '+number(due-s.money)+'개 더 모아요') : '';
     if(paying) note+= ' · '+info.paid+'/'+info.nextCost;
     if(paying && info.nextPreview?.desc && !info.dps && info.family!=='tree') note+=' · '+info.nextPreview.desc;
-    if(starNext) note=starGain(STAR.traits[info.family],STAR.bonus[STAR.traits[info.family]])+
+    if(starNext) note=(info.family==='tree' ? '최소 수확 기준 · 룰렛 보너스 추가' : '대박이면 강화비를 돌려받아요')+
       (s.money>=info.starDue ? ' · 별 강화(U)' : ' · 도토리 '+number(info.starDue-s.money)+'개 더');
-    if(info.boostable) note='가속 '+Math.ceil(info.overdrive)+'/'+PAD.boostCap+'초 · 1초에 도토리 '+info.boostCostPerSecond+'개';
+    if(paying && info.level===4) note='Lv5에 강화 룰렛이 돌아요'+(s.money<due ? ' · 도토리 '+number(due-s.money)+'개 더 필요해요' : '');
     if(choice?.length && s.money<due) note='도토리 '+number(due-s.money)+'개 더 필요해요';
     label(hint,note); visible(hint,!!note);
     const versus=compareText(sim,info,paying?next:null);
@@ -416,28 +423,22 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
       branches.replaceChildren();
       for(const c of choice || []) branches.append(branchCard(c,()=>branch(c.key),info.family,info));
     }
+    for(const card of branches.children) {
+      const pressed=String(card.dataset.branch===previewKey);
+      if(card.getAttribute('aria-pressed')!==pressed) card.setAttribute('aria-pressed',pressed);
+    }
     // Only towers that pick a target can change it: trees, leaf traps and pulse fountains never aim.
     visible(targetBtn,aims(info));
     label(targetBtn,'겨냥 · '+(TARGETS[info.targetMode] || TARGETS.first));
     const tip=TARGET_TIPS[info.targetMode] || TARGET_TIPS.first;
     if(targetBtn.title!==tip) {targetBtn.title=tip;targetBtn.setAttribute('aria-description',tip);}
     label(sellBtn.firstChild,'꾹 눌러 팔기 · '+number(info.sellValue));
-    // The button pays the rest of the next level, or 10 s of Lv5 boost.
-    // Still choosing only while the branch cards are up: a branch picked while short of acorns waits
-    // at Lv3 for this button (it used to hide both the cards and the button).
-    // A boost sells only what still fits under the cap (as the sim does), and only while it can run.
-    // v2.2: at Lv5 the button buys the next star ("별 강화 ★3 · 500"), after ★5 the boost.
-    const choosing=!!choice?.length, boost=info.level===5 && info.boostable;
-    const seconds=boost ? Math.min(10,PAD.boostCap-info.overdrive) : 0;
-    const cost=starNext ? info.starDue : boost ? Math.ceil(seconds*info.boostCostPerSecond) : due;
-    visible(upgradeBtn,info.level<5 || starNext || boost);
-    label(upgradeBtn,(choosing ? (selected?.name ?? '갈래 선택')+' · ' : starNext ? '별 강화 ★'+(info.starLevel+1)+' · ' : boost ? '가속 '+Math.ceil(seconds)+'초 · ' : '강화 · ')+number(cost));
+    const choosing=!!choice?.length, cost=starNext ? info.starDue : due;
+    visible(upgradeBtn,info.level<5 || starNext);
+    label(upgradeBtn,(choosing ? (selected?.name ?? '갈래 선택')+' · ' :
+      starNext ? '별 강화 ★'+(info.starLevel+1)+' · ' : '강화 · ')+number(cost));
     flag(upgradeBtn,'star',starNext);
-    upgradeBtn.disabled=s.money<cost || (boost && (seconds<=1e-9 || !info.boostNow));
-  }
-  // The tower the open sheet shows, for the star reel (null while the sheet is closed or shows an empty plot).
-  function shownTower() {
-    return mode==='tower' && root.classList.contains('open') ? towerId : null;
+    upgradeBtn.disabled=s.money<cost;
   }
   function buyUpgrade() {
     if(currentPlot()?.towerId!==towerId || !info) return;
@@ -447,5 +448,5 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     } else command({type:'upgrade',plotId});
   }
   root.inert=true;
-  return {refresh,close,cancelSell,holdSell,buildAt,branch,cycle,buyUpgrade,shownTower};
+  return {refresh,close,cancelSell,holdSell,buildAt,branch,cycle,buyUpgrade};
 }

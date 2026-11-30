@@ -151,9 +151,7 @@ export const effects = {
   luckyStar(s) {
     for (const [i, note] of [86, 93, 98].entries()) bell(s, hz(note), i * 0.071, 0.068, 0.36);
   },
-  reel(s) {
-    for (const at of [0, .055, .12, .20, .30, .43, .60]) knock(s, at, 0.042);
-  },
+  basket(s) { knock(s,0,.055); s.noise(820,.16,.045,{at:.09,to:1450}); },
   'reward-shower': s => tune(s, [86, 81, 78, 86], .045),
   'reward-ult': s => { brass(s, 69, 0, .12, .09); brass(s, 81, .10, .24, .10); },
   'reward-fever': s => tune(s, [66, 73, 78, 85], .057),
@@ -162,7 +160,8 @@ export const effects = {
   'reward-rain': s => { for (const [i, n] of [93, 90, 86, 81].entries()) bell(s, hz(n), i*.085, .062); },
   // v2.2: a star upgrade's roulette lands on a stat: a bright rising sparkle.
   'reward-starJackpot': s => salute(s,[74,78,81,86,90,93],0.075),
-  'reward-starUp': s => { for (const [i, n] of [81, 86, 90, 93, 98].entries()) bell(s, hz(n), i * .055, .06, .3); },
+  'reward-starSpin': s => { for (const at of [0,.05,.12,.22,.34]) knock(s,at,.037); },
+  'reward-starUp': s => { for (const [i, n] of [81, 86, 90].entries()) bell(s, hz(n), i * .055, .06, .3); },
   feverStart: s => tune(s, [62, 69, 74, 78, 81], .065, {gain:.082}),
   feverChime: s => bell(s, hz(81), 0, .065, .18),
   auto: s => bell(s, hz(74), 0, 0.043, 0.24),

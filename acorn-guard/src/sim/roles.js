@@ -12,7 +12,7 @@ function speciesTags(type) {
   if (t.includes('swarm')) tags.add('swarm');
   if (!a.boss && (t.includes('fast') || t.includes('rolling'))) tags.add('fast');
   if (t.includes('armored')) tags.add('armored');
-  if (t.includes('flying') || type === 'caterpillar') tags.add('flying');
+  if (t.includes('flying') || t.includes('glide') || type === 'caterpillar') tags.add('flying');
   if (t.includes('hidden')) tags.add('hidden');
   if (a.boss) tags.add('tank');
   return ROLE_TAGS.filter(tag => tags.has(tag));

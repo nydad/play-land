@@ -60,6 +60,62 @@ function choices(sim,index=0) {
   return sim.towerInfo(sim.state.towers[index].id).branchChoice;
 }
 
+test('gliders run, take off and land on their own fixed ticks after a mid-glide save',()=>{
+  const data=field([group('glider')]);
+  data.MAP.paths[0].points=[[0,-12],[55,-12]];
+  data.TUNING.speedMul=[1];
+  const sim=game(data), {interval,duration}=ENEMIES.glider.ability;
+  const run=ticksFor(interval-duration), glide=ticksFor(duration);
+  const pose=game=>{
+    const {id,d,x,y,z,flying,spawnT}=game.state.enemies[0];
+    return {id,d,x,y,z,flying,spawnT};
+  };
+  ticks(sim,run-1);
+  assert.equal(pose(sim).flying,false);
+  ticks(sim,1);
+  assert.equal(pose(sim).flying,true);
+  ticks(sim,Math.floor(glide/2));
+  const airborne=pose(sim);
+  assert.ok(airborne.y>0);
+  // The save contract replays the wave from its opening. Compare the live body at the identical tick.
+  const replay=createSim({data,save:JSON.parse(JSON.stringify(sim.save()))});
+  cmd(replay,'skipIntro');
+  ticks(replay,run+Math.floor(glide/2));
+  assert.deepEqual(pose(replay),airborne);
+  for (const which of [sim,replay]) {
+    ticks(which,glide-Math.floor(glide/2)-1);
+    assert.equal(pose(which).flying,true);
+    ticks(which,1);
+    assert.deepEqual([pose(which).flying,pose(which).y],[false,0]);
+    ticks(which,run);
+    assert.equal(pose(which).flying,true);
+  }
+  assert.deepEqual(pose(sim),pose(replay));
+});
+
+test('ground fire misses a gliding squirrel, including shell splash and secondary lightning',()=>{
+  for (const [family,level,branch] of [['sling',1],['hive',1],['cannon',1],['shroom',5,'B']]) {
+    const data=field([group('glider'),group('snail')]);
+    data.TUNING.chapterHpMul=[1000];
+    const sim=game(data,[[family,level,branch]]), {interval,duration}=ENEMIES.glider.ability;
+    ticks(sim,ticksFor(interval-duration)-1);
+    const squirrel=sim.state.enemies.find(e=>e.type==='glider');
+    const hp=squirrel.hp;
+    assert.ok(hp<squirrel.maxHp,family+' hit the runner');
+    sim.drainEvents();
+    ticks(sim,ticksFor(duration));
+    assert.ok(squirrel.flying);
+    const hits=sim.drainEvents().filter(e=>e.type==='hit');
+    if (family==='sling' || family==='hive') assert.ok(hits.some(e=>e.id===squirrel.id),family);
+    else {
+      assert.ok(hits.some(e=>e.id!==squirrel.id),family+' still hit the nearby ground animal');
+      assert.equal(squirrel.hp,hp,family+' missed the glider');
+    }
+    ticks(sim,ticksFor(interval-duration));
+    assert.ok(squirrel.hp<hp,family+' hits after landing');
+  }
+});
+
 test('depth 1 - sniper reservations count immediately, survive reload and release on sale',()=>{
   const data=field(), sim=game(data,Array.from({length:10},()=>['sling',3]));
   for (let i=0;i<8;i++) {

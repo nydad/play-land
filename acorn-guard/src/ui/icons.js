@@ -50,6 +50,8 @@ const symbols = {
   mouse: face('#aca0bc',roundEars('#b5a5bb')), weasel: face('#dbac7a',pointed('#bd925f')),
   raccoon: face('#a9a8a8',pointed('#858892'),path('M6 19q7-4 14 2 6-6 14-2l-3 7q-6 3-11-2-6 5-11 2z','#626275')),
   mole,crow,beetle,butterfly,
+  glider: path('M2 11l9 5h18l9-5-4 15 2 8-16-5-16 5 2-8z','#eab98a')+
+    oval(14,11,3.5,5,wood)+oval(26,11,3.5,5,wood)+oval(20,20,10,9,'#b57856')+eyes(19,5)+muzzle,
   ant: path('m13 14-7-7m20 8 7-8m-20 17-9 4m21-4 10 4','none',ink,2.7)+oval(20,16,9,8,'#b45750')+oval(20,28,8,7,'#8c4046')+eyes(16,4),
   snail: path('M5 30q5 0 7-10l6 1q5 6 15 5 6 7-7 7H6z','#a9ce85')+oval(26,20,10,10,'#c189b8')+path('M29 23q-7 5-8-2-1-5 5-5 5 0 3 4l-3 1')+path('m9 23-2-9m8 8 1-10')+dot(7,14,2.4,ink)+dot(16,12,2.4,ink),
   caterpillar: oval(8,27,6,6,'#75ac57')+oval(15,25,7,7,'#9bc35e')+oval(24,23,8,8,'#8dba55')+oval(29,17,8,8,'#adcd72')+dot(26,17,1.3,ink)+dot(32,17,1.3,ink)+path('m26 10-2-5m8 6 3-4'),

@@ -9,7 +9,7 @@ import { finishCast, refillTraps } from './combat.js';
 import { levels } from './perks.js';
 import { threatsOf } from './roles.js';
 
-const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug'];
+const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug','glider'];
 // v2 endless: wave k replays the corresponding wave in the story cycle with its own chapter's counts and spacing
 // (so the forest ramps up like the story instead of opening with late animals); every lap brings
 // ENDLESS.lapCount more animals (capped at maxLaps) on top of the endless HP growth and boss growth.
@@ -170,7 +170,7 @@ export function preview(c) {
     }
     if (!row.enemies.includes(g.enemy)) row.enemies.push(g.enemy);
     for (const trait of ENEMIES[g.enemy].traits) if (!row.traits.includes(trait)) row.traits.push(trait);
-    if (g.enemy==='caterpillar' && !row.traits.includes('flying')) row.traits.push('flying');
+    if ((g.enemy==='caterpillar' || g.enemy==='glider') && !row.traits.includes('flying')) row.traits.push('flying');
     // Every animal of a crowned pack wears a crown, and the road's row shows them.
     const crowned=w.nextChampions.filter(([group])=>group===i).length+(g.pack ? g.count : 0);
     row.champions+=crowned;

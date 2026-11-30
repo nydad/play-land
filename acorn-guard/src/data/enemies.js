@@ -17,6 +17,7 @@ export const ENEMIES = {
   crow: animal('까마귀', 40, 2.3, 2, 6, 17, 0, 0.55, ['flying'], '날개를 펴고 길 위로 날아와요', '대포·분수·번개는 못 맞혀요 · 새총·벌집·거울'),
   caterpillar: animal('애벌레', 70, 1.2, 3, 5, 16, 0, 0.6, ['transform'], '나비로 변하면 굴에서 한 마리가 더 나와요', '하늘을 겨눌 새총도 준비해요', { children: 2 }),
   butterfly: animal('나비', 18, 2.6, 1, 2, 1, 0, 0.4, ['flying'], '애벌레가 걷던 길 위를 날아요', '대포·번개는 못 맞혀요 · 새총과 벌이 따라가요'),
+  glider: animal('날다람쥐', 44, 2.25, 1.5, 7, 12, 0, 0.54, ['glide'], '길을 달리다가 앞뒤 발을 쫙 펴고 날아요', '날 때는 대포와 번개가 닿지 않아요 · 새총과 벌집으로 막아요', { interval: 4.5, duration: 1.5 }),
   beetle: animal('장수풍뎅이', 260, 0.9, 3, 18, 30, 12, 0.77, ['armored'], '등에 두꺼운 갑옷을 입었어요', '솔방울은 갑옷에 막혀요 · 독·번개·햇살이 뚫어요'),
   hedgehog: animal('고슴도치', 90, 1.5, 3, 9, 20, 0, 0.6, ['rolling'], '동그랗게 말아 빠르게 굴러요', '구를 때 솔방울·대포가 잘 안 들어요 · 독·번개·햇살', { interval: 4.5, duration: 1.6, speedMul: 1.8 }),
   ladybug: animal('무당벌레', 55, 1.5, 2, 8, 22, 0, 0.47, ['healer'], '곁에 있는 친구들의 체력을 채워요', '무당벌레부터 돌려보내요', { radius: 3, heal: 0.04, bossHeal: 0.005 }),
@@ -56,7 +57,7 @@ export const TIERS = Object.freeze([
 ]);
 export const TIER_TRAIT = Object.freeze({ enrageAt: 0.5, enrageSpeed: 1.3, frostResist: 0.6, regenAfter: 2, regen: 0.025 });
 const DEBUT = Object.freeze({ mouse: 1, weasel: 1, ant: 1, mole: 2, snail: 2, raccoon: 2, crow: 3, caterpillar: 3, butterfly: 3,
-  beetle: 4, hedgehog: 4, ladybug: 4 });
+  beetle: 4, hedgehog: 4, ladybug: 4, glider: 5 });
 export const tierOf = (type, chapter) => DEBUT[type] ? Math.max(0, Math.min(TIERS.length - 1, chapter - DEBUT[type])) : 0;
 // "붉은 들쥐" in chapter 2, plain "들쥐" in chapter 1.
 export const tierName = (type, chapter) => {

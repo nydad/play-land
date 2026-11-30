@@ -184,6 +184,13 @@ export function moveEnemies(c) {
       e.healing=healing;
     }
     if (e.type==='snail' && m.threshold) speed=a.ability.crackedSpeed;
+    if (e.type==='glider') {
+      const {interval,duration}=a.ability;
+      const phase=(e.spawnT+DT+1e-9)%interval-(interval-duration);
+      const flying=phase>=0;
+      if (e.flying!==flying) { e.flying=flying; status(c,e,'fly',flying); }
+      e.y=flying ? FLIGHT.height*Math.min(1,(phase+DT)/0.25,(duration-phase)/0.35) : 0;
+    }
     if (e.type==='hedgehog') {
       const rolling=(e.spawnT+DT+1e-9)>=a.ability.interval && ((e.spawnT+DT+1e-9)%a.ability.interval)<a.ability.duration;
       if (rolling!==e.rolling) { e.rolling=rolling; status(c,e,'rolling',rolling); }

@@ -1,4 +1,4 @@
-// play land 1.0.1 · acorn-guard 2.1.1 · tuna-land 4.1.0 · build b5e83270b88c (hub/build.mjs)
+// play land 3.0.0 · acorn-guard 3.0.0 · tuna-land 4.1.0 · build d662687494bb (hub/build.mjs)
 // play land: one service worker for the hub and both games (scope ./, the site root).
 // Pages are network first, so a new deploy reaches players at once; offline, after 4 s without an answer, or when
 // the server answers with an error, the last copy opens. The site's other files come from the cache and are
@@ -7,7 +7,7 @@
 // Tuna Land's font (Google Fonts) is stored as it is fetched; offline with no copy the game uses its fallback.
 const CACHE = 'play-land-v1';
 // The site's files, filled in by build.mjs. A page is stored under its folder ('./acorn-guard/').
-const PRECACHE = ["./","./apple-touch-icon.png","./hub.css?v=faa5dc1b7821","./hub.js?v=e733affe7939","./icon-192.png","./icon-512.png","./icon-maskable-192.png","./icon-maskable-512.png","./icon.svg","./manifest.webmanifest","./acorn-guard/","./acorn-guard/apple-touch-icon.png","./acorn-guard/icon-192.png","./acorn-guard/icon-512.png","./acorn-guard/icon.svg","./acorn-guard/Jua-OFL.txt","./acorn-guard/jua.woff2","./acorn-guard/logo.webp","./acorn-guard/manifest.webmanifest","./tuna-land/","./tuna-land/apple-touch-icon.png","./tuna-land/icon-192.png","./tuna-land/icon-512.png","./tuna-land/icon.svg","./tuna-land/logo.webp","./tuna-land/manifest.webmanifest"];
+const PRECACHE = ["./","./apple-touch-icon.png","./hub.css?v=0164d1569993","./hub.js?v=4c7a50d8e03a","./icon-192.png","./icon-512.png","./icon-maskable-192.png","./icon-maskable-512.png","./icon.svg","./manifest.webmanifest","./acorn-guard/","./acorn-guard/apple-touch-icon.png","./acorn-guard/icon-192.png","./acorn-guard/icon-512.png","./acorn-guard/icon.svg","./acorn-guard/Jua-OFL.txt","./acorn-guard/jua.woff2","./acorn-guard/logo.webp","./acorn-guard/manifest.webmanifest","./tuna-land/","./tuna-land/apple-touch-icon.png","./tuna-land/icon-192.png","./tuna-land/icon-512.png","./tuna-land/icon.svg","./tuna-land/logo.webp","./tuna-land/manifest.webmanifest","./acorn-guard/assets/bot-BuY8ImAo.js","./acorn-guard/assets/index-Csj_9evy.js","./acorn-guard/assets/index-DLc4mGK3.css","./acorn-guard/assets/jua-hud-YskI25ig.woff2","./acorn-guard/assets/post-DN4uD3Rf.js","./acorn-guard/assets/three-mjmKuH-D.js","./acorn-guard/assets/title-forest-C1V6Vemt.webp","./acorn-guard/assets/view-CCTYRBeJ.css","./acorn-guard/assets/view-DtjnZWla.js"];
 const SCOPE = new URL('./', self.location).href;
 const APK = new URL('./apk/', self.location).href;
 const FONTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
@@ -45,9 +45,12 @@ async function tidy() {
 }
 
 self.addEventListener('install', event => {
-  event.waitUntil(store(PRECACHE).then(() => self.skipWaiting()));
+  // An open game may still request its old view or bot chunk. Retire those URLs in activate,
+  // after the previous worker's clients have closed.
+  event.waitUntil(store(PRECACHE));
 });
 self.addEventListener('activate', event => {
+  if (self.registration.navigationPreload) event.waitUntil(self.registration.navigationPreload.enable());
   event.waitUntil(caches.keys()
     .then(keys => Promise.all(keys.filter(key => key.startsWith('play-land-') && key !== CACHE).map(key => caches.delete(key))))
     .then(tidy)
@@ -56,12 +59,17 @@ self.addEventListener('activate', event => {
 });
 
 // Fetches and stores a copy of a good answer. The copy is taken before the page reads the body.
-function fetchAndStore(request, key) {
-  const network = fetch(request);
+const cacheable = response => response.status === 200 || response.type === 'opaque';
+function fetchAndStore(request, key, preload, accept = cacheable) {
+  const network = preload ? preload.then(r => r || fetch(request)) : fetch(request);
   const stored = network.then(response => {
-    if (response.status !== 200 && response.type !== 'opaque') return;
+    if (!accept(response)) return;
     const copy = response.clone();
-    return caches.open(CACHE).then(cache => cache.put(key, copy));
+    return caches.open(CACHE).then(async cache => {
+      const etag=response.headers.get('etag');
+      if (!etag || (await cache.match(key))?.headers.get('etag')!==etag) await cache.put(key, copy);
+      else copy.body?.cancel().catch(() => {});
+    });
   }).catch(() => {});
   return [network, stored];
 }
@@ -69,7 +77,7 @@ function fetchAndStore(request, key) {
 // One copy per page whatever the query: '…/acorn-guard/?nosave' opens the stored '…/acorn-guard/'.
 function page(event, url) {
   const key = url.origin + url.pathname.replace(/index\.html$/, '');
-  const [network, stored] = fetchAndStore(event.request, key);
+  const [network, stored] = fetchAndStore(event.request, key, event.preloadResponse);
   event.waitUntil(stored.then(topUp));
   const cached = () => caches.match(key);
   // A server error (the host is down) opens the stored copy too, when there is one. Redirects pass through.
@@ -80,6 +88,16 @@ function page(event, url) {
 }
 
 function file(event) {
+  // A change to an Acorn Guard chunk changes its URL. Install has already fetched these files.
+  if (event.request.url.startsWith(SCOPE + 'acorn-guard/assets/')) {
+    return caches.open(CACHE).then(async cache=>{
+      const hit=await cache.match(event.request);
+      if (hit) return hit;
+      const [network, stored] = fetchAndStore(event.request, event.request, null, response => response.ok);
+      event.waitUntil(stored);
+      return network;
+    });
+  }
   const [network, stored] = fetchAndStore(event.request, event.request);
   event.waitUntil(stored);
   return caches.match(event.request).then(hit => hit || network);

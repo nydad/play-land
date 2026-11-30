@@ -9,7 +9,6 @@ import {ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE} from '../data/constants.js';
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,strongLine,weakLine,threatExamples} from './counters.js';
 import {ownedCards,perkCopy} from './perk-effects.js';
 import {feverNotice,feverFill} from './luck.js';
-import {towerPermits} from '../data/constants.js';
 import {SIDES,briefCounter,chapterBrief,endlessBrief,hillRange,roadNames,tierColor} from './briefing.js';
 import {PLAY_LAND} from '../site.js';
 
@@ -456,7 +455,7 @@ export function makeScreens(overlay, game, api) {
     }
     const tip=(id,text)=>{const n=el('p','ag-brief-tip');n.append(art(id),text);part(n);};
     body.append(el('p','',endless?'숲길이 모두 열렸어요. 몇 번째 무리까지 지킬 수 있을까요?':STORY.chapters[s.chapter-1].intro),parts);
-    if(!endless) tip('sling','초소를 '+(s.chapter===1?'2개 지을 수 있어요.':'2개 더 지을 수 있어요. 모두 '+towerPermits(s.chapter)+'개예요.'));
+    if(!endless) tip('sling',s.chapter===1?'터 7곳에 초소를 지을 수 있어요. 점선은 앞으로 열릴 터예요.':'새 터 2곳이 열렸어요');
     if(brief.growthLine) tip('branch',brief.growthLine);
     if(brief.roads.length) {
       head(endless?'다음 무리가 오는 길':'이번 스테이지의 길');
@@ -479,8 +478,12 @@ export function makeScreens(overlay, game, api) {
       into.append(roads);
     }
     const advice=['곳간 왼쪽에서 길이 세 면을 감싸는 터(F1)에 대포를 세워요.',
-      '북쪽과 동쪽에서 오는 무리가 함께 도는 굽이(A1)에 낙엽 덫을 놓아요.', '서쪽 길을 따라가면 두 굽이 사이에 터(B1)가 있어요. 벌집이 양쪽 길을 지켜요.',
-      '남쪽 길이 동쪽으로 꺾이는 터(C1)에 번개 버섯을 세워요.'];
+      '동쪽에 터가 열렸어요. 언덕(H1)에 새총을 세우고 공용 굽이(A1)에 낙엽 덫을 놓아요.', '서쪽 길을 따라가면 두 굽이 사이에 터(B1)가 있어요. 벌집이 양쪽 길을 지켜요.',
+      '남쪽 길이 동쪽으로 꺾이는 터(C1)에 번개 버섯을 세워요.',
+      '새 언덕 터(H3·H4)에서 여러 길을 멀리까지 지켜요.',
+      '곳간 서쪽 굽이(W5·A2)에 빠져나온 무리를 막을 초소를 세워요.',
+      '동쪽 굽이(N6)와 서쪽 굽이(W1) 중 무리가 많은 길을 먼저 지켜요.',
+      '동쪽 굽이(E2)와 남쪽 길목(S2)에 초소를 더 세울 수 있어요.'];
     if(!endless && advice[s.chapter-1]) tip('arrow',advice[s.chapter-1]);
     const counter=briefCounter(brief,s.unlocked);
     if(counter) tip(counter.family,counter.text);

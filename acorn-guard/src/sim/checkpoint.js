@@ -1,7 +1,7 @@
 import { MAP } from '../data/map.js';
 import { TOWERS } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
-import { towerPermits, COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL, STAR, SKILL_CHAPTER } from '../data/constants.js';
+import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL, STAR, SKILL_CHAPTER } from '../data/constants.js';
 import { chapter, nextChapter, resetBurrows, firstGlobal, finishIntro, finishVictory, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
 import { MAX_ID, MAX_MONEY, MAX_COUNTER, clone, startPoint } from './world.js';
 import { levels, refresh, xpNext, stageFor } from './perks.js';
@@ -201,7 +201,7 @@ function validateCheckpoint(c,cp,sites) {
     if (p.selectedFamily!==undefined) need(p.towerId===null && cp.unlocked.includes(p.selectedFamily));
     plots.set(p.id,p);
   }
-  need(Array.isArray(cp.towers) && cp.towers.length<=towerPermits(cp.chapter));
+  need(Array.isArray(cp.towers));
   for (const t of cp.towers) {
     const p=plots.get(t.plotId);
     need(p && p.towerId===t.id && whole(t.id,1) && t.id<=MAX_ID && !towerIds.has(t.id));
@@ -248,23 +248,33 @@ function validateCheckpoint(c,cp,sites) {
   const mvp=stats.chapterStats.mvp;
   if (mvp!==null) need(mvp && whole(mvp.towerId,1) && has(TOWERS,mvp.family) && num(mvp.dmgDealt));
 }
-// Rules 14 also shipped with thirty sites. Validate that complete board before
-// moving towers, including the independent wave and stage retry checkpoints.
-const oldSites=new Map([
-  ['N3 N1 N7 N5 N2 F1 A1 F3',1], ['N6 E1 E2 H1 E3 E4 E5 A2',2],
-  ['W1 W2 W3 W5 W4 B1',3], ['N4 H4 H3 S2 S3 C1 C2',4], ['F2',5],
-].flatMap(([ids,chapter])=>ids.split(' ').map(id=>[id,{chapter}])));
-const oldPosition={N5:[-6.75,-28.75],N7:[-2.25,-28.75],E3:[14.25,-23.75],
-  E4:[7.25,-29.75],E5:[16.75,-19.75],S3:[20,-15.75],W5:[-7.25,-2.25],N4:[3.75,-2.25],A2:[2.75,-28.75],H4:[5.25,2.25]};
+// Rules 14 shipped with two older boards. Keep their original sites for validation
+// and use their actual positions when an occupied site has retired or opens later.
+const legacyBoards=[
+  [
+    [['N3',-0.25,-11.75], ['N1',-10.75,-26], ['N7',-2.25,-28.75], ['N5',-6.75,-28.75], ['N2',2.75,-15.25], ['F1',-9,-9.25], ['A1',-0.5,-23.25], ['F3',-3.25,-6.25]],
+    [['N6',5.75,-19.5], ['E1',23.75,-12.5], ['E2',17.75,-10.25], ['H1',8,-15.5], ['E3',14.25,-23.75], ['E4',7.25,-29.75], ['E5',16.75,-19.75], ['A2',2.75,-28.75]],
+    [['W1',-12.25,-2.25], ['W2',-4.25,-20.75], ['W3',-16.75,-8.75], ['W5',-7.25,-2.25], ['W4',-16.5,-4.25], ['B1',-3.25,-15.25]],
+    [['N4',3.75,-2.25], ['H4',5.25,2.25], ['H3',18.5,1.25], ['S2',10.25,0.5], ['S3',20,-15.75], ['C1',14.25,-7.25], ['C2',9.75,-7.25]],
+    [['F2',10.75,-26.75]],
+  ],
+  [
+    [['N3',-0.25,-12.25], ['F1',-9.5,-8.5], ['A1',-0.5,-22.75], ['N2',3.75,-14.75], ['F3',-3.25,-3.25], ['W2',-4.75,-21.25], ['N1',-11.25,-26.75]],
+    [['H1',9,-17], ['N6',11.25,-24.25], ['E1',17.5,-16.5], ['E2',15.75,-23.75]],
+    [['B1',-17.5,-11.75], ['W3',-17.75,-7.25], ['W1',-16.5,-2.75], ['W4',-21,-18.25]],
+    [['C1',14.75,-6.5], ['C2',10.25,-6.5], ['S2',9.5,0.75], ['H3',16.25,-1.25]],
+    [['W5',-8.5,-1.75], ['A2',-8.75,2.75], ['N4',16.25,6.25], ['F2',9.75,-28.75], ['H4',4,-1.75]],
+  ],
+].map(stages=>new Map(stages.flatMap((rows,i)=>rows.map(([id,x,z])=>[id,{chapter:i+1,x,z}]))));
 
-function moveOldBoard(cp) {
+function moveOldBoard(cp,sites) {
   const rows=new Map(cp.plots.map(p=>[p.id,p]));
   const open=MAP.plots.filter(p=>p.chapter<=cp.chapter);
   const kept=new Set(cp.towers.filter(t=>open.some(p=>p.id===t.plotId)).map(t=>t.plotId));
   const moved=new Map();
   for (const t of cp.towers) {
     if (kept.has(t.plotId)) continue;
-    const [x,z]=oldPosition[t.plotId];
+    const {x,z}=sites.get(t.plotId);
     const candidates=open.filter(p=>!kept.has(p.id) && !moved.has(p.id));
     const nearest=candidates.sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0];
     moved.set(nearest.id,rows.get(t.plotId));
@@ -281,8 +291,9 @@ export function readSave(c,save) {
   try {
     json({v:save.v,rules:save.rules,run:save.run,checkpoints:save.checkpoints},new Set());
     need(save.v===1 && save.rules===RULES_VERSION);
-    const old=c.data.MAP===MAP && (save.checkpoints.wave??save.checkpoints.chapter)?.plots?.length===oldSites.size;
-    const sites=old ? oldSites : new Map(c.data.MAP.plots.map(p=>[p.id,p]));
+    const count=(save.checkpoints.wave??save.checkpoints.chapter)?.plots?.length;
+    const old=c.data.MAP===MAP && legacyBoards.find(board=>board.size===count);
+    const sites=old || new Map(c.data.MAP.plots.map(p=>[p.id,p]));
     const r=save.run;
     need(r.id===undefined || validRunId(r.id));
     need(whole(r.seed) && r.seed<=0xffffffff && has(DIFFICULTY,r.startDifficulty) && has(DIFFICULTY,r.difficulty));
@@ -332,7 +343,7 @@ export function readSave(c,save) {
       }
     }
     if (run.starPity) delete run.starPity.streaks;
-    if (old) for (const point of [checkpoints.wave,checkpoints.chapter]) if (point) moveOldBoard(point);
+    if (old) for (const point of [checkpoints.wave,checkpoints.chapter]) if (point) moveOldBoard(point,old);
     c.cp={wave:freeze(checkpoints.wave),chapter:freeze(checkpoints.chapter)}; c.s.run=run;
   } catch { throw Error('badSave'); }
   finally { c.validatingSeed=undefined; }

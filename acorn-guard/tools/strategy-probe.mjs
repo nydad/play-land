@@ -169,7 +169,7 @@ function hintFollower(sim, rnd, mover, style = null) {
   // card may be too dear: the newcomer saves (and picks up acorns) for it. Else the leftmost card.
   function family(p, todo) {
     const options = sim.buildOptions(p.id);
-    const usable = options.filter(o => !o.locked && !o.limitReached && o.covers !== false);
+    const usable = options.filter(o => !o.locked && o.covers !== false);
     if (!usable.length) return null;
     // The todo line and the ribbon are followed as shown; the new-animal notice only while the
     // newcomer has fewer than three of that tower. A leaf trap goes up only where it reaches a road
@@ -262,7 +262,7 @@ function casual(sim, rnd, mover, only = null) {
   const s = sim.state, plot = id => s.plots.find(p => p.id === id), pick = list => list[Math.floor(rnd() * list.length)];
   const ult = ultButton(sim, rnd, 2, 4, true);
   const rally = skillButton(sim, rnd, 3, 8, 'rallyCd', 'rally'), log = skillButton(sim, rnd, 3, 8, 'logCd', 'logRoll');
-  const cards = p => sim.buildOptions(p.id).filter(o => o.affordable && !o.locked && !o.limitReached && o.covers !== false && (!only || o.family === only));
+  const cards = p => sim.buildOptions(p.id).filter(o => o.affordable && !o.locked && o.covers !== false && (!only || o.family === only));
   let now = 0, job = null, think = 0;
   function plan() {
     const pads = s.plots.filter(p => p.open && !p.towerId && cards(p).length);
@@ -389,7 +389,7 @@ function scripted(sim, policy, seed, variant) {
     const limit = single ? 1 : tall ? 3 : Infinity;
     if (s.towers.length < limit && s.money >= TOWERS[family].baseCost && s.plots.some(p => p.open && !p.towerId)) {
       const p = bestPad(s, family, branchFor(family), wide);
-      if (p && sim.buildOptions(p.id).some(o => o.family === family && o.affordable && !o.locked && !o.limitReached))
+      if (p && sim.buildOptions(p.id).some(o => o.family === family && o.affordable && !o.locked))
         return { kind: 'build', plot: p, family };
     }
     if (single && s.towers[0]?.level === 5 && s.money > 0)
@@ -409,7 +409,7 @@ function scripted(sim, policy, seed, variant) {
         const { plot: p, kind } = job;
         if (!mover.go(padOf(p), dt) || s.hero.padPlotId !== p.id) return;
         if (kind === 'build') {
-          if (!p.towerId && sim.buildOptions(p.id).some(o => o.family === job.family && o.affordable && !o.limitReached))
+          if (!p.towerId && sim.buildOptions(p.id).some(o => o.family === job.family && o.affordable))
             command(sim, { type: 'build', plotId: p.id, family: job.family });
         } else if (kind === 'sell' && p.towerId) {
           command(sim, { type: 'sell', plotId: p.id });

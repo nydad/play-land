@@ -335,7 +335,6 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       if(changed || family!==selectedFamily) onBuildPreview?.(plotId,selected?.range ?? 0);
       selectedFamily=family;
       const guide=info ? '다른 카드를 고르면 초소를 바꿔요' : s.hero.soldHere ? '새로 세울 초소를 골라요' :
-        options.every(o=>o.limitReached) ? '이번 스테이지의 초소를 모두 지었어요' :
         selected?.shortfall ? '도토리가 모이면 카드를 눌러 지어요' :
         '초소 카드를 눌러 지어요';
       label(headText,guide+(p.high ? ' · '+HILL : ''));
@@ -369,7 +368,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
         visible(slot.need,needs.length>0);
         const needWords=needs.length ? '다음 웨이브 대비 · '+strongLine(needs) : '';
         if(slot.need.title!==needWords) {slot.need.title=needWords;slot.need.setAttribute('aria-label',needWords);}
-        const why=o.locked?'잠겨 있어요':o.limitReached?'초소 자리가 다 찼어요':!o.affordable?'도토리 '+number(o.shortfall)+'개 더':'';
+        const why=o.locked?'잠겨 있어요':!o.affordable?'도토리 '+number(o.shortfall)+'개 더':'';
         label(slot.why,why); visible(slot.why,!!why);
         const action=info ? o.family===family?'현재 초소':'초소 바꾸기' : '눌러서 짓기';
         const name=[o.name,action,'도토리 '+number(o.cost)+'개',output,why].filter(Boolean).join(' · ');

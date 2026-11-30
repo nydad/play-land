@@ -59,7 +59,7 @@ test('each stage resumes at its own opening and retry retains investments', () =
 const quietWave = (enemy = 'mouse') => ({ groups:[{enemy, path:'N', count:1, interval:1, delay:30}] });
 
 test('practice fills legal seats on a smaller board and the bot starts without new plots', () => {
-  const sites = ['N3','F1','A1','H1','B1','W1'];
+  const sites = ['N3','F1','A1','H1','B1','E1'];
   const map = { ...MAP, plots:MAP.plots.filter(plot => sites.includes(plot.id)) };
   const waves = WAVES.map((_, i) => Array(i === 0 ? 2 : 1).fill(quietWave()));
   const sim = practiceSim(4, { seed:7, data:{ MAP:map, WAVES:waves } });
@@ -211,10 +211,11 @@ test('a full field holds scheduled animals in the burrow and releases them when 
   assert.equal(row.pendingSpawns,29);
 });
 
-test('practice stages 1–8 use the compact sites, stage permits and earned late stars',()=>{
+test('practice stages 1–8 use the compact sites, the garrison plan and earned late stars',()=>{
   assert.equal(CHAPTERS.length,8);
   for (let stage=1;stage<=8;stage++) {
     const sim=practiceSim(stage,{seed:1}), s=sim.state;
+    assert.equal(s.plots.filter(p=>p.open).length,7+2*(stage-1));
     assert.equal(s.towers.length,(stage-1)*2);
     for (const t of s.towers) assert.ok(s.plots.some(p=>p.id===t.plotId && p.chapter<stage));
     if (stage>=6) assert.ok(s.towers.some(t=>t.starUps.some(r=>r.result && r.jackpot===false)));

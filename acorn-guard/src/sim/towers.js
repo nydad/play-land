@@ -1,6 +1,6 @@
 import { garrisons } from '../data/garrisons.js';
 import { TOWERS, TOWER_ORDER, levelCost, towerRoles } from '../data/towers.js';
-import { towerPermits, HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, WAVE, HIGH_GROUND, STAR } from '../data/constants.js';
+import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, WAVE, HIGH_GROUND, STAR } from '../data/constants.js';
 import { expectedDps } from './damage-forecast.js';
 import { stat } from './perks.js';
 import { newId, addMoney, bump, coverage, dist2, walkable, dec, random, reachOf, NOMINAL_REACH, COVERED } from './world.js';
@@ -342,14 +342,13 @@ export function options(c,plotId) {
   return TOWER_ORDER.map(family => {
     const f = TOWERS[family], cost = levelCost(family,1);
     const locked = !s.unlocked.includes(family) || !p?.open;
-    const limitReached = !swap && s.towers.length>=towerPermits(s.chapter);
     // perHundred: Lv1 damage per second per 100 acorns, comparable with towerInfo().next.gainPerHundred.
     const b = model(c,family,1,null,0,plotReach(c,plotId)), dps = panelDps(c,family,b), expected=expectedDps(c,p,family,b);
     const roles = towerRoles(family);
     // lanes (v2.1): the open roads this family reaches from this plot, for the "닿는 길" chips.
     const placement=plotCoverage(c,p,b), lanes=placement.lanes;
     const answers = [...new Set(open.filter(n=>lanes.includes(n.row.pathId) && countersTrait(family,n.trait)).map(n=>n.trait))];
-    const row = { family,name:f.name,role:f.role,cost,affordable:budget>=cost,shortfall:Math.max(0,cost-budget),locked,limitReached,covers:lanes.length>0,
+    const row = { family,name:f.name,role:f.role,cost,affordable:budget>=cost,shortfall:Math.max(0,cost-budget),locked,covers:lanes.length>0,
       lanes:[...lanes],placement,range:b.range,answers,high:!!p?.high,
       air:f.air,traps:b.traps,armorGood:['blast','poison','elec','beam','pierce'].includes(f.dtype),
       kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,
@@ -361,21 +360,20 @@ export function options(c,plotId) {
 // Rank legal cards by predicted damage on this plot. A player saving up sees the
 // same ranking among unaffordable cards once there are no affordable choices.
 export function recommendedBuild(options) {
-  const usable=options.filter(o=>!o.locked && !o.limitReached && o.covers!==false);
+  const usable=options.filter(o=>!o.locked && o.covers!==false);
   usable.sort((a,b)=>Number(b.affordable)-Number(a.affordable) || b.expectedDps-a.expectedDps || a.cost-b.cost);
-  return usable[0]?.family ?? options.find(o=>!o.locked && !o.limitReached)?.family;
+  return usable[0]?.family ?? options.find(o=>!o.locked)?.family;
 }
 
 function buildWhileStopped(c,p) {
   const s=c.s;
-  if (s.towers.length>=towerPermits(s.chapter)) return;
   let family=p.selectedFamily;
   if (!family) {
     // Waiting at an empty site with an empty wallet needs no forecast or placement calculations.
-    if (!s.unlocked.some(f=>s.money>=levelCost(f,1) && buildable(s,f))) return;
+    if (!s.unlocked.some(f=>s.money>=levelCost(f,1))) return;
     family=recommendedBuild(options(c,p.id),s);
   }
-  if (family && buildable(s,family) && s.money>=levelCost(family,1)) buildTower(c,p,family,true);
+  if (family && s.unlocked.includes(family) && s.money>=levelCost(family,1)) buildTower(c,p,family,true);
 }
 function buildTower(c,p,family,swappable,refund=0) {
   const cost=levelCost(family,1);
@@ -409,7 +407,6 @@ export function padCommand(c,cmd) {
     if (!TOWER_ORDER.includes(family)) return 'badArg';
     if (!c.s.unlocked.includes(family)) return 'locked';
     if (t?.type===family) return;
-    if (!t && !select && c.s.towers.length>=towerPermits(c.s.chapter)) return 'permits';
     if (select && !t) {
       p.selectedFamily=family; c.s.hero.soldHere=undefined; return;
     }
@@ -676,7 +673,7 @@ function upgradeRow(c,t,b,nb,now,n,cost) {
 // middle of the lane, then plot order.
 export function firstPlot(c) {
   const s=c.s, open=s.openPaths.map(id=>c.paths.get(id));
-  const families=s.unlocked.filter(f=>TOWERS[f].kind==='attack' && levelCost(f,1)<=s.money && buildable(s,f));
+  const families=s.unlocked.filter(f=>TOWERS[f].kind==='attack' && levelCost(f,1)<=s.money);
   return rankOpening(s.plots.filter(p=>p.open && !p.towerId),open,families,
     (p,f)=>plotCoverage(c,p,lv1Reach(c,p,f)));
 }
@@ -685,7 +682,7 @@ export function firstPlot(c) {
 export function skyPlot(c,pathId) {
   const s=c.s, route=c.paths.get(pathId);
   if (!route) return null;
-  const fams=s.unlocked.filter(f=>TOWERS[f].air && TOWERS[f].kind==='attack' && levelCost(f,1)<=s.money && buildable(s,f));
+  const fams=s.unlocked.filter(f=>TOWERS[f].air && TOWERS[f].kind==='attack' && levelCost(f,1)<=s.money);
   let best=null, bestLength=0;
   for (const p of s.plots) if (p.open && !p.towerId) for (const f of fams) {
     const anti=c.data.MAP.plots.find(m=>m.id===p.id)?.antiAir ? 1.5 : 1;
@@ -704,21 +701,15 @@ export function recommend(c) {
   if (c.recommendMemo?.key!==key) c.recommendMemo={key,id:advise(c,forecastNeeds(c))};
   return c.recommendMemo.id;
 }
-// A family the player has unlocked and may still build (its limit).
-const buildable=(s,f)=>s.unlocked.includes(f) && s.towers.length<towerPermits(s.chapter);
 // An open pad where such a tower answers this need on its road.
 const answers=(c,p,n)=>p.open && !p.towerId && c.s.unlocked.some(f=>
-  buildable(c.s,f) && countersTrait(f,n.trait) && buildLength(c,p,f,n.row.pathId)>=COVERED);
+  countersTrait(f,n.trait) && buildLength(c,p,f,n.row.pathId)>=COVERED);
 // Needs with no such pad left: only selling a tower beside that road makes room (todo.js says so).
 export const unanswerable=(c,needs)=>needs.filter(n=>!c.s.plots.some(p=>answers(c,p,n)));
 function advise(c, all) {
   const s = c.s;
   // v2.1: a need no open pad can answer no longer sends the marker to some other road's pad (a newcomer
   // with a full north road put seven towers on the east road while the moles walked in from the north).
-  if (s.towers.length>=towerPermits(s.chapter)) {
-    const growing=bestUpgrade(c,towerNeeds(c));
-    return (growing ?? s.towers.slice().sort((a,b)=>a.level-b.level || starPrice(c,a)-starPrice(c,b))[0])?.plotId;
-  }
   const stuck=unanswerable(c,all), needs=stuck.length ? all.filter(n=>!stuck.includes(n)) : all;
   if (!s.towers.length && s.mode==='story' && s.chapter===1) {
     const first=firstPlot(c);
@@ -730,7 +721,7 @@ function advise(c, all) {
   if (s.mode==='story' && (s.wave.latestIndex<0 || (s.chapter===1 && s.wave.latestIndex===0))) {
     for (const [id,family] of garrisons[s.chapter-1]?.orders??[]) {
       const p=c.plotById.get(id);
-      if (p?.open && !p.towerId && buildable(s,family) && levelCost(family,1)<=s.money &&
+      if (p?.open && !p.towerId && s.unlocked.includes(family) && levelCost(family,1)<=s.money &&
           s.openPaths.some(path=>buildLength(c,p,family,path)>=COVERED)) return id;
     }
   }
@@ -747,7 +738,7 @@ function advise(c, all) {
       const family=hidden?'trap':guard.some(t=>t.type==='cannon')?'sling':'cannon';
       if (s.money<levelCost(family,1)) return null;
       let best=null, score=0;
-      for (const p of s.plots) if (p.open && !p.towerId && p.chapter===2 && buildable(s,family)) {
+      for (const p of s.plots) if (p.open && !p.towerId && p.chapter===2 && s.unlocked.includes(family)) {
         const length=buildLength(c,p,family,'E');
         if (length<COVERED) continue;
         const reach=lv1Reach(c,p,family).range;
@@ -789,7 +780,7 @@ function advise(c, all) {
       let best=null, reach=0;
       for (const p of s.plots) if (p.open && !p.towerId) {
         const length=c.coverage.get(p.id).get(front);
-        if (length>reach && s.unlocked.some(f=>TOWERS[f].kind==='attack' && buildable(s,f) && buildLength(c,p,f,front)>=COVERED)) {
+        if (length>reach && s.unlocked.some(f=>TOWERS[f].kind==='attack' && buildLength(c,p,f,front)>=COVERED)) {
           best=p; reach=length;
         }
       }
@@ -799,7 +790,7 @@ function advise(c, all) {
       if (grow) return grow.plotId;
     }
   }
-  const available = s.unlocked.filter(f=>levelCost(f,1)<=s.money && buildable(s,f));
+  const available = s.unlocked.filter(f=>levelCost(f,1)<=s.money);
   if (available.length) {
     let best = null, bestNeed = -1, bestNext = -1, bestTotal = -1, saving=false;
     for (const p of s.plots) if (p.open && !p.towerId) {
@@ -818,7 +809,7 @@ function advise(c, all) {
       // An armoured row without an answer points at a pad that can hold one on its lane (half weight,
       // and never a reason to save up: the cannon is always cheap).
       for (const {row,trait} of [...needs,...armour]) {
-        const counters=s.unlocked.filter(f=>buildable(s,f) && countersTrait(f,trait) && buildLength(c,p,f,row.pathId)>=COVERED);
+        const counters=s.unlocked.filter(f=>countersTrait(f,trait) && buildLength(c,p,f,row.pathId)>=COVERED);
         if (!counters.length) continue;
         if (!counters.some(f=>available.includes(f))) { saving||=trait!=='armored'; continue; }
         // A modeled attack can reach a road outside the generic scoring radius.

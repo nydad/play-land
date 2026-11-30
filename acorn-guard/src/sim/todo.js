@@ -1,4 +1,4 @@
-import { WAVE, towerPermits } from '../data/constants.js';
+import { WAVE } from '../data/constants.js';
 import { STORY } from '../data/text.js';
 import { TOWERS } from '../data/towers.js';
 import { due, forecastNeeds, options, recommend, recentAirLeak, skyPlot, unanswerable } from './towers.js';
@@ -20,11 +20,6 @@ function counterHint(c) {
   // v2.1: every pad beside the moles' road is taken. Selling one is the way out; say so instead of
   // sending the player to build a leaf trap that cannot reach that road.
   const stuck=unanswerable(c,needs.filter(n=>n.trait==='hidden'))[0];
-  if (s.towers.length>=towerPermits(s.chapter)) {
-    if (stuck) return '초소 자리가 다 찼어요. '+groundLane[stuck.row.pathId]+' 길 초소를 팔고 낙엽 덫을 세워요';
-    if (armor) return '단단한 적이 와요 — 대포가 닿는 자리를 마련해요';
-    return;
-  }
   if (stuck && groundLane[stuck.row.pathId]) return groundLane[stuck.row.pathId]+' 길에 빈 터가 없어요 — 초소 하나를 팔고 낙엽 덫을 세워요';
   const pad=c.plotById.get(s.hero.padPlotId);
   const plot=pad && !pad.towerId ? pad : c.plotById.get(recommend(c));
@@ -46,7 +41,7 @@ function counterHint(c) {
   const uncovered=trait=>needs.some(n=>n.trait===trait);
   let card, best=-1;
   for (const o of options(c,plot.id)) {
-    if (o.locked || o.limitReached || !o.covers) continue;
+    if (o.locked || !o.covers) continue;
     // Role table (§20.1): a card answers a threat it lists as strong. v2.1: a threat nobody answers yet on
     // a road this card reaches from here (answers) outweighs one that is merely on the forecast, or the
     // line stayed silent about the swarm while the mole card won on a mole somebody already answers.

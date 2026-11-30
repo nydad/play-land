@@ -169,7 +169,7 @@ test('v2 branch advice: a chapter 1 sling facing weasel files gets the rapid rib
 // With 0.5 s between bodies, the heavier flip can remove more health. Tightening
 // the very same files brings enough targets inside each carpet pop to switch the ribbon.
 test('trap branch advice follows the gap between animals on this plot', () => {
-  for (const [chapter, plotId, key, gap] of [[2,'E2','A',0.5],[2,'E2','B',0.06],[4,'S2','B',0.5],[4,'S2','A',2.5]]) {
+  for (const [chapter, plotId, key, gap] of [[2,'E1','A',0.5],[2,'E1','B',0.06],[4,'C2','B',0.5],[4,'C2','A',2.5]]) {
     const sim = practiceSim(chapter, { seed: 5, data:chapter===2 ? forecast(2,...['mole','weasel'].map(type=>({...file(type,'E'),interval:gap}))) : forecast(4,{...file('beetle','S'),interval:gap}) }), s = sim.state, p = s.plots.find(x => x.id === plotId);
     Object.assign(s.hero, { x: p.padX, z: p.padZ });
     for (let i = 0; i < 30; i++) sim.step(DT);
@@ -184,12 +184,12 @@ test('trap branch advice follows the gap between animals on this plot', () => {
 test('v2 plot fit: a lane whose moles already have a leaf trap discounts a second trap against its remaining hidden escorts', () => {
   const sim = practiceSim(2, { seed: 5 }), s = sim.state;
   const fit = (options, family) => options.find(o => o.family === family).fit;
-  const before = fit(sim.buildOptions('E1'), 'trap');
-  const p = s.plots.find(x => x.id === 'E2');
+  const before = fit(sim.buildOptions('H1'), 'trap');
+  const p = s.plots.find(x => x.id === 'E1');
   Object.assign(s.hero, { x: p.padX, z: p.padZ });
   for (let i = 0; i < 30; i++) sim.step(DT);
-  ok(sim, { type: 'build', plotId: 'E2', family: 'trap' });
-  const options = sim.buildOptions('E1');
+  ok(sim, { type: 'build', plotId: 'E1', family: 'trap' });
+  const options = sim.buildOptions('H1');
   assert.ok(fit(options, 'trap') < before, fit(options, 'trap') + ' < ' + before);
   // The production forecast includes the armoured mole king. A trap still helps
   // against its hidden escorts after one carpet, and a plain cannon has poor fit.
@@ -276,7 +276,7 @@ test('v2 lane fit weighs HP by speed: chapter 2 weasel road no longer asks for c
   // east road's last arm, so on the practice board the fit rightly leans to the cannon).
   const sim = practiceSim(2, { seed: 5,data:forecast(2,file('weasel','E',12),file('snail','E',1)) });
   sim.state.towers.length = 0;
-  const options = sim.buildOptions('E2');
+  const options = sim.buildOptions('E1');
   const fit = family => options.find(o => o.family === family).fit;
   assert.ok(fit('sling') >= 0.9 * fit('cannon'), JSON.stringify([fit('sling'), fit('cannon')]));
 });
@@ -595,28 +595,27 @@ test('v2.1 retry supplies: the n-th retry of the same wave brings n times retryG
   assert.throws(() => createSim({ save: { ...save, checkpoints: { ...save.checkpoints, wave: { ...save.checkpoints.wave, retried: WAVE.retryGiftSteps + 1 } } } }), /badSave/);
 });
 
-test('the ribbon ranks plot damage while the todo names the missing counter and respects permits', () => {
+test('the ribbon ranks plot damage while the todo names the missing counter on the east road', () => {
   const sim = practiceSim(2, { seed: 5, manualUpgrade: true, data:forecast(2,file('mole','E'),file('mouse','N')) }), s = sim.state;
   const stand = (x, z) => { Object.assign(s.hero, { x, z }); for (let i = 0; i < 30; i++) sim.step(DT); };
   const trap = id => sim.buildOptions(id).find(o => o.family === 'trap');
   // Moles are coming down the east road and nothing there answers them.
   assert.deepEqual(s.wave.preview.find(row => row.pathId === 'E').threats, ['hidden']);
-  assert.deepEqual(trap('E2').answers, ['hidden']);
+  assert.deepEqual(trap('E1').answers, ['hidden']);
   assert.deepEqual(trap('A1').answers, ['hidden']);              // opening investments also defend the new road
   assert.deepEqual(trap('N3').answers, ['hidden']);              // v2.2: by the junction it covers the east road's last arm
-  assert.deepEqual(sim.buildOptions('E2').find(o => o.family === 'sling').answers, []);
+  assert.deepEqual(sim.buildOptions('E1').find(o => o.family === 'sling').answers, []);
   // The opening markers and card share the east junction from the briefing.
-  assert.deepEqual(sim.buildOptions('E2').filter(o => o.answers.includes('hidden')).map(o => o.family), ['trap']);
+  assert.deepEqual(sim.buildOptions('E1').filter(o => o.answers.includes('hidden')).map(o => o.family), ['trap']);
   assert.equal(sim.recommendPlotId(), 'A1');
   const openingCards=sim.buildOptions('A1');
   assert.ok(openingCards.find(o=>o.family==='cannon').expectedDps>trap('A1').expectedDps);
   assert.equal(recommendedBuild(openingCards), 'cannon');
   assert.ok(trap(sim.recommendPlotId()).lanes.includes('E'));
   assert.ok(sim.todo().includes('두더지가 와요 — 동쪽 길에 낙엽 덫을 세워요'), sim.todo().join('|'));
-  // Once the permits have been spent on slings, replace a tower to cover the moles.
+  // Once every site covering the east road has a sling or another attacker, replace a tower to cover the moles.
   s.money = 20000;
   for (const p of s.plots.filter(p => p.open && !p.towerId && trap(p.id).lanes.includes('E'))) {
-    if (s.towers.length===4) break;
     stand(p.padX, p.padZ);
     ok(sim, { type: 'build', plotId: p.id, family: 'sling' });
   }
@@ -624,23 +623,22 @@ test('the ribbon ranks plot damage while the todo names the missing counter and 
   stand(0, -9.5);
   for (let i = 0; i < 4 / DT; i++) sim.step(DT);
   const eastPads = s.plots.filter(p => p.open && trap(p.id).lanes.includes('E'));
-  assert.ok(eastPads.some(p=>!p.towerId));
-  assert.equal(s.towers.length,4);
+  assert.ok(eastPads.every(p=>p.towerId));
   const marker = sim.recommendPlotId();
   assert.ok(marker == null || s.plots.some(p => p.id === marker && p.towerId),
     'Saving for a counter must not direct the player to an unrelated empty plot');
-  assert.ok(sim.todo().includes('초소 자리가 다 찼어요. 동쪽 길 초소를 팔고 낙엽 덫을 세워요'), sim.todo().join('|'));
+  assert.ok(sim.todo().includes('동쪽 길에 빈 터가 없어요 — 초소 하나를 팔고 낙엽 덫을 세워요'), sim.todo().join('|'));
 });
 test('v2.1 advice: a pad whose leaf trap misses the moles\' road gets neither the trap ribbon nor the hill line', () => {
   // Every opening site on the campaign map reaches E. Move one pad up the north
   // approach on this fixture to exercise the no-counter fallback.
   const map=structuredClone(MAP);
-  Object.assign(map.plots.find(p=>p.id==='N4'),{chapter:1,x:-15,z:-26,pad:[-15,-28.25]});
+  Object.assign(map.plots.find(p=>p.id==='H3'),{chapter:1,x:-15,z:-26,pad:[-15,-28.25]});
   const sim = practiceSim(2, { seed:5, manualUpgrade:true, data:{MAP:map,...forecast(2,file('mole','E'),file('mouse','N'))} }), s = sim.state;
   assert.deepEqual(s.wave.preview.find(row => row.pathId === 'E').threats, ['hidden']);
   assert.deepEqual(sim.buildOptions('H1').find(o => o.family === 'trap').lanes, ['N', 'E']);
   {
-    const id='N4';
+    const id='H3';
     const p = s.plots.find(q => q.id === id), options = sim.buildOptions(id);
     assert.deepEqual(options.find(o => o.family === 'trap').lanes, ['N'], id);
     assert.notEqual(recommendedBuild(options, s), 'trap', id);
@@ -652,7 +650,7 @@ test('v2.1 advice: a pad whose leaf trap misses the moles\' road gets neither th
     assert.equal(line, '두더지가 와요 — 동쪽 길에 낙엽 덫을 세워요', id);
   }
   // An east pad still gets the trap ribbon.
-  assert.equal(recommendedBuild(sim.buildOptions('E2'), s), 'trap');
+  assert.equal(recommendedBuild(sim.buildOptions('E1'), s), 'trap');
 });
 
 test('the balance air audit follows the authored flying roads of every wave',()=>{
@@ -753,7 +751,7 @@ test('v2.1 chapter 5: hundreds of black mice, weasels and ants; a new mirror sta
   assert.ok(WAVES[4].some(w => w.tip?.includes('첫 한 방')));
   assert.ok(MATCHUP.tank.beam > MATCHUP.tank.pierce);
   const sim = practiceSim(5, { seed: 2 }), s = sim.state;
-  for (const [plotId, family, mode] of [['F3', 'mirror', 'strong'], ['N4', 'sling', 'first']]) {
+  for (const [plotId, family, mode] of [['F3', 'mirror', 'strong'], ['H3', 'sling', 'first']]) {
     const p = s.plots.find(x => x.id === plotId);
     Object.assign(s.hero, { x: p.padX, z: p.padZ });
     for (let i = 0; i < 30; i++) sim.step(DT);

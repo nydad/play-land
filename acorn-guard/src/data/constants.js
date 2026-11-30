@@ -120,7 +120,6 @@ export const ULT = { range: 10, duration: 1.6, count: 12, dmg: 36, waveDmg: 7, e
 export const FEVER = { kills: Object.freeze([104, 98, 98, 110, 120, 125, 130, 135]), grace: 4, decay: 0.03, duration: 6, rate: 1.25, speed: 1.2, coins: 1 };
 export const LUCK = { megaChance: 0.004, megaCoins: 40, goldCoins: 3, starChance: 0.1, starDamage: 0.15, maxStars: 3 };
 export const SKILL_CHAPTER = Object.freeze({ honey: 1, rally: 2, ult: 3, logRoll: 4 });
-export const towerPermits = chapter => 2 * Math.min(chapter, 8);
 // The family trait occupies the 27% between ordinary rolls and jackpots.
 export const STAR = Object.freeze({ max: 5, saveMax: 256, growth: 1.12, laterPrice: 1.25,
   ordinaryLimit: 4, firstJackpotBy: 6, jackpotStrength: 3,

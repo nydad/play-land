@@ -61,7 +61,7 @@ const SKELETON=`
   <div class="ag-edge" aria-hidden="true"></div>
   <div class="ag-danger" aria-hidden="true"></div>
   <header class="ag-hud" aria-label="수비 상황">
-    <div class="ag-wallet" role="group" aria-label="도토리와 초소">${icon('acorn')}<span><b></b><small class="ag-permits"></small></span></div>
+    <div class="ag-wallet" role="group" aria-label="도토리">${icon('acorn')}<b></b></div>
     <div class="ag-level">${icon('hero')}<b></b><span class="ag-meter" aria-label="경험치"><i></i></span><small class="ag-card-wait" role="status" hidden></small></div>
     <div class="ag-barn-pill">${icon('barn')}<div><b></b><span class="ag-hp-line"><span class="ag-meter"><i></i></span><small></small></span><span class="ag-boss-hp" hidden><small role="status"></small><span class="ag-meter"><i></i></span></span></div></div>
     <div class="ag-tools"><button type="button" class="ag-speed" aria-keyshortcuts="G"></button><button type="button" class="ag-audio"></button><button type="button" class="ag-pause" aria-label="잠깐 쉬어요">${icon('pause')}</button></div>
@@ -107,7 +107,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   mvp=makeMvpBook()}) {
   root.innerHTML=SKELETON;
   const find=cls=>root.querySelector('.ag-'+cls);
-  const game=find('game'),wallet=find('wallet'),moneyNum=wallet.querySelector('b'),permits=find('permits'),level=find('level'),barn=find('barn-pill');
+  const game=find('game'),wallet=find('wallet'),moneyNum=wallet.querySelector('b'),level=find('level'),barn=find('barn-pill');
   const xpBar=level.querySelector('i'),levelText=level.querySelector('b'),hpBar=barn.querySelector('i'),barnText=barn.querySelector('b'),hpText=barn.querySelector('small');
   const cardWait=find('card-wait');
   const audio=find('audio'),map=find('map'),call=find('call'),preview=find('preview'),boss=find('boss'),ult=find('ult'),combo=find('combo');
@@ -207,10 +207,6 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   function reject(reason) {
     if(reason==='money') feedback(wallet,'danger');
-    if(reason==='permits') {
-      toast(state().chapter<8 ? '이번 스테이지에는 초소를 더 지을 수 없어요. 다음 스테이지에 2개 더 열려요.' : '초소를 모두 지었어요. 하나를 팔면 다른 터에 지을 수 있어요.');
-      return;
-    }
     toast(rejects[reason] || '다시 해 봐요');
   }
   // A leak is the one moment the barn must read as hurt: a red vignette and a pulsing hp bar.
@@ -766,7 +762,6 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       enqueue('보급 도토리 +'+number(supply),'','coin','banner',{duration:1800});
       supply=0;
     }
-    label(permits,'초소 '+live.towers.length+'/'+K.towerPermits(live.chapter));
     if(live.money!==lastMoney) {
       if(live.money>lastMoney && performance.now()-lastBump>160) {feedback(wallet,'gain');lastBump=performance.now();}
       if(!Number.isFinite(moneyShown)) moneyShown=live.money;

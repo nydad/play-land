@@ -1,4 +1,4 @@
-// Two permits arrive with each stage. Keep the same seats in practice and bot play.
+// Planned tower purchases by stage, shared by practice boards and bots.
 export const garrisons = [
   {orders: [['N3','sling','B'], ['F1','cannon','A']]},
   {orders: [['A1','trap','B'], ['H1','sling','A']]},

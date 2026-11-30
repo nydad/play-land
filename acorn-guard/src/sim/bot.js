@@ -1,7 +1,7 @@
 import { MAP } from '../data/map.js';
 import { garrisons } from '../data/garrisons.js';
 import { PERKS } from '../data/perks.js';
-import { towerPermits, HERO, HONEY, ULT, FEVER, SKILL_CHAPTER } from '../data/constants.js';
+import { HERO, HONEY, ULT, FEVER, SKILL_CHAPTER } from '../data/constants.js';
 import { navigator } from './bot-nav.js';
 import { routes } from './world.js';
 
@@ -46,7 +46,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     const want=standIn[ban];
     return s.unlocked.includes(want) ? want : ['sling','cannon','hive','shroom'].find(f=>f!==ban && s.unlocked.includes(f));
   };
-  const canBuild=option=>option?.covers && !option.locked && !option.limitReached;
+  const canBuild=option=>option?.covers && !option.locked;
   function pick(id,planned) {
     if (!shuffle || s.chapter<3) return F(planned);
     let worst=null;
@@ -108,7 +108,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       lock=null;
     }
     const queue=[...(buildOrders[s.chapter-1] ?? []),...buildOrders.slice(0,s.chapter-1).flat()];
-    for (const [id,planned] of s.towers.length<towerPermits(s.chapter) ? queue : []) {
+    for (const [id,planned] of queue) {
       const p=plots.get(id);
       if (!p?.open || p.towerId) continue;
       const family=pick(id,planned);

@@ -244,10 +244,10 @@ export function checkMap(map = MAP) {
     const clash=(u,v)=>outsideDoors(u.a,u.b,knots).some(([a,b])=>segmentGap(a,b,v.a,v.b)<2.2);
     required(!clash(s,t) && !clash(t,s),'overlapping roads '+s.uses[0].id+' / '+t.uses[0].id);
   }
-  const grids = map.regions.map(({chapter})=>reachableGrid(map,chapter));
+  const grids = CHAPTERS.map((_,i)=>reachableGrid(map,i+1));
   required(grids[0](map.heroStart),'hero start blocked');
-  const expectedPlots = 'N1 N2 N3 N4 N6 E1 E2 H1 W1 W2 W3 W4 W5 H3 H4 S2 F1 F2 A1 A2 B1 C1 C2 F3'.split(' ');
-  for (const [i,count] of [7,4,4,4,5].entries())
+  const expectedPlots = 'N1 N2 N3 N6 E1 E2 H1 W1 W2 W3 W5 H3 H4 S2 F1 A1 A2 B1 C1 C2 F3'.split(' ');
+  for (const [i,count] of [7,2,2,2,2,2,2,2].entries())
     required(map.plots.filter(p=>p.chapter===i+1).length===count,'combat unlocks at stage '+(i+1));
   required(map.plots.filter(p=>p.high).every(p=>/^H\d$/.test(p.id)) && map.plots.filter(p=>/^H\d$/.test(p.id)).every(p=>p.high),'high-ground ids');
   required(map.plots.length===expectedPlots.length && expectedPlots.every(id=>map.plots.some(p=>p.id===id)),'plot roster');

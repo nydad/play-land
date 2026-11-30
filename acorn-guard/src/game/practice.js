@@ -38,7 +38,7 @@ function planSites(s) {
     .filter(([,type])=>s.unlocked.includes(type));
   const open=new Map(s.plots.filter(p=>p.open).map(p=>[p.id,p]));
   // Reserve authored seats first so an alternate map can fill missing IDs without
-  // displacing another planned family or consuming an extra permit.
+  // displacing another planned family.
   const reserved=new Set(orders.map(([id])=>id));
   const fallback=[...open.values()].filter(p=>!reserved.has(p.id));
   return orders.flatMap(([id,type,branch])=>{

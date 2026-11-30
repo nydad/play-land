@@ -1,4 +1,5 @@
 import { CHAPTERS } from './chapters.js';
+import { growthEscorts } from './burrows.js';
 import { ENEMIES, storyHealth, bossScale } from './enemies.js';
 import { TUNING, roadFactor, waveGrowth } from './tuning.js';
 
@@ -270,6 +271,8 @@ function arrange(source, stage, local) {
   if (finale && bosses.length>1) tip='대장들이 다른 굴에서 차례로 나와요. 첫 대장을 막는 동안 다음 길도 살펴요.';
   const regroup=stage>=3 && stage<=6;
   const collectionSeconds=regroup && local===3 ? (stage<5 ? 4.1 : 5) : 0;
+  if (stage>=5) groups.push({...line('glider',compass[(stage-5+local)%compass.length],stage-3,local===0 ? 0 : 8,14),bonusXp:true});
+  groups.push(...growthEscorts(stage,local));
   if (collectionSeconds) for (const g of groups) g.delay+=collectionSeconds/TUNING.tempo[i];
   return {...source,...(collectionSeconds && {collectionSeconds}),...(stage>1 && {firstHeavy:local%2===0}),...(regroup && local===2 && {collectAfter:true}),groups:groups.filter(g=>g.count),...(tip && {tip}),...(i===1 && local===3 && {crunch:'pincer'})};
 }

@@ -81,6 +81,12 @@ test('level 20 reprices from new stage-seven counts without changing the first t
   assert.ok(xpNext(denser,19)>xpNext(original,19));
 });
 
+test('gliders and growth escorts award bonus XP without changing earlier evolution thresholds',()=>{
+  const base=WAVES.map(stage=>stage.map(w=>({...w,groups:w.groups.filter(g=>g.enemy!=='glider' && !g.escort)})));
+  const current={data:{WAVES,TUNING}}, opening={data:{WAVES:base,TUNING}};
+  for(let level=1;level<=20;level++) assert.equal(xpNext(current,level),xpNext(opening,level));
+});
+
 test('levels improve support immediately and deal only one queued card at each quiet wave end',()=>{
   const data=structuredClone(forest);
   data.WAVES=[[{groups:[group('mouse',1,1),group('mouse',1,1,1)]},

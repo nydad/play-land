@@ -59,6 +59,7 @@ function furMaterial(ghost = false) {
 }
 function variant(e) {
   if (e.hidden) return 'mound';
+  if (e.flying && e.type === 'glider') return 'glider_spread';
   if (e.rolling && e.type === 'hedgehog') return 'hedgehog_ball';
   if (e.type === 'snail' && (e.armor === 0 || e.hp / e.maxHp < 0.5)) return 'snail_cracked';
   return e.type;
@@ -422,7 +423,8 @@ export class Enemies {
       const sticky = this.honeyed(e);
       const rushing = e.rush === true && e.type !== 'toad';
       // Honey drags the feet: a lower hop and a slight squat (§20.16).
-      const base = fly ? ground + Math.min(1,e.spawnT / .45) * flyingHeight(e.y, e.id, t) - (sticky ? 0.25 : 0) :
+      const gliding = fly && e.type === 'glider';
+      const base = gliding ? ground + e.y : fly ? ground + Math.min(1,e.spawnT / .45) * flyingHeight(e.y, e.id, t) - (sticky ? 0.25 : 0) :
         ground + Math.abs(walk) * hop * (sticky ? 0.35 : 1);
       // v2.1 enrage (붉은): a hurt red animal runs faster, wears the rush red and throbs.
       const angry = e.angry === true;
@@ -432,7 +434,7 @@ export class Enemies {
         layer = this.model(type);
       // Respect the gameplay radius, including elite size; artist radii include tails and wings.
       const scale = size * e.size / (ENEMIES[e.type]?.size || e.size);
-      const sx = scale * (1 + (FEEL.squashXZ - 1) * k) * (fly ? 1 + 0.13 * Math.sin(t * 15 + phase) * (sticky ? 0.4 : 1) : 1);
+      const sx = scale * (1 + (FEEL.squashXZ - 1) * k) * (fly && !gliding ? 1 + 0.13 * Math.sin(t * 15 + phase) * (sticky ? 0.4 : 1) : 1);
       const sy = scale * (1 - (1 - FEEL.squashY) * k) * (sticky ? 0.93 : 1);
       const tint = e.frozen ? 1 : e.stunned ? 4 : sticky ? 6 : rushing || angry ? 7 : e.poison ? 2 : e.wet ? 3 : 0;
       let y = base,

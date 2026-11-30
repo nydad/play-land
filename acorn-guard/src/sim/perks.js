@@ -24,15 +24,17 @@ export function perkCatalog(cards) {
   if (!catalog.has(BAG.id)) catalog.set(BAG.id,BAG);
   return catalog;
 }
-function authoredXp(c) {
-  return c.authoredXp??=c.data.WAVES.map((stage,i)=>stage.map(w=>w.groups.reduce((sum,g)=>{
+function authoredXp(c,includeBonus=true) {
+  return c.data.WAVES.map((stage,i)=>stage.map(w=>w.groups.reduce((sum,g)=>{
+    if (g.bonusXp && !includeBonus) return sum;
     const enemy=ENEMIES[g.enemy];
     const children=g.enemy==='caterpillar' ? enemy.ability.children*ENEMIES.butterfly.xp : 0;
     return sum+groupCount(c,g,null,i+1)*(enemy.xp+children);
   },0)));
 }
 function evolutionPrices(c, stages, growth) {
-  const waves=authoredXp(c);
+  // Bonus arrivals pay kill XP without raising earlier stages' evolution thresholds.
+  const waves=authoredXp(c,false);
   const prices=[];
   let earned=0, spent=0;
   for (let stage=1;stage<=stages.at(-1);stage++) {

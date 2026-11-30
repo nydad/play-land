@@ -45,6 +45,7 @@ export const ENEMY_INTRO = {
   crow: '까마귀 · 길 위로 날아와요. 새총이나 벌집으로 막아요.',
   caterpillar: '애벌레 · 나비로 변하면 같은 굴에서 나비가 한 마리 더 날아와요. 새총이나 벌집을 준비해요.',
   butterfly: '나비 · 대포와 번개가 닿지 않아요. 새총이나 벌집으로 맞혀요.',
+  glider: '날다람쥐 · 달리다가 발을 쫙 펴고 날아요. 새총이나 벌집은 날 때도 맞혀요.',
   beetle: '장수풍뎅이 · 독과 번개는 두꺼운 갑옷을 뚫어요.',
   hedgehog: '고슴도치 · 구를 때는 솔방울보다 독과 번개가 잘 통해요.',
   ladybug: '무당벌레 · 곁에 있는 적을 치료하니 먼저 막아요.',
@@ -60,7 +61,7 @@ export const ENEMY_INTRO = {
 export const ENEMY_COUNTERS = {
   mouse:['sling'], weasel:['sling','shroom'], ant:['cannon','fountain'], snail:['cannon','hive'],
   mole:['trap'], raccoon:['sling'], crow:['hive','sling','mirror'], caterpillar:['hive','sling'],
-  butterfly:['hive','sling'], beetle:['shroom','hive','mirror'], hedgehog:['hive','shroom','trap'],
+  butterfly:['hive','sling'], glider:['sling','hive'], beetle:['shroom','hive','mirror'], hedgehog:['hive','shroom','trap'],
   ladybug:['sling'], toad:['sling'], boar:['sling'], moleking:['trap'], crowking:['hive','sling'],
   kingbeetle:['hive','mirror'], bear:['mirror','sling'],
 };

@@ -35,7 +35,7 @@ function forecastGroup(c,g,index) {
   if (rows.has(g)) return rows.get(g);
   const mod=next ? w.nextMod : c.waveById?.get(index)?.mod;
   const lane=next ? w.nextSurge : index===w.latest ? w.surge : null;
-  const hp=enemyHp(c,g.enemy,g.path,index,g.elite,mod)*groupCount(c,g,mod,c.s.chapter,lane);
+  const hp=enemyHp(c,g.enemy,g.path,index,g.elite,mod,g.hpScale)*groupCount(c,g,mod,c.s.chapter,lane);
   rows.set(g,hp);
   return hp;
 }

@@ -1,4 +1,5 @@
 import {CHAPTERS} from '../data/chapters.js';
+import {BURROW_GROWTH} from '../data/burrows.js';
 import {HIGH_GROUND,RALLY,SKILL_CHAPTER} from '../data/constants.js';
 import {ENEMIES,TIERS,tierOf,tierName} from '../data/enemies.js';
 import {MAP} from '../data/map.js';
@@ -143,7 +144,9 @@ export function chapterBrief(chapter) {
   // v2.1: the chapter's own boss (CHAPTERS[].boss, at its last appearance) closes the chapter; another
   // chapter's boss in a wave before it is an old one returning.
   const boss=bosses.findLast(b=>b.id===ch.boss) ?? bosses.find(b=>b.last) ?? null;
+  const grown=ORDER.find(id=>BURROW_GROWTH.stage[id]===chapter);
   return {
+    growthLine:grown ? SIDES[grown]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.' : '',
     roads:list.map(({ids,count,...r})=>({...r,animals:ids.map(face)})),
     animals:seen.map(id=>({...face(id),road:firstRoad.get(id),...matchup(id,unlocked)})),
     tiers:tiersOf(seen,chapter),

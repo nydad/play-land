@@ -40,7 +40,7 @@ export const CHAPTERS = [
     id: 5, weather: 'snow', name: '서리 내린 들길',
     intro: '풀잎에 서리가 앉았어요. 멧돼지 발자국 옆으로 두더지 굴이 길게 이어져요.',
     clear: '두 대장이 물러갔어요. 마을 친구들이 숲길에 등을 걸어요.',
-    unlock: ['mirror'], newPaths: [], newEnemies: [],
+    unlock: ['mirror'], newPaths: [], newEnemies: ['glider'],
     bosses: ['boar','moleking'], gift: 420,
   },
   {

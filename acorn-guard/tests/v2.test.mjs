@@ -790,7 +790,7 @@ test('v2.1.1 nearTowers: standing next to a plot or its tower opens it from any 
 test('v2.1.1 nearTowers: running past a plot opens nothing; stopping beside it opens it', () => {
   const sim = createSim({ seed: 1, nearTowers: true, manualUpgrade: true }), s = sim.state;
   ok(sim, { type: 'skipIntro' });
-  // z = -12 runs 1 m beside N3 (-2,-13) through open ground from x = -6 to 2.
+  // z = -12 passes 0.5 m from N3 through open ground from x = -6 to 2.
   Object.assign(s.hero, { x: -6, z: -12 });
   sim.setMove(1, 0);
   const seen = new Set();

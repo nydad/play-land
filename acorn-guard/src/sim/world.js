@@ -162,10 +162,14 @@ export function position(e, route, memory) {
   }
   e.yaw = s.yaw;
 }
-export function rankOpening(plots, lanes, score) {
+export function rankOpening(plots, lanes, families, measure) {
   let best=null, bestLength=0, bestMiddle=0;
   for (const p of plots) {
-    const length=score(p);
+    let length=0;
+    for (const family of families) {
+      const placement=measure(p,family);
+      if (placement.lanes.length) length=Math.max(length,placement.unique);
+    }
     let middle=Infinity;
     if (length<COVERED) continue;
     for (const route of lanes) if (!route.air) middle=Math.min(middle,Math.abs(laneSpot(route,p)-route.length/2));
@@ -199,6 +203,35 @@ export function coverage(route, x, z, r = NOMINAL_REACH, end = Infinity) {
     sum += Math.max(0, Math.min(s.end - s.start, along + half, end - s.start) - Math.max(0, along - half));
   }
   return sum;
+}
+// A representative animal can enter range by its body radius, including the mortar's inner boundary.
+export function lengthInRange(path,p,b,end=Infinity) {
+  if (!path || !b.range || (path.air && !b.air)) return 0;
+  const outer=coverage(path,p.x,p.z,b.range+NOMINAL_ENEMY_RADIUS,end);
+  const inner=b.minRange-NOMINAL_ENEMY_RADIUS;
+  return inner>0 ? outer-coverage(path,p.x,p.z,inner,end) : outer;
+}
+// Preserve each road's targeting length while charging shared pavement only to its first road.
+export function measurePlacement(geometry,open,p,b) {
+  const lanes=[], branches=[], shared=[];
+  let best=null, length=0, unique=0;
+  const earlier=[];
+  for (const id of open) {
+    const path=geometry.get(id);
+    if (!path) continue;
+    const total=lengthInRange(path,p,b);
+    // Only the prefix before the first join with an earlier route adds new pavement.
+    unique+=earlier.length ? lengthInRange(path,p,b,mergeAt(geometry,id,earlier)) : total;
+    earlier.push(id);
+    if (total<COVERED) continue;
+    lanes.push(id);
+    if (total>length) { length=total; best=id; }
+    const merge=mergeAt(geometry,id,open);
+    const own=merge===path.length ? total : lengthInRange(path,p,b,merge);
+    if (own>1e-6) branches.push(id);
+    if (total-own>1e-6) shared.push(id);
+  }
+  return Object.freeze({lanes:Object.freeze(lanes),branches:Object.freeze(branches),shared:Object.freeze(shared),best,length,unique});
 }
 // v2.1: what stands on high ground reaches HIGH_GROUND.range times as far.
 export const reachOf = plot => plot?.high ? HIGH_GROUND.range : 1;

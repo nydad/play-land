@@ -24,8 +24,7 @@ export const RALLY = { time: 8, evolvedTime: 10, cooldown: 40, minCooldown: 28, 
 export const LOGROLL = { reach: 4, length: 18, speed: 10, width: 1.3, dmg: 18, waveDmg: 1.2, bossDamage: 0.35, knock: 3,
   cooldown: 30 };
 // nearRadius (v2.1.1, playtest: "초소 발판 말고 초소 옆에 붙으면 뜨게"): in the game the hero is at a plot when its
-// centre is this close (a tower blocks the hero at tower + hero = 1.35, so this is the step beside it). It stays
-// under 2.25 - 0.45, the nearest a bot standing on a pad gets to any other plot (S1's pad beside S12).
+// centre is this close. A tower blocks the hero at tower + hero = 1.35, leaving room to stand beside it.
 export const FOOTPRINT = { hero: 0.35, tower: 1, padRadius: 0.9, padOffset: 2.1, barn: 3.2, nearRadius: 1.75 };
 // v2.1 high ground (언덕 터, playtest: "사거리 높은 타워로 다른 방향 몬스터들도 커버하는 재미"): a plot between two
 // roads. Whatever stands on it reaches `range` times as far (attack range, trap reach, pulse radius), so a

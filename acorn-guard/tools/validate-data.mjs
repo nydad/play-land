@@ -7,7 +7,7 @@ import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { TOWERS, levelCost, efficiencyTable, EFFICIENCY } from '../src/data/towers.js';
 import * as copy from '../src/data/text.js';
-import { routes, coversLane, coverage, sharedRun, mergeAt, rankOpening, reachOf } from '../src/sim/world.js';
+import { routes, coversLane, coverage, sharedRun, mergeAt, rankOpening, reachOf, measurePlacement } from '../src/sim/world.js';
 
 // Optional during parallel authoring. Missing dependencies of a present module
 // must still surface as errors. The validator never constructs a simulation.
@@ -159,18 +159,12 @@ function reachableGrid(map, chapter) {
 // The opening plot the sim recommends first (sim/towers.js firstPlot): the chapter-1 plot whose Lv1
 // sling or cannon covers the most open lane (range + a nominal body), ties toward the lane middle.
 export function openingPlot(map = MAP, catalog = TOWERS) {
-  const geometry=routes(map), stage=CHAPTERS[0], ids=stage.newPaths, lanes=ids.map(id=>geometry.get(id));
-  const families=stage.unlock.filter(id=>catalog[id]?.kind==='attack' && levelCost(id,1)<=stage.startMoney);
-  return rankOpening(map.plots.filter(p=>p.chapter===1 && !p.orchard),lanes,p=>{
-    let best=0;
-    for (const id of families) {
-      const family=catalog[id], radius=family.levels[0].range*reachOf(p)+NOMINAL_ENEMY_RADIUS;
-      let length=0;
-      for (const [i,route] of lanes.entries()) if (!route.air || family.air)
-        length+=coverage(route,p.x,p.z,radius,mergeAt(geometry,ids[i],ids.slice(0,i)));
-      best=Math.max(best,length);
-    }
-    return best;
+  const geometry=routes(map), stage=CHAPTERS[0], ids=stage.newPaths.filter(id=>geometry.has(id));
+  const money=stage.startMoney??WAVE.openingMoney;
+  const families=stage.unlock.filter(id=>catalog[id]?.kind==='attack' && levelCost(id,1)<=money);
+  return rankOpening(map.plots.filter(p=>p.chapter===1 && !p.orchard),ids.map(id=>geometry.get(id)),families,(p,id)=>{
+    const family=catalog[id], base=family.levels[0];
+    return measurePlacement(geometry,ids,p,{range:base.range*reachOf(p),minRange:base.minRange??0,air:family.air});
   });
 }
 
@@ -186,7 +180,7 @@ export function checkMap(map = MAP) {
   required(home[2]-home[0]===26.5 && home[3]-home[1]===39,'compact opening clearing');
   const first=openingPlot(map);
   required(point(map.heroStart) && first && distance(map.heroStart,first.pad)<=4
-    && map.plots.every(p=>distance(map.heroStart,p.pad)>foot.padRadius),'hero start beside the recommended opening plot '+first?.id);
+    && map.plots.every(p=>distance(map.heroStart,p.pad)>foot.padRadius && distance(map.heroStart,coordinates(p))>FOOTPRINT.nearRadius),'hero start beside the recommended opening plot '+first?.id);
   const bounds=[map.bounds.minX,map.bounds.minZ,map.bounds.maxX,map.bounds.maxZ];
   const dry = (p,margin=0) => map.water.every(r=>!inside(p,r.rect,-margin));
   for (const area of [...map.regions,...map.water,...map.bridges]) {
@@ -194,7 +188,9 @@ export function checkMap(map = MAP) {
     required(chapterId(area.chapter) && r.length===4 && r.every(finite) && r[0]<r[2] && r[1]<r[3]
       && inside(r.slice(0,2),bounds) && inside(r.slice(2),bounds),'invalid map rectangle');
   }
+  required(map.water.length===0 && map.bridges.length===0,'dry campaign clearings');
   const ground = map.paths.filter(p=>!p.air), segments=new Map();
+  required(ground.map(p=>p.id).join(',')==='N,E,W,S' && map.paths.length===4 && map.burrows.length===4,'four ground roads and mouths');
   required(new Set(map.paths.map(p=>p.id)).size===map.paths.length,'duplicate path id');
   // v2.2 (playtest: "Y자가 이런의미가 아닌데"): one stem into the barn. Every ground road ends at the first road's
   // barn door, and every road after the first joins the road network: from a corner of a road of its chapter or an
@@ -218,7 +214,9 @@ export function checkMap(map = MAP) {
       if (run>0 && k>0) knots.push(pts[k]);
     }
     const holes=map.burrows.filter(b=>b.pathId===path.id);
-    required(holes.length===1 && distance(coordinates(holes[0]),pts[0])<1e-6 && finite(holes[0].yaw),name+' burrow');
+    const mouth=holes[0], yaw=Math.atan2(pts[1][0]-pts[0][0],pts[1][1]-pts[0][1]);
+    required(holes.length===1 && distance(coordinates(mouth),pts[0])<1e-6 && mouth.chapter===path.chapter
+      && mouth.spawnD===0 && mouth.entryPointIndex===0 && mouth.s===1.6 && Math.cos(mouth.yaw-yaw)>1-1e-9,name+' burrow');
     for (const [index,[a,b]] of edges(path).entries()) {
       const len=distance(a,b);
       required(len>0,name+' repeated vertex');

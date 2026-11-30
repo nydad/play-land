@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { HIGH_GROUND, NOMINAL_ENEMY_RADIUS } from '../src/data/constants.js';
 import { TOWERS } from '../src/data/towers.js';
 import { MAP } from '../src/data/map.js';
-import { routes, roadLegs } from '../src/sim/world.js';
+import { routes, roadLegs, coverage } from '../src/sim/world.js';
 import { createSim } from '../src/sim/index.js';
 import { forest } from '../src/sim/_fixtures/forest.js';
 import { reachLine } from '../src/ui/tray.js';
@@ -52,6 +52,7 @@ test('card, hill, branch and star range apply to the displayed reach and mortar 
   near(info.range,base.range*HIGH_GROUND.range*1.06*1.1);
   const inner=base.minRange-NOMINAL_ENEMY_RADIUS;
   near(info.placement.length,2*(info.range+NOMINAL_ENEMY_RADIUS-inner));
+  near(info.placement.unique,info.placement.length);
   assert.deepEqual(info.lanes,['N','W']);
   assert.deepEqual(info.placement.shared,['N','W']);
 });
@@ -86,6 +87,9 @@ test('the four routes draw seven physical legs and placement counts their paveme
   const sim=createSim({mode:'endless'}), card=sim.buildOptions('N3').find(o=>o.family==='sling');
   assert.deepEqual(card.placement.lanes,ids);
   near(+card.placement.unique.toFixed(2),29.03);
-  assert.ok(card.placement.length<card.placement.unique);
+  const plot=MAP.plots.find(p=>p.id==='N3'), radius=card.range+NOMINAL_ENEMY_RADIUS;
+  const traffic=ids.reduce((sum,id)=>sum+coverage(geometry.get(id),plot.x,plot.z,radius),0);
+  near(+traffic.toFixed(2),107.99);
+  assert.ok(card.placement.length<card.placement.unique && card.placement.unique<traffic);
   assert.match(reachLine(card.placement),/4개 길 · 약 29m/);
 });

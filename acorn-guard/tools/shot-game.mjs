@@ -92,11 +92,11 @@ async function captureCompactMap(page) {
       const angle=Math.atan2(orchard.padX-orchard.x,orchard.padZ-orchard.z);
       s.hero.x=orchard.x+1.55*Math.sin(angle);
       s.hero.z=orchard.z+1.55*Math.cos(angle);
-      sim.step(.1);
+      sim.step(.25);
       const cmd=level===1 ? {type:'build',family:'tree'} : {type:'upgrade'};
       if (!sim.cmd({...cmd,plotId:'T1'}).ok) throw new Error('Orchard interaction failed');
       [s.hero.x,s.hero.z]=MAP.heroStart;
-      sim.step(.1);
+      sim.step(.25);
     },level);
     await page.waitForFunction(level=>[...document.querySelectorAll('.ag-field-tag:not([hidden])')]
       .some(el=>el.textContent==='도토리 나무 Lv'+level),level,{timeout:4000});

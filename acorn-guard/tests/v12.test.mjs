@@ -479,7 +479,7 @@ test('§20.19 / D21 / D22 every story arrival leaves its burrow and the intro to
   }
 });
 
-test('§20.20 the first recommendation covers the most lane; hero starts beside it; mice arrive 15–20 s after control',()=>{
+test('§20.20 the first recommendation covers the most lane; hero starts beside it; mice arrive 15–20 s after control',t=>{
   const sim=createSim({seed:2}), s=sim.state, first=sim.recommendPlotId();
   const lane=routes(MAP).get('N'), reach=TOWERS.sling.levels[0].range+0.5;
   const best=Math.max(...s.plots.filter(p=>p.open).map(p=>coverage(lane,p.x,p.z,reach)));
@@ -494,9 +494,10 @@ test('§20.20 the first recommendation covers the most lane; hero starts beside 
     for (let i=0;i<ticksFor(60) && arrival===null;i++) {
       game.step(DT);
       if (control===null && st.phase!=='chapterIntro') control=st.t;
-      for (const e of st.enemies) if (Math.hypot(e.x-plot.x,e.z-plot.z)<=TOWERS.sling.levels[0].range+e.size) { arrival=st.t; break; }
+      for (const e of st.enemies) if (e.type==='mouse' && Math.hypot(e.x-plot.x,e.z-plot.z)<=TOWERS.sling.levels[0].range+e.size) { arrival=st.t; break; }
     }
     const after=arrival-control;
+    t.diagnostic('Mouse reached N3 '+after.toFixed(2)+' s after control ('+(skip?'skipped':'watched')+' intro)');
     assert.ok(after>=15 && after<=20,(skip?'skipped':'watched')+' intro: '+after.toFixed(1)+' s');
   }
 });

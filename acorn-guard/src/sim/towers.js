@@ -7,7 +7,7 @@ import { canStar, giveStar, starUps, starPool, starBonus, spinStar } from './luc
 import { starLine } from '../data/text.js';
 import { ENEMIES } from '../data/enemies.js';
 import { threatsOf } from './roles.js';
-import { mergeAt, rankOpening } from './world.js';
+import { mergeAt, rankOpening, lengthInRange, measurePlacement } from './world.js';
 
 const BOOST_BUY=10;
 export function price(c,t) { return t.level < 5 ? Math.round(levelCost(t.type,t.level+1)*c.discount) : 0; }
@@ -226,13 +226,6 @@ export function pads(c) {
   }
   if (pad.paid >= next) (t.level===5 ? star : upgrade)(c,t,pad,next);
 }
-// A representative animal can enter range by its body radius, including the mortar's inner boundary.
-function lengthInRange(path,p,b,end=Infinity) {
-  if (!path || !b.range || (path.air && !b.air)) return 0;
-  const outer=coverage(path,p.x,p.z,b.range+NOMINAL_ENEMY_RADIUS,end);
-  const inner=b.minRange-NOMINAL_ENEMY_RADIUS;
-  return inner>0 ? outer-coverage(path,p.x,p.z,inner,end) : outer;
-}
 function lv1Reach(c,p,family) {
   const f=TOWERS[family], base=f.levels[0];
   return {range:rangeOf(c,family,base.range,reachOf(p)),minRange:base.minRange??0,air:f.air};
@@ -249,24 +242,7 @@ function plotCoverage(c,p,b) {
   const key=[p.id,b.range,b.minRange,b.air].join('|');
   const cached=c.placementCache.get(key);
   if (cached) return cached;
-  const lanes=[], branches=[], shared=[];
-  let best=null, length=0, unique=0;
-  const earlier=[];
-  for (const id of open) {
-    const path=c.paths.get(id);
-    const total=lengthInRange(path,p,b);
-    // Only the prefix before the first join with an earlier route adds new pavement.
-    unique+=earlier.length ? lengthInRange(path,p,b,mergeAt(c.paths,id,earlier)) : total;
-    earlier.push(id);
-    if (total<COVERED) continue;
-    lanes.push(id);
-    if (total>length) { length=total; best=id; }
-    const merge=mergeAt(c.paths,id,open);
-    const own=merge===path.length ? total : lengthInRange(path,p,b,merge);
-    if (own>1e-6) branches.push(id);
-    if (total-own>1e-6) shared.push(id);
-  }
-  const result=Object.freeze({lanes:Object.freeze(lanes),branches:Object.freeze(branches),shared:Object.freeze(shared),best,length,unique});
+  const result=measurePlacement(c.paths,open,p,b);
   c.placementCache.set(key,result);
   return result;
 }
@@ -639,8 +615,8 @@ function upgradeRow(c,t,b,nb,now,n,cost) {
 export function firstPlot(c) {
   const s=c.s, open=s.openPaths.map(id=>c.paths.get(id));
   const families=s.unlocked.filter(f=>TOWERS[f].kind==='attack' && levelCost(f,1)<=s.money && buildable(s,f));
-  return rankOpening(s.plots.filter(p=>p.open && !p.towerId && !orchardOf(c,p.id)),open,p=>
-    families.reduce((best,f)=>Math.max(best,plotCoverage(c,p,lv1Reach(c,p,f)).unique),0));
+  return rankOpening(s.plots.filter(p=>p.open && !p.towerId && !orchardOf(c,p.id)),open,families,
+    (p,f)=>plotCoverage(c,p,lv1Reach(c,p,f)));
 }
 // The open plot that best covers a road (or a sky lane) for an affordable air attacker. v2.1: flyers
 // follow the roads, so this is the pad beside the road they slipped through on.
@@ -756,11 +732,15 @@ function advise(c, all) {
   if (available.length) {
     let best = null, bestNeed = -1, bestNext = -1, bestTotal = -1, saving=false;
     for (const p of s.plots) if (p.open && !p.towerId) {
-      if (!available.some(f=>siteAllows(c,p,f) && (f==='tree' || plotCoverage(c,p,lv1Reach(c,p,f)).lanes.length))) continue;
-      let next = 0, total = 0;
+      let total=-1;
+      for (const f of available) if (siteAllows(c,p,f)) {
+        const placement=plotCoverage(c,p,lv1Reach(c,p,f));
+        if (f==='tree' || placement.lanes.length) total=Math.max(total,placement.unique);
+      }
+      if (total<0) continue;
+      let next = 0;
       for (const id of s.openPaths) {
         const len = c.coverage.get(p.id).get(id);
-        total += len;
         if (defenders.has(id)) next += len/(s.chapter<=2 ? 1+defenders.get(id).length : 1);
       }
       let need = 0;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateData, checkCoverage, checkTuning, checkWaves, openingPlot } from '../tools/validate-data.mjs';
+import { validateData, checkMap, checkCoverage, checkTuning, checkWaves, openingPlot } from '../tools/validate-data.mjs';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
 import { CHAPTERS } from '../src/data/chapters.js';
@@ -29,6 +29,20 @@ test('story animals leave their burrows and the hero starts beside the recommend
   for (const p of MAP.plots.filter(p=>p.chapter===1)) for (const family of ['sling','cannon'])
     assert.ok(coverage(lane,p.x,p.z,reach(family))<=Math.max(...['sling','cannon'].map(f=>coverage(lane,first.x,first.z,reach(f))))+1e-9,p.id);
   assert.ok(Math.hypot(MAP.heroStart[0]-first.pad[0],MAP.heroStart[1]-first.pad[1])<=4);
+});
+test('the validator checks every mouth anchor and the six-metre exclusion across stage boundaries',()=>{
+  const map=structuredClone(MAP);
+  const town=map.plots.find(p=>p.id==='N1');
+  const south=map.burrows.find(b=>b.pathId==='S');
+  town.x=south.x+5.99;
+  town.z=south.z;
+  map.burrows.find(b=>b.pathId==='N').yaw+=0.2;
+  map.burrows.find(b=>b.pathId==='E').s=1;
+  map.burrows.find(b=>b.pathId==='W').spawnD=1;
+  south.entryPointIndex=1;
+  const errors=checkMap(map);
+  for (const id of ['N','E','W','S']) assert.ok(errors.includes('path '+id+' burrow'));
+  assert.ok(errors.includes('plot N1 mouth clearance'));
 });
 test('chapter-one weasels arrive as spaced runners after their lesson',()=>{
   const runners=WAVES[0].slice(2).flatMap(w=>w.groups).filter(g=>g.enemy==='weasel');

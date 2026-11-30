@@ -1,3 +1,4 @@
+import { MAP } from '../data/map.js';
 import { TOWERS } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
 import { towerPermits, COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL, STAR, SKILL_CHAPTER } from '../data/constants.js';
@@ -116,7 +117,7 @@ function json(value,seen) {
 function uniqueStrings(values,valid) {
   need(Array.isArray(values) && new Set(values).size===values.length && values.every(valid));
 }
-function validateCheckpoint(c,cp) {
+function validateCheckpoint(c,cp,sites) {
   need(cp && (cp.mode==='story'||cp.mode==='endless') && whole(cp.chapter,1) && cp.chapter<=c.data.CHAPTERS.length);
   need(has(DIFFICULTY,cp.difficulty) && whole(cp.gen) && whole(cp.tick) && validRecordSeconds(cp.t) && whole(cp.chapterTick) && cp.chapterTick<=cp.tick);
   need(whole(cp.nextId,1) && cp.nextId<=MAX_ID && whole(cp.rng) && cp.rng<=0xffffffff && whole(cp.money) && cp.money<=MAX_MONEY);
@@ -192,7 +193,7 @@ function validateCheckpoint(c,cp) {
   need(cp.endless.current===(cp.mode==='endless'?w.latestIndex+1:0) && cp.endless.wave>=cp.endless.current);
   uniqueStrings(cp.seen,id=>has(ENEMIES,id)); uniqueStrings(cp.unlocked,id=>has(TOWERS,id));
   uniqueStrings(cp.openPaths,id=>c.paths.has(id));
-  const sites=new Map(c.data.MAP.plots.map(p=>[p.id,p])), towerIds=new Set();
+  const towerIds=new Set();
   need(Array.isArray(cp.plots) && cp.plots.length===sites.size);
   const plots=new Map();
   for (const p of cp.plots) {
@@ -247,10 +248,41 @@ function validateCheckpoint(c,cp) {
   const mvp=stats.chapterStats.mvp;
   if (mvp!==null) need(mvp && whole(mvp.towerId,1) && has(TOWERS,mvp.family) && num(mvp.dmgDealt));
 }
+// Rules 14 also shipped with thirty sites. Validate that complete board before
+// moving towers, including the independent wave and stage retry checkpoints.
+const oldSites=new Map([
+  ['N3 N1 N7 N5 N2 F1 A1 F3',1], ['N6 E1 E2 H1 E3 E4 E5 A2',2],
+  ['W1 W2 W3 W5 W4 B1',3], ['N4 H4 H3 S2 S3 C1 C2',4], ['F2',5],
+].flatMap(([ids,chapter])=>ids.split(' ').map(id=>[id,{chapter}])));
+const oldPosition={N5:[-6.75,-28.75],N7:[-2.25,-28.75],E3:[14.25,-23.75],
+  E4:[7.25,-29.75],E5:[16.75,-19.75],S3:[20,-15.75],W5:[-7.25,-2.25],N4:[3.75,-2.25],A2:[2.75,-28.75],H4:[5.25,2.25]};
+
+function moveOldBoard(cp) {
+  const rows=new Map(cp.plots.map(p=>[p.id,p]));
+  const open=MAP.plots.filter(p=>p.chapter<=cp.chapter);
+  const kept=new Set(cp.towers.filter(t=>open.some(p=>p.id===t.plotId)).map(t=>t.plotId));
+  const moved=new Map();
+  for (const t of cp.towers) {
+    if (kept.has(t.plotId)) continue;
+    const [x,z]=oldPosition[t.plotId];
+    const candidates=open.filter(p=>!kept.has(p.id) && !moved.has(p.id));
+    const nearest=candidates.sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0];
+    moved.set(nearest.id,rows.get(t.plotId));
+    rows.delete(t.plotId);
+    t.plotId=nearest.id;
+  }
+  cp.plots=MAP.plots.map(({id})=>{
+    const row=moved.get(id) ?? rows.get(id);
+    return row ? {...row,id} : {id,towerId:null,paid:0,payCarry:0};
+  });
+}
+
 export function readSave(c,save) {
   try {
     json({v:save.v,rules:save.rules,run:save.run,checkpoints:save.checkpoints},new Set());
     need(save.v===1 && save.rules===RULES_VERSION);
+    const old=c.data.MAP===MAP && (save.checkpoints.wave??save.checkpoints.chapter)?.plots?.length===oldSites.size;
+    const sites=old ? oldSites : new Map(c.data.MAP.plots.map(p=>[p.id,p]));
     const r=save.run;
     need(r.id===undefined || validRunId(r.id));
     need(whole(r.seed) && r.seed<=0xffffffff && has(DIFFICULTY,r.startDifficulty) && has(DIFFICULTY,r.difficulty));
@@ -259,11 +291,11 @@ export function readSave(c,save) {
     need(r.endlessBest===undefined || validEndlessWave(r.endlessBest));
     if (r.starPity!==undefined) {
       const {jackpotIn,streaks=[]}=r.starPity;
-      need(whole(jackpotIn) && jackpotIn<=STAR.firstJackpotBy && Array.isArray(streaks) && streaks.length<=3*c.plotById.size);
+      need(whole(jackpotIn) && jackpotIn<=STAR.firstJackpotBy && Array.isArray(streaks) && streaks.length<=3*sites.size);
       const ids=new Set();
       for (const row of streaks) {
         const key=JSON.stringify([row.id,row.plotId,row.type]);
-        need(whole(row.id,1) && row.id<=MAX_ID && c.plotById.has(row.plotId) && has(TOWERS,row.type) &&
+        need(whole(row.id,1) && row.id<=MAX_ID && sites.has(row.plotId) && has(TOWERS,row.type) &&
           whole(row.count,1) && row.count<=STAR.ordinaryLimit && !ids.has(key));
         ids.add(key);
       }
@@ -285,7 +317,7 @@ export function readSave(c,save) {
     const cp=save.checkpoints;
     need(cp && (cp.wave||cp.chapter));
     c.validatingSeed=r.seed;
-    for (const value of [cp.wave,cp.chapter]) if (value!==null) validateCheckpoint(c,value);
+    for (const value of [cp.wave,cp.chapter]) if (value!==null) validateCheckpoint(c,value,sites);
     if (cp.chapter && cp.wave) need(cp.chapter.mode===cp.wave.mode && cp.chapter.chapter===cp.wave.chapter && cp.chapter.cleared===cp.wave.cleared);
     const checkpoints=clone(cp), run=clone(r);
     // Migrate legacy streaks once, before either retry point can be saved or restored again.
@@ -300,6 +332,7 @@ export function readSave(c,save) {
       }
     }
     if (run.starPity) delete run.starPity.streaks;
+    if (old) for (const point of [checkpoints.wave,checkpoints.chapter]) if (point) moveOldBoard(point);
     c.cp={wave:freeze(checkpoints.wave),chapter:freeze(checkpoints.chapter)}; c.s.run=run;
   } catch { throw Error('badSave'); }
   finally { c.validatingSeed=undefined; }

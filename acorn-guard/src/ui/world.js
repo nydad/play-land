@@ -66,8 +66,13 @@ export function makeMap(canvas) {
     // The hill sits below the tower mark.
     for(const p of s.plots) {
       if(!p.open) continue;
-      if(!p.towerId && !p.high) point(p.x,p.z,.7*u,'#ead5a5');
       if(p.high) hill(p.x,p.z,u);
+      if(!p.towerId) {
+        ctx.strokeStyle='#285952'; ctx.lineWidth=1.5*u;
+        ctx.beginPath(); ctx.moveTo(p.x-u,p.z); ctx.lineTo(p.x+u,p.z);
+        ctx.moveTo(p.x,p.z-u); ctx.lineTo(p.x,p.z+u); ctx.stroke();
+        ctx.strokeStyle='#fff3cd'; ctx.lineWidth=.75*u; ctx.stroke();
+      }
     }
     // A tower kind without a map colour yet (a new tower) still shows (an unset fillStyle keeps the last one).
     for(const group of byFamily.values()) group.length=0;

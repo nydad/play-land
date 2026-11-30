@@ -59,7 +59,7 @@ test('each stage resumes at its own opening and retry retains investments', () =
 const quietWave = (enemy = 'mouse') => ({ groups:[{enemy, path:'N', count:1, interval:1, delay:30}] });
 
 test('practice fills legal seats on a smaller board and the bot starts without new plots', () => {
-  const sites = ['N3','F1','A1','H1','B1','W5'];
+  const sites = ['N3','F1','A1','H1','B1','W1'];
   const map = { ...MAP, plots:MAP.plots.filter(plot => sites.includes(plot.id)) };
   const waves = WAVES.map((_, i) => Array(i === 0 ? 2 : 1).fill(quietWave()));
   const sim = practiceSim(4, { seed:7, data:{ MAP:map, WAVES:waves } });

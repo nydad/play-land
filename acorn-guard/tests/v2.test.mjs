@@ -169,7 +169,7 @@ test('v2 branch advice: a chapter 1 sling facing weasel files gets the rapid rib
 // With 0.5 s between bodies, the heavier flip can remove more health. Tightening
 // the very same files brings enough targets inside each carpet pop to switch the ribbon.
 test('trap branch advice follows the gap between animals on this plot', () => {
-  for (const [chapter, plotId, key, gap] of [[2,'E2','A',0.5],[2,'E2','B',0.06],[4,'S3','B',0.5],[4,'S3','A',2.5]]) {
+  for (const [chapter, plotId, key, gap] of [[2,'E2','A',0.5],[2,'E2','B',0.06],[4,'S2','B',0.5],[4,'S2','A',2.5]]) {
     const sim = practiceSim(chapter, { seed: 5, data:chapter===2 ? forecast(2,...['mole','weasel'].map(type=>({...file(type,'E'),interval:gap}))) : forecast(4,{...file('beetle','S'),interval:gap}) }), s = sim.state, p = s.plots.find(x => x.id === plotId);
     Object.assign(s.hero, { x: p.padX, z: p.padZ });
     for (let i = 0; i < 30; i++) sim.step(DT);
@@ -185,10 +185,10 @@ test('v2 plot fit: a lane whose moles already have a leaf trap discounts a secon
   const sim = practiceSim(2, { seed: 5 }), s = sim.state;
   const fit = (options, family) => options.find(o => o.family === family).fit;
   const before = fit(sim.buildOptions('E1'), 'trap');
-  const p = s.plots.find(x => x.id === 'E3');
+  const p = s.plots.find(x => x.id === 'E2');
   Object.assign(s.hero, { x: p.padX, z: p.padZ });
   for (let i = 0; i < 30; i++) sim.step(DT);
-  ok(sim, { type: 'build', plotId: 'E3', family: 'trap' });
+  ok(sim, { type: 'build', plotId: 'E2', family: 'trap' });
   const options = sim.buildOptions('E1');
   assert.ok(fit(options, 'trap') < before, fit(options, 'trap') + ' < ' + before);
   // The production forecast includes the armoured mole king. A trap still helps

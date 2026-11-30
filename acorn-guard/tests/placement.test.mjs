@@ -87,10 +87,10 @@ test('the four routes draw seven physical legs and placement counts their paveme
   near(legs.reduce((n,l)=>n+l.to-l.from,0),226.4);
   const sim=createSim({mode:'endless'}), card=sim.buildOptions('N3').find(o=>o.family==='sling');
   assert.deepEqual(card.placement.lanes,ids);
-  near(+card.placement.unique.toFixed(2),40.09);
+  near(+card.placement.unique.toFixed(2),40.01);
   const plot=MAP.plots.find(p=>p.id==='N3'), radius=card.range+NOMINAL_ENEMY_RADIUS;
   const traffic=ids.reduce((sum,id)=>sum+coverage(geometry.get(id),plot.x,plot.z,radius),0);
-  near(+traffic.toFixed(2),143.34);
+  near(+traffic.toFixed(2),143.87);
   assert.ok(card.placement.length<card.placement.unique && card.placement.unique<traffic);
   assert.match(reachLine(card.placement),/4개 길 · 약 40m/);
 });
@@ -134,11 +134,27 @@ test('opening advice follows the pocket and the three newly joined roads',()=>{
     assert.equal(sim.recommendPlotId(),id);
   }
   const geometry=routes(MAP);
-  for (const [id,minimum] of [['W1',28],['W2',44],['W3',38],['W4',34],['W5',25],['B1',39]]) {
+  for (const [id,minimum] of [['W1',32],['W3',37],['W5',24],['B1',34]]) {
     const plot=MAP.plots.find(p=>p.id===id);
     const result=measurePlacement(geometry,['N','E','W'],plot,{range:TOWERS.sling.levels[0].range,air:true});
     assert.ok(result.branches.includes('W') && result.shared.includes('W') && result.unique>=minimum,id);
   }
   const pocket=MAP.plots.find(p=>p.id==='F1');
-  assert.deepEqual([pocket.x,pocket.z,pocket.chapter],[-9,-9.25,1]);
+  assert.deepEqual([pocket.x,pocket.z,pocket.chapter],[-9.5,-8.5,1]);
+});
+
+test('every new site puts two distinct road segments in reach on its opening board',()=>{
+  const geometry=routes(MAP);
+  for(const plot of MAP.plots){
+    const roads=MAP.paths.filter(road=>road.chapter<=plot.chapter);
+    for(const family of ['sling','cannon']){
+      const radius=TOWERS[family].levels[0].range*reachOf(plot)+NOMINAL_ENEMY_RADIUS;
+      const reached=new Set();
+      for(const {id} of roads) for(const segment of geometry.get(id).segments){
+        if(coverage({segments:[segment]},plot.x,plot.z,radius)>=1)
+          reached.add([segment.x,segment.z,segment.dx,segment.dz].join(','));
+      }
+      assert.ok(reached.size>=2,plot.id+' '+family);
+    }
+  }
 });

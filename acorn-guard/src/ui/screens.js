@@ -478,9 +478,9 @@ export function makeScreens(overlay, game, api) {
       }
       into.append(roads);
     }
-    const advice=['곳간 왼쪽 굽이 안쪽(F1)에 대포를 두면 같은 무리를 여러 번 맞혀요.',
-      '북쪽과 동쪽 길이 만나는 굽이(A1)에 낙엽 덫을 두세요.', '서쪽 길이 큰길에 닿는 곳(B1)에 벌집을 세워요.',
-      '남쪽과 동쪽 길 사이 굽이(C1)에 번개 버섯을 세워요.'];
+    const advice=['곳간 왼쪽에서 길이 세 면을 감싸는 터(F1)에 대포를 세워요.',
+      '북쪽과 동쪽에서 오는 무리가 함께 도는 굽이(A1)에 낙엽 덫을 놓아요.', '서쪽 길을 따라가면 두 굽이 사이에 터(B1)가 있어요. 벌집이 양쪽 길을 지켜요.',
+      '남쪽 길이 동쪽으로 꺾이는 터(C1)에 번개 버섯을 세워요.'];
     if(!endless && advice[s.chapter-1]) tip('arrow',advice[s.chapter-1]);
     const counter=briefCounter(brief,s.unlocked);
     if(counter) tip(counter.family,counter.text);

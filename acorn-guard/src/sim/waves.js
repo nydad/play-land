@@ -322,11 +322,15 @@ export function complete(c) {
   }
   const vacuumed=vacuum(c), time=(c.tick-c.chapterTick)*DT;
   s.stats.chapterTimes.push(time);
-  const last=s.chapter===c.data.CHAPTERS.length;
-  c.phase(last?'victory':'chapterClear'); callState(c);
-  if (last) { s.perks.pending=0; s.perks.offer=null; c.emit('victory',{stats:clone(s.stats)}); }
-  else {
+  c.phase('chapterClear'); callState(c);
+  if (s.chapter<c.data.CHAPTERS.length) {
     c.emit('chapterClear',{chapter:s.chapter,time,stats:clone(s.stats.chapterStats),vacuumed});
-    return true; // Capture after this tick's XP and pending card awards have settled.
+  }
+  return true;
+}
+export function finishVictory(c) {
+  const s=c.s;
+  if (s.phase==='chapterClear' && s.chapter===c.data.CHAPTERS.length && !s.perks.pending) {
+    c.phase('victory'); c.emit('victory',{stats:clone(s.stats)});
   }
 }

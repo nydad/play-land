@@ -1996,6 +1996,18 @@ test('a boss level-up on the clear tick preserves its pending or picked card acr
   const picked=createSim({data,save:rerolled.save()});
   assert.equal(picked.state.phase,'build'); assert.equal(picked.state.perks.pending,0);
   assert.deepEqual(picked.state.perks.owned,rerolled.state.perks.owned);
+  // The interactive briefing returns control for one tick, even when the player calls early.
+  const held=createSim({data,save:saved,holdIntro:true});
+  sample(held,{type:'skipIntro'}); assert.equal(held.state.phase,'build');
+  sample(held,{type:'ready'}); assert.deepEqual(held.state.perks.offer,offer);
+  sample(held,{type:'reroll',offerId:offer.id});
+  const afterRoll=createSim({data,save:held.save(),holdIntro:true});
+  assert.deepEqual(afterRoll.state.perks.offer,held.state.perks.offer);
+  assert.equal(afterRoll.state.perks.rerolls,0);
+  sample(afterRoll,{type:'pickPerk',offerId:afterRoll.state.perks.offer.id,index:0});
+  const afterPick=createSim({data,save:afterRoll.save(),holdIntro:true});
+  assert.deepEqual(afterPick.state.stats.picks,afterRoll.state.stats.picks);
+  assert.equal(afterPick.state.perks.pending,0);
   const id=sim.state.perks.offer.cards[0].id;
   sample(sim,{type:'pickPerk',offerId:sim.state.perks.offer.id,index:0});
   assert.equal(sim.state.phase,'chapterClear');

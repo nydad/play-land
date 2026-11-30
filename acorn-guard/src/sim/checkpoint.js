@@ -1,7 +1,7 @@
 import { TOWERS } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
 import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL, STAR, SKILL_CHAPTER } from '../data/constants.js';
-import { chapter, nextChapter, firstGlobal, finishIntro, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
+import { chapter, nextChapter, firstGlobal, finishIntro, finishVictory, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
 import { MAX_ID, MAX_MONEY, clone, startPoint } from './world.js';
 import { levels, refresh, xpNext, stageFor } from './perks.js';
 import { auras, towerMemory } from './towers.js';
@@ -64,9 +64,25 @@ function freeze(value) {
   }
   return value;
 }
+function savedPerks(c) {
+  const {offer, ...rest}=c.s.perks;
+  const hand=offer ? {id:offer.id,cards:offer.cards.map(card=>card.id)} : c.savedOffer;
+  return {...clone(rest),...(hand && {offer:hand})};
+}
+
+// Older retry points keep earned hands and completed decisions. The level watermark
+// prevents replaying the same XP from minting a second entitlement.
+export function rememberCards(c, gift=0) {
+  const perks=freeze(savedPerks(c)), s=c.s;
+  for (const key of ['wave','chapter']) {
+    const cp=c.cp[key];
+    if (!cp) continue;
+    c.cp[key]=freeze({...cp,perks,money:Math.min(MAX_MONEY,cp.money+gift),
+      stats:{...cp.stats,picks:[...s.stats.picks],chapterStats:{...cp.stats.chapterStats,picks:[...s.stats.chapterStats.picks]}}});
+  }
+}
 export function capture(c,next,chapterStart=false) {
   const s=c.s,w=s.wave,phase=s.suspended??s;
-  const offer=s.perks.offer ? {id:s.perks.offer.id,cards:s.perks.offer.cards.map(card=>card.id)} : c.savedOffer;
   const cp=freeze({
     ...(next===null ? {cleared:s.chapter} : {}),
     gen:s.gen,t:s.t,tick:c.tick,chapterTick:c.chapterTick,rng:c.rng,nextId:c.nextId,chapter:s.chapter,mode:s.mode,difficulty:s.difficulty,
@@ -78,7 +94,7 @@ export function capture(c,next,chapterStart=false) {
       dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,cooldown:towerMemory(c,t).cooldown,pulses:towerMemory(c,t).pulses,
       chapterDamage:towerMemory(c,t).chapterDamage })),
     plots:s.plots.map(p=>({id:p.id,towerId:p.towerId,paid:p.paid,payCarry:p.payCarry})),
-    perks:{owned:clone(s.perks.owned),rerolls:s.perks.rerolls,pending:s.perks.pending,...(offer && {offer})},
+    perks:savedPerks(c),
     wave:{latest:w.latest,latestIndex:w.latestIndex,next,hpMul:w.hpMul,mod:w.mod,nextMod:w.nextMod,nextChampions:(w.nextChampions??[]).map(slot=>[...slot])},
     waveStart:c.waveStart??null,
     ...(!c.waveStart && phase.phase==='build' && {buildLeft:phase.phaseT}),
@@ -132,7 +148,7 @@ function validateCheckpoint(c,cp) {
   need(!(w.mod && w.nextMod) && !(w.next===null && w.nextMod));
   need(whole(w.latest) && whole(w.latestIndex,-1) && num(w.hpMul,Number.MIN_VALUE));
   if (cp.cleared!==undefined) {
-    need(cp.mode==='story' && cp.cleared===cp.chapter && cp.chapter<c.data.CHAPTERS.length);
+    need(cp.mode==='story' && cp.cleared===cp.chapter);
     need(w.next===null && w.latestIndex===c.data.WAVES[cp.chapter-1].length-1 && w.latest===first+w.latestIndex);
   } else {
     const repeated = cp.mode==='endless' && w.latest===MAX_COUNTER && w.next===MAX_COUNTER;
@@ -217,6 +233,7 @@ function validateCheckpoint(c,cp) {
   need(Array.isArray(cp.perks.owned));
   uniqueStrings(cp.perks.owned.map(o=>o.id),id=>c.cards.has(id));
   for (const o of cp.perks.owned) need(whole(o.stacks,1) && o.stacks<=c.cards.get(o.id).max);
+  for (const key of ['earnedLevel','nextBoundary']) need(cp.perks[key]===undefined || whole(cp.perks[key]));
   if (cp.perks.offer!==undefined) {
     const {id,cards}=cp.perks.offer;
     need(cp.perks.pending>0 && whole(id,1) && id<=MAX_ID && !towerIds.has(id));
@@ -297,7 +314,7 @@ export function restore(c,cp,reason,from) {
   // No cone survives a restore, so cast ids restart and a replay matches a fresh load.
   c.ultLedger=c.prevUltLedger=null; c.castSeq=0;
   const opening=cp.wave.latestIndex===-1 && (s.mode==='endless' || s.chapter===1);
-  const [x,z]=opening ? c.data.MAP.heroStart : startPoint(c,cp.cleared ? cp.chapter+1 : cp.chapter);
+  const [x,z]=opening ? c.data.MAP.heroStart : startPoint(c,cp.cleared && cp.chapter<c.data.CHAPTERS.length ? cp.chapter+1 : cp.chapter);
   // Rules-12 saves can contain charge earned before the barrage is learned.
   const ult=s.chapter>=SKILL_CHAPTER.ult ? cp.hero.ult : 0;
   Object.assign(s.hero,{...cp.hero,x,z,yaw:0,speed:0,moving:false,xpNext:xpNext(c,cp.hero.level),ult,ultReady:ult>=1,
@@ -329,10 +346,12 @@ export function restore(c,cp,reason,from) {
     // champions) stays; crits, drops, toads, crates and later waves' modifiers roll again.
     c.rng=retrySeed(cp.rng,run.retries);
   }
-  if (cp.cleared) {
+  if (cp.cleared===c.data.CHAPTERS.length) {
+    c.phase('chapterClear'); levels(c); finishVictory(c);
+  } else if (cp.cleared) {
     nextChapter(c);
   } else if (c.replayCountdown) {
-    c.phase('countdown'); preview(c); callState(c);
+    c.phase('countdown'); preview(c); if (c.savedOffer) levels(c); callState(c);
   } else if (cp.buildLeft!==undefined) {
     c.phase('build',cp.buildLeft); s.wave.nextIn=cp.buildLeft;
     preview(c);

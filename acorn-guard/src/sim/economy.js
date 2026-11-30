@@ -129,7 +129,6 @@ export function leaks(c) {
   }
   s.enemies.length=keep;
   if (fatalBoss || s.barn.hp<=0) {
-    s.perks.pending=0; s.perks.offer=null;
     c.phase('lost');
     if (fatalBoss) c.emit('bossLeak',{id:fatalBoss.id,enemy:fatalBoss.type,lost:true});
     c.emit('lost',{chapter:s.chapter,globalIndex:s.wave.latest,reason:fatalBoss?.type==='bear'?'boss':'barn'});

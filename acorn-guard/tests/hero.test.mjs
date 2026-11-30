@@ -88,6 +88,11 @@ test('levels improve support immediately and deal only one queued card at each q
   sim.step(DT); assert.equal(s.phase,'countdown'); assert.equal(s.perks.pending,1);
   assert.ok(sim.cmd({type:'callWave'}).ok);
   assert.equal(sim.save().checkpoints.wave.perks.pending,1);
+  const replay=createSim({data,save:sim.save(),holdIntro:true});
+  replay.step(DT);
+  assert.equal(replay.state.phase,'countdown');
+  assert.equal(replay.state.perks.offer,null);
+  assert.equal(replay.state.perks.pending,1);
   takeAtClear();
   assert.equal(s.perks.pending,0);
 });
@@ -124,4 +129,47 @@ test('the log rumble has a low rolling beat over its dust trail',()=>{
   effects.logRoll({tone:(...args)=>beats.push(args),noise:(...args)=>noise.push(args)},1.4);
   assert.ok(beats.length>=3 && beats.every(([start,,,voice])=>voice.to<start));
   assert.equal(noise[0][1],1.4);
+});
+
+test('overlap and the last kill settle every earned level before victory, including a reloaded final hand',()=>{
+  const data=structuredClone(forest);
+  data.WAVES=[[{groups:[group('mouse',1,1),group('mouse',1,1,1)]},{groups:[group('mouse',1,1)]}]];
+  Object.assign(data.TUNING,{xpBase:ENEMIES.mouse.xp,xpGrowth:1,chapterHpMul:[0.001]});
+  const sim=createSim({data,seed:19}),s=sim.state;
+  sim.cmd({type:'skipIntro'});
+  Object.assign(s.hero,{x:-12,z:-7});
+  for(let i=0;i<600 && s.phase!=='perk';i++) {
+    sim.step(DT);
+    if(s.wave.canCall) sim.cmd({type:'callWave'});
+  }
+  assert.equal(s.suspended.phase,'chapterClear');
+  assert.equal(s.hero.level,4);
+  assert.equal(s.perks.pending,3);
+  let live=sim;
+  for(let left=3;left>0;left--) {
+    const hand=live.state.perks.offer;
+    live=createSim({data,save:live.save(),holdIntro:true});
+    assert.deepEqual(live.state.perks.offer,hand);
+    assert.ok(live.cmd({type:'pickPerk',offerId:hand.id,index:0}).ok);
+    assert.equal(live.state.perks.pending,left-1);
+  }
+  assert.equal(live.state.phase,'victory');
+  assert.equal(live.state.stats.picks.length,3);
+  assert.equal(live.drainEvents().filter(e=>e.type==='victory').length,1);
+});
+
+test('earned cards survive defeat and both retries without awarding a second card for replayed XP',()=>{
+  const data=structuredClone(forest);
+  data.WAVES=[[{groups:[group('mouse',1,1,2)]},{groups:[group('mouse',1,1,4)]}]];
+  for(const from of ['wave','chapter']) {
+    const sim=createSim({data}),s=sim.state;
+    sim.cmd({type:'skipIntro'}); s.hero.xp=s.hero.xpNext; s.barn.hp=0;
+    sim.step(DT);
+    assert.equal(s.phase,'lost'); assert.equal(s.perks.pending,1);
+    assert.ok(sim.cmd({type:'retry',from}).ok);
+    sim.cmd({type:'skipIntro'}); s.hero.xp=s.hero.xpNext; sim.step(DT);
+    assert.equal(s.perks.pending,1);
+    assert.equal(s.perks.offer,null);
+    assert.equal(createSim({data,save:sim.save()}).state.perks.pending,1);
+  }
 });

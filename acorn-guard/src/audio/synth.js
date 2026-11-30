@@ -244,7 +244,8 @@ export function createBeam(synth) {
     if (Math.abs(current.amount - amount) < 0.012) return;
     current.amount = amount;
     current.src.frequency.setTargetAtTime(159 + 133 * amount, ctx.currentTime, 0.09);
-    current.gain.gain.setTargetAtTime(0.024 + 0.051 * amount, ctx.currentTime, 0.07);
+    // Playtest 3.0.0 ("거울 이팩트 소리가 너무 크게 들린다"): the hum sits about a third of its old level.
+    current.gain.gain.setTargetAtTime(0.008 + 0.017 * amount, ctx.currentTime, 0.07);
   }
   return { stop, update };
 }

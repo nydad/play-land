@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { roadGuide } from './framing.js';
 import { Layers, place, pose } from './instances.js';
 import { roadLegs, sampleRoute } from '../sim/world.js';
 import { ROAD_TINTS, SHARED_TINT, roadsInPlay } from '../data/road-cues.js';
@@ -126,6 +127,10 @@ export class RoadCues {
   update(s, dt, t, size = 1) {
     roadsInPlay(s, this.forecast, this.live);
     const k = 1 - Math.exp(-dt * 3.5);
+    const guide = this.guide ?? 1;
+    this.guide = guide + ((roadGuide(s) ? 1 : 0) - guide) * k;
+    if (this.guide < 0.02) this.guide = 0;
+    this.terrain.guide = this.guide;
     for (const route of this.routes.values()) {
       if (route.air) continue;
       const on = (this.forecast.has(route.id) || this.live.has(route.id)) && s.openPaths.includes(route.id);
@@ -139,13 +144,15 @@ export class RoadCues {
     for (const leg of roadLegs(this.routes, s.openPaths)) {
       let level = 0;
       for (const id of leg.roads) if (!this.terrain.opening.has(this.routes.get(id))) level = Math.max(level, this.levels.get(id) ?? 0);
-      if (!level) continue;
+      level *= this.guide;
+      if (level < 0.02) continue;
       if (leg.roads.length === 1) this.march(leg.route, ROAD_TINTS[leg.route.id] ?? SHARED_TINT, level, t, leg.to);
       else this.trunk(leg, level, t);
     }
     this.layers.flush();
   }
   reset() {
+    this.guide = 1;
     this.levels.clear();
     this.layers.clear();
   }

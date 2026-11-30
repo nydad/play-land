@@ -4,7 +4,7 @@ const suites = [
   'tests/sim.test.mjs', 'tests/depth.test.mjs', 'tests/data.test.mjs', 'tests/save.test.mjs',
   'tests/practice.test.mjs', 'tests/v12.test.mjs', 'tests/v2.test.mjs', 'tests/stars.test.mjs',
   'tests/star-traits.test.mjs', 'tests/boss-warning.test.mjs', 'tests/placement.test.mjs',
-  'tests/hero.test.mjs', 'tests/simplify.test.mjs',
+  'tests/hero.test.mjs', 'tests/simplify.test.mjs', 'tests/arrows.test.mjs',
   'tests/phone-perf.test.mjs', 'tests/offline-assets.test.mjs',
   'tests/ui.test.mjs',
   'tests/orchard.test.mjs', 'tests/star-presentation.test.mjs',

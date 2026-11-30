@@ -165,10 +165,10 @@ test('Lv5 boost charges only towers with a positive attack rate',()=>{
   const data=field();
   data.CHAPTERS.push({...data.CHAPTERS[0],id:2,buildTime:25});
   data.WAVES.push(data.WAVES[0]);
-  const sim=game(data,[['tree',5,'A','first',5],['tree',5,'B','first',5],['trap',5,'A','first',5],['trap',5,'B','first',5]],[],2);
+  const sim=game(data,[['tree',5,'A','first',5],['trap',5,'A','first',5],['trap',5,'B','first',5]],[],2);
   const s=sim.state;
   // v2.1: both Lv5 leaf traps lay traps at a rate, so they attack and can be boosted.
-  const [flip,carpet]=s.towers.slice(2).map(t=>sim.towerInfo(t.id).utility);
+  const [flip,carpet]=s.towers.slice(1).map(t=>sim.towerInfo(t.id).utility);
   assert.match(flip,/뒤집히면 3초 동안 갑옷이 안 통해요/);
   assert.match(carpet,/덫 10개까지 · 한 번에 1\.3m 안을 모두 튕겨요/);
   for (const [i,t] of s.towers.entries()) {

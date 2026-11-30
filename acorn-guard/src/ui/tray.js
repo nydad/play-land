@@ -1,6 +1,5 @@
 import {art,button,el,flag,label,visible,number,meter,bar,keepTogether} from './dom.js';
 import {PAD,STAR} from '../data/constants.js';
-import {TOWERS} from '../data/towers.js';
 import {WAVES} from '../data/waves.js';
 import {starGain,STAR_RESULT} from '../data/text.js';
 import {roles,strongLine,weakLine,previewThreats,THREAT_LONG,THREAT_NAMES,recommendedBuild} from './counters.js';
@@ -37,23 +36,13 @@ export function reachLine(placement) {
 }
 const HILL='언덕 터 · 사거리 +'+hillRange+'%';
 
-function treeYield(level,key) {
-  const f=TOWERS.tree, stats=level>=4 ? f.branches[key]?.levels[level-4] : f.levels[level-1];
-  return stats?.yield ?? 0;
-}
-// "웨이브마다 +N · 본전 M웨이브" (§20.10): what this purchase adds per wave and how many
-// waves repay it. The sim's numbers win; the data fallback ignores yield cards and chapter scale.
-// source: { yieldPerWave (what this purchase adds), paybackWaves } from the sim, if it reports them.
-export function treeLine(source,cost,fallbackIncome,wavesLeft=null) {
-  const income=finite(source?.yieldPerWave) ? source.yieldPerWave : fallbackIncome;
-  const head='웨이브마다 +'+number(Math.round(income));
-  const reported=source && Object.hasOwn(source,'paybackWaves');
-  const payback=finite(source?.paybackWaves) ? source.paybackWaves :
-    !reported && income>0 && cost>0 ? cost/income : null;
-  // D8: no payback (null) or more waves than the story has left means it cannot repay in this run.
-  if((reported && payback==null) || (payback!=null && finite(wavesLeft) && payback>wavesLeft))
-    return head+' · 이번 판 안에 본전 못 찾아요';
-  return head+(payback!=null?' · 본전 '+number(Math.ceil(payback-1e-9))+'웨이브':'');
+export function treeLine(current,next,cost,wavesLeft=null) {
+  const gain=next-current;
+  const head='지금 수확 '+number(current)+' → 다음 수확 '+number(next)+'개';
+  if(gain<=0) return head;
+  const waves=Math.ceil(cost/gain);
+  return head+' · 본전까지 '+number(waves)+'웨이브'+
+    (finite(wavesLeft) && waves>wavesLeft ? ' · 남은 '+wavesLeft+'웨이브 안에 본전을 못 찾아요' : '');
 }
 // Story waves still to start (the current one already paid its tree income).
 function storyWavesLeft(s) {
@@ -95,9 +84,8 @@ function branchCard(c,choose,family,base) {
     if(finite(c.gainPerHundred) && c.gainPerHundred>0) output+=' · 도토리 100당 +'+per(c.gainPerHundred);
   } else if(family==='tree' && finite(c.yieldPerWave)) {
     // Tree branches: what the branch adds per wave and how fast it repays (§20.10, D8).
-    const added={yieldPerWave:c.yieldPerWave-(finite(base?.yieldPerWave)?base.yieldPerWave:0),paybackWaves:c.paybackWaves};
     const bonus=(c.utility||'').split(' · ').filter(part=>part.startsWith('보너스'));
-    output=[treeLine(added,c.cost,0,base?.wavesLeft),...bonus].join(' · ');
+    output=[treeLine(base.yieldPerWave,c.yieldPerWave,c.cost,base.wavesLeft),...bonus].join(' · ');
   }
   const price=el('span','ag-branch-price','도토리 '+number(c.cost)+'개');
   if(c.limit!=null) price.append(el('strong','ag-branch-limit',c.count+'/'+c.limit+(b.disabled?' · 자리가 다 찼어요':'')));
@@ -285,11 +273,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     const nextDps=finite(next?.dps) ? next.dps : info.nextPreview?.dps;
     let gain='';
     if(info.family==='tree') {
-      const level=tower?.level ?? info.level, key=tower?.branch;
-      // next.yieldPerWave is the next level's whole income; the line shows what the upgrade adds.
-      const added=finite(next?.yieldPerWave) && finite(info.yieldPerWave) ?
-        {yieldPerWave:next.yieldPerWave-info.yieldPerWave,paybackWaves:next.paybackWaves} : null;
-      gain=' · '+treeLine(added,info.nextCost,treeYield(level+1,key)-treeYield(level,key),info.wavesLeft ?? wavesLeft);
+      gain=' · '+treeLine(info.yieldPerWave,next.yieldPerWave,info.nextCost,info.wavesLeft ?? wavesLeft);
     } else if(info.dps>0 && (finite(next?.dpsGain) || nextDps>0)) {
       // dpsGain is a fraction of throughput (chains and beams count every target).
       const pct=Math.round((finite(next?.dpsGain) ? next.dpsGain : nextDps/info.dps-1)*100);
@@ -340,7 +324,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
         // v2 orchards: an orchard plot offers only the tree card, a road plot never offers it.
         visible(slot.b,!o.misplaced);
         const tree=o.family==='tree';
-        label(slot.income,tree?treeLine(o,o.cost,treeYield(1),storyWavesLeft(s)):'');visible(slot.income,tree);
+        label(slot.income,tree?treeLine(0,o.yieldPerWave,o.cost,storyWavesLeft(s)):'');visible(slot.income,tree);
         visible(slot.reach,o.covers===false);
         flag(slot.b,'short-reach',o.covers===false);
         const lanes=tree || o.covers===false ? '' : reachLine(o.placement);

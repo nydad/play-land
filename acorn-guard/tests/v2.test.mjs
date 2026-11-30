@@ -255,7 +255,7 @@ test('v2 lane fit weighs HP by speed: chapter 2 weasel road no longer asks for c
   assert.ok(fit('sling') >= 0.9 * fit('cannon'), JSON.stringify([fit('sling'), fit('cannon')]));
 });
 
-test('v2 growth advice: a second tree plot, then the needed tower even while saving, then new pads', () => {
+test('v2 growth advice: the existing tree, then the needed tower even while saving, then new pads', () => {
   const sim = practiceSim(2, { seed: 5, manualUpgrade: true }), s = sim.state;
   const stand = (x, z) => { Object.assign(s.hero, { x, z }); for (let i = 0; i < 30; i++) sim.step(DT); };
   const build = (plotId, family) => {
@@ -266,8 +266,8 @@ test('v2 growth advice: a second tree plot, then the needed tower even while sav
   s.money = 2000;
   build('E6', 'trap'); build('E1', 'sling'); build('E5', 'cannon');
   stand(0, 0);
-  assert.equal(sim.recommendPlotId(), 'T2');
-  build('T2', 'tree');
+  assert.ok(sim.buildOptions('T2').find(o=>o.family==='tree').limitReached);
+  assert.notEqual(sim.recommendPlotId(), 'T2');
   stand(0, 0);
   s.money = 20;
   const grow = sim.recommendPlotId(), tower = s.towers.find(t => t.plotId === grow);

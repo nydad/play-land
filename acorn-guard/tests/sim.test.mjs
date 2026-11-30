@@ -628,12 +628,11 @@ test('Coins never expire, pieces landing beside a resting pile join it, magnet c
   for (let i=0;i<ticksFor(COIN.magnetTime);i++) coins(c);
   assert.equal(thief.pouch,0); assert.equal(c.s.stats.collected,4);
 });
-test('wave reward counts only the two strongest market bonuses',()=>{
+test('the single market adds its share to the wave reward',()=>{
   const c=arena();
-  for (const l of [4,5,4,5]) tower(c,'tree',l,'B',0,0);
-  const bonuses=c.s.towers.map(t=>TOWERS.tree.branches.B.levels[t.level-4].waveBonus).sort((a,b)=>b-a);
-  const topTwo=bonuses[0]+bonuses[1];
-  assert.equal(clearBonus(c,10),Math.floor((COIN.waveBase+10*COIN.waveStep)*(1+topTwo)+1e-9));
+  tower(c,'tree',5,'B',0,0);
+  const share=TOWERS.tree.branches.B.levels[1].waveBonus;
+  assert.equal(clearBonus(c,10),Math.floor((COIN.waveBase+10*COIN.waveStep)*(1+share)+1e-9));
 });
 
 function quietField(money=3000) {
@@ -1024,20 +1023,20 @@ test('crate charge collected during barrage is applied when casting ends',()=>{
   ticks(sim,1); near(h.casting,0); near(h.ult,1);
   ticks(sim,60); near(h.ult,1);
 });
-test('sixth tree is rejected without charging its construction price',()=>{
+test('second tree is rejected without charging its construction price',()=>{
   const sim=padGame(5000),s=sim.state;
   for (let i=0;i<6;i++) {
     const p=s.plots[i];
     Object.assign(s.hero,{x:p.padX,z:p.padZ}); ticks(sim,ticksFor(PAD.dwell));
     assert.equal(s.hero.padPlotId,p.id);
     const cmd={type:'build',plotId:p.id,family:'tree'};
-    if (i<5) sample(sim,cmd);
+    if (i===0) sample(sim,cmd);
     else {
       assert.ok(sim.buildOptions(p.id).find(o=>o.family==='tree').limitReached);
       const wallet=s.money; assert.deepEqual(sim.cmd(cmd),{ok:false,reason:'limit'}); assert.equal(s.money,wallet);
     }
   }
-  assert.equal(s.towers.length,5);
+  assert.equal(s.towers.length,1);
 });
 test('owned perk effects alter actual stats, prices and branch damage',()=>{
   const data=quietField(), save=createSim({data}).save(), cp=save.checkpoints.wave;

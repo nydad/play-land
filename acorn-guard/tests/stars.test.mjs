@@ -248,15 +248,16 @@ test('v2.2 trees roll yields (or a refund) and stop at ★5; fountains roll slow
   for (const f of ['sling', 'cannon', 'hive', 'shroom', 'mirror', 'trap']) {
     assert.deepEqual(starPool(f), [...STAR.pools.attack, STAR.traits[f]]);
   }
-  const sim = game({ stations: [['tree', 5, 'A'], ['tree', 5, 'A', ['yield']], ['tree', 5, 'A', Array(STAR.max).fill('yield')]] });
-  const [plain, one, full] = sim.state.towers.map(t => sim.towerInfo(t.id));
+  const trees=[[],['yield'],Array(STAR.max).fill('yield')].map(ups=>game({stations:[['tree',5,'A',ups]]}));
+  const [plain, one, full] = trees.map(sim=>sim.towerInfo(sim.state.towers[0].id));
+  const sim=trees[2];
   const yieldOf = ups => model({ mods: { all: {} } }, 'tree', 5, 'A', 0, 1, ups).yield;
   assert.equal(yieldOf(['yield']), Math.round(TOWERS.tree.branches.A.levels[1].yield * (1 + STAR.bonus.yield)));
   near(one.yieldPerWave / plain.yieldPerWave, yieldOf(['yield']) / yieldOf([]), 0.01);
   assert.equal(one.starLine, '수확 +25%');
   // A tree has no boost: at ★5 the button has nothing left to sell.
   assert.deepEqual([full.starCost, full.boostable], [null, false]);
-  const plotId = visit(sim, 2);
+  const plotId = visit(sim, 0);
   assert.deepEqual(sim.cmd({ type: 'upgrade', plotId }), { ok: false, reason: 'maxed' });
   const slow = ups => model({ mods: { all: {} } }, 'fountain', 5, 'A', 0, 1, ups).slow;
   near(slow(['slow', 'slow']), slow([]) + 2 * STAR.bonus.slow);

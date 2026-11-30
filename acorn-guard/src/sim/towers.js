@@ -1,6 +1,6 @@
 import { TOWERS, TOWER_ORDER, levelCost, towerRoles } from '../data/towers.js';
 import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, COIN, ENDLESS, WAVE, HIGH_GROUND, STAR } from '../data/constants.js';
-import { treeScale } from './economy.js';
+import { treeYield } from './economy.js';
 import { stat } from './perks.js';
 import { newId, addMoney, coverage, dist2, walkable, dec, random, reachOf, NOMINAL_REACH, COVERED } from './world.js';
 import { canStar, giveStar, starUps, starPool, starBonus, spinStar } from './luck.js';
@@ -303,7 +303,7 @@ export function options(c,plotId) {
       dps,perHundred:per100(dps,cost),fit:p?.open?fitFor(c,p,family,lanes):0 };
     if (family === 'tree') {
       row.yieldPerWave = yieldPerWave(c,b);
-      row.paybackWaves = payback(c,cost,row.yieldPerWave);
+      row.paybackWaves = payback(cost,row.yieldPerWave);
     }
     return row;
   });
@@ -383,25 +383,13 @@ export function padCommand(c,cmd) {
 // gainPerHundred (marginal ΔDPS per 100 acorns of its price).
 const per100=(dps,acorns)=>acorns>0 ? Math.round(dps/acorns*1000)/10 : 0;
 // Expected acorns per wave: gold pieces are worth COIN.goldMul, markets add their share of the clear bonus.
-// The clear bonus counts only the two strongest markets, so a market adds what it lifts that pair by over
-// the other trees (t: the tree itself, left out of the pair; undefined for an unbuilt tree).
-function yieldPerWave(c,b,t) {
+function yieldPerWave(c,b) {
   if (!b.yield) return 0;
-  let value=b.yield*treeScale(c)*(1+b.goldShare*(COIN.goldMul-1));
-  if (b.waveBonus) {
-    const others=c.s.towers.filter(o=>o.type==='tree' && o!==t).map(o=>towerMemory(c,o).base.waveBonus);
-    const pair=list=>{ const [a=0,b2=0]=[...list].sort((x,y)=>y-x); return a+b2; };
-    const share=pair([...others,b.waveBonus])-pair(others);
-    value+=share*(COIN.waveBase+COIN.waveStep*Math.min(c.s.wave.next??c.s.wave.latest,ENDLESS.maxRewardIndex));
-  }
-  return Math.round(value*10)/10;
+  const harvest=treeYield(c,b)*(1+b.goldShare*(COIN.goldMul-1));
+  const clear=COIN.waveBase+COIN.waveStep*Math.min(c.s.wave.next??c.s.wave.latest,ENDLESS.maxRewardIndex);
+  return Math.round((harvest+b.waveBonus*clear)*10)/10;
 }
-// Waves of harvest that repay a purchase; null when it cannot repay within the story waves left (D8).
-function payback(c,cost,gain) {
-  if (!(gain>0)) return null;
-  const waves=Math.round(cost/gain*10)/10, left=wavesLeft(c);
-  return left!==null && waves>left ? null : waves;
-}
+const payback=(cost,gain)=>gain>0 ? Math.ceil(cost/gain) : null;
 function wavesLeft(c) {
   if (c.s.mode==='endless') return null;
   const total=c.data.WAVES.reduce((n,w)=>n+w.length,0);
@@ -439,7 +427,7 @@ function describe(c,t,b) {
   }
   if (b.melt) parts.push('독 맞은 적이 받는 피해 +'+Math.round(b.melt*100)+'%');
   // The chapter-scaled expected harvest (§20.10, D8), the same number as yieldPerWave on every row.
-  if (b.yield) parts.push('웨이브마다 도토리 '+Math.round(yieldPerWave(c,b,t.id!==undefined?t:undefined)));
+  if (b.yield) parts.push('웨이브마다 도토리 '+Math.round(yieldPerWave(c,b)));
   if (b.waveBonus) parts.push('보너스 +'+Math.round(b.waveBonus*100)+'%');
   return { dps:Math.round(damage*10)/10,dpsNote:b.beam?'가열 최대':b.bees?'독 최대':t.type==='trap'?'밟을 때':'',utility:parts.join(' · ') };
 }
@@ -566,8 +554,8 @@ function previewBranch(c,t,key,branch,cost,advice=null) {
     strong:roles.strong,weak:roles.weak,dpsGain:before>0 ? Math.round((total-before)/before*1000)/1000 : null,
     perHundred:per100(total,t.invested+cost),gainPerHundred:per100(total-before,cost),recommended:advice===key };
   if (t.type==='tree') {
-    row.yieldPerWave=yieldPerWave(c,b,t);
-    row.paybackWaves=payback(c,cost,row.yieldPerWave-yieldPerWave(c,base,t));
+    row.yieldPerWave=yieldPerWave(c,b);
+    row.paybackWaves=payback(cost,row.yieldPerWave-yieldPerWave(c,base));
   }
   return row;
 }
@@ -599,7 +587,7 @@ export function info(c,id) {
     branchChoice:choice ? (advice=>Object.entries(f.branches).map(([key,v])=>previewBranch(c,t,key,v,nextCost,advice)))(branchAdvice(c,t)) : null,
     sellValue:refundFor(t,p) };
   if (t.type === 'tree') {
-    row.yieldPerWave = yieldPerWave(c,b,t); row.wavesLeft = wavesLeft(c);
+    row.yieldPerWave = yieldPerWave(c,b); row.wavesLeft = wavesLeft(c);
     row.paybackWaves = next ? next.paybackWaves : null;
   }
   return row;
@@ -622,8 +610,8 @@ function upgradeRow(c,t,b,nb,now,n,cost) {
     range:Math.round(range*100)/100,rangeGain:Math.round((range-t.range)*100)/100,
     perHundred:per100(total,t.invested+cost),gainPerHundred:per100(total-before,cost),utility:n.utility };
   if (t.type === 'tree') {
-    row.yieldPerWave = yieldPerWave(c,nb,t);
-    row.paybackWaves = payback(c,cost,row.yieldPerWave-yieldPerWave(c,b,t));
+    row.yieldPerWave = yieldPerWave(c,nb);
+    row.paybackWaves = payback(cost,row.yieldPerWave-yieldPerWave(c,b));
   }
   return row;
 }
@@ -841,19 +829,16 @@ export function towerNeeds(c) {
 // v2 growth advice (recommend). Trees are what keep later chapters' wallets full.
 const GROW={
   full:4,        // mean defender level on the front road at which it gets another tower (measured: Lv4 beats Lv2/Lv3 targets in chapters 1-2)
-  trees:2,       // one tree per chapter, at most this many
   treeEarly:4,   // tree levels come first only in a chapter's first waves (invest early, defend late)
   treeBarn:0.9,  // ... and while the barn is at least this full
   treeWaves:8,   // ... and when the level repays itself within this many waves of harvest
   treeLevel1:3,  // chapter 1 trees stop here
 };
-// The open tree plot nearest the hero while a story run has fewer trees than its chapter (at most
-// GROW.trees), at least three attackers and the acorns for a sapling.
+// Recommend the nearest open orchard once three defenders cover the opening.
 function orchardPlot(c) {
   const s=c.s;
-  if (s.mode!=='story' || !s.unlocked.includes('tree') || s.money<levelCost('tree',1)) return null;
-  const trees=s.towers.filter(t=>t.type==='tree').length;
-  if (trees>=Math.min(s.chapter,GROW.trees) || s.towers.length-trees<3 || s.wave.latest<2) return null;
+  if (s.mode!=='story' || !s.unlocked.includes('tree') || s.money<levelCost('tree',1) ||
+      !buildable(s,'tree') || s.towers.length<3 || s.wave.latest<2) return null;
   let best=null;
   for (const p of s.plots) if (p.open && !p.towerId && orchardOf(c,p.id) && (!best || dist2(p,s.hero)<dist2(best,s.hero))) best=p;
   return best;
@@ -863,7 +848,7 @@ function orchardPlot(c) {
 function treeUpgrade(c) {
   const s=c.s;
   if (s.mode!=='story' || s.wave.latestIndex>=GROW.treeEarly || s.barn.hp<GROW.treeBarn*s.barn.maxHp) return null;
-  let best=null, bestWaves=GROW.treeWaves+1e-9;
+  let best=null, bestWaves=Math.min(GROW.treeWaves,wavesLeft(c))+1e-9;
   for (const t of s.towers) {
     if (t.type!=='tree' || t.level>=(s.chapter===1 ? GROW.treeLevel1 : 5) || due(c,t)>s.money) continue;
     const row=info(c,t.id), rows=row.branchChoice ?? [row.next];

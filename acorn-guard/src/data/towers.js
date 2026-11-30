@@ -30,7 +30,7 @@ const roles = (kind, strong, weak, support = null) => ({ kind, strong, weak, sup
 // target (v2.1): the target mode a new tower of the family starts with (default 'first'; the player can change it).
 function family(id, name, role, unlockChapter, baseCost, air, dtype, tags, levels, A, B, target = 'first') {
   return { family: id, name, role, unlockChapter, baseCost, air, dtype, ground: true, ...tags,
-    limit: id === 'tree' ? 5 : null, levels, branches: { A, B }, target };
+    limit: id === 'tree' ? 1 : null, levels, branches: { A, B }, target };
 }
 
 export const TOWERS = {

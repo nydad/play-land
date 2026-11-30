@@ -11,7 +11,7 @@ const orders = [
   [['N3','sling'],['N2','cannon'],['N7','sling'],['T1','tree'],['N5','sling'],['N11','cannon'],['N10','sling']],
   // v2.1: the east trap pops moles up beside the cannon; N1's trap answers the north road's moles (flipped armour later).
   // H1 is high ground between the north and east roads; a sniper there watches both.
-  [['E6','trap'],['E5','cannon'],['E2','fountain'],['E4','sling'],['N1','trap'],['T2','tree'],['H1','sling'],['E3','sling'],
+  [['E6','trap'],['E5','cannon'],['E2','fountain'],['E4','sling'],['N1','trap'],['H1','sling'],['E3','sling'],
     ['E10','sling'],['E11','cannon']],
   // W3's carpet pops the west bend for W4. v2.1: crows fly the west road; W6 guards its outer bend and H2
   // (high ground) watches the north and west roads.
@@ -64,7 +64,9 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   let lastRetries=s.run.retries, retryWave=null, lastWave=s.wave.latest;
   const strategy=good?orders:[homeOpening,...orders.slice(1,4),
     [...orders[4],['N2','mirror'],['N7','mirror']]];
-  const buildOrders=strategy.map(rows=>rows.filter(([id])=>plots.has(id)));
+  const orchard=s.plots.find(p=>p.orchard);
+  const buildOrders=strategy.map(rows=>rows.map(([id,family])=>[family==='tree' ? orchard?.id ?? id : id,family])
+    .filter(([id])=>plots.has(id)));
   // v2: the upgrade merit reads the roads (sim towerNeeds) from chapter 3. Probe controls: `shuffle`
   // builds, from chapter 3, the attacking tower that fits the plot's roads worst (buildOptions fit);
   // `ban` never builds one family and takes its nearest stand-in instead.
@@ -171,7 +173,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       const p=plots.get(id);
       if (!p?.open || p.towerId) continue;
       if (planned==='tree' && (s.wave.latest>=24 || s.chapter>=4 ||
-          s.towers.filter(t=>t.type==='tree').length>=(lazy?1:2))) continue;
+          s.towers.some(t=>t.type==='tree'))) continue;
       const family=pick(id,planned);
       const option=sim.buildOptions(id).find(o=>o.family===family);
       if (!canBuild(option)) continue;

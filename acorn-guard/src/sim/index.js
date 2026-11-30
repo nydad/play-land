@@ -154,7 +154,7 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
     // traps (v2.1): the leaf traps on the road. Never saved: every wave start lays full stocks again.
     fever:{gauge:0,t:0},bosses:[],enemies:[],towers:[],projectiles:[],coins:[],crates:[],pools:[],logs:[],traps:[],
     plots:map.plots.map(p=>({id:p.id,chapter:p.chapter,x:p.x,z:p.z,padX:p.pad[0],padZ:p.pad[1],towerId:null,paid:0,payCarry:0,open:false,
-      ...(p.high && {high:true})})),
+      ...(p.high && {high:true}),...(p.orchard && {orchard:true})})),
     perks:{owned:[],offer:null,pending:0,rerolls:PERK_RULE.rerolls},unlocked:[],openPaths:[],
     stats:{kills:0,leaks:0,collected:0,autoCollected:0,stolen:0,dmgDealt:0,combo:0,bestCombo:0,chapterTimes:[],chapterStats:chapterStats(),picks:[]},endless:{wave:0,current:0},
   };

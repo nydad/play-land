@@ -189,7 +189,7 @@ function validateCheckpoint(c,cp) {
     need(plotIds.has(p.id) && !plots.has(p.id) && whole(p.paid) && num(p.payCarry) && p.payCarry<1);
     plots.set(p.id,p);
   }
-  need(Array.isArray(cp.towers));
+  need(Array.isArray(cp.towers) && cp.towers.filter(t=>t.type==='tree').length<=TOWERS.tree.limit);
   for (const t of cp.towers) {
     const p=plots.get(t.plotId);
     need(p && p.towerId===t.id && whole(t.id,1) && t.id<=MAX_ID && !towerIds.has(t.id));

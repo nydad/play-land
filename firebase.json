@@ -5,7 +5,8 @@
     "ignore": [
       "firebase.json",
       "**/.*",
-      "**/node_modules/**"
+      "**/node_modules/**",
+      "apk/**"
     ],
     "headers": [
       {
@@ -20,6 +21,13 @@
             "value": "nosniff"
           }
         ]
+      }
+    ],
+    "redirects": [
+      {
+        "source": "/apk/:file",
+        "destination": "https://nydad.github.io/play-land/apk/:file",
+        "type": 302
       }
     ]
   }

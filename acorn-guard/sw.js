@@ -1,42 +1,19 @@
-// Offline play for the installed web app. The page (index.html holds the whole game) is network first,
-// so a new deploy reaches players at once; offline, or after 4 s without an answer, the last copy plays.
-// Icons, logo and font are served from the cache and refreshed behind it.
-const CACHE = 'acorn-guard-v2';
-const CORE = ['./', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
-  './apple-touch-icon.png', './logo.webp', './jua.woff2'];
-const PAGE = new URL('./', self.location).href;
-
-self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
-});
+// Retired worker, published as acorn-guard/sw.js on the play land site (build.mjs copies it there).
+// Acorn Guard v2.0 registered its own offline worker for /play-land/acorn-guard/ (cache 'acorn-guard-v2').
+// The site now has one worker at its root (../sw.js). On the next update check this copy replaces the old
+// worker: it deletes the old caches, removes its own registration and reloads the game pages it controls
+// once, so they come back under the root worker. It has no fetch handler: requests go to the network.
+//
+// No reload loop: it never claims a page, so it only reloads pages the old worker controlled, and once it
+// has unregistered, no page loads under it again. A page that registers this file itself (an old copy of
+// the v2.0 page) is not reloaded; this copy just removes itself again.
+self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(key => key.startsWith('acorn-guard-') && key !== CACHE).map(key => caches.delete(key))))
-    .then(() => self.clients.claim()));
-});
-
-function fresh(request) {
-  return fetch(request).then(response => {
-    if (response.ok) {
-      const copy = response.clone();
-      caches.open(CACHE).then(cache => cache.put(request.mode === 'navigate' ? PAGE : request, copy));
-    }
-    return response;
-  });
-}
-function page(request) {
-  const network = fresh(request);
-  const late = new Promise(resolve => setTimeout(resolve, 4000)).then(() => caches.match(PAGE));
-  return Promise.race([network.catch(() => caches.match(PAGE)), late.then(hit => hit || network)])
-    .then(response => response || network);
-}
-self.addEventListener('fetch', event => {
-  const request = event.request;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
-  if (request.mode === 'navigate') { event.respondWith(page(request)); return; }
-  event.respondWith(caches.match(request).then(hit => {
-    const network = fresh(request);
-    if (hit) { network.catch(() => {}); return hit; }
-    return network;
-  }));
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith('acorn-guard-')).map(key => caches.delete(key)));
+    await self.registration.unregister();
+    const pages = await self.clients.matchAll({ type: 'window' });
+    await Promise.all(pages.map(client => Promise.resolve().then(() => client.navigate(client.url)).catch(() => null)));
+  })());
 });

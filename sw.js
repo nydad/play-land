@@ -1,0 +1,107 @@
+// play land 1.0.0 · acorn-guard 2.1.0 · tuna-land 4.1.0 · build 34dc4cf922ec (hub/build.mjs)
+// play land: one service worker for the hub and both games (scope ./, the site root).
+// Pages are network first, so a new deploy reaches players at once; offline, after 4 s without an answer, or when
+// the server answers with an error, the last copy opens. The site's other files come from the cache and are
+// refreshed behind it. Installing stores the hub and both games, so after one online visit the installed app opens
+// every game offline. A file that fails to download does not stop the install: later page loads fetch what is missing.
+// Tuna Land's font (Google Fonts) is stored as it is fetched; offline with no copy the game uses its fallback.
+const CACHE = 'play-land-v1';
+// The site's files, filled in by build.mjs. A page is stored under its folder ('./acorn-guard/').
+const PRECACHE = ["./","./apple-touch-icon.png","./hub.css?v=faa5dc1b7821","./hub.js?v=e733affe7939","./icon-192.png","./icon-512.png","./icon-maskable-192.png","./icon-maskable-512.png","./icon.svg","./manifest.webmanifest","./acorn-guard/","./acorn-guard/apple-touch-icon.png","./acorn-guard/icon-192.png","./acorn-guard/icon-512.png","./acorn-guard/icon.svg","./acorn-guard/Jua-OFL.txt","./acorn-guard/jua.woff2","./acorn-guard/logo.webp","./acorn-guard/manifest.webmanifest","./tuna-land/","./tuna-land/apple-touch-icon.png","./tuna-land/icon-192.png","./tuna-land/icon-512.png","./tuna-land/icon.svg","./tuna-land/logo.webp","./tuna-land/manifest.webmanifest"];
+const SCOPE = new URL('./', self.location).href;
+const APK = new URL('./apk/', self.location).href;
+const FONTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
+const TIMEOUT = 4000;
+const TOP_UP_EVERY = 60000;
+
+// Downloads the files into the cache one by one. One that fails (a 404, a dropped connection) is skipped and its
+// old copy, if any, stays: one bad file never costs the whole offline copy. A redirected answer is not stored
+// (served for a page it would fail).
+function store(paths) {
+  return caches.open(CACHE).then(cache => Promise.all(paths.map(path => fetch(new Request(path, { cache: 'no-cache' }))
+    .then(response => response.ok && !response.redirected ? cache.put(path, response) : null)
+    .catch(() => null))));
+}
+// After an install that missed some files: fetches the listed files the cache still lacks (at most once a minute).
+let toppedUp = 0;
+function topUp() {
+  if (Date.now() - toppedUp < TOP_UP_EVERY) return Promise.resolve();
+  toppedUp = Date.now();
+  return caches.open(CACHE)
+    .then(cache => Promise.all(PRECACHE.map(path => cache.match(path).then(hit => hit ? null : path))))
+    .then(missing => store(missing.filter(Boolean)))
+    .catch(() => {});
+}
+// Drops stored copies of this site's files that the list no longer has (an old hub.css?v=…), but only when every
+// listed file is stored: after an install that missed some, the last working copy stays.
+async function tidy() {
+  const cache = await caches.open(CACHE);
+  const listed = new Set(PRECACHE.map(path => new URL(path, SCOPE).href));
+  const requests = await cache.keys();
+  const have = new Set(requests.map(request => request.url));
+  if ([...listed].some(url => !have.has(url))) return;
+  await Promise.all(requests.filter(request => request.url.startsWith(SCOPE) && !listed.has(request.url))
+    .map(request => cache.delete(request)));
+}
+
+self.addEventListener('install', event => {
+  event.waitUntil(store(PRECACHE).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(key => key.startsWith('play-land-') && key !== CACHE).map(key => caches.delete(key))))
+    .then(tidy)
+    .catch(() => {})
+    .then(() => self.clients.claim()));
+});
+
+// Fetches and stores a copy of a good answer. The copy is taken before the page reads the body.
+function fetchAndStore(request, key) {
+  const network = fetch(request);
+  const stored = network.then(response => {
+    if (response.status !== 200 && response.type !== 'opaque') return;
+    const copy = response.clone();
+    return caches.open(CACHE).then(cache => cache.put(key, copy));
+  }).catch(() => {});
+  return [network, stored];
+}
+
+// One copy per page whatever the query: '…/acorn-guard/?nosave' opens the stored '…/acorn-guard/'.
+function page(event, url) {
+  const key = url.origin + url.pathname.replace(/index\.html$/, '');
+  const [network, stored] = fetchAndStore(event.request, key);
+  event.waitUntil(stored.then(topUp));
+  const cached = () => caches.match(key);
+  // A server error (the host is down) opens the stored copy too, when there is one. Redirects pass through.
+  const answer = network.then(response => response.ok || response.type === 'opaqueredirect' ? response
+    : cached().then(hit => hit || response));
+  const late = new Promise(resolve => setTimeout(resolve, TIMEOUT)).then(cached);
+  return Promise.race([answer.catch(cached), late.then(hit => hit || answer)]).then(response => response || answer);
+}
+
+function file(event) {
+  const [network, stored] = fetchAndStore(event.request, event.request);
+  event.waitUntil(stored);
+  return caches.match(event.request).then(hit => hit || network);
+}
+
+// Offline with no stored stylesheet: an empty one, so the game keeps its fallback font without an error.
+function font(event, url) {
+  const [network, stored] = fetchAndStore(event.request, event.request);
+  event.waitUntil(stored);
+  return caches.match(event.request).then(hit => hit || network.catch(error => {
+    if (url.hostname === 'fonts.googleapis.com') return new Response('', { headers: { 'Content-Type': 'text/css' } });
+    throw error;
+  }));
+}
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET' || request.headers.has('range')) return;
+  const url = new URL(request.url);
+  if (url.origin === self.location.origin) {
+    // Only this site; never a worker script or an APK download.
+    if (!url.href.startsWith(SCOPE) || url.href.startsWith(APK) || url.pathname.endsWith('/sw.js')) return;
+    event.respondWith(request.mode === 'navigate' ? page(event, url) : file(event));
+  } else if (FONTS.includes(url.hostname)) event.respondWith(font(event, url));
+});

@@ -21,14 +21,14 @@ const LIMITS = {
   leak: [1, 0.22], rush: [1, 0.7], honey: [1, 0.3], honeyReady: [1, 1], evolve: [1, 1],
 };
 const DEFAULT_LIMIT = [2, 0.12];
+// What the slot machine and the star roulette tell the UI to sound (main.js onCrateResult).
+const REWARDS = ['shower', 'ult', 'fever', 'xp', 'rain', 'starSpin', 'starUp', 'starJackpot'].map(name => 'reward-' + name);
 const MELODIC = new Set([
   'gold', 'coin', 'pay', 'upgrade', 'sell', 'level', 'pick', 'ready', 'toad',
   'horn', 'rally', 'waveClear', 'call', 'alarm', 'bossDefeat', 'chapterClear', 'victory', 'lost', 'chapter', 'combo',
-  'goldDrop', 'jackpot', 'luckyStar', 'feverStart', 'feverChime', 'reward-shower', 'reward-ult', 'reward-fever',
-  'reward-star', 'reward-xp', 'reward-rain', 'reward-starSpin', 'reward-starUp', 'reward-starJackpot', 'evolve', 'leak', 'honeyReady',
+  'goldDrop', 'jackpot', 'luckyStar', 'feverStart', 'feverChime', ...REWARDS, 'evolve', 'leak', 'honeyReady',
 ]);
-const UI = new Set(['click', 'open', 'close', 'error', 'reward-shower', 'reward-ult',
-  'reward-fever', 'reward-star', 'reward-xp', 'reward-rain', 'reward-starSpin', 'reward-starUp', 'reward-starJackpot']);
+const UI = new Set(['click', 'open', 'close', 'error', ...REWARDS]);
 const SHOTS = {
   sniper: 'sniper', rapid: 'rapid', chestnut: 'cannon', mortar: 'mortar', spike: 'spike', jet: 'jet',
   bee: 'bee', hornet: 'hornet', ultCone: 'falling',

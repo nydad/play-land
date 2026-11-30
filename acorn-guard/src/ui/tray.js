@@ -2,7 +2,7 @@ import {art,button,el,flag,label,visible,number,meter,bar,keepTogether} from './
 import {FOOTPRINT,STAR} from '../data/constants.js';
 import {starBonus,symbolOf} from '../sim/luck.js';
 import {isStarTrait,starLine,STAR_RESULT} from '../data/text.js';
-import {roles,strongLine,weakLine,THREAT_LONG,recommendedBuild} from './counters.js';
+import {roles,roleSpans,strongLine,THREAT_LONG,recommendedBuild} from './counters.js';
 import {byRoad,hillRange,road} from './briefing.js';
 
 const modes=['first','strong','close','last'];
@@ -51,10 +51,7 @@ function hintLine(money,info,{due,paying,starNext,picking}) {
 
 function roleChips(node,family,source,branchId=source?.branchId) {
   const r=roles(family,source,branchId);
-  node.replaceChildren();
-  if(r.strong.length) node.append(el('span','good',strongLine(r.strong)));
-  if(r.weak.length) node.append(el('span','weak',weakLine(r.weak)));
-  if(r.support) node.append(el('span','support',r.support));
+  node.replaceChildren(...roleSpans(r,true));
   const words=[r.strong.length && r.strong.map(t=>THREAT_LONG[t]).join('·')+'에 강해요',
     r.weak.length && r.weak.map(t=>THREAT_LONG[t]).join('·')+'에 약해요'].filter(Boolean).join(' / ');
   node.title=words;

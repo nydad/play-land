@@ -155,7 +155,6 @@ export const effects = {
   'reward-shower': s => tune(s, [86, 81, 78, 86], .045),
   'reward-ult': s => { brass(s, 69, 0, .12, .09); brass(s, 81, .10, .24, .10); },
   'reward-fever': s => tune(s, [66, 73, 78, 85], .057),
-  'reward-star': s => effects.luckyStar(s),
   'reward-xp': s => tune(s, [66, 69, 74], .09, {gain:.086}),
   'reward-rain': s => { for (const [i, n] of [93, 90, 86, 81].entries()) bell(s, hz(n), i*.085, .062); },
   // v2.2: a star upgrade's roulette lands on a stat: a bright rising sparkle.

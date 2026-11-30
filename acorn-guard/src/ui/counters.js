@@ -1,5 +1,6 @@
 import {TOWERS,TOWER_ORDER} from '../data/towers.js';
 import {ENEMIES,TRANSFORMS} from '../data/enemies.js';
+import {el} from './dom.js';
 
 // Threat tags of the v1.2 role table (CONTRACT §20.1 with §20.D D1; data ROLE_TAGS), in display order.
 export const THREATS=['swarm','fast','armored','flying','hidden','tank'];
@@ -42,6 +43,14 @@ const threatList=tags=>tags.map(tag=>THREAT_NAMES[tag]).join('·');
 // Role chips read as sentences: "떼·갑옷에 강해요" / "빠른 적·하늘에 약해요".
 export const strongLine=tags=>threatList(tags)+'에 강해요';
 export const weakLine=tags=>threatList(tags)+'에 약해요';
+// The chips of a tower's matchups, ready to append: strong against, weak against and, with `support`, its support role.
+export function roleSpans(r,support=false) {
+  const chips=[];
+  if(r.strong.length) chips.push(el('span','good',strongLine(r.strong)));
+  if(r.weak.length) chips.push(el('span','weak',weakLine(r.weak)));
+  if(support && r.support) chips.push(el('span','support',r.support));
+  return chips;
+}
 // Unlocked families that are strong against a threat, in tray order.
 export function countersFor(threat,unlocked) {
   return TOWER_ORDER.filter(f=>unlocked.includes(f) && roles(f).strong.includes(threat));

@@ -5,7 +5,7 @@ import { removeEnemy, spawn, queueReinforcements, waveHp } from './enemies.js';
 import { payload, areaHit, poison, charge } from './combat.js';
 import { stat } from './perks.js';
 import { reconcilePrices, towerMemory } from './towers.js';
-import { addBuff, killFever, rollSlot, startFever } from './luck.js';
+import { BUFF_KEYS, addBuff, killFever, rollSlot, startFever } from './luck.js';
 
 export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25) {
   if (amount<=0) return 0;
@@ -297,7 +297,7 @@ function openCrate(c,q) {
       }
       break;
     case 'jackpot':
-      for (const key of ['dmg','rate','range','cheap']) buff(key,SLOT.size[key]);
+      for (const key of BUFF_KEYS) buff(key,SLOT.size[key]);
       fever(SLOT.feverTime);
       acorns(purse*SLOT.jackpotPurse,true);
       break;

@@ -7,7 +7,7 @@ import {art,button,el,keepTogether,number} from './dom.js';
 import {PACES,checkAdminPassword,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord} from './share.js';
 import {SYNERGIES} from '../data/synergies.js';
 import {CRATE,ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE,retryGiftOf} from '../data/constants.js';
-import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,strongLine,weakLine,threatExamples} from './counters.js';
+import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,roleSpans,threatExamples} from './counters.js';
 import {ownedCards,perkCopy} from './perk-effects.js';
 import {feverNotice,feverFill} from './luck.js';
 import {briefCounter,chapterBrief,endlessBrief,hillRange,roadNames,siteLine,tierColor} from './briefing.js';
@@ -314,8 +314,7 @@ export function makeScreens(overlay, game, api) {
       if(locked(family)) {row.classList.add('locked');row.append(el('small','ag-lock',opens(family)));}
       if(r.strong.length || r.weak.length) {
         const chips=el('div','ag-roles');
-        if(r.strong.length) chips.append(el('span','good',strongLine(r.strong)));
-        if(r.weak.length) chips.append(el('span','weak',weakLine(r.weak)));
+        chips.append(...roleSpans(r));
         row.append(chips);
       }
       for(const b of Object.values(t.branches)) {
@@ -324,8 +323,7 @@ export function makeScreens(overlay, game, api) {
         const own=(b.strong || b.weak) ? roles(family,null,b.id) : null;
         if(own && (own.strong.join()!==r.strong.join() || own.weak.join()!==r.weak.join())) {
           const chips=el('span','ag-roles');
-          if(own.strong.length) chips.append(el('span','good',strongLine(own.strong)));
-          if(own.weak.length) chips.append(el('span','weak',weakLine(own.weak)));
+          chips.append(...roleSpans(own));
           branch.append(chips);
         }
         row.append(branch);

@@ -143,7 +143,7 @@ html, body {
 .ag-tools { position: absolute; right: 0; top: 0; display: flex; gap: 7px; }
 #ui .ag-tools button { padding: 5px; width: 46px; height: 46px; border-radius: 17px; display: grid; place-items: center; }
 .ag-tools .ag-icon { width: 27px; height: 27px; }
-/* v2.1 play speed: 1× / 1.5× / 2×, lit while the forest runs fast. */
+/* Play speed button (admin mode only): 1× / 2×, lit while the forest runs fast. */
 #ui .ag-tools .ag-speed { width: auto; min-width: 46px; padding: 3px 6px; font-size: 17px; letter-spacing: -.03em; }
 #ui .ag-tools .ag-speed.fast { background: var(--gold); }
 /* 초소 설명 (3.0.6): the book icon with its short name beneath, so it reads as a button and not as a decoration. */
@@ -752,8 +752,6 @@ html, body {
   .ag-tools {gap:3px;}
   #ui .ag-tools button {width:44px;height:44px;border-radius:15px;}
   #ui .ag-tools .ag-speed {width:auto;min-width:32px;padding:2px;font-size:13px;letter-spacing:-.05em;}
-  .ag-guide-btn .ag-icon {width:22px;height:22px;}
-  .ag-guide-btn small {font-size:10px;}
   .ag-guide-btn .ag-icon {width:22px;height:22px;}
   .ag-guide-btn small {font-size:10px;}
   .ag-wallet {min-height:23px;height:23px;padding-block:0;font-size:17px;border-radius:10px;box-shadow:0 2px 0 #805a35;}

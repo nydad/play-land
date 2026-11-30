@@ -267,12 +267,15 @@ export function createView(canvas, options = {}) {
       case 'waveMod':
         if (e.kind === 'gold') goldWaves.add(e.wave);
         break;
-      case 'chapterStart':
-        if ((!load || e.chapter > 1) && s.mode !== 'endless' && e.newPaths?.length) {
-          terrain.start(s, e.newPaths, e.chapter);
+      case 'chapterStart': {
+        camera.overview = true;
+        camera.snap = true;
+        if ((!load || e.chapter > 1) && s.mode !== 'endless') {
+          if (e.newPaths?.length) terrain.start(s, e.newPaths, e.chapter);
           camera.open(e.newPaths, CHAPTERS[e.chapter - 1]?.tour);
         }
         break;
+      }
       case 'bossAbility':
         if (e.ability === 'intro') {
           camera.boss(e.id, e.x, e.z);
@@ -342,13 +345,6 @@ export function createView(canvas, options = {}) {
         fx.sparkles(h.x, 1.1, h.z, 22, 3.4, false, 0.6);
         break;
       }
-      case 'spawn':
-        if (e.bush) {
-          const animal=enemies.find(e.id);
-          terrain.bushSpawn(e,animal?.yaw ?? 0);
-          if (animal && enemies.byId.has(e.id)) enemies.bushSpawns.add(e.id);
-        }
-        break;
       case 'transform':
         fx.ring(e.x,e.z,1.4,0xb4ef83,0.65);
         fx.sparkles(e.x,0.8,e.z,14,1.4,false,0.6);
@@ -689,8 +685,9 @@ export function createView(canvas, options = {}) {
     camera.update(s, realDt, feel);
     stage.lightAt(camera.point, camera.distance);
     terrain.update(s, dt, clock);
-    // The burrow arrows grow with the camera distance so the overview still shows them.
-    roads.update(s, dt, clock, Math.min(2.6, Math.max(1, camera.distance / 48)));
+    // Scale the marker in world units to about 18 CSS pixels.
+    const markerScale=18 * 2 * camera.distance * camera.halfFov / (camera.h * 1.35);
+    roads.update(s, dt, clock, markerScale);
     ambient.update(s,clock*feel.motion,camera.point);
     drawPools(s, dt);
     hornWave(s, dt);
@@ -742,6 +739,7 @@ export function createView(canvas, options = {}) {
     },
     setOverview(on) {
       camera.overview = !!on;
+      if (!on) camera.tour = null;
     },
     setRecommend(plotId) {
       village.recommend = plotId ?? null;

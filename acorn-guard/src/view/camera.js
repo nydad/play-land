@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FEEL } from './feel.js';
+import { clearingFrame, FOV, PITCH } from './framing.js';
 export { routes as routesOf } from '../sim/world.js';
 
 // Out contains x,z and the tangent yaw. Distances follow the sim's polyline exactly.
@@ -20,13 +21,12 @@ export class CameraFollow {
   constructor(map, routes) {
     this.map = map;
     this.routes = routes;
-    this.camera = new THREE.PerspectiveCamera(34, 1, 0.25, 600);
+    this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.25, 600);
     this.point = new THREE.Vector3();
     this.projected = new THREE.Vector3();
     this.screenPoint = {};
     this.sample = {};
-    this.overview = false;
-    this.pitch = THREE.MathUtils.degToRad(55);
+    this.pitch = PITCH;
     this.zoom = 1;
     this.resize(1, 1);
     this.reset();
@@ -35,6 +35,7 @@ export class CameraFollow {
     this.w = w;
     this.h = h;
     this.camera.aspect = w / h;
+    this.frame = null;
     this.camera.updateProjectionMatrix();
     this.halfFov = Math.tan((this.camera.fov * Math.PI) / 360);
   }
@@ -48,8 +49,7 @@ export class CameraFollow {
     this.bossId = null;
     this.tour = null;
     this.tourSeconds = null;
-    this.tourLeg = 0;
-    this.overview = false;
+    this.overview = true;
   }
   // The intro sweep (§20.19): CHAPTERS[].tour { paths, seconds } lists the lanes to follow from
   // their burrows to the barn, one after another within `seconds`. Without it, the first new
@@ -60,7 +60,6 @@ export class CameraFollow {
       .map((id) => this.routes.get(id)).filter((route) => route && route.length > 0);
     this.tour = legs.length ? legs : null;
     this.tourSeconds = Number.isFinite(tour?.seconds) && tour.seconds > 0 ? tour.seconds : null;
-    this.tourLeg = 0;
     this.tourT = 0;
     this.snap = !!this.tour;
   }
@@ -75,16 +74,6 @@ export class CameraFollow {
     this.ultZ = z;
     this.ultRadius = radius;
     this.ultTime = FEEL.ultFrameTime;
-  }
-  // Fit the ground rectangle in perspective, leaving room for the HUD above the far edge.
-  fitGround(left, top, right, bottom, x, z) {
-    const near = bottom - z, far = z - top;
-    const sin = Math.sin(this.pitch), cos = Math.cos(this.pitch);
-    return Math.max(
-      Math.max(right - x, x - left) / (this.halfFov * this.camera.aspect * 0.94) + near * cos,
-      near * (sin / (this.halfFov * 0.88) + cos),
-      far * (sin / (this.halfFov * 0.74) - cos),
-    );
   }
   update(s, dt, feel) {
     const h = s.hero,
@@ -118,27 +107,36 @@ export class CameraFollow {
       const home = Math.max(0, 1 - Math.hypot(h.x - hx, h.z - hz) / 6);
       z += (this.map.barn.z - hz) * 0.5 * home;
     }
-    if (this.tour && s.phase !== 'chapterIntro') this.tour = null;
+    if (this.tour && s.phase !== 'chapterIntro') {
+      this.tour=null;
+      this.snap=true;
+    }
+    const chapter=s.mode==='endless' ? Infinity : s.chapter;
+    if (!this.frame || this.frameChapter!==chapter) {
+      this.frame=clearingFrame(this.map.regions,chapter,a);
+      this.frameChapter=chapter;
+    }
     if (s.phase === 'victory') {
       x = s.barn.x;
       z = s.barn.z + 2.4;
       // Keep both the seated pair and the fireworks in frame even after a close zoom.
       distance = Math.max(20, width * 0.86 / (2 * this.halfFov * a));
     } else if (this.overview) {
-      let left = Infinity,
-        right = -Infinity,
-        top = Infinity,
-        bottom = -Infinity;
-      for (const r of this.map.regions) {
-        if (r.chapter > s.chapter && s.mode !== 'endless') continue;
-        left = Math.min(left, r.rect[0]);
-        right = Math.max(right, r.rect[2]);
-        top = Math.min(top, r.rect[1]);
-        bottom = Math.max(bottom, r.rect[3]);
-      }
-      x = (left + right) / 2;
-      z = (top + bottom) / 2;
-      distance = this.fitGround(left - 2, top - 4, right + 2, bottom + 2, x, z);
+      const frame=this.frame;
+      x=frame.x; z=frame.z;
+      if (this.tour) {
+        const total=this.tourSeconds ?? FEEL.tourTime;
+        const progress=Math.min(1,this.tourT/total), leg=Math.min(this.tour.length-1,Math.floor(progress*this.tour.length));
+        const u=progress*this.tour.length-leg, route=this.tour[leg];
+        sampleRoute(route,u*u*(3-2*u)*route.length,this.sample);
+        // Each sweep starts and ends on the clearing. Keep the orchard in the opening shot.
+        const focus=Math.sin(Math.PI*u)**2*(chapter===1 ? 0.18 : 0.65);
+        x=THREE.MathUtils.lerp(x,this.sample.x,focus);
+        z=THREE.MathUtils.lerp(z,this.sample.z,focus);
+        distance=THREE.MathUtils.lerp(frame.distance,distance,chapter===1 ? 0 : focus);
+        this.tourT+=dt;
+        if (this.tourT>=total) this.tour=null;
+      } else distance=frame.distance;
     } else if (feel.level > 0) {
       x = h.x;
       z = h.z;
@@ -161,29 +159,6 @@ export class CameraFollow {
       x = b?.x ?? this.bossX;
       z = b?.z ?? this.bossZ;
       distance *= 0.71;
-    } else if (this.tour) {
-      const opening = s.chapter === 1 && s.mode !== 'endless';
-      const total = this.tourSeconds ?? (opening ? FEEL.openingTourTime : FEEL.tourTime);
-      const per = total / this.tour.length;
-      const leg = Math.min(this.tour.length - 1, Math.floor(this.tourT / per));
-      // Cut, not glide, from one lane's barn end to the next lane's burrow.
-      if (leg !== this.tourLeg) { this.tourLeg = leg; this.snap = true; }
-      const route = this.tour[leg];
-      const k = Math.min(1, (this.tourT - leg * per) / per);
-      const u = k * k * (3 - 2 * k);
-      sampleRoute(route, u * route.length, this.sample);
-      x = this.sample.x;
-      z = this.sample.z;
-      if (opening && leg === this.tour.length - 1) {
-        // Chapter 1 opening (§20.19): start at the north burrow, glide down the lane and settle on
-        // the barn. The camera waits there until control starts, then returns to the hero.
-        const b = this.map.barn;
-        x = THREE.MathUtils.lerp(x, b.x, u * u);
-        z = THREE.MathUtils.lerp(z, b.z, u * u);
-        distance *= 1.12;
-      }
-      this.tourT += dt;
-      if (this.tourT >= total && !opening) this.tour = null;
     }
     this.bossTime = Math.max(0, this.bossTime - dt);
     const bounds = this.map.bounds;

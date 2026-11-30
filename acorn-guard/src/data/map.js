@@ -171,12 +171,6 @@ function roomForProp(x, z, space, chapter, until) {
   return !decor.some(p => (!p.until || chapter < p.until) && (!until || p.chapter < until)
     && (p.x-x)**2 + (p.z-z)**2 < (space + 0.5*p.s)**2);
 }
-// Story waves never use startD (v1.2), but test and event waves still may. Their temporary
-// bush uses the same physical clearances as the permanent grove and disappears at the next chapter.
-export function canPlaceSpawnBush(x, z, chapter) {
-  return regions.some(r=>r.chapter<=chapter && inside(x,z,r.rect,-1)) &&
-    roomForProp(x,z,0.84,chapter,chapter+1);
-}
 function place(kind, x, z, s, yaw, chapter, until) {
   x = snap(x); z = snap(z);
   const wood = kind.startsWith('maple') || ['pine','hut','windmill','bigMushroom','bunting'].includes(kind);

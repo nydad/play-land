@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { FEEL } from './feel.js';
-import { ORCHARD_IDS } from '../data/map.js';
 import { HILL } from '../art/index.js';
 import { FOOTPRINT } from '../data/constants.js';
 
@@ -156,7 +155,7 @@ export class Village {
     if (!rec) {
       // v2: empty orchard plots show a fenced sapling instead of the build marker.
       // v2.1.1: no pad beside the plot any more; the hero opens a plot by standing next to it (FOOTPRINT.nearRadius).
-      const orchard = ORCHARD_IDS.has(p.id),
+      const orchard = p.orchard,
         base = { root: (orchard ? this.orchardModel : this.baseModel).clone() };
       base.root.position.set(p.x, p.high ? HILL.top : 0, p.z);
       rec = {
@@ -251,7 +250,7 @@ export class Village {
     p.t = time;
     if (s.phase === 'victory') {
       p.t = this.fx.festivalAge;
-      root.position.set(s.barn.x - 0.5, 0, s.barn.z + 5.1);
+      root.position.set(s.barn.x + 1.1, 0, s.barn.z + 7.6);
       root.rotation.y = 1.95;
       p.speed = 0;
       p.cheering = true;

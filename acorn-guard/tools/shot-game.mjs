@@ -66,7 +66,7 @@ async function captureCompactMap(page) {
     dock.sim.cmd({type:'skipIntro'});
     dock.speed(0.05);
   });
-  for (const [width,height] of [[390,844],[320,568],[1366,768]]) {
+  for (const [width,height] of [[390,844],[740,360],[320,568],[1366,768]]) {
     await page.setViewportSize({width,height});
     await delay(800);
     const frame = await page.evaluate(async () => {
@@ -75,13 +75,32 @@ async function captureCompactMap(page) {
       const b = MAP.barn, n = MAP.paths.find(p=>p.id==='N');
       return {
         barn: screen(b.x,0,b.z+b.r) && screen(b.x,6,b.z),
-        lane: n.points.slice(1,-1).some(([x,z])=>screen(x,.1,z)),
+        mouth: screen(n.points[0][0],2,n.points[0][1]),
+        sign: [...document.querySelectorAll('.ag-field-tag:not([hidden])')].some(el=>el.textContent==='나무 심는 곳'),
         plots: MAP.plots.filter(p=>p.chapter===1 && screen(p.x,0,p.z) && screen(p.pad[0],0,p.pad[1])).map(p=>p.id),
       };
     });
     console.log(width+'x'+height, frame);
     await capture(page, 'compact-start-'+width);
-    if (!frame.barn || !frame.lane || frame.plots.length < 2) framingFailures.push(width);
+    if (!frame.barn || !frame.mouth || !frame.sign || !['N3','T1'].every(id=>frame.plots.includes(id))) framingFailures.push(width);
+  }
+  await page.setViewportSize({width:390,height:844});
+  for (const level of [1,2]) {
+    await page.evaluate(async level => {
+      const {MAP}=await import('/src/data/map.js'), sim=window.acornDock.sim, s=sim.state;
+      const orchard=s.plots.find(p=>p.id==='T1');
+      const angle=Math.atan2(orchard.padX-orchard.x,orchard.padZ-orchard.z);
+      s.hero.x=orchard.x+1.55*Math.sin(angle);
+      s.hero.z=orchard.z+1.55*Math.cos(angle);
+      sim.step(.1);
+      const cmd=level===1 ? {type:'build',family:'tree'} : {type:'upgrade'};
+      if (!sim.cmd({...cmd,plotId:'T1'}).ok) throw new Error('Orchard interaction failed');
+      [s.hero.x,s.hero.z]=MAP.heroStart;
+      sim.step(.1);
+    },level);
+    await page.waitForFunction(level=>[...document.querySelectorAll('.ag-field-tag:not([hidden])')]
+      .some(el=>el.textContent==='도토리 나무 Lv'+level),level,{timeout:4000});
+    await capture(page,'compact-orchard-lv'+level);
   }
   for (const chapter of [3,5]) {
     await page.evaluate(async ch => {
@@ -94,11 +113,12 @@ async function captureCompactMap(page) {
       dock.speed(1);
       // Stage completed chapters in this unsaved practice run. Construction,
       // chapter gifts, newly opened roads and retiring gates use the game commands.
-      const posts=[['N5','sling'],['E2','fountain'],['W4','hive'],['S2','shroom']];
+      const posts=[['N3','sling'],['E3','trap'],['W3','trap'],['S2','shroom']];
       while (s.chapter < ch) {
         const [id,family]=posts[s.chapter-1], pad=s.plots.find(p=>p.id===id);
         s.phase='chapterClear';
-        s.hero.x=pad.padX; s.hero.z=pad.padZ;
+        const angle=Math.atan2(pad.padX-pad.x,pad.padZ-pad.z);
+        s.hero.x=pad.x+1.55*Math.sin(angle); s.hero.z=pad.z+1.55*Math.cos(angle);
         sim.setMove(0,0);
         sim.step(.25);
         if (!sim.cmd({type:'build',plotId:id,family}).ok) throw new Error('Could not build on '+id);
@@ -109,11 +129,19 @@ async function captureCompactMap(page) {
       [s.hero.x,s.hero.z]=MAP.heroStart;
     },chapter);
     await page.waitForFunction(() => window.acornDock.state().phase==='build');
-    await page.getByRole('button',{name:'숲 전체 보기'}).click();
     await page.waitForSelector('[aria-label="대장에게 돌아가기"][aria-pressed="true"]',{timeout:3000});
-    await delay(1700);
-    await capture(page, 'compact-ch'+chapter+'-overview');
-    await page.getByRole('button',{name:'대장에게 돌아가기'}).click();
+    for(const [width,height] of [[390,844],[740,360]]) {
+      await page.setViewportSize({width,height});
+      await delay(800);
+      const visible=await page.evaluate(async()=>{
+        const {MAP}=await import('/src/data/map.js'), dock=window.acornDock;
+        return MAP.burrows.filter(b=>b.chapter<=dock.state().chapter)
+          .every(b=>dock.view.worldToScreen(b.x,2,b.z).onScreen);
+      });
+      if(!visible) framingFailures.push('stage '+chapter+' at '+width);
+      await capture(page,'compact-ch'+chapter+'-overview-'+width);
+    }
+
   }
   await page.setViewportSize({width:390,height:844});
   await page.evaluate(() => {
@@ -296,10 +324,9 @@ async function captureDensity(page) {
     const { WAVES }=await import('/src/data/waves.js'), { MAP }=await import('/src/data/map.js');
     const dock=window.acornDock, first=WAVES[0][0], groups=first.groups, start=MAP.heroStart;
     try {
-      const north=MAP.paths.find(p=>p.id==='N').points;
-      const startD=Math.hypot(north[1][0]-north[0][0],north[1][1]-north[0][1])+1;
-      first.groups=[{enemy:'ant',path:'N',count:48,interval:.15,startD,delay:10,elite:false}];
-      MAP.heroStart=MAP.plots.find(p=>p.id==='N1').pad;
+      const plot=MAP.plots.find(p=>p.id==='N3'), angle=Math.atan2(plot.pad[0]-plot.x,plot.pad[1]-plot.z);
+      first.groups=[{enemy:'ant',path:'N',count:48,interval:.15,delay:10,elite:false}];
+      MAP.heroStart=[plot.x+1.55*Math.sin(angle),plot.z+1.55*Math.cos(angle)];
       dock.jump(1);
     } finally {first.groups=groups; MAP.heroStart=start;}
     dock.sim.cmd({type:'skipIntro'});
@@ -310,8 +337,9 @@ async function captureDensity(page) {
     dock.view.render=()=>{
       render();
       const s=dock.state();
-      if (!built && s.hero.padPlotId==='N1') built=dock.sim.cmd({type:'build',plotId:'N1',family:'cannon'}).ok;
-      if (s.towers[0]?.level>=2 && s.hero.x>s.plots.find(p=>p.id==='N1').padX-1.7) dock.ui.move.x=-1;
+      if (!built && s.hero.padPlotId==='N3') built=dock.sim.cmd({type:'build',plotId:'N3',family:'cannon'}).ok;
+      if (built && s.towers[0]?.level===1) dock.sim.cmd({type:'upgrade',plotId:'N3'});
+      if (s.towers[0]?.level>=2 && s.hero.x>s.plots.find(p=>p.id==='N3').padX-1.7) dock.ui.move.x=-1;
       else dock.ui.move.x=0;
       if (!data.keepOffer && s.phase==='perk') dock.sim.cmd({type:'pickPerk',offerId:s.perks.offer.id,index:0});
     };
@@ -348,7 +376,7 @@ async function captureDensity(page) {
   },idleImages.map(im=>im.toString('base64')));
   await events.evaluate(data=>{data.stopAt=10.82;window.resumeCapture();});
   await page.waitForFunction(()=>window.acornDock.state().t>=10.82,undefined,{polling:80,timeout:15000});
-  await shot('bush-swarm');
+  await shot('burrow-swarm');
   await events.evaluate(data=>{data.stopAt=0;data.watch=true;window.resumeCapture();});
   await page.waitForFunction(data=>data.blast,events,{polling:100,timeout:25000});
   await page.evaluate(()=>window.advanceCapture(1/30));
@@ -504,7 +532,6 @@ export default { ...project, cacheDir: ${JSON.stringify(join(temp, 'cache'))}, s
       }
     }
     if (!readability && label === 'chapter5') {
-      await page.keyboard.press('Tab');
       await delay(1600);
       await capture(page, 'chapter5-overview');
       await page.keyboard.press('Tab');

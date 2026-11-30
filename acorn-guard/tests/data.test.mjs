@@ -7,6 +7,7 @@ import { CHAPTERS } from '../src/data/chapters.js';
 import { WAVES } from '../src/data/waves.js';
 import { PERKS } from '../src/data/perks.js';
 import { ENEMY_INTRO, TIPS } from '../src/data/text.js';
+import { clearingFrame, FOV, PITCH } from '../src/view/framing.js';
 import { MAP } from '../src/data/map.js';
 import { routes, coverage } from '../src/sim/world.js';
 import { ENDLESS, HIGH_GROUND, TRAP } from '../src/data/constants.js';
@@ -151,4 +152,27 @@ test('v2.1: every plot open from chapter 2 whose Lv1 leaf trap reaches a road ha
 test('elite introduction and tip explain the crown and its reward',()=>{
   assert.equal(ENEMY_INTRO.elite,'왕관 쓴 정예 · 네 배 튼튼하고 더 세게 물어요 · 도토리도 세 배');
   assert.ok(TIPS.some(t=>t.includes('정예') && t.includes('도토리')));
+});
+
+test('stage overview fits every open clearing, mouth and six-metre canopy on both phone orientations',()=>{
+  const tan=Math.tan(FOV*Math.PI/360);
+  for (const [width,height,distances] of [[390,844,[123,190,211,211,215]],[844,390,[89,89,95,100,100]],[740,360,[89,89,95,100,100]]]) {
+    const aspect=width/height;
+    for (const {id} of CHAPTERS) {
+      const frame=clearingFrame(MAP.regions,id,aspect);
+      assert.equal(frame.distance,distances[id-1]);
+      if (id===1) assert.deepEqual([frame.x,frame.z],[-4.75,-12.5]);
+      if (id===5) assert.deepEqual([frame.x,frame.z],[0.5,-10]);
+      const fits=(x,y,z)=>{
+        const dz=z-frame.z, depth=frame.distance-dz*Math.cos(PITCH)-y*Math.sin(PITCH);
+        assert.ok(Math.abs(x-frame.x)/depth<=tan*aspect*.88);
+        assert.ok(Math.abs(y*Math.cos(PITCH)-dz*Math.sin(PITCH))/depth<=tan*.68);
+      };
+      for (const {rect,chapter} of MAP.regions) if (chapter<=id)
+        for (const x of [rect[0],rect[2]]) for (const z of [rect[1],rect[3]]) for (const y of [0,6]) fits(x,y,z);
+      for (const b of MAP.burrows) if (b.chapter<=id) fits(b.x,3,b.z);
+      const tree=MAP.plots.find(p=>p.orchard);
+      fits(tree.x,2.2,tree.z);
+    }
+  }
 });

@@ -127,7 +127,6 @@ export class Enemies {
     this.clock = 0;
     this.hitClock = 0;
     this.hits = new Map();
-    this.bushSpawns = new Set();
     // v1.2 controller feedback. Routes give the distance left to the barn for the rush "!".
     this.routes = null;
     this.pools = [];
@@ -161,7 +160,6 @@ export class Enemies {
     this.knownBosses.clear();
     this.last.clear();
     this.hits.clear();
-    this.bushSpawns.clear();
     this.staggered.clear();
     this.sticky.clear();
     this.hitClock = 0;
@@ -183,7 +181,6 @@ export class Enemies {
       if (this.stamps.get(e) !== frame) {
         this.byId.delete(e.id);
         this.last.set(e.id, e);
-        this.bushSpawns.delete(e.id);
       }
     this.knownBosses.clear();
     for (const b of s.bosses) this.knownBosses.add(b.id);
@@ -348,7 +345,7 @@ export class Enemies {
       root = rig.root;
     rec.baseY += ((e.hidden ? (e.revealed ? -0.88 : -3.1) : 0) - rec.baseY) * (1 - Math.exp(-dt * 13));
     root.visible = !e.hidden || e.revealed || rec.baseY > -2.6;
-    root.position.set(x, e.y + rec.baseY + ground, z);
+    root.position.set(x, e.y * Math.min(1,e.spawnT/.45) + rec.baseY + ground, z);
     root.rotation.y = e.yaw;
     const k = Math.max(0, 1 - hitAge / FEEL.squashTime);
     // A leaf trap under a boss only makes it squash (bosses are not tossed).
@@ -427,13 +424,11 @@ export class Enemies {
         walk = Math.sin(phase),
         fly = e.flying;
       const hop = e.type === 'toad' ? 0.38 : ant ? 0.19 : 0.067;
-      const sprout = this.bushSpawns.has(e.id) ? Math.min(1, e.spawnT / .32) : 0;
-      if (sprout >= 1) this.bushSpawns.delete(e.id);
       const sticky = this.honeyed(e);
       const rushing = e.rush === true && e.type !== 'toad';
       // Honey drags the feet: a lower hop and a slight squat (§20.16).
       const base = fly ? ground + Math.min(1,e.spawnT / .45) * flyingHeight(e.y, e.id, t) - (sticky ? 0.25 : 0) :
-        ground + Math.abs(walk) * hop * (sticky ? 0.35 : 1) + 1.9*sprout*(1-sprout);
+        ground + Math.abs(walk) * hop * (sticky ? 0.35 : 1);
       // v2.1 enrage (붉은): a hurt red animal runs faster, wears the rush red and throbs.
       const angry = e.angry === true;
       const flash = Math.max(Math.max(0, 1 - hitAge / FEEL.flash), angry ? 0.08 + 0.06 * Math.sin(t * 15 + e.id) : 0) *
@@ -592,8 +587,8 @@ export class Enemies {
         p.hitT = 99;
         p.t = t;
         if (s.phase === 'victory') {
-          d.x = s.barn.x + 1.65;
-          d.z = s.barn.z + 4.2;
+          d.x = s.barn.x + 3.25;
+          d.z = s.barn.z + 6.7;
           d.yaw = -0.95;
           if (!d.basket) {
             const basket = this.assets.rig('makeCrate');

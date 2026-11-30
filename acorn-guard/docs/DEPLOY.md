@@ -4,7 +4,7 @@
 
 빌드 결과(`npm run build` → `dist/`):
 
-- `index.html`: 게임 전부(코드·스타일 인라인).
+- `index.html`과 `assets/`를 함께 배포한다. 제목 화면, 3D 화면, 연습 봇의 코드와 그림·글꼴 파일은 내용에 따라 이름이 바뀐다.
 - `public/`에서 그대로 복사된 파일: `icon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `manifest.webmanifest`, `logo.webp`(시작 화면 간판), `og.jpg`(링크 미리보기 그림), `jua.woff2`(글꼴)와 `Jua-OFL.txt`, `sw.js`(오프라인용 서비스 워커).
 
 모든 경로는 상대 경로다(`base: './'`). 도메인 맨 위에도, 하위 경로에도 그대로 올라간다. 글꼴까지 함께 들어 있어 게임이 바깥으로 보내는 요청이 없다.
@@ -19,7 +19,7 @@
   - 게임 설정: `public: dist`.
   - 문서는 `Cache-Control: no-cache`, 그림·매니페스트·글꼴은 하루 캐시.
   - 보안 헤더: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`(카메라·마이크·위치 끔), `Content-Security-Policy`.
-  - CSP는 자기 출처만 연다(바깥 출처 없음). 스크립트가 HTML에 인라인이라 `script-src`에 `'unsafe-inline'`이 들어간다.
+  - CSP는 자기 출처만 연다(바깥 출처 없음). `assets/`의 파일에는 1년 캐시가 적용된다.
 - 같은 CSP가 `index.html`의 `<meta http-equiv="Content-Security-Policy">`에도 있다. 헤더 쪽에만 `frame-ancestors 'self'`가 더 붙는다. 둘 중 하나를 고치면 다른 것도 같이 고친다.
 - 링크 미리보기 태그(`og:url`, `og:image`, `twitter:image`)는 `index.html`에 이 주소의 절대 경로로 적혀 있다. 주소를 바꾸면 같이 고친다.
 
@@ -54,8 +54,8 @@ firebase hosting:channel:deploy playtest --only acorn-defense --project nydad-la
 
 - GitHub Pages(<https://nydad.github.io/play-land/>)에서는 허브와 두 게임이 'play land' 앱 하나로 깔린다. 서비스 워커도 사이트 것 하나다. 아래 'play land 사이트'를 본다.
 - 따로 하는 빌드(Firebase, 이 폴더의 `npm run build`)는 이 게임만 '도토리 수비대'로 깔린다. 주소창 없이 전체 화면으로 열린다(`manifest.webmanifest`의 `display: fullscreen`).
-- 오프라인(따로 하는 빌드): `public/sw.js`(https에서만 등록, 안드로이드 앱 안에서는 등록하지 않는다). 페이지(게임 전부가 든 `index.html`)는 인터넷을 먼저 시도하고, 꺼져 있거나 4초 안에 답이 없으면 마지막으로 받은 판을 연다. 아이콘·간판·글꼴은 캐시에서 주고 뒤에서 새로 받는다. 한 번 켠 뒤로는 인터넷 없이도 시작한다.
-- 캐시 이름은 `acorn-guard-v2`다. 아이콘·글꼴처럼 캐시에서 주는 파일을 크게 바꾸면 이름의 숫자를 올린다(옛 캐시는 지운다). 게임 코드는 매번 인터넷을 먼저 보므로 올리지 않아도 된다.
+- 오프라인(따로 하는 빌드): Vite가 `public/sw.js`에 해당 빌드의 전체 파일 목록을 넣는다. https에서만 등록하며 안드로이드 앱 안에서는 등록하지 않는다. 페이지는 인터넷을 먼저 시도하고, 꺼져 있거나 4초 안에 답이 없으면 마지막으로 받은 판을 연다. 설치가 끝나면 인터넷 없이도 3D 화면까지 열 수 있다.
+- 캐시 이름은 파일 목록의 해시를 붙인 `acorn-guard-<hash>`다. 새 워커가 활성화되면 이전 빌드의 캐시를 지운다.
 - 저장은 브라우저의 그 주소(`nydad.github.io`, `acorn-defense.web.app`)에 남는다. 브라우저에서 하던 판을 설치한 앱에서 이어 한다.
 
 ## play land 사이트(GitHub Pages)

@@ -7,8 +7,8 @@ Game rules and numbers live in [DESIGN.md](DESIGN.md) (Korean). Identifiers and 
 ## 1. Stack and conventions
 
 - Plain JavaScript ES modules (no TypeScript). JSDoc typedefs where useful. Node 25 is installed.
-- Runtime deps (installed): `three@0.186.1`, `postprocessing@6.39.5`, `n8ao@2.0.1`. Dev: `vite@6.4.5`, `vite-plugin-singlefile@2.1.0`, `playwright@1.64.1`. Do not add dependencies.
-- Build: Vite, single-file HTML (`vite.config.js` already set). `base: './'`.
+- Runtime dependencies are `three@0.186.1`, `postprocessing@6.39.5`, and `n8ao@2.0.1`. Development uses `vite@6.4.5` and `playwright@1.64.1`. Do not add dependencies.
+- Vite builds a relative `base: './'` page with deferred view and bot chunks. Ship `assets/` alongside the page. The offline worker precaches the build together.
 - All user-facing text is Korean, short polite 해요체 (see DESIGN.md).
 - Units: meters, seconds, radians. World: x = east, z = south (screen-down), y = up. Ground at y = 0.
 - Yaw: rotation around +y; yaw 0 faces +z. Facing a target: `yaw = Math.atan2(tx - x, tz - z)`.
@@ -133,6 +133,7 @@ const sim = createSim({ seed, difficulty: 'normal', mode: 'story'|'endless', sav
 - `sim.towerInfo(towerId)` → `{ family, name, level, branchId, branchName, dps, dpsNote ('' | '가열 최대' | '독 최대'), utility /* string for support/economy */, range, dmgDealt, kills, targetMode, nextCost, paid, armed, nextPreview: { dps, desc }|null, branchChoice: [{ key:'A', id, name, desc, cost }, { key:'B', … }]|null, sellValue }`.
 - `sim.buildOptions(plotId)` → `[{ family, name, role, cost, affordable, locked, limitReached, air, traps, armorGood }]` in `TOWER_ORDER` (`traps`: the Lv1 leaf trap stock on this plot, 0 for other families).
 - `sim.recommendPlotId()` → plot id or null. `sim.todo()` → up to 2 Korean lines.
+- World labels use `sim.towerTag(towerId)` for level, family, branchPending, DPS, next-level DPS gain or harvest, and payment/star costs. `sim.buildPerHundred(plotId,family)` gives the same Lv1 DPS per 100 acorns as the full build card.
 - `RULES_VERSION` exported (integer, bump when rules/ids change).
 
 ## 5. State shape (`sim.state`)
@@ -292,7 +293,8 @@ export function makeCrate(): Rig;
 
 ```js
 const view = createView(canvas, { mobile, quality: 'auto'|'high'|'low', reducedMotion });
-view.init(state); view.handle(events); view.update(state, dt, realDt); view.render(); view.resize(w, h);
+view.handle(initialEvents); view.init(state); await view.warmup(); // first run, under the loading cover
+view.handle(events); view.update(state, dt, realDt, frameTime); view.render(); view.resize(w, h);
 view.worldToScreen(x, y, z) → { x, y, onScreen };   // CSS px
 view.setOverview(on); view.setSettings({ shake, flash, quality }); view.timeScale(); view.dispose();
 ```

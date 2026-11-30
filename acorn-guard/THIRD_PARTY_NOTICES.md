@@ -10,7 +10,7 @@ This build bundles the following open-source software.
 | n8ao | 2.0.1 | ISC (패키지 정보) / CC0 1.0 (LICENSE 파일) | 앰비언트 오클루전 |
 | Jua 글꼴 | — | SIL Open Font License 1.1 | 화면 글. `public/jua.woff2`로 함께 배포하고 전문은 `public/Jua-OFL.txt` |
 
-Vite 6.4.5(MIT), vite-plugin-singlefile 2.1.0(MIT), Playwright 1.64.1(Apache-2.0)은 빌드와 검사에만 쓴다.
+Vite 6.4.5(MIT), Playwright 1.64.1(Apache-2.0)은 빌드와 검사에만 쓴다.
 
 이 게임의 3D 모델, 텍스처, 소리, UI 아이콘은 이 저장소의 코드로 만들었다.
 시작 화면 간판(`public/logo.webp`), 시작 화면 배경과 링크 미리보기 그림(`public/og.jpg`)은 OpenAI 이미지 생성 모델(Codex CLI의 image_gen)로 만든 그림이다(원본: `art-src/brand/`).

@@ -1,4 +1,14 @@
 @font-face {
+  font-family: Jua;
+  src: url('./ui/jua-hud.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: "Jua Complete";
+  src: url('/jua.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
   font-family: "Jua Fallback";
   src: local("Apple SD Gothic Neo"), local("AppleSDGothicNeo-Regular"), local("Malgun Gothic"), local("Noto Sans KR"), local("NotoSansKR-Regular");
   size-adjust: 82%;
@@ -14,7 +24,7 @@
   --danger: #e76950;
   --glass: rgba(58, 36, 20, .86);
   --shadow: 0 4px 0 #5f3c28, 0 7px 13px #38230f33;
-  --font: "Jua", "Jua Fallback", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font: "Jua", "Jua Complete", "Jua Fallback", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);

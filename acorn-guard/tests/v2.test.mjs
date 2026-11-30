@@ -605,10 +605,14 @@ test('v2.1 advice: the ribbon and the todo line name the card that answers the t
     stand(p.padX, p.padZ);
     ok(sim, { type: 'build', plotId: p.id, family: 'sling' });
   }
-  stand(0, 0);
   s.money = 20;
-  stand(0, 0);
-  assert.ok(s.plots.find(p => p.id === sim.recommendPlotId()).towerId, sim.recommendPlotId());
+  stand(0, -9.5);
+  for (let i = 0; i < 4 / DT; i++) sim.step(DT);
+  const eastPads = s.plots.filter(p => p.open && !trap(p.id).misplaced && trap(p.id).lanes.includes('E'));
+  assert.ok(eastPads.length && eastPads.every(p => p.towerId));
+  const marker = sim.recommendPlotId();
+  assert.ok(marker == null || s.plots.some(p => p.id === marker && p.towerId),
+    'Saving for a counter must not direct the player to an unrelated empty plot');
   assert.ok(sim.todo().includes('동쪽 길에 빈 터가 없어요 — 초소 하나를 팔고 낙엽 덫을 세워요'), sim.todo().join('|'));
 });
 test('v2.1 advice: a pad whose leaf trap misses the moles\' road gets neither the trap ribbon nor the hill line', () => {

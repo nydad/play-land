@@ -640,7 +640,7 @@ export function recommend(c) {
 // A family the player has unlocked and may still build (its limit).
 const buildable=(s,f)=>s.unlocked.includes(f) && (TOWERS[f].limit===null || s.towers.filter(t=>t.type===f).length<TOWERS[f].limit);
 // An open pad where such a tower answers this need on its road.
-const answers=(c,p,n)=>p.open && !p.towerId && c.coverage.get(p.id).get(n.row.pathId).families.some(f=>
+const answers=(c,p,n)=>p.open && !p.towerId && !orchardOf(c,p.id) && c.coverage.get(p.id).get(n.row.pathId).families.some(f=>
   buildable(c.s,f) && countersTrait(f,n.trait));
 // Needs with no such pad left: only selling a tower beside that road makes room (todo.js says so).
 export const unanswerable=(c,needs)=>needs.filter(n=>!c.s.plots.some(p=>answers(c,p,n)));

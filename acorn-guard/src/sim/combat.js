@@ -566,8 +566,11 @@ function roadBeside(c) {
   for (const road of near) {
     if (road.dist>closest+1e-6) continue;
     let count=0;
-    for (const e of c.s.enemies) if (e.pathId===road.pathId && e.hp>0 && !e.flying && !(e.hidden && !e.revealed) &&
-      e.d<=road.at && e.d>=road.at-LOGROLL.length) count++;
+    for (const e of c.s.enemies) {
+      if (e.hp<=0 || e.flying || (e.hidden && !e.revealed)) continue;
+      const d=onRoad(c,e,road.pathId);
+      if (d!==null && d<=road.at && d>=road.at-LOGROLL.length) count++;
+    }
     if (count>most) { pick=road; most=count; }
   }
   return pick;
@@ -577,7 +580,7 @@ function roadBeside(c) {
 function onRoad(c,e,id) {
   if (e.pathId===id) return e.d;
   const route=c.paths.get(e.pathId), way=route.length-e.d;
-  return way<=(route.shared.get(id)??0)+1e-9 ? c.paths.get(id).length-way : null;
+  return way<=(route.shared.get(id)??-Infinity)+1e-9 ? c.paths.get(id).length-way : null;
 }
 export function startLogRoll(c) {
   const h=c.s.hero;

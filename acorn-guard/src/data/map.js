@@ -26,7 +26,6 @@ const bridges = [
 const beds = (chapter, prefix, positions) => positions.map(([x,z,dx = 0,dz = 2.25], i) => ({
   id: prefix + (i + 1), chapter, x, z, pad: [x + dx, z + dz],
 }));
-const diagonal = 2.25 * Math.SQRT1_2;
 const plots = [
   ...beds(1, 'N', [[-2,-20,-2.25,0],[3,-20,-2.25,0],[-2,-13,2.25,0],[3,-13,2.25,0],
     [-2.6,-6,0,2.25],[3.75,-6.25,2.25,0],[-3.5,-27.5,2.25,0],[10,-20]]),

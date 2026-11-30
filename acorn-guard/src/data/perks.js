@@ -47,7 +47,7 @@ export const PERKS = [
   card('rare', 'acornValue', '통통한 도토리', '도토리 한 알의 값이 12% 올라요.', [], eco('coinValue', { mul: 1.12 })),
   card('rare', 'goldChance', '황금빛 숲', '황금 도토리가 나올 확률이 2%p 올라요.', [], eco('goldChance', { add: 0.02 })),
   card('rare', 'crit', '급소 찌르기', '대장과 초소가 두 배 피해를 줄 확률이 8%p 올라요.', [], tower('all', 'crit', { add: 0.08 })),
-  card('epic', 'chainPop', '펑펑 연쇄', '적이 쓰러지면 8% 확률로 1.6m 안이 폭발하고, 피해는 40부터 웨이브마다 늘어요.', [], special('chainPop')),
+  card('epic', 'chainPop', '펑펑 연쇄', '적이 쓰러지면 8% 확률로 1.6m 안이 폭발하고, 폭발 피해는 웨이브의 적 체력 배율에 따라 달라져요.', [], special('chainPop')),
   card('epic', 'bossHunter', '보스 사냥꾼', '보스가 받는 피해가 25% 늘어요.', [], special('bossHunter')),
   card('epic', 'doubleShot', '두 번 쏘기', '새총은 15% 확률로 한 발 더 쏘고, 낙엽 덫은 15% 확률로 한 번 더 튀어요.', ['sling', 'trap'], special('doubleShot')),
   card('epic', 'blessing', '숲의 축복', '모든 초소가 10% 더 빨리 공격해요.', [], tower('all', 'rate', { mul: 1.1 })),

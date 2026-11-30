@@ -14,32 +14,47 @@ import { MAP } from '../src/data/map.js';
 import { position, routes } from '../src/sim/world.js';
 import { LogRollPlayback } from '../src/view/log-roll.js';
 import { effects } from '../src/audio/effects.js';
+import { stageLevelTarget } from '../tools/balance.mjs';
 
 test('authored kill XP reaches evolution 5 in the first boss wave and 10/15/20 in stages 3/5/7',()=>{
   const c={data:{WAVES,TUNING}};
   let xp=0, level=1;
   const milestones=[];
-  for (let stage=1;stage<=7;stage++) {
-    if (stage<=WAVES.length) {
-      const h=practiceSim(stage,{seed:19}).state.hero;
-      assert.deepEqual([h.level,h.xp,h.stage],[level,xp,stageFor(level)],'stage '+stage+' practice opening');
-    }
-    // Until all eight stages are authored, replay the latest authored XP yield as the estimate.
-    const source=Math.min(stage,WAVES.length), waves=WAVES[source-1];
+  for (const [index,waves] of WAVES.entries()) {
+    const stage=index+1, openingLevel=level;
+    const h=practiceSim(stage,{seed:19}).state.hero;
+    assert.deepEqual([h.level,h.xp,h.stage],[level,xp,stageFor(level)],'stage '+stage+' practice opening');
     for (const [i,wave] of waves.entries()) {
       for (const g of wave.groups) {
-        const count=groupCount(c,g,null,source);
+        const count=groupCount(c,g,null,stage);
         xp+=count*ENEMIES[g.enemy].xp;
         if (g.enemy==='caterpillar') xp+=count*ENEMIES.caterpillar.ability.children*ENEMIES.butterfly.xp;
       }
+      if (stage===1 && i===0) assert.ok(xp>=xpNext(c,1));
       while (xp>=xpNext(c,level)) {
         xp-=xpNext(c,level++);
         if (HERO.evolveAt.includes(level)) milestones.push([level,stage,i]);
       }
     }
+    assert.equal(stageLevelTarget(stage),level-openingLevel,'stage '+stage+' balance target');
   }
   assert.deepEqual(milestones.map(([level,stage])=>[level,stage]),[[5,1],[10,3],[15,5],[20,7]]);
   assert.ok(WAVES[0][milestones[0][2]].groups.some(g=>ENEMIES[g.enemy].boss));
+});
+
+test('a level-one checkpoint earned under the original opening price still resumes',()=>{
+  // A small opening followed by a dense wave makes the first-choice discount apply.
+  const data={...forest,WAVES:[[{groups:[group('mouse',1,1)]},{groups:[group('mouse',100,1)]}]],
+    TUNING:{...forest.TUNING,xpBase:[1],xpGrowth:1}};
+  const c={data}, price=xpNext(c,1), savedXp=c.legacyOpeningPrice-1;
+  assert.ok(savedXp>price);
+  const save=createSim({data}).save();
+  save.checkpoints.wave.hero.xp=savedXp;
+  const sim=createSim({data,save});
+  sim.step(DT);
+  assert.deepEqual([sim.state.hero.level,sim.state.hero.xp,sim.state.perks.pending],[2,savedXp-price,1]);
+  save.checkpoints.wave.hero.xp=c.legacyOpeningPrice;
+  assert.throws(()=>createSim({data,save}),/badSave/);
 });
 
 test('unmodified throws climb from 6 to 19 damage and stay bounded past stage 8 and level 20',()=>{
@@ -88,8 +103,41 @@ test('levels improve support immediately and deal only one queued card at each q
   sim.step(DT); assert.equal(s.phase,'countdown'); assert.equal(s.perks.pending,1);
   assert.ok(sim.cmd({type:'callWave'}).ok);
   assert.equal(sim.save().checkpoints.wave.perks.pending,1);
+  const replay=createSim({data,save:sim.save(),holdIntro:true});
+  replay.step(DT);
+  assert.equal(replay.state.phase,'countdown');
+  assert.equal(replay.state.perks.offer,null);
+  assert.equal(replay.state.perks.pending,1);
   takeAtClear();
   assert.equal(s.perks.pending,0);
+});
+
+test('an early clear preserves its quiet countdown, card and call bonus across reroll and pick reloads',()=>{
+  const data=structuredClone(forest);
+  data.WAVES=[[{groups:[group('mouse',1,1)]},{groups:[group('mouse',1,1,1)]}]];
+  Object.assign(data.TUNING,{chapterHpMul:[.01],xpBase:ENEMIES.mouse.xp,xpGrowth:1});
+  let sim=createSim({data});
+  const reload=()=>{sim=createSim({data,save:sim.save(),holdIntro:true});};
+  sim.cmd({type:'skipIntro'});
+  Object.assign(sim.state.hero,{x:-12,z:-7});
+  for(let i=0;i<180 && sim.state.phase!=='perk';i++) sim.step(DT);
+  const first=sim.state.perks.offer, seconds=sim.state.wave.nextIn;
+  assert.ok(sim.checkpoints.wave.skippedCountdown>0);
+  reload();
+  assert.deepEqual(sim.state.perks.offer,first);
+  assert.ok(sim.cmd({type:'reroll',offerId:first.id}).ok);
+  const rerolled=sim.state.perks.offer;
+  reload();
+  assert.deepEqual(sim.state.perks.offer,rerolled);
+  assert.equal(sim.state.perks.rerolls,0);
+  assert.ok(sim.cmd({type:'pickPerk',offerId:rerolled.id,index:0}).ok);
+  const bonus=sim.state.wave.callBonus;
+  reload();reload();
+  assert.equal(sim.state.phase,'countdown');
+  assert.deepEqual(sim.state.stats.picks,[rerolled.cards[0].id]);
+  assert.deepEqual([sim.state.wave.nextIn,sim.state.wave.callBonus],[seconds,bonus]);
+  assert.ok(sim.cmd({type:'callWave'}).ok);
+  assert.equal(sim.state.perks.pending,0);
 });
 
 test('a ready log previews the cast road and a roll completed between frames still travels to its burrow',()=>{
@@ -124,4 +172,77 @@ test('the log rumble has a low rolling beat over its dust trail',()=>{
   effects.logRoll({tone:(...args)=>beats.push(args),noise:(...args)=>noise.push(args)},1.4);
   assert.ok(beats.length>=3 && beats.every(([start,,,voice])=>voice.to<start));
   assert.equal(noise[0][1],1.4);
+});
+
+test('overlap and the last kill settle every earned level before victory, including a reloaded final hand',()=>{
+  const data=structuredClone(forest);
+  data.WAVES=[[{groups:[group('mouse',1,1),group('mouse',1,1,1)]},{groups:[group('mouse',1,1)]}]];
+  Object.assign(data.TUNING,{xpBase:ENEMIES.mouse.xp,xpGrowth:1,chapterHpMul:[0.001]});
+  const sim=createSim({data,seed:19}),s=sim.state;
+  sim.cmd({type:'skipIntro'});
+  Object.assign(s.hero,{x:-12,z:-7});
+  for(let i=0;i<600 && s.phase!=='perk';i++) {
+    sim.step(DT);
+    if(s.wave.canCall) sim.cmd({type:'callWave'});
+  }
+  assert.equal(s.suspended.phase,'chapterClear');
+  assert.equal(s.hero.level,4);
+  assert.equal(s.perks.pending,3);
+  let live=sim;
+  for(let left=3;left>0;left--) {
+    const hand=live.state.perks.offer;
+    live=createSim({data,save:live.save(),holdIntro:true});
+    assert.deepEqual(live.state.perks.offer,hand);
+    assert.ok(live.cmd({type:'pickPerk',offerId:hand.id,index:0}).ok);
+    assert.equal(live.state.perks.pending,left-1);
+  }
+  assert.equal(live.state.phase,'victory');
+  assert.equal(live.state.stats.picks.length,3);
+  assert.equal(live.drainEvents().filter(e=>e.type==='victory').length,1);
+});
+
+test('earned cards survive defeat and both retries without awarding a second card for replayed XP',()=>{
+  const data=structuredClone(forest);
+  data.WAVES=[[{groups:[group('mouse',1,1,2)]},{groups:[group('mouse',1,1,4)]}]];
+  for(const from of ['wave','chapter']) {
+    const sim=createSim({data}),s=sim.state;
+    sim.cmd({type:'skipIntro'}); s.hero.xp=s.hero.xpNext; s.barn.hp=0;
+    sim.step(DT);
+    assert.equal(s.phase,'lost'); assert.equal(s.perks.pending,1);
+    assert.ok(sim.cmd({type:'retry',from}).ok);
+    sim.cmd({type:'skipIntro'}); s.hero.xp=s.hero.xpNext; sim.step(DT);
+    assert.equal(s.perks.pending,1);
+    assert.equal(s.perks.offer,null);
+    assert.equal(createSim({data,save:sim.save()}).state.perks.pending,1);
+  }
+});
+
+test('an early break presents its contacts and ends the rumble at the rendered endpoint at either pace',()=>{
+  for(const speed of [1,2]) {
+    const audio=[],impacts=[],player=new LogRollPlayback(log=>audio.push(!!log));
+    player.start({id:4,d:16,end:0,length:16});
+    player.queue({logId:4,contactD:13,id:1});
+    player.end({id:4,d:12});
+    let d=16,afterBreak=0;
+    for(let frame=0;frame<90;frame++) {
+      const remaining=16-frame*(10/60)*speed,live=remaining>12 ? [{id:4,d:remaining}] : [];
+      player.frame(live,1/60,log=>{d=log.d;},()=>afterBreak++,e=>impacts.push([e.id,d]));
+    }
+    assert.ok(impacts[0][1]<=13 && impacts[0][1]>12);
+    assert.equal(afterBreak,1);assert.equal(d,12);
+    assert.ok(audio.indexOf(false)>0);assert.ok(!audio.slice(audio.indexOf(false)).includes(true));
+  }
+});
+
+test('the full log rumble follows sixteen metres of playback at both game speeds',()=>{
+  for (const pace of [1,2]) {
+    let frames=0;
+    const player=new LogRollPlayback(log=>{if(log) frames++;});
+    player.start({id:1,d:16,end:0});
+    for(let i=0;i<120;i++) {
+      const d=16-i*pace*10/60;
+      player.frame(d>0 ? [{id:1,d}] : [],1/60,()=>{},()=>{});
+    }
+    assert.ok(Math.abs(frames/60-1.6/pace)<=1/60);
+  }
 });

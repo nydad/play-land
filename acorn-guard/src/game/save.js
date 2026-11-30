@@ -292,8 +292,9 @@ export function createSaveStore({ disabled, toast, onChange, onStorageFailure, h
   function persist(sim, events, mvp) {
     if (!active || active.blocked || active.mode !== sim.state.mode || sim.state.run.practice || !events.length) return;
     const state = sim.state;
-    const checkpoint = events.some(e => e.type === 'checkpoint' || e.type === 'starRoll');
-    const victory = state.mode === 'story' && events.some(e => e.type === 'victory');
+    const checkpoint = events.some(e => e.type === 'checkpoint' || e.type === 'starRoll' || e.type === 'starSeen');
+    const victory = state.mode === 'story' && (events.some(e => e.type === 'victory')
+      || (state.phase==='victory' && events.some(e=>e.type==='starSeen')));
     const best = victory || events.some(e => e.type === 'chapterClear'
       || (state.mode === 'endless' && (e.type === 'waveStart' || e.type === 'lost')));
     if (!checkpoint && !best) return;
@@ -304,7 +305,7 @@ export function createSaveStore({ disabled, toast, onChange, onStorageFailure, h
     }
     if (best && validRecordValues(state)) {
       const key = mergeRecord(records, state);
-      if (victory) active.remove = key;
+      if (victory && !state.run.starReceipts?.length) active.remove = key;
       recordRetryAt = 0;
     }
     active.retryAt = 0;

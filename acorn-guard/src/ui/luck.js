@@ -20,13 +20,13 @@ const rewards = {
 
 export function makeLuckHud(root, reduced, onReveal, onReelEnd) {
   const gauge = root.querySelector('.ag-fever'), fill = gauge.querySelector('i');
-  const gaugeText = gauge.querySelector('b');
+  const gaugeText = gauge.querySelector('b'), description=gauge.querySelector('small');
   const edge = root.querySelector('.ag-gold-edge'), reel = root.querySelector('.ag-reel');
   const win=reel.querySelector('.ag-reel-window'), prize=reel.querySelector('.ag-reel-strip'), caption=reel.querySelector('b');
   const basket=art('crate');
   basket.classList.add('ag-basket');
   win.prepend(basket);
-  let ring = -1, duration = FEVER.duration, timer, flash;
+  let ring = -1, duration = FEVER.duration, timer, cycling, flash;
 
   function sync(fever) {
     const active = fever.t > 0;
@@ -41,6 +41,7 @@ export function makeLuckHud(root, reduced, onReveal, onReelEnd) {
       gauge._percent = percent; gauge._active = active; gauge._seconds=seconds;
       gauge.setAttribute('aria-valuenow', percent);
       gauge.setAttribute('aria-valuetext', active ? '피버 ' + seconds + '초 · '+feverEffect : feverFill+' · '+percent + '%');
+      label(description,active ? feverEffect : feverFill);
       gauge.title=active ? feverEffect : feverFill;
       label(gaugeText, active ? '피버 '+seconds + '초' : '피버');
     }
@@ -50,7 +51,7 @@ export function makeLuckHud(root, reduced, onReveal, onReelEnd) {
     }
   }
   function cancelReel() {
-    clearTimeout(timer);
+    clearTimeout(timer);clearInterval(cycling);
     visible(reel, false);
     flag(reel, 'landed', false);
   }
@@ -61,13 +62,20 @@ export function makeLuckHud(root, reduced, onReveal, onReelEnd) {
     prize.replaceChildren();
     visible(reel,true);
     label(caption,'바구니를 열어요');
-    timer=setTimeout(()=>{
+    const land=()=>{
+      clearInterval(cycling);
       flag(reel,'landed',true);
-      prize.append(art(rewards[result][1]));
+      prize.replaceChildren(art(rewards[result][1]));
       label(caption,rewards[result][0]);
       onReveal?.(result);
       timer = setTimeout(() => { cancelReel(); onReelEnd(); }, 1050);
-    }, reduced.matches ? 0 : FEEL.reelTime*1000);
+    };
+    if (reduced.matches) land();
+    else {
+      let i=0;
+      const advance=()=>prize.replaceChildren(art(rewards[order[i++%order.length]][1]));
+      advance(); cycling=setInterval(advance,90); timer=setTimeout(land,FEEL.reelTime*1000);
+    }
     return true;
   }
   return {

@@ -60,25 +60,30 @@ function bossEvent(c,e,ability,r) {
 }
 // Ownership stays with the calling wave even if the boss dies before release.
 const reinforcementGap=Math.ceil(0.25/DT);
-export function queueReinforcements(c,wave,type,pathId,count) {
-  const row=c.waveById.get(wave), queue=row.reinforcements??=[];
-  let at=c.tick;
-  for (const arrival of queue) if (arrival.pathId===pathId) at=Math.max(at,arrival.at);
-  for (let i=0;i<count;i++) {
-    at+=reinforcementGap;
-    queue.push({type,pathId,at});
-  }
+export function queueReinforcements(c,wave,type,pathId,count,origin='summon') {
+  if (count<=0) return;
+  const row=c.waveById.get(wave), mouths=row.reinforcements??=new Map();
+  const group={type,count,origin,next:null};
+  const mouth=mouths.get(pathId);
+  if (mouth) { mouth.tail.next=group; mouth.tail=group; }
+  else mouths.set(pathId,{head:group,tail:group,wait:reinforcementGap});
 }
 export function releaseReinforcements(c,row,occupied,fieldLimit=WAVE.fieldLimit) {
-  const queue=row.reinforcements;
-  if (!queue?.length) return;
-  let keep=0;
-  for (const a of queue) {
-    if (c.s.enemies.length>=fieldLimit || a.at>c.tick || occupied.has(a.pathId)) { queue[keep++]=a; continue; }
-    spawn(c,a.type,a.pathId,row.globalIndex,false,0,0,'summon');
-    occupied.add(a.pathId);
+  const mouths=row.reinforcements;
+  if (!mouths) return;
+  for (const [path,mouth] of mouths) {
+    if (c.s.enemies.length>=fieldLimit) break;
+    if (mouth.wait>0) mouth.wait--;
+    if (mouth.wait || occupied.has(path)) continue;
+    const g=mouth.head;
+    spawn(c,g.type,path,row.globalIndex,false,0,0,g.origin);
+    occupied.add(path);
+    mouth.wait=reinforcementGap;
+    if (--g.count===0) {
+      mouth.head=g.next;
+      if (!mouth.head) mouths.delete(path);
+    }
   }
-  queue.length=keep;
 }
 // The flank comes out of the burrow of the next open ground road after the boss's own.
 function flank(c,e,a) {

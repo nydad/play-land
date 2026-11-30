@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { createSim, RULES_VERSION } from '../src/sim/index.js';
+import { MAX_COUNTER } from '../src/sim/checkpoint.js';
 import { createBot } from '../src/sim/bot.js';
 import { navigator } from '../src/sim/bot-nav.js';
 import { MAP } from '../src/data/map.js';
@@ -13,14 +14,14 @@ import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FLIGHT, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, SKILL_CHAPTER, STATUS, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
 import { initWorld, walkable, routes, coverage, position, random } from '../src/sim/world.js';
-import { spawn, moveEnemies, abilities, reveal, releaseReinforcements } from '../src/sim/enemies.js';
-import { lay, act, hit, payload, areaHit, dots, poison, startUlt, barrage, projectiles, traps, startLogRoll, logs, startHoney, honeyPools, startRally } from '../src/sim/combat.js';
+import { spawn, moveEnemies, abilities, reveal, waveHp, releaseReinforcements } from '../src/sim/enemies.js';
+import { lay, act, hit, payload, areaHit, dots, poison, startUlt, barrage, projectiles, traps, startLogRoll, previewLog, logs, startHoney, honeyPools, startRally } from '../src/sim/combat.js';
 import { drop, coins, deaths, leaks, clearBonus, crates } from '../src/sim/economy.js';
 import { tickFever } from '../src/sim/luck.js';
 import { auras, info, model, wake } from '../src/sim/towers.js';
 import { todo } from '../src/sim/todo.js';
 import { perkCatalog, refresh } from '../src/sim/perks.js';
-import { terminalForest } from '../src/sim/_fixtures/forest.js';
+import { forest, terminalForest } from '../src/sim/_fixtures/forest.js';
 import { practiceSim } from '../src/game/practice.js';
 import { chapterBrief } from '../src/ui/briefing.js';
 
@@ -493,6 +494,37 @@ test('poison ticks deal damage without refreshing the direct hit flash or direct
   strike(c,e,1,'beam'); near(e.hitT,0);
 });
 
+test('chain-explosion damage uses the wave enemy HP multiplier shown on the card',()=>{
+  assert.match(PERKS.find(p=>p.id==='chainPop').desc,/웨이브의 적 체력 배율/);
+  for(const mod of [null,'swarm']) {
+    const c=arena(); c.data.TUNING.chapterHpMul=TUNING.chapterHpMul;
+    c.waveById.get(1).mod=mod;
+    c.special.chainPop=Math.ceil(1/PERK_RULE.popChance);
+    const victim=mob(c,'ant'), target=mob(c,'raccoon');
+    const before=target.hp;
+    strike(c,victim,victim.hp,'beam'); deaths(c);
+    near(before-target.hp,roundDamage(PERK_RULE.popDmg*waveHp(c,1)));
+  }
+});
+
+test('a restored clock at the checkpoint ceiling still releases the extra butterfly and clears',()=>{
+  const data=structuredClone(forest);
+  data.WAVES=[[{groups:[group('caterpillar')]}]];
+  data.TUNING.chapterHpMul=[0.001];
+  const save=createSim({data}).save(), cp=save.checkpoints.wave;
+  cp.tick=2**40-1; cp.t=cp.tick*DT;
+  const sim=createSim({data,save}), events=[];
+  sim.cmd({type:'skipIntro'});
+  Object.assign(sim.state.hero,{x:-12,z:-7});
+  for (let i=0;i<1200 && sim.state.phase!=='victory';i++) {
+    sim.step(DT);
+    events.push(...sim.drainEvents());
+  }
+  assert.equal(events.filter(e=>e.type==='spawn' && e.origin==='transform').length,1);
+  assert.ok(events.some(e=>e.type==='waveClear'));
+  assert.equal(sim.state.phase,'victory');
+});
+
 test('a caterpillar changes in place and its extra butterfly leaves the same mouth later',()=>{
   const c=arena(), e=spawn(c,'caterpillar','W',1,false,24);
   strike(c,e,Math.ceil(e.hp),'beam'); deaths(c);
@@ -504,7 +536,7 @@ test('a caterpillar changes in place and its extra butterfly leaves the same mou
   for (c.tick=1;c.tick<60;c.tick++) releaseReinforcements(c,row,new Set());
   const arrival=c.events.find(ev=>ev.type==='spawn' && ev.enemy==='butterfly');
   const mouth=MAP.burrows.find(b=>b.pathId==='W');
-  assert.deepEqual([arrival.x,arrival.z],[mouth.x,mouth.z]);
+  assert.deepEqual([arrival.x,arrival.z,arrival.origin],[mouth.x,mouth.z,'transform']);
   assert.equal(c.enemyById.get(arrival.id).d,0);
   assert.equal(row.alive,2);
 });
@@ -923,6 +955,10 @@ test('a log bruises and pushes at most twelve full-health walkers once each',()=
   while (c.s.logs.length) logs(c);
   const hits=c.events.filter(e=>e.type==='hit' && e.by==='log');
   assert.equal(hits.length,12);
+  assert.ok(hits.every(e=>!e.blocked));
+  const end=c.events.find(e=>e.type==='logEnd');
+  assert.equal(end.d,hits.at(-1).contactD);
+  assert.ok(end.d>c.events.find(e=>e.type==='logRoll').end+1);
   assert.equal(new Set(hits.map(e=>e.id)).size,12);
   assert.equal(c.events.filter(e=>e.type==='knock').length,12);
   assert.ok(column.every(e=>e.hp>=e.maxHp*0.75-1e-7));
@@ -1997,6 +2033,18 @@ test('a boss level-up on the clear tick preserves its pending or picked card acr
   const picked=createSim({data,save:rerolled.save()});
   assert.equal(picked.state.phase,'build'); assert.equal(picked.state.perks.pending,0);
   assert.deepEqual(picked.state.perks.owned,rerolled.state.perks.owned);
+  // The interactive briefing returns control for one tick, even when the player calls early.
+  const held=createSim({data,save:saved,holdIntro:true});
+  sample(held,{type:'skipIntro'}); assert.equal(held.state.phase,'build');
+  sample(held,{type:'ready'}); assert.deepEqual(held.state.perks.offer,offer);
+  sample(held,{type:'reroll',offerId:offer.id});
+  const afterRoll=createSim({data,save:held.save(),holdIntro:true});
+  assert.deepEqual(afterRoll.state.perks.offer,held.state.perks.offer);
+  assert.equal(afterRoll.state.perks.rerolls,0);
+  sample(afterRoll,{type:'pickPerk',offerId:afterRoll.state.perks.offer.id,index:0});
+  const afterPick=createSim({data,save:afterRoll.save(),holdIntro:true});
+  assert.deepEqual(afterPick.state.stats.picks,afterRoll.state.stats.picks);
+  assert.equal(afterPick.state.perks.pending,0);
   const id=sim.state.perks.offer.cards[0].id;
   sample(sim,{type:'pickPerk',offerId:sim.state.perks.offer.id,index:0});
   assert.equal(sim.state.phase,'chapterClear');
@@ -2161,6 +2209,36 @@ test('endless wave index saturates and replays a loadable final wave', () => {
   assert.throws(() => createSim({ save }), /badSave/);
 });
 
+test('two queued offers at the endless ceiling still require two distinct waves',()=>{
+  const data={WAVES:WAVES.map(stage=>stage.map(()=>wave({...group('mouse'),pack:true})))};
+  const save=createSim({mode:'endless',data}).save(), cp=save.checkpoints.wave;
+  const current=MAX_COUNTER-ENDLESS.offset;
+  Object.assign(cp.wave,{latest:MAX_COUNTER,latestIndex:current-1,next:MAX_COUNTER});
+  cp.endless={wave:current,current};
+  save.run.endlessBest=current;
+  cp.hero.level=3;
+  Object.assign(cp.perks,{earnedLevel:3,pending:2,nextBoundary:MAX_COUNTER,offer:{id:25,cards:['acornBag']}});
+  cp.countdownLeft=1; cp.waveStart=null;
+  const sim=createSim({data,save});
+  sample(sim,{type:'pickPerk',offerId:25,index:0});
+  for (const game of [sim,createSim({data,save:sim.save()})]) {
+    ticks(game,1);
+    assert.equal(game.state.perks.pending,1);
+    assert.equal(game.state.perks.offer,null);
+    game.drainEvents();
+    sample(game,{type:'callWave'});
+    assert.equal(game.state.perks.nextBoundary,MAX_COUNTER);
+    assert.equal(game.state.phase,'wave');
+    until(game,()=>game.state.phase==='perk',ticksFor(120));
+    const events=game.drainEvents().filter(e=>['waveStart','waveClear','perkOffer'].includes(e.type));
+    assert.deepEqual(events.map(e=>e.type),['waveStart','waveClear','perkOffer']);
+    assert.equal(events[1].globalIndex,MAX_COUNTER);
+    sample(game,{type:'pickPerk',offerId:game.state.perks.offer.id,index:0});
+    assert.equal(game.state.perks.pending,0);
+    assert.equal(game.state.stats.picks.length,2);
+  }
+});
+
 test('combat saturates kill, leak and level counters before emitting events', () => {
   const data = lethalLeakField(2), ceiling = 2 ** 40;
   const save = createSim({ data }).save();
@@ -2180,4 +2258,42 @@ test('combat saturates kill, leak and level counters before emitting events', ()
     assert.equal(row.kills, ceiling);
     assert.equal(row.leaks, ceiling);
   }
+});
+
+test('one queen volley queries its swarm once and distributes bees in deterministic target order',()=>{
+  const c=arena(3), hive=tower(c,'hive',5,'A',0,0);
+  hive.starUps=Array(18).fill('swarmSize'); hive.targetMode='strong';
+  const targets=Array.from({length:8},(_,i)=>mob(c,'mouse',12));
+  Object.assign(hive,{x:targets[0].x,z:targets[0].z});
+  for(const [i,e] of targets.entries()) e.maxHp=i%2?100:200;
+  const order=targets.sort((a,b)=>b.maxHp-a.maxHp || a.id-b.id).map(e=>e.id);
+  auras(c);c.heroCooldown=99;
+  const query=c.grid.near.bind(c.grid);let calls=0;
+  c.grid.near=(...args)=>{calls++;return query(...args);};
+  act(c);
+  const shots=c.s.projectiles.filter(p=>p.owner===hive.id);
+  assert.ok(shots.length>=20);assert.equal(calls,1);
+  assert.deepEqual(shots.map(p=>p.targetId),shots.map((_,i)=>order[i%order.length]));
+});
+
+test('the log casts on its displayed road even after a junction target disappears',()=>{
+  const c=arena(4);c.s.phase='wave';
+  Object.assign(c.s.hero,{x:3,z:-26});
+  const route=c.paths.get('E');
+  const scout=spawn(c,'mouse','E',1,false,route.length-route.shared.get('N')-4);
+  previewLog(c); const aim=c.s.hero.logPreview;
+  assert.equal(aim.pathId,'E');
+  scout.hp=0;previewLog(c);assert.equal(c.s.hero.logPreview,aim);
+  startLogRoll(c);assert.equal(c.s.logs[0].pathId,aim.pathId);
+});
+test('a spent barrage still knocks a boss back after immunity wears off',()=>{
+  const c=arena(4),boss=mob(c,'boar',20);
+  const p=payload(c,'hero','hero',null,100000,'blast',true,'ult');
+  p.castId=1;p.knock=1;
+  c.ultLedger={castId:1,remaining:100000,dealt:new Map()};
+  hit(c,boss,p,0,0);const hp=boss.hp,damage=c.s.stats.dmgDealt;
+  c.tick+=600;c.mob.get(boss).knock=0;
+  hit(c,boss,p,0,0);
+  assert.equal(c.events.filter(e=>e.type==='knock').length,2);
+  assert.equal(boss.hp,hp);assert.equal(c.s.stats.dmgDealt,damage);
 });

@@ -168,13 +168,15 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     // One panel read per tower for this decision (the star check and the upgrade loop share them).
     const infos=new Map(), infoOf=t=>{ if (!infos.has(t.id)) infos.set(t.id,sim.towerInfo(t.id)); return infos.get(t.id); };
     // v2.2 star upgrades: acorns beyond what the plan's next upgrade needs buy a star first.
-    const star=starJob(needs,top,infoOf);
+    const defendOpening=lazy && s.chapter===1 && guards.some(t=>t.level<4);
+    const star=!defendOpening && starJob(needs,top,infoOf);
     if (star) return lock=star;
     let best=null, score=-Infinity;
     for (const t of s.towers) {
       if (t.level>=5 || t.type==='tree' && s.wave.latest>=24) continue;
       const info=infoOf(t), p=plots.get(t.plotId);
-      const reserve=lazy && t.level>=3 && !retryWave?125:0;
+      if (defendOpening && t.type==='tree' && t.level>=2) continue;
+      const reserve=lazy && !defendOpening && t.level>=3 && !retryWave?125:0;
       if (info.nextCost-p.paid+reserve>s.money) continue;
       const merit=upgradeMerit(t,info,p,needs,top);
       if (merit>score) { best={id:p.id,level:t.level}; score=merit; }

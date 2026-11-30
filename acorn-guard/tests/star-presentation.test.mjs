@@ -127,3 +127,20 @@ test('an unaffordable branch tap previews the card and shortfall, then U buys th
   tray.buyUpgrade();
   assert.deepEqual([tower.level,tower.branch,s.money],[4,'B',0]);
 });
+
+test('defeat and victory panels settle every still-spinning receipt exactly once',t=>{
+  dom(t);
+  for(const end of ['lost','victory']) {
+    const seen=[],panel=new Element(end),reels=makeStarReels({covered:()=>false,reduced:{matches:false},onLand:e=>seen.push(e.receipt)});
+    reels.push({...event,receipt:1});
+    reels.push({...event,receipt:2,star:2,jackpot:true,refund:300});
+    document.hidden=true;
+    reels.finishOn(panel);
+    assert.deepEqual(seen,[]);
+    document.hidden=false;
+    reels.finishOn(panel);
+    assert.deepEqual(seen,[1,2]);assert.match(panel.children[1].textContent,/대박!.*300개/);
+    reels.finishOn(panel);reels.reset();assert.equal(panel.children.length,2);
+    assert.deepEqual(seen,[1,2]);
+  }
+});

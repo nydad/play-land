@@ -308,7 +308,7 @@ export function makeScreens(overlay, game, api) {
       list.append(entry('honey','끈끈이 꿀단지',SKILL_CHAPTER.honey+'스테이지부터 꿀단지 버튼이나 F를 눌러요. 꿀이 묻으면 나는 적도 느려져요.'),
         entry('rally','응원 나팔',SKILL_CHAPTER.rally+'스테이지부터 나팔 버튼이나 C를 눌러요. 모든 초소가 '+RALLY.time+'초 동안 더 빨리 쏘고, 멈춘 초소가 바로 깨어나요.'),
         entry('log','통나무 굴리기',SKILL_CHAPTER.logRoll+'스테이지부터 길 옆에서 통나무 버튼이나 V를 눌러요. 통나무가 길 위의 적을 굴 쪽으로 밀어내요. 나는 적에게는 닿지 않아요.'),
-        entry('target','겨냥 바꾸기','겨냥 버튼(T)을 누를 때마다 곳간에 가까운 적, 체력이 많은 적, 초소에 가까운 적, 곳간에서 먼 적 순서로 바뀌어요.'),
+        entry('target','겨냥 바꾸기','겨냥 버튼(T)을 누를 때마다 곳간에 가까운 적, 최대 체력이 높은 적, 초소에 가까운 적, 곳간에서 먼 적 순서로 바뀌어요.'),
         entry('evolve','수비 카드','카드마다 효과와 지속 시간이 적혀 있어요. 일시정지 메뉴의 내 카드에서 다시 볼 수 있어요.'),
         entry('fever','피버',feverFill+'. '+feverNotice()+'.'),
         entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~8로 짓고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 부르고 Space로 폭격, F로 꿀단지, C로 나팔, V로 통나무를 써요. G로 빠르기를 바꾸고, Tab은 지도, Esc·P는 멈춤이에요.'));
@@ -414,7 +414,14 @@ export function makeScreens(overlay, game, api) {
     reroll.append(el('kbd','','R'));
     reroll.disabled=s.perks.rerolls<1;panel.append(cards,reroll);focus();
   }
-  function startChapter() {
+  let transitionClick=null;
+  function startChapter(e) {
+    if (transitionClick && e && performance.now()-transitionClick.at<doubleTap) {
+      const sameInput=e.detail===0 ? transitionClick.detail===0 :
+        e.detail>0 && transitionClick.detail>0 && Math.hypot(e.clientX-transitionClick.x,e.clientY-transitionClick.y)<12;
+      if (sameInput) return;
+    }
+    transitionClick=null;
     if(state()?.phase!=='chapterIntro') return;
     command({type:'skipIntro'});sync(state());
   }
@@ -528,6 +535,7 @@ export function makeScreens(overlay, game, api) {
     const bear=lossReason==='boss';
     open('lost',bear?'곰이 곳간에 닿았어요':'곳간이 비었어요');
     panel.prepend(art(bear?'bear':'barn'));
+    api.finishStars?.(panel);
     panel.append(el('p','','괜찮아요, 다시 지켜 봐요!'));
     if(leaks.size) {
       const top=[...leaks].sort((a,b)=>b[1]-a[1]).slice(0,3);
@@ -567,6 +575,7 @@ export function makeScreens(overlay, game, api) {
   function result(s,final) {
     open(final?'victory':'chapterClear','스테이지 '+s.chapter+' 클리어!');
     panel.prepend(art(final?'hero':'barn'));
+    if (final) api.finishStars?.(panel);
     panel.append(el('p','ag-story',final?STORY.finale.join(' '):STORY.chapters[s.chapter-1].clear));
     const grid=el('div','ag-stats');
     const split=s.stats.chapterTimes[s.chapter-1];
@@ -605,7 +614,10 @@ export function makeScreens(overlay, game, api) {
     }
     if(s.run.assisted || s.run.practice) panel.append(el('small','','도움받은 기록이에요'));
     if(final) endlessButtons(endlessSave(),()=>result(s,true));
-    else panel.append(goButton('다음 스테이지로',()=>command({type:'nextChapter'})));
+    else panel.append(goButton('다음 스테이지로',e=>{
+      transitionClick={at:performance.now(),detail:e.detail,x:e.clientX,y:e.clientY};
+      command({type:'nextChapter'});
+    }));
     panel.append(button('기록 자랑하기',share));
     if(final) panel.append(button('축제 다시 보기',()=>{menu({action:'replayFinale'});festivalLeft=festivalSeconds;festival(s);}));
     if(final) panel.append(button('제목 화면',()=>menu({action:'title'}),'ag-secondary'));
@@ -618,6 +630,7 @@ export function makeScreens(overlay, game, api) {
   }
   function sync(s,dt=0) {
     if(titleData || paused || !s) return;
+    if (s.run?.starReceipts?.length && (screen==='lost' || screen==='victory')) api.finishStars?.(panel);
     if(celebrationLeft>0 && (s.phase==='chapterClear' || s.suspended?.phase==='chapterClear')) {
       celebrationLeft=Math.max(0,celebrationLeft-dt);
       if(celebrationLeft>0) {

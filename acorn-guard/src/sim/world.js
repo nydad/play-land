@@ -16,6 +16,14 @@ export function addMoney(state, amount) {
   state.money = Math.min(MAX_MONEY, state.money + amount);
 }
 
+// A durable star purchase can carry a later wallet back to an earlier wave.
+// Count replayed income up to that wallet's watermark before paying fresh earnings.
+export function earnMoney(c,amount) {
+  const income=c.income??0, prepaid=Math.max(0,(c.prepaidIncome??0)-income);
+  c.income=Math.min(Number.MAX_SAFE_INTEGER,income+amount);
+  addMoney(c.s,Math.max(0,amount-prepaid));
+}
+
 export const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 export const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
 export const dec = (seconds, dt) => seconds <= dt + 1e-9 ? 0 : seconds - dt;

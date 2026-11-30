@@ -22,7 +22,7 @@ import { retrySeed } from '../src/sim/checkpoint.js';
 import { skyPlot } from '../src/sim/towers.js';
 import { practiceSim } from '../src/game/practice.js';
 import { recommendedBuild } from '../src/ui/counters.js';
-import { scheduledCount } from '../tools/balance.mjs';
+import { airCoverage, scheduledCount } from '../tools/balance.mjs';
 
 const ok = (sim, cmd) => assert.deepEqual(sim.cmd(cmd), { ok: true }, JSON.stringify(cmd));
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -185,7 +185,7 @@ test('v2.1 flyers that slip through point at an open pad beside their road, for 
 
 test('v2.2 chapter start: the hero waits where the new road meets the north road, off every pad', () => {
   // Stop at the first transition, with one seed and the actual opening economy.
-  for (const skill of ['normal','good']) {
+  for (const skill of ['normal','good','lazy']) {
     const sim=createSim({seed:2,practice:true,manualUpgrade:true,nearTowers:true}), s=sim.state;
     const bot=createBot(sim,{skill,seed:2});
     for (let i=0;i<600/DT && s.chapter===1 && s.phase!=='lost';i++) {
@@ -662,6 +662,20 @@ test('v2.1 advice: a pad whose leaf trap misses the moles\' road gets neither th
   }
   // An east pad still gets the trap ribbon.
   assert.equal(recommendedBuild(sim.buildOptions('E2'), s), 'trap');
+});
+
+test('the balance air audit follows the authored flying roads of every wave',()=>{
+  for (const [index,wave] of WAVES.flat().entries()) {
+    const roads=new Set(wave.groups.filter(g=>ENEMIES[g.enemy].traits.includes('flying')).map(g=>g.path));
+    const label='wave '+(index+1);
+    assert.deepEqual(airCoverage(wave,[]),Object.fromEntries([...roads].map(id=>[id,[]])),label);
+    for (const id of roads) {
+      const [x,z]=MAP.paths.find(p=>p.id===id).points[0];
+      const sling={x,z,range:6,plotId:'test',type:'sling',level:1};
+      const cannon={...sling,type:'cannon'};
+      assert.deepEqual(airCoverage(wave,[sling,cannon])[id],['test/sling/1'],label+' road '+id);
+    }
+  }
 });
 
 // tools/balance.mjs counts the spawns of a wave for its spawn-window search and report. A crowned pack keeps its authored

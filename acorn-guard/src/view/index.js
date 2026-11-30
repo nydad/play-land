@@ -6,6 +6,7 @@ import { TOWERS } from '../data/towers.js';
 import { Assets, RigBatches, towerStarHeight } from './art.js';
 import { PortableRigs } from './portable.js';
 import { FEEL, Feel, SHAKING_ABILITIES } from './feel.js';
+import { transformCue } from './transform-cue.js';
 import { Stage } from './renderer.js';
 import { CameraFollow, routesOf, sampleRoute } from './camera.js';
 import { Terrain } from './terrain.js';
@@ -53,7 +54,7 @@ export function createView(canvas, options = {}) {
   const enemies = new Enemies(stage.scene, assets, batches, terrain, fx, camera.camera, feel);
   enemies.routes = routes;
   const items = new Items(stage.scene, assets, batches, terrain, fx);
-  const logPlayback=new LogRollPlayback(), arrowPoint={};
+  const logPlayback=new LogRollPlayback(options.logRumble), arrowPoint={};
   const roads = new RoadCues(stage.scene, routes, terrain, fx, camera.camera);
   const village = new Village(assets, batches, terrain, fx, enemies),
     numbers = new Numbers(canvas, camera, calm);
@@ -65,6 +66,7 @@ export function createView(canvas, options = {}) {
     camera.zoom = Math.min(1.6, Math.max(0.75, camera.zoom * Math.exp(-pixels * 0.0015)));
   }
   canvas.addEventListener('wheel', wheel, { passive: false });
+  const transformExpires = new Float64Array(3);
   const pending = [],
     bossIds = new Set(),
     goldWaves = new Set(),
@@ -89,6 +91,7 @@ export function createView(canvas, options = {}) {
     gen = s.gen;
     needsReset = false;
     clock = 0;
+    transformExpires.fill(0);
     previewPlot = null;
     horn = null;
     logPlayback.rolls.clear();
@@ -304,6 +307,7 @@ export function createView(canvas, options = {}) {
       case 'rally':
         hornCall(s);
         break;
+      case 'logEnd':logPlayback.end(e);break;
       case 'logRoll':
         logPlayback.start(e);
         fx.burst('dust', h.x, terrain.height(h.x, h.z) + 0.12, h.z, 4, 0xd2b48a, 1.2);
@@ -340,8 +344,7 @@ export function createView(canvas, options = {}) {
         break;
       }
       case 'transform':
-        fx.ring(e.x,e.z,1.4,0xb4ef83,0.65);
-        fx.sparkles(e.x,0.8,e.z,14,1.4,false,0.6);
+        transformCue(fx,e.x,e.z,calm,clock,transformExpires);
         break;
       case 'hit': {
         const enemy = enemies.find(e.id) ?? locations.get(e.id);
@@ -376,9 +379,10 @@ export function createView(canvas, options = {}) {
           enemies.stagger(e.id);
         }
         fx.hit(e, y - height * 0.25);
-        if (e.crit && (enemy?.boss || bossIds.has(e.id))) {
+        const boss=enemy?.boss || bossIds.has(e.id);
+        feel.impact(e,boss);
+        if (e.crit && boss) {
           feel.hitStop();
-          feel.bump(FEEL.bossHit);
         }
         else if (e.crit && enemy?.elite) feel.hitStop(FEEL.bigCritStop);
         break;
@@ -414,8 +418,8 @@ export function createView(canvas, options = {}) {
         const y = terrain.height(e.x, e.z);
         if (jackpotFundsPurchase(s, e.amount)) {
           fx.jackpot(e, y);
-          feel.bump(FEEL.jackpot);
         }
+        feel.impact(e);
         numbers.add(e, e.amount, e.x, y + 1.6, e.z, 'gold');
         break;
       }
@@ -681,7 +685,10 @@ export function createView(canvas, options = {}) {
     blast = null;
     digs = 0;
     for (const w of s.wave.running) if (w.mod === 'gold') goldWaves.add(w.globalIndex);
-    for (let i = 0; i < pending.length; i++) event(pending[i], s, i);
+    for (let i=0;i<pending.length;i++) {
+      const e=pending[i];
+      if (!e.logId || !logPlayback.queue(e)) event(e,s,i);
+    }
     for (const [id, at] of heroShots) if (clock - at > FEEL.heroShotWindow) heroShots.delete(id);
     for (const id of goldWaves) {
       let alive = false;
@@ -727,7 +734,7 @@ export function createView(canvas, options = {}) {
       root ? enemies.headHeight(enemies.find(boss.id)) * 0.5 : 0, realDt);
     const logs=logPlayback.frame(s.logs,dt>0?realDt:0,
       log=>sampleRoute(routes.get(log.pathId),log.d,log),
-      log=>fx.logBreak(log,terrain.height(log.x,log.z)));
+      log=>fx.logBreak(log,terrain.height(log.x,log.z)),e=>event(e,s,-1));
     items.update(logs===s.logs?s:{...s,logs}, dt, clock);
     if (fx.finale) terrain.festival(fx.festivalAge);
     fx.update(s.phase === 'lost' ? realDt : dt, s, camera.point);

@@ -1,6 +1,16 @@
 export const FOV = 34;
 export const PITCH = 55 * Math.PI / 180;
 
+// Temporary boss framing expires without changing the selected camera.
+export function framingMode(s,rig,feel) {
+  if (s.phase==='victory') return 'victory';
+  if (rig.bossTime>0) return 'boss';
+  if (rig.overview) return 'overview';
+  if (feel.level>0) return 'hero';
+  if (rig.ultTime>0 || (s.hero.casting && rig.ultRadius)) return 'barrage';
+  return 'follow';
+}
+
 // Project the eight corners of the open clearing (ground to canopy). Positive z
 // is closer to the camera, so the near edge needs extra room in perspective.
 export function clearingFrame(regions, chapter, aspect) {

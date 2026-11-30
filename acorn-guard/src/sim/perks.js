@@ -51,6 +51,12 @@ function evolutionPrices(c, stages, growth) {
     }
     earned+=total;
   }
+  // Award the first choice on the opening wave and keep the first evolution's total price.
+  c.legacyOpeningPrice=prices[0];
+  const opening=Math.max(1,Math.floor(waves[0][0]*0.85));
+  const saved=Math.max(0,prices[0]-opening), later=HERO.evolveAt[0]-2;
+  prices[0]-=saved;
+  for (let i=1;i<=later;i++) prices[i]+=Math.floor(saved/later)+(i<=saved%later ? 1 : 0);
   return prices;
 }
 export function xpNext(c, level) {
@@ -151,7 +157,7 @@ function offer(c) {
   c.savedOffer = null;
   // owned/max let the card say "가진 것 1/3 → 2/3".
   const owned = card => c.s.perks.owned.find(o => o.id === card.id)?.stacks ?? 0;
-  c.s.perks.offer = { id, cards: cards.map(card => ({ id:card.id,name:card.name,desc:card.desc,rarity:card.rarity,
+  c.s.perks.offer = { id, cards: cards.map(card => ({ id:card.id,name:card.name,desc:card.id===BAG.id ? '도토리 '+card.effect.money*c.s.chapter+'개를 바로 받아요.' : card.desc,rarity:card.rarity,
     owned:owned(card),max:card.max })) };
   c.emit('perkOffer', { offerId: id, cards: c.s.perks.offer.cards });
 }
@@ -169,24 +175,27 @@ function improvement(c,level) {
 export function levels(c) {
   const h = c.s.hero, p = c.s.perks;
   while (h.xp >= h.xpNext) {
-    h.xp -= h.xpNext; h.level++; h.xpNext = xpNext(c,h.level); p.pending++;
+    h.xp -= h.xpNext; h.level++; h.xpNext = xpNext(c,h.level); if (h.level>(p.earnedLevel??0)) {
+      p.pending++; p.earnedLevel=h.level;
+      p.nextBoundary=Math.max(p.nextBoundary??0,c.s.wave.latest);
+      c.cardsChanged=true;
+    }
     h.auraR=auraRadius(c,h.level);
     c.emit('levelUp', { level: h.level, improvement:improvement(c,h.level) });
     const stage = stageFor(h.level);
     while ((h.stage ?? 0) < stage) { h.stage = (h.stage ?? 0) + 1; c.emit('heroEvolve', { stage: h.stage }); }
   }
   if (!p.pending || p.offer) return;
-  // A confirmed briefing releases movement first. The pending pick and any saved offer survive until the lull.
-  if (c.deferOpeningOffer && !['countdown','chapterClear'].includes(c.s.phase)) return;
-  c.deferOpeningOffer=false;
-  const s=c.s, quiet=s.phase==='build' || s.phase==='countdown' || s.phase==='chapterClear';
-  // An opening hand can be restored while the first pack is still held in its burrow.
+  const s=c.s;
+  if (c.deferOpeningOffer || (c.replayCountdown && !c.savedOffer) || s.phase==='lost') return;
   const opening=s.phase==='wave' && s.wave.running.length && s.wave.running.every(w=>w.hold);
-  const index=opening ? -1 : s.wave.latest;
-  if ((quiet || opening) && (c.offerWave!==s.wave || c.offerIndex!==index)) {
-    c.offerWave=s.wave; c.offerIndex=index;
+  const quiet=['countdown','build','chapterClear'].includes(s.phase) || opening;
+  const boundary=opening ? 0 : s.wave.latest;
+  const final=s.phase==='chapterClear' && s.chapter===c.data.CHAPTERS.length;
+  if (quiet && (final || boundary>=(p.nextBoundary??0))) {
+    p.nextBoundary=boundary;
     c.s.suspended = { phase: c.s.phase, phaseT: c.s.phaseT };
-    c.phase('perk'); offer(c);
+    c.phase('perk'); offer(c); c.cardsChanged=true;
   }
 }
 export function pick(c, cmd) {
@@ -205,6 +214,7 @@ export function pick(c, cmd) {
   c.s.stats.picks.push(id); c.s.stats.chapterStats.picks.push(id);
   c.emit('perkPick',{id});
   p.pending--; p.offer = null;
+  p.nextBoundary=(p.nextBoundary??0)+1;
   const { phase, phaseT } = c.s.suspended;
   c.s.suspended = null; c.phase(phase, phaseT);
 }

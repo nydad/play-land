@@ -8,8 +8,8 @@ import {byRoad,hillRange,road} from './briefing.js';
 const modes=['first','strong','close','last'];
 // Targeting ids stay; the words say what each one means (CONTRACT §20.13).
 // D19 renames "last": it ranks by route distance, so it is the enemy furthest from the barn.
-export const TARGETS={first:'곳간에 가까운 적',strong:'체력이 많은 적',close:'초소에 가까운 적',last:'곳간에서 먼 적'};
-export const TARGET_TIPS={first:'곳간에 가장 가까운 적부터 쏴요',strong:'체력이 가장 많은 적부터 쏴요',
+export const TARGETS={first:'곳간에 가까운 적',strong:'최대 체력이 높은 적',close:'초소에 가까운 적',last:'곳간에서 먼 적'};
+export const TARGET_TIPS={first:'곳간에 가장 가까운 적부터 쏴요',strong:'최대 체력이 높은 적부터 쏴요',
   close:'초소에 가장 가까운 적부터 쏴요',last:'곳간까지 길이 가장 많이 남은 적부터 쏴요'};
 const damageNames={phys:'물리',pierce:'관통',blast:'폭발',frost:'냉기',poison:'독',elec:'전기',beam:'햇살',spring:'튕김'};
 const fullBranch=c=>c.limit!=null && c.count>=c.limit;
@@ -38,11 +38,9 @@ export function reachLine(placement) {
 const HILL='언덕 터 · 사거리 +'+hillRange+'%';
 
 const harvestNumber=Intl.NumberFormat('ko-KR',{maximumFractionDigits:1}).format;
-export function treeLine(current,next,cost,wavesLeft=null) {
-  const gain=next-current;
-  const head='지금 수확 '+harvestNumber(current)+' → 다음 수확 '+harvestNumber(next)+'개';
-  if(gain<=0) return head;
-  const waves=Math.ceil(cost/gain);
+export function treeLine(current,next,waves,wavesLeft=null) {
+  const head='웨이브당 평균 수확 '+harvestNumber(current)+' → '+harvestNumber(next)+'개';
+  if(waves==null) return head;
   return head+' · 본전까지 '+number(waves)+'웨이브'+
     (finite(wavesLeft) && waves>wavesLeft ? ' · 남은 '+wavesLeft+'웨이브 안에 본전을 못 찾아요' : '');
 }
@@ -83,7 +81,7 @@ function branchCard(c,choose,family,base) {
   } else if(family==='tree' && finite(c.yieldPerWave)) {
     // Tree branches: what the branch adds per wave and how fast it repays (§20.10, D8).
     const bonus=(c.utility||'').split(' · ').filter(part=>part.startsWith('보너스'));
-    output=[treeLine(base.yieldPerWave,c.yieldPerWave,c.cost,base.wavesLeft),...bonus].join(' · ');
+    output=[treeLine(base.yieldPerWave,c.yieldPerWave,c.paybackWaves,base.wavesLeft),...bonus].join(' · ');
   }
   const price=el('span','ag-branch-price','도토리 '+number(c.cost)+'개');
   if(c.limit!=null) price.append(el('strong','ag-branch-limit',c.count+'/'+c.limit+(b.disabled?' · 자리가 다 찼어요':'')));
@@ -121,7 +119,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
   const heading=el('h2','ag-tray-title'), body=el('div','ag-tray-body');
   // Paid stars and lucky damage stars have separate badges.
   const headText=el('span'), starBadge=el('b','ag-starup-badge'), lucky=el('span','ag-lucky');
-  let selectedFamily=null;
+  let selectedFamily=null, explicitPlot=null;
   const buildBtn=button('',()=>buildAt(options.findIndex(o=>o.family===selectedFamily)),'ag-build-confirm');
   heading.append(headText,starBadge,lucky,buildBtn);
   root.dataset.widget='';
@@ -181,7 +179,8 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     const next=modes[(modes.indexOf(live.targetMode)+1)%modes.length];
     if(command({type:'targetMode',plotId,mode:next})?.ok===true) notify?.(TARGETS[next]+' · '+TARGET_TIPS[next]);
   }
-  function close() {
+  function close(keepChoice=false) {
+    if (!keepChoice) explicitPlot=null;
     if(mode) {
       onBuildPreview?.(null,0);
       flag(root,'open',false);
@@ -206,7 +205,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     slots=options.map((o,index)=>{
       const b=button('',()=>{
         if(!currentPlot() || mode!=='build' || options[index].misplaced) return;
-        selectedFamily=options[index].family;
+        explicitPlot=plotId; selectedFamily=options[index].family;
         showSelection();
         previewOption(index);
       },'ag-build-card');
@@ -295,7 +294,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     const nextDps=finite(next?.dps) ? next.dps : info.nextPreview?.dps;
     let gain='';
     if(info.family==='tree') {
-      gain=' · '+treeLine(info.yieldPerWave,next.yieldPerWave,info.nextCost,info.wavesLeft);
+      gain=' · '+treeLine(info.yieldPerWave,next.yieldPerWave,next.paybackWaves,info.wavesLeft);
     } else if(info.dps>0 && (finite(next?.dpsGain) || nextDps>0)) {
       // dpsGain is a fraction of throughput (chains and beams count every target).
       const pct=Math.round((finite(next?.dpsGain) ? next.dpsGain : nextDps/info.dps-1)*100);
@@ -323,6 +322,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     if(!p?.open) {close();return;}
     const nextMode=p.towerId==null?'build':'tower';
     const changed=mode!==nextMode || plotId!==p.id || towerId!==p.towerId;
+    if(explicitPlot!==p.id || nextMode!=='build') explicitPlot=null;
     if(changed) {cancelSell();previewKey=null;onBuildPreview?.(null,0);body.scrollTop=0;}
     plotId=p.id; towerId=p.towerId; mode=nextMode;
     visible(buildBtn,mode==='build');
@@ -334,7 +334,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
       flag(heading,'hill',!!p.high);
       if(changed || slots.length!==options.length) buildList();
       const recommended=recommendedBuild(options,s);
-      if(changed || !options.some(o=>!o.misplaced && o.family===selectedFamily)) {
+      if((!explicitPlot && (changed || recommended!==selectedFamily)) || !options.some(o=>!o.misplaced && o.family===selectedFamily)) {
         const initial=options.find(o=>o.family===recommended) ?? options.find(o=>!o.misplaced && !o.locked && !o.limitReached);
         selectedFamily=initial?.family;
         if(initial) onBuildPreview?.(plotId,initial.range);
@@ -353,7 +353,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
         // v2 orchards: an orchard plot offers only the tree card, a road plot never offers it.
         visible(slot.b,!o.misplaced);
         const tree=o.family==='tree';
-        label(slot.income,tree?treeLine(0,o.yieldPerWave,o.cost,o.wavesLeft):'');visible(slot.income,tree);
+        label(slot.income,tree?treeLine(0,o.yieldPerWave,o.paybackWaves,o.wavesLeft):'');visible(slot.income,tree);
         visible(slot.reach,o.covers===false);
         flag(slot.b,'short-reach',o.covers===false);
         const lanes=tree || o.covers===false ? '' : reachLine(o.placement);
@@ -392,7 +392,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     let utility=info.utility || '';
     if(info.family==='mirror') utility=[mirrorAdvice(info.heatTime),utility].filter(Boolean).join(' · ');
     if(info.family==='tree' && finite(info.yieldPerWave))
-      utility=utility.replace(/웨이브마다 도토리 [\d.,]+/,'웨이브마다 도토리 '+number(Math.round(info.yieldPerWave)));
+      utility=utility.replace(/웨이브마다 도토리 [\d.,]+/,'웨이브당 평균 수확 '+harvestNumber(info.yieldPerWave));
     label(details.firstChild,keepTogether([attack,utility].filter(Boolean).join(' · ')));
     label(details.children[1],'이번 판 피해 '+number(info.dmgDealt)+' · 처치 '+number(info.kills));
     const where=[info.family!=='tree' && reachLine(info.placement),info.high && HILL].filter(Boolean).join(' · ');
@@ -410,10 +410,11 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     // Only the tree runs out of star purchases.
     const starNext=info.level===5 && info.starCost!=null;
     let description='나무가 다 자랐어요';
-    const selected=choice?.find(c=>c.key===previewKey);
+    const selected=choice?.find(c=>c.key===previewKey && !fullBranch(c)) ?? choice?.find(c=>c.recommended && !fullBranch(c)) ?? choice?.find(c=>!fullBranch(c));
+    if (selected) previewKey=selected.key;
     if(choice?.length) description=selected ? selected.name+' · '+selected.desc : '4단계 갈래를 골라요';
     else if(info.nextCost>0) description=upgradeText(info,next);
-    else if(starNext) description=info.family==='tree' ? treeLine(info.yieldPerWave,info.nextStarYield,info.starCost,info.wavesLeft) :
+    else if(starNext) description=info.family==='tree' ? treeLine(info.yieldPerWave,info.nextStarYield,info.paybackWaves,info.wavesLeft) :
       '룰렛 · '+(info.kind==='support' ? '젖음·감속 시간' : '공격력')+' +'+Math.round((STAR.growth-1)*100)+'%';
     label(preview,description);
     if(starRow) {
@@ -428,7 +429,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     let note=paying ? (s.money>=due ? '강화 버튼(U)을 눌러요' : '도토리 '+number(due-s.money)+'개 더 모아요') : '';
     if(paying) note+= ' · '+info.paid+'/'+info.nextCost;
     if(paying && info.nextPreview?.desc && !info.dps && info.family!=='tree') note+=' · '+info.nextPreview.desc;
-    if(starNext) note=(info.family==='tree' ? '최소 수확 기준 · 룰렛 보너스 추가' : '대박이면 강화비를 돌려받아요')+
+    if(starNext) note=(info.family==='tree' ? '기본 수확량은 꼭 늘어요 · 황금 도토리는 수확마다 달라요' : '대박이면 강화비를 돌려받아요')+
       (s.money>=info.starDue ? ' · 별 강화(U)' : ' · 도토리 '+number(info.starDue-s.money)+'개 더');
     if(paying && info.level===4) note='Lv5에 강화 룰렛이 돌아요'+(s.money<due ? ' · 도토리 '+number(due-s.money)+'개 더 필요해요' : '');
     if(choice?.length && s.money<due) note='도토리 '+number(due-s.money)+'개 더 필요해요';
@@ -456,19 +457,16 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     const tip=TARGET_TIPS[info.targetMode] || TARGET_TIPS.first;
     if(targetBtn.title!==tip) {targetBtn.title=tip;targetBtn.setAttribute('aria-description',tip);}
     label(sellBtn.firstChild,'꾹 눌러 팔기 · '+number(info.sellValue));
-    const choosing=!!choice?.length, cost=starNext ? info.starDue : due;
+    const cost=starNext ? info.starDue : due;
     visible(upgradeBtn,info.level<5 || starNext);
-    label(upgradeBtn,(choosing ? (selected?.name ?? '갈래 선택')+' · ' :
-      starNext ? '별 강화 ★'+(info.starLevel+1)+' · ' : '강화 · ')+number(cost));
+    label(upgradeBtn,'강화 · '+number(cost));
     flag(upgradeBtn,'star',starNext);
     upgradeBtn.disabled=s.money<cost;
   }
   function buyUpgrade() {
     if(currentPlot()?.towerId!==towerId || !info) return;
-    if(info.branchChoice?.length) {
-      if(previewKey) branch(previewKey);
-      else branches.querySelector('button:not(:disabled)')?.focus();
-    } else command({type:'upgrade',plotId});
+    if(info.branchChoice?.length) branch(previewKey);
+    else command({type:'upgrade',plotId});
   }
   root.inert=true;
   return {refresh,close,cancelSell,holdSell,buildAt,branch,cycle,buyUpgrade};

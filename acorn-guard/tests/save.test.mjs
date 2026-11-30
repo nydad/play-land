@@ -412,6 +412,33 @@ test('victory removes only its own slot after the immutable record is durable', 
   env.assertLocked();
 });
 
+test('a completed campaign remains resumable until its last paid star receipt is visible',async t=>{
+  const env=environment(t),{store}=env.tab('A');
+  const save=practiceSim(CHAPTERS.length,{seed:7}).save(),cp=save.checkpoints.wave;
+  Object.assign(save.run,{id:FIRST,practice:false,starSequence:2});
+  const change={key:'dmg',before:100,after:120};
+  save.run.starReceipts=[1,2].map(receipt=>({receipt,towerId:cp.towers[0].id,star:receipt,name:'새총',
+    result:'dmg',reel:['dmg'],growth:change,effect:change,x:0,z:0,jackpot:receipt===2,refund:receipt===2?300:0}));
+  Object.assign(cp,{cleared:CHAPTERS.length,skippedCountdown:0,waveStart:null});
+  delete cp.buildLeft;
+  Object.assign(cp.wave,{latest:WAVES.flat().length,latestIndex:WAVES.at(-1).length-1,next:null,nextMod:null,nextChampions:[]});
+  save.checkpoints.chapter=cp;
+  env.data.set(STORY,JSON.stringify(save));
+  let sim=store.read(); store.setRunning(true);
+  for(const remaining of [2,1]) {
+    assert.equal(sim.state.phase,'victory');
+    assert.equal(sim.state.run.starReceipts.length,remaining);
+    store.persist(sim,sim.drainEvents()); await env.settle();
+    assert.ok(env.data.has(STORY));
+    const id=sim.state.run.starReceipts[0].receipt;
+    sim.acknowledgeStar(id);sim.acknowledgeStar(id);
+    store.persist(sim,sim.drainEvents()); await env.settle();
+    sim=store.read();
+  }
+  assert.equal(sim,null);
+  assert.ok(env.data.has(RECORDS));
+});
+
 test('delayed victory removal preserves a replacement from another tab', async t => {
   const env = environment(t), a = env.tab('A'), b = env.tab('B');
   const original = JSON.stringify(envelope(5));
@@ -1076,7 +1103,7 @@ test('a mid-wave roulette flushes the run pity counters through app storage',asy
   const env=environment(t), {store}=env.tab('A');
   const sim=practiceSim(2,{seed:7,manualUpgrade:true});
   const save=sim.save();
-  save.run.practice=false;
+  save.run.practice=false; save.run.starPity={jackpotIn:1};
   const live=createSim({save,manualUpgrade:true}), s=live.state;
   const tower=s.towers.find(t=>t.level===4 && t.type==='sling'), plot=s.plots.find(p=>p.id===tower.plotId);
   const wave=live.checkpoints.wave;
@@ -1093,6 +1120,15 @@ test('a mid-wave roulette flushes the run pity counters through app storage',asy
   store.persist(live,events);
   await env.settle();
   const restored=store.read();
+  const receipt=events.find(e=>e.type==='starRoll');
+  assert.ok(receipt.jackpot);
+  assert.equal(restored.state.money,s.money);
+  assert.deepEqual(restored.state.towers.find(t=>t.id===tower.id).levelRoll,tower.levelRoll);
+  assert.equal(restored.state.towers.find(t=>t.id===tower.id).level,5);
+  assert.equal(restored.state.run.starReceipts.length,1);
+  restored.acknowledgeStar(receipt.receipt);
+  store.persist(restored,restored.drainEvents()); await env.settle();
+  assert.deepEqual(store.read().state.run.starReceipts,[]);
   assert.deepEqual(restored.state.run.starPity,s.run.starPity);
   assert.equal(restored.checkpoints.wave.tick,wave.tick);
 });

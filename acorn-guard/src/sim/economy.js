@@ -1,6 +1,6 @@
 import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK, SKILL_CHAPTER } from '../data/constants.js';
 import { ENEMIES, TIERS } from '../data/enemies.js';
-import { newId, addMoney, random, dist2, walkable, dec } from './world.js';
+import { newId, earnMoney, random, dist2, walkable, dec } from './world.js';
 import { removeEnemy, spawn, queueReinforcements, waveHp } from './enemies.js';
 import { payload, areaHit, poison, charge } from './combat.js';
 import { stat } from './perks.js';
@@ -29,7 +29,7 @@ export function treeYield(c,b,chapter) { return Math.max(0,Math.round(b.yield*tr
 export function treeIncome(c) {
   for (const t of c.s.towers) if (t.type==='tree') {
     const b=towerMemory(c,t).base, amount=treeYield(c,b);
-    if (b.direct) addMoney(c.s, amount); else drop(c,t.x,t.z,amount,b.goldShare);
+    if (b.direct) earnMoney(c, amount); else drop(c,t.x,t.z,amount,b.goldShare);
   }
 }
 export function clearBonus(c,index) {
@@ -84,7 +84,7 @@ export function deaths(c) {
     count++; x+=e.x; z+=e.z;
     if (e.type==='caterpillar') {
       spawn(c,'butterfly',e.pathId,e.wave,false,e.d,m.lateral,'transform',e.id);
-      queueReinforcements(c,e.wave,'butterfly',e.pathId,a.ability.children-1);
+      queueReinforcements(c,e.wave,'butterfly',e.pathId,a.ability.children-1,'transform');
     }
     if (e.boss && s.mode==='endless' && s.barn.hp>0) s.barn.hp=Math.min(s.barn.maxHp,s.barn.hp+ENDLESS.heal);
     if (c.special.plague && e.poison) {
@@ -129,7 +129,6 @@ export function leaks(c) {
   }
   s.enemies.length=keep;
   if (fatalBoss || s.barn.hp<=0) {
-    s.perks.pending=0; s.perks.offer=null;
     c.phase('lost');
     if (fatalBoss) c.emit('bossLeak',{id:fatalBoss.id,enemy:fatalBoss.type,lost:true});
     c.emit('lost',{chapter:s.chapter,globalIndex:s.wave.latest,reason:fatalBoss?.type==='bear'?'boss':'barn'});
@@ -139,7 +138,7 @@ export function leaks(c) {
 }
 function pickup(c,q) {
   c.streak=c.pickT?c.streak+1:1; c.pickT=COIN.streak;
-  addMoney(c.s, q.value); c.s.stats.collected+=q.value; c.s.stats.chapterStats.collected+=q.value;
+  earnMoney(c, q.value); c.s.stats.collected+=q.value; c.s.stats.chapterStats.collected+=q.value;
   c.emit('coinPick',{value:q.value,x:q.x,z:q.z,golden:q.golden,streak:c.streak});
 }
 function stealable(c,q) {
@@ -218,7 +217,7 @@ function pile(c,q,grid) {
 export function vacuum(c) {
   let total=0;
   for (const q of c.s.coins) total+=q.value;
-  c.s.coins.length=0; addMoney(c.s, total); c.s.stats.collected+=total; c.s.stats.chapterStats.collected+=total;
+  c.s.coins.length=0; earnMoney(c, total); c.s.stats.collected+=total; c.s.stats.chapterStats.collected+=total;
   return total;
 }
 export function crateInterval(c) { return CRATE.minTime+random(c)*(CRATE.maxTime-CRATE.minTime); }

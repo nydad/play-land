@@ -129,9 +129,9 @@ const skillsOf=chapter=>[
 export function chapterBrief(chapter) {
   const ch=CHAPTERS[chapter-1],waves=WAVES[chapter-1] || [];
   const unlocked=CHAPTERS.slice(0,chapter).flatMap(stage=>stage.unlock);
-  const roads=new Map(),seen=[],bosses=[];
+  const roads=new Map(),firstRoad=new Map(),seen=[],bosses=[];
   waves.forEach((wave,i)=>{
-    for(const g of wave.groups) {
+    for(const g of [...wave.groups].sort((a,b)=>a.delay-b.delay)) {
       const e=ENEMIES[g.enemy];
       if(!e) continue;
       let r=roads.get(g.path);
@@ -144,7 +144,7 @@ export function chapterBrief(chapter) {
       r.count+=g.count;
       for(const id of g.enemy==='caterpillar'?['caterpillar','butterfly']:[g.enemy]) {
         if(!r.ids.includes(id)) r.ids.push(id);
-        if(!seen.includes(id)) seen.push(id);
+        if(!firstRoad.has(id)) {seen.push(id);firstRoad.set(id,r.name);}
       }
     }
   });
@@ -156,7 +156,7 @@ export function chapterBrief(chapter) {
   const boss=bosses.findLast(b=>b.id===ch.boss) ?? bosses.find(b=>b.last) ?? null;
   return {
     roads:list.map(({ids,count,...r})=>({...r,animals:ids.map(face)})),
-    animals:seen.map(id=>({...face(id),...matchup(id,unlocked)})),
+    animals:seen.map(id=>({...face(id),road:firstRoad.get(id),...matchup(id,unlocked)})),
     tiers:tiersOf(seen,chapter),
     boss,finales:bosses.filter(b=>b.last),returning:bosses.filter(b=>!b.last),
     hills:hillsOf(chapter),skills:skillsOf(chapter),merges:mergesOf(chapter),

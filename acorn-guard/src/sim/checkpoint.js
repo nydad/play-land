@@ -1,7 +1,7 @@
 import { TOWERS } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
 import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL, STAR, SKILL_CHAPTER } from '../data/constants.js';
-import { chapter, nextChapter, firstGlobal, finishIntro, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
+import { chapter, nextChapter, firstGlobal, finishIntro, finishVictory, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
 import { MAX_ID, MAX_MONEY, clone, startPoint } from './world.js';
 import { levels, refresh, xpNext, stageFor } from './perks.js';
 import { auras, towerMemory } from './towers.js';
@@ -59,29 +59,59 @@ export function bindCheckpointCounters(c) {
 // all happen after capture. gen/tick/chapterTick, autoCarry, crateT, seen
 // and everUpgrade preserve the clock, economy and first-time cues.
 function freeze(value) {
-  if (value && typeof value==='object') {
+  if (value && typeof value==='object' && !Object.isFrozen(value)) {
     for (const child of Object.values(value)) freeze(child);
     Object.freeze(value);
   }
   return value;
 }
-export function capture(c,next,chapterStart=false) {
-  const s=c.s,w=s.wave,phase=s.suspended??s;
-  const offer=s.perks.offer ? {id:s.perks.offer.id,cards:s.perks.offer.cards.map(card=>card.id)} : c.savedOffer;
-  const cp=freeze({
-    ...(next===null ? {cleared:s.chapter} : {}),
-    gen:s.gen,t:s.t,tick:c.tick,chapterTick:c.chapterTick,rng:c.rng,nextId:c.nextId,chapter:s.chapter,mode:s.mode,difficulty:s.difficulty,
-    money:s.money,barn:{hp:s.barn.hp,maxHp:s.barn.maxHp},
-    fever:{...s.fever},feverGrace:c.feverGrace,rain:clone(c.rain),skippedCountdown:c.skippedCountdown,
-    hero:{level:s.hero.level,xp:s.hero.xp,ult:Math.min(1,s.hero.ult+(c.cast?.crateCharge??0)),stage:s.hero.stage,honeyCd:s.hero.honeyCd,rallyCd:s.hero.rallyCd,logCd:s.hero.logCd},
-    towers:s.towers.map(t=>({ id:t.id,plotId:t.plotId,type:t.type,level:t.level,stars:t.stars,starUps:clone(starUps(t)),...(t.levelRoll && {levelRoll:{...t.levelRoll}}),branch:t.branch,branchId:t.branchId,invested:t.invested,
+function savedPerks(c) {
+  const {offer, ...rest}=c.s.perks;
+  const hand=offer ? {id:offer.id,cards:offer.cards.map(card=>card.id)} : c.savedOffer;
+  return {...clone(rest),...(hand && {offer:hand})};
+}
+
+// Older retry points keep earned hands and completed decisions. The level watermark
+// prevents replaying the same XP from minting a second entitlement.
+export function rememberCards(c, gift=0) {
+  const perks=freeze(savedPerks(c)), s=c.s;
+  for (const key of ['wave','chapter']) {
+    const cp=c.cp[key];
+    if (!cp) continue;
+    c.cp[key]=freeze({...cp,perks,money:Math.min(MAX_MONEY,cp.money+gift),
+      stats:{...cp.stats,picks:[...s.stats.picks],chapterStats:{...cp.stats.chapterStats,picks:[...s.stats.chapterStats.picks]}}});
+  }
+}
+function savedBoard(c) {
+  const s=c.s;
+  return {
+    towers:s.towers.map(t=>({ id:t.id,plotId:t.plotId,type:t.type,level:t.level,stars:t.stars,ordinary:t.ordinary??0,starUps:clone(starUps(t)),...(t.levelRoll && {levelRoll:{...t.levelRoll}}),branch:t.branch,branchId:t.branchId,invested:t.invested,
       overdrive:t.overdrive,buildT:t.buildT,
       dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,cooldown:towerMemory(c,t).cooldown,pulses:towerMemory(c,t).pulses,
       chapterDamage:towerMemory(c,t).chapterDamage })),
     plots:s.plots.map(p=>({id:p.id,towerId:p.towerId,paid:p.paid,payCarry:p.payCarry})),
-    perks:{owned:clone(s.perks.owned),rerolls:s.perks.rerolls,pending:s.perks.pending,...(offer && {offer})},
+  };
+}
+// Spins commit the entire purchase (including its branch and prior pad payments) to
+// both retry points. Earnings already in this wallet are withheld during wave replay.
+export function settleBoard(c) {
+  const update=freeze({...savedBoard(c),money:c.s.money,rng:c.rng,nextId:c.nextId,
+    prepaidIncome:Math.max(c.income??0,c.prepaidIncome??0),everUpgrade:c.everUpgrade});
+  for (const key of ['wave','chapter']) if (c.cp[key]) c.cp[key]=Object.freeze({...c.cp[key],...update});
+}
+export function capture(c,next,chapterStart=false) {
+  const s=c.s,w=s.wave,phase=s.suspended??s;
+  const cp=freeze({
+    ...(next===null ? {cleared:s.chapter} : {}),
+    gen:s.gen,t:s.t,tick:c.tick,chapterTick:c.chapterTick,rng:c.rng,nextId:c.nextId,chapter:s.chapter,mode:s.mode,difficulty:s.difficulty,
+    money:s.money,income:c.income??0,prepaidIncome:c.prepaidIncome??0,barn:{hp:s.barn.hp,maxHp:s.barn.maxHp},
+    fever:{...s.fever},feverGrace:c.feverGrace,rain:clone(c.rain),skippedCountdown:c.skippedCountdown,
+    hero:{level:s.hero.level,xp:s.hero.xp,ult:Math.min(1,s.hero.ult+(c.cast?.crateCharge??0)),stage:s.hero.stage,honeyCd:s.hero.honeyCd,rallyCd:s.hero.rallyCd,logCd:s.hero.logCd},
+    ...savedBoard(c),
+    perks:savedPerks(c),
     wave:{latest:w.latest,latestIndex:w.latestIndex,next,hpMul:w.hpMul,mod:w.mod,nextMod:w.nextMod,nextChampions:(w.nextChampions??[]).map(slot=>[...slot])},
     waveStart:c.waveStart??null,
+    ...(!c.waveStart && phase.phase==='countdown' && {countdownLeft:w.nextIn}),
     ...(!c.waveStart && phase.phase==='build' && {buildLeft:phase.phaseT}),
     stats:clone(s.stats),endless:clone(s.endless),unlocked:[...s.unlocked],openPaths:[...s.openPaths],seen:[...c.seen],
     autoCarry:c.autoCarry,coinCarry:{...c.coinCarry},crateT:c.crateT,everUpgrade:c.everUpgrade,
@@ -114,8 +144,9 @@ function validateCheckpoint(c,cp) {
   need(cp && (cp.mode==='story'||cp.mode==='endless') && whole(cp.chapter,1) && cp.chapter<=c.data.CHAPTERS.length);
   need(has(DIFFICULTY,cp.difficulty) && whole(cp.gen) && whole(cp.tick) && validRecordSeconds(cp.t) && whole(cp.chapterTick) && cp.chapterTick<=cp.tick);
   need(whole(cp.nextId,1) && cp.nextId<=MAX_ID && whole(cp.rng) && cp.rng<=0xffffffff && whole(cp.money) && cp.money<=MAX_MONEY);
+  for (const key of ['income','prepaidIncome']) need(cp[key]===undefined || (Number.isSafeInteger(cp[key]) && cp[key]>=0));
   need(num(cp.barn.hp) && num(cp.barn.maxHp,1) && cp.barn.hp<=cp.barn.maxHp);
-  need(whole(cp.hero.level,1) && num(cp.hero.xp) && cp.hero.xp<xpNext(c,cp.hero.level) && num(cp.hero.ult) && cp.hero.ult<=1);
+  need(whole(cp.hero.level,1) && num(cp.hero.xp) && cp.hero.xp<Math.max(xpNext(c,cp.hero.level),cp.hero.level===1 ? c.legacyOpeningPrice??0 : 0) && num(cp.hero.ult) && cp.hero.ult<=1);
   // Evolutions follow the level; a saved stage may lag (restore promotes it) but never lead.
   need(whole(cp.hero.stage) && cp.hero.stage<=stageFor(cp.hero.level) && num(cp.hero.honeyCd) && cp.hero.honeyCd<=HONEY.cooldown
     && num(cp.hero.rallyCd) && cp.hero.rallyCd<=RALLY.cooldown && num(cp.hero.logCd) && cp.hero.logCd<=LOGROLL.cooldown);
@@ -133,7 +164,7 @@ function validateCheckpoint(c,cp) {
   need(!(w.mod && w.nextMod) && !(w.next===null && w.nextMod));
   need(whole(w.latest) && whole(w.latestIndex,-1) && num(w.hpMul,Number.MIN_VALUE));
   if (cp.cleared!==undefined) {
-    need(cp.mode==='story' && cp.cleared===cp.chapter && cp.chapter<c.data.CHAPTERS.length);
+    need(cp.mode==='story' && cp.cleared===cp.chapter);
     need(w.next===null && w.latestIndex===c.data.WAVES[cp.chapter-1].length-1 && w.latest===first+w.latestIndex);
   } else {
     const repeated = cp.mode==='endless' && w.latest===MAX_COUNTER && w.next===MAX_COUNTER;
@@ -171,8 +202,10 @@ function validateCheckpoint(c,cp) {
   }
   if (cp.buildLeft!==undefined) need(cp.waveStart===null && w.next===first && num(cp.buildLeft) && cp.buildLeft<=buildTime);
   if (cp.waveStart===null) {
-    need(cp.skippedCountdown===0);
+    if (cp.countdownLeft===undefined) need(cp.skippedCountdown===0);
+    else need(w.next!==null && w.latestIndex>=0 && num(cp.countdownLeft) && cp.countdownLeft+cp.skippedCountdown<=countdown+1e-8);
   } else {
+    need(cp.countdownLeft===undefined);
     const {called,bonus}=cp.waveStart;
     need(w.next!==null && typeof called==='boolean' && whole(bonus));
     const skippedBonus=earlyBonus(w,cp.skippedCountdown);
@@ -199,6 +232,7 @@ function validateCheckpoint(c,cp) {
     need(site.chapter<=cp.chapter && (!hasOrchard || !!site.orchard===(t.type==='tree')));
     towerIds.add(t.id);
     need(cp.unlocked.includes(t.type) && has(TOWERS,t.type) && whole(t.level,1) && t.level<=5 && whole(t.invested));
+    need(t.ordinary===undefined || (whole(t.ordinary) && t.ordinary<=STAR.ordinaryLimit));
     need(t.stars===undefined || (whole(t.stars) && t.stars<=LUCK.maxStars));
     const pool=starPool(t.type);
     const validRoll=roll=>roll && typeof roll==='object' && typeof roll.jackpot==='boolean' &&
@@ -218,6 +252,9 @@ function validateCheckpoint(c,cp) {
   need(Array.isArray(cp.perks.owned));
   uniqueStrings(cp.perks.owned.map(o=>o.id),id=>c.cards.has(id));
   for (const o of cp.perks.owned) need(whole(o.stacks,1) && o.stacks<=c.cards.get(o.id).max);
+  need(cp.perks.earnedLevel===undefined || whole(cp.perks.earnedLevel));
+  const boundary=cp.perks.nextBoundary;
+  need(boundary===undefined || whole(boundary) || (cp.mode==='endless' && boundary===MAX_COUNTER+1));
   if (cp.perks.offer!==undefined) {
     const {id,cards}=cp.perks.offer;
     need(cp.perks.pending>0 && whole(id,1) && id<=MAX_ID && !towerIds.has(id));
@@ -243,7 +280,7 @@ export function readSave(c,save) {
     need(typeof r.assisted==='boolean' && typeof r.practice==='boolean' && whole(r.retries) && DIFFICULTY[r.difficulty].rank<=DIFFICULTY[r.startDifficulty].rank);
     need(r.endlessBest===undefined || validEndlessWave(r.endlessBest));
     if (r.starPity!==undefined) {
-      const {jackpotIn,streaks}=r.starPity;
+      const {jackpotIn,streaks=[]}=r.starPity;
       need(whole(jackpotIn) && jackpotIn<=STAR.firstJackpotBy && Array.isArray(streaks) && streaks.length<=3*c.plotById.size);
       const ids=new Set();
       for (const row of streaks) {
@@ -253,25 +290,51 @@ export function readSave(c,save) {
         ids.add(key);
       }
     }
+    need(r.starSequence===undefined || (Number.isSafeInteger(r.starSequence) && r.starSequence>=0));
+    if (r.starReceipts!==undefined) {
+      need(Array.isArray(r.starReceipts));
+      const change=v=>v && Object.hasOwn(STAR.bonus,v.key) && num(v.before) && num(v.after);
+      let previous=0;
+      for (const e of r.starReceipts) {
+        need(Number.isSafeInteger(e.receipt) && e.receipt<=r.starSequence && e.receipt>previous && whole(e.star) && whole(e.towerId,1) && typeof e.name==='string');
+        previous=e.receipt;
+        need(typeof e.jackpot==='boolean' && whole(e.refund) && Number.isFinite(e.x) && Number.isFinite(e.z));
+        need(Array.isArray(e.reel) && e.reel.includes(e.result) && e.reel.every(k=>Object.hasOwn(STAR.bonus,k))
+          && change(e.growth) && (e.result==='refund' ? e.effect===null : change(e.effect)));
+      }
+    }
     need(typeof r.seenElite==='boolean');
     const cp=save.checkpoints;
     need(cp && (cp.wave||cp.chapter));
     c.validatingSeed=r.seed;
     for (const value of [cp.wave,cp.chapter]) if (value!==null) validateCheckpoint(c,value);
     if (cp.chapter && cp.wave) need(cp.chapter.mode===cp.wave.mode && cp.chapter.chapter===cp.wave.chapter && cp.chapter.cleared===cp.wave.cleared);
-    c.cp={wave:freeze(clone(cp.wave)),chapter:freeze(clone(cp.chapter))}; c.s.run=clone(r);
+    const checkpoints=clone(cp), run=clone(r);
+    // Migrate legacy streaks once, before either retry point can be saved or restored again.
+    const current=checkpoints.wave??checkpoints.chapter;
+    for (const streak of run.starPity?.streaks??[]) {
+      const matches=t=>t.level===5 && t.id===streak.id && t.plotId===streak.plotId && t.type===streak.type;
+      const owner=current.towers.find(matches);
+      if (!owner) continue;
+      for (const point of [checkpoints.wave,checkpoints.chapter]) {
+        const tower=point?.towers.find(t=>matches(t) && t.branch===owner.branch);
+        if (tower) tower.ordinary??=streak.count;
+      }
+    }
+    if (run.starPity) delete run.starPity.streaks;
+    c.cp={wave:freeze(checkpoints.wave),chapter:freeze(checkpoints.chapter)}; c.s.run=run;
   } catch { throw Error('badSave'); }
   finally { c.validatingSeed=undefined; }
 }
 export function restore(c,cp,reason,from) {
   const s=c.s,run=s.run,gen=Math.min(MAX_COUNTER,Math.max(s.gen,cp.gen)+1);
   c.events.length=0; c.emit('reset',{gen,reason});
-  c.acc=0; c.mx=c.mz=0; c.padId=null; c.sellHold=null; c.todoLines=[]; c.heroCooldown=0; c.cast=null; c.deaths.length=0;
+  c.acc=0; c.mx=c.mz=0; c.padId=null; c.sellHold=null; c.todoLines=[]; c.heroCooldown=0; c.cast=null; c.logAim=null; s.hero.logPreview=null; c.deaths.length=0;
   c.killWindow.length=0; c.lastMultiKillTick=null; c.airLeak=null; c.resistSeen={};
   c.tick=cp.tick; c.chapterTick=cp.chapterTick; c.rng=cp.rng; c.nextId=cp.nextId; c.crateT=cp.crateT;
   s.fever={...cp.fever}; c.feverGrace=cp.feverGrace; c.rain=clone(cp.rain);
   c.skippedCountdown=cp.skippedCountdown;
-  c.replayCountdown=!cp.cleared && (cp.waveStart!==null || cp.wave.latestIndex>=0);
+  c.replayCountdown=!cp.cleared && cp.countdownLeft===undefined && (cp.waveStart!==null || cp.wave.latestIndex>=0);
   c.waveStart=cp.waveStart ?? (c.replayCountdown ? {called:false,bonus:0} : null);
   c.autoCarry=cp.autoCarry; c.coinCarry=Object.assign(Object.create(null),cp.coinCarry); c.everUpgrade=cp.everUpgrade; c.comboT=0; c.pickT=0; c.streak=0; c.seen=new Set(cp.seen);
   c.enemyById.clear(); c.towerById.clear(); c.waveById.clear(); c.grid.clear(); c.coinGrid.clear();
@@ -290,6 +353,7 @@ export function restore(c,cp,reason,from) {
     cp=Object.freeze({...cp,difficulty:s.difficulty,money:Math.min(MAX_MONEY,cp.money+retryGift),retried,
       barn:Object.freeze({hp:s.barn.hp,maxHp:s.barn.maxHp})});
   }
+  c.income=cp.income??0; c.prepaidIncome=cp.prepaidIncome??0;
   s.money=cp.money; s.stats=clone(cp.stats); s.endless=clone(cp.endless);
   if (retryGift) c.emit('retryGift',{amount:retryGift});
   if (s.mode==='endless') s.endless.wave=Math.max(s.endless.wave,run.endlessBest??0);
@@ -298,7 +362,7 @@ export function restore(c,cp,reason,from) {
   // No cone survives a restore, so cast ids restart and a replay matches a fresh load.
   c.ultLedger=c.prevUltLedger=null; c.castSeq=0;
   const opening=cp.wave.latestIndex===-1 && (s.mode==='endless' || s.chapter===1);
-  const [x,z]=opening ? c.data.MAP.heroStart : startPoint(c,cp.cleared ? cp.chapter+1 : cp.chapter);
+  const [x,z]=opening ? c.data.MAP.heroStart : startPoint(c,cp.cleared && cp.chapter<c.data.CHAPTERS.length ? cp.chapter+1 : cp.chapter);
   // Rules-12 saves can contain charge earned before the barrage is learned.
   const ult=s.chapter>=SKILL_CHAPTER.ult ? cp.hero.ult : 0;
   Object.assign(s.hero,{...cp.hero,x,z,yaw:0,speed:0,moving:false,xpNext:xpNext(c,cp.hero.level),ult,ultReady:ult>=1,
@@ -314,7 +378,7 @@ export function restore(c,cp,reason,from) {
   for (const saved of cp.towers) {
     const { cooldown,pulses,chapterDamage,...row }=saved, p=c.plotById.get(row.plotId);
     // Earlier saves could reserve a Lv3 branch before it was paid for.
-    const t={...row,branch:row.level===3 ? null : row.branch,stars:row.stars??0,starUps:clone(row.starUps??[]),
+    const t={...row,ordinary:row.ordinary??0,branch:row.level===3 ? null : row.branch,stars:row.stars??0,starUps:clone(row.starUps??[]),
       ...(row.levelRoll && {levelRoll:{...row.levelRoll}}),x:p.x,z:p.z,yaw:0,targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,
       overdrive:row.overdrive??0,range:0,buildT:row.buildT??PAD.buildGrace};
     s.towers.push(t); c.towerById.set(t.id,t);
@@ -330,10 +394,13 @@ export function restore(c,cp,reason,from) {
     // champions) stays; crits, drops, toads, crates and later waves' modifiers roll again.
     c.rng=retrySeed(cp.rng,run.retries);
   }
-  if (cp.cleared) {
+  if (cp.cleared===c.data.CHAPTERS.length) {
+    c.phase('chapterClear'); levels(c); finishVictory(c);
+  } else if (cp.cleared) {
     nextChapter(c);
-  } else if (c.replayCountdown) {
-    c.phase('countdown'); preview(c); callState(c);
+  } else if (cp.countdownLeft!==undefined || c.replayCountdown) {
+    if (cp.countdownLeft!==undefined) s.wave.nextIn=cp.countdownLeft;
+    c.phase('countdown'); preview(c); if (c.savedOffer) levels(c); callState(c);
   } else if (cp.buildLeft!==undefined) {
     c.phase('build',cp.buildLeft); s.wave.nextIn=cp.buildLeft;
     preview(c);

@@ -561,6 +561,7 @@ export class Effects {
         pose.updateMatrix();
         this.flares.add(pose.matrix);
       } else if (m.type === 'wave') this.mark(m.x,m.y,m.z,m.r*(.47+.53*(1-(1-k)**2)),m.tint,(1-k)*.96,m.inner);
+      else if (m.type === 'marker') this.mark(m.x,m.y,m.z,m.r,m.tint,0.8,m.inner);
       else if (m.type === 'scorch') this.mark(m.x, m.y, m.z, m.r, m.tint, 0.49 * (1 - k), 0);
       else if (m.type === 'pillar') {
         if (this.feel.flash) this.halos.add(between(m.x, 0.1, m.z, m.x, 4.8 * (1 - k) + 0.2, m.z,

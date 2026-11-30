@@ -2,7 +2,7 @@ import { clamp, createBeam, createSynth } from './synth.js';
 import { effects } from './effects.js';
 import { createScore } from './music.js';
 import { CHAPTERS } from '../data/chapters.js';
-import { LOGROLL, PAD } from '../data/constants.js';
+import { PAD } from '../data/constants.js';
 import { feverCues, jackpotFundsPurchase } from '../view/reward-cues.js';
 
 // [maximum starts, rolling window in seconds]. Simultaneous copies share an
@@ -70,7 +70,18 @@ export function createAudio() {
   const sizes = new Map();
   const live = () => synth?.ctx.state === 'running' && !doc?.hidden;
 
+  let rumble=null;
+  function logRumble(log) {
+    if (!log || !sound || !live()) {
+      rumble?.stop(); rumble=null; return;
+    }
+    if (rumble && synth.ctx.currentTime<rumble.until) return;
+    const chunk=.36;
+    const voice=synth.effect(log.x-heroX,0.85,5,false,s=>effects.logRoll(s,chunk));
+    rumble={stop:voice.stop,until:synth.ctx.currentTime+chunk};
+  }
   function quiet() {
+    logRumble(null);
     if (!synth) return;
     beam.stop(true);
     synth.clear('sfx');
@@ -283,7 +294,6 @@ export function createAudio() {
         case 'rush': play('rush', state.enemies?.find(enemy => enemy.id === e.id), 3); break;
         case 'honey': play('honey', e, 5); break;
         case 'rally': play('rally', null, 5); break;
-        case 'logRoll': play('logRoll', e, 5, e.length/LOGROLL.speed); break;
         case 'honeyReady': play('honeyReady', null, 2); break;
         case 'heroEvolve': play('evolve', null, 6); break;
         case 'coinSpawn': play('seeds', e, 0); break;
@@ -346,5 +356,5 @@ export function createAudio() {
       if (state.t >= nextAlarm) alarm(state);
     } else if (hp >= 30) nextAlarm = -Infinity;
   }
-  return { unlock, handle, update, ui, setSettings, hush: quiet };
+  return { unlock, handle, update, ui, logRumble, setSettings, hush: quiet };
 }

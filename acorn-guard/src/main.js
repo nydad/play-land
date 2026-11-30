@@ -86,6 +86,7 @@ function boot() {
   function initView() {
     if (!view) {
       view = createView(canvas, {
+        logRumble: audio.logRumble,
         mobile: matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) <= 600,
         reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
         quality: quality(), noFx: params.has('nofx'), dpr: bounded(params.get('dpr'), undefined, 0.25, 4),
@@ -105,7 +106,7 @@ function boot() {
     const bests = records();
     const endlessUnlocked = Object.values(bests).some(row => row.total !== null);
     return { hasSave: !!cp, saveInfo: cp ? {
-      chapter: cp.cleared ? cp.cleared + 1 : cp.chapter,
+      chapter: saved.sim.state.chapter,
       waveIndex: cp.cleared ? 0 : cp.wave.latestIndex + 1, difficulty: saved.sim.state.difficulty,
     } : null, endless: { unlocked: endlessUnlocked || !!forest, save: forest } };
   }

@@ -5,7 +5,7 @@ import { performance } from 'node:perf_hooks';
 import { pathToFileURL } from 'node:url';
 import { createSim, RULES_VERSION } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
-import { xpNext } from '../src/sim/perks.js';
+import { heroAtStage, xpNext } from '../src/sim/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { WAVES } from '../src/data/waves.js';
 import { ENEMIES } from '../src/data/enemies.js';
@@ -30,6 +30,21 @@ const tuningFile=new URL('../src/data/tuning.js',import.meta.url);
 const lanes=makeRoutes(MAP);
 const mean=a=>a.length?a.reduce((v,x)=>v+x,0)/a.length:0;
 const f=(n,k=1)=>Number(n.toFixed(k));
+export function airCoverage(wave,towers) {
+  const sizes=new Map();
+  for (const g of wave.groups) {
+    const enemy=ENEMIES[g.enemy];
+    if (enemy.traits.includes('flying')) sizes.set(g.path,Math.min(sizes.get(g.path)??Infinity,enemy.size));
+  }
+  return Object.fromEntries([...sizes].map(([id,size])=>[id,towers.filter(t=>{
+    const def=TOWERS[t.type];
+    return (def.branches?.[t.branch]?.air??def.air) && laneLength(lanes.get(id),t.x,t.z,t.range+size)>=2;
+  }).map(t=>t.plotId+'/'+(t.branchId??t.type)+'/'+t.level)]));
+}
+export function stageLevelTarget(ch,tuning=TUNING) {
+  const data={WAVES,TUNING:tuning};
+  return heroAtStage(data,ch+1).level-heroAtStage(data,ch).level;
+}
 function parse(argv) {
   const o={skill:'all',seeds:3,difficulty:'normal',start:1,end:5,quiet:false,tune:false,probes:30};
   for (const arg of argv) {
@@ -97,12 +112,7 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
         replayCountdown=false;
         latest=e.globalIndex;
         if (latest===44 && !coverage.air) {
-          coverage.air={};
-          for (const lane of ['A1','A2']) {
-            coverage.air[lane]=s.towers.filter(t=>TOWERS[t.type].air &&
-              laneLength(lanes.get(lane),t.x,t.z,t.range+ENEMIES.crow.size)>=2)
-              .map(t=>t.plotId+'/'+(t.branchId??t.type)+'/'+t.level);
-          }
+          coverage.air=airCoverage(WAVES[e.chapter-1][e.index],s.towers);
         }
         if (e.boss) bossWave=latest;
         const attempt=(attempts.get(latest)??0)+1;
@@ -193,7 +203,7 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
   }
   function endChapter(result) {
     chapters.push({chapter:s.chapter,result,seconds:f(seconds-chStart,2),retries:chapterRetries,
-      levelUps,peak,spent,income,boostPaid,spentPct:income>0?100*spent/income:null,
+      levelUps,targetUps:stageLevelTarget(s.chapter,tuning),peak,spent,income,boostPaid,spentPct:income>0?100*spent/income:null,
       mirrors:s.towers.filter(t=>t.type==='mirror').length,
       leaks:chapterLeaks,keptLeaks:s.stats.chapterStats.leaks,
       bossFirst:result==='clear' && !!bossWave && !bossFailures,bossLeaks,...snapshot(sim)});
@@ -283,7 +293,7 @@ function chapterMetrics(runs,skill,ch) {
   const wins=rows.filter(c=>c.result==='clear');
   return {n:group.length,clears:wins.length,clean:wins.filter(c=>!c.retries).length,
     bosses:wins.filter(c=>c.bossFirst).length,bossLeaks:rows.reduce((n,c)=>n+c.bossLeaks,0),
-    hp:median(wins.map(c=>c.hp)),levelUps:median(wins.map(c=>c.levelUps)),
+    targetUps:rows[0]?.targetUps??stageLevelTarget(ch),hp:median(wins.map(c=>c.hp)),levelUps:median(wins.map(c=>c.levelUps)),
     spentPct:median(wins.map(c=>c.spentPct).filter(Number.isFinite)),leaks:mean(rows.map(c=>c.leaks)),
     wallet:mean(wins.map(c=>c.money)),towers:mean(wins.map(c=>c.towers)),
     minutes:wins.length?mean(wins.map(c=>c.seconds/60)):null,
@@ -325,7 +335,7 @@ function checks(o,runs) {
     if (!m.n) continue;
     const hp=targetBarn(ch);
     if (m.hp===null || outside(m.hp,hp-15,hp+15)) misses.push('normal ch'+ch+' median clear HP '+m.hp+' (target '+hp+'±15)');
-    if (m.levelUps===null || outside(m.levelUps,4,6)) misses.push('normal ch'+ch+' median level-ups '+m.levelUps+' (target 4–6)');
+    if (m.levelUps===null || outside(m.levelUps,m.targetUps-1,m.targetUps+1)) misses.push('normal ch'+ch+' median level-ups '+m.levelUps+' (authored target '+m.targetUps+'±1)');
     if (ch===5 && (m.spentPct===null || m.spentPct<80)) misses.push('normal ch5 investment/income '+f(m.spentPct??0)+'% (target ≥80%)');
   }
   return misses;
@@ -337,7 +347,7 @@ function rowText(rows) {
   return vals.join(',');
 }
 function report(o,runs) {
-  console.log('v1.1 normal medians: 55–62 minutes including retries, 4–6 level-ups per chapter, barn 90/80/70/60/50 ±15 HP, ch5 investment/income ≥80%.');
+  console.log('v1.1 normal medians: 55–62 minutes including retries, authored stage level-ups ±1, barn 90/80/70/60/50 ±15 HP, ch5 investment/income ≥80%.');
   console.log('Investment includes partial upgrades. Income excludes sale refunds and is net of Lv5 boost debits. Peak ≤110 in chapter 1 and ≤160 thereafter in every run.');
   console.log('Leak totals include failed attempts. bossFirst counts first-attempt boss-wave clears.');
   console.log('Rules '+RULES_VERSION+', difficulty '+o.difficulty+'. Spawn intervals scale by chapter. Delays and boss counts retain their authored values.');
@@ -453,7 +463,7 @@ function probeScore(runs,ch) {
   const m=chapterMetrics(normal,'normal',ch);
   const hp=targetBarn(ch);
   let cost=1500*runs.filter(r=>!r.finished).length + 5*outside(m.hp??0,hp-15,hp+15)
-    + 35*outside(m.levelUps??0,4,6);
+    + 35*outside(m.levelUps??0,m.targetUps-1,m.targetUps+1);
   for (const r of runs) {
     if (r.firstLevel!==1) cost+=200;
     if (r.skill==='good') cost+=250*r.losses;

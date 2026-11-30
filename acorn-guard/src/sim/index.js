@@ -6,12 +6,12 @@ import { TUNING } from '../data/tuning.js';
 import { DT, HERO, HONEY, DIFFICULTY, ENDLESS, WAVE, PERK_RULE, SKILL_CHAPTER, RALLY, LOGROLL } from '../data/constants.js';
 import { initWorld, dec, clone } from './world.js';
 import { refresh, levels, pick, xpNext, perkCatalog, ownedEffects } from './perks.js';
-import { capture, restore, readSave, validRunId, bindCheckpointCounters, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
+import { capture, rememberCards, settleBoard, restore, readSave, validRunId, bindCheckpointCounters, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
 import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, options, towerNeeds } from './towers.js';
-import { act, barrage, projectiles, traps, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, startRally, rallyCooldown, startLogRoll, logs } from './combat.js';
+import { act, barrage, projectiles, traps, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, startRally, rallyCooldown, startLogRoll, previewLog, logs } from './combat.js';
 import { deaths, leaks, coins, crates, crateInterval } from './economy.js';
 import { moveEnemies, abilities, reveal } from './enemies.js';
-import { chapterStats, chapter, nextChapter, finishIntro, startWave, spawner, complete, callState } from './waves.js';
+import { chapterStats, chapter, nextChapter, finishIntro, startWave, spawner, complete, finishVictory, callState } from './waves.js';
 import { todo } from './todo.js';
 import { tickFever } from './luck.js';
 export { RULES_VERSION };
@@ -53,15 +53,23 @@ function command(c,cmd) {
     case 'nextChapter': nextChapter(c); break;
     case 'callWave': case 'ready':
       if (!c.s.wave.canCall) return 'noCall';
+      if (c.deferOpeningOffer && c.s.phase==='build') {
+        c.deferOpeningOffer=false; levels(c); saveEarnedCards(c);
+        if (c.s.phase==='perk') break;
+      }
       startWave(c,true); break;
     case 'pickPerk': case 'reroll': {
       const cleared=c.s.suspended?.phase==='chapterClear';
       const chapterStart=c.s.suspended?.phase==='build';
+      const money=c.s.money;
       const reason=pick(c,cmd);
       if (!reason) {
+        rememberCards(c,c.s.money-money);
         reconcilePrices(c); auras(c); callState(c);
         if (cleared) c.checkpoint(null);
-        else if (chapterStart) c.checkpoint(c.s.wave.next,true);
+        else if (chapterStart || c.s.phase==='countdown' || c.s.suspended?.phase==='countdown') c.checkpoint(c.s.wave.next,chapterStart);
+        else c.emit('checkpoint',{kind:'wave'});
+        if (cleared && c.s.chapter===c.data.CHAPTERS.length) { levels(c); finishVictory(c); if (c.s.phase==='perk') c.checkpoint(null); }
       }
       return reason;
     }
@@ -76,6 +84,14 @@ function command(c,cmd) {
       restore(c,c.cp[from],'retry',from); break;
     }
   }
+}
+function saveEarnedCards(c,cleared=false) {
+  if (!c.cardsChanged) return;
+  c.cardsChanged=false;
+  rememberCards(c);
+  if (cleared) return;
+  if (c.s.suspended?.phase==='countdown' || c.s.suspended?.phase==='build') c.checkpoint(c.s.wave.next);
+  else c.emit('checkpoint',{kind:'wave'});
 }
 function tick(c) {
   const s=c.s;
@@ -97,7 +113,7 @@ function tick(c) {
   if (s.bosses.length) auras(c);
   reveal(c);
   act(c); barrage(c); projectiles(c); traps(c); dots(c); deaths(c);
-  if (leaks(c)) { callState(c); return; }
+  if (leaks(c)) { levels(c); saveEarnedCards(c); callState(c); return; }
   coins(c); crates(c);
   if (s.hero.casting && !(s.hero.casting=dec(s.hero.casting,DT))) finishCast(c);
   const cleared=complete(c);
@@ -107,8 +123,11 @@ function tick(c) {
     if (s.wave.running.length) s.wave.nextIn=null;
     else s.wave.nextIn??=c.data.CHAPTERS[s.chapter-1].countdown;
   }
-  if (s.phase!=='victory') levels(c);
-  if (cleared) c.checkpoint(null);
+  if (c.deferOpeningOffer && (s.phase==='countdown' || s.phase==='chapterClear' || s.phase==='build')) c.deferOpeningOffer=false;
+  levels(c);
+  previewLog(c);
+  saveEarnedCards(c,cleared);
+  if (cleared) { finishVictory(c); if (s.phase!=='victory' || s.run.starReceipts?.length) c.checkpoint(null); }
   callState(c);
 }
 function seedFor(seed) {
@@ -137,6 +156,7 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
       if (this.sellHold && !padPhases.includes(phase)) this.sellHold=null;
       if (prev!==phase) this.emit('phase',{phase,prev});
     },
+    settleBoard() { settleBoard(this); },
     checkpoint(next,chapterStart) { capture(this,next,chapterStart); },
   };
   initWorld(c); prepareCoverage(c); c.cards=perkCatalog(c.data.PERKS);
@@ -150,7 +170,7 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
     money:endless?ENDLESS.money:(c.data.CHAPTERS[0].startMoney??WAVE.openingMoney),barn:{x:map.barn.x,z:map.barn.z,hp,maxHp:hp,hitT:null},
     hero:{x,z,yaw:0,speed:0,moving:false,level:1,xp:0,xpNext:xpNext(c,1),ult:0,ultReady:false,casting:0,throwT:99,
       magnetR:HERO.magnet,revealR:HERO.reveal,auraR:HERO.auraR,padPlotId:null,padDwell:0,armT:0,
-      stage:0,honeyCd:0,honeyCdMax:HONEY.cooldown,rallyT:0,rallyCd:0,rallyCdMax:RALLY.cooldown,logCd:0,logCdMax:LOGROLL.cooldown},
+      stage:0,honeyCd:0,honeyCdMax:HONEY.cooldown,rallyT:0,rallyCd:0,rallyCdMax:RALLY.cooldown,logCd:0,logPreview:null,logCdMax:LOGROLL.cooldown},
     // traps (v2.1): the leaf traps on the road. Never saved: every wave start lays full stocks again.
     fever:{gauge:0,t:0},bosses:[],enemies:[],towers:[],projectiles:[],coins:[],crates:[],pools:[],logs:[],traps:[],
     plots:map.plots.map(p=>({id:p.id,chapter:p.chapter,x:p.x,z:p.z,padX:p.pad[0],padZ:p.pad[1],towerId:null,paid:0,payCarry:0,open:false,
@@ -197,6 +217,11 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
         if (frozen(s.phase)) { c.acc=0; return n+1; }
       }
       c.acc=Math.max(0,c.acc-count*DT); return count;
+    },
+    acknowledgeStar(receipt) {
+      const pending=s.run.starReceipts;
+      if (pending?.[0]?.receipt!==receipt || !pending?.length) return;
+      pending.shift(); c.emit('starSeen',{receipt});
     },
     drainEvents() { const batch=c.events; c.events=[]; return batch; },
     towerInfo:id=>info(c,id),buildOptions:id=>options(c,id),recommendPlotId:()=>recommend(c),todo:()=>todo(c),

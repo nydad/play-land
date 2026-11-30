@@ -3,7 +3,7 @@ import { TOWER_ORDER } from '../data/towers.js';
 import { DT, ENDLESS, WAVE, COIN, PERK_RULE } from '../data/constants.js';
 import { spawn, releaseReinforcements, waveHp } from './enemies.js';
 import { treeIncome, clearBonus, vacuum } from './economy.js';
-import { addMoney, dec, random, clone, startPoint } from './world.js';
+import { addMoney, earnMoney, dec, random, clone, startPoint } from './world.js';
 import { auras, towerMemory } from './towers.js';
 import { finishCast, refillTraps } from './combat.js';
 import { levels } from './perks.js';
@@ -247,12 +247,14 @@ export function startWave(c,called,intro=false) {
   w.next=w.total===null||local+1<w.total?index+1:null; w.nextIn=null; w.nextMod=undefined; w.nextChampions=undefined;
   c.skippedCountdown=0;
   c.replayCountdown=false;
+  // At the endless ceiling the index repeats. Only starting the next fight unlocks its boundary.
+  if (w.next===index && s.perks.nextBoundary===index+1) s.perks.nextBoundary=index;
   if (s.mode==='endless') {
     s.endless.current=index-ENDLESS.offset;
     s.endless.wave=Math.max(s.endless.wave,s.endless.current);
     s.run.endlessBest=s.endless.wave;
   }
-  if (start.called || start.bonus) { addMoney(s,start.bonus); c.emit('callEarly',{globalIndex:index,bonus:start.bonus}); }
+  if (start.called || start.bonus) { earnMoney(c,start.bonus); c.emit('callEarly',{globalIndex:index,bonus:start.bonus}); }
   treeIncome(c); if (!intro) c.phase('wave');
   // paths (v2.1): the roads this wave comes down, for the HUD's "북쪽·동쪽 길에서 와요". crunch and packs: the
   // chapter's mid-chapter crunch says what it is ("왕관 무리", "한꺼번에") and where the crowns come from.
@@ -322,10 +324,10 @@ export function complete(c) {
   if (s.phase==='chapterClear' || s.phase==='build' || w.latestIndex<0) return;
   let keep=0;
   for (const row of w.running) {
-    if (row.spawning || row.alive || row.reinforcements?.length) w.running[keep++]=row;
+    if (row.spawning || row.alive || row.reinforcements?.size) w.running[keep++]=row;
     else {
       const bonus=clearBonus(c,row.globalIndex);
-      addMoney(s, bonus); c.waveById.delete(row.globalIndex);
+      earnMoney(c, bonus); c.waveById.delete(row.globalIndex);
       c.emit('waveClear',{globalIndex:row.globalIndex,bonus});
     }
   }
@@ -343,11 +345,15 @@ export function complete(c) {
   }
   const vacuumed=vacuum(c), time=(c.tick-c.chapterTick)*DT;
   s.stats.chapterTimes.push(time);
-  const last=s.chapter===c.data.CHAPTERS.length;
-  c.phase(last?'victory':'chapterClear'); callState(c);
-  if (last) { s.perks.pending=0; s.perks.offer=null; c.emit('victory',{stats:clone(s.stats)}); }
-  else {
+  c.phase('chapterClear'); callState(c);
+  if (s.chapter<c.data.CHAPTERS.length) {
     c.emit('chapterClear',{chapter:s.chapter,time,stats:clone(s.stats.chapterStats),vacuumed});
-    return true; // Capture after this tick's XP and pending card awards have settled.
+  }
+  return true;
+}
+export function finishVictory(c) {
+  const s=c.s;
+  if (s.phase==='chapterClear' && s.chapter===c.data.CHAPTERS.length && !s.perks.pending) {
+    c.phase('victory'); c.emit('victory',{stats:clone(s.stats)});
   }
 }

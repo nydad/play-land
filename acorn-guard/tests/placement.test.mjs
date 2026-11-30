@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { HIGH_GROUND, NOMINAL_ENEMY_RADIUS } from '../src/data/constants.js';
 import { TOWERS } from '../src/data/towers.js';
 import { MAP } from '../src/data/map.js';
-import { routes, roadLegs, coverage } from '../src/sim/world.js';
+import { mapBackground } from '../src/ui/minimap-background.js';
+import { routes, roadLegs, coverage, measurePlacement, reachOf } from '../src/sim/world.js';
 import { createSim } from '../src/sim/index.js';
 import { forest } from '../src/sim/_fixtures/forest.js';
 import { reachLine } from '../src/ui/tray.js';
@@ -92,4 +93,37 @@ test('the four routes draw seven physical legs and placement counts their paveme
   near(+traffic.toFixed(2),107.99);
   assert.ok(card.placement.length<card.placement.unique && card.placement.unique<traffic);
   assert.match(reachLine(card.placement),/4개 길 · 약 29m/);
+});
+
+test('cached minimap canvas paints each shared road segment once',()=>{
+  const geometry=routes(MAP), openPaths=MAP.paths.map(p=>p.id);
+  let start,strokes=0;
+  const segments=new Map();
+  const ctx={setTransform(){},fillRect(){},beginPath(){start=null;},
+    moveTo(x,z){start=[x,z];},lineTo(x,z){
+      const end=[x,z], id=start+'>'+end;
+      segments.set(id,(segments.get(id)??0)+1);
+      start=end;
+    },stroke(){strokes++;}};
+  const draw=mapBackground(ctx,MAP,geometry,1,0,0), state={chapter:Math.max(...MAP.paths.map(p=>p.chapter)),openPaths};
+  draw(state); draw(state);
+  assert.equal(strokes,7);
+  const expected=new Set(MAP.paths.flatMap(p=>p.points.slice(1).map((end,i)=>p.points[i]+'>'+end)));
+  assert.deepEqual(new Set(segments.keys()),expected);
+  assert.ok([...segments.values()].every(count=>count===1));
+  draw({...state,chapter:1,openPaths:['N']});
+  assert.equal(strokes,8);
+});
+
+test('median unique sling coverage across combat plots clears the opening, unlock and full-board targets',()=>{
+  const geometry=routes(MAP),plots=MAP.plots.filter(p=>!p.orchard);
+  const median=(sites,stage)=>{
+    const values=sites.map(p=>{
+      const roads=MAP.paths.filter(r=>r.chapter<=(stage??p.chapter)).map(r=>r.id);
+      return measurePlacement(geometry,roads,p,{range:TOWERS.sling.levels[0].range*reachOf(p),minRange:0,air:true}).unique;
+    }).sort((a,b)=>a-b);
+    return (values[Math.floor((values.length-1)/2)]+values[Math.floor(values.length/2)])/2;
+  };
+  const medians=[median(plots.filter(p=>p.chapter===1),1),median(plots),median(plots,Infinity)];
+  for(const [i,floor] of [21.450,17.714,22.609].entries()) assert.ok(medians[i]>=floor-0.0005,String(medians));
 });

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FEEL } from './feel.js';
-import { clearingFrame, FOV, PITCH } from './framing.js';
+import { framingMode, clearingFrame, FOV, PITCH } from './framing.js';
 export { routes as routesOf } from '../sim/world.js';
 
 // Out contains x,z and the tangent yaw. Distances follow the sim's polyline exactly.
@@ -116,12 +116,13 @@ export class CameraFollow {
       this.frame=clearingFrame(this.map.regions,chapter,a);
       this.frameChapter=chapter;
     }
-    if (s.phase === 'victory') {
+    const mode=framingMode(s,this,feel);
+    if (mode==='victory') {
       x = s.barn.x;
       z = s.barn.z + 2.4;
       // Keep both the seated pair and the fireworks in frame even after a close zoom.
       distance = Math.max(20, width * 0.86 / (2 * this.halfFov * a));
-    } else if (this.overview) {
+    } else if (mode==='overview') {
       const frame=this.frame;
       x=frame.x; z=frame.z;
       if (this.tour) {
@@ -137,10 +138,10 @@ export class CameraFollow {
         this.tourT+=dt;
         if (this.tourT>=total) this.tour=null;
       } else distance=frame.distance;
-    } else if (feel.level > 0) {
+    } else if (mode==='hero') {
       x = h.x;
       z = h.z;
-    } else if (this.ultTime > 0 || (s.hero.casting && this.ultRadius)) {
+    } else if (mode==='barrage') {
       // Reserve the central playfield for the entire landing circle, including
       // the near edge on wide monitors and the side edges on narrow phones.
       const radius = this.ultRadius + 1.6;
@@ -149,7 +150,7 @@ export class CameraFollow {
       const safeZ = Math.max(0, distance * this.halfFov * 0.64 - radius);
       x = THREE.MathUtils.clamp(x, this.ultX - safeX, this.ultX + safeX);
       z = THREE.MathUtils.clamp(z, this.ultZ - safeZ, this.ultZ + safeZ);
-    } else if (this.bossTime > 0) {
+    } else if (mode==='boss') {
       let b;
       for (const e of s.enemies)
         if (e.id === this.bossId) {

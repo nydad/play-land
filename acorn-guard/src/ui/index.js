@@ -8,7 +8,7 @@ import {TOWERS} from '../data/towers.js';
 import {icon} from './icons.js';
 import {art,el,label,flag,visible,number,bar} from './dom.js';
 import {makeInput} from './input.js';
-import {makeLuckHud, modifiers, laneNames} from './luck.js';
+import {makeLuckHud, feverEffect, modifiers, laneNames} from './luck.js';
 import {makeStarReels} from './stars.js';
 import {feverCues,jackpotFundsPurchase} from '../view/reward-cues.js';
 import {makeWaveHints} from './wave-hints.js';
@@ -502,8 +502,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'fever':
         if(e.on) luck.startFever(e.dur);
         if(feverStarts.get(e)==='first') {
-          // v1.2 fever no longer doubles coins (§20.8): it only speeds up towers and the hero.
-          enqueue('피버!',(K.FEVER?.coins ?? 1)>1?'초소가 빨라져요 · 도토리 두 배':'초소도 대장도 빨라져요','fever','fever');
+          enqueue('피버 '+Math.ceil(e.dur)+'초!',feverEffect,'fever','fever');
         }
         luck.sync(live.fever);
         break;

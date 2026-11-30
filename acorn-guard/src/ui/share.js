@@ -110,6 +110,13 @@ function bestTimes(a, b) {
   if (!validRecordSeconds(b)) return a;
   return a == null ? b : Math.min(a,b);
 }
+export function keepSplit(times, holder, i, time, candidate) {
+  if (!validRecordSeconds(time) || (times[i]!=null && times[i]<=time)) return;
+  times[i]=time;
+  const score=mvpScore(candidate?.family,candidate?.damage);
+  if (score) (holder.stageMvps??={})[i+1]=score;
+  else if (holder.stageMvps) delete holder.stageMvps[i+1];
+}
 function readBest(saved) {
   const best = { times:Array(CHAPTERS.length).fill(null), total:null, endless:0 };
   // Accept current rows, grouped legacy rows, and the original ungrouped table.
@@ -119,14 +126,7 @@ function readBest(saved) {
     const previousCourse = Array.isArray(row.times) && row.times.length === 5 && CHAPTERS.length > 5;
     const earlier=previousCourse ? row.times : row.legacyTimes;
     if (Array.isArray(earlier)) best.legacyTimes=Array.from({length:5},(_,i)=>bestTimes(best.legacyTimes?.[i]??null,earlier[i]));
-    if (!previousCourse) best.times.forEach((time,i)=>{
-      const split=row.times?.[i];
-      if (!validRecordSeconds(split) || (time!=null && time<=split)) return;
-      best.times[i]=split;
-      const m=row.stageMvps?.[i+1], score=mvpScore(m?.family,m?.damage);
-      if (score) (best.stageMvps??={})[i+1]=score;
-      else if (best.stageMvps) delete best.stageMvps[i+1];
-    });
+    if (!previousCourse) best.times.forEach((_,i)=>keepSplit(best.times,best,i,row.times?.[i],row.stageMvps?.[i+1]));
     const legacy = bestTimes(best.legacyTotal ?? null, previousCourse ? row.total : row.legacyTotal);
     if (legacy !== null) best.legacyTotal = legacy;
     if (!previousCourse) best.total = bestTimes(best.total,row.total);
@@ -157,14 +157,9 @@ export function remember(state, storage = localStorage) {
   if (state.mode === 'endless') row.endless = Math.max(row.endless,state.endless.wave);
   else {
     state.stats.chapterTimes.slice(0,CHAPTERS.length).forEach((t,i)=>{
-      if (row.times[i] == null || t < row.times[i]) {
-        row.times[i] = t;
-        const stored=state.stageMvps?.[i+1];
-        const current=state.chapter===i+1 ? state.stats.chapterStats?.mvp : null;
-        const best=stored ? mvpScore(stored.family,stored.damage) : mvpScore(current?.family,current?.dmgDealt);
-        if (best) (row.stageMvps??={})[i+1]=best;
-        else if (row.stageMvps) delete row.stageMvps[i+1];
-      }
+      const stored=state.stageMvps?.[i+1];
+      const current=state.chapter===i+1 ? state.stats.chapterStats?.mvp : null;
+      keepSplit(row.times,row,i,t,stored || (current && {family:current.family,damage:current.dmgDealt}));
     });
     if (state.phase === 'victory' && (row.total == null || state.t < row.total)) row.total = state.t;
   }

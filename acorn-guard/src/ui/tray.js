@@ -1,7 +1,7 @@
-import {art,button,el,flag,label,visible,number,meter,bar,keepTogether} from './dom.js';
+import {art,button,decimal as formatDecimal,el,flag,label,visible,number,meter,bar,keepTogether} from './dom.js';
 import {STAR} from '../data/constants.js';
-import {strengthOf,symbolOf} from '../sim/luck.js';
-import {starGain,STAR_RESULT} from '../data/text.js';
+import {starBonus,symbolOf} from '../sim/luck.js';
+import {isStarTrait,starLine,STAR_RESULT} from '../data/text.js';
 import {roles,strongLine,weakLine,THREAT_LONG,recommendedBuild} from './counters.js';
 import {byRoad,hillRange,road} from './briefing.js';
 
@@ -37,7 +37,7 @@ export function reachLine(placement) {
 }
 const HILL='언덕 터 · 사거리 +'+hillRange+'%';
 
-const harvestNumber=Intl.NumberFormat('ko-KR',{maximumFractionDigits:1}).format;
+const harvestNumber=formatDecimal(1);
 export function treeLine(current,next,waves,wavesLeft=null) {
   const head='웨이브당 평균 수확 '+harvestNumber(current)+' → '+harvestNumber(next)+'개';
   if(waves==null) return head;
@@ -97,17 +97,18 @@ function branchCard(c,choose,family,base) {
 
 // v2.2 star upgrades: a tower's results so far as chips ('공격 +40%', '돌려받기 1번'); the rolls still spinning stay hidden
 // behind a '…' chip until their reel lands.
+const traitNames=new Set(Object.keys(STAR_RESULT).filter(isStarTrait).map(key=>STAR_RESULT[key]));
 function starChips(node,rolls,pending) {
-  const shown=rolls.slice(0,Math.max(0,rolls.length-pending)),count={};
-  for(const roll of shown) {
-    const key=symbolOf(roll);
-    count[key]=(count[key] ?? 0)+strengthOf(roll);
-  }
-  const chips=Object.keys(STAR_RESULT).filter(key=>count[key]).map(key=>key==='refund' ?
-    STAR_RESULT.refund+' '+count.refund+'번' : starGain(key,count[key]*STAR.bonus[key]));
-  const key=chips.join('|')+'|'+pending;
+  const shown=pending ? rolls.slice(0,Math.max(0,rolls.length-pending)) : rolls;
+  const text=starLine(starBonus(shown),shown.filter(roll=>symbolOf(roll)==='refund').length);
+  const key=text+'|'+pending;
   if(node._agKey===key) return;
   node._agKey=key;
+  const parts=text ? text.split(' · ') : [], chips=[];
+  for(let i=0;i<parts.length;i++) {
+    // A family trait's name and effect share one chip.
+    chips.push(traitNames.has(parts[i]) ? parts[i]+' · '+parts[++i] : parts[i]);
+  }
   node.replaceChildren(...chips.map(text=>el('span','',text)));
   if(pending>0) node.append(el('span','ag-star-wait','…'));
   node.title=chips.length ? '별 강화: '+chips.join(', ') : '';

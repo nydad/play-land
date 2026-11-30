@@ -1,5 +1,5 @@
 import {isStarTrait} from '../data/text.js';
-import {art,el,flag,label,visible,number} from './dom.js';
+import {cachedArt,decimal,el,flag,label,visible,number} from './dom.js';
 
 export const STAR_ICONS={dmg:'ult',rate:'rush',range:'target',crit:'fever',slow:'freeze',yield:'goldtree',refund:'coin',
   preyDamage:'sling',blastRadius:'cannon',clearReward:'tree',trapStock:'trap',wetTime:'fountain',swarmSize:'hive',chainTargets:'shroom',beamHeat:'mirror'};
@@ -11,10 +11,10 @@ const stats={
   wetTime:['젖음·감속 시간','초'],swarmSize:['출격하는 벌','마리'],
   chainTargets:['번개가 닿는 적','마리'],beamHeat:['최대 가열까지','초'],
 };
-const decimal=Intl.NumberFormat('ko-KR',{maximumFractionDigits:2}).format;
+const statNumber=decimal(2);
 function changeText({key,before,after}) {
   const [stat,unit]=stats[key];
-  return stat+' '+decimal(before)+' → '+decimal(after)+unit;
+  return stat+' '+statNumber(before)+' → '+statNumber(after)+unit;
 }
 const refundText=e=>'도토리 '+number(e.refund)+'개를 돌려받았어요';
 export const starCaption=e=>e.result==='refund' ? refundText(e) : changeText(e.effect);
@@ -35,6 +35,7 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
   node.append(title,win,caption,detail);
   node.hidden=mark.hidden=true;
   const queue=[];
+  const reelArt=cachedArt();
   let current=null,phase='',elapsed=0,start=0,stop=0,origin=null;
   const offset=i=>'translateX('+(1-i)+'em)';
 
@@ -62,7 +63,7 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
     strip.replaceChildren();
     for (let i=0;i<=stop+1;i++) {
       const symbol=jackpot && Math.abs(i-stop)<=1 ? result : reel[i%reel.length];
-      strip.append(art(STAR_ICONS[symbol]));
+      strip.append(reelArt(STAR_ICONS[symbol]).cloneNode(true));
     }
     node.dataset.roll=current.towerId+'-'+current.star;
     for (const cls of ['jackpot','landed','trait']) flag(node,cls,false);

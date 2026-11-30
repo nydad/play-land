@@ -11,6 +11,10 @@ export function art(name) {
   wrap.innerHTML=icon(name);
   return wrap;
 }
+export function cachedArt() {
+  const nodes=Object.create(null);
+  return name=>nodes[name]??=art(name);
+}
 export function button(label, click, cls='') {
   const n=el('button',cls,label);
   n.type='button';
@@ -39,7 +43,8 @@ export function meter() {
   n.append(el('i'));
   return n;
 }
-export const number = Intl.NumberFormat('ko-KR',{maximumFractionDigits:0}).format;
+export const decimal = digits=>Intl.NumberFormat('ko-KR',{maximumFractionDigits:digits}).format;
+export const number = decimal(0);
 // A line of joined phrases ('초당 피해 25.4 · 덫 3개까지 · 퐁 0.6초') never breaks before ' · ' or a number, nor inside
 // brackets: no line starts with a lone dot or splits '퐁 0.6초' or '(밟을 때)' (v2.1 review, the leaf trap's cards at
 // 320 px). Other spaces wrap as before.

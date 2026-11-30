@@ -1,6 +1,6 @@
 import { CHAPTERS } from '../data/chapters.js';
 import { createSim, RULES_VERSION } from '../sim/index.js';
-import { normalizeMvpRows, remember, validRecordValues } from '../ui/share.js';
+import { keepSplit, normalizeMvpRows, remember, validRecordValues } from '../ui/share.js';
 
 const STORY = 'acorn-guard-save-v1';
 const ENDLESS = 'acorn-guard-endless-v1';
@@ -45,14 +45,9 @@ function mergeRecord(records, state, archive) {
   else {
     const times = row.stats.chapterTimes;
     for (let i = 0; i < Math.min(CHAPTERS.length, stats.chapterTimes.length); i++) {
-      const time = stats.chapterTimes[i];
-      if (times[i] == null || time < times[i]) {
-        times[i] = time;
-        const current=i+1===state.chapter && stats.chapterStats?.mvp;
-        const best=current ? {family:current.family,damage:current.dmgDealt} : archive?.[i+1];
-        if (best) (row.stageMvps??={})[i+1]={...best};
-        else if (row.stageMvps) delete row.stageMvps[i+1];
-      }
+      const current=i+1===state.chapter && stats.chapterStats?.mvp;
+      const candidate=current ? {family:current.family,damage:current.dmgDealt} : archive?.[i+1];
+      keepSplit(times,row,i,stats.chapterTimes[i],candidate);
     }
     if (phase === 'victory') {
       row.t = row.phase === 'victory' ? Math.min(row.t, t) : t;

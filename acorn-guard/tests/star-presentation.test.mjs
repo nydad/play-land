@@ -17,6 +17,7 @@ class Element extends EventTarget {
     },
   };
   constructor(tag) {super();this.tag=tag;}
+  cloneNode() {return Object.assign(new Element(this.tag),{className:this.className,innerHTML:this.innerHTML});}
   setAttribute(k,v) {this.attributes[k]=v;}
   getAttribute(k) {return this.attributes[k];}
   append(...nodes) {this.children.push(...nodes);}

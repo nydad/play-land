@@ -157,7 +157,7 @@ function offer(c) {
   c.savedOffer = null;
   // owned/max let the card say "가진 것 1/3 → 2/3".
   const owned = card => c.s.perks.owned.find(o => o.id === card.id)?.stacks ?? 0;
-  c.s.perks.offer = { id, cards: cards.map(card => ({ id:card.id,name:card.name,desc:card.id===BAG.id ? '도토리 '+card.effect.money*c.s.chapter+'개를 바로 받아요.' : card.desc,rarity:card.rarity,
+  c.s.perks.offer = { id, cards: cards.map(card => ({ id:card.id,name:card.name,desc:card.desc,rarity:card.rarity,
     owned:owned(card),max:card.max })) };
   c.emit('perkOffer', { offerId: id, cards: c.s.perks.offer.cards });
 }

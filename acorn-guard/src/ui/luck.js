@@ -1,6 +1,6 @@
 import { FEVER } from '../data/constants.js';
 import { FEEL } from '../view/feel.js';
-import { art, bar, flag, label, visible } from './dom.js';
+import { art, bar, cachedArt, flag, label, visible } from './dom.js';
 
 export const feverEffect='초소 공격 속도 +'+Math.round((FEVER.rate-1)*100)+'%, 대장 이동 속도 +'+Math.round((FEVER.speed-1)*100)+'%';
 export const feverNotice=(seconds=FEVER.duration)=>seconds+'초 동안 '+feverEffect;
@@ -24,6 +24,7 @@ export function makeLuckHud(root, reduced, onReveal, onReelEnd) {
   const edge = root.querySelector('.ag-gold-edge'), reel = root.querySelector('.ag-reel');
   const win=reel.querySelector('.ag-reel-window'), prize=reel.querySelector('.ag-reel-strip'), caption=reel.querySelector('b');
   const basket=art('crate');
+  const reelArt=cachedArt();
   basket.classList.add('ag-basket');
   win.prepend(basket);
   let ring = -1, duration = FEVER.duration, timer, cycling, flash;
@@ -65,7 +66,7 @@ export function makeLuckHud(root, reduced, onReveal, onReelEnd) {
     const land=()=>{
       clearInterval(cycling);
       flag(reel,'landed',true);
-      prize.replaceChildren(art(rewards[result][1]));
+      prize.replaceChildren(reelArt(rewards[result][1]));
       label(caption,rewards[result][0]);
       onReveal?.(result);
       timer = setTimeout(() => { cancelReel(); onReelEnd(); }, 1050);
@@ -73,7 +74,7 @@ export function makeLuckHud(root, reduced, onReveal, onReelEnd) {
     if (reduced.matches) land();
     else {
       let i=0;
-      const advance=()=>prize.replaceChildren(art(rewards[order[i++%order.length]][1]));
+      const advance=()=>prize.replaceChildren(reelArt(rewards[order[i++%order.length]][1]));
       advance(); cycling=setInterval(advance,90); timer=setTimeout(land,FEEL.reelTime*1000);
     }
     return true;

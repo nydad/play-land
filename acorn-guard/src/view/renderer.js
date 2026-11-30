@@ -97,6 +97,13 @@ export class Stage {
     if (level >= 4) cap = 1;
     else if (this.quality === 'auto' && level >= 2) cap = Math.min(cap, 1.5);
     this.crowded = level === 6;
+    // A phone that presents at 30 Hz, or the low setting, also drops the HUD's decorative loops (style.css .ag-lean):
+    // each is a style recalculation and a repaint every frame.
+    const lean = this.quality === 'low' || (this.quality === 'auto' && this.mobile && hz < 60);
+    if (lean !== this.lean) {
+      this.lean = lean;
+      globalThis.document?.documentElement?.classList.toggle('ag-lean', lean);
+    }
     const dpr = this.dpr ?? Math.min(window.devicePixelRatio || 1, this.crowded ? .85 : cap);
     if (this.renderer.getPixelRatio() !== dpr) this.renderer.setPixelRatio(dpr);
     this.resize(this.w, this.h);
@@ -183,6 +190,7 @@ export class Stage {
     r.autoClear = clear;
   }
   dispose() {
+    globalThis.document?.documentElement?.classList.remove('ag-lean');
     this.stats?.remove();
     this.post?.dispose();
     this.lights.sun.shadow.dispose();

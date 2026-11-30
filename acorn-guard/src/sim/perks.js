@@ -51,6 +51,12 @@ function evolutionPrices(c, stages, growth) {
     }
     earned+=total;
   }
+  // Award the first choice on the opening wave and keep the first evolution's total price.
+  c.legacyOpeningPrice=prices[0];
+  const opening=Math.max(1,Math.floor(waves[0][0]*0.85));
+  const saved=Math.max(0,prices[0]-opening), later=HERO.evolveAt[0]-2;
+  prices[0]-=saved;
+  for (let i=1;i<=later;i++) prices[i]+=Math.floor(saved/later)+(i<=saved%later ? 1 : 0);
   return prices;
 }
 export function xpNext(c, level) {

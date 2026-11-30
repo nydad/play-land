@@ -32,6 +32,7 @@ test('authored kill XP reaches evolution 5 in the first boss wave and 10/15/20 i
         xp+=count*ENEMIES[g.enemy].xp;
         if (g.enemy==='caterpillar') xp+=count*ENEMIES.caterpillar.ability.children*ENEMIES.butterfly.xp;
       }
+      if (stage===1 && i===0) assert.ok(xp>=xpNext(c,1));
       while (xp>=xpNext(c,level)) {
         xp-=xpNext(c,level++);
         if (HERO.evolveAt.includes(level)) milestones.push([level,stage,i]);
@@ -40,6 +41,16 @@ test('authored kill XP reaches evolution 5 in the first boss wave and 10/15/20 i
   }
   assert.deepEqual(milestones.map(([level,stage])=>[level,stage]),[[5,1],[10,3],[15,5],[20,7]]);
   assert.ok(WAVES[0][milestones[0][2]].groups.some(g=>ENEMIES[g.enemy].boss));
+});
+
+test('a level-one checkpoint earned under the original opening price still resumes',()=>{
+  const c={data:{WAVES,TUNING}}, price=xpNext(c,1);
+  assert.ok(c.legacyOpeningPrice>price);
+  const save=createSim().save();
+  save.checkpoints.wave.hero.xp=price+1;
+  const sim=createSim({save});
+  sim.step(DT);
+  assert.deepEqual([sim.state.hero.level,sim.state.hero.xp],[2,1]);
 });
 
 test('unmodified throws climb from 6 to 19 damage and stay bounded past stage 8 and level 20',()=>{

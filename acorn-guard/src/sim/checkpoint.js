@@ -144,7 +144,7 @@ function validateCheckpoint(c,cp) {
   need(whole(cp.nextId,1) && cp.nextId<=MAX_ID && whole(cp.rng) && cp.rng<=0xffffffff && whole(cp.money) && cp.money<=MAX_MONEY);
   for (const key of ['income','prepaidIncome']) need(cp[key]===undefined || (Number.isSafeInteger(cp[key]) && cp[key]>=0));
   need(num(cp.barn.hp) && num(cp.barn.maxHp,1) && cp.barn.hp<=cp.barn.maxHp);
-  need(whole(cp.hero.level,1) && num(cp.hero.xp) && cp.hero.xp<xpNext(c,cp.hero.level) && num(cp.hero.ult) && cp.hero.ult<=1);
+  need(whole(cp.hero.level,1) && num(cp.hero.xp) && cp.hero.xp<Math.max(xpNext(c,cp.hero.level),cp.hero.level===1 ? c.legacyOpeningPrice??0 : 0) && num(cp.hero.ult) && cp.hero.ult<=1);
   // Evolutions follow the level; a saved stage may lag (restore promotes it) but never lead.
   need(whole(cp.hero.stage) && cp.hero.stage<=stageFor(cp.hero.level) && num(cp.hero.honeyCd) && cp.hero.honeyCd<=HONEY.cooldown
     && num(cp.hero.rallyCd) && cp.hero.rallyCd<=RALLY.cooldown && num(cp.hero.logCd) && cp.hero.logCd<=LOGROLL.cooldown);

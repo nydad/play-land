@@ -22,7 +22,7 @@ import { retrySeed } from '../src/sim/checkpoint.js';
 import { skyPlot } from '../src/sim/towers.js';
 import { practiceSim } from '../src/game/practice.js';
 import { recommendedBuild } from '../src/ui/counters.js';
-import { scheduledCount } from '../tools/balance.mjs';
+import { airCoverage, scheduledCount, stageLevelTarget } from '../tools/balance.mjs';
 
 const ok = (sim, cmd) => assert.deepEqual(sim.cmd(cmd), { ok: true }, JSON.stringify(cmd));
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -179,7 +179,7 @@ test('v2.1 flyers that slip through point at an open pad beside their road, for 
 
 test('v2.2 chapter start: the hero waits where the new road meets the north road, off every pad', () => {
   // Stop at the first transition, with one seed and the actual opening economy.
-  for (const skill of ['normal','good']) {
+  for (const skill of ['normal','good','lazy']) {
     const sim=createSim({seed:2,practice:true,manualUpgrade:true,nearTowers:true}), s=sim.state;
     const bot=createBot(sim,{skill,seed:2});
     for (let i=0;i<600/DT && s.chapter===1 && s.phase!=='lost';i++) {
@@ -666,6 +666,15 @@ test('v2.1 advice: a pad whose leaf trap misses the moles\' road gets neither th
 
 // tools/balance.mjs counts the spawns of a wave for its spawn-window search and report. A crowned pack keeps its authored
 // count there too, as in the sim (it used to be scaled like a file: 62 crowned weasels in chapter 1 wave 5, not 4).
+test('wave 44 audits its authored flying roads and the balance target follows stage XP',()=>{
+  const [x,z]=MAP.paths.find(p=>p.id==='E').points[0];
+  const sling={x,z,range:6,plotId:'test',type:'sling',level:1};
+  const audit=airCoverage(WAVES.flat()[43],[sling]);
+  assert.deepEqual(Object.keys(audit).sort(),['E','W']);
+  assert.deepEqual(audit.E,['test/sling/1']);
+  assert.equal(stageLevelTarget(2),2);
+});
+
 test('v2.1 balance tool: a crowned pack keeps its authored count at every chapter density', () => {
   const packs = WAVES.flatMap((list, ch) => list.flatMap((w, j) => w.groups.filter(g => g.pack).map(g => [ch, j, g])));
   assert.ok(packs.length > 0);

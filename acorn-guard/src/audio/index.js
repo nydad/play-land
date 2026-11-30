@@ -1,6 +1,7 @@
 import { clamp, createBeam, createSynth } from './synth.js';
 import { effects } from './effects.js';
 import { createScore } from './music.js';
+import { CHAPTERS } from '../data/chapters.js';
 import { PAD } from '../data/constants.js';
 import { feverCues, jackpotFundsPurchase } from '../view/reward-cues.js';
 
@@ -45,7 +46,7 @@ const REST = new Set(['perk', 'chapterIntro', 'chapterClear', 'victory', 'lost']
 const EMPTY = [];
 
 function musicMode(state) {
-  if (state.phase === 'victory' || (state.chapter === 5 && state.phase === 'chapterClear')) return 'finale';
+  if (state.phase === 'victory' || (state.chapter === CHAPTERS.length && state.phase === 'chapterClear')) return 'finale';
   if (REST.has(state.phase)) return 'calm';
   if (state.bosses?.length) return 'boss';
   return state.phase === 'wave' || state.wave?.running?.length ? 'wave' : 'calm';

@@ -10,7 +10,7 @@ import { levels } from './perks.js';
 import { threatsOf } from './roles.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug'];
-// v2 endless: wave k replays the story wave (k−1) mod 50 + 1 with its own chapter's counts and spacing
+// v2 endless: wave k replays the corresponding wave in the story cycle with its own chapter's counts and spacing
 // (so the forest ramps up like the story instead of opening with late animals); every lap brings
 // ENDLESS.lapCount more animals (capped at maxLaps) on top of the endless HP growth and boss growth.
 function endlessSpec(c,k) {
@@ -228,7 +228,7 @@ export function startWave(c,called,intro=false) {
   }
   schedule.sort((a,b)=>a.at-b.at);
   // The chapter-1 opening starts with the intro but its animals wait in the burrow until control starts.
-  const row={ globalIndex:index,mod,champions:plan.length,spawning:true,cursor:0,pendingSpawns:schedule.length,alive:0,hold:intro };
+  const row={ globalIndex:index,mod,boss,champions:plan.length,spawning:true,cursor:0,pendingSpawns:schedule.length,alive:0,hold:intro };
   c.schedules.set(row,{schedule,ticks:0}); w.running.push(row); c.waveById.set(index,row);
   w.latest=index; w.latestIndex=local; w.mod=mod; w.surge=lane; w.hpMul=waveHp(c,index);
   w.next=w.total===null||local+1<w.total?index+1:null; w.nextIn=null; w.nextMod=undefined; w.nextChampions=undefined;

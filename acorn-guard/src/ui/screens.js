@@ -130,7 +130,7 @@ export function makeScreens(overlay, game, api) {
       const save=titleData.saveInfo;
       if(save) {
         const progress=save.waveIndex===0?'준비 중':'웨이브 '+(save.waveIndex+1)+' 전';
-        c.append(el('small','','('+[save.chapter+'장',progress,legacyLevel(save.difficulty)].filter(Boolean).join(' · ')+')'));
+        c.append(el('small','','('+[save.chapter+'스테이지',progress,legacyLevel(save.difficulty)].filter(Boolean).join(' · ')+')'));
       }
       delete main.dataset.initial;c.dataset.initial='';panel.append(c);
     }
@@ -141,7 +141,7 @@ export function makeScreens(overlay, game, api) {
     const chapters=best.times.filter(t=>t!=null).length;
     if(best.total!=null) r.append(el('small','','전체 시간 · '+clock(best.total)));
     else if(best.endless) r.append(el('small','','끝없는 숲 · 웨이브 '+best.endless));
-    else if(chapters) r.append(el('small','',chapters+'장까지 지켰어요'));
+    else if(chapters) r.append(el('small','',chapters+'스테이지까지 지켰어요'));
     // play land: ← play land shares the last row with 이 기기 기록 (v2.1 review: below the fold at 360×640 with saves).
     if(PLAY_LAND) {
       const row=el('div','ag-title-row');
@@ -177,7 +177,7 @@ export function makeScreens(overlay, game, api) {
     const start=()=>menu(endless?{action,resume:false}:{action});
     const save=endless?endlessSave():titleData?.saveInfo;
     if(!(endless?save:titleData?.hasSave)) {start();return;}
-    const progress=endless?'웨이브 '+save.wave:save?save.chapter+'장 · 웨이브 '+(save.waveIndex+1):'이야기';
+    const progress=endless?'웨이브 '+save.wave:save?save.chapter+'스테이지 · 웨이브 '+(save.waveIndex+1):'이야기';
     open(endless?'replaceEndless':'replaceStory',endless?'끝없는 숲을 새로 시작할까요?':'이야기를 새로 시작할까요?');
     panel.append(el('p','','저장한 '+progress+' 기록이 새 판으로 바뀌어요.'),
       goButton('기록을 남길래요',backTo),button('새로 시작',start,'ag-danger-btn'));
@@ -198,11 +198,11 @@ export function makeScreens(overlay, game, api) {
         const heading=el('th','',name);heading.scope='row';line.append(heading);
         for(const value of values) line.append(el('td','',value==null?'—':format(value)));
       }
-      for(let i=0;i<5;i++) row((i+1)+'장',groups.map(([,r])=>r.times[i]),clock);
+      for(let i=0;i<CHAPTERS.length;i++) row((i+1)+'스테이지',groups.map(([,r])=>r.times[i]),clock);
       row('전체 시간',groups.map(([,r])=>r.total),clock);
       row('끝없는 숲',groups.map(([,r])=>r.endless || null),wave=>'웨이브 '+wave);
       panel.append(table);
-    } else panel.append(el('p','','첫 장을 지키면 여기에 기록이 남아요.'));
+    } else panel.append(el('p','','첫 스테이지를 지키면 여기에 기록이 남아요.'));
     back(title);focus();
   }
   function receivedCard(r) {
@@ -211,7 +211,7 @@ export function makeScreens(overlay, game, api) {
     panel.append(el('p','',(r.n || '다람쥐 대장')+'의 수비 기록이에요.'));
     const grid=el('div','ag-stats');
     statPair(grid,'처치',number(r.k));
-    r.t.forEach((t,i)=>statPair(grid,(i+1)+'장',clock(t)));
+    r.t.forEach((t,i)=>statPair(grid,(i+1)+'스테이지',clock(t)));
     if(r.t.length) statPair(grid,'전체 시간',clock(r.t.reduce((a,b)=>a+b,0)));
     if(r.w) statPair(grid,'끝없는 숲',r.w+' 웨이브');
     panel.append(grid,el('small','',r.f?'도움 없이 지켰어요':'도움받은 기록이에요'),goButton('숲으로 가요',title));focus();
@@ -236,7 +236,7 @@ export function makeScreens(overlay, game, api) {
   // "내 카드": every owned defence card with its stacks and combined effect (§20.14).
   function myCards() {
     open('cards','내 카드');
-    panel.append(el('p','ag-perk-note','고른 카드는 이 판이 끝날 때까지 계속 적용돼요. 장이 바뀌어도 그대로예요.'));
+    panel.append(el('p','ag-perk-note','고른 카드는 이 판이 끝날 때까지 계속 적용돼요. 스테이지가 바뀌어도 그대로예요.'));
     const owned=ownedCards(state());
     const list=el('div','ag-book-list');
     if(!owned.length) list.append(el('p','','레벨이 오를 때마다 카드를 한 장씩 골라요.'));
@@ -266,7 +266,7 @@ export function makeScreens(overlay, game, api) {
       const name=el('th');name.scope='row';
       name.append(art(family),el('span','',t.name));
       if(r.support) name.append(el('small','',r.support));
-      if(s && !unlocked.includes(family)) {line.classList.add('locked');name.append(el('small','',t.unlockChapter+'장에 열려요'));}
+      if(s && !unlocked.includes(family)) {line.classList.add('locked');name.append(el('small','',t.unlockChapter+'스테이지에 열려요'));}
       line.append(name);
       for(const threat of THREATS) {
         const good=r.strong.includes(threat),bad=r.weak.includes(threat);
@@ -415,7 +415,7 @@ export function makeScreens(overlay, game, api) {
   function briefing(s,review=false) {
     const endless=s.mode==='endless',ch=CHAPTERS[s.chapter-1];
     const brief=endless?endlessBrief(s):chapterBrief(s.chapter);
-    open(review?'brief':'intro',endless?'끝없는 숲':s.chapter+'장 · '+ch.name);
+    open(review?'brief':'intro',endless?'끝없는 숲':s.chapter+'스테이지 · '+ch.name);
     panel.classList.add('ag-briefing');briefAt=performance.now();
     // Each section is one part. A phone held upright reads them in one column; on a short landscape screen they
     // flow into two balanced columns (v2.1 review: the roads and bosses had a column of their own, half empty,
@@ -433,7 +433,7 @@ export function makeScreens(overlay, game, api) {
     const tip=(id,text)=>{const n=el('p','ag-brief-tip');n.append(art(id),text);part(n);};
     body.append(el('p','',endless?'숲길이 모두 열렸어요. 몇 번째 무리까지 지킬 수 있을까요?':STORY.chapters[s.chapter-1].intro),parts);
     if(brief.roads.length) {
-      head(endless?'다음 무리가 오는 길':'이번 장의 길');
+      head(endless?'다음 무리가 오는 길':'이번 스테이지의 길');
       const roads=el('div','ag-roads');
       for(const r of brief.roads) {
         const line=el('div','ag-road'+(r.isNew?' new':'')),sign=el('b','ag-road-sign'),faces=el('span','ag-road-faces');
@@ -532,7 +532,7 @@ export function makeScreens(overlay, game, api) {
     const gift=(WAVE.retryGift?.[s.chapter-1] ?? 0)*retried;
     if(!endless) retryWave.append(el('small','',gift?'곳간을 절반까지 채우고 도토리 '+gift+'개도 드려요':'곳간을 절반까지 채워 드려요'));
     panel.append(retryWave,
-      button(endless?'처음부터 다시':'이 장 처음부터',endless?()=>{
+      button(endless?'처음부터 다시':'이 스테이지 처음부터',endless?()=>{
         open('restartEndless','끝없는 숲을 처음부터 다시 할까요?');
         panel.append(el('p','','웨이브 1부터 다시 시작해요.'),goButton('돌아가기',()=>lost(s)),
           button('처음부터 다시',restart,'ag-danger-btn'));
@@ -545,7 +545,7 @@ export function makeScreens(overlay, game, api) {
     void shareRecord(r,toast).catch(()=>toast('기록 링크를 만들 수 없어요'));
   }
   function result(s,final) {
-    open(final?'victory':'chapterClear',final?'도토리 축제가 열렸어요!':s.chapter+'장을 지켰어요!');
+    open(final?'victory':'chapterClear',final?'도토리 축제가 열렸어요!':s.chapter+'스테이지 클리어!');
     panel.prepend(art(final?'hero':'barn'));
     panel.append(el('p','ag-story',final?STORY.finale.join(' '):STORY.chapters[s.chapter-1].clear));
     const grid=el('div','ag-stats');
@@ -572,7 +572,7 @@ export function makeScreens(overlay, game, api) {
       s.stats.chapterTimes.forEach((t,i)=>{
         const family=mvp.chapters[i+1]?.family;
         const winner=Object.hasOwn(TOWERS,family)?' · '+TOWERS[family].name:'';
-        splits.append(el('span','',(i+1)+'장 '+clock(t)+winner));
+        splits.append(el('span','',(i+1)+'스테이지 '+clock(t)+winner));
       });
       panel.append(splits);
     }
@@ -585,7 +585,7 @@ export function makeScreens(overlay, game, api) {
     }
     if(s.run.assisted || s.run.practice) panel.append(el('small','','도움받은 기록이에요'));
     if(final) endlessButtons(endlessSave(),()=>result(s,true));
-    else panel.append(goButton('다음 장으로',()=>command({type:'nextChapter'})));
+    else panel.append(goButton('다음 스테이지로',()=>command({type:'nextChapter'})));
     panel.append(button('기록 자랑하기',share));
     if(final) panel.append(button('축제 다시 보기',()=>{menu({action:'replayFinale'});festivalLeft=festivalSeconds;festival(s);}));
     if(final) panel.append(button('제목 화면',()=>menu({action:'title'}),'ag-secondary'));
@@ -601,7 +601,7 @@ export function makeScreens(overlay, game, api) {
     if(celebrationLeft>0 && (s.phase==='chapterClear' || s.suspended?.phase==='chapterClear')) {
       celebrationLeft=Math.max(0,celebrationLeft-dt);
       if(celebrationLeft>0) {
-        if(screen!=='celebration') {open('celebration',s.chapter+'장을 지켰어요!');focus();}
+        if(screen!=='celebration') {open('celebration',s.chapter+'스테이지 클리어!');focus();}
         return;
       }
     }

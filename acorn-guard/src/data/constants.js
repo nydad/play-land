@@ -1,3 +1,5 @@
+import { WAVES } from './waves.js';
+
 export const DT = 1 / 60;
 export const NOMINAL_ENEMY_RADIUS = 0.5; // Representative body for lane coverage and panel DPS estimates.
 // v1.2: the hero controls the field. Throws stagger (slow) every target; damage grows
@@ -135,7 +137,7 @@ export const STAR = Object.freeze({ max: 5, normalChance: 0.70, jackpotChance: 0
 export const CRATE = { minTime: 75, maxTime: 110, ttl: 18, range: 18, openR: 1.25,
   reel: Object.freeze(['shower','ult','fever','star','xp','rain']), money: 40, waveMoney: 10, scale: 0.6,
   rainTime: 5, rainInterval: 0.5, xp: 0.6, rate: 0.5, fall: 1 };
-export const ENDLESS = { money: 4000, barn: 100, offset: 50, hpOffset: 8, buildTime: 25, bossEvery: 10, bossGrowth: 1.25,
+export const ENDLESS = { money: 4000, barn: 100, offset: WAVES.reduce((total, stage) => total + stage.length, 0), hpOffset: 8, buildTime: 25, bossEvery: 10, bossGrowth: 1.25,
   lapCount: 0.25, maxLaps: 12,
   bosses: ['boar','moleking','crowking','kingbeetle','bear'], heal: 10, maxMultiplier: 1e9, maxRewardIndex: 1e9 };
 export const FLIGHT = { retarget: 3, life: 4, height: 1.8,

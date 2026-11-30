@@ -1,5 +1,6 @@
 import { CHAPTERS } from '../data/chapters.js';
 import { WAVES } from '../data/waves.js';
+import { MAP } from '../data/map.js';
 import { SKILL_CHAPTER } from '../data/constants.js';
 import { levelCost, TOWERS } from '../data/towers.js';
 import { createSim } from '../sim/index.js';
@@ -20,24 +21,43 @@ const garrisons = [
 ];
 
 export function practiceSim(chapter, options) {
+  const stages = options?.data?.CHAPTERS ?? CHAPTERS;
+  const waves = options?.data?.WAVES ?? WAVES;
+  if (!Number.isInteger(chapter) || chapter < 1 || chapter > stages.length) throw new RangeError('Unknown practice stage');
   const opening = createSim({ ...options, practice: true });
   if (chapter === 1) return opening;
   const save = opening.save();
   const cp = save.checkpoints.wave;
-  const chapters = CHAPTERS.slice(0, chapter);
-  const previousWaves = WAVES.slice(0, chapter - 1).reduce((n, waves) => n + waves.length, 0);
+  const chapters = stages.slice(0, chapter);
+  const previousWaves = waves.slice(0, chapter - 1).reduce((n, waves) => n + waves.length, 0);
   cp.chapter = chapter;
   cp.wave = { latest: previousWaves, latestIndex: -1, next: previousWaves + 1, hpMul: 1, mod: null, nextMod: null };
-  cp.openPaths = chapters.flatMap(c => c.newPaths);
-  cp.unlocked = chapters.flatMap(c => c.unlock);
-  cp.seen = chapters.slice(0, -1).flatMap(c => [...c.newEnemies, c.boss]);
-  cp.money += CHAPTERS[chapter - 1].gift + 300 * (chapter - 1);
+  cp.openPaths = [...new Set(chapters.flatMap(c => c.newPaths))];
+  cp.unlocked = [...new Set(chapters.flatMap(c => c.unlock))];
+  cp.seen = [...new Set(chapters.slice(0, -1).flatMap(c => [...c.newEnemies, c.boss].filter(Boolean)))];
+  cp.money += (stages[chapter - 1].gift ?? 0) + 300 * (chapter - 1);
   cp.hero.level = 1 + (chapter - 1) * 5;
   cp.hero.ult = chapter >= SKILL_CHAPTER.ult ? 0.6 : 0;
-  const placed = new Map();
+  const placed = new Map(), unlocked = new Set();
+  const plots = (options?.data?.MAP ?? MAP).plots;
+  const sites = new Map(plots.map(plot => [plot.id, plot]));
+  const orchards = plots.some(plot => plot.orchard);
+  const legal = (site, stage, type) => site && site.chapter <= stage && (!orchards || Boolean(site.orchard) === (type === 'tree'));
+  const checkpoints = new Map(cp.plots.map(plot => [plot.id, plot]));
   for (let i = 0; i < chapter - 1; i++) {
     const level = i === chapter - 2 ? 4 : 5;
-    for (const [plotId, type, key] of garrisons[i]) placed.set(plotId, { type, level, key });
+    for (const type of stages[i].unlock) unlocked.add(type);
+    for (const [plotId, type, key] of garrisons[i] ?? []) {
+      if (unlocked.has(type) && legal(sites.get(plotId), i + 1, type)) placed.set(plotId, { type, level, key });
+    }
+    // A compact site layout can omit a planned seat. Leave one of each unlocked family
+    // on the board by putting it on a legal free site, preferring a newly opened one.
+    for (const type of unlocked) {
+      if ([...placed.values()].some(t => t.type === type)) continue;
+      const eligible = plots.filter(p => legal(p, i + 1, type) && !placed.has(p.id));
+      const site = eligible.find(p => p.chapter === i + 1) ?? eligible[0];
+      if (site) placed.set(site.id, { type, level, key:'A' });
+    }
   }
   for (const [plotId, { type, level, key }] of placed) {
     const branch = level >= 4 ? key : null;
@@ -45,7 +65,7 @@ export function practiceSim(chapter, options) {
     const invested = Array.from({ length: level }, (_, j) => levelCost(type, j + 1)).reduce((a, b) => a + b);
     cp.towers.push({ id, plotId, type, level, branch, branchId: branch ? TOWERS[type].branches[branch].id : null,
       invested, targetMode: 'first', dmgDealt: 0, chapterDamage: 0, kills: 0, cooldown: 0, pulses: 0 });
-    cp.plots.find(p => p.id === plotId).towerId = id;
+    checkpoints.get(plotId).towerId = id;
   }
   save.checkpoints.chapter = cp;
   return createSim({ save, practice: true, manualUpgrade: !!options?.manualUpgrade, holdIntro: !!options?.holdIntro, nearTowers: !!options?.nearTowers,

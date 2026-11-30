@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHAPTERS } from '../src/data/chapters.js';
-import { CRATE, DT, WAVE } from '../src/data/constants.js';
+import { WAVES } from '../src/data/waves.js';
+import { COIN, CRATE, DT, ENDLESS, WAVE } from '../src/data/constants.js';
 import { TUNING } from '../src/data/tuning.js';
 import { practiceSim } from '../src/game/practice.js';
 import { createSaveStore } from '../src/game/save.js';
+import { earlyBonus } from '../src/sim/waves.js';
 import { createSim } from '../src/sim/index.js';
 import { makeMvpBook, receivedRecord, recordLink, records, remember, runRecord } from '../src/ui/share.js';
 
@@ -19,7 +21,7 @@ function envelope(wave = 1, id = FIRST, mode = 'story') {
   if (wave > 1) {
     const cp = structuredClone(save.checkpoints.wave);
     save.checkpoints.wave = cp;
-    const next = (mode === 'endless' ? 50 : 0) + wave;
+    const next = (mode === 'endless' ? ENDLESS.offset : 0) + wave;
     Object.assign(cp.wave, { latest: next - 1, latestIndex: wave - 2, next });
     cp.waveStart = { called: false, bonus: 0 };
     cp.tick = wave * 60;
@@ -30,8 +32,9 @@ function envelope(wave = 1, id = FIRST, mode = 'story') {
 }
 
 // v2: animals are still on the road, so the 80-acorn call pays the overlap premium (×1.5 = 120).
-test('wave 30 replays its overlap call bonus exactly once', () => {
+test('a stage-four wave replays its overlap call bonus exactly once', () => {
   const sim = practiceSim(4, { seed: 7 }), state = sim.state;
+  const secondWave = state.wave.next + 1;
   assert.ok(sim.cmd({ type: 'ready' }).ok);
   for (let i = 0; i < 6000 && !state.wave.canCall; i++) {
     if (state.phase === 'perk') sim.cmd({ type: 'pickPerk', offerId: state.perks.offer.id, index: 0 });
@@ -39,8 +42,11 @@ test('wave 30 replays its overlap call bonus exactly once', () => {
   }
   // v2.1: the countdown is 7 s (was 10), so the bonus follows it; the fixture reads it from the game.
   const bonus = state.wave.callBonus;
-  assert.deepEqual([state.wave.next, state.wave.nextIn], [30, CHAPTERS[3].countdown]);
-  assert.ok(bonus >= 60 && bonus <= 130, String(bonus));
+  assert.deepEqual([state.wave.next, state.wave.nextIn], [secondWave, CHAPTERS[3].countdown]);
+  assert.ok(state.wave.callField > 0, 'live enemies earn the overlap premium');
+  const standard = earlyBonus(state.wave, state.wave.nextIn);
+  assert.ok(standard > 0);
+  assert.equal(bonus, Math.floor(standard * COIN.overlapMul));
   // Use the review's wallet so changes to chapter 4 loot do not alter this replay fixture.
   state.money = 2151;
   assert.ok(sim.cmd({ type: 'callWave' }).ok);
@@ -56,10 +62,10 @@ test('wave 30 replays its overlap call bonus exactly once', () => {
     if (manual) assert.ok(replay.cmd({ type: 'callWave' }).ok);
     else for (let i = 0; i < Math.round(WAVE.retry / DT); i++) replay.step(DT);
     assert.equal(replay.state.money, 2151 + bonus);
-    assert.equal(replay.state.wave.latest, 30);
+    assert.equal(replay.state.wave.latest, secondWave);
     assert.equal(replay.cmd({ type: 'callWave' }).ok, false);
     const events = replay.drainEvents();
-    assert.deepEqual(events.filter(e => e.type === 'callEarly'), [{ type: 'callEarly', globalIndex: 30, bonus }]);
+    assert.deepEqual(events.filter(e => e.type === 'callEarly'), [{ type: 'callEarly', globalIndex: secondWave, bonus }]);
     assert.deepEqual(events.filter(e => e.type === 'waveStart').map(e => e.called), [true]);
     const again = createSim({ save: replay.save() });
     assert.equal(again.state.money, 2151);
@@ -95,10 +101,11 @@ test('wave 2 rejects impossible skipped countdown time', () => {
     opening.checkpoints.chapter.skippedCountdown = DT;
     assert.throws(() => createSim({ save: opening }), /badSave/);
   }
-  const cleared = envelope(8);
+  const lastWave = WAVES[0].length;
+  const cleared = envelope(lastWave);
   const card = cleared.checkpoints.wave;
   Object.assign(card, { cleared: 1, waveStart: null });
-  Object.assign(card.wave, { next: null, latestIndex: 7, latest: 8 });
+  Object.assign(card.wave, { next: null, latestIndex: lastWave - 1, latest: lastWave });
   cleared.checkpoints.chapter = card;
   assert.doesNotThrow(() => createSim({ save: cleared }));
   card.skippedCountdown = DT;
@@ -559,7 +566,7 @@ test('10,000 failed record attempts keep bounded rows and recover once per key',
     [['set', RECORDS], ['set', RECORDS], ['remove', STORY]]);
   assert.equal(store.pendingRecordCount, 0);
   const row = JSON.parse(env.data.get(RECORDS)).fair;
-  assert.deepEqual(row, { times: [20, 80, 30, 40, 40], total: 450, endless: 10000 });
+  assert.deepEqual(row, { times: [20, 80, 30, 40, 40, ...Array(CHAPTERS.length - 5).fill(null)], total: 450, endless: 10000 });
   env.assertLocked();
 });
 
@@ -574,7 +581,7 @@ test('saved and legacy MVP rows drop garbage and retain valid chapter winners', 
   const hostile = { family: { toString: null, valueOf: null }, damage: 1e300 };
   const best = { family: 'cannon', damage: 1e12 };
   const wave = { ...hostile, chapters: { 0:best, 1:best, 2:hostile, 3:{family:'constructor',damage:1},
-    4:{family:'sling',damage:'3'}, 5:{family:'sling',damage:-1}, 6:best, '01':best } };
+    4:{family:'sling',damage:'3'}, 5:{family:'sling',damage:-1}, [CHAPTERS.length + 1]:best, '01':best } };
   const chapter = { family:'sling', damage:3, chapters:[] };
   for (const legacy of [false, true]) {
     const save = envelope(2);
@@ -755,7 +762,7 @@ test('one tab acknowledges every consecutive checkpoint', async t => {
     await env.settle();
     assert.equal(env.data.get(FOREST + '-prev') ?? null, previous);
     previous = env.data.get(FOREST);
-    assert.equal(JSON.parse(previous).checkpoints.wave.wave.next, wave + 50);
+    assert.equal(JSON.parse(previous).checkpoints.wave.wave.next, wave + ENDLESS.offset);
     assert.equal(store.readOnly, false);
   }
   assert.deepEqual(messages, []);
@@ -1010,7 +1017,7 @@ test('record bounds round-trip and victory cleanup waits for valid readback', as
   store.retry();
   await env.settle();
   assert.deepEqual(records(storage).fair, {
-    times:[0, maxSeconds, null, null, null], total:maxSeconds, endless:maxWave,
+    times:[0, maxSeconds, ...Array(CHAPTERS.length - 2).fill(null)], total:maxSeconds, endless:maxWave,
   });
   assert.equal(env.data.has(STORY), false);
 });

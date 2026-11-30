@@ -1704,8 +1704,11 @@ test('one free reroll replaces the offer, rejects stale IDs and refills next cha
 
 test('bot rerolls follow planned families, all-common offers and lazy play',()=>{
   const weak=['magnet','speed','auraRange'], planned=['slingRate','speed','auraRange'], rare=['cheer','speed','magnet'];
-  for (const [skill,ids,rerolls] of [['good',weak,0],['good',planned,1],['normal',planned,0],['normal',rare,1],['lazy',weak,1]]) {
-    const sim=padGame(); sim.state.hero.xp=sim.state.hero.xpNext; ticks(sim,1);
+  const cases=[['good',weak,0],['good',planned,1],['normal',planned,0],['normal',rare,1],['lazy',weak,1],['good',planned,0,true]];
+  for (const [skill,ids,rerolls,compact] of cases) {
+    const sim=compact ? padGame() : createSim({seed:9});
+    if (sim.state.phase==='chapterIntro') sample(sim,{type:'skipIntro'});
+    sim.state.hero.xp=sim.state.hero.xpNext; ticks(sim,1);
     sim.state.perks.offer.cards=ids.map(id=>PERKS.find(card=>card.id===id));
     createBot(sim,{skill}).tick(DT);
     assert.equal(sim.state.perks.rerolls,rerolls); assert.equal(sim.state.phase==='perk',rerolls===0);

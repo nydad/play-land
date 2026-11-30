@@ -221,7 +221,7 @@ function validateCheckpoint(c,cp) {
   for (const k of statCounters) need(whole(stats[k]));
   for (const k of chapterCounters) need(whole(stats.chapterStats[k]));
   need(num(stats.dmgDealt) && num(stats.chapterStats.dmgDealt));
-  need(Array.isArray(stats.chapterTimes) && stats.chapterTimes.every(validRecordSeconds));
+  need(Array.isArray(stats.chapterTimes) && stats.chapterTimes.length<=c.data.CHAPTERS.length && stats.chapterTimes.every(validRecordSeconds));
   for (const picks of [stats.picks,stats.chapterStats.picks]) need(Array.isArray(picks) && picks.every(id=>id==='acornBag'||c.cards.has(id)));
   const mvp=stats.chapterStats.mvp;
   if (mvp!==null) need(mvp && whole(mvp.towerId,1) && has(TOWERS,mvp.family) && num(mvp.dmgDealt));
@@ -320,6 +320,9 @@ export function restore(c,cp,reason,from) {
     callState(c);
   } else if (opening) {
     chapter(c,true,cp.wave.nextMod,cp.wave.nextChampions);
+  } else if (c.holdIntro) {
+    s.wave.nextIn=null;
+    preview(c); c.phase('chapterIntro', WAVE.intro);
   } else {
     preview(c); finishIntro(c);
   }

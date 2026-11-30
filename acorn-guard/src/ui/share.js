@@ -1,3 +1,4 @@
+import {CHAPTERS} from '../data/chapters.js';
 import {TOWERS} from '../data/towers.js';
 import {MAX_COUNTER, validEndlessWave, validRecordSeconds} from '../sim/checkpoint.js';
 
@@ -46,7 +47,7 @@ export function clock(seconds) {
 // wrote 'normal', so their links still load (as 보통). v2.1 writes the run's own again.
 export function validRecord(r) {
   return !!r && r.v === 1 && typeof r.n === 'string' && cleanNick(r.n) === r.n && DIFFICULTIES.includes(r.d)
-    && Array.isArray(r.t) && r.t.length <= 5 && r.t.every(validRecordSeconds)
+    && Array.isArray(r.t) && r.t.length <= CHAPTERS.length && r.t.every(validRecordSeconds)
     && integer(r.k, MAX_COUNTER) && validEndlessWave(r.w) && (r.f === 1 || r.f === 0);
 }
 export function receivedRecord(hash) {
@@ -61,7 +62,7 @@ export function receivedRecord(hash) {
 // d: the difficulty the run is played at (a run lowered part-way counts as the lower one, and as helped).
 export function runRecord(state, nick) {
   const d = DIFFICULTIES.includes(state.difficulty) ? state.difficulty : 'normal';
-  return { v:1, n:cleanNick(nick), d, t:state.stats.chapterTimes.slice(0,5).map(Math.round),
+  return { v:1, n:cleanNick(nick), d, t:state.stats.chapterTimes.slice(0,CHAPTERS.length).map(Math.round),
     k:state.stats.kills, w:state.mode === 'endless' ? state.endless.wave : 0,
     f:state.run.assisted || state.run.practice ? 0 : 1 };
 }
@@ -102,7 +103,7 @@ function bestTimes(a, b) {
   return a == null ? b : Math.min(a,b);
 }
 function readBest(saved) {
-  const best = { times:Array(5).fill(null), total:null, endless:0 };
+  const best = { times:Array(CHAPTERS.length).fill(null), total:null, endless:0 };
   // Accept current rows, grouped legacy rows, and the original ungrouped table.
   for (const row of [saved, ...legacyDifficulties.map(d => saved?.[d])]) {
     if (!row) continue;
@@ -134,7 +135,7 @@ export function remember(state, storage = localStorage) {
   const row = all[group];
   if (state.mode === 'endless') row.endless = Math.max(row.endless,state.endless.wave);
   else {
-    state.stats.chapterTimes.slice(0,5).forEach((t,i)=>{
+    state.stats.chapterTimes.slice(0,CHAPTERS.length).forEach((t,i)=>{
       if (row.times[i] == null || t < row.times[i]) row.times[i] = t;
     });
     if (state.phase === 'victory' && (row.total == null || state.t < row.total)) row.total = state.t;
@@ -164,7 +165,7 @@ export function normalizeMvpRows(source) {
     const score = mvpScore(row.family,row.damage);
     const chapters = {};
     if (row.chapters && typeof row.chapters === 'object' && !Array.isArray(row.chapters)) {
-      for (let i = 1; i <= 5; i++) {
+      for (let i = 1; i <= CHAPTERS.length; i++) {
         const entry = row.chapters[i];
         const best = mvpScore(entry?.family,entry?.damage);
         if (best) chapters[i] = best;

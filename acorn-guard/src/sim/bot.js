@@ -62,8 +62,9 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   let anchor=null, stalled=0, moving=false, bypass=null, bypassTime=0;
   let damageSamples=[];
   let lastRetries=s.run.retries, retryWave=null, lastWave=s.wave.latest;
-  const buildOrders=good?orders:[homeOpening,...orders.slice(1,4),
+  const strategy=good?orders:[homeOpening,...orders.slice(1,4),
     [...orders[4],['N2','mirror'],['N7','mirror']]];
+  const buildOrders=strategy.map(rows=>rows.filter(([id])=>plots.has(id)));
   // v2: the upgrade merit reads the roads (sim towerNeeds) from chapter 3. Probe controls: `shuffle`
   // builds, from chapter 3, the attacking tower that fits the plot's roads worst (buildOptions fit);
   // `ban` never builds one family and takes its nearest stand-in instead.
@@ -98,7 +99,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
         const tags=cards.get(card.id)?.tags??[];
         if (!tags.length) return (priority[card.id]??0)>=6;
         return tags.every(family=>s.towers.some(t=>t.type===family) ||
-          buildOrders[s.chapter-1].some(([,planned])=>planned===family));
+          (buildOrders[s.chapter-1] ?? []).some(([,planned])=>planned===family));
       };
       const reroll=good ? !offer.cards.some(fitsPlan) :
         offer.cards.length===3 && offer.cards.every(card=>card.rarity==='common');
@@ -165,7 +166,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
           return lock={id,towerId:pebble.id,replace:F('shroom')};
       }
     }
-    const queue=[...buildOrders[s.chapter-1],...buildOrders.slice(0,s.chapter-1).flat()];
+    const queue=[...(buildOrders[s.chapter-1] ?? []),...buildOrders.slice(0,s.chapter-1).flat()];
     for (const [id,planned] of queue) {
       const p=plots.get(id);
       if (!p?.open || p.towerId) continue;
@@ -356,8 +357,8 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     if (!lazy && s.chapter>=SKILL_CHAPTER.logRoll && !s.hero.logCd && s.phase==='wave' && s.enemies.filter(e=>!e.flying && e.type!=='toad').length>=5) sim.cmd({type:'logRoll'});
     let threat=null;
     for (const e of s.enemies) if (e.type!=='toad' && (!threat || remaining(e)<remaining(threat))) threat=e;
-    const bossWave=s.mode==='endless' && s.wave.running.some(w=>(w.globalIndex-50)%10===0);
-    const prepared=s.phase==='build' ? s.towers.some(t=>plots.get(t.plotId).chapter===s.chapter)
+    const bossWave=s.mode==='endless' && s.wave.running.some(w=>w.boss);
+    const prepared=s.phase==='build' ? (!s.plots.some(p=>p.chapter===s.chapter) || s.towers.some(t=>plots.get(t.plotId)?.chapter===s.chapter))
       : good || s.wave.nextIn<=5;
     if (s.wave.canCall && !lazy && !boss && !bossWave && prepared &&
         !(s.phase==='build' && s.wave.preview.some(p=>p.traits.includes('hidden')) &&
@@ -425,8 +426,10 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     if (s.wave.latest===1 && threat) return defend(threat);
     if (!good && !retryWave && random()<(lazy?0.19:0.035)) {
       const available=s.plots.filter(p=>p.open);
-      const p=available[Math.floor(random()*available.length)];
-      return {x:p.padX+1,z:p.padZ+1,key:'wander'+p.id};
+      if (available.length) {
+        const p=available[Math.floor(random()*available.length)];
+        return {x:p.padX+1,z:p.padZ+1,key:'wander'+p.id};
+      }
     }
     const pile=coins();
     if (pile && !(threat && remaining(threat)<9 && distance(s.hero,pile)>8)) return {...pile,radius:1};

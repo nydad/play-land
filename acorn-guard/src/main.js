@@ -1,3 +1,4 @@
+import { CHAPTERS } from './data/chapters.js';
 import { createSim } from './sim/index.js';
 import { createBot } from './sim/bot.js';
 import { createView } from './view/index.js';
@@ -22,7 +23,7 @@ function boot() {
   const params = new URLSearchParams(location.search);
   const botRun = params.has('bot');
   const disableSaving = botRun || params.has('nosave') || params.has('chapter');
-  const chapter = Math.trunc(bounded(params.get('chapter'), 1, 1, 5));
+  const chapter = Math.trunc(bounded(params.get('chapter'), 1, 1, CHAPTERS.length));
   const testSpeed = bounded(params.get('speed'), 1, 0.05, 60);
   const seed = () => bounded(params.get('seed'), crypto.getRandomValues(new Uint32Array(1))[0], 0, 0xffffffff) >>> 0;
   const canvas = document.getElementById('game');
@@ -222,7 +223,7 @@ function boot() {
     get ui() { practice(); return ui; },
     jump(n) {
       practice();
-      fresh('story', Math.trunc(bounded(n, 1, 1, 5)));
+      fresh('story', Math.trunc(bounded(n, 1, 1, CHAPTERS.length)));
     },
     speed(n) { practice(); speed = bounded(n, speed, 0.05, 60); return speed; },
     bot(on, skill) {

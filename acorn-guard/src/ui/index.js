@@ -24,7 +24,7 @@ const rejects={money:'도토리가 모자라요',limit:'이 초소의 자리가 
   locked:'아직 잠겨 있어요',phase:'지금은 잠깐 기다려요',occupied:'이미 초소가 있어요',empty:'먼저 초소를 세워요',
   notLv3:'3단계에서 갈래를 골라요',hasBranch:'이미 갈래를 골랐어요',noCall:'다음 무리를 조금만 기다려요',
   notReady:'솔방울을 모으고 있어요',staleOffer:'새 카드에서 골라 주세요',badIndex:'펼쳐진 카드를 골라 주세요',
-  noReroll:'이번 장의 다시 뽑기를 다 썼어요',noCheckpoint:'다시 시작할 기록이 없어요',badArg:'다시 골라 주세요',
+  noReroll:'이번 스테이지의 다시 뽑기를 다 썼어요',noCheckpoint:'다시 시작할 기록이 없어요',badArg:'다시 골라 주세요',
   maxed:'더 키울 수 없어요'};
 // Hero skills answer in their own words (v2.1: the rally horn and the log roll join the honey pot).
 const skillRejects={
@@ -670,7 +670,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const h=live.hero,w=live.wave;
     const waveLabel=live.mode==='endless'?'끝없는 숲 · '+currentEndless(live):
       w.latestIndex<0?'첫 웨이브 전':'웨이브 '+(w.latestIndex+1)+'/'+w.total;
-    label(barnText,live.mode==='endless'?waveLabel:live.chapter+'장 · '+waveLabel);
+    label(barnText,live.mode==='endless'?waveLabel:live.chapter+'스테이지 · '+waveLabel);
     // Bites may be fractional (ants 0.5, champions ×1.5): round down so every leak reads as a loss,
     // but a barn that still stands never shows 0.
     const hp=live.barn.hp,shownHp=hp>=1?Math.floor(hp+1e-9):hp>0?1:0;

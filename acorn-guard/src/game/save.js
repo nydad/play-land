@@ -1,3 +1,4 @@
+import { CHAPTERS } from '../data/chapters.js';
 import { createSim } from '../sim/index.js';
 import { normalizeMvpRows, remember, validRecordValues } from '../ui/share.js';
 
@@ -39,7 +40,7 @@ function mergeRecord(records, state) {
   if (mode === 'endless') row.endless.wave = Math.max(row.endless.wave, endless.wave);
   else {
     const times = row.stats.chapterTimes;
-    for (let i = 0; i < Math.min(5, stats.chapterTimes.length); i++) {
+    for (let i = 0; i < Math.min(CHAPTERS.length, stats.chapterTimes.length); i++) {
       const time = stats.chapterTimes[i];
       if (times[i] == null || time < times[i]) times[i] = time;
     }

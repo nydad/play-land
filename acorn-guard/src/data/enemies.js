@@ -15,7 +15,7 @@ export const ENEMIES = {
   // v2.1: moles bob on one beat (sim time): every mole on the map digs for `dig` s, then peeks for `peek` s.
   mole: animal('두더지', 60, 1.6, 1, 8, 4, 0, 0.52, ['hidden'], '땅속으로 오다가 다 함께 고개를 내밀어요', '땅속에 있을 땐 못 겨눠요 · 낙엽 덫을 밟으면 퐁 튀어나와요', { dig: 2.4, peek: 1.2 }),
   crow: animal('까마귀', 40, 2.3, 2, 6, 17, 0, 0.55, ['flying'], '날개를 펴고 길 위로 날아와요', '대포·분수·번개는 못 맞혀요 · 새총·벌집·거울'),
-  caterpillar: animal('애벌레', 70, 1.2, 3, 5, 16, 0, 0.6, ['transform'], '쓰러지면 나비 둘이 날아올라요', '하늘을 겨눌 새총도 준비해요', { children: 2 }),
+  caterpillar: animal('애벌레', 70, 1.2, 3, 5, 16, 0, 0.6, ['transform'], '나비로 변하면 굴에서 한 마리가 더 나와요', '하늘을 겨눌 새총도 준비해요', { children: 2 }),
   butterfly: animal('나비', 18, 2.6, 1, 2, 1, 0, 0.4, ['flying'], '애벌레가 걷던 길 위를 날아요', '대포·번개는 못 맞혀요 · 새총과 벌이 따라가요'),
   beetle: animal('장수풍뎅이', 260, 0.9, 6, 18, 30, 12, 0.77, ['armored'], '등에 두꺼운 갑옷을 입었어요', '솔방울은 갑옷에 막혀요 · 독·번개·햇살이 뚫어요'),
   hedgehog: animal('고슴도치', 90, 1.5, 3, 9, 20, 0, 0.6, ['rolling'], '동그랗게 말아 빠르게 굴러요', '구를 때 솔방울·대포가 잘 안 들어요 · 독·번개·햇살', { interval: 4.5, duration: 1.6, speedMul: 1.8 }),

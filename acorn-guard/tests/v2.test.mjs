@@ -13,7 +13,7 @@ import { ENEMIES, TIERS, TIER_TRAIT, tierOf, tierName } from '../src/data/enemie
 import { TOWERS, towerRoles } from '../src/data/towers.js';
 import { COIN, DT, FOOTPRINT, HIGH_GROUND, LOGROLL, MATCHUP, RALLY, SKILL_CHAPTER, WAVE } from '../src/data/constants.js';
 import { initWorld, coverage } from '../src/sim/world.js';
-import { spawn, moveEnemies, abilities, thresholds } from '../src/sim/enemies.js';
+import { spawn, moveEnemies, abilities, thresholds, releaseReinforcements } from '../src/sim/enemies.js';
 import { hit, payload } from '../src/sim/combat.js';
 import { deaths } from '../src/sim/economy.js';
 import { refresh, perkCatalog } from '../src/sim/perks.js';
@@ -178,20 +178,22 @@ test('v2.1 flyers that slip through point at an open pad beside their road, for 
 });
 
 test('v2.2 chapter start: the hero waits where the new road meets the north road, off every pad', () => {
-  const sim = createSim({ seed: 2, practice: true }), s = sim.state;
-  const bot = createBot(sim, { skill: 'good', seed: 2 });
-  for (let i = 0; i < 20 * 60 * 60 && s.chapter === 1; i++) {
-    bot.tick(DT);
-    sim.step(DT);
-    sim.drainEvents();
+  // Stop at the first transition, with one seed and the actual opening economy.
+  for (const skill of ['normal','good']) {
+    const sim=createSim({seed:2,practice:true,manualUpgrade:true,nearTowers:true}), s=sim.state;
+    const bot=createBot(sim,{skill,seed:2});
+    for (let i=0;i<600/DT && s.chapter===1 && s.phase!=='lost';i++) {
+      bot.tick(DT); sim.step(DT); sim.drainEvents();
+    }
+    assert.equal(s.chapter,2,skill);
+    assert.deepEqual(s.towers.slice(0,3).map(t=>[t.plotId,t.type]),[['N3','sling'],['N2','cannon'],['T1','tree']]);
+    assert.deepEqual([s.hero.x,s.hero.z],[3,-26]);
+    assert.equal(s.hero.padPlotId,null);
   }
-  assert.equal(s.chapter, 2);
-  assert.deepEqual([s.hero.x, s.hero.z], [3,-26]);
   for (const [chapter,junction] of [[3,[-6,-18]],[4,[14,-13]],[5,[-6,-18]]]) {
     const {hero}=practiceSim(chapter).state;
     assert.deepEqual([hero.x,hero.z],junction);
   }
-  assert.equal(s.hero.padPlotId, null);
 });
 
 test('v2 practice boards carry the average defence of the chapters before', () => {
@@ -487,7 +489,7 @@ test('v2.1 tier traits: red runs when hurt, blue shrugs off slows, purple heals 
 
 test('v2.1 log roll: beside a road the hero rolls a log against the march; walkers are crushed once and thrown back', () => {
   const chapter = SKILL_CHAPTER.logRoll;
-  const wave = { groups: [{ enemy: 'mouse', path: 'N', count: 4, interval: 0.5, delay: 0, startD: 10 }] };
+  const wave = { groups: [{ enemy: 'mouse', path: 'N', count: 4, interval: 0.5, delay: 0 }] };
   const data = { WAVES: WAVES.map((stage, i) => i === chapter - 1 ? [wave] : stage) };
   const save = practiceSim(chapter, { seed: 3 }).save(), cp = save.checkpoints.wave;
   cp.towers = [];
@@ -534,6 +536,19 @@ test('v2.1 boss gimmicks: the mole king buries three towers and flanks, the crow
   boss.hp = boss.maxHp * 0.49; ticks(c, 0.1);
   const flank = c.events.find(e => e.type === 'flank');
   assert.deepEqual([flank.pathId, flank.count], ['N', a.flankCount]);
+  const times=new Map();
+  for (let i=0;i<120;i++) {
+    c.tick++;
+    const start=c.events.length;
+    releaseReinforcements(c,Object.assign(c.waveById.get(1),{globalIndex:1}),new Set());
+    for (const ev of c.events.slice(start).filter(e=>e.type==='spawn')) {
+      const mouth=MAP.burrows.find(b=>b.pathId===ev.pathId);
+      assert.deepEqual([ev.x,ev.z],[mouth.x,mouth.z]);
+      assert.ok(!times.has(ev.pathId) || c.tick-times.get(ev.pathId)>=15);
+      times.set(ev.pathId,c.tick);
+    }
+  }
+  assert.deepEqual([...times.keys()].sort(),['E','N']);
   assert.equal(c.s.enemies.filter(e => e.type === 'mole' && e.pathId === 'N').length, a.flankCount);
   ticks(c, 1);
   assert.equal(c.events.filter(e => e.type === 'flank').length, 1);

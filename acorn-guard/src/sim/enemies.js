@@ -7,10 +7,9 @@ export function waveHp(c,index) {
   const swarm=c.waveById.get(index)?.mod==='swarm';
   return Math.min(ENDLESS.maxMultiplier,WAVE.growth ** Math.min(400,exponent) * c.data.TUNING.chapterHpMul[c.s.chapter-1]) * DIFFICULTY[c.s.difficulty].hp*(swarm?0.6:1);
 }
-// origin (§20.D D22): 'scheduled' (left a burrow on the wave schedule), 'event' (a scheduled event
-// animal such as the toad), 'summon' (a boss call) or 'transform' (butterflies). Only test waves
-// may start mid-lane (bush); every story arrival leaves its burrow.
-export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,bush=false,origin='scheduled') {
+// Only a transformation inherits a road distance. Direct combat fixtures can also
+// place a body at a distance; the wave spawner releases all arrivals at distance zero.
+export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='scheduled',fromId=null) {
   const a = ENEMIES[type], boss = !!a.boss;
   let mul = waveHp(c,wave);
   if (boss) {
@@ -23,7 +22,7 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,bush=false,or
   // v2.1: a returning species wears the chapter's tier (colour in the view) and is tougher for it.
   const tier = boss ? 0 : tierOf(type,c.s.chapter);
   const maxHp = a.hp*mul*(elite ? WAVE.eliteHp : 1)*TIERS[tier].hp, flying = a.traits.includes('flying');
-  const e = { id:newId(c),type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:a.armor,size:a.size*(elite?WAVE.eliteSize:1),
+  const e = { id:fromId ?? newId(c),type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:a.armor,size:a.size*(elite?WAVE.eliteSize:1),
     elite,boss,flying,hidden:a.traits.includes('hidden'),revealed:false,rolling:false,rushWarn:false,rush:false,frozen:0,stunned:0,slow:0,wet:0,poison:0,
     hitT:99,hitX:0,hitZ:0,pouch:0,ability:null,abilityT:0,pathId,d,spawnT:0,tier,bare:0,
     // Tier trait state (v2.1): a black animal starts shielded; angry and healing are set while they hold.
@@ -36,7 +35,8 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,bush=false,or
   c.mob.set(e,m); c.enemyById.set(e.id,e); c.s.enemies.push(e); c.grid.add(e);
   c.waveById.get(wave).alive++;
   if (!c.seen.has(type)) { c.seen.add(type); c.emit('newEnemy',{enemy:type}); }
-  c.emit('spawn',{id:e.id,enemy:type,x:e.x,z:e.z,elite,boss,origin,...(bush && {bush:true})});
+  if (fromId===null) c.emit('spawn',{id:e.id,enemy:type,pathId,x:e.x,z:e.z,elite,boss,origin});
+  else c.emit('transform',{fromId,toIds:[e.id],enemy:type,pathId,x:e.x,z:e.z});
   if (elite && !c.s.run.seenElite) {
     c.s.run.seenElite=true;
     c.emit('newElite',{});
@@ -54,18 +54,40 @@ export function status(c,e,status,on) { c.emit('status',{id:e.id,status,on}); }
 function bossEvent(c,e,ability,r) {
   e.ability=ability; e.abilityT=1.2; c.emit('bossAbility',{id:e.id,ability,x:e.x,z:e.z,r});
 }
+// Ownership stays with the calling wave even if the boss dies before release.
+const reinforcementGap=Math.ceil(0.25/DT);
+export function queueReinforcements(c,wave,type,pathId,count) {
+  const row=c.waveById.get(wave), queue=row.reinforcements??=[];
+  let at=c.tick;
+  for (const arrival of queue) if (arrival.pathId===pathId) at=Math.max(at,arrival.at);
+  for (let i=0;i<count;i++) {
+    at+=reinforcementGap;
+    queue.push({type,pathId,at});
+  }
+}
+export function releaseReinforcements(c,row,occupied) {
+  const queue=row.reinforcements;
+  if (!queue?.length) return;
+  let keep=0;
+  for (const a of queue) {
+    if (a.at>c.tick || occupied.has(a.pathId)) { queue[keep++]=a; continue; }
+    spawn(c,a.type,a.pathId,row.globalIndex,false,0,0,'summon');
+    occupied.add(a.pathId);
+  }
+  queue.length=keep;
+}
 // The flank comes out of the burrow of the next open ground road after the boss's own.
 function flank(c,e,a) {
   const roads=c.s.openPaths.filter(id=>!c.paths.get(id)?.air), at=roads.indexOf(e.pathId);
   if (roads.length<2) return;
   const pathId=roads[(at+1)%roads.length];
   bossEvent(c,e,'flank',0);
-  for (let i=0;i<a.flankCount;i++) spawn(c,a.flank,pathId,e.wave,false,i*0.6,0,false,'summon');
+  queueReinforcements(c,e.wave,a.flank,pathId,a.flankCount);
   c.emit('flank',{by:e.id,enemy:a.flank,pathId,count:a.flankCount});
 }
 function summon(c,e,a) {
   bossEvent(c,e,'summon',0);
-  for (let i=0;i<a.count;i++) spawn(c,a.summon,e.pathId,e.wave,false,Math.max(0,e.d-i*0.12),0,false,'summon');
+  queueReinforcements(c,e.wave,a.summon,e.pathId,a.count);
 }
 export function thresholds(c,e) {
   const m=c.mob.get(e), a=ENEMIES[e.type].ability, ratio=e.hp/e.maxHp;

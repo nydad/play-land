@@ -11,16 +11,17 @@ import { MAP } from '../src/data/map.js';
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} differs from ${b}`);
 const ticksFor=seconds=>Math.ceil(seconds/DT-1e-9);
 const cmd=(sim,type,fields={})=>assert.deepEqual(sim.cmd({type,...fields}),{ok:true});
-const group=(enemy,startD=40,path='N')=>({enemy,startD,path,count:1,delay:0,interval:1,elite:false});
+const group=(enemy,path='N')=>({enemy,path,count:1,delay:0,interval:1,elite:false});
 function ticks(sim,count) {
   for (let i=0;i<count;i++) assert.equal(sim.step(DT),1);
 }
-function field(first=[group('snail',0)],second=first) {
+function field(first=[group('snail','far')],second=first) {
   const data=structuredClone(forest);
   data.MAP.heroStart=[-32,-2];
-  data.MAP.paths=['N','E'].map((id,i)=>({id,chapter:1,air:false,points:[[-40,-12+24*i],[55,-12+24*i]]}));
+  data.MAP.paths=['N','E'].map((id,i)=>({id,chapter:1,air:false,points:[[0,-12+24*i],[55,-12+24*i]]}));
+  data.MAP.paths.push({id:'far',chapter:1,air:false,points:[[-40,-12],[55,-12]]});
   data.MAP.plots=Array.from({length:10},(_,i)=>({id:'P'+i,chapter:1,x:i*5,z:-8,pad:[i*5,-5.8]}));
-  Object.assign(data.CHAPTERS[0],{newPaths:['N','E'],unlock:TOWER_ORDER,countdown:1000,startMoney:10000});
+  Object.assign(data.CHAPTERS[0],{newPaths:['N','E','far'],unlock:TOWER_ORDER,countdown:1000,startMoney:10000});
   data.WAVES=[[{groups:first},{groups:second}]];
   Object.assign(data.TUNING,{chapterHpMul:[1],bossHpMul:[1],speedMul:[0],xpBase:1e8});
   return data;
@@ -327,13 +328,14 @@ test('depth 8 - endless funds 25 seconds of preparation and replays wave one at 
   assert.equal(resumed.state.money,4000+bonus);
 });
 
-test('endless Ready preserves 14.16 seconds of boost at wave 51',()=>{
+test('endless Ready preserves the boost bought after walking from the clearing to N5',()=>{
   const sim=createSim({seed:7,mode:'endless'});
   cmd(sim,'skipIntro');
-  // The timeline below was measured from the v1.1 start point beside N5: 3.5 m east of its pad (v2.2: N5 moved).
-  const pad=MAP.plots.find(p=>p.id==='N5').pad;
-  Object.assign(sim.state.hero,{x:pad[0]+3.5,z:pad[1]});
-  sim.setMove(-1,0); ticks(sim,29); sim.setMove(0,0); ticks(sim,10);
+  const pad=MAP.plots.find(p=>p.id==='N5').pad, hero=sim.state.hero;
+  assert.deepEqual([hero.x,hero.z],MAP.heroStart);
+  sim.setMove(pad[0]-hero.x,pad[1]-hero.z);
+  for (let i=0;i<120 && Math.hypot(hero.x-pad[0],hero.z-pad[1])>0.1;i++) ticks(sim,1);
+  sim.setMove(0,0); ticks(sim,ticksFor(PAD.dwell));
   cmd(sim,'build',{plotId:'N5',family:'sling'});
   const [tower]=sim.state.towers;
   for (let i=0;i<600;i++) {
@@ -346,7 +348,8 @@ test('endless Ready preserves 14.16 seconds of boost at wave 51',()=>{
   sim.setMove(1,0); ticks(sim,9); sim.setMove(0,0);
   assert.equal(tower.level,5);
   assert.equal(tower.overdrive.toFixed(2),'14.16');
-  near(sim.state.phaseT,14.2);
+  const buildLeft=sim.state.phaseT;
+  near(buildLeft,25-sim.state.t);
   cmd(sim,'ready');
   const save=JSON.parse(JSON.stringify(sim.save())), wave=save.checkpoints.wave;
   assert.equal(save.checkpoints.chapter.waveStart,null);
@@ -376,10 +379,10 @@ test('endless Ready preserves 14.16 seconds of boost at wave 51',()=>{
 
   // A save still in build has a live clock and earns the bonus for the time actually left.
   const preparing=structuredClone(save);
-  Object.assign(preparing.checkpoints.wave,{waveStart:null,buildLeft:14.2});
+  Object.assign(preparing.checkpoints.wave,{waveStart:null,buildLeft});
   const build=createSim({save:preparing});
-  assert.equal(build.state.phase,'build'); near(build.state.phaseT,14.2);
-  ticks(build,60); near(build.state.phaseT,13.2);
+  assert.equal(build.state.phase,'build'); near(build.state.phaseT,buildLeft);
+  ticks(build,60); near(build.state.phaseT,buildLeft-1);
   near(build.state.towers[0].overdrive,tower.overdrive-1);
   const bonus=build.state.wave.callBonus;
   cmd(build,'ready');
@@ -480,7 +483,7 @@ test('depth 10 - ult snapshots wave HP scaling and keeps the boss multiplier on 
 test('depth 11 - hints follow uncovered preview lanes and upgraded air or trap reach',()=>{
   function hints(type,level,branch,trait,paths,distance) {
     const enemy=trait==='hidden'?'mole':'caterpillar';
-    const data=field(undefined,paths.map(path=>group(enemy,0,path)));
+    const data=field(undefined,paths.map(path=>group(enemy,path)));
     data.MAP.plots[0].z=-12+distance;
     data.MAP.plots[1].z=8; // Leave a buildable counter next to the second lane.
     return game(data,[[type,level,branch]]).todo().join(' ');

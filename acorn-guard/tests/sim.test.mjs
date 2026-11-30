@@ -13,8 +13,8 @@ import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FLIGHT, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, SKILL_CHAPTER, STATUS, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
 import { initWorld, walkable, routes, coverage, position, random } from '../src/sim/world.js';
-import { spawn, moveEnemies, abilities, reveal } from '../src/sim/enemies.js';
-import { act, hit, payload, areaHit, dots, poison, startUlt, barrage, projectiles, traps, startLogRoll, logs } from '../src/sim/combat.js';
+import { spawn, moveEnemies, abilities, reveal, releaseReinforcements } from '../src/sim/enemies.js';
+import { lay, act, hit, payload, areaHit, dots, poison, startUlt, barrage, projectiles, traps, startLogRoll, logs } from '../src/sim/combat.js';
 import { drop, coins, deaths, leaks, clearBonus, crates } from '../src/sim/economy.js';
 import { tickFever } from '../src/sim/luck.js';
 import { auras, info, model, wake } from '../src/sim/towers.js';
@@ -492,21 +492,54 @@ test('poison ticks deal damage without refreshing the direct hit flash or direct
   strike(c,e,1,'beam'); near(e.hitT,0);
 });
 
-test('butterflies keep their own lateral and route spacing on the parent wave',()=>{
-  const c=arena(), e=mob(c,'caterpillar',2);
+test('a caterpillar changes in place and its extra butterfly leaves the same mouth later',()=>{
+  const c=arena(), e=spawn(c,'caterpillar','W',1,false,24);
   strike(c,e,Math.ceil(e.hp),'beam'); deaths(c);
-  const kids=c.s.enemies.filter(k=>k.hp>0);
-  assert.equal(kids.length,2);
-  assert.ok(c.events.filter(ev=>ev.type==='spawn').every(ev=>!ev.bush));
-  for (const k of kids) assert.deepEqual([k.type,k.wave,k.pathId,k.flying],['butterfly',1,'N',true]);
-  near(kids[0].x,e.x+0.5); near(kids[1].x,e.x-0.5);
-  near(kids[1].d-kids[0].d,0.6);
-  const straight=c.paths.get('N').segments[1], midpoint=(straight.start+straight.end)/2;
-  const travelTicks=ticksFor((midpoint-kids[0].d)/ENEMIES.butterfly.speed);
-  for (let i=0;i<travelTicks;i++) moveEnemies(c);
-  near(kids[1].d-kids[0].d,0.6);
-  near(Math.abs(kids[0].z-kids[1].z),1);
-  assert.equal(c.waveById.get(1).alive,2);
+  const changed=c.enemyById.get(e.id), row=c.waveById.get(1);
+  assert.deepEqual([changed.type,changed.wave,changed.d,changed.x,changed.z],['butterfly',1,e.d,e.x,e.z]);
+  assert.ok(c.events.some(ev=>ev.type==='transform' && ev.fromId===e.id && ev.x===e.x && ev.z===e.z));
+  assert.equal(row.alive,1);
+  row.globalIndex=1;
+  for (c.tick=1;c.tick<60;c.tick++) releaseReinforcements(c,row,new Set());
+  const arrival=c.events.find(ev=>ev.type==='spawn' && ev.enemy==='butterfly');
+  const mouth=MAP.burrows.find(b=>b.pathId==='W');
+  assert.deepEqual([arrival.x,arrival.z],[mouth.x,mouth.z]);
+  assert.equal(c.enemyById.get(arrival.id).d,0);
+  assert.equal(row.alive,2);
+});
+
+test('one carpet pop and one log hit each crossing animal once after C, A and B',()=>{
+  for (const [road,others,remaining,site] of [
+    ['E','S',91.4,'H1'], ['N','ES',67.4,'N2'], ['N','EWS',50.4,'N3'],
+  ]) {
+    for (const weapon of ['trap','log']) {
+      const c=arena(4), lead=c.paths.get(road), point={d:lead.length-remaining+2};
+      position(point,lead,{segment:0});
+      const animals=[road,...others].map(id=>{
+        const animal=spawn(c,'mouse',id,1,false,c.paths.get(id).length-remaining+2);
+        near(animal.x,point.x); near(animal.z,point.z);
+        animal.hp=animal.maxHp=10000;
+        return animal;
+      });
+      if (weapon==='log') {
+        const ahead={d:point.d+2}; position(ahead,lead,{segment:0});
+        Object.assign(c.s.hero,{x:ahead.x,z:ahead.z});
+        assert.equal(startLogRoll(c),undefined);
+        while (c.s.logs.length) { moveEnemies(c); logs(c); }
+      } else {
+        const post=station(c,site,'trap');
+        Object.assign(post,{level:4,branch:'B'}); auras(c);
+        assert.ok(lay(c,post,model(c,'trap',4,'B')));
+        const [q]=c.s.traps;
+        assert.ok(q && c.paths.get(q.pathId).length-q.d<remaining,site+' '+JSON.stringify(q));
+        for (let i=0;i<180;i++) { moveEnemies(c); traps(c); }
+        assert.equal(c.s.traps.length,0);
+        assert.equal(c.events.filter(e=>e.type==='trapPop').length,1);
+      }
+      const hits=c.events.filter(e=>e.type==='hit');
+      assert.deepEqual(hits.map(e=>e.id).sort(),animals.map(e=>e.id).sort(),weapon+' after '+site);
+    }
+  }
 });
 
 test('snail shell breaks below half HP exactly once, removes armor and accelerates',()=>{
@@ -1609,10 +1642,11 @@ test('active fever and its decay grace survive a wave checkpoint and replay coun
   const chapter=SKILL_CHAPTER.ult, {data,save}=quietStage(chapter,
     [wave(group('ant',feverKills(chapter),'N',0,0)),wave(group('bear',1,'N',100))]);
   data.MAP.paths=[{...MAP.paths[0],points:[[-12.5,-8],[-12.5,-40]]}];
+  data.TUNING.speedMul=Array(chapter).fill(0);
   save.checkpoints.wave.rng=seedFor(next=>next()>=WAVE.toadChance);
   const sim=createSim({data,save});
   Object.assign(sim.state.hero,{x:-12.5,z:-5.75});
-  sample(sim,{type:'ready'}); ticks(sim,1);
+  sample(sim,{type:'ready'}); until(sim,()=>!sim.state.wave.running[0].spawning);
   sim.state.hero.ult=1; sim.state.hero.ultReady=true; sample(sim,{type:'ult'});
   until(sim,()=>sim.state.fever.t>0);
   assert.equal(sim.state.stats.kills,feverKills(chapter));
@@ -1680,10 +1714,12 @@ test('wave modifiers are rolled once at preview, replay identically and stay wit
       sample(game,{type:'ready'}); ticks(game,1);
       const mods=game.drainEvents().filter(e=>e.type==='waveMod');
       assert.deepEqual(mods,kind?[{type:'waveMod',kind,wave:2}]:[]);
+      const firstSnail=game.state.enemies.find(e=>e.type==='snail');
+      near(firstSnail.d,ENEMIES.snail.speed*DT*(kind==='rush'?1.3:1));
+      until(game,()=>!w.running[0].spawning);
       const snails=game.state.enemies.filter(e=>e.type==='snail');
       assert.equal(snails.length,kind==='swarm'?6:4);
       near(snails[0].maxHp,ENEMIES.snail.hp*WAVE.growth*(kind==='swarm'?0.6:1));
-      near(snails[0].d,ENEMIES.snail.speed*DT*(kind==='rush'?1.3:1));
       if (kind) assert.equal(w.nextMod,null);
       until(game,()=>w.canCall); sample(game,{type:'callWave'});
       const previous=snails[0].d; ticks(game,1);
@@ -1761,7 +1797,7 @@ test('id ceiling wraps past a tower and a saved offer, then re-captures a loadab
   for (const id of [1,2,ceiling-1]) assert.notEqual(game.state.perks.offer.id===id?null:id,ceiling);
   sample(game,{type:'pickPerk',offerId:2,index:0});
   assert.equal(game.state.money,1e12);
-  ticks(game,1);
+  ticks(game,2);
   // The counter wraps past tower 1; the picked offer released id 2.
   assert.deepEqual(game.drainEvents().filter(e=>e.type==='spawn').map(e=>e.id),[ceiling,2]);
   sample(game,{type:'callWave'});
@@ -1995,7 +2031,7 @@ test('maximum-load tick measurement with 300 active enemies and every plot armed
       level:3,branch:null,branchId:null,invested:400,dmgDealt:0,kills:0,targetMode:'first',cooldown:0,pulses:0,chapterDamage:0};
   });
   cp.nextId++; save.checkpoints.chapter=null;
-  const sim=createSim({data,save}); sample(sim,{type:'callWave'}); ticks(sim,1);
+  const sim=createSim({data,save}); sample(sim,{type:'callWave'}); ticks(sim,100);
   assert.equal(sim.state.towers.length,MAP.plots.length); assert.ok(sim.state.enemies.length>=300);
   const ms=[];
   for (let i=0;i<120;i++) {

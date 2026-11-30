@@ -411,8 +411,9 @@ export class Enemies {
       const k = Math.max(0, 1 - hitAge / FEEL.squashTime);
       const offset = size * k * THREE.MathUtils.clamp(e.size * FEEL.hitOffsetRadius, FEEL.hitOffsetMin, FEEL.hitOffsetMax);
       const norm = Math.hypot(e.hitX, e.hitZ) || 1;
-      const ant = e.type === 'ant', lateral = ant ? antLane(e.id) : mergeLane(e, this.routes, s.openPaths);
-      const along = ant ? .13 * Math.sin(e.id * 17.17) : 0;
+      const ant = e.type === 'ant', emergence = Math.min(1,e.d);
+      const lateral = ant ? emergence*antLane(e.id) : mergeLane(e, this.routes, s.openPaths);
+      const along = ant ? emergence * .13 * Math.sin(e.id * 17.17) : 0;
       const x = e.x + offset * e.hitX / norm + lateral*Math.cos(e.yaw) + along*Math.sin(e.yaw);
       const z = e.z + offset * e.hitZ / norm - lateral*Math.sin(e.yaw) + along*Math.cos(e.yaw);
       this.fx.mark(x, ground + 0.037, z, e.size * size * 1.2, 0x33213c, e.flying ? 0.31 : 0.53, 0);
@@ -431,7 +432,7 @@ export class Enemies {
       const sticky = this.honeyed(e);
       const rushing = e.rush === true && e.type !== 'toad';
       // Honey drags the feet: a lower hop and a slight squat (§20.16).
-      const base = fly ? flyingHeight(e.y, e.id, t) - (sticky ? 0.25 : 0) :
+      const base = fly ? ground + Math.min(1,e.spawnT / .45) * flyingHeight(e.y, e.id, t) - (sticky ? 0.25 : 0) :
         ground + Math.abs(walk) * hop * (sticky ? 0.35 : 1) + 1.9*sprout*(1-sprout);
       // v2.1 enrage (붉은): a hurt red animal runs faster, wears the rush red and throbs.
       const angry = e.angry === true;

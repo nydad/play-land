@@ -96,10 +96,10 @@ test('a checkpoint cannot contain more splits than the authored campaign', () =>
 });
 
 test('clearing each stage carries the continuous run through to the last wave', () => {
-  // A single mouse at the barn door exercises the normal completion and checkpoint path quickly.
-  const tinyWave = { groups:[{enemy:'mouse', path:'N', count:1, interval:1, delay:0, startD:1e4}], champions:0 };
+  // One fast mouse per wave exercises the normal completion and checkpoint path quickly.
+  const tinyWave = { groups:[{enemy:'mouse', path:'N', count:1, interval:1, delay:0}], champions:0 };
   const waves = WAVES.map(stage => stage.map(() => tinyWave));
-  const tuning = { ...TUNING, countMul:CHAPTERS.map(() => 1) };
+  const tuning = { ...TUNING, countMul:CHAPTERS.map(() => 1), speedMul:CHAPTERS.map(()=>1000) };
   let sim = createSim({seed:7, holdIntro:true, data:{WAVES:waves, TUNING:tuning}});
   const cleared = [];
   for (let i = 0; sim.state.phase !== 'victory' && i < 20000; i++) {

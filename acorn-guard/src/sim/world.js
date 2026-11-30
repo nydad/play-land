@@ -265,6 +265,7 @@ export function startPoint(c, chapter = c.s.chapter) {
 }
 export function initWorld(c) {
   c.paths = routes(c.data.MAP);
+  c.mouthIds = new Set(c.data.MAP.burrows.map(b=>b.pathId));
   c.foot = { ...FOOTPRINT, ...c.data.MAP.footprint };
   c.grid = new Grid();
   c.coinGrid = new Grid();

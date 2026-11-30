@@ -349,6 +349,10 @@ export function createView(canvas, options = {}) {
           if (animal && enemies.byId.has(e.id)) enemies.bushSpawns.add(e.id);
         }
         break;
+      case 'transform':
+        fx.ring(e.x,e.z,1.4,0xb4ef83,0.65);
+        fx.sparkles(e.x,0.8,e.z,14,1.4,false,0.6);
+        break;
       case 'hit': {
         const enemy = enemies.find(e.id) ?? locations.get(e.id);
         const height = enemies.headHeight(enemy);
@@ -402,7 +406,7 @@ export function createView(canvas, options = {}) {
             items.gildDrop(drop.ids);
           }
         }
-        enemies.kill(e, s.mode !== 'endless');
+        if (e.enemy!=='caterpillar') enemies.kill(e, s.mode !== 'endless');
         break;
       }
       case 'jackpot': {

@@ -122,10 +122,6 @@ export class RigBatches {
         mesh.castShadow = cast;
         mesh.receiveShadow = true;
         mesh.frustumCulled = false;
-        // No per-instance culling pass: a village view holds nearly every part of these batches, and with culling and
-        // sorting both off the batch skips its whole per-frame instance loop (three.js BatchedMesh.onBeforeRender).
-        // Measured on a throttled phone it cost 1.7 ms a frame and removed no triangles.
-        mesh.perObjectFrustumCulled = false;
         mesh.sortObjects = !!m.transparent;
         this.scene.add(mesh);
         group = { mesh, ids: new Map(), vertices, indices, capacity: 64 };

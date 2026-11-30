@@ -125,9 +125,11 @@ test('the HUD asks the browser no :has() question outside the overlay panels', (
     assert.ok(css.includes(cls) && ui.includes(cls), cls + ' is set by the UI and read by the style sheet');
 });
 
-test('rig batches skip their per-instance culling loop, and world tags move with one write', () => {
+test('rig batches keep their per-instance culling (it halves the triangles a phone submits), and world tags move with one write', () => {
+  // 3.0.10 tried switching it off: the throttled phone saved about 1.5 ms a frame, but each frame then submitted
+  // 240-320k more triangles, which a GPU-bound phone pays for. The frame loop still skips them on screen.
   const art = readFileSync(new URL('../src/view/art.js', import.meta.url), 'utf8');
-  assert.match(art, /mesh\.perObjectFrustumCulled = false/);
+  assert.ok(!/perObjectFrustumCulled\s*=\s*false/.test(art));
   const world = readFileSync(new URL('../src/ui/world.js', import.meta.url), 'utf8');
   assert.match(world, /node\.style\.translate=/);
   assert.ok(!/setProperty\('--x'/.test(world));

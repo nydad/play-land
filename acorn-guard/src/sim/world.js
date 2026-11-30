@@ -2,6 +2,19 @@ import { FOOTPRINT, HIGH_GROUND, NOMINAL_ENEMY_RADIUS } from '../data/constants.
 
 export const MAX_ID = 2 ** 40;
 export const MAX_MONEY = 1e12;
+export const MAX_COUNTER = 2 ** 40;
+
+export function bump(row, key, amount = 1) {
+  row[key] = Math.min(MAX_COUNTER, row[key] + amount);
+}
+
+// The frequently accessed records live with their owner. They stay out of
+// public state snapshots, object spreads, and structured clones.
+const sideMemory = Symbol('simulation memory');
+export const entityMemory = {
+  get(entity) { return entity[sideMemory]; },
+  set(entity, record) { Object.defineProperty(entity, sideMemory, { value:record, writable:true }); },
+};
 
 export function newId(c) {
   let id;
@@ -27,51 +40,90 @@ export function random(c) {
   return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
 }
 
-// Reuse bucket storage and caller-owned query buffers. Each point occupies exactly one cell.
+// Common 4 m cells cover the entire forest. Injected maps outside this
+// window keep the sparse fallback and the same x/z, insertion-order visits.
+const GRID_WIDTH = 20, GRID_OFFSET = 10;
 export class Grid {
-  constructor() { this.buckets = new Map(); this.active = []; this.maxSize = 0; }
-  key(x, z) { return Math.floor(x / 4) * 65536 + Math.floor(z / 4); }
+  constructor() {
+    this.cells = new Array(GRID_WIDTH * GRID_WIDTH);
+    this.outside = new Map();
+    this.active = [];
+    this.activeCount = 0;
+    this.maxSize = 0;
+  }
+  bucket(i, j, create) {
+    const x = i + GRID_OFFSET, z = j + GRID_OFFSET;
+    if (x >= 0 && x < GRID_WIDTH && z >= 0 && z < GRID_WIDTH) {
+      const slot = x * GRID_WIDTH + z;
+      return this.cells[slot] ?? (create ? this.cells[slot] = {items:[], count:0, active:false} : null);
+    }
+    const key = i * 65536 + j;
+    let bucket = this.outside.get(key);
+    if (!bucket && create) {
+      bucket = {items:[], count:0, active:false};
+      this.outside.set(key, bucket);
+    }
+    return bucket;
+  }
   clear() {
-    for (const bucket of this.active) bucket.length = 0;
-    this.active.length = 0;
+    for (let i = 0; i < this.activeCount; i++) {
+      const bucket = this.active[i];
+      for (let j = 0; j < bucket.count; j++) bucket.items[j] = undefined;
+      bucket.count = 0;
+      bucket.active = false;
+    }
+    this.activeCount = 0;
     this.maxSize = 0;
   }
   add(item) {
     this.maxSize = Math.max(this.maxSize, item.size ?? 0);
-    const key = this.key(item.x, item.z);
-    let bucket = this.buckets.get(key);
-    if (!bucket) this.buckets.set(key, bucket = []);
-    if (!bucket.length) this.active.push(bucket);
-    bucket.push(item);
+    const bucket = this.bucket(Math.floor(item.x / 4), Math.floor(item.z / 4), true);
+    if (!bucket.active) {
+      bucket.active = true;
+      this.active[this.activeCount++] = bucket;
+    }
+    bucket.items[bucket.count++] = item;
   }
   moved(item, oldX, oldZ) {
-    const key = this.key(oldX, oldZ);
-    if (key === this.key(item.x, item.z)) return;
-    this.remove(item,oldX,oldZ);
+    if (Math.floor(oldX / 4) === Math.floor(item.x / 4) && Math.floor(oldZ / 4) === Math.floor(item.z / 4)) return;
+    this.remove(item, oldX, oldZ);
     this.add(item);
   }
-  remove(item,x=item.x,z=item.z) {
-    const bucket = this.buckets.get(this.key(x,z));
-    const index = bucket?.indexOf(item) ?? -1;
-    if (index >= 0) bucket.splice(index, 1);
+  remove(item, x=item.x, z=item.z) {
+    const bucket = this.bucket(Math.floor(x / 4), Math.floor(z / 4), false);
+    if (!bucket) return;
+    const at = bucket.items.indexOf(item);
+    if (at < 0) return;
+    bucket.count--;
+    for (let i = at; i < bucket.count; i++) bucket.items[i] = bucket.items[i+1];
+    bucket.items[bucket.count] = undefined;
   }
-  // limit/accept bound a scan (e.g. a ladybug's neighbours): stop after `limit` accepted bodies.
   near(x, z, r, out, limit = Infinity, accept = null) {
-    out.length = 0;
+    out.length = this.scan(x, z, r, out, limit, accept);
+    return out;
+  }
+  count(x, z, r, accept) {
+    return this.scan(x, z, r, null, Infinity, accept);
+  }
+  scan(x, z, r, out, limit, accept) {
+    let count = 0;
     // Bodies live in their center cell, including elites. Coins have zero radius.
-    const span = r + this.maxSize, right = Math.floor((x + span) / 4), bottom = Math.floor((z + span) / 4);
+    const span = r + this.maxSize, right = Math.floor((x + span) / 4);
+    const top = Math.floor((z - span) / 4), bottom = Math.floor((z + span) / 4);
     for (let i = Math.floor((x - span) / 4); i <= right; i++) {
-      for (let j = Math.floor((z - span) / 4); j <= bottom; j++) {
-        const bucket = this.buckets.get(i * 65536 + j);
-        if (bucket) for (const e of bucket) {
-          if ((e.x - x) ** 2 + (e.z - z) ** 2 <= (r + (e.size ?? 0)) ** 2 && (!accept || accept(e))) {
-            out.push(e);
-            if (out.length >= limit) return out;
+      for (let j = top; j <= bottom; j++) {
+        const bucket = this.bucket(i, j, false);
+        if (!bucket) continue;
+        for (let k = 0; k < bucket.count; k++) {
+          const e = bucket.items[k];
+          if ((e.x-x)**2 + (e.z-z)**2 <= (r+(e.size ?? 0))**2 && (!accept || accept(e))) {
+            if (out) out[count] = e;
+            if (++count >= limit) return count;
           }
         }
       }
     }
-    return out;
+    return count;
   }
 }
 
@@ -301,6 +353,8 @@ export function initWorld(c) {
   c.mouthIds = new Set(c.data.MAP.burrows.map(b=>b.pathId));
   c.foot = { ...FOOTPRINT, ...c.data.MAP.footprint };
   c.grid = new Grid();
+  c.wounded = new Grid();
+  c.healers = []; c.healed = [];
   c.coinGrid = new Grid();
   c.targets = []; c.area = []; c.effects = []; c.neighbors = []; c.coinsNear = []; c.chainIds = [];
   c.enemyById = new Map(); c.towerById = new Map(); c.plotById = new Map(); c.waveById = new Map();

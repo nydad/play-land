@@ -3,7 +3,7 @@ import { TOWER_ORDER } from '../data/towers.js';
 import { DT, ENDLESS, WAVE, COIN, PERK_RULE } from '../data/constants.js';
 import { spawn, releaseReinforcements, waveHp } from './enemies.js';
 import { treeIncome, clearBonus, vacuum } from './economy.js';
-import { addMoney, dec, random, clone, startPoint } from './world.js';
+import { MAX_COUNTER, addMoney, dec, random, clone, startPoint } from './world.js';
 import { auras, towerMemory } from './towers.js';
 import { finishCast, refillTraps } from './combat.js';
 import { levels } from './perks.js';
@@ -143,12 +143,13 @@ export function earlyBonus(w,seconds) {
 export function callState(c) {
   const s=c.s,w=s.wave;
   w.canCall=w.next!==null && (s.phase==='build'||((s.phase==='wave'||s.phase==='countdown') && w.nextIn!==null));
+  if (!w.canCall) { w.callField=w.callBonus=0; return; }
   // v2 risk and reward: animals still on the road make an early call an overlap, which pays more.
   let field=0;
-  for (const e of s.enemies) if (e.hp>0 && e.type!=='toad') field++;
-  w.callField=w.canCall ? field : 0;
-  const base=w.canCall ? earlyBonus(w,(s.phase==='build'?s.phaseT:w.nextIn)+c.skippedCountdown) : 0;
-  w.callBonus=w.canCall ? (c.waveStart?.bonus ?? Math.floor(base*(field ? COIN.overlapMul : 1))) : 0;
+  for (let i=0;i<s.enemies.length;i++) if (s.enemies[i].hp>0 && s.enemies[i].type!=='toad') field++;
+  w.callField=field;
+  const base=earlyBonus(w,(s.phase==='build'?s.phaseT:w.nextIn)+c.skippedCountdown);
+  w.callBonus=c.waveStart?.bonus ?? Math.floor(base*(field ? COIN.overlapMul : 1));
 }
 export function chapterStats() { return { kills:0,leaks:0,collected:0,dmgDealt:0,picks:[],mvp:null }; }
 export function nextChapter(c) {
@@ -239,7 +240,7 @@ export function startWave(c,called,intro=false) {
   }
   c.schedules.set(row,{mouths,ticks:0}); w.running.push(row); c.waveById.set(index,row);
   w.latest=index; w.latestIndex=local; w.mod=mod; w.surge=lane; w.hpMul=waveHp(c,index);
-  w.next=w.total===null||local+1<w.total?index+1:null; w.nextIn=null; w.nextMod=undefined; w.nextChampions=undefined;
+  w.next=w.total===null ? Math.min(MAX_COUNTER,index+1) : local+1<w.total ? index+1 : null; w.nextIn=null; w.nextMod=undefined; w.nextChampions=undefined;
   c.skippedCountdown=0;
   c.replayCountdown=false;
   if (s.mode==='endless') {
@@ -294,7 +295,6 @@ export function spawner(c) {
       if (row.globalIndex===w.latest && w.next!==null) w.nextIn=c.data.CHAPTERS[s.chapter-1].countdown;
     }
   }
-  callState(c);
 }
 export function complete(c) {
   const s=c.s,w=s.wave;

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
+import { createHash } from 'node:crypto';
 import { createSim, RULES_VERSION } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { navigator } from '../src/sim/bot-nav.js';
@@ -20,7 +21,7 @@ import { tickFever } from '../src/sim/luck.js';
 import { auras, info, model, wake } from '../src/sim/towers.js';
 import { todo } from '../src/sim/todo.js';
 import { perkCatalog, refresh } from '../src/sim/perks.js';
-import { terminalForest } from '../src/sim/_fixtures/forest.js';
+import { forest, terminalForest } from '../src/sim/_fixtures/forest.js';
 import { practiceSim } from '../src/game/practice.js';
 import { chapterBrief } from '../src/ui/briefing.js';
 
@@ -29,6 +30,21 @@ const wave=(...groups)=>({groups});
 const sample=(sim,cmd)=>assert.deepEqual(sim.cmd(cmd),{ok:true},JSON.stringify(cmd));
 function ticks(sim,n) { for (let i=0;i<n;i++) assert.equal(sim.step(DT),1); }
 const near=(actual,wanted)=>assert.ok(Math.abs(actual-wanted)<1e-7,actual+' ≠ '+wanted);
+
+test('mixed horde keeps its fixed-tick event and state replay hash',()=>{
+  const data=structuredClone(forest);
+  data.WAVES=[[wave(...['mouse','ladybug','mole','crow','ant'].map(enemy=>group(enemy,7,'N',0,0.04)))]];
+  data.TUNING.xpBase=1e9;
+  data.MAP.heroStart=[-12,-6];
+  const sim=createSim({seed:90210,data}), digest=createHash('sha256');
+  sample(sim,{type:'skipIntro'});
+  for (let i=0;i<180;i++) {
+    assert.equal(sim.step(DT),1);
+    digest.update(JSON.stringify(sim.drainEvents()));
+    digest.update(JSON.stringify(sim.state));
+  }
+  assert.equal(digest.digest('hex'),'b3c9dd736c2bfc74748a31a4883bf4a15c255528c1aeb2f62cd067a7f2923b4d');
+});
 
 // Small combat arena using real spatial grids, status clocks, RNG, and projectile
 // payloads. Test hits can be delivered on an exact tick without a second damage model.

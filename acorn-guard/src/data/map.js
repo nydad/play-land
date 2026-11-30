@@ -131,21 +131,35 @@ function random() {
 }
 const pick = items => items[Math.floor(random() * items.length)];
 const snap = n => Math.round(n * 100) / 100;
-const segments = paths.flatMap(({ points }) => points.slice(1).map(([bx,bz], i) => {
-  const [x,z] = points[i], dx = bx-x, dz = bz-z;
-  return { x, z, dx, dz, lengthSq: dx*dx + dz*dz };
-}));
+// Shared stretches appear on several routes. Decor placement needs the
+// distance to the pavement only once, regardless of which road uses it.
+const segments = [];
+const seenSegments = new Set();
+for (const {points} of paths) {
+  for (let i=1; i<points.length; i++) {
+    const [x,z]=points[i-1], [bx,bz]=points[i];
+    const key=[x,z,bx,bz].join(',');
+    if (seenSegments.has(key)) continue;
+    seenSegments.add(key);
+    const dx=bx-x, dz=bz-z;
+    segments.push({x,z,dx,dz,lengthSq:dx*dx+dz*dz,minX:Math.min(x,bx),maxX:Math.max(x,bx),
+      minZ:Math.min(z,bz),maxZ:Math.max(z,bz)});
+  }
+}
 function nearLane(x, z, radius) {
-  return segments.some(seg => {
+  for (const seg of segments) {
+    if (x < seg.minX-radius || x > seg.maxX+radius || z < seg.minZ-radius || z > seg.maxZ+radius) continue;
     const t = Math.max(0, Math.min(1, ((x-seg.x)*seg.dx + (z-seg.z)*seg.dz) / seg.lengthSq));
-    return (x-seg.x-t*seg.dx)**2 + (z-seg.z-t*seg.dz)**2 < radius*radius;
-  });
+    if ((x-seg.x-t*seg.dx)**2 + (z-seg.z-t*seg.dz)**2 < radius*radius) return true;
+  }
+  return false;
 }
 const nearPlots = (x, z, base, pad) => plots.some(p =>
-  Math.hypot(x-p.x, z-p.z) < base || Math.hypot(x-p.pad[0], z-p.pad[1]) < pad);
-const nearStream = (x, z, margin) => [...water, ...bridges].some(r => inside(x, z, r.rect, margin));
+  (x-p.x)**2 + (z-p.z)**2 < base*base || (x-p.pad[0])**2 + (z-p.pad[1])**2 < pad*pad);
+const streamRects = [...water, ...bridges];
+const nearStream = (x, z, margin) => streamRects.some(r => inside(x, z, r.rect, margin));
 
-const nearMouth = (x, z, radius) => burrows.some(b => Math.hypot(x-b.x, z-b.z) < radius);
+const nearMouth = (x, z, radius) => burrows.some(b => (x-b.x)**2 + (z-b.z)**2 < radius*radius);
 
 const crateSpots = [];
 // All drops are within an 18 m run from the barn. Later chapters introduce
@@ -162,14 +176,24 @@ for (const { chapter, rect } of regions) {
 }
 
 const decor = [];
+const decorCells = new Map();
+let maxPropRadius = 0;
+const propKey = (i,j) => i*65536+j;
 function roomForProp(x, z, space, chapter, until) {
   if (!inside(x,z,regions[4].rect,-space) || Math.hypot(x,z) < barn.r + Math.max(1.2,space)
     || nearMouth(x,z,2.25 + space) || nearLane(x,z,1.1 + Math.max(1.22,space)) || nearStream(x,z,space)
     || nearPlots(x,z,footprint.tower + Math.max(1.22,space), footprint.padRadius + Math.max(1.22,space))
-    || crateSpots.some(p => Math.hypot(x-p.x,z-p.z) < space + 0.6)
+    || crateSpots.some(p => (x-p.x)**2 + (z-p.z)**2 < (space+0.6)**2)
     || Math.hypot(x-heroStart[0], z-heroStart[1]) < space + 0.8) return false;
-  return !decor.some(p => (!p.until || chapter < p.until) && (!until || p.chapter < until)
-    && (p.x-x)**2 + (p.z-z)**2 < (space + 0.5*p.s)**2);
+  const reach = space + maxPropRadius;
+  for (let i=Math.floor((x-reach)/3); i<=Math.floor((x+reach)/3); i++) {
+    for (let j=Math.floor((z-reach)/3); j<=Math.floor((z+reach)/3); j++) {
+      const cell = decorCells.get(propKey(i,j));
+      if (cell?.some(p => (!p.until || chapter < p.until) && (!until || p.chapter < until)
+        && (p.x-x)**2 + (p.z-z)**2 < (space + 0.5*p.s)**2)) return false;
+    }
+  }
+  return true;
 }
 function place(kind, x, z, s, yaw, chapter, until) {
   x = snap(x); z = snap(z);
@@ -178,6 +202,11 @@ function place(kind, x, z, s, yaw, chapter, until) {
   const item = { kind, x, z, yaw: snap(yaw), s: snap(s), chapter };
   if (until) item.until = until;
   decor.push(item);
+  const key = propKey(Math.floor(x/3), Math.floor(z/3));
+  let cell = decorCells.get(key);
+  if (!cell) decorCells.set(key, cell=[]);
+  cell.push(item);
+  maxPropRadius = Math.max(maxPropRadius, 0.5*item.s);
   return true;
 }
 

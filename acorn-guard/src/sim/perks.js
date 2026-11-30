@@ -1,7 +1,7 @@
 import { HERO, HONEY, COIN, STATUS, PERK_RULE as R, SKILL_CHAPTER } from '../data/constants.js';
 import { ENEMIES } from '../data/enemies.js';
 import { TOWER_ORDER } from '../data/towers.js';
-import { newId, addMoney, clamp, random } from './world.js';
+import { newId, addMoney, bump, clamp, random } from './world.js';
 import { groupCount } from './waves.js';
 
 export const PERK_STATS = {
@@ -169,7 +169,7 @@ function improvement(c,level) {
 export function levels(c) {
   const h = c.s.hero, p = c.s.perks;
   while (h.xp >= h.xpNext) {
-    h.xp -= h.xpNext; h.level++; h.xpNext = xpNext(c,h.level); p.pending++;
+    h.xp -= h.xpNext; bump(h,'level'); h.xpNext = xpNext(c,h.level); bump(p,'pending');
     h.auraR=auraRadius(c,h.level);
     c.emit('levelUp', { level: h.level, improvement:improvement(c,h.level) });
     const stage = stageFor(h.level);

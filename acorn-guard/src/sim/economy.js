@@ -1,6 +1,6 @@
 import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK, SKILL_CHAPTER } from '../data/constants.js';
 import { ENEMIES, TIERS } from '../data/enemies.js';
-import { newId, addMoney, random, dist2, walkable, dec } from './world.js';
+import { newId, addMoney, bump, random, dist2, walkable, dec } from './world.js';
 import { removeEnemy, spawn, queueReinforcements, waveHp } from './enemies.js';
 import { payload, areaHit, poison, charge } from './combat.js';
 import { stat } from './perks.js';
@@ -16,7 +16,7 @@ export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25)
     const goldPiece=goldChance>0 && random(c)<goldChance;
     const q={ id:newId(c),x,y:height,z,value:(base+Number(i<extra))*(goldPiece?COIN.goldMul:1),golden:lucky||goldPiece,loot,age:0,state:'air' };
     const a=random(c)*Math.PI*2,speed=0.8+random(c)*1.4;
-    c.coinMem.set(q,{ vx:Math.cos(a)*speed,vz:Math.sin(a)*speed,vy:3+random(c)*1.5,bounces:0,flight:0,claimed:false });
+    c.coinMem.set(q,{ vx:Math.cos(a)*speed,vz:Math.sin(a)*speed,vy:3+random(c)*1.5,bounces:0,flight:0,claimed:false,restSince:0 });
     c.s.coins.push(q); ids.push(q.id); value+=q.value;
   }
   c.emit('coinSpawn',{ids,x,z,value}); return value;
@@ -74,9 +74,9 @@ export function deaths(c) {
     const amount=Math.floor(total+1e-9);
     carry[e.type]=Math.min(1-1e-9,Math.max(0,total-amount));
     const value=drop(c,e.x,e.z,amount,0,false,!!tier)+drop(c,e.x,e.z,Math.floor(e.pouch*COIN.recovery),0,true);
-    s.stats.kills++; s.stats.chapterStats.kills++; s.hero.xp+=a.xp;
+    bump(s.stats,'kills'); bump(s.stats.chapterStats,'kills'); s.hero.xp+=a.xp;
     const t=c.towerById.get(m.lastTower);
-    if (t) t.kills++;
+    if (t) bump(t,'kills');
     c.emit('kill',{id:e.id,enemy:e.type,x:e.x,y:e.y,z:e.z,elite:e.elite,boss:e.boss,value,by:m.lastBy,towerId:t?.id??null});
     if (tier) c.emit('jackpot',{x:e.x,z:e.z,amount,tier});
     if (e.type==='toad') c.emit('jackpot',{x:e.x,z:e.z,amount,tier:'toad'});
@@ -97,11 +97,12 @@ export function deaths(c) {
       const p=payload(c,m.lastTower??(m.lastBy==='hero'?'hero':null),null,null,R.popDmg*waveHp(c,e.wave),'blast',true,'pop');
       p.splash=R.popR; areaHit(c,e.x,e.z,p,'pop',true);
     }
-    s.stats.combo++; c.comboT=WAVE.comboTime; s.stats.bestCombo=Math.max(s.stats.combo,s.stats.bestCombo);
+    bump(s.stats,'combo'); c.comboT=WAVE.comboTime; s.stats.bestCombo=Math.max(s.stats.combo,s.stats.bestCombo);
     if (WAVE.milestones.includes(s.stats.combo)) c.emit('combo',{count:s.stats.combo});
   }
   c.deaths.length=0;
   if (count) recordKills(c,count,x,z);
+  return count;
 }
 export function leaks(c) {
   const s=c.s;
@@ -112,7 +113,7 @@ export function leaks(c) {
       removeEnemy(c,e);
       // Crowned elites bite harder.
       const bite=ENEMIES[e.type].bite*(e.elite?WAVE.eliteBite:1);
-      if (bite || e.boss) { s.stats.leaks++; s.stats.chapterStats.leaks++; }
+      if (bite || e.boss) { bump(s.stats,'leaks'); bump(s.stats.chapterStats,'leaks'); }
       if (bite) {
         const before=s.barn.hp;
         s.barn.hp=Math.max(0,before-bite); s.barn.hitT=0;
@@ -139,7 +140,7 @@ export function leaks(c) {
 }
 function pickup(c,q) {
   c.streak=c.pickT?c.streak+1:1; c.pickT=COIN.streak;
-  addMoney(c.s, q.value); c.s.stats.collected+=q.value; c.s.stats.chapterStats.collected+=q.value;
+  addMoney(c.s, q.value); bump(c.s.stats,'collected',q.value); bump(c.s.stats.chapterStats,'collected',q.value);
   c.emit('coinPick',{value:q.value,x:q.x,z:q.z,golden:q.golden,streak:c.streak});
 }
 function stealable(c,q) {
@@ -147,7 +148,7 @@ function stealable(c,q) {
 }
 function steal(c,e,m) {
   const crow=e.type==='crowking', r=crow?ENEMIES.crowking.ability.radius:COIN.theftR;
-  if (crow && !m.swoop || !crow && m.pouchCount>=COIN.pouch) return;
+  if (crow && !m.swoop || !crow && m.pouchCount>=COIN.pouch) return 0;
   m.swoop=false;
   let coins=c.coinGrid.near(e.x,e.z,r,c.coinsNear);
   if (crow) {
@@ -159,7 +160,7 @@ function steal(c,e,m) {
       }
       if (sum>score || (sum===score && best && q.id<best.id)) { best=q; score=sum; }
     }
-    if (!best) return;
+    if (!best) return 0;
     coins=c.coinGrid.near(best.x,best.z,COIN.theftR,c.coinsNear);
   }
   let value=0,count=0;
@@ -168,42 +169,57 @@ function steal(c,e,m) {
     value+=q.value; count++; c.coinMem.get(q).claimed=true; m.pouchCount++;
     if (!crow && m.pouchCount>=COIN.pouch) break;
   }
-  if (count) { e.pouch+=value; c.s.stats.stolen+=value; c.emit('coinSteal',{thiefId:e.id,value,count}); }
+  if (count) { e.pouch+=value; bump(c.s.stats,'stolen',value); c.emit('coinSteal',{thiefId:e.id,value,count}); }
+  return count;
 }
 export function coins(c) {
   const s=c.s, h=s.hero, grid=c.coinGrid;
   grid.clear(); c.pickT=dec(c.pickT,DT);
   const landed=c.coinsLanded??=[];
-  landed.length=0;
-  for (const q of s.coins) {
+  let landedCount=0, claimed=0;
+  for (let i=0;i<s.coins.length;i++) {
+    const q=s.coins[i];
     const m=c.coinMem.get(q); q.age+=DT;
     if (q.state==='air') {
       m.vy-=DT*COIN.gravity; q.y+=m.vy*DT; q.x+=m.vx*DT; q.z+=m.vz*DT;
       if (q.y<=0.1 && m.vy<0) {
         q.y=0.1;
-        if (++m.bounces>COIN.bounces) { q.state='rest'; m.restSince=q.age; landed.push(q); continue; }
+        if (++m.bounces>COIN.bounces) { q.state='rest'; m.restSince=q.age; landed[landedCount++]=q; continue; }
         m.vy*=-COIN.restitution; m.vx*=COIN.friction; m.vz*=COIN.friction;
       }
     }
     if (q.state!=='magnet') grid.add(q);
   }
   // Pieces that came to rest this tick look for a pile among everything already on the ground.
-  for (const q of landed) if (!pile(c,q,grid)) grid.add(q);
-  for (const q of grid.near(h.x,h.z,h.magnetR,c.coinsNear)) q.state='magnet';
-  for (const q of s.coins) if (q.state==='magnet') {
+  landed.length=landedCount;
+  for (let i=0;i<landedCount;i++) {
+    if (pile(c,landed[i],grid)) claimed++;
+    else grid.add(landed[i]);
+  }
+  const inReach=grid.near(h.x,h.z,h.magnetR,c.coinsNear);
+  for (let i=0;i<inReach.length;i++) inReach[i].state='magnet';
+  for (let i=0;i<s.coins.length;i++) {
+    const q=s.coins[i];
+    if (q.state!=='magnet') continue;
     const m=c.coinMem.get(q); m.flight+=DT;
     const dx=h.x-q.x,dy=0.55-q.y,dz=h.z-q.z,d=Math.hypot(dx,dy,dz);
     const step=DT*(COIN.magnetSpeed+COIN.magnetAccel*m.flight);
-    if (d<=step+0.12 || m.flight>=COIN.magnetTime) { m.claimed=true; pickup(c,q); }
+    if (d<=step+0.12 || m.flight>=COIN.magnetTime) { m.claimed=true; claimed++; pickup(c,q); }
     else { q.x+=dx*step/d; q.z+=dz*step/d; q.y+=dy*step/d; }
   }
-  for (const e of s.enemies) if (e.type==='raccoon'||e.type==='crowking') {
+  for (let i=0;i<s.enemies.length;i++) {
+    const e=s.enemies[i];
+    if (e.type!=='raccoon' && e.type!=='crowking') continue;
     const m=c.mob.get(e);
-    if (s.coins.length) steal(c,e,m); else m.swoop=false;
+    if (s.coins.length) claimed+=steal(c,e,m); else m.swoop=false;
   }
   // v2.1: nothing expires. Claimed pieces (picked up, stolen or joined to a pile) leave the list.
+  if (!claimed) return;
   let keep=0;
-  for (const q of s.coins) if (!c.coinMem.get(q).claimed) s.coins[keep++]=q;
+  for (let i=0;i<s.coins.length;i++) {
+    const q=s.coins[i];
+    if (!c.coinMem.get(q).claimed) s.coins[keep++]=q;
+  }
   s.coins.length=keep;
 }
 // A piece that lands beside a resting pile of the same kind joins it: one body per COIN.pileR, so a long
@@ -218,7 +234,7 @@ function pile(c,q,grid) {
 export function vacuum(c) {
   let total=0;
   for (const q of c.s.coins) total+=q.value;
-  c.s.coins.length=0; addMoney(c.s, total); c.s.stats.collected+=total; c.s.stats.chapterStats.collected+=total;
+  c.s.coins.length=0; addMoney(c.s, total); bump(c.s.stats,'collected',total); bump(c.s.stats.chapterStats,'collected',total);
   return total;
 }
 export function crateInterval(c) { return CRATE.minTime+random(c)*(CRATE.maxTime-CRATE.minTime); }

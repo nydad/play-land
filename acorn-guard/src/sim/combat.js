@@ -2,7 +2,7 @@ import { DAMAGE, DT, HERO, HONEY, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, EN
 import { towerMemory } from './towers.js';
 import { addSlow, status, thresholds } from './enemies.js';
 import { TIERS, TIER_TRAIT } from '../data/enemies.js';
-import { newId, random, dist2, position, dec } from './world.js';
+import { newId, bump, random, dist2, position, dec } from './world.js';
 import { stat } from './perks.js';
 import { matchupOf, huntable } from './roles.js';
 
@@ -108,10 +108,10 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     if (dmg>cap) { dmg=cap; capped=true; }
   }
   e.hp=Math.max(0,e.hp-dmg);
-  if (p.by==='dot') c.emit('dot',{id:e.id,dmg,dtype:p.dtype});
+  if (p.by==='dot') c.events.push({type:'dot',id:e.id,dmg,dtype:p.dtype});
   else {
     e.hitT=0; e.hitX=e.x-x; e.hitZ=e.z-z;
-    c.emit('hit',{id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw||capped,resist:affinity<=STATUS.resistMark,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by});
+    c.events.push({type:'hit',id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw||capped,resist:affinity<=STATUS.resistMark,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by});
   }
   const t=c.towerById.get(p.owner);
   if (t) {
@@ -177,7 +177,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     if (distance>0) {
       if (e.boss) m.knockLog.push({tick:c.tick,d:distance});
       e.d-=distance; position(e,c.paths.get(e.pathId),m); c.grid.moved(e,ox,oz);
-      m.knock=STATUS.knockImmune; c.emit('knock',{id:e.id,dist:distance});
+      m.knock=STATUS.knockImmune; c.events.push({type:'knock',id:e.id,dist:distance});
     }
   }
 }
@@ -187,9 +187,9 @@ function launch(c,kind,source,target,p,height=1.1) {
   const ballistic=kind==='chestnut'||kind==='mortar'||kind==='spike'||kind==='ultCone';
   // Lobbed shells land where the target stood at launch (no lead).
   const m={ age:0,tx,ty,tz,sx:q.x,sy:q.y,sz:q.z,ballistic,life:Math.max(DT,Math.hypot(tx-q.x,ty-q.y,tz-q.z)/FLIGHT.speed[kind]),
-    reach:0 };
+    reach:0,impactKind:null };
   c.shotMem.set(q,m); c.s.projectiles.push(q);
-  c.emit('shot',{owner:p.owner,family:p.family,branchId:p.branchId,kind,x:q.x,y:q.y,z:q.z,tx,ty,tz,targetId:q.targetId});
+  c.events.push({type:'shot',owner:p.owner,family:p.family,branchId:p.branchId,kind,x:q.x,y:q.y,z:q.z,tx,ty,tz,targetId:q.targetId});
   return m;
 }
 export function areaHit(c,x,z,p,kind,all=false) {
@@ -297,7 +297,7 @@ function queenTargets(c,t,b,first) {
 function fire(c,t,b,e,elapsed) {
   const m=towerMemory(c,t), p=towerPayload(c,t,b);
   if (t.type==='fountain' && b.id!=='jet') {
-    m.pulses++; if (b.freezeEvery && m.pulses%b.freezeEvery===0) p.freeze=b.freezeDur;
+    bump(m,'pulses'); if (b.freezeEvery && m.pulses%b.freezeEvery===0) p.freeze=b.freezeDur;
     c.emit('pulse',{towerId:t.id,x:t.x,z:t.z,r:t.range,kind:b.id??'fountain'});
     for (const other of c.grid.near(t.x,t.z,t.range,c.area)) if (!other.flying) hit(c,other,p,t.x,t.z,1,true);
   } else if (t.type==='shroom') lightning(c,t,b,p,e);
@@ -336,8 +336,8 @@ export function act(c) {
       c.heroCooldown=Math.max(-DT,c.heroCooldown)+1/HERO.rate;
     } else c.heroCooldown=0;
   }
-  for (const t of c.s.towers) {
-    const m=towerMemory(c,t), b=m.base;
+  for (let i=0;i<c.s.towers.length;i++) {
+    const t=c.s.towers[i], m=towerMemory(c,t), b=m.base;
     if (t.stunned || t.disabled) { t.targetId=null; t.beams.length=0; continue; }
     if (!b.rate) continue;
     // The rally horn adds to the hero's own cheer (v2.1).
@@ -408,7 +408,7 @@ function heaviest(c,t) {
 export function lay(c,t,b,refill=false) {
   t.targetId=null;
   let owned=0;
-  for (const q of c.s.traps) if (q.owner===t.id) owned++;
+  for (let i=0;i<c.s.traps.length;i++) if (c.s.traps[i].owner===t.id) owned++;
   if (owned>=b.traps) return false;
   const spots=spotsFor(c,t);
   let e=null, spot=null;
@@ -444,7 +444,8 @@ export function traps(c) {
   const list=c.s.traps;
   if (!list.length) return;
   let keep=0;
-  for (const q of list) {
+  for (let i=0;i<list.length;i++) {
+    const q=list[i];
     if (q.armT>0) { q.armT=dec(q.armT,DT); list[keep++]=q; continue; }
     let front=null, ahead=0;
     for (const e of c.grid.near(q.x,q.z,TRAP.trigger,c.area)) {
@@ -472,7 +473,10 @@ export function traps(c) {
   list.length=keep;
 }
 export function dots(c) {
-  for (const e of c.s.enemies) if (e.hp>0 && e.poison) {
+  const enemies=c.s.enemies;
+  for (let i=0;i<enemies.length;i++) {
+    const e=enemies[i];
+    if (e.hp<=0 || !e.poison) continue;
     const pool=c.mob.get(e).pool;
     pool.clock+=DT; pool.t=Math.max(0,pool.t-DT);
     if (pool.clock>=STATUS.dotPeriod-1e-9) {
@@ -482,15 +486,14 @@ export function dots(c) {
     if (pool.t<=1e-9 && e.hp>0) { pool.t=pool.max=pool.dps=pool.shred=pool.melt=pool.stacks=pool.clock=e.poison=0; pool.owner=null; }
   }
 }
+const living = e => e.hp > 0;
 export function startUlt(c) {
   const h=c.s.hero;
   if (!h.ultReady) return 'notReady';
   const near=c.grid.near(h.x,h.z,ULT.range,c.neighbors);
   let target=h,best=0;
   for (const e of near) if (e.hp>0) {
-    const group=c.grid.near(e.x,e.z,ULT.splash,c.area);
-    let count=0;
-    for (const other of group) if (other.hp>0) count++;
+    const count=c.grid.count(e.x,e.z,ULT.splash,living);
     if (count>best || (count===best && e.id<target.id)) { best=count; target=e; }
   }
   const baseDamage=ULT.dmg+ULT.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex);
@@ -546,8 +549,7 @@ export function honeyCenter(c,targetId) {
   let best=null, bestCount=0;
   for (const e of c.grid.near(h.x,h.z,HONEY.reach,c.neighbors)) {
     if (e.hp<=0) continue;
-    let count=0;
-    for (const other of c.grid.near(e.x,e.z,r,c.area)) if (other.hp>0) count++;
+    const count=c.grid.count(e.x,e.z,r,living);
     if (count>bestCount || (count===bestCount && best && e.id<best.id)) { best=e; bestCount=count; }
   }
   return best;

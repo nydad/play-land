@@ -1,6 +1,6 @@
 import { ENEMIES, TIERS, TIER_TRAIT, tierOf } from '../data/enemies.js';
 import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT } from '../data/constants.js';
-import { newId, dec, dist2, position, Grid } from './world.js';
+import { newId, dec, dist2, position } from './world.js';
 
 export function waveHp(c,index) {
   const endless = c.s.mode==='endless', exponent = endless ? index-ENDLESS.offset+ENDLESS.hpOffset : index-1;
@@ -29,8 +29,9 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     shield:TIERS[tier].trait==='shield',angry:false,healing:false };
   const m = { segment:0, lateral, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, stopT:0, flinch:0, knockLog:[],
-    pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,clock:0}, lastBy:'hero',lastTower:null, dead:false };
-  position(e,c.paths.get(pathId),m);
+    pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,clock:0}, lastBy:'hero',lastTower:null, dead:false,
+    species:a, route:c.paths.get(pathId), tierRow:TIERS[tier], hud:null, summonT:0, flanked:false };
+  position(e,m.route,m);
   if (type==='moleking') m.timer=a.ability.burrow;
   c.mob.set(e,m); c.enemyById.set(e.id,e); c.s.enemies.push(e); c.grid.add(e);
   c.waveById.get(wave).alive++;
@@ -50,7 +51,7 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
   if (type==='toad') c.emit('toad',{id:e.id});
   return e;
 }
-export function status(c,e,status,on) { c.emit('status',{id:e.id,status,on}); }
+export function status(c,e,status,on) { c.events.push({type:'status',id:e.id,status,on}); }
 function bossEvent(c,e,ability,r) {
   e.ability=ability; e.abilityT=1.2; c.emit('bossAbility',{id:e.id,ability,x:e.x,z:e.z,r});
 }
@@ -119,11 +120,13 @@ export function addSlow(m,amount,duration) {
 // The hero startles underground animals within HERO.reveal (they stay revealed revealLinger s after). v2.1: a leaf trap
 // popping under a burrowed boss reveals it for TRAP.bossReveal s; the larger reveal wins.
 export function reveal(c) {
-  for (const e of c.grid.near(c.s.hero.x,c.s.hero.z,HERO.reveal,c.neighbors)) {
-    const m=c.mob.get(e); m.reveal=Math.max(m.reveal,HERO.revealLinger);
+  const nearby=c.grid.near(c.s.hero.x,c.s.hero.z,HERO.reveal,c.neighbors);
+  for (let i=0;i<nearby.length;i++) {
+    const m=c.mob.get(nearby[i]); m.reveal=Math.max(m.reveal,HERO.revealLinger);
   }
-  for (const e of c.s.enemies) {
-    const m=c.mob.get(e);
+  const enemies=c.s.enemies;
+  for (let i=0;i<enemies.length;i++) {
+    const e=enemies[i], m=c.mob.get(e);
     const revealed=e.hidden && m.reveal>0;
     if (revealed!==e.revealed) { e.revealed=revealed; status(c,e,'revealed',revealed); }
     m.reveal=dec(m.reveal,DT);
@@ -132,9 +135,11 @@ export function reveal(c) {
 export function moveEnemies(c) {
   const chapterSpeed=c.data.TUNING.speedMul?.[c.s.chapter-1]??WAVE.speedMul;
   const speedMul=chapterSpeed*DIFFICULTY[c.s.difficulty].speed;
+  const enemies=c.s.enemies, healers=c.healers, healed=c.healed;
+  let healerCount=0, healedCount=0, needsSweep=false;
   c.grid.clear();
-  for (const e of c.s.enemies) {
-    const a=ENEMIES[e.type], m=c.mob.get(e);
+  for (let i=0;i<enemies.length;i++) {
+    const e=enemies[i], m=c.mob.get(e), a=m.species;
     m.knock=dec(m.knock,DT); m.mark=dec(m.mark,DT);
     if (e.bare && !(e.bare=dec(e.bare,DT))) status(c,e,'bare',false);
     // v2.1 mole beat: one beat on sim time for every digging animal on the map, so whole columns duck for `dig` s and
@@ -153,8 +158,8 @@ export function moveEnemies(c) {
       if (slow.t) m.slows[kept++]=slow;
     }
     m.slows.length=kept;
-    const trait=TIERS[e.tier??0].trait;
-    let speed=a.speed*TIERS[e.tier??0].speed;
+    const trait=m.tierRow.trait;
+    let speed=a.speed*m.tierRow.speed;
     if (trait==='enrage') {
       const angry=e.hp<e.maxHp*TIER_TRAIT.enrageAt;
       if (angry!==e.angry) { e.angry=angry; status(c,e,'enrage',angry); }
@@ -171,7 +176,7 @@ export function moveEnemies(c) {
       if (rolling) speed*=a.ability.speedMul;
     }
     if (m.enrage || m.charge>0) speed*=a.ability.speedMul;
-    const route=c.paths.get(e.pathId), left=route.length-e.d;
+    const route=m.route, left=route.length-e.d;
     // Barn rush (from global wave rushFrom): flagged at warnDistance, ×rushSpeed for the last
     // rushDistance meters, once per animal. Bosses keep their pace.
     if (!e.boss && e.wave>=THREAT.rushFrom) {
@@ -185,6 +190,8 @@ export function moveEnemies(c) {
       e.d=Math.min(route.length,e.d+DT*nominal*(1-Math.min(STATUS.maxSlow,e.slow)*(trait==='frost'?TIER_TRAIT.frostResist:1)));
       position(e,route,m);
     }
+    // Knockback later in the tick can only move a body away from the door.
+    if (e.d>=route.length || e.hp<=0) needsSweep=true;
     // Control recovery (D3): a thaw or a stun ending grants controlImmune s against both.
     m.controlImmune=dec(m.controlImmune,DT); m.flinch=dec(m.flinch,DT);
     if (e.frozen || e.stunned) m.stopT+=DT;
@@ -194,30 +201,43 @@ export function moveEnemies(c) {
     m.charge=dec(m.charge,DT); e.hitT=Math.min(99,e.hitT+DT); e.spawnT+=DT;
     e.abilityT=dec(e.abilityT,DT); if (!e.abilityT) e.ability=null;
     c.grid.add(e);
+    if (e.type==='ladybug' && e.hp>0 && !e.frozen && !e.stunned) healers[healerCount++]=e;
   }
+  healers.length=healerCount;
   // Each ladybug tends at most STATUS.healNeighbours wounded friends (grid order), bounding dense clusters
   // (D24). Healers scan an index of wounded animals only, so a healthy crowd costs nothing to skip; it is
   // filled in enemy order like the main grid, so the chosen friends are the same.
-  if (c.s.enemies.some(e=>e.type==='ladybug' && e.hp>0 && !e.frozen && !e.stunned)) {
-    const wounded=c.wounded??=new Grid();
+  if (healerCount) {
+    const wounded=c.wounded;
     wounded.clear();
-    for (const e of c.s.enemies) if (e.hp>0 && e.hp<e.maxHp) wounded.add(e);
+    for (let i=0;i<enemies.length;i++) {
+      const e=enemies[i];
+      if (e.hp>0 && e.hp<e.maxHp) wounded.add(e);
+    }
     const a=ENEMIES.ladybug.ability;
-    for (const e of c.s.enemies) if (e.type==='ladybug' && e.hp>0 && !e.frozen && !e.stunned) {
-      for (const other of wounded.near(e.x,e.z,a.radius,c.neighbors,STATUS.healNeighbours,other=>other!==e)) {
-        const m=c.mob.get(other);
+    for (let i=0;i<healerCount;i++) {
+      const e=healers[i];
+      const friends=wounded.near(e.x,e.z,a.radius,c.neighbors,STATUS.healNeighbours,other=>other!==e);
+      for (let j=0;j<friends.length;j++) {
+        const other=friends[j], m=c.mob.get(other);
+        if (!m.heal) healed[healedCount++]=other;
         m.heal=Math.max(m.heal,(other.boss?a.bossHeal:a.heal)*other.maxHp*DT);
       }
     }
   }
-  for (const e of c.s.enemies) {
-    const m=c.mob.get(e);
-    if (m.heal) {
-      const amount=Math.min(e.maxHp-e.hp,m.heal); e.hp+=amount; m.healSum+=amount;
-      if (m.hud) m.hud.hp=e.hp;
-    }
-    if (m.healSum && c.tick%15===0) { c.emit('heal',{id:e.id,amount:m.healSum}); m.healSum=0; }
+  healed.length=healedCount;
+  for (let i=0;i<healedCount;i++) {
+    const e=healed[i], m=c.mob.get(e);
+    const amount=Math.min(e.maxHp-e.hp,m.heal); e.hp+=amount; m.healSum+=amount;
+    if (m.hud) m.hud.hp=e.hp;
   }
+  // A patient remembers healing from earlier ticks. Report in spawn order,
+  // including patients that have moved out of reach since their last heal.
+  if (c.tick%15===0) for (let i=0;i<enemies.length;i++) {
+    const e=enemies[i], m=c.mob.get(e);
+    if (m.healSum) { c.events.push({type:'heal',id:e.id,amount:m.healSum}); m.healSum=0; }
+  }
+  return needsSweep;
 }
 function roar(c,e,a) {
   bossEvent(c,e,'roar',a.roarRadius);

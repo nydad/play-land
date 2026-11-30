@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { practiceKills } from '../src/data/practice-kills.js';
 import { WAVES } from '../src/data/waves.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TUNING } from '../src/data/tuning.js';
@@ -23,7 +24,13 @@ test('authored kill XP reaches evolution 5 in the first boss wave and 10/15/20 i
   for (const [index,waves] of WAVES.entries()) {
     const stage=index+1, openingLevel=level;
     const h=practiceSim(stage,{seed:19}).state.hero;
-    assert.deepEqual([h.level,h.xp,h.stage],[level,xp,stageFor(level)],'stage '+stage+' practice opening');
+    const eligibleXp=practiceKills.slice(0,index).flat().reduce((sum,receipts)=>sum+
+      Object.entries(receipts).reduce((n,[type,count])=>n+ENEMIES[type.replace('*','')].xp*count,0),0);
+    let spent=h.xp;
+    for (let l=1;l<h.level;l++) spent+=xpNext(c,l);
+    assert.ok(spent<=eligibleXp,'practice XP must come from earlier scheduled kills');
+    assert.equal(h.stage,stageFor(h.level));
+    assert.ok(h.xp>=0 && h.xp<h.xpNext);
     for (const [i,wave] of waves.entries()) {
       for (const g of wave.groups) {
         const count=groupCount(c,g,null,stage);

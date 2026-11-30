@@ -1,17 +1,19 @@
+import { noJackpotIncome } from '../src/data/practice-kills.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { practiceSim } from '../src/game/practice.js';
 import { CHAPTERS } from '../src/data/chapters.js';
+import { PERKS } from '../src/data/perks.js';
 import { MAP } from '../src/data/map.js';
 import { TOWERS, levelCost } from '../src/data/towers.js';
 import { TUNING } from '../src/data/tuning.js';
 import { WAVES } from '../src/data/waves.js';
 import { createSim } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
-import { DT, ENDLESS, WAVE } from '../src/data/constants.js';
+import { COIN, DT, ENDLESS, WAVE } from '../src/data/constants.js';
 
-// The `?chapter=N` practice jump builds a checkpoint by hand. Every persisted
+// The `?chapter=N` practice jump rebuilds prior purchases. Every persisted
 // field the loader requires (wave modifiers, luck and depth state) must be
 // present, or the jump lands on a bad-save screen instead of the chapter.
 test('practice jumps load every chapter and keep running', () => {
@@ -255,4 +257,66 @@ test('an unattended entrance freeze fountain and spike cannon leak on the second
   }
   assert.ok(sim.state.barn.hp<100);
   assert.ok(sim.state.stats.chapterStats.leaks>0);
+});
+
+test('an overlapping wave cannot consume the three reserved finale places',()=>{
+  const escorts={groups:[{enemy:'beetle',path:'N',count:298,delay:0,interval:0.001}]};
+  const finale={groups:['boar','moleking','crowking'].map((enemy,i)=>({
+    enemy,path:['N','E','W'][i],count:1,delay:1+12.5*i,interval:1,
+  }))};
+  const sim=createSim({data:{CHAPTERS:[{...CHAPTERS[0],newPaths:['N','E','W']}],
+    WAVES:[[escorts,finale]],TUNING:{...TUNING,chapterHpMul:[500],speedMul:[0.01]}}});
+  const s=sim.state;
+  sim.cmd({type:'skipIntro'});
+  for (let i=0;i<6/DT;i++) sim.step(DT);
+  assert.equal(s.enemies.length,297);
+  assert.equal(s.wave.running[0].pendingSpawns,1);
+  s.enemies[0].d=1e4; sim.step(DT); sim.step(DT);
+  assert.equal(s.enemies.length,297);
+  assert.ok(sim.cmd({type:'callWave'}).ok);
+  assert.equal(s.wave.running.length,2);
+  const times=[];
+  for (let tick=0;tick<28/DT;tick++) {
+    sim.step(DT);
+    assert.ok(s.enemies.length<=300);
+    for (const e of sim.drainEvents()) if (e.type==='spawn' && e.boss) times.push(tick*DT);
+  }
+  assert.equal(times.length,3);
+  for (let i=1;i<3;i++) assert.ok(times[i]-times[i-1]>=12 && times[i]-times[i-1]<=15);
+});
+
+test('separate north runner files release at least 0.8 seconds apart in stage one wave three',()=>{
+  const sim=createSim({save:atWave(3)}), times=[];
+  playOpening(sim);
+  for (let i=0;i<14/DT;i++) {
+    sim.step(DT);
+    for (const e of sim.drainEvents()) if (e.type==='spawn' && e.enemy==='weasel' && e.pathId==='N') times.push(i*DT);
+  }
+  assert.ok(times.length>=6);
+  assert.ok(times.slice(1).every((at,i)=>at-times[i]>=0.8-1e-9),times.join(','));
+});
+
+test('practice spends earned wave proceeds, picks an offered unlocked card, and preserves every spin',()=>{
+  const chapters=CHAPTERS.map((stage,i)=>i===0 ? {...stage,unlock:['sling'],startMoney:2500} : stage);
+  const onlySling={...MAP,plots:MAP.plots.filter(p=>p.id==='N3')};
+  const wave={groups:[{enemy:'mouse',path:'N',count:15,interval:1,delay:0,elite:false}]};
+  const data={CHAPTERS:chapters,MAP:onlySling,WAVES:[[wave],...WAVES.slice(1)],
+    TUNING:{...TUNING,xpBase:50,xpGrowth:1.5},PERKS:PERKS.filter(p=>['allDmg','mirrorHeat'].includes(p.id))};
+  const boards=[1,2].map(seed=>practiceSim(2,{seed,data}).save());
+  for (const save of boards) {
+    const cp=save.checkpoints.wave, [tower]=cp.towers;
+    const bounty=Math.floor(15*ENEMIES.mouse.coin*TUNING.coinMul[0]);
+    assert.equal(cp.income,bounty+Math.floor(COIN.waveBase+COIN.waveStep));
+    assert.equal(cp.money+tower.invested,chapters[0].startMoney+cp.income+chapters[1].gift);
+    assert.deepEqual(cp.stats.picks,['allDmg']);
+    assert.deepEqual(cp.perks.owned,[{id:'allDmg',stacks:1}]);
+    assert.equal(tower.level,5); assert.ok(tower.levelRoll.result && tower.starUps.length>0);
+    assert.equal(save.run.starSequence,1+tower.starUps.length);
+    assert.equal(save.run.starReceipts.length,0);
+    assert.deepEqual(createSim({save,data}).save().checkpoints.wave.towers,[tower]);
+  }
+  assert.notDeepEqual(boards[0].checkpoints.wave.towers,boards[1].checkpoints.wave.towers);
+  assert.deepEqual(boards[0],practiceSim(2,{data,seed:1}).save());
+  const rich={...data,jackpots:false,TUNING:{...data.TUNING,coinMul:[1000,...TUNING.coinMul.slice(1)]}};
+  assert.equal(practiceSim(2,{seed:1,data:rich}).checkpoints.wave.income,noJackpotIncome[0]);
 });

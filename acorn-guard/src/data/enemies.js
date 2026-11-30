@@ -72,3 +72,8 @@ export function storyHealth(type, stage, pathFactor, waveScale, elite, eliteScal
   const fodder = type === 'mouse' || type === 'ant' || type === 'butterfly';
   return fodder && !elite ? Math.min(hp, (type === 'ant' ? 9 : 16) * (1 + (stage-1)*0.45)) : hp;
 }
+
+// All authored encounters use one scale for finale leaders and one for visiting bosses.
+export function bossScale(tuning, chapter, finale) {
+  return (finale ? tuning.bossHpMul : tuning.returnBossHp)?.[chapter-1] ?? 1;
+}

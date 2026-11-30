@@ -1,5 +1,5 @@
 import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK, SKILL_CHAPTER } from '../data/constants.js';
-import { ENEMIES, TIERS } from '../data/enemies.js';
+import { ENEMIES, TIERS, tierOf } from '../data/enemies.js';
 import { newId, earnMoney, bump, random, dist2, walkable, dec } from './world.js';
 import { removeEnemy, spawn, queueReinforcements, waveHp } from './enemies.js';
 import { payload, areaHit, poison, charge } from './combat.js';
@@ -52,22 +52,27 @@ function recordKills(c,count,x,z) {
     c.lastMultiKillTick=c.tick; recent.length=0;
   }
 }
+// Ordinary kill proceeds, before luck and fever. Also used to budget practice purchases.
+export function baseBounty(c,type,wave,elite,coinValue,tier=tierOf(type,c.s.chapter)) {
+  const a=ENEMIES[type], stage=c.s.chapter;
+  return a.coin*TIERS[tier].coin*(1+COIN.growth*Math.min(wave-1,ENDLESS.maxRewardIndex))*
+    DIFFICULTY[c.s.difficulty].coin*c.data.TUNING.coinMul[stage-1]*coinValue*(elite?WAVE.eliteCoin:1);
+}
 export function deaths(c) {
   const s=c.s;
   let count=0,x=0,z=0;
   for (let i=0;i<c.deaths.length;i++) {
-    const e=c.deaths[i], m=c.mob.get(e), a=ENEMIES[e.type], ch=s.chapter-1;
+    const e=c.deaths[i], m=c.mob.get(e), a=ENEMIES[e.type];
     if (m.dead) continue;
     removeEnemy(c,e);
     const mod=c.waveById.get(e.wave).mod;
     // Kill values stay fractional (§20.D D14): each species carries its remainder, so a cheap swarm
     // is not floored at one acorn per body.
-    const exact=a.coin*TIERS[e.tier??0].coin*(1+COIN.growth*Math.min(e.wave-1,ENDLESS.maxRewardIndex))*DIFFICULTY[s.difficulty].coin*
-      c.data.TUNING.coinMul[ch]*stat(c,'eco','coinValue',1)*(e.elite?WAVE.eliteCoin:1);
+    const exact=baseBounty(c,e.type,e.wave,e.elite,stat(c,'eco','coinValue',1),e.tier??0);
     // v2: a boss pays its fixed bounty (a jackpot tier on a boss could fund a whole chapter). The roll
     // is still drawn so every other outcome keeps its place in the stream.
     const roll=random(c);
-    const tier=e.boss?null:roll<LUCK.megaChance?'mega':roll<LUCK.megaChance+c.goldChance?'gold':null;
+    const tier=e.boss || c.data.jackpots===false ? null :roll<LUCK.megaChance?'mega':roll<LUCK.megaChance+c.goldChance?'gold':null;
     const waveMul=mod==='rush'?1.3:mod==='gold'?2:mod==='surge'?WAVE.surgeCoin:1;
     const carry=c.coinCarry??=Object.create(null);
     const total=exact*waveMul*(s.fever.t?FEVER.coins:1)*(tier==='mega'?LUCK.megaCoins:tier==='gold'?LUCK.goldCoins:1)+(carry[e.type]??0);

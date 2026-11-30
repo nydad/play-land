@@ -1,22 +1,25 @@
-import { SNAPSHOTS } from './targets.mjs';
+import { stageDigest } from './stage-digest.mjs';
+import { practiceSim } from '../src/game/practice.js';
+import { roadHealth, validFrontShare } from '../src/sim/waves.js';
+import { SNAPSHOTS, measurements, TARGETS, stageMinutes, campaignMinutes } from './targets.mjs';
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { MAP } from '../src/data/map.js';
 import { WAVES, fronts } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { PERKS } from '../src/data/perks.js';
-import { TUNING, roadFactor, roadLength } from '../src/data/tuning.js';
+import { TUNING, roadLength } from '../src/data/tuning.js';
 import { TOWERS, levelCost, efficiencyTable, EFFICIENCY } from '../src/data/towers.js';
 import * as copy from '../src/data/text.js';
 import { routes, coversLane, coverage, sharedRun, mergeAt, rankOpening, reachOf, measurePlacement } from '../src/sim/world.js';
 
 // Optional during parallel authoring. Missing dependencies of a present module
-// must still surface as errors. The validator never constructs a simulation.
+// must still surface as errors. Only the snapshot gate reconstructs opening boards; it never advances combat.
 async function optional(path) {
   const url = new URL(path, import.meta.url);
   return existsSync(url) ? import(url.href) : {};
 }
-const { ENEMIES, storyHealth } = await optional('../src/data/enemies.js');
+const { ENEMIES } = await optional('../src/data/enemies.js');
 const { FOOTPRINT, FEVER, HERO, WAVE, HIGH_GROUND, NOMINAL_ENEMY_RADIUS = 0.5 } = await optional('../src/data/constants.js');
 const ROLE_TAGS = ['swarm','fast','armored','flying','hidden','tank'];
 const simStats = (await optional('../src/sim/perks.js')).PERK_STATS
@@ -329,20 +332,10 @@ export function waveBudgets(waves = WAVES, catalog = enemies) {
 
 // Authored neutral waves, including their bosses and guaranteed crowned animals.
 // Minutes and combat investment at the third wave are the normal snapshot medians.
-export function healthByRoad(groups,stage,local,tuning=TUNING) {
-  const i=stage-1, scale=WAVE.growth**(i*6+local)*tuning.chapterHpMul[i], hp={};
-  for (const g of groups) {
-    const enemy=enemies[g.enemy];
-    if (!enemy) continue;
-    const factor=roadFactor[g.path] ?? 1;
-    const one=enemy.boss ? enemy.hp*factor*(local===5 ? tuning.bossHpMul[i] : tuning.returnBossHp[i]) :
-      storyHealth(g.enemy,stage,factor,scale,g.elite,WAVE.eliteHp);
-    const count=enemy.boss || g.pack ? g.count : Math.max(1,Math.round(g.count*tuning.countMul[i]));
-    const children=enemy.ability?.children??0;
-    const transformed=children ? children*storyHealth('butterfly',stage,factor,scale,false) : 0;
-    hp[g.path]=(hp[g.path]??0)+(one+transformed)*count;
-  }
-  return hp;
+export function healthByRoad(groups,stage,local,tuning=TUNING,mod=null,lane=null) {
+  const c={s:{mode:'story',chapter:stage,difficulty:'normal'},paths:new Map(MAP.paths.map(p=>[p.id,p])),
+    data:{TUNING:tuning,WAVES}};
+  return roadHealth(c,(stage-1)*6+local+1,groups,mod,lane);
 }
 export function pressureIndex(waves=WAVES,tuning=TUNING) {
   return waves.map((waveList,i)=>{
@@ -354,8 +347,43 @@ export function pressureIndex(waves=WAVES,tuning=TUNING) {
 }
 export function checkPressure(waves=WAVES,tuning=TUNING) {
   const indices=pressureIndex(waves,tuning);
-  return indices.flatMap((index,i)=>!Number.isFinite(index) || index<=0 || (i && index<indices[i-1]*1.1) ?
+  const errors=indices.flatMap((index,i)=>!Number.isFinite(index) || index<=0 || (i && index<indices[i-1]*1.1) ?
     ['stage '+(i+1)+' exposure-adjusted pressure '+index.toFixed(2)+' (previous '+indices[i-1]?.toFixed(2)+')'] : []);
+  for (let i=0;i<waves.length;i++) {
+    const stage=i+1, target=TARGETS[i], summary=SNAPSHOTS[i];
+    const rows=measurements.filter(r=>r.stage===stage);
+    if (rows.length!==2 || ![1,2].every(seed=>rows.some(r=>r.seed===seed))) {
+      errors.push('stage '+stage+' needs two measured seeds'); continue;
+    }
+    for (const row of rows) {
+      for (const profile of ['normal','good','lazy']) {
+        const measured=profile==='normal' ? row : row[profile];
+        if (!measured) continue;
+        const opening=practiceSim(stage,{seed:row.seed,skill:profile,holdIntro:true,manualUpgrade:true,nearTowers:true,
+          data:{WAVES:waves,TUNING:tuning,jackpots:profile!=='good'}}).save();
+        if (stageDigest(stage,row.seed,opening,waves,tuning)!==measured.inputHash ||
+            measured.openingIncome!==opening.checkpoints.wave.income)
+          errors.push('stage '+stage+' seed '+row.seed+' inputs changed ('+profile+'); rerun the short snapshot check');
+      }
+      const next=measurements.find(r=>r.stage===stage+1 && r.seed===row.seed);
+      if (next && !(row.closedIncome>=next.openingIncome))
+        errors.push('stage '+stage+' seed '+row.seed+' practice budget exceeds observed earnings');
+      if (row.good && (!row.good.cleared || row.good.jackpots!==0 || row.good.peak>WAVE.fieldLimit ||
+          (next?.good && !(row.good.closedIncome>=next.good.openingIncome))))
+        errors.push('stage '+stage+' seed '+row.seed+' jackpot-free clear or practice budget');
+      if (row.lazy && (row.lazy.peak>WAVE.fieldLimit || (stage===1 ? !row.lazy.cleared : !(row.lazy.barn<100))))
+        errors.push('stage '+stage+' seed '+row.seed+' lazy result');
+      if (!(row.killsMin>=target.killsMin && row.minutes>=stageMinutes[0] && row.minutes<=stageMinutes[1]))
+        errors.push('stage '+stage+' seed '+row.seed+' density or duration');
+      if (!row.cleared || row.peak>WAVE.fieldLimit ||
+        (stage>=3 && stage<=6 && !(row.packetWindows>0 && row.quietWindows>0))) errors.push('stage '+stage+' seed '+row.seed+' clear/field/collection');
+    }
+    if (!(summary.killsMin>=target.killsMin && summary.barn>=target.barn[0] && summary.barn<=target.barn[1] &&
+      summary.minutes>=stageMinutes[0] && summary.minutes<=stageMinutes[1])) errors.push('stage '+stage+' measured targets');
+  }
+  const duration=SNAPSHOTS.reduce((sum,r)=>sum+r.minutes,0);
+  if (!(duration>=campaignMinutes[0] && duration<=campaignMinutes[1])) errors.push('campaign snapshot minutes '+duration);
+  return errors;
 }
 export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalog = enemies) {
   const errors=[], seen=new Set();
@@ -390,9 +418,17 @@ export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalo
       if (chiefs.length>1 && (new Set(chiefs.map(g=>g.path)).size!==chiefs.length ||
         chiefs.slice(1).some((g,k)=>g.delay-chiefs[k].delay<12 || g.delay-chiefs[k].delay>15))) errors.push(name+' boss stagger');
       if (stage>=2) {
-        const hp=healthByRoad(groups,stage,j), first=fronts(stage)[0].reduce((n,id)=>n+(hp[id]??0),0);
-        const share=first/Object.values(hp).reduce((a,b)=>a+b,0);
-        if (!(share>=0.4 && share<=0.6 && (j%2 ? share<0.5 : share>0.5))) errors.push(name+' front HP share '+share.toFixed(3));
+        const scenarios=[[null,null]];
+        if (!crunch && !chiefs.length) {
+          scenarios.push(['swarm',null]);
+          if (stage>=WAVE.surgeFrom) for (const id of roads) scenarios.push(['surge',id]);
+        }
+        for (const [mod,lane] of scenarios) {
+          const hp=healthByRoad(groups,stage,j,TUNING,mod,lane), first=fronts(stage)[0].reduce((n,id)=>n+(hp[id]??0),0);
+          const share=first/Object.values(hp).reduce((a,b)=>a+b,0);
+          if (!validFrontShare(share,j%2===0))
+            errors.push(name+' '+(mod??'neutral')+' '+(lane??'')+' front HP share '+share.toFixed(3));
+        }
       }
     });
   });

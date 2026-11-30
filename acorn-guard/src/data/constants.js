@@ -83,8 +83,8 @@ export const DIFFICULTY = { easy: { rank: 0, hp: 0.7, speed: 1, coin: 1.15, barn
 export const WAVE = { growth: waveGrowth, eliteHp: 4, eliteSize: 1.35, eliteCoin: 3, eliteBite: 1.5, intro: 6, build: 25, retry: 3,
   fieldLimit: 300, autoNext: 5, speedMul: 1.15, modChance: 0.30, mods: ['gold','swarm','rush'],
   // v2 surge (chapter surgeFrom on, lateModChance per ordinary wave, drawn from lateMods): one ground lane
-  // of the wave, chosen from the run seed and wave index, brings surgeMul× its groups while the other
-  // ground lanes bring surgeRest×; kills pay surgeCoin×. The preview names the lane.
+  // of the wave, chosen from the run seed and wave index, brings surgeMul× its fodder while the other
+  // ground lanes bring surgeRest× theirs (endless scales all ordinary groups); kills pay surgeCoin×. The preview names the lane.
   lateModChance: 0.4, lateMods: ['gold','swarm','rush','surge'], surgeFrom: 4, surgeMul: 1.8, surgeRest: 0.75, surgeCoin: 1.2,
   // v2.1: every wave retry of a story run brings supply acorns (retryGift[chapter-1]), on top of the barn
   // refill, so a wave lost three times is not a wall: each attempt can afford a little more. The n-th

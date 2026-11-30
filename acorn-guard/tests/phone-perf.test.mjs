@@ -5,12 +5,14 @@ import { fileURLToPath } from 'node:url';
 import { createSim } from '../src/sim/index.js';
 import { practiceSim } from '../src/game/practice.js';
 import { TOWERS } from '../src/data/towers.js';
-import { BoxGeometry, Color, Matrix4, MeshBasicMaterial, PerspectiveCamera, Scene } from 'three';
+import { BatchedMesh, BoxGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, Scene } from 'three';
 import { Enemies } from '../src/view/enemies.js';
 import { Numbers } from '../src/view/numbers.js';
 import { readFileSync } from 'node:fs';
 import { Layer } from '../src/view/instances.js';
+import { steadyIndirect, RigBatches } from '../src/view/art.js';
 import { makePan } from '../src/ui/pan.js';
+import { enemyMemory, towerMemory, shotMemory, coinMemory } from '../src/sim/world.js';
 
 test('instance colors survive growth, skipped uploads and a mutable beam tint',()=>{
   const geometry=new BoxGeometry(), material=new MeshBasicMaterial();
@@ -166,6 +168,75 @@ test('field tags ride one panning layer and are rewritten only when they drift a
   const [x, y] = shown(stray);
   assert.deepEqual([x, y], [1000, 1000]);
   assert.ok(Math.abs(parse(layer.style)[0] - parse({ translate: before })[0]) < 10, 'a tag placed from nowhere does not drag the layer (the camera moved two frames, about 5 px)');
+});
+
+test('a rig batch uploads its list of drawn instances only when the list changes, and idle parts upload no matrix', () => {
+  const material = new MeshBasicMaterial(), box = new BoxGeometry(1, 1, 1);
+  const mesh = new BatchedMesh(8, 64, 128, material);
+  const geometry = mesh.addGeometry(box), ids = [mesh.addInstance(geometry), mesh.addInstance(geometry)];
+  ids.forEach((id, i) => mesh.setMatrixAt(id, new Matrix4().makeTranslation(i * 3 - 1.5, 0, -10)));
+  steadyIndirect(mesh);
+  const camera = new PerspectiveCamera(40, 1, 0.1, 100);
+  camera.updateMatrixWorld(true);
+  const pass = () => mesh.onBeforeRender(null, null, camera, mesh.geometry, material);
+  const texture = mesh._indirectTexture, v0 = texture.version;
+  pass();
+  assert.ok(texture.version > v0, 'the first list is uploaded');
+  const v1 = texture.version;
+  for (let i = 0; i < 5; i++) pass();
+  assert.equal(texture.version, v1, 'five identical passes upload nothing');
+  assert.equal(mesh._multiDrawCount, 2);
+  mesh.setMatrixAt(ids[1], new Matrix4().makeTranslation(500, 0, -10));
+  pass();
+  assert.ok(texture.version > v1, 'a part leaving the view changes the list');
+  assert.equal(mesh._multiDrawCount, 1);
+  const v2 = texture.version;
+  pass();
+  assert.equal(texture.version, v2);
+  // RigBatches.sync leaves the matrix texture alone for a part that did not move.
+  const scene = new Scene(), batches = new RigBatches(scene, null);
+  const root = new Group(), part = new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ vertexColors: true }));
+  part.geometry.setAttribute('color', part.geometry.attributes.position.clone());
+  root.add(part);
+  const record = batches.attach({ root, parts: {}, update() {} }, 'tower/test/1', true);
+  const matrices = record.nodes[0].mesh._matricesTexture, before = matrices.version;
+  for (let i = 0; i < 4; i++) batches.sync(record);
+  assert.equal(matrices.version, before, 'an idle rig writes no matrix');
+  root.position.x = 2;
+  batches.sync(record);
+  assert.ok(matrices.version > before, 'a moved part writes its matrix');
+});
+
+test('a phone presenting at 30 Hz drops the HUD loops that restyle every frame', () => {
+  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+  const renderer = readFileSync(new URL('../src/view/renderer.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../src/ui/index.js', import.meta.url), 'utf8');
+  // The view marks the page lean for a 30 Hz phone or the low setting, and clears it when the rung climbs back.
+  assert.match(renderer, /const lean = this\.quality === 'low' \|\| \(this\.quality === 'auto' && this\.mobile && hz < 60\)/);
+  assert.match(renderer, /classList\.toggle\('ag-lean', lean\)/);
+  // Every endless animation on the field HUD has a still twin under .ag-lean (rules about modal panels and the finale are not on the field).
+  const loops = [...css.matchAll(/([^{}]+)\{[^{}]*animation:[^;{}]*infinite[^;{}]*;/g)].map(m => m[1].trim());
+  const field = loops.filter(sel => /ag-skill|ag-ult|ag-fever\.near|ag-edge\.low|ag-barn-pill|ag-rally\.active|ag-alert\.crate|ag-pin\.crate/.test(sel));
+  assert.ok(field.length >= 6, 'found the field loops: ' + field.length);
+  const lean = css.split('.ag-lean').slice(1).join('.ag-lean');
+  for (const selector of ['ag-skill.ready', 'ag-fever.near', 'ag-edge.low', 'ag-barn-pill.low', 'ag-rally.active', 'ag-alert.crate', 'ag-pin.crate'])
+    assert.ok(lean.includes(selector), selector + ' has a lean override');
+  // The wallet's gain bounce (two animations every 160 ms while acorns come in) is skipped when lean.
+  assert.match(ui, /kind==='gain' && document\.documentElement\?\.classList\.contains\('ag-lean'\)/);
+});
+
+test('each kind of simulated body reads its side memory through its own accessor, and the wave modifier is looked up once per run', () => {
+  const kinds = [enemyMemory, towerMemory, shotMemory, coinMemory];
+  assert.equal(new Set(kinds).size, 4);
+  assert.equal(new Set(kinds.map(k => k.get)).size, 4, 'four functions: one shared accessor sees every body shape and goes megamorphic');
+  const body = {}; enemyMemory.set(body, { a: 1 });
+  assert.equal(enemyMemory.get(body).a, 1);
+  assert.deepEqual(Object.keys(body), [], 'the record stays out of snapshots and spreads');
+  const sim = createSim({ seed: 3 });
+  assert.equal(sim.state.enemies.length, 0);
+  const source = readFileSync(new URL('../src/sim/enemies.js', import.meta.url), 'utf8');
+  assert.match(source, /if \(e\.wave!==modWave\)/, 'moveEnemies reads the wave modifier when the wave changes');
+  assert.ok(!/c\.waveById\.get\(e\.wave\)\?\.mod==='rush'\?THREAT\.modRushSpeed:1,e\.rush/.test(source));
 });
 
 test('rig batches keep their per-instance culling (it halves the triangles a phone submits), and world tags move with one write', () => {

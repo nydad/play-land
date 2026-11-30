@@ -1,10 +1,10 @@
 # 도토리 수비대: 다음에 할 일
 
-2026-11-30 기준. **v2.1.0을 배포했다.** `main`, GitHub Pages의 play land(<https://nydad.github.io/play-land/>, 허브·도토리 수비대·참치랜드), 릴리스 v2.1.0의 APK 둘(`play-land.apk`, `acorn-guard.apk`, v2.0.0과 같은 키).
+2026-11-30 기준. **v2.1.1을 배포했다**(초소 옆에 서면 판이 뜨고, 난이도 선택을 뺐다. 2.1.0은 같은 날 앞서 나갔다). `main`, GitHub Pages의 play land(<https://nydad.github.io/play-land/>, 허브·도토리 수비대·참치랜드), 릴리스 v2.1.1의 APK 둘(`play-land.apk`, `acorn-guard.apk`, v2.0.0과 같은 키).
 
 - 6차 플레이 의견: "사방을 막아야 해서 운영이 애매", "도토리가 사라진다", "터를 더", "몬스터를 더", "사거리 긴 타워로 다른 방향도 커버", "속도감", "장 넘어갈 때 확인 버튼 있는 브리핑", "전체가 밋밋, 리뉴얼 요소가 있어야", "대장 스킬이 단조롭다(전체 버프 같은 것)", "나무 터 위치를 모르겠다", "장이 넘어가면 색 바뀐 강화판 몬스터", "날아오는 적도 기존 길로".
 - 저장 규칙 번호가 **11**이 됐다(`src/sim/checkpoint.js`). 배포하면 v2.0 진행 저장은 이어지지 않는다.
-- 검사: `node tests/run.mjs`(225개 통과), `node tools/validate-data.mjs`(PASS), `npx vite build`, `AG_CHROMIUM=/opt/pw-browsers/chromium node tests/smoke.mjs`(통과). 마지막 커밋 기준.
+- 검사: `node tests/run.mjs`(226개 통과), `node tools/validate-data.mjs`(PASS), `npx vite build`, `AG_CHROMIUM=/opt/pw-browsers/chromium node tests/smoke.mjs`(통과). 마지막 커밋 기준.
 
 ## v2.1에서 끝낸 것 (시뮬레이션 + 테스트까지)
 

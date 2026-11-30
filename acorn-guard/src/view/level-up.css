@@ -21,7 +21,6 @@
 .ag-reroll kbd {margin-left:5px;padding:0 3px;border:1px solid #ad9572;border-radius:3px;font:inherit;font-size:11px;}
 #ui .ag-reroll:disabled {color:#716e69;background:#d7d4cd;box-shadow:none;}
 #ui .ag-perk-deck {grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
-#ui .ag-perk > .ag-perk-note {grid-column:1/-1;margin:0;}
 #ui .ag-perk .ag-perk-card {
   display:flex;flex-direction:column;text-align:center;gap:3px;min-height:0;padding:5px;
   overflow:hidden;backface-visibility:hidden;animation:ag-deal .43s cubic-bezier(.17,.82,.22,1.08) var(--deal) both;
@@ -49,10 +48,9 @@
   #ui .ag-perk-card > span:not(.ag-art) {grid-column:2;grid-row:2/4;}
 }
 /* Portrait phones: the offer keeps to the bottom third, so the cards give up a little size to keep
-   the persistence note and each card's stack line ("가진 것 0/3→1/3", §20.14) in view. */
+   each card's stack line ("가진 것 0/3→1/3", §20.14) in view. */
 @media (max-width:600px) and (orientation:portrait) {
   #ui .ag-panel.ag-perk {padding:7px 8px 8px;}
-  #ui .ag-perk .ag-perk-note {font-size:12px !important;line-height:1.25 !important;}
   #ui .ag-perk-deck {gap:5px;padding:2px 0 4px;}
   #ui .ag-perk .ag-perk-card {padding:4px 3px;gap:2px;}
   #ui .ag-perk-card .ag-art {width:28px;height:28px;}

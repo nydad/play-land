@@ -63,8 +63,11 @@ export const PERK_RULE = { weights: { common: 60, rare: 30, epic: 10 }, ownedWei
   maxCrit: 0.6, maxGold: 0.5, minPrice: 0.6, maxDouble: 0.5, wetShock: 0.5, shatter: 0.3,
   plagueStacks: 2, plagueR: 2, shards: 3, shardDmg: 0.3, mark: 0.15, markTime: 3, popChance: 0.08, popDmg: 40,
   popR: 1.6, bossHunter: 0.25, doubleShot: 0.15, fallbackMoney: 100 };
+// v2.1 어려움 (hp 1.35 -> 1.05, speed 1.08 -> 1): the good bot lost chapters 3-5 outright. Faster runners and barn rushes
+// were the wall more than HP. At hp 1.1 it still lost chapter 5 in 3 of seeds 1-20 (and 1 of 20 with coin 1); at 1.05 it
+// clears all five chapters in seeds 1-20, keeping about half its barn in chapters 3-5 (70-90 on 보통).
 export const DIFFICULTY = { easy: { rank: 0, hp: 0.7, speed: 1, coin: 1.15, barn: 150 },
-  normal: { rank: 1, hp: 1, speed: 1, coin: 1, barn: 100 }, hard: { rank: 2, hp: 1.35, speed: 1.08, coin: 0.95, barn: 100 } };
+  normal: { rank: 1, hp: 1, speed: 1, coin: 1, barn: 100 }, hard: { rank: 2, hp: 1.05, speed: 1, coin: 0.95, barn: 100 } };
 // Champions (§20.D D6): from global wave champFrom on, an ordinary story wave (no lesson, no boss)
 // rolls champChance[chapter] at preview for one crowned elite and champTwo[chapter] for a second.
 // A lesson may author `champions: n`. The plan picks spawn slots after count expansion and is saved.
@@ -96,7 +99,8 @@ export const MATCHUP = Object.freeze({
   // v2.1: ants are too light to spring a leaf trap fully.
   swarm: Object.freeze({ phys: 0.5, spring: 0.5 }),
   // v2: crowned elites and bosses wilt under a long sunbeam and a sniper's dart.
-  tank: Object.freeze({ beam: 1.5, pierce: 1.25 }),
+  // v2.1: beams ×2 (was ×1.5) on crowned elites and bosses, the mirror's own targets (a new mirror aims at '강한').
+  tank: Object.freeze({ beam: 2, pierce: 1.25 }),
 });
 // bossCap: one barrage removes at most this fraction of a boss's max HP in total.
 export const ULT = { range: 10, duration: 1.6, count: 14, dmg: 60, waveDmg: 12, bossDamage: 0.35, bossCap: 0.15, splash: 1.6, knock: 0.8 };

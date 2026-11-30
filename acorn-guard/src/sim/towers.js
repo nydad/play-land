@@ -214,7 +214,7 @@ export function padCommand(c,cmd) {
     if (!o.affordable) return 'money';
     const tower = { id:newId(c),plotId:p.id,type:o.family,level:1,stars:0,branch:null,branchId:null,x:p.x,z:p.z,yaw:0,
       targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,overdrive:0,
-      range:0,targetMode:'first',dmgDealt:0,kills:0,invested:o.cost,buildT:0 };
+      range:0,targetMode:TOWERS[o.family].target ?? 'first',dmgDealt:0,kills:0,invested:o.cost,buildT:0 };
     c.s.money -= o.cost; p.towerId = tower.id; c.s.hero.armT = 0;
     c.s.towers.push(tower); c.towerById.set(tower.id,tower); auras(c);
     c.emit('build',{plotId:p.id,towerId:tower.id,family:o.family}); return;
@@ -369,7 +369,7 @@ function laneWeights(c,x,z,reach,air,lanes=null) {
     const waves=c.data.WAVES[s.chapter-1]??[];
     for (let i=Math.max(0,s.wave.latestIndex);i<waves.length;i++) for (const g of waves[i].groups) {
       const boss=!!ENEMIES[g.enemy]?.boss;
-      add(g.enemy,g.path,boss?1:Math.max(1,Math.round(g.count*(tuning.countMul?.[ch]??1))),g.elite);
+      add(g.enemy,g.path,boss || g.pack?g.count:Math.max(1,Math.round(g.count*(tuning.countMul?.[ch]??1))),g.elite);
     }
   } else for (const row of s.wave.preview) for (const enemy of row.enemies) add(enemy,row.pathId,10,false);
   return weights;
@@ -692,7 +692,7 @@ export function lanePressure(c) {
     for (let i=Math.max(0,s.wave.latestIndex);i<waves.length;i++) for (const g of waves[i].groups) {
       const a=ENEMIES[g.enemy];
       if (!a || a.traits.includes('event')) continue;
-      map.set(g.path,(map.get(g.path)??0)+groupHp(c,a,g.count*(tuning.countMul?.[ch]??1),g.elite));
+      map.set(g.path,(map.get(g.path)??0)+groupHp(c,a,g.count*(g.pack ? 1 : tuning.countMul?.[ch]??1),g.elite));
     }
   } else for (const row of s.wave.preview) map.set(row.pathId,1);
   c.pressureCache={key,map};

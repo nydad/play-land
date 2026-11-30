@@ -194,10 +194,11 @@ test('§20.6 / D6 invalid champion plans are rejected and lessons without champi
     const copy=structuredClone(before); copy.checkpoints.wave.wave.nextChampions=bad;
     assert.throws(()=>createSim({data,save:copy}),/badSave/,JSON.stringify(bad));
   }
-  // Production: wave 5 is the champion lesson; earlier waves never plan champions.
+  // Production: wave 5 brings the first crowns, as a crowned pack (v2.1 crunch, no random plan); earlier waves never plan champions.
   const story=createSim({seed:9});
   assert.deepEqual(story.state.wave.nextChampions,[]);
-  assert.equal(WAVES[0][4].champions,1); assert.equal(WAVE.champFrom,5);
+  assert.equal(WAVES[0][4].crunch,'pack'); assert.equal(WAVES[0][4].champions,undefined);
+  assert.ok(WAVES[0][4].groups.some(g=>g.pack && g.elite)); assert.equal(WAVE.champFrom,5);
 });
 
 test('§20.7 / D12 one barrage removes at most 15 % of a boss’s max HP',()=>{

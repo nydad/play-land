@@ -302,9 +302,10 @@ export function checkMap(map = MAP) {
 export function waveBudgets(waves = WAVES, catalog = enemies) {
   let number = 0, previous = 0;
   return waves.flatMap((chapter,i) => chapter.map(({groups}) => {
+    // Bosses and crowned packs (v2.1) are set pieces outside the ramp: they keep their authored count.
     const rawHp = groups.reduce((sum,g) => {
       const enemy=catalog[g.enemy];
-      return sum + (enemy?.boss ? 0 : (enemy?.hp ?? NaN)*g.count);
+      return sum + (enemy?.boss || g.pack ? 0 : (enemy?.hp ?? NaN)*g.count);
     },0);
     const ratio = previous ? rawHp/previous : null;
     previous = rawHp;
@@ -327,6 +328,15 @@ export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalo
       const champions=list[j].champions;
       if (champions!==undefined && !(Number.isInteger(champions) && champions>=1 && champions<=(WAVE?.maxChamps??2)
         && tip!==undefined && row.wave>=(WAVE?.champFrom??1) && !finale)) errors.push(name+' champion lesson');
+      // v2.1 mid-chapter crunch: a lesson (its tip tells it) in waves 4-5 of chapters 1-3. A pack wave has a crowned pack;
+      // a pincer has animal files on two roads whose spawn windows overlap.
+      const kind=list[j].crunch;
+      if (kind!==undefined) {
+        const windows=groups.filter(g=>!catalog[g.enemy]?.boss).map(g=>({path:g.path,from:g.delay,to:g.delay+(g.count-1)*g.interval}));
+        const pincer=windows.some(a=>windows.some(b=>b.path!==a.path && b.from<=a.to && a.from<=b.to));
+        if (!['pack','pincer'].includes(kind) || !words(tip) || i>2 || (j!==3 && j!==4)
+          || (kind==='pack' ? !groups.some(g=>g.pack) : !pincer)) errors.push(name+' crunch '+kind);
+      }
       const firsts=new Set(), bossGroups=[];
       for (const g of groups) {
         const path=map.paths.find(p=>p.id===g.path), enemy=catalog[g.enemy];
@@ -341,7 +351,11 @@ export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalo
         else if (!available.includes(g.enemy)) errors.push(name+' enemy not introduced in chapter '+g.enemy);
         if (!seen.has(g.enemy)) firsts.add(g.enemy);
         if (!(Number.isInteger(g.count) && g.count>=1 && finite(g.interval) && g.interval>0 && finite(g.delay)
-          && g.delay>=0 && typeof g.elite==='boolean' && (!g.elite || i===4))) errors.push(name+' malformed group');
+          && g.delay>=0 && typeof g.elite==='boolean' && (!g.elite || i===4 || g.pack))) errors.push(name+' malformed group');
+        // A crowned pack: two to four crowned animals of a species met before, in a pack crunch.
+        if (g.pack!==undefined && !(g.pack===true && g.elite && g.count>=2 && g.count<=4 && enemy && !enemy.boss
+          && !enemy.traits.includes('swarm') && !enemy.traits.includes('event') && list[j].crunch==='pack'
+          && seen.has(g.enemy))) errors.push(name+' crowned pack '+g.enemy);
       }
       if (firsts.size>1) errors.push(name+' multiple debuts '+[...firsts]);
       for (const id of firsts) {

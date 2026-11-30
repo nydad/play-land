@@ -17,7 +17,8 @@ const SCENARIOS = {
   ants: { enemy: 'ant', hp: 67, interval: 0.1, note: '개미 떼(물리 ×0.5, 0.1초)' },
   weasel: { enemy: 'weasel', hp: 177, interval: 0.65, note: '빠른 족제비(0.65초)' },
   elite: { enemy: 'beetle', hp: 23, interval: 4, elite: true, note: '왕관 정예 딱정벌레(tank, 체력 ×4, 4초)' },
-  crow: { enemy: 'crow', hp: 75, interval: 0.5, air: true, note: '길 위로 나는 까마귀(0.5초)' },
+  // v2.1: no sky lanes any more. Crows fly above the ground roads, so the crow column uses the same ground road.
+  crow: { enemy: 'crow', hp: 75, interval: 0.5, note: '땅길 위로 나는 까마귀(0.5초)' },
   swarm: { enemy: 'ant', hp: 2.35, interval: 0.02, note: '진짜 체력 개미 떼(4장 체력, 0.02초): 초당 처리한 체력' },
   boss: { enemy: 'beetle', hp: 3000, interval: 1000, count: 1, elite: true, note: '혼자 지나가는 거대 정예: 한 번 지나가는 동안의 총 피해 ÷ 100(사거리도 실력)' },
   // v2.1: the leaf trap's road. Moles bob on one beat (2.4 s underground, 1.2 s up), so most towers only hit them half the time.
@@ -30,7 +31,7 @@ const names = (args.scenarios ?? Object.keys(SCENARIOS).join(',')).split(',');
 
 function field(sc) {
   const plot = { id: 'P', chapter: 1, x: 0, z: -22, pad: [0, -19.75] };
-  const road = { id: 'N', chapter: 1, air: !!sc.air, points: [[-16, -25], [60, -25]] };
+  const road = { id: 'N', chapter: 1, air: false, points: [[-16, -25], [60, -25]] };
   const count = sc.count ?? Math.ceil((seconds + 40) / sc.interval);
   const chapter = { ...CHAPTERS[0], unlock: [...ATTACKERS], newPaths: ['N'], startMoney: 1e7 };
   return {

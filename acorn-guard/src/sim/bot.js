@@ -20,7 +20,10 @@ const orders = [
   // Wet the last bend for S6's lightning; hornets and a sniper also reach the air; a mortar works the far turns.
   [['S6','shroom'],['S5','fountain'],['S2','hive'],['E1','shroom'],['S3','shroom'],['S7','sling'],['S1','cannon'],['S4','hive'],
     ['H3','cannon'],['S10','shroom'],['S11','hive'],['H4','sling']],
-  [['N6','mirror'],['X1','mirror'],['N3','mirror'],['N4','mirror'],['X2','mirror']],
+  // v2.1: the north-lane bed left free for a mirror is N10 (N3 always holds the opening sling): from there a lens heats
+  // on the bear and the crowned beetles over most of their road. X2 and X1 watch the last stretch of all four roads,
+  // where crowned crows dive at the barn: prisms there. Then N6, N8 and N4.
+  [['N10','mirror'],['X2','mirror'],['X1','mirror'],['N6','mirror'],['N8','mirror'],['N4','mirror']],
 ];
 const lengths = new Map(MAP.paths.map(p => [p.id,p.points.slice(1).reduce((sum,[x,z],i) =>
   sum+Math.hypot(x-p.points[i][0],z-p.points[i][1]),0)]));
@@ -111,7 +114,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     const smart={ sling:airOrHidden || t.plotId==='N7'?'A':'B', cannon:t.plotId==='E5' && s.towers.some(o=>o.branchId==='mortar')?'B':'A',
       trap:t.plotId==='N1' || t.plotId[0]==='S'?'A':'B', fountain:partner?'A':'B', hive:'B', shroom:['S1','S6'].includes(t.plotId) || t.plotId[0]==='W'?'A':'B', mirror:'A', tree:'B' }[t.type];
     // Split beams among A2 flocks and west-lane packs. North-lane lenses heat up on the bear.
-    if (s.chapter===5 && t.type==='mirror') return ['N6','X1','E6','W2'].includes(t.plotId)?'B':'A';
+    if (s.chapter===5 && t.type==='mirror') return ['N6','X1','X2','E6','W2'].includes(t.plotId)?'B':'A';
     if (['W3','E6'].includes(t.plotId) && t.type==='trap') return 'B';
     if (['W4','E3'].includes(t.plotId) && t.type==='sling') return 'A';
     // The chapter 3 crow king flies the west road past W1: its hornet melts the boss for every tower around.
@@ -170,7 +173,9 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     // Once the final lanes have basic coverage, trade the remaining harvests for
     // mirrors on those occupied bends. Keep a reserve to level the new tower.
     if (s.chapter===5 && s.money>=1200) {
-      const tree=s.towers.find(t=>t.type==='tree' && sim.buildOptions(t.plotId).some(o=>o.family===F('mirror') && o.covers));
+      // v2: orchard plots grow only trees, so only a tree off the orchard can become a mirror (the bot used to sell its
+      // orchard trees here and then find the mirror card locked).
+      const tree=s.towers.find(t=>t.type==='tree' && sim.buildOptions(t.plotId).some(o=>o.family===F('mirror') && o.covers && !o.locked));
       if (tree) return lock={id:tree.plotId,towerId:tree.id,replace:F('mirror')};
       // A lens and a prism screen the armored packs at the west entrance. W3
       // still reveals the bend for W4, and W1 stays on the crows' road.

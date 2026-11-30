@@ -2,7 +2,7 @@ import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,tierName,tierOf} from '../data/enemies.js';
 import {MAP} from '../data/map.js';
-import {ENEMY_ANSWER,ENEMY_INTRO,STORY,TIPS} from '../data/text.js';
+import {CRUNCH,ENEMY_ANSWER,ENEMY_INTRO,STORY,TIPS} from '../data/text.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
 import {icon} from './icons.js';
@@ -384,6 +384,17 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(!paths?.length || open.length<2) return '';
     return (open.length>2 && open.every(id=>paths.includes(id)) ? '모든 길' : roadNames(paths)+' 길')+'에서 와요!';
   }
+  // v2.1 mid-chapter crunch: what it is and where it comes from. A pack names its crowned animals and their road,
+  // a pincer its roads.
+  function crunchLine(e,live) {
+    const kind=CRUNCH[e.crunch];
+    if(e.crunch==='pack' && e.packs?.length) {
+      const p=e.packs[0];
+      return [kind.title(),kind.line(tierName(p.enemy,live.chapter)+' '+p.count+'마리',(laneNames[p.path] ?? p.path)+' 길')];
+    }
+    const paths=e.paths ?? [],open=live.openPaths ?? [];
+    return [kind.title(open.length>2 && open.every(id=>paths.includes(id)) ? '모든' : roadNames(paths)),kind.line()];
+  }
   // A boss gimmick is told once per fight (the boss's id), until a retry starts the fight again.
   function firstTime(id,what) {
     const key=id+':'+what;
@@ -426,6 +437,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         if(events.some(other=>other.type==='waveMod' && other.wave===e.globalIndex)) break;
         // v2.1: the notice says where the wave comes from ("웨이브 3 · 북쪽·동쪽 길에서 와요!").
         const number=live.mode==='endless' && live.wave.latest===e.globalIndex?currentEndless(live):e.index+1;
+        if(CRUNCH[e.crunch]) {const [title,desc]=crunchLine(e,live);enqueue('웨이브 '+number+' · '+title,desc,e.crunch==='pack'?'elite':'warn','modifier');break;}
         const way=wayLine(e.paths,live);
         enqueue('웨이브 '+number+(way?' · '+way:' 시작!'),e.called?'다음 무리가 일찍 왔어요':'','barn');break;
       }
@@ -544,7 +556,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const on=w.next!=null && (live.phase==='build'||live.phase==='countdown'||w.canCall||w.nextIn!=null||!!mod);
     visible(preview,on);
     if(!on) {previewKey='';forecastCounters=[];return;}
-    const routes=w.preview.map(r=>[r.pathId,r.enemies,r.traits,r.threats,r.tags,r.champions ?? r.elites ?? r.elite,r.surge]
+    const routes=w.preview.map(r=>[r.pathId,r.enemies,r.traits,r.threats,r.tags,r.champions ?? r.elites ?? r.elite,r.surge,r.crunch]
       .map(v=>Array.isArray(v)?v.join('+'):String(v ?? '')).join(':')).join('|');
     // Champions are planned at preview (D6): wave.nextChampions holds the [group, spawn] slots and
     // every preview row counts its own crowns.
@@ -573,7 +585,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     visible(chips,threats.length>0);
     // A surge names its lane (v2): the player can still grow the towers on that road.
     const surge=w.nextMod==='surge' && laneNames[w.nextSurge] ? ' · '+laneNames[w.nextSurge]+' 길' : '';
-    label(preview.firstChild,mod?'다음 · '+mod[0]+surge:'다음 웨이브');
+    // v2.1: the chapter's crunch is named before it comes ("다음 · 양쪽 협공").
+    const crunch=CRUNCH[w.preview.find(r=>r.crunch)?.crunch];
+    label(preview.firstChild,mod?'다음 · '+mod[0]+surge:crunch?'다음 · '+crunch.name:'다음 웨이브');
     // v2.1: the next wave by road. Each road shows its side (↑북 →동 ←서 ↓남: N is the top of the default
     // camera) and its animals in their colour tier; crowns ride with their road, a surge road is marked.
     const ways=preview.querySelector('.ag-forecast-art'),told=[],modArt=preview.querySelector('.ag-forecast-mod');

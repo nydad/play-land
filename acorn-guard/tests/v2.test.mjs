@@ -22,6 +22,7 @@ import { retrySeed } from '../src/sim/checkpoint.js';
 import { skyPlot } from '../src/sim/towers.js';
 import { practiceSim } from '../src/game/practice.js';
 import { recommendedBuild } from '../src/ui/counters.js';
+import { scheduledCount } from '../tools/balance.mjs';
 
 const ok = (sim, cmd) => assert.deepEqual(sim.cmd(cmd), { ok: true }, JSON.stringify(cmd));
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -129,6 +130,22 @@ test('v2 branch advice: a chapter 1 sling facing weasel files gets the rapid rib
   s.towers[0].level = 3;
   const choice = sim.towerInfo(s.towers[0].id).branchChoice;
   assert.deepEqual(choice.filter(b => b.recommended).map(b => b.key), ['B']);
+});
+
+// v2.1: the flip lays its traps at the heaviest animal's feet, so runners slip past it ('fast' is one of its
+// weaknesses). The east road of chapter 2 (moles and weasel files) then marks the carpet; the armoured
+// south road of chapter 4 still marks the flip. With no ribbon the hint follower took the left card (flip).
+test('v2.1 branch advice: a Lv3 leaf trap gets the carpet ribbon on the chapter 2 east road and the flip on the chapter 4 south road', () => {
+  for (const [chapter, plotId, key] of [[2, 'E2', 'B'], [4, 'S3', 'A']]) {
+    const sim = practiceSim(chapter, { seed: 5 }), s = sim.state, p = s.plots.find(x => x.id === plotId);
+    Object.assign(s.hero, { x: p.padX, z: p.padZ });
+    for (let i = 0; i < 30; i++) sim.step(DT);
+    ok(sim, { type: 'build', plotId, family: 'trap' });
+    const t = s.towers.find(x => x.plotId === plotId);
+    t.level = 3;
+    assert.deepEqual(sim.towerInfo(t.id).branchChoice.filter(b => b.recommended).map(b => b.key), [key], plotId);
+  }
+  assert.deepEqual(towerRoles('trap', 4, 'A').weak, ['swarm', 'fast', 'flying']);
 });
 
 test('v2 plot fit: a lane whose moles already have a leaf trap asks for another attacker next', () => {
@@ -598,4 +615,98 @@ test('v2.1 advice: a pad whose leaf trap misses the moles\' road gets neither th
   }
   // An east pad still gets the trap ribbon.
   assert.equal(recommendedBuild(sim.buildOptions('E2'), s), 'trap');
+});
+
+// tools/balance.mjs counts the spawns of a wave for its spawn-window search and report. A crowned pack keeps its authored
+// count there too, as in the sim (it used to be scaled like a file: 62 crowned weasels in chapter 1 wave 5, not 4).
+test('v2.1 balance tool: a crowned pack keeps its authored count at every chapter density', () => {
+  const packs = WAVES.flatMap((list, ch) => list.flatMap((w, j) => w.groups.filter(g => g.pack).map(g => [ch, j, g])));
+  assert.ok(packs.length > 0);
+  for (const [ch, j, g] of packs) for (const count of [TUNING.countMul[ch], 0.05, 20])
+    assert.equal(scheduledCount(ch, j, g, count), g.count, 'chapter ' + (ch + 1) + ' wave ' + (j + 1));
+  // An ordinary file still scales.
+  const file = WAVES[0][4].groups.find(g => !g.pack && g.enemy === 'weasel');
+  assert.equal(scheduledCount(0, 4, file, TUNING.countMul[0]), Math.round(file.count * TUNING.countMul[0]));
+});
+
+// v2.1 mid-chapter crunch (장 중간 고비): chapters 1-3 each have one set piece in wave 4 or 5 on roads open in that chapter.
+// A crowned pack keeps its authored count at any tuning; a crunch never rolls a modifier or random crowns; the forecast
+// rows and the wave-start event say what it is and where it comes from.
+test('v2.1 crunch waves: one per chapter 1-3, on open roads, never rolled, previewed and announced with their roads', () => {
+  const TINY = { ...TUNING, countMul: TUNING.countMul.map(() => 0.05) };
+  for (const chapter of [1, 2, 3]) {
+    const waves = WAVES[chapter - 1], at = waves.findIndex(w => w.crunch), w = waves[at];
+    assert.ok(at === 3 || at === 4, 'chapter ' + chapter + ' crunch at wave ' + (at + 1));
+    assert.equal(waves.filter(x => x.crunch).length, 1);
+    const open = CHAPTERS.slice(0, chapter).flatMap(c => c.newPaths), roads = [...new Set(w.groups.map(g => g.path))];
+    assert.ok(/[가-힣]/.test(w.tip) && roads.every(id => open.includes(id)), 'chapter ' + chapter);
+    const packs = w.groups.filter(g => g.pack);
+    assert.equal(packs.length > 0, w.crunch === 'pack');
+    if (w.crunch === 'pincer') assert.ok(roads.length >= 2);
+    for (const seed of [3, 4, 5]) {
+      // The checkpoint of the wave before the crunch: starting that wave previews the crunch with a fresh roll.
+      const save = practiceSim(chapter, { seed, data: { TUNING: TINY } }).save(), cp = save.checkpoints.wave;
+      const first = WAVES.slice(0, chapter - 1).reduce((n, list) => n + list.length, 0) + 1;
+      Object.assign(cp.wave, { latest: first + at - 2, latestIndex: at - 2, next: first + at - 1, hpMul: 1, nextMod: null, nextChampions: [] });
+      Object.assign(cp, { waveStart: { called: false, bonus: 0 }, skippedCountdown: 0 });
+      delete cp.buildLeft;
+      save.checkpoints.chapter = null;
+      const sim = createSim({ save, data: { TUNING: TINY } }), s = sim.state, starts = [], crowned = [];
+      sim.drainEvents();
+      for (let i = 0; i < 120 / DT && starts.length < 2; i++) {
+        if (s.phase === 'perk') { ok(sim, { type: 'pickPerk', offerId: s.perks.offer.id, index: 0 }); continue; }
+        if (starts.length === 1 && s.wave.canCall) sim.cmd({ type: 'callWave' });
+        sim.step(DT);
+        for (const e of sim.drainEvents()) if (e.type === 'waveStart') {
+          starts.push(e);
+          if (starts.length > 1) continue;
+          assert.equal(s.wave.next, first + at);
+          assert.equal(s.wave.nextMod, null); assert.deepEqual(s.wave.nextChampions, []);
+          assert.deepEqual(s.wave.preview.map(r => r.pathId).sort(), [...roads].sort());
+          assert.ok(s.wave.preview.every(r => r.crunch === w.crunch));
+          for (const row of s.wave.preview) {
+            const crowns = packs.filter(g => g.path === row.pathId).reduce((n, g) => n + g.count, 0);
+            assert.equal(row.champions, crowns, row.pathId);
+            if (crowns) assert.ok(row.threats.includes('tank'));
+          }
+        }
+      }
+      assert.equal(starts.length, 2, 'chapter ' + chapter + ' seed ' + seed);
+      assert.equal(starts[1].globalIndex, first + at);
+      assert.equal(starts[1].crunch, w.crunch);
+      assert.deepEqual([...starts[1].paths].sort(), [...roads].sort());
+      assert.deepEqual(starts[1].packs, packs.map(g => ({ enemy: g.enemy, path: g.path, count: g.count })));
+      for (let i = 0; i < 30 / DT && s.phase !== 'lost'; i++) {
+        if (s.phase === 'perk') { ok(sim, { type: 'pickPerk', offerId: s.perks.offer.id, index: 0 }); continue; }
+        sim.step(DT);
+        for (const e of sim.drainEvents()) if (e.type === 'spawn' && e.elite) {
+          const animal = s.enemies.find(x => x.id === e.id);
+          if (animal.wave === first + at) crowned.push(animal.type + ':' + animal.pathId);
+        }
+      }
+      // Every member of a pack spawns crowned, whatever the chapter's count scale; nothing else is crowned.
+      assert.deepEqual(crowned, packs.flatMap(g => Array(g.count).fill(g.enemy + ':' + g.path)), 'chapter ' + chapter);
+    }
+  }
+});
+
+// v2.1 chapter 5 (TODO §6): chapter 1's species return black in numbers, so many small hits matter there; a new mirror
+// aims at the largest body in reach (its beam heats only while it stays on one).
+test('v2.1 chapter 5: hundreds of black mice, weasels and ants; a new mirror starts on the strongest target', () => {
+  const black = WAVES[4].flatMap(w => w.groups).filter(g => tierOf(g.enemy, 5) === TIERS.length - 1)
+    .reduce((n, g) => n + Math.round(g.count * TUNING.countMul[4]), 0);
+  assert.ok(black >= 400, String(black));
+  assert.deepEqual([...new Set(WAVES[4].flatMap(w => w.groups).filter(g => tierOf(g.enemy, 5) === TIERS.length - 1).map(g => g.enemy))].sort(),
+    ['ant', 'mouse', 'weasel']);
+  assert.ok(WAVES[4].some(w => w.tip?.includes('첫 한 방')));
+  assert.ok(MATCHUP.tank.beam > MATCHUP.tank.pierce);
+  const sim = practiceSim(5, { seed: 2 }), s = sim.state;
+  for (const [plotId, family, mode] of [['N10', 'mirror', 'strong'], ['N8', 'sling', 'first']]) {
+    const p = s.plots.find(x => x.id === plotId);
+    Object.assign(s.hero, { x: p.padX, z: p.padZ });
+    for (let i = 0; i < 30; i++) sim.step(DT);
+    s.money = 5000;
+    ok(sim, { type: 'build', plotId, family });
+    assert.equal(s.towers.find(t => t.plotId === plotId).targetMode, mode, family);
+  }
 });

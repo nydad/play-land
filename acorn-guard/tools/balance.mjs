@@ -396,8 +396,9 @@ function report(o,runs) {
   }
 }
 
-function scheduledCount(ch,wave,g,count) {
-  return ENEMIES[g.enemy].boss || (ch===0 && wave===0 && g.startD!==undefined)
+// Bosses and v2.1 crowned packs keep their authored count, as in the sim's groupCount (src/sim/waves.js).
+export function scheduledCount(ch,wave,g,count) {
+  return ENEMIES[g.enemy].boss || g.pack || (ch===0 && wave===0 && g.startD!==undefined)
     ? g.count : Math.max(1,Math.round(g.count*count));
 }
 function spawnWindows(i,count,interval) {

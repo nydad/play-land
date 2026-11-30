@@ -160,7 +160,14 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
   function selectAt(index) {
     const o=options[index];
     if(!currentPlot() || mode==='tower' || !o || o.misplaced) return;
-    if(command({type:'select',plotId,family:o.family})?.ok) onBuildPreview?.(plotId,o.range);
+    // Playtest 3.0.0 ("위치위에 올라가니까 자동으로 생성되네"): nothing builds by standing; tapping a card builds it.
+    const empty=!currentPlot().towerId;
+    const result=command({type:empty?'build':'select',plotId,family:o.family});
+    if(result?.ok) {onBuildPreview?.(plotId,o.range);return;}
+    if(empty && result?.reason==='money') {
+      command({type:'select',plotId,family:o.family});
+      notify?.('도토리 '+number(o.cost-getState().money)+'개 더 필요해요');
+    }
   }
   function branch(key) {
     const choice=info?.branchChoice?.find(c=>c.key===key);
@@ -322,7 +329,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       if(changed || family!==selectedFamily) onBuildPreview?.(plotId,selected?.range ?? 0);
       selectedFamily=family;
       const guide=info ? '다른 카드를 고르면 초소를 바꿔요' : s.hero.soldHere ? '새로 세울 초소를 골라요' :
-        selected?.shortfall ? '도토리가 모일 때까지 여기서 기다려요' :
+        selected?.shortfall ? '도토리가 모이면 카드를 눌러 지어요' :
         p.orchard ? '멈추면 도토리 나무를 심어요' : '빈 터 옆에 멈추면 초소가 생겨요';
       label(headText,guide+(p.high ? ' · '+HILL : ''));
       if(info) {
@@ -356,7 +363,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
         if(slot.need.title!==needWords) {slot.need.title=needWords;slot.need.setAttribute('aria-label',needWords);}
         const why=o.locked?'잠겨 있어요':o.limitReached?(tree?'나무는 한 그루만 심어요':'더 못 세워요'):!o.affordable?'도토리 '+number(o.shortfall)+'개 더':'';
         label(slot.why,why); visible(slot.why,!!why);
-        const action=info ? o.family===family?'현재 초소':'초소 바꾸기' : '카드 선택';
+        const action=info ? o.family===family?'현재 초소':'초소 바꾸기' : '눌러서 짓기';
         const name=[o.name,action,'도토리 '+number(o.cost)+'개',why].filter(Boolean).join(' · ');
         if(slot.b.getAttribute('aria-label')!==name) slot.b.setAttribute('aria-label',name);
         flag(slot.b,'unavailable',!!why);

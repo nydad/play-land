@@ -34,7 +34,7 @@ const families = ['sling','cannon','tree','trap','fountain','hive','shroom','mir
 const finales = [['boar'],['moleking'],['crowking'],['kingbeetle'],['boar','moleking'],
   ['crowking','kingbeetle'],['boar','moleking','crowking'],['bear']];
 const decorKinds = ['mapleOrange','mapleRed','mapleYellow','pine','bush','rock','mushroom','bigMushroom',
-  'leafPile','fence','hut','windmill','flowers','lantern','bunting','stump','log'];
+  'leafPile','fence','hut','windmill','flowers','lantern','bunting'];
 const statNames = {
   towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','traps','yield','crit'],
   heroStat: ['dmg','magnet','speed','auraR','cheer','ultCharge','honeyR','honeyCd','rallyT','rallyCd'],

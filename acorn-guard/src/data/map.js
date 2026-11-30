@@ -263,6 +263,9 @@ for (const { chapter } of regions) {
   if (chapter > 1) scatter(chapter, [0,60,70,64,100][chapter-1], trees, 'closed');
 }
 
+// Playtest 3.0.0 ("땅에 그루터기 같은 조형물은 헷갈리니가 치워주고"): stumps and logs looked like build sites.
+for (let i = decor.length-1; i >= 0; i--) if (decor[i].kind === 'stump' || decor[i].kind === 'log') decor.splice(i,1);
+
 export const MAP = {
   bounds, footprint, barn, heroStart, regions, paths, plots, water: [], bridges: [],
   barricades: forestGates(), burrows, decor, crateSpots,

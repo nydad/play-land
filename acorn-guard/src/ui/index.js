@@ -160,7 +160,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   game.append(starReels.node,starReels.mark);
   const settings=loadSettings();
   const comboCount=combo.firstElementChild,multi=combo.lastElementChild;
-  let s=null,simRef=null,generation=null,overview=true,showingTitle=false,paused=false,slow=0,lastPad=null;
+  let s=null,simRef=null,generation=null,overview=false,showingTitle=false,paused=false,slow=0,lastPad=null;
   let hudTime=0,trayAt=.03,worldAt=.06,mapAt=.09,recommended=null;
   let bossElapsed=0,bossPhase=null;
   let todoAt=0,todoLines=[];
@@ -303,7 +303,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   function reset(live,reason) {
     clearNotices();starReels.reset();input.clear();tray.close();world.reset();screens.reset();
-    setOverview(true);
+    // Playtest 3.0.0 ("전체화면에서 시작하는거 대장 화면으로 바꾸는거 … 못찾겠데"): play starts in the hero view.
+    setOverview(false);
     if(simRef!==getSim()) {cheerShown=false;openingTipShown=false;rushShown=false;}
     // A retry or a load starts the fight again: its gimmicks are told again.
     gimmicksSaid.clear();
@@ -452,7 +453,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'sell':mvp.sale(e.plotId);break;
       case 'checkpoint':if(live.mode==='story') mvp.checkpoint(getSim().checkpoints);break;
       case 'chapterStart':
-        learnedStage=e.chapter; learnedUntil=0; setOverview(true);
+        learnedStage=e.chapter; learnedUntil=0; setOverview(false);
         clearNotices(true);nextAbilityToast=0;screens.chapterStart(live);break;
       case 'chapterClear':mvp.finishChapter(e.chapter,e.stats.mvp);clearNotices(true);screens.chapterClear(e);break;
       case 'victory':mvp.finishChapter(live.chapter,live.stats.chapterStats.mvp);clearNotices(true);break;
@@ -572,7 +573,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'phase':
         if(!openingTipShown && e.prev==='chapterIntro' && live.chapter===1 && live.mode==='story' && e.phase==='wave') {
           openingTipShown=true;
-          enqueue('추천 터 옆에 잠깐 멈춰 보세요','','sling','toast',{duration:2000});
+          enqueue('추천 터 옆에서 초소 카드를 눌러 보세요','','sling','toast',{duration:2000});
         }
         break;
       case 'perkOffer':input.clear();break;

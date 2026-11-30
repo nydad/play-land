@@ -126,7 +126,7 @@ export function makeWorld(layer, tray, safe, project) {
   // #ui: the controls to keep clear of live beside the world layer and in the band above it.
   const root=layer.parentElement?.parentElement ?? document;
   let tagCount=0, pinCount=0, alertCount=0, fieldCount=0, width=0,height=0,left=0,right=0,top=0,bottom=0,trayHeight=0,measured=0;
-  let remeasure=false;
+  let remeasure=false, keepShown=0;
   const keepNodes=root.querySelectorAll('.ag-wallet,.ag-level,.ag-barn-pill,.ag-tools > button,.ag-skills > button,.ag-map-control,.ag-streak > *,.ag-wave-row > *,.ag-notice-slot > *');
   function measureKeep() {
     if (!remeasure) return;
@@ -243,10 +243,13 @@ export function makeWorld(layer, tray, safe, project) {
     if(s.barn.hp<30) targets.push({obj:s.barn,art:'barn',y:1});
     // v2.1: the recommended pad and the forecast burrows point from the screen edge (pointers.js).
     pointers.refresh(s,recommended);
-    // The HUD controls move (the tray opens, skill buttons come and go): re-measure them now and then, at the
-    // start of the next frame. Read here, after this frame's DOM writes, the rects forced a layout of the whole
-    // HUD, a frame-time spike twice a second (profile: the costliest UI call).
-    if(++measured%4===1) remeasure=true;
+    // The HUD controls move (the tray opens, skill buttons come and go): re-measure them at the start of the next
+    // frame. Read here, after this frame's DOM writes, the rects forced a layout of the whole HUD, a frame-time
+    // spike twice a second (profile: the costliest UI call). Now it runs when a control appears or disappears, and
+    // otherwise every few seconds for width changes (a longer wallet number).
+    let shown=0;
+    for(const n of keepNodes) shown=(shown*3+(n.hidden?1:2))|0;
+    if(shown!==keepShown || ++measured%16===1) {keepShown=shown;remeasure=true;}
   }
   function overlapsSign(x,y,count) {
     for(let i=0;i<count;i++) {

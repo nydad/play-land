@@ -134,13 +134,13 @@ export function addSlow(m,amount,duration) {
 // The hero startles underground animals within HERO.reveal (they stay revealed revealLinger s after). v2.1: a leaf trap
 // popping under a burrowed boss reveals it for TRAP.bossReveal s; the larger reveal wins.
 export function reveal(c) {
-  const nearby=c.grid.near(c.s.hero.x,c.s.hero.z,HERO.reveal,c.neighbors);
-  for (let i=0;i<nearby.length;i++) {
-    const m=c.mob.get(nearby[i]); m.reveal=Math.max(m.reveal,HERO.revealLinger);
-  }
-  const enemies=c.s.enemies;
+  const enemies=c.s.enemies, hero=c.s.hero;
   for (let i=0;i<enemies.length;i++) {
     const e=enemies[i], m=c.mob.get(e);
+    // Only burrowing species can consume the linger, including while surfaced.
+    if (!e.hidden && !e.revealed && !m.species.traits.includes('hidden')) continue;
+    if ((e.x-hero.x)**2+(e.z-hero.z)**2 <= (HERO.reveal+e.size)**2)
+      m.reveal=Math.max(m.reveal,HERO.revealLinger);
     const revealed=e.hidden && m.reveal>0;
     if (revealed!==e.revealed) { e.revealed=revealed; status(c,e,'revealed',revealed); }
     m.reveal=dec(m.reveal,DT);
@@ -154,7 +154,8 @@ export function moveEnemies(c) {
   c.grid.clear();
   for (let i=0;i<enemies.length;i++) {
     const e=enemies[i], m=c.mob.get(e), a=m.species;
-    m.knock=dec(m.knock,DT); m.mark=dec(m.mark,DT);
+    if (m.knock) m.knock=dec(m.knock,DT);
+    if (m.mark) m.mark=dec(m.mark,DT);
     if (e.bare && !(e.bare=dec(e.bare,DT))) status(c,e,'bare',false);
     // v2.1 mole beat: one beat on sim time for every digging animal on the map, so whole columns duck for `dig` s and
     // peek for `peek` s together (s.t is restored, so retries and reloads keep the phase). A trap pop throws one up for
@@ -166,12 +167,14 @@ export function moveEnemies(c) {
       if (hidden!==e.hidden) { e.hidden=hidden; status(c,e,hidden?'burrow':'surface',true); }
     }
     e.slow=0; m.heal=0;
-    let kept=0;
-    for (const slow of m.slows) {
-      e.slow=Math.max(e.slow,slow.amount); slow.t=dec(slow.t,DT);
-      if (slow.t) m.slows[kept++]=slow;
+    if (m.slows.length) {
+      let kept=0;
+      for (const slow of m.slows) {
+        e.slow=Math.max(e.slow,slow.amount); slow.t=dec(slow.t,DT);
+        if (slow.t) m.slows[kept++]=slow;
+      }
+      m.slows.length=kept;
     }
-    m.slows.length=kept;
     const trait=m.tierRow.trait;
     let speed=a.speed*m.tierRow.speed;
     if (trait==='enrage') {
@@ -207,13 +210,17 @@ export function moveEnemies(c) {
     // Knockback later in the tick can only move a body away from the door.
     if (e.d>=route.length || e.hp<=0) needsSweep=true;
     // Control recovery (D3): a thaw or a stun ending grants controlImmune s against both.
-    m.controlImmune=dec(m.controlImmune,DT); m.flinch=dec(m.flinch,DT);
+    if (m.controlImmune) m.controlImmune=dec(m.controlImmune,DT);
+    if (m.flinch) m.flinch=dec(m.flinch,DT);
     if (e.frozen || e.stunned) m.stopT+=DT;
     if (e.frozen && !(e.frozen=dec(e.frozen,DT))) { status(c,e,'frozen',false); m.controlImmune=STATUS.controlImmune; }
     if (e.stunned && !(e.stunned=dec(e.stunned,DT))) { status(c,e,'stun',false); m.controlImmune=STATUS.controlImmune; }
     if (e.wet && !(e.wet=dec(e.wet,DT))) status(c,e,'wet',false);
-    m.charge=dec(m.charge,DT); e.hitT=Math.min(99,e.hitT+DT); e.spawnT+=DT;
-    e.abilityT=dec(e.abilityT,DT); if (!e.abilityT) e.ability=null;
+    if (m.charge) m.charge=dec(m.charge,DT);
+    if (e.hitT!==99) e.hitT=Math.min(99,e.hitT+DT);
+    e.spawnT+=DT;
+    if (e.abilityT) e.abilityT=dec(e.abilityT,DT);
+    if (e.ability && !e.abilityT) e.ability=null;
     c.grid.add(e);
     if (e.type==='ladybug' && e.hp>0 && !e.frozen && !e.stunned) healers[healerCount++]=e;
   }

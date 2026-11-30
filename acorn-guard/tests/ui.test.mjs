@@ -132,6 +132,19 @@ test('the stage briefing announces each newly grown burrow and introduces the gl
   }
 });
 
+test('a late stage briefing says how much tougher the animals are and opens no new sites',t=>{
+  setupDom(t);
+  const sim=createSim({holdIntro:true});
+  for(const chapter of [8,9,12,20]) {
+    Object.assign(sim.state,{chapter,phase:'chapterIntro',unlocked:CHAPTERS.slice(0,chapter).flatMap(ch=>ch.unlock)});
+    const {overlay}=screensFor(sim), line=chapterBrief(chapter).lateLine;
+    assert.equal(!!overlay.find(n=>n.children.includes(line)) && !!line,chapter>8);
+    assert.equal(!!overlay.find(n=>n.children.includes('새 터 2곳이 열렸어요')),chapter<=8);
+    assert.equal(!!overlay.find(n=>n.children.includes('빈 터에 초소를 먼저 채우고, 남는 도토리로 별을 올려요.')),chapter>8);
+    assert.ok(overlay.find(n=>n.children.includes(CHAPTERS[chapter-1].intro)) || overlay.find(n=>String(n.textContent).includes(CHAPTERS[chapter-1].intro)));
+  }
+});
+
 test('the next stage opens its briefing and its confirm button releases the build phase', t => {
   setupDom(t);
   const sim=createSim({holdIntro:true}),s=sim.state;

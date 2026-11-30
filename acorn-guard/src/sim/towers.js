@@ -89,9 +89,9 @@ function onPad(c,p) {
   return p && (c.s.hero.x-p.padX)**2+(c.s.hero.z-p.padZ)**2 <= c.foot.padRadius**2;
 }
 // v2.1.1: with nearTowers (the game's setting) the hero is at the open plot whose centre is nearest within
-// FOOTPRINT.nearRadius, so walking up to a tower or an empty plot from any side opens it. Where no plot is that
-// close the old pad circle still counts, so a bot standing on a pad works as before. Without nearTowers (the
-// measurement tools) only the pad counts.
+// FOOTPRINT.nearRadius, so walking up to a tower or an empty plot from any side opens it; the pads are gone from
+// the field and no longer count (a bot then stands inside the ring, bot.js). Without nearTowers (the measurement
+// tools) only the pad counts, as before.
 function plotAt(c) {
   if (c.nearTowers) {
     const h=c.s.hero, r2=c.foot.nearRadius**2;
@@ -101,10 +101,25 @@ function plotAt(c) {
       const d=(h.x-p.x)**2+(h.z-p.z)**2;
       if (d<=r2 && d<best) { near=p; best=d; }
     }
-    if (near) return near;
+    return near;
   }
   for (const p of c.s.plots) if (p.open && onPad(c,p)) return p;
   return null;
+}
+// v2.1.1: building beside the plot lets the hero stand on it, and the new tower would then hold him inside its
+// footprint (walkable() refuses every step). Step him just outside it, straight out from the centre, or towards
+// the plot's pad (open ground for every plot) when that spot is blocked or he stands on the centre.
+function clearOfTower(c,p) {
+  const h=c.s.hero, r=c.foot.tower+c.foot.hero;
+  const dx=h.x-p.x, dz=h.z-p.z, d=Math.hypot(dx,dz);
+  if (d>=r) return;
+  const out=r+1e-3;
+  let x=p.x+dx/d*out, z=p.z+dz/d*out;
+  if (!(d>1e-6) || !walkable(c,x,z)) {
+    const px=p.padX-p.x, pz=p.padZ-p.z, pd=Math.hypot(px,pz);
+    x=p.x+px/pd*out; z=p.z+pz/pd*out;
+  }
+  h.x=x; h.z=z;
 }
 export function wake(c) {
   const consumeBoost=boostPhase(c.s.phase) && !c.replayCountdown;
@@ -151,7 +166,9 @@ export function pads(c) {
   if (!pad || c.padId !== pad.id) { h.padDwell = 0; h.armT = 0; h.padPlotId = null; c.sellHold = null; }
   c.padId = pad?.id ?? null;
   if (!pad) return;
-  h.padDwell = Math.min(PAD.dwell,h.padDwell+DT);
+  // v2.1.1: beside a plot the sheet waits until the hero slows down (PAD.nearSlow), or lingers (PAD.passDwell).
+  const rate = c.nearTowers && h.padPlotId !== pad.id && h.speed >= PAD.nearSlow ? PAD.dwell/PAD.passDwell : 1;
+  h.padDwell = Math.min(PAD.dwell,h.padDwell+DT*rate);
   if (h.padDwell >= PAD.dwell-1e-9) h.padPlotId = pad.id;
   const t = c.towerById.get(pad.towerId);
   if (!t || h.speed >= PAD.still || c.sellHold === pad.id) { h.armT = 0; return; }
@@ -234,6 +251,7 @@ export function padCommand(c,cmd) {
       range:0,targetMode:TOWERS[o.family].target ?? 'first',dmgDealt:0,kills:0,invested:o.cost,buildT:0 };
     c.s.money -= o.cost; p.towerId = tower.id; c.s.hero.armT = 0;
     c.s.towers.push(tower); c.towerById.set(tower.id,tower); auras(c);
+    if (c.nearTowers) clearOfTower(c,p);
     c.emit('build',{plotId:p.id,towerId:tower.id,family:o.family}); return;
   }
   if (!t) return 'empty';

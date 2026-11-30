@@ -30,6 +30,14 @@ const lengths = new Map(MAP.paths.map(p => [p.id,p.points.slice(1).reduce((sum,[
 const cards = new Map(PERKS.map(p=>[p.id,p]));
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const pad = p => ({ x:p.padX, z:p.padZ, radius:0.45, key:p.id });
+// v2.1.1: on a nearTowers sim (the game) pads no longer count; stand inside the plot's ring on the pad side,
+// 1.55 m out (a tower blocks within 1.35, the ring ends at 1.75), where the ground is open for every plot. The
+// grid keeps 1.5 m clear of towers and snaps to 0.5 m cells, so the last step there is walked straight (direct).
+const BESIDE = 1.55;
+const beside = p => {
+  const dx=p.padX-p.x, dz=p.padZ-p.z, d=Math.hypot(dx,dz);
+  return { x:p.x+dx/d*BESIDE, z:p.z+dz/d*BESIDE, radius:0.18, key:p.id, direct:true };
+};
 const remaining = e => (lengths.get(e.pathId) ?? 100)-e.d;
 // v2: trees grow on the orchard plots (T1, T2) only.
 const homeOpening = [['N3','sling'],['N2','cannon'],['T1','tree'],['N5','sling'],['N7','cannon'],['N11','sling']];
@@ -354,7 +362,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     const job=nextJob();
     if (job) {
       const p=plots.get(job.id);
-      if (s.hero.padPlotId===p.id && distance(s.hero,{x:p.padX,z:p.padZ})<=0.85) {
+      if (s.hero.padPlotId===p.id && (sim.nearTowers || distance(s.hero,{x:p.padX,z:p.padZ})<=0.85)) {
         if (job.replace) {
           if (job.holdAt==null) {
             if (sim.cmd({type:'holdSell',plotId:p.id,on:true}).ok) job.holdAt=s.t;
@@ -369,7 +377,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
           else if (sim.manualUpgrade) sim.cmd({type:'upgrade',plotId:p.id});
         }
       } else if (job.replace) job.holdAt=null;
-      return pad(p);
+      return sim.nearTowers ? beside(p) : pad(p);
     }
     if (s.chapter===5 && s.barn.hp<65) {
       const bird=s.enemies.find(e=>e.flying && e.elite && !e.boss);
@@ -443,7 +451,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     }
     if (replan<=0) { path=nav.route(h,goal); replan=0.5; }
     while (path.length && distance(h,path[0])<0.22) path.shift();
-    const p=path[0];
+    const p=path[0] ?? (goal.direct && distance(h,goal)<1.2 ? goal : null);
     if (!p) { sim.setMove(0,0); moving=false; return; }
     const dx=p.x-h.x, dz=p.z-h.z;
     const speed=walkSpeed();

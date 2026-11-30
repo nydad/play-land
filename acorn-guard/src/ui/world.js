@@ -1,4 +1,5 @@
 import { MAP, ORCHARD_IDS } from '../data/map.js';
+import { FOOTPRINT } from '../data/constants.js';
 import { HILL } from '../art/index.js';
 import { roadColor, roadsInPlay } from '../view/roads.js';
 import { icon,towerColors } from './icons.js';
@@ -181,24 +182,24 @@ export function makeWorld(layer, tray, safe, project) {
     for(const p of s.plots) {
       const suggested=p.id===recommended;
       const orchard=ORCHARD_IDS.has(p.id);
-      // v2.1: an empty orchard or hill plot close by names itself above the plot (the field tag); its pad
-      // tag then only keeps the 추천 band, if it has one.
-      const field=p.open && p.towerId==null && (orchard || p.high) &&
-        Math.min((p.x-s.hero.x)**2+(p.z-s.hero.z)**2,(p.padX-s.hero.x)**2+(p.padZ-s.hero.z)**2)<=FIELD_R**2;
+      // v2.1: an empty orchard or hill plot close by names itself above the plot (the field tag); its plot
+      // tag then only keeps the 추천 band, if it has one. v2.1.1: not while the hero stands at it (the sheet names it).
+      const field=p.open && p.towerId==null && (orchard || p.high) && s.hero.padPlotId!==p.id &&
+        (p.x-s.hero.x)**2+(p.z-s.hero.z)**2<=FIELD_R**2;
       if(field) fields.push(p);
-      if(!p.open || (!suggested && (p.padX-s.hero.x)**2+(p.padZ-s.hero.z)**2>196)) continue;
+      if(!p.open || (!suggested && (p.x-s.hero.x)**2+(p.z-s.hero.z)**2>196)) continue;
       const t=towerMap.get(p.towerId);
       const info=t ? sim.towerInfo(t.id) : null;
       const n=tagAt(near.length);
       // Lv5 pads are everywhere late in the game: a short tag, the full hint only right next to it.
-      const close=(p.padX-s.hero.x)**2+(p.padZ-s.hero.z)**2<=16;
+      const close=(p.x-s.hero.x)**2+(p.z-s.hero.z)**2<=16;
       // v2: orchard plots say so; upgrades and boosts are bought with the panel button (U). v2.1: so do hills.
       let tag=orchard ? '+ 나무 터' : p.high ? '+ 언덕 터' : '+ 짓기';
       if(info?.boostable) tag=close?'가속 버튼으로 10초':'가속';
       else if(info?.level===5) tag='최고 단계';
       else if(info?.branchChoice) tag='갈래 선택';
       else if(info) {
-        // "강화 240 · 초당 피해 +56%" next to the pad, "강화 240 · +56%" from afar (§20.12).
+        // "강화 240 · 초당 피해 +56%" up close, "강화 240 · +56%" from afar (§20.12).
         const nextDps=Number.isFinite(info.next?.dps) ? info.next.dps : info.nextPreview?.dps;
         const pct=!(info.dps>0) ? 0 : Number.isFinite(info.next?.dpsGain) ? Math.round(info.next.dpsGain*100) :
           nextDps>0 ? Math.round((nextDps/info.dps-1)*100) : 0;
@@ -244,7 +245,8 @@ export function makeWorld(layer, tray, safe, project) {
     box.x0=x0; box.x1=x1; box.y0=y0; box.y1=y1;
     taken.length=0;
     for(let i=0;i<near.length;i++) {
-      const p=near[i], n=tags[i], pos=project(p.padX,.42,p.padZ);
+      // v2.1.1: the tag stands at the front of the plot's ring (the camera looks from +z), where the pad was.
+      const p=near[i], n=tags[i], pos=project(p.x,.42,p.z+FOOTPRINT.nearRadius);
       visible(n,n.firstChild.hidden ? pos.onScreen && !n.children[1].hidden : inside(pos));
       if(pos.onScreen) place(n,pos.x,pos.y);
     }

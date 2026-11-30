@@ -95,7 +95,7 @@ function boot() {
   }
   function endlessSaveInfo() {
     const entry = saves.readEntry('endless');
-    return entry ? { wave: entry.checkpoint.wave.next - ENDLESS.offset } : null;
+    return entry ? { wave: entry.checkpoint.wave.next - ENDLESS.offset, difficulty: entry.sim.state.difficulty } : null;
   }
   function titleData() {
     const saved = saves.readEntry();
@@ -105,7 +105,7 @@ function boot() {
     const endlessUnlocked = Object.values(bests).some(row => row.total !== null);
     return { hasSave: !!cp, saveInfo: cp ? {
       chapter: cp.cleared ? cp.cleared + 1 : cp.chapter,
-      waveIndex: cp.cleared ? 0 : cp.wave.latestIndex + 1,
+      waveIndex: cp.cleared ? 0 : cp.wave.latestIndex + 1, difficulty: saved.sim.state.difficulty,
     } : null, endless: { unlocked: endlessUnlocked || !!forest, save: forest } };
   }
   function title() {

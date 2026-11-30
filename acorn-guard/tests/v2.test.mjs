@@ -734,8 +734,55 @@ test('v2.1.1 nearTowers: standing next to a plot or its tower opens it from any 
     assert.equal(at(tools, x, z), padSide ? 'N3' : null, 'the tools still need the pad');
   }
   assert.equal(game.cmd({ type: 'upgrade', plotId: 'N3' }).reason === 'notOnPad', false);
-  // The pad itself still counts (2.25 m out, beyond the ring), and a step past the ring on the far side does not.
-  assert.equal(at(game, p.padX, p.padZ), 'N3');
+  // The old pad spot (2.25 m out) opens nothing in the game, where no pad is drawn; the tools still use it.
+  assert.equal(at(game, p.padX, p.padZ), null);
   assert.equal(at(tools, p.padX, p.padZ), 'N3');
   assert.notEqual(at(game, p.x - ux * (R + 0.3), p.z - uz * (R + 0.3)), 'N3');
+});
+
+// The sheet must not flash open while the hero runs past plots (PAD.nearSlow, PAD.passDwell).
+test('v2.1.1 nearTowers: running past a plot opens nothing; stopping beside it opens it', () => {
+  const sim = createSim({ seed: 1, nearTowers: true, manualUpgrade: true }), s = sim.state;
+  ok(sim, { type: 'skipIntro' });
+  // z = -12 runs 1 m beside N3 (-2,-13) through open ground from x = -6 to 2.
+  Object.assign(s.hero, { x: -6, z: -12 });
+  sim.setMove(1, 0);
+  const seen = new Set();
+  for (let i = 0; i < 60; i++) { sim.step(DT); if (s.hero.padPlotId) seen.add(s.hero.padPlotId); }
+  assert.ok(s.hero.x > 1, 'the hero ran the whole line: ' + s.hero.x);
+  assert.deepEqual([...seen], []);
+  sim.setMove(0, 0);
+  Object.assign(s.hero, { x: -2, z: -12 });
+  for (let i = 0; i < 10; i++) sim.step(DT);
+  assert.equal(s.hero.padPlotId, 'N3');
+});
+
+// Review of v2.1.1: building with the hero on the plot used to shut him inside the new tower for good.
+test('v2.1.1 nearTowers: building while standing on the plot steps the hero out of the tower', () => {
+  const block = FOOTPRINT.tower + FOOTPRINT.hero;
+  for (const [ox, oz] of [[0, 0], [0.5, -0.3]]) {
+    const sim = createSim({ seed: 1, nearTowers: true, manualUpgrade: true }), s = sim.state;
+    ok(sim, { type: 'skipIntro' });
+    const p = s.plots.find(x => x.id === 'N3');
+    Object.assign(s.hero, { x: p.x + ox, z: p.z + oz });
+    for (let i = 0; i < 30; i++) sim.step(DT);
+    ok(sim, { type: 'build', plotId: 'N3', family: 'sling' });
+    const d = Math.hypot(s.hero.x - p.x, s.hero.z - p.z);
+    assert.ok(d >= block && d <= FOOTPRINT.nearRadius, `out of the tower, still beside it: ${d}`);
+    for (let i = 0; i < 5; i++) sim.step(DT);
+    assert.equal(s.hero.padPlotId, 'N3', 'the panel stays open');
+    const ux = (s.hero.x - p.x) / d, uz = (s.hero.z - p.z) / d, x0 = s.hero.x, z0 = s.hero.z;
+    sim.setMove(ux, uz);
+    for (let i = 0; i < 30; i++) sim.step(DT);
+    assert.ok(Math.hypot(s.hero.x - x0, s.hero.z - z0) > 2, 'and he can walk away');
+  }
+});
+
+// The in-game bot (?bot=, the dock) on a nearTowers sim stands inside the ring and keeps building.
+test('v2.1.1 nearTowers: a bot on a game sim still builds and upgrades', () => {
+  const sim = createSim({ seed: 3, nearTowers: true, manualUpgrade: true }), s = sim.state, bot = createBot(sim, { skill: 'normal' });
+  for (let i = 0; i < 60 * 60 * 4; i++) { bot.tick(DT); sim.step(DT); }
+  assert.ok(s.towers.length >= 5, 'towers ' + s.towers.length);
+  assert.ok(s.towers.some(t => t.level >= 2), 'upgrades');
+  assert.ok(s.wave.latest >= 4, 'wave ' + s.wave.latest);
 });

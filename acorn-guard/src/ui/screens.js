@@ -17,6 +17,8 @@ export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-END
 const perkById=new Map(PERKS.map(p=>[p.id,p]));
 const traits={fast:'빠름',swarm:'떼',flying:'하늘',hidden:'숨어 옴',armored:'갑옷',rolling:'구르기',healer:'회복',transform:'변신',thief:'도둑',event:'황금 친구',boss:'보스'};
 const rarityName={common:'보통',rare:'귀함',epic:'전설'};
+// v2.1.1 plays 보통 only; a save started on 쉬움 or 어려움 in v2.1.0 still plays at it, and its card says so.
+const legacyLevel=key=>({easy:'쉬움',hard:'어려움'})[key];
 const settingNames={sound:'소리',music:'음악',shake:'흔들림',flash:'번쩍임',vibrate:'진동'};
 const perkImages={allDmg:'sling',allRange:'sniper',heroDmg:'hero',magnet:'acorn',speed:'hero',auraRange:'hero',waveBonus:'tree',discount:'market',wetShock:'shroom',shatter:'freeze',plague:'hornet',shrapnel:'burst',mark:'trap',cheer:'hero',ultCharge:'ult',acornValue:'acorn',goldChance:'goldtree',crit:'sniper',chainPop:'burst',bossHunter:'bear',doubleShot:'rapid',blessing:'leaf',goldenAcorn:'goldtree'};
 // Honey cards (§20.18) arrive with the sim's ids; recognise them by id or stat.
@@ -128,7 +130,7 @@ export function makeScreens(overlay, game, api) {
       const save=titleData.saveInfo;
       if(save) {
         const progress=save.waveIndex===0?'준비 중':'웨이브 '+(save.waveIndex+1)+' 전';
-        c.append(el('small','','('+save.chapter+'장 · '+progress+')'));
+        c.append(el('small','','('+[save.chapter+'장',progress,legacyLevel(save.difficulty)].filter(Boolean).join(' · ')+')'));
       }
       delete main.dataset.initial;c.dataset.initial='';panel.append(c);
     }
@@ -152,7 +154,7 @@ export function makeScreens(overlay, game, api) {
   function endlessButtons(save,backTo,compact=false) {
     const again=()=>newRun('endless',backTo);
     if(save) {
-      const progress='(웨이브 '+save.wave+')';
+      const progress='('+['웨이브 '+save.wave,legacyLevel(save.difficulty)].filter(Boolean).join(' · ')+')';
       const resume=()=>menu({action:'endless',resume:true});
       if(compact) {
         const box=el('div','ag-forest'),go=button('이어 하기',resume,'ag-gold'),fresh=button('새로 시작',again,'ag-gold');

@@ -188,21 +188,32 @@ export class Village {
       rec.empty = empty;
     }
     if (!p.open) return;
-    // The ring around the plot is where the hero stands to open it (FOOTPRINT.nearRadius); a hill's ring lies
-    // on the field just past the mound's foot.
+    // The ring around the plot is where the hero stands to open it (FOOTPRINT.nearRadius). On a hill it lies on
+    // the mound's apron at the height of the middle of its band (the slope eases out to the field there).
     const on = h.padPlotId === p.id,
-      ring = p.high ? HILL.foot + 0.14 : NEAR_RING;
+      ring = NEAR_RING;
+    if (rec.ringY === undefined) rec.ringY = p.high ? this.apron(p) : 0;
+    const y = rec.ringY;
     if (on) {
-      this.fx.mark(p.x, 0.05, p.z, ring, 0x92ecff, 0.61, 0.93);
+      this.fx.mark(p.x, y + 0.05, p.z, ring, 0x92ecff, 0.61, 0.93);
       if (t) {
-        this.fx.mark(p.x, 0.06, p.z, ring - 0.1, 0xa5edff, 0.95, 0.92, h.armT / 0.8);
+        this.fx.mark(p.x, y + 0.06, p.z, ring - 0.1, 0xa5edff, 0.95, 0.92, h.armT / 0.8);
         if (t.range > 0) this.fx.mark(t.x, 0.055, t.z, t.range, 0x93c9ee, 0.24, 0.985);
       }
     }
     if (this.recommend === p.id) {
       const pulse = 0.5 + 0.5 * Math.sin(time * 4);
-      this.fx.mark(p.x, 0.065, p.z, ring + 0.13 * pulse, 0xffcc36, 0.53 + 0.35 * pulse, 0.92);
+      this.fx.mark(p.x, y + 0.065, p.z, ring + 0.13 * pulse, 0xffcc36, 0.53 + 0.35 * pulse, 0.92);
     }
+  }
+  // The ground under the middle of a hill plot's ring band (the mound is round: the highest of eight samples).
+  apron(p) {
+    let top = 0;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4, r = NEAR_RING * 0.965;
+      top = Math.max(top, this.terrain.height(p.x + r * Math.cos(a), p.z + r * Math.sin(a)));
+    }
+    return top;
   }
   update(s, dt, time, overview) {
     this.frame++;

@@ -434,8 +434,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     s=live;
     const feverStarts=feverCues(events,live);
     const ending=events.some(e=>e.type==='chapterClear' || e.type==='victory');
+    let strongestBite=null;
     for(const e of events) switch(e.type) {
-      case 'reset': reset(live,e.reason);break;
+      case 'reset': strongestBite=null;reset(live,e.reason);break;
       case 'sell':mvp.sale(e.plotId);break;
       case 'checkpoint':if(live.mode==='story') mvp.checkpoint(getSim().checkpoints);break;
       case 'chapterStart':
@@ -517,8 +518,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
           const bite=enemy.bite;
           enqueue('곳간이 크게 털렸어요 −'+bite,'',e.enemy,'bite',{overModal:true});
         }
-        haptic(45);feedback(barn,'danger');
-        barnHit(e.type==='bossLeak' ? Math.max(4,enemy?.bite ?? 4) : (e.bite ?? enemy?.bite ?? 1));
+        const bite=e.type==='bossLeak' ? Math.max(4,enemy?.bite ?? 4) : (e.bite ?? enemy?.bite ?? 1);
+        strongestBite=Math.max(strongestBite ?? 0,bite);
         break;
       }
       case 'rush':
@@ -564,6 +565,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         }
         break;
       case 'perkOffer':input.clear();break;
+    }
+    if(strongestBite!==null) {
+      haptic(45);feedback(barn,'danger');barnHit(strongestBite);
     }
     // Enter frozen phases even when the same batch also includes a wave or a reset.
     if(!showingTitle) screens.sync(live);

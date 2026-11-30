@@ -75,7 +75,7 @@ export function createView(canvas, options = {}) {
     // Honey pools live in the view from their event; enemies read the same list for the amber tint.
     pools = enemies.pools,
     heroShots = new Map();
-  let latestWave = 0, lastSimTime = 0, lastMultiStop = -Infinity, digs = 0;
+  let latestWave = 0, lastSimTime = 0, lastMultiStop = -Infinity, digs = 0, barnPulsed = false;
   let previewPlot = null, previewRange = 0;
   let horn = null;
   let gen = null,
@@ -351,16 +351,10 @@ export function createView(canvas, options = {}) {
           (e.x-blast.x)**2+(e.z-blast.z)**2 <= (blast.r+(enemy?.size ?? 1.8))**2 ? blast : null;
         const def = ENEMIES[enemy?.enemy ?? enemy?.type];
         const maxHp = enemy?.maxHp ?? (def?.hp ?? e.dmg)*s.wave.hpMul*(enemy?.elite ? 4 : 1);
-        numbers.add(
-          e.id,
-          e.dmg,
-          group?.x ?? e.x,
-          y,
-          group?.z ?? e.z,
-          e.crit ? 'crit' : e.blocked || e.resist ? 'blocked' : e.dtype === 'poison' ? 'poison' : 'normal',
-          e.blocked,
-          maxHp, !!group, !!e.resist,
-        );
+        const style = e.crit ? 'crit' : e.blocked || e.resist ? 'blocked' : e.dtype === 'poison' ? 'poison' : 'normal';
+        const boss = enemy?.boss || bossIds.has(e.id);
+        if (group && !boss) numbers.addBlast(group, e.dmg, y, style, e.blocked, maxHp, !!e.resist);
+        else numbers.add(e.id, e.dmg, e.x, y, e.z, style, e.blocked, maxHp, false, !!e.resist, boss);
         enemies.hit(e.id);
         if (e.by==='log') {
           enemies.hop([e.id]);
@@ -375,7 +369,7 @@ export function createView(canvas, options = {}) {
           heroShots.delete(e.id);
           enemies.stagger(e.id);
         }
-        fx.hit(e, y - height * 0.25);
+        fx.hit(e, y - height * 0.25, group);
         if (e.crit && (enemy?.boss || bossIds.has(e.id))) {
           feel.hitStop();
           feel.bump(FEEL.bossHit);
@@ -551,9 +545,12 @@ export function createView(canvas, options = {}) {
         if (e.type === 'leak' && ENEMIES[e.enemy]?.boss) break;
         enemies.leak(e, s, locations.get(e.id));
         feel.bump(e.type === 'bossLeak' ? FEEL.maxFrameTrauma : FEEL.leak * Math.min(1.5, Math.sqrt((e.bite || 1) / 2)));
-        fx.burst('chip', s.barn.x, 1.4, s.barn.z, 5, 0xb88253, 2);
         // A leak must read as damage: a red pulse around the barn and the bite above it (§20 threat feedback).
-        fx.ring(s.barn.x, s.barn.z, MAP.barn.r + 1.1, 0xff4b36, 0.5, 0.84);
+        if (!barnPulsed) {
+          fx.burst('chip', s.barn.x, 1.4, s.barn.z, 5, 0xb88253, 2, true);
+          fx.ring(s.barn.x, s.barn.z, MAP.barn.r + 1.1, 0xff4b36, 0.5, 0.84);
+          barnPulsed = true;
+        }
         if (e.type === 'leak' && e.bite > 0)
           numbers.add('barn', e.bite, s.barn.x, terrain.height(s.barn.x, s.barn.z) + 3.4, s.barn.z, 'bite', false, s.barn.maxHp);
         break;
@@ -680,9 +677,13 @@ export function createView(canvas, options = {}) {
       }
     blast = null;
     digs = 0;
+    barnPulsed = false;
+    fx.beginFrame(stage.economy);
+    const low = stage.quality === 'low' || (stage.quality === 'auto' && stage.level >= 4);
+    numbers.setBudget(stage.economy, low ? 1 : stage.economy ? 1.25 : 1.5);
     for (const w of s.wave.running) if (w.mod === 'gold') goldWaves.add(w.globalIndex);
     for (let i = 0; i < pending.length; i++) event(pending[i], s, i);
-    for (const [id, at] of heroShots) if (clock - at > FEEL.heroShotWindow) heroShots.delete(id);
+    for (const id of heroShots.keys()) if (clock - heroShots.get(id) > FEEL.heroShotWindow) heroShots.delete(id);
     for (const id of goldWaves) {
       let alive = false;
       for (const w of s.wave.running) if (id === w.globalIndex) { alive = true; break; }

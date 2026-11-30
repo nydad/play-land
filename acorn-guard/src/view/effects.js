@@ -67,10 +67,10 @@ function decalMaterial() {
     vertexShader: `attribute vec3 aMark;varying vec3 mark;varying vec3 tint;varying vec2 v;
       void main(){v=uv*2.-1.;mark=aMark;tint=instanceColor;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
     fragmentShader: `varying vec2 v;varying vec3 mark,tint;
-      void main(){float r=length(v),aa=max(.008,fwidth(r));float alpha=1.-smoothstep(1.-aa,1.,r);
+      void main(){float r=length(v),aa=max(.008,fwidth(r));if(r>=1.)discard;
+      float alpha=1.-smoothstep(1.-aa,1.,r);
       if(mark.x>0.)alpha*=smoothstep(mark.x-aa,mark.x+aa,r);else alpha*=1.-smoothstep(.28,1.,r);
-      float angle=fract(atan(v.x,-v.y)/6.2831853+1.);
-      if(angle>mark.y)discard;
+      if(mark.y<1. && fract(atan(v.x,-v.y)/6.2831853+1.)>mark.y)discard;
       gl_FragColor=vec4(tint,alpha*mark.z);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -198,6 +198,19 @@ export class Effects {
     this.time = 0;
     this.firework = 0;
     this.stride = 0;
+    this.markMatrix = new THREE.Matrix4();
+    this.beginFrame(false);
+  }
+  beginFrame(economy) {
+    this.economy = economy;
+    this.liveLimit = economy ? 600 : FEEL.maxParticles;
+    this.remaining = Math.round((economy ? 96 : 384) * this.feel.motion);
+    this.lastHitBlast = null;
+  }
+  room(priority) {
+    // Leave room for a critical hit or reward arriving after the horde's ordinary impacts.
+    const reserve = priority ? 0 : 16;
+    return Math.max(0, Math.min(this.liveLimit - this.particles.length, this.remaining) - reserve);
   }
   reset() {
     this.pin.visible = false;
@@ -227,10 +240,11 @@ export class Effects {
       this.toCamera.subVectors(this.camera.position, this.pin.position).normalize();
       this.pin.position.addScaledVector(this.toCamera, 0.92);
     }
-    this.pin.scale.setScalar((overview ? 32 : 22) * 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / window.innerHeight);
+    this.pin.scale.setScalar((overview ? 32 : 22) * 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) / this.cameraFollow.h);
   }
-  particle(kind, x, y, z, vx, vy, vz, tint, size, life, g) {
-    if (this.particles.length >= FEEL.maxParticles) return;
+  particle(kind, x, y, z, vx, vy, vz, tint, size, life, g, priority = false) {
+    if (!this.room(priority)) return;
+    this.remaining--;
     const p = this.free.pop() || {};
     p.kind = kind;
     p.x = x;
@@ -247,7 +261,9 @@ export class Effects {
     p.spin = rand() * TAU;
     this.particles.push(p);
   }
-  burst(kind, x, y, z, count, tint, speed = 1) {
+  burst(kind, x, y, z, count, tint, speed = 1, priority = false) {
+    count = Math.min(count, this.room(priority));
+    if (!count || (this.economy && !priority && !this.cameraFollow.project(x,y,z).onScreen)) return;
     const [size, life, g] = PARTICLE_PROFILE[kind];
     for (let i = 0; i < count; i++) {
       const a = rand() * TAU,
@@ -263,13 +279,13 @@ export class Effects {
         tint,
         size * (0.65 + rand() * 0.8),
         life * (0.75 + rand() * 0.55),
-        g,
+        g, priority,
       );
     }
   }
   mark(x, y, z, r, tint, alpha = 0.7, inner = 0.9, fraction = 1) {
     if (r <= 0 || alpha <= 0 || fraction <= 0) return;
-    const i = this.ringLayer.add(place(x, y, z, r, 1, r), tint);
+    const i = this.ringLayer.add(this.markMatrix.makeScale(r, 1, r).setPosition(x, y, z), tint);
     this.ringLayer.mesh.geometry.attributes.aMark.setXYZ(i, inner, Math.min(1, fraction), alpha);
   }
   ring(x, z, r, tint, life = 0.4, inner = 0.87, y = 0.067) {
@@ -306,18 +322,18 @@ export class Effects {
   }
   jackpot(e, ground) {
     const {x, z} = e;
-    this.sparkles(x, ground + 0.72, z, e.tier === 'gold' ? 7 : 14, 2.4);
+    this.sparkles(x, ground + 0.72, z, e.tier === 'gold' ? 7 : 14, 2.4, false, 0, true);
     if (e.tier === 'gold') {
-      this.particle('coin', x, ground + 0.4, z, 0, 3.5, 0, 0xffffff, 2.5, 0.65, 9);
+      this.particle('coin', x, ground + 0.4, z, 0, 3.5, 0, 0xffffff, 2.5, 0.65, 9, true);
       return;
     }
-    const count = FEEL.fountainCoins + (e.tier === 'mega' ? 7 : 0);
+    const count = Math.min(FEEL.fountainCoins + (e.tier === 'mega' ? 7 : 0), this.room(true));
     const start = rand() * TAU;
     for (let i = 0; i < count; i++) {
       const a = start + i * 2.39996, speed = 1.1 + rand() * 2.6;
       const vy = 3.9 + rand() * 3;
       this.particle('coin', x, ground + 0.4, z, Math.cos(a) * speed, vy,
-        Math.sin(a) * speed, 0xffffff, 1.35 + rand() * 0.75, vy / 6.5, 13);
+        Math.sin(a) * speed, 0xffffff, 1.35 + rand() * 0.75, vy / 6.5, 13, true);
     }
     this.ring(x, z, 2.3, 0xffce51, 0.48, 0.92, ground + 0.06);
   }
@@ -404,10 +420,14 @@ export class Effects {
     if (fever) this.burst('star', x, y, z, 2, color, 1.45);
     this.burst(water ? 'drop' : 'smoke', x, y, z, e.family === 'cannon' ? 4 : 1, water ? color : 0xe2c8a4, 0.65);
   }
-  hit(e, y) {
+  hit(e, y, blast) {
+    if (this.economy && blast && !e.crit) {
+      if (this.lastHitBlast === blast) return;
+      this.lastHitBlast = blast;
+    }
     const [kind, color] = HIT_PARTICLES[e.dtype] ?? HIT_PARTICLES.phys;
-    this.burst(kind, e.x, y, e.z, e.crit || e.big ? 5 : 2, color, e.big ? 2.4 : 1.3);
-    if (e.dtype === 'phys' && e.crit) this.burst('star', e.x, y, e.z, 2, 0xffe277, 2);
+    this.burst(kind, e.x, y, e.z, e.crit || e.big ? 5 : 2, color, e.big ? 2.4 : 1.3, e.crit);
+    if (e.dtype === 'phys' && e.crit) this.burst('star', e.x, y, e.z, 2, 0xffe277, 2, true);
   }
   explode(e) {
     const { x, z, r, power } = e;
@@ -426,13 +446,15 @@ export class Effects {
     const count = big ? FEEL.starsMax : FEEL.starsMin + Math.floor(rand() * 5);
     this.sparkles(x, y + 0.36, z, count, big ? 3.8 : 2.3, true);
   }
-  sparkles(x, y, z, count, speed, leaves = false, radius = 0) {
+  sparkles(x, y, z, count, speed, leaves = false, radius = 0, priority = false) {
+    count = Math.min(count, this.room(priority));
+    if (!count) return;
     const phase = rand() * TAU;
     for (let i = 0; i < count; i++) {
       const a = phase + TAU * i / count;
       const leaf = leaves && i % 3 === 0;
       this.particle(leaf ? 'leaf' : 'star', x+radius*Math.cos(a), y, z+radius*Math.sin(a), Math.cos(a)*speed, 1.8 + rand()*1.1,
-        Math.sin(a)*speed, leaf ? 0xe97e38 : i % 2 ? 0xffcc47 : 0xffedaa, 0.16 + rand()*0.08, 0.53, 4);
+        Math.sin(a)*speed, leaf ? 0xe97e38 : i % 2 ? 0xffcc47 : 0xffedaa, 0.16 + rand()*0.08, 0.53, 4, priority);
     }
   }
   levelUp(x, z) {
@@ -485,7 +507,7 @@ export class Effects {
           z = s.barn.z + 2 + rand() * 2,
           y = 4.5 + rand() * 1.2;
         const tint = [0xff795e, 0xffdf71, 0x8ddbed, 0xf7a1c9][this.frame % 4];
-        const stars = opening ? 32 : 16;
+        const stars = Math.min(opening ? 32 : 16, this.room(false));
         for (let i = 0; i < stars; i++) {
           const a = (TAU * i) / stars,
             b = (rand() - 0.5) * 2,

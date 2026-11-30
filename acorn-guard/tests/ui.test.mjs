@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Feel, FEEL } from '../src/view/feel.js';
+import { Numbers } from '../src/view/numbers.js';
 import { createSim } from '../src/sim/index.js';
 import { TOWERS } from '../src/data/towers.js';
 import { makeTray, TARGETS, mirrorAdvice } from '../src/ui/tray.js';
@@ -291,4 +292,52 @@ test('boss and jackpot kicks respect shake and reduced motion settings', () => {
       assert.equal(Math.hypot(feel.x, feel.z, feel.roll) > 0, shake && !reduced);
     }
   }
+});
+
+test('a full mobile number pool preserves blast sums, boss hits, bites, purchases and multi-kills', t => {
+  const labels = [];
+  let clears = 0;
+  const makeCanvas = () => ({
+    style: {}, width: 1, height: 1, setAttribute() {}, after() {},
+    getContext: () => ({
+      setTransform() {}, drawImage() {}, fillText() {},
+      clearRect(x, y, width, height) { if (width === 390 && height === 844) clears++; },
+      measureText: text => ({ width: text.length * 12 }),
+      strokeText: text => labels.push(text),
+    }),
+  });
+  globalThis.document = { createElement: makeCanvas };
+  globalThis.window = { devicePixelRatio: 3 };
+  t.after(() => { delete globalThis.document; delete globalThis.window; });
+  const ns = new Numbers(makeCanvas(), { project: () => ({x: 160, y: 480, onScreen: true}) }, true);
+  ns.setBudget(true, 1);
+  ns.resize(390, 844);
+  assert.equal(ns.el.width, 390);
+  const blast = {x: 1, z: 2};
+  for (let id = 0; id < 250; id++) {
+    ns.add(id, 1, 1, 1, 2, 'normal');
+    ns.addBlast(blast, 2, 1, id === 249 ? 'crit' : 'normal', false, 100, false);
+  }
+  ns.add(260, 37, 1, 1, 2, 'normal', false, 150, false, false, true);
+  ns.add('barn', 0.5, 1, 1, 2, 'bite');
+  ns.add('barn', 1, 1, 1, 2, 'bite');
+  ns.add(380, 3, 1, 1, 2, 'starUp');
+  ns.add({}, 12, 1, 1, 2, 'multi');
+  ns.update(1 / 60);
+  ns.draw();
+  assert.ok(ns.active <= 28);
+  for (const text of ['498', '치명! 2', '37', '곳간 −1.5', '★3!', '×12!']) assert.ok(labels.includes(text), text);
+  const first = labels.length;
+  ns.draw();
+  assert.equal(labels.length, first);
+  ns.update(2);
+  ns.draw();
+  assert.equal(ns.el.style.visibility, 'hidden');
+  const last = clears;
+  for (let i = 0; i < 60; i++) ns.draw();
+  assert.equal(clears, last);
+  ns.starMarks.push({x: 1, y: 1, z: 2, count: 4});
+  ns.draw();
+  assert.equal(labels.at(-1), '★4');
+  assert.equal(ns.el.style.visibility, '');
 });

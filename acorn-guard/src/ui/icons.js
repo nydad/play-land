@@ -72,6 +72,8 @@ const symbols = {
   ult:path('M12 32Q3 24 13 11q8-10 15-5 9 6 1 19-7 14-17 7z','#aa7047')+path('m14 14 3 5 7-2m-15 5 5 4 7-3m-6-13 5 3 6-3','none','#f5c483',2.5)+path('m24 5 4-4 4 2-3 5z','#71a362'),
   warn:path('m20 3 17 31H3z',gold)+path('M20 13v10m0 5v1','none',ink,3),
   star:path('m20 2 5 11 12 2-9 9 2 13-10-6-11 6 2-13-9-9 13-2z',gold),
+  sparkle:path('m18 5 4 11 11 4-11 4-4 12-4-12-11-4 11-4z',gold)+
+    path('m32 2 2 5 5 2-5 2-2 5-2-5-5-2 5-2z',cream,ink,1.5),
   // Points up (north); the chapter briefing turns it to the side a road comes from.
   arrow:path('M20 4 35 21h-9v14H14V21H5z',cream),
   // v2.1 high ground (언덕 터): a grassy mound with a flag on top.

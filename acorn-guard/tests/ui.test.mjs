@@ -6,11 +6,13 @@ import { TOWERS } from '../src/data/towers.js';
 import { makeTray, TARGETS, mirrorAdvice } from '../src/ui/tray.js';
 import { recommendedBuild, strongLine } from '../src/ui/counters.js';
 import { CHAPTERS } from '../src/data/chapters.js';
-import { DT } from '../src/data/constants.js';
+import { DT, FEVER } from '../src/data/constants.js';
 import { PERKS } from '../src/data/perks.js';
 import { WAVES } from '../src/data/waves.js';
 import { group, terminalForest } from '../src/sim/_fixtures/forest.js';
 import { briefCounter, chapterBrief } from '../src/ui/briefing.js';
+import { makeBossHud } from '../src/ui/boss-hud.js';
+import { feverFill, feverNotice, makeLuckHud } from '../src/ui/luck.js';
 import { perkCopy } from '../src/ui/perk-effects.js';
 import { makeScreens, stageProgress } from '../src/ui/screens.js';
 
@@ -65,6 +67,11 @@ function setupDom(t) {
   globalThis.document={createElement:tag=>new Element(tag)};
   globalThis.location={hash:''};
   t.after(()=>{ delete globalThis.document; delete globalThis.location; });
+}
+function child(parent,tag,cls) {
+  const node=new Element(tag);
+  node.className=cls ?? '';
+  return parent.appendChild(node);
 }
 function screensFor(sim) {
   const game=new Element('div'),overlay=new Element('div');
@@ -155,6 +162,40 @@ test('each offered card gives its duration and a single effect sentence', t => {
   assert.match(overlay.querySelector('.ag-reroll').textContent,/이번 스테이지 동안/);
 });
 
+test('the fever gauge explains charging and counts down the live bonus', () => {
+  const root=new Element('div'), gauge=child(root,'div','ag-fever');
+  child(gauge,'i');const title=child(gauge,'b');
+  child(root,'div','ag-gold-edge');
+  const reel=child(root,'div','ag-reel');child(reel,'span','ag-reel-strip');child(reel,'b');
+  const hud=makeLuckHud(root,{matches:true});
+  hud.sync({t:0,gauge:0.4});
+  assert.equal(gauge.getAttribute('aria-valuetext'),feverFill+' · 40%');
+  const bonus='초소 공격 속도 +'+Math.round((FEVER.rate-1)*100)+'%, 대장 이동 속도 +'+Math.round((FEVER.speed-1)*100)+'%';
+  assert.equal(feverNotice(),FEVER.duration+'초 동안 '+bonus);
+  for(const seconds of [FEVER.duration,2.1,1]) {
+    hud.sync({t:seconds,gauge:0});
+    assert.equal(title.textContent,'피버 '+Math.ceil(seconds)+'초');
+    assert.ok(gauge.getAttribute('aria-valuetext').includes(bonus));
+  }
+});
+
+test('the boss banner stays visible while a card holds the field and tracks the marked tower', () => {
+  const banner=new Element('div'),pill=new Element('div');
+  child(banner,'span');const title=child(banner,'b');child(banner,'em');child(banner,'i');
+  const rule=child(banner,'strong','ag-boss-rule');child(pill,'small');child(pill,'i');
+  const hud=makeBossHud(banner,pill);
+  const mole={type:'moleking',hp:10,maxHp:10,burial:{towerIds:[3],remaining:1.2}};
+  const s={phase:'perk',towers:[{id:3}],bosses:[{type:'bear',hp:20,maxHp:20},mole]};
+  hud.start();hud.update(s,0);
+  assert.equal(banner.hidden,false);assert.equal(pill.hidden,true);
+  assert.equal(title.textContent,'두더지 왕');assert.match(rule.textContent,/2초/);
+  hud.update(s,0);
+  assert.equal(banner.hidden,false);
+  s.phase='wave';mole.burial=null;hud.update(s,2.1);
+  assert.equal(banner.hidden,true);assert.equal(pill.hidden,false);
+  hud.reset();assert.equal(pill.hidden,true);
+});
+
 test('a walk-up selects the advised tower, lets you switch freely and buys once', t => {
   setupDom(t);
   const sim=createSim({seed:7,manualUpgrade:true}), s=sim.state;
@@ -190,9 +231,27 @@ test('a walk-up selects the advised tower, lets you switch freely and buys once'
   assert.equal(upgrade.textContent,'강화 · '+info.nextCost);
   upgrade.click();
   assert.equal(s.towers[0].level,2);
+  s.money=100000;
+  tray.refresh(s,sim);upgrade.click();
+  tray.refresh(s,sim);tray.branch('A');
+  tray.refresh(s,sim);upgrade.click();
+  tray.refresh(s,sim);
+  assert.equal(s.towers[0].level,5);
+  assert.ok(upgrade.textContent.endsWith(' · '+sim.towerInfo(s.towers[0].id).starDue.toLocaleString('ko-KR')));
+  upgrade.click();
+  assert.equal(sim.towerInfo(s.towers[0].id).starLevel,1);
   assert.equal(TARGETS.first,'곳간에 가까운 적');
   assert.equal(TARGETS.last,'곳간에서 먼 적');
   assert.equal(strongLine(['swarm','armored']),'떼·갑옷에 강해요');
+});
+
+test('a mirror heat card shortens the time shown on its build option', () => {
+  const save=createSim({seed:7}).save();
+  save.checkpoints.wave.perks.owned=[{id:'mirrorHeat',stacks:1}];
+  const sim=createSim({save}),plot=sim.state.plots.find(p=>p.open);
+  const card=sim.buildOptions(plot.id).find(o=>o.family==='mirror');
+  const speed=PERKS.find(p=>p.id==='mirrorHeat').effect.mul;
+  assert.equal(card.heatTime,TOWERS.mirror.levels[0].beam.rampTime/speed);
 });
 
 test('overlapping splash uses the strongest kick and decays between hits', () => {

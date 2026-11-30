@@ -160,7 +160,11 @@ html, body {
   box-shadow: 0 2px 0 #53331f;
 }
 .ag-wave-row:not(:has(> :not([hidden]))), .ag-notice-slot:not(:has(> :not([hidden]))),
-.ag-game:is([inert],[hidden]) ~ .ag-band :is(.ag-wave-row,.ag-boss) { display: none; }
+.ag-game:is([inert],[hidden]) ~ .ag-band .ag-wave-row { display: none; }
+.ag-game[hidden] ~ .ag-band .ag-boss { display:none; }
+#ui .ag-band:has(> .ag-boss:not([hidden])) { flex-direction:column; align-items:center; max-height:none; z-index:100; }
+#ui:has(> .ag-game[inert]) .ag-band:has(> .ag-boss:not([hidden])) { top:var(--safe-t); }
+#ui:has(.ag-boss:not([hidden])) > .ag-overlay { padding-top:calc(var(--safe-t) + 74px); }
 .ag-game:is([inert],[hidden]) ~ .ag-band {
   --band-top: calc(var(--safe-t) + 7px);
   left: calc(var(--safe-l) + 6px); right: calc(var(--safe-r) + 6px);
@@ -231,6 +235,8 @@ html, body {
   border-radius:14px; box-shadow:0 2px 0 #795333; font-size:11px; line-height:1; background:#fff2d4; }
 .ag-fever-ring { display:grid; place-items:center; width:23px; height:23px; border-radius:50%; }
 .ag-fever .ag-icon {width:17px;height:17px;}
+.ag-fever small {display:block;margin-top:2px;font-size:10px;}
+.ag-fever.active small {display:none;}
 .ag-fever .ag-meter {width:35px;height:5px;margin-top:2px;}
 .ag-fever .ag-meter i {background:linear-gradient(90deg,#ed9142,#ffe36b);transition:transform .12s linear;}
 .ag-fever.near {animation:ag-fever-pulse .65s ease-in-out alternate infinite;}
@@ -260,6 +266,7 @@ html, body {
   background:linear-gradient(145deg,#fff5c8,#ffce65); }
 .ag-events[data-kind="fever"] {background:linear-gradient(145deg,#ffe8a1,#ffae64);}
 .ag-reel {display:flex;align-items:center;gap:7px;padding:3px 9px 3px 4px;pointer-events:none;}
+.ag-reel > .ag-icon {width:28px;height:28px;}
 .ag-reel-window {font-size:26px;position:relative;width:3em;height:1em;overflow:hidden;border-radius:7px;background:#6b472f;}
 .ag-reel-window::after {content:'';position:absolute;inset:0 1em;border-inline:1px solid #ffebaa;
   box-shadow:-1em 0 #71492171,1em 0 #71492171;background:#fff0b324;}

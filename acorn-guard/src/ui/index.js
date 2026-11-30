@@ -2,13 +2,14 @@ import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,tierName,tierOf} from '../data/enemies.js';
 import {MAP} from '../data/map.js';
-import {CRUNCH,ENEMY_INTRO,STORY,TIPS} from '../data/text.js';
+import {CRUNCH,ENEMY_INTRO,TIPS} from '../data/text.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
 import {icon} from './icons.js';
 import {art,el,label,flag,visible,number,bar} from './dom.js';
 import {makeInput} from './input.js';
-import {makeLuckHud, feverEffect, modifiers, laneNames} from './luck.js';
+import {makeBossHud} from './boss-hud.js';
+import {makeLuckHud, feverFill, feverNotice, modifiers, laneNames} from './luck.js';
 import {makeStarReels} from './stars.js';
 import {feverCues,jackpotFundsPurchase} from '../view/reward-cues.js';
 import {makeWaveHints} from './wave-hints.js';
@@ -24,7 +25,7 @@ const rejects={money:'도토리가 모자라요',limit:'이 초소의 자리가 
   locked:'아직 잠겨 있어요',phase:'지금은 잠깐 기다려요',occupied:'이미 초소가 있어요',empty:'먼저 초소를 세워요',
   notLv3:'3단계에서 갈래를 골라요',hasBranch:'이미 갈래를 골랐어요',noCall:'다음 무리를 조금만 기다려요',
   notReady:'솔방울을 모으고 있어요',staleOffer:'새 카드에서 골라 주세요',badIndex:'펼쳐진 카드를 골라 주세요',
-  noReroll:'이번 스테이지의 다시 뽑기를 다 썼어요',noCheckpoint:'다시 시작할 기록이 없어요',badArg:'다시 골라 주세요',
+  noReroll:'이번 스테이지에서는 이미 다시 뽑았어요',noCheckpoint:'다시 시작할 기록이 없어요',badArg:'다시 골라 주세요',
   maxed:'더 키울 수 없어요'};
 // Hero skills answer in their own words (v2.1: the rally horn and the log roll join the honey pot).
 const skillRejects={
@@ -34,7 +35,7 @@ const skillRejects={
 const shouts={50:'숲이 들썩여요!',100:'대단한 수비대예요!',200:'온 숲이 응원해요!'};
 const abilities={roar:'포효해요',charge:'돌진해요',burrow:'땅속에 숨어요',surface:'올라와요',dig:'땅을 파요',swoop:'내려와요',summon:'친구를 불러요',shell:'껍데기가 깨져요',takeoff:'날아올라요',slam:'내려쳐요',enrage:'빨라져요'};
 const phaseAbilities=new Set(['shell','takeoff','enrage']);
-const noticePriority={toast:1,intro:1,banner:2,ability:2,modifier:3,lucky:3,resist:4,boss:4,fever:4,jackpot:4,reel:4,evolve:4,bite:5};
+const noticePriority={toast:1,intro:1,banner:2,ability:2,modifier:3,lucky:3,resist:4,boss:7,fever:5,jackpot:4,reel:4,evolve:4,bite:6};
 // Controller evolutions at hero levels 5, 10, 15 and 20 (CONTRACT §20.17).
 const evolutions={1:['대장이 자랐어요! · 끈끈한 솔방울','맞은 적이 25% 느려져요'],2:['대장이 자랐어요! · 두 갈래 솔방울','솔방울 하나가 두 적을 맞혀요'],
   3:['대장이 자랐어요! · 멈칫 솔방울','정예와 보스가 잠깐 멈칫해요'],4:['대장이 자랐어요! · 큰 꿀단지','꿀단지가 더 넓고 오래가요']};
@@ -81,7 +82,7 @@ const SKELETON=`
     <div class="ag-streak">
       <div class="ag-combo" hidden><b></b><span class="ag-multi" hidden></span></div>
       <div class="ag-fever" role="progressbar" aria-label="피버 게이지" aria-valuemin="0" aria-valuemax="100">
-        <span class="ag-fever-ring">${icon('fever')}</span><span><b>피버</b><span class="ag-meter"><i></i></span></span>
+        <span class="ag-fever-ring">${icon('fever')}</span><span><b>피버</b><small>${feverFill}</small><span class="ag-meter"><i></i></span></span>
       </div>
     </div>
   </header>
@@ -98,9 +99,9 @@ const SKELETON=`
 </div>
 <div class="ag-overlay" hidden></div>
 <div class="ag-band">
+  <div class="ag-boss" hidden><span class="ag-boss-art"></span><b></b><em></em><span class="ag-meter"><i></i></span><strong class="ag-boss-rule" role="alert"></strong></div>
   <div class="ag-notice-slot">
-    <div class="ag-boss" hidden><span class="ag-boss-art"></span><b></b><em></em><span class="ag-meter"><i></i></span><strong class="ag-boss-rule" role="status" hidden></strong></div>
-    <div class="ag-reel" role="status" hidden><div class="ag-reel-window" aria-hidden="true"><span class="ag-reel-strip"></span></div><b></b></div>
+    <div class="ag-reel" role="status" hidden>${icon('crate')}<div class="ag-reel-window" aria-hidden="true"><span class="ag-reel-strip"></span></div><b></b></div>
     <div class="ag-events" role="status" hidden><span></span><div><b></b><small></small></div></div>
   </div>
   <div class="ag-wave-row">
@@ -123,8 +124,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const rally=find('rally'),log=find('log'),hpMeter=hpBar.parentElement,speed=find('speed'),skills=find('skills'),bottom=find('bottom');
   const waveHints=makeWaveHints(find('context'),preview,find('lesson'));
   const eventArt=eventBox.firstChild,eventTitle=eventBox.querySelector('b'),eventDesc=eventBox.querySelector('small');
-  const bossTitle=boss.querySelector('b'),bossCount=boss.querySelector('em'),bossBar=boss.querySelector('i');
-  const bossHp=find('boss-hp'),bossHpName=bossHp.querySelector('small'),bossHpBar=bossHp.querySelector('i');
+  const bossHud=makeBossHud(boss,find('boss-hp'));
   const drawMap=makeMap(map.querySelector('canvas')),world=makeWorld(find('world'),trayNode,find('safe'),worldToScreen);
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   // v2.1 review: on an upright phone the hero skills sit in a row above the open build sheet (style.css). The sheet
@@ -157,13 +157,13 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   // top of the strip. No notice can suspend or drop it. Its landing plays a reward sound.
   const starReels=makeStarReels({reduced,panelTower:()=>tray?.shownTower() ?? null,
     onLand:e=>onCrateResult?.(e.jackpot?'starJackpot':e.result==='refund'?'shower':'starUp')});
-  root.querySelector('.ag-band').prepend(starReels.band);
+  boss.after(starReels.band);
   const settings=loadSettings();
   const comboCount=combo.firstElementChild,multi=combo.lastElementChild;
   let s=null,simRef=null,generation=null,overview=false,showingTitle=false,paused=false,slow=0,lastPad=null;
   let moneyShown=NaN,lastMoney=NaN,lastBump=-10000,lastHaptic=-10000,lastPct=-1,lastReady=null,previewKey='';
-  let storedWarning=false,lastBoss='',noticeTimer,multiTimer,currentNotice=null,forecastCounters=[];
-  let nextAbilityToast=0,cheerShown=false,openingTipShown=false,rushShown=false,bossIntroLeft=0;
+  let storedWarning=false,noticeTimer,multiTimer,currentNotice=null,forecastCounters=[];
+  let nextAbilityToast=0,cheerShown=false,openingTipShown=false,rushShown=false;
   let honeyMax=honeyCooldown,lastHoneyCd=0,rallyMax=0,supply=0;
   const gimmicksSaid=new Set();
   const bossRule=find('boss-rule');
@@ -290,7 +290,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   function clearNotices() {
     notices.length=0;
     hideNotice();luck.reset();waveHints.reset();
-    bossIntroLeft=0;visible(bossRule,false);
+    bossHud.reset();
     clearTimeout(multiTimer);visible(multi,false);visible(combo,false);
   }
   function reset(live,reason) {
@@ -301,7 +301,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     gimmicksSaid.clear();
     generation=live?.gen;simRef=getSim();slow=0;lastPad=null;nextAbilityToast=0;
     if(live) mvp.reset(live,reason,getSim().checkpoints);
-    lastMoney=moneyShown=NaN;previewKey='';lastBoss='';lastReady=null;lastPct=-1;rallyMax=supply=0;
+    lastMoney=moneyShown=NaN;previewKey='';lastReady=null;lastPct=-1;rallyMax=supply=0;
     honey._agSkill=rally._agSkill=log._agSkill='';
     honeyMax=Math.max(honeyCooldown,live?.hero?.honeyCd || 0);lastHoneyCd=live?.hero?.honeyCd ?? 0;
     flag(edge,'low',false);edge.getAnimations?.().forEach(a=>a.cancel());danger.getAnimations?.().forEach(a=>a.cancel());
@@ -326,8 +326,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(notices.length===1) queueMicrotask(notifications);
   }
   function noticeAllowed(n) {
-    if(screens.blocked()) return n.overModal && screens.screen!=='intro';
-    return !bossIntroLeft;
+    if(!boss.hidden) return false;
+    if(screens.blocked()) return (n.overModal || n.kind==='boss') && screens.screen!=='intro';
+    return true;
   }
   function hideNotice() {
     clearTimeout(noticeTimer);
@@ -337,8 +338,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   function suspendNotice(now) {
     const n=currentNotice;
-    if(n && !n.roll && now<n.expires && now<n.ends) {
-      n.duration=n.ends-now;
+    if(n && now<n.expires && (n.roll ? !find('reel').classList.contains('landed') : now<n.ends)) {
+      if(!n.roll) n.duration=n.ends-now;
       notices.push(n);
       notices.sort((a,b)=>b.priority-a.priority);
     }
@@ -351,7 +352,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   function notifications() {
     if(!currentNotice && !notices.length) return;
     const now=performance.now();
-    for(let i=notices.length-1;i>=0;i--) if(now>=notices[i].expires) notices.splice(i,1);
+    for(let i=notices.length-1;i>=0;i--) {
+      const n=notices[i];
+      if(now>=n.expires || (n.kind==='fever' && !state()?.fever.t)) notices.splice(i,1);
+    }
     const next=notices.find(noticeAllowed);
     if(currentNotice) {
       if(noticeAllowed(currentNotice) && (!next || currentNotice.priority>=next.priority)) return;
@@ -454,19 +458,17 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const way=wayLine(events.find(other=>other.type==='waveStart' && other.globalIndex===e.wave)?.paths,live);
         enqueue(title,e.lane && laneNames[e.lane] ? laneNames[e.lane]+' 길로 몰려와요! 그 길 초소를 키워요' : desc+(way?' · '+way:''),id,'modifier');break;
       }
-      case 'waveClear':if(!ending) enqueue('웨이브를 막았어요 · 도토리 +'+e.bonus,'',null,'toast');break;
+      case 'waveClear':if(!ending) enqueue('웨이브 클리어! · 도토리 +'+e.bonus,'',null,'toast');break;
       case 'newEnemy':if(!ENEMIES[e.enemy]?.boss) enemyNotice(e.enemy);break;
       // Third round: once per tower family and animal, say when a tower barely hurts it and what does.
-      // It waits up to 10 s for its turn so lucky and jackpot captions cannot crowd it out.
-      case 'resist':{const [title,desc]=resistLine(e);enqueue(title,desc,e.enemy,'resist',{duration:2800,ttl:10000});break;}
+      // Keep the first explanation until the player can actually see it.
+      case 'resist':{const [title,desc]=resistLine(e);enqueue(title,desc,e.enemy,'resist',{duration:2200,ttl:Infinity});break;}
       case 'newElite':enemyNotice('elite');break;
       case 'bossAbility': {
         const b=live.bosses.find(b=>b.id===e.id);
         const id=b?.type || live.enemies.find(n=>n.id===e.id)?.type || CHAPTERS[live.chapter-1].boss;
         if(e.ability==='intro') {
-          suspendNotice(performance.now());bossIntroLeft=3;slow=0;
-          label(bossRule,id==='bear'?STORY.bearRule:STORY.bossRule);
-          visible(bossRule,true);
+          bossHud.start();slow=0;
         } else if(e.ability==='roar' && stunLines[id] && firstTime(e.id,'roar')) {
           // v2.1: the crow king's screech and the king beetle's shock stop the towers near them.
           const [title,desc]=stunLines[id](ENEMIES[id].ability);
@@ -491,23 +493,23 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
           '두더지 왕이 보냈어요 · 땅속으로 숨어서 와요','moleking','boss',{duration:2800,ttl:8000});
         break;
       case 'toad':enqueue('황금 두꺼비가 왔어요!','도망가기 전에 찾아봐요','toad');break;
-      case 'crateDrop':enqueue('보급 바구니가 내려와요!','대장이 가서 열어 봐요','crate');break;
+      case 'crateDrop':enqueue('보급 바구니가 왔어요!','다가가면 열려요','crate');break;
       case 'jackpot':
         if(jackpotFundsPurchase(live,e.amount)) {
           luck.jackpot();
           enqueue('대박! +'+number(e.amount),'',e.tier==='toad'?'toad':'gold','jackpot');
         }
         break;
-      case 'crateRoll':enqueue('','','','reel',{roll:e});break;
+      case 'crateRoll':enqueue('','','','reel',{roll:e,ttl:Infinity});break;
       case 'fever':
         if(e.on) luck.startFever(e.dur);
-        if(feverStarts.get(e)==='first') {
-          enqueue('피버 '+Math.ceil(e.dur)+'초!',feverEffect,'fever','fever');
+        if(feverStarts.has(e)) {
+          enqueue('피버!',feverNotice(e.dur),'fever','fever',{duration:2000,ttl:Infinity});
         }
         luck.sync(live.fever);
         break;
       // Lucky stars (행운 ★, +15% damage each) are not star upgrades (별 강화 ★n/5): their words differ.
-      case 'luckyUpgrade':enqueue('행운 별!', '초소에 행운 ★ '+e.stars+'개 · 피해 +'+15*e.stars+'%', 'star','lucky');break;
+      case 'luckyUpgrade':enqueue('행운 별!', '행운 ★ '+e.stars+'개 · 초소 피해 +'+Math.round(100*K.LUCK.starDamage*e.stars)+'%', 'sparkle','lucky');break;
       case 'starRoll':starReels.push(e);break;
       case 'leak':case 'bossLeak': {
         const enemy=ENEMIES[e.enemy];
@@ -559,7 +561,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'phase':
         if(!openingTipShown && e.prev==='chapterIntro' && live.chapter===1 && live.mode==='story' && e.phase==='wave') {
           openingTipShown=true;
-          enqueue('반짝이는 추천 터 옆에 서서 초소를 세워요',lessons[0],'sling','toast',{duration:3200});
+          enqueue('추천 터 옆에서 짓기를 눌러요','','sling','toast',{duration:2000});
         }
         break;
       case 'perkOffer':input.clear();break;
@@ -685,22 +687,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       (w.callField ? ' · 남은 적 '+w.callField+' 겹치기 ×'+COIN.overlapMul : ''));
     forecast(live);
     const tip=live.mode==='story' && (live.phase==='build' || w.nextIn!=null) ? lessons[w.next-1] : '';
-    const lines=sim.todo().filter(line=>!bossIntroLeft || line!==bossRule.textContent);
+    const lines=sim.todo().filter(line=>boss.hidden || line!==bossRule.textContent);
     waveHints.update(w.next,[tip,...lines,...forecastCounters]);
     skillsHud(live);
-    visible(boss,live.bosses.length>0 && bossIntroLeft>0);
-    visible(bossHp,live.bosses.length>0 && !bossIntroLeft);
-    if(live.bosses.length) {
-      let b=live.bosses[0];
-      for(const other of live.bosses) if(other.maxHp>b.maxHp) b=other;
-      if(lastBoss!==b.type) {lastBoss=b.type;boss.firstChild.innerHTML=icon(b.type);label(bossTitle,ENEMIES[b.type].name);}
-      const incoming=live.bosses.some(hud=>hud.burial?.towerIds.some(id=>live.towers.some(t=>t.id===id)));
-      label(bossHpName,incoming?'표시된 초소 곁으로!':ENEMIES[b.type].name+(live.bosses.length>1?' ×'+live.bosses.length:''));
-      bar(bossHpBar,b.hp/b.maxHp);
-      visible(bossCount,live.bosses.length>1);label(bossCount,'×'+live.bosses.length);bar(bossBar,b.hp/b.maxHp);
-      const bossLabel=ENEMIES[b.type].name+' · '+number(b.hp)+'/'+number(b.maxHp);
-      if(boss.title!==bossLabel) boss.title=bossHp.title=bossLabel;
-    }
     if(!cheerShown && live.towers.some(t=>t.cheered && t.type!=='tree')) {
       cheerShown=true;
       enqueue('수비대장 곁의 초소는 더 빨리 쏴요','','hero','toast',{duration:3000});
@@ -721,16 +710,12 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(generation!==live.gen || simRef!==sim) reset(live);
     if(showingTitle) return;
     visible(game,true);screens.sync(live,dt);
+    bossHud.update(live,screens.blocked()?0:dt);
     notifications();
     if(screens.blocked()) {starReels.sync();return;}
     if(supply) {
-      enqueue('보급 도토리 +'+number(supply)+'개를 받았어요','새로 짓거나 초소를 키워요','coin','banner',{duration:2600});
+      enqueue('보급 도토리 +'+number(supply),'','coin','banner',{duration:1800});
       supply=0;
-    }
-    if(bossIntroLeft) {
-      bossIntroLeft=live.bosses.length?Math.max(0,bossIntroLeft-dt):0;
-      visible(bossRule,bossIntroLeft>0);
-      if(!bossIntroLeft) slow=0;
     }
     if(live.money!==lastMoney) {
       if(live.money>lastMoney && performance.now()-lastBump>160) {feedback(wallet,'gain');lastBump=performance.now();}

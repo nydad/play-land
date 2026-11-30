@@ -72,6 +72,17 @@ async function exercise(page) {
   await page.getByRole('button', { name: '계속하기' }).click();
   clean();
 
+  // 3.0.6: the HUD's 초소 설명 (H) stops the run and lists the towers and their pairings; Esc picks the run up again.
+  await page.keyboard.press('h');
+  await page.locator('.ag-towers .ag-synergy').first().waitFor();
+  const frozen = (await sample()).t;
+  await delay(700);
+  assert.equal((await sample()).t, frozen, 'the tower guide must pause the run');
+  await shot('tower-guide');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(t => window.acornDock.state().t > t, frozen);
+  clean();
+
   await page.evaluate(() => {
     window.acornDock.jump(5);
     window.acornDock.bot(true, 'good');

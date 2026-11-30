@@ -743,7 +743,7 @@ html, body {
     display:grid;grid-template-columns:minmax(60px,1fr) minmax(112px,1.35fr) auto;align-items:start;gap:4px;}
   .ag-wallet,.ag-barn-pill,.ag-tools {position:static;transform:none;}
   .ag-wallet {justify-self:start;max-width:100%;gap:1px;font-size:clamp(16px,5.1vw,23px);min-height:39px;padding:2px 6px 2px 3px;}
-  .ag-wallet b {min-width:0;overflow:hidden;text-overflow:ellipsis;}
+  .ag-wallet b {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .ag-wallet .ag-icon {width:25px;height:25px;}
   .ag-barn-pill {justify-self:center;align-items:center;justify-content:center;padding:3px 6px 3px 3px;gap:2px;font-size:clamp(12.5px,3.55vw,17px);min-height:40px;}
   .ag-barn-pill > div {min-width:0;}
@@ -841,9 +841,18 @@ html, body {
 @media (max-width: 400px) {
   .ag-brief-row, :is(.ag-brief-towers,.ag-brief-skills) .ag-brief-row {grid-template-columns:28px auto 1fr;}
 }
+/* Admin mode puts the speed button beside the other three: on a narrow phone they all take a little less room. */
+@media (max-width: 400px) {
+  .ag-tools:has(.ag-speed:not([hidden])) {gap:2px;}
+  #ui .ag-tools:has(.ag-speed:not([hidden])) button {width:38px;min-width:38px;}
+  #ui .ag-tools:has(.ag-speed:not([hidden])) .ag-speed {width:32px;min-width:32px;padding-inline:1px;}
+}
 /* Below 340 px the barn pill needs the room: the speed is chosen in the pause menu's settings (and G). */
 @media (max-width: 340px) {
   #ui .ag-tools .ag-speed {display:none;}
+  /* The guide button joins sound and pause here: all three narrow a little so the wallet keeps its digits. */
+  .ag-tools {gap:2px;}
+  #ui .ag-tools button {width:36px;min-width:36px;height:43px;border-radius:13px;}
 }
 @media (max-width: 370px) {
   .ag-hud {grid-template-columns:minmax(58px,1fr) minmax(106px,1.2fr) auto;gap:2px;}
@@ -857,6 +866,14 @@ html, body {
   .ag-build-card > b {font-size:14px;}
   .ag-build-card .ag-role {font-size:11px;}
   .ag-panel .ag-heading {font-size:23px;}
+}
+/* Three tools (four in admin mode) beside the wallet on a narrow phone: its digits take a smaller size. */
+@media (max-width: 340px) {
+  .ag-wallet {font-size:14px;}
+  .ag-wallet .ag-icon {width:19px;}
+}
+@media (max-width: 370px) {
+  .ag-hud:has(.ag-speed:not([hidden])) .ag-wallet {font-size:14px;}
 }
 /* An upright phone: the sheet spans the screen, so the skills unfold into one row above it (each button glides
    there with the sheet: ui/index.js moveSkills). Everywhere else the sheet leaves them their corner and they never move. */

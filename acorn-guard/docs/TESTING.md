@@ -35,7 +35,7 @@ npx playwright install chromium     # 브라우저 검사 전에 한 번
 - `tests/practice.test.mjs`는 `?chapter=N`에 쓰는 연습 판을 여덟 스테이지 모두 열어, 저장본이 읽히고 그 장의 초소를 갖춘 채 진행되는지 본다.
 - `tests/v12.test.mjs`는 v1.2(계약서 §20)의 상성·위협·살림·대장 규칙을 본다.
 - `tests/v2.test.mjs`는 v2.0(계약서 §21)의 떼·튼튼 상성, 땅으로만 흐르는 번개, 몰이 웨이브(길·수·저장), 다시 하기의 운 재굴림, 겹치기 보너스, 갈래·터 추천, 비행 적이 지나간 길의 안내, 끝없는 숲의 이야기 재사용, 새 장의 대장 위치, 연습 판 수비대를 본다.
-- `tests/placement.test.mjs`와 `tests/permits.test.mjs`는 공용 구간을 한 번만 센 사거리, 건설 한도와 자동 건설·교환·판매를 확인한다.
+- `tests/placement.test.mjs`와 `tests/sites.test.mjs`는 공용 구간을 한 번만 센 사거리, 열린 터 전체 건설과 이전 배치의 저장 복원를 확인한다.
 - `tests/stars.test.mjs`, `tests/star-traits.test.mjs`, `tests/star-presentation.test.mjs`는 Lv5·유료 별 회전, 기본 성장·특성·대박 보정, 구매·재접속·릴 표시를 본다.
 - `tests/hero.test.mjs`, `tests/boss-warning.test.mjs`, `tests/ui.test.mjs`는 기술 해금, 성장·카드 대기, 통나무·보스 예고와 HUD를 본다.
 

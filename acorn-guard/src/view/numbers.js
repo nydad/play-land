@@ -49,6 +49,7 @@ export class Numbers {
     this.starMarks = [];
     this.projectedStars = [];
     this.visibleStars = 0;
+    this.snap = false;
     this.onlyStars = false;
     document.fonts?.ready.then(() => {
       this.clearRasters();
@@ -71,6 +72,7 @@ export class Numbers {
       }
     }
     this.limit = limit;
+    this.snap = !!economy;
     if (this.ratioCap === ratioCap) return;
     this.ratioCap = ratioCap;
     if (this.w) this.resize(this.w, this.h);
@@ -266,8 +268,27 @@ export class Numbers {
     this.visibleStars = seen;
     return changed;
   }
+  // Economy tiers (every phone) blit one cached raster of "★N" at whole canvas pixels. The exact path below repaints
+  // the stroked text whenever a moving label sits between pixels, which at stage 20 cost a sixth of the frame.
+  blitStar(mark) {
+    const {x, y, count} = mark, ratio = this.ratio;
+    if (mark.snapCount !== count || mark.snapRatio !== ratio) {
+      const pen = (mark.snapPen ??= (mark.snapBitmap = document.createElement('canvas')).getContext('2d'));
+      pen.font = starFont;
+      const w = 2 * Math.ceil((pen.measureText('★' + count).width / 2 + 4) * ratio), h = 2 * Math.ceil(16 * ratio);
+      mark.snapBitmap.width = w;
+      mark.snapBitmap.height = h;
+      pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+      paintStar(pen, '★' + count, w / 2 / ratio, h / 2 / ratio);
+      mark.snapCount = count;
+      mark.snapRatio = ratio;
+    }
+    const {snapBitmap: bitmap} = mark, w = bitmap.width, h = bitmap.height;
+    this.ctx.drawImage(bitmap, (Math.round(x * ratio) - w / 2) / ratio, (Math.round(y * ratio) - h / 2) / ratio, w / ratio, h / ratio);
+  }
   drawStar(i) {
     const mark = this.projectedStars[i];
+    if (this.snap) return this.blitStar(mark);
     const {x, y, count} = mark, ratio = this.ratio;
     const px = x * ratio, py = y * ratio;
     if (mark.cachedCount !== count) {

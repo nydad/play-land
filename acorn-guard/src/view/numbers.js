@@ -39,9 +39,11 @@ export class Numbers {
     let chosen = null,
       oldest = null;
     let merge = null;
-    const damage = style !== 'multi' && style !== 'gold' && style !== 'upgrade';
+    // 'upgrade' ("Lv 3!") and v2.2 'starUp' ("★2!") are a tower's own label: one at a time, never merged with damage.
+    const label = style === 'upgrade' || style === 'starUp';
+    const damage = style !== 'multi' && style !== 'gold' && !label;
     for (const n of this.pool) {
-      if (style==='upgrade' && n.active && n.style===style && n.id===id) {
+      if (label && n.active && n.style===style && n.id===id) {
         chosen=n;
         break;
       }
@@ -55,7 +57,7 @@ export class Numbers {
           merge ??= n;
       }
       if (!n.active && !chosen) chosen = n;
-      if (n.style !== 'multi' && n.style !== 'gold' && n.style !== 'upgrade' && (!oldest || n.born < oldest.born)) oldest = n;
+      if (n.style !== 'multi' && n.style !== 'gold' && n.style !== 'upgrade' && n.style !== 'starUp' && (!oldest || n.born < oldest.born)) oldest = n;
     }
     if (merge) {
       // ▼ marks a number that only resisted hits went into: one weasel in a blast of mice is not.
@@ -102,10 +104,11 @@ export class Numbers {
     if (n.style === 'multi') n.text = '×' + amount + '!';
     // Barn bites merge per 0.4 s into one red "곳간 −N" (bites may be fractional, e.g. ants 0.5).
     if (n.style === 'bite') n.text = '곳간 −' + Math.max(0.1, Math.round(n.value * 10) / 10);
-    const upgrade=n.style==='upgrade';
+    const upgrade=n.style==='upgrade', starUp=n.style==='starUp';
     if (upgrade) n.text='Lv '+amount+'!';
-    const [color, base] = upgrade ? (amount===5 ? ['#ffda4b',38] : ['#fff2a0',31]) : NUMBER_STYLE[n.style];
-    const size = upgrade || n.style === 'multi' ? base : Math.round(base * (0.83 + Math.min(0.70, 0.49 * Math.sqrt(n.weight))));
+    if (starUp) n.text='★'+amount+'!';
+    const [color, base] = upgrade ? (amount===5 ? ['#ffda4b',38] : ['#fff2a0',31]) : starUp ? ['#cdd5ff',36] : NUMBER_STYLE[n.style];
+    const size = upgrade || starUp || n.style === 'multi' ? base : Math.round(base * (0.83 + Math.min(0.70, 0.49 * Math.sqrt(n.weight))));
     n.color = color;
     n.font = size + 'px Jua, "Malgun Gothic", sans-serif';
     this.ctx.font = n.font;
@@ -125,7 +128,7 @@ export class Numbers {
     this.screenHits.length = 0;
     for (const n of this.pool) {
       if (!n.active) continue;
-      const k = (this.clock - n.born) / (n.style==='upgrade' ? 1.15 : FEEL.numberLife);
+      const k = (this.clock - n.born) / (n.style==='upgrade' || n.style==='starUp' ? 1.15 : FEEL.numberLife);
       if (k >= 1) {
         n.active = false;
         continue;

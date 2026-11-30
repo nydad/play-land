@@ -9,6 +9,7 @@ import {icon} from './icons.js';
 import {art,el,label,flag,visible,number,bar} from './dom.js';
 import {makeInput} from './input.js';
 import {makeLuckHud, modifiers, laneNames} from './luck.js';
+import {makeStarReels} from './stars.js';
 import {feverCues,jackpotFundsPurchase} from '../view/reward-cues.js';
 import {makeWaveHints} from './wave-hints.js';
 import {makeMap,makeWorld} from './world.js';
@@ -23,7 +24,8 @@ const rejects={money:'도토리가 모자라요',limit:'이 초소의 자리가 
   locked:'아직 잠겨 있어요',phase:'지금은 잠깐 기다려요',occupied:'이미 초소가 있어요',empty:'먼저 초소를 세워요',
   notLv3:'3단계에서 갈래를 골라요',hasBranch:'이미 갈래를 골랐어요',noCall:'다음 무리를 조금만 기다려요',
   notReady:'솔방울을 모으고 있어요',staleOffer:'새 카드에서 골라 주세요',badIndex:'펼쳐진 카드를 골라 주세요',
-  noReroll:'이번 장의 다시 뽑기를 다 썼어요',noCheckpoint:'다시 시작할 기록이 없어요',badArg:'다시 골라 주세요'};
+  noReroll:'이번 장의 다시 뽑기를 다 썼어요',noCheckpoint:'다시 시작할 기록이 없어요',badArg:'다시 골라 주세요',
+  maxed:'더 키울 수 없어요'};
 // Hero skills answer in their own words (v2.1: the rally horn and the log roll join the honey pot).
 const skillRejects={
   honey:{phase:'꿀단지는 적이 올 때 써요',cooldown:'꿀단지를 다시 채우고 있어요'},
@@ -150,6 +152,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(h!==sheetH) moveSkills(()=>setSheet(h));
   }).observe(trayNode);
   const luck=makeLuckHud(root,reduced,onCrateResult,finishNotice);
+  // v2.2 star upgrades: their roulette has its own queue (ui/stars.js), over the tower panel or, once that closes, at the
+  // top of the strip. No notice can suspend or drop it. Its landing plays a reward sound.
+  const starReels=makeStarReels({reduced,panelTower:()=>tray?.shownTower() ?? null,
+    onLand:e=>onCrateResult?.(e.result==='refund'?'shower':'starUp')});
+  root.querySelector('.ag-band').prepend(starReels.band);
   const settings=loadSettings();
   const comboCount=combo.firstElementChild,multi=combo.lastElementChild;
   let s=null,simRef=null,generation=null,overview=false,showingTitle=false,paused=false,slow=0,lastPad=null;
@@ -234,7 +241,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(m.action==='resume') setPaused(false);
     onMenu(m);
   }
-  const tray=makeTray(trayNode,state,command,reject,onBuildPreview,text=>enqueue(text,'','target','toast',{duration:2200}));
+  const tray=makeTray(trayNode,state,command,reject,onBuildPreview,text=>enqueue(text,'','target','toast',{duration:2200}),starReels);
   const screens=makeScreens(find('overlay'),game,{state,settings,command,menu,setting,mvp,getEndlessSave,clear:()=>{input.clear();tray.close();},toast,
     checkpoints:()=>getSim()?.checkpoints});
   const input=makeInput(find('joy'),()=>showingTitle || paused || !state() || screens.blocked(),key=>shortcut(key),e=>screens.key(e),source=>tray.cancelSell(source));
@@ -286,7 +293,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     clearTimeout(multiTimer);visible(multi,false);visible(combo,false);
   }
   function reset(live,reason) {
-    clearNotices();input.clear();tray.close();world.reset();screens.reset();
+    clearNotices();starReels.reset();input.clear();tray.close();world.reset();screens.reset();
     if(overview) toggleOverview();
     if(simRef!==getSim()) {cheerShown=false;openingTipShown=false;rushShown=false;}
     // A retry or a load starts the fight again: its gimmicks are told again.
@@ -301,7 +308,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(paused) screens.setPaused(true);
   }
   function showTitle(data) {
-    showingTitle=true;paused=false;s=null;simRef=null;supply=0;input.clear();tray.close();world.reset();clearNotices();
+    showingTitle=true;paused=false;s=null;simRef=null;supply=0;input.clear();tray.close();world.reset();clearNotices();starReels.reset();
     if(overview) toggleOverview();
     visible(game,false);screens.showTitle(data);
   }
@@ -492,7 +499,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         }
         luck.sync(live.fever);
         break;
-      case 'luckyUpgrade':enqueue('행운 별!', '초소에 별 '+e.stars+'개', 'star','lucky');break;
+      // Lucky stars (행운 ★, +15% damage each) are not star upgrades (별 강화 ★n/5): their words differ.
+      case 'luckyUpgrade':enqueue('행운 별!', '초소에 행운 ★ '+e.stars+'개 · 피해 +'+15*e.stars+'%', 'star','lucky');break;
+      case 'starRoll':starReels.push(e);break;
       case 'leak':case 'bossLeak': {
         const enemy=ENEMIES[e.enemy];
         if(e.type==='leak' || e.enemy==='bear') screens.recordLeak(e.enemy);
@@ -731,6 +740,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       if(!!live.plots.find(p=>p.id===live.hero.padPlotId)?.open!==trayNode.classList.contains('open'))
         moveSkills(()=>{tray.refresh(live,sim);setSheet(Math.ceil(trayNode.getBoundingClientRect().height));});
       else tray.refresh(live,sim);
+      starReels.sync();
       mvp.track(live);
       world.refresh(live,sim,sim.recommendPlotId());drawMap(live);
     }

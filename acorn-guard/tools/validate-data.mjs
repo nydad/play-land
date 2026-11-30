@@ -1,7 +1,7 @@
 import { stageDigest } from './stage-digest.mjs';
 import { practiceSim } from '../src/game/practice.js';
 import { roadHealth, validFrontShare } from '../src/sim/waves.js';
-import { SNAPSHOTS, measurements, TARGETS, stageMinutes, campaignMinutes, fullCampaignMinutes, lazyPass, carryPass } from './targets.mjs';
+import { SNAPSHOTS, measurements, TARGETS, stageMinutesOf, campaignMinutes, fullCampaignMinutes, lazyPass, carryPass } from './targets.mjs';
 import { AUTHORED_STAGES, STORY_STAGES, setOf } from '../src/data/late.js';
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -382,14 +382,14 @@ export function checkPressure(waves=WAVES,tuning=TUNING) {
             row.carry.openingIncome!==source.closedIncome || row.carry.peak>WAVE.fieldLimit || !carryPass(row.carry))
           errors.push('stage '+stage+' seed '+row.seed+' lazy carry');
       }
-      if (!(row.killsMin>=target.killsMin && row.minutes>=stageMinutes[0] && row.minutes<=stageMinutes[1]))
+      if (!(row.killsMin>=target.killsMin && row.minutes>=stageMinutesOf(stage)[0] && row.minutes<=stageMinutesOf(stage)[1]))
         errors.push('stage '+stage+' seed '+row.seed+' density or duration');
       if (!row.cleared || row.peak>WAVE.fieldLimit ||
         (stage>=3 && stage<=6 && !(row.packetWindows>0 && row.quietWindows>0))) errors.push('stage '+stage+' seed '+row.seed+' clear/field/collection');
     }
     if (SNAPSHOTS[i-1] && summary.barn>SNAPSHOTS[i-1].barn) errors.push('stage '+stage+' normal median barn increased');
     if (!(summary.killsMin>=target.killsMin && summary.barn>=target.barn[0] && summary.barn<=target.barn[1] &&
-      summary.minutes>=stageMinutes[0] && summary.minutes<=stageMinutes[1])) errors.push('stage '+stage+' measured targets');
+      summary.minutes>=stageMinutesOf(stage)[0] && summary.minutes<=stageMinutesOf(stage)[1])) errors.push('stage '+stage+' measured targets');
   }
   const measured=SNAPSHOTS.filter(Boolean), duration=measured.reduce((sum,r)=>sum+r.minutes,0);
   const range=measured.length===STORY_STAGES ? fullCampaignMinutes : measured.length===AUTHORED_STAGES ? campaignMinutes : null;

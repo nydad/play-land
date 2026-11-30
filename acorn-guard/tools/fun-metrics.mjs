@@ -1,4 +1,4 @@
-import { TARGETS, stageMinutes, campaignMinutes, fullCampaignMinutes } from './targets.mjs';
+import { TARGETS, stageMinutesOf, campaignMinutes, fullCampaignMinutes } from './targets.mjs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -555,7 +555,7 @@ function targets(runs, summary, chapters) {
   metric('폭격 충전(초)', 'charge', () => [35, 60]);
   metric('행운 순간/분', 'luckMin', () => [1, null]);
   metric('큰 순간 간격 최대(초)', 'bigMax', () => [null, 60], [...chapters, 'overall']);
-  metric('스테이지 시간(분)', 'minutes', () => stageMinutes);
+  metric('스테이지 시간(분)', 'minutes', ch => stageMinutesOf(ch));
   metric('전체 시간(분)', 'minutes', () => chapters.length===TARGETS.length ? fullCampaignMinutes : campaignMinutes, ['overall']);
   metric('종료 곳간(%)', 'hp', ch => {
     return TARGETS[ch-1].barn;

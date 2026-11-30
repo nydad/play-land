@@ -22,9 +22,11 @@ export const mustClear=stage=>stage<=LATE_CLEARS;
 export const lazyPass=(stage,r)=>stage===1 ? r.cleared && r.barn>=30 : r.barn<100;
 export const carryPass=r=>r.barn<=40;
 export const stageMinutes=[3.5,5], campaignMinutes=[32,40];
+// Late stages take longer because the animals are tougher: the longest a cleared stage may last grows by nine seconds a stage.
+export const stageMinutesOf=stage=>stage>AUTHORED_STAGES ? [stageMinutes[0],stageMinutes[1]+0.15*(stage-AUTHORED_STAGES)] : stageMinutes;
 // The eight authored stages total campaignMinutes; every later stage adds a normal stage's minutes (so all twenty: 74-100).
-export const fullCampaignMinutes=[campaignMinutes[0]+(STORY_STAGES-AUTHORED_STAGES)*stageMinutes[0],
-  campaignMinutes[1]+(STORY_STAGES-AUTHORED_STAGES)*stageMinutes[1]];
+export const fullCampaignMinutes=TARGETS.slice(AUTHORED_STAGES).reduce(([low,high],_,i)=>
+  [low+stageMinutesOf(AUTHORED_STAGES+1+i)[0],high+stageMinutesOf(AUTHORED_STAGES+1+i)[1]],campaignMinutes);
 
 // stage-check --snap --record writes both seed measurements directly after playing.
 export const measurements=JSON.parse(readFileSync(new URL('./stage-snapshots.json',import.meta.url),'utf8'));

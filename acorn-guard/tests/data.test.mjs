@@ -20,7 +20,7 @@ import { ENDLESS, HIGH_GROUND, TRAP, WAVE } from '../src/data/constants.js';
 import { TUNING } from '../src/data/tuning.js';
 import { AUTHORED_STAGES, STORY_STAGES, LATE, setOf } from '../src/data/late.js';
 import { chapterBrief } from '../src/ui/briefing.js';
-import { TARGETS, SNAPSHOTS, measurements, lazyPass, carryPass, stageMinutes, campaignMinutes } from '../tools/targets.mjs';
+import { TARGETS, SNAPSHOTS, measurements, lazyPass, carryPass, stageMinutes, stageMinutesOf, campaignMinutes, fullCampaignMinutes } from '../tools/targets.mjs';
 
 test('production map, waves, chapters, perks, copy and tuning satisfy the content validator',()=>{
   assert.deepEqual(validateData(),[]);

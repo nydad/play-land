@@ -11,7 +11,7 @@ import { practiceSim } from '../src/game/practice.js';
 import { createSim } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { DT, WAVE } from '../src/data/constants.js';
-import { TARGETS, stageMinutes, fullCampaignMinutes, lazyPass, carryPass, mustClear } from './targets.mjs';
+import { TARGETS, stageMinutesOf, fullCampaignMinutes, lazyPass, carryPass, mustClear } from './targets.mjs';
 import { median, runJobs, serveJobs } from './fun-metrics.mjs';
 
 // A four-second lull begins after a kill crest and must end with another
@@ -161,7 +161,7 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href=
     // the barn in range, and the density and duration gates apply to the samples that cleared.
     const pass=pair.length===2 && peak<=WAVE.fieldLimit && (profile==='normal' ? (!mustClear(stage) || clears===2) && barn>=target.barn[0] && barn<=target.barn[1] &&
       (stage<3 || stage>6 || pair.every(r=>r.packetWindows>0 && r.quietWindows>0)) &&
-      pair.every(r=>(!r.cleared && !mustClear(stage)) || (r.killsMin>=target.killsMin && r.minutes>=stageMinutes[0] && r.minutes<=stageMinutes[1])) :
+      pair.every(r=>(!r.cleared && !mustClear(stage)) || (r.killsMin>=target.killsMin && r.minutes>=stageMinutesOf(stage)[0] && r.minutes<=stageMinutesOf(stage)[1])) :
       profile==='good' ? clears===2 && pair.every(r=>r.jackpots===0) : profile==='carry' ? pair.every(carryPass) : pair.every(r=>lazyPass(stage,r)));
     report.push({stage,profile,clears,killsMin:show(killsMin),peak,barn:show(barn),minutes:show(minutes),
       crest:mid('crest'),packets:mid('packetWindows'),quiet:mid('quietWindows'),army:mid('army'),result:pass?'PASS':'MISS'});

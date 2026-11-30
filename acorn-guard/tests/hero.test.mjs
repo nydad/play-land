@@ -173,3 +173,21 @@ test('earned cards survive defeat and both retries without awarding a second car
     assert.equal(createSim({data,save:sim.save()}).state.perks.pending,1);
   }
 });
+
+test('an early break presents its contacts and ends the rumble at the rendered endpoint at either pace',()=>{
+  for(const speed of [1,2]) {
+    const player=new LogRollPlayback(),audio=[],impacts=[];
+    player.start({id:4,d:16,end:0,length:16});
+    player.queue({logId:4,contactD:13,id:1});
+    player.end({id:4,d:12});
+    let d=16,afterBreak=0;
+    for(let frame=0;frame<90;frame++) {
+      const remaining=16-frame*(10/60)*speed,live=remaining>12 ? [{id:4,d:remaining}] : [];
+      const visible=player.frame(live,1/60,log=>{d=log.d;},()=>afterBreak++,e=>impacts.push([e.id,d]));
+      audio.push(visible.some(log=>!log.landed));
+    }
+    assert.ok(impacts[0][1]<=13 && impacts[0][1]>12);
+    assert.equal(afterBreak,1);assert.equal(d,12);
+    assert.ok(audio.indexOf(false)>0);assert.ok(!audio.slice(audio.indexOf(false)).includes(true));
+  }
+});

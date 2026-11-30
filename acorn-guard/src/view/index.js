@@ -304,6 +304,7 @@ export function createView(canvas, options = {}) {
       case 'rally':
         hornCall(s);
         break;
+      case 'logEnd':logPlayback.end(e);break;
       case 'logRoll':
         logPlayback.start(e);
         fx.burst('dust', h.x, terrain.height(h.x, h.z) + 0.12, h.z, 4, 0xd2b48a, 1.2);
@@ -682,7 +683,10 @@ export function createView(canvas, options = {}) {
     blast = null;
     digs = 0;
     for (const w of s.wave.running) if (w.mod === 'gold') goldWaves.add(w.globalIndex);
-    for (let i = 0; i < pending.length; i++) event(pending[i], s, i);
+    for (let i=0;i<pending.length;i++) {
+      const e=pending[i];
+      if (!e.logId || !logPlayback.queue(e)) event(e,s,i);
+    }
     for (const [id, at] of heroShots) if (clock - at > FEEL.heroShotWindow) heroShots.delete(id);
     for (const id of goldWaves) {
       let alive = false;
@@ -728,7 +732,8 @@ export function createView(canvas, options = {}) {
       root ? enemies.headHeight(enemies.find(boss.id)) * 0.5 : 0, realDt);
     const logs=logPlayback.frame(s.logs,dt>0?realDt:0,
       log=>sampleRoute(routes.get(log.pathId),log.d,log),
-      log=>fx.logBreak(log,terrain.height(log.x,log.z)));
+      log=>fx.logBreak(log,terrain.height(log.x,log.z)),e=>event(e,s,-1));
+    options.logRumble?.(dt>0 && logs.find(log=>!log.landed));
     items.update(logs===s.logs?s:{...s,logs}, dt, clock);
     if (fx.finale) terrain.festival(fx.festivalAge);
     fx.update(s.phase === 'lost' ? realDt : dt, s, camera.point);

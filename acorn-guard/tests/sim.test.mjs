@@ -14,7 +14,7 @@ import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FLIGHT, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, SKILL_CHAPTER, STATUS, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
 import { initWorld, walkable, routes, coverage, position, random } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, reveal, releaseReinforcements } from '../src/sim/enemies.js';
-import { lay, act, hit, payload, areaHit, dots, poison, startUlt, barrage, projectiles, traps, startLogRoll, logs, startHoney, honeyPools, startRally } from '../src/sim/combat.js';
+import { lay, act, hit, payload, areaHit, dots, poison, startUlt, barrage, projectiles, traps, startLogRoll, previewLog, logs, startHoney, honeyPools, startRally } from '../src/sim/combat.js';
 import { drop, coins, deaths, leaks, clearBonus, crates } from '../src/sim/economy.js';
 import { tickFever } from '../src/sim/luck.js';
 import { auras, info, model, wake } from '../src/sim/towers.js';
@@ -922,6 +922,10 @@ test('a log bruises and pushes at most twelve full-health walkers once each',()=
   while (c.s.logs.length) logs(c);
   const hits=c.events.filter(e=>e.type==='hit' && e.by==='log');
   assert.equal(hits.length,12);
+  assert.ok(hits.every(e=>!e.blocked));
+  const end=c.events.find(e=>e.type==='logEnd');
+  assert.equal(end.d,hits.at(-1).contactD);
+  assert.ok(end.d>c.events.find(e=>e.type==='logRoll').end+1);
   assert.equal(new Set(hits.map(e=>e.id)).size,12);
   assert.equal(c.events.filter(e=>e.type==='knock').length,12);
   assert.ok(column.every(e=>e.hp>=e.maxHp*0.75-1e-7));
@@ -2207,4 +2211,26 @@ test('one queen volley queries its swarm once and distributes bees in determinis
   const shots=c.s.projectiles.filter(p=>p.owner===hive.id);
   assert.ok(shots.length>=20);assert.equal(calls,1);
   assert.deepEqual(shots.map(p=>p.targetId),shots.map((_,i)=>order[i%order.length]));
+});
+
+test('the log casts on its displayed road even after a junction target disappears',()=>{
+  const c=arena(4);c.s.phase='wave';
+  Object.assign(c.s.hero,{x:3,z:-26});
+  const route=c.paths.get('E');
+  const scout=spawn(c,'mouse','E',1,false,route.length-route.shared.get('N')-4);
+  previewLog(c); const aim=c.s.hero.logPreview;
+  assert.equal(aim.pathId,'E');
+  scout.hp=0;previewLog(c);assert.equal(c.s.hero.logPreview,aim);
+  startLogRoll(c);assert.equal(c.s.logs[0].pathId,aim.pathId);
+});
+test('a spent barrage still knocks a boss back after immunity wears off',()=>{
+  const c=arena(4),boss=mob(c,'boar',20);
+  const p=payload(c,'hero','hero',null,100000,'blast',true,'ult');
+  p.castId=1;p.knock=1;
+  c.ultLedger={castId:1,remaining:100000,dealt:new Map()};
+  hit(c,boss,p,0,0);const hp=boss.hp,damage=c.s.stats.dmgDealt;
+  c.tick+=600;c.mob.get(boss).knock=0;
+  hit(c,boss,p,0,0);
+  assert.equal(c.events.filter(e=>e.type==='knock').length,2);
+  assert.equal(boss.hp,hp);assert.equal(c.s.stats.dmgDealt,damage);
 });

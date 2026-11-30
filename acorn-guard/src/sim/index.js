@@ -8,7 +8,7 @@ import { initWorld, dec, clone } from './world.js';
 import { refresh, levels, pick, xpNext, perkCatalog, ownedEffects } from './perks.js';
 import { capture, rememberCards, settleBoard, restore, readSave, validRunId, bindCheckpointCounters, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
 import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, options, towerNeeds } from './towers.js';
-import { act, barrage, projectiles, traps, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, startRally, rallyCooldown, startLogRoll, logs } from './combat.js';
+import { act, barrage, projectiles, traps, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, startRally, rallyCooldown, startLogRoll, previewLog, logs } from './combat.js';
 import { deaths, leaks, coins, crates, crateInterval } from './economy.js';
 import { moveEnemies, abilities, reveal } from './enemies.js';
 import { chapterStats, chapter, nextChapter, finishIntro, startWave, spawner, complete, finishVictory, callState } from './waves.js';
@@ -125,6 +125,7 @@ function tick(c) {
   }
   if (c.deferOpeningOffer && (s.phase==='countdown' || s.phase==='chapterClear' || s.phase==='build')) c.deferOpeningOffer=false;
   levels(c);
+  previewLog(c);
   saveEarnedCards(c,cleared);
   if (cleared) { finishVictory(c); if (s.phase!=='victory' || s.run.starReceipts?.length) c.checkpoint(null); }
   callState(c);
@@ -169,7 +170,7 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
     money:endless?ENDLESS.money:(c.data.CHAPTERS[0].startMoney??WAVE.openingMoney),barn:{x:map.barn.x,z:map.barn.z,hp,maxHp:hp,hitT:null},
     hero:{x,z,yaw:0,speed:0,moving:false,level:1,xp:0,xpNext:xpNext(c,1),ult:0,ultReady:false,casting:0,throwT:99,
       magnetR:HERO.magnet,revealR:HERO.reveal,auraR:HERO.auraR,padPlotId:null,padDwell:0,armT:0,
-      stage:0,honeyCd:0,honeyCdMax:HONEY.cooldown,rallyT:0,rallyCd:0,rallyCdMax:RALLY.cooldown,logCd:0,logCdMax:LOGROLL.cooldown},
+      stage:0,honeyCd:0,honeyCdMax:HONEY.cooldown,rallyT:0,rallyCd:0,rallyCdMax:RALLY.cooldown,logCd:0,logPreview:null,logCdMax:LOGROLL.cooldown},
     // traps (v2.1): the leaf traps on the road. Never saved: every wave start lays full stocks again.
     fever:{gauge:0,t:0},bosses:[],enemies:[],towers:[],projectiles:[],coins:[],crates:[],pools:[],logs:[],traps:[],
     plots:map.plots.map(p=>({id:p.id,chapter:p.chapter,x:p.x,z:p.z,padX:p.pad[0],padZ:p.pad[1],towerId:null,paid:0,payCarry:0,open:false,

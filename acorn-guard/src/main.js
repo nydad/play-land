@@ -86,6 +86,7 @@ function boot() {
   function initView() {
     if (!view) {
       view = createView(canvas, {
+        logRumble: audio.logRumble,
         mobile: matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) <= 600,
         reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
         quality: quality(), noFx: params.has('nofx'), dpr: bounded(params.get('dpr'), undefined, 0.25, 4),

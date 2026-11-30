@@ -76,7 +76,7 @@ function bossKnockAllowance(c,m) {
 export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.dtype==='beam') {
   if (e.hp<=0) return;
   // v2.1 black tier: the first hit on a shielded animal does nothing but break the shield.
-  if (e.shield) { e.shield=false; e.hitT=0; c.emit('shieldBreak',{id:e.id,x:e.x,z:e.z}); return; }
+  if (e.shield) { e.shield=false; e.hitT=0; c.emit('shieldBreak',{id:e.id,x:e.x,z:e.z,...p.contact}); return; }
   const m=c.mob.get(e), table=DAMAGE[p.dtype];
   const vuln=(m.mark>0?m.markValue:0)+m.pool.melt+(e.frozen?p.shatter:0)+(e.wet && p.dtype==='elec'?STATUS.wetShock+p.wetShock:0)+(e.boss?p.bossHunter:0);
   const cover=area && e.hidden && !e.revealed ? STATUS.hiddenAreaDamage : 1;
@@ -93,25 +93,23 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // v2.1: a flipped (bare) animal's armour counts nothing for any hit.
   const armor=(e.bare>0?0:Math.max(0,e.armor-m.pool.shred*m.pool.stacks))*(1-p.armorPierce);
   const net=Math.max(raw*table.floor,raw-armor*table.armor);
-  let dmg=Math.min(e.hp,Math.round(net*10)/10), capped=false;
+  let dmg=Math.min(e.hp,Math.round(net*10)/10);
   // Spend actual damage after vulnerabilities and armour. Splash shares one cast budget across the field.
   if (p.by==='ult' && p.castId) {
     const ledger=c.ultLedger?.castId===p.castId ? c.ultLedger : c.prevUltLedger?.castId===p.castId ? c.prevUltLedger : null;
     const used=ledger?.dealt.get(e.id)??0, cap=(e.boss?ULT.bossCap:ULT.targetCap)*e.maxHp;
     const left=Math.max(0,Math.floor(Math.min(cap-used,ledger?.remaining??0)*10+1e-6)/10);
-    if (!left) return;
-    if (dmg>left) { dmg=left; capped=true; }
-    ledger.dealt.set(e.id,used+dmg);
-    ledger.remaining-=dmg;
+    dmg=Math.min(dmg,left);
+    if (ledger && dmg) {ledger.dealt.set(e.id,used+dmg);ledger.remaining-=dmg;}
   } else if (p.by==='log') {
     const cap=Math.floor(e.maxHp*(e.boss?LOGROLL.bossCap:LOGROLL.hitCap)*10+1e-6)/10;
-    if (dmg>cap) { dmg=cap; capped=true; }
+    dmg=Math.min(dmg,cap);
   }
   e.hp=Math.max(0,e.hp-dmg);
   if (p.by==='dot') c.emit('dot',{id:e.id,dmg,dtype:p.dtype});
   else {
     e.hitT=0; e.hitX=e.x-x; e.hitZ=e.z-z;
-    c.emit('hit',{id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw||capped,resist:affinity<=STATUS.resistMark,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by});
+    c.emit('hit',{id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw,resist:affinity<=STATUS.resistMark,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by,...p.contact});
   }
   const t=c.towerById.get(p.owner);
   if (t) {
@@ -177,7 +175,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     if (distance>0) {
       if (e.boss) m.knockLog.push({tick:c.tick,d:distance});
       e.d-=distance; position(e,c.paths.get(e.pathId),m); c.grid.moved(e,ox,oz);
-      m.knock=STATUS.knockImmune; c.emit('knock',{id:e.id,dist:distance});
+      m.knock=STATUS.knockImmune; c.emit('knock',{id:e.id,dist:distance,...p.contact});
     }
   }
 }
@@ -596,10 +594,22 @@ function onRoad(c,e,id) {
   const route=c.paths.get(e.pathId), way=route.length-e.d;
   return way<=(route.shared.get(id)??-Infinity)+1e-9 ? c.paths.get(id).length-way : null;
 }
+// The arrow is the cast aim. Refresh it after resolved combat at most ten times
+// per second, or immediately when the hero has moved a meaningful distance.
+export function previewLog(c) {
+  const {hero:h,phase,chapter}=c.s;
+  if (chapter<SKILL_CHAPTER.logRoll || h.logCd || (phase!=='wave' && phase!=='countdown')) {
+    h.logPreview=null; c.logAim=null; return;
+  }
+  const aim=c.logAim;
+  if (aim && --aim.ticks>0 && Math.hypot(h.x-aim.x,h.z-aim.z)<0.5) return;
+  h.logPreview=roadBeside(c);
+  c.logAim={x:h.x,z:h.z,ticks:Math.ceil(.1/DT)};
+}
 export function startLogRoll(c) {
   const h=c.s.hero;
   if (h.logCd>1e-9) return 'cooldown';
-  const road=roadBeside(c);
+  const road=h.logPreview ?? roadBeside(c);
   if (!road) return 'noRoad';
   const log={id:newId(c),pathId:road.pathId,d:road.at,end:Math.max(0,road.at-logReach(c)),x:0,z:0,yaw:0};
   const mem={segment:0,hit:new Set(),
@@ -612,9 +622,7 @@ export function startLogRoll(c) {
 }
 // The log rolls against the animals' march; whoever it reaches is crushed once and thrown back.
 export function logs(c) {
-  const s=c.s, h=s.hero, list=s.logs;
-  h.logPreview=s.chapter>=SKILL_CHAPTER.logRoll && !h.logCd && (s.phase==='wave' || s.phase==='countdown')
-    ? roadBeside(c) : null;
+  const s=c.s,list=s.logs;
   if (!list?.length) return;
   let keep=0;
   for (const log of list) {
@@ -629,11 +637,11 @@ export function logs(c) {
       if (d===null || d<log.d-LOGROLL.width || d>from+LOGROLL.width) continue;
       mem.hit.add(e.id);
       const p=payload(c,'hero','hero',null,mem.dmg*(e.boss?LOGROLL.bossDamage:1),'crush',false,'log');
-      p.knock=LOGROLL.knock;
+      p.knock=LOGROLL.knock; p.contact={logId:log.id,contactD:log.d};
       hit(c,e,p,log.x,log.z);
     }
-    if (log.d>log.end+1e-9) list[keep++]=log;
-    else c.emit('logEnd',{id:log.id,x:log.x,z:log.z});
+    if (mem.hit.size<LOGROLL.maxHits && log.d>log.end+1e-9) list[keep++]=log;
+    else c.emit('logEnd',{id:log.id,d:log.d,x:log.x,z:log.z});
   }
   list.length=keep;
 }

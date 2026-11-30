@@ -177,12 +177,14 @@ export function createSynth(ctx) {
     recipe(instrument('sfx', gain, t, priority, pitch, group));
     group.ended();
     let extras = 0;
-    return () => {
+    const boost=() => {
       if (refs && extras < 4) {
         extras++;
         gain.gain.setTargetAtTime(volume * (1 + 0.065 * extras), ctx.currentTime, 0.008);
       }
     };
+    boost.stop=()=>{for (const voice of sources.sfx) if (voice.group===group) cut(voice);};
+    return boost;
   }
   function clear(channel) {
     for (const v of sources[channel]) cut(v);

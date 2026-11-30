@@ -362,7 +362,7 @@ test('v2.1 mole beat: every mole hides 2.4 s and peeks 1.2 s on sim time; the he
   for (const [t,crushed] of [[0,false],[a.dig+0.1,true]]) {
     c.s.t=t; moveEnemies(c);
     for (const m of moles) { c.mob.get(m).reveal=0; m.revealed=false; }
-    Object.assign(c.s.hero,{x:moles[1].x+2,z:moles[1].z,logCd:0});
+    Object.assign(c.s.hero,{x:moles[1].x,z:moles[1].z,logCd:0});
     c.events.length=0;
     assert.equal(startLogRoll(c),undefined);
     for (let i=0;i<ticksFor(LOGROLL.length/LOGROLL.speed+0.2);i++) logs(c);
@@ -860,6 +860,66 @@ test('fresh, rerolled and restored perk offers only contain skills learned in th
   assert.deepEqual(allLocked.state.perks.owned,owned);
   sample(allLocked,{type:'pickPerk',offerId:allLocked.state.perks.offer.id,index:0});
   assert.deepEqual(allLocked.state.perks.owned,[...owned,{id:'honeyWide',stacks:1}]);
+});
+
+function castAt(c, enemy) {
+  Object.assign(c.s.hero,{x:enemy.x,z:enemy.z,ult:1,ultReady:true});
+  assert.equal(startUlt(c),undefined);
+}
+function skillTick(c) {
+  logs(c); barrage(c); projectiles(c);
+  c.s.hero.casting=Math.max(0,c.s.hero.casting-DT);
+}
+test('an evolved barrage shares twelve cones of damage across a full horde',()=>{
+  const c=arena(3);
+  c.s.hero.stage=4;
+  const column=Array.from({length:80},(_,i)=>mob(c,'snail',12+i%10*0.08));
+  castAt(c,column[0]);
+  const budget=ULT.count*c.cast.dmg;
+  for (let i=0;i<ticksFor(2);i++) skillTick(c);
+  const damage=column.reduce((sum,e)=>sum+e.maxHp-e.hp,0);
+  assert.ok(damage>budget-1 && damage<=budget+1e-7, 'crowded splash spends its cast budget');
+  assert.ok(column.some(e=>e.hp<e.maxHp*0.9));
+  assert.ok(column.every(e=>e.hp>=e.maxHp*0.7-1e-7));
+});
+test('a log bruises and pushes at most twelve full-health walkers once each',()=>{
+  const c=arena(4), column=Array.from({length:24},(_,i)=>mob(c,'ant',16-i*0.25));
+  Object.assign(c.s.hero,{x:column[0].x,z:column[0].z});
+  c.s.wave.hpMul=100; // Exercise the cap even against a low-HP column from an overlapping wave.
+  assert.equal(startLogRoll(c),undefined);
+  while (c.s.logs.length) logs(c);
+  const hits=c.events.filter(e=>e.type==='hit' && e.by==='log');
+  assert.equal(hits.length,12);
+  assert.equal(new Set(hits.map(e=>e.id)).size,12);
+  assert.equal(c.events.filter(e=>e.type==='knock').length,12);
+  assert.ok(column.every(e=>e.hp>=e.maxHp*0.75-1e-7));
+  assert.ok(column.some(e=>e.hp<e.maxHp*0.8));
+});
+test('barrage and log together cannot take more than a fifth of one boss',()=>{
+  const c=arena(4), boss=mob(c,'boar',18);
+  c.s.wave.hpMul=1e4; c.special.bossHunter=1;
+  castAt(c,boss);
+  assert.equal(startLogRoll(c),undefined);
+  for (let i=0;i<ticksFor(2);i++) skillTick(c);
+  const dealt=by=>c.events.filter(e=>e.type==='hit' && e.by===by).reduce((sum,e)=>sum+e.dmg,0);
+  near(dealt('ult'),Math.floor(boss.maxHp*0.15*10)/10);
+  near(dealt('log'),Math.floor(boss.maxHp*0.05*10)/10);
+  assert.ok(boss.hp>=0.8*boss.maxHp-1e-7);
+});
+test('on a mixed board towers deal at least 70% of boss HP with the hero attacking and both skills cast',()=>{
+  const c=arena(4), boss=mob(c,'boar',18);
+  Object.assign(c.s.hero,{level:13,stage:2});
+  tower(c,'sling',4,'A',boss.x-2,boss.z);
+  tower(c,'cannon',4,'A',boss.x+2,boss.z);
+  castAt(c,boss); assert.equal(startLogRoll(c),undefined); auras(c);
+  for (let i=0;i<ticksFor(15) && boss.hp>0;i++) {
+    c.tick++; c.s.t+=DT; moveEnemies(c); act(c); skillTick(c);
+  }
+  assert.equal(boss.hp,0);
+  const hits=c.events.filter(e=>e.type==='hit' && e.id===boss.id && e.dmg>0);
+  for (const source of ['ult','log','hero','tower']) assert.ok(hits.some(e=>e.by===source),source);
+  assert.ok(c.s.towers.every(t=>t.dmgDealt>0));
+  assert.ok(c.s.towers.reduce((sum,t)=>sum+t.dmgDealt,0)>=0.7*boss.maxHp);
 });
 
 test('ult cones scale boss damage and charge uses the chapter cost after unlock',()=>{
@@ -1600,6 +1660,8 @@ test('active fever and its decay grace survive a wave checkpoint and replay coun
   const sim=createSim({data,save});
   Object.assign(sim.state.hero,{x:-12.5,z:-5.75});
   sample(sim,{type:'ready'}); ticks(sim,1);
+  // The column is already wounded; the barrage finishes it and supplies a real fever checkpoint.
+  for (const ant of sim.state.enemies) ant.hp=ant.maxHp*0.1;
   sim.state.hero.ult=1; sim.state.hero.ultReady=true; sample(sim,{type:'ult'});
   until(sim,()=>sim.state.fever.t>0);
   assert.equal(sim.state.stats.kills,feverKills(chapter));

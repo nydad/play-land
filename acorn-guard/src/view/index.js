@@ -308,7 +308,7 @@ export function createView(canvas, options = {}) {
         break;
       case 'chapterStart': {
         warmChapter(s);
-        camera.overview = true;
+        camera.overview = false;
         camera.snap = true;
         logPlayback.rolls.clear();
         if ((!load || e.chapter > 1) && s.mode !== 'endless') {

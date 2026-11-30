@@ -66,8 +66,8 @@ const SKELETON=`
     <div class="ag-barn-pill">${icon('barn')}<div><b></b><span class="ag-hp-line"><span class="ag-meter"><i></i></span><small></small></span><span class="ag-boss-hp" hidden><small role="status"></small><span class="ag-meter"><i></i></span></span></div></div>
     <div class="ag-tools"><button type="button" class="ag-speed" aria-keyshortcuts="G"></button><button type="button" class="ag-audio"></button><button type="button" class="ag-pause" aria-label="잠깐 쉬어요">${icon('pause')}</button></div>
     <div class="ag-map-control" data-widget>
-      <button type="button" id="ag-map" class="ag-map" aria-pressed="true"><canvas aria-hidden="true"></canvas></button>
-      <label for="ag-map">대장 보기</label>
+      <button type="button" id="ag-map" class="ag-map" aria-pressed="false"><canvas aria-hidden="true"></canvas></button>
+      <label for="ag-map">전체 보기</label>
     </div>
     <div class="ag-streak">
       <div class="ag-combo" hidden><b></b><span class="ag-multi" hidden></span></div>
@@ -160,7 +160,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   game.append(starReels.node,starReels.mark);
   const settings=loadSettings();
   const comboCount=combo.firstElementChild,multi=combo.lastElementChild;
-  let s=null,simRef=null,generation=null,overview=true,showingTitle=false,paused=false,slow=0,lastPad=null;
+  let s=null,simRef=null,generation=null,overview=false,showingTitle=false,paused=false,slow=0,lastPad=null;
   let hudTime=0,trayAt=.03,worldAt=.06,mapAt=.09,recommended=null;
   let todoAt=0,todoLines=[];
   let moneyShown=NaN,lastMoney=NaN,lastBump=-10000,lastHaptic=-10000,lastPct=-1,lastReady=null,previewKey='';
@@ -302,7 +302,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   function reset(live,reason) {
     clearNotices();starReels.reset();input.clear();tray.close();world.reset();screens.reset();
-    setOverview(true);
+    setOverview(false);
     if(simRef!==getSim()) {cheerShown=false;openingTipShown=false;rushShown=false;}
     // A retry or a load starts the fight again: its gimmicks are told again.
     gimmicksSaid.clear();
@@ -319,7 +319,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   function showTitle(data) {
     showingTitle=true;paused=false;s=null;simRef=null;supply=0;input.clear();tray.close();world.reset();clearNotices();starReels.reset();
-    setOverview(true);
+    setOverview(false);
     visible(game,false);screens.showTitle(data);
   }
   function hideTitle() {
@@ -451,7 +451,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'sell':mvp.sale(e.plotId);break;
       case 'checkpoint':if(live.mode==='story') mvp.checkpoint(getSim().checkpoints);break;
       case 'chapterStart':
-        learnedStage=e.chapter; learnedUntil=0; setOverview(true);
+        learnedStage=e.chapter; learnedUntil=0; setOverview(false);
         clearNotices(true);nextAbilityToast=0;screens.chapterStart(live);break;
       case 'chapterClear':mvp.finishChapter(e.chapter,e.stats.mvp);clearNotices(true);screens.chapterClear(e);break;
       case 'victory':mvp.finishChapter(live.chapter,live.stats.chapterStats.mvp);clearNotices(true);break;

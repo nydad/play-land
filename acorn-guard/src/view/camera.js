@@ -36,7 +36,7 @@ export class CameraFollow {
     this.bossId = null;
     this.tour = null;
     this.tourSeconds = null;
-    this.overview = true;
+    this.overview = false;
   }
   // The intro sweep (§20.19): CHAPTERS[].tour { paths, seconds } lists the lanes to follow from
   // their burrows to the barn, one after another within `seconds`. Without it, the first new

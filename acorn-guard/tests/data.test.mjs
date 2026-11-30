@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { collectionMeter } from '../tools/stage-check.mjs';
 import { bossTracker } from '../tools/fun-metrics.mjs';
 import { stageDigest } from '../tools/stage-digest.mjs';
@@ -313,4 +314,12 @@ test('overlapping boss fights retain separate damage, slow time and terminal res
   tracker.hit({id:12,dmg:3,by:'hero'}); tracker.finish(12,'leak',row,5);
   assert.deepEqual(row.bosses.map(f=>[f.type,f.result,f.damage,f.ultDamage]),[['boar','kill',5,5],['moleking','leak',12,0]]);
   assert.equal(row.bossTicks,3); assert.equal(row.bossSlowTicks,1); assert.equal(row.margins.length,1);
+});
+
+test('opening and stage transitions leave overview as a player toggle',()=>{
+  for (const file of ['ui/index','view/index','view/camera']) {
+    const source=readFileSync(new URL('../src/'+file+'.js',import.meta.url),'utf8');
+    assert.doesNotMatch(source,/setOverview\(true\)|overview\s*=\s*true/);
+    if (file==='ui/index') assert.match(source,/setOverview\(!overview\)/);
+  }
 });

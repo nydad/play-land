@@ -281,11 +281,12 @@ html, body {
 .ag-pin.suggested > span {left:-19px; width:38px; border-radius:10px; background:var(--gold); font-size:13px;}
 .boost-pad .ag-tag-text {width:max-content;max-width:104px;white-space:normal;word-break:keep-all;text-align:center;line-height:1.12;background:#ffedbd;}
 /* --skills-w: the corner the build sheet leaves to the hero skills (0 where the sheet spans the screen). */
-.ag-bottom { --skills-w: 152px; position: absolute; bottom: calc(var(--safe-b) + 13px); left: calc(var(--safe-l) + 13px); right: calc(var(--safe-r) + 13px); }
-/* Hero skills (v2.1): a 2x2 pad in the corner. Horn and log on top, honey beside the barrage. */
+.ag-bottom { --skills-w: 152px; position: absolute; bottom: calc(var(--safe-b) + 13px); left: calc(var(--safe-l) + 13px); right: calc(var(--safe-r) + 13px); isolation: isolate; }
+/* Hero skills (v2.1): a 2x2 pad in the corner. Horn and log on top, honey beside the barrage. Drawn over the sheet,
+   which a gliding button may cross while the sheet grows (ui/index.js moveSkills). */
 .ag-skills {
-  position: absolute; bottom: 0; right: 3px; display: grid; grid-template-columns: auto auto; gap: 6px 8px;
-  place-items: center; transition: bottom .2s ease-out;
+  position: absolute; bottom: 0; right: 3px; z-index: 1; display: grid; grid-template-columns: auto auto; gap: 6px 8px;
+  place-items: center;
 }
 .ag-skills > :nth-child(1) { grid-area: 1/1; }
 .ag-skills > :nth-child(2) { grid-area: 1/2; }
@@ -477,6 +478,19 @@ html, body {
 #ui .ag-title > button { width:min(100%,266px); min-height:50px; padding:9px 20px; border-width:3px; border-radius:22px; font-size:22px; box-shadow:0 4px 0 #694326,0 8px 16px #39200e44; }
 #ui .ag-title > button.ag-secondary { width:min(100%,210px); min-height:44px; border-width:2px; font-size:16px; }
 .ag-title > button small { color:#354e51; }
+/* v2.1 review: a title with both saves (and, in the play land build, ← play land) overflowed 320×568 and every
+   landscape phone. The endless forest's continue and new run share one row in a box named after it, and
+   ← play land shares the last row with 이 기기 기록. */
+.ag-forest {position:relative;width:min(100%,266px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
+  margin-top:7px;padding:14px 6px 7px;border:2px solid var(--ink);border-radius:20px;background:#fff6dfe6;box-shadow:0 3px 0 #694326;}
+.ag-forest-label {position:absolute;top:-11px;left:50%;translate:-50% 0;padding:1px 10px;border:2px solid var(--ink);border-radius:10px;
+  background:var(--gold);font-size:14px;line-height:1.2;white-space:nowrap;}
+#ui .ag-forest > button {min-width:0;min-height:46px;padding:4px 6px;border-width:2px;border-radius:16px;background:var(--gold);
+  font-size:19px;line-height:1.1;box-shadow:0 3px 0 #8b6844;}
+.ag-title-row {display:flex;gap:6px;width:min(100%,266px);}
+#ui .ag-title-row > button {flex:1 1 0;min-width:0;min-height:44px;padding:4px 6px;border-width:2px;border-radius:20px;background:#fffaf0;
+  font-size:16px;line-height:1.1;box-shadow:0 4px 0 #694326,0 8px 16px #39200e44;}
+.ag-panel :is(.ag-forest,.ag-title-row) small {font-size:12px;color:#354e51;}
 .ag-guide { width:min(100%,650px); }
 .ag-tabs { display:flex; justify-content:center; gap:5px; }
 #ui .ag-tabs button {flex:1;font-size:15px; padding:5px 3px;box-shadow:0 2px 0 #b39166;}
@@ -525,8 +539,9 @@ html, body {
   -webkit-mask-image:linear-gradient(transparent,#000 6px calc(100% - 14px),transparent);
   mask-image:linear-gradient(transparent,#000 6px calc(100% - 14px),transparent);
 }
-.ag-brief-body > *, .ag-brief-col > * {flex-shrink:0;}
-.ag-brief-col {display:contents;}
+.ag-brief-body > * {flex-shrink:0;}
+/* The sections, one under the other (two balanced columns on a short landscape screen). */
+.ag-brief-parts, .ag-brief-part {display:flex;flex-direction:column;gap:6px;}
 .ag-brief-body > p {font-size:15px;line-height:1.3;text-align:center;}
 .ag-brief-body .ag-subheading {font-size:14px;color:#715035;}
 .ag-roads {display:grid;gap:5px;}
@@ -710,6 +725,9 @@ html, body {
   .ag-logo {font-size:52px;}
   .ag-logo > .ag-art {width:40px;height:40px;}
   #ui .ag-title > button {min-height:46px;font-size:20px;width:min(100%,248px);}
+  .ag-forest, .ag-title-row {width:min(100%,248px);}
+  /* A title with both saves gives its buttons a little of the logo's height. */
+  .ag-panel.ag-title:has(.ag-forest) .ag-logo-img {max-height:20dvh;}
   .ag-panel {padding:16px 13px 18px;gap:8px;border-radius:21px;}
   .ag-perk-deck {grid-template-columns:1fr;gap:7px;}
   #ui .ag-perk-card {display:grid;grid-template-columns:49px auto 1fr;grid-template-rows:auto auto;column-gap:7px;row-gap:3px;align-content:center;text-align:left;min-height:74px;padding:8px 10px;}
@@ -718,6 +736,10 @@ html, body {
   .ag-perk-card .ag-rarity {grid-column:2;grid-row:1;font-size:11px;padding:1px 5px;}
   .ag-perk-card > span:not(.ag-art) {grid-column:2/4;grid-row:2;font-size:14px;}
   .ag-perk-card.epic::after {top:3px;right:7px;font-size:15px;}
+}
+/* A narrow phone: a briefing row's name takes only its own width, so the notes beside it wrap less. */
+@media (max-width: 400px) {
+  .ag-brief-row, :is(.ag-brief-towers,.ag-brief-skills) .ag-brief-row {grid-template-columns:28px auto 1fr;}
 }
 /* Below 340 px the barn pill needs the room: the speed is chosen in the pause menu's settings (and G). */
 @media (max-width: 340px) {
@@ -736,8 +758,8 @@ html, body {
   .ag-build-card .ag-role {font-size:11px;}
   .ag-panel .ag-heading {font-size:23px;}
 }
-/* An upright phone: the sheet spans the screen, so the skills unfold into one row above it.
-   Everywhere else the sheet leaves them their corner and they never move. */
+/* An upright phone: the sheet spans the screen, so the skills unfold into one row above it (each button glides
+   there with the sheet: ui/index.js moveSkills). Everywhere else the sheet leaves them their corner and they never move. */
 @media (max-width: 600px) and (min-height: 501px), (max-width: 600px) and (orientation:portrait) {
   /* The label and the threats on the first line, the roads on their own line below (two at most). */
   .ag-preview {flex-wrap:wrap;row-gap:2px;}
@@ -746,6 +768,11 @@ html, body {
   #ui .ag-call {max-width:118px;white-space:normal;text-align:center;}
   .ag-forecast-art {order:2;flex:1 0 100%;flex-wrap:wrap;gap:2px 4px;}
   .ag-bottom {--skills-w:0px;}
+  /* The 추천 ribbon and the 지금 필요 badge hang over a build card's top edge, as the branch cards' ribbon does: on a
+     card this narrow the badge covered a quarter of the tower's picture (the leaf trap's dome, v2.1 review). */
+  .ag-build-list {padding-top:9px;}
+  .ag-build-card > :is(.ag-build-ribbon, .ag-need) {top:-7px;}
+  .ag-tray-body:has(.ag-build-list) {max-height:max(36dvh,218px);}
   .ag-bottom:has(.ag-tray.open) .ag-skills {bottom:calc(var(--sheet-h,180px) + 10px);grid-template-columns:repeat(4,auto);}
   .ag-bottom:has(.ag-tray.open) .ag-skills > * {grid-area:auto;}
 }
@@ -770,15 +797,27 @@ html, body {
   .ag-levels {padding:2px 6px 3px;gap:1px 6px;}
   #ui .ag-level-row button {min-height:30px;padding-block:0;font-size:14px;}
   .ag-level-note {font-size:11px;line-height:1.1;}
+  /* With a story save 새로 시작 and 이어 하기 sit side by side, so a title with both saves fits (v2.1 review). */
+  .ag-panel.ag-title:has(> .ag-primary + .ag-primary) {display:grid;grid-template-columns:repeat(2,minmax(0,130px));
+    justify-content:center;justify-items:center;align-content:start;}
+  .ag-panel.ag-title:has(> .ag-primary + .ag-primary) > * {grid-column:1/-1;}
+  #ui .ag-panel.ag-title > .ag-primary:is(:has(+ .ag-primary), .ag-primary + *) {grid-column:auto;width:100%;padding-inline:6px;}
+  .ag-panel.ag-title > .ag-primary small {font-size:11px;}
+  .ag-panel.ag-title:has(.ag-forest) .ag-logo-img {max-height:17dvh;}
+  .ag-forest {margin-top:6px;padding-top:12px;}
+  #ui .ag-forest > button {min-height:44px;font-size:17px;}
   /* v2.1: with the play speed row the settings take three toggles a row and put graphics beside speed, so
      돌아가기 stays in view. */
   .ag-settings-grid {grid-template-columns:repeat(6,1fr);gap:6px;}
   .ag-settings-grid > .ag-toggle {grid-column:span 2;}
   .ag-settings-grid > .ag-setting-row {grid-column:span 3;}
   .ag-settings-grid > .ag-setting-row:last-child {grid-column:1/-1;}
-  /* The pause menu lays its buttons two by two (계속하기 keeps a row of its own), so all of them fit. */
-  .ag-panel.ag-pause {display:grid;grid-template-columns:1fr 1fr;align-content:start;width:min(100%,560px);}
+  /* The pause menu lays its buttons two by two (계속하기 keeps a row of its own), so all of them fit. In the play
+     land build 처음부터, 제목 화면 and ← play land share the last row (640×360 had to scroll to it). */
+  .ag-panel.ag-pause {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-content:start;width:min(100%,560px);}
+  .ag-panel.ag-pause > button {grid-column:span 3;}
   .ag-panel.ag-pause > :not(button), .ag-panel.ag-pause > .ag-primary {grid-column:1/-1;}
+  .ag-panel.ag-pause > :is(.ag-hub, :has(+ .ag-hub), :has(+ * + .ag-hub)) {grid-column:span 2;}
   .ag-panel.ag-pause > .ag-art {justify-self:center;}
   .ag-tray-body {max-height:36dvh;}
   /* v2.1: the skill pad keeps its corner, so the tower panel is narrower and its lines wrap: the sheet grows to
@@ -794,11 +833,25 @@ html, body {
   .ag-tray-body:has(.ag-build-list) {max-height:42dvh;}
   /* The call button's overlap line wraps, leaving the forecast its roads. */
   #ui .ag-call {max-width:150px;white-space:normal;text-align:center;}
-  /* The briefing spreads into two columns: the roads and bosses beside the tiers, newcomers and openings. */
-  .ag-panel.ag-briefing {width:min(100%,720px);}
-  .ag-panel > .ag-brief-body {display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:4px 14px;}
-  .ag-brief-body > p {grid-column:1/-1;}
-  .ag-brief-col {display:flex;flex-direction:column;gap:6px;min-width:0;}
+  /* The briefing's sections flow into two balanced columns, each section whole, and the heading and the
+     panel's foot give the rows a little more height. */
+  .ag-panel.ag-briefing {width:min(100%,720px);padding-bottom:10px;}
+  .ag-briefing .ag-heading {font-size:clamp(20px,3.4vw,24px);}
+  .ag-panel > .ag-brief-body {gap:4px;padding-bottom:8px;}
+  .ag-brief-parts {display:block;columns:2;column-gap:14px;}
+  .ag-brief-part {break-inside:avoid;margin-bottom:6px;}
+}
+/* play land build, anywhere but a short landscape screen: '← play land' shares the pause menu's last row with
+   제목 화면, so the menu fits a 320×568 phone without scrolling. */
+@media (min-height: 501px), (orientation: portrait) {
+  .ag-panel.ag-pause:has(> .ag-hub) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;}
+  .ag-panel.ag-pause:has(> .ag-hub) > * {grid-column:1/-1;}
+  .ag-panel.ag-pause:has(> .ag-hub) > :is(.ag-hub, :has(+ .ag-hub)) {grid-column:auto;}
+  .ag-panel.ag-pause:has(> .ag-hub) > .ag-art {justify-self:center;}
+}
+/* 568×320: the pause menu leaves out its leaf, so every button fits. */
+@media (max-height: 340px) and (orientation: landscape) {
+  .ag-panel.ag-pause > .ag-art {display:none;}
 }
 .ag-no-flash .ag-edge.low {animation:none;opacity:.15;}
 .ag-no-shake .ag-barn-pill.low .ag-icon {animation:none;}

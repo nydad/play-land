@@ -127,11 +127,8 @@ export function makeWorld(layer, tray, safe, project) {
     const style=getComputedStyle(safe);
     left=parseFloat(style.paddingLeft)||0; right=parseFloat(style.paddingRight)||0;
     top=parseFloat(style.paddingTop)||0; bottom=parseFloat(style.paddingBottom)||0;
-    const measured=Math.ceil(tray.getBoundingClientRect().height);
-    if(measured!==trayHeight) {
-      trayHeight=measured;
-      tray.parentElement.style.setProperty('--sheet-h',measured+'px');
-    }
+    // (The skill row above the sheet on an upright phone follows its height too: ui/index.js sets --sheet-h.)
+    trayHeight=Math.ceil(tray.getBoundingClientRect().height);
   }
   window.addEventListener('resize',measure);
   const observer=new ResizeObserver(measure);

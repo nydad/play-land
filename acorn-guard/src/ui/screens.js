@@ -3,7 +3,7 @@ import {TOWERS,TOWER_ORDER} from '../data/towers.js';
 import {ENEMIES,tierName} from '../data/enemies.js';
 import {HOWTO,STORY,ENEMY_INTRO} from '../data/text.js';
 import {PERKS} from '../data/perks.js';
-import {art,button,el,number} from './dom.js';
+import {art,button,el,keepTogether,number} from './dom.js';
 import {PACES,clock,records,receivedRecord,runRecord,shareRecord} from './share.js';
 import {DIFFICULTY,ENDLESS,RALLY,WAVE} from '../data/constants.js';
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,strongLine,weakLine,threatExamples} from './counters.js';
@@ -19,10 +19,13 @@ const traits={fast:'빠름',swarm:'떼',flying:'하늘',hidden:'숨어 옴',armo
 const rarityName={common:'보통',rare:'귀함',epic:'전설'};
 // v2.1 start screen: the difficulty of a new run (DIFFICULTY in constants.js). 보통 is the default.
 export const levelNames={easy:'쉬움',normal:'보통',hard:'어려움'};
-function levelNote(key) {
+// forest: the endless forest is on the title too. Its barn is ENDLESS.barn on every level, so where that differs
+// from the story's the note says so ('곳간 150(끝없는 숲은 100)'), rather than promise the story's barn there.
+function levelNote(key,forest) {
   const d=DIFFICULTY[key],n=DIFFICULTY.normal;
   if(key==='normal') return '처음 지키는 숲에 알맞아요';
-  const parts=['곳간 '+d.barn,'동물 체력 '+Math.round(d.hp*100)+'%'];
+  const barn='곳간 '+d.barn+(forest && ENDLESS.barn!==d.barn ? '(끝없는 숲은 '+ENDLESS.barn+')' : '');
+  const parts=[barn,'동물 체력 '+Math.round(d.hp*100)+'%'];
   if(d.speed>n.speed) parts.push('조금 더 빨라요');
   if(d.rank<n.rank) parts.push('도움받은 기록이 돼요');
   return parts.join(' · ');
@@ -52,7 +55,11 @@ const focusQuery='button:not(:disabled),input:not(:disabled),select:not(:disable
 const festivalSeconds=12;
 const goButton=(name,fn)=>button(name,fn,'ag-primary');
 // play land site build only (src/site.js): back to the hub.
-const hubButton=menu=>button('← play land',()=>menu({action:'hub'}),'ag-secondary ag-hub');
+const hubButton=go=>button('← play land',go,'ag-secondary ag-hub');
+// The pause menu's own pages: their 닫기, 돌아가기 and 계속 지킬래요 lead back to it.
+const pausePages=['brief','cards','guide','settings','restart'];
+// A tap this soon after a screen opened is the second half of a double tap on what opened it.
+const doubleTap=400;
 
 function statPair(parent,key,value) {
   const cell=el('div','ag-stat');
@@ -133,7 +140,7 @@ export function makeScreens(overlay, game, api) {
         const on=b.dataset.level===settings.difficulty;
         b.setAttribute('aria-pressed',String(on));b.classList.toggle('selected',on);
       }
-      note.textContent=levelNote(settings.difficulty);
+      note.textContent=levelNote(settings.difficulty,!!titleData?.endless?.unlocked);
     };
     for(const key of Object.keys(levelNames)) {
       if(!DIFFICULTY[key]) continue;
@@ -159,23 +166,39 @@ export function makeScreens(overlay, game, api) {
       delete main.dataset.initial;c.dataset.initial='';panel.append(c);
     }
     const forest=titleData?.endless;
-    if(forest?.unlocked) endlessButtons(forest.save,title);
+    if(forest?.unlocked) endlessButtons(forest.save,title,true);
     const best=records().fair;
     const r=button('이 기기 기록',recordBook,'ag-secondary');
     const chapters=best.times.filter(t=>t!=null).length;
     if(best.total!=null) r.append(el('small','','전체 시간 · '+clock(best.total)));
     else if(best.endless) r.append(el('small','','끝없는 숲 · 웨이브 '+best.endless));
     else if(chapters) r.append(el('small','',chapters+'장까지 지켰어요'));
-    panel.append(r);focus();
-    if(PLAY_LAND) panel.append(hubButton(menu));
+    // play land: ← play land shares the last row with 이 기기 기록 (v2.1 review: below the fold at 360×640 with saves).
+    if(PLAY_LAND) {
+      const row=el('div','ag-title-row');
+      row.append(r,hubButton(()=>menu({action:'hub'})));panel.append(row);
+    } else panel.append(r);
+    focus();
   }
-  function endlessButtons(save,backTo) {
+  // compact (the title): with a save the forest's two buttons share one row in a box named after it, so a title
+  // with both saves fits a 320×568 phone and a landscape screen without scrolling (v2.1 review).
+  function endlessButtons(save,backTo,compact=false) {
+    const again=()=>newRun('endless',backTo);
     if(save) {
-      const progress=['웨이브 '+save.wave,levelNames[save.difficulty]].filter(Boolean).join(' · ');
-      panel.append(button('끝없는 숲 이어 하기 ('+progress+')',
-        ()=>menu({action:'endless',resume:true}),'ag-gold'));
+      const progress='('+['웨이브 '+save.wave,levelNames[save.difficulty]].filter(Boolean).join(' · ')+')';
+      const resume=()=>menu({action:'endless',resume:true});
+      if(compact) {
+        const box=el('div','ag-forest'),go=button('이어 하기',resume,'ag-gold'),fresh=button('새로 시작',again,'ag-gold');
+        box.setAttribute('role','group');box.setAttribute('aria-label','끝없는 숲');
+        go.append(el('small','',progress));
+        // Named with the forest, as before (the story's 이어 하기 keeps its own name).
+        go.setAttribute('aria-label','끝없는 숲 이어 하기 '+progress);fresh.setAttribute('aria-label','끝없는 숲 새로 시작');
+        box.append(el('b','ag-forest-label','끝없는 숲'),go,fresh);panel.append(box);
+        return;
+      }
+      panel.append(button('끝없는 숲 이어 하기 '+progress,resume,'ag-gold'));
     }
-    panel.append(button(save?'끝없는 숲 새로 시작':'끝없는 숲',()=>newRun('endless',backTo),'ag-gold'));
+    panel.append(button(save?'끝없는 숲 새로 시작':'끝없는 숲',again,'ag-gold'));
   }
   function endlessSave() {
     return api.getEndlessSave ? api.getEndlessSave() : titleData?.endless?.save;
@@ -223,9 +246,15 @@ export function makeScreens(overlay, game, api) {
     r.t.forEach((t,i)=>statPair(grid,(i+1)+'장',clock(t)));
     if(r.t.length) statPair(grid,'전체 시간',clock(r.t.reduce((a,b)=>a+b,0)));
     if(r.w) statPair(grid,'끝없는 숲',r.w+' 웨이브');
-    panel.append(grid,el('small','',r.f?'도움 없이 지켰어요':'도움받은 기록이에요'),goButton('숲으로 가요',title));focus();
+    // v2.1: the difficulty the run was played at (a link from v1.1-v2.0 always says 보통, the one difficulty then).
+    panel.append(grid,el('small','',levelNames[r.d]+' · '+(r.f?'도움 없이 지켰어요':'도움받은 기록이에요')),goButton('숲으로 가요',title));focus();
   }
   function pause() {
+    // Back from one of its pages the ways out of the run wait a moment: a quick double tap on the page's 닫기 or
+    // 돌아가기 landed its second tap on 제목 화면 or ← play land and left the run mid-wave (v2.1 review: the briefing's
+    // 닫기 at 320×568, 360×640 and 640×360).
+    const opened=performance.now(),back=pausePages.includes(screen);
+    const away=action=>()=>{if(!back || performance.now()-opened>=doubleTap) menu({action});};
     open('pause','잠깐 쉬어요');
     panel.prepend(art('leaf'));
     const count=(state()?.perks?.owned || []).length;
@@ -233,8 +262,8 @@ export function makeScreens(overlay, game, api) {
     cards.append(el('small','',count?count+'장 · 이 판 내내 적용돼요':'아직 고른 카드가 없어요'));
     panel.append(goButton('계속하기',()=>menu({action:'resume'})),cards,button('길 안내 다시 보기',()=>briefing(state(),true)),
       button('하는 법 · 상성표 · 도감',()=>guide('how')),button('설정',preferences),
-      button('처음부터',confirmRestart),button('제목 화면',()=>menu({action:'title'}),'ag-secondary'));
-    if(PLAY_LAND) panel.append(hubButton(menu));
+      button('처음부터',confirmRestart),button('제목 화면',away('title'),'ag-secondary'));
+    if(PLAY_LAND) panel.append(hubButton(away('hub')));
     focus();
   }
   // "내 카드": every owned defence card with its stacks and combined effect (§20.14).
@@ -380,9 +409,11 @@ export function makeScreens(overlay, game, api) {
     back(pause);focus();
   }
   function confirmRestart() {
+    // Opened by a tap on 처음부터: the same double tap must not start the run over.
+    const opened=performance.now();
     open('restart','처음부터 시작할까요?');
     panel.append(el('p','','이번 판의 저장 기록이 새 판으로 바뀌어요.'),
-      goButton('계속 지킬래요',pause),button('처음부터 시작',()=>menu({action:'restart'}),'ag-danger-btn'));
+      goButton('계속 지킬래요',pause),button('처음부터 시작',()=>{if(performance.now()-opened>=doubleTap) menu({action:'restart'});},'ag-danger-btn'));
     focus();
   }
   function perks(s) {
@@ -419,18 +450,21 @@ export function makeScreens(overlay, game, api) {
     const brief=endless?endlessBrief(s):chapterBrief(s.chapter);
     open(review?'brief':'intro',endless?'끝없는 숲':s.chapter+'장 · '+ch.name);
     panel.classList.add('ag-briefing');briefAt=performance.now();
-    // Two columns on a short landscape screen (the roads and bosses, then the rest); one on a phone held upright.
-    const body=el('div','ag-brief-body'),where=el('div','ag-brief-col'),what=el('div','ag-brief-col');
-    let into=where;
-    const head=text=>into.append(el('h3','ag-subheading',text));
+    // Each section is one part. A phone held upright reads them in one column; on a short landscape screen they
+    // flow into two balanced columns (v2.1 review: the roads and bosses had a column of their own, half empty,
+    // while the other one scrolled two screens).
+    const body=el('div','ag-brief-body'),parts=el('div','ag-brief-parts');
+    let into=null;
+    const part=(...nodes)=>{into=parts.appendChild(el('section','ag-brief-part'));into.append(...nodes);};
+    const head=text=>part(el('h3','ag-subheading',text));
     const list=cls=>into.appendChild(el('div','ag-brief-list'+(cls?' '+cls:'')));
     function row(parent,id,name,...notes) {
       const line=el('div','ag-brief-row'),words=el('span','ag-brief-notes');
       words.append(...notes.filter(Boolean));
       line.append(art(id),el('b','',name),words);parent.append(line);
     }
-    const tip=(id,text)=>{const n=el('p','ag-brief-tip');n.append(art(id),text);into.append(n);};
-    body.append(el('p','',endless?'숲길이 모두 열렸어요. 몇 번째 무리까지 지킬 수 있을까요?':STORY.chapters[s.chapter-1].intro),where,what);
+    const tip=(id,text)=>{const n=el('p','ag-brief-tip');n.append(art(id),text);part(n);};
+    body.append(el('p','',endless?'숲길이 모두 열렸어요. 몇 번째 무리까지 지킬 수 있을까요?':STORY.chapters[s.chapter-1].intro),parts);
     if(brief.roads.length) {
       head(endless?'다음 무리가 오는 길':'이번 장의 길');
       const roads=el('div','ag-roads');
@@ -453,11 +487,11 @@ export function makeScreens(overlay, game, api) {
       const own=b===brief.boss,line=el('div','ag-brief-boss'+(own?'':' back'));
       line.append(art(b.id),el('b','',own ? [b.last?'마지막 웨이브':'웨이브 '+b.wave,b.name,b.road].join(' · ')
         : '웨이브 '+b.wave+' · '+b.name+(batchim(b.name)?'이 ':'가 ')+b.road+'로 돌아와요'));
-      if(b.gimmick) line.append(el('small','',b.gimmick));
-      if(own && b.tip) line.append(el('small','ag-brief-answer',b.tip));
-      into.append(line);
+      // (keepTogether: no line of a boss's words starts with a lone '·', as '· 도토리를 먼저 주워요' did at 320 px.)
+      if(b.gimmick) line.append(el('small','',keepTogether(b.gimmick)));
+      if(own && b.tip) line.append(el('small','ag-brief-answer',keepTogether(b.tip)));
+      part(line);
     }
-    into=what;
     // v2.1 colour tiers: an animal met in an earlier chapter comes back tougher, in colour, with a trait.
     if(brief.tiers.length) {
       head('색이 바뀌어 돌아온 친구');
@@ -472,29 +506,31 @@ export function makeScreens(overlay, game, api) {
     if(brief.animals.length) {
       head('새 친구는 이렇게 막아요');
       const animals=list();
-      for(const a of brief.animals) row(animals,a.id,a.name,a.good && el('span','good','잘 듣는 초소: '+a.good),
-        a.bad && el('span','weak',a.bad),a.tip && el('span','',a.tip));
+      // A tower's name in the list never breaks inside: '낙엽 덫' left '덫' alone on a line at 320 px (v2.1 review).
+      for(const a of brief.animals) row(animals,a.id,a.name,a.good && el('span','good','잘 듣는 초소: '+a.good.replaceAll(' ','\u00a0')),
+        a.bad && el('span','weak',a.bad),a.tip && el('span','',keepTogether(a.tip)));
     }
     if(!endless && ch.unlock.length) {
       head('새 초소');
       const towers=list('ag-brief-towers');
       for(const family of ch.unlock) {
         const t=TOWERS[family];
-        if(t) row(towers,family,t.name,el('span','',t.desc ?? t.role));
+        if(t) row(towers,family,t.name,el('span','',keepTogether(t.desc ?? t.role)));
       }
     }
     if(brief.skills.length) {
       head('대장 기술');
       const skills=list('ag-brief-skills');
       for(const k of brief.skills) {
-        const words=el('span');words.append(el('kbd','',k.key),' '+k.text);
+        const words=el('span');words.append(el('kbd','',k.key),' '+keepTogether(k.text));
         row(skills,k.id,k.name,words);
       }
     }
     // v2.1 high ground opened in this chapter: the roads it watches and what it adds.
     if(brief.hills.length) {
       const between=brief.hills.map(h=>roadNames(h.between)).join(', ');
-      tip('hill','언덕 터'+(brief.hills.length>1?' 둘':'')+'('+between+' 길 사이)에 세운 초소는 사거리 +'+hillRange+'%');
+      // ('사거리 +35%' stays on one line: '+35%' was alone on the next one at 360 px.)
+      tip('hill','언덕 터'+(brief.hills.length>1?' 둘':'')+'('+between+' 길 사이)에 세운 초소는 사거리\u00a0+'+hillRange+'%');
     }
     if(!endless && s.chapter<=2) tip('tree','도토리 나무는 울타리 친 나무 터에만 심어요');
     panel.append(body,goButton(review?'닫기':'확인했어요 · 시작!',review?pause:startChapter));focus();

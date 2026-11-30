@@ -1,4 +1,4 @@
-import {art,button,el,flag,label,visible,number,meter,bar} from './dom.js';
+import {art,button,el,flag,label,visible,number,meter,bar,keepTogether} from './dom.js';
 import {PAD} from '../data/constants.js';
 import {TOWERS} from '../data/towers.js';
 import {WAVES} from '../data/waves.js';
@@ -89,7 +89,8 @@ function branchCard(c,choose,family,base) {
   // A branch can change the family's matchups (D1), so its card says what it is good against.
   const matchups=el('span','ag-roles ag-branch-roles');
   if(family && family!=='tree') roleChips(matchups,family,c,c.id);
-  b.append(art(c.id),el('b','',c.name),el('small','ag-branch-desc',c.desc),chips,matchups,el('span','ag-branch-output',output),price);
+  b.append(art(c.id),el('b','',c.name),el('small','ag-branch-desc',keepTogether(c.desc)),chips,matchups,
+    el('span','ag-branch-output',keepTogether(output)),price);
   // The branch that answers this chapter's coming threats on this tower's lanes (sim branchAdvice).
   if(c.recommended) b.append(el('span','ag-build-ribbon ag-branch-ribbon','추천'));
   return b;
@@ -175,7 +176,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     slots=options.map((o,index)=>{
       const b=button('',()=>buildAt(index),'ag-build-card');
       const ribbon=el('span','ag-build-ribbon','추천');
-      b.append(ribbon,art(o.family),el('b','',o.name),el('small','ag-role',o.role));
+      b.append(ribbon,art(o.family),el('b','',o.name),el('small','ag-role',keepTogether(o.role)));
       b.dataset.slot=String(index);
       const showReach=()=>previewOption(index);
       const hideReach=()=>onBuildPreview?.(null,0);
@@ -329,7 +330,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     let utility=info.utility || '';
     if(info.family==='tree' && finite(info.yieldPerWave))
       utility=utility.replace(/웨이브마다 도토리 [\d.,]+/,'웨이브마다 도토리 '+number(Math.round(info.yieldPerWave)));
-    label(details.firstChild,[attack,utility].filter(Boolean).join(' · '));
+    label(details.firstChild,keepTogether([attack,utility].filter(Boolean).join(' · ')));
     label(details.children[1],'이번 판 피해 '+number(info.dmgDealt)+' · 처치 '+number(info.kills));
     const where=[reachLine(info.lanes),info.high && HILL].filter(Boolean).join(' · ');
     label(details.children[2],where);visible(details.children[2],!!where);
@@ -358,10 +359,14 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     if(info.boostable) note='가속 '+Math.ceil(info.overdrive)+'/'+PAD.boostCap+'초 · 1초에 도토리 '+info.boostCostPerSecond+'개';
     label(hint,note); visible(hint,!!note);
     const versus=compareText(sim,info,paying?next:null);
-    label(compare,versus); visible(compare,!!versus);
+    // (keepTogether: at 740×360 this line broke inside '(새로 짓기 20)' and started a line with '· 밟을 때'.)
+    label(compare,keepTogether(versus)); visible(compare,!!versus);
     const stamp=choice?.length ? JSON.stringify(choice) : '';
     visible(branches,!!stamp);
     if(stamp!==branchId) {
+      // A branch is picked: the sheet shows the new level from its top. On a 320×568 phone the cards sit below the
+      // sheet's fold, so the pick was made scrolled down and left the new level's first lines above it (v2.1 review).
+      if(branchId && !stamp) body.scrollTop=0;
       branchId=stamp;
       branches.replaceChildren();
       for(const c of choice || []) branches.append(branchCard(c,()=>branch(c.key),info.family,info));

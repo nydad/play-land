@@ -2,7 +2,7 @@ import { DAMAGE, DT, HERO, HONEY, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, EN
 import { towerMemory } from './towers.js';
 import { addSlow, status, thresholds } from './enemies.js';
 import { TIERS, TIER_TRAIT } from '../data/enemies.js';
-import { newId, bump, random, dist2, position, dec } from './world.js';
+import { newId, bump, random, dist2, position, dec, nearestOnRoute } from './world.js';
 import { stat } from './perks.js';
 import { matchupOf, huntable } from './roles.js';
 
@@ -571,23 +571,18 @@ export function honeyCenter(c,targetId) {
 // roads have merged, the nearest point lies on each of them; the log takes the one with the most animals on the stretch
 // it will roll back over (ties: the open-road order), so it goes up the branch they come down.
 const logReach=c=>LOGROLL.length+(c.s.hero.stage??0)*LOGROLL.evolutionLength;
+const logAimRange={reach:LOGROLL.reach,tie:1e-9};
 function roadBeside(c) {
   const h=c.s.hero, near=[];
   let closest=Infinity;
   for (const id of c.s.openPaths) {
     const route=c.paths.get(id);
     if (!route || route.air) continue;
-    let best=null;
-    for (const g of route.segments) {
-      const t=Math.max(0,Math.min(g.end-g.start,(h.x-g.x)*g.dx+(h.z-g.z)*g.dz));
-      const d=Math.hypot(g.x+g.dx*t-h.x,g.z+g.dz*t-h.z);
-      if (d<=LOGROLL.reach && (!best || d<best.dist-1e-9)) best={pathId:id,at:g.start+t,dist:d};
-    }
-    if (best) {
-      // At a burrow mouth, set the log down one width inside the road so it has room to roll.
-      best.at=Math.max(best.at,Math.min(LOGROLL.width,route.length));
-      near.push(best); closest=Math.min(closest,best.dist);
-    }
+    const {at,dist}=nearestOnRoute(route,h.x,h.z,Infinity,logAimRange);
+    if (dist===Infinity) continue;
+    // At a burrow mouth, set the log down one width inside the road so it has room to roll.
+    near.push({pathId:id,at:Math.max(at,Math.min(LOGROLL.width,route.length)),dist});
+    closest=Math.min(closest,dist);
   }
   const nearest=near.filter(road=>road.dist<=closest+1e-6);
   if (nearest.length<2) return nearest[0]??null;

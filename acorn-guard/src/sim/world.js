@@ -246,22 +246,24 @@ export function rankOpening(plots, lanes, families, measure) {
     }
     let middle=Infinity;
     if (length<COVERED) continue;
-    for (const route of lanes) if (!route.air) middle=Math.min(middle,Math.abs(laneSpot(route,p)-route.length/2));
+    for (const route of lanes) if (!route.air) middle=Math.min(middle,Math.abs(nearestOnRoute(route,p.x,p.z).at-route.length/2));
     if (length>bestLength+1e-6 || (Math.abs(length-bestLength)<=1e-6 && middle<bestMiddle-1e-6)) {
       best=p; bestLength=length; bestMiddle=middle;
     }
   }
   return best;
 }
-// Route distance of the lane point nearest to (x, z).
-function laneSpot(route,{x,z}) {
-  let best=Number.MAX_VALUE, at=0;
+// Project onto the route up to end. Log aim keeps the first in-reach segment within its tie tolerance.
+export function nearestOnRoute(route,x,z,end=Infinity,{reach=Infinity,tie=0}={}) {
+  let at=0, dist=Infinity;
   for (const seg of route.segments) {
-    const t=Math.max(0,Math.min(seg.end-seg.start,(x-seg.x)*seg.dx+(z-seg.z)*seg.dz));
-    const d=(seg.x+seg.dx*t-x)**2+(seg.z+seg.dz*t-z)**2;
-    if (d<best) { best=d; at=seg.start+t; }
+    if (seg.start>=end) break;
+    const along=(x-seg.x)*seg.dx+(z-seg.z)*seg.dz;
+    const t=clamp(along,0,Math.min(seg.end,end)-seg.start);
+    const d=Math.hypot(seg.x+seg.dx*t-x,seg.z+seg.dz*t-z);
+    if (d<=reach && d<dist-tie) { at=seg.start+t; dist=d; }
   }
-  return at;
+  return {at,dist};
 }
 // A typical Lv1 circle, and the road length inside a circle that counts as covering the road.
 export const NOMINAL_REACH = 5.5, COVERED = 2;

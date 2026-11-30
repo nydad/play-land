@@ -5,7 +5,7 @@ import {MAP} from '../data/map.js';
 import {BOSS_GIMMICK,ENEMY_COUNTERS,SKILL_BRIEF} from '../data/text.js';
 import {TOWERS} from '../data/towers.js';
 import {WAVES} from '../data/waves.js';
-import {routes,mergeAt} from '../sim/world.js';
+import {routes,mergeAt,nearestOnRoute} from '../sim/world.js';
 
 // Chapter briefing rows, read from the wave table: which animals use which road, what works on them
 // and what does not. Nothing here lists an animal or a lane by hand, so renamed or tiered animals
@@ -76,23 +76,12 @@ function tiersOf(ids,chapter) {
   const order=Object.keys(ENEMIES),byKind=(a,b)=>order.indexOf(a)-order.indexOf(b);
   return rows.filter(Boolean).map(r=>({...r,ids:r.ids.sort(byKind),names:r.ids.map(id=>ENEMIES[id].name)}));
 }
-// The distance from (x, z) to a road's own branch: its route up to `end` (v2.2: where it meets another open road; the
-// stretch roads share after that belongs to none of them alone).
-function roadDistance(route,x,z,end) {
-  let best=Infinity;
-  for(const g of route.segments) {
-    if(g.start>=end) break;
-    const t=Math.max(0,Math.min(Math.min(g.end,end)-g.start,(x-g.x)*g.dx+(z-g.z)*g.dz));
-    best=Math.min(best,Math.hypot(g.x+g.dx*t-x,g.z+g.dz*t-z));
-  }
-  return best;
-}
 const lanes=routes(MAP);
 // v2.1 high ground opened in this chapter, each with the two roads it sits between (map.js), among the roads open then.
 function hillsOf(chapter) {
   const open=MAP.paths.filter(r=>r.chapter<=chapter && !r.air).map(r=>r.id);
   return MAP.plots.filter(p=>p.high && p.chapter===chapter).map(p=>({id:p.id,
-    between:open.map(id=>[id,roadDistance(lanes.get(id),p.x,p.z,mergeAt(lanes,id,open))]).sort((a,b)=>a[1]-b[1]).slice(0,2).map(([id])=>id).sort(byRoad)}));
+    between:open.map(id=>[id,nearestOnRoute(lanes.get(id),p.x,p.z,mergeAt(lanes,id,open)).dist]).sort((a,b)=>a[1]-b[1]).slice(0,2).map(([id])=>id).sort(byRoad)}));
 }
 // v2.2 (playtest: "Y자가 이런의미가 아닌데"): each new road of the chapter and the older road it meets (the one it
 // shares the longest last stretch with). Only a join on the last approach is right in front of the barn.

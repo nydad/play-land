@@ -1,7 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { queenTargets } from '../src/sim/combat.js';
-import { initWorld } from '../src/sim/world.js';
+import { previewLog, queenTargets } from '../src/sim/combat.js';
+import { initWorld, nearestOnRoute, routes } from '../src/sim/world.js';
+import { LOGROLL } from '../src/data/constants.js';
+
+test('nearest road point respects a cutoff inside a segment', () => {
+  const route=routes({paths:[{id:'N',points:[[0,0],[10,0],[10,10]]}]}).get('N');
+  assert.deepEqual(nearestOnRoute(route,13,9),{at:19,dist:3});
+  assert.deepEqual(nearestOnRoute(route,13,9,15),{at:15,dist:5});
+  assert.deepEqual(nearestOnRoute(route,13,9,0),{at:0,dist:Infinity});
+});
+
+test('log aim keeps the first near-tied segment within reach', () => {
+  const {reach}=LOGROLL, delta=0.5e-9;
+  for (const first of [reach,reach+delta]) {
+    const paths=routes({paths:[{id:'N',points:[[0,first],[10,first],[10,first-delta],[0,first-delta]]}]});
+    const hero={x:3,z:0};
+    previewLog({paths,s:{phase:'wave',chapter:4,openPaths:['N'],hero}});
+    const later=paths.get('N').segments[2].start+7;
+    assert.deepEqual(hero.logPreview,{pathId:'N',at:first===reach ? 3 : later,dist:reach});
+  }
+});
 
 test('a queen keeps the best three eligible targets in each mode, breaking ties by id', () => {
   const paths = [

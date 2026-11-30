@@ -9,6 +9,7 @@ import { forest } from '../src/sim/_fixtures/forest.js';
 import { addBuff, buffRoom, noBuffs, rollSlot, slotSymbols } from '../src/sim/luck.js';
 import { crateInterval, cratePurse, crateMaxPurse } from '../src/sim/economy.js';
 import { random } from '../src/sim/world.js';
+import { jackpotFundsPurchase, upgradeDiscount } from '../src/view/reward-cues.js';
 
 // 3.0.9 supply crates and the slot machine (PT-27..PT-29). A quiet board: two roads past ten plots, a slow snail
 // per wave and plenty of acorns, with a few towers standing on a real checkpoint.
@@ -347,4 +348,15 @@ test('a bot still opens the crates of a stage, and what the slot paid adds up to
   }
   assert.ok(opened >= 3, 'the bot opened ' + opened + ' crates over three stages');
   assert.ok(buffed >= 1, 'at least one run carried a buff');
+});
+
+test('the jackpot cue knows the slot discount: a pouch that only pays for a 20% cheaper upgrade still counts', () => {
+  const state = cheap => ({ perks: { owned: [] }, unlocked: [], buffs: { ...noBuffs(), cheap }, plots: [{ id: 'P0', open: true, towerId: 1, paid: 0 }],
+    towers: [{ id: 1, type: 'sling', level: 1, plotId: 'P0', branch: null }] });
+  const price = levelCost('sling', 2), amount = Math.round(price * (1 - SLOT.cheapOff));
+  assert.ok(amount < price);
+  assert.equal(jackpotFundsPurchase(state(0), amount), false);
+  assert.equal(jackpotFundsPurchase(state(1), amount), true);
+  near(upgradeDiscount(state(2)), 1 - SLOT.cheapOff);
+  near(upgradeDiscount(state(0)), 1);
 });

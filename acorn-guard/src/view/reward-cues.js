@@ -1,4 +1,4 @@
-import { PERK_RULE } from '../data/constants.js';
+import { PERK_RULE, SLOT } from '../data/constants.js';
 import { PERKS } from '../data/perks.js';
 import { levelCost, TOWERS } from '../data/towers.js';
 
@@ -14,7 +14,8 @@ function priceModifier(effect, stacks) {
 export function upgradeDiscount(state) {
   let discount = 1;
   for (const own of state.perks.owned) discount += priceModifier(perkEffects.get(own.id), own.stacks);
-  return Math.max(PERK_RULE.minPrice, discount);
+  // 3.0.9: the supply slot's discount charges take SLOT.cheapOff off on top of the cards (perks.js refresh()).
+  return Math.max(PERK_RULE.minPrice, discount) * (state.buffs?.cheap > 0 ? 1 - SLOT.cheapOff : 1);
 }
 
 export function jackpotFundsPurchase(state, amount) {

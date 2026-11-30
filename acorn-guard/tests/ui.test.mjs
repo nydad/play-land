@@ -1,6 +1,8 @@
+import { runRecord, recordLink } from '../src/ui/share.js';
 import { stageNotices } from '../src/ui/wave-hints.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { emitSnow } from '../src/view/weather.js';
 import { Feel, FEEL } from '../src/view/feel.js';
 import { createScore } from '../src/audio/music.js';
 import { hz } from '../src/audio/synth.js';
@@ -445,4 +447,30 @@ test('a full mobile number pool preserves blast sums, boss hits, bites, purchase
   ns.draw();
   assert.equal(labels.at(-1), '★4');
   assert.equal(ns.el.style.visibility, '');
+});
+
+test('winter snow emits at normal motion and stays still at reduced motion at both play speeds',()=>{
+  for (const chapter of [6,7,8]) for (const speed of [1,2]) for (const reduced of [false,true]) {
+    const flakes=[];
+    const fx={feel:new Feel(reduced),particle:kind=>flakes.push(kind)};
+    for (let i=0;i<60;i++) emitSnow(fx,{chapter},speed/60,{x:0,z:0});
+    assert.deepEqual(flakes,Array(reduced ? 0 : 15*speed).fill('snow'));
+  }
+});
+
+test('a late practice split displays stage eight in both the victory panel and the received card',t=>{
+  setupDom(t);
+  const s=createSim().state;
+  Object.assign(s,{chapter:8,phase:'victory'});
+  Object.assign(s.run,{practice:true,practiceStart:8});
+  s.stats.chapterTimes=[251];
+  const api={state:()=>s,settings:{},clear(){},mvp:{chapters:{8:{family:'sling'}}}};
+  const overlay=new Element('div'), screens=makeScreens(overlay,new Element('div'),api);
+  screens.sync(s,60);
+  assert.match(overlay.querySelector('.ag-splits').firstChild.textContent,/스테이지 8 · 4:11/);
+  location.hash=new URL(recordLink(runRecord(s,''),'https://example.test')).hash;
+  const received=new Element('div');
+  makeScreens(received,new Element('div'),api).showTitle({});
+  assert.ok(received.find(n=>n.textContent==='스테이지 8'));
+  assert.ok(!received.find(n=>n.textContent==='스테이지 1'));
 });

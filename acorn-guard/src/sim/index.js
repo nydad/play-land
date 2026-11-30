@@ -144,7 +144,7 @@ function seedFor(seed) {
 // nearTowers (v2.1.1, a play setting, not saved): the hero is at a plot when standing beside it (towers.js plotAt).
 // difficulty (v2.1, the start screen's choice): a DIFFICULTY key, anything else plays 'normal'. An easy run
 // counts as a helped one (assisted), as a run lowered to easy by the difficulty command does.
-export function createSim({seed=1,runId,mode='story',difficulty:level='normal',practice=false,save=null,data=null,manualUpgrade=false,holdIntro=false,nearTowers=false}={}) {
+export function createSim({seed=1,runId,mode='story',difficulty:level='normal',practice=false,save=null,data=null,manualUpgrade=false,holdIntro=false,nearTowers=false}={}, preparePractice) {
   if (runId!==undefined && !validRunId(runId)) throw Error('badSave');
   const c={
     data:{MAP,WAVES,CHAPTERS,PERKS,TUNING,...data},events:[],cp:{wave:null,chapter:null},acc:0,tick:0,chapterTick:0,
@@ -194,6 +194,7 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
     if (assignId && !c.events.some(e=>e.type==='checkpoint')) c.emit('checkpoint',{kind:c.cp.wave?'wave':'chapter'});
   }
   else { c.emit('reset',{gen:s.gen,reason:'start'}); c.crateT=crateInterval(c); chapter(c,true); }
+  if (practice && !save && preparePractice) preparePractice(c);
   return {
     state:s, map,
     manualUpgrade:c.manualUpgrade,

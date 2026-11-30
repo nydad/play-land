@@ -170,7 +170,7 @@ function environment(t, locked = true) {
     advance(ms) { now += ms; },
     fail(op, key) { failures.set(op + key, 1); },
     settle() { return locks.drain(); },
-    tab(name) {
+    tab(name,visible=()=>true) {
       function check(op, key) {
         if (failures.delete(op + key)) throw Error('injected storage failure');
       }
@@ -191,7 +191,8 @@ function environment(t, locked = true) {
       const host = Object.assign(new EventTarget(), { document: new EventTarget(), localStorage: storage,
         navigator: locked ? { locks: locks.forTab(name) } : {} });
       const messages = [];
-      const store = createSaveStore({ host, toast: message => messages.push(message) });
+      const store = createSaveStore({ host, toast: message => messages.push(message),titleVisible:visible,
+        presentNotice:message=>{ messages.push(message); return true; } });
       return { host, store, messages, storage };
     },
     assertLocked() {
@@ -1193,4 +1194,51 @@ test('an unavailable legacy archive leaves the original checkpoint and retries o
   assert.equal(env.data.get(STORY+'-legacy-2'),raw);
   assert.equal(env.data.get(STORY+'-legacy'),'an earlier archive');
   assert.equal(env.data.has(STORY),false);
+});
+
+test('a migration archived during a briefing stays pending across reload until a visible title presents it',async t=>{
+  const env=environment(t), a=env.tab('A',()=>false);
+  const old=envelope(); old.rules=12; env.data.set(STORY,JSON.stringify(old));
+  env.data.set(LEASE,JSON.stringify({tab:'other',at:Date.now()}));
+  a.store.readEntry(); await env.settle();
+  env.advance(16000); a.store.retry(); await env.settle();
+  assert.ok(env.data.has(STORY+'-legacy'));
+  assert.deepEqual(a.messages,[]);
+  let title=false;
+  const b=env.tab('B',()=>title);
+  b.store.readEntry(); title=true; b.host.document.hidden=true;
+  b.store.retry(); await env.settle(); assert.deepEqual(b.messages,[]);
+  b.host.document.hidden=false;
+  b.store.retry(); await env.settle(); b.store.retry(); await env.settle();
+  assert.deepEqual(b.messages,['새 버전이라 이전 진행은 이어갈 수 없어요. 기록은 그대로 남아 있어요']);
+});
+
+test('reloading a clear after a failed records write recovers the earlier split MVP',async t=>{
+  const env=environment(t), a=env.tab('A'), win={family:'sling',damage:123};
+  const save=envelope(), cp=save.checkpoints.wave;
+  cp.cleared=1; cp.wave={latest:6,latestIndex:5,next:null,nextMod:null,nextChampions:[],mod:null,hpMul:1};
+  cp.stats.chapterTimes=[243]; cp.stats.chapterStats.mvp={towerId:1,family:win.family,dmgDealt:win.damage};
+  save.checkpoints.chapter=cp;
+  const first={state:{...createSim().state,phase:'chapterClear',stats:cp.stats},save:()=>structuredClone(save)};
+  a.store.read(); a.store.setRunning(true); env.fail('set',RECORDS);
+  a.store.persist(first,[...checkpoint,{type:'chapterClear'}],{wave:{chapters:{1:win}}});
+  await env.settle(); assert.ok(env.data.has(STORY)); assert.ok(!env.data.has(RECORDS));
+  env.advance(16000);
+  const b=env.tab('B'), entry=b.store.readEntry(), sim=entry.sim;
+  assert.equal(sim.state.chapter,2);
+  const book=makeMvpBook(); book.load(entry); book.reset(sim.state,'load',sim.checkpoints); book.checkpoint(sim.checkpoints);
+  sim.state.stats.chapterTimes.push(239);
+  sim.state.stats.chapterStats.mvp={towerId:2,family:'trap',dmgDealt:252};
+  b.store.setRunning(true); b.store.persist(sim,[{type:'chapterClear'}],book.archive);
+  await env.settle();
+  assert.deepEqual(records(b.storage).fair.stageMvps,{1:win,2:{family:'trap',damage:252}});
+});
+
+test('a late practice share carries its first actual stage and validates the split range',()=>{
+  const s=practiceSim(8,{seed:2}).state;
+  s.phase='victory'; s.stats.chapterTimes=[251];
+  const record=runRecord(s,'');
+  assert.equal(record.start,8);
+  assert.deepEqual(receivedRecord(new URL(recordLink(record,'https://example.test')).hash).t,[251]);
+  assert.throws(()=>recordLink({...record,t:[251,100]},'https://example.test'));
 });

@@ -1,6 +1,10 @@
+import { collectionMeter } from '../tools/stage-check.mjs';
+import { bossTracker } from '../tools/fun-metrics.mjs';
+import { stageDigest } from '../tools/stage-digest.mjs';
+import { practiceSim } from '../src/game/practice.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateData, checkMap, checkCoverage, checkTuning, checkWaves, checkPressure, openingPlot } from '../tools/validate-data.mjs';
+import { validateData, checkMap, checkCoverage, checkTuning, checkWaves, checkPressure, healthByRoad, openingPlot } from '../tools/validate-data.mjs';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
 import { CHAPTERS } from '../src/data/chapters.js';
@@ -241,4 +245,57 @@ test('twenty transformations use stationary reduced-motion marks or at most thre
   assert.deepEqual([stars.length,rings.length],[3,3]);
   transformCue(fx,0,0,false,0.65,expires);
   assert.deepEqual([stars.length,rings.length],[4,4]);
+});
+
+test('the pressure gate detects stale timing, authored waves and opening boards',()=>{
+  const tuning=structuredClone(TUNING); tuning.tempo[7]*=10;
+  assert.ok(checkPressure(WAVES,tuning).some(e=>e.startsWith('stage 8 seed 1 inputs changed')));
+  const waves=structuredClone(WAVES); waves[0][0].groups[0].delay+=0.5;
+  assert.ok(checkPressure(waves).some(e=>e.includes('inputs changed')));
+  const opening=practiceSim(2,{seed:1}).save(), hash=stageDigest(2,1,opening,WAVES,TUNING);
+  opening.checkpoints.wave.money++;
+  assert.notEqual(stageDigest(2,1,opening,WAVES,TUNING),hash);
+});
+
+test('each surge expansion keeps the announced heavier front and the 40–60% budget',()=>{
+  for (let stage=4;stage<=8;stage++) for (const [i,w] of WAVES[stage-1].entries()) {
+    if (w.crunch || w.groups.some(g=>ENEMIES[g.enemy].boss)) continue;
+    for (const lane of ['N','E','W','S']) {
+      const hp=healthByRoad(w.groups,stage,i,TUNING,'surge',lane);
+      const share=(hp.N+hp.W)/Object.values(hp).reduce((a,b)=>a+b,0);
+      assert.ok(share>=0.4 && share<=0.6 && (i%2 ? share<0.5 : share>0.5));
+    }
+  }
+});
+
+test('the pincer lesson names the actual crow and ant roads',()=>{
+  const wave=WAVES[2][2], words={N:'북쪽',E:'동쪽',W:'서쪽'};
+  for (const [enemy,suffix] of [['crow',' 하늘의 까마귀 떼'],['ant',' 길의 개미 떼']]) {
+    const counts={};
+    for (const g of wave.groups) if (g.enemy===enemy) counts[g.path]=(counts[g.path]??0)+g.count;
+    const [lane]=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
+    assert.ok(wave.tip.includes(words[lane]+suffix));
+  }
+});
+
+test('collection windows require a prior kill crest and a later scheduled arrival',()=>{
+  const meter=collectionMeter(), spawn={type:'spawn',origin:'scheduled'}, kill={type:'kill'};
+  meter.event(spawn,8); meter.event(kill,9); meter.killsInWindow(5); meter.event(spawn,14);
+  assert.equal(meter.gaps,0);
+  meter.event(kill,16); meter.killsInWindow(18); meter.event(spawn,18);
+  meter.event({type:'spawn',origin:'summon'},21); assert.equal(meter.gaps,0);
+  meter.event(spawn,22); meter.event(spawn,25); assert.equal(meter.gaps,0);
+  meter.event(spawn,29); assert.equal(meter.gaps,1);
+  meter.event(kill,34); meter.killsInWindow(16); assert.equal(meter.gaps,1);
+});
+
+test('overlapping boss fights retain separate damage, slow time and terminal results',()=>{
+  const tracker=bossTracker(), row={bosses:[],margins:[],bossTicks:0,bossSlowTicks:0};
+  for (const [id,type] of [[11,'boar'],[12,'moleking']])
+    tracker.spawn({id,enemy:type},{type,pathId:'N',hp:30,slow:id===11?1:0,d:20},row);
+  tracker.hit({id:11,dmg:5,by:'ult'}); tracker.hit({id:12,dmg:9,by:'tower'});
+  tracker.sample(row,1); tracker.finish(11,'kill',row,5); tracker.sample(row,1);
+  tracker.hit({id:12,dmg:3,by:'hero'}); tracker.finish(12,'leak',row,5);
+  assert.deepEqual(row.bosses.map(f=>[f.type,f.result,f.damage,f.ultDamage]),[['boar','kill',5,5],['moleking','leak',12,0]]);
+  assert.equal(row.bossTicks,3); assert.equal(row.bossSlowTicks,1); assert.equal(row.margins.length,1);
 });

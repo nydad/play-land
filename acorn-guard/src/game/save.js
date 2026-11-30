@@ -32,7 +32,7 @@ function leaseOf(storage) {
 }
 
 // One detached row per mode and record group, even across restarts.
-function mergeRecord(records, state) {
+function mergeRecord(records, state, archive) {
   const { mode, phase, t, run, stats, endless } = state;
   const key = [mode, run.assisted ? 'assisted' : 'fair'].join('/');
   let row = records.get(key);
@@ -48,8 +48,9 @@ function mergeRecord(records, state) {
       const time = stats.chapterTimes[i];
       if (times[i] == null || time < times[i]) {
         times[i] = time;
-        const best=i+1===state.chapter && stats.chapterStats?.mvp;
-        if (best) (row.stageMvps??={})[i+1]={family:best.family,damage:best.dmgDealt};
+        const current=i+1===state.chapter && stats.chapterStats?.mvp;
+        const best=current ? {family:current.family,damage:current.dmgDealt} : archive?.[i+1];
+        if (best) (row.stageMvps??={})[i+1]={...best};
         else if (row.stageMvps) delete row.stageMvps[i+1];
       }
     }
@@ -61,7 +62,7 @@ function mergeRecord(records, state) {
   return key;
 }
 
-export function createSaveStore({ disabled, toast, onChange, onStorageFailure, host = window }) {
+export function createSaveStore({ disabled, toast, onChange, titleVisible, presentNotice, onStorageFailure, host = window }) {
   const tab = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
   const locks = host.navigator?.locks;
   const warned = new Set(), archives = new Map();
@@ -69,6 +70,7 @@ export function createSaveStore({ disabled, toast, onChange, onStorageFailure, h
   let active = null, prepared = null, owned = false, announced = false, observed = null, nextCheck = 0;
   const records = new Map();
   let recordRetryAt = 0, maintenanceAt = 0, releaseDue = false, pageHidden = false;
+  let noticePending = false;
   let requested = false, lockRetryAt = 0;
   function warn(message) {
     if (!warned.has(message)) { warned.add(message); toast(message); }
@@ -130,6 +132,7 @@ export function createSaveStore({ disabled, toast, onChange, onStorageFailure, h
   function readEntry(mode = 'story', runId) {
     if (disabled) return null;
     try {
+      noticePending=host.localStorage.getItem(noticeKey)==='pending';
       const disk = host.localStorage.getItem(slotKey(mode));
       let job = latest.get(mode);
       if (job && job.raw === undefined) {
@@ -192,8 +195,8 @@ export function createSaveStore({ disabled, toast, onChange, onStorageFailure, h
             if (storage.getItem(dest)!==job.raw) throw Error('Legacy archive write failed');
           }
           if (storage.getItem(noticeKey)===null) {
-            storage.setItem(noticeKey,'1');
-            warn(transition);
+            storage.setItem(noticeKey,'pending');
+            noticePending=true;
           }
         } else storage.setItem(key+'-bad',job.raw);
         storage.removeItem(key);
@@ -248,8 +251,15 @@ export function createSaveStore({ disabled, toast, onChange, onStorageFailure, h
         const takingOver = !owned || lease?.tab !== tab;
         if (!heartbeat(storage, lease, now)) return;
         if (takingOver && !starting) matches(active, storage.getItem(slotKey(active.mode)));
-      } else if (foreign(lease, now)) return; // Title retries never claim a lease.
+      } else if (foreign(lease, now)) { maintenanceAt=now+RETRY; return; } // Title retries never claim a lease.
       if (archives.size && (repairDue || due.length || starting)) repair(storage, now);
+      if (noticePending && !host.document.hidden && titleVisible?.()) {
+        if (storage.getItem(noticeKey)!=='pending') noticePending=false;
+        else if (presentNotice(transition)) {
+          storage.setItem(noticeKey,'1');
+          noticePending=false;
+        }
+      }
       let changed = false;
       if (recordDue) {
         for (const [key, row] of records) {
@@ -278,7 +288,8 @@ export function createSaveStore({ disabled, toast, onChange, onStorageFailure, h
     const leaseDue = releaseDue || (active && !active.blocked && !pageHidden && now >= nextCheck);
     const repairDue = archives.size && now >= maintenanceAt;
     const recordDue = records.size && now >= recordRetryAt;
-    if (!recordDue && !leaseDue && !repairDue && (!waiting.size || !Array.from(waiting).some(job => now >= job.retryAt))) return;
+    const noticeDue=noticePending && !host.document.hidden && titleVisible?.() && now>=maintenanceAt;
+    if (!noticeDue && !recordDue && !leaseDue && !repairDue && (!waiting.size || !Array.from(waiting).some(job => now >= job.retryAt))) return;
     if (!locks?.request) { service(); return; }
     requested = true;
     function rejected() { requested = false; lockRetryAt = Date.now() + RETRY; storageFailed(); }
@@ -304,7 +315,8 @@ export function createSaveStore({ disabled, toast, onChange, onStorageFailure, h
       active.pending = JSON.stringify(envelope);
     }
     if (best && validRecordValues(state)) {
-      const key = mergeRecord(records, state);
+      const book=normalizeMvpRows(mvp);
+      const key = mergeRecord(records,state,{...book.chapter?.chapters,...book.wave?.chapters});
       if (victory && !state.run.starReceipts?.length) active.remove = key;
       recordRetryAt = 0;
     }

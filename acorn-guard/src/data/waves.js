@@ -1,5 +1,5 @@
 import { CHAPTERS } from './chapters.js';
-import { ENEMIES, storyHealth } from './enemies.js';
+import { ENEMIES, storyHealth, bossScale } from './enemies.js';
 import { TUNING, roadFactor, waveGrowth } from './tuning.js';
 
 // Each line specifies when its first and last animal leave the burrow, in seconds.
@@ -126,7 +126,7 @@ const course = [
   [[5,8],[5,9],[5,10],[5,11],[5,11],[5,12]],
 ];
 const headcounts = [207,218,222,232,240,250,258,273];
-const hardShare = [0.24,0.24,0.34,0.32,0.34,0.36,0.38,0.4];
+const hardShare = [0.176,0.24,0.34,0.32,0.34,0.36,0.38,0.29];
 const compass = ['N','E','W','S'];
 // Across three or four mouths, 40–60% applies to each of two fronts. The third
 // and fourth mouth share their front's budget with the first and second.
@@ -145,13 +145,13 @@ function arrange(source, stage, local) {
     groups.push(g);
     const factor=roadFactor[g.path];
     const hp=ENEMIES[g.enemy].boss ? ENEMIES[g.enemy].hp*factor*
-      (finale ? TUNING.bossHpMul[i] : TUNING.returnBossHp[i]) : storyHealth(g.enemy,stage,factor,scale,g.elite);
+      bossScale(TUNING,stage,finale) : storyHealth(g.enemy,stage,factor,scale,g.elite);
     load[g.path]+=g.count*hp;
   }
   bosses.forEach((enemy,n)=>{
     const path=finale ? finalRoads[i][n] : source.groups.find(g=>g.enemy===enemy).path;
     // The three-leader finale opens immediately so the last leader still gets a full approach.
-    const at=bosses.length===3 ? 12.5*n : bosses.length===2 ? 6+13*n : stage===4 && finale ? 17 : 23;
+    const at=bosses.length===3 ? 12.5*n : bosses.length===2 ? (stage===5 ? 3.5 : 6)+13*n : stage===4 && finale ? 2 : 23;
     place(boss(enemy,path,at));
   });
   const escort=source.groups.filter(g=>!ENEMIES[g.enemy].boss);
@@ -161,10 +161,16 @@ function arrange(source, stage, local) {
   fixed.forEach(g=>place({...g,delay:18}));
   const files=hard.map(g=>({...g,count:Math.max(1,Math.round(target*hardShare[i]*g.count/raw)),
     elite:g.elite}));
-  if (stage===8 && local===4) {
-    const file=files.find(g=>g.enemy==='hedgehog');
-    file.count-=3;
-    files.push({...file,count:3,elite:true});
+  if (stage===8) {
+    const crown=(type,count)=>{
+      const file=files.find(g=>g.enemy===type && !g.elite);
+      if (!file) return;
+      const promoted=Math.min(count,file.count);
+      file.count-=promoted;
+      files.push({...file,count:promoted,elite:true});
+    };
+    if (local>=4) crown('hedgehog',local===4 ? 5 : 10);
+    if (local>=4) crown('mole',4);
   }
   const filler=target-files.reduce((n,g)=>n+g.count,0)-fixed.reduce((n,g)=>n+g.count,0);
   const soft=escort.filter(light);
@@ -214,9 +220,27 @@ function arrange(source, stage, local) {
       else groups.push({...g,path:dest,count:1});
     }
   }
+  // A single boss can consume a whole road's HP budget. Keep the other mouth
+  // on that front active with one fodder animal from a populated escort file.
+  for (const path of roads) {
+    if (groups.some(g=>g.path===path && g.count>0)) continue;
+    const donor=groups.find(g=>light(g) && g.count>1);
+    if (donor) { donor.count--; groups.push({...donor,path,count:1}); }
+  }
   let tip=source.tip;
   if (i===1 && local===3) tip='두 굴에서 무리가 한꺼번에 나와요. 갈림길에 대포를 두고 두더지는 덫으로 끌어내요.';
+  if (stage===3 && local===2) {
+    const directions={N:'북쪽',E:'동쪽',W:'서쪽',S:'남쪽'};
+    const packRoad=enemy=>roads.reduce((best,id)=>{
+      const count=groups.reduce((n,g)=>n+(g.enemy===enemy && g.path===id ? g.count : 0),0);
+      return count>best.count ? {id,count} : best;
+    },{count:0}).id;
+    tip=directions[packRoad('crow')]+' 하늘의 까마귀 떼는 새총과 벌집으로, '+directions[packRoad('ant')]+' 길의 개미 떼는 대포로 막아요.';
+  }
   if (finale && bosses.length>1) tip='대장들이 다른 굴에서 차례로 나와요. 첫 대장을 막는 동안 다음 길도 살펴요.';
-  return {...source,groups:groups.filter(g=>g.count),...(tip && {tip}),...(i===1 && local===3 && {crunch:'pincer'})};
+  const regroup=stage>=3 && stage<=6;
+  const collectionSeconds=regroup && local===3 ? (stage<5 ? 4.1 : 5) : 0;
+  if (collectionSeconds) for (const g of groups) g.delay+=collectionSeconds/TUNING.tempo[i];
+  return {...source,...(collectionSeconds && {collectionSeconds}),...(stage>1 && {firstHeavy:local%2===0}),...(regroup && local===2 && {collectAfter:true}),groups:groups.filter(g=>g.count),...(tip && {tip}),...(i===1 && local===3 && {crunch:'pincer'})};
 }
 export const WAVES=course.map((stage,i)=>stage.map(([c,w],j)=>arrange(authored[c-1][w-1],i+1,j)));

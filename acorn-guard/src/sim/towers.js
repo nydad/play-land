@@ -6,6 +6,8 @@ import { newId, addMoney, bump, coverage, dist2, walkable, dec, random, reachOf,
 import { canStar, giveStar, starUps, towerRolls, symbolOf, strengthOf, starPool, starBonus, spinStar } from './luck.js';
 import { starLine } from '../data/text.js';
 import { ENEMIES } from '../data/enemies.js';
+import { enemyHp } from './enemies.js';
+import { groupCount, firstGlobal } from './waves.js';
 import { threatsOf } from './roles.js';
 import { mergeAt, rankOpening, lengthInRange, measurePlacement } from './world.js';
 
@@ -23,10 +25,20 @@ export function starPrice(c,t) {
 }
 // A family's role answer to a threat tag: a strength counts 1, a weakness only wastes shots (−¼).
 const roleSign=(r,tag)=>r.strong.includes(tag)?1:r.weak.includes(tag)?-0.25:0;
-// Raw HP of a wave group at the chapter's tuning (bosses at their own scale).
-function groupHp(c,a,count,elite) {
-  const tuning=c.data.TUNING, ch=c.s.chapter-1;
-  return a.boss ? a.hp*(tuning.bossHpMul?.[ch]??1) : a.hp*(tuning.chapterHpMul?.[ch]??1)*count*(elite?WAVE.eliteHp:1);
+// Only the current forecast and its preview have known modifiers.
+function forecastGroup(c,g,index) {
+  const w=c.s.wave, next=index===w.next;
+  if (c.forecastCache?.wave!==w || c.forecastCache.latest!==w.latest)
+    c.forecastCache={wave:w,latest:w.latest,byIndex:new Map()};
+  const cache=c.forecastCache.byIndex;
+  let rows=cache.get(index);
+  if (!rows) cache.set(index,rows=new WeakMap());
+  if (rows.has(g)) return rows.get(g);
+  const mod=next ? w.nextMod : c.waveById?.get(index)?.mod;
+  const lane=next ? w.nextSurge : index===w.latest ? w.surge : null;
+  const hp=enemyHp(c,g.enemy,g.path,index,g.elite,mod)*groupCount(c,g,mod,c.s.chapter,lane);
+  rows.set(g,hp);
+  return hp;
 }
 const refundFor=(t,p)=>Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
 const boostPrice=t=>Math.max(1,Math.round(t.invested*PAD.boostValuePerSecond));
@@ -482,18 +494,18 @@ function roadForecast(c,t,b) {
   return id=>lengthInRange(c.paths.get(id),t,reach)>=COVERED;
 }
 function laneWeights(c,reachesLane,lanes=null) {
-  const s=c.s, weights=Object.create(null), tuning=c.data.TUNING, ch=s.chapter-1;
+  const s=c.s, weights=Object.create(null);
   const reaches=new Map();
   const covers=path=>{
     if (!reaches.has(path)) reaches.set(path,reachesLane(path));
     return reaches.get(path);
   };
-  const add=(type,path,count,elite)=>{
+  const add=(type,path,health,elite)=>{
     const a=ENEMIES[type];
     if (!a || a.traits.includes('event') || !covers(path)) return;
     // v2: the damage a lane needs per second is HP × speed (a fast animal spends less time in reach),
     // so slow armoured bodies no longer outweigh the runners that actually reach the barn.
-    const hp=groupHp(c,a,count,elite)*a.speed;
+    const hp=health*a.speed;
     for (const tag of threatsOf({type,elite})) {
       // A swarm is many small bodies: it costs a single-target tower far more than its HP says.
       const w=tag==='swarm' ? hp*SWARM_WEIGHT : hp;
@@ -503,11 +515,12 @@ function laneWeights(c,reachesLane,lanes=null) {
   };
   if (s.mode==='story') {
     const waves=c.data.WAVES[s.chapter-1]??[];
+    const first=firstGlobal(c);
     for (let i=Math.max(0,s.wave.latestIndex);i<waves.length;i++) for (const g of waves[i].groups) {
-      const boss=!!ENEMIES[g.enemy]?.boss;
-      add(g.enemy,g.path,boss || g.pack?g.count:Math.max(1,Math.round(g.count*(tuning.countMul?.[ch]??1))),g.elite);
+      add(g.enemy,g.path,forecastGroup(c,g,first+i),g.elite);
     }
-  } else for (const row of s.wave.preview) for (const enemy of row.enemies) add(enemy,row.pathId,10,false);
+  } else for (const row of s.wave.preview) for (const enemy of row.enemies)
+    add(enemy,row.pathId,enemyHp(c,enemy,row.pathId,s.wave.next??s.wave.latest)*10,false);
   return weights;
 }
 // How well a family fits a plot for the rest of the chapter: (strong − ¼ weak threat HP) / all threat
@@ -836,13 +849,13 @@ function advise(c, all) {
 export function lanePressure(c) {
   const s=c.s, key=s.chapter+'/'+s.wave.latestIndex+'/'+s.mode;
   if (c.pressureCache?.key===key) return c.pressureCache.map;
-  const map=new Map(), tuning=c.data.TUNING, ch=s.chapter-1;
+  const map=new Map(), ch=s.chapter-1;
   if (s.mode==='story') {
-    const waves=c.data.WAVES[ch]??[];
+    const waves=c.data.WAVES[ch]??[], first=firstGlobal(c);
     for (let i=Math.max(0,s.wave.latestIndex);i<waves.length;i++) for (const g of waves[i].groups) {
       const a=ENEMIES[g.enemy];
       if (!a || a.traits.includes('event')) continue;
-      map.set(g.path,(map.get(g.path)??0)+groupHp(c,a,g.count*(g.pack ? 1 : tuning.countMul?.[ch]??1),g.elite));
+      map.set(g.path,(map.get(g.path)??0)+forecastGroup(c,g,first+i));
     }
   } else for (const row of s.wave.preview) map.set(row.pathId,1);
   c.pressureCache={key,map};

@@ -4,7 +4,7 @@ import {ENEMIES,tierName} from '../data/enemies.js';
 import {HOWTO,STORY,ENEMY_INTRO} from '../data/text.js';
 import {PERKS} from '../data/perks.js';
 import {art,button,el,keepTogether,number} from './dom.js';
-import {PACES,clock,records,receivedRecord,runRecord,shareRecord} from './share.js';
+import {PACES,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord} from './share.js';
 import {ENDLESS,RALLY,SKILL_CHAPTER,WAVE} from '../data/constants.js';
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,strongLine,weakLine,threatExamples} from './counters.js';
 import {ownedCards,perkCopy} from './perk-effects.js';
@@ -89,6 +89,7 @@ export function makeScreens(overlay, game, api) {
   function open(name,title) {
     commitNickname?.();commitNickname=null;
     if(!screen) previousFocus=document.activeElement;
+    if (screen==='title' && name!=='title') titleNotice=null;
     clear();screen=name;game.inert=true;
     overlay.hidden=false;overlay.dataset.screen=name;
     panel.replaceChildren();panel.className='ag-panel ag-'+name;
@@ -124,9 +125,11 @@ export function makeScreens(overlay, game, api) {
     }
     return brand;
   }
+  let titleNotice=null;
   function title() {
     open('title','도토리 수비대');
     panel.append(displayLogo());
+    if (titleNotice) panel.append(el('p','ag-story',titleNotice));
     const main=goButton('새로 시작',()=>newRun('newGame'));
     main.dataset.initial='';panel.append(main);
     if(titleData?.hasSave) {
@@ -220,7 +223,7 @@ export function makeScreens(overlay, game, api) {
     panel.append(el('p','',(r.n || '다람쥐 대장')+'의 수비 기록이에요.'));
     const grid=el('div','ag-stats');
     statPair(grid,'처치',number(r.k));
-    r.t.forEach((t,i)=>statPair(grid,'스테이지 '+(i+1),clock(t)));
+    r.t.forEach((t,i)=>statPair(grid,'스테이지 '+(i+(r.start??1)),clock(t)));
     if(r.t.length) statPair(grid,'클리어 시간 합계',clock(r.t.reduce((a,b)=>a+b,0)));
     if(r.w) statPair(grid,'끝없는 숲','웨이브 '+r.w);
     panel.append(grid,el('small','',r.f?'도움 없이 지켰어요':'도움받은 기록이에요'),goButton('숲으로 가요',title));focus();
@@ -578,7 +581,8 @@ export function makeScreens(overlay, game, api) {
     if (final) api.finishStars?.(panel);
     panel.append(el('p','ag-story',final?STORY.finale.join(' '):STORY.chapters[s.chapter-1].clear));
     const grid=el('div','ag-stats');
-    const split=s.stats.chapterTimes[s.chapter-1];
+    const first=firstSplitStage(s);
+    const split=s.stats.chapterTimes[s.chapter-first];
     const detail=chapterDetail;
     const chapterStats=detail?.stats || s.stats.chapterStats;
     statPair(grid,final?'전체 시간':'걸린 시간',clock(final?s.t:detail?.time ?? split ?? s.t));
@@ -599,9 +603,9 @@ export function makeScreens(overlay, game, api) {
     if(final) {
       const splits=el('div','ag-splits');
       s.stats.chapterTimes.forEach((t,i)=>{
-        const family=mvp.chapters[i+1]?.family;
+        const family=mvp.chapters[i+first]?.family;
         const winner=Object.hasOwn(TOWERS,family)?' · '+TOWERS[family].name:'';
-        splits.append(el('span','','스테이지 '+(i+1)+' · '+clock(t)+winner));
+        splits.append(el('span','','스테이지 '+(i+first)+' · '+clock(t)+winner));
       });
       panel.append(splits);
     }
@@ -697,7 +701,13 @@ export function makeScreens(overlay, game, api) {
       titleData=data;
       if(screen==='title' || screen==='replaceStory' || screen==='replaceEndless') title();
     },
-    hideTitle() {titleData=null;overlay.classList.remove('ag-cover');close();},
+    presentTitleNotice(message) {
+      if (screen!=='title' || overlay.hidden) return false;
+      if (titleNotice!==message) panel.append(el('p','ag-story',message));
+      titleNotice=message;
+      return true;
+    },
+    hideTitle() {titleNotice=null;titleData=null;overlay.classList.remove('ag-cover');close();},
     setLogo(url) {logo=typeof url==='string'?url:'';if(screen==='title') panel.querySelector('.ag-brand').replaceWith(displayLogo());},
     setPaused(on) {if(!!on===paused || titleData) return;paused=!!on;if(paused) pause();else {close();sync(state());}},
     recordLeak(id) {if(ENEMIES[id]) leaks.set(id,(leaks.get(id) || 0)+1);},

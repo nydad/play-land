@@ -15,15 +15,16 @@ import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FLIGHT, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, SKILL_CHAPTER, STATUS, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
 import { initWorld, walkable, routes, coverage, position, random } from '../src/sim/world.js';
-import { spawn, moveEnemies, abilities, reveal, waveHp, releaseReinforcements } from '../src/sim/enemies.js';
+import { spawn, moveEnemies, abilities, reveal, waveHp, queueReinforcements, releaseReinforcements } from '../src/sim/enemies.js';
 import { lay, act, hit, payload, areaHit, dots, poison, startUlt, barrage, projectiles, traps, startLogRoll, previewLog, logs, startHoney, honeyPools, startRally } from '../src/sim/combat.js';
 import { drop, coins, deaths, leaks, clearBonus, crates } from '../src/sim/economy.js';
 import { tickFever } from '../src/sim/luck.js';
-import { auras, info, model, wake } from '../src/sim/towers.js';
+import { lanePressure, auras, info, model, wake } from '../src/sim/towers.js';
 import { todo } from '../src/sim/todo.js';
 import { perkCatalog, refresh } from '../src/sim/perks.js';
 import { forest, terminalForest } from '../src/sim/_fixtures/forest.js';
 import { practiceSim } from '../src/game/practice.js';
+import { healthByRoad } from '../tools/validate-data.mjs';
 import { chapterBrief } from '../src/ui/briefing.js';
 
 const group=(enemy,count=1,path='N',delay=0,interval=1)=>({enemy,count,path,delay,interval,elite:false});
@@ -2312,4 +2313,44 @@ test('a spent barrage still knocks a boss back after immunity wears off',()=>{
   hit(c,boss,p,0,0);
   assert.equal(c.events.filter(e=>e.type==='knock').length,2);
   assert.equal(boss.hp,hp);assert.equal(c.s.stats.dmgDealt,damage);
+});
+
+test('blocked summons from overlapping waves keep an actual quarter second between releases',()=>{
+  const c=arena(), first=c.waveById.get(1), second={alive:0,globalIndex:2};
+  first.globalIndex=1; c.waveById.set(2,second);
+  queueReinforcements(c,1,'ant','N',2);
+  queueReinforcements(c,2,'ant','N',2);
+  const times=[];
+  for (c.tick=0;c.tick<180;c.tick++) {
+    const occupied=new Set(), cap=c.tick<100 ? 0 : 10;
+    for (const row of [first,second]) releaseReinforcements(c,row,occupied,cap);
+    if (occupied.size) times.push(c.tick);
+  }
+  assert.deepEqual(times,[100,115,130,145]);
+});
+
+test('tower advice prices the production stage-two forecast at actual spawn HP',()=>{
+  const c=arena(2);
+  c.data.WAVES=WAVES; c.data.TUNING=TUNING;
+  Object.assign(c.s.wave,{latest:6,latestIndex:-1,next:7,nextMod:null});
+  const forecast=lanePressure(c), observed=new Map();
+  for (const [i,wave] of WAVES[1].entries()) {
+    const index=7+i;
+    c.waveById.set(index,{alive:0,mod:null});
+    for (const g of wave.groups) {
+      const mob=spawn(c,g.enemy,g.path,index,g.elite);
+      if (g.enemy==='ant' && !g.elite) near(mob.maxHp,13.05);
+      observed.set(g.path,(observed.get(g.path)??0)+mob.maxHp*g.count);
+    }
+  }
+  for (const [road,hp] of observed) near(forecast.get(road),hp);
+});
+
+test('the visiting crow king costs the same HP in the stage-seven budget and on its road',()=>{
+  const c=arena(7); c.data.WAVES=WAVES; c.data.TUNING=TUNING;
+  c.waveById.set(38,{alive:0});
+  const g=WAVES[6][1].groups.find(g=>g.enemy==='crowking');
+  const hp=spawn(c,g.enemy,g.path,38).maxHp;
+  near(hp,ENEMIES.crowking.hp*TUNING.returnBossHp[6]*TUNING.roadFactor[g.path]);
+  near(healthByRoad([g],7,1)[g.path],hp);
 });

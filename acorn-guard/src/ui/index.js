@@ -777,5 +777,5 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   // Keep periodic work on separate frames, including after a hitch or an immediate pad change.
   function nextRefresh(offset,period=.12) {return (Math.floor((hudTime-offset)/period)+1)*period+offset;}
   syncSettings();
-  return {move:input.move,update,handle,showTitle,updateTitle:screens.updateTitle,hideTitle,setPaused,toast,storageFailed,setLogo:screens.setLogo};
+  return {move:input.move,update,handle,showTitle,updateTitle:screens.updateTitle,presentTitleNotice:screens.presentTitleNotice,hideTitle,setPaused,toast,storageFailed,setLogo:screens.setLogo};
 }

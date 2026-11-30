@@ -14,6 +14,7 @@ test('light tower tags and single-family comparisons match the full panel at eve
   for (let level=1;level<=5;level++) {
     for (const tower of cp.towers) {
       tower.level=level;
+      if (level<5) { delete tower.levelRoll; tower.starUps=[]; tower.ordinary=0; }
       tower.branch=level>=4?'A':null;
       tower.branchId=tower.branch ? TOWERS[tower.type].branches[tower.branch].id : null;
     }

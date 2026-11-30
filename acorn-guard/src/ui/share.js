@@ -48,6 +48,7 @@ export function clock(seconds) {
 export function validRecord(r) {
   return !!r && r.v === 1 && typeof r.n === 'string' && cleanNick(r.n) === r.n && DIFFICULTIES.includes(r.d)
     && Array.isArray(r.t) && r.t.length <= CHAPTERS.length && r.t.every(validRecordSeconds)
+    && (r.start===undefined || (Number.isInteger(r.start) && r.start>=1 && r.start<=CHAPTERS.length && r.start+r.t.length-1<=CHAPTERS.length))
     && integer(r.k, MAX_COUNTER) && validEndlessWave(r.w) && (r.f === 1 || r.f === 0);
 }
 export function receivedRecord(hash) {
@@ -60,9 +61,16 @@ export function receivedRecord(hash) {
   } catch { return null; }
 }
 // d: the difficulty the run is played at (a run lowered part-way counts as the lower one, and as helped).
+export function firstSplitStage(s) {
+  if (!s.run.practice || s.mode!=='story') return 1;
+  if (s.run.practiceStart) return s.run.practiceStart;
+  const complete=['chapterClear','victory'].includes(s.phase) || s.suspended?.phase==='chapterClear';
+  return Math.max(1,s.chapter-s.stats.chapterTimes.length+(complete ? 1 : 0));
+}
 export function runRecord(state, nick) {
   const d = DIFFICULTIES.includes(state.difficulty) ? state.difficulty : 'normal';
-  return { v:1, n:cleanNick(nick), d, t:state.stats.chapterTimes.slice(0,CHAPTERS.length).map(Math.round),
+  const first=firstSplitStage(state);
+  return { v:1, n:cleanNick(nick), d,...(first>1 && {start:first}), t:state.stats.chapterTimes.slice(0,CHAPTERS.length).map(Math.round),
     k:state.stats.kills, w:state.mode === 'endless' ? state.endless.wave : 0,
     f:state.run.assisted || state.run.practice ? 0 : 1 };
 }

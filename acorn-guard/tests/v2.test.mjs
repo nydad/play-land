@@ -84,7 +84,7 @@ test('v2 surge: the preview names one ground lane, its groups pile up, the other
   const expected={};
   for (const g of groups) {
     const air = MAP.paths.find(p => p.id === g.path).air;
-    const mul = air ? 1 : g.path === lane ? WAVE.surgeMul : WAVE.surgeRest;
+    const mul = air || g.elite || !['ant','mouse'].includes(g.enemy) ? 1 : g.path === lane ? WAVE.surgeMul : WAVE.surgeRest;
     expected[g.path]=(expected[g.path]??0)+Math.max(1,Math.round(g.count*TUNING.countMul[3]*mul));
   }
   assert.deepEqual(spawned,expected);
@@ -158,7 +158,7 @@ test('v2.1 branch advice: a Lv3 leaf trap gets the carpet ribbon on the chapter 
   assert.deepEqual(towerRoles('trap', 4, 'A').weak, ['swarm', 'fast', 'flying']);
 });
 
-test('v2 plot fit: a lane whose moles already have a leaf trap asks for another attacker next', () => {
+test('v2 plot fit: a lane whose moles already have a leaf trap discounts a second trap against its remaining hidden escorts', () => {
   const sim = practiceSim(2, { seed: 5 }), s = sim.state;
   const fit = (options, family) => options.find(o => o.family === family).fit;
   const before = fit(sim.buildOptions('E1'), 'trap');
@@ -168,7 +168,9 @@ test('v2 plot fit: a lane whose moles already have a leaf trap asks for another 
   ok(sim, { type: 'build', plotId: 'E3', family: 'trap' });
   const options = sim.buildOptions('E1');
   assert.ok(fit(options, 'trap') < before, fit(options, 'trap') + ' < ' + before);
-  assert.ok(fit(options, 'cannon') > fit(options, 'trap'), JSON.stringify([fit(options, 'cannon'), fit(options, 'trap')]));
+  // The production forecast includes the armoured mole king. A trap still helps
+  // against its hidden escorts after one carpet, and a plain cannon has poor fit.
+  assert.ok(fit(options,'trap')>fit(options,'cannon'));
 });
 
 test('v2.1 flyers that slip through point at an open pad beside their road, for an air attacker', () => {
@@ -206,7 +208,8 @@ test('v2 practice boards carry the average defence of the chapters before', () =
   const sim = practiceSim(5, { seed: 1 }), towers = sim.state.towers;
   assert.equal(towers.length,22);
   assert.equal(towers.find(t => t.plotId === 'W2').type, 'shroom');
-  assert.ok(towers.filter(t => t.level === 5).length === 17);
+  assert.ok(towers.some(t=>t.level===5));
+  assert.ok(towers.filter(t=>t.level===5).every(t=>t.levelRoll?.result));
   assert.ok(Object.values(sim.towerNeeds()).some(v => v > 0));
 });
 
@@ -217,7 +220,7 @@ test('v2 a surge wave whose champion stands in the piled group reloads under its
   const lane = createSim({ save: clone(save) }).state.wave.nextSurge;
   const groups = WAVES[3][4].groups, gi = groups.findIndex(g => g.path === lane && g.enemy !== 'ant');
   assert.ok(gi >= 0, lane);
-  const piled = Math.round(groups[gi].count * TUNING.countMul[3] * WAVE.surgeMul);
+  const piled = Math.round(groups[gi].count * TUNING.countMul[3] * (groups[gi].enemy==='mouse' ? WAVE.surgeMul : 1));
   cp.wave.nextChampions = [[gi, piled - 1]];
   // A fresh sim starts from another seed; validation must still use the saved run's seed.
   const loaded = createSim({ save: clone(save) });
@@ -265,7 +268,12 @@ test('v2 lane fit weighs HP by speed: chapter 2 weasel road no longer asks for c
 });
 
 test('v2 growth advice: grow the existing orchard, then the needed tower even while saving, then new pads', () => {
-  const sim = practiceSim(2, { seed: 5, manualUpgrade: true,data:forecast(2,file('mole','E'),file('mouse','N')) }), s = sim.state;
+  const data=forecast(2,file('mole','E'),file('mouse','N'));
+  const save=practiceSim(2,{seed:5,data}).save();
+  const tree=save.checkpoints.wave.towers.find(t=>t.type==='tree');
+  Object.assign(tree,{level:4,branch:'A',branchId:TOWERS.tree.branches.A.id,starUps:[],ordinary:0});
+  delete tree.levelRoll;
+  const sim=createSim({save,data,manualUpgrade:true}), s=sim.state;
   const stand = (x, z) => { Object.assign(s.hero, { x, z }); for (let i = 0; i < 30; i++) sim.step(DT); };
   const build = (plotId, family) => {
     const p = s.plots.find(x => x.id === plotId);

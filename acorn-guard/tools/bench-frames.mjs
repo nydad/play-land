@@ -9,8 +9,9 @@ import { fileURLToPath } from 'node:url';
 // Each cell gets a fresh browser context and starts auto quality with empty tab storage.
 const args=process.argv.slice(2);
 const [dist, label, campaign='release', devices='desktop,phone', chapters='3,5,7,8'] =
-  args.filter(arg=>arg!=='--timing-only');
+  args.filter(arg=>!arg.startsWith('--'));
 const profiling = !args.includes('--timing-only');
+const player = args.includes('--player');
 if (!dist || !label) throw Error('Pass dist, output label, campaign (merge/release), devices and chapters');
 if (!['merge','release'].includes(campaign) || devices.split(',').some(d=>!['desktop','phone'].includes(d)) ||
     chapters.split(',').some(ch=>!['3','5','7','8'].includes(ch))) throw Error('Unknown campaign, device or chapter');
@@ -22,7 +23,16 @@ const monitor = process.env.AG_MONITOR || 'E:/workspace/resmon/logs/status.json'
 const seekSteps = campaign==='merge' ? {3:4950,5:5760,7:4890,8:4980} : {3:4530,5:5640,7:5310,8:3330};
 const port = 5196, url = 'http://127.0.0.1:'+port;
 const status = async () => {
-  const row = JSON.parse((await readFile(monitor, 'utf8')).replace(/^\uFEFF/,''));
+  // The Windows monitor briefly removes the old snapshot when publishing a new one.
+  let snapshot;
+  for (let attempt=0; ; attempt++) {
+    try { snapshot=await readFile(monitor,'utf8'); break; }
+    catch (error) {
+      if (error.code!=='ENOENT' || attempt===5) throw error;
+      await wait(50);
+    }
+  }
+  const row = JSON.parse(snapshot.replace(/^\uFEFF/,''));
   if (row.state!=='OK') throw Error('Resource monitor '+JSON.stringify(row));
   return row;
 };
@@ -72,7 +82,7 @@ try {
       });
       await page.goto(url+'/?bot=good&chapter='+ch+'&seed='+seed);
       await page.waitForFunction(()=>window.benchRenderer && window.acornDock?.state()?.t>0,null,{timeout:90000});
-      const setup=await page.evaluate(async ({ch,index})=>{
+      const setup=await page.evaluate(async ({ch,index,player})=>{
         const dock=window.acornDock,renderer=window.benchRenderer,gl=renderer.getContext();
         const debug=gl.getExtension('WEBGL_debug_renderer_info'),gpu=gl.getParameter(debug.UNMASKED_RENDERER_WEBGL);
         if(!/D3D11|Direct3D11/i.test(gpu) || /swiftshader|warp|basic render/i.test(gpu)) throw Error('Unexpected GPU '+gpu);
@@ -84,9 +94,12 @@ try {
           sim.step(1/30);
           sim.drainEvents();
         }
+        if (player) await dock.bot(false);
         const s=sim.state, start=s.t+12,view=dock.view,ui=dock.ui;
         const rows=[],work={};
-        for (const [obj,key,id] of [[view,'update','update'],[ui,'update','ui'],[sim,'step','sim']]) {
+        for (const [obj,key,id] of [[view,'update','update'],[view,'handle','update'],
+          [ui,'measure','ui'],[ui,'update','ui'],[ui,'handle','ui'],[sim,'step','sim']]) {
+          if (!obj[key]) continue;
           const original=obj[key];
           obj[key]=function(...args){
             const t=performance.now(),value=original.apply(this,args);
@@ -108,8 +121,8 @@ try {
           work.update=work.ui=work.sim=0;
         };
         window.rows=rows;
-        return {start,gpu,multidraw:!!gl.getExtension('WEBGL_multi_draw'),towers:s.towers.length};
-      },{ch,index:seekSteps[ch]});
+        return {start,player,gpu,multidraw:!!gl.getExtension('WEBGL_multi_draw'),towers:s.towers.length};
+      },{ch,index:seekSteps[ch],player});
       await cdp.send('Emulation.setCPUThrottlingRate',{rate:phone?4:1});
       if(profiling) {
         await cdp.send('Profiler.enable');
@@ -132,7 +145,7 @@ try {
       if(r.length<2 || r.at(-1).t===r[0].t) throw Error('Missing live frames '+key);
       const summary={key,...setup,frames:r.length,wallMs:end-start,interval:quantiles(r.slice(1).map((f,i)=>f.wall-r[i].wall)),
         long:data.long.length,heapMiB:+((heap1.usedSize-heap0.usedSize)/1048576).toFixed(1),
-        cpu:load.map(r=>r.cpu_pct),preCpu:idle.cpu_pct,level:data.level,dpr:data.dpr,
+        cpu:load.map(r=>r.cpu_pct),preCpu:idle.cpu_pct,shadow:data.shadow,level:data.level,dpr:data.dpr,
         peak:Math.max(...r.map(f=>f.animals)),...Object.fromEntries(['animals','calls','triangles','update','render','ui','sim'].map(k=>[k,quantiles(r.map(f=>f[k]))]))};
       if(profile) await writeFile(resolve(output,key+'.cpuprofile'),JSON.stringify(profile));
       await writeFile(resolve(output,key+'.json'),JSON.stringify({summary,load,heap0,heap1,...data}));

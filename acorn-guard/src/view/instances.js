@@ -3,7 +3,12 @@ import * as THREE from 'three';
 export const pose = new THREE.Object3D();
 const transform = new THREE.Matrix4(), rotation = new THREE.Euler(), scale = new THREE.Vector3();
 export function place(x, y, z, sx = 1, sy = sx, sz = sx, yaw = 0, rx = 0, rz = 0) {
-  if (rx || yaw || rz) transform.makeRotationFromEuler(rotation.set(rx, yaw, rz, 'YXZ')).scale(scale.set(sx, sy, sz));
+  if (rx || rz) transform.makeRotationFromEuler(rotation.set(rx, yaw, rz, 'YXZ')).scale(scale.set(sx, sy, sz));
+  else if (yaw) {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    transform.set(c*sx,0,s*sz,x, 0,sy,0,y, -s*sx,0,c*sz,z, 0,0,0,1);
+    return transform;
+  }
   else transform.makeScale(sx, sy, sz);
   return transform.setPosition(x, y, z);
 }
@@ -71,6 +76,7 @@ export class Layer {
     next.instanceMatrix.array.set(old.instanceMatrix.array);
     next.instanceColor.array.set(old.instanceColor.array);
     next.renderOrder = old.renderOrder;
+    next.userData.backdrop = old.userData.backdrop;
     next.castShadow = old.castShadow;
     next.customDepthMaterial = old.customDepthMaterial;
     next.receiveShadow = old.receiveShadow;

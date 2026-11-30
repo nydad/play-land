@@ -1,5 +1,5 @@
 import { MAP } from '../data/map.js';
-import { Sphere } from 'three';
+import { Sphere, MeshLambertMaterial, DoubleSide } from 'three';
 import { billboard } from './instances.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { ENEMIES } from '../data/enemies.js';
@@ -13,7 +13,8 @@ import { Stage } from './renderer.js';
 import { CameraFollow, routesOf, sampleRoute } from './camera.js';
 import { Terrain } from './terrain.js';
 import { Effects } from './effects.js';
-import { Enemies } from './enemies.js';
+import { Enemies, furMaterial } from './enemies.js';
+import { MobileBatch } from './mobile-batch.js';
 import { Items } from './items.js';
 import { LogRollPlayback } from './log-roll.js';
 import { Village, RALLY_TINT, RALLY_LIGHT } from './village.js';
@@ -58,6 +59,8 @@ export function createView(canvas, options = {}) {
   const enemies = new Enemies(stage.scene, assets, batches, terrain, fx, camera.camera, feel);
   enemies.routes = routes;
   const items = new Items(stage.scene, assets, batches, terrain, fx);
+  let bodies, pieces;
+  const particleLayers=Object.values(fx.pieces);
   const logPlayback=new LogRollPlayback(options.logRumble), arrowPoint={};
   const roads = new RoadCues(stage.scene, routes, terrain, fx, camera.camera);
   const village = new Village(assets, batches, terrain, fx, enemies),
@@ -122,6 +125,7 @@ export function createView(canvas, options = {}) {
     warmTimer = setTimeout(run, 32);
   }
   function clear(s) {
+    if (stage.field) stage.field.age=Infinity;
     clearTimeout(warmTimer);
     gen = s.gen;
     needsReset = false;
@@ -709,9 +713,13 @@ export function createView(canvas, options = {}) {
     blast = null;
     digs = 0;
     barnPulsed = false;
-    fx.beginFrame(stage.economy, stage.crowded);
+    const lean = stage.mobileEconomy && stage.level >= 4;
+    stage.cacheField=stage.mobileEconomy && stage.level>=5 && camera.overview && s.phase==='wave';
+    if (stage.field && (!stage.cacheField || stage.lastBarnHp!==s.barn.hp)) stage.field.age=Infinity;
+    stage.lastBarnHp=s.barn.hp;
+    fx.beginFrame(stage.economy, stage.crowded || lean, lean);
     const low = stage.quality === 'low' || (stage.quality === 'auto' && stage.level >= 4);
-    numbers.setBudget(stage.economy, low ? 1 : stage.economy ? 1.25 : 1.5, stage.crowded);
+    numbers.setBudget(stage.economy, low ? 1 : stage.economy ? 1.25 : 1.5, stage.crowded, lean);
     for (const w of s.wave.running) if (w.mod === 'gold') goldWaves.add(w.globalIndex);
     for (let i=0;i<pending.length;i++) {
       const e=pending[i];
@@ -726,17 +734,17 @@ export function createView(canvas, options = {}) {
     blast = null;
     pending.length = 0;
     load = false;
-    camera.update(s, realDt, feel);
-    stage.lightAt();
+    camera.update(s, realDt, feel,stage.cacheField);
+    if (stage.renderer.shadowMap.enabled) stage.lightAt();
     terrain.setOuterShadows(!stage.economy);
     terrain.update(s, dt, clock);
     // Scale the marker in world units to about 18 CSS pixels.
     const markerScale=18 * 2 * camera.distance * camera.halfFov / (camera.h * 1.35);
     roads.update(s, dt, clock, markerScale);
-    ambient.update(s,clock*feel.motion,camera.point,stage.crowded);
+    ambient.update(s,clock*feel.motion,camera.point,stage.crowded || lean,lean);
     drawPools(s, dt);
     hornWave(s, dt);
-    enemies.update(s, dt, s.t, realDt);
+    enemies.update(s, dt, s.t, realDt, lean);
     terrain.cullHorizon(enemies.frustum, camera.overview);
     village.update(s, dt, clock, camera.overview);
     heroGlow(s, clock);
@@ -771,6 +779,15 @@ export function createView(canvas, options = {}) {
     items.update(s, dt, clock, enemies.frustum, logs);
     if (fx.finale) terrain.festival(fx.festivalAge);
     fx.update(s.phase === 'lost' ? realDt : dt, s, camera.point);
+    if (lean && !batches.portable) {
+      bodies ??= new MobileBatch(stage.scene,furMaterial(false,true));
+      pieces ??= new MobileBatch(stage.scene,new MeshLambertMaterial({vertexColors:true,side:DoubleSide}));
+      bodies.mesh.visible=pieces.mesh.visible=false;
+      for (const layer of enemies.layers.list) if (layer.material===enemies.fur) bodies.collect(layer);
+      for (const layer of items.layers.list) if (layer.material===items.material) pieces.collect(layer);
+      for (const layer of particleLayers) pieces.collect(layer);
+      pieces.collect(enemies.crowns);
+    } else if (bodies) bodies.mesh.visible=pieces.mesh.visible=false;
     batches.present?.(camera.camera);
     numbers.update(dt);
     stage.watchPerf(frameTime);
@@ -837,6 +854,8 @@ export function createView(canvas, options = {}) {
       items.dispose();
       roads.dispose();
       enemies.dispose();
+      bodies?.dispose();
+      pieces?.dispose();
       ambient.dispose();
       terrain.dispose();
       fx.dispose();

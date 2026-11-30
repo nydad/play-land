@@ -34,6 +34,7 @@ export class PortableRigs {
           const wind = decor && sways(key);
           const material = decor ? this.scenery.shared(node.material, wind) : node.material;
           const l = new Layer(this.scene, node.geometry, material, 16);
+          l.mesh.userData.backdrop=decor;
           if (wind) l.mesh.customDepthMaterial = this.scenery.windDepth;
           l.mesh.castShadow = shadow && !node.material.transparent;
           l.mesh.receiveShadow = true;
@@ -43,7 +44,11 @@ export class PortableRigs {
       }
       rec.draws = layers;
     } else {
-      for (const node of nodes) rec.draws.push(drawPart(this.scene, node, shadow, key === 'hero', decor && this.scenery));
+      for (const node of nodes) {
+        const part=drawPart(this.scene, node, shadow, key === 'hero', decor && this.scenery);
+        part.mesh.userData.backdrop=decor;
+        rec.draws.push(part);
+      }
     }
     this.sync(rec);
     return rec;

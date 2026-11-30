@@ -224,10 +224,11 @@ export class Effects {
     this.markMatrix = new THREE.Matrix4();
     this.beginFrame(false);
   }
-  beginFrame(economy, crowded = false) {
+  beginFrame(economy, crowded = false, lean = false) {
     this.economy = economy;
-    this.liveLimit = crowded ? 180 : economy ? 600 : FEEL.maxParticles;
-    this.remaining = Math.round((crowded ? 40 : economy ? 96 : 384) * this.feel.motion);
+    this.lean = lean;
+    this.liveLimit = lean ? 64 : crowded ? 180 : economy ? 600 : FEEL.maxParticles;
+    this.remaining = Math.round((lean ? 24 : crowded ? 40 : economy ? 96 : 384) * this.feel.motion);
     this.lastHitBlast = null;
   }
   room(priority) {

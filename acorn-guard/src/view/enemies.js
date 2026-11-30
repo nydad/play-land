@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ENEMIES } from '../data/enemies.js';
 import { FLIGHT } from '../data/constants.js';
-import { Layers, billboard, place, pose } from './instances.js';
+import { Layers, billboard, place } from './instances.js';
 import { FEEL } from './feel.js';
 import { LeakRunners } from './leak-runners.js';
 import { mergeAt } from '../sim/world.js';
@@ -17,7 +17,7 @@ const TIER_COATS = [
   [0.62, 0.27, 0.98, 0.76],
   [0.16, 0.15, 0.24, 0.86],
 ];
-function furMaterial(ghost = false) {
+export function furMaterial(ghost = false, batched = false) {
   const m = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.83,
@@ -26,7 +26,10 @@ function furMaterial(ghost = false) {
     depthWrite: !ghost,
   });
   m.onBeforeCompile = (shader) => {
-    shader.vertexShader =
+    if (batched) shader.vertexShader = 'varying vec3 vHit;\n' + shader.vertexShader.replace('#include <color_vertex>',
+      THREE.ShaderChunk.color_vertex.replace('vColor *= getBatchingColor( getIndirectIndex( gl_DrawID ) );',
+        'vHit = getBatchingColor(getIndirectIndex(gl_DrawID)).rgb;'));
+    else shader.vertexShader =
       'attribute vec3 aHit; varying vec3 vHit;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHit=aHit;');
     const coats = TIER_COATS.map((c, i) => `if(vHit.z>${i + 0.5})coat=vec4(${c.map(v => v.toFixed(3))});`)
@@ -55,6 +58,7 @@ function furMaterial(ghost = false) {
           'outgoingLight=mix(outgoingLight,vec3(1.85,1.79,1.64),vHit.x);\n#include <opaque_fragment>',
         );
   };
+  m.customProgramCacheKey = () => batched ? 'batch-fur' : 'instanced-fur';
   return m;
 }
 function variant(e) {
@@ -135,11 +139,15 @@ export class Enemies {
     this.hops = new Map();
     this.stamps = new WeakMap();
     this.indexFrame = 0;
+    this.poses = new WeakMap();
     this.frustum = new THREE.Frustum();
     this.matrix = new THREE.Matrix4();
     this.sphere = new THREE.Sphere();
     // Turns the flat ground-decal quad to face the camera (the shield bubble); the camera's right axis.
     this.facing = new THREE.Quaternion();
+    this.shieldMatrix = new THREE.Matrix4();
+    this.shieldBasis = new THREE.Matrix4();
+    this.shieldScale = new THREE.Vector3();
     this.toCamera = new THREE.Vector3();
     this.right = new THREE.Vector3();
     this.up = new THREE.Vector3();
@@ -254,37 +262,32 @@ export class Enemies {
     const R = this.right, back = this.toCamera;
     const px = x + drift * R.x, py = y + 0.1 + 0.6 * k, pz = z + drift * R.z;
     this.fx.glow(px, py, pz, size * 1.5, HEAL_GLOW, 1);
-    pose.quaternion.copy(this.camera.quaternion);
     // The rim: the same plus a little larger, just behind the bright one.
     for (let i = 0; i < 2; i++) {
       const grow = i ? 1 : 1.3, pad = i ? 0 : 0.12 * size, rim = i ? HEAL_TINT : HEAL_RIM, d = i ? 0 : -0.06;
-      pose.position.set(px + back.x * d, py + back.y * d, pz + back.z * d);
-      pose.scale.set(size * grow, size * 0.34 + 2 * pad, size * 0.2);
-      pose.updateMatrix();
-      this.fx.pieces.confetti.add(pose.matrix, rim);
-      pose.scale.set(size * 0.34 + 2 * pad, size * grow, size * 0.2);
-      pose.updateMatrix();
-      this.fx.pieces.confetti.add(pose.matrix, rim);
+      const x=px+back.x*d, y=py+back.y*d, z=pz+back.z*d;
+      const length=size*grow, width=size*.34+2*pad;
+      this.fx.pieces.confetti.add(billboard(this.camera,x,y,z,length,width,size*.2),rim);
+      this.fx.pieces.confetti.add(billboard(this.camera,x,y,z,width,length,size*.2),rim);
     }
   }
   // v2.1 shield (검은): a pale bubble facing the camera until the first hit breaks it (two decals).
-  bubble(x, y, z, r, id, t) {
+  bubble(x, y, z, r, id, t, lean = false) {
     const rings = this.fx.ringLayer;
     const shimmer = 0.5 + 0.5 * Math.sin(t * 4.2 + id * 1.9);
     // Slightly toward the camera so the film lies over the body, not through it.
-    pose.position.set(x, y, z).addScaledVector(this.toCamera, r * 0.55);
-    pose.quaternion.copy(this.facing);
-    pose.scale.set(r, 1, r);
-    pose.updateMatrix();
-    // add() may grow the layer into a new mesh: read the attribute after it.
-    let i = rings.add(pose.matrix, SHIELD_TINT);
-    rings.mesh.geometry.attributes.aMark.setXYZ(i, 0.001, 1, 0.08 + 0.06 * shimmer);
-    i = rings.add(pose.matrix, SHIELD_TINT);
-    rings.mesh.geometry.attributes.aMark.setXYZ(i, 0.86, 1, 0.66 + 0.3 * shimmer);
-    // A glint that slides round the rim (in the camera's plane, like the film).
+    const d=r*.55, px=x+this.toCamera.x*d, py=y+this.toCamera.y*d, pz=z+this.toCamera.z*d;
+    const matrix=this.shieldMatrix.copy(this.shieldBasis).scale(this.shieldScale.set(r,1,r)).setPosition(px,py,pz);
+    if (!lean) {
+      const film=rings.add(matrix,SHIELD_TINT);
+      rings.mesh.geometry.attributes.aMark.setXYZ(film,0.001,1,0.08+0.06*shimmer);
+    }
+    const rim=rings.add(matrix,SHIELD_TINT);
+    rings.mesh.geometry.attributes.aMark.setXYZ(rim,0.86,1,0.66+0.3*shimmer);
+    if (lean) return;
     const c = 0.93 * r * Math.cos(t * 2.4 + id), n = 0.93 * r * Math.sin(t * 2.4 + id), R = this.right, U = this.up;
-    this.fx.facingStar(pose.position.x + c * R.x + n * U.x, pose.position.y + c * R.y + n * U.y,
-      pose.position.z + c * R.z + n * U.z, 0.07 + 0.04 * shimmer, 0xffffff);
+    this.fx.facingStar(px + c * R.x + n * U.x, py + c * R.y + n * U.y,
+      pz + c * R.z + n * U.z, 0.07 + 0.04 * shimmer, 0xffffff);
   }
   headHeight(e) {
     if (!e) return 1;
@@ -377,7 +380,7 @@ export class Enemies {
       for (const id of this.routes.keys()) this.ownEnds.set(id, mergeAt(this.routes, id, open));
     }
   }
-  update(s, dt, t, realDt) {
+  update(s, dt, t, realDt, lean = false) {
     this.cacheJunctions(s.openPaths);
     this.clock += dt;
     const tick = Math.floor(this.clock * 14);
@@ -386,6 +389,7 @@ export class Enemies {
     this.matrix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.matrix);
     this.facing.copy(this.camera.quaternion).multiply(quarterTurn);
+    this.shieldBasis.makeRotationFromQuaternion(this.facing);
     this.camera.getWorldDirection(this.toCamera).negate();
     this.right.setFromMatrixColumn(this.camera.matrixWorld, 0);
     this.up.setFromMatrixColumn(this.camera.matrixWorld, 1);
@@ -394,7 +398,29 @@ export class Enemies {
       const boss = e.boss || this.knownBosses.has(e.id);
       this.sphere.center.set(e.x, e.y + 0.7, e.z);
       this.sphere.radius = boss ? 5 : Math.max(2.2, e.size * 3.5);
-      if (!boss && !this.frustum.intersectsSphere(this.sphere)) continue;
+      if ((!boss || lean) && !this.frustum.intersectsSphere(this.sphere)) {
+        const rig = boss && this.bosses.get(e.id);
+        if (rig && rig.rig.root.visible) {
+          rig.rig.root.visible=false;
+          this.batches.sync(rig);
+        }
+        continue;
+      }
+      // Keep every small body moving, even between gait samples. Active hits,
+      // flips, warnings and status changes take the current pose immediately.
+      const small = lean && !boss && !e.elite && (this.camera.position.y>32 || e.type==='ant' || e.type==='mouse')
+        && !e.hidden && !e.rolling && !e.bare && !e.rushWarn && !e.angry && !e.healing && !this.dazed(e)
+        && !this.hits.has(e.id) && !this.hops.has(e.id);
+      const cached = small && this.poses.get(e);
+      const strideMask = e.type==='ant' || e.type==='mouse' ? 3 : 1;
+      if (cached && this.indexFrame-cached.frame<=strideMask && ((this.indexFrame+e.id)&strideMask)) {
+        const x=e.x+cached.dx,z=e.z+cached.dz,y=cached.y;
+        this.body(cached.layer,cached.matrix.setPosition(x,y,z),0,cached.tint,e.tier);
+        if (e.flying) this.fx.mark(x,cached.ground+.037,z,cached.radius,0x33213c,.31,0);
+        if (e.hp<e.maxHp) this.bar(x,cached.top+.24,z,cached.width,e.hp/e.maxHp);
+        if (e.shield) this.bubble(x,y+cached.height*.5,z,.62*cached.height+.22,e.id,t,true);
+        continue;
+      }
       const ground = this.terrain.height(e.x, e.z),
         hp = e.hp / e.maxHp;
       const size = artScale(e.type, boss);
@@ -402,13 +428,13 @@ export class Enemies {
       const hitAge = hitStart === undefined ? 99 : this.hitClock - hitStart;
       const k = Math.max(0, 1 - hitAge / FEEL.squashTime);
       const offset = size * k * THREE.MathUtils.clamp(e.size * FEEL.hitOffsetRadius, FEEL.hitOffsetMin, FEEL.hitOffsetMax);
-      const norm = Math.hypot(e.hitX, e.hitZ) || 1;
+      const norm = offset ? Math.hypot(e.hitX, e.hitZ) || 1 : 1;
       const ant = e.type === 'ant', emergence = Math.min(1,e.d);
       const lateral = ant ? emergence*antLane(e.id) : mergeLane(e, this.ownEnds);
       const along = ant ? emergence * .13 * Math.sin(e.id * 17.17) : 0;
       const x = e.x + offset * e.hitX / norm + lateral*Math.cos(e.yaw) + along*Math.sin(e.yaw);
       const z = e.z + offset * e.hitZ / norm - lateral*Math.sin(e.yaw) + along*Math.cos(e.yaw);
-      this.fx.mark(x, ground + 0.037, z, e.size * size * 1.2, 0x33213c, e.flying ? 0.31 : 0.53, 0);
+      if (!small || e.flying) this.fx.mark(x, ground + 0.037, z, e.size * size * 1.2, 0x33213c, e.flying ? 0.31 : 0.53, 0);
       if (boss) {
         this.shellPhase = 0;
         if (e.type === 'kingbeetle') for (const b of s.bosses) if (b.id === e.id) this.shellPhase = b.phase;
@@ -447,7 +473,15 @@ export class Enemies {
       // The model stands on its feet: lift it while it turns so it never dips into the ground.
       if (e.rolling || toss !== null || belly) y += layer.height * scale * 0.5 * (1 - Math.cos(rx));
       if (!fly) this.bareMark(e, x, z, ground);
-      this.body(layer, place(x, y, z, sx, sy, scale * (1 + (FEEL.squashXZ - 1) * k), e.yaw, rx, walk * 0.06), flash, tint,
+      const matrix = place(x,y,z,sx,sy,scale*(1+(FEEL.squashXZ-1)*k),e.yaw,rx,walk*.06);
+      if (small) {
+        const c=cached || {matrix:new THREE.Matrix4()};
+        if (!cached) this.poses.set(e,c);
+        c.frame=this.indexFrame; c.layer=layer; c.matrix.copy(matrix); c.tint=tint;
+        c.dx=x-e.x; c.dz=z-e.z; c.y=y; c.ground=ground; c.height=layer.height*scale; c.top=base+c.height;
+        c.width=Math.max(.86,e.size*size*1.35); c.radius=e.size*size*1.2;
+      }
+      this.body(layer, matrix, flash, tint,
         e.hidden ? 0 : e.tier ?? 0);
       if (e.hidden && e.revealed)
         this.body(this.model('mole', true), place(x, y + 0.08, z, scale, scale, scale, e.yaw), flash, tint, e.tier ?? 0);
@@ -478,7 +512,7 @@ export class Enemies {
           ANGRY_GLOW, 0.55 + 0.45 * this.feel.flash);
       if (visibleBody && e.healing) this.plus(x, hp < 1 || e.elite ? barY + 0.12 : top + 0.1, z, e.id, scale);
       if (visibleBody && e.shield)
-        this.bubble(x, base + layer.height * scale * 0.5, z, 0.62 * layer.height * scale + 0.22, e.id, t);
+        this.bubble(x, base + layer.height * scale * 0.5, z, 0.62 * layer.height * scale + 0.22, e.id, t, lean);
       if (emit && e.type === 'toad') this.fx.burst('star', x, base + 0.2, z, 1, 0xffd34b, 0.72);
       if (emit && rushing && (tick + e.id) % 2 === 0)
         this.fx.burst('dust', x - 0.3 * Math.sin(e.yaw), ground + 0.08, z - 0.3 * Math.cos(e.yaw), 1, 0xc9a477, 0.7);

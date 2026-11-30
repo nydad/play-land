@@ -117,6 +117,7 @@ export class RigBatches {
         if (decor) this.scenery.patch(material);
         if (wind) windMaterial(material,this.scenery.wind);
         const mesh = new THREE.BatchedMesh(64, vertices, indices, material);
+        mesh.userData.backdrop=decor;
         mesh.matrixAutoUpdate = false;
         if (wind) mesh.customDepthMaterial = this.scenery.windDepth;
         mesh.castShadow = cast;

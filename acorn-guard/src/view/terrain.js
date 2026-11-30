@@ -378,6 +378,7 @@ export class Terrain {
     // v2.1: the high-ground plots, whose mounds raise whatever stands on them (Terrain.height).
     this.hills = map.plots.filter(p => p.high);
     this.ground = makeGround(map, routes, this.layers);
+    this.ground.mesh.userData.backdrop=true;
     scene.add(this.ground.mesh);
     this.horizon = forestHorizon(scene, map.bounds, this.layers, scenery);
     this.horizonBounds = [];
@@ -408,6 +409,7 @@ export class Terrain {
       this.horizon.push(whole);
     }
     this.outerCasters = new Set();
+    for (const mesh of this.horizon) mesh.userData.backdrop=true;
     this.sample = {};
     let i = 0;
     for (const d of map.decor) this.prop(d, d.variant ?? (batches.portable ? 0 : i++ % 3));

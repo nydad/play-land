@@ -26,6 +26,7 @@ export class Items {
     this.params = {};
     this.drops = [];
     this.coinStamp = new WeakMap();
+    this.restPoses = new WeakMap();
     this.coinBounds = new THREE.Sphere();
     // v2.1: rolling logs (id -> where it was last drawn, for the drop-in and the break-up), spent logs
     // breaking apart, and towers standing on high ground (Village.raised).
@@ -209,6 +210,12 @@ export class Items {
       const rest = c.state === 'rest',
         magnet = c.state === 'magnet';
       const golden = c.golden || this.goldDrops.has(c.id);
+      const slowPose = this.fx.lean && rest && !golden && c.age>=.56;
+      const cached = slowPose && this.restPoses.get(c);
+      if (cached && cached.value===c.value && cached.x===c.x && cached.z===c.z && ((this.frame+c.id)&3)) {
+        this.layer('acornCoin').add(cached.matrix);
+        continue;
+      }
       const bob = rest ? 0.081 * (0.5 + 0.5 * Math.sin(t * 3.8 + c.id)) : 0;
       // v2.1: acorns never expire (no blink); a pile that other pieces joined looks bigger.
       const scale = 1.6 * (golden ? 1.24 : 1) * Math.min(1.9, 1 + 0.15 * Math.log2(Math.max(1, c.value / 6)));
@@ -217,10 +224,13 @@ export class Items {
       const u = Math.min(1,c.age/.56);
       const fountain = 4*u*(1-u)*(.77+.21*Math.sin(c.id));
       const y = Math.max(c.y, 0.135 * scale) + bob + fountain + this.terrain.height(c.x, c.z);
-      this.layer(golden ? 'goldCoin' : 'acornCoin').add(
-        place(c.x, y, c.z, scale, scale, scale, t * 2.8 + c.id, 0, Math.sin(c.id) * 0.18),
-        0xffffff,
-      );
+      const matrix=place(c.x,y,c.z,scale,scale,scale,t*2.8+c.id,0,Math.sin(c.id)*.18);
+      this.layer(golden ? 'goldCoin' : 'acornCoin').add(matrix);
+      if (slowPose) {
+        const pose=cached || {matrix:new THREE.Matrix4()};
+        if (!cached) this.restPoses.set(c,pose);
+        pose.value=c.value;pose.x=c.x;pose.z=c.z;pose.matrix.copy(matrix);
+      }
       if (golden) {
         const glint = Math.max(0, Math.sin(t * FEEL.twinkleRate * this.fx.feel.motion + c.id));
         this.fx.glow(c.x, y + 0.16, c.z, 0.25 + glint * 0.15, 0xffc43c);

@@ -109,7 +109,9 @@ export class Village {
     const quiet = (t.type === 'sling' || t.type === 'cannon' || (!p.active && (t.type === 'fountain' || t.type === 'mirror')))
       && !rallied && !t.stunned && !t.overdrive && t.buildT >= FEEL.buildTime && t.fireT >= Math.max(.22, FEEL.recoilTime)
       && Math.abs(rec.yaw - t.yaw) < 0.0001;
-    if (!quiet || rec.restYaw !== t.yaw || rec.restDisabled !== t.disabled) {
+    const sample = !this.fx.lean || rec.restYaw===undefined || t.buildT<FEEL.buildTime ||
+      rec.restDisabled!==t.disabled || ((this.frame+t.id)&3)===0;
+    if (sample && (!quiet || rec.restYaw !== t.yaw || rec.restDisabled !== t.disabled)) {
       if (quiet) p.yaw = rec.yaw = t.yaw;
       rig.update(dt, p);
       if (t.fireT < FEEL.recoilTime && !t.disabled && !t.stunned) {
@@ -298,8 +300,10 @@ export class Village {
       );
     p.hpFrac = s.barn.hp / s.barn.maxHp;
     p.hitT = s.phase === 'victory' || s.phase === 'perk' ? 99 : (s.barn.hitT ?? 99);
-    this.barn.rig.update(dt, p);
-    this.batches.sync(this.barn, 0xffffff, Math.max(0, 1 - p.hitT / FEEL.flash) * this.fx.feel.flash);
+    if (!this.fx.lean || (this.frame&3)===1 || p.hitT<FEEL.flash) {
+      this.barn.rig.update(dt, p);
+      this.batches.sync(this.barn, 0xffffff, Math.max(0, 1 - p.hitT / FEEL.flash) * this.fx.feel.flash);
+    }
   }
   // The hero throws both arms up for the horn call.
   horn() {

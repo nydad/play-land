@@ -62,7 +62,7 @@ export class CameraFollow {
     this.ultRadius = radius;
     this.ultTime = FEEL.ultFrameTime;
   }
-  update(s, dt, feel) {
+  update(s, dt, feel, steadyOverview = false) {
     const h = s.hero,
       a = this.camera.aspect;
     const width = a < 1 ? 15 : Math.max(22, a * 16);
@@ -160,13 +160,14 @@ export class CameraFollow {
     this.distance = this.snap ? distance : this.distance + (distance - this.distance) * k;
     this.snap = false;
     const c = this.camera;
+    const shake = steadyOverview && mode==='overview' ? 0 : 1;
     c.position.set(
-      this.point.x + feel.x,
+      this.point.x + feel.x*shake,
       this.distance * Math.sin(this.pitch),
-      this.point.z + this.distance * Math.cos(this.pitch) + feel.z,
+      this.point.z + this.distance * Math.cos(this.pitch) + feel.z*shake,
     );
     c.rotation.order = 'YXZ';
-    c.rotation.set(-this.pitch, 0, feel.roll);
+    c.rotation.set(-this.pitch, 0, feel.roll*shake);
     c.updateMatrixWorld();
   }
   project(x, y, z, out = this.screenPoint) {

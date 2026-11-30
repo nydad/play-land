@@ -57,11 +57,13 @@ export class Numbers {
     this.rasters.clear();
     for (const n of this.pool) { n.raster=null; n.font=null; n.dirty=true; }
   }
-  setBudget(economy, ratioCap, crowded = false) {
-    const limit = crowded ? 12 : economy ? 28 : FEEL.numberLimit;
+  setBudget(economy, ratioCap, crowded = false, lean = false) {
+    this.lean = lean;
+    const limit = lean ? 5 : crowded ? 12 : economy ? 28 : FEEL.numberLimit;
+    this.reserve = lean ? 3 : 6;
     if (limit < this.limit) {
       // Let a priority cue finish when auto quality drops in the middle of it.
-      for (let i = limit - 6; i < this.pool.length; i++) {
+      for (let i = limit - this.reserve; i < this.pool.length; i++) {
         const n = this.pool[i];
         if (n.active && !n.priority) { n.active = false; this.active--; }
       }
@@ -84,8 +86,6 @@ export class Numbers {
     Object.assign(this.el.style, {
       width: w + 'px',
       height: h + 'px',
-      left: this.canvas.offsetLeft + 'px',
-      top: this.canvas.offsetTop + 'px',
     });
     this.w = w;
     this.h = h;
@@ -127,7 +127,7 @@ export class Numbers {
     const damage = !label && style !== 'multi' && style !== 'gold';
     const priority = label || style === 'multi' || style === 'gold' || style === 'bite' ? 3
       : boss || style === 'crit' ? 2 : blast ? 1 : 0;
-    const end = priority ? this.limit : this.limit - 6;
+    const end = priority ? this.limit : this.limit - (this.reserve ?? 6);
     let chosen = null, oldest = null;
     for (let i = 0; i < end; i++) {
       const n = this.pool[i];
@@ -182,7 +182,8 @@ export class Numbers {
     const shown = n.style === 'bite' ? Math.max(0.1, Math.round(n.value * 10) / 10) : amount;
     const [color, base] = upgrade ? (amount===5 ? ['#d6ccff',38] : ['#fff2a0',31]) :
       starUp ? (amount===5 ? ['#d6ccff',40] : ['#c4bcff',34]) : NUMBER_STYLE[n.style];
-    const size = upgrade || starUp || n.style === 'multi' ? base : Math.round(base * (0.83 + Math.min(0.70, 0.49 * Math.sqrt(n.weight))));
+    const size = upgrade || starUp || n.style === 'multi' ? base : this.lean ? Math.round(base*.8)
+      : Math.round(base * (0.83 + Math.min(0.70, 0.49 * Math.sqrt(n.weight))));
     const font = this.fonts[size] ??= size + 'px Jua, "Malgun Gothic", sans-serif';
     if (n.font === font && n.shown === shown && n.lastStyle === n.style &&
         n.lastResist === n.resist && n.lastBlocked === n.blocked) return;

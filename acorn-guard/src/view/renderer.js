@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { setupLighting } from './lighting.js';
 import { PostFX } from './postfx.js';
+import { FieldCache } from './field-cache.js';
 
 const LAST_AUTO_TIER = 6;
 export class Stage {
@@ -56,8 +57,15 @@ export class Stage {
   }
   setQuality(quality) {
     const cheap = quality === 'low' || (quality === 'auto' && this.mobile);
+    this.mobileEconomy = this.mobile && cheap;
+    this.renderer.shadowMap.enabled = !this.mobileEconomy;
+    if (this.mobileEconomy && this.post) {
+      this.post.dispose();
+      this.post = null;
+    }
+    this.renderer.toneMapping = this.mobileEconomy ? THREE.NeutralToneMapping : THREE.NoToneMapping;
     const floatTargets = this.hdr && !cheap;
-    if (!this.noFx && (!this.post || this.post.floatTargets !== floatTargets || this.cheapAA !== cheap)) {
+    if (!this.mobileEconomy && !this.noFx && (!this.post || this.post.floatTargets !== floatTargets || this.cheapAA !== cheap)) {
       this.post?.dispose();
       this.cheapAA = cheap;
       this.post = new PostFX(this.renderer, this.scene, this.camera, {
@@ -90,9 +98,10 @@ export class Stage {
       shadow.needsUpdate = true;
     }
     let cap = this.mobile && this.quality === 'auto' ? 1.25 : this.mobile ? 1.5 : 2;
-    if (level >= 4) cap = 1;
+    if (level >= 4 || (this.mobileEconomy && level >= 3)) cap = 1;
     else if (this.quality === 'auto' && level >= 2) cap = Math.min(cap, 1.5);
     this.crowded = level === LAST_AUTO_TIER;
+    this.renderer.domElement.ownerDocument.getElementById('ui')?.classList.toggle('ag-lean',this.mobileEconomy && level>=4);
     const dpr = this.dpr ?? Math.min(window.devicePixelRatio || 1, this.crowded ? .85 : cap);
     if (this.renderer.getPixelRatio() !== dpr) this.renderer.setPixelRatio(dpr);
     this.resize(this.w, this.h);
@@ -118,7 +127,12 @@ export class Stage {
       if (count >= cutoff) break;
     }
     const miss = this.missed / this.samples;
-    if (p95 > 21 || miss > 0.08) {
+    if (this.mobileEconomy) {
+      // A phone that settles at two display intervals can hold its current art.
+      // Remember a downshift through quiet waves and the next chapter.
+      if (this.level < LAST_AUTO_TIER && (p95 > 34 || (this.level === this.floor && miss > .08)))
+        this.apply(this.level + 1);
+    } else if (p95 > 21 || miss > 0.08) {
       if (this.restored) {
         this.failedRestores[this.level]++;
         this.restoreAfter = Math.min(120, this.restoreAfter * 2);
@@ -192,7 +206,10 @@ export class Stage {
       this.shadowAge = 0;
     }
     if (this.stats) this.renderer.info.reset();
-    if (this.post) this.post.render(dt);
+    if (this.cacheField) {
+      this.field ??= new FieldCache(this.scene,this.hdr);
+      this.field.render(this.renderer,this.scene,this.camera,dt);
+    } else if (this.post) this.post.render(dt);
     else this.renderer.render(this.scene, this.camera);
     if (this.stats) {
       const { calls, triangles } = this.renderer.info.render;
@@ -201,6 +218,7 @@ export class Stage {
   }
   dispose() {
     this.stats?.remove();
+    this.field?.dispose();
     this.post?.dispose();
     this.lights.sun.shadow.dispose();
     this.lights.env?.dispose();

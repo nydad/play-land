@@ -28,8 +28,7 @@ function field(first=[group('snail','far')],second=first) {
 }
 // Start towers on actual checkpoints so their runtime models, IDs and branch reservations
 // go through the same restore path as a player's towers. Movement and purchases use sim.cmd.
-// A station's fifth entry is its star upgrade count (v2.2: the Lv5 boost comes after the last star), each a refund (in
-// every pool, and it changes no stat).
+// A station's fifth entry counts star upgrades using legacy refund receipts.
 function game(data=field(),stations=[],owned=[],chapter=1) {
   const save=createSim({data,seed:11}).save(), cp=save.checkpoints.wave;
   cp.perks.owned=owned;
@@ -157,14 +156,12 @@ test('the tree cap stops pad charges while both trap branches keep buying perman
   data.WAVES.push(data.WAVES[0]);
   const sim=game(data,[['tree',5,'A','first',5],['trap',5,'A','first',5],['trap',5,'B','first',5]],[],2);
   const s=sim.state;
-  // v2.1: both Lv5 leaf traps lay traps at a rate, so they attack and can be boosted.
   const [flip,carpet]=s.towers.slice(1).map(t=>sim.towerInfo(t.id).utility);
   assert.match(flip,/뒤집히면 3초 동안 갑옷이 안 통해요/);
   assert.match(carpet,/덫 10개까지 · 한 번에 1\.3m 안을 모두 튕겨요/);
   for (const [i,t] of s.towers.entries()) {
     const info=sim.towerInfo(t.id), attacks=t.type==='trap';
-    assert.equal(info.boostable,false);
-    assert.equal(info.boostCostPerSecond,null);
+    assert.equal(info.starCost!==null,attacks);
     const cash=s.money;
     visit(sim,i);
     ticks(sim,ticksFor(PAD.arm)+1);

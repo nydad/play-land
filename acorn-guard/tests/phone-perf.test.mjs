@@ -22,7 +22,7 @@ test('light tower tags and single-family comparisons match the full panel at eve
     assert.equal(sim.state.towers.length,cp.towers.length);
     for (const t of sim.state.towers) {
       const tag=sim.towerTag(t.id), info=sim.towerInfo(t.id);
-      for (const field of ['level','family','dps','nextCost','paid','starCost','starDue','starLevel','boostable','yieldPerWave'])
+      for (const field of ['level','family','dps','nextCost','paid','starCost','starDue','starLevel','yieldPerWave'])
         assert.equal(tag[field],info[field],t.type+' '+level+' '+field);
       assert.equal(tag.branchPending,!!info.branchChoice);
       for (const field of ['dps','dpsGain','yieldPerWave']) assert.equal(tag.next?.[field],info.next?.[field]);

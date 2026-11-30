@@ -80,7 +80,7 @@ test('reaching Lv5 spins once, then every star spins at its rising price beyond 
   const prices=[200,350,500,625,750,938,1173,1466,1833];
   for (const [i,cost] of prices.entries()) {
     const info=sim.towerInfo(t.id);
-    assert.deepEqual([info.starCost,info.starMax,info.boostable],[cost,null,false]);
+    assert.deepEqual([info.starCost,info.starMax],[cost,null]);
     const money=s.money,invested=t.invested;
     const roll=press(sim,0);
     assert.deepEqual([roll.cost,roll.star,roll.towerId,roll.reel],[cost,i+1,t.id,starPool('sling')]);
@@ -241,7 +241,7 @@ test('v2.2 trees roll yields (or a refund) and stop at ★5; fountains roll slow
   near(one.yieldPerWave / plain.yieldPerWave, yieldOf(['yield']) / yieldOf([]), 0.01);
   assert.equal(one.starLine, '수확 +25%');
   // A tree has no boost: at ★5 the button has nothing left to sell.
-  assert.deepEqual([full.starCost, full.boostable], [null, false]);
+  assert.equal(full.starCost, null);
   const plotId = visit(sim, 0);
   assert.deepEqual(sim.cmd({ type: 'upgrade', plotId }), { ok: false, reason: 'maxed' });
   const slow = ups => model({ mods: { all: {} } }, 'fountain', 5, 'A', 0, 1, ups).slow;

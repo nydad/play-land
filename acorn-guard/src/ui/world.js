@@ -218,7 +218,6 @@ export function makeWorld(layer, tray, safe, project) {
       }
       label(n.children[1],tag);
       visible(n.children[1],!field || info?.level===5);
-      flag(n,'boost-pad',!!info?.boostable);
       flag(n,'star-pad',info?.level===5 && info.starCost!=null);
       visible(n.children[0],suggested);
       near.push(p);

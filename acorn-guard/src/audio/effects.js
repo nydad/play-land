@@ -170,10 +170,6 @@ export const effects = {
     s.tone(f, 0.077, 0.072, { wave: 'triangle' });
     s.tone(f * 1.49, 0.045, 0.036, { at: 0.033 });
   },
-  boost(s, fraction) {
-    const f=310 * 2 ** clamp(fraction,0,1);
-    s.tone(f,0.21,0.044,{to:f*1.26,attack:0.035,wave:'sine'});
-  },
   build(s) { knock(s); s.tone(270, 0.21, 0.15, { to: 790, at: 0.065, wave: 'triangle' }); },
   upgrade(s, level) {
     const notes = level >= 5 ? [62, 66, 69, 74, 78, 81] : level === 4 ? [62, 66, 69, 74, 78] : [66, 69, 74];

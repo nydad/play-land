@@ -329,7 +329,6 @@ html, body {
 .ag-pin > i::after { content:''; position:absolute; right:0; border-left: 10px solid var(--ink); border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
 .ag-pin.danger > span { background: #ffb89a; }
 .ag-pin.suggested > span {left:-19px; width:38px; border-radius:10px; background:var(--gold); font-size:13px;}
-.boost-pad .ag-tag-text {width:max-content;max-width:104px;white-space:normal;word-break:keep-all;text-align:center;line-height:1.12;background:#ffedbd;}
 /* --skills-w: the corner the build sheet leaves to the hero skills (0 where the sheet spans the screen). */
 .ag-bottom { --skills-w: 152px; position: absolute; bottom: calc(var(--safe-b) + 13px); left: calc(var(--safe-l) + 13px); right: calc(var(--safe-r) + 13px); isolation: isolate; }
 /* Hero skills (v2.1): a 2x2 pad in the corner. Horn and log on top, honey beside the barrage. Drawn over the sheet,

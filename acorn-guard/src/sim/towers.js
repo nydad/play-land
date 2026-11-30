@@ -11,7 +11,6 @@ import { groupCount, firstGlobal } from './waves.js';
 import { threatsOf } from './roles.js';
 import { mergeAt, rankOpening, lengthInRange, measurePlacement } from './world.js';
 
-const BOOST_BUY=10;
 export function price(c,t) { return t.level < 5 ? Math.round(levelCost(t.type,t.level+1)*c.discount) : 0; }
 // What the next level still costs after the pad payment (0 at Lv5).
 export const due=(c,t)=>Math.max(0,price(c,t)-c.plotById.get(t.plotId).paid);
@@ -41,32 +40,6 @@ function forecastGroup(c,g,index) {
   return hp;
 }
 const refundFor=(t,p)=>Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
-const boostPrice=t=>Math.max(1,Math.round(t.invested*PAD.boostValuePerSecond));
-const boostPhase=phase=>phase==='build' || phase==='wave' || phase==='countdown';
-// v2.2: the boost comes after the last star upgrade.
-const canBoost=(t,rate)=>t.level===5 && starUps(t).length>=STAR.max && rate>0;
-// Legacy boost purchases. Existing banked timers still tick, and the upgrade flow buys stars.
-function padBoost(c,t,pad) {
-  if (c.replayCountdown || !boostPhase(c.s.phase) || !canBoost(t,towerMemory(c,t).base.rate)) return;
-  const pricePerSecond=boostPrice(t);
-  // Only sell whole acorns' worth of time. A full bank never discards paid time.
-  const capacity=Math.floor((PAD.boostCap-t.overdrive)*pricePerSecond+1e-9);
-  const amount=payFromPad(c,pad,pricePerSecond,capacity);
-  if (amount) {
-    t.overdrive=Math.min(PAD.boostCap,t.overdrive+amount/pricePerSecond);
-    c.emit('boost',{towerId:t.id,t:t.overdrive});
-  }
-}
-function buyBoost(c,t) {
-  if (!canBoost(t,towerMemory(c,t).base.rate)) return 'maxed';
-  if (c.replayCountdown || !boostPhase(c.s.phase)) return 'phase';
-  const perSecond=boostPrice(t), seconds=Math.min(BOOST_BUY,PAD.boostCap-t.overdrive);
-  const cost=Math.ceil(seconds*perSecond);
-  if (seconds<=1e-9) return 'limit';
-  if (c.s.money<cost) return 'money';
-  c.s.money-=cost; t.overdrive=Math.min(PAD.boostCap,t.overdrive+seconds);
-  c.emit('boost',{towerId:t.id,t:t.overdrive,amount:cost}); return;
-}
 const inBuildGrace=t=>t.level===1 && t.buildT<PAD.buildGrace-1e-9;
 function branchCount(c,family,key) {
   return c.s.towers.filter(t=>t.type===family && t.branch===key).length;
@@ -175,7 +148,8 @@ function clearOfTower(c,p) {
   h.x=x; h.z=z;
 }
 export function wake(c) {
-  const consumeBoost=boostPhase(c.s.phase) && !c.replayCountdown;
+  const phase=c.s.phase;
+  const consumeBoost=!c.replayCountdown && (phase==='build' || phase==='wave' || phase==='countdown');
   for (const t of c.s.towers) {
     if (!c.replayCountdown) t.buildT += DT;
     t.fireT += DT;
@@ -616,7 +590,7 @@ export function towerTag(c,id) {
   if (!t) return null;
   const p=c.plotById.get(t.plotId), base=towerMemory(c,t).base;
   const branchPending=t.level===3 && !t.branch, nextCost=price(c,t), cost=starPrice(c,t);
-  const row={family:t.type,level:t.level,branchPending,nextCost,paid:p.paid,boostable:false,
+  const row={family:t.type,level:t.level,branchPending,nextCost,paid:p.paid,
     starLevel:starUps(t).length,starMax:t.type==='tree' ? STAR.max : null,starCost:cost||null,starDue:cost ? Math.max(0,cost-p.paid) : null,
     dps:panelDps(c,t.type,base),next:null};
   if (t.type==='tree') row.yieldPerWave=yieldPerWave(c,base);
@@ -633,7 +607,6 @@ export function info(c,id) {
   const f = TOWERS[t.type], p = c.plotById.get(t.plotId), b = towerMemory(c,t).base, nextCost = price(c,t);
   const branch = t.branch ? f.branches[t.branch] : null;
   const choice = t.level === 3 && !branch;
-  const boostable = false;
   const now = describe(c,t,b), invested = t.invested;
   let nextPreview = null, next = null;
   if (nextCost && !choice) {
@@ -648,9 +621,8 @@ export function info(c,id) {
     range:b.range,dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,nextCost,paid:p.paid,due:due(c,t),
     lanes:[...placement.lanes],placement,
     high:!!p.high,
-    overdrive:t.overdrive,boostable,boostCostPerSecond:boostable?boostPrice(t):null,
+    overdrive:t.overdrive,
     ...starInfo(c,t,p),
-    boostNow:boostable && boostPhase(c.s.phase) && !c.replayCountdown,
     armed:!inBuildGrace(t) && c.s.hero.padPlotId === p.id && c.s.hero.armT >= PAD.arm-1e-9,nextPreview,next,
     branchChoice:choice ? (advice=>Object.entries(f.branches).map(([key,v])=>previewBranch(c,t,key,v,nextCost,advice)))(branchAdvice(c,t)) : null,
     sellValue:refundFor(t,p) };

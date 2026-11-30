@@ -9,7 +9,6 @@ import { heroAtStage, xpNext } from '../src/sim/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { WAVES } from '../src/data/waves.js';
 import { ENEMIES } from '../src/data/enemies.js';
-import { DT, PAD } from '../src/data/constants.js';
 import { MAP } from '../src/data/map.js';
 import { TOWERS } from '../src/data/towers.js';
 import { coverage as laneLength, routes as makeRoutes } from '../src/sim/world.js';
@@ -83,8 +82,7 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
   let seconds=0, chStart=0, losses=0, firstLevel=null, latest=0, chapterRetries=0, firstSelected=0;
   let selectedLosses=0, ticks=0, levelStart=1, lastCollected=0;
   const capital=new Map();
-  let wallet=s.money, spent=0, income=0, levelUps=0, peak=0, boostPaid=0;
-  let bankBeforePayment=0, replayCountdown=false;
+  let wallet=s.money, spent=0, income=0, levelUps=0, peak=0;
   let measuredChapter=0, bossWave=0, bossFailures=0, chapterLeaks=0, bossLeaks=0, restarted=false;
   function close(row,result) {
     if (!row) return;
@@ -101,7 +99,7 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
     let summoned=null;
     for (const e of batch) {
       if (e.type==='chapterStart' && measuredChapter!==e.chapter) {
-        spent=income=levelUps=peak=boostPaid=0;
+        spent=income=levelUps=peak=0;
         measuredChapter=e.chapter;
         restarted=false;
         routes.clear(); recentBites.length=0;
@@ -109,7 +107,6 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
         if (e.chapter===start) { firstSelected=seconds; levelStart=s.hero.level; }
       }
       if (e.type==='waveStart') {
-        replayCountdown=false;
         latest=e.globalIndex;
         if (latest===44 && !coverage.air) {
           coverage.air=airCoverage(WAVES[e.chapter-1][e.index],s.towers);
@@ -161,14 +158,7 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
         if (e.type==='coinSteal') row.stolen+=e.value;
       }
       if (e.type==='levelUp') { levelUps++; firstLevel??=latest; }
-      if (e.type==='reset') {
-        reset=true;
-        replayCountdown=s.phase==='countdown';
-      }
-      if (e.type==='boost') {
-        const price=sim.towerInfo(e.towerId).boostCostPerSecond;
-        boostPaid+=Math.round((e.t-bankBeforePayment)*price);
-      }
+      if (e.type==='reset') reset=true;
       if (e.type==='sell') {
         debit+=capital.get(e.plotId)??0;
         refunds+=e.refund;
@@ -177,7 +167,6 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
       if (e.type==='waveClear') close(active.get(e.globalIndex),'clear');
     }
     // Same investment measure as fun-metrics. A sale and replacement can arrive together.
-    // Boosts consume cash without raising invested capital, so income here is net of boosts.
     if (reset) {
       capital.clear();
       for (const p of s.plots) if (p.towerId!==null) changedPlots.add(p.id);
@@ -203,7 +192,7 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
   }
   function endChapter(result) {
     chapters.push({chapter:s.chapter,result,seconds:f(seconds-chStart,2),retries:chapterRetries,
-      levelUps,targetUps:stageLevelTarget(s.chapter,tuning),peak,spent,income,boostPaid,spentPct:income>0?100*spent/income:null,
+      levelUps,targetUps:stageLevelTarget(s.chapter,tuning),peak,spent,income,spentPct:income>0?100*spent/income:null,
       mirrors:s.towers.filter(t=>t.type==='mirror').length,
       leaks:chapterLeaks,keptLeaks:s.stats.chapterStats.leaks,
       bossFirst:result==='clear' && !!bossWave && !bossFailures,bossLeaks,...snapshot(sim)});
@@ -233,10 +222,6 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
     // Six fixed ticks retain the browser movement cadence. Drain at wave boundaries
     // within the batch so timestamps and final wallet snapshots include the exact tick.
     for (let i=0;i<6;i++) {
-      if (s.hero.padPlotId && s.hero.armT>=PAD.arm-1e-9) {
-        const tower=s.towers.find(t=>t.plotId===s.hero.padPlotId);
-        bankBeforePayment=Math.max(0,(tower?.overdrive??0)-(replayCountdown?0:DT));
-      }
       const n=sim.step(1/60);
       ticks+=n; seconds=ticks/60; peak=Math.max(peak,s.enemies.length);
       const batch=sim.drainEvents();
@@ -348,7 +333,7 @@ function rowText(rows) {
 }
 function report(o,runs) {
   console.log('v1.1 normal medians: 55–62 minutes including retries, authored stage level-ups ±1, barn 90/80/70/60/50 ±15 HP, ch5 investment/income ≥80%.');
-  console.log('Investment includes partial upgrades. Income excludes sale refunds and is net of Lv5 boost debits. Peak ≤110 in chapter 1 and ≤160 thereafter in every run.');
+  console.log('Investment includes partial upgrades. Income excludes sale refunds. Peak ≤110 in chapter 1 and ≤160 thereafter in every run.');
   console.log('Leak totals include failed attempts. bossFirst counts first-attempt boss-wave clears.');
   console.log('Rules '+RULES_VERSION+', difficulty '+o.difficulty+'. Spawn intervals scale by chapter. Delays and boss counts retain their authored values.');
   console.log('TUNING '+JSON.stringify(TUNING));
@@ -387,8 +372,7 @@ function report(o,runs) {
       ' wallet='+r.chapters.at(-1)?.money+' perks='+r.perks.join(','));
     console.log('Chapters (chapter result minutes retries hp): '+r.chapters.map(c=>[c.chapter,c.result,f(c.seconds/60,2),c.retries,c.hp].join('/')).join(' '));
     const last=r.chapters.find(c=>c.chapter===5);
-    if (last) console.log('Ch5 investments='+last.spent+' boost acorns='+last.boostPaid+
-      ' gross income='+ (last.income+last.boostPaid)+' mirrors='+last.mirrors+' peak='+last.peak);
+    if (last) console.log('Ch5 investments='+last.spent+' income='+last.income+' mirrors='+last.mirrors+' peak='+last.peak);
     console.log('Coverage (first wave 44 start, first mole on each route): '+JSON.stringify(r.coverage));
     if (r.failures.length) console.log('Losses (wave, reason, last 90 seconds of barn damage): '+JSON.stringify(r.failures));
   }

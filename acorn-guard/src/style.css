@@ -829,6 +829,8 @@ html, body {
   .ag-map-control {position:static;grid-column:3;grid-row:2;justify-self:end;}
   .ag-streak {position:static;grid-column:1/-1;grid-row:3;justify-self:end;justify-items:end;gap:7px;max-width:var(--streak-width);}
   .ag-combo {order:1;}
+  /* The streak count and its ×N badge keep their own widths, so the badge never covers "연속". */
+  .ag-combo > * {flex:none;white-space:nowrap;}
   .ag-band {right:calc(var(--safe-r) + 6px + var(--streak-width) + 6px);}
   /* The label and the threats on the first line, the roads on their own line below (two at most). */
   .ag-preview {flex-wrap:wrap;row-gap:2px;}

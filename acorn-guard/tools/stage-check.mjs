@@ -33,7 +33,7 @@ export function collectionMeter() {
   };
 }
 
-function sample({stage,seed,profile,save,keepNext}) {
+export function sample({stage,seed,profile,save,keepNext}) {
   const skill=profile==='carry' ? 'lazy' : profile;
   const options={seed,skill,manualUpgrade:true,nearTowers:true,holdIntro:true,data:{jackpots:profile!=='good'}};
   const sim=save ? createSim({...options,save}) : practiceSim(stage,options);

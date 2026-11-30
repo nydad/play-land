@@ -306,13 +306,13 @@ const supported = families.filter(f => TOWERS[f].kind === 'attack');
 // D4: a mono family also tries both of its branches side by side (mono-X-mix alternates A and B).
 const policies = ['cannon-only', 'single-tower', 'sling-only', ...families.map(f => 'mono-' + f),
   ...supported.map(f => 'mono-' + f + '-mix'), ...supported.map(f => 'mono-' + f + '+sup'), 'hero-only',
-  'wide-lv1', 'tall', 'mixed', 'hint-follower', 'newbie-turtle', 'newbie-wanderer', 'misplaced', ...supported.map(f => 'no-' + f)];
+  'wide-lv1', 'tall', 'mixed', 'hint-follower', 'newbie-turtle', 'newbie-wanderer', 'misplaced', 'bad-sites', ...supported.map(f => 'no-' + f)];
 const familyOf = policy => policy === 'sling-only' ? 'sling' : policy === 'cannon-only' ? 'cannon' :
   policy.startsWith('mono-') ? policy.slice(5).replace('+sup', '').replace('-mix', '') : null;
 const supportsOf = policy => policy.endsWith('+sup');
 const isNewbie = policy => policy === 'hint-follower' || policy.startsWith('newbie-');
 // Policies the normal bot drives itself (cards, intros and chapter changes included).
-const botPolicy = policy => policy === 'mixed' || policy === 'misplaced' || policy.startsWith('no-');
+const botPolicy = policy => policy === 'mixed' || policy === 'misplaced' || policy === 'bad-sites' || policy.startsWith('no-');
 const unlock = policy => TOWERS[familyOf(policy)]?.unlockChapter ?? 1;
 const dt = 0.1;
 
@@ -418,7 +418,9 @@ function scripted(sim, policy, seed, variant) {
           if (t?.level === 3 && !t.branch) {
             const choice = sim.towerInfo(t.id).branchChoice;
             const branch = choice.find(b => b.key === branchFor(t.type)) ?? choice[0];
-            if (branch) command(sim, { type: 'branch', plotId: p.id, branch: branch.key });
+            // Since 3.0.7 the branch card buys Lv4 at once, so it only goes through when the acorns are there; a
+            // player short of them stands on the pad and presses it as soon as they are (the tick runs again).
+            if (branch) sim.cmd({ type: 'branch', plotId: p.id, branch: branch.key });
           }
         }
         timer = 0;
@@ -439,6 +441,9 @@ export function newPlayer(sim, policy, seed, variant) {
   if (policy === 'mixed') return createBot(sim, { skill: 'normal', seed });
   // v2 controls: the mixed bot with its chapter 3–5 towers on rotated plots, or without one family.
   if (policy === 'misplaced') return createBot(sim, { skill: 'normal', seed, shuffle: true });
+  // 3.0.12 (PT-31, "같은 초소를 짓더라도 위치를 이상하게 하면 잘안되야"): the mixed bot's own towers in its own order, on the
+  // legal sites that cover the least road and touch no merge.
+  if (policy === 'bad-sites') return createBot(sim, { skill: 'normal', seed, sites: 'worst' });
   if (policy.startsWith('no-')) return createBot(sim, { skill: 'normal', seed, ban: policy.slice(3) });
   if (policy.startsWith('casual')) {
     const rng = lcg(seed * 104729 + 7);

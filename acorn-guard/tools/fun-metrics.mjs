@@ -42,6 +42,7 @@ const labels = {
   'share.sling': '피해 비중 새총(%)', 'share.cannon': '피해 비중 대포(%)', 'share.fountain': '피해 비중 분수(%)',
   'share.hive': '피해 비중 벌집(%)', 'share.shroom': '피해 비중 버섯(%)', 'share.mirror': '피해 비중 거울(%)',
   'share.trap': '피해 비중 낙엽 덫(%)',
+  'buff.dmg': '슬롯 버프 피해', 'buff.rate': '슬롯 버프 공속', 'buff.range': '슬롯 버프 사거리(m)', 'buff.cheap': '슬롯 버프 할인 남은 횟수',
 };
 
 export function parseOptions(argv, allowSkill = true) {
@@ -258,15 +259,21 @@ function play({ seed: index, skill, from = 1 }, supported) {
           row.clear = true;
           row.hp = 100 * s.barn.hp / s.barn.maxHp;
           row.wallet = s.money;
+          row.buffs = { ...(s.buffs ?? {}) };
           // Tower damage this chapter by family (towers sold during the chapter drop out).
           row.familyDamage = {};
           for (const t of s.towers) row.familyDamage[t.type] = (row.familyDamage[t.type] ?? 0) +
             Math.max(0, t.dmgDealt - (row.damageStart.get(t.id) ?? 0));
           break;
+        case 'crateDrop': case 'crateExpire': bump(row.counts, 'crate.' + e.type.slice(5).toLowerCase()); break;
         case 'jackpot': case 'crateRoll': case 'waveMod': {
           const kind = e.type === 'crateRoll' ? e.result : e.tier ?? e.result ?? e.kind;
           features.add(e.type);
           bump(row.counts, e.type + '.' + kind);
+          if (e.type === 'crateRoll') {
+            bump(row.counts, 'crateTier.' + e.tier);
+            row.counts.crateAcorns = (row.counts.crateAcorns ?? 0) + e.prizes.filter(p => p.kind === 'acorns').reduce((n, p) => n + p.amount, 0);
+          }
           row.luck.add(ticks);
           if (e.type === 'crateRoll' || (e.type === 'jackpot' && ['mega', 'toad'].includes(kind)))
             row.big.push(ticks);
@@ -418,6 +425,8 @@ function measure(rows, features) {
     stats[key] = features.has(feature) ? (key === 'feverSec' ? sum('feverTicks') * step : counts[key] ?? 0) : null;
   }
   if (!['toad', 'jackpot', 'crateRoll', 'fever', 'luckyUpgrade', 'waveMod'].some(k => features.has(k))) stats.luckMin = null;
+  // The supply slot's run-wide buffs when the stage was cleared (3.0.12): what a player carries into the next stage.
+  if (rows.length === 1 && last.buffs) for (const key of ['dmg', 'rate', 'range', 'cheap']) stats['buff.' + key] = last.buffs[key] ?? 0;
   // Share of tower damage per attacking family (one chapter only).
   if (rows.length === 1 && last.familyDamage) {
     const total = Object.values(last.familyDamage).reduce((a, b) => a + b, 0);

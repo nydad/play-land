@@ -13,7 +13,7 @@ import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FLIGHT, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, SKILL_CHAPTER, STATUS, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
 import { initWorld, walkable, routes, coverage, position, random } from '../src/sim/world.js';
-import { spawn, moveEnemies, abilities, reveal, releaseReinforcements } from '../src/sim/enemies.js';
+import { spawn, moveEnemies, abilities, reveal, waveHp, releaseReinforcements } from '../src/sim/enemies.js';
 import { lay, act, hit, payload, areaHit, dots, poison, startUlt, barrage, projectiles, traps, startLogRoll, previewLog, logs, startHoney, honeyPools, startRally } from '../src/sim/combat.js';
 import { drop, coins, deaths, leaks, clearBonus, crates } from '../src/sim/economy.js';
 import { tickFever } from '../src/sim/luck.js';
@@ -490,6 +490,19 @@ test('poison ticks deal damage without refreshing the direct hit flash or direct
   assert.deepEqual([e.hitX,e.hitZ],[-1,2]);
   assert.equal(c.events.filter(v=>v.type==='dot').length,2);
   strike(c,e,1,'beam'); near(e.hitT,0);
+});
+
+test('chain-explosion damage uses the wave enemy HP multiplier shown on the card',()=>{
+  assert.match(PERKS.find(p=>p.id==='chainPop').desc,/웨이브의 적 체력 배율/);
+  for(const mod of [null,'swarm']) {
+    const c=arena(); c.data.TUNING.chapterHpMul=TUNING.chapterHpMul;
+    c.waveById.get(1).mod=mod;
+    c.special.chainPop=Math.ceil(1/PERK_RULE.popChance);
+    const victim=mob(c,'ant'), target=mob(c,'raccoon');
+    const before=target.hp;
+    strike(c,victim,victim.hp,'beam'); deaths(c);
+    near(before-target.hp,roundDamage(PERK_RULE.popDmg*waveHp(c,1)));
+  }
 });
 
 test('a restored clock at the checkpoint ceiling still releases the extra butterfly and clears',()=>{

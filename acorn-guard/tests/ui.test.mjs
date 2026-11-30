@@ -175,8 +175,17 @@ test('the fever gauge explains charging and counts down the live bonus', t => {
   assert.equal(gauge.getAttribute('aria-valuetext'),feverFill+' · 40%');
   const bonus='초소 공격 속도 +'+Math.round((FEVER.rate-1)*100)+'%, 대장 이동 속도 +'+Math.round((FEVER.speed-1)*100)+'%';
   assert.equal(feverNotice(),FEVER.duration+'초 동안 '+bonus);
-  for(const seconds of [FEVER.duration,2.1,1]) {
+  const banner=new Element('div'),pill=new Element('div');
+  child(banner,'span');child(banner,'b');child(banner,'em');child(banner,'i');child(banner,'strong','ag-boss-rule');
+  child(pill,'small');child(pill,'i');
+  const bosses=makeBossHud(banner,pill);
+  const live={phase:'wave',towers:[{id:3}],bosses:[{id:1,type:'moleking',hp:10,maxHp:10,burial:{towerIds:[3],remaining:2}}]};
+  for(let elapsed=0;elapsed<FEVER.duration/2;elapsed+=0.25) {
+    if(elapsed===1.25) {live.bosses[0].burial=null;bosses.start(1);}
+    bosses.update(live,0.25);
+    const seconds=FEVER.duration-2*elapsed;
     hud.sync({t:seconds,gauge:0});
+    assert.equal(banner.hidden,false);
     assert.equal(title.textContent,'피버 '+Math.ceil(seconds)+'초');
     assert.equal(explanation.textContent,bonus);
     assert.ok(gauge.getAttribute('aria-valuetext').includes(bonus));
@@ -252,6 +261,21 @@ test('a walk-up selects the advised tower, lets you switch freely and buys once'
   assert.equal(TARGETS.first,'곳간에 가까운 적');
   assert.equal(TARGETS.last,'곳간에서 먼 적');
   assert.equal(strongLine(['swarm','armored']),'떼·갑옷에 강해요');
+});
+
+test('an untouched build button follows the ribbon when acorns make the first defender affordable',t=>{
+  setupDom(t);
+  const sim=createSim({manualUpgrade:true}),s=sim.state;
+  sim.cmd({type:'skipIntro'});s.hero.padPlotId=sim.recommendPlotId();
+  const root=new Element('section'),tray=makeTray(root,()=>s,cmd=>sim.cmd(cmd));
+  for(const [money,family] of [[0,'cannon'],[100,'sling']]) {
+    s.money=money;tray.refresh(s,sim);
+    const options=sim.buildOptions(s.hero.padPlotId), i=options.findIndex(o=>o.family===family);
+    const choice=root.querySelector('.ag-build-list').children[i];
+    assert.equal(choice.getAttribute('aria-pressed'),'true');
+    assert.equal(choice.querySelector('.ag-build-ribbon').hidden,false);
+    assert.equal(root.querySelector('.ag-build-confirm').disabled,!money);
+  }
 });
 
 test('a mirror heat card shortens the time shown on its build option', () => {

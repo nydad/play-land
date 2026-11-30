@@ -54,7 +54,7 @@ export function createView(canvas, options = {}) {
   const enemies = new Enemies(stage.scene, assets, batches, terrain, fx, camera.camera, feel);
   enemies.routes = routes;
   const items = new Items(stage.scene, assets, batches, terrain, fx);
-  const logPlayback=new LogRollPlayback(), arrowPoint={};
+  const logPlayback=new LogRollPlayback(options.logRumble), arrowPoint={};
   const roads = new RoadCues(stage.scene, routes, terrain, fx, camera.camera);
   const village = new Village(assets, batches, terrain, fx, enemies),
     numbers = new Numbers(canvas, camera, calm);
@@ -735,7 +735,6 @@ export function createView(canvas, options = {}) {
     const logs=logPlayback.frame(s.logs,dt>0?realDt:0,
       log=>sampleRoute(routes.get(log.pathId),log.d,log),
       log=>fx.logBreak(log,terrain.height(log.x,log.z)),e=>event(e,s,-1));
-    options.logRumble?.(dt>0 && logs.find(log=>!log.landed));
     items.update(logs===s.logs?s:{...s,logs}, dt, clock);
     if (fx.finale) terrain.festival(fx.festivalAge);
     fx.update(s.phase === 'lost' ? realDt : dt, s, camera.point);

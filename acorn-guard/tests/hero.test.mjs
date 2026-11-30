@@ -215,18 +215,30 @@ test('earned cards survive defeat and both retries without awarding a second car
 
 test('an early break presents its contacts and ends the rumble at the rendered endpoint at either pace',()=>{
   for(const speed of [1,2]) {
-    const player=new LogRollPlayback(),audio=[],impacts=[];
+    const audio=[],impacts=[],player=new LogRollPlayback(log=>audio.push(!!log));
     player.start({id:4,d:16,end:0,length:16});
     player.queue({logId:4,contactD:13,id:1});
     player.end({id:4,d:12});
     let d=16,afterBreak=0;
     for(let frame=0;frame<90;frame++) {
       const remaining=16-frame*(10/60)*speed,live=remaining>12 ? [{id:4,d:remaining}] : [];
-      const visible=player.frame(live,1/60,log=>{d=log.d;},()=>afterBreak++,e=>impacts.push([e.id,d]));
-      audio.push(visible.some(log=>!log.landed));
+      player.frame(live,1/60,log=>{d=log.d;},()=>afterBreak++,e=>impacts.push([e.id,d]));
     }
     assert.ok(impacts[0][1]<=13 && impacts[0][1]>12);
     assert.equal(afterBreak,1);assert.equal(d,12);
     assert.ok(audio.indexOf(false)>0);assert.ok(!audio.slice(audio.indexOf(false)).includes(true));
+  }
+});
+
+test('the full log rumble follows sixteen metres of playback at both game speeds',()=>{
+  for (const pace of [1,2]) {
+    let frames=0;
+    const player=new LogRollPlayback(log=>{if(log) frames++;});
+    player.start({id:1,d:16,end:0});
+    for(let i=0;i<120;i++) {
+      const d=16-i*pace*10/60;
+      player.frame(d>0 ? [{id:1,d}] : [],1/60,()=>{},()=>{});
+    }
+    assert.ok(Math.abs(frames/60-1.6/pace)<=1/60);
   }
 });

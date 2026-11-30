@@ -2,6 +2,7 @@
 // falls between two presented frames. Normal rolls follow the simulation's road distance.
 export class LogRollPlayback {
   rolls=new Map();
+  constructor(rumble) { this.rumble=rumble; }
 
   start(event) {
     this.rolls.set(event.id,{...event,start:event.d,first:true,landed:false,contacts:[]});
@@ -19,7 +20,7 @@ export class LogRollPlayback {
   }
 
   frame(live,dt,place,finish,impact=()=>{}) {
-    if (!this.rolls.size) return live;
+    if (!this.rolls.size) { this.rumble?.(null); return live; }
     const visible=[];
     for (const log of this.rolls.values()) {
       const current=live.find(row=>row.id===log.id);
@@ -37,6 +38,7 @@ export class LogRollPlayback {
       log.landed=log.d<=log.end+1e-9;
       visible.push(log);
     }
+    this.rumble?.(dt>0 ? visible.find(log=>!log.landed)??null : null);
     return visible;
   }
 }

@@ -11,7 +11,7 @@ import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER, ROLE_TAGS, levelCost, efficiencyTable, EFFICIENCY } from '../src/data/towers.js';
-import { COIN, CRATE, DT, FEVER, HERO, HONEY, LUCK, MATCHUP, PERK_RULE, SKILL_CHAPTER, STATUS, THREAT, ULT, WAVE, feverKills } from '../src/data/constants.js';
+import { COIN, CRATE, DT, FEVER, HERO, HONEY, LUCK, MATCHUP, PERK_RULE, SKILL_CHAPTER, SLOT, STATUS, THREAT, ULT, WAVE, feverKills } from '../src/data/constants.js';
 import { initWorld, routes, sampleRoute, coverage, random } from '../src/sim/world.js';
 import { spawn, moveEnemies } from '../src/sim/enemies.js';
 import { hit, payload, projectiles, startUlt, barrage, act, startHoney, honeyPools } from '../src/sim/combat.js';
@@ -244,13 +244,18 @@ test('§20.9 / D14 / D15 rare loud jackpots, fractional kill values and stars on
     total+=c.events.filter(ev=>ev.type==='kill').at(-1).value;
   }
   assert.equal(total,Math.floor(10*ENEMIES.ant.coin*0.3+1e-9));
-  // The crate's star needs a damaging tower; without a tower the reel skips it.
+  // 3.0.9: a crate never lands on a buff that is already at its cap (no dead crates), whatever the seed.
   const crateArena=arena(), h=crateArena.s.hero;
-  for (let seed=0;seed<40;seed++) {
+  crateArena.s.buffs={dmg:SLOT.cap.dmg,rate:0,range:SLOT.cap.range,cheap:SLOT.cap.cheap};
+  const landed=new Set();
+  for (let seed=0;seed<60;seed++) {
     crateArena.rng=seed; crateArena.events=[];
     crateArena.s.crates.push({id:99,x:h.x,z:h.z,y:0,landed:true,ttl:10}); crates(crateArena);
-    assert.notEqual(crateArena.events.find(e=>e.type==='crateRoll').result,'star');
+    const roll=crateArena.events.find(e=>e.type==='crateRoll');
+    assert.ok(!['dmg','range','cheap'].includes(roll.result),roll.result);
+    landed.add(roll.result);
   }
+  assert.ok(landed.has('rate') && landed.has('acorns'));
 });
 
 test('§20.11 / D9 damage per acorn rises with level and stays within 1.35× of Lv1',()=>{
@@ -588,8 +593,9 @@ test('§20.D D12 a cone keeps its own cast’s allowance after the next cast sta
 test('a rain still falling from the previous chapter loads at the next chapter’s opening (purses scale per chapter)',()=>{
   const save=practiceSim(2,{seed:7}).save(), cp=save.checkpoints.wave;
   assert.equal(cp.wave.latestIndex,-1);
-  const purseIn=(ch,wave=cp.wave.latest)=>Math.max(1,Math.round((CRATE.money+CRATE.waveMoney*wave)*CRATE.scale*
-    TUNING.coinMul[ch-1]/TUNING.coinMul[0]));
+  // 3.0.9: the most a crate can pour at once (the big purse) bounds a saved rain.
+  const purseIn=(ch,wave=cp.wave.latest)=>Math.max(1,Math.round(CRATE.purse*Math.max(1,wave)*TUNING.coinMul[ch-1]))*
+    Math.max(CRATE.bigMul,SLOT.jackpotPurse);
   const ticks=Math.round(CRATE.rainTime/DT), carried=Math.max(purseIn(1),purseIn(2));
   for (const target of [cp,save.checkpoints.chapter]) target.rain={ticks,remaining:carried};
   assert.doesNotThrow(()=>createSim({save}));

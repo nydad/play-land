@@ -12,13 +12,14 @@ import { TOWERS } from '../src/data/towers.js';
 import { makeTray, TARGETS, mirrorAdvice } from '../src/ui/tray.js';
 import { recommendedBuild, strongLine } from '../src/ui/counters.js';
 import { CHAPTERS } from '../src/data/chapters.js';
-import { DT, FEVER } from '../src/data/constants.js';
+import { DT, FEVER, SLOT } from '../src/data/constants.js';
+import { readFileSync } from 'node:fs';
 import { PERKS } from '../src/data/perks.js';
 import { WAVES } from '../src/data/waves.js';
 import { group, terminalForest } from '../src/sim/_fixtures/forest.js';
 import { briefCounter, chapterBrief } from '../src/ui/briefing.js';
 import { towerWarning, makeBossHud } from '../src/ui/boss-hud.js';
-import { feverFill, feverNotice, makeLuckHud } from '../src/ui/luck.js';
+import { feverFill, feverNotice, makeLuckHud, makeSlot, makeBuffChips, slotArt, slotBadge, slotCaption, slotDetail, prizeLine, chipTip, STOPS, HOLD } from '../src/ui/luck.js';
 import { perkCopy } from '../src/ui/perk-effects.js';
 import { makeScreens, stageProgress } from '../src/ui/screens.js';
 
@@ -68,6 +69,7 @@ class Element extends EventTarget {
     return this.find(n=>selector.startsWith('.') ? n.classList.contains(selector.slice(1)) : n.tag===selector);
   }
   click() { if (!this.disabled) this.dispatchEvent(new Event('click')); }
+  cloneNode() { const copy=new Element(this.tag); copy.className=this.className; copy.innerHTML=this.innerHTML; return copy; }
 }
 function setupDom(t) {
   globalThis.document={createElement:tag=>new Element(tag)};
@@ -199,8 +201,6 @@ test('the fever gauge explains charging and counts down the live bonus', t => {
   const root=new Element('div'), gauge=child(root,'div','ag-fever');
   child(gauge,'i');const title=child(gauge,'b'), explanation=child(gauge,'small');
   child(root,'div','ag-gold-edge');
-  const reel=child(root,'div','ag-reel'), win=child(reel,'div','ag-reel-window');
-  child(win,'span','ag-reel-strip');child(reel,'b');
   const hud=makeLuckHud(root,{matches:true});
   hud.sync({t:0,gauge:0.4});
   assert.equal(gauge.getAttribute('aria-valuetext'),feverFill+' · 40%');
@@ -495,23 +495,122 @@ test('a first resistance explanation survives a boss banner and stage change',()
   assert.deepEqual(stageNotices([], {...first,ends:3000},1500),[{...first,ends:3000,duration:1500}]);
 });
 
-test('the basket cycles eligible rewards and reduced motion reveals its winner inline',t=>{
-  setupDom(t); t.mock.timers.enable({apis:['setInterval','setTimeout']});
-  for (const reduced of [false,true]) {
-    const root=new Element('div'),gauge=child(root,'div','ag-fever');
-    child(gauge,'b');child(gauge,'i');child(gauge,'small');child(root,'div','ag-gold-edge');
-    const reel=child(root,'div','ag-reel'),win=child(reel,'div','ag-reel-window'),strip=child(win,'span','ag-reel-strip');
-    child(reel,'b');const results=[];
-    const hud=makeLuckHud(root,{matches:reduced},r=>results.push(r),()=>{});
-    hud.roll({reel:['shower','xp','rain'],result:'rain'});
-    if(!reduced) {
-      const first=strip.firstChild.innerHTML; t.mock.timers.tick(100);
-      assert.notEqual(strip.firstChild.innerHTML,first);assert.deepEqual(results,[]);
-      t.mock.timers.tick(900);
-    }
-    assert.deepEqual(results,['rain']);assert.equal(reel.querySelector('b').textContent,'도토리 비');
-    hud.cancelReel();
-  }
+// ---- 3.0.9 supply slot machine ----
+const roll=(id,result,tier='normal',prizes=null,reel=['acorns','dmg','rate','range','cheap','fever','jackpot'])=>({type:'crateRoll',id,result,tier,reel,
+  prizes:prizes ?? [{kind:result,amount:result==='dmg' ? 0.1 : 1}]});
+const shown=(slotNode,i)=>slotNode.children[1].children[i].children[0].children[1].children[0]?.innerHTML;
+function slotRig(t,{reduced=false,covered=()=>false,totals=()=>({dmg:0.15})}={}) {
+  setupDom(t);
+  const log=[], mq={matches:reduced};
+  const slot=makeSlot({reduced:mq,covered:()=>covered(),totals,onSpin:()=>log.push('spin'),onLand:r=>log.push('land:'+r.id)});
+  return {slot,log,mq,node:slot.node};
+}
+const spin=(slot,seconds,step=1/60)=>{ for (let t=0;t<seconds-1e-9;t+=step) slot.sync(step); };
+
+test('the slot machine stops its reels one by one on the won symbol, then holds the result and leaves',t=>{
+  const {slot,log,node}=slotRig(t), won=roll(7,'dmg','big');
+  assert.equal(node.hidden,true);
+  slot.push(won);
+  assert.equal(node.hidden,false); assert.deepEqual(log,['spin']);
+  assert.equal(node.querySelector('.ag-slot-caption').textContent,'슬롯이 돌아가요!');
+  const [first,second,third]=STOPS.big, symbol=slotArt('dmg').innerHTML;
+  spin(slot,first+0.05);
+  assert.equal(shown(node,0),symbol); assert.notEqual(shown(node,1),symbol); assert.ok(!node.classList.contains('landed'));
+  spin(slot,second-first);
+  assert.equal(shown(node,1),symbol); assert.ok(!node.classList.contains('landed'));
+  assert.deepEqual(log,['spin']);
+  spin(slot,third-second+0.05);
+  assert.ok(node.classList.contains('landed') && node.classList.contains('big'));
+  assert.deepEqual([0,1,2].map(i=>shown(node,i)),[symbol,symbol,symbol]);
+  assert.deepEqual(log,['spin','land:7']);
+  assert.equal(node.querySelector('.ag-slot-badge').textContent,slotBadge('big'));
+  assert.equal(node.querySelector('.ag-slot-caption').textContent,slotCaption(won));
+  assert.match(node.querySelector('.ag-slot-detail').textContent,/지금 \+15%/);
+  spin(slot,HOLD.big-0.1); assert.equal(node.hidden,false);
+  spin(slot,0.3); assert.equal(node.hidden,true); assert.equal(slot.busy(),false);
+});
+
+test('the slot machine queues crates: none is cut, dropped or doubled, and covered fields wait',t=>{
+  let cover=false;
+  const {slot,log,node}=slotRig(t,{covered:()=>cover});
+  cover=true;
+  slot.push(roll(1,'acorns')); slot.push(roll(2,'range','big')); slot.push(roll(1,'acorns'));
+  spin(slot,5); assert.equal(node.hidden,true); assert.deepEqual(log,[]); // a card or a menu holds the field
+  assert.deepEqual(slot.pending(),{acorns:1,range:1});
+  cover=false;
+  spin(slot,0.1); assert.equal(node.dataset.roll,'1'); assert.deepEqual(slot.pending(),{acorns:1,range:1}); // a spinning roll is still untold
+  spin(slot,STOPS.normal.at(-1)/2.2+0.05); // the backlog speeds the spin, not the result
+  assert.deepEqual(log,['spin','land:1']); assert.deepEqual(slot.pending(),{range:1});
+  spin(slot,1);
+  assert.equal(node.dataset.roll,'2');
+  spin(slot,12);
+  assert.deepEqual(log,['spin','land:1','spin','land:2']);
+  assert.equal(node.hidden,true); assert.deepEqual(slot.pending(),{});
+  // A run change drops what was still waiting (its new state carries its own buffs).
+  slot.push(roll(3,'rate')); slot.push(roll(4,'cheap')); slot.reset();
+  assert.equal(node.hidden,true); assert.equal(slot.busy(),false);
+});
+
+test('reduced motion lands the slot at once and still holds the result for reading',t=>{
+  const {slot,log,node}=slotRig(t,{reduced:true});
+  slot.push(roll(9,'fever','normal',[{kind:'fever',amount:6}]));
+  assert.deepEqual(log,['land:9']);
+  assert.ok(node.classList.contains('landed'));
+  assert.equal(node.querySelector('.ag-slot-caption').textContent,'피버 6초');
+  assert.equal(node.hidden,false);
+  spin(slot,HOLD.normal+0.2); assert.equal(node.hidden,true);
+});
+
+test('every prize has short polite copy; a jackpot lists every part of it',()=>{
+  const lines={
+    acorns:['도토리 1,234개',{kind:'acorns',amount:1234}],dmg:['모든 초소 공격력 +10%',{kind:'dmg',amount:0.1}],
+    rate:['모든 초소 공격 속도 +5%',{kind:'rate',amount:0.05}],range:['모든 초소 사거리 +0.5m',{kind:'range',amount:0.5}],
+    cheap:['강화 값 20% 할인 · 다음 3번',{kind:'cheap',amount:3}],fever:['피버 12초',{kind:'fever',amount:12}],
+    ult:['폭격 충전',{kind:'ult',amount:1}],skills:['대장 기술 모두 준비',{kind:'skills',amount:1}],
+  };
+  for (const [,[text,prize]] of Object.entries(lines)) assert.equal(prizeLine(prize),text);
+  assert.equal(slotBadge('normal'),'당첨!'); assert.equal(slotBadge('big'),'대박! ×2'); assert.equal(slotBadge('jackpot'),'잭팟!! 777');
+  const parts=[{kind:'dmg',amount:0.05},{kind:'rate',amount:0.05},{kind:'range',amount:0.5},{kind:'cheap',amount:3},{kind:'fever',amount:6},{kind:'acorns',amount:900}];
+  const jackpot=roll(5,'jackpot','jackpot',parts);
+  assert.equal(slotCaption(jackpot),'모두 강해져요!');
+  assert.equal(slotDetail(jackpot),'공격력 +5% · 공격 속도 +5% · 사거리 +0.5m · 강화 20% 할인 ×3 · 피버 6초 · 도토리 900개');
+  assert.equal(slotDetail(roll(1,'range','normal',[{kind:'range',amount:0.5}]),{range:1.5}),'이번 판 내내 · 지금 +1.5m');
+  assert.equal(slotDetail(roll(1,'cheap','normal',[{kind:'cheap',amount:3}]),{cheap:5}),'다음 강화부터 · 남은 할인 5번');
+  assert.equal(slotDetail(roll(1,'fever','big',[{kind:'fever',amount:12}])),feverNotice(12));
+  for (const text of [...Object.values(lines).map(([line])=>line),'슬롯이 돌아가요!']) assert.ok(!/[?]/.test(text) && text.length<=26,text);
+});
+
+test('the HUD chips show what the run holds, hold back what the reels have not told, and explain themselves on a tap',t=>{
+  setupDom(t);
+  const root=new Element('div'), said=[];
+  const chips=makeBuffChips(root,{toast:text=>said.push(text),reduced:{matches:true}});
+  const rows=Object.fromEntries(root.children.map(c=>[c.dataset.key,c]));
+  assert.equal(root.hidden,true); assert.deepEqual(Object.keys(rows),['dmg','rate','range','cheap']);
+  chips.sync({dmg:0,rate:0,range:0,cheap:0});
+  assert.equal(root.hidden,true);
+  chips.sync({dmg:0.15,rate:0,range:1.5,cheap:2});
+  assert.equal(root.hidden,false);
+  assert.deepEqual(Object.entries(rows).map(([key,c])=>[key,c.hidden]),[['dmg',false],['rate',true],['range',false],['cheap',false]]);
+  assert.equal(rows.dmg.children[2].textContent,'+15%'); assert.equal(rows.range.children[2].textContent,'+1.5m'); assert.equal(rows.cheap.children[2].textContent,'-20% ×2'); assert.equal(rows.dmg.children[1].textContent,'공격');
+  assert.equal(rows.dmg.title,'모든 초소 공격력 +15% · 이번 판 내내 · 최대 +50%');
+  assert.equal(rows.range.title,chipTip('range',1.5)); assert.match(rows.range.title,/최대 \+3m/);
+  assert.equal(rows.cheap.title,'다음 강화 2번은 20% 싸요');
+  assert.ok(rows.dmg.getAttribute('aria-label').includes('공격'));
+  // The winning reel has not stopped yet: its chip shows what was there before.
+  chips.sync({dmg:0.15,rate:0,range:1.5,cheap:2},{dmg:0.05,rate:0.05});
+  assert.equal(rows.dmg.children[2].textContent,'+10%'); assert.equal(rows.rate.hidden,true);
+  rows.dmg.click(); assert.deepEqual(said,[chipTip('dmg',0.1)]);
+  chips.sync({dmg:0,rate:0,range:0,cheap:0}); assert.equal(root.hidden,true);
+  chips.reset(); assert.equal(root.hidden,true);
+});
+
+test('the slot never joins the notice queue: a crate roll goes straight to its own queue, with no way to be cut',()=>{
+  const source=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
+  assert.match(source,/case 'crateRoll':slot\.push\(e\)/);
+  assert.ok(!/kind:\s*'reel'|'reel'/.test(source));
+  assert.ok(!/roll=null/.test(source) && !/n\.roll/.test(source),'notices carry no roll');
+  // A slot is also never started over a covered field: the same cover test as the star roulette.
+  assert.match(source,/makeSlot\(\{reduced,covered:\(\)=>game\.inert \|\| game\.hidden \|\| document\.hidden/);
 });
 
 test('a full mobile number pool preserves blast sums, boss hits, bites, purchases and multi-kills', t => {

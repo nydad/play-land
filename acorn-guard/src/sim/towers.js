@@ -4,7 +4,7 @@ import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, 
 import { expectedDps } from './damage-forecast.js';
 import { stat } from './perks.js';
 import { newId, addMoney, bump, coverage, dist2, walkable, dec, random, reachOf, NOMINAL_REACH, COVERED } from './world.js';
-import { canStar, giveStar, starUps, towerRolls, symbolOf, strengthOf, starPool, starBonus, spinStar } from './luck.js';
+import { canStar, giveStar, spendCheap, starUps, towerRolls, symbolOf, strengthOf, starPool, starBonus, spinStar } from './luck.js';
 import { starLine } from '../data/text.js';
 import { ENEMIES } from '../data/enemies.js';
 import { enemyHp } from './enemies.js';
@@ -199,6 +199,7 @@ export function wake(c) {
 function upgrade(c,t,p,cost) {
   if (c.s.hero.swapTowerId===t.id) c.s.hero.swapTowerId=undefined;
   addMoney(c.s, p.paid-cost); p.paid = p.payCarry = 0;
+  spendCheap(c);
   t.level++; t.branchId = t.level >= 4 ? TOWERS[t.type].branches[t.branch].id : null;
   t.buildT = 0; if (c.padId===p.id) c.s.hero.armT = 0; c.everUpgrade = true;
   c.emit('upgrade',{ plotId:p.id,towerId:t.id,level:t.level,branch:t.branch,branchId:t.branchId });
@@ -210,6 +211,7 @@ function upgrade(c,t,p,cost) {
 function star(c,t,p,cost) {
   addMoney(c.s,p.paid-cost);
   p.paid=p.payCarry=0;
+  spendCheap(c);
   t.buildT=0;
   if (c.padId===p.id) c.s.hero.armT=0;
   c.everUpgrade=true;

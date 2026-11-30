@@ -22,7 +22,7 @@ const investmentEvents = new Set(['build', 'upgrade', 'pay', 'sell']);
 const shareFamilies = ['sling', 'cannon', 'fountain', 'hive', 'shroom', 'mirror', 'trap'];
 const outcomes = {
   jackpot: ['gold', 'mega', 'toad'],
-  crateRoll: ['shower', 'ult', 'fever', 'star', 'xp', 'rain'],
+  crateRoll: ['acorns', 'dmg', 'rate', 'range', 'cheap', 'fever', 'ult', 'jackpot'],
   waveMod: ['gold', 'swarm', 'rush', 'surge'],
 };
 const labels = {
@@ -269,7 +269,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
             Math.max(0, t.dmgDealt - (row.damageStart.get(t.id) ?? 0));
           break;
         case 'jackpot': case 'crateRoll': case 'waveMod': {
-          const kind = e.tier ?? e.result ?? e.kind;
+          const kind = e.type === 'crateRoll' ? e.result : e.tier ?? e.result ?? e.kind;
           features.add(e.type);
           bump(row.counts, e.type + '.' + kind);
           row.luck.add(ticks);

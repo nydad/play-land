@@ -303,6 +303,9 @@ export class Items {
       if (c.landed && !rec.landed) {
         this.fx.ring(c.x, c.z, 1.42, 0xf2d9b1);
         this.fx.burst('dust', c.x, 0.12, c.z, 8, 0xc5a47f, 1.4);
+        // 3.0.9: it lands with a gold shock ring and a spray of stars, then the light pillar stays.
+        this.fx.ring(c.x, c.z, 3.4, 0xffd15c, 0.7, 0.8, g + 0.07);
+        this.fx.sparkles(c.x, g + 0.5, c.z, 14, 2.6, false, 0, true);
       }
       rec.landed = c.landed;
       root.position.set(c.x, g + c.y + (c.landed ? 0.055 * (1 + Math.sin(t * 4)) : 0), c.z);
@@ -314,10 +317,7 @@ export class Items {
         rig.parts.chute.visible = rec.collapse > 0;
       }
       this.batches.sync(rec);
-      if (c.landed) {
-        this.fx.mark(c.x, g + 0.051, c.z, 0.77, 0xffcf60, 0.54, 0.91);
-        this.fx.glow(c.x, g + 0.42, c.z, 0.46, 0xffd968);
-      }
+      if (c.landed) this.beacon(c, rec, g, dt, t);
     }
     for (const r of this.crates.values())
       if (r.frame !== this.frame) {
@@ -325,6 +325,29 @@ export class Items {
         this.crates.delete(r.id);
       }
     this.layers.flush();
+  }
+  // 3.0.9: a supply crate cannot be missed. A tall pillar of light (it flickers in its last seconds, a red ring then), two
+  // rings (one beating, one spreading), a glow above and stars drifting up. Reduced motion or no flashes keep the pillar and
+  // the rings still; the pillar itself is information, never turned off.
+  beacon(c, rec, g, dt, t) {
+    const fx = this.fx, calm = !(fx.feel.flash > 0) || fx.feel.motion < 1, late = c.ttl < 6;
+    const beat = calm ? 0.5 : 0.5 + 0.5 * Math.sin(t * 6), spread = calm ? 0.5 : (t * 0.9) % 1;
+    const tint = late ? 0xff8a64 : 0xffd968;
+    const lit = !late || calm || Math.floor(t * 7) % 2 === 0;
+    fx.mark(c.x, g + 0.051, c.z, 0.77 + 0.16 * beat, late ? 0xff9a72 : 0xffcf60, 0.62, 0.9);
+    fx.mark(c.x, g + 0.052, c.z, 1.2 + 2.4 * spread, tint, 0.62 * (1 - spread), 0.82);
+    fx.glow(c.x, g + 0.5, c.z, 0.62 + 0.14 * beat, tint);
+    if (lit) {
+      fx.glowShaft(c.x, g + 0.1, c.z, c.x, g + 15, c.z, 0.2 + 0.04 * beat, tint);
+      fx.glow(c.x, g + 2.7, c.z, 1.1 + 0.3 * beat, tint);
+    }
+    rec.spark = (rec.spark ?? 0) + dt;
+    if (rec.spark >= 0.13 && !calm) {
+      rec.spark = 0;
+      const a = (Math.sin(c.id * 12.9898 + t * 3.1) * 43758.5453) % 1, ring = 0.35 + 0.45 * Math.abs(a);
+      fx.particle('star', c.x + Math.cos(a * 40) * ring, g + 0.25, c.z + Math.sin(a * 40) * ring, 0, 1.7 + Math.abs(a), 0,
+        late ? 0xffb090 : 0xfff0a8, 0.2, 1.2, -0.3, true);
+    }
   }
   reset() {
     for (const c of this.crates.values()) this.batches.remove(c);

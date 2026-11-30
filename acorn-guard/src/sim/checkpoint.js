@@ -1,14 +1,14 @@
 import { MAP } from '../data/map.js';
 import { TOWERS } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
-import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL, STAR, SKILL_CHAPTER } from '../data/constants.js';
+import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL, STAR, SKILL_CHAPTER, SLOT } from '../data/constants.js';
 import { chapter, nextChapter, resetBurrows, firstGlobal, finishIntro, finishVictory, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
 import { MAX_ID, MAX_MONEY, MAX_COUNTER, clone, startPoint } from './world.js';
 import { levels, refresh, xpNext, stageFor } from './perks.js';
 import { auras, towerMemory } from './towers.js';
-import { validRain, cratePurse } from './economy.js';
+import { validRain, crateMaxPurse } from './economy.js';
 import { honeyCooldown, rallyCooldown } from './combat.js';
-import { starPool, starUps } from './luck.js';
+import { starPool, starUps, BUFF_KEYS, noBuffs } from './luck.js';
 
 // 9 (v1.2): hero stage and honey cooldown, previewed champions, per-chapter fever, new bites and level data.
 // 10 (v2.0): surge modifier, retries re-roll luck, overlap call premium, lane-identity waves and retuned data.
@@ -17,6 +17,8 @@ import { starPool, starUps } from './luck.js';
 // 12 (v2.2): roads merge into one stem (Y), star upgrades.
 // 13: eight six-wave stages on the compact four-road map.
 export const RULES_VERSION=14;
+// 3.0.9 (no new rules version): checkpoints may carry `buffs` (the supply slot's run-wide buffs); a save without them has none.
+const MAX_FEVER=Math.max(FEVER.duration,SLOT.feverTime*Math.max(...SLOT.tiers.map(t=>t.mul)));
 // The RNG state a retry resumes from (v2): fixed by the checkpoint's state and the run's retry count.
 export const retrySeed=(rng,retries)=>(Math.imul((rng^Math.imul(retries,0x9e3779b1))>>>0,2246822519)^0x5bd1e995)>>>0 || 1;
 export { MAX_COUNTER };
@@ -72,7 +74,7 @@ function savedBoard(c) {
 // Spins commit the entire purchase (including its branch and prior pad payments) to
 // both retry points. Earnings already in this wallet are withheld during wave replay.
 export function settleBoard(c) {
-  const update=freeze({...savedBoard(c),money:c.s.money,rng:c.rng,nextId:c.nextId,
+  const update=freeze({...savedBoard(c),buffs:{...noBuffs(),...c.s.buffs},money:c.s.money,rng:c.rng,nextId:c.nextId,
     prepaidIncome:Math.max(c.income??0,c.prepaidIncome??0),everUpgrade:c.everUpgrade});
   for (const key of ['wave','chapter']) if (c.cp[key]) c.cp[key]=Object.freeze({...c.cp[key],...update});
 }
@@ -82,7 +84,7 @@ export function capture(c,next,chapterStart=false) {
     ...(next===null ? {cleared:s.chapter} : {}),
     gen:s.gen,t:s.t,tick:c.tick,chapterTick:c.chapterTick,rng:c.rng,nextId:c.nextId,chapter:s.chapter,mode:s.mode,difficulty:s.difficulty,
     money:s.money,income:c.income??0,prepaidIncome:c.prepaidIncome??0,barn:{hp:s.barn.hp,maxHp:s.barn.maxHp},
-    fever:{...s.fever},feverGrace:c.feverGrace,rain:clone(c.rain),skippedCountdown:c.skippedCountdown,
+    fever:{...s.fever},buffs:{...noBuffs(),...s.buffs},feverGrace:c.feverGrace,rain:clone(c.rain),skippedCountdown:c.skippedCountdown,
     hero:{level:s.hero.level,xp:s.hero.xp,ult:Math.min(1,s.hero.ult+(c.cast?.crateCharge??0)),stage:s.hero.stage,honeyCd:s.hero.honeyCd,rallyCd:s.hero.rallyCd,logCd:s.hero.logCd},
     ...savedBoard(c),
     perks:savedPerks(c),
@@ -132,7 +134,12 @@ function validateCheckpoint(c,cp,sites) {
   need(cp.retried===undefined || (whole(cp.retried,1) && cp.retried<=WAVE.retryGiftSteps && cp.mode==='story'));
   need(cp.coinCarry && typeof cp.coinCarry==='object' && !Array.isArray(cp.coinCarry) &&
     Object.entries(cp.coinCarry).every(([type,value])=>has(ENEMIES,type) && num(value) && value<1));
-  need(num(cp.fever.gauge) && cp.fever.gauge<=1 && num(cp.fever.t) && cp.fever.t<=FEVER.duration);
+  need(num(cp.fever.gauge) && cp.fever.gauge<=1 && num(cp.fever.t) && cp.fever.t<=MAX_FEVER);
+  if (cp.buffs!==undefined) {
+    need(cp.buffs && typeof cp.buffs==='object' && !Array.isArray(cp.buffs) && Object.keys(cp.buffs).length===BUFF_KEYS.length);
+    for (const key of BUFF_KEYS) need(num(cp.buffs[key]) && cp.buffs[key]<=SLOT.cap[key]+1e-9);
+    need(Number.isInteger(cp.buffs.cheap));
+  }
   need(num(cp.feverGrace) && cp.feverGrace<=FEVER.grace);
   need(validEndlessWave(cp.endless.wave) && whole(cp.perks.rerolls) && cp.perks.rerolls<=1 && whole(cp.perks.pending));
   const first=cp.mode==='endless'?ENDLESS.offset+1:1+c.data.WAVES.slice(0,cp.chapter-1).reduce((n,ch)=>n+ch.length,0);
@@ -155,9 +162,9 @@ function validateCheckpoint(c,cp,sites) {
   need(num(cp.skippedCountdown) && cp.skippedCountdown<=Math.max(0,countdown-WAVE.autoNext));
   // A rain earned in the previous chapter's last wave can still be falling when the next chapter opens
   // (it pauses on the clear card and lasts CRATE.rainTime s), so an opening allows that chapter's purse too.
-  let purse=cratePurse(c,w.latest,cp.chapter);
+  let purse=crateMaxPurse(c,w.latest,cp.chapter);
   if (cp.mode==='story' && cp.cleared===undefined && w.latestIndex===-1 && cp.chapter>1)
-    purse=Math.max(purse,cratePurse(c,w.latest,cp.chapter-1));
+    purse=Math.max(purse,crateMaxPurse(c,w.latest,cp.chapter-1));
   need(validRain(cp.rain,purse));
   // The champion plan (D6): at most maxChamps distinct, eligible spawn slots of the next story wave.
   // undefined means not planned yet (a hand-made practice checkpoint); it is planned at the next preview.
@@ -354,7 +361,7 @@ export function restore(c,cp,reason,from) {
   c.acc=0; c.mx=c.mz=0; c.padId=null; c.sellHold=null; c.todoLines=[]; c.heroCooldown=0; c.cast=null; c.logAim=null; s.hero.logPreview=null; c.deaths.length=0;
   c.killWindow.length=0; c.lastMultiKillTick=null; c.airLeak=null; c.resistSeen={};
   c.tick=cp.tick; c.chapterTick=cp.chapterTick; c.rng=cp.rng; c.nextId=cp.nextId; c.crateT=cp.crateT;
-  s.fever={...cp.fever}; c.feverGrace=cp.feverGrace; c.rain=clone(cp.rain);
+  s.fever={...cp.fever}; s.buffs={...noBuffs(),...cp.buffs}; c.feverGrace=cp.feverGrace; c.rain=clone(cp.rain);
   c.skippedCountdown=cp.skippedCountdown;
   c.replayCountdown=!cp.cleared && cp.countdownLeft===undefined && (cp.waveStart!==null || cp.wave.latestIndex>=0);
   c.waveStart=cp.waveStart ?? (c.replayCountdown ? {called:false,bonus:0} : null);

@@ -278,19 +278,10 @@ html, body {
 }
 .ag-events[data-kind="boss"] { background: #ffd1a8; font-size: 20px; }
 .ag-events[data-kind="bite"] { background: #ffc0a4; }
-.ag-events:is([data-kind="jackpot"],[data-kind="lucky"],[data-kind="fever"],[data-kind="modifier"]), .ag-reel {
+.ag-events:is([data-kind="jackpot"],[data-kind="lucky"],[data-kind="fever"],[data-kind="modifier"]) {
   border:2px solid var(--ink); color:var(--ink); border-radius:14px; box-shadow:0 3px 0 #704a2c;
   background:linear-gradient(145deg,#fff5c8,#ffce65); }
 .ag-events[data-kind="fever"] {background:linear-gradient(145deg,#ffe8a1,#ffae64);}
-.ag-reel {display:flex;align-items:center;gap:7px;padding:3px 9px 3px 4px;pointer-events:none;}
-.ag-reel > .ag-icon {width:28px;height:28px;}
-.ag-reel-window {font-size:26px;position:relative;width:3em;height:1em;overflow:hidden;border-radius:7px;background:#6b472f;}
-.ag-reel-window::after {content:'';position:absolute;inset:0 1em;border-inline:1px solid #ffebaa;
-  box-shadow:-1em 0 #71492171,1em 0 #71492171;background:#fff0b324;}
-.ag-reel-strip {display:flex;}
-.ag-reel-strip .ag-art {width:1em;height:1em;padding:1px;}
-.ag-reel.landed {animation:ag-reel-land .25s ease-out;}
-.ag-reel.landed .ag-reel-window {background:#a46c25;}
 @keyframes ag-reel-land {0%{scale:.95}45%{scale:1.07}100%{scale:1}}
 /* v2.2 star upgrades (별 강화): blue-violet, apart from the gold of lucky stars (행운 ★) and of the crate reel. The roulette
    opens over the tower panel's title row (.in-panel) or, once the panel has closed, at the top of the strip (.in-band). */
@@ -854,7 +845,7 @@ html, body {
   .ag-streak {top:0;left:clamp(105px,17vw,158px);}
   /* v2.1: a notice beside the wave row keeps a readable width (the forecast gives way while it shows), and
      the band grows to the notice's two or three lines instead of clipping its second half. */
-  .ag-band:has(.ag-events:not([hidden]),.ag-reel:not([hidden])) {flex-direction:row;align-items:start;justify-content:center;
+  .ag-band:has(.ag-events:not([hidden])) {flex-direction:row;align-items:start;justify-content:center;
     max-height:calc(43dvh - var(--band-top));}
   .ag-band .ag-wave-row {width:auto;min-width:0;flex:0 1 auto;}
   .ag-band .ag-notice-slot {flex:0 0 auto;min-width:min(40%,190px);max-width:62%;}
@@ -962,13 +953,6 @@ html, body {
 .ag-star-flight {position:absolute;z-index:15;left:0;top:0;pointer-events:none;color:#e8e2ff;font-size:33px;
   line-height:1;text-shadow:0 1px 3px #453977,0 0 6px #978bff;}
 #ui .ag-branch[aria-pressed="true"] {outline:2px solid #564783;outline-offset:-3px;}
-.ag-reel .ag-reel-window {position:relative;overflow:visible;background:transparent;width:52px;height:36px;}
-.ag-reel .ag-reel-window::after {display:none;}
-.ag-basket {position:absolute;inset:2px auto 0 0;width:34px;height:34px;}
-.ag-reel .ag-reel-strip {position:absolute;left:9px;top:1px;font-size:22px;}
-.ag-reel.landed .ag-basket path:nth-child(n+2) {transform:translateY(-5px) rotate(-9deg);transform-origin:9px 20px;}
-.ag-reel.landed .ag-reel-strip {animation:ag-basket-prize .26s ease-out;}
-@keyframes ag-basket-prize {from {opacity:0;translate:-10px 9px;} to {opacity:1;translate:0 0;}}
 @media (orientation:landscape) and (max-height:500px) {
   #ui:has(.ag-boss:not([hidden])) .ag-star-reel.field {top:auto;bottom:calc(var(--safe-b) + 5px);}
   .ag-game:has(.ag-star-reel.field:not([hidden])) .ag-barn-pill {
@@ -981,10 +965,97 @@ html, body {
 }
 @media (prefers-reduced-motion:reduce) {
   .ag-star-flight {display:none;}
-  .ag-reel,.ag-reel.landed .ag-reel-strip {animation:none !important;}
 }
 
 
 .ag-swap-hint { margin: 4px 3px; font-size: 12px; }
 
 .ag-field-tag.planned b { padding: 1px 4px; font-size: 10px; color: #f5f2e3; background: #545749e8; border: 1px dashed #d4d1bd; border-radius: 3px; }
+
+/* ---- 3.0.9 supply crates and the slot machine (보급 슬롯머신) ----
+   The slot sits on the field like the star roulette (it never joins the notice queue, so nothing cuts it); the chips are the
+   run's buffs in the streak column; the edge pin and the on-field bubble tell where a crate lies. */
+.ag-slot {
+  position:absolute; z-index:15; left:50%; top:max(calc(var(--safe-t) + 124px),17dvh); translate:-50% 0;
+  width:min(296px,calc(100% - 16px)); display:grid; justify-items:center; gap:5px; padding:7px 10px 9px; text-align:center;
+  color:#fff6dc; border:3px solid #ffd15c; border-radius:21px; pointer-events:none;
+  background:linear-gradient(#94572f,#5b3019); box-shadow:0 4px 0 #35190c,0 0 0 2px #35190c,0 8px 26px #1b0f0877;
+}
+.ag-slot::before {content:''; position:absolute; inset:3px; border-radius:16px; pointer-events:none;
+  border:2px dotted #ffe9a3a8; animation:ag-lamps .5s steps(2) infinite;}
+@keyframes ag-lamps {from{border-color:#ffe9a3d0} to{border-color:#ffb43c70}}
+.ag-game:has(.ag-star-reel.field:not([hidden])) .ag-slot {top:calc(max(var(--safe-t),16dvh) + 150px);}
+.ag-slot-badge {padding:0 12px; border:2px solid #35190c; border-radius:10px; font-size:17px; line-height:1.4; color:#5a3206;
+  background:linear-gradient(#fff2b0,#ffc952); text-shadow:0 1px 0 #fff8;}
+.ag-slot-reels {position:relative; display:flex; gap:7px; padding:8px 9px; border-radius:15px; background:#2b180d;
+  box-shadow:inset 0 0 0 2px #ffdc7a, inset 0 4px 10px #000a;}
+.ag-slot-reels::before,.ag-slot-reels::after {content:''; position:absolute; top:50%; translate:0 -50%; width:0; height:0;
+  border-block:7px solid transparent;}
+.ag-slot-reels::before {left:-1px; border-left:9px solid #ff5f46;}
+.ag-slot-reels::after {right:-1px; border-right:9px solid #ff5f46;}
+.ag-slot-reel {position:relative; display:block; width:1em; height:1em; font-size:62px; overflow:hidden; border-radius:10px;
+  background:linear-gradient(#e9d9ae,#fffbe9 24%,#fffbe9 76%,#e9d9ae); box-shadow:inset 0 0 0 2px #7b4e2a;}
+.ag-slot-reel::after {content:''; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(#0000002e,transparent 26%,transparent 74%,#0000002e);}
+.ag-slot-strip {display:block; height:2em; will-change:transform;}
+.ag-slot-cell {display:block; width:1em; height:1em;}
+.ag-slot-cell > .ag-art {display:block; width:100%; height:100%; padding:5px;}
+.ag-slot-text {display:grid; gap:1px; justify-items:center; min-width:0;}
+.ag-slot-caption {font-size:21px; line-height:1.15; text-shadow:0 2px 0 #35190c;}
+.ag-slot-detail {font-size:14px; line-height:1.2; color:#ffe9b8;}
+.ag-slot.landed {animation:ag-slot-pop .32s cubic-bezier(.2,.9,.3,1.3);}
+.ag-slot.landed .ag-slot-reel {box-shadow:inset 0 0 0 3px #ffbf2e,0 0 12px #ffd15c;}
+.ag-slot.big {background:linear-gradient(#b0662f,#6a3418); border-color:#fff1a8; box-shadow:0 4px 0 #35190c,0 0 0 2px #35190c,0 0 24px #ffd15ccc;}
+.ag-slot.big .ag-slot-badge {background:linear-gradient(#ffe074,#ff9f36);}
+.ag-slot.jackpot {border-color:#fff7c2; background:linear-gradient(135deg,#d03b2a,#7f1e1a 40%,#d9961f); animation:ag-slot-pop .4s cubic-bezier(.2,.9,.3,1.3),ag-slot-glow .5s ease-in-out .4s infinite alternate;}
+.ag-slot.jackpot .ag-slot-badge {background:linear-gradient(#fff7b8,#ffd23c); font-size:20px; color:#b3201a;}
+.ag-slot.jackpot .ag-slot-caption {font-size:24px; color:#fff6a8;}
+@keyframes ag-slot-pop {0%{scale:.9}50%{scale:1.1}100%{scale:1}}
+@keyframes ag-slot-glow {from{filter:brightness(1)} to{filter:brightness(1.22) saturate(1.25)}}
+.ag-no-flash .ag-slot.jackpot {animation:none;}
+.ag-no-flash .ag-slot::before {animation:none;}
+.ag-buffs {display:flex; flex-wrap:wrap; justify-content:flex-start; gap:3px; max-width:100%;}
+.ag-chip {display:inline-flex; align-items:center; gap:1px; min-height:22px; padding:0 6px 0 2px; border:1.5px solid var(--ink);
+  border-radius:11px; box-shadow:0 2px 0 #805a35; background:#fff1cd; color:var(--ink); font-size:13px; line-height:1;
+  pointer-events:auto; cursor:pointer; white-space:nowrap;}
+.ag-chip .ag-art {width:17px; height:17px;}
+.ag-chip small {margin:0 3px 0 1px; font-size:11px; color:#6b4c34;}
+.ag-chip[data-key="dmg"] {background:#ffd8b4;}
+.ag-chip[data-key="rate"] {background:#cfe9ff;}
+.ag-chip[data-key="range"] {background:#d9efb8;}
+.ag-chip[data-key="cheap"] {background:#c8f0d2;}
+/* A crate lying on the field: a bubble with its time, over the 3D light pillar; and the edge pin pulses gold. */
+.ag-alert.crate {border-radius:9px; padding:1px 7px; font-size:14px; color:#5a3206; background:linear-gradient(#fff2b0,#ffc952);
+  animation:ag-crate-bob .7s ease-in-out infinite alternate;}
+.ag-alert.crate.late {background:linear-gradient(#ffd0c2,#ff8e6e); color:#6b1d10;}
+.ag-pin.crate > span {width:38px; height:38px; left:-19px; top:-19px; background:linear-gradient(#fff2b0,#ffc952);
+  animation:ag-crate-pulse .8s ease-in-out infinite alternate;}
+.ag-pin.crate .ag-icon {width:30px; height:30px;}
+.ag-pin.crate > i {width:30px;}
+@keyframes ag-crate-bob {from{translate:-50% -100%} to{translate:-50% calc(-100% - 5px)}}
+@keyframes ag-crate-pulse {from{box-shadow:0 2px 0 #765335,0 0 0 0 #ffd15ccc} to{box-shadow:0 2px 0 #765335,0 0 0 9px #ffd15c00}}
+@media (max-height:500px) and (orientation:landscape) {
+  .ag-slot {top:calc(max(var(--safe-t),2dvh) + 52px); width:min(372px,calc(100% - 16px)); grid-template-columns:auto 1fr; grid-template-areas:"badge badge" "reels text";
+    gap:2px 8px; padding:3px 9px 6px; justify-items:center; align-items:center;}
+  .ag-slot-badge {grid-area:badge; font-size:14px; line-height:1.25;}
+  .ag-slot-reels {grid-area:reels; padding:5px 6px; gap:4px;}
+  .ag-slot-reel {font-size:42px; border-radius:8px;}
+  .ag-slot-text {grid-area:text;}
+  .ag-slot-caption {font-size:17px;}
+  .ag-slot-detail {font-size:12px;}
+  .ag-slot.jackpot .ag-slot-badge {font-size:16px;}
+  .ag-slot.jackpot .ag-slot-caption {font-size:19px;}
+  .ag-game:has(.ag-star-reel.field:not([hidden])) .ag-slot {top:calc(max(var(--safe-t),2dvh) + 170px);}
+}
+@media (max-width:600px) and (min-height:501px), (max-width:600px) and (orientation:portrait) {
+  .ag-buffs {justify-content:flex-end;}
+  .ag-chip {font-size:12px; padding-right:5px;}
+}
+/* A boss warning lifts the notice band (z-index 100) over the slot's usual place: the slot waits below it, whole. */
+#ui:has(.ag-boss:not([hidden])) .ag-slot {top:calc(var(--safe-t) + 236px);}
+@media (max-height:500px) and (orientation:landscape) {
+  #ui:has(.ag-boss:not([hidden])) .ag-slot {top:calc(max(var(--safe-t),2dvh) + 188px);}
+}
+@media (prefers-reduced-motion:reduce) {
+  .ag-slot.landed,.ag-slot.jackpot,.ag-slot::before,.ag-alert.crate,.ag-pin.crate > span {animation:none !important;}
+}

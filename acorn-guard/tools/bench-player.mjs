@@ -258,6 +258,9 @@ try {
         level: sessionStorage.getItem('acorn-guard-auto-tier-2-' + (matchMedia('(pointer: coarse)').matches ? 'mobile' : 'desktop')),
         dpr: benchRenderer.getPixelRatio(), shadow: benchRenderer.shadowMap.enabled, phase: window.acornDock.state().phase,
         end: { t: window.acornDock.state().t, money: window.acornDock.state().money, towers: window.acornDock.state().towers.length } }), [t0, t1]);
+      // An --eval script may leave window.benchReport() behind; its value is printed after the window.
+      const report = await page.evaluate(() => window.benchReport?.());
+      if (report !== undefined) console.log('report ' + JSON.stringify(report));
       await page.evaluate(() => window.stopHuman?.());
       const r = data.rows;
       if (errors.length) throw Error(key + ' ' + errors.join('\n'));

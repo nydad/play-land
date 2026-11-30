@@ -129,7 +129,7 @@ export function makeWorld(layer, tray, safe, project) {
   const root=layer.parentElement?.parentElement ?? document;
   let tagCount=0, pinCount=0, alertCount=0, fieldCount=0, width=0,height=0,left=0,right=0,top=0,bottom=0,trayHeight=0,measured=0;
   let remeasure=false;
-  const keepNodes=root.querySelectorAll('.ag-wallet,.ag-level,.ag-barn-pill,.ag-tools > button,.ag-skills > button,.ag-map,.ag-streak > *,.ag-wave-row > *,.ag-notice-slot > *');
+  const keepNodes=root.querySelectorAll('.ag-wallet,.ag-level,.ag-barn-pill,.ag-tools > button,.ag-skills > button,.ag-map-control,.ag-streak > *,.ag-wave-row > *,.ag-notice-slot > *');
   const measureKeep=()=>{ remeasure=false; measureKeepOut(keepNodes,keepOut); };
   function measure() {
     width=window.innerWidth; height=window.innerHeight;

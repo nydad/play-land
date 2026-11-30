@@ -65,7 +65,10 @@ const SKELETON=`
     <div class="ag-level">${icon('hero')}<b></b><span class="ag-meter" aria-label="경험치"><i></i></span><small class="ag-card-wait" role="status" hidden></small></div>
     <div class="ag-barn-pill">${icon('barn')}<div><b></b><span class="ag-hp-line"><span class="ag-meter"><i></i></span><small></small></span><span class="ag-boss-hp" hidden><small role="status"></small><span class="ag-meter"><i></i></span></span></div></div>
     <div class="ag-tools"><button type="button" class="ag-speed" aria-keyshortcuts="G"></button><button type="button" class="ag-audio"></button><button type="button" class="ag-pause" aria-label="잠깐 쉬어요">${icon('pause')}</button></div>
-    <button type="button" class="ag-map" aria-label="대장에게 돌아가기" aria-pressed="true"><canvas aria-hidden="true"></canvas><span aria-hidden="true">돌아가기</span></button>
+    <div class="ag-map-control" data-widget>
+      <button type="button" id="ag-map" class="ag-map" aria-pressed="true"><canvas aria-hidden="true"></canvas></button>
+      <label for="ag-map">대장 보기</label>
+    </div>
     <div class="ag-streak">
       <div class="ag-combo" hidden><b></b><span class="ag-multi" hidden></span></div>
       <div class="ag-fever" role="progressbar" aria-label="피버 게이지" aria-valuemin="0" aria-valuemax="100">
@@ -249,8 +252,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const input=makeInput(find('joy'),()=>showingTitle || paused || !state() || screens.blocked(),key=>shortcut(key),e=>screens.key(e),source=>tray.cancelSell(source));
   function setOverview(on) {
     overview=on;onOverview(on);
-    map.setAttribute('aria-pressed',String(overview));map.setAttribute('aria-label',overview?'대장에게 돌아가기':'숲 전체 보기');
-    label(map.lastElementChild,overview?'돌아가기':'지도');
+    map.setAttribute('aria-pressed',String(overview));
+    label(map.labels[0],overview?'대장 보기':'전체 보기');
   }
   const toggleOverview=()=>setOverview(!overview);
   function waveCall() {

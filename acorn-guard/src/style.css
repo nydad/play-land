@@ -146,14 +146,17 @@ html, body {
 /* v2.1 play speed: 1× / 1.5× / 2×, lit while the forest runs fast. */
 #ui .ag-tools .ag-speed { width: auto; min-width: 46px; padding: 3px 6px; font-size: 17px; letter-spacing: -.03em; }
 #ui .ag-tools .ag-speed.fast { background: var(--gold); }
-#ui .ag-map {
+.ag-map-control {
   position: absolute; right: 0; top: 60px;
-  width: 120px; height: 120px; padding: 3px;
+  display: grid; justify-items: center; gap: 6px; --map-size: 120px;
+}
+#ui .ag-map {
+  width: var(--map-size); height: var(--map-size); padding: 3px;
   border-radius: 50%; background: #f5ce85; border-width: 3px;
 }
 .ag-map canvas { width: 100%; height: 100%; display: block; border-radius: 50%; }
-.ag-map > span {
-  position: absolute; bottom: -5px; left: 50%; translate: -50% 0;
+.ag-map-control label {
+  pointer-events: auto; cursor: pointer;
   border-radius: 10px; border: 1.5px solid var(--ink);
   padding: 1px 7px; background: var(--paper); font-size: 12px; white-space: nowrap;
 }
@@ -698,7 +701,7 @@ html, body {
 @keyframes ag-flip { from {opacity:0;transform:translateY(12px) rotateY(-58deg)} to {opacity:1;transform:none} }
 .ag-copy {position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;}
 @media (max-width: 950px) {
-  #ui .ag-map {width:96px;height:96px;top:55px;}
+  .ag-map-control {--map-size:96px;top:55px;}
   .ag-band {left:calc(var(--safe-l) + 130px);right:calc(var(--safe-r) + 115px);}
 }
 @media (max-width: 600px) {
@@ -720,8 +723,8 @@ html, body {
   .ag-level {top:26px;gap:2px;padding:0 4px;font-size:11px;box-shadow:0 2px 0 #805a35;}
   .ag-level .ag-icon {width:14px;height:14px;}
   .ag-level .ag-meter {width:22px;height:5px;}
-  #ui .ag-map {top:48px;width:47px;height:47px;}
-  .ag-map > span {font-size:10px;}
+  .ag-map-control {--map-size:47px;top:48px;}
+  .ag-map-control label {font-size:10px;}
   .ag-band {--band-top:calc(var(--safe-t) + 57px);left:calc(var(--safe-l) + 4px);right:calc(var(--safe-r) + 65px);}
   .ag-wave-row {max-width:100%;}
   .ag-wave-row:has(.ag-call:not([hidden])) {width:min(100%,370px);}
@@ -732,7 +735,6 @@ html, body {
   .ag-boss-art .ag-icon {width:20px;height:20px;}
   :is(.ag-forecast-art,.ag-forecast-mod) .ag-art {width:16px;height:16px;}
   #ui .ag-way .ag-face {width:17px;height:17px;}
-  .ag-streak {left:auto;right:0;top:104px;justify-items:end;}
   .ag-combo {gap:1px;padding:2px 4px;font-size:12px;}
   .ag-fever-ring {width:18px;height:18px;}
   .ag-fever .ag-meter {width:24px;}
@@ -821,6 +823,13 @@ html, body {
 /* An upright phone: the sheet spans the screen, so the skills unfold into one row above it (each button glides
    there with the sheet: ui/index.js moveSkills). Everywhere else the sheet leaves them their corner and they never move. */
 @media (max-width: 600px) and (min-height: 501px), (max-width: 600px) and (orientation:portrait) {
+  /* Keep the wave preview and notices out of the map and streak column. */
+  #ui {--streak-width:106px;}
+  .ag-hud {row-gap:8px;}
+  .ag-map-control {position:static;grid-column:3;grid-row:2;justify-self:end;}
+  .ag-streak {position:static;grid-column:1/-1;grid-row:3;justify-self:end;justify-items:end;gap:7px;max-width:var(--streak-width);}
+  .ag-combo {order:1;}
+  .ag-band {right:calc(var(--safe-r) + 6px + var(--streak-width) + 6px);}
   /* The label and the threats on the first line, the roads on their own line below (two at most). */
   .ag-preview {flex-wrap:wrap;row-gap:2px;}
   .ag-forecast-threats {order:1;flex:1 1 0;}
@@ -836,8 +845,17 @@ html, body {
   .ag-bottom:has(.ag-tray.open) .ag-skills {bottom:calc(var(--sheet-h,180px) + 10px);grid-template-columns:repeat(4,auto);}
   .ag-bottom:has(.ag-tray.open) .ag-skills > * {grid-area:auto;}
 }
+@media (min-width:601px) and (max-width:950px) and (max-height:500px) and (orientation:landscape) {
+  /* Stack the counters with the wallet so a multikill or active fever clears the wave notice. */
+  #ui {--streak-width:120px;}
+  .ag-hud {display:grid;justify-items:start;gap:8px;}
+  .ag-wallet,.ag-level,.ag-streak {position:static;}
+  .ag-streak {max-width:var(--streak-width);gap:7px;}
+  .ag-combo {order:1;}
+  .ag-band {left:calc(var(--safe-l) + 16px + var(--streak-width) + 6px);}
+}
 @media (max-height: 500px) and (orientation:landscape) {
-  .ag-streak {top:0;left:clamp(105px,17vw,158px);right:auto;justify-items:start;}
+  .ag-streak {top:0;left:clamp(105px,17vw,158px);}
   /* v2.1: a notice beside the wave row keeps a readable width (the forecast gives way while it shows), and
      the band grows to the notice's two or three lines instead of clipping its second half. */
   .ag-band:has(.ag-events:not([hidden]),.ag-reel:not([hidden])) {flex-direction:row;align-items:start;justify-content:center;

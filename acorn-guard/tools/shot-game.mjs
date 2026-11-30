@@ -154,7 +154,7 @@ async function captureCompactMap(page) {
       [s.hero.x,s.hero.z]=MAP.heroStart;
     },chapter);
     await page.waitForFunction(() => window.acornDock.state().phase==='build');
-    await page.waitForSelector('[aria-label="대장에게 돌아가기"][aria-pressed="true"]',{timeout:3000});
+    await page.getByRole('button',{name:'대장 보기',pressed:true}).waitFor({timeout:3000});
     for(const [width,height] of [[390,844],[740,360]]) {
       await page.setViewportSize({width,height});
       await delay(800);
@@ -194,6 +194,48 @@ async function captureCompactMap(page) {
   await page.waitForFunction(()=>window.compactHit,undefined,{polling:100,timeout:40000});
   await capture(page,'compact-midfight');
   if (framingFailures.length) throw new Error('Opening framing failed at widths '+framingFailures.join(', '));
+  await checkCompactHud(page);
+}
+async function checkCompactHud(page) {
+  await page.evaluate(() => window.freezeCapture());
+  const device = await page.context().newCDPSession(page);
+  for (const [width,height] of [[390,844],[320,568],[740,360]]) {
+    await page.setViewportSize({width,height});
+    const cutout = width > height ? {left:44,right:44,bottom:21} : {top:44,right:8,bottom:34,left:8};
+    for (const insets of [{},cutout]) {
+      await device.send('Emulation.setSafeAreaInsetsOverride',{insets});
+      for (const name of ['대장 보기','전체 보기']) {
+        const overview = name === '대장 보기';
+        const button = page.getByRole('button',{name,exact:true,pressed:overview});
+        await button.waitFor({timeout:3000});
+        const boxes = await page.evaluate(({overview,insets}) => {
+          const dock = window.acornDock, state = dock.state();
+          state.fever.t = overview ? 0 : 4;
+          state.stats.combo = 48;
+          dock.ui.update(state,.25);
+          dock.ui.handle([{type:'multiKill',count:48}]);
+          const parts = ['.ag-map','.ag-map-control label','.ag-fever','.ag-combo'];
+          const rects = parts.map(selector => document.querySelector(selector).getBoundingClientRect());
+          const neighbors = [...document.querySelectorAll('.ag-wallet,.ag-level,.ag-barn-pill,.ag-tools,.ag-wave-row,.ag-notice-slot,.ag-boss')]
+            .map(el => [el.className,el.getBoundingClientRect()]);
+          for (const [i,r] of rects.entries()) {
+            if (!r.width || !r.height || r.left < (insets.left || 0) || r.top < (insets.top || 0) ||
+                r.right > innerWidth-(insets.right || 0) || r.bottom > innerHeight-(insets.bottom || 0))
+              throw new Error('HUD outside safe area: '+parts[i]);
+            for (const [other,s] of neighbors) {
+              if (s.width && s.height && r.left<s.right && s.left<r.right && r.top<s.bottom && s.top<r.bottom)
+                throw new Error('HUD overlap: '+parts[i]+' and '+other);
+            }
+            neighbors.push([parts[i],r]);
+          }
+          return rects.map(r=>[r.x,r.y,r.width,r.height].map(v=>+v.toFixed(2)));
+        },{overview,insets});
+        console.log('HUD',width,height,insets,name,JSON.stringify(boxes));
+        if (overview) await page.locator('.ag-map-control label').click();
+        else await button.click();
+      }
+    }
+  }
 }
 async function captureCombat(page) {
   await page.setViewportSize({ width: 390, height: 844 });

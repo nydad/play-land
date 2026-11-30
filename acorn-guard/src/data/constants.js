@@ -4,7 +4,8 @@ export const DT = 1 / 60;
 export const NOMINAL_ENEMY_RADIUS = 0.5; // Representative body for lane coverage and panel DPS estimates.
 // v1.2: the hero controls the field. Throws stagger (slow) every target; damage grows
 // mildly per chapter; evolutions at evolveAt levels widen the controller kit.
-export const HERO = { speed: 7.2, dmg: 6, levelDmg: 0.15, chapterDmg: 1.4, rate: 2.2, range: 5.5, magnet: 3.6,
+export const HERO = { speed: 7.2, dmg: 6, levelDmg: 0.5, chapterDmg: 0.5, damageStageCap: 8, levelAura: 0.1,
+  rate: 2.2, range: 5.5, magnet: 3.6,
   reveal: 4.5, revealLinger: 1, auraR: 4.5, cheer: 0.25, wakeR: 2.2, wakeTime: 0.3,
   stagger: 0.15, staggerEvolved: 0.25, staggerTime: 1.5, bossStagger: 0.5,
   evolveAt: Object.freeze([5, 10, 15, 20]), flinch: 0.4, flinchCooldown: 4 };

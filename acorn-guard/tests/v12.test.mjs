@@ -341,11 +341,12 @@ test('§20.14 / D18 owned-card helper adds stacks like stat()',()=>{
   const sim=createSim({seed:1}); assert.deepEqual(sim.cardEffects(),[]);
   // Offer cards say how many are owned and the cap.
   const data=field([{groups:[g('mouse',1,'N',100)]}]); data.TUNING.xpBase=1;
-  const game=createSim({data}); ok(game,{type:'skipIntro'}); game.state.hero.xp=5; ticks(game,1);
+  const save=createSim({data}).save(); save.checkpoints.wave.perks.pending=1;
+  const game=createSim({data,save}); ok(game,{type:'skipIntro'});
   assert.ok(game.state.perks.offer.cards.every(card=>card.owned===0 && card.max>=1));
 });
 
-test('§20.15 staggering throws: 15 % for 1.5 s, bosses half, damage ×1.4 per chapter',()=>{
+test('§20.15 staggering throws: 15 % for 1.5 s, bosses half, damage grows gently per stage',()=>{
   const c=arena(), e=mob(c,'mouse',10), boss=mob(c,'boar',40);
   Object.assign(c.s.hero,{x:e.x+1,z:e.z});
   act(c);
@@ -357,7 +358,7 @@ test('§20.15 staggering throws: 15 % for 1.5 s, bosses half, damage ×1.4 per c
   hit(c,boss,{...payload(c,'hero','hero',null,1,'phys',true,'hero'),stagger:HERO.stagger,staggerT:HERO.staggerTime},boss.x,boss.z);
   near(boss.slow,HERO.stagger*HERO.bossStagger);
   const damage=ch=>{ const a=arena(ch); return import('../src/sim/combat.js').then(m=>m.heroDamage(a)); };
-  return Promise.all([damage(1),damage(3)]).then(([one,three])=>near(three/one,HERO.chapterDmg**2));
+  return Promise.all([damage(1),damage(3)]).then(([one,three])=>near(three-one,2*HERO.chapterDmg));
 });
 
 function honeyGame(enemies) {

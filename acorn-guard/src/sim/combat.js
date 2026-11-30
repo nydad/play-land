@@ -522,7 +522,8 @@ export function barrage(c) {
 // ---- Hero controller (v1.2) ----
 export function heroDamage(c) {
   const h=c.s.hero;
-  return stat(c,'heroStat','dmg',HERO.dmg*(1+HERO.levelDmg*(h.level-1))*HERO.chapterDmg**(Math.max(1,c.s.chapter)-1));
+  const levels=Math.min(h.level,HERO.evolveAt.at(-1))-1, stages=Math.min(c.s.chapter,HERO.damageStageCap)-1;
+  return stat(c,'heroStat','dmg',HERO.dmg+levels*HERO.levelDmg+stages*HERO.chapterDmg);
 }
 function heroPayload(c) { return payload(c,'hero','hero',null,heroDamage(c),'phys',true,'hero'); }
 export function honeyRadius(c) {

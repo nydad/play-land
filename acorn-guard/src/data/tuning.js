@@ -26,7 +26,9 @@ export const TUNING = {
   // crow king in 4, king beetle in 5) at its base HP times this.
   returnBossHp: [1, 3.2, 1.3, 1.6, 1.1],
   speedMul: [1.05, 1.28, 1.35, 1.22, 1.29],
-  xpBase: 342, xpGrowth: 1.155,
+  // Stage of each evolution. Price the intervening levels from the authored waves' kill XP.
+  // A numeric xpBase still selects a fixed starting price for standalone forests.
+  xpBase: [1, 3, 5, 7], xpGrowth: 1.16,
   ultCost: [3700, 4030, 5720, 13650, 15860],
   treeMul: [0.75, 0.8, 0.86, 0.92, 0.96],
 };

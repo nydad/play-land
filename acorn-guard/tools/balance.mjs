@@ -5,6 +5,7 @@ import { performance } from 'node:perf_hooks';
 import { pathToFileURL } from 'node:url';
 import { createSim, RULES_VERSION } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
+import { xpNext } from '../src/sim/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { WAVES } from '../src/data/waves.js';
 import { ENEMIES } from '../src/data/enemies.js';
@@ -237,11 +238,12 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
   const relevant=chapters.filter(c=>c.chapter>=start);
   const finished=relevant.at(-1)?.chapter===end && relevant.at(-1)?.result==='clear';
   const selectedWaves=waves.filter(w=>w.ch>=start);
+  const xpContext={data:{WAVES,TUNING:tuning}};
   return {seed,skill,chapters:relevant,waves:probe?[]:selectedWaves,seconds:relevant.length?f(seconds-firstSelected,2):0,
     simSeconds:seconds,losses:selectedLosses,warmupLosses:losses-selectedLosses,stoppedAt:s.chapter,finished,level:s.hero.level,
     maxWaveRetries:Math.max(0,...retriesByWave.values()),
     ups:s.hero.level-levelStart,firstLevel,failures,coverage,perks:s.stats.picks,leaks:selectedWaves.reduce((n,w)=>n+w.leaks,0),
-    xpEarned:Array.from({length:s.hero.level-1},(_,i)=>Math.round(tuning.xpBase*tuning.xpGrowth**i)).reduce((a,b)=>a+b,0)+s.hero.xp};
+    xpEarned:Array.from({length:s.hero.level-1},(_,i)=>xpNext(xpContext,i+1)).reduce((a,b)=>a+b,0)+s.hero.xp};
 }
 
 async function pool(jobs) {
@@ -426,8 +428,9 @@ async function tuneKey() {
   return hash.update(program.slice(program.indexOf('function snapshot('),program.indexOf('async function pool('))).digest('hex');
 }
 function prefixKey(tuning,ch) {
-  // Future chapters have no effect on earlier combat, purchases or bot inputs.
-  return JSON.stringify(Object.entries(tuning).map(([key,value])=>[key,Array.isArray(value)?value.slice(0,ch):value]));
+  // Evolution prices also depend on the counts in the next milestone's stage.
+  return JSON.stringify(Object.entries(tuning).map(([key,value])=>
+    [key,Array.isArray(value) && key!=='xpBase' && key!=='countMul' ? value.slice(0,ch) : value]));
 }
 // Search around the installed curve. A count change preserves the spawn span when
 // possible, so a harder crowd does not automatically make the campaign longer.

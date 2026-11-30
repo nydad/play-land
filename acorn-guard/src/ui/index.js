@@ -36,8 +36,8 @@ const abilities={roar:'포효해요',charge:'돌진해요',burrow:'땅속에 숨
 const phaseAbilities=new Set(['shell','takeoff','enrage']);
 const noticePriority={toast:1,intro:1,banner:2,ability:2,modifier:3,lucky:3,resist:4,boss:4,fever:4,jackpot:4,reel:4,evolve:4,bite:5};
 // Controller evolutions at hero levels 5, 10, 15 and 20 (CONTRACT §20.17).
-const evolutions={1:['대장이 자랐어요! · 끈끈한 솔방울','맞은 적이 25% 느려져요'],2:['대장이 자랐어요! · 두 갈래 솔방울','솔방울 하나가 두 적을 맞혀요'],
-  3:['대장이 자랐어요! · 멈칫 솔방울','정예와 보스가 잠깐 멈칫해요'],4:['대장이 자랐어요! · 큰 꿀단지','꿀단지가 더 넓고 오래가요']};
+const improvements={aura:['응원 반경','m'],slow:['던지기 둔화','%'],targets:['던지기 대상','마리'],
+  flinch:['정예·보스 멈칫','초'],honey:['꿀단지 반경','m']};
 const shortNames={sling:'새총',cannon:'대포',tree:'나무',trap:'낙엽 덫',fountain:'분수',hive:'벌집',shroom:'번개 버섯',mirror:'햇살 거울'};
 // A tower without a short name (a new family) is called by its data name.
 const towerName=f=>shortNames[f] ?? TOWERS[f]?.name ?? f;
@@ -74,7 +74,7 @@ const SKELETON=`
   <div class="ag-danger" aria-hidden="true"></div>
   <header class="ag-hud" aria-label="수비 상황">
     <div class="ag-wallet" aria-label="가진 도토리">${icon('acorn')}<b></b></div>
-    <div class="ag-level">${icon('hero')}<b></b><span class="ag-meter" aria-label="경험치"><i></i></span></div>
+    <div class="ag-level">${icon('hero')}<b></b><span class="ag-meter" aria-label="경험치"><i></i></span><small class="ag-card-wait" role="status" hidden></small></div>
     <div class="ag-barn-pill">${icon('barn')}<div><b></b><span class="ag-hp-line"><span class="ag-meter"><i></i></span><small></small></span><span class="ag-boss-hp" hidden><small role="status"></small><span class="ag-meter"><i></i></span></span></div></div>
     <div class="ag-tools"><button type="button" class="ag-speed" aria-keyshortcuts="G"></button><button type="button" class="ag-audio"></button><button type="button" class="ag-pause" aria-label="잠깐 쉬어요">${icon('pause')}</button></div>
     <button type="button" class="ag-map" aria-label="숲 전체 보기" aria-pressed="false"><canvas aria-hidden="true"></canvas><span aria-hidden="true">지도</span></button>
@@ -118,6 +118,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const find=cls=>root.querySelector('.ag-'+cls);
   const game=find('game'),wallet=find('wallet'),moneyNum=wallet.lastElementChild,level=find('level'),barn=find('barn-pill');
   const xpBar=level.querySelector('i'),levelText=level.querySelector('b'),hpBar=barn.querySelector('i'),barnText=barn.querySelector('b'),hpText=barn.querySelector('small');
+  const cardWait=find('card-wait');
   const audio=find('audio'),map=find('map'),call=find('call'),preview=find('preview'),boss=find('boss'),ult=find('ult'),combo=find('combo');
   const eventBox=find('events'),edge=find('edge'),danger=find('danger'),trayNode=find('tray'),honey=find('honey');
   const rally=find('rally'),log=find('log'),hpMeter=hpBar.parentElement,speed=find('speed'),skills=find('skills'),bottom=find('bottom');
@@ -538,10 +539,12 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'logRoll':pulse(log);haptic(18);slow=0;break;
       // Said once the field is back in view: a retried opening wave shows the chapter briefing first.
       case 'retryGift':supply=e.amount;break;
-      case 'heroEvolve': {
-        const [title,desc]=evolutions[e.stage] || ['대장이 자랐어요!',''];
-        enqueue(title,desc,'evolve','evolve',{overModal:true,duration:2600});
-        haptic(30);break;
+      case 'levelUp': {
+        const {stat,from,to}=e.improvement,[name,unit]=improvements[stat];
+        const value=n=>Number(n.toFixed(2))+unit;
+        enqueue('대장 Lv.'+e.level,name+' '+value(from)+' → '+value(to),'evolve','evolve',
+          {overModal:true,duration:2200,ttl:Infinity});
+        haptic(30);slow=0;break;
       }
       case 'lost':clearNotices();screens.recordLoss(e.reason);break;
       case 'combo':if(shouts[e.count]) enqueue(e.count+' 연속!',shouts[e.count],'star');break;
@@ -550,7 +553,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'explode':if(e.power>=.6) haptic(18);break;
       case 'reject':
         // A pad exit or frozen phase already releases a hold in the simulation.
-        if(e.reason==='skillLocked') toast(K.SKILL_CHAPTER[e.cmd]+'스테이지에서 배우는 기술이에요');
+        if(e.reason==='skillLocked') toast('스테이지 '+K.SKILL_CHAPTER[e.cmd]+'에서 배우는 기술이에요');
         else if(skillRejects[e.cmd]) {
           const lines=skillRejects[e.cmd];
           toast(e.reason==='cooldown' && e.cmd==='rally' && live.hero.rallyT>0 ? lines.active : lines[e.reason] || lines.cooldown);
@@ -677,6 +680,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     label(hpText,shownHp+'/'+live.barn.maxHp);bar(hpBar,hp/live.barn.maxHp);
     flag(barn,'low',live.barn.hp<30);flag(edge,'low',live.barn.hp<30);
     label(levelText,'Lv.'+h.level);bar(xpBar,h.xp/h.xpNext);
+    const pending=live.perks.pending;
+    visible(cardWait,pending>0 && !live.perks.offer);
+    if(pending) label(cardWait,'카드 '+pending+'장 대기');
     const xpTitle='경험치 '+h.xp+' / '+h.xpNext;
     if(level.title!==xpTitle) level.title=xpTitle;
     visible(call,(w.canCall || live.phase==='build') && w.next!=null);

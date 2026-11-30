@@ -1752,12 +1752,14 @@ test('one free reroll replaces the offer, rejects stale IDs and refills next cha
   data.WAVES[0]=[wave(group('boar',1,'L',1))];
   const sim=createSim({data}), s=sim.state;
   sample(sim,{type:'skipIntro'}); s.hero.xp=s.hero.xpNext; ticks(sim,1);
+  until(sim,()=>s.phase==='perk');
   const original=s.perks.offer; sim.drainEvents();
   sample(sim,{type:'reroll',offerId:original.id});
   assert.equal(s.perks.rerolls,0); assert.equal(s.perks.pending,1); assert.equal(s.phase,'perk');
   const fresh=s.perks.offer;
   assert.notEqual(fresh.id,original.id); assert.equal(new Set(fresh.cards.map(c=>c.id)).size,3);
-  assert.deepEqual(sim.drainEvents(),[{type:'perkOffer',offerId:fresh.id,cards:fresh.cards}]);
+  assert.deepEqual(sim.drainEvents(),[{type:'perkOffer',offerId:fresh.id,cards:fresh.cards},
+    {type:'checkpoint',kind:'wave'},{type:'checkpoint',kind:'chapter'}]);
   assert.equal(sim.cmd({type:'pickPerk',offerId:original.id,index:0}).reason,'staleOffer');
   assert.equal(sim.cmd({type:'reroll',offerId:fresh.id}).reason,'noReroll');
   sample(sim,{type:'pickPerk',offerId:fresh.id,index:0}); until(sim,()=>s.phase==='chapterClear');
@@ -1768,9 +1770,11 @@ test('bot rerolls follow planned families, all-common offers and lazy play',()=>
   const weak=['magnet','speed','auraRange'], planned=['slingRate','speed','auraRange'], rare=['cheer','speed','magnet'];
   const cases=[['good',weak,0],['good',planned,1],['normal',planned,0],['normal',rare,1],['lazy',weak,1],['good',planned,0,true]];
   for (const [skill,ids,rerolls,compact] of cases) {
-    const sim=compact ? padGame() : createSim({seed:9});
+    const data=compact ? quietField() : undefined;
+    const save=createSim({seed:9,data}).save();
+    save.checkpoints.wave.perks.pending=1;
+    const sim=createSim({data,save});
     if (sim.state.phase==='chapterIntro') sample(sim,{type:'skipIntro'});
-    sim.state.hero.xp=sim.state.hero.xpNext; ticks(sim,1);
     sim.state.perks.offer.cards=ids.map(id=>PERKS.find(card=>card.id===id));
     createBot(sim,{skill}).tick(DT);
     assert.equal(sim.state.perks.rerolls,rerolls); assert.equal(sim.state.phase==='perk',rerolls===0);
@@ -2086,11 +2090,11 @@ test('combat saturates kill, leak and level counters before emitting events', ()
   cp.hero.level = ceiling;
   cp.hero.xp = 1e15 - 1;
   const sim = createSim({ data, save });
-  until(sim, () => sim.state.phase === 'perk');
+  until(sim, () => sim.state.perks.pending>0);
   const events = sim.drainEvents();
   assert.ok(events.some(e => e.type === 'kill'));
   assert.equal(events.find(e => e.type === 'levelUp').level, ceiling);
-  sample(sim, { type: 'pickPerk', offerId: sim.state.perks.offer.id, index: 0 });
+  assert.equal(sim.state.perks.offer,null);
   until(sim, () => sim.state.phase === 'lost');
   assert.ok(sim.drainEvents().some(e => e.type === 'leak'));
   for (const row of [sim.state.stats, sim.state.stats.chapterStats]) {

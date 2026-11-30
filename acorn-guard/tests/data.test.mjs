@@ -36,24 +36,26 @@ test('chapter-one weasels arrive as spaced runners after their lesson',()=>{
   waves[0][3].groups.find(g=>g.enemy==='weasel').minInterval=-1;
   assert.ok(checkWaves(waves).some(e=>e.includes('invalid minInterval')));
 });
-test('ultCost accepts a positive number or five positive chapter costs',()=>{
-  for (const ultCost of [200,[100,200,300,400,500]]) assert.deepEqual(checkTuning({...TUNING,ultCost}),[]);
-  for (const ultCost of [0,Infinity,[100],[1,2,3,4,5,6],[1,2,3,4,0],[1,2,3,4,NaN],Array(5)])
+test('ultCost accepts a positive number or one positive cost per authored stage',()=>{
+  const costs=CHAPTERS.map((_,i)=>100*(i+1));
+  for (const ultCost of [200,costs]) assert.deepEqual(checkTuning({...TUNING,ultCost}),[]);
+  for (const ultCost of [0,Infinity,costs.slice(1),[...costs,100],costs.with(-1,0),costs.with(-1,NaN),Array(costs.length)])
     assert.deepEqual(checkTuning({...TUNING,ultCost}),['tuning ultCost']);
 });
-test('speedMul is optional and accepts five positive chapter speeds',()=>{
+test('speedMul is optional and accepts a positive speed per stage',()=>{
   const tuning={...TUNING};
   delete tuning.speedMul;
   assert.deepEqual(checkTuning(tuning),[]);
-  assert.deepEqual(checkTuning({...tuning,speedMul:[1,1.1,1.2,1.3,1.4]}),[]);
-  for (const speedMul of [1.15,null,[1,2,3,4],Array(5),[1,1,0,1,1],[1,1,1,Infinity,1]])
+  const speeds=CHAPTERS.map((_,i)=>1+i/10);
+  assert.deepEqual(checkTuning({...tuning,speedMul:speeds}),[]);
+  for (const speedMul of [1.15,null,speeds.slice(1),Array(speeds.length),speeds.with(-1,0),speeds.with(-1,Infinity)])
     assert.deepEqual(checkTuning({...tuning,speedMul}),['tuning speedMul']);
 });
 test('story chapter multipliers produce finite, ordered spawn schedules',()=>{
   for (const key of ['countMul','coinMul','chapterHpMul','bossHpMul','intervalMul']) {
     const values=TUNING[key];
     if (key==='intervalMul' && values===undefined) continue;
-    assert.equal(values.length,5,key);
+    assert.equal(values.length,CHAPTERS.length,key);
     for (const value of values) assert.ok(Number.isFinite(value) && value>0,key+' '+value);
   }
   WAVES.forEach((chapter,i)=>chapter.forEach((wave,w)=>{

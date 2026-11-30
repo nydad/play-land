@@ -1,3 +1,4 @@
+import { bossTracker } from '../tools/fun-metrics.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateData, checkMap, checkCoverage, checkTuning, checkWaves, checkPressure, openingPlot } from '../tools/validate-data.mjs';
@@ -241,4 +242,15 @@ test('twenty transformations use stationary reduced-motion marks or at most thre
   assert.deepEqual([stars.length,rings.length],[3,3]);
   transformCue(fx,0,0,false,0.65,expires);
   assert.deepEqual([stars.length,rings.length],[4,4]);
+});
+
+test('overlapping boss fights retain separate damage, slow time and terminal results',()=>{
+  const tracker=bossTracker(), row={bosses:[],margins:[],bossTicks:0,bossSlowTicks:0};
+  for (const [id,type] of [[11,'boar'],[12,'moleking']])
+    tracker.spawn({id,enemy:type},{type,pathId:'N',hp:30,slow:id===11?1:0,d:20},row);
+  tracker.hit({id:11,dmg:5,by:'ult'}); tracker.hit({id:12,dmg:9,by:'tower'});
+  tracker.sample(row,1); tracker.finish(11,'kill',row,5); tracker.sample(row,1);
+  tracker.hit({id:12,dmg:3,by:'hero'}); tracker.finish(12,'leak',row,5);
+  assert.deepEqual(row.bosses.map(f=>[f.type,f.result,f.damage,f.ultDamage]),[['boar','kill',5,5],['moleking','leak',12,0]]);
+  assert.equal(row.bossTicks,3); assert.equal(row.bossSlowTicks,1); assert.equal(row.margins.length,1);
 });

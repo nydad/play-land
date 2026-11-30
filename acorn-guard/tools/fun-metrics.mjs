@@ -117,6 +117,41 @@ function costToMax(s) {
   return empty ? Infinity : total;
 }
 
+export function bossTracker() {
+  const active=new Map();
+  return {
+    spawn(e,enemy,row) {
+      const fight={type:e.enemy,result:'interrupted',damage:0,ultDamage:0,progress:null};
+      active.set(e.id,{enemy,fight}); row.bosses.push(fight);
+    },
+    hit(e,explosion) {
+      const fight=active.get(e.id)?.fight;
+      if (!fight) return;
+      fight.damage+=e.dmg;
+      if ((e.by ?? (e.dtype==='blast' ? explosion : null))==='ult') fight.ultDamage+=e.dmg;
+    },
+    finish(id,result,row,chapter) {
+      const entry=active.get(id);
+      if (!entry) return;
+      const {fight,enemy}=entry;
+      fight.result=result;
+      if (result==='kill' && enemy) {
+        const length=pathLengths.get(enemy.pathId), speed=ENEMIES[enemy.type].speed*(TUNING.speedMul?.[chapter-1]??1);
+        fight.progress=100*enemy.d/length;
+        row.margins.push((length-enemy.d)/speed);
+      }
+      active.delete(id);
+    },
+    sample(row,n) {
+      for (const {enemy} of active.values()) if (enemy?.hp>0) {
+        row.bossTicks+=n;
+        if (enemy.slow>0) row.bossSlowTicks+=n;
+      }
+    },
+    reset() { active.clear(); },
+  };
+}
+
 function play({ seed: index, skill, from = 1 }, supported) {
   const seed = index + from - 1;
   // v2: the game buys upgrades with a button, so the bots do too (they press it on their target pad).
@@ -127,7 +162,8 @@ function play({ seed: index, skill, from = 1 }, supported) {
   const features = new Set(supported);
   if (typeof s.perks?.rerolls === 'number') features.add('reroll');
   let ticks = 0, row, latest = 0, cast = null, feverOn = false;
-  let wallet = s.money, capital = 0, maxCost = 0, liveBoss = null;
+  let wallet = s.money, capital = 0, maxCost = 0;
+  const fights=bossTracker();
   let boostBefore = 0, boostRate = 0;
   const towerCapital = () => s.towers.reduce((v, t) => v + t.invested, 0) + s.plots.reduce((v, p) => v + p.paid, 0);
 
@@ -148,7 +184,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
         case 'checkpoint': checkpoint = true; break;
         case 'reset':
           reset = true;
-          liveBoss = null;
+          fights.reset();
           cast = null;
           origins.clear();
           latest = s.wave.latest;
@@ -171,11 +207,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
           const enemy = s.enemies.find(enemy => enemy.id === e.id);
           const wave = e.wave ?? enemy?.wave ?? latest;
           origins.set(e.id, wave);
-          if (e.boss) {
-            const fight = { type: e.enemy, result: 'interrupted', damage: 0, ultDamage: 0, progress: null };
-            row.bosses.push(fight);
-            liveBoss = { id: e.id, enemy, fight };
-          }
+          if (e.boss) fights.spawn(e,enemy,row);
           if (e.enemy === 'toad') {
             features.add('toad');
             bump(row.counts, 'toads');
@@ -186,25 +218,11 @@ function play({ seed: index, skill, from = 1 }, supported) {
         case 'explode': explosion = e.kind; break;
         case 'hit': case 'dot':
           if (e.type === 'hit') row.hits++;
-          if (e.id === liveBoss?.id) {
-            liveBoss.fight.damage += e.dmg;
-            // On older rules every blast hit is inside an ordered explode
-            // block. Cannons, shards and chain pops each emit their own block.
-            if ((e.by ?? (e.dtype === 'blast' ? explosion : null)) === 'ult') liveBoss.fight.ultDamage += e.dmg;
-          }
+          fights.hit(e,explosion);
           break;
         case 'kill':
           row.kills++;
-          if (e.id === liveBoss?.id) {
-            const { enemy, fight } = liveBoss;
-            fight.result = 'kill';
-            if (enemy) {
-              const length = pathLengths.get(enemy.pathId), speed = ENEMIES[enemy.type].speed * (TUNING.speedMul?.[s.chapter - 1] ?? 1);
-              fight.progress = 100 * enemy.d / length;
-              row.margins.push((length - enemy.d) / speed);
-            }
-            liveBoss = null;
-          }
+          fights.finish(e.id,'kill',row,s.chapter);
           if (e.enemy === 'toad') bump(row.counts, 'toadKills');
           if (row.firstKill === null && row.firstWave !== null && (e.wave ?? origins.get(e.id)) === row.firstWave)
             row.firstKill = (ticks - row.firstWaveAt) * step;
@@ -221,7 +239,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
           if (e.effective) row.honeyEffective++;
           break;
         case 'bossLeak':
-          if (e.id === liveBoss?.id) { liveBoss.fight.result = 'leak'; liveBoss = null; }
+          fights.finish(e.id,'leak',row,s.chapter);
           break;
         case 'perkPick': pricesChanged = true; break;
         case 'boost':
@@ -339,10 +357,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
         if (maxable) row.maxableTicks += n;
         if (activeFever) row.feverTicks += n;
         if (s.hero.moving) row.moved += n;
-        if (liveBoss?.enemy && liveBoss.enemy.hp > 0) {
-          row.bossTicks += n;
-          if (liveBoss.enemy.slow > 0) row.bossSlowTicks += n;
-        }
+        fights.sample(row,n);
         row.meters += Math.hypot(s.hero.x - x, s.hero.z - z);
         bump(row.crowd, s.enemies.length);
       }

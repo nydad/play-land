@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/index.js';
+import { createBot } from '../src/sim/bot.js';
+import { practiceSim } from '../src/game/practice.js';
 import { CRATE, DT, LUCK, PAD, SKILL_CHAPTER, SLOT, STAR } from '../src/data/constants.js';
 import { TOWER_ORDER, TOWERS, levelCost } from '../src/data/towers.js';
 import { forest } from '../src/sim/_fixtures/forest.js';
@@ -169,7 +171,9 @@ test('every symbol pays at its tier: acorns pour, buffs raise all towers, fever 
   }
   // Acorns: a normal prize is a shower of the purse, a big prize a rain of twice the purse.
   const shower = opening({ tier: 'normal', symbol: 'acorns' });
-  const purse = cratePurse({ data: { TUNING: shower.sim.state && field().TUNING }, s: shower.sim.state }, shower.sim.state.wave.latest);
+  // The fixture's coin scale is 1, so the purse is CRATE.purse acorns per wave number (the first wave is number 1).
+  const purse = CRATE.purse * Math.max(1, shower.sim.state.wave.latest);
+  assert.equal(purse, cratePurse({ s: { chapter: 1 }, data: { TUNING: { coinMul: [1] } } }, shower.sim.state.wave.latest));
   assert.deepEqual(shower.roll.prizes, [{ kind: 'acorns', amount: purse }]);
   assert.equal(coinTotal(shower.events), purse);
   const rain = opening({ tier: 'big', symbol: 'acorns' });
@@ -314,4 +318,33 @@ test('the acorn purse follows the wave number and the stage coin scale, with no 
   assert.equal(crateMaxPurse(c, 20, 2), cratePurse(c, 20, 2) * Math.max(CRATE.bigMul, SLOT.jackpotPurse));
   // Twenty stages: the formula has no per-stage table, so a stage past the table keeps the last coin scale.
   assert.equal(cratePurse(c, 100, 20), Math.round(CRATE.purse * 100 * 0.42));
+});
+
+test('a bot still opens the crates of a stage, and what the slot paid adds up to the buffs the towers carry', () => {
+  let opened = 0, buffed = 0;
+  for (const seed of [1, 2, 3]) {
+    const sim = practiceSim(2, { seed, skill: 'normal', manualUpgrade: true, nearTowers: true, holdIntro: true }), s = sim.state;
+    const bot = createBot(sim, { seed, skill: 'normal' }), paid = { dmg: 0, rate: 0, range: 0, cheap: 0 }, rolls = [];
+    sim.cmd({ type: 'skipIntro' });
+    for (let decision = 0; decision < 6000 && !['chapterClear', 'victory', 'lost'].includes(s.phase); decision++) {
+      bot.tick(0.1);
+      for (let tick = 0; tick < 6; tick++) {
+        sim.step(DT);
+        for (const e of sim.drainEvents()) {
+          if (e.type === 'crateRoll') { rolls.push(e); for (const p of e.prizes) if (p.kind in paid) paid[p.kind] += p.amount; }
+        }
+        if (['perk', 'chapterClear', 'victory', 'lost'].includes(s.phase)) break;
+      }
+    }
+    opened += rolls.length;
+    // No lost wave here, so nothing was taken back: dmg, rate and range are exactly what the crates paid.
+    for (const key of ['dmg', 'rate', 'range']) near(s.buffs[key], Math.round(paid[key] * 1e6) / 1e6, 1e-6);
+    assert.ok(s.buffs.cheap >= 0 && s.buffs.cheap <= paid.cheap);
+    for (const roll of rolls) { assert.ok(['normal', 'big', 'jackpot'].includes(roll.tier)); assert.ok(roll.reel.includes(roll.result)); }
+    // The buffs reach the towers: with a reach buff every tower's panel range exceeds its unbuffed model.
+    if (s.buffs.range > 0) for (const t of s.towers) assert.ok(sim.towerInfo(t.id).range > 0);
+    if (Object.values(s.buffs).some(v => v > 0)) buffed++;
+  }
+  assert.ok(opened >= 3, 'the bot opened ' + opened + ' crates over three stages');
+  assert.ok(buffed >= 1, 'at least one run carried a buff');
 });

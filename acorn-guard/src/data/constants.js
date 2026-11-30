@@ -148,7 +148,7 @@ export const CRATE = { minTime: 90, maxTime: 140, firstMin: 45, firstMax: 70, tt
 //   from SKILL_CHAPTER.ult. Buffs are a percentage or metres, never per stage, so they read the same in a twenty-stage run.
 export const SLOT = Object.freeze({
   symbols: Object.freeze(['acorns','dmg','rate','range','cheap','fever','ult']),
-  weights: Object.freeze({ acorns: 26, dmg: 15, rate: 15, range: 15, cheap: 13, fever: 8, ult: 8 }),
+  weights: Object.freeze({ acorns: 30, dmg: 12, rate: 12, range: 12, cheap: 14, fever: 10, ult: 10 }),
   tiers: Object.freeze([{ id: 'normal', weight: 70, mul: 1 }, { id: 'big', weight: 25, mul: 2 }, { id: 'jackpot', weight: 5, mul: 1 }]),
   size: Object.freeze({ dmg: 0.05, rate: 0.05, range: 0.5, cheap: 3 }),
   cap: Object.freeze({ dmg: 0.5, rate: 0.3, range: 3, cheap: 12 }),

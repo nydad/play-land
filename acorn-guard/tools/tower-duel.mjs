@@ -1,7 +1,11 @@
 // Tower duel: one tower beside a straight road, a saturating stream of one animal type, real combat.
 // Prints the effective damage per second (capped at the HP each hit removes) per family, level and
 // branch, per 100 acorns invested, and relative to the cannon at the same level.
-//   node tools/tower-duel.mjs [--level=5] [--scenarios=beetle,hedgehog,...] [--seconds=60]
+// Then, per animal type, the best branch per 100 acorns (top three and the winner's margin), which rows win or are weak
+// (<= 30 % of the column's best) and each family's wins, and the pair gains: a tower's damage with a partner beside it over
+// its damage alone (the pairings of SYNERGY, plus what the hornet's melt and the jet's push give). tests/roles.test.mjs pins
+// the structure: every type has its own best branch, no branch wins three types, every family wins one.
+//   node tools/tower-duel.mjs [--level=5] [--scenarios=beetle,hedgehog,...] [--seconds=60] [--pairs=no]
 import { pathToFileURL } from 'node:url';
 import { createSim } from '../src/sim/index.js';
 import { MAP } from '../src/data/map.js';

@@ -647,29 +647,29 @@ test('the slot never joins the notice queue: a crate roll goes straight to its o
   assert.match(source,/makeSlot\(\{reduced,covered:\(\)=>game\.inert \|\| game\.hidden \|\| document\.hidden/);
 });
 
-test('a full mobile number pool preserves blast sums, boss hits, bites, purchases and multi-kills', t => {
-  const labels = [];
-  let clears = 0;
-  const makeCanvas = () => ({
-    style: {}, width: 1, height: 1, setAttribute() {}, after() {},
+// A canvas whose 2D context only counts what is asked of it: the glyph atlas paints through it, nothing else does.
+function stubCanvas(counts = {}) {
+  return () => ({
+    width: 1, height: 1,
     getContext: () => ({
-      setTransform() {}, drawImage() {}, fillText() {},
-      clearRect(x, y, width, height) { if (width === 390 && height === 844) clears++; },
-      measureText: text => ({ width: text.length * 12 }),
-      strokeText: text => labels.push(text),
+      clearRect() {}, measureText: text => ({ width: text.length * 12 }), beginPath() {}, moveTo() {}, lineTo() {},
+      quadraticCurveTo() {}, closePath() {}, stroke() {}, fill() {},
+      strokeText() { counts.text = (counts.text ?? 0) + 1; }, fillText() { counts.text = (counts.text ?? 0) + 1; },
+      getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
     }),
   });
-  globalThis.document = { createElement: makeCanvas };
-  globalThis.window = { devicePixelRatio: 3 };
-  t.after(() => { delete globalThis.document; delete globalThis.window; });
-  const ns = new Numbers(makeCanvas(), { project: () => ({x: 160, y: 480, onScreen: true}) }, true);
-  ns.setBudget(true, 1);
+}
+
+test('a full mobile number pool preserves blast sums, boss hits, bites, purchases and multi-kills', () => {
+  const ns = new Numbers(null, { project: () => ({x: 160, y: 480, onScreen: true}) }, true, stubCanvas());
+  ns.setBudget(true);
   ns.resize(390, 844);
-  assert.equal(ns.el.width, 390);
+  const texts = () => ns.snapshot().map(label => label.text);
   ns.add(999,0.3,1,1,2,'normal');
   ns.update(1/60); ns.draw();
-  assert.ok(labels.includes('0.3'));
+  assert.ok(texts().includes('0.3'));
   ns.update(2); ns.draw();
+  assert.equal(ns.glyphs, 0, 'nothing is drawn once every label has faded');
   const blast = {x: 1, z: 2};
   for (let id = 0; id < 250; id++) {
     ns.add(id, 1, 1, 1, 2, 'normal');
@@ -683,24 +683,25 @@ test('a full mobile number pool preserves blast sums, boss hits, bites, purchase
   ns.update(1 / 60);
   ns.draw();
   assert.ok(ns.active <= 28);
-  for (const text of ['498', '치명! 2', '37', '곳간 −1.5', '★3!', '×12!']) assert.ok(labels.includes(text), text);
-  const first = labels.length;
+  for (const text of ['498', '치명! 2', '37', '곳간 −1.5', '★3!', '×12!']) assert.ok(texts().includes(text), text);
+  const first = ns.glyphs;
+  assert.ok(first > 0 && first % 2 === 0, 'every glyph is an outline quad and a fill quad');
   ns.draw();
-  assert.equal(labels.length, first);
+  assert.equal(ns.glyphs, first);
   ns.update(2);
   ns.draw();
-  assert.equal(ns.el.style.visibility, 'hidden');
-  const last = clears;
-  for (let i = 0; i < 60; i++) ns.draw();
-  assert.equal(clears, last);
+  assert.equal(ns.glyphs, 0);
   ns.starMarks.push({x: 1, y: 1, z: 2, count: 4});
   ns.draw();
-  assert.equal(labels.at(-1), '★4');
-  assert.equal(ns.el.style.visibility, '');
+  assert.deepEqual(texts(), ['★4']);
+  assert.equal(ns.glyphs, 4, 'two glyphs, outline and fill');
   ns.reset();
+  assert.equal(ns.glyphs, 0);
   for (const id of [701,702]) ns.add(id,123,1,1,2,'normal');
   ns.draw();
-  assert.equal(labels.filter(label=>label==='123').length,1,'matching damage on two animals shares a raster');
+  const same=ns.pool.filter(n=>n.active && n.text==='123');
+  assert.equal(same.length,2,'two animals each show their own 123');
+  assert.equal(same[0].layout,same[1].layout,'and share one glyph layout');
 });
 
 test('winter snow emits at normal motion and stays still at reduced motion at both play speeds',()=>{

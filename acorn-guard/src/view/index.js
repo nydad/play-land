@@ -721,8 +721,7 @@ export function createView(canvas, options = {}) {
     digs = 0;
     barnPulsed = false;
     fx.beginFrame(stage.economy, stage.crowded);
-    const low = stage.quality === 'low' || (stage.quality === 'auto' && stage.level >= 4);
-    numbers.setBudget(stage.economy, low ? 1 : stage.economy ? 1.25 : 1.5, stage.crowded);
+    numbers.setBudget(stage.economy, stage.crowded);
     for (const w of s.wave.running) if (w.mod === 'gold') goldWaves.add(w.globalIndex);
     for (let i=0;i<pending.length;i++) {
       const e=pending[i];
@@ -802,10 +801,15 @@ export function createView(canvas, options = {}) {
       if (ready && !disposed) {
         stage.render(renderDt);
         numbers.draw();
+        if (numbers.glyphs) stage.drawOverlay(numbers.overlay, numbers.overlayCamera);
       }
     },
     worldToScreen(x, y, z) {
       return camera.project(x, y, z);
+    },
+    // The number and star labels placed in the last frame (text, centre in CSS pixels, opacity, size), for tools and tests.
+    numberLabels() {
+      return numbers.snapshot();
     },
     setOverview(on) {
       camera.overview = !!on;

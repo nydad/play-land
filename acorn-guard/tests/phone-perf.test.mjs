@@ -5,11 +5,14 @@ import { fileURLToPath } from 'node:url';
 import { createSim } from '../src/sim/index.js';
 import { practiceSim } from '../src/game/practice.js';
 import { TOWERS } from '../src/data/towers.js';
-import { BoxGeometry, Color, Matrix4, MeshBasicMaterial, PerspectiveCamera, Scene } from 'three';
+import { BatchedMesh, BoxGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, Scene } from 'three';
 import { Enemies } from '../src/view/enemies.js';
 import { Numbers } from '../src/view/numbers.js';
 import { readFileSync } from 'node:fs';
 import { Layer } from '../src/view/instances.js';
+import { steadyIndirect, RigBatches } from '../src/view/art.js';
+import { makePan } from '../src/ui/pan.js';
+import { enemyMemory, towerMemory, shotMemory, coinMemory } from '../src/sim/world.js';
 
 test('instance colors survive growth, skipped uploads and a mutable beam tint',()=>{
   const geometry=new BoxGeometry(), material=new MeshBasicMaterial();
@@ -91,29 +94,38 @@ test('animals off the screen cost a frustum test: no pose, no shadow mark, no in
   assert.deepEqual(count(crowd), { marks: 1, instances: 1 }, 'three hundred animals far from the camera add no work');
 });
 
-test('economy tiers blit a cached star label at whole pixels; the exact path repaints text when a label moves', t => {
-  let strokes = 0, blits = 0, wobble = 0;
-  const makeCanvas = () => ({
-    style: {}, width: 1, height: 1, setAttribute() {}, after() {},
-    getContext: () => ({ setTransform() {}, fillText() {}, clearRect() {}, measureText: text => ({ width: text.length * 12 }),
-      drawImage() { blits++; }, strokeText() { strokes++; } }),
-  });
-  globalThis.document = { createElement: makeCanvas };
-  globalThis.window = { devicePixelRatio: 3 };
-  t.after(() => { delete globalThis.document; delete globalThis.window; });
+test('number and star labels are instanced glyph quads in the game canvas: no 2D canvas over the game, no text painted per frame', () => {
+  const counts = {};
+  const makeCanvas = () => ({ width: 1, height: 1, getContext: () => ({ clearRect() {}, measureText: text => ({ width: text.length * 12 }),
+    beginPath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, closePath() {}, stroke() {}, fill() {},
+    strokeText() { counts.text = (counts.text ?? 0) + 1; }, fillText() { counts.text = (counts.text ?? 0) + 1; },
+    getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) }) });
+  let wobble = 0;
   const camera = { project: (x, y, z, out) => Object.assign(out, { x: x + wobble, y, onScreen: true }) };
-  const ns = new Numbers(makeCanvas(), camera, false);
-  const roll = frames => { for (let i = 0; i < frames; i++) { wobble += 0.37; ns.draw(); } };
-  ns.starMarks.push({ x: 100, y: 200, z: 0, count: 7 });
+  const ns = new Numbers(null, camera, false, makeCanvas);
   ns.resize(390, 844);
-  ns.setBudget(true, 1.25);
-  roll(40);
-  assert.equal(strokes, 1, 'forty moving frames painted the text once');
-  assert.ok(blits >= 40, 'every frame blits the cached raster');
-  const painted = strokes;
-  ns.setBudget(false, 1.5);
-  roll(40);
-  assert.ok(strokes - painted >= 10, 'the full-quality path repaints a label that sits between pixels');
+  ns.setBudget(true);
+  ns.starMarks.push({ x: 100, y: 200, z: 0, count: 7 });
+  const painted = counts.text;
+  assert.ok(painted > 0, 'the atlas is painted once, when it is made');
+  for (let i = 0; i < 60; i++) { wobble += 0.37; ns.draw(); }
+  assert.equal(counts.text, painted, 'sixty moving frames paint no text');
+  assert.equal(ns.glyphs, 4, 'one star label is two glyphs, each an outline and a fill');
+  // Damage numbers: every digit is a glyph; the draw order is every outline, then every fill.
+  ns.add(1, 4821, 0, 1, 0, 'normal');
+  ns.update(0.016); ns.draw();
+  const q = ns.quads, rows = q.data, stride = 13, n = ns.glyphs;
+  assert.equal(n, 4 + 8, 'the star label and the four digits');
+  assert.ok(Array.from({ length: n / 2 }, (_, i) => rows[i * stride + 12]).every(pass => pass === 1), 'outlines first');
+  assert.ok(Array.from({ length: n / 2 }, (_, i) => rows[(n / 2 + i) * stride + 12]).every(pass => pass === 0), 'then the fills');
+  assert.equal(counts.text, painted, 'a new number paints nothing either (its digits are in the atlas)');
+  assert.equal(q.geometry.instanceCount, n);
+  // The page lays nothing over the game: the canvas and the HUD are the only full-screen layers.
+  for (const file of ['../index.html', '../src/style.css', '../src/view/numbers.js']) {
+    const text = readFileSync(new URL(file, import.meta.url), 'utf8');
+    assert.ok(!/fx2d/.test(text), file + ' has no #fx2d');
+  }
+  assert.ok(!/getContext\('2d'\)/.test(readFileSync(new URL('../src/view/numbers.js', import.meta.url), 'utf8')));
 });
 
 test('the HUD asks the browser no :has() question outside the overlay panels', () => {
@@ -125,6 +137,117 @@ test('the HUD asks the browser no :has() question outside the overlay panels', (
     assert.ok(css.includes(cls) && ui.includes(cls), cls + ' is set by the UI and read by the style sheet');
 });
 
+test('field tags ride one panning layer and are rewritten only when they drift a pixel', () => {
+  let nodeWrites = 0;
+  const counted = () => ({ style: { value: undefined, set translate(v) { nodeWrites++; this.value = v; }, get translate() { return this.value; } } });
+  const layer = { style: {} }, tags = Array.from({ length: 9 }, counted);
+  const pan = makePan(layer);
+  const parse = style => (style.translate ?? '0px 0px').split(' ').map(parseFloat);
+  const shown = n => { const [lx, ly] = parse(layer.style), [x, y] = parse(n.style); return [lx + x, ly + y]; };
+  let worst = 0;
+  // The camera follows the hero: the whole field slides about two pixels a frame, the nearer tags a little faster.
+  for (let frame = 0; frame < 240; frame++) {
+    tags.forEach((n, i) => pan.put(n, 40 + 30 * i - 2.3 * (1 + 0.012 * i) * frame, 300 + 20 * i + 1.1 * (1 + 0.012 * i) * frame));
+    pan.flush();
+    tags.forEach((n, i) => {
+      const [x, y] = shown(n);
+      worst = Math.max(worst, Math.abs(x - Math.round(40 + 30 * i - 2.3 * (1 + 0.012 * i) * frame)), Math.abs(y - Math.round(300 + 20 * i + 1.1 * (1 + 0.012 * i) * frame)));
+    });
+  }
+  assert.ok(worst <= 1, 'a tag is never more than a pixel from where it belongs (' + worst + ')');
+  // Nine tags over 240 frames used to be 2160 writes; now each is placed once and rewritten when it drifts.
+  assert.ok(nodeWrites < 2160 / 4, 'tag writes: ' + nodeWrites);
+  // A tag that was hidden for a frame is placed outright and does not steer the layer.
+  const before = layer.style.translate;
+  const stray = tags[0];
+  tags.slice(1).forEach((n, i) => pan.put(n, 40 + 30 * (i + 1) - 2.3 * (1 + 0.012 * (i + 1)) * 240, 300 + 20 * (i + 1) + 1.1 * (1 + 0.012 * (i + 1)) * 240));
+  pan.flush();
+  pan.put(stray, 1000, 1000);
+  tags.slice(1).forEach((n, i) => pan.put(n, 40 + 30 * (i + 1) - 2.3 * (1 + 0.012 * (i + 1)) * 241, 300 + 20 * (i + 1) + 1.1 * (1 + 0.012 * (i + 1)) * 241));
+  pan.flush();
+  const [x, y] = shown(stray);
+  assert.deepEqual([x, y], [1000, 1000]);
+  assert.ok(Math.abs(parse(layer.style)[0] - parse({ translate: before })[0]) < 10, 'a tag placed from nowhere does not drag the layer (the camera moved two frames, about 5 px)');
+});
+
+test('a rig batch uploads its list of drawn instances only when the list changes, and idle parts upload no matrix', () => {
+  const material = new MeshBasicMaterial(), box = new BoxGeometry(1, 1, 1);
+  const mesh = new BatchedMesh(8, 64, 128, material);
+  const geometry = mesh.addGeometry(box), ids = [mesh.addInstance(geometry), mesh.addInstance(geometry)];
+  ids.forEach((id, i) => mesh.setMatrixAt(id, new Matrix4().makeTranslation(i * 3 - 1.5, 0, -10)));
+  steadyIndirect(mesh);
+  const camera = new PerspectiveCamera(40, 1, 0.1, 100);
+  camera.updateMatrixWorld(true);
+  const pass = () => mesh.onBeforeRender(null, null, camera, mesh.geometry, material);
+  const texture = mesh._indirectTexture, v0 = texture.version;
+  pass();
+  assert.ok(texture.version > v0, 'the first list is uploaded');
+  const v1 = texture.version;
+  for (let i = 0; i < 5; i++) pass();
+  assert.equal(texture.version, v1, 'five identical passes upload nothing');
+  assert.equal(mesh._multiDrawCount, 2);
+  mesh.setMatrixAt(ids[1], new Matrix4().makeTranslation(500, 0, -10));
+  pass();
+  assert.ok(texture.version > v1, 'a part leaving the view changes the list');
+  assert.equal(mesh._multiDrawCount, 1);
+  const v2 = texture.version;
+  pass();
+  assert.equal(texture.version, v2);
+  // A batch that outgrows its capacity (RigBatches doubles it) swaps in a new texture: the guard follows it, from its first list on.
+  mesh.setInstanceCount(32);
+  const grown = mesh._indirectTexture;
+  assert.notEqual(grown, texture, 'setInstanceCount made a new texture');
+  pass();
+  assert.ok(grown.version > 0, 'the new texture uploads its first list');
+  const v3 = grown.version;
+  for (let i = 0; i < 5; i++) pass();
+  assert.equal(grown.version, v3, 'and then stays steady');
+  // RigBatches.sync leaves the matrix texture alone for a part that did not move.
+  const scene = new Scene(), batches = new RigBatches(scene, null);
+  const root = new Group(), part = new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ vertexColors: true }));
+  part.geometry.setAttribute('color', part.geometry.attributes.position.clone());
+  root.add(part);
+  const record = batches.attach({ root, parts: {}, update() {} }, 'tower/test/1', true);
+  const matrices = record.nodes[0].mesh._matricesTexture, before = matrices.version;
+  for (let i = 0; i < 4; i++) batches.sync(record);
+  assert.equal(matrices.version, before, 'an idle rig writes no matrix');
+  root.position.x = 2;
+  batches.sync(record);
+  assert.ok(matrices.version > before, 'a moved part writes its matrix');
+});
+
+test('a phone presenting at 30 Hz drops the HUD loops that restyle every frame', () => {
+  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+  const renderer = readFileSync(new URL('../src/view/renderer.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../src/ui/index.js', import.meta.url), 'utf8');
+  // The view marks the page lean for a 30 Hz phone or the low setting, and clears it when the rung climbs back.
+  assert.match(renderer, /const lean = this\.quality === 'low' \|\| \(this\.quality === 'auto' && this\.mobile && hz < 60\)/);
+  assert.match(renderer, /classList\.toggle\('ag-lean', lean\)/);
+  // Every endless animation on the field HUD has a still twin under .ag-lean (rules about modal panels and the finale are not on the field).
+  const loops = [...css.matchAll(/([^{}]+)\{[^{}]*animation:[^;{}]*infinite[^;{}]*;/g)].map(m => m[1].trim());
+  const field = loops.filter(sel => /ag-skill|ag-ult|ag-fever\.near|ag-edge\.low|ag-barn-pill|ag-rally\.active|ag-alert\.crate|ag-pin\.crate/.test(sel));
+  assert.ok(field.length >= 6, 'found the field loops: ' + field.length);
+  const lean = css.split('.ag-lean').slice(1).join('.ag-lean');
+  for (const selector of ['ag-skill.ready', 'ag-fever.near', 'ag-edge.low', 'ag-barn-pill.low', 'ag-rally.active', 'ag-alert.crate', 'ag-pin.crate'])
+    assert.ok(lean.includes(selector), selector + ' has a lean override');
+  // The wallet's gain bounce (two animations every 160 ms while acorns come in) is skipped when lean.
+  assert.match(ui, /kind==='gain' && document\.documentElement\?\.classList\.contains\('ag-lean'\)/);
+});
+
+test('each kind of simulated body reads its side memory through its own accessor, and the wave modifier is looked up once per run', () => {
+  const kinds = [enemyMemory, towerMemory, shotMemory, coinMemory];
+  assert.equal(new Set(kinds).size, 4);
+  assert.equal(new Set(kinds.map(k => k.get)).size, 4, 'four functions: one shared accessor sees every body shape and goes megamorphic');
+  const body = {}; enemyMemory.set(body, { a: 1 });
+  assert.equal(enemyMemory.get(body).a, 1);
+  assert.deepEqual(Object.keys(body), [], 'the record stays out of snapshots and spreads');
+  const sim = createSim({ seed: 3 });
+  assert.equal(sim.state.enemies.length, 0);
+  const source = readFileSync(new URL('../src/sim/enemies.js', import.meta.url), 'utf8');
+  assert.match(source, /if \(e\.wave!==modWave\)/, 'moveEnemies reads the wave modifier when the wave changes');
+  assert.ok(!/c\.waveById\.get\(e\.wave\)\?\.mod==='rush'\?THREAT\.modRushSpeed:1,e\.rush/.test(source));
+});
+
 test('rig batches keep their per-instance culling (it halves the triangles a phone submits), and world tags move with one write', () => {
   // 3.0.10 tried switching it off: the throttled phone saved about 1.5 ms a frame, but each frame then submitted
   // 240-320k more triangles, which a GPU-bound phone pays for. The frame loop still skips them on screen.
@@ -132,6 +255,7 @@ test('rig batches keep their per-instance culling (it halves the triangles a pho
   assert.ok(!/perObjectFrustumCulled\s*=\s*false/.test(art));
   const world = readFileSync(new URL('../src/ui/world.js', import.meta.url), 'utf8');
   assert.match(world, /node\.style\.translate=/);
+  assert.match(world, /makePan\(pan,pixels\)/, 'the field tags ride the panning layer');
   assert.ok(!/setProperty\('--x'/.test(world));
   // The HUD boxes are read when the sheet opens or closes (it moves the skill row) and again once the glide has settled.
   assert.match(world, /let shown=tray\.classList\.contains\('open'\)/);

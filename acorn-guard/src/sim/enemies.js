@@ -160,7 +160,7 @@ export function moveEnemies(c) {
   const chapterSpeed=c.data.TUNING.speedMul?.[c.s.chapter-1]??WAVE.speedMul;
   const speedMul=chapterSpeed*DIFFICULTY[c.s.difficulty].speed;
   const enemies=c.s.enemies, healers=c.healers, healed=c.healed;
-  let healerCount=0, healedCount=0, needsSweep=false;
+  let healerCount=0, healedCount=0, needsSweep=false, modWave=-1, modRush=1;
   c.grid.clear();
   for (let i=0;i<enemies.length;i++) {
     const e=enemies[i], m=c.mob.get(e), a=m.species;
@@ -215,7 +215,9 @@ export function moveEnemies(c) {
       if (!e.rush && left<=THREAT.rushDistance+1e-9) { e.rush=true; c.emit('rush',{id:e.id}); }
     }
     // A rush wave and the barn rush do not stack; the larger multiplier wins. Non-boss speed is capped.
-    const rush=Math.max(c.waveById.get(e.wave)?.mod==='rush'?THREAT.modRushSpeed:1,e.rush?THREAT.rushSpeed:1);
+    // The wave's modifier is looked up once per run of animals of the same wave, not once per animal.
+    if (e.wave!==modWave) { modWave=e.wave; modRush=c.waveById.get(e.wave)?.mod==='rush'?THREAT.modRushSpeed:1; }
+    const rush=Math.max(modRush,e.rush?THREAT.rushSpeed:1);
     const nominal=e.boss ? speed*speedMul*rush*m.bossPace : Math.min(THREAT.maxSpeed,speed*speedMul*rush);
     if (!e.frozen && !e.stunned) {
       e.d=Math.min(route.length,e.d+DT*nominal*(1-Math.min(STATUS.maxSlow,e.slow)*(trait==='frost'?TIER_TRAIT.frostResist:1)));

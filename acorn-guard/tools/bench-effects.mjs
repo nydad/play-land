@@ -10,7 +10,7 @@ const { Feel } = await import(new URL('src/view/feel.js', root));
 const { Numbers } = await import(new URL('src/view/numbers.js', root));
 const THREE = await import('three');
 
-let strokes = 0, clears = 0, images = 0;
+let strokes = 0, clears = 0, images = 0, glyphs = 0;
 const ctx = {
   createRadialGradient: () => ({ addColorStop() {} }), measureText: s => ({ width: s.length * 13 }),
   strokeText() { strokes++; }, clearRect(x, y, w, h) { if (w === 390 && h === 844) clears++; }, drawImage() { images++; },
@@ -23,7 +23,8 @@ globalThis.window = { devicePixelRatio: 3 };
 const camera = { camera: new THREE.PerspectiveCamera(), h: 844,
   project(x, y, z, out = {}) { out.x = 190 + x * 8; out.y = 422 + z * 6 - y * 12; out.onScreen = true; return out; } };
 const fx = new Effects(new THREE.Scene(), { geometry: () => new THREE.BoxGeometry() }, camera, new Feel(false));
-const numbers = new Numbers(canvas(), camera);
+// The glyph atlas paints through this canvas; frames afterwards touch no 2D context at all.
+const numbers = new Numbers(null, camera, false, () => ({ width: 1, height: 1, getContext: () => ({ ...ctx, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), lineTo() {}, quadraticCurveTo() {}, closePath() {}, fillText() { strokes++; }, strokeText() { strokes++; } }) }));
 numbers.resize(390, 844);
 const blast = { x: 0, z: 0, r: 3, power: 0.8, kind: 'mortar' };
 const hits = Array.from({ length: 250 }, (_, id) => ({ id, x: Math.sin(id), z: Math.cos(id),
@@ -31,7 +32,7 @@ const hits = Array.from({ length: 250 }, (_, id) => ({ id, x: Math.sin(id), z: M
 const timings = { particles: [], particleUpdate: [], numbers: [], numberDraw: [] };
 let peakParticles = 0, peakLabels = 0;
 for (let frame = 0; frame < 720; frame++) {
-  if (frame === 240) { strokes = clears = images = 0; }
+  if (frame === 240) { strokes = clears = images = 0; glyphs = 0; }
   const start = performance.now();
   fx.beginFrame?.(true);
   if (frame % 12 === 0) {
@@ -60,6 +61,7 @@ for (let frame = 0; frame < 720; frame++) {
   const draw = performance.now();
   numbers.update(1 / 60);
   numbers.draw();
+  glyphs = Math.max(glyphs, numbers.glyphs);
   const end = performance.now();
   if (frame >= 240) {
     timings.particles.push(numberStart - start);
@@ -75,8 +77,7 @@ for (const [work, values] of Object.entries(timings)) {
   console.log(work, 'mean/p95 ms', (values.reduce((a, b) => a + b) / values.length).toFixed(4),
     values[Math.floor(values.length * .95)].toFixed(4));
 }
-console.log({ peakParticles, peakLabels, strokes, images, clears });
+console.log({ peakParticles, peakLabels, peakGlyphQuads: glyphs, textPaintedAfterWarmup: strokes });
 numbers.reset();
-clears = 0;
 for (let i = 0; i < 60; i++) numbers.draw();
-console.log({ idleClears: clears });
+console.log({ idleGlyphQuads: numbers.glyphs });

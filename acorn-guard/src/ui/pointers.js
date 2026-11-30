@@ -138,7 +138,7 @@ export function makePointers(layer, project, place) {
       }
       place(node, spot.x, spot.y);
       const angle = Math.round(Math.atan2(dy, dx) * 180 / Math.PI);
-      if (node._agAngle !== angle) {
+      if (!(Math.abs(node._agAngle - angle) <= 2)) {
         node._agAngle = angle;
         node.firstChild.style.transform = rotations[angle + 180];
       }

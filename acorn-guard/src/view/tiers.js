@@ -17,8 +17,14 @@ const UP = 1.08;                // p95 within 18 ms at 60 Hz
 const LATE = 1.25;              // a frame later than 20.8 ms at 60 Hz missed its deadline
 const WINDOW = 2;               // seconds per decision
 
+// A device that comes back starts one rung better than the rung its last session ended on. That rung is where the busiest
+// moment of the session pushed the governor, not what the device holds all the time, and the two directions are not
+// symmetric: measured on the throttled phone (tools/bench-player.mjs --tier --early), a rung too high is given up within one
+// two-second window (0.4 s to 4.4 s for one to three rungs), while a rung too low is climbed back at 20 s a rung at best
+// (a failed climb doubles the wait). So the lift costs a heavy window at worst and saves the slow climb.
+export const RETURN_LIFT = 1;
 export function startRung({ mobile = false, saved = null, lowEnd = false, floor = 0 } = {}) {
-  const wanted = Number.isInteger(saved) && saved >= 0 && saved <= LAST_RUNG ? saved :
+  const wanted = Number.isInteger(saved) && saved >= 0 && saved <= LAST_RUNG ? saved - RETURN_LIFT :
     mobile ? (lowEnd ? LOW_END_START : PHONE_START) : floor;
   return Math.max(floor, Math.min(LAST_RUNG, wanted));
 }

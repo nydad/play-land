@@ -387,7 +387,9 @@ export class Enemies {
     this.matrix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.matrix);
     this.facing.copy(this.camera.quaternion).multiply(quarterTurn);
-    this.camera.getWorldDirection(this.toCamera).negate();
+    // The camera's world matrix is current (camera.update ended with updateMatrixWorld); getWorldDirection would update it again.
+    const axes = this.camera.matrixWorld.elements;
+    this.toCamera.set(axes[8], axes[9], axes[10]).normalize();
     this.right.setFromMatrixColumn(this.camera.matrixWorld, 0);
     this.up.setFromMatrixColumn(this.camera.matrixWorld, 1);
     let warned = 0;

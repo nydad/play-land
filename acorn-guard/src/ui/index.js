@@ -220,7 +220,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     syncSettings();
   }
   function feedback(n,kind) {
-    if(!n.animate) return;
+    // The lean look (a phone presenting at 30 Hz, view/renderer.js) leaves out the wallet's gain bounce and flash: two
+    // animations created every 160 ms while acorns come in, and a colour animation restyles the wallet every frame.
+    if(!n.animate || (kind==='gain' && document.documentElement?.classList.contains('ag-lean'))) return;
     const frames=[];
     const danger=kind==='danger';
     if((settings.shake || !danger) && !reduced.matches) {

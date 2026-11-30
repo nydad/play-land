@@ -4,7 +4,8 @@ export const DT = 1 / 60;
 export const NOMINAL_ENEMY_RADIUS = 0.5; // Representative body for lane coverage and panel DPS estimates.
 // v1.2: the hero controls the field. Throws stagger (slow) every target; damage grows
 // mildly per chapter; evolutions at evolveAt levels widen the controller kit.
-export const HERO = { speed: 7.2, dmg: 6, levelDmg: 0.15, chapterDmg: 1.4, rate: 2.2, range: 5.5, magnet: 3.6,
+export const HERO = { speed: 7.2, dmg: 6, levelDmg: 0.5, chapterDmg: 0.5, damageStageCap: 8, levelAura: 0.1,
+  rate: 2.2, range: 5.5, magnet: 3.6,
   reveal: 4.5, revealLinger: 1, auraR: 4.5, cheer: 0.25, wakeR: 2.2, wakeTime: 0.3,
   stagger: 0.15, staggerEvolved: 0.25, staggerTime: 1.5, bossStagger: 0.5,
   evolveAt: Object.freeze([5, 10, 15, 20]), flinch: 0.4, flinchCooldown: 4 };
@@ -21,8 +22,8 @@ export const RALLY = { time: 8, evolvedTime: 10, cooldown: 40, minCooldown: 28, 
 // toward the burrow for `length` m at `speed` m/s. Every walking animal it meets (within `width` along
 // the road) takes (dmg + waveDmg × wave) × the wave's HP scale as crush damage (bosses bossDamage of it)
 // and is knocked `knock` m back. Flyers and animals still underground are not touched.
-export const LOGROLL = { reach: 4, length: 18, speed: 10, width: 1.3, dmg: 18, waveDmg: 1.2, bossDamage: 0.35, knock: 3,
-  cooldown: 30 };
+export const LOGROLL = { reach: 4, length: 14, evolutionLength: 1, speed: 10, width: 1.3, dmg: 9, waveDmg: 0.6,
+  bossDamage: 0.35, bossCap: 0.05, hitCap: 0.25, maxHits: 12, knock: 1.5, cooldown: 40 };
 // nearRadius (v2.1.1, playtest: "초소 발판 말고 초소 옆에 붙으면 뜨게"): in the game the hero is at a plot when its
 // centre is this close (a tower blocks the hero at tower + hero = 1.35, so this is the step beside it). It stays
 // under 2.25 - 0.45, the nearest a bot standing on a pad gets to any other plot (S1's pad beside S12).
@@ -111,7 +112,8 @@ export const MATCHUP = Object.freeze({
   tank: Object.freeze({ beam: 2, pierce: 1.25 }),
 });
 // bossCap: one barrage removes at most this fraction of a boss's max HP in total.
-export const ULT = { range: 10, duration: 1.6, count: 14, dmg: 60, waveDmg: 12, bossDamage: 0.35, bossCap: 0.15, splash: 1.6, knock: 0.8 };
+export const ULT = { range: 10, duration: 1.6, count: 12, dmg: 36, waveDmg: 7, evolutionDmg: 0.12,
+  bossDamage: 0.35, bossCap: 0.15, targetCap: 0.3, splash: 1.6, knock: 0.8 };
 // kills[chapter-1] kill steps fill the gauge (endless uses the last entry). No refill while active.
 export const FEVER = { kills: Object.freeze([104, 98, 98, 110, 130]), grace: 4, decay: 0.03, duration: 6, rate: 1.25, speed: 1.2, coins: 1 };
 export const LUCK = { megaChance: 0.004, megaCoins: 40, goldCoins: 3, starChance: 0.1, starDamage: 0.15, maxStars: 3 };

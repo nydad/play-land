@@ -124,8 +124,16 @@ export class Items {
   // LOG_BREAK s under the splinters. At most two logs exist, so the records live in short arrays.
   rollLogs(s, dt, t) {
     const fx = this.fx, r = LOG.radius, frame = ++this.logFrame;
-    let layer = this.layers.map.get('log');
-    if (!layer) layer = this.layers.layer('log', this.assets.geometry('makeLogGeometry'), this.material, 4);
+    let layer = this.layers.map.get('log'), outline = this.layers.map.get('logOutline');
+    if (!layer) {
+      const geometry=this.assets.geometry('makeLogGeometry');
+      layer = this.layers.layer('log', geometry, this.material, 4);
+      // Show the obscured portion through a packed column or a tree canopy.
+      const tint=this.layers.own(new THREE.MeshBasicMaterial({color:0xffcc83,transparent:true,opacity:0.42,
+        depthFunc:THREE.GreaterDepth,depthWrite:false}));
+      outline=this.layers.layer('logOutline',geometry,tint,4);
+      outline.mesh.renderOrder=4;
+    }
     const tick = Math.floor(t * 22), emit = tick !== this.logTick;
     this.logTick = tick;
     for (const log of s.logs) {
@@ -152,8 +160,9 @@ export class Items {
       // a: along the log as drawn; b: the march (toward the barn), where the dust it kicks up goes.
       const ax = Math.cos(rec.yaw), az = -Math.sin(rec.yaw), bx = Math.sin(log.yaw), bz = Math.cos(log.yaw);
       const y = ground + r + 1.5 * fall + 0.09 * Math.abs(Math.sin(log.d * 1.7)) * k;
-      const size = 0.7 + 0.3 * k;
-      layer.add(place(log.x, y, log.z, size, size, size, rec.yaw, rec.spin));
+      const size = 0.9 + 0.3 * k;
+      const pose=place(log.x, y, log.z, size, size, size, rec.yaw, rec.spin);
+      layer.add(pose); outline.add(pose);
       for (let i = -1; i <= 1; i++)
         fx.mark(log.x + ax * i * 0.72, ground + 0.036, log.z + az * i * 0.72, 0.95 * size, 0x33213c, 0.5 * (1 - 0.6 * fall), 0);
       if (!emit || k < 1) continue;

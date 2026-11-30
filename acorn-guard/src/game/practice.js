@@ -1,9 +1,11 @@
 import { CHAPTERS } from '../data/chapters.js';
 import { WAVES } from '../data/waves.js';
+import { TUNING } from '../data/tuning.js';
 import { MAP } from '../data/map.js';
 import { SKILL_CHAPTER } from '../data/constants.js';
 import { levelCost, TOWERS } from '../data/towers.js';
 import { createSim } from '../sim/index.js';
+import { heroAtStage } from '../sim/perks.js';
 
 // v2: previous chapters leave the defence an average player has built by then (the normal bot's plan
 // and branches): older chapters at Lv5, the chapter just before at Lv4. A later chapter may rebuild a
@@ -36,7 +38,7 @@ export function practiceSim(chapter, options) {
   cp.unlocked = [...new Set(chapters.flatMap(c => c.unlock))];
   cp.seen = [...new Set(chapters.slice(0, -1).flatMap(c => [...c.newEnemies, c.boss].filter(Boolean)))];
   cp.money += (stages[chapter - 1].gift ?? 0) + 300 * (chapter - 1);
-  cp.hero.level = 1 + (chapter - 1) * 5;
+  Object.assign(cp.hero,heroAtStage({WAVES:waves,TUNING:options?.data?.TUNING??TUNING},chapter));
   cp.hero.ult = chapter >= SKILL_CHAPTER.ult ? 0.6 : 0;
   const placed = new Map(), unlocked = new Set();
   const plots = (options?.data?.MAP ?? MAP).plots;

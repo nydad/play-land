@@ -16,7 +16,7 @@ async function optional(path) {
   return existsSync(url) ? import(url.href) : {};
 }
 const { ENEMIES } = await optional('../src/data/enemies.js');
-const { FOOTPRINT, FEVER, WAVE, HIGH_GROUND, NOMINAL_ENEMY_RADIUS = 0.5 } = await optional('../src/data/constants.js');
+const { FOOTPRINT, FEVER, HERO, WAVE, HIGH_GROUND, NOMINAL_ENEMY_RADIUS = 0.5 } = await optional('../src/data/constants.js');
 const ROLE_TAGS = ['swarm','fast','armored','flying','hidden','tank'];
 const simStats = (await optional('../src/sim/perks.js')).PERK_STATS
   ?? (await optional('../src/sim/index.js')).PERK_STATS;
@@ -538,12 +538,14 @@ export function checkConstants() {
 export function checkTuning(tuning=TUNING) {
   const errors=[];
   const positive=n=>finite(n) && n>0;
-  const perChapter=values=>Array.isArray(values) && values.length===5 && [...values].every(positive);
+  const perChapter=values=>Array.isArray(values) && values.length===CHAPTERS.length && [...values].every(positive);
   for (const key of ['chapterHpMul','bossHpMul','countMul','coinMul']) {
     if (!perChapter(tuning[key])) errors.push('tuning '+key);
   }
-  for (const key of ['xpBase','xpGrowth'])
-    if (!positive(tuning[key])) errors.push('tuning '+key);
+  const stages=tuning.xpBase;
+  if (!positive(stages) && !(Array.isArray(stages) && stages.length===HERO.evolveAt.length &&
+    [...stages].every((n,i)=>Number.isSafeInteger(n) && n>(stages[i-1]??0)))) errors.push('tuning xpBase');
+  if (!positive(tuning.xpGrowth)) errors.push('tuning xpGrowth');
   if (tuning.speedMul!==undefined && !perChapter(tuning.speedMul)) errors.push('tuning speedMul');
   if (tuning.treeMul!==undefined && !perChapter(tuning.treeMul)) errors.push('tuning treeMul');
   if (!positive(tuning.ultCost) && !perChapter(tuning.ultCost)) errors.push('tuning ultCost');

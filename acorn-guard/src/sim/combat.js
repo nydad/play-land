@@ -94,14 +94,18 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   const armor=(e.bare>0?0:Math.max(0,e.armor-m.pool.shred*m.pool.stacks))*(1-p.armorPierce);
   const net=Math.max(raw*table.floor,raw-armor*table.armor);
   let dmg=Math.min(e.hp,Math.round(net*10)/10), capped=false;
-  // One barrage removes at most ULT.bossCap of a boss's max HP in total, before HP, stats or thresholds.
-  // A cone still falling after the next cast began keeps its own cast's ledger; an unknown cast has none left.
-  if (p.by==='ult' && e.boss && p.castId) {
+  // Spend actual damage after vulnerabilities and armour. Splash shares one cast budget across the field.
+  if (p.by==='ult' && p.castId) {
     const ledger=c.ultLedger?.castId===p.castId ? c.ultLedger : c.prevUltLedger?.castId===p.castId ? c.prevUltLedger : null;
-    const used=ledger ? ledger.dealt.get(e.id)??0 : ULT.bossCap*e.maxHp;
-    const left=Math.max(0,Math.floor((ULT.bossCap*e.maxHp-used)*10+1e-6)/10);
+    const used=ledger?.dealt.get(e.id)??0, cap=(e.boss?ULT.bossCap:ULT.targetCap)*e.maxHp;
+    const left=Math.max(0,Math.floor(Math.min(cap-used,ledger?.remaining??0)*10+1e-6)/10);
+    if (!left) return;
     if (dmg>left) { dmg=left; capped=true; }
-    ledger?.dealt.set(e.id,used+dmg);
+    ledger.dealt.set(e.id,used+dmg);
+    ledger.remaining-=dmg;
+  } else if (p.by==='log') {
+    const cap=Math.floor(e.maxHp*(e.boss?LOGROLL.bossCap:LOGROLL.hitCap)*10+1e-6)/10;
+    if (dmg>cap) { dmg=cap; capped=true; }
   }
   e.hp=Math.max(0,e.hp-dmg);
   if (p.by==='dot') c.emit('dot',{id:e.id,dmg,dtype:p.dtype});
@@ -490,8 +494,10 @@ export function startUlt(c) {
     if (count>best || (count===best && e.id<target.id)) { best=count; target=e; }
   }
   const baseDamage=ULT.dmg+ULT.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex);
-  c.castSeq=(c.castSeq??0)+1; c.prevUltLedger=c.ultLedger??null; c.ultLedger={castId:c.castSeq,dealt:new Map()};
-  c.cast={id:c.castSeq,x:target.x,z:target.z,fired:0,crateCharge:0,dmg:baseDamage*c.s.wave.hpMul};
+  const dmg=baseDamage*c.s.wave.hpMul*(1+ULT.evolutionDmg*(h.stage??0));
+  c.castSeq=(c.castSeq??0)+1; c.prevUltLedger=c.ultLedger??null;
+  c.ultLedger={castId:c.castSeq,dealt:new Map(),remaining:ULT.count*dmg};
+  c.cast={id:c.castSeq,x:target.x,z:target.z,fired:0,crateCharge:0,dmg};
   h.casting=ULT.duration; h.ult=0; h.ultReady=false;
   c.emit('ult',{x:target.x,z:target.z,r:ULT.splash});
 }
@@ -516,7 +522,8 @@ export function barrage(c) {
 // ---- Hero controller (v1.2) ----
 export function heroDamage(c) {
   const h=c.s.hero;
-  return stat(c,'heroStat','dmg',HERO.dmg*(1+HERO.levelDmg*(h.level-1))*HERO.chapterDmg**(Math.max(1,c.s.chapter)-1));
+  const levels=Math.min(h.level,HERO.evolveAt.at(-1))-1, stages=Math.min(c.s.chapter,HERO.damageStageCap)-1;
+  return stat(c,'heroStat','dmg',HERO.dmg+levels*HERO.levelDmg+stages*HERO.chapterDmg);
 }
 function heroPayload(c) { return payload(c,'hero','hero',null,heroDamage(c),'phys',true,'hero'); }
 export function honeyRadius(c) {
@@ -548,6 +555,7 @@ export function honeyCenter(c,targetId) {
 // v2.1 log roll. The nearest ground road within LOGROLL.reach of the hero, and where on it the hero stands. v2.2: where
 // roads have merged, the nearest point lies on each of them; the log takes the one with the most animals on the stretch
 // it will roll back over (ties: the open-road order), so it goes up the branch they come down.
+const logReach=c=>LOGROLL.length+(c.s.hero.stage??0)*LOGROLL.evolutionLength;
 function roadBeside(c) {
   const h=c.s.hero, near=[];
   let closest=Infinity;
@@ -560,16 +568,21 @@ function roadBeside(c) {
       const d=Math.hypot(g.x+g.dx*t-h.x,g.z+g.dz*t-h.z);
       if (d<=LOGROLL.reach && (!best || d<best.dist-1e-9)) best={pathId:id,at:g.start+t,dist:d};
     }
-    if (best) { near.push(best); closest=Math.min(closest,best.dist); }
+    if (best) {
+      // At a burrow mouth, set the log down one width inside the road so it has room to roll.
+      best.at=Math.max(best.at,Math.min(LOGROLL.width,route.length));
+      near.push(best); closest=Math.min(closest,best.dist);
+    }
   }
+  const nearest=near.filter(road=>road.dist<=closest+1e-6);
+  if (nearest.length<2) return nearest[0]??null;
   let pick=null, most=-1;
-  for (const road of near) {
-    if (road.dist>closest+1e-6) continue;
+  for (const road of nearest) {
     let count=0;
     for (const e of c.s.enemies) {
       if (e.hp<=0 || e.flying || (e.hidden && !e.revealed)) continue;
       const d=onRoad(c,e,road.pathId);
-      if (d!==null && d<=road.at && d>=road.at-LOGROLL.length) count++;
+      if (d!==null && d<=road.at && d>=road.at-logReach(c)) count++;
     }
     if (count>most) { pick=road; most=count; }
   }
@@ -587,18 +600,20 @@ export function startLogRoll(c) {
   if (h.logCd>1e-9) return 'cooldown';
   const road=roadBeside(c);
   if (!road) return 'noRoad';
-  const log={id:newId(c),pathId:road.pathId,d:road.at,end:Math.max(0,road.at-LOGROLL.length),x:0,z:0,yaw:0};
+  const log={id:newId(c),pathId:road.pathId,d:road.at,end:Math.max(0,road.at-logReach(c)),x:0,z:0,yaw:0};
   const mem={segment:0,hit:new Set(),
     dmg:(LOGROLL.dmg+LOGROLL.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex))*c.s.wave.hpMul};
   position(log,c.paths.get(log.pathId),mem);
   (c.logMem??=new WeakMap()).set(log,mem);
   c.s.logs.push(log);
-  h.logCd=h.logCdMax=LOGROLL.cooldown;
-  c.emit('logRoll',{id:log.id,pathId:log.pathId,x:log.x,z:log.z,length:log.d-log.end});
+  h.logCd=h.logCdMax=LOGROLL.cooldown; h.logPreview=null;
+  c.emit('logRoll',{...log,length:log.d-log.end});
 }
 // The log rolls against the animals' march; whoever it reaches is crushed once and thrown back.
 export function logs(c) {
-  const list=c.s.logs;
+  const s=c.s, h=s.hero, list=s.logs;
+  h.logPreview=s.chapter>=SKILL_CHAPTER.logRoll && !h.logCd && (s.phase==='wave' || s.phase==='countdown')
+    ? roadBeside(c) : null;
   if (!list?.length) return;
   let keep=0;
   for (const log of list) {
@@ -606,6 +621,7 @@ export function logs(c) {
     log.d=Math.max(log.end,log.d-LOGROLL.speed*DT);
     position(log,c.paths.get(log.pathId),mem);
     for (const e of c.s.enemies) {
+      if (mem.hit.size>=LOGROLL.maxHits) break;
       if (e.hp<=0 || e.flying || (e.hidden && !e.revealed) || mem.hit.has(e.id)) continue;
       // v2.2: on a merged stretch it crushes the animals of every road that walks it.
       const d=onRoad(c,e,log.pathId);

@@ -341,6 +341,19 @@ export class Effects {
   beam(ax, ay, az, bx, by, bz, r, tint) {
     this.beams.add(between(ax, ay, az, bx, by, bz, r), tint);
   }
+  logArrow({x,z,yaw},ground) {
+    const dx=Math.sin(yaw), dz=Math.cos(yaw), y=ground+0.15;
+    // A feather-green chevron with its point facing the burrow.
+    for (const side of [-1,1])
+      this.beam(x-dx*0.45,y,z-dz*0.45,x+dx*0.45+side*dz*0.52,y,z+dz*0.45-side*dx*0.52,0.11,0xc1f178);
+  }
+  logBreak({x,z},y) {
+    this.burst('plank',x,y+0.45,z,5,0x8a5c3c,2.1);
+    this.burst('chip',x,y+0.45,z,9,0xc08a58,2.6);
+    this.burst('dust',x,y+0.15,z,9,0xd2b48a,2);
+    this.burst('leaf',x,y+0.5,z,4,0xe59232,2.4);
+    this.ring(x,z,1.9,0xf2d9b1,0.36,0.84,y+0.07);
+  }
   lightBeam(ax, ay, az, bx, by, bz, r, tint) {
     this.halos.add(between(ax, ay, az, bx, by, bz, r * 1.95), tint);
     this.beam(ax, ay, az, bx, by, bz, r * 0.75, 0xfff8e7);

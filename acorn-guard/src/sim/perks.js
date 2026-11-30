@@ -1,6 +1,8 @@
-import { HERO, COIN, STATUS, PERK_RULE as R, SKILL_CHAPTER } from '../data/constants.js';
+import { HERO, HONEY, COIN, STATUS, PERK_RULE as R, SKILL_CHAPTER } from '../data/constants.js';
+import { ENEMIES } from '../data/enemies.js';
 import { TOWER_ORDER } from '../data/towers.js';
 import { newId, addMoney, clamp, random } from './world.js';
+import { groupCount } from './waves.js';
 
 export const PERK_STATS = {
   towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','traps','yield','crit'],
@@ -22,8 +24,54 @@ export function perkCatalog(cards) {
   if (!catalog.has(BAG.id)) catalog.set(BAG.id,BAG);
   return catalog;
 }
+function authoredXp(c) {
+  return c.authoredXp??=c.data.WAVES.map((stage,i)=>stage.map(w=>w.groups.reduce((sum,g)=>{
+    const enemy=ENEMIES[g.enemy];
+    const children=g.enemy==='caterpillar' ? enemy.ability.children*ENEMIES.butterfly.xp : 0;
+    return sum+groupCount(c,g,null,i+1)*(enemy.xp+children);
+  },0)));
+}
+function evolutionPrices(c, stages, growth) {
+  const waves=authoredXp(c);
+  const prices=[];
+  let earned=0, spent=0;
+  for (let stage=1;stage<=stages.at(-1);stage++) {
+    // A shorter campaign projects later stages using the last authored stage.
+    const rows=waves[Math.min(stage,waves.length)-1], total=rows.reduce((a,b)=>a+b,0);
+    const i=stages.indexOf(stage);
+    if (i>=0) {
+      const target=earned+total-(i===0 ? rows.at(-1) : total)/2;
+      const count=HERO.evolveAt[i]-1-prices.length;
+      const weights=Array.from({length:count},(_,j)=>growth**j);
+      const unit=(target-spent)/weights.reduce((a,b)=>a+b,0);
+      for (const weight of weights) {
+        const price=Math.max(1,Math.round(unit*weight));
+        prices.push(price); spent+=price;
+      }
+    }
+    earned+=total;
+  }
+  return prices;
+}
 export function xpNext(c, level) {
-  return Math.max(1, Math.round(Math.min(1e15, c.data.TUNING.xpBase * c.data.TUNING.xpGrowth ** (level - 1))));
+  const {xpBase,xpGrowth}=c.data.TUNING;
+  let base=xpBase, steps=level-1;
+  if (Array.isArray(xpBase)) {
+    const prices=c.xpPrices??=evolutionPrices(c,xpBase,xpGrowth);
+    if (level<=prices.length) return prices[level-1];
+    base=prices.at(-1); steps=level-prices.length;
+  }
+  return Math.max(1,Math.round(Math.min(1e15,base*xpGrowth**steps)));
+}
+export function heroAtStage(data,chapter) {
+  const c={data};
+  let xp=authoredXp(c).slice(0,chapter-1).flat().reduce((sum,n)=>sum+n,0);
+  let level=1, price=xpNext(c,level);
+  while (xp>=price) {
+    xp-=price;
+    price=xpNext(c,++level);
+  }
+  return {level,xp,stage:stageFor(level)};
 }
 // Controller evolutions (HERO.evolveAt) are a pure function of the hero level.
 export function stageFor(level) {
@@ -59,7 +107,7 @@ export function refresh(c) {
   }
   const h = c.s.hero;
   h.magnetR = stat(c,'heroStat','magnet',HERO.magnet);
-  h.auraR = stat(c,'heroStat','auraR',HERO.auraR);
+  h.auraR = auraRadius(c,h.level);
   c.walkSpeed = stat(c,'heroStat','speed',HERO.speed);
   c.cheer = stat(c,'heroStat','cheer',HERO.cheer);
   c.ultCharge = stat(c,'heroStat','ultCharge',1);
@@ -107,17 +155,33 @@ function offer(c) {
     owned:owned(card),max:card.max })) };
   c.emit('perkOffer', { offerId: id, cards: c.s.perks.offer.cards });
 }
+const auraRadius=(c,level)=>stat(c,'heroStat','auraR',HERO.auraR+HERO.levelAura*(level-1));
+function improvement(c,level) {
+  const evolution=HERO.evolveAt.indexOf(level);
+  switch (evolution) {
+    case 0: return {stat:'slow',from:HERO.stagger*100,to:HERO.staggerEvolved*100};
+    case 1: return {stat:'targets',from:1,to:2};
+    case 2: return {stat:'flinch',from:0,to:HERO.flinch};
+    case 3: return {stat:'honey',from:HONEY.radius*c.honeyR,to:HONEY.evolvedRadius*c.honeyR};
+    default: return {stat:'aura',from:auraRadius(c,level-1),to:auraRadius(c,level)};
+  }
+}
 export function levels(c) {
   const h = c.s.hero, p = c.s.perks;
   while (h.xp >= h.xpNext) {
     h.xp -= h.xpNext; h.level++; h.xpNext = xpNext(c,h.level); p.pending++;
-    c.emit('levelUp', { level: h.level });
+    h.auraR=auraRadius(c,h.level);
+    c.emit('levelUp', { level: h.level, improvement:improvement(c,h.level) });
     const stage = stageFor(h.level);
     while ((h.stage ?? 0) < stage) { h.stage = (h.stage ?? 0) + 1; c.emit('heroEvolve', { stage: h.stage }); }
   }
-  // A carried clear-card offer follows the next chapter's opening and pauses its build timer.
-  const openingBuild = c.s.phase === 'chapterIntro' && c.s.wave.latestIndex === -1;
-  if (p.pending && !p.offer && !openingBuild) {
+  if (!p.pending || p.offer) return;
+  const s=c.s, quiet=s.phase==='build' || s.phase==='countdown' || s.phase==='chapterClear';
+  // An opening hand can be restored while the first pack is still held in its burrow.
+  const opening=s.phase==='wave' && s.wave.running.length && s.wave.running.every(w=>w.hold);
+  const index=opening ? -1 : s.wave.latest;
+  if ((quiet || opening) && (c.offerWave!==s.wave || c.offerIndex!==index)) {
+    c.offerWave=s.wave; c.offerIndex=index;
     c.s.suspended = { phase: c.s.phase, phaseT: c.s.phaseT };
     c.phase('perk'); offer(c);
   }
@@ -137,12 +201,9 @@ export function pick(c, cmd) {
   apply(c,card.effect,1,true); refresh(c);
   c.s.stats.picks.push(id); c.s.stats.chapterStats.picks.push(id);
   c.emit('perkPick',{id});
-  if (--p.pending) offer(c);
-  else {
-    p.offer = null;
-    const { phase, phaseT } = c.s.suspended;
-    c.s.suspended = null; c.phase(phase, phaseT);
-  }
+  p.pending--; p.offer = null;
+  const { phase, phaseT } = c.s.suspended;
+  c.s.suspended = null; c.phase(phase, phaseT);
 }
 
 // ---- Owned-card summary (pure; for the card panel and the pause menu's "내 카드") ----

@@ -14,7 +14,7 @@ import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FLIGHT, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, SKILL_CHAPTER, STATUS, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
 import { initWorld, walkable, routes, coverage, position, random } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, reveal } from '../src/sim/enemies.js';
-import { act, hit, payload, areaHit, dots, poison, startUlt, barrage, projectiles, traps, startLogRoll, logs } from '../src/sim/combat.js';
+import { act, hit, payload, areaHit, dots, poison, startUlt, barrage, projectiles, traps, startLogRoll, logs, startHoney, honeyPools, startRally } from '../src/sim/combat.js';
 import { drop, coins, deaths, leaks, clearBonus, crates } from '../src/sim/economy.js';
 import { tickFever } from '../src/sim/luck.js';
 import { auras, info, model, wake } from '../src/sim/towers.js';
@@ -362,7 +362,7 @@ test('v2.1 mole beat: every mole hides 2.4 s and peeks 1.2 s on sim time; the he
   for (const [t,crushed] of [[0,false],[a.dig+0.1,true]]) {
     c.s.t=t; moveEnemies(c);
     for (const m of moles) { c.mob.get(m).reveal=0; m.revealed=false; }
-    Object.assign(c.s.hero,{x:moles[1].x+2,z:moles[1].z,logCd:0});
+    Object.assign(c.s.hero,{x:moles[1].x,z:moles[1].z,logCd:0});
     c.events.length=0;
     assert.equal(startLogRoll(c),undefined);
     for (let i=0;i<ticksFor(LOGROLL.length/LOGROLL.speed+0.2);i++) logs(c);
@@ -860,6 +860,97 @@ test('fresh, rerolled and restored perk offers only contain skills learned in th
   assert.deepEqual(allLocked.state.perks.owned,owned);
   sample(allLocked,{type:'pickPerk',offerId:allLocked.state.perks.offer.id,index:0});
   assert.deepEqual(allLocked.state.perks.owned,[...owned,{id:'honeyWide',stacks:1}]);
+});
+
+function castAt(c, enemy) {
+  Object.assign(c.s.hero,{x:enemy.x,z:enemy.z,ult:1,ultReady:true});
+  assert.equal(startUlt(c),undefined);
+}
+function skillTick(c) {
+  logs(c); barrage(c); projectiles(c);
+  c.s.hero.casting=Math.max(0,c.s.hero.casting-DT);
+}
+test('an evolved barrage shares twelve cones of damage across a full horde',()=>{
+  const c=arena(3);
+  c.s.hero.stage=4;
+  const column=Array.from({length:80},(_,i)=>mob(c,'snail',12+i%10*0.08));
+  castAt(c,column[0]);
+  const budget=ULT.count*c.cast.dmg;
+  for (let i=0;i<ticksFor(2);i++) skillTick(c);
+  const damage=column.reduce((sum,e)=>sum+e.maxHp-e.hp,0);
+  assert.ok(damage>budget-1 && damage<=budget+1e-7, 'crowded splash spends its cast budget');
+  assert.ok(column.some(e=>e.hp<e.maxHp*0.9));
+  assert.ok(column.every(e=>e.hp>=e.maxHp*0.7-1e-7));
+});
+test('a log bruises and pushes at most twelve full-health walkers once each',()=>{
+  const c=arena(4), column=Array.from({length:24},(_,i)=>mob(c,'ant',16-i*0.25));
+  Object.assign(c.s.hero,{x:column[0].x,z:column[0].z});
+  c.s.wave.hpMul=100; // Exercise the cap even against a low-HP column from an overlapping wave.
+  assert.equal(startLogRoll(c),undefined);
+  while (c.s.logs.length) logs(c);
+  const hits=c.events.filter(e=>e.type==='hit' && e.by==='log');
+  assert.equal(hits.length,12);
+  assert.equal(new Set(hits.map(e=>e.id)).size,12);
+  assert.equal(c.events.filter(e=>e.type==='knock').length,12);
+  assert.ok(column.every(e=>e.hp>=e.maxHp*0.75-1e-7));
+  assert.ok(column.some(e=>e.hp<e.maxHp*0.8));
+});
+test('barrage and log together cannot take more than a fifth of one boss',()=>{
+  const c=arena(4), boss=mob(c,'boar',18);
+  c.s.wave.hpMul=1e4; c.special.bossHunter=1;
+  castAt(c,boss);
+  assert.equal(startLogRoll(c),undefined);
+  for (let i=0;i<ticksFor(2);i++) skillTick(c);
+  const dealt=by=>c.events.filter(e=>e.type==='hit' && e.by===by).reduce((sum,e)=>sum+e.dmg,0);
+  near(dealt('ult'),Math.floor(boss.maxHp*0.15*10)/10);
+  near(dealt('log'),Math.floor(boss.maxHp*0.05*10)/10);
+  assert.ok(boss.hp>=0.8*boss.maxHp-1e-7);
+});
+test('on a mixed board towers deal at least 70% of boss HP with the hero attacking and both skills cast',t=>{
+  const c=arena(4), boss=mob(c,'boar',18);
+  Object.assign(c.s.hero,{level:13,stage:2});
+  tower(c,'sling',4,'A',boss.x-2,boss.z);
+  tower(c,'cannon',4,'A',boss.x+2,boss.z);
+  castAt(c,boss); assert.equal(startLogRoll(c),undefined); auras(c);
+  for (let i=0;i<ticksFor(15) && boss.hp>0;i++) {
+    c.tick++; c.s.t+=DT; moveEnemies(c); act(c); skillTick(c);
+  }
+  assert.equal(boss.hp,0);
+  const hits=c.events.filter(e=>e.type==='hit' && e.id===boss.id && e.dmg>0);
+  for (const source of ['ult','log','hero','tower']) assert.ok(hits.some(e=>e.by===source),source);
+  assert.ok(c.s.towers.every(t=>t.dmgDealt>0));
+  const towerShare=c.s.towers.reduce((sum,t)=>sum+t.dmgDealt,0)/boss.maxHp;
+  assert.ok(towerShare>=0.7);
+  t.diagnostic('Tower share of boss HP: '+(100*towerShare).toFixed(1)+'%');
+});
+test('stage-one honey buys the defending sling another shot at a passing pack',()=>{
+  function shots(honey) {
+    const c=arena(1), pack=[0,0.5,1].map(d=>mob(c,'mouse',d)), lead=pack.at(-1);
+    for(const e of pack) e.hp=e.maxHp=1000;
+    const sling=tower(c,'sling',1,null,lead.x+2,lead.z);
+    c.s.pools=[]; Object.assign(c.s.hero,{x:lead.x,z:lead.z});
+    if (honey) assert.equal(startHoney(c,{}),undefined);
+    Object.assign(c.s.hero,{x:40,z:40}); auras(c);
+    for(let i=0;i<ticksFor(8);i++) {
+      c.tick++; c.s.t+=DT; honeyPools(c); moveEnemies(c); act(c); projectiles(c);
+    }
+    return c.events.filter(e=>e.type==='shot' && e.owner===sling.id).length;
+  }
+  const ordinary=shots(false);
+  assert.ok(ordinary>0 && shots(true)>=ordinary+1);
+});
+test('stage-two rally speeds both towers even when the captain stands outside their range',()=>{
+  function shots(rally) {
+    const c=arena(2), e=mob(c,'mouse',8);
+    e.hp=e.maxHp=10000;
+    const towers=['sling','cannon'].map((type,i)=>tower(c,type,1,null,e.x+2+i,e.z));
+    Object.assign(c.s.hero,{x:40,z:40}); auras(c);
+    if(rally) startRally(c);
+    for(let i=0;i<ticksFor(8);i++) { act(c); projectiles(c); }
+    return towers.map(t=>c.events.filter(e=>e.type==='shot' && e.owner===t.id).length);
+  }
+  const ordinary=shots(false), rallied=shots(true);
+  assert.ok(ordinary.every((n,i)=>n>0 && rallied[i]>n));
 });
 
 test('ult cones scale boss damage and charge uses the chapter cost after unlock',()=>{
@@ -1600,6 +1691,8 @@ test('active fever and its decay grace survive a wave checkpoint and replay coun
   const sim=createSim({data,save});
   Object.assign(sim.state.hero,{x:-12.5,z:-5.75});
   sample(sim,{type:'ready'}); ticks(sim,1);
+  // The column is already wounded; the barrage finishes it and supplies a real fever checkpoint.
+  for (const ant of sim.state.enemies) ant.hp=ant.maxHp*0.1;
   sim.state.hero.ult=1; sim.state.hero.ultReady=true; sample(sim,{type:'ult'});
   until(sim,()=>sim.state.fever.t>0);
   assert.equal(sim.state.stats.kills,feverKills(chapter));
@@ -1690,12 +1783,14 @@ test('one free reroll replaces the offer, rejects stale IDs and refills next cha
   data.WAVES[0]=[wave(group('boar',1,'L',1))];
   const sim=createSim({data}), s=sim.state;
   sample(sim,{type:'skipIntro'}); s.hero.xp=s.hero.xpNext; ticks(sim,1);
+  until(sim,()=>s.phase==='perk');
   const original=s.perks.offer; sim.drainEvents();
   sample(sim,{type:'reroll',offerId:original.id});
   assert.equal(s.perks.rerolls,0); assert.equal(s.perks.pending,1); assert.equal(s.phase,'perk');
   const fresh=s.perks.offer;
   assert.notEqual(fresh.id,original.id); assert.equal(new Set(fresh.cards.map(c=>c.id)).size,3);
-  assert.deepEqual(sim.drainEvents(),[{type:'perkOffer',offerId:fresh.id,cards:fresh.cards}]);
+  assert.deepEqual(sim.drainEvents(),[{type:'perkOffer',offerId:fresh.id,cards:fresh.cards},
+    {type:'checkpoint',kind:'wave'},{type:'checkpoint',kind:'chapter'}]);
   assert.equal(sim.cmd({type:'pickPerk',offerId:original.id,index:0}).reason,'staleOffer');
   assert.equal(sim.cmd({type:'reroll',offerId:fresh.id}).reason,'noReroll');
   sample(sim,{type:'pickPerk',offerId:fresh.id,index:0}); until(sim,()=>s.phase==='chapterClear');
@@ -1706,9 +1801,11 @@ test('bot rerolls follow planned families, all-common offers and lazy play',()=>
   const weak=['magnet','speed','auraRange'], planned=['slingRate','speed','auraRange'], rare=['cheer','speed','magnet'];
   const cases=[['good',weak,0],['good',planned,1],['normal',planned,0],['normal',rare,1],['lazy',weak,1],['good',planned,0,true]];
   for (const [skill,ids,rerolls,compact] of cases) {
-    const sim=compact ? padGame() : createSim({seed:9});
+    const data=compact ? quietField() : undefined;
+    const save=createSim({seed:9,data}).save();
+    save.checkpoints.wave.perks.pending=1;
+    const sim=createSim({data,save});
     if (sim.state.phase==='chapterIntro') sample(sim,{type:'skipIntro'});
-    sim.state.hero.xp=sim.state.hero.xpNext; ticks(sim,1);
     sim.state.perks.offer.cards=ids.map(id=>PERKS.find(card=>card.id===id));
     createBot(sim,{skill}).tick(DT);
     assert.equal(sim.state.perks.rerolls,rerolls); assert.equal(sim.state.phase==='perk',rerolls===0);
@@ -2024,11 +2121,11 @@ test('combat saturates kill, leak and level counters before emitting events', ()
   cp.hero.level = ceiling;
   cp.hero.xp = 1e15 - 1;
   const sim = createSim({ data, save });
-  until(sim, () => sim.state.phase === 'perk');
+  until(sim, () => sim.state.perks.pending>0);
   const events = sim.drainEvents();
   assert.ok(events.some(e => e.type === 'kill'));
   assert.equal(events.find(e => e.type === 'levelUp').level, ceiling);
-  sample(sim, { type: 'pickPerk', offerId: sim.state.perks.offer.id, index: 0 });
+  assert.equal(sim.state.perks.offer,null);
   until(sim, () => sim.state.phase === 'lost');
   assert.ok(sim.drainEvents().some(e => e.type === 'leak'));
   for (const row of [sim.state.stats, sim.state.stats.chapterStats]) {

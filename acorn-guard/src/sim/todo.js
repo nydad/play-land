@@ -57,7 +57,7 @@ function counterHint(c) {
   const names=families=>families.filter(id=>s.unlocked.includes(id)).map(id=>counters[id]).join('·');
   if (uncovered('hidden') && card.strong.includes('hidden')) {
     const routes=needs.filter(n=>n.trait==='hidden').map(n=>n.row.pathId);
-    const reached=routes.find(id=>c.coverage.get(plot.id).get(id).families.includes(card.family));
+    const reached=routes.find(id=>card.lanes.includes(id));
     const lane=groundLane[reached ?? routes[0]];
     // On a hill the trap reaches the road from farther away: name the hill, or the line reads as a mistake.
     // v2.1: only a hill whose trap reaches that road (H1's trap sees the north road, not the east one).

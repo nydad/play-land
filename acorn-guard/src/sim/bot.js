@@ -74,10 +74,11 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     const want=standIn[ban];
     return s.unlocked.includes(want) ? want : ['sling','cannon','hive','shroom'].find(f=>f!==ban && s.unlocked.includes(f));
   };
+  const canBuild=option=>option?.covers && !option.locked && !option.limitReached;
   function pick(id,planned) {
     if (!shuffle || planned==='tree' || s.chapter<3) return F(planned);
     let worst=null;
-    for (const o of sim.buildOptions(id)) if (!o.locked && !o.limitReached && o.covers && o.kind==='attack' &&
+    for (const o of sim.buildOptions(id)) if (canBuild(o) && o.kind==='attack' &&
       (!worst || o.fit<worst.fit)) worst=o;
     return worst?.family ?? F(planned);
   }
@@ -148,7 +149,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     // prism before spending the upgrade budget on the bear's north-lane lenses.
     if (s.chapter===5) {
       const t=s.towers.find(o=>o.plotId==='N6');
-      if (t?.type==='tree' && sim.buildOptions('N6').some(o=>o.family===F('mirror') && o.covers && o.affordable))
+      if (t?.type==='tree' && sim.buildOptions('N6').some(o=>o.family===F('mirror') && canBuild(o) && o.affordable))
         return lock={id:'N6',towerId:t.id,replace:F('mirror')};
       if (t?.type===F('mirror') && t.level<5 && plots.get('X1')?.towerId) {
         if (sim.towerInfo(t.id).nextCost-plots.get('N6').paid<=s.money) return lock={id:'N6',level:t.level};
@@ -160,7 +161,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     if (s.chapter===4 && !lazy && s.money>=600 && s.towers.filter(t=>t.plotId[0]==='S').length>=3) {
       for (const id of ['W2','W11']) {
         const pebble=s.towers.find(t=>t.plotId===id && t.type==='sling');
-        if (pebble && sim.buildOptions(id).some(o=>o.family===F('shroom') && o.covers))
+        if (pebble && sim.buildOptions(id).some(o=>o.family===F('shroom') && canBuild(o)))
           return lock={id,towerId:pebble.id,replace:F('shroom')};
       }
     }
@@ -172,13 +173,13 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
           s.towers.filter(t=>t.type==='tree').length>=(lazy?1:2))) continue;
       const family=pick(id,planned);
       const option=sim.buildOptions(id).find(o=>o.family===family);
-      if (!option?.covers || option.locked || option.limitReached) continue;
+      if (!canBuild(option)) continue;
       // Save for this placement while coins are still on the ground.
       return option.affordable ? lock={id,family} : null;
     }
     if (s.chapter===4 && s.money>=1400) {
       const orchard=s.towers.find(t=>t.type==='tree' && t.plotId==='E1');
-      if (orchard && sim.buildOptions('E1').some(o=>o.family===F('shroom') && o.covers))
+      if (orchard && sim.buildOptions('E1').some(o=>o.family===F('shroom') && canBuild(o)))
         return lock={id:'E1',towerId:orchard.id,replace:F('shroom')};
     }
     // Once the final lanes have basic coverage, trade the remaining harvests for
@@ -186,7 +187,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     if (s.chapter===5 && s.money>=1200) {
       // v2: orchard plots grow only trees, so only a tree off the orchard can become a mirror (the bot used to sell its
       // orchard trees here and then find the mirror card locked).
-      const tree=s.towers.find(t=>t.type==='tree' && sim.buildOptions(t.plotId).some(o=>o.family===F('mirror') && o.covers && !o.locked));
+      const tree=s.towers.find(t=>t.type==='tree' && sim.buildOptions(t.plotId).some(o=>o.family===F('mirror') && canBuild(o)));
       if (tree) return lock={id:tree.plotId,towerId:tree.id,replace:F('mirror')};
       // A lens and a prism screen the armored packs at the west entrance. W3
       // still reveals the bend for W4, and W1 stays on the crows' road.
@@ -194,7 +195,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
         const backstop=s.towers.find(t=>t.plotId==='W5' && t.type==='hive') ??
           s.towers.find(t=>t.plotId==='W2' && t.type==='sling') ??
           s.towers.find(t=>t.type==='sling' && t.branchId==='rapid' && t.plotId!=='N5');
-        if (backstop && sim.buildOptions(backstop.plotId).some(o=>o.family===F('mirror') && o.covers))
+        if (backstop && sim.buildOptions(backstop.plotId).some(o=>o.family===F('mirror') && canBuild(o)))
           return lock={id:backstop.plotId,towerId:backstop.id,replace:F('mirror')};
       }
     }
@@ -206,7 +207,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
         const p=plots.get(id), family=F(planned);
         if (!p?.open || p.towerId) continue;
         const option=sim.buildOptions(id).find(o=>o.family===family);
-        if (option?.covers && !option.locked && !option.limitReached && option.affordable) return lock={id,family};
+        if (canBuild(option) && option.affordable) return lock={id,family};
         break;
       }
     }

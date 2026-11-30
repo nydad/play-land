@@ -19,8 +19,22 @@ const aims=info=>info.dps>0 && !(info.family==='fountain' && info.branchId!=='je
 const decimal=value=>Number(value.toFixed(1));
 const finite=v=>typeof v==='number' && Number.isFinite(v);
 const per=v=>v>=10 ? String(Math.round(v)) : String(decimal(v));
-// v2.1: the roads a tower reaches from its pad, "닿는 길: 북·동" (sim lanes; N is the top of the screen).
-const reachLine=lanes=>lanes?.length ? '닿는 길: '+[...lanes].sort(byRoad).map(id=>road(id).short).join('·') : '';
+const shortRoads=lanes=>[...lanes].sort(byRoad).map(id=>road(id).short).join('·');
+export function reachLine(placement) {
+  if (!placement?.lanes.length) return '길에 안 닿아요';
+  const {lanes,branches,shared,best,length}=placement;
+  const metres='약 '+Math.round(length)+'m', name=road(best).short;
+  if (lanes.length===1) return name+'길 '+metres+(shared.length ? ' · 합류 포함' : '');
+  const parts=[];
+  if (branches.length && branches.length===lanes.length && shared.length===lanes.length)
+    parts.push(shortRoads(lanes)+' 갈래·합류');
+  else {
+    if (branches.length) parts.push(shortRoads(branches)+' 갈래');
+    if (shared.length) parts.push(shortRoads(shared)+' 합류');
+  }
+  parts.push('최장 '+name+' '+metres);
+  return parts.join(' · ');
+}
 const HILL='언덕 터 · 사거리 +'+hillRange+'%';
 
 function treeYield(level,key) {
@@ -186,8 +200,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     body.replaceChildren();
     const row=el('div','ag-build-list');
     function previewOption(index) {
-      const base=TOWERS[options[index].family].levels[0];
-      onBuildPreview?.(plotId,base.range ?? 0);
+      onBuildPreview?.(plotId,options[index].range);
     }
     row.addEventListener('pointermove',e=>{
       if(e.pointerType!=='touch') return;
@@ -326,7 +339,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
         label(slot.income,tree?treeLine(o,o.cost,treeYield(1),storyWavesLeft(s)):'');visible(slot.income,tree);
         visible(slot.reach,o.covers===false);
         flag(slot.b,'short-reach',o.covers===false);
-        const lanes=o.family==='tree' || o.covers===false ? '' : reachLine(o.lanes);
+        const lanes=tree || o.covers===false ? '' : reachLine(o.placement);
         label(slot.lanes,lanes);visible(slot.lanes,!!lanes);
         const needs=o.locked || o.misplaced ? [] : o.answers ?? [];
         visible(slot.need,needs.length>0);
@@ -365,7 +378,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
       utility=utility.replace(/웨이브마다 도토리 [\d.,]+/,'웨이브마다 도토리 '+number(Math.round(info.yieldPerWave)));
     label(details.firstChild,keepTogether([attack,utility].filter(Boolean).join(' · ')));
     label(details.children[1],'이번 판 피해 '+number(info.dmgDealt)+' · 처치 '+number(info.kills));
-    const where=[reachLine(info.lanes),info.high && HILL].filter(Boolean).join(' · ');
+    const where=[info.family!=='tree' && reachLine(info.placement),info.high && HILL].filter(Boolean).join(' · ');
     label(details.children[2],where);visible(details.children[2],!!where);
     flag(details.children[2],'hill',!!info.high);
     const roleStamp=info.family+'|'+info.branchId+'|'+(info.strong||'')+'|'+(info.weak||'');

@@ -2,7 +2,7 @@ import { TOWERS, TOWER_ORDER, levelCost, towerRoles } from '../data/towers.js';
 import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, COIN, ENDLESS, WAVE, HIGH_GROUND, STAR } from '../data/constants.js';
 import { treeScale } from './economy.js';
 import { stat } from './perks.js';
-import { newId, addMoney, coverage, coversLane, dist2, walkable, dec, random, reachOf, NOMINAL_REACH, COVERED } from './world.js';
+import { newId, addMoney, coverage, dist2, walkable, dec, random, reachOf, NOMINAL_REACH, COVERED } from './world.js';
 import { canStar, giveStar, starUps, starPool, starBonus, spinStar } from './luck.js';
 import { starLine } from '../data/text.js';
 import { ENEMIES } from '../data/enemies.js';
@@ -38,6 +38,7 @@ function branchCount(c,family,key) {
 // v2.1: `reach` is the plot's range factor (HIGH_GROUND.range on high ground): attack range, trap reach
 // and pulse radius all grow with it.
 export const plotReach=(c,plotId)=>c.plotById.get(plotId)?.high ? HIGH_GROUND.range : 1;
+const rangeOf=(c,family,range,reach)=>stat(c,family,'range',range??0)*reach;
 // ups (v2.2): the tower's star upgrade results; their shares add to the lucky stars' damage and multiply rate, range
 // and yield after the cards, and their crit and slow add after the cards' caps are taken.
 export function model(c, family, level, key, stars=0, reach=1, ups=undefined) {
@@ -52,7 +53,7 @@ export function model(c, family, level, key, stars=0, reach=1, ups=undefined) {
     id: branch?.id ?? null, dtype: branch?.dtype ?? f.dtype, air: branch?.air ?? f.air,
     dmg: scaledDamage(damage),
     rate: get('rate',b.rate ?? (b.pulse ? 1/b.pulse : beam ? 4 : 0))*(1+up.rate),
-    range: get('range',b.range ?? 0)*reach*(1+up.range), minRange: b.minRange ?? 0,
+    range: rangeOf(c,family,b.range,reach)*(1+up.range), minRange: b.minRange ?? 0,
     splash: get('splash',b.splash ?? 0)+(up.blastRadius??0), knock: b.knock ?? 0, burst: b.burst ? { count: b.burst.count,
       dmg: scaledDamage(b.burst.dmg), splash: get('splash',b.burst.splash) } : null,
     slow: Math.min(STATUS.maxSlow,get('slow',b.slow ?? 0)+up.slow), wet: (b.wet??0)+(up.wetTime??0), pierce: b.pierce ?? 1,
@@ -225,10 +226,45 @@ export function pads(c) {
   }
   if (pad.paid >= next) (t.level===5 ? star : upgrade)(c,t,pad,next);
 }
-function covers(c,plotId,family) {
-  if (family==='tree') return true;
-  const lanes=c.coverage.get(plotId);
-  return !!lanes && c.s.openPaths.some(id=>lanes.get(id).families.includes(family));
+// A representative animal can enter range by its body radius, including the mortar's inner boundary.
+function lengthInRange(path,p,b,end=Infinity) {
+  if (!path || !b.range || (path.air && !b.air)) return 0;
+  const outer=coverage(path,p.x,p.z,b.range+NOMINAL_ENEMY_RADIUS,end);
+  const inner=b.minRange-NOMINAL_ENEMY_RADIUS;
+  return inner>0 ? outer-coverage(path,p.x,p.z,inner,end) : outer;
+}
+function lv1Reach(c,p,family) {
+  const f=TOWERS[family], base=f.levels[0];
+  return {range:rangeOf(c,family,base.range,reachOf(p)),minRange:base.minRange??0,air:f.air};
+}
+// Length is the best individual route; roads that share a stretch never add its length together.
+const noReach=Object.freeze({lanes:Object.freeze([]),branches:Object.freeze([]),shared:Object.freeze([]),best:null,length:0});
+function plotCoverage(c,p,b) {
+  if (!p || !b.range) return noReach;
+  const open=c.s.openPaths;
+  if (c.placementPaths!==open) {
+    c.placementPaths=open;
+    c.placementCache=new Map();
+  }
+  const key=[p.id,b.range,b.minRange,b.air].join('|');
+  const cached=c.placementCache.get(key);
+  if (cached) return cached;
+  const lanes=[], branches=[], shared=[];
+  let best=null, length=0;
+  for (const id of open) {
+    const path=c.paths.get(id);
+    const total=lengthInRange(path,p,b);
+    if (total<COVERED) continue;
+    lanes.push(id);
+    if (total>length) { length=total; best=id; }
+    const merge=mergeAt(c.paths,id,open);
+    const own=merge===path.length ? total : lengthInRange(path,p,b,merge);
+    if (own>1e-6) branches.push(id);
+    if (total-own>1e-6) shared.push(id);
+  }
+  const result=Object.freeze({lanes:Object.freeze(lanes),branches:Object.freeze(branches),shared:Object.freeze(shared),best,length});
+  c.placementCache.set(key,result);
+  return result;
 }
 // v2 orchards: on a map with orchard plots, acorn trees grow only there and nothing else does.
 const orchardOf=(c,plotId)=>{
@@ -236,6 +272,14 @@ const orchardOf=(c,plotId)=>{
   c.hasOrchards??=c.data.MAP.plots.some(p=>p.orchard);
   return c.orchards.get(plotId)??false;
 };
+function siteAllows(c,p,family) {
+  const orchard=orchardOf(c,p.id);
+  return !c.hasOrchards || (family==='tree')===orchard;
+}
+function buildLength(c,p,family,lane) {
+  return siteAllows(c,p,family) ? lengthInRange(c.paths.get(lane),p,lv1Reach(c,p,family)) : 0;
+}
+const towerCovers=(c,t,lane)=>lengthInRange(c.paths.get(lane),t,towerMemory(c,t).base)>=COVERED;
 export function options(c,plotId) {
   const p = c.plotById.get(plotId), orchard = orchardOf(c,plotId);
   // v2.1 answers: the threats of the next wave nobody answers yet on a road this card reaches from here.
@@ -250,13 +294,13 @@ export function options(c,plotId) {
     const b = model(c,family,1,null,0,plotReach(c,plotId)), dps = estimate(c,family,b).dps;
     const roles = towerRoles(family);
     // lanes (v2.1): the open roads this family reaches from this plot, for the "닿는 길" chips.
-    const lanes = family==='tree' || !p ? [] : (c.s.openPaths??[]).filter(id=>c.coverage.get(plotId).get(id).families.includes(family));
+    const placement=plotCoverage(c,p,b), lanes=placement.lanes;
     const answers = [...new Set(open.filter(n=>lanes.includes(n.row.pathId) && countersTrait(family,n.trait)).map(n=>n.trait))];
-    const row = { family,name:f.name,role:f.role,cost,affordable:c.s.money>=cost,locked,limitReached,covers:covers(c,plotId,family),
-      orchard,misplaced,lanes,answers,high:!!p?.high,
+    const row = { family,name:f.name,role:f.role,cost,affordable:c.s.money>=cost,locked,limitReached,covers:family==='tree'||lanes.length>0,
+      orchard,misplaced,lanes:[...lanes],placement,range:b.range,answers,high:!!p?.high,
       air:f.air,traps:b.traps,armorGood:['blast','poison','elec','beam','pierce'].includes(f.dtype),
       kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,
-      dps,perHundred:per100(dps,cost),fit:p?.open?fitFor(c,p,family):0 };
+      dps,perHundred:per100(dps,cost),fit:p?.open?fitFor(c,p,family,lanes):0 };
     if (family === 'tree') {
       row.yieldPerWave = yieldPerWave(c,b);
       row.paybackWaves = payback(c,cost,row.yieldPerWave);
@@ -407,16 +451,18 @@ function describe(c,t,b) {
 const SWARM_WEIGHT=4;
 export function threatWeights(c,t) {
   const b=towerMemory(c,t).base;
-  return laneWeights(c,t.x,t.z,(t.range||b.range||0)+NOMINAL_ENEMY_RADIUS+1,b.air);
+  return laneWeights(c,roadForecast(c,t,b));
 }
-function laneWeights(c,x,z,reach,air,lanes=null) {
+// Upgrades can reach just beyond the current circle, so branch advice looks one metre farther.
+function roadForecast(c,t,b) {
+  const reach={...b,range:b.range+1};
+  return id=>lengthInRange(c.paths.get(id),t,reach)>=COVERED;
+}
+function laneWeights(c,reachesLane,lanes=null) {
   const s=c.s, weights=Object.create(null), tuning=c.data.TUNING, ch=s.chapter-1;
   const reaches=new Map();
   const covers=path=>{
-    if (!reaches.has(path)) {
-      const route=c.paths.get(path);
-      reaches.set(path,!!route && (!route.air || air) && coverage(route,x,z,reach)>=2);
-    }
+    if (!reaches.has(path)) reaches.set(path,reachesLane(path));
     return reaches.get(path);
   };
   const add=(type,path,count,elite)=>{
@@ -445,17 +491,16 @@ function laneWeights(c,x,z,reach,air,lanes=null) {
 // HP on the lanes its Lv1 reaches, in [−0.25, 1]. Cached; the tray ribbon and the bots read it.
 // A threat already answered on a lane counts less for each tower that answers it there, so the
 // ribbon spreads roles instead of stacking the same tower.
-function fitFor(c,p,family) {
+function fitFor(c,p,family,roads) {
   const s=c.s;
-  const key=s.chapter+'/'+s.wave.latestIndex+'/'+s.mode+'/'+s.towers.map(t=>t.id+':'+t.level+(t.branch??'')).join(',');
+  const key=s.chapter+'/'+s.wave.latestIndex+'/'+s.mode+'/'+c.revision+'/'+s.towers.map(t=>t.id+':'+t.level+(t.branch??'')+':'+t.range).join(',');
   if (c.fitCache?.key!==key) c.fitCache={key,rows:new Map()};
   const id=p.id+'/'+family;
   if (!c.fitCache.rows.has(id)) {
-    const f=TOWERS[family], b=f.levels[0];
     let fit=0;
-    if (f.kind!=='economy') {
+    if (roads.length) {
       const lanes=Object.create(null);
-      const w=laneWeights(c,p.x,p.z,(b.range??0)*plotReach(c,p.id)+NOMINAL_ENEMY_RADIUS+1,f.air,lanes);
+      const w=laneWeights(c,id=>roads.includes(id),lanes);
       const total=Object.values(w).reduce((a,v)=>a+v,0), r=towerRoles(family);
       let score=0;
       for (const [path,tags] of Object.entries(lanes)) for (const [tag,hp] of Object.entries(tags)) {
@@ -479,7 +524,7 @@ export function branchAdvice(c,t) {
   const f=TOWERS[t.type];
   if (t.level!==3 || t.branch || f.kind==='economy') return null;
   const b=towerMemory(c,t).base, lanes=Object.create(null);
-  laneWeights(c,t.x,t.z,(t.range||b.range||0)+NOMINAL_ENEMY_RADIUS+1,b.air,lanes);
+  laneWeights(c,roadForecast(c,t,b),lanes);
   const need=Object.create(null);
   let total=0;
   for (const [path,tags] of Object.entries(lanes)) for (const [tag,hp] of Object.entries(tags)) {
@@ -543,10 +588,11 @@ export function info(c,id) {
     next = upgradeRow(c,t,b,nb,now,n,nextCost);
   }
   const roles = towerRoles(t.type,t.level,t.branch);
+  const placement=plotCoverage(c,p,b);
   const row = { family:t.type,name:f.name,level:t.level,stars:t.stars,branchId:t.branchId,branchName:t.level>=4?branch.name:null,pendingBranch:t.level===3 && branch ? branch.name : null,...now,
     kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,perHundred:per100(now.dps,invested),
-    range:t.range,dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,nextCost,paid:p.paid,due:due(c,t),
-    lanes:t.type==='tree' ? [] : (c.s.openPaths??[]).filter(id=>coverage(c.paths.get(id),t.x,t.z,(t.range||0)+NOMINAL_ENEMY_RADIUS)>=COVERED),
+    range:b.range,dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,nextCost,paid:p.paid,due:due(c,t),
+    lanes:[...placement.lanes],placement,
     high:!!p.high,
     overdrive:t.overdrive,boostable,boostCostPerSecond:boostable?boostPrice(t):null,
     ...starInfo(c,t,p),
@@ -588,17 +634,13 @@ function upgradeRow(c,t,b,nb,now,n,cost) {
 // middle of the lane, then plot order.
 export function firstPlot(c) {
   const s=c.s, open=s.openPaths.map(id=>c.paths.get(id));
-  const families=s.unlocked.filter(f=>TOWERS[f].kind==='attack' && levelCost(f,1)<=s.money);
+  const families=s.unlocked.filter(f=>TOWERS[f].kind==='attack' && levelCost(f,1)<=s.money && buildable(s,f));
   let best=null, bestLength=0, bestMiddle=0;
   for (const p of s.plots) if (p.open && !p.towerId) {
     let length=0, middle=Number.MAX_VALUE;
-    for (const family of families) {
-      const b=TOWERS[family].levels[0], reach=(b.range??0)*plotReach(c,p.id)+NOMINAL_ENEMY_RADIUS;
-      let sum=0;
-      for (const route of open) if (!route.air || TOWERS[family].air) sum+=coverage(route,p.x,p.z,reach);
-      length=Math.max(length,sum);
-    }
-    if (length<2) continue;
+    for (const family of families) if (siteAllows(c,p,family))
+      length=Math.max(length,plotCoverage(c,p,lv1Reach(c,p,family)).length);
+    if (length<COVERED) continue;
     for (const route of open) if (!route.air) middle=Math.min(middle,Math.abs(laneSpot(route,p)-route.length/2));
     if (length>bestLength+1e-6 || (Math.abs(length-bestLength)<=1e-6 && middle<bestMiddle-1e-6)) {
       best=p; bestLength=length; bestMiddle=middle;
@@ -621,14 +663,16 @@ function laneSpot(route,{x,z}) {
 export function skyPlot(c,pathId) {
   const s=c.s, route=c.paths.get(pathId);
   if (!route) return null;
-  const fams=s.unlocked.filter(f=>TOWERS[f].air && TOWERS[f].kind==='attack' && levelCost(f,1)<=s.money);
+  const fams=s.unlocked.filter(f=>TOWERS[f].air && TOWERS[f].kind==='attack' && levelCost(f,1)<=s.money && buildable(s,f));
   let best=null, bestLength=0;
   for (const p of s.plots) if (p.open && !p.towerId && !orchardOf(c,p.id)) for (const f of fams) {
     const anti=c.data.MAP.plots.find(m=>m.id===p.id)?.antiAir ? 1.5 : 1;
-    const length=coverage(route,p.x,p.z,(TOWERS[f].levels[0].range??0)*plotReach(c,p.id)+NOMINAL_ENEMY_RADIUS)*anti;
+    const reached=buildLength(c,p,f,pathId);
+    if (reached<COVERED) continue;
+    const length=reached*anti;
     if (length>bestLength) { best=p; bestLength=length; }
   }
-  return bestLength>=2 ? best : null;
+  return best;
 }
 export const recentAirLeak=c=>c.airLeak && c.s.t-c.airLeak.t<15 ? c.airLeak : null;
 // The marker is read by the todo line, the UI (every 200 ms) and the probe bots within one step:
@@ -641,8 +685,8 @@ export function recommend(c) {
 // A family the player has unlocked and may still build (its limit).
 const buildable=(s,f)=>s.unlocked.includes(f) && (TOWERS[f].limit===null || s.towers.filter(t=>t.type===f).length<TOWERS[f].limit);
 // An open pad where such a tower answers this need on its road.
-const answers=(c,p,n)=>p.open && !p.towerId && !orchardOf(c,p.id) && c.coverage.get(p.id).get(n.row.pathId).families.some(f=>
-  buildable(c.s,f) && countersTrait(f,n.trait));
+const answers=(c,p,n)=>p.open && !p.towerId && c.s.unlocked.some(f=>
+  buildable(c.s,f) && countersTrait(f,n.trait) && buildLength(c,p,f,n.row.pathId)>=COVERED);
 // Needs with no such pad left: only selling a tower beside that road makes room (todo.js says so).
 export const unanswerable=(c,needs)=>needs.filter(n=>!c.s.plots.some(p=>answers(c,p,n)));
 function advise(c, all) {
@@ -658,27 +702,26 @@ function advise(c, all) {
   const air=recentAirLeak(c), sky=air && skyPlot(c,air.path);
   if (sky) return sky.id;
   const defenders=new Map(s.wave.preview.map(row=>[row.pathId,s.towers.filter(t=>
-    towerMemory(c,t).base.rate>0 && c.coverage.get(t.plotId).get(row.pathId).families.includes(t.type))]));
+    towerMemory(c,t).base.rate>0 && towerCovers(c,t,row.pathId))]));
   // Set up the newly opened east bend before sending the player back north.
   // v2.1: a leaf trap and an attacker whose circles overlap on the road work as a pair: the trap throws the moles up
   // into the attacker's reach.
   if (s.mode==='story' && s.chapter===2 && s.wave.latestIndex<=2 && c.paths.has('E')) {
-    const east=c.paths.get('E');
     const hidden=needs.some(n=>n.row.pathId==='E' && n.trait==='hidden');
     const trap=s.towers.find(t=>t.type==='trap' && coversThreat(c,t,'E','hidden'));
-    const guard=s.towers.filter(t=>t.type!=='tree' && t.type!=='trap' &&
-      c.coverage.get(t.plotId).get('E').families.includes(t.type));
+    const guard=s.towers.filter(t=>t.type!=='tree' && t.type!=='trap' && towerCovers(c,t,'E'));
     if (hidden || guard.length<2) {
       const family=hidden?'trap':guard.some(t=>t.type==='cannon')?'sling':'cannon';
-      const reach=TOWERS[family].levels[0].range;
       if (s.money<levelCost(family,1)) return null;
       let best=null, score=0;
-      for (const p of s.plots) if (p.open && !p.towerId && p.chapter===2 &&
-        c.coverage.get(p.id).get('E').families.includes(family)) {
+      for (const p of s.plots) if (p.open && !p.towerId && p.chapter===2 && buildable(s,family)) {
+        const length=buildLength(c,p,family,'E');
+        if (length<COVERED) continue;
+        const reach=lv1Reach(c,p,family).range;
         const partner=hidden ? guard : trap?[trap]:[];
         const overlap=partner.some(t=>dist2(p,t)<(reach+t.range)**2);
-        const length=coverage(east,p.x,p.z,reach+NOMINAL_ENEMY_RADIUS)*(overlap?2:1);
-        if (length>score) { best=p; score=length; }
+        const weight=length*(overlap?2:1);
+        if (weight>score) { best=p; score=weight; }
       }
       if (best) return best.id;
     }
@@ -693,7 +736,7 @@ function advise(c, all) {
   // follower held the new east road of chapter 2 with two towers. Before that the marker offered a
   // new pad during every wave, and the same follower ended the chapter with 25 towers at Lv3.)
   const guards=s.towers.filter(t=>towerMemory(c,t).base.rate>0);
-  const lane=id=>guards.filter(t=>c.coverage.get(t.plotId).get(id).families.includes(t.type));
+  const lane=id=>guards.filter(t=>towerCovers(c,t,id));
   const forecast=defenders.size ? [...defenders.values()] : s.openPaths.map(lane);
   if (forecast.length && !needs.length && !armour.length && forecast.every(towers=>towers.length>=2)) {
     const grove=s.wave.preview.length ? orchardPlot(c)?.id ?? treeUpgrade(c)?.plotId : null;
@@ -714,8 +757,10 @@ function advise(c, all) {
       // saving for it.
       let best=null, reach=0;
       for (const p of s.plots) if (p.open && !p.towerId) {
-        const row=c.coverage.get(p.id).get(front);
-        if (row.length>reach && row.families.some(f=>f!=='tree' && TOWERS[f].kind==='attack' && buildable(s,f))) { best=p; reach=row.length; }
+        const length=c.coverage.get(p.id).get(front);
+        if (length>reach && s.unlocked.some(f=>TOWERS[f].kind==='attack' && buildable(s,f) && buildLength(c,p,f,front)>=COVERED)) {
+          best=p; reach=length;
+        }
       }
       if (best) return best.id;
       // The front is full: grow whatever stands, anywhere.
@@ -727,10 +772,10 @@ function advise(c, all) {
   if (available.length) {
     let best = null, bestNeed = -1, bestNext = -1, bestTotal = -1, saving=false;
     for (const p of s.plots) if (p.open && !p.towerId) {
-      if (!available.some(f=>covers(c,p.id,f))) continue;
+      if (!available.some(f=>siteAllows(c,p,f) && (f==='tree' || plotCoverage(c,p,lv1Reach(c,p,f)).lanes.length))) continue;
       let next = 0, total = 0;
       for (const id of s.openPaths) {
-        const len = c.coverage.get(p.id).get(id).length;
+        const len = c.coverage.get(p.id).get(id);
         total += len;
         if (defenders.has(id)) next += len/(s.chapter<=2 ? 1+defenders.get(id).length : 1);
       }
@@ -738,16 +783,14 @@ function advise(c, all) {
       // An armoured row without an answer points at a pad that can hold one on its lane (half weight,
       // and never a reason to save up: the cannon is always cheap).
       for (const {row,trait} of [...needs,...armour]) {
-        const lane=c.coverage.get(p.id).get(row.pathId);
-        const counters=lane.families.filter(f=>s.unlocked.includes(f) && countersTrait(f,trait));
+        const counters=s.unlocked.filter(f=>buildable(s,f) && countersTrait(f,trait) && buildLength(c,p,f,row.pathId)>=COVERED);
         if (!counters.length) continue;
         if (!counters.some(f=>available.includes(f))) { saving||=trait!=='armored'; continue; }
-        // The counter reaches the road from here (coversLane: at least COVERED of it), also from a hill
-        // whose nominal circle misses it.
-        const length=Math.max(lane.length,COVERED);
+        // A modeled attack can reach a road outside the generic scoring radius.
+        const length=Math.max(c.coverage.get(p.id).get(row.pathId),COVERED);
         if (trait==='armored') { need+=length/2; continue; }
         const hasPartner=trait==='hidden' && defenders.get(row.pathId).some(t=>
-          dist2(p,t)<(t.range+TOWERS.trap.levels[0].range*plotReach(c,p.id))**2);
+          dist2(p,t)<(t.range+lv1Reach(c,p,'trap').range)**2);
         need+=length*(trait==='hidden'?2:1)*(hasPartner?2:1);
       }
       if (need>bestNeed || (need===bestNeed && (next>bestNext || (next===bestNext && total>bestTotal)))) {
@@ -786,13 +829,13 @@ export function towerNeeds(c) {
     for (const id of s.openPaths) {
       const share=(pressure.get(id)??0)/total;
       if (!share) continue;
-      const lane=s.towers.filter(t=>towerMemory(c,t).base.rate>0 && c.coverage.get(t.plotId).get(id).families.includes(t.type));
+      const lane=s.towers.filter(t=>towerMemory(c,t).base.rate>0 && towerCovers(c,t,id));
       const strength=lane.reduce((sum,t)=>sum+t.level,0)||1;
       for (const t of lane) need.set(t.id,Math.max(need.get(t.id)??0,share/strength));
     }
     // The surge lane of the next wave counts double.
     if (s.wave.nextMod==='surge' && s.wave.nextSurge)
-      for (const t of s.towers) if (c.coverage.get(t.plotId).get(s.wave.nextSurge)?.families.includes(t.type))
+      for (const t of s.towers) if (towerCovers(c,t,s.wave.nextSurge))
         need.set(t.id,(need.get(t.id)??0)*2);
   }
   return need;
@@ -893,10 +936,7 @@ export function prepareCoverage(c) {
   c.coverage = new Map();
   for (const p of c.data.MAP.plots) {
     const row = new Map();
-    for (const [id,path] of c.paths) row.set(id,{
-      length:coverage(path,p.x,p.z,NOMINAL_REACH*reachOf(p)),
-      families:TOWER_ORDER.filter(f=>coversLane(path,p,TOWERS[f])),
-    });
+    for (const [id,path] of c.paths) row.set(id,coverage(path,p.x,p.z,NOMINAL_REACH*reachOf(p)));
     c.coverage.set(p.id,row);
   }
 }
@@ -907,10 +947,7 @@ export function coversThreat(c,t,pathId,trait,own=false) {
   const b=towerMemory(c,t).base, roles=towerRoles(t.type,t.level,t.branch);
   const strong=b.rate>0 && roles.strong.includes(trait);
   const air=b.air && b.rate>0 && !roles.weak.includes('flying');
-  const reach=(trait==='flying' ? air : strong) ? t.range : 0;
-  if (!reach) return false;
-  const base=TOWERS[t.type].levels[0];
-  if (!own && reach===base.range) return c.coverage.get(t.plotId).get(pathId).families.includes(t.type);
+  if (!(trait==='flying' ? air : strong)) return false;
   const end=own ? mergeAt(c.paths,pathId,c.s.openPaths) : Infinity;
-  return coverage(c.paths.get(pathId),t.x,t.z,reach+NOMINAL_ENEMY_RADIUS,end)>=2;
+  return lengthInRange(c.paths.get(pathId),t,b,end)>=COVERED;
 }

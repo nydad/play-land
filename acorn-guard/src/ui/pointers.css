@@ -19,7 +19,7 @@
 .ag-pointer.road > i::after { left: 14.5px; top: -5.5px; border-width: 5.5px 0 5.5px 8px; }
 @keyframes ag-pointer-nudge { to { translate: 4px 0; } }
 @media (prefers-reduced-motion: reduce) { .ag-pointer > i::before, .ag-pointer > i::after { animation: none; } }
-/* v2.1 field tags (src/ui/world.js): what an empty orchard or hill plot is, above the plot itself. */
+/* v2.1 field tags (src/ui/world.js): what an empty hill plot is, above the plot itself. */
 .ag-field-tag > b {
   position: absolute; left: 0; top: 0; translate: -50% -100%; display: flex; align-items: center; gap: 3px;
   white-space: nowrap; padding: 1px 8px 2px 4px; border: 1.5px solid var(--ink); border-radius: 10px;

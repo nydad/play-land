@@ -38,6 +38,25 @@ function weasel(p) {
   bead(p,P.barkDark,0,.529,.67,.061,.04,.046);
   feet(p,P.bark,.17,[-.38,.24],.094);
 }
+function glider(p,spread) {
+  const fur='#b57856', membrane='#eab98a';
+  sweep(p,fur,[[0,.23,-.22,.10,.10],[.04,.29,-.50,.16,.13],
+    [.10,spread?.34:.49,-.73,.18,.14],[.14,spread?.38:.69,-.85,.10,.09,P.cream]],8);
+  blob(p,fur,0,.29,-.06,.25,.24,.41);
+  blob(p,fur,0,.47,.22,.30,.27,.26);
+  blob(p,P.cream,0,.40,.39,.23,.15,.14);
+  for(const s of sides) {
+    roundEar(p,s,.20,.66,.14,.105,fur);
+    const wing=group(p,s*.14,.24,0);
+    wing.scale.x=s*(spread?1:.27);
+    wing.rotation.z=s*(spread?.09:-.72);
+    const skin=cutout(wing,membrane,[[0,-.32],[.61,-.39],[.48,-.05],[.55,.31],[0,.26]],.04);
+    skin.rotation.x=Math.PI/2;
+    for(const z of [-.36,.29]) bead(wing,P.bark,.56,.01,z,.075,.06,.09);
+  }
+  face(p,.15,.50,.436,.075);
+  bead(p,P.barkDark,0,.44,.526,.055,.038,.034);
+}
 function ant(p) {
   // A narrow waist separates the shiny gaster from the thorax.
   oval(p,'#963d29',0,.235,-.32,.208,.19,.292,11,6).rotation.x=-.17;
@@ -269,9 +288,9 @@ function toad(p) {
   }
   stamp(p,P.ruby,0,.57,.30,.08,.097,0,6).rotation.x=-.64;
 }
-const models={mouse,weasel,ant,snail:p=>snail(p,false),snail_cracked:p=>snail(p,true),raccoon,mole,mound,crow,caterpillar,butterfly,beetle,hedgehog:p=>hedgehog(p,false),hedgehog_ball:p=>hedgehog(p,true),ladybug,toad};
+const models={mouse,weasel,ant,snail:p=>snail(p,false),snail_cracked:p=>snail(p,true),raccoon,mole,mound,crow,caterpillar,butterfly,glider:p=>glider(p,false),glider_spread:p=>glider(p,true),beetle,hedgehog:p=>hedgehog(p,false),hedgehog_ball:p=>hedgehog(p,true),ladybug,toad};
 // Body radii exclude long tails, outstretched wings and digging claws.
-const bodyRadius={mouse:.50,weasel:.53,ant:.31,snail:.49,snail_cracked:.49,raccoon:.50,mole:.46,mound:.46,crow:.43,caterpillar:.47,butterfly:.32,beetle:.48,hedgehog:.49,hedgehog_ball:.42,ladybug:.36,toad:.47};
+const bodyRadius={mouse:.50,weasel:.53,ant:.31,snail:.49,snail_cracked:.49,raccoon:.50,mole:.46,mound:.46,crow:.43,caterpillar:.47,butterfly:.32,glider:.44,glider_spread:.44,beetle:.48,hedgehog:.49,hedgehog_ball:.42,ladybug:.36,toad:.47};
 function buildEnemyGeometry(type) {
   const p=group();
   if(!Object.hasOwn(models,type)) throw new RangeError('Unknown forest animal '+type);

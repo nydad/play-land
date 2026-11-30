@@ -24,12 +24,10 @@ function targetScore(c,source,e,mode,air,min,secondary) {
   if (mode==='strong') return -e.maxHp;
   return mode==='last' ? -left(c,e) : left(c,e);
 }
-// v2.1: the seventh slot was the owl's hidden/flying priority. No caller asks for it any more; the slot stays so
-// positional callers keep their meaning.
-function select(c,source,r,mode,air,min=0,_priority=false,exclude=null,secondary=false) {
+function select(c,source,r,mode,air,min=0,eligible=null,exclude=null,secondary=false) {
   let best=null, bestScore=Number.MAX_VALUE;
   for (const e of c.grid.near(source.x,source.z,r,c.targets)) {
-    if (exclude?.includes(e.id)) continue;
+    if (exclude?.includes(e.id) || (eligible && !eligible(e))) continue;
     const score=targetScore(c,source,e,mode,air,min,secondary);
     if (score===null) continue;
     if (!best || score<bestScore || (score===bestScore && e.id<best.id)) { best=e; bestScore=score; }
@@ -264,6 +262,8 @@ export function projectiles(c) {
   }
   list.length=keep;
 }
+// Secondary arcs can reach the older flying species. A glider evades even a jump during its glide.
+const arcReaches=e=>!e.flying || e.type!=='glider';
 function lightning(c,t,b,p,first) {
   const points=[[t.x,1.2,t.z]], used=c.chainIds;
   used.length=0;
@@ -271,10 +271,10 @@ function lightning(c,t,b,p,first) {
   for (let i=0;e && i<b.chains;i++) {
     points.push([e.x,e.y+e.size,e.z]); used.push(e.id);
     if (p.splash) {
-      for (const other of c.grid.near(e.x,e.z,p.splash,c.area)) hit(c,other,p,t.x,t.z,scale);
+      for (const other of c.grid.near(e.x,e.z,p.splash,c.area)) if (arcReaches(other)) hit(c,other,p,t.x,t.z,scale);
     } else hit(c,e,p,t.x,t.z,scale);
     scale*=STATUS.chainFalloff;
-    if (i+1<b.chains) e=select(c,e,b.jump,'close',true,0,false,used,true);
+    if (i+1<b.chains) e=select(c,e,b.jump,'close',true,0,arcReaches,used,true);
   }
   c.emit('chain',{points,kind:b.id??'shroom'});
 }

@@ -7,43 +7,53 @@ export function waveHp(c,index,mod=c.waveById?.get(index)?.mod) {
   const swarm=mod==='swarm';
   return Math.min(ENDLESS.maxMultiplier,WAVE.growth ** Math.min(400,exponent) * c.data.TUNING.chapterHpMul[c.s.chapter-1]) * DIFFICULTY[c.s.difficulty].hp*(swarm?0.6:1);
 }
-export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)?.mod) {
+function visitingBoss(c,wave) {
+  return c.s.mode==='story' && c.data.WAVES &&
+    wave!==c.data.WAVES.slice(0,c.s.chapter).reduce((n,w)=>n+w.length,0);
+}
+export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)?.mod,hpScale=1) {
   const a=ENEMIES[type], boss=!!a.boss;
   let mul = waveHp(c,wave,mod);
   if (boss) {
     // v2.1: a boss of an earlier chapter that returns mid-chapter uses returnBossHp (its own base HP scaled
     // to this chapter); the chapter's own boss and endless bosses keep bossHpMul.
-    const own=c.s.mode==='endless' || !c.data.WAVES ||
-      wave===c.data.WAVES.slice(0,c.s.chapter).reduce((n,w)=>n+w.length,0);
-    mul = bossScale(c.data.TUNING,c.s.chapter,own)*DIFFICULTY[c.s.difficulty].hp;
+    const own=!visitingBoss(c,wave);
+    mul = bossScale(c.data.TUNING,c.s.chapter,own,type)*DIFFICULTY[c.s.difficulty].hp;
     if (c.s.mode==='endless') mul *= Math.min(ENDLESS.maxMultiplier,ENDLESS.bossGrowth ** Math.min(120,(wave-ENDLESS.offset)/ENDLESS.bossEvery));
   }
   // v2.1: a returning species wears the chapter's tier (colour in the view) and is tougher for it.
   const tier = boss ? 0 : tierOf(type,c.s.chapter);
   const campaign=c.s.mode==='story' && c.data.TUNING.roadFactor?.[pathId]!==undefined;
   const factor=campaign ? c.data.TUNING.roadFactor[pathId] : 1;
-  return campaign && !boss ? storyHealth(type,c.s.chapter,factor,mul,elite,WAVE.eliteHp) :
+  const hp=campaign && !boss ? storyHealth(type,c.s.chapter,factor,mul,elite,WAVE.eliteHp) :
     a.hp*mul*factor*(elite ? WAVE.eliteHp : 1)*TIERS[tier].hp;
+  return hp*hpScale;
 }
 // Only a transformation inherits a road distance. Direct combat fixtures can also
 // place a body at a distance; the wave spawner releases all arrivals at distance zero.
-export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='scheduled',fromId=null) {
+export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='scheduled',fromId=null,hpScale=1) {
   const a = ENEMIES[type], boss = !!a.boss;
   const tier=boss ? 0 : tierOf(type,c.s.chapter);
-  const maxHp=enemyHp(c,type,pathId,wave,elite), flying=a.traits.includes('flying');
+  const row=c.waveById.get(wave);
+  const lanes=c.schedules?.get(row)?.lanes;
+  if (fromId===null && d===0 && lanes?.has(pathId)) {
+    lateral=lanes.get(pathId);
+    lanes.set(pathId,-lateral);
+  }
+  const maxHp=enemyHp(c,type,pathId,wave,elite,row.mod,hpScale), flying=a.traits.includes('flying');
   const e = { id:fromId ?? newId(c),type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:a.armor,size:a.size*(elite?WAVE.eliteSize:1),
     elite,boss,flying,hidden:a.traits.includes('hidden'),revealed:false,rolling:false,rushWarn:false,rush:false,frozen:0,stunned:0,slow:0,wet:0,poison:0,
     hitT:99,hitX:0,hitZ:0,pouch:0,ability:null,abilityT:0,pathId,d,spawnT:0,tier,bare:0,
     // Tier trait state (v2.1): a black animal starts shielded; angry and healing are set while they hold.
     shield:TIERS[tier].trait==='shield',angry:false,healing:false };
-  const m = { segment:0, lateral, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
+  const m = { segment:0, lateral, bossPace:boss && visitingBoss(c,wave) ? c.data.TUNING.returnBossSpeed?.[c.s.chapter-1]??1 : 1, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,clock:0}, lastBy:'hero',lastTower:null, dead:false,
     species:a, route:c.paths.get(pathId), tierRow:TIERS[tier], hud:null, summonT:0, flanked:false };
   position(e,m.route,m);
   if (type==='moleking') m.timer=a.ability.burrow;
   c.mob.set(e,m); c.enemyById.set(e.id,e); c.s.enemies.push(e); c.grid.add(e);
-  c.waveById.get(wave).alive++;
+  row.alive++;
   if (!c.seen.has(type)) { c.seen.add(type); c.emit('newEnemy',{enemy:type}); }
   if (fromId===null) c.emit('spawn',{id:e.id,enemy:type,pathId,x:e.x,z:e.z,elite,boss,origin});
   else c.emit('transform',{fromId,toIds:[e.id],enemy:type,pathId,x:e.x,z:e.z});
@@ -184,6 +194,13 @@ export function moveEnemies(c) {
       e.healing=healing;
     }
     if (e.type==='snail' && m.threshold) speed=a.ability.crackedSpeed;
+    if (e.type==='glider') {
+      const {interval,duration}=a.ability;
+      const phase=(e.spawnT+DT+1e-9)%interval-(interval-duration);
+      const flying=phase>=0;
+      if (e.flying!==flying) { e.flying=flying; status(c,e,'fly',flying); }
+      e.y=flying ? FLIGHT.height*Math.min(1,(phase+DT)/0.25,(duration-phase)/0.35) : 0;
+    }
     if (e.type==='hedgehog') {
       const rolling=(e.spawnT+DT+1e-9)>=a.ability.interval && ((e.spawnT+DT+1e-9)%a.ability.interval)<a.ability.duration;
       if (rolling!==e.rolling) { e.rolling=rolling; status(c,e,'rolling',rolling); }
@@ -199,7 +216,7 @@ export function moveEnemies(c) {
     }
     // A rush wave and the barn rush do not stack; the larger multiplier wins. Non-boss speed is capped.
     const rush=Math.max(c.waveById.get(e.wave)?.mod==='rush'?THREAT.modRushSpeed:1,e.rush?THREAT.rushSpeed:1);
-    const nominal=e.boss ? speed*speedMul*rush : Math.min(THREAT.maxSpeed,speed*speedMul*rush);
+    const nominal=e.boss ? speed*speedMul*rush*m.bossPace : Math.min(THREAT.maxSpeed,speed*speedMul*rush);
     if (!e.frozen && !e.stunned) {
       e.d=Math.min(route.length,e.d+DT*nominal*(1-Math.min(STATUS.maxSlow,e.slow)*(trait==='frost'?TIER_TRAIT.frostResist:1)));
       position(e,route,m);

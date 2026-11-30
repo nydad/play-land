@@ -1,4 +1,4 @@
-import { WAVE } from '../data/constants.js';
+import { WAVE, towerPermits } from '../data/constants.js';
 import { STORY } from '../data/text.js';
 import { TOWERS } from '../data/towers.js';
 import { due, forecastNeeds, options, recommend, recentAirLeak, skyPlot, unanswerable } from './towers.js';
@@ -20,6 +20,11 @@ function counterHint(c) {
   // v2.1: every pad beside the moles' road is taken. Selling one is the way out; say so instead of
   // sending the player to build a leaf trap that cannot reach that road.
   const stuck=unanswerable(c,needs.filter(n=>n.trait==='hidden'))[0];
+  if (s.towers.length>=towerPermits(s.chapter)) {
+    if (stuck) return '초소 자리가 다 찼어요. '+groundLane[stuck.row.pathId]+' 길 초소를 팔고 낙엽 덫을 세워요';
+    if (armor) return '단단한 적이 와요 — 대포가 닿는 자리를 마련해요';
+    return;
+  }
   if (stuck && groundLane[stuck.row.pathId]) return groundLane[stuck.row.pathId]+' 길에 빈 터가 없어요 — 초소 하나를 팔고 낙엽 덫을 세워요';
   const pad=c.plotById.get(s.hero.padPlotId);
   const plot=pad && !pad.towerId ? pad : c.plotById.get(recommend(c));
@@ -50,7 +55,7 @@ function counterHint(c) {
       + 8*Number(traits.has('hidden') && o.strong.includes('hidden') && uncovered('hidden')) + 4*Number(traits.has('flying') && o.air)
       + 4*Number(armor && o.armorGood) + 4*Number(traits.has('swarm') && o.strong.includes('swarm'))
       + 4*Number(traits.has('fast') && o.strong.includes('fast'))
-      + 2*Number(o.affordable) + Number(o.family!=='tree');
+      + 2*Number(o.affordable);
     if (score>best) { card=o; best=score; }
   }
   if (!card) return;
@@ -82,14 +87,6 @@ function restingPile(c,least=30) {
   }
   return false;
 }
-// v2 economy lesson: from the second chapter-1 wave, a story run with no acorn tree is told that one
-// repays itself (the tree card shows the waves); trees are what keep later chapters' wallets full.
-const treeHint='도토리 나무를 심어요 — 웨이브마다 도토리가 열려요';
-function wantsTree(c) {
-  const s=c.s;
-  return s.mode==='story' && s.chapter<=2 && s.wave.latest>=2 && s.unlocked.includes('tree') &&
-    !s.towers.some(t=>t.type==='tree') && s.towers.filter(t=>t.type!=='tree').length>=3;
-}
 function candidates(c) {
   const s=c.s, lines=[];
   if (s.phase==='lost') return ['괜찮아요, 다시 지켜 봐요'];
@@ -99,7 +96,7 @@ function candidates(c) {
     lines.push('두더지 왕이 초소를 들쑤셔요! 가서 쫓아요');
   else if (s.towers.some(t=>t.stunned||t.disabled)) lines.push('초소가 기절했어요! 곁에 가서 깨워요');
   if (s.bosses.length && !lines.length) lines.push(s.bosses.some(b=>b.type==='bear')?STORY.bearRule:STORY.bossRule);
-  if (!s.towers.length) lines.push('빈 터 옆에 잠깐 멈춰요');
+  if (!s.towers.length) lines.push('빈 터 옆에서 초소 카드를 눌러요');
   // v2: crows are slipping through. Point at the pad beside their road, or at the air towers.
   const air=recentAirLeak(c);
   if (air) lines.push(skyPlot(c,air.path) ? '날아서 빠져나갔어요 — 그 길 빈 터에 새총·벌집을 세워요'
@@ -113,13 +110,11 @@ function candidates(c) {
   // A big resting pile is worth a reminder at any time; a small one before the first pickup.
   if (collect && (!s.stats.collected || counter===saveForTrap || counter===saveForCannon || restingPile(c,80)))
     lines.push(coinHint);
-  if (wantsTree(c)) lines.push(treeHint);
   if (s.towers.length && !c.everUpgrade) lines.push(c.manualUpgrade ? '초소 옆에 서서 강화 버튼(U)을 눌러요' : '초소 옆에 서 있으면 강화돼요');
   if (!lines.length && s.towers.length && s.money>0) {
     const t=c.towerById.get(c.plotById.get(recommend(c))?.towerId);
     // v2 growth advice can point at a level the player is still saving for.
-    if (t?.type==='tree') lines.push('도토리 나무를 키워 수확을 늘려요');
-    else if (t) lines.push(due(c,t)>s.money ? '추천 초소를 키울 도토리를 모아요' : '추천 초소 옆에 서서 강화해요');
+    if (t) lines.push(due(c,t)>s.money ? '추천 초소를 키울 도토리를 모아요' : '추천 초소 옆에 서서 강화해요');
   }
   if (!lines.length && collect) lines.push(coinHint);
   return lines.slice(0,2);

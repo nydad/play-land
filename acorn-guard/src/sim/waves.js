@@ -1,15 +1,16 @@
 import { ENEMIES } from '../data/enemies.js';
+import { BURROW_GROWTH, grownAt, growthEscorts } from '../data/burrows.js';
 import { TOWER_ORDER } from '../data/towers.js';
 import { DT, ENDLESS, WAVE, COIN, PERK_RULE } from '../data/constants.js';
 import { spawn, releaseReinforcements, waveHp, enemyHp } from './enemies.js';
-import { treeIncome, clearBonus, vacuum } from './economy.js';
+import { clearBonus, vacuum } from './economy.js';
 import { MAX_COUNTER, addMoney, earnMoney, dec, random, clone, startPoint } from './world.js';
 import { auras, towerMemory } from './towers.js';
 import { finishCast, refillTraps } from './combat.js';
 import { levels } from './perks.js';
 import { threatsOf } from './roles.js';
 
-const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug'];
+const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug','glider'];
 // v2 endless: wave k replays the corresponding wave in the story cycle with its own chapter's counts and spacing
 // (so the forest ramps up like the story instead of opening with late animals); every lap brings
 // ENDLESS.lapCount more animals (capped at maxLaps) on top of the endless HP growth and boss growth.
@@ -24,8 +25,11 @@ function endlessSpec(c,k) {
   const count=(t.countMul[ch]??1)/(t.countMul[last]??1)*(1+ENDLESS.lapCount*Math.min(lap,ENDLESS.maxLaps));
   const gap=(t.intervalMul?.[ch]??1)/(t.intervalMul?.[last]??1);
   const wave=chapters[ch][local];
+  // Endless keeps the story file density and all four grown mouths between laps.
+  const groups=wave.groups.filter(g=>!g.escort);
+  groups.push(...growthEscorts(last+1,local).filter(g=>c.mouthIds.has(g.path)));
   // A crowned pack keeps its authored count, like a boss (v2.1).
-  return {groups:wave.groups.map(g=>ENEMIES[g.enemy].boss || g.pack ? {...g} :
+  return {groups:groups.map(g=>ENEMIES[g.enemy].boss || g.pack ? {...g} :
     {...g,count:Math.max(1,Math.round(g.count*count)),interval:g.interval*gap}),...(wave.crunch && {crunch:wave.crunch})};
 }
 function randomSpec(c,k) {
@@ -77,7 +81,8 @@ const groundLanes=(c,groups)=>[...new Set(groups.filter(g=>!ENEMIES[g.enemy].bos
 export function surgeLane(c,index,groups,seed=c.s.run.seed) {
   const lanes=groundLanes(c,groups);
   // Route a story surge to a mouth with a file that can actually grow.
-  const crowds=lanes.filter(id=>groups.some(g=>g.path===id && surgeFodder(g)));
+  // Keep the seed's announced lane (and saved crown slots) when growth adds escorts to another mouth.
+  const crowds=lanes.filter(id=>groups.some(g=>g.path===id && !g.escort && surgeFodder(g)));
   const eligible=c.s.mode==='endless' || !crowds.length ? lanes : crowds;
   if (!lanes.length) return null;
   let n=((seed>>>0)^Math.imul(index>>>0,0x9e3779b1))>>>0;
@@ -111,7 +116,7 @@ export function roadHealth(c,index,groups,mod=null,lane=null) {
     if (!ENEMIES[g.enemy]) continue;
     const count=groupCount(c,g,mod,c.s.chapter,lane);
     const children=ENEMIES[g.enemy].ability.children??0;
-    const hp=enemyHp(c,g.enemy,g.path,index,g.elite,mod)+
+    const hp=enemyHp(c,g.enemy,g.path,index,g.elite,mod,g.hpScale)+
       (children ? children*enemyHp(c,'butterfly',g.path,index,false,mod) : 0);
     totals[g.path]=(totals[g.path]??0)+count*hp;
   }
@@ -125,7 +130,7 @@ function crownBudget(c,index,wave,mod,lane) {
   const firstRoad=id=>id==='N' || id==='W';
   let first=(hp.N??0)+(hp.W??0), total=Object.values(hp).reduce((n,v)=>n+v,0);
   const extra=wave.groups.map(g=>championEligible(g) ?
-    enemyHp(c,g.enemy,g.path,index,true,mod)-enemyHp(c,g.enemy,g.path,index,false,mod) : 0);
+    enemyHp(c,g.enemy,g.path,index,true,mod,g.hpScale)-enemyHp(c,g.enemy,g.path,index,false,mod,g.hpScale) : 0);
   return ([gi])=>{
     const next=first+(firstRoad(wave.groups[gi].path) ? extra[gi] : 0);
     if (!validFrontShare(next/(total+extra[gi]),wave.firstHeavy)) return false;
@@ -173,8 +178,9 @@ export function preview(c) {
       paths.set(g.path,row); w.preview.push(row);
     }
     if (!row.enemies.includes(g.enemy)) row.enemies.push(g.enemy);
+    if (g.escort) (row.escorts??=[]).push({enemy:g.enemy,count:groupCount(c,g,w.nextMod,c.s.chapter,w.nextSurge)});
     for (const trait of ENEMIES[g.enemy].traits) if (!row.traits.includes(trait)) row.traits.push(trait);
-    if (g.enemy==='caterpillar' && !row.traits.includes('flying')) row.traits.push('flying');
+    if ((g.enemy==='caterpillar' || g.enemy==='glider') && !row.traits.includes('flying')) row.traits.push('flying');
     // Every animal of a crowned pack wears a crown, and the road's row shows them.
     const crowned=w.nextChampions.filter(([group])=>group===i).length+(g.pack ? g.count : 0);
     row.champions+=crowned;
@@ -265,7 +271,7 @@ export function scheduledGroups(c,groups,local,mod,lane,plan) {
     const gap=groupInterval(c,g);
     const startAt=staggered && ENEMIES[g.enemy].boss ? g.delay : g.delay*tempo;
     for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,elite:!!g.elite,at:startAt+i*gap,
-      origin:'scheduled',g:gi,j:i});
+      origin:'scheduled',hpScale:g.hpScale,g:gi,j:i});
   });
   // Champions follow the saved plan (chosen after count expansion at preview), so retries match.
   for (const [gi,j] of plan) {
@@ -313,7 +319,9 @@ export function startWave(c,called,intro=false) {
     if (runner) slot.spacing=Math.ceil(runner/DT);
     mouths.get(key).slots.push(slot);
   }
-  c.schedules.set(row,{mouths,ticks:0,leaders,collectAfter:wave.collectAfter}); w.running.push(row); c.waveById.set(index,row);
+  const lanes=new Map();
+  for (const path of c.mouthIds) if (grownAt(path,s.chapter)) lanes.set(path,-BURROW_GROWTH.laneOffset);
+  c.schedules.set(row,{mouths,ticks:0,leaders,lanes,collectAfter:wave.collectAfter}); w.running.push(row); c.waveById.set(index,row);
   c.currentChampions=plan;
   w.latest=index; w.latestIndex=local; w.mod=mod; w.surge=lane; w.hpMul=waveHp(c,index);
   w.next=w.total===null ? Math.min(MAX_COUNTER,index+1) : local+1<w.total ? index+1 : null; w.nextIn=null; w.nextMod=undefined; w.nextChampions=undefined;
@@ -327,7 +335,7 @@ export function startWave(c,called,intro=false) {
     s.run.endlessBest=s.endless.wave;
   }
   if (start.called || start.bonus) { earnMoney(c,start.bonus); c.emit('callEarly',{globalIndex:index,bonus:start.bonus}); }
-  treeIncome(c); if (!intro) c.phase('wave');
+  if (!intro) c.phase('wave');
   // paths (v2.1): the roads this wave comes down, for the HUD's "북쪽·동쪽 길에서 와요". crunch and packs: the
   // chapter's mid-chapter crunch says what it is ("왕관 무리", "한꺼번에") and where the crowns come from.
   c.emit('waveStart',{globalIndex:index,index:local,chapter:s.chapter,boss,called:start.called,paths:[...new Set(groups.map(g=>g.path))],
@@ -382,7 +390,7 @@ export function spawner(c) {
       while (mouth.next<mouth.slots.length && !occupied.has(path) && s.enemies.length<escortLimit) {
         const g=mouth.slots[mouth.next];
         if (g.at>elapsed+1e-9) break;
-        spawn(c,g.enemy,path,row.globalIndex,g.elite,0,0,g.origin);
+        spawn(c,g.enemy,path,row.globalIndex,g.elite,0,0,g.origin,null,g.hpScale);
         mouth.next++; row.cursor++; row.pendingSpawns--;
         if (c.mouthIds.has(path)) occupied.add(path);
         if (mouth.runner) { c.runnerRelease.set(path,c.burrowTick+g.spacing); break; }

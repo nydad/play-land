@@ -5,7 +5,7 @@ import { newId, addMoney, bump, clamp, random } from './world.js';
 import { groupCount } from './waves.js';
 
 export const PERK_STATS = {
-  towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','traps','yield','crit'],
+  towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','traps','crit'],
   heroStat: ['dmg','magnet','speed','auraR','cheer','ultCharge','honeyR','honeyCd','rallyT','rallyCd'],
   eco: ['waveBonus','upgradeCost','coinValue','goldChance'],
   special: ['wetShock','shatter','plague','shrapnel','mark','chainPop','bossHunter','doubleShot'],
@@ -24,15 +24,17 @@ export function perkCatalog(cards) {
   if (!catalog.has(BAG.id)) catalog.set(BAG.id,BAG);
   return catalog;
 }
-function authoredXp(c) {
-  return c.authoredXp??=c.data.WAVES.map((stage,i)=>stage.map(w=>w.groups.reduce((sum,g)=>{
+function authoredXp(c,includeBonus=true) {
+  return c.data.WAVES.map((stage,i)=>stage.map(w=>w.groups.reduce((sum,g)=>{
+    if (g.bonusXp && !includeBonus) return sum;
     const enemy=ENEMIES[g.enemy];
     const children=g.enemy==='caterpillar' ? enemy.ability.children*ENEMIES.butterfly.xp : 0;
     return sum+groupCount(c,g,null,i+1)*(enemy.xp+children);
   },0)));
 }
 function evolutionPrices(c, stages, growth) {
-  const waves=authoredXp(c);
+  // Bonus arrivals pay kill XP without raising earlier stages' evolution thresholds.
+  const waves=authoredXp(c,false);
   const prices=[];
   let earned=0, spent=0;
   for (let stage=1;stage<=stages.at(-1);stage++) {
@@ -220,11 +222,11 @@ export function pick(c, cmd) {
 }
 
 // ---- Owned-card summary (pure; for the card panel and the pause menu's "내 카드") ----
-const FAMILY_NAME = { all: '모든 초소', sling: '새총', cannon: '대포', tree: '나무', trap: '낙엽 덫', fountain: '분수',
+const FAMILY_NAME = { all: '모든 초소', sling: '새총', cannon: '대포', trap: '낙엽 덫', fountain: '분수',
   hive: '벌집', shroom: '버섯', mirror: '거울' };
 const STAT_NAME = {
   towerStat: { rate: '공격 속도', dmg: '피해', range: '사거리', splash: '폭발 반지름', slow: '느려짐', bees: '벌',
-    chains: '번개 튀는 수', rampSpeed: '빛이 달아오르는 빠르기', traps: '덫 수', yield: '수확', crit: '치명 확률' },
+    chains: '번개 튀는 수', rampSpeed: '빛이 달아오르는 빠르기', traps: '덫 수', crit: '치명 확률' },
   heroStat: { dmg: '대장 피해', magnet: '도토리 당기는 거리', speed: '대장 빠르기', auraR: '응원 반지름',
     cheer: '응원 공격 속도', ultCharge: '폭격 충전 빠르기', honeyR: '꿀단지 넓이', honeyCd: '꿀단지 대기 시간',
     rallyT: '나팔 소리 길이', rallyCd: '나팔 대기 시간' },

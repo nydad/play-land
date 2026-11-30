@@ -19,7 +19,7 @@ export const forest={
     plots:[{id:'P1',chapter:1,x:-2,z:-8,pad:[-2,-5.8]},{id:'P2',chapter:1,x:5,z:-8,pad:[5,-5.8]}],
     crateSpots:[{x:0,z:-8,chapter:1}],
   },
-  CHAPTERS:[{id:1,name:'검사 숲',intro:'숲길을 지켜요',clear:'잘 지켰어요',unlock:['sling','cannon','tree'],newPaths:['N','W'],
+  CHAPTERS:[{id:1,name:'검사 숲',intro:'숲길을 지켜요',clear:'잘 지켰어요',unlock:['sling','cannon'],newPaths:['N','W'],
     newEnemies:['mouse','weasel','ant'],boss:'boar',buildTime:0,countdown:12,startMoney:3600}],
   WAVES:[[...Array.from({length:5},()=>({groups:[group('mouse',110,0.31),group('ant',70,0.16,6),group('snail',36,0.85),
     group('mouse',90,0.35,0,'W')]})),

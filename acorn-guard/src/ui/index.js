@@ -39,7 +39,7 @@ const noticePriority={toast:1,intro:1,banner:2,ability:2,modifier:3,lucky:3,resi
 // Controller evolutions at hero levels 5, 10, 15 and 20 (CONTRACT §20.17).
 const improvements={aura:['응원 반경','m'],slow:['던지기 둔화','%'],targets:['던지기 대상','마리'],
   flinch:['정예·보스 멈칫','초'],honey:['꿀단지 반경','m']};
-const shortNames={sling:'새총',cannon:'대포',tree:'나무',trap:'낙엽 덫',fountain:'분수',hive:'벌집',shroom:'번개 버섯',mirror:'햇살 거울'};
+const shortNames={sling:'새총',cannon:'대포',trap:'낙엽 덫',fountain:'분수',hive:'벌집',shroom:'번개 버섯',mirror:'햇살 거울'};
 // A tower without a short name (a new family) is called by its data name.
 const towerName=f=>shortNames[f] ?? TOWERS[f]?.name ?? f;
 // v2.1 boss gimmicks that stop towers, said the first time in each fight (the horn wakes them at once).
@@ -61,13 +61,13 @@ const SKELETON=`
   <div class="ag-edge" aria-hidden="true"></div>
   <div class="ag-danger" aria-hidden="true"></div>
   <header class="ag-hud" aria-label="수비 상황">
-    <div class="ag-wallet" aria-label="가진 도토리">${icon('acorn')}<b></b></div>
+    <div class="ag-wallet" role="group" aria-label="도토리와 초소">${icon('acorn')}<span><b></b><small class="ag-permits"></small></span></div>
     <div class="ag-level">${icon('hero')}<b></b><span class="ag-meter" aria-label="경험치"><i></i></span><small class="ag-card-wait" role="status" hidden></small></div>
     <div class="ag-barn-pill">${icon('barn')}<div><b></b><span class="ag-hp-line"><span class="ag-meter"><i></i></span><small></small></span><span class="ag-boss-hp" hidden><small role="status"></small><span class="ag-meter"><i></i></span></span></div></div>
     <div class="ag-tools"><button type="button" class="ag-speed" aria-keyshortcuts="G"></button><button type="button" class="ag-audio"></button><button type="button" class="ag-pause" aria-label="잠깐 쉬어요">${icon('pause')}</button></div>
     <div class="ag-map-control" data-widget>
-      <button type="button" id="ag-map" class="ag-map" aria-pressed="true"><canvas aria-hidden="true"></canvas></button>
-      <label for="ag-map">대장 보기</label>
+      <button type="button" id="ag-map" class="ag-map" aria-pressed="false"><canvas aria-hidden="true"></canvas></button>
+      <label for="ag-map">전체 보기</label>
     </div>
     <div class="ag-streak">
       <div class="ag-combo" hidden><b></b><span class="ag-multi" hidden></span></div>
@@ -107,7 +107,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   mvp=makeMvpBook()}) {
   root.innerHTML=SKELETON;
   const find=cls=>root.querySelector('.ag-'+cls);
-  const game=find('game'),wallet=find('wallet'),moneyNum=wallet.lastElementChild,level=find('level'),barn=find('barn-pill');
+  const game=find('game'),wallet=find('wallet'),moneyNum=wallet.querySelector('b'),permits=find('permits'),level=find('level'),barn=find('barn-pill');
   const xpBar=level.querySelector('i'),levelText=level.querySelector('b'),hpBar=barn.querySelector('i'),barnText=barn.querySelector('b'),hpText=barn.querySelector('small');
   const cardWait=find('card-wait');
   const audio=find('audio'),map=find('map'),call=find('call'),preview=find('preview'),boss=find('boss'),ult=find('ult'),combo=find('combo');
@@ -160,8 +160,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   game.append(starReels.node,starReels.mark);
   const settings=loadSettings();
   const comboCount=combo.firstElementChild,multi=combo.lastElementChild;
-  let s=null,simRef=null,generation=null,overview=true,showingTitle=false,paused=false,slow=0,lastPad=null;
+  let s=null,simRef=null,generation=null,overview=false,showingTitle=false,paused=false,slow=0,lastPad=null;
   let hudTime=0,trayAt=.03,worldAt=.06,mapAt=.09,recommended=null;
+  let bossElapsed=0,bossPhase=null;
   let todoAt=0,todoLines=[];
   let moneyShown=NaN,lastMoney=NaN,lastBump=-10000,lastHaptic=-10000,lastPct=-1,lastReady=null,previewKey='';
   let storedWarning=false,noticeTimer,multiTimer,currentNotice=null,forecastCounters=[];
@@ -206,6 +207,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   function reject(reason) {
     if(reason==='money') feedback(wallet,'danger');
+    if(reason==='permits') {
+      toast(state().chapter<8 ? '이번 스테이지에는 초소를 더 지을 수 없어요. 다음 스테이지에 2개 더 열려요.' : '초소를 모두 지었어요. 하나를 팔면 다른 터에 지을 수 있어요.');
+      return;
+    }
     toast(rejects[reason] || '다시 해 봐요');
   }
   // A leak is the one moment the barn must read as hurt: a red vignette and a pulsing hp bar.
@@ -302,12 +307,12 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   function reset(live,reason) {
     clearNotices();starReels.reset();input.clear();tray.close();world.reset();screens.reset();
-    setOverview(true);
+    setOverview(false);
     if(simRef!==getSim()) {cheerShown=false;openingTipShown=false;rushShown=false;}
     // A retry or a load starts the fight again: its gimmicks are told again.
     gimmicksSaid.clear();
     generation=live?.gen;simRef=getSim();slow=0;lastPad=null;nextAbilityToast=0;
-    hudTime=todoAt=0;trayAt=.03;worldAt=.06;mapAt=.09;recommended=null;
+    hudTime=todoAt=bossElapsed=0;bossPhase=null;trayAt=.03;worldAt=.06;mapAt=.09;recommended=null;
     if(live) mvp.reset(live,reason,getSim().checkpoints);
     lastMoney=moneyShown=NaN;previewKey='';lastReady=null;lastPct=-1;rallyMax=supply=0;
     honey._agSkill=rally._agSkill=log._agSkill='';
@@ -319,7 +324,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   function showTitle(data) {
     showingTitle=true;paused=false;s=null;simRef=null;supply=0;input.clear();tray.close();world.reset();clearNotices();starReels.reset();
-    setOverview(true);
+    setOverview(false);
     visible(game,false);screens.showTitle(data);
   }
   function hideTitle() {
@@ -451,7 +456,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'sell':mvp.sale(e.plotId);break;
       case 'checkpoint':if(live.mode==='story') mvp.checkpoint(getSim().checkpoints);break;
       case 'chapterStart':
-        learnedStage=e.chapter; learnedUntil=0; setOverview(true);
+        learnedStage=e.chapter; learnedUntil=0; setOverview(false);
         clearNotices(true);nextAbilityToast=0;screens.chapterStart(live);break;
       case 'chapterClear':mvp.finishChapter(e.chapter,e.stats.mvp);clearNotices(true);screens.chapterClear(e);break;
       case 'victory':mvp.finishChapter(live.chapter,live.stats.chapterStats.mvp);clearNotices(true);break;
@@ -479,7 +484,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const b=live.bosses.find(b=>b.id===e.id);
         const id=b?.type || live.enemies.find(n=>n.id===e.id)?.type || CHAPTERS[live.chapter-1].boss;
         if(e.ability==='intro') {
-          bossHud.start(e.id);slow=0;
+          bossHud.start(e.id);bossElapsed=0;slow=0;
         } else if(e.ability==='roar' && stunLines[id] && firstTime(e.id,'roar')) {
           // v2.1: the crow king's screech and the king beetle's shock stop the towers near them.
           const [title,desc]=stunLines[id](ENEMIES[id].ability);
@@ -571,7 +576,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'phase':
         if(!openingTipShown && e.prev==='chapterIntro' && live.chapter===1 && live.mode==='story' && e.phase==='wave') {
           openingTipShown=true;
-          enqueue('추천 터 옆에 잠깐 멈춰 보세요','','sling','toast',{duration:2000});
+          enqueue('추천 터 옆에서 초소 카드를 눌러 보세요','','sling','toast',{duration:2000});
         }
         break;
       case 'perkOffer':input.clear();break;
@@ -631,13 +636,20 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     for(const row of [...w.preview].sort((a,b)=>byRoad(a.pathId,b.pathId))) {
       const r=road(row.pathId),way=el('span','ag-way'+(row.surge?' surge':'')),sign=el('b','ag-way-sign'),arrow=art('arrow');
       arrow.dataset.side=r.side;sign.append(arrow,r.short);way.append(sign);
+      if(row.escorts?.length) {
+        const extra=row.escorts.map(g=>ENEMIES[g.enemy].name+' '+g.count+'마리').join(' · ');
+        lines.unshift('커진 '+r.short+'쪽 굴 · '+extra+' 추가');
+      }
       const crowns=Math.max(0,Math.min(9,Number.isFinite(row.champions)?row.champions|0:0));
       for(let i=0;i<crowns;i++) way.append(art('elite'));
       const names=[];
       for(const id of row.enemies) {
         if(!ENEMIES[id]) continue;
         const a={id,name:tierName(id,live.chapter),tier:tierOf(id,live.chapter)};
-        way.append(animalFace(a));names.push(a.name);
+        way.append(animalFace(a));
+        const extra=row.escorts?.find(g=>g.enemy===id);
+        if(extra) way.append(el('small','','+'+extra.count));
+        names.push(extra ? a.name+' (커진 굴에서 '+extra.count+'마리 더 와요)' : a.name);
       }
       const words=r.name+(row.surge?'(몰이)':'')+': '+[crowns && '왕관 쓴 정예 '+crowns+'마리',...names].filter(Boolean).join(', ');
       way.title=words;way.setAttribute('role','img');way.setAttribute('aria-label',words);
@@ -713,7 +725,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const lines=todoLines.filter(line=>boss.hidden || line!==bossRule.textContent);
     waveHints.update(w.next,[tip,...lines,...forecastCounters]);
     skillsHud(live);
-    if(!cheerShown && live.towers.some(t=>t.cheered && t.type!=='tree')) {
+    if(!cheerShown && live.towers.some(t=>t.cheered)) {
       cheerShown=true;
       enqueue('수비대장 곁의 초소는 더 빨리 쏴요','','hero','toast',{duration:3000});
     }
@@ -733,12 +745,19 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(generation!==live.gen || simRef!==sim) reset(live);
     if(showingTitle) return;
     visible(game,true);screens.sync(live,dt);
-    bossHud.update(live,screens.blocked()?0:dt);
+    const blocked=screens.blocked();
+    hudTime+=dt;slow-=dt;
+    const refresh=slow<=0;
+    if(refresh) slow=.12-hudTime%.12;
+    if(!blocked) bossElapsed+=dt;
+    if(refresh || live.phase!==bossPhase) {
+      bossHud.update(live,bossElapsed);
+      bossPhase=live.phase;bossElapsed=0;
+    }
     notifications();
-    if(screens.blocked()) {
+    if(blocked) {
       if (!paused && live.phase==='chapterIntro' && sceneChanged) {
-        if (slow<=0) {recommended=sim.recommendPlotId();onRecommend?.(recommended);world.refresh(live,sim,recommended,overview);drawMap(live);slow=.12;}
-        slow-=dt;
+        if (refresh) {recommended=sim.recommendPlotId();onRecommend?.(recommended);world.refresh(live,sim,recommended,overview);drawMap(live);}
         world.position();
       }
       starReels.sync(dt);return;
@@ -747,6 +766,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       enqueue('보급 도토리 +'+number(supply),'','coin','banner',{duration:1800});
       supply=0;
     }
+    label(permits,'초소 '+live.towers.length+'/'+K.towerPermits(live.chapter));
     if(live.money!==lastMoney) {
       if(live.money>lastMoney && performance.now()-lastBump>160) {feedback(wallet,'gain');lastBump=performance.now();}
       if(!Number.isFinite(moneyShown)) moneyShown=live.money;
@@ -758,11 +778,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       const n=Math.round(moneyShown);
       if(moneyNum._agValue!==n) {moneyNum._agValue=n;label(moneyNum,number(n));}
     }
-    hudTime+=dt;slow-=dt;
-    if(slow<=0) {
+    if(refresh) {
       recommended=sim.recommendPlotId();onRecommend?.(recommended);
       hud(live,sim);mvp.track(live);
-      slow=.12-hudTime%.12;
     }
     if(hudTime>=trayAt || lastPad!==live.hero.padPlotId) {
       lastPad=live.hero.padPlotId;
@@ -779,5 +797,5 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   // Keep periodic work on separate frames, including after a hitch or an immediate pad change.
   function nextRefresh(offset,period=.12) {return (Math.floor((hudTime-offset)/period)+1)*period+offset;}
   syncSettings();
-  return {move:input.move,update,handle,showTitle,updateTitle:screens.updateTitle,presentTitleNotice:screens.presentTitleNotice,hideTitle,setPaused,toast,storageFailed,setLogo:screens.setLogo};
+  return {move:input.move,measure:world.measureKeep,update,handle,showTitle,updateTitle:screens.updateTitle,presentTitleNotice:screens.presentTitleNotice,hideTitle,setPaused,toast,storageFailed,setLogo:screens.setLogo};
 }

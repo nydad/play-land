@@ -19,7 +19,7 @@ function traffic(c,index,mod,surge,champions) {
     const speed=a.speed*tier.speed*(tuning.speedMul?.[stage-1]??WAVE.speedMul)*DIFFICULTY[c.s.difficulty].speed;
     return {type:g.enemy,route,animal:a,flying:a.traits.includes('flying'),
       slots:[],speed:a.boss?speed:Math.min(THREAT.maxSpeed,speed*(mod==='rush'?THREAT.modRushSpeed:1)),
-      hp:enemyHp(c,g.enemy,g.path,index,false,mod),eliteHp:enemyHp(c,g.enemy,g.path,index,true,mod)};
+      hp:enemyHp(c,g.enemy,g.path,index,false,mod,g.hpScale),eliteHp:enemyHp(c,g.enemy,g.path,index,true,mod,g.hpScale)};
   });
   // Shared runner spacing applies across files at the same mouth. Physical burrows also
   // release at most one body per tick. An ordinary queue can pass a waiting runner queue.
@@ -83,7 +83,8 @@ function bodiesAt(files,t,plot,b,mode,secondaryReach) {
       const primary=distance<=b.range+size && distance>=b.minRange-size;
       const hp=elite?g.eliteHp:g.hp;
       const burrow=g.type==='mole' && t%(g.animal.ability.dig+g.animal.ability.peek)<g.animal.ability.dig;
-      Object.assign(e,{primary,hidden:burrow,type:g.type,elite,flying:g.flying,size,hp,maxHp:hp,armor:g.animal.armor,distance,
+      const glide=g.type==='glider' && age%g.animal.ability.interval>=g.animal.ability.interval-g.animal.ability.duration;
+      Object.assign(e,{primary,hidden:burrow,type:g.type,elite,flying:g.flying || glide,size,hp,maxHp:hp,armor:g.animal.armor,distance,
         left:g.route.length-d,seconds:g.speed ? g.exit-g.enter : Infinity,speed:g.speed,age,group:g});
       e.score=mode==='strong' ? -hp : mode==='close' ? distance : mode==='last' ? -e.left : e.left;
       bodies.push(e);
@@ -145,16 +146,17 @@ function volley(c,plot,family,b,bodies) {
       }
     }
   } else if (family==='shroom') {
+    const reachable=bodies.filter(e=>e.type!=='glider' || !e.flying);
     let e=first;
     const used=new Set();
     for (let i=0;e && i<b.chains;i++) {
       used.add(e);
       const amount=b.dmg*STATUS.chainFalloff**i;
       if (b.splash) {
-        for (const other of bodies) if (dist2(e,other)<=(b.splash+other.size)**2) deal(other,amount);
+        for (const other of reachable) if (dist2(e,other)<=(b.splash+other.size)**2) deal(other,amount);
       } else deal(e,amount);
       let next=null, nearest=Infinity;
-      for (const other of bodies) if (!used.has(other) && other.hp>0) {
+      for (const other of reachable) if (!used.has(other) && other.hp>0) {
         const d=dist2(e,other);
         if (d<nearest && d<=(b.jump+other.size)**2) { nearest=d; next=other; }
       }

@@ -45,6 +45,7 @@ export const ENEMY_INTRO = {
   crow: '까마귀 · 길 위로 날아와요. 새총이나 벌집으로 막아요.',
   caterpillar: '애벌레 · 나비로 변하면 같은 굴에서 나비가 한 마리 더 날아와요. 새총이나 벌집을 준비해요.',
   butterfly: '나비 · 대포와 번개가 닿지 않아요. 새총이나 벌집으로 맞혀요.',
+  glider: '날다람쥐 · 달리다가 발을 쫙 펴고 날아요. 새총이나 벌집은 날 때도 맞혀요.',
   beetle: '장수풍뎅이 · 독과 번개는 두꺼운 갑옷을 뚫어요.',
   hedgehog: '고슴도치 · 구를 때는 솔방울보다 독과 번개가 잘 통해요.',
   ladybug: '무당벌레 · 곁에 있는 적을 치료하니 먼저 막아요.',
@@ -60,14 +61,14 @@ export const ENEMY_INTRO = {
 export const ENEMY_COUNTERS = {
   mouse:['sling'], weasel:['sling','shroom'], ant:['cannon','fountain'], snail:['cannon','hive'],
   mole:['trap'], raccoon:['sling'], crow:['hive','sling','mirror'], caterpillar:['hive','sling'],
-  butterfly:['hive','sling'], beetle:['shroom','hive','mirror'], hedgehog:['hive','shroom','trap'],
+  butterfly:['hive','sling'], glider:['sling','hive'], beetle:['shroom','hive','mirror'], hedgehog:['hive','shroom','trap'],
   ladybug:['sling'], toad:['sling'], boar:['sling'], moleking:['trap'], crowking:['hive','sling'],
   kingbeetle:['hive','mirror'], bear:['mirror','sling'],
 };
 
 export const TIPS = [
   '길이 굽은 곳에 새총을 세우면 들쥐를 더 오래 겨눌 수 있어요.',
-  '빈 터 옆에 잠깐 멈추면 추천 초소가 생겨요.',
+  '빈 터 옆에서 초소 카드를 누르면 바로 지어져요.',
   '초소 옆에서 강화 비용과 효과를 확인해요.',
   '세 단계까지 키운 초소는 두 갈래 중 하나를 골라요.',
   '저격 망루는 여덟 곳까지 세워요. 여러 길을 겨눌 자리를 골라요.',
@@ -84,7 +85,6 @@ export const TIPS = [
   '분수에 젖은 적은 번개 피해를 더 받아요.',
   '떨어진 도토리는 사라지지 않고 더미로 모여요. 너구리보다 먼저 챙겨요.',
   '너구리를 따라잡으면 자루에 담긴 도토리를 더 많이 돌려받아요.',
-  '도토리 나무 밑에는 웨이브가 시작될 때마다 열매가 떨어져요.',
   '곰 발에 들썩이는 초소 곁에 잠깐 서면 다시 일을 시작해요.',
   '준비가 끝났다면 다음 무리를 일찍 불러 보너스를 받아요.',
   '미니맵을 누르면 숲 전체와 대장 주변을 번갈아 볼 수 있어요.',
@@ -95,20 +95,20 @@ export const TIPS = [
 export const HOWTO = [
   { title: '움직이기', body: '화면을 누른 채 끌거나 방향키로 걸어요. 대장이 가까운 적에게 솔방울을 던져요.', icon: 'move' },
   { title: '도토리 줍기', body: '떨어진 도토리 곁으로 가면 주머니에 쏙 들어와요. 도토리는 사라지지 않고 더미로 모여요.', icon: 'coin' },
-  { title: '초소 세우기·키우기', body: '빈 터 옆에 잠깐 멈추면 추천 초소가 생겨요. 도토리가 모자라면 값이 모일 때까지 기다려요. 자리를 뜨거나 강화하기 전에 다른 카드를 고르면 처음 낸 값을 돌려받고 새 초소 값만 내요. 초소 옆에서 강화(U)를 눌러 키워요.', icon: 'build' },
-  { title: '갈래 고르기', body: '세 단계까지 키우면 초소 옆에서 갈래를 골라요. 다음 두 단계는 고른 모습으로 자라요.', icon: 'branch' },
+  { title: '초소 세우기·키우기', body: '빈 터 옆에 서면 초소 카드가 떠요. 카드를 누르면 바로 지어져요. 자리를 뜨거나 강화하기 전에 다른 카드를 고르면 처음 낸 값을 돌려받고 새 초소 값만 내요. 초소 옆에서 강화(U)를 눌러 키워요.', icon: 'build' },
+  { title: '갈래 고르기', body: '세 단계까지 키우면 초소 옆에서 갈래를 골라요. 다음 두 단계는 고른 모습으로 자라요. 첫 별은 5단계 강화보다 조금 비싸고, 다음 별부터 값이 더 올라요.', icon: 'branch' },
   { title: '숨은 적·나는 적·갑옷', body: '두더지는 다 함께 숨었다가 고개를 내밀어요. 낙엽 덫을 밟으면 퐁 튀어나와요. 날면 새총으로 맞히고, 갑옷은 번개로 뚫어요.', icon: 'target' },
   { title: '응원·꿀단지·폭격', body: `대장이 곁에 있으면 초소가 빨라져요. 꿀단지(F)로 무리를 늦추고, 스테이지 ${SKILL_CHAPTER.ult}부터 힘이 차면 폭격을 눌러요.`, icon: 'ult' },
 ];
 
 // v2.2 star upgrades (별 강화): what each roulette result is called on the reel's caption and in the tower panel.
-export const STAR_RESULT = { dmg: '공격', rate: '공격 속도', range: '사거리', crit: '치명타', slow: '감속', yield: '수확', refund: '돌려받기',
-  preyDamage: '사냥 본능', blastRadius: '넓은 폭발', clearReward: '풍년 잔치', trapStock: '여분의 덫',
+export const STAR_RESULT = { dmg: '공격', rate: '공격 속도', range: '사거리', crit: '치명타', slow: '감속', refund: '돌려받기',
+  preyDamage: '사냥 본능', blastRadius: '넓은 폭발', trapStock: '여분의 덫',
   wetTime: '오래가는 물방울', swarmSize: '벌떼', chainTargets: '갈래 번개', beamHeat: '빠른 가열' };
 const percent = value => Math.round(value * 100);
 const traitEffect = {
   preyDamage: n=>'특화 대상 피해 배율 +'+n, blastRadius: n=>'포탄 폭발 반경 +'+n+'m',
-  clearReward: n=>'웨이브 보너스 +'+percent(n)+'%p', trapStock: n=>'설치 한도 +'+n+'개',
+  trapStock: n=>'설치 한도 +'+n+'개',
   wetTime: n=>'젖음·감속 +'+n+'초', swarmSize: n=>'벌 +'+n+'마리',
   chainTargets: n=>'연쇄 대상 +'+n+'마리', beamHeat: n=>'가열 속도 +'+percent(n)+'%',
 };

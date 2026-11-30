@@ -105,6 +105,32 @@ test('stage briefings name the burrows, animals and an available counter', () =>
   }
 });
 
+test('the stage briefing announces each newly grown burrow and introduces the glider in stage five',t=>{
+  setupDom(t);
+  const sim=createSim({holdIntro:true}), sides=['북쪽','동쪽','서쪽','남쪽'];
+  for(const stage of CHAPTERS) {
+    const chapter=stage.id, early=chapter<5;
+    const line=early ? '' : sides[chapter-5]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.';
+    const brief=chapterBrief(chapter);
+    assert.equal(brief.growthLine,line);
+    for(const wave of WAVES[chapter-1]) {
+      assert.equal(wave.groups.some(g=>g.enemy==='glider'),!early);
+      const escorts=wave.groups.filter(g=>g.escort);
+      assert.equal(escorts.length,2*Math.max(0,chapter-4));
+      for (const path of 'NEWS'.slice(0,Math.max(0,chapter-4))) {
+        assert.deepEqual(escorts.filter(g=>g.path===path).map(g=>g.escort),['ground','air']);
+      }
+    }
+    if(early) continue;
+    Object.assign(sim.state,{chapter,phase:'chapterIntro',unlocked:CHAPTERS.slice(0,chapter).flatMap(ch=>ch.unlock)});
+    const {overlay}=screensFor(sim);
+    assert.ok(overlay.find(n=>n.children.includes(line)));
+    const glider=brief.animals.find(a=>a.id==='glider');
+    assert.equal(glider.isNew,chapter===5);
+    if(chapter===5) assert.match(briefCounter(brief,sim.state.unlocked).text,/날다람쥐.*새총/);
+  }
+});
+
 test('the next stage opens its briefing and its confirm button releases the build phase', t => {
   setupDom(t);
   const sim=createSim({holdIntro:true}),s=sim.state;
@@ -220,9 +246,9 @@ test('the boss banner stays visible while a card holds the field and tracks the 
   hud.reset();assert.equal(pill.hidden,true);
 });
 
-test('a walk-up builds the highlighted card, lets you swap, then upgrades normally', t => {
+test('a card tap builds at an empty plot, lets you swap, then upgrades normally', t => {
   setupDom(t);
-  const sim=createSim({seed:7,manualUpgrade:true,nearTowers:true,autoBuild:true}), s=sim.state;
+  const sim=createSim({seed:7,manualUpgrade:true,nearTowers:true}), s=sim.state;
   sim.cmd({type:'skipIntro'});
   const p=s.plots.find(p=>p.id===sim.recommendPlotId());
   Object.assign(s.hero,{x:p.x,z:p.z});
@@ -243,6 +269,8 @@ test('a walk-up builds the highlighted card, lets you swap, then upgrades normal
   assert.match(option.querySelector('.ag-income').textContent,/다음 웨이브 예상 초당 피해 .*도토리 100당/);
   const money=s.money;
   sim.step(.25);
+  assert.equal(p.towerId,null);
+  cards[choices.indexOf(advised)].click();
   assert.equal(s.towers[0].type,advised.family);
   tray.refresh(s,sim);
   assert.match(option.getAttribute('aria-label'),/초소 바꾸기/);
@@ -284,10 +312,10 @@ test('a walk-up builds the highlighted card, lets you swap, then upgrades normal
   assert.match(PERKS.find(p=>p.id==='chainPop').desc,/적 체력 배율/);
   assert.equal(TARGETS.strong,'최대 체력이 높은 적');
   const occupied=s.hero.padPlotId;
-  s.hero.padPlotId=s.plots.find(p=>p.open && !p.towerId && p.orchard).id;
+  s.hero.padPlotId=s.plots.find(p=>p.open && !p.towerId).id;
   tray.refresh(s,sim);
   assert.equal(root.querySelector('.ag-build-list').children[0],cards[0]);
-  assert.ok(option.hidden);
+  assert.ok(!option.hidden);
   s.hero.padPlotId=occupied;
   tray.refresh(s,sim);
   assert.equal(root.find(n=>n.tag==='button' && n.classList.contains('ag-upgrade')),upgrade);
@@ -297,9 +325,9 @@ test('a walk-up builds the highlighted card, lets you swap, then upgrades normal
   assert.equal(strongLine(['swarm','armored']),'떼·갑옷에 강해요');
 });
 
-test('the selected card shows its shortfall and waits for the acorns while the hero stands still',t=>{
+test('an unaffordable card shows its shortfall and needs another tap after collecting acorns',t=>{
   setupDom(t);
-  const sim=createSim({manualUpgrade:true,nearTowers:true,autoBuild:true}),s=sim.state;
+  const sim=createSim({manualUpgrade:true,nearTowers:true}),s=sim.state;
   sim.cmd({type:'skipIntro'});
   const p=s.plots.find(p=>p.id===sim.recommendPlotId());
   Object.assign(s.hero,{x:p.x,z:p.z});
@@ -322,20 +350,23 @@ test('the selected card shows its shortfall and waits for the acorns while the h
   sim.step(.25); sim.step(.25);
   assert.equal(p.towerId,null);
   s.money=cost;
-  sim.step(DT);
+  sim.step(.25);
+  assert.equal(p.towerId,null);
+  tray.refresh(s,sim); cannon.click();
   assert.deepEqual([s.towers[0].type,s.money],['cannon',0]);
 });
 
 test('walking away and coming back opens the regular Lv1 upgrade and hold-to-sell sheet',t=>{
   setupDom(t);
-  const sim=createSim({nearTowers:true,manualUpgrade:true,autoBuild:true}),s=sim.state;
+  const sim=createSim({nearTowers:true,manualUpgrade:true}),s=sim.state;
   sim.cmd({type:'skipIntro'});
   const p=s.plots.find(p=>p.id==='N3'),root=new Element('section');
   const tray=makeTray(root,()=>s,cmd=>sim.cmd(cmd));
   Object.assign(s.hero,{x:p.x,z:p.z});
   sim.step(.25); sim.step(.15);
   tray.refresh(s,sim);
-  assert.ok(root.querySelector('.ag-build-list'));
+  const choices=sim.buildOptions(p.id);
+  root.querySelector('.ag-build-list').children[choices.findIndex(o=>o.family==='sling')].click();
   [s.hero.x,s.hero.z]=sim.map.heroStart; sim.step(DT); tray.refresh(s,sim);
   assert.ok(root.inert);
   Object.assign(s.hero,{x:p.x+1.5,z:p.z}); sim.step(.15); tray.refresh(s,sim);
@@ -503,6 +534,10 @@ test('a full mobile number pool preserves blast sums, boss hits, bites, purchase
   ns.draw();
   assert.equal(labels.at(-1), '★4');
   assert.equal(ns.el.style.visibility, '');
+  ns.reset();
+  for (const id of [701,702]) ns.add(id,123,1,1,2,'normal');
+  ns.draw();
+  assert.equal(labels.filter(label=>label==='123').length,1,'matching damage on two animals shares a raster');
 });
 
 test('winter snow emits at normal motion and stays still at reduced motion at both play speeds',()=>{

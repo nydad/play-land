@@ -1,11 +1,10 @@
 import { MAP } from '../data/map.js';
 import { garrisons } from '../data/garrisons.js';
 import { PERKS } from '../data/perks.js';
-import { HERO, HONEY, ULT, FEVER, SKILL_CHAPTER } from '../data/constants.js';
+import { towerPermits, HERO, HONEY, ULT, FEVER, SKILL_CHAPTER } from '../data/constants.js';
 import { navigator } from './bot-nav.js';
 import { routes } from './world.js';
 
-const extras = garrisons.map(stage=>stage.extras ?? []);
 const cards = new Map(PERKS.map(p=>[p.id,p]));
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const pad = p => ({ x:p.padX, z:p.padZ, radius:0.45, key:p.id });
@@ -36,9 +35,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   let anchor=null, stalled=0, moving=false, bypass=null, bypassTime=0;
   let damageSamples=[];
   let lastRetries=s.run.retries, retryWave=null, lastWave=s.wave.latest;
-  const orchard=s.plots.find(p=>p.orchard);
-  const buildOrders=garrisons.map(({orders})=>orders.map(([id,family])=>[family==='tree' ? orchard?.id ?? id : id,family])
-    .filter(([id])=>plots.has(id)));
+  const buildOrders=garrisons.map(({orders})=>orders.filter(([id])=>plots.has(id)));
   // v2: the upgrade merit reads the roads (sim towerNeeds) from chapter 3. Probe controls: `shuffle`
   // builds, from chapter 3, the attacking tower that fits the plot's roads worst (buildOptions fit);
   // `ban` never builds one family and takes its nearest stand-in instead.
@@ -51,7 +48,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   };
   const canBuild=option=>option?.covers && !option.locked && !option.limitReached;
   function pick(id,planned) {
-    if (!shuffle || planned==='tree' || s.chapter<3) return F(planned);
+    if (!shuffle || s.chapter<3) return F(planned);
     let worst=null;
     for (const o of sim.buildOptions(id)) if (canBuild(o) && o.kind==='attack' &&
       (!worst || o.fit<worst.fit)) worst=o;
@@ -93,17 +90,9 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     return row && row.limit!=null && row.count>=row.limit ? (key==='A'?'B':'A') : key;
   }
   function planBranch(t) {
-    const airOrHidden=s.chapter>=2 || s.wave.preview.some(p=>p.air || p.traits.includes('hidden'));
-    const partner=t.type==='fountain' && (t.plotId==='E2' || s.towers.some(o=>o.type==='shroom' && distance(o,t)<=t.range+o.range+1));
-    const smart={ sling:airOrHidden || t.plotId==='N7'?'A':'B', cannon:t.plotId==='E5' && s.towers.some(o=>o.branchId==='mortar')?'B':'A',
-      trap:t.plotId==='N1' || t.plotId[0]==='S'?'A':'B', fountain:partner?'A':'B', hive:'B', shroom:t.plotId==='S2' || t.plotId[0]==='W'?'A':'B', mirror:'A', tree:'B' }[t.type];
-    // The trunk prism splits its beams across arrivals from all four mouths.
-    if (s.chapter>=5 && t.type==='mirror') return ['F1','W2'].includes(t.plotId)?'B':'A';
-    if (['W3','E3'].includes(t.plotId) && t.type==='trap') return 'B';
-    if (['H1','H2'].includes(t.plotId) && t.type==='sling') return 'A';
-    // The chapter 3 crow king flies the west road past W1: its hornet melts the boss for every tower around.
-    if (t.plotId==='W1' && t.type==='hive') return 'B';
-    if (partner) return 'A';
+    const seat=garrisons.flatMap(stage=>stage.orders).find(([id,type])=>t.plotId===id && t.type===type);
+    const smart=seat?.[2] ?? 'A';
+    if (seat && (!lazy || s.chapter===1)) return smart;
     // Third round: like a player, take the branch card the game marks 추천 when it marks one.
     const choice=sim.towerInfo?.(t.id)?.branchChoice;
     const advised=choice?.find(b=>b.recommended)?.key ?? smart;
@@ -112,63 +101,36 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   function nextJob() {
     if (lock) {
       const p=plots.get(lock.id), t=s.towers.find(o=>o.id===p?.towerId);
-      if (lock.replace) {
-        if (t?.id===lock.towerId) return lock;
-      } else if (lock.star!==undefined) {
+      if (lock.star!==undefined) {
         // v2.2: a star job holds while that star is still the next one and the acorns for it are still there.
         if (p?.open && t?.level===5 && (t.starUps?.length ?? 0)===lock.star && sim.towerInfo(t.id).starDue<=s.money) return lock;
       } else if (p?.open && (lock.family?!t:t?.level===lock.level) && (lock.family || s.money>0)) return lock;
       lock=null;
     }
-    // A storm shroom at W2 covers rolling animals after S2 has been established.
-    if (s.chapter===4 && !lazy && s.money>=600 && plots.get('S2')?.towerId) {
-      const west=s.towers.find(t=>t.plotId==='W2' && t.type==='sling');
-      if (west && sim.buildOptions('W2').some(o=>o.family===F('shroom') && canBuild(o) && o.affordable))
-        return lock={id:'W2',towerId:west.id,replace:F('shroom')};
-    }
     const queue=[...(buildOrders[s.chapter-1] ?? []),...buildOrders.slice(0,s.chapter-1).flat()];
-    for (const [id,planned] of queue) {
+    for (const [id,planned] of s.towers.length<towerPermits(s.chapter) ? queue : []) {
       const p=plots.get(id);
       if (!p?.open || p.towerId) continue;
-      if (planned==='tree' && (s.wave.latest>=24 || s.chapter>=4 ||
-          s.towers.some(t=>t.type==='tree'))) continue;
       const family=pick(id,planned);
       const option=sim.buildOptions(id).find(o=>o.family===family);
       if (!canBuild(option)) continue;
       // Save for this placement while coins are still on the ground.
       return option.affordable ? lock={id,family} : null;
     }
-    // Finish the new trunk batteries before converting a west backstop.
-    if (s.chapter>=5 && !lazy && s.money>=3000 && s.towers.every(t=>t.level===5)) {
-      const west=s.towers.find(t=>t.plotId==='W2' && t.type!==F('mirror'));
-      if (west && sim.buildOptions('W2').some(o=>o.family===F('mirror') && canBuild(o) && o.affordable))
-        return lock={id:'W2',towerId:west.id,replace:F('mirror')};
-    }
     if (lazy && !retryWave && random()<0.55) return null;
-    // v2.1: with the planned towers at Lv3 on average, take the next spare pad of an open road.
-    const guards=s.towers.filter(t=>t.type!=='tree');
-    if (!lazy && guards.length && guards.reduce((n,t)=>n+t.level,0)>=(good?4:3)*guards.length) {
-      for (const [id,planned] of extras.slice(0,s.chapter).flat()) {
-        const p=plots.get(id), family=F(planned);
-        if (!p?.open || p.towerId) continue;
-        const option=sim.buildOptions(id).find(o=>o.family===family);
-        if (canBuild(option) && option.affordable) return lock={id,family};
-        break;
-      }
-    }
+    const guards=s.towers;
     // Lane pressure (sim towerNeeds): grow the towers of the roads with the most threat still to come.
     const needs=adapt && s.chapter>=3 ? sim.towerNeeds?.() ?? {} : {}, top=Math.max(1e-9,...Object.values(needs));
     // One panel read per tower for this decision (the star check and the upgrade loop share them).
     const infos=new Map(), infoOf=t=>{ if (!infos.has(t.id)) infos.set(t.id,sim.towerInfo(t.id)); return infos.get(t.id); };
     // v2.2 star upgrades: acorns beyond what the plan's next upgrade needs buy a star first.
     const defendOpening=lazy && s.chapter===1 && guards.some(t=>t.level<4);
-    const star=!defendOpening && starJob(needs,top,infoOf);
+    const star=(!lazy || s.money>6000) && starJob(needs,top,infoOf);
     if (star) return lock=star;
     let best=null, score=-Infinity;
     for (const t of s.towers) {
-      if (t.level>=5 || t.type==='tree' && s.wave.latest>=24) continue;
+      if (t.level>=5) continue;
       const info=infoOf(t), p=plots.get(t.plotId);
-      if (defendOpening && t.type==='tree' && t.level>=2) continue;
       const reserve=lazy && !defendOpening && t.level>=3 && !retryWave?125:0;
       if (info.nextCost-p.paid+reserve>s.money) continue;
       const merit=upgradeMerit(t,info,p,needs,top);
@@ -184,7 +146,6 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     if (s.chapter>=6 && t.type==='hive') merit+=8;
     if (s.chapter>=7 && t.type==='mirror') merit+=10;
     if (s.chapter===8 && t.branchId==='lens') merit+=8;
-    if (t.type==='tree' && s.wave.latest<24) merit+=s.towers.length>5?13:5;
     merit+=p.paid/info.nextCost*10 - distance(s.hero,p)/24 + (good?14:6)*adapt*(needs[t.id]??0)/top;
     if (!good) merit-=3*t.level+distance(s.hero,p)/12;
     return merit;
@@ -194,16 +155,16 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   // first. The lazy profile checks for purchases less often.
   function starJob(needs,top,infoOf) {
     // Without a Lv5 attacker there is nothing to look at.
-    if (!s.towers.some(t=>t.level===5 && t.type!=='tree')) return null;
+    if (!s.towers.some(t=>t.level===5)) return null;
     let reserve=0, plan=-Infinity;
     for (const t of s.towers) {
-      if (t.level>=5 || t.type==='tree' && s.wave.latest>=24) continue;
+      if (t.level>=5) continue;
       const info=infoOf(t), p=plots.get(t.plotId), merit=upgradeMerit(t,info,p,needs,top);
       if (merit>plan) { plan=merit; reserve=Math.max(0,info.nextCost-p.paid); }
     }
     let best=null, score=-Infinity;
     for (const t of s.towers) {
-      if (t.level<5 || t.type==='tree') continue;
+      if (t.level<5) continue;
       const info=infoOf(t), p=plots.get(t.plotId);
       if (!info.starCost || !(info.dps>0) || info.starDue+reserve>s.money) continue;
       const merit=2*Math.log1p(t.dmgDealt) + (good?14:6)*adapt*(needs[t.id]??0)/top - 2*info.starLevel - distance(s.hero,p)/24;
@@ -245,7 +206,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     return target;
   }
   function canAttack(t,e) {
-    return t.type!=='tree' && (!e.flying || ['sling','hive','mirror'].includes(t.type)) && !t.disabled && !t.stunned;
+    return (!e.flying || ['sling','hive','mirror'].includes(t.type)) && !t.disabled && !t.stunned;
   }
   function holdLane(e) {
     // A casual player usually cheers a station on the threatened lane.
@@ -288,7 +249,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   }
   // v2.1 rally horn: for a boss, a crowded field or animals pressing the barn. The lazy bot forgets it half the time.
   function rally(boss) {
-    if (s.chapter<SKILL_CHAPTER.rally || s.hero.rallyCd>0 || s.phase!=='wave' || !s.towers.some(t=>t.type!=='tree')) return;
+    if (s.chapter<SKILL_CHAPTER.rally || s.hero.rallyCd>0 || s.phase!=='wave' || !s.towers.length) return;
     let pressing=0;
     for (const e of s.enemies) if (e.type!=='toad' && remaining(e)<=barnReach) pressing++;
     if ((boss || pressing>=3 || s.enemies.length>=(good?18:24)) && (!lazy || random()<0.02)) sim.cmd({type:'rally'});
@@ -329,7 +290,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       let best=null, nearest=Infinity;
       for (const t of s.towers) {
         const d=distance(s.hero,t);
-        if (t.type!=='tree' && distance(t,boss)<t.range+5 && (t.disabled || t.stunned) && d<nearest &&
+        if (distance(t,boss)<t.range+5 && (t.disabled || t.stunned) && d<nearest &&
             Math.max(0,d-2)/walkSpeed()+(t.disabled?0.3:0)<Math.max(t.disabled,t.stunned)) { best=t; nearest=d; }
       }
       if (best) return {x:best.x,z:best.z,radius:2,key:'wake'+best.id};
@@ -351,20 +312,14 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     if (job) {
       const p=plots.get(job.id);
       if (s.hero.padPlotId===p.id && (sim.nearTowers || distance(s.hero,{x:p.padX,z:p.padZ})<=0.85)) {
-        if (job.replace) {
-          if (job.holdAt==null) {
-            if (sim.cmd({type:'holdSell',plotId:p.id,on:true}).ok) job.holdAt=s.t;
-          } else if (s.t-job.holdAt>=0.6 && sim.cmd({type:'sell',plotId:p.id}).ok) {
-            sim.cmd({type:'build',plotId:p.id,family:job.replace});
-          }
-        } else if (job.family) sim.cmd({type:'build',plotId:p.id,family:job.family});
+        if (job.family) sim.cmd({type:'build',plotId:p.id,family:job.family});
         else {
           const t=s.towers.find(o=>o.id===p.towerId);
           if (t?.level===3 && !t.branch) sim.cmd({type:'branch',plotId:p.id,branch:branch(t)});
           // Manual upgrades (the game's setting): press the button once the level is affordable.
           else if (sim.manualUpgrade) sim.cmd({type:'upgrade',plotId:p.id});
         }
-      } else if (job.replace) job.holdAt=null;
+      }
       return sim.nearTowers ? beside(p) : pad(p);
     }
     if (s.chapter>=5 && s.barn.hp<65) {
@@ -403,7 +358,6 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     // A later wave can start while the runners that broke the barn are still alive.
     if (retryWave && lastWave>=retryWave && !s.wave.running.some(w=>w.globalIndex===retryWave)) retryWave=null;
     if (['lost','victory','perk','chapterIntro','chapterClear'].includes(s.phase)) {
-      if (lock?.holdAt!=null) lock.holdAt=null;
       sim.setMove(0,0);
       if (s.phase==='perk') choosePerk();
       else if (s.phase==='chapterIntro') sim.cmd({type:'skipIntro'});
@@ -414,10 +368,6 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     decision-=dt; replan-=dt;
     if (decision<=0) {
       const next=decide();
-      if (lock?.holdAt!=null && next?.key!==lock.id) {
-        if (s.hero.padPlotId===lock.id) sim.cmd({type:'holdSell',plotId:lock.id,on:false});
-        lock.holdAt=null;
-      }
       if (!goal || !next || goal.key!==next.key || distance(goal,next)>1) replan=0;
       goal=next;
       decision=good?0.2:lazy?1.5+1.5*random():0.6+0.6*random();

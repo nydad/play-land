@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { roadGuide } from './framing.js';
 import { Layers, place, pose } from './instances.js';
 import { roadLegs, sampleRoute } from '../sim/world.js';
+import { BURROW_GROWTH, grownAt } from '../data/burrows.js';
 import { ROAD_TINTS, SHARED_TINT, roadsInPlay } from '../data/road-cues.js';
 export const CHEVRON_RUN = 10.5;
 
@@ -33,7 +34,10 @@ function downArrow(e) {
 }
 // Unlit and tinted per instance (instanceColor), faded per instance (aFade).
 function fadeMaterial(overlay) {
-  const m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: !overlay, side: THREE.DoubleSide });
+  // Both faces of a flat sign cover the same plane. One sided pass has no
+  // fragments, but Three still switches programs and submits it for every layer.
+  const m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: !overlay,
+    side: THREE.DoubleSide, forceSinglePass:true });
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = 'attribute float aFade;varying float vFade;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade=aFade;');
@@ -111,7 +115,10 @@ export class RoadCues {
       const k = (t * 0.75 + i * 0.5) % 1;
       fx.mark(x, ground + 0.062, z, 0.9 + 2.4 * k, tint, 0.8 * level * (1 - k), 0.8);
     }
-    const y = ground + 2.0 + size * 0.65 + 0.18 * Math.sin(t * 3.4);
+    this.markerAt(x,ground,z,tint,level,t,size);
+  }
+  markerAt(x, ground, z, tint, level, t, size) {
+    const fx=this.fx, y = ground + 2.0 + size * 0.65 + 0.18 * Math.sin(t * 3.4);
     fx.glow(x, y, z, 0.9 * size, tint, 0.75 * level * fx.feel.flash);
     pose.quaternion.copy(this.camera.quaternion);
     pose.position.set(x, y, z);
@@ -119,6 +126,16 @@ export class RoadCues {
     pose.updateMatrix();
     this.add(this.markerEdge, pose.matrix, INK, 0.75 * level);
     this.add(this.marker, pose.matrix, tint, level);
+  }
+  grownBurrow(route,tint,level,t,size) {
+    const first=route.segments[0], width=BURROW_GROWTH.laneOffset;
+    const pulse=0.5+0.5*this.fx.feel.flash*Math.sin(t*2.8);
+    for (let side=-1;side<=1;side+=2) {
+      const x=first.x+side*width*first.dz, z=first.z-side*width*first.dx;
+      const y=this.terrain.height(x,z);
+      this.fx.mark(x,y+0.12,z,1.2+0.18*pulse,0xffb458,0.44+0.26*pulse,0.78);
+      if (level) this.markerAt(x,y+0.35,z,tint,level,t,size*0.83);
+    }
   }
   // size: how large the burrow arrow stands (the overview camera is far away).
   update(s, dt, t, size = 1) {
@@ -135,7 +152,9 @@ export class RoadCues {
       level += ((on ? 1 : 0) - level) * k;
       if (!on && level < 0.02) level = 0;
       this.levels.set(route.id, level);
-      if (level) this.burrow(route, ROAD_TINTS[route.id] ?? SHARED_TINT, level, t, size);
+      const tint=ROAD_TINTS[route.id] ?? SHARED_TINT;
+      if (grownAt(route.id,s.chapter) && s.openPaths.includes(route.id)) this.grownBurrow(route,tint,level,t,size);
+      else if (level) this.burrow(route,tint,level,t,size);
     }
     // A road the chapter intro is still drawing in gets its chevrons once it reaches the barn.
     for (const leg of roadLegs(this.routes, s.openPaths)) {

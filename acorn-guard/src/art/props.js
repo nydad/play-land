@@ -205,6 +205,15 @@ function burrow(p) {
   }
   oval(p,P.pathDark,0,.037,.64,.68,.041,.41,12,4);
 }
+function grownBurrow(p) {
+  burrow(p);
+  // Uneven clods with exposed seams form a broken lip around each entrance.
+  for (let i=0;i<11;i++) {
+    const angle=TAU*i/11, x=.87*Math.sin(angle), z=.61+.49*Math.cos(angle);
+    const clod=oval(p,i%3===0 ? P.pathDark : '#b38157',x,.05,z,.21,.09+(i%3)*.02,.11,5,3);
+    clod.rotation.y=angle;
+  }
+}
 function bridge(p,foot) {
   const w=foot?.94:3,half=2.50,h=x=>.23+.17*(1-(x/half)**2);
   if(foot) {
@@ -270,6 +279,7 @@ function buildProp(kind,v) {
     case 'stump': stump(p,v);break;
     case 'log': log(p);break;
     case 'burrow': burrow(p);break;
+    case 'grownBurrow': grownBurrow(p);break;
     case 'bridge': bridge(p,false);break;
     case 'footbridge': bridge(p,true);break;
     case 'stage': stage(p);break;

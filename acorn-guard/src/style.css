@@ -429,7 +429,6 @@ html, body {
 #ui .ag-branch { position: relative; }
 .ag-branch-ribbon { top: -7px; left: auto; right: 6px; }
 .ag-branch .ag-branch-roles:empty { display: none; }
-.ag-income { padding: 1px 5px; border-radius: 7px; background: #e5f1c8; color: #3d5a22; font-size: 11px; line-height: 1.15; text-align: center; }
 .ag-compare { color: #3c5f6a !important; }
 #ui .ag-build-card.short-reach { background: #eee9df; }
 .ag-build-card.short-reach > .ag-art { filter: saturate(.6); }
@@ -581,13 +580,6 @@ html, body {
 .ag-victory,.ag-chapterClear {width:min(100%,490px);}
 /* Chapter briefing (and its read-only copy from the pause menu): the heading and the button stay
    put, the rows between them scroll. */
-/* Keep the projected orchard caption outside the inert HUD and below the opening panel. */
-#ui > .ag-field-tag { z-index:1; pointer-events:none; }
-#ui:not(:has(> .ag-overlay[data-screen="intro"]:not([hidden]))) > .ag-field-tag { visibility:hidden; }
-#ui:has(> .ag-field-tag:not([hidden])) > .ag-overlay[data-screen="intro"] {
-  grid-template-rows:minmax(0,1fr);
-  padding-bottom:max(var(--safe-b),calc(100dvh - var(--orchard-y,75vh) + 35px));
-}
 .ag-overlay[data-screen="intro"] {background:#34261985;}
 .ag-panel.ag-briefing {width:min(100%,560px);overflow:hidden;padding-bottom:17px;}
 .ag-briefing .ag-heading {font-size:clamp(22px,4vw,27px);}
@@ -970,8 +962,6 @@ html, body {
 .ag-star-reel.field.jackpot .ag-star-window {background:#976921;}
 .ag-star-flight {position:absolute;z-index:15;left:0;top:0;pointer-events:none;color:#e8e2ff;font-size:33px;
   line-height:1;text-shadow:0 1px 3px #453977,0 0 6px #978bff;}
-#ui .ag-build-card.tree {flex-basis:min(250px,100%);max-width:250px;}
-.ag-build-card.tree .ag-income {font-size:13px;line-height:1.25;}
 #ui .ag-branch[aria-pressed="true"] {outline:2px solid #564783;outline-offset:-3px;}
 .ag-reel .ag-reel-window {position:relative;overflow:visible;background:transparent;width:52px;height:36px;}
 .ag-reel .ag-reel-window::after {display:none;}
@@ -994,3 +984,7 @@ html, body {
   .ag-star-flight {display:none;}
   .ag-reel,.ag-reel.landed .ag-reel-strip {animation:none !important;}
 }
+
+.ag-wallet > span {display:grid;line-height:1.05;}
+.ag-permits {font-size:11px;white-space:nowrap;}
+@media(max-width:600px){.ag-wallet{height:auto;min-height:25px;}.ag-permits{font-size:9px;}}

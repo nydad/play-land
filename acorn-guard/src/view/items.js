@@ -125,7 +125,7 @@ export class Items {
   // the distance it has covered (log.d shrinks as it goes), with a small bounce and dust kicked up behind it.
   // A log the sim no longer lists has reached the end of its run (logEnd): it sinks and shrinks for
   // LOG_BREAK s under the splinters. At most two logs exist, so the records live in short arrays.
-  rollLogs(s, dt, t) {
+  rollLogs(logs, dt, t) {
     const fx = this.fx, r = LOG.radius, frame = ++this.logFrame;
     let layer = this.layers.map.get('log'), outline = this.layers.map.get('logOutline');
     if (!layer) {
@@ -139,7 +139,7 @@ export class Items {
     }
     const tick = Math.floor(t * 22), emit = tick !== this.logTick;
     this.logTick = tick;
-    for (const log of s.logs) {
+    for (const log of logs) {
       let rec = null;
       for (const row of this.rolling) if (row.id === log.id) rec = row;
       if (!rec) this.rolling.push(rec = { id: log.id, age: 0, x: 0, z: 0, yaw: log.yaw, d: log.d, spin: 0, frame });
@@ -196,7 +196,7 @@ export class Items {
     }
     this.spent.length = keep;
   }
-  update(s, dt, t, frustum) {
+  update(s, dt, t, frustum, logs = s.logs) {
     this.frame++;
     const heroY = this.terrain.height(s.hero.x, s.hero.z) + 0.6;
     for (const c of s.coins) {
@@ -267,7 +267,7 @@ export class Items {
         this.fx.glow(q.x, q.y + 0.25, q.z, 0.41, 0xffb645);
       }
     }
-    if (s.logs?.length || this.rolling.length || this.spent.length) this.rollLogs(s, dt, t);
+    if (logs?.length || this.rolling.length || this.spent.length) this.rollLogs(logs, dt, t);
     this.traps(s, dt, t);
     this.params.t = t;
     let keep = 0;

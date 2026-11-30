@@ -11,7 +11,7 @@ import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES, TIERS, TIER_TRAIT, tierOf, tierName } from '../src/data/enemies.js';
 import { TOWERS, towerRoles } from '../src/data/towers.js';
-import { COIN, DT, FOOTPRINT, HIGH_GROUND, LOGROLL, MATCHUP, PAD, RALLY, SKILL_CHAPTER, WAVE } from '../src/data/constants.js';
+import { COIN, DT, ENDLESS, FOOTPRINT, HIGH_GROUND, LOGROLL, MATCHUP, PAD, RALLY, SKILL_CHAPTER, WAVE } from '../src/data/constants.js';
 import { initWorld, coverage } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, thresholds, releaseReinforcements } from '../src/sim/enemies.js';
 import { hit, payload } from '../src/sim/combat.js';
@@ -42,10 +42,10 @@ function arena(chapter = 1) {
 }
 const strike = (c, e, dtype, dmg = 10) => { const before = e.hp; hit(c, e, payload(c, null, null, null, dmg, dtype, true), e.x, e.z); return before - e.hp; };
 
-test('rules 13 refuse a rules-12 campaign', () => {
-  assert.equal(RULES_VERSION,13);
+test('rules 14 refuse a rules-13 campaign', () => {
+  assert.equal(RULES_VERSION,14);
   const save = createSim({ seed: 3 }).save();
-  assert.throws(() => createSim({ save: { ...save, rules: 12 } }), /badSave/);
+  assert.throws(() => createSim({ save: { ...save, rules: 13 } }), /badSave/);
 });
 
 test('v2 matchups: ants resist pinecones, crowned elites and bosses take sunbeams and darts harder', () => {
@@ -112,17 +112,41 @@ test('v2 overlap call: animals still on the road raise the early-call bonus by o
   assert.equal(s.wave.callBonus, Math.floor(earlyBonus(s.wave, s.wave.nextIn) * COIN.overlapMul));
 });
 
-test('v2 endless replays the story arc: wave one is the opening mice at story density', () => {
+test('endless opens with the story mice plus the four grown mouths’ forecast escorts', () => {
   const sim = createSim({ seed: 4, mode: 'endless' }), s = sim.state;
+  const expected={};
+  assert.equal(s.wave.preview.length,4);
+  for (const row of s.wave.preview) {
+    assert.deepEqual(row.escorts.map(g=>g.enemy),['ant','crow']);
+    for (const g of row.escorts) expected[row.pathId+'/'+g.enemy]=g.count;
+  }
   ok(sim, { type: 'skipIntro' }); ok(sim, { type: 'ready' });
-  let mice = 0, others = 0;
+  let mice = 0;
+  const others={};
   for (let i = 0; i < 6000 && (s.wave.running[0]?.spawning ?? true); i++) {
     sim.step(DT);
-    for (const e of sim.drainEvents()) if (e.type === 'spawn' && e.origin === 'scheduled') e.enemy === 'mouse' ? mice++ : others++;
+    for (const e of sim.drainEvents()) if (e.type === 'spawn' && e.origin === 'scheduled') {
+      if (e.enemy==='mouse') mice++;
+      else { const key=e.pathId+'/'+e.enemy; others[key]=(others[key]??0)+1; }
+    }
   }
-  assert.equal(others, 0);
+  assert.deepEqual(others,expected);
   // Endless scales a story group to chapter 5 density and back (two roundings): within one mouse.
   assert.ok(Math.abs(mice - WAVES[0][0].groups.reduce((n,g)=>n+Math.round(g.count*TUNING.countMul[0]),0)) <= 1, String(mice));
+});
+
+test('the endless stage-five file previews and releases gliders alongside one escort pair per grown mouth',()=>{
+  const save=createSim({mode:'endless',seed:11}).save(), cp=save.checkpoints.wave;
+  const played=WAVES.slice(0,4).flat().length, latest=ENDLESS.offset+played;
+  Object.assign(cp.wave,{latest,latestIndex:played-1,next:latest+1,nextMod:null,nextChampions:[]});
+  cp.endless={wave:played,current:played};
+  save.run.endlessBest=played;
+  const sim=createSim({save});
+  assert.ok(sim.state.wave.preview.some(r=>r.enemies.includes('glider') && r.threats.includes('flying')));
+  assert.ok(sim.state.wave.preview.every(r=>r.escorts.length===2));
+  ok(sim,{type:'callWave'});
+  for(let i=0;i<60;i++) sim.step(DT);
+  assert.ok(sim.drainEvents().some(e=>e.type==='spawn' && e.enemy==='glider'));
 });
 
 const file=(enemy,path,count=6)=>({enemy,path,count,delay:12,interval:0.5,elite:false});
@@ -177,7 +201,7 @@ test('v2.1 flyers that slip through point at an open pad beside their road, for 
   Object.assign(s, { t: 1, money: 500, unlocked: ['sling', 'cannon', 'hive'] });
   s.plots = MAP.plots.map(p => ({ id: p.id, chapter: p.chapter, x: p.x, z: p.z, padX: p.pad[0], padZ: p.pad[1], towerId: null, open: p.chapter <= 3 }));
   const west = skyPlot(c, 'W');
-  assert.ok(west && !MAP.plots.find(p => p.id === west.id).orchard, west?.id);
+  assert.ok(west, west?.id);
   assert.ok(coverage(c.paths.get('W'), west.x, west.z, TOWERS.sling.levels[0].range + 0.5) >= 2);
   s.money = 0; // nothing affordable: no pad to point at
   assert.equal(skyPlot(c, 'W'), null);
@@ -193,7 +217,7 @@ test('v2.2 chapter start: the hero waits where the new road meets the north road
       bot.tick(DT); sim.step(DT); sim.drainEvents();
     }
     assert.equal(s.chapter,2,skill);
-    assert.deepEqual(s.towers.slice(0,3).map(t=>[t.plotId,t.type]),[['N3','sling'],['N2','cannon'],['T1','tree']]);
+    assert.deepEqual(s.towers.slice(0,3).map(t=>[t.plotId,t.type]),[['N3','sling'],['F1','cannon']]);
     assert.deepEqual([s.hero.x,s.hero.z],[3,-26]);
     assert.equal(s.hero.padPlotId,null);
   }
@@ -205,8 +229,8 @@ test('v2.2 chapter start: the hero waits where the new road meets the north road
 
 test('v2 practice boards carry the average defence of the chapters before', () => {
   const sim = practiceSim(5, { seed: 1 }), towers = sim.state.towers;
-  assert.equal(towers.length,22);
-  assert.equal(towers.find(t => t.plotId === 'W2').type, 'shroom');
+  assert.equal(towers.length,8);
+  assert.equal(towers.find(t => t.plotId === 'C1').type, 'shroom');
   assert.ok(towers.some(t=>t.level===5));
   assert.ok(towers.filter(t=>t.level===5).every(t=>t.levelRoll?.result));
   assert.ok(Object.values(sim.towerNeeds()).some(v => v > 0));
@@ -247,15 +271,6 @@ test('v2 manual upgrades: standing spends nothing, the upgrade button buys the w
   assert.equal(sim.cmd({ type: 'upgrade', plotId: 'N3' }).reason, 'money');
 });
 
-test('v2 orchards: acorn trees grow only on the orchard plots, and nothing else grows there', () => {
-  const sim = createSim({ seed: 1 });
-  const orchard = sim.buildOptions('T1'), road = sim.buildOptions('N3');
-  assert.deepEqual(orchard.filter(o => !o.misplaced).map(o => o.family), ['tree']);
-  assert.ok(road.find(o => o.family === 'tree').misplaced && road.find(o => o.family === 'tree').locked);
-  assert.ok(!road.find(o => o.family === 'sling').misplaced);
-  assert.deepEqual(sim.state.plots.filter(p => p.orchard).map(p=>[p.id,p.open]), [['T1',true]]);
-});
-
 test('v2 lane fit weighs HP by speed: chapter 2 weasel road no longer asks for cannons five to one', () => {
   // On an empty board (v2.2: the north road's rapid slings by the junction already answer the east runners on the
   // east road's last arm, so on the practice board the fit rightly leans to the cannon).
@@ -264,42 +279,6 @@ test('v2 lane fit weighs HP by speed: chapter 2 weasel road no longer asks for c
   const options = sim.buildOptions('E2');
   const fit = family => options.find(o => o.family === family).fit;
   assert.ok(fit('sling') >= 0.9 * fit('cannon'), JSON.stringify([fit('sling'), fit('cannon')]));
-});
-
-test('v2 growth advice: grow the existing orchard, then the needed tower even while saving, then new pads', () => {
-  const data=forecast(2,file('mole','E'),file('mouse','N'));
-  const save=practiceSim(2,{seed:5,data}).save();
-  const tree=save.checkpoints.wave.towers.find(t=>t.type==='tree');
-  Object.assign(tree,{level:4,branch:'A',branchId:TOWERS.tree.branches.A.id,starUps:[],ordinary:0});
-  delete tree.levelRoll;
-  const sim=createSim({save,data,manualUpgrade:true}), s=sim.state;
-  const stand = (x, z) => { Object.assign(s.hero, { x, z }); for (let i = 0; i < 30; i++) sim.step(DT); };
-  const build = (plotId, family) => {
-    const p = s.plots.find(x => x.id === plotId);
-    stand(p.padX, p.padZ);
-    ok(sim, { type: 'build', plotId, family });
-  };
-  s.money = 2000;
-  build('E3', 'trap'); build('E1', 'sling'); build('E5', 'cannon');
-  stand(0, 0);
-  assert.ok(sim.buildOptions('T1').find(o=>o.family==='tree').limitReached);
-  assert.equal(sim.recommendPlotId(), 'T1');
-  const orchard=s.plots.find(p=>p.id==='T1');
-  stand(orchard.padX, orchard.padZ);
-  ok(sim,{type:'upgrade',plotId:'T1'});
-  stand(0, 0);
-  s.money = 20;
-  const grow = sim.recommendPlotId(), tower = s.towers.find(t => t.plotId === grow);
-  // v2.1: the leaf trap is an attacker, so it is a growth candidate like the sling and the cannon.
-  assert.ok(tower && ['sling', 'cannon', 'trap'].includes(tower.type) && sim.towerInfo(tower.id).nextCost > s.money, grow);
-  // Grown roads (and a full-grown tree) send the advice back to the empty pads.
-  for (const t of s.towers) {
-    if (t.plotId.startsWith('E')) Object.assign(t, { level: 4, branch: 'A' });
-    if (t.type === 'tree') Object.assign(t, { level: 5, branch: 'A' });
-  }
-  s.money = 120;
-  const next = sim.recommendPlotId();
-  assert.ok(next && !s.plots.find(p => p.id === next).towerId, next);
 });
 
 test('v2 the armour line only shows while an armoured road has no armour answer', () => {
@@ -412,7 +391,7 @@ test('v2.1 high ground: a tower on a hill plot reaches HIGH_GROUND.range times a
   for (let i = 0; i < 5; i++) sim.step(DT);
   const hill = s.towers.find(t => t.plotId === 'H1'), flat = s.towers.find(t => t.plotId === 'E1');
   assert.ok(Math.abs(hill.range - flat.range * HIGH_GROUND.range) < 1e-9);
-  const card = sim.buildOptions('H2').find(o => o.family === 'sling');
+  const card = sim.buildOptions('H3').find(o => o.family === 'sling');
   assert.equal(card.high, true);
   // Lv5 sniper on H1: the north and the east road both.
   stand('H1');
@@ -583,7 +562,7 @@ test('v2.1 boss gimmicks: the mole king buries three towers and flanks, the crow
 });
 
 test('returning mid-stage bosses follow the mapped escorts and use the return scale', () => {
-  const expected=[[],[],['moleking'],[],[],['kingbeetle'],['crowking'],[]];
+  const expected=[[],[],['moleking'],['moleking'],[],['moleking'],['crowking'],['kingbeetle']];
   WAVES.forEach((waves,i)=>assert.deepEqual(waves.slice(0,-1).flatMap(w=>w.groups.filter(g=>ENEMIES[g.enemy].boss).map(g=>g.enemy)),expected[i]));
   const c=arena(3); c.data.CHAPTERS=CHAPTERS; c.data.WAVES=WAVES;
   const king=spawn(c,'moleking','N',16);
@@ -616,44 +595,47 @@ test('v2.1 retry supplies: the n-th retry of the same wave brings n times retryG
   assert.throws(() => createSim({ save: { ...save, checkpoints: { ...save.checkpoints, wave: { ...save.checkpoints.wave, retried: WAVE.retryGiftSteps + 1 } } } }), /badSave/);
 });
 
-test('v2.1 advice: the ribbon and the todo line name the card that answers the threat; a road with no pad left says to sell', () => {
+test('the ribbon ranks plot damage while the todo names the missing counter and respects permits', () => {
   const sim = practiceSim(2, { seed: 5, manualUpgrade: true, data:forecast(2,file('mole','E'),file('mouse','N')) }), s = sim.state;
   const stand = (x, z) => { Object.assign(s.hero, { x, z }); for (let i = 0; i < 30; i++) sim.step(DT); };
   const trap = id => sim.buildOptions(id).find(o => o.family === 'trap');
   // Moles are coming down the east road and nothing there answers them.
   assert.deepEqual(s.wave.preview.find(row => row.pathId === 'E').threats, ['hidden']);
   assert.deepEqual(trap('E2').answers, ['hidden']);
-  assert.deepEqual(trap('N1').answers, ['hidden']);              // opening investments also defend the new road
+  assert.deepEqual(trap('A1').answers, ['hidden']);              // opening investments also defend the new road
   assert.deepEqual(trap('N3').answers, ['hidden']);              // v2.2: by the junction it covers the east road's last arm
   assert.deepEqual(sim.buildOptions('E2').find(o => o.family === 'sling').answers, []);
-  // On this board the hill covers the east approach and overlaps the opening guards.
+  // The opening markers and card share the east junction from the briefing.
   assert.deepEqual(sim.buildOptions('E2').filter(o => o.answers.includes('hidden')).map(o => o.family), ['trap']);
-  assert.equal(sim.recommendPlotId(), 'H1');
-  assert.equal(recommendedBuild(sim.buildOptions('H1'), s), 'trap');
+  assert.equal(sim.recommendPlotId(), 'A1');
+  const openingCards=sim.buildOptions('A1');
+  assert.ok(openingCards.find(o=>o.family==='cannon').expectedDps>trap('A1').expectedDps);
+  assert.equal(recommendedBuild(openingCards), 'cannon');
   assert.ok(trap(sim.recommendPlotId()).lanes.includes('E'));
-  assert.ok(sim.todo().includes('두더지가 와요 — 동쪽 길이 보이는 언덕에 낙엽 덫을 세워요'), sim.todo().join('|'));
-  // Every pad that could reach the east road is taken by slings: the marker stops pointing at other
-  // roads' pads for it (it grows what stands, or plants the orchard) and the line says to sell.
+  assert.ok(sim.todo().includes('두더지가 와요 — 동쪽 길에 낙엽 덫을 세워요'), sim.todo().join('|'));
+  // Once the permits have been spent on slings, replace a tower to cover the moles.
   s.money = 20000;
-  for (const p of s.plots.filter(p => p.open && !p.towerId && !trap(p.id).misplaced && trap(p.id).lanes.includes('E'))) {
+  for (const p of s.plots.filter(p => p.open && !p.towerId && trap(p.id).lanes.includes('E'))) {
+    if (s.towers.length===4) break;
     stand(p.padX, p.padZ);
     ok(sim, { type: 'build', plotId: p.id, family: 'sling' });
   }
   s.money = 20;
   stand(0, -9.5);
   for (let i = 0; i < 4 / DT; i++) sim.step(DT);
-  const eastPads = s.plots.filter(p => p.open && !trap(p.id).misplaced && trap(p.id).lanes.includes('E'));
-  assert.ok(eastPads.length && eastPads.every(p => p.towerId));
+  const eastPads = s.plots.filter(p => p.open && trap(p.id).lanes.includes('E'));
+  assert.ok(eastPads.some(p=>!p.towerId));
+  assert.equal(s.towers.length,4);
   const marker = sim.recommendPlotId();
   assert.ok(marker == null || s.plots.some(p => p.id === marker && p.towerId),
     'Saving for a counter must not direct the player to an unrelated empty plot');
-  assert.ok(sim.todo().includes('동쪽 길에 빈 터가 없어요 — 초소 하나를 팔고 낙엽 덫을 세워요'), sim.todo().join('|'));
+  assert.ok(sim.todo().includes('초소 자리가 다 찼어요. 동쪽 길 초소를 팔고 낙엽 덫을 세워요'), sim.todo().join('|'));
 });
 test('v2.1 advice: a pad whose leaf trap misses the moles\' road gets neither the trap ribbon nor the hill line', () => {
   // Every opening site on the campaign map reaches E. Move one pad up the north
   // approach on this fixture to exercise the no-counter fallback.
   const map=structuredClone(MAP);
-  Object.assign(map.plots.find(p=>p.id==='N4'),{x:-15,z:-26,pad:[-15,-28.25]});
+  Object.assign(map.plots.find(p=>p.id==='N4'),{chapter:1,x:-15,z:-26,pad:[-15,-28.25]});
   const sim = practiceSim(2, { seed:5, manualUpgrade:true, data:{MAP:map,...forecast(2,file('mole','E'),file('mouse','N'))} }), s = sim.state;
   assert.deepEqual(s.wave.preview.find(row => row.pathId === 'E').threats, ['hidden']);
   assert.deepEqual(sim.buildOptions('H1').find(o => o.family === 'trap').lanes, ['N', 'E']);
@@ -771,7 +753,7 @@ test('v2.1 chapter 5: hundreds of black mice, weasels and ants; a new mirror sta
   assert.ok(WAVES[4].some(w => w.tip?.includes('첫 한 방')));
   assert.ok(MATCHUP.tank.beam > MATCHUP.tank.pierce);
   const sim = practiceSim(5, { seed: 2 }), s = sim.state;
-  for (const [plotId, family, mode] of [['F1', 'mirror', 'strong'], ['N4', 'sling', 'first']]) {
+  for (const [plotId, family, mode] of [['F3', 'mirror', 'strong'], ['N4', 'sling', 'first']]) {
     const p = s.plots.find(x => x.id === plotId);
     Object.assign(s.hero, { x: p.padX, z: p.padZ });
     for (let i = 0; i < 30; i++) sim.step(DT);
@@ -823,7 +805,7 @@ test('running past a plot opens nothing; stopping for the arm time builds the ad
   assert.deepEqual([...seen], []);
   assert.equal(s.towers.length,0);
   sim.setMove(0, 0);
-  Object.assign(s.hero, { x: -2, z: -12 });
+  Object.assign(s.hero, { x: -.25, z: -11.75 });
   for (let i = 1; i < Math.ceil(PAD.arm/DT); i++) sim.step(DT);
   assert.equal(s.hero.padPlotId, 'N3');
   assert.equal(s.towers.length,0);
@@ -864,16 +846,16 @@ test('a first-visit swap refunds the whole price; leaving gives the tower its re
   assert.equal(p.towerId,null,'selling does not immediately rebuild the tower');
 });
 
-test('stopping plants the orchard tree and builds the advised hill tower with its longer range',()=>{
+test('stopping builds the advised hill tower with its longer range',()=>{
   const sim=createSim({mode:'endless',nearTowers:true,manualUpgrade:true,autoBuild:true}),s=sim.state;
   ok(sim,{type:'skipIntro'});
-  for(const p of [s.plots.find(p=>p.orchard),s.plots.find(p=>p.high)]) {
+  for(const p of s.plots.filter(p=>p.high)) {
     Object.assign(s.hero,{x:p.x,z:p.z});
     const cards=sim.buildOptions(p.id), family=recommendedBuild(cards,s);
     const card=cards.find(o=>o.family===family), wallet=s.money;
     sim.step(.25); sim.step(.25);
     const tower=s.towers.find(t=>t.id===p.towerId);
-    assert.equal(tower.type,p.orchard?'tree':family);
+    assert.equal(tower.type,family);
     assert.equal(sim.towerInfo(tower.id).range,card.range);
     if (p.high) assert.ok(card.range>TOWERS[family].levels[0].range);
     assert.equal(s.money,wallet-card.cost);
@@ -927,7 +909,7 @@ test('v2.1.1 nearTowers: building while standing on the plot steps the hero out 
 test('v2.1.1 nearTowers: a bot on a game sim still builds and upgrades', () => {
   const sim = createSim({ seed: 3, nearTowers: true, manualUpgrade: true, autoBuild:true }), s = sim.state, bot = createBot(sim, { skill: 'normal' });
   for (let i = 0; i < 60 * 60 * 4; i++) { bot.tick(DT); sim.step(DT); }
-  assert.ok(s.towers.length >= 5, 'towers ' + s.towers.length);
+  assert.ok(s.towers.length === 2, 'towers ' + s.towers.length);
   assert.ok(s.towers.some(t => t.level >= 2), 'upgrades');
   assert.ok(s.wave.latest >= 4, 'wave ' + s.wave.latest);
 });

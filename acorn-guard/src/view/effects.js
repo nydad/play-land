@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { Layers, place, pose, between } from './instances.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Layers, billboard, place, pose, between } from './instances.js';
 import { FEEL, HIT_PARTICLES, PARTICLE_PROFILE } from './feel.js';
 import { HERO } from '../data/constants.js';
 import { emitSnow } from './weather.js';
@@ -16,6 +17,19 @@ function starGeometry(n = 5) {
   }
   s.closePath();
   return new THREE.ExtrudeGeometry(s, { bevelEnabled: false, depth: 0.19 });
+}
+// Keep the original extruded rim, face and highlight in one colored instance.
+function towerStarGeometry(star, coats) {
+  const parts = coats.map(([size, tint, lift]) => {
+    const geo = star.clone().scale(size, size, size);
+    const count = geo.attributes.position.count, rgb = new THREE.Color(tint);
+    const colors = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) rgb.toArray(colors, i * 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('starLift', new THREE.BufferAttribute(new Float32Array(count).fill(lift), 1));
+    return geo;
+  });
+  return mergeGeometries(parts);
 }
 function noteGeometry() {
   const shape = new THREE.Shape();
@@ -107,6 +121,14 @@ export class Effects {
     };
     this.pieces = {};
     for (const [kind, [g, m]] of Object.entries(pieces)) this.pieces[kind] = l.layer(kind, g, m, 32);
+    const coat = own(new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.DoubleSide }));
+    coat.onBeforeCompile = shader => {
+      // The accents sit a fixed world distance apart, including during a purchase pop.
+      shader.vertexShader = 'attribute float starLift;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\ntransformed.z += starLift / length(instanceMatrix[2].xyz);');
+    };
+    this.bought = l.layer('boughtStars',own(towerStarGeometry(star,[[1,0x2a2768,0],[.8,0x7b6cf2,.04],[.3,0xf3f0ff,.06]])),coat,64);
+    this.lucky = l.layer('luckyStars',own(towerStarGeometry(star,[[1,0x87541b,0],[.83,0xffdf57,.04]])),coat,32);
     this.clouds = l.layer('clouds', own(new THREE.PlaneGeometry(2,2)), own(smokeMaterial()), 128, [['aFade',1]]);
     this.clouds.mesh.renderOrder = 3;
     this.ringLayer = l.layer(
@@ -202,10 +224,10 @@ export class Effects {
     this.markMatrix = new THREE.Matrix4();
     this.beginFrame(false);
   }
-  beginFrame(economy) {
+  beginFrame(economy, crowded = false) {
     this.economy = economy;
-    this.liveLimit = economy ? 600 : FEEL.maxParticles;
-    this.remaining = Math.round((economy ? 96 : 384) * this.feel.motion);
+    this.liveLimit = crowded ? 180 : economy ? 600 : FEEL.maxParticles;
+    this.remaining = Math.round((crowded ? 40 : economy ? 96 : 384) * this.feel.motion);
     this.lastHitBlast = null;
   }
   room(priority) {
@@ -299,27 +321,15 @@ export class Effects {
     this.marks.push(m);
   }
   cloud(x,y,z,size,tint,fade) {
-    pose.position.set(x,y,z);
-    pose.scale.setScalar(size);
-    pose.quaternion.copy(this.camera.quaternion);
-    pose.updateMatrix();
-    const i = this.clouds.add(pose.matrix,tint);
+    const i = this.clouds.add(billboard(this.camera,x,y,z,size),tint);
     this.clouds.mesh.geometry.attributes.aFade.setX(i,fade);
   }
   glow(x, y, z, r, tint, strength = this.feel.flash) {
     if (strength <= 0) return;
-    pose.position.set(x, y, z);
-    pose.scale.setScalar(r * strength);
-    pose.quaternion.copy(this.camera.quaternion);
-    pose.updateMatrix();
-    this.glows.add(pose.matrix, tint);
+    this.glows.add(billboard(this.camera,x,y,z,r*strength),tint);
   }
   facingStar(x, y, z, size, tint) {
-    pose.position.set(x, y, z);
-    pose.scale.setScalar(size);
-    pose.quaternion.copy(this.camera.quaternion);
-    pose.updateMatrix();
-    this.pieces.star.add(pose.matrix, tint);
+    this.pieces.star.add(billboard(this.camera,x,y,z,size),tint);
   }
   jackpot(e, ground) {
     const {x, z} = e;

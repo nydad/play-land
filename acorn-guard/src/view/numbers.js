@@ -40,20 +40,25 @@ export class Numbers {
     this.drawn = false;
     this.el.style.visibility = 'hidden';
     this.fonts = [];
+    this.rasters = new Map();
     this.blastTotals = [{ value: 0 }, { value: 0 }];
     this.starMarks = [];
     this.projectedStars = [];
     this.visibleStars = 0;
     this.onlyStars = false;
     document.fonts?.ready.then(() => {
-      for (const n of this.pool) { n.font = null; n.dirty = true; }
+      this.clearRasters();
       this.projectedStars.length = 0;
       this.onlyStars = false;
     });
     this.screenHits = [];
   }
-  setBudget(economy, ratioCap) {
-    const limit = economy ? 28 : FEEL.numberLimit;
+  clearRasters() {
+    this.rasters.clear();
+    for (const n of this.pool) { n.raster=null; n.font=null; n.dirty=true; }
+  }
+  setBudget(economy, ratioCap, crowded = false) {
+    const limit = crowded ? 12 : economy ? 28 : FEEL.numberLimit;
     if (limit < this.limit) {
       // Let a priority cue finish when auto quality drops in the middle of it.
       for (let i = limit - 6; i < this.pool.length; i++) {
@@ -69,7 +74,7 @@ export class Numbers {
   resize(w, h) {
     const ratio = Math.min(window.devicePixelRatio || 1, this.ratioCap);
     if (ratio !== this.ratio) {
-      for (const n of this.pool) { n.font = null; n.dirty = true; }
+      this.clearRasters();
       this.projectedStars.length = 0;
     }
     this.onlyStars = false;
@@ -189,33 +194,53 @@ export class Numbers {
     if (n.style === 'bite') text = '곳간 −' + shown;
     if (upgrade) text = 'Lv ' + shown + '!';
     if (starUp) text = '★' + shown + '!';
-    if (!n.bitmap) {
-      n.bitmap = document.createElement('canvas');
-      n.bitmap.width = n.bitmap.height = 1;
-      n.pen = n.bitmap.getContext('2d');
+    // Hordes repeat amounts across many different pool slots. Share their
+    // finished rasters and recycle only a tile no slot still refers to.
+    const key=n.style+'/'+size+'/'+text;
+    if (n.raster) n.raster.users--;
+    let raster=this.rasters.get(key);
+    if (!raster) {
+      if (this.rasters.size>=this.pool.length+32) {
+        for (const [old,tile] of this.rasters) if (!tile.users) {
+          this.rasters.delete(old);
+          raster=tile;
+          break;
+        }
+      }
+      if (!raster) {
+        const bitmap=document.createElement('canvas');
+        bitmap.width=bitmap.height=1;
+        raster={bitmap,pen:bitmap.getContext('2d'),users:0};
+      }
+      this.paintLabel(raster,text,font,size,color,n.style==='crit');
+      this.rasters.set(key,raster);
     }
-    const { bitmap, pen } = n;
+    raster.users++;
+    n.raster=raster;
+  }
+  paintLabel(raster,text,font,size,color,crit) {
+    const { bitmap, pen } = raster;
     pen.font = font;
-    n.width = pen.measureText(text).width + 6;
-    n.height = size + 2;
+    raster.width = pen.measureText(text).width + 6;
+    raster.height = size + 2;
     const scale = this.ratio * (this.calm ? 1 : 1.23);
-    n.bw = Math.ceil((n.width + 8) * scale);
-    n.bh = Math.ceil((size * 1.55 + 8) * scale);
-    if (bitmap.width < n.bw) bitmap.width = n.bw;
-    if (bitmap.height < n.bh) bitmap.height = n.bh;
+    raster.bw = Math.ceil((raster.width + 8) * scale);
+    raster.bh = Math.ceil((size * 1.55 + 8) * scale);
+    if (bitmap.width < raster.bw) bitmap.width = raster.bw;
+    if (bitmap.height < raster.bh) bitmap.height = raster.bh;
     pen.setTransform(scale, 0, 0, scale, 0, 0);
-    n.widthDrawn = n.bw / scale;
-    n.heightDrawn = n.bh / scale;
-    pen.clearRect(0, 0, n.widthDrawn, n.heightDrawn);
+    raster.widthDrawn = raster.bw / scale;
+    raster.heightDrawn = raster.bh / scale;
+    pen.clearRect(0, 0, raster.widthDrawn, raster.heightDrawn);
     pen.font = font;
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
     pen.lineJoin = 'round';
     pen.strokeStyle = '#332333';
-    pen.lineWidth = n.style === 'crit' ? 5.5 : 4.5;
-    pen.strokeText(text, n.widthDrawn / 2, n.heightDrawn / 2);
+    pen.lineWidth = crit ? 5.5 : 4.5;
+    pen.strokeText(text, raster.widthDrawn / 2, raster.heightDrawn / 2);
     pen.fillStyle = color;
-    pen.fillText(text, n.widthDrawn / 2, n.heightDrawn / 2);
+    pen.fillText(text, raster.widthDrawn / 2, raster.heightDrawn / 2);
   }
   update(dt) {
     this.flushBlasts();
@@ -300,9 +325,10 @@ export class Numbers {
           ? 0.78 + 0.45 * Math.sin((popAge / 0.12) * Math.PI * 0.68)
           : 1 + 0.16 * Math.max(0, 1 - (popAge - 0.12) * 5);
         const x = v.x + n.drift * k, y = v.y - 10 - (this.calm ? 14 : 39) * k;
-        n.left = x - n.width * scale * 0.5;
-        n.right = x + n.width * scale * 0.5;
-        const half = n.height * scale * 0.5;
+        const raster=n.raster;
+        n.left = x - raster.width * scale * 0.5;
+        n.right = x + raster.width * scale * 0.5;
+        const half = raster.height * scale * 0.5;
         let center = y - n.lift;
         // Successive hits on a packed swarm should not look like one long number.
         // Place in descending screen order so one scan finds the next clear row.
@@ -321,8 +347,8 @@ export class Numbers {
         placed++;
         visible = true;
         c.globalAlpha = Math.min(1, (1 - k) * 3.3);
-        const w = n.widthDrawn * scale, h = n.heightDrawn * scale;
-        c.drawImage(n.bitmap, 0, 0, n.bw, n.bh, x - w / 2, center - h / 2, w, h);
+        const w = raster.widthDrawn * scale, h = raster.heightDrawn * scale;
+        c.drawImage(raster.bitmap, 0, 0, raster.bw, raster.bh, x - w / 2, center - h / 2, w, h);
       }
     }
     if (visible !== this.drawn) this.el.style.visibility = visible ? '' : 'hidden';

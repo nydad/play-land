@@ -1,6 +1,6 @@
 import { TOWERS } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
-import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL, STAR, SKILL_CHAPTER } from '../data/constants.js';
+import { towerPermits, COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL, STAR, SKILL_CHAPTER } from '../data/constants.js';
 import { chapter, nextChapter, resetBurrows, firstGlobal, finishIntro, finishVictory, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
 import { MAX_ID, MAX_MONEY, MAX_COUNTER, clone, startPoint } from './world.js';
 import { levels, refresh, xpNext, stageFor } from './perks.js';
@@ -15,7 +15,7 @@ import { starPool, starUps } from './luck.js';
 // trap replaces the lantern, moles bob on one beat.
 // 12 (v2.2): roads merge into one stem (Y), star upgrades.
 // 13: eight six-wave stages on the compact four-road map.
-export const RULES_VERSION=13;
+export const RULES_VERSION=14;
 // The RNG state a retry resumes from (v2): fixed by the checkpoint's state and the run's retry count.
 export const retrySeed=(rng,retries)=>(Math.imul((rng^Math.imul(retries,0x9e3779b1))>>>0,2246822519)^0x5bd1e995)>>>0 || 1;
 export { MAX_COUNTER };
@@ -27,7 +27,7 @@ const chapterCounters = ['kills', 'leaks', 'collected'];
 // cp.wave.next is the global wave to replay; cp.wave.latestIndex is the
 // zero-based index preceding it in this chapter. On a cleared card next is
 // null, latest is the final wave, and the next chapter's gift is still due.
-// The upcoming call bonus, tree harvest and spawn RNG rolls
+// The upcoming call bonus and spawn RNG rolls
 // all happen after capture. gen/tick/chapterTick, autoCarry, crateT, seen
 // and everUpgrade preserve the clock, economy and first-time cues.
 function freeze(value) {
@@ -194,21 +194,19 @@ function validateCheckpoint(c,cp) {
   uniqueStrings(cp.seen,id=>has(ENEMIES,id)); uniqueStrings(cp.unlocked,id=>has(TOWERS,id));
   uniqueStrings(cp.openPaths,id=>c.paths.has(id));
   const sites=new Map(c.data.MAP.plots.map(p=>[p.id,p])), towerIds=new Set();
-  const hasOrchard=c.data.MAP.plots.some(p=>p.orchard);
   need(Array.isArray(cp.plots) && cp.plots.length===sites.size);
   const plots=new Map();
   for (const p of cp.plots) {
     need(sites.has(p.id) && !plots.has(p.id) && whole(p.paid) && num(p.payCarry) && p.payCarry<1);
-    if (p.selectedFamily!==undefined) need(p.towerId===null && cp.unlocked.includes(p.selectedFamily) &&
-      (!hasOrchard || !!sites.get(p.id).orchard===(p.selectedFamily==='tree')));
+    if (p.selectedFamily!==undefined) need(p.towerId===null && cp.unlocked.includes(p.selectedFamily));
     plots.set(p.id,p);
   }
-  need(Array.isArray(cp.towers) && cp.towers.filter(t=>t.type==='tree').length<=TOWERS.tree.limit);
+  need(Array.isArray(cp.towers) && cp.towers.length<=towerPermits(cp.chapter));
   for (const t of cp.towers) {
     const p=plots.get(t.plotId);
     need(p && p.towerId===t.id && whole(t.id,1) && t.id<=MAX_ID && !towerIds.has(t.id));
     const site=sites.get(t.plotId);
-    need(site.chapter<=cp.chapter && (!hasOrchard || !!site.orchard===(t.type==='tree')));
+    need(site.chapter<=cp.chapter);
     towerIds.add(t.id);
     need(cp.unlocked.includes(t.type) && has(TOWERS,t.type) && whole(t.level,1) && t.level<=5 && whole(t.invested));
     need(t.ordinary===undefined || (whole(t.ordinary) && t.ordinary<=STAR.ordinaryLimit));
@@ -217,7 +215,7 @@ function validateCheckpoint(c,cp) {
     const validRoll=roll=>roll && typeof roll==='object' && typeof roll.jackpot==='boolean' &&
       pool.includes(roll.result) && !(roll.jackpot && roll.result==='refund');
     need(t.levelRoll===undefined || (t.level===5 && validRoll(t.levelRoll)));
-    need(t.starUps===undefined || (Array.isArray(t.starUps) && t.starUps.length<=(t.type==='tree' ? STAR.max : STAR.saveMax) &&
+    need(t.starUps===undefined || (Array.isArray(t.starUps) && t.starUps.length<=STAR.saveMax &&
       (!t.starUps.length || t.level===5) && t.starUps.every(roll=>typeof roll==='string' ? pool.includes(roll) : validRoll(roll))));
     need(t.overdrive===undefined || (num(t.overdrive) && t.overdrive<=PAD.boostCap));
     need(t.buildT===undefined || num(t.buildT));

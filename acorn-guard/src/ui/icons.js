@@ -20,7 +20,6 @@ const leaf = path('M6 31Q4 10 34 5q-1 25-24 26z','#9ec965')+path('m5 35 23-23m-1
 const base = path('M6 33q14-5 28 0l-2 4H8z','#c3a37d');
 const sling = base+path('M16 32v-9L8 13l4-6 9 13 7-14 6 4-10 14v8z',wood)+path('m10 10 10 4 11-7','none','#62352e',2.3)+oval(19,14,3.6,2.3,'#e0ae66');
 const cannon = base+path('M9 23 26 9l7 9-18 12z','#697280')+oval(29.4,13.4,5.3,6.1,'#adb4b0')+oval(30.4,13.1,2.5,3.3,ink)+oval(14,28,6.7,6.7,wood)+dot(14,28,2,gold);
-const tree = base+path('m16 33 1-13h6l2 13z',wood)+path('M5 18q-2-8 7-10 4-10 13-4 8-1 9 7 7 8-1 12-7 6-14 2-11 4-14-7z','#8baa54')+dot(12,16,2.2,gold)+dot(26,20,2.4,'#ffdf78')+shine('m16 9 3-2');
 // v2.1 leaf trap: a dome of maple leaves over a brass spring, and the little "퐁" it makes.
 const spring = (x=12) => path('M'+x+' 33l3-5 3 5 3-5 3 5 3-5 3 5','none','#ce904b',2.8);
 const pong = path('M12 10q8-7 16 0','none',ink,2.2)+path('m9 6 2.5 2.4M31 6l-2.5 2.4M20 1.5v3.2','none',ink,1.8);
@@ -38,7 +37,7 @@ const beetle = oval(20,23,14,12,'#536488')+path('m20 16-1 17','none','#292e44')+
 const butterfly = path('M19 20C7-2 0 5 3 15c1 6 6 8 11 8-12 1-10 14-3 11l9-9 9 9c9 2 9-10-2-11 16-5 12-25 2-16z','#7acde7')+oval(11,26,4,5,gold)+oval(29,26,4,5,gold)+oval(20,22,2,9,'#62576c')+path('m20 15-5-5m5 5 5-5');
 const face = (c,e,marks='') => fur(c,e,marks+eyes()+muzzle);
 const symbols = {
-  acorn,leaf,sling,cannon,tree,trap,fountain,hive,shroom,mirror,
+  acorn,leaf,sling,cannon,trap,fountain,hive,shroom,mirror,
   move:oval(15,29,11,6,'#86cde5')+path('m15 28 7-14','none',wood,5)+oval(23,12,7,7,'#ed9765'),
   coin:acorn+path('m30 3 1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z',gold),
   build:path('m8 31 16-19 5 4-16 20z',wood)+path('m16 11 6-8 13 10-6 8z','#9cbcc7'),
@@ -50,6 +49,8 @@ const symbols = {
   mouse: face('#aca0bc',roundEars('#b5a5bb')), weasel: face('#dbac7a',pointed('#bd925f')),
   raccoon: face('#a9a8a8',pointed('#858892'),path('M6 19q7-4 14 2 6-6 14-2l-3 7q-6 3-11-2-6 5-11 2z','#626275')),
   mole,crow,beetle,butterfly,
+  glider: path('M2 11l9 5h18l9-5-4 15 2 8-16-5-16 5 2-8z','#eab98a')+
+    oval(14,11,3.5,5,wood)+oval(26,11,3.5,5,wood)+oval(20,20,10,9,'#b57856')+eyes(19,5)+muzzle,
   ant: path('m13 14-7-7m20 8 7-8m-20 17-9 4m21-4 10 4','none',ink,2.7)+oval(20,16,9,8,'#b45750')+oval(20,28,8,7,'#8c4046')+eyes(16,4),
   snail: path('M5 30q5 0 7-10l6 1q5 6 15 5 6 7-7 7H6z','#a9ce85')+oval(26,20,10,10,'#c189b8')+path('M29 23q-7 5-8-2-1-5 5-5 5 0 3 4l-3 1')+path('m9 23-2-9m8 8 1-10')+dot(7,14,2.4,ink)+dot(16,12,2.4,ink),
   caterpillar: oval(8,27,6,6,'#75ac57')+oval(15,25,7,7,'#9bc35e')+oval(24,23,8,8,'#8dba55')+oval(29,17,8,8,'#adcd72')+dot(26,17,1.3,ink)+dot(32,17,1.3,ink)+path('m26 10-2-5m8 6 3-4'),
@@ -103,7 +104,6 @@ Object.assign(symbols,{
   // filled a quarter of the die and read as a smudge at the 27 px of a phone's branch card).
   carpet:base+[[1,'#d9452f',13],[24,'#f2c230',13],[12.5,'#ee8a2a',16]].map(([x,c,h])=>path('M'+x+' 31q1-'+h+' 7.5-'+h+' 6.5 0 7.5 '+h+'z',c)+
     path('M'+(x+7.5)+' '+(34-h)+'v'+(h-5),'none','#a8471f',1.3)).join('')+path('M14 12q6-5 12 0','none',ink,2)+path('m11 9 2 2M29 9l-2 2M20 5v2.6','none',ink,1.7),
-  goldtree:detail(tree,acorn),market:detail(tree,path('M6 18h28v18H6z',wood)+path('m3 18 6-12h22l6 12q-4 6-9 1-5 5-9 0-5 5-9 0-5 5-7-1z','#ec765b')),
   honey:path('m25 15 9-12','none',wood,3.2)+path('M7 19q-3 16 13 17 16-1 13-17z','#e7a13a')+
     path('M8 28q12 4 24 0','none','#fff1cd',2.4)+oval(20,18,13.5,4.2,'#c9792b')+
     path('M10 18q1 7 3.5 6.5 2-.5 2.3-3.4.5 5.5 3.4 5.6 2.6 0 2.8-4 .6 3.6 2.8 3.4 2.2-.4 2.7-5.4','#ffd15c','#a5621f',1.6)+shine('M11 27q1 3 3 5'),
@@ -120,7 +120,7 @@ Object.assign(symbols,{
     path('m25 11 1-6 5 2-2 5','#a8683e')+path('M30 6q5-5 8 0-4 4-8 0z','#9ec965',ink,1.6)+
     oval(12,21,6,10,'#f3d7a3')+oval(12,21,2.6,4.8,'none','#b98654',1.6)+path('M3 36h9m4 0h4','none','#87cce1',2.4),
 });
-export const towerColors = {sling:'#a47345',cannon:'#78667c',tree:'#719849',trap:'#dd5f32',fountain:'#61b9d8',hive:'#efa234',shroom:'#9c72b6',mirror:'#e5dd8a'};
+export const towerColors = {sling:'#a47345',cannon:'#78667c',trap:'#dd5f32',fountain:'#61b9d8',hive:'#efa234',shroom:'#9c72b6',mirror:'#e5dd8a'};
 const markup = Object.create(null);
 for (const [name, body] of Object.entries(symbols)) {
   markup[name] = `<svg class="ag-icon" viewBox="0 0 40 40" aria-hidden="true" focusable="false" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;

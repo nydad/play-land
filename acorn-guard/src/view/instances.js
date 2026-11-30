@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 
 export const pose = new THREE.Object3D();
+const transform = new THREE.Matrix4(), rotation = new THREE.Euler(), scale = new THREE.Vector3();
 export function place(x, y, z, sx = 1, sy = sx, sz = sx, yaw = 0, rx = 0, rz = 0) {
-  pose.position.set(x, y, z);
-  pose.scale.set(sx, sy, sz);
-  pose.rotation.set(rx, yaw, rz, 'YXZ');
-  pose.updateMatrix();
-  return pose.matrix;
+  if (rx || yaw || rz) transform.makeRotationFromEuler(rotation.set(rx, yaw, rz, 'YXZ')).scale(scale.set(sx, sy, sz));
+  else transform.makeScale(sx, sy, sz);
+  return transform.setPosition(x, y, z);
+}
+// The camera already computed all three billboard axes for this frame.
+export function billboard(camera, x, y, z, sx, sy = sx, sz = sx) {
+  return transform.copy(camera.matrixWorld).scale(scale.set(sx, sy, sz)).setPosition(x, y, z);
 }
 export function between(ax, ay, az, bx, by, bz, r) {
   direction.set(bx - ax, by - ay, bz - az);
@@ -38,7 +41,7 @@ function upload(attribute, n) {
   if (!n) return;
   // Three clears this list after uploading. Keep the range object between frames.
   const range = attribute.viewPrefix ?? (attribute.viewPrefix = { start: 0, count: 0 });
-  range.count = n * attribute.itemSize;
+  range.count = Math.max(attribute.updateRanges.length ? range.count : 0, n * attribute.itemSize);
   attribute.updateRanges[0] = range;
   attribute.needsUpdate = true;
 }
@@ -49,6 +52,8 @@ export class Layer {
     this.material = material;
     this.capacity = size;
     this.keys = attributes;
+    this.tints = [];
+    this.colorsChanged = false;
     this.mesh = this.create(size);
     this.count = 0;
     scene.add(this.mesh);
@@ -56,6 +61,7 @@ export class Layer {
   create(n) {
     // Instance-specific attributes must never be installed on shared art geometry.
     const mesh = new THREE.InstancedMesh(this.keys ? this.geo.clone() : this.geo, this.material, n);
+    mesh.matrixAutoUpdate = false;
     stream(mesh, n, this.keys);
     return mesh;
   }
@@ -80,7 +86,13 @@ export class Layer {
     if (this.count >= this.capacity) this.grow();
     const i = this.count++;
     this.mesh.setMatrixAt(i, matrix);
-    this.mesh.setColorAt(i, tint?.isColor ? tint : color.setHex(tint));
+    // Most animal bodies stay white and the same bar slots reuse palette colors.
+    // A mutable Three.Color can change even when its reference stays the same.
+    if (tint !== this.tints[i]) {
+      this.mesh.setColorAt(i, tint?.isColor ? tint : color.setHex(tint));
+      this.tints[i] = tint?.isColor ? null : tint;
+      this.colorsChanged = true;
+    }
     return i;
   }
   flush() {
@@ -89,7 +101,8 @@ export class Layer {
     m.count = n;
     m.visible = n > 0;
     upload(m.instanceMatrix, n);
-    upload(m.instanceColor, n);
+    if (this.colorsChanged) upload(m.instanceColor, n);
+    this.colorsChanged = false;
     if (this.keys) for (const [k] of this.keys) upload(m.geometry.attributes[k], n);
     this.count = 0;
   }

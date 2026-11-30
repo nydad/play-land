@@ -1,4 +1,5 @@
-// Scheduled kills credited in BOTH cleared, jackpot-disabled stage checks (seeds 1/2).
+// Base receipts from the previous jackpot-disabled clears (seeds 1/2), clipped to
+// the current schedule. Stage checks verify both seeds earn the next opening income.
 // Each row is one wave; * marks a crowned animal. Summons, transformations, event
 // animals and bonus drops do not fund the opening. Never extrapolate missing kills.
 export const practiceKills = [
@@ -61,5 +62,5 @@ export const practiceKills = [
 ];
 
 // Conservative stage income allowances below the two observed jackpot-free clears.
-// Rehearsal stops adding kill proceeds once harvest and wave income fill the allowance.
-export const noJackpotIncome = [3700,6000,4500,6100,9500,15000,9800];
+// Rehearsal stops adding kill proceeds once drops and wave income fill the allowance.
+export const noJackpotIncome = [3250,6000,4500,6100,9500,15000,9800];

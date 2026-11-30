@@ -59,28 +59,14 @@ async function capture(page, name) {
 async function captureCompactMap(page) {
   const framingFailures = [];
   // The render clock runs while the briefing holds the simulation clock at zero.
-  await page.evaluate(()=>{
-    window.orchardVisible=(caption,opening=false)=>{
-      const sign=[...document.querySelectorAll('.ag-field-tag > b')].find(b=>b.textContent===caption &&
-        b.checkVisibility({visibilityProperty:true,opacityProperty:true}));
-      if (!sign) return false;
-      const r=sign.getBoundingClientRect();
-      if (!(r.width>0 && r.height>0 && r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight)) return false;
-      if (!opening) return true;
-      const panel=document.querySelector('.ag-overlay[data-screen="intro"]:not([hidden]) > .ag-panel');
-      if (!panel || !panel.checkVisibility({visibilityProperty:true})) return false;
-      const p=panel.getBoundingClientRect();
-      return r.bottom<=p.top || r.top>=p.bottom || r.right<=p.left || r.left>=p.right;
-    };
-  });
   for (const [width,height] of [[390,844],[740,360]]) {
     await page.setViewportSize({width,height});
-    await page.waitForFunction(()=>window.orchardVisible('나무 심는 곳',true),undefined,{polling:'raf',timeout:5000});
     await capture(page,'compact-intro-'+width);
   }
   await page.getByRole('button',{name:'확인하고 시작'}).click();
   await page.waitForFunction(()=>window.acornDock.state().t>0);
   await page.evaluate(()=>window.acornDock.speed(0.05));
+  await page.getByRole('button',{name:'전체 보기',pressed:false}).click();
   for (const [width,height] of [[390,844],[740,360],[320,568],[1366,768]]) {
     await page.setViewportSize({width,height});
     await delay(800);
@@ -91,7 +77,6 @@ async function captureCompactMap(page) {
       return {
         barn: screen(b.x,0,b.z+b.r) && screen(b.x,6,b.z),
         mouth: screen(n.points[0][0],2,n.points[0][1]),
-        sign: window.orchardVisible('나무 심는 곳'),
         plots: MAP.plots.filter(p=>p.chapter===1 && screen(p.x,0,p.z) && screen(p.pad[0],0,p.pad[1])).map(p=>p.id),
       };
     });
@@ -108,7 +93,7 @@ async function captureCompactMap(page) {
     }
     console.log(width+'x'+height, frame);
     await capture(page, 'compact-start-'+width);
-    if (!frame.barn || !frame.mouth || !frame.sign || !['N3','T1'].every(id=>frame.plots.includes(id))) framingFailures.push(width);
+    if (!frame.barn || !frame.mouth || !['N3','F1'].every(id=>frame.plots.includes(id))) framingFailures.push(width);
   }
   // Hold the opening wallet just short, then fund the same visit. Both sheets
   // stay on screen long enough to review at portrait and landscape sizes.
@@ -139,22 +124,6 @@ async function captureCompactMap(page) {
     }
   }
   await page.setViewportSize({width:390,height:844});
-  for (const level of [1,2]) {
-    await page.evaluate(async level => {
-      const {MAP}=await import('/src/data/map.js'), sim=window.acornDock.sim, s=sim.state;
-      const orchard=s.plots.find(p=>p.id==='T1');
-      const angle=Math.atan2(orchard.padX-orchard.x,orchard.padZ-orchard.z);
-      s.hero.x=orchard.x+1.55*Math.sin(angle);
-      s.hero.z=orchard.z+1.55*Math.cos(angle);
-      sim.step(.25); sim.step(.25);
-      if (level===2) sim.cmd({type:'upgrade',plotId:'T1'});
-      if (!s.towers.some(t=>t.id===orchard.towerId && t.type==='tree' && t.level===level)) throw new Error('Orchard interaction failed');
-      [s.hero.x,s.hero.z]=MAP.heroStart;
-      sim.step(.25);
-    },level);
-    await page.waitForFunction(level=>window.orchardVisible('도토리 나무 Lv'+level),level,{timeout:4000});
-    await capture(page,'compact-orchard-lv'+level);
-  }
   for (const chapter of [3,5]) {
     await page.evaluate(async ch => {
       const dock=window.acornDock;
@@ -166,7 +135,7 @@ async function captureCompactMap(page) {
       dock.speed(1);
       // Stage completed chapters in this unsaved practice run. Construction,
       // chapter gifts, newly opened roads and retiring gates use the game commands.
-      const posts=[['N3','sling'],['E3','trap'],['W3','trap'],['S2','shroom']];
+      const posts=[['N3','sling'],['A1','trap'],['B1','hive'],['C1','shroom']];
       while (s.chapter < ch) {
         const [id,family]=posts[s.chapter-1], pad=s.plots.find(p=>p.id===id);
         s.phase='chapterClear';
@@ -183,7 +152,7 @@ async function captureCompactMap(page) {
       [s.hero.x,s.hero.z]=MAP.heroStart;
     },chapter);
     await page.waitForFunction(() => window.acornDock.state().phase==='build');
-    await page.getByRole('button',{name:'대장 보기',pressed:true}).waitFor({timeout:3000});
+    await page.getByRole('button',{name:'전체 보기',pressed:false}).click();
     for(const [width,height] of [[390,844],[740,360]]) {
       await page.setViewportSize({width,height});
       await delay(800);
@@ -630,6 +599,8 @@ export default { ...project, cacheDir: ${JSON.stringify(join(temp, 'cache'))}, s
       }
     }
     if (!readability && label === 'chapter5') {
+      const overview=page.getByRole('button',{name:'전체 보기',exact:true,pressed:false});
+      if (await overview.isVisible()) await overview.click();
       await delay(1600);
       await capture(page, 'chapter5-overview');
       await page.keyboard.press('Tab');

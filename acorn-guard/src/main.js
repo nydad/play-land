@@ -180,7 +180,7 @@ function boot() {
   function fresh(mode, fromChapter) {
     const request=++startRequest;
     // holdIntro: a chapter starts when the player confirms its briefing; a bot runs unattended.
-    const options = { seed: seed(), runId: newRunId(), difficulty: 'normal', mode, manualUpgrade: true, nearTowers: true, autoBuild: true, holdIntro: !botSkill,
+    const options = { seed: seed(), runId: newRunId(), difficulty: 'normal', mode, manualUpgrade: true, nearTowers: true, autoBuild: false, holdIntro: !botSkill,
       practice: params.has('chapter') || botRun || dockTouched || speed !== 1 };
     return enter(mode === 'story' && fromChapter ? practiceSim(fromChapter, options) : createSim(options),request);
   }
@@ -270,7 +270,7 @@ function boot() {
       botSkill = on ? skillOf(skill) : null;
       if (on && !createBot) await loadBot();
       bot = sim && botSkill ? createBot(sim, { skill: botSkill }) : null;
-      sim?.cmd({type:'autoBuild',on:!bot});
+      sim?.cmd({type:'autoBuild',on:false});
       sim?.setMove(0, 0);
     },
     state() { practice(); return sim?.state ?? null; },
@@ -291,10 +291,13 @@ function boot() {
       const realDt = Math.max(0, Math.min(0.25, (now - last) / 1000));
       last = now;
       if (sim && !onTitle && !entering && (!botSkill || bot)) {
+        ui.measure?.();
         // v2.1: the player's play speed (settings.pace) multiplies the test speed; only the latter marks practice.
         const pace = PACES.includes(settings.pace) ? settings.pace : 1;
         let dt = paused ? 0 : realDt * view.timeScale() * speed * pace;
-        if (!bot && speed===1) dt=Math.min(dt,(Math.ceil(2*pace)+1)*DT);
+        // A bot playing at real speed has the same recovery budget as a player.
+        // Explicit accelerated practice still advances the requested test clock.
+        if (speed===1) dt=Math.min(dt,(Math.ceil(2*pace)+1)*DT);
         // While the player reads the chapter briefing the run clock rests (chapter times and records).
         const briefing = !bot && sim.state.phase === 'chapterIntro';
         if (!paused && !briefing) {

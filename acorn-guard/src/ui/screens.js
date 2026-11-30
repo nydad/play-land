@@ -9,6 +9,7 @@ import {ENDLESS,RALLY,SKILL_CHAPTER,WAVE} from '../data/constants.js';
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,strongLine,weakLine,threatExamples} from './counters.js';
 import {ownedCards,perkCopy} from './perk-effects.js';
 import {feverNotice,feverFill} from './luck.js';
+import {towerPermits} from '../data/constants.js';
 import {SIDES,briefCounter,chapterBrief,endlessBrief,hillRange,roadNames,tierColor} from './briefing.js';
 import {PLAY_LAND} from '../site.js';
 
@@ -24,7 +25,7 @@ const perkById=new Map(PERKS.map(p=>[p.id,p]));
 const traits={fast:'빠름',swarm:'떼',flying:'하늘',hidden:'숨어 옴',armored:'갑옷',rolling:'구르기',healer:'회복',transform:'변신',thief:'도둑',event:'황금 친구',boss:'보스'};
 const rarityName={common:'보통',rare:'귀함',epic:'전설'};
 const settingNames={sound:'소리',music:'음악',shake:'흔들림',flash:'번쩍임',vibrate:'진동'};
-const perkImages={allDmg:'sling',allRange:'sniper',heroDmg:'hero',magnet:'acorn',speed:'hero',auraRange:'hero',waveBonus:'tree',discount:'market',wetShock:'shroom',shatter:'freeze',plague:'hornet',shrapnel:'burst',mark:'trap',cheer:'hero',ultCharge:'ult',acornValue:'acorn',goldChance:'goldtree',crit:'sniper',chainPop:'burst',bossHunter:'bear',doubleShot:'rapid',blessing:'leaf',goldenAcorn:'goldtree'};
+const perkImages={allDmg:'sling',allRange:'sniper',heroDmg:'hero',magnet:'acorn',speed:'hero',auraRange:'hero',waveBonus:'coin',discount:'acorn',wetShock:'shroom',shatter:'freeze',plague:'hornet',shrapnel:'burst',mark:'trap',cheer:'hero',ultCharge:'ult',acornValue:'acorn',goldChance:'acorn',crit:'sniper',chainPop:'burst',bossHunter:'bear',doubleShot:'rapid',blessing:'leaf',goldenAcorn:'acorn'};
 // Honey cards (§20.18) arrive with the sim's ids; recognise them by id or stat.
 function perkArt(id) {
   const card=perkById.get(id);
@@ -315,7 +316,7 @@ export function makeScreens(overlay, game, api) {
         entry('target','겨냥 바꾸기','겨냥 버튼(T)을 누를 때마다 곳간에 가까운 적, 최대 체력이 높은 적, 초소에 가까운 적, 곳간에서 먼 적 순서로 바뀌어요.'),
         entry('evolve','수비 카드','카드마다 효과와 지속 시간이 적혀 있어요. 일시정지 메뉴의 내 카드에서 다시 볼 수 있어요.'),
         entry('fever','피버',feverFill+'. '+feverNotice()+'.'),
-        entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~8로 초소 카드를 고르고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 부르고 Space로 폭격, F로 꿀단지, C로 나팔, V로 통나무를 써요. G로 빠르기를 바꾸고, Tab은 지도, Esc·P는 멈춤이에요.'));
+        entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~7로 초소 카드를 고르고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 부르고 Space로 폭격, F로 꿀단지, C로 나팔, V로 통나무를 써요. G로 빠르기를 바꾸고, Tab은 지도, Esc·P는 멈춤이에요.'));
     } else if(which==='counter') counterChart(list);
     else if(which==='tower') {
       for(const family of TOWER_ORDER) {
@@ -329,7 +330,7 @@ export function makeScreens(overlay, game, api) {
         for(const b of Object.values(t.branches)) {
           const branch=el('div','ag-book-branch');branch.append(art(b.id),el('span','',b.name+' · '+b.desc));
           // A branch that changes the family's matchups (D1) says so in its own words.
-          const own=family!=='tree' && (b.strong || b.weak) ? roles(family,null,b.id) : null;
+          const own=(b.strong || b.weak) ? roles(family,null,b.id) : null;
           if(own && (own.strong.join()!==r.strong.join() || own.weak.join()!==r.weak.join())) {
             const chips=el('span','ag-roles');
             if(own.strong.length) chips.append(el('span','good',strongLine(own.strong)));
@@ -455,6 +456,8 @@ export function makeScreens(overlay, game, api) {
     }
     const tip=(id,text)=>{const n=el('p','ag-brief-tip');n.append(art(id),text);part(n);};
     body.append(el('p','',endless?'숲길이 모두 열렸어요. 몇 번째 무리까지 지킬 수 있을까요?':STORY.chapters[s.chapter-1].intro),parts);
+    if(!endless) tip('sling','초소를 '+(s.chapter===1?'2개 지을 수 있어요.':'2개 더 지을 수 있어요. 모두 '+towerPermits(s.chapter)+'개예요.'));
+    if(brief.growthLine) tip('branch',brief.growthLine);
     if(brief.roads.length) {
       head(endless?'다음 무리가 오는 길':'이번 스테이지의 길');
       const roads=el('div','ag-roads');
@@ -475,6 +478,10 @@ export function makeScreens(overlay, game, api) {
       }
       into.append(roads);
     }
+    const advice=['곳간 왼쪽 굽이 안쪽(F1)에 대포를 두면 같은 무리를 여러 번 맞혀요.',
+      '북쪽과 동쪽 길이 만나는 굽이(A1)에 낙엽 덫을 두세요.', '서쪽 길이 큰길에 닿는 곳(B1)에 벌집을 세워요.',
+      '남쪽과 동쪽 길 사이 굽이(C1)에 번개 버섯을 세워요.'];
+    if(!endless && advice[s.chapter-1]) tip('arrow',advice[s.chapter-1]);
     const counter=briefCounter(brief,s.unlocked);
     if(counter) tip(counter.family,counter.text);
     const details=el('details','ag-brief-details');
@@ -531,7 +538,6 @@ export function makeScreens(overlay, game, api) {
       // ('사거리 +35%' stays on one line: '+35%' was alone on the next one at 360 px.)
       tip('hill','언덕 터'+(brief.hills.length>1?' 둘':'')+'('+between+' 길 사이)에 세운 초소는 사거리\u00a0+'+hillRange+'%');
     }
-    if(!endless && s.chapter<=2) tip('tree','도토리 나무는 울타리 친 나무 터에만 심어요');
     const confirm=goButton(review?'닫기':'확인하고 시작',review?pause:startChapter);
     confirm.dataset.initial='';panel.append(body,confirm);focus();
   }

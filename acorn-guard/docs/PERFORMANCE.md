@@ -1,5 +1,86 @@
 # Mobile horde performance
 
+## 3.0.0 production frames
+
+The desktop target held in all four stages. The fixed build measured 16.8 ms or better at p95. On the throttled phone, p95 fell from 83.5–116.8 ms to 66.8–83.5 ms. The phone still missed the 33.3 ms p95 target.
+
+### Peak waves
+
+Windows, Intel Core i7-8700K, GeForce GTX 1080 Ti, Playwright 1.64.1, Chromium 156.0.8078.4, ANGLE Direct3D 11 with hardware multi-draw. Each cell used a fresh browser context, automatic quality and the default overview. Desktop used 1720×907 at DPR 1. Phone used 390×844 at emulated DPR 3 with touch and CDP 4× CPU throttling. Both ran on the desktop GPU. Measurements started only with the resource monitor at OK. Another worker ran intermittent Node stage checks on the machine. Host CPU samples for each measurement appear below.
+
+Each cell covers about ten wall-clock seconds at normal play speed, with a 1 ms CDP CPU sampling interval. Times are p50 / p95 / p99 in milliseconds between **game presentations**, using the browser's animation-timeline timestamp at the real view render. The long-task column counts browser main-thread tasks over 50 ms, in revision order. JS submission time and presentation intervals are separate measurements.
+
+| Device | Stage | Perf merge 2e0d60e | Release 9db8877 | Fixed 226049c | Long tasks, merge / release / fixed |
+| --- | ---: | --- | --- | --- | --- |
+| Desktop | 3 | 16.7 / 16.8 / 16.9 | 16.7 / 16.8 / 16.8 | 16.7 / 16.8 / 16.8 | 0 / 0 / 0 |
+| Desktop | 5 | 16.7 / 16.8 / 16.9 | 16.7 / 16.8 / 16.8 | 16.7 / 16.8 / 16.8 | 0 / 0 / 0 |
+| Desktop | 7 | 16.7 / 16.8 / 16.8 | 16.7 / 16.8 / 18.4 | 16.7 / 16.8 / 16.9 | 0 / 0 / 0 |
+| Desktop | 8 | 16.7 / 16.8 / 16.9 | 16.7 / 16.8 / 16.9 | 16.7 / 16.8 / 16.8 | 0 / 0 / 0 |
+| Phone 4× | 3 | 50.1 / 100.1 / 133.5 | 50.0 / 116.8 / 150.1 | 33.4 / 66.8 / 116.8 | 93 / 72 / 33 |
+| Phone 4× | 5 | 50.1 / 100.1 / 150.1 | 66.7 / 116.8 / 183.5 | 50.0 / 83.5 / 116.8 | 94 / 96 / 85 |
+| Phone 4× | 7 | 66.7 / 116.8 / 133.5 | 50.1 / 100.1 / 133.4 | 50.0 / 83.4 / 100.1 | 100 / 97 / 78 |
+| Phone 4× | 8 | 66.8 / 116.8 / 150.2 | 50.0 / 83.5 / 116.7 | 33.4 / 66.8 / 116.7 | 106 / 64 / 57 |
+
+Each entry below gives **peak live animals · median renderer calls · median triangles · JS heap change in MiB · host CPU range in percent**. Calls and triangles include shadow and post passes. Heap is the change in V8 used heap without a forced collection. A negative value includes a collection during the sample. The four release phone CPU profiles recorded about 215 ms in V8 garbage collection across 40 s, compared with 103 ms after the fix. Longer sessions are needed to measure retained growth.
+
+| Device and stage | Perf merge | Release | Fixed |
+| --- | --- | --- | --- |
+| Desktop 3 | 109 · 81 · 753k · +1.9 · 22–43 | 125 · 97 · 872k · -11.7 · 31–66 | 129 · 83 · 871k · +2.2 · 40–99 |
+| Desktop 5 | 169 · 98 · 933k · +5.6 · 18–26 | 164 · 101 · 959k · +6.6 · 33–48 | 164 · 87 · 959k · -2.5 · 59–76 |
+| Desktop 7 | 197 · 98 · 962k · +6.2 · 22–86 | 187 · 103 · 996k · -2.0 · 20–27 | 187 · 90 · 999k · +7.2 · 16–39 |
+| Desktop 8 | 227 · 99 · 1001k · +6.4 · 20–28 | 239 · 100 · 999k · +1.9 · 16–26 | 214 · 87 · 994k · +4.2 · 19–38 |
+| Phone 4× 3 | 109 · 77 · 750k · -1.8 · 21–34 | 126 · 76 · 748k · -2.9 · 22–31 | 125 · 56 · 534k · -4.4 · 19–50 |
+| Phone 4× 5 | 170 · 77 · 828k · +6.3 · 21–90 | 164 · 80 · 853k · +1.3 · 20–30 | 164 · 61 · 633k · +9.8 · 21–51 |
+| Phone 4× 7 | 202 · 78 · 849k · -2.5 · 20–76 | 185 · 82 · 868k · +5.5 · 20–38 | 188 · 62 · 670k · +12.5 · 24–85 |
+| Phone 4× 8 | 217 · 78 · 874k · -3.0 · 20–24 | 236 · 79 · 879k · -10.3 · 18–38 | 220 · 60 · 671k · +13.4 · 21–29 |
+
+The harness fast-forwards the real practice simulation with the shipped good bot in 1/30-second steps, discards seek events, then returns control to the normal game loop for twelve simulation seconds before sampling. We selected a dense ten-second window per stage from a seeded practice run. The release and fix use identical seek positions and seeds, 11 for stages 3, 5 and 7, and 23 for stage 8. The archived campaign's own peak windows use seed 11. Global waves were 17 / 30 / 41 / 47 on the merge and 17 / 30 / 42 / 46 on the release and fix. Crowd counts can vary with live bot decisions and hit stops. As an additional comparison on the **same** stage-8 seed and wave 46, the merge reached 187 animals on the phone and measured 116.8 ms p95. The release reached 236 animals and measured 83.5 ms.
+
+### What cost frames
+
+- **The phone bottleneck already existed at the perf merge.** Its four heavy waves measured 100.1–116.8 ms p95. Stage 5 regressed from 100.1 to 116.8 ms in the release. The median live crowd grew from 127 to 155, median submissions grew from 77 to 80, and median triangles grew from 828k to 853k. Stage 3 also missed an additional display interval at p95, while stages 7 and 8 improved. The measurements support a stage- and workload-dependent regression.
+- **Submitting the field and drawing feedback cost more than stepping the simulation.** In the release stage-5 phone profile, 156 presentations incurred about 1.70 s of Three.js renderer-module self time, 1.05 s in Three.js core, 521 ms in Canvas drawImage, 282 ms in getBoundingClientRect and 117 ms in measureText. The view render call took 43.0 ms at p95 and view update took 24.0 ms. After the fix they took 32.5 and 14.7 ms. The fixed stage-8 median fell to 60 renderer calls and 671k triangles.
+- **Several features were already present at the perf merge.** The archived code already submitted three separately tinted instances per bought star within one batch, updated the boss HUD every frame, and emitted winter snow at 15 flakes per simulation second. The release changed the carried garrison and added stun warning rings. In the stage-8 release seek the garrison carried 73 bought and 12 lucky stars. All bought counts were at or below five, so the ★N overflow canvas label was absent in that sampled pose. Ordinary damage-number raster blits were the measured overlay cost. In the four release phone profiles, the reel UI modules together accounted for roughly 33 ms of sampled self time across 40 s. The winter weather module accounted for roughly 3 ms across the two winter profiles. These counts exclude work inside their callees. The release already cached merge-lane junction distances until the open routes changed.
+
+### Changes and limits
+
+- The overview submits four static forest instance streams when all four strips are in view. Close views retain strip culling. Flat road cues draw both faces in one pass. A bought or lucky tower star uses one colored instance, with the original rim, face depth, crown and purchase animation. Offscreen star rows skip submission. Billboards reuse the camera axes and stable instance colors skip conversion and buffer upload.
+- Repeated damage labels share a bounded raster cache across targets. Fonts and pixel-ratio changes invalidate the cache. Boss status uses the 120 ms HUD tick and responds to phase changes. HUD keep-out measurements run before the next frame's DOM writes. Log playback passes its short log list directly to items. A real-speed bot now uses the live catch-up cap of three fixed ticks at 1× pace. Explicit accelerated practice retains its test clock. The fixed-tick simulation and its replay digest are unchanged.
+- At normal load the game keeps its original quality. In a fixed-high stage-8 opening pose at 2000×1400 drawing-buffer pixels, **99.92% of RGB pixels matched exactly** and 0.026% differed by more than eight channel levels. The high-quality real-GPU check reported no shader errors. In a separate desktop quality probe, injected 50 ms frame samples reduced renderer passes from 27 to 21, then 5 and 2. Shadows dropped from 2048² to 512² at tier 2. A DPR-2 desktop now steps through 1.5 and 1.0. Only auto can take the final 0.85 rung, after tier 5 still measures above 35 ms p95. It updates shadows at up to 8 Hz, lowers ambient leaves from 100 to 20, caps live particles at 180 and gives damage labels 12 slots, including six reserved for priority cues. Fixed high retained 27 passes, DPR 2 and 2048² shadows under the same injected load.
+- **Phone floor.** In a stage-8 isolation run on the first optimized build, the throttled phone measured 83.4 ms p95 with the complete field. Suppressing both WebGL and overlay drawing while retaining view updates measured 50.1 ms. Suppressing view updates too, while the bot, simulation, DOM HUD and audio controller continued, measured 33.4 ms with 240 animals. Per-cell CPU ranges were 20–28%, 20–23% and 27–72%, respectively. The remaining wall-time budget includes simulation, UI, browser scheduling, instance preparation and draw submission on the main thread. Further DPR cuts alone cannot recover that budget. This is a measured limit of these runs on the emulated device. Physical-phone GPU and thermal performance remain unmeasured.
+
+A second release/fix series turned off the CPU profiler while keeping the frame, heap and renderer counters. These repeats show the run-to-run spread on the shared host.
+
+| Phone stage | Release p50 / p95 / p99 ms | Fixed-path repeat p50 / p95 / p99 ms |
+| ---: | --- | --- |
+| 3 | 50.0 / 83.4 / 100.0 | 33.4 / 66.8 / 100.1 |
+| 5 | 50.1 / 116.8 / 150.1 | 33.3 / 66.7 / 100.0 |
+| 7 | 50.1 / 83.5 / 100.1 | 50.0 / 66.8 / 83.5 |
+| 8 | 66.6 / 100.1 / 133.5 | 50.1 / 83.5 / 116.7 |
+
+### Reproduce on the shared Windows host
+
+Use PowerShell from the repository root. Extract the historical game below the current game's installed dependencies. The harness starts a local Vite preview and kills its Chromium and preview process trees after each invocation.
+
+```powershell
+$archive = 'acorn-guard/tools/out/frame-reference'
+New-Item -ItemType Directory -Force $archive | Out-Null
+git archive --format=tar -o "$archive/merge.tar" 2e0d60e acorn-guard
+tar -xf "$archive/merge.tar" -C $archive
+Push-Location "$archive/acorn-guard"
+npx.cmd vite build --sourcemap
+Pop-Location
+Set-Location acorn-guard
+node tools/bench-frames.mjs tools/out/frame-reference/acorn-guard/dist merge merge
+npx.cmd vite build --sourcemap
+node tools/bench-frames.mjs dist fixed release
+node tools/bench-frames.mjs dist fixed-timing release phone 3,5,7,8 --timing-only
+```
+
+For the release, repeat the archive/build step at `9db8877` and pass its dist directory with campaign `release`. Each invocation writes per-stage frame rows, host load samples and, when enabled, Chrome DevTools CPU profiles under `tools/out/frame-pass/<label>/`. The committed build passed all 374 tests, including the unchanged seed-90210 lock, the data validator and the standalone production build.
+
+## Previous CPU-only measurements
+
 Baseline `82b6c32`, Windows desktop, Node 25.5.0. The simulation now takes 0.173 ms at p95 with 250 animals, down from 0.214 ms. The largest reduction in a presentation burst was updating the particle pool, from 0.980 to 0.132 ms at p95. These are CPU measurements. Sustained frame rate, thermal behavior, visual quality and GPU time on a mid-range phone still need device verification.
 
 ## Matched measurements

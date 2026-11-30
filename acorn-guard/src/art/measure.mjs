@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { Box3, Vector3 } from 'three';
 import * as art from './index.js';
 
-const families = ['sling','cannon','tree','trap','fountain','hive','shroom','mirror'];
+const families = ['sling','cannon','trap','fountain','hive','shroom','mirror'];
 const levels = [[1,null],[2,null],[3,null],[4,'A'],[5,'A'],[4,'B'],[5,'B']];
 const props = [
   'mapleOrange','mapleRed','mapleYellow','pine','bush','rock','mushroom','bigMushroom',
   'leafPile','fence','barricade','hut','windmill','flowers','lantern','bunting','stump',
-  'log','burrow','bridge','footbridge','stage','cloudPuff',
+  'log','burrow','grownBurrow','bridge','footbridge','stage','cloudPuff',
 ];
 const surfaces = new Set();
 console.log('asset                              meshes    materials    limit');
@@ -49,7 +49,7 @@ for (const [key,build,limit] of [
 ]) inspect(key,build,limit);
 for (const prop of props) for (let v=0; v<3; v++) inspect('prop:'+prop+':'+v,()=>art.makeProp(prop,v),3);
 
-const enemies = ['mouse','weasel','ant','snail','snail_cracked','raccoon','mole','mound','crow','caterpillar','butterfly','beetle','hedgehog','hedgehog_ball','ladybug','toad'];
+const enemies = ['mouse','weasel','ant','snail','snail_cracked','raccoon','mole','mound','crow','caterpillar','butterfly','glider','glider_spread','beetle','hedgehog','hedgehog_ball','ladybug','toad'];
 const items = ['pinecone','rapid','sniper','chestnut','mortar','spike','jet','bee','hornet','trap','trapFlip','trapCarpet','leafBundle','ultCone','acornCoin','goldCoin'];
 for (const type of enemies) assert.equal(art.makeEnemyGeometry(type).geometry,art.makeEnemyGeometry(type).geometry,type);
 for (const kind of items) assert.equal(art.makeProjectileGeometry(kind),art.makeProjectileGeometry(kind),kind);
@@ -57,4 +57,4 @@ assert.equal(art.makeCrownGeometry(),art.makeCrownGeometry());
 const barnSize = new Box3().setFromObject(art.makeBarn().root,true).getSize(new Vector3());
 console.log('\nBarn size (m), X/Y/Z:',barnSize.toArray().map(n=>n.toFixed(2)).join(' / '));
 console.log('Shared rig/prop materials:',surfaces.size);
-console.log('Cache identity and budgets OK, including all 16 enemy shapes, '+items.length+' items and the crown.');
+console.log('Cache identity and budgets OK, including all '+enemies.length+' enemy shapes, '+items.length+' items and the crown.');

@@ -12,7 +12,7 @@ const covered = Object.fromEntries(MAP.paths.map(({id,points})=>{
     const metres=Math.hypot(dx,dz), steps=Math.ceil(4*metres);
     for (let j=0;j<steps;j++) {
       const f=(j+0.5)/steps;
-      if (MAP.plots.some(p=>!p.orchard && Math.hypot(p.x-x-f*dx,p.z-z-f*dz)<=
+      if (MAP.plots.some(p=>Math.hypot(p.x-x-f*dx,p.z-z-f*dz)<=
         TOWERS.sling.levels[0].range*(p.high?1.35:1)+0.5)) length+=metres/steps;
     }
   }
@@ -26,13 +26,16 @@ export const TUNING = {
   roadFactor,
   countMul: [1,1,1,1,1,1,1,1],
   intervalMul: [1,1,1,1,1,1,1,1],
-  tempo: [1,1,0.82,0.64,0.76,0.68,0.88,0.94],
+  tempo: [0.96,1,0.96,0.67,0.7,0.62,0.69,0.65],
   coinMul: [0.85,0.48,0.42,0.38,0.35,0.34,0.32,0.31],
-  chapterHpMul: [7,13.1,10.2,7.85,6.3,6.05,5.8,7.35],
-  bossHpMul: [7,9,11,7.7,71,25,84,2.5],
-  returnBossHp: [1,1.4,2,1.6,1.4,0.8,84,1.8],
-  speedMul: [1.29,2.42,1.9,1.51,1.62,1.73,1.55,1.51],
+  chapterHpMul: [7,8.5,6.4,7.6,4.85,5.08,4.35,4.35],
+  bossHpMul: [11.7,14,9,0.8,85,5,44,3.2],
+  // The seventh finale's burrowing leader is the tank. The flying escort is lighter.
+  finaleHpByBoss: {7:{boar:.4,moleking:5,crowking:.2}},
+  returnBossHp: [1,1.8,29,32,1.4,38,4,15],
+  // Visiting leaders can advance ahead of their escorts.
+  returnBossSpeed: [1,1,1,2.75,1,4.2,1,1.9],
+  speedMul: [1.29,3,3.45,1.58,2,1.69,1.36,1.07],
   xpBase: [1,3,5,7], xpGrowth: 1.16,
   ultCost: [3700,4030,5720,10000,13500,15860,17500,19000],
-  treeMul: [1,1.07,1.15,1.22,1.28,1.34,1.4,1.46],
 };

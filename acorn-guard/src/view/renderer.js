@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { setupLighting } from './lighting.js';
 import { PostFX } from './postfx.js';
 
+const LAST_AUTO_TIER = 6;
 export class Stage {
   constructor(canvas, camera, options, sceneryUniforms) {
     this.mobile = !!options.mobile;
@@ -28,7 +29,7 @@ export class Stage {
     this.qualityKey = 'acorn-guard-auto-tier-2-' + (this.mobile ? 'mobile' : 'desktop');
     try {
       const saved = Number(sessionStorage.getItem(this.qualityKey));
-      if (Number.isInteger(saved) && saved >= 0 && saved <= 5) this.autoLevel = saved;
+      if (Number.isInteger(saved) && saved >= 0 && saved <= LAST_AUTO_TIER) this.autoLevel = saved;
     } catch { /* Storage is optional in embedded/private sessions. */ }
     this.lightRay = new THREE.Vector3();
     this.lightCorner = new THREE.Vector3();
@@ -68,7 +69,7 @@ export class Stage {
     this.samples = this.missed = this.elapsed = this.good = 0;
     this.frameBins.fill(0);
     this.restored = false;
-    this.failedRestores = new Uint8Array(6);
+    this.failedRestores = new Uint8Array(LAST_AUTO_TIER+1);
     this.restoreAfter = 20;
     this.apply(quality === 'low' ? 5 : quality === 'auto' ? Math.max(this.floor, this.autoLevel ?? 0) : this.floor);
   }
@@ -88,8 +89,11 @@ export class Stage {
       shadow.map = null;
       shadow.needsUpdate = true;
     }
-    const cap = this.mobile && this.quality === 'auto' ? 1.25 : this.mobile ? 1.5 : 2;
-    const dpr = this.dpr ?? Math.min(window.devicePixelRatio || 1, level >= 4 ? 1 : cap);
+    let cap = this.mobile && this.quality === 'auto' ? 1.25 : this.mobile ? 1.5 : 2;
+    if (level >= 4) cap = 1;
+    else if (this.quality === 'auto' && level >= 2) cap = Math.min(cap, 1.5);
+    this.crowded = level === LAST_AUTO_TIER;
+    const dpr = this.dpr ?? Math.min(window.devicePixelRatio || 1, this.crowded ? .85 : cap);
     if (this.renderer.getPixelRatio() !== dpr) this.renderer.setPixelRatio(dpr);
     this.resize(this.w, this.h);
   }
@@ -119,7 +123,9 @@ export class Stage {
         this.failedRestores[this.level]++;
         this.restoreAfter = Math.min(120, this.restoreAfter * 2);
       }
-      if (this.level < 5) this.apply(this.level + 1);
+      // Keep the regular low art at 30 Hz. The last rung is for a field
+      // still missing the 33 ms budget after shadows, AO and SMAA stepped down.
+      if (this.level < 5 || (this.level === 5 && p95 > 35)) this.apply(this.level + 1);
       this.good = 0;
       this.restored = false;
     } else if (p95 <= 18 && miss < 0.02) {
@@ -177,11 +183,11 @@ export class Stage {
     this.render(0);
   }
   render(dt) {
-    // On the final rung keep moving shadows at 30 Hz while ink, poses and tell marks render every frame.
+    // Share a shadow map across frames. At 30 Hz, a 30 Hz refresh alone saves no draws.
     const shadow = this.lights.sun.shadow;
     shadow.autoUpdate = this.level < 5;
     this.shadowAge = (this.shadowAge ?? 0) + dt;
-    if (!shadow.autoUpdate && (this.shadowAge >= 1 / 30 || dt === 0)) {
+    if (!shadow.autoUpdate && (this.shadowAge >= (this.crowded ? 1/8 : 1/30) || dt === 0)) {
       shadow.needsUpdate = true;
       this.shadowAge = 0;
     }

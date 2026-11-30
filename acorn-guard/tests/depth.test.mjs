@@ -32,6 +32,12 @@ function field(first=[group('snail','far')],second=first) {
 // go through the same restore path as a player's towers. Movement and purchases use sim.cmd.
 // A station's fifth entry counts star upgrades using legacy refund receipts.
 function game(data=field(),stations=[],owned=[],chapter=1) {
+  chapter=Math.max(chapter,Math.ceil(stations.length/2));
+  while(data.CHAPTERS.length<chapter) {
+    data.CHAPTERS.push({...data.CHAPTERS[0],id:data.CHAPTERS.length+1});
+    data.WAVES.push(data.WAVES[0]);
+    for (const values of Object.values(data.TUNING)) if(Array.isArray(values)) values.push(values.at(-1));
+  }
   const save=createSim({data,seed:11}).save(), cp=save.checkpoints.wave;
   cp.perks.owned=owned;
   if (chapter>1) {
@@ -61,6 +67,62 @@ function visit(sim,i) {
 function choices(sim,index=0) {
   return sim.towerInfo(sim.state.towers[index].id).branchChoice;
 }
+
+test('gliders run, take off and land on their own fixed ticks after a mid-glide save',()=>{
+  const data=field([group('glider')]);
+  data.MAP.paths[0].points=[[0,-12],[55,-12]];
+  data.TUNING.speedMul=[1];
+  const sim=game(data), {interval,duration}=ENEMIES.glider.ability;
+  const run=ticksFor(interval-duration), glide=ticksFor(duration);
+  const pose=game=>{
+    const {id,d,x,y,z,flying,spawnT}=game.state.enemies[0];
+    return {id,d,x,y,z,flying,spawnT};
+  };
+  ticks(sim,run-1);
+  assert.equal(pose(sim).flying,false);
+  ticks(sim,1);
+  assert.equal(pose(sim).flying,true);
+  ticks(sim,Math.floor(glide/2));
+  const airborne=pose(sim);
+  assert.ok(airborne.y>0);
+  // The save contract replays the wave from its opening. Compare the live body at the identical tick.
+  const replay=createSim({data,save:JSON.parse(JSON.stringify(sim.save()))});
+  cmd(replay,'skipIntro');
+  ticks(replay,run+Math.floor(glide/2));
+  assert.deepEqual(pose(replay),airborne);
+  for (const which of [sim,replay]) {
+    ticks(which,glide-Math.floor(glide/2)-1);
+    assert.equal(pose(which).flying,true);
+    ticks(which,1);
+    assert.deepEqual([pose(which).flying,pose(which).y],[false,0]);
+    ticks(which,run);
+    assert.equal(pose(which).flying,true);
+  }
+  assert.deepEqual(pose(sim),pose(replay));
+});
+
+test('ground fire misses a gliding squirrel, including shell splash and secondary lightning',()=>{
+  for (const [family,level,branch] of [['sling',1],['hive',1],['cannon',1],['shroom',5,'B']]) {
+    const data=field([group('glider'),group('snail')]);
+    data.TUNING.chapterHpMul=[1000];
+    const sim=game(data,[[family,level,branch]]), {interval,duration}=ENEMIES.glider.ability;
+    ticks(sim,ticksFor(interval-duration)-1);
+    const squirrel=sim.state.enemies.find(e=>e.type==='glider');
+    const hp=squirrel.hp;
+    assert.ok(hp<squirrel.maxHp,family+' hit the runner');
+    sim.drainEvents();
+    ticks(sim,ticksFor(duration));
+    assert.ok(squirrel.flying);
+    const hits=sim.drainEvents().filter(e=>e.type==='hit');
+    if (family==='sling' || family==='hive') assert.ok(hits.some(e=>e.id===squirrel.id),family);
+    else {
+      assert.ok(hits.some(e=>e.id!==squirrel.id),family+' still hit the nearby ground animal');
+      assert.equal(squirrel.hp,hp,family+' missed the glider');
+    }
+    ticks(sim,ticksFor(interval-duration));
+    assert.ok(squirrel.hp<hp,family+' hits after landing');
+  }
+});
 
 test('depth 1 - sniper reservations count immediately, survive reload and release on sale',()=>{
   const data=field(), sim=game(data,Array.from({length:10},()=>['sling',3]));
@@ -110,7 +172,7 @@ test('previously banked boost decays, replays and still affects fire rate',()=>{
   const rate=TOWERS.sling.branches.A.levels[1].rate;
   assert.equal(shotsInTenSeconds(0),1+Math.floor(599*DT*rate));
   assert.equal(shotsInTenSeconds(saved),1+Math.floor(599*DT*rate*1.5));
-  assert.equal(RULES_VERSION,13);
+  assert.equal(RULES_VERSION,14);
   assert.throws(()=>createSim({data,save:{...save,rules:8}}),/badSave/);
   for (const invalid of [-1,30.01]) {
     save.checkpoints.wave.towers[0].overdrive=invalid;
@@ -152,13 +214,13 @@ test('Lv5 boost pauses on the chapter card and intro, then resumes with its bank
   }
 });
 
-test('the tree cap stops pad charges while both trap branches keep buying permanent stars',()=>{
+test('both trap branches keep buying permanent stars',()=>{
   const data=field();
   data.CHAPTERS.push({...data.CHAPTERS[0],id:2,buildTime:25});
   data.WAVES.push(data.WAVES[0]);
-  const sim=game(data,[['tree',5,'A','first',5],['trap',5,'A','first',5],['trap',5,'B','first',5]],[],2);
+  const sim=game(data,[['trap',5,'A','first',5],['trap',5,'B','first',5]],[],2);
   const s=sim.state;
-  const [flip,carpet]=s.towers.slice(1).map(t=>sim.towerInfo(t.id).utility);
+  const [flip,carpet]=s.towers.map(t=>sim.towerInfo(t.id).utility);
   assert.match(flip,/뒤집히면 3초 동안 갑옷이 안 통해요/);
   assert.match(carpet,/덫 10개까지 · 한 번에 1\.3m 안을 모두 튕겨요/);
   for (const [i,t] of s.towers.entries()) {
@@ -209,7 +271,7 @@ test('depth 4 - hidden bodies take half splash, pulse, chain and split beam dama
 });
 
 test('depth 5 - branch cards distinguish focused shots, beam targets, splash and support',()=>{
-  const sim=game(field(),['sling','shroom','mirror','cannon','trap','hive','tree'].map(type=>[type,3]));
+  const sim=game(field(),['sling','shroom','mirror','cannon','trap','hive'].map(type=>[type,3]));
   const branch=(family,key)=>TOWERS[family].branches[key].levels[0];
   const [sniper,rapid]=choices(sim);
   assert.deepEqual([sniper.range,sniper.traps,sniper.air,sniper.dtype,sniper.targets],[branch('sling','A').range,0,true,'pierce',1]);
@@ -227,7 +289,6 @@ test('depth 5 - branch cards distinguish focused shots, beam targets, splash and
   assert.ok(flip.dps>0 && carpet.dps>0 && flip.dpsNote==='밟을 때');
   const bees=branch('hive','A').bees;
   assert.deepEqual([queen.shots,queen.targets,hornet.shots,hornet.targets],[bees,bees,branch('hive','B').bees,1]);
-  assert.ok(choices(sim,6).every(b=>b.dps===0 && b.utility.includes('도토리')));
 });
 
 test('depth 6 - queen fans out in target order, hornets focus and specialist stats reach combat',()=>{
@@ -315,18 +376,18 @@ test('depth 8 - endless funds 25 seconds of preparation and replays wave one at 
   assert.equal(resumed.state.money,4000+bonus);
 });
 
-test('endless Ready preserves a banked boost and the build clock after walking to N5',()=>{
+test('endless Ready preserves a banked boost and the build clock after walking to N3',()=>{
   const sim=createSim({seed:7,mode:'endless'});
   cmd(sim,'skipIntro');
-  const pad=MAP.plots.find(p=>p.id==='N5').pad, hero=sim.state.hero;
+  const pad=MAP.plots.find(p=>p.id==='N3').pad, hero=sim.state.hero;
   assert.deepEqual([hero.x,hero.z],MAP.heroStart);
   sim.setMove(pad[0]-hero.x,pad[1]-hero.z);
   for (let i=0;i<120 && Math.hypot(hero.x-pad[0],hero.z-pad[1])>0.1;i++) ticks(sim,1);
   sim.setMove(0,0); ticks(sim,ticksFor(PAD.dwell));
-  cmd(sim,'build',{plotId:'N5',family:'sling'});
+  cmd(sim,'build',{plotId:'N3',family:'sling'});
   const [tower]=sim.state.towers;
   for (let i=0;i<600;i++) {
-    if (tower.level===3 && !tower.branch) cmd(sim,'branch',{plotId:'N5',branch:'A'});
+    if (tower.level===3 && !tower.branch) cmd(sim,'branch',{plotId:'N3',branch:'A'});
     ticks(sim,1);
   }
   sim.setMove(1,0); ticks(sim,9); sim.setMove(0,0);
@@ -416,7 +477,7 @@ test('endless exhausted offers pay the chapter-scaled bag during preparation',()
 test('depth 9 - widened boss abilities reach the lane and hero damage stays in later offers',()=>{
   const data=field([group('boar'),group('crowking')]);
   data.MAP.plots[0]={id:'P0',chapter:1,x:0,z:-4,pad:[0,-1.8]};
-  const sim=game(data,[['tree',1]]);
+  const sim=game(data,[['fountain',1]]);
   ticks(sim,ticksFor(Math.max(ENEMIES.boar.ability.interval,ENEMIES.crowking.ability.swoopEvery)+1.5));
   const events=sim.drainEvents();
   assert.ok(events.some(e=>e.type==='stun' && e.towerIds.includes(sim.state.towers[0].id)));
@@ -443,6 +504,7 @@ test('depth 10 - ult snapshots wave HP scaling and keeps the boss multiplier on 
   for (let id=2;id<=SKILL_CHAPTER.ult;id++) {
     data.CHAPTERS.push({...data.CHAPTERS[0],id,newPaths:[],unlock:[],newEnemies:[]});
     data.WAVES.push(data.WAVES[0]);
+    for (const values of Object.values(data.TUNING)) if(Array.isArray(values)) values.push(values.at(-1));
   }
   data.TUNING.chapterHpMul=[1,1,3];
   data.TUNING.bossHpMul=[1,1,1];
@@ -485,7 +547,7 @@ test('depth 11 - hints follow uncovered preview lanes and upgraded air or trap r
 });
 
 test('single-target panel agrees with sustained HP removed in the duel for every level and branch',()=>{
-  for (const family of TOWER_ORDER.filter(f=>f!=='tree')) for (let level=1;level<=5;level++) {
+  for (const family of TOWER_ORDER) for (let level=1;level<=5;level++) {
     for (const key of level<4?[null]:['A','B']) {
       const {panel,expected,dps}=duel('single',family,level,key,90);
       assert.ok(dps>0 && Math.abs(expected/dps-1)<=0.15,`${family} Lv${level} ${key}: forecast ${expected} vs ${dps}`);

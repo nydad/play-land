@@ -10,7 +10,7 @@ import { earnMoney, random } from '../sim/world.js';
 import { groupCount, nextChapter, startWave } from '../sim/waves.js';
 
 // Spend only the common base drops of observed clears. A seed can schedule
-// fewer animals of a species; the smaller count always wins. Tree income,
+// fewer animals of a species; the smaller count always wins. Clear rewards,
 // wave bonuses and stage gifts follow the purchases in this particular replay.
 function collectWave(c,wave,receipts,ceiling) {
   const s=c.s, w=s.wave, rate=stat(c,'eco','coinValue',1);
@@ -34,23 +34,20 @@ function collectWave(c,wave,receipts,ceiling) {
 }
 
 function planSites(s) {
-  const seats=new Map();
-  const hasOrchard=s.plots.some(p=>p.orchard);
-  const legal=(p,type)=>p.open && (!hasOrchard || !!p.orchard===(type==='tree'));
-  const sites=garrisons.slice(0,s.chapter).flatMap(({orders,extras=[],rebuilds=[]})=>[...orders,...extras,...rebuilds]);
-  for (const [id,type,branch] of sites) {
-    const p=s.plots.find(p=>p.id===id);
-    if (p && legal(p,type) && s.unlocked.includes(type)) seats.set(p.id,{p,type,branch});
-  }
-  for (const type of s.unlocked) {
-    if ([...seats.values()].some(row=>row.type===type)) continue;
-    const p=s.plots.find(p=>legal(p,type) && !seats.has(p.id));
-    if (p) seats.set(p.id,{p,type,branch:'A'});
-  }
-  return [...seats.values()];
+  const orders=garrisons.slice(0,s.chapter).flatMap(stage=>stage.orders)
+    .filter(([,type])=>s.unlocked.includes(type));
+  const open=new Map(s.plots.filter(p=>p.open).map(p=>[p.id,p]));
+  // Reserve authored seats first so an alternate map can fill missing IDs without
+  // displacing another planned family or consuming an extra permit.
+  const reserved=new Set(orders.map(([id])=>id));
+  const fallback=[...open.values()].filter(p=>!reserved.has(p.id));
+  return orders.flatMap(([id,type,branch])=>{
+    const p=open.get(id) ?? fallback.shift();
+    return p ? [{p,type,branch}] : [];
+  });
 }
 
-function spend(c,seats) {
+function spend(c,seats,skill) {
   const s=c.s;
   // Fill legal sites, then raise the lowest level. Rotate equal-level combat
   // seats using the run seed, then focus star purchases on combat towers.
@@ -59,8 +56,11 @@ function spend(c,seats) {
   for (;;) {
     const choices=order.map(row=>{
       const t=c.towerById.get(row.p.towerId);
-      return {...row,t,depth:t?.type===row.type ? t.level+t.starUps.length : 0};
-    }).filter(({t,depth})=>!(t?.type==='tree' && depth>=5));
+      let depth=t?.type===row.type ? t.level+t.starUps.length : 0;
+      // An experienced player buys damage stars before adding another support star.
+      if (skill==='good' && s.chapter>=2 && t?.level===5 && ['fountain','trap'].includes(t.type)) depth+=4;
+      return {...row,t,depth};
+    });
     choices.sort((a,b)=>a.depth-b.depth);
     let bought=false;
     for (const {p,type,branch,t} of choices) {
@@ -94,13 +94,13 @@ function rehearse(c,stage,skill) {
         const priority=card=>{
           const effect=c.cards.get(card.id).effect;
           if (effect.kind==='special' || effect.kind==='multi') return 3;
-          if (effect.kind!=='towerStat' || effect.family==='tree') return 0;
+          if (effect.kind!=='towerStat') return 0;
           return effect.family==='all' ? 5 : 1+2*s.towers.filter(t=>t.type===effect.family).length/Math.max(1,s.towers.length);
         };
-        const index=skill==='good' ? cards.reduce((best,x,i)=>priority(x)>priority(cards[best]) ? i : best,0) : 0;
+        const index=skill!=='lazy' ? cards.reduce((best,x,i)=>priority(x)>priority(cards[best]) ? i : best,0) : 0;
         pick(c,{type:'pickPerk',offerId:id,index:Math.max(0,index)});
       }
-      spend(c,seats);
+      spend(c,seats,skill);
     }
     nextChapter(c);
     c.events.length=0;

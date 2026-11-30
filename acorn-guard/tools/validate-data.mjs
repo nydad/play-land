@@ -30,11 +30,11 @@ const baseHp = { mouse: 32, weasel: 22, ant: 9, mole: 60, snail: 110, raccoon: 7
 const bosses = ['boar','moleking','crowking','kingbeetle','bear'];
 const enemies = ENEMIES ?? Object.fromEntries([...Object.entries(baseHp).map(([id,hp]) => [id,{ hp }]),
   ...bosses.map(id => [id,{ boss: true }])]);
-const families = ['sling','cannon','tree','trap','fountain','hive','shroom','mirror'];
+const families = ['sling','cannon','trap','fountain','hive','shroom','mirror'];
 const finales = [['boar'],['moleking'],['crowking'],['kingbeetle'],['boar','moleking'],
   ['crowking','kingbeetle'],['boar','moleking','crowking'],['bear']];
 const decorKinds = ['mapleOrange','mapleRed','mapleYellow','pine','bush','rock','mushroom','bigMushroom',
-  'leafPile','fence','hut','windmill','flowers','lantern','bunting','stump','log'];
+  'leafPile','fence','hut','windmill','flowers','lantern','bunting'];
 const statNames = {
   towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','traps','yield','crit'],
   heroStat: ['dmg','magnet','speed','auraR','cheer','ultCharge','honeyR','honeyCd','rallyT','rallyCd'],
@@ -69,7 +69,6 @@ const toPath = (p,path) => Math.min(...edges(path).map(([a,b]) => toSegment(p,a,
 export function checkCoverage(map=MAP, catalog=TOWERS) {
   const errors=[], geometry=routes(map);
   for (const plot of map.plots) {
-    if (plot.orchard) continue; // v2 orchards hold only trees, away from the roads
     const open=map.paths.filter(path=>path.chapter<=plot.chapter);
     if (plot.high) {
       // v2.1 high ground: between roads (5.5 m or more from each), and a sniper on it (Lv5 range with
@@ -92,8 +91,7 @@ export function checkCoverage(map=MAP, catalog=TOWERS) {
       errors.push('plot '+plot.id+' needs an open air lane');
   }
   for (const family of Object.values(catalog)) {
-    if (family.family==='tree') continue; // Its harvest has no attack radius.
-    const plots=map.plots.filter(p=>!p.orchard && p.chapter<=family.unlockChapter);
+    const plots=map.plots.filter(p=>p.chapter<=family.unlockChapter);
     const paths=map.paths.filter(p=>p.chapter<=family.unlockChapter).map(p=>geometry.get(p.id));
     const covered=plots.filter(p=>paths.some(path=>coversLane(path,p,family)));
     if (covered.length<=plots.length/2) errors.push(
@@ -167,7 +165,7 @@ export function openingPlot(map = MAP, catalog = TOWERS) {
   const geometry=routes(map), stage=CHAPTERS[0], ids=stage.newPaths.filter(id=>geometry.has(id));
   const money=stage.startMoney??WAVE.openingMoney;
   const families=stage.unlock.filter(id=>catalog[id]?.kind==='attack' && levelCost(id,1)<=money);
-  return rankOpening(map.plots.filter(p=>p.chapter===1 && !p.orchard),ids.map(id=>geometry.get(id)),families,(p,id)=>{
+  return rankOpening(map.plots.filter(p=>p.chapter===1),ids.map(id=>geometry.get(id)),families,(p,id)=>{
     const family=catalog[id], base=family.levels[0];
     return measurePlacement(geometry,ids,p,{range:base.range*reachOf(p),minRange:base.minRange??0,air:family.air});
   });
@@ -250,13 +248,11 @@ export function checkMap(map = MAP) {
   }
   const grids = map.regions.map(({chapter})=>reachableGrid(map,chapter));
   required(grids[0](map.heroStart),'hero start blocked');
-  const expectedPlots = 'N1 N2 N3 N4 N5 N6 N7 E1 E2 E3 E4 E5 H1 W1 W2 W3 W4 H2 H3 H4 S2 S3 F1 F2 T1'.split(' ');
-  for (const [i,count] of [7,6,5,4,2].entries())
-    required(map.plots.filter(p=>!p.orchard && p.chapter===i+1).length===count,'combat unlocks at stage '+(i+1));
+  const expectedPlots = 'N1 N2 N3 N4 N5 N6 N7 E1 E2 E3 E4 E5 H1 W1 W2 W3 W4 W5 H3 H4 S2 S3 F1 F2 A1 A2 B1 C1 C2 F3'.split(' ');
+  for (const [i,count] of [8,8,6,7,1].entries())
+    required(map.plots.filter(p=>p.chapter===i+1).length===count,'combat unlocks at stage '+(i+1));
   required(map.plots.filter(p=>p.high).every(p=>/^H\d$/.test(p.id)) && map.plots.filter(p=>/^H\d$/.test(p.id)).every(p=>p.high),'high-ground ids');
   required(map.plots.length===expectedPlots.length && expectedPlots.every(id=>map.plots.some(p=>p.id===id)),'plot roster');
-  const orchards=map.plots.filter(p=>p.orchard);
-  required(orchards.length===1 && orchards[0].id==='T1' && orchards[0].chapter===1,'one opening orchard T1');
   for (const [i,plot] of map.plots.entries()) {
     const p=coordinates(plot), pad=plot.pad, name='plot '+plot.id;
     required(chapterId(plot.chapter) && point(p) && point(pad),name+' shape');
@@ -475,7 +471,7 @@ export function checkChapters(chapters = CHAPTERS, map = MAP) {
 }
 
 const perkIds = [
-  'slingRate','cannonRadius','fountainSlow','hiveBee','shroomChain','mirrorHeat','trapStock','treeYield',
+  'slingRate','cannonRadius','fountainSlow','hiveBee','shroomChain','mirrorHeat','trapStock',
   'allDmg','allRange','heroDmg','magnet','speed','auraRange','waveBonus','discount','wetShock','shatter',
   'plague','shrapnel','mark','cheer','ultCharge','acornValue','goldChance','crit','chainPop','bossHunter',
   'doubleShot','blessing','goldenAcorn','acornBag','honeyWide','honeyQuick','rallyLong','rallyQuick',
@@ -574,12 +570,17 @@ export function checkTuning(tuning=TUNING) {
   for (const key of ['chapterHpMul','bossHpMul','returnBossHp','countMul','coinMul','tempo','intervalMul']) {
     if (!perChapter(tuning[key])) errors.push('tuning '+key);
   }
+  for (const [stage,scales] of Object.entries(tuning.finaleHpByBoss??{})) {
+    const lineup=CHAPTERS[Number(stage)-1]?.bosses;
+    if (!lineup || !scales || Object.entries(scales).some(([id,value])=>!lineup.includes(id) || !positive(value)))
+      errors.push('tuning finaleHpByBoss '+stage);
+  }
   const stages=tuning.xpBase;
   if (!positive(stages) && !(Array.isArray(stages) && stages.length===HERO.evolveAt.length &&
     [...stages].every((n,i)=>Number.isSafeInteger(n) && n>(stages[i-1]??0)))) errors.push('tuning xpBase');
   if (!positive(tuning.xpGrowth)) errors.push('tuning xpGrowth');
-  if (tuning.speedMul!==undefined && !perChapter(tuning.speedMul)) errors.push('tuning speedMul');
-  if (tuning.treeMul!==undefined && !perChapter(tuning.treeMul)) errors.push('tuning treeMul');
+  for (const key of ['speedMul','returnBossSpeed'])
+    if (tuning[key]!==undefined && !perChapter(tuning[key])) errors.push('tuning '+key);
   if (!positive(tuning.ultCost) && !perChapter(tuning.ultCost)) errors.push('tuning ultCost');
   return errors;
 }
@@ -587,7 +588,7 @@ export function checkTuning(tuning=TUNING) {
 export function validateData() {
   return [...checkMap(), ...checkChapters(), ...checkWaves(), ...checkPressure(), ...checkPerks(), ...checkText(), ...checkTuning(),
     ...checkRoles(), ...checkConstants(), ...checkEfficiency(),
-    ...['speedMul','ultCost','treeMul'].filter(key=>TUNING[key]?.length!==CHAPTERS.length).map(key=>'campaign tuning '+key)];
+    ...['speedMul','returnBossSpeed','ultCost'].filter(key=>TUNING[key]?.length!==CHAPTERS.length).map(key=>'campaign tuning '+key)];
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {

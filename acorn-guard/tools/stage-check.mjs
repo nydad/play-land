@@ -81,7 +81,7 @@ function sample({stage,seed,profile,save,keepNext}) {
       }
       if (['perk','chapterClear','victory','lost'].includes(s.phase)) break;
     }
-    if (!army && s.wave.latestIndex>=2) army=s.towers.filter(t=>t.type!=='tree').reduce((a,t)=>a+t.invested,0);
+    if (!army && s.wave.latestIndex>=2) army=s.towers.reduce((a,t)=>a+t.invested,0);
     if (['chapterClear','victory','lost'].includes(s.phase)) break;
   }
   const minutes=(s.t-start)/60, cleared=['chapterClear','victory'].includes(s.phase);

@@ -114,10 +114,10 @@ export class Ambient {
       this.fx.glow(xx,yy,zz,.10+.10*pulse,0xffec77,1);
     }
   }
-  update(s,t,focus) {
+  update(s,t,focus,crowded = false) {
     this.clock.value=t;
     // Wrap in world space, so running under a leaf doesn't drag it with the camera.
-    for (let i=0;i<100;i++) {
+    for (let i=0;i<(crowded ? 20 : 100);i++) {
       const phase=i*2.39996, size=.14+.105*(.5+.5*Math.sin(i*47.7));
       const x=focus.x+wrap(i*13.79+t*.98+.58*Math.sin(t*1.7+phase)-focus.x,25);
       const z=focus.z+wrap(i*i*3.71+t*.31+.47*Math.sin(t*1.2+phase)-focus.z,30);

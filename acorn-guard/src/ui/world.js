@@ -8,10 +8,6 @@ import { el,visible,flag,label } from './dom.js';
 import { mapBackground, road } from './minimap-background.js';
 import { makePointers, measureKeepOut, edgeSpot } from './pointers.js';
 
-// One sprout silhouette for the screen-space sign and the minimap.
-const SPROUT='M-1 10V2Q-12 3 -12 -7Q-3 -8 0 -1Q2 -10 12 -10Q12 0 2 2V10Z';
-const SPROUT_ICON='<svg class="ag-icon" viewBox="-15 -15 30 30" aria-hidden="true"><path d="'+SPROUT+'" fill="#a7df77" stroke="#285225" stroke-width="2.4"/></svg>';
-
 export function makeMap(canvas) {
   // Draw the terrain once per chapter. Fixed internal resolution is crisp at both HUD sizes.
   canvas.width=canvas.height=256;
@@ -34,15 +30,6 @@ export function makeMap(canvas) {
     if(outline) { ctx.lineWidth=1; ctx.strokeStyle=outline; ctx.stroke(); }
   }
   // v2.1 plot marks, sized in screen pixels (u: map metres per CSS pixel) so they still read on the 47 px phone map.
-  const sprout=new Path2D(SPROUT);
-  function drawSprout(p,u) {
-    ctx.save();
-    ctx.translate(p.x,p.z);
-    ctx.scale(u/3,u/3);
-    ctx.fillStyle='#a7df77'; ctx.strokeStyle='#285225'; ctx.lineWidth=2.4;
-    ctx.fill(sprout); ctx.stroke(sprout);
-    ctx.restore();
-  }
   function hill(x,z,u) {
     ctx.beginPath(); ctx.moveTo(x-3*u,z+1.6*u); ctx.quadraticCurveTo(x,z-3.4*u,x+3*u,z+1.6*u); ctx.closePath();
     ctx.fillStyle='#b38d55'; ctx.fill(); ctx.lineWidth=.8*u; ctx.strokeStyle='#4a3214'; ctx.stroke();
@@ -76,9 +63,10 @@ export function makeMap(canvas) {
     const b=s.barn;
     ctx.fillStyle='#844b32'; ctx.fillRect(b.x-2.3,b.z-2.2,4.6,4.4);
     ctx.beginPath(); ctx.moveTo(b.x-3.6,b.z-1.4); ctx.lineTo(b.x,b.z-5); ctx.lineTo(b.x+3.6,b.z-1.4); ctx.fillStyle='#f8b865'; ctx.fill();
-    // The hill sits below the tower mark. The orchard sprout sits above it.
+    // The hill sits below the tower mark.
     for(const p of s.plots) {
       if(!p.open) continue;
+      if(!p.towerId && !p.high) point(p.x,p.z,.7*u,'#ead5a5');
       if(p.high) hill(p.x,p.z,u);
     }
     // A tower kind without a map colour yet (a new tower) still shows (an unset fillStyle keeps the last one).
@@ -94,7 +82,6 @@ export function makeMap(canvas) {
       ctx.fillStyle=towerColors[family] ?? '#c9b48a'; ctx.fill();
       ctx.lineWidth=1; ctx.strokeStyle='#473628'; ctx.stroke();
     }
-    for(const p of s.plots) if(p.open && p.orchard) drawSprout(p,u);
     if(s.enemies.length) {
       ctx.beginPath();
       for(const e of s.enemies) if(!e.boss) {ctx.moveTo(e.x+1.17,e.z);ctx.arc(e.x,e.z,1.17,0,Math.PI*2);}
@@ -107,7 +94,7 @@ export function makeMap(canvas) {
 }
 
 const rotations=Array.from({length:361},(_,i)=>'rotate('+(i-180)+'deg)');
-// Hill labels appear nearby. The orchard remains labelled at every distance.
+// Hill labels appear nearby.
 const FIELD_R=4.5;
 // The 언덕 터 mark: the mound, its stone wall and red pennant, as the 3D plot has them.
 const HILL_ICON='<svg class="ag-icon" viewBox="0 0 40 40" aria-hidden="true" focusable="false" stroke-linejoin="round" stroke-linecap="round">'+
@@ -125,7 +112,11 @@ export function makeWorld(layer, tray, safe, project) {
   let tagCount=0, pinCount=0, alertCount=0, fieldCount=0, width=0,height=0,left=0,right=0,top=0,bottom=0,trayHeight=0,measured=0;
   let remeasure=false;
   const keepNodes=root.querySelectorAll('.ag-wallet,.ag-level,.ag-barn-pill,.ag-tools > button,.ag-skills > button,.ag-map-control,.ag-streak > *,.ag-wave-row > *,.ag-notice-slot > *');
-  const measureKeep=()=>{ remeasure=false; measureKeepOut(keepNodes,keepOut); };
+  function measureKeep() {
+    if (!remeasure) return;
+    remeasure=false;
+    measureKeepOut(keepNodes,keepOut);
+  }
   function measure() {
     width=window.innerWidth; height=window.innerHeight;
     for(let i=pixels.length;i<=Math.max(width,height);i++) pixels.push(i+'px');
@@ -191,7 +182,7 @@ export function makeWorld(layer, tray, safe, project) {
     for(const p of s.plots) {
       const suggested=p.id===recommended;
       const distance=(p.x-s.hero.x)**2+(p.z-s.hero.z)**2;
-      const field=p.open && (p.orchard || (p.high && !p.towerId && distance<=FIELD_R**2 && s.hero.padPlotId!==p.id));
+      const field=p.open && p.high && !p.towerId && distance<=FIELD_R**2 && s.hero.padPlotId!==p.id;
       if(field) fields.push(p);
       if(!p.open || (!suggested && (overview ? s.hero.padPlotId!==p.id : distance>196))) continue;
       const t=towerMap.get(p.towerId);
@@ -199,20 +190,15 @@ export function makeWorld(layer, tray, safe, project) {
       const n=tagAt(near.length);
       // Lv5 pads are everywhere late in the game: a short tag, the full hint only right next to it.
       const close=(p.x-s.hero.x)**2+(p.z-s.hero.z)**2<=16;
-      let tag=p.orchard ? '+ 나무 터' : p.high ? '+ 언덕 터' : '+ 터';
+      let tag=p.high ? '+ 언덕 터' : '+ 터';
       // Up close show the next purchase. A distant mark shows the paid star count.
       if(info?.level===5 && info.starCost!=null) tag=close?'별 강화 ★'+(info.starLevel+1)+' · '+info.starDue:'★'+info.starLevel;
-      else if(info?.family==='tree' && info.level===5) tag='★'+info.starLevel+' · 다 자랐어요';
       else if(info?.level===5) tag='최고 단계';
       else if(info?.branchPending) tag='갈래 선택';
       else if(info) {
         // "강화 240 · 초당 피해 +56%" up close, "강화 240 · +56%" from afar (§20.12).
         const pct=Math.round((info.next?.dpsGain??0)*100);
         tag='강화 '+Math.max(0,info.nextCost-info.paid)+(pct>0?(close?' · 예상 초당 피해 +':' · +')+pct+'%':'');
-        // Trees: what the next level adds to each wave's harvest (§20.10), only up close.
-        const more=info.family==='tree' && Number.isFinite(info.next?.yieldPerWave) && Number.isFinite(info.yieldPerWave) ?
-          Math.round(info.next.yieldPerWave-info.yieldPerWave) : 0;
-        if(close && more>0) tag+=' · 웨이브마다 +'+more;
       }
       label(n.children[1],tag);
       visible(n.children[1],!field || info?.level===5);
@@ -223,14 +209,11 @@ export function makeWorld(layer, tray, safe, project) {
     for(let i=near.length;i<tagCount;i++) visible(tags[i],false);
     tagCount=near.length;
     for(let i=0;i<fields.length;i++) {
-      const p=fields[i], n=fieldAt(i), t=towerMap.get(p.towerId);
-      const parent=p.orchard && s.mode==='story' && s.chapter===1 && s.phase==='chapterIntro' ? root : layer;
-      if(n.parentElement!==parent) parent.append(n);
-      const caption=p.orchard ? (t ? '도토리 나무 Lv'+t.level : '나무 심는 곳') : '언덕 터';
-      if(n._agCaption!==caption) {
-        n._agCaption=caption;
-        flag(n,'hill',!!p.high);
-        n.firstChild.innerHTML=(p.orchard ? SPROUT_ICON : HILL_ICON)+caption;
+      const n=fieldAt(i);
+      if(!n._agCaption) {
+        n._agCaption='언덕 터';
+        flag(n,'hill',true);
+        n.firstChild.innerHTML=HILL_ICON+n._agCaption;
       }
     }
     for(let i=fields.length;i<fieldCount;i++) visible(fieldTags[i],false);
@@ -243,7 +226,7 @@ export function makeWorld(layer, tray, safe, project) {
     // The HUD controls move (the tray opens, skill buttons come and go): re-measure them now and then, at the
     // start of the next frame. Read here, after this frame's DOM writes, the rects forced a layout of the whole
     // HUD, a frame-time spike twice a second (profile: the costliest UI call).
-    if(++measured%4===1 && !remeasure) { remeasure=true; requestAnimationFrame(measureKeep); }
+    if(++measured%4===1) remeasure=true;
   }
   function position() {
     // CONTRACT-GAP: projection result allocation belongs to worldToScreen. The UI
@@ -263,12 +246,10 @@ export function makeWorld(layer, tray, safe, project) {
       let pos=project(p.x,base+2.2,p.z), below=false;
       // On a short landscape screen a plot north of the hero puts its tag under the forecast row or a notice:
       // then it hangs below the plot instead (v2.1 review).
-      const inBriefing=n.parentElement===root;
-      if(!inBriefing && pos.onScreen && underHud(pos.x,pos.y)) { pos=project(p.x,base,p.z); below=true; }
+      if(pos.onScreen && underHud(pos.x,pos.y)) { pos=project(p.x,base,p.z); below=true; }
       visible(n,pos.onScreen);
       if(n._agBelow!==below) { n._agBelow=below; flag(n,'below',below); }
       if(pos.onScreen) {
-        if(inBriefing && n._agY!==Math.round(pos.y)) root.style.setProperty('--orchard-y',Math.round(pos.y)+'px');
         place(n,pos.x,below?pos.y+14:pos.y);
       }
     }
@@ -314,5 +295,5 @@ export function makeWorld(layer, tray, safe, project) {
     alertCount=warnings;
     pointers.position(box,inside,keepOut,taken);
   }
-  return {refresh,position,reset};
+  return {refresh,position,reset,measureKeep};
 }

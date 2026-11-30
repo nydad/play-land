@@ -21,21 +21,8 @@ export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25)
   }
   c.emit('coinSpawn',{ids,x,z,value}); return value;
 }
-// Tree harvests follow an independent per-chapter curve (TUNING.treeMul, default 1).
-export function treeScale(c,chapter=c.s.chapter) {
-  return c.data.TUNING.treeMul?.[Math.min(c.data.TUNING.treeMul.length,chapter)-1] ?? 1;
-}
-export function treeYield(c,b,chapter) { return Math.max(0,Math.round(b.yield*treeScale(c,chapter))); }
-export function treeIncome(c) {
-  for (const t of c.s.towers) if (t.type==='tree') {
-    const b=towerMemory(c,t).base, amount=treeYield(c,b);
-    if (b.direct) earnMoney(c, amount); else drop(c,t.x,t.z,amount,b.goldShare);
-  }
-}
 export function clearBonus(c,index) {
-  const tree=c.s.towers.find(t=>t.type==='tree');
-  const market=tree ? towerMemory(c,tree).base.waveBonus : 0;
-  return Math.floor((COIN.waveBase+COIN.waveStep*Math.min(index,ENDLESS.maxRewardIndex))*(stat(c,'eco','waveBonus',1)+market)+1e-9);
+  return Math.floor((COIN.waveBase+COIN.waveStep*Math.min(index,ENDLESS.maxRewardIndex))*stat(c,'eco','waveBonus',1)+1e-9);
 }
 const multiKillTicks=Math.round(WAVE.multiKillTime/DT);
 function recordKills(c,count,x,z) {

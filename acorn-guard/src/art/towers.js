@@ -1,10 +1,10 @@
 import { instance,pack } from './rig.js';
 import { PAL as P } from './palette.js';
 import { group,joint,oval,box,cyl,rod,hoop,profile,sweep,leaf,sides,TAU,bake,MAT } from './geo.js';
-import { basket,burr,pinecone,flag,cutout,crown,acorn,stamp } from './details.js';
-import { foundation,guard,stoneRing,stripedAwning,mushroom,acornBasket } from './tower-details.js';
+import { basket,burr,pinecone,flag,cutout,crown,stamp } from './details.js';
+import { foundation,guard,stoneRing,mushroom } from './tower-details.js';
 
-const colors={sling:P.scarf,cannon:P.ruby,fountain:P.sky,hive:P.honey,shroom:P.lilac,mirror:P.gold,trap:P.teal,tree:P.leaf};
+const colors={sling:P.scarf,cannon:P.ruby,fountain:P.sky,hive:P.honey,shroom:P.lilac,mirror:P.gold,trap:P.teal};
 function post(p,h,r=.22) {
   profile(p,P.wood,0,0,0,[[r*1.3,0],[r*1.37,.12],[r*1.15,.22],[r*.91,h*.8],[r,h]],10);
   cyl(p,P.heartwood,0,h-.036,0,r*1.08,r*1.05,.085,10);
@@ -248,35 +248,7 @@ function snare(ctx){
   } else parts.arm=catapult(h,'arm',0,cup);
   ctx.tip(0,.79,.36);
 }
-function tree(ctx){
-  const {p,branch,swivel,level}=ctx, golden=branch==='A', market=branch==='B';
-  const count=[0,3,4,6,7,7][level],h=swivel(.02);
-  sweep(h,P.bark,[[0,0,0,.213,.196],[-.068,.35,0,.194,.161],[-.095,.72,-.025,.145,.137],[.031,1.11,-.035,.133,.128],[.09,1.41,-.048,.06,.067]],9);
-  for(let i=0;i<count;i++){
-    const a=i*2.4, r=i===0?0:.37, x=Math.cos(a)*r,z=Math.sin(a)*r;
-    const y=(i===0?1.48:1.21+Math.sin(i*1.9)*.19)+(level-1)*.038;
-    rod(h,P.bark,[-.064,.66,0],[x,y,z],.116,.071);
-    const palette=golden?['#efb842','#f8d35c','#e9a944']:[P.leaf,'#87ad54','#a1b95c'];
-    oval(h,palette[i%3],x,y,z,.354+(level-1)*.026,.32+(i%2)*.05,.354,10,6);
-    if(level>=2) {
-      const fruitX=x*1.24,fruitZ=z*1.26+.11;
-      rod(h,P.bark,[x,y-.18,z],[fruitX,y-.31,fruitZ],.027,.021,5);
-      acorn(h,fruitX,y-.397,fruitZ,.124,golden).rotation.z=Math.sin(a)*.32;
-    }
-  }
-  if(golden) for(let i=0;i<5;i++){
-    const a=i*2.4;
-    oval(h,P.gold,.47*Math.cos(a),1.27+.14*Math.sin(a),.47*Math.sin(a),.062,.081,.065,8,4,MAT.amber);
-  }
-  if(market){
-    for(const s of sides) rod(p,P.wood,[s*.425,.035,.49],[s*.425,.96,.49],.05,.047);
-    stripedAwning(p,0,.94,.50,1.07,.46,P.teal);
-    box(p,P.woodLight,0,.27,.51,1.0,.117,.36,.03);
-    for(const s of sides) acornBasket(p,s*.237,.32,.52,.164);
-  }
-  ctx.tip(0,1.35,0);
-}
-const builders={sling,cannon,fountain,hive,shroom,mirror,trap:snare,tree};
+const builders={sling,cannon,fountain,hive,shroom,mirror,trap:snare};
 function buildTower(type,level,branch,rigidParts) {
   if(!Object.hasOwn(builders,type)) throw new RangeError('Unknown tower '+type);
   const root=group(),parts={},model=joint(root,'model');
@@ -344,7 +316,7 @@ export function makeTower(type,level=1,branch=null,rigidParts=false) {
     if(stunned) stars.rotation.y=clock*3;
     recoil.position.z=type==='cannon'?-.14*kick:0;
     recoil.rotation.x=type==='cannon'?-.13*kick:0;
-    recoil.rotation.z=(type==='tree'||type==='hive'||type==='shroom')?Math.sin(clock*2.5)*.021+kick*.13:0;
+    recoil.rotation.z=(type==='hive'||type==='shroom')?Math.sin(clock*2.5)*.021+kick*.13:0;
     if(parts.band) parts.band.scale.z=1+kick*1.65;
     // v2.1 leaf trap: the arm rests cocked back over the basket and flicks forward as a trap is laid (fireT resets).
     for(const arm of [parts.arm,parts.arm2]) if(arm) arm.rotation.x=-.45+1.25*kick;

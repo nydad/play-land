@@ -4,6 +4,7 @@ import { Layers, place } from './instances.js';
 import { mergeAt, sampleRoute } from '../sim/world.js';
 import { CHEVRON_RUN } from './roads.js';
 import { HILL } from '../data/constants.js';
+import { BURROW_GROWTH } from '../data/burrows.js';
 
 const N = 1024,
   PAD = 30;
@@ -389,6 +390,24 @@ export class Terrain {
       }
       this.horizonBounds.push(box);
     }
+    // Overview sees the whole forest. The four strips use the same shapes and
+    // material, so concatenate their static instance streams once per shape.
+    for (let shape=0; shape<4; shape++) {
+      const strips=this.horizon.filter((_,i)=>i<16 && i%4===shape);
+      const whole=new THREE.InstancedMesh(strips[0].geometry,strips[0].material,
+        strips.reduce((n,m)=>n+m.count,0));
+      whole.setColorAt(0,new THREE.Color());
+      let at=0;
+      for (const m of strips) {
+        if (!m.count) continue;
+        whole.instanceMatrix.array.set(m.instanceMatrix.array.subarray(0,m.count*16),at*16);
+        whole.instanceColor.array.set(m.instanceColor.array.subarray(0,m.count*3),at*3);
+        at+=m.count;
+      }
+      whole.visible=false;
+      scene.add(whole);
+      this.horizon.push(whole);
+    }
     this.outerCasters = new Set();
     this.sample = {};
     let i = 0;
@@ -398,9 +417,15 @@ export class Terrain {
       this.prop({ kind: 'barricade', until: d.chapter, x: d.x, z: d.z, yaw: d.yaw, sx: d.len / 6 });
     for (const mouth of map.burrows) {
       // The model's dark opening is 0.455 local metres forward of its origin.
-      const offset=0.455*(mouth.s ?? 1);
-      this.prop({...mouth, kind:'burrow', chapter:routes.get(mouth.pathId).chapter,
-        x:mouth.x-Math.sin(mouth.yaw)*offset, z:mouth.z-Math.cos(mouth.yaw)*offset});
+      const dx=Math.sin(mouth.yaw), dz=Math.cos(mouth.yaw), scale=mouth.s ?? 1;
+      const stage=BURROW_GROWTH.stage[mouth.pathId];
+      this.prop({...mouth, kind:'burrow', chapter:routes.get(mouth.pathId).chapter, until:stage,
+        x:mouth.x-dx*0.455*scale, z:mouth.z-dz*0.455*scale});
+      if (stage) for (const sign of [-1,1]) {
+        const side=sign*BURROW_GROWTH.laneOffset, s=scale*1.18;
+        this.prop({...mouth, kind:'grownBurrow', chapter:stage, s, sx:0.72,
+          x:mouth.x+dz*side-dx*0.455*s, z:mouth.z-dx*side-dz*0.455*s});
+      }
     }
     const arrow = new THREE.Shape();
     arrow.moveTo(-0.3, -0.19);
@@ -418,6 +443,7 @@ export class Terrain {
         opacity: 0.74,
         depthWrite: false,
         side: THREE.DoubleSide,
+        forceSinglePass:true,
       }),
     );
     this.arrow = this.layers.layer('arrow', ag, am, 192);
@@ -467,9 +493,11 @@ export class Terrain {
     this.props.push({ d, record, scale: root.scale.clone(), gone: 0 });
   }
   cullHorizon(frustum, overview) {
+    const whole=overview && this.horizonBounds.every(box=>frustum.intersectsBox(box));
     for (let i = 0; i < this.horizonBounds.length; i++) {
-      const visible = overview || frustum.intersectsBox(this.horizonBounds[i]);
+      const visible = !whole && frustum.intersectsBox(this.horizonBounds[i]);
       for (let j = 0; j < 4; j++) this.horizon[i * 4 + j].visible = visible;
+      this.horizon[16+i].visible=whole;
     }
   }
   setOuterShadows(on) {
@@ -484,7 +512,8 @@ export class Terrain {
       this.ground.reveal[route.slot] = s.openPaths.includes(route.id) ? 1.02 : -1;
     for (const p of this.props) {
       const root = p.record.rig.root;
-      root.visible = (p.d.chapter ?? 1) <= this.chapter && (!p.d.until || p.d.until > this.chapter);
+      const chapter = p.d.pathId ? s.chapter : this.chapter;
+      root.visible = (p.d.chapter ?? 1) <= chapter && (!p.d.until || p.d.until > chapter);
       root.scale.copy(p.scale);
       p.gone = 0;
       this.batches.sync(p.record);

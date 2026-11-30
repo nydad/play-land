@@ -1,5 +1,76 @@
 # Mobile horde performance
 
+## 3.0.11 phone frames, second pass
+
+Owner: "최종적으로 너가 시뮬레이션 다 돌려보고 렉 최대한 없게 모바일에서 잘 동작할수있게 구성해줘", "모바일에서 성능이 우선이긴해". The 33.3 ms p95 target on the 4×-throttled phone is **still not met at stages 5–20**: the median p95 went from 66.7–75 to 50–66.7 ms there (six alternating repetitions per stage), stage 3 stays at a median of 50 ms (its worst repetition fell from 66.7 to 50.1 ms), and the share of intervals over 33.5 ms fell from 25–47% to 6–32%. On a 2.5×-throttled phone (a mid-range one) the same build holds a 33.4 ms p95 at stage 3 and 41.7–50 ms at stages 5–20, with 5–10% late intervals at stages 5–20 against 13–23% for 3.0.10. The desktop is untouched at 16.7 / 16.8 ms. **A physical phone has still not been measured.**
+
+### Method (3.0.10's, plus three flags)
+
+Same container, browser, viewports, three repetitions per cell as above, builds alternated cell by cell. This pass ran two rounds of three, the second with the build order swapped, and takes the median of the six (stage 3 and the desktop: the three of the first round). New in `tools/bench-player.mjs`:
+
+- `--throttle=2.5` sets the CPU throttle (default 4): the 4× phone is this container's worst case, 2.5× is a middling phone.
+- `--tier=<rung>` plants the rung a device remembers from its last session before the page loads; `--early` samples from the moment the throttle goes on instead of 12 simulated seconds later; `summary.rungLog` is [seconds since the throttle, rung] for every change the governor wrote.
+- `tools/shot-busy.mjs <dist>`: screenshots of a busy stage-20 wave at 390×844 and 740×360 (DPR 3, the phone tier) with the damage numbers, ★N labels and tags in view.
+
+**Noise.** The host is shared: the same build moved its stage-20 p95 from 50 to 133 ms between repetitions (one first-round repetition of every stage ran in a slow stretch: the ranges below keep it). Compare builds only by the medians of alternated repetitions, and by the late share, which moves less than p95 does.
+
+### Before and after, phone 4×
+
+Interval p50 / p95 / p99 ms (median over repetitions), the range of the repetitions' p95, `js` p50 / p95 ms per frame, "late" is the share of intervals over 33.5 ms (median, and the range), long tasks per repetition (median).
+
+| Stage | Interval, 3.0.10 | p95 range | Interval, 3.0.11 | p95 range | js 3.0.10 → 3.0.11 | Late 3.0.10 → 3.0.11 | Long tasks | Frames in 10 s |
+| ---: | --- | --- | --- | --- | --- | --- | --- | --- |
+| 3 | 33.4 / 50.1 / 66.7 | 50–66.7 | 33.3 / 50 / 66.7 | 33.5–50.1 | 17.8 / 30.9 → 14 / 26.6 | 25% (18–34) → 6% (5–17) | 16 → 3 | 270 → 297 |
+| 5 | 33.4 / 66.7 / 108.3 | 50.1–83.3 | 33.3 / 50.1 / 83.3 | 50–83.3 | 19.1 / 38.2 → 15.8 / 30.8 | 36% (16–42) → 17% (13–49) | 41.5 → 15 | 241 → 277 |
+| 8 | 33.4 / 75 / 116.7 | 66.6–116.7 | 33.3 / 50 / 83.3 | 50–133.3 | 22.8 / 49.5 → 19.4 / 36 | 47% (29–70) → 22% (10–95) | 48 → 20.5 | 225 → 274 |
+| 14 | 33.4 / 75 / 100 | 50.1–83.4 | 33.4 / 66.7 / 91.7 | 50–116.6 | 21.4 / 45 → 21.7 / 45.6 | 36% (28–51) → 30% (15–79) | 38 → 38.5 | 243 → 249 |
+| 20 | 33.4 / 75 / 100 | 66.6–100 | 33.4 / 66.7 / 83.4 | 50–133.3 | 22.3 / 47.5 → 21.9 / 40.3 | 42% (29–66) → 32% (15–89) | 48.5 → 38.5 | 232 → 252 |
+| Desktop 8 | 16.7 / 16.7 / 16.8 | 16.7–16.8 | 16.7 / 16.8 / 16.8 | 16.7–16.8 | 4.7 / 7.5 → 5 / 8.1 | 0% → 0% | 0 → 0 | 599 → 600 |
+| Desktop 20 | 16.7 / 16.8 / 33.4 | 16.8 | 16.7 / 16.8 / 33.3 | 16.8 | 5.4 / 8.9 → 5.5 / 9.3 | 0% → 0% | 0 → 0 | 588 → 590 |
+
+Every 4× phone cell ended on the lowest automatic rung in both builds (pixel ratio 0.85, shadows at 8 Hz), so the art is equal; draw calls (44–64) and triangles did not change. The desktop governor, which 3.0.10 pushed down to rungs 1–4 in these cells, now stays on rungs 0–1 at the same 16.7 ms (so the desktop columns compare more draws and triangles, not fewer). Stage 14 did not move at the median; its late share fell by six points.
+
+Phone at a 2.5× throttle, two repetitions each (3.0.10 → 3.0.11): p95 33.4 → 33.4 (stage 3), 50 → 41.7 (5), 58.4 → 41.7 (8), 58.4 → 50 (14), 58.4 → 50 (20); late 2% → 1%, 13% → 5%, 17% → 5%, 23% → 7%, 18% → 10%; individual repetitions at stages 3, 5 and 8 reached p95 33.4.
+
+### What cost frames (new findings)
+
+- **The rig batches' "0.4 ms each" was an upload, not a draw.** `BatchedMesh` marks its list of drawn instances (the indirect texture) for upload in every render pass, whether or not the list changed, and each upload is a texture parameter reset plus a `texSubImage2D`. Hiding the three smallest groups (1, 2 and 21 instances) was worth 1.3 ms a frame at 3.0.10 and is worth 0.3 ms now: the cost followed the number of groups because every group uploaded every pass. Merging groups through per-instance wind/fade flags (the plan in the brief) is therefore not needed and was not built. Texture uploads a frame at stage 20 fell from 19 to 12 and `texParameteri` calls from 76 to 48.
+- **The overlay canvas.** Commit at stage 20 fell from 1225–1296 ms to 651–687 ms in ten seconds with the damage-number canvas gone; `drawImage` and the label rasters left the profile.
+- **Tag writes.** 1,170 style writes in ten seconds became about 500 (the tags' own writes 1,045 → 234 plus 225 of the layer's); the edge pins and arrows now skip a one-pixel move and a two-degree turn. `UpdateLayoutTree` itself moved little (754–796 → 710–773 ms): the rest is CSS transitions (the fever meter, the wallet number) and the boss HP bar.
+- **Endless HUD loops.** Ready-skill halos, the ult glow, the urgent skill, the fever halo, the low-barn pulse, the horn icon and the crate bob restyle and repaint every frame, and the wallet's gain bounce created two animations every 160 ms while acorns came in. They are the lean look below.
+- **Simulation.** `entityMemory.get` served enemies, towers, shots and coins from one function and went megamorphic (3.9% of a Node stage-20 run), and `moveEnemies` looked the wave modifier up in a `Map` for every animal every tick. State digests of stages 8 and 20 (the bot's seek plus 1,800 more steps) are identical to 3.0.10's, and every determinism lock of `node tests/run.mjs` passes, and `sim.step` at 300 animals is 14% cheaper (median 0.211 → 0.181 ms over five alternated Node runs, which move ±20% between runs).
+- **The p95 is set by frames where everything is slow at once.** At stage 20 the slowest 8% of frames take `js` 41.5 ms against 20.1 for the rest: render 16.4 vs 9.1, update 10.2 vs 5.9, ui 5.5 vs 1.9, sim 8.7 vs 2.7. After a late frame the loop runs more simulation ticks to catch up, and the software GPU process of this container (88% of a core in `top`, even with the draws stubbed) shares the four cores with the page.
+- **Where a frame goes now** (stage 20, trace, ms of 10 s of a busy main thread): JavaScript 6,460, Commit 690, style 770, Layerize 390, Layout 300, Paint 290. As shares of the CPU profile: `WebGLRenderer.render` 24% (`setProgram` 10%), the view update 15%, the HUD 10%, the simulation 9%; no function is above 4% of self time.
+
+### Changes
+
+- **Numbers and ★N labels in the scene** (`view/glyphs.js`, `view/numbers.js`): a glyph atlas (digits, the Korean words, a vector star, shield and arrow) is painted once into an RGBA texture whose red channel is a glyph's fill and green channel its fill with the dark outline; `Numbers.draw` lays labels out exactly as before (CSS pixels, the same overlap rules, pop and drift) and writes outline and fill quads into one instanced buffer, which `Stage.drawOverlay` draws in one call after the scene. No `#fx2d` canvas, no per-frame text painting (`bench-effects.mjs`: 0 text paints after warm-up, 94 quads at the peak). It is the same path on every device. The label's sharpness now follows the game canvas's pixel ratio (0.85–1.25 on a phone, the same as the scene around it) instead of the 2D canvas's own cap of 1.5; the outline scales with the text instead of a fixed 4.5 px. `view.numberLabels()` returns what the last frame placed (`shot-game.mjs` uses it).
+- **World tags** (`ui/pan.js`): plot tags, hill signs and alert bubbles ride one panning layer whose `translate` follows the median drift of the tags; a tag is rewritten only when it is more than a pixel off.
+- **Rig batches** (`view/art.js`): the indirect list is uploaded only when it changes (`steadyIndirect`, pinned to three 0.186.1's internals and inert on any other build), and a rig part whose matrix did not change does not touch the matrix texture. Culling per instance is kept.
+- **Lean look** (`.ag-lean` on the page, set by `view/renderer.js` for a phone presenting at 30 Hz or the 낮음 setting): the HUD's endless pulses stand still (the state they signal stays: a lit halo, a larger urgent button) and the wallet's gain bounce is skipped.
+- **Simulation** (bit-identical): one side-memory accessor per kind of body, the wave modifier read once per run of animals. **View**: the enemies' facing vector comes from the camera matrix (`getWorldDirection` updated the camera's world matrix again each frame: 1.4%).
+- **Rung memory** (`view/tiers.js`): see below.
+- Tried and **not done**: merging the rig batch groups through per-instance wind/fade flags (not needed after the upload fix); slowing the HUD refresh on lean rungs (1–2% for a visible lag in the wave bar); a faster `place()` for animal poses (about 1%).
+
+### The graphics rung a returning phone starts on
+
+The rung is remembered per device class for a week, and a session that ended on the lowest rung started there next time. The two errors are not symmetric. Measured with `--tier --early` on stage 5 at 4× and at 2.5×, starting from a remembered rung 7 and from 6, 5 and 4 (30 seconds each, the governor's rung changes in seconds):
+
+| Start rung | 4×: rung changes | 4×: late share, first / last two thirds | 2.5×: rung changes | 2.5×: late share |
+| ---: | --- | --- | --- | --- |
+| 7 | none | 11% / 11% | none | 3% / 3% |
+| 6 | 7 at 0.45 s | 14% / 12% | 7 at 0.51 s | 2% / 2% |
+| 5 | 6 at 0, 7 at 1.9 s | 10% / 15% | 6 at 0.56, 7 at 12.5 s | 3% / 3% |
+| 4 | 5 at 0.4, 6 at 2.3, 7 at 4.4 s | 14% / 17% | 5 at 0.42 s | 4% / 1% |
+
+At stage 3 and 2.5× every start was down on rung 6–7 within 2.4 s (the first seconds of a stage load are hitchy), a climb began after about 24 s (from 7 to 6; from 6 to 5 at 30 s) and one that started on 7 stayed there for the 30 seconds. A rung that is too high costs one two-second window at most (0.45 s here; 4.4 s from rung 4 to 7); a rung that is too low costs 20 s or more for each rung climbed back, and a failed climb doubles the wait. So a returning device now starts **one rung better than the rung it ended on** (`RETURN_LIFT = 1` in `tiers.js`, never better than the device's floor): ending on rung 7 means starting on 6, which a 4× phone leaves again within half a second, and a mid-range phone keeps. The graphics setting still overrides it.
+
+### What is left
+
+- **4× phone, stages 5–20: p95 50–66.7 ms against 33.3**, 17–32% of intervals late (3.0.10: 36–47%). The cost is flat: no function above 4% of self time, a browser pipeline of 26% of the main thread (Commit 690 ms, style 770, Layerize 390 in ten seconds), draw submission about a quarter of the JavaScript. The next measurable steps are each worth 1–2%: the HUD's own refresh on lean rungs, a faster pose placement for animals (`makeRotationFromEuler`), the remaining style writes of the fever meter and boss bar, and checkpoints (`capture`) that make a simulation tick spike at wave boundaries.
+- **Not measured: a real phone** (GPU, thermals, compositor). The bench stubs the draw calls; the screenshots were taken with the software GPU. Run `bench-player.mjs` with a device attached over CDP and compare the rung the governor settles on there.
+- Screenshots of the phone tier at a busy stage-20 wave: `node tools/shot-busy.mjs <dist>` (damage numbers, ★N labels and tags readable at 390×844 and 740×360; the numbers are softer than 3.0.10's 1.5-ratio canvas at the lowest rung's 0.85 pixel ratio).
+
 ## 3.0.10 phone frames without a bot
 
 Owner: "렉이좀 심한거같고", "전체적으로 후반가면 렉이좀 심해진다", "모바일에서 성능이 우선이긴해 편의상 pc로 하고있는거긴해". The 33.3 ms p95 target was **not met at any measured stage**: it fell from 83–100 ms to 50–67 ms at stages 5–20 and stayed at 50 ms at stage 3 on the throttled phone. The desktop is untouched at 16.8 ms. The remaining cost is listed at the end.

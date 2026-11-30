@@ -1,6 +1,6 @@
-import { DAMAGE, DT, HERO, HONEY, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP, SKILL_CHAPTER } from '../data/constants.js';
+import { DAMAGE, DIFFICULTY, DT, HERO, HONEY, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP, SKILL_CHAPTER } from '../data/constants.js';
 import { towerMemory } from './towers.js';
-import { addSlow, status, thresholds } from './enemies.js';
+import { addSlow, status, thresholds, waveHp } from './enemies.js';
 import { TIERS, TIER_TRAIT } from '../data/enemies.js';
 import { newId, bump, random, dist2, position, dec, nearestOnRoute } from './world.js';
 import { stat } from './perks.js';
@@ -539,8 +539,11 @@ export function barrage(c) {
 // ---- Hero controller (v1.2) ----
 export function heroDamage(c) {
   const h=c.s.hero;
-  const levels=Math.min(h.level,HERO.evolveAt.at(-1))-1, stages=Math.min(c.s.chapter,HERO.damageStageCap)-1;
-  return stat(c,'heroStat','dmg',HERO.dmg+levels*HERO.levelDmg+stages*HERO.chapterDmg);
+  const levels=Math.min(h.level,HERO.evolveAt.at(-1))-1;
+  // The animals' HP scale for the current wave (no swarm discount), relative to stage 1's first wave.
+  const hpMul=c.data.TUNING?.chapterHpMul, first=hpMul ? hpMul[0]*DIFFICULTY[c.s.difficulty].hp : 0;
+  const scale=first>0 ? Math.max(1,waveHp(c,Math.max(1,c.s.wave.latest||1),null)/first) : 1;
+  return stat(c,'heroStat','dmg',(HERO.dmg+levels*HERO.levelDmg)*scale);
 }
 function heroPayload(c) { return payload(c,'hero','hero',null,heroDamage(c),'phys',true,'hero'); }
 export function honeyRadius(c) {

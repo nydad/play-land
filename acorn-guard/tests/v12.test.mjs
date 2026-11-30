@@ -326,7 +326,8 @@ test('§20.15 staggering throws: 15 % for 1.5 s, bosses half, damage grows gentl
   hit(c,boss,{...payload(c,'hero','hero',null,1,'phys',true,'hero'),stagger:HERO.stagger,staggerT:HERO.staggerTime},boss.x,boss.z);
   near(boss.slow,HERO.stagger*HERO.bossStagger);
   const damage=ch=>{ const a=arena(ch); return import('../src/sim/combat.js').then(m=>m.heroDamage(a)); };
-  return Promise.all([damage(1),damage(3)]).then(([one,three])=>near(three-one,2*HERO.chapterDmg));
+  // Playtest 3.0.5: the throw keeps pace with the stage's animals, so a stage-8 throw is several times a stage-1 throw.
+  return Promise.all([damage(1),damage(8)]).then(([one,eight])=>{ near(one,HERO.dmg); assert.ok(eight>3*one,'stage 8 throw '+eight); });
 });
 
 function honeyGameData(groups=[g('mouse',5,'N',0,0),g('mouse',1,'E')]) {

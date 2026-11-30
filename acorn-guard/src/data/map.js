@@ -14,9 +14,9 @@ const regions = [
 // the four roads above the walkers, so there are four directions to hold, not six.
 const paths = [
   { id: 'N', chapter: 1, air: false, points: [[-7,-31.5],[-7,-24],[6.5,-24],[6.5,-16.5],[-6.5,-16.5],[-6.5,-9.5],[0,-9.5],barn.doors.N] },
-  { id: 'E', chapter: 2, air: false, points: [[33,6],[26,6],[26,-6],[18.5,-6],[18.5,6],[11.5,6],[11.5,0],barn.doors.E] },
-  { id: 'W', chapter: 3, air: false, points: [[-33,-4.5],[-26,-4.5],[-26,6],[-10,6],[-10,0],barn.doors.W] },
-  { id: 'S', chapter: 4, air: false, points: [[6,34.5],[6,29],[-8,29],[-8,21.5],[8,21.5],[8,14.5],[-5,14.5],[-5,8],[0,8],barn.doors.S] },
+  { id: 'E', chapter: 2, air: false, points: [[33,6],[26,6],[26,-6],[18.5,-6],[18.5,6],[11.5,6],[11.5,-9.5],[0,-9.5],barn.doors.N] },
+  { id: 'W', chapter: 3, air: false, points: [[-33,-4.5],[-26,-4.5],[-26,6],[-10,6],[-10,-9.5],[-6.5,-9.5],[0,-9.5],barn.doors.N] },
+  { id: 'S', chapter: 4, air: false, points: [[6,34.5],[6,29],[-8,29],[-8,21.5],[8,21.5],[8,14.5],[8,6],[11.5,6],[11.5,-9.5],[0,-9.5],barn.doors.N] },
 ];
 const water = [{ chapter: 3, rect: [-18,-19,-15,19] }];
 const bridges = [
@@ -28,16 +28,16 @@ const beds = (chapter, prefix, positions) => positions.map(([x,z,dx = 0,dz = 2.2
 }));
 const diagonal = 2.25 * Math.SQRT1_2;
 const plots = [
-  ...beds(1, 'N', [[-2,-20,-2.25,0],[3,-20,-2.25,0],[-2,-13,2.25,0],[3,-13],
-    [-3.5,-5,0,-2.25],[3,-8],[-3.5,-27.5,2.25,0],[10,-20]]),
-  ...beds(2, 'E', [[22.5,0],[15,2,0,-2.25],[22.5,-9.5,2.25,0],[29.5,0],[7.25,3.75],[8.75,-3.75,2.25,0]]),
-  ...beds(3, 'W', [[-22.5,0.75],[-29.5,1.5],[-13,1.5],[-7,3],[-21.5,9.5]]),
+  ...beds(1, 'N', [[-2,-20,-2.25,0],[3,-20,-2.25,0],[-2,-13,2.25,0],[3,-13,2.25,0],
+    [-2.6,-6,0,2.25],[3.75,-6.25,2.25,0],[-3.5,-27.5,2.25,0],[10,-20]]),
+  ...beds(2, 'E', [[22.5,0],[15,2,0,-2.25],[22.5,-9.5,2.25,0],[29.5,0],[8.75,3.25,-2.25,0],[8.75,-3.75,0,-2.25]]),
+  ...beds(3, 'W', [[-22.5,0.75],[-29.5,1.5],[-13,1.5],[-7,3.5],[-21.5,9.5]]),
   { id:'W6', chapter:3, x:-29, z:6, pad:[-29,8.25] },
   ...beds(4, 'S', [[0,25,2.25,0],[-4.25,18,2.25,0],[4.25,18,-2.25,0],[-11.5,25],
-    [-1.5,11,2.25,0],[3,5.75],[9.5,31.75]]),
-  ...beds(5, 'X', [[4,-3.5,2.25,0],[-3,5.25,-diagonal,-diagonal]]),
+    [4.25,12.75,-2.25,0],[4.75,8.25,-2.25,0],[9.5,31.75]]),
+  ...beds(5, 'X', [[4,-1.75,2.25,0],[-7.35,-6,0,2.25]]),
   // v2 (playtest: "설치할 곳이 너무 적다"): two more defence plots per road, placed by the validator.
-  { id:'N10', chapter:1, x:-6.5, z:-21, pad:[-6.5,-18.75] }, { id:'N11', chapter:1, x:-9.5, z:-13, pad:[-9.5,-10.75] },
+  { id:'N10', chapter:1, x:-6.5, z:-21, pad:[-6.5,-18.75] }, { id:'N11', chapter:1, x:-9.5, z:-13, pad:[-11.75,-13] },
   { id:'E10', chapter:2, x:21.5, z:4.5, pad:[21.5,6.75] }, { id:'E11', chapter:2, x:15.5, z:-3, pad:[15.5,-5.25] },
   { id:'W10', chapter:3, x:-13.5, z:9, pad:[-13.5,11.25] }, { id:'W11', chapter:3, x:-27.5, z:-7.5, pad:[-27.5,-9.75] },
   { id:'S10', chapter:4, x:-4.5, z:26, pad:[-4.5,23.75] }, { id:'S11', chapter:4, x:0.5, z:32, pad:[0.5,34.25] },
@@ -48,10 +48,10 @@ const plots = [
   { id:'S12', chapter:4, x:4.5, z:25, pad:[6.75,25] }, { id:'S13', chapter:4, x:-9, z:18, pad:[-11.25,18] },
   // v2.1 high ground (HIGH_GROUND.range): between two roads, at least 5.5 m from both. H1 north/east,
   // H2 north/west, H3 west/south, H4 east/south.
-  { id:'H1', chapter:2, x:7, z:-10.5, pad:[9.25,-10.5], high:true }, { id:'H2', chapter:3, x:-13.5, z:-10.5, pad:[-13.5,-8.25], high:true },
+  { id:'H1', chapter:2, x:12, z:-15, pad:[12,-12.75], high:true }, { id:'H2', chapter:3, x:-20.5, z:-13, pad:[-20.5,-10.75], high:true },
   { id:'H3', chapter:4, x:-13.5, z:13.5, pad:[-13.5,15.75], high:true }, { id:'H4', chapter:4, x:15, z:17, pad:[15,19.25], high:true },
   // Orchards: off the roads, only acorn trees grow here (and trees grow nowhere else).
-  { id:'T1', chapter:1, x:-8, z:-3, pad:[-8,-5.25], orchard:true }, { id:'T2', chapter:2, x:8.5, z:11.5, pad:[8.5,9.25], orchard:true },
+  { id:'T1', chapter:1, x:-6.25, z:-1.25, pad:[-4,-1.25], orchard:true }, { id:'T2', chapter:2, x:11, z:9, pad:[11,11.25], orchard:true },
   { id:'T3', chapter:3, x:-8.5, z:12.5, pad:[-8.5,14.75], orchard:true }, { id:'T4', chapter:4, x:14.5, z:12.5, pad:[14.5,14.75], orchard:true },
 ];
 const burrows = paths.map(({ id, points: [[x,z],[nextX,nextZ]] }) => ({

@@ -4,6 +4,7 @@ import {ENEMIES,TIERS,tierOf,tierName} from '../data/enemies.js';
 import {MAP} from '../data/map.js';
 import {BOSS_GIMMICK,ENEMY_ANSWER,SKILL_BRIEF} from '../data/text.js';
 import {WAVES} from '../data/waves.js';
+import {routes,mergeAt} from '../sim/world.js';
 
 // Chapter briefing rows, read from the wave table: which animals use which road, what works on them
 // and what does not. Nothing here lists an animal or a lane by hand, so renamed or tiered animals
@@ -66,19 +67,42 @@ function tiersOf(ids,chapter) {
   const order=Object.keys(ENEMIES),byKind=(a,b)=>order.indexOf(a)-order.indexOf(b);
   return rows.filter(Boolean).map(r=>({...r,ids:r.ids.sort(byKind),names:r.ids.map(id=>ENEMIES[id].name)}));
 }
-function roadDistance(p,x,z) {
+// The distance from (x, z) to a road's own branch: its route up to `end` (v2.2: where it meets another open road; the
+// stretch roads share after that belongs to none of them alone).
+function roadDistance(route,x,z,end) {
   let best=Infinity;
-  for(let i=1;i<p.points.length;i++) {
-    const [ax,az]=p.points[i-1],[bx,bz]=p.points[i],dx=bx-ax,dz=bz-az,len=dx*dx+dz*dz;
-    const t=len?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/len)):0;
-    best=Math.min(best,Math.hypot(ax+dx*t-x,az+dz*t-z));
+  for(const g of route.segments) {
+    if(g.start>=end) break;
+    const t=Math.max(0,Math.min(Math.min(g.end,end)-g.start,(x-g.x)*g.dx+(z-g.z)*g.dz));
+    best=Math.min(best,Math.hypot(g.x+g.dx*t-x,g.z+g.dz*t-z));
   }
   return best;
 }
-// v2.1 high ground opened in this chapter, each with the two roads it sits between (map.js).
+const lanes=routes(MAP);
+// v2.1 high ground opened in this chapter, each with the two roads it sits between (map.js), among the roads open then.
 function hillsOf(chapter) {
+  const open=MAP.paths.filter(r=>r.chapter<=chapter && !r.air).map(r=>r.id);
   return MAP.plots.filter(p=>p.high && p.chapter===chapter).map(p=>({id:p.id,
-    between:MAP.paths.map(r=>[r.id,roadDistance(r,p.x,p.z)]).sort((a,b)=>a[1]-b[1]).slice(0,2).map(([id])=>id).sort(byRoad)}));
+    between:open.map(id=>[id,roadDistance(lanes.get(id),p.x,p.z,mergeAt(lanes,id,open))]).sort((a,b)=>a[1]-b[1]).slice(0,2).map(([id])=>id).sort(byRoad)}));
+}
+// v2.2 (playtest: "Y자가 이런의미가 아닌데"): each new road of the chapter and the older road it meets (the one it
+// shares the longest last stretch with). front: they meet right in front of the barn, on the stem every open road walks.
+function mergesOf(chapter) {
+  const ch=CHAPTERS[chapter-1],open=MAP.paths.filter(r=>r.chapter<=chapter && !r.air);
+  const rows=[];
+  for(const id of ch?.newPaths ?? []) {
+    const route=lanes.get(id);
+    if(!route || route.air) continue;
+    let into=null,run=0,stem=Infinity;
+    for(const other of open) {
+      if(other.id===id) continue;
+      const shared=route.shared.get(other.id) ?? 0;
+      stem=Math.min(stem,shared);
+      if(other.chapter<chapter && shared>run) { into=other.id; run=shared; }
+    }
+    if(into) rows.push({id,into,front:run<=stem+1e-6});
+  }
+  return rows;
 }
 // "+35%": what a hill pad adds to range, detection and pulse radius (HIGH_GROUND.range).
 export const hillRange=Math.round((HIGH_GROUND.range-1)*100);
@@ -90,7 +114,8 @@ const skillsOf=chapter=>chapter===1 ? [
 // { roads:[{id,side,short,name,isNew,busiest,animals:[{id,name,isNew,tier}]}],
 //   animals:[{id,name,isNew,tier,good,bad,tip}] (this chapter's newcomers), tiers:[{tier,prefix,color,note,ids,names}],
 //   boss:{id,name,road,wave,last,tip,gimmick}|null (the last wave's), returning:[same] (a boss of an earlier
-//   chapter that comes back mid-chapter), hills:[{id,between}], skills:[{id,key,name,text}] }
+//   chapter that comes back mid-chapter), hills:[{id,between}], skills:[{id,key,name,text}],
+//   merges:[{id,into,front}] (v2.2: a new road and the older road it meets, front: right before the barn) }
 export function chapterBrief(chapter) {
   const ch=CHAPTERS[chapter-1],waves=WAVES[chapter-1] || [];
   const roads=new Map(),seen=[],bosses=[];
@@ -122,7 +147,7 @@ export function chapterBrief(chapter) {
     animals:seen.filter(id=>ch.newEnemies.includes(id)).map(id=>({...face(id),...matchup(id)})),
     tiers:tiersOf(seen,chapter),
     boss,returning:bosses.filter(b=>b.id!==boss?.id),
-    hills:hillsOf(chapter),skills:skillsOf(chapter),
+    hills:hillsOf(chapter),skills:skillsOf(chapter),merges:mergesOf(chapter),
   };
 }
 // Endless has no wave table: the roads of the next wave come from the sim's preview.
@@ -137,5 +162,5 @@ export function endlessBrief(s) {
       if(!ids.includes(id)) ids.push(id);
     }
   }
-  return {roads:inOrder([...roads.values()]),animals:[],tiers:tiersOf(ids,s.chapter),boss:null,returning:[],hills:[],skills:[]};
+  return {roads:inOrder([...roads.values()]),animals:[],tiers:tiersOf(ids,s.chapter),boss:null,returning:[],hills:[],skills:[],merges:[]};
 }

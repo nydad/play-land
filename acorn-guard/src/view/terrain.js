@@ -3,7 +3,7 @@ import { canPlaceSpawnBush } from '../data/map.js';
 import { FEEL } from './feel.js';
 import { Layers, place } from './instances.js';
 import { sampleRoute } from './camera.js';
-import { CHEVRON_RUN } from './roads.js';
+import { CHEVRON_RUN, ownEnd } from './roads.js';
 import { HILL } from '../art/index.js';
 
 const N = 1536,
@@ -141,18 +141,26 @@ function trailDetail() {
   texture.anisotropy = 4;
   return texture;
 }
+// The lane mask: per texel, a road's slot, how far along it the texel lies (g, for the reveal), its bank alpha and worn
+// centre. v2.2: roads merge, so a texel can belong to two roads: `data` keeps the earliest road that reaches it (it
+// opens first), `second` the strongest other one. A stretch that roads share is identical for both, so it stays with
+// the earliest road and is drawn once.
 function makeGround(map, routes, store) {
   const b = map.bounds,
     x0 = b.minX - PAD,
     z0 = b.minZ - PAD,
     w = b.maxX - b.minX + 2 * PAD,
     h = b.maxZ - b.minZ + 2 * PAD;
-  const data = new Uint8Array(N * N * 4);
+  const data = new Uint8Array(N * N * 4), second = new Uint8Array(N * N * 4);
+  // One road's own best per texel before it joins the two layers.
+  const own = new Uint8Array(N * N * 4), stamp = new Int32Array(N * N), touched = [];
   const reveal = new Float32Array(routes.size + 1);
   let index = 0;
-  for (const path of routes.values()) {
-    path.slot = ++index;
+  for (const path of routes.values()) path.slot = ++index;
+  const order = [...routes.values()].sort((a, b) => (a.chapter ?? 1) - (b.chapter ?? 1) || a.slot - b.slot);
+  for (const path of order) {
     if (path.air) continue;
+    touched.length = 0;
     for (let i = 1; i < path.points.length; i++) {
       const a = path.points[i - 1],
         b = path.points[i],
@@ -172,19 +180,32 @@ function makeGround(map, routes, store) {
           const noise = Math.sin(col * 2.42 + row * 4.13) * 0.052 + Math.sin(col * 0.33 + row * 0.22) * 0.065
             + Math.sin(col * 0.078 - row * 0.12) * 0.048;
           const alpha = Math.round(255 * THREE.MathUtils.clamp((1.22 + noise - d) / 0.19, 0, 1));
-          const k = (row * N + col) * 4;
+          const t = row * N + col, k = t * 4;
           const center = Math.round(255 * THREE.MathUtils.clamp(1 - (d - noise * 0.8) / 1.24, 0, 1));
-          if (!alpha || alpha < data[k + 2] || (alpha === data[k + 2] && center < data[k + 3])) continue;
-          data[k] = path.slot;
-          data[k + 1] = (255 * (path.lengths[i - 1] + Math.sqrt(dd) * u)) / path.length;
-          data[k + 2] = alpha;
-          data[k + 3] = center;
+          if (!alpha) continue;
+          if (stamp[t] !== path.slot) { stamp[t] = path.slot; own[k + 2] = 0; touched.push(t); }
+          if (alpha < own[k + 2] || (alpha === own[k + 2] && center < own[k + 3])) continue;
+          own[k] = path.slot;
+          own[k + 1] = (255 * (path.lengths[i - 1] + Math.sqrt(dd) * u)) / path.length;
+          own[k + 2] = alpha;
+          own[k + 3] = center;
         }
     }
+    for (const t of touched) {
+      const k = t * 4, alpha = own[k + 2], center = own[k + 3];
+      const same = layer => layer[k + 2] === alpha && layer[k + 3] === center;
+      if (!data[k + 2]) data.set(own.subarray(k, k + 4), k);
+      else if (!same(data) && !same(second) && (alpha > second[k + 2] || (alpha === second[k + 2] && center > second[k + 3])))
+        second.set(own.subarray(k, k + 4), k);
+    }
   }
-  const mask = store.own(new THREE.DataTexture(data, N, N));
-  mask.magFilter = mask.minFilter = THREE.LinearFilter;
-  mask.needsUpdate = true;
+  const texture = (pixels) => {
+    const mask = store.own(new THREE.DataTexture(pixels, N, N));
+    mask.magFilter = mask.minFilter = THREE.LinearFilter;
+    mask.needsUpdate = true;
+    return mask;
+  };
+  const mask = texture(data), mask2 = texture(second);
   const tile = store.own(grass());
   tile.anisotropy = 4;
   // Let overviews see continuous meadow behind the outer treeline. Keep the lane
@@ -194,6 +215,7 @@ function makeGround(map, routes, store) {
   const mat = store.own(new THREE.MeshStandardMaterial({ map: tile, roughness: 1 }));
   const uniforms = {
     laneMask: { value: mask },
+    laneMask2: { value: mask2 },
     trailDetail: { value: store.own(trailDetail()) },
     opened: { value: reveal },
     chapter: { value: 1 },
@@ -222,7 +244,7 @@ function makeGround(map, routes, store) {
       'varying vec2 vLand;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand=position.xz;');
     shader.fragmentShader =
-      'varying vec2 vLand; uniform sampler2D laneMask,trailDetail; uniform float opened[' +
+      'varying vec2 vLand; uniform sampler2D laneMask,laneMask2,trailDetail; uniform float opened[' +
       reveal.length +
       ']; uniform float chapter,snow,breeze;\n' +
       shader.fragmentShader;
@@ -230,11 +252,13 @@ function makeGround(map, routes, store) {
       '#include <map_fragment>',
       `#include <map_fragment>
       vec2 p=vLand;
-      vec4 lane=texture2D(laneMask,(p-vec2(${x0.toFixed(2)},${z0.toFixed(2)}))/vec2(${w.toFixed(2)},${h.toFixed(2)}));
       vec2 laneUV=(p-vec2(${x0.toFixed(2)},${z0.toFixed(2)}))/vec2(${w.toFixed(2)},${h.toFixed(2)});
-      int slot=int(texelFetch(laneMask,ivec2(clamp(laneUV,0.,.999999)*${N}.),0).r*255.+.5);
-      float front=opened[slot];
-      float road=lane.b*smoothstep(-.016,.0,front-lane.g);
+      vec4 lane=texture2D(laneMask,laneUV), lane2=texture2D(laneMask2,laneUV);
+      ivec2 texel=ivec2(clamp(laneUV,0.,.999999)*${N}.);
+      int slot=int(texelFetch(laneMask,texel,0).r*255.+.5), slot2=int(texelFetch(laneMask2,texel,0).r*255.+.5);
+      float road1=lane.b*smoothstep(-.016,.0,opened[slot]-lane.g), road2=lane2.b*smoothstep(-.016,.0,opened[slot2]-lane2.g);
+      float road=max(road1,road2);
+      if(road2>road1) lane=lane2;
       vec3 turf=diffuseColor.rgb;
       float grain=dot(turf,vec3(.27,.62,.11));
       vec3 dirt=texture2D(trailDetail,p/7.).rgb;
@@ -607,12 +631,15 @@ export class Terrain {
           const i = this.dash.add(place(v.x, 0.047, v.z, 1, 1, 1, v.yaw));
           this.dash.mesh.geometry.attributes.aDash.setX(i, pulse);
         }
-      // The last CHEVRON_RUN m belong to the road cues' coloured chevrons (v2.1).
-      if (active)
-        for (let d = (t * 2.8) % 3.3; d < r.length - CHEVRON_RUN; d += 3.3) {
+      // The last CHEVRON_RUN m of a road's own branch belong to the road cues' coloured chevrons (v2.1), and the
+      // stretch it shares with other roads after its junction to their cream ones (v2.2).
+      if (active) {
+        const end = (r.air ? r.length : ownEnd(this.routes, r.id, s.openPaths)) - CHEVRON_RUN;
+        for (let d = (t * 2.8) % 3.3; d < end; d += 3.3) {
           sampleRoute(r, d, v);
           this.arrow.add(place(v.x, 0.07 + this.height(v.x, v.z), v.z, 1, 1, 1, v.yaw));
         }
+      }
     }
     this.layers.flush();
   }

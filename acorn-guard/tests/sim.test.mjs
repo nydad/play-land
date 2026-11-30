@@ -177,14 +177,17 @@ function popTraps(c,limit=ticksFor(1)) {
 const onTrap=(c,type,q,offset=-0.1)=>spawn(c,type,q.pathId,1,false,q.d+offset);
 const hitsOn=(c,e)=>c.events.filter(v=>v.type==='hit' && v.id===e.id);
 test('v2.1 leaf trap: a Lv1 trap lays its three traps at the entrance spots of its reach, without the RNG, and never a fourth',()=>{
-  const c=arena(), t=station(c,'E2','trap'), base=TOWERS.trap.levels[0], rng=c.rng;
+  const c=arena(), base=TOWERS.trap.levels[0], rng=c.rng;
+  c.s.openPaths=['N','E']; // chapter 2: from E2 the trap reaches the east road alone (from chapter 4 the south road joins it)
+  const t=station(c,'E2','trap');
   const laid=layTraps(c,t,base.traps+1,ticksFor(30));
   assert.equal(laid.length,base.traps);
   assert.equal(c.rng,rng,'laying never rolls the RNG');
   assert.equal(c.events.filter(e=>e.type==='trapLay').length,base.traps);
   const lane=c.paths.get('E'), spot={d:0}, memory={segment:0};
   for (const q of laid) {
-    near(q.d/TRAP.spacing,Math.round(q.d/TRAP.spacing)); // the global lattice
+    // The global lattice, counted from the barn door (v2.2: merged roads share the spots of their shared stretch).
+    near((lane.length-q.d)/TRAP.spacing,Math.round((lane.length-q.d)/TRAP.spacing));
     assert.ok(Math.hypot(q.x-t.x,q.z-t.z)<=t.range+1e-9,'inside the reach');
     assert.equal(q.pathId,'E');
   }
@@ -197,7 +200,8 @@ test('v2.1 leaf trap: a Lv1 trap lays its three traps at the entrance spots of i
 test('v2.1 leaf trap: it lays 1.8 m ahead of the newest arrival; the flip lays 0.9 m ahead of the heaviest armoured animal',()=>{
   const spotAfter=(c,t,d)=>{
     // The first lattice point at or beyond d inside the tower's reach on the east road.
-    const lane=c.paths.get('E'), spot={d:Math.ceil(d/TRAP.spacing-1e-9)*TRAP.spacing}, memory={segment:0};
+    const lane=c.paths.get('E'), memory={segment:0};
+    const spot={d:lane.length-Math.floor((lane.length-d)/TRAP.spacing+1e-9)*TRAP.spacing};
     for (;spot.d<lane.length;spot.d+=TRAP.spacing) {
       position(spot,lane,memory);
       if (Math.hypot(spot.x-t.x,spot.z-t.z)<=t.range+1e-9) return spot.d;
@@ -1606,8 +1610,8 @@ test('bot rerolls follow planned families, all-common offers and lazy play',()=>
 });
 
 test('rules version 9 round-trips luck state and rejects old rules or invalid saved luck',()=>{
-  const save=createSim().save(); assert.equal(RULES_VERSION,11); assert.equal(save.rules,RULES_VERSION);
-  for (const rules of [5,6,7,8]) assert.throws(()=>createSim({save:{...save,rules}}),/badSave/);
+  const save=createSim().save(); assert.equal(RULES_VERSION,12); assert.equal(save.rules,RULES_VERSION);
+  for (const rules of [5,6,7,8,11]) assert.throws(()=>createSim({save:{...save,rules}}),/badSave/);
   for (const change of [cp=>cp.fever.gauge=1.01,cp=>cp.fever.t=FEVER.duration+DT,cp=>cp.feverGrace=-1,
     cp=>cp.wave.nextMod='other',cp=>cp.rain={ticks:-1,remaining:10}]) {
     const bad=structuredClone(save); change(bad.checkpoints.wave);

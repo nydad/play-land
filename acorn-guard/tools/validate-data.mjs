@@ -7,7 +7,7 @@ import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { TOWERS, efficiencyTable, EFFICIENCY } from '../src/data/towers.js';
 import * as copy from '../src/data/text.js';
-import { routes, coversLane, coverage } from '../src/sim/world.js';
+import { routes, coversLane, coverage, sharedRun, mergeAt } from '../src/sim/world.js';
 
 // Optional during parallel authoring. Missing dependencies of a present module
 // must still surface as errors. The validator never constructs a simulation.
@@ -68,9 +68,12 @@ export function checkCoverage(map=MAP, catalog=TOWERS) {
     const open=map.paths.filter(path=>path.chapter<=plot.chapter);
     if (plot.high) {
       // v2.1 high ground: between roads (5.5 m or more from each), and a sniper on it (Lv5 range with
-      // the high-ground bonus) watches 8 m or more of two different open roads.
+      // the high-ground bonus) watches 8 m or more of two different open roads. v2.2: of each road's own branch,
+      // before it meets another open road (the shared stretch counts for neither).
       const reach=(catalog.sling?.branches.A.levels[1].range??12)*(HIGH_GROUND?.range??1)+NOMINAL_ENEMY_RADIUS;
-      const watched=open.filter(path=>!path.air && coverage(geometry.get(path.id),plot.x,plot.z,reach)>=8);
+      const ids=open.filter(path=>!path.air).map(path=>path.id);
+      const watched=open.filter(path=>!path.air &&
+        coverage(geometry.get(path.id),plot.x,plot.z,reach,mergeAt(geometry,path.id,ids))>=8);
       if (map.paths.some(path=>!path.air && toPath(coordinates(plot),path)<5.5)) errors.push('high plot '+plot.id+' hugs a road');
       if (watched.length<2) errors.push('high plot '+plot.id+' watches '+watched.length+' roads');
       continue;
@@ -94,8 +97,8 @@ export function checkCoverage(map=MAP, catalog=TOWERS) {
   return errors;
 }
 
-// Split exactly at the 3 m door circles. Only portions outside all entrance
-// zones have to keep a full 2.2 m road width from another centerline.
+// Split exactly at the 3 m circles around the barn doors and the road junctions. Only portions outside all of
+// them have to keep a full 2.2 m road width from another centerline.
 function outsideDoors(a,b,doors) {
   const dx=b[0]-a[0], dz=b[1]-a[1], lenSq=dx*dx+dz*dz, cuts=[0,1];
   for (const [x,z] of doors) {
@@ -201,22 +204,39 @@ export function checkMap(map = MAP) {
     required(chapterId(area.chapter) && r.length===4 && r.every(finite) && r[0]<r[2] && r[1]<r[3]
       && inside(r.slice(0,2),bounds) && inside(r.slice(2),bounds),'invalid map rectangle');
   }
-  const ground = map.paths.filter(p=>!p.air), segments=[];
+  const ground = map.paths.filter(p=>!p.air), segments=new Map();
   required(new Set(map.paths.map(p=>p.id)).size===map.paths.length,'duplicate path id');
+  // v2.2 (playtest: "Y자가 이런의미가 아닌데"): one stem into the barn. Every ground road ends at the first road's
+  // barn door, and every road after the first joins the road network: from a corner of a road of its chapter or an
+  // earlier one it walks that road's segments to the door (sim/world.js sharedRun). No road reaches the barn any
+  // other way.
+  const stem=ground[0]?.points.at(-1), knots=[...doors];
+  required(!!stem && doors.some(d=>distance(d,stem)<1e-6),'the first road ends at a barn door');
   for (const path of map.paths) {
     const name='path '+path.id, pts=path.points;
     required(chapterId(path.chapter) && typeof path.air==='boolean',name+' shape');
     if (pts.length<2 || !pts.every(p=>point(p) && inside(p,bounds))) { errors.push(name+' vertices'); continue; }
     const end=pts.at(-1);
-    required(path.air ? distance(end,coordinates(map.barn))<=foot.barn+1 :
-      point(map.barn.doors[path.id]) && distance(end,map.barn.doors[path.id])<1e-6,name+' barn approach');
+    required(path.air ? distance(end,coordinates(map.barn))<=foot.barn+1 : !!stem && distance(end,stem)<1e-6,name+' barn approach');
+    if (!path.air && path!==ground[0]) {
+      // The junction: the first corner of the longest stretch it shares with an earlier (or same-chapter) road.
+      let run=0;
+      for (const other of ground) if (other!==path && other.chapter<=path.chapter) run=Math.max(run,sharedRun(pts,other.points));
+      required(run>0,name+' joins the road network');
+      let left=run, k=pts.length-1;
+      while (left>1e-9 && k>0) { left-=distance(pts[k],pts[k-1]); k--; }
+      if (run>0 && k>0) knots.push(pts[k]);
+    }
     const holes=map.burrows.filter(b=>b.pathId===path.id);
     required(holes.length===1 && distance(coordinates(holes[0]),pts[0])<1e-6 && finite(holes[0].yaw),name+' burrow');
     for (const [index,[a,b]] of edges(path).entries()) {
       const len=distance(a,b);
       required(len>0,name+' repeated vertex');
       if (path.air || !len) continue;
-      segments.push({ id:path.id,index,a,b });
+      // A stretch two roads share is one road on the ground: checked once, with every road that walks it.
+      const key=[...a,...b].join(',');
+      if (!segments.has(key)) segments.set(key,{ a,b,uses:[] });
+      segments.get(key).uses.push({ id:path.id,index });
       const steps=Math.ceil(len*4);
       for (let i=0;i<=steps;i++) {
         const p=between(a,b,i/steps);
@@ -227,11 +247,13 @@ export function checkMap(map = MAP) {
       }
     }
   }
-  for (const [i,s] of segments.entries()) for (const t of segments.slice(i+1)) {
-    if (s.id===t.id && Math.abs(s.index-t.index)===1) continue;
+  // Roads keep a full 2.2 m road width apart, except next to the barn doors and where one joins another.
+  const unique=[...segments.values()];
+  for (const [i,s] of unique.entries()) for (const t of unique.slice(i+1)) {
+    if (s.uses.some(u=>t.uses.some(v=>u.id===v.id && Math.abs(u.index-v.index)===1))) continue;
     if (segmentGap(s.a,s.b,t.a,t.b)>=2.2) continue;
-    const clash=(u,v)=>outsideDoors(u.a,u.b,doors).some(([a,b])=>segmentGap(a,b,v.a,v.b)<2.2);
-    required(!clash(s,t) && !clash(t,s),'overlapping roads '+s.id+' / '+t.id);
+    const clash=(u,v)=>outsideDoors(u.a,u.b,knots).some(([a,b])=>segmentGap(a,b,v.a,v.b)<2.2);
+    required(!clash(s,t) && !clash(t,s),'overlapping roads '+s.uses[0].id+' / '+t.uses[0].id);
   }
   const grids = map.regions.map(({chapter})=>reachableGrid(map,chapter));
   required(grids[0](map.heroStart),'hero start blocked');

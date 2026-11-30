@@ -42,7 +42,11 @@ function arena(chapter = 1) {
 }
 const strike = (c, e, dtype, dmg = 10) => { const before = e.hp; hit(c, e, payload(c, null, null, null, dmg, dtype, true), e.x, e.z); return before - e.hp; };
 
-test('v2.1 rules version is 11', () => assert.equal(RULES_VERSION, 11));
+test('v2.2 rules version is 12: a v2.1 save (rules 11) is refused', () => {
+  assert.equal(RULES_VERSION, 12);
+  const save = createSim({ seed: 3 }).save();
+  assert.throws(() => createSim({ save: { ...save, rules: 11 } }), /badSave/);
+});
 
 test('v2 matchups: ants resist pinecones, crowned elites and bosses take sunbeams and darts harder', () => {
   const c = arena();
@@ -173,7 +177,7 @@ test('v2.1 flyers that slip through point at an open pad beside their road, for 
   assert.equal(MAP.paths.some(p => p.air), false);
 });
 
-test('v2 chapter start: the hero waits at the barn door facing the new road, off every pad', () => {
+test('v2.2 chapter start: the hero waits where the new road meets the north road, off every pad', () => {
   const sim = createSim({ seed: 2, practice: true }), s = sim.state;
   const bot = createBot(sim, { skill: 'good', seed: 2 });
   for (let i = 0; i < 20 * 60 * 60 && s.chapter === 1; i++) {
@@ -182,7 +186,10 @@ test('v2 chapter start: the hero waits at the barn door facing the new road, off
     sim.drainEvents();
   }
   assert.equal(s.chapter, 2);
-  assert.deepEqual([s.hero.x, s.hero.z], MAP.barn.doors.E);
+  // The east road joins the north road's corner in front of the barn; from there both run down one stem to its door.
+  const east = MAP.paths.find(p => p.id === 'E').points, north = MAP.paths.find(p => p.id === 'N').points;
+  assert.deepEqual([s.hero.x, s.hero.z], east.at(-2));
+  assert.deepEqual(east.at(-2), north.at(-2));
   assert.equal(s.hero.padPlotId, null);
 });
 
@@ -239,7 +246,11 @@ test('v2 orchards: acorn trees grow only on the orchard plots, and nothing else 
 });
 
 test('v2 lane fit weighs HP by speed: chapter 2 weasel road no longer asks for cannons five to one', () => {
-  const options = practiceSim(2, { seed: 5 }).buildOptions('E1');
+  // On an empty board (v2.2: the north road's rapid slings by the junction already answer the east runners on the
+  // east road's last arm, so on the practice board the fit rightly leans to the cannon).
+  const sim = practiceSim(2, { seed: 5 });
+  sim.state.towers.length = 0;
+  const options = sim.buildOptions('E1');
   const fit = family => options.find(o => o.family === family).fit;
   assert.ok(fit('sling') >= 0.9 * fit('cannon'), JSON.stringify([fit('sling'), fit('cannon')]));
 });
@@ -577,18 +588,20 @@ test('v2.1 advice: the ribbon and the todo line name the card that answers the t
   // Moles are coming down the east road and nothing there answers them.
   assert.deepEqual(s.wave.preview.find(row => row.pathId === 'E').threats, ['hidden']);
   assert.deepEqual(trap('E2').answers, ['hidden']);
-  assert.deepEqual(trap('N3').answers, []);                      // a north pad does not reach the east road
+  assert.deepEqual(trap('N1').answers, []);                      // a north pad up the road does not reach the east road
+  assert.deepEqual(trap('N3').answers, ['hidden']);              // v2.2: by the junction it covers the east road's last arm
   assert.deepEqual(sim.buildOptions('E2').find(o => o.family === 'sling').answers, []);
-  // v2.1: only the leaf trap card answers moles, and the marker still opens the chapter at E2.
+  // v2.1: only the leaf trap card answers moles, and the marker still opens the chapter at an east pad (v2.2: E6, beside
+  // the east road's last bend, where its traps meet the north road's slings by the junction).
   assert.deepEqual(sim.buildOptions('E2').filter(o => o.answers.includes('hidden')).map(o => o.family), ['trap']);
-  assert.equal(sim.recommendPlotId(), 'E2');
-  assert.equal(recommendedBuild(sim.buildOptions('E2'), s), 'trap');
+  assert.equal(sim.recommendPlotId(), 'E6');
+  assert.equal(recommendedBuild(sim.buildOptions('E6'), s), 'trap');
   assert.ok(trap(sim.recommendPlotId()).lanes.includes('E'));
   assert.ok(sim.todo().includes('두더지가 와요 — 동쪽 길에 낙엽 덫을 세워요'), sim.todo().join('|'));
   // Every pad that could reach the east road is taken by slings: the marker stops pointing at other
   // roads' pads for it (it grows what stands, or plants the orchard) and the line says to sell.
   s.money = 20000;
-  for (const p of s.plots.filter(p => p.open && !p.towerId && trap(p.id).lanes.includes('E'))) {
+  for (const p of s.plots.filter(p => p.open && !p.towerId && !trap(p.id).misplaced && trap(p.id).lanes.includes('E'))) {
     stand(p.padX, p.padZ);
     ok(sim, { type: 'build', plotId: p.id, family: 'sling' });
   }
@@ -600,9 +613,11 @@ test('v2.1 advice: the ribbon and the todo line name the card that answers the t
 });
 test('v2.1 advice: a pad whose leaf trap misses the moles\' road gets neither the trap ribbon nor the hill line', () => {
   const sim = practiceSim(2, { seed: 5, manualUpgrade: true }), s = sim.state;
-  // The moles come down the east road; from N1 and the hill H1 a trap reaches only the north road.
+  // The moles come down the east road; from N1 and N8 a trap reaches only the north road (v2.2: the hill H1 now stands
+  // above the junction, where its trap reaches the east road's last arm too).
   assert.deepEqual(s.wave.preview.find(row => row.pathId === 'E').threats, ['hidden']);
-  for (const id of ['N1', 'H1']) {
+  assert.deepEqual(sim.buildOptions('H1').find(o => o.family === 'trap').lanes, ['N', 'E']);
+  for (const id of ['N1', 'N8']) {
     const p = s.plots.find(q => q.id === id), options = sim.buildOptions(id);
     assert.deepEqual(options.find(o => o.family === 'trap').lanes, ['N'], id);
     assert.notEqual(recommendedBuild(options, s), 'trap', id);

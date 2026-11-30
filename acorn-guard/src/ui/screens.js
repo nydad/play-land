@@ -449,6 +449,8 @@ export function makeScreens(overlay, game, api) {
       }
       into.append(roads);
     }
+    // v2.2: where the new road meets an older one (the Y): one stand there guards both.
+    for(const m of brief.merges) tip('arrow',SIDES[m.id]+' 길은 '+(m.front?'곳간 앞에서 ':'')+SIDES[m.into]+' 길과 만나요. 만나는 곳을 지키면 두 길을 함께 막아요');
     // v2.1: an old boss that comes back mid-chapter, then the chapter's own boss, each with what it does.
     for(const b of [...brief.returning,brief.boss].filter(Boolean)) {
       const own=b===brief.boss,line=el('div','ag-brief-boss'+(own?'':' back'));

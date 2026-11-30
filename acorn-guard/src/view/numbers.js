@@ -172,7 +172,7 @@ export class Numbers {
   }
   label(n) {
     n.dirty = false;
-    const amount = Math.max(1, Math.round(n.value));
+    const amount = n.damage && n.value < 1 ? Math.round(n.value * 10) / 10 : Math.round(n.value);
     const upgrade = n.style === 'upgrade', starUp = n.style === 'starUp';
     const shown = n.style === 'bite' ? Math.max(0.1, Math.round(n.value * 10) / 10) : amount;
     const [color, base] = upgrade ? (amount===5 ? ['#d6ccff',38] : ['#fff2a0',31]) :

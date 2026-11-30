@@ -1,0 +1,258 @@
+import { DAMAGE, DIFFICULTY, DT, FLIGHT, PERK_RULE, STATUS, THREAT, WAVE } from '../data/constants.js';
+import { ENEMIES, TIERS, tierOf } from '../data/enemies.js';
+import { TOWERS } from '../data/towers.js';
+import { enemyHp } from './enemies.js';
+import { stat } from './perks.js';
+import { huntable, matchupOf } from './roles.js';
+import { dist2, sampleRoute } from './world.js';
+import { firstGlobal, scheduledGroups, waveSpec } from './waves.js';
+
+// Price a volley at representative moments in the authored traffic. Sampling the same clock on
+// every road lets simultaneous files meet on the trunk. No simulation steps, RNG or live enemies.
+const samples=32;
+function traffic(c,index,mod,surge,champions) {
+  const stage=c.s.chapter, tuning=c.data.TUNING;
+  const groups=waveSpec(c,index).groups;
+  const {schedule}=scheduledGroups(c,groups,index-firstGlobal(c),mod,surge,champions);
+  const files=groups.map(g=>{
+    const a=ENEMIES[g.enemy], route=c.paths.get(g.path), tier=TIERS[tierOf(g.enemy,stage)];
+    const speed=a.speed*tier.speed*(tuning.speedMul?.[stage-1]??WAVE.speedMul)*DIFFICULTY[c.s.difficulty].speed;
+    return {type:g.enemy,route,animal:a,flying:a.traits.includes('flying'),
+      slots:[],speed:a.boss?speed:Math.min(THREAT.maxSpeed,speed*(mod==='rush'?THREAT.modRushSpeed:1)),
+      hp:enemyHp(c,g.enemy,g.path,index,false,mod),eliteHp:enemyHp(c,g.enemy,g.path,index,true,mod)};
+  });
+  // Shared runner spacing applies across files at the same mouth. Physical burrows also
+  // release at most one body per tick. An ordinary queue can pass a waiting runner queue.
+  const roads=new Map();
+  for (const slot of schedule.sort((a,b)=>a.at-b.at)) {
+    let queues=roads.get(slot.path);
+    if (!queues) roads.set(slot.path,queues=new Map());
+    const runner=slot.enemy==='weasel' && !!groups[slot.g].minInterval;
+    if (!queues.has(runner)) queues.set(runner,{slots:[],cursor:0,ready:0});
+    queues.get(runner).slots.push(slot);
+  }
+  for (const [path,queues] of roads) {
+    let mouth=0;
+    for (;;) {
+      let earliest=Infinity, next=null;
+      for (const queue of queues.values()) {
+        const slot=queue.slots[queue.cursor];
+        if (!slot) continue;
+        const tick=Math.max(mouth,queue.ready,Math.ceil(slot.at/DT-1e-9));
+        if (tick<earliest) { earliest=tick; next=queue; }
+      }
+      if (!next) break;
+      const slot=next.slots[next.cursor++];
+      files[slot.g].slots.push({at:earliest*DT,elite:slot.elite});
+      if (slot.enemy==='weasel') next.ready=earliest+Math.ceil((groups[slot.g].minInterval??0)/DT);
+      mouth=earliest+Number(c.mouthIds.has(path));
+    }
+  }
+  for (const file of files) file.anyElite=file.slots.some(slot=>slot.elite);
+  return files.filter(g=>g.slots.length);
+}
+
+function passing(plot,reach,group) {
+  const {route,animal,speed}=group;
+  if (!speed) {
+    const distance=Math.hypot(route.points[0][0]-plot.x,route.points[0][1]-plot.z);
+    if (distance>reach+animal.size*(group.anyElite?WAVE.eliteSize:1)) return null;
+    return {...group,enter:0,exit:group.slots.at(-1).at-group.slots[0].at+10};
+  }
+  let enter=Infinity, exit=-Infinity;
+  for (const s of route.segments) {
+    const dx=plot.x-s.x,dz=plot.z-s.z,along=dx*s.dx+dz*s.dz;
+    const radius=reach+animal.size*(group.anyElite ? WAVE.eliteSize : 1);
+    const half=Math.sqrt(radius**2-(dx*s.dz-dz*s.dx)**2);
+    const lo=Math.max(0,along-half), hi=Math.min(s.end-s.start,along+half);
+    if (hi>=lo) { enter=Math.min(enter,s.start+lo); exit=Math.max(exit,s.start+hi); }
+  }
+  return exit>enter ? {...group,enter:enter/speed,exit:exit/speed} : null;
+}
+function bodiesAt(files,t,plot,b,mode,secondaryReach) {
+  const bodies=[];
+  for (const g of files) {
+    for (const slot of g.slots) {
+      const age=t-slot.at;
+      if (age>g.exit) continue;
+      if (age<g.enter || bodies.length>=WAVE.fieldLimit) break;
+      const elite=slot.elite, d=age*g.speed;
+      const e=sampleRoute(g.route,d,{});
+      const distance=Math.sqrt(dist2(plot,e)), size=g.animal.size*(elite?WAVE.eliteSize:1);
+      if (distance>secondaryReach+size) continue;
+      const primary=distance<=b.range+size && distance>=b.minRange-size;
+      const hp=elite?g.eliteHp:g.hp;
+      const burrow=g.type==='mole' && t%(g.animal.ability.dig+g.animal.ability.peek)<g.animal.ability.dig;
+      Object.assign(e,{primary,hidden:burrow,type:g.type,elite,flying:g.flying,size,hp,maxHp:hp,armor:g.animal.armor,distance,
+        left:g.route.length-d,seconds:g.speed ? g.exit-g.enter : Infinity,speed:g.speed,age,group:g});
+      e.score=mode==='strong' ? -hp : mode==='close' ? distance : mode==='last' ? -e.left : e.left;
+      bodies.push(e);
+    }
+  }
+  return bodies.sort((a,b)=>a.score-b.score);
+}
+
+// Expected HP removed, including crits and each body's remaining HP within this volley.
+// Poison ticks use their own damage type and cannot crit or inherit a sting's prey multiplier.
+function damage(c,b,e,amount,dot=false) {
+  const type=dot?'poison':b.dtype, table=DAMAGE[type];
+  const prey=!dot && b.hunt && huntable(e,b.hunt.tags) ? b.hunt.mul : 1;
+  const rolling=e.group.animal.ability;
+  const roll=e.type==='hedgehog' && e.age>=rolling.interval && e.age%rolling.interval<rolling.duration;
+  const raw=amount*matchupOf(e,type)*prey*(roll?table.rolling:1)*(1+b.melt+
+    (e.group.animal.boss?(c.special.bossHunter??0)*PERK_RULE.bossHunter:0));
+  const armor=e.armor*(1-b.armorPierce)*table.armor;
+  const net=x=>Math.min(e.hp,Math.max(x*table.floor,x-armor));
+  return dot ? net(raw) : (1-b.crit)*net(raw)+b.crit*net(raw*STATUS.critMul);
+}
+// A stationary nominal target at the shell centre is a special case of this same shard annulus.
+// Integrate the arc that covers a body at each of four radii (uniform radius, uniform angle).
+function shardChance(offset,radius,scatter) {
+  if (!offset) return Math.max(0,Math.min(1,(radius/scatter-FLIGHT.shardMinR)/FLIGHT.shardSpread));
+  let chance=0;
+  for (let i=0;i<4;i++) {
+    const r=scatter*(FLIGHT.shardMinR+(i+0.5)*FLIGHT.shardSpread/4);
+    const cosine=(offset**2+r*r-radius**2)/(2*offset*r);
+    chance+=Math.acos(Math.max(-1,Math.min(1,cosine)))/(4*Math.PI);
+  }
+  return chance;
+}
+function volley(c,plot,family,b,bodies) {
+  const groundPulse=family==='fountain' && b.id!=='jet', trap=family==='trap';
+  const targets=bodies.filter(e=>e.primary && (b.air || !e.flying) && (!e.hidden || trap || groundPulse));
+  const first=targets[0];
+  if (!first) return 0;
+  let sum=0;
+  const area=b.splash>0 || family==='shroom' || b.beam || groundPulse;
+  const deal=(e,amount,chance=1)=>{
+    const removed=damage(c,b,e,amount*(e.hidden && area ? STATUS.hiddenAreaDamage : 1))*chance;
+    sum+=removed; e.hp-=removed;
+  };
+  if (family==='cannon') {
+    const flight=first.distance/FLIGHT.speed[b.id==='mortar'?'mortar':'chestnut'];
+    for (const e of bodies) if (!e.flying) {
+      // Ballistic shells land where the front animal stood at launch.
+      const at=sampleRoute(e.group.route,Math.min(e.group.route.length,e.group.route.length-e.left+flight*e.speed),{});
+      const offset=Math.sqrt(dist2(at,first));
+      if (offset<=b.splash+e.size) deal(e,b.dmg);
+      if (b.burst && e.hp>0) {
+        const chance=shardChance(offset,b.burst.splash+e.size,b.splash);
+        for (let i=0;i<b.burst.count;i++) deal(e,b.burst.dmg,chance);
+      }
+      if (c.special.shrapnel && e.hp>0) {
+        const chance=shardChance(offset,stat(c,family,'splash',FLIGHT.shrapnelSplash)+e.size,b.splash);
+        for (let i=0;i<PERK_RULE.shards+c.special.shrapnel-1;i++) deal(e,b.dmg*PERK_RULE.shardDmg,chance);
+      }
+    }
+  } else if (family==='shroom') {
+    let e=first;
+    const used=new Set();
+    for (let i=0;e && i<b.chains;i++) {
+      used.add(e);
+      const amount=b.dmg*STATUS.chainFalloff**i;
+      if (b.splash) {
+        for (const other of bodies) if (dist2(e,other)<=(b.splash+other.size)**2) deal(other,amount);
+      } else deal(e,amount);
+      let next=null, nearest=Infinity;
+      for (const other of bodies) if (!used.has(other) && other.hp>0) {
+        const d=dist2(e,other);
+        if (d<nearest && d<=(b.jump+other.size)**2) { nearest=d; next=other; }
+      }
+      e=next;
+    }
+  } else if (b.beam) {
+    const beams=[first,...bodies.filter(e=>e!==first && e.primary)].slice(0,b.beam.beams);
+    for (const e of beams) {
+      const cold=damage(c,b,e,b.dmg/4);
+      const lock=Math.min(e.seconds,e.hp/Math.max(0.001,cold*b.rate));
+      // The first tick is cold. A long lock spends half the ramp at partial heat.
+      const ramp=b.beam.rampTime, time=Math.max(0,lock-1/b.rate);
+      const heat=time<=ramp ? time/(2*ramp) : 1-ramp/(2*time);
+      deal(e,b.dmg/4*(1+heat*(b.beam.mult-1)));
+    }
+  } else if (b.bees) {
+    const n=b.id==='queen'?Math.min(b.bees,targets.length):1;
+    for (let i=0;i<n;i++) {
+      const e=targets[i], stings=Math.ceil((b.bees-i)/n);
+      for (let j=0;j<stings;j++) deal(e,b.dmg);
+      if (e.hp<=0) continue;
+      const volleys=Math.max(1,Math.min(e.seconds*b.rate,e.maxHp/Math.max(1,e.maxHp-e.hp)));
+      const stacks=Math.min(b.poisonMax,stings*(1+volleys)/2);
+      sum+=damage(c,b,e,b.poison*stacks/b.rate,true);
+    }
+  } else if (groundPulse || b.pop) {
+    const victims=groundPulse?targets:bodies;
+    for (const e of victims) if (!e.flying && (groundPulse || dist2(e,first)<=(b.pop+e.size)**2)) deal(e,b.dmg);
+  } else if (b.pierce>1) {
+    deal(first,b.dmg);
+    const dx=(first.x-plot.x)/(first.distance||1),dz=(first.z-plot.z)/(first.distance||1);
+    const pierced=[];
+    for (const e of bodies) if (!e.flying && e!==first) {
+      const x=e.x-plot.x,z=e.z-plot.z,along=x*dx+z*dz;
+      const nearest=Math.min(b.range,Math.max(0,along));
+      if ((x-nearest*dx)**2+(z-nearest*dz)**2<=(e.size+0.2)**2) pierced.push({e,along});
+    }
+    pierced.sort((a,b)=>a.along-b.along);
+    for (const {e} of pierced.slice(0,b.pierce-1)) deal(e,b.dmg);
+  } else {
+    let e=first;
+    for (let i=0;e && i<b.shots;i++) {
+      deal(e,b.dmg);
+      if (e.hp<=0) e=targets.find(other=>other.hp>0 && dist2(other,e)<=(FLIGHT.retarget+other.size)**2);
+    }
+  }
+  const extra=family==='sling' ? 1+c.doubleShot : trap ? 1/(1-c.doubleShot) : 1;
+  return sum*Math.min(b.rate,1/DT)*extra;
+}
+function forecast(c,plot,family,b,groups,mode) {
+  // The primary must be in reach. Arcs and shell fragments can continue into the next file outside it.
+  const shardRadius=Math.max(b.burst?.splash??0,c.special.shrapnel && family==='cannon' ? stat(c,family,'splash',FLIGHT.shrapnelSplash) : 0);
+  const scatter=shardRadius ? (FLIGHT.shardMinR+FLIGHT.shardSpread)*b.splash+shardRadius : 0;
+  const secondaryReach=b.range+Math.max(b.splash,b.pop,scatter,(b.chains-1)*b.jump,b.pierce>1?0.2:0);
+  const files=groups.map(g=>passing(plot,secondaryReach,g)).filter(Boolean);
+  const windows=[];
+  for (const g of files) {
+    let window=null;
+    for (const {at} of g.slots) {
+      const lo=at+g.enter, hi=at+g.exit;
+      if (window && lo<=window[1]) window[1]=hi;
+      else windows.push(window=[lo,hi]);
+    }
+  }
+  windows.sort((a,b)=>a[0]-b[0]);
+  const merged=[];
+  for (const w of windows) {
+    const last=merged.at(-1);
+    if (last && w[0]<=last[1]) last[1]=Math.max(last[1],w[1]); else merged.push(w);
+  }
+  const span=merged.reduce((s,[lo,hi])=>s+hi-lo,0);
+  if (!span) return 0;
+  let sum=0, active=0, index=0, offset=0;
+  for (let i=0;i<samples;i++) {
+    const at=span*(i+0.5)/samples;
+    while (index+1<merged.length && at-offset>merged[index][1]-merged[index][0]) {
+      offset+=merged[index][1]-merged[index][0]; index++;
+    }
+    const bodies=bodiesAt(files,merged[index][0]+at-offset,plot,b,mode,secondaryReach);
+    // A card cannot help while only flyers or buried animals pass its plot. Their time
+    // counts in the forecast; a built tower's measured clock uses legal targets only.
+    if (bodies.some(e=>e.primary)) { sum+=volley(c,plot,family,b,bodies); active++; }
+  }
+  return active ? Math.round(sum/active*10)/10 : 0;
+}
+
+export function expectedDps(c,plot,family,b,variant='build',base=null,mode=TOWERS[family].target) {
+  if (!plot || !b.rate) return 0;
+  const w=c.s.wave, index=w.next??w.latest, next=w.next!=null;
+  if (!index || !c.data.WAVES) return 0;
+  let cache=c.damageForecast;
+  if (cache?.wave!==w || cache.index!==index || cache.rev!==c.revision || cache.next!==next || cache.difficulty!==c.s.difficulty) {
+    cache=c.damageForecast={wave:w,index,rev:c.revision,next,difficulty:c.s.difficulty,rows:new Map(),
+      groups:traffic(c,index,next?w.nextMod:w.mod,next?w.nextSurge:w.surge,next?w.nextChampions??[]:c.currentChampions??[])};
+  }
+  const key=plot.id+'/'+family+'/'+variant, row=cache.rows.get(key);
+  if (row && row.base===base && row.mode===mode) return row.value;
+  const value=forecast(c,plot,family,b,cache.groups,mode);
+  cache.rows.set(key,{base,mode,value});
+  return value;
+}

@@ -240,6 +240,7 @@ test('a walk-up builds the highlighted card, lets you swap, then upgrades normal
   const mirror=choices.find(o=>o.family==='mirror'), option=cards[choices.indexOf(mirror)];
   assert.equal(mirror.heatTime,TOWERS.mirror.levels[0].beam.rampTime);
   assert.equal(option.querySelector('.ag-role').textContent,mirrorAdvice(mirror.heatTime));
+  assert.match(option.querySelector('.ag-income').textContent,/다음 웨이브 예상 초당 피해 .*도토리 100당/);
   const money=s.money;
   sim.step(.25);
   assert.equal(s.towers[0].type,advised.family);
@@ -259,6 +260,16 @@ test('a walk-up builds the highlighted card, lets you swap, then upgrades normal
   tray.refresh(s,sim);
   assert.equal(root.querySelector('.ag-build-list'),undefined);
   assert.ok(root.querySelector('.ag-tower-stats').firstChild.textContent.replaceAll('\u00a0',' ').includes(mirrorAdvice(info.heatTime)));
+  const stats=root.querySelector('.ag-tower-stats');
+  assert.match(stats.firstChild.textContent.replaceAll('\u00a0',' '),/다음 웨이브 예상 초당 피해/);
+  assert.ok(root.querySelector('.ag-run-total').hidden);
+  tray.refresh(s,{...sim,towerInfo:id=>({...sim.towerInfo(id),measuredDps:13,measuredDamage:13,targetSeconds:1,
+    chapterDamage:13,chapterKills:1,dmgDealt:26,kills:2})});
+  assert.match(stats.firstChild.textContent.replaceAll('\u00a0',' '),/실제 초당 피해 13/);
+  assert.match(root.querySelector('.ag-sample-note').textContent,/깎은 체력 13 ÷ 적이 사거리에 있던 1초/);
+  assert.equal(stats.children.find(n=>n.textContent==='이번 스테이지 깎은 체력 13 · 처치 1').hidden,false);
+  assert.equal(root.querySelector('.ag-run-total').textContent,'이번 판 전체 · 깎은 체력 26 · 처치 2');
+  assert.equal(root.querySelector('.ag-run-total').hidden,false);
   const upgrade=root.find(n=>n.tag==='button' && n.classList.contains('ag-upgrade'));
   s.money=100000;
   tray.refresh(s,sim);upgrade.click();
@@ -461,6 +472,10 @@ test('a full mobile number pool preserves blast sums, boss hits, bites, purchase
   ns.setBudget(true, 1);
   ns.resize(390, 844);
   assert.equal(ns.el.width, 390);
+  ns.add(999,0.3,1,1,2,'normal');
+  ns.update(1/60); ns.draw();
+  assert.ok(labels.includes('0.3'));
+  ns.update(2); ns.draw();
   const blast = {x: 1, z: 2};
   for (let id = 0; id < 250; id++) {
     ns.add(id, 1, 1, 1, 2, 'normal');

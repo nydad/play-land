@@ -332,6 +332,18 @@ function fire(c,t,b,e,elapsed,swarm) {
     }
   }
 }
+// Count cooldown and disabled time too if a legal primary target is present. A live witness
+// usually lasts many ticks. The grid stops at the first replacement and reuses its output.
+function countTargetTime(c,t,m) {
+  if (!c.s.enemies.length) return;
+  m.acceptTarget??=e=>e.hp>0 && (m.base.air || !e.flying) &&
+    (!e.hidden || e.revealed || t.type==='trap' || (t.type==='fountain' && m.base.id!=='jet')) &&
+    (!m.base.minRange || dist2(t,e)>=Math.max(0,m.base.minRange-e.size)**2);
+  let e=m.witness;
+  if (!e || c.enemyById.get(e.id)!==e || !m.acceptTarget(e) || dist2(t,e)>(t.range+e.size)**2)
+    e=m.witness=c.grid.near(t.x,t.z,t.range,c.targets,1,m.acceptTarget)[0];
+  if (e) m.targetTicks++;
+}
 export function act(c) {
   const h=c.s.hero;
   c.heroCooldown-=DT;
@@ -352,15 +364,18 @@ export function act(c) {
   }
   for (let i=0;i<c.s.towers.length;i++) {
     const t=c.s.towers[i], m=towerMemory(c,t), b=m.base;
-    if (t.stunned || t.disabled) { t.targetId=null; t.beams.length=0; continue; }
+    if (t.stunned || t.disabled) {
+      if (b.rate) countTargetTime(c,t,m);
+      t.targetId=null; t.beams.length=0; continue;
+    }
     if (!b.rate) continue;
     // The rally horn adds to the hero's own cheer (v2.1).
     const speed=(1+(t.cheered?c.cheer:0)+(c.s.hero.rallyT>0?RALLY.rate:0))*(t.overdrive?1+CRATE.rate:1)*(c.s.fever.t?FEVER.rate:1);
     // Cooldown is measured in attack cycles, so aura changes apply immediately.
     m.cooldown-=DT*b.rate*speed;
-    if (m.cooldown>1e-9) continue;
+    if (m.cooldown>1e-9) { countTargetTime(c,t,m); continue; }
     // v2.1 leaf trap: a full stock keeps the cooldown at 0, so a popped trap is replaced on the next tick.
-    if (t.type==='trap') { m.cooldown=lay(c,t,b) ? Math.max(-DT*b.rate*speed,m.cooldown)+1 : 0; continue; }
+    if (t.type==='trap') { countTargetTime(c,t,m); m.cooldown=lay(c,t,b) ? Math.max(-DT*b.rate*speed,m.cooldown)+1 : 0; continue; }
     // A self-centered water pulse needs no target lock; even a hidden ground
     // animal can be inside it. Jets still acquire a visible primary target.
     const pulse=t.type==='fountain' && b.id!=='jet';
@@ -368,6 +383,7 @@ export function act(c) {
     const e=swarm ? swarm[0] : select(c,t,t.range,t.targetMode,b.air,b.minRange,false,null,pulse);
     t.targetId=e && (!pulse || !e.hidden || e.revealed)?e.id:null;
     if (!e) { t.beams.length=0; m.cooldown=0; continue; }
+    m.witness=e; m.targetTicks++;
     t.yaw=Math.atan2(e.x-t.x,e.z-t.z);
     fire(c,t,b,e,t.fireT,swarm); t.fireT=0;
     m.cooldown=Math.max(-DT*b.rate*speed,m.cooldown)+1;

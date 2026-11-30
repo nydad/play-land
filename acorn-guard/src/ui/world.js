@@ -207,10 +207,8 @@ export function makeWorld(layer, tray, safe, project) {
       else if(info?.branchPending) tag='갈래 선택';
       else if(info) {
         // "강화 240 · 초당 피해 +56%" up close, "강화 240 · +56%" from afar (§20.12).
-        const nextDps=Number.isFinite(info.next?.dps) ? info.next.dps : info.nextPreview?.dps;
-        const pct=!(info.dps>0) ? 0 : Number.isFinite(info.next?.dpsGain) ? Math.round(info.next.dpsGain*100) :
-          nextDps>0 ? Math.round((nextDps/info.dps-1)*100) : 0;
-        tag='강화 '+Math.max(0,info.nextCost-info.paid)+(pct>0?(close?' · 초당 피해 +':' · +')+pct+'%':'');
+        const pct=Math.round((info.next?.dpsGain??0)*100);
+        tag='강화 '+Math.max(0,info.nextCost-info.paid)+(pct>0?(close?' · 예상 초당 피해 +':' · +')+pct+'%':'');
         // Trees: what the next level adds to each wave's harvest (§20.10), only up close.
         const more=info.family==='tree' && Number.isFinite(info.next?.yieldPerWave) && Number.isFinite(info.yieldPerWave) ?
           Math.round(info.next.yieldPerWave-info.yieldPerWave) : 0;

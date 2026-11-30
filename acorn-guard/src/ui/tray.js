@@ -17,8 +17,8 @@ const fullBranch=c=>c.limit!=null && c.count>=c.limit;
 const aims=info=>info.dps>0 && !(info.family==='fountain' && info.branchId!=='jet') && info.family!=='trap';
 const decimal=value=>Number(value.toFixed(1));
 const finite=v=>typeof v==='number' && Number.isFinite(v);
-export const mirrorAdvice=seconds=>'한 적을 오래 비추면 점점 세져요 · 긴 곧은 길과 보스에 좋아요 · 최대 위력까지 '+Number(seconds.toFixed(2))+'초';
-const per=v=>v>=10 ? String(Math.round(v)) : String(decimal(v));
+export const mirrorAdvice=seconds=>'한 마리를 '+Number(seconds.toFixed(2))+'초 비추면 가장 세져요';
+const per=v=>Math.abs(v)>=10 ? number(v) : String(decimal(v));
 const shortRoads=lanes=>[...lanes].sort(byRoad).map(id=>road(id).short).join('·');
 export function reachLine(placement) {
   if (!placement?.lanes.length) return '길에 안 닿아요';
@@ -56,7 +56,33 @@ function roleChips(node,family,source,branchId=source?.branchId) {
   return words;
 }
 
-function branchCard(c,choose,family,base) {
+function attackRole(family,b) {
+  if (b.id==='rapid') return '빠른 적과 하늘에 강해요';
+  if (b.id==='hornet' || b.id==='lens' || b.id==='coil') return '한 마리에 강해요';
+  if (b.id==='sniper' || b.id==='flip') return '갑옷에 강해요';
+  if (b.id==='freeze') return '주변 적을 함께 얼려요';
+  if (b.id==='jet' && b.targets===1) return '물줄기로 밀어내요';
+  if (b.id==='queen' || b.beams>1 || b.chains>1 || b.targets>1)
+    return '한 번에 최대 '+b.targets+'마리를 맞혀요';
+  if (b.id==='mortar') return '멀리서 갑옷 무리를 맞혀요';
+  if (b.splash || family==='cannon') return '몰려 있는 적을 함께 맞혀요';
+  return b.desc || b.role;
+}
+const shortSeconds=formatDecimal(2);
+function waveEstimate(wave,value) { return wave+' 예상 초당 피해 '+per(value); }
+function liveRate(info) { return '실제 초당 피해 '+per(info.measuredDps); }
+function showRecord(info,sampleNote,stageTotals,runTotals) {
+  const combat=info.family!=='tree', measured=finite(info.measuredDps);
+  const period=info.previousWave?'지난':'이번';
+  label(sampleNote,measured ? period+' 웨이브 기록이에요 · 깎은 체력 '+shortSeconds(info.measuredDamage)+' ÷ 적이 사거리에 있던 '+shortSeconds(info.targetSeconds)+'초' :
+    '적이 사거리에 들어오면 실제 피해를 보여 줘요');
+  visible(sampleNote,combat);
+  label(stageTotals,'이번 스테이지 깎은 체력 '+number(info.chapterDamage)+' · 처치 '+(info.chapterKills==null?'기록 없음':number(info.chapterKills)));
+  visible(stageTotals,combat);
+  label(runTotals,'이번 판 전체 · 깎은 체력 '+number(info.dmgDealt)+' · 처치 '+number(info.kills));
+  visible(runTotals,combat && (Math.round(info.chapterDamage)!==Math.round(info.dmgDealt) || info.chapterKills!==info.kills));
+}
+function branchCard(c,choose,family,base,wave) {
   const b=button('',choose,'ag-branch');
   b.setAttribute('aria-keyshortcuts',c.key==='A'?'Q':'E');
   b.disabled=fullBranch(c);
@@ -70,14 +96,8 @@ function branchCard(c,choose,family,base) {
     el('span','',traits.join(' · ') || '수확'));
   let output=c.utility;
   if(damage) {
-    const perTarget=c.dpsNote?' ('+c.dpsNote+')':'';
-    output='초당 '+c.dps+perTarget+' × '+(c.splash?'맞은 수':c.targets+'마리');
-    if(c.targets>1) {
-      // Chains lose power at each jump and split bees share their direct damage.
-      output=Math.abs(c.dps*c.targets-c.dpsTotal)<0.11 ? output+' = '+c.dpsTotal :
-        c.targets+'마리 합계 · 초당 '+c.dpsTotal+perTarget;
-    }
-    if(finite(c.gainPerHundred) && c.gainPerHundred>0) output+=' · 도토리 100당 +'+per(c.gainPerHundred);
+    output=waveEstimate(wave,c.expectedDps);
+    if(finite(c.gainPerHundred)) output+=' · 도토리 100당 '+(c.gainPerHundred>0?'+':'')+per(c.gainPerHundred);
   } else if(family==='tree' && finite(c.yieldPerWave)) {
     // Tree branches: what the branch adds per wave and how fast it repays (§20.10, D8).
     const bonus=(c.utility||'').split(' · ').filter(part=>part.startsWith('보너스'));
@@ -88,9 +108,9 @@ function branchCard(c,choose,family,base) {
   // A branch can change the family's matchups (D1), so its card says what it is good against.
   const matchups=el('span','ag-roles ag-branch-roles');
   if(family && family!=='tree') roleChips(matchups,family,c,c.id);
-  b.append(art(c.id),el('b','',c.name),el('small','ag-branch-desc',keepTogether(c.desc)),chips,matchups,
+  b.append(art(c.id),el('b','',c.name),el('small','ag-branch-desc',keepTogether(damage?attackRole(family,c):c.desc)),chips,matchups,
     el('span','ag-branch-output',keepTogether(output)),price);
-  // The branch that answers this chapter's coming threats on this tower's lanes (sim branchAdvice).
+  // Both branches cost the same. The ribbon compares their forecasts.
   if(c.recommended) b.append(el('span','ag-build-ribbon ag-branch-ribbon','추천'));
   return b;
 }
@@ -127,7 +147,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
   root.dataset.widget='';
   root.setAttribute('aria-label','초소 관리');
   root.append(heading,body);
-  let slots=[],portrait,details,roleLine,starRow,preview,hint,compare,progress,branches,sellBtn,targetBtn,upgradeBtn;
+  let slots=[],portrait,details,stageTotals,runTotals,sampleNote,lanesLine,roleLine,starRow,preview,hint,compare,progress,branches,sellBtn,targetBtn,upgradeBtn;
   let buildRow=null,towerNodes=null;
   function clearHold() {
     clearTimeout(hold);
@@ -213,6 +233,8 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       const words=o.family==='tree' ? '' : roleChips(chips,o.family,o);
       if(words) b.setAttribute('aria-description',words);
       const income=el('small','ag-income');
+      const record=el('small','ag-card-record'), note=el('small'), stage=el('span'), run=el('small','ag-run-total');
+      record.append(note,stage,run);
       const price=el('span','ag-price');
       price.append(art('acorn'),el('b','',number(o.cost)));
       const why=el('small','ag-reason');
@@ -220,9 +242,9 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       const lanes=el('small','ag-lanes');
       // v2.1 answers (sim options): this card answers a threat of the next wave that nobody answers yet.
       const need=el('small','ag-need','지금 필요');
-      b.append(need,chips,income,lanes,reach,price,why); row.append(b);
+      b.append(need,chips,income,record,lanes,reach,price,why); row.append(b);
       b.setAttribute('aria-keyshortcuts',String(index+1));
-      return {b,why,price,reach,ribbon,income,chips,lanes,need,role};
+      return {b,why,price,reach,ribbon,income,record,note,stage,run,chips,lanes,need,role};
     });
     return row;
   }
@@ -232,7 +254,9 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     details=el('div','ag-tower-stats');
     roleLine=el('span','ag-roles');
     starRow=el('span','ag-starups');
-    details.append(el('b'),el('span'),el('small','ag-lanes'),roleLine,starRow);
+    stageTotals=el('span'); runTotals=el('small','ag-run-total'); sampleNote=el('small','ag-sample-note');
+    lanesLine=el('small','ag-lanes');
+    details.append(el('b'),sampleNote,stageTotals,runTotals,lanesLine,roleLine,starRow);
     const next=el('div','ag-upgrade');
     preview=el('b'); hint=el('small');progress=meter();compare=el('small','ag-compare');
     next.append(preview,progress,hint,compare);summary.append(portrait,details,next);
@@ -268,14 +292,14 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
   // The upgrade line: "강화 240 · 초당 피해 +56%" (§20.12), or the range/yield it buys.
   function upgradeText(info,next) {
     const remaining=Math.max(0,info.nextCost-info.paid);
-    const nextDps=finite(next?.dps) ? next.dps : info.nextPreview?.dps;
+    const nextDps=next?.expectedDps ?? info.nextPreview?.expectedDps;
     let gain='';
     if(info.family==='tree') {
       gain=' · '+treeLine(info.yieldPerWave,next.yieldPerWave,next.paybackWaves,info.wavesLeft);
-    } else if(info.dps>0 && (finite(next?.dpsGain) || nextDps>0)) {
+    } else if(info.expectedDps>0 && finite(nextDps)) {
       // dpsGain is a fraction of throughput (chains and beams count every target).
-      const pct=Math.round((finite(next?.dpsGain) ? next.dpsGain : nextDps/info.dps-1)*100);
-      if(pct>0) gain=' · 초당 피해 +'+pct+'%';
+      const pct=Math.round((finite(next?.dpsGain) ? next.dpsGain : nextDps/info.expectedDps-1)*100);
+      if(pct) gain=' · 예상 초당 피해 '+(pct>0?'+':'')+pct+'%';
     }
     if(!gain) {
       const reach=finite(next?.rangeGain) ? next.rangeGain : finite(next?.range) && finite(info.range) ? next.range-info.range : 0;
@@ -284,19 +308,20 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     return '강화 '+number(remaining)+gain;
   }
   // "도토리 100당 초당 피해 12 (새로 짓기 11)" (§20.12): D17 compares the upgrade's marginal
-  // ΔDPS per acorn with a new Lv1 build; mirrors and hives assume full heat or poison.
+  // expected gain per acorn with a new Lv1 build on the same plot.
   function compareText(sim,info,next) {
     if(!(info.dps>0)) return '';
     const marginal=finite(next?.gainPerHundred) ? next.gainPerHundred : null;
     const own=marginal ?? (finite(next?.perHundred) ? next.perHundred : finite(info.perHundred) ? info.perHundred : null);
     if(own==null) return '';
     const fresh=sim.buildPerHundred(plotId,info.family);
-    const text='도토리 100당 초당 피해 '+per(Math.max(0,own))+(finite(fresh)?' (새로 짓기 '+per(fresh)+')':'')+(info.dpsNote?' · '+info.dpsNote:'');
-    return next ? '강화하면 '+text : text;
+    const text='도토리 100당 예상 초당 피해 '+per(own)+(finite(fresh)?' (새로 짓기 '+per(fresh)+')':'');
+    return next ? '강화하면 '+text : '이 초소에 쓴 '+text;
   }
   function refresh(s,sim) {
     const p=s.plots.find(p=>p.id===s.hero.padPlotId);
     if(!p?.open) {close();return;}
+    const wave=s.wave.next!=null?'다음 웨이브':'이번 웨이브';
     const nextMode=p.towerId==null?'build':!p.orchard && s.hero.swapTowerId===p.towerId?'swap':'tower';
     const changed=mode!==nextMode || plotId!==p.id || towerId!==p.towerId;
     if(changed) {
@@ -345,7 +370,13 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
         // v2 orchards: an orchard plot offers only the tree card, a road plot never offers it.
         visible(slot.b,!o.misplaced);
         const tree=o.family==='tree';
-        label(slot.income,tree?treeLine(0,o.yieldPerWave,o.paybackWaves,o.wavesLeft):'');visible(slot.income,tree);
+        const built=!tree && info?.family===o.family;
+        const estimate=waveEstimate(wave,built?info.expectedDps:o.expectedDps)+' · 도토리 100당 '+per(built?info.perHundred:o.perHundred);
+        const output=tree ? treeLine(0,o.yieldPerWave,o.paybackWaves,o.wavesLeft) :
+          built && finite(info.measuredDps) ? liveRate(info) : estimate;
+        label(slot.income,output);
+        visible(slot.record,built);
+        if (built) showRecord(info,slot.note,slot.stage,slot.run);
         visible(slot.reach,o.covers===false);
         flag(slot.b,'short-reach',o.covers===false);
         const lanes=tree || o.covers===false ? '' : reachLine(o.placement);
@@ -357,7 +388,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
         const why=o.locked?'잠겨 있어요':o.limitReached?(tree?'나무는 한 그루만 심어요':'더 못 세워요'):!o.affordable?'도토리 '+number(o.shortfall)+'개 더':'';
         label(slot.why,why); visible(slot.why,!!why);
         const action=info ? o.family===family?'현재 초소':'초소 바꾸기' : '카드 선택';
-        const name=[o.name,action,'도토리 '+number(o.cost)+'개',why].filter(Boolean).join(' · ');
+        const name=[o.name,action,'도토리 '+number(o.cost)+'개',!tree && output,why].filter(Boolean).join(' · ');
         if(slot.b.getAttribute('aria-label')!==name) slot.b.setAttribute('aria-label',name);
         flag(slot.b,'unavailable',!!why);
         label(slot.price.lastChild,number(o.cost));
@@ -382,7 +413,8 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     lucky.title=info.stars ? '행운 별 '+info.stars+'개 · 피해 +'+15*info.stars+'%' : '';
     const face=info.branchId || info.family;
     if(face!==faceKey) {portrait.replaceChildren(art(face));faceKey=face;}
-    const attack=info.dps>0?'초당 피해 '+(Math.round(info.dps*10)/10)+(info.dpsNote?' · '+info.dpsNote:''):'';
+    const measured=finite(info.measuredDps);
+    const attack=info.dps>0 ? measured ? liveRate(info) : waveEstimate(wave,info.expectedDps) : '';
     // The sim's utility text names the raw data yield; the cards and the upgrade line use the
     // chapter-scaled yieldPerWave (§20.10, D8), so the panel says the same number.
     let utility=info.utility || '';
@@ -390,10 +422,10 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     if(info.family==='tree' && finite(info.yieldPerWave))
       utility=utility.replace(/웨이브마다 도토리 [\d.,]+/,'웨이브당 평균 수확 '+harvestNumber(info.yieldPerWave));
     label(details.firstChild,keepTogether([attack,utility].filter(Boolean).join(' · ')));
-    label(details.children[1],'이번 판 피해 '+number(info.dmgDealt)+' · 처치 '+number(info.kills));
+    showRecord(info,sampleNote,stageTotals,runTotals);
     const where=[info.family!=='tree' && reachLine(info.placement),info.high && HILL].filter(Boolean).join(' · ');
-    label(details.children[2],where);visible(details.children[2],!!where);
-    flag(details.children[2],'hill',!!info.high);
+    label(lanesLine,where);visible(lanesLine,!!where);
+    flag(lanesLine,'hill',!!info.high);
     const roleStamp=info.family+'|'+info.branchId+'|'+(info.strong||'')+'|'+(info.weak||'');
     if(roleStamp!==roleKey) {
       roleKey=roleStamp;
@@ -433,7 +465,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     const versus=compareText(sim,info,paying?next:null);
     // (keepTogether: at 740×360 this line broke inside '(새로 짓기 20)' and started a line with '· 밟을 때'.)
     label(compare,keepTogether(versus)); visible(compare,!!versus);
-    const stamp=choice?.length ? JSON.stringify(choice) : '';
+    const stamp=choice?.length ? wave+JSON.stringify(choice) : '';
     visible(branches,!!stamp);
     if(stamp!==branchId) {
       // A branch is picked: the sheet shows the new level from its top. On a 320×568 phone the cards sit below the
@@ -441,7 +473,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       if(branchId && !stamp) {body.scrollTop=0;previewKey=null;onBuildPreview?.(null,0);}
       branchId=stamp;
       branches.replaceChildren();
-      for(const c of choice || []) branches.append(branchCard(c,()=>branch(c.key),info.family,info));
+      for(const c of choice || []) branches.append(branchCard(c,()=>branch(c.key),info.family,info,wave));
     }
     for(const card of branches.children) {
       const pressed=String(card.dataset.branch===previewKey);

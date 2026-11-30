@@ -439,7 +439,10 @@ html, body {
 .ag-build-card.unavailable > .ag-art { filter: saturate(.55); }
 .ag-tower-summary { display: grid; align-items: center; grid-template-columns: 49px 1fr 1.25fr; gap: 8px; }
 .ag-tower-portrait .ag-art { width: 49px; height: 49px; }
-.ag-tower-stats,.ag-upgrade { display: grid; gap: 4px; }
+.ag-tower-stats,.ag-upgrade { display:grid; min-width:0; gap:4px; overflow-wrap:anywhere; }
+.ag-tower-stats :is(.ag-run-total,.ag-sample-note) {color:#644936;font-size:11px;line-height:1.2;}
+.ag-card-record {display:grid;gap:2px;font-size:11px;color:#644936;}
+.ag-branch-output,.ag-income,.ag-card-record {max-width:100%;overflow-wrap:anywhere;}
 .ag-tower-stats span,.ag-upgrade small { color: #644936; font-size: 13px; }
 .ag-upgrade .ag-meter > i { background: var(--gold); }
 .ag-tower-actions,.ag-branches { display: flex; gap: 8px; margin-top: 6px; padding: 0 2px 4px; }
@@ -906,7 +909,7 @@ html, body {
   /* Keep the price and shortfall in view above the longer matchup and road details. */
   .ag-build-card > .ag-art {width:30px;height:30px;}
   .ag-build-card > :is(.ag-art,b,.ag-price,.ag-reason) {order:-1;}
-  .ag-build-card[aria-pressed] > .ag-role {display:none;}
+  .ag-build-card[aria-pressed] > .ag-role {font-size:11px;line-height:1.12;}
   .ag-tray-body:has(.ag-build-list) {max-height:42dvh;}
   /* The call button's overlap line wraps, leaving the forecast its roads. */
   #ui .ag-call {max-width:150px;white-space:normal;text-align:center;}

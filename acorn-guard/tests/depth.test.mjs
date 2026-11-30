@@ -6,6 +6,8 @@ import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { PERKS } from '../src/data/perks.js';
 import { forest } from '../src/sim/_fixtures/forest.js';
+import { duel } from '../tools/tower-duel.mjs';
+import { recommendedBuild } from '../src/sim/towers.js';
 import { MAP } from '../src/data/map.js';
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} differs from ${b}`);
@@ -480,4 +482,84 @@ test('depth 11 - hints follow uncovered preview lanes and upgraded air or trap r
   assert.doesNotMatch(hints('trap',5,'B','hidden',['N'],trapReach),/두더지/);
   assert.match(hints('trap',5,'B','hidden',['N','E'],4),/두더지/);
   assert.match(hints('trap',4,'A','flying',['N'],4),/하늘/);
+});
+
+test('single-target panel agrees with sustained HP removed in the duel for every level and branch',()=>{
+  for (const family of TOWER_ORDER.filter(f=>f!=='tree')) for (let level=1;level<=5;level++) {
+    for (const key of level<4?[null]:['A','B']) {
+      const {panel,expected,dps}=duel('single',family,level,key,90);
+      assert.ok(dps>0 && Math.abs(expected/dps-1)<=0.15,`${family} Lv${level} ${key}: forecast ${expected} vs ${dps}`);
+      assert.ok(dps>0 && Math.abs(panel/dps-1)<=0.15,`${family} Lv${level} ${key}: ${panel} vs ${dps}`);
+    }
+  }
+});
+
+test('forecast prices distinct beams, falling chains and road traffic in the coming wave',()=>{
+  const dense={...group('mouse'),count:12,interval:0.09};
+  const data=field([group('weasel')],[dense]);
+  data.TUNING.chapterHpMul=[1000];
+  for (const [family,key] of [['mirror','B'],['shroom','A']]) {
+    const sim=game(data,[[family,5,key]]), t=sim.state.towers[0];
+    const {dps,expectedDps}=sim.towerInfo(t.id);
+    assert.ok(expectedDps>2*dps,`${family}: ${expectedDps} vs ${dps}`);
+    const onlyElsewhere=game(field([group('ant','E')],[{...dense,path:'E'}]),[[family,5,key]]);
+    assert.equal(onlyElsewhere.towerInfo(onlyElsewhere.state.towers[0].id).expectedDps,0);
+  }
+});
+
+test('rapid beats mortar on isolated runners and loses to mortar on a dense ant road',()=>{
+  for (const [animals,winner] of [[group('weasel'),'sling'],[{...group('ant'),count:150,interval:0.02},'cannon']]) {
+    const data=field([animals],[animals]);
+    data.TUNING.speedMul=[1.5];
+    const rows=[['sling','B'],['cannon','A']].map(([family,key])=>{
+      const sim=game(data,[[family,5,key]]), info=sim.towerInfo(sim.state.towers[0].id);
+      const card=sim.buildOptions('P0').find(o=>o.family===family);
+      near(card.perHundred,Math.round(card.expectedDps/card.cost*1000)/10);
+      return {...info,affordable:true};
+    });
+    assert.equal(recommendedBuild(rows),winner);
+    assert.ok(rows.find(o=>o.family===winner).perHundred>rows.find(o=>o.family!==winner).perHundred,JSON.stringify(rows.map(o=>[o.family,o.expectedDps,o.perHundred])));
+  }
+});
+
+test('wave DPS uses only in-range ticks and retains the last reading through the break and reload',()=>{
+  const data=field([group('ant')],[{...group('mouse'),delay:4}]);
+  data.jackpots=false;
+  const sim=game(data,[['cannon',5,'A']]), s=sim.state, tower=s.towers[0];
+  const read=()=>sim.towerInfo(tower.id);
+  assert.equal(read().measuredDps,null);
+  let ticksInRange=0, credited=0;
+  for (let i=0;i<600 && s.phase!=='countdown';i++) {
+    sim.step(DT);
+    const events=sim.drainEvents();
+    if (events.some(e=>e.type==='spawn') || s.enemies.length || events.some(e=>e.type==='kill')) ticksInRange++;
+    credited+=events.filter(e=>e.type==='hit' || e.type==='dot').reduce((sum,e)=>sum+e.dmg,0);
+  }
+  assert.ok(ticksInRange>1);
+  near(credited,ENEMIES.ant.hp);
+  near(read().targetSeconds,ticksInRange*DT);
+  near(read().measuredDps,credited/(ticksInRange*DT));
+  assert.deepEqual([read().chapterDamage,read().chapterKills,s.stats.chapterStats.mvp.dmgDealt],[credited,1,credited]);
+  ticks(sim,30);
+  near(read().targetSeconds,ticksInRange*DT);
+  cmd(sim,'callWave');
+  assert.equal(read().previousWave,true);
+  near(read().measuredDps,credited/(ticksInRange*DT));
+  const resumed=createSim({data,save:sim.save()});
+  near(resumed.towerInfo(tower.id).measuredDps,read().measuredDps);
+  for (let i=0;i<600 && read().chapterKills<2;i++) sim.step(DT);
+  assert.equal(read().previousWave,false);
+  assert.equal(read().chapterKills,2);
+  near(read().measuredDps,(read().chapterDamage-credited)/read().targetSeconds);
+});
+
+test('a legacy checkpoint retains stage damage and never assigns run kills to the wrong stage',()=>{
+  const data=field(), save=game(data,[['hive',5,'A']]).save();
+  const saved=save.checkpoints.wave.towers[0];
+  Object.assign(saved,{chapterDamage:113,dmgDealt:513,kills:7});
+  let info=createSim({data,save}).towerInfo(saved.id);
+  assert.deepEqual([info.chapterDamage,info.chapterKills,info.kills,info.measuredDps],[113,null,7,null]);
+  saved.chapterDamage=513;
+  info=createSim({data,save}).towerInfo(saved.id);
+  assert.equal(info.chapterKills,7);
 });

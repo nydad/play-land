@@ -307,13 +307,13 @@ test('§20.12 / D17 towerInfo next{} and perHundred, buildOptions perHundred',()
   const sim=createSim({data}); ok(sim,{type:'skipIntro'});
   Object.assign(sim.state.hero,{x:0,z:-5.8}); ticks(sim,ticksFor(0.2));
   const card=sim.buildOptions('P0').find(o=>o.family==='sling');
-  near(card.perHundred,Math.round(card.dps/card.cost*1000)/10);
+  near(card.perHundred,Math.round(card.expectedDps/card.cost*1000)/10);
   ok(sim,{type:'build',plotId:'P0',family:'sling'});
   const info=sim.towerInfo(sim.state.towers[0].id), next=info.next;
   assert.equal(next.level,2); assert.equal(next.cost,info.nextCost);
-  near(info.perHundred,Math.round(info.dps/levelCost('sling',1)*1000)/10);
-  near(next.dpsGain,Math.round((next.dps-info.dps)/info.dps*1000)/1000);
-  near(next.gainPerHundred,Math.round((next.dps-info.dps)/next.cost*1000)/10);
+  near(info.perHundred,Math.round(info.expectedDps/levelCost('sling',1)*1000)/10);
+  near(next.dpsGain,Math.round((next.expectedDps-info.expectedDps)/info.expectedDps*1000)/1000);
+  near(next.gainPerHundred,Math.round((next.expectedDps-info.expectedDps)/next.cost*1000)/10);
   assert.ok(next.perHundred>info.perHundred,'upgrades are more efficient');
   assert.ok(Number.isFinite(next.range) && Number.isFinite(next.rangeGain));
 });

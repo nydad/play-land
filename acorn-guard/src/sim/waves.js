@@ -57,7 +57,7 @@ export function firstGlobal(c) {
   for (let i=0;i<c.s.chapter-1;i++) first+=c.data.WAVES[i].length;
   return first;
 }
-function spec(c,index) {
+export function waveSpec(c,index) {
   return c.s.mode==='endless'?endlessSpec(c,index-ENDLESS.offset):c.data.WAVES[c.s.chapter-1][index-firstGlobal(c)];
 }
 // A chapter's crunch (v2.1) is a set piece: like a boss wave it never rolls a modifier.
@@ -91,6 +91,10 @@ export function groupCount(c,g,mod,chapter=c.s.chapter,lane=null) {
   let mul=mod==='swarm'?1.5:1;
   if (mod==='surge' && lane && (c.s?.mode==='endless' || surgeFodder(g)) && !c.paths.get(g.path)?.air) mul=g.path===lane?WAVE.surgeMul:WAVE.surgeRest;
   return Math.max(1,Math.round(g.count*c.data.TUNING.countMul[chapter-1]*mul));
+}
+function groupInterval(c,g) {
+  const stage=c.s.chapter-1, tuning=c.data.TUNING;
+  return Math.max(g.interval*(tuning.intervalMul?.[stage]??1)*(tuning.tempo?.[stage]??1),g.minInterval??0);
 }
 // Story waves from champFrom on that are ordinary (no lesson, no boss) or a lesson that authors
 // `champions` may bring crowned champions (§20.6 with D5/D6).
@@ -154,7 +158,7 @@ function planChampions(c,index,wave,mod) {
 export function preview(c) {
   const w=c.s.wave; w.preview=[];
   if (w.next===null) { w.nextMod=null; w.nextChampions=[]; w.nextSurge=null; return; }
-  const wave=spec(c,w.next), groups=wave.groups;
+  const wave=waveSpec(c,w.next), groups=wave.groups;
   // undefined means this wave has never been previewed. null/[] is a saved, ordinary wave.
   if (w.nextMod===undefined) w.nextMod=rollModifier(c,wave);
   if (w.nextChampions===undefined) w.nextChampions=planChampions(c,w.next,wave,w.nextMod);
@@ -213,7 +217,7 @@ export function chapter(c,initial,nextMod,nextChampions) {
     c.waveById.clear(); c.enemyById.clear(); c.grid.clear(); finishCast(c);
     for (const t of s.towers) {
       t.stunned=t.disabled=t.wakeDwell=0; t.beams.length=0; t.targetId=null;
-      towerMemory(c,t).chapterDamage=0;
+      Object.assign(towerMemory(c,t),{chapterDamage:0,chapterKills:0,targetTicks:0,waveStartDamage:0,lastTicks:0,lastDamage:0});
     }
     auras(c);
     // v2: the hero steps to the barn door facing the new road (as a reload does), so the chapter gift
@@ -247,25 +251,18 @@ export function finishIntro(c) {
   if (s.perks.pending && !c.deferOpeningOffer) levels(c);
   callState(c);
 }
-export function startWave(c,called,intro=false) {
-  const s=c.s,w=s.wave,index=w.next,local=index-firstGlobal(c),mod=w.nextMod,plan=w.nextChampions??[];
-  // The checkpoint precedes the payment but includes the decision that earned it.
-  const start=c.waveStart ?? {called,bonus:called?w.callBonus:earlyBonus(w,c.skippedCountdown)};
-  c.waveStart=start;
-  if (!intro || c.cp.wave?.wave.next!==index) c.checkpoint(index);
-  c.waveStart=null;
-  const wave=spec(c,index), groups=wave.groups, lane=mod==='surge'?surgeLane(c,index,groups):null;
-  const intervalMul=c.data.TUNING.intervalMul?.[s.chapter-1] ?? 1;
+// Both purchasing advice and the live spawner expand the same groups, timing floors and crowns.
+export function scheduledGroups(c,groups,local,mod,lane,plan) {
+  const s=c.s;
   // v2.1 tempo: the whole schedule (group delays and gaps) plays `tempo` times as long (< 1: brisker waves).
   const tempo=c.data.TUNING.tempo?.[s.chapter-1] ?? 1;
   const schedule=[];
   const staggered=s.mode==='story' && local===c.data.WAVES[s.chapter-1].length-1 && groups.filter(g=>ENEMIES[g.enemy].boss).length>1;
-  let boss=false;
+  const boss=groups.some(g=>ENEMIES[g.enemy].boss);
   groups.forEach((g,gi)=>{
-    boss||=!!ENEMIES[g.enemy].boss;
     const count=groupCount(c,g,mod,s.chapter,lane);
     // minInterval keeps fast runners apart however densely the chapter packs its columns.
-    const gap=Math.max(g.interval*intervalMul*tempo,g.minInterval??0);
+    const gap=groupInterval(c,g);
     const startAt=staggered && ENEMIES[g.enemy].boss ? g.delay : g.delay*tempo;
     for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,elite:!!g.elite,at:startAt+i*gap,
       origin:'scheduled',g:gi,j:i});
@@ -275,6 +272,24 @@ export function startWave(c,called,intro=false) {
     const slot=schedule.find(x=>x.g===gi && x.j===j);
     if (slot) slot.elite=true;
   }
+  return {schedule,boss,staggered};
+}
+export function startWave(c,called,intro=false) {
+  const s=c.s,w=s.wave,index=w.next,local=index-firstGlobal(c),mod=w.nextMod,plan=w.nextChampions??[];
+  // The checkpoint precedes the payment but includes the decision that earned it.
+  const start=c.waveStart ?? {called,bonus:called?w.callBonus:earlyBonus(w,c.skippedCountdown)};
+  c.waveStart=start;
+  if (!intro || c.cp.wave?.wave.next!==index) c.checkpoint(index);
+  c.waveStart=null;
+  for (const tower of s.towers) {
+    const memory=towerMemory(c,tower);
+    memory.lastTicks=memory.targetTicks;
+    memory.lastDamage=memory.chapterDamage-memory.waveStartDamage;
+    memory.waveStartDamage=memory.chapterDamage;
+    memory.targetTicks=0;
+  }
+  const wave=waveSpec(c,index), groups=wave.groups, lane=mod==='surge'?surgeLane(c,index,groups):null;
+  const {schedule,boss,staggered}=scheduledGroups(c,groups,local,mod,lane,plan);
   const runIndex=s.mode==='endless'?local:index-1;
   if (!boss && runIndex>=WAVE.toadFrom && random(c)<WAVE.toadChance) {
     const path=groups.find(g=>!c.paths.get(g.path).air)?.path ?? s.openPaths.find(id=>!c.paths.get(id).air);
@@ -299,6 +314,7 @@ export function startWave(c,called,intro=false) {
     mouths.get(key).slots.push(slot);
   }
   c.schedules.set(row,{mouths,ticks:0,leaders,collectAfter:wave.collectAfter}); w.running.push(row); c.waveById.set(index,row);
+  c.currentChampions=plan;
   w.latest=index; w.latestIndex=local; w.mod=mod; w.surge=lane; w.hpMul=waveHp(c,index);
   w.next=w.total===null ? Math.min(MAX_COUNTER,index+1) : local+1<w.total ? index+1 : null; w.nextIn=null; w.nextMod=undefined; w.nextChampions=undefined;
   c.skippedCountdown=0;

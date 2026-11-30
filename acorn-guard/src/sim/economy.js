@@ -81,7 +81,11 @@ export function deaths(c) {
     const value=drop(c,e.x,e.z,amount,0,false,!!tier)+drop(c,e.x,e.z,Math.floor(e.pouch*COIN.recovery),0,true);
     bump(s.stats,'kills'); bump(s.stats.chapterStats,'kills'); s.hero.xp+=a.xp;
     const t=c.towerById.get(m.lastTower);
-    if (t) bump(t,'kills');
+    if (t) {
+      bump(t,'kills');
+      const memory=towerMemory(c,t);
+      if (memory.chapterKills!==null) bump(memory,'chapterKills');
+    }
     c.emit('kill',{id:e.id,enemy:e.type,x:e.x,y:e.y,z:e.z,elite:e.elite,boss:e.boss,value,by:m.lastBy,towerId:t?.id??null});
     if (tier) c.emit('jackpot',{x:e.x,z:e.z,amount,tier});
     if (e.type==='toad') c.emit('jackpot',{x:e.x,z:e.z,amount,tier:'toad'});

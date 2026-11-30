@@ -142,12 +142,11 @@ test('v2 branch advice: a chapter 1 sling facing weasel files gets the rapid rib
   assert.deepEqual(choice.filter(b => b.recommended).map(b => b.key), ['B']);
 });
 
-// v2.1: the flip lays its traps at the heaviest animal's feet, so runners slip past it ('fast' is one of its
-// weaknesses). The east road of chapter 2 (moles and weasel files) then marks the carpet; the armoured
-// south road of chapter 4 still marks the flip. With no ribbon the hint follower took the left card (flip).
-test('v2.1 branch advice: a Lv3 leaf trap gets the carpet ribbon on the chapter 2 east road and the flip on the chapter 4 south road', () => {
-  for (const [chapter, plotId, key] of [[2, 'E2', 'B'], [4, 'S3', 'A']]) {
-    const sim = practiceSim(chapter, { seed: 5, data:chapter===2 ? forecast(2,file('mole','E'),file('weasel','E')) : forecast(4,file('beetle','S')) }), s = sim.state, p = s.plots.find(x => x.id === plotId);
+// With 0.5 s between bodies, the heavier flip can remove more health. Tightening
+// the very same files brings enough targets inside each carpet pop to switch the ribbon.
+test('trap branch advice follows the gap between animals on this plot', () => {
+  for (const [chapter, plotId, key, gap] of [[2,'E2','A',0.5],[2,'E2','B',0.06],[4,'S3','B',0.5],[4,'S3','A',2.5]]) {
+    const sim = practiceSim(chapter, { seed: 5, data:chapter===2 ? forecast(2,...['mole','weasel'].map(type=>({...file(type,'E'),interval:gap}))) : forecast(4,{...file('beetle','S'),interval:gap}) }), s = sim.state, p = s.plots.find(x => x.id === plotId);
     Object.assign(s.hero, { x: p.padX, z: p.padZ });
     for (let i = 0; i < 30; i++) sim.step(DT);
     ok(sim, { type: 'build', plotId, family: 'trap' });

@@ -16,6 +16,7 @@ function sample({stage,seed,profile}) {
   const start=s.t, stats=s.stats.chapterStats;
   const bites={};
   let peak=0, army=0, firstSpin=null, jackpots=0, crest=0, periodKills=0, bucket=0;
+  let packetWindows=0, quietWindows=0;
   for (let decision=0;decision<6000;decision++) {
     bot.tick(0.1);
     for (let tick=0;tick<6;tick++) {
@@ -29,22 +30,30 @@ function sample({stage,seed,profile}) {
       if (e.type==='kill') periodKills++;
       if (e.type==='leak') bites[e.enemy]=(bites[e.enemy]??0)+e.bite;
     }
-    if (Math.floor((s.t-start)/4)>bucket) {crest=Math.max(crest,periodKills); periodKills=0; bucket++;}
+    if (Math.floor((s.t-start)/4)>bucket) {
+      crest=Math.max(crest,periodKills);
+      if (periodKills>=15 && periodKills<=25) packetWindows++;
+      if (periodKills===0) quietWindows++;
+      periodKills=0; bucket++;
+    }
     if (['chapterClear','victory','lost'].includes(s.phase)) break;
   }
   const minutes=(s.t-start)/60, cleared=['chapterClear','victory'].includes(s.phase);
-  return {stage,seed,profile,cleared,barn:s.barn.hp,killsMin:stats.kills/minutes,peak,minutes,crest,army,firstSpin,jackpots,bites,wave:s.wave.latest};
+  return {stage,seed,profile,cleared,barn:s.barn.hp,killsMin:stats.kills/minutes,peak,minutes,crest,packetWindows,quietWindows,army,firstSpin,jackpots,bites,wave:s.wave.latest};
 }
 
 if (!isMainThread && workerData?.stage) serveJobs(sample);
 else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   const opts=Object.fromEntries(process.argv.slice(2).map(a=>a.replace(/^--/,'').split('=')));
-  const selected=/^(\d+)(?:-(\d+))?$/.exec(opts.chapters ?? '1-8');
+  const usage='node tools/stage-check.mjs --snap [--chapters=1-8 | --until=8] [--profiles=normal,good,lazy] [--from=1] [--seeds=2] [--json=file]';
+  if ('help' in opts) { console.log(usage); process.exit(0); }
+  const firstSeed=Number(opts.from??1);
+  const selected=/^(\d+)(?:-(\d+))?$/.exec(opts.chapters ?? '1-'+(opts.until??8));
   const from=Number(selected?.[1]), end=Number(selected?.[2] ?? from);
   const profiles=(opts.profiles ?? 'normal').split(',');
   if (!(from>=1 && from<=end && end<=TARGETS.length) || profiles.some(p=>!['normal','good','lazy'].includes(p))
-      || Number(opts.seeds ?? 2)!==2) throw Error('Use --snap --chapters=1-8 --profiles=normal,good,lazy --seeds=2');
-  const jobs=[1,2].flatMap(seed=>TARGETS.flatMap((_,i)=>i+1>=from && i+1<=end ?
+      || !Number.isSafeInteger(firstSeed) || firstSeed<1 || Number(opts.seeds ?? 2)!==2) throw Error(usage);
+  const jobs=[firstSeed,firstSeed+1].flatMap(seed=>TARGETS.flatMap((_,i)=>i+1>=from && i+1<=end ?
     profiles.map(profile=>({stage:i+1,seed,profile})) : []));
   process.env.AG_WORKERS=String(Math.min(2,Number(process.env.AG_WORKERS)||2));
   const rows=await runJobs(new URL(import.meta.url),jobs,{stage:true});
@@ -60,7 +69,7 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href=
       killsMin>=target.killsMin && minutes>=stageMinutes[0] && minutes<=stageMinutes[1] :
       profile==='good' ? clears===2 && pair.every(r=>r.jackpots===0) : stage===1 ? clears===2 : pair.every(r=>r.barn<100));
     report.push({stage,profile,clears,killsMin:show(killsMin),peak,barn:show(barn),minutes:show(minutes),
-      crest:mid('crest'),army:mid('army'),result:pass?'PASS':'MISS'});
+      crest:mid('crest'),packets:mid('packetWindows'),quiet:mid('quietWindows'),army:mid('army'),result:pass?'PASS':'MISS'});
   }
   console.table(report);
   if (report.some(r=>r.result==='MISS')) process.exitCode=1;

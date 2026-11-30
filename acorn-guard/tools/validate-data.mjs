@@ -348,7 +348,7 @@ export function pressureIndex(waves=WAVES,tuning=TUNING) {
   return waves.map((waveList,i)=>{
     const total=waveList.reduce((sum,w,j)=>sum+Object.values(healthByRoad(w.groups,i+1,j,tuning)).reduce((a,b)=>a+b,0),0);
     const roads=fronts(i+1).flat(), mean=roads.reduce((sum,id)=>sum+roadLength[id],0)/roads.length;
-    const {minutes,army}=SNAPSHOTS[i];
+    const {minutes,army}=SNAPSHOTS[i]??{};
     return total/minutes/(army*mean/60.9);
   });
 }

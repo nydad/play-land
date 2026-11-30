@@ -601,9 +601,26 @@ test('snail shell breaks below half HP exactly once, removes armor and accelerat
   moveEnemies(c); near(e.d,ENEMIES.snail.ability.crackedSpeed*DT);
 });
 
+for (const [type,radius] of [['boar',9],['crowking',7],['kingbeetle',8],['bear',6]]) {
+  test(type+' warns for 1.5 seconds and stuns only inside its marked circle',()=>{
+    const c=arena(), boss=mob(c,type);
+    const inside=tower(c,'sling',1,null,boss.x+radius,boss.z);
+    const outside=tower(c,'sling',1,null,boss.x+radius+0.01,boss.z);
+    if (type==='kingbeetle') strike(c,boss,boss.maxHp*0.3,'beam');
+    for (let i=0;i<12/DT && !c.s.bosses[0].stunWarnings?.length;i++) abilities(c);
+    const hud=c.s.bosses[0], warn=c.events.find(e=>e.type==='bossStunWarn');
+    assert.deepEqual(warn,{type:'bossStunWarn',id:boss.id,x:boss.x,z:boss.z,r:radius,remaining:1.5});
+    boss.x+=20;
+    for (let i=1;i<1.5/DT;i++) abilities(c);
+    assert.equal(inside.stunned,0); near(hud.stunWarnings[0].remaining,DT);
+    abilities(c);
+    assert.equal(inside.stunned,ENEMIES[type].ability.stun);
+    assert.equal(outside.stunned,0); assert.equal(hud.stunWarnings.length,0);
+  });
+}
 test('boar roar stuns towers, nearby hero wakes stun immediately and disable after continuous dwell',()=>{
   const c=arena(), boss=mob(c,'boar'), t=tower(c,'sling',1,null,boss.x+1.5,boss.z);
-  for (let i=0;i<ticksFor(ENEMIES.boar.ability.interval);i++) abilities(c);
+  for (let i=0;i<ticksFor(ENEMIES.boar.ability.interval+1.5);i++) abilities(c);
   near(t.stunned,ENEMIES.boar.ability.stun); assert.ok(c.events.some(e=>e.type==='stun' && e.towerIds.includes(t.id)));
   Object.assign(c.s.hero,{x:boss.x,z:boss.z}); t.disabled=6;
   wake(c); near(t.stunned,0); assert.ok(t.disabled>0);
@@ -629,7 +646,7 @@ test('standing on the outer edge of a tower’s own pad wakes both statuses',()=
 test('boar walking lane N stuns a tower on the real N2 plot with its nine-meter roar',()=>{
   const c=arena(), boss=mob(c,'boar'), sling=station(c,'N2','sling');
   const {interval,stun}=ENEMIES.boar.ability;
-  for (let i=0;i<Math.ceil(interval/DT);i++) { moveEnemies(c); abilities(c); }
+  for (let i=0;i<Math.ceil((interval+1.5)/DT);i++) { moveEnemies(c); abilities(c); }
   const roar=c.events.filter(e=>e.type==='bossAbility' && e.ability==='roar').at(-1);
   const distance=Math.hypot(roar.x-sling.x,roar.z-sling.z);
   assert.equal(roar.r,9); assert.ok(distance>6 && distance<=roar.r);

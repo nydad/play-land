@@ -754,6 +754,9 @@ export function createView(canvas, options = {}) {
       if (plot && (plot.towerId==null || findId(s.towers,plot.towerId)?.level===3))
         fx.mark(plot.x,terrain.height(plot.padX,plot.padZ)+0.07,plot.z,previewRange,0x8ee9ff,0.84,0.977);
     }
+    for (const boss of s.bosses) for (const w of boss.stunWarnings??[]) {
+      fx.mark(w.x,terrain.height(w.x,w.z)+0.09,w.z,w.r,0xffa447,0.95,0.96);
+    }
     towerAccents(s);
     fx.runner(s.hero, village.hero.rig.root.position.y, s.fever.t > 0, Math.max(0, s.t - lastSimTime));
     lastSimTime = s.t;

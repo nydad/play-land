@@ -418,7 +418,7 @@ test('depth 9 - widened boss abilities reach the lane and hero damage stays in l
   const data=field([group('boar'),group('crowking')]);
   data.MAP.plots[0]={id:'P0',chapter:1,x:0,z:-4,pad:[0,-1.8]};
   const sim=game(data,[['tree',1]]);
-  ticks(sim,ticksFor(Math.max(ENEMIES.boar.ability.interval,ENEMIES.crowking.ability.swoopEvery)));
+  ticks(sim,ticksFor(Math.max(ENEMIES.boar.ability.interval,ENEMIES.crowking.ability.swoopEvery)+1.5));
   const events=sim.drainEvents();
   assert.ok(events.some(e=>e.type==='stun' && e.towerIds.includes(sim.state.towers[0].id)));
   assert.ok(events.some(e=>e.type==='bossAbility' && e.ability==='roar' && e.r===9));

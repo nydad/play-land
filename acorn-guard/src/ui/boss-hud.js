@@ -14,11 +14,13 @@ export function makeBossHud(banner,pill) {
       return;
     }
     intro=s.bosses.length ? Math.max(0,intro-dt) : 0;
-    let warned=null,largest=null;
+    let warned=null,warning=null,largest=null;
     for(const b of s.bosses) {
       if(!largest || b.maxHp>largest.maxHp) largest=b;
-      if(b.burial && (!warned || b.burial.remaining<warned.burial.remaining) &&
-          b.burial.towerIds.some(id=>s.towers.some(t=>t.id===id))) warned=b;
+      const burial=b.burial?.towerIds.some(id=>s.towers.some(t=>t.id===id)) ? b.burial : null;
+      const stun=b.stunWarnings?.[0];
+      const next=stun && (!burial || stun.remaining<burial.remaining) ? stun : burial;
+      if(next && (!warning || next.remaining<warning.remaining)) { warned=b; warning=next; }
     }
     const arriving=intro>0 && s.bosses.find(b=>b.id===arrival);
     const boss=warned || arriving || largest, prominent=!!(warned || arriving);
@@ -26,7 +28,7 @@ export function makeBossHud(banner,pill) {
     if(!boss) return;
     const who=ENEMIES[boss.type].name;
     if(last!==boss.type) {last=boss.type;banner.firstChild.innerHTML=icon(last);label(title,who);}
-    if(prominent) label(rule,warned ? '표시된 초소 곁으로! · '+Math.max(1,Math.ceil(boss.burial.remaining-1e-9))+'초 남았어요' :
+    if(prominent) label(rule,warned ? (warning===boss.burial?'표시된 초소 곁으로!':'원 안의 초소가 멈춰요!')+' · '+Math.max(1,Math.ceil(warning.remaining-1e-9))+'초 남았어요' :
       boss.type==='bear'?STORY.bearRule:STORY.bossRule);
     label(name,who+(s.bosses.length>1?' ×'+s.bosses.length:''));
     bar(hp,boss.hp/boss.maxHp);bar(meter,boss.hp/boss.maxHp);
@@ -38,4 +40,16 @@ export function makeBossHud(banner,pill) {
     update,start(id){intro=2;arrival=id;},
     reset(){intro=0;visible(banner,false);visible(pill,false);},
   };
+}
+
+export function towerWarning(bosses,t) {
+  let next=null;
+  for(const boss of bosses) {
+    const b=boss.burial;
+    if(b?.towerIds.includes(t.id) && (!next || b.remaining<next.remaining)) next=b;
+    for(const w of boss.stunWarnings??[]) {
+      if((t.x-w.x)**2+(t.z-w.z)**2<=w.r*w.r && (!next || w.remaining<next.remaining)) next=w;
+    }
+  }
+  return next;
 }

@@ -114,7 +114,7 @@ export function thresholds(c,e) {
     while (m.threshold<a.thresholds.length && ratio<=a.thresholds[m.threshold]) {
       e.armor=a.armor[m.threshold]; m.hud.phase=++m.threshold;
       bossEvent(c,e,'shell',0); status(c,e,'shellBreak',true);
-      if (a.shock) roar(c,e,{roarRadius:a.shock,stun:a.stun});
+      if (a.shock) warnStun(c,e,a.shock);
       if (!e.flying && ratio<=a.takeoffAt && a.thresholds[m.threshold-1]<=a.takeoffAt) {
         e.flying=true; e.y=FLIGHT.height; bossEvent(c,e,'takeoff',0); status(c,e,'fly',true);
       }
@@ -253,11 +253,28 @@ export function moveEnemies(c) {
   }
   return needsSweep;
 }
-function roar(c,e,a) {
-  bossEvent(c,e,'roar',a.roarRadius);
-  const towerIds=[];
-  for (const t of c.s.towers) if (dist2(t,e)<=a.roarRadius**2) { t.stunned=Math.max(t.stunned,a.stun); towerIds.push(t.id); }
-  if (towerIds.length) c.emit('stun',{towerIds,dur:a.stun,by:e.id});
+function warnStun(c,e,r) {
+  const hud=c.mob.get(e).hud, remaining=1.5;
+  const warning={x:e.x,z:e.z,r,remaining};
+  (hud.stunWarnings??=[]).push(warning);
+  c.emit('bossStunWarn',{id:e.id,...warning});
+}
+function advanceStuns(c,e,hud,dur) {
+  const warnings=hud.stunWarnings;
+  if (!warnings?.length) return;
+  for (const w of warnings) {
+    w.remaining=dec(w.remaining,DT);
+    if (w.remaining>1e-9) continue;
+    e.ability='roar'; e.abilityT=1.2;
+    c.emit('bossAbility',{id:e.id,ability:'roar',x:w.x,z:w.z,r:w.r});
+    const towerIds=[];
+    for (const t of c.s.towers) if (dist2(t,w)<=w.r*w.r) {
+      t.stunned=Math.max(t.stunned,dur);
+      towerIds.push(t.id);
+    }
+    if (towerIds.length) c.emit('stun',{towerIds,dur,by:e.id});
+  }
+  while (warnings.length && warnings[0].remaining<=1e-9) warnings.shift();
 }
 function warnBurial(c,e,hud,remaining,radius,count) {
   if (remaining>ENEMIES[e.type].ability.warn+1e-9) return;
@@ -294,17 +311,18 @@ export function abilities(c) {
       }
       continue;
     }
+    advanceStuns(c,e,hud,a.stun);
     m.timer+=DT; m.timer2+=DT;
     if (e.type==='boar' && m.timer>=a.interval-1e-9) {
-      m.timer=0; m.charge=a.duration; roar(c,e,a); bossEvent(c,e,'charge',0); e.abilityT=a.duration;
+      m.timer=0; m.charge=a.duration; warnStun(c,e,a.roarRadius); bossEvent(c,e,'charge',0); e.abilityT=a.duration;
     } else if (e.type==='crowking') {
       if (m.timer>=a.swoopEvery-1e-9) {
         m.timer=0; m.swoop=true; bossEvent(c,e,'swoop',a.radius);
-        if (a.screechRadius) roar(c,e,{roarRadius:a.screechRadius,stun:a.stun});
+        if (a.screechRadius) warnStun(c,e,a.screechRadius);
       }
       if (m.timer2>=a.summonEvery-1e-9) { m.timer2=0; summon(c,e,a); }
     } else if (e.type==='bear') {
-      if (m.timer>=a.roarEvery-1e-9) { m.timer=0; roar(c,e,a); }
+      if (m.timer>=a.roarEvery-1e-9) { m.timer=0; warnStun(c,e,a.roarRadius); }
       warnBurial(c,e,hud,a.slamEvery-m.timer2,Infinity,a.slamCount);
       if (m.timer2>=a.slamEvery-1e-9) {
         m.timer2=0; bossEvent(c,e,'slam',0); bury(c,e,hud,a.disable);

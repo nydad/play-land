@@ -64,6 +64,10 @@ const symbols = {
   sound:path('M5 16h7l9-8v24l-9-8H5z','#f3bc60')+path('M26 14q6 6 0 12m5-17q10 11 0 22','none',ink,2.8),
   mute:path('M5 16h7l9-8v24l-9-8H5z','#d5baa1')+path('m26 15 9 11m0-11-9 11','none',ink,3),
   pause:path('M9 8h7v25H9zm15 0h7v25h-7z',wood),
+  // The HUD's 초소 설명 button: an open book with an acorn on its right page and a red bookmark.
+  guide:path('M3 9q8-4 17 1v25q-9-5-17-1z',cream)+path('M37 9q-8-4-17 1v25q9-5 17-1z','#f3dca4')+
+    path('M7 16q5-1 9 1m-9 6q5-1 9 1m-9 6q5-1 9 1','none','#a8794a',1.9)+
+    `<g transform="translate(22 13) scale(.38)">${acorn}</g>`+path('M26 9v9l3-2.5 3 2.5V10','#eb6551'),
   air:path('m3 22 13-4 10-13 5 1-6 13 10 6-2 4-11-3-6 8-4-1 3-10-10 3z','#86cde5'),
   // The hidden-threat chip (v2.1): a dirt mound with a mole's pink nose and two claws peeking out.
   mound:path('M3 34q3-15 17-16 14 1 17 16z','#a26f45')+path('M9 30q3-2 6 0m10 0q3-2 6 0','none','#7a5236',1.6)+

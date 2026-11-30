@@ -13,20 +13,28 @@ const write = (key, value) => { try { localStorage.setItem(key, value); return t
 function readJson(key) {
   try { return JSON.parse(read(key)); } catch { return null; }
 }
-// v2.1 play speed (the HUD's speed button, G): how many times as fast the simulation runs. It is a
-// preference, unlike the ?speed= test speed, which marks a run as practice and turns saving off.
-export const PACES = Object.freeze([1, 1.5, 2]);
+// Play speed (the HUD's speed button, G): how many times as fast the simulation runs. It is a preference, unlike
+// the ?speed= test speed, which marks a run as practice and turns saving off. 3.0.6 (owner: "2배 속도는 설정에서
+// 세팅할수있게하고 admin만 가능하도록", "1.5배속은 없애도돼"): everyone plays at 1×; 2× exists in admin mode only.
+export const PACES = Object.freeze([1, 2]);
+// The admin password (owner: "비밀번호는 0512"). A convenience lock for a game with no server, not a secret.
+export const ADMIN_PASSWORD = '0512';
+export const checkAdminPassword = text => String(text ?? '').trim() === ADMIN_PASSWORD;
+// The pace a run really uses: a saved 2 (or a stale settings object) is 1 unless admin mode is on.
+export const paceOf = settings => settings?.admin === true && settings.pace === 2 ? 2 : 1;
 // The difficulties a shared record may name (v1.0 links and v2.1.0 runs carried one; v2.1.1 plays 보통 only).
 export const DIFFICULTIES = Object.freeze(['easy', 'normal', 'hard']);
 export function loadSettings() {
   const saved = readJson(SETTINGS);
-  const defaults = { sound:true, music:true, shake:true, flash:true, vibrate:true, quality:'auto', pace:1,
+  const defaults = { sound:true, music:true, shake:true, flash:true, vibrate:true, quality:'auto', pace:1, admin:false,
     nick:cleanNick(read(NICK)) };
   for (const key of ['sound','music','shake','flash','vibrate']) {
     if (typeof saved?.[key] === 'boolean') defaults[key] = saved[key];
   }
   if (['auto','high','low'].includes(saved?.quality)) defaults.quality = saved.quality;
-  if (PACES.includes(saved?.pace)) defaults.pace = saved.pace;
+  // A saved 1.5 or 2 plays at 1 unless admin mode is on (and 1.5 no longer exists).
+  defaults.admin = saved?.admin === true;
+  defaults.pace = paceOf({ admin: defaults.admin, pace: saved?.pace });
   return defaults;
 }
 export function saveSetting(settings, key, value) {
@@ -34,7 +42,11 @@ export function saveSetting(settings, key, value) {
     settings.nick = cleanNick(value);
     return write(NICK, settings.nick);
   }
-  settings[key] = value;
+  if (key === 'admin') {
+    settings.admin = value === true;
+    if (!settings.admin) settings.pace = 1;
+  } else if (key === 'pace') settings.pace = paceOf({ admin: settings.admin, pace: value });
+  else settings[key] = value;
   const { nick, ...preferences } = settings;
   return write(SETTINGS, JSON.stringify(preferences));
 }

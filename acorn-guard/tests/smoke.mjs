@@ -72,6 +72,51 @@ async function exercise(page) {
   await page.getByRole('button', { name: '계속하기' }).click();
   clean();
 
+  // 3.0.6: the HUD's 초소 설명 (H) stops the run and lists the towers and their pairings; Esc picks the run up again.
+  // A continued save waits on its stage briefing, where H does nothing; its button starts the stage.
+  const screen = () => page.evaluate(() => document.querySelector('.ag-overlay').dataset.screen);
+  if (await screen() === 'intro') {
+    await page.keyboard.press('h');
+    assert.equal(await screen(), 'intro', 'the guide must not open over a briefing');
+    await page.getByRole('button', { name: '확인하고 시작' }).click();
+  }
+  await page.keyboard.press('h');
+  await page.locator('.ag-towers .ag-synergy').first().waitFor();
+  const frozen = (await sample()).t;
+  await delay(700);
+  assert.equal((await sample()).t, frozen, 'the tower guide must pause the run');
+  await shot('tower-guide');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(t => window.acornDock.state().t > t, frozen);
+  clean();
+
+  // 3.0.6: everyone plays at 1×. The HUD's speed button and G belong to admin mode (password 0512); a wrong password
+  // says so, the right one shows the button, and 끄기 hides it again. (The HUD is covered while settings are open, so
+  // the button is read by its hidden attribute, not by what Playwright can see.)
+  const savedPace = () => page.evaluate(() => JSON.parse(localStorage.getItem('acorn-guard-settings-v1') || '{}').pace ?? 1);
+  const speedHidden = () => page.evaluate(() => document.querySelector('.ag-speed').hidden);
+  const word = page.getByLabel('관리자 비밀번호');
+  assert.equal(await speedHidden(), true, 'no speed button without admin mode');
+  await page.keyboard.press('g');
+  assert.equal(await savedPace(), 1, 'G must not speed the run up without admin mode');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '설정', exact: true }).click();
+  await word.fill('1234');
+  await page.getByRole('button', { name: '켜기', exact: true }).click();
+  await page.getByText('비밀번호가 달라요').waitFor();
+  assert.equal(await speedHidden(), true, 'a wrong password must not turn admin mode on');
+  await word.fill('0512');
+  await word.press('Enter');
+  await page.getByRole('button', { name: '끄기', exact: true }).waitFor();
+  assert.equal(await speedHidden(), false, 'admin mode shows the speed button');
+  await page.getByRole('button', { name: '끄기', exact: true }).click();
+  await page.getByLabel('관리자 비밀번호').waitFor();
+  assert.equal(await speedHidden(), true, '끄기 hides the speed button again');
+  assert.equal(await savedPace(), 1);
+  await page.getByRole('button', { name: '돌아가기' }).click();
+  await page.getByRole('button', { name: '계속하기' }).click();
+  clean();
+
   await page.evaluate(() => {
     window.acornDock.jump(5);
     window.acornDock.bot(true, 'good');

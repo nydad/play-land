@@ -38,7 +38,7 @@ npx playwright install chromium     # 브라우저 검사 전에 한 번
 - `tests/placement.test.mjs`와 `tests/sites.test.mjs`는 공용 구간을 한 번만 센 사거리, 열린 터 전체 건설과 이전 배치의 저장 복원를 확인한다.
 - `tests/stars.test.mjs`, `tests/star-traits.test.mjs`, `tests/star-presentation.test.mjs`는 Lv5·유료 별 회전, 기본 성장·특성·대박 보정, 구매·재접속·릴 표시를 본다.
 - `tests/slot.test.mjs`는 보급 주기와 슬롯 확률표, 기호마다의 보상과 상한, 전체 버프가 초소 숫자·강화 값에 닿는 것, 체크포인트 저장·복원과 옛 저장을 본다. 슬롯 화면(릴이 하나씩 멈춤, 대기열, 가려진 동안 기다림, 버프 칩)은 `tests/ui.test.mjs`에 있다. 강화 때 행운 별 20%와 룰렛 대박 6%는 `tests/star-traits.test.mjs`와 `tests/slot.test.mjs`가 본다.
-- `tests/hero.test.mjs`, `tests/boss-warning.test.mjs`, `tests/ui.test.mjs`는 기술 해금, 성장·카드 대기, 통나무·보스 예고와 HUD를 본다.
+- `tests/hero.test.mjs`, `tests/boss-warning.test.mjs`, `tests/ui.test.mjs`는 기술 해금, 성장·카드 대기, 통나무·보스 예고와 HUD를 본다. `tests/ui.test.mjs`는 관리자 모드(비밀번호, 빠르기 1·2배와 저장된 값의 되돌림), 초소 설명(초소·갈래·시너지 표·잠긴 초소·닫을 때의 이어하기), 브리핑의 터 줄이 열린 터를 따르는지도 본다.
 
 ### 이전 밸런스 도구와 측정 이력
 

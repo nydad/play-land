@@ -1,7 +1,7 @@
 import { CHAPTERS } from './data/chapters.js';
 import { createSim } from './sim/index.js';
 import { createUI } from './ui/index.js';
-import { makeMvpBook, records, PACES } from './ui/share.js';
+import { makeMvpBook, records, paceOf } from './ui/share.js';
 import { createAudio } from './audio/index.js';
 import { practiceSim } from './game/practice.js';
 import { createSaveStore } from './game/save.js';
@@ -292,8 +292,8 @@ function boot() {
       last = now;
       if (sim && !onTitle && !entering && (!botSkill || bot)) {
         ui.measure?.();
-        // v2.1: the player's play speed (settings.pace) multiplies the test speed; only the latter marks practice.
-        const pace = PACES.includes(settings.pace) ? settings.pace : 1;
+        // The player's play speed (settings.pace, 2 only in admin mode) multiplies the test speed; only the latter marks practice.
+        const pace = paceOf(settings);
         let dt = paused ? 0 : realDt * view.timeScale() * speed * pace;
         // A bot playing at real speed has the same recovery budget as a player.
         // Explicit accelerated practice still advances the requested test clock.

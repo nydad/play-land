@@ -318,7 +318,7 @@ On a `reset` event (or `state.gen` change) the view rebuilds dynamic objects fro
 const ui = createUI(document.getElementById('ui'), {
   onCommand(cmd),          // { type, … } exactly as §7
   onOverview(on),
-  onSettings(settings),    // { sound, music, shake, flash, vibrate, quality, nick }
+  onSettings(settings),    // { sound, music, shake, flash, vibrate, quality, pace (1, or 2 in admin mode), admin, nick }
   onMenu(m),               // { action: 'newGame', difficulty } | { action: 'continue' } | { action: 'endless' } | { action: 'restart' } | { action: 'pause' } | { action: 'resume' } | { action: 'title' } | { action: 'share' }
   getSim(), worldToScreen(x, y, z),
 });
@@ -327,6 +327,8 @@ ui.update(state, dt); ui.handle(events);
 ui.showTitle({ hasSave, saveInfo: { chapter, waveIndex, difficulty } | null, endlessUnlocked });
 ui.hideTitle(); ui.setPaused(on); ui.toast(text); ui.setLogo(url /* optional image for the title */);
 ```
+
+3.0.6 UI contract. `settings.admin` (password `0512`, `ui/share.js` `ADMIN_PASSWORD`) is stored with the other preferences on the device; `PACES` is `[1, 2]` and `paceOf(settings)` is the only pace the loop uses (2 only while `admin` is true; `saveSetting` and `loadSettings` fall a saved 1.5 or 2 back to 1 without it). The HUD speed button (G) and the settings speed row exist only in admin mode. The HUD's 초소 설명 button (`.ag-guide-btn`, key H) asks the UI to `menu({action:'pause'})` and shows the `towers` screen (`screens.towerGuide('run')`); its close, Esc, P or H sends `menu({action:'resume'})`. Opened from the pause menu (`towerGuide('pause')`, H there) it returns to that menu instead. It is refused while a briefing, card pick, loss or result screen is up. Its body (`towerBook`) reads `TOWERS`, `roles()` and `SYNERGIES` (`src/data/synergies.js`) and dims families the run has not unlocked (`state.unlocked`). The briefing's site line (`siteLine`) and its advice line read `state.plots[].open`, never a fixed count per stage.
 
 ## 11. Audio API (`src/audio/index.js`) — done
 `createAudio()` → `{ unlock(), handle(events, state), update(state, dt), ui(name), setSettings({ sound, music }) }`. On `reset` it stops tails/loops.

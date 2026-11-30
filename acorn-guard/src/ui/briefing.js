@@ -102,6 +102,15 @@ function mergesOf(chapter) {
   }
   return rows;
 }
+// The line about building sites, read from the sim's own plots (3.0.6): the old rule (seven open sites in stage 1, two
+// more each stage) is not assumed, so a run with every site open says neither '점선' nor '새 터'.
+export function siteLine(s) {
+  const plots=s.plots ?? [],open=plots.filter(p=>p.open).length,planned=plots.length-open;
+  if(!open) return '';
+  const fresh=s.chapter>1 ? plots.filter(p=>p.open && p.chapter===s.chapter).length : 0;
+  if(planned) return fresh ? '새 터 '+fresh+'곳이 열렸어요' : '터 '+open+'곳에 초소를 지을 수 있어요. 점선은 앞으로 열릴 터예요.';
+  return s.chapter===1 ? '터 '+open+'곳 어디에나 초소를 지을 수 있어요.' : '';
+}
 // "+35%": what a hill pad adds to range, detection and pulse radius (HIGH_GROUND.range).
 export const hillRange=Math.round((HIGH_GROUND.range-1)*100);
 // Teach each hero skill in the stage where the player can first use it.

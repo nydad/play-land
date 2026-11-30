@@ -62,6 +62,28 @@ export class Assets {
   }
 }
 
+// BatchedMesh rewrites its list of drawn instances (the "indirect" texture) in every render pass and marks it for upload,
+// whether or not the list changed. With the camera moving slowly the list is the same pass after pass, and each upload is a
+// texture parameter reset and a texSubImage2D: about 10 a frame on a phone. This keeps the version the GPU already holds when
+// the list is the one the last pass drew with. (three 0.186.1 internals, checked here: older or newer versions just draw as before.)
+export function steadyIndirect(mesh) {
+  const texture = mesh._indirectTexture, original = mesh.onBeforeRender;
+  if (!texture?.image?.data || typeof original !== 'function') return;
+  let last = new Uint32Array(0), lastCount = -1;
+  mesh.onBeforeRender = function (...args) {
+    const version = texture.version;
+    original.apply(this, args);
+    const count = this._multiDrawCount, data = texture.image.data;
+    let same = count === lastCount;
+    for (let i = 0; same && i < count; i++) same = data[i] === last[i];
+    if (same) texture.version = version;
+    else {
+      if (last.length < count) last = new Uint32Array(count * 2);
+      for (let i = 0; i < count; i++) last[i] = data[i];
+      lastCount = count;
+    }
+  };
+}
 // Rig nodes stay off-scene. A material batch draws their articulated parts with the
 // nodes' world matrices. Shared template keys also work with uncached art builders.
 export class RigBatches {
@@ -123,6 +145,7 @@ export class RigBatches {
         mesh.receiveShadow = true;
         mesh.frustumCulled = false;
         mesh.sortObjects = !!m.transparent;
+        steadyIndirect(mesh);
         this.scene.add(mesh);
         group = { mesh, ids: new Map(), vertices, indices, capacity: 64 };
         this.groups.set(groupKey, group);
@@ -162,7 +185,13 @@ export class RigBatches {
         slot.mesh.setVisibleAt(slot.id, visible);
         slot.visible = visible;
       }
-      if (visible) slot.mesh.setMatrixAt(slot.id, slot.node.matrixWorld);
+      // A part that has not moved leaves its matrix alone: setMatrixAt marks the whole matrix texture for upload.
+      if (visible) {
+        const e = slot.node.matrixWorld.elements, held = slot.held ??= new Float64Array(16);
+        let moved = false;
+        for (let i = 0; i < 16; i++) if (held[i] !== e[i]) { moved = true; held[i] = e[i]; }
+        if (moved) slot.mesh.setMatrixAt(slot.id, slot.node.matrixWorld);
+      }
       if (slot.tint !== tint || slot.flash !== flash || slot.gray !== gray) {
         color.setHex(tint);
         if (flash) color.r = 1 + flash;

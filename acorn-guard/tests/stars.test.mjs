@@ -336,13 +336,13 @@ test('tower trait streak and first jackpot deadline survive a checkpoint, mid-wa
   const sim=game({stations:[['hive',5,'A'],['sling',5,'A']],rng});
   for (let i=0;i<4;i++) press(sim,0);
   const streak=sim.state.run.starPity;
-  assert.deepEqual([streak.jackpotIn,streak.streaks[0].count],[2,4]);
+  assert.deepEqual([streak.jackpotIn,sim.state.towers[0].ordinary],[2,4]);
   call(sim);
   const resume=save=>createSim({data:field(),save:JSON.parse(JSON.stringify(save)),manualUpgrade:true});
   let back=resume(sim.save());
   back.state.phase='lost';
   ok(back,{type:'retry',from:'wave'});
-  assert.equal(back.state.run.starPity.streaks[0].count,4);
+  assert.equal(back.state.towers[0].ordinary,4);
   const trait=press(back,0);
   assert.equal(trait.result,STAR.traits.hive);
   assert.equal(trait.jackpot,false);
@@ -351,7 +351,7 @@ test('tower trait streak and first jackpot deadline survive a checkpoint, mid-wa
   back=resume(back.save());
   back.state.phase='lost';
   ok(back,{type:'retry',from:'wave'});
-  assert.deepEqual(back.state.run.starPity,{jackpotIn:1,streaks:[]});
+  assert.deepEqual(back.state.run.starPity,{jackpotIn:1});
   const jackpot=press(back,1);
   assert.ok(jackpot.jackpot);
   assert.equal(jackpot.refund,jackpot.cost);
@@ -359,6 +359,8 @@ test('tower trait streak and first jackpot deadline survive a checkpoint, mid-wa
   back.state.phase='lost';
   ok(back,{type:'retry',from:'wave'});
   assert.equal(back.state.run.starPity.jackpotIn,0);
+  assert.equal(back.state.towers[0].starUps.length,5);
+  assert.equal(back.state.towers[1].starUps.length,1);
   assert.ok(!back.drainEvents().some(e=>e.type==='starRoll'));
 });
 
@@ -370,7 +372,7 @@ test('a simultaneous pity deadline triples the family trait and pays exactly the
   ok(sim,{type:'skipIntro'});
   const roll=press(sim,0);
   assert.deepEqual([roll.jackpot,roll.result,roll.effect.after-roll.effect.before,sim.state.money],[true,'swarmSize',3,30000]);
-  assert.deepEqual(sim.state.run.starPity,{jackpotIn:0,streaks:[]});
+  assert.deepEqual(sim.state.run.starPity,{jackpotIn:0});
   for (const corrupt of [
     p=>{p.jackpotIn=7;},p=>{p.jackpotIn=-1;},p=>{p.streaks[0].count=5;},
     p=>{p.streaks[0].id=-1;},p=>{p.streaks.push(p.streaks[0]);},
@@ -424,4 +426,25 @@ test('the tree star card quotes the guaranteed harvest floor through its fifth p
   const money=sim.state.money;
   assert.deepEqual(sim.cmd({type:'upgrade',plotId:tree.plotId}),{ok:false,reason:'maxed'});
   assert.equal(sim.state.money,money);
+});
+
+test('selling a restored tower retires its streak on both retry points, including a replacement on the same pad',()=>{
+  const sim=game({stations:[['sling',5,'B']]}), save=sim.save();
+  save.run.starPity={jackpotIn:0};
+  save.checkpoints.wave.towers[0].ordinary=3;
+  let live=createSim({data:field(),save,manualUpgrade:true});
+  ok(live,{type:'skipIntro'});
+  press(live,0);
+  const old=live.state.towers[0],p=old.plotId;
+  live=createSim({data:field(),save:live.save(),manualUpgrade:true});
+  if(live.state.phase==='chapterIntro') ok(live,{type:'skipIntro'});
+  assert.equal(live.state.towers[0].ordinary,old.ordinary);
+  visit(live,0); ok(live,{type:'sell',plotId:p});
+  for(const from of ['chapter','wave']) {
+    live.state.phase='lost'; ok(live,{type:'retry',from});
+    if(live.state.phase==='chapterIntro') ok(live,{type:'skipIntro'});
+    visit(live,0); assert.equal(live.state.towers.length,0);
+    ok(live,{type:'build',family:'sling',plotId:p});
+    assert.equal(live.state.towers[0].ordinary??0,0);
+  }
 });

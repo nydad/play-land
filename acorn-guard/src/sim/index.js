@@ -6,7 +6,7 @@ import { TUNING } from '../data/tuning.js';
 import { DT, HERO, HONEY, DIFFICULTY, ENDLESS, WAVE, PERK_RULE, SKILL_CHAPTER, RALLY, LOGROLL } from '../data/constants.js';
 import { initWorld, dec, clone } from './world.js';
 import { refresh, levels, pick, xpNext, perkCatalog, ownedEffects } from './perks.js';
-import { capture, rememberCards, restore, readSave, validRunId, bindCheckpointCounters, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
+import { capture, rememberCards, settleBoard, restore, readSave, validRunId, bindCheckpointCounters, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
 import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, options, towerNeeds } from './towers.js';
 import { act, barrage, projectiles, traps, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, startRally, rallyCooldown, startLogRoll, logs } from './combat.js';
 import { deaths, leaks, coins, crates, crateInterval } from './economy.js';
@@ -126,7 +126,7 @@ function tick(c) {
   if (c.deferOpeningOffer && (s.phase==='countdown' || s.phase==='chapterClear' || s.phase==='build')) c.deferOpeningOffer=false;
   levels(c);
   saveEarnedCards(c,cleared);
-  if (cleared) { finishVictory(c); if (s.phase!=='victory') c.checkpoint(null); }
+  if (cleared) { finishVictory(c); if (s.phase!=='victory' || s.run.starReceipts?.length) c.checkpoint(null); }
   callState(c);
 }
 function seedFor(seed) {
@@ -155,6 +155,7 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
       if (this.sellHold && !padPhases.includes(phase)) this.sellHold=null;
       if (prev!==phase) this.emit('phase',{phase,prev});
     },
+    settleBoard() { settleBoard(this); },
     checkpoint(next,chapterStart) { capture(this,next,chapterStart); },
   };
   initWorld(c); prepareCoverage(c); c.cards=perkCatalog(c.data.PERKS);
@@ -215,6 +216,11 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
         if (frozen(s.phase)) { c.acc=0; return n+1; }
       }
       c.acc=Math.max(0,c.acc-count*DT); return count;
+    },
+    acknowledgeStar(receipt) {
+      const pending=s.run.starReceipts;
+      if (pending?.[0]?.receipt!==receipt || !pending?.length) return;
+      pending.shift(); c.emit('starSeen',{receipt});
     },
     drainEvents() { const batch=c.events; c.events=[]; return batch; },
     towerInfo:id=>info(c,id),buildOptions:id=>options(c,id),recommendPlotId:()=>recommend(c),todo:()=>todo(c),

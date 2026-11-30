@@ -64,9 +64,8 @@ function weightedSymbol(c,pool) {
 // Pass only a family to sample the unadjusted distribution. A purchase supplies its tower and run.
 export function spinStar(c,family,tower=null,base=null) {
   const draw=random(c), trait=STAR.traits[family];
-  const pity=tower ? (c.s.run.starPity??={jackpotIn:STAR.firstJackpotBy,streaks:[]}) : null;
-  const sameTower=row=>row.id===tower.id && row.plotId===tower.plotId && row.type===family;
-  const streak=pity?.streaks.find(sameTower)?.count ?? 0;
+  const pity=tower ? (c.s.run.starPity??={jackpotIn:STAR.firstJackpotBy}) : null;
+  const streak=tower?.ordinary??0;
   const traitDue=streak===STAR.ordinaryLimit;
   const jackpot=pity?.jackpotIn===1 || (!traitDue && draw>=1-STAR.jackpotChance);
   let result=trait;
@@ -82,10 +81,7 @@ export function spinStar(c,family,tower=null,base=null) {
   }
   if (pity) {
     pity.jackpotIn=jackpot ? 0 : Math.max(0,pity.jackpotIn-1);
-    // Keep streaks for sold towers only while a retry checkpoint could bring them back.
-    const reachable=[...c.s.towers,...(c.cp.wave?.towers??[]),...(c.cp.chapter?.towers??[])];
-    pity.streaks=pity.streaks.filter(row=>!sameTower(row) && reachable.some(t=>t.id===row.id && t.plotId===row.plotId && t.type===row.type));
-    if (!jackpot && result!==trait) pity.streaks.push({id:tower.id,plotId:tower.plotId,type:family,count:streak+1});
+    tower.ordinary=!jackpot && result!==trait ? streak+1 : 0;
   }
   return {result,jackpot};
 }

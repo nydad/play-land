@@ -112,7 +112,19 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
   }
   return {
     node,mark,sync,
-    push(e) {queue.push(e);next();},
+    push(e) {
+      if (e.receipt && (current?.receipt===e.receipt || queue.some(row=>row.receipt===e.receipt))) return;
+      queue.push(e); next();
+    },
+    finishOn(panel) {
+      const outstanding=[...(current && phase==='spin' ? [current] : []),...queue];
+      queue.length=0; finish();
+      for (const e of outstanding) {
+        const title=e.name+' · '+(e.star ? '★'+e.star : 'Lv5')+(e.jackpot ? ' 대박!' : '');
+        panel.append(el('p','ag-star-result',[title,starCaption(e),starDetail(e)].filter(Boolean).join(' · ')));
+        onLand?.(e);
+      }
+    },
     pending(id) {return queue.filter(e=>e.towerId===id).length+Number(current?.towerId===id && phase==='spin');},
     reset() {queue.length=0;finish();},
   };

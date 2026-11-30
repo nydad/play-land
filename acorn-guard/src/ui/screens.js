@@ -525,6 +525,7 @@ export function makeScreens(overlay, game, api) {
     const bear=lossReason==='boss';
     open('lost',bear?'곰이 곳간에 닿았어요':'곳간이 비었어요');
     panel.prepend(art(bear?'bear':'barn'));
+    api.finishStars?.(panel);
     panel.append(el('p','','괜찮아요, 다시 지켜 봐요!'));
     if(leaks.size) {
       const top=[...leaks].sort((a,b)=>b[1]-a[1]).slice(0,3);
@@ -564,6 +565,7 @@ export function makeScreens(overlay, game, api) {
   function result(s,final) {
     open(final?'victory':'chapterClear','스테이지 '+s.chapter+' 클리어!');
     panel.prepend(art(final?'hero':'barn'));
+    if (final) api.finishStars?.(panel);
     panel.append(el('p','ag-story',final?STORY.finale.join(' '):STORY.chapters[s.chapter-1].clear));
     const grid=el('div','ag-stats');
     const split=s.stats.chapterTimes[s.chapter-1];

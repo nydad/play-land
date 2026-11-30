@@ -225,9 +225,13 @@ function applySpin(c,t,p,cost,levelUp) {
   const family=TOWERS[t.type];
   const change=key=>({key,before:statValue(c,before,key),after:statValue(c,after,key)});
   const growth=change(family.kind==='attack' ? 'dmg' : family.kind==='support' ? 'wetTime' : 'yield');
-  c.emit('starRoll',{towerId:t.id,plotId:p.id,name:family.branches[t.branch].name,x:t.x,z:t.z,
+  const pending=c.s.run.starReceipts??=[];
+  const sequence=(c.s.run.starSequence??0)+1; c.s.run.starSequence=sequence;
+  const receipt={receipt:sequence,towerId:t.id,plotId:p.id,name:family.branches[t.branch].name,x:t.x,z:t.z,
     star:starUps(t).length,result,jackpot,reel:starPool(t.type),cost,refund,growth,
-    effect:result==='refund' ? null : change(result),amount:result==='refund' ? refund : strengthOf(roll)*STAR.bonus[result]});
+    effect:result==='refund' ? null : change(result),amount:result==='refund' ? refund : strengthOf(roll)*STAR.bonus[result]};
+  pending.push(receipt); c.settleBoard();
+  c.emit('starRoll',receipt);
 }
 export function reconcilePrices(c) {
   for (const t of c.s.towers) {
@@ -367,6 +371,7 @@ export function padCommand(c,cmd) {
     let keep=0;
     for (const q of c.s.traps) if (q.owner!==t.id) c.s.traps[keep++]=q;
     c.s.traps.length=keep;
+    if (t.levelRoll || t.starUps?.length) {c.settleBoard(); c.emit('checkpoint',{kind:'wave'});}
     c.emit('sell',{plotId:p.id,refund}); return;
   }
   if (cmd.type === 'upgrade') {

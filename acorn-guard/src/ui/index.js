@@ -141,9 +141,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(h!==sheetH) moveSkills(()=>setSheet(h));
   }).observe(trayNode);
   const luck=makeLuckHud(root,reduced,onCrateResult,finishNotice);
-  const starReels=makeStarReels({reduced,covered:()=>game.inert || game.hidden || document.hidden,
+  const starReels=makeStarReels({reduced,covered:()=>game.inert || game.hidden || document.hidden || ['lost','victory'].includes(state()?.phase),
     project:worldToScreen,onSpin:()=>onCrateResult?.('starSpin'),
     onLand:e=>{
+      getSim()?.acknowledgeStar(e.receipt);
       onCrateResult?.(e.jackpot ? 'starJackpot' : 'starUp');
       if (e.jackpot && !reduced.matches) {luck.jackpot();haptic(48);}
     }});
@@ -235,7 +236,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     onMenu(m);
   }
   const tray=makeTray(trayNode,state,command,reject,onBuildPreview,text=>enqueue(text,'','target','toast',{duration:2200}),starReels);
-  const screens=makeScreens(find('overlay'),game,{state,settings,command,menu,setting,mvp,getEndlessSave,clear:()=>{input.clear();tray.close();},toast,
+  const screens=makeScreens(find('overlay'),game,{state,settings,command,menu,setting,mvp,getEndlessSave,finishStars:panel=>starReels.finishOn(panel),clear:()=>{input.clear();tray.close();},toast,
     checkpoints:()=>getSim()?.checkpoints});
   const input=makeInput(find('joy'),()=>showingTitle || paused || !state() || screens.blocked(),key=>shortcut(key),e=>screens.key(e),source=>tray.cancelSell(source));
   function setOverview(on) {
@@ -507,7 +508,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         }
         luck.sync(live.fever);
         break;
-      case 'starRoll':starReels.push(e);break;
+
       case 'leak':case 'bossLeak': {
         const enemy=ENEMIES[e.enemy];
         if(e.type==='leak' || e.enemy==='bear') screens.recordLeak(e.enemy);
@@ -564,6 +565,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         }
         break;
       case 'perkOffer':input.clear();break;
+    }
+    if (events.some(e=>e.type==='starRoll' || e.type==='reset')) {
+      for (const receipt of [...(live.run.starReceipts??[])]) starReels.push(receipt);
     }
     // Enter frozen phases even when the same batch also includes a wave or a reset.
     if(!showingTitle) screens.sync(live);

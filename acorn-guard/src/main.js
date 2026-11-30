@@ -105,7 +105,7 @@ function boot() {
     const bests = records();
     const endlessUnlocked = Object.values(bests).some(row => row.total !== null);
     return { hasSave: !!cp, saveInfo: cp ? {
-      chapter: cp.cleared ? cp.cleared + 1 : cp.chapter,
+      chapter: saved.sim.state.chapter,
       waveIndex: cp.cleared ? 0 : cp.wave.latestIndex + 1, difficulty: saved.sim.state.difficulty,
     } : null, endless: { unlocked: endlessUnlocked || !!forest, save: forest } };
   }

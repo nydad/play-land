@@ -81,19 +81,32 @@ export function rememberCards(c, gift=0) {
       stats:{...cp.stats,picks:[...s.stats.picks],chapterStats:{...cp.stats.chapterStats,picks:[...s.stats.chapterStats.picks]}}});
   }
 }
+function savedBoard(c) {
+  const s=c.s;
+  return {
+    towers:s.towers.map(t=>({ id:t.id,plotId:t.plotId,type:t.type,level:t.level,stars:t.stars,ordinary:t.ordinary??0,starUps:clone(starUps(t)),...(t.levelRoll && {levelRoll:{...t.levelRoll}}),branch:t.branch,branchId:t.branchId,invested:t.invested,
+      overdrive:t.overdrive,buildT:t.buildT,
+      dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,cooldown:towerMemory(c,t).cooldown,pulses:towerMemory(c,t).pulses,
+      chapterDamage:towerMemory(c,t).chapterDamage })),
+    plots:s.plots.map(p=>({id:p.id,towerId:p.towerId,paid:p.paid,payCarry:p.payCarry})),
+  };
+}
+// Spins commit the entire purchase (including its branch and prior pad payments) to
+// both retry points. Earnings already in this wallet are withheld during wave replay.
+export function settleBoard(c) {
+  const update=freeze({...savedBoard(c),money:c.s.money,rng:c.rng,nextId:c.nextId,
+    prepaidIncome:Math.max(c.income??0,c.prepaidIncome??0),everUpgrade:c.everUpgrade});
+  for (const key of ['wave','chapter']) if (c.cp[key]) c.cp[key]=Object.freeze({...c.cp[key],...update});
+}
 export function capture(c,next,chapterStart=false) {
   const s=c.s,w=s.wave,phase=s.suspended??s;
   const cp=freeze({
     ...(next===null ? {cleared:s.chapter} : {}),
     gen:s.gen,t:s.t,tick:c.tick,chapterTick:c.chapterTick,rng:c.rng,nextId:c.nextId,chapter:s.chapter,mode:s.mode,difficulty:s.difficulty,
-    money:s.money,barn:{hp:s.barn.hp,maxHp:s.barn.maxHp},
+    money:s.money,income:c.income??0,prepaidIncome:c.prepaidIncome??0,barn:{hp:s.barn.hp,maxHp:s.barn.maxHp},
     fever:{...s.fever},feverGrace:c.feverGrace,rain:clone(c.rain),skippedCountdown:c.skippedCountdown,
     hero:{level:s.hero.level,xp:s.hero.xp,ult:Math.min(1,s.hero.ult+(c.cast?.crateCharge??0)),stage:s.hero.stage,honeyCd:s.hero.honeyCd,rallyCd:s.hero.rallyCd,logCd:s.hero.logCd},
-    towers:s.towers.map(t=>({ id:t.id,plotId:t.plotId,type:t.type,level:t.level,stars:t.stars,starUps:clone(starUps(t)),...(t.levelRoll && {levelRoll:{...t.levelRoll}}),branch:t.branch,branchId:t.branchId,invested:t.invested,
-      overdrive:t.overdrive,buildT:t.buildT,
-      dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,cooldown:towerMemory(c,t).cooldown,pulses:towerMemory(c,t).pulses,
-      chapterDamage:towerMemory(c,t).chapterDamage })),
-    plots:s.plots.map(p=>({id:p.id,towerId:p.towerId,paid:p.paid,payCarry:p.payCarry})),
+    ...savedBoard(c),
     perks:savedPerks(c),
     wave:{latest:w.latest,latestIndex:w.latestIndex,next,hpMul:w.hpMul,mod:w.mod,nextMod:w.nextMod,nextChampions:(w.nextChampions??[]).map(slot=>[...slot])},
     waveStart:c.waveStart??null,
@@ -129,6 +142,7 @@ function validateCheckpoint(c,cp) {
   need(cp && (cp.mode==='story'||cp.mode==='endless') && whole(cp.chapter,1) && cp.chapter<=c.data.CHAPTERS.length);
   need(has(DIFFICULTY,cp.difficulty) && whole(cp.gen) && whole(cp.tick) && validRecordSeconds(cp.t) && whole(cp.chapterTick) && cp.chapterTick<=cp.tick);
   need(whole(cp.nextId,1) && cp.nextId<=MAX_ID && whole(cp.rng) && cp.rng<=0xffffffff && whole(cp.money) && cp.money<=MAX_MONEY);
+  for (const key of ['income','prepaidIncome']) need(cp[key]===undefined || (Number.isSafeInteger(cp[key]) && cp[key]>=0));
   need(num(cp.barn.hp) && num(cp.barn.maxHp,1) && cp.barn.hp<=cp.barn.maxHp);
   need(whole(cp.hero.level,1) && num(cp.hero.xp) && cp.hero.xp<xpNext(c,cp.hero.level) && num(cp.hero.ult) && cp.hero.ult<=1);
   // Evolutions follow the level; a saved stage may lag (restore promotes it) but never lead.
@@ -214,6 +228,7 @@ function validateCheckpoint(c,cp) {
     need(site.chapter<=cp.chapter && (!hasOrchard || !!site.orchard===(t.type==='tree')));
     towerIds.add(t.id);
     need(cp.unlocked.includes(t.type) && has(TOWERS,t.type) && whole(t.level,1) && t.level<=5 && whole(t.invested));
+    need(t.ordinary===undefined || (whole(t.ordinary) && t.ordinary<=STAR.ordinaryLimit));
     need(t.stars===undefined || (whole(t.stars) && t.stars<=LUCK.maxStars));
     const pool=starPool(t.type);
     const validRoll=roll=>roll && typeof roll==='object' && typeof roll.jackpot==='boolean' &&
@@ -259,7 +274,7 @@ export function readSave(c,save) {
     need(typeof r.assisted==='boolean' && typeof r.practice==='boolean' && whole(r.retries) && DIFFICULTY[r.difficulty].rank<=DIFFICULTY[r.startDifficulty].rank);
     need(r.endlessBest===undefined || validEndlessWave(r.endlessBest));
     if (r.starPity!==undefined) {
-      const {jackpotIn,streaks}=r.starPity;
+      const {jackpotIn,streaks=[]}=r.starPity;
       need(whole(jackpotIn) && jackpotIn<=STAR.firstJackpotBy && Array.isArray(streaks) && streaks.length<=3*c.plotById.size);
       const ids=new Set();
       for (const row of streaks) {
@@ -267,6 +282,19 @@ export function readSave(c,save) {
         need(whole(row.id,1) && row.id<=MAX_ID && c.plotById.has(row.plotId) && has(TOWERS,row.type) &&
           whole(row.count,1) && row.count<=STAR.ordinaryLimit && !ids.has(key));
         ids.add(key);
+      }
+    }
+    need(r.starSequence===undefined || (Number.isSafeInteger(r.starSequence) && r.starSequence>=0));
+    if (r.starReceipts!==undefined) {
+      need(Array.isArray(r.starReceipts));
+      const change=v=>v && Object.hasOwn(STAR.bonus,v.key) && num(v.before) && num(v.after);
+      let previous=0;
+      for (const e of r.starReceipts) {
+        need(Number.isSafeInteger(e.receipt) && e.receipt<=r.starSequence && e.receipt>previous && whole(e.star) && whole(e.towerId,1) && typeof e.name==='string');
+        previous=e.receipt;
+        need(typeof e.jackpot==='boolean' && whole(e.refund) && Number.isFinite(e.x) && Number.isFinite(e.z));
+        need(Array.isArray(e.reel) && e.reel.includes(e.result) && e.reel.every(k=>Object.hasOwn(STAR.bonus,k))
+          && change(e.growth) && (e.result==='refund' ? e.effect===null : change(e.effect)));
       }
     }
     need(typeof r.seenElite==='boolean');
@@ -306,6 +334,7 @@ export function restore(c,cp,reason,from) {
     cp=Object.freeze({...cp,difficulty:s.difficulty,money:Math.min(MAX_MONEY,cp.money+retryGift),retried,
       barn:Object.freeze({hp:s.barn.hp,maxHp:s.barn.maxHp})});
   }
+  c.income=cp.income??0; c.prepaidIncome=cp.prepaidIncome??0;
   s.money=cp.money; s.stats=clone(cp.stats); s.endless=clone(cp.endless);
   if (retryGift) c.emit('retryGift',{amount:retryGift});
   if (s.mode==='endless') s.endless.wave=Math.max(s.endless.wave,run.endlessBest??0);
@@ -330,12 +359,13 @@ export function restore(c,cp,reason,from) {
   for (const saved of cp.towers) {
     const { cooldown,pulses,chapterDamage,...row }=saved, p=c.plotById.get(row.plotId);
     // Earlier saves could reserve a Lv3 branch before it was paid for.
-    const t={...row,branch:row.level===3 ? null : row.branch,stars:row.stars??0,starUps:clone(row.starUps??[]),
+    const t={...row,ordinary:row.ordinary??(row.level===5 ? run.starPity?.streaks?.find(v=>v.id===row.id && v.type===row.type && v.plotId===row.plotId)?.count : 0)??0,branch:row.level===3 ? null : row.branch,stars:row.stars??0,starUps:clone(row.starUps??[]),
       ...(row.levelRoll && {levelRoll:{...row.levelRoll}}),x:p.x,z:p.z,yaw:0,targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,
       overdrive:row.overdrive??0,range:0,buildT:row.buildT??PAD.buildGrace};
     s.towers.push(t); c.towerById.set(t.id,t);
     Object.assign(towerMemory(c,t),{cooldown,pulses,chapterDamage});
   }
+  if (run.starPity) delete run.starPity.streaks;
   auras(c);
   // The surge lanes are derived (seed + wave index); preview() fills nextSurge again.
   s.wave={...clone(cp.wave),total:s.mode==='endless'?null:c.data.WAVES[s.chapter-1].length,nextIn:WAVE.retry,running:[],canCall:false,callBonus:0,preview:[],

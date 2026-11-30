@@ -3,7 +3,7 @@ import { TOWER_ORDER } from '../data/towers.js';
 import { DT, ENDLESS, WAVE, COIN, PERK_RULE } from '../data/constants.js';
 import { spawn, releaseReinforcements, waveHp } from './enemies.js';
 import { treeIncome, clearBonus, vacuum } from './economy.js';
-import { addMoney, dec, random, clone, startPoint } from './world.js';
+import { addMoney, earnMoney, dec, random, clone, startPoint } from './world.js';
 import { auras, towerMemory } from './towers.js';
 import { finishCast, refillTraps } from './combat.js';
 import { levels } from './perks.js';
@@ -247,7 +247,7 @@ export function startWave(c,called,intro=false) {
     s.endless.wave=Math.max(s.endless.wave,s.endless.current);
     s.run.endlessBest=s.endless.wave;
   }
-  if (start.called || start.bonus) { addMoney(s,start.bonus); c.emit('callEarly',{globalIndex:index,bonus:start.bonus}); }
+  if (start.called || start.bonus) { earnMoney(c,start.bonus); c.emit('callEarly',{globalIndex:index,bonus:start.bonus}); }
   treeIncome(c); if (!intro) c.phase('wave');
   // paths (v2.1): the roads this wave comes down, for the HUD's "북쪽·동쪽 길에서 와요". crunch and packs: the
   // chapter's mid-chapter crunch says what it is ("왕관 무리", "한꺼번에") and where the crowns come from.
@@ -304,7 +304,7 @@ export function complete(c) {
     if (row.spawning || row.alive || row.reinforcements?.length) w.running[keep++]=row;
     else {
       const bonus=clearBonus(c,row.globalIndex);
-      addMoney(s, bonus); c.waveById.delete(row.globalIndex);
+      earnMoney(c, bonus); c.waveById.delete(row.globalIndex);
       c.emit('waveClear',{globalIndex:row.globalIndex,bonus});
     }
   }

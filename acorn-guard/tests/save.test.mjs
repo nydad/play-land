@@ -1072,7 +1072,7 @@ test('a mid-wave roulette flushes the run pity counters through app storage',asy
   const env=environment(t), {store}=env.tab('A');
   const sim=practiceSim(2,{seed:7,manualUpgrade:true});
   const save=sim.save();
-  save.run.practice=false;
+  save.run.practice=false; save.run.starPity={jackpotIn:1};
   const live=createSim({save,manualUpgrade:true}), s=live.state;
   const tower=s.towers.find(t=>t.level===4 && t.type==='sling'), plot=s.plots.find(p=>p.id===tower.plotId);
   const wave=live.checkpoints.wave;
@@ -1089,6 +1089,15 @@ test('a mid-wave roulette flushes the run pity counters through app storage',asy
   store.persist(live,events);
   await env.settle();
   const restored=store.read();
+  const receipt=events.find(e=>e.type==='starRoll');
+  assert.ok(receipt.jackpot);
+  assert.equal(restored.state.money,s.money);
+  assert.deepEqual(restored.state.towers.find(t=>t.id===tower.id).levelRoll,tower.levelRoll);
+  assert.equal(restored.state.towers.find(t=>t.id===tower.id).level,5);
+  assert.equal(restored.state.run.starReceipts.length,1);
+  restored.acknowledgeStar(receipt.receipt);
+  store.persist(restored,restored.drainEvents()); await env.settle();
+  assert.deepEqual(store.read().state.run.starReceipts,[]);
   assert.deepEqual(restored.state.run.starPity,s.run.starPity);
   assert.equal(restored.checkpoints.wave.tick,wave.tick);
 });

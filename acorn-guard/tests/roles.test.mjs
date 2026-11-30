@@ -13,7 +13,7 @@ import { initWorld } from '../src/sim/world.js';
 import { spawn } from '../src/sim/enemies.js';
 import { act, hit, payload, poison } from '../src/sim/combat.js';
 import { refresh } from '../src/sim/perks.js';
-import { huntable } from '../src/sim/roles.js';
+import { huntable, preyMul } from '../src/sim/roles.js';
 import { matrix, roleReport, PAIRS, pairGain } from '../tools/tower-duel.mjs';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, a + ' ≠ ' + b);
@@ -149,6 +149,24 @@ test('연발 새총 hunts runners and flyers (3.6x), every sling 1.9x, the rolli
   assert.ok(huntable({ type: 'hedgehog' }, storm.hunt.tags) && !huntable({ type: 'weasel' }, storm.hunt.tags));
   assert.ok(huntable({ type: 'ladybug' }, TOWERS.shroom.branches.B.levels[0].hunt.tags));
   assert.ok(!huntable({ type: 'ladybug' }, TOWERS.shroom.branches.A.levels[0].hunt.tags));
+});
+
+test('the 3.0.7 type bonuses leave the stage bosses alone, only the rapid sling keeps its old 2.4x on a flying boss', () => {
+  const c = arena();
+  const boss = (type, extra = {}) => ({ ...spawn(c, type, 'N', 1, false, 0), ...extra });
+  const crowking = boss('crowking'), moleking = boss('moleking'), kingbeetle = boss('kingbeetle'), crow = body(c, 'crow'), mole = body(c, 'mole'), snail = body(c, 'snail');
+  const hunt = (family, key, level = 0) => (key ? TOWERS[family].branches[key].levels[level] : TOWERS[family].levels[level]).hunt;
+  assert.equal(preyMul(crowking, hunt('sling', 'B')), 2.4);
+  assert.equal(preyMul(crow, hunt('sling', 'B')), 3.6);
+  assert.equal(preyMul(crowking, hunt('sling')), 1);
+  assert.equal(preyMul(crow, hunt('sling')), 1.9);
+  assert.equal(preyMul(moleking, hunt('trap', 'B')), 1);
+  assert.equal(preyMul(mole, hunt('trap', 'B')), 1.8);
+  assert.equal(preyMul(kingbeetle, hunt('cannon', 'A')), 1);
+  assert.equal(preyMul(snail, hunt('cannon', 'A')), 1.6);
+  assert.equal(preyMul(spawn(c, 'mouse', 'N', 1, true, 5), hunt('sling', 'A')), 3, 'the sniper keeps its 3x on crowned elites and bosses');
+  assert.equal(preyMul(kingbeetle, hunt('sling', 'A')), 3);
+  assert.equal(preyMul(crow, null), 1);
 });
 
 test('the hive is no longer the answer to everything: venom shakes off runners, flyers, moles and healers', () => {

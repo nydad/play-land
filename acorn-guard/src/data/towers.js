@@ -28,8 +28,9 @@ const branch = (id, name, desc, levels, overrides = {}) => ({ id, name, desc, le
 const roles = (kind, strong, weak, support = null) => ({ kind, strong, weak, support });
 // v3.0.7: `hunt` multiplies the damage against the animals its tags name. 'runner' is a fast animal that keeps its feet
 // (the weasel; the rolling hedgehog is the thunder mushroom's), 'flying' whatever is airborne.
-const SWARMS = mul => ({ hunt: { mul, tags: ['swarm'] } });
-const RUNNERS = mul => ({ hunt: { mul, tags: ['runner', 'flying'] } });
+// `boss` (optional): what a boss takes instead of `mul`; the 3.0.7 type bonuses are 1 there, so no stage boss got easier.
+const SWARMS = mul => ({ hunt: { mul, tags: ['swarm'], boss: 1 } });
+const RUNNERS = (mul, boss = 1) => ({ hunt: { mul, tags: ['runner', 'flying'], boss } });
 // target (v2.1): the target mode a new tower of the family starts with (default 'first'; the player can change it).
 function family(id, name, role, unlockChapter, baseCost, air, dtype, tags, levels, A, B, target = 'first') {
   return { family: id, name, role, unlockChapter, baseCost, air, dtype, ground: true, ...tags,
@@ -58,8 +59,8 @@ export const TOWERS = {
     // v3.0.7: 3.6× (was 2.4×) on runners and flyers, so the rapid sling beats the queen there (tools/tower-duel.mjs):
     // it is the answer to the weasel and the crow, and poor against armour and swarms.
     branch('rapid', '연발 새총', '빠른 적과 하늘 무리에 좋아요 · 그들에게 3.6배',
-      [sling(19, 1.5, 6, { shots: 3, ...RUNNERS(3.6) }),
-       sling(23, 1.8, 6.5, { shots: 4, ...RUNNERS(3.6) })],
+      [sling(19, 1.5, 6, { shots: 3, ...RUNNERS(3.6, 2.4) }),
+       sling(23, 1.8, 6.5, { shots: 4, ...RUNNERS(3.6, 2.4) })],
       { strong: ['fast', 'flying'], weak: ['armored', 'swarm'] })),
   cannon: family('cannon', '밤송이 대포', '펑! 땅 위에 몰린 무리를 한꺼번에 맞혀요', 1, 150, false, 'blast',
     roles('attack', ['swarm', 'armored'], ['fast', 'flying', 'hidden']),
@@ -68,8 +69,8 @@ export const TOWERS = {
     // shells with a tighter blast that crack armour (half of it), from far enough to cover two bends;
     // the burst keeps its spikes for close swarms with fewer, lighter shards.
     branch('mortar', '박격포', '느리게 뭉쳐 오는 갑옷 행렬에 좋아요 · 갑옷에 1.6배, 아주 멀리서',
-      [shot(259.84, 0.4, 9.5, { minRange: 2, splash: 1.6, knock: 0.6, armorPierce: 0.5, hunt: { mul: 1.6, tags: ['armored'] } }),
-       shot(406.56, 0.45, 10.5, { minRange: 2, splash: 1.9, knock: 0.8, armorPierce: 0.5, hunt: { mul: 1.6, tags: ['armored'] } })],
+      [shot(259.84, 0.4, 9.5, { minRange: 2, splash: 1.6, knock: 0.6, armorPierce: 0.5, hunt: { mul: 1.6, tags: ['armored'], boss: 1 } }),
+       shot(406.56, 0.45, 10.5, { minRange: 2, splash: 1.9, knock: 0.8, armorPierce: 0.5, hunt: { mul: 1.6, tags: ['armored'], boss: 1 } })],
       { strong: ['armored'], weak: ['fast', 'flying', 'hidden'] }),
     branch('burst', '가시 폭탄', '가까이 몰린 떼에 좋아요 · 떼에 1.5배, 터지며 가시가 흩어져요',
       [shot(99.68, 0.7, 7, { splash: 1.4, ...SWARMS(1.5), burst: { count: 3, dmg: 28, splash: 0.8 } }),
@@ -112,7 +113,7 @@ export const TOWERS = {
     // (tools/tower-duel.mjs).
     [arc(32, 0.9, 5.5, 3), arc(56, 1, 5.5, 3), arc(92, 1, 6.0, 4)],
     branch('storm', '천둥 버섯', '구르는 고슴도치·빠른 무리에 좋아요 · 번개가 열 마리까지 튀어요',
-      [{ ...arc(134, 1, 6.0, 7, 3.2), hunt: { mul: 1.3, tags: ['rolling'] } }, { ...arc(197, 1.2, 6.5, 10, 3.2), hunt: { mul: 1.3, tags: ['rolling'] } }],
+      [{ ...arc(134, 1, 6.0, 7, 3.2), hunt: { mul: 1.3, tags: ['rolling'], boss: 1 } }, { ...arc(197, 1.2, 6.5, 10, 3.2), hunt: { mul: 1.3, tags: ['rolling'], boss: 1 } }],
       { strong: ['fast', 'armored'], weak: ['tank', 'flying'] }),
     branch('coil', '감전 버섯', '정예·보스·무당벌레 한 마리에 좋아요 · 그들에게 1.8배, 큰 번개와 기절',
       // Third round: a tighter bolt (splash 0.3/0.4) so the coil is the single-target branch and the
@@ -151,7 +152,7 @@ export const TOWERS = {
        snare(576, 0.6, 6.5, 4, 1.2, { surface: 3, armorPierce: 1, bare: 3, hunt: { mul: 1.6, tags: ['tank', 'armored'] } })],
       { strong: ['armored', 'tank', 'hidden'], weak: ['swarm', 'fast', 'flying'] }),
     branch('carpet', '줄줄이 덫', '두더지 줄에 좋아요 · 숨은 적에 1.8배, 덫을 줄줄이 깔아 여럿을 한꺼번에 튕겨요',
-      [snare(67, 1.4, 5.5, 8, 0.35, { pop: 1.1, surface: 3.5, hunt: { mul: 1.8, tags: ['hidden'] } }), snare(92, 1.8, 6, 10, 0.35, { pop: 1.3, surface: 3.5, hunt: { mul: 1.8, tags: ['hidden'] } })],
+      [snare(67, 1.4, 5.5, 8, 0.35, { pop: 1.1, surface: 3.5, hunt: { mul: 1.8, tags: ['hidden'], boss: 1 } }), snare(92, 1.8, 6, 10, 0.35, { pop: 1.3, surface: 3.5, hunt: { mul: 1.8, tags: ['hidden'], boss: 1 } })],
       { strong: ['hidden', 'swarm'], weak: ['tank', 'flying'] })),
 };
 // v2 playtest ("타워 밀도가 낮고 커버 범위가 작다", "레벨 높은 장비의 메리트를 못 느낀다"): every

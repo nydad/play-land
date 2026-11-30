@@ -40,6 +40,9 @@ export const huntable = (e, tags) => tags.some(tag =>
   tag === 'runner' ? SPECIES_TAGS.get(e.type)?.has('fast') && !ENEMIES[e.type].traits.includes('rolling') :
   tag === 'rolling' || tag === 'healer' ? ENEMIES[e.type]?.traits.includes(tag) :
   SPECIES_TAGS.get(e.type)?.has(tag));
+// The multiplier a branch's `hunt` gives against this body. A boss takes `hunt.boss` when it has one (the new
+// type bonuses of 3.0.7 leave the stage bosses where the stage tuning put them; only the rapid sling's old 2.4x stays).
+export const preyMul = (e, hunt, boss = e.boss) => hunt && huntable(e, hunt.tags) ? (boss && hunt.boss !== undefined ? hunt.boss : hunt.mul) : 1;
 // A live animal: species matchups, plus the tank row for a crowned elite (bosses carry it already).
 export const matchupOf = (e, dtype) => matchup(e.type, dtype) *
   (e.elite && !ENEMIES[e.type]?.boss ? MATCHUP.tank?.[dtype] ?? 1 : 1);

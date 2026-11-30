@@ -4,7 +4,7 @@ import { addSlow, status, thresholds, waveHp } from './enemies.js';
 import { TIERS, TIER_TRAIT } from '../data/enemies.js';
 import { newId, bump, random, dist2, position, dec, nearestOnRoute } from './world.js';
 import { stat } from './perks.js';
-import { matchupOf, huntable } from './roles.js';
+import { matchupOf, huntable, preyMul } from './roles.js';
 
 export function charge(c,amount) {
   const h=c.s.hero;
@@ -85,6 +85,7 @@ function bossKnockAllowance(c,m) {
   m.knockLog.length=keep;
   return Math.max(0,STATUS.bossKnockCap-used);
 }
+const ARMORED=['armored'];
 export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.dtype==='beam') {
   if (e.hp<=0) return;
   // v2.1 black tier: the first hit on a shielded animal does nothing but break the shield.
@@ -100,8 +101,8 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // Fourth round: branch specials hunt their prey (`hunt: { mul, tags }`).
   // v3.0.7 sting / flip: shredded armour (a flipped animal counts as all gone) also eases the armoured penalty.
   const cut=e.bare>0 ? 1 : e.armor>0 ? Math.min(1,m.pool.shred*m.pool.stacks/e.armor) : 0;
-  const penalty=MATCHUP.armored[p.dtype]??1, eased=cut>0 && penalty<1 && huntable(e,['armored']) ? (penalty+(1-penalty)*cut)/penalty : 1;
-  const prey=p.hunt && huntable(e,p.hunt.tags) ? p.hunt.mul : 1, affinity=(e.rolling?table.rolling:1)*matchupOf(e,p.dtype)*eased;
+  const penalty=MATCHUP.armored[p.dtype]??1, eased=cut>0 && penalty<1 && huntable(e,ARMORED) ? (penalty+(1-penalty)*cut)/penalty : 1;
+  const prey=preyMul(e,p.hunt), affinity=(e.rolling?table.rolling:1)*matchupOf(e,p.dtype)*eased;
   const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey;
   // Third round: say it once per tower family and animal when the matchup leaves little.
   if (affinity<=STATUS.resistNote && p.by==='tower') {

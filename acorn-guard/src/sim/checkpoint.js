@@ -58,7 +58,7 @@ export function bindCheckpointCounters(c) {
 // all happen after capture. gen/tick/chapterTick, autoCarry, crateT, seen
 // and everUpgrade preserve the clock, economy and first-time cues.
 function freeze(value) {
-  if (value && typeof value==='object') {
+  if (value && typeof value==='object' && !Object.isFrozen(value)) {
     for (const child of Object.values(value)) freeze(child);
     Object.freeze(value);
   }
@@ -110,6 +110,7 @@ export function capture(c,next,chapterStart=false) {
     perks:savedPerks(c),
     wave:{latest:w.latest,latestIndex:w.latestIndex,next,hpMul:w.hpMul,mod:w.mod,nextMod:w.nextMod,nextChampions:(w.nextChampions??[]).map(slot=>[...slot])},
     waveStart:c.waveStart??null,
+    ...(!c.waveStart && phase.phase==='countdown' && {countdownLeft:w.nextIn}),
     ...(!c.waveStart && phase.phase==='build' && {buildLeft:phase.phaseT}),
     stats:clone(s.stats),endless:clone(s.endless),unlocked:[...s.unlocked],openPaths:[...s.openPaths],seen:[...c.seen],
     autoCarry:c.autoCarry,coinCarry:{...c.coinCarry},crateT:c.crateT,everUpgrade:c.everUpgrade,
@@ -200,8 +201,10 @@ function validateCheckpoint(c,cp) {
   }
   if (cp.buildLeft!==undefined) need(cp.waveStart===null && w.next===first && num(cp.buildLeft) && cp.buildLeft<=buildTime);
   if (cp.waveStart===null) {
-    need(cp.skippedCountdown===0);
+    if (cp.countdownLeft===undefined) need(cp.skippedCountdown===0);
+    else need(w.next!==null && w.latestIndex>=0 && num(cp.countdownLeft) && cp.countdownLeft+cp.skippedCountdown<=countdown+1e-8);
   } else {
+    need(cp.countdownLeft===undefined);
     const {called,bonus}=cp.waveStart;
     need(w.next!==null && typeof called==='boolean' && whole(bonus));
     const skippedBonus=earlyBonus(w,cp.skippedCountdown);
@@ -248,7 +251,9 @@ function validateCheckpoint(c,cp) {
   need(Array.isArray(cp.perks.owned));
   uniqueStrings(cp.perks.owned.map(o=>o.id),id=>c.cards.has(id));
   for (const o of cp.perks.owned) need(whole(o.stacks,1) && o.stacks<=c.cards.get(o.id).max);
-  for (const key of ['earnedLevel','nextBoundary']) need(cp.perks[key]===undefined || whole(cp.perks[key]));
+  need(cp.perks.earnedLevel===undefined || whole(cp.perks.earnedLevel));
+  const boundary=cp.perks.nextBoundary;
+  need(boundary===undefined || whole(boundary) || (cp.mode==='endless' && boundary===MAX_COUNTER+1));
   if (cp.perks.offer!==undefined) {
     const {id,cards}=cp.perks.offer;
     need(cp.perks.pending>0 && whole(id,1) && id<=MAX_ID && !towerIds.has(id));
@@ -315,7 +320,7 @@ export function restore(c,cp,reason,from) {
   c.tick=cp.tick; c.chapterTick=cp.chapterTick; c.rng=cp.rng; c.nextId=cp.nextId; c.crateT=cp.crateT;
   s.fever={...cp.fever}; c.feverGrace=cp.feverGrace; c.rain=clone(cp.rain);
   c.skippedCountdown=cp.skippedCountdown;
-  c.replayCountdown=!cp.cleared && (cp.waveStart!==null || cp.wave.latestIndex>=0);
+  c.replayCountdown=!cp.cleared && cp.countdownLeft===undefined && (cp.waveStart!==null || cp.wave.latestIndex>=0);
   c.waveStart=cp.waveStart ?? (c.replayCountdown ? {called:false,bonus:0} : null);
   c.autoCarry=cp.autoCarry; c.coinCarry=Object.assign(Object.create(null),cp.coinCarry); c.everUpgrade=cp.everUpgrade; c.comboT=0; c.pickT=0; c.streak=0; c.seen=new Set(cp.seen);
   c.enemyById.clear(); c.towerById.clear(); c.waveById.clear(); c.grid.clear(); c.coinGrid.clear();
@@ -380,7 +385,8 @@ export function restore(c,cp,reason,from) {
     c.phase('chapterClear'); levels(c); finishVictory(c);
   } else if (cp.cleared) {
     nextChapter(c);
-  } else if (c.replayCountdown) {
+  } else if (cp.countdownLeft!==undefined || c.replayCountdown) {
+    if (cp.countdownLeft!==undefined) s.wave.nextIn=cp.countdownLeft;
     c.phase('countdown'); preview(c); if (c.savedOffer) levels(c); callState(c);
   } else if (cp.buildLeft!==undefined) {
     c.phase('build',cp.buildLeft); s.wave.nextIn=cp.buildLeft;

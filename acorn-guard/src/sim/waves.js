@@ -242,6 +242,8 @@ export function startWave(c,called,intro=false) {
   w.next=w.total===null||local+1<w.total?index+1:null; w.nextIn=null; w.nextMod=undefined; w.nextChampions=undefined;
   c.skippedCountdown=0;
   c.replayCountdown=false;
+  // At the endless ceiling the index repeats. Only starting the next fight unlocks its boundary.
+  if (w.next===index && s.perks.nextBoundary===index+1) s.perks.nextBoundary=index;
   if (s.mode==='endless') {
     s.endless.current=index-ENDLESS.offset;
     s.endless.wave=Math.max(s.endless.wave,s.endless.current);

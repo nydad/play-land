@@ -2194,6 +2194,24 @@ test('endless wave index saturates and replays a loadable final wave', () => {
   assert.throws(() => createSim({ save }), /badSave/);
 });
 
+test('two queued offers at the endless ceiling still require two distinct waves',()=>{
+  const save=createSim({mode:'endless'}).save(), cp=save.checkpoints.wave, max=2**40;
+  Object.assign(cp.wave,{latest:max,latestIndex:max-51,next:max});
+  cp.endless={wave:max,current:max-50};
+  Object.assign(cp.perks,{pending:2,nextBoundary:max,offer:{id:25,cards:['acornBag']}});
+  cp.countdownLeft=1; cp.waveStart=null;
+  const sim=createSim({save});
+  sample(sim,{type:'pickPerk',offerId:25,index:0});
+  for (const game of [sim,createSim({save:sim.save()})]) {
+    ticks(game,1);
+    assert.equal(game.state.perks.pending,1);
+    assert.equal(game.state.perks.offer,null);
+    sample(game,{type:'callWave'});
+    assert.equal(game.state.perks.nextBoundary,max);
+    assert.equal(game.state.phase,'wave');
+  }
+});
+
 test('combat saturates kill, leak and level counters before emitting events', () => {
   const data = lethalLeakField(2), ceiling = 2 ** 40;
   const save = createSim({ data }).save();

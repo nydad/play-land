@@ -214,7 +214,7 @@ export function pick(c, cmd) {
   c.s.stats.picks.push(id); c.s.stats.chapterStats.picks.push(id);
   c.emit('perkPick',{id});
   p.pending--; p.offer = null;
-  p.nextBoundary=Math.min(2**40,(p.nextBoundary??0)+1);
+  p.nextBoundary=(p.nextBoundary??0)+1;
   const { phase, phaseT } = c.s.suspended;
   c.s.suspended = null; c.phase(phase, phaseT);
 }

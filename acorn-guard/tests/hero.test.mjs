@@ -108,6 +108,34 @@ test('levels improve support immediately and deal only one queued card at each q
   assert.equal(s.perks.pending,0);
 });
 
+test('an early clear preserves its quiet countdown, card and call bonus across reroll and pick reloads',()=>{
+  const data=structuredClone(forest);
+  data.WAVES=[[{groups:[group('mouse',1,1)]},{groups:[group('mouse',1,1,1)]}]];
+  Object.assign(data.TUNING,{chapterHpMul:[.01],xpBase:ENEMIES.mouse.xp,xpGrowth:1});
+  let sim=createSim({data});
+  const reload=()=>{sim=createSim({data,save:sim.save(),holdIntro:true});};
+  sim.cmd({type:'skipIntro'});
+  Object.assign(sim.state.hero,{x:-12,z:-7});
+  for(let i=0;i<180 && sim.state.phase!=='perk';i++) sim.step(DT);
+  const first=sim.state.perks.offer, seconds=sim.state.wave.nextIn;
+  assert.ok(sim.checkpoints.wave.skippedCountdown>0);
+  reload();
+  assert.deepEqual(sim.state.perks.offer,first);
+  assert.ok(sim.cmd({type:'reroll',offerId:first.id}).ok);
+  const rerolled=sim.state.perks.offer;
+  reload();
+  assert.deepEqual(sim.state.perks.offer,rerolled);
+  assert.equal(sim.state.perks.rerolls,0);
+  assert.ok(sim.cmd({type:'pickPerk',offerId:rerolled.id,index:0}).ok);
+  const bonus=sim.state.wave.callBonus;
+  reload();reload();
+  assert.equal(sim.state.phase,'countdown');
+  assert.deepEqual(sim.state.stats.picks,[rerolled.cards[0].id]);
+  assert.deepEqual([sim.state.wave.nextIn,sim.state.wave.callBonus],[seconds,bonus]);
+  assert.ok(sim.cmd({type:'callWave'}).ok);
+  assert.equal(sim.state.perks.pending,0);
+});
+
 test('a ready log previews the cast road and a roll completed between frames still travels to its burrow',()=>{
   const sim=practiceSim(4,{seed:19}), s=sim.state, h=s.hero;
   if (s.phase==='chapterIntro') sim.cmd({type:'skipIntro'});

@@ -421,6 +421,9 @@ export class Terrain {
       }),
     );
     this.arrow = this.layers.layer('arrow', ag, am, 192);
+    // RoadCues sets guide: 1 while the stage's ground arrows still guide, fading to 0 after its first wave.
+    this.arrowMat = am;
+    this.guide = 1;
     const dashGeo = this.layers.own(new THREE.PlaneGeometry(0.17, 0.76).rotateX(-Math.PI / 2));
     this.dashMat = this.layers.own(
       new THREE.MeshBasicMaterial({ color: '#5b5064', transparent: true, depthWrite: false }),
@@ -559,6 +562,7 @@ export class Terrain {
         this.batches.sync(p.record);
       }
     }
+    this.arrowMat.opacity = 0.74 * this.guide;
     const preview =
       s.phase === 'countdown' || s.phase === 'build' || (s.wave.nextIn != null && s.wave.nextIn <= 2);
     for (const r of this.routes.values()) {
@@ -580,7 +584,7 @@ export class Terrain {
         }
       // The last CHEVRON_RUN m of a road's own branch belong to the road cues' coloured chevrons (v2.1), and the
       // stretch it shares with other roads after its junction to their cream ones (v2.2).
-      if (active) {
+      if (active && this.guide > 0) {
         const end = (r.air ? r.length : mergeAt(this.routes, r.id, s.openPaths)) - CHEVRON_RUN;
         for (let d = (t * 2.8) % 3.3; d < end; d += 3.3) {
           sampleRoute(r, d, v);

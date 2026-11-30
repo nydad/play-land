@@ -29,3 +29,7 @@ export function clearingFrame(regions, chapter, aspect) {
   }
   return {x,z,distance:Math.ceil(distance)};
 }
+
+// Playtest 3.0.0 ("바닥에 화살표가 너무 거슬린다 맵에 초반에만 보여주고"): the ground arrows guide only the
+// start of a stage, its briefing, build time and first wave, then fade out. Burrow markers stay.
+export const roadGuide = s => s.mode !== 'endless' && s.wave.latestIndex < 1;

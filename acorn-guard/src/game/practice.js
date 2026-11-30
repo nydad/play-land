@@ -1,10 +1,11 @@
-import { noJackpotIncome, practiceKills } from '../data/practice-kills.js';
+import { noJackpotIncome, practiceBuffs, practiceKills, practiceLift } from '../data/practice-kills.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { ENEMIES } from '../data/enemies.js';
 import { garrisons } from '../data/garrisons.js';
 import { createSim } from '../sim/index.js';
 import { baseBounty, clearBonus, vacuum } from '../sim/economy.js';
 import { levels, pick, stat } from '../sim/perks.js';
+import { addBuff } from '../sim/luck.js';
 import { padCommand } from '../sim/towers.js';
 import { earnMoney, random } from '../sim/world.js';
 import { groupCount, nextChapter, startWave } from '../sim/waves.js';
@@ -21,7 +22,7 @@ function collectWave(c,wave,receipts,ceiling) {
     const count=Math.min(available[key]??0,groupCount(c,g,w.mod,s.chapter,w.surge));
     if (!count) continue;
     available[key]-=count;
-    const exact=count*baseBounty(c,type,w.latest,g.elite,rate)+(c.coinCarry[type]??0);
+    const exact=count*baseBounty(c,type,w.latest,g.elite,rate)*practiceLift+(c.coinCarry[type]??0);
     const whole=Math.floor(exact+1e-9);
     purse+=whole; c.coinCarry[type]=Math.max(0,exact-whole);
     s.hero.xp+=count*ENEMIES[type].xp;
@@ -102,6 +103,10 @@ function rehearse(c,stage,skill) {
       }
       spend(c,seats,skill);
     }
+    // The supply buffs a run carries out of the stage (recorded with the receipts): the board of the next stage starts with them,
+    // so they go in before nextChapter takes the next stage's opening checkpoint.
+    const carried=practiceBuffs[s.chapter-1];
+    if (carried) for (const key of ['dmg','rate','range']) addBuff(c,key,carried[key]-(s.buffs?.[key]??0));
     nextChapter(c);
     c.events.length=0;
   }

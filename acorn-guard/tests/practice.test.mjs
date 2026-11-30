@@ -1,4 +1,4 @@
-import { noJackpotIncome } from '../src/data/practice-kills.js';
+import { noJackpotIncome, practiceBuffs, practiceLift } from '../src/data/practice-kills.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ import { AUTHORED_STAGES, STORY_STAGES } from '../src/data/late.js';
 import { WAVES } from '../src/data/waves.js';
 import { createSim } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
-import { COIN, DT, ENDLESS, WAVE, retryGiftOf } from '../src/data/constants.js';
+import { COIN, DT, ENDLESS, SLOT, WAVE, retryGiftOf } from '../src/data/constants.js';
 
 // The `?chapter=N` practice jump rebuilds prior purchases. Every persisted
 // field the loader requires (wave modifiers, luck and depth state) must be
@@ -347,7 +347,7 @@ test('practice spends earned wave proceeds, picks an offered unlocked card, and 
   const boards=[1,2].map(seed=>practiceSim(2,{seed,data}).save());
   for (const save of boards) {
     const cp=save.checkpoints.wave, [tower]=cp.towers;
-    const bounty=Math.floor(15*ENEMIES.mouse.coin*TUNING.coinMul[0]);
+    const bounty=Math.floor(15*ENEMIES.mouse.coin*TUNING.coinMul[0]*practiceLift+1e-9);
     assert.equal(cp.income,bounty+Math.floor(COIN.waveBase+COIN.waveStep));
     assert.equal(cp.money+tower.invested,chapters[0].startMoney+cp.income+chapters[1].gift);
     assert.deepEqual(cp.stats.picks,['allDmg']);
@@ -361,4 +361,21 @@ test('practice spends earned wave proceeds, picks an offered unlocked card, and 
   assert.deepEqual(boards[0],practiceSim(2,{data,seed:1}).save());
   const rich={...data,jackpots:false,TUNING:{...data.TUNING,coinMul:[1000,...TUNING.coinMul.slice(1)]}};
   assert.equal(practiceSim(2,{seed:1,data:rich}).checkpoints.wave.income,noJackpotIncome[0]);
+});
+
+test('a practice board starts with the supply buffs the recorded run carried out of the stage before',()=>{
+  assert.equal(practiceBuffs.length,STORY_STAGES);
+  const none={dmg:0,rate:0,range:0,cheap:0};
+  assert.deepEqual(practiceSim(1,{seed:7}).state.buffs??none,none);
+  for (const stage of [2,5,9,14,20]) {
+    const sim=practiceSim(stage,{seed:7}), carried=practiceBuffs[stage-2];
+    for (const key of ['dmg','rate','range']) {
+      assert.equal(sim.state.buffs[key],carried[key],'stage '+stage+' '+key);
+      assert.equal(sim.save().checkpoints.wave.buffs[key],carried[key],'its opening checkpoint holds it');
+    }
+    assert.equal(sim.state.buffs.cheap,0,'the discount charges are not carried');
+  }
+  // What a run carries never shrinks, and never passes the caps.
+  for (let i=1;i<practiceBuffs.length;i++) for (const key of ['dmg','rate','range']) assert.ok(practiceBuffs[i][key]>=practiceBuffs[i-1][key]);
+  for (const carried of practiceBuffs) for (const key of ['dmg','rate','range']) assert.ok(carried[key]<=SLOT.cap[key]+1e-9);
 });

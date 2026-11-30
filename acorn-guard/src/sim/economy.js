@@ -1,4 +1,4 @@
-import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK } from '../data/constants.js';
+import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK, SKILL_CHAPTER } from '../data/constants.js';
 import { ENEMIES, TIERS } from '../data/enemies.js';
 import { newId, addMoney, random, dist2, walkable, dec } from './world.js';
 import { removeEnemy, spawn, waveHp } from './enemies.js';
@@ -258,7 +258,8 @@ function tickRain(c) {
   if (--rain.ticks===0) c.rain=null;
 }
 function openCrate(c,q) {
-  const s=c.s, reel=CRATE.reel;
+  // A checkpoint saves the crate timer and RNG. Each opening rolls from this stage's rewards.
+  const s=c.s, reel=CRATE.reel.filter(kind=>kind!=='ult' || s.chapter>=SKILL_CHAPTER.ult);
   let nearest=null, nearestDistance=Infinity;
   for (const t of s.towers) {
     if (!canStar(c,t,towerMemory(c,t).base)) continue;

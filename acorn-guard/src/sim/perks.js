@@ -1,4 +1,4 @@
-import { HERO, COIN, STATUS, PERK_RULE as R } from '../data/constants.js';
+import { HERO, COIN, STATUS, PERK_RULE as R, SKILL_CHAPTER } from '../data/constants.js';
 import { TOWER_ORDER } from '../data/towers.js';
 import { newId, addMoney, clamp, random } from './world.js';
 
@@ -9,6 +9,12 @@ export const PERK_STATS = {
   special: ['wetShock','shatter','plague','shrapnel','mark','chainPop','bossHunter','doubleShot'],
   instant: ['money'], multi: ['effects'],
 };
+const SKILL_STAT = { honeyR:'honey', honeyCd:'honey', rallyT:'rally', rallyCd:'rally', ultCharge:'ult' };
+function effectUnlocked(effect,chapter) {
+  if (effect.kind==='multi') return effect.effects.every(child=>effectUnlocked(child,chapter));
+  const skill=effect.kind==='heroStat' ? SKILL_STAT[effect.stat] : null;
+  return !skill || chapter>=SKILL_CHAPTER[skill];
+}
 const BAG = { id: 'acornBag', name: '도토리 주머니', desc: '장마다 도토리 100개씩 받아요', rarity: 'common', max: 99,
   effect: { kind: 'instant', money: R.fallbackMoney, perChapter: true } };
 export function perkCatalog(cards) {
@@ -71,6 +77,7 @@ function drawCards(c) {
   const cards = [], pool = [], counts = { common: 0, rare: 0, epic: 0 };
   for (const p of c.data.PERKS) {
     if (p.id===BAG.id || c.s.chapter>p.lastOfferChapter) continue;
+    if (!effectUnlocked(p.effect,c.s.chapter)) continue;
     const families = p.tags.filter(tag => TOWER_ORDER.includes(tag));
     if (families.some(f => !c.s.unlocked.includes(f))) continue;
     if ((c.s.perks.owned.find(o => o.id === p.id)?.stacks ?? 0) >= p.max) continue;
@@ -90,8 +97,9 @@ function drawCards(c) {
 }
 function offer(c) {
   const saved = c.savedOffer;
-  const cards = saved ? saved.cards.map(id => c.cards.get(id)) : drawCards(c);
-  const id = saved ? saved.id : newId(c);
+  const eligible = saved?.cards.map(id=>c.cards.get(id)).filter(card=>effectUnlocked(card.effect,c.s.chapter));
+  const cards = eligible?.length ? eligible : drawCards(c);
+  const id = saved?.id ?? newId(c);
   c.savedOffer = null;
   // owned/max let the card say "가진 것 1/3 → 2/3".
   const owned = card => c.s.perks.owned.find(o => o.id === card.id)?.stacks ?? 0;

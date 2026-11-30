@@ -5,6 +5,7 @@
  * its effects in order. Family tags identify relevant towers for the offer tray.
  * Cards last for the whole run (they carry across chapters). Common and rare cards stack
  * to max (3 unless set), epics once. Percent bonuses of one stat add, never compound.
+ * Offers include cards that modify a hero skill once the hero learns that skill.
  */
 const tower = (family, stat, change) => ({ kind: 'towerStat', family, stat, ...change });
 const hero = (stat, change) => ({ kind: 'heroStat', stat, ...change });

@@ -833,6 +833,35 @@ test('loading a rules-12 checkpoint only keeps barrage charge once the hero know
   assert.equal(practiceSim(2,{seed:7}).state.hero.ult,0);
 });
 
+test('fresh, rerolled and restored perk offers only contain skills learned in that stage',()=>{
+  const ids=['honeyWide','rallyLong','ultCharge'];
+  const load=(chapter,savedCards,owned=[])=>{
+    const {data,save}=quietStage(chapter), p=save.checkpoints.wave.perks;
+    data.PERKS=ids.map(id=>PERKS.find(card=>card.id===id));
+    const ult=data.PERKS[2];
+    data.PERKS[2]={...ult,effect:{kind:'multi',effects:[perkEffect('heroDmg'),{kind:'multi',effects:[ult.effect]}]}};
+    p.owned=owned; p.pending=1;
+    if (savedCards) p.offer={id:save.checkpoints.wave.nextId++,cards:savedCards};
+    const sim=createSim({data,save});
+    if (sim.state.phase==='chapterIntro') sample(sim,{type:'skipIntro'});
+    assert.equal(sim.state.phase,'perk');
+    return sim;
+  };
+  const offered=sim=>sim.state.perks.offer.cards.map(card=>card.id);
+  for (const chapter of [1,2,3]) {
+    const expected=ids.slice(0,chapter), sim=load(chapter);
+    assert.deepEqual(new Set(offered(sim)),new Set(expected));
+    sample(sim,{type:'reroll',offerId:sim.state.perks.offer.id});
+    assert.deepEqual(new Set(offered(sim)),new Set(expected));
+    assert.deepEqual(offered(load(chapter,[...ids].reverse())),expected.reverse());
+  }
+  const owned=[{id:'rallyLong',stacks:1}], allLocked=load(1,['ultCharge','rallyLong'],owned);
+  assert.deepEqual(offered(allLocked),['honeyWide']);
+  assert.deepEqual(allLocked.state.perks.owned,owned);
+  sample(allLocked,{type:'pickPerk',offerId:allLocked.state.perks.offer.id,index:0});
+  assert.deepEqual(allLocked.state.perks.owned,[...owned,{id:'honeyWide',stacks:1}]);
+});
+
 test('ult cones scale boss damage and charge uses the chapter cost after unlock',()=>{
   const c=arena(SKILL_CHAPTER.ult), boss=mob(c,'boar',10), escort=mob(c,'beetle',10);
   Object.assign(c.s.hero,{x:boss.x,z:boss.z,ult:1,ultReady:true});
@@ -1487,6 +1516,29 @@ test('crate roulette applies each reward immediately and rain follows the hero f
     }
     if (result==='rain' || result==='shower') assert.equal(c.s.coins.reduce((n,q)=>n+q.value,0),
       Math.round((CRATE.money+CRATE.waveMoney*c.s.wave.latest)*CRATE.scale));
+  }
+});
+test('crates replay from a saved timer and RNG with the reels available in that stage',()=>{
+  for (const chapter of [1,2,3]) {
+    const {data,save}=quietStage(chapter,[wave(group('boar',1,'N',1000))]);
+    const [x,z]=data.MAP.heroStart, cp=save.checkpoints.wave;
+    data.MAP.crateSpots=[{chapter,x,z}];
+    cp.crateT=DT;
+    const reel=CRATE.reel.filter(kind=>chapter>=3 || kind!=='ult');
+    // A star remains visible on the reel, but is ineligible on this board without towers.
+    const eligible=reel.filter(kind=>kind!=='star');
+    for (const [index,result] of eligible.entries()) {
+      cp.rng=seedFor(next=>{
+        next(); next(); // The interval and drop location precede the reward draw.
+        return Math.floor(next()*eligible.length)===index;
+      });
+      const sim=createSim({data,save:JSON.parse(JSON.stringify(save))});
+      Object.assign(sim.state.hero,{x,z});
+      sample(sim,{type:chapter===1?'skipIntro':'ready'});
+      ticks(sim,ticksFor(CRATE.fall));
+      assert.deepEqual(sim.drainEvents().find(e=>e.type==='crateRoll'),{type:'crateRoll',result,reel});
+      assert.equal(sim.state.hero.ultReady,result==='ult');
+    }
   }
 });
 test('kill streaks fill and decay the fever gauge, then boost attacks and kill rewards until expiry',()=>{

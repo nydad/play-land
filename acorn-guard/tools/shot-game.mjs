@@ -134,11 +134,11 @@ async function captureCompactMap(page) {
   }
   await page.setViewportSize({width:390,height:844});
   await page.evaluate(()=>{
-    const {sim}=window.acornDock, p=sim.state.plots.find(p=>p.id==='W1');
-    Object.assign(sim.state.hero,{x:p.x+1.55,z:p.z});
+    const {sim}=window.acornDock, p=sim.state.plots.find(p=>p.id==='H1');
+    Object.assign(sim.state.hero,{x:p.x-1.55,z:p.z});
     sim.step(.25);
   });
-  await page.locator('.ag-tray-title').filter({hasText:'7스테이지에 열려요'}).waitFor();
+  await page.locator('.ag-tray-title').filter({hasText:'2스테이지에 열려요'}).waitFor();
   await delay(850);
   await capture(page,'compact-planned-site-390');
   await page.evaluate(()=>{
@@ -147,7 +147,7 @@ async function captureCompactMap(page) {
     if(!dock.sim.cmd({type:'nextChapter'}).ok) throw Error('Could not open stage two');
   });
   const brief=page.locator('.ag-briefing:visible');
-  await brief.getByText('새 터 2곳이 열렸어요',{exact:true}).waitFor();
+  await brief.getByText('새 터 6곳이 열렸어요',{exact:true}).waitFor();
   await brief.getByRole('button',{name:'확인하고 시작'}).click();
   await page.waitForFunction(()=>window.acornDock.state().phase==='build');
   await page.getByRole('button',{name:'전체 보기',pressed:false}).click();

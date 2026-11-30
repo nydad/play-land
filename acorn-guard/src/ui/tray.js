@@ -12,7 +12,6 @@ export const TARGETS={first:'곳간에 가까운 적',strong:'최대 체력이 �
 export const TARGET_TIPS={first:'곳간에 가장 가까운 적부터 쏴요',strong:'최대 체력이 높은 적부터 쏴요',
   close:'초소에 가장 가까운 적부터 쏴요',last:'곳간까지 길이 가장 많이 남은 적부터 쏴요'};
 const damageNames={phys:'물리',pierce:'관통',blast:'폭발',frost:'냉기',poison:'독',elec:'전기',beam:'햇살',spring:'튕김'};
-const fullBranch=c=>c.limit!=null && c.count>=c.limit;
 // Fountains pulse around themselves (only the jet aims); leaf traps lie where animals come (v2.1).
 const aims=info=>info.dps>0 && !(info.family==='fountain' && info.branchId!=='jet') && info.family!=='trap';
 const decimal=value=>Number(value.toFixed(1));
@@ -73,7 +72,6 @@ function showRecord(info,stageTotals,runTotals) {
 function branchCard(c,choose,family,wave) {
   const b=button('',choose,'ag-branch');
   b.setAttribute('aria-keyshortcuts',c.key==='A'?'Q':'E');
-  b.disabled=fullBranch(c);
   b.dataset.branch=c.key;
   const chips=el('span','ag-branch-chips');
   const damage=c.dps>0;
@@ -88,7 +86,6 @@ function branchCard(c,choose,family,wave) {
     if(finite(c.gainPerHundred)) output+=' · 도토리 100당 '+(c.gainPerHundred>0?'+':'')+perMinute(c.gainPerHundred);
   }
   const price=el('span','ag-branch-price','도토리 '+number(c.cost)+'개');
-  if(c.limit!=null) price.append(el('strong','ag-branch-limit',c.count+'/'+c.limit+(b.disabled?' · 자리가 다 찼어요':'')));
   // A branch can change the family's matchups (D1), so its card says what it is good against.
   const matchups=el('span','ag-roles ag-branch-roles');
   if(family) roleChips(matchups,family,c,c.id);
@@ -179,7 +176,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
   }
   function branch(key) {
     const choice=info?.branchChoice?.find(c=>c.key===key);
-    if(currentPlot()?.towerId!==towerId || !choice || fullBranch(choice)) return;
+    if(currentPlot()?.towerId!==towerId || !choice) return;
     previewKey=key;
     onBuildPreview?.(plotId,choice.range);
     const missing=info.due-getState().money;
@@ -425,7 +422,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     const next=info.next && typeof info.next==='object' ? info.next : null;
     const starNext=info.level===5 && info.starCost!=null;
     let description='';
-    const selected=choice?.find(c=>c.key===previewKey && !fullBranch(c)) ?? choice?.find(c=>c.recommended && !fullBranch(c)) ?? choice?.find(c=>!fullBranch(c));
+    const selected=choice?.find(c=>c.key===previewKey) ?? choice?.find(c=>c.recommended) ?? choice?.[0];
     if (selected) previewKey=selected.key;
     if(choice?.length) description=selected ? selected.name+' · '+selected.desc : '4단계 갈래를 골라요';
     else if(info.nextCost>0) description=upgradeText(info,next);

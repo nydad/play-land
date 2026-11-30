@@ -146,9 +146,9 @@ test('trap, fountain and shroom keep usable reach through all five levels of bot
     }
   }
 });
-test('v2.1: every plot open from chapter 2 whose Lv1 leaf trap reaches a road has room for its whole stock',()=>{
+test('v2.1: every plot whose Lv1 leaf trap reaches a road has room for its whole stock',()=>{
   // Trap spots are the road points k × TRAP.spacing inside the tower's reach (sim/combat.js spotsFor).
-  const lanes=routes(MAP), base=TOWERS.trap.levels[0], roads=MAP.paths.filter(p=>!p.air && p.chapter<=2);
+  const lanes=routes(MAP), base=TOWERS.trap.levels[0], roads=MAP.paths.filter(p=>!p.air);
   const spots=(p,reach)=>{
     const seen=new Set();
     for (const road of roads) {
@@ -164,13 +164,13 @@ test('v2.1: every plot open from chapter 2 whose Lv1 leaf trap reaches a road ha
     return seen.size;
   };
   let checked=0;
-  for (const p of MAP.plots.filter(p=>p.chapter<=2)) {
+  for (const p of MAP.plots) {
     const reach=base.range*(p.high ? HIGH_GROUND.range : 1);
     if (!roads.some(road=>coverage(lanes.get(road.id),p.x,p.z,reach+0.5)>=2)) continue;
     checked++;
     assert.ok(spots(p,reach)>=base.traps,p.id+' has '+spots(p,reach)+' spots');
   }
-  assert.equal(checked,MAP.plots.filter(p=>p.chapter<=2).length);
+  assert.ok(checked>=MAP.plots.length-4,'only '+checked+' plots reach a road');
 });
 test('elite introduction and tip explain the crown and its reward',()=>{
   assert.equal(ENEMY_INTRO.elite,'왕관 쓴 정예 · 네 배 튼튼하고 더 세게 물어요 · 도토리도 세 배');

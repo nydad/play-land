@@ -43,9 +43,6 @@ function forecastGroup(c,g,index) {
 const refundFor=(t,p)=>Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
 const canSwap=(c,t)=>t && c.s.hero.swapTowerId===t.id && c.s.hero.padPlotId===t.plotId && t.level===1 && !starUps(t).length;
 const inBuildGrace=(c,t)=>t.level===1 && (t.buildT<PAD.buildGrace-1e-9 || canSwap(c,t));
-function branchCount(c,family,key) {
-  return c.s.towers.filter(t=>t.type===family && t.branch===key).length;
-}
 // v2.1: `reach` is the plot's range factor (HIGH_GROUND.range on high ground): attack range, trap reach
 // and pulse radius all grow with it.
 export const plotReach=(c,plotId)=>c.plotById.get(plotId)?.high ? HIGH_GROUND.range : 1;
@@ -441,8 +438,6 @@ export function padCommand(c,cmd) {
   if (cmd.branch !== 'A' && cmd.branch !== 'B') return 'badArg';
   if (t.level !== 3) return 'notLv3';
   if (t.branch) return 'hasBranch';
-  const limit=TOWERS[t.type].branches[cmd.branch].limit;
-  if (limit!=null && branchCount(c,t.type,cmd.branch)>=limit) return 'limit';
   const cost=price(c,t), remaining=Math.max(0,cost-p.paid);
   if (c.s.money<remaining) return 'money';
   t.branch=cmd.branch;
@@ -564,7 +559,7 @@ function towerForecast(c,t,b,variant) {
 export function branchAdvice(c,t,choices) {
   if (t.level!==3 || t.branch) return null;
   const ranked=choices ?? Object.entries(TOWERS[t.type].branches).map(([key,branch])=>previewBranch(c,t,key,branch,price(c,t)));
-  const [best,second]=ranked.filter(o=>o.limit==null || o.count<o.limit).sort((a,b)=>b.expectedDps-a.expectedDps);
+  const [best,second]=[...ranked].sort((a,b)=>b.expectedDps-a.expectedDps);
   return best?.expectedDps>0 && best.expectedDps!==second?.expectedDps ? best.key : null;
 }
 function branchChoices(c,t,cost) {
@@ -590,7 +585,7 @@ function previewBranch(c,t,key,branch,cost) {
   }
   const roles=towerRoles(t.type,4,key), base=towerMemory(c,t).base;
   const before=towerForecast(c,t,base,'now'), total=towerForecast(c,t,b,key);
-  const row={ key,id:branch.id,name:branch.name,desc:branch.desc,cost,count:branchCount(c,t.type,key),limit:branch.limit??null,
+  const row={ key,id:branch.id,name:branch.name,desc:branch.desc,cost,
     range,targets,shots,chains:b.chains,beams:b.beam?.beams??0,splash,air:b.air,traps:b.traps,dtype:b.dtype,
     dps,dpsNote,utility,dpsTotal:dpsTotal===null?null:Math.round(dpsTotal*10)/10,
     strong:roles.strong,weak:roles.weak,dpsGain:before>0 ? Math.round((total-before)/before*1000)/1000 : null,

@@ -84,11 +84,6 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     });
     sim.cmd({type:'pickPerk',offerId:offer.id,index});
   }
-  // A branch at its limit (eight snipers) cannot be taken: take the other instead of waiting forever.
-  function branch(t) {
-    const key=planBranch(t), row=sim.towerInfo?.(t.id)?.branchChoice?.find(b=>b.key===key);
-    return row && row.limit!=null && row.count>=row.limit ? (key==='A'?'B':'A') : key;
-  }
   function planBranch(t) {
     const seat=garrisons.flatMap(stage=>stage.orders).find(([id,type])=>t.plotId===id && t.type===type);
     const smart=seat?.[2] ?? 'A';
@@ -315,7 +310,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
         if (job.family) sim.cmd({type:'build',plotId:p.id,family:job.family});
         else {
           const t=s.towers.find(o=>o.id===p.towerId);
-          if (t?.level===3 && !t.branch) sim.cmd({type:'branch',plotId:p.id,branch:branch(t)});
+          if (t?.level===3 && !t.branch) sim.cmd({type:'branch',plotId:p.id,branch:planBranch(t)});
           // Manual upgrades (the game's setting): press the button once the level is affordable.
           else if (sim.manualUpgrade) sim.cmd({type:'upgrade',plotId:p.id});
         }

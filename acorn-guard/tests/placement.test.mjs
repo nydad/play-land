@@ -125,7 +125,9 @@ test('median unique sling coverage across combat plots clears the opening, unloc
     return (values[Math.floor((values.length-1)/2)]+values[Math.floor(values.length/2)])/2;
   };
   const medians=[median(plots.filter(p=>p.chapter===1),1),median(plots),median(plots,Infinity)];
-  for(const [i,floor] of [21.450,17.714,22.609].entries()) assert.ok(medians[i]>=floor-0.0005,String(medians));
+  // Sites open with their clearing (eleven in the first one), several before the road they watch: the opening median
+  // counts the whole first clearing, the unlock median each site against the roads open in its own stage.
+  for(const [i,floor] of [18.709,22.016,33.986].entries()) assert.ok(medians[i]>=floor-0.0005,String(medians));
 });
 
 test('opening advice follows the pocket and the three newly joined roads',()=>{
@@ -143,10 +145,10 @@ test('opening advice follows the pocket and the three newly joined roads',()=>{
   assert.deepEqual([pocket.x,pocket.z,pocket.chapter],[-9.5,-8.5,1]);
 });
 
-test('every new site puts two distinct road segments in reach on its opening board',()=>{
+test('every site puts two distinct road segments in reach once all roads are open',()=>{
   const geometry=routes(MAP);
   for(const plot of MAP.plots){
-    const roads=MAP.paths.filter(road=>road.chapter<=plot.chapter);
+    const roads=MAP.paths;
     for(const family of ['sling','cannon']){
       const radius=TOWERS[family].levels[0].range*reachOf(plot)+NOMINAL_ENEMY_RADIUS;
       const reached=new Set();

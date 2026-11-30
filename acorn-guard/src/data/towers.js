@@ -49,7 +49,7 @@ export const TOWERS = {
     branch('sniper', '저격 망루', '보스·정예·갑옷 한 마리에 좋아요 · 그들에게 3배, 아주 멀리서',
       [sling(154, 0.55, 10, { hunt: { mul: 3, tags: ['tank', 'armored'] } }),
        sling(230, 0.6, 12, { crit: 0.25, hunt: { mul: 3, tags: ['tank', 'armored'] } })],
-      { air: true, dtype: 'pierce', limit: 8, strong: ['tank', 'armored', 'flying'], weak: ['swarm'] }),
+      { air: true, dtype: 'pierce', strong: ['tank', 'armored', 'flying'], weak: ['swarm'] }),
     // Fifth round: 2.4× (was 1.6×); on its own prey it did half the queen's damage per acorn.
     branch('rapid', '연발 새총', '빠른 적과 하늘 무리에 좋아요 · 그들에게 2.4배',
       [sling(19, 1.5, 6, { shots: 3, hunt: { mul: 2.4, tags: ['fast', 'flying'] } }),

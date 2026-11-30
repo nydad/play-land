@@ -455,7 +455,10 @@ export function makeScreens(overlay, game, api) {
     }
     const tip=(id,text)=>{const n=el('p','ag-brief-tip');n.append(art(id),text);part(n);};
     body.append(el('p','',endless?'숲길이 모두 열렸어요. 몇 번째 무리까지 지킬 수 있을까요?':STORY.chapters[s.chapter-1].intro),parts);
-    if(!endless) tip('sling',s.chapter===1?'터 7곳에 초소를 지을 수 있어요. 점선은 앞으로 열릴 터예요.':'새 터 2곳이 열렸어요');
+    // Sites open with their clearing: eleven in the first one, then the east, west and south forests.
+    const opened=s.plots.filter(p=>p.chapter===s.chapter).length;
+    if(!endless && s.chapter===1) tip('sling','터 '+opened+'곳에 초소를 지을 수 있어요. 점선은 숲이 열리면 생길 터예요.');
+    else if(!endless && opened) tip('sling','새 터 '+opened+'곳이 열렸어요');
     if(brief.growthLine) tip('branch',brief.growthLine);
     if(brief.roads.length) {
       head(endless?'다음 무리가 오는 길':'이번 스테이지의 길');

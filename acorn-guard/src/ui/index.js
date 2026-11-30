@@ -64,7 +64,7 @@ const SKELETON=`
     <div class="ag-wallet" role="group" aria-label="도토리">${icon('acorn')}<b></b></div>
     <div class="ag-level">${icon('hero')}<b></b><span class="ag-meter" aria-label="경험치"><i></i></span><small class="ag-card-wait" role="status" hidden></small></div>
     <div class="ag-barn-pill">${icon('barn')}<div><b></b><span class="ag-hp-line"><span class="ag-meter"><i></i></span><small></small></span><span class="ag-boss-hp" hidden><small role="status"></small><span class="ag-meter"><i></i></span></span></div></div>
-    <div class="ag-tools"><button type="button" class="ag-speed" aria-keyshortcuts="G"></button><button type="button" class="ag-audio"></button><button type="button" class="ag-pause" aria-label="잠깐 쉬어요">${icon('pause')}</button></div>
+    <div class="ag-tools"><button type="button" class="ag-speed" aria-keyshortcuts="G" hidden></button><button type="button" class="ag-guide-btn" aria-label="초소 설명" aria-keyshortcuts="H">${icon('guide')}<small>초소</small></button><button type="button" class="ag-audio"></button><button type="button" class="ag-pause" aria-label="잠깐 쉬어요">${icon('pause')}</button></div>
     <div class="ag-map-control" data-widget>
       <button type="button" id="ag-map" class="ag-map" aria-pressed="false"><canvas aria-hidden="true"></canvas></button>
       <label for="ag-map">전체 보기</label>
@@ -184,6 +184,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     audio.innerHTML=icon(settings.sound?'sound':'mute');
     audio.setAttribute('aria-label',settings.sound?'소리 끄기':'소리 켜기');
     audio.setAttribute('aria-pressed',String(settings.sound));
+    // Admin mode only: everyone else plays at 1× and has no speed button.
+    visible(speed,settings.admin);
     label(speed,settings.pace+'×');
     speed.setAttribute('aria-label','빠르기 '+settings.pace+'배 · 눌러서 바꿔요');
     flag(speed,'fast',settings.pace>1);
@@ -233,6 +235,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     command(boss?{type:'honey',targetId:boss.id}:{type:'honey'});
   }
   function cyclePace() {
+    if(!settings.admin) return;
     setting('pace',PACES[(PACES.indexOf(settings.pace)+1)%PACES.length]);
     toast('빠르기 '+settings.pace+'배');
   }
@@ -240,6 +243,17 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(paused || showingTitle) return;
     if(cmd.type==='sell' || (cmd.type==='select' && state()?.hero.swapTowerId)) mvp.track(state());
     return onCommand(cmd);
+  }
+  // The HUD's 초소 설명 button (H): pauses the run, shows the guide, and closing it resumes. From the pause menu it
+  // goes back to the menu instead (the player had paused already). Never over a briefing, a card pick or a result.
+  const guideBlocked=new Set(['chapterIntro','perk','lost','victory','chapterClear']);
+  function openTowerGuide() {
+    const live=state();
+    if(showingTitle || !live || screens.screen==='towers') return;
+    if(paused) {if(screens.screen==='pause') screens.towerGuide('pause');return;}
+    if(screens.blocked() || guideBlocked.has(live.phase)) return;
+    menu({action:'pause'});
+    if(paused) screens.towerGuide('run');
   }
   function menu(m) {
     if(m.action==='pause' && state()?.phase==='victory') return;
@@ -276,13 +290,14 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'KeyC':command({type:'rally'});break;
       case 'KeyV':command({type:'logRoll'});break;
       case 'KeyG':cyclePace();break;
+      case 'KeyH':openTowerGuide();break;
       case 'Tab':toggleOverview();break;
       case 'Escape':case 'KeyP':menu({action:'pause'});break;
     }
   }
   find('pause').onclick=()=>menu({action:'pause'});
   audio.onclick=()=>setting('sound',!settings.sound);
-  speed.onclick=cyclePace;
+  speed.onclick=cyclePace;find('guide-btn').onclick=openTowerGuide;
   call.onclick=waveCall;map.onclick=toggleOverview;ult.onclick=()=>command({type:'ult'});honey.onclick=useHoney;
   rally.onclick=()=>command({type:'rally'});log.onclick=()=>command({type:'logRoll'});
   function setPaused(on) {

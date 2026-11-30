@@ -1,4 +1,4 @@
-import { runRecord, recordLink } from '../src/ui/share.js';
+import { runRecord, recordLink, loadSettings, saveSetting, paceOf, PACES, checkAdminPassword } from '../src/ui/share.js';
 import { stageNotices } from '../src/ui/wave-hints.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,8 @@ import { createScore } from '../src/audio/music.js';
 import { hz } from '../src/audio/synth.js';
 import { Numbers } from '../src/view/numbers.js';
 import { createSim } from '../src/sim/index.js';
-import { TOWERS } from '../src/data/towers.js';
+import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
+import { SYNERGIES } from '../src/data/synergies.js';
 import { makeTray, TARGETS, mirrorAdvice } from '../src/ui/tray.js';
 import { recommendedBuild, strongLine } from '../src/ui/counters.js';
 import { CHAPTERS } from '../src/data/chapters.js';
@@ -16,7 +17,7 @@ import { DT, FEVER } from '../src/data/constants.js';
 import { PERKS } from '../src/data/perks.js';
 import { WAVES } from '../src/data/waves.js';
 import { group, terminalForest } from '../src/sim/_fixtures/forest.js';
-import { briefCounter, chapterBrief } from '../src/ui/briefing.js';
+import { briefCounter, chapterBrief, siteLine } from '../src/ui/briefing.js';
 import { towerWarning, makeBossHud } from '../src/ui/boss-hud.js';
 import { feverFill, feverNotice, makeLuckHud } from '../src/ui/luck.js';
 import { perkCopy } from '../src/ui/perk-effects.js';
@@ -594,4 +595,218 @@ test('a late practice split displays stage eight in both the victory panel and t
   makeScreens(received,new Element('div'),api).showTitle({});
   assert.ok(received.find(n=>n.textContent==='스테이지 8'));
   assert.ok(!received.find(n=>n.textContent==='스테이지 1'));
+});
+
+// ---- 3.0.6: admin mode, the 초소 설명 panel, and the site lines of the briefing ----
+const words=node=>typeof node==='string' ? node : [node.textContent,...node.children.map(words)].filter(Boolean).join(' ');
+const press=(code,target={})=>({code,target,repeat:false,preventDefault() {}});
+function storage(t,initial) {
+  const data=new Map(initial ? Object.entries(initial) : []);
+  globalThis.localStorage={getItem:k=>data.get(k) ?? null,setItem:(k,v)=>{data.set(k,String(v));},removeItem:k=>{data.delete(k);}};
+  t.after(()=>{ delete globalThis.localStorage; });
+  return data;
+}
+function menuFor(sim,t,settings={}) {
+  setupDom(t);
+  const calls=[], game=new Element('div'), overlay=new Element('div'), toasts=[];
+  const screens=makeScreens(overlay,game,{state:()=>sim.state,command:cmd=>sim.cmd(cmd),settings,clear() {},toast:m=>toasts.push(m),
+    setting:(key,value)=>saveSetting(settings,key,value),menu:m=>{calls.push(m.action);if(m.action==='resume') screens.setPaused(false);}});
+  return {screens,overlay,game,calls,toasts,settings};
+}
+const buttonNamed=(overlay,name)=>overlay.find(n=>n.tag==='button' && n.textContent===name);
+
+test('only admin mode plays at 2×: 1.5× is gone and a saved fast pace falls back to 1 without it',t=>{
+  assert.deepEqual([...PACES],[1,2]);
+  const data=storage(t);
+  assert.deepEqual([loadSettings().pace,loadSettings().admin],[1,false]);
+  for (const [saved,pace] of [[{pace:1.5},1],[{pace:2},1],[{pace:2,admin:false},1],[{pace:1.5,admin:true},1],[{pace:2,admin:true},2],[{pace:7,admin:true},1]]) {
+    data.set('acorn-guard-settings-v1',JSON.stringify(saved));
+    const loaded=loadSettings();
+    assert.equal(loaded.pace,pace,JSON.stringify(saved));
+    assert.equal(paceOf(loaded),pace);
+  }
+  assert.equal(paceOf({pace:2}),1);
+  assert.equal(paceOf({admin:true,pace:2}),2);
+  assert.equal(paceOf({admin:true,pace:1.5}),1);
+  assert.equal(paceOf(undefined),1);
+});
+
+test('the pace setting needs admin mode and turning admin off puts it back to 1×, on this device',t=>{
+  const data=storage(t), settings=loadSettings();
+  saveSetting(settings,'pace',2);
+  assert.equal(settings.pace,1);
+  saveSetting(settings,'admin',true);
+  saveSetting(settings,'pace',2);
+  assert.deepEqual([settings.admin,settings.pace],[true,2]);
+  assert.deepEqual(loadSettings(),{...settings,nick:''});
+  saveSetting(settings,'pace',1.5);
+  assert.equal(settings.pace,1);
+  saveSetting(settings,'pace',2);
+  saveSetting(settings,'admin',false);
+  assert.deepEqual([settings.admin,settings.pace],[false,1]);
+  const saved=JSON.parse(data.get('acorn-guard-settings-v1'));
+  assert.deepEqual([saved.admin,saved.pace],[false,1]);
+  assert.deepEqual([checkAdminPassword('0512'),checkAdminPassword(' 0512 '),checkAdminPassword('0513'),checkAdminPassword(''),checkAdminPassword(null),checkAdminPassword(512)],
+    [true,true,false,false,false,false]);
+});
+
+test('settings: the admin row takes 0512, says so when the password is wrong, and shows the speed row only while on',t=>{
+  storage(t);
+  const sim=createSim({seed:1}), settings=loadSettings();
+  const {screens,overlay,toasts}=menuFor(sim,t,settings);
+  screens.setPaused(true);
+  buttonNamed(overlay,'설정').click();
+  assert.equal(screens.screen,'settings');
+  const rows=()=>overlay.querySelector('.ag-settings-grid').children;
+  assert.ok(!words(overlay).includes('빠르기'),'speed is not offered without admin mode');
+  const admin=overlay.querySelector('.ag-admin'), field=admin.find(n=>n.tag==='input');
+  assert.ok(words(admin).includes('관리자 모드'));
+  assert.equal(field.type,'password');
+  field.value='1234';
+  buttonNamed(overlay,'켜기').click();
+  assert.equal(settings.admin,false);
+  assert.equal(overlay.querySelector('.ag-admin-note').textContent,'비밀번호가 달라요');
+  assert.equal(field.value,'');
+  assert.ok(!words(overlay).includes('빠르기'));
+  field.value='0512';
+  const enter=new Event('keydown');enter.key='Enter';
+  field.dispatchEvent(enter);
+  assert.equal(settings.admin,true);
+  assert.deepEqual(toasts,['관리자 모드를 켰어요']);
+  const pace=rows().find(n=>n.tag==='label' && words(n).includes('빠르기'));
+  assert.ok(pace);
+  assert.deepEqual(pace.find(n=>n.tag==='select').children.map(o=>o.textContent),['1배','2배']);
+  assert.ok(words(overlay.querySelector('.ag-admin')).includes('켜짐'));
+  // The choice sticks to this device.
+  assert.equal(loadSettings().admin,true);
+  settings.pace=2;
+  buttonNamed(overlay,'끄기').click();
+  assert.deepEqual([settings.admin,settings.pace],[false,1]);
+  assert.ok(!words(overlay).includes('빠르기'));
+  assert.ok(overlay.querySelector('.ag-admin').find(n=>n.tag==='input'));
+});
+
+test('the tower guide names every family with its roles, both branches, the unlock stage and the synergy table',t=>{
+  const sim=createSim({seed:1,holdIntro:true}), s=sim.state;
+  const {screens,overlay}=menuFor(sim,t);
+  s.phase='wave';
+  screens.setPaused(true);
+  screens.towerGuide('run');
+  assert.equal(screens.screen,'towers');
+  assert.equal(overlay.querySelector('.ag-heading').textContent,'초소 설명');
+  const entries=overlay.querySelector('.ag-book-list').children;
+  assert.equal(entries.filter(n=>n.classList.contains('ag-tower-entry')).length,TOWER_ORDER.length);
+  for (const family of TOWER_ORDER) {
+    const f=TOWERS[family], entry=entries.find(n=>n.classList.contains('ag-tower-entry') && words(n).includes(f.name));
+    assert.ok(entry,f.name);
+    const text=words(entry);
+    assert.ok(text.includes(f.role),f.name+' says what it is for');
+    assert.match(text,/에 강해요/);assert.match(text,/에 약해요/);
+    for (const b of Object.values(f.branches)) assert.ok(text.includes(b.name+' · '+b.desc),b.name);
+    const locked=!s.unlocked.includes(family);
+    assert.equal(entry.classList.contains('locked'),locked,family);
+    assert.equal(text.includes(f.unlockChapter+'스테이지에 열려요'),locked,family);
+  }
+  assert.ok(entries.some(n=>n.classList.contains('locked')) && entries.some(n=>n.classList.contains('ag-tower-entry') && !n.classList.contains('locked')));
+  const pairs=entries.filter(n=>n.classList.contains('ag-synergy'));
+  assert.equal(pairs.length,SYNERGIES.length);
+  SYNERGIES.forEach((syn,i)=>{assert.ok(words(pairs[i]).includes(syn.name));assert.ok(words(pairs[i]).includes(syn.text));});
+  assert.ok(SYNERGIES.some(syn=>/감전/.test(syn.name)) && words(pairs.at(-1)).length>0);
+  // A synergy waits for the tower it needs: the shock pair needs the mushroom.
+  const shock=pairs[SYNERGIES.findIndex(syn=>syn.id==='shock')];
+  assert.equal(shock.classList.contains('locked'),!s.unlocked.includes('shroom') || !s.unlocked.includes('fountain'));
+  s.unlocked=[...TOWER_ORDER];
+  screens.setPaused(false);screens.setPaused(true);screens.towerGuide('run');
+  assert.ok(!overlay.find(n=>n.classList.contains('locked')),'a fully unlocked run dims nothing');
+});
+
+test('closing the tower guide resumes a run it paused, and goes back to the menu when the player had paused',t=>{
+  const sim=createSim({seed:1}), s=sim.state;
+  const run=menuFor(sim,t);
+  s.phase='wave';
+  run.screens.setPaused(true);
+  run.screens.towerGuide('run');
+  run.screens.key(press('Escape'));
+  assert.deepEqual(run.calls,['resume']);
+  assert.equal(run.screens.screen,'');
+  for (const code of ['KeyH','KeyP']) {
+    run.calls.length=0;
+    run.screens.setPaused(true);
+    run.screens.towerGuide('run');
+    run.screens.key(press(code));
+    assert.deepEqual(run.calls,['resume'],code);
+  }
+  run.screens.setPaused(true);
+  run.screens.towerGuide('run');
+  buttonNamed(run.overlay,'닫고 이어서 지켜요').click();
+  assert.equal(run.calls.at(-1),'resume');
+  // Paused beforehand: H opens the guide from the pause menu; closing returns to that menu.
+  run.calls.length=0;
+  run.screens.setPaused(true);
+  assert.equal(run.screens.screen,'pause');
+  run.screens.key(press('KeyH'));
+  assert.equal(run.screens.screen,'towers');
+  assert.ok(buttonNamed(run.overlay,'돌아가기'));
+  run.screens.key(press('Escape'));
+  assert.equal(run.screens.screen,'pause');
+  run.screens.key(press('KeyH'));buttonNamed(run.overlay,'돌아가기').click();
+  assert.equal(run.screens.screen,'pause');
+  assert.deepEqual(run.calls,[]);
+  // The pause menu's own 안내서 carries the same book under the new name.
+  buttonNamed(run.overlay,'하는 법 · 상성표 · 도감').click();
+  buttonNamed(run.overlay,'초소 설명').click();
+  assert.ok(run.overlay.find(n=>n.classList.contains('ag-synergy')));
+  assert.equal(run.screens.screen,'guide');
+});
+
+test('H does not open the guide over a briefing, and the briefing still opens with the guide closed',t=>{
+  const sim=createSim({seed:1,holdIntro:true}), s=sim.state;
+  const {screens,overlay}=menuFor(sim,t);
+  screens.sync(s);
+  assert.equal(screens.screen,'intro');
+  screens.key(press('KeyH'));
+  assert.equal(screens.screen,'intro');
+  assert.ok(buttonNamed(overlay,'확인하고 시작'));
+});
+
+test('the briefing and the site marks read the sim: no 예정지 or 점선 when every site is open',t=>{
+  setupDom(t);
+  const sim=createSim({seed:1,holdIntro:true}), s=sim.state;
+  assert.match(siteLine(s),/점선은 앞으로 열릴 터예요/);
+  assert.match(siteLine(s),new RegExp('터 '+s.plots.filter(p=>p.open).length+'곳'));
+  s.chapter=2;
+  for (const p of s.plots) p.open=p.chapter<=2;
+  assert.equal(siteLine(s),'새 터 '+s.plots.filter(p=>p.chapter===2).length+'곳이 열렸어요');
+  for (const p of s.plots) p.open=true;
+  assert.equal(siteLine(s),'');
+  s.chapter=1;
+  assert.equal(siteLine(s),'터 '+s.plots.length+'곳 어디에나 초소를 지을 수 있어요.');
+  s.phase='chapterIntro';
+  const {overlay}=screensFor(sim);
+  const text=words(overlay);
+  assert.ok(text.includes('어디에나 초소를 지을 수 있어요'));
+  assert.ok(!/점선|예정|새 터/.test(text));
+  // Nothing planned: the tray never opens a 'future site' sheet, wherever the hero stands.
+  const root=new Element('section'), tray=makeTray(root,()=>s,cmd=>sim.cmd(cmd));
+  for (const p of s.plots) {
+    Object.assign(s.hero,{x:p.x,z:p.z});
+    sim.step(.25);
+    tray.refresh(s,sim);
+    assert.ok(!/예정지/.test(words(root)),p.id);
+  }
+});
+
+test('a briefing leaves out advice about a site that is not open in this run',t=>{
+  setupDom(t);
+  for (const chapter of [2,5]) {
+    const sim=createSim({seed:1,holdIntro:true}), s=sim.state;
+    Object.assign(s,{chapter,phase:'chapterIntro',unlocked:CHAPTERS.slice(0,chapter).flatMap(ch=>ch.unlock)});
+    for (const p of s.plots) p.open=true;
+    const open=words(screensFor(sim).overlay);
+    for (const p of s.plots) p.open=false;
+    const closed=words(screensFor(sim).overlay);
+    const site=/[(][A-Z]\d/;
+    assert.match(open,site,'stage '+chapter+' names a site when all are open');
+    assert.doesNotMatch(closed,/[(][A-Z]\d[·)]/,'stage '+chapter+' names none when none is open');
+  }
 });

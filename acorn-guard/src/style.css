@@ -146,6 +146,10 @@ html, body {
 /* v2.1 play speed: 1× / 1.5× / 2×, lit while the forest runs fast. */
 #ui .ag-tools .ag-speed { width: auto; min-width: 46px; padding: 3px 6px; font-size: 17px; letter-spacing: -.03em; }
 #ui .ag-tools .ag-speed.fast { background: var(--gold); }
+/* 초소 설명 (3.0.6): the book icon with its short name beneath, so it reads as a button and not as a decoration. */
+#ui .ag-tools .ag-guide-btn { grid-template-rows: auto auto; align-content: center; gap: 0; padding: 2px; }
+.ag-guide-btn .ag-icon { width: 25px; height: 25px; }
+.ag-guide-btn small { font-size: 11px; line-height: 1; margin-top: -1px; letter-spacing: -.05em; }
 .ag-map-control {
   position: absolute; right: 0; top: 60px;
   display: grid; justify-items: center; gap: 6px; --map-size: 120px;
@@ -566,6 +570,42 @@ html, body {
 .ag-setting-row {grid-column:1/-1;display:grid;grid-template-columns:64px 1fr;align-items:center;gap:7px;text-align:left;font-size:16px;}
 #ui .ag-setting-row :is(input,select) {width:100%;border:2px solid #977757;border-radius:12px;padding:5px 9px;background:#fffdf5;font-size:17px;}
 #ui .ag-setting-row input {user-select:text;-webkit-user-select:text;}
+/* 관리자 모드: the name, the password and 켜기 on one line; once on, the name, 켜짐 and 끄기. */
+.ag-admin {grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 8px;text-align:left;font-size:16px;}
+#ui .ag-admin input {width:100%;border:2px solid #977757;border-radius:12px;padding:5px 9px;background:#fffdf5;font-size:17px;user-select:text;-webkit-user-select:text;}
+#ui .ag-admin button {padding:6px 12px;border-radius:13px;background:#ffe9ba;box-shadow:0 2px 0 #b08c64;}
+.ag-admin-state {justify-self:start;background:#b0dda5;border-radius:12px;padding:3px 9px;font-size:14px;}
+.ag-admin-note {grid-column:1/-1;font-size:14px;color:#a3341f;}
+.ag-admin-note:empty {display:none;}
+/* 초소 설명: the heading and the close button stay, the book between them scrolls (like the briefing). */
+.ag-panel.ag-towers {width:min(100%,720px);overflow:hidden;padding-bottom:17px;}
+.ag-towers .ag-heading {font-size:clamp(22px,4vw,27px);}
+.ag-panel > .ag-tg-body {
+  flex:0 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px;
+  margin:-5px -9px 0;padding:5px 9px 12px;text-align:left;
+  overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
+  scrollbar-width:thin;scrollbar-color:#c8a17a transparent;
+  -webkit-mask-image:linear-gradient(transparent,#000 6px calc(100% - 14px),transparent);
+  mask-image:linear-gradient(transparent,#000 6px calc(100% - 14px),transparent);
+}
+.ag-tg-body > * {flex-shrink:0;}
+.ag-tg-note {font-size:15px !important;line-height:1.3;text-align:center;}
+.ag-book-entry .ag-lock {grid-column:2;justify-self:start;padding:1px 8px 2px;border-radius:9px;background:#5a463b;color:#fff3d6;font-size:12px;}
+.ag-book-entry.locked {background:#ece3d0;border-style:dashed;}
+.ag-book-entry.locked > .ag-art {filter:grayscale(.85);opacity:.6;}
+.ag-book-entry.locked :is(.ag-book-branch,.ag-roles) {opacity:.72;}
+.ag-syn-head {margin-top:4px;}
+.ag-book-entry.ag-synergy {grid-template-columns:minmax(0,1fr);gap:4px;}
+.ag-synergy > * {grid-column:1 !important;}
+.ag-synergy h3 {display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;}
+.ag-syn-pair {display:inline-flex;align-items:center;gap:3px;}
+.ag-syn-pair .ag-art {width:30px;height:30px;}
+.ag-syn-pair i {font-style:normal;font-size:15px;color:#785639;}
+.ag-syn-any {padding:2px 7px;border-radius:9px;border:1px solid #c6a780;background:#f6e2b7;font-size:12px;}
+@media (min-width:600px) {
+  .ag-towers .ag-book-list {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
+  .ag-towers .ag-syn-head {grid-column:1/-1;}
+}
 .ag-record-table {border-spacing:0;width:100%;overflow:hidden;border-radius:12px;background:#fffaf0;}
 .ag-record-table :is(th,td) {padding:7px 4px;border-bottom:1px solid #e4d4b3;font-weight:400;}
 .ag-record-table thead {background:#f1dfbb;}
@@ -712,6 +752,10 @@ html, body {
   .ag-tools {gap:3px;}
   #ui .ag-tools button {width:44px;height:44px;border-radius:15px;}
   #ui .ag-tools .ag-speed {width:auto;min-width:32px;padding:2px;font-size:13px;letter-spacing:-.05em;}
+  .ag-guide-btn .ag-icon {width:22px;height:22px;}
+  .ag-guide-btn small {font-size:10px;}
+  .ag-guide-btn .ag-icon {width:22px;height:22px;}
+  .ag-guide-btn small {font-size:10px;}
   .ag-wallet {min-height:23px;height:23px;padding-block:0;font-size:17px;border-radius:10px;box-shadow:0 2px 0 #805a35;}
   .ag-wallet .ag-icon {width:19px;height:19px;}
   .ag-level {top:26px;gap:2px;padding:0 4px;font-size:11px;box-shadow:0 2px 0 #805a35;}
@@ -882,7 +926,7 @@ html, body {
   .ag-settings-grid {grid-template-columns:repeat(6,1fr);gap:6px;}
   .ag-settings-grid > .ag-toggle {grid-column:span 2;}
   .ag-settings-grid > .ag-setting-row {grid-column:span 3;}
-  .ag-settings-grid > .ag-setting-row:last-child {grid-column:1/-1;}
+  .ag-settings-grid > .wide {grid-column:1/-1;}
   /* The pause menu lays its buttons two by two (계속하기 keeps a row of its own), so all of them fit. In the play
      land build 처음부터, 제목 화면 and ← play land share the last row (640×360 had to scroll to it). */
   .ag-panel.ag-pause {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-content:start;width:min(100%,560px);}
@@ -911,6 +955,13 @@ html, body {
   .ag-panel > .ag-brief-body {gap:4px;padding-bottom:8px;}
   .ag-brief-parts {display:block;columns:2;column-gap:14px;}
   .ag-brief-part {break-inside:avoid;margin-bottom:6px;}
+  /* 초소 설명: the close button joins the heading's row, so the book gets the rest of the short screen. */
+  .ag-panel.ag-towers {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);gap:4px 10px;
+    padding-bottom:10px;}
+  .ag-towers .ag-heading {grid-area:1/1;align-self:center;font-size:21px;text-align:left;padding-left:6px;}
+  #ui .ag-panel.ag-towers > button {grid-area:1/2;min-height:40px;padding-block:3px;font-size:16px;}
+  .ag-panel.ag-towers > .ag-tg-body {grid-area:2/1/3/3;padding-bottom:8px;}
+  .ag-tg-note {text-align:left;}
 }
 /* play land build, anywhere but a short landscape screen: '← play land' shares the pause menu's last row with
    제목 화면, so the menu fits a 320×568 phone without scrolling. */

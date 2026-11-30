@@ -4,12 +4,13 @@ import {ENEMIES,tierName} from '../data/enemies.js';
 import {HOWTO,STORY,ENEMY_INTRO} from '../data/text.js';
 import {PERKS} from '../data/perks.js';
 import {art,button,el,keepTogether,number} from './dom.js';
-import {PACES,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord} from './share.js';
+import {PACES,checkAdminPassword,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord} from './share.js';
+import {SYNERGIES} from '../data/synergies.js';
 import {ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE} from '../data/constants.js';
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,strongLine,weakLine,threatExamples} from './counters.js';
 import {ownedCards,perkCopy} from './perk-effects.js';
 import {feverNotice,feverFill} from './luck.js';
-import {SIDES,briefCounter,chapterBrief,endlessBrief,hillRange,roadNames,tierColor} from './briefing.js';
+import {SIDES,briefCounter,chapterBrief,endlessBrief,hillRange,roadNames,siteLine,tierColor} from './briefing.js';
 import {PLAY_LAND} from '../site.js';
 
 export const eliteIntro=()=>ENEMY_INTRO.elite || '왕관 쓴 정예 · 네 배 튼튼해요 · 도토리도 세 배예요';
@@ -50,7 +51,7 @@ const goButton=(name,fn)=>button(name,fn,'ag-primary');
 // play land site build only (src/site.js): back to the hub.
 const hubButton=go=>button('← play land',go,'ag-secondary ag-hub');
 // The pause menu's own pages: their 닫기, 돌아가기 and 계속 지킬래요 lead back to it.
-const pausePages=['brief','cards','guide','settings','restart'];
+const pausePages=['brief','cards','guide','towers','settings','restart'];
 // A tap this soon after a screen opened is the second half of a double tap on what opened it.
 const doubleTap=400;
 
@@ -77,7 +78,7 @@ function entry(id,title,desc) {
 export function makeScreens(overlay, game, api) {
   const {state,settings,command,menu,setting,clear,toast,mvp}=api;
   let screen='',titleData=null,paused=false,logo='',offerId=null,previousFocus=null;
-  let received=receivedRecord(location.hash),tab='how';
+  let received=receivedRecord(location.hash),tab='how',guideFrom=null;
   let chapterDetail=null;
   let festivalLeft=null,commitNickname=null;
   let celebrationLeft=0,lossReason=null;
@@ -104,7 +105,7 @@ export function makeScreens(overlay, game, api) {
   function close() {
     if(!screen) return;
     commitNickname?.();commitNickname=null;
-    clear();screen='';offerId=null;
+    clear();screen='';offerId=null;guideFrom=null;
     overlay.hidden=true;panel.replaceChildren();game.inert=false;
     if(previousFocus?.isConnected && !previousFocus.closest('[hidden],[inert]')) previousFocus.focus({preventScroll:true});
     previousFocus=null;
@@ -295,11 +296,80 @@ export function makeScreens(overlay, game, api) {
       list.append(entry(THREAT_ICONS[threat],THREAT_LONG[threat],threatExamples(threat).join(' · ')+(best?' — '+best:'')));
     }
   }
+  // 초소 설명 (3.0.6; owner: "오른쪽위에 타워 설명 같은거 두고 클릭하면 멈춤으로 읽을수있게 해줘"): every family with what
+  // it is for, what it beats and what it loses to, its two branches, and the pairings of data/synergies.js at the
+  // end. A family this run has not unlocked yet is dimmed with the stage that opens it. Shared by the HUD's
+  // panel and the pause menu's 안내서 tab, so both always say the same.
+  function towerBook(list) {
+    const unlocked=state()?.unlocked;
+    const locked=family=>!!unlocked && !unlocked.includes(family);
+    const opens=family=>(TOWERS[family].unlockChapter ?? 1)+'스테이지에 열려요';
+    for(const family of TOWER_ORDER) {
+      const t=TOWERS[family],row=entry(family,t.name,t.role),r=roles(family);
+      row.classList.add('ag-tower-entry');
+      if(locked(family)) {row.classList.add('locked');row.append(el('small','ag-lock',opens(family)));}
+      if(r.strong.length || r.weak.length) {
+        const chips=el('div','ag-roles');
+        if(r.strong.length) chips.append(el('span','good',strongLine(r.strong)));
+        if(r.weak.length) chips.append(el('span','weak',weakLine(r.weak)));
+        row.append(chips);
+      }
+      for(const b of Object.values(t.branches)) {
+        const branch=el('div','ag-book-branch');branch.append(art(b.id),el('span','',b.name+' · '+b.desc));
+        // A branch that changes the family's matchups (D1) says so in its own words.
+        const own=(b.strong || b.weak) ? roles(family,null,b.id) : null;
+        if(own && (own.strong.join()!==r.strong.join() || own.weak.join()!==r.weak.join())) {
+          const chips=el('span','ag-roles');
+          if(own.strong.length) chips.append(el('span','good',strongLine(own.strong)));
+          if(own.weak.length) chips.append(el('span','weak',weakLine(own.weak)));
+          branch.append(chips);
+        }
+        row.append(branch);
+      }
+      list.append(row);
+    }
+    if(!SYNERGIES.length) return;
+    const head=el('h3','ag-subheading','함께 쓰면 더 좋아요');
+    head.classList.add('ag-syn-head');list.append(head);
+    for(const syn of SYNERGIES) {
+      const row=el('article','ag-book-entry ag-synergy'),title=el('h3'),pair=el('span','ag-syn-pair');
+      syn.towers.forEach((family,i)=>{
+        if(i) pair.append(el('i','','+'));
+        if(family==='*') pair.append(el('span','ag-syn-any','모든 초소'));
+        else if(TOWERS[family]) pair.append(art(family));
+      });
+      title.append(pair,el('b','',syn.name));
+      row.append(title,el('p','',syn.text));
+      const late=syn.towers.filter(f=>f!=='*' && TOWERS[f] && locked(f));
+      if(late.length) {
+        row.classList.add('locked');
+        row.append(el('small','ag-lock',Math.max(...late.map(f=>TOWERS[f].unlockChapter ?? 1))+'스테이지에 열려요'));
+      }
+      list.append(row);
+    }
+  }
+  // The HUD's 초소 설명 panel. from 'run': the run was playing, so closing resumes it; from 'pause': the pause
+  // menu was up already, so closing goes back to it.
+  function towers(from) {
+    guideFrom=from;
+    open('towers','초소 설명');
+    const body=el('div','ag-tg-body'),list=el('div','ag-book-list');
+    body.append(el('p','ag-tg-note','초소마다 강한 적과 약한 적이 달라요. 3단계에서 두 갈래 중 하나를 골라요.'),list);
+    towerBook(list);
+    const done=goButton(from==='run'?'닫고 이어서 지켜요':'돌아가기',closeTowers);
+    done.dataset.initial='';
+    panel.append(body,done);focus();
+  }
+  function closeTowers() {
+    const from=guideFrom;
+    guideFrom=null;
+    if(from==='run') menu({action:'resume'});else pause();
+  }
   function guide(which) {
     tab=which;open('guide','수비대 안내서');
     const tabs=el('nav','ag-tabs');
     tabs.setAttribute('aria-label','안내서 목록');
-    for(const [k,name] of [['how','하는 법'],['counter','상성표'],['tower','초소 도감'],['enemy','친구 도감']]) {
+    for(const [k,name] of [['how','하는 법'],['counter','상성표'],['tower','초소 설명'],['enemy','친구 도감']]) {
       const b=button(name,()=>guide(k),k===tab?'selected':'');
       b.setAttribute('aria-pressed',String(k===tab));
       if(k===tab) b.dataset.initial='';
@@ -315,32 +385,10 @@ export function makeScreens(overlay, game, api) {
         entry('target','겨냥 바꾸기','겨냥 버튼(T)을 누를 때마다 곳간에 가까운 적, 최대 체력이 높은 적, 초소에 가까운 적, 곳간에서 먼 적 순서로 바뀌어요.'),
         entry('evolve','수비 카드','카드마다 효과와 지속 시간이 적혀 있어요. 일시정지 메뉴의 내 카드에서 다시 볼 수 있어요.'),
         entry('fever','피버',feverFill+'. '+feverNotice()+'.'),
-        entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~7로 초소 카드를 고르고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 부르고 Space로 폭격, F로 꿀단지, C로 나팔, V로 통나무를 써요. G로 빠르기를 바꾸고, Tab은 지도, Esc·P는 멈춤이에요.'));
+        entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~7로 초소 카드를 고르고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 부르고 Space로 폭격, F로 꿀단지, C로 나팔, V로 통나무를 써요. H로 초소 설명을 열고, Tab은 지도, Esc·P는 멈춤이에요.'));
     } else if(which==='counter') counterChart(list);
-    else if(which==='tower') {
-      for(const family of TOWER_ORDER) {
-        const t=TOWERS[family],row=entry(family,t.name,t.role),r=roles(family);
-        if(r.strong.length || r.weak.length) {
-          const chips=el('div','ag-roles');
-          if(r.strong.length) chips.append(el('span','good',strongLine(r.strong)));
-          if(r.weak.length) chips.append(el('span','weak',weakLine(r.weak)));
-          row.append(chips);
-        }
-        for(const b of Object.values(t.branches)) {
-          const branch=el('div','ag-book-branch');branch.append(art(b.id),el('span','',b.name+' · '+b.desc));
-          // A branch that changes the family's matchups (D1) says so in its own words.
-          const own=(b.strong || b.weak) ? roles(family,null,b.id) : null;
-          if(own && (own.strong.join()!==r.strong.join() || own.weak.join()!==r.weak.join())) {
-            const chips=el('span','ag-roles');
-            if(own.strong.length) chips.append(el('span','good',strongLine(own.strong)));
-            if(own.weak.length) chips.append(el('span','weak',weakLine(own.weak)));
-            branch.append(chips);
-          }
-          row.append(branch);
-        }
-        list.append(row);
-      }
-    } else {
+    else if(which==='tower') towerBook(list);
+    else {
       for(const [id,e] of Object.entries(ENEMIES)) {
         const row=entry(id,e.name,e.desc);
         const tags=e.traits.map(t=>traits[t]).filter(Boolean);
@@ -352,6 +400,33 @@ export function makeScreens(overlay, game, api) {
       list.append(entry('elite',name,details.join(' · ')));
     }
     panel.append(list);back(pause);focus();
+  }
+  // 관리자 모드 (owner: "2배 속도는 설정에서 세팅할수있게하고 admin만 가능하도록 비밀번호는 0512"): the password turns it
+  // on for this device, 끄기 turns it off again (and the speed back to 1배). Admin mode shows the speed row and the HUD's speed button.
+  function adminRow() {
+    const box=el('div','ag-admin wide');
+    box.setAttribute('role','group');box.setAttribute('aria-label','관리자 모드');
+    box.append(el('b','','관리자 모드'));
+    if(settings.admin) {
+      const off=button('끄기',()=>{setting('admin',false);preferences();},'ag-admin-btn');
+      off.dataset.initial='';
+      box.append(el('span','ag-admin-state','켜짐'),off);
+      return box;
+    }
+    const field=el('input'),note=el('small','ag-admin-note');
+    field.type='password';field.maxLength=12;field.autocomplete='off';field.placeholder='비밀번호';
+    field.setAttribute('inputmode','numeric');field.setAttribute('aria-label','관리자 비밀번호');
+    note.setAttribute('role','alert');
+    const submit=()=>{
+      if(checkAdminPassword(field.value)) {
+        setting('admin',true);toast('관리자 모드를 켰어요');preferences();
+        return;
+      }
+      field.value='';note.textContent='비밀번호가 달라요';field.focus({preventScroll:true});
+    };
+    field.addEventListener('keydown',e=>{if(e.key==='Enter') {e.preventDefault();submit();}});
+    box.append(field,button('켜기',submit,'ag-admin-btn'),note);
+    return box;
   }
   function preferences() {
     open('settings','설정');
@@ -373,11 +448,6 @@ export function makeScreens(overlay, game, api) {
     }
     quality.value=settings.quality;
     quality.onchange=()=>setting('quality',quality.value);q.append(quality);
-    // v2.1 play speed, also on the HUD's speed button (G): it never makes the run a practice run.
-    const pace=el('label','ag-setting-row','빠르기'),paces=el('select');
-    for(const n of PACES) {const opt=el('option','',n+'배');opt.value=String(n);paces.append(opt);}
-    paces.value=String(settings.pace);
-    paces.onchange=()=>setting('pace',Number(paces.value));pace.append(paces);
     const nick=el('label','ag-setting-row','닉네임'), input=el('input');
     input.maxLength=12;input.type='text';input.placeholder='다람쥐 대장';input.value=settings.nick;
     input.autocomplete='off';
@@ -386,7 +456,15 @@ export function makeScreens(overlay, game, api) {
       input.value=settings.nick;
     };
     input.onchange=commitNickname;
-    nick.append(input);form.append(q,pace,nick);
+    nick.append(input);form.append(q);
+    // Play speed (the HUD's speed button, G): admin mode only, and it never makes the run a practice run.
+    if(settings.admin) {
+      const pace=el('label','ag-setting-row','빠르기'),paces=el('select');
+      for(const n of PACES) {const opt=el('option','',n+'배');opt.value=String(n);paces.append(opt);}
+      paces.value=String(settings.pace);
+      paces.onchange=()=>setting('pace',Number(paces.value));pace.append(paces);form.append(pace);
+    }
+    form.append(nick,adminRow());
     panel.append(form);
     back(pause);focus();
   }
@@ -455,7 +533,8 @@ export function makeScreens(overlay, game, api) {
     }
     const tip=(id,text)=>{const n=el('p','ag-brief-tip');n.append(art(id),text);part(n);};
     body.append(el('p','',endless?'숲길이 모두 열렸어요. 몇 번째 무리까지 지킬 수 있을까요?':STORY.chapters[s.chapter-1].intro),parts);
-    if(!endless) tip('sling',s.chapter===1?'터 7곳에 초소를 지을 수 있어요. 점선은 앞으로 열릴 터예요.':'새 터 2곳이 열렸어요');
+    const sites=endless ? '' : siteLine(s);
+    if(sites) tip('sling',sites);
     if(brief.growthLine) tip('branch',brief.growthLine);
     if(brief.roads.length) {
       head(endless?'다음 무리가 오는 길':'이번 스테이지의 길');
@@ -478,13 +557,15 @@ export function makeScreens(overlay, game, api) {
       into.append(roads);
     }
     const advice=['곳간 왼쪽에서 길이 세 면을 감싸는 터(F1)에 대포를 세워요.',
-      '동쪽에 터가 열렸어요. 언덕(H1)에 새총을 세우고 공용 굽이(A1)에 낙엽 덫을 놓아요.', '서쪽 길을 따라가면 두 굽이 사이에 터(B1)가 있어요. 벌집이 양쪽 길을 지켜요.',
+      '동쪽 길이 열렸어요. 언덕(H1)에 새총을 세우고 공용 굽이(A1)에 낙엽 덫을 놓아요.', '서쪽 길을 따라가면 두 굽이 사이에 터(B1)가 있어요. 벌집이 양쪽 길을 지켜요.',
       '남쪽 길이 동쪽으로 꺾이는 터(C1)에 번개 버섯을 세워요.',
-      '새 언덕 터(H3·H4)에서 여러 길을 멀리까지 지켜요.',
+      '언덕 터(H3·H4)에서 여러 길을 멀리까지 지켜요.',
       '곳간 서쪽 굽이(W5·A2)에 빠져나온 무리를 막을 초소를 세워요.',
       '동쪽 굽이(N6)와 서쪽 굽이(W1) 중 무리가 많은 길을 먼저 지켜요.',
       '동쪽 굽이(E2)와 남쪽 길목(S2)에 초소를 더 세울 수 있어요.'];
-    if(!endless && advice[s.chapter-1]) tip('arrow',advice[s.chapter-1]);
+    // The advice names sites by id; it is left out while one of them is not open in this run (the sim's own plots).
+    const spoken=advice[s.chapter-1],named=[...(spoken ?? '').matchAll(/\b([A-Z]\d)\b/g)];
+    if(!endless && spoken && named.every(m=>s.plots?.find(p=>p.id===m[1])?.open ?? true)) tip('arrow',spoken);
     const counter=briefCounter(brief,s.unlocked);
     if(counter) tip(counter.family,counter.text);
     const details=el('details','ag-brief-details');
@@ -690,6 +771,9 @@ export function makeScreens(overlay, game, api) {
       if(index>=0 && index<(s?.perks.offer?.cards.length||0)) {e.preventDefault();command({type:'pickPerk',offerId,index});return;}
       if(e.code==='KeyR' && s.perks.rerolls>0) {e.preventDefault();command({type:'reroll',offerId});return;}
     }
+    // 초소 설명: H, P and Esc all close it; H also opens it from the pause menu.
+    if(screen==='towers' && ['Escape','KeyP','KeyH'].includes(e.code)) {e.preventDefault();closeTowers();return;}
+    if(screen==='pause' && e.code==='KeyH') {e.preventDefault();towers('pause');return;}
     if(e.code==='Escape' || e.code==='KeyP') {
       e.preventDefault();
       if(titleData) {title();return;}
@@ -701,7 +785,7 @@ export function makeScreens(overlay, game, api) {
     }
   }
   return {
-    sync,key,blocked:()=>!!screen || !!titleData || paused,get screen(){return screen;},
+    sync,key,towerGuide:towers,blocked:()=>!!screen || !!titleData || paused,get screen(){return screen;},
     showTitle(data) {
       paused=false;titleData=data;
       overlay.classList.add('ag-cover');

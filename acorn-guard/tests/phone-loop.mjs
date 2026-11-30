@@ -10,7 +10,7 @@ const overlay={hidden:true,dataset:{}}, cover={hidden:true}, controls={};
 const classes={toggle(){},remove(){}};
 Object.assign(document,{hidden:false,body:{classList:classes},querySelector:()=>overlay,
   getElementById:id=>({game:canvas,ui:controls,loading:cover})[id]});
-const settings={pace:1,quality:'auto',sound:false,music:false};
+const settings={pace:1,admin:true,quality:'auto',sound:false,music:false};
 const callbacks=new Map(), order=[], steps=[], samples=[];
 let now=0,id=0,nDraw=0,menu,uiHooks,initial=true;
 const noop=()=>{}, clock=()=>new Promise(resolve=>setImmediate(resolve));
@@ -34,7 +34,7 @@ const modules={
   './site.js':{PLAY_LAND:false,HUB_URL:'/',registerSiteWorker:noop},
   './sim/index.js':{createSim:()=>sim}, './game/practice.js':{practiceSim:()=>sim},
   './sim/bot.js':{createBot:()=>({tick:noop})}, './view/index.js':{createView:()=>view},
-  './ui/share.js':{makeMvpBook:()=>({}),records:()=>({}),PACES:[1,1.5,2]},
+  './ui/share.js':{makeMvpBook:()=>({}),records:()=>({}),paceOf:s=>s.admin&&s.pace===2?2:1},
   './game/save.js':{createSaveStore:()=>({readEntry:()=>null,retry:noop,setRunning:noop,persist:noop})},
   './audio/index.js':{createAudio:()=>({setSettings:noop,hush:noop,handle:noop,update:noop})},
   './ui/index.js':{createUI:(root,hooks)=>{uiHooks=hooks;menu=hooks.onMenu;hooks.onSettings(settings);return ui;}},
@@ -59,7 +59,7 @@ for (const hz of [120,90,60,30]) {
   assert.ok(Math.abs(nDraw-2*Math.min(hz,60))<=1,`${hz} Hz drew ${nDraw} frames`);
   if (hz>=90) assert.ok(samples.slice(2).every(dt=>dt < .018),'intentional skips count as missed deadlines');
 }
-for (const [pace,max] of [[1,3],[1.5,4],[2,5]]) {
+for (const [pace,max] of [[1,3],[2,5]]) {
   settings.pace=pace;
   tick(250);assert.ok(Math.abs(steps.at(-1)-max/60)<1e-9);
 }

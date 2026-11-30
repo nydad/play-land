@@ -100,7 +100,7 @@ const SKELETON=`
   </div>
 </div>`;
 
-export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,worldToScreen,getEndlessSave,onCrateResult,onBuildPreview,
+export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,worldToScreen,getEndlessSave,onCrateResult,onBuildPreview,onRecommend,
   mvp=makeMvpBook()}) {
   root.innerHTML=SKELETON;
   const find=cls=>root.querySelector('.ag-'+cls);
@@ -121,23 +121,29 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   // place at once and each button glides there from where it was, on the sheet's own curve (.ag-tray), so it stays
   // above the sheet's edge all the way.
   const SHEET_GLIDE={duration:190,easing:'cubic-bezier(.2,.9,.3,1.1)'};
+  const upright=matchMedia('(max-width: 600px) and (min-height: 501px), (max-width: 600px) and (orientation: portrait)');
+  const smallMap=matchMedia('(pointer:coarse), (max-width:600px), (max-height:500px)');
   let sheetH=0;
   function moveSkills(change) {
+    if(game.hidden || game.inert || reduced.matches || !upright.matches) {change();return;}
     const buttons=[...skills.children].filter(b=>!b.hidden),from=buttons.map(b=>b.getBoundingClientRect());
     for(const b of buttons) b._agGlide?.cancel();
     change();
-    if(game.hidden || game.inert || reduced.matches) return;
-    buttons.forEach((b,i)=>{
-      const to=b.getBoundingClientRect(),dx=Math.round(from[i].left-to.left),dy=Math.round(from[i].top-to.top);
-      if(dx || dy) b._agGlide=b.animate([{translate:dx+'px '+dy+'px'},{translate:'0px 0px'}],SHEET_GLIDE);
+    requestAnimationFrame(()=>{
+      if(game.hidden || game.inert || reduced.matches) return;
+      const positions=buttons.map(b=>b.getBoundingClientRect());
+      buttons.forEach((b,i)=>{
+        const dx=Math.round(from[i].left-positions[i].left),dy=Math.round(from[i].top-positions[i].top);
+        if(!b.hidden && (dx || dy)) b._agGlide=b.animate([{translate:dx+'px '+dy+'px'},{translate:'0px 0px'}],SHEET_GLIDE);
+      });
     });
   }
   // --sheet-h: the sheet's height, for the row above it.
   function setSheet(h) {
     if(h!==sheetH) {sheetH=h;bottom.style.setProperty('--sheet-h',h+'px');}
   }
-  new ResizeObserver(()=>{
-    const h=Math.ceil(trayNode.getBoundingClientRect().height);
+  new ResizeObserver(([entry])=>{
+    const h=Math.ceil(entry.borderBoxSize?.[0]?.blockSize ?? trayNode.getBoundingClientRect().height);
     if(h!==sheetH) moveSkills(()=>setSheet(h));
   }).observe(trayNode);
   const luck=makeLuckHud(root,reduced,onCrateResult,finishNotice);
@@ -151,6 +157,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const settings=loadSettings();
   const comboCount=combo.firstElementChild,multi=combo.lastElementChild;
   let s=null,simRef=null,generation=null,overview=true,showingTitle=false,paused=false,slow=0,lastPad=null;
+  let hudTime=0,trayAt=.03,worldAt=.06,mapAt=.09,recommended=null;
+  let todoAt=0,todoLines=[];
   let moneyShown=NaN,lastMoney=NaN,lastBump=-10000,lastHaptic=-10000,lastPct=-1,lastReady=null,previewKey='';
   let storedWarning=false,noticeTimer,multiTimer,currentNotice=null,forecastCounters=[];
   let nextAbilityToast=0,cheerShown=false,openingTipShown=false,rushShown=false;
@@ -297,6 +305,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     // A retry or a load starts the fight again: its gimmicks are told again.
     gimmicksSaid.clear();
     generation=live?.gen;simRef=getSim();slow=0;lastPad=null;nextAbilityToast=0;
+    hudTime=todoAt=0;trayAt=.03;worldAt=.06;mapAt=.09;recommended=null;
     if(live) mvp.reset(live,reason,getSim().checkpoints);
     lastMoney=moneyShown=NaN;previewKey='';lastReady=null;lastPct=-1;rallyMax=supply=0;
     honey._agSkill=rally._agSkill=log._agSkill='';
@@ -696,7 +705,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       (w.callField ? ' · 남은 적 '+w.callField+' 겹치기 ×'+COIN.overlapMul : ''));
     forecast(live);
     const tip=live.mode==='story' && (live.phase==='build' || w.nextIn!=null) ? lessons[w.next-1] : '';
-    const lines=sim.todo().filter(line=>boss.hidden || line!==bossRule.textContent);
+    if(hudTime>=todoAt) {todoLines=sim.todo();todoAt=hudTime+.48;}
+    const lines=todoLines.filter(line=>boss.hidden || line!==bossRule.textContent);
     waveHints.update(w.next,[tip,...lines,...forecastCounters]);
     skillsHud(live);
     if(!cheerShown && live.towers.some(t=>t.cheered && t.type!=='tree')) {
@@ -713,7 +723,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       flag(ult,'ready',h.ultReady);ult.setAttribute('aria-disabled',String(!h.ultReady));
     }
   }
-  function update(live,dt) {
+  function update(live,dt,sceneChanged=true) {
     const sim=getSim();if(!live || !sim) return;
     s=live;
     if(generation!==live.gen || simRef!==sim) reset(live);
@@ -722,8 +732,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     bossHud.update(live,screens.blocked()?0:dt);
     notifications();
     if(screens.blocked()) {
-      if (live.phase==='chapterIntro') {
-        if (slow<=0) {world.refresh(live,sim,sim.recommendPlotId(),overview);drawMap(live);slow=.12;}
+      if (!paused && live.phase==='chapterIntro' && sceneChanged) {
+        if (slow<=0) {recommended=sim.recommendPlotId();onRecommend?.(recommended);world.refresh(live,sim,recommended,overview);drawMap(live);slow=.12;}
         slow-=dt;
         world.position();
       }
@@ -744,18 +754,26 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       const n=Math.round(moneyShown);
       if(moneyNum._agValue!==n) {moneyNum._agValue=n;label(moneyNum,number(n));}
     }
-    slow-=dt;
-    if(slow<=0 || lastPad!==live.hero.padPlotId) {
-      slow=.12;lastPad=live.hero.padPlotId;hud(live,sim);
+    hudTime+=dt;slow-=dt;
+    if(slow<=0) {
+      recommended=sim.recommendPlotId();onRecommend?.(recommended);
+      hud(live,sim);mvp.track(live);
+      slow=.12-hudTime%.12;
+    }
+    if(hudTime>=trayAt || lastPad!==live.hero.padPlotId) {
+      lastPad=live.hero.padPlotId;
+      trayAt=nextRefresh(.03);
       // The sheet opens or closes in this refresh: the skill pad glides to its new place (moveSkills).
       if(!!live.plots.find(p=>p.id===live.hero.padPlotId)?.open!==trayNode.classList.contains('open'))
-        moveSkills(()=>{tray.refresh(live,sim);setSheet(Math.ceil(trayNode.getBoundingClientRect().height));});
+        moveSkills(()=>tray.refresh(live,sim));
       else tray.refresh(live,sim);
-      mvp.track(live);
-      world.refresh(live,sim,sim.recommendPlotId(),overview);drawMap(live);
     }
+    if(hudTime>=worldAt) {world.refresh(live,sim,recommended,overview);worldAt=nextRefresh(.06);}
+    if(hudTime>=mapAt) {drawMap(live);mapAt=nextRefresh(.09,smallMap.matches ? .24 : .12);}
     starReels.sync(dt);world.position();
   }
+  // Keep periodic work on separate frames, including after a hitch or an immediate pad change.
+  function nextRefresh(offset,period=.12) {return (Math.floor((hudTime-offset)/period)+1)*period+offset;}
   syncSettings();
   return {move:input.move,update,handle,showTitle,updateTitle:screens.updateTitle,hideTitle,setPaused,toast,storageFailed,setLogo:screens.setLogo};
 }

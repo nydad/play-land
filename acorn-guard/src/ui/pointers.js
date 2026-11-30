@@ -1,5 +1,5 @@
 import { MAP } from '../data/map.js';
-import { roadColor, roadsInPlay } from '../view/roads.js';
+import { roadColor, roadsInPlay } from '../data/road-cues.js';
 import { laneNames } from './luck.js';
 import { el, visible, flag, label } from './dom.js';
 import './pointers.css';
@@ -13,12 +13,9 @@ const rotations = Array.from({ length: 361 }, (_, i) => 'rotate(' + (i - 180) + 
 // The HUD an edge arrow must not cover, measured a few times a second (it moves: the tray opens, skill
 // buttons come and go, notices drop in): the top row (acorns, level, barn, sound and pause), the skill buttons
 // (not the tray's own), the minimap, the streak gauges, the wave row and the notices.
-const KEEP_OUT = '.ag-wallet, .ag-level, .ag-barn-pill, .ag-tools > button, ' +
-  '.ag-bottom > button:not([hidden]), .ag-bottom > :not(.ag-tray) button:not([hidden]), .ag-map, ' +
-  '.ag-streak > :not([hidden]), .ag-wave-row > :not([hidden]), .ag-notice-slot > :not([hidden])';
-export function measureKeepOut(root, out) {
+export function measureKeepOut(nodes, out) {
   out.length = 0;
-  for (const n of root.querySelectorAll(KEEP_OUT)) {
+  for (const n of nodes) {
     const r = n.getBoundingClientRect();
     if (r.width && r.height) out.push(r);
   }

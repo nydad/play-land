@@ -243,6 +243,15 @@ test('a walk-up selects the advised tower, lets you switch freely and buys once'
   assert.ok(upgrade.textContent.endsWith(' · '+sim.towerInfo(s.towers[0].id).starDue.toLocaleString('ko-KR')));
   upgrade.click();
   assert.equal(sim.towerInfo(s.towers[0].id).starLevel,1);
+  const occupied=s.hero.padPlotId;
+  s.hero.padPlotId=s.plots.find(p=>p.open && !p.towerId && p.orchard).id;
+  tray.refresh(s,sim);
+  assert.equal(root.querySelector('.ag-build-list').children[0],cards[0]);
+  assert.ok(option.hidden);
+  s.hero.padPlotId=occupied;
+  tray.refresh(s,sim);
+  assert.equal(root.find(n=>n.tag==='button' && n.classList.contains('ag-upgrade')),upgrade);
+  assert.equal(root.querySelector('.ag-branches').childElementCount,0);
   assert.equal(TARGETS.first,'곳간에 가까운 적');
   assert.equal(TARGETS.last,'곳간에서 먼 적');
   assert.equal(strongLine(['swarm','armored']),'떼·갑옷에 강해요');

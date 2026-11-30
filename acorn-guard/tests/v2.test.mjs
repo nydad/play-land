@@ -60,7 +60,7 @@ test('v2 matchups: ants resist pinecones, crowned elites and bosses take sunbeam
 test('v2 lightning runs through the ground: shrooms cannot hit the sky and say so', () => {
   assert.equal(TOWERS.shroom.air, false);
   for (const key of [null, 'A', 'B']) assert.ok(towerRoles('shroom', key ? 4 : 1, key).weak.includes('flying'));
-  assert.ok(towerRoles('shroom').strong.includes('fast'));
+  assert.ok(towerRoles('shroom').strong.includes('rolling'));
   // The rapid sling stays weak to swarms (ants resist every pinecone).
   assert.ok(towerRoles('sling', 4, 'B').weak.includes('swarm'));
 });
@@ -151,7 +151,7 @@ test('the endless stage-five file previews and releases gliders alongside one es
 
 const file=(enemy,path,count=6)=>({enemy,path,count,delay:12,interval:0.5,elite:false});
 function forecast(stage,...groups) {
-  return {WAVES:WAVES.map((ws,i)=>i===stage-1 ? ws.map(()=>({groups})) : ws)};
+  return {WAVES:WAVES.map((ws,i)=>i===stage-1 ? ws.map(()=>({groups,champions:0})) : ws)};
 }
 
 test('v2 branch advice: a chapter 1 sling facing weasel files gets the rapid ribbon', () => {
@@ -321,8 +321,8 @@ test('v2 branch specials: the rapid sling hunts runners and flyers, the hornet m
   const dart = mul => { const p = payload(c, null, 'sling', 'rapid', 10, 'phys', true); p.hunt = { mul, tags: ['fast', 'flying'] }; return p; };
   const hp = e => { e.hp = e.maxHp = 1e6; return e; };
   const dealt = (e, p) => { const before = e.hp; hit(c, e, p, e.x, e.z); return before - e.hp; };
-  assert.equal(dealt(hp(spawn(c, 'weasel', 'N', 1, false, 2)), dart(2)), 20);
-  assert.equal(dealt(hp(spawn(c, 'mouse', 'N', 1, false, 3)), dart(2)), 10);
+  assert.equal(dealt(hp(spawn(c, 'weasel', 'N', 1, false, 2)), dart(2)), 40);
+  assert.ok(Math.abs(dealt(hp(spawn(c, 'mouse', 'N', 1, false, 3)), dart(2))-1.4)<1e-7);
   const target = hp(spawn(c, 'mouse', 'N', 1, false, 4));
   const sting = payload(c, null, 'hive', 'hornet', 0, 'poison', true);
   Object.assign(sting, { poison: 1, poisonMax: 5, melt: 0.3 });

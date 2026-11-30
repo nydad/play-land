@@ -9,7 +9,7 @@ import { WAVES, fronts } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { PERKS } from '../src/data/perks.js';
 import { TUNING, roadLength } from '../src/data/tuning.js';
-import { TOWERS, levelCost, efficiencyTable, EFFICIENCY } from '../src/data/towers.js';
+import { TOWERS, ROLE_TAGS, levelCost, efficiencyTable, EFFICIENCY } from '../src/data/towers.js';
 import * as copy from '../src/data/text.js';
 import { routes, coversLane, coverage, sharedRun, mergeAt, rankOpening, reachOf, measurePlacement } from '../src/sim/world.js';
 
@@ -21,7 +21,6 @@ async function optional(path) {
 }
 const { ENEMIES } = await optional('../src/data/enemies.js');
 const { FOOTPRINT, FEVER, HERO, WAVE, HIGH_GROUND, NOMINAL_ENEMY_RADIUS = 0.5 } = await optional('../src/data/constants.js');
-const ROLE_TAGS = ['swarm','fast','armored','flying','hidden','tank'];
 const simStats = (await optional('../src/sim/perks.js')).PERK_STATS
   ?? (await optional('../src/sim/index.js')).PERK_STATS;
 

@@ -7,7 +7,7 @@ function boss(name, hp, speed, bite, coin, xp, armor, size, traits, desc, counte
 // v1.2 bites: a small animal costs the 100-HP barn 1–2, so a leaking column visibly empties it.
 // Crowned elites bite WAVE.eliteBite× (see economy.leaks).
 export const ENEMIES = {
-  mouse: animal('들쥐', 32, 1.7, 1, 5, 4, 0, 0.55, [], '작은 발로 곳간을 향해 달려요', '새총으로 한 마리씩 막아요'),
+  mouse: animal('들쥐', 32, 1.7, 1, 5, 4, 0, 0.55, ['swarm'], '작은 발로 곳간을 향해 달려요', '대포 한 발로 여럿을 맞혀요'),
   weasel: animal('족제비', 22, 3.2, 1.1, 4, 1, 0, 0.54, ['fast'], '몸을 낮추고 빠르게 달려요', '대포 폭발은 거의 안 들어요 · 새총·번개 버섯'),
   ant: animal('개미', 9, 2.0, 0.5, 1, 1, 0, 0.28, ['swarm'], '친구들과 줄지어 와요', '솔방울은 절반만 · 밤송이 대포·얼음 샘으로 한꺼번에'),
   snail: animal('달팽이', 110, 0.9, 1.5, 10, 3, 5, 0.65, ['armored'], '껍데기가 깨지면 빨라져요', '솔방울은 껍데기에 막혀요 · 대포·벌·번개', { threshold: 0.5, crackedSpeed: 1.3 }),
@@ -19,7 +19,7 @@ export const ENEMIES = {
   butterfly: animal('나비', 18, 2.6, 1, 2, 1, 0, 0.4, ['flying'], '애벌레가 걷던 길 위를 날아요', '대포·번개는 못 맞혀요 · 새총과 벌이 따라가요'),
   glider: animal('날다람쥐', 44, 2.25, 1.5, 7, 12, 0, 0.54, ['glide'], '길을 달리다가 앞뒤 발을 쫙 펴고 날아요', '날 때는 대포와 번개가 닿지 않아요 · 새총과 벌집으로 막아요', { interval: 4.5, duration: 1.5 }),
   beetle: animal('장수풍뎅이', 260, 0.9, 3, 18, 30, 12, 0.77, ['armored'], '등에 두꺼운 갑옷을 입었어요', '솔방울은 갑옷에 막혀요 · 독·번개·햇살이 뚫어요'),
-  hedgehog: animal('고슴도치', 90, 1.5, 3, 9, 20, 0, 0.6, ['rolling'], '동그랗게 말아 빠르게 굴러요', '구를 때 솔방울·대포가 잘 안 들어요 · 독·번개·햇살', { interval: 4.5, duration: 1.6, speedMul: 1.8 }),
+  hedgehog: animal('고슴도치', 90, 1.5, 3, 9, 20, 0, 0.6, ['rolling'], '동그랗게 말아 빠르게 굴러요', '구를 때 솔방울·대포가 잘 안 들어요 · 번개 버섯으로 막아요', { interval: 4.5, duration: 1.6, speedMul: 1.8 }),
   ladybug: animal('무당벌레', 55, 1.5, 2, 8, 22, 0, 0.47, ['healer'], '곁에 있는 친구들의 체력을 채워요', '무당벌레부터 돌려보내요', { radius: 3, heal: 0.04, bossHeal: 0.005 }),
   toad: animal('황금 두꺼비', 120, 3.7, 0, 120, 10, 0, 0.64, ['event'], '도토리를 가득 안고 뛰어요', '달아나기 전에 따라잡아요'),
   boar: boss('멧돼지 대장', 2400, 1.1, 38, 250, 40, 3, 1.25, [], '포효로 초소를 놀라게 하고 돌진해요', '초소 곁에 가서 깨워요',
@@ -38,6 +38,11 @@ export const ENEMIES = {
   bear: boss('대왕 곰', 150000, 0.73, 0, 2000, 0, 8, 1.7, ['armored'], '발을 쿵 구르고 큰 소리로 울어요', '표시된 초소 곁에서 파내거나, 발을 구른 뒤 응원 나팔로 모두 깨워요',
     { roarEvery: 10, roarRadius: 6, stun: 4, slamEvery: 14, warn: 2, slamCount: 2, disable: 8, enrageAt: 0.3, speedMul: 1.4, summonEvery: 8, summon: 'ant', count: 20 }),
 };
+
+// A boar's exposed hide is vulnerable to venom during its charge and roar.
+ENEMIES.boar.resist = { poison: 4, pierce: 0.45 };
+ENEMIES.glider.resist = { phys: 2, poison: 0.5 };
+ENEMIES.mouse.resist = { phys: 1.5 };
 
 // v2.1 tiers (playtest: "같은 애들이 나오지 않고 스테이지 넘어가면 색깔 바꿔서 강화버전"): an animal that comes
 // back in a later chapter wears that chapter's colour and is tougher, faster and worth more. Its tier is

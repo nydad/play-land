@@ -88,14 +88,14 @@ test('armor, per-dtype floors, rolling and wet electricity compose in contract o
   const expected={phys:[8,0.8],frost:[8,0.8],blast:[14,4],pierce:[20,10],elec:[20,20],poison:[20,20],beam:[20,20]};
   // 20 physical × 0.2 while rolling = 4 before armor, minimum 0.8.
 
-  // A mouse carries no archetype matchup (§20.D D1), so only the armor table applies.
+  // A raccoon carries no archetype matchup (§20.D D1), so only the armor table applies.
   for (const [dtype,[normal,rolling]] of Object.entries(expected)) {
-    const c=arena(), e=mob(c,'mouse');
+    const c=arena(), e=mob(c,'raccoon');
     e.armor=12; e.hp=e.maxHp=100; // Known armor and health for the damage table.
     near(strike(c,e,20,dtype),normal);
     e.rolling=true; near(strike(c,e,20,dtype),rolling);
   }
-  const c=arena(), e=mob(c,'mouse');
+  const c=arena(), e=mob(c,'raccoon');
   e.armor=12; e.hp=e.maxHp=100;
   near(strike(c,e,5,'phys'),1); near(strike(c,e,5,'blast'),2);
   strike(c,e,0,'frost',{wet:2,slow:0.4});
@@ -151,7 +151,7 @@ test('spike bombs use the smaller archived shells and shard bursts at both branc
 });
 
 test('poison shares a capped refreshed pool, strongest DPS and per-stack armor shred',()=>{
-  const c=arena(), e=mob(c,'mouse');
+  const c=arena(), e=mob(c,'raccoon');
   e.armor=12; e.hp=e.maxHp=200;
   poison(c,e,3,5,5,2,1); poison(c,e,4,3,5,0,2);
   assert.equal(e.poison,5);
@@ -281,7 +281,7 @@ test('v2.1 leaf trap: a pop hits the frontmost animal in full and tosses it (D3)
   const [pop]=popTraps(c);
   assert.deepEqual(pop.ids,[front.id]);
   assert.equal(pop.towerId,t.id);
-  near(hitsOn(c,front)[0].dmg,base.dmg); assert.equal(hitsOn(c,back).length,0);
+  near(hitsOn(c,front)[0].dmg,base.dmg*MATCHUP.swarm.spring); assert.equal(hitsOn(c,back).length,0);
   near(front.stunned,base.stun);
   assert.ok(c.events.some(e=>e.type==='status' && e.id===front.id && e.status==='stun' && e.on));
   assert.ok(!c.s.traps.includes(q),'a popped trap is spent');
@@ -297,9 +297,10 @@ test('v2.1 leaf trap: a pop hits the frontmost animal in full and tosses it (D3)
   const mole=onTrap(c,'mole',next);
   moveEnemies(c); assert.ok(mole.hidden && !mole.revealed);
   c.rng=rollNear(STATUS.baseCrit,true);
+  mole.hp=mole.maxHp=1000;
   const hp=mole.hp;
   assert.equal(popTraps(c)[0].ids[0],mole.id);
-  near(hp-mole.hp,base.dmg);
+  near(hp-mole.hp,base.dmg*MATCHUP.hidden.spring);
   moveEnemies(c); assert.equal(mole.hidden,false);
   for (let i=1;i<ticksFor(base.surface)-1;i++) moveEnemies(c);
   assert.equal(mole.hidden,false);
@@ -497,7 +498,7 @@ test('Lv1 fountains on N1 and E2 pulse and wet ground bodies at the edge of the 
     assert.ok(Math.hypot(mole.x-fountain.x,mole.z-fountain.z)>fountain.range);
     act(c);
     assert.ok(c.events.some(e=>e.type==='pulse' && e.towerId===fountain.id && e.r===base.range));
-    near(mole.wet,base.wet); near(mole.slow,base.slow); near(fountain.dmgDealt,roundDamage(Math.max(base.dmg*0.5-ENEMIES.mole.armor,base.dmg*0.5*0.2)));
+    near(mole.wet,base.wet); near(mole.slow,base.slow); near(fountain.dmgDealt,roundDamage(Math.max(base.dmg*STATUS.hiddenAreaDamage*MATCHUP.hidden.frost-ENEMIES.mole.armor,base.dmg*STATUS.hiddenAreaDamage*MATCHUP.hidden.frost*0.2)));
   }
 });
 test('Lv1 shroom on S2 hits a beetle and jumps to a second body beyond the jump radius',()=>{

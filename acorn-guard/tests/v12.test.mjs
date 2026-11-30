@@ -61,7 +61,7 @@ test('§20.1 role table: every family and branch carries valid strong/weak tags 
     for (const list of [f.strong,f.weak]) assert.ok(list.every(t=>ROLE_TAGS.includes(t)),id);
     assert.ok(f.strong.every(t=>!f.weak.includes(t)),id);
   }
-  assert.deepEqual([TOWERS.sling.strong,TOWERS.sling.weak],[['fast','flying','tank'],['armored','swarm']]);
+  assert.deepEqual([TOWERS.sling.strong,TOWERS.sling.weak],[['fast','flying'],['armored','swarm']]);
   assert.deepEqual([TOWERS.cannon.strong,TOWERS.cannon.weak],[['swarm','armored'],['fast','flying','hidden']]);
   // D1: branches that change a matchup override it (sniper: armored not weak). v2: ants resist every
   // pinecone (swarm takes phys ×0.5), so the rapid sling stays weak to swarms as its data says.
@@ -74,14 +74,14 @@ test('§20.1 role table: every family and branch carries valid strong/weak tags 
 
 test('§20.D D1/D10 threats are stable per species and matchups apply before armor',()=>{
   assert.deepEqual(threatsOf('weasel'),['fast']);
-  assert.deepEqual(threatsOf('hedgehog'),['fast']);
+  assert.deepEqual(threatsOf('hedgehog'),['rolling']);
   assert.deepEqual(threatsOf('ant'),['swarm']);
   assert.deepEqual(threatsOf('beetle'),['armored']);
   assert.deepEqual(threatsOf('caterpillar'),['flying']);
   assert.deepEqual(threatsOf('boar'),['tank']); // armor 3 alone is not the armored archetype
-  assert.deepEqual(threatsOf({type:'mouse',elite:true}),['tank']);
+  assert.deepEqual(threatsOf({type:'mouse',elite:true}),['swarm','tank']);
   assert.equal(matchup('beetle','phys'),MATCHUP.armored.phys); assert.equal(matchup('weasel','blast'),MATCHUP.fast.blast);
-  assert.equal(matchup('mouse','phys'),1);
+  assert.equal(matchup('mouse','phys'),0.75);
   const c=arena(), beetle=mob(c,'beetle'), mouse=mob(c,'mouse'), weasel=mob(c,'weasel');
   for (const e of [beetle,mouse,weasel]) { e.armor=0; e.hp=e.maxHp=1000; }
   const strike=(e,dtype)=>{ const hp=e.hp; hit(c,e,payload(c,'hero','hero',null,20,dtype,true,'hero'),e.x,e.z); return hp-e.hp; };

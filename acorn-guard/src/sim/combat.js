@@ -1,3 +1,4 @@
+import { RAPID_BOUNCE } from '../data/towers.js';
 import { DAMAGE, DT, HERO, HONEY, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP, SKILL_CHAPTER } from '../data/constants.js';
 import { towerMemory } from './towers.js';
 import { addSlow, status, thresholds } from './enemies.js';
@@ -91,7 +92,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   const base=p.dmg*scale*cover*(e.boss && p.by==='ult' ? ULT.bossDamage : 1);
   // Archetype matchups (§20.D D1) come before armor: e.g. armored takes phys ×0.5, runners blast ×0.6.
   // Fourth round: branch specials hunt their prey (`hunt: { mul, tags }`).
-  const prey=p.hunt && huntable(e,p.hunt.tags) ? p.hunt.mul : 1, affinity=(e.rolling?table.rolling:1)*matchupOf(e,p.dtype);
+  const prey=p.hunt && huntable(e,p.hunt.tags) ? p.hunt.mul : 1, affinity=(e.rolling?table.rolling:1)*matchupOf(e,p.dtype)*(p.branchId ? matchupOf(e,p.branchId) : 1);
   const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey;
   // Third round: say it once per tower family and animal when the matchup leaves little.
   if (affinity<=STATUS.resistNote && p.by==='tower') {
@@ -210,6 +211,7 @@ function shards(c,q,m,p,count,dmg,r,impactKind) {
     launch(c,'spike',q,{x:m.tx+Math.cos(angle)*radius,z:m.tz+Math.sin(angle)*radius},part,0.65).impactKind=impactKind;
   }
 }
+const FAST_PREY=['fast'];
 function impact(c,q,m) {
   const p=q.payload;
   if (p.splash) {
@@ -221,6 +223,10 @@ function impact(c,q,m) {
   }
   const e=c.enemyById.get(q.targetId);
   if (e && e.hp>0 && (p.air||!e.flying)) hit(c,e,p,m.sx,m.sz);
+  if (m.ricochet && e && (e.flying || huntable(e,FAST_PREY))) {
+    const next=select(c,e,RAPID_BOUNCE.range,'close',true,0,null,[e.id]);
+    if (next) launch(c,'rapid',e,next,{...p,dmg:p.dmg*RAPID_BOUNCE.damage},e.y+e.size);
+  }
   if (q.kind==='jet' && p.pierce>1) {
     const dx=m.tx-m.sx,dz=m.tz-m.sz,len=Math.hypot(dx,dz)||1,ux=dx/len,uz=dz/len,candidates=[];
     const jetRadius=0.2;
@@ -325,7 +331,9 @@ function fire(c,t,b,e,elapsed,swarm) {
     const shots=b.bees||b.shots;
     for (let i=0;i<shots;i++) {
       const part=i?{...p,crit:b.crit>0 && random(c)<b.crit}:p;
-      launch(c,kind,t,swarm?swarm[i%swarm.length]:e,part).reach=t.range;
+      const shot=launch(c,kind,t,swarm?swarm[i%swarm.length]:e,part);
+      shot.reach=t.range;
+      if (b.id==='rapid' && i===0) shot.ricochet=true;
       if (t.type==='sling' && c.doubleShot && random(c)<c.doubleShot) {
         launch(c,kind,t,e,{...part,crit:b.crit>0 && random(c)<b.crit});
       }

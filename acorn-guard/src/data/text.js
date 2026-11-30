@@ -47,7 +47,7 @@ export const ENEMY_INTRO = {
   butterfly: '나비 · 대포와 번개가 닿지 않아요. 새총이나 벌집으로 맞혀요.',
   glider: '날다람쥐 · 달리다가 발을 쫙 펴고 날아요. 새총이나 벌집은 날 때도 맞혀요.',
   beetle: '장수풍뎅이 · 독과 번개는 두꺼운 갑옷을 뚫어요.',
-  hedgehog: '고슴도치 · 구를 때는 솔방울보다 독과 번개가 잘 통해요.',
+  hedgehog: '고슴도치 · 구를 때는 번개가 잘 통해요.',
   ladybug: '무당벌레 · 곁에 있는 적을 치료하니 먼저 막아요.',
   toad: '황금 두꺼비 · 도토리를 가득 품었어요 · 달아나기 전에 따라가요.',
   boar: '멧돼지 대장 · 우렁찬 소리로 초소를 놀라게 해요 · 곁으로 가서 깨워요.',
@@ -59,10 +59,10 @@ export const ENEMY_INTRO = {
 
 // Fourth round: the towers that do work when a tower barely hurts an animal (the resist notice).
 export const ENEMY_COUNTERS = {
-  mouse:['sling'], weasel:['sling','shroom'], ant:['cannon','fountain'], snail:['cannon','hive'],
-  mole:['trap'], raccoon:['sling'], crow:['hive','sling','mirror'], caterpillar:['hive','sling'],
-  butterfly:['hive','sling'], glider:['sling','hive'], beetle:['shroom','hive','mirror'], hedgehog:['hive','shroom','trap'],
-  ladybug:['sling'], toad:['sling'], boar:['sling'], moleking:['trap'], crowking:['hive','sling'],
+  mouse:['cannon','sling'], weasel:['sling'], ant:['cannon','fountain'], snail:['cannon','hive'],
+  mole:['trap'], raccoon:['sling'], crow:['sling','mirror'], caterpillar:['sling','mirror'],
+  butterfly:['sling','mirror'], glider:['sling'], beetle:['hive','cannon','mirror'], hedgehog:['shroom','trap'],
+  ladybug:['mirror','shroom','fountain'], toad:['sling'], boar:['hive','mirror','sling'], moleking:['trap'], crowking:['hive','sling'],
   kingbeetle:['hive','mirror'], bear:['mirror','sling'],
 };
 

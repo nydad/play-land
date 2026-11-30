@@ -104,12 +104,16 @@ export const THREAT = { rushDistance: 10, warnDistance: 14, rushSpeed: 1.25, mod
 // branch included, needs a splash or chain partner on an ant lane.
 export const MATCHUP = Object.freeze({
   armored: Object.freeze({ phys: 0.5, pierce: 0.8, poison: 1.2 }),
-  fast: Object.freeze({ blast: 0.08 }),
+  fast: Object.freeze({ blast: 0.08, phys: 2, poison: 0.35 }),
+  flying: Object.freeze({ phys: 2, beam: 0.4, poison: 0.35 }),
+  hidden: Object.freeze({ frost: 0.5, spring: 1.8, poison: 0.35 }),
+  rolling: Object.freeze({ elec: 1.9, storm: 1.7, poison: 0.35 }),
+  healer: Object.freeze({ beam: 1.65, poison: 0.4 }),
   // v2.1: ants are too light to spring a leaf trap fully.
-  swarm: Object.freeze({ phys: 0.5, spring: 0.5 }),
+  swarm: Object.freeze({ phys: 0.5, rapid: 0.18, spring: 0.5 }),
   // v2: crowned elites and bosses wilt under a long sunbeam and a sniper's dart.
   // v2.1: beams ×2 (was ×1.5) on crowned elites and bosses, the mirror's own targets (a new mirror aims at '강한').
-  tank: Object.freeze({ beam: 2, pierce: 1.25 }),
+  tank: Object.freeze({ beam: 3.6, hornet: 1.7, pierce: 1.25, frost: 0.35 }),
 });
 // bossCap: one barrage removes at most this fraction of a boss's max HP in total.
 export const ULT = { range: 10, duration: 1.6, count: 12, dmg: 36, waveDmg: 7, evolutionDmg: 0.12,

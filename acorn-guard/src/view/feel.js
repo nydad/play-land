@@ -146,6 +146,10 @@ export class Feel {
   bump(power) {
     this.frameTrauma = Math.min(FEEL.maxFrameTrauma, Math.max(this.frameTrauma, power));
   }
+  impact(e,boss=false) {
+    if (e.type==='jackpot') this.bump(FEEL.jackpot);
+    if (e.type==='hit' && boss) this.bump(FEEL.bossHit);
+  }
   blast({ kind, power, r }) {
     const ult = kind === 'ult';
     const radius = unit(r / FEEL.blastFullRadius);

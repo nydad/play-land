@@ -80,6 +80,17 @@ async function captureCompactMap(page) {
         plots: MAP.plots.filter(p=>p.chapter===1 && screen(p.x,0,p.z) && screen(p.pad[0],0,p.pad[1])).map(p=>p.id),
       };
     });
+    if (height===360) {
+      const clearHealth=await page.evaluate(()=>{
+        const reel=document.querySelector('.ag-star-reel.field'),health=document.querySelector('.ag-barn-pill');
+        const hidden=reel.hidden;reel.hidden=false;
+        try {
+          const a=reel.getBoundingClientRect(),b=health.getBoundingClientRect();
+          return a.width>=240 && a.height>=110 && b.width>0 && b.left>=0 && b.right<a.left;
+        } finally {reel.hidden=hidden;}
+      });
+      if (!clearHealth) framingFailures.push('star reel covers health at '+width);
+    }
     console.log(width+'x'+height, frame);
     await capture(page, 'compact-start-'+width);
     if (!frame.barn || !frame.mouth || !frame.sign || !['N3','T1'].every(id=>frame.plots.includes(id))) framingFailures.push(width);

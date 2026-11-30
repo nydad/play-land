@@ -236,7 +236,7 @@ html, body {
 .ag-fever-ring { display:grid; place-items:center; width:23px; height:23px; border-radius:50%; }
 .ag-fever .ag-icon {width:17px;height:17px;}
 .ag-fever small {display:block;margin-top:2px;font-size:10px;}
-.ag-fever.active small {display:none;}
+.ag-fever.active small {max-width:13em;white-space:normal;line-height:1.15;}
 .ag-fever .ag-meter {width:35px;height:5px;margin-top:2px;}
 .ag-fever .ag-meter i {background:linear-gradient(90deg,#ed9142,#ffe36b);transition:transform .12s linear;}
 .ag-fever.near {animation:ag-fever-pulse .65s ease-in-out alternate infinite;}
@@ -929,11 +929,15 @@ html, body {
 .ag-reel .ag-reel-window {position:relative;overflow:visible;background:transparent;width:52px;height:36px;}
 .ag-reel .ag-reel-window::after {display:none;}
 .ag-basket {position:absolute;inset:2px auto 0 0;width:34px;height:34px;}
-.ag-reel .ag-reel-strip {position:absolute;right:0;top:0;}
+.ag-reel .ag-reel-strip {position:absolute;left:9px;top:1px;font-size:22px;}
 .ag-reel.landed .ag-basket path:nth-child(n+2) {transform:translateY(-5px) rotate(-9deg);transform-origin:9px 20px;}
 .ag-reel.landed .ag-reel-strip {animation:ag-basket-prize .26s ease-out;}
 @keyframes ag-basket-prize {from {opacity:0;translate:-10px 9px;} to {opacity:1;translate:0 0;}}
 @media (orientation:landscape) and (max-height:500px) {
+  #ui:has(.ag-boss:not([hidden])) .ag-star-reel.field {top:auto;bottom:calc(var(--safe-b) + 5px);}
+  .ag-game:has(.ag-star-reel.field:not([hidden])) .ag-barn-pill {
+    position:absolute;left:calc(50% - 140px);top:0;transform:translateX(-100%);min-height:34px;padding:3px 6px;
+  }
   .ag-star-reel.field {width:min(264px,calc(100% - 20px));min-height:112px;top:max(var(--safe-t),2dvh);padding:4px 8px;gap:2px;}
   .ag-star-reel.field .ag-star-window {font-size:32px;}
   .ag-star-reel.field .ag-star-caption {font-size:18px;}

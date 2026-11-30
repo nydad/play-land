@@ -2192,3 +2192,19 @@ test('combat saturates kill, leak and level counters before emitting events', ()
     assert.equal(row.leaks, ceiling);
   }
 });
+
+test('one queen volley queries its swarm once and distributes bees in deterministic target order',()=>{
+  const c=arena(3), hive=tower(c,'hive',5,'A',0,0);
+  hive.starUps=Array(18).fill('swarmSize'); hive.targetMode='strong';
+  const targets=Array.from({length:8},(_,i)=>mob(c,'mouse',12));
+  Object.assign(hive,{x:targets[0].x,z:targets[0].z});
+  for(const [i,e] of targets.entries()) e.maxHp=i%2?100:200;
+  const order=targets.sort((a,b)=>b.maxHp-a.maxHp || a.id-b.id).map(e=>e.id);
+  auras(c);c.heroCooldown=99;
+  const query=c.grid.near.bind(c.grid);let calls=0;
+  c.grid.near=(...args)=>{calls++;return query(...args);};
+  act(c);
+  const shots=c.s.projectiles.filter(p=>p.owner===hive.id);
+  assert.ok(shots.length>=20);assert.equal(calls,1);
+  assert.deepEqual(shots.map(p=>p.targetId),shots.map((_,i)=>order[i%order.length]));
+});

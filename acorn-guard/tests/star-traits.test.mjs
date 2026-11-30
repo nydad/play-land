@@ -55,3 +55,11 @@ test('repeated family traits strengthen the matching mechanic on both branches',
     }
   }
 });
+
+test('the fountain trait adds exactly its advertised seconds on top of paid growth',()=>{
+  for(const branch of ['A','B']) for(const n of [1,5,9]) for(const jackpot of [false,true]) {
+    const previous=Array(n-1).fill({result:'wetTime',jackpot:false});
+    const wet=result=>model({mods:{all:{}}},'fountain',5,branch,0,1,[...previous,{result,jackpot}]).wet;
+    assert.ok(Math.abs(wet('wetTime')-wet('refund')-STAR.bonus.wetTime*(jackpot?3:1))<1e-8);
+  }
+});

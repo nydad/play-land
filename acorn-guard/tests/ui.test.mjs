@@ -1,3 +1,4 @@
+import { stageNotices } from '../src/ui/wave-hints.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Feel, FEEL } from '../src/view/feel.js';
@@ -165,7 +166,7 @@ test('each offered card gives its duration and a single effect sentence', t => {
 test('the fever gauge explains charging and counts down the live bonus', t => {
   setupDom(t);
   const root=new Element('div'), gauge=child(root,'div','ag-fever');
-  child(gauge,'i');const title=child(gauge,'b');
+  child(gauge,'i');const title=child(gauge,'b'), explanation=child(gauge,'small');
   child(root,'div','ag-gold-edge');
   const reel=child(root,'div','ag-reel'), win=child(reel,'div','ag-reel-window');
   child(win,'span','ag-reel-strip');child(reel,'b');
@@ -177,6 +178,7 @@ test('the fever gauge explains charging and counts down the live bonus', t => {
   for(const seconds of [FEVER.duration,2.1,1]) {
     hud.sync({t:seconds,gauge:0});
     assert.equal(title.textContent,'피버 '+Math.ceil(seconds)+'초');
+    assert.equal(explanation.textContent,bonus);
     assert.ok(gauge.getAttribute('aria-valuetext').includes(bonus));
   }
 });
@@ -220,6 +222,8 @@ test('a walk-up selects the advised tower, lets you switch freely and buys once'
   tray.refresh(s,sim);
   assert.equal(s.towers.length,0);
   assert.equal(option.getAttribute('aria-pressed'),'true');
+  tray.close(true); tray.refresh(s,sim);
+  assert.equal(root.querySelector('.ag-build-list').children[choices.indexOf(mirror)].getAttribute('aria-pressed'),'true');
   const money=s.money;
   buy.click(); buy.click();
   assert.equal(s.money,money-mirror.cost);
@@ -235,13 +239,16 @@ test('a walk-up selects the advised tower, lets you switch freely and buys once'
   assert.equal(s.towers[0].level,2);
   s.money=100000;
   tray.refresh(s,sim);upgrade.click();
-  tray.refresh(s,sim);tray.branch('A');
+  tray.refresh(s,sim);assert.equal(upgrade.textContent,'강화 · '+sim.towerInfo(s.towers[0].id).due.toLocaleString('ko-KR'));upgrade.click();
   tray.refresh(s,sim);upgrade.click();
   tray.refresh(s,sim);
   assert.equal(s.towers[0].level,5);
-  assert.ok(upgrade.textContent.endsWith(' · '+sim.towerInfo(s.towers[0].id).starDue.toLocaleString('ko-KR')));
+  assert.equal(upgrade.textContent,'강화 · '+sim.towerInfo(s.towers[0].id).starDue.toLocaleString('ko-KR'));
+  assert.equal(root.find(n=>/70%.*27%|세 칸.*3%/.test(n.textContent)),undefined);
   upgrade.click();
   assert.equal(sim.towerInfo(s.towers[0].id).starLevel,1);
+  assert.match(PERKS.find(p=>p.id==='chainPop').desc,/적 체력 배율/);
+  assert.equal(TARGETS.strong,'최대 체력이 높은 적');
   assert.equal(TARGETS.first,'곳간에 가까운 적');
   assert.equal(TARGETS.last,'곳간에서 먼 적');
   assert.equal(strongLine(['swarm','armored']),'떼·갑옷에 강해요');
@@ -282,13 +289,63 @@ test('overlapping splash uses the strongest kick and decays between hits', () =>
 });
 
 test('boss and jackpot kicks respect shake and reduced motion settings', () => {
-  for (const power of [FEEL.bossHit, FEEL.jackpot]) {
+  for (const type of ['hit','jackpot']) {
     for (const [reduced, shake] of [[false,true], [false,false], [true,true]]) {
       const feel = new Feel(reduced);
       feel.settings({shake});
-      feel.bump(power);
+      feel.impact({type,crit:false},true);
       feel.update(1/60);
       assert.equal(Math.hypot(feel.x, feel.z, feel.roll) > 0, shake && !reduced);
     }
+  }
+});
+
+test('briefing counters name the first scheduled mole and crow roads',()=>{
+  for(const [stage,id,road] of [[2,'mole','동쪽'],[3,'crow','서쪽']]) {
+    const brief=chapterBrief(stage),unlocked=CHAPTERS.slice(0,stage).flatMap(ch=>ch.unlock);
+    assert.ok(brief.animals.find(a=>a.id===id).road.startsWith(road));
+    assert.ok(briefCounter(brief,unlocked).text.startsWith(road));
+  }
+});
+test('the arrival banner identifies the arriving boss even with a larger boss on the field',()=>{
+  const banner=new Element('div'),pill=new Element('div');
+  child(banner,'span');const title=child(banner,'b');child(banner,'em');child(banner,'i');
+  child(banner,'strong','ag-boss-rule');child(pill,'small');child(pill,'i');
+  const hud=makeBossHud(banner,pill);
+  hud.start(8);
+  hud.update({bosses:[{id:7,type:'bear',maxHp:90,hp:80},{id:8,type:'moleking',maxHp:20,hp:10}],towers:[],phase:'wave'},0);
+  assert.equal(title.textContent,'두더지 왕');
+});
+test('a duplicate keyboard activation stays on the briefing and a deliberate tap starts it',t=>{
+  setupDom(t);const sim=createSim({holdIntro:true}),s=sim.state;s.phase='chapterClear';
+  const {screens,overlay}=screensFor(sim);
+  function press(detail) {const e=new Event('click');Object.assign(e,{detail,clientX:60,clientY:40});overlay.querySelector('.ag-primary').dispatchEvent(e);}
+  press(0);screens.sync(s);press(0);assert.equal(s.phase,'chapterIntro');
+  press(1);assert.equal(s.phase,'build');
+});
+
+test('a first resistance explanation survives a boss banner and stage change',()=>{
+  const first={kind:'resist',duration:2200};
+  const carry=stageNotices([first,{kind:'toast'}],{kind:'boss',ends:3000},500);
+  assert.deepEqual(carry,[first]);
+  assert.deepEqual(stageNotices([], {...first,ends:3000},1500),[{...first,ends:3000,duration:1500}]);
+});
+
+test('the basket cycles eligible rewards and reduced motion reveals its winner inline',t=>{
+  setupDom(t); t.mock.timers.enable({apis:['setInterval','setTimeout']});
+  for (const reduced of [false,true]) {
+    const root=new Element('div'),gauge=child(root,'div','ag-fever');
+    child(gauge,'b');child(gauge,'i');child(gauge,'small');child(root,'div','ag-gold-edge');
+    const reel=child(root,'div','ag-reel'),win=child(reel,'div','ag-reel-window'),strip=child(win,'span','ag-reel-strip');
+    child(reel,'b');const results=[];
+    const hud=makeLuckHud(root,{matches:reduced},r=>results.push(r),()=>{});
+    hud.roll({reel:['shower','xp','rain'],result:'rain'});
+    if(!reduced) {
+      const first=strip.firstChild.innerHTML; t.mock.timers.tick(100);
+      assert.notEqual(strip.firstChild.innerHTML,first);assert.deepEqual(results,[]);
+      t.mock.timers.tick(900);
+    }
+    assert.deepEqual(results,['rain']);assert.equal(reel.querySelector('b').textContent,'도토리 비');
+    hud.cancelReel();
   }
 });

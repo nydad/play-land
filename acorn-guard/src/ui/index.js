@@ -12,7 +12,7 @@ import {makeBossHud} from './boss-hud.js';
 import {makeLuckHud, feverFill, feverNotice, modifiers, laneNames} from './luck.js';
 import {makeStarReels} from './stars.js';
 import {feverCues,jackpotFundsPurchase} from '../view/reward-cues.js';
-import {makeWaveHints} from './wave-hints.js';
+import {makeWaveHints,stageNotices} from './wave-hints.js';
 import {makeMap,makeWorld} from './world.js';
 import {makeTray} from './tray.js';
 import {makeScreens,stageProgress,currentEndless,eliteIntro,animalFace} from './screens.js';
@@ -236,7 +236,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     onMenu(m);
   }
   const tray=makeTray(trayNode,state,command,reject,onBuildPreview,text=>enqueue(text,'','target','toast',{duration:2200}),starReels);
-  const screens=makeScreens(find('overlay'),game,{state,settings,command,menu,setting,mvp,getEndlessSave,finishStars:panel=>starReels.finishOn(panel),clear:()=>{input.clear();tray.close();},toast,
+  const screens=makeScreens(find('overlay'),game,{state,settings,command,menu,setting,mvp,getEndlessSave,finishStars:panel=>starReels.finishOn(panel),clear:()=>{input.clear();tray.close(true);},toast,
     checkpoints:()=>getSim()?.checkpoints});
   const input=makeInput(find('joy'),()=>showingTitle || paused || !state() || screens.blocked(),key=>shortcut(key),e=>screens.key(e),source=>tray.cancelSell(source));
   function setOverview(on) {
@@ -282,12 +282,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     else slow=0;
   }
   function clearNotices(keepLevels=false) {
-    const levels=keepLevels ? notices.filter(n=>n.kind==='evolve') : [];
-    if(keepLevels && currentNotice?.kind==='evolve' && currentNotice.ends>performance.now())
-      levels.unshift({...currentNotice,duration:currentNotice.ends-performance.now()});
+    const carry=keepLevels ? stageNotices(notices,currentNotice,performance.now()) : [];
     notices.length=0;
     hideNotice();luck.reset();waveHints.reset();
-    notices.push(...levels);
+    notices.push(...carry);
     bossHud.reset();
     clearTimeout(multiTimer);visible(multi,false);visible(combo,false);
   }
@@ -468,7 +466,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const b=live.bosses.find(b=>b.id===e.id);
         const id=b?.type || live.enemies.find(n=>n.id===e.id)?.type || CHAPTERS[live.chapter-1].boss;
         if(e.ability==='intro') {
-          bossHud.start();slow=0;
+          bossHud.start(e.id);slow=0;
         } else if(e.ability==='roar' && stunLines[id] && firstTime(e.id,'roar')) {
           // v2.1: the crow king's screech and the king beetle's shock stop the towers near them.
           const [title,desc]=stunLines[id](ENEMIES[id].ability);

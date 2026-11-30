@@ -1,5 +1,12 @@
 import {label, visible} from './dom.js';
 
+export function stageNotices(queue,current,now) {
+  const keep=n=>n.kind==='evolve' || n.kind==='resist';
+  const waiting=queue.filter(keep);
+  if (current && keep(current) && current.ends>now) waiting.unshift({...current,duration:current.ends-now});
+  return waiting;
+}
+
 export function makeWaveHints(button, preview, hint) {
   let wave, current='', rotateAt=0, expandedUntil=0;
   let lastText, lastHeading, lastExpanded;

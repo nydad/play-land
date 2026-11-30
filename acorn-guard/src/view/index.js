@@ -376,9 +376,10 @@ export function createView(canvas, options = {}) {
           enemies.stagger(e.id);
         }
         fx.hit(e, y - height * 0.25);
-        if (e.crit && (enemy?.boss || bossIds.has(e.id))) {
+        const boss=enemy?.boss || bossIds.has(e.id);
+        feel.impact(e,boss);
+        if (e.crit && boss) {
           feel.hitStop();
-          feel.bump(FEEL.bossHit);
         }
         else if (e.crit && enemy?.elite) feel.hitStop(FEEL.bigCritStop);
         break;
@@ -414,8 +415,8 @@ export function createView(canvas, options = {}) {
         const y = terrain.height(e.x, e.z);
         if (jackpotFundsPurchase(s, e.amount)) {
           fx.jackpot(e, y);
-          feel.bump(FEEL.jackpot);
         }
+        feel.impact(e);
         numbers.add(e, e.amount, e.x, y + 1.6, e.z, 'gold');
         break;
       }

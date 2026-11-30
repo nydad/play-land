@@ -7,7 +7,7 @@ import {icon} from './icons.js';
 export function makeBossHud(banner,pill) {
   const title=banner.querySelector('b'),count=banner.querySelector('em'),meter=banner.querySelector('i');
   const rule=banner.querySelector('.ag-boss-rule'),name=pill.querySelector('small'),hp=pill.querySelector('i');
-  let intro=0,last='';
+  let intro=0,arrival=null,last='';
   function update(s,dt) {
     if(s.phase==='lost' || s.phase==='victory') {
       intro=0;visible(banner,false);visible(pill,false);
@@ -20,7 +20,8 @@ export function makeBossHud(banner,pill) {
       if(b.burial && (!warned || b.burial.remaining<warned.burial.remaining) &&
           b.burial.towerIds.some(id=>s.towers.some(t=>t.id===id))) warned=b;
     }
-    const boss=warned ?? largest, prominent=!!warned || intro>0;
+    const arriving=intro>0 && s.bosses.find(b=>b.id===arrival);
+    const boss=warned || arriving || largest, prominent=!!(warned || arriving);
     visible(banner,prominent);visible(pill,!!boss && !prominent);
     if(!boss) return;
     const who=ENEMIES[boss.type].name;
@@ -34,7 +35,7 @@ export function makeBossHud(banner,pill) {
     if(banner.title!==description) banner.title=pill.title=description;
   }
   return {
-    update,start(){intro=2;},
+    update,start(id){intro=2;arrival=id;},
     reset(){intro=0;visible(banner,false);visible(pill,false);},
   };
 }

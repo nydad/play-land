@@ -283,18 +283,19 @@ function beams(c,t,b,p,first,elapsed) {
   }
   t.beams=next;
 }
-function queenTargets(c,t,b,first) {
-  const targets=[first], used=c.chainIds;
-  used.length=0;
-  while (targets.length<b.bees) {
-    used.push(targets.at(-1).id);
-    const next=select(c,t,t.range,t.targetMode,b.air,b.minRange,false,used);
-    if (!next) break;
-    targets.push(next);
+export function queenTargets(c,t,b) {
+  const candidates=[];
+  for (const e of c.grid.near(t.x,t.z,t.range,c.targets)) {
+    if (e.hp<=0 || (!b.air && e.flying) || (e.hidden && !e.revealed)) continue;
+    const d2=dist2(t,e);
+    if (b.minRange && d2<Math.max(0,b.minRange-e.size)**2) continue;
+    const left=c.paths.get(e.pathId).length-e.d;
+    const score=t.targetMode==='close'?d2:t.targetMode==='strong'?-e.maxHp:t.targetMode==='last'?-left:left;
+    candidates.push({e,score});
   }
-  return targets;
+  return candidates.sort((a,b)=>a.score-b.score || a.e.id-b.e.id).slice(0,b.bees).map(row=>row.e);
 }
-function fire(c,t,b,e,elapsed) {
+function fire(c,t,b,e,elapsed,swarm) {
   const m=towerMemory(c,t), p=towerPayload(c,t,b);
   if (t.type==='fountain' && b.id!=='jet') {
     m.pulses++; if (b.freezeEvery && m.pulses%b.freezeEvery===0) p.freeze=b.freezeDur;
@@ -308,7 +309,6 @@ function fire(c,t,b,e,elapsed) {
     if (t.type==='sling'&&!kind) kind='pinecone';
     if (t.type==='cannon' && kind!=='mortar') kind='chestnut';
     const shots=b.bees||b.shots;
-    const swarm=b.id==='queen'?queenTargets(c,t,b,e):null;
     for (let i=0;i<shots;i++) {
       const part=i?{...p,crit:b.crit>0 && random(c)<b.crit}:p;
       launch(c,kind,t,swarm?swarm[i%swarm.length]:e,part).reach=t.range;
@@ -350,11 +350,12 @@ export function act(c) {
     // A self-centered water pulse needs no target lock; even a hidden ground
     // animal can be inside it. Jets still acquire a visible primary target.
     const pulse=t.type==='fountain' && b.id!=='jet';
-    const e=select(c,t,t.range,t.targetMode,b.air,b.minRange,false,null,pulse);
+    const swarm=b.id==='queen' ? queenTargets(c,t,b) : null;
+    const e=swarm ? swarm[0] : select(c,t,t.range,t.targetMode,b.air,b.minRange,false,null,pulse);
     t.targetId=e && (!pulse || !e.hidden || e.revealed)?e.id:null;
     if (!e) { t.beams.length=0; m.cooldown=0; continue; }
     t.yaw=Math.atan2(e.x-t.x,e.z-t.z);
-    fire(c,t,b,e,t.fireT); t.fireT=0;
+    fire(c,t,b,e,t.fireT,swarm); t.fireT=0;
     m.cooldown=Math.max(-DT*b.rate*speed,m.cooldown)+1;
   }
 }

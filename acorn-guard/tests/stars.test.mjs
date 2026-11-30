@@ -408,7 +408,7 @@ test('a restored unpaid Lv3 reservation can be previewed again and bought on eit
   assert.deepEqual([tower.level,tower.branch,sim.state.money],[4,'B',0]);
 });
 
-test('the tree star card quotes the guaranteed harvest floor through its fifth paid star',()=>{
+test('the tree star card quotes the average harvest from guaranteed growth through its fifth paid star',()=>{
   const sim=game({stations:[['tree',4,'B']]});
   const [tree]=sim.state.towers;
   const {next}=sim.towerInfo(tree.id);
@@ -418,7 +418,7 @@ test('the tree star card quotes the guaranteed harvest floor through its fifth p
   for(let k=1;k<=5;k++) {
     const info=sim.towerInfo(tree.id);
     assert.ok(info.nextStarYield>info.yieldPerWave);
-    assert.equal(info.paybackWaves,Math.ceil(info.starCost/(info.nextStarYield-info.yieldPerWave)));
+    assert.equal(info.paybackWaves,Math.ceil(info.starCost*10/(Math.round(info.nextStarYield*10)-Math.round(info.yieldPerWave*10))));
     const roll=press(sim,0);
     assert.equal(roll.star,k);
     assert.ok(roll.growth.after>=info.nextStarYield);

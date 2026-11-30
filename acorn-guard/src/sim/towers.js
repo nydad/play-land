@@ -81,7 +81,7 @@ export function model(c, family, level, key, stars=0, reach=1, ups=undefined, ne
     range: rangeOf(c,family,b.range,reach)*(1+up.range), minRange: b.minRange ?? 0,
     splash: get('splash',b.splash ?? 0)+(up.blastRadius??0), knock: b.knock ?? 0, burst: b.burst ? { count: b.burst.count,
       dmg: scaledDamage(b.burst.dmg), splash: get('splash',b.burst.splash) } : null,
-    slow: Math.min(STATUS.maxSlow,get('slow',b.slow ?? 0)+up.slow), wet: ((b.wet??0)+(up.wetTime??0))*growth, pierce: b.pierce ?? 1,
+    slow: Math.min(STATUS.maxSlow,get('slow',b.slow ?? 0)+up.slow), wet: (b.wet??0)*growth+(up.wetTime??0), pierce: b.pierce ?? 1,
     freezeEvery: b.freezeEvery ?? 0, freezeDur: b.freezeDur ?? 0, shots: b.shots ?? 1,
     bees: b.bees ? get('bees',b.bees)+(up.swarmSize??0) : 0, poison: scaledDamage(b.poison ?? 0), poisonMax: b.poisonMax ?? 0,
     shred: b.shred ?? 0, melt: b.melt ?? 0, hunt: b.hunt && up.preyDamage ? {...b.hunt,mul:b.hunt.mul+up.preyDamage} : b.hunt ?? null,
@@ -407,7 +407,10 @@ function yieldPerWave(c,b) {
   const clear=COIN.waveBase+COIN.waveStep*Math.min(c.s.wave.next??c.s.wave.latest,ENDLESS.maxRewardIndex);
   return Math.round((harvest+b.waveBonus*clear)*10)/10;
 }
-const payback=(cost,gain)=>gain>0 ? Math.ceil(cost/gain) : null;
+export function payback(cost,next,current=0) {
+  const tenths=Math.round(next*10)-Math.round(current*10);
+  return tenths>0 ? Math.ceil(cost*10/tenths) : null;
+}
 function wavesLeft(c) {
   if (c.s.mode==='endless') return null;
   const total=c.data.WAVES.reduce((n,w)=>n+w.length,0);
@@ -573,7 +576,7 @@ function previewBranch(c,t,key,branch,cost,advice=null) {
     perHundred:per100(total,t.invested+cost),gainPerHundred:per100(total-before,cost),recommended:advice===key };
   if (t.type==='tree') {
     row.yieldPerWave=yieldPerWave(c,b);
-    row.paybackWaves=payback(cost,row.yieldPerWave-yieldPerWave(c,base));
+    row.paybackWaves=payback(cost,row.yieldPerWave,yieldPerWave(c,base));
   }
   return row;
 }
@@ -611,7 +614,7 @@ export function info(c,id) {
       const floor=model(c,t.type,5,t.branch,t.stars,plotReach(c,t.plotId),towerRolls(t),1);
       row.nextStarYield=yieldPerWave(c,floor);
     }
-    row.paybackWaves=next?.paybackWaves ?? (row.starCost ? payback(row.starCost,row.nextStarYield-row.yieldPerWave) : null);
+    row.paybackWaves=next?.paybackWaves ?? (row.starCost ? payback(row.starCost,row.nextStarYield,row.yieldPerWave) : null);
   }
   return row;
 }
@@ -634,7 +637,7 @@ function upgradeRow(c,t,b,nb,now,n,cost) {
     perHundred:per100(total,t.invested+cost),gainPerHundred:per100(total-before,cost),utility:n.utility };
   if (t.type === 'tree') {
     row.yieldPerWave = yieldPerWave(c,nb);
-    row.paybackWaves = payback(cost,row.yieldPerWave-yieldPerWave(c,b));
+    row.paybackWaves = payback(cost,row.yieldPerWave,yieldPerWave(c,b));
   }
   return row;
 }

@@ -223,7 +223,7 @@ export function chapter(c,initial,nextMod,nextChampions) {
     c.waveById.clear(); c.enemyById.clear(); c.grid.clear(); finishCast(c);
     for (const t of s.towers) {
       t.stunned=t.disabled=t.wakeDwell=0; t.beams.length=0; t.targetId=null;
-      Object.assign(towerMemory(c,t),{chapterDamage:0,chapterKills:0,targetTicks:0,waveStartDamage:0,lastTicks:0,lastDamage:0});
+      Object.assign(towerMemory(c,t),{chapterDamage:0,chapterKills:0});
     }
     auras(c);
     // v2: the hero steps to the barn door facing the new road (as a reload does), so the chapter gift
@@ -287,13 +287,6 @@ export function startWave(c,called,intro=false) {
   c.waveStart=start;
   if (!intro || c.cp.wave?.wave.next!==index) c.checkpoint(index);
   c.waveStart=null;
-  for (const tower of s.towers) {
-    const memory=towerMemory(c,tower);
-    memory.lastTicks=memory.targetTicks;
-    memory.lastDamage=memory.chapterDamage-memory.waveStartDamage;
-    memory.waveStartDamage=memory.chapterDamage;
-    memory.targetTicks=0;
-  }
   const wave=waveSpec(c,index), groups=wave.groups, lane=mod==='surge'?surgeLane(c,index,groups):null;
   const {schedule,boss,staggered}=scheduledGroups(c,groups,local,mod,lane,plan);
   const runIndex=s.mode==='endless'?local:index-1;

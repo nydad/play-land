@@ -266,7 +266,9 @@ test('a card tap builds at an empty plot, lets you swap, then upgrades normally'
   const mirror=choices.find(o=>o.family==='mirror'), option=cards[choices.indexOf(mirror)];
   assert.equal(mirror.heatTime,TOWERS.mirror.levels[0].beam.rampTime);
   assert.equal(option.querySelector('.ag-role').textContent,mirrorAdvice(mirror.heatTime));
-  assert.match(option.querySelector('.ag-income').textContent,/다음 웨이브 예상 초당 피해 .*도토리 100당/);
+  const minute=rate=>(rate*60).toLocaleString('ko-KR',{maximumFractionDigits:0});
+  assert.equal(option.querySelector('.ag-card-damage').textContent,
+    '다음 웨이브 · 1분 예상 피해 '+minute(mirror.expectedDps)+' · 도토리 100당 '+minute(mirror.perHundred));
   const money=s.money;
   sim.step(.25);
   assert.equal(p.towerId,null);
@@ -281,6 +283,7 @@ test('a card tap builds at an empty plot, lets you swap, then upgrades normally'
   const info=sim.towerInfo(s.towers[0].id);
   assert.equal(info.heatTime,mirror.heatTime);
   assert.equal(option.getAttribute('aria-pressed'),'true');
+  assert.equal(option.querySelector('.ag-card-damage').textContent,'최근 1분 피해 0');
   const firstUpgrade=root.querySelector('.ag-swap-upgrade');
   assert.equal(firstUpgrade.textContent,'강화 · '+info.nextCost);
   firstUpgrade.click();
@@ -289,19 +292,27 @@ test('a card tap builds at an empty plot, lets you swap, then upgrades normally'
   assert.equal(root.querySelector('.ag-build-list'),undefined);
   assert.ok(root.querySelector('.ag-tower-stats').firstChild.textContent.replaceAll('\u00a0',' ').includes(mirrorAdvice(info.heatTime)));
   const stats=root.querySelector('.ag-tower-stats');
-  assert.match(stats.firstChild.textContent.replaceAll('\u00a0',' '),/다음 웨이브 예상 초당 피해/);
+  assert.match(stats.firstChild.textContent.replaceAll('\u00a0',' '),/최근 1분 피해 0/);
   assert.ok(root.querySelector('.ag-run-total').hidden);
-  tray.refresh(s,{...sim,towerInfo:id=>({...sim.towerInfo(id),measuredDps:13,measuredDamage:13,targetSeconds:1,
+  tray.refresh(s,{...sim,towerInfo:id=>({...sim.towerInfo(id),recentDamage:13,recentSinceLoad:true,
     chapterDamage:13,chapterKills:1,dmgDealt:26,kills:2})});
-  assert.match(stats.firstChild.textContent.replaceAll('\u00a0',' '),/실제 초당 피해 13/);
-  assert.match(root.querySelector('.ag-sample-note').textContent,/깎은 체력 13 ÷ 적이 사거리에 있던 1초/);
+  assert.match(stats.firstChild.textContent.replaceAll('\u00a0',' '),/최근 1분 피해 13 · 불러온 뒤부터 집계해요/);
+  assert.equal(root.querySelector('.ag-sample-note'),undefined);
   assert.equal(stats.children.find(n=>n.textContent==='이번 스테이지 깎은 체력 13 · 처치 1').hidden,false);
   assert.equal(root.querySelector('.ag-run-total').textContent,'이번 판 전체 · 깎은 체력 26 · 처치 2');
   assert.equal(root.querySelector('.ag-run-total').hidden,false);
   const upgrade=root.find(n=>n.tag==='button' && n.classList.contains('ag-upgrade'));
   s.money=100000;
   tray.refresh(s,sim);upgrade.click();
-  tray.refresh(s,sim);assert.equal(upgrade.textContent,'강화 · '+sim.towerInfo(s.towers[0].id).due.toLocaleString('ko-KR'));upgrade.click();
+  tray.refresh(s,sim);
+  const levelThree=sim.towerInfo(s.towers[0].id);
+  for (const [i,choice] of levelThree.branchChoice.entries()) {
+    const card=root.querySelector('.ag-branches').children[i];
+    const output=card.querySelector('.ag-branch-output').textContent.replaceAll('\u00a0',' ');
+    assert.equal(output,'다음 웨이브 · 1분 예상 피해 '+minute(choice.expectedDps)+' · 도토리 100당 '+
+      (choice.gainPerHundred>0?'+':'')+minute(choice.gainPerHundred));
+  }
+  assert.equal(upgrade.textContent,'강화 · '+levelThree.due.toLocaleString('ko-KR'));upgrade.click();
   tray.refresh(s,sim);upgrade.click();
   tray.refresh(s,sim);
   assert.equal(s.towers[0].level,5);

@@ -439,9 +439,9 @@ html, body {
 .ag-tower-summary { display: grid; align-items: center; grid-template-columns: 49px 1fr 1.25fr; gap: 8px; }
 .ag-tower-portrait .ag-art { width: 49px; height: 49px; }
 .ag-tower-stats,.ag-upgrade { display:grid; min-width:0; gap:4px; overflow-wrap:anywhere; }
-.ag-tower-stats :is(.ag-run-total,.ag-sample-note) {color:#644936;font-size:11px;line-height:1.2;}
+.ag-tower-stats .ag-run-total {color:#644936;font-size:11px;line-height:1.2;}
 .ag-card-record {display:grid;gap:2px;font-size:11px;color:#644936;}
-.ag-branch-output,.ag-income,.ag-card-record {max-width:100%;overflow-wrap:anywhere;}
+.ag-branch-output,.ag-card-damage,.ag-card-record {max-width:100%;overflow-wrap:anywhere;}
 .ag-tower-stats span,.ag-upgrade small { color: #644936; font-size: 13px; }
 .ag-upgrade .ag-meter > i { background: var(--gold); }
 .ag-tower-actions,.ag-branches { display: flex; gap: 8px; margin-top: 6px; padding: 0 2px 4px; }

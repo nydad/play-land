@@ -584,35 +584,49 @@ test('rapid beats mortar on isolated runners and loses to mortar on a dense ant 
   }
 });
 
-test('wave DPS uses only in-range ticks and retains the last reading through the break and reload',()=>{
-  const data=field([group('ant')],[{...group('mouse'),delay:4}]);
+test('credited HP expires on its own 60-second tick across waves, and pauses preserve the window',()=>{
+  const data=field([group('ant'),{...group('mouse'),delay:2.37}],[{...group('mouse'),delay:90}]);
   data.jackpots=false;
-  const sim=game(data,[['cannon',5,'A']]), s=sim.state, tower=s.towers[0];
-  const read=()=>sim.towerInfo(tower.id);
-  assert.equal(read().measuredDps,null);
-  let ticksInRange=0, credited=0;
-  for (let i=0;i<600 && s.phase!=='countdown';i++) {
-    sim.step(DT);
-    const events=sim.drainEvents();
-    if (events.some(e=>e.type==='spawn') || s.enemies.length || events.some(e=>e.type==='kill')) ticksInRange++;
-    credited+=events.filter(e=>e.type==='hit' || e.type==='dot').reduce((sum,e)=>sum+e.dmg,0);
+  const sim=game(data,[['cannon',5,'A']]), s=sim.state, id=s.towers[0].id;
+  const read=()=>sim.towerInfo(id);
+  const credits=[];
+  let tick=0;
+  function advance() {
+    ticks(sim,1); tick++;
+    for (const e of sim.drainEvents()) if (e.type==='hit' || e.type==='dot') credits.push({tick,damage:e.dmg});
+    const expected=credits.filter(hit=>tick-hit.tick<ticksFor(60)).reduce((sum,hit)=>sum+hit.damage,0);
+    near(read().recentDamage,expected);
   }
-  assert.ok(ticksInRange>1);
-  near(credited,ENEMIES.ant.hp);
-  near(read().targetSeconds,ticksInRange*DT);
-  near(read().measuredDps,credited/(ticksInRange*DT));
-  assert.deepEqual([read().chapterDamage,read().chapterKills,s.stats.chapterStats.mvp.dmgDealt],[credited,1,credited]);
-  ticks(sim,30);
-  near(read().targetSeconds,ticksInRange*DT);
+  assert.equal(read().recentDamage,0);
+  while (tick<600 && s.phase!=='countdown') advance();
+  assert.equal(s.phase,'countdown');
+  const credited=ENEMIES.ant.hp+ENEMIES.mouse.hp;
+  assert.deepEqual([read().recentDamage,read().chapterDamage,read().chapterKills,s.stats.chapterStats.mvp.dmgDealt],
+    [credited,credited,2,credited]);
+  assert.ok(credits[0].tick<credits.at(-1).tick);
+
+  s.hero.xp=s.hero.xpNext;
+  advance();
+  assert.equal(s.phase,'perk');
+  for (let i=0;i<300;i++) assert.equal(sim.step(.25),0);
+  near(read().recentDamage,credited);
+  cmd(sim,'pickPerk',{offerId:s.perks.offer.id,index:0});
   cmd(sim,'callWave');
-  assert.equal(read().previousWave,true);
-  near(read().measuredDps,credited/(ticksInRange*DT));
+  near(read().recentDamage,credited);
+
   const resumed=createSim({data,save:sim.save()});
-  near(resumed.towerInfo(tower.id).measuredDps,read().measuredDps);
-  for (let i=0;i<600 && read().chapterKills<2;i++) sim.step(DT);
-  assert.equal(read().previousWave,false);
-  assert.equal(read().chapterKills,2);
-  near(read().measuredDps,(read().chapterDamage-credited)/read().targetSeconds);
+  const afterLoad=()=>resumed.towerInfo(id);
+  assert.equal(afterLoad().recentDamage,0);
+  assert.equal(afterLoad().recentSinceLoad,true);
+  assert.deepEqual([afterLoad().chapterDamage,afterLoad().chapterKills],[credited,2]);
+  ticks(resumed,ticksFor(60)-1);
+  assert.equal(afterLoad().recentSinceLoad,true);
+  ticks(resumed,1);
+  assert.equal(afterLoad().recentSinceLoad,false);
+
+  while (tick<credits.at(-1).tick+ticksFor(60)) advance();
+  assert.equal(read().recentDamage,0);
+  assert.deepEqual([read().dmgDealt,read().chapterDamage,read().chapterKills],[credited,credited,2]);
 });
 
 test('a legacy checkpoint retains stage damage and never assigns run kills to the wrong stage',()=>{
@@ -620,7 +634,7 @@ test('a legacy checkpoint retains stage damage and never assigns run kills to th
   const saved=save.checkpoints.wave.towers[0];
   Object.assign(saved,{chapterDamage:113,dmgDealt:513,kills:7});
   let info=createSim({data,save}).towerInfo(saved.id);
-  assert.deepEqual([info.chapterDamage,info.chapterKills,info.kills,info.measuredDps],[113,null,7,null]);
+  assert.deepEqual([info.chapterDamage,info.chapterKills,info.kills,info.recentDamage,info.recentSinceLoad],[113,null,7,0,true]);
   saved.chapterDamage=513;
   info=createSim({data,save}).towerInfo(saved.id);
   assert.equal(info.chapterKills,7);

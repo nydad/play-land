@@ -74,8 +74,7 @@ export function duel(name, family, lv, branch, seconds=60) {
   run(Math.round((sc.stationary ? 12 : 5) / DT));
   const before = t.dmgDealt;
   run(Math.round(seconds / DT));
-  const {measuredDps,targetSeconds,chapterDamage}=sim.towerInfo(t.id);
-  return { panel, expected, measuredDps, targetSeconds, chapterDamage, dps: (t.dmgDealt - before) / seconds };
+  return { panel, expected, dps: (t.dmgDealt - before) / seconds };
 }
 
 function main() {

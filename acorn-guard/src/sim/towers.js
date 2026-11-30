@@ -80,11 +80,37 @@ export function model(c, family, level, key, stars=0, reach=1, ups=undefined, ne
     beam: beam ? { ...beam, rampTime: beam.rampTime/(get('rampSpeed',1)*(1+(up.beamHeat??0))) } : null,
   };
 }
+// One slot per fixed tick. Only ticks that removed HP occupy space, and all hits
+// from a volley (including fractional finishing hits) share that tick's slot.
+const minuteTicks=Math.round(60/DT);
+class DamageWindow {
+  constructor(resumed) {
+    this.hits=new Map();
+    this.slot=0;
+    this.total=0;
+    this.partialTicks=resumed ? minuteTicks : 0;
+  }
+  advance() {
+    this.slot=(this.slot+1)%minuteTicks;
+    if (this.partialTicks) this.partialTicks--;
+    const expired=this.hits.get(this.slot);
+    if (expired!==undefined) {
+      this.hits.delete(this.slot);
+      this.total=this.hits.size ? Math.max(0,this.total-expired) : 0;
+    }
+  }
+  add(damage) {
+    if (damage<=0) return;
+    this.hits.set(this.slot,(this.hits.get(this.slot)??0)+damage);
+    this.total+=damage;
+  }
+}
+
 export function towerMemory(c,t) {
   let m = c.towerMem.get(t);
   if (!m) {
     m={rev:-1,level:-1,cooldown:0,pulses:0,chapterDamage:0,chapterKills:0,
-      targetTicks:0,waveStartDamage:0,lastTicks:0,lastDamage:0};
+      recent:new DamageWindow(t.dmgDealt>0)};
     c.towerMem.set(t,m);
   }
   const ups = starUps(t);
@@ -156,6 +182,7 @@ export function wake(c) {
   const phase=c.s.phase;
   const consumeBoost=!c.replayCountdown && (phase==='build' || phase==='wave' || phase==='countdown');
   for (const t of c.s.towers) {
+    towerMemory(c,t).recent.advance();
     if (!c.replayCountdown) t.buildT += DT;
     t.fireT += DT;
     if (consumeBoost) t.overdrive = dec(t.overdrive,DT);
@@ -596,8 +623,6 @@ export function info(c,id) {
   const t = c.towerById.get(id);
   if (!t) return null;
   const f = TOWERS[t.type], p = c.plotById.get(t.plotId), memory=towerMemory(c,t), b = memory.base, nextCost = price(c,t);
-  const targetTicks=memory.targetTicks || memory.lastTicks;
-  const windowDamage=memory.targetTicks ? memory.chapterDamage-memory.waveStartDamage : memory.lastDamage;
   const branch = t.branch ? f.branches[t.branch] : null;
   const choice = t.level === 3 && !branch;
   const now = describe(c,t,b), invested = t.invested;
@@ -606,15 +631,15 @@ export function info(c,id) {
   if (nextCost && !choice) {
     const nb = nextModel(c,t), n = describe(c,t,nb);
     n.expectedDps=towerForecast(c,t,nb,'next');
-    nextPreview = { dps:n.dps,expectedDps:n.expectedDps,desc:n.utility || ('예상 초당 피해 '+n.expectedDps) };
+    nextPreview = { dps:n.dps,expectedDps:n.expectedDps,desc:n.utility || ('1분 예상 피해 '+Math.round(60*n.expectedDps)) };
     next = upgradeRow(c,t,b,nb,now,n,nextCost);
   }
   const roles = towerRoles(t.type,t.level,t.branch);
   const placement=plotCoverage(c,p,b);
   const row = { family:t.type,name:f.name,level:t.level,stars:t.stars,branchId:t.branchId,branchName:t.level>=4?branch.name:null,pendingBranch:t.level===3 && branch ? branch.name : null,...now,
     kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,perHundred:per100(now.expectedDps,invested),
-    chapterDamage:memory.chapterDamage,chapterKills:memory.chapterKills,targetSeconds:targetTicks*DT,previousWave:!memory.targetTicks && memory.lastTicks>0,
-    measuredDamage:windowDamage,measuredDps:targetTicks ? windowDamage/(targetTicks*DT) : null,
+    chapterDamage:memory.chapterDamage,chapterKills:memory.chapterKills,
+    recentDamage:memory.recent.total,recentSinceLoad:memory.recent.partialTicks>0,
     range:b.range,dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,nextCost,paid:p.paid,due:due(c,t),
     lanes:[...placement.lanes],placement,
     high:!!p.high,

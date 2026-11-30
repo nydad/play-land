@@ -1,4 +1,4 @@
-import {art,button,decimal as formatDecimal,el,flag,label,visible,number,meter,bar,keepTogether} from './dom.js';
+import {art,button,el,flag,label,visible,number,meter,bar,keepTogether} from './dom.js';
 import {STAR} from '../data/constants.js';
 import {starBonus,symbolOf} from '../sim/luck.js';
 import {isStarTrait,starLine,STAR_RESULT} from '../data/text.js';
@@ -18,7 +18,7 @@ const aims=info=>info.dps>0 && !(info.family==='fountain' && info.branchId!=='je
 const decimal=value=>Number(value.toFixed(1));
 const finite=v=>typeof v==='number' && Number.isFinite(v);
 export const mirrorAdvice=seconds=>'한 마리를 '+Number(seconds.toFixed(2))+'초 비추면 가장 세져요';
-const per=v=>Math.abs(v)>=10 ? number(v) : String(decimal(v));
+const perMinute=rate=>number(rate*60);
 const shortRoads=lanes=>[...lanes].sort(byRoad).map(id=>road(id).short).join('·');
 export function reachLine(placement) {
   if (!placement?.lanes.length) return '길에 안 닿아요';
@@ -61,19 +61,16 @@ function attackRole(family,b) {
   if (b.splash || family==='cannon') return '몰려 있는 적을 함께 맞혀요';
   return b.desc || b.role;
 }
-const shortSeconds=formatDecimal(2);
-function waveEstimate(wave,value) { return wave+' 예상 초당 피해 '+per(value); }
-function liveRate(info) { return '실제 초당 피해 '+per(info.measuredDps); }
-function showRecord(info,sampleNote,stageTotals,runTotals) {
-  const measured=finite(info.measuredDps);
-  const period=info.previousWave?'지난':'이번';
-  label(sampleNote,measured ? period+' 웨이브 기록이에요 · 깎은 체력 '+shortSeconds(info.measuredDamage)+' ÷ 적이 사거리에 있던 '+shortSeconds(info.targetSeconds)+'초' :
-    '적이 사거리에 들어오면 실제 피해를 보여 줘요');
+function waveEstimate(wave,rate) { return wave+' · 1분 예상 피해 '+perMinute(rate); }
+function recentLine(info) {
+  return '최근 1분 피해 '+number(info.recentDamage)+(info.recentSinceLoad?' · 불러온 뒤부터 집계해요':'');
+}
+function showRecord(info,stageTotals,runTotals) {
   label(stageTotals,'이번 스테이지 깎은 체력 '+number(info.chapterDamage)+' · 처치 '+(info.chapterKills==null?'기록 없음':number(info.chapterKills)));
   label(runTotals,'이번 판 전체 · 깎은 체력 '+number(info.dmgDealt)+' · 처치 '+number(info.kills));
   visible(runTotals,(Math.round(info.chapterDamage)!==Math.round(info.dmgDealt) || info.chapterKills!==info.kills));
 }
-function branchCard(c,choose,family,base,wave) {
+function branchCard(c,choose,family,wave) {
   const b=button('',choose,'ag-branch');
   b.setAttribute('aria-keyshortcuts',c.key==='A'?'Q':'E');
   b.disabled=fullBranch(c);
@@ -88,7 +85,7 @@ function branchCard(c,choose,family,base,wave) {
   let output=c.utility;
   if(damage) {
     output=waveEstimate(wave,c.expectedDps);
-    if(finite(c.gainPerHundred)) output+=' · 도토리 100당 '+(c.gainPerHundred>0?'+':'')+per(c.gainPerHundred);
+    if(finite(c.gainPerHundred)) output+=' · 도토리 100당 '+(c.gainPerHundred>0?'+':'')+perMinute(c.gainPerHundred);
   }
   const price=el('span','ag-branch-price','도토리 '+number(c.cost)+'개');
   if(c.limit!=null) price.append(el('strong','ag-branch-limit',c.count+'/'+c.limit+(b.disabled?' · 자리가 다 찼어요':'')));
@@ -134,7 +131,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
   root.dataset.widget='';
   root.setAttribute('aria-label','초소 관리');
   root.append(heading,body);
-  let slots=[],portrait,details,stageTotals,runTotals,sampleNote,lanesLine,roleLine,starRow,preview,hint,compare,progress,branches,sellBtn,targetBtn,upgradeBtn;
+  let slots=[],portrait,details,stageTotals,runTotals,lanesLine,roleLine,starRow,preview,hint,compare,progress,branches,sellBtn,targetBtn,upgradeBtn;
   let buildRow=null,towerNodes=null;
   function clearHold() {
     clearTimeout(hold);
@@ -225,9 +222,9 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       const chips=el('span','ag-roles');
       const words=roleChips(chips,o.family,o);
       if(words) b.setAttribute('aria-description',words);
-      const income=el('small','ag-income');
-      const record=el('small','ag-card-record'), note=el('small'), stage=el('span'), run=el('small','ag-run-total');
-      record.append(note,stage,run);
+      const damage=el('small','ag-card-damage');
+      const record=el('small','ag-card-record'), stage=el('span'), run=el('small','ag-run-total');
+      record.append(stage,run);
       const price=el('span','ag-price');
       price.append(art('acorn'),el('b','',number(o.cost)));
       const why=el('small','ag-reason');
@@ -235,9 +232,9 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       const lanes=el('small','ag-lanes');
       // v2.1 answers (sim options): this card answers a threat of the next wave that nobody answers yet.
       const need=el('small','ag-need','지금 필요');
-      b.append(need,chips,income,record,lanes,reach,price,why); row.append(b);
+      b.append(need,chips,damage,record,lanes,reach,price,why); row.append(b);
       b.setAttribute('aria-keyshortcuts',String(index+1));
-      return {b,why,price,reach,ribbon,income,record,note,stage,run,chips,lanes,need,role};
+      return {b,why,price,reach,ribbon,damage,record,stage,run,chips,lanes,need,role};
     });
     return row;
   }
@@ -247,9 +244,9 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     details=el('div','ag-tower-stats');
     roleLine=el('span','ag-roles');
     starRow=el('span','ag-starups');
-    stageTotals=el('span'); runTotals=el('small','ag-run-total'); sampleNote=el('small','ag-sample-note');
+    stageTotals=el('span'); runTotals=el('small','ag-run-total');
     lanesLine=el('small','ag-lanes');
-    details.append(el('b'),sampleNote,stageTotals,runTotals,lanesLine,roleLine,starRow);
+    details.append(el('b'),stageTotals,runTotals,lanesLine,roleLine,starRow);
     const next=el('div','ag-upgrade');
     preview=el('b'); hint=el('small');progress=meter();compare=el('small','ag-compare');
     next.append(preview,progress,hint,compare);summary.append(portrait,details,next);
@@ -282,7 +279,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     actions.append(upgradeBtn,targetBtn,sellBtn);
     return [summary,branches,actions];
   }
-  // The upgrade line: "강화 240 · 초당 피해 +56%" (§20.12), or the range it buys.
+  // The upgrade line shows its forecast gain or the range it buys.
   function upgradeText(info,next) {
     const remaining=Math.max(0,info.nextCost-info.paid);
     const nextDps=next?.expectedDps ?? info.nextPreview?.expectedDps;
@@ -290,7 +287,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     if(info.expectedDps>0 && finite(nextDps)) {
       // dpsGain is a fraction of throughput (chains and beams count every target).
       const pct=Math.round((finite(next?.dpsGain) ? next.dpsGain : nextDps/info.expectedDps-1)*100);
-      if(pct) gain=' · 예상 초당 피해 '+(pct>0?'+':'')+pct+'%';
+      if(pct) gain=' · 1분 예상 피해 '+(pct>0?'+':'')+pct+'%';
     }
     if(!gain) {
       const reach=finite(next?.rangeGain) ? next.rangeGain : finite(next?.range) && finite(info.range) ? next.range-info.range : 0;
@@ -298,7 +295,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     }
     return '강화 '+number(remaining)+gain;
   }
-  // "도토리 100당 초당 피해 12 (새로 짓기 11)" (§20.12): D17 compares the upgrade's marginal
+  // "도토리 100당 1분 예상 피해 720 (새로 짓기 660)" (§20.12): D17 compares the upgrade's marginal
   // expected gain per acorn with a new Lv1 build on the same plot.
   function compareText(sim,info,next) {
     if(!(info.dps>0)) return '';
@@ -306,8 +303,8 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     const own=marginal ?? (finite(next?.perHundred) ? next.perHundred : finite(info.perHundred) ? info.perHundred : null);
     if(own==null) return '';
     const fresh=sim.buildPerHundred(plotId,info.family);
-    const text='도토리 100당 예상 초당 피해 '+per(own)+(finite(fresh)?' (새로 짓기 '+per(fresh)+')':'');
-    return next ? '강화하면 '+text : '이 초소에 쓴 '+text;
+    const text='도토리 100당 1분 예상 피해 '+perMinute(own)+(finite(fresh)?' (새로 짓기 '+perMinute(fresh)+')':'');
+    return next ? '강화하면 '+text : text;
   }
   function refresh(s,sim) {
     const p=s.plots.find(p=>p.id===s.hero.padPlotId);
@@ -360,11 +357,10 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
           if(offset<0 || offset+width>listWidth) buildRow.scrollLeft+=offset-(listWidth-width)/2;
         });
         const built=info?.family===o.family;
-        const estimate=waveEstimate(wave,built?info.expectedDps:o.expectedDps)+' · 도토리 100당 '+per(built?info.perHundred:o.perHundred);
-        const output=built && finite(info.measuredDps) ? liveRate(info) : estimate;
-        label(slot.income,output);
+        const output=built ? recentLine(info) : waveEstimate(wave,o.expectedDps)+' · 도토리 100당 '+perMinute(o.perHundred);
+        label(slot.damage,output);
         visible(slot.record,built);
-        if (built) showRecord(info,slot.note,slot.stage,slot.run);
+        if (built) showRecord(info,slot.stage,slot.run);
         visible(slot.reach,o.covers===false);
         flag(slot.b,'short-reach',o.covers===false);
         const lanes=o.covers===false ? '' : reachLine(o.placement);
@@ -401,12 +397,10 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     lucky.title=info.stars ? '행운 별 '+info.stars+'개 · 피해 +'+15*info.stars+'%' : '';
     const face=info.branchId || info.family;
     if(face!==faceKey) {portrait.replaceChildren(art(face));faceKey=face;}
-    const measured=finite(info.measuredDps);
-    const attack=info.dps>0 ? measured ? liveRate(info) : waveEstimate(wave,info.expectedDps) : '';
     let utility=info.utility || '';
     if(info.family==='mirror') utility=[mirrorAdvice(info.heatTime),utility].filter(Boolean).join(' · ');
-    label(details.firstChild,keepTogether([attack,utility].filter(Boolean).join(' · ')));
-    showRecord(info,sampleNote,stageTotals,runTotals);
+    label(details.firstChild,keepTogether([recentLine(info),utility].filter(Boolean).join(' · ')));
+    showRecord(info,stageTotals,runTotals);
     const where=[reachLine(info.placement),info.high && HILL].filter(Boolean).join(' · ');
     label(lanesLine,where);visible(lanesLine,!!where);
     flag(lanesLine,'hill',!!info.high);
@@ -453,7 +447,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       if(branchId && !stamp) {body.scrollTop=0;previewKey=null;onBuildPreview?.(null,0);}
       branchId=stamp;
       branches.replaceChildren();
-      for(const c of choice || []) branches.append(branchCard(c,()=>branch(c.key),info.family,info,wave));
+      for(const c of choice || []) branches.append(branchCard(c,()=>branch(c.key),info.family,wave));
     }
     for(const card of branches.children) {
       const pressed=String(card.dataset.branch===previewKey);

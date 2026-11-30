@@ -237,7 +237,7 @@ function forecast(c,plot,family,b,groups,mode) {
     }
     const bodies=bodiesAt(files,merged[index][0]+at-offset,plot,b,mode,secondaryReach);
     // A card cannot help while only flyers or buried animals pass its plot. Their time
-    // counts in the forecast; a built tower's measured clock uses legal targets only.
+    // counts in the forecast.
     if (bodies.some(e=>e.primary)) { sum+=volley(c,plot,family,b,bodies); active++; }
   }
   return active ? Math.round(sum/active*10)/10 : 0;

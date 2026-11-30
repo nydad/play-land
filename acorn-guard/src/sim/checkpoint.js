@@ -63,8 +63,7 @@ function savedBoard(c) {
         ...(t.levelRoll && {levelRoll:{...t.levelRoll}}),branch:t.branch,branchId:t.branchId,invested:t.invested,
         overdrive:t.overdrive,buildT:t.buildT,dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,
         cooldown:m.cooldown,pulses:m.pulses,chapterDamage:m.chapterDamage,
-        ...(m.chapterDamage || m.targetTicks || m.lastTicks || m.chapterKills ? {chapterKills:m.chapterKills,
-          targetTicks:m.targetTicks,waveStartDamage:m.waveStartDamage,lastTicks:m.lastTicks,lastDamage:m.lastDamage} : {})};
+        ...(m.chapterDamage || m.chapterKills ? {chapterKills:m.chapterKills} : {})};
     }),
     plots:s.plots.map(p=>({id:p.id,towerId:p.towerId,paid:p.paid,payCarry:p.payCarry,...(p.selectedFamily && {selectedFamily:p.selectedFamily})})),
   };
@@ -224,10 +223,6 @@ function validateCheckpoint(c,cp) {
     const limit=t.branch && TOWERS[t.type].branches[t.branch].limit;
     if (limit!=null) need(cp.towers.filter(other=>other.type===t.type && other.branch===t.branch).length<=limit);
     need(t.chapterKills==null || (whole(t.chapterKills) && t.chapterKills<=t.kills));
-    need(t.targetTicks===undefined || whole(t.targetTicks));
-    need(t.lastTicks===undefined || whole(t.lastTicks));
-    need(t.lastDamage===undefined || (num(t.lastDamage) && t.lastDamage<=t.chapterDamage));
-    need(t.waveStartDamage===undefined || (num(t.waveStartDamage) && t.waveStartDamage<=t.chapterDamage));
     need(num(t.dmgDealt) && num(t.chapterDamage) && whole(t.kills) && num(t.cooldown) && whole(t.pulses) && ['first','strong','close','last'].includes(t.targetMode));
   }
   for (const p of cp.plots) need(p.towerId===null ? p.paid===0 && p.payCarry===0 : cp.towers.some(t=>t.plotId===p.id && t.id===p.towerId));
@@ -361,13 +356,14 @@ export function restore(c,cp,reason,from) {
   }
   refresh(c); s.hero.honeyCdMax=honeyCooldown(c); s.hero.rallyCdMax=rallyCooldown(c);
   for (const saved of cp.towers) {
-    const { cooldown,pulses,chapterDamage,chapterKills,targetTicks=0,waveStartDamage=chapterDamage,lastTicks=0,lastDamage=0,...row }=saved, p=c.plotById.get(row.plotId);
+    // Discard older per-wave display samples when rebuilding the live tower.
+    const { cooldown,pulses,chapterDamage,chapterKills,targetTicks,waveStartDamage,lastTicks,lastDamage,...row }=saved, p=c.plotById.get(row.plotId);
     // Earlier saves could reserve a Lv3 branch before it was paid for.
     const t={...row,ordinary:row.ordinary??0,branch:row.level===3 ? null : row.branch,stars:row.stars??0,starUps:clone(row.starUps??[]),
       ...(row.levelRoll && {levelRoll:{...row.levelRoll}}),x:p.x,z:p.z,yaw:0,targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,
       overdrive:row.overdrive??0,range:0,buildT:row.buildT??PAD.buildGrace};
     s.towers.push(t); c.towerById.set(t.id,t);
-    Object.assign(towerMemory(c,t),{cooldown,pulses,chapterDamage,targetTicks,waveStartDamage,lastTicks,lastDamage,
+    Object.assign(towerMemory(c,t),{cooldown,pulses,chapterDamage,
       chapterKills:chapterKills===undefined ? (chapterDamage===t.dmgDealt ? t.kills : chapterDamage===0 ? 0 : null) : chapterKills});
   }
   auras(c);

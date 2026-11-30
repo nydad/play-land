@@ -196,9 +196,9 @@ export function makeWorld(layer, tray, safe, project) {
       else if(info?.level===5) tag='최고 단계';
       else if(info?.branchPending) tag='갈래 선택';
       else if(info) {
-        // "강화 240 · 초당 피해 +56%" up close, "강화 240 · +56%" from afar (§20.12).
+        // "강화 240 · 1분 예상 피해 +56%" up close, "강화 240 · +56%" from afar (§20.12).
         const pct=Math.round((info.next?.dpsGain??0)*100);
-        tag='강화 '+Math.max(0,info.nextCost-info.paid)+(pct>0?(close?' · 예상 초당 피해 +':' · +')+pct+'%':'');
+        tag='강화 '+Math.max(0,info.nextCost-info.paid)+(pct>0?(close?' · 1분 예상 피해 +':' · +')+pct+'%':'');
       }
       label(n.children[1],tag);
       visible(n.children[1],!field || info?.level===5);

@@ -2384,7 +2384,7 @@ test('the visiting crow king costs the same HP in the stage-seven budget and on 
   near(healthByRoad([g],7,1)[g.path],hp);
 });
 
-test('late poison adds the same capped HP to floating hits, wave DPS and stage MVP after its target leaves',()=>{
+test('late poison adds the same capped HP to floating hits, the last minute and stage MVP after its target leaves',()=>{
   const c=arena(), t=station(c,'N1','hive'), e=mob(c), m=c.mob.get(e);
   c.heroCooldown=1000; t.stunned=10;
   c.grid.remove(e); e.x=t.x; e.z=t.z; e.hp=e.maxHp=13; c.grid.add(e);
@@ -2399,6 +2399,6 @@ test('late poison adds the same capped HP to floating hits, wave DPS and stage M
   const credited=c.events.filter(e=>e.type==='hit' || e.type==='dot').map(e=>e.dmg);
   assert.deepEqual(credited,[2,11]);
   const row=info(c,t.id);
-  assert.deepEqual([row.targetSeconds,row.measuredDps,row.chapterDamage,row.chapterKills,c.s.stats.chapterStats.mvp.dmgDealt],
-    [1,13,13,1,13]);
+  assert.deepEqual([row.recentDamage,row.chapterDamage,row.chapterKills,c.s.stats.chapterStats.mvp.dmgDealt],
+    [13,13,1,13]);
 });

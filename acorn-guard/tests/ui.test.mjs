@@ -488,6 +488,10 @@ test('a full mobile number pool preserves blast sums, boss hits, bites, purchase
   ns.draw();
   assert.equal(labels.at(-1), '★4');
   assert.equal(ns.el.style.visibility, '');
+  ns.reset();
+  for (const id of [701,702]) ns.add(id,123,1,1,2,'normal');
+  ns.draw();
+  assert.equal(labels.filter(label=>label==='123').length,1,'matching damage on two animals shares a raster');
 });
 
 test('winter snow emits at normal motion and stays still at reduced motion at both play speeds',()=>{

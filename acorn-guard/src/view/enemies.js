@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ENEMIES } from '../data/enemies.js';
 import { FLIGHT } from '../data/constants.js';
-import { Layers, place, pose } from './instances.js';
+import { Layers, billboard, place, pose } from './instances.js';
 import { FEEL } from './feel.js';
 import { LeakRunners } from './leak-runners.js';
 import { mergeAt } from '../sim/world.js';
@@ -312,26 +312,12 @@ export class Enemies {
   }
   // Champions (crowned elites) get a thicker, gold-framed bar (§20.6).
   bar(x, y, z, width, hp, champion = false) {
-    pose.quaternion.copy(this.camera.quaternion);
-    pose.position.set(x, y, z);
     const tall = champion ? 0.25 : 0.145, inner = champion ? 0.17 : 0.088;
-    if (champion) {
-      pose.scale.set(width + 0.07, tall + 0.07, 1);
-      pose.position.z -= 0.006;
-      pose.updateMatrix();
-      this.bars.add(pose.matrix, 0xffcf4a);
-      pose.position.z += 0.006;
-    }
-    pose.scale.set(width, tall, 1);
-    pose.updateMatrix();
-    this.bars.add(pose.matrix, champion ? 0x3c1f26 : 0x503a40);
+    if (champion) this.bars.add(billboard(this.camera,x,y,z-.006,width+.07,tall+.07,1),0xffcf4a);
+    this.bars.add(billboard(this.camera,x,y,z,width,tall,1),champion ? 0x3c1f26 : 0x503a40);
     const w = (width - 0.038) * Math.min(1, Math.max(0.008, hp));
-    pose.position.x += (w - width + 0.038) / 2;
-    pose.position.y += 0.004;
-    pose.position.z += 0.008;
-    pose.scale.set(w, inner, 1);
-    pose.updateMatrix();
-    this.bars.add(pose.matrix, hp < 0.28 ? 0xff755b : champion ? 0xff9c3a : 0xffc65d);
+    this.bars.add(billboard(this.camera,x+(w-width+.038)/2,y+.004,z+.008,w,inner,1),
+      hp < 0.28 ? 0xff755b : champion ? 0xff9c3a : 0xffc65d);
   }
   boss(e, dt, t, ground, hp, hitAge, x, z) {
     let rec = this.bosses.get(e.id);

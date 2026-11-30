@@ -389,6 +389,24 @@ export class Terrain {
       }
       this.horizonBounds.push(box);
     }
+    // Overview sees the whole forest. The four strips use the same shapes and
+    // material, so concatenate their static instance streams once per shape.
+    for (let shape=0; shape<4; shape++) {
+      const strips=this.horizon.filter((_,i)=>i<16 && i%4===shape);
+      const whole=new THREE.InstancedMesh(strips[0].geometry,strips[0].material,
+        strips.reduce((n,m)=>n+m.count,0));
+      whole.setColorAt(0,new THREE.Color());
+      let at=0;
+      for (const m of strips) {
+        if (!m.count) continue;
+        whole.instanceMatrix.array.set(m.instanceMatrix.array.subarray(0,m.count*16),at*16);
+        whole.instanceColor.array.set(m.instanceColor.array.subarray(0,m.count*3),at*3);
+        at+=m.count;
+      }
+      whole.visible=false;
+      scene.add(whole);
+      this.horizon.push(whole);
+    }
     this.outerCasters = new Set();
     this.sample = {};
     let i = 0;
@@ -418,6 +436,7 @@ export class Terrain {
         opacity: 0.74,
         depthWrite: false,
         side: THREE.DoubleSide,
+        forceSinglePass:true,
       }),
     );
     this.arrow = this.layers.layer('arrow', ag, am, 192);
@@ -464,9 +483,11 @@ export class Terrain {
     this.props.push({ d, record, scale: root.scale.clone(), gone: 0 });
   }
   cullHorizon(frustum, overview) {
+    const whole=overview && this.horizonBounds.every(box=>frustum.intersectsBox(box));
     for (let i = 0; i < this.horizonBounds.length; i++) {
-      const visible = overview || frustum.intersectsBox(this.horizonBounds[i]);
+      const visible = !whole && frustum.intersectsBox(this.horizonBounds[i]);
       for (let j = 0; j < 4; j++) this.horizon[i * 4 + j].visible = visible;
+      this.horizon[16+i].visible=whole;
     }
   }
   setOuterShadows(on) {

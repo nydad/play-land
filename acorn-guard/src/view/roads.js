@@ -32,7 +32,10 @@ function downArrow(e) {
 }
 // Unlit and tinted per instance (instanceColor), faded per instance (aFade).
 function fadeMaterial(overlay) {
-  const m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: !overlay, side: THREE.DoubleSide });
+  // Both faces of a flat sign cover the same plane. One sided pass has no
+  // fragments, but Three still switches programs and submits it for every layer.
+  const m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: !overlay,
+    side: THREE.DoubleSide, forceSinglePass:true });
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = 'attribute float aFade;varying float vFade;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade=aFade;');

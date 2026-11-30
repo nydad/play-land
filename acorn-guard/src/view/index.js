@@ -1,4 +1,6 @@
 import { MAP } from '../data/map.js';
+import { Sphere } from 'three';
+import { billboard } from './instances.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { ENEMIES } from '../data/enemies.js';
 import { PAD, STAR } from '../data/constants.js';
@@ -34,7 +36,7 @@ const HORN = { speed: 36, draw: 34, reach: 110 };
 // damage each) stay gold with a brown rim and bob on top. Bought star upgrades (별 강화 ★1..★5) are smaller violet stars
 // with an indigo rim and a pale core that hold still in the row below; at ★5 they rise into a crown with a steady glow.
 // Trees (the farm) wear the violet row too. size: one bought star's radius; pop: how long the newest star swells.
-const STAR_MARK = { violet: 0x7b6cf2, rim: 0x2a2768, core: 0xf3f0ff, light: 0xb9adff, glow: 0x8a78ff,
+const STAR_MARK = { violet:0x7b6cf2, light:0xb9adff, glow:0x8a78ff,
   size: 0.2, gap: 2.25, crown: 0.17, pop: 0.45 };
 export function createView(canvas, options = {}) {
   // Reduced motion: marks hold still and nothing bursts or swells (Feel halves shakes and flashes on its own).
@@ -625,7 +627,7 @@ export function createView(canvas, options = {}) {
   function towerAccents(s) {
     numbers.starMarks.length=0;
     for (const id of starPops.keys())
-      if (clock - starPops.get(id) >= STAR_MARK.pop || !s.towers.some(t => t.id === id)) starPops.delete(id);
+      if (clock - starPops.get(id) >= STAR_MARK.pop || !village.towers.has(id)) starPops.delete(id);
     for (const tower of s.towers) {
       const rec = village.towers.get(tower.id);
       if (!rec) continue;
@@ -643,6 +645,8 @@ export function createView(canvas, options = {}) {
       const bought = tower.starUps?.length ?? 0, lucky = tower.stars ?? 0;
       if (!bought && !lucky) continue;
       const base = towerStarHeight(rec);
+      starBounds.center.set(tower.x,base+.4,tower.z);
+      if (!enemies.frustum.intersectsSphere(starBounds)) continue;
       // The violet row (별 강화) sits lowest; the gold row (행운 ★) rides above it.
       const y = bought ? boughtStars(tower, bought, base) : base;
       if (!lucky) continue;
@@ -650,23 +654,22 @@ export function createView(canvas, options = {}) {
       for (let i = 0; i < lucky; i++) {
         const offset = (i - (lucky - 1) * 0.5) * FEEL.starRadius * 2.15;
         const top = y + (calm ? 0 : 0.04 * Math.sin(clock * 3 + i));
-        facing(tower.x + offset * view[0], top, tower.z + offset * view[2], FEEL.starRadius, 0x87541b, 0);
-        facing(tower.x + offset * view[0], top, tower.z + offset * view[2], FEEL.starRadius * 0.83, 0xffdf57, 0.04);
+        fx.lucky.add(billboard(camera.camera,tower.x+offset*view[0],top,tower.z+offset*view[2],FEEL.starRadius));
       }
     }
     starBursts.clear();
   }
   // The camera's axes (column-major): [0],[2] its right along the ground, [8..10] back toward the viewer.
   const view = camera.camera.matrixWorld.elements;
-  // A star facing the camera, `toward` metres nearer to it than (x, y, z) so a face covers its rim.
-  function facing(x, y, z, size, tint, toward) {
-    fx.facingStar(x + view[8] * toward, y + view[9] * toward, z + view[10] * toward, size, tint);
-  }
+  const starBounds = new Sphere(undefined,3);
   // A tower's bought stars, centred over it at height y: a straight row, or at ★5 a crown (the middle star highest and
   // biggest) over a steady violet glow. The newest one swells for a moment. Returns the height for the gold row above.
   function boughtStars(tower, count, y) {
     if (count>STAR.max) {
-      numbers.starMarks.push({x:tower.x,y,z:tower.z,count});
+      const rec = village.towers.get(tower.id);
+      const mark = rec.starLabel ??= {};
+      mark.x=tower.x;mark.y=y;mark.z=tower.z;mark.count=count;
+      numbers.starMarks.push(mark);
       return y+0.74;
     }
     const crown = count === STAR.max, popAt = starPops.get(tower.id);
@@ -678,9 +681,7 @@ export function createView(canvas, options = {}) {
       const top = y + (crown ? STAR_MARK.crown * (1 - (k / 2.6) ** 2) : 0);
       let size = STAR_MARK.size * (crown && k === 0 ? 1.3 : 1);
       if (i === count - 1 && age < STAR_MARK.pop) size *= 1 + 0.8 * (1 - age / STAR_MARK.pop) ** 2;
-      facing(x, top, z, size, STAR_MARK.rim, 0);
-      facing(x, top, z, size * 0.8, STAR_MARK.violet, 0.04);
-      facing(x, top, z, size * 0.3, STAR_MARK.core, 0.06);
+      fx.bought.add(billboard(camera.camera,x,top,z,size));
     }
     return y + (crown ? 0.74 : 0.52);
   }
@@ -708,9 +709,9 @@ export function createView(canvas, options = {}) {
     blast = null;
     digs = 0;
     barnPulsed = false;
-    fx.beginFrame(stage.economy);
+    fx.beginFrame(stage.economy, stage.crowded);
     const low = stage.quality === 'low' || (stage.quality === 'auto' && stage.level >= 4);
-    numbers.setBudget(stage.economy, low ? 1 : stage.economy ? 1.25 : 1.5);
+    numbers.setBudget(stage.economy, low ? 1 : stage.economy ? 1.25 : 1.5, stage.crowded);
     for (const w of s.wave.running) if (w.mod === 'gold') goldWaves.add(w.globalIndex);
     for (let i=0;i<pending.length;i++) {
       const e=pending[i];
@@ -732,7 +733,7 @@ export function createView(canvas, options = {}) {
     // Scale the marker in world units to about 18 CSS pixels.
     const markerScale=18 * 2 * camera.distance * camera.halfFov / (camera.h * 1.35);
     roads.update(s, dt, clock, markerScale);
-    ambient.update(s,clock*feel.motion,camera.point);
+    ambient.update(s,clock*feel.motion,camera.point,stage.crowded);
     drawPools(s, dt);
     hornWave(s, dt);
     enemies.update(s, dt, s.t, realDt);
@@ -767,7 +768,7 @@ export function createView(canvas, options = {}) {
     const logs=logPlayback.frame(s.logs,dt>0?realDt:0,
       log=>sampleRoute(routes.get(log.pathId),log.d,log),
       log=>fx.logBreak(log,terrain.height(log.x,log.z)),e=>event(e,s,-1));
-    items.update(logs===s.logs?s:{...s,logs}, dt, clock, enemies.frustum);
+    items.update(s, dt, clock, enemies.frustum, logs);
     if (fx.finale) terrain.festival(fx.festivalAge);
     fx.update(s.phase === 'lost' ? realDt : dt, s, camera.point);
     batches.present?.(camera.camera);

@@ -125,7 +125,11 @@ export function makeWorld(layer, tray, safe, project) {
   let tagCount=0, pinCount=0, alertCount=0, fieldCount=0, width=0,height=0,left=0,right=0,top=0,bottom=0,trayHeight=0,measured=0;
   let remeasure=false;
   const keepNodes=root.querySelectorAll('.ag-wallet,.ag-level,.ag-barn-pill,.ag-tools > button,.ag-skills > button,.ag-map-control,.ag-streak > *,.ag-wave-row > *,.ag-notice-slot > *');
-  const measureKeep=()=>{ remeasure=false; measureKeepOut(keepNodes,keepOut); };
+  function measureKeep() {
+    if (!remeasure) return;
+    remeasure=false;
+    measureKeepOut(keepNodes,keepOut);
+  }
   function measure() {
     width=window.innerWidth; height=window.innerHeight;
     for(let i=pixels.length;i<=Math.max(width,height);i++) pixels.push(i+'px');
@@ -245,7 +249,7 @@ export function makeWorld(layer, tray, safe, project) {
     // The HUD controls move (the tray opens, skill buttons come and go): re-measure them now and then, at the
     // start of the next frame. Read here, after this frame's DOM writes, the rects forced a layout of the whole
     // HUD, a frame-time spike twice a second (profile: the costliest UI call).
-    if(++measured%4===1 && !remeasure) { remeasure=true; requestAnimationFrame(measureKeep); }
+    if(++measured%4===1) remeasure=true;
   }
   function position() {
     // CONTRACT-GAP: projection result allocation belongs to worldToScreen. The UI
@@ -316,5 +320,5 @@ export function makeWorld(layer, tray, safe, project) {
     alertCount=warnings;
     pointers.position(box,inside,keepOut,taken);
   }
-  return {refresh,position,reset};
+  return {refresh,position,reset,measureKeep};
 }

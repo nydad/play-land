@@ -162,6 +162,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const comboCount=combo.firstElementChild,multi=combo.lastElementChild;
   let s=null,simRef=null,generation=null,overview=true,showingTitle=false,paused=false,slow=0,lastPad=null;
   let hudTime=0,trayAt=.03,worldAt=.06,mapAt=.09,recommended=null;
+  let bossElapsed=0,bossPhase=null;
   let todoAt=0,todoLines=[];
   let moneyShown=NaN,lastMoney=NaN,lastBump=-10000,lastHaptic=-10000,lastPct=-1,lastReady=null,previewKey='';
   let storedWarning=false,noticeTimer,multiTimer,currentNotice=null,forecastCounters=[];
@@ -307,7 +308,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     // A retry or a load starts the fight again: its gimmicks are told again.
     gimmicksSaid.clear();
     generation=live?.gen;simRef=getSim();slow=0;lastPad=null;nextAbilityToast=0;
-    hudTime=todoAt=0;trayAt=.03;worldAt=.06;mapAt=.09;recommended=null;
+    hudTime=todoAt=bossElapsed=0;bossPhase=null;trayAt=.03;worldAt=.06;mapAt=.09;recommended=null;
     if(live) mvp.reset(live,reason,getSim().checkpoints);
     lastMoney=moneyShown=NaN;previewKey='';lastReady=null;lastPct=-1;rallyMax=supply=0;
     honey._agSkill=rally._agSkill=log._agSkill='';
@@ -479,7 +480,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const b=live.bosses.find(b=>b.id===e.id);
         const id=b?.type || live.enemies.find(n=>n.id===e.id)?.type || CHAPTERS[live.chapter-1].boss;
         if(e.ability==='intro') {
-          bossHud.start(e.id);slow=0;
+          bossHud.start(e.id);bossElapsed=0;slow=0;
         } else if(e.ability==='roar' && stunLines[id] && firstTime(e.id,'roar')) {
           // v2.1: the crow king's screech and the king beetle's shock stop the towers near them.
           const [title,desc]=stunLines[id](ENEMIES[id].ability);
@@ -733,12 +734,19 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(generation!==live.gen || simRef!==sim) reset(live);
     if(showingTitle) return;
     visible(game,true);screens.sync(live,dt);
-    bossHud.update(live,screens.blocked()?0:dt);
+    const blocked=screens.blocked();
+    hudTime+=dt;slow-=dt;
+    const refresh=slow<=0;
+    if(refresh) slow=.12-hudTime%.12;
+    if(!blocked) bossElapsed+=dt;
+    if(refresh || live.phase!==bossPhase) {
+      bossHud.update(live,bossElapsed);
+      bossPhase=live.phase;bossElapsed=0;
+    }
     notifications();
-    if(screens.blocked()) {
+    if(blocked) {
       if (!paused && live.phase==='chapterIntro' && sceneChanged) {
-        if (slow<=0) {recommended=sim.recommendPlotId();onRecommend?.(recommended);world.refresh(live,sim,recommended,overview);drawMap(live);slow=.12;}
-        slow-=dt;
+        if (refresh) {recommended=sim.recommendPlotId();onRecommend?.(recommended);world.refresh(live,sim,recommended,overview);drawMap(live);}
         world.position();
       }
       starReels.sync(dt);return;
@@ -758,11 +766,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       const n=Math.round(moneyShown);
       if(moneyNum._agValue!==n) {moneyNum._agValue=n;label(moneyNum,number(n));}
     }
-    hudTime+=dt;slow-=dt;
-    if(slow<=0) {
+    if(refresh) {
       recommended=sim.recommendPlotId();onRecommend?.(recommended);
       hud(live,sim);mvp.track(live);
-      slow=.12-hudTime%.12;
     }
     if(hudTime>=trayAt || lastPad!==live.hero.padPlotId) {
       lastPad=live.hero.padPlotId;
@@ -779,5 +785,5 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   // Keep periodic work on separate frames, including after a hitch or an immediate pad change.
   function nextRefresh(offset,period=.12) {return (Math.floor((hudTime-offset)/period)+1)*period+offset;}
   syncSettings();
-  return {move:input.move,update,handle,showTitle,updateTitle:screens.updateTitle,presentTitleNotice:screens.presentTitleNotice,hideTitle,setPaused,toast,storageFailed,setLogo:screens.setLogo};
+  return {move:input.move,measure:world.measureKeep,update,handle,showTitle,updateTitle:screens.updateTitle,presentTitleNotice:screens.presentTitleNotice,hideTitle,setPaused,toast,storageFailed,setLogo:screens.setLogo};
 }

@@ -291,10 +291,13 @@ function boot() {
       const realDt = Math.max(0, Math.min(0.25, (now - last) / 1000));
       last = now;
       if (sim && !onTitle && !entering && (!botSkill || bot)) {
+        ui.measure?.();
         // v2.1: the player's play speed (settings.pace) multiplies the test speed; only the latter marks practice.
         const pace = PACES.includes(settings.pace) ? settings.pace : 1;
         let dt = paused ? 0 : realDt * view.timeScale() * speed * pace;
-        if (!bot && speed===1) dt=Math.min(dt,(Math.ceil(2*pace)+1)*DT);
+        // A bot playing at real speed has the same recovery budget as a player.
+        // Explicit accelerated practice still advances the requested test clock.
+        if (speed===1) dt=Math.min(dt,(Math.ceil(2*pace)+1)*DT);
         // While the player reads the chapter briefing the run clock rests (chapter times and records).
         const briefing = !bot && sim.state.phase === 'chapterIntro';
         if (!paused && !briefing) {

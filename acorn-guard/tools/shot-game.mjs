@@ -66,6 +66,11 @@ async function captureCompactMap(page) {
   await page.getByRole('button',{name:'확인하고 시작'}).click();
   await page.waitForFunction(()=>window.acornDock.state().t>0);
   await page.evaluate(()=>window.acornDock.speed(0.05));
+  for (const [width,height] of [[390,844],[740,360]]) {
+    await page.setViewportSize({width,height});
+    await delay(800);
+    await capture(page,'compact-follow-'+width);
+  }
   await page.getByRole('button',{name:'전체 보기',pressed:false}).click();
   for (const [width,height] of [[390,844],[740,360],[320,568],[1366,768]]) {
     await page.setViewportSize({width,height});
@@ -109,16 +114,16 @@ async function captureCompactMap(page) {
   for(const sheet of ['build','swap']) {
     if(sheet==='swap') await page.evaluate(money=>{
       const sim=window.acornDock.sim;
-      sim.state.money=money; sim.step(1/60);
-      if(!sim.state.hero.swapTowerId) throw Error('Stopping did not build the tower');
+      sim.state.money=money;
     },wallet);
     const tray=page.locator('.ag-tray.open');
+    if(sheet==='swap') await tray.locator('.ag-build-card[aria-pressed="true"]').click();
     for(const [width,height] of [[390,844],[740,360]]) {
       await page.setViewportSize({width,height});
       await tray.locator('.ag-build-card[aria-pressed="true"]').waitFor();
       if(sheet==='build') await tray.locator('.ag-build-card[aria-pressed="true"] .ag-reason').waitFor();
       else await tray.getByRole('button',{name:/강화/}).waitFor();
-      if(await tray.getByRole('button',{name:/짓기/}).count()) throw Error('Unexpected build button');
+      if(await tray.getByRole('button',{name:'짓기',exact:true}).count()) throw Error('Unexpected separate build button');
       await delay(400);
       await capture(page,'compact-'+sheet+'-sheet-'+width);
     }
@@ -127,29 +132,12 @@ async function captureCompactMap(page) {
   for (const chapter of [3,5]) {
     await page.evaluate(async ch => {
       const dock=window.acornDock;
-      if (ch === 3) {
-        dock.jump(1);
-        dock.sim.cmd({type:'skipIntro'});
-      }
-      const sim=dock.sim, s=sim.state;
-      dock.speed(1);
-      // Stage completed chapters in this unsaved practice run. Construction,
-      // chapter gifts, newly opened roads and retiring gates use the game commands.
-      const posts=[['N3','sling'],['A1','trap'],['B1','hive'],['C1','shroom']];
-      while (s.chapter < ch) {
-        const [id,family]=posts[s.chapter-1], pad=s.plots.find(p=>p.id===id);
-        s.phase='chapterClear';
-        const angle=Math.atan2(pad.padX-pad.x,pad.padZ-pad.z);
-        s.hero.x=pad.x+1.55*Math.sin(angle); s.hero.z=pad.z+1.55*Math.cos(angle);
-        sim.setMove(0,0);
-        sim.step(.15);
-        sim.cmd({type:'select',plotId:id,family}); sim.step(.25);
-        if (!s.towers.some(t=>t.id===pad.towerId && t.type===family)) throw new Error('Could not build on '+id);
-        if (!sim.cmd({type:'nextChapter'}).ok) throw new Error('Chapter transition failed');
-        sim.cmd({type:'skipIntro'});
-      }
-      const {MAP}=await import('/src/data/map.js');
-      [s.hero.x,s.hero.z]=MAP.heroStart;
+      await dock.jump(ch);
+      dock.sim.cmd({type:'skipIntro'});
+      dock.speed(.05);
+      const state=dock.state();
+      if(state.chapter!==ch || state.towers.length!==2*(ch-1))
+        throw Error('Expected the carried practice garrison for stage '+ch);
     },chapter);
     await page.waitForFunction(() => window.acornDock.state().phase==='build');
     await page.getByRole('button',{name:'전체 보기',pressed:false}).click();
@@ -196,6 +184,8 @@ async function captureCompactMap(page) {
 }
 async function checkCompactHud(page) {
   await page.evaluate(() => window.freezeCapture());
+  const changeView=page.locator('.ag-map-control button');
+  if(await changeView.getAttribute('aria-pressed')==='false') await changeView.click();
   const device = await page.context().newCDPSession(page);
   for (const [width,height] of [[390,844],[320,568],[740,360]]) {
     await page.setViewportSize({width,height});
@@ -534,7 +524,7 @@ export default { ...project, cacheDir: ${JSON.stringify(join(temp, 'cache'))}, s
   browser = await chromium.connect(browserServer.wsEndpoint());
   const readability = process.argv.includes('--readability');
   const density=process.argv.includes('--density');
-  const scenes = compact ? [['compact',390,844,'chapter=1&nosave&seed=7',[]]] :
+  const scenes = compact ? [['compact',390,844,'chapter=1&nosave&stats&seed=7',[]]] :
     density ? [['density',390,844,'chapter=1&nosave&stats&fixed&seed=7',[]]] : readability ? [
     ['portrait', 390, 844, 'bot=good&nosave&speed=4&seed=7', []],
     ['chapter5', 390, 844, 'chapter=5&nosave&speed=3&seed=7', []],

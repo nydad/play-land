@@ -246,12 +246,19 @@ export function makePad() {
 }
 function buildPlotBase() {
   const p=group();
-  stoneRing(p,0,0,0,.96,.17,10);
-  oval(p,'#976950',0,.116,0,.77,.088,.77,14,5);
-  const plus=group(p,0,.212,0);
-  for(const yaw of [0,Math.PI/2]) box(plus,P.cream,0,0,0,.44,.041,.125,.018).rotation.y=yaw;
-  leaf(p,P.leaf,.24,.18,-.19,.244,.073,-.63);
-  leaf(p,P.leafLight,.254,.18,-.20,.171,.058,.71);
+  // Eight cut limestone pavers leave the turf visible through the centre.
+  for(let i=0;i<8;i++){
+    const face=new THREE.RingGeometry(.73,1.04,3,1,i*TAU/8+.018,TAU/8-.036);
+    piece(p,face.rotateX(-Math.PI/2),['#edead6','#d4dace','#fff3db'][i%3],0,.085,0);
+  }
+  profile(p,'#77877d',0,0,0,[[1.04,.012],[1.04,.074],[.72,.074],[.72,.012]],24);
+  rod(p,P.wood,[-.65,.03,-.45],[-.65,1.15,-.45],.065,.05);
+  const pennant=group(p,-.65,1.12,-.45);
+  cutout(pennant,'#268e90',[[0,0],[.65,-.085],[.44,-.23],[.65,-.36],[0,-.33]],.045);
+  for(const yaw of [0,Math.PI/2]){
+    box(p,'#306868',0,.105,.06,.99,.07,.32,.025).rotation.y=yaw;
+    box(p,'#fff3be',0,.159,.06,.86,.043,.21,.018,MAT.litNut).rotation.y=yaw;
+  }
   return bake(p);
 }
 export function makePlotBase() {return cached('plotBase',buildPlotBase).clone();}

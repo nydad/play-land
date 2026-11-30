@@ -58,14 +58,29 @@ async function capture(page, name) {
 }
 async function captureCompactMap(page) {
   const framingFailures = [];
-  // Observe the normal opening before touching the practice controls.
-  await capture(page, 'compact-intro-390');
-  await page.waitForFunction(() => window.acornDock.state().t >= 3.9);
-  await page.evaluate(() => {
-    const dock=window.acornDock;
-    dock.sim.cmd({type:'skipIntro'});
-    dock.speed(0.05);
+  // The render clock runs while the briefing holds the simulation clock at zero.
+  await page.evaluate(()=>{
+    window.orchardVisible=(caption,opening=false)=>{
+      const sign=[...document.querySelectorAll('.ag-field-tag > b')].find(b=>b.textContent===caption &&
+        b.checkVisibility({visibilityProperty:true,opacityProperty:true}));
+      if (!sign) return false;
+      const r=sign.getBoundingClientRect();
+      if (!(r.width>0 && r.height>0 && r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight)) return false;
+      if (!opening) return true;
+      const panel=document.querySelector('.ag-overlay[data-screen="intro"]:not([hidden]) > .ag-panel');
+      if (!panel || !panel.checkVisibility({visibilityProperty:true})) return false;
+      const p=panel.getBoundingClientRect();
+      return r.bottom<=p.top || r.top>=p.bottom || r.right<=p.left || r.left>=p.right;
+    };
   });
+  for (const [width,height] of [[390,844],[740,360]]) {
+    await page.setViewportSize({width,height});
+    await page.waitForFunction(()=>window.orchardVisible('나무 심는 곳',true),undefined,{polling:'raf',timeout:5000});
+    await capture(page,'compact-intro-'+width);
+  }
+  await page.getByRole('button',{name:'확인하고 시작'}).click();
+  await page.waitForFunction(()=>window.acornDock.state().t>0);
+  await page.evaluate(()=>window.acornDock.speed(0.05));
   for (const [width,height] of [[390,844],[740,360],[320,568],[1366,768]]) {
     await page.setViewportSize({width,height});
     await delay(800);
@@ -76,7 +91,7 @@ async function captureCompactMap(page) {
       return {
         barn: screen(b.x,0,b.z+b.r) && screen(b.x,6,b.z),
         mouth: screen(n.points[0][0],2,n.points[0][1]),
-        sign: [...document.querySelectorAll('.ag-field-tag:not([hidden])')].some(el=>el.textContent==='나무 심는 곳'),
+        sign: window.orchardVisible('나무 심는 곳'),
         plots: MAP.plots.filter(p=>p.chapter===1 && screen(p.x,0,p.z) && screen(p.pad[0],0,p.pad[1])).map(p=>p.id),
       };
     });
@@ -109,8 +124,7 @@ async function captureCompactMap(page) {
       [s.hero.x,s.hero.z]=MAP.heroStart;
       sim.step(.25);
     },level);
-    await page.waitForFunction(level=>[...document.querySelectorAll('.ag-field-tag:not([hidden])')]
-      .some(el=>el.textContent==='도토리 나무 Lv'+level),level,{timeout:4000});
+    await page.waitForFunction(level=>window.orchardVisible('도토리 나무 Lv'+level),level,{timeout:4000});
     await capture(page,'compact-orchard-lv'+level);
   }
   for (const chapter of [3,5]) {
@@ -514,8 +528,10 @@ export default { ...project, cacheDir: ${JSON.stringify(join(temp, 'cache'))}, s
     page.on('pageerror', e => errors.push(String(e)));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     await page.goto(url + '/?' + query, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => window.acornDock?.state()?.t > 0, undefined, { timeout: 60000 });
-    if (compact) await captureCompactMap(page);
+    if (compact) {
+      await page.waitForSelector('.ag-overlay[data-screen="intro"]:not([hidden]) .ag-briefing',{timeout:60000});
+      await captureCompactMap(page);
+    } else await page.waitForFunction(() => window.acornDock?.state()?.t > 0, undefined, { timeout: 60000 });
     if(density) await captureDensity(page);
     if (readability) await captureReadability(page, label === 'chapter5' ? 5 : 1);
     if (!readability && label === 'chapter5') await page.evaluate(() => {

@@ -5,6 +5,7 @@ import { roadColor, roadsInPlay, roadLegs, SHARED_TINT } from '../view/roads.js'
 import { routesOf } from '../view/camera.js';
 import { icon,towerColors } from './icons.js';
 import { el,visible,flag,label } from './dom.js';
+import { mapBackground, road } from './minimap-background.js';
 import { makePointers, measureKeepOut, edgeSpot } from './pointers.js';
 
 // One sprout silhouette for the screen-space sign and the minimap.
@@ -28,34 +29,14 @@ export function makeMap(canvas) {
   const scale=211/Math.max(bounds.maxX-bounds.minX,bounds.maxZ-bounds.minZ);
   const tx=128-scale*(bounds.maxX+bounds.minX)/2, ty=128-scale*(bounds.maxZ+bounds.minZ)/2;
   const forecast=new Set(), live=new Set(), routes=routesOf(MAP), shared='#'+SHARED_TINT.toString(16).padStart(6,'0');
-  let cached='', shown=96;
+  const drawBackground=mapBackground(bg,MAP,routes,scale,tx,ty);
+  let shown=96;
   // The map's size on screen (47 px on a phone, 120 px on a desktop), for marks that keep a readable size.
   new ResizeObserver(()=>{ shown=Math.max(40,canvas.clientWidth || 96); }).observe(canvas);
-  function area(context,rect,color) {
-    context.fillStyle=color;
-    context.fillRect(rect[0],rect[1],rect[2]-rect[0],rect[3]-rect[1]);
-  }
   function point(x,z,r,color,outline) {
     ctx.beginPath(); ctx.arc(x,z,r,0,Math.PI*2);
     ctx.fillStyle=color; ctx.fill();
     if(outline) { ctx.lineWidth=1; ctx.strokeStyle=outline; ctx.stroke(); }
-  }
-  // v2.2: one leg of the road tree (view/roads.js roadLegs): route distances [from, to] of one road.
-  function road(context,leg) {
-    const {route,from,to}=leg;
-    let i=1;
-    while(i<route.lengths.length-1 && route.lengths[i]<=from) i++;
-    const at=(d,j)=>{
-      const a=route.points[j-1], b=route.points[j], u=(d-route.lengths[j-1])/(route.lengths[j]-route.lengths[j-1] || 1);
-      return [a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u];
-    };
-    context.beginPath();
-    const [x,z]=at(from,i);
-    context.moveTo(x,z);
-    for(;i<route.lengths.length-1 && route.lengths[i]<to;i++) context.lineTo(route.points[i][0],route.points[i][1]);
-    const [ex,ez]=at(to,i);
-    context.lineTo(ex,ez);
-    context.stroke();
   }
   // v2.1 plot marks, sized in screen pixels (u: map metres per CSS pixel) so they still read on the 47 px phone map.
   const sprout=new Path2D(SPROUT);
@@ -72,19 +53,7 @@ export function makeMap(canvas) {
     ctx.fillStyle='#b38d55'; ctx.fill(); ctx.lineWidth=.8*u; ctx.strokeStyle='#4a3214'; ctx.stroke();
   }
   return function draw(s) {
-    const key=s.chapter+'|'+s.openPaths.join(',');
-    if(key !== cached) {
-      cached=key;
-      bg.setTransform(1,0,0,1,0,0);
-      bg.fillStyle='#586648'; bg.fillRect(0,0,256,256);
-      bg.setTransform(scale,0,0,scale,tx,ty);
-      for(const region of MAP.regions) if(region.chapter<=s.chapter || s.mode==='endless') area(bg,region.rect,'#c1c67c');
-      for(const water of MAP.water) if(water.chapter<=s.chapter) area(bg,water.rect,'#70bdcb');
-      bg.lineJoin='round'; bg.lineCap='round';
-      bg.strokeStyle='#a8784b'; bg.lineWidth=2.3;
-      for(const leg of roadLegs(routes,s.openPaths)) road(bg,leg);
-      for(const bridge of MAP.bridges) if(bridge.chapter<=s.chapter) area(bg,bridge.rect,'#ad8057');
-    }
+    drawBackground(s);
     ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(terrain,0,0);
     ctx.setTransform(scale,0,0,scale,tx,ty);
     const u=256/(scale*shown);
@@ -249,6 +218,8 @@ export function makeWorld(layer, tray, safe, project) {
     tagCount=near.length;
     for(let i=0;i<fields.length;i++) {
       const p=fields[i], n=fieldAt(i), t=towerMap.get(p.towerId);
+      const parent=p.orchard && s.mode==='story' && s.chapter===1 && s.phase==='chapterIntro' ? root : layer;
+      if(n.parentElement!==parent) parent.append(n);
       const caption=p.orchard ? (t ? '도토리 나무 Lv'+t.level : '나무 심는 곳') : '언덕 터';
       if(n._agCaption!==caption) {
         n._agCaption=caption;
@@ -286,10 +257,14 @@ export function makeWorld(layer, tray, safe, project) {
       let pos=project(p.x,base+2.2,p.z), below=false;
       // On a short landscape screen a plot north of the hero puts its tag under the forecast row or a notice:
       // then it hangs below the plot instead (v2.1 review).
-      if(pos.onScreen && underHud(pos.x,pos.y)) { pos=project(p.x,base,p.z); below=true; }
+      const inBriefing=n.parentElement===root;
+      if(!inBriefing && pos.onScreen && underHud(pos.x,pos.y)) { pos=project(p.x,base,p.z); below=true; }
       visible(n,pos.onScreen);
       if(n._agBelow!==below) { n._agBelow=below; flag(n,'below',below); }
-      if(pos.onScreen) place(n,pos.x,below?pos.y+14:pos.y);
+      if(pos.onScreen) {
+        if(inBriefing && n._agY!==Math.round(pos.y)) root.style.setProperty('--orchard-y',Math.round(pos.y)+'px');
+        place(n,pos.x,below?pos.y+14:pos.y);
+      }
     }
     let count=0,warnings=0;
     const cx=width/2,cy=height/2;

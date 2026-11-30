@@ -516,6 +516,7 @@ html, body {
   width:clamp(290px,30vw,460px); align-items:center; gap:11px;
   padding:8px 8px 16px; border:0; background:transparent; box-shadow:none; border-radius:0; overflow-x:hidden;
 }
+.ag-build-version {font-size:12px;line-height:1.15;color:#402c21;background:#fff3d9;border-radius:8px;padding:1px 6px;}
 .ag-brand { width:100%; display:grid; justify-items:center; align-items:center; margin:0 0 20px; min-height:80px; }
 .ag-logo-img { display:block; max-width:100%; width:auto; height:auto; max-height:min(31vh,265px); object-fit:contain; filter:drop-shadow(0 5px 1px #5a281c77); }
 .ag-logo {

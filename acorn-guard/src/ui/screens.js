@@ -123,6 +123,7 @@ export function makeScreens(overlay, game, api) {
       img.onerror=()=>{fallback.hidden=false;img.hidden=true;};
       img.src=logo;brand.append(img);
     }
+    brand.append(el('small','ag-build-version','v'+__APP_VERSION__));
     return brand;
   }
   let titleNotice=null;

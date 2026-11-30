@@ -4,7 +4,7 @@ const tour = (paths, seconds = 5) => ({ paths, seconds });
 export const CHAPTERS = [
   {
     id: 1, name: '도토리 곳간',
-    intro: '겨울이 오기 전, 다람쥐들이 곳간에 도토리를 모았어요. 북쪽 길의 빈 터 옆에서 첫 초소를 지어요!',
+    intro: '겨울이 오기 전, 다람쥐들이 곳간에 도토리를 모았어요. 북쪽 길의 빈 터 옆에서 카드를 눌러 첫 초소를 지어요.',
     clear: '마지막 도토리까지 잘 지켰어요. 동쪽 마을에서 문을 열어 줘요.',
     unlock: ['sling', 'cannon'], newPaths: ['N'], newEnemies: ['mouse', 'weasel', 'ant'],
     boss: 'boar', buildTime: 0, countdown: 6, startMoney: 720,

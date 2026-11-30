@@ -151,7 +151,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     if(!currentPlot() || mode==='tower' || !o) return;
     // Playtest 3.0.0 ("위치위에 올라가니까 자동으로 생성되네"): nothing builds by standing; tapping a card builds it.
     const empty=!currentPlot().towerId;
-    const result=command({type:empty?'build':'select',plotId,family:o.family});
+    const result=command(empty ? {type:'build',plotId,family:o.family,swappable:true} : {type:'select',plotId,family:o.family});
     if(result?.ok) {onBuildPreview?.(plotId,o.range);return;}
     if(empty && result?.reason==='money') {
       command({type:'select',plotId,family:o.family});

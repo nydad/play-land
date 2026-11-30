@@ -246,9 +246,9 @@ test('the boss banner stays visible while a card holds the field and tracks the 
   hud.reset();assert.equal(pill.hidden,true);
 });
 
-test('a walk-up builds the highlighted card, lets you swap, then upgrades normally', t => {
+test('a card tap builds at an empty plot, lets you swap, then upgrades normally', t => {
   setupDom(t);
-  const sim=createSim({seed:7,manualUpgrade:true,nearTowers:true,autoBuild:true}), s=sim.state;
+  const sim=createSim({seed:7,manualUpgrade:true,nearTowers:true}), s=sim.state;
   sim.cmd({type:'skipIntro'});
   const p=s.plots.find(p=>p.id===sim.recommendPlotId());
   Object.assign(s.hero,{x:p.x,z:p.z});
@@ -268,6 +268,8 @@ test('a walk-up builds the highlighted card, lets you swap, then upgrades normal
   assert.equal(option.querySelector('.ag-role').textContent,mirrorAdvice(mirror.heatTime));
   const money=s.money;
   sim.step(.25);
+  assert.equal(p.towerId,null);
+  cards[choices.indexOf(advised)].click();
   assert.equal(s.towers[0].type,advised.family);
   tray.refresh(s,sim);
   assert.match(option.getAttribute('aria-label'),/초소 바꾸기/);
@@ -312,9 +314,9 @@ test('a walk-up builds the highlighted card, lets you swap, then upgrades normal
   assert.equal(strongLine(['swarm','armored']),'떼·갑옷에 강해요');
 });
 
-test('the selected card shows its shortfall and waits for the acorns while the hero stands still',t=>{
+test('an unaffordable card shows its shortfall and needs another tap after collecting acorns',t=>{
   setupDom(t);
-  const sim=createSim({manualUpgrade:true,nearTowers:true,autoBuild:true}),s=sim.state;
+  const sim=createSim({manualUpgrade:true,nearTowers:true}),s=sim.state;
   sim.cmd({type:'skipIntro'});
   const p=s.plots.find(p=>p.id===sim.recommendPlotId());
   Object.assign(s.hero,{x:p.x,z:p.z});
@@ -337,20 +339,23 @@ test('the selected card shows its shortfall and waits for the acorns while the h
   sim.step(.25); sim.step(.25);
   assert.equal(p.towerId,null);
   s.money=cost;
-  sim.step(DT);
+  sim.step(.25);
+  assert.equal(p.towerId,null);
+  tray.refresh(s,sim); cannon.click();
   assert.deepEqual([s.towers[0].type,s.money],['cannon',0]);
 });
 
 test('walking away and coming back opens the regular Lv1 upgrade and hold-to-sell sheet',t=>{
   setupDom(t);
-  const sim=createSim({nearTowers:true,manualUpgrade:true,autoBuild:true}),s=sim.state;
+  const sim=createSim({nearTowers:true,manualUpgrade:true}),s=sim.state;
   sim.cmd({type:'skipIntro'});
   const p=s.plots.find(p=>p.id==='N3'),root=new Element('section');
   const tray=makeTray(root,()=>s,cmd=>sim.cmd(cmd));
   Object.assign(s.hero,{x:p.x,z:p.z});
   sim.step(.25); sim.step(.15);
   tray.refresh(s,sim);
-  assert.ok(root.querySelector('.ag-build-list'));
+  const choices=sim.buildOptions(p.id);
+  root.querySelector('.ag-build-list').children[choices.findIndex(o=>o.family==='sling')].click();
   [s.hero.x,s.hero.z]=sim.map.heroStart; sim.step(DT); tray.refresh(s,sim);
   assert.ok(root.inert);
   Object.assign(s.hero,{x:p.x+1.5,z:p.z}); sim.step(.15); tray.refresh(s,sim);

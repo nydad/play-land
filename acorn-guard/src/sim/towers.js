@@ -418,7 +418,7 @@ export function padCommand(c,cmd) {
     const refund=t?.invested ?? 0;
     if (c.s.money+refund<levelCost(family,1)) return 'money';
     if (t) removeTower(c,p,t,refund);
-    buildTower(c,p,family,select,refund); return;
+    buildTower(c,p,family,select || cmd.swappable===true,refund); return;
   }
   if (!t) return 'empty';
   if (cmd.type === 'holdSell') {

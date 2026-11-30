@@ -13,7 +13,7 @@ test('a full board refuses construction, reports only on a build command, swaps 
     for(let i=0;i<4;i++) sim.step(.25);
     return p;
   };
-  const build=id=>sim.cmd({type:'build',family:'sling',plotId:id});
+  const build=id=>sim.cmd({type:'build',family:'sling',plotId:id,swappable:true});
   visit('F1');
   assert.equal(s.towers.length,0);
   assert.ok(build('F1').ok);

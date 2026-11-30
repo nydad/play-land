@@ -1,4 +1,4 @@
-import { HERO, HONEY, COIN, STATUS, PERK_RULE as R, SKILL_CHAPTER } from '../data/constants.js';
+import { HERO, HONEY, COIN, STATUS, PERK_RULE as R, SKILL_CHAPTER, SLOT } from '../data/constants.js';
 import { ENEMIES } from '../data/enemies.js';
 import { TOWER_ORDER } from '../data/towers.js';
 import { newId, addMoney, bump, clamp, random } from './world.js';
@@ -113,6 +113,14 @@ export function refresh(c) {
     const card = c.cards.get(item.id);
     if (card) apply(c, card.effect, item.stacks, false);
   }
+  // 3.0.9 supply slot buffs join the cards' "every tower" modifiers: percent adds to damage and attack speed (like 수비대 훈련
+  // and 숲의 축복), metres add to the reach before a hill's multiplier, and each charge of the discount takes SLOT.cheapOff off.
+  const buffs = c.s.buffs;
+  if (buffs) {
+    const all = c.mods.all;
+    for (const [key,field,amount] of [['dmg','pct',buffs.dmg],['rate','pct',buffs.rate],['range','add',buffs.range]])
+      if (amount) (all[key] ??= { pct: 0, add: 0 })[field] += amount;
+  }
   const h = c.s.hero;
   h.magnetR = stat(c,'heroStat','magnet',HERO.magnet);
   h.auraR = auraRadius(c,h.level);
@@ -124,7 +132,7 @@ export function refresh(c) {
   c.rallyT = Math.max(0.1, stat(c,'heroStat','rallyT',1));
   c.rallyCd = Math.max(0.1, stat(c,'heroStat','rallyCd',1));
   c.heroCrit = Math.min(R.maxCrit,stat(c,'all','crit',STATUS.baseCrit));
-  c.discount = Math.max(R.minPrice, stat(c,'eco','upgradeCost',1));
+  c.discount = Math.max(R.minPrice, stat(c,'eco','upgradeCost',1)) * (buffs?.cheap>0 ? 1-SLOT.cheapOff : 1);
   c.goldChance = clamp(stat(c,'eco','goldChance',COIN.goldChance),0,R.maxGold);
   c.doubleShot = Math.min(R.maxDouble, (c.special.doubleShot ?? 0)*R.doubleShot);
   c.revision++;

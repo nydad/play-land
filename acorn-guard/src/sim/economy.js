@@ -1,11 +1,11 @@
-import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK, SKILL_CHAPTER } from '../data/constants.js';
+import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK, SLOT } from '../data/constants.js';
 import { ENEMIES, TIERS, tierOf } from '../data/enemies.js';
 import { newId, earnMoney, bump, random, dist2, walkable, dec } from './world.js';
 import { removeEnemy, spawn, queueReinforcements, waveHp } from './enemies.js';
 import { payload, areaHit, poison, charge } from './combat.js';
 import { stat } from './perks.js';
-import { towerMemory } from './towers.js';
-import { canStar, giveStar, killFever, startFever } from './luck.js';
+import { reconcilePrices, towerMemory } from './towers.js';
+import { addBuff, killFever, rollSlot, startFever } from './luck.js';
 
 export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25) {
   if (amount<=0) return 0;
@@ -233,18 +233,24 @@ export function vacuum(c) {
   c.s.coins.length=0; earnMoney(c, total); bump(c.s.stats,'collected',total); bump(c.s.stats.chapterStats,'collected',total);
   return total;
 }
-export function crateInterval(c) { return CRATE.minTime+random(c)*(CRATE.maxTime-CRATE.minTime); }
+// The wait to the next supply crate, counted only while a wave is out. The first crate of a run comes sooner.
+export function crateInterval(c,first=false) {
+  const [min,max]=first ? [CRATE.firstMin,CRATE.firstMax] : [CRATE.minTime,CRATE.maxTime];
+  return min+random(c)*(max-min);
+}
 function scatter(c,amount,rain) {
   const angle=random(c)*Math.PI*2, radius=Math.sqrt(random(c))*(rain?3.5:2);
   const {x,z}=c.s.hero;
   drop(c,x+radius*Math.cos(angle),z+radius*Math.sin(angle),amount,0,false,false,rain?5:0.6);
 }
 const rainTicks=Math.round(CRATE.rainTime/DT), rainPeriod=Math.round(CRATE.rainInterval/DT);
-// Crate purses follow the chapter's coin scale (coinMul relative to chapter 1), scaled down by CRATE.scale.
+// 3.0.9: a normal acorn prize is CRATE.purse acorns per wave number at the stage's coin scale (TUNING.coinMul), so a purse
+// keeps pace with what a wave pays (see CRATE). The most a crate can ever pay at once is the big purse.
 export function cratePurse(c,wave,chapter=c.s.chapter) {
-  const mul=c.data.TUNING.coinMul, scale=(mul?.[Math.min(mul.length,chapter)-1]??1)/(mul?.[0]||1);
-  return Math.max(1,Math.round((CRATE.money+CRATE.waveMoney*Math.min(wave,ENDLESS.maxRewardIndex))*CRATE.scale*scale));
+  const mul=c.data.TUNING.coinMul, scale=mul?.[Math.min(mul.length,chapter)-1]??1;
+  return Math.max(1,Math.round(CRATE.purse*Math.max(1,Math.min(wave,ENDLESS.maxRewardIndex))*scale));
 }
+export const crateMaxPurse=(c,wave,chapter)=>cratePurse(c,wave,chapter)*Math.max(CRATE.bigMul,SLOT.jackpotPurse);
 export function validRain(rain,purse) {
   if (rain===null) return true;
   return Number.isInteger(rain.ticks) && rain.ticks>=1 && rain.ticks<=rainTicks &&
@@ -261,42 +267,45 @@ function tickRain(c) {
   }
   if (--rain.ticks===0) c.rain=null;
 }
+// A shower pops out at the hero's feet in CRATE.shower handfuls; a rain falls around him for CRATE.rainTime s (a second rain
+// cannot start while one falls, it pops out as a shower instead).
+function pourAcorns(c,total,rain) {
+  if (rain && !c.rain) { c.rain={ticks:rainTicks,remaining:total}; tickRain(c); return; }
+  const n=CRATE.shower;
+  for (let i=0;i<n;i++) scatter(c,Math.floor(total/n)+Number(i<total%n),false);
+}
+const SKILL_COOLDOWNS=[['honeyCd','honeyReady'],['rallyCd','rallyReady'],['logCd','logReady']];
+// Opens the slot: draws tier and symbol (luck.js rollSlot), pays it at once and tells the UI what the reels land on.
+// prizes: what really arrived, [{kind,amount}] (a capped buff pays only its remaining room).
 function openCrate(c,q) {
-  // A checkpoint saves the crate timer and RNG. Each opening rolls from this stage's rewards.
-  const s=c.s, reel=CRATE.reel.filter(kind=>kind!=='ult' || s.chapter>=SKILL_CHAPTER.ult);
-  let nearest=null, nearestDistance=Infinity;
-  for (const t of s.towers) {
-    if (!canStar(c,t,towerMemory(c,t).base)) continue;
-    const distance=dist2(s.hero,t);
-    if (distance<nearestDistance || (distance===nearestDistance && t.id<nearest.id)) {
-      nearest=t; nearestDistance=distance;
-    }
-  }
-  const eligible=nearest?reel:reel.filter(kind=>kind!=='star');
-  const result=eligible[Math.floor(random(c)*eligible.length)];
-  const purse=cratePurse(c,s.wave.latest);
-  let amount;
-  c.emit('crateRoll',{result,reel:[...reel]});
-  switch (result) {
-    case 'shower':
-      amount=purse;
-      for (let i=0;i<6;i++) scatter(c,Math.floor(purse/6)+Number(i<purse%6),false);
-      break;
+  const s=c.s, {tier,mul,symbol,reel}=rollSlot(c), purse=cratePurse(c,s.wave.latest), prizes=[];
+  const buff=(key,size)=>{ const amount=addBuff(c,key,size); if (amount>0) prizes.push({kind:key,amount}); };
+  const acorns=(count,rain)=>{ pourAcorns(c,count,rain); prizes.push({kind:'acorns',amount:count}); };
+  const fever=duration=>{ startFever(c,duration); prizes.push({kind:'fever',amount:duration}); };
+  switch (symbol) {
+    case 'acorns': acorns(purse*(mul>1 ? CRATE.bigMul : 1),mul>1); break;
+    case 'dmg': case 'rate': case 'range': case 'cheap': buff(symbol,SLOT.size[symbol]*mul); break;
+    case 'fever': fever(FEVER.duration*mul); break;
     case 'ult':
-      amount=1;
       if (s.hero.casting) c.cast.crateCharge=1;
       else charge(c,1);
+      prizes.push({kind:'ult',amount:1});
+      // A big one readies every hero skill too.
+      if (mul>1) {
+        for (const [field,ready] of SKILL_COOLDOWNS) if (s.hero[field]>0) { s.hero[field]=0; c.emit(ready,{}); }
+        prizes.push({kind:'skills',amount:1});
+      }
       break;
-    case 'fever':
-      amount=FEVER.duration; startFever(c); break;
-    case 'star':
-      amount=1; giveStar(c,nearest); break;
-    case 'xp':
-      amount=CRATE.xp*s.hero.xpNext; s.hero.xp+=amount; break;
-    case 'rain':
-      amount=purse; c.rain={ticks:rainTicks,remaining:purse}; tickRain(c); break;
+    case 'jackpot':
+      for (const key of ['dmg','rate','range','cheap']) buff(key,SLOT.size[key]);
+      fever(FEVER.duration);
+      acorns(purse*SLOT.jackpotPurse,true);
+      break;
   }
-  c.emit('crateOpen',{id:q.id,reward:result,amount});
+  if (prizes.some(p=>p.kind==='cheap')) reconcilePrices(c);
+  const amount=symbol==='jackpot' ? prizes.find(p=>p.kind==='acorns').amount : prizes[0]?.amount??0;
+  c.emit('crateRoll',{id:q.id,result:symbol,tier,reel,prizes});
+  c.emit('crateOpen',{id:q.id,reward:symbol,tier,amount});
 }
 export function crates(c) {
   const s=c.s;
@@ -306,7 +315,7 @@ export function crates(c) {
     const spots=c.data.MAP.crateSpots.filter(p=>p.chapter<=s.chapter && dist2(p,s.barn)<=CRATE.range**2 && walkable(c,p.x,p.z));
     if (spots.length) {
       const spot=spots[Math.floor(random(c)*spots.length)], q={id:newId(c),x:spot.x,y:6,z:spot.z,ttl:CRATE.ttl,landed:false};
-      s.crates.push(q); c.emit('crateDrop',{id:q.id,x:q.x,z:q.z});
+      s.crates.push(q); c.emit('crateDrop',{id:q.id,x:q.x,z:q.z,ttl:q.ttl});
     }
   }
   let keep=0;
@@ -316,6 +325,7 @@ export function crates(c) {
     if (q.landed && dist2(q,s.hero)<=CRATE.openR**2) {
       openCrate(c,q);
     } else if (q.ttl) s.crates[keep++]=q;
+    else c.emit('crateExpire',{id:q.id,x:q.x,z:q.z});
   }
   s.crates.length=keep;
 }

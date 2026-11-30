@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { WAVES } from '../src/data/waves.js';
-import { COIN, CRATE, DT, ENDLESS, WAVE } from '../src/data/constants.js';
+import { COIN, CRATE, DT, ENDLESS, SLOT, WAVE } from '../src/data/constants.js';
 import { TUNING } from '../src/data/tuning.js';
 import { practiceSim } from '../src/game/practice.js';
 import { createSaveStore } from '../src/game/save.js';
@@ -115,11 +115,11 @@ test('wave 2 rejects impossible skipped countdown time', () => {
 test('rain needs a future drop and a purse earned by the saved wave', () => {
   const save = practiceSim(4, { seed: 7 }).save(), cp = save.checkpoints.wave;
   const period = Math.round(CRATE.rainInterval / DT);
-  // v1.2: purses follow the chapter's coin scale (coinMul relative to chapter 1), scaled by CRATE.scale.
+  // 3.0.9: purses follow the wave number and the stage's coin scale; a saved rain may hold up to the big purse.
   // A chapter opening also admits a rain still falling from the previous chapter's last wave.
   assert.equal(cp.wave.latestIndex, -1);
-  const purseIn = ch => Math.max(1, Math.round((CRATE.money + CRATE.waveMoney * cp.wave.latest) * CRATE.scale *
-    TUNING.coinMul[ch - 1] / TUNING.coinMul[0]));
+  const purseIn = ch => Math.max(1, Math.round(CRATE.purse * Math.max(1, cp.wave.latest) * TUNING.coinMul[ch - 1])) *
+    Math.max(CRATE.bigMul, SLOT.jackpotPurse);
   const purse = Math.max(purseIn(cp.chapter), purseIn(cp.chapter - 1));
   for (const rain of [{ ticks: 1, remaining: 100 }, { ticks: period - 1, remaining: 1 },
     { ticks: period, remaining: purse + 1 }]) {

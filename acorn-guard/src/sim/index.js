@@ -13,7 +13,7 @@ import { deaths, leaks, coins, crates, crateInterval } from './economy.js';
 import { moveEnemies, abilities, reveal } from './enemies.js';
 import { chapterStats, chapter, nextChapter, finishIntro, startWave, spawner, complete, finishVictory, callState } from './waves.js';
 import { todo } from './todo.js';
-import { tickFever } from './luck.js';
+import { tickFever, noBuffs } from './luck.js';
 export { RULES_VERSION };
 export { PERK_STATS, ownedEffects, stageFor } from './perks.js';
 export { ROLE_TAGS, threatsOf, matchup } from './roles.js';
@@ -182,7 +182,7 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
       magnetR:HERO.magnet,revealR:HERO.reveal,auraR:HERO.auraR,padPlotId:null,padDwell:0,armT:0,swapTowerId:undefined,soldHere:undefined,
       stage:0,honeyCd:0,honeyCdMax:HONEY.cooldown,rallyT:0,rallyCd:0,rallyCdMax:RALLY.cooldown,logCd:0,logPreview:null,logCdMax:LOGROLL.cooldown},
     // traps (v2.1): the leaf traps on the road. Never saved: every wave start lays full stocks again.
-    fever:{gauge:0,t:0},bosses:[],enemies:[],towers:[],projectiles:[],coins:[],crates:[],pools:[],logs:[],traps:[],
+    fever:{gauge:0,t:0},buffs:noBuffs(),bosses:[],enemies:[],towers:[],projectiles:[],coins:[],crates:[],pools:[],logs:[],traps:[],
     plots:map.plots.map(p=>({id:p.id,chapter:p.chapter,x:p.x,z:p.z,padX:p.pad[0],padZ:p.pad[1],towerId:null,paid:0,payCarry:0,open:false,selectedFamily:undefined,
       ...(p.high && {high:true})})),
     perks:{owned:[],offer:null,pending:0,rerolls:PERK_RULE.rerolls},unlocked:[],openPaths:[],
@@ -198,7 +198,7 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
     restore(c,c.cp.wave??c.cp.chapter,'load');
     if (assignId && !c.events.some(e=>e.type==='checkpoint')) c.emit('checkpoint',{kind:c.cp.wave?'wave':'chapter'});
   }
-  else { c.emit('reset',{gen:s.gen,reason:'start'}); c.crateT=crateInterval(c); chapter(c,true); }
+  else { c.emit('reset',{gen:s.gen,reason:'start'}); c.crateT=crateInterval(c,true); chapter(c,true); }
   if (practice && !save && preparePractice) preparePractice(c);
   return {
     state:s, map,

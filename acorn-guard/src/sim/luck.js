@@ -1,12 +1,14 @@
-import { DT, FEVER, LUCK, STAR, PERK_RULE, STATUS, feverKills } from '../data/constants.js';
+import { DT, FEVER, LUCK, STAR, SLOT, SKILL_CHAPTER, PERK_RULE, STATUS, feverKills } from '../data/constants.js';
 import { TOWERS } from '../data/towers.js';
 import { dec, random } from './world.js';
+import { refresh } from './perks.js';
 
-export function startFever(c) {
+// A crate's big fever lasts SLOT.tiers' big multiple; the gauge's own fever is FEVER.duration long.
+export function startFever(c,duration=FEVER.duration) {
   const fever=c.s.fever;
   fever.gauge=0;
-  fever.t=FEVER.duration;
-  c.emit('fever',{on:true,dur:FEVER.duration});
+  fever.t=duration;
+  c.emit('fever',{on:true,dur:duration});
 }
 
 // The gauge needs FEVER.kills[chapter-1] kills and cannot refill while fever runs.
@@ -84,4 +86,41 @@ export function spinStar(c,family,tower=null,base=null) {
     tower.ordinary=!jackpot && result!==trait ? streak+1 : 0;
   }
   return {result,jackpot};
+}
+
+// ---- 3.0.9 supply slot machine (보급 슬롯머신): run-wide buffs ----
+// c.s.buffs: dmg (a fraction added to every tower's damage), rate (added to attack speed), range (metres added to every
+// tower's reach) and cheap (how many more paid upgrades cost SLOT.cheapOff less). They last the whole run, are captured in
+// every checkpoint (a lost wave takes back what the wave brought) and reach the towers through perks.js refresh().
+export const BUFF_KEYS=Object.freeze(['dmg','rate','range','cheap']);
+export const noBuffs=()=>({dmg:0,rate:0,range:0,cheap:0});
+const tidy=n=>Math.round(n*1e6)/1e6;
+export const buffRoom=(c,key)=>tidy(SLOT.cap[key]-(c.s.buffs?.[key]??0));
+// Adds up to `amount` (the cap trims it); returns what was really added.
+export function addBuff(c,key,amount) {
+  const applied=Math.min(amount,buffRoom(c,key));
+  if (!(applied>0)) return 0;
+  const buffs=c.s.buffs??=noBuffs();
+  buffs[key]=tidy(buffs[key]+applied);
+  refresh(c);
+  return applied;
+}
+// One paid upgrade used one charge of the discount.
+export function spendCheap(c) {
+  const buffs=c.s.buffs;
+  if (!(buffs?.cheap>0)) return;
+  buffs.cheap--; refresh(c);
+}
+// The symbols a crate can land on in this stage, in table order: capped buffs leave, the barrage joins with its skill.
+export const slotSymbols=c=>SLOT.symbols.filter(key=>key==='ult' ? c.s.chapter>=SKILL_CHAPTER.ult : !(key in SLOT.cap) || buffRoom(c,key)>0);
+// Two draws, always in this order: the tier, then the symbol (a jackpot ignores its symbol draw, but still takes it, so every
+// later roll keeps its place in the stream). The reel is what the slot spins through, the jackpot symbol last.
+export function rollSlot(c) {
+  const tiers=SLOT.tiers, symbols=slotSymbols(c);
+  let draw=random(c)*tiers.reduce((n,t)=>n+t.weight,0), tier=tiers[tiers.length-1];
+  for (const t of tiers) if ((draw-=t.weight)<0) { tier=t; break; }
+  draw=random(c)*symbols.reduce((n,key)=>n+SLOT.weights[key],0);
+  let symbol=symbols[symbols.length-1];
+  for (const key of symbols) if ((draw-=SLOT.weights[key])<0) { symbol=key; break; }
+  return {tier:tier.id,mul:tier.mul,symbol:tier.id==='jackpot' ? 'jackpot' : symbol,reel:[...symbols,'jackpot']};
 }

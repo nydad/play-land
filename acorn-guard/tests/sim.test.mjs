@@ -13,7 +13,7 @@ import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
-import { COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FLIGHT, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, SKILL_CHAPTER, STATUS, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
+import { COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FLIGHT, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, SKILL_CHAPTER, SLOT, STATUS, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
 import { initWorld, walkable, routes, coverage, position, random } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, reveal, waveHp, queueReinforcements, releaseReinforcements } from '../src/sim/enemies.js';
 import { lay, act, hit, payload, areaHit, dots, poison, startUlt, barrage, projectiles, traps, startLogRoll, previewLog, logs, startHoney, honeyPools, startRally } from '../src/sim/combat.js';
@@ -33,6 +33,22 @@ const sample=(sim,cmd)=>assert.deepEqual(sim.cmd(cmd),{ok:true},JSON.stringify(c
 function ticks(sim,n) { for (let i=0;i<n;i++) assert.equal(sim.step(DT),1); }
 const near=(actual,wanted)=>assert.ok(Math.abs(actual-wanted)<1e-7,actual+' ≠ '+wanted);
 
+// A seed whose draws after `skip` earlier ones make the slot land on tier `tier` and symbol `symbol` (3.0.9 luck.js rollSlot:
+// the tier draw, then the symbol draw over the symbols of the stage; a jackpot ignores the symbol).
+function slotSeed(skip,tier,symbol,chapter=1) {
+  const symbols=SLOT.symbols.filter(key=>key!=='ult' || chapter>=SKILL_CHAPTER.ult);
+  const tierTotal=SLOT.tiers.reduce((n,t)=>n+t.weight,0), symbolTotal=symbols.reduce((n,key)=>n+SLOT.weights[key],0);
+  return seedFor(next=>{
+    for (let i=0;i<skip;i++) next();
+    let draw=next()*tierTotal, tierId=SLOT.tiers.at(-1).id;
+    for (const t of SLOT.tiers) if ((draw-=t.weight)<0) { tierId=t.id; break; }
+    draw=next()*symbolTotal;
+    let key=symbols.at(-1);
+    for (const k of symbols) if ((draw-=SLOT.weights[k])<0) { key=k; break; }
+    return tierId===tier && (tier==='jackpot' || key===symbol);
+  });
+}
+
 test('mixed horde keeps its fixed-tick event and state replay hash',()=>{
   const data=structuredClone(forest);
   data.WAVES=[[wave(...['mouse','ladybug','mole','crow','ant'].map(enemy=>group(enemy,7,'N',0,0.04)))]];
@@ -45,7 +61,9 @@ test('mixed horde keeps its fixed-tick event and state replay hash',()=>{
     digest.update(JSON.stringify(sim.drainEvents()));
     digest.update(JSON.stringify(sim.state));
   }
-  assert.equal(digest.digest('hex'),'99117ca45621ba5f4b454371bc601bb4595b1b96a9c529cb863a4c64d9a217c3');
+  // 3.0.9 re-recorded on purpose: the state gained `buffs` (the supply slot's run-wide buffs). With that field left out the
+  // same run still hashes to the earlier 99117ca4...: nothing else in the event or state stream moved.
+  assert.equal(digest.digest('hex'),'1c35a820af98cf4c8b02008caa06bda88a3619cff6087755f5a74af74505048b');
 });
 
 // Small combat arena using real spatial grids, status clocks, RNG, and projectile
@@ -1239,11 +1257,8 @@ test('crate charge collected during barrage is applied when casting ends',()=>{
   const [x,z]=data.MAP.heroStart, cp=save.checkpoints.wave;
   data.MAP.crateSpots=[{chapter,x,z}];
   cp.crateT=DT; cp.hero.ult=1;
-  const eligible=CRATE.reel.filter(kind=>kind!=='star');
-  cp.rng=seedFor(next=>{
-    for (let i=0;i<4;i++) next(); // Interval, spot and two cone offsets precede roulette.
-    return eligible[Math.floor(next()*eligible.length)]==='ult';
-  });
+  // Interval, spot and two cone offsets precede the slot's two draws; a normal barrage symbol.
+  cp.rng=slotSeed(4,'normal','ult',chapter);
   const sim=createSim({data,save}), h=sim.state.hero;
   Object.assign(h,{x,z});
   sample(sim,{type:'ready'}); ticks(sim,ticksFor(CRATE.fall)-1);
@@ -1717,54 +1732,38 @@ test('each kill rolls one gold or mega tier and drops its full value as collecti
   }
 });
 
-test('crate roulette applies each reward immediately and rain follows the hero for its configured duration',()=>{
-  const order=['shower','ult','fever','star','xp','rain'];
-  for (const [i,result] of order.entries()) {
-    const c=arena(SKILL_CHAPTER.ult), h=c.s.hero;
-    h.xpNext=120;
-    const far=tower(c,'cannon',1,null,h.x-3,h.z), nearTower=tower(c,'sling',1,null,h.x+2,h.z);
-    c.rng=seedFor(next=>Math.floor(next()*order.length)===i);
-    c.s.crates.push({id:99,x:h.x,z:h.z,y:0,landed:true,ttl:10}); crates(c);
-    assert.deepEqual(c.events.find(e=>e.type==='crateRoll'),{type:'crateRoll',result,reel:order});
-    assert.equal(c.s.crates.length,0);
-    if (result==='ult') { near(h.ult,1); assert.equal(h.ultReady,true); }
-    if (result==='fever') near(c.s.fever.t,FEVER.duration);
-    if (result==='xp') near(h.xp,h.xpNext*CRATE.xp);
-    if (result==='star') {
-      assert.equal(nearTower.stars,1); assert.equal(far.stars,0);
-      assert.deepEqual(c.events.find(e=>e.type==='luckyUpgrade'),{type:'luckyUpgrade',towerId:nearTower.id,stars:1});
-    }
-    if (result==='rain') {
-      assert.ok(c.s.coins.length && c.s.coins.every(q=>q.y>=5));
-      h.x+=10;
-      for (let tick=1;tick<Math.round(CRATE.rainTime/DT);tick++) crates(c);
-      assert.equal(c.rain,null);
-      const drops=c.events.filter(e=>e.type==='coinSpawn');
-      assert.equal(drops.length,Math.floor(Math.round(CRATE.rainTime/DT)/Math.round(CRATE.rainInterval/DT))); assert.ok(drops.slice(1).every(e=>Math.hypot(e.x-h.x,e.z-h.z)<=3.5));
-    }
-    if (result==='rain' || result==='shower') assert.equal(c.s.coins.reduce((n,q)=>n+q.value,0),
-      Math.round((CRATE.money+CRATE.waveMoney*c.s.wave.latest)*CRATE.scale));
-  }
+test('a big acorn prize rains around the hero for its configured duration and pays the big purse',()=>{
+  const c=arena(), h=c.s.hero;
+  c.rng=slotSeed(0,'big','acorns');
+  c.s.crates.push({id:99,x:h.x,z:h.z,y:0,landed:true,ttl:10}); crates(c);
+  const purse=Math.max(1,Math.round(CRATE.purse*c.s.wave.latest*c.data.TUNING.coinMul[0]));
+  assert.deepEqual(c.events.find(e=>e.type==='crateRoll'),{type:'crateRoll',id:99,result:'acorns',tier:'big',
+    reel:[...SLOT.symbols.filter(kind=>kind!=='ult'),'jackpot'],prizes:[{kind:'acorns',amount:purse*CRATE.bigMul}]});
+  assert.equal(c.s.crates.length,0);
+  assert.ok(c.s.coins.length && c.s.coins.every(q=>q.y>=5));
+  h.x+=10;
+  for (let tick=1;tick<Math.round(CRATE.rainTime/DT);tick++) crates(c);
+  assert.equal(c.rain,null);
+  const drops=c.events.filter(e=>e.type==='coinSpawn');
+  assert.equal(drops.length,Math.floor(Math.round(CRATE.rainTime/DT)/Math.round(CRATE.rainInterval/DT)));
+  assert.ok(drops.slice(1).every(e=>Math.hypot(e.x-h.x,e.z-h.z)<=3.5));
+  assert.equal(drops.reduce((n,e)=>n+e.value,0),purse*CRATE.bigMul);
 });
-test('crates replay from a saved timer and RNG with the reels available in that stage',()=>{
+test('crates replay from a saved timer and RNG with the symbols available in that stage',()=>{
   for (const chapter of [1,2,3]) {
     const {data,save}=quietStage(chapter,[wave(group('boar',1,'N',1000))]);
     const [x,z]=data.MAP.heroStart, cp=save.checkpoints.wave;
     data.MAP.crateSpots=[{chapter,x,z}];
     cp.crateT=DT;
-    const reel=CRATE.reel.filter(kind=>chapter>=3 || kind!=='ult');
-    // A star remains visible on the reel, but is ineligible on this board without towers.
-    const eligible=reel.filter(kind=>kind!=='star');
-    for (const [index,result] of eligible.entries()) {
-      cp.rng=seedFor(next=>{
-        next(); next(); // The interval and drop location precede the reward draw.
-        return Math.floor(next()*eligible.length)===index;
-      });
+    const reel=[...SLOT.symbols.filter(kind=>chapter>=SKILL_CHAPTER.ult || kind!=='ult'),'jackpot'];
+    for (const result of reel.slice(0,-1)) {
+      cp.rng=slotSeed(2,'normal',result,chapter); // the interval and drop location precede the slot's draws
       const sim=createSim({data,save:JSON.parse(JSON.stringify(save))});
       Object.assign(sim.state.hero,{x,z});
       sample(sim,{type:chapter===1?'skipIntro':'ready'});
       ticks(sim,ticksFor(CRATE.fall));
-      assert.deepEqual(sim.drainEvents().find(e=>e.type==='crateRoll'),{type:'crateRoll',result,reel});
+      const roll=sim.drainEvents().find(e=>e.type==='crateRoll');
+      assert.deepEqual([roll.result,roll.tier,roll.reel],[result,'normal',reel]);
       assert.equal(sim.state.hero.ultReady,result==='ult');
     }
   }
@@ -1955,7 +1954,7 @@ test('bot rerolls follow planned families, all-common offers and lazy play',()=>
 test('rules version 9 round-trips luck state and rejects old rules or invalid saved luck',()=>{
   const save=createSim().save(); assert.equal(RULES_VERSION,14); assert.equal(save.rules,RULES_VERSION);
   for (const rules of [5,6,7,8,11]) assert.throws(()=>createSim({save:{...save,rules}}),/badSave/);
-  for (const change of [cp=>cp.fever.gauge=1.01,cp=>cp.fever.t=FEVER.duration+DT,cp=>cp.feverGrace=-1,
+  for (const change of [cp=>cp.fever.gauge=1.01,cp=>cp.fever.t=FEVER.duration*2+DT,cp=>cp.feverGrace=-1,
     cp=>cp.wave.nextMod='other',cp=>cp.rain={ticks:-1,remaining:10}]) {
     const bad=structuredClone(save); change(bad.checkpoints.wave);
     assert.throws(()=>createSim({save:bad}),/badSave/);

@@ -1440,7 +1440,7 @@ test('barn zero on the boss kill tick takes precedence over victory and perk off
   assert.equal(sim.state.barn.hp,0); assert.equal(sim.state.phase,'lost'); assert.equal(sim.step(0.25),0);
 });
 
-test('all eight stages transition through their public phases and preserve towers and wallet plus gift',()=>{
+test('all twenty stages transition through their public phases and preserve towers and wallet plus gift',()=>{
   const data=quietField(400);
   data.CHAPTERS=CHAPTERS;
   data.WAVES=CHAPTERS.map(ch=>[wave(group(ch.boss,1,'N',2))]);
@@ -1513,7 +1513,7 @@ function clearCardField() {
   return data;
 }
 test('boss bites remove the boss and bear contact ends the run',()=>{
-  for (const {boss:type} of CHAPTERS.slice(0,-1)) {
+  for (const type of [...new Set(CHAPTERS.map(ch=>ch.boss))].filter(boss=>boss!=='bear')) {
     const data=clearCardField();
     data.MAP.paths[0]={...data.MAP.paths[0],points:[[30,40],[34,40]]};
     data.MAP.paths.push({...data.MAP.paths[1],id:'A1',air:true});

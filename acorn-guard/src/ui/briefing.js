@@ -6,6 +6,7 @@ import {MAP} from '../data/map.js';
 import {BOSS_GIMMICK,ENEMY_COUNTERS,SKILL_BRIEF} from '../data/text.js';
 import {TOWERS} from '../data/towers.js';
 import {WAVES} from '../data/waves.js';
+import {isLate,hpRatio,speedRatio} from '../data/late.js';
 import {routes,mergeAt,nearestOnRoute} from '../sim/world.js';
 
 // Chapter briefing rows, read from the wave table: which animals use which road, what works on them
@@ -156,12 +157,19 @@ export function chapterBrief(chapter) {
   const grown=ORDER.find(id=>BURROW_GROWTH.stage[id]===chapter);
   return {
     growthLine:grown ? SIDES[grown]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.' : '',
+    lateLine:lateLine(chapter),
     roads:list.map(({ids,count,...r})=>({...r,animals:ids.map(face)})),
     animals:seen.map(id=>({...face(id),road:firstRoad.get(id),...matchup(id,unlocked)})),
     tiers:tiersOf(seen,chapter),
     boss,finales:bosses.filter(b=>b.last),returning:bosses.filter(b=>!b.last),
     hills:hillsOf(chapter),skills:skillsOf(chapter),merges:mergesOf(chapter),
   };
+}
+// Stages 9-20 (late.js) rise by one rule, so the briefing says how much tougher and faster the animals are than in stage 8.
+export function lateLine(chapter) {
+  if(!isLate(chapter)) return '';
+  const hp=Math.round(hpRatio(chapter)*10)/10,pace=Math.round((speedRatio(chapter)-1)*100);
+  return '동물이 스테이지 8보다 '+hp+'배 튼튼하고 '+pace+'% 빨라요.';
 }
 // Endless has no wave table: the roads of the next wave come from the sim's preview.
 export function endlessBrief(s) {

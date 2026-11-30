@@ -1,7 +1,8 @@
 import { MAP } from '../data/map.js';
 import { TOWERS } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
-import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL, STAR, SKILL_CHAPTER, SLOT } from '../data/constants.js';
+import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL, STAR, SKILL_CHAPTER, SLOT, retryGiftOf } from '../data/constants.js';
+import { endlessStage } from '../data/late.js';
 import { chapter, nextChapter, resetBurrows, firstGlobal, finishIntro, finishVictory, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
 import { MAX_ID, MAX_MONEY, MAX_COUNTER, clone, startPoint } from './world.js';
 import { levels, refresh, xpNext, stageFor } from './perks.js';
@@ -16,6 +17,9 @@ import { starPool, starUps, BUFF_KEYS, noBuffs } from './luck.js';
 // trap replaces the lantern, moles bob on one beat.
 // 12 (v2.2): roads merge into one stem (Y), star upgrades.
 // 13: eight six-wave stages on the compact four-road map.
+// 14: the junction garrisons. 3.0.8 grew the story to twenty stages (late.js) without a new version:
+// stages 1-8 and the endless forest are unchanged, so every rule-14 save, an old stage-8 clear included (it now continues
+// into stage 9), still loads.
 export const RULES_VERSION=14;
 // 3.0.9 (no new rules version): checkpoints may carry `buffs` (the supply slot's run-wide buffs); a save without them has none.
 const MAX_FEVER=Math.max(FEVER.duration,SLOT.feverTime*Math.max(...SLOT.tiers.map(t=>t.mul)));
@@ -153,7 +157,7 @@ function validateCheckpoint(c,cp,sites) {
   } else {
     const repeated = cp.mode==='endless' && w.latest===MAX_COUNTER && w.next===MAX_COUNTER;
     need(whole(w.next,first) && w.latestIndex===w.next-first-(repeated ? 0 : 1));
-    need(cp.mode==='endless'?cp.chapter===c.data.CHAPTERS.length:w.next<first+c.data.WAVES[cp.chapter-1].length);
+    need(cp.mode==='endless'?cp.chapter===endlessStage(c.data.CHAPTERS.length):w.next<first+c.data.WAVES[cp.chapter-1].length);
     need(repeated || w.latest===w.next-1 || (w.latest===0 && w.latestIndex===-1));
   }
   const ch=c.data.CHAPTERS[cp.chapter-1];
@@ -377,7 +381,7 @@ export function restore(c,cp,reason,from) {
     // The n-th retry of the same wave brings n times as much (retryGiftSteps at most). The step rides on
     // the wave's checkpoints (capture) until a later wave is saved.
     const retried=Math.min(WAVE.retryGiftSteps,(cp.retried??0)+1);
-    retryGift=(WAVE.retryGift?.[s.chapter-1]??0)*retried;
+    retryGift=(WAVE.retryGift ? retryGiftOf(s.chapter) : 0)*retried;
     cp=Object.freeze({...cp,difficulty:s.difficulty,money:Math.min(MAX_MONEY,cp.money+retryGift),retried,
       barn:Object.freeze({hp:s.barn.hp,maxHp:s.barn.maxHp})});
   }

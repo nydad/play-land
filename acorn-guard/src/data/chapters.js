@@ -1,7 +1,9 @@
 // tour: the intro camera sweep (view) — each listed lane from its burrow along the road to the
 // barn within `seconds`, before control starts. Chapter 1 sweeps the north lane.
+import { ENEMIES } from './enemies.js';
+import { AUTHORED_STAGES, STORY_STAGES, LATE, setOf, isFinal } from './late.js';
 const tour = (paths, seconds = 5) => ({ paths, seconds });
-export const CHAPTERS = [
+const authored = [
   {
     id: 1, name: '도토리 곳간',
     intro: '겨울이 오기 전, 다람쥐들이 곳간에 도토리를 모았어요. 북쪽 길의 빈 터 옆에서 카드를 눌러 첫 초소를 지어요.',
@@ -59,12 +61,49 @@ export const CHAPTERS = [
   },
   {
     id: 8, weather: 'snow', name: '겨울 곳간',
-    intro: '북쪽 눈밭에서 곰이 몸을 일으켜요. 따뜻한 겨울을 보낼 마지막 도토리를 지켜요.',
-    clear: '곳간 문을 활짝 열어요. 다 같이 나눠 먹을 도토리가 넉넉해요!',
+    intro: '북쪽 눈밭에서 곰이 몸을 일으켜요. 곰이 곳간에 닿기 전에 막아요.',
+    clear: '곰이 도토리를 한 알 먹고 눈 속으로 물러가요. 겨울은 이제부터가 진짜예요.',
     unlock: [], newPaths: [], newEnemies: [],
-    boss: 'bear', gift: 650,
+    boss: 'bear', gift: LATE.giftBase,
   },
-].map(({gift,...ch}) => ({
+];
+
+// Stages 9-20 come from one rule (late.js). The names pair a winter word with a place (4 × 3 = 12 stages); the intro and
+// clear lines rotate through four and five wordings (so a repeated leader set rarely repeats its words) and name the leaders. The last stage ends the run: the bear's
+// words and the festival are the old stage 8 ones.
+const WINTER = ['눈보라 치는', '얼어붙은', '은빛', '깊은 눈 속의'];
+const PLACES = ['숲길', '언덕', '곳간'];
+const batchim = word => (word.charCodeAt(word.length - 1) - 0xAC00) % 28 !== 0;
+const pair = (word, withFinal, without) => word + (batchim(word) ? withFinal : without);
+function leaders(ids) {
+  const names = ids.map(id => ENEMIES[id].name);
+  return names.length === 2 ? pair(names[0], '과 ', '와 ') + names[1] : names.join(', ');
+}
+const INTRO = [
+  who => `${pair(who, '이', '가')} 더 단단해져서 다시 와요. 눈은 아직 그치지 않았어요.`,
+  who => `눈이 더 깊이 쌓였어요. ${pair(who, '이', '가')} 한층 튼튼한 친구들을 데리고 와요.`,
+  who => `바람이 매서워요. ${pair(who, '이', '가')} 이번에는 더 세게 몰려와요.`,
+  who => `밤새 눈이 쌓여 길이 하얗게 덮였어요. ${pair(who, '이', '가')} 다시 곳간을 노려요.`,
+];
+const CLEAR = [
+  '곳간을 잘 지켰어요. 눈 속에서 또 발소리가 들려요.',
+  '이번 무리도 돌려보냈어요. 다음 스테이지는 한결 더 추워요.',
+  '곳간 지붕에 눈이 소복해요. 그래도 아직 끝이 아니에요.',
+  '눈보라가 잠깐 잦아들어요. 곳간 앞에 도토리 향이 퍼져요.',
+  '친구들이 서로 어깨를 두드려요. 겨울은 아직 길어요.',
+];
+function lateStage(id) {
+  const set = authored[setOf(id) - 1], k = id - AUTHORED_STAGES - 1;
+  const bosses = set.bosses ?? [set.boss];
+  const base = { id, weather: 'snow', unlock: [], newPaths: [], newEnemies: [], bosses,
+    gift: LATE.giftBase + LATE.giftStep * (id - AUTHORED_STAGES) };
+  if (isFinal(id)) return { ...base, name: '겨울잠 전날 밤',
+    intro: '대왕 곰이 겨울잠을 앞두고 마지막으로 찾아와요. 따뜻한 겨울을 보낼 마지막 도토리를 지켜요.',
+    clear: '곳간 문을 활짝 열어요. 다 같이 나눠 먹을 도토리가 넉넉해요!' };
+  return { ...base, name: WINTER[k % WINTER.length] + ' ' + PLACES[k % PLACES.length],
+    intro: INTRO[k % INTRO.length](leaders(bosses)), clear: CLEAR[k % CLEAR.length] };
+}
+export const CHAPTERS = [...authored, ...Array.from({ length: STORY_STAGES - AUTHORED_STAGES }, (_, i) => lateStage(AUTHORED_STAGES + 1 + i))].map(({gift,...ch}) => ({
   buildTime: 6, countdown: 5, tour: tour(['N','E','W','S']), bosses: ch.bosses ?? [ch.boss], ...ch,
   boss: ch.bosses?.[0] ?? ch.boss,
   // Keep the gift after the boss in serialized chapters.

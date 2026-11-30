@@ -2,6 +2,7 @@ import { ENEMIES } from '../data/enemies.js';
 import { BURROW_GROWTH, grownAt, growthEscorts } from '../data/burrows.js';
 import { TOWER_ORDER } from '../data/towers.js';
 import { DT, ENDLESS, WAVE, COIN, PERK_RULE } from '../data/constants.js';
+import { endlessStage } from '../data/late.js';
 import { spawn, releaseReinforcements, waveHp, enemyHp } from './enemies.js';
 import { clearBonus, vacuum } from './economy.js';
 import { MAX_COUNTER, addMoney, earnMoney, dec, random, clone, startPoint } from './world.js';
@@ -16,12 +17,13 @@ const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar'
 // ENDLESS.lapCount more animals (capped at maxLaps) on top of the endless HP growth and boss growth.
 function endlessSpec(c,k) {
   // A one-chapter test forest has no story arc to replay; it keeps the random endless mix.
-  const chapters=c.data.WAVES, story=chapters.flat();
+  // Only the authored stages replay: stages 9-20 are not part of the endless cycle (late.js).
+  const stages=endlessStage(c.data.CHAPTERS.length), chapters=c.data.WAVES.slice(0,stages), story=chapters.flat();
   if (chapters.length<2 || !story.length) return randomSpec(c,k);
   const lap=Math.floor((k-1)/story.length);
   let local=(k-1)%story.length, ch=0;
   while (ch<chapters.length-1 && local>=chapters[ch].length) local-=chapters[ch++].length;
-  const t=c.data.TUNING, last=c.data.CHAPTERS.length-1;
+  const t=c.data.TUNING, last=stages-1;
   const count=(t.countMul[ch]??1)/(t.countMul[last]??1)*(1+ENDLESS.lapCount*Math.min(lap,ENDLESS.maxLaps));
   const gap=(t.intervalMul?.[ch]??1)/(t.intervalMul?.[last]??1);
   const wave=chapters[ch][local];

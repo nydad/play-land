@@ -6,12 +6,13 @@ import {PERKS} from '../data/perks.js';
 import {art,button,el,keepTogether,number} from './dom.js';
 import {PACES,checkAdminPassword,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord} from './share.js';
 import {SYNERGIES} from '../data/synergies.js';
-import {CRATE,ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE} from '../data/constants.js';
+import {CRATE,ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE,retryGiftOf} from '../data/constants.js';
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,strongLine,weakLine,threatExamples} from './counters.js';
 import {ownedCards,perkCopy} from './perk-effects.js';
 import {feverNotice,feverFill} from './luck.js';
 import {SIDES,briefCounter,chapterBrief,endlessBrief,hillRange,roadNames,siteLine,tierColor} from './briefing.js';
 import {PLAY_LAND} from '../site.js';
+import {AUTHORED_STAGES} from '../data/late.js';
 
 export const eliteIntro=()=>ENEMY_INTRO.elite || '왕관 쓴 정예 · 네 배 튼튼해요 · 도토리도 세 배예요';
 export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-ENDLESS.offset);
@@ -149,6 +150,7 @@ export function makeScreens(overlay, game, api) {
     const r=button('이 기기 기록',recordBook,'ag-secondary');
     const chapters=best.times.filter(t=>t!=null).length;
     if(best.total!=null) r.append(el('small','','전체 시간 · '+clock(best.total)));
+    else if(best.legacyTotal8!=null) r.append(el('small','','이전 8스테이지 · '+clock(best.legacyTotal8)));
     else if(best.legacyTotal!=null) r.append(el('small','','이전 5스테이지 · '+clock(best.legacyTotal)));
     else if(best.endless) r.append(el('small','','끝없는 숲 · 웨이브 '+best.endless));
     else if(chapters) r.append(el('small','','스테이지 '+chapters+' 클리어'));
@@ -196,7 +198,7 @@ export function makeScreens(overlay, game, api) {
   }
   function recordBook() {
     open('records','이 기기 최고 기록');
-    const groups=Object.entries(records()).filter(([,r])=>r.times.some(t=>t!=null) || r.endless || r.total!=null || r.legacyTotal!=null || r.legacyTimes?.some(t=>t!=null));
+    const groups=Object.entries(records()).filter(([,r])=>r.times.some(t=>t!=null) || r.endless || r.total!=null || r.legacyTotal!=null || r.legacyTotal8!=null || r.legacyTimes?.some(t=>t!=null));
     if(groups.length) {
       const table=el('table','ag-record-table');
       const header=table.createTHead().insertRow();
@@ -213,6 +215,7 @@ export function makeScreens(overlay, game, api) {
       for(let i=1;i<=CHAPTERS.length;i++) row('스테이지 '+i+' MVP',groups.map(([,r])=>r.stageMvps?.[i]),m=>TOWERS[m.family].name);
       for(let i=0;i<5;i++) row('이전 기록 · 스테이지 '+(i+1),groups.map(([,r])=>r.legacyTimes?.[i]),clock);
       row('이전 5스테이지 전체 시간',groups.map(([,r])=>r.legacyTotal),clock);
+      row('이전 8스테이지 전체 시간',groups.map(([,r])=>r.legacyTotal8),clock);
       row('전체 시간',groups.map(([,r])=>r.total),clock);
       row('끝없는 숲',groups.map(([,r])=>r.endless || null),wave=>'웨이브 '+wave);
       panel.append(table);
@@ -534,9 +537,12 @@ export function makeScreens(overlay, game, api) {
     }
     const tip=(id,text)=>{const n=el('p','ag-brief-tip');n.append(art(id),text);part(n);};
     body.append(el('p','',endless?'숲길이 모두 열렸어요. 몇 번째 무리까지 지킬 수 있을까요?':STORY.chapters[s.chapter-1].intro),parts);
+    // The site tip reads the sim's plots. Every site is open from stage 4 on, so stages 5-20 have none: a late stage only
+    // gets tougher (briefing.js lateLine).
     const sites=endless ? '' : siteLine(s);
     if(sites) tip('sling',sites);
     if(brief.growthLine) tip('branch',brief.growthLine);
+    if(brief.lateLine) tip('bear',brief.lateLine);
     if(brief.roads.length) {
       head(endless?'다음 무리가 오는 길':'이번 스테이지의 길');
       const roads=el('div','ag-roads');
@@ -565,7 +571,8 @@ export function makeScreens(overlay, game, api) {
       '동쪽 굽이(N6)와 서쪽 굽이(W1) 중 무리가 많은 길을 먼저 지켜요.',
       '동쪽 굽이(E2)와 남쪽 길목(S2)에 초소를 더 세울 수 있어요.'];
     // The advice names sites by id; it is left out while one of them is not open in this run (the sim's own plots).
-    const spoken=advice[s.chapter-1],named=[...(spoken ?? '').matchAll(/\b([A-Z]\d)\b/g)];
+    // Stages 9-20 have no site to name (all 21 have been open since stage 4): they say what to do with what is left.
+    const spoken=advice[s.chapter-1] ?? (s.chapter>AUTHORED_STAGES ? '빈 터가 있으면 초소를 먼저 채우고, 남는 도토리로 별을 올려요.' : ''),named=[...spoken.matchAll(/\b([A-Z]\d)\b/g)];
     if(!endless && spoken && named.every(m=>s.plots?.find(p=>p.id===m[1])?.open ?? true)) tip('arrow',spoken);
     const counter=briefCounter(brief,s.unlocked);
     if(counter) tip(counter.family,counter.text);
@@ -654,7 +661,7 @@ export function makeScreens(overlay, game, api) {
     // v2.1: the n-th retry of the same wave brings n times the supply (retryGiftSteps at most), as restore() pays
     // it; the wave checkpoint counts the retries so far.
     const retried=Math.min(WAVE.retryGiftSteps ?? 1,(api.checkpoints?.()?.wave?.retried ?? 0)+1);
-    const gift=(WAVE.retryGift?.[s.chapter-1] ?? 0)*retried;
+    const gift=(WAVE.retryGift ? retryGiftOf(s.chapter) : 0)*retried;
     if(!endless) retryWave.append(el('small','',gift?'곳간을 절반까지 채우고 도토리 '+gift+'개도 드려요':'곳간을 절반까지 채워 드려요'));
     panel.append(retryWave,
       button(endless?'처음부터 다시':'이 스테이지 처음부터',endless?()=>{

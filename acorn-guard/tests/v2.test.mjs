@@ -7,6 +7,7 @@ import { createBot } from '../src/sim/bot.js';
 import { MAP } from '../src/data/map.js';
 import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
+import { setOf } from '../src/data/late.js';
 import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES, TIERS, TIER_TRAIT, tierOf, tierName } from '../src/data/enemies.js';
@@ -567,7 +568,9 @@ test('v2.1 boss gimmicks: the mole king buries three towers and flanks, the crow
 });
 
 test('returning mid-stage bosses follow the mapped escorts and use the return scale', () => {
-  const expected=[[],[],['moleking'],['moleking'],[],['moleking'],['crowking'],['kingbeetle']];
+  const authored=[[],[],['moleking'],['moleking'],[],['moleking'],['crowking'],['kingbeetle']];
+  // Stages 9-20 return the bosses of the authored stage whose waves they play.
+  const expected=WAVES.map((_,i)=>authored[setOf(i+1)-1]);
   WAVES.forEach((waves,i)=>assert.deepEqual(waves.slice(0,-1).flatMap(w=>w.groups.filter(g=>ENEMIES[g.enemy].boss).map(g=>g.enemy)),expected[i]));
   const c=arena(3); c.data.CHAPTERS=CHAPTERS; c.data.WAVES=WAVES;
   const king=spawn(c,'moleking','N',16);

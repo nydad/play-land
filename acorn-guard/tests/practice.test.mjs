@@ -8,10 +8,11 @@ import { PERKS } from '../src/data/perks.js';
 import { MAP } from '../src/data/map.js';
 import { TOWERS, levelCost } from '../src/data/towers.js';
 import { TUNING } from '../src/data/tuning.js';
+import { AUTHORED_STAGES, STORY_STAGES } from '../src/data/late.js';
 import { WAVES } from '../src/data/waves.js';
 import { createSim } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
-import { COIN, DT, ENDLESS, WAVE } from '../src/data/constants.js';
+import { COIN, DT, ENDLESS, WAVE, retryGiftOf } from '../src/data/constants.js';
 
 // The `?chapter=N` practice jump rebuilds prior purchases. Every persisted
 // field the loader requires (wave modifiers, luck and depth state) must be
@@ -43,16 +44,18 @@ test('each stage resumes at its own opening and retry retains investments', () =
     assert.deepEqual(restored.save().checkpoints.wave.towers, cp.towers);
     restored.state.phase = 'lost';
     assert.equal(restored.cmd({type:'retry', from:'wave'}).ok, true);
-    assert.equal(restored.state.money, cp.money + WAVE.retryGift[stage.id - 1]);
+    assert.equal(restored.state.money, cp.money + retryGiftOf(stage.id));
     assert.ok(restored.state.money > cp.money);
     const bot = createBot(restored);
     for (let tick = 0; tick < 300; tick++) { bot.tick(DT); restored.step(DT); }
     nextWave += WAVES[stage.id - 1].length;
   }
+  // The endless forest keeps stage 8's board and numbers its waves after the eight authored stages' 48 (late.js).
   const endless = createSim({mode:'endless', seed:7});
-  assert.equal(endless.state.chapter, CHAPTERS.length);
-  assert.equal(ENDLESS.offset + 1, nextWave);
-  assert.equal(endless.save().checkpoints.wave.wave.next, nextWave);
+  assert.equal(endless.state.chapter, AUTHORED_STAGES);
+  assert.equal(ENDLESS.offset + 1, 1 + WAVES.slice(0, AUTHORED_STAGES).reduce((n, w) => n + w.length, 0));
+  assert.equal(nextWave, 1 + WAVES.reduce((n, w) => n + w.length, 0));
+  assert.equal(endless.save().checkpoints.wave.wave.next, ENDLESS.offset + 1);
   assert.equal(createSim({save:endless.save()}).state.mode, 'endless');
 });
 
@@ -212,14 +215,46 @@ test('a full field holds scheduled animals in the burrow and releases them when 
 });
 
 test('practice stages 1–8 open sites with their clearings, follow the garrison plan and earn late stars',()=>{
-  assert.equal(CHAPTERS.length,8);
-  for (let stage=1;stage<=8;stage++) {
+  assert.equal(CHAPTERS.length,STORY_STAGES);
+  for (let stage=1;stage<=AUTHORED_STAGES;stage++) {
     const sim=practiceSim(stage,{seed:1}), s=sim.state;
     // No per-stage count: eleven sites in the first clearing, then the east (6), west (2) and south (2) forests.
     assert.equal(s.plots.filter(p=>p.open).length,[11,17,19,21,21,21,21,21][stage-1]);
     assert.equal(s.towers.length,(stage-1)*2);
     for (const t of s.towers) assert.ok(s.plots.some(p=>p.id===t.plotId && p.chapter<stage));
     if (stage>=6) assert.ok(s.towers.some(t=>t.starUps.some(r=>r.result && r.jackpot===false)));
+  }
+});
+
+test('the endless forest after stage 20 is still stage 8\'s forest: its board, HP, replay and wave numbers',()=>{
+  const sim = createSim({mode:'endless', seed:3}), s = sim.state;
+  assert.equal(s.chapter, AUTHORED_STAGES);
+  assert.equal(s.openPaths.length, 4);
+  assert.equal(s.wave.next, ENDLESS.offset + 1);
+  assert.equal(ENDLESS.offset, 48);
+  // Wave 1 replays story wave 1 (mice on the north road, and all four mouths' escorts); a lap is 48 waves, not 120.
+  const roads = rows => rows.map(r => r.pathId + ':' + r.enemies.join('+'));
+  const first = roads(s.wave.preview);
+  assert.equal(first[0], 'N:mouse+ant+crow');
+  assert.equal(s.wave.preview.length, 4);
+  // HP: growth^(wave + 7) × stage 8's multiplier (a swarm wave ×0.6), as before the story grew to twenty stages.
+  sim.cmd({type:'skipIntro'});
+  for (let i = 0; i < 60 * 40 && s.wave.latest < ENDLESS.offset + 1; i++) sim.step(DT);
+  assert.equal(s.wave.latest, ENDLESS.offset + 1);
+  const expected = WAVE.growth ** (1 + ENDLESS.hpOffset) * TUNING.chapterHpMul[AUTHORED_STAGES - 1] * (s.wave.mod === 'swarm' ? 0.6 : 1);
+  assert.ok(Math.abs(s.wave.hpMul - expected) < 1e-9);
+});
+
+test('practice stages 9–20 open every site, fill the five last sites one a stage and keep adding stars',()=>{
+  let stars=0;
+  for (let stage=AUTHORED_STAGES+1;stage<=STORY_STAGES;stage++) {
+    const s=practiceSim(stage,{seed:1}).state;
+    assert.equal(s.chapter,stage);
+    assert.equal(s.plots.filter(p=>p.open).length,21);
+    assert.equal(s.towers.length,Math.min(21,16+Math.max(0,stage-9)));
+    const earned=s.towers.reduce((n,t)=>n+t.starUps.length,0);
+    assert.ok(earned>=stars,'stage '+stage+' keeps the stars of the stage before');
+    stars=earned;
   }
 });
 

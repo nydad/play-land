@@ -18,7 +18,9 @@ import { MAP } from '../src/data/map.js';
 import { routes, coverage } from '../src/sim/world.js';
 import { ENDLESS, HIGH_GROUND, TRAP, WAVE } from '../src/data/constants.js';
 import { TUNING } from '../src/data/tuning.js';
-import { TARGETS, SNAPSHOTS, measurements, lazyPass, carryPass, stageMinutes, campaignMinutes } from '../tools/targets.mjs';
+import { AUTHORED_STAGES, STORY_STAGES, LATE, setOf } from '../src/data/late.js';
+import { chapterBrief } from '../src/ui/briefing.js';
+import { TARGETS, SNAPSHOTS, measurements, lazyPass, carryPass, stageMinutes, stageMinutesOf, campaignMinutes, fullCampaignMinutes } from '../tools/targets.mjs';
 
 test('production map, waves, chapters, perks, copy and tuning satisfy the content validator',()=>{
   assert.deepEqual(validateData(),[]);
@@ -211,15 +213,56 @@ test('pressure validator rejects flat exposure-adjusted health even with six wav
   assert.ok(checkWaves(waves).some(msg=>msg.includes('front HP share')));
 });
 
+test('stages 9–20 rise by one rule over the wave sets of stages 5–8 and end with the bear',()=>{
+  assert.equal(CHAPTERS.length,STORY_STAGES); assert.equal(WAVES.length,STORY_STAGES);
+  const start=stage=>WAVE.growth**(6*(stage-1))*TUNING.chapterHpMul[stage-1];   // animal HP multiplier at a stage's first wave
+  const kinds=w=>new Set(w.groups.map(g=>g.enemy).filter(e=>e!=='glider'));
+  const total=w=>w.groups.reduce((n,g)=>n+g.count,0);
+  assert.deepEqual([9,10,11,12,13,14,15,16,17,18,19,20].map(setOf),[5,6,7,5,6,7,5,6,7,5,6,8]);
+  for (let stage=AUTHORED_STAGES+1;stage<=STORY_STAGES;stage++) {
+    const set=setOf(stage), ch=CHAPTERS[stage-1], i=stage-1;
+    // HP: 16% a stage from stage 8's start (the multipliers keep four digits); pace +1.2% of stage 8's a stage.
+    assert.ok(Math.abs(start(stage)/start(stage-1)/LATE.hpRise-1)<1e-3,'HP rise at stage '+stage);
+    assert.ok(Math.abs(TUNING.speedMul[i]/TUNING.speedMul[AUTHORED_STAGES-1]-(1+LATE.speedRise*(stage-AUTHORED_STAGES)))<2e-3);
+    for (const key of ['tempo','coinMul','countMul','intervalMul','ultCost']) assert.equal(TUNING[key][i],TUNING[key][AUTHORED_STAGES-1],key);
+    // Every stage names a boss lineup of its wave set; only the last one is the bear's.
+    assert.deepEqual(ch.bosses,CHAPTERS[set-1].bosses); assert.equal(ch.boss,CHAPTERS[set-1].boss);
+    assert.deepEqual(WAVES[i].at(-1).groups.filter(g=>ENEMIES[g.enemy].boss).map(g=>g.enemy),ch.bosses);
+    assert.equal(ch.bosses.includes('bear'),stage===STORY_STAGES);
+    assert.equal(ch.weather,'snow'); assert.deepEqual(ch.unlock,[]); assert.deepEqual(ch.newPaths,[]); assert.deepEqual(ch.newEnemies,[]);
+    assert.equal(ch.gift,LATE.giftBase+LATE.giftStep*(stage-AUTHORED_STAGES));
+    assert.ok(ch.name.length>=4 && ch.intro.length>10 && ch.clear.length>10);
+    // The wave set's animals all come back (the winter shell trade may add snails), with more gliders and head count as stages rise.
+    WAVES[i].forEach((w,j)=>{
+      for (const kind of kinds(WAVES[set-1][j])) assert.ok(kinds(w).has(kind),'stage '+stage+' wave '+(j+1)+' keeps the '+kind);
+      assert.equal(w.groups.filter(g=>g.escort).length,8);
+    });
+    if (stage>AUTHORED_STAGES+3) WAVES[i].forEach((w,j)=>assert.ok(total(w)>total(WAVES[i-3][j]),'head count of stage '+stage+' wave '+(j+1)));
+  }
+  assert.equal(new Set(CHAPTERS.map(ch=>ch.name)).size,STORY_STAGES);
+  assert.deepEqual(CHAPTERS.at(-1).bosses,['bear']);
+  // The last stage ends the run with the bear's own words and the festival; stage 8 now only sends the bear away.
+  assert.notEqual(CHAPTERS[AUTHORED_STAGES-1].clear,CHAPTERS.at(-1).clear);
+  assert.equal(CHAPTERS[AUTHORED_STAGES-1].boss,'bear');
+});
+
+test('a late stage names how much tougher its animals are than stage 8',()=>{
+  assert.equal(chapterBrief(8).lateLine,'');
+  assert.equal(chapterBrief(9).lateLine,'동물이 스테이지 8보다 1.2배 튼튼하고 1% 빨라요.');
+  assert.equal(chapterBrief(20).lateLine,'동물이 스테이지 8보다 5.9배 튼튼하고 14% 빨라요.');
+});
+
 test('recorded normal snapshots clear the density, barn, duration and midgame packet checks',()=>{
   assert.equal(SNAPSHOTS.length,CHAPTERS.length);
   const within=(value,[min,max])=>value>=min && value<=max;
+  // Stages 9-20 have no recorded snapshot until the final simulation pass of 3.0.8 (targets.mjs).
   for (const [i,sample] of SNAPSHOTS.entries()) {
+    if (!sample) { assert.ok(i>=AUTHORED_STAGES); continue; }
     assert.ok(sample.killsMin>=TARGETS[i].killsMin && sample.peak<=WAVE.fieldLimit);
     assert.ok(within(sample.barn,TARGETS[i].barn) && within(sample.minutes,stageMinutes));
     if (i>=2 && i<=5) assert.ok(sample.packetWindows>0 && sample.quietWindows>0);
   }
-  assert.ok(within(SNAPSHOTS.reduce((sum,s)=>sum+s.minutes,0),campaignMinutes));
+  assert.ok(within(SNAPSHOTS.slice(0,AUTHORED_STAGES).reduce((sum,s)=>sum+s.minutes,0),campaignMinutes));
 });
 
 test('lazy stage one needs 30 barn and both real lazy handoffs cost at least 60 barn',()=>{

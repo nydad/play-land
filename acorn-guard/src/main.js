@@ -113,7 +113,8 @@ function boot() {
     const cp = saved?.checkpoint;
     const forest = endlessSaveInfo();
     const bests = records();
-    const endlessUnlocked = Object.values(bests).some(row => row.total !== null);
+    // Whoever beat the old eight-stage story keeps the forest (3.0.8: it now opens after stage 20).
+    const endlessUnlocked = Object.values(bests).some(row => row.total !== null || row.legacyTotal8 != null);
     return { hasSave: !!cp, saveInfo: cp ? {
       chapter: saved.sim.state.chapter,
       waveIndex: cp.cleared ? 0 : cp.wave.latestIndex + 1, difficulty: saved.sim.state.difficulty,

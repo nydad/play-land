@@ -2,6 +2,7 @@ import { CHAPTERS } from './chapters.js';
 import { growthEscorts } from './burrows.js';
 import { ENEMIES, storyHealth, bossScale } from './enemies.js';
 import { TUNING, roadFactor, waveGrowth } from './tuning.js';
+import { AUTHORED_STAGES, STORY_STAGES, LATE, isLate, setOf, gliderCount } from './late.js';
 
 // Each line specifies when its first and last animal leave the burrow, in seconds.
 // Ants march shoulder to shoulder, so their last spawn follows from their count.
@@ -116,6 +117,8 @@ const authored = [
 
 // Source coordinates are one-based. The additional stage-seven mix revisits the split
 // sky/armour escort from the south road. Finale bosses replace the source's boss.
+// Stages 9-20 play the course row and tables of the authored stage setOf(stage) (5, 6, 7, 5, ... and the bear's 8 for the last)
+// with their own stage number for tiers, head counts and HP (late.js).
 const course = [
   [[1,1],[1,2],[1,3],[1,5],[1,7],[1,8]],
   [[2,1],[2,2],[2,4],[2,6],[2,9],[2,10]],
@@ -135,7 +138,7 @@ export const fronts = stage => [compass.slice(0,stage).filter((_,i)=>i%2===0),
   compass.slice(0,stage).filter((_,i)=>i%2===1)].filter(side=>side.length);
 
 function arrange(source, stage, local) {
-  const i=stage-1, finale=local===5, ch=CHAPTERS[i];
+  const i=stage-1, set=setOf(stage)-1, finale=local===5, ch=CHAPTERS[i];
   const sides=fronts(stage), roads=sides.flat(), load=Object.fromEntries(roads.map(id=>[id,0]));
   const groups=[], bosses=finale ? ch.bosses : source.groups.filter(g=>ENEMIES[g.enemy].boss).map(g=>g.enemy);
   const finalRoads=[['N'],['E'],['W'],['S'],['N','E'],['W','S'],['E','S','N'],['N']];
@@ -150,18 +153,18 @@ function arrange(source, stage, local) {
     load[g.path]+=g.count*hp;
   }
   bosses.forEach((enemy,n)=>{
-    const path=finale ? finalRoads[i][n] : source.groups.find(g=>g.enemy===enemy).path;
+    const path=finale ? finalRoads[set][n] : source.groups.find(g=>g.enemy===enemy).path;
     // The three-leader finale opens immediately so the last leader still gets a full approach.
     const solo=finale ? ({2:26,4:2}[stage] ?? 23) : 23;
-    const at=bosses.length===3 ? 12.5*n : bosses.length===2 ? (stage===5 ? 3.5 : 6)+13*n : solo;
+    const at=bosses.length===3 ? 12.5*n : bosses.length===2 ? (set===4 ? 3.5 : 6)+13*n : solo;
     place(boss(enemy,path,at));
   });
   const escort=source.groups.filter(g=>!ENEMIES[g.enemy].boss);
   const light=g=>g.enemy==='mouse' || g.enemy==='ant';
   const hard=escort.filter(g=>!light(g) && !g.pack), raw=hard.reduce((n,g)=>n+g.count,0);
-  const target=headcounts[i]+(local-2)*8, fixed=escort.filter(g=>g.pack);
+  const target=headcounts[set]+(local-2)*8+(isLate(stage) ? LATE.headcountRise*(stage-AUTHORED_STAGES) : 0), fixed=escort.filter(g=>g.pack);
   fixed.forEach(g=>place({...g,delay:18}));
-  const files=hard.map(g=>({...g,count:Math.max(1,Math.round(target*hardShare[i]*g.count/raw)),
+  const files=hard.map(g=>({...g,count:Math.max(1,Math.round(target*hardShare[set]*g.count/raw)),
     elite:g.elite}));
   // On the winter roads, trade some fast fliers and rollers for shell columns.
   // The mixed defence can focus its anti-air while cannon and mirror work the heavier front.
@@ -173,7 +176,7 @@ function arrange(source, stage, local) {
     }
     files.push(...shells);
   }
-  if (stage===8 && local>=4) {
+  if (stage>=AUTHORED_STAGES && local>=4) {
     const crown=(type,count)=>{
       const file=files.find(g=>g.enemy===type && !g.elite);
       if (!file) return;
@@ -271,9 +274,9 @@ function arrange(source, stage, local) {
   if (finale && bosses.length>1) tip='대장들이 다른 굴에서 차례로 나와요. 첫 대장을 막는 동안 다음 길도 살펴요.';
   const regroup=stage>=3 && stage<=6;
   const collectionSeconds=regroup && local===3 ? (stage<5 ? 4.1 : 5) : 0;
-  if (stage>=5) groups.push({...line('glider',compass[(stage-5+local)%compass.length],stage-3,local===0 ? 0 : 8,14),bonusXp:true});
+  if (stage>=5) groups.push({...line('glider',compass[(stage-5+local)%compass.length],gliderCount(stage),local===0 ? 0 : 8,14),bonusXp:true});
   groups.push(...growthEscorts(stage,local));
   if (collectionSeconds) for (const g of groups) g.delay+=collectionSeconds/TUNING.tempo[i];
   return {...source,...(collectionSeconds && {collectionSeconds}),...(stage>1 && {firstHeavy:local%2===0}),...(regroup && local===2 && {collectAfter:true}),groups:groups.filter(g=>g.count),...(tip && {tip}),...(i===1 && local===3 && {crunch:'pincer'})};
 }
-export const WAVES=course.map((stage,i)=>stage.map(([c,w],j)=>arrange(authored[c-1][w-1],i+1,j)));
+export const WAVES=Array.from({length:STORY_STAGES},(_,i)=>course[setOf(i+1)-1].map(([c,w],j)=>arrange(authored[c-1][w-1],i+1,j)));

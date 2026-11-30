@@ -1,7 +1,8 @@
 import { stageDigest } from './stage-digest.mjs';
 import { practiceSim } from '../src/game/practice.js';
 import { roadHealth, validFrontShare } from '../src/sim/waves.js';
-import { SNAPSHOTS, measurements, TARGETS, stageMinutes, campaignMinutes, lazyPass, carryPass } from './targets.mjs';
+import { SNAPSHOTS, measurements, TARGETS, stageMinutesOf, campaignMinutes, fullCampaignMinutes, lazyPass, carryPass } from './targets.mjs';
+import { AUTHORED_STAGES, STORY_STAGES, setOf } from '../src/data/late.js';
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { MAP } from '../src/data/map.js';
@@ -33,6 +34,8 @@ const enemies = ENEMIES ?? Object.fromEntries([...Object.entries(baseHp).map(([i
 const families = ['sling','cannon','trap','fountain','hive','shroom','mirror'];
 const finales = [['boar'],['moleking'],['crowking'],['kingbeetle'],['boar','moleking'],
   ['crowking','kingbeetle'],['boar','moleking','crowking'],['bear']];
+// Stages 9-20 close with the lineup of the authored stage whose waves they play (late.js).
+const finaleOf = i => finales[setOf(i+1)-1];
 const decorKinds = ['mapleOrange','mapleRed','mapleYellow','pine','bush','rock','mushroom','bigMushroom',
   'leafPile','fence','hut','windmill','flowers','lantern','bunting'];
 const statNames = {
@@ -348,12 +351,15 @@ export function pressureIndex(waves=WAVES,tuning=TUNING,summaries=SNAPSHOTS) {
     return total/minutes/(army*mean/60.9);
   });
 }
+// A stage without recorded measurements (the late stages 9-20 until the final simulation pass of 3.0.8 records them) is not
+// held to its snapshot yet; its data is still checked by checkWaves, checkChapters and checkTuning.
 export function checkPressure(waves=WAVES,tuning=TUNING) {
   const indices=pressureIndex(waves,tuning);
-  const errors=indices.flatMap((index,i)=>!Number.isFinite(index) || index<=0 || (i && index<indices[i-1]*1.1) ?
+  const errors=indices.flatMap((index,i)=>!SNAPSHOTS[i] ? [] : !Number.isFinite(index) || index<=0 || (i && index<indices[i-1]*1.1) ?
     ['stage '+(i+1)+' exposure-adjusted pressure '+index.toFixed(2)+' (previous '+indices[i-1]?.toFixed(2)+')'] : []);
   for (let i=0;i<waves.length;i++) {
     const stage=i+1, target=TARGETS[i], summary=SNAPSHOTS[i];
+    if (!summary) continue;
     const rows=measurements.filter(r=>r.stage===stage);
     if (rows.length!==2 || ![1,2].every(seed=>rows.some(r=>r.seed===seed))) {
       errors.push('stage '+stage+' needs two measured seeds'); continue;
@@ -383,22 +389,23 @@ export function checkPressure(waves=WAVES,tuning=TUNING) {
             row.carry.openingIncome!==source.closedIncome || row.carry.peak>WAVE.fieldLimit || !carryPass(row.carry))
           errors.push('stage '+stage+' seed '+row.seed+' lazy carry');
       }
-      if (!(row.killsMin>=target.killsMin && row.minutes>=stageMinutes[0] && row.minutes<=stageMinutes[1]))
+      if (!(row.killsMin>=target.killsMin && row.minutes>=stageMinutesOf(stage)[0] && row.minutes<=stageMinutesOf(stage)[1]))
         errors.push('stage '+stage+' seed '+row.seed+' density or duration');
       if (!row.cleared || row.peak>WAVE.fieldLimit ||
         (stage>=3 && stage<=6 && !(row.packetWindows>0 && row.quietWindows>0))) errors.push('stage '+stage+' seed '+row.seed+' clear/field/collection');
     }
-    if (i && summary.barn>SNAPSHOTS[i-1].barn) errors.push('stage '+stage+' normal median barn increased');
+    if (SNAPSHOTS[i-1] && summary.barn>SNAPSHOTS[i-1].barn) errors.push('stage '+stage+' normal median barn increased');
     if (!(summary.killsMin>=target.killsMin && summary.barn>=target.barn[0] && summary.barn<=target.barn[1] &&
-      summary.minutes>=stageMinutes[0] && summary.minutes<=stageMinutes[1])) errors.push('stage '+stage+' measured targets');
+      summary.minutes>=stageMinutesOf(stage)[0] && summary.minutes<=stageMinutesOf(stage)[1])) errors.push('stage '+stage+' measured targets');
   }
-  const duration=SNAPSHOTS.reduce((sum,r)=>sum+r.minutes,0);
-  if (!(duration>=campaignMinutes[0] && duration<=campaignMinutes[1])) errors.push('campaign snapshot minutes '+duration);
+  const measured=SNAPSHOTS.filter(Boolean), duration=measured.reduce((sum,r)=>sum+r.minutes,0);
+  const range=measured.length===STORY_STAGES ? fullCampaignMinutes : measured.length===AUTHORED_STAGES ? campaignMinutes : null;
+  if (range && !(duration>=range[0] && duration<=range[1])) errors.push('campaign snapshot minutes '+duration);
   return errors;
 }
 export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalog = enemies) {
   const errors=[], seen=new Set();
-  if (waves.length!==8) errors.push('expected eight stages of waves');
+  if (waves.length!==STORY_STAGES) errors.push('expected '+STORY_STAGES+' stages of waves');
   waves.forEach((list,i)=>{
     const stage=i+1, roads=map.paths.filter(p=>p.chapter<=stage).map(p=>p.id);
     if (list.length!==6) errors.push('wave count in stage '+stage);
@@ -423,7 +430,7 @@ export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalo
       if (roads.some(id=>!groups.some(g=>g.path===id))) errors.push(name+' missing open road');
       if (crunch && !(words(tip) && (crunch==='pack' ? groups.some(g=>g.pack) : crunch==='pincer' && roads.length>1))) errors.push(name+' crunch');
       const chiefs=groups.filter(g=>catalog[g.enemy]?.boss);
-      if (chiefs.some(g=>g.count!==1 || g.elite) || (finale && chiefs.map(g=>g.enemy).join()!==finales[i]?.join()))
+      if (chiefs.some(g=>g.count!==1 || g.elite) || (finale && chiefs.map(g=>g.enemy).join()!==finaleOf(i)?.join()))
         errors.push(name+' boss lineup');
       if (finale && i<4 && chiefs[0]?.path!==chapters[i].newPaths[0]) errors.push(name+' boss burrow');
       if (chiefs.length>1 && (new Set(chiefs.map(g=>g.path)).size!==chiefs.length ||
@@ -451,10 +458,10 @@ export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalo
 
 export function checkChapters(chapters = CHAPTERS, map = MAP) {
   const errors=[], unlocked=new Set(), introduced=new Set();
-  if (chapters.length!==8) errors.push('expected eight stage records');
+  if (chapters.length!==STORY_STAGES) errors.push('expected '+STORY_STAGES+' stage records');
   for (const [i,ch] of chapters.entries()) {
     const n=i+1, paths=map.paths.filter(p=>p.chapter===n).map(p=>p.id);
-    if (ch.id!==n || ![ch.name,ch.intro,ch.clear].every(words) || ch.bosses?.join()!==finales[i]?.join() || !enemies[ch.boss]?.boss
+    if (ch.id!==n || ![ch.name,ch.intro,ch.clear].every(words) || ch.bosses?.join()!==finaleOf(i)?.join() || !enemies[ch.boss]?.boss
       || !(ch.buildTime>=0 && ch.buildTime<=15) || !(ch.countdown>=5 && ch.countdown<=6) || (i===0 ? !(Number.isSafeInteger(ch.startMoney) && ch.startMoney>=0) :
         !(Number.isInteger(ch.gift) && ch.gift>0))) errors.push('invalid chapter '+n);
     if (ch.newPaths.length!==paths.length || paths.some(id=>!ch.newPaths.includes(id))) errors.push('new paths in chapter '+n);
@@ -559,14 +566,15 @@ export function checkEfficiency(catalog=TOWERS, table=efficiencyTable) {
   }
   return errors;
 }
+// These per-stage tables hold the eight authored stages; stages 9-20 read their last entry (constants.js retryGiftOf, feverKills).
 export function checkConstants() {
   const errors=[];
-  if (FEVER && !(Array.isArray(FEVER.kills) && FEVER.kills.length===CHAPTERS.length && FEVER.kills.every(n=>finite(n) && n>=1) && FEVER.coins===1))
+  if (FEVER && !(Array.isArray(FEVER.kills) && FEVER.kills.length===AUTHORED_STAGES && FEVER.kills.every(n=>finite(n) && n>=1) && FEVER.coins===1))
     errors.push('fever kills per chapter');
-  if (WAVE && !(Array.isArray(WAVE.champChance) && WAVE.champChance.length===CHAPTERS.length && WAVE.champChance.every(p=>p>=0 && p<=1)
-    && Array.isArray(WAVE.champTwo) && WAVE.champTwo.length===CHAPTERS.length && WAVE.champTwo.every(p=>p>=0 && p<=1) && WAVE.champFrom>=1))
+  if (WAVE && !(Array.isArray(WAVE.champChance) && WAVE.champChance.length===AUTHORED_STAGES && WAVE.champChance.every(p=>p>=0 && p<=1)
+    && Array.isArray(WAVE.champTwo) && WAVE.champTwo.length===AUTHORED_STAGES && WAVE.champTwo.every(p=>p>=0 && p<=1) && WAVE.champFrom>=1))
     errors.push('champion rates');
-  if (WAVE.retryGift.length!==CHAPTERS.length || !WAVE.retryGift.every(n=>Number.isInteger(n) && n>0)) errors.push('retry gifts');
+  if (WAVE.retryGift.length!==AUTHORED_STAGES || !WAVE.retryGift.every(n=>Number.isInteger(n) && n>0)) errors.push('retry gifts');
   return errors;
 }
 
@@ -609,6 +617,9 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
     String(r.rawHp).padStart(9),(r.ratio?.toFixed(3)??'-').padStart(7),r.seconds.toFixed(1).padStart(12));
   console.log('Stage pressure (HP/minute per exposure-adjusted acorn invested):',
     pressureIndex().map(x=>x.toFixed(2)).join(' / '));
+  const unmeasured=SNAPSHOTS.flatMap((s,i)=>s ? [] : [i+1]);
+  if (unmeasured.length) console.log('No recorded snapshot yet for stage'+(unmeasured.length>1 ? 's ' : ' ')+unmeasured.join(', ')+
+    ' (stage-check --snap --record, all stages).');
   if (errors.length) {
     for (const error of errors) console.error('FAIL '+error);
     process.exitCode=1;

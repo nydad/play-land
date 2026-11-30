@@ -1,5 +1,6 @@
 import { TOWERS } from './towers.js';
 import { MAP } from './map.js';
+import { AUTHORED_STAGES, STORY_STAGES, setOf, hpRatio, speedRatio, round } from './late.js';
 
 // Exposure is measured along the route from the burrow to the barn, including the shared trunk.
 export const roadLength = Object.fromEntries(MAP.paths.map(({id, points}) => [id,
@@ -39,3 +40,24 @@ export const TUNING = {
   xpBase: [1,3,5,7], xpGrowth: 1.16,
   ultCost: [3700,4030,5720,10000,13500,15860,17500,19000],
 };
+
+// Stages 9-20 (late.js): no hand tuning. Animal and boss HP rise by LATE.hpRise per stage from stage 8's start, speed by
+// LATE.speedRise; the pace, coin scale and counts stay at stage 8's. waveHp() is growth^(wave-1) × chapterHpMul, so the
+// multiplier here undoes the growth that the global wave number has already added. Bosses and returning bosses keep
+// the weights of the stage whose wave set they play (setOf), scaled by how much tougher the stage is than that one.
+function extendLate(t) {
+  const last = AUTHORED_STAGES - 1, grow = stage => waveGrowth ** (6 * (stage - 1));
+  const stageHp = stage => grow(stage) * t.chapterHpMul[stage - 1];
+  for (let stage = AUTHORED_STAGES + 1; stage <= STORY_STAGES; stage++) {
+    const set = setOf(stage), target = stageHp(AUTHORED_STAGES) * hpRatio(stage), i = stage - 1;
+    t.chapterHpMul[i] = round(target / grow(stage));
+    const tougher = target / stageHp(set);
+    t.bossHpMul[i] = round(t.bossHpMul[set - 1] * tougher);
+    t.returnBossHp[i] = round(t.returnBossHp[set - 1] * tougher);
+    t.returnBossSpeed[i] = t.returnBossSpeed[set - 1];
+    if (t.finaleHpByBoss[set]) t.finaleHpByBoss[stage] = { ...t.finaleHpByBoss[set] };
+    for (const key of ['countMul', 'intervalMul', 'tempo', 'coinMul', 'ultCost']) t[key][i] = t[key][last];
+    t.speedMul[i] = round(t.speedMul[last] * speedRatio(stage));
+  }
+}
+extendLate(TUNING);

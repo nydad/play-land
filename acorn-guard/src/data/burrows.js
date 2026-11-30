@@ -1,3 +1,4 @@
+import { AUTHORED_STAGES } from './late.js';
 // Distances are measured from the first point of the existing road, in metres.
 export const BURROW_GROWTH = {
   stage: { N: 5, E: 6, W: 7, S: 8 },
@@ -14,8 +15,9 @@ export const BURROW_GROWTH = {
 
 export const grownAt=(path,stage)=>stage>=BURROW_GROWTH.stage[path];
 
+// Every stage after the last growth stage keeps its escort sizes (stages 9-20 and the endless forest).
 export function growthEscorts(stage,wave) {
-  const sizes=BURROW_GROWTH.escorts[stage], groups=[];
+  const sizes=BURROW_GROWTH.escorts[Math.min(stage,AUTHORED_STAGES)], groups=[];
   if (!sizes) return groups;
   for (const [path,first] of Object.entries(BURROW_GROWTH.stage)) {
     if (stage<first) continue;

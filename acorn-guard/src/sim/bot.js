@@ -140,7 +140,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     if (t.type==='shroom' && s.chapter===4 || t.type==='mirror') merit+=17;
     if (s.chapter>=6 && t.type==='hive') merit+=8;
     if (s.chapter>=7 && t.type==='mirror') merit+=10;
-    if (s.chapter===8 && t.branchId==='lens') merit+=8;
+    if (s.chapter>=8 && t.branchId==='lens') merit+=8;
     merit+=p.paid/info.nextCost*10 - distance(s.hero,p)/24 + (good?14:6)*adapt*(needs[t.id]??0)/top;
     if (!good) merit-=3*t.level+distance(s.hero,p)/12;
     return merit;

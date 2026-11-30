@@ -1,0 +1,895 @@
+{
+ "requirements": [
+  {
+   "id": "v1.1-density",
+   "area": "waves-bosses",
+   "quote": "캐릭터도 좋고 다 좋은데 밀도가 좀 낮다",
+   "source": "DESIGN.md §22 사용자 의견; CONTRACT.md §17 ('밀도가 낮다'); CHANGELOG v1.1.0; commit 12b5d2a ('low density')",
+   "when": "2026-11-28 KST, first playtest of v1.0 (before commit 12b5d2a, 19:33 KST)",
+   "meaning": "More happening per minute: more animals and kills on screen, first contact within seconds, a forest that moves when idle. Agent targets (CONTRACT §17): kills/min ≥80/80/100/110/130 by chapter, first kill ≤8 s, chapter 1 buy-gap median ≤20 s.",
+   "check": "AG_WORKERS=1 node tools/fun-metrics.mjs --seeds=2 --skill=normal on v3: kills/min per chapter ≥80/80/100/110/130 and not below v2.1.1 on the same seeds; first kill ≤8 s (TODO 남은 것: 11.3 s in v2.1, still open); chapter 1 buy-gap median ≤20 s.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v1.1-one-rising-difficulty",
+   "area": "difficulty",
+   "quote": "난이도를 고르는 구조는 안 좋고, 난이도는 하나로 하고 점점 어려워지는 느낌",
+   "source": "DESIGN.md §22 사용자 의견; CONTRACT.md §17.7 ('user decision'); CHANGELOG v1.1.0; commit 12b5d2a ('pick-a-difficulty felt wrong')",
+   "when": "2026-11-28 KST, first playtest of v1.0 (before commit 12b5d2a, 19:33 KST)",
+   "meaning": "No difficulty choice anywhere; one difficulty whose pressure rises chapter by chapter. Broken by v2.1.0 (start-screen select from TODO §5), restored by v2.1.1; still in force.",
+   "check": "v3 title / 새로 시작 / 처음부터 / 끝없는 숲 / pause settings / lost card offer no difficulty control (Playwright, grep src/ui for 쉬움|어려움 buttons); main.js passes one fixed difficulty; stage-check normal-bot chapter-end barn medians fall from chapter 1 toward chapter 5.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v1.1-speed",
+   "area": "waves-bosses",
+   "quote": "좀 더 속도감 있게",
+   "source": "DESIGN.md §23 사용자 의견; CONTRACT.md §18.1-5; commit 12b5d2a ('wanted more speed')",
+   "when": "2026-11-28 KST, second v1.1 playtest round (before commit 12b5d2a, 19:33 KST)",
+   "meaning": "Faster play: hero 7.2 m/s, bigger acorn magnet, near-instant build and upgrade, next wave 2.5 s after the field clears, faster animals and shots. Raised again in round 6 (v2.1-pace).",
+   "check": "v3 constants keep HERO.speed ≥7.2, HERO.magnet ≥3.6, PAD.dwell ≤0.12; sim: after the last animal of a wave dies the next wave starts within 2.5 s and pays the skip bonus; a star-roulette spin does not stall play.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v1.1-randomness-dopamine",
+   "area": "luck-roulette",
+   "quote": "랜덤성으로 도파민도 좋게",
+   "source": "DESIGN.md §23; CONTRACT.md §18.6-12 ('랜덤성으로 도파민'); CHANGELOG v1.1.0 (보급 룰렛, 행운 별); commit 12b5d2a ('random rewards')",
+   "when": "2026-11-28 KST, second v1.1 playtest round (before commit 12b5d2a, 19:33 KST)",
+   "meaning": "Surprise rewards for a dopamine hit. Built as: supply-crate roulette with 6 outcomes, a 10% lucky star on paid upgrades (+15% damage, max 3), golden toad, golden-acorn and jackpot drops, fever, wave modifiers, one card reroll per chapter. v3 adds the star-upgrade roulette.",
+   "check": "v3 keeps CRATE.reel (shower/ult/fever/star/xp/rain) with its reel UI, LUCK.starChance, toad, jackpots, FEVER, waveMod and reroll (sim.test.mjs luck tests pass); fun-metrics luck moments per chapter not below v2.1.1 on the same seeds.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v1.1-smaller-map",
+   "area": "map-roads-plots",
+   "quote": "모바일로 하기엔 맵도 초반부터 좀 넓다",
+   "source": "DESIGN.md §23; CONTRACT.md §18.13; commit 12b5d2a ('the map was too wide for phones')",
+   "when": "2026-11-28 KST, second v1.1 playtest round (before commit 12b5d2a, 19:33 KST)",
+   "meaning": "The map should fit a phone: whole map scaled ~0.72, chapter 1 about 26×42 m; the portrait start view shows the barn, the road and at least two plots.",
+   "check": "After the v3 road rework, a 390×844 portrait screenshot at chapter 1 start (tests/smoke.mjs or Playwright) shows barn + road + ≥2 plots; at chapter 2 start the junction and both arms are visible on screen or minimap; open-area extents not larger than v2.1.1.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v1.2-too-easy-one-cannon",
+   "area": "difficulty",
+   "quote": "너무 쉽다. 대포 하나만 키워도 1장이 다 깨진다",
+   "source": "DESIGN.md §24 의견; CONTRACT.md §20 heading; CHANGELOG v1.2.0; commit 2667820 ('too easy, one cannon clears chapter 1')",
+   "when": "2026-11-28 KST, v1.2 playtest (before commit 2667820, 21:46 KST)",
+   "meaning": "Too easy; a single upgraded cannon carried chapter 1. The owner later accepted careless clears of stage 1, so what lasts is: no single tower or family may carry the run.",
+   "check": "Superseded for chapter 1 by v2.1-difficulty-curve. Still check: strategy-probe cannon-only, single-tower and every mono-<family> fail by the chapter after their unlock (AG_WORKERS=1 node tools/strategy-probe.mjs --seeds=3 --policies=cannon-only,single-tower,mono-cannon,mono-sling,mixed).",
+   "supersededBy": "v2.1-difficulty-curve"
+  },
+  {
+   "id": "v1.2-monster-threat",
+   "area": "waves-bosses",
+   "quote": "몬스터가 위협적이지 않다",
+   "source": "DESIGN.md §24; CONTRACT.md §20.4-7; CHANGELOG v1.2.0; commit 2667820 ('monsters not threatening')",
+   "when": "2026-11-28 KST, v1.2 playtest (before commit 2667820, 21:46 KST)",
+   "meaning": "Animals must feel dangerous: every leak bites the barn visibly, animals rush the last 10 m with a '!' warning, crowned elites from wave 4, bosses bite hard.",
+   "check": "tests/v12.test.mjs passes on v3 (bites, rush ×1.3 within 10 m, champions), also on the shared stem; stage-check: the normal bot is bitten in ≥2 waves per chapter in chapters 2-5 (cells '그래도 긴장' / '끝까지 긴장').",
+   "supersededBy": ""
+  },
+  {
+   "id": "v1.2-not-cannon-only",
+   "area": "towers",
+   "quote": "공격 무기가 대포만 하면 되나? 설계가 애매하다",
+   "source": "DESIGN.md §24; CONTRACT.md §20.1-3; commit 2667820 ('the cannon is the only weapon that matters')",
+   "when": "2026-11-28 KST, v1.2 playtest (before commit 2667820, 21:46 KST)",
+   "meaning": "Every attack family needs its own job: role table (strong/weak) applied to damage and shown on cards; a cannon-only plan must lose.",
+   "check": "Role tags in src/data/towers.js drive damage (src/sim/roles.js) and cards; strategy-probe no-<family> controls end worse than mixed. TODO 남은 것: no-cannon and no-mirror were not re-measured at the final v2.1 balance and no-hive is not worse in chapter 5, so rerun AG_WORKERS=1 node tools/strategy-probe.mjs --from=11 --seeds=3 --policies=no-cannon,no-mirror,no-hive,mixed on v3.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v1.2-upgrade-structure-clear",
+   "area": "economy-upgrades",
+   "quote": "강화 구조가 직관적이지 않다",
+   "source": "DESIGN.md §24; CONTRACT.md §20.11-12; CHANGELOG v1.2.0; commit 2667820 ('upgrades and cards unclear')",
+   "when": "2026-11-28 KST, v1.2 playtest (before commit 2667820, 21:46 KST)",
+   "meaning": "Upgrading must be readable: price and gain on the panel ('강화 240 · 초당 피해 +56%'), value per 100 acorns next to a new build.",
+   "check": "v3 tower panel shows price and gain for every level and for every ★ (star price, what the roulette can give, the bonuses already won); Playwright: a Lv5 tower panel shows a priced star button, not a dead end.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v1.2-tall-vs-wide",
+   "area": "economy-upgrades",
+   "quote": "하나를 키울지 여러 개를 지을지 모르겠다",
+   "source": "DESIGN.md §24 (CONTRACT §20 heading words it '하나를 키울지 여러 개를 지을지 구분이 안 된다'); CHANGELOG v1.2.0",
+   "when": "2026-11-28 KST, v1.2 playtest (before commit 2667820, 21:46 KST)",
+   "meaning": "The choice between upgrading one tower and building more must be legible and real: damage per acorn rises with level (EFFICIENCY.curve) and the panel compares '강화하면 도토리 100당 … (새로 짓기 …)'.",
+   "check": "v3 keeps a rising EFFICIENCY.curve (Lv5 ≈1.6× Lv1 per acorn) and the comparison line; ★ upgrades also state their value and are not strictly worse than a new build (tower-duel per 100 acorns at ★ levels).",
+   "supersededBy": ""
+  },
+  {
+   "id": "v1.2-tree-value",
+   "area": "economy-upgrades",
+   "quote": "도토리 나무 가성비?",
+   "source": "DESIGN.md §24; CONTRACT.md §20.10; CHANGELOG v1.2.0 ('본전 N웨이브')",
+   "when": "2026-11-28 KST, v1.2 playtest (before commit 2667820, 21:46 KST)",
+   "meaning": "Make the acorn tree's worth clear and real: yield scales with the chapter; cards show payback waves.",
+   "check": "v3 tree build card and upgrade row show '본전 N웨이브'; a new tree repays in about 8-11 waves; a tree's star roulette ('수확') states its gain.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v1.2-targeting-names",
+   "area": "ui-phone",
+   "quote": "겨냥 앞/뒤가 무슨 뜻이지?",
+   "source": "DESIGN.md §24 (CONTRACT §20 heading: '겨냥 앞/뒤가 뭔지 모르겠다'); CHANGELOG v1.2.0",
+   "when": "2026-11-28 KST, v1.2 playtest (before commit 2667820, 21:46 KST)",
+   "meaning": "Name target modes by meaning (곳간 앞 적 / 체력 큰 적 / 초소 곁 적 / 곳간에서 먼 적) with a one-line description; towers that do not aim have no aim button.",
+   "check": "src/ui/tray.js TARGETS in v3 has those four names; pressing the aim button shows the description (11-29 screenshot: '곳간 앞 적 · 곳간에 가장 가까운 적부터 쏴요'); trap, tree and fountain show no aim button.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v1.2-hero-weak",
+   "area": "towers",
+   "quote": "[한국어 원문 없음, 커밋 2667820의 영문 요약] the hero is weak",
+   "source": "commit 2667820 message ('Playtest: … the hero is weak'); answered in DESIGN.md §24 ('대장은 지휘관')",
+   "when": "2026-11-28 KST, v1.2 playtest (before commit 2667820, 21:46 KST)",
+   "meaning": "The squirrel captain should matter in a fight: hero as controller (slowing throws, honey pot with evolutions at Lv5/10/15/20, hero cards to the end); v2.1 added the rally horn and log roll.",
+   "check": "On a phone, v3 HUD shows working honey pot, rally horn, log roll and barrage buttons; hero cards still appear in late chapters; thrown pinecones slow targets (tests/v12.test.mjs).",
+   "supersededBy": ""
+  },
+  {
+   "id": "v1.2-cards-unclear",
+   "area": "ui-phone",
+   "quote": "[한국어 원문 없음, 커밋 2667820의 영문 요약] upgrades and cards unclear",
+   "source": "commit 2667820 message ('upgrades and cards unclear'; the upgrades half is v1.2-upgrade-structure-clear); answered in DESIGN.md §24 '수비 카드'",
+   "when": "2026-11-28 KST, v1.2 playtest (before commit 2667820, 21:46 KST)",
+   "meaning": "Level-up cards must be understandable: they last the whole run, show the owned count ('0/3→1/3'), and the pause menu '내 카드' shows stacks and the combined effect.",
+   "check": "v3 level-up cards show the owned count; pause → 내 카드 lists stacked effects (Playwright on a run with a few level-ups).",
+   "supersededBy": ""
+  },
+  {
+   "id": "v1.2-spawn-from-burrows",
+   "area": "map-roads-plots",
+   "quote": "[한국어 원문 없음, 커밋 2667820의 영문 요약] the opening spawns mid-lane",
+   "source": "commit 2667820 message ('the opening spawns mid-lane'); answered in DESIGN.md §24 '모든 동물은 굴에서 나온다'",
+   "when": "2026-11-28 KST, v1.2 playtest (before commit 2667820, 21:46 KST)",
+   "meaning": "Animals come out of their burrows (no mid-road bush spawns); the first animal waits until the player starts moving.",
+   "check": "node tools/validate-data.mjs passes its 'story startD' rule on v3; with merged roads every road still starts at a visible burrow on its own side and chapter 1 wave 1 opens with mice on N.",
+   "supersededBy": ""
+  },
+  {
+   "id": "s-finish-todo-v1.2",
+   "area": "release-app-process",
+   "quote": "todo 문서 확인하고 모자란부분에 대해서 모두 끝까지 작업진행해",
+   "source": "owner-messages.txt (first message of this session)",
+   "when": "2026-11-28T12:49:58Z",
+   "meaning": "Finish every open item of acorn-guard/TODO.md (the v1.2 list). Historic.",
+   "check": "Met historically: TODO.md 'v1.2 목록에서 끝낸 것' all [x] (commit 717faaf). For v3 only keep TODO.md truthful.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0-not-too-easy",
+   "area": "difficulty",
+   "quote": "난이도 너무 쉽지 않게 해주고 신경안쓰고 대충하면 못깨는 느낌이 좋을거같아",
+   "source": "session transcript 88c1055e…jsonl line 68 (queued mid-turn, missing from owner-messages.txt); DESIGN.md §25 의견; CONTRACT §21 heading; CHANGELOG v2.0.0",
+   "when": "2026-11-28T12:50:30Z",
+   "meaning": "Not too easy: careless, inattentive play should fail. The owner later exempted stage 1 (v2.1-difficulty-curve), so this binds chapters 2-5.",
+   "check": "stage-check on v3: chapters 2-3 '막 지으면 막힌다' and '굼뜨게 지어 온 수비는 손해' PASS; the lazy bot fails most full runs (fun-metrics --skill=lazy); casual and mono profiles do not cleanly clear chapters 2-5.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0-late-luck",
+   "area": "difficulty",
+   "quote": "그리고 스테이지 후반부는 운도 좋아야 깨지는 느낌이 나야할거같고",
+   "source": "session transcript 88c1055e…jsonl line 68 (queued, missing from owner-messages.txt); DESIGN.md §25; CONTRACT §21.7-8",
+   "when": "2026-11-28T12:50:30Z",
+   "meaning": "Late chapters should also need some luck: outcomes vary from run to run (surge waves on one road, retries re-roll luck).",
+   "check": "stage-check chapters 4-5 '운이 따르면 넘는다(보통 봇 80% 이상 통과, 판마다 패배 ≤4)' PASS with a wide spread of barn across seeds; tests/v2.test.mjs retry re-roll and surge tests pass; a surge still fires when roads share the stem (it needs two ground lanes).",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0-tower-individuality",
+   "area": "towers",
+   "quote": "다양한 공격 타워들이 각자의 개성에 맞게 도움되도록 해주고",
+   "source": "session transcript 88c1055e…jsonl line 80 (queued, missing from owner-messages.txt); DESIGN.md §25; CHANGELOG v2.0.0",
+   "when": "2026-11-28T12:50:46Z",
+   "meaning": "Every attack tower helps in its own way: distinct roles, matchups, lane identities.",
+   "check": "node tools/tower-duel.mjs --level=5 on v3: each family/branch is best per acorn in at least one scenario; fun-metrics damage share per family > 0 in the chapters it is open; star roulette results do not erase roles.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0-skilled-can-clear",
+   "area": "difficulty",
+   "quote": "물론 실력이 아주 뛰어나다면 깰수는 있어야해",
+   "source": "session transcript 88c1055e…jsonl line 99 (queued, missing from owner-messages.txt); DESIGN.md §25; CHANGELOG v2.0.0",
+   "when": "2026-11-28T12:50:57Z",
+   "meaning": "However hard it gets, a very skilled player must be able to clear all five chapters.",
+   "check": "On the final (harder) v3: stage-check --profiles=good chapters 4-5 '실력이면 깬다(잘함 봇 전원 통과, 판마다 패배 ≤2)' PASS on seeds 1-5 and on a fresh set (11-20); commit b603f88 showed a value picked on seeds 1-5 losing chapter 5 on seeds 10, 12 and 14.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0-placement-and-upgrades-decide",
+   "area": "towers",
+   "quote": "타워의 배치랑 어떤 타워를 업그레이드 할지 등등도 영향이 되도록 후반부를 설계해봐",
+   "source": "session transcript 88c1055e…jsonl line 125 (queued, missing from owner-messages.txt); DESIGN.md §25; CONTRACT §21.5-7",
+   "when": "2026-11-28T12:51:23Z",
+   "meaning": "In the late game, where you put which tower and what you upgrade must change the result (lane identities from chapter 4, surge on one road, per-lane advice).",
+   "check": "strategy-probe misplaced (worst-fit attacker on chapter 3-5 plots) ends worse than mixed on v3; chapter 4-5 arms keep their animal identities before the junction; a defence concentrated at the junction must not make placement irrelevant (misplaced and mono still lose).",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0-release-2.0.0",
+   "area": "release-app-process",
+   "quote": "모든것이 완전해 질때까지 작업하고 작업이 완료되면 v2.0.0으로 푸시",
+   "source": "session transcript 88c1055e…jsonl line 127 (queued, missing from owner-messages.txt)",
+   "when": "2026-11-28T12:51:34Z",
+   "meaning": "Work until everything is complete, then push it as v2.0.0. Historic; the same expectation now holds for v3 (v3-version).",
+   "check": "Met historically: commit a27225a 'Acorn Guard v2.0.0' on main.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r2-more-plots",
+   "area": "map-roads-plots",
+   "quote": "문제점 몇가지가 타워들의 밀도가 좀 낮은느낌이 있고 다른거 여러개의 조합도 쓰고싶은데 설치할 곳이 너무적고",
+   "source": "session transcript 88c1055e…jsonl line 1688 (queued, missing from owner-messages.txt); DESIGN.md §25 2차; CONTRACT §21.16",
+   "when": "2026-11-28T14:26:26Z",
+   "meaning": "Too few places to build to combine several tower types → more plots per road (v2.0: 41; v2.1: 53).",
+   "check": "v3 has ≥53 plots and no chapter has fewer than v2.1.1 (chapter 1: 12 + orchard; 2: 10 + hill + orchard; 3: 10 + hill + orchard; 4: 11 + 2 hills + orchard; 5: X1, X2) after plots move off the new road lines (count MAP.plots by chapter).",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r2-coverage",
+   "area": "towers",
+   "quote": "커버범위가 작음",
+   "source": "session transcript 88c1055e…jsonl line 1688; DESIGN.md §25 2차; CONTRACT §21.17 (RANGE_SCALE 1.15)",
+   "when": "2026-11-28T14:26:26Z",
+   "meaning": "Towers' reach felt too small → every range ×1.15.",
+   "check": "v3 src/data/towers.js keeps RANGE_SCALE 1.15; validate-data: every attack plot covers a road by >2 m at Lv1 range, relocated plots included.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r2-branch-clarity",
+   "area": "towers",
+   "quote": "무기들이 직관적이지 않아서 여왕벌 일반벌 뭐가 좋은지 고르기도 힘들고",
+   "source": "session transcript 88c1055e…jsonl line 1688; DESIGN.md §25 2차 ('여왕벌·말벌 중 뭐가 좋은지 모르겠다'); CONTRACT §21.19",
+   "when": "2026-11-28T14:26:26Z",
+   "meaning": "Weapons and branch choices must be intuitive: branch cards say first what they are good for ('…에 좋아요 · 무엇을 하는지') and the better branch for the tower's roads carries 추천. ('일반벌' was read as the hornet branch.)",
+   "check": "v3 Lv3 branch cards show the '어디에 좋은지' line and a 추천 badge (towerInfo().branchChoice[].recommended), recomputed for merged roads.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r2-income",
+   "area": "economy-upgrades",
+   "quote": "도토리가 모이는급이 너무 느린거같아",
+   "source": "session transcript 88c1055e…jsonl line 1688; DESIGN.md §25 2차; CHANGELOG v2.0.0 (처치 도토리 +30%)",
+   "when": "2026-11-28T14:26:26Z",
+   "meaning": "Acorn income felt too slow → kill acorns +30%. Now in tension with v3-upgrade-depth (the owner had 6,029 acorns at chapter 2 start).",
+   "check": "fun-metrics on v3: chapter 1 buy-gap median ≤20 s with no long saving stalls, while chapter-end wallets stay modest because stars give a sink; do not answer v3-upgrade-depth by cutting income below v2.1.1.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r2-tree-spot",
+   "area": "map-roads-plots",
+   "quote": "그리고 도토리 나무를 어떤 위치에 심어야할지 모르겠어 공격무기 놓을위치에 놔야하니까 애매해",
+   "source": "session transcript 88c1055e…jsonl line 1688; DESIGN.md §25 2차; CONTRACT §21.16 (orchard plots)",
+   "when": "2026-11-28T14:26:26Z",
+   "meaning": "Trees should not compete with attack spots → separate orchard plots T1-T4 that hold trees only.",
+   "check": "v3 map keeps T1-T4 off every road, including the new road lines; buildOptions offers only the tree on an orchard and locks the tree elsewhere.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r2-upgrade-button",
+   "area": "economy-upgrades",
+   "quote": "그리고 업그레이드 후 남은 도토리도 다 업그레이드되서 더 쓰기싫은 도토리도 흡수되 업그레이드 버튼누르먄 되는구조가 나은듯",
+   "source": "session transcript 88c1055e…jsonl line 1688; DESIGN.md §25 2차; CONTRACT §21.18 (manualUpgrade)",
+   "when": "2026-11-28T14:26:26Z",
+   "meaning": "Standing at a tower must not drain acorns; upgrading is a button press that pays for one step.",
+   "check": "v3 main.js creates the sim with manualUpgrade: true; standing beside a tower for 10 s leaves money unchanged (sim test); U/button buys exactly one level or one ★.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r2-high-level-merit",
+   "area": "economy-upgrades",
+   "quote": "다른 레벨높은 장비들의 매리트를 크게 못느끼고있어",
+   "source": "session transcript 88c1055e…jsonl line 1688; DESIGN.md §25 2차; CONTRACT §21.17 (HIGH_LEVEL, EFFICIENCY.curve)",
+   "when": "2026-11-28T14:26:26Z",
+   "meaning": "High-level towers must feel worth it (Lv4 ×1.08, Lv5 ×1.18 damage; per acorn Lv4 ~1.3×, Lv5 ~1.6× of Lv1). v3 stars extend this.",
+   "check": "v3 EFFICIENCY.curve and HIGH_LEVEL unchanged or higher; tower-duel damage per 100 acorns rises Lv1→Lv5; each ★ result shows a visible gain on the panel and in damage.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r3-deployed-tight",
+   "area": "difficulty",
+   "quote": "현재배포버전도 살짝 빠듯해 플레이가",
+   "source": "session transcript 88c1055e…jsonl line 1692 (queued) / owner-messages.txt 14:59:12Z; DESIGN.md §25 3차; CHANGELOG v2.0.0 3차; commit 771b540",
+   "when": "2026-11-28T14:26:50Z (delivered 14:59:12Z)",
+   "meaning": "The deployed build (the v1.2 work-in-progress tuning on acorn-defense.web.app) felt slightly tight → v2.0 eased chapters 1-2 below it and made 3-5 less tight. Replaced by later asks for more challenge.",
+   "check": "Superseded: judge difficulty by v2.1-difficulty-curve and v3-harder-than-normal.",
+   "supersededBy": "v2.1-too-smooth-to-ch3"
+  },
+  {
+   "id": "v2.0r3-check-reviews-finish",
+   "area": "release-app-process",
+   "quote": "todo와 나의 실제 플레이 리뷰도 다 체크해서 진행 … 완성품까지",
+   "source": "session transcript 88c1055e…jsonl lines 1788-1789 (queued) / owner-messages.txt 14:59:12Z",
+   "when": "2026-11-28T14:40:03Z (delivered 14:59:12Z)",
+   "meaning": "Check the TODO and every one of the owner's play reviews, and carry on to a finished product. Asked again in v3 (v3-requirements-audit).",
+   "check": "Every entry of this list has a verdict against the v3 build; nothing open is silently dropped.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r4-dont-stop",
+   "area": "release-app-process",
+   "quote": "작업을 마음대로 멈추면 어떡하니",
+   "source": "owner-messages.txt (after '다했어?')",
+   "when": "2026-11-28T23:58:53Z",
+   "meaning": "Do not stop work on your own before the job is done.",
+   "check": "Process, not a build property: the v3 job runs through to deploy without unannounced stops.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r4-simplify",
+   "area": "release-app-process",
+   "quote": "마무리되면 /simplify 진행하고",
+   "source": "owner-messages.txt",
+   "when": "2026-11-28T23:58:53Z",
+   "meaning": "Run /simplify on the finished changes before pushing. Historic (v2.0); not asked again for v3.",
+   "check": "Met historically: commit b326358 'Simplify the v2 advice and tower pass code'.",
+   "supersededBy": ""
+  },
+  {
+   "id": "push-to-main",
+   "area": "release-app-process",
+   "quote": "main 에 푸시까지해줘 … main에 통합하고 … main에 통합해서",
+   "source": "owner-messages.txt 2026-11-28T23:58:53Z, 2026-11-29T06:33:55Z, 2026-11-29T14:38:48Z",
+   "when": "2026-11-28T23:58:53Z; repeated 2026-11-29T06:31Z and 14:38Z",
+   "meaning": "Finished work lands on main.",
+   "check": "After the v3 release, origin/main points at the v3 release commit (git rev-parse origin/main equals the v3 tag's commit).",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r4-pricey-towers-earn",
+   "area": "towers",
+   "quote": "버섯이나 등등 공격무기들의 특장점을 살려줘 더 비싸거나 고레벨 무기는 그만한 특수기나 장점이 있어야지 벨런스 잘맞춰줘 … 사람들이 용기내서 더 비싼걸 설치했는데 대포보다 안좋으면 실망하고 게임성도 떨어지니까",
+   "source": "owner-messages.txt 2026-11-29T00:00:53Z; DESIGN.md §25 4차; CHANGELOG v2.0.0 4차; commit a27225a",
+   "when": "2026-11-29T00:00:05Z (delivered 00:00:53Z)",
+   "meaning": "Pricier or higher-tier towers (shroom and the rest) need specials or advantages worth their price and must beat the cannon in their own niche.",
+   "check": "node tools/tower-duel.mjs --level=5 on v3: shroom, hive and mirror branches each beat the best cannon branch in their niche; ★ prices scale with tower price so that order holds at ★ levels.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r4-visible-resistances",
+   "area": "ui-phone",
+   "quote": "대포한테 데미지를 덜받는 몬스터가 있는거야? 그걸 유저가 쉽게 알수있나",
+   "source": "owner-messages.txt 2026-11-29T00:11:51Z; DESIGN.md §25 4차; CONTRACT §21.26",
+   "when": "2026-11-29T00:01:41Z (delivered 00:11:51Z)",
+   "meaning": "Players must easily see resistances: ▼ on damage numbers cut to half or less, a one-time '…에게 …은 거의 안 들어요 · …이 좋아요' notice, enemy intros and codex say what works.",
+   "check": "v3: the sim emits resist {family, enemy} once per pair and the UI shows the notice; cannon hits on weasels show ▼; src/data/text.js ENEMY_ANSWER covers every animal and tier name.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r4-branch-edges",
+   "area": "towers",
+   "quote": "그리거 가시대포가 박격포보다 좋은거같았는데 박격포같은거의 장점이있나 중간에 나눠져있는데 모든 타워들이 각각의 장점이 있었으면 좋겠어 하나가 훨씬좋은 구조는 다 그거만선택하니 의미가 없으니까",
+   "source": "owner-messages.txt 2026-11-29T00:11:51Z; DESIGN.md §25 4차; CONTRACT §21.25",
+   "when": "2026-11-29T00:02:53Z (delivered 00:11:51Z)",
+   "meaning": "Each branch pair (mortar/burst, sniper/rapid, storm/coil, lens/prism, queen/hornet, freeze/jet, flip/carpet, goldtree/market) wins somewhere; no option is clearly better than the rest.",
+   "check": "tower-duel table on v3: every branch wins ≥1 scenario per acorn and none wins all (TODO 남은 것: freeze beats burst on ants 78 vs 63, queen first in many duel cells); the star roulette does not tilt one branch into dominance.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r4-balance-patch",
+   "area": "towers",
+   "quote": "벨런스패치 잘해줘",
+   "source": "owner-messages.txt 2026-11-29T00:11:51Z",
+   "when": "2026-11-29T00:02:57Z (delivered 00:11:51Z)",
+   "meaning": "Do the tower balance patch carefully (closing line of the round-4 asks).",
+   "check": "Same evidence as v2.0r4-pricey-towers-earn and v2.0r4-branch-edges, re-measured on the final v3 numbers.",
+   "supersededBy": ""
+  },
+  {
+   "id": "deploy-pages",
+   "area": "release-app-process",
+   "quote": "빌드한거 pages에 배포까지 진행해줘 … 깃헙 페이지 배포도해",
+   "source": "owner-messages.txt 2026-11-29T01:13:51Z and 2026-11-30T01:28:55Z",
+   "when": "2026-11-29T01:13:51Z; repeated 2026-11-30T01:28:55Z",
+   "meaning": "Each release is deployed to GitHub Pages (now the play land site).",
+   "check": "After v3: gh-pages acorn-guard/ holds the v3 build; https://nydad.github.io/play-land/acorn-guard/sw.js names CACHE 'acorn-guard-v3…' and the served files match the v3 dist.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r5-lv3-upgrade-button-bug",
+   "area": "ui-phone",
+   "quote": "3단계인데 강화 버튼 활성화 안되는데 버그니",
+   "source": "owner-messages.txt + screenshot uploads/6fbe3d0b-image.jpg ('밤송이 대포 · 3단계 · 행운 ★', '강화 버튼(U)을 눌러요 · 0/420' with no button); fixed in be462af",
+   "when": "2026-11-29T05:06:52Z",
+   "meaning": "Bug: after picking a branch at Lv3 while short of acorns, the upgrade button vanished. Fixed; must not come back with stars.",
+   "check": "v3 regression check: Lv3 with a branch picked and too few acorns keeps a visible upgrade button (enabled once affordable) and the title '밤송이 대포 → 가시 폭탄'; at Lv5 short of acorns the ★ button stays visible; after ★5 the boost button appears.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r5-ease-early",
+   "area": "difficulty",
+   "quote": "전체 분석검토해서 초반 난이도는 살짝 더 낮춰주고",
+   "source": "owner-messages.txt 2026-11-29T05:09:29Z; DESIGN.md §25 5차; CHANGELOG v2.0.0 5차 (HP 3.5/7.2 → 3.2/6.7)",
+   "when": "2026-11-29T05:07:46Z (delivered 05:09:29Z)",
+   "meaning": "Make the early chapters slightly easier. Chapter 1 forgiveness lives on in v2.1-difficulty-curve; chapter 2 was later asked to punish weak foundations.",
+   "check": "Superseded: check chapter 1 by the v2.1-difficulty-curve cells (대충 해도 깬다, 초보도 깬다, 보통 봇 곳간 ≥80).",
+   "supersededBy": "v2.1-difficulty-curve"
+  },
+  {
+   "id": "v2.0r5-bug-check",
+   "area": "release-app-process",
+   "quote": "버그체크 제대로",
+   "source": "owner-messages.txt 2026-11-29T05:09:29Z; DESIGN.md §25 5차 (three-way review)",
+   "when": "2026-11-29T05:07:46Z",
+   "meaning": "A thorough bug check before shipping.",
+   "check": "For v3: independent reviews of the Y-road track, the star track and the merge; node tests/run.mjs all pass; node tools/validate-data.mjs PASS; tests/smoke.mjs passes with no console errors; 2.1.x saves load or are handled with a notice.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r5-role-chip-wording",
+   "area": "ui-phone",
+   "quote": "잘잡는 떼 갑옷 표현이 이상해",
+   "source": "owner-messages.txt 2026-11-29T05:09:29Z; screenshot 6fbe3d0b ('잘 잡는 떼·갑옷' chip); DESIGN.md §25 5차",
+   "when": "2026-11-29T05:08:28Z",
+   "meaning": "Role chips must read naturally: '떼·갑옷에 강해요' / '빠른 적·하늘에 약해요'.",
+   "check": "v3 build cards and tower panel chips come from strongLine/weakLine (src/ui/counters.js); no visible '잘 잡는 …' chip (it survives only in roleChips' title attribute, src/ui/tray.js); star-roulette captions read as sentences too.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r5-completeness",
+   "area": "release-app-process",
+   "quote": "전체적인 완성도 체크분석",
+   "source": "owner-messages.txt 2026-11-29T05:09:29Z",
+   "when": "2026-11-29T05:08:42Z",
+   "meaning": "An overall completeness analysis of the game.",
+   "check": "For v3: this audit plus a completeness pass over the new features (Y roads, stars, roulette, difficulty) covering sim, phone UI, docs and saves, with findings fixed or listed.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r5-sniper-worth",
+   "area": "towers",
+   "quote": "저격망루 같은건 가장 업글해도 크게 좋은지 모르겠고",
+   "source": "owner-messages.txt 2026-11-29T05:13:04Z; DESIGN.md §25 5차; CHANGELOG v2.0.0 5차 (sniper hunt ×3)",
+   "when": "2026-11-29T05:13:04Z",
+   "meaning": "A fully upgraded sniper tower must clearly pay off (hunt ×3 on armour, elites and bosses; range 12 over several roads).",
+   "check": "tower-duel --level=5 on v3: sniper best per acorn on a lone boss and near the top on crowned columns; a ★5 sniper keeps that edge; on the Y map a sniper still reaches two or more arms.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.0r5-value-for-money",
+   "area": "towers",
+   "quote": "전체적으로 가성비체크도 해줘",
+   "source": "owner-messages.txt 2026-11-29T05:13:04Z; CHANGELOG v2.0.0 5차 per-100-acorn table",
+   "when": "2026-11-29T05:13:04Z",
+   "meaning": "Check every tower and branch's value for money (damage per 100 acorns).",
+   "check": "Regenerate the per-100-acorn duel table for v3 including ★ levels: every branch first per acorn somewhere, none first everywhere; publish it in docs/balance-report.txt.",
+   "supersededBy": ""
+  },
+  {
+   "id": "app-apk",
+   "area": "release-app-process",
+   "quote": "이 게임을 apk파일로 다운받을수있게 해줘",
+   "source": "session transcript 88c1055e…jsonl line 5820 (queued, missing from owner-messages.txt); CHANGELOG v2.0.0 '앱으로 설치'; commit 7c122ea",
+   "when": "2026-11-29T06:09:43Z",
+   "meaning": "The game can be downloaded as an APK.",
+   "check": "The v3 GitHub release carries acorn-guard.apk and play-land.apk signed with the v2.x key (apksigner verify), versionName 3.x and a higher versionCode, installable over 2.1.1.",
+   "supersededBy": ""
+  },
+  {
+   "id": "app-web-install",
+   "area": "release-app-process",
+   "quote": "웹에서 앱설치가 나을듯",
+   "source": "owner-messages.txt 2026-11-29T06:33:55Z (right after '뭐지 설치하기 버튼누르니까 아이콘으로 생겼네'); CHANGELOG v2.0.0 (sw.js) and v2.1.0",
+   "when": "2026-11-29T06:26:50Z",
+   "meaning": "Prefer installing from the web (PWA); since v2.1 one 'play land' app with one manifest and service worker that also works offline.",
+   "check": "v3: hub manifest and service worker register; Playwright: load the hub, go offline, reload the hub and acorn-guard/ — both open; the v3 deploy changes the cache name so installed apps update.",
+   "supersededBy": ""
+  },
+  {
+   "id": "app-keep-apk",
+   "area": "release-app-process",
+   "quote": "apk도 두자 일단",
+   "source": "owner-messages.txt 2026-11-29T06:33:55Z",
+   "when": "2026-11-29T06:26:56Z",
+   "meaning": "Keep the APK alongside web install.",
+   "check": "The v3 release still ships both APKs and the hub links to them.",
+   "supersededBy": ""
+  },
+  {
+   "id": "hub-play-land",
+   "area": "release-app-process",
+   "quote": "play land라는 메인 화면에 다양한 게임이 있는형태로 카드형태로 하고 게임 여러개을 고를수있게 해줘 참치랜드랑 도토리수비대 고를수있게 무슨말인지 알겠지 종합게임으로 안에들어가서 고르는구조로",
+   "source": "owner-messages.txt 2026-11-29T06:33:55Z; CHANGELOG v2.1.0; commits 62bf4a1, 67ff1a5",
+   "when": "2026-11-29T06:31:00Z",
+   "meaning": "A 'play land' front page with game cards (참치랜드, 도토리 수비대): enter, then pick a game.",
+   "check": "https://nydad.github.io/play-land/ shows both cards; the Acorn Guard card reads v3.x (hub/index.html {{ACORN_GUARD_VERSION}}); the pause menu has '← play land'; hub tests pass.",
+   "supersededBy": ""
+  },
+  {
+   "id": "overall-balance-patch",
+   "area": "difficulty",
+   "quote": "너는 지금부터 전체적인 게임밸런스  패치하고",
+   "source": "owner-messages.txt 2026-11-29T06:33:55Z",
+   "when": "2026-11-29T06:31:00Z",
+   "meaning": "An overall game-balance patch (at first meant for both games; Tuna Land was taken out of scope at 07:06Z).",
+   "check": "For Acorn Guard v3: the full stage-check verdict table PASSes on two seed sets after the Y-road and star changes, with the fun-metrics targets; Tuna Land untouched.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-which-side",
+   "area": "ui-phone",
+   "quote": "뭔가 사방을 막아야하니까 게임을 어떻게 운영할지 애매한듯 나오는쪽이랑 안나오는쪽 웨이브가 구분되어있으니까",
+   "source": "owner-messages.txt 2026-11-29T07:01:21Z; TODO.md 6차 ('사방을 막아야 해서 운영이 애매'); CHANGELOG v2.1.0",
+   "when": "2026-11-29T07:01:21Z",
+   "meaning": "Guarding all four sides while each wave uses only some roads makes it unclear how to play → show which roads the next wave uses. The v3 Y-merge also cuts the number of sides.",
+   "check": "v3 forecast groups rows by road with direction chips (↑북 →동 ←서 ↓남), floor arrows only on forecast roads, edge arrows, wave start '…길에서 와요!'; with merged roads they still name the arm the animals come down (Playwright screenshot during a countdown in chapters 2-4).",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-acorns-stay",
+   "area": "economy-upgrades",
+   "quote": "그리고 도토리가 사라져버리니까 애매한거같아 떨어진 도토리 사라지지 않게 해주고",
+   "source": "owner-messages.txt 2026-11-29T07:01:21Z; TODO.md v2.1 table; CHANGELOG v2.1.0",
+   "when": "2026-11-29T07:01:21Z",
+   "meaning": "Dropped acorns never vanish; nearby drops merge into piles.",
+   "check": "v3 src/sim/economy.js keeps 'nothing expires'; sim test: drops still on the ground after 60 s and merged within COIN.pileR (0.75 m); GAME.md's '줍지 않은 도토리는 20초 뒤 반값만 저절로 들어온다' is stale.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-more-plots",
+   "area": "map-roads-plots",
+   "quote": "타워를 지을 공간은 좀더 해주고",
+   "source": "owner-messages.txt 2026-11-29T07:01:21Z; TODO.md v2.1 ('터 53곳')",
+   "when": "2026-11-29T07:01:21Z",
+   "meaning": "More building space (v2.1: 41 → 53 plots incl. hill plots).",
+   "check": "Same count check as v2.0r2-more-plots: v3 ≥53 plots and none lost per chapter when the roads move.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-more-monsters",
+   "area": "waves-bosses",
+   "quote": "몬스터를 더나오게 해줘",
+   "source": "owner-messages.txt 2026-11-29T07:01:21Z; CHANGELOG v2.1.0 ('동물 1.3배')",
+   "when": "2026-11-29T07:01:21Z",
+   "meaning": "More monsters on the field (v2.1: counts ×1.3, HP and acorns ÷1.3).",
+   "check": "v3 animal counts per chapter ≥ v2.1.1 (validate-data wave table); fun-metrics peak concurrent animals not below v2.1.1 on the same seeds.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-long-range-cover",
+   "area": "towers",
+   "quote": "사거리 높은 타워를 해서 다른방향 몬스터들도 커버하는 재미도 있으면 좋을듯",
+   "source": "owner-messages.txt 2026-11-29T07:01:21Z; TODO.md v2.1 (언덕 터 H1-H4); CHANGELOG v2.1.0",
+   "when": "2026-11-29T07:01:21Z",
+   "meaning": "Long-range towers that also cover other directions. Built as hill plots between roads (range ×1.35) with '닿는 길' labels, not as a new tower.",
+   "check": "v3 keeps hill plots (HIGH_GROUND.range 1.35) and in every chapter at least one plot where a sniper or mortar reaches ≥2 roads/arms (towerInfo().lanes.length ≥2); the panel shows '언덕 터 · 사거리 +35%' and '닿는 길: 북·동'.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-pace",
+   "area": "waves-bosses",
+   "quote": "내가 스테이지3까지 해봤는데 다소 지겨워 조금더 속도감 있게 해주고",
+   "source": "owner-messages.txt 2026-11-29T07:01:21Z; CHANGELOG v2.1.0 ('웨이브 일정 압축, 웨이브 사이 7~8초'); TODO.md §5 speed button",
+   "when": "2026-11-29T07:01:21Z",
+   "meaning": "Up to chapter 3 felt a bit dull → faster pace: compressed wave schedule (tempo 0.75-0.82), 7-8 s between waves, a 1×/1.5×/2× speed button.",
+   "check": "v3 TUNING.tempo ≤ v2.1.1 [0.8, 0.78, 0.75, 0.78, 0.82]; the speed button cycles 1×/1.5×/2× and is remembered; fun-metrics chapter minutes not longer than v2.1.1.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-chapter-briefing",
+   "area": "ui-phone",
+   "quote": "스테이지 넘어갈때 확인버튼 누를수있게 도움말 띄워줘 어떤몬스터들이 어떤방향에서 나오고 뭐에 강하고 뭐에약한지",
+   "source": "owner-messages.txt 2026-11-29T07:01:21Z; CHANGELOG v2.1.0; src/ui/briefing.js",
+   "when": "2026-11-29T07:01:21Z",
+   "meaning": "At each chapter change, a help screen with a 확인 button: which animals come from which direction and what they are strong and weak against.",
+   "check": "v3: the briefing appears at chapter 1-5 starts and the game waits for 확인 (holdIntro: true in main.js); road rows match the merged roads; text fits 360×740 portrait and landscape; pause → 길 안내 다시 보기 works.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-design-judgement",
+   "area": "difficulty",
+   "quote": "게임공학적 판단으로 더 견고하고 덜지루하고 재미 느끼게",
+   "source": "owner-messages.txt 2026-11-29T07:07:14Z",
+   "when": "2026-11-29T07:01:37Z",
+   "meaning": "Use game-design judgement to make the game sturdier, less boring and more fun.",
+   "check": "v3 passes the full stage-check verdict table and the fun-metrics targets on two seed sets; the changelog gives design reasons, not only numbers.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-too-smooth-to-ch3",
+   "area": "difficulty",
+   "quote": "3장쯤가면 지겨운게 아니라 3장까지 너무 무난히 진행돼",
+   "source": "owner-messages.txt 2026-11-29T07:07:14Z",
+   "when": "2026-11-29T07:05:08Z",
+   "meaning": "Clarification: not boredom at chapter 3 — chapters 1-3 go by too smoothly (too easy). Refined minutes later (stage 1 may stay easy).",
+   "check": "Superseded: judge by the chapter 2-3 cells of v2.1-difficulty-curve.",
+   "supersededBy": "v2.1-difficulty-curve"
+  },
+  {
+   "id": "v2.1-hero-rally",
+   "area": "towers",
+   "quote": "대장의 스킬 구성도 단조롭고 응원 같은 스킬로 전체 타워 버프 같은거도 있으면 좋을듯",
+   "source": "owner-messages.txt 2026-11-29T07:07:14Z; TODO.md v2.1 (응원 나팔, 통나무 굴리기); CHANGELOG v2.1.0",
+   "when": "2026-11-29T07:05:41Z",
+   "meaning": "Hero skills feel monotonous; add a cheer-like skill that buffs every tower → rally horn (all towers +35% attack speed for 8 s, 40 s cooldown). A log roll was added as well.",
+   "check": "v3 HUD shows the 응원 나팔 button (C) and using it raises every tower's rate while s.hero.rallyT > 0 (sim test); the four skill buttons fit a 360 px wide screen.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-tree-spot-clear",
+   "area": "map-roads-plots",
+   "quote": "나무 심는거도 위치 잘모를거같고 위치가 타워지을 위치 아닌곳에 배치시켜줘",
+   "source": "owner-messages.txt 2026-11-29T07:07:14Z; TODO.md v2.1 §4 (minimap tree icons, 나무 터 tags)",
+   "when": "2026-11-29T07:06:11Z",
+   "meaning": "Tree spots must be easy to find and away from tower spots.",
+   "check": "v3 orchard plots stay off the roads and apart from attack plots after the road rework; empty orchards draw a fenced sapling, the minimap shows tree icons, the field tag '+ 나무 터' appears (as in the 11-30 screenshot).",
+   "supersededBy": ""
+  },
+  {
+   "id": "scope-acorn-guard-only",
+   "area": "release-app-process",
+   "quote": "참치랜드는 게임성 확인했어 더 안봐도돼 … 도토리 수비대에 집중 … 참치랜드 테스트는 필요없고 도토리수비대 게임성만 체크하면되고",
+   "source": "owner-messages.txt 2026-11-29T07:07:14Z and 2026-11-30T01:09:53Z",
+   "when": "2026-11-29T07:06:51Z; repeated 2026-11-30T01:02:03Z",
+   "meaning": "Tuna Land is done; work on and test only Acorn Guard.",
+   "check": "v3 leaves tuna-land/ unchanged (git diff --stat v2.1.1..<v3> -- tuna-land empty, apart from shared hub build plumbing); no Tuna Land tests in the v3 plan.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-colour-tiers",
+   "area": "waves-bosses",
+   "quote": "몬스터들도 같은애들이 나오지않고 스테이지 넘어가면 색깔 바꿔서 강화버전형태로 하는식으로 일반적인 게임공학적인 요소 가미해서",
+   "source": "owner-messages.txt 2026-11-29T07:10:39Z; TODO.md v2.1 (색깔 단계, 단계 성질); CHANGELOG v2.1.0",
+   "when": "2026-11-29T07:09:55Z",
+   "meaning": "Returning monsters come back recoloured and stronger in each new stage (붉은→푸른→보랏빛→검은) with their own traits.",
+   "check": "v3 src/data/enemies.js TIERS/tierOf intact; a chapter 2 mouse is tinted and named '붉은 들쥐' in forecast and briefing; trait cues show (angry steam, heal plus, shield shards).",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-flyers-on-roads",
+   "area": "map-roads-plots",
+   "quote": "날라오는 적 경로도 굳이 다를필요없고 기존 길따라서 오도록해",
+   "source": "owner-messages.txt 2026-11-29T07:10:39Z; TODO.md v2.1 (하늘길 삭제); CHANGELOG v2.1.0",
+   "when": "2026-11-29T07:10:29Z",
+   "meaning": "Flying enemies follow the existing roads; no separate sky lanes.",
+   "check": "v3 MAP.paths has no air:true path; crows and butterflies fly above the ground roads, the shared stem included; no player-facing text says 하늘길 (grep src/data src/ui).",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-difficulty-curve",
+   "area": "difficulty",
+   "quote": "3장만 밋밋한게 아니고 전체 게임이 … 게임의 전체 난이도가 밋밋하다는거야 스테이지1 정도는 대충 플레이해도 깰순있어고 스테이지2 3에선 기존에 잘 지어놓지 않으면 힘들도록 해줘",
+   "source": "owner-messages.txt 2026-11-29T07:10:39Z and 08:18:01Z; tools/stage-check.mjs verdicts ('The v2.1 curve the owner asked for'); CONTRACT §23",
+   "when": "2026-11-29T07:10:11Z and 07:11:17Z (delivered 07:10:39Z / 08:18:01Z)",
+   "meaning": "The whole game's difficulty is flat. Stage 1 may be cleared even with rough play; in stages 2-3 a player who did not build well earlier should struggle.",
+   "check": "AG_WORKERS=1 node tools/stage-check.mjs --snap, then --chapters=1-3, on v3 (seeds 1-5 and 11-15): chapter 1 '대충 해도 깬다', '아무렇게나 지어도 깬다', '초보도 깬다', '보통 봇 곳간 80 이상'; chapters 2-3 '잘 지었으면 넘는다', '그래도 긴장', '굼뜨게 지어 온 수비는 손해', '막 지으면 막힌다', '막 지어 둔 기초는 비싸다' all PASS.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-boss-gimmicks",
+   "area": "waves-bosses",
+   "quote": "보스전은 기믹도 있으면 좋을듯 타워 멈춤같은거 괜찮은데 스테이지2 보스는 뭐가없었어",
+   "source": "owner-messages.txt 2026-11-29T08:18:01Z; CHANGELOG v2.1.0 (대장 동물의 기술); commit fae4a49",
+   "when": "2026-11-29T07:11:52Z (delivered 08:18:01Z)",
+   "meaning": "Boss fights need gimmicks (stopping towers is fine); the chapter 2 boss had none.",
+   "check": "v3: every boss shows its gimmick — boar roar stun, mole king buries nearby towers (hero digs them out), crow king snatches acorn piles, king beetle shells and flight, bear roar/slam/ants; on the Y map the mole king still surfaces within reach of towers (sim: dig event disables a tower).",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-tension-to-end",
+   "area": "difficulty",
+   "quote": "전체 todo list 잘 기획분석하고 내가 강조하는 게임공학적 요소를 너가 알아서 잘 가미해서 스테이지 5~6정도까지 긴장감있게 즐길수있게 해줘",
+   "source": "owner-messages.txt 2026-11-29T08:18:01Z",
+   "when": "2026-11-29T07:12:56Z (delivered 08:18:01Z)",
+   "meaning": "Plan the TODO well and add the game-design elements stressed so far so play stays tense up to stage 5~6.",
+   "check": "stage-check chapters 4-5 '끝까지 긴장(보통 봇 곳간 중앙 20~75, 물린 웨이브 ≥2)' and '운이 따르면 넘는다' PASS on v3 (TODO 남은 것: in v2.1 chapter 4 tension FAILed on seeds 1-10 with barn 72 and one bitten wave; chapter 5 lost a run on seed 11); still five chapters (no sixth).",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-stagewise-tests",
+   "area": "release-app-process",
+   "quote": "테스트를 처음부터 끝까지 진행하면 오래걸리니까 너가 적절히 스테이지별 테스트로 축약해서 병렬처리해",
+   "source": "owner-messages.txt 2026-11-29T08:18:01Z; tools/stage-check.mjs; commit fae4a49",
+   "when": "2026-11-29T07:13:18Z (delivered 08:18:01Z)",
+   "meaning": "Cut testing down to per-stage tests run in parallel.",
+   "check": "v3 measurements use tools/stage-check.mjs (per-chapter snapshots, parallel workers); snapshots are retaken after the map change (old ones carry the old roads).",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-renewal",
+   "area": "waves-bosses",
+   "quote": "대충하지말고 게임성에 대한 리뉴얼적인 요소가 있어야해",
+   "source": "session transcript 88c1055e…jsonl line 7046 (queued, missing from owner-messages.txt); TODO.md 6차 ('리뉴얼 요소')",
+   "when": "2026-11-29T08:06:09Z",
+   "meaning": "Not just number tuning: real renewal of the gameplay (new mechanics).",
+   "check": "The v3 changelog lists mechanics a player can see (Y roads with a junction to hold, ★ upgrades with roulette, a harder curve), each visible in a phone screenshot.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-detailed-todo",
+   "area": "release-app-process",
+   "quote": "자 내가 직접하게 todo list 상세히 작성해놓고 커밋푸시하고 정리해봐",
+   "source": "session transcript 88c1055e…jsonl line 7105 (queued, missing from owner-messages.txt); commit 20f450b",
+   "when": "2026-11-29T08:10:07Z",
+   "meaning": "Write a detailed TODO list the owner can work from himself, then commit and push it.",
+   "check": "v3 TODO.md lists the v3 work with file pointers and an accurate '남은 것' (no stale v2.1 claims), committed and pushed.",
+   "supersededBy": ""
+  },
+  {
+   "id": "proc-wrap-up-now",
+   "area": "release-app-process",
+   "quote": "정리 해달라고 했는데 뭐 기다리는거야?",
+   "source": "session transcript 88c1055e…jsonl line 7148 (queued, missing from owner-messages.txt)",
+   "when": "2026-11-29T08:15:55Z",
+   "meaning": "When asked to wrap up, do it right away instead of waiting on background jobs.",
+   "check": "Process only; no build check.",
+   "supersededBy": ""
+  },
+  {
+   "id": "proc-stop-when-told",
+   "area": "release-app-process",
+   "quote": "쓸대없는거 하지말고 멈추라고 했잖아 pull 땡기고 대기해",
+   "source": "owner-messages.txt",
+   "when": "2026-11-29T12:07:46Z",
+   "meaning": "Do no unrequested work; when told to stop, stop, pull and wait.",
+   "check": "Process only; the v3 diff adds nothing this list does not ask for.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-all-todo",
+   "area": "release-app-process",
+   "quote": "최신 땡기고 TODO LIST 모두 처리하고 … acorn-guard/TODO.md 체크해서 하면돼",
+   "source": "owner-messages.txt 2026-11-29T14:38:48Z",
+   "when": "2026-11-29T14:38:47Z",
+   "meaning": "Pull the latest and do every item of acorn-guard/TODO.md (the v2.1 list).",
+   "check": "The v2.1 list is all [x] at 175b837; the ten '남은 것' items (first kill 11.3 s, no-cannon/no-mirror/no-hive controls, chapter 4-5 tension cells, hint follower stuck in chapter 3, chapter 5 leftover acorns, …) are done in v3 or carried with a reason.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-difficulty-select-via-todo",
+   "area": "difficulty",
+   "quote": "최신 땡기고 TODO LIST 모두 처리하고",
+   "source": "TODO.md §5 '난이도 선택(쉬움·보통·어려움)' (agent-written, commit 20f450b) adopted through owner-messages.txt 2026-11-29T14:38:48Z; built in v2.1.0 (ab36744, 1c2493e, b603f88)",
+   "when": "2026-11-29T14:38:47Z",
+   "meaning": "Not in the owner's words: the start-screen difficulty select came from the agent's TODO and was built only because the owner said to do the whole TODO list. It contradicted v1.1-one-rising-difficulty and the owner had it removed.",
+   "check": "Superseded: v3 must have no difficulty select (v2.1.1-no-difficulty-select).",
+   "supersededBy": "v2.1.1-no-difficulty-select"
+  },
+  {
+   "id": "v2.1-integrated-release",
+   "area": "release-app-process",
+   "quote": "main에 통합해서 앱설치 기능까지 추가하고 release에 apk까지 포함시켜서 통합배포까지 해줘",
+   "source": "owner-messages.txt 2026-11-29T14:38:48Z; .github/workflows/release.yml; .github/release.env",
+   "when": "2026-11-29T14:38:47Z",
+   "meaning": "One integrated release: merged to main, web app install, a GitHub release with the APKs, deployed.",
+   "check": "For v3: .github/release.env TAG v3.x; the release workflow publishes play-land.apk, acorn-guard.apk and SHA256SUMS.txt; main and gh-pages move in the same release.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-sim-check",
+   "area": "difficulty",
+   "quote": "시뮬레이션 돌려보고 난이도 체크랑 게임성 재미 체크 모두 꼼꼼히 진행해줘",
+   "source": "owner-messages.txt 2026-11-29T14:38:48Z; docs/balance-report.txt v2.1 section; commits 51aa6a1, 453c5a4",
+   "when": "2026-11-29T14:38:47Z",
+   "meaning": "Run simulations and check difficulty and fun thoroughly.",
+   "check": "docs/balance-report.txt gets a v3 section: stage-check verdicts (normal/good/lazy/newbie/casual/mono) on a tuning seed set and a fresh one, fun-metrics per chapter, strategy-probe controls, and a comparison with v2.1.1.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1-replace-lantern",
+   "area": "towers",
+   "quote": "타워별 특성 잘 드러나도록 반딧불은 없어도될거같고 다른거 찾아서 잘 대체해줘",
+   "source": "session transcript 88c1055e…jsonl line 7820 (queued, missing from owner-messages.txt); CONTRACT.md §22 heading; CHANGELOG v2.1.0",
+   "when": "2026-11-29T14:39:45Z",
+   "meaning": "Drop the lantern (반딧불 등) and replace it with a tower of clear character so each tower's identity shows → 낙엽 덫 with flip/carpet branches.",
+   "check": "v3 src/data/towers.js has no lantern, owl or detect; the trap lays traps on every open road incl. the shared stem (the TRAP spacing lattice works where roads overlap); each tower's card line states its verb.",
+   "supersededBy": ""
+  },
+  {
+   "id": "proc-30min",
+   "area": "release-app-process",
+   "quote": "30분내로 마무리해",
+   "source": "owner-messages.txt 2026-11-30T01:09:53Z",
+   "when": "2026-11-30T01:02:07Z",
+   "meaning": "Finish the v2.1 release within 30 minutes. Historic one-off.",
+   "check": "Historic (tag v2.1.0 at 01:15Z); nothing to check in v3.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1.1-open-beside",
+   "area": "ui-phone",
+   "quote": "초소 발판말고 초소 옆에 붙으면 뜨는걸로 바꿔달라고 요청했었는데",
+   "source": "owner-messages.txt; CHANGELOG v2.1.1; commits d42dd5d, 4ac8224",
+   "when": "2026-11-30T01:33:50Z",
+   "meaning": "The build card / tower panel opens when the hero stands next to the plot or tower from any side, not on a separate pad. ('요청했었는데': no earlier record of this request exists.)",
+   "check": "v3 main.js creates the sim with nearTowers: true; stopping within FOOTPRINT.nearRadius (1.75 m) of a plot centre from any side opens the sheet, for relocated and hill plots too; no pad models; the ★ button is usable from beside.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v2.1.1-no-difficulty-select",
+   "area": "difficulty",
+   "quote": "그리고 난이도 구분 없애줘",
+   "source": "owner-messages.txt; CHANGELOG v2.1.1; commit d42dd5d",
+   "when": "2026-11-30T01:33:50Z",
+   "meaning": "Remove the difficulty choice (re-affirms v1.1-one-rising-difficulty). How hard the one difficulty is, is set by v3-harder-than-normal.",
+   "check": "v3 start screen and 처음부터 offer no 쉬움/보통/어려움; DIFFICULTY selection is unreachable from the UI; DESIGN.md §14's 'v2.1부터는 … 고른다' sentence is corrected.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v3-upgrade-depth",
+   "area": "economy-upgrades",
+   "quote": "업그레이드 최대 제한이 생겼네 … 초보 레벨 업그레이드 끝이 금방나거든",
+   "source": "owner-messages.txt 2026-11-30T03:14:56Z and 03:49:37Z, screenshot uploads/c26ffd00-image.jpg (2장 · 첫 웨이브 전, 도토리 6,029); AskUserQuestion answer 03:51:56Z '5단계 뒤엔 별 강화'",
+   "when": "2026-11-30T03:14:55Z; 2026-11-30T03:21:03Z (delivered 03:49:37Z)",
+   "meaning": "Upgrades run out too soon (the Lv5 cap is reached early while acorns pile up). Chosen: star upgrades ★1-★5 after Lv5, bought with the upgrade button at rising prices, then the boost.",
+   "check": "v3 sim: upgrade on a Lv5 tower buys ★1…★5 at rising prices, then 10 s boosts; stars persist and validate in checkpoints; the panel shows ★ count and next price; compare chapter-start wallets and time until every tower is maxed with v2.1.1 (seed 1 normal bot, v2.1.1: wallets 720/1054/372/1119/1281).",
+   "supersededBy": ""
+  },
+  {
+   "id": "v3-upgrade-roulette",
+   "area": "luck-roulette",
+   "quote": "룰렛 시스템도 완전히 사라졌고 의도된거니 … 이전건 초소 레벨올릴때마다 룰렛이 돌았고 룰렛 주기나 횟수조절 요청했었는데",
+   "source": "owner-messages.txt 2026-11-30T03:14:56Z and 03:49:37Z; AskUserQuestion answers 03:51:56Z '높은 단계에서만', '그 초소가 세짐 (추천)'",
+   "when": "2026-11-30T03:14:55Z; 2026-11-30T03:21:03Z (delivered 03:49:37Z)",
+   "meaning": "The owner wants a roulette tied to tower upgrades, at a sensible frequency. Chosen: it spins only on high-level (★) upgrades and its result strengthens that tower (attack, speed, range, crit, or part of the price back).",
+   "check": "v3: each ★ purchase spins a reel the player sees at the tower panel (not lost in the notice queue); the result applies to that tower only and is saved; Lv1-5 upgrades do not spin; the crate roulette and the 10% lucky star stay and are named apart; same seed gives the same results (sim test).",
+   "supersededBy": ""
+  },
+  {
+   "id": "v3-y-roads",
+   "area": "map-roads-plots",
+   "quote": "이거 2장인데 맵 의도된거야? Y자가 이런의미가 아닌데",
+   "source": "owner-messages.txt 2026-11-30T03:49:37Z + screenshot uploads/c26ffd00-image.jpg (chapter 2: north and east roads enter the barn separately); AskUserQuestion answer 03:51:56Z '두 길이 합쳐져 한 줄기로'",
+   "when": "2026-11-30T03:21:03Z (delivered 03:49:37Z)",
+   "meaning": "Chapter 2 with two separate roads is not the Y the owner meant. Chosen: the north and east roads merge in front of the barn and one stem enters it; the new roads of chapters 3-5 attach to this stem, so holding the junction covers several roads.",
+   "check": "v3 MAP.paths: N and E share a final stem into one barn door; W (ch3) and S (ch4) join that stem (the pl-ymap draft joins W at N's corner (-6.5,-9.5) and S at E's corner (11.5,6) — confirm it reads as the chosen Y); validate-data passes with updated overlap rules; a chapter 2 start screenshot shows a Y; junction plots reach both arms; traps, road arrows, minimap, forecast, crunch texts, surge and lane identities work on shared segments.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v3-requirements-audit",
+   "area": "release-app-process",
+   "quote": "요구사항들 다 제대로 체크한거맞는지 확인해보고",
+   "source": "owner-messages.txt 2026-11-30T03:56:31Z (typed 03:21:30Z)",
+   "when": "2026-11-30T03:21:30Z (delivered 03:56:31Z)",
+   "meaning": "Verify that every requirement so far was really met.",
+   "check": "Each entry of this list gets a verdict (met / partly / not / reverted / superseded) with evidence on the v3 build; misses are fixed in v3 or reported to the owner.",
+   "supersededBy": ""
+  },
+  {
+   "id": "v3-which-version",
+   "area": "release-app-process",
+   "quote": "내가 다른버전 하는건가",
+   "source": "owner-messages.txt 2026-11-30T03:56:31Z (typed 03:21:30Z)",
+   "when": "2026-11-30T03:21:30Z (delivered 03:56:31Z)",
+   "meaning": "Is the owner playing another build? Two public builds exist: GitHub Pages (2.1.1) and Firebase acorn-defense.web.app / acorn-guard.web.app (still the v1.2 work-in-progress build); installed apps can lag behind their cache.",
+   "check": "The owner gets a clear answer naming each URL and its version; after v3 every public URL serves v3 or is retired/redirected (Firebase needs the owner's login); some way to see the running version (today none: vite.config.js defines __APP_VERSION__ but nothing renders it).",
+   "supersededBy": ""
+  },
+  {
+   "id": "v3-version",
+   "area": "release-app-process",
+   "quote": "v3으로 도토리수비대 업데이트 해줘",
+   "source": "owner-messages.txt 2026-11-30T03:56:31Z (typed 03:21:30Z)",
+   "when": "2026-11-30T03:21:30Z (delivered 03:56:31Z)",
+   "meaning": "Ship this update as version 3 (3.0.0) of Acorn Guard.",
+   "check": "acorn-guard/package.json 3.x; android/app/build.gradle versionName 3.x, versionCode > 20101; public/sw.js CACHE 'acorn-guard-v3…'; CHANGELOG '## v3.0.0'; .github/release.env TAG v3.x; hub card v3.x; no 'v2.2' labels left (the pl-stars draft says 'v2.2 star upgrades').",
+   "supersededBy": ""
+  },
+  {
+   "id": "v3-roulette-history",
+   "area": "luck-roulette",
+   "quote": "룰렛시스템이 어떻게 된건지 찾아봐 보급룰렛으로 된거야?",
+   "source": "owner-messages.txt 2026-11-30T03:56:31Z (typed 03:21:56Z)",
+   "when": "2026-11-30T03:21:56Z (delivered 03:56:31Z)",
+   "meaning": "Find out what happened to the roulette — was it built as the supply-crate roulette?",
+   "check": "Answer with evidence: v1.0 had no roulette; v1.1 turned '랜덤성으로 도파민도 좋게' into the crate roulette plus a 10% lucky star on upgrades; no version (Firebase v1.2 included) had a roulette on level-ups; CRATE timing 75-110 s unchanged since v1.0; crates still roll in v2.1.1 (seed 1 normal bot: 4/7/5/8/7 per chapter, v2.0.0: 5/8/8/8/11).",
+   "supersededBy": ""
+  },
+  {
+   "id": "v3-harder-than-normal",
+   "area": "difficulty",
+   "quote": "난이도를 보통보단 어렵게해줘",
+   "source": "owner-messages.txt 2026-11-30T03:56:31Z (typed 03:22:20Z)",
+   "when": "2026-11-30T03:22:20Z (delivered 03:56:31Z)",
+   "meaning": "The one difficulty should be harder than the old 보통. No chapter scope given; the standing asks keep chapter 1 forgiving and require that a skilled player can clear.",
+   "check": "Measure the final v3 code (Y-merge and stars make it easier) against v2.1.1 보통 on the same seeds with stage-check: chapters 2-5 normal-bot barn medians clearly lower and bitten waves/losses higher (reference from b603f88: good-bot chapter 3/4/5 barn medians 41/45/44 on 어려움 vs 71/92/82 on 보통, seeds 1-10); good bot still clears chapters 1-5; chapter 1 careless clear kept.",
+   "supersededBy": ""
+  }
+ ],
+ "notes": "Sources read: owner-messages.txt; the session transcript /root/.claude/projects/-home-user-play-land/88c1055e-3c2e-5baf-b9ef-2e61b34bc62a.jsonl (queued mid-turn messages, AskUserQuestion answers, the two uploaded screenshots); DESIGN.md now and its git history (no feedback round was ever removed); CONTRACT.md §17-24 headings; CHANGELOG.md; TODO.md now and its history; all commit messages; the uncommitted pl-ymap and pl-stars diffs (read only).\n\nRecord gaps:\n1. owner-messages.txt misses 11 owner messages that were typed while the agent was busy (queued, absorbed mid-turn): 2026-11-28T12:50:30Z, 12:50:46Z, 12:50:57Z, 12:51:23Z, 12:51:34Z (the v2.0 asks), 14:26:26Z (round-2 feedback), 2026-11-29T06:09:43Z (APK), 08:06:09Z (리뉴얼), 08:10:07Z (detailed TODO), 08:15:55Z (wrap up), 14:39:45Z (replace the lantern). They are in this list verbatim from the transcript queue records.\n2. The latest messages were typed earlier than owner-messages.txt shows: '이거 2장인데…' with the chapter 2 screenshot at 03:21:03Z, then '요구사항들…', '룰렛시스템…', '난이도를…' at 03:21:30-03:22:20Z, before the 03:25Z AskUserQuestion; a worker restart re-delivered them at 03:49:37Z and 03:56:31Z. The 03:25Z question was never answered; the 03:51Z one was (Y: 두 길이 합쳐져 한 줄기로; 5단계 뒤엔 별 강화; 높은 단계에서만; 그 초소가 세짐).\n3. Asks from before this session (v1.1 and v1.2 rounds, 2026-11-28 KST) survive only as quotes in DESIGN.md §22-24, CONTRACT.md, CHANGELOG and commits. Three v1.2 items exist only as English summaries in commit 2667820 (the hero is weak; cards unclear; the opening spawns mid-lane); their quote fields say so. The original v1.0 request is not recorded.\n4. Three things the owner says he asked before have no record anywhere (docs, TODO, commits, this transcript, Tuna Land): a 'Y자' map, a roulette on every tower level-up with adjustable frequency/count, and opening the sheet beside the post instead of on the pad ('요청했었는데'). They may come from another session. The first two were settled by the 03:51Z answers; the third was built in v2.1.1.\n5. Left out as not asks: '다했어?', '얼마나 남았니' (status), '뭐지 설치하기 버튼누르니까 아이콘으로 생겼네' (observation that led to '웹에서 앱설치가 나을듯'), 'ㅇㅇ' at 2026-11-29T07:07:20Z and 2026-11-30T03:49:52Z (affirmations). Benchmark lines in DESIGN.md §2 from the owner's earlier game 철모 러시 ('쉬우면 재미없다' etc.) are design background, not asks.\n\nWhere an ask was interpreted differently from its words:\n1. '랜덤성으로 도파민도 좋게' (v1.1) → the supply-crate roulette (보급 룰렛, 6 outcomes) + a 10% lucky star on paid upgrades + toad, jackpots, fever, wave modifiers and a card reroll. No version ever had a roulette on level-ups; '초소 레벨올릴때마다 룰렛이 돌았고' most likely mixes the crate reel with the lucky star (the owner's 11-29 screenshot shows '밤송이 대포 · 3단계 · 행운 ★').\n2. '룰렛 시스템도 완전히 사라졌고' → the crate roulette never left: on seed 1 the normal bot opened 4/7/5/8/7 crates per chapter in v2.1.1 (5/8/8/8/11 in v2.0.0). Crates fall only during waves every 75-110 s and stay 18 s, so a player who does not walk to them never sees the reel.\n3. '룰렛 주기나 횟수조절' (remembered as every level-up) → chosen '높은 단계에서만': the reel spins only on ★ upgrades and rewards that tower; Lv1-5 upgrades do not spin.\n4. '초보 레벨 업그레이드 끝이 금방나거든' → read as tower upgrades maxing out fast ('초보' may be a typo of '초소' or mean the early game). The owner chose ★1-★5 over the recommended 'Lv10'. Part of the cause is acorn surplus (6,029 acorns at chapter 2 start in his screenshot), which runs against the round-2 ask '도토리가 모이는급이 너무 느린거같아'.\n5. '업그레이드 최대 제한이 생겼네' → not new: Lv5 has been the cap since v1.0.\n6. 'Y자가 이런의미가 아닌데' → chosen '두 길이 합쳐져 한 줄기로 … 3~5장의 새 길도 이 줄기에 붙어요'. The parent's plan and the pl-ymap draft join W to N's corner (-6.5,-9.5) and S to E's corner (11.5,6) rather than to the stem itself, and every road enters barn door N through the junction (0,-9.5), a stem of about 6 m. Merging also makes the game easier and can weaken lane identities and placement choice (v2.0-placement-and-upgrades-decide, v2.1-which-side).\n7. '난이도를 보통보단 어렵게해줘' → planned as chapter 1 still forgiving and chapters 2-5 harder; the owner gave no chapter scope. Measure on the final v3 code against v2.1.1 보통.\n8. '난이도를 고르는 구조는 안 좋고, 난이도는 하나로' (v1.1, recorded as a user decision in CONTRACT §17.7) was reversed by v2.1.0's select, which came from the agent-written TODO §5 ('초보가 2장에서 막히는 문제의 답이기도 하다') and was adopted only through 'TODO LIST 모두 처리'; the owner then asked '난이도 구분 없애줘'. DESIGN.md §14 still says v2.1 picks a difficulty.\n9. 'v3으로 도토리수비대 업데이트 해줘' → the parent's 03:56Z reply said 2.2.0 and the pl-stars draft labels its code 'v2.2 star upgrades'; the version must read 3.x everywhere.\n10. '사거리 높은 타워를 해서 다른방향 몬스터들도 커버하는 재미' → built as hill plots H1-H4 (range ×1.35) and '닿는 길' labels, not a new long-range tower.\n11. '대장의 스킬 구성도 단조롭고 응원 같은 스킬로 전체 타워 버프' → the rally horn (asked) plus a log roll nobody asked for.\n12. '3장만 밋밋한게 아니고 전체 게임이' and '…리뉴얼적인 요소가 있어야해' → CHANGELOG v2.1.0 calls the round '전체가 밋밋하다, 리뉴얼 요소가 있어야 한다', but the owner then said '게임의 전체 난이도가 밋밋하다는거야': flat meant the difficulty curve.\n13. '스테이지 5~6정도까지 긴장감있게' → kept five chapters (no sixth); endless is the post-game.\n14. '몬스터들도 같은애들이 나오지않고 … 색깔 바꿔서 강화버전' → the same species return recoloured (붉은/푸른/보랏빛/검은) with traits; no new species.\n15. '날라오는 적 경로도 … 기존 길따라서' → sky lanes removed; crows alternate over the four roads by wave.\n16. '초소 발판말고 초소 옆에 붙으면 뜨는걸로' → a 1.75 m ring around the plot centre plus a review-added rule that the sheet does not open while running past (slow down or linger 0.6 s), which the owner did not ask for.\n17. '여왕벌 일반벌 뭐가 좋은지' → '일반벌' read as the hornet (말벌) branch.\n18. '타워들의 밀도가 좀 낮은느낌' → read as too few plots and too little reach, answered with plots and +15% range.\n19. '현재배포버전도 살짝 빠듯해' → 'deployed' taken as the Firebase v1.2 work-in-progress build, re-measured with its own bots as the baseline.\n20. '너는 지금부터 전체적인 게임밸런스 패치하고' → first read as both games; the owner then took Tuna Land out of scope.\n21. '웹에서 앱설치가 나을듯' plus the hub → one installable 'play land' app (hub manifest and worker), not a per-game app.\n22. '너무 쉽다. 대포 하나만 키워도 1장이 다 깨진다' (v1.2) vs '스테이지1 정도는 대충 플레이해도 깰순있어' (round 6): stage-check now requires careless and sling-only builds to clear chapter 1 (≥80%), so a mono build clearing chapter 1 is intended; only 'mono fails by the chapter after its unlock' remains.\n23. '보스전은 기믹도 … 스테이지2 보스는 뭐가없었어' → the mole king buries towers (the hero digs them out) and the crow king snatches acorn piles; bosses returning inside mid-chapter crunch waves (the boar in chapter 2 wave 5) were added unasked.\n24. '몬스터를 더나오게' → counts ×1.3 with HP and acorns ÷1.3 (more but weaker animals).\n25. '조금더 속도감 있게' (round 6) → compressed schedule plus a 1×/1.5×/2× speed button.\n\nDocs out of date at 175b837 (matters for the audit): DESIGN.md has no round-6 or v2.1.1 section although TODO §8 marks 'docs/DESIGN.md 6차 의견' done, and §14 says v2.1 picks a difficulty; GAME.md calls itself v2.0.0 and says 41 plots, two sky lanes, and that unpicked acorns come in at half value after 20 s; README.md links Pages as v2.0.0. The game shows no version number (vite.config.js defines __APP_VERSION__, nothing renders it), so '내가 다른버전 하는건가' cannot be answered from the screen.\n\nMeasurement: /tmp/claude-0/-home-user-play-land/88c1055e-3c2e-5baf-b9ef-2e61b34bc62a/scratchpad/v22/audit/requirements/scripts/luck-count.mjs on private copies of 175b837 and a27225a, seed 1, normal bot: v2.1.1 crates 4/7/5/8/7 and chapter-start wallets 720/1054/372/1119/1281; v2.0.0 crates 5/8/8/8/11, and every attacker was Lv5 by the end of chapter 1."
+}

@@ -6,6 +6,67 @@
 - 저장 규칙 번호가 **11**이 됐다(`src/sim/checkpoint.js`). 배포하면 v2.0 진행 저장은 이어지지 않는다.
 - 검사: `node tests/run.mjs`(226개 통과), `node tools/validate-data.mjs`(PASS), `npx vite build`, `AG_CHROMIUM=/opt/pw-browsers/chromium node tests/smoke.mjs`(통과). 마지막 커밋 기준.
 
+## v3.0.0: 로컬에서 이어서 할 것 (2026-11-30 멈춘 자리)
+
+`acorn-guard` 브랜치에 v3 작업 중인 코드가 합쳐져 있다(`main`·GitHub Pages·릴리스는 v2.1.1 그대로). 아래 순서대로 하면 된다.
+
+### 주인 요청과 정한 것 (그대로 옮김)
+
+- "이거 2장인데 맵 의도된거야? Y자가 이런의미가 아닌데" → **두 길이 곳간 앞에서 합쳐져 한 줄기로 곳간에 들어간다. 3~5장의 새 길도 이 줄기에 붙는다.** (합류점을 막으면 여러 길을 함께 막는다)
+- "초보 레벨 업그레이드 끝이 금방나거든" → **5단계 뒤에 별 강화 ★1~★5.**
+- "이전건 초소 레벨올릴때마다 룰렛이 돌았고 룰렛 주기나 횟수조절 요청했었는데" → **룰렛은 별 강화 때만 돈다. 보상은 그 초소가 세지는 것(공격·공격 속도·사거리·치명타, 또는 값 일부 환급).**
+- "v3으로 도토리수비대 업데이트 해줘" → 버전은 **3.0.0**(2.2.0이 아니다).
+- "난이도를 보통보단 어렵게해줘" → 합친 뒤 지금 보통보다 어렵게 다시 맞춘다(아래 목표 제안).
+- "요구사항들 다 제대로 체크한거맞는지 확인해보고" → 요청 89개를 뽑아 [docs/requirements-v3.json](docs/requirements-v3.json)에 두었다. **하나씩 빌드와 대조하는 일은 아직 안 했다.**
+- 이미 끝난 것(2.1.1, 배포됨): "초소 발판말고 초소 옆에 붙으면 뜨는걸로", "난이도 구분 없애줘".
+
+### 조사해서 알게 된 것
+
+- **룰렛 내력**: v1.0(11/27)은 보급 바구니가 도토리·폭격 충전을 바로 줬다. v1.1(11/28)이 "랜덤성으로 도파민도 좋게"를 **보급 바구니 룰렛(6가지)**과 **강화 때 10% 행운 별**로 만들었다. 강화마다 도는 룰렛은 어느 판에도 없었고, 바구니 주기(75~110초, `CRATE.minTime/maxTime`)는 v1.0부터 그대로다. 주기·횟수 조절 요청은 문서·커밋 어디에도 없다.
+- **다른 판이 떠 있다**: <https://acorn-defense.web.app/>(Firebase, `acorn-guard.web.app`도 여기로 넘어감)는 **v1.2(2026-11-28 12:46 GMT) 그대로**다(반딧불 등, 발판, 서 있으면 빨려 드는 강화). `npm run build` 뒤 `firebase deploy --only hosting:acorn-defense --project nydad-labs`로 새로 올리거나 play land로 넘겨야 한다(이 환경엔 Firebase 로그인이 없다).
+- **요구가 되돌려졌던 사례**: v1.1 의견 "난이도를 고르는 구조는 안 좋고, 난이도는 하나로"를 v2.1.0이 난이도 선택으로 다시 어겼다(2.1.1에서 뺐다). 요구사항 대조 때 이런 되돌림을 찾을 것.
+- `acorn-guard/README.md` 8행이 아직 "GitHub Pages, v2.0.0"과 Firebase를 안내한다.
+
+### 지금 코드 상태 (커밋)
+
+- 별 강화 시뮬레이션 `67ec71d`: Lv5 다음 업그레이드 명령이 ★1~★5를 사고, 별마다 시뮬레이션 난수로 룰렛을 돌린다(`STAR` in `src/data/constants.js`: 값 배율 0.6/0.8/1/1.25/1.5 × 5단계 값, 보너스 공격 +20%·속도 +15%·사거리 +10%·치명 +10%p·느려짐 +6%·수확 +25%·환급 60%, 공격/보조/나무 풀). ★5 뒤에는 예전처럼 가속. 행운 별(`t.stars`, 최대 3)은 그대로.
+- 봇이 별을 산다 `20679d1`: 다음 계획 강화보다 남는 도토리로.
+- 별 강화 화면 `ff6a6b7`(**미완성**): 초소 판의 별 버튼, 룰렛(`src/ui/stars.js`), 초소 위 별 표시, 소리. 브라우저로 본 적 없다.
+- Y자 길 `088dc6e`(**미완성**): 새 경로(E는 (11.5,6)→(11.5,-9.5)→(0,-9.5)에서 N과 합류, W는 (-10,6)→(-10,-9.5)→(-6.5,-9.5)에서 N에 합류, S는 (8,14.5)→(8,6)→(11.5,6)에서 E에 합류, 모두 N 문으로). 새 길에 걸린 터를 옮김(H1·H2·T1·T2, N11 패드 등). 겹친 길 처리(combat/towers/world), 길 그리기·브리핑·미니맵은 하다 말았다. `RULES_VERSION` 12.
+- 검사: `node tests/run.mjs` 239개 중 **2개 실패**, `validate-data` PASS, `vite build` 통과. 스모크·허브 검사는 안 돌렸다.
+
+### 고칠 것 (순서대로)
+
+1. **실패 테스트 둘**
+   - `tests/stars.test.mjs` 74행: `RULES_VERSION`을 11로 기대한다. 길 작업이 12로 올려서 실패. 12로 고칠 것.
+   - `v2.1 advice: ... a road with no pad left says to sell`: 옛 길 모양의 터/패드를 찾다가 `undefined`(towerId)로 죽는다. 새 길 기준으로 테스트를 다시 짤 것.
+2. **Y자 길 마무리**
+   - 모든 터가 어느 길에도 걸치지 않게(`tools/validate-data.mjs` + 기하 검사). 막힌 E·W·S 문 앞을 지키던 터(E5·E6·W4·X2·S5·S6 등)는 합류점과 줄기 쪽으로 옮기되 줄기에 몰리지 않게.
+   - 언덕 터는 새 모양에서 "두 길 사이, 양쪽에서 5.5m 이상"으로 다시 고른다. 나무 터는 길 밖.
+   - 겹친 길: 줄기에 깔린 낙엽 덫이 **모든 길의 동물**을 잡는지(덫이 pathId로 묶여 있으면 안 됨), 초소의 길 판정, 통나무 굴리기, 예보·바닥 화살표·길 표시(겹친 줄기에서 겹쳐 그려지거나 깜빡이지 않게), 몰이 웨이브, 두더지 왕의 다른 길 보내기, 협공 웨이브.
+   - 봇 계획(`src/sim/bot.js`)을 새 터에 맞추고 모든 프로필이 막히지 않는지.
+   - 테스트 추가: 모든 길이 N 문에서 끝남, 2장 E가 (0,-9.5)에서 N과 합류, W·S가 붙음, 줄기 위 덫이 길마다 터짐, 터가 길과 안 겹침.
+   - 2~5장 화면(390×844, 740×360)과 미니맵이 정말 Y로 읽히는지 눈으로 볼 것.
+3. **별 강화 마무리**
+   - 룰렛이 강화하는 자리(초소 판이나 위 띠)에서 **다른 알림에 끊기지 않게**. 지금 알림 줄은 더 높은 알림이 오면 돌던 룰렛을 버린다(`src/ui/index.js` suspendNotice). 결과 문구("공격 +20%" 등), 움직임 줄이기 설정.
+   - 초소 판에 별 보너스 목록, 초소 위 별 표시가 폰에서 보이는지. '행운 ★'과 '별 강화 ★n/5'가 헷갈리지 않게.
+   - 저장: 별 필드 저장·복원, 별 없는 저장도 읽히는지(테스트 있음, 합친 뒤 다시 확인).
+4. **합친 뒤 검사**: `node tests/run.mjs`, `node tools/validate-data.mjs`, `npx vite build`, `AG_CHROMIUM=<크로미움> node tests/smoke.mjs`, `cd ../hub && npm run site && npm test`.
+5. **난이도 다시 맞추기 (보통보다 어렵게)**: 길이 한 줄기로 모이고 별 강화가 생겨서 지금 숫자로는 훨씬 쉬워진다. 측정은 `node tools/stage-check.mjs --snap --seeds=10`(씨앗 1~10, `--from=11`로 11~20), `fun-metrics`, `strategy-probe`. 목표 제안(보통 봇 곳간 중앙값, 2.1.1은 100/80/77/72/73):
+   - 1장 80~95, 막 짓기·새총만도 80% 넘게 깬다(1장은 여전히 대충 해도 깸).
+   - 2장 45~70(물린 웨이브 3번 이상), 3장 35~60, 4장 25~55, 5장 20~45.
+   - 보통 봇 4·5장 70% 이상 통과, 잘함 봇은 전부 통과(장마다 패배 3번 이하), 막 짓기·새총만은 2장부터 막힘.
+   - 별 강화 값이 장 끝 지갑(최대 3,000 목표)을 흡수하는지, 마지막 구매가 장 끝 1.5분 안인지.
+   - 결과는 `docs/balance-report.txt`에 v3 칸으로.
+6. **요구사항 대조**: `docs/requirements-v3.json`의 89개를 빌드와 하나씩 대조해 됨/일부/안 됨/되돌려짐으로 적고, 빠진 것을 v3에 넣는다.
+7. **문서**: `CHANGELOG.md`에 v3.0.0 절, `docs/GAME.md`(길, 별 강화), `docs/CONTRACT.md`, `docs/DESIGN.md`(주인 의견), README의 낡은 안내.
+8. **v3.0.0 배포**
+   - 버전: `package.json`·`package-lock.json` 3.0.0, `android/app/build.gradle` versionCode 30000·versionName "3.0.0", `public/sw.js` `CACHE = 'acorn-guard-v3.0.0'`, `hub/android/app/build.gradle` versionCode 3(허브 `hub/package.json` 버전도), `.github/release.env` `TAG=v3.0.0`, `TITLE="play land 3.0.0"`, `.github/release-notes.md`.
+   - APK: `cd hub && ANDROID_HOME=<SDK> npm run apk -- --acorn-guard`(서명 키는 `acorn-guard/android/`의 `acorn-guard-release.jks`·`keystore.properties`, 같은 키여야 덮어 깔림).
+   - 사이트: `cd hub && npm run site && npm test` → `site-dist/` 내용을 `gh-pages` 브랜치 뿌리에 커밋·푸시.
+   - `acorn-guard`를 `main`에 빨리감기로 올리면 `.github/workflows/release.yml`이 gh-pages의 `apk/`로 릴리스를 만든다(gh-pages를 먼저 올릴 것).
+   - Firebase도 새로 올리거나 넘길 것(위 참고).
+
 ## v2.1에서 끝낸 것 (시뮬레이션 + 테스트까지)
 
 | 무엇 | 어디 | 화면(UI) |

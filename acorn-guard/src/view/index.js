@@ -825,6 +825,10 @@ export function createView(canvas, options = {}) {
     timeScale() {
       return feel.scale();
     },
+    // Presentations per second the automatic graphics settled on: 60, or 30 for a phone that cannot hold 60 (tiers.js).
+    paceHz() {
+      return stage.hz;
+    },
     dispose() {
       if (disposed) return;
       disposed = true;

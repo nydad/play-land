@@ -1,5 +1,78 @@
 # Mobile horde performance
 
+## 3.0.10 phone frames without a bot
+
+Owner: "렉이좀 심한거같고", "전체적으로 후반가면 렉이좀 심해진다", "모바일에서 성능이 우선이긴해 편의상 pc로 하고있는거긴해". The 33.3 ms p95 target was **not met at any measured stage**: it fell from 83–100 ms to 50–67 ms at stages 5–20 and stayed at 50 ms at stage 3 on the throttled phone. The desktop is untouched at 16.8 ms. The remaining cost is listed at the end.
+
+### Method (repeatable)
+
+Linux container, 4 cores, no GPU, Playwright 1.64.1, Chromium from `/opt/pw-browsers/chromium`, `vite build` then `vite preview` on port 5800. Phone: 390×844, DPR 3, touch, CDP CPU throttling 4×. Desktop: 1720×907, DPR 1. A fresh browser context per cell, automatic graphics, the game's default follow camera, three repetitions per cell, the median of the repetitions in the table.
+
+- **No bot in the frame loop.** The shipped good bot plays the practice stage at 30 steps a second up to twelve seconds before the busiest ten seconds of that stage, then is removed (`dock.bot(false)`). A scripted player (`HUMAN` in `tools/bench-player.mjs`) owns the run: it walks the hero between sites through `ui.move`, buys the nearest affordable upgrade or a build on an empty site with the HUD's own commands, picks the first perk card, uses ult, honey and horn when ready and a crowd is there. Twelve simulated seconds run through the shipping animation loop, then ten wall-clock seconds are sampled. The barn is made unbreakable so a lost stage never freezes the window.
+- **Busiest ten seconds**: `node tools/bench-peaks.mjs 3,5,8,14,20 3` runs the same bot in Node and prints the step to seek to (seed 3: 5918, 4734, 3836, 4157, 3912). Peak live animals in the windows: 91, 120, 300, 298, 300.
+- **What is measured.** Presentation interval = the animation-timeline timestamp of each real view render, p50 / p95 / p99. `js` = main-thread time from the start of a frame's work to the end of the view render call (`view.update`, `view.render`, HUD and simulation are also kept apart). Long tasks over 50 ms, draw calls, triangles (counted by three.js before the GL call), live animals.
+- **No GPU here.** WebGL runs on SwiftShader on the same four cores and costs ~230 ms a frame at the lowest rung (still ~165 ms at DPR 0.25), so by default `bench-player.mjs` stubs the draw calls (`--gpu=stub`; the counters still count them): the interval is then bound by the main thread, which is what the CPU throttle models. Triangle and draw-call counts are the same in both modes. **A physical phone's GPU, thermals and compositor were not measured.**
+- **Noise.** Intervals come in multiples of 16.7 ms and the p95 of one cell moves by one or two of them between repetitions (the table gives the range). Compare two builds by alternating them cell by cell, never from single cells: the same build moved from p95 66.7 to 83.4 ms between two runs.
+
+```sh
+cd acorn-guard
+npx vite build --outDir /tmp/ag-dist
+node tools/bench-player.mjs /tmp/ag-dist after --devices=phone --reps=3        # stages 3,5,8,14,20
+node tools/bench-player.mjs /tmp/ag-dist after-d --devices=desktop --stages=8,20 --reps=3
+# where the time goes (build with --minify false for names):
+node tools/bench-player.mjs <dist> prof --devices=phone --stages=20 --reps=1 --profile --trace=inv
+node tools/profile-top.mjs tools/out/player-pass/prof/phone-20-r1.cpuprofile 40 --inclusive
+node tools/profile-frames.mjs tools/out/player-pass/prof/phone-20-r1.cpuprofile   # slow frames against the rest
+node tools/trace-top.mjs tools/out/player-pass/prof/phone-20-r1.trace.json         # style, layout, commit, paint
+# ablations: --css='#fx2d{display:none}'  --params=nofx  --eval='window.benchRenderer.shadowMap.enabled=false'  --dom
+```
+
+### Before and after
+
+3.0.9 (`6254f7e`) against 3.0.10, phone 4× unless noted. Interval is p50 / p95 / p99 ms, the p95 range is over the three repetitions, `js` is p50 / p95 ms per frame, "late" is the share of intervals over 33.5 ms, long tasks are per repetition.
+
+| Stage | Interval, 3.0.9 | p95 range | Interval, 3.0.10 | p95 range | js 3.0.9 → 3.0.10 | Late 3.0.9 → 3.0.10 | Long tasks 3.0.9 → 3.0.10 | Frames in 10 s |
+| ---: | --- | --- | --- | --- | --- | --- | --- | --- |
+| 3 | 16.7 / 50.0 / 100.0 | 49.9–50.1 | 33.3 / 50.0 / 50.1 | 33.4–50.1 | 12.2 / 24.7 → 14.5 / 24.6 | 6–13% → 4–17% | 6, 13, 16 → 0, 13, 4 | 376 → 293 |
+| 5 | 33.4 / 83.4 / 116.7 | 83.3–100 | 33.3 / 50.0 / 66.8 | 50.0–50.1 | 16.7 / 38.7 → 16.6 / 31.7 | 36–63% → 17–25% | 76, 45, 45 → 22, 11, 16 | 238 → 271 |
+| 8 | 33.4 / 99.9 / 133.3 | 83.3–100 | 33.4 / 66.6 / 83.3 | 50.1–66.7 | 21.5 / 48.4 → 19.8 / 36.1 | 45–56% → 27–34% | 70, 55, 44 → 37, 26, 23 | 221 → 259 |
+| 14 | 33.4 / 83.2 / 100.0 | 66.7–83.4 | 33.4 / 66.7 / 83.3 | 66.6–66.7 | 21.7 / 42.7 → 20.5 / 38.5 | 40–49% → 28–30% | 47, 61, 70 → 27, 32, 33 | 225 → 260 |
+| 20 | 50.0 / 100.0 / 116.7 | 83.4–100 | 33.3 / 50.1 / 66.8 | 50.1–66.6 | 33.7 / 69.4 → 20.1 / 36.6 | 52–83% → 23–29% | 81, 100, 53 → 19, 23, 20 | 187 → 266 |
+| Desktop 8 | 16.7 / 16.8 / 33.3 | 16.7–16.8 | 16.7 / 16.8 / 16.8 | 16.7–16.8 | 5.1 / 8.4 → 5.2 / 7.9 | 0% → 0% | 1, 0, 0 → 0, 0, 0 | 594 → 598 |
+| Desktop 20 | 16.7 / 16.8 / 16.8 | 16.8 | 16.7 / 16.8 / 16.8 | 16.8 | 6.7 / 11.0 → 5.9 / 9.4 | 0% → 0% | 0, 0, 0 → 0, 0, 0 | 596 → 597 |
+
+Animals live in the window: 91 / 120 / 300 / 298 / 300 (phone), 300 / 300 (desktop). Both builds ended every phone cell on the lowest automatic rung (pixel ratio 0.85, shadows at 8 Hz), so the comparison is at equal art. Draw calls (43, 53, 62, 57, 61) and median triangles (177–290k, 183–274k) did not change. Heap changes were within ±14 MiB in both with no trend.
+
+Read the stage 3 row carefully: 3.0.9 averaged 37.6 frames a second there, with a p99 of 100 ms; 3.0.10 presents a steady 30 (p99 50 ms, long tasks nearly gone) because 60 Hz at pixel ratio 1 fails the same p95 test that always cut the art. On a phone that holds 60 Hz it stays at 60.
+
+### What cost frames
+
+Stage 20 on the throttled phone at 3.0.9, from CPU profiles and traces: the main thread was **99.4% busy**, JavaScript 51% of it and the browser's own style, commit, layout and paint 38–49%.
+
+- **`:has()` restyled the whole HUD.** Rules such as `#ui:has(.ag-boss:not([hidden]))` and `.ag-game:has(.ag-star-reel.field:not([hidden]))` are re-tested when `hidden` flips anywhere in the HUD, and the trace showed the whole HUD (up to 252 elements) invalidated about 100 times in ten seconds. `UpdateLayoutTree` took 1.70 s of the 10 s and fell to 0.89 s when every `:has()` rule was cut from the built CSS. Ten state classes set once per update replace the gameplay rules (`relate()` in `ui/index.js`, `shape()` in `ui/tray.js`); the overlay panels keep theirs. In the final build the classes agreed with the original selectors (`Element.matches`) at every 40 ms sample of three stages, and the position and style of 544 HUD elements matched the 3.0.9 build in six states in portrait and landscape (a 1 px rounding of the pause panel and a toast that ended at a different moment were the only differences).
+- **★N labels were repainted every frame.** Past five bought stars a tower shows "★N" on the 2D overlay; the exact path repaints stroked text whenever a moving label sits between pixels. `paintStar` was **15%** of the main thread at stage 20 (1.6 s of 10 s). Economy tiers (every phone) now blit one cached raster at whole canvas pixels; full quality keeps the exact path.
+- **World tags** wrote two registered custom properties each (`--x`, `--y`): 2,200 writes in ten seconds, each a parse and a style invalidation, and a 3D transform that kept every tag on its own layer. One `translate` write now.
+- **Forced layouts**: the HUD keep-out boxes were re-read twice a second and each read forced a layout of the HUD (`Layout` took 0.23–0.28 s of the 10). They are read when a control appears or goes, otherwise every 1.9 s.
+- **Not a cause**, measured and left alone: CSS animations (removing them changed nothing), the damage-number rasters (1% at stage 8). Freezing the shadow map, removing the environment map and dropping the post passes each moved p95 by less than the run-to-run spread.
+
+Stage 20 per frame at p50 / p95 (ms, throttled), 3.0.10 with 3.0.9 in brackets: `update` 5.8 / 9.7 (6.8 / 12.7), `render` 9.4 / 16.8 (19.8 / 42.3), HUD 1.6 / 4.5 (2.1 / 7.7), simulation 3.5 / 7.6 (4.3 / 13.2).
+
+### Changes
+
+- `tools/bench-player.mjs`, `bench-peaks.mjs`, `profile-top.mjs`, `profile-frames.mjs`, `trace-top.mjs`: the method above. (`bench-frames.mjs` keeps the Windows bot-seek harness.)
+- `view/numbers.js` star-label blit; `ui/index.js` + `ui/tray.js` + `style.css` state classes instead of `:has()`; `ui/world.js` one translate write and lazier keep-out measuring.
+- **Automatic graphics** (`view/tiers.js`, a pure policy with tests): a rung is a cost level and a presentation rate. A phone starts on its light rung before the first frame (level 2, pixel ratio 1.25; pixel ratio 1 when it has four cores or fewer, or 4 GB or less); a desktop starts at full quality. The governor keeps the old rule (p95 past 21 ms or 8% late frames, in two-second windows) but its ladder is 0–4 at 60 Hz, then **30 Hz at level 4**, then levels 5 and 6 at 30 Hz: a steady 33 ms reads as smoother than a mix of 17, 33 and 50 ms, and it halves the HUD, scene and canvas work per second. Healthy frames climb a rung per 20 s, a failed climb backs off (doubling, stopping after two) as before. The rung is remembered per device class in `localStorage` for a week (`acorn-guard-tier-3-mobile`, was a per-tab `sessionStorage` level). `main.js` paces by `view.paceHz()`. The 그래픽 select still overrides: 낮음 is level 5 at 60 Hz and 높음 is full quality at 60 Hz, and neither moves.
+- Tried and **reverted**: `perObjectFrustumCulled = false` on the rig batches saved ~1.5 ms a frame on the phone but made each frame submit 240–320k more triangles (177k → 425k at stage 3). The draw-stubbed benchmark cannot see that cost and a GPU-bound phone pays it.
+
+### What is left
+
+Every stage still misses 33.3 ms at p95; 20–30% of intervals are over 33.5 ms at stages 5–20. The cost is now flat (no single function above 3% of self time, apart from the browser's own pipeline):
+
+- **Scene submission, 19–25% of the phone's main thread.** About 60 draw calls on 30 materials; every material switch uploads its uniforms (`setProgram` 9–12%, shadow and environment textures re-bound each time). The 14 rig batches (`BatchedMesh`, towers, hero, barn, props, hill bases) cost ~0.4 ms each on the phone: hiding them alone halved `render` at stage 3 (11.4 → 5.6 ms). Fewer batch groups, or sharing their materials, is the next lever.
+- **The browser's pipeline, ~35%.** Style recalculation (still 8%: the world tags and pins, 10–17 elements a frame), commit 10–13% (about half of it the full-screen damage-number canvas), layerize, layout, paint. Moving numbers and ★N labels into the WebGL scene as instanced glyph quads would remove the overlay canvas.
+- **Simulation, ~9%**: 0.17 ms a tick at stage 20 in Node, 3 ticks per 50 ms frame (`moveEnemies` 17% of it, the side-table symbol reads 4%). Bit-identical rewrites are possible but each is 1–2% of the phone's main thread.
+- The four-core container shares its cores with the browser's compositor and GPU threads, and the 4× throttle models CPU only: **a physical phone is the next measurement**, with the same `bench-player.mjs` on a device attached over CDP.
+
 ## 3.0.0 production frames
 
 The desktop target held in all four stages. The fixed build measured 16.8 ms or better at p95. On the throttled phone, p95 fell from 83.5–116.8 ms to 66.8–83.5 ms. The phone still missed the 33.3 ms p95 target.

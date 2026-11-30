@@ -166,6 +166,19 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       if (e.jackpot && !reduced.matches) {luck.jackpot();haptic(48);}
     }});
   game.append(starReels.node,starReels.mark,slot.node);
+  // The HUD states style.css reads are classes set here, once per update. They replace :has() rules whose argument named
+  // [hidden]: the browser re-tests such a subject on every hidden flip anywhere in the HUD, and at stage 20 that restyled
+  // the whole HUD (about 250 elements) roughly a hundred times in ten seconds, a seventh of the phone's main thread.
+  const band=find('band'),waveRow=find('wave-row'),noticeSlot=find('notice-slot'),tools=find('tools'),hudBar=find('hud');
+  const allHidden=row=>{for(const c of row.children) if(!c.hidden) return false;return true;};
+  function relate() {
+    flag(root,'ag-boss-visible',!boss.hidden);
+    flag(game,'ag-reel-visible',!starReels.node.hidden);
+    flag(band,'ag-has-event',!eventBox.hidden);
+    flag(waveRow,'ag-has-call',!call.hidden);
+    flag(waveRow,'ag-idle',allHidden(waveRow));
+    flag(noticeSlot,'ag-idle',allHidden(noticeSlot));
+  }
   const chips=makeBuffChips(buffRow,{toast:text=>toast(text),reduced});
   const settings=loadSettings();
   const comboCount=combo.firstElementChild,multi=combo.lastElementChild;
@@ -195,6 +208,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     audio.setAttribute('aria-pressed',String(settings.sound));
     // Admin mode only: everyone else plays at 1× and has no speed button.
     visible(speed,settings.admin);
+    flag(tools,'ag-has-speed',!!settings.admin);flag(hudBar,'ag-has-speed',!!settings.admin);
     label(speed,settings.pace+'×');
     speed.setAttribute('aria-label','빠르기 '+settings.pace+'배 · 눌러서 바꿔요');
     flag(speed,'fast',settings.pace>1);
@@ -367,7 +381,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   function hideNotice() {
     clearTimeout(noticeTimer);
     currentNotice=null;
-    visible(eventBox,false);
+    visible(eventBox,false);relate();
   }
   function suspendNotice(now) {
     const n=currentNotice;
@@ -401,7 +415,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     eventArt.innerHTML=n.id?icon(n.id):'';
     visible(eventArt,!!n.id);
     label(eventTitle,n.title);label(eventDesc,n.desc);visible(eventDesc,!!n.desc);
-    visible(eventBox,true);
+    visible(eventBox,true);relate();
     n.ends=now+n.duration;
     noticeTimer=setTimeout(finishNotice,n.duration);
   }
@@ -757,6 +771,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     }
   }
   function update(live,dt,sceneChanged=true) {
+    step(live,dt,sceneChanged);
+    relate();
+  }
+  function step(live,dt,sceneChanged) {
     const sim=getSim();if(!live || !sim) return;
     s=live;
     if(generation!==live.gen || simRef!==sim) reset(live);

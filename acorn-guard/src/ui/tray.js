@@ -198,6 +198,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       cancelSell();
     }
     plotId=towerId=info=null; mode='';
+    shape();
   }
   function buildList() {
     const row=el('div','ag-build-list');
@@ -307,7 +308,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     const text='도토리 100당 1분 예상 피해 '+perMinute(own)+(finite(fresh)?' (새로 짓기 '+perMinute(fresh)+')':'');
     return next ? '강화하면 '+text : text;
   }
-  function refresh(s,sim,p=traySite(s)) {
+  function refreshSheet(s,sim,p) {
     if(!p) {close();return;}
     if(!p.open) {
       if(mode!=='locked' || plotId!==p.id) {
@@ -473,6 +474,19 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     label(upgradeBtn,'강화 · '+number(cost));
     flag(upgradeBtn,'star',starNext);
     upgradeBtn.disabled=s.money<cost;
+  }
+  // What the sheet shows, as classes for style.css. They stand in for :has() rules (see ui/index.js relate()).
+  function shape() {
+    const tower=!!towerNodes && towerNodes[0].parentNode===body;
+    flag(root,'ag-has-summary',tower);
+    flag(body,'ag-has-summary',tower);
+    flag(body,'ag-has-branches',tower && !!branches && !branches.hidden);
+    flag(body,'ag-has-builds',!!buildRow && buildRow.parentNode===body);
+    if(root.parentElement) flag(root.parentElement,'ag-tray-open',root.classList.contains('open'));
+  }
+  function refresh(s,sim,p=traySite(s)) {
+    refreshSheet(s,sim,p);
+    shape();
   }
   function buyUpgrade() {
     if(currentPlot()?.towerId!==towerId || !info) return;

@@ -125,7 +125,8 @@ try {
       const profile=profiling && (await cdp.send('Profiler.stop')).profile;
       const heap1=await cdp.send('Runtime.getHeapUsage');
       const data=await page.evaluate(([a,b])=>({rows,long:longEntries.filter(([t,d])=>t>=a && t<b && d>50),
-        level:sessionStorage.getItem('acorn-guard-auto-tier-2-'+(matchMedia('(pointer: coarse)').matches?'mobile':'desktop')),
+        // 3.0.10: the rung (view/tiers.js) is remembered in localStorage.
+        level:(()=>{try{return JSON.parse(localStorage.getItem('acorn-guard-tier-3-'+(matchMedia('(pointer: coarse)').matches?'mobile':'desktop')))?.rung;}catch{return null;}})(),
         dpr:benchRenderer.getPixelRatio(),shadow:benchRenderer.shadowMap.enabled}),[start,end]);
       const key=device+'-'+ch,r=data.rows;
       if(errors.length) throw Error(key+' '+errors.join('\n'));

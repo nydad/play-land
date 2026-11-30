@@ -162,11 +162,13 @@ test('each offered card gives its duration and a single effect sentence', t => {
   assert.match(overlay.querySelector('.ag-reroll').textContent,/이번 스테이지 동안/);
 });
 
-test('the fever gauge explains charging and counts down the live bonus', () => {
+test('the fever gauge explains charging and counts down the live bonus', t => {
+  setupDom(t);
   const root=new Element('div'), gauge=child(root,'div','ag-fever');
   child(gauge,'i');const title=child(gauge,'b');
   child(root,'div','ag-gold-edge');
-  const reel=child(root,'div','ag-reel');child(reel,'span','ag-reel-strip');child(reel,'b');
+  const reel=child(root,'div','ag-reel'), win=child(reel,'div','ag-reel-window');
+  child(win,'span','ag-reel-strip');child(reel,'b');
   const hud=makeLuckHud(root,{matches:true});
   hud.sync({t:0,gauge:0.4});
   assert.equal(gauge.getAttribute('aria-valuetext'),feverFill+' · 40%');

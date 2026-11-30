@@ -1067,3 +1067,28 @@ test('a shared record carries its run\'s difficulty and older links still load',
   assert.equal(receivedRecord(hash({ ...old, d: 'extreme' })), null);
   assert.equal(receivedRecord(hash({ ...old, d: undefined })), null);
 });
+
+test('a mid-wave roulette flushes the run pity counters through app storage',async t=>{
+  const env=environment(t), {store}=env.tab('A');
+  const sim=practiceSim(2,{seed:7,manualUpgrade:true});
+  const save=sim.save();
+  save.run.practice=false;
+  const live=createSim({save,manualUpgrade:true}), s=live.state;
+  const tower=s.towers.find(t=>t.level===4 && t.type==='sling'), plot=s.plots.find(p=>p.id===tower.plotId);
+  const wave=live.checkpoints.wave;
+  Object.assign(s.hero,{x:plot.padX,z:plot.padZ});
+  for (let i=0;i<30;i++) live.step(DT);
+  s.money=5000;
+  store.read();
+  store.setRunning(true);
+  live.drainEvents();
+  assert.ok(live.cmd({type:'upgrade',plotId:plot.id}).ok);
+  const events=live.drainEvents();
+  assert.ok(events.some(e=>e.type==='starRoll'));
+  assert.ok(!events.some(e=>e.type==='checkpoint'));
+  store.persist(live,events);
+  await env.settle();
+  const restored=store.read();
+  assert.deepEqual(restored.state.run.starPity,s.run.starPity);
+  assert.equal(restored.checkpoints.wave.tick,wave.tick);
+});

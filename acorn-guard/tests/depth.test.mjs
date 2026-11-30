@@ -85,22 +85,12 @@ test('depth 1 - sniper reservations count immediately, survive reload and releas
   cmd(replay,'branch',{plotId:visit(replay,9),branch:'A'});
 });
 
-test('depth 2 - paid boost banks seconds, respects the cap, decays away and replays',()=>{
+test('previously banked boost decays, replays and still affects fire rate',()=>{
   const data=field(undefined,[group('beetle')]);
   data.TUNING.chapterHpMul=[100];
-  const sim=game(data,[['sling',5,'A','first',5],['mirror',5,'A','first',5]]);
-  const s=sim.state, t=s.towers[0], info=()=>sim.towerInfo(t.id);
-  const price=info().boostCostPerSecond;
-  assert.ok(price>0 && price<sim.towerInfo(s.towers[1].id).boostCostPerSecond);
-  const cash=s.money, refund=info().sellValue;
-  visit(sim,0); ticks(sim,ticksFor(PAD.arm)-ticksFor(PAD.dwell)); assert.equal(s.money,cash);
-  ticks(sim,1);
-  near(t.overdrive,(cash-s.money)/price);
-  assert.deepEqual(sim.drainEvents().filter(e=>e.type==='boost'),[{type:'boost',towerId:t.id,t:t.overdrive}]);
-  ticks(sim,600);
-  assert.ok(t.overdrive<=30 && t.overdrive>30-1/price-DT);
-  near(info().overdrive,t.overdrive); assert.equal(info().sellValue,refund);
-  const bank=t.overdrive, remaining=s.money;
+  const sim=game(data,[['sling',5,'A','first',5]]);
+  const s=sim.state, t=s.towers[0];
+  const bank=t.overdrive=24, remaining=s.money;
   Object.assign(s.hero,{x:-32,z:-2}); ticks(sim,60);
   near(t.overdrive,bank-1); assert.equal(s.money,remaining);
   cmd(sim,'callWave');
@@ -132,7 +122,7 @@ test('Lv5 boost pauses on the chapter card and intro, then resumes with its bank
   data.CHAPTERS.push({...data.CHAPTERS[0],id:2,buildTime:25,gift:100});
   data.WAVES=[[{groups:[{...group('mouse'),delay:2}]}],data.WAVES[0]];
   const sim=game(data,[['sling',5,'A','first',5]]), s=sim.state, [tower]=s.towers;
-  visit(sim,0);
+  tower.overdrive=18;
   for (let i=0;i<240 && s.phase==='wave';i++) ticks(sim,1);
   assert.equal(s.phase,'chapterClear');
   const cash=s.money, bank=tower.overdrive;
@@ -149,7 +139,6 @@ test('Lv5 boost pauses on the chapter card and intro, then resumes with its bank
     const state=run.state, [t]=state.towers;
     assert.equal(state.phase,'chapterIntro');
     assert.equal(t.overdrive,bank);
-    visit(run,0);
     ticks(run,60);
     assert.equal(state.money,cash+100);
     assert.equal(t.overdrive,bank);
@@ -162,28 +151,27 @@ test('Lv5 boost pauses on the chapter card and intro, then resumes with its bank
   }
 });
 
-test('Lv5 boost charges only towers with a positive attack rate',()=>{
+test('the tree cap stops pad charges while both trap branches keep buying permanent stars',()=>{
   const data=field();
   data.CHAPTERS.push({...data.CHAPTERS[0],id:2,buildTime:25});
   data.WAVES.push(data.WAVES[0]);
-  const sim=game(data,[['tree',5,'A','first',5],['tree',5,'B','first',5],['trap',5,'A','first',5],['trap',5,'B','first',5]],[],2);
+  const sim=game(data,[['tree',5,'A','first',5],['trap',5,'A','first',5],['trap',5,'B','first',5]],[],2);
   const s=sim.state;
   // v2.1: both Lv5 leaf traps lay traps at a rate, so they attack and can be boosted.
-  const [flip,carpet]=s.towers.slice(2).map(t=>sim.towerInfo(t.id).utility);
+  const [flip,carpet]=s.towers.slice(1).map(t=>sim.towerInfo(t.id).utility);
   assert.match(flip,/뒤집히면 3초 동안 갑옷이 안 통해요/);
   assert.match(carpet,/덫 10개까지 · 한 번에 1\.3m 안을 모두 튕겨요/);
   for (const [i,t] of s.towers.entries()) {
     const info=sim.towerInfo(t.id), attacks=t.type==='trap';
-    assert.equal(info.boostable,attacks,t.branchId);
-    if (attacks) assert.ok(info.boostCostPerSecond>0);
-    else assert.equal(info.boostCostPerSecond,null);
+    assert.equal(info.boostable,false);
+    assert.equal(info.boostCostPerSecond,null);
     const cash=s.money;
     visit(sim,i);
     ticks(sim,ticksFor(PAD.arm)+1);
     const boosted=sim.drainEvents().some(e=>e.type==='boost' && e.towerId===t.id);
-    assert.equal(boosted,attacks,t.branchId);
+    assert.equal(boosted,false);
     if (attacks) {
-      assert.ok(s.money<cash && t.overdrive>0);
+      assert.ok(s.money<cash && t.overdrive===0 && s.plots[i].paid>0);
     } else {
       assert.equal(s.money,cash,t.branchId);
       assert.equal(t.overdrive,0,t.branchId);
@@ -328,7 +316,7 @@ test('depth 8 - endless funds 25 seconds of preparation and replays wave one at 
   assert.equal(resumed.state.money,4000+bonus);
 });
 
-test('endless Ready preserves the boost bought after walking from the clearing to N5',()=>{
+test('endless Ready preserves a banked boost and the build clock after walking to N5',()=>{
   const sim=createSim({seed:7,mode:'endless'});
   cmd(sim,'skipIntro');
   const pad=MAP.plots.find(p=>p.id==='N5').pad, hero=sim.state.hero;
@@ -340,14 +328,11 @@ test('endless Ready preserves the boost bought after walking from the clearing t
   const [tower]=sim.state.towers;
   for (let i=0;i<600;i++) {
     if (tower.level===3 && !tower.branch) cmd(sim,'branch',{plotId:'N5',branch:'A'});
-    // v2.2: the boost comes after the five star upgrades; hand them over as Lv5 is reached (no acorns, no roll), so the
-    // pad keeps the timeline it was measured with.
-    if (tower.level===5 && !tower.starUps.length) tower.starUps=Array(5).fill('refund');
     ticks(sim,1);
   }
   sim.setMove(1,0); ticks(sim,9); sim.setMove(0,0);
   assert.equal(tower.level,5);
-  assert.equal(tower.overdrive.toFixed(2),'14.16');
+  tower.overdrive=14.16; // A previously banked timer at the Ready boundary.
   const buildLeft=sim.state.phaseT;
   near(buildLeft,25-sim.state.t);
   cmd(sim,'ready');

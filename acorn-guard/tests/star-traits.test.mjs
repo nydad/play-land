@@ -2,13 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STAR } from '../src/data/constants.js';
 import { TOWER_ORDER, TOWERS } from '../src/data/towers.js';
-import { starGain } from '../src/data/text.js';
 import { starPool, spinStar } from '../src/sim/luck.js';
 import { model } from '../src/sim/towers.js';
 import { random } from '../src/sim/world.js';
-import { starCaption, STAR_ICONS } from '../src/ui/stars.js';
+import { STAR_ICONS } from '../src/ui/stars.js';
 
-test('paid stars use disjoint 70/27/3 outcomes and only ordinary symbols can jackpot', () => {
+test('paid stars use disjoint 70/27/3 outcomes and jackpots roll power symbols', () => {
   for (const family of TOWER_ORDER) {
     const ordinary=STAR.pools[TOWERS[family].kind], trait=STAR.traits[family];
     const reel=starPool(family), regular=new Set(), jackpots=new Set();
@@ -22,8 +21,19 @@ test('paid stars use disjoint 70/27/3 outcomes and only ordinary symbols can jac
       if (result!==trait) (jackpot ? jackpots : regular).add(result);
     }
     assert.deepEqual(regular,new Set(ordinary));
-    assert.deepEqual(jackpots,new Set(ordinary));
+    assert.deepEqual(jackpots,new Set(ordinary.filter(key=>key!=='refund')));
   }
+});
+
+test('seeded rolls without pity follow the 70/27/3 split',()=>{
+  const c={rng:6402}, counts=[0,0,0];
+  const samples=60000;
+  for (let i=0;i<samples;i++) {
+    const {result,jackpot}=spinStar(c,'hive');
+    counts[jackpot ? 2 : result===STAR.traits.hive ? 1 : 0]++;
+  }
+  for (const [i,share] of [0.70,0.27,0.03].entries())
+    assert.ok(Math.abs(counts[i]/samples-share)<0.006,JSON.stringify(counts));
 });
 
 test('repeated family traits strengthen the matching mechanic on both branches', () => {
@@ -43,6 +53,5 @@ test('repeated family traits strengthen the matching mechanic on both branches',
         assert.ok(Math.abs(actual-expected)<1e-7,family+' '+branch+' ×'+count);
       }
     }
-    assert.equal(starCaption({result:trait,amount}), '특성! '+starGain(trait,amount));
   }
 });

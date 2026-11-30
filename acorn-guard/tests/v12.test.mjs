@@ -256,7 +256,7 @@ test('§20.9 / D14 / D15 rare loud jackpots, fractional kill values and stars on
   assert.equal(crateArena.s.towers[0].stars,0);
 });
 
-test('§20.10 / D8 trees report yield and payback; payback is null past the remaining story',()=>{
+test('§20.10 / D8 trees report yield and payback; payback includes the full cost even past the remaining story',()=>{
   const sim=createSim({seed:1}), card=sim.buildOptions('T1').find(o=>o.family==='tree');
   near(card.yieldPerWave,TOWERS.tree.levels[0].yield*TUNING.treeMul[0]);
   // v2: trees are a long investment (kills pay more, harvests less): a new tree repays in 8–11 waves.
@@ -272,10 +272,10 @@ test('§20.10 / D8 trees report yield and payback; payback is null past the rema
   const late=createSim({data}); ok(late,{type:'skipIntro'});
   Object.assign(late.state.hero,{x:0,z:-5.8}); ticks(late,ticksFor(0.2));
   const option=late.buildOptions('P0').find(o=>o.family==='tree');
-  assert.equal(option.paybackWaves,null); // two waves left, a tree needs about six
+  assert.equal(option.paybackWaves,Math.ceil(option.cost/option.yieldPerWave));
   ok(late,{type:'build',plotId:'P0',family:'tree'});
   const info=late.towerInfo(late.state.towers[0].id);
-  assert.ok(info.yieldPerWave>0 && info.wavesLeft<=2 && info.paybackWaves===null && info.next.yieldPerWave>info.yieldPerWave);
+  assert.ok(info.yieldPerWave>0 && info.wavesLeft<=2 && info.paybackWaves>info.wavesLeft && info.next.yieldPerWave>info.yieldPerWave);
   // The panel text names the same chapter-scaled harvest as yieldPerWave, now and for the next level.
   assert.ok(info.utility.includes('웨이브마다 도토리 '+Math.round(info.yieldPerWave)),info.utility);
   assert.ok(info.next.utility.includes('웨이브마다 도토리 '+Math.round(info.next.yieldPerWave)),info.next.utility);
@@ -624,25 +624,14 @@ function treeGame(trees) {
   save.checkpoints.chapter=cp;
   return createSim({data,save});
 }
-test('a market’s payback counts only what it adds to the two strongest market bonuses',()=>{
-  const market=TOWERS.tree.branches.B, lv3=TOWERS.tree.levels[2];
-  const bonusBase=next=>COIN.waveBase+COIN.waveStep*next;
-  const choice=sim=>{
-    const t=sim.state.towers.find(x=>x.level===3);
-    return sim.towerInfo(t.id).branchChoice.find(row=>row.key==='B');
-  };
-  // Two Lv5 markets already give the best pair: a third adds only its harvest.
-  const full=treeGame([{plotId:'P0',level:5,branch:'B'},{plotId:'P1',level:5,branch:'B'},{plotId:'P2',level:3}]);
-  const row=choice(full), next=full.state.wave.next;
-  near(row.yieldPerWave,market.levels[0].yield);
-  const waves=Math.round(row.cost/(market.levels[0].yield-lv3.yield)*10)/10;
-  assert.equal(row.paybackWaves,waves<=40-full.state.wave.latest?waves:null);
-  // With one market, the new one lifts the pair by its own bonus.
-  const one=treeGame([{plotId:'P0',level:5,branch:'B'},{plotId:'P2',level:3}]);
-  near(choice(one).yieldPerWave,Math.round((market.levels[0].yield+market.levels[0].waveBonus*bonusBase(next))*10)/10);
-  // A built market reports the share it actually contributes.
-  const info=full.towerInfo(full.state.towers[0].id);
-  near(info.yieldPerWave,Math.round((market.levels[1].yield+market.levels[1].waveBonus*bonusBase(next))*10)/10);
+test('a market counts its harvest and clear bonus, and a save with a second tree is rejected',()=>{
+  assert.throws(()=>treeGame([{plotId:'P0',level:5,branch:'B'},{plotId:'P2',level:3}]), /badSave/);
+  const sim=treeGame([{plotId:'P2',level:3}]);
+  const info=sim.towerInfo(sim.state.towers[0].id), market=TOWERS.tree.branches.B.levels[0];
+  const choice=info.branchChoice.find(row=>row.key==='B');
+  const expected=market.yield+market.waveBonus*(COIN.waveBase+COIN.waveStep*sim.state.wave.next);
+  near(choice.yieldPerWave,Math.round(expected*10)/10);
+  assert.equal(choice.paybackWaves,Math.ceil(choice.cost/(choice.yieldPerWave-info.yieldPerWave)));
 });
 
 test('§20.D D23 rules version 9 persists hero stage, honey cooldown, the champion plan and coin carry',()=>{

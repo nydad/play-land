@@ -269,6 +269,7 @@ test('v2 growth advice: grow the existing orchard, then the needed tower even wh
   s.money = 2000;
   build('E3', 'trap'); build('E1', 'sling'); build('E5', 'cannon');
   stand(0, 0);
+  assert.ok(sim.buildOptions('T1').find(o=>o.family==='tree').limitReached);
   assert.equal(sim.recommendPlotId(), 'T1');
   const orchard=s.plots.find(p=>p.id==='T1');
   stand(orchard.padX, orchard.padZ);
@@ -362,7 +363,7 @@ test('v2 the plague card spreads the hornet melt along with its shred', () => {
   assert.deepEqual([pool.shred, pool.melt], [2, 0.3]);
 });
 
-test('v2 a branch picked while short of acorns waits at Lv3 and the upgrade button buys Lv4', () => {
+test('an unaffordable branch keeps both previews open and an affordable tap buys the chosen Lv4', () => {
   const sim = createSim({ seed: 1, manualUpgrade: true }), s = sim.state;
   ok(sim, { type: 'skipIntro' });
   const p = s.plots.find(x => x.id === 'N3');
@@ -375,17 +376,16 @@ test('v2 a branch picked while short of acorns waits at Lv3 and the upgrade butt
   const t = s.towers[0];
   assert.equal(t.level, 3);
   s.money = 10;
-  ok(sim, { type: 'branch', plotId: 'N3', branch: 'B' });
+  assert.deepEqual(sim.cmd({ type: 'branch', plotId: 'N3', branch: 'B' }), {ok:false,reason:'money'});
   let info = sim.towerInfo(t.id);
-  // The cards are gone and the tray must offer the upgrade button for the picked branch.
-  assert.equal(t.level, 3);
-  assert.equal(info.branchChoice, null);
-  assert.equal(info.pendingBranch, TOWERS.cannon.branches.B.name);
+  assert.deepEqual([t.level,t.branch,s.money], [3,null,10]);
+  assert.deepEqual(info.branchChoice.map(row=>row.key), ['A','B']);
+  assert.equal(info.pendingBranch, null);
   assert.ok(info.nextCost > 0 && info.due > s.money);
-  s.money = 5000;
-  ok(sim, { type: 'upgrade', plotId: 'N3' });
+  s.money = info.due;
+  ok(sim, { type: 'branch', plotId: 'N3', branch: 'A' });
   info = sim.towerInfo(t.id);
-  assert.deepEqual([t.level, t.branchId, info.pendingBranch], [4, 'burst', null]);
+  assert.deepEqual([t.level, t.branchId, info.pendingBranch,s.money], [4, 'mortar', null,0]);
 });
 
 test('v2.1 high ground: a tower on a hill plot reaches HIGH_GROUND.range times as far and watches two roads', () => {

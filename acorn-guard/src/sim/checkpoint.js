@@ -73,7 +73,7 @@ export function capture(c,next,chapterStart=false) {
     money:s.money,barn:{hp:s.barn.hp,maxHp:s.barn.maxHp},
     fever:{...s.fever},feverGrace:c.feverGrace,rain:clone(c.rain),skippedCountdown:c.skippedCountdown,
     hero:{level:s.hero.level,xp:s.hero.xp,ult:Math.min(1,s.hero.ult+(c.cast?.crateCharge??0)),stage:s.hero.stage,honeyCd:s.hero.honeyCd,rallyCd:s.hero.rallyCd,logCd:s.hero.logCd},
-    towers:s.towers.map(t=>({ id:t.id,plotId:t.plotId,type:t.type,level:t.level,stars:t.stars,starUps:[...starUps(t)],branch:t.branch,branchId:t.branchId,invested:t.invested,
+    towers:s.towers.map(t=>({ id:t.id,plotId:t.plotId,type:t.type,level:t.level,stars:t.stars,starUps:clone(starUps(t)),...(t.levelRoll && {levelRoll:{...t.levelRoll}}),branch:t.branch,branchId:t.branchId,invested:t.invested,
       overdrive:t.overdrive,buildT:t.buildT,
       dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,cooldown:towerMemory(c,t).cooldown,pulses:towerMemory(c,t).pulses,
       chapterDamage:towerMemory(c,t).chapterDamage })),
@@ -190,7 +190,7 @@ function validateCheckpoint(c,cp) {
     need(sites.has(p.id) && !plots.has(p.id) && whole(p.paid) && num(p.payCarry) && p.payCarry<1);
     plots.set(p.id,p);
   }
-  need(Array.isArray(cp.towers));
+  need(Array.isArray(cp.towers) && cp.towers.filter(t=>t.type==='tree').length<=TOWERS.tree.limit);
   for (const t of cp.towers) {
     const p=plots.get(t.plotId);
     need(p && p.towerId===t.id && whole(t.id,1) && t.id<=MAX_ID && !towerIds.has(t.id));
@@ -199,9 +199,12 @@ function validateCheckpoint(c,cp) {
     towerIds.add(t.id);
     need(cp.unlocked.includes(t.type) && has(TOWERS,t.type) && whole(t.level,1) && t.level<=5 && whole(t.invested));
     need(t.stars===undefined || (whole(t.stars) && t.stars<=LUCK.maxStars));
-    // starUps (v2.2): the star upgrade results, Lv5 only, each from the family's pool; absent in older saves.
-    need(t.starUps===undefined || (Array.isArray(t.starUps) && t.starUps.length<=STAR.max &&
-      (!t.starUps.length || t.level===5) && t.starUps.every(key=>starPool(t.type).includes(key))));
+    const pool=starPool(t.type);
+    const validRoll=roll=>roll && typeof roll==='object' && typeof roll.jackpot==='boolean' &&
+      pool.includes(roll.result) && !(roll.jackpot && roll.result==='refund');
+    need(t.levelRoll===undefined || (t.level===5 && validRoll(t.levelRoll)));
+    need(t.starUps===undefined || (Array.isArray(t.starUps) && t.starUps.length<=(t.type==='tree' ? STAR.max : STAR.saveMax) &&
+      (!t.starUps.length || t.level===5) && t.starUps.every(roll=>typeof roll==='string' ? pool.includes(roll) : validRoll(roll))));
     need(t.overdrive===undefined || (num(t.overdrive) && t.overdrive<=PAD.boostCap));
     need(t.buildT===undefined || num(t.buildT));
     need(t.branch===null || ((t.branch==='A'||t.branch==='B') && t.level>=3));
@@ -238,6 +241,17 @@ export function readSave(c,save) {
     need(whole(r.seed) && r.seed<=0xffffffff && has(DIFFICULTY,r.startDifficulty) && has(DIFFICULTY,r.difficulty));
     need(typeof r.assisted==='boolean' && typeof r.practice==='boolean' && whole(r.retries) && DIFFICULTY[r.difficulty].rank<=DIFFICULTY[r.startDifficulty].rank);
     need(r.endlessBest===undefined || validEndlessWave(r.endlessBest));
+    if (r.starPity!==undefined) {
+      const {jackpotIn,streaks}=r.starPity;
+      need(whole(jackpotIn) && jackpotIn<=STAR.firstJackpotBy && Array.isArray(streaks) && streaks.length<=3*c.plotById.size);
+      const ids=new Set();
+      for (const row of streaks) {
+        const key=JSON.stringify([row.id,row.plotId,row.type]);
+        need(whole(row.id,1) && row.id<=MAX_ID && c.plotById.has(row.plotId) && has(TOWERS,row.type) &&
+          whole(row.count,1) && row.count<=STAR.ordinaryLimit && !ids.has(key));
+        ids.add(key);
+      }
+    }
     need(typeof r.seenElite==='boolean');
     const cp=save.checkpoints;
     need(cp && (cp.wave||cp.chapter));
@@ -298,7 +312,9 @@ export function restore(c,cp,reason,from) {
   refresh(c); s.hero.honeyCdMax=honeyCooldown(c); s.hero.rallyCdMax=rallyCooldown(c);
   for (const saved of cp.towers) {
     const { cooldown,pulses,chapterDamage,...row }=saved, p=c.plotById.get(row.plotId);
-    const t={...row,stars:row.stars??0,starUps:[...(row.starUps??[])],x:p.x,z:p.z,yaw:0,targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,
+    // Earlier saves could reserve a Lv3 branch before it was paid for.
+    const t={...row,branch:row.level===3 ? null : row.branch,stars:row.stars??0,starUps:clone(row.starUps??[]),
+      ...(row.levelRoll && {levelRoll:{...row.levelRoll}}),x:p.x,z:p.z,yaw:0,targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,
       overdrive:row.overdrive??0,range:0,buildT:row.buildT??PAD.buildGrace};
     s.towers.push(t); c.towerById.set(t.id,t);
     Object.assign(towerMemory(c,t),{cooldown,pulses,chapterDamage});

@@ -230,7 +230,8 @@ function play({ seed: index, skill, from = 1 }, supported) {
         case 'sell': sold = true; break;
         case 'build': case 'upgrade': row.buys.push(ticks); break;
         case 'starRoll':
-          row.buys.push(ticks); row.luck.add(ticks);
+          if (e.star>0) row.buys.push(ticks); // The Lv5 purchase already emitted upgrade.
+          row.luck.add(ticks);
           if (e.jackpot) row.big.push(ticks);
           break;
         case 'levelUp': row.ups.push(ticks); row.big.push(ticks); break;

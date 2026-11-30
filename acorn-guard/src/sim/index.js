@@ -118,7 +118,7 @@ function seedFor(seed) {
   return hash>>>0;
 }
 // manualUpgrade (v2, a play setting, not saved): standing on a pad no longer pours acorns into the
-// tower; the `upgrade` command pays the next level (or 10 s of Lv5 boost) in one go.
+// tower; the `upgrade` command buys the next level or paid star in one go.
 // nearTowers (v2.1.1, a play setting, not saved): the hero is at a plot when standing beside it (towers.js plotAt).
 // difficulty (v2.1, the start screen's choice): a DIFFICULTY key, anything else plays 'normal'. An easy run
 // counts as a helped one (assisted), as a run lowered to easy by the difficulty command does.

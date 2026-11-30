@@ -33,12 +33,9 @@ export function treeIncome(c) {
   }
 }
 export function clearBonus(c,index) {
-  let first=0, second=0;
-  for (const t of c.s.towers) if (t.type==='tree') {
-    const b=towerMemory(c,t).base.waveBonus;
-    if (b>=first) { second=first;first=b; } else second=Math.max(second,b);
-  }
-  return Math.floor((COIN.waveBase+COIN.waveStep*Math.min(index,ENDLESS.maxRewardIndex))*(stat(c,'eco','waveBonus',1)+first+second)+1e-9);
+  const tree=c.s.towers.find(t=>t.type==='tree');
+  const market=tree ? towerMemory(c,tree).base.waveBonus : 0;
+  return Math.floor((COIN.waveBase+COIN.waveStep*Math.min(index,ENDLESS.maxRewardIndex))*(stat(c,'eco','waveBonus',1)+market)+1e-9);
 }
 const multiKillTicks=Math.round(WAVE.multiKillTime/DT);
 function recordKills(c,count,x,z) {

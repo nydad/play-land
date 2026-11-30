@@ -22,8 +22,11 @@ export function makeLuckHud(root, reduced, onReveal, onReelEnd) {
   const gauge = root.querySelector('.ag-fever'), fill = gauge.querySelector('i');
   const gaugeText = gauge.querySelector('b');
   const edge = root.querySelector('.ag-gold-edge'), reel = root.querySelector('.ag-reel');
-  const strip = reel.querySelector('.ag-reel-strip'), caption = reel.querySelector('b');
-  let ring = -1, duration = FEVER.duration, trackKey = '', timer, spin, flash;
+  const win=reel.querySelector('.ag-reel-window'), prize=reel.querySelector('.ag-reel-strip'), caption=reel.querySelector('b');
+  const basket=art('crate');
+  basket.classList.add('ag-basket');
+  win.prepend(basket);
+  let ring = -1, duration = FEVER.duration, timer, flash;
 
   function sync(fever) {
     const active = fever.t > 0;
@@ -48,8 +51,6 @@ export function makeLuckHud(root, reduced, onReveal, onReelEnd) {
   }
   function cancelReel() {
     clearTimeout(timer);
-    spin?.cancel();
-    spin = null;
     visible(reel, false);
     flag(reel, 'landed', false);
   }
@@ -57,26 +58,16 @@ export function makeLuckHud(root, reduced, onReveal, onReelEnd) {
     const stop = order.indexOf(result);
     if (stop < 0 || !rewards[result]) return false;
     cancelReel();
-    const key = order.join(',');
-    if (trackKey !== key) {
-      trackKey = key;
-      strip.replaceChildren();
-      for (let lap = 0; lap < 5; lap++)
-        for (const id of order) strip.append(art(rewards[id][1]));
-    }
-    const start = order.length, end = 3 * order.length + stop;
-    const offset = i => 'translateX(' + (1 - i) + 'em)';
-    visible(reel, true);
-    label(caption, '바구니를 열어요');
-    strip.style.transform = offset(end);
-    if (!reduced.matches) spin = strip.animate([{transform:offset(start)}, {transform:offset(end)}],
-      {duration:FEEL.reelTime * 1000, easing:'cubic-bezier(.18,.64,.19,1)'});
-    timer = setTimeout(() => {
-      flag(reel, 'landed', true);
-      label(caption, rewards[result][0]);
+    prize.replaceChildren();
+    visible(reel,true);
+    label(caption,'바구니를 열어요');
+    timer=setTimeout(()=>{
+      flag(reel,'landed',true);
+      prize.append(art(rewards[result][1]));
+      label(caption,rewards[result][0]);
       onReveal?.(result);
       timer = setTimeout(() => { cancelReel(); onReelEnd(); }, 1050);
-    }, FEEL.reelTime * 1000);
+    }, reduced.matches ? 0 : FEEL.reelTime*1000);
     return true;
   }
   return {

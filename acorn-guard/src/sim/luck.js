@@ -1,4 +1,4 @@
-import { DT, FEVER, LUCK, STAR, feverKills } from '../data/constants.js';
+import { DT, FEVER, LUCK, STAR, PERK_RULE, STATUS, feverKills } from '../data/constants.js';
 import { TOWERS } from '../data/towers.js';
 import { dec, random } from './world.js';
 
@@ -42,10 +42,17 @@ export const starUps=tower=>tower.starUps ?? NO_STARS;
 const ordinaryPool=family=>STAR.pools[TOWERS[family]?.kind] ?? STAR.pools.attack;
 // The displayed reel and the allowed results in a checkpoint share the same symbols.
 export const starPool=family=>[...ordinaryPool(family),STAR.traits[family]];
-// What a tower's results add up to (shares of a stat; crit and slow are added fractions). Refunds add nothing.
+// Legacy saves used plain symbols. New rolls also carry their growth step and jackpot strength.
+export const towerRolls=t=>t.levelRoll ? [t.levelRoll,...starUps(t)] : starUps(t);
+export const symbolOf=roll=>typeof roll==='string' ? roll : roll.result;
+export const strengthOf=roll=>roll.jackpot ? STAR.jackpotStrength : 1;
 export function starBonus(ups=NO_STARS) {
-  const bonus={dmg:0,rate:0,range:0,crit:0,slow:0,yield:0};
-  for (const key of ups) if (key!=='refund' && Object.hasOwn(STAR.bonus,key)) bonus[key]=(bonus[key]??0)+STAR.bonus[key];
+  const bonus={steps:0,dmg:0,rate:0,range:0,crit:0,slow:0,yield:0};
+  for (const roll of ups) {
+    const key=symbolOf(roll);
+    if (typeof roll!=='string') bonus.steps++;
+    if (key!=='refund') bonus[key]=(bonus[key]??0)+strengthOf(roll)*STAR.bonus[key];
+  }
   return bonus;
 }
 function weightedSymbol(c,pool) {
@@ -54,8 +61,31 @@ function weightedSymbol(c,pool) {
   for (const key of pool) if ((roll-=STAR.weights[key])<0) return key;
   return pool[pool.length-1];
 }
-export function spinStar(c,family) {
-  const roll=random(c);
-  if (roll>=STAR.normalChance && roll<1-STAR.jackpotChance) return {result:STAR.traits[family],jackpot:false};
-  return {result:weightedSymbol(c,ordinaryPool(family)),jackpot:roll>=1-STAR.jackpotChance};
+// Pass only a family to sample the unadjusted distribution. A purchase supplies its tower and run.
+export function spinStar(c,family,tower=null,base=null) {
+  const draw=random(c), trait=STAR.traits[family];
+  const pity=tower ? (c.s.run.starPity??={jackpotIn:STAR.firstJackpotBy,streaks:[]}) : null;
+  const sameTower=row=>row.id===tower.id && row.plotId===tower.plotId && row.type===family;
+  const streak=pity?.streaks.find(sameTower)?.count ?? 0;
+  const traitDue=streak===STAR.ordinaryLimit;
+  const jackpot=pity?.jackpotIn===1 || (!traitDue && draw>=1-STAR.jackpotChance);
+  let result=trait;
+  if (!traitDue && (jackpot || draw<STAR.normalChance)) {
+    const strength=jackpot ? STAR.jackpotStrength : 1;
+    const pool=ordinaryPool(family).filter(key=>{
+      if (key==='refund') return !jackpot;
+      if (base && key==='crit') return base.crit+strength*STAR.bonus.crit<=PERK_RULE.maxCrit+1e-9;
+      if (base && key==='slow') return base.slow+strength*STAR.bonus.slow<=STATUS.maxSlow+1e-9;
+      return true;
+    });
+    result=weightedSymbol(c,pool);
+  }
+  if (pity) {
+    pity.jackpotIn=jackpot ? 0 : Math.max(0,pity.jackpotIn-1);
+    // Keep streaks for sold towers only while a retry checkpoint could bring them back.
+    const reachable=[...c.s.towers,...(c.cp.wave?.towers??[]),...(c.cp.chapter?.towers??[])];
+    pity.streaks=pity.streaks.filter(row=>!sameTower(row) && reachable.some(t=>t.id===row.id && t.plotId===row.plotId && t.type===row.type));
+    if (!jackpot && result!==trait) pity.streaks.push({id:tower.id,plotId:tower.plotId,type:family,count:streak+1});
+  }
+  return {result,jackpot};
 }

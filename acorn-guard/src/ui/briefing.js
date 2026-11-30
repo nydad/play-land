@@ -55,7 +55,8 @@ export function briefCounter(brief,unlocked) {
   // A new burrow's new animal comes first. Later stages without newcomers can feature the boss.
   const animal=brief.animals.find(a=>a.isNew && a.family) ?? brief.boss ?? brief.animals.find(a=>a.family);
   if(!animal) return null;
-  const lane=animal.road ?? brief.roads.find(r=>r.animals.some(a=>a.id===animal.id))?.name;
+  const lane=animal.road ?? (brief.roads.find(r=>r.isNew && r.animals.some(a=>a.id===animal.id))
+    ?? brief.roads.find(r=>r.animals.some(a=>a.id===animal.id)))?.name;
   const {family,good,bad}=matchup(animal.id,unlocked);
   return family && {family,text:[lane,animal.name,bad,good+' 추천'].filter(Boolean).join(' · ')};
 }
@@ -157,7 +158,7 @@ export function chapterBrief(chapter) {
     roads:list.map(({ids,count,...r})=>({...r,animals:ids.map(face)})),
     animals:seen.map(id=>({...face(id),...matchup(id,unlocked)})),
     tiers:tiersOf(seen,chapter),
-    boss,returning:bosses.filter(b=>b!==boss),
+    boss,finales:bosses.filter(b=>b.last),returning:bosses.filter(b=>!b.last),
     hills:hillsOf(chapter),skills:skillsOf(chapter),merges:mergesOf(chapter),
   };
 }
@@ -174,5 +175,5 @@ export function endlessBrief(s) {
     }
   }
   const animals=ids.map(id=>({id,name:tierName(id,s.chapter),...matchup(id,s.unlocked)}));
-  return {roads:inOrder([...roads.values()]),animals,tiers:tiersOf(ids,s.chapter),boss:null,returning:[],hills:[],skills:[],merges:[]};
+  return {roads:inOrder([...roads.values()]),animals,tiers:tiersOf(ids,s.chapter),boss:null,finales:[],returning:[],hills:[],skills:[],merges:[]};
 }

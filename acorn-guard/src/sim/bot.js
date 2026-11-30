@@ -105,7 +105,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     const smart={ sling:airOrHidden || t.plotId==='N7'?'A':'B', cannon:t.plotId==='E5' && s.towers.some(o=>o.branchId==='mortar')?'B':'A',
       trap:t.plotId==='N1' || t.plotId[0]==='S'?'A':'B', fountain:partner?'A':'B', hive:'B', shroom:t.plotId==='S2' || t.plotId[0]==='W'?'A':'B', mirror:'A', tree:'B' }[t.type];
     // The trunk prism splits its beams across arrivals from all four mouths.
-    if (s.chapter===5 && t.type==='mirror') return ['F1','W2'].includes(t.plotId)?'B':'A';
+    if (s.chapter>=5 && t.type==='mirror') return ['F1','W2'].includes(t.plotId)?'B':'A';
     if (['W3','E3'].includes(t.plotId) && t.type==='trap') return 'B';
     if (['H1','H2'].includes(t.plotId) && t.type==='sling') return 'A';
     // The chapter 3 crow king flies the west road past W1: its hornet melts the boss for every tower around.
@@ -146,7 +146,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       return option.affordable ? lock={id,family} : null;
     }
     // Finish the new trunk batteries before converting a west backstop.
-    if (s.chapter===5 && !lazy && s.money>=3000 && s.towers.every(t=>t.level===5)) {
+    if (s.chapter>=5 && !lazy && s.money>=3000 && s.towers.every(t=>t.level===5)) {
       const west=s.towers.find(t=>t.plotId==='W2' && t.type!==F('mirror'));
       if (west && sim.buildOptions('W2').some(o=>o.family===F('mirror') && canBuild(o) && o.affordable))
         return lock={id:'W2',towerId:west.id,replace:F('mirror')};
@@ -186,6 +186,9 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     if (t.plotId[0]==='W' && t.type==='hive' && s.chapter===3) merit+=13;
     if (t.plotId==='W1' && t.type==='hive' && s.chapter>=3 && t.level<4) merit+=10;
     if (t.type==='shroom' && s.chapter===4 || t.type==='mirror') merit+=17;
+    if (s.chapter>=6 && t.type==='hive') merit+=8;
+    if (s.chapter>=7 && t.type==='mirror') merit+=10;
+    if (s.chapter===8 && t.branchId==='lens') merit+=8;
     if (t.type==='tree' && s.wave.latest<24) merit+=s.towers.length>5?13:5;
     merit+=p.paid/info.nextCost*10 - distance(s.hero,p)/24 + (good?14:6)*adapt*(needs[t.id]??0)/top;
     if (!good) merit-=3*t.level+distance(s.hero,p)/12;
@@ -247,7 +250,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     return target;
   }
   function canAttack(t,e) {
-    return t.type!=='tree' && (!e.flying || !['fountain','cannon','trap'].includes(t.type)) && !t.disabled && !t.stunned;
+    return t.type!=='tree' && (!e.flying || ['sling','hive','mirror'].includes(t.type)) && !t.disabled && !t.stunned;
   }
   function holdLane(e) {
     // A casual player usually cheers a station on the threatened lane.
@@ -300,7 +303,8 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       damageSamples.push({t:s.t,damage:s.stats.dmgDealt});
       while (damageSamples.length>1 && damageSamples[1].t<s.t-5) damageSamples.shift();
     }
-    const boss=s.enemies.find(e=>e.boss);
+    let boss=null;
+    for (const e of s.enemies) if (e.boss && (!boss || remaining(e)<remaining(boss))) boss=e;
     const near=s.chapter>=SKILL_CHAPTER.ult && s.hero.ultReady?s.enemies.filter(e=>distance(s.hero,e)<=ULT.range+e.size):[];
     if (near.some(e=>e.boss || near.filter(o=>distance(o,e)<=ULT.splash+o.size).length>=(lazy?5:3))) sim.cmd({type:'ult'});
     honey(boss); rally(boss);
@@ -318,6 +322,8 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
         (!s.enemies.length || (good && s.chapter<=2 && s.barn.hp>=70 && safeOverlap()))) {
       sim.cmd({type:'callWave'});
     }
+    if (good && s.chapter>=5 && threat && remaining(threat)<15 && (!boss || remaining(boss)>30))
+      return defend(threat);
     if (boss) {
       if (retryWave && threat && threat!==boss && remaining(threat)<22 && remaining(boss)>remaining(threat)+8) {
         return defend(threat);
@@ -366,7 +372,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       } else if (job.replace) job.holdAt=null;
       return sim.nearTowers ? beside(p) : pad(p);
     }
-    if (s.chapter===5 && s.barn.hp<65) {
+    if (s.chapter>=5 && s.barn.hp<65) {
       const bird=s.enemies.find(e=>e.flying && e.elite && !e.boss);
       if (bird) {
         if (s.chapter>=SKILL_CHAPTER.ult && s.hero.ultReady && distance(s.hero,bird)<9) sim.cmd({type:'ult'});

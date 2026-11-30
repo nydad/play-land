@@ -1,3 +1,4 @@
+import { waveGrowth } from './tuning.js';
 import { WAVES } from './waves.js';
 
 export const DT = 1 / 60;
@@ -79,8 +80,8 @@ export const DIFFICULTY = { easy: { rank: 0, hp: 0.7, speed: 1, coin: 1.15, barn
 // Champions (§20.D D6): from global wave champFrom on, an ordinary story wave (no lesson, no boss)
 // rolls champChance[chapter] at preview for one crowned elite and champTwo[chapter] for a second.
 // A lesson may author `champions: n`. The plan picks spawn slots after count expansion and is saved.
-export const WAVE = { growth: 1.06, eliteHp: 4, eliteSize: 1.35, eliteCoin: 3, eliteBite: 1.5, intro: 6, build: 25, retry: 3,
-  autoNext: 2.5, speedMul: 1.15, modChance: 0.30, mods: ['gold','swarm','rush'],
+export const WAVE = { growth: waveGrowth, eliteHp: 4, eliteSize: 1.35, eliteCoin: 3, eliteBite: 1.5, intro: 6, build: 25, retry: 3,
+  fieldLimit: 300, autoNext: 5, speedMul: 1.15, modChance: 0.30, mods: ['gold','swarm','rush'],
   // v2 surge (chapter surgeFrom on, lateModChance per ordinary wave, drawn from lateMods): one ground lane
   // of the wave, chosen from the run seed and wave index, brings surgeMul× its groups while the other
   // ground lanes bring surgeRest×; kills pay surgeCoin×. The preview names the lane.
@@ -89,9 +90,9 @@ export const WAVE = { growth: 1.06, eliteHp: 4, eliteSize: 1.35, eliteCoin: 3, e
   // refill, so a wave lost three times is not a wall: each attempt can afford a little more. The n-th
   // retry of the same wave brings n times as much, up to retryGiftSteps (the first loss still costs a
   // replay; the fifth no longer finds the same empty wallet).
-  retryGift: Object.freeze([40, 70, 110, 170, 240]), retryGiftSteps: 3,
+  retryGift: Object.freeze([40, 70, 110, 170, 240, 300, 360, 420]), retryGiftSteps: 3,
   openingMoney: 300, barnLow: 30, toadChance: 0.45, toadFrom: 1, toadMinDelay: 2, toadMaxDelay: 10,
-  champFrom: 5, champChance: Object.freeze([0.45, 0.55, 0.6, 0.65, 0.7]), champTwo: Object.freeze([0.15, 0.25, 0.35, 0.45, 0.55]),
+  champFrom: 5, champChance: Object.freeze([0.45, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85]), champTwo: Object.freeze([0.15, 0.25, 0.35, 0.45, 0.55, 0.6, 0.65, 0.7]),
   maxChamps: 2,
   retryBarnFloor: 0.5, multiKillTime: 0.35, multiKillMin: 4, comboTime: 1.5, milestones: [10,25,50,100,200] };
 // Threat rules (§20.5 with D5). From global wave rushFrom on, an animal whose road has rushDistance m
@@ -114,7 +115,7 @@ export const MATCHUP = Object.freeze({
 export const ULT = { range: 10, duration: 1.6, count: 12, dmg: 36, waveDmg: 7, evolutionDmg: 0.12,
   bossDamage: 0.35, bossCap: 0.15, targetCap: 0.3, splash: 1.6, knock: 0.8 };
 // kills[chapter-1] kill steps fill the gauge (endless uses the last entry). No refill while active.
-export const FEVER = { kills: Object.freeze([104, 98, 98, 110, 130]), grace: 4, decay: 0.03, duration: 6, rate: 1.25, speed: 1.2, coins: 1 };
+export const FEVER = { kills: Object.freeze([104, 98, 98, 110, 120, 125, 130, 135]), grace: 4, decay: 0.03, duration: 6, rate: 1.25, speed: 1.2, coins: 1 };
 export const LUCK = { megaChance: 0.004, megaCoins: 40, goldCoins: 3, starChance: 0.1, starDamage: 0.15, maxStars: 3 };
 export const SKILL_CHAPTER = Object.freeze({ honey: 1, rally: 2, ult: 3, logRoll: 4 });
 // The family trait occupies the 27% between ordinary rolls and jackpots.

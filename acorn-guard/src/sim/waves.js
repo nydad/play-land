@@ -210,13 +210,15 @@ export function startWave(c,called,intro=false) {
   // v2.1 tempo: the whole schedule (group delays and gaps) plays `tempo` times as long (< 1: brisker waves).
   const tempo=c.data.TUNING.tempo?.[s.chapter-1] ?? 1;
   const schedule=[];
+  const staggered=s.mode==='story' && local===c.data.WAVES[s.chapter-1].length-1 && groups.filter(g=>ENEMIES[g.enemy].boss).length>1;
   let boss=false;
   groups.forEach((g,gi)=>{
     boss||=!!ENEMIES[g.enemy].boss;
     const count=groupCount(c,g,mod,s.chapter,lane);
     // minInterval keeps fast runners apart however densely the chapter packs its columns.
     const gap=Math.max(g.interval*intervalMul*tempo,g.minInterval??0);
-    for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,elite:!!g.elite,at:g.delay*tempo+i*gap,
+    const startAt=staggered && ENEMIES[g.enemy].boss ? g.delay : g.delay*tempo;
+    for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,elite:!!g.elite,at:startAt+i*gap,
       origin:'scheduled',g:gi,j:i});
   });
   // Champions follow the saved plan (chosen after count expansion at preview), so retries match.
@@ -233,11 +235,14 @@ export function startWave(c,called,intro=false) {
   // The chapter-1 opening starts with the intro but its animals wait in the burrow until control starts.
   const row={ globalIndex:index,mod,boss,champions:plan.length,spawning:true,cursor:0,pendingSpawns:schedule.length,alive:0,hold:intro };
   const mouths=new Map();
+  const leaders=staggered ?
+    schedule.filter(slot=>ENEMIES[slot.enemy].boss) : [];
   for (const slot of schedule) {
+    if (leaders.includes(slot)) continue;
     if (!mouths.has(slot.path)) mouths.set(slot.path,{slots:[],next:0});
     mouths.get(slot.path).slots.push(slot);
   }
-  c.schedules.set(row,{mouths,ticks:0}); w.running.push(row); c.waveById.set(index,row);
+  c.schedules.set(row,{mouths,ticks:0,leaders}); w.running.push(row); c.waveById.set(index,row);
   w.latest=index; w.latestIndex=local; w.mod=mod; w.surge=lane; w.hpMul=waveHp(c,index);
   w.next=w.total===null||local+1<w.total?index+1:null; w.nextIn=null; w.nextMod=undefined; w.nextChampions=undefined;
   c.skippedCountdown=0;
@@ -273,15 +278,31 @@ export function spawner(c) {
   } else if (w.nextIn!==null && !(w.nextIn=dec(w.nextIn,DT))) startWave(c,false);
   const occupied=c.occupiedMouths??=new Set();
   occupied.clear();
+  // Keep a place at each finale mouth. A stalled escort (even from the preceding
+  // wave) cannot push the second or third boss out of its announced time slot.
+  let reserved=0;
   for (const row of w.running) {
-    releaseReinforcements(c,row,occupied);
+    if (!row.spawning || (row.hold && s.phase==='chapterIntro')) continue;
+    const schedule=c.schedules.get(row), leaders=schedule.leaders;
+    if (!leaders?.length) continue;
+    const next=leaders[0], elapsed=schedule.ticks*DT;
+    if (next.at<=elapsed+1e-9 && s.enemies.length<WAVE.fieldLimit) {
+      spawn(c,next.enemy,next.path,row.globalIndex,next.elite);
+      occupied.add(next.path); leaders.shift(); row.cursor++; row.pendingSpawns--;
+      if (leaders.length) leaders[0].at=Math.max(leaders[0].at,elapsed+12);
+    }
+    reserved+=leaders.length;
+  }
+  const escortLimit=WAVE.fieldLimit-reserved;
+  for (const row of w.running) {
+    releaseReinforcements(c,row,occupied,escortLimit);
     if (!row.spawning) continue;
     if (row.hold) { if (s.phase==='chapterIntro') continue; row.hold=false; }
     const m=c.schedules.get(row), elapsed=m.ticks++*DT;
     for (const [path,mouth] of m.mouths) {
       // Physical burrows admit one animal per tick, including overlapping waves.
       // Bare lanes on injected combat fields keep their authored simultaneous groups.
-      while (mouth.next<mouth.slots.length && !occupied.has(path)) {
+      while (mouth.next<mouth.slots.length && !occupied.has(path) && s.enemies.length<escortLimit) {
         const g=mouth.slots[mouth.next];
         if (g.at>elapsed+1e-9) break;
         spawn(c,g.enemy,path,row.globalIndex,g.elite,0,0,g.origin);

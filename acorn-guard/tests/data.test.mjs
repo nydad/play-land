@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateData, checkMap, checkCoverage, checkTuning, checkWaves, openingPlot } from '../tools/validate-data.mjs';
+import { validateData, checkMap, checkCoverage, checkTuning, checkWaves, checkPressure, openingPlot } from '../tools/validate-data.mjs';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
 import { CHAPTERS } from '../src/data/chapters.js';
@@ -176,7 +176,7 @@ test('stage overview fits every open clearing, mouth and six-metre canopy on bot
     const aspect=width/height;
     for (const {id} of CHAPTERS) {
       const frame=clearingFrame(MAP.regions,id,aspect);
-      assert.equal(frame.distance,distances[id-1]);
+      assert.equal(frame.distance,distances[Math.min(id,distances.length)-1]);
       if (id===1) assert.deepEqual([frame.x,frame.z],[-4.75,-12.5]);
       if (id===5) assert.deepEqual([frame.x,frame.z],[0.5,-10]);
       const fits=(x,y,z)=>{
@@ -191,4 +191,16 @@ test('stage overview fits every open clearing, mouth and six-metre canopy on bot
       fits(tree.x,2.2,tree.z);
     }
   }
+});
+
+
+test('pressure validator rejects flat exposure-adjusted health even with six waves and every road',()=>{
+  assert.deepEqual(checkPressure(),[]);
+  const weaker={...TUNING,chapterHpMul:[...TUNING.chapterHpMul],bossHpMul:[...TUNING.bossHpMul]};
+  weaker.chapterHpMul[6]*=0.1;
+  weaker.bossHpMul[6]*=0.1;
+  assert.ok(checkPressure(WAVES,weaker).some(msg=>msg.startsWith('stage 7 ')));
+  const waves=structuredClone(WAVES);
+  for(const g of waves[3][1].groups) g.path='N';
+  assert.ok(checkWaves(waves).some(msg=>msg.includes('front HP share')));
 });

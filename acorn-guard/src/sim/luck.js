@@ -68,7 +68,7 @@ export function spinStar(c,family,tower=null,base=null) {
   const sameTower=row=>row.id===tower.id && row.plotId===tower.plotId && row.type===family;
   const streak=pity?.streaks.find(sameTower)?.count ?? 0;
   const traitDue=streak===STAR.ordinaryLimit;
-  const jackpot=pity?.jackpotIn===1 || (!traitDue && draw>=1-STAR.jackpotChance);
+  const jackpot=c.data?.jackpots!==false && (pity?.jackpotIn===1 || (!traitDue && draw>=1-STAR.jackpotChance));
   let result=trait;
   if (!traitDue && (jackpot || draw<STAR.normalChance)) {
     const strength=jackpot ? STAR.jackpotStrength : 1;

@@ -1,10 +1,11 @@
+import { SNAPSHOTS } from './targets.mjs';
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { MAP } from '../src/data/map.js';
-import { WAVES } from '../src/data/waves.js';
+import { WAVES, fronts } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { PERKS } from '../src/data/perks.js';
-import { TUNING } from '../src/data/tuning.js';
+import { TUNING, roadFactor, roadLength } from '../src/data/tuning.js';
 import { TOWERS, levelCost, efficiencyTable, EFFICIENCY } from '../src/data/towers.js';
 import * as copy from '../src/data/text.js';
 import { routes, coversLane, coverage, sharedRun, mergeAt, rankOpening, reachOf, measurePlacement } from '../src/sim/world.js';
@@ -15,7 +16,7 @@ async function optional(path) {
   const url = new URL(path, import.meta.url);
   return existsSync(url) ? import(url.href) : {};
 }
-const { ENEMIES } = await optional('../src/data/enemies.js');
+const { ENEMIES, storyHealth } = await optional('../src/data/enemies.js');
 const { FOOTPRINT, FEVER, HERO, WAVE, HIGH_GROUND, NOMINAL_ENEMY_RADIUS = 0.5 } = await optional('../src/data/constants.js');
 const ROLE_TAGS = ['swarm','fast','armored','flying','hidden','tank'];
 const simStats = (await optional('../src/sim/perks.js')).PERK_STATS
@@ -27,7 +28,8 @@ const bosses = ['boar','moleking','crowking','kingbeetle','bear'];
 const enemies = ENEMIES ?? Object.fromEntries([...Object.entries(baseHp).map(([id,hp]) => [id,{ hp }]),
   ...bosses.map(id => [id,{ boss: true }])]);
 const families = ['sling','cannon','tree','trap','fountain','hive','shroom','mirror'];
-const chapterSizes = [8,10,10,10,12];
+const finales = [['boar'],['moleking'],['crowking'],['kingbeetle'],['boar','moleking'],
+  ['crowking','kingbeetle'],['boar','moleking','crowking'],['bear']];
 const decorKinds = ['mapleOrange','mapleRed','mapleYellow','pine','bush','rock','mushroom','bigMushroom',
   'leafPile','fence','hut','windmill','flowers','lantern','bunting','stump','log'];
 const statNames = {
@@ -39,7 +41,7 @@ const statNames = {
 };
 const finite = Number.isFinite;
 const point = a => Array.isArray(a) && a.length === 2 && a.every(finite);
-const chapterId = n => Number.isInteger(n) && n >= 1 && n <= 5;
+const chapterId = n => Number.isInteger(n) && n >= 1 && n <= CHAPTERS.length;
 const words = s => typeof s === 'string' && /[가-힣]/u.test(s);
 const inside = ([x,z], rect, margin = 0) => x >= rect[0]+margin && z >= rect[1]+margin
   && x <= rect[2]-margin && z <= rect[3]-margin;
@@ -325,92 +327,88 @@ export function waveBudgets(waves = WAVES, catalog = enemies) {
   }));
 }
 
+// Authored neutral waves, including their bosses and guaranteed crowned animals.
+// Minutes and combat investment at the third wave are the normal snapshot medians.
+export function healthByRoad(groups,stage,local,tuning=TUNING) {
+  const i=stage-1, scale=WAVE.growth**(i*6+local)*tuning.chapterHpMul[i], hp={};
+  for (const g of groups) {
+    const enemy=enemies[g.enemy];
+    if (!enemy) continue;
+    const factor=roadFactor[g.path] ?? 1;
+    const one=enemy.boss ? enemy.hp*factor*(local===5 ? tuning.bossHpMul[i] : tuning.returnBossHp[i]) :
+      storyHealth(g.enemy,stage,factor,scale,g.elite,WAVE.eliteHp);
+    const count=enemy.boss || g.pack ? g.count : Math.max(1,Math.round(g.count*tuning.countMul[i]));
+    const children=enemy.ability?.children??0;
+    const transformed=children ? children*storyHealth('butterfly',stage,factor,scale,false) : 0;
+    hp[g.path]=(hp[g.path]??0)+(one+transformed)*count;
+  }
+  return hp;
+}
+export function pressureIndex(waves=WAVES,tuning=TUNING) {
+  return waves.map((waveList,i)=>{
+    const total=waveList.reduce((sum,w,j)=>sum+Object.values(healthByRoad(w.groups,i+1,j,tuning)).reduce((a,b)=>a+b,0),0);
+    const roads=fronts(i+1).flat(), mean=roads.reduce((sum,id)=>sum+roadLength[id],0)/roads.length;
+    const {minutes,army}=SNAPSHOTS[i];
+    return total/minutes/(army*mean/60.9);
+  });
+}
+export function checkPressure(waves=WAVES,tuning=TUNING) {
+  const indices=pressureIndex(waves,tuning);
+  return indices.flatMap((index,i)=>!Number.isFinite(index) || index<=0 || (i && index<indices[i-1]*1.1) ?
+    ['stage '+(i+1)+' exposure-adjusted pressure '+index.toFixed(2)+' (previous '+indices[i-1]?.toFixed(2)+')'] : []);
+}
 export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalog = enemies) {
-  const errors=[], rows=waveBudgets(waves,catalog), seen=new Set();
-  const opening=waves[0]?.[0]?.groups??[];
-  let index=0;
-  if (waves.length!==5) errors.push('expected five chapters of waves');
+  const errors=[], seen=new Set();
+  if (waves.length!==8) errors.push('expected eight stages of waves');
   waves.forEach((list,i)=>{
-    if (list.length!==chapterSizes[i]) errors.push('wave count in chapter '+(i+1));
-    const available=chapters.slice(0,i+1).flatMap(ch=>ch.newEnemies);
-    list.forEach(({groups,tip},j)=>{
-      const row=rows[index++], name='wave '+row.wave, finale=j===list.length-1;
+    const stage=i+1, roads=map.paths.filter(p=>p.chapter<=stage).map(p=>p.id);
+    if (list.length!==6) errors.push('wave count in stage '+stage);
+    const available=chapters.slice(0,stage).flatMap(ch=>ch.newEnemies);
+    list.forEach(({groups,tip,crunch,champions},j)=>{
+      const name='wave '+(i*6+j+1), finale=j===5;
       if (!groups.length || (tip!==undefined && !words(tip))) errors.push(name+' empty wave/tip');
-      const champions=list[j].champions;
-      if (champions!==undefined && !(Number.isInteger(champions) && champions>=1 && champions<=(WAVE?.maxChamps??2)
-        && tip!==undefined && row.wave>=(WAVE?.champFrom??1) && !finale)) errors.push(name+' champion lesson');
-      // v2.1 mid-chapter crunch: a lesson (its tip tells it) in waves 4-5 of chapters 1-3. A pack wave has a crowned pack;
-      // a pincer has animal files on two roads whose spawn windows overlap.
-      const kind=list[j].crunch;
-      if (kind!==undefined) {
-        const windows=groups.filter(g=>!catalog[g.enemy]?.boss).map(g=>({path:g.path,from:g.delay,to:g.delay+(g.count-1)*g.interval}));
-        const pincer=windows.some(a=>windows.some(b=>b.path!==a.path && b.from<=a.to && a.from<=b.to));
-        if (!['pack','pincer'].includes(kind) || !words(tip) || i>2 || (j!==3 && j!==4)
-          || (kind==='pack' ? !groups.some(g=>g.pack) : !pincer)) errors.push(name+' crunch '+kind);
-      }
-      const firsts=new Set(), bossGroups=[];
+      if (champions!==undefined && !(Number.isInteger(champions) && champions>=1 && champions<=WAVE.maxChamps &&
+          tip && i*6+j+1>=WAVE.champFrom && !finale)) errors.push(name+' champion lesson');
       for (const g of groups) {
-        const path=map.paths.find(p=>p.id===g.path), enemy=catalog[g.enemy];
-        // v2.1: flyers follow the roads. A sky lane, where a map still has one, carries only flyers.
-        if (!path || !enemy || path.chapter>i+1 || (path.air && !['crow','crowking'].includes(g.enemy))
-          || ['toad','butterfly'].includes(g.enemy)) errors.push(name+' illegal route/enemy '+g.path+'/'+g.enemy);
-        // v1.2: every story animal leaves its burrow. startD stays a test/event-only field.
+        const enemy=catalog[g.enemy];
+        if (!enemy || !roads.includes(g.path) || (!enemy.boss && !available.includes(g.enemy)) ||
+          ['toad','butterfly'].includes(g.enemy)) errors.push(name+' illegal route/enemy '+g.path+'/'+g.enemy);
         if (g.startD!==undefined) errors.push(name+' story startD on '+g.path);
         if (g.minInterval!==undefined && !(finite(g.minInterval) && g.minInterval>0 && g.minInterval<=5))
           errors.push(name+' invalid minInterval on '+g.path);
-        if (enemy?.boss) bossGroups.push(g);
-        else if (!available.includes(g.enemy)) errors.push(name+' enemy not introduced in chapter '+g.enemy);
-        if (!seen.has(g.enemy)) firsts.add(g.enemy);
-        if (!(Number.isInteger(g.count) && g.count>=1 && finite(g.interval) && g.interval>0 && finite(g.delay)
-          && g.delay>=0 && typeof g.elite==='boolean' && (!g.elite || i===4 || g.pack))) errors.push(name+' malformed group');
-        // A crowned pack: two to four crowned animals of a species met before, in a pack crunch.
-        if (g.pack!==undefined && !(g.pack===true && g.elite && g.count>=2 && g.count<=4 && enemy && !enemy.boss
-          && !enemy.traits.includes('swarm') && !enemy.traits.includes('event') && list[j].crunch==='pack'
-          && seen.has(g.enemy))) errors.push(name+' crowned pack '+g.enemy);
+        if (!(Number.isInteger(g.count) && g.count>=1 && finite(g.interval) && g.interval>0 &&
+          finite(g.delay) && g.delay>=0 && typeof g.elite==='boolean')) errors.push(name+' malformed group');
+        if (g.pack && !(crunch==='pack' && g.elite && g.count>=2 && g.count<=4 && seen.has(g.enemy))) errors.push(name+' crowned pack');
       }
-      if (firsts.size>1) errors.push(name+' multiple debuts '+[...firsts]);
-      for (const id of firsts) {
-        seen.add(id);
-        if (!catalog[id]?.boss) {
-          const intro=groups.filter(g=>g.enemy===id).sort((a,b)=>a.delay-b.delay)[0];
-          const other=groups.filter(g=>g.enemy!==id);
-          if (!words(tip) || intro.count>8 || other.some(g=>g.delay<=intro.delay+(intro.count-1)*intro.interval))
-            errors.push(name+' debut needs a small isolated introduction');
-        }
+      for (const g of groups) seen.add(g.enemy);
+      if (roads.some(id=>!groups.some(g=>g.path===id))) errors.push(name+' missing open road');
+      if (crunch && !(words(tip) && (crunch==='pack' ? groups.some(g=>g.pack) : crunch==='pincer' && roads.length>1))) errors.push(name+' crunch');
+      const chiefs=groups.filter(g=>catalog[g.enemy]?.boss);
+      if (chiefs.some(g=>g.count!==1 || g.elite) || (finale && chiefs.map(g=>g.enemy).join()!==finales[i]?.join()))
+        errors.push(name+' boss lineup');
+      if (finale && i<4 && chiefs[0]?.path!==chapters[i].newPaths[0]) errors.push(name+' boss burrow');
+      if (chiefs.length>1 && (new Set(chiefs.map(g=>g.path)).size!==chiefs.length ||
+        chiefs.slice(1).some((g,k)=>g.delay-chiefs[k].delay<12 || g.delay-chiefs[k].delay>15))) errors.push(name+' boss stagger');
+      if (stage>=2) {
+        const hp=healthByRoad(groups,stage,j), first=fronts(stage)[0].reduce((n,id)=>n+(hp[id]??0),0);
+        const share=first/Object.values(hp).reduce((a,b)=>a+b,0);
+        if (!(share>=0.4 && share<=0.6 && (j%2 ? share<0.5 : share>0.5))) errors.push(name+' front HP share '+share.toFixed(3));
       }
-      // v2.1: besides the finale, one wave from the fourth on may bring back the boss of an earlier chapter.
-      const returning=bossGroups.length===1 && j>=3 && chapters.slice(0,i).some(ch=>ch.boss===bossGroups[0].enemy)
-        && bossGroups[0].count===1 && !bossGroups[0].elite && groups.length>=2;
-      if (finale ? bossGroups.length!==1 || bossGroups[0].enemy!==chapters[i]?.boss || bossGroups[0].count!==1
-        || bossGroups[0].elite || groups.length<2 : bossGroups.length>0 && !returning) errors.push(name+' boss lineup');
-      const [min,max]=i===0 ? [20,40] : i===4 ? [40,70] : [30,55];
-      if (!(row.seconds>=min-1e-8 && row.seconds<=max+1e-8)) errors.push(name+' spawn length '+row.seconds);
-      // Whole animals limit precision, especially for six mice or four snails.
-      const [low,high]=j===0 ? [0.8,0.98] : finale ? [1.25,1.35] : [1.035,1.18];
-      const ratio=row.ratio;
-      if (ratio!==null && !(ratio>=low && ratio<=high)) errors.push(name+' raw HP ratio '+ratio);
     });
   });
-  const final=waves.at(-1)?.at(-1)?.groups??[];
-  if (!opening.length || !opening.every(g=>g.enemy==='mouse' && g.path==='N' && g.startD===undefined)
-    || !opening.some(g=>g.delay===0)) errors.push('opening mice');
-  // Weasels are the chapter-1 sling test: spaced runners after their lesson.
-  const runners=(waves[0]??[]).slice(2).flatMap(w=>w.groups).filter(g=>g.enemy==='weasel');
-  if (!runners.length || runners.some(g=>!(g.minInterval>=0.8))) errors.push('chapter 1 weasel runners');
-  if (!final.some(g=>g.enemy==='bear' && g.path==='N') || map.paths.some(p=>!final.some(g=>g.path===p.id && !catalog[g.enemy]?.boss)))
-    errors.push('wave 50 needs bear on N and escorts on six lanes');
-  for (const id of Object.keys(catalog))
-    if (!['toad','butterfly'].includes(id) && !seen.has(id)) errors.push('missing enemy '+id);
+  const opening=waves[0]?.[0]?.groups??[];
+  if (!opening.length || !opening.every(g=>g.enemy==='mouse' && g.path==='N') || !opening.some(g=>g.delay===0)) errors.push('opening mice');
+  for (const id of Object.keys(catalog)) if (!['toad','butterfly'].includes(id) && !seen.has(id)) errors.push('missing enemy '+id);
   return errors;
 }
 
 export function checkChapters(chapters = CHAPTERS, map = MAP) {
   const errors=[], unlocked=new Set(), introduced=new Set();
-  if (chapters.length!==5) errors.push('expected five chapter records');
+  if (chapters.length!==8) errors.push('expected eight stage records');
   for (const [i,ch] of chapters.entries()) {
     const n=i+1, paths=map.paths.filter(p=>p.chapter===n).map(p=>p.id);
-    if (ch.id!==n || ![ch.name,ch.intro,ch.clear].every(words) || ch.boss!==bosses[i] || !enemies[ch.boss]?.boss
-      || ch.buildTime!==(i===0?0:25) || ch.countdown!==(i<2?8:7) || (i===0 ? !(Number.isSafeInteger(ch.startMoney) && ch.startMoney>=0) :
+    if (ch.id!==n || ![ch.name,ch.intro,ch.clear].every(words) || ch.bosses?.join()!==finales[i]?.join() || !enemies[ch.boss]?.boss
+      || !(ch.buildTime>=0 && ch.buildTime<=15) || !(ch.countdown>=5 && ch.countdown<=6) || (i===0 ? !(Number.isSafeInteger(ch.startMoney) && ch.startMoney>=0) :
         !(Number.isInteger(ch.gift) && ch.gift>0))) errors.push('invalid chapter '+n);
     if (ch.newPaths.length!==paths.length || paths.some(id=>!ch.newPaths.includes(id))) errors.push('new paths in chapter '+n);
     const tour=ch.tour;
@@ -476,7 +474,7 @@ export function checkPerks(perks = PERKS, registry = simStats) {
 export function checkText({ STORY,ENEMY_INTRO,TIPS,HOWTO } = copy) {
   const errors=[];
   if (![STORY?.tagline,STORY?.lost].every(words) || STORY?.bossRule!=='보스가 곳간에 닿으면 크게 털려요!' || STORY?.bearRule!=='곰이 곳간에 닿으면 져요!'
-    || STORY.chapters?.length!==5 || !STORY.chapters.every((ch,i)=>ch.intro===CHAPTERS[i].intro && ch.clear===CHAPTERS[i].clear)
+    || STORY.chapters?.length!==CHAPTERS.length || !STORY.chapters.every((ch,i)=>ch.intro===CHAPTERS[i].intro && ch.clear===CHAPTERS[i].clear)
     || !Array.isArray(STORY.finale) || STORY.finale.length<1 || !STORY.finale.every(words)) errors.push('story text');
   for (const id of [...Object.keys(enemies),'elite']) if (!words(ENEMY_INTRO?.[id])) errors.push('missing introduction '+id);
   if (!Array.isArray(TIPS) || TIPS.length<15 || TIPS.length>25 || !TIPS.every(words)) errors.push('tips');
@@ -516,11 +514,12 @@ export function checkEfficiency(catalog=TOWERS, table=efficiencyTable) {
 }
 export function checkConstants() {
   const errors=[];
-  if (FEVER && !(Array.isArray(FEVER.kills) && FEVER.kills.length===5 && FEVER.kills.every(n=>finite(n) && n>=1) && FEVER.coins===1))
+  if (FEVER && !(Array.isArray(FEVER.kills) && FEVER.kills.length===CHAPTERS.length && FEVER.kills.every(n=>finite(n) && n>=1) && FEVER.coins===1))
     errors.push('fever kills per chapter');
-  if (WAVE && !(Array.isArray(WAVE.champChance) && WAVE.champChance.length===5 && WAVE.champChance.every(p=>p>=0 && p<=1)
-    && Array.isArray(WAVE.champTwo) && WAVE.champTwo.length===5 && WAVE.champTwo.every(p=>p>=0 && p<=1) && WAVE.champFrom>=1))
+  if (WAVE && !(Array.isArray(WAVE.champChance) && WAVE.champChance.length===CHAPTERS.length && WAVE.champChance.every(p=>p>=0 && p<=1)
+    && Array.isArray(WAVE.champTwo) && WAVE.champTwo.length===CHAPTERS.length && WAVE.champTwo.every(p=>p>=0 && p<=1) && WAVE.champFrom>=1))
     errors.push('champion rates');
+  if (WAVE.retryGift.length!==CHAPTERS.length || !WAVE.retryGift.every(n=>Number.isInteger(n) && n>0)) errors.push('retry gifts');
   return errors;
 }
 
@@ -528,7 +527,7 @@ export function checkTuning(tuning=TUNING) {
   const errors=[];
   const positive=n=>finite(n) && n>0;
   const perChapter=values=>Array.isArray(values) && values.length===CHAPTERS.length && [...values].every(positive);
-  for (const key of ['chapterHpMul','bossHpMul','countMul','coinMul']) {
+  for (const key of ['chapterHpMul','bossHpMul','returnBossHp','countMul','coinMul','tempo','intervalMul']) {
     if (!perChapter(tuning[key])) errors.push('tuning '+key);
   }
   const stages=tuning.xpBase;
@@ -542,8 +541,9 @@ export function checkTuning(tuning=TUNING) {
 }
 
 export function validateData() {
-  return [...checkMap(), ...checkChapters(), ...checkWaves(), ...checkPerks(), ...checkText(), ...checkTuning(),
-    ...checkRoles(), ...checkConstants(), ...checkEfficiency()];
+  return [...checkMap(), ...checkChapters(), ...checkWaves(), ...checkPressure(), ...checkPerks(), ...checkText(), ...checkTuning(),
+    ...checkRoles(), ...checkConstants(), ...checkEfficiency(),
+    ...['speedMul','ultCost','treeMul'].filter(key=>TUNING[key]?.length!==CHAPTERS.length).map(key=>'campaign tuning '+key)];
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
@@ -555,6 +555,8 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   console.log('Wave  Ch    Raw HP   Ratio    Spawn (s)');
   for (const r of rows) console.log(String(r.wave).padStart(4),String(r.chapter).padStart(3),
     String(r.rawHp).padStart(9),(r.ratio?.toFixed(3)??'-').padStart(7),r.seconds.toFixed(1).padStart(12));
+  console.log('Stage pressure (HP/minute per exposure-adjusted acorn invested):',
+    pressureIndex().map(x=>x.toFixed(2)).join(' / '));
   if (errors.length) {
     for (const error of errors) console.error('FAIL '+error);
     process.exitCode=1;

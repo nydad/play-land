@@ -14,7 +14,8 @@ import { starPool, starUps } from './luck.js';
 // 11 (v2.1): acorns never expire, flyers follow the roads, more plots and high ground, tiers, the rally horn, the leaf
 // trap replaces the lantern, moles bob on one beat.
 // 12 (v2.2): roads merge into one stem (Y), star upgrades.
-export const RULES_VERSION=12;
+// 13: eight six-wave stages on the compact four-road map.
+export const RULES_VERSION=13;
 // The RNG state a retry resumes from (v2): fixed by the checkpoint's state and the run's retry count.
 export const retrySeed=(rng,retries)=>(Math.imul((rng^Math.imul(retries,0x9e3779b1))>>>0,2246822519)^0x5bd1e995)>>>0 || 1;
 export const MAX_COUNTER = 2 ** 40;

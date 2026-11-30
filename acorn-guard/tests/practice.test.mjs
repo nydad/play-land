@@ -1,8 +1,10 @@
+import { ENEMIES } from '../src/data/enemies.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { practiceSim } from '../src/game/practice.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { MAP } from '../src/data/map.js';
+import { TOWERS, levelCost } from '../src/data/towers.js';
 import { TUNING } from '../src/data/tuning.js';
 import { WAVES } from '../src/data/waves.js';
 import { createSim } from '../src/sim/index.js';
@@ -133,4 +135,124 @@ test('checkpoints require the current map roster and a legal tower on each site'
     change(invalid.checkpoints.wave);
     assert.throws(()=>createSim({save:invalid}),/badSave/);
   }
+});
+
+
+function atWave(index) {
+  const stage=Math.ceil(index/6), local=(index-1)%6;
+  const base=index>48 ? createSim({mode:'endless',seed:7}) : practiceSim(stage,{seed:7});
+  const save=base.save();
+  if (index<=48 && local) {
+    const cp=save.checkpoints.wave=structuredClone(save.checkpoints.wave);
+    Object.assign(cp.wave,{latest:index-1,latestIndex:local-1,next:index,nextMod:null,nextChampions:[]});
+    cp.waveStart={called:false,bonus:0};
+    delete cp.buildLeft;
+  }
+  return save;
+}
+function playOpening(sim) {
+  if (sim.state.phase==='chapterIntro') assert.ok(sim.cmd({type:'skipIntro'}).ok);
+  if (sim.state.phase==='build') assert.ok(sim.cmd({type:'ready'}).ok);
+  else if (sim.state.phase==='countdown') assert.ok(sim.cmd({type:'callWave'}).ok);
+}
+
+test('resume and both retry buttons restore global waves 1, 6, 42, 43, 48 and endless 49',()=>{
+  for (const index of [1,6,42,43,48,49]) {
+    const save=atWave(index), opening=save.checkpoints.chapter.wave.next;
+    for (const from of [null,'wave','chapter']) {
+      const sim=createSim({save:structuredClone(save),holdIntro:true});
+      if (from) {
+        sim.state.phase='lost';
+        assert.ok(sim.cmd({type:'retry',from}).ok);
+      }
+      const expected=from==='chapter' ? opening : index;
+      playOpening(sim);
+      assert.equal(sim.state.wave.latest,expected);
+      assert.equal(sim.state.mode,index===49 ? 'endless':'story');
+      assert.equal(sim.state.endless.current,index===49 ? 1 : 0);
+      assert.equal(createSim({save:sim.save()}).checkpoints.wave.wave.next,expected);
+    }
+  }
+});
+
+test('each multi-boss finale releases its bosses 12–15 seconds apart at distinct mouths',()=>{
+  for (const [stage,types] of [[5,['boar','moleking']],[6,['crowking','kingbeetle']],[7,['boar','moleking','crowking']]]) {
+    const index=stage*6, sim=createSim({save:atWave(index)}), arrivals=[];
+    playOpening(sim);
+    for (let i=0;i<50/DT && arrivals.length<types.length;i++) {
+      sim.step(DT);
+      for (const e of sim.drainEvents()) if (e.type==='spawn' && e.boss) {
+        arrivals.push({type:e.enemy,at:sim.state.t,road:e.pathId});
+        const actual=sim.state.enemies.find(body=>body.id===e.id);
+        assert.equal(actual.maxHp,ENEMIES[e.enemy].hp*TUNING.bossHpMul[stage-1]*TUNING.roadFactor[e.pathId]);
+      }
+    }
+    assert.deepEqual(arrivals.map(r=>r.type),types);
+    assert.equal(new Set(arrivals.map(r=>r.road)).size,types.length);
+    for (let i=1;i<arrivals.length;i++) {
+      const gap=arrivals[i].at-arrivals[i-1].at;
+      assert.ok(gap>=12 && gap<=15,'observed gap '+gap);
+    }
+  }
+});
+
+test('a full field holds scheduled animals in the burrow and releases them when space opens',()=>{
+  const crowd={groups:[{enemy:'beetle',path:'N',count:330,interval:0.001,delay:0}]};
+  const sim=createSim({data:{WAVES:[[crowd]],TUNING:{...TUNING,countMul:[1]}}});
+  sim.cmd({type:'skipIntro'});
+  for (let i=0;i<6/DT;i++) sim.step(DT);
+  assert.equal(sim.state.enemies.length,300);
+  const row=sim.state.wave.running[0];
+  assert.equal(row.pendingSpawns,30);
+  sim.state.enemies[0].d=500;
+  sim.step(DT);
+  sim.step(DT);
+  assert.equal(sim.state.enemies.length,300);
+  assert.equal(row.pendingSpawns,29);
+});
+
+test('practice stages 1–8 use the compact sites, one orchard and earned late stars',()=>{
+  assert.equal(CHAPTERS.length,8);
+  for (let stage=1;stage<=8;stage++) {
+    const sim=practiceSim(stage,{seed:1}), s=sim.state;
+    assert.deepEqual(s.plots.filter(p=>p.orchard).map(p=>p.id),['T1']);
+    assert.deepEqual(s.towers.filter(t=>t.type==='tree').map(t=>t.plotId),stage===1 ? [] : ['T1']);
+    for (const t of s.towers) assert.ok(s.plots.some(p=>p.id===t.plotId && p.chapter<stage));
+    if (stage>=6) assert.ok(s.towers.some(t=>t.starUps.some(r=>r.result && r.jackpot===false)));
+  }
+});
+
+test('focusing the opening sling earns its Lv5 roulette before the boar',()=>{
+  const sim=practiceSim(1,{seed:1,holdIntro:true,manualUpgrade:true,nearTowers:true});
+  const s=sim.state;
+  // Save for the first two stations. The bot still walks, collects and pays through the game controls.
+  const bot=createBot({...sim,buildOptions:id=>['N3','N2'].includes(id) ? sim.buildOptions(id) : []},{skill:'normal',seed:1});
+  sim.cmd({type:'skipIntro'});
+  let firstSpin=null;
+  for (let i=0;i<3000 && s.wave.latest<6 && s.phase!=='lost' && !firstSpin;i++) {
+    bot.tick(0.1);
+    for (let tick=0;tick<6 && s.phase!=='perk';tick++) sim.step(DT);
+    firstSpin=sim.drainEvents().find(e=>e.type==='starRoll');
+  }
+  assert.equal(s.towers[0].type,'sling');
+  assert.equal(s.towers[0].level,5);
+  assert.equal(firstSpin?.towerId,s.towers[0].id);
+  assert.ok(s.wave.latest>0 && s.wave.latest<6);
+});
+
+test('an unattended entrance freeze fountain and spike cannon leak on the second road',()=>{
+  const save=practiceSim(2,{seed:1}).save(), cp=save.checkpoints.wave;
+  const towers=[['N1','fountain','A'],['N2','cannon','B']];
+  cp.towers=towers.map(([plotId,type,branch],i)=>({...cp.towers[i],plotId,type,level:5,branch,
+    branchId:TOWERS[type].branches[branch].id,invested:[1,2,3,4,5].reduce((n,l)=>n+levelCost(type,l),0)}));
+  for (const p of cp.plots) p.towerId=cp.towers.find(t=>t.plotId===p.id)?.id??null;
+  save.checkpoints.chapter=cp;
+  const sim=createSim({save,manualUpgrade:true});
+  playOpening(sim);
+  for (let i=0;i<120/DT && sim.state.barn.hp===100;i++) {
+    if (sim.state.phase==='perk') sim.cmd({type:'pickPerk',offerId:sim.state.perks.offer.id,index:0});
+    sim.step(DT);
+  }
+  assert.ok(sim.state.barn.hp<100);
+  assert.ok(sim.state.stats.chapterStats.leaks>0);
 });

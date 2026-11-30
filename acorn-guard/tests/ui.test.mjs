@@ -90,7 +90,7 @@ test('stage briefings name the burrows, animals and an available counter', () =>
       assert.ok(road);
       assert.equal(road.isNew,stage.newPaths.includes(g.path));
       assert.ok(road.animals.some(a=>a.id===g.enemy));
-      if([brief.boss,...brief.returning].some(b=>b?.id===g.enemy)) continue;
+      if([...brief.finales,...brief.returning].some(b=>b?.id===g.enemy)) continue;
       const animal=brief.animals.find(a=>a.id===g.enemy);
       assert.ok(animal.good && (animal.bad || animal.tip));
     }

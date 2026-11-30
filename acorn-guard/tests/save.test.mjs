@@ -918,7 +918,7 @@ test('failed quarantine retries without blocking the other slot or records', asy
   assert.equal(env.data.get(STORY), 'broken');
   assert.equal(env.data.has(STORY + '-prev'), false);
   assert.equal(env.data.get(FOREST + '-prev'), previous);
-  assert.equal(JSON.parse(env.data.get(FOREST)).checkpoints.wave.wave.next, 54);
+  assert.equal(JSON.parse(env.data.get(FOREST)).checkpoints.wave.wave.next, ENDLESS.offset+4);
   assert.equal(records(storage).fair.endless, 12);
   env.beforeSet = null;
   env.advance(2001);

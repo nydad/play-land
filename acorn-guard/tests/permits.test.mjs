@@ -41,7 +41,7 @@ test('a full board refuses construction, reports only on a build command, swaps 
 test('a current checkpoint rejects towers beyond the permit count',()=>{
   const save=practiceSim(2,{seed:1}).save();
   const cp=save.checkpoints.wave;
-  for (const plotId of ['A1','A2']) {
+  for (const plotId of ['A1','N6']) {
     const plot=cp.plots.find(p=>p.id===plotId);
     const tower={...cp.towers[0],id:cp.nextId++,plotId};
     plot.towerId=tower.id;
@@ -53,4 +53,29 @@ test('a current checkpoint rejects towers beyond the permit count',()=>{
   extra.towerId=cp.nextId++;
   cp.towers.push({...cp.towers[0],id:extra.towerId,plotId:extra.id});
   assert.throws(()=>createSim({save}),/badSave/);
+});
+
+test('both thirty-site retry boards keep their towers when a site retires or opens later',()=>{
+  const save=practiceSim(2,{seed:1}).save();
+  const previous='N3 N1 N7 N5 N2 F1 A1 F3 N6 E1 E2 H1 E3 E4 E5 A2 W1 W2 W3 W5 W4 B1 N4 H4 H3 S2 S3 C1 C2 F2'.split(' ');
+  for(const cp of Object.values(save.checkpoints)){
+    if(!cp) continue;
+    const ids=cp.towers.map(t=>t.id);
+    cp.towers[0].plotId='E4';
+    cp.towers[1].plotId='A2';
+    cp.plots=previous.map(id=>({id,towerId:cp.towers.find(t=>t.plotId===id)?.id??null,paid:0,payCarry:0}));
+    assert.equal(ids.length,2);
+  }
+  const result=createSim({save}).save();
+  for(const [key,cp] of Object.entries(result.checkpoints)){
+    if(!cp) continue;
+    assert.equal(cp.plots.length,24);
+    assert.equal(new Set(cp.towers.map(t=>t.plotId)).size,2);
+    for(const [i,t] of cp.towers.entries()){
+      const prior=save.checkpoints[key].towers[i];
+      assert.deepEqual({...t,plotId:prior.plotId},prior);
+      assert.equal(cp.plots.find(p=>p.id===t.plotId).towerId,t.id);
+    }
+  }
+  assert.doesNotThrow(()=>createSim({save:result}));
 });

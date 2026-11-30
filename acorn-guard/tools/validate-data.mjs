@@ -71,16 +71,14 @@ export function checkCoverage(map=MAP, catalog=TOWERS) {
   for (const plot of map.plots) {
     const open=map.paths.filter(path=>path.chapter<=plot.chapter);
     if (plot.high) {
-      // v2.1 high ground: between roads (5.5 m or more from each), and a sniper on it (Lv5 range with
+      // A sniper on high ground (Lv5 range with
       // the high-ground bonus) watches 8 m or more of two different open roads. v2.2: of each road's own branch,
       // before it meets another open road (the shared stretch counts for neither).
       const reach=(catalog.sling??TOWERS.sling).branches.A.levels[1].range*(HIGH_GROUND?.range??1)+NOMINAL_ENEMY_RADIUS;
       const ids=open.filter(path=>!path.air).map(path=>path.id);
       const watched=open.filter(path=>!path.air &&
         coverage(geometry.get(path.id),plot.x,plot.z,reach,mergeAt(geometry,path.id,ids))>=8);
-      if (map.paths.some(path=>!path.air && toPath(coordinates(plot),path)<5.5)) errors.push('high plot '+plot.id+' hugs a road');
       if (watched.length<2) errors.push('high plot '+plot.id+' watches '+watched.length+' roads');
-      continue;
     }
     const reachable=open.some(path=>
       (path.air ? plot.antiAir===true && toPath(coordinates(plot),path)<=4 : toPath(coordinates(plot),path)<=5.2));
@@ -248,8 +246,8 @@ export function checkMap(map = MAP) {
   }
   const grids = map.regions.map(({chapter})=>reachableGrid(map,chapter));
   required(grids[0](map.heroStart),'hero start blocked');
-  const expectedPlots = 'N1 N2 N3 N4 N5 N6 N7 E1 E2 E3 E4 E5 H1 W1 W2 W3 W4 W5 H3 H4 S2 S3 F1 F2 A1 A2 B1 C1 C2 F3'.split(' ');
-  for (const [i,count] of [8,8,6,7,1].entries())
+  const expectedPlots = 'N1 N2 N3 N4 N6 E1 E2 H1 W1 W2 W3 W4 W5 H3 H4 S2 F1 F2 A1 A2 B1 C1 C2 F3'.split(' ');
+  for (const [i,count] of [7,4,4,4,5].entries())
     required(map.plots.filter(p=>p.chapter===i+1).length===count,'combat unlocks at stage '+(i+1));
   required(map.plots.filter(p=>p.high).every(p=>/^H\d$/.test(p.id)) && map.plots.filter(p=>/^H\d$/.test(p.id)).every(p=>p.high),'high-ground ids');
   required(map.plots.length===expectedPlots.length && expectedPlots.every(id=>map.plots.some(p=>p.id===id)),'plot roster');
@@ -259,6 +257,8 @@ export function checkMap(map = MAP) {
     required(map.plots.slice(i+1).every(q=>distance(p,coordinates(q))>=4.5),name+' plot spacing');
     required(map.burrows.every(b=>distance(p,coordinates(b))>=6),name+' mouth clearance');
     required(ground.every(path=>toPath(p,path)>=2.6),name+' road clearance');
+    const verge=Math.min(...ground.map(path=>toPath(p,path)))-1.2;
+    required(verge>=2 && verge<=3,name+' outside roadside band');
     required(map.regions.some(r=>r.chapter<=plot.chapter && inside(p,r.rect,foot.tower)),name+' outside open region');
     required(dry(p,foot.tower) && distance(p,coordinates(map.barn))>=foot.barn+foot.tower,name+' overlaps water/barn');
     required(distance(p,pad)>=2.1 && ground.every(path=>toPath(pad,path)>=1.1+foot.padRadius),name+' pad offset or road clearance');

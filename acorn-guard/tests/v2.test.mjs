@@ -170,7 +170,7 @@ test('v2 branch advice: a chapter 1 sling facing weasel files gets the rapid rib
 // weaknesses). The east road of chapter 2 (moles and weasel files) then marks the carpet; the armoured
 // south road of chapter 4 still marks the flip. With no ribbon the hint follower took the left card (flip).
 test('v2.1 branch advice: a Lv3 leaf trap gets the carpet ribbon on the chapter 2 east road and the flip on the chapter 4 south road', () => {
-  for (const [chapter, plotId, key] of [[2, 'E2', 'B'], [4, 'S3', 'A']]) {
+  for (const [chapter, plotId, key] of [[2, 'E2', 'B'], [4, 'S2', 'A']]) {
     const sim = practiceSim(chapter, { seed: 5, data:chapter===2 ? forecast(2,file('mole','E'),file('weasel','E')) : forecast(4,file('beetle','S')) }), s = sim.state, p = s.plots.find(x => x.id === plotId);
     Object.assign(s.hero, { x: p.padX, z: p.padZ });
     for (let i = 0; i < 30; i++) sim.step(DT);
@@ -186,10 +186,10 @@ test('v2 plot fit: a lane whose moles already have a leaf trap discounts a secon
   const sim = practiceSim(2, { seed: 5 }), s = sim.state;
   const fit = (options, family) => options.find(o => o.family === family).fit;
   const before = fit(sim.buildOptions('E1'), 'trap');
-  const p = s.plots.find(x => x.id === 'E3');
+  const p = s.plots.find(x => x.id === 'E2');
   Object.assign(s.hero, { x: p.padX, z: p.padZ });
   for (let i = 0; i < 30; i++) sim.step(DT);
-  ok(sim, { type: 'build', plotId: 'E3', family: 'trap' });
+  ok(sim, { type: 'build', plotId: 'E2', family: 'trap' });
   const options = sim.buildOptions('E1');
   assert.ok(fit(options, 'trap') < before, fit(options, 'trap') + ' < ' + before);
   // The production forecast includes the armoured mole king. A trap still helps

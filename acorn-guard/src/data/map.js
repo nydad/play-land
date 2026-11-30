@@ -53,44 +53,38 @@ const beds = (chapter, rows) => rows.map(([id, x, z, padX, padZ]) => ({
 
 const plots = [
   ...beds(1, [
-    ['N3', -0.25, -11.75, 2, -11.75],
-    ['N1', -10.75, -26, -12.92, -25.42],
-    ['N7', -2.25, -28.75, 0, -28.75],
-    ['N5', -6.75, -28.75, -4.5, -28.75],
-    ['N2', 2.75, -15.25, 5, -15.25],
-    ['F1', -9, -9.25, -11.22, -9.64],
-    ['A1', -0.5, -23.25, 0.63, -21.3],
-    ['F3', -3.25, -6.25, -2.12, -4.3],
+    ['N3', -0.25, -12.25, 2, -12.25],
+    ['F1', -9.5, -8.5, -11.72, -8.89],
+    ['A1', -0.5, -22.75, 0.63, -20.8],
+    ['N2', 3.75, -14.75, 6, -14.75],
+    ['F3', -3.25, -3.25, -4.02, -1.13],
+    ['W2', -4.75, -21.25, -2.5, -21.25],
+    ['N1', -11.25, -26.75, -13.42, -26.17],
   ]),
   ...beds(2, [
-    ['N6', 5.75, -19.5, 5.36, -21.72],
-    ['E1', 23.75, -12.5, 23.75, -10.25],
-    ['E2', 17.75, -10.25, 17.95, -8.01],
-    ['H1', 8, -15.5, 8.2, -17.74],
-    ['E3', 14.25, -23.75, 12.03, -23.36],
-    ['E4', 7.25, -29.75, 9.5, -29.75],
-    ['E5', 16.75, -19.75, 16.36, -17.53],
-    ['A2', 2.75, -28.75, 5, -28.75],
+    ['H1', 9, -17, 10.13, -18.95],
+    ['N6', 11.25, -24.25, 10.86, -26.47],
+    ['E1', 17.5, -16.5, 19.22, -15.05],
+    ['E2', 15.75, -23.75, 16.14, -21.53],
   ]),
   ...beds(3, [
-    ['W1', -12.25, -2.25, -10, -2.25],
-    ['W2', -4.25, -20.75, -2, -20.75],
-    ['W3', -16.75, -8.75, -16.17, -6.58],
-    ['W5', -7.25, -2.25, -5, -2.25],
-    ['W4', -16.5, -4.25, -14.91, -2.66],
-    ['B1', -3.25, -15.25, -1, -15.25],
+    ['B1', -17.5, -11.75, -16.05, -10.03],
+    ['W3', -17.75, -7.25, -17.17, -5.08],
+    ['W1', -16.5, -2.75, -14.25, -2.75],
+    ['W4', -21, -18.25, -19.05, -17.12],
   ]),
   ...beds(4, [
-    ['N4', 3.75, -2.25, 4.88, -4.2],
-    ['H4', 5.25, 2.25, 6.02, 0.14],
-    ['H3', 18.5, 1.25, 16.25, 1.25],
-    ['S2', 10.25, 0.5, 10.83, 2.67],
-    ['S3', 20, -15.75, 17.78, -15.36],
-    ['C1', 14.25, -7.25, 16.42, -6.67],
-    ['C2', 9.75, -7.25, 12, -7.25],
+    ['C1', 14.75, -6.5, 16.92, -5.92],
+    ['C2', 10.25, -6.5, 12.5, -6.5],
+    ['S2', 9.5, 0.75, 10.08, 2.92],
+    ['H3', 16.25, -1.25, 15.12, -3.2],
   ]),
   ...beds(5, [
-    ['F2', 10.75, -26.75, 10.36, -24.53],
+    ['W5', -8.5, -1.75, -6.25, -1.75],
+    ['A2', -8.75, 2.75, -9.14, 4.97],
+    ['N4', 16.25, 6.25, 17.38, 4.3],
+    ['F2', 9.75, -28.75, 12, -28.75],
+    ['H4', 4, -1.75, 4.77, -3.86],
   ]),
 ];
 
@@ -227,8 +221,26 @@ for (const [x,z,yaw] of [[6.5,6.5,-0.3],[-6.5,-6.5,0.4],[5,-9.5,0.2],[-9.5,8.5,-
   landmark('lantern',x+2.3,z+1.1,5,yaw);
 }
 
+// Leave low planting in the gaps between the switchbacks. Establish the beds
+// before the forest scatter, so trees cannot cover them when a gate opens.
+for (const [x,z,kinds] of [
+  [-11,-29,['fence','flowers','flowers','bush']],
+  [-2,-16,['flowers','flowers','rock']],
+  [-11,3,['bush','mushroom','rock']],
+  [5,-23,['rock','flowers','flowers']],
+  [19,-22,['fence','bush','flowers']],
+  [-18,-4,['rock','mushroom','mushroom']],
+  [17,3,['fence','lantern','flowers','bush']],
+  [1,7,['lantern','flowers','flowers','fence']],
+]) {
+  for (const [i,kind] of kinds.entries()) {
+    const px=x+1.35*(i%2), pz=z+1.15*Math.floor(i/2);
+    landmark(kind,px,pz,firstChapter(px,pz),0.45+i*.36,.83);
+  }
+}
+
 const trees = ['mapleOrange','mapleRed','mapleYellow','pine'];
-const brush = ['leafPile','flowers','bush','rock','stump','log','fence'];
+const brush = ['leafPile','flowers','bush','rock','mushroom','flowers','fence'];
 function scatter(chapter, count, palette, zone) {
   const rect = regions[chapter-1].rect;
   const [left,top,right,bottom] = rect;
@@ -265,9 +277,6 @@ for (const { chapter } of regions) {
     chapter === 4 ? ['mushroom','bigMushroom','mushroom','bigMushroom',...brush.slice(0,4)] : brush, 'clearing');
   if (chapter > 1) scatter(chapter, [0,60,70,64,100][chapter-1], trees, 'closed');
 }
-
-// Playtest 3.0.0 ("땅에 그루터기 같은 조형물은 헷갈리니가 치워주고"): stumps and logs looked like build sites.
-for (let i = decor.length-1; i >= 0; i--) if (decor[i].kind === 'stump' || decor[i].kind === 'log') decor.splice(i,1);
 
 export const MAP = {
   bounds, footprint, barn, heroStart, regions, paths, plots, water: [], bridges: [],

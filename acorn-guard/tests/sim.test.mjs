@@ -260,14 +260,14 @@ test('v2.1 leaf trap: it lays 1.8 m ahead of the newest arrival; the flip lays 0
       if (Math.hypot(spot.x-t.x,spot.z-t.z)<=t.range+1e-9) return spot.d;
     }
   };
-  let c=arena(), t=station(c,'E2','trap');
-  const newest=spawn(c,'mouse','E',1,false,4), ahead=spawn(c,'mouse','E',1,false,9);
+  let c=arena(), t=station(c,'E1','trap');
+  const newest=spawn(c,'mouse','E',1,false,9), ahead=spawn(c,'mouse','E',1,false,13);
   act(c);
   const [first]=c.s.traps;
   near(first.d,spotAfter(c,t,newest.d+TRAP.lead));
   assert.equal(t.targetId,newest.id); assert.notEqual(t.targetId,ahead.id);
-  c=arena(); t=station(c,'E2','trap'); t.level=4; t.branch='A'; auras(c);
-  const beetle=spawn(c,'beetle','E',1,false,9); spawn(c,'mouse','E',1,false,4);
+  c=arena(); t=station(c,'E1','trap'); t.level=4; t.branch='A'; auras(c);
+  const beetle=spawn(c,'beetle','E',1,false,13); spawn(c,'mouse','E',1,false,9);
   act(c);
   near(c.s.traps[0].d,spotAfter(c,t,beetle.d+TRAP.heavyLead));
   assert.equal(t.targetId,beetle.id);

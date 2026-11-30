@@ -28,11 +28,11 @@ export const TUNING = {
   intervalMul: [1,1,1,1,1,1,1,1],
   tempo: [0.96,1,0.96,0.67,0.7,0.62,0.69,0.65],
   coinMul: [0.85,0.48,0.42,0.38,0.35,0.34,0.32,0.31],
-  chapterHpMul: [7,8.5,6.4,7.6,4.85,5.08,4.35,4.35],
-  bossHpMul: [11.7,14,9,0.8,85,5,44,3.2],
+  chapterHpMul: [7,9.95,4.05,7.17,4.85,5.08,4.12,4.16],
+  bossHpMul: [13.3,10,9,0.8,85,5,43,3.2],
   // The seventh finale's burrowing leader is the tank. The flying escort is lighter.
   finaleHpByBoss: {7:{boar:.4,moleking:5,crowking:.2}},
-  returnBossHp: [1,1.8,29,32,1.4,38,4,15],
+  returnBossHp: [1,1.8,28,32,1.4,38,4,15],
   // Visiting leaders can advance ahead of their escorts.
   returnBossSpeed: [1,1,1,2.75,1,4.2,1,1.9],
   speedMul: [1.29,3,3.45,1.58,2,1.69,1.36,1.07],

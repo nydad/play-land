@@ -514,7 +514,7 @@ test('§20.20 the first recommendation covers the most lane; hero starts beside 
       for (const e of st.enemies) if (e.type==='mouse') {
         const distance=Math.hypot(e.x-plot.x,e.z-plot.z)-e.size;
         if (distance<=TOWERS.sling.levels[0].range) firstShot??=st.t;
-        if (distance<=oldRange) arrival??=st.t;
+        if (Math.hypot(e.x+0.25,e.z+11.75)-e.size<=oldRange) arrival??=st.t;
       }
     }
     assert.ok(arrival!==null && firstShot!==null);

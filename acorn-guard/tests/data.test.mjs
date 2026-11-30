@@ -125,7 +125,7 @@ test('S2 covers the south lane and the validator rejects unreachable plots and i
   Object.assign(oldMap.plots.find(p=>p.id==='H1'),{x:MAP.bounds.maxX+10,z:MAP.bounds.minZ-10});
   assert.ok(checkCoverage(oldMap).includes('high plot H1 watches 0 roads'));
   Object.assign(oldMap.plots.find(p=>p.id==='H3'),{x:-6,z:-18});
-  assert.ok(checkCoverage(oldMap).includes('high plot H3 hugs a road'));
+  assert.ok(checkMap(oldMap).includes('plot H3 outside roadside band'));
   const narrow=structuredClone(TOWERS.fountain);
   narrow.levels[0].range=2; // Even with a body radius, this falls inside the minimum plot clearance.
   const open=MAP.plots.filter(p=>p.chapter<=narrow.unlockChapter).length;
@@ -170,7 +170,7 @@ test('v2.1: every plot open from chapter 2 whose Lv1 leaf trap reaches a road ha
     checked++;
     assert.ok(spots(p,reach)>=base.traps,p.id+' has '+spots(p,reach)+' spots');
   }
-  assert.equal(checked,16);
+  assert.equal(checked,MAP.plots.filter(p=>p.chapter<=2).length);
 });
 test('elite introduction and tip explain the crown and its reward',()=>{
   assert.equal(ENEMY_INTRO.elite,'왕관 쓴 정예 · 네 배 튼튼하고 더 세게 물어요 · 도토리도 세 배');

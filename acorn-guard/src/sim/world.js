@@ -312,7 +312,6 @@ export function measurePlacement(geometry,open,p,b) {
 // v2.1: what stands on high ground reaches HIGH_GROUND.range times as far.
 export const reachOf = plot => plot?.high ? HIGH_GROUND.range : 1;
 export function coversLane(route, plot, family) {
-  if (family.family === 'tree') return true;
   const base = family.levels[0];
   // Fountain pulse radius and the leaf trap's reach are stored as range.
   if (route.air && !family.air) return false;

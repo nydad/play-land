@@ -1,13 +1,13 @@
 import {isStarTrait} from '../data/text.js';
 import {cachedArt,decimal,el,flag,label,visible,number} from './dom.js';
 
-export const STAR_ICONS={dmg:'ult',rate:'rush',range:'target',crit:'fever',slow:'freeze',yield:'goldtree',refund:'coin',
-  preyDamage:'sling',blastRadius:'cannon',clearReward:'tree',trapStock:'trap',wetTime:'fountain',swarmSize:'hive',chainTargets:'shroom',beamHeat:'mirror'};
+export const STAR_ICONS={dmg:'ult',rate:'rush',range:'target',crit:'fever',slow:'freeze',refund:'coin',
+  preyDamage:'sling',blastRadius:'cannon',trapStock:'trap',wetTime:'fountain',swarmSize:'hive',chainTargets:'shroom',beamHeat:'mirror'};
 
 const stats={
   dmg:['공격력',''],rate:['공격 속도','회/초'],range:['사거리','m'],crit:['치명타 확률','%'],
-  slow:['감속','%'],yield:['웨이브 수확','개'],preyDamage:['특화 대상 피해','배'],
-  blastRadius:['폭발 반경','m'],clearReward:['웨이브 보너스','%'],trapStock:['설치하는 덫','개'],
+  slow:['감속','%'],preyDamage:['특화 대상 피해','배'],
+  blastRadius:['폭발 반경','m'],trapStock:['설치하는 덫','개'],
   wetTime:['젖음·감속 시간','초'],swarmSize:['출격하는 벌','마리'],
   chainTargets:['번개가 닿는 적','마리'],beamHeat:['최대 가열까지','초'],
 };

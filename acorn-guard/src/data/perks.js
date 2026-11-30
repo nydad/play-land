@@ -24,7 +24,6 @@ export const PERKS = [
   card('common', 'shroomChain', '번개 한 번 더', '버섯 번개가 한 번 더 튀어요.', ['shroom'], tower('shroom', 'chains', { add: 1 })),
   card('common', 'mirrorHeat', '뜨거운 햇살', '거울 빛이 25% 더 빨리 뜨거워져요.', ['mirror'], tower('mirror', 'rampSpeed', { mul: 1.25 })),
   card('common', 'trapStock', '두툼한 낙엽', '낙엽 덫이 길에 하나 더 깔려요.', ['trap'], tower('trap', 'traps', { add: 1 })),
-  card('common', 'treeYield', '풍년', '도토리 나무의 수확이 20% 늘어요.', ['tree'], tower('tree', 'yield', { mul: 1.2 })),
   card('common', 'allDmg', '수비대 훈련', '모든 초소의 피해가 6% 늘어요.', [], tower('all', 'dmg', { mul: 1.06 })),
   card('common', 'allRange', '높은 망루', '모든 초소가 6% 더 멀리 닿아요.', [], tower('all', 'range', { mul: 1.06 })),
   card('common', 'heroDmg', '대장의 팔심', '대장이 던지는 솔방울의 피해가 30% 늘어요.', [], hero('dmg', { mul: 1.3 })),

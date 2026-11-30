@@ -35,7 +35,6 @@ export class Village {
     this.step = 0;
     this.lastTime = 0;
     this.baseModel = assets.rig('makePlotBase').root;
-    this.orchardModel = assets.rig('makeOrchardBase').root;
     // v2.1: plots on high ground, and the towers standing on them (id -> x,z) for the shots they launch.
     this.high = new Set();
     this.raised = new Map();
@@ -92,7 +91,7 @@ export class Village {
       lift = rec.lift;
     // v2.1 rally horn: while its buff lasts every working tower keeps the horn's beat (RALLY_BEAT a
     // second, all in step): it bounces, flashes warm and sends a gold ripple out from its base.
-    const rallied = this.rally > 0 && t.type !== 'tree' && !t.stunned && !t.disabled;
+    const rallied = this.rally > 0 && !t.stunned && !t.disabled;
     const fade = rallied ? Math.min(1, this.rally / 0.8) : 0,
       kick = rallied ? Math.max(0, 1 - (time * RALLY_BEAT % 1) / 0.4) ** 2 : 0, beat = kick * fade;
     root.position.set(t.x, lift, t.z);
@@ -165,13 +164,11 @@ export class Village {
     let rec = this.plots.get(p.id);
     if (!p.open && !rec) return;
     if (!rec) {
-      // v2: empty orchard plots show a fenced sapling instead of the build marker.
       // v2.1.1: no pad beside the plot any more; the hero opens a plot by standing next to it (FOOTPRINT.nearRadius).
-      const orchard = p.orchard,
-        base = { root: (orchard ? this.orchardModel : this.baseModel).clone() };
+      const base = {root:this.baseModel.clone()};
       base.root.position.set(p.x, p.high ? HILL.top : 0, p.z);
       rec = {
-        base: this.batches.attach(base, orchard ? 'orchard' : 'empty', false),
+        base: this.batches.attach(base, 'empty', false),
         wasOpen: null,
         empty: null,
       };

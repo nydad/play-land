@@ -243,46 +243,13 @@ test('§20.9 / D14 / D15 rare loud jackpots, fractional kill values and stars on
     total+=c.events.filter(ev=>ev.type==='kill').at(-1).value;
   }
   assert.equal(total,Math.floor(10*ENEMIES.ant.coin*0.3+1e-9));
-  // The crate's star needs a damaging tower; with only trees the reel skips it.
+  // The crate's star needs a damaging tower; without a tower the reel skips it.
   const crateArena=arena(), h=crateArena.s.hero;
-  crateArena.s.towers.push({id:50,plotId:'u',type:'tree',level:1,stars:0,branch:null,x:h.x+1,z:h.z,range:0,targetMode:'first',
-    fireT:0,buildT:0,kills:0,dmgDealt:0,stunned:0,disabled:0,overdrive:0,wakeDwell:0,beams:[]});
-  crateArena.towerById.set(50,crateArena.s.towers[0]);
   for (let seed=0;seed<40;seed++) {
     crateArena.rng=seed; crateArena.events=[];
     crateArena.s.crates.push({id:99,x:h.x,z:h.z,y:0,landed:true,ttl:10}); crates(crateArena);
     assert.notEqual(crateArena.events.find(e=>e.type==='crateRoll').result,'star');
   }
-  assert.equal(crateArena.s.towers[0].stars,0);
-});
-
-test('§20.10 / D8 trees report yield and payback; payback includes the full cost even past the remaining story',()=>{
-  const sim=createSim({seed:1}), card=sim.buildOptions('T1').find(o=>o.family==='tree');
-  near(card.yieldPerWave,TOWERS.tree.levels[0].yield*TUNING.treeMul[0]);
-  // v2: trees are a long investment (kills pay more, harvests less): a new tree repays in 8–11 waves.
-  assert.ok(card.paybackWaves>=8 && card.paybackWaves<=11,'new tree '+card.paybackWaves);
-  // Upgrades pay back in 4–6 waves of the raw table (golden pieces at their expected value).
-  const levels=[...TOWERS.tree.levels,...TOWERS.tree.branches.A.levels];
-  const value=b=>b.yield*(1+b.goldShare*(COIN.goldMul-1));
-  for (let l=2;l<=5;l++) {
-    const waves=levelCost('tree',l)/(value(levels[l-1])-value(levels[l-2]));
-    assert.ok(waves>=4 && waves<=6,'tree Lv'+l+' '+waves);
-  }
-  const data=field([{groups:[g('mouse',1,'N',100)]},{groups:[g('mouse',1,'N',100)]}]);
-  const late=createSim({data}); ok(late,{type:'skipIntro'});
-  Object.assign(late.state.hero,{x:0,z:-5.8}); ticks(late,ticksFor(0.2));
-  const option=late.buildOptions('P0').find(o=>o.family==='tree');
-  assert.equal(option.paybackWaves,Math.ceil(option.cost/option.yieldPerWave));
-  ok(late,{type:'build',plotId:'P0',family:'tree'});
-  const info=late.towerInfo(late.state.towers[0].id);
-  assert.ok(info.yieldPerWave>0 && info.wavesLeft<=2 && info.paybackWaves>info.wavesLeft && info.next.yieldPerWave>info.yieldPerWave);
-  // The panel text names the same chapter-scaled harvest as yieldPerWave, now and for the next level.
-  assert.ok(info.utility.includes('웨이브마다 도토리 '+Math.round(info.yieldPerWave)),info.utility);
-  assert.ok(info.next.utility.includes('웨이브마다 도토리 '+Math.round(info.next.yieldPerWave)),info.next.utility);
-  // Chapter 3 scales the harvest, so the raw data yield would differ there.
-  const ch3=practiceSim(3,{seed:7}), grove=ch3.state.towers.find(t=>t.type==='tree'), row=ch3.towerInfo(grove.id);
-  assert.notEqual(Math.round(row.yieldPerWave),TOWERS.tree.branches[grove.branch]?.levels[grove.level-4]?.yield ?? TOWERS.tree.levels[grove.level-1].yield);
-  assert.ok(row.utility.includes('웨이브마다 도토리 '+Math.round(row.yieldPerWave)),row.utility);
 });
 
 test('§20.11 / D9 damage per acorn rises with level and stays within 1.35× of Lv1',()=>{
@@ -295,7 +262,7 @@ test('§20.11 / D9 damage per acorn rises with level and stays within 1.35× of 
     for (const key of ['A','B']) {
       const [lv4,lv5]=rows.filter(r=>r.key===key);
       // A branch keeps the rising shape: Lv4 at least halfway from the Lv3 to the Lv4 point of the curve.
-      const floor=(EFFICIENCY.curve[2]+EFFICIENCY.curve[3])/2;
+      const floor=(EFFICIENCY.curve[2]+EFFICIENCY.curve[3])/2 * 6.3/7.36; // old/new cumulative Lv4 cost
       assert.ok(lv5.ratio>=lv4.ratio && lv4.ratio>=floor-1e-9,family+key+' '+lv4.ratio);
     }
   }
@@ -621,31 +588,8 @@ test('ladybugs skip a healthy crowd without scanning it and still tend the same 
   assert.ok(ms<8,'healthy healer clump '+ms.toFixed(2)+' ms per tick');
 });
 
-function treeGame(trees) {
-  const data=field(Array.from({length:40},()=>({groups:[g('mouse',1,'N',100)]})));
-  const save=createSim({data,seed:2}).save(), cp=save.checkpoints.wave;
-  for (const {plotId,level,branch=null} of trees) {
-    const id=cp.nextId++;
-    const invested=Array.from({length:level},(_,j)=>levelCost('tree',j+1)).reduce((a,b)=>a+b);
-    cp.towers.push({id,plotId,type:'tree',level,branch,branchId:level>=4?TOWERS.tree.branches[branch].id:null,invested,
-      targetMode:'first',dmgDealt:0,chapterDamage:0,kills:0,cooldown:0,pulses:0});
-    cp.plots.find(p=>p.id===plotId).towerId=id;
-  }
-  save.checkpoints.chapter=cp;
-  return createSim({data,save});
-}
-test('a market counts its harvest and clear bonus, and a save with a second tree is rejected',()=>{
-  assert.throws(()=>treeGame([{plotId:'P0',level:5,branch:'B'},{plotId:'P2',level:3}]), /badSave/);
-  const sim=treeGame([{plotId:'P2',level:3}]);
-  const info=sim.towerInfo(sim.state.towers[0].id), market=TOWERS.tree.branches.B.levels[0];
-  const choice=info.branchChoice.find(row=>row.key==='B');
-  const expected=market.yield+market.waveBonus*(COIN.waveBase+COIN.waveStep*sim.state.wave.next);
-  near(choice.yieldPerWave,Math.round(expected*10)/10);
-  assert.equal(choice.paybackWaves,Math.ceil(choice.cost/(choice.yieldPerWave-info.yieldPerWave)));
-});
-
 test('§20.D D23 rules version 9 persists hero stage, honey cooldown, the champion plan and coin carry',()=>{
-  assert.equal(RULES_VERSION,13);
+  assert.equal(RULES_VERSION,14);
   const save=createSim({seed:5}).save(), cp=save.checkpoints.wave;
   assert.deepEqual([cp.hero.stage,cp.hero.honeyCd,Array.isArray(cp.wave.nextChampions),typeof cp.coinCarry],[0,0,true,'object']);
   for (const change of [c=>c.hero.stage=-1,c=>c.hero.stage=1.5,c=>c.hero.honeyCd=NaN,c=>c.coinCarry={ant:1},

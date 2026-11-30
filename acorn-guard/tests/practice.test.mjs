@@ -59,16 +59,13 @@ test('each stage resumes at its own opening and retry retains investments', () =
 const quietWave = (enemy = 'mouse') => ({ groups:[{enemy, path:'N', count:1, interval:1, delay:30}] });
 
 test('practice fills legal seats on a smaller board and the bot starts without new plots', () => {
-  const sites = ['N3','N4','T1','E3','E2','W1','W4'];
+  const sites = ['N3','F1','A1','H1','B1','W5'];
   const map = { ...MAP, plots:MAP.plots.filter(plot => sites.includes(plot.id)) };
   const waves = WAVES.map((_, i) => Array(i === 0 ? 2 : 1).fill(quietWave()));
   const sim = practiceSim(4, { seed:7, data:{ MAP:map, WAVES:waves } });
   const { state } = sim;
   assert.equal(state.wave.next, 5);
-  assert.deepEqual(new Set(state.towers.map(t => t.type)), new Set(CHAPTERS.slice(0,3).flatMap(stage => stage.unlock)));
-  assert.deepEqual(state.towers.filter(t => t.type === 'tree').map(t => t.plotId), ['T1']);
-  assert.equal(state.towers.find(t => t.type === 'cannon').plotId, 'N4');
-  assert.equal(state.towers.find(t => t.type === 'fountain').plotId, 'E2');
+  assert.deepEqual(new Set(state.towers.map(t=>t.plotId)),new Set(sites));
   assert.ok(state.towers.every(t => sites.includes(t.plotId) && t.invested > 0));
   assert.equal(state.phase, 'build');
   createBot(sim).tick(DT);
@@ -131,7 +128,7 @@ test('checkpoints require the current map roster and a legal tower on each site'
     cp=>cp.plots.push({id:'retired',towerId:null,paid:0,payCarry:0}),
     cp=>{cp.plots[0].id='unknown';},
     cp=>{cp.plots[1].id=cp.plots[0].id;},
-    cp=>{const tree=cp.towers.find(t=>t.plotId==='T1'); Object.assign(tree,{type:'sling',branchId:'sniper'});},
+    cp=>{cp.towers[0].type='retired';},
   ]) {
     const invalid=structuredClone(save);
     change(invalid.checkpoints.wave);
@@ -186,7 +183,8 @@ test('each multi-boss finale releases its bosses 12–15 seconds apart at distin
       for (const e of sim.drainEvents()) if (e.type==='spawn' && e.boss) {
         arrivals.push({type:e.enemy,at:sim.state.t,road:e.pathId});
         const actual=sim.state.enemies.find(body=>body.id===e.id);
-        assert.equal(actual.maxHp,ENEMIES[e.enemy].hp*TUNING.bossHpMul[stage-1]*TUNING.roadFactor[e.pathId]);
+        const leaderScale=TUNING.finaleHpByBoss?.[stage]?.[e.enemy]??1;
+        assert.equal(actual.maxHp,ENEMIES[e.enemy].hp*(TUNING.bossHpMul[stage-1]*leaderScale)*TUNING.roadFactor[e.pathId]);
       }
     }
     assert.deepEqual(arrivals.map(r=>r.type),types);
@@ -213,12 +211,11 @@ test('a full field holds scheduled animals in the burrow and releases them when 
   assert.equal(row.pendingSpawns,29);
 });
 
-test('practice stages 1–8 use the compact sites, one orchard and earned late stars',()=>{
+test('practice stages 1–8 use the compact sites, stage permits and earned late stars',()=>{
   assert.equal(CHAPTERS.length,8);
   for (let stage=1;stage<=8;stage++) {
     const sim=practiceSim(stage,{seed:1}), s=sim.state;
-    assert.deepEqual(s.plots.filter(p=>p.orchard).map(p=>p.id),['T1']);
-    assert.deepEqual(s.towers.filter(t=>t.type==='tree').map(t=>t.plotId),stage===1 ? [] : ['T1']);
+    assert.equal(s.towers.length,(stage-1)*2);
     for (const t of s.towers) assert.ok(s.plots.some(p=>p.id===t.plotId && p.chapter<stage));
     if (stage>=6) assert.ok(s.towers.some(t=>t.starUps.some(r=>r.result && r.jackpot===false)));
   }
@@ -228,7 +225,7 @@ test('focusing the opening sling earns its Lv5 roulette before the boar',()=>{
   const sim=practiceSim(1,{seed:1,holdIntro:true,manualUpgrade:true,nearTowers:true});
   const s=sim.state;
   // Save for the first two stations. The bot still walks, collects and pays through the game controls.
-  const bot=createBot({...sim,buildOptions:id=>['N3','N2'].includes(id) ? sim.buildOptions(id) : []},{skill:'normal',seed:1});
+  const bot=createBot({...sim,buildOptions:id=>['N3','F1'].includes(id) ? sim.buildOptions(id) : []},{skill:'normal',seed:1});
   sim.cmd({type:'skipIntro'});
   let firstSpin=null;
   for (let i=0;i<3000 && s.wave.latest<6 && s.phase!=='lost' && !firstSpin;i++) {
@@ -246,8 +243,9 @@ test('an unattended entrance freeze fountain and spike cannon leak on the second
   const save=practiceSim(2,{seed:1}).save(), cp=save.checkpoints.wave;
   const towers=[['N1','fountain','A'],['N2','cannon','B']];
   cp.towers=towers.map(([plotId,type,branch],i)=>({...cp.towers[i],plotId,type,level:5,branch,
-    branchId:TOWERS[type].branches[branch].id,invested:[1,2,3,4,5].reduce((n,l)=>n+levelCost(type,l),0)}));
-  for (const p of cp.plots) p.towerId=cp.towers.find(t=>t.plotId===p.id)?.id??null;
+    starUps:[],branchId:TOWERS[type].branches[branch].id,invested:[1,2,3,4,5].reduce((n,l)=>n+levelCost(type,l),0)}));
+  for (const p of cp.plots) { p.towerId=cp.towers.find(t=>t.plotId===p.id)?.id??null; p.paid=0; p.payCarry=0; delete p.selectedFamily; }
+  for (const tower of cp.towers) delete tower.levelRoll;
   save.checkpoints.chapter=cp;
   const sim=createSim({save,manualUpgrade:true});
   playOpening(sim);

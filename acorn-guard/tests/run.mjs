@@ -7,7 +7,7 @@ const suites = [
   'tests/hero.test.mjs', 'tests/simplify.test.mjs',
   'tests/phone-perf.test.mjs', 'tests/offline-assets.test.mjs',
   'tests/ui.test.mjs',
-  'tests/orchard.test.mjs', 'tests/star-presentation.test.mjs',
+  'tests/permits.test.mjs', 'tests/star-presentation.test.mjs',
 ];
 const result = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...suites], { stdio: 'inherit' });
 if (result.error) throw result.error;

@@ -21,18 +21,18 @@ export const ENEMIES = {
   hedgehog: animal('고슴도치', 90, 1.5, 3, 9, 20, 0, 0.6, ['rolling'], '동그랗게 말아 빠르게 굴러요', '구를 때 솔방울·대포가 잘 안 들어요 · 독·번개·햇살', { interval: 4.5, duration: 1.6, speedMul: 1.8 }),
   ladybug: animal('무당벌레', 55, 1.5, 2, 8, 22, 0, 0.47, ['healer'], '곁에 있는 친구들의 체력을 채워요', '무당벌레부터 돌려보내요', { radius: 3, heal: 0.04, bossHeal: 0.005 }),
   toad: animal('황금 두꺼비', 120, 3.7, 0, 120, 10, 0, 0.64, ['event'], '도토리를 가득 안고 뛰어요', '달아나기 전에 따라잡아요'),
-  boar: boss('멧돼지 대장', 2400, 1.1, 19, 250, 40, 3, 1.25, [], '포효로 초소를 놀라게 하고 돌진해요', '초소 곁에 가서 깨워요',
+  boar: boss('멧돼지 대장', 2400, 1.1, 38, 250, 40, 3, 1.25, [], '포효로 초소를 놀라게 하고 돌진해요', '초소 곁에 가서 깨워요',
     { interval: 9, duration: 2.5, speedMul: 2.2, roarRadius: 9, stun: 4 }),
   // v2.1 (playtest: "스테이지2 보스는 뭐가 없었어"): each time it surfaces it buries the `bury` nearest towers within
   // `radius` (disabled until the hero digs them out, `disable` s at most) and at `flankAt` of its health it
   // sends `flankCount` moles down another road.
-  moleking: boss('두더지 왕', 7000, 1.13, 26, 500, 70, 0, 1.25, ['hidden'], '땅 위로 솟을 때마다 곁의 초소 셋을 흙으로 덮어요', '표시된 초소 곁에 미리 서면 흙을 곧바로 파내요 · 길에 깔린 낙엽 덫은 계속 터져요',
+  moleking: boss('두더지 왕', 7000, 1.13, 52, 500, 70, 0, 1.25, ['hidden'], '땅 위로 솟을 때마다 곁의 초소 셋을 흙으로 덮어요', '표시된 초소 곁에 미리 서면 흙을 곧바로 파내요 · 길에 깔린 낙엽 덫은 계속 터져요',
     { burrow: 5, surface: 5, warn: 2, radius: 7, bury: 3, disable: 9, summon: 'mole', count: 4, flankAt: 0.5, flank: 'mole', flankCount: 8 }),
   // v2.1: its swoop comes with a screech that stuns the towers within screechRadius for `stun` s.
-  crowking: boss('까마귀 왕', 12000, 1.12, 22, 800, 100, 0, 1.35, ['flying', 'thief'], '내려와 도토리를 훔치고, 울음으로 곁의 초소를 멈춰요', '새총과 벌집을 세우고 멈춘 초소를 깨워요 · 도토리를 먼저 주워요',
+  crowking: boss('까마귀 왕', 12000, 1.12, 44, 800, 100, 0, 1.35, ['flying', 'thief'], '내려와 도토리를 훔치고, 울음으로 곁의 초소를 멈춰요', '새총과 벌집을 세우고 멈춘 초소를 깨워요 · 도토리를 먼저 주워요',
     { swoopEvery: 8, radius: 14, summonEvery: 12, summon: 'crow', count: 4, screechRadius: 7, stun: 3 }),
   // v2.1: every shell that breaks sends a shockwave: towers within `shock` are stunned for `stun` s.
-  kingbeetle: boss('대왕 풍뎅이', 45000, 1.18, 40, 1200, 140, 20, 1.4, ['armored'], '껍데기가 깨질 때마다 충격파로 초소를 멈추고, 끝내 날개를 펴요', '갑옷을 뚫고 하늘도 겨누는 초소를 세워요 · 멈춘 초소를 깨워요',
+  kingbeetle: boss('대왕 풍뎅이', 45000, 1.18, 80, 1200, 140, 20, 1.4, ['armored'], '껍데기가 깨질 때마다 충격파로 초소를 멈추고, 끝내 날개를 펴요', '갑옷을 뚫고 하늘도 겨누는 초소를 세워요 · 멈춘 초소를 깨워요',
     { thresholds: [0.75, 0.5, 0.25], armor: [12, 6, 0], takeoffAt: 0.5, summon: 'beetle', count: 2, shock: 8, stun: 3 }),
   bear: boss('대왕 곰', 150000, 0.73, 0, 2000, 0, 8, 1.7, ['armored'], '발을 쿵 구르고 큰 소리로 울어요', '표시된 초소 곁에서 파내거나, 발을 구른 뒤 응원 나팔로 모두 깨워요',
     { roarEvery: 10, roarRadius: 6, stun: 4, slamEvery: 14, warn: 2, slamCount: 2, disable: 8, enrageAt: 0.3, speedMul: 1.4, summonEvery: 8, summon: 'ant', count: 20 }),
@@ -74,6 +74,7 @@ export function storyHealth(type, stage, pathFactor, waveScale, elite, eliteScal
 }
 
 // All authored encounters use one scale for finale leaders and one for visiting bosses.
-export function bossScale(tuning, chapter, finale) {
-  return (finale ? tuning.bossHpMul : tuning.returnBossHp)?.[chapter-1] ?? 1;
+export function bossScale(tuning, chapter, finale, type) {
+  const scale=(finale ? tuning.bossHpMul : tuning.returnBossHp)?.[chapter-1] ?? 1;
+  return scale*(finale ? tuning.finaleHpByBoss?.[chapter]?.[type]??1 : 1);
 }

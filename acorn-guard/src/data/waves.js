@@ -119,13 +119,13 @@ const course = [
   [[1,1],[1,2],[1,3],[1,5],[1,7],[1,8]],
   [[2,1],[2,2],[2,4],[2,6],[2,9],[2,10]],
   [[3,1],[3,2],[3,4],[3,6],[3,9],[3,10]],
-  [[4,1],[4,2],[4,4],[4,6],[4,9],[4,10]],
+  [[4,1],[4,2],[4,4],[3,6],[4,9],[4,10]],
   [[5,1],[5,2],[5,3],[5,4],[5,5],[5,6]],
-  [[5,6],[5,7],[5,8],[4,8],[5,9],[5,9]],
+  [[5,6],[5,4],[5,8],[3,6],[5,9],[5,9]],
   [[3,8],[4,7],[5,10],[5,11],[4,9],[5,11]],
-  [[5,8],[5,9],[5,10],[5,11],[5,11],[5,12]],
+  [[5,8],[5,9],[5,7],[5,11],[5,11],[5,12]],
 ];
-const headcounts = [207,218,222,232,240,250,258,273];
+const headcounts = [208,220,226,236,246,256,264,280];
 const hardShare = [0.176,0.24,0.34,0.32,0.34,0.36,0.38,0.29];
 const compass = ['N','E','W','S'];
 // Across three or four mouths, 40–60% applies to each of two fronts. The third
@@ -145,7 +145,7 @@ function arrange(source, stage, local) {
     groups.push(g);
     const factor=roadFactor[g.path];
     const hp=ENEMIES[g.enemy].boss ? ENEMIES[g.enemy].hp*factor*
-      bossScale(TUNING,stage,finale) : storyHealth(g.enemy,stage,factor,scale,g.elite);
+      bossScale(TUNING,stage,finale,g.enemy) : storyHealth(g.enemy,stage,factor,scale,g.elite);
     load[g.path]+=g.count*hp;
   }
   bosses.forEach((enemy,n)=>{
@@ -162,6 +162,16 @@ function arrange(source, stage, local) {
   fixed.forEach(g=>place({...g,delay:18}));
   const files=hard.map(g=>({...g,count:Math.max(1,Math.round(target*hardShare[i]*g.count/raw)),
     elite:g.elite}));
+  // On the winter roads, trade some fast fliers and rollers for shell columns.
+  // The mixed defence can focus its anti-air while cannon and mirror work the heavier front.
+  if (stage>=6) {
+    const shells=[];
+    for (const file of files) if (['crow','hedgehog'].includes(file.enemy) && (!file.elite || stage>=7)) {
+      const count=Math.floor(file.count*(stage===6 ? .33 : .5));
+      if (count) { file.count-=count; shells.push({...file,enemy:'snail',count}); }
+    }
+    files.push(...shells);
+  }
   if (stage===8 && local>=4) {
     const crown=(type,count)=>{
       const file=files.find(g=>g.enemy===type && !g.elite);
@@ -170,7 +180,8 @@ function arrange(source, stage, local) {
       file.count-=promoted;
       files.push({...file,count:promoted,elite:true});
     };
-    crown('hedgehog',local===4 ? 5 : 10);
+    crown('hedgehog',2);
+    crown('snail',local===4 ? 3 : 8);
     crown('mole',4);
   }
   const filler=target-files.reduce((n,g)=>n+g.count,0)-fixed.reduce((n,g)=>n+g.count,0);
@@ -219,6 +230,24 @@ function arrange(source, stage, local) {
       const match=groups.find(h=>h.path===dest && h.enemy===g.enemy && h.elite===g.elite && h.delay===g.delay && h.interval===g.interval);
       if (match) match.count++;
       else groups.push({...g,path:dest,count:1});
+    }
+  }
+  // If a visiting boss alone outweighs the other front, reinforce the lighter
+  // front with its strongest ordinary escort. Keep their original spacing.
+  if (bosses.length && sides.length===2) {
+    const first=sides[0].reduce((sum,id)=>sum+load[id],0);
+    const total=roads.reduce((sum,id)=>sum+load[id],0);
+    const fraction=first/total;
+    if (fraction<.4 || fraction>.6 || (share>.5)!==(fraction>.5)) {
+      const side=first/total<share ? 0 : 1, desiredShare=side ? 1-share : share;
+      const present=side ? total-first : first;
+      const escort=groups.filter(g=>g.count && !g.elite && !ENEMIES[g.enemy].boss &&
+        sides[side].includes(g.path)).sort((a,b)=>ENEMIES[b.enemy].hp-ENEMIES[a.enemy].hp)[0];
+      if (escort) {
+        const hp=storyHealth(escort.enemy,stage,roadFactor[escort.path],scale,false);
+        const count=Math.ceil((desiredShare*total-present)/((1-desiredShare)*hp));
+        place({...escort,count,delay:12,interval:.36});
+      }
     }
   }
   // A single boss can consume a whole road's HP budget. Keep the other mouth

@@ -47,7 +47,7 @@ export const towerRolls=t=>t.levelRoll ? [t.levelRoll,...starUps(t)] : starUps(t
 export const symbolOf=roll=>typeof roll==='string' ? roll : roll.result;
 export const strengthOf=roll=>roll.jackpot ? STAR.jackpotStrength : 1;
 export function starBonus(ups=NO_STARS) {
-  const bonus={steps:0,dmg:0,rate:0,range:0,crit:0,slow:0,yield:0};
+  const bonus={steps:0,dmg:0,rate:0,range:0,crit:0,slow:0};
   for (const roll of ups) {
     const key=symbolOf(roll);
     if (typeof roll!=='string') bonus.steps++;

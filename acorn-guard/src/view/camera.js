@@ -117,7 +117,7 @@ export class CameraFollow {
         const progress=Math.min(1,this.tourT/total), leg=Math.min(this.tour.length-1,Math.floor(progress*this.tour.length));
         const u=progress*this.tour.length-leg, route=this.tour[leg];
         sampleRoute(route,u*u*(3-2*u)*route.length,this.sample);
-        // Each sweep starts and ends on the clearing. Keep the orchard in the opening shot.
+        // Each sweep starts and ends on the clearing.
         const focus=Math.sin(Math.PI*u)**2*(chapter===1 ? 0.18 : 0.65);
         x=THREE.MathUtils.lerp(x,this.sample.x,focus);
         z=THREE.MathUtils.lerp(z,this.sample.z,focus);

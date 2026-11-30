@@ -5,6 +5,7 @@ import { TOWERS } from '../src/data/towers.js';
 import { MAP } from '../src/data/map.js';
 import { mapBackground } from '../src/ui/minimap-background.js';
 import { routes, roadLegs, coverage, measurePlacement, reachOf } from '../src/sim/world.js';
+import { practiceSim } from '../src/game/practice.js';
 import { createSim } from '../src/sim/index.js';
 import { forest } from '../src/sim/_fixtures/forest.js';
 import { reachLine } from '../src/ui/tray.js';
@@ -35,7 +36,6 @@ test('build cards show each open road, the shared segment once and the best road
   assert.deepEqual(arm.placement.lanes,['N']);
   assert.deepEqual(arm.placement.shared,[]);
   assert.ok(sim.buildOptions('stem').find(o=>o.family==='sling').lanes.includes('sky'));
-  assert.deepEqual(sim.buildOptions('fork').find(o=>o.family==='tree').lanes,[]);
   assert.equal(card('stem').placement,stem.placement);
 });
 
@@ -87,12 +87,12 @@ test('the four routes draw seven physical legs and placement counts their paveme
   near(legs.reduce((n,l)=>n+l.to-l.from,0),226.4);
   const sim=createSim({mode:'endless'}), card=sim.buildOptions('N3').find(o=>o.family==='sling');
   assert.deepEqual(card.placement.lanes,ids);
-  near(+card.placement.unique.toFixed(2),38.63);
+  near(+card.placement.unique.toFixed(2),40.09);
   const plot=MAP.plots.find(p=>p.id==='N3'), radius=card.range+NOMINAL_ENEMY_RADIUS;
   const traffic=ids.reduce((sum,id)=>sum+coverage(geometry.get(id),plot.x,plot.z,radius),0);
-  near(+traffic.toFixed(2),138.86);
+  near(+traffic.toFixed(2),143.34);
   assert.ok(card.placement.length<card.placement.unique && card.placement.unique<traffic);
-  assert.match(reachLine(card.placement),/4개 길 · 약 39m/);
+  assert.match(reachLine(card.placement),/4개 길 · 약 40m/);
 });
 
 test('cached minimap canvas paints each shared road segment once',()=>{
@@ -116,7 +116,7 @@ test('cached minimap canvas paints each shared road segment once',()=>{
 });
 
 test('median unique sling coverage across combat plots clears the opening, unlock and full-board targets',()=>{
-  const geometry=routes(MAP),plots=MAP.plots.filter(p=>!p.orchard);
+  const geometry=routes(MAP),plots=MAP.plots;
   const median=(sites,stage)=>{
     const values=sites.map(p=>{
       const roads=MAP.paths.filter(r=>r.chapter<=(stage??p.chapter)).map(r=>r.id);
@@ -126,4 +126,19 @@ test('median unique sling coverage across combat plots clears the opening, unloc
   };
   const medians=[median(plots.filter(p=>p.chapter===1),1),median(plots),median(plots,Infinity)];
   for(const [i,floor] of [21.450,17.714,22.609].entries()) assert.ok(medians[i]>=floor-0.0005,String(medians));
+});
+
+test('opening advice follows the pocket and the three newly joined roads',()=>{
+  for (const [stage,id] of [[2,'A1'],[3,'B1'],[4,'C1']]) {
+    const sim=practiceSim(stage,{seed:1,holdIntro:true});
+    assert.equal(sim.recommendPlotId(),id);
+  }
+  const geometry=routes(MAP);
+  for (const [id,minimum] of [['W1',28],['W2',44],['W3',38],['W4',34],['W5',25],['B1',39]]) {
+    const plot=MAP.plots.find(p=>p.id===id);
+    const result=measurePlacement(geometry,['N','E','W'],plot,{range:TOWERS.sling.levels[0].range,air:true});
+    assert.ok(result.branches.includes('W') && result.shared.includes('W') && result.unique>=minimum,id);
+  }
+  const pocket=MAP.plots.find(p=>p.id==='F1');
+  assert.deepEqual([pocket.x,pocket.z,pocket.chapter],[-9,-9.25,1]);
 });

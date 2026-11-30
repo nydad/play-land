@@ -8,7 +8,7 @@ import { navigator } from '../src/sim/bot-nav.js';
 import { coverage, routes } from '../src/sim/world.js';
 import { MAP } from '../src/data/map.js';
 import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
-import { PAD, STAR } from '../src/data/constants.js';
+import { PAD } from '../src/data/constants.js';
 import { checkMonitor, median, parseOptions, runJobs, serveJobs } from './fun-metrics.mjs';
 import { recommendedBuild } from '../src/ui/counters.js';
 
@@ -129,7 +129,7 @@ function hintFollower(sim, rnd, mover, style = null) {
     const has = txt => todo.some(l => l.includes(txt));
     if (has('기절했어요') || has('들쑤셔요')) {
       let best = null;
-      for (const t of s.towers) if ((t.stunned || t.disabled) && t.type !== 'tree' && (!best || dist(t, s.hero) < dist(best, s.hero))) best = t;
+      for (const t of s.towers) if ((t.stunned || t.disabled) && (!best || dist(t, s.hero) < dist(best, s.hero))) best = t;
       if (best) return { key: 'wake' + best.id, kind: 'wake', plot: plot(best.plotId) };
     }
     if (has('곳간이 위험해요')) {
@@ -183,7 +183,7 @@ function hintFollower(sim, rnd, mover, style = null) {
       if (want === 'trap' ? o.lanes.some(id => !owned.some(t => sim.towerInfo(t.id).lanes.includes(id)))
         : owned.length < cap) return o;
     }
-    return usable.find(o => o.family !== 'tree' && o.affordable) ?? null;
+    return usable.find(o => o.affordable) ?? null;
   }
   return {
     reset() { action = pending = null; onPadSince = branchAt = null; },
@@ -300,15 +300,15 @@ const lanes = routes(MAP);
 const attacks = level => !!(level.dmg || level.sting || level.beam);
 const families = TOWER_ORDER.filter(f => [...TOWERS[f].levels,
   ...Object.values(TOWERS[f].branches).flatMap(b => b.levels)].some(attacks));
-// §20.D D4: every damage family is also tried with the support families (fountain, one tree) beside
-// it, and the hero alone or with trees only. Acceptance takes the best variant.
+// §20.D D4: every damage family is also tried with the support families (fountain) beside
+// it, and the hero alone. Acceptance takes the best variant.
 const supported = families.filter(f => TOWERS[f].kind === 'attack');
 // D4: a mono family also tries both of its branches side by side (mono-X-mix alternates A and B).
 const policies = ['cannon-only', 'single-tower', 'sling-only', ...families.map(f => 'mono-' + f),
-  ...supported.map(f => 'mono-' + f + '-mix'), ...supported.map(f => 'mono-' + f + '+sup'), 'hero-only', 'hero-tree',
+  ...supported.map(f => 'mono-' + f + '-mix'), ...supported.map(f => 'mono-' + f + '+sup'), 'hero-only',
   'wide-lv1', 'tall', 'mixed', 'hint-follower', 'newbie-turtle', 'newbie-wanderer', 'misplaced', ...supported.map(f => 'no-' + f)];
 const familyOf = policy => policy === 'sling-only' ? 'sling' : policy === 'cannon-only' ? 'cannon' :
-  policy === 'hero-tree' ? 'tree' : policy.startsWith('mono-') ? policy.slice(5).replace('+sup', '').replace('-mix', '') : null;
+  policy.startsWith('mono-') ? policy.slice(5).replace('+sup', '').replace('-mix', '') : null;
 const supportsOf = policy => policy.endsWith('+sup');
 const isNewbie = policy => policy === 'hint-follower' || policy.startsWith('newbie-');
 // Policies the normal bot drives itself (cards, intros and chapter changes included).
@@ -364,7 +364,7 @@ function scripted(sim, policy, seed, variant) {
   const branchFor = f => variant?.branch ?? (sup && f !== forced ? 'A' :
     mix ? (s.towers.filter(t => t.type === f && t.branch).length % 2 ? 'B' : 'A') :
     policy === 'mono-sling' || policy === 'mono-cannon' ? 'B' : preferred[f] ?? 'A');
-  const allowedTypes = new Set([forced, ...(sup ? ['fountain', 'tree'] : [])]);
+  const allowedTypes = new Set([forced, ...(sup ? ['fountain'] : [])]);
   let job = null, timer = 0;
   const pad = id => s.plots.find(p => p.id === id);
   function plan() {
@@ -374,9 +374,9 @@ function scripted(sim, policy, seed, variant) {
     if (foreign) return { kind: 'sell', plot: pad(foreign.plotId) };
     const allowed = mixedOrder.filter(f => s.unlocked.includes(f));
     const counts = f => s.towers.filter(t => t.type === f).length;
-    // A supported damage family keeps three damage towers per support and at most one tree.
+    // A supported damage family keeps three damage towers per support.
     const weight = f => f === forced ? 3 : 1;
-    const family = sup ? [...allowedTypes].filter(f => s.unlocked.includes(f) && (f !== 'tree' || !counts('tree')))
+    const family = sup ? [...allowedTypes].filter(f => s.unlocked.includes(f))
       .sort((a, b) => counts(a) / weight(a) - counts(b) / weight(b) || weight(b) - weight(a))[0]
       : forced ?? allowed.sort((a, b) => counts(a) - counts(b))[0];
     const upgrading = s.towers.filter(t => t.level < 5);
@@ -409,7 +409,7 @@ function scripted(sim, policy, seed, variant) {
         const { plot: p, kind } = job;
         if (!mover.go(padOf(p), dt) || s.hero.padPlotId !== p.id) return;
         if (kind === 'build') {
-          if (!p.towerId && sim.buildOptions(p.id).some(o => o.family === job.family && o.affordable))
+          if (!p.towerId && sim.buildOptions(p.id).some(o => o.family === job.family && o.affordable && !o.limitReached))
             command(sim, { type: 'build', plotId: p.id, family: job.family });
         } else if (kind === 'sell' && p.towerId) {
           command(sim, { type: 'sell', plotId: p.id });
@@ -474,7 +474,7 @@ function pressUpgrade(sim, policy) {
   if (botPolicy(policy) || policy === 'wide-lv1' || !id || s.hero.armT < PAD.arm - 1e-9) return;
   const towerId = s.plots.find(p => p.id === id)?.towerId, t = towerId != null && s.towers.find(o => o.id === towerId);
   if (!t) return;
-  const star = t.level === 5 && (t.type !== 'tree' || (t.starUps?.length ?? 0) < STAR.max);
+  const star = t.level === 5;
   // (A retry or a reload turns the clock back: a press 'after' now is forgotten.)
   const last = starPressed.get(sim);
   if (star && last !== undefined && s.t >= last && s.t < last + STAR_PRESS) return;
@@ -648,7 +648,7 @@ export function strategyChecks(runs, options) {
     const policy = 'mono-' + family, deadline = Math.min(5, unlock(policy) + 1);
     // The dedicated sling and cannon policies prefer the other branch.
     // Either branch surviving the deadline disproves the family-level target.
-    const variants = policies.filter(p => familyOf(p) === family && p !== 'hero-tree');
+    const variants = policies.filter(p => familyOf(p) === family);
     // §20.D D20: every variant fails by the deadline or ends that chapter >= 25 % below the mixed bot.
     check(policy, deadline + '장까지 실패 또는 곳간 25%↓', deadline, r => variants.every(p => {
       const chapters = runs.find(candidate => candidate.policy === p && candidate.seed === r.seed)?.chapters ?? [];

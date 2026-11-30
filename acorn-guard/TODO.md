@@ -32,11 +32,19 @@
 - [ ] **실제 휴대폰에서 같은 도구로 다시 잰다.** 이 상자에는 GPU가 없어서 그리기 호출을 막고 주 스레드만 쟀고, GPU·발열은 못 쟀다. 피해 숫자는 이제 게임 화면의 픽셀 비율(가벼운 등급에서 0.85)로 그려져서 예전 2D 캔버스(1.5)보다 부드럽다: 실제 기기에서 읽기 어려우면 가벼운 등급에서도 숫자만 픽셀 비율을 올린다(글자판 사각형이라 값싸다). 가벼운 등급의 30Hz 고정 규칙이 거슬리면 중앙값 기준으로 바꾼다.
 - (옛 브랜치 `next/mobile-perf`의 `fa237e2`·`e4312bb`와 미검증 수정은 쓰지 않고 새로 만들었다. 시뮬 쪽은 3.0.11에서 같은 결과임을 상태 요약값(스테이지 8·20)과 `node tests/run.mjs`의 잠금으로 확인하고 넣었다.)
 
-## 4. 코드 정리 남은 것 (/simplify 2차)
+## 4. 코드 정리 (/simplify 2차) — 3.1.0 정리 패스에서 끝냈어요 (통합할 때 HISTORY로 옮겨요)
 
-- [ ] 쓰지 않는 코드: 효과의 `logArrow`, 물·다리 그리기(`MAP.water`·`bridges`는 늘 빈 배열), 쓰이지 않는 export(`ORCHARD_IDS` 등).
-- [ ] 별 릴 CSS 두 세대 규칙 정리, `ui/index.js`의 여섯 갱신 시계를 하나로, 트레이 안내 문구 분기 하나로.
-- [ ] 같은 정보를 여러 곳에 쓰는 것: 길 이름 표(`ROAD_SIDES`), 애벌레→나비 변신 종 이름, 떼 동물 목록, 마지막 웨이브 계산을 데이터 한 곳에서 읽게. 바꾼 뒤 `JSON.stringify(WAVES)`가 같은지 확인한다.
+"전체 작업 이후에 코드 정리 및 커밋 docs 정리도 마무리 깔끔하게". 동작은 하나도 바뀌지 않았다: 스테이지 해시가 보는 것(`WAVES`·`TOWERS`·`ENEMIES`·`MAP`(장식 빼고)·`TUNING`·규칙·카드·시작 상태)과 봇이 돌린 시뮬레이션의 사건·상태 해시가 정리 전후에 같고, `node tests/run.mjs`는 정리 전과 같은 두 곳(낡은 스냅샷 시험)만 실패한다.
+
+- [x] 쓰지 않는 코드: 효과의 `logArrow`, 다리 모델 둘(`bridge`·`footbridge`)과 갤러리·측정 목록, 개울 색, 개울을 건너는 걷기 규칙과 그 시험, `perkInfo`, `FEEL.reelTime`, 옛 `reward-star` 소리, 안 쓰는 CSS(`.ag-badges`·`.ag-badge`·`.ag-perk-note`), 안 쓰는 import 여덟, 어디서도 안 가져가는 export 열아홉 곳(그냥 지역 함수로). `ORCHARD_IDS`는 이미 없었다.
+- [x] 별 릴 CSS 한 세대: 노드는 `.ag-star-reel` 하나, 옛 칩 배치(`.in-panel`·`.in-band`)·착지 애니메이션·`refund` 색·금빛 칩을 지웠다. 모든 부분·모든 상태·세 화면 크기·움직임 줄이기·번쩍임 끄기의 계산된 스타일을 정리 전후로 견줘 안 보이는 차이만 남았음을 확인했다.
+- [x] `ui/index.js`의 여섯 갱신 시계를 `ui/clock.js` 하나로(HUD .12초 박자, 초소 판·월드 층·미니맵·할 일의 차례, 보스 줄 초시계), 트레이 안내 글의 다섯 번 덮어쓰기를 `hintLine()` 하나로(30720가지 입력이 같은 글), 두 릴의 `covered()`를 하나로.
+- [x] 같은 정보를 한 곳에서: 길 이름 `ROAD_SIDES`(`data/road-cues.js`, 네 곳에 있던 표), 애벌레→나비 `TRANSFORMS`·`withTransform`·`flies`와 떼 몸집 `FODDER`(`data/enemies.js`), 스테이지당 웨이브 수 `STAGE_WAVES`(`data/late.js`; 마지막 웨이브 번호와 체력 지수의 6)와 시뮬레이션 쪽 `waveCount`·`lastIndex`, 짝 시너지 타격 글·색·크기 `SYNERGY_HIT`(`view/feel.js`), 매치업 칩 `roleSpans`(`ui/counters.js`), 보상 소리 이름 한 목록, 점프 잭팟의 `BUFF_KEYS`, 벤치 도구의 `tools/bench-common.mjs`.
+- [ ] 남긴 것과 이유:
+  - `constants.js`의 `FOOTPRINT.padOffset`(아무도 안 읽는다)과 `MAP`의 빈 `water`·`bridges`: 스테이지 해시가 규칙 이름공간과 지도를 통째로 보므로, 지우면 기록한 스냅샷이 무효가 된다. 5번에서 스냅샷을 다시 기록할 때 함께 지운다.
+  - 슬롯 릴(`ui/luck.js`)과 별 릴(`ui/stars.js`)의 뼈대(줄·`current`·`phase`·`next`·`finish`)는 닮았지만 둘이 서로 다른 값을 읽고 쓰는 곳이 많아서(남은 줄에 따른 빠르기, 대기 중 상, 화면 밖 날아가기) 합치면 콜백 규약이 줄어드는 코드만큼 커진다. 그대로 둔다.
+  - UI 시계: 프레임 시간이 .12초 경계에 딱 맞는 경우(60·120 fps)에는 갱신이 한 프레임 앞서거나 늦을 수 있다(옛 부동소수 오차가 정하던 것과 같은 종류). 박자와 순서는 그대로이고 화면으로는 안 보인다.
+  - `tools/bench-frames.mjs`는 윈도 전용 봇 탐색 도구라 자기 서버·인자 코드를 그대로 둔다(`bench-common.mjs`는 `bench-player`·`shot-busy`가 쓴다).
 
 ## 5. v4.0.0 공개
 

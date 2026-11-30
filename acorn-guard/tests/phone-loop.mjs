@@ -12,7 +12,7 @@ Object.assign(document,{hidden:false,body:{classList:classes},querySelector:()=>
   getElementById:id=>({game:canvas,ui:controls,loading:cover})[id]});
 const settings={pace:1,admin:true,quality:'auto',sound:false,music:false};
 const callbacks=new Map(), order=[], steps=[], samples=[];
-let now=0,id=0,nDraw=0,menu,uiHooks,initial=true;
+let now=0,id=0,nDraw=0,menu,uiHooks,initial=true,paceHz=60;
 const noop=()=>{}, clock=()=>new Promise(resolve=>setImmediate(resolve));
 const context=vm.createContext({window,document,URLSearchParams,location:{search:'?nosave'},navigator:{},
   console,crypto:webcrypto,innerWidth:390,innerHeight:844,matchMedia:()=>({matches:true}),
@@ -25,7 +25,7 @@ function tick(ms) {
 }
 const sim={state:{phase:'wave',mode:'story',run:{}},cmd:noop,setMove:noop,step:dt=>steps.push(dt),
   drainEvents:()=>initial?(initial=false,[{type:'reset'}]):[]};
-const view={resize:noop,setSettings:noop,timeScale:()=>1,setRecommend:noop,
+const view={resize:noop,setSettings:noop,timeScale:()=>1,setRecommend:noop,paceHz:()=>paceHz,
   init:()=>order.push('init'),warmup:async()=>{assert.equal(cover.hidden,false);order.push('warm');},
   handle:()=>order.push('events'),introAnimating:()=>false,render:()=>{nDraw++;},update:(s,dt,real,perf)=>samples.push(perf)};
 const ui={setLogo:noop,setPaused:noop,showTitle:noop,hideTitle:noop,handle:noop,update:noop,move:{x:0,z:0}};
@@ -59,6 +59,15 @@ for (const hz of [120,90,60,30]) {
   assert.ok(Math.abs(nDraw-2*Math.min(hz,60))<=1,`${hz} Hz drew ${nDraw} frames`);
   if (hz>=90) assert.ok(samples.slice(2).every(dt=>dt < .018),'intentional skips count as missed deadlines');
 }
+// Graphics that cannot hold 60 Hz present a steady 30 on any display, and the frame time they report is the 33 ms they took.
+paceHz=30;
+for (const hz of [120,60,30]) {
+  nDraw=0;samples.length=0;
+  for (let i=0;i<hz*2;i++) tick(1000/hz);
+  assert.ok(Math.abs(nDraw-60)<=1,`${hz} Hz display drew ${nDraw} frames at 30 Hz pacing`);
+  assert.ok(samples.slice(2).every(dt=>dt>.0333 && dt<.0336),'a 30 Hz frame reports 33 ms, not an overrun');
+}
+paceHz=60;
 for (const [pace,max] of [[1,3],[2,5]]) {
   settings.pace=pace;
   tick(250);assert.ok(Math.abs(steps.at(-1)-max/60)<1e-9);

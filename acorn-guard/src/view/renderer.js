@@ -1,8 +1,19 @@
 import * as THREE from 'three';
 import { setupLighting } from './lighting.js';
 import { PostFX } from './postfx.js';
+import { planQuality } from './tiers.js';
 
-const LAST_AUTO_TIER = 6;
+// Automatic graphics remember their rung for a device class (a phone or a desktop) between sessions, so a slow phone
+// does not spend its first ten seconds finding the rung it settled on last time. A week-old note is not trusted.
+const TIER_KEY = 'acorn-guard-tier-3-';
+const TIER_TTL = 7 * 864e5;
+function savedRung(key) {
+  try {
+    const note = JSON.parse(localStorage.getItem(key));
+    if (Number.isInteger(note?.rung) && Date.now() - note.at < TIER_TTL) return note.rung;
+  } catch { /* Storage is optional in embedded/private sessions. */ }
+  return null;
+}
 export class Stage {
   constructor(canvas, camera, options, sceneryUniforms) {
     this.mobile = !!options.mobile;
@@ -25,12 +36,8 @@ export class Stage {
     this.hdr = this.renderer.extensions.has('EXT_color_buffer_float');
     this.noFx = options.noFx;
     this.post = null;
-    this.frameBins = new Uint16Array(65);
-    this.qualityKey = 'acorn-guard-auto-tier-2-' + (this.mobile ? 'mobile' : 'desktop');
-    try {
-      const saved = Number(sessionStorage.getItem(this.qualityKey));
-      if (Number.isInteger(saved) && saved >= 0 && saved <= LAST_AUTO_TIER) this.autoLevel = saved;
-    } catch { /* Storage is optional in embedded/private sessions. */ }
+    this.qualityKey = TIER_KEY + (this.mobile ? 'mobile' : 'desktop');
+    this.hz = 60;
     this.lightRay = new THREE.Vector3();
     this.lightCorner = new THREE.Vector3();
     const { sun, sunOffset } = this.lights;
@@ -66,19 +73,16 @@ export class Stage {
     }
     this.floor = cheap || !floatTargets ? 2 : 0;
     this.quality = quality;
-    this.samples = this.missed = this.elapsed = this.good = 0;
-    this.frameBins.fill(0);
-    this.restored = false;
-    this.failedRestores = new Uint8Array(LAST_AUTO_TIER+1);
-    this.restoreAfter = 20;
-    this.apply(quality === 'low' ? 5 : quality === 'auto' ? Math.max(this.floor, this.autoLevel ?? 0) : this.floor);
+    const saved = savedRung(this.qualityKey), memory = navigator.deviceMemory, cores = navigator.hardwareConcurrency;
+    // A phone picks its light rung before the first frame; the governor then moves it with the frames it measures.
+    const plan = planQuality({ quality, mobile: this.mobile, saved, floor: this.floor,
+      lowEnd: (memory > 0 && memory <= 4) || (cores > 0 && cores <= 4) });
+    this.gov = plan.governor;
+    this.apply(plan.level, plan.hz);
   }
-  apply(level) {
+  apply(level, hz = 60) {
     this.level = level;
-    if (this.quality === 'auto' && this.autoLevel !== level) {
-      this.autoLevel = level;
-      try { sessionStorage.setItem(this.qualityKey, String(level)); } catch {}
-    }
+    this.hz = hz;
     this.economy = this.quality === 'low' || (this.quality === 'auto' && (this.mobile || level >= 2));
     this.post?.setLevel(level);
     const shadow = this.lights.sun.shadow;
@@ -92,7 +96,7 @@ export class Stage {
     let cap = this.mobile && this.quality === 'auto' ? 1.25 : this.mobile ? 1.5 : 2;
     if (level >= 4) cap = 1;
     else if (this.quality === 'auto' && level >= 2) cap = Math.min(cap, 1.5);
-    this.crowded = level === LAST_AUTO_TIER;
+    this.crowded = level === 6;
     const dpr = this.dpr ?? Math.min(window.devicePixelRatio || 1, this.crowded ? .85 : cap);
     if (this.renderer.getPixelRatio() !== dpr) this.renderer.setPixelRatio(dpr);
     this.resize(this.w, this.h);
@@ -104,41 +108,12 @@ export class Stage {
     if (old.x !== w || old.y !== h) this.renderer.setSize(w, h, false);
     this.post?.setSize(w, h);
   }
+  // dt: seconds since the last presentation (at least one nominal interval). The governor (tiers.js) decides.
   watchPerf(dt) {
-    if (this.quality !== 'auto' || dt <= 0 || document.hidden) return;
-    this.frameBins[Math.min(64, Math.round(dt * 1000))]++;
-    this.elapsed += dt;
-    this.samples++;
-    if (dt > 1 / 48) this.missed++;
-    if (this.elapsed < 2) return;
-    let count = 0, p95 = 0;
-    const cutoff = Math.ceil(this.samples * 0.95);
-    for (; p95 < 64; p95++) {
-      count += this.frameBins[p95];
-      if (count >= cutoff) break;
-    }
-    const miss = this.missed / this.samples;
-    if (p95 > 21 || miss > 0.08) {
-      if (this.restored) {
-        this.failedRestores[this.level]++;
-        this.restoreAfter = Math.min(120, this.restoreAfter * 2);
-      }
-      // Keep the regular low art at 30 Hz. The last rung is for a field
-      // still missing the 33 ms budget after shadows, AO and SMAA stepped down.
-      if (this.level < 5 || (this.level === 5 && p95 > 35)) this.apply(this.level + 1);
-      this.good = 0;
-      this.restored = false;
-    } else if (p95 <= 18 && miss < 0.02) {
-      this.restored = false;
-      this.good += this.elapsed;
-      if (this.level > this.floor && this.failedRestores[this.level - 1] < 2 && this.good >= this.restoreAfter) {
-        this.apply(this.level - 1);
-        this.restored = true;
-        this.good = 0;
-      }
-    } else this.good = 0;
-    this.samples = this.elapsed = this.missed = 0;
-    this.frameBins.fill(0);
+    if (!this.gov || dt <= 0 || document.hidden) return;
+    if (!this.gov.sample(dt)) return;
+    this.apply(this.gov.level, this.gov.hz);
+    try { localStorage.setItem(this.qualityKey, JSON.stringify({ rung: this.gov.rung, at: Date.now() })); } catch {}
   }
   lightAt() {
     const c = this.camera, shadow = this.lights.sun.shadow, sc = shadow.camera;

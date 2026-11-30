@@ -285,7 +285,8 @@ function boot() {
     // Use a clock deadline so both 90 and 120 Hz displays average 60 presentations.
     worstVsync=Math.max(worstVsync,now-lastVsync);lastVsync=now;
     if (now+0.5<nextDraw) return;
-    const interval=1000/60;
+    // A display above 60 Hz still averages 60 presentations; graphics that cannot hold 60 Hz present a steady 30 (view paceHz).
+    const interval=1000/(view?.paceHz?.() ?? 60);
     nextDraw+=(1+Math.floor((now+.5-nextDraw)/interval))*interval;
     const frameTime=Math.max(interval,worstVsync)/1000;worstVsync=0;
     try {

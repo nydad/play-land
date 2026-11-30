@@ -255,7 +255,7 @@ try {
       const domCounts = flags.dom ? await page.evaluate(() => [...window.domCounts].sort((a, b) => b[1] - a[1]).slice(0, 60)) : null;
       if (domCounts) await writeFile(resolve(out, key + '.dom.json'), JSON.stringify(domCounts, null, 1));
       const data = await page.evaluate(([a, b]) => ({ rows, long: longEntries.filter(([t, d]) => t >= a && t < b && d > 50),
-        level: sessionStorage.getItem('acorn-guard-auto-tier-2-' + (matchMedia('(pointer: coarse)').matches ? 'mobile' : 'desktop')),
+        rung: (() => { try { return JSON.parse(localStorage.getItem('acorn-guard-tier-3-' + (matchMedia('(pointer: coarse)').matches ? 'mobile' : 'desktop')))?.rung; } catch { return null; } })(),
         dpr: benchRenderer.getPixelRatio(), shadow: benchRenderer.shadowMap.enabled, phase: window.acornDock.state().phase,
         end: { t: window.acornDock.state().t, money: window.acornDock.state().money, towers: window.acornDock.state().towers.length } }), [t0, t1]);
       // An --eval script may leave window.benchReport() behind; its value is printed after the window.
@@ -269,7 +269,7 @@ try {
       const summary = { key, device, gpuMode, stage: ch, rep: rep + 1, gpu: setup.gpu.replace(/ANGLE \(|\)$/g, '').slice(0, 60), frames: r.length, wallMs: +(t1 - t0).toFixed(0),
         interval: quantiles(gaps), over33: +(gaps.filter(g => g > 33.5).length / gaps.length).toFixed(3), long: data.long.length,
         longMax: Math.max(0, ...data.long.map(l => l[1])) | 0, heapMiB: +((heap1.usedSize - heap0.usedSize) / 1048576).toFixed(1),
-        level: data.level, dpr: data.dpr, shadow: data.shadow, peak: Math.max(...r.map(f => f.animals)), towers: data.end.towers, phase: data.phase,
+        rung: data.rung, dpr: data.dpr, shadow: data.shadow, peak: Math.max(...r.map(f => f.animals)), towers: data.end.towers, phase: data.phase,
         ...Object.fromEntries(['animals', 'calls', 'triangles', 'js', 'update', 'render', 'ui', 'sim'].map(k => [k, quantiles(r.map(f => f[k]))])) };
       summaries.push(summary);
       if (profile) await writeFile(resolve(out, key + '.cpuprofile'), JSON.stringify(profile));
@@ -280,12 +280,12 @@ try {
   await writeFile(resolve(out, 'summary.json'), JSON.stringify(summaries, null, 1));
   // Median over repetitions of each percentile, with the spread of p95.
   const groups = Map.groupBy(summaries, s => s.device + '-' + s.stage);
-  console.log('\ncell | interval p50/p95/p99 (median of reps) | p95 range | js p50/p95/p99 | long tasks | calls | animals peak');
+  console.log('\ncell | interval p50/p95/p99 (median of reps) | p95 range | js p50/p95/p99 | long tasks | calls | animals peak | frames');
   for (const [k, g] of groups) {
     const med = f => quantiles(g.map(f), [.5])[0];
     const p95 = g.map(s => s.interval[1]).sort((a, b) => a - b);
     console.log([k, [0, 1, 2].map(i => med(s => s.interval[i])).join('/'), p95[0] + '-' + p95.at(-1),
-      [0, 1, 2].map(i => med(s => s.js[i])).join('/'), g.map(s => s.long).join(','), med(s => s.calls[0]), Math.max(...g.map(s => s.peak))].join(' | '));
+      [0, 1, 2].map(i => med(s => s.js[i])).join('/'), g.map(s => s.long).join(','), med(s => s.calls[0]), Math.max(...g.map(s => s.peak)), g.map(s => s.frames).join(',')].join(' | '));
   }
 } finally {
   await browser?.close().catch(() => {});

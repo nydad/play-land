@@ -2,12 +2,12 @@
 
 브라우저에서 바로 하는 게임 모음이다. 첫 화면(허브)에서 게임을 고른다. 폰에서는 'play land' 앱 하나로 깔리고, 한 번 열고 나면 인터넷 없이도 두 게임을 한다.
 
-- 주소: <https://nydad.github.io/play-land/> (GitHub Pages, `gh-pages` 브랜치)
+- 3.0.0 웹 배포 기준은 두 허브와 단독판에서 같은 도토리 수비대 빌드를 제공하는 것이다. [GitHub Pages 허브](https://nydad.github.io/play-land/) · [Firebase 허브](https://play-land.web.app/) · [도토리 수비대 단독판](https://acorn-defense.web.app/)
 - 안드로이드 APK: <https://nydad.github.io/play-land/apk/play-land.apk> (허브의 설치 칸에 링크가 있다)
 
 | 게임 | 폴더 | 한 줄 | 플레이 |
 | --- | --- | --- | --- |
-| 도토리 수비대 (Acorn Guard) | [acorn-guard/](acorn-guard/) | 가을 숲에서 도토리를 줍고 초소를 키우는 3D 타워 디펜스. 다섯 장(약 1시간)을 지나 대왕 곰에게서 곳간을 지킨다. 후반은 길마다 맞는 초소와 운이 함께 승패를 가른다 | <https://nydad.github.io/play-land/acorn-guard/> · [안드로이드 APK(게임 하나)](https://nydad.github.io/play-land/apk/acorn-guard.apk) · <https://acorn-defense.web.app/> (Firebase) |
+| 도토리 수비대 (Acorn Guard) | [acorn-guard/](acorn-guard/) | 가을 숲에서 도토리를 줍고 초소를 키우는 3D 타워 디펜스. 3.0.0은 여덟 스테이지·48웨이브다. 네 굴에서 합류하는 길을 지키고 마지막 대왕 곰을 막는다 | <https://nydad.github.io/play-land/acorn-guard/> · [안드로이드 APK(게임 하나)](https://nydad.github.io/play-land/apk/acorn-guard.apk) · <https://acorn-defense.web.app/> (Firebase) |
 | 참치랜드 (Tuna Land) | [tuna-land/](tuna-land/) | 참치를 잡아 손질하고 팔아서 작은 캠프를 참치랜드로 키우는 3D 아케이드 경영 게임 | <https://nydad.github.io/play-land/tuna-land/> · <https://tuna-land.web.app/> (Firebase) |
 
 게임 하나를 띄우고 고치는 법은 각 폴더의 README에 있다. 게임마다 빌드·검사·배포(Firebase, APK)는 그 폴더 안에서 따로 한다. 참치랜드라면(도토리 수비대는 `cd acorn-guard`):
@@ -20,7 +20,7 @@ npm run dev
 
 ## 사이트(play land) 만들기
 
-GitHub Pages에 올리는 것은 [hub/](hub/)가 만드는 `site-dist/` 폴더 하나다. 허브와 두 게임이 한 주소(`nydad.github.io/play-land/`) 아래에서 서비스 워커 하나, 매니페스트 하나를 함께 쓴다.
+GitHub Pages와 Firebase 허브에 올리는 것은 [hub/](hub/)가 만드는 `site-dist/` 폴더 하나다. 각 허브에서 두 게임이 서비스 워커 하나, 매니페스트 하나를 함께 쓴다.
 
 ```bash
 (cd acorn-guard && npm ci) && (cd tuna-land && npm ci)   # 게임 패키지(한 번)
@@ -44,7 +44,7 @@ npm test                                    # site-dist/를 /play-land/ 아래�
 
 - 카드의 버전은 각 게임의 `package.json`에서 읽는다.
 - 설치 칸은 폰에 맞는 방법만 보여 준다: 안드로이드는 APK 링크(크롬이 설치를 권하면 '앱 설치' 단추도), 아이폰·아이패드는 사파리의 '홈 화면에 추가', 컴퓨터는 둘 다. 설치한 앱으로 열면 방법 대신 '설치한 앱으로 열었어요'가 뜬다.
-- APK는 git에 올리지 않는다. `hub/apk/`에 두거나(`npm run apk`가 만드는 `play-land.apk`, 옛 링크용 `acorn-guard.apk`) `PLAY_LAND_APK_DIR=<폴더> npm run site`로 다른 폴더를 준다. `play-land.apk`가 있으면 허브에 크기를 적고, 없으면 빌드가 경고하고 링크만 남는다. 지금 사이트에 있는 도토리 수비대 APK는 `git show origin/gh-pages:apk/acorn-guard.apk > hub/apk/acorn-guard.apk`로 꺼내 둔다(사이트를 통째로 바꿔 올리므로 빠뜨리면 옛 링크가 끊긴다).
+- 소스 브랜치에는 APK를 넣지 않는다. 공개용 두 파일은 `hub/apk/` 또는 `PLAY_LAND_APK_DIR`에서 사이트 빌드로 복사한다. gh-pages와 GitHub 릴리스에 같은 서명본을 올리는 순서는 [릴리스 목록](acorn-guard/TODO.md)에 있다.
 - 올리기: `site-dist/` 안의 파일을 그대로 `gh-pages` 브랜치 뿌리에 커밋한다. 서비스 워커와 옛 워커 물리기는 [acorn-guard/docs/DEPLOY.md](acorn-guard/docs/DEPLOY.md)의 'play land 사이트'에 있다.
 - 아이콘은 `hub/icon.svg`에서 `npm run icons`로 다시 그린다. 허브 스크린숏은 `npm run shots -- <폴더>`.
 
@@ -65,8 +65,8 @@ npm run app && npm run test:app   # 앱용 빌드를 앱의 웹뷰처럼(https:/
 - 서명: 도토리 수비대 APK와 **같은 릴리스 키**다. `hub/android/app/build.gradle`이 `acorn-guard/android/keystore.properties`(`hub/android`에서 `../../acorn-guard/android/keystore.properties`)를 읽고, 그 안의 `storeFile`은 이 파일이 있는 폴더 기준으로 찾는다. 다른 곳에 두었으면 `KEYSTORE_PROPERTIES=<keystore.properties 경로> npm run apk`. 키 파일을 `hub/`로 복사하지 않는다. 파일이 없으면 `npm run apk`는 빌드 전에 멈춘다(`gradlew`를 직접 부르면 디버그 키로 서명되고, 그 APK는 올리지 않는다).
 - `npm run apk`는 끝에 `apksigner verify`로 서명을 확인하고(디버그 키나 서명 없는 APK는 복사하지 않는다) 인증서 SHA-256을 찍는다. `hub/apk/acorn-guard.apk`가 있으면 같은 키인지도 본다. 지금 키의 SHA-256은 `775b0595…084e6c`다.
 - `npm run apk -- --acorn-guard`는 도토리 수비대 단독 APK도 만들어(`cd acorn-guard && npm run apk`) 같은 키인지 확인하고 `hub/apk/acorn-guard.apk`로 둔다.
-- 파일 이름: `hub/apk/play-land.apk` → 사이트의 `apk/play-land.apk`, `hub/apk/acorn-guard.apk` → `apk/acorn-guard.apk`(옛 링크). 빌드 결과 원본은 `hub/android/app/build/outputs/apk/release/app-release.apk`다.
-- 버전: `versionName`은 `hub/package.json`의 버전을 따른다. `versionCode`(지금 1)는 `hub/android/app/build.gradle`에서 올린다. 새 APK를 올릴 때마다 하나씩 올려야 깔린 앱 위에 덮어 깔린다.
+- 파일 이름: `hub/apk/play-land.apk` → 사이트의 `apk/play-land.apk`, `hub/apk/acorn-guard.apk` → `apk/acorn-guard.apk`(단독 게임). 빌드 결과 원본은 `hub/android/app/build/outputs/apk/release/app-release.apk`다.
+- 버전: `versionName`은 `hub/package.json`의 버전을 따른다. `versionCode`는 `hub/android/app/build.gradle`에서 올린다. 새 APK를 올릴 때마다 하나씩 올려야 깔린 앱 위에 덮어 깔린다.
 - 아이콘과 시작 그림은 `hub/icon.svg`에서 `npm run android-assets`가 그린다(적응형 아이콘은 하늘·바다 뒷면과 앞면 그림 두 장, 시작 그림은 아이콘과 'play land' 글자). `npx cap add android`를 새로 했을 때도 이것을 돌린다.
 
 앱에서 달라지는 것:

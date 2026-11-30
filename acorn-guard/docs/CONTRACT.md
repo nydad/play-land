@@ -1,8 +1,16 @@
-# Acorn Guard — Module Contract (v2, after design review)
+# Acorn Guard — 모듈 계약
 
-This file is the single source of truth for how modules talk to each other. Several agents build modules in parallel against it. If you need something that is not here, do NOT invent a cross-module dependency silently — add a clearly marked `// CONTRACT-GAP:` comment where you stub it and mention it in your final report. You MAY add fields/events (never rename/remove); report every addition.
+## 3.0.0 현행 규칙
 
-Game rules and numbers live in [DESIGN.md](DESIGN.md) (Korean). Identifiers and engineering rules here win over DESIGN.md if they disagree. §13 lists the resolved edge-case rules; every agent must read it.
+모듈 간에 상태·명령·사건을 추가할 때는 호출부와 이 계약을 함께 갱신한다. 기존 §1~24는 버전별 API와 과거 결정을 기록한다. 아래 항목이 해당 절의 예시·수치보다 우선한다. [플레이 규칙](GAME.md) · [요구사항 대장](REQUIREMENTS.md)
+
+| 경계 | 3.0.0에서 유지할 계약 |
+| --- | --- |
+| 지도·웨이브 | 네 굴 N/E/W/S의 적이 세 합류점을 거쳐 북문에 도착한다. 전투 24터와 나무 터 T1. 공용 구간은 한 번만 그리고 사거리도 한 번만 센다. 비행 여부와 길 ID는 독립이다. |
+| 진행·대장 | 8×6, 이야기 48 뒤 끝없는 숲 49. `SKILL_CHAPTER`의 honey/rally/ult/logRoll은 1/2/3/4에서 해금한다. 보급·카드·입력·저장 복원도 같은 조건을 쓴다. |
+| 결제·룰렛 | 근접은 판을 열고 버튼이 결제한다. Lv3 갈래와 Lv4는 함께 산다. Lv5 구매와 각 유료 별은 확정 성장과 `starRoll` 하나를 낸다. 전투·지원은 ★6 이후에도 구매하고 나무는 ★5에서 끝난다. 처음 다섯 별의 값은 Lv5 값의 0.4·0.7·1·1.25·1.5배이며 이후에는 직전 정수 가격의 1.25배를 반올림한다. |
+| 보정·복귀 | 초소 인스턴스에 일반 결과 연속 횟수, 판에 첫 대박 진행을 둔다. 일반 4연속 뒤 특성, 첫 대박 6회 이내. 지갑·난수·보너스·미확인 결과를 함께 보존한다. |
+| 저장·공유 | `RULES_VERSION = 13`. 옛 진행은 별도 보관하며 옛 다섯 구간 기록과 새 여덟 구간 기록을 분리한다. 플레이 규칙의 별 구매와 별도로 저장 입력 검증은 전투·지원 초소당 256개까지 읽는다(`STAR.saveMax`). |
 
 ## 1. Stack and conventions
 
@@ -68,12 +76,12 @@ export const ENEMIES = {
 ### 3.3 `map.js` (CONTENT)
 ```js
 export const MAP = {
-  bounds: { minX: -50, maxX: 50, minZ: -48, maxZ: 52 },
+  bounds: { minX: -24, maxX: 25, minZ: -32, maxZ: 12 },
   footprint: { hero: 0.35, tower: 1.0, padRadius: 0.9, barn: 3.2 },   // shared collision numbers (SIM uses these)
   barn: { x: 0, z: 0, r: 3.2, doors: { N: [0,-3.6], E: [3.6,0], W: [-3.6,0], S: [0,3.6] } },
-  heroStart: [0, -9],
+  heroStart: [-1.25, -10.25],
   regions: [ { chapter: 1, rect: [minX, minZ, maxX, maxZ] }, … ],
-  paths: [ { id: 'N', chapter: 1, air: false, points: [[x,z], …] }, { id: 'A1', chapter: 3, air: true, points: [...] }, … ],
+  paths: [ { id: 'N', chapter: 1, air: false, points: [[x,z], …] }, { id: 'E', chapter: 2, air: false, points: [...] }, … ],
   plots: [ { id: 'N1', chapter: 1, x, z, pad: [x,z] }, … ],
   water: [ { chapter: 3, rect: [...] } ], bridges: [ { chapter: 3, rect: [...] } ],
   barricades: [ { chapter: 2, x, z, len, yaw } ],
@@ -87,11 +95,11 @@ export const MAP = {
 ```js
 export const WAVES = [ /* WAVES[chapter-1][index] */ [ { groups: [ { enemy, count, interval, path, delay, elite } ], tip } , … ], … ];
 ```
-Spawn groups of `crow`/`crowking` use air paths; every other spawn group uses ground paths. (`butterfly` is never spawned by a group: it comes from a caterpillar and keeps the caterpillar's route while flying — route geometry and flight are separate properties.)
+까마귀·까마귀 왕·나비는 같은 네 도로 위를 난다. 애벌레 본체는 그 자리에서 변신하고 추가 나비는 해당 굴에서 출현한다.
 
 ### 3.5 `chapters.js` (CONTENT)
 ```js
-export const CHAPTERS = [ { id, name, intro, clear, unlock: [...families], newPaths: [...], newEnemies: [...], boss, buildTime, countdown, startMoney /* ch1 only */, gift /* ch2–5 */ }, … ];
+export const CHAPTERS = [ { id, name, intro, clear, unlock: [...families], newPaths: [...], newEnemies: [...], boss, buildTime, countdown, startMoney /* ch1 only */, gift /* ch2–8 */ }, … ];
 ```
 
 ### 3.6 `perks.js` (CONTENT) — effect protocol (SIM interprets exactly this)
@@ -601,4 +609,3 @@ Chapters 1-3 each have one set piece around their middle, so the curve has a pea
 3. **Mirror.** `TOWERS[f].target` names the target mode a new tower starts with; the mirror's is `'strong'` (a beam heats only on one body, and `'first'` kept jumping to the newest small animal at the front). `MATCHUP.tank.beam` 1.5 → 2. Lv5 duels per 100 acorns: crowned column prism 95.6 / lens 74.1 (queen 54.0, sniper 52.8); lone boss lens 17.1 (sniper 15.1).
 4. **Numbers.** `chapterHpMul[4]` 2.3 → 2.2, `bossHpMul` king beetle 0.86 → 0.8, bear 0.77 → 1.0.
 5. **Bots** (`src/sim/bot.js`, measurement only). The chapter 5 mirror plan names the free north bed N10 (N3 always holds the opening sling), then prisms on X2 and X1 at the barn approaches, then N6, N8, N4. A tree on an orchard plot is no longer sold for a mirror (orchard plots grow only trees, so the bot sold its trees and then found the mirror card locked).
-

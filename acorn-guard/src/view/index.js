@@ -58,7 +58,7 @@ export function createView(canvas, options = {}) {
   const enemies = new Enemies(stage.scene, assets, batches, terrain, fx, camera.camera, feel);
   enemies.routes = routes;
   const items = new Items(stage.scene, assets, batches, terrain, fx);
-  const logPlayback=new LogRollPlayback(options.logRumble), arrowPoint={};
+  const logPlayback=new LogRollPlayback(options.logRumble);
   const roads = new RoadCues(stage.scene, routes, terrain, fx, camera.camera);
   const village = new Village(assets, batches, terrain, fx, enemies),
     numbers = new Numbers(canvas, camera, calm);
@@ -739,15 +739,7 @@ export function createView(canvas, options = {}) {
     terrain.cullHorizon(enemies.frustum, camera.overview);
     village.update(s, dt, clock, camera.overview);
     heroGlow(s, clock);
-    const aim=s.hero.logPreview;
-    if (aim && !s.hero.logCd && (s.phase==='wave' || s.phase==='countdown')) {
-      // Short arrows follow the actual lane around bends. Route yaw faces the barn.
-      const route=routes.get(aim.pathId);
-      for(let d=aim.at;d>=Math.max(0,aim.at-5);d-=1.8) {
-        sampleRoute(route,d,arrowPoint);
-        fx.logArrow(arrowPoint,terrain.height(arrowPoint.x,arrowPoint.z));
-      }
-    }
+    // Playtest 3.0.1 ("대장이 길위로 가면 화살표 3개 초록색뜨는데 … 이거도 없애줘"): the log no longer paints aim arrows.
     if (previewPlot && previewRange>0 && previewPlot===s.hero.padPlotId) {
       const plot=findId(s.plots,previewPlot);
       // The reach lies on the field: measure the ground at the pad, not on a hill plot's mound (v2.1).

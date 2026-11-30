@@ -40,7 +40,8 @@ function forecastGroup(c,g,index) {
   return hp;
 }
 const refundFor=(t,p)=>Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
-const inBuildGrace=t=>t.level===1 && t.buildT<PAD.buildGrace-1e-9;
+const canSwap=(c,t)=>t && c.s.hero.swapTowerId===t.id && c.s.hero.padPlotId===t.plotId && t.level===1 && !starUps(t).length;
+const inBuildGrace=(c,t)=>t.level===1 && (t.buildT<PAD.buildGrace-1e-9 || canSwap(c,t));
 function branchCount(c,family,key) {
   return c.s.towers.filter(t=>t.type===family && t.branch===key).length;
 }
@@ -165,6 +166,7 @@ export function wake(c) {
   }
 }
 function upgrade(c,t,p,cost) {
+  if (c.s.hero.swapTowerId===t.id) c.s.hero.swapTowerId=undefined;
   addMoney(c.s, p.paid-cost); p.paid = p.payCarry = 0;
   t.level++; t.branchId = t.level >= 4 ? TOWERS[t.type].branches[t.branch].id : null;
   t.buildT = 0; if (c.padId===p.id) c.s.hero.armT = 0; c.everUpgrade = true;
@@ -234,10 +236,12 @@ function payFromPad(c,pad,price,remaining) {
   c.s.money-=amount;
   return amount;
 }
-export function pads(c) {
+export function pads(c,autoBuild) {
   const h = c.s.hero;
   const pad = plotAt(c);
-  if (!pad || c.padId !== pad.id) { h.padDwell = 0; h.armT = 0; h.padPlotId = null; c.sellHold = null; }
+  if (!pad || c.padId !== pad.id) {
+    h.padDwell = 0; h.armT = 0; h.padPlotId = null; h.swapTowerId = undefined; c.sellHold = null; h.soldHere = undefined;
+  }
   c.padId = pad?.id ?? null;
   if (!pad) return;
   // v2.1.1: beside a plot the sheet waits until the hero slows down (PAD.nearSlow), or lingers (PAD.passDwell).
@@ -245,9 +249,16 @@ export function pads(c) {
   h.padDwell = Math.min(PAD.dwell,h.padDwell+DT*rate);
   if (h.padDwell >= PAD.dwell-1e-9) h.padPlotId = pad.id;
   const t = c.towerById.get(pad.towerId);
-  if (!t || h.speed >= PAD.still || c.sellHold === pad.id) { h.armT = 0; return; }
-  if (h.armT < PAD.arm - 1e-9) { h.armT = Math.min(PAD.arm,h.armT+DT); return; }
-  if (inBuildGrace(t) || (t.level===3 && !t.branch)) return;
+  if ((!t && (!autoBuild || h.soldHere)) || h.speed >= PAD.still || c.sellHold === pad.id) { h.armT = 0; return; }
+  if (h.armT < PAD.arm - 1e-9) {
+    h.armT = Math.min(PAD.arm,h.armT+DT);
+    if (t || h.armT < PAD.arm - 1e-9) return;
+  }
+  if (!t) {
+    buildWhileStopped(c,pad);
+    return;
+  }
+  if (inBuildGrace(c,t) || (t.level===3 && !t.branch)) return;
   if (c.manualUpgrade) return; // v2: the `upgrade` command pays instead
   const next=price(c,t) || starPrice(c,t);
   if (!next) return;
@@ -299,6 +310,8 @@ function towerCovers(c,t,lane) {
 }
 export function options(c,plotId) {
   const p = c.plotById.get(plotId), orchard = orchardOf(c,plotId);
+  const current=c.towerById.get(p?.towerId), swap=canSwap(c,current);
+  const budget=c.s.money+(swap ? current.invested : 0);
   // v2.1 answers: the threats of the next wave nobody answers yet on a road this card reaches from here.
   // The marker sends the player to a pad for such a threat; the ribbon and the todo line name the card.
   const open = p?.open ? [...forecastNeeds(c),...forecastNeeds(c,['armored'])] : [];
@@ -311,14 +324,14 @@ export function options(c,plotId) {
     const f = TOWERS[family], cost = levelCost(family,1);
     const misplaced = c.hasOrchards && (family==='tree') !== orchard;
     const locked = !c.s.unlocked.includes(family) || !p?.open || misplaced;
-    const limitReached = f.limit !== null && c.s.towers.filter(t=>t.type===family).length >= f.limit;
+    const limitReached = f.limit !== null && c.s.towers.filter(t=>t.type===family && !(swap && t===current)).length >= f.limit;
     // perHundred: Lv1 damage per second per 100 acorns, comparable with towerInfo().next.gainPerHundred.
     const b = model(c,family,1,null,0,plotReach(c,plotId)), dps = estimate(c,family,b).dps;
     const roles = towerRoles(family);
     // lanes (v2.1): the open roads this family reaches from this plot, for the "닿는 길" chips.
     const placement=plotCoverage(c,p,b), lanes=placement.lanes;
     const answers = [...new Set(open.filter(n=>lanes.includes(n.row.pathId) && countersTrait(family,n.trait)).map(n=>n.trait))];
-    const row = { family,name:f.name,role:f.role,cost,affordable:c.s.money>=cost,locked,limitReached,covers:family==='tree'||lanes.length>0,
+    const row = { family,name:f.name,role:f.role,cost,affordable:budget>=cost,shortfall:Math.max(0,cost-budget),locked,limitReached,covers:family==='tree'||lanes.length>0,
       orchard,misplaced,lanes:[...lanes],placement,range:b.range,answers,high:!!p?.high,
       air:f.air,traps:b.traps,armorGood:['blast','poison','elec','beam','pierce'].includes(f.dtype),
       kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,
@@ -332,25 +345,97 @@ export function options(c,plotId) {
     return row;
   });
 }
+const attacking=o=>o.kind==='attack';
+// The "추천" ribbon. The first defender is the cheapest attacking tower that reaches the lane (the
+// chapter 1 lesson's sling), not the splash answer to the next wave. After that, the ribbon follows
+// the next wave's threats that no built tower answers yet, so it teaches building wide for roles.
+export function recommendedBuild(options,s) {
+  const usable=options.filter(o=>!o.locked && !o.limitReached && o.covers!==false);
+  const defenders=s.towers.filter(t=>t.type!=='tree' && t.type!=='fountain');
+  if(!defenders.length) {
+    const first=usable.filter(o=>attacking(o) && o.affordable).sort((a,b)=>a.cost-b.cost)[0];
+    if(first) return first.family;
+  }
+  // v2.1: a card that answers a threat nobody answers yet on a road it reaches from this pad (sim: answers)
+  // takes the ribbon. The marker and the todo line send the player here for that threat; the ribbon used to
+  // weigh the whole village instead, and a newcomer answered "떼로 와요" on the west road with three hives.
+  const urgent={hidden:8,flying:4,swarm:4,fast:4,armored:2};
+  const weight=o=>(o.answers ?? []).reduce((sum,trait)=>sum+(urgent[trait] ?? 0),0);
+  const answer=usable.filter(o=>weight(o)>0).sort((a,b)=>weight(b)-weight(a) || Number(b.affordable)-Number(a.affordable) || a.cost-b.cost)[0];
+  if(answer) return answer.family;
+  const threats=new Set(s.wave.preview.flatMap(row=>row.threats ?? row.traits));
+  if (s.wave.nextMod==='swarm') threats.add('swarm');
+  const covered=new Set(s.towers.flatMap(t=>towerRoles(t.type,t.level,t.branch).strong));
+  // v2.1: the next wave's moles count only for a card that reaches their road from this pad (a leaf trap card on a
+  // north pad took the ribbon while the moles walked in from the east).
+  const moleRoads=new Set(s.wave.preview.filter(row=>(row.threats ?? row.traits).includes('hidden')).map(row=>row.pathId));
+  const nearMoles=o=>!Array.isArray(o.lanes) || o.lanes.some(id=>moleRoads.has(id));
+  let best=null,bestScore=-Infinity;
+  for(const o of usable) {
+    // fit (sim): how this family answers the threats still coming on the lanes this plot reaches,
+    // after the towers that already answer them there. The next wave adds a nudge.
+    let score=Number(o.affordable)*2 + Number(attacking(o)) + 8*(Number.isFinite(o.fit) ? o.fit : 0);
+    for(const threat of threats) {
+      if(threat==='hidden' && !nearMoles(o)) continue;
+      const open=!covered.has(threat);
+      if(o.strong.includes(threat)) score+=(open ? 3 : 0.5)*(threat==='hidden' && open ? 2 : 1);
+      if(o.weak.includes(threat)) score-=open ? 1 : 0.25;
+    }
+    if(score>bestScore) {best=o;bestScore=score;}
+  }
+  return best?.family ?? options.find(o=>!o.locked && !o.limitReached)?.family;
+}
+
+function buildWhileStopped(c,p) {
+  const s=c.s;
+  let family=p.selectedFamily;
+  if (!family) {
+    // Waiting at an empty site with an empty wallet needs no forecast or placement calculations.
+    if (!s.unlocked.some(f=>s.money>=levelCost(f,1) && siteAllows(c,p,f) && buildable(s,f))) return;
+    family=recommendedBuild(options(c,p.id),s);
+  }
+  if (family && buildable(s,family) && s.money>=levelCost(family,1)) buildTower(c,p,family,true);
+}
+function buildTower(c,p,family,swappable,refund=0) {
+  const cost=levelCost(family,1);
+  const tower = { id:newId(c),plotId:p.id,type:family,level:1,stars:0,starUps:[],branch:null,branchId:null,x:p.x,z:p.z,yaw:0,
+    targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,overdrive:0,
+    range:0,targetMode:TOWERS[family].target ?? 'first',dmgDealt:0,kills:0,invested:cost,buildT:0 };
+  addMoney(c.s,refund-cost); p.towerId=tower.id; p.selectedFamily=undefined; c.s.hero.armT=0;
+  c.s.hero.swapTowerId=swappable ? tower.id : undefined;
+  c.s.towers.push(tower); c.towerById.set(tower.id,tower); auras(c);
+  if (c.nearTowers) clearOfTower(c,p);
+  c.emit('build',{plotId:p.id,towerId:tower.id,family});
+}
+function removeTower(c,p,t,refund) {
+  c.sellHold=null; p.paid=p.payCarry=0; p.towerId=null; c.s.hero.armT=0; c.s.hero.swapTowerId=undefined;
+  c.towerById.delete(t.id); c.s.towers.splice(c.s.towers.indexOf(t),1);
+  // The sold tower's leaf traps leave the road with it.
+  let keep=0;
+  for (const q of c.s.traps) if (q.owner!==t.id) c.s.traps[keep++]=q;
+  c.s.traps.length=keep;
+  if (t.levelRoll || t.starUps?.length) {c.settleBoard(); c.emit('checkpoint',{kind:'wave'});}
+  c.emit('sell',{plotId:p.id,refund});
+}
 export function padCommand(c,cmd) {
   const p = c.plotById.get(cmd.plotId);
   if (!p) return 'badArg';
   if (!p.open || c.s.hero.padPlotId !== p.id) return 'notOnPad';
   const t = c.towerById.get(p.towerId);
-  if (cmd.type === 'build') {
-    if (t) return 'occupied';
-    if (!TOWER_ORDER.includes(cmd.family)) return 'badArg';
-    const o = options(c,p.id).find(o=>o.family===cmd.family);
-    if (o.locked) return 'locked';
-    if (o.limitReached) return 'limit';
-    if (!o.affordable) return 'money';
-    const tower = { id:newId(c),plotId:p.id,type:o.family,level:1,stars:0,starUps:[],branch:null,branchId:null,x:p.x,z:p.z,yaw:0,
-      targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,overdrive:0,
-      range:0,targetMode:TOWERS[o.family].target ?? 'first',dmgDealt:0,kills:0,invested:o.cost,buildT:0 };
-    c.s.money -= o.cost; p.towerId = tower.id; c.s.hero.armT = 0;
-    c.s.towers.push(tower); c.towerById.set(tower.id,tower); auras(c);
-    if (c.nearTowers) clearOfTower(c,p);
-    c.emit('build',{plotId:p.id,towerId:tower.id,family:o.family}); return;
+  if (cmd.type==='build' || cmd.type==='select') {
+    const select=cmd.type==='select', family=cmd.family;
+    if (t && !(select && canSwap(c,t))) return 'occupied';
+    if (!TOWER_ORDER.includes(family)) return 'badArg';
+    if (!c.s.unlocked.includes(family) || !siteAllows(c,p,family)) return 'locked';
+    if (t?.type===family) return;
+    if (!buildable(c.s,family)) return 'limit';
+    if (select && !t) {
+      p.selectedFamily=family; c.s.hero.soldHere=undefined; return;
+    }
+    const refund=t?.invested ?? 0;
+    if (c.s.money+refund<levelCost(family,1)) return 'money';
+    if (t) removeTower(c,p,t,refund);
+    buildTower(c,p,family,select,refund); return;
   }
   if (!t) return 'empty';
   if (cmd.type === 'holdSell') {
@@ -360,15 +445,8 @@ export function padCommand(c,cmd) {
   }
   if (cmd.type === 'sell') {
     const refund = refundFor(t,p);
-    c.sellHold = null;
-    addMoney(c.s, refund); p.paid = p.payCarry = 0; p.towerId = null; c.s.hero.armT = 0;
-    c.towerById.delete(t.id); c.s.towers.splice(c.s.towers.indexOf(t),1); auras(c);
-    // v2.1: the sold tower's leaf traps leave the road with it.
-    let keep=0;
-    for (const q of c.s.traps) if (q.owner!==t.id) c.s.traps[keep++]=q;
-    c.s.traps.length=keep;
-    if (t.levelRoll || t.starUps?.length) {c.settleBoard(); c.emit('checkpoint',{kind:'wave'});}
-    c.emit('sell',{plotId:p.id,refund}); return;
+    addMoney(c.s,refund); removeTower(c,p,t,refund); auras(c);
+    c.s.hero.soldHere=true; return;
   }
   if (cmd.type === 'upgrade') {
     if (t.level===3 && !t.branch) return 'branch';
@@ -623,7 +701,7 @@ export function info(c,id) {
     high:!!p.high,
     overdrive:t.overdrive,
     ...starInfo(c,t,p),
-    armed:!inBuildGrace(t) && c.s.hero.padPlotId === p.id && c.s.hero.armT >= PAD.arm-1e-9,nextPreview,next,
+    armed:!inBuildGrace(c,t) && c.s.hero.padPlotId === p.id && c.s.hero.armT >= PAD.arm-1e-9,nextPreview,next,
     branchChoice:choice ? (advice=>Object.entries(f.branches).map(([key,v])=>previewBranch(c,t,key,v,nextCost,advice)))(branchAdvice(c,t)) : null,
     sellValue:refundFor(t,p) };
   if (b.beam) row.heatTime=b.beam.rampTime;

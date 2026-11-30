@@ -237,7 +237,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   function command(cmd) {
     if(paused || showingTitle) return;
-    if(cmd.type==='sell') mvp.track(state());
+    if(cmd.type==='sell' || (cmd.type==='select' && state()?.hero.swapTowerId)) mvp.track(state());
     return onCommand(cmd);
   }
   function menu(m) {
@@ -246,8 +246,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(m.action==='resume') setPaused(false);
     onMenu(m);
   }
-  const tray=makeTray(trayNode,state,command,reject,onBuildPreview,text=>enqueue(text,'','target','toast',{duration:2200}),starReels);
-  const screens=makeScreens(find('overlay'),game,{state,settings,command,menu,setting,mvp,getEndlessSave,finishStars:panel=>starReels.finishOn(panel),clear:()=>{input.clear();tray.close(true);},toast,
+  const tray=makeTray(trayNode,state,command,onBuildPreview,text=>enqueue(text,'','target','toast',{duration:2200}),starReels);
+  const screens=makeScreens(find('overlay'),game,{state,settings,command,menu,setting,mvp,getEndlessSave,finishStars:panel=>starReels.finishOn(panel),clear:()=>{input.clear();tray.close();},toast,
     checkpoints:()=>getSim()?.checkpoints});
   const input=makeInput(find('joy'),()=>showingTitle || paused || !state() || screens.blocked(),key=>shortcut(key),e=>screens.key(e),source=>tray.cancelSell(source));
   function setOverview(on) {
@@ -262,7 +262,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     else if(live?.wave.canCall) command({type:'callWave'});
   }
   function shortcut(code) {
-    if(code.startsWith('Digit')) {tray.buildAt(Number(code.slice(5))-1);return;}
+    if(code.startsWith('Digit')) {tray.selectAt(Number(code.slice(5))-1);return;}
     switch(code) {
       case 'KeyQ':tray.branch('A');break;
       case 'KeyE':tray.branch('B');break;
@@ -571,7 +571,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'phase':
         if(!openingTipShown && e.prev==='chapterIntro' && live.chapter===1 && live.mode==='story' && e.phase==='wave') {
           openingTipShown=true;
-          enqueue('추천 터 옆에서 짓기를 눌러요','','sling','toast',{duration:2000});
+          enqueue('추천 터 옆에 잠깐 멈춰 보세요','','sling','toast',{duration:2000});
         }
         break;
       case 'perkOffer':input.clear();break;

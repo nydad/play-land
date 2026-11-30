@@ -114,15 +114,16 @@ function starChips(node,rolls,pending) {
   node.title=chips.length ? '별 강화: '+chips.join(', ') : '';
 }
 
-export function makeTray(root, getState, command, reject, onBuildPreview, notify, stars=null) {
+export function makeTray(root, getState, command, onBuildPreview, notify, stars=null) {
   let plotId=null,towerId=null,options=[],info=null,mode='',hold=null,holdSource=null,branchId='',faceKey='',roleKey='';
   let previewKey=null;
   const heading=el('h2','ag-tray-title'), body=el('div','ag-tray-body');
   // Paid stars and lucky damage stars have separate badges.
   const headText=el('span'), starBadge=el('b','ag-starup-badge'), lucky=el('span','ag-lucky');
-  let selectedFamily=null, explicitPlot=null;
-  const buildBtn=button('',()=>buildAt(options.findIndex(o=>o.family===selectedFamily)),'ag-build-confirm');
-  heading.append(headText,starBadge,lucky,buildBtn);
+  let selectedFamily=null;
+  const swapUpgrade=button('',buyUpgrade,'ag-swap-upgrade');
+  swapUpgrade.setAttribute('aria-keyshortcuts','U');
+  heading.append(headText,starBadge,lucky,swapUpgrade);
   root.dataset.widget='';
   root.setAttribute('aria-label','초소 관리');
   root.append(heading,body);
@@ -145,7 +146,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
   }
   function holdSell(source) {
     const p=currentPlot();
-    if(hold!==null || !info || !p || p.towerId!==towerId) return;
+    if(mode!=='tower' || hold!==null || !info || !p || p.towerId!==towerId) return;
     const originalId=towerId,originalPlot=plotId;
     if(command({type:'holdSell',plotId,on:true})?.ok===false) return;
     holdSource=source;
@@ -156,14 +157,10 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
       command({type:'sell',plotId});
     },600);
   }
-  function buildAt(index) {
-    const o=options[index],p=currentPlot();
-    if(!o || !p || p.towerId!=null || o.misplaced) return;
-    if(o.locked || o.limitReached || getState().money<o.cost) {
-      reject(o.locked?'locked':o.limitReached?'limit':'money');
-      return;
-    }
-    command({type:'build',plotId,family:o.family});
+  function selectAt(index) {
+    const o=options[index];
+    if(!currentPlot() || mode==='tower' || !o || o.misplaced) return;
+    if(command({type:'select',plotId,family:o.family})?.ok) onBuildPreview?.(plotId,o.range);
   }
   function branch(key) {
     const choice=info?.branchChoice?.find(c=>c.key===key);
@@ -181,8 +178,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     const next=modes[(modes.indexOf(live.targetMode)+1)%modes.length];
     if(command({type:'targetMode',plotId,mode:next})?.ok===true) notify?.(TARGETS[next]+' · '+TARGET_TIPS[next]);
   }
-  function close(keepChoice=false) {
-    if (!keepChoice) explicitPlot=null;
+  function close() {
     if(mode) {
       onBuildPreview?.(null,0);
       flag(root,'open',false);
@@ -204,12 +200,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
       else restoreReach();
     });
     slots=options.map((o,index)=>{
-      const b=button('',()=>{
-        if(!currentPlot() || mode!=='build' || options[index].misplaced) return;
-        explicitPlot=plotId; selectedFamily=options[index].family;
-        showSelection();
-        previewOption(index);
-      },'ag-build-card');
+      const b=button('',()=>selectAt(index),'ag-build-card');
       const ribbon=el('span','ag-build-ribbon','추천');
       const role=el('small','ag-role',keepTogether(o.role));
       b.append(ribbon,art(o.family),el('b','',o.name),role);
@@ -234,20 +225,6 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
       return {b,why,price,reach,ribbon,income,chips,lanes,need,role};
     });
     return row;
-  }
-  function showSelection() {
-    const selected=options.find(o=>o.family===selectedFamily);
-    label(headText,currentPlot()?.orchard ? '도토리 나무 심는 곳' :
-      (selected?.name ?? '초소 짓기')+(currentPlot()?.high ? ' · '+HILL : ''));
-    slots.forEach(({b},i)=>{
-      const pressed=String(options[i].family===selectedFamily);
-      if(b.getAttribute('aria-pressed')!==pressed) b.setAttribute('aria-pressed',pressed);
-    });
-    visible(buildBtn,!!selected);
-    if(!selected) return;
-    label(buildBtn,'짓기 · '+number(selected.cost));
-    buildBtn.setAttribute('aria-label',selected.name+' 짓기 · 도토리 '+number(selected.cost)+'개');
-    buildBtn.disabled=selected.locked || selected.limitReached || !selected.affordable;
   }
   function towerPanel() {
     const summary=el('div','ag-tower-summary');
@@ -320,38 +297,47 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
   function refresh(s,sim) {
     const p=s.plots.find(p=>p.id===s.hero.padPlotId);
     if(!p?.open) {close();return;}
-    const nextMode=p.towerId==null?'build':'tower';
+    const nextMode=p.towerId==null?'build':!p.orchard && s.hero.swapTowerId===p.towerId?'swap':'tower';
     const changed=mode!==nextMode || plotId!==p.id || towerId!==p.towerId;
-    if(explicitPlot!==p.id || nextMode!=='build') explicitPlot=null;
     if(changed) {
       cancelSell();previewKey=null;onBuildPreview?.(null,0);body.scrollTop=0;
       faceKey=roleKey=branchId='';
       branches?.replaceChildren();
     }
     plotId=p.id; towerId=p.towerId; mode=nextMode;
-    visible(buildBtn,mode==='build');
+    visible(swapUpgrade,mode==='swap');
     flag(root,'open',true);if(root.inert) root.inert=false;
-    if(mode==='build') {
-      info=null;options=sim.buildOptions(plotId);
+    if(mode!=='tower') {
+      info=mode==='swap' ? sim.towerInfo(towerId) : null;
+      options=sim.buildOptions(plotId);
       // v2.1 high ground: everything built here reaches HIGH_GROUND.range times as far.
       visible(starBadge,false);visible(lucky,false);
       flag(heading,'hill',!!p.high);
       if(!buildRow || slots.length!==options.length) buildRow=buildList();
       if(body.firstChild!==buildRow) body.replaceChildren(buildRow);
       if(changed) buildRow.scrollLeft=0;
-      const recommended=recommendedBuild(options,s);
-      if((!explicitPlot && (changed || recommended!==selectedFamily)) || !options.some(o=>!o.misplaced && o.family===selectedFamily)) {
-        const initial=options.find(o=>o.family===recommended) ?? options.find(o=>!o.misplaced && !o.locked && !o.limitReached);
-        selectedFamily=initial?.family;
-        if(initial) onBuildPreview?.(plotId,initial.range);
+      const recommended=info ? null : recommendedBuild(options,s);
+      const family=info?.family ?? p.selectedFamily ?? recommended;
+      const selected=options.find(o=>o.family===family);
+      if(changed || family!==selectedFamily) onBuildPreview?.(plotId,selected?.range ?? 0);
+      selectedFamily=family;
+      const guide=info ? '다른 카드를 고르면 초소를 바꿔요' : s.hero.soldHere ? '새로 세울 초소를 골라요' :
+        selected?.shortfall ? '도토리가 모일 때까지 여기서 기다려요' :
+        p.orchard ? '멈추면 도토리 나무를 심어요' : '빈 터 옆에 멈추면 초소가 생겨요';
+      label(headText,guide+(p.high ? ' · '+HILL : ''));
+      if(info) {
+        label(swapUpgrade,'강화 · '+number(info.due));
+        swapUpgrade.disabled=s.money<info.due;
       }
-      showSelection();
       options.forEach((o,i)=>{
         const slot=slots[i];
+        const pressed=String(o.family===family);
+        if(slot.b.getAttribute('aria-pressed')!==pressed) slot.b.setAttribute('aria-pressed',pressed);
         if(o.family==='mirror') label(slot.role,mirrorAdvice(o.heatTime));
-        visible(slot.ribbon,o.family===recommended);
-        if(changed && o.family===recommended) globalThis.requestAnimationFrame?.(()=>{
-          if(mode!=='build' || plotId!==p.id || slot.b.hidden) return;
+        label(slot.ribbon,info?'현재 초소':'추천');
+        visible(slot.ribbon,o.family===(info?.family ?? recommended));
+        if(changed && o.family===family) globalThis.requestAnimationFrame?.(()=>{
+          if(mode==='tower' || plotId!==p.id || slot.b.hidden) return;
           const offset=slot.b.getBoundingClientRect().left-buildRow.getBoundingClientRect().left;
           const width=slot.b.offsetWidth, listWidth=buildRow.clientWidth;
           if(offset<0 || offset+width>listWidth) buildRow.scrollLeft+=offset-(listWidth-width)/2;
@@ -368,8 +354,11 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
         visible(slot.need,needs.length>0);
         const needWords=needs.length ? '다음 웨이브 대비 · '+strongLine(needs) : '';
         if(slot.need.title!==needWords) {slot.need.title=needWords;slot.need.setAttribute('aria-label',needWords);}
-        const why=o.locked?'잠겨 있어요':o.limitReached?(tree?'나무는 한 그루만 심어요':'더 못 세워요'):!o.affordable?'도토리 '+number(Math.max(0,o.cost-s.money))+'개 더':'';
+        const why=o.locked?'잠겨 있어요':o.limitReached?(tree?'나무는 한 그루만 심어요':'더 못 세워요'):!o.affordable?'도토리 '+number(o.shortfall)+'개 더':'';
         label(slot.why,why); visible(slot.why,!!why);
+        const action=info ? o.family===family?'현재 초소':'초소 바꾸기' : '카드 선택';
+        const name=[o.name,action,'도토리 '+number(o.cost)+'개',why].filter(Boolean).join(' · ');
+        if(slot.b.getAttribute('aria-label')!==name) slot.b.setAttribute('aria-label',name);
         flag(slot.b,'unavailable',!!why);
         label(slot.price.lastChild,number(o.cost));
       });
@@ -476,5 +465,5 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     else command({type:'upgrade',plotId});
   }
   root.inert=true;
-  return {refresh,close,cancelSell,holdSell,buildAt,branch,cycle,buyUpgrade};
+  return {refresh,close,cancelSell,holdSell,selectAt,branch,cycle,buyUpgrade};
 }

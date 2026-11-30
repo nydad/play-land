@@ -315,7 +315,7 @@ export function makeScreens(overlay, game, api) {
         entry('target','겨냥 바꾸기','겨냥 버튼(T)을 누를 때마다 곳간에 가까운 적, 최대 체력이 높은 적, 초소에 가까운 적, 곳간에서 먼 적 순서로 바뀌어요.'),
         entry('evolve','수비 카드','카드마다 효과와 지속 시간이 적혀 있어요. 일시정지 메뉴의 내 카드에서 다시 볼 수 있어요.'),
         entry('fever','피버',feverFill+'. '+feverNotice()+'.'),
-        entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~8로 짓고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 부르고 Space로 폭격, F로 꿀단지, C로 나팔, V로 통나무를 써요. G로 빠르기를 바꾸고, Tab은 지도, Esc·P는 멈춤이에요.'));
+        entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~8로 초소 카드를 고르고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 부르고 Space로 폭격, F로 꿀단지, C로 나팔, V로 통나무를 써요. G로 빠르기를 바꾸고, Tab은 지도, Esc·P는 멈춤이에요.'));
     } else if(which==='counter') counterChart(list);
     else if(which==='tower') {
       for(const family of TOWER_ORDER) {

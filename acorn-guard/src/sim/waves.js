@@ -219,7 +219,7 @@ export function chapter(c,initial,nextMod,nextChampions) {
     // v2: the hero steps to the barn door facing the new road (as a reload does), so the chapter gift
     // does not drain into whatever pad the last chapter ended on.
     const [hx,hz]=startPoint(c);
-    Object.assign(s.hero,{x:hx,z:hz,speed:0,moving:false,padPlotId:null,padDwell:0,armT:0});
+    Object.assign(s.hero,{x:hx,z:hz,speed:0,moving:false,padPlotId:null,padDwell:0,armT:0,swapTowerId:undefined,soldHere:undefined});
   }
   resetBurrows(c);
   c.chapterTick=c.tick;

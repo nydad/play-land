@@ -111,7 +111,7 @@ test('an unaffordable branch tap previews the card and shortfall, then U buys th
   const tower=s.towers[0], due=sim.towerInfo(tower.id).due;
   s.money=due-13;
   const root=new Element('section'),messages=[],previews=[];
-  const tray=makeTray(root,()=>s,command=>sim.cmd(command),null,(...args)=>previews.push(args),msg=>messages.push(msg));
+  const tray=makeTray(root,()=>s,command=>sim.cmd(command),(...args)=>previews.push(args),msg=>messages.push(msg));
   tray.refresh(s,sim);
   const button=root.find(n=>n.tag==='button' && n.classList.contains('ag-upgrade'));
   assert.equal(button.hidden,false);

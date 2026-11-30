@@ -11,7 +11,7 @@ import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES, TIERS, TIER_TRAIT, tierOf, tierName } from '../src/data/enemies.js';
 import { TOWERS, towerRoles } from '../src/data/towers.js';
-import { COIN, DT, FOOTPRINT, HIGH_GROUND, LOGROLL, MATCHUP, RALLY, SKILL_CHAPTER, WAVE } from '../src/data/constants.js';
+import { COIN, DT, FOOTPRINT, HIGH_GROUND, LOGROLL, MATCHUP, PAD, RALLY, SKILL_CHAPTER, WAVE } from '../src/data/constants.js';
 import { initWorld, coverage } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, thresholds, releaseReinforcements } from '../src/sim/enemies.js';
 import { hit, payload } from '../src/sim/combat.js';
@@ -812,8 +812,8 @@ test('v2.1.1 nearTowers: standing next to a plot or its tower opens it from any 
 });
 
 // The sheet must not flash open while the hero runs past plots (PAD.nearSlow, PAD.passDwell).
-test('v2.1.1 nearTowers: running past a plot opens nothing; stopping beside it opens it', () => {
-  const sim = createSim({ seed: 1, nearTowers: true, manualUpgrade: true }), s = sim.state;
+test('running past a plot opens nothing; stopping for the arm time builds the advised tower', () => {
+  const sim = createSim({ seed: 1, nearTowers: true, manualUpgrade: true, autoBuild:true }), s = sim.state;
   ok(sim, { type: 'skipIntro' });
   // z = -12 passes 0.5 m from N3 through open ground from x = -6 to 2.
   Object.assign(s.hero, { x: -6, z: -12 });
@@ -822,10 +822,85 @@ test('v2.1.1 nearTowers: running past a plot opens nothing; stopping beside it o
   for (let i = 0; i < 60; i++) { sim.step(DT); if (s.hero.padPlotId) seen.add(s.hero.padPlotId); }
   assert.ok(s.hero.x > 1, 'the hero ran the whole line: ' + s.hero.x);
   assert.deepEqual([...seen], []);
+  assert.equal(s.towers.length,0);
   sim.setMove(0, 0);
   Object.assign(s.hero, { x: -2, z: -12 });
-  for (let i = 0; i < 10; i++) sim.step(DT);
+  for (let i = 1; i < Math.ceil(PAD.arm/DT); i++) sim.step(DT);
   assert.equal(s.hero.padPlotId, 'N3');
+  assert.equal(s.towers.length,0);
+  const family=recommendedBuild(sim.buildOptions('N3'),s), wallet=s.money;
+  sim.step(DT);
+  assert.deepEqual(s.towers.map(t=>t.type),[family]);
+  assert.equal(s.money,wallet-TOWERS[family].baseCost);
+});
+
+test('a first-visit swap refunds the whole price; leaving gives the tower its regular sale price',()=>{
+  const sim=createSim({nearTowers:true,manualUpgrade:true,autoBuild:true}),s=sim.state;
+  ok(sim,{type:'skipIntro'});
+  const p=s.plots.find(p=>p.id==='N3'), select=family=>sim.cmd({type:'select',plotId:p.id,family});
+  Object.assign(s.hero,{x:p.x,z:p.z});
+  s.money=TOWERS.sling.baseCost;
+  for(let i=0;i<(PAD.arm+PAD.buildGrace+.1)/DT;i++) sim.step(DT);
+  const first=s.towers[0];
+  assert.equal(first.type,'sling');
+  const next=TOWERS.cannon.baseCost;
+  s.money=next-first.invested-1;
+  assert.equal(sim.buildOptions(p.id).find(o=>o.family==='cannon').shortfall,1);
+  assert.deepEqual(select('cannon'),{ok:false,reason:'money'});
+  assert.equal(p.towerId,first.id);
+  s.money++;
+  assert.ok(select('cannon').ok);
+  assert.deepEqual([s.money,s.towers.length,s.towers[0].type],[0,1,'cannon']);
+  assert.equal(sim.drainEvents().find(e=>e.type==='sell').refund,first.invested);
+  assert.ok(select('sling').ok);
+  assert.equal(s.money,next-first.invested);
+  [s.hero.x,s.hero.z]=MAP.heroStart; sim.step(DT);
+  assert.equal(s.hero.swapTowerId,undefined);
+  Object.assign(s.hero,{x:p.x+1.5,z:p.z}); sim.step(.2);
+  assert.deepEqual(select('cannon'),{ok:false,reason:'occupied'});
+  const before=s.money;
+  ok(sim,{type:'sell',plotId:p.id});
+  assert.equal(s.money,before+Math.floor(first.invested*PAD.refund));
+  sim.step(.25); sim.step(.25);
+  assert.equal(p.towerId,null,'selling does not immediately rebuild the tower');
+});
+
+test('stopping plants the orchard tree and builds the advised hill tower with its longer range',()=>{
+  const sim=createSim({mode:'endless',nearTowers:true,manualUpgrade:true,autoBuild:true}),s=sim.state;
+  ok(sim,{type:'skipIntro'});
+  for(const p of [s.plots.find(p=>p.orchard),s.plots.find(p=>p.high)]) {
+    Object.assign(s.hero,{x:p.x,z:p.z});
+    const cards=sim.buildOptions(p.id), family=recommendedBuild(cards,s);
+    const card=cards.find(o=>o.family===family), wallet=s.money;
+    sim.step(.25); sim.step(.25);
+    const tower=s.towers.find(t=>t.id===p.towerId);
+    assert.equal(tower.type,p.orchard?'tree':family);
+    assert.equal(sim.towerInfo(tower.id).range,card.range);
+    if (p.high) assert.ok(card.range>TOWERS[family].levels[0].range);
+    assert.equal(s.money,wallet-card.cost);
+  }
+});
+
+test('an empty plot remembers its card across visits and a checkpoint',()=>{
+  const settings={mode:'endless',nearTowers:true,manualUpgrade:true,autoBuild:true};
+  const sim=createSim(settings),s=sim.state,p=s.plots.find(p=>p.id==='N3');
+  ok(sim,{type:'skipIntro'});
+  s.money=0;
+  Object.assign(s.hero,{x:p.x,z:p.z}); sim.step(.2);
+  ok(sim,{type:'select',plotId:p.id,family:'cannon'});
+  [s.hero.x,s.hero.z]=MAP.heroStart; sim.step(.25);
+  ok(sim,{type:'ready'});
+  const loaded=createSim({...settings,save:sim.save()});
+  for(const game of [sim,loaded]) {
+    const state=game.state, plot=state.plots.find(q=>q.id===p.id);
+    assert.equal(plot.selectedFamily,'cannon');
+    assert.equal(state.plots.find(q=>q.id==='N2').selectedFamily,undefined);
+    state.money=TOWERS.cannon.baseCost;
+    Object.assign(state.hero,{x:plot.x,z:plot.z});
+    game.step(.25); game.step(.25);
+    assert.equal(state.towers.find(t=>t.id===plot.towerId).type,'cannon');
+    assert.equal(state.money,0);
+  }
 });
 
 // Review of v2.1.1: building with the hero on the plot used to shut him inside the new tower for good.
@@ -851,7 +926,7 @@ test('v2.1.1 nearTowers: building while standing on the plot steps the hero out 
 
 // The in-game bot (?bot=, the dock) on a nearTowers sim stands inside the ring and keeps building.
 test('v2.1.1 nearTowers: a bot on a game sim still builds and upgrades', () => {
-  const sim = createSim({ seed: 3, nearTowers: true, manualUpgrade: true }), s = sim.state, bot = createBot(sim, { skill: 'normal' });
+  const sim = createSim({ seed: 3, nearTowers: true, manualUpgrade: true, autoBuild:true }), s = sim.state, bot = createBot(sim, { skill: 'normal' });
   for (let i = 0; i < 60 * 60 * 4; i++) { bot.tick(DT); sim.step(DT); }
   assert.ok(s.towers.length >= 5, 'towers ' + s.towers.length);
   assert.ok(s.towers.some(t => t.level >= 2), 'upgrades');

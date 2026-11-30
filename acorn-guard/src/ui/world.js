@@ -199,7 +199,7 @@ export function makeWorld(layer, tray, safe, project) {
       const n=tagAt(near.length);
       // Lv5 pads are everywhere late in the game: a short tag, the full hint only right next to it.
       const close=(p.x-s.hero.x)**2+(p.z-s.hero.z)**2<=16;
-      let tag=p.orchard ? '+ 나무 터' : p.high ? '+ 언덕 터' : '+ 짓기';
+      let tag=p.orchard ? '+ 나무 터' : p.high ? '+ 언덕 터' : '+ 터';
       // Up close show the next purchase. A distant mark shows the paid star count.
       if(info?.level===5 && info.starCost!=null) tag=close?'별 강화 ★'+(info.starLevel+1)+' · '+info.starDue:'★'+info.starLevel;
       else if(info?.family==='tree' && info.level===5) tag='★'+info.starLevel+' · 다 자랐어요';

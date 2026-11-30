@@ -154,6 +154,7 @@ function boot() {
     if (dockTouched || botSkill || speed !== 1) sim.state.run.practice = true;
     dockTouched = false;
     bot = botSkill ? createBot(sim, { skill: botSkill }) : null;
+    if (bot) sim.cmd({type:'autoBuild',on:false});
     paused = onTitle = false;
     saves.setRunning(!sim.state.run.practice, sim.state.mode);
     document.body.classList.remove('quick-resume');
@@ -179,7 +180,7 @@ function boot() {
   function fresh(mode, fromChapter) {
     const request=++startRequest;
     // holdIntro: a chapter starts when the player confirms its briefing; a bot runs unattended.
-    const options = { seed: seed(), runId: newRunId(), difficulty: 'normal', mode, manualUpgrade: true, nearTowers: true, holdIntro: !botSkill,
+    const options = { seed: seed(), runId: newRunId(), difficulty: 'normal', mode, manualUpgrade: true, nearTowers: true, autoBuild: true, holdIntro: !botSkill,
       practice: params.has('chapter') || botRun || dockTouched || speed !== 1 };
     return enter(mode === 'story' && fromChapter ? practiceSim(fromChapter, options) : createSim(options),request);
   }
@@ -269,6 +270,7 @@ function boot() {
       botSkill = on ? skillOf(skill) : null;
       if (on && !createBot) await loadBot();
       bot = sim && botSkill ? createBot(sim, { skill: botSkill }) : null;
+      sim?.cmd({type:'autoBuild',on:!bot});
       sim?.setMove(0, 0);
     },
     state() { practice(); return sim?.state ?? null; },

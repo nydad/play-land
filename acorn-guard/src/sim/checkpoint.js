@@ -61,7 +61,7 @@ function savedBoard(c) {
       overdrive:t.overdrive,buildT:t.buildT,
       dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,cooldown:towerMemory(c,t).cooldown,pulses:towerMemory(c,t).pulses,
       chapterDamage:towerMemory(c,t).chapterDamage })),
-    plots:s.plots.map(p=>({id:p.id,towerId:p.towerId,paid:p.paid,payCarry:p.payCarry})),
+    plots:s.plots.map(p=>({id:p.id,towerId:p.towerId,paid:p.paid,payCarry:p.payCarry,...(p.selectedFamily && {selectedFamily:p.selectedFamily})})),
   };
 }
 // Spins commit the entire purchase (including its branch and prior pad payments) to
@@ -194,6 +194,8 @@ function validateCheckpoint(c,cp) {
   const plots=new Map();
   for (const p of cp.plots) {
     need(sites.has(p.id) && !plots.has(p.id) && whole(p.paid) && num(p.payCarry) && p.payCarry<1);
+    if (p.selectedFamily!==undefined) need(p.towerId===null && cp.unlocked.includes(p.selectedFamily) &&
+      (!hasOrchard || !!sites.get(p.id).orchard===(p.selectedFamily==='tree')));
     plots.set(p.id,p);
   }
   need(Array.isArray(cp.towers) && cp.towers.filter(t=>t.type==='tree').length<=TOWERS.tree.limit);
@@ -340,13 +342,14 @@ export function restore(c,cp,reason,from) {
   // Rules-12 saves can contain charge earned before the barrage is learned.
   const ult=s.chapter>=SKILL_CHAPTER.ult ? cp.hero.ult : 0;
   Object.assign(s.hero,{...cp.hero,x,z,yaw:0,speed:0,moving:false,xpNext:xpNext(c,cp.hero.level),ult,ultReady:ult>=1,
-    casting:0,throwT:99,padPlotId:null,padDwell:0,armT:0,stage:stageFor(cp.hero.level),rallyT:0,logCdMax:LOGROLL.cooldown});
+    casting:0,throwT:99,padPlotId:null,padDwell:0,armT:0,swapTowerId:undefined,soldHere:undefined,stage:stageFor(cp.hero.level),rallyT:0,logCdMax:LOGROLL.cooldown});
   c.savedOffer=cp.perks.offer ?? null;
   c.deferOpeningOffer=false;
   s.perks={...clone(cp.perks),offer:null}; s.suspended=null;
   for (const row of cp.plots) {
     const p=c.plotById.get(row.id);
     p.towerId=row.towerId; p.paid=row.paid; p.payCarry=row.payCarry; p.open=s.mode==='endless'||p.chapter<=s.chapter;
+    p.selectedFamily=row.selectedFamily;
   }
   refresh(c); s.hero.honeyCdMax=honeyCooldown(c); s.hero.rallyCdMax=rallyCooldown(c);
   for (const saved of cp.towers) {

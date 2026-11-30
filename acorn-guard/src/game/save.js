@@ -19,7 +19,7 @@ function parseEntry(raw, mode, runId) {
     const save = JSON.parse(raw);
     if (!save) return null;
     if (save.v === 1 && Number.isInteger(save.rules) && save.rules >= 0 && save.rules < RULES_VERSION) return LEGACY;
-    const sim = createSim({ save, runId, manualUpgrade: true, holdIntro: true, nearTowers: true });
+    const sim = createSim({ save, runId, manualUpgrade: true, holdIntro: true, nearTowers: true, autoBuild: true });
     if (sim.state.mode !== mode) return null;
     return { sim, checkpoint: save.checkpoints.wave ?? save.checkpoints.chapter,
       mvp: save.mvp == null ? undefined : normalizeMvpRows(save.mvp) };

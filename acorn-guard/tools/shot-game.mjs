@@ -110,6 +110,34 @@ async function captureCompactMap(page) {
     await capture(page, 'compact-start-'+width);
     if (!frame.barn || !frame.mouth || !frame.sign || !['N3','T1'].every(id=>frame.plots.includes(id))) framingFailures.push(width);
   }
+  // Hold the opening wallet just short, then fund the same visit. Both sheets
+  // stay on screen long enough to review at portrait and landscape sizes.
+  const wallet=await page.evaluate(()=>{
+    const sim=window.acornDock.sim, s=sim.state, saved=s.money;
+    const p=s.plots.find(p=>p.id===sim.recommendPlotId());
+    s.money=90;
+    Object.assign(s.hero,{x:p.x,z:p.z});
+    sim.setMove(0,0); sim.step(.25); sim.step(.25);
+    if(p.towerId) throw Error('Unaffordable tower was built');
+    return saved;
+  });
+  for(const sheet of ['build','swap']) {
+    if(sheet==='swap') await page.evaluate(money=>{
+      const sim=window.acornDock.sim;
+      sim.state.money=money; sim.step(1/60);
+      if(!sim.state.hero.swapTowerId) throw Error('Stopping did not build the tower');
+    },wallet);
+    const tray=page.locator('.ag-tray.open');
+    for(const [width,height] of [[390,844],[740,360]]) {
+      await page.setViewportSize({width,height});
+      await tray.locator('.ag-build-card[aria-pressed="true"]').waitFor();
+      if(sheet==='build') await tray.locator('.ag-build-card[aria-pressed="true"] .ag-reason').waitFor();
+      else await tray.getByRole('button',{name:/강화/}).waitFor();
+      if(await tray.getByRole('button',{name:/짓기/}).count()) throw Error('Unexpected build button');
+      await delay(400);
+      await capture(page,'compact-'+sheet+'-sheet-'+width);
+    }
+  }
   await page.setViewportSize({width:390,height:844});
   for (const level of [1,2]) {
     await page.evaluate(async level => {
@@ -118,9 +146,9 @@ async function captureCompactMap(page) {
       const angle=Math.atan2(orchard.padX-orchard.x,orchard.padZ-orchard.z);
       s.hero.x=orchard.x+1.55*Math.sin(angle);
       s.hero.z=orchard.z+1.55*Math.cos(angle);
-      sim.step(.25);
-      const cmd=level===1 ? {type:'build',family:'tree'} : {type:'upgrade'};
-      if (!sim.cmd({...cmd,plotId:'T1'}).ok) throw new Error('Orchard interaction failed');
+      sim.step(.25); sim.step(.25);
+      if (level===2) sim.cmd({type:'upgrade',plotId:'T1'});
+      if (!s.towers.some(t=>t.id===orchard.towerId && t.type==='tree' && t.level===level)) throw new Error('Orchard interaction failed');
       [s.hero.x,s.hero.z]=MAP.heroStart;
       sim.step(.25);
     },level);
@@ -145,8 +173,9 @@ async function captureCompactMap(page) {
         const angle=Math.atan2(pad.padX-pad.x,pad.padZ-pad.z);
         s.hero.x=pad.x+1.55*Math.sin(angle); s.hero.z=pad.z+1.55*Math.cos(angle);
         sim.setMove(0,0);
-        sim.step(.25);
-        if (!sim.cmd({type:'build',plotId:id,family}).ok) throw new Error('Could not build on '+id);
+        sim.step(.15);
+        sim.cmd({type:'select',plotId:id,family}); sim.step(.25);
+        if (!s.towers.some(t=>t.id===pad.towerId && t.type===family)) throw new Error('Could not build on '+id);
         if (!sim.cmd({type:'nextChapter'}).ok) throw new Error('Chapter transition failed');
         sim.cmd({type:'skipIntro'});
       }
@@ -400,12 +429,12 @@ async function captureDensity(page) {
     data.stopAt=0;
     data.blast=data.multi=null;
     const render=dock.view.render;
-    let built=false;
+    let selected=false;
     dock.view.render=()=>{
       render();
       const s=dock.state();
-      if (!built && s.hero.padPlotId==='N3') built=dock.sim.cmd({type:'build',plotId:'N3',family:'cannon'}).ok;
-      if (built && s.towers[0]?.level===1) dock.sim.cmd({type:'upgrade',plotId:'N3'});
+      if (!selected && s.hero.padPlotId==='N3') selected=dock.sim.cmd({type:'select',plotId:'N3',family:'cannon'}).ok;
+      if (s.towers[0]?.type==='cannon' && s.towers[0].level===1) dock.sim.cmd({type:'upgrade',plotId:'N3'});
       if (s.towers[0]?.level>=2 && s.hero.x>s.plots.find(p=>p.id==='N3').padX-1.7) dock.ui.move.x=-1;
       else dock.ui.move.x=0;
       if (!data.keepOffer && s.phase==='perk') dock.sim.cmd({type:'pickPerk',offerId:s.perks.offer.id,index:0});

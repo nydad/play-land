@@ -220,43 +220,46 @@ test('the boss banner stays visible while a card holds the field and tracks the 
   hud.reset();assert.equal(pill.hidden,true);
 });
 
-test('a walk-up selects the advised tower, lets you switch freely and buys once', t => {
+test('a walk-up builds the highlighted card, lets you swap, then upgrades normally', t => {
   setupDom(t);
-  const sim=createSim({seed:7,manualUpgrade:true}), s=sim.state;
+  const sim=createSim({seed:7,manualUpgrade:true,nearTowers:true,autoBuild:true}), s=sim.state;
   sim.cmd({type:'skipIntro'});
-  s.hero.padPlotId=sim.recommendPlotId();
+  const p=s.plots.find(p=>p.id===sim.recommendPlotId());
+  Object.assign(s.hero,{x:p.x,z:p.z});
+  sim.step(.15);
   s.unlocked.push('mirror');
   const root=new Element('section'), range=[];
-  const tray=makeTray(root,()=>s,cmd=>sim.cmd(cmd),assert.fail,(...args)=>range.push(args));
+  const tray=makeTray(root,()=>s,cmd=>sim.cmd(cmd),(...args)=>range.push(args));
   const choices=sim.buildOptions(s.hero.padPlotId);
   const advised=choices.find(o=>o.family===recommendedBuild(choices,s));
   tray.refresh(s,sim);
-  const buy=root.querySelector('.ag-build-confirm'), cards=root.querySelector('.ag-build-list').children;
-  assert.equal(buy.textContent,'짓기 · '+advised.cost);
+  const cards=root.querySelector('.ag-build-list').children;
+  assert.equal(root.querySelector('.ag-build-confirm'),undefined);
   assert.equal(cards[choices.indexOf(advised)].getAttribute('aria-pressed'),'true');
   assert.deepEqual(range.at(-1),[s.hero.padPlotId,advised.range]);
   const mirror=choices.find(o=>o.family==='mirror'), option=cards[choices.indexOf(mirror)];
   assert.equal(mirror.heatTime,TOWERS.mirror.levels[0].beam.rampTime);
   assert.equal(option.querySelector('.ag-role').textContent,mirrorAdvice(mirror.heatTime));
-  option.click();
-  tray.refresh(s,sim);
-  assert.equal(s.towers.length,0);
-  assert.equal(option.getAttribute('aria-pressed'),'true');
-  tray.close(true); tray.refresh(s,sim);
-  assert.equal(root.querySelector('.ag-build-list').children[choices.indexOf(mirror)].getAttribute('aria-pressed'),'true');
   const money=s.money;
-  buy.click(); buy.click();
+  sim.step(.25);
+  assert.equal(s.towers[0].type,advised.family);
+  tray.refresh(s,sim);
+  assert.match(option.getAttribute('aria-label'),/초소 바꾸기/);
+  option.click(); option.click();
   assert.equal(s.money,money-mirror.cost);
   assert.equal(s.towers.length,1);
   tray.refresh(s,sim);
   const info=sim.towerInfo(s.towers[0].id);
   assert.equal(info.heatTime,mirror.heatTime);
-  assert.ok(root.querySelector('.ag-tower-stats').firstChild.textContent.replaceAll('\u00a0',' ').includes(mirrorAdvice(info.heatTime)));
-  assert.equal(buy.hidden,true);
-  const upgrade=root.find(n=>n.tag==='button' && n.classList.contains('ag-upgrade'));
-  assert.equal(upgrade.textContent,'강화 · '+info.nextCost);
-  upgrade.click();
+  assert.equal(option.getAttribute('aria-pressed'),'true');
+  const firstUpgrade=root.querySelector('.ag-swap-upgrade');
+  assert.equal(firstUpgrade.textContent,'강화 · '+info.nextCost);
+  firstUpgrade.click();
   assert.equal(s.towers[0].level,2);
+  tray.refresh(s,sim);
+  assert.equal(root.querySelector('.ag-build-list'),undefined);
+  assert.ok(root.querySelector('.ag-tower-stats').firstChild.textContent.replaceAll('\u00a0',' ').includes(mirrorAdvice(info.heatTime)));
+  const upgrade=root.find(n=>n.tag==='button' && n.classList.contains('ag-upgrade'));
   s.money=100000;
   tray.refresh(s,sim);upgrade.click();
   tray.refresh(s,sim);assert.equal(upgrade.textContent,'강화 · '+sim.towerInfo(s.towers[0].id).due.toLocaleString('ko-KR'));upgrade.click();
@@ -283,10 +286,13 @@ test('a walk-up selects the advised tower, lets you switch freely and buys once'
   assert.equal(strongLine(['swarm','armored']),'떼·갑옷에 강해요');
 });
 
-test('an untouched build button follows the ribbon when acorns make the first defender affordable',t=>{
+test('the selected card shows its shortfall and waits for the acorns while the hero stands still',t=>{
   setupDom(t);
-  const sim=createSim({manualUpgrade:true}),s=sim.state;
-  sim.cmd({type:'skipIntro'});s.hero.padPlotId=sim.recommendPlotId();
+  const sim=createSim({manualUpgrade:true,nearTowers:true,autoBuild:true}),s=sim.state;
+  sim.cmd({type:'skipIntro'});
+  const p=s.plots.find(p=>p.id===sim.recommendPlotId());
+  Object.assign(s.hero,{x:p.x,z:p.z});
+  sim.step(.15);
   const root=new Element('section'),tray=makeTray(root,()=>s,cmd=>sim.cmd(cmd));
   for(const [money,family] of [[0,'cannon'],[100,'sling']]) {
     s.money=money;tray.refresh(s,sim);
@@ -294,8 +300,37 @@ test('an untouched build button follows the ribbon when acorns make the first de
     const choice=root.querySelector('.ag-build-list').children[i];
     assert.equal(choice.getAttribute('aria-pressed'),'true');
     assert.equal(choice.querySelector('.ag-build-ribbon').hidden,false);
-    assert.equal(root.querySelector('.ag-build-confirm').disabled,!money);
+    assert.equal(choice.querySelector('.ag-reason').hidden,!!money);
   }
+  const i=sim.buildOptions(p.id).findIndex(o=>o.family==='cannon');
+  const cannon=root.querySelector('.ag-build-list').children[i], cost=TOWERS.cannon.baseCost;
+  cannon.click();
+  tray.close(); tray.refresh(s,sim);
+  assert.equal(cannon.getAttribute('aria-pressed'),'true');
+  assert.equal(cannon.querySelector('.ag-reason').textContent,'도토리 '+(cost-s.money)+'개 더');
+  sim.step(.25); sim.step(.25);
+  assert.equal(p.towerId,null);
+  s.money=cost;
+  sim.step(DT);
+  assert.deepEqual([s.towers[0].type,s.money],['cannon',0]);
+});
+
+test('walking away and coming back opens the regular Lv1 upgrade and hold-to-sell sheet',t=>{
+  setupDom(t);
+  const sim=createSim({nearTowers:true,manualUpgrade:true,autoBuild:true}),s=sim.state;
+  sim.cmd({type:'skipIntro'});
+  const p=s.plots.find(p=>p.id==='N3'),root=new Element('section');
+  const tray=makeTray(root,()=>s,cmd=>sim.cmd(cmd));
+  Object.assign(s.hero,{x:p.x,z:p.z});
+  sim.step(.25); sim.step(.15);
+  tray.refresh(s,sim);
+  assert.ok(root.querySelector('.ag-build-list'));
+  [s.hero.x,s.hero.z]=sim.map.heroStart; sim.step(DT); tray.refresh(s,sim);
+  assert.ok(root.inert);
+  Object.assign(s.hero,{x:p.x+1.5,z:p.z}); sim.step(.15); tray.refresh(s,sim);
+  assert.equal(root.querySelector('.ag-build-list'),undefined);
+  assert.match(root.querySelector('.ag-sell').firstChild.textContent,/꾹 눌러 팔기/);
+  assert.equal(s.towers[0].level,1);
 });
 
 test('a mirror heat card shortens the time shown on its build option', () => {

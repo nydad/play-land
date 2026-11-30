@@ -99,7 +99,7 @@ function candidates(c) {
     lines.push('두더지 왕이 초소를 들쑤셔요! 가서 쫓아요');
   else if (s.towers.some(t=>t.stunned||t.disabled)) lines.push('초소가 기절했어요! 곁에 가서 깨워요');
   if (s.bosses.length && !lines.length) lines.push(s.bosses.some(b=>b.type==='bear')?STORY.bearRule:STORY.bossRule);
-  if (!s.towers.length) lines.push('빈 터 옆에 서서 초소를 세워요');
+  if (!s.towers.length) lines.push('빈 터 옆에 잠깐 멈춰요');
   // v2: crows are slipping through. Point at the pad beside their road, or at the air towers.
   const air=recentAirLeak(c);
   if (air) lines.push(skyPlot(c,air.path) ? '날아서 빠져나갔어요 — 그 길 빈 터에 새총·벌집을 세워요'

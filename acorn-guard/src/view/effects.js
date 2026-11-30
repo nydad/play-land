@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Layers, place, pose, between } from './instances.js';
 import { FEEL, HIT_PARTICLES, PARTICLE_PROFILE } from './feel.js';
 import { HERO } from '../data/constants.js';
+import { CHAPTERS } from '../data/chapters.js';
 
 const TAU = Math.PI * 2,
   rand = Math.random;
@@ -456,7 +457,7 @@ export class Effects {
     }
   }
   weather(s, dt, focus) {
-    if (s.chapter === 5 || s.mode === 'endless') {
+    if (CHAPTERS[s.chapter-1]?.weather === 'snow' || s.mode === 'endless') {
       this.snowCarry = (this.snowCarry || 0) + dt * 15;
       while (this.snowCarry >= 1) {
         this.snowCarry--;

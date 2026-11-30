@@ -3,6 +3,7 @@ import { hz } from './synth.js';
 const chapters = [
   { transpose: 0, bpm: 106 }, { transpose: 2, bpm: 110 }, { transpose: -3, bpm: 112 },
   { transpose: 5, bpm: 115 }, { transpose: 7, bpm: 118 },
+  { transpose: 3, bpm: 120 }, { transpose: -2, bpm: 122 }, { transpose: 7, bpm: 124 },
 ];
 // Bass, two pad notes and five melody tones. Keep the upper voices close as the
 // harmony moves. The boss answer starts and resolves on B minor (D's relative minor).

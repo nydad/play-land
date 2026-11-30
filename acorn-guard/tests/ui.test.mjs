@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Feel, FEEL } from '../src/view/feel.js';
+import { createScore } from '../src/audio/music.js';
+import { hz } from '../src/audio/synth.js';
 import { createSim } from '../src/sim/index.js';
 import { TOWERS } from '../src/data/towers.js';
 import { makeTray, TARGETS, mirrorAdvice } from '../src/ui/tray.js';
@@ -290,5 +292,19 @@ test('boss and jackpot kicks respect shake and reduced motion settings', () => {
       feel.update(1/60);
       assert.equal(Math.hypot(feel.x, feel.z, feel.roll) > 0, shake && !reduced);
     }
+  }
+});
+
+test('the winter stages retain snow and play their own key and tempo',()=>{
+  assert.deepEqual(CHAPTERS.filter(ch=>ch.weather==='snow').map(ch=>ch.id),[5,6,7,8]);
+  for (const [stage,transpose,bpm] of [[6,3,120],[7,-2,122],[8,7,124]]) {
+    const tones=[];
+    const score=createScore({ctx:{state:'running',currentTime:0},bus:()=>({}),clear(){},
+      instrument:()=>({tone:(freq,seconds)=>tones.push([freq,seconds])})});
+    score.setMode('calm',false,stage);
+    try { score.run(true); } finally { score.run(false); }
+    assert.equal(tones[0][0],hz(62+transpose));
+    // The scheduler eases from the opening tempo into the selected stage.
+    assert.ok(Math.abs(tones[0][1]-(0.68*60/106+0.32*60/bpm)*3.8)<1e-8);
   }
 });

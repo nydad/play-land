@@ -5,7 +5,7 @@
 - **반영**은 구현, 당시 납품 또는 작업 규칙에 근거가 있다는 뜻이다. 재미·실기 성능·공개 배포의 확인 주체와 남은 검수는 따로 적었다.
 - **다른 요구로 대체**는 뒤의 ID가 가리키는 요구 또는 결정을 따른다. 한 발언에 여러 요구가 있으면 바뀐 부분만 명시했다. **범위 밖**에는 이전 세션의 마감·진행 질문도 보존한다.
 - U1·U2는 로컬 Claude의 `u1.md`·`u2.md`, U3는 Codex에 전달한 `u3-codex.md`, U4는 Claude에 전달한 `u4-claude.md`의 발언 순서다. Z는 UTC, U4 시각은 한국 시각이다. 객관식 원문에는 당시 질문·선택지·선택 답을 모두 실었다.
-- 영문으로 된 기존 ID는 클라우드 인계 JSON의 89개 ID다. H는 인계 문서에만 남은 발언 또는 같은 발언의 다른 채록이다. JSON의 말줄임·영문 요약도 보존했다. 구현과 확인 열의 링크는 바로 아래 주제의 근거를 가리킨다.
+- 영문으로 된 기존 ID는 클라우드 인계 JSON의 89개 ID다. H는 인계 문서에만 남은 발언 또는 같은 발언의 다른 채록이다. JSON의 말줄임·영문 요약도 보존했다. 구현과 확인 열에서 해당 코드·검사·절차로 이동할 수 있다. 한 발언에서 따로 확인할 선택은 같은 ID 뒤에 소문자를 붙였다.
 
 
 ## 정한 것과 이유
@@ -26,6 +26,8 @@
 
 ## 작업과 배포 규칙
 
+D-01~04의 출처는 11월 30일 리드의 `DECISIONS.md`다. D-04는 리드가 기록한 일정이고, D-05는 이번 문서 정리 의뢰의 소유자 원문이다.
+
 - **D-01 · 11/30 14:40 KST · 반영** — “개발 속도도 고려해서 astra 6.2 xhigh로 개발 및 검토 해 앞으로”. Claude Opus 5.5가 리드하고 Codex Astra 6.2 xhigh가 개발·검토를 맡는다. 이미 시작한 Sol 작업은 그대로 마쳤다. 앞선 감시는 14:01에 종료했다. 영역별 반영 커밋은 [이력](HISTORY.md)에 있다.
 - **D-02 · 11/30 16시대 KST · 반영** — “작업 완료되면 너가 최종 검수자로서 역할해야해”. 리드가 규칙·자료 검사, 운영 빌드, 한국어 문구, 휴대폰 두 방향, 짧은 스테이지 검사와 배포 주소를 확인한다. 오너가 3.0.0을 직접 플레이한다.
 - **D-03 · 11/30 · 반영** — “하라는건 해야해 ... 오버하지말라”, “맥락 흔들리지말고”. 요청된 세부 개선에 집중하고 성능을 영역별로 점검한다. [성능 근거](#check-성능) 같은 씨앗의 결과를 보존하고 긴 봇 전수 반복은 생략한다. 참치랜드는 허브 진입만 확인한다. 공개 전 남은 절차는 [TODO](../TODO.md)에 둔다.
@@ -37,19 +39,25 @@
 
 | 확인 항목 | 구현·기록 | 검사 | 확인 방법 |
 | --- | --- | --- | --- |
-| <a id="check-기획"></a>기획 | [hero.js](../src/art/hero.js) · [index.js](../src/sim/index.js) | [sim.test.mjs](../tests/sim.test.mjs) | 대장을 움직여 줍고 지으며 곳간을 지킨다. 이전 기획의 §게임 설계 연구에는 슬롯바운드의 성장 선택, Kingdom Rush의 전문화, 압박·휴식과 적 전조의 참고 자료가 있다. 재미와 총 이용 시간은 첫 완주·재도전·무한 플레이를 나눠 기록한다. |
+| <a id="check-기획"></a>기획 | [hero.js](../src/art/hero.js) · [sim/index.js](../src/sim/index.js) | [sim.test.mjs](../tests/sim.test.mjs) | 대장을 움직여 줍고 지으며 곳간을 지킨다. [이전 기획의 게임 설계 연구](archive/v3-plan.md#게임-설계-연구)에는 슬롯바운드의 성장 선택, Kingdom Rush의 전문화, 압박·휴식과 적 전조의 참고 자료가 있다. 재미와 총 이용 시간은 첫 완주·재도전·무한 플레이를 나눠 기록한다. |
 
 | ID | 날짜 · 출처 | 원문 | 상태 | 구현과 확인 |
 | --- | --- | --- | --- | --- |
 | `U1-01` | 2026-11-27 08:52:32.706Z · u1.md | 디렉토리 보면 튜나랜드라는 게임있거든 저 디자인 구성 느낌으로 이제는 타워디팬스 관련 게임 만들고싶거든 광고같은대서 많이 나오는류로 할려고 하는데, 게임공학적 타워디팬스시뮬레이터 같은 게임 잘 벤치마킹하고 뭔가 바쁘게 움직이고 타워를 잘 설계하는 방식으로 게임을 즐길수있는 구조로 게임을 만들어줘 제목은 너가 주제도 정하고 그 주제에맞게 네이밍도 잘 정해주고 너가 a부터 z까지 정말 케쥬얼하ㅇ고 재밌게 즐길수있는 총 플레이시간 1시간정도를 보장하는 완전게임을 만들어줘 codex를 sub-agent로 마음것 부리도록하고 테스트나 시뮬레이션 봇 테스트는 코드가 모두 완성되고 한번씩 하는 구조로 하고 테스트는 나한테 위임하는 방식으로 시간을 아끼는 방식으로 하면 좋을거같아. tuna-land 게임 만든 게임 구성 히스토리도 잘 찾아보고 어떤 형태로 하면 좋을지 잘 고민해봐 타격감이나 느낌 재미 쉴세없이 뭔가 하는 그 느낌적인 재미 모두 잡도록 해봐 찾아보면 좋은 레퍼런스와 그래픽 구성들 있을거야 | 반영 · 1시간 분량은 소유자 실측 대상이다. | [기획](#check-기획) · [편성](#check-편성) · [타격](#check-타격) · [검수](#check-검수) · [협업](#check-협업) |
+| `U1-01a` | 2026-11-27 08:52:32.706Z · u1.md | tuna-land 게임 만든 게임 구성 히스토리도 잘 찾아보고 | 반영 · 최초 기획의 참치랜드 비교와 §1 설계 기록 | [기획](#check-기획) |
+| `U1-01b` | 2026-11-27 08:52:32.706Z · u1.md | 총 플레이시간 1시간정도를 보장하는 | 반영 · 분량 목표. 첫 완주·추가 플레이를 나눠 소유자가 실측 | [편성](#check-편성) · [검수](#check-검수) |
 | `U1-06` | 2026-11-28 05:39:24.137Z · u1.md | 재밌는지 확인해봐 | 반영 | [기획](#check-기획) · [검수](#check-검수) |
 | `U2-01` | 2026-11-29 08:20:12.126Z · u2.md | todo list 분석해보고, 근본적인거부터 완전히 리뉴얼 가야겠어 디자인이나 전체적인 감은 좋은데 게임성자체가 너무 낮아서 완전 리뉴얼하려고해 일단 게임에 대해서 파악만 해놔봐 | 다른 요구로 대체 → U2-14 (전면 교체). 기존 게임 분석은 반영 | [기획](#check-기획) · [이력](#check-이력) |
 | `U2-02` | 2026-11-29 08:21:51.328Z · u2.md | 일단 맵이 4갈래 5갈래 되는게 게임요소로 아주 별로인거같아. 길이 차라리 길어진다던가 하는 구조로 기존 구조물이 버려지는 느낌나지 않게 하면 좋을거같고 업그레이드도 적당히 하다가 끝나는데 그것도 별론거같고. 지금부터 너가할일은 슬롯바운드라고 메가히트친 게임에 대해서 조사해봐 슬롯바운드 타워디팬스 버전으로 만들고싶거든 슬롯바운드가 왜 인기많은지 어떤 랜덤요소와 어떤 요소가 즐거움을 주는지 유사 게임은 있는지 시장조사와 게임공학적 분석검토를 많이해보고 도토리 디팬스 완전 리뉴얼을 기획하자 | 반영 · 조사·투자 보존은 반영. 계속 늘어나는 길은 다른 요구로 대체 → U3-09 | [기획](#check-기획) · [지도](#check-지도) · [별](#check-별) |
+| `U2-02a` | 2026-11-29 08:21:51.328Z · u2.md | 기존 구조물이 버려지는 느낌나지 않게 | 반영 · 초반 터가 뒤에 열린 굴의 적도 방어 | [지도](#check-지도) · [투자](#check-투자) |
+| `U2-02b` | 2026-11-29 08:21:51.328Z · u2.md | 슬롯바운드가 왜 인기많은지 어떤 랜덤요소와 어떤 요소가 즐거움을 주는지 | 반영 · 슬롯바운드 분석과 적용은 로컬 v3 기획 보관본 | [기획](#check-기획) · [별](#check-별) |
 | `U2-06` | 2026-11-29 08:41:10.143Z · u2.md | 게임 분석한거 기반으로 슬롯 도토리 디팬스 기획하고 asset등등도 새로추가할 각오로 슬롯 바운드를 깨부술만한 게임만들어줘 | 반영 · 전면 재제작은 다른 요구로 대체 → U2-14. 강화의 무작위성은 반영 | [기획](#check-기획) · [별](#check-별) |
 | `U2-09` | 2026-11-29 09:36:00.070Z · u2.md | 타워디팬스의 목적에 맞게 | 반영 | [기획](#check-기획) |
 | `U2-14` | 2026-11-29 10:29:23.704Z · u2.md | 무슨 게임인지 모르겠다 이게 기존 방식에서 룰렛 반응을 넣는 구조로 해주길 바란건데 무슨게임인지도 모르겠는 형태가 됐네 | 반영 | [기획](#check-기획) · [별](#check-별) |
 | `U2-37` | 2026-11-29 13:29:54.388Z · u2.md | 게임 공학을 잘연구해봐 | 반영 | [기획](#check-기획) |
 | `U3-03` | 2026-11-30 04:34:21.817Z · u3-codex.md | 목적은 간단해 도토리 수비대라는 게임의 완성이고 v3.0.0을 완성하는거야. 게임의 재미와 게임공학적인 요소를 너가 스스로 오너가되서 철저히 분석하고 요구사항에 맞는 재밌고 흥미진진한 게임을 만들어야해. 랜덤성과 슬롯이 돌아가서 대박이 터지는 도파민적인 요소를 추가해야하고 완전한 형태로 정리해서 main 브랜치에 v3.0.0 도토리 수비대를 완성시켜서 커밋하고 코드까지 깔끔하게 정리하는게 목적이야. 깃헙 page에 배포하고 play-land.web.app 에도 배포하는게 목적이야 참치랜드는 이미 완성된 게임이니까 건드리지 않아도되고 | 반영 · 3.0.0은 소유자 테스트판. 공개 릴리스는 다른 요구로 대체 → D-04 | [기획](#check-기획) · [별](#check-별) · [게시](#check-게시) |
+| `U3-03a` | 2026-11-30 04:34:21.817Z · u3-codex.md | 깃헙 page에 배포하고 play-land.web.app 에도 배포 | 반영 · 두 게시 대상과 절차 확정. 3.0.0 실서버 확인은 TODO | [게시](#check-게시) |
+| `U3-03b` | 2026-11-30 04:34:21.817Z · u3-codex.md | 참치랜드는 이미 완성된 게임이니까 건드리지 않아도되고 | 반영 · 허브의 게임 진입 점검만 수행 | [게시](#check-게시) · [협업](#check-협업) |
 | `U3-13` | 2026-11-30 04:48:18.782Z · u3-codex.md | 실제 개발 작업 들어가기전에 기획까지 완벽하게 진행해봐 먼저 | 반영 | [기획](#check-기획) · [이력](#check-이력) |
 | `U4-05` | 2026-11-30 13:58 KST · u4-claude.md | codex가 곧 todo list를 정리할거야 그걸 너가 총 평가하고 내 모든 요구사항들을 진짜로 잘 담고 있는지 내 요구사항들간에 모순은 없는지 체크해서 여러번 언급하고 있는 게임공학적으로 너가 스스로 '재미'를 정말 추구하는 형태로 도파민 터지면서 생각없이 쭉쭉 즐길수있는 그런 타워디팬스 게임 도토리수비대를 만들어줘야해 | 반영 | [기획](#check-기획) · [검수](#check-검수) · [이력](#check-이력) |
 | `v2.1-design-judgement` | 2026-11-29 07:01:37Z · 인계 JSON | 게임공학적 판단으로 더 견고하고 덜지루하고 재미 느끼게 | 반영 | [기획](#check-기획) |
@@ -61,9 +69,9 @@
 
 | 확인 항목 | 구현·기록 | 검사 | 확인 방법 |
 | --- | --- | --- | --- |
-| <a id="check-편성"></a>편성 | [chapters.js](../src/data/chapters.js) · [waves.js](../src/data/waves.js) · [targets.mjs](../tools/targets.mjs) | [data.test.mjs](../tests/data.test.mjs) · [practice.test.mjs](../tests/practice.test.mjs) | 8×6 이후 49번째부터 끝없는 숲이다. 각 스테이지에서 열린 굴, 적 조합, 보스, 1배속 소요 시간과 처치 수를 본다. 보통 봇의 독립 스냅숏 2씨앗 중앙값 합은 36.50분이다. |
-| <a id="check-난이도"></a>난이도 | [tuning.js](../src/data/tuning.js) · [screens.js](../src/ui/screens.js) · [stage-check.mjs](../tools/stage-check.mjs) | [practice.test.mjs](../tests/practice.test.mjs) · [v2.test.mjs](../tests/v2.test.mjs) | 단일 난이도로 시작해 1에서 실수를 회복하고 2에서 입구 얼음 샘·가시 폭탄 방치 시 두 번째 길로 새는지 본다. 숙련 봇은 대박 없이 16/16 스냅숏 통과. 연속 플레이와 스테이지별 체감은 소유자 확인 대상이다. |
-| <a id="check-밀도"></a>밀도 | [waves.js](../src/data/waves.js) · [enemies.js](../src/sim/enemies.js) · [targets.mjs](../tools/targets.mjs) | [data.test.mjs](../tests/data.test.mjs) · [sim.test.mjs](../tests/sim.test.mjs) | 1배속 보통 봇 분당 처치 중앙값은 첫 스테이지 331, 마지막 371. 동시에 300마리가 차면 굴에서 기다렸다가 나온다. 몰이 뒤 도토리를 주울 틈과 첫 처치 대기는 실기에서도 잰다. |
+| <a id="check-편성"></a>편성 | [data/chapters.js](../src/data/chapters.js) · [data/waves.js](../src/data/waves.js) · [targets.mjs](../tools/targets.mjs) | [data.test.mjs](../tests/data.test.mjs) · [practice.test.mjs](../tests/practice.test.mjs) | 8×6 이후 49번째부터 끝없는 숲이다. 각 스테이지에서 열린 굴, 적 조합, 보스, 1배속 소요 시간과 처치 수를 본다. 보통 봇의 독립 스냅숏 2씨앗 중앙값 합은 36.50분이다. |
+| <a id="check-난이도"></a>난이도 | [data/tuning.js](../src/data/tuning.js) · [ui/screens.js](../src/ui/screens.js) · [stage-check.mjs](../tools/stage-check.mjs) | [practice.test.mjs](../tests/practice.test.mjs) · [v2.test.mjs](../tests/v2.test.mjs) | 단일 난이도로 시작해 1에서 실수를 회복하고 2에서 입구 얼음 샘·가시 폭탄 방치 시 두 번째 길로 새는지 본다. 숙련 봇은 대박 없이 16/16 스냅숏 통과. 연속 플레이와 스테이지별 체감은 소유자 확인 대상이다. |
+| <a id="check-밀도"></a>밀도 | [data/waves.js](../src/data/waves.js) · [sim/enemies.js](../src/sim/enemies.js) · [targets.mjs](../tools/targets.mjs) | [data.test.mjs](../tests/data.test.mjs) · [sim.test.mjs](../tests/sim.test.mjs) | 1배속 보통 봇 분당 처치 중앙값은 첫 스테이지 331, 마지막 371. 동시에 300마리가 차면 굴에서 기다렸다가 나온다. 몰이 뒤 도토리를 주울 틈과 첫 처치 대기는 실기에서도 잰다. |
 
 | ID | 날짜 · 출처 | 원문 | 상태 | 구현과 확인 |
 | --- | --- | --- | --- | --- |
@@ -108,9 +116,9 @@
 
 | 확인 항목 | 구현·기록 | 검사 | 확인 방법 |
 | --- | --- | --- | --- |
-| <a id="check-지도"></a>지도 | [map.js](../src/data/map.js) · [world.js](../src/sim/world.js) · [roads.js](../src/view/roads.js) | [placement.test.mjs](../tests/placement.test.mjs) · [data.test.mjs](../tests/data.test.mjs) | 북·동·서·남 굴이 1~4에서 하나씩 열린다. 합류점 셋과 마지막 공용 줄기 50.4m, 공격 터 7+6+5+4+2개. Lv1 새총이 덮는 고유 도로 길이 중앙값은 첫 배치 +36.85%, 전체 개방 +32.03%다. |
-| <a id="check-출현"></a>출현 | [enemies.js](../src/sim/enemies.js) · [waves.js](../src/sim/waves.js) · [todo.js](../src/sim/todo.js) | [v12.test.mjs](../tests/v12.test.mjs) · [sim.test.mjs](../tests/sim.test.mjs) | 첫 추천 N3에서 굴 출현을 본다. 증원과 추가 나비도 해당 굴에서 나오며 애벌레 본체는 그 자리에서 변신한다. 첫 스테이지 5번째 웨이브에서 개미가 모두 출현한 뒤 종료되는지 본다. |
-| <a id="check-건설"></a>건설 | [towers.js](../src/sim/towers.js) · [tray.js](../src/ui/tray.js) | [ui.test.mjs](../tests/ui.test.mjs) · [star-presentation.test.mjs](../tests/star-presentation.test.mjs) | 빈 터 옆에 멈춰 추천이 선택된 판을 연다. 짓기 버튼을 눌러야 지출한다. 초소 옆에서 Lv3 갈래를 미리 보고 값이 되면 한 번에 Lv4를 산다. 스쳐 갈 때와 복귀 때 지출을 확인한다. |
+| <a id="check-지도"></a>지도 | [data/map.js](../src/data/map.js) · [sim/world.js](../src/sim/world.js) · [view/roads.js](../src/view/roads.js) | [placement.test.mjs](../tests/placement.test.mjs) · [data.test.mjs](../tests/data.test.mjs) | 북·동·서·남 굴이 1~4에서 하나씩 열린다. 합류점 셋과 마지막 공용 줄기 50.4m, 공격 터 7+6+5+4+2개. Lv1 새총이 덮는 고유 도로 길이 중앙값은 첫 배치 +36.85%, 전체 개방 +32.03%다. |
+| <a id="check-출현"></a>출현 | [sim/enemies.js](../src/sim/enemies.js) · [sim/waves.js](../src/sim/waves.js) · [sim/todo.js](../src/sim/todo.js) | [v12.test.mjs](../tests/v12.test.mjs) · [sim.test.mjs](../tests/sim.test.mjs) | 첫 추천 N3에서 굴 출현을 본다. 증원과 추가 나비도 해당 굴에서 나오며 애벌레 본체는 그 자리에서 변신한다. 첫 스테이지 5번째 웨이브에서 개미가 모두 출현한 뒤 종료되는지 본다. |
+| <a id="check-건설"></a>건설 | [sim/towers.js](../src/sim/towers.js) · [ui/tray.js](../src/ui/tray.js) | [ui.test.mjs](../tests/ui.test.mjs) · [star-presentation.test.mjs](../tests/star-presentation.test.mjs) | 빈 터 옆에 멈춰 추천이 선택된 판을 연다. 짓기 버튼을 눌러야 지출한다. 초소 옆에서 Lv3 갈래를 미리 보고 값이 되면 한 번에 Lv4를 산다. 스쳐 갈 때와 복귀 때 지출을 확인한다. |
 
 | ID | 날짜 · 출처 | 원문 | 상태 | 구현과 확인 |
 | --- | --- | --- | --- | --- |
@@ -120,10 +128,16 @@
 | `U1-21` | 2026-11-28 10:52:37.887Z · u1.md | 1장 웨이브5에서 바닥에서 개미가 계속 나와 | 반영 | [출현](#check-출현) |
 | `U1-30` | 2026-11-28 11:11:16.364Z · u1.md | 밸런스 잘 조절해줘 시작하자마자 몬스터도 굴에서 안나오고 이상한대서 시작해서 타워 이상한데 설치하게 유도되는거같고 | 반영 | [출현](#check-출현) · [지도](#check-지도) |
 | `U2-31` | 2026-11-29 13:08:40.771Z · u2.md | 확율표를 보여줄필요는 없는거같고 타워를 세우는 위치들이 묘하게 효율적이지 않은 위치들인거 같거든 그리고 발판에 올라가서 업그레이드 하는 방식말고 타워 주변에 붙으면 뜨는 구조로 해줘 발판이 너무 많고 커서 헷갈리게 하는거 같아 타워는 타워를 짓는 위치로 가면 지어지게 하고 | 반영 | [건설](#check-건설) · [릴](#check-릴) · [지도](#check-지도) |
+| `U2-31a` | 2026-11-29 13:08:40.771Z · u2.md | 확율표를 보여줄필요는 없는거같고 | 반영 · 강화판과 결과판에서 확률표 생략 | [릴](#check-릴) |
+| `U2-31b` | 2026-11-29 13:08:40.771Z · u2.md | 타워를 세우는 위치들이 묘하게 효율적이지 않은 위치들 | 반영 · 초소별 도로 사거리와 사각 확인 | [지도](#check-지도) · [투자](#check-투자) |
+| `U2-31c` | 2026-11-29 13:08:40.771Z · u2.md | 타워 주변에 붙으면 뜨는 구조로 | 반영 · 초소 곁 강화와 빈 터 건설 | [건설](#check-건설) |
 | `U2-32` | 2026-11-29 13:15:54.564Z · u2.md | 타워를 더 촘촘하게? 한 30~40% 더 효율적으로 지을수있게 해줘 그만큼 몬스터들은 살짝 더 강화해주고 | 반영 | [지도](#check-지도) · [난이도](#check-난이도) |
 | `U2-38` | 2026-11-29 13:41:21.298Z · u2.md | 그리고 스테이지 3부터는 너무~~ 곳간에서 멀어지는거같아 무조건 길을 넓히는게 답은 아닌거같아 차라리 양쪽에서 나오도록 하되 중간에서 하나로 연결되는 Y자 길같은걸로 하는게 ㅈ호을거같아 | 반영 | [지도](#check-지도) |
 | `U2-39` | 2026-11-29 13:41:31.619Z · u2.md | 맵이 너무 커지고 타워지을곳이 많아지니까 효율도 떨어지고 별론거같아 | 반영 | [지도](#check-지도) |
 | `U2-41` | 2026-11-29 13:57:06.353Z · u2.md | [굴·터·스테이지 길이 선택 답 3개 · 원문 전문](#quote-u2-41) | 반영 | [지도](#check-지도) · [편성](#check-편성) |
+| `U2-41a` | 2026-11-29 13:57:06.353Z · u2.md | A: 굴이 하나씩 열림 (Recommended) | 반영 · N/E/W/S를 차례로 개방 | [지도](#check-지도) |
+| `U2-41b` | 2026-11-29 13:57:06.353Z · u2.md | A: 24곳 안팎 (Recommended) | 반영 · 전투 터 24곳과 과수 터 한 곳 | [지도](#check-지도) · [나무](#check-나무) |
+| `U2-41c` | 2026-11-29 13:57:06.353Z · u2.md | A: 웨이브 6개, 약 4분 (Recommended) | 반영 · 8×6. 실제 첫 완주 시간은 소유자가 확인 | [편성](#check-편성) |
 | `U3-04` | 2026-11-30 04:36:05.639Z · u3-codex.md | 게임은 너무 쉽지않게 갈수록 대량 몬스터를 죽이는 재미와 각 초소별 특성에 맞게 전략적으로 플레이 할수있어야하고 기존 스테이지에서 업그레이드한 것들이 무용지물이 되지 않는 Y자 길 구조로 하고 보스몬스터같은 것들은 기믹같은게 있어서 재밌게 즐겼으면 좋겠고 대장 캐릭터도 점점 강해지고 좋아지는 구조로 처음부터 4개의 스킬이 있는데 너무 강력한거 같은 느낌이 있어 난이도를 좀더 올려서 밸런스 맞추거나 스킬 구성이나 열리는 구조를 다르게 하던가 게임공학적 요소를 너가 스스로 조사하고 분석해서 해줘 게임은 나보다 너가 더 잘 안다고 가정하고 요청하는거야 | 반영 | [지도](#check-지도) · [보스](#check-보스) · [대장](#check-대장) · [난이도](#check-난이도) · [밀도](#check-밀도) · [상성](#check-상성) |
 | `U3-09` | 2026-11-30 04:41:32.638Z · u3-codex.md | y자라는게 정확히  Y자라는 의미가 아니야 굴이 여러군대에서 나오는데 곳간으로 가는 길은 하나로 합쳐지는 느낌을 말한거야 재미없게 진짜 Y자로 하지말고 | 반영 | [지도](#check-지도) |
 | `U3-10` | 2026-11-30 04:41:46.470Z · u3-codex.md | 효율적으로 설치하고 싶은 욕구를 위해서 필요한 플레이야 | 반영 | [지도](#check-지도) · [투자](#check-투자) |
@@ -147,19 +161,19 @@
 
 | 확인 항목 | 구현·기록 | 검사 | 확인 방법 |
 | --- | --- | --- | --- |
-| <a id="check-투자"></a>투자 | [towers.js](../src/sim/towers.js) · [todo.js](../src/sim/todo.js) · [tray.js](../src/ui/tray.js) | [placement.test.mjs](../tests/placement.test.mjs) · [v12.test.mjs](../tests/v12.test.mjs) | 새 터와 기존 초소의 사거리·닿는 길·다음 강화 효과와 가격을 비교한다. 박격포 사각과 언덕 사거리 ×1.35를 확인한다. |
-| <a id="check-나무"></a>나무 | [map.js](../src/data/map.js) · [towers.js](../src/sim/towers.js) · [world.js](../src/ui/world.js) | [orchard.test.mjs](../tests/orchard.test.mjs) · [stars.test.mjs](../tests/stars.test.mjs) | 시작 안내에서 T1의 ‘나무 심는 곳’과 미니맵 새싹을 찾는다. 한 그루의 수확·다음 평균 수확·값·본전 웨이브를 비교하고 ★5에서 마친다. |
-| <a id="check-경제"></a>경제 | [economy.js](../src/sim/economy.js) · [items.js](../src/view/items.js) | [sim.test.mjs](../tests/sim.test.mjs) · [orchard.test.mjs](../tests/orchard.test.mjs) | 처치 도토리가 회수될 때까지 바닥에 남고 가까운 더미와 합쳐지는지, 나무 수입과 웨이브 보상이 지갑에 들어오는지 본다. |
-| <a id="check-상성"></a>상성 | [towers.js](../src/data/towers.js) · [combat.js](../src/sim/combat.js) · [tower-duel.mjs](../tools/tower-duel.mjs) | [v2.test.mjs](../tests/v2.test.mjs) · [depth.test.mjs](../tests/depth.test.mjs) | 대포는 지상 떼, 박격포는 사각 밖 갑옷, 새총은 비행에 쓴다. 저격의 사거리와 연발의 발수·사격 간격, 별의 추가 효과를 확인한다. 기본 사거리·연사 수치의 추가 상향 여부는 소유자 비교 항목이다. |
-| <a id="check-벌"></a>벌 | [towers.js](../src/data/towers.js) · [combat.js](../src/sim/combat.js) | [v2.test.mjs](../tests/v2.test.mjs) · [stars.test.mjs](../tests/stars.test.mjs) | 여왕벌은 여러 적에게 독을 쌓고 말벌은 갑옷을 깎고 팀 피해를 높인다. 갈래 설명을 보고 같은 값의 단일 표적과 떼에서 비교한다. 로컬 v3e의 독 배율과 통합판 수치는 별개다. |
-| <a id="check-거울"></a>거울 | [towers.js](../src/data/towers.js) · [towers.js](../src/sim/towers.js) · [tray.js](../src/ui/tray.js) | [ui.test.mjs](../tests/ui.test.mjs) · [v2.test.mjs](../tests/v2.test.mjs) | 긴 길에서 정예·보스를 오래 겨눈다. 돋보기와 프리즘의 가열 시간과 카드 효과 반영 후 표시를 확인한다. |
+| <a id="check-투자"></a>투자 | [sim/towers.js](../src/sim/towers.js) · [sim/todo.js](../src/sim/todo.js) · [ui/tray.js](../src/ui/tray.js) | [placement.test.mjs](../tests/placement.test.mjs) · [v12.test.mjs](../tests/v12.test.mjs) | 새 터와 기존 초소의 사거리·닿는 길·다음 강화 효과와 가격을 비교한다. 박격포 사각과 언덕 사거리 ×1.35를 확인한다. |
+| <a id="check-나무"></a>나무 | [data/map.js](../src/data/map.js) · [sim/towers.js](../src/sim/towers.js) · [ui/world.js](../src/ui/world.js) | [orchard.test.mjs](../tests/orchard.test.mjs) · [stars.test.mjs](../tests/stars.test.mjs) | 시작 안내에서 T1의 ‘나무 심는 곳’과 미니맵 새싹을 찾는다. 한 그루의 수확·다음 평균 수확·값·본전 웨이브를 비교하고 ★5에서 마친다. |
+| <a id="check-경제"></a>경제 | [sim/economy.js](../src/sim/economy.js) · [view/items.js](../src/view/items.js) | [sim.test.mjs](../tests/sim.test.mjs) · [orchard.test.mjs](../tests/orchard.test.mjs) | 처치 도토리가 회수될 때까지 바닥에 남고 가까운 더미와 합쳐지는지, 나무 수입과 웨이브 보상이 지갑에 들어오는지 본다. |
+| <a id="check-상성"></a>상성 | [data/towers.js](../src/data/towers.js) · [sim/combat.js](../src/sim/combat.js) · [tower-duel.mjs](../tools/tower-duel.mjs) | [v2.test.mjs](../tests/v2.test.mjs) · [depth.test.mjs](../tests/depth.test.mjs) | 대포는 지상 떼, 박격포는 사각 밖 갑옷, 새총은 비행에 쓴다. 저격의 사거리와 연발의 발수·사격 간격, 별의 추가 효과를 확인한다. 로컬 v3c 새총은 기본 사거리·연사에 각각 ×1.2를 썼다. 통합판과 같은 값을 쓴 v2.1.1을 기준으로, 새 사거리·연사 조정이 필요한지는 소유자 플레이에서 확인한다. |
+| <a id="check-벌"></a>벌 | [data/towers.js](../src/data/towers.js) · [sim/combat.js](../src/sim/combat.js) | [v2.test.mjs](../tests/v2.test.mjs) · [stars.test.mjs](../tests/stars.test.mjs) | 여왕벌은 여러 적에게 독을 쌓고 말벌은 갑옷을 깎고 팀 피해를 높인다. 갈래 설명을 보고 같은 값의 단일 표적과 떼에서 비교한다. 로컬 v3e의 독 배율과 통합판 수치는 별개다. |
+| <a id="check-거울"></a>거울 | [data/towers.js](../src/data/towers.js) · [sim/towers.js](../src/sim/towers.js) · [ui/tray.js](../src/ui/tray.js) | [ui.test.mjs](../tests/ui.test.mjs) · [v2.test.mjs](../tests/v2.test.mjs) | 긴 길에서 정예·보스를 오래 겨눈다. 돋보기와 프리즘의 가열 시간과 카드 효과 반영 후 표시를 확인한다. |
 
 | ID | 날짜 · 출처 | 원문 | 상태 | 구현과 확인 |
 | --- | --- | --- | --- | --- |
 | `U1-25` | 2026-11-28 10:58:25.776Z · u1.md | 공격무기가 대포만 하면되는건가? 뭔가 게임공학적으로 설계가 애매한데 | 반영 | [상성](#check-상성) · [난이도](#check-난이도) |
-| `U2-24` | 2026-11-29 11:41:50.034Z · u2.md | 사거리랑 속도랑 | 반영 · 저격·연발과 유효 사거리로 반영. v2.1.1 대비 기본 사거리·속도의 별도 상향은 확인되지 않았다 | [상성](#check-상성) |
-| `U2-26` | 2026-11-29 11:47:33.446Z · u2.md | 가시폭탄 데미지가 아무래도 굉장히 강한거같긴해 | 반영 | [상성](#check-상성) · [난이도](#check-난이도) |
-| `U2-42` | 2026-11-29 13:58:47.613Z · u2.md | 벌이 별로 안좋네 독데미지를 더 올리고 방어력 하락같은 추가 버프같은게 있어야겠어 | 반영 | [벌](#check-벌) |
+| `U2-24` | 2026-11-29 11:41:50.034Z · u2.md | 사거리랑 속도랑 | 반영 · 로컬 v3c에서 두 수치 ×1.2. 통합판은 v2.1.1의 기본 수치와 새 지도의 사격 범위를 사용한다. 공개 전 재비교 | [상성](#check-상성) |
+| `U2-26` | 2026-11-29 11:47:33.446Z · u2.md | 가시폭탄 데미지가 아무래도 굉장히 강한거같긴해 | 반영 · 로컬 v3c의 파편 하향과 통합판의 두 번째 길 누수는 각각 확인. 통합판의 기본 파편 수치는 v2.1.1 기준 | [상성](#check-상성) · [난이도](#check-난이도) |
+| `U2-42` | 2026-11-29 13:58:47.613Z · u2.md | 벌이 별로 안좋네 독데미지를 더 올리고 방어력 하락같은 추가 버프같은게 있어야겠어 | 반영 · 로컬 v3e에서 독 약 1.5배와 전체 벌집 갑옷 약화. 통합판에서는 말벌의 약화만 적용하며 독 수치 재비교는 TODO | [벌](#check-벌) |
 | `U2-43` | 2026-11-29 14:08:00.726Z · u2.md | 거울은 도저히 언제써야할지 모르겠네 | 반영 | [거울](#check-거울) |
 | `U3-14` | 2026-11-30 04:50:23.415Z · u3-codex.md | 그리고 도토리 나무 심는곳은 잘 표기해주고 하나만 있어도 될거같아 여러개 심지말고 하나를 업그레이드 하는 방식으로 | 반영 | [나무](#check-나무) |
 | `v1.2-not-cannon-only` | 2026-11-28 · 인계 JSON·클라우드 원본 | 공격 무기가 대포만 하면 되나? 설계가 애매하다 | 반영 | [상성](#check-상성) |
@@ -194,10 +208,10 @@
 
 | 확인 항목 | 구현·기록 | 검사 | 확인 방법 |
 | --- | --- | --- | --- |
-| <a id="check-조준"></a>조준 | [tray.js](../src/ui/tray.js) · [towers.js](../src/data/towers.js) | [ui.test.mjs](../tests/ui.test.mjs) · [depth.test.mjs](../tests/depth.test.mjs) | ‘곳간에 가까운 적’과 ‘곳간에서 먼 적’을 바꿔 본다. 체력이 큰 적은 최대 체력 기준이다. 저항 피해의 ▼와 계열별 첫 상성 설명을 확인한다. |
-| <a id="check-카드"></a>카드 | [perks.js](../src/sim/perks.js) · [perk-effects.js](../src/ui/perk-effects.js) | [hero.test.mjs](../tests/hero.test.mjs) · [ui.test.mjs](../tests/ui.test.mjs) | 한 무리가 끝난 뒤 대기 카드를 한 장 고른다. 즉시 지급과 이번 판 내내 적용되는 효과, 다시 뽑기 남은 횟수를 읽는다. |
-| <a id="check-안내"></a>안내 | [briefing.js](../src/ui/briefing.js) · [index.js](../src/ui/index.js) · [text.js](../src/data/text.js) | [ui.test.mjs](../tests/ui.test.mjs) | 굴·방향·동물·추천 초소를 확인하고 확인 버튼으로 바로 이동한다. 완료 화면은 ‘스테이지 N 클리어!’다. 날아오는 적도 실제로 오는 길을 표시한다. |
-| <a id="check-타격"></a>타격 | [camera.js](../src/view/camera.js) · [feel.js](../src/view/feel.js) | [ui.test.mjs](../tests/ui.test.mjs) | 같은 프레임의 폭발이 겹쳐도 가장 센 흔들림만 남고 모션 감소에서는 0이다. 보스 피격·대박 소리와 진동은 실제 폰에서 본다. |
+| <a id="check-조준"></a>조준 | [ui/tray.js](../src/ui/tray.js) · [data/towers.js](../src/data/towers.js) | [ui.test.mjs](../tests/ui.test.mjs) · [depth.test.mjs](../tests/depth.test.mjs) | ‘곳간에 가까운 적’과 ‘곳간에서 먼 적’을 바꿔 본다. 체력이 큰 적은 최대 체력 기준이다. 저항 피해의 ▼와 계열별 첫 상성 설명을 확인한다. |
+| <a id="check-카드"></a>카드 | [sim/perks.js](../src/sim/perks.js) · [ui/perk-effects.js](../src/ui/perk-effects.js) | [hero.test.mjs](../tests/hero.test.mjs) · [ui.test.mjs](../tests/ui.test.mjs) | 한 무리가 끝난 뒤 대기 카드를 한 장 고른다. 즉시 지급과 이번 판 내내 적용되는 효과, 다시 뽑기 남은 횟수를 읽는다. |
+| <a id="check-안내"></a>안내 | [ui/briefing.js](../src/ui/briefing.js) · [ui/index.js](../src/ui/index.js) · [data/text.js](../src/data/text.js) | [ui.test.mjs](../tests/ui.test.mjs) | 굴·방향·동물·추천 초소를 확인하고 확인 버튼으로 바로 이동한다. 완료 화면은 ‘스테이지 N 클리어!’다. 날아오는 적도 실제로 오는 길을 표시한다. |
+| <a id="check-타격"></a>타격 | [view/camera.js](../src/view/camera.js) · [view/feel.js](../src/view/feel.js) | [ui.test.mjs](../tests/ui.test.mjs) | 같은 프레임의 폭발이 겹쳐도 가장 센 흔들림만 남고 모션 감소에서는 0이다. 보스 피격·대박 소리와 진동은 실제 폰에서 본다. |
 
 | ID | 날짜 · 출처 | 원문 | 상태 | 구현과 확인 |
 | --- | --- | --- | --- | --- |
@@ -217,15 +231,17 @@
 
 | 확인 항목 | 구현·기록 | 검사 | 확인 방법 |
 | --- | --- | --- | --- |
-| <a id="check-별"></a>별 | [towers.js](../src/sim/towers.js) · [constants.js](../src/data/constants.js) · [stars.js](../src/ui/stars.js) | [stars.test.mjs](../tests/stars.test.mjs) · [star-traits.test.mjs](../tests/star-traits.test.mjs) | Lv5 구매와 유료 ★마다 회전한다. 매번 기본 성장이 적용되고 특성·대박·환급이 더해진다. 한 초소에 일반 4연속 뒤 특성, 한 판 첫 대박은 6회 이내. 전투·지원 초소의 ★6 구매와 저장·복원을 확인한다. |
-| <a id="check-릴"></a>릴 | [stars.js](../src/ui/stars.js) · [index.js](../src/ui/index.js) · [save.js](../src/game/save.js) | [star-presentation.test.mjs](../tests/star-presentation.test.mjs) · [ui.test.mjs](../tests/ui.test.mjs) · [save.test.mjs](../tests/save.test.mjs) | 중앙 릴에 초소 이름과 결과가 뜨고 별이 해당 초소로 돌아간다. 확률표 없이 대박 위력·환급을 읽고, 모션 감소·중복 입력·알림·종료 뒤에도 결과와 지출이 한 번씩인지 본다. |
-| <a id="check-피버"></a>피버 | [luck.js](../src/sim/luck.js) · [luck.js](../src/ui/luck.js) · [economy.js](../src/sim/economy.js) | [ui.test.mjs](../tests/ui.test.mjs) · [sim.test.mjs](../tests/sim.test.mjs) | 연속 처치로 채우면 6초 동안 초소 공격 속도 +25%, 대장 이동 속도 +20%. 게이지에 남은 초와 보너스가 보인다. 보급은 바구니, 행운 별은 초소 위에 따로 표시한다. |
+| <a id="check-별"></a>별 | [sim/towers.js](../src/sim/towers.js) · [data/constants.js](../src/data/constants.js) · [ui/stars.js](../src/ui/stars.js) | [stars.test.mjs](../tests/stars.test.mjs) · [star-traits.test.mjs](../tests/star-traits.test.mjs) | Lv5 구매와 유료 ★마다 회전한다. 매번 기본 성장이 적용되고 특성·대박·환급이 더해진다. 한 초소에 일반 4연속 뒤 특성, 한 판 첫 대박은 6회 이내. 전투·지원 초소의 ★6 구매와 저장·복원을 확인한다. |
+| <a id="check-릴"></a>릴 | [ui/stars.js](../src/ui/stars.js) · [ui/index.js](../src/ui/index.js) · [save.js](../src/game/save.js) | [star-presentation.test.mjs](../tests/star-presentation.test.mjs) · [ui.test.mjs](../tests/ui.test.mjs) · [save.test.mjs](../tests/save.test.mjs) | 중앙 릴에 초소 이름과 결과가 뜨고 별이 해당 초소로 돌아간다. 확률표 없이 대박 위력·환급을 읽고, 모션 감소·중복 입력·알림·종료 뒤에도 결과와 지출이 한 번씩인지 본다. |
+| <a id="check-피버"></a>피버 | [sim/luck.js](../src/sim/luck.js) · [ui/luck.js](../src/ui/luck.js) · [sim/economy.js](../src/sim/economy.js) | [ui.test.mjs](../tests/ui.test.mjs) · [sim.test.mjs](../tests/sim.test.mjs) | 연속 처치로 채우면 6초 동안 초소 공격 속도 +25%, 대장 이동 속도 +20%. 게이지에 남은 초와 보너스가 보인다. 보급은 바구니, 행운 별은 초소 위에 따로 표시한다. |
 
 | ID | 날짜 · 출처 | 원문 | 상태 | 구현과 확인 |
 | --- | --- | --- | --- | --- |
 | `U2-15` | 2026-11-29 10:29:55.432Z · u2.md | 기존 방식으로 하고 룰렛으로 특성이나 강화가 정해지는 느낌으로 하면 어떨까 | 반영 | [별](#check-별) |
 | `U2-18` | 2026-11-29 10:36:50.906Z · u2.md | 슬롯도 진짜 슬롯머신 같은필요없고 룰렛이 돌아가는 느낌을 주면돼 | 반영 | [릴](#check-릴) |
 | `U2-19` | 2026-11-29 10:49:30.560Z · u2.md | [성장·룰렛 비율과 기존 게임 선택 답 2개 · 원문 전문](#quote-u2-19) | 반영 · 강화 비율·성장·대장 버튼은 반영. 길 하나의 연장은 다른 요구로 대체 → U3-09 | [별](#check-별) · [대장](#check-대장) · [지도](#check-지도) |
+| `U2-19a` | 2026-11-29 10:49:30.560Z · u2.md | A: 강화70·특성27·대박3 (Recommended) | 반영 · 일반 보정 전 비율. 질문에 명시한 기본 +1 성장은 통합판의 ×1.12 | [별](#check-별) |
+| `U2-19b` | 2026-11-29 10:49:30.560Z · u2.md | A: 이대로 진행 (Recommended) | 반영 · 기존 게임·끝없는 강화·대장 버튼. 길 하나는 다른 요구로 대체 → U3-09 | [별](#check-별) · [대장](#check-대장) · [지도](#check-지도) |
 | `U2-29` | 2026-11-29 12:05:20.134Z · u2.md | 그리고 슬롯 동작하는게 잘안ㅇ보이고 이팩트도 약하고 효과도 어떤건지 모르겠어 | 반영 | [릴](#check-릴) |
 | `U2-33` | 2026-11-29 13:21:28.379Z · u2.md | 그리고 피버가 의미하는게 뭐야? | 반영 | [피버](#check-피버) |
 | `U2-34` | 2026-11-29 13:23:25.779Z · u2.md | 그리고 슬롯도 매 강화마다 있는거말고 포인트별로 강화할때나 업그레이드 할때 룰렛도는 느낌으로 | 반영 | [별](#check-별) · [릴](#check-릴) |
@@ -249,8 +265,8 @@
 
 | 확인 항목 | 구현·기록 | 검사 | 확인 방법 |
 | --- | --- | --- | --- |
-| <a id="check-대장"></a>대장 | [constants.js](../src/data/constants.js) · [combat.js](../src/sim/combat.js) · [log-roll.js](../src/view/log-roll.js) | [hero.test.mjs](../tests/hero.test.mjs) · [sim.test.mjs](../tests/sim.test.mjs) | 스테이지 1 꿀단지, 2 응원 나팔, 3 솔방울 폭격, 4 통나무 굴리기. 잠긴 기술은 카드·보급에서도 제외한다. 레벨업으로 평타·응원이 성장한다. 통나무 궤적·타격을 보고 보스 1회 피해 상한(폭격 15%, 통나무 5%)을 확인한다. |
-| <a id="check-보스"></a>보스 | [enemies.js](../src/data/enemies.js) · [enemies.js](../src/sim/enemies.js) · [boss-hud.js](../src/ui/boss-hud.js) | [boss-warning.test.mjs](../tests/boss-warning.test.mjs) · [ui.test.mjs](../tests/ui.test.mjs) | 두더지 왕·곰의 매몰 예고 대상을 보고 곁에서 복구하거나 나팔을 쓴다. 카드 선택 중에도 예고가 보인다. 색깔 단계별 저항·방패와 마지막 곰 도착 시 패배를 확인한다. |
+| <a id="check-대장"></a>대장 | [data/constants.js](../src/data/constants.js) · [sim/combat.js](../src/sim/combat.js) · [view/log-roll.js](../src/view/log-roll.js) | [hero.test.mjs](../tests/hero.test.mjs) · [sim.test.mjs](../tests/sim.test.mjs) | 스테이지 1 꿀단지, 2 응원 나팔, 3 솔방울 폭격, 4 통나무 굴리기. 잠긴 기술은 카드·보급에서도 제외한다. 레벨업으로 평타·응원이 성장한다. 통나무 궤적·타격을 보고 보스 1회 피해 상한(폭격 15%, 통나무 5%)을 확인한다. |
+| <a id="check-보스"></a>보스 | [data/enemies.js](../src/data/enemies.js) · [sim/enemies.js](../src/sim/enemies.js) · [ui/boss-hud.js](../src/ui/boss-hud.js) | [boss-warning.test.mjs](../tests/boss-warning.test.mjs) · [ui.test.mjs](../tests/ui.test.mjs) | 두더지 왕·곰의 매몰 예고 대상을 보고 곁에서 복구하거나 나팔을 쓴다. 카드 선택 중에도 예고가 보인다. 색깔 단계별 저항·방패와 마지막 곰 도착 시 패배를 확인한다. |
 
 | ID | 날짜 · 출처 | 원문 | 상태 | 구현과 확인 |
 | --- | --- | --- | --- | --- |
@@ -258,6 +274,9 @@
 | `U1-29` | 2026-11-28 11:10:47.132Z · u1.md | 대장은 데미지보단 느려지게 한다던가 뭐 그런 스킬류가 나은거같기도하고 | 반영 | [대장](#check-대장) |
 | `U2-16` | 2026-11-29 10:30:29.563Z · u2.md | 대장도 없어졌네 다시 잘 연구해봐 | 반영 | [대장](#check-대장) · [기획](#check-기획) |
 | `U2-20` | 2026-11-29 11:29:19.907Z · u2.md | 대장 스킬4개를 첨부터 다주지말고 통나무는 이팩트가 안나오는거같고 통나무랑 솔방울 폭탄은 너무 강력한거같아 | 반영 | [대장](#check-대장) |
+| `U2-20a` | 2026-11-29 11:29:19.907Z · u2.md | 대장 스킬4개를 첨부터 다주지말고 | 반영 · 1~4 순차 해금 | [대장](#check-대장) |
+| `U2-20b` | 2026-11-29 11:29:19.907Z · u2.md | 통나무는 이팩트가 안나오는거같고 | 반영 · 굴러가는 본체, 먼지, 타격과 진동 | [대장](#check-대장) · [타격](#check-타격) |
+| `U2-20c` | 2026-11-29 11:29:19.907Z · u2.md | 통나무랑 솔방울 폭탄은 너무 강력한거같아 | 반영 · 보스 단발 피해 한도와 무리 피해 예산 | [대장](#check-대장) · [보스](#check-보스) |
 | `v1.2-monster-threat` | 2026-11-28 · 인계 JSON·클라우드 원본 | 몬스터가 위협적이지 않다 | 반영 | [보스](#check-보스) · [밀도](#check-밀도) |
 | `v1.2-hero-weak` | 2026-11-28 · 인계 JSON | [한국어 원문 없음, 커밋 2667820의 영문 요약] the hero is weak | 반영 · 한국어 원문 U1-28·29 | [대장](#check-대장) |
 | `v2.1-hero-rally` | 2026-11-29 07:05:41Z · 인계 JSON·클라우드 원본 | 대장의 스킬 구성도 단조롭고 응원 같은 스킬로 전체 타워 버프 같은거도 있으면 좋을듯 | 반영 | [대장](#check-대장) |
@@ -270,7 +289,7 @@
 
 | 확인 항목 | 구현·기록 | 검사 | 확인 방법 |
 | --- | --- | --- | --- |
-| <a id="check-저장"></a>저장 | [checkpoint.js](../src/sim/checkpoint.js) · [save.js](../src/game/save.js) · [share.js](../src/ui/share.js) | [save.test.mjs](../tests/save.test.mjs) · [practice.test.mjs](../tests/practice.test.mjs) | 규칙 13에서 옛 진행을 별도 보관하고 한 번 안내한다. 예전 다섯 구간 기록과 새 여덟 구간 기록을 구별한다. 42→43, 48→49 및 별 구매 직후 복귀를 확인한다. |
+| <a id="check-저장"></a>저장 | [sim/checkpoint.js](../src/sim/checkpoint.js) · [save.js](../src/game/save.js) · [ui/share.js](../src/ui/share.js) | [save.test.mjs](../tests/save.test.mjs) · [practice.test.mjs](../tests/practice.test.mjs) | 규칙 13에서 옛 진행을 별도 보관하고 한 번 안내한다. 예전 다섯 구간 기록과 새 여덟 구간 기록을 구별한다. 42→43, 48→49 및 별 구매 직후 복귀를 확인한다. |
 
 | ID | 날짜 · 출처 | 원문 | 상태 | 구현과 확인 |
 | --- | --- | --- | --- | --- |
@@ -283,7 +302,7 @@
 | <a id="check-검수"></a>검수 | [run.mjs](../tests/run.mjs) · [validate-data.mjs](../tools/validate-data.mjs) · [targets.mjs](../tools/targets.mjs) | [practice.test.mjs](../tests/practice.test.mjs) | 규칙 검사와 자료 검사를 실행한다. 재미·손맛은 390×844, 740×360 실플레이로 확인한다. 측정값은 씨앗·스테이지와 함께 남긴다. |
 | <a id="check-이력"></a>이력 | [HISTORY.md](../docs/HISTORY.md) · [REQUIREMENTS.md](../docs/REQUIREMENTS.md) · [TODO.md](../TODO.md) | 이력·수동 확인 | 원문 ID에서 판단과 구현을 찾고, 당시 상태는 이력의 커밋에서 확인한다. 완료 항목은 이력에, 남은 인수 작업은 TODO에 둔다. |
 | <a id="check-협업"></a>협업 | [HISTORY.md](../docs/HISTORY.md) | 이력·수동 확인 | 영역별 구현·검토·병합을 git log --first-parent 및 주제 커밋에서 확인한다. 일회성 시간 제한·진행 질문의 응답 시간은 재현할 수 없다. |
-| <a id="check-성능"></a>성능 | [main.js](../src/main.js) · [renderer.js](../src/view/renderer.js) | 이력·수동 확인 | v3-perf의 a6d9c28에 기기별 확인 절차와 데스크톱 p95가 있다. 리드가 2e0d60e에서 성능 변경을 병합하고 허브 오프라인 실행을 확인했다. 실제 폰의 지속 프레임은 소유자 검수에서 잰다. |
+| <a id="check-성능"></a>성능 | [main.js](../src/main.js) · [view/renderer.js](../src/view/renderer.js) | 이력·수동 확인 | 성능 보고 커밋 `a6d9c28`에 기기별 확인 절차와 데스크톱 p95가 있다. 리드가 2e0d60e에서 성능 변경을 병합하고 허브 오프라인 실행을 확인했다. 실제 폰의 지속 프레임은 소유자 검수에서 잰다. |
 
 | ID | 날짜 · 출처 | 원문 | 상태 | 구현과 확인 |
 | --- | --- | --- | --- | --- |
@@ -329,6 +348,8 @@
 | `U4-03` | 2026-11-30 13:5x KST · u4-claude.md | 내가 codex와 나눈 대화와 codex가 만든 산출물 모두 체크 되는거지? | 반영 | [협업](#check-협업) · [이력](#check-이력) |
 | `U4-04` | 2026-11-30 13:57 KST · u4-claude.md | 아무래도 너가 더 개발에 적합하니까 너를 메인으로 하고 너가 codex sol 6.2 ultracode를 actor로 하는 방식으로 전환할거야 | 반영 · Claude 메인은 반영. Sol 전담은 다른 요구로 대체 → D-01 | [협업](#check-협업) |
 | `U4-07` | 2026-11-30 14:00 KST · u4-claude.md | [감시 종료와 업무 배정 · 원문 전문](#quote-u4-07) | 반영 · 감시 종료는 반영. 모델 배정은 다른 요구로 대체 → D-01 | [협업](#check-협업) |
+| `U4-07a` | 2026-11-30 14:00 KST · u4-claude.md | 완료 체크되면 모니터링 멈추고 | 반영 · 11/30 14:01 KST 감시 종료 | [협업](#check-협업) |
+| `U4-07b` | 2026-11-30 14:00 KST · u4-claude.md | astra 는 검토나 주요업무에 sol 6.2 max ultracode는 코드 작업 | 다른 요구로 대체 → D-01 | [협업](#check-협업) |
 | `s-finish-todo-v1.2` | 2026-11-28 12:49:58Z · 인계 JSON·클라우드 원본 | todo 문서 확인하고 모자란부분에 대해서 모두 끝까지 작업진행해 | 반영 · 당시 TODO는 HISTORY에서 확인 | [이력](#check-이력) |
 | `v2.0r3-check-reviews-finish` | 2026-11-28 14:40:03Z · 인계 JSON | todo와 나의 실제 플레이 리뷰도 다 체크해서 진행 … 완성품까지 | 반영 | [이력](#check-이력) |
 | `v2.0r4-dont-stop` | 2026-11-28 23:58:53Z · 인계 JSON | 작업을 마음대로 멈추면 어떡하니 | 반영 | [협업](#check-협업) |

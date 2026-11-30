@@ -2,7 +2,8 @@ import {CHAPTERS} from '../data/chapters.js';
 import {HIGH_GROUND,RALLY,SKILL_CHAPTER} from '../data/constants.js';
 import {ENEMIES,TIERS,tierOf,tierName} from '../data/enemies.js';
 import {MAP} from '../data/map.js';
-import {BOSS_GIMMICK,ENEMY_ANSWER,SKILL_BRIEF} from '../data/text.js';
+import {BOSS_GIMMICK,ENEMY_COUNTERS,SKILL_BRIEF} from '../data/text.js';
+import {TOWERS} from '../data/towers.js';
 import {WAVES} from '../data/waves.js';
 import {routes,mergeAt} from '../sim/world.js';
 
@@ -45,11 +46,18 @@ export function batchim(word) {
 // TIERS[].tint as a CSS colour, for the ring that marks a tiered animal.
 export const tierColor=tier=>'#'+TIERS[tier].tint.toString(16).padStart(6,'0');
 // ENEMIES[].counter reads "what fails · what works" for an animal that shrugs a tower off.
-// ENEMY_ANSWER names the towers that do work when it lists the animal.
-export function matchup(id) {
-  const parts=String(ENEMIES[id]?.counter || '').split(' · '),split=parts.length>1;
-  const good=ENEMY_ANSWER[id] || (split?parts[parts.length-1]:'');
-  return {good,bad:split?parts[0]:'',tip:good || split?'':parts[0]};
+export function matchup(id,unlocked) {
+  const e=ENEMIES[id],parts=e.counter.split(' · ');
+  const family=ENEMY_COUNTERS[id]?.find(f=>unlocked.includes(f));
+  return {family,good:TOWERS[family]?.name,bad:parts.length>1?parts[0]:'',tip:parts.length>1?'':e.desc};
+}
+export function briefCounter(brief,unlocked) {
+  // A new burrow's new animal comes first. Later stages without newcomers can feature the boss.
+  const animal=brief.animals.find(a=>a.isNew && a.family) ?? brief.boss ?? brief.animals.find(a=>a.family);
+  if(!animal) return null;
+  const lane=animal.road ?? brief.roads.find(r=>r.animals.some(a=>a.id===animal.id))?.name;
+  const {family,good,bad}=matchup(animal.id,unlocked);
+  return family && {family,text:[lane,animal.name,bad,good+' 추천'].filter(Boolean).join(' · ')};
 }
 // What a boss does to the defence, in one sentence (text.js, numbers from ENEMIES[].ability).
 export const bossGimmick=id=>BOSS_GIMMICK[id]?.(ENEMIES[id]?.ability ?? {}) ?? '';
@@ -120,35 +128,37 @@ const skillsOf=chapter=>[
 //   merges:[{id,into,front}] (v2.2: a new road and the older road it meets, front: right before the barn) }
 export function chapterBrief(chapter) {
   const ch=CHAPTERS[chapter-1],waves=WAVES[chapter-1] || [];
+  const unlocked=CHAPTERS.slice(0,chapter).flatMap(stage=>stage.unlock);
   const roads=new Map(),seen=[],bosses=[];
   waves.forEach((wave,i)=>{
     for(const g of wave.groups) {
       const e=ENEMIES[g.enemy];
       if(!e) continue;
       let r=roads.get(g.path);
-      // Everything is new in the first chapter: "new" marks only what a later chapter adds.
-      if(!r) roads.set(g.path,r={...road(g.path),isNew:chapter>1 && ch.newPaths.includes(g.path),busiest:false,ids:[],count:0});
+      if(!r) roads.set(g.path,r={...road(g.path),isNew:ch.newPaths.includes(g.path),busiest:false,ids:[],count:0});
       if(e.boss) {
+        if(!r.ids.includes(g.enemy)) r.ids.push(g.enemy);
         bosses.push({id:g.enemy,name:e.name,road:r.name,wave:i+1,last:i===waves.length-1,tip:e.counter || '',gimmick:bossGimmick(g.enemy)});
         continue;
       }
       r.count+=g.count;
-      if(!r.ids.includes(g.enemy)) r.ids.push(g.enemy);
-      if(!seen.includes(g.enemy)) seen.push(g.enemy);
+      for(const id of g.enemy==='caterpillar'?['caterpillar','butterfly']:[g.enemy]) {
+        if(!r.ids.includes(id)) r.ids.push(id);
+        if(!seen.includes(id)) seen.push(id);
+      }
     }
   });
   const list=inOrder([...roads.values()]);
   if(list.length>1) list.reduce((a,b)=>b.count>a.count?b:a).busiest=true;
-  const face=id=>({id,name:tierName(id,chapter),isNew:chapter>1 && ch.newEnemies.includes(id),tier:tierOf(id,chapter)});
+  const face=id=>({id,name:tierName(id,chapter),isNew:ch.newEnemies.includes(id),tier:tierOf(id,chapter)});
   // v2.1: the chapter's own boss (CHAPTERS[].boss, at its last appearance) closes the chapter; another
   // chapter's boss in a wave before it is an old one returning.
   const boss=bosses.findLast(b=>b.id===ch.boss) ?? bosses.find(b=>b.last) ?? null;
   return {
     roads:list.map(({ids,count,...r})=>({...r,animals:ids.map(face)})),
-    // Newcomers only: the animals met before are told by their colour tier.
-    animals:seen.filter(id=>ch.newEnemies.includes(id)).map(id=>({...face(id),...matchup(id)})),
+    animals:seen.map(id=>({...face(id),...matchup(id,unlocked)})),
     tiers:tiersOf(seen,chapter),
-    boss,returning:bosses.filter(b=>b.id!==boss?.id),
+    boss,returning:bosses.filter(b=>b!==boss),
     hills:hillsOf(chapter),skills:skillsOf(chapter),merges:mergesOf(chapter),
   };
 }
@@ -164,5 +174,6 @@ export function endlessBrief(s) {
       if(!ids.includes(id)) ids.push(id);
     }
   }
-  return {roads:inOrder([...roads.values()]),animals:[],tiers:tiersOf(ids,s.chapter),boss:null,returning:[],hills:[],skills:[],merges:[]};
+  const animals=ids.map(id=>({id,name:tierName(id,s.chapter),...matchup(id,s.unlocked)}));
+  return {roads:inOrder([...roads.values()]),animals,tiers:tiersOf(ids,s.chapter),boss:null,returning:[],hills:[],skills:[],merges:[]};
 }

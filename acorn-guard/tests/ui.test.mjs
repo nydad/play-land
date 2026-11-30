@@ -5,6 +5,14 @@ import { createSim } from '../src/sim/index.js';
 import { TOWERS } from '../src/data/towers.js';
 import { makeTray, TARGETS, mirrorAdvice } from '../src/ui/tray.js';
 import { recommendedBuild, strongLine } from '../src/ui/counters.js';
+import { CHAPTERS } from '../src/data/chapters.js';
+import { DT } from '../src/data/constants.js';
+import { PERKS } from '../src/data/perks.js';
+import { WAVES } from '../src/data/waves.js';
+import { group, terminalForest } from '../src/sim/_fixtures/forest.js';
+import { briefCounter, chapterBrief } from '../src/ui/briefing.js';
+import { perkCopy } from '../src/ui/perk-effects.js';
+import { makeScreens, stageProgress } from '../src/ui/screens.js';
 
 // The sheet and screens use plain DOM buttons. Exercise their event handlers without WebGL.
 class Element extends EventTarget {
@@ -58,6 +66,94 @@ function setupDom(t) {
   globalThis.location={hash:''};
   t.after(()=>{ delete globalThis.document; delete globalThis.location; });
 }
+function screensFor(sim) {
+  const game=new Element('div'),overlay=new Element('div');
+  const screens=makeScreens(overlay,game,{state:()=>sim.state,command:cmd=>sim.cmd(cmd),settings:{},clear() {}});
+  screens.sync(sim.state);
+  return {screens,overlay,game};
+}
+
+test('stage briefings name the burrows, animals and an available counter', () => {
+  const unlocked=[];
+  for(const stage of CHAPTERS) {
+    unlocked.push(...stage.unlock);
+    const brief=chapterBrief(stage.id), waves=WAVES[stage.id-1];
+    for(const wave of waves) for(const g of wave.groups) {
+      const road=brief.roads.find(r=>r.id===g.path);
+      assert.ok(road);
+      assert.equal(road.isNew,stage.newPaths.includes(g.path));
+      assert.ok(road.animals.some(a=>a.id===g.enemy));
+      if([brief.boss,...brief.returning].some(b=>b?.id===g.enemy)) continue;
+      const animal=brief.animals.find(a=>a.id===g.enemy);
+      assert.ok(animal.good && (animal.bad || animal.tip));
+    }
+    assert.ok(unlocked.includes(briefCounter(brief,unlocked).family));
+    assert.equal(stageProgress({chapter:stage.id,wave:{latestIndex:2,total:waves.length}}),stage.id+'스테이지 · 3/'+waves.length);
+  }
+});
+
+test('the next stage opens its briefing and its confirm button releases the build phase', t => {
+  setupDom(t);
+  const sim=createSim({holdIntro:true}),s=sim.state;
+  s.phase='chapterClear';
+  const {screens,overlay}=screensFor(sim);
+  assert.equal(overlay.querySelector('.ag-heading').textContent,'스테이지 1 클리어!');
+  overlay.querySelector('.ag-primary').click();
+  screens.sync(s);
+  assert.equal(s.chapter,2);assert.equal(screens.screen,'intro');
+  overlay.querySelector('.ag-primary').click();
+  assert.equal(screens.blocked(),false);assert.equal(s.phase,'build');
+  const start={x:s.hero.x,z:s.hero.z};
+  sim.setMove(1,0);sim.step(DT);
+  assert.ok(Math.hypot(s.hero.x-start.x,s.hero.z-start.z)>0);
+});
+
+test('confirming a briefing immediately returns movement, including with a carried card', t => {
+  setupDom(t);
+  const data=terminalForest(0);
+  data.WAVES=[[{groups:[group('mouse',1,1,0,'L')]},{groups:[group('boar',1,1)]}]];
+  const save=createSim({data,seed:4}).save();
+  const cp=save.checkpoints.wave;
+  cp.perks.pending=1;
+  for (const heldCard of [false,true]) {
+    const sim=createSim({data,holdIntro:true,...(heldCard && {save})});
+    const {screens,overlay,game}=screensFor(sim), s=sim.state;
+    assert.equal(screens.screen,'intro');
+    overlay.querySelector('.ag-primary').click();
+    assert.equal(screens.blocked(),false);
+    assert.equal(game.inert,false);
+    assert.equal(s.phase,'wave');
+    const x=s.hero.x;
+    sim.setMove(1,0);sim.step(DT);
+    assert.ok(s.hero.x>x);
+    if(heldCard) {
+      for(let i=0;i<120 && s.phase!=='perk';i++) sim.step(DT);
+      assert.equal(s.phase,'perk');
+      assert.equal(s.suspended.phase,'countdown');
+      assert.equal(s.perks.pending,1);
+    }
+  }
+});
+
+test('each offered card gives its duration and a single effect sentence', t => {
+  setupDom(t);
+  const sim=createSim({seed:7}),s=sim.state;
+  s.chapter=3;s.phase='perk';
+  s.perks.offer={id:42,cards:PERKS};
+  const {overlay}=screensFor(sim);
+  const buttons=overlay.querySelector('.ag-perk-deck').children;
+  assert.equal(buttons.length,PERKS.length);
+  PERKS.forEach((p,i)=>{
+    const {duration,desc}=perkCopy(p,s.chapter);
+    assert.equal(buttons[i].querySelector('.ag-duration').textContent,duration);
+    assert.ok(buttons[i].find(n=>n.textContent===desc));
+    assert.equal(desc.match(/[.!?](?:\s|$)/g)?.length,1,p.id);
+    if(p.id==='acornBag') { assert.equal(duration,'즉시'); assert.match(desc,/300개/); }
+    else if(p.id==='goldenAcorn') { assert.equal(duration,'즉시 · 이번 판 내내'); assert.match(desc,/900개.*8%/); }
+    else assert.equal(duration,'이번 판 내내');
+  });
+  assert.match(overlay.querySelector('.ag-reroll').textContent,/이번 스테이지 동안/);
+});
 
 test('a walk-up selects the advised tower, lets you switch freely and buys once', t => {
   setupDom(t);

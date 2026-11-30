@@ -2,7 +2,9 @@ import { FEVER } from '../data/constants.js';
 import { FEEL } from '../view/feel.js';
 import { art, bar, flag, label, visible } from './dom.js';
 
-export const feverEffect='초소 공격 속도 +'+Math.round((FEVER.rate-1)*100)+'% · 대장 이동 속도 +'+Math.round((FEVER.speed-1)*100)+'%';
+export const feverEffect='초소 공격 속도 +'+Math.round((FEVER.rate-1)*100)+'%, 대장 이동 속도 +'+Math.round((FEVER.speed-1)*100)+'%';
+export const feverNotice=(seconds=FEVER.duration)=>seconds+'초 동안 '+feverEffect;
+export const feverFill='연속 처치로 채워요';
 export const modifiers = {
   gold: ['황금 웨이브', 'gold', '도토리가 두 배예요'],
   swarm: ['떼거리 웨이브', 'ant', '작은 친구들이 떼로 와요'],

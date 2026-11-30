@@ -286,6 +286,7 @@ export function restore(c,cp,reason,from) {
   Object.assign(s.hero,{...cp.hero,x,z,yaw:0,speed:0,moving:false,xpNext:xpNext(c,cp.hero.level),ult,ultReady:ult>=1,
     casting:0,throwT:99,padPlotId:null,padDwell:0,armT:0,stage:stageFor(cp.hero.level),rallyT:0,logCdMax:LOGROLL.cooldown});
   c.savedOffer=cp.perks.offer ?? null;
+  c.deferOpeningOffer=false;
   s.perks={...clone(cp.perks),offer:null}; s.suspended=null;
   for (const row of cp.plots) {
     const p=c.plotById.get(row.id);

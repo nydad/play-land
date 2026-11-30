@@ -192,7 +192,10 @@ export function finishIntro(c) {
     const duration=s.mode==='endless'?ENDLESS.buildTime:(c.data.CHAPTERS[s.chapter-1].buildTime??WAVE.build);
     c.phase('build',duration); s.wave.nextIn=s.phaseT;
   }
-  if (s.perks.pending) levels(c);
+  // A restored clear can carry a card into the briefing. Give control back on confirm
+  // and keep that pick for the first break in the fighting.
+  c.deferOpeningOffer=c.holdIntro && s.perks.pending>0;
+  if (s.perks.pending && !c.deferOpeningOffer) levels(c);
   callState(c);
 }
 export function startWave(c,called,intro=false) {

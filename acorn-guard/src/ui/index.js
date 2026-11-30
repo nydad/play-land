@@ -2,7 +2,7 @@ import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,tierName,tierOf} from '../data/enemies.js';
 import {MAP} from '../data/map.js';
-import {CRUNCH,ENEMY_ANSWER,ENEMY_INTRO,STORY,TIPS} from '../data/text.js';
+import {CRUNCH,ENEMY_INTRO,STORY,TIPS} from '../data/text.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
 import {icon} from './icons.js';
@@ -14,8 +14,8 @@ import {feverCues,jackpotFundsPurchase} from '../view/reward-cues.js';
 import {makeWaveHints} from './wave-hints.js';
 import {makeMap,makeWorld} from './world.js';
 import {makeTray} from './tray.js';
-import {makeScreens,currentEndless,eliteIntro,animalFace} from './screens.js';
-import {batchim,byRoad,road,roadNames} from './briefing.js';
+import {makeScreens,stageProgress,currentEndless,eliteIntro,animalFace} from './screens.js';
+import {batchim,byRoad,matchup,road,roadNames} from './briefing.js';
 import {loadSettings,saveSetting,makeMvpBook,PACES} from './share.js';
 import {previewThreats,countersFor,THREAT_ICONS,THREAT_LONG} from './counters.js';
 
@@ -375,8 +375,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   // v2.1: an animal is named with this chapter's colour tier ("붉은 족제비"); tierOf keeps chapter 1 plain.
   const nameOf=id=>ENEMIES[id] ? tierName(id,state()?.chapter ?? 1) : '';
   function resistLine(e) {
-    const tower=TOWERS[e.family]?.name ?? '', answer=ENEMY_ANSWER[e.enemy] ?? '';
-    return [nameOf(e.enemy)+'에게 '+tower+(batchim(tower)?'은':'는')+' 거의 안 들어요',
+    const tower=TOWERS[e.family]?.name ?? '', answer=matchup(e.enemy,state().unlocked).good;
+    return ['▼ '+nameOf(e.enemy)+'에게는 '+tower+' 공격이 약해요',
       answer ? answer+(batchim(answer)?'이':'가')+' 좋아요' : ''];
   }
   function enemyNotice(id) {
@@ -668,9 +668,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   function hud(live,sim) {
     const h=live.hero,w=live.wave;
-    const waveLabel=live.mode==='endless'?'끝없는 숲 · '+currentEndless(live):
-      w.latestIndex<0?'첫 웨이브 전':'웨이브 '+(w.latestIndex+1)+'/'+w.total;
-    label(barnText,live.mode==='endless'?waveLabel:live.chapter+'스테이지 · '+waveLabel);
+    label(barnText,stageProgress(live));
     // Bites may be fractional (ants 0.5, champions ×1.5): round down so every leak reads as a loss,
     // but a barn that still stands never shows 0.
     const hp=live.barn.hp,shownHp=hp>=1?Math.floor(hp+1e-9):hp>0?1:0;

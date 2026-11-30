@@ -147,7 +147,8 @@ function trailDetail() {
 function lanePixels(routes, x0, z0, w, h) {
   const data = new Uint8Array(N * N * 4), second = new Uint8Array(N * N * 4);
   // One road's own best per texel before it joins the two layers.
-  const own = new Uint8Array(N * N * 4), stamp = new Int32Array(N * N), touched = [];
+  const own = new Uint8Array(N * N * 4), touched = [];
+  const stamp = routes.size <= 255 ? new Uint8Array(N * N) : new Int32Array(N * N);
   const words = new Uint32Array(own.buffer), firstWords = new Uint32Array(data.buffer), secondWords = new Uint32Array(second.buffer);
   let index = 0;
   for (const path of routes.values()) path.slot = ++index;

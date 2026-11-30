@@ -1,4 +1,18 @@
 import { FEEL, NUMBER_STYLE } from './feel.js';
+
+const starFont = 'bold 16px Jua, "Malgun Gothic", sans-serif';
+function paintStar(pen, text, x, y) {
+  pen.font = starFont;
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  pen.lineJoin = 'round';
+  pen.strokeStyle = '#332333';
+  pen.lineWidth = 3.5;
+  pen.strokeText(text, x, y);
+  pen.fillStyle = '#eae6ff';
+  pen.fillText(text, x, y);
+}
+
 export class Numbers {
   // calm (reduced motion): numbers neither pop nor drift sideways, and rise less.
   constructor(canvas, camera, calm = false) {
@@ -27,11 +41,16 @@ export class Numbers {
     this.el.style.visibility = 'hidden';
     this.fonts = [];
     this.blastTotals = [{ value: 0 }, { value: 0 }];
+    this.starMarks = [];
+    this.projectedStars = [];
+    this.visibleStars = 0;
+    this.onlyStars = false;
     document.fonts?.ready.then(() => {
       for (const n of this.pool) { n.font = null; n.dirty = true; }
+      this.projectedStars.length = 0;
+      this.onlyStars = false;
     });
     this.screenHits = [];
-    this.starMarks = [];
   }
   setBudget(economy, ratioCap) {
     const limit = economy ? 28 : FEEL.numberLimit;
@@ -51,7 +70,9 @@ export class Numbers {
     const ratio = Math.min(window.devicePixelRatio || 1, this.ratioCap);
     if (ratio !== this.ratio) {
       for (const n of this.pool) { n.font = null; n.dirty = true; }
+      this.projectedStars.length = 0;
     }
+    this.onlyStars = false;
     this.ratio = ratio;
     this.el.width = Math.round(w * ratio);
     this.el.height = Math.round(h * ratio);
@@ -200,28 +221,66 @@ export class Numbers {
     this.flushBlasts();
     this.clock += dt;
   }
+  projectStars() {
+    let seen = 0, changed = false;
+    for (const {x, y, z, count} of this.starMarks) {
+      const p = this.camera.project(x, y, z, this.screen);
+      if (!p.onScreen) continue;
+      const mark = this.projectedStars[seen++] ??= {};
+      mark.moved = mark.x !== p.x || mark.y !== p.y;
+      if (mark.moved || mark.count !== count) changed = true;
+      mark.x = p.x;
+      mark.y = p.y;
+      mark.count = count;
+    }
+    changed ||= seen !== this.visibleStars;
+    this.visibleStars = seen;
+    return changed;
+  }
+  drawStar(i) {
+    const mark = this.projectedStars[i];
+    const {x, y, count} = mark, ratio = this.ratio;
+    const px = x * ratio, py = y * ratio;
+    if (mark.cachedCount !== count) {
+      mark.text = '★' + count;
+      mark.bitmap ??= document.createElement('canvas');
+      mark.pen ??= mark.bitmap.getContext('2d');
+      mark.pen.font = starFont;
+      mark.bitmap.width = 2 * Math.ceil((mark.pen.measureText(mark.text).width / 2 + 4) * ratio);
+      mark.bitmap.height = 2 * Math.ceil(16 * ratio);
+      mark.cachedCount = count;
+      mark.phaseX = undefined;
+    }
+    const {bitmap, pen} = mark, w = bitmap.width, h = bitmap.height;
+    const left = Math.floor(px) - w / 2, top = Math.floor(py) - h / 2;
+    const phaseX = px - Math.floor(px), phaseY = py - Math.floor(py);
+    const shifted = phaseX !== mark.phaseX || phaseY !== mark.phaseY;
+    // Subpixel motion needs native text antialiasing. Overlapping labels also need the
+    // original stroke and fill passes on top of the earlier label.
+    if (shifted && mark.moved && mark.phaseX !== undefined) return paintStar(this.ctx, mark.text, x, y);
+    for (let j = 0; j < i; j++) {
+      const other = this.projectedStars[j];
+      if (Math.abs(x - other.x) * ratio <= (w + other.bitmap.width) / 2 + 1 &&
+          Math.abs(y - other.y) * ratio <= h + 1) return paintStar(this.ctx, mark.text, x, y);
+    }
+    if (shifted) {
+      mark.phaseX = phaseX;
+      mark.phaseY = phaseY;
+      pen.setTransform(ratio, 0, 0, ratio, -left, -top);
+      pen.clearRect(left / ratio, top / ratio, w / ratio, h / ratio);
+      paintStar(pen, mark.text, x, y);
+    }
+    this.ctx.drawImage(bitmap, left / ratio, top / ratio, w / ratio, h / ratio);
+  }
   draw() {
     const c = this.ctx;
     if (!this.active && !this.starMarks.length && !this.drawn) return;
+    const changed = this.projectStars();
+    if (!this.active && this.onlyStars && !changed) return;
     if (this.drawn) c.clearRect(0, 0, this.w, this.h);
-    let visible = false;
     c.globalAlpha = 1;
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.lineJoin = 'round';
-    c.strokeStyle = '#332333';
-    if (this.starMarks.length) {
-      c.font='bold 16px Jua, "Malgun Gothic", sans-serif';
-      c.fillStyle='#eae6ff';
-      c.lineWidth=3.5;
-      for (const {x,y,z,count} of this.starMarks) {
-        const p=this.camera.project(x,y,z,this.screen);
-        if (!p.onScreen) continue;
-        visible = true;
-        c.strokeText('★'+count,p.x,p.y);
-        c.fillText('★'+count,p.x,p.y);
-      }
-    }
+    for (let i = 0; i < this.visibleStars; i++) this.drawStar(i);
+    let visible = this.visibleStars > 0;
     let placed = 0;
     // Place the bite, purchase and critical labels first so the swarm is displaced around them.
     for (let priority = 3; priority >= 0; priority--) {
@@ -268,9 +327,11 @@ export class Numbers {
     }
     if (visible !== this.drawn) this.el.style.visibility = visible ? '' : 'hidden';
     this.drawn = visible;
+    this.onlyStars = placed === 0;
   }
   reset() {
     this.starMarks.length = 0;
+    this.visibleStars = 0;
     this.blast = null;
     for (const sum of this.blastTotals) sum.value = 0;
     for (const n of this.pool) n.active = false;

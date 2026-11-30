@@ -183,6 +183,7 @@ const sim = createSim({ seed, difficulty: 'normal', mode: 'story'|'endless', sav
   traps: [ { id, owner /*towerId*/, pathId, d /*route distance*/, x, z, armT /*s until it can pop*/ } ],   // v2.1 leaf traps, never saved
   coins: [ { id, x, y, z, value, golden, age, state: 'air'|'rest'|'magnet' } ],
   crates: [ { id, x, y, z, ttl, landed } ],
+  buffs: { dmg, rate, range, cheap },   // 3.0.9 the supply slot's run-wide buffs (checkpointed; see §22)
   perks: { owned: [{ id, stacks }], offer: null | { id /*offerId*/, cards: [{ id, name, desc, rarity }] }, pending, rerolls },
   unlocked: [family…], openPaths: [pathId…],
   stats: { kills, leaks, collected, autoCollected, stolen, dmgDealt, combo, bestCombo, chapterTimes: [s…], chapterStats: {…}, picks: [perkId…] },
@@ -243,8 +244,10 @@ Every event has `type`. Positions are world meters. Order inside a batch = order
 | `perkPick` | `id` |
 | `ultReady` | — |
 | `ult` | `x, z, r` |
-| `crateDrop` | `id, x, z` |
-| `crateOpen` | `id, reward ('money'|'ult'|'overdrive'), amount` |
+| `crateDrop` | `id, x, z, ttl` |
+| `crateRoll` | `id, result ('acorns'|'dmg'|'rate'|'range'|'cheap'|'fever'|'ult'|'jackpot'), tier ('normal'|'big'|'jackpot'), reel, prizes [{ kind, amount }]` (3.0.9) |
+| `crateOpen` | `id, reward (= result), tier, amount` |
+| `crateExpire` | `id, x, z` (a crate left unopened) |
 | `toad` | `id` |
 | `chapterClear` | `chapter, time, stats, vacuumed` |
 | `lost` | `chapter, globalIndex, reason ('barn'|'boss')` |
@@ -430,9 +433,9 @@ Speed (the balance agent may retune every number here):
 Luck (all rolls from the deterministic run rng; checkpoint replay must reproduce them):
 6. **Golden toad** (existing `toad`) from wave 2 (`toadFrom` 1), chance 0.45 per non-boss wave, a little faster; its kill emits `jackpot { x, z, amount, tier: 'toad' }`.
 7. **Lucky drops**: each kill rolls 3 % for a golden acorn (×8 that kill's coins, tier `gold`) and 0.4 % for a jackpot pouch (×40, tier `mega`); event `jackpot { x, z, amount, tier }`. The coins drop as normal coin items (one item may carry a large value).
-8. **Crate roulette**: opening a supply crate rolls one of `shower` (acorn burst around the hero), `ult` (full charge), `fever` (starts fever), `star` (a lucky star on the nearest tower, see 10), `xp` (+60 % of the current level), `rain` (5 s of coins falling around the hero). Event `crateRoll { result, reel }` where `reel` is the fixed 6-entry display order; the reward applies immediately.
+8. **Crate roulette** (superseded in 3.0.9 by the supply slot machine, §22): opening a crate used to roll `shower`, `ult`, `fever`, `star`, `xp` or `rain`.
 9. **Fever** (`s.fever { gauge 0..1, t }`, persisted in checkpoints): each kill adds 1/40; the gauge decays 0.06/s after 2 s without a kill; when full, 8 s of fever: tower attack rate ×1.4, hero speed ×1.2, kill coins ×2. Events `fever { on: true, dur }` / `fever { on: false }`.
-10. **Lucky stars**: every paid tower level-up rolls 10 %: the tower gains a star (+15 % damage, max 3, persisted, kept on branch). Event `luckyUpgrade { towerId, stars }`.
+10. **Lucky stars**: every paid tower level-up rolls 20 % (3.0.9; 10 % before): the tower gains a star (+15 % damage, max 3, persisted, kept on branch). Event `luckyUpgrade { towerId, stars }`.
 11. **Wave modifiers** from chapter 2: each non-boss wave rolls 30 % for one of `gold` (kill coins ×2), `swarm` (count ×1.5, hp ×0.6), `rush` (speed ×1.3, coins ×1.3); never two modified waves in a row; the next-wave preview knows it; event `waveMod { kind, wave }` at wave start.
 12. **Card reroll**: one free reroll per chapter on the level-up cards (command `reroll`; the cards re-emit). Card rarity odds unchanged.
 
@@ -512,7 +515,7 @@ Review: `rvx-v12-design.md` in the session scratch. Decisions by the lead design
 - **D12 Ult cap**: every cone carries a `castId`; a per-cast, per-boss allowance (15 % of max hp) clips damage before hp, statistics and threshold/summon processing.
 - **D13 Boss bites**: boar 25, mole king 30, crow king 35, king beetle 40 (update §17.8 and the data); normal-bot boss kills target 60–85 % of the route with ≥ 6 s margin; report kill and escape cohorts separately.
 - **D14 Economy budget**: budget every income source (kills, luck, crates, trees, markets, gifts, cards); lower ordinary income rather than jackpot size; coin values may be fractional internally (accumulated per enemy type) so swarms are not floored at 1 acorn each.
-- **D15** Lucky stars go only to damaging towers; crate `star` is ineligible when none exists.
+- **D15** Lucky stars go only to damaging towers (3.0.9: crates no longer give stars).
 - **D16** `FEVER.kills` is a 5-element array read with `[chapter − 1]`, validated (positive, finite); endless uses the last entry; no gauge gain while fever is active.
 - **D17 Upgrade display**: show marginal `ΔDPS / cost` for the next level beside new-build `DPS / cost`, under documented assumptions (single stationary target; mirror at full heat labelled "최대"; shared poison counted once); trees show payback instead.
 - **D18** The owned-card helper uses the same modifier rules as `stat()` (two +20 % cards = +40 %).
@@ -610,3 +613,14 @@ Chapters 1-3 each have one set piece around their middle, so the curve has a pea
 3. **Mirror.** `TOWERS[f].target` names the target mode a new tower starts with; the mirror's is `'strong'` (a beam heats only on one body, and `'first'` kept jumping to the newest small animal at the front). `MATCHUP.tank.beam` 1.5 → 2. Lv5 duels per 100 acorns: crowned column prism 95.6 / lens 74.1 (queen 54.0, sniper 52.8); lone boss lens 17.1 (sniper 15.1).
 4. **Numbers.** `chapterHpMul[4]` 2.3 → 2.2, `bossHpMul` king beetle 0.86 → 0.8, bear 0.77 → 1.0.
 5. **Bots** (`src/sim/bot.js`, measurement only). The chapter 5 mirror plan names the free north bed N10 (N3 always holds the opening sling), then prisms on X2 and X1 at the barn approaches, then N6, N8, N4. A tree on an orchard plot is no longer sold for a mirror (orchard plots grow only trees, so the bot sold its trees and then found the mirror card locked).
+
+## 22. Supply crates and the slot machine (3.0.9, PT-27..PT-29)
+
+1. **Bonus upgrade chances doubled**: `LUCK.starChance` 0.1 → 0.2 (the lucky star every paid level-up may add) and `STAR.jackpotChance` 0.03 → 0.06 (the Lv5 roulette's jackpot: a draw ≥ 0.94 of one `random(c)`; ordinary results stay below 0.70, the family trait takes 0.70–0.94). The pity rule (`STAR.firstJackpotBy`) and the 4-ordinary-then-trait rule are unchanged.
+2. **Cadence**: a crate drops after `CRATE.minTime`–`maxTime` = 90–140 s counted while a wave is out (3.0.5: 45–70 s); the first crate of a run after `firstMin`–`firstMax` = 45–70 s (`crateInterval(c, first)`); it lies `CRATE.ttl` = 24 s after landing (3.0.5: 18 s) and then leaves with `crateExpire`. Draw order is unchanged: interval, spot.
+3. **The slot**: opening a crate (`openCrate`) takes exactly two draws from the run rng in this order, `rollSlot(c)` in `sim/luck.js`: the tier by weight (`SLOT.tiers`: normal 70, big 25 with `mul` 2, jackpot 5), then the symbol by weight over `slotSymbols(c)` (`SLOT.weights`: acorns 26, dmg 15, rate 15, range 15, cheap 13, fever 8, ult 8; a buff whose `SLOT.cap` is reached and, before stage `SKILL_CHAPTER.ult`, `ult` are left out of the table; a jackpot ignores its symbol draw). Events `crateRoll` (what the reels show) then `crateOpen`; every prize applies at once.
+4. **Prizes** (`mul` = the tier's multiplier): `acorns` pays `cratePurse(c, wave)` = round(`CRATE.purse` × max(1, wave) × `TUNING.coinMul[stage − 1]`) as a 12-handful shower (normal) or `bigMul`× that as a 5 s rain (big; a rain already falling pays a shower instead). `dmg` +0.05 × mul and `rate` +0.05 × mul (fractions added to every tower), `range` +0.5 m × mul (metres on every tower's reach, before a hill's ×1.35), `cheap` +3 × mul charges (each paid upgrade or star spends one; while charges remain every upgrade price and star price takes `SLOT.cheapOff` = 20 % off). `fever` starts a `SLOT.feverTime` (10 s) × mul fever (`fever` event carries `dur`; checkpoints allow up to 2 × `SLOT.feverTime`). `ult` fills the barrage (queued while casting); a big one also clears the honey, rally and log cooldowns. A **jackpot (777)** pays every buff once, a 10 s fever and an acorn rain of `SLOT.jackpotPurse` (2) × purse. Caps (`SLOT.cap`): dmg 0.5, rate 0.3, range 3 m, cheap 12 charges; the last crate pays only what fits.
+5. **State and saving**: `state.buffs = { dmg, rate, range, cheap }`, zero at a run's start. Every checkpoint carries `buffs` (a save without them loads with none, no new rules version); a retry or a reload restores the buffs of that checkpoint, so a lost wave takes back its crates; a Lv5 purchase (`settleBoard`) commits the current buffs to both points with the rest of the board. `validateCheckpoint` accepts only the four keys, each a number in 0..cap, `cheap` whole. A saved rain may hold up to the largest purse (`crateMaxPurse`).
+6. **Effect on the towers**: `refresh(c)` (perks.js) adds `dmg` and `rate` to the "every tower" percent modifiers and `range` to its metres modifier, exactly like cards (they add to cards, never multiply), and multiplies `c.discount` by `1 − cheapOff` while `cheap > 0`; so `towerInfo`, forecasts, prices and the view all read them. Spending a charge, like a card, bumps `c.revision`.
+7. **UI** (`ui/luck.js`): the slot machine is its own queue on the field (never a notice), three reels that stop one by one, the last one slowing on a big or jackpot; it waits while a card, menu or defeat covers the field and plays whole; reduced motion lands at once. The HUD chips (damage, speed, reach, discount) sit under the fever gauge, hold back what a spinning slot has not told yet, and explain themselves in a tooltip and on a tap. A crate on the field has a light pillar, rings, drifting stars and a time bubble; off screen a gold pin points to it; the minimap pings it.
+

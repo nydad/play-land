@@ -9,7 +9,7 @@ import {icon} from './icons.js';
 import {art,el,label,flag,visible,number,bar} from './dom.js';
 import {makeInput} from './input.js';
 import {makeBossHud} from './boss-hud.js';
-import {makeLuckHud, feverFill, feverNotice, modifiers, laneNames} from './luck.js';
+import {makeLuckHud, makeSlot, makeBuffChips, feverFill, feverNotice, modifiers, laneNames} from './luck.js';
 import {makeStarReels} from './stars.js';
 import {feverCues,jackpotFundsPurchase} from '../view/reward-cues.js';
 import {makeWaveHints,stageNotices} from './wave-hints.js';
@@ -35,7 +35,7 @@ const skillRejects={
 const shouts={50:'숲이 들썩여요!',100:'대단한 수비대예요!',200:'온 숲이 응원해요!'};
 const abilities={roar:'포효해요',charge:'돌진해요',burrow:'땅속에 숨어요',surface:'올라와요',dig:'땅을 파요',swoop:'내려와요',summon:'친구를 불러요',shell:'껍데기가 깨져요',takeoff:'날아올라요',slam:'내려쳐요',enrage:'빨라져요'};
 const phaseAbilities=new Set(['shell','takeoff','enrage']);
-const noticePriority={toast:1,intro:1,banner:2,ability:2,modifier:3,lucky:3,resist:4,boss:7,fever:5,jackpot:4,reel:4,evolve:4,bite:6};
+const noticePriority={toast:1,intro:1,banner:2,ability:2,modifier:3,lucky:3,resist:4,boss:7,fever:5,jackpot:4,evolve:4,bite:6};
 // Controller evolutions at hero levels 5, 10, 15 and 20 (CONTRACT §20.17).
 const improvements={aura:['응원 반경','m'],slow:['던지기 둔화','%'],targets:['던지기 대상','마리'],
   flinch:['정예·보스 멈칫','초'],honey:['꿀단지 반경','m']};
@@ -74,6 +74,7 @@ const SKELETON=`
       <div class="ag-fever" role="progressbar" aria-label="피버 게이지" aria-valuemin="0" aria-valuemax="100">
         <span class="ag-fever-ring">${icon('fever')}</span><span><b>피버</b><small>${feverFill}</small><span class="ag-meter"><i></i></span></span>
       </div>
+      <div class="ag-buffs" role="group" aria-label="보급 슬롯 버프" data-widget hidden></div>
     </div>
   </header>
   <div class="ag-bottom">
@@ -91,7 +92,6 @@ const SKELETON=`
 <div class="ag-band">
   <div class="ag-boss" hidden><span class="ag-boss-art"></span><b></b><em></em><span class="ag-meter"><i></i></span><strong class="ag-boss-rule" role="alert"></strong></div>
   <div class="ag-notice-slot">
-    <div class="ag-reel" role="status" hidden><div class="ag-reel-window" aria-hidden="true"><span class="ag-reel-strip"></span></div><b></b></div>
     <div class="ag-events" role="status" hidden><span></span><div><b></b><small></small></div></div>
   </div>
   <div class="ag-wave-row">
@@ -111,6 +111,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const xpBar=level.querySelector('i'),levelText=level.querySelector('b'),hpBar=barn.querySelector('i'),barnText=barn.querySelector('b'),hpText=barn.querySelector('small');
   const cardWait=find('card-wait');
   const audio=find('audio'),map=find('map'),call=find('call'),preview=find('preview'),boss=find('boss'),ult=find('ult'),combo=find('combo');
+  const buffRow=find('buffs');
   const eventBox=find('events'),edge=find('edge'),danger=find('danger'),trayNode=find('tray'),honey=find('honey');
   const rally=find('rally'),log=find('log'),hpMeter=hpBar.parentElement,speed=find('speed'),skills=find('skills'),bottom=find('bottom');
   const waveHints=makeWaveHints(find('context'),preview,find('lesson'));
@@ -149,7 +150,14 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const h=Math.ceil(entry.borderBoxSize?.[0]?.blockSize ?? trayNode.getBoundingClientRect().height);
     if(h!==sheetH) moveSkills(()=>setSheet(h));
   }).observe(trayNode);
-  const luck=makeLuckHud(root,reduced,onCrateResult,finishNotice);
+  const luck=makeLuckHud(root,reduced);
+  // 3.0.9 supply slot machine: its own queue on the field, so no notice, boss banner or card ever cuts or drops one (luck.js).
+  const slot=makeSlot({reduced,covered:()=>game.inert || game.hidden || document.hidden || ['lost','victory'].includes(state()?.phase),
+    totals:()=>state()?.buffs,onSpin:()=>onCrateResult?.('starSpin'),
+    onLand:roll=>{
+      onCrateResult?.(roll.tier==='jackpot' ? 'starJackpot' : roll.tier==='big' ? 'rain' : roll.result==='ult' ? 'ult' : roll.result==='fever' ? 'fever' : roll.result==='acorns' ? 'shower' : 'xp');
+      if (roll.tier!=='normal' && !reduced.matches) {luck.jackpot();haptic(roll.tier==='jackpot' ? 60 : 36);} else haptic(20);
+    }});
   const starReels=makeStarReels({reduced,covered:()=>game.inert || game.hidden || document.hidden || ['lost','victory'].includes(state()?.phase),
     project:worldToScreen,onSpin:()=>onCrateResult?.('starSpin'),
     onLand:e=>{
@@ -157,7 +165,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       onCrateResult?.(e.jackpot ? 'starJackpot' : 'starUp');
       if (e.jackpot && !reduced.matches) {luck.jackpot();haptic(48);}
     }});
-  game.append(starReels.node,starReels.mark);
+  game.append(starReels.node,starReels.mark,slot.node);
+  const chips=makeBuffChips(buffRow,{toast:text=>toast(text),reduced});
   const settings=loadSettings();
   const comboCount=combo.firstElementChild,multi=combo.lastElementChild;
   let s=null,simRef=null,generation=null,overview=false,showingTitle=false,paused=false,slow=0,lastPad=null;
@@ -302,7 +311,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     clearTimeout(multiTimer);visible(multi,false);visible(combo,false);
   }
   function reset(live,reason) {
-    clearNotices();starReels.reset();input.clear();tray.close();world.reset();screens.reset();
+    clearNotices();starReels.reset();slot.reset();chips.reset();input.clear();tray.close();world.reset();screens.reset();
     setOverview(false);
     if(simRef!==getSim()) {cheerShown=false;openingTipShown=false;rushShown=false;}
     // A retry or a load starts the fight again: its gimmicks are told again.
@@ -319,7 +328,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(paused) screens.setPaused(true);
   }
   function showTitle(data) {
-    showingTitle=true;paused=false;s=null;simRef=null;supply=0;input.clear();tray.close();world.reset();clearNotices();starReels.reset();
+    showingTitle=true;paused=false;s=null;simRef=null;supply=0;input.clear();tray.close();world.reset();clearNotices();starReels.reset();slot.reset();chips.reset();
     setOverview(false);
     visible(game,false);screens.showTitle(data);
   }
@@ -327,10 +336,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     showingTitle=false;screens.hideTitle();visible(game,true);slow=0;input.clear();
   }
   // ttl: how long a notice may wait for its turn (lucky and jackpot captions crowd the strip).
-  function enqueue(title,desc,id,kind='banner',{overModal=false,duration=1600,roll=null,ttl=3000}={}) {
+  function enqueue(title,desc,id,kind='banner',{overModal=false,duration=1600,ttl=3000}={}) {
     const now=performance.now();
-    if(!roll && (currentNotice?.title===title || notices.some(n=>n.title===title && now<n.expires))) return;
-    notices.push({title,desc,id,kind,priority:noticePriority[kind],overModal,duration,roll,expires:now+ttl});
+    if(currentNotice?.title===title || notices.some(n=>n.title===title && now<n.expires)) return;
+    notices.push({title,desc,id,kind,priority:noticePriority[kind],overModal,duration,expires:now+ttl});
     notices.sort((a,b)=>b.priority-a.priority);
     // Batch events from the same tick before choosing the next caption.
     if(notices.length===1) queueMicrotask(notifications);
@@ -342,14 +351,13 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   function hideNotice() {
     clearTimeout(noticeTimer);
-    if(currentNotice?.roll) luck.cancelReel();
     currentNotice=null;
     visible(eventBox,false);
   }
   function suspendNotice(now) {
     const n=currentNotice;
-    if(n && now<n.expires && (n.roll ? !find('reel').classList.contains('landed') : now<n.ends)) {
-      if(!n.roll) n.duration=n.ends-now;
+    if(n && now<n.expires && now<n.ends) {
+      n.duration=n.ends-now;
       notices.push(n);
       notices.sort((a,b)=>b.priority-a.priority);
     }
@@ -374,10 +382,6 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(!next) return;
     const [n]=notices.splice(notices.indexOf(next),1);
     currentNotice=n;
-    if(n.roll) {
-      if(!luck.roll(n.roll)) finishNotice();
-      return;
-    }
     eventBox.dataset.kind=n.kind;
     eventArt.innerHTML=n.id?icon(n.id):'';
     visible(eventArt,!!n.id);
@@ -505,14 +509,16 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
           '두더지 왕이 보냈어요 · 땅속으로 숨어서 와요','moleking','boss',{duration:2800,ttl:8000});
         break;
       case 'toad':enqueue('황금 두꺼비가 왔어요!','도망가기 전에 찾아봐요','toad');break;
-      case 'crateDrop':enqueue('보급 바구니가 왔어요!','다가가면 열려요','crate');break;
+      // 3.0.9: a crate is an event: the light pillar, the minimap ping and the edge arrow (world.js) say where; the notice says it is there.
+      case 'crateDrop':enqueue('보급이 떨어졌어요!','반짝이는 빛기둥으로 달려가요 · '+Math.round(e.ttl ?? K.CRATE.ttl)+'초 안에','crate','jackpot',{duration:2600,ttl:7000});haptic(30);break;
+      case 'crateExpire':enqueue('보급이 사라졌어요','다음 보급을 기다려요','crate','toast',{duration:1800});break;
       case 'jackpot':
         if(jackpotFundsPurchase(live,e.amount)) {
           luck.jackpot();
           enqueue('대박! +'+number(e.amount),'',e.tier==='toad'?'toad':'gold','jackpot');
         }
         break;
-      case 'crateRoll':enqueue('','','','reel',{roll:e,ttl:Infinity});break;
+      case 'crateRoll':slot.push(e);break;
       case 'fever':
         if(e.on) luck.startFever(e.dur);
         if(feverStarts.has(e)) {
@@ -726,7 +732,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       enqueue('수비대장 곁의 초소는 더 빨리 쏴요','','hero','toast',{duration:3000});
     }
     const n=live.stats.combo;visible(combo,n>1 || !multi.hidden);label(comboCount,n+' 연속');
-    luck.sync(live.fever);
+    luck.sync(live.fever);chips.sync(live.buffs,slot.pending());
     const pct=Math.floor(Math.min(1,h.ult)*100);
     if(pct!==lastPct || h.ultReady!==lastReady) {
       lastPct=pct;lastReady=h.ultReady;
@@ -756,7 +762,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         if (refresh) {recommended=sim.recommendPlotId();onRecommend?.(recommended);world.refresh(live,sim,recommended,overview);drawMap(live);}
         world.position();
       }
-      starReels.sync(dt);return;
+      starReels.sync(dt);slot.sync(dt);return;
     }
     if(supply) {
       enqueue('보급 도토리 +'+number(supply),'','coin','banner',{duration:1800});
@@ -788,7 +794,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     }
     if(hudTime>=worldAt) {world.refresh(live,sim,recommended,overview);worldAt=nextRefresh(.06);}
     if(hudTime>=mapAt) {drawMap(live);mapAt=nextRefresh(.09,smallMap.matches ? .24 : .12);}
-    starReels.sync(dt);world.position();
+    starReels.sync(dt);slot.sync(dt);world.position();
   }
   // Keep periodic work on separate frames, including after a hitch or an immediate pad change.
   function nextRefresh(offset,period=.12) {return (Math.floor((hudTime-offset)/period)+1)*period+offset;}

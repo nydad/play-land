@@ -18,7 +18,7 @@ import { starPool, starUps, BUFF_KEYS, noBuffs } from './luck.js';
 // 13: eight six-wave stages on the compact four-road map.
 export const RULES_VERSION=14;
 // 3.0.9 (no new rules version): checkpoints may carry `buffs` (the supply slot's run-wide buffs); a save without them has none.
-const MAX_FEVER=FEVER.duration*Math.max(...SLOT.tiers.map(t=>t.mul));
+const MAX_FEVER=Math.max(FEVER.duration,SLOT.feverTime*Math.max(...SLOT.tiers.map(t=>t.mul)));
 // The RNG state a retry resumes from (v2): fixed by the checkpoint's state and the run's retry count.
 export const retrySeed=(rng,retries)=>(Math.imul((rng^Math.imul(retries,0x9e3779b1))>>>0,2246822519)^0x5bd1e995)>>>0 || 1;
 export { MAX_COUNTER };

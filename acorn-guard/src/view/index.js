@@ -597,8 +597,15 @@ export function createView(canvas, options = {}) {
         canvas.dataset.levelBurst = '';
         fx.levelUp(h.x,h.z);
         break;
+      // 3.0.9: the slot's tier shows on the field too: a big crate bursts wider, a jackpot sends a pillar up around the hero.
       case 'crateOpen':
-        fx.burst('confetti', h.x, 1, h.z, 10, 0xffbd5b, 2);
+        fx.burst('confetti', h.x, 1, h.z, e.tier === 'jackpot' ? 48 : e.tier === 'big' ? 26 : 12, 0xffbd5b, e.tier === 'normal' ? 2 : 3, true);
+        fx.sparkles(h.x, 1, h.z, e.tier === 'normal' ? 8 : 18, 3, false, 0, true);
+        if (e.tier !== 'normal') fx.ring(h.x, h.z, e.tier === 'jackpot' ? 5.5 : 3.8, 0xffd15c, 0.7, 0.8);
+        if (e.tier === 'jackpot') fx.levelUp(h.x, h.z);
+        break;
+      case 'crateExpire':
+        fx.poof(e.x, terrain.height(e.x, e.z) + 0.3, e.z, false);
         break;
       case 'chapterClear':
         fx.burst('coin', s.barn.x, 3, s.barn.z, 22, 0xffffff, 3.4);

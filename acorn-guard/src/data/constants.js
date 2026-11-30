@@ -134,15 +134,16 @@ export const STAR = Object.freeze({ max: 5, saveMax: 256, growth: 1.12, laterPri
     support: Object.freeze(['slow', 'rate', 'range', 'dmg', 'refund']) }) });
 // 3.0.9 supply crates (playtest: "보급 도토리는 빈도는 절반으로 줄이고 더 티나서 줏을수있게", "보상은 크게해서 도파민 터지도록"):
 // half as often (the first one of a run comes sooner), lying longer, and each one opens the slot machine (SLOT below).
-// purse: the acorns of a normal acorn prize = purse × the latest wave's number × the stage's coin scale (TUNING.coinMul),
-// which follows a wave's kill income (about 240 × wave × coinMul in the 3.0.5 snapshots) at roughly 60%. A big prize pays
-// bigMul× that, so a purse never needs a per-stage table (stages 9+ follow the same two numbers).
+// purse: the acorns of a normal acorn prize = purse × the latest wave's number × the stage's coin scale (TUNING.coinMul).
+// A wave pays about 240 × wave × coinMul in the 3.0.5 snapshots, so a normal prize is 50-80% of one wave's kill income and
+// 7-13% of a stage's (a big prize bigMul× that); two crates a stage, a quarter of them acorns, add about 7% to a stage's income.
+// No per-stage table: stages 9+ follow the same two numbers.
 export const CRATE = { minTime: 90, maxTime: 140, firstMin: 45, firstMax: 70, ttl: 24, range: 18, openR: 1.25,
-  purse: 150, bigMul: 2, rainTime: 5, rainInterval: 0.5, shower: 12, rate: 0.5, fall: 1 };
+  purse: 120, bigMul: 2, rainTime: 5, rainInterval: 0.5, shower: 12, rate: 0.5, fall: 1 };
 // 3.0.9 supply slot machine (보급 슬롯머신). Opening a crate draws a tier, then a symbol; the three reels stop on it.
 //   tier normal / big (×2 sizes) / jackpot (777: every buff once, fever and a big acorn rain).
 //   symbols: acorns (normal: a 12-piece shower, big: a rain of bigMul× the purse), dmg / rate (all towers, run-wide, add up to
-//   cap), range (metres on every tower's reach), cheap (the next N paid upgrades cost cheapOff less), fever, ult (the barrage
+//   cap), range (metres on every tower's reach), cheap (the next N paid upgrades cost cheapOff less), fever (feverTime s, ×mul), ult (the barrage
 //   fills; a big one also readies every hero skill). A symbol whose cap is reached leaves the table (no dead draws); 'ult' joins
 //   from SKILL_CHAPTER.ult. Buffs are a percentage or metres, never per stage, so they read the same in a twenty-stage run.
 export const SLOT = Object.freeze({
@@ -151,7 +152,7 @@ export const SLOT = Object.freeze({
   tiers: Object.freeze([{ id: 'normal', weight: 70, mul: 1 }, { id: 'big', weight: 25, mul: 2 }, { id: 'jackpot', weight: 5, mul: 1 }]),
   size: Object.freeze({ dmg: 0.05, rate: 0.05, range: 0.5, cheap: 3 }),
   cap: Object.freeze({ dmg: 0.5, rate: 0.3, range: 3, cheap: 12 }),
-  cheapOff: 0.2, jackpotPurse: 2 });
+  cheapOff: 0.2, jackpotPurse: 2, feverTime: 10 });
 export const ENDLESS = { money: 4000, barn: 100, offset: WAVES.reduce((total, stage) => total + stage.length, 0), hpOffset: 8, buildTime: 25, bossEvery: 10, bossGrowth: 1.25,
   lapCount: 0.25, maxLaps: 12,
   bosses: ['boar','moleking','crowking','kingbeetle','bear'], heal: 10, maxMultiplier: 1e9, maxRewardIndex: 1e9 };

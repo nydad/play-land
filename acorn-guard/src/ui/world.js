@@ -97,7 +97,14 @@ export function makeMap(canvas) {
       ctx.fillStyle='#df5840'; ctx.fill();
       for(const e of s.enemies) if(e.boss) point(e.x,e.z,3.6,'#b72138','#ffdb72');
     }
-    for(const c of s.crates) {ctx.fillStyle='#ffcd3e';ctx.fillRect(c.x-1.9,c.z-1.9,3.8,3.8);}
+    // 3.0.9: a crate pings (an expanding gold ring around a gold diamond) for as long as it lies there.
+    for(const c of s.crates) {
+      const k=(performance.now()/850)%1, r=4.4*u;
+      ctx.globalAlpha=1-k; ctx.strokeStyle='#ffd24a'; ctx.lineWidth=1.7*u;
+      ctx.beginPath(); ctx.arc(c.x,c.z,(4+10*k)*u,0,Math.PI*2); ctx.stroke(); ctx.globalAlpha=1;
+      ctx.beginPath(); ctx.moveTo(c.x,c.z-r); ctx.lineTo(c.x+r,c.z); ctx.lineTo(c.x,c.z+r); ctx.lineTo(c.x-r,c.z); ctx.closePath();
+      ctx.fillStyle='#ffe35c'; ctx.fill(); ctx.lineWidth=1.2*u; ctx.strokeStyle='#5a3206'; ctx.stroke();
+    }
     point(s.hero.x,s.hero.z,2.5,'#fffdf0','#217aab');
   };
 }
@@ -230,7 +237,8 @@ export function makeWorld(layer, tray, safe, project) {
     for(let i=fields.length;i<fieldCount;i++) visible(fieldTags[i],false);
     fieldCount=fields.length;
     for(const e of s.enemies) if(e.boss || e.type==='toad') targets.push({obj:e,art:e.type,y:1.5});
-    for(const c of s.crates) targets.push({obj:c,art:'crate',y:1});
+    // 3.0.9: a crate lies on the field with its time in a bubble; off the screen its pin points the way (pulsing gold).
+    for(const c of s.crates) targets.push({obj:c,art:'crate',y:c.landed ? 2.6 : 1,near:c.landed,late:c.ttl<6,caption:'보급 '+Math.max(1,Math.ceil(c.ttl-1e-9))+'초'});
     if(s.barn.hp<30) targets.push({obj:s.barn,art:'barn',y:1});
     // v2.1: the recommended pad and the forecast burrows point from the screen edge (pointers.js).
     pointers.refresh(s,recommended);
@@ -286,7 +294,9 @@ export function makeWorld(layer, tray, safe, project) {
             layer.append(bubble);alerts[warnings]=bubble;
           }
           label(bubble.firstChild,target.caption);
-          flag(bubble.firstChild,'burial',target.caption!=='!');
+          flag(bubble.firstChild,'burial',target.caption!=='!' && target.art!=='crate');
+          flag(bubble.firstChild,'crate',target.art==='crate');
+          flag(bubble.firstChild,'late',!!target.late);
           visible(bubble,true);place(bubble,pos.x,pos.y);warnings++;
         }
         continue;
@@ -302,6 +312,7 @@ export function makeWorld(layer, tray, safe, project) {
         n._art=target.art;
         n.lastChild.innerHTML=icon(target.art);
         flag(n,'danger',target.art==='target'||target.art==='warn'||target.art==='barn');
+        flag(n,'crate',target.art==='crate');
       }
       place(n,spot.x,spot.y);
       const used=pinSpots[count] ?? (pinSpots[count]={x:0,y:0});

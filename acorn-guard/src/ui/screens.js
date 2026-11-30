@@ -5,7 +5,7 @@ import {HOWTO,STORY,ENEMY_INTRO} from '../data/text.js';
 import {PERKS} from '../data/perks.js';
 import {art,button,el,keepTogether,number} from './dom.js';
 import {PACES,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord} from './share.js';
-import {ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE} from '../data/constants.js';
+import {CRATE,ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE} from '../data/constants.js';
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,strongLine,weakLine,threatExamples} from './counters.js';
 import {ownedCards,perkCopy} from './perk-effects.js';
 import {feverNotice,feverFill} from './luck.js';
@@ -315,6 +315,7 @@ export function makeScreens(overlay, game, api) {
         entry('target','겨냥 바꾸기','겨냥 버튼(T)을 누를 때마다 곳간에 가까운 적, 최대 체력이 높은 적, 초소에 가까운 적, 곳간에서 먼 적 순서로 바뀌어요.'),
         entry('evolve','수비 카드','카드마다 효과와 지속 시간이 적혀 있어요. 일시정지 메뉴의 내 카드에서 다시 볼 수 있어요.'),
         entry('fever','피버',feverFill+'. '+feverNotice()+'.'),
+        entry('crate','보급 슬롯',CRATE.minTime+'~'+CRATE.maxTime+'초마다 보급이 떨어져요. 빛기둥으로 달려가 닿으면 슬롯이 돌아요. 모든 초소 공격력·공격 속도·사거리, 강화 할인, 도토리, 피버가 나오고 대박은 두 배, 잭팟 777은 전부예요. 버프는 이번 판 내내 가고 위쪽 칩에서 볼 수 있어요.'),
         entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~7로 초소 카드를 고르고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 부르고 Space로 폭격, F로 꿀단지, C로 나팔, V로 통나무를 써요. G로 빠르기를 바꾸고, Tab은 지도, Esc·P는 멈춤이에요.'));
     } else if(which==='counter') counterChart(list);
     else if(which==='tower') {

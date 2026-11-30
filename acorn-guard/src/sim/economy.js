@@ -285,7 +285,7 @@ function openCrate(c,q) {
   switch (symbol) {
     case 'acorns': acorns(purse*(mul>1 ? CRATE.bigMul : 1),mul>1); break;
     case 'dmg': case 'rate': case 'range': case 'cheap': buff(symbol,SLOT.size[symbol]*mul); break;
-    case 'fever': fever(FEVER.duration*mul); break;
+    case 'fever': fever(SLOT.feverTime*mul); break;
     case 'ult':
       if (s.hero.casting) c.cast.crateCharge=1;
       else charge(c,1);
@@ -298,7 +298,7 @@ function openCrate(c,q) {
       break;
     case 'jackpot':
       for (const key of ['dmg','rate','range','cheap']) buff(key,SLOT.size[key]);
-      fever(FEVER.duration);
+      fever(SLOT.feverTime);
       acorns(purse*SLOT.jackpotPurse,true);
       break;
   }

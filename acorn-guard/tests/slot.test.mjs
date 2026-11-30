@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/index.js';
-import { CRATE, DT, FEVER, LUCK, PAD, SKILL_CHAPTER, SLOT, STAR } from '../src/data/constants.js';
+import { CRATE, DT, LUCK, PAD, SKILL_CHAPTER, SLOT, STAR } from '../src/data/constants.js';
 import { TOWER_ORDER, TOWERS, levelCost } from '../src/data/towers.js';
 import { forest } from '../src/sim/_fixtures/forest.js';
 import { addBuff, buffRoom, noBuffs, rollSlot, slotSymbols } from '../src/sim/luck.js';
@@ -157,10 +157,10 @@ test('every symbol pays at its tier: acorns pour, buffs raise all towers, fever 
       assert.equal(sim.state.buffs[key], amount);
       assert.deepEqual(events.find(e => e.type === 'crateOpen'), { type: 'crateOpen', id: roll.id, reward: key, tier, amount });
     }
-    // Fever: 6 s, or 12 s from a big crate.
+    // Fever: 10 s, or 20 s from a big crate.
     const fever = opening({ tier, symbol: 'fever' }, { stage });
-    near(fever.sim.state.fever.t, FEVER.duration * mul, DT * 2);
-    assert.deepEqual(fever.events.filter(e => e.type === 'fever').map(e => e.dur), [FEVER.duration * mul]);
+    near(fever.sim.state.fever.t, SLOT.feverTime * mul, DT * 2);
+    assert.deepEqual(fever.events.filter(e => e.type === 'fever').map(e => e.dur), [SLOT.feverTime * mul]);
     // The barrage: full charge; a big one readies every skill too.
     const ult = opening({ tier, symbol: 'ult' }, { stage, mutate: cp => Object.assign(cp.hero, { honeyCd: 5, rallyCd: 9, logCd: 20 }) });
     near(ult.sim.state.hero.ult, 1);

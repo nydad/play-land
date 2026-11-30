@@ -1954,7 +1954,7 @@ test('bot rerolls follow planned families, all-common offers and lazy play',()=>
 test('rules version 9 round-trips luck state and rejects old rules or invalid saved luck',()=>{
   const save=createSim().save(); assert.equal(RULES_VERSION,14); assert.equal(save.rules,RULES_VERSION);
   for (const rules of [5,6,7,8,11]) assert.throws(()=>createSim({save:{...save,rules}}),/badSave/);
-  for (const change of [cp=>cp.fever.gauge=1.01,cp=>cp.fever.t=FEVER.duration*2+DT,cp=>cp.feverGrace=-1,
+  for (const change of [cp=>cp.fever.gauge=1.01,cp=>cp.fever.t=SLOT.feverTime*2+DT,cp=>cp.feverGrace=-1,
     cp=>cp.wave.nextMod='other',cp=>cp.rain={ticks:-1,remaining:10}]) {
     const bad=structuredClone(save); change(bad.checkpoints.wave);
     assert.throws(()=>createSim({save:bad}),/badSave/);

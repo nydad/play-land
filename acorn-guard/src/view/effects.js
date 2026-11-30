@@ -381,6 +381,11 @@ export class Effects {
     this.burst('leaf',x,y+0.5,z,4,0xe59232,2.4);
     this.ring(x,z,1.9,0xf2d9b1,0.36,0.84,y+0.07);
   }
+  // 3.0.9: a soft pillar of light (the supply crate's beacon): three additive halos around a thin white core, no solid shaft.
+  glowShaft(ax, ay, az, bx, by, bz, r, tint) {
+    for (const k of [1.5, 2.6, 4]) this.halos.add(between(ax, ay, az, bx, by, bz, r * k), tint);
+    this.beam(ax, ay, az, bx, by, bz, r * 0.38, 0xfffbe8);
+  }
   lightBeam(ax, ay, az, bx, by, bz, r, tint) {
     this.halos.add(between(ax, ay, az, bx, by, bz, r * 1.95), tint);
     this.beam(ax, ay, az, bx, by, bz, r * 0.75, 0xfff8e7);

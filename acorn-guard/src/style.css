@@ -1051,6 +1051,11 @@ html, body {
   .ag-buffs {justify-content:flex-end;}
   .ag-chip {font-size:12px; padding-right:5px;}
 }
+/* A boss warning lifts the notice band (z-index 100) over the slot's usual place: the slot waits below it, whole. */
+#ui:has(.ag-boss:not([hidden])) .ag-slot {top:calc(var(--safe-t) + 236px);}
+@media (max-height:500px) and (orientation:landscape) {
+  #ui:has(.ag-boss:not([hidden])) .ag-slot {top:calc(max(var(--safe-t),2dvh) + 188px);}
+}
 @media (prefers-reduced-motion:reduce) {
   .ag-slot.landed,.ag-slot.jackpot,.ag-slot::before,.ag-alert.crate,.ag-pin.crate > span {animation:none !important;}
 }

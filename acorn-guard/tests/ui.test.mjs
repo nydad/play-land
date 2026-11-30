@@ -643,8 +643,10 @@ test('the slot never joins the notice queue: a crate roll goes straight to its o
   assert.match(source,/case 'crateRoll':slot\.push\(e\)/);
   assert.ok(!/kind:\s*'reel'|'reel'/.test(source));
   assert.ok(!/roll=null/.test(source) && !/n\.roll/.test(source),'notices carry no roll');
-  // A slot is also never started over a covered field: the same cover test as the star roulette.
-  assert.match(source,/makeSlot\(\{reduced,covered:\(\)=>game\.inert \|\| game\.hidden \|\| document\.hidden/);
+  // A slot is also never started over a covered field: the same cover test as the star roulette (one covered() for both).
+  assert.match(source,/const covered=\(\)=>game\.inert \|\| game\.hidden \|\| document\.hidden/);
+  assert.match(source,/makeSlot\(\{reduced,covered,/);
+  assert.match(source,/makeStarReels\(\{reduced,covered,/);
 });
 
 // A canvas whose 2D context only counts what is asked of it: the glyph atlas paints through it, nothing else does.

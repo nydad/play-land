@@ -1,6 +1,6 @@
 import { garrisons } from '../data/garrisons.js';
 import { TOWERS, TOWER_ORDER, levelCost, towerRoles } from '../data/towers.js';
-import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, WAVE, HIGH_GROUND, STAR } from '../data/constants.js';
+import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, HIGH_GROUND, STAR } from '../data/constants.js';
 import { expectedDps } from './damage-forecast.js';
 import { stat } from './perks.js';
 import { newId, addMoney, bump, coverage, dist2, walkable, dec, random, reachOf, NOMINAL_REACH, COVERED } from './world.js';

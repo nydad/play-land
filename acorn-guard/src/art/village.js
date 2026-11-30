@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { HILL } from '../data/constants.js';
 import { cached,instance,pack } from './rig.js';
 import { PAL as P } from './palette.js';
-import { group,joint,oval,cyl,rod,profile,hoop,sweep,box,leaf,piece,sides,TAU,bake,seatOnGround,MAT } from './geo.js';
+import { group,joint,oval,rod,profile,hoop,sweep,box,leaf,piece,sides,TAU,bake,seatOnGround,MAT } from './geo.js';
 import { acorn,cutout,stamp } from './details.js';
 import { acornBasket,stoneRing,stripedAwning,lantern } from './tower-details.js';
 

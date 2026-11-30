@@ -443,7 +443,7 @@ Luck (all rolls from the deterministic run rng; checkpoint replay must reproduce
 12. **Card reroll**: one free reroll per chapter on the level-up cards (command `reroll`; the cards re-emit). Card rarity odds unchanged.
 
 Compact map:
-13. The whole map is scaled to about 0.72 around the barn so chapter 1 fits roughly 26 × 42 m and later chapters stay proportionally smaller; plots keep every validator rule (nudge them where needed); on a 390×844 portrait screen the start view shows the barn, the lane and at least two plots. The view (terrain, forest walls, water, bridges, decor, village, camera bounds) follows the map data.
+13. The whole map is scaled to about 0.72 around the barn so chapter 1 fits roughly 26 × 42 m and later chapters stay proportionally smaller; plots keep every validator rule (nudge them where needed); on a 390×844 portrait screen the start view shows the barn, the lane and at least two plots. The view (terrain, forest walls, decor, village, camera bounds) follows the map data.
 14. RULES_VERSION bumps again (fever and stars are persisted).
 
 ## 19. v1.1 strategic depth (2026-11-28, fun audit "depth" lens 4/10, every item confirmed by a second verifier)

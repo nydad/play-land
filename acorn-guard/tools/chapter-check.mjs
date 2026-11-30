@@ -8,7 +8,6 @@ import { TUNING } from '../src/data/tuning.js';
 import { MAP } from '../src/data/map.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { WAVES } from '../src/data/waves.js';
-import { DT } from '../src/data/constants.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')));
 const chapter = Number(args.chapter ?? 1), seeds = Number(args.seeds ?? 3), from = Number(args.from ?? 1), skill = args.skill ?? 'normal';

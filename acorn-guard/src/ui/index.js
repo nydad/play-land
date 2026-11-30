@@ -1,7 +1,6 @@
 import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,tierName,tierOf} from '../data/enemies.js';
-import {MAP} from '../data/map.js';
 import {CRUNCH,ENEMY_INTRO,TIPS} from '../data/text.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
@@ -154,13 +153,14 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }).observe(trayNode);
   const luck=makeLuckHud(root,reduced);
   // 3.0.9 supply slot machine: its own queue on the field, so no notice, boss banner or card ever cuts or drops one (luck.js).
-  const slot=makeSlot({reduced,covered:()=>game.inert || game.hidden || document.hidden || ['lost','victory'].includes(state()?.phase),
+  const covered=()=>game.inert || game.hidden || document.hidden || ['lost','victory'].includes(state()?.phase);
+  const slot=makeSlot({reduced,covered,
     totals:()=>state()?.buffs,onSpin:()=>onCrateResult?.('starSpin'),
     onLand:roll=>{
       onCrateResult?.(roll.tier==='jackpot' ? 'starJackpot' : roll.tier==='big' ? 'rain' : roll.result==='ult' ? 'ult' : roll.result==='fever' ? 'fever' : roll.result==='acorns' ? 'shower' : 'xp');
       if (roll.tier!=='normal' && !reduced.matches) {luck.jackpot();haptic(roll.tier==='jackpot' ? 60 : 36);} else haptic(20);
     }});
-  const starReels=makeStarReels({reduced,covered:()=>game.inert || game.hidden || document.hidden || ['lost','victory'].includes(state()?.phase),
+  const starReels=makeStarReels({reduced,covered,
     project:worldToScreen,onSpin:()=>onCrateResult?.('starSpin'),
     onLand:e=>{
       getSim()?.acknowledgeStar(e.receipt);

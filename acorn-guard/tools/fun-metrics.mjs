@@ -11,7 +11,7 @@ import { ENEMIES } from '../src/data/enemies.js';
 import { MAP } from '../src/data/map.js';
 import { PERKS } from '../src/data/perks.js';
 import { PERK_RULE } from '../src/data/constants.js';
-import { TOWERS, levelCost } from '../src/data/towers.js';
+import { levelCost } from '../src/data/towers.js';
 import { machineState } from '../scripts/monitor.mjs';
 
 const skills = ['normal', 'good', 'lazy'];

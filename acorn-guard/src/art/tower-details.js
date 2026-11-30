@@ -1,5 +1,5 @@
 import { PAL as P } from './palette.js';
-import { group,oval,cyl,box,rod,profile,hoop,leaf,sides,TAU,MAT } from './geo.js';
+import { group,oval,cyl,box,rod,profile,leaf,sides,TAU,MAT } from './geo.js';
 import { ear,face,cutout,stamp,acorn,basket } from './details.js';
 
 export function stoneRing(p,x,y,z,r,h,n=9) {

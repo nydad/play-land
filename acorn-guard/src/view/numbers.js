@@ -1,5 +1,9 @@
 import { FEEL, NUMBER_STYLE } from './feel.js';
 
+// A hit a pairing made stronger says which one: 감전 (wet + lightning), 깨짐 (frozen + cannon), 방어↓ (shredded armour), 약점 (flipped).
+const SYNERGY_WORD = { shock: '감전! ', shatter: '깨짐! ', sting: '방어↓ ', flip: '약점! ' };
+const isSynergy = style => style in SYNERGY_WORD;
+
 const starFont = 'bold 16px Jua, "Malgun Gothic", sans-serif';
 function paintStar(pen, text, x, y) {
   pen.font = starFont;
@@ -126,7 +130,7 @@ export class Numbers {
     const label = style === 'upgrade' || style === 'starUp';
     const damage = !label && style !== 'multi' && style !== 'gold';
     const priority = label || style === 'multi' || style === 'gold' || style === 'bite' ? 3
-      : boss || style === 'crit' ? 2 : blast ? 1 : 0;
+      : boss || style === 'crit' || isSynergy(style) ? 2 : blast ? 1 : 0;
     const end = priority ? this.limit : this.limit - 6;
     let chosen = null, oldest = null;
     for (let i = 0; i < end; i++) {
@@ -142,7 +146,7 @@ export class Numbers {
         n.weight += weight;
         n.blocked ||= blocked;
         n.resist = blast ? n.resist && resist : n.resist || resist;
-        if (style === 'crit' || (n.style === 'blocked' && style !== 'blocked')) n.style = style;
+        if (style === 'crit' || (isSynergy(style) && n.style !== 'crit') || (n.style === 'blocked' && style !== 'blocked')) n.style = style;
         if (priority > n.priority) { n.lift = 0; n.priority = priority; }
         n.x = x; n.y = y + 0.35; n.z = z;
         n.popped = this.clock;
@@ -189,7 +193,7 @@ export class Numbers {
     n.font = font; n.shown = shown; n.lastStyle = n.style;
     n.lastResist = n.resist; n.lastBlocked = n.blocked;
     let text = (n.resist ? '▼ ' : n.blocked ? '🛡︎ ' : '') +
-      (n.style === 'crit' ? '치명! ' : n.style === 'gold' ? '+' : '') + shown;
+      (n.style === 'crit' ? '치명! ' : n.style === 'gold' ? '+' : SYNERGY_WORD[n.style] ?? '') + shown;
     if (n.style === 'multi') text = '×' + shown + '!';
     if (n.style === 'bite') text = '곳간 −' + shown;
     if (upgrade) text = 'Lv ' + shown + '!';

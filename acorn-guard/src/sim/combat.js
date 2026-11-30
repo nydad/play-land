@@ -1,10 +1,10 @@
-import { DAMAGE, DT, HERO, HONEY, STATUS, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP, SKILL_CHAPTER } from '../data/constants.js';
+import { DAMAGE, DIFFICULTY, DT, HERO, HONEY, MATCHUP, STATUS, SYNERGY, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP, SKILL_CHAPTER } from '../data/constants.js';
 import { towerMemory } from './towers.js';
-import { addSlow, status, thresholds } from './enemies.js';
+import { addSlow, status, thresholds, waveHp } from './enemies.js';
 import { TIERS, TIER_TRAIT } from '../data/enemies.js';
 import { newId, bump, random, dist2, position, dec, nearestOnRoute } from './world.js';
 import { stat } from './perks.js';
-import { matchupOf, huntable } from './roles.js';
+import { matchupOf, huntable, preyMul } from './roles.js';
 
 export function charge(c,amount) {
   const h=c.s.hero;
@@ -61,6 +61,10 @@ export function poison(c,e,stacks,dps,max,shred,owner,melt=0) {
   pool.max=Math.max(pool.max,max); pool.stacks=Math.min(pool.max,pool.stacks+stacks);
   pool.dps=Math.max(pool.dps,dps); pool.shred=Math.max(pool.shred,shred); pool.melt=Math.max(pool.melt,melt);
   pool.owner=owner; pool.t=STATUS.poisonTime; e.poison=pool.stacks;
+  // v3.0.7 sting: say it when the venom has eaten half and then all of an armoured animal's armour (the view flakes it off).
+  const cut=e.armor>0 ? Math.min(1,pool.shred*pool.stacks/e.armor) : 0;
+  if (cut>=0.5 && (cut>=1 ? pool.cut<1 : pool.cut<0.5)) c.events.push({type:'status',id:e.id,status:'shred',on:true,cut});
+  pool.cut=cut;
 }
 const slowFor=(e,amount)=>e.boss?amount*STATUS.bossSlow:amount;
 // Seconds a new freeze/stun/flinch may still hold the animal: a stop starts with its first
@@ -81,17 +85,24 @@ function bossKnockAllowance(c,m) {
   m.knockLog.length=keep;
   return Math.max(0,STATUS.bossKnockCap-used);
 }
+const ARMORED=['armored'];
 export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.dtype==='beam') {
   if (e.hp<=0) return;
   // v2.1 black tier: the first hit on a shielded animal does nothing but break the shield.
   if (e.shield) { e.shield=false; e.hitT=0; c.emit('shieldBreak',{id:e.id,x:e.x,z:e.z,...p.contact}); return; }
   const m=c.mob.get(e), table=DAMAGE[p.dtype];
-  const vuln=(m.mark>0?m.markValue:0)+m.pool.melt+(e.frozen?p.shatter:0)+(e.wet && p.dtype==='elec'?STATUS.wetShock+p.wetShock:0)+(e.boss?p.bossHunter:0);
+  // v3.0.7 pairings (SYNERGY): wet animals take more lightning, frozen ones more cannon fire.
+  const shock=e.wet && p.dtype==='elec', shatter=e.frozen && p.dtype==='blast';
+  const vuln=(m.mark>0?m.markValue:0)+m.pool.melt+(e.frozen?p.shatter:0)+(shock?SYNERGY.shock.elec+p.wetShock:0)+
+    (shatter?SYNERGY.shatter.blast:0)+(e.boss?p.bossHunter:0);
   const cover=area && e.hidden && !e.revealed ? STATUS.hiddenAreaDamage : 1;
   const base=p.dmg*scale*cover*(e.boss && p.by==='ult' ? ULT.bossDamage : 1);
   // Archetype matchups (§20.D D1) come before armor: e.g. armored takes phys ×0.5, runners blast ×0.6.
   // Fourth round: branch specials hunt their prey (`hunt: { mul, tags }`).
-  const prey=p.hunt && huntable(e,p.hunt.tags) ? p.hunt.mul : 1, affinity=(e.rolling?table.rolling:1)*matchupOf(e,p.dtype);
+  // v3.0.7 sting / flip: shredded armour (a flipped animal counts as all gone) also eases the armoured penalty.
+  const cut=e.bare>0 ? 1 : e.armor>0 ? Math.min(1,m.pool.shred*m.pool.stacks/e.armor) : 0;
+  const penalty=MATCHUP.armored[p.dtype]??1, eased=cut>0 && penalty<1 && huntable(e,ARMORED) ? (penalty+(1-penalty)*cut)/penalty : 1;
+  const prey=preyMul(e,p.hunt), affinity=(e.rolling?table.rolling:1)*matchupOf(e,p.dtype)*eased;
   const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey;
   // Third round: say it once per tower family and animal when the matchup leaves little.
   if (affinity<=STATUS.resistNote && p.by==='tower') {
@@ -117,7 +128,9 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   if (p.by==='dot') c.events.push({type:'dot',id:e.id,dmg,dtype:p.dtype});
   else {
     e.hitT=0; e.hitX=e.x-x; e.hitZ=e.z-z;
-    c.events.push({type:'hit',id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw,resist:affinity<=STATUS.resistMark,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by,...p.contact});
+    // syn: which pairing made this hit hit harder (the view colours its number): shock, shatter, sting or flip.
+    const syn=shock ? 'shock' : shatter ? 'shatter' : cut>0 && p.family!=='hive' && (eased>1 || (e.armor>0 && table.armor>0)) ? (e.bare>0?'flip':'sting') : null;
+    c.events.push({type:'hit',id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw,resist:affinity<=STATUS.resistMark,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by,...(syn&&{syn}),...p.contact});
   }
   const t=c.towerById.get(p.owner);
   if (t) {
@@ -268,16 +281,20 @@ const arcReaches=e=>!e.flying || e.type!=='glider';
 function lightning(c,t,b,p,first) {
   const points=[[t.x,1.2,t.z]], used=c.chainIds;
   used.length=0;
-  let e=first,scale=1;
-  for (let i=0;e && i<b.chains;i++) {
+  // v3.0.7 감전: a bolt that crosses a wet body jumps one more time (up to SYNERGY.shock.extraJumps) and reaches
+  // further from it. A single big bolt (chains 1: the coil) keeps its one body.
+  let e=first,scale=1,extra=0;
+  for (let i=0;e && i<b.chains+extra;i++) {
     points.push([e.x,e.y+e.size,e.z]); used.push(e.id);
     if (p.splash) {
       for (const other of c.grid.near(e.x,e.z,p.splash,c.area)) if (arcReaches(other)) hit(c,other,p,t.x,t.z,scale);
     } else hit(c,e,p,t.x,t.z,scale);
     scale*=STATUS.chainFalloff;
-    if (i+1<b.chains) e=select(c,e,b.jump,'close',true,0,arcReaches,used,true);
+    const wet=b.chains>1 && e.wet>0;
+    if (wet && extra<SYNERGY.shock.extraJumps) extra++;
+    if (i+1<b.chains+extra) e=select(c,e,b.jump*(wet?SYNERGY.shock.jumpMul:1),'close',true,0,arcReaches,used,true);
   }
-  c.emit('chain',{points,kind:b.id??'shroom'});
+  c.emit('chain',{points,kind:b.id??'shroom',shock:extra>0});
 }
 function beams(c,t,b,p,first,elapsed) {
   const used=c.chainIds, previous=t.beams, next=[];
@@ -497,7 +514,7 @@ export function dots(c) {
       pool.clock=0;
       hit(c,e,payload(c,pool.owner,'hive',null,pool.dps*pool.stacks*STATUS.dotPeriod,'poison',true,'dot'),e.x,e.z);
     }
-    if (pool.t<=1e-9 && e.hp>0) { pool.t=pool.max=pool.dps=pool.shred=pool.melt=pool.stacks=pool.clock=e.poison=0; pool.owner=null; }
+    if (pool.t<=1e-9 && e.hp>0) { pool.t=pool.max=pool.dps=pool.shred=pool.melt=pool.stacks=pool.clock=pool.cut=e.poison=0; pool.owner=null; }
   }
 }
 const living = e => e.hp > 0;
@@ -539,8 +556,15 @@ export function barrage(c) {
 // ---- Hero controller (v1.2) ----
 export function heroDamage(c) {
   const h=c.s.hero;
-  const levels=Math.min(h.level,HERO.evolveAt.at(-1))-1, stages=Math.min(c.s.chapter,HERO.damageStageCap)-1;
-  return stat(c,'heroStat','dmg',HERO.dmg+levels*HERO.levelDmg+stages*HERO.chapterDmg);
+  const levels=Math.min(h.level,HERO.evolveAt.at(-1))-1;
+  return stat(c,'heroStat','dmg',(HERO.dmg+levels*HERO.levelDmg)*heroScale(c));
+}
+// How much tougher the current wave's animals are than stage 1's first wave (no swarm discount), never below 1.
+// A throw keeps its share of an animal's health from stage to stage (playtest 3.0.5).
+export function heroScale(c) {
+  const hpMul=c.data.TUNING?.chapterHpMul, first=hpMul ? hpMul[0]*DIFFICULTY[c.s.difficulty].hp : 0;
+  const scale=first>0 ? waveHp(c,Math.max(1,c.s.wave.latest||1),null)/first : 1;
+  return Number.isFinite(scale) ? Math.max(1,scale) : 1;
 }
 function heroPayload(c) { return payload(c,'hero','hero',null,heroDamage(c),'phys',true,'hero'); }
 export function honeyRadius(c) {

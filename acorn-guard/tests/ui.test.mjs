@@ -134,6 +134,20 @@ test('the stage briefing announces each newly grown burrow and introduces the gl
   }
 });
 
+// Sites open with their clearing (3.0.7): stage 1 now opens a hill (H4) while only the north road exists, so its tip says
+// 'beside that road' and the later hills still say 'between two roads'.
+test('the briefing says a hill stands beside the only open road in stage 1 and between two roads later',t=>{
+  setupDom(t);
+  const sim=createSim({holdIntro:true});
+  for(const [chapter,pattern] of [[1,/\(북쪽 길 옆\)/],[2,/\(북쪽·동쪽 길 사이\)/],[4,/\(동쪽·남쪽 길 사이\)/]]) {
+    Object.assign(sim.state,{chapter,phase:'chapterIntro',unlocked:CHAPTERS.slice(0,chapter).flatMap(ch=>ch.unlock)});
+    const {overlay}=screensFor(sim);
+    const tip=overlay.find(n=>n.className?.includes('ag-brief-tip') && n.children.some(c=>typeof c==='string' && c.startsWith('언덕 터')));
+    assert.ok(tip,'stage '+chapter+' has a hill tip');
+    assert.match(tip.children.find(c=>typeof c==='string'),pattern);
+  }
+});
+
 test('the next stage opens its briefing and its confirm button releases the build phase', t => {
   setupDom(t);
   const sim=createSim({holdIntro:true}),s=sim.state;

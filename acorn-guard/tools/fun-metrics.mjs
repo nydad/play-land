@@ -83,7 +83,7 @@ const pathLengths = new Map(MAP.paths.map(({ id, points }) => [id, points.slice(
 const cards = new Map(PERKS.map(card => [card.id, card]));
 
 // Existing families stay put. Fill empty pads with the cheapest legal Lv5
-// builds, respecting family limits. Only levels 2–5 receive the perk discount.
+// builds (no family has a count limit). Only levels 2–5 receive the perk discount.
 function costToMax(s) {
   let adjustment = 0;
   function apply(effect, stacks) {
@@ -106,15 +106,9 @@ function costToMax(s) {
     if (t) total += Math.max(0, upgrades(t.type, t.level) - p.paid);
     else empty++;
   }
-  const choices = s.unlocked.map(family => ({ family, cost: levelCost(family, 1) + upgrades(family, 1) }));
-  for (const { family, cost } of choices.sort((a, b) => a.cost - b.cost)) {
-    const count = s.towers.filter(t => t.type === family).length;
-    const n = Math.min(empty, Math.max(0, (TOWERS[family].limit ?? Infinity) - count));
-    total += n * cost;
-    empty -= n;
-    if (!empty) break;
-  }
-  return empty ? Infinity : total;
+  if (!empty) return total;
+  const cheapest = Math.min(Infinity, ...s.unlocked.map(family => levelCost(family, 1) + upgrades(family, 1)));
+  return total + empty * cheapest;
 }
 
 export function bossTracker() {

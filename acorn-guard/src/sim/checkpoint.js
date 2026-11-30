@@ -228,8 +228,6 @@ function validateCheckpoint(c,cp,sites) {
     need(t.buildT===undefined || num(t.buildT));
     need(t.branch===null || ((t.branch==='A'||t.branch==='B') && t.level>=3));
     need(t.level>=4 ? t.branch && t.branchId===TOWERS[t.type].branches[t.branch].id : t.branchId===null);
-    const limit=t.branch && TOWERS[t.type].branches[t.branch].limit;
-    if (limit!=null) need(cp.towers.filter(other=>other.type===t.type && other.branch===t.branch).length<=limit);
     need(t.chapterKills==null || (whole(t.chapterKills) && t.chapterKills<=t.kills));
     need(num(t.dmgDealt) && num(t.chapterDamage) && whole(t.kills) && num(t.cooldown) && whole(t.pulses) && ['first','strong','close','last'].includes(t.targetMode));
   }

@@ -621,7 +621,9 @@ export function makeScreens(overlay, game, api) {
     if(brief.hills.length) {
       const between=brief.hills.map(h=>roadNames(h.between)).join(', ');
       // ('사거리 +35%' stays on one line: '+35%' was alone on the next one at 360 px.)
-      tip('hill','언덕 터'+(brief.hills.length>1?' 둘':'')+'('+between+' 길 사이)에 세운 초소는 사거리\u00a0+'+hillRange+'%');
+      // Stage 1 opens a hill (H4) while only the north road is open: it stands beside that road, not between two.
+      const beside=brief.hills.every(h=>h.between.length<2);
+      tip('hill','언덕 터'+(brief.hills.length>1?' 둘':'')+'('+between+' 길 '+(beside?'옆':'사이')+')에 세운 초소는 사거리\u00a0+'+hillRange+'%');
     }
     const confirm=goButton(review?'닫기':'확인하고 시작',review?pause:startChapter);
     confirm.dataset.initial='';panel.append(body,confirm);focus();

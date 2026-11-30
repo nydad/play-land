@@ -211,11 +211,12 @@ test('a full field holds scheduled animals in the burrow and releases them when 
   assert.equal(row.pendingSpawns,29);
 });
 
-test('practice stages 1–8 use the compact sites, the garrison plan and earned late stars',()=>{
+test('practice stages 1–8 open sites with their clearings, follow the garrison plan and earn late stars',()=>{
   assert.equal(CHAPTERS.length,8);
   for (let stage=1;stage<=8;stage++) {
     const sim=practiceSim(stage,{seed:1}), s=sim.state;
-    assert.equal(s.plots.filter(p=>p.open).length,7+2*(stage-1));
+    // No per-stage count: eleven sites in the first clearing, then the east (6), west (2) and south (2) forests.
+    assert.equal(s.plots.filter(p=>p.open).length,[11,17,19,21,21,21,21,21][stage-1]);
     assert.equal(s.towers.length,(stage-1)*2);
     for (const t of s.towers) assert.ok(s.plots.some(p=>p.id===t.plotId && p.chapter<stage));
     if (stage>=6) assert.ok(s.towers.some(t=>t.starUps.some(r=>r.result && r.jackpot===false)));

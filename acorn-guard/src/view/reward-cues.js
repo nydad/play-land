@@ -1,6 +1,6 @@
 import { PERK_RULE, SLOT } from '../data/constants.js';
 import { PERKS } from '../data/perks.js';
-import { levelCost, TOWERS } from '../data/towers.js';
+import { levelCost } from '../data/towers.js';
 
 const perkEffects = new Map(PERKS.map(p => [p.id, p.effect]));
 
@@ -20,20 +20,13 @@ export function upgradeDiscount(state) {
 
 export function jackpotFundsPurchase(state, amount) {
   if (state.plots.some(plot => plot.open && plot.towerId == null)) {
-    for (const family of state.unlocked) {
-      const { limit } = TOWERS[family];
-      if (amount >= levelCost(family, 1) &&
-          (limit == null || state.towers.filter(t => t.type === family).length < limit)) return true;
-    }
+    for (const family of state.unlocked) if (amount >= levelCost(family, 1)) return true;
   }
   const discount = upgradeDiscount(state);
   return state.towers.some(t => {
     if (t.level >= 5) return false;
     const plot = state.plots.find(p => p.id === t.plotId);
-    if (!plot?.open || amount < Math.round(levelCost(t.type, t.level + 1) * discount) - plot.paid) return false;
-    if (t.level !== 3 || t.branch) return true;
-    return Object.entries(TOWERS[t.type].branches).some(([key, branch]) =>
-      branch.limit == null || state.towers.filter(other => other.type === t.type && other.branch === key).length < branch.limit);
+    return !!plot?.open && amount >= Math.round(levelCost(t.type, t.level + 1) * discount) - plot.paid;
   });
 }
 

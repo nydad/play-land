@@ -3,7 +3,7 @@ import { ENEMIES, TIERS, tierOf } from '../data/enemies.js';
 import { TOWERS } from '../data/towers.js';
 import { enemyHp } from './enemies.js';
 import { stat } from './perks.js';
-import { huntable, matchupOf } from './roles.js';
+import { huntable, matchupOf, preyMul } from './roles.js';
 import { dist2, sampleRoute } from './world.js';
 import { firstGlobal, scheduledGroups, waveSpec } from './waves.js';
 
@@ -97,7 +97,7 @@ function bodiesAt(files,t,plot,b,mode,secondaryReach) {
 // Poison ticks use their own damage type and cannot crit or inherit a sting's prey multiplier.
 function damage(c,b,e,amount,dot=false) {
   const type=dot?'poison':b.dtype, table=DAMAGE[type];
-  const prey=!dot && b.hunt && huntable(e,b.hunt.tags) ? b.hunt.mul : 1;
+  const prey=dot ? 1 : preyMul(e,b.hunt,e.group.animal.boss);
   const rolling=e.group.animal.ability;
   const roll=e.type==='hedgehog' && e.age>=rolling.interval && e.age%rolling.interval<rolling.duration;
   const raw=amount*matchupOf(e,type)*prey*(roll?table.rolling:1)*(1+b.melt+

@@ -124,28 +124,23 @@ test('ground fire misses a gliding squirrel, including shell splash and secondar
   }
 });
 
-test('depth 1 - sniper reservations count immediately, survive reload and release on sale',()=>{
+test('depth 1 - no tower family or branch has a count limit: ten snipers stand, reload and sell freely',()=>{
+  for (const family of Object.values(TOWERS)) {
+    assert.equal(family.limit ?? null,null,family.family);
+    for (const branch of Object.values(family.branches)) assert.equal(branch.limit ?? null,null,branch.id);
+  }
   const data=field(), sim=game(data,Array.from({length:10},()=>['sling',3]));
-  for (let i=0;i<8;i++) {
+  for (let i=0;i<10;i++) {
     const plotId=visit(sim,i);
-    const [a]=choices(sim,i);
-    assert.deepEqual([a.count,a.limit],[i,8]);
+    assert.deepEqual(choices(sim,i).map(v=>v.limit),[undefined,undefined]);
     cmd(sim,'branch',{plotId,branch:'A'});
   }
-  const plotId=visit(sim,8);
-  sim.drainEvents();
-  assert.deepEqual(sim.cmd({type:'branch',plotId,branch:'A'}),{ok:false,reason:'limit'});
-  assert.deepEqual(sim.drainEvents(),[{type:'reject',cmd:'branch',reason:'limit'}]);
-  assert.equal(sim.state.towers[8].branch,null);
-  cmd(sim,'branch',{plotId,branch:'B'});
+  assert.equal(sim.state.towers.filter(t=>t.branch==='A').length,10);
   cmd(sim,'callWave');
   const save=sim.save(), replay=createSim({data,save});
-  assert.deepEqual(choices(replay,9).map(v=>[v.count,v.limit]),[[8,8],[1,null]]);
-  const bad=structuredClone(save);
-  bad.checkpoints.wave.towers[9].branch='A';
-  assert.throws(()=>createSim({data,save:bad}),/badSave/);
+  assert.equal(replay.state.towers.filter(t=>t.branch==='A').length,10);
   cmd(replay,'sell',{plotId:visit(replay,0)});
-  cmd(replay,'branch',{plotId:visit(replay,9),branch:'A'});
+  assert.equal(replay.state.towers.length,9);
 });
 
 test('previously banked boost decays, replays and still affects fire rate',()=>{

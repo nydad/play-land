@@ -289,7 +289,7 @@ function casual(sim, rnd, mover, only = null) {
         if (cards(p).some(o => o.family === job.family)) sim.cmd({ type: 'build', plotId: p.id, family: job.family });
         job = null;
       } else if (t.level === 3 && !t.branch) {
-        const legal = sim.towerInfo(t.id).branchChoice.filter(b => b.limit == null || b.count < b.limit);
+        const legal = sim.towerInfo(t.id).branchChoice;
         if (legal.length) sim.cmd({ type: 'branch', plotId: p.id, branch: pick(legal).key });
       }
     },
@@ -417,8 +417,7 @@ function scripted(sim, policy, seed, variant) {
           const t = s.towers.find(t => t.id === p.towerId);
           if (t?.level === 3 && !t.branch) {
             const choice = sim.towerInfo(t.id).branchChoice;
-            const legal = choice.filter(b => b.limit == null || b.count < b.limit);
-            const branch = legal.find(b => b.key === branchFor(t.type)) ?? legal[0];
+            const branch = choice.find(b => b.key === branchFor(t.type)) ?? choice[0];
             if (branch) command(sim, { type: 'branch', plotId: p.id, branch: branch.key });
           }
         }

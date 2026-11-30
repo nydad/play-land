@@ -26,6 +26,11 @@ const light = (base, range, mult = 4, rampTime = 1.5, beams = 1) => ({ range, be
 const snare = (dmg, rate, range, traps, stun, extra = {}) => ({ dmg, rate, range, traps, stun, pop: 0, surface: 2.5, ...extra });
 const branch = (id, name, desc, levels, overrides = {}) => ({ id, name, desc, levels, ...overrides });
 const roles = (kind, strong, weak, support = null) => ({ kind, strong, weak, support });
+// v3.0.7: `hunt` multiplies the damage against the animals its tags name. 'runner' is a fast animal that keeps its feet
+// (the weasel; the rolling hedgehog is the thunder mushroom's), 'flying' whatever is airborne.
+// `boss` (optional): what a boss takes instead of `mul`; the 3.0.7 type bonuses are 1 there, so no stage boss got easier.
+const SWARMS = mul => ({ hunt: { mul, tags: ['swarm'], boss: 1 } });
+const RUNNERS = (mul, boss = 1) => ({ hunt: { mul, tags: ['runner', 'flying'], boss } });
 // target (v2.1): the target mode a new tower of the family starts with (default 'first'; the player can change it).
 function family(id, name, role, unlockChapter, baseCost, air, dtype, tags, levels, A, B, target = 'first') {
   return { family: id, name, role, unlockChapter, baseCost, air, dtype, ground: true, ...tags,
@@ -34,9 +39,10 @@ function family(id, name, role, unlockChapter, baseCost, air, dtype, tags, level
 
 export const TOWERS = {
   sling: family('sling', '솔방울 새총', '한 마리씩 빠르게 쏴요 · 하늘도 맞혀요', 1, 100, true, 'phys',
-    roles('attack', ['fast', 'flying', 'tank'], ['armored', 'swarm']),
+    roles('attack', ['fast', 'flying'], ['armored', 'swarm']),
+    // v3.0.7: runners and flyers take 1.9x from every sling (the claim on its card), the rapid branch 3.6x.
     // v2: Lv2 hits 13 (was 12), so the first upgrade adds more damage per acorn than a new Lv1 sling.
-    [sling(7, 1.6, 5.5), sling(13, 1.8, 5.5), sling(22, 2, 6)],
+    [sling(7, 1.6, 5.5, RUNNERS(1.9)), sling(13, 1.8, 5.5, RUNNERS(1.9)), sling(22, 2, 6, RUNNERS(1.9))],
     // Third/fourth round: the two branches split their prey (`hunt`). The sniper keeps the long reach,
     // the crit and the armour-piercing dart and hits elites, bosses and armour 2.4× (at Lv5 it did
     // 160-200 DPS on anything, the least per acorn of every Lv5 branch); the rapid sling hits runners
@@ -49,68 +55,72 @@ export const TOWERS = {
     branch('sniper', '저격 망루', '보스·정예·갑옷 한 마리에 좋아요 · 그들에게 3배, 아주 멀리서',
       [sling(154, 0.55, 10, { hunt: { mul: 3, tags: ['tank', 'armored'] } }),
        sling(230, 0.6, 12, { crit: 0.25, hunt: { mul: 3, tags: ['tank', 'armored'] } })],
-      { air: true, dtype: 'pierce', limit: 8, strong: ['tank', 'armored', 'flying'], weak: ['swarm'] }),
-    // Fifth round: 2.4× (was 1.6×); on its own prey it did half the queen's damage per acorn.
-    branch('rapid', '연발 새총', '빠른 적과 하늘 무리에 좋아요 · 그들에게 2.4배',
-      [sling(19, 1.5, 6, { shots: 3, hunt: { mul: 2.4, tags: ['fast', 'flying'] } }),
-       sling(23, 1.8, 6.5, { shots: 4, hunt: { mul: 2.4, tags: ['fast', 'flying'] } })],
+      { air: true, dtype: 'pierce', strong: ['tank', 'armored'], weak: ['swarm', 'fast'] }),
+    // v3.0.7: 3.6× (was 2.4×) on runners and flyers, so the rapid sling beats the queen there (tools/tower-duel.mjs):
+    // it is the answer to the weasel and the crow, and poor against armour and swarms.
+    branch('rapid', '연발 새총', '빠른 적과 하늘 무리에 좋아요 · 그들에게 3.6배',
+      [sling(19, 1.5, 6, { shots: 3, ...RUNNERS(3.6, 2.4) }),
+       sling(23, 1.8, 6.5, { shots: 4, ...RUNNERS(3.6, 2.4) })],
       { strong: ['fast', 'flying'], weak: ['armored', 'swarm'] })),
   cannon: family('cannon', '밤송이 대포', '펑! 땅 위에 몰린 무리를 한꺼번에 맞혀요', 1, 150, false, 'blast',
     roles('attack', ['swarm', 'armored'], ['fast', 'flying', 'hidden']),
-    [shot(24.64, 0.6, 6, { splash: 1.4 }), shot(43.68, 0.65, 6, { splash: 1.5 }), shot(72.8, 0.7, 6.5, { splash: 1.7 })],
+    [shot(24.64, 0.6, 6, { splash: 1.4, ...SWARMS(1.35) }), shot(43.68, 0.65, 6, { splash: 1.5, ...SWARMS(1.35) }), shot(72.8, 0.7, 6.5, { splash: 1.7, ...SWARMS(1.35) })],
     // Third round: the burst's spikes outdid the mortar everywhere. The mortar now fires heavier
     // shells with a tighter blast that crack armour (half of it), from far enough to cover two bends;
     // the burst keeps its spikes for close swarms with fewer, lighter shards.
-    branch('mortar', '박격포', '갑옷 행렬·큰 적에 좋아요 · 아주 멀리서 갑옷을 깨는 큰 포탄',
-      [shot(259.84, 0.4, 9.5, { minRange: 2, splash: 1.6, knock: 0.6, armorPierce: 0.5 }),
-       shot(406.56, 0.45, 10.5, { minRange: 2, splash: 1.9, knock: 0.8, armorPierce: 0.5 })],
-      { strong: ['armored', 'tank'], weak: ['fast', 'flying', 'hidden'] }),
-    branch('burst', '가시 폭탄', '가까이 몰린 떼에 좋아요 · 터지며 가시가 흩어져요',
-      [shot(99.68, 0.7, 7, { splash: 1.4, burst: { count: 3, dmg: 28, splash: 0.8 } }),
-       shot(151.2, 0.8, 7, { splash: 1.5, burst: { count: 4, dmg: 38.64, splash: 0.8 } })],
+    branch('mortar', '박격포', '느리게 뭉쳐 오는 갑옷 행렬에 좋아요 · 갑옷에 1.6배, 아주 멀리서',
+      [shot(259.84, 0.4, 9.5, { minRange: 2, splash: 1.6, knock: 0.6, armorPierce: 0.5, hunt: { mul: 1.6, tags: ['armored'], boss: 1 } }),
+       shot(406.56, 0.45, 10.5, { minRange: 2, splash: 1.9, knock: 0.8, armorPierce: 0.5, hunt: { mul: 1.6, tags: ['armored'], boss: 1 } })],
+      { strong: ['armored'], weak: ['fast', 'flying', 'hidden'] }),
+    branch('burst', '가시 폭탄', '가까이 몰린 떼에 좋아요 · 떼에 1.5배, 터지며 가시가 흩어져요',
+      [shot(99.68, 0.7, 7, { splash: 1.4, ...SWARMS(1.5), burst: { count: 3, dmg: 28, splash: 0.8 } }),
+       shot(151.2, 0.8, 7, { splash: 1.5, ...SWARMS(1.5), burst: { count: 4, dmg: 38.64, splash: 0.8 } })],
       { strong: ['swarm'], weak: ['fast', 'flying', 'hidden', 'tank'] })),
-  fountain: family('fountain', '옹달샘 분수', '물결로 적셔서 느리게 해요', 2, 120, false, 'frost',
+  fountain: family('fountain', '옹달샘 분수', '물결로 적셔서 느리게 해요 · 젖은 적은 번개에 약해요', 2, 120, false, 'frost',
     roles('support', ['fast'], ['tank'], 'slow'),
-    [water(1.2, 4, 0.30, 5.0), water(1.1, 7, 0.35, 5.3), water(1, 12, 0.40, 5.6)],
-    branch('freeze', '얼음 샘', '빠른 무리를 묶어 둘 때 · 가끔 얼려요',
+    [water(1.2, 2, 0.30, 5.0), water(1.1, 3.6, 0.35, 5.3), water(1, 6.3, 0.40, 5.6)],
+    branch('freeze', '얼음 샘', '떼를 묶어 둘 때 · 가끔 얼려요 · 언 적은 대포를 더 세게 맞아요',
       // v2: a support, not a wall: Lv5 freezes for 1 s every third pulse (about a third of the time).
-      [water(1, 23, 0.4, 5.6, { freezeEvery: 4, freezeDur: 0.8 }), water(1, 43, 0.45, 6.0, { freezeEvery: 3, freezeDur: 1.0 })],
+      [water(1, 12, 0.4, 5.6, { freezeEvery: 4, freezeDur: 0.8 }), water(1, 22.5, 0.45, 6.0, { freezeEvery: 3, freezeDur: 1.0 })],
       { strong: ['fast', 'swarm'] }),
-    branch('jet', '물대포', '곳간 앞에서 밀어낼 때 · 뒤로 밀어요',
-      [water(1, 25, 0, 6, { knock: 1.6, pierce: 1 }), water(1.2, 61, 0.3, 6.5, { knock: 2.4, pierce: 3 })],
+    branch('jet', '물대포', '곳간 앞에서 밀어낼 때 · 뒤로 밀어 적을 뭉치게 해요(대포가 한꺼번에 맞혀요)',
+      [water(1, 14, 0, 6, { knock: 1.6, pierce: 1 }), water(1.2, 32, 0.3, 6.5, { knock: 2.4, pierce: 3 })],
       { weak: ['tank', 'flying'] })),
   hive: family('hive', '꿀벌집', '독이 쌓이면 갑옷이 약해져요 · 하늘도 쫓아요', 3, 175, true, 'poison',
-    roles('attack', ['armored', 'flying'], ['swarm']),
+    roles('attack', ['armored'], ['swarm']),
+    // v3.0.7 roles: the hive was the best tower per acorn against five of the nine animal types. Its stings and poison are a
+    // fifth weaker and runners, flyers and moles shake most venom off (MATCHUP poison x0.6): it keeps armour, where the
+    // poison also shreds the armour for every other tower (SYNERGY.sting).
     // v2: stings and poison a quarter stronger at every level, so the hive owns armored and sky roads.
     // Third round: then 15 % less at every level; the cheapest of the dear towers had become the best
     // at everything, above the shroom and the mirror on their own roads (tools/tower-duel.mjs).
-    [hive(2, 4.25, 4.8), hive(3, 7.45, 8), hive(4, 11.7, 14.3)],
+    [hive(2, 3.4, 3.85), hive(3, 5.95, 6.4), hive(4, 9.35, 11.45)],
     // Fourth round: the tags follow tools/tower-duel.mjs. The queen leads on air, armour and runners
     // (and even crowned columns); the hornet only on a lone boss, plus its melt for every tower.
     // Fifth round: the duels put the queen first per acorn on armour, runners and air, but on the real
     // map the hives already trail: the chapter 5 west road held better with Lv5 slings in their place
     // (the sniper's reach covers two roads and a sky lane; strategy-probe no-hive, ten seeds). Kept.
-    branch('queen', '여왕벌', '하늘·갑옷·빠른 무리에 좋아요 · 벌이 흩어져요', [hive(7, 15.95, 19, 5, 1.5), hive(10, 20.2, 24, 8, 1.5)],
-      { strong: ['flying', 'armored', 'fast'], weak: ['swarm'] }),
+    branch('queen', '여왕벌', '줄지은 갑옷에 좋아요 · 벌이 흩어져 독을 쌓고, 독이 갑옷을 깎아요', [hive(7, 14, 16.7, 5, 1.5), hive(10, 17.8, 21.1, 8, 1.5)],
+      { strong: ['armored'], weak: ['swarm', 'tank'] }),
     // Third round: the hornet's poison melts its target, which takes +20 % / +30 % from every tower.
-    branch('hornet', '말벌', '보스 한 마리에 좋아요 · 독 맞은 적이 모든 피해를 더 받아요', [hive(4, 38, 14.3, 5, 3, 0.2), hive(6, 55, 16, 5, 3, 0.3)],
+    branch('hornet', '말벌', '보스 한 마리에 좋아요 · 독 맞은 적이 모든 피해를 더 받아요', [hive(4, 33.5, 12.6, 5, 3, 0.2), hive(6, 48.4, 14.1, 5, 3, 0.3)],
       { strong: ['tank'], weak: ['swarm'] })),
   // v2: lightning runs through the ground, so mushrooms leave the sky to slings, hives and mirrors.
-  shroom: family('shroom', '번개 버섯', '번개가 땅 위 적들 사이를 튀어 다녀요', 4, 200, false, 'elec',
-    roles('attack', ['swarm', 'armored', 'fast'], ['tank', 'flying']),
+  shroom: family('shroom', '번개 버섯', '번개가 땅 위 적들 사이를 튀어 다녀요 · 젖은 적 사이로는 더 튀어요', 4, 200, false, 'elec',
+    roles('attack', ['fast', 'armored'], ['tank', 'flying']),
     // v2 third round: ground-only and dearer than the hive, so every level hits 2.2× the earlier v2
     // numbers: on its roads (armour, runners, ground crowds) it beats the hive and the cannon
     // (tools/tower-duel.mjs).
     [arc(32, 0.9, 5.5, 3), arc(56, 1, 5.5, 3), arc(92, 1, 6.0, 4)],
-    branch('storm', '천둥 버섯', '빠른 무리·줄지은 갑옷에 좋아요 · 번개가 열 마리까지 튀어요',
-      [arc(134, 1, 6.0, 7, 3.2), arc(197, 1.2, 6.5, 10, 3.2)],
+    branch('storm', '천둥 버섯', '구르는 고슴도치·빠른 무리에 좋아요 · 번개가 열 마리까지 튀어요',
+      [{ ...arc(134, 1, 6.0, 7, 3.2), hunt: { mul: 1.3, tags: ['rolling'], boss: 1 } }, { ...arc(197, 1.2, 6.5, 10, 3.2), hunt: { mul: 1.3, tags: ['rolling'], boss: 1 } }],
       { strong: ['fast', 'armored'], weak: ['tank', 'flying'] }),
-    branch('coil', '감전 버섯', '정예·보스 한 마리에 좋아요 · 그들에게 1.8배, 큰 번개와 기절',
+    branch('coil', '감전 버섯', '정예·보스·무당벌레 한 마리에 좋아요 · 그들에게 1.8배, 큰 번개와 기절',
       // Third round: a tighter bolt (splash 0.3/0.4) so the coil is the single-target branch and the
       // storm owns crowds and runners. Fourth round: 1.8× on elites and bosses (`hunt`), where it
       // trailed the cheaper sniper per acorn.
-      [{ ...arc(269, 0.8, 6.0, 1), stun: 0.5, splash: 0.3, hunt: { mul: 1.8, tags: ['tank'] } },
-       { ...arc(482, 0.9, 6.5, 1), stun: 0.5, splash: 0.4, hunt: { mul: 1.8, tags: ['tank'] } }],
+      [{ ...arc(269, 0.8, 6.0, 1), stun: 0.5, splash: 0.3, hunt: { mul: 1.8, tags: ['tank', 'healer'] } },
+       { ...arc(482, 0.9, 6.5, 1), stun: 0.5, splash: 0.4, hunt: { mul: 1.8, tags: ['tank', 'healer'] } }],
       { strong: ['tank', 'armored'], weak: ['swarm', 'flying'] })),
   mirror: family('mirror', '햇살 거울', '한 적을 오래 비출수록 뜨거워져요', 5, 250, true, 'beam',
     // Third round: the role tags follow the duels. A beam that has to start over on every new body is
@@ -137,13 +147,13 @@ export const TOWERS = {
     // The flip lays at the feet of the heaviest armoured or crowned animal and turns it over: its armour
     // counts nothing for any tower while it is bare. 'hidden' stays a strength at every level and in both
     // branches, so upgrading never takes a road's mole answer away.
-    branch('flip', '뒤집기 덫', '갑옷·정예에 좋아요 · 큰 적 발밑에서 퐁, 뒤집히면 갑옷이 안 통해요',
+    branch('flip', '뒤집기 덫', '갑옷·정예에 좋아요 · 큰 적 발밑에서 퐁, 뒤집히면 모든 초소가 갑옷 없이 때려요',
       [snare(331, 0.55, 6, 3, 1.0, { surface: 3, armorPierce: 1, bare: 3, hunt: { mul: 1.6, tags: ['tank', 'armored'] } }),
        snare(576, 0.6, 6.5, 4, 1.2, { surface: 3, armorPierce: 1, bare: 3, hunt: { mul: 1.6, tags: ['tank', 'armored'] } })],
       { strong: ['armored', 'tank', 'hidden'], weak: ['swarm', 'fast', 'flying'] }),
-    branch('carpet', '줄줄이 덫', '빠른 무리·두더지 줄에 좋아요 · 덫을 줄줄이 깔아 여럿을 한꺼번에 튕겨요',
-      [snare(67, 1.4, 5.5, 8, 0.35, { pop: 1.1, surface: 3.5 }), snare(92, 1.8, 6, 10, 0.35, { pop: 1.3, surface: 3.5 })],
-      { strong: ['fast', 'hidden'], weak: ['tank', 'flying'] })),
+    branch('carpet', '줄줄이 덫', '두더지 줄에 좋아요 · 숨은 적에 1.8배, 덫을 줄줄이 깔아 여럿을 한꺼번에 튕겨요',
+      [snare(67, 1.4, 5.5, 8, 0.35, { pop: 1.1, surface: 3.5, hunt: { mul: 1.8, tags: ['hidden'], boss: 1 } }), snare(92, 1.8, 6, 10, 0.35, { pop: 1.3, surface: 3.5, hunt: { mul: 1.8, tags: ['hidden'], boss: 1 } })],
+      { strong: ['hidden', 'swarm'], weak: ['tank', 'flying'] })),
 };
 // v2 playtest ("타워 밀도가 낮고 커버 범위가 작다", "레벨 높은 장비의 메리트를 못 느낀다"): every
 // tower reaches RANGE_SCALE× farther, and branch levels hit harder (Lv4 ×HIGH_LEVEL[0], Lv5 ×HIGH_LEVEL[1])

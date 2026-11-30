@@ -23,6 +23,8 @@ const MATCH = new Map(Object.keys(ENEMIES).map(type => {
   const row = Object.create(null);
   for (const tag of SPECIES.get(type)) for (const [dtype, mul] of Object.entries(MATCHUP[tag] ?? {}))
     row[dtype] = (row[dtype] ?? 1) * mul;
+  // A species can carry matchups of its own (`resist`: damage type -> multiplier), on top of its archetypes.
+  for (const [dtype, mul] of Object.entries(ENEMIES[type].resist ?? {})) row[dtype] = (row[dtype] ?? 1) * mul;
   return [type, row];
 }));
 export const matchup = (type, dtype) => MATCH.get(type)?.[dtype] ?? 1;
@@ -30,10 +32,17 @@ export const matchup = (type, dtype) => MATCH.get(type)?.[dtype] ?? 1;
 // sling runners and flyers, the sniper elites, bosses and armour. Flying counts only while airborne (a
 // walking caterpillar is not yet prey), tank for a crowned elite as well as a boss.
 const SPECIES_TAGS = new Map([...SPECIES].map(([type, tags]) => [type, new Set(tags)]));
+// Besides the archetypes: 'runner' is a fast animal that keeps its feet (the weasel, not the rolling hedgehog),
+// 'rolling' the hedgehog and 'healer' the ladybug (hunts may name them; the card chips keep the six archetypes).
 export const huntable = (e, tags) => tags.some(tag =>
   tag === 'flying' ? !!e.flying :
   tag === 'tank' ? !!e.elite || SPECIES_TAGS.get(e.type)?.has('tank') :
+  tag === 'runner' ? SPECIES_TAGS.get(e.type)?.has('fast') && !ENEMIES[e.type].traits.includes('rolling') :
+  tag === 'rolling' || tag === 'healer' ? ENEMIES[e.type]?.traits.includes(tag) :
   SPECIES_TAGS.get(e.type)?.has(tag));
+// The multiplier a branch's `hunt` gives against this body. A boss takes `hunt.boss` when it has one (the new
+// type bonuses of 3.0.7 leave the stage bosses where the stage tuning put them; only the rapid sling's old 2.4x stays).
+export const preyMul = (e, hunt, boss = e.boss) => hunt && huntable(e, hunt.tags) ? (boss && hunt.boss !== undefined ? hunt.boss : hunt.mul) : 1;
 // A live animal: species matchups, plus the tank row for a crowned elite (bosses carry it already).
 export const matchupOf = (e, dtype) => matchup(e.type, dtype) *
   (e.elite && !ENEMIES[e.type]?.boss ? MATCHUP.tank?.[dtype] ?? 1 : 1);

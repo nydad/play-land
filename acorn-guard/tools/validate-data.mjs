@@ -69,7 +69,8 @@ const toPath = (p,path) => Math.min(...edges(path).map(([a,b]) => toSegment(p,a,
 export function checkCoverage(map=MAP, catalog=TOWERS) {
   const errors=[], geometry=routes(map);
   for (const plot of map.plots) {
-    const open=map.paths.filter(path=>path.chapter<=plot.chapter);
+    // Every site is buildable from the stage it opens in; a road that opens later still counts as its lane.
+    const open=map.paths;
     if (plot.high) {
       // A sniper on high ground (Lv5 range with
       // the high-ground bonus) watches 8 m or more of two different open roads. v2.2: of each road's own branch,
@@ -247,8 +248,14 @@ export function checkMap(map = MAP) {
   const grids = CHAPTERS.map((_,i)=>reachableGrid(map,i+1));
   required(grids[0](map.heroStart),'hero start blocked');
   const expectedPlots = 'N1 N2 N3 N6 E1 E2 H1 W1 W2 W3 W5 H3 H4 S2 F1 A1 A2 B1 C1 C2 F3'.split(' ');
-  for (const [i,count] of [7,2,2,2,2,2,2,2].entries())
+  // A site opens with the stage whose clearing holds its tower body and pad (no per-stage count, no build limit).
+  for (const [i,count] of [11,6,2,2,0,0,0,0].entries())
     required(map.plots.filter(p=>p.chapter===i+1).length===count,'combat unlocks at stage '+(i+1));
+  for (const plot of map.plots) {
+    const first=Math.max(map.regions.find(r=>inside(coordinates(plot),r.rect,foot.tower))?.chapter??99,
+      map.regions.find(r=>inside(plot.pad,r.rect,foot.padRadius))?.chapter??99);
+    required(first===plot.chapter,'plot '+plot.id+' opens with its clearing (stage '+first+')');
+  }
   required(map.plots.filter(p=>p.high).every(p=>/^H\d$/.test(p.id)) && map.plots.filter(p=>/^H\d$/.test(p.id)).every(p=>p.high),'high-ground ids');
   required(map.plots.length===expectedPlots.length && expectedPlots.every(id=>map.plots.some(p=>p.id===id)),'plot roster');
   for (const [i,plot] of map.plots.entries()) {

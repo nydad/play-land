@@ -35,7 +35,7 @@
 
 ## 5. v4.0.0 공개
 
-1. [ ] 위 1~3을 반영한 뒤 스무 스테이지를 모두 잰다: `acorn-guard/`에서 `node tools/stage-check.mjs --snap --record`(시드 2개). 기준은 [targets.mjs](tools/targets.mjs). 스테이지 9~20은 처음 재는 것이다(3.0.8의 첫 값: 동물·보스 체력 스테이지마다 ×1.16, 걸음 +1.2%, 웨이브당 +3마리, 연습 판 일반 봇 한 시드로는 12~18에서 곳간이 거의 안 닳고 20은 곰에 8~20 남는다). 졸개(쥐·개미·나비)의 체력은 `storyHealth`의 상한에 묶여 스테이지 20에서도 8의 2.3배뿐이니, 후반이 너무 쉬우면 이 상한도 `LATE.hpRise`를 따르게 할지 정한다. 잰 값으로 `LATE.hpRise`(`src/data/late.js`)와 `LATE_CLEARS`·후반 목표(`tools/targets.mjs`)를 다시 맞추고, `practice-kills.js`의 스테이지 8 행을 새 숫자로 다시 받는다.
+1. [ ] 위 1~3을 반영한 뒤 스무 스테이지를 모두 잰다: `acorn-guard/`에서 `node tools/stage-check.mjs --snap --record`(시드 2개). 기준은 [targets.mjs](tools/targets.mjs). 스테이지 9~20은 처음 재는 것이다(3.0.9의 첫 값: 동물·보스 체력 스테이지마다 ×1.16, 걸음 +1.2%, 웨이브당 +3마리, 연습 판 일반 봇 한 시드로는 12~18에서 곳간이 거의 안 닳고 20은 곰에 8~20 남는다). 졸개(쥐·개미·나비)의 체력은 `storyHealth`의 상한에 묶여 스테이지 20에서도 8의 2.3배뿐이니, 후반이 너무 쉬우면 이 상한도 `LATE.hpRise`를 따르게 할지 정한다. 잰 값으로 `LATE.hpRise`(`src/data/late.js`)와 `LATE_CLEARS`·후반 목표(`tools/targets.mjs`)를 다시 맞추고, `practice-kills.js`의 스테이지 8 행을 새 숫자로 다시 받는다.
 2. [ ] `node tests/run.mjs`, `node tools/validate-data.mjs`, 운영 빌드와 허브 검사를 통과시키고 두 앱의 versionName·versionCode, 웹 캐시, 변경 기록을 v4.0.0으로 맞춘다.
 3. [ ] **기존 릴리스 키로 APK 두 개를 만든다.** JDK 21·Android SDK 35가 있는 기기에서 `ANDROID_HOME`과 `acorn-guard/android/keystore.properties`·기존 키를 준비하고 `hub/`에서 `npm run apk -- --acorn-guard`. 지금 사이트의 APK는 v2.1.1이다(이 PC에는 Android SDK가 없다).
 4. [ ] 두 APK를 `hub/apk/`에 두고 `npm run site`, `npm test` 뒤 `site-dist/`를 gh-pages와 Firebase 허브(`firebase deploy --only hosting --project nydad-labs`, APK는 GitHub Pages로 넘긴다)에, 단독판(`acorn-guard/`에서 `firebase deploy --only hosting:acorn-defense --project nydad-labs`)에 올린다.

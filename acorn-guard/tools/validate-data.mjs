@@ -351,7 +351,7 @@ export function pressureIndex(waves=WAVES,tuning=TUNING,summaries=SNAPSHOTS) {
     return total/minutes/(army*mean/60.9);
   });
 }
-// A stage without recorded measurements (the late stages 9-20 until the final simulation pass of 3.0.8 records them) is not
+// A stage without recorded measurements (the late stages 9-20 until the final simulation pass of 3.0.9 records them) is not
 // held to its snapshot yet; its data is still checked by checkWaves, checkChapters and checkTuning.
 export function checkPressure(waves=WAVES,tuning=TUNING) {
   const indices=pressureIndex(waves,tuning);

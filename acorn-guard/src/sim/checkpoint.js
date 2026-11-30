@@ -17,7 +17,7 @@ import { starPool, starUps, BUFF_KEYS, noBuffs } from './luck.js';
 // trap replaces the lantern, moles bob on one beat.
 // 12 (v2.2): roads merge into one stem (Y), star upgrades.
 // 13: eight six-wave stages on the compact four-road map.
-// 14: the junction garrisons. 3.0.8 grew the story to twenty stages (late.js) without a new version:
+// 14: the junction garrisons. 3.0.9 grew the story to twenty stages (late.js) without a new version:
 // stages 1-8 and the endless forest are unchanged, so every rule-14 save, an old stage-8 clear included (it now continues
 // into stage 9), still loads.
 export const RULES_VERSION=14;

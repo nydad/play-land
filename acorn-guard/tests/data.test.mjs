@@ -255,7 +255,7 @@ test('a late stage names how much tougher its animals are than stage 8',()=>{
 test('recorded normal snapshots clear the density, barn, duration and midgame packet checks',()=>{
   assert.equal(SNAPSHOTS.length,CHAPTERS.length);
   const within=(value,[min,max])=>value>=min && value<=max;
-  // Stages 9-20 have no recorded snapshot until the final simulation pass of 3.0.8 (targets.mjs).
+  // Stages 9-20 have no recorded snapshot until the final simulation pass of 3.0.9 (targets.mjs).
   for (const [i,sample] of SNAPSHOTS.entries()) {
     if (!sample) { assert.ok(i>=AUTHORED_STAGES); continue; }
     assert.ok(sample.killsMin>=TARGETS[i].killsMin && sample.peak<=WAVE.fieldLimit);

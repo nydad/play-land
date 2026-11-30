@@ -7,7 +7,7 @@
 
 | 게임 | 폴더 | 한 줄 | 플레이 |
 | --- | --- | --- | --- |
-| 도토리 수비대 (Acorn Guard) | [acorn-guard/](acorn-guard/) | 가을 숲에서 도토리를 줍고 초소를 키우는 3D 타워 디펜스. 3.0.8부터 스무 스테이지·120웨이브다. 네 굴에서 합류하는 길을 지키고 마지막 대왕 곰을 막는다 | <https://nydad.github.io/play-land/acorn-guard/> · [안드로이드 APK(게임 하나)](https://nydad.github.io/play-land/apk/acorn-guard.apk) · <https://acorn-defense.web.app/> (Firebase) |
+| 도토리 수비대 (Acorn Guard) | [acorn-guard/](acorn-guard/) | 가을 숲에서 도토리를 줍고 초소를 키우는 3D 타워 디펜스. 3.0.9부터 스무 스테이지·120웨이브다. 네 굴에서 합류하는 길을 지키고 마지막 대왕 곰을 막는다 | <https://nydad.github.io/play-land/acorn-guard/> · [안드로이드 APK(게임 하나)](https://nydad.github.io/play-land/apk/acorn-guard.apk) · <https://acorn-defense.web.app/> (Firebase) |
 | 참치랜드 (Tuna Land) | [tuna-land/](tuna-land/) | 참치를 잡아 손질하고 팔아서 작은 캠프를 참치랜드로 키우는 3D 아케이드 경영 게임 | <https://nydad.github.io/play-land/tuna-land/> · <https://tuna-land.web.app/> (Firebase) |
 
 게임 하나를 띄우고 고치는 법은 각 폴더의 README에 있다. 게임마다 빌드·검사·배포(Firebase, APK)는 그 폴더 안에서 따로 한다. 참치랜드라면(도토리 수비대는 `cd acorn-guard`):

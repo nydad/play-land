@@ -136,7 +136,7 @@ function readBest(saved) {
     if (!row) continue;
     // Earlier versions stored five-stage totals. Keep that course's best separately.
     const previousCourse = Array.isArray(row.times) && row.times.length === 5 && CHAPTERS.length > 5;
-    // 3.0.8 lengthened the story from eight stages to twenty: an eight-stage row's splits are stages 1-8 of this course too and
+    // 3.0.9 lengthened the story from eight stages to twenty: an eight-stage row's splits are stages 1-8 of this course too and
     // keep counting, but its total belongs to the shorter course and is kept apart (legacyTotal8), so it never blocks a new best.
     const eightStages = Array.isArray(row.times) && row.times.length === 8 && CHAPTERS.length > 8;
     const earlier=previousCourse ? row.times : row.legacyTimes;

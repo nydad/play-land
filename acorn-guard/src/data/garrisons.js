@@ -8,7 +8,7 @@ export const garrisons = [
   {orders: [['W5','shroom','A'], ['A2','cannon','A']]},
   {orders: [['N2','mirror','B'], ['W1','hive','A']]},
   {orders: [['N6','sling','A'], ['S2','shroom','A']]},
-  // Stages 9-13 (3.0.8) fill the five forest sites no earlier stage planned, one a stage, so a late board uses all 21.
+  // Stages 9-13 (3.0.9) fill the five forest sites no earlier stage planned, one a stage, so a late board uses all 21.
   // The fountain and the thunder mushroom share the east road for the wet-shock synergy.
   {orders: [['E1','fountain','A']]},
   {orders: [['E2','shroom','A']]},

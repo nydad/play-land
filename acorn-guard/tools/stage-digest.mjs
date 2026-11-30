@@ -11,7 +11,7 @@ import { AUTHORED_STAGES } from '../src/data/late.js';
 // Only what changes play is bound: stage copy (intro, clear, tour) and the forest props are presentation.
 const play=({intro,clear,name,tour,...rest})=>rest;
 // A stage's inputs are the stages up to it (never the later ones), and at least the eight authored stages: adding the late
-// stages 9-20 (3.0.8) left every recorded digest of stages 1-8 as it was.
+// stages 9-20 (3.0.9) left every recorded digest of stages 1-8 as it was.
 const perStage=['countMul','intervalMul','tempo','coinMul','chapterHpMul','bossHpMul','returnBossHp','returnBossSpeed','speedMul','ultCost'];
 export function tuningUpTo(tuning,count) {
   const out={...tuning};

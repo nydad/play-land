@@ -1,4 +1,4 @@
-// Stages 9-20 (patch 3.0.8). The owner: "스테이지 20까지 진행될수있게 해줘 그냥 난이도가 올라가는 구조로 단순하게 처리해줘
+// Stages 9-20 (patch 3.0.9). The owner: "스테이지 20까지 진행될수있게 해줘 그냥 난이도가 올라가는 구조로 단순하게 처리해줘
 // 그다음 스테이지는 일일히 어렵게 구성할필욘 없어." Stages 1-8 are hand-tuned and stay as they were. Every later stage
 // reuses the full map and the wave sets of stages 5-7 (stage 20 the bear's set of stage 8) and rises by one rule:
 //

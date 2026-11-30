@@ -8,10 +8,10 @@ const AUTHORED = [
   {killsMin:285,barn:[30,65]}, {killsMin:290,barn:[30,65]},
   {killsMin:295,barn:[15,50]}, {killsMin:300,barn:[15,50]},
 ];
-// Stages 9-20 (3.0.8, late.js) have no hand tuning, so their targets are a rising curve instead of a fitted line: five more
+// Stages 9-20 (3.0.9, late.js) have no hand tuning, so their targets are a rising curve instead of a fitted line: five more
 // animals a minute per stage, and the barn the good bot keeps shrinks from stage 8's [15, 50] by two at the bottom and one at
 // the top per stage. The normal bot must clear every stage up to LATE_CLEARS; after it the late stages are meant to bite, so a
-// loss only has to leave the barn in range (0 is a loss). First cuts: the final simulation pass of 3.0.8 moves LATE_CLEARS to
+// loss only has to leave the barn in range (0 is a loss). First cuts: the final simulation pass moves LATE_CLEARS to
 // the stage where the measured median first loses and rewrites these numbers from the snapshots.
 export const LATE_CLEARS = 12;
 export const TARGETS = [...AUTHORED, ...Array.from({length:STORY_STAGES-AUTHORED_STAGES},(_,i)=>{

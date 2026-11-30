@@ -36,6 +36,19 @@ export function reachLine(placement) {
 }
 const HILL='언덕 터 · 사거리 +'+hillRange+'%';
 
+// The sheet's one line of advice about the next purchase: the branch pick, the star roulette and the Lv5 roulette have their own,
+// an upgrade says what is still missing. `due` is the price still to pay, `picking` that the level-4 branch is yet to be chosen.
+function hintLine(money,info,{due,paying,starNext,picking}) {
+  const short='도토리 '+number(due-money)+'개 더 필요해요';
+  if(picking && money<due) return short;
+  if(starNext) return '대박이면 강화비를 돌려받아요'+(money>=info.starDue ? ' · 별 강화(U)' : ' · 도토리 '+number(info.starDue-money)+'개 더');
+  if(!paying) return '';
+  if(info.level===4) return 'Lv5에 강화 룰렛이 돌아요'+(money<due ? ' · '+short : '');
+  let note=(money>=due ? '강화 버튼(U)을 눌러요' : '도토리 '+number(due-money)+'개 더 모아요')+' · '+info.paid+'/'+info.nextCost;
+  if(info.nextPreview?.desc && !info.dps) note+=' · '+info.nextPreview.desc;
+  return note;
+}
+
 function roleChips(node,family,source,branchId=source?.branchId) {
   const r=roles(family,source,branchId);
   node.replaceChildren();
@@ -438,13 +451,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     if(paying) bar(progress.firstChild,info.paid/info.nextCost);
     // v2: upgrades are bought with the button; the note says what is still missing.
     const due=Math.max(0,info.nextCost-info.paid);
-    let note=paying ? (s.money>=due ? '강화 버튼(U)을 눌러요' : '도토리 '+number(due-s.money)+'개 더 모아요') : '';
-    if(paying) note+= ' · '+info.paid+'/'+info.nextCost;
-    if(paying && info.nextPreview?.desc && !info.dps) note+=' · '+info.nextPreview.desc;
-    if(starNext) note='대박이면 강화비를 돌려받아요'+
-      (s.money>=info.starDue ? ' · 별 강화(U)' : ' · 도토리 '+number(info.starDue-s.money)+'개 더');
-    if(paying && info.level===4) note='Lv5에 강화 룰렛이 돌아요'+(s.money<due ? ' · 도토리 '+number(due-s.money)+'개 더 필요해요' : '');
-    if(choice?.length && s.money<due) note='도토리 '+number(due-s.money)+'개 더 필요해요';
+    const note=hintLine(s.money,info,{due,paying,starNext,picking:!!choice?.length});
     label(hint,note); visible(hint,!!note);
     const versus=compareText(sim,info,paying?next:null);
     // (keepTogether: at 740×360 this line broke inside '(새로 짓기 20)' and started a line with '· 밟을 때'.)

@@ -11,6 +11,7 @@ import {makeInput} from './input.js';
 import {makeBossHud} from './boss-hud.js';
 import {makeLuckHud, makeSlot, makeBuffChips, feverFill, feverNotice, modifiers} from './luck.js';
 import {makeStarReels} from './stars.js';
+import {makeClock} from './clock.js';
 import {feverCues,jackpotFundsPurchase} from '../view/reward-cues.js';
 import {makeWaveHints,stageNotices} from './wave-hints.js';
 import {makeMap,makeWorld} from './world.js';
@@ -183,10 +184,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const chips=makeBuffChips(buffRow,{toast:text=>toast(text),reduced});
   const settings=loadSettings();
   const comboCount=combo.firstElementChild,multi=combo.lastElementChild;
-  let s=null,simRef=null,generation=null,overview=false,showingTitle=false,paused=false,slow=0,lastPad=null;
-  let hudTime=0,trayAt=.03,worldAt=.06,mapAt=.09,recommended=null;
-  let bossElapsed=0,bossPhase=null;
-  let todoAt=0,todoLines=[];
+  let s=null,simRef=null,generation=null,overview=false,showingTitle=false,paused=false,lastPad=null;
+  // The HUD refreshes every .12 s; the sheet, the world layer and the minimap take other frames of that beat (clock.js).
+  const clock=makeClock({tray:.03,world:.06,map:.09},['boss']);
+  let recommended=null,bossPhase=null,todoLines=[];
   let moneyShown=NaN,lastMoney=NaN,lastBump=-10000,lastHaptic=-10000,lastPct=-1,lastReady=null,previewKey='';
   let storedWarning=false,noticeTimer,multiTimer,currentNotice=null,forecastCounters=[];
   let nextAbilityToast=0,cheerShown=false,openingTipShown=false,rushShown=false;
@@ -332,7 +333,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     paused=!!on;
     screens.setPaused(paused);
     if(paused) input.clear();
-    else slow=0;
+    else clock.force('hud');
   }
   function clearNotices(keepLevels=false) {
     const carry=keepLevels ? stageNotices(notices,currentNotice,performance.now()) : [];
@@ -348,8 +349,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(simRef!==getSim()) {cheerShown=false;openingTipShown=false;rushShown=false;}
     // A retry or a load starts the fight again: its gimmicks are told again.
     gimmicksSaid.clear();
-    generation=live?.gen;simRef=getSim();slow=0;lastPad=null;nextAbilityToast=0;
-    hudTime=todoAt=bossElapsed=0;bossPhase=null;trayAt=.03;worldAt=.06;mapAt=.09;recommended=null;
+    generation=live?.gen;simRef=getSim();lastPad=null;nextAbilityToast=0;
+    clock.reset();bossPhase=null;recommended=null;
     if(live) mvp.reset(live,reason,getSim().checkpoints);
     lastMoney=moneyShown=NaN;previewKey='';lastReady=null;lastPct=-1;rallyMax=supply=0;
     honey._agSkill=rally._agSkill=log._agSkill='';
@@ -365,7 +366,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     visible(game,false);screens.showTitle(data);
   }
   function hideTitle() {
-    showingTitle=false;screens.hideTitle();visible(game,true);slow=0;input.clear();
+    showingTitle=false;screens.hideTitle();visible(game,true);clock.force('hud');input.clear();
   }
   // ttl: how long a notice may wait for its turn (lucky and jackpot captions crowd the strip).
   function enqueue(title,desc,id,kind='banner',{overModal=false,duration=1600,ttl=3000}={}) {
@@ -516,7 +517,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const b=live.bosses.find(b=>b.id===e.id);
         const id=b?.type || live.enemies.find(n=>n.id===e.id)?.type || CHAPTERS[live.chapter-1].boss;
         if(e.ability==='intro') {
-          bossHud.start(e.id);bossElapsed=0;slow=0;
+          bossHud.start(e.id);clock.lap('boss');clock.force('hud');
         } else if(e.ability==='roar' && stunLines[id] && firstTime(e.id,'roar')) {
           // v2.1: the crow king's screech and the king beetle's shock stop the towers near them.
           const [title,desc]=stunLines[id](ENEMIES[id].ability);
@@ -583,8 +584,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // v2.1 rally horn: say what it did (the stunned towers it woke matter most against a boss).
       case 'rally':
         enqueue('응원 나팔!',e.woke?'멈춘 초소 '+e.woke+'곳이 깨어났어요':'모든 초소가 '+Math.round(e.time)+'초 동안 빨리 쏴요','rally','toast',{duration:2000});
-        pulse(rally);haptic(24);slow=0;break;
-      case 'logRoll':pulse(log);haptic(18);slow=0;break;
+        pulse(rally);haptic(24);clock.force('hud');break;
+      case 'logRoll':pulse(log);haptic(18);clock.force('hud');break;
       // Said once the field is back in view: a retried opening wave shows the chapter briefing first.
       case 'retryGift':supply=e.amount;break;
       case 'levelUp': {
@@ -592,7 +593,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const value=n=>Number(n.toFixed(2))+unit;
         enqueue('대장 Lv.'+e.level,name+' '+value(from)+' → '+value(to),'evolve','evolve',
           {overModal:true,duration:2200,ttl:Infinity});
-        haptic(30);slow=0;break;
+        haptic(30);clock.force('hud');break;
       }
       case 'lost':clearNotices();screens.recordLoss(e.reason);break;
       case 'combo':if(shouts[e.count]) enqueue(e.count+' 연속!',shouts[e.count],'star');break;
@@ -755,7 +756,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       (w.callField ? ' · 남은 적 '+w.callField+' 겹치기 ×'+COIN.overlapMul : ''));
     forecast(live);
     const tip=live.mode==='story' && (live.phase==='build' || w.nextIn!=null) ? lessons[w.next-1] : '';
-    if(hudTime>=todoAt) {todoLines=sim.todo();todoAt=hudTime+.48;}
+    if(clock.due('todo')) {todoLines=sim.todo();clock.ahead('todo',.48);}
     const lines=todoLines.filter(line=>boss.hidden || line!==bossRule.textContent);
     waveHints.update(w.next,[tip,...lines,...forecastCounters]);
     skillsHud(live);
@@ -784,13 +785,12 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(showingTitle) return;
     visible(game,true);screens.sync(live,dt);
     const blocked=screens.blocked();
-    hudTime+=dt;slow-=dt;
-    const refresh=slow<=0;
-    if(refresh) slow=.12-hudTime%.12;
-    if(!blocked) bossElapsed+=dt;
+    clock.tick(dt,!blocked);
+    const refresh=clock.due('hud');
+    if(refresh) clock.book('hud');
     if(refresh || live.phase!==bossPhase) {
-      bossHud.update(live,bossElapsed);
-      bossPhase=live.phase;bossElapsed=0;
+      bossHud.update(live,clock.lap('boss'));
+      bossPhase=live.phase;
     }
     notifications();
     if(blocked) {
@@ -819,21 +819,19 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       recommended=sim.recommendPlotId();onRecommend?.(recommended);
       hud(live,sim);mvp.track(live);
     }
-    if(hudTime>=trayAt || lastPad!==live.hero.padPlotId) {
+    if(clock.due('tray') || lastPad!==live.hero.padPlotId) {
       lastPad=live.hero.padPlotId;
-      trayAt=nextRefresh(.03);
+      clock.book('tray',.03);
       // The sheet opens or closes in this refresh: the skill pad glides to its new place (moveSkills).
       const site=traySite(live);
       if(!!site!==trayNode.classList.contains('open'))
         moveSkills(()=>tray.refresh(live,sim,site));
       else tray.refresh(live,sim,site);
     }
-    if(hudTime>=worldAt) {world.refresh(live,sim,recommended,overview);worldAt=nextRefresh(.06);}
-    if(hudTime>=mapAt) {drawMap(live);mapAt=nextRefresh(.09,smallMap.matches ? .24 : .12);}
+    if(clock.due('world')) {world.refresh(live,sim,recommended,overview);clock.book('world',.06);}
+    if(clock.due('map')) {drawMap(live);clock.book('map',.09,smallMap.matches ? .24 : .12);}
     starReels.sync(dt);slot.sync(dt);world.position();
   }
-  // Keep periodic work on separate frames, including after a hitch or an immediate pad change.
-  function nextRefresh(offset,period=.12) {return (Math.floor((hudTime-offset)/period)+1)*period+offset;}
   syncSettings();
   return {move:input.move,measure:world.measureKeep,update,handle,showTitle,updateTitle:screens.updateTitle,presentTitleNotice:screens.presentTitleNotice,hideTitle,setPaused,toast,storageFailed,setLogo:screens.setLogo};
 }

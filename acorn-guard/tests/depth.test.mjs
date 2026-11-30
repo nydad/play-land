@@ -26,6 +26,8 @@ function field(first=[group('snail',0)],second=first) {
 }
 // Start towers on actual checkpoints so their runtime models, IDs and branch reservations
 // go through the same restore path as a player's towers. Movement and purchases use sim.cmd.
+// A station's fifth entry is its star upgrade count (v2.2: the Lv5 boost comes after the last star), each a refund (in
+// every pool, and it changes no stat).
 function game(data=field(),stations=[],owned=[],chapter=1) {
   const save=createSim({data,seed:11}).save(), cp=save.checkpoints.wave;
   cp.perks.owned=owned;
@@ -35,12 +37,12 @@ function game(data=field(),stations=[],owned=[],chapter=1) {
     Object.assign(cp.wave,{latest,next:latest+1,latestIndex:-1});
     save.checkpoints.chapter=null;
   }
-  for (const [i,[type,level,branch=null,targetMode='first']] of stations.entries()) {
+  for (const [i,[type,level,branch=null,targetMode='first',ups=0]] of stations.entries()) {
     const p=cp.plots[i], id=cp.nextId++;
     p.towerId=id;
     const invested=Array.from({length:level},(_,n)=>levelCost(type,n+1)).reduce((a,b)=>a+b);
     cp.towers.push({id,plotId:p.id,type,level,branch,branchId:level>=4?TOWERS[type].branches[branch].id:null,
-      stars:0,overdrive:0,buildT:20,invested,dmgDealt:0,kills:0,targetMode,cooldown:0,pulses:0,chapterDamage:0});
+      stars:0,starUps:Array(ups).fill('refund'),overdrive:0,buildT:20,invested,dmgDealt:0,kills:0,targetMode,cooldown:0,pulses:0,chapterDamage:0});
   }
   const sim=createSim({data,save});
   if (sim.state.phase==='chapterIntro') cmd(sim,'skipIntro');
@@ -84,7 +86,7 @@ test('depth 1 - sniper reservations count immediately, survive reload and releas
 test('depth 2 - paid boost banks seconds, respects the cap, decays away and replays',()=>{
   const data=field(undefined,[group('beetle')]);
   data.TUNING.chapterHpMul=[100];
-  const sim=game(data,[['sling',5,'A'],['mirror',5,'A']]);
+  const sim=game(data,[['sling',5,'A','first',5],['mirror',5,'A','first',5]]);
   const s=sim.state, t=s.towers[0], info=()=>sim.towerInfo(t.id);
   const price=info().boostCostPerSecond;
   assert.ok(price>0 && price<sim.towerInfo(s.towers[1].id).boostCostPerSecond);
@@ -127,7 +129,7 @@ test('Lv5 boost pauses on the chapter card and intro, then resumes with its bank
   const data=field();
   data.CHAPTERS.push({...data.CHAPTERS[0],id:2,buildTime:25,gift:100});
   data.WAVES=[[{groups:[{...group('mouse'),delay:2}]}],data.WAVES[0]];
-  const sim=game(data,[['sling',5,'A']]), s=sim.state, [tower]=s.towers;
+  const sim=game(data,[['sling',5,'A','first',5]]), s=sim.state, [tower]=s.towers;
   visit(sim,0);
   for (let i=0;i<240 && s.phase==='wave';i++) ticks(sim,1);
   assert.equal(s.phase,'chapterClear');
@@ -162,7 +164,7 @@ test('Lv5 boost charges only towers with a positive attack rate',()=>{
   const data=field();
   data.CHAPTERS.push({...data.CHAPTERS[0],id:2,buildTime:25});
   data.WAVES.push(data.WAVES[0]);
-  const sim=game(data,[['tree',5,'A'],['tree',5,'B'],['trap',5,'A'],['trap',5,'B']],[],2);
+  const sim=game(data,[['tree',5,'A','first',5],['tree',5,'B','first',5],['trap',5,'A','first',5],['trap',5,'B','first',5]],[],2);
   const s=sim.state;
   // v2.1: both Lv5 leaf traps lay traps at a rate, so they attack and can be boosted.
   const [flip,carpet]=s.towers.slice(2).map(t=>sim.towerInfo(t.id).utility);
@@ -334,6 +336,9 @@ test('endless Ready preserves 14.16 seconds of boost at wave 51',()=>{
   const [tower]=sim.state.towers;
   for (let i=0;i<600;i++) {
     if (tower.level===3 && !tower.branch) cmd(sim,'branch',{plotId:'N5',branch:'A'});
+    // v2.2: the boost comes after the five star upgrades; hand them over as Lv5 is reached (no acorns, no roll), so the
+    // pad keeps the timeline it was measured with.
+    if (tower.level===5 && !tower.starUps.length) tower.starUps=Array(5).fill('refund');
     ticks(sim,1);
   }
   sim.setMove(1,0); ticks(sim,9); sim.setMove(0,0);

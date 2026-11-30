@@ -96,3 +96,14 @@ export const HOWTO = [
   { title: '숨은 적·나는 적·갑옷', body: '두더지는 다 함께 숨었다가 고개를 내밀어요. 낙엽 덫을 밟으면 퐁 튀어나와요. 날면 새총으로 맞히고, 갑옷은 번개로 뚫어요.', icon: 'target' },
   { title: '응원·꿀단지·폭격', body: '대장이 곁에 있으면 초소가 빨라져요. 꿀단지(F)로 무리를 늦추고, 힘이 차면 폭격을 눌러요.', icon: 'ult' },
 ];
+
+// v2.2 star upgrades (별 강화): what each roulette result is called on the reel's caption and in the tower panel.
+export const STAR_RESULT = { dmg: '공격', rate: '속도', range: '사거리', crit: '치명타', slow: '감속', yield: '수확', refund: '돌려받기' };
+const percent = value => Math.round(value * 100);
+// A tower's results added up: '공격 +40% · 속도 +15% · 돌려받기 1번' ('' before the first star).
+export function starLine(bonus, refunds = 0) {
+  const parts = Object.keys(STAR_RESULT).filter(key => key !== 'refund' && bonus?.[key] > 0)
+    .map(key => STAR_RESULT[key] + ' +' + percent(bonus[key]) + '%');
+  if (refunds > 0) parts.push('돌려받기 ' + refunds + '번');
+  return parts.join(' · ');
+}

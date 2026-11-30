@@ -30,6 +30,8 @@ function findId(list, id) {
 // Hero controller stages 1–4 (levels 5/10/15/20, §20.17): each wears its own glow.
 const STAGE_COLORS = [0xffffff, 0x8fe3ff, 0xa8f07a, 0xffa94d, 0xffd23f];
 const HONEY = 0xf2a62a, HONEY_DARK = 0xb8661c, HONEY_LIGHT = 0xffe29a;
+// The spark of a hit a pairing made stronger (same colours as the numbers in feel.js NUMBER_STYLE).
+const SYNERGY_COLOR = { shock: 0x86e6ff, sting: 0xffb347, flip: 0xc7ecff, shatter: 0xe4f8ff };
 // v2.1 rally horn: its call sweeps the map at HORN.speed m/s and pings each tower as it passes.
 const HORN = { speed: 36, draw: 34, reach: 110 };
 // v3 marks over a tower: two kinds of star in two rows and two looks. Lucky stars (행운 ★, LUCK.maxStars at most, +15%
@@ -389,7 +391,7 @@ export function createView(canvas, options = {}) {
           (e.x-blast.x)**2+(e.z-blast.z)**2 <= (blast.r+(enemy?.size ?? 1.8))**2 ? blast : null;
         const def = ENEMIES[enemy?.enemy ?? enemy?.type];
         const maxHp = enemy?.maxHp ?? (def?.hp ?? e.dmg)*s.wave.hpMul*(enemy?.elite ? 4 : 1);
-        const style = e.crit ? 'crit' : e.blocked || e.resist ? 'blocked' : e.dtype === 'poison' ? 'poison' : 'normal';
+        const style = e.crit ? 'crit' : e.syn ?? (e.blocked || e.resist ? 'blocked' : e.dtype === 'poison' ? 'poison' : 'normal');
         const boss = enemy?.boss || bossIds.has(e.id);
         if (group && !boss) numbers.addBlast(group, e.dmg, y, style, e.blocked, maxHp, !!e.resist);
         else numbers.add(e.id, e.dmg, e.x, y, e.z, style, e.blocked, maxHp, false, !!e.resist, boss);
@@ -408,6 +410,7 @@ export function createView(canvas, options = {}) {
           enemies.stagger(e.id);
         }
         fx.hit(e, y - height * 0.25, group);
+        if (e.syn) fx.burst('star', e.x, y - height * 0.3, e.z, 3, SYNERGY_COLOR[e.syn], 1.3);
         feel.impact(e,boss);
         if (e.crit && boss) {
           feel.hitStop();
@@ -485,7 +488,7 @@ export function createView(canvas, options = {}) {
       case 'chain': {
         const origin = e.points[0];
         const tower = s.towers.find(t => t.type === 'shroom' && t.x === origin[0] && t.z === origin[2]);
-        fx.chain(e.points, e.kind, tower && village.muzzle(tower.id));
+        fx.chain(e.points, e.kind, tower && village.muzzle(tower.id), e.shock);
         break;
       }
       case 'explode':
@@ -525,6 +528,8 @@ export function createView(canvas, options = {}) {
           if ((m.size ?? 0.5) > 0.4) fx.burst('dust', m.x, 0.12, m.z, 2, 0xd9a58a, 1.1);
         }
         else if (e.status === 'bare') fx.burst('chip', m.x, y, m.z, 6, 0x9fd3ff, 1.8);
+        // v3.0.7 sting: the venom has flaked half, then all, of its armour off.
+        else if (e.status === 'shred') fx.burst('chip', m.x, y, m.z, e.cut >= 1 ? 12 : 6, 0xe0a23c, e.cut >= 1 ? 2.4 : 1.6);
         // v2.1: whole mole columns duck and peek on one beat; a few puffs of dirt each, capped per frame.
         else if ((e.status === 'surface' || e.status === 'burrow') && !m.boss && digs < 12) {
           digs++;

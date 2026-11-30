@@ -168,9 +168,11 @@ test('v2 branch advice: a chapter 1 sling facing weasel files gets the rapid rib
 
 // With 0.5 s between bodies, the heavier flip can remove more health. Tightening
 // the very same files brings enough targets inside each carpet pop to switch the ribbon.
+// v3.0.7: the carpet hunts moles (x1.8), so a file with moles wants the carpet at any gap; the flip keeps armour.
 test('trap branch advice follows the gap between animals on this plot', () => {
-  for (const [chapter, plotId, key, gap] of [[2,'E1','A',0.5],[2,'E1','B',0.06],[4,'C2','B',0.5],[4,'C2','A',2.5]]) {
-    const sim = practiceSim(chapter, { seed: 5, data:chapter===2 ? forecast(2,...['mole','weasel'].map(type=>({...file(type,'E'),interval:gap}))) : forecast(4,{...file('beetle','S'),interval:gap}) }), s = sim.state, p = s.plots.find(x => x.id === plotId);
+  for (const [chapter, plotId, key, gap, types] of [[2,'E1','A',0.5,['snail','weasel']],[2,'E1','B',0.06,['snail','weasel']],[2,'E1','B',0.5,['mole','weasel']],
+      [4,'C2','B',0.5],[4,'C2','A',2.5]]) {
+    const sim = practiceSim(chapter, { seed: 5, data:chapter===2 ? forecast(2,...types.map(type=>({...file(type,'E'),interval:gap}))) : forecast(4,{...file('beetle','S'),interval:gap}) }), s = sim.state, p = s.plots.find(x => x.id === plotId);
     Object.assign(s.hero, { x: p.padX, z: p.padZ });
     for (let i = 0; i < 30; i++) sim.step(DT);
     ok(sim, { type: 'build', plotId, family: 'trap' });
@@ -317,7 +319,7 @@ test('v2 resistances show: a cannon shell on a weasel flags the hit and says so 
 
 test('v2 branch specials: the rapid sling hunts runners and flyers, the hornet melts its target', () => {
   const c = arena();
-  const dart = mul => { const p = payload(c, null, 'sling', 'rapid', 10, 'phys', true); p.hunt = { mul, tags: ['fast', 'flying'] }; return p; };
+  const dart = mul => { const p = payload(c, null, 'sling', 'rapid', 10, 'phys', true); p.hunt = { mul, tags: TOWERS.sling.branches.B.levels[0].hunt.tags }; return p; };
   const hp = e => { e.hp = e.maxHp = 1e6; return e; };
   const dealt = (e, p) => { const before = e.hp; hit(c, e, p, e.x, e.z); return before - e.hp; };
   assert.equal(dealt(hp(spawn(c, 'weasel', 'N', 1, false, 2)), dart(2)), 20);
@@ -328,7 +330,10 @@ test('v2 branch specials: the rapid sling hunts runners and flyers, the hornet m
   hit(c, target, sting, target.x, target.z);
   assert.equal(dealt(target, payload(c, null, 'cannon', null, 10, 'elec', false)), 13);
   assert.equal(TOWERS.hive.branches.B.levels[1].melt, 0.3);
-  assert.ok(TOWERS.sling.branches.B.levels.every(l => l.hunt.mul === 2.4));
+  assert.ok(TOWERS.sling.branches.B.levels.every(l => l.hunt.mul === 3.6 && l.hunt.tags.join() === 'runner,flying'));
+  // The rolling hedgehog is the thunder mushroom's prey, not the rapid sling's.
+  const rolled = hp(spawn(c, 'hedgehog', 'N', 1, false, 8));
+  assert.equal(dealt(rolled, dart(3)), dealt(hp(spawn(c, 'hedgehog', 'N', 1, false, 9)), dart(1)));
   // The sniper hunts crowned elites, bosses and armour.
   const bolt = () => { const p = payload(c, null, 'sling', 'sniper', 10, 'pierce', true); p.hunt = TOWERS.sling.branches.A.levels[1].hunt; return p; };
   const elite = hp(spawn(c, 'mouse', 'N', 1, true, 5)), plain = hp(spawn(c, 'mouse', 'N', 1, false, 6));

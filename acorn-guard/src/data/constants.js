@@ -52,7 +52,8 @@ export const COIN = { pieces: 6, compact: 400, goldChance: 0.015, goldMul: 5, pi
 export const DAMAGE = {
   phys: { floor: 0.2, armor: 1, rolling: 0.2 }, frost: { floor: 0.2, armor: 1, rolling: 0.2 },
   blast: { floor: 0.4, armor: 0.5, rolling: 0.5 }, pierce: { floor: 1, armor: 0, rolling: 0.5 },
-  elec: { floor: 1, armor: 0, rolling: 1 }, poison: { floor: 1, armor: 0, rolling: 1 }, beam: { floor: 1, armor: 0, rolling: 1 },
+  // v3.0.7: a rolled-up hedgehog conducts: lightning hits it harder while it rolls (the thunder mushroom's prey).
+  elec: { floor: 1, armor: 0, rolling: 1.8 }, poison: { floor: 1, armor: 0, rolling: 1 }, beam: { floor: 1, armor: 0, rolling: 1 },
   // v2.1: a rolling log crushes whatever walks: no armour, no matchup.
   crush: { floor: 1, armor: 0, rolling: 1 },
   // v2.1 leaf trap: flat armour counts, but a rolling hedgehog takes the pop in full (the trap's edge on the west road).
@@ -69,7 +70,7 @@ export const TRAP = { arm: 0.35, spacing: 0.9, trigger: 0.35, lead: 1.8, heavyLe
 // healNeighbours bounds each ladybug's healing scan (D24).
 export const STATUS = { maxSlow: 0.7, bossFreeze: 0.6, bossControl: 0.2, knockImmune: 0.5, controlImmune: 0.75,
   bossSlow: 0.5, bossKnockCap: 3, bossKnockWindow: 10, healNeighbours: 8,
-  wetShock: 0.4, poisonTime: 4, dotPeriod: 0.25, chainFalloff: 0.8, hiddenAreaDamage: 0.5, baseCrit: 0.06, critMul: 2,
+  poisonTime: 4, dotPeriod: 0.25, chainFalloff: 0.8, hiddenAreaDamage: 0.5, baseCrit: 0.06, critMul: 2,
   // A matchup that leaves this share or less marks the damage number (▼) / is said once per tower and animal.
   resistMark: 0.5, resistNote: 0.25 };
 export const PERK_RULE = { weights: { common: 60, rare: 30, epic: 10 }, ownedWeight: 3, cards: 3, rerolls: 1,
@@ -108,12 +109,28 @@ export const THREAT = { rushDistance: 10, warnDistance: 14, rushSpeed: 1.25, mod
 // branch included, needs a splash or chain partner on an ant lane.
 export const MATCHUP = Object.freeze({
   armored: Object.freeze({ phys: 0.5, pierce: 0.8, poison: 1.2 }),
-  fast: Object.freeze({ blast: 0.08 }),
-  // v2.1: ants are too light to spring a leaf trap fully.
-  swarm: Object.freeze({ phys: 0.5, spring: 0.5 }),
+  // v3.0.7 roles: venom needs time to work, so runners, flyers and moles that dig away shake most of it off.
+  fast: Object.freeze({ blast: 0.08, poison: 0.6 }),
+  flying: Object.freeze({ poison: 0.6 }),
+  hidden: Object.freeze({ poison: 0.6 }),
+  // v2.1: ants are too light to spring a leaf trap fully (v3.0.7: 0.5 -> 0.4, so the burst owns the swarm).
+  swarm: Object.freeze({ phys: 0.5, spring: 0.4 }),
   // v2: crowned elites and bosses wilt under a long sunbeam and a sniper's dart.
   // v2.1: beams ×2 (was ×1.5) on crowned elites and bosses, the mirror's own targets (a new mirror aims at '강한').
   tank: Object.freeze({ beam: 2, pierce: 1.25 }),
+});
+// v3.0.7 tower pairings (src/data/synergies.js tells them to the player from these numbers; the sim applies them in
+// combat.hit and lightning). The owner: "옹달샘이랑 전기랑 시너지내고 벌은 방어력을 낮추고".
+//   shock (감전): an animal the fountain wet takes `elec` more lightning damage (the 찌릿한 물 card adds PERK_RULE.wetShock on
+//     top), and a bolt that passes through wet bodies jumps `extraJumps` more times (one per wet body, jumps `jumpMul`
+//     times as far from a wet body). Only chains of 2+ targets; a single big bolt (감전 버섯) keeps its one target.
+//   sting (벌 독침): each poison stack takes `shred` armour (the hive's own number) off, and the armoured animal's
+//     physical/pierce penalty (MATCHUP.armored) eases in the same proportion: fully shredded it is gone.
+//   flip (뒤집기): a flipped animal counts as fully shredded (armour 0 and no armoured penalty) for every tower.
+//   shatter (깨짐): a frozen animal takes `blast` more cannon damage (the 얼음 깨기 card adds to every kind).
+export const SYNERGY = Object.freeze({
+  shock: Object.freeze({ elec: 0.5, extraJumps: 2, jumpMul: 1.4 }),
+  shatter: Object.freeze({ blast: 0.5 }),
 });
 // bossCap: one barrage removes at most this fraction of a boss's max HP in total.
 export const ULT = { range: 10, duration: 1.6, count: 12, dmg: 36, waveDmg: 7, evolutionDmg: 0.12,

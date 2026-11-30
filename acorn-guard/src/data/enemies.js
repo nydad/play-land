@@ -38,6 +38,9 @@ export const ENEMIES = {
   bear: boss('대왕 곰', 150000, 0.73, 0, 2000, 0, 8, 1.7, ['armored'], '발을 쿵 구르고 큰 소리로 울어요', '표시된 초소 곁에서 파내거나, 발을 구른 뒤 응원 나팔로 모두 깨워요',
     { roarEvery: 10, roarRadius: 6, stun: 4, slamEvery: 14, warn: 2, slamCount: 2, disable: 8, enrageAt: 0.3, speedMul: 1.4, summonEvery: 8, summon: 'ant', count: 20 }),
 };
+// v3.0.7 species matchups (damage type -> multiplier, on top of the archetypes' MATCHUP): a ladybug mends what
+// poison eats, so venom barely holds on a healer's flock.
+ENEMIES.ladybug.resist = { poison: 0.5 };
 
 // v2.1 tiers (playtest: "같은 애들이 나오지 않고 스테이지 넘어가면 색깔 바꿔서 강화버전"): an animal that comes
 // back in a later chapter wears that chapter's colour and is tougher, faster and worth more. Its tier is

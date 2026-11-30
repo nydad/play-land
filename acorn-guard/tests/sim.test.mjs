@@ -13,7 +13,7 @@ import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
-import { COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FLIGHT, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, SKILL_CHAPTER, STATUS, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
+import { COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FLIGHT, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, SKILL_CHAPTER, STATUS, SYNERGY, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
 import { initWorld, walkable, routes, coverage, position, random } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, reveal, waveHp, queueReinforcements, releaseReinforcements } from '../src/sim/enemies.js';
 import { lay, act, hit, payload, areaHit, dots, poison, startUlt, barrage, projectiles, traps, startLogRoll, previewLog, logs, startHoney, honeyPools, startRally } from '../src/sim/combat.js';
@@ -85,8 +85,8 @@ function tower(c,type,level,branch,x,z) {
 }
 
 test('armor, per-dtype floors, rolling and wet electricity compose in contract order',()=>{
-  const expected={phys:[8,0.8],frost:[8,0.8],blast:[14,4],pierce:[20,10],elec:[20,20],poison:[20,20],beam:[20,20]};
-  // 20 physical × 0.2 while rolling = 4 before armor, minimum 0.8.
+  // 20 physical × 0.2 while rolling = 4 before armor, minimum 0.8; a rolled-up body conducts lightning (v3.0.7).
+  const expected={phys:[8,0.8],frost:[8,0.8],blast:[14,4],pierce:[20,10],elec:[20,20*DAMAGE.elec.rolling],poison:[20,20],beam:[20,20]};
 
   // A mouse carries no archetype matchup (§20.D D1), so only the armor table applies.
   for (const [dtype,[normal,rolling]] of Object.entries(expected)) {
@@ -99,8 +99,8 @@ test('armor, per-dtype floors, rolling and wet electricity compose in contract o
   e.armor=12; e.hp=e.maxHp=100;
   near(strike(c,e,5,'phys'),1); near(strike(c,e,5,'blast'),2);
   strike(c,e,0,'frost',{wet:2,slow:0.4});
-  near(strike(c,e,10,'elec'),14); near(strike(c,e,10,'beam'),10);
-  near(strike(c,e,10,'elec',{wetShock:0.5}),19);
+  near(strike(c,e,10,'elec'),10*(1+SYNERGY.shock.elec)); near(strike(c,e,10,'beam'),10);
+  near(strike(c,e,10,'elec',{wetShock:0.5}),10*(1+SYNERGY.shock.elec+0.5));
 });
 
 test('freeze and stun refresh independently, stop movement, and have boss resistance',()=>{
@@ -128,7 +128,8 @@ test('sling reach and fire rate increase at every level and on both branches',()
 
 test('hive poison and armour shred reach the combat payload for base, queen and hornet',()=>{
   const slots=[[1,null],[2,null],[3,null],[4,'A'],[5,'A'],[4,'B'],[5,'B']];
-  const dps=[4.8,8.68,16.159,20.52,28.32,15.444,18.88], shred=[1,1,1,1.5,1.5,3,3];
+  // The level's own DoT (rounding aside) and shred: Lv1-3 from the family, Lv4-5 from the branch.
+  const dps=slots.map(([level,key])=>(level<=3 ? TOWERS.hive.levels[level-1] : TOWERS.hive.branches[key].levels[level-4]).poison), shred=[1,1,1,1.5,1.5,3,3];
   slots.forEach(([level,key],i)=>{
     const c=arena();
     // Attack setup copies the level's DoT and debuff onto each sting.
@@ -368,7 +369,7 @@ test('v2.1 leaf trap: the flip bares armour for 3 s (a boss 1.5 s) and a sling i
   popTraps(c);
   near(beetle.bare,b.bare);
   assert.ok(c.events.some(e=>e.type==='status' && e.id===beetle.id && e.status==='bare' && e.on));
-  near(sling(),20*MATCHUP.armored.phys); // turned over: the armour counts nothing
+  near(sling(),20); // turned over: the armour counts nothing and the armoured penalty is gone too (flip, v3.0.7)
   for (let i=0;i<ticksFor(b.bare);i++) moveEnemies(c);
   assert.equal(beetle.bare,0);
   assert.ok(c.events.some(e=>e.type==='status' && e.id===beetle.id && e.status==='bare' && !e.on));

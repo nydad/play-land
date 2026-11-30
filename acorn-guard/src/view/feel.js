@@ -120,6 +120,11 @@ export const NUMBER_STYLE = {
   multi: ['#fff082', 38],
   gold: ['#ffdb54', 34],
   poison: ['#c3ee70', 17],
+  // v3.0.7 pairings: the number of a hit that a partner tower made stronger (SYNERGY in constants.js).
+  shock: ['#86e6ff', 25],
+  sting: ['#ffb347', 25],
+  flip: ['#c7ecff', 25],
+  shatter: ['#e4f8ff', 26],
   blocked: ['#d5d6d8', 17],
   bite: ['#ff6b4f', 27],
 };

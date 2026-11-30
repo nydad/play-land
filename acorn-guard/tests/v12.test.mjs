@@ -61,7 +61,7 @@ test('§20.1 role table: every family and branch carries valid strong/weak tags 
     for (const list of [f.strong,f.weak]) assert.ok(list.every(t=>ROLE_TAGS.includes(t)),id);
     assert.ok(f.strong.every(t=>!f.weak.includes(t)),id);
   }
-  assert.deepEqual([TOWERS.sling.strong,TOWERS.sling.weak],[['fast','flying','tank'],['armored','swarm']]);
+  assert.deepEqual([TOWERS.sling.strong,TOWERS.sling.weak],[['fast','flying'],['armored','swarm']]);
   assert.deepEqual([TOWERS.cannon.strong,TOWERS.cannon.weak],[['swarm','armored'],['fast','flying','hidden']]);
   // D1: branches that change a matchup override it (sniper: armored not weak). v2: ants resist every
   // pinecone (swarm takes phys ×0.5), so the rapid sling stays weak to swarms as its data says.

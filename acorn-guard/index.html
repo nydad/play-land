@@ -28,13 +28,16 @@
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="preload" as="image" href="./logo.webp" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./src/ui/jua-hud.woff2" />
     <link rel="stylesheet" href="./src/style.css" />
     <style>
-      @font-face { font-family: Jua; src: url('./jua.woff2') format('woff2'); font-display: swap; }
       .quick-resume .ag-panel.ag-pause { width: auto; padding: 12px; }
       .quick-resume .ag-panel.ag-pause > :not(.ag-primary) { display: none; }
       #crash { border: 3px solid #50331d; border-radius: 22px; padding: 22px; color: #3a2414; background: #fff6df; text-align: center; }
       #crash::backdrop { background: #302014bb; }
+      #loading {position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:#332819;color:#fff2cd;font:24px Jua,sans-serif;}
+      #loading[hidden] {display:none;}
       #crash h2 { font-size: 24px; font-weight: normal; }
       #reload { font: inherit; padding: 9px 22px; border: 2px solid #50331d; border-radius: 14px; background: #f7c552; color: #3a2414; cursor: pointer; }
     </style>
@@ -42,6 +45,7 @@
   <body>
     <canvas id="game" aria-label="도토리 수비대 게임 화면"></canvas>
     <div id="ui"></div>
+    <div id="loading" role="status" hidden>숲을 준비하고 있어요</div>
     <dialog id="crash" aria-labelledby="crash-title">
       <h2 id="crash-title">앗, 문제가 생겼어요</h2>
       <button type="button" id="reload">다시 열기</button>

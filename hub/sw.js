@@ -44,9 +44,12 @@ async function tidy() {
 }
 
 self.addEventListener('install', event => {
-  event.waitUntil(store(PRECACHE).then(() => self.skipWaiting()));
+  // An open game may still request its old view or bot chunk. Retire those URLs in activate,
+  // after the previous worker's clients have closed.
+  event.waitUntil(store(PRECACHE));
 });
 self.addEventListener('activate', event => {
+  if (self.registration.navigationPreload) event.waitUntil(self.registration.navigationPreload.enable());
   event.waitUntil(caches.keys()
     .then(keys => Promise.all(keys.filter(key => key.startsWith('play-land-') && key !== CACHE).map(key => caches.delete(key))))
     .then(tidy)
@@ -55,12 +58,15 @@ self.addEventListener('activate', event => {
 });
 
 // Fetches and stores a copy of a good answer. The copy is taken before the page reads the body.
-function fetchAndStore(request, key) {
-  const network = fetch(request);
+function fetchAndStore(request, key, preload) {
+  const network = preload ? preload.then(r => r || fetch(request)) : fetch(request);
   const stored = network.then(response => {
     if (response.status !== 200 && response.type !== 'opaque') return;
     const copy = response.clone();
-    return caches.open(CACHE).then(cache => cache.put(key, copy));
+    return caches.open(CACHE).then(async cache => {
+      const etag=response.headers.get('etag');
+      if (!etag || (await cache.match(key))?.headers.get('etag')!==etag) await cache.put(key, copy);
+    });
   }).catch(() => {});
   return [network, stored];
 }
@@ -68,7 +74,7 @@ function fetchAndStore(request, key) {
 // One copy per page whatever the query: '…/acorn-guard/?nosave' opens the stored '…/acorn-guard/'.
 function page(event, url) {
   const key = url.origin + url.pathname.replace(/index\.html$/, '');
-  const [network, stored] = fetchAndStore(event.request, key);
+  const [network, stored] = fetchAndStore(event.request, key, event.preloadResponse);
   event.waitUntil(stored.then(topUp));
   const cached = () => caches.match(key);
   // A server error (the host is down) opens the stored copy too, when there is one. Redirects pass through.
@@ -79,6 +85,16 @@ function page(event, url) {
 }
 
 function file(event) {
+  // A change to an Acorn Guard chunk changes its URL. Install has already fetched these files.
+  if (event.request.url.startsWith(SCOPE + 'acorn-guard/assets/')) {
+    return caches.open(CACHE).then(async cache=>{
+      const hit=await cache.match(event.request);
+      if (hit) return hit;
+      const response=await fetch(event.request);
+      if (response.ok) await cache.put(event.request,response.clone());
+      return response;
+    });
+  }
   const [network, stored] = fetchAndStore(event.request, event.request);
   event.waitUntil(stored);
   return caches.match(event.request).then(hit => hit || network);

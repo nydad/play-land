@@ -126,6 +126,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
   root.setAttribute('aria-label','초소 관리');
   root.append(heading,body);
   let slots=[],portrait,details,roleLine,starRow,preview,hint,compare,progress,branches,sellBtn,targetBtn,upgradeBtn;
+  let buildRow=null,towerNodes=null;
   function clearHold() {
     clearTimeout(hold);
     hold=holdSource=null;
@@ -190,7 +191,6 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     plotId=towerId=info=null; mode='';
   }
   function buildList() {
-    body.replaceChildren();
     const row=el('div','ag-build-list');
     function previewOption(index) {
       if(options[index]) onBuildPreview?.(plotId,options[index].range);
@@ -232,7 +232,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
       b.setAttribute('aria-keyshortcuts',String(index+1));
       return {b,why,price,reach,ribbon,income,chips,lanes,need,role};
     });
-    body.append(row);
+    return row;
   }
   function showSelection() {
     const selected=options.find(o=>o.family===selectedFamily);
@@ -249,7 +249,6 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     buildBtn.disabled=selected.locked || selected.limitReached || !selected.affordable;
   }
   function towerPanel() {
-    body.replaceChildren();
     const summary=el('div','ag-tower-summary');
     portrait=el('span','ag-tower-portrait');
     details=el('div','ag-tower-stats');
@@ -285,8 +284,8 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     });
     sellBtn.addEventListener('keyup',e=>{if(holdSource==='button') cancelSell();});
     sellBtn.addEventListener('blur',()=>{if(holdSource==='button') cancelSell();});
-    actions.append(upgradeBtn,targetBtn,sellBtn); body.append(summary,branches,actions);
-    faceKey=branchId=roleKey='';
+    actions.append(upgradeBtn,targetBtn,sellBtn);
+    return [summary,branches,actions];
   }
   // The upgrade line: "강화 240 · 초당 피해 +56%" (§20.12), or the range/yield it buys.
   function upgradeText(info,next) {
@@ -313,7 +312,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     const marginal=finite(next?.gainPerHundred) ? next.gainPerHundred : null;
     const own=marginal ?? (finite(next?.perHundred) ? next.perHundred : finite(info.perHundred) ? info.perHundred : null);
     if(own==null) return '';
-    const fresh=sim.buildOptions?.(plotId)?.find(o=>o.family===info.family)?.perHundred;
+    const fresh=sim.buildPerHundred(plotId,info.family);
     const text='도토리 100당 초당 피해 '+per(Math.max(0,own))+(finite(fresh)?' (새로 짓기 '+per(fresh)+')':'')+(info.dpsNote?' · '+info.dpsNote:'');
     return next ? '강화하면 '+text : text;
   }
@@ -323,7 +322,11 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     const nextMode=p.towerId==null?'build':'tower';
     const changed=mode!==nextMode || plotId!==p.id || towerId!==p.towerId;
     if(explicitPlot!==p.id || nextMode!=='build') explicitPlot=null;
-    if(changed) {cancelSell();previewKey=null;onBuildPreview?.(null,0);body.scrollTop=0;}
+    if(changed) {
+      cancelSell();previewKey=null;onBuildPreview?.(null,0);body.scrollTop=0;
+      faceKey=roleKey=branchId='';
+      branches?.replaceChildren();
+    }
     plotId=p.id; towerId=p.towerId; mode=nextMode;
     visible(buildBtn,mode==='build');
     flag(root,'open',true);if(root.inert) root.inert=false;
@@ -332,7 +335,9 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
       // v2.1 high ground: everything built here reaches HIGH_GROUND.range times as far.
       visible(starBadge,false);visible(lucky,false);
       flag(heading,'hill',!!p.high);
-      if(changed || slots.length!==options.length) buildList();
+      if(!buildRow || slots.length!==options.length) buildRow=buildList();
+      if(body.firstChild!==buildRow) body.replaceChildren(buildRow);
+      if(changed) buildRow.scrollLeft=0;
       const recommended=recommendedBuild(options,s);
       if((!explicitPlot && (changed || recommended!==selectedFamily)) || !options.some(o=>!o.misplaced && o.family===selectedFamily)) {
         const initial=options.find(o=>o.family===recommended) ?? options.find(o=>!o.misplaced && !o.locked && !o.limitReached);
@@ -344,12 +349,12 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
         const slot=slots[i];
         if(o.family==='mirror') label(slot.role,mirrorAdvice(o.heatTime));
         visible(slot.ribbon,o.family===recommended);
-        if(changed && o.family===recommended) {
-          const row=slot.b.parentElement;
-          const offset=slot.b.getBoundingClientRect().left-row.getBoundingClientRect().left;
-          if(offset<0 || offset+slot.b.offsetWidth>row.clientWidth)
-            row.scrollLeft+=offset-(row.clientWidth-slot.b.offsetWidth)/2;
-        }
+        if(changed && o.family===recommended) globalThis.requestAnimationFrame?.(()=>{
+          if(mode!=='build' || plotId!==p.id || slot.b.hidden) return;
+          const offset=slot.b.getBoundingClientRect().left-buildRow.getBoundingClientRect().left;
+          const width=slot.b.offsetWidth, listWidth=buildRow.clientWidth;
+          if(offset<0 || offset+width>listWidth) buildRow.scrollLeft+=offset-(listWidth-width)/2;
+        });
         // v2 orchards: an orchard plot offers only the tree card, a road plot never offers it.
         visible(slot.b,!o.misplaced);
         const tree=o.family==='tree';
@@ -371,7 +376,8 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     }
     info=sim.towerInfo(towerId);
     if(!info) {close();return;}
-    if(changed) towerPanel();
+    towerNodes??=towerPanel();
+    if(body.firstChild!==towerNodes[0]) body.replaceChildren(...towerNodes);
     const name=(info.branchName || info.name)+(info.pendingBranch ? ' → '+info.pendingBranch : '');
     label(headText,name+' · '+info.level+'단계');
     // Paid and lucky stars have separate badges.

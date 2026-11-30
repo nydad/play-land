@@ -1,4 +1,14 @@
 @font-face {
+  font-family: Jua;
+  src: url('./ui/jua-hud.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: "Jua Complete";
+  src: url('/jua.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
   font-family: "Jua Fallback";
   src: local("Apple SD Gothic Neo"), local("AppleSDGothicNeo-Regular"), local("Malgun Gothic"), local("Noto Sans KR"), local("NotoSansKR-Regular");
   size-adjust: 82%;
@@ -14,7 +24,7 @@
   --danger: #e76950;
   --glass: rgba(58, 36, 20, .86);
   --shadow: 0 4px 0 #5f3c28, 0 7px 13px #38230f33;
-  --font: "Jua", "Jua Fallback", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font: "Jua", "Jua Complete", "Jua Fallback", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
@@ -49,7 +59,9 @@ html, body {
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-#ui *, #ui *::before, #ui *::after { box-sizing: border-box; }
+@property --x { syntax:'<length>'; inherits:false; initial-value:0px; }
+@property --y { syntax:'<length>'; inherits:false; initial-value:0px; }
+#ui *, .ag-lesson::after, .ag-face.new::after { box-sizing: border-box; }
 #ui [hidden] { display: none !important; }
 #ui :is(b,strong,h1,h2,h3) { font-weight: 400; }
 #ui :is(h1,h2,h3,p) { margin: 0; }
@@ -239,11 +251,13 @@ html, body {
 .ag-fever.active small {max-width:13em;white-space:normal;line-height:1.15;}
 .ag-fever .ag-meter {width:35px;height:5px;margin-top:2px;}
 .ag-fever .ag-meter i {background:linear-gradient(90deg,#ed9142,#ffe36b);transition:transform .12s linear;}
-.ag-fever.near {animation:ag-fever-pulse .65s ease-in-out alternate infinite;}
+.ag-fever.near {position:relative;}
+.ag-fever.near::after {content:'';position:absolute;inset:-2px;border-radius:inherit;pointer-events:none;
+  box-shadow:0 0 0 3px #ffd255a3;opacity:0;animation:ag-halo .65s ease-in-out alternate infinite;}
 .ag-fever.active {background:#ffd66c;}
 .ag-fever.active .ag-fever-ring {background:radial-gradient(closest-side,#fff3bd 62%,transparent 67%),
   conic-gradient(#a74e17 var(--remaining),#f3b357 0);}
-@keyframes ag-fever-pulse {to {box-shadow:0 2px 0 #795333,0 0 0 3px #ffd255a3;}}
+@keyframes ag-halo {to {opacity:1;}}
 .ag-gold-edge { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .6s ease-out;
   background:radial-gradient(ellipse at center,transparent 48%,#ffb83939 80%,#ffac3270 100%); }
 .ag-gold-edge.active {opacity:1;}
@@ -337,7 +351,7 @@ html, body {
 .ag-ult .ag-icon { width: 36px; height: 36px; }
 .ag-ult b { line-height: .95; font-size: 14px; }
 #ui .ag-ult.ready { animation: ag-ult-glow 1.05s ease-in-out infinite alternate; }
-@keyframes ag-ult-glow { to { box-shadow: 0 0 0 4px #fff4aa, 0 0 20px #ffd34b; scale: 1.055; } }
+@keyframes ag-ult-glow { to { scale: 1.055; } }
 /* The three cooldown skills share one button: a ring in the skill's colour, a ready glow (§20.16). */
 #ui .ag-skill {
   --ring: #f0a531; --face: #fbebc7; --rim: #b9762c; --halo: #ffe39a;
@@ -349,8 +363,11 @@ html, body {
 .ag-skill .ag-icon { width: 28px; height: 28px; }
 .ag-skill b { font-size: 11px; margin-top: -3px; white-space: nowrap; }
 #ui .ag-skill[aria-disabled="true"] .ag-icon { filter: saturate(.55) brightness(.92); }
-#ui .ag-skill.ready { animation: ag-skill-glow 1.1s ease-in-out infinite alternate; }
-@keyframes ag-skill-glow { to { box-shadow: 0 0 0 3px var(--halo), 0 0 16px var(--ring); } }
+#ui :is(.ag-skill.ready,.ag-ult.ready,.ag-skill.urgent)::after {content:'';position:absolute;inset:-3px;
+  border-radius:inherit;pointer-events:none;opacity:0;box-shadow:0 0 0 3px var(--halo),0 0 16px var(--ring);
+  animation:ag-halo 1.1s ease-in-out infinite alternate;}
+#ui .ag-ult.ready::after {box-shadow:0 0 0 4px #fff4aa,0 0 20px #ffd34b;animation-duration:1.05s;}
+#ui .ag-skill.urgent::after {box-shadow:0 0 0 4px #fff4aa,0 0 18px #ef5a3c;animation-duration:.45s;}
 #ui .ag-rally { --ring: #e8745a; --face: #ffe6d8; --rim: #b5573f; --halo: #ffc9b5; }
 #ui .ag-log { --ring: #8fb857; --face: #eef0cb; --rim: #6d8c43; --halo: #dcefb2; }
 /* The horn is sounding: a lit face, the ring drains with the buff and the seconds stand out. */
@@ -360,7 +377,7 @@ html, body {
 /* A tower is stunned and the horn is ready: the button calls for it. */
 #ui .ag-skill.urgent { animation: ag-skill-urgent .45s ease-in-out infinite alternate; }
 .ag-rally.urgent b { background: #be482f; color: var(--paper); }
-@keyframes ag-skill-urgent { to { box-shadow: 0 0 0 4px #fff4aa, 0 0 18px #ef5a3c; scale: 1.08; } }
+@keyframes ag-skill-urgent { to { scale: 1.08; } }
 .ag-tray {
   --tray-w: min(100% - var(--skills-w,0px), var(--tray-max,1030px));
   position: absolute; bottom: 0; left: min(50%, 100% - var(--skills-w,0px) - var(--tray-w) / 2); width: var(--tray-w); translate: -50% 0;

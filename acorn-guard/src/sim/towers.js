@@ -2,7 +2,7 @@ import { TOWERS, TOWER_ORDER, levelCost, towerRoles } from '../data/towers.js';
 import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, COIN, ENDLESS, WAVE, HIGH_GROUND, STAR } from '../data/constants.js';
 import { treeYield } from './economy.js';
 import { stat } from './perks.js';
-import { newId, addMoney, coverage, dist2, walkable, dec, random, reachOf, NOMINAL_REACH, COVERED } from './world.js';
+import { newId, addMoney, bump, coverage, dist2, walkable, dec, random, reachOf, NOMINAL_REACH, COVERED } from './world.js';
 import { canStar, giveStar, starUps, towerRolls, symbolOf, strengthOf, starPool, starBonus, spinStar } from './luck.js';
 import { starLine } from '../data/text.js';
 import { ENEMIES } from '../data/enemies.js';
@@ -52,7 +52,7 @@ function buyBoost(c,t) {
   const cost=Math.ceil(seconds*perSecond);
   if (seconds<=1e-9) return 'limit';
   if (c.s.money<cost) return 'money';
-  c.s.money-=cost; t.invested+=0; t.overdrive=Math.min(PAD.boostCap,t.overdrive+seconds);
+  c.s.money-=cost; t.overdrive=Math.min(PAD.boostCap,t.overdrive+seconds);
   c.emit('boost',{towerId:t.id,t:t.overdrive,amount:cost}); return;
 }
 const inBuildGrace=t=>t.level===1 && t.buildT<PAD.buildGrace-1e-9;
@@ -186,7 +186,7 @@ function upgrade(c,t,p,cost) {
   // The roll always happens (replays stay aligned); only damaging towers can keep a star.
   if (random(c)<LUCK.starChance && canStar(c,t,towerMemory(c,t).base)) giveStar(c,t);
   if (t.level===5) applySpin(c,t,p,cost,true);
-  else t.invested+=cost;
+  else bump(t,'invested',cost);
 }
 function star(c,t,p,cost) {
   addMoney(c.s,p.paid-cost);
@@ -221,7 +221,7 @@ function applySpin(c,t,p,cost,levelUp) {
   t.range=after.range;
   const refund=jackpot ? cost : result==='refund' ? Math.floor(cost*STAR.bonus.refund) : 0;
   if (refund) addMoney(c.s,refund);
-  t.invested+=cost-refund;
+  bump(t,'invested',cost-refund);
   const family=TOWERS[t.type];
   const change=key=>({key,before:statValue(c,before,key),after:statValue(c,after,key)});
   const growth=change(family.kind==='attack' ? 'dmg' : family.kind==='support' ? 'wetTime' : 'yield');
@@ -305,12 +305,22 @@ function siteAllows(c,p,family) {
 function buildLength(c,p,family,lane) {
   return siteAllows(c,p,family) ? lengthInRange(c.paths.get(lane),p,lv1Reach(c,p,family)) : 0;
 }
-const towerCovers=(c,t,lane)=>lengthInRange(c.paths.get(lane),t,towerMemory(c,t).base)>=COVERED;
+function towerCovers(c,t,lane) {
+  const m=towerMemory(c,t);
+  if (m.coverBase!==m.base) { m.coverBase=m.base; m.covered=new Map(); }
+  if (!m.covered.has(lane)) m.covered.set(lane,lengthInRange(c.paths.get(lane),t,m.base)>=COVERED);
+  return m.covered.get(lane);
+}
 export function options(c,plotId) {
   const p = c.plotById.get(plotId), orchard = orchardOf(c,plotId);
   // v2.1 answers: the threats of the next wave nobody answers yet on a road this card reaches from here.
   // The marker sends the player to a pad for such a threat; the ribbon and the todo line name the card.
   const open = p?.open ? [...forecastNeeds(c),...forecastNeeds(c,['armored'])] : [];
+  const s=c.s;
+  if (p?.open) {
+    const key=s.chapter+'/'+s.wave.latestIndex+'/'+s.mode+'/'+c.revision+'/'+s.towers.map(t=>t.id+':'+t.level+(t.branch??'')+':'+t.range).join(',');
+    if (c.fitCache?.key!==key) c.fitCache={key,rows:new Map()};
+  }
   return TOWER_ORDER.map(family => {
     const f = TOWERS[family], cost = levelCost(family,1);
     const misplaced = c.hasOrchards && (family==='tree') !== orchard;
@@ -420,37 +430,43 @@ function wavesLeft(c) {
 function estimate(c,family,b) { return describe(c,{type:family},b); }
 function describe(c,t,b) {
   const m = t.id!==undefined ? towerMemory(c,t) : { base:null };
-  const shots = b.bees || b.shots;
-  const dps = b.beam ? b.dmg*b.beam.mult*b.rate/4 : b.dmg*b.rate*shots;
-  // A second sling shot, or a leaf trap that springs again (v2.1).
-  const extra = t.type === 'sling' || t.type === 'trap' ? 1+c.doubleShot : 1;
-  // Expected hits on one stationary, nominal 0.5 m body at the center of the shell.
-  // Shards land at a uniform distance in [0.35,1.35) primary splash radii.
-  let shardDps=0;
-  if (t.type==='cannon') {
-    const chance=r=>Math.min(1,Math.max(0,((r+NOMINAL_ENEMY_RADIUS)/b.splash-FLIGHT.shardMinR)/FLIGHT.shardSpread));
-    if (b.burst) shardDps+=b.rate*b.burst.count*b.burst.dmg*chance(b.burst.splash);
-    if (c.special.shrapnel) shardDps+=b.rate*(PERK_RULE.shards+c.special.shrapnel-1)*b.dmg*PERK_RULE.shardDmg*
-      chance(stat(c,t.type,'splash',FLIGHT.shrapnelSplash));
-  }
-  const mark=b.id==='sniper'||t.type==='trap'?(c.special.mark??0)*PERK_RULE.mark:0;
-  const frozenHits=b.freezeEvery?Math.min(b.freezeEvery,Math.max(0,Math.ceil(b.freezeDur*b.rate-1e-9)-1)):0;
-  const shatter=b.freezeEvery?frozenHits/b.freezeEvery:0;
-  const vulnerability=1+mark+shatter*(c.special.shatter??0)*PERK_RULE.shatter;
-  const damage = (dps*extra+shardDps)*(1+b.crit)*vulnerability+(b.poison*b.poisonMax);
+  const dps=panelDps(c,t.type,b);
   const parts = [];
   if (t.type === 'trap') {
     if (b.bare) parts.push('큰 적 발밑에 깔아요 · 뒤집히면 '+b.bare+'초 동안 갑옷이 안 통해요');
     else if (b.pop) parts.push('덫 '+b.traps+'개까지 · 한 번에 '+b.pop+'m 안을 모두 튕겨요');
     else parts.push('덫 '+b.traps+'개까지 · 퐁 '+b.stun+'초');
-    // The traps this tower has on the road now (its own level's card only).
     if (b === m.base) parts.push('길에 깔린 덫 '+c.s.traps.filter(q=>q.owner===t.id).length+'개');
   }
   if (b.melt) parts.push('독 맞은 적이 받는 피해 +'+Math.round(b.melt*100)+'%');
-  // The chapter-scaled expected harvest (§20.10, D8), the same number as yieldPerWave on every row.
   if (b.yield) parts.push('웨이브마다 도토리 '+Math.round(yieldPerWave(c,b)));
   if (b.waveBonus) parts.push('보너스 +'+Math.round(b.waveBonus*100)+'%');
-  return { dps:Math.round(damage*10)/10,dpsNote:b.beam?'가열 최대':b.bees?'독 최대':t.type==='trap'?'밟을 때':'',utility:parts.join(' · ') };
+  return { dps,dpsNote:b.beam?'가열 최대':b.bees?'독 최대':t.type==='trap'?'밟을 때':'',utility:parts.join(' · ') };
+}
+function panelDps(c,family,b) {
+  const shots = b.bees || b.shots;
+  const dps = b.beam ? b.dmg*b.beam.mult*b.rate/4 : b.dmg*b.rate*shots;
+  // A second sling shot, or a leaf trap that springs again (v2.1).
+  const extra = family === 'sling' || family === 'trap' ? 1+c.doubleShot : 1;
+  // Expected hits on one stationary, nominal 0.5 m body at the center of the shell.
+  // Shards land at a uniform distance in [0.35,1.35) primary splash radii.
+  let shardDps=0;
+  if (family==='cannon') {
+    const chance=r=>Math.min(1,Math.max(0,((r+NOMINAL_ENEMY_RADIUS)/b.splash-FLIGHT.shardMinR)/FLIGHT.shardSpread));
+    if (b.burst) shardDps+=b.rate*b.burst.count*b.burst.dmg*chance(b.burst.splash);
+    if (c.special.shrapnel) shardDps+=b.rate*(PERK_RULE.shards+c.special.shrapnel-1)*b.dmg*PERK_RULE.shardDmg*
+      chance(stat(c,family,'splash',FLIGHT.shrapnelSplash));
+  }
+  const mark=b.id==='sniper'||family==='trap'?(c.special.mark??0)*PERK_RULE.mark:0;
+  const frozenHits=b.freezeEvery?Math.min(b.freezeEvery,Math.max(0,Math.ceil(b.freezeDur*b.rate-1e-9)-1)):0;
+  const shatter=b.freezeEvery?frozenHits/b.freezeEvery:0;
+  const vulnerability=1+mark+shatter*(c.special.shatter??0)*PERK_RULE.shatter;
+  const damage = (dps*extra+shardDps)*(1+b.crit)*vulnerability+(b.poison*b.poisonMax);
+  return Math.round(damage*10)/10;
+}
+export function buildPerHundred(c,plotId,family) {
+  const b=model(c,family,1,null,0,plotReach(c,plotId));
+  return per100(panelDps(c,family,b),levelCost(family,1));
 }
 // v2 branch advice: weigh the threats still to come this chapter on the lanes this tower reaches
 // (story: the remaining waves' groups at tuned counts and HP; endless: the preview) and recommend the
@@ -500,8 +516,6 @@ function laneWeights(c,reachesLane,lanes=null) {
 // ribbon spreads roles instead of stacking the same tower.
 function fitFor(c,p,family,roads) {
   const s=c.s;
-  const key=s.chapter+'/'+s.wave.latestIndex+'/'+s.mode+'/'+c.revision+'/'+s.towers.map(t=>t.id+':'+t.level+(t.branch??'')+':'+t.range).join(',');
-  if (c.fitCache?.key!==key) c.fitCache={key,rows:new Map()};
   const id=p.id+'/'+family;
   if (!c.fitCache.rows.has(id)) {
     let fit=0;
@@ -580,6 +594,26 @@ function previewBranch(c,t,key,branch,cost,advice=null) {
   }
   return row;
 }
+function nextModel(c,t) {
+  return model(c,t.type,t.level+1,t.branch,t.stars,plotReach(c,t.plotId),undefined,t.level===4 ? 1 : 0);
+}
+const dpsGain=(before,after)=>before>0 ? Math.round((after-before)/before*1000)/1000 : null;
+export function towerTag(c,id) {
+  const t=c.towerById.get(id);
+  if (!t) return null;
+  const p=c.plotById.get(t.plotId), base=towerMemory(c,t).base;
+  const branchPending=t.level===3 && !t.branch, nextCost=price(c,t), cost=starPrice(c,t);
+  const row={family:t.type,level:t.level,branchPending,nextCost,paid:p.paid,boostable:false,
+    starLevel:starUps(t).length,starMax:t.type==='tree' ? STAR.max : null,starCost:cost||null,starDue:cost ? Math.max(0,cost-p.paid) : null,
+    dps:panelDps(c,t.type,base),next:null};
+  if (t.type==='tree') row.yieldPerWave=yieldPerWave(c,base);
+  if (nextCost && !branchPending) {
+    const nb=nextModel(c,t), dps=panelDps(c,t.type,nb);
+    row.next={dps,dpsGain:dpsGain(row.dps,dps)};
+    if (t.type==='tree') row.next.yieldPerWave=yieldPerWave(c,nb);
+  }
+  return row;
+}
 export function info(c,id) {
   const t = c.towerById.get(id);
   if (!t) return null;
@@ -590,7 +624,7 @@ export function info(c,id) {
   const now = describe(c,t,b), invested = t.invested;
   let nextPreview = null, next = null;
   if (nextCost && !choice) {
-    const nb = model(c,t.type,t.level+1,t.branch,t.stars,plotReach(c,t.plotId),undefined,t.level===4 ? 1 : 0), n = describe(c,t,nb);
+    const nb = nextModel(c,t), n = describe(c,t,nb);
     nextPreview = { dps:n.dps, desc:n.utility || ('초당 피해 '+n.dps) };
     next = upgradeRow(c,t,b,nb,now,n,nextCost);
   }
@@ -632,7 +666,7 @@ function starInfo(c,t,p) {
 function upgradeRow(c,t,b,nb,now,n,cost) {
   const range = nb.range;
   const total = n.dps, before = now.dps;
-  const row = { level:t.level+1,cost,dps:n.dps,dpsGain:before>0 ? Math.round((total-before)/before*1000)/1000 : null,
+  const row = { level:t.level+1,cost,dps:n.dps,dpsGain:dpsGain(before,total),
     range:Math.round(range*100)/100,rangeGain:Math.round((range-t.range)*100)/100,
     perHundred:per100(total,t.invested+cost),gainPerHundred:per100(total-before,cost),utility:n.utility };
   if (t.type === 'tree') {

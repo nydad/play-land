@@ -27,6 +27,7 @@ export function createSynth(ctx) {
   const music = bus(master, 0.62);
   const duck = bus(music);
   const sources = { sfx: new Set(), music: new Set() };
+  const wobbleCurves = new Map();
   const noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const data = noiseBuffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -129,9 +130,15 @@ export function createSynth(ctx) {
         if (opts.to) src.frequency.exponentialRampToValueAtTime(opts.to * pitch, end);
         if (opts.wobble) {
           const [rate, cents] = opts.wobble;
-          const curve = new Float32Array(Math.max(8, Math.ceil(dur * rate * 12)));
-          for (let i = 0; i < curve.length; i++) {
-            curve[i] = cents * Math.sin(2 * Math.PI * rate * dur * i / (curve.length - 1));
+          const key = rate + '/' + cents + '/' + dur;
+          let curve = wobbleCurves.get(key);
+          if (!curve) {
+            curve = new Float32Array(Math.max(8, Math.ceil(dur * rate * 12)));
+            for (let i = 0; i < curve.length; i++) {
+              curve[i] = cents * Math.sin(2 * Math.PI * rate * dur * i / (curve.length - 1));
+            }
+            // Leave variable-duration recipes bounded too.
+            if (wobbleCurves.size < 128) wobbleCurves.set(key, curve);
           }
           src.detune.setValueCurveAtTime(curve, start, dur);
         }
@@ -143,7 +150,7 @@ export function createSynth(ctx) {
       if (opts.hold) env.gain.setValueAtTime(gain, start + Math.max(attack, dur * opts.hold));
       env.gain.exponentialRampToValueAtTime(FLOOR, end);
       (filter || src).connect(env);
-      env.connect(output);
+      env.connect(group ? group.output() : output);
       const v = { pool, src, filter, env, start, end, priority: priority + (opts.priority || 0), group };
       v.levelAt = t => {
         if (t <= start + attack) return gain * (t - start) / attack;
@@ -165,21 +172,22 @@ export function createSynth(ctx) {
 
   function effect(dx, volume, priority, pitched, recipe) {
     const dest = positions[3 + Math.round(clamp(dx / 16, -1, 1) * 3)];
-    const gain = bus(dest, volume);
+    let gain;
     // Include the recipe itself as a reference while it schedules its layers.
     let refs = 1;
     const group = {
+      output() { return gain ??= bus(dest, volume); },
       started() { refs++; },
-      ended() { if (--refs === 0) gain.disconnect(); },
+      ended() { if (--refs === 0) gain?.disconnect(); },
     };
     const t = ctx.currentTime + 0.002 + Math.random() * 0.006;
     const pitch = 1 + (Math.random() - 0.5) * (pitched ? 0.008 : 0.085);
-    recipe(instrument('sfx', gain, t, priority, pitch, group));
+    recipe(instrument('sfx', dest, t, priority, pitch, group));
     group.ended();
     let extras = 0;
-    const boost=() => {
-      if (refs && extras < 4) {
-        extras++;
+    const boost=(count = 1) => {
+      if (gain && refs && extras < 4) {
+        extras = Math.min(4, extras + count);
         gain.gain.setTargetAtTime(volume * (1 + 0.065 * extras), ctx.currentTime, 0.008);
       }
     };

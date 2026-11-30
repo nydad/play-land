@@ -1,13 +1,11 @@
 import { CHAPTERS } from './data/chapters.js';
 import { createSim } from './sim/index.js';
-import { createBot } from './sim/bot.js';
-import { createView } from './view/index.js';
 import { createUI } from './ui/index.js';
 import { makeMvpBook, records, PACES } from './ui/share.js';
 import { createAudio } from './audio/index.js';
 import { practiceSim } from './game/practice.js';
 import { createSaveStore } from './game/save.js';
-import { ENDLESS } from './data/constants.js';
+import { DT, ENDLESS } from './data/constants.js';
 import { PLAY_LAND, HUB_URL, registerSiteWorker } from './site.js';
 
 function bounded(raw, fallback, min, max) {
@@ -27,12 +25,19 @@ function boot() {
   const testSpeed = bounded(params.get('speed'), 1, 0.05, 60);
   const seed = () => bounded(params.get('seed'), crypto.getRandomValues(new Uint32Array(1))[0], 0, 0xffffffff) >>> 0;
   const canvas = document.getElementById('game');
+  const cover = document.getElementById('loading');
+  const controls = document.getElementById('ui');
   const audio = createAudio();
   const mvp = makeMvpBook();
   let sim = null, view = null, bot = null, settings, paused = false, onTitle = true;
   let startRequest = 0;
-  let speed = testSpeed, dockTouched = false, last = performance.now(), hintAt = 0;
+  let speed = testSpeed, dockTouched = false, last = performance.now();
+  let raf=0, nextDraw=0, lastVsync=last, worstVsync=0, redraw=true, held=false;
+  let viewModule, botModule, createView, createBot, warmed=false, entering=false;
   let botSkill = botRun ? skillOf(params.get('bot')) : null;
+  const loadView=()=>viewModule??=import('./view/index.js').then(m=>{createView=m.createView;},
+    error=>{viewModule=null;throw error;});
+  const loadBot=()=>botModule??=import('./sim/bot.js').then(m=>{createBot=m.createBot;});
 
   function quality() {
     return params.has('fixed') && settings.quality === 'auto' ? 'high' : settings.quality;
@@ -42,14 +47,16 @@ function boot() {
     audio.setSettings({ sound: settings.sound, music: settings.music && active });
   }
   const ui = createUI(document.getElementById('ui'), {
-    onCommand(command) { if (sim && !paused && !onTitle) return sim.cmd(command); },
+    onCommand(command) { if (sim && !paused && !onTitle && !entering) return sim.cmd(command); },
     onMenu: menu,
     onCrateResult: result => { if (!paused && !onTitle) audio.ui('reward-' + result); },
-    onOverview(on) { view?.setOverview(on); },
+    onOverview(on) { view?.setOverview(on);redraw=true; },
+    onRecommend(id) { view?.setRecommend(id); },
     onBuildPreview(plotId,range) { view?.setBuildPreview(plotId,range); },
     onSettings(value) {
       settings = value;
       view?.setSettings({ ...value, quality: quality() });
+      redraw=true;
       soundSettings();
     },
     getSim: () => sim,
@@ -112,6 +119,7 @@ function boot() {
   }
   function title() {
     startRequest++;
+    entering=false;cover.hidden=true;controls.inert=false;
     saves.setRunning(false);
     onTitle = true;
     paused = false;
@@ -122,13 +130,25 @@ function boot() {
   }
   function deliver() {
     const events = sim.drainEvents();
+    if (!events.length) return false;
     view.handle(events);
     ui.handle(events);
     if (!paused) audio.handle(events, sim.state);
     saves.persist(sim, events, mvp.archive);
+    return true;
   }
-  function enter(next) {
+  async function enter(next,request) {
+    entering=true;
     sim = next;
+    if (!warmed) {
+      cover.hidden=false;controls.inert=true;
+      // Give the loading status a paint before terrain and rigs take the main thread.
+      await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+      if (request!==startRequest) return;
+      await loadView();
+    }
+    if (botSkill && !createBot) await loadBot();
+    if (request!==startRequest) return;
     if (dockTouched || botSkill || speed !== 1) sim.state.run.practice = true;
     dockTouched = false;
     bot = botSkill ? createBot(sim, { skill: botSkill }) : null;
@@ -137,22 +157,29 @@ function boot() {
     document.body.classList.remove('quick-resume');
     ui.hideTitle();
     ui.setPaused(false);
-    initView().init(sim.state);
+    initView();
     soundSettings();
     deliver();
+    view.init(sim.state);
+    if (!warmed) {
+      await view.warmup();
+      if (request!==startRequest) return;
+      warmed=true;
+    }
+    entering=false;cover.hidden=true;controls.inert=false;
+    redraw=true;held=false;
     last = performance.now();
-    hintAt = 0;
     if (sim.state.run.practice) ui.toast('연습 판이에요');
     if (document.hidden) pause(true, true);
   }
   // v2.1.1: one difficulty again (보통); the start screen no longer offers a choice. A save from v2.1.0 keeps the
   // difficulty it was started on until it ends; a new run or 처음부터 plays 보통.
   function fresh(mode, fromChapter) {
-    startRequest++;
+    const request=++startRequest;
     // holdIntro: a chapter starts when the player confirms its briefing; a bot runs unattended.
     const options = { seed: seed(), runId: newRunId(), difficulty: 'normal', mode, manualUpgrade: true, nearTowers: true, holdIntro: !botSkill,
       practice: params.has('chapter') || botRun || dockTouched || speed !== 1 };
-    enter(mode === 'story' && fromChapter ? practiceSim(fromChapter, options) : createSim(options));
+    return enter(mode === 'story' && fromChapter ? practiceSim(fromChapter, options) : createSim(options),request);
   }
   async function startRun(mode, resume = false) {
     const request = ++startRequest;
@@ -162,18 +189,19 @@ function boot() {
       if (resume) {
         if (entry) {
           if (mode === 'story') mvp.load(entry);
-          enter(entry.sim);
+          await enter(entry.sim,request);
         } else if (entry === null) title();
         return;
       }
     }
-    fresh(mode, params.has('chapter') ? chapter : undefined);
+    await fresh(mode, params.has('chapter') ? chapter : undefined);
   }
   function pause(on, quick = false) {
     if (onTitle || paused === on || (on && sim?.state.phase === 'victory')) return;
     document.body.classList.toggle('quick-resume', on && quick);
     ui.setPaused(on);
     paused = on;
+    redraw=true;
     sim.setMove(0, 0);
     last = performance.now();
     soundSettings();
@@ -204,8 +232,15 @@ function boot() {
       ui.updateTitle(titleData());
   });
   window.addEventListener('blur', () => pause(true, true));
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true, true); });
-  window.addEventListener('resize', () => view?.resize(canvas.clientWidth, canvas.clientHeight));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      cancelAnimationFrame(raf);raf=0;pause(true,true);
+    } else {
+      last=lastVsync=performance.now();nextDraw=worstVsync=0;redraw=true;
+      if (!raf && !failed) raf=requestAnimationFrame(frame);
+    }
+  });
+  window.addEventListener('resize', () => {view?.resize(canvas.clientWidth, canvas.clientHeight);redraw=true;});
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
     crash(new Error('WebGL context lost'));
@@ -220,17 +255,18 @@ function boot() {
   }
   const dock = {
     get sim() { practice(); return sim; },
-    get view() { practice(); return initView(); },
+    get view() { practice(); return createView ? initView() : null; },
     get ui() { practice(); return ui; },
     jump(n) {
       practice();
-      fresh('story', Math.trunc(bounded(n, 1, 1, CHAPTERS.length)));
+      return fresh('story', Math.trunc(bounded(n, 1, 1, CHAPTERS.length)));
     },
     speed(n) { practice(); speed = bounded(n, speed, 0.05, 60); return speed; },
-    bot(on, skill) {
+    async bot(on, skill) {
       practice();
       botSkill = on ? skillOf(skill) : null;
-      bot = sim && on ? createBot(sim, { skill: botSkill }) : null;
+      if (on && !createBot) await loadBot();
+      bot = sim && botSkill ? createBot(sim, { skill: botSkill }) : null;
       sim?.setMove(0, 0);
     },
     state() { practice(); return sim?.state ?? null; },
@@ -238,14 +274,23 @@ function boot() {
   Object.defineProperty(window, 'acornDock', { get() { practice(); return dock; } });
 
   function frame(now) {
-    if (failed) return;
+    raf=0;
+    if (failed || document.hidden) return;
+    raf=requestAnimationFrame(frame);
+    // Use a clock deadline so both 90 and 120 Hz displays average 60 presentations.
+    worstVsync=Math.max(worstVsync,now-lastVsync);lastVsync=now;
+    if (now+0.5<nextDraw) return;
+    const interval=1000/60;
+    nextDraw+=(1+Math.floor((now+.5-nextDraw)/interval))*interval;
+    const frameTime=Math.max(interval,worstVsync)/1000;worstVsync=0;
     try {
       const realDt = Math.max(0, Math.min(0.25, (now - last) / 1000));
       last = now;
-      if (sim && !onTitle) {
+      if (sim && !onTitle && !entering && (!botSkill || bot)) {
         // v2.1: the player's play speed (settings.pace) multiplies the test speed; only the latter marks practice.
         const pace = PACES.includes(settings.pace) ? settings.pace : 1;
-        const dt = paused ? 0 : realDt * view.timeScale() * speed * pace;
+        let dt = paused ? 0 : realDt * view.timeScale() * speed * pace;
+        if (!bot && speed===1) dt=Math.min(dt,(Math.ceil(2*pace)+1)*DT);
         // While the player reads the chapter briefing the run clock rests (chapter times and records).
         const briefing = !bot && sim.state.phase === 'chapterIntro';
         if (!paused && !briefing) {
@@ -259,20 +304,23 @@ function boot() {
             remaining -= slice;
           } while (remaining > 1e-9);
         }
-        deliver();
-        if (now >= hintAt) { view.setRecommend(sim.recommendPlotId()); hintAt = now + 200; }
-        view.update(sim.state, dt, realDt);
-        ui.update(sim.state, realDt);
+        const events=deliver();
+        const still=paused || screen()==='perk' || (briefing && !view.introAnimating());
+        const draw=!still || !held || redraw || events;
+        if (draw) view.update(sim.state,still?0:dt,still?0:realDt,still?0:frameTime);
+        ui.update(sim.state, realDt, draw);
         if (!paused) audio.update(sim.state, realDt);
-        view.render();
+        if (draw) view.render();
+        held=still;redraw=false;
       }
       saves.retry();
-      requestAnimationFrame(frame);
     } catch (error) { crash(error); }
   }
   title();
-  if (botRun || params.has('chapter')) fresh('story', params.has('chapter') ? chapter : undefined);
-  requestAnimationFrame(frame);
+  // Fetch the optional view after the title has had a paint; create the GPU context on entry.
+  requestAnimationFrame(()=>setTimeout(()=>loadView().catch(()=>{}),0));
+  if (botRun || params.has('chapter')) void fresh('story', params.has('chapter') ? chapter : undefined);
+  if (!document.hidden) raf=requestAnimationFrame(frame);
 }
 
 let failed = false;

@@ -2,7 +2,7 @@ import { TOWERS } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
 import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL, STAR, SKILL_CHAPTER } from '../data/constants.js';
 import { chapter, nextChapter, firstGlobal, finishIntro, finishVictory, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
-import { MAX_ID, MAX_MONEY, clone, startPoint } from './world.js';
+import { MAX_ID, MAX_MONEY, MAX_COUNTER, clone, startPoint } from './world.js';
 import { levels, refresh, xpNext, stageFor } from './perks.js';
 import { auras, towerMemory } from './towers.js';
 import { validRain, cratePurse } from './economy.js';
@@ -18,39 +18,11 @@ import { starPool, starUps } from './luck.js';
 export const RULES_VERSION=13;
 // The RNG state a retry resumes from (v2): fixed by the checkpoint's state and the run's retry count.
 export const retrySeed=(rng,retries)=>(Math.imul((rng^Math.imul(retries,0x9e3779b1))>>>0,2246822519)^0x5bd1e995)>>>0 || 1;
-export const MAX_COUNTER = 2 ** 40;
+export { MAX_COUNTER };
 export const validRecordSeconds = value => Number.isFinite(value) && value >= 0 && value <= MAX_COUNTER * DT;
 export const validEndlessWave = value => Number.isSafeInteger(value) && value >= 0 && value <= MAX_COUNTER;
 const statCounters = ['kills', 'leaks', 'collected', 'autoCollected', 'stolen', 'combo', 'bestCombo'];
 const chapterCounters = ['kills', 'leaks', 'collected'];
-
-// Combat, economy and perks update these shared rows directly. Bound writes on
-// the live rows so events, checkpoint capture and JSON readers see the same value.
-const boundedRows = new WeakSet();
-function boundFields(row, fields) {
-  if (boundedRows.has(row)) return;
-  for (const key of fields) {
-    let value = row[key];
-    Object.defineProperty(row, key, {
-      enumerable: true, configurable: true,
-      get() { return value; },
-      set(next) { value = next === null ? null : Math.min(MAX_COUNTER, next); },
-    });
-  }
-  boundedRows.add(row);
-}
-export function bindCheckpointCounters(c) {
-  const s = c.s;
-  boundFields(s.stats, statCounters);
-  boundFields(s.stats.chapterStats, chapterCounters);
-  boundFields(s.hero, ['level']);
-  boundFields(s.perks, ['pending']);
-  if (s.mode === 'endless') boundFields(s.wave, ['next']);
-  for (const tower of s.towers) {
-    boundFields(tower, ['kills', 'invested']);
-    boundFields(towerMemory(c, tower), ['pulses']);
-  }
-}
 
 // cp.wave.next is the global wave to replay; cp.wave.latestIndex is the
 // zero-based index preceding it in this chapter. On a cleared card next is

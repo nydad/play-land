@@ -18,7 +18,7 @@ export function road(context,leg) {
 }
 
 export function mapBackground(bg,map,routes,scale,tx,ty) {
-  let cached;
+  let cached, legs;
   function area(context,rect,color) {
     context.fillStyle=color;
     context.fillRect(rect[0],rect[1],rect[2]-rect[0],rect[3]-rect[1]);
@@ -34,8 +34,10 @@ export function mapBackground(bg,map,routes,scale,tx,ty) {
       for(const water of map.water) if(water.chapter<=s.chapter) area(bg,water.rect,'#70bdcb');
       bg.lineJoin='round'; bg.lineCap='round';
       bg.strokeStyle='#a8784b'; bg.lineWidth=2.3;
-      for(const leg of roadLegs(routes,s.openPaths)) road(bg,leg);
+      legs=roadLegs(routes,s.openPaths);
+      for(const leg of legs) road(bg,leg);
       for(const bridge of map.bridges) if(bridge.chapter<=s.chapter) area(bg,bridge.rect,'#ad8057');
     }
+    return legs;
   };
 }

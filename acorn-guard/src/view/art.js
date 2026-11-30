@@ -89,7 +89,7 @@ export class RigBatches {
         .sort()
         .map((k) => k + geo.attributes[k].itemSize + geo.attributes[k].normalized)
         .join('/');
-      const groupKey = m.uuid + '/' + decor + '/' + wind + '/' + cast + '/' + !!geo.index + '/' + layout;
+      const groupKey = m.uuid + '/' + key.endsWith('/outer') + '/' + decor + '/' + wind + '/' + cast + '/' + !!geo.index + '/' + layout;
       let group = this.groups.get(groupKey);
       if (!group) {
         const vertices = Math.max(4096, geo.attributes.position.count);

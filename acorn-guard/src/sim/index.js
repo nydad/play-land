@@ -4,10 +4,10 @@ import { CHAPTERS } from '../data/chapters.js';
 import { PERKS } from '../data/perks.js';
 import { TUNING } from '../data/tuning.js';
 import { DT, HERO, HONEY, DIFFICULTY, ENDLESS, WAVE, PERK_RULE, SKILL_CHAPTER, RALLY, LOGROLL } from '../data/constants.js';
-import { initWorld, dec, clone } from './world.js';
+import { initWorld, dec, clone, entityMemory } from './world.js';
 import { refresh, levels, pick, xpNext, perkCatalog, ownedEffects } from './perks.js';
-import { capture, rememberCards, settleBoard, restore, readSave, validRunId, bindCheckpointCounters, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
-import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, options, towerNeeds } from './towers.js';
+import { capture, rememberCards, settleBoard, restore, readSave, validRunId, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
+import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, towerTag, buildPerHundred, options, towerNeeds } from './towers.js';
 import { act, barrage, projectiles, traps, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, startRally, rallyCooldown, startLogRoll, previewLog, logs } from './combat.js';
 import { deaths, leaks, coins, crates, crateInterval } from './economy.js';
 import { moveEnemies, abilities, reveal } from './enemies.js';
@@ -109,11 +109,14 @@ function tick(c) {
   moveHero(c); wake(c); pads(c);
   spawner(c);
   honeyPools(c);
-  auras(c); moveEnemies(c); logs(c); abilities(c);
+  auras(c);
+  const needsSweep=moveEnemies(c);
+  logs(c); abilities(c);
   if (s.bosses.length) auras(c);
   reveal(c);
-  act(c); barrage(c); projectiles(c); traps(c); dots(c); deaths(c);
-  if (leaks(c)) { levels(c); saveEarnedCards(c); callState(c); return; }
+  act(c); barrage(c); projectiles(c); traps(c); dots(c);
+  const killed=deaths(c);
+  if ((needsSweep || killed || s.barn.hp<=0) && leaks(c)) { levels(c); saveEarnedCards(c); callState(c); return; }
   coins(c); crates(c);
   if (s.hero.casting && !(s.hero.casting=dec(s.hero.casting,DT))) finishCast(c);
   const cleared=complete(c);
@@ -147,7 +150,9 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
     data:{MAP,WAVES,CHAPTERS,PERKS,TUNING,...data},events:[],cp:{wave:null,chapter:null},acc:0,tick:0,chapterTick:0,
     mx:0,mz:0,heroCooldown:0,rng:seedFor(seed),nextId:1,revision:0,commands:0,resistSeen:{},seen:new Set(),cast:null,savedOffer:null,padId:null,deaths:[],
     feverGrace:0,rain:null,skippedCountdown:0,replayCountdown:false,manualUpgrade:!!manualUpgrade,holdIntro:!!holdIntro,nearTowers:!!nearTowers,
-    towerMem:new WeakMap(),shotMem:new WeakMap(),coinMem:new WeakMap(),mob:new WeakMap(),schedules:new WeakMap(),
+    towerMem:entityMemory,shotMem:entityMemory,coinMem:entityMemory,mob:entityMemory,schedules:new WeakMap(),
+    waveStart:null,deferOpeningOffer:false,airLeak:null,validatingSeed:undefined,coinsLanded:[],occupiedMouths:new Set(),
+    ultLedger:null,prevUltLedger:null,castSeq:0,logMem:new WeakMap(),
     comboT:0,killWindow:[],lastMultiKillTick:null,pickT:0,streak:0,autoCarry:0,coinCarry:Object.create(null),everUpgrade:false,sellHold:null,todoLines:[],
     emit(type,fields) { this.events.push({type,...fields}); },
     phase(phase,time=0) {
@@ -189,7 +194,6 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
     if (assignId && !c.events.some(e=>e.type==='checkpoint')) c.emit('checkpoint',{kind:c.cp.wave?'wave':'chapter'});
   }
   else { c.emit('reset',{gen:s.gen,reason:'start'}); c.crateT=crateInterval(c); chapter(c,true); }
-  bindCheckpointCounters(c);
   return {
     state:s, map,
     manualUpgrade:c.manualUpgrade,
@@ -205,7 +209,6 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
     cmd(cmd) {
       const reason=command(c,cmd);
       if (reason) { c.emit('reject',{cmd:typeof cmd?.type==='string'?cmd.type:null,reason}); return {ok:false,reason}; }
-      if (cmd.type==='build' || cmd.type==='retry' || cmd.type==='nextChapter') bindCheckpointCounters(c);
       return {ok:true};
     },
     step(dt) {
@@ -225,6 +228,7 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
     },
     drainEvents() { const batch=c.events; c.events=[]; return batch; },
     towerInfo:id=>info(c,id),buildOptions:id=>options(c,id),recommendPlotId:()=>recommend(c),todo:()=>todo(c),
+    towerTag:id=>towerTag(c,id),buildPerHundred:(id,family)=>buildPerHundred(c,id,family),
     // v2: upgrade need per tower id (lane threat still to come per defender level), for hints and bots.
     towerNeeds:()=>Object.fromEntries(towerNeeds(c)),
     // Combined effect of every owned defence card (they last the whole run).

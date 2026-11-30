@@ -54,11 +54,11 @@ Node.js 20 이상이 필요하다(개발은 25에서 했다).
 ```bash
 npm ci
 npm run dev        # 개발 서버. /art.html 은 모델 갤러리
-npm run build      # dist/: index.html 한 장 + 아이콘·매니페스트·간판·미리보기 그림·글꼴
+npm run build      # dist/: index.html, assets/, 아이콘·매니페스트·간판·미리보기 그림·글꼴
 npm run preview    # 빌드 결과를 로컬에서 띄운다
 ```
 
-빌드 결과는 코드와 스타일이 다 들어간 HTML 한 장이다. 경로가 모두 상대 경로라 어느 폴더에 올려도 돈다. 글꼴(Jua)도 같이 들어 있어서 바깥으로 나가는 요청이 없다.
+빌드 결과의 `assets/`에 코드·스타일·그림이 들어 있다. 제목 화면을 그린 뒤에 3D 코드를 불러온다. 경로가 모두 상대 경로라 어느 폴더에 올려도 돈다. 글꼴(Jua)도 같이 들어 있어서 바깥으로 나가는 요청이 없다.
 
 ## 검사
 
@@ -77,7 +77,7 @@ npm run build && node tests/smoke.mjs      # 브라우저 연기 검사(GPU 헤�
 ## 만든 것과 쓴 것
 
 - 3D 모델·텍스처·UI·소리는 모두 이 저장소의 코드로 만들었다. 그림 파일은 시작 화면 간판(`logo.webp`), 링크 미리보기 그림(`og.jpg`)과 시작 화면 배경, 아이콘뿐이다. 간판과 키아트는 이미지 생성 모델로 만들었다(`art-src/brand/`).
-- 라이브러리: three(MIT), postprocessing(Zlib), n8ao(ISC / CC0 1.0). 개발용으로 vite, vite-plugin-singlefile(MIT), playwright(Apache-2.0). 글꼴 Jua(SIL OFL 1.1). 고지 전문은 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 있다.
+- 라이브러리: three(MIT), postprocessing(Zlib), n8ao(ISC / CC0 1.0). 개발용으로 vite(MIT), playwright(Apache-2.0). 글꼴 Jua(SIL OFL 1.1). 고지 전문은 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 있다.
 
 ## 문서
 

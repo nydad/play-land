@@ -28,7 +28,7 @@ const enamel = new THREE.MeshStandardMaterial({
 // Input has already been baked in each pivot's local space. A bucket attached
 // to one pivot is an ordinary mesh. Multiple moving pivots use rigid skin
 // weights (one bone per vertex), preserving the source transforms exactly.
-export function pack(root, islands = []) {
+export function pack(root, islands = [], rigidParts = false) {
   root.updateMatrixWorld(true);
   const buckets = new Map();
   const sources = [];
@@ -42,6 +42,8 @@ export function pack(root, islands = []) {
         if (islands.includes(ancestor)) { island = ancestor; break; }
       }
     }
+    // Multi-draw towers submit each joint with its world matrix. Their geometry stays in joint space.
+    if (rigidParts) island = mesh.parent;
     if (!buckets.has(island)) buckets.set(island, new Map());
     const byMaterial = buckets.get(island);
     if (!byMaterial.has(material)) byMaterial.set(material, []);

@@ -1,8 +1,7 @@
 import { MAP } from '../data/map.js';
-import { FOOTPRINT } from '../data/constants.js';
-import { HILL } from '../art/index.js';
-import { roadColor, roadsInPlay, roadLegs, SHARED_TINT } from '../view/roads.js';
-import { routesOf } from '../view/camera.js';
+import { FOOTPRINT, HILL } from '../data/constants.js';
+import { roadColor, roadsInPlay, SHARED_TINT } from '../data/road-cues.js';
+import { routes as routesOf } from '../sim/world.js';
 import { icon,towerColors } from './icons.js';
 import { el,visible,flag,label } from './dom.js';
 import { mapBackground, road } from './minimap-background.js';
@@ -31,6 +30,7 @@ export function makeMap(canvas) {
   const forecast=new Set(), live=new Set(), routes=routesOf(MAP), shared='#'+SHARED_TINT.toString(16).padStart(6,'0');
   const drawBackground=mapBackground(bg,MAP,routes,scale,tx,ty);
   let shown=96;
+  const byFamily=new Map();
   // The map's size on screen (47 px on a phone, 120 px on a desktop), for marks that keep a readable size.
   new ResizeObserver(()=>{ shown=Math.max(40,canvas.clientWidth || 96); }).observe(canvas);
   function point(x,z,r,color,outline) {
@@ -53,7 +53,7 @@ export function makeMap(canvas) {
     ctx.fillStyle='#b38d55'; ctx.fill(); ctx.lineWidth=.8*u; ctx.strokeStyle='#4a3214'; ctx.stroke();
   }
   return function draw(s) {
-    drawBackground(s);
+    const legs=drawBackground(s);
     ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(terrain,0,0);
     ctx.setTransform(scale,0,0,scale,tx,ty);
     const u=256/(scale*shown);
@@ -62,7 +62,7 @@ export function makeMap(canvas) {
     roadsInPlay(s,forecast,live);
     ctx.lineJoin='round'; ctx.lineCap='round';
     const blink=.78+.22*Math.sin(performance.now()/190);
-    for(const leg of roadLegs(routes,s.openPaths)) {
+    for(const leg of legs) {
       let on=false, now=false;
       for(const id of leg.roads) { on||=forecast.has(id) || live.has(id); now||=live.has(id); }
       if(!on) continue;
@@ -87,12 +87,25 @@ export function makeMap(canvas) {
       if(p.high) hill(p.x,p.z,u);
     }
     // A tower kind without a map colour yet (a new tower) still shows (an unset fillStyle keeps the last one).
+    for(const group of byFamily.values()) group.length=0;
     for(const t of s.towers) {
       if(Number.isFinite(burialTime(s.bosses,t.id))) point(t.x,t.z,4*u,'#ffba5a','#5e2a12');
-      point(t.x,t.z,1.8,towerColors[t.type] ?? '#c9b48a','#473628');
+      if(!byFamily.has(t.type)) byFamily.set(t.type,[]);
+      byFamily.get(t.type).push(t);
+    }
+    for(const [family,group] of byFamily) if(group.length) {
+      ctx.beginPath();
+      for(const t of group) {ctx.moveTo(t.x+1.8,t.z);ctx.arc(t.x,t.z,1.8,0,Math.PI*2);}
+      ctx.fillStyle=towerColors[family] ?? '#c9b48a'; ctx.fill();
+      ctx.lineWidth=1; ctx.strokeStyle='#473628'; ctx.stroke();
     }
     for(const p of s.plots) if(p.open && p.orchard) drawSprout(p,u);
-    for(const e of s.enemies) point(e.x,e.z,e.boss?3.6:1.17,e.boss?'#b72138':'#df5840',e.boss?'#ffdb72':null);
+    if(s.enemies.length) {
+      ctx.beginPath();
+      for(const e of s.enemies) if(!e.boss) {ctx.moveTo(e.x+1.17,e.z);ctx.arc(e.x,e.z,1.17,0,Math.PI*2);}
+      ctx.fillStyle='#df5840'; ctx.fill();
+      for(const e of s.enemies) if(e.boss) point(e.x,e.z,3.6,'#b72138','#ffdb72');
+    }
     for(const c of s.crates) {ctx.fillStyle='#ffcd3e';ctx.fillRect(c.x-1.9,c.z-1.9,3.8,3.8);}
     point(s.hero.x,s.hero.z,2.5,'#fffdf0','#217aab');
   };
@@ -116,7 +129,8 @@ export function makeWorld(layer, tray, safe, project) {
   const root=layer.parentElement?.parentElement ?? document;
   let tagCount=0, pinCount=0, alertCount=0, fieldCount=0, width=0,height=0,left=0,right=0,top=0,bottom=0,trayHeight=0,measured=0;
   let remeasure=false;
-  const measureKeep=()=>{ remeasure=false; measureKeepOut(root,keepOut); };
+  const keepNodes=root.querySelectorAll('.ag-wallet,.ag-level,.ag-barn-pill,.ag-tools > button,.ag-skills > button,.ag-map,.ag-streak > *,.ag-wave-row > *,.ag-notice-slot > *');
+  const measureKeep=()=>{ remeasure=false; measureKeepOut(keepNodes,keepOut); };
   function measure() {
     width=window.innerWidth; height=window.innerHeight;
     for(let i=pixels.length;i<=Math.max(width,height);i++) pixels.push(i+'px');
@@ -186,7 +200,7 @@ export function makeWorld(layer, tray, safe, project) {
       if(field) fields.push(p);
       if(!p.open || (!suggested && (overview ? s.hero.padPlotId!==p.id : distance>196))) continue;
       const t=towerMap.get(p.towerId);
-      const info=t ? sim.towerInfo(t.id) : null;
+      const info=t ? sim.towerTag(t.id) : null;
       const n=tagAt(near.length);
       // Lv5 pads are everywhere late in the game: a short tag, the full hint only right next to it.
       const close=(p.x-s.hero.x)**2+(p.z-s.hero.z)**2<=16;
@@ -195,7 +209,7 @@ export function makeWorld(layer, tray, safe, project) {
       if(info?.level===5 && info.starCost!=null) tag=close?'별 강화 ★'+(info.starLevel+1)+' · '+info.starDue:'★'+info.starLevel;
       else if(info?.family==='tree' && info.level===5) tag='★'+info.starLevel+' · 다 자랐어요';
       else if(info?.level===5) tag='최고 단계';
-      else if(info?.branchChoice) tag='갈래 선택';
+      else if(info?.branchPending) tag='갈래 선택';
       else if(info) {
         // "강화 240 · 초당 피해 +56%" up close, "강화 240 · +56%" from afar (§20.12).
         const nextDps=Number.isFinite(info.next?.dps) ? info.next.dps : info.nextPreview?.dps;

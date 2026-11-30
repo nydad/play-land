@@ -50,6 +50,8 @@ export function createView(canvas, options = {}) {
     : new PortableRigs(stage.scene, scenery);
   const fx = new Effects(stage.scene, assets, camera, feel);
   const terrain = new Terrain(stage.scene, MAP, routes, assets, batches, fx, scenery);
+  const restoreMasks = terrain.ground.restoreMasks;
+  canvas.addEventListener('webglcontextrestored', restoreMasks);
   const ambient = new Ambient(stage.scene, terrain, fx, scenery);
   const enemies = new Enemies(stage.scene, assets, batches, terrain, fx, camera.camera, feel);
   enemies.routes = routes;
@@ -77,7 +79,7 @@ export function createView(canvas, options = {}) {
     // Honey pools live in the view from their event; enemies read the same list for the amber tint.
     pools = enemies.pools,
     heroShots = new Map();
-  let latestWave = 0, lastSimTime = 0, lastMultiStop = -Infinity, digs = 0;
+  let latestWave = 0, lastSimTime = 0, lastMultiStop = -Infinity, digs = 0, barnPulsed = false;
   let previewPlot = null, previewRange = 0;
   let horn = null;
   let gen = null,
@@ -87,7 +89,38 @@ export function createView(canvas, options = {}) {
     disposed = false,
     clock = 0,
     renderDt = 0, blast = null;
+  let warmTimer = 0;
+  const warmKeys = new Set();
+  function warmChapter(s) {
+    clearTimeout(warmTimer);
+    if (s.phase !== 'chapterIntro') return;
+    const jobs = [];
+    for (const boss of CHAPTERS[s.chapter - 1]?.bosses ?? []) jobs.push(['makeBoss', boss]);
+    for (const family of s.unlocked) {
+      jobs.push(['makeTower', family, 1, null, !batches.portable]);
+      for (const t of s.towers) {
+        if (t.type !== family || t.level >= 5) continue;
+        const level = t.level + 1;
+        for (const branch of level === 4 ? ['A', 'B'] : [t.branch])
+          jobs.push(['makeTower', family, level, branch, !batches.portable]);
+      }
+    }
+    const run = () => {
+      if (disposed || document.hidden || s.phase !== 'chapterIntro') return;
+      while (jobs.length) {
+        const args = jobs.shift(), key = args.join('/');
+        if (warmKeys.has(key)) continue;
+        warmKeys.add(key);
+        assets.rig(...args);
+        // At most one template per task while the player reads the briefing.
+        if (jobs.length) warmTimer = setTimeout(run, 32);
+        break;
+      }
+    };
+    warmTimer = setTimeout(run, 32);
+  }
   function clear(s) {
+    clearTimeout(warmTimer);
     gen = s.gen;
     needsReset = false;
     clock = 0;
@@ -274,6 +307,7 @@ export function createView(canvas, options = {}) {
         if (e.kind === 'gold') goldWaves.add(e.wave);
         break;
       case 'chapterStart': {
+        warmChapter(s);
         camera.overview = true;
         camera.snap = true;
         logPlayback.rolls.clear();
@@ -354,16 +388,10 @@ export function createView(canvas, options = {}) {
           (e.x-blast.x)**2+(e.z-blast.z)**2 <= (blast.r+(enemy?.size ?? 1.8))**2 ? blast : null;
         const def = ENEMIES[enemy?.enemy ?? enemy?.type];
         const maxHp = enemy?.maxHp ?? (def?.hp ?? e.dmg)*s.wave.hpMul*(enemy?.elite ? 4 : 1);
-        numbers.add(
-          e.id,
-          e.dmg,
-          group?.x ?? e.x,
-          y,
-          group?.z ?? e.z,
-          e.crit ? 'crit' : e.blocked || e.resist ? 'blocked' : e.dtype === 'poison' ? 'poison' : 'normal',
-          e.blocked,
-          maxHp, !!group, !!e.resist,
-        );
+        const style = e.crit ? 'crit' : e.blocked || e.resist ? 'blocked' : e.dtype === 'poison' ? 'poison' : 'normal';
+        const boss = enemy?.boss || bossIds.has(e.id);
+        if (group && !boss) numbers.addBlast(group, e.dmg, y, style, e.blocked, maxHp, !!e.resist);
+        else numbers.add(e.id, e.dmg, e.x, y, e.z, style, e.blocked, maxHp, false, !!e.resist, boss);
         enemies.hit(e.id);
         if (e.by==='log') {
           enemies.hop([e.id]);
@@ -378,8 +406,7 @@ export function createView(canvas, options = {}) {
           heroShots.delete(e.id);
           enemies.stagger(e.id);
         }
-        fx.hit(e, y - height * 0.25);
-        const boss=enemy?.boss || bossIds.has(e.id);
+        fx.hit(e, y - height * 0.25, group);
         feel.impact(e,boss);
         if (e.crit && boss) {
           feel.hitStop();
@@ -555,9 +582,12 @@ export function createView(canvas, options = {}) {
         if (e.type === 'leak' && ENEMIES[e.enemy]?.boss) break;
         enemies.leak(e, s, locations.get(e.id));
         feel.bump(e.type === 'bossLeak' ? FEEL.maxFrameTrauma : FEEL.leak * Math.min(1.5, Math.sqrt((e.bite || 1) / 2)));
-        fx.burst('chip', s.barn.x, 1.4, s.barn.z, 5, 0xb88253, 2);
         // A leak must read as damage: a red pulse around the barn and the bite above it (§20 threat feedback).
-        fx.ring(s.barn.x, s.barn.z, MAP.barn.r + 1.1, 0xff4b36, 0.5, 0.84);
+        if (!barnPulsed) {
+          fx.burst('chip', s.barn.x, 1.4, s.barn.z, 5, 0xb88253, 2, true);
+          fx.ring(s.barn.x, s.barn.z, MAP.barn.r + 1.1, 0xff4b36, 0.5, 0.84);
+          barnPulsed = true;
+        }
         if (e.type === 'leak' && e.bite > 0)
           numbers.add('barn', e.bite, s.barn.x, terrain.height(s.barn.x, s.barn.z) + 3.4, s.barn.z, 'bite', false, s.barn.maxHp);
         break;
@@ -594,8 +624,8 @@ export function createView(canvas, options = {}) {
   }
   function towerAccents(s) {
     numbers.starMarks.length=0;
-    for (const [id, at] of starPops)
-      if (clock - at >= STAR_MARK.pop || !s.towers.some(t => t.id === id)) starPops.delete(id);
+    for (const id of starPops.keys())
+      if (clock - starPops.get(id) >= STAR_MARK.pop || !s.towers.some(t => t.id === id)) starPops.delete(id);
     for (const tower of s.towers) {
       const rec = village.towers.get(tower.id);
       if (!rec) continue;
@@ -605,13 +635,6 @@ export function createView(canvas, options = {}) {
         fx.mark(tower.x,y+0.006,tower.z,1.63,0xffcf46,0.98,0.89,tower.overdrive/PAD.boostCap);
       }
       if (tower.fireT < FEEL.recoilTime && !tower.disabled && !tower.stunned) {
-        const recoil = rec.recoil ??= rec.rig.parts.head.getObjectByName('recoil');
-        if (recoil) {
-          const kick = (1 - tower.fireT / FEEL.recoilTime) ** 2 * feel.motion;
-          // The rig restores its articulated joint before each frame's accent.
-          recoil.position.z = -(tower.type === 'cannon' ? 0.34 : 0.13) * kick;
-          batches.sync(rec);
-        }
         if (s.fever.t > 0 && tower.type !== 'tree') {
           const tip = village.muzzle(tower.id);
           if (tip) fx.glow(tip.x, tip.y, tip.z, 0.8 * (1 - tower.fireT / FEEL.recoilTime), 0xffb727);
@@ -661,7 +684,7 @@ export function createView(canvas, options = {}) {
     }
     return y + (crown ? 0.74 : 0.52);
   }
-  function update(s, dt, realDt = dt) {
+  function update(s, dt, realDt = dt, frameTime = realDt) {
     if (disposed) return;
     if (!needsReset && s.gen !== gen) pending.length = 0;
     if (needsReset || s.gen !== gen) clear(s);
@@ -675,8 +698,8 @@ export function createView(canvas, options = {}) {
     feel.update(realDt);
     if (!feel.level && canvas.hasAttribute('data-level-burst')) delete canvas.dataset.levelBurst;
     enemies.index(s);
-    bossIds.clear();
-    locations.clear();
+    if (bossIds.size) bossIds.clear();
+    if (locations.size) locations.clear();
     for (const e of pending)
       if (e.type === 'spawn' || e.type === 'kill') {
         locations.set(e.id, e);
@@ -684,12 +707,16 @@ export function createView(canvas, options = {}) {
       }
     blast = null;
     digs = 0;
+    barnPulsed = false;
+    fx.beginFrame(stage.economy);
+    const low = stage.quality === 'low' || (stage.quality === 'auto' && stage.level >= 4);
+    numbers.setBudget(stage.economy, low ? 1 : stage.economy ? 1.25 : 1.5);
     for (const w of s.wave.running) if (w.mod === 'gold') goldWaves.add(w.globalIndex);
     for (let i=0;i<pending.length;i++) {
       const e=pending[i];
       if (!e.logId || !logPlayback.queue(e)) event(e,s,i);
     }
-    for (const [id, at] of heroShots) if (clock - at > FEEL.heroShotWindow) heroShots.delete(id);
+    for (const id of heroShots.keys()) if (clock - heroShots.get(id) > FEEL.heroShotWindow) heroShots.delete(id);
     for (const id of goldWaves) {
       let alive = false;
       for (const w of s.wave.running) if (id === w.globalIndex) { alive = true; break; }
@@ -699,7 +726,8 @@ export function createView(canvas, options = {}) {
     pending.length = 0;
     load = false;
     camera.update(s, realDt, feel);
-    stage.lightAt(camera.point, camera.distance);
+    stage.lightAt();
+    terrain.setOuterShadows(!stage.economy);
     terrain.update(s, dt, clock);
     // Scale the marker in world units to about 18 CSS pixels.
     const markerScale=18 * 2 * camera.distance * camera.halfFov / (camera.h * 1.35);
@@ -708,6 +736,7 @@ export function createView(canvas, options = {}) {
     drawPools(s, dt);
     hornWave(s, dt);
     enemies.update(s, dt, s.t, realDt);
+    terrain.cullHorizon(enemies.frustum, camera.overview);
     village.update(s, dt, clock, camera.overview);
     heroGlow(s, clock);
     const aim=s.hero.logPreview;
@@ -735,24 +764,30 @@ export function createView(canvas, options = {}) {
     const logs=logPlayback.frame(s.logs,dt>0?realDt:0,
       log=>sampleRoute(routes.get(log.pathId),log.d,log),
       log=>fx.logBreak(log,terrain.height(log.x,log.z)),e=>event(e,s,-1));
-    items.update(logs===s.logs?s:{...s,logs}, dt, clock);
+    items.update(logs===s.logs?s:{...s,logs}, dt, clock, enemies.frustum);
     if (fx.finale) terrain.festival(fx.festivalAge);
     fx.update(s.phase === 'lost' ? realDt : dt, s, camera.point);
     batches.present?.(camera.camera);
     numbers.update(dt);
-    stage.watchPerf(realDt);
+    stage.watchPerf(frameTime);
   }
   resize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
   return {
     init(s) {
       needsReset = true;
-      pending.length = 0;
-      load = false;
+      // Entry delivers reset/chapterStart before init, so this first pose also consumes the opening events.
       update(s, 0, 0);
+    },
+    async warmup() {
+      enemies.model('mouse');
+      enemies.model('mole', true);
+      items.layer('acornCoin');
+      await stage.warmup();
     },
     handle,
     update,
     resize,
+    introAnimating() { return !!camera.tour || terrain.opening.size > 0; },
     replayFinale() {
       if (fx.finale && !needsReset && !disposed) startFinale();
     },
@@ -786,8 +821,10 @@ export function createView(canvas, options = {}) {
     dispose() {
       if (disposed) return;
       disposed = true;
+      clearTimeout(warmTimer);
       delete canvas.dataset.levelBurst;
       canvas.removeEventListener('wheel', wheel);
+      canvas.removeEventListener('webglcontextrestored', restoreMasks);
       pending.length = 0;
       locations.clear();
       bossIds.clear();

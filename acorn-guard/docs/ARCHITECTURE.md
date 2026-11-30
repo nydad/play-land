@@ -1,6 +1,6 @@
 # 도토리 수비대: 코드 구조
 
-브라우저 하나로 도는 정적 게임이다. 서버가 없다. three.js로 그리고, Vite로 HTML 한 장에 묶는다(`vite.config.js`: `base: './'`, 한 파일 빌드). 모듈 사이의 약속(상태, 사건, 명령, API, 확정 규칙)은 [CONTRACT.md](CONTRACT.md)가 기준이다.
+브라우저 하나로 도는 정적 게임이다. 서버가 없다. Vite가 제목 화면과 three.js로 그리는 게임 화면을 따로 묶는다(`vite.config.js`, `base: './'`). 모듈 사이의 약속(상태, 사건, 명령, API, 확정 규칙)은 [CONTRACT.md](CONTRACT.md)가 기준이다.
 
 ## 큰 그림
 

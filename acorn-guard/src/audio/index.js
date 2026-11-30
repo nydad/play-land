@@ -44,6 +44,7 @@ const STATUS = {
 };
 const REST = new Set(['perk', 'chapterIntro', 'chapterClear', 'victory', 'lost']);
 const EMPTY = [];
+const SWARM_SOUNDS = ['hit','armor','crit','rustle'];
 
 function musicMode(state) {
   if (state.phase === 'victory' || (state.chapter === CHAPTERS.length && state.phase === 'chapterClear')) return 'finale';
@@ -67,6 +68,7 @@ export function createAudio() {
   const airborne = new Set();
   // v2.1: per trap tower, its last pop (sim time) and the step of its run of pops.
   const pops = new Map();
+  const batchSounds = { hit: 0, armor: 0, crit: 0, rustle: 0 };
   const sizes = new Map();
   const live = () => synth?.ctx.state === 'running' && !doc?.hidden;
 
@@ -87,6 +89,7 @@ export function createAudio() {
     synth.clear('sfx');
     gates.clear();
     airborne.clear();
+    pops.clear();
   }
   function syncClock() {
     score.run(Boolean(live() && music && hasState));
@@ -166,6 +169,9 @@ export function createAudio() {
   function ui(name) {
     if (UI.has(name) && live() && sound) play(name, null, name==='reward-starJackpot' ? 9 : 5);
   }
+  function swarmSound(name, event, priority, arg) {
+    if (batchSounds[name]++ === 0) play(name, event, priority, arg);
+  }
   function alarm(state) {
     play('alarm', null, 5);
     nextAlarm = (state.t ?? 0) + 6.4;
@@ -182,7 +188,8 @@ export function createAudio() {
   function handle(events, state) {
     if (!events?.length) return;
     const feverStarts = feverCues(events, state);
-    if (!live()) return;
+    if (!live()) { pops.clear(); return; }
+    for (const name of SWARM_SOUNDS) batchSounds[name] = 0;
     heroX = state.hero?.x ?? 0;
     heroZ = state.hero?.z ?? 0;
     // A chapter-ending hit can close the wave, chapter and story in one drain.
@@ -197,7 +204,7 @@ export function createAudio() {
       switch (e.type) {
         case 'reset':
           quiet();
-          pops.clear();
+          for (const name of SWARM_SOUNDS) batchSounds[name] = 0;
           // Drop the old run's music tails; syncClock restarts the score from the restored state.
           score.run(false);
           syncClock();
@@ -210,6 +217,7 @@ export function createAudio() {
           break;
         case 'chapterStart':
           airborne.clear();
+          pops.clear();
           nextAlarm = -Infinity;
           play('chapter', null, 6);
           break;
@@ -241,7 +249,7 @@ export function createAudio() {
           break;
         }
         case 'hit':
-          play(e.crit ? 'crit' : e.blocked ? 'armor' : 'hit', e, e.crit ? 3 : 1, e.big);
+          swarmSound(e.crit ? 'crit' : e.blocked ? 'armor' : 'hit', e, e.crit ? 3 : 1, e.big);
           break;
         case 'dot': play('drip', e, 0); break;
         case 'heal': play('heal', e, 0); break;
@@ -275,7 +283,7 @@ export function createAudio() {
           break;
         }
         case 'pulse': play(e.kind === 'fountain' ? 'splash' : e.kind, e, 2); break;
-        case 'knock': play('rustle', e, 0); break;
+        case 'knock': swarmSound('rustle', e, 0); break;
         case 'kill': defeat(e, ending, state.stats?.combo ?? 0); break;
         case 'jackpot':
           if (jackpotFundsPurchase(state, e.amount)) play('jackpot', e, 6, e.tier);
@@ -306,7 +314,11 @@ export function createAudio() {
         case 'upgrade': if (e.level<5) play('upgrade', null, 5, e.level); break;
         // v2.2 star upgrade: the level-up chime one step above Lv5, and the roulette's clicks (the UI plays its landing).
         // The reel cues play when each queued spin and landing become visible.
-        case 'sell': play('sell', null, 5); break;
+        case 'sell':
+          // Sale events carry the plot ID. The tower has already left the state at delivery.
+          for (const id of pops.keys()) if (!state.towers.some(t => t.id === id)) pops.delete(id);
+          play('sell', null, 5);
+          break;
         case 'targetMode': play('click', null, 3); break;
         case 'stun': case 'disable': play('dizzy', null, 4); break;
         case 'wake': play('wake', null, 4); break;
@@ -328,6 +340,9 @@ export function createAudio() {
         case 'barnLow': if (!ending) alarm(state); break;
         case 'combo': if (e.count >= 50) play('combo', null, 4, e.count); break;
       }
+    }
+    for (const name of SWARM_SOUNDS) {
+      if (batchSounds[name] > 1) gates.get(name)?.boost?.(batchSounds[name] - 1);
     }
   }
   function update(state, dt) {

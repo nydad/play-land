@@ -5,7 +5,7 @@ import { sampleRoute } from './camera.js';
 import { CHEVRON_RUN, ownEnd } from './roads.js';
 import { HILL } from '../art/index.js';
 
-const N = 1536,
+const N = 1024,
   PAD = 30;
 function seeded(seed) {
   return () => {
@@ -144,16 +144,11 @@ function trailDetail() {
 // centre. v2.2: roads merge, so a texel can belong to two roads: `data` keeps the earliest road that reaches it (it
 // opens first), `second` the strongest other one. A stretch that roads share is identical for both, so it stays with
 // the earliest road and is drawn once.
-function makeGround(map, routes, store) {
-  const b = map.bounds,
-    x0 = b.minX - PAD,
-    z0 = b.minZ - PAD,
-    w = b.maxX - b.minX + 2 * PAD,
-    h = b.maxZ - b.minZ + 2 * PAD;
+function lanePixels(routes, x0, z0, w, h) {
   const data = new Uint8Array(N * N * 4), second = new Uint8Array(N * N * 4);
   // One road's own best per texel before it joins the two layers.
   const own = new Uint8Array(N * N * 4), stamp = new Int32Array(N * N), touched = [];
-  const reveal = new Float32Array(routes.size + 1);
+  const words = new Uint32Array(own.buffer), firstWords = new Uint32Array(data.buffer), secondWords = new Uint32Array(second.buffer);
   let index = 0;
   for (const path of routes.values()) path.slot = ++index;
   const order = [...routes.values()].sort((a, b) => (a.chapter ?? 1) - (b.chapter ?? 1) || a.slot - b.slot);
@@ -197,18 +192,35 @@ function makeGround(map, routes, store) {
     for (const t of touched) {
       const k = t * 4, alpha = own[k + 2], center = own[k + 3];
       const same = layer => layer[k + 2] === alpha && layer[k + 3] === center;
-      if (!data[k + 2]) data.set(own.subarray(k, k + 4), k);
+      if (!data[k + 2]) firstWords[t] = words[t];
       else if (!same(data) && !same(second) && (alpha > second[k + 2] || (alpha === second[k + 2] && center > second[k + 3])))
-        second.set(own.subarray(k, k + 4), k);
+        secondWords[t] = words[t];
     }
   }
+  return [data, second];
+}
+function makeGround(map, routes, store) {
+  const b = map.bounds,
+    x0 = b.minX - PAD,
+    z0 = b.minZ - PAD,
+    w = b.maxX - b.minX + 2 * PAD,
+    h = b.maxZ - b.minZ + 2 * PAD;
+  const reveal = new Float32Array(routes.size + 1);
   const texture = (pixels) => {
     const mask = store.own(new THREE.DataTexture(pixels, N, N));
     mask.magFilter = mask.minFilter = THREE.LinearFilter;
+    // Both layers are immutable after upload. A restored WebGL context regenerates them from the map.
+    mask.onUpdate = () => { mask.image.data = null; };
     mask.needsUpdate = true;
     return mask;
   };
-  const mask = texture(data), mask2 = texture(second);
+  const [mask, mask2] = lanePixels(routes, x0, z0, w, h).map(texture);
+  function restoreMasks() {
+    const [first, second] = lanePixels(routes, x0, z0, w, h);
+    mask.image.data = first;
+    mask2.image.data = second;
+    mask.needsUpdate = mask2.needsUpdate = true;
+  }
   const tile = store.own(grass());
   tile.anisotropy = 4;
   // Let overviews see continuous meadow behind the outer treeline. Keep the lane
@@ -281,7 +293,8 @@ function makeGround(map, routes, store) {
     .rotateX(-Math.PI / 2).translate(x0 + w / 2, 0, z0 + h / 2));
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
-  return { mesh, reveal, uniforms };
+  mesh.renderOrder = 1;
+  return { mesh, reveal, uniforms, restoreMasks };
 }
 function streamMaterial(store) {
   return store.own(
@@ -385,6 +398,16 @@ export class Terrain {
     this.ground = makeGround(map, routes, this.layers);
     scene.add(this.ground.mesh);
     this.horizon = forestHorizon(scene, map.bounds, this.layers, scenery);
+    this.horizonBounds = [];
+    for (let i = 0; i < this.horizon.length; i += 4) {
+      const box = new THREE.Box3();
+      for (let j = i; j < i + 4; j++) {
+        this.horizon[j].computeBoundingBox();
+        box.union(this.horizon[j].boundingBox);
+      }
+      this.horizonBounds.push(box);
+    }
+    this.outerCasters = new Set();
     this.sample = {};
     this.waterMat = streamMaterial(this.layers);
     const bankMat = this.layers.own(new THREE.MeshStandardMaterial({ color: '#aa8959', roughness: 1 }));
@@ -478,8 +501,24 @@ export class Terrain {
     root.position.set(d.x, 0, d.z);
     root.rotation.y = d.yaw || 0;
     root.scale.set((d.sx ?? 1) * scale, scale, (d.sz ?? 1) * scale);
-    const record = this.batches.attach(rig, 'prop/' + key, big.test(d.kind));
+    // Keep the near trees' contact shadows; group the outer forest separately on both draw backends.
+    const outer = /^(maple|pine)/.test(d.kind) && Math.hypot(d.x - this.map.barn.x, d.z - this.map.barn.z) > 20;
+    const record = this.batches.attach(rig, 'prop/' + key + (outer ? '/outer' : ''), big.test(d.kind));
+    if (outer) {
+      for (const slot of record.draws ?? record.nodes) if (slot.mesh.castShadow) this.outerCasters.add(record.fixed ? slot : slot.mesh);
+    }
     this.props.push({ d, record, scale: root.scale.clone(), gone: 0 });
+  }
+  cullHorizon(frustum, overview) {
+    for (let i = 0; i < this.horizonBounds.length; i++) {
+      const visible = overview || frustum.intersectsBox(this.horizonBounds[i]);
+      for (let j = 0; j < 4; j++) this.horizon[i * 4 + j].visible = visible;
+    }
+  }
+  setOuterShadows(on) {
+    if (this.outerShadows === on) return;
+    for (const caster of this.outerCasters) (caster.mesh ?? caster).castShadow = on;
+    this.outerShadows = on;
   }
   reset(s) {
     this.opening.clear();

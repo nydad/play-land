@@ -75,6 +75,25 @@ export class Grid {
   }
 }
 
+// v2.2 (playtest: "Y자가 이런의미가 아닌데"): the roads merge before the barn. Two ground roads that meet walk
+// the same whole segments from the junction to the barn door: the length of that common last stretch (0 when they
+// never meet, the road's own length for the road itself). Points are compared exactly: a road joins another at one
+// of its corners (tools/validate-data.mjs).
+export function sharedRun(a, b) {
+  let i = a.length - 1, j = b.length - 1, length = 0;
+  const same = (p, q) => p[0] === q[0] && p[1] === q[1];
+  if (i < 0 || j < 0 || !same(a[i], b[j])) return 0;
+  for (; i > 0 && j > 0 && same(a[i-1], b[j-1]); i--, j--) length += Math.hypot(a[i][0]-a[i-1][0], a[i][1]-a[i-1][1]);
+  return length;
+}
+// Where a road's own branch ends: the route distance at which it meets another of the `open` roads (its length if
+// it meets none). Everything past it is shared road. `routes` maps id → { length, shared } (routes() or the view's).
+export function mergeAt(routes, id, open) {
+  const route = routes.get(id);
+  let shared = 0;
+  for (const other of open) if (other !== id) shared = Math.max(shared, route.shared.get(other) ?? 0);
+  return route.length - shared;
+}
 export function routes(map) {
   const result = new Map();
   for (const path of map.paths) {
@@ -87,7 +106,13 @@ export function routes(map) {
       segments.push({ x, z, dx: (tx-x)/len, dz: (tz-z)/len, start: length, end: length + len, yaw: Math.atan2(tx-x,tz-z) });
       length += len;
     }
-    result.set(path.id, { segments, length, air: path.air });
+    // shared: other road id → the length of the last stretch both walk (sharedRun). Flyers keep to their own lanes.
+    const shared = new Map();
+    for (const other of map.paths) if (other !== path && !path.air && !other.air) {
+      const run = sharedRun(path.points, other.points);
+      if (run > 0) shared.set(other.id, run);
+    }
+    result.set(path.id, { segments, length, air: path.air, shared });
   }
   return result;
 }
@@ -112,14 +137,16 @@ export function position(e, route, memory) {
 }
 // A typical Lv1 circle, and the road length inside a circle that counts as covering the road.
 export const NOMINAL_REACH = 5.5, COVERED = 2;
-export function coverage(route, x, z, r = NOMINAL_REACH) {
+// v2.2: `end` counts only the road before that route distance (a road's own branch: mergeAt).
+export function coverage(route, x, z, r = NOMINAL_REACH, end = Infinity) {
   let sum = 0;
   for (const s of route.segments) {
+    if (s.start >= end) break;
     const dx = x - s.x, dz = z - s.z, along = dx * s.dx + dz * s.dz;
     const half2 = r*r - (dx * s.dz - dz * s.dx) ** 2;
     if (half2 <= 0) continue;
     const half = Math.sqrt(half2);
-    sum += Math.max(0, Math.min(s.end - s.start, along + half) - Math.max(0, along - half));
+    sum += Math.max(0, Math.min(s.end - s.start, along + half, end - s.start) - Math.max(0, along - half));
   }
   return sum;
 }
@@ -156,10 +183,28 @@ export function walkable(c, x, z) {
   for (const t of c.s.towers) if ((x-t.x)**2 + (z-t.z)**2 < (r+c.foot.tower)**2) return false;
   return true;
 }
+// v2: at a chapter change the hero waits at the barn door facing the new road. v2.2: every road ends at one door now,
+// so the hero waits where the new road joins the roads already open (one stand there guards both); in a chapter
+// without a new road, where all the open roads have met. A road that joins none keeps the door rule.
 export function startPoint(c, chapter = c.s.chapter) {
   const map = c.data.MAP;
   if (chapter === 1) return map.heroStart;
-  const path = map.paths.find(p => p.id === c.data.CHAPTERS[chapter-1].newPaths[0]);
+  const ground = map.paths.filter(p => !p.air), id = c.data.CHAPTERS[chapter-1].newPaths[0];
+  const path = map.paths.find(p => p.id === id);
+  // The corner `run` m before a road's end (sharedRun sums whole segments from the end, in this order).
+  const corner = (p, run) => {
+    let i = p.points.length - 1;
+    for (let left = run; left > 1e-9 && i > 0; i--) left -= Math.hypot(p.points[i][0]-p.points[i-1][0], p.points[i][1]-p.points[i-1][1]);
+    return p.points[i];
+  };
+  if (path && !path.air) {
+    const run = Math.max(0, ...ground.filter(p => p.chapter < chapter).map(p => sharedRun(path.points, p.points)));
+    if (run > 0) return corner(path, run);
+  } else if (!path) {
+    const open = ground.filter(p => p.chapter <= chapter);
+    const run = open.length > 1 ? Math.min(...open.slice(1).map(p => sharedRun(open[0].points, p.points))) : 0;
+    if (run > 0) return corner(open[0], run);
+  }
   const [tx,tz] = path?.points.at(-1) ?? map.heroStart;
   let best = map.heroStart, score = Number.MAX_VALUE;
   for (const door of Object.values(map.barn.doors)) {

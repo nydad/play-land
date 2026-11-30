@@ -6,6 +6,7 @@ import { newId, addMoney, coverage, coversLane, dist2, walkable, dec, random, re
 import { canStar, giveStar } from './luck.js';
 import { ENEMIES } from '../data/enemies.js';
 import { threatsOf } from './roles.js';
+import { mergeAt } from './world.js';
 
 const BOOST_BUY=10;
 export function price(c,t) { return t.level < 5 ? Math.round(levelCost(t.type,t.level+1)*c.discount) : 0; }
@@ -429,7 +430,7 @@ function fitFor(c,p,family) {
       for (const [path,tags] of Object.entries(lanes)) for (const [tag,hp] of Object.entries(tags)) {
         const sign=roleSign(r,tag);
         if (!sign) continue;
-        const answered=sign>0 ? s.towers.filter(t=>coversThreat(c,t,path,tag)).length : 0;
+        const answered=sign>0 ? s.towers.filter(t=>coversThreat(c,t,path,tag,true)).length : 0;
         score+=sign*hp/(1+answered);
       }
       if (total) fit=score/total;
@@ -451,7 +452,7 @@ export function branchAdvice(c,t) {
   const need=Object.create(null);
   let total=0;
   for (const [path,tags] of Object.entries(lanes)) for (const [tag,hp] of Object.entries(tags)) {
-    const others=c.s.towers.filter(o=>o!==t && o.level>=4 && coversThreat(c,o,path,tag)).length;
+    const others=c.s.towers.filter(o=>o!==t && o.level>=4 && coversThreat(c,o,path,tag,true)).length;
     const w=hp*(tag==='tank'?TANK_WEIGHT:1);
     need[tag]=(need[tag]??0)+w*ANSWERED**others;
     total+=w;
@@ -858,13 +859,17 @@ export function prepareCoverage(c) {
     c.coverage.set(p.id,row);
   }
 }
-export function coversThreat(c,t,pathId,trait) {
+// own (v2.2): only on the road's own branch, before it meets another open road. The plot fit and the branch advice
+// ask whether a road already has an answer of its own: a tower by the stem where the roads have merged faces every
+// road's animals at once and does not stand in for any one road's.
+export function coversThreat(c,t,pathId,trait,own=false) {
   const b=towerMemory(c,t).base, roles=towerRoles(t.type,t.level,t.branch);
   const strong=b.rate>0 && roles.strong.includes(trait);
   const air=b.air && b.rate>0 && !roles.weak.includes('flying');
   const reach=(trait==='flying' ? air : strong) ? t.range : 0;
   if (!reach) return false;
   const base=TOWERS[t.type].levels[0];
-  if (reach===base.range) return c.coverage.get(t.plotId).get(pathId).families.includes(t.type);
-  return coverage(c.paths.get(pathId),t.x,t.z,reach+NOMINAL_ENEMY_RADIUS)>=2;
+  if (!own && reach===base.range) return c.coverage.get(t.plotId).get(pathId).families.includes(t.type);
+  const end=own ? mergeAt(c.paths,pathId,c.s.openPaths) : Infinity;
+  return coverage(c.paths.get(pathId),t.x,t.z,reach+NOMINAL_ENEMY_RADIUS,end)>=2;
 }

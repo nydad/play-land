@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { FEEL } from './feel.js';
+import { sharedRun } from '../sim/world.js';
 
 export function routesOf(map) {
   const routes = new Map();
@@ -8,8 +9,14 @@ export function routesOf(map) {
       points = path.points;
     for (let i = 1; i < points.length; i++)
       lengths.push(lengths[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
-    routes.set(path.id, { ...path, lengths, length: lengths[lengths.length - 1] });
+    routes.set(path.id, { ...path, lengths, length: lengths[lengths.length - 1], shared: new Map() });
   }
+  // v2.2: the last stretch two roads share after they meet (sim/world.js), so a merged stretch is drawn once.
+  for (const a of routes.values())
+    for (const b of routes.values()) {
+      const run = a === b || a.air || b.air ? 0 : sharedRun(a.points, b.points);
+      if (run > 0) a.shared.set(b.id, run);
+    }
   return routes;
 }
 // Out contains x,z and the tangent yaw. Distances follow the sim's polyline exactly.

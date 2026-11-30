@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Layers, place, pose } from './instances.js';
 import { sampleRoute } from './camera.js';
+import { mergeAt } from '../sim/world.js';
 
 // v2.1 road colours (북 blue, 동 pink, 서 mint, 남 violet; playtest: "어느 쪽에서 오는지"). The ground
 // chevrons, the burrow markers, the minimap and the edge arrows paint a road the same colour, so "the blue
@@ -9,8 +10,40 @@ export const ROAD_TINTS = Object.freeze({ N: 0x4db8ff, E: 0xff6fae, W: 0x3fd6a8,
 const ROAD_CSS = Object.fromEntries(Object.entries(ROAD_TINTS).map(([id, c]) => [id, '#' + c.toString(16).padStart(6, '0')]));
 // The CSS colour of a road (the minimap redraws it several times a second: no new strings).
 export const roadColor = id => ROAD_CSS[id] ?? '#fff1cd';
-// The chevrons run over the last CHEVRON_RUN m before the barn door (the terrain's own march arrows stop there).
+// The chevrons run over the last CHEVRON_RUN m of a road's own branch: before the barn door, or (v2.2) before the
+// junction where it meets another open road (the terrain's own march arrows stop there).
 export const CHEVRON_RUN = 10.5;
+// v2.2: a stretch that several roads share after they meet wears chevrons of this colour (no single road's).
+export const SHARED_TINT = 0xfff1cd;
+
+// v2.2 (playtest: "Y자가 이런의미가 아닌데"): the roads merge before the barn, so the open ground roads form a tree of
+// legs: each road's own branch, from its burrow to where it meets another open road, and every stretch two or more
+// roads share after that, listed once (by the first of its roads in `open` order). A leg { route, roads, from, to,
+// head } runs over route distances [from, to] of `route`; `head`: a shared leg that starts where own branches end.
+// `routes`: view routes (camera.js routesOf). Cached per open set.
+const legMemo = new WeakMap();
+export function roadLegs(routes, open) {
+  const memo = legMemo.get(routes);
+  if (memo && memo.open.length === open.length && memo.open.every((id, i) => id === open[i])) return memo.legs;
+  const ids = open.filter(id => routes.get(id) && !routes.get(id).air), legs = [];
+  for (const id of ids) {
+    const route = routes.get(id);
+    let leg = null;
+    for (let i = 1; i < route.points.length; i++) {
+      const from = route.lengths[i - 1], to = route.lengths[i], before = route.length - from;
+      // The roads that walk this segment: those that share at least the way left from its start. The set only grows
+      // toward the barn, and once an earlier road walks it, that road lists the rest of the way.
+      const roads = ids.filter(o => o === id || (route.shared.get(o) ?? 0) >= before - 1e-6);
+      if (roads[0] !== id) break;
+      if (leg && leg.roads.length === roads.length) leg.to = to;
+      else legs.push(leg = { route, roads, from, to, head: !!leg && leg.roads.length === 1 });
+    }
+  }
+  legMemo.set(routes, { open: [...open], legs });
+  return legs;
+}
+// Where a road's own branch ends among the open roads (route distance): its length when it meets none.
+export const ownEnd = mergeAt;
 
 // v2.1: the roads in play. `forecast` gets the roads of the next wave while it is on its way (build,
 // countdown, the briefing, or its countdown running during a fight); `live` the roads animals are on now
@@ -67,7 +100,9 @@ const INK = 0x2a1a10;
 // v2.1 road cues (TODO §4): on every road in play, coloured chevrons march toward the barn over its last
 // CHEVRON_RUN m, and the burrow it starts from wears a bobbing arrow and a pulse ring. A road fades in and out
 // as it comes into play and leaves it. Everything is drawn from four instance layers, so a cue costs no
-// allocation and no draw call of its own.
+// allocation and no draw call of its own. v2.2: the coloured chevrons end where a road meets another (they show
+// which branch the animals come down); a stretch roads share after that wears cream chevrons, drawn once, at its
+// brightest road's level.
 export class RoadCues {
   constructor(scene, routes, terrain, fx, camera) {
     this.routes = routes;
@@ -96,15 +131,31 @@ export class RoadCues {
     const i = layer.add(matrix, tint);
     layer.mesh.geometry.attributes.aFade.setX(i, alpha);
   }
-  march(route, tint, level, t) {
-    const v = this.sample, end = route.length - 0.9, start = route.length - CHEVRON_RUN, gap = 2.15;
-    for (let d = start + (t * 1.5) % gap; d <= end; d += gap) {
-      const a = level * Math.min(1, (d - start) / 1.8, (end - d) / 1.2);
-      if (a < 0.02) continue;
-      sampleRoute(route, d, v);
-      const y = this.terrain.height(v.x, v.z) + 0.075;
-      this.add(this.chevronEdge, place(v.x, y, v.z, 1, 1, 1, v.yaw), INK, 0.42 * a);
-      this.add(this.chevron, place(v.x, y + 0.003, v.z, 1, 1, 1, v.yaw), tint, 0.95 * a);
+  chevronAt(route, d, tint, a) {
+    const v = this.sample;
+    sampleRoute(route, d, v);
+    const y = this.terrain.height(v.x, v.z) + 0.075;
+    this.add(this.chevronEdge, place(v.x, y, v.z, 1, 1, 1, v.yaw), INK, 0.42 * a);
+    this.add(this.chevron, place(v.x, y + 0.003, v.z, 1, 1, 1, v.yaw), tint, 0.95 * a);
+  }
+  // A road's own branch: the last CHEVRON_RUN m before `end` (its junction, or the barn door).
+  march(route, tint, level, t, end = route.length) {
+    const last = end - 0.9, start = Math.max(0, end - CHEVRON_RUN), gap = 2.15;
+    for (let d = start + (t * 1.5) % gap; d <= last; d += gap) {
+      const a = level * Math.min(1, (d - start) / 1.8, (last - d) / 1.2);
+      if (a >= 0.02) this.chevronAt(route, d, tint, a);
+    }
+  }
+  // v2.2: a shared leg. Its chevrons sit on one lattice counted from the barn door, so legs that meet run on into
+  // each other; they fade in where own branches end (head) and out before the door.
+  trunk(leg, level, t) {
+    const route = leg.route, gap = 2.15, offset = gap - (t * 1.5) % gap, door = route.length - 0.9;
+    const last = Math.min(leg.to, door);
+    for (let k = Math.ceil((route.length - last - offset) / gap); ; k++) {
+      const d = route.length - offset - k * gap;
+      if (d < leg.from) break;
+      const a = level * Math.min(1, leg.head ? (d - leg.from) / 1.8 : 1, (door - d) / 1.2);
+      if (a >= 0.02) this.chevronAt(route, d, SHARED_TINT, a);
     }
   }
   burrow(route, tint, level, t, size, hero) {
@@ -137,11 +188,15 @@ export class RoadCues {
       level += ((on ? 1 : 0) - level) * k;
       if (!on && level < 0.02) level = 0;
       this.levels.set(route.id, level);
+      if (level) this.burrow(route, ROAD_TINTS[route.id] ?? SHARED_TINT, level, t, size, s.hero);
+    }
+    // A road the chapter intro is still drawing in gets its chevrons once it reaches the barn.
+    for (const leg of roadLegs(this.routes, s.openPaths)) {
+      let level = 0;
+      for (const id of leg.roads) if (!this.terrain.opening.has(this.routes.get(id))) level = Math.max(level, this.levels.get(id) ?? 0);
       if (!level) continue;
-      const tint = ROAD_TINTS[route.id] ?? 0xfff1cd;
-      // A road the chapter intro is still drawing in gets its chevrons once it reaches the barn.
-      if (!this.terrain.opening.has(route)) this.march(route, tint, level, t);
-      this.burrow(route, tint, level, t, size, s.hero);
+      if (leg.roads.length === 1) this.march(leg.route, ROAD_TINTS[leg.route.id] ?? SHARED_TINT, level, t, leg.to);
+      else this.trunk(leg, level, t);
     }
     this.layers.flush();
   }

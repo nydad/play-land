@@ -1,7 +1,8 @@
 import { MAP, ORCHARD_IDS } from '../data/map.js';
 import { FOOTPRINT } from '../data/constants.js';
 import { HILL } from '../art/index.js';
-import { roadColor, roadsInPlay } from '../view/roads.js';
+import { roadColor, roadsInPlay, roadLegs, SHARED_TINT } from '../view/roads.js';
+import { routesOf } from '../view/camera.js';
 import { icon,towerColors } from './icons.js';
 import { el,visible,flag,label } from './dom.js';
 import { makePointers, measureKeepOut, edgeSpot } from './pointers.js';
@@ -16,7 +17,7 @@ export function makeMap(canvas) {
   const bounds=MAP.bounds;
   const scale=211/Math.max(bounds.maxX-bounds.minX,bounds.maxZ-bounds.minZ);
   const tx=128-scale*(bounds.maxX+bounds.minX)/2, ty=128-scale*(bounds.maxZ+bounds.minZ)/2;
-  const forecast=new Set(), live=new Set();
+  const forecast=new Set(), live=new Set(), routes=routesOf(MAP), shared='#'+SHARED_TINT.toString(16).padStart(6,'0');
   let cached='', shown=96;
   // The map's size on screen (47 px on a phone, 120 px on a desktop), for marks that keep a readable size.
   new ResizeObserver(()=>{ shown=Math.max(40,canvas.clientWidth || 96); }).observe(canvas);
@@ -29,12 +30,21 @@ export function makeMap(canvas) {
     ctx.fillStyle=color; ctx.fill();
     if(outline) { ctx.lineWidth=1; ctx.strokeStyle=outline; ctx.stroke(); }
   }
-  function road(path) {
+  // v2.2: one leg of the road tree (view/roads.js roadLegs): route distances [from, to] of one road.
+  function road(leg) {
+    const {route,from,to}=leg;
+    let i=1;
+    while(i<route.lengths.length-1 && route.lengths[i]<=from) i++;
+    const at=(d,j)=>{
+      const a=route.points[j-1], b=route.points[j], u=(d-route.lengths[j-1])/(route.lengths[j]-route.lengths[j-1] || 1);
+      return [a[0]+(b[0]-a[0])*u, a[1]+(b[1]-a[1])*u];
+    };
     ctx.beginPath();
-    for(let i=0;i<path.points.length;i++) {
-      const p=path.points[i];
-      if(i) ctx.lineTo(p[0],p[1]); else ctx.moveTo(p[0],p[1]);
-    }
+    const [x,z]=at(from,i);
+    ctx.moveTo(x,z);
+    for(;i<route.lengths.length-1 && route.lengths[i]<to;i++) ctx.lineTo(route.points[i][0],route.points[i][1]);
+    const [ex,ez]=at(to,i);
+    ctx.lineTo(ex,ez);
     ctx.stroke();
   }
   // v2.1 plot marks, sized in screen pixels (u: map metres per CSS pixel) so they still read on the 47 px phone map.
@@ -72,18 +82,25 @@ export function makeMap(canvas) {
     ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(terrain,0,0);
     ctx.setTransform(scale,0,0,scale,tx,ty);
     const u=256/(scale*shown);
-    // v2.1: the roads in play (the next wave's, the ones with animals now) in their colours, burrow first.
+    // v2.1: the roads in play (the next wave's, the ones with animals now) in their colours, burrow first. v2.2: a
+    // road's colour runs down its own branch; the stretch it shares with other roads after they meet is cream, once.
     roadsInPlay(s,forecast,live);
     ctx.lineJoin='round'; ctx.lineCap='round';
     const blink=.78+.22*Math.sin(performance.now()/190);
+    for(const leg of roadLegs(routes,s.openPaths)) {
+      let on=false, now=false;
+      for(const id of leg.roads) { on||=forecast.has(id) || live.has(id); now||=live.has(id); }
+      if(!on) continue;
+      const color=leg.roads.length===1 ? roadColor(leg.route.id) : shared;
+      ctx.globalAlpha=now ? 1 : blink;
+      ctx.strokeStyle='#2a1a10'; ctx.lineWidth=4.4*u; road(leg);
+      ctx.strokeStyle=color; ctx.lineWidth=2.8*u; road(leg);
+    }
     for(const path of MAP.paths) {
       if(!s.openPaths.includes(path.id) || !(forecast.has(path.id) || live.has(path.id))) continue;
-      const color=roadColor(path.id);
       ctx.globalAlpha=forecast.has(path.id) && !live.has(path.id) ? blink : 1;
-      ctx.strokeStyle='#2a1a10'; ctx.lineWidth=4.4*u; road(path);
-      ctx.strokeStyle=color; ctx.lineWidth=2.8*u; road(path);
       const [x,z]=path.points[0];
-      point(x,z,3.6*u,color,'#2a1a10');
+      point(x,z,3.6*u,roadColor(path.id),'#2a1a10');
     }
     ctx.globalAlpha=1;
     const b=s.barn;

@@ -6,6 +6,7 @@ import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { PERKS } from '../src/data/perks.js';
 import { forest } from '../src/sim/_fixtures/forest.js';
+import { MAP } from '../src/data/map.js';
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} differs from ${b}`);
 const ticksFor=seconds=>Math.ceil(seconds/DT-1e-9);
@@ -115,7 +116,7 @@ test('depth 2 - paid boost banks seconds, respects the cap, decays away and repl
   const rate=TOWERS.sling.branches.A.levels[1].rate;
   assert.equal(shotsInTenSeconds(0),1+Math.floor(599*DT*rate));
   assert.equal(shotsInTenSeconds(saved),1+Math.floor(599*DT*rate*1.5));
-  assert.equal(RULES_VERSION,11);
+  assert.equal(RULES_VERSION,12);
   assert.throws(()=>createSim({data,save:{...save,rules:8}}),/badSave/);
   for (const invalid of [-1,30.01]) {
     save.checkpoints.wave.towers[0].overdrive=invalid;
@@ -327,8 +328,9 @@ test('depth 8 - endless funds 25 seconds of preparation and replays wave one at 
 test('endless Ready preserves 14.16 seconds of boost at wave 51',()=>{
   const sim=createSim({seed:7,mode:'endless'});
   cmd(sim,'skipIntro');
-  // The timeline below was measured from the v1.1 start point beside N5.
-  Object.assign(sim.state.hero,{x:0,z:-7.25});
+  // The timeline below was measured from the v1.1 start point beside N5: 3.5 m east of its pad (v2.2: N5 moved).
+  const pad=MAP.plots.find(p=>p.id==='N5').pad;
+  Object.assign(sim.state.hero,{x:pad[0]+3.5,z:pad[1]});
   sim.setMove(-1,0); ticks(sim,29); sim.setMove(0,0); ticks(sim,10);
   cmd(sim,'build',{plotId:'N5',family:'sling'});
   const [tower]=sim.state.towers;

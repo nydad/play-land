@@ -4,6 +4,7 @@ import { FLIGHT } from '../data/constants.js';
 import { Layers, place, pose } from './instances.js';
 import { FEEL } from './feel.js';
 import { LeakRunners } from './leak-runners.js';
+import { ownEnd } from './roads.js';
 
 const hitAttributes = [
   ['aFlash', 1],
@@ -73,6 +74,15 @@ function artScale(type, boss) {
 // separate sides of the path even when several spawn on the same sim tick.
 function antLane(id) {
   return ((id * 0.61803398875 % 1) - 0.5) * 1.72;
+}
+// v2.2: past a junction the animals of merged roads walk one stretch (the sim has no crowding), so two that arrive
+// together would stand in one spot. Each spreads to a stable side of the road by its id, easing out over the first
+// MERGE_EASE m past the junction. Ants keep their own lanes; bosses and flyers keep to the middle.
+const MERGE_EASE = 1.5;
+function mergeLane(e, routes, open) {
+  if (!e || !routes || !open || e.boss || e.flying || e.type === 'ant' || !routes.has(e.pathId)) return 0;
+  const k = (e.d - ownEnd(routes, e.pathId, open)) / MERGE_EASE;
+  return k > 0 ? Math.min(1, k) * ((e.id * 0.7548776662 % 1) - 0.5) * 0.9 : 0;
 }
 function flyingHeight(y, id, t) {
   return Math.max(2.2, y) + 0.105 * Math.sin(t * 6 + id);
@@ -376,6 +386,7 @@ export class Enemies {
     }
   }
   update(s, dt, t, realDt) {
+    this.open = s.openPaths;
     this.clock += dt;
     const tick = Math.floor(this.clock * 14);
     const emit = tick !== this.tick;
@@ -400,7 +411,7 @@ export class Enemies {
       const k = Math.max(0, 1 - hitAge / FEEL.squashTime);
       const offset = size * k * THREE.MathUtils.clamp(e.size * FEEL.hitOffsetRadius, FEEL.hitOffsetMin, FEEL.hitOffsetMax);
       const norm = Math.hypot(e.hitX, e.hitZ) || 1;
-      const ant = e.type === 'ant', lateral = ant ? antLane(e.id) : 0;
+      const ant = e.type === 'ant', lateral = ant ? antLane(e.id) : mergeLane(e, this.routes, s.openPaths);
       const along = ant ? .13 * Math.sin(e.id * 17.17) : 0;
       const x = e.x + offset * e.hitX / norm + lateral*Math.cos(e.yaw) + along*Math.sin(e.yaw);
       const z = e.z + offset * e.hitZ / norm - lateral*Math.sin(e.yaw) + along*Math.cos(e.yaw);
@@ -539,10 +550,9 @@ export class Enemies {
     d.y = e.y + this.terrain.height(e.x, e.z);
     d.z = e.z;
     d.yaw = old?.yaw ?? 0;
-    if (e.enemy === 'ant') {
-      d.x += antLane(e.id)*Math.cos(d.yaw);
-      d.z -= antLane(e.id)*Math.sin(d.yaw);
-    }
+    const lane = e.enemy === 'ant' ? antLane(e.id) : mergeLane(old, this.routes, this.open);
+    d.x += lane*Math.cos(d.yaw);
+    d.z -= lane*Math.sin(d.yaw);
     d.scale = artScale(e.enemy, e.boss) * (e.elite ? 1.35 : 1);
     d.age = 0;
     d.big = !!(e.elite || e.boss || (ENEMIES[e.enemy]?.size ?? 0) >= 0.75);

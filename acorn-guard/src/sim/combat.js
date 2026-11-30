@@ -355,9 +355,11 @@ export function act(c) {
   }
 }
 // ---- v2.1 낙엽 덫 (leaf trap) ----
-// Trap spots of a tower: the road points k × TRAP.spacing (one global lattice, so two towers share spots) inside its
-// circle, on every open ground road. Per road they are ranked by route distance (rank 0: where animals enter the
-// reach); the list interleaves the roads rank by rank. Cached per reach and open roads.
+// Trap spots of a tower: the road points k × TRAP.spacing before the barn door (one global lattice, so two towers share
+// spots; v2.2: counted from the door, so roads that merge share the spots of the stretch they share) inside its circle,
+// on every open ground road. Per road they are ranked by route distance (rank 0: where animals enter the reach); the
+// list interleaves the roads rank by rank. A shared spot is listed once per road that walks it. Cached per reach and
+// open roads.
 function spotsFor(c,t) {
   const m=towerMemory(c,t), key=t.range+'|'+c.s.openPaths.join(',');
   if (m.spotKey===key) return m.spots;
@@ -365,16 +367,16 @@ function spotsFor(c,t) {
   c.s.openPaths.forEach((pathId,road)=>{
     const route=c.paths.get(pathId);
     if (!route || route.air) return;
-    const list=[], seen=new Set();
+    const list=[], seen=new Set(), length=route.length;
     // The chord of the circle on each segment, as in world.coverage.
     for (const g of route.segments) {
       const dx=t.x-g.x, dz=t.z-g.z, along=dx*g.dx+dz*g.dz, half2=t.range**2-(dx*g.dz-dz*g.dx)**2;
       if (half2<=0) continue;
       const half=Math.sqrt(half2), lo=g.start+Math.max(0,along-half), hi=g.start+Math.min(g.end-g.start,along+half);
-      for (let k=Math.ceil(lo/TRAP.spacing-1e-9); k*TRAP.spacing<=hi+1e-9; k++) {
+      for (let k=Math.ceil((length-hi)/TRAP.spacing-1e-9); k*TRAP.spacing<=length-lo+1e-9; k++) {
         if (seen.has(k)) continue;
         seen.add(k);
-        const d=k*TRAP.spacing;
+        const d=length-k*TRAP.spacing;
         list.push({pathId,road,d,x:g.x+g.dx*(d-g.start),z:g.z+g.dz*(d-g.start)});
       }
     }
@@ -384,8 +386,10 @@ function spotsFor(c,t) {
   m.spots=spots; m.spotKey=key;
   return spots;
 }
-// No trap of any tower lies on the spot.
-const free=(c,spot)=>!c.s.traps.some(q=>q.pathId===spot.pathId && Math.abs(q.d-spot.d)<TRAP.spacing/2);
+// No trap of any tower lies on the spot (v2.2: on the ground, whichever road laid it: merged roads share their spots).
+const free=(c,spot)=>!c.s.traps.some(q=>(q.x-spot.x)**2+(q.z-spot.z)**2<(TRAP.spacing/2)**2);
+// v2.2: animals of merged roads walk one stretch; "in front" is the shorter way left to the barn (ties: the lower id).
+const left=(c,e)=>c.paths.get(e.pathId).length-e.d;
 // The flip's prey: the ground animal with the largest max HP that its hunt names (snails, beetles, the king beetle, the
 // bear, crowned elites and every boss), within reach + look. Ties go to the lower id.
 function heaviest(c,t) {
@@ -438,9 +442,12 @@ export function traps(c) {
   let keep=0;
   for (const q of list) {
     if (q.armT>0) { q.armT=dec(q.armT,DT); list[keep++]=q; continue; }
-    let front=null;
-    for (const e of c.grid.near(q.x,q.z,TRAP.trigger,c.area))
-      if (e.hp>0 && !e.flying && (!front || e.d>front.d || (e.d===front.d && e.id<front.id))) front=e;
+    let front=null, ahead=0;
+    for (const e of c.grid.near(q.x,q.z,TRAP.trigger,c.area)) {
+      if (e.hp<=0 || e.flying) continue;
+      const way=left(c,e);
+      if (!front || way<ahead || (way===ahead && e.id<front.id)) { front=e; ahead=way; }
+    }
     if (!front) { list[keep++]=q; continue; }
     const owner=c.towerById.get(q.owner);
     if (!owner) continue;
@@ -538,20 +545,39 @@ export function honeyCenter(c,targetId) {
   }
   return best;
 }
-// v2.1 log roll. The nearest ground road within LOGROLL.reach of the hero, and where on it the hero stands.
+// v2.1 log roll. The nearest ground road within LOGROLL.reach of the hero, and where on it the hero stands. v2.2: where
+// roads have merged, the nearest point lies on each of them; the log takes the one with the most animals on the stretch
+// it will roll back over (ties: the open-road order), so it goes up the branch they come down.
 function roadBeside(c) {
-  const h=c.s.hero;
-  let best=null;
+  const h=c.s.hero, near=[];
+  let closest=Infinity;
   for (const id of c.s.openPaths) {
     const route=c.paths.get(id);
     if (!route || route.air) continue;
+    let best=null;
     for (const g of route.segments) {
       const t=Math.max(0,Math.min(g.end-g.start,(h.x-g.x)*g.dx+(h.z-g.z)*g.dz));
       const d=Math.hypot(g.x+g.dx*t-h.x,g.z+g.dz*t-h.z);
       if (d<=LOGROLL.reach && (!best || d<best.dist-1e-9)) best={pathId:id,at:g.start+t,dist:d};
     }
+    if (best) { near.push(best); closest=Math.min(closest,best.dist); }
   }
-  return best;
+  let pick=null, most=-1;
+  for (const road of near) {
+    if (road.dist>closest+1e-6) continue;
+    let count=0;
+    for (const e of c.s.enemies) if (e.pathId===road.pathId && e.hp>0 && !e.flying && !(e.hidden && !e.revealed) &&
+      e.d<=road.at && e.d>=road.at-LOGROLL.length) count++;
+    if (count>most) { pick=road; most=count; }
+  }
+  return pick;
+}
+// v2.2: an animal's route distance on road `id`, when it walks a stretch of that road (its own road, or the shared last
+// stretch of a road that merged with it); null when it is elsewhere.
+function onRoad(c,e,id) {
+  if (e.pathId===id) return e.d;
+  const route=c.paths.get(e.pathId), way=route.length-e.d;
+  return way<=(route.shared.get(id)??0)+1e-9 ? c.paths.get(id).length-way : null;
 }
 export function startLogRoll(c) {
   const h=c.s.hero;
@@ -577,8 +603,10 @@ export function logs(c) {
     log.d=Math.max(log.end,log.d-LOGROLL.speed*DT);
     position(log,c.paths.get(log.pathId),mem);
     for (const e of c.s.enemies) {
-      if (e.pathId!==log.pathId || e.hp<=0 || e.flying || (e.hidden && !e.revealed) || mem.hit.has(e.id)) continue;
-      if (e.d<log.d-LOGROLL.width || e.d>from+LOGROLL.width) continue;
+      if (e.hp<=0 || e.flying || (e.hidden && !e.revealed) || mem.hit.has(e.id)) continue;
+      // v2.2: on a merged stretch it crushes the animals of every road that walks it.
+      const d=onRoad(c,e,log.pathId);
+      if (d===null || d<log.d-LOGROLL.width || d>from+LOGROLL.width) continue;
       mem.hit.add(e.id);
       const p=payload(c,'hero','hero',null,mem.dmg*(e.boss?LOGROLL.bossDamage:1),'crush',false,'log');
       p.knock=LOGROLL.knock;

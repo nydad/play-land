@@ -467,14 +467,6 @@ html, body {
 }
 .ag-logo > .ag-art { width:.93em; height:.93em; margin-top:3px; margin-bottom:-.08em; rotate:14deg; }
 .ag-logo > b { color:#fffbeb; }
-/* v2.1 start screen: the difficulty of a new run. */
-.ag-levels { width:min(100%,266px); display:grid; grid-template-columns:auto 1fr; align-items:center; gap:3px 7px;
-  padding:5px 7px 6px; border:2px solid var(--ink); border-radius:18px; background:#fff6dfe6; box-shadow:0 3px 0 #694326; }
-.ag-level-label { font-size:15px; }
-.ag-level-row { display:flex; gap:4px; }
-#ui .ag-level-row button { flex:1; min-width:0; min-height:36px; padding:3px 4px; border-radius:12px; font-size:15px; box-shadow:0 2px 0 #8b6844; }
-#ui .ag-level-row button.selected { background:var(--gold); }
-.ag-level-note { grid-column:1/-1; font-size:12px; line-height:1.2; color:#5a4030; text-align:center; }
 #ui .ag-title > button { width:min(100%,266px); min-height:50px; padding:9px 20px; border-width:3px; border-radius:22px; font-size:22px; box-shadow:0 4px 0 #694326,0 8px 16px #39200e44; }
 #ui .ag-title > button.ag-secondary { width:min(100%,210px); min-height:44px; border-width:2px; font-size:16px; }
 .ag-title > button small { color:#354e51; }
@@ -794,9 +786,6 @@ html, body {
   .ag-logo-img {max-height:20dvh;}
   .ag-logo {font-size:32px;display:flex;align-items:center;gap:3px;}
   #ui .ag-title > button {min-height:44px;font-size:17px;padding-block:4px;}
-  .ag-levels {padding:2px 6px 3px;gap:1px 6px;}
-  #ui .ag-level-row button {min-height:30px;padding-block:0;font-size:14px;}
-  .ag-level-note {font-size:11px;line-height:1.1;}
   /* With a story save 새로 시작 and 이어 하기 sit side by side, so a title with both saves fits (v2.1 review). */
   .ag-panel.ag-title:has(> .ag-primary + .ag-primary) {display:grid;grid-template-columns:repeat(2,minmax(0,130px));
     justify-content:center;justify-items:center;align-content:start;}

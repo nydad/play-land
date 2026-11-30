@@ -111,7 +111,7 @@ export function makePointers(layer, project, place) {
   function refresh(s, recommended) {
     targets.length = 0;
     if (recommended != null)
-      for (const p of s.plots) if (p.id === recommended) { targets.push({ x: p.padX, y: 0.42, z: p.padZ, road: null }); break; }
+      for (const p of s.plots) if (p.id === recommended) { targets.push({ x: p.x, y: 0.42, z: p.z, road: null }); break; }
     roadsInPlay(s, forecast, live);
     for (const b of MAP.burrows)
       if (forecast.has(b.pathId) && s.openPaths.includes(b.pathId)) targets.push({ x: b.x, y: 0.6, z: b.z, road: b.pathId });

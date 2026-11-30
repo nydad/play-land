@@ -88,6 +88,24 @@ export function moveHero(c) {
 function onPad(c,p) {
   return p && (c.s.hero.x-p.padX)**2+(c.s.hero.z-p.padZ)**2 <= c.foot.padRadius**2;
 }
+// v2.1.1: with nearTowers (the game's setting) the hero is at the open plot whose centre is nearest within
+// FOOTPRINT.nearRadius, so walking up to a tower or an empty plot from any side opens it. Where no plot is that
+// close the old pad circle still counts, so a bot standing on a pad works as before. Without nearTowers (the
+// measurement tools) only the pad counts.
+function plotAt(c) {
+  if (c.nearTowers) {
+    const h=c.s.hero, r2=c.foot.nearRadius**2;
+    let near=null, best=Infinity;
+    for (const p of c.s.plots) {
+      if (!p.open) continue;
+      const d=(h.x-p.x)**2+(h.z-p.z)**2;
+      if (d<=r2 && d<best) { near=p; best=d; }
+    }
+    if (near) return near;
+  }
+  for (const p of c.s.plots) if (p.open && onPad(c,p)) return p;
+  return null;
+}
 export function wake(c) {
   const consumeBoost=boostPhase(c.s.phase) && !c.replayCountdown;
   for (const t of c.s.towers) {
@@ -129,8 +147,7 @@ function payFromPad(c,pad,price,remaining) {
 }
 export function pads(c) {
   const h = c.s.hero;
-  let pad = null;
-  for (const p of c.s.plots) if (p.open && onPad(c,p)) { pad = p; break; }
+  const pad = plotAt(c);
   if (!pad || c.padId !== pad.id) { h.padDwell = 0; h.armT = 0; h.padPlotId = null; c.sellHold = null; }
   c.padId = pad?.id ?? null;
   if (!pad) return;

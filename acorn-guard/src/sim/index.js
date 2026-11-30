@@ -118,14 +118,15 @@ function seedFor(seed) {
 }
 // manualUpgrade (v2, a play setting, not saved): standing on a pad no longer pours acorns into the
 // tower; the `upgrade` command pays the next level (or 10 s of Lv5 boost) in one go.
+// nearTowers (v2.1.1, a play setting, not saved): the hero is at a plot when standing beside it (towers.js plotAt).
 // difficulty (v2.1, the start screen's choice): a DIFFICULTY key, anything else plays 'normal'. An easy run
 // counts as a helped one (assisted), as a run lowered to easy by the difficulty command does.
-export function createSim({seed=1,runId,mode='story',difficulty:level='normal',practice=false,save=null,data=null,manualUpgrade=false,holdIntro=false}={}) {
+export function createSim({seed=1,runId,mode='story',difficulty:level='normal',practice=false,save=null,data=null,manualUpgrade=false,holdIntro=false,nearTowers=false}={}) {
   if (runId!==undefined && !validRunId(runId)) throw Error('badSave');
   const c={
     data:{MAP,WAVES,CHAPTERS,PERKS,TUNING,...data},events:[],cp:{wave:null,chapter:null},acc:0,tick:0,chapterTick:0,
     mx:0,mz:0,heroCooldown:0,rng:seedFor(seed),nextId:1,revision:0,commands:0,resistSeen:{},seen:new Set(),cast:null,savedOffer:null,padId:null,deaths:[],
-    feverGrace:0,rain:null,skippedCountdown:0,replayCountdown:false,manualUpgrade:!!manualUpgrade,holdIntro:!!holdIntro,
+    feverGrace:0,rain:null,skippedCountdown:0,replayCountdown:false,manualUpgrade:!!manualUpgrade,holdIntro:!!holdIntro,nearTowers:!!nearTowers,
     towerMem:new WeakMap(),shotMem:new WeakMap(),coinMem:new WeakMap(),mob:new WeakMap(),schedules:new WeakMap(),
     comboT:0,killWindow:[],lastMultiKillTick:null,pickT:0,streak:0,autoCarry:0,coinCarry:Object.create(null),everUpgrade:false,sellHold:null,todoLines:[],
     emit(type,fields) { this.events.push({type,...fields}); },
@@ -171,6 +172,7 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
   return {
     state:s,
     manualUpgrade:c.manualUpgrade,
+    nearTowers:c.nearTowers,
     get checkpoints() { return Object.freeze({...c.cp}); },
     save() { return clone({v:1,rules:RULES_VERSION,run:s.run,checkpoints:c.cp}); },
     setMove(x,z) {

@@ -19,7 +19,7 @@ import {loadSettings,saveSetting,makeMvpBook,PACES} from './share.js';
 import {previewThreats,countersFor,THREAT_ICONS,THREAT_LONG} from './counters.js';
 
 const {WAVE,COIN}=K;
-const rejects={money:'도토리가 모자라요',limit:'이 초소의 자리가 다 찼어요',notOnPad:'터의 발판 위에 서 주세요',
+const rejects={money:'도토리가 모자라요',limit:'이 초소의 자리가 다 찼어요',notOnPad:'터나 초소 바로 옆에 서 주세요',
   locked:'아직 잠겨 있어요',phase:'지금은 잠깐 기다려요',occupied:'이미 초소가 있어요',empty:'먼저 초소를 세워요',
   notLv3:'3단계에서 갈래를 골라요',hasBranch:'이미 갈래를 골랐어요',noCall:'다음 무리를 조금만 기다려요',
   notReady:'솔방울을 모으고 있어요',staleOffer:'새 카드에서 골라 주세요',badIndex:'펼쳐진 카드를 골라 주세요',
@@ -542,7 +542,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'phase':
         if(!openingTipShown && e.prev==='chapterIntro' && live.chapter===1 && live.mode==='story' && e.phase==='wave') {
           openingTipShown=true;
-          enqueue('반짝이는 추천 발판에 서서 초소를 세워요',lessons[0],'sling','toast',{duration:3200});
+          enqueue('반짝이는 추천 터 옆에 서서 초소를 세워요',lessons[0],'sling','toast',{duration:3200});
         }
         break;
       case 'perkOffer':input.clear();break;

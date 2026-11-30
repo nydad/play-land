@@ -29,7 +29,7 @@ const crunch = (kind, tip, ...groups) => ({ groups, tip, crunch: kind });
 
 export const WAVES = [
   [
-    lesson('들쥐가 굴에서 나와요. 곳간에 닿으면 도토리를 물어 가요. 길을 많이 덮는 발판에 새총을 세워요.', line('mouse', 'N', 6, 0, 28)),
+    lesson('들쥐가 굴에서 나와요. 곳간에 닿으면 도토리를 물어 가요. 길을 많이 덮는 터에 새총을 세워요.', line('mouse', 'N', 6, 0, 28)),
     lesson('개미가 줄을 이어요. 밤송이 한 발로 여럿을 맞혀요.', ants('N', 2, 0), line('mouse', 'N', 5, 6, 27), ants('N', 4, 23)),
     lesson('족제비가 곳간 앞에서 더 빨라져요. 굽이의 새총으로 일찍 막아요.', runners('N', 2, 0), line('mouse', 'N', 3, 8, 26), bendAnts(5, 16), runners('N', 2, 18)),
     // From wave 4 the ants come as tight swarms (one chestnut shell pops many) while weasel files

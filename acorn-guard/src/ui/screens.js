@@ -5,7 +5,7 @@ import {HOWTO,STORY,ENEMY_INTRO} from '../data/text.js';
 import {PERKS} from '../data/perks.js';
 import {art,button,el,keepTogether,number} from './dom.js';
 import {PACES,clock,records,receivedRecord,runRecord,shareRecord} from './share.js';
-import {DIFFICULTY,ENDLESS,RALLY,WAVE} from '../data/constants.js';
+import {ENDLESS,RALLY,WAVE} from '../data/constants.js';
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,strongLine,weakLine,threatExamples} from './counters.js';
 import {ownedCards} from './perk-effects.js';
 import {SIDES,batchim,chapterBrief,endlessBrief,hillRange,roadNames,tierColor} from './briefing.js';
@@ -17,19 +17,6 @@ export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-END
 const perkById=new Map(PERKS.map(p=>[p.id,p]));
 const traits={fast:'빠름',swarm:'떼',flying:'하늘',hidden:'숨어 옴',armored:'갑옷',rolling:'구르기',healer:'회복',transform:'변신',thief:'도둑',event:'황금 친구',boss:'보스'};
 const rarityName={common:'보통',rare:'귀함',epic:'전설'};
-// v2.1 start screen: the difficulty of a new run (DIFFICULTY in constants.js). 보통 is the default.
-export const levelNames={easy:'쉬움',normal:'보통',hard:'어려움'};
-// forest: the endless forest is on the title too. Its barn is ENDLESS.barn on every level, so where that differs
-// from the story's the note says so ('곳간 150(끝없는 숲은 100)'), rather than promise the story's barn there.
-function levelNote(key,forest) {
-  const d=DIFFICULTY[key],n=DIFFICULTY.normal;
-  if(key==='normal') return '처음 지키는 숲에 알맞아요';
-  const barn='곳간 '+d.barn+(forest && ENDLESS.barn!==d.barn ? '(끝없는 숲은 '+ENDLESS.barn+')' : '');
-  const parts=[barn,'동물 체력 '+Math.round(d.hp*100)+'%'];
-  if(d.speed>n.speed) parts.push('조금 더 빨라요');
-  if(d.rank<n.rank) parts.push('도움받은 기록이 돼요');
-  return parts.join(' · ');
-}
 const settingNames={sound:'소리',music:'음악',shake:'흔들림',flash:'번쩍임',vibrate:'진동'};
 const perkImages={allDmg:'sling',allRange:'sniper',heroDmg:'hero',magnet:'acorn',speed:'hero',auraRange:'hero',waveBonus:'tree',discount:'market',wetShock:'shroom',shatter:'freeze',plague:'hornet',shrapnel:'burst',mark:'trap',cheer:'hero',ultCharge:'ult',acornValue:'acorn',goldChance:'goldtree',crit:'sniper',chainPop:'burst',bossHunter:'bear',doubleShot:'rapid',blessing:'leaf',goldenAcorn:'goldtree'};
 // Honey cards (§20.18) arrive with the sim's ids; recognise them by id or stat.
@@ -131,28 +118,9 @@ export function makeScreens(overlay, game, api) {
     }
     return brand;
   }
-  // 쉬움 · 보통 · 어려움 for the next new run (story or endless). The choice is remembered in the settings.
-  function levelPicker() {
-    const box=el('div','ag-levels'),row=el('div','ag-level-row'),note=el('small','ag-level-note');
-    row.setAttribute('role','group');row.setAttribute('aria-label','난이도');
-    const sync=()=>{
-      for(const b of row.children) {
-        const on=b.dataset.level===settings.difficulty;
-        b.setAttribute('aria-pressed',String(on));b.classList.toggle('selected',on);
-      }
-      note.textContent=levelNote(settings.difficulty,!!titleData?.endless?.unlocked);
-    };
-    for(const key of Object.keys(levelNames)) {
-      if(!DIFFICULTY[key]) continue;
-      const b=button(levelNames[key],()=>{setting('difficulty',key);sync();});
-      b.dataset.level=key;row.append(b);
-    }
-    box.append(el('span','ag-level-label','난이도'),row,note);sync();
-    return box;
-  }
   function title() {
     open('title','도토리 수비대');
-    panel.append(displayLogo(),levelPicker());
+    panel.append(displayLogo());
     const main=goButton('새로 시작',()=>newRun('newGame'));
     main.dataset.initial='';panel.append(main);
     if(titleData?.hasSave) {
@@ -160,8 +128,7 @@ export function makeScreens(overlay, game, api) {
       const save=titleData.saveInfo;
       if(save) {
         const progress=save.waveIndex===0?'준비 중':'웨이브 '+(save.waveIndex+1)+' 전';
-        // v2.1: the saved run's difficulty rides on the card (a new run's choice does not change it).
-        c.append(el('small','','('+[save.chapter+'장',progress,levelNames[save.difficulty]].filter(Boolean).join(' · ')+')'));
+        c.append(el('small','','('+save.chapter+'장 · '+progress+')'));
       }
       delete main.dataset.initial;c.dataset.initial='';panel.append(c);
     }
@@ -185,7 +152,7 @@ export function makeScreens(overlay, game, api) {
   function endlessButtons(save,backTo,compact=false) {
     const again=()=>newRun('endless',backTo);
     if(save) {
-      const progress='('+['웨이브 '+save.wave,levelNames[save.difficulty]].filter(Boolean).join(' · ')+')';
+      const progress='(웨이브 '+save.wave+')';
       const resume=()=>menu({action:'endless',resume:true});
       if(compact) {
         const box=el('div','ag-forest'),go=button('이어 하기',resume,'ag-gold'),fresh=button('새로 시작',again,'ag-gold');
@@ -205,8 +172,7 @@ export function makeScreens(overlay, game, api) {
   }
   function newRun(action,backTo=title) {
     const endless=action==='endless';
-    const difficulty=DIFFICULTY[settings.difficulty] ? settings.difficulty : 'normal';
-    const start=()=>menu(endless?{action,difficulty,resume:false}:{action,difficulty});
+    const start=()=>menu(endless?{action,resume:false}:{action});
     const save=endless?endlessSave():titleData?.saveInfo;
     if(!(endless?save:titleData?.hasSave)) {start();return;}
     const progress=endless?'웨이브 '+save.wave:save?save.chapter+'장 · 웨이브 '+(save.waveIndex+1):'이야기';
@@ -246,8 +212,7 @@ export function makeScreens(overlay, game, api) {
     r.t.forEach((t,i)=>statPair(grid,(i+1)+'장',clock(t)));
     if(r.t.length) statPair(grid,'전체 시간',clock(r.t.reduce((a,b)=>a+b,0)));
     if(r.w) statPair(grid,'끝없는 숲',r.w+' 웨이브');
-    // v2.1: the difficulty the run was played at (a link from v1.1-v2.0 always says 보통, the one difficulty then).
-    panel.append(grid,el('small','',levelNames[r.d]+' · '+(r.f?'도움 없이 지켰어요':'도움받은 기록이에요')),goButton('숲으로 가요',title));focus();
+    panel.append(grid,el('small','',r.f?'도움 없이 지켰어요':'도움받은 기록이에요'),goButton('숲으로 가요',title));focus();
   }
   function pause() {
     // Back from one of its pages the ways out of the run wait a moment: a quick double tap on the page's 닫기 or

@@ -2,7 +2,7 @@ import { createSim } from './sim/index.js';
 import { createBot } from './sim/bot.js';
 import { createView } from './view/index.js';
 import { createUI } from './ui/index.js';
-import { makeMvpBook, records, PACES, DIFFICULTIES } from './ui/share.js';
+import { makeMvpBook, records, PACES } from './ui/share.js';
 import { createAudio } from './audio/index.js';
 import { practiceSim } from './game/practice.js';
 import { createSaveStore } from './game/save.js';
@@ -95,7 +95,7 @@ function boot() {
   }
   function endlessSaveInfo() {
     const entry = saves.readEntry('endless');
-    return entry ? { wave: entry.checkpoint.wave.next - ENDLESS.offset, difficulty: entry.sim.state.difficulty } : null;
+    return entry ? { wave: entry.checkpoint.wave.next - ENDLESS.offset } : null;
   }
   function titleData() {
     const saved = saves.readEntry();
@@ -105,7 +105,7 @@ function boot() {
     const endlessUnlocked = Object.values(bests).some(row => row.total !== null);
     return { hasSave: !!cp, saveInfo: cp ? {
       chapter: cp.cleared ? cp.cleared + 1 : cp.chapter,
-      waveIndex: cp.cleared ? 0 : cp.wave.latestIndex + 1, difficulty: saved.sim.state.difficulty,
+      waveIndex: cp.cleared ? 0 : cp.wave.latestIndex + 1,
     } : null, endless: { unlocked: endlessUnlocked || !!forest, save: forest } };
   }
   function title() {
@@ -143,16 +143,16 @@ function boot() {
     if (sim.state.run.practice) ui.toast('연습 판이에요');
     if (document.hidden) pause(true, true);
   }
-  // v2.1: the start screen's difficulty (쉬움·보통·어려움); anything else plays 보통.
-  const levelOf = raw => DIFFICULTIES.includes(raw) ? raw : 'normal';
-  function fresh(mode, fromChapter, difficulty) {
+  // v2.1.1: one difficulty again (보통); the start screen no longer offers a choice. A save from v2.1.0 keeps the
+  // difficulty it was started on until it ends; a new run or 처음부터 plays 보통.
+  function fresh(mode, fromChapter) {
     startRequest++;
     // holdIntro: a chapter starts when the player confirms its briefing; a bot runs unattended.
-    const options = { seed: seed(), runId: newRunId(), difficulty: levelOf(difficulty), mode, manualUpgrade: true, holdIntro: !botSkill,
+    const options = { seed: seed(), runId: newRunId(), difficulty: 'normal', mode, manualUpgrade: true, nearTowers: true, holdIntro: !botSkill,
       practice: params.has('chapter') || botRun || dockTouched || speed !== 1 };
     enter(mode === 'story' && fromChapter ? practiceSim(fromChapter, options) : createSim(options));
   }
-  async function startRun(mode, resume = false, difficulty) {
+  async function startRun(mode, resume = false) {
     const request = ++startRequest;
     if (resume || !(disableSaving || dockTouched || botSkill || speed !== 1)) {
       const entry = await saves.readForStart(mode, resume ? newRunId() : undefined);
@@ -165,7 +165,7 @@ function boot() {
         return;
       }
     }
-    fresh(mode, params.has('chapter') ? chapter : undefined, difficulty);
+    fresh(mode, params.has('chapter') ? chapter : undefined);
   }
   function pause(on, quick = false) {
     if (onTitle || paused === on || (on && sim?.state.phase === 'victory')) return;
@@ -179,11 +179,10 @@ function boot() {
   }
   function menu(message) {
     switch (message.action) {
-      case 'newGame': void startRun('story', false, message.difficulty); break;
+      case 'newGame': void startRun('story', false); break;
       case 'continue': void startRun('story', true); break;
-      case 'endless': void startRun('endless', message.resume, message.difficulty); break;
-      // 처음부터 keeps the difficulty the run started on.
-      case 'restart': void startRun(sim?.state.mode ?? 'story', false, sim?.state.run.startDifficulty); break;
+      case 'endless': void startRun('endless', message.resume); break;
+      case 'restart': void startRun(sim?.state.mode ?? 'story', false); break;
       case 'replayFinale': if (sim?.state.phase === 'victory') view?.replayFinale?.(); break;
       case 'pause': pause(true); break;
       case 'resume': pause(false); break;

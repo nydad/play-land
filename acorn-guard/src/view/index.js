@@ -206,7 +206,7 @@ export function createView(canvas, options = {}) {
     const stage = Math.max(0, Math.min(STAGE_COLORS.length - 1, s.hero.stage | 0));
     if (!stage || s.phase === 'victory') return;
     const tint = STAGE_COLORS[stage], h = s.hero;
-    const y = terrain.height(h.x, h.z) + (h.padPlotId != null ? 0.22 : 0);
+    const y = terrain.height(h.x, h.z);
     const pulse = 0.5 + 0.5 * Math.sin(time * 3.2);
     fx.mark(h.x, y + 0.058, h.z, 1.05 + 0.04 * pulse, tint, 0.42 + 0.2 * pulse, 0.9);
     fx.glow(h.x, y + 0.75, h.z, 0.75 + 0.12 * pulse, tint, 0.35 * feel.flash);
@@ -219,7 +219,7 @@ export function createView(canvas, options = {}) {
   // v2.1 rally horn. The call is a thin ring racing outward from where the hero blew it; every tower it
   // passes answers with a ring and a note, so the player sees the whole village take the buff.
   function hornCall(s) {
-    const h = s.hero, y = terrain.height(h.x, h.z) + (h.padPlotId != null ? 0.22 : 0);
+    const h = s.hero, y = terrain.height(h.x, h.z);
     horn = { x: h.x, z: h.z, y: y + 0.075, age: 0, seen: new Set() };
     fx.ring(h.x, h.z, 6.5, RALLY_TINT, 0.7, 0.8, y + 0.07);
     fx.transient('pillar', h.x, 0, h.z, 1.15, RALLY_TINT, 0.62);
@@ -492,7 +492,7 @@ export function createView(canvas, options = {}) {
         if (!p) break;
         const count = e.type === 'pay' ? 1 : 4;
         for (let i = 0; i < count; i++)
-          fx.zip(h.x + Math.sin(i * 2) * 0.27, 0.74, h.z + Math.cos(i) * 0.2, p.padX, 0.26, p.padZ, i * 0.036);
+          fx.zip(h.x + Math.sin(i * 2) * 0.27, 0.74, h.z + Math.cos(i) * 0.2, p.x, terrain.height(p.x, p.z) + 0.5, p.z, i * 0.036);
         if (e.type !== 'pay') fx.build(p.x, p.z, e.level ?? 1, terrain.height(p.x, p.z));
         if (e.type === 'upgrade') {
           const y = terrain.height(p.x,p.z) + 2.9;

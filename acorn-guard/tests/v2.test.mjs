@@ -11,7 +11,7 @@ import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES, TIERS, TIER_TRAIT, tierOf, tierName } from '../src/data/enemies.js';
 import { TOWERS, towerRoles } from '../src/data/towers.js';
-import { COIN, DT, HIGH_GROUND, LOGROLL, MATCHUP, RALLY, WAVE } from '../src/data/constants.js';
+import { COIN, DT, FOOTPRINT, HIGH_GROUND, LOGROLL, MATCHUP, RALLY, WAVE } from '../src/data/constants.js';
 import { initWorld, coverage } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, thresholds } from '../src/sim/enemies.js';
 import { hit, payload } from '../src/sim/combat.js';
@@ -709,4 +709,33 @@ test('v2.1 chapter 5: hundreds of black mice, weasels and ants; a new mirror sta
     ok(sim, { type: 'build', plotId, family });
     assert.equal(s.towers.find(t => t.plotId === plotId).targetMode, mode, family);
   }
+});
+
+// v2.1.1 (playtest: "초소 발판 말고 초소 옆에 붙으면 뜨게"): in the game (nearTowers) the hero opens a plot by standing
+// next to it on any side. The old pad still counts where no plot is that close, so bots keep working; the
+// measurement tools (no nearTowers) keep the pad alone.
+test('v2.1.1 nearTowers: standing next to a plot or its tower opens it from any side', () => {
+  const R = FOOTPRINT.nearRadius, gap = FOOTPRINT.tower + FOOTPRINT.hero;
+  const at = (sim, x, z) => { Object.assign(sim.state.hero, { x, z }); for (let i = 0; i < 30; i++) sim.step(DT); return sim.state.hero.padPlotId; };
+  const game = createSim({ seed: 1, nearTowers: true, manualUpgrade: true }), tools = createSim({ seed: 1, manualUpgrade: true });
+  assert.equal(game.nearTowers, true); assert.equal(tools.nearTowers, false);
+  for (const sim of [game, tools]) ok(sim, { type: 'skipIntro' });
+  const p = game.state.plots.find(x => x.id === 'N3');
+  const len = Math.hypot(p.padX - p.x, p.padZ - p.z), ux = (p.padX - p.x) / len, uz = (p.padZ - p.z) / len;
+  assert.ok(R < len - 0.45 && R > gap + 0.2, 'the ring sits between the tower and the pad');
+  // An empty plot opens with the hero on it, and the build command works there.
+  assert.equal(at(game, p.x, p.z), 'N3');
+  ok(game, { type: 'build', plotId: 'N3', family: 'sling' });
+  // Beside the tower on four sides (just outside where it blocks the hero), not only on the pad side.
+  for (const [dx, dz, padSide] of [[ux, uz, true], [-ux, -uz], [-uz, ux], [uz, -ux]]) {
+    const d = gap + 0.15, x = p.x + dx * d, z = p.z + dz * d;
+    assert.equal(at(game, x, z), 'N3', `side ${dx.toFixed(2)},${dz.toFixed(2)}`);
+    // On the pad side this spot is still inside the old pad circle; elsewhere the tools need the pad.
+    assert.equal(at(tools, x, z), padSide ? 'N3' : null, 'the tools still need the pad');
+  }
+  assert.equal(game.cmd({ type: 'upgrade', plotId: 'N3' }).reason === 'notOnPad', false);
+  // The pad itself still counts (2.25 m out, beyond the ring), and a step past the ring on the far side does not.
+  assert.equal(at(game, p.padX, p.padZ), 'N3');
+  assert.equal(at(tools, p.padX, p.padZ), 'N3');
+  assert.notEqual(at(game, p.x - ux * (R + 0.3), p.z - uz * (R + 0.3)), 'N3');
 });

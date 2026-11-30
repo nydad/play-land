@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { levelCost } from '../data/towers.js';
-import { upgradeDiscount } from './reward-cues.js';
 import { FEEL } from './feel.js';
 import { ORCHARD_IDS } from '../data/map.js';
 import { HILL } from '../art/index.js';
+import { FOOTPRINT } from '../data/constants.js';
+
+const NEAR_RING = FOOTPRINT.nearRadius;
 
 // v2.1 rally horn: the warm gold every tower wears while the horn's buff lasts.
 export const RALLY_TINT = 0xffab2e, RALLY_LIGHT = 0xfff0b8;
@@ -35,7 +36,6 @@ export class Village {
     this.frame = 0;
     this.step = 0;
     this.lastTime = 0;
-    this.padModel = assets.rig('makePad').root;
     this.baseModel = assets.rig('makePlotBase').root;
     this.orchardModel = assets.rig('makeOrchardBase').root;
     // v2.1: plots on high ground, and the towers standing on them (id -> x,z) for the shots they launch.
@@ -49,7 +49,6 @@ export class Village {
     this.batches.remove(this.barn);
     for (const r of this.towers.values()) this.batches.remove(r);
     for (const r of this.plots.values()) {
-      this.batches.remove(r.pad);
       this.batches.remove(r.base);
       if (r.hill) this.batches.remove(r.hill);
     }
@@ -151,18 +150,16 @@ export class Village {
       if (periodic && (this.step + e.id) % 2 === 0) this.fx.burst('star', e.x, y, e.z, 1, 0xffc553, 1.35);
     }
   }
-  plot(p, t, h, time, discount) {
+  plot(p, t, h, time) {
     let rec = this.plots.get(p.id);
     if (!p.open && !rec) return;
     if (!rec) {
       // v2: empty orchard plots show a fenced sapling instead of the build marker.
+      // v2.1.1: no pad beside the plot any more; the hero opens a plot by standing next to it (FOOTPRINT.nearRadius).
       const orchard = ORCHARD_IDS.has(p.id),
-        pad = { root: this.padModel.clone() },
         base = { root: (orchard ? this.orchardModel : this.baseModel).clone() };
-      pad.root.position.set(p.padX, 0, p.padZ);
       base.root.position.set(p.x, p.high ? HILL.top : 0, p.z);
       rec = {
-        pad: this.batches.attach(pad, 'pad', false),
         base: this.batches.attach(base, orchard ? 'orchard' : 'empty', false),
         wasOpen: null,
         empty: null,
@@ -179,8 +176,6 @@ export class Village {
     }
     const empty = p.open && !t;
     if (rec.wasOpen !== p.open) {
-      rec.pad.rig.root.visible = p.open;
-      this.batches.sync(rec.pad);
       if (rec.hill) {
         rec.hill.rig.root.visible = p.open;
         this.batches.sync(rec.hill);
@@ -193,32 +188,20 @@ export class Village {
       rec.empty = empty;
     }
     if (!p.open) return;
-    const on = h.padPlotId === p.id;
-    if (t && t.level < 5) {
-      const price = Math.max(1, Math.round(levelCost(t.type, t.level + 1) * discount));
-      const paid = Math.min(1, p.paid / price);
-      this.fx.mark(p.padX, 0.265, p.padZ, 0.639, 0x694e3c, 0.4, 0.875);
-      this.fx.mark(
-        p.padX,
-        0.272,
-        p.padZ,
-        0.642 + 0.023 * paid,
-        on ? 0xffdb57 : 0xf4b853,
-        on ? 0.95 : 0.78,
-        0.86,
-        paid,
-      );
-    }
+    // The ring around the plot is where the hero stands to open it (FOOTPRINT.nearRadius); a hill's ring lies
+    // on the field just past the mound's foot.
+    const on = h.padPlotId === p.id,
+      ring = p.high ? HILL.foot + 0.14 : NEAR_RING;
     if (on) {
-      this.fx.mark(p.padX, 0.05, p.padZ, 1.12, 0x92ecff, 0.61, 0.93);
+      this.fx.mark(p.x, 0.05, p.z, ring, 0x92ecff, 0.61, 0.93);
       if (t) {
-        this.fx.mark(p.padX, 0.28, p.padZ, 0.775, 0xa5edff, 0.95, 0.92, h.armT / 0.8);
+        this.fx.mark(p.x, 0.06, p.z, ring - 0.1, 0xa5edff, 0.95, 0.92, h.armT / 0.8);
         if (t.range > 0) this.fx.mark(t.x, 0.055, t.z, t.range, 0x93c9ee, 0.24, 0.985);
       }
     }
     if (this.recommend === p.id) {
       const pulse = 0.5 + 0.5 * Math.sin(time * 4);
-      this.fx.mark(p.padX, 0.065, p.padZ, 1.12 + 0.13 * pulse, 0xffcc36, 0.53 + 0.35 * pulse, 0.92);
+      this.fx.mark(p.x, 0.065, p.z, ring + 0.13 * pulse, 0xffcc36, 0.53 + 0.35 * pulse, 0.92);
     }
   }
   update(s, dt, time, overview) {
@@ -242,14 +225,13 @@ export class Village {
         this.towerById.delete(id);
         this.raised.delete(id);
       }
-    const discount = upgradeDiscount(s);
     const h = s.hero,
       ground = this.terrain.height(h.x, h.z);
     for (const p of s.plots)
-      this.plot(p, this.towerById.get(p.towerId), h, time, discount);
+      this.plot(p, this.towerById.get(p.towerId), h, time);
     const root = this.hero.rig.root,
       p = this.params;
-    root.position.set(h.x, ground + (h.padPlotId != null ? 0.22 : 0), h.z);
+    root.position.set(h.x, ground, h.z);
     root.rotation.y = turn(root.rotation.y, h.yaw, 1 - Math.exp(-dt * 19));
     p.speed = h.speed;
     p.throwT = h.throwT;

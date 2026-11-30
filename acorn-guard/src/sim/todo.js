@@ -114,11 +114,11 @@ function candidates(c) {
   if (collect && (!s.stats.collected || counter===saveForTrap || counter===saveForCannon || restingPile(c,80)))
     lines.push(coinHint);
   if (wantsTree(c)) lines.push(treeHint);
-  if (s.towers.length && !c.everUpgrade) lines.push(c.manualUpgrade ? '초소 패드에 서서 강화 버튼(U)을 눌러요' : '초소 패드에 서 있으면 강화돼요');
+  if (s.towers.length && !c.everUpgrade) lines.push(c.manualUpgrade ? '초소 옆에 서서 강화 버튼(U)을 눌러요' : '초소 옆에 서 있으면 강화돼요');
   if (!lines.length && s.towers.length && s.money>0) {
     const t=c.towerById.get(c.plotById.get(recommend(c))?.towerId);
     // v2 growth advice can point at a level the player is still saving for.
-    if (t) lines.push(due(c,t)>s.money ? '추천 초소를 키울 도토리를 모아요' : '추천 초소의 발판에 서서 강화해요');
+    if (t) lines.push(due(c,t)>s.money ? '추천 초소를 키울 도토리를 모아요' : '추천 초소 옆에 서서 강화해요');
   }
   if (!lines.length && collect) lines.push(coinHint);
   return lines.slice(0,2);

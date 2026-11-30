@@ -1,6 +1,5 @@
 import {art,button,el,flag,label,visible,number,meter,bar,keepTogether} from './dom.js';
 import {STAR} from '../data/constants.js';
-import {WAVES} from '../data/waves.js';
 import {strengthOf,symbolOf} from '../sim/luck.js';
 import {starGain,STAR_RESULT} from '../data/text.js';
 import {roles,strongLine,weakLine,previewThreats,THREAT_LONG,THREAT_NAMES,recommendedBuild} from './counters.js';
@@ -45,11 +44,6 @@ export function treeLine(current,next,cost,wavesLeft=null) {
   const waves=Math.ceil(cost/gain);
   return head+' · 본전까지 '+number(waves)+'웨이브'+
     (finite(wavesLeft) && waves>wavesLeft ? ' · 남은 '+wavesLeft+'웨이브 안에 본전을 못 찾아요' : '');
-}
-// Story waves still to start (the current one already paid its tree income).
-function storyWavesLeft(s) {
-  if(s.mode!=='story') return null;
-  return Math.max(0,WAVES.reduce((n,w)=>n+w.length,0)-(s.wave.latest || 0));
 }
 function roleChips(node,family,source,branchId=source?.branchId) {
   const r=roles(family,source,branchId);
@@ -274,12 +268,12 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     faceKey=branchId=roleKey='';
   }
   // The upgrade line: "강화 240 · 초당 피해 +56%" (§20.12), or the range/yield it buys.
-  function upgradeText(info,next,wavesLeft) {
+  function upgradeText(info,next) {
     const remaining=Math.max(0,info.nextCost-info.paid);
     const nextDps=finite(next?.dps) ? next.dps : info.nextPreview?.dps;
     let gain='';
     if(info.family==='tree') {
-      gain=' · '+treeLine(info.yieldPerWave,next.yieldPerWave,info.nextCost,info.wavesLeft ?? wavesLeft);
+      gain=' · '+treeLine(info.yieldPerWave,next.yieldPerWave,info.nextCost,info.wavesLeft);
     } else if(info.dps>0 && (finite(next?.dpsGain) || nextDps>0)) {
       // dpsGain is a fraction of throughput (chains and beams count every target).
       const pct=Math.round((finite(next?.dpsGain) ? next.dpsGain : nextDps/info.dps-1)*100);
@@ -330,7 +324,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
         // v2 orchards: an orchard plot offers only the tree card, a road plot never offers it.
         visible(slot.b,!o.misplaced);
         const tree=o.family==='tree';
-        label(slot.income,tree?treeLine(0,o.yieldPerWave,o.cost,storyWavesLeft(s)):'');visible(slot.income,tree);
+        label(slot.income,tree?treeLine(0,o.yieldPerWave,o.cost,o.wavesLeft):'');visible(slot.income,tree);
         visible(slot.reach,o.covers===false);
         flag(slot.b,'short-reach',o.covers===false);
         const lanes=tree || o.covers===false ? '' : reachLine(o.placement);
@@ -389,7 +383,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
     let description='나무가 다 자랐어요';
     const selected=choice?.find(c=>c.key===previewKey);
     if(choice?.length) description=selected ? selected.name+' · '+selected.desc : '4단계 갈래를 골라요';
-    else if(info.nextCost>0) description=upgradeText(info,next,storyWavesLeft(s));
+    else if(info.nextCost>0) description=upgradeText(info,next);
     else if(starNext) description=info.family==='tree' ? treeLine(info.yieldPerWave,info.nextStarYield,info.starCost,info.wavesLeft) :
       '룰렛 · '+(info.kind==='support' ? '젖음·감속 시간' : '공격력')+' +'+Math.round((STAR.growth-1)*100)+'%';
     label(preview,description);

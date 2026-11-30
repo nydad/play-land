@@ -346,6 +346,7 @@ export function options(c,plotId) {
     if (family === 'tree') {
       row.yieldPerWave = yieldPerWave(c,b);
       row.paybackWaves = payback(cost,row.yieldPerWave);
+      row.wavesLeft=wavesLeft(c);
     }
     return row;
   });

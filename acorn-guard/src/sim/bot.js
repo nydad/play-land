@@ -218,8 +218,8 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     const needs=adapt && s.chapter>=3 ? sim.towerNeeds?.() ?? {} : {}, top=Math.max(1e-9,...Object.values(needs));
     // One panel read per tower for this decision (the star check and the upgrade loop share them).
     const infos=new Map(), infoOf=t=>{ if (!infos.has(t.id)) infos.set(t.id,sim.towerInfo(t.id)); return infos.get(t.id); };
-    // v2.2 star upgrades: acorns beyond what the plan's next upgrade needs buy a star first (never the lazy bot's).
-    const star=lazy ? null : starJob(needs,top,infoOf);
+    // v2.2 star upgrades: acorns beyond what the plan's next upgrade needs buy a star first.
+    const star=starJob(needs,top,infoOf);
     if (star) return lock=star;
     let best=null, score=-Infinity;
     for (const t of s.towers) {
@@ -244,7 +244,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   }
   // v2.2 star upgrades: the plan's next upgrade (the best merit below Lv5, affordable or not) keeps its acorns; what the
   // wallet holds beyond them buys the next star of a Lv5 attacker, picked by damage dealt and the road's need, lower stars
-  // first. The lazy bot never notices the button.
+  // first. The lazy profile checks for purchases less often.
   function starJob(needs,top,infoOf) {
     // Without a Lv5 attacker there is nothing to look at.
     if (!s.towers.some(t=>t.level===5 && t.type!=='tree')) return null;

@@ -267,25 +267,24 @@ test('v2.2 a run that buys no star is untouched: refused presses and panel reads
   assert.ok(runs[1].state.towers.every(t => t.starUps.length === 0));
 });
 
-test('v2.2 bots: normal and good spend acorns beyond their next planned upgrade on stars; lazy never does', () => {
+test('v2.2 bots: normal and good reach Lv5 and spend surplus acorns on a paid star', () => {
   // A chapter 1 opening with a deep wallet: the bots build, level up and star their attackers.
-  const play = (skill, seconds, stop) => {
+  const play = (skill, seconds) => {
     const sim = practiceSim(1, { seed: 4, manualUpgrade: true }), s = sim.state, bot = createBot(sim, { skill, seed: 4 });
     s.money = 60000;
     let first = null;
-    for (let i = 0; i < 6 * seconds && s.phase !== 'lost' && !(stop && first); i++) {
+    for (let i = 0; i < 6 * seconds && s.phase !== 'lost' && !first; i++) {
       bot.tick(1 / 6);
       for (let k = 0; k < 10; k++) sim.step(1 / 60);
       for (const e of sim.drainEvents()) if (e.type === 'starRoll' && e.star>0 && !first) first = { e, money: s.money };
     }
-    return { first, stars: s.towers.reduce((n, t) => n + t.starUps.length, 0) };
+    return first;
   };
   for (const skill of ['normal', 'good']) {
-    const { first } = play(skill, 300, true);
+    const first = play(skill, 300);
     assert.ok(first, skill + ' bought no star');
     assert.notEqual(first.e.reel.join(), starPool('tree').join(), 'stars go to attackers');
   }
-  assert.equal(play('lazy', 300, false).stars, 0);
 });
 
 test('ordinary, refund, trait and jackpot grow the purchased tower and settle exactly one refund',()=>{
@@ -333,6 +332,9 @@ test('tower trait streak and first jackpot deadline survive a checkpoint, mid-wa
   call(sim);
   const resume=save=>createSim({data:field(),save:JSON.parse(JSON.stringify(save)),manualUpgrade:true});
   let back=resume(sim.save());
+  back.state.phase='lost';
+  ok(back,{type:'retry',from:'wave'});
+  assert.equal(back.state.run.starPity.streaks[0].count,4);
   const trait=press(back,0);
   assert.equal(trait.result,STAR.traits.hive);
   assert.equal(trait.jackpot,false);
@@ -369,4 +371,49 @@ test('a simultaneous pity deadline triples the family trait and pays exactly the
     corrupt(copy.run.starPity);
     assert.throws(()=>createSim({data:field(),save:copy}),/badSave/);
   }
+});
+
+test('all bot profiles spend a surplus on the sixth star at a full-grown tower',()=>{
+  for(const skill of ['normal','good','lazy']) {
+    const sim=game({stations:[['sling',5,'B',Array(5).fill('range')]]});
+    const bot=createBot(sim,{skill,seed:4});
+    visit(sim,0);
+    for(let i=0;i<5 && sim.state.towers[0].starUps.length===5;i++) {
+      bot.tick(3);
+      sim.step(DT);
+    }
+    assert.equal(sim.state.towers[0].starUps.length,6,skill);
+    assert.ok(sim.drainEvents().some(e=>e.type==='starRoll' && e.star===6));
+  }
+});
+
+test('a restored unpaid Lv3 reservation can be previewed again and bought on either branch',()=>{
+  const sim=game({stations:[['sling',3,'A']]});
+  const [tower]=sim.state.towers;
+  assert.equal(tower.branch,null);
+  assert.deepEqual(sim.towerInfo(tower.id).branchChoice.map(row=>row.key),['A','B']);
+  const plotId=visit(sim,0), due=sim.towerInfo(tower.id).due;
+  sim.state.money=due;
+  ok(sim,{type:'branch',plotId,branch:'B'});
+  assert.deepEqual([tower.level,tower.branch,sim.state.money],[4,'B',0]);
+});
+
+test('the tree star card quotes the guaranteed harvest floor through its fifth paid star',()=>{
+  const sim=game({stations:[['tree',4,'B']]});
+  const [tree]=sim.state.towers;
+  const {next}=sim.towerInfo(tree.id);
+  const milestone=press(sim,0);
+  assert.equal(milestone.star,0);
+  assert.ok(milestone.growth.after>=next.yieldPerWave);
+  for(let k=1;k<=5;k++) {
+    const info=sim.towerInfo(tree.id);
+    assert.ok(info.nextStarYield>info.yieldPerWave);
+    assert.equal(info.paybackWaves,Math.ceil(info.starCost/(info.nextStarYield-info.yieldPerWave)));
+    const roll=press(sim,0);
+    assert.equal(roll.star,k);
+    assert.ok(roll.growth.after>=info.nextStarYield);
+  }
+  const money=sim.state.money;
+  assert.deepEqual(sim.cmd({type:'upgrade',plotId:tree.plotId}),{ok:false,reason:'maxed'});
+  assert.equal(sim.state.money,money);
 });

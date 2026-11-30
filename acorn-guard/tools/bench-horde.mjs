@@ -81,7 +81,7 @@ if (process.argv.includes('--verify')) {
     console.log(JSON.stringify(actual));
   }
 } else {
-  for (const count of [150,250]) {
+  for (const count of [150,250,300]) {
     const versions = before ? [['before',before],['after',current]] : [['current',current]];
     const samples = new Map(versions.map(([name]) => [name,[]]));
     for (let rep=0; rep<7; rep++) {

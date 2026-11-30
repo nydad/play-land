@@ -9,6 +9,7 @@ import { xpNext, stageFor } from '../src/sim/perks.js';
 import { groupCount } from '../src/sim/waves.js';
 import { createSim } from '../src/sim/index.js';
 import { heroDamage } from '../src/sim/combat.js';
+import { waveHp } from '../src/sim/enemies.js';
 import { forest, group } from '../src/sim/_fixtures/forest.js';
 import { practiceSim } from '../src/game/practice.js';
 import { MAP } from '../src/data/map.js';
@@ -64,12 +65,25 @@ test('a level-one checkpoint earned under the original opening price still resum
   assert.throws(()=>createSim({data,save}),/badSave/);
 });
 
-test('unmodified throws climb from 6 to 19 damage and stay bounded past stage 8 and level 20',()=>{
-  const damage=(chapter,level)=>heroDamage({s:{chapter,hero:{level}},mods:{}});
+test('unmodified throws gain one damage per level up to level 20 and keep pace with the wave\'s animal health',()=>{
+  const first=chapter=>1+WAVES.slice(0,chapter-1).reduce((n,w)=>n+w.length,0);
+  const context=(chapter,level,latest=first(chapter))=>({data:{TUNING},s:{chapter,difficulty:'normal',hero:{level},wave:{latest}},mods:{}});
+  const damage=(...args)=>heroDamage(context(...args));
+  // Stage 1's first wave is the unit: 6, then +1 per level, none past level 20.
   assert.equal(damage(1,1),6);
-  assert.equal(damage(2,2),7);
-  assert.equal(damage(8,20),19);
-  assert.equal(damage(100,1000),19);
+  assert.equal(damage(1,2),7);
+  assert.equal(damage(1,20),25);
+  assert.equal(damage(1,1000),25);
+  // Later waves multiply the throw by how much tougher their animals are (no swarm discount, never below 1).
+  for (const [chapter,latest] of [[2,first(2)],[3,first(3)],[5,first(5)+3],[8,first(8)],[8,first(8)+5]]) {
+    const wanted=Math.max(1,waveHp(context(chapter,1,latest),latest,null)/(TUNING.chapterHpMul[0]));
+    assert.ok(Math.abs(damage(chapter,1,latest)-6*wanted)<1e-9,chapter+' '+latest);
+    assert.ok(Math.abs(damage(chapter,20,latest)-25*wanted)<1e-9,chapter+' '+latest);
+  }
+  assert.ok(damage(3,1)>=6);
+  assert.ok(damage(8,1,first(8)+5)>damage(8,1,first(8)));
+  assert.ok(damage(8,1,first(8))>3*damage(1,1));
+  assert.ok(Number.isFinite(damage(8,1000,1e6)));
 });
 
 test('level 20 reprices from new stage-seven counts without changing the first three milestones',()=>{

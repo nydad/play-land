@@ -283,27 +283,7 @@ html, body {
   border:2px solid var(--ink); color:var(--ink); border-radius:14px; box-shadow:0 3px 0 #704a2c;
   background:linear-gradient(145deg,#fff5c8,#ffce65); }
 .ag-events[data-kind="fever"] {background:linear-gradient(145deg,#ffe8a1,#ffae64);}
-@keyframes ag-reel-land {0%{scale:.95}45%{scale:1.07}100%{scale:1}}
-/* v2.2 star upgrades (별 강화): blue-violet, apart from the gold of lucky stars (행운 ★) and of the crate reel. The roulette
-   opens over the tower panel's title row (.in-panel) or, once the panel has closed, at the top of the strip (.in-band). */
-.ag-star-reel {display:flex;align-items:center;gap:6px;padding:3px 10px 3px 5px;border:2px solid var(--ink);border-radius:14px;
-  color:var(--ink);background:linear-gradient(145deg,#f1f3ff,#bcc5ff);box-shadow:0 3px 0 #3f437c;pointer-events:none;}
-.ag-star-reel.in-panel {position:absolute;z-index:3;top:4px;left:10px;right:10px;justify-content:center;}
-.ag-star-reel.in-band {flex:none;}
-.ag-star-num {flex:none;padding:0 6px;border-radius:8px;border:1.5px solid var(--ink);background:#7080e6;color:#fff;font-size:15px;line-height:1.35;}
-.ag-star-window {flex:none;font-size:24px;position:relative;width:3em;height:1em;overflow:hidden;border-radius:7px;background:#3f437c;}
-.ag-star-window::after {content:'';position:absolute;inset:0 1em;border-inline:1.5px solid #f1f3ff;
-  box-shadow:-1em 0 #2c306a99,1em 0 #2c306a99;background:#ffffff22;}
-.ag-star-strip {display:flex;}
-.ag-star-strip .ag-art {flex:none;width:1em;height:1em;padding:1px;}
-.ag-star-caption {font-size:16px;white-space:nowrap;}
-.ag-star-reel.landed {animation:ag-reel-land .25s ease-out;}
-.ag-star-reel.landed .ag-star-window {background:#7080e6;}
-.ag-star-reel.landed.refund .ag-star-window {background:#c98a2b;}
-.ag-star-reel.landed.jackpot {background:linear-gradient(135deg,#fff2ac,#ffd063);border-color:#8c5518;}
-.ag-star-reel.landed.jackpot .ag-star-window::after {box-shadow:none;inset:0;border:1px solid #ffe08b;}
-.ag-star-reel .ag-star-caption {white-space:normal;word-break:keep-all;line-height:1.15;}
-@media (prefers-reduced-motion:reduce) { .ag-star-reel.landed, .ag-starups > .ag-star-wait {animation:none !important;} }
+@media (prefers-reduced-motion:reduce) { .ag-starups > .ag-star-wait {animation:none !important;} }
 .ag-tray-title {display:flex;align-items:center;flex-wrap:wrap;gap:2px 7px;}
 .ag-starup-badge {padding:0 6px;border-radius:8px;border:1.5px solid var(--ink);background:#7080e6;color:#fff;font-size:14px;line-height:1.3;}
 .ag-lucky {color:#9a6410;font-size:14px;}
@@ -996,14 +976,11 @@ html, body {
   #ui .ag-skill.urgent {outline:4px solid #be482f;}
   #ui .ag-sell.holding::before {animation:none !important;background:#e9a073;}
 }
-/* v3 star reel results (ui/stars.js): a family trait (특성) lands teal, a jackpot (대박) keeps its gold reel with a dark
-   caption; with flashes turned off the landing and the waiting chip hold still (reduced motion already stops them). */
-.ag-star-reel.landed.trait .ag-star-window {background:#3d9a86;}
-.ag-star-reel.landed.jackpot .ag-star-caption {color:#5a3206;}
-.ag-no-flash .ag-star-reel.landed, .ag-no-flash .ag-starups > .ag-star-wait {animation:none;}
-
-/* The paid reel belongs to the field. The bottom sheet and movement keep their input. */
-.ag-star-reel.field {
+/* The star reel (ui/stars.js) lies on the field, over the world: the bottom sheet and movement keep their input. Blue-violet,
+   apart from the gold of lucky stars (행운 ★) and of the supply slot. A family trait (특성) lands teal, a jackpot (대박) gold;
+   with flashes turned off the waiting chip holds still (reduced motion already stops it). */
+.ag-no-flash .ag-starups > .ag-star-wait {animation:none;}
+.ag-star-reel {
   position:absolute; z-index:14; left:50%; top:max(var(--safe-t),16dvh); transform:translateX(-50%);
   width:min(300px,calc(100% - 20px)); min-height:138px; padding:8px 10px;
   display:grid; justify-items:center; align-content:center; gap:4px; text-align:center;
@@ -1011,28 +988,31 @@ html, body {
   background:rgba(35,38,75,.83); box-shadow:0 3px 0 #26294f88,0 6px 20px #17243b44;
   pointer-events:none;
 }
-.ag-star-reel.field .ag-star-num {font-size:15px;background:transparent;border:0;color:#d7ddff;}
-.ag-star-reel.field .ag-star-window {font-size:38px;background:#414571;}
-.ag-star-reel.field .ag-star-caption {font-size:21px;color:#fff;}
+.ag-star-num {padding:0 6px;font-size:15px;line-height:1.35;color:#d7ddff;}
+.ag-star-window {font-size:38px;position:relative;width:3em;height:1em;overflow:hidden;border-radius:7px;background:#414571;}
+.ag-star-window::after {content:'';position:absolute;inset:0 1em;border-inline:1.5px solid #f1f3ff;
+  box-shadow:-1em 0 #2c306a99,1em 0 #2c306a99;background:#ffffff22;}
+.ag-star-strip {display:flex;}
+.ag-star-strip .ag-art {flex:none;width:1em;height:1em;padding:1px;}
+.ag-star-caption {font-size:21px;color:#fff;white-space:normal;word-break:keep-all;line-height:1.15;}
 .ag-star-detail {font-size:16px;line-height:1.15;color:#dce5ff;}
-.ag-star-reel.field.landed {animation:none;}
-.ag-star-reel.field.trait .ag-star-window {background:#387269;}
-.ag-star-reel.field.landed.jackpot {background:rgba(83,51,21,.88);border-color:#ffdc70;}
-.ag-star-reel.field.landed.jackpot .ag-star-caption {color:#fff;}
-.ag-star-reel.field.jackpot :is(.ag-star-num,.ag-star-detail) {color:#ffe797;}
-.ag-star-reel.field.jackpot .ag-star-window {background:#976921;}
+.ag-star-reel.trait .ag-star-window {background:#387269;}
+.ag-star-reel.landed.jackpot {background:rgba(83,51,21,.88);border-color:#ffdc70;}
+.ag-star-reel.landed.jackpot .ag-star-window::after {box-shadow:none;inset:0;border:1px solid #ffe08b;}
+.ag-star-reel.jackpot :is(.ag-star-num,.ag-star-detail) {color:#ffe797;}
+.ag-star-reel.jackpot .ag-star-window {background:#976921;}
 .ag-star-flight {position:absolute;z-index:15;left:0;top:0;pointer-events:none;color:#e8e2ff;font-size:33px;
   line-height:1;text-shadow:0 1px 3px #453977,0 0 6px #978bff;}
 #ui .ag-branch[aria-pressed="true"] {outline:2px solid #564783;outline-offset:-3px;}
 @media (orientation:landscape) and (max-height:500px) {
-  #ui.ag-boss-visible .ag-star-reel.field {top:auto;bottom:calc(var(--safe-b) + 5px);}
+  #ui.ag-boss-visible .ag-star-reel {top:auto;bottom:calc(var(--safe-b) + 5px);}
   .ag-game.ag-reel-visible .ag-barn-pill {
     position:absolute;left:calc(50% - 140px);top:0;transform:translateX(-100%);min-height:34px;padding:3px 6px;
   }
-  .ag-star-reel.field {width:min(264px,calc(100% - 20px));min-height:112px;top:max(var(--safe-t),2dvh);padding:4px 8px;gap:2px;}
-  .ag-star-reel.field .ag-star-window {font-size:32px;}
-  .ag-star-reel.field .ag-star-caption {font-size:18px;}
-  .ag-star-detail,.ag-star-reel.field .ag-star-num {font-size:14px;}
+  .ag-star-reel {width:min(264px,calc(100% - 20px));min-height:112px;top:max(var(--safe-t),2dvh);padding:4px 8px;gap:2px;}
+  .ag-star-window {font-size:32px;}
+  .ag-star-caption {font-size:18px;}
+  .ag-star-detail,.ag-star-num {font-size:14px;}
 }
 @media (prefers-reduced-motion:reduce) {
   .ag-star-flight {display:none;}

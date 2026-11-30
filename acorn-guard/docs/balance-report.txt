@@ -1,3 +1,337 @@
+BALANCE-3.0.12 · 2026-11-30 · gameplay commit 7514e4c (the full simulation and balance pass, stages 1-20)
+
+Commands, from acorn-guard/ (AG_WORKERS=2, one measurement at a time):
+  node tools/stage-check.mjs --snap --chapters=1-20 --profiles=normal,good,lazy,carry --json=...   the before (c9a5904) and after tables
+  node tools/practice-receipts.mjs --write                    re-records src/data/practice-kills.js from a continuous run (new tool, 40 s)
+  node tools/stage-check.mjs --snap --record                  tools/stage-snapshots.json, stages 1-20 (2 minutes)
+  node tools/strategy-probe.mjs --seeds=3 --chapters=1-10     the controls; bad-sites is new, the scripted policies run again
+  node tools/fun-metrics.mjs --skill=all --seeds=3            continuous campaigns; counts crates, tiers, acorn prizes, the buffs at each clear
+  node tools/slot-report.mjs --chapters=1-20 --seeds=2        the slot and the pairings' share of damage (new tool)
+  node tests/run.mjs (455 pass), node tools/validate-data.mjs (PASS), npx vite build, tests/smoke.mjs
+
+The instruments. stage-check plays one stage per sample from a practice board (the stages before it rehearsed from a table of kills and
+income), two fixed seeds. normal is the normal bot with its luck, good the expert with every jackpot off, lazy and carry the careless
+players. fun-metrics and the probe play continuous campaigns from stage 1. A barn median over two seeds is a boss leak or none (a leaking
+mole king takes 52 barn, the king beetle 80, the boar 38), so 100, 74 (one seed leaked), 48 and 20 are what comes up: a stage window is a
+count of boss leaks, not a band.
+
+1. BEFORE (3.0.11, c9a5904, measured with its stale snapshots; the two digest tests fail on them by design)
+Normal barn median by stage: 100 97 48 48 48 48 48 20 | 100 74 72 100 74 74 100 74 40 74 48 9. Stage 1 and 2 sit outside their windows
+(80-95, 45-75: the normal bot took no bite at 1 and 2); good: 81 74 48 48 48 48 48 20 | 100 48 46 100 100 48 100 48 44 44 48 14.
+Stage  Profile   Clear   Kills/min  Peak     HP1     HP2  Median  Minutes  Pressure   Growth
+    1  normal   2/2        288.51   145     100     100     100     4.42      6.27         
+    1  good     2/2        281.65   134     100      62      81     4.53                   
+    1  lazy     2/2        282.26   149      62      62      62     4.52                   
+    2  normal   2/2        323.83    80     100      94      97     4.22      9.23   +47.2%
+    2  good     2/2        319.07    90     100      48      74     4.28                   
+    2  lazy     2/2        315.63   114      44      48      46     4.52                   
+    2  carry    2/2         305.5   125      31      32    31.5     4.43                   
+    3  normal   2/2        438.01   143      48      48      48     3.96     13.21   +43.1%
+    3  good     2/2        457.55   189      48      48      48     3.97                   
+    3  lazy     2/2        415.83   130      47      18    32.5     4.18                   
+    3  carry    2/2        442.01   148      18      18      18     4.21                   
+    4  normal   2/2         389.5   193      48      48      48     4.27     16.65     +26%
+    4  good     2/2        368.76   219      48      48      48     4.32                   
+    4  lazy     2/2        363.15   191      48      31    39.5     4.55                   
+    5  normal   2/2        397.57   136      48      48      48     4.21     21.23   +27.5%
+    5  good     2/2         435.2   188      48      48      48     4.15                   
+    5  lazy     2/2        389.56   176      48      48      48     4.46                   
+    6  normal   2/2        431.13   183      48      48      48     4.34     25.45   +19.9%
+    6  good     2/2        449.28   262      48      48      48     4.34                   
+    6  lazy     1/2        452.47   298      48       0      24     3.22                   
+    7  normal   2/2        418.05   297      48      48      48     4.82     29.19   +14.7%
+    7  good     2/2        369.03   273      48      48      48     4.88                   
+    7  lazy     1/2        448.13   300      35       0    17.5     3.96                   
+    8  normal   2/2        489.79   300      20      20      20     4.36     33.17   +13.6%
+    8  good     2/2        539.95   300      20      20      20     4.07                   
+    8  lazy     1/2        525.77   300      20       0      10     3.54                   
+    9  normal   2/2         517.1   298     100     100     100     4.13     34.52    +4.1%
+    9  good     2/2        407.99   241     100     100     100     4.49                   
+    9  lazy     0/2        450.66   299       0       0       0     4.32                   
+   10  normal   2/2        495.51   278      48     100      74     4.09     32.31    -6.4%
+   10  good     2/2        515.82   298      48      48      48     4.09                   
+   10  lazy     2/2           447   300      48      28      38     4.66                   
+   11  normal   2/2         389.9   297     100      45    72.5     5.03      31.2    -3.4%
+   11  good     2/2        363.64   272      44      48      46     5.28                   
+   11  lazy     0/2        471.58   300       0       0       0     3.16                   
+   12  normal   2/2        461.46   261     100     100     100     3.95     35.71   +14.5%
+   12  good     2/2        417.34   262     100     100     100     4.49                   
+   12  lazy     2/2         414.3   300       1       1       1     5.06                   
+   13  normal   2/2        580.48   298     100      48      74     3.76     36.65    +2.6%
+   13  good     2/2        562.06   244     100     100     100     3.86                   
+   13  lazy     2/2        461.48   300      48      48      48      4.9                   
+   14  normal   2/2        396.36   299     100      48      74        5     33.57    -8.4%
+   14  good     2/2        377.98   300      48      48      48     5.24                   
+   14  lazy     0/2        522.46   300       0       0       0     3.36                   
+   15  normal   2/2        441.88   279     100     100     100     4.31     36.08    +7.5%
+   15  good     2/2        411.79   293     100     100     100     4.63                   
+   15  lazy     2/2         381.3   300       7      30    18.5     4.98                   
+   16  normal   2/2        542.97   300     100      48      74     4.16     37.64    +4.3%
+   16  good     2/2        534.81   300      48      48      48     4.36                   
+   16  lazy     2/2        430.98   300      46      36      41     5.03                   
+   17  normal   2/2        416.15   300      37    43.5   40.25      5.1     37.56    -0.2%
+   17  good     2/2        412.23   300      40      48      44     5.29                   
+   17  lazy     0/2        460.55   300       0       0       0      4.5                   
+   18  normal   2/2         458.6   300     100      48      74     4.65     38.37    +2.2%
+   18  good     2/2        430.03   300      40      48      44     4.72                   
+   18  lazy     0/2        455.14   300       0       0       0     4.31                   
+   19  normal   2/2        501.38   300      48      48      48     4.48     40.81    +6.4%
+   19  good     2/2         473.3   300      48      48      48     4.75                   
+   19  lazy     1/2        440.18   300       0      46      23     5.29                   
+   20  normal   2/2         489.1   300       9       9       9     4.57     40.19    -1.5%
+   20  good     2/2        503.15   300      13      14    13.5     4.58                   
+   20  lazy     0/2        654.68   300       0       0       0     2.48                   
+Continuous campaigns before (fun-metrics, 2 seeds): normal, good and lazy bots all cleared every campaign with zero losses and zero
+retries, and from stage 8 on ended every stage at barn 100 (normal at stage 1-2 too). The supply slot's buffs are why, see 3d.
+
+2. AFTER (the recorded snapshots, tools/stage-snapshots.json, 40 normal samples with good, lazy and the two lazy handoffs)
+Every gate PASS, validate-data PASS, snapshot minutes 87.81 (target 71-119.5), most animals at once 300 (the field limit).
+Normal barn median by stage: 81 48 48 48 48 48 48 20 | 48 74 38 48 74 48 48 100 74 74 100 20 (stage 1 is one boar leak in two seeds; 2-7 the
+visiting or finale leader leaks in both; 8 the king beetle takes 80; 9-20 are bitten in ten of twelve, mean 62, and no normal sample is lost).
+Good: 62 48 43 48 48 48 48 16 | 9 48 18 10 74 41 29 48 47 29 48 19: the jackpot-free expert clears both seeds of every stage but one
+(stage 11, seed 1, the three-leader stage, is lost; both seeds of stage 20 clear with barn 17 and 20).
+Late curve gates (targets.mjs): normal untouched in 2 of 12 (limit 5), late barn mean 62 (limit 80), good lost 1 of 24 samples (limit 3).
+Stage  Profile   Clear   Kills/min  Peak     HP1     HP2  Median  Minutes  Pressure   Growth
+    1  normal   2/2        282.44   145     100      62      81     4.52      6.66         
+    1  good     2/2        281.43   134      62      62      62     4.53                   
+    1  lazy     2/2        282.26   149      62      62      62     4.52                   
+    2  normal   2/2         318.4    83      48      48      48      4.4     11.65   +74.9%
+    2  good     2/2        318.55    89      48      48      48     4.37                   
+    2  lazy     2/2        315.31   100      46      48      47     4.42                   
+    2  carry    1/2        314.29   141       0      32      16     4.36                   
+    3  normal   2/2         470.4   133      48      48      48      3.8     13.96   +19.8%
+    3  good     2/2        461.47   151    37.5      48   42.75     3.84                   
+    3  lazy     2/2         426.7   146      48      48      48     4.01                   
+    3  carry    2/2        435.99   170      18      18      18     4.09                   
+    4  normal   2/2        407.03   149      48      48      48     3.92     16.92   +21.2%
+    4  good     2/2        401.91   174      48      48      48     4.27                   
+    4  lazy     2/2        343.49   198      48      48      48     4.61                   
+    5  normal   2/2        438.66   127      48      48      48     3.97     23.52     +39%
+    5  good     2/2        422.25   151      48      48      48     3.96                   
+    5  lazy     2/2        400.07   161      48       1    24.5     4.17                   
+    6  normal   2/2        453.26   163      48      48      48     4.13     26.97   +14.7%
+    6  good     2/2        461.05   261      48      48      48      4.4                   
+    6  lazy     1/2        403.18   243      48       0      24     3.66                   
+    7  normal   2/2        420.98   272      48      48      48     4.84     31.69   +17.5%
+    7  good     2/2        378.93   277      48      48      48     4.86                   
+    7  lazy     0/2           413   300       0       0       0     4.32                   
+    8  normal   2/2         558.6   300      20      20      20     3.61     49.74     +57%
+    8  good     2/2        581.29   300      20      11    15.5     3.56                   
+    8  lazy     0/2        616.67   300       0       0       0     3.09                   
+    9  normal   2/2        384.14   219      48      48      48     4.82     44.58   -10.4%
+    9  good     2/2        378.19   227       7      10     8.5     4.98                   
+    9  lazy     0/2        402.92   300       0       0       0     4.11                   
+   10  normal   2/2        519.12   209     100      48      74      3.9     43.02    -3.5%
+   10  good     2/2        465.07   257      48      48      48     4.35                   
+   10  lazy     2/2        411.02   300      27      21      24      4.9                   
+   11  normal   2/2        369.48   248      48      28      38     5.28     45.21    +5.1%
+   11  good     1/2        414.09   299       0      36      18     5.02                   
+   11  lazy     0/2        436.18   300       0       0       0      3.4                   
+   12  normal   2/2        393.77   218      48      48      48     4.87      45.7    +1.1%
+   12  good     2/2        393.41   272      10      10      10     4.88                   
+   12  lazy     1/2        412.96   300       1       0     0.5     4.89                   
+   13  normal   2/2        586.56   233     100      48      74     3.81      45.1    -1.3%
+   13  good     2/2        556.57   298     100      48      74      4.2                   
+   13  lazy     1/2        459.46   300      44       0      22     4.58                   
+   14  normal   2/2        382.23   282      47      48    47.5     5.47     44.74    -0.8%
+   14  good     2/2        398.28   300      42      39    40.5     5.38                   
+   14  lazy     0/2        416.78   300       0       0       0     4.51                   
+   15  normal   2/2        403.43   214      48      48      48     5.15     44.41    -0.7%
+   15  good     2/2        422.92   300      48      10      29     4.84                   
+   15  lazy     1/2         407.3   300      10       0       5     4.66                   
+   16  normal   2/2        596.56   214     100     100     100     3.76     47.25    +6.4%
+   16  good     2/2        508.28   288      48      48      48     4.27                   
+   16  lazy     2/2        451.22   300      48      30      39      4.8                   
+   17  normal   2/2        400.95   300     100      48      74     5.37     46.32      -2%
+   17  good     2/2        414.51   300      48      46      47     5.21                   
+   17  lazy     1/2        412.88   300      23       0    11.5     5.31                   
+   18  normal   2/2        418.08   178     100      48      74      4.9     47.77    +3.1%
+   18  good     2/2        422.96   265      48      10      29     4.85                   
+   18  lazy     1/2        412.52   300      10       0       5     4.74                   
+   19  normal   2/2        676.42   204     100     100     100     3.67     49.58    +3.8%
+   19  good     2/2        573.21   298      48      48      48     4.31                   
+   19  lazy     2/2        529.77   300      48      48      48     4.78                   
+   20  normal   2/2        644.76   269      20      20      20     3.64     53.27    +7.4%
+   20  good     2/2        565.01   300      17      20    18.5     4.03                   
+   20  lazy     1/2        595.53   300       5       0     2.5     3.81                   
+
+3. WHAT MOVED AND WHY
+a. The practice boards (src/game/practice.js, src/data/practice-kills.js, tools/practice-receipts.mjs). A board for stage N rehearses
+   stages 1-N-1 by crediting a table of kills per wave. The table was recorded before the 3.0.7-3.0.9 wave changes and counted base bounty
+   only: at stage 8 the board held 45k acorns of income against 88k in a continuous run of the same bot (51%), so every stage check
+   measured a poor player. The table, the per-stage income allowances (75% of the run's mean income, jackpot-free boards only), a lift for
+   what a run earns beyond base bounty (call bonuses, loot recoveries, crate acorns: practiceLift 1.15) and the supply buffs the run
+   holds at each stage are now recorded from a continuous twenty-stage run of the good bot with jackpots off (seeds 1 and 2; a lost wave
+   is retried like a player does, three retries abort the recording). Stages 9-20 have rows of their own (before they replayed the rows
+   of stages 5-7). The boards now hold about 72% of that run's income at stages 3-19 and its buffs, a deliberate floor.
+b. Stages 1-8 (src/data/tuning.js), multiples of the 3.0.11 values. Richer boards need tougher bosses for the normal bot to leak them in
+   both seeds: finale bosses stage 1 boar x1.2, 2 mole king x2.4, 3 crow king x1.25, 5 pair x2.1, 7 trio x1.7; visiting leaders 4 mole king
+   x1.25, 6 x1.3, 7 crow king x1.7, 8 king beetle x3.1. Regular animals: stage 3 x1.25, 4 x1.08, 6 x1.22, 7 x1.15, 8 x1.5, which keeps the
+   pressure index (scheduled HP a minute per acorn of army) 10% above the stage before: 6.7 11.7 14.0 16.9 23.5 27.0 31.7 49.7.
+c. Stages 9-20 (src/data/late.js). The constant x1.16 a stage is now 1 + 0.24 d + 0.0133 d^2 times stage 8's hit points (d = stage - 8;
+   stage 20 x5.8, stage 8 itself carries 1.5x its old regular hit points). Why a quadratic: a board's army grows with the stage income,
+   which is about linear, so the army relative to stage 8 is 1 + 0.25 d + 0.0125 d^2 (2.2x at stage 12, 3.8x at 16, 5.9x at 20) and a
+   constant rate fell behind it until stage 16: the normal bot kept barn 100 on 9, 12, 15 and 20 and was bitten only by a leaking mole
+   king elsewhere. The stage-5 pair (boar and mole king), the easiest finale, is lifted x1.25 in the stages that replay it (9, 12, 15, 18).
+   Pressure in the late stages is level to slightly rising: 44.6 43.0 45.2 45.7 45.1 44.7 44.4 47.3 46.3 47.8 49.6 53.3 (stage 9 sits 10%
+   under stage 8, whose own hit points are the baseline; the gate allows 20%).
+   The fodder cap in storyHealth stays as it is: mice, ants and butterflies are 0.3% of a stage's scheduled hit points at stage 8 and
+   0.1% at 20, so lifting it moves nothing.
+   Candidates, 6 seeds (1-6) of stages 9-20 on the same boards (hpStep/hpCurve/pairLift, at a stage-8 base of 5.3-5.6; the chosen
+   0.24/0.0133 at base 6.3 has the same absolute hit points as the 0.27/0.015 row):
+     0.26/0.0145         good lost 3 of 72 samples (4%)    normal untouched in 44% of the samples
+     0.27/0.015          good lost 4 of 72 (6%)            normal untouched 51%
+     0.27/0.015 + 1.25   good lost 6 of 72 (8%)            normal untouched 39%     <- chosen
+     0.28/0.0155         good lost 10 of 72 (14%)          normal untouched 33%
+     0.30/0.017          good lost 9 of 72 (12%)           normal untouched 22%
+     0.34/0.02           the continuous good run loses a stage three times: nothing to record
+   The two bots differ in luck far more than in skill: at the same boards the normal bot is untouched about as often as the good bot is
+   lost, so no single knob bites the normal bot at 12-16 without failing the good bot at 17-20. The late gates therefore judge the curve
+   (untouched share, mean barn, losses over the 24 good samples) and not a window per stage.
+d. The supply slot (SLOT.cap in src/data/constants.js). The same twenty-stage campaign with the old caps (damage +50%, speed +30%, reach
+   +3 m, which a run holds by stage 12-16) ended every stage from 12 on at barn 100 for every bot, and with no crate buffs at all it bit at
+   every stage and needed retries at 11, 14, 15, 17, 18 and 20: the slot decided the late game, so the caps are halved to damage +25%,
+   speed +15%, reach +1.5 m (a run holds them by stage 10-15) and the boards carry the buffs a run holds. The size of one draw (+5% damage,
+   +5% speed, +0.5 m, three 20% discounts), the crate cadence (90-140 s) and the table weights are the owner's numbers and stay. A save
+   made at 3.0.9-3.0.11 may carry up to the old caps; it is trimmed on load (SLOT.legacyCap).
+e. Tools. strategy-probe's scripted policies stopped on the first run (the Lv3 branch press needs the Lv4 acorns since 3.0.7) and now
+   wait for them; new control bad-sites; the late checks. fun-metrics counts crates and records the buffs at each clear. stage-check's
+   duration gate reads the pair's median (one seed of stage 8 ended 15 s early), targets.mjs holds the late gates.
+
+4. CONTROLS (PT-31), strategy-probe, 3 seeds, continuous campaigns, stages 1-10; a failed stage = its wave was lost six times
+Control                 seed1                    seed2                    seed3
+hero-only              fails stage 1 (0 cleared, 6 losses) fails stage 1 (0 cleared, 6 losses) fails stage 1 (0 cleared, 6 losses)
+cannon-only            fails stage 1 (0 cleared, 6 losses) fails stage 1 (0 cleared, 6 losses) fails stage 1 (0 cleared, 6 losses)
+sling-only             fails stage 1 (0 cleared, 6 losses) fails stage 1 (0 cleared, 6 losses) fails stage 1 (0 cleared, 6 losses)
+single-tower           fails stage 4 (3 cleared, 8 losses) fails stage 2 (1 cleared, 6 losses) fails stage 2 (1 cleared, 6 losses)
+mono-sling             fails stage 2 (1 cleared, 6 losses) fails stage 2 (1 cleared, 6 losses) fails stage 2 (1 cleared, 6 losses)
+mono-cannon            fails stage 1 (0 cleared, 6 losses) fails stage 1 (0 cleared, 6 losses) fails stage 1 (0 cleared, 6 losses)
+mono-trap              fails stage 3 (1 cleared, 6 losses) fails stage 3 (1 cleared, 6 losses) fails stage 3 (1 cleared, 6 losses)
+mono-fountain          fails stage 3 (1 cleared, 6 losses) fails stage 3 (1 cleared, 6 losses) fails stage 3 (1 cleared, 6 losses)
+mono-hive              fails stage 4 (1 cleared, 7 losses) fails stage 5 (2 cleared, 12 losses) fails stage 3 (0 cleared, 6 losses)
+mono-shroom            fails stage 4 (0 cleared, 6 losses) fails stage 4 (0 cleared, 6 losses) fails stage 4 (0 cleared, 6 losses)
+mono-mirror            fails stage 5 (0 cleared, 6 losses) fails stage 5 (0 cleared, 6 losses) fails stage 5 (0 cleared, 6 losses)
+mono-sling-mix         fails stage 1 (0 cleared, 6 losses) fails stage 1 (0 cleared, 6 losses) fails stage 1 (0 cleared, 6 losses)
+mono-cannon-mix        fails stage 1 (0 cleared, 6 losses) fails stage 1 (0 cleared, 6 losses) fails stage 1 (0 cleared, 6 losses)
+mono-trap-mix          fails stage 3 (1 cleared, 6 losses) fails stage 3 (1 cleared, 6 losses) fails stage 3 (1 cleared, 6 losses)
+mono-hive-mix          fails stage 5 (2 cleared, 11 losses) fails stage 4 (1 cleared, 7 losses) fails stage 5 (2 cleared, 8 losses)
+mono-shroom-mix        fails stage 4 (0 cleared, 6 losses) fails stage 4 (0 cleared, 6 losses) fails stage 4 (0 cleared, 6 losses)
+mono-mirror-mix        fails stage 5 (0 cleared, 6 losses) fails stage 5 (0 cleared, 6 losses) fails stage 5 (0 cleared, 6 losses)
+mono-sling+sup         fails stage 1 (0 cleared, 6 losses) fails stage 1 (0 cleared, 6 losses) fails stage 1 (0 cleared, 6 losses)
+mono-cannon+sup        fails stage 1 (0 cleared, 6 losses) fails stage 1 (0 cleared, 6 losses) fails stage 1 (0 cleared, 6 losses)
+mono-trap+sup          fails stage 3 (1 cleared, 6 losses) fails stage 3 (1 cleared, 6 losses) fails stage 3 (1 cleared, 6 losses)
+mono-hive+sup          fails stage 5 (2 cleared, 7 losses) fails stage 6 (3 cleared, 7 losses) fails stage 4 (1 cleared, 10 losses)
+mono-shroom+sup        fails stage 4 (0 cleared, 6 losses) fails stage 4 (0 cleared, 6 losses) fails stage 4 (0 cleared, 6 losses)
+mono-mirror+sup        fails stage 5 (0 cleared, 6 losses) fails stage 5 (0 cleared, 6 losses) fails stage 5 (0 cleared, 6 losses)
+wide-lv1               fails stage 2 (1 cleared, 6 losses) fails stage 2 (1 cleared, 6 losses) fails stage 2 (1 cleared, 6 losses)
+tall                   fails stage 1 (0 cleared, 6 losses) fails stage 1 (0 cleared, 6 losses) fails stage 1 (0 cleared, 6 losses)
+misplaced              clears 10, 0 losses, barn 100 clears 10, 0 losses, barn 48 clears 10, 1 losses, barn 48
+bad-sites              fails stage 2 (1 cleared, 6 losses) fails stage 2 (1 cleared, 6 losses) clears 10, 7 losses, barn 100
+no-sling               fails stage 1 (0 cleared, 6 losses) clears 10, 8 losses, barn 27 clears 10, 7 losses, barn 44
+no-cannon              clears 10, 1 losses, barn 100 clears 10, 0 losses, barn 100 clears 10, 0 losses, barn 48
+no-trap                clears 10, 0 losses, barn 100 clears 10, 0 losses, barn 100 clears 10, 5 losses, barn 48
+no-hive                clears 10, 0 losses, barn 100 clears 10, 0 losses, barn 100 clears 10, 0 losses, barn 100
+no-shroom              clears 10, 0 losses, barn 100 clears 10, 0 losses, barn 100 clears 10, 0 losses, barn 100
+no-mirror              clears 10, 0 losses, barn 48 clears 10, 0 losses, barn 100 clears 10, 0 losses, barn 100
+mixed                  clears 10, 0 losses, barn 48 clears 10, 0 losses, barn 100 clears 10, 0 losses, barn 48
+hint-follower          fails stage 5 (4 cleared, 11 losses) clears 10, 3 losses, barn 48 clears 10, 11 losses, barn 48
+newbie-turtle          fails stage 2 (1 cleared, 7 losses) fails stage 2 (1 cleared, 7 losses) fails stage 2 (1 cleared, 7 losses)
+newbie-wanderer        clears 10, 3 losses, barn 48 fails stage 6 (5 cleared, 8 losses) fails stage 5 (4 cleared, 6 losses)
+   Gates (all PASS): cannon-only fails by stage 2; single-tower, sling-only, hero-only by 5; every branch of every mono family by 10 (they
+   all fail by 6: sling 2, cannon 1, trap 3, fountain 3, hive 3-6, shroom 4, mirror 5); the mixed bot clears all ten (barn 48/100/48);
+   bad-sites loses at least a fifth of the mixed bot's barn total and fails or loses a stage three times by 10: two seeds fail stage 2,
+   the third loses stage 2 three times and then runs on 17-48 barn to stage 9; misplaced (the wrong tower on the right site) costs barn
+   (4-48 at stages 5-9) but never a stage. Stage 1 is forgiving: the newcomer hint-follower clears it first try on 5 of 5 seeds, stage 2
+   punishes a hand-off that did not build (newbie-turtle fails stage 2 on 3 of 3).
+   Open: taking one family away from the normal bot (no-hive, no-shroom, no-mirror) costs nothing measurable (it builds its stand-in), the
+   aggregate checks FAIL as before (no-cannon and no-trap now pass); the controls above are the PT-31 list and pass.
+
+5. FUN NUMBERS (continuous campaigns, fun-metrics; 2 seeds before, 3 after; per stage, medians; barn %, kills a minute, minutes, losses)
+# fun/base.json seeds 2
+normal cleared Y/Y losses 0/0 minutes 79.7/70.9
+  barn    100 100 48 74 74 74 74 100 100 100 100 100 100 100 100 100 100 100 100 100
+  kills/m 297 354 454 460 445 473 422 612 483 629 444 508 756 498 562 674 537 559 705 766
+  minutes 4.3 4.2 4 3.7 3.8 4.1 4.5 3.5 4 3.4 4.6 3.6 3.2 4.1 3.4 3.2 3.9 3.5 3.3 3
+  losses  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+good cleared Y/Y losses 0/0 minutes 73.3/78.1
+  barn    81 100 48 74 100 74 100 100 100 100 100 100 100 100 100 100 100 100 100 100
+  kills/m 284 345 436 436 474 465 425 553 496 587 466 505 750 500 553 766 526 628 707 793
+  minutes 4.5 4.1 4 3.8 3.7 4 4.6 3.7 3.9 3.6 4.4 3.6 3.1 4 3.4 3.2 4.1 3.6 3.3 3
+  losses  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+lazy cleared Y/Y losses 0/0 minutes 75.9/75.3
+  barn    62 72 33 48 48 48 74 100 100 100 100 100 100 100 100 100 100 100 100 100
+  kills/m 283 315 418 436 410 491 392 604 475 665 450 518 667 507 586 719 496 587 741 912
+  minutes 4.5 4.3 4.2 3.8 4.1 4 4.9 3.4 4.1 3.2 4.4 3.7 3.1 4 3.5 3.1 4 3.5 3.1 2.7
+  losses  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+# fun/final.json seeds 3
+normal cleared Y/Y/Y losses 0/0/0 minutes 87.2/81.2/89.7
+  barn    100 48 48 48 48 48 48 20 48 48 48 48 100 100 100 100 100 100 100 100
+  kills/m 287 320 472 461 434 490 433 574 385 552 382 405 562 382 433 615 422 423 657 690
+  minutes 4.5 4.4 3.8 3.7 4 4 4.7 3.8 5 4.1 5.6 5 4 5.5 4.9 3.5 4.9 4.7 3.4 3.2
+  losses  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+good cleared Y/Y/Y losses 0/0/0 minutes 86.2/93.1/87.8
+  barn    62 48 48 48 48 48 48 20 10 48 48 48 100 100 100 100 100 100 100 20
+  kills/m 283 327 445 423 435 447 415 479 365 525 409 356 537 429 443 608 421 421 659 657
+  minutes 4.5 4.3 3.9 3.8 4 4.2 4.8 4.2 5 4.3 5.4 5.2 3.9 5 5.1 3.6 5.1 4.7 3.6 3.4
+  losses  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+lazy cleared Y/Y/N losses 5/2/6 minutes 97.2/91.3/29
+  barn    62 46 18 48 29 38 39 6 10 38 47 29 74 48 9 48 43 29 74 60
+  kills/m 282 315 422 460 435 438 409 530 422 519 323 393 582 309 460 605 355 466 614 679
+  minutes 4.5 4.4 4.1 3.7 4.1 4.2 4.6 4.1 4.7 4.3 7.1 5.7 3.8 8 4.6 3.7 6.7 4.5 3.6 3.7
+  losses  0 0 0 0 6 0 0 0 0 0 2 1 0 2 0 0 1 0 0 1
+   Normal campaigns last 81-90 minutes (before 71-80). The lazy bot loses 13 waves over three campaigns and one stops at 5 losses.
+
+6. THE SLOT (slot-report on the practice boards, normal bot, 2 seeds; the buff columns include the buffs the board starts with)
+   A board sees 2.3 crates a stage (2-3), opens 1.6 and loses 0.7. Of the opened ones 69% are normal, 24% big (sizes x2) and 6.5% jackpot.
+   Symbols over the opened crates: acorns 34%, fever 21%, discount 14.5%, barrage 10%, jackpot 6.5%, speed 6.5%, reach 6.5%, damage 1.6%
+   (a capped buff leaves the table, so past stage 8 the crates are acorns, fever, discount and barrage). Acorn prizes are 8.5% of a stage's
+   income on average (2,460 acorns; 0-22% by luck); in continuous campaigns one reaches 11,800 at stage 18.
+   Continuous campaigns, buffs at the end of stages 5 / 10 / 15 / 20: normal damage +15% / +25% / +25% / +25%, speed +15% from stage 4,
+   reach +0.5 / +1 / +1.5 / +1.5 m; the jackpot-free good bot damage +10% / +10% / +20% / +25%, speed +5% / +15%, reach 0 / +1 / +1.5 / +1.5 m.
+   46 crates dropped in a campaign, 16 expired unopened.
+stage  clr  min   crates(drop/open/lost)  tiers n/b/j   symbols acorns/dmg/rate/range/cheap/fever/ult/jackpot   acorns%inc   buffs dmg/rate/range/cheap   syn% of damage shock/shatter/sting/flip  any
+  1   2/2  4.52        2.5/2/0  1.5/0.5/0        0.5/0/0/0/0.5/1/0/0     2.4%            0/0/0/1              0/0/0/0      0
+  2   2/2   4.4          2/2/0  1.5/0.5/0    0.5/0/0.5/0/0.5/0.5/0/0     9.4%         0/0.08/0/0              0/0/0/0      0
+  3   2/2   3.8          2/2/0  1.5/0.5/0    0.5/0/0.5/0/0.5/0.5/0/0     5.5%       0/0.08/0.5/0            0/0/0.4/0    0.4
+  4   2/2  3.92      2/1.5/0.5    1/0.5/0      0.5/0/0.5/0/0/0.5/0/0    11.1%       0/0.08/0.5/0       12.8/0.9/4.5/0   18.1
+  5   2/2  3.97          2/1/1      1/0/0        0/0/0.5/0/0/0/0.5/0       0%       0/0.13/0.5/0       10.4/0.1/8.7/0   19.2
+  6   2/2  4.13          2/1/1      1/0/0        0.5/0/0/0/0.5/0/0/0     3.9%        0/0.1/0.5/0         12.8/2.3/6/0   21.1
+  7   2/2  4.84      2.5/1.5/1    1.5/0/0      0/0.5/0/0/0.5/0/0.5/0       0%    0.08/0.15/0.5/0         6.6/1/15.6/0   23.3
+  8   2/2  3.61          2/2/0      2/0/0    0.5/0/0/0.5/0.5/0.5/0/0     3.5%   0.05/0.15/0.75/0      10.8/2.1/15.4/0   28.3
+  9   2/2  4.82      2.5/1.5/1 0.5/0.5/0.5      0.5/0/0/0/0/0.5/0/0.5    16.3%   0.08/0.15/0.75/0      15.6/2.9/10.2/0   28.8
+ 10   2/2   3.9          2/1/1  0.5/0.5/0        0/0/0/0.5/0/0.5/0/0       0%      0.05/0.15/1/0       20.4/5.6/7.3/0   33.3
+ 11   2/2  5.28      2.5/1.5/1    1/0.5/0          0/0/0/0.5/0/1/0/0       0%   0.05/0.15/0.75/0      13.7/4.5/14.6/0   32.8
+ 12   2/2  4.87      3/2.5/0.5    2/0.5/0      1.5/0/0/0.5/0/0.5/0/0    17.1%    0.1/0.15/1.25/0      16.4/5.3/14.2/0   35.9
+ 13   2/2  3.81          2/1/1      1/0/0            1/0/0/0/0/0/0/0     6.8%       0.1/0.15/1/0        17.7/7/15.9/0   40.6
+ 14   2/2  5.47      3/1.5/1.5    0/1.5/0      0.5/0/0/0/0.5/0.5/0/0       8%     0.1/0.15/1/1.5      11.7/3.6/12.9/0   28.2
+ 15   2/2  5.15        3/1.5/1    1/0.5/0      0.5/0/0/0/0.5/0/0.5/0     4.8%     0.1/0.15/1/2.5      12.6/4.6/15.9/0   33.1
+ 16   2/2  3.76          2/1/1  0.5/0.5/0            1/0/0/0/0/0/0/0    10.9%    0.15/0.15/1.5/0      20.7/5.6/16.5/0   42.8
+ 17   2/2  5.37      3/1.5/1.5    0/0/1.5          0/0/0/0/0/0/0/1.5    21.7%    0.25/0.15/1.5/1      13.8/3.2/15.7/0   32.7
+ 18   2/2   4.9      2.5/2/0.5      1/1/0            1/0/0/0/0/0/1/0    12.7%     0.2/0.15/1.5/0      15.2/3.7/18.5/0   37.5
+ 19   2/2  3.67      2/1.5/0.5    1.5/0/0      0.5/0/0/0/0.5/0/0.5/0       4%     0.2/0.15/1.5/0      16.4/9.6/18.1/0   44.1
+ 20   2/2  3.64      2/1.5/0.5    1.5/0/0          1/0/0/0/0/0.5/0/0     8.2%     0.2/0.15/1.5/0      16.3/3.5/25.1/0     45
+extra damage a pairing adds on its flagged hits: shock +50% (the card adds more), shatter +50%; sting and flip depend on the armour that was there.
+   Pairings, share of all tower damage dealt by hits a pairing strengthened (boards, normal bot, all twenty stages): shock (감전) 15.2%,
+   sting (벌 독침) 16.7%, shatter (깨짐) 4.7%, flip (뒤집기) 0.0% (a flipped animal's hits are tagged only where the hive's shred also
+   applies); 37% of the damage in all. Stages 4-8 see 18-28% of it, 9-20 28-45%: shock 7-21% from the stage a fountain and a mushroom share
+   a road, sting 5-25% (it grows with the armoured animals), shatter 1-10%. Shock and shatter add +50% on their hits (the cards more).
+
+7. WHAT STAYS OPEN
+   - Luck, not skill, decides the late game. The late gates read the boards, a floor: the jackpot-free expert has to finish. With its
+     luck on, the normal bot in a continuous campaign gets through stages 13-19 with a median of 100 (a seed or two leaks a mole king at 14 and 15) and ends stage 20 at 20, 100 or
+     100, so a real run with crates, jackpots and a richer income is easier than the boards from stage 13. If the owner finds 13-19 too
+     easy, lower the luck (STAR.jackpotStrength 3 to 2, the 0.4% 40x coin drop) before the animals' hit points: raising those fails the
+     jackpot-free good bot first (the 0.34/0.02 row above).
+   - Boards hold a bit under three quarters of a continuous run's income and its buffs (the smaller of two seeds). A richer board
+     (lift 1.4, allowance 90%, mean buffs) made the normal bot untouched on 12 of 12 late stages at the same hit points.
+   - The recorded numbers are two seeds: six seeds on the same boards lose the good bot in 8% of its late samples and leave the normal
+     bot untouched in 39% of them, so a re-record (node tools/practice-receipts.mjs --write, then stage-check --record) can flip a stage.
+   - The bots follow the garrison plan (two new sites a stage, 21 by stage 13, then upgrades and stars); a person who uses every open site
+     and chooses by the forecast is stronger than any bot here, so the boards are the bots' difficulty, not a human's.
+   - Real phone and real human measurements are still to do (TODO 1 and 3).
+
+========================================================================================================================
+
 BALANCE-FINAL · 2026-11-30 · gameplay commit 729ac3c
 
 1×, seeds 1 and 2, one stage per sample. The good bot plays with jackpot drops and tower jackpots disabled, including its opening. Carry starts with the complete save created by advancing the preceding independent lazy clear. The same seed plays each side of the handoff. An opening digest and cumulative income link the two records.

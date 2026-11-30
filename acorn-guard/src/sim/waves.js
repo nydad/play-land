@@ -301,7 +301,7 @@ export function complete(c) {
   if (s.phase==='chapterClear' || s.phase==='build' || w.latestIndex<0) return;
   let keep=0;
   for (const row of w.running) {
-    if (row.spawning || row.alive || row.reinforcements?.length) w.running[keep++]=row;
+    if (row.spawning || row.alive || row.reinforcements?.size) w.running[keep++]=row;
     else {
       const bonus=clearBonus(c,row.globalIndex);
       earnMoney(c, bonus); c.waveById.delete(row.globalIndex);

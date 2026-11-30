@@ -7,7 +7,8 @@ import { CHAPTERS } from '../src/data/chapters.js';
 import { WAVES } from '../src/data/waves.js';
 import { PERKS } from '../src/data/perks.js';
 import { ENEMY_INTRO, TIPS } from '../src/data/text.js';
-import { clearingFrame, FOV, PITCH } from '../src/view/framing.js';
+import { transformCue } from '../src/view/transform-cue.js';
+import { framingMode, clearingFrame, FOV, PITCH } from '../src/view/framing.js';
 import { MAP } from '../src/data/map.js';
 import { routes, coverage } from '../src/sim/world.js';
 import { ENDLESS, HIGH_GROUND, TRAP } from '../src/data/constants.js';
@@ -191,4 +192,29 @@ test('stage overview fits every open clearing, mouth and six-metre canopy on bot
       fits(tree.x,2.2,tree.z);
     }
   }
+});
+
+test('a boss interrupts either camera selection and returns to the selected view',()=>{
+  const s={phase:'wave',hero:{}},feel={level:0};
+  for(const overview of [true,false]) {
+    const rig={overview,bossTime:1};
+    assert.equal(framingMode(s,rig,feel),'boss');
+    rig.bossTime=0;
+    assert.equal(framingMode(s,rig,feel),overview?'overview':'follow');
+  }
+  assert.equal(framingMode({...s,phase:'victory'},{bossTime:1,overview:true},feel),'victory');
+});
+
+test('twenty transformations use stationary reduced-motion marks or at most three live bursts',()=>{
+  const marks=[],stars=[],rings=[];
+  const fx={transient:(...v)=>marks.push(v),sparkles:(...v)=>stars.push(v),ring:(...v)=>rings.push(v)};
+  const expires=new Float64Array(3);
+  for(let i=0;i<20;i++) transformCue(fx,i,1,true,i/100,expires);
+  assert.equal(marks.length,20);
+  assert.ok(marks.every(v=>v[0]==='marker'));
+  assert.equal(rings.length+stars.length,0);
+  for(let i=0;i<20;i++) transformCue(fx,i,1,false,i/100,expires);
+  assert.deepEqual([stars.length,rings.length],[3,3]);
+  transformCue(fx,0,0,false,0.65,expires);
+  assert.deepEqual([stars.length,rings.length],[4,4]);
 });

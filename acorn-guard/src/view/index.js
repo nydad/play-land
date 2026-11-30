@@ -6,6 +6,7 @@ import { TOWERS } from '../data/towers.js';
 import { Assets, RigBatches, towerStarHeight } from './art.js';
 import { PortableRigs } from './portable.js';
 import { FEEL, Feel, SHAKING_ABILITIES } from './feel.js';
+import { transformCue } from './transform-cue.js';
 import { Stage } from './renderer.js';
 import { CameraFollow, routesOf, sampleRoute } from './camera.js';
 import { Terrain } from './terrain.js';
@@ -65,6 +66,7 @@ export function createView(canvas, options = {}) {
     camera.zoom = Math.min(1.6, Math.max(0.75, camera.zoom * Math.exp(-pixels * 0.0015)));
   }
   canvas.addEventListener('wheel', wheel, { passive: false });
+  const transformExpires = new Float64Array(3);
   const pending = [],
     bossIds = new Set(),
     goldWaves = new Set(),
@@ -89,6 +91,7 @@ export function createView(canvas, options = {}) {
     gen = s.gen;
     needsReset = false;
     clock = 0;
+    transformExpires.fill(0);
     previewPlot = null;
     horn = null;
     logPlayback.rolls.clear();
@@ -341,8 +344,7 @@ export function createView(canvas, options = {}) {
         break;
       }
       case 'transform':
-        fx.ring(e.x,e.z,1.4,0xb4ef83,0.65);
-        fx.sparkles(e.x,0.8,e.z,14,1.4,false,0.6);
+        transformCue(fx,e.x,e.z,calm,clock,transformExpires);
         break;
       case 'hit': {
         const enemy = enemies.find(e.id) ?? locations.get(e.id);

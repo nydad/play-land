@@ -20,7 +20,7 @@ import { tickFever } from '../src/sim/luck.js';
 import { auras, info, model, wake } from '../src/sim/towers.js';
 import { todo } from '../src/sim/todo.js';
 import { perkCatalog, refresh } from '../src/sim/perks.js';
-import { terminalForest } from '../src/sim/_fixtures/forest.js';
+import { forest, terminalForest } from '../src/sim/_fixtures/forest.js';
 import { practiceSim } from '../src/game/practice.js';
 import { chapterBrief } from '../src/ui/briefing.js';
 
@@ -492,6 +492,24 @@ test('poison ticks deal damage without refreshing the direct hit flash or direct
   strike(c,e,1,'beam'); near(e.hitT,0);
 });
 
+test('a restored clock at the checkpoint ceiling still releases the extra butterfly and clears',()=>{
+  const data=structuredClone(forest);
+  data.WAVES=[[{groups:[group('caterpillar')]}]];
+  data.TUNING.chapterHpMul=[0.001];
+  const save=createSim({data}).save(), cp=save.checkpoints.wave;
+  cp.tick=2**40-1; cp.t=cp.tick*DT;
+  const sim=createSim({data,save}), events=[];
+  sim.cmd({type:'skipIntro'});
+  Object.assign(sim.state.hero,{x:-12,z:-7});
+  for (let i=0;i<1200 && sim.state.phase!=='victory';i++) {
+    sim.step(DT);
+    events.push(...sim.drainEvents());
+  }
+  assert.equal(events.filter(e=>e.type==='spawn' && e.origin==='transform').length,1);
+  assert.ok(events.some(e=>e.type==='waveClear'));
+  assert.equal(sim.state.phase,'victory');
+});
+
 test('a caterpillar changes in place and its extra butterfly leaves the same mouth later',()=>{
   const c=arena(), e=spawn(c,'caterpillar','W',1,false,24);
   strike(c,e,Math.ceil(e.hp),'beam'); deaths(c);
@@ -503,7 +521,7 @@ test('a caterpillar changes in place and its extra butterfly leaves the same mou
   for (c.tick=1;c.tick<60;c.tick++) releaseReinforcements(c,row,new Set());
   const arrival=c.events.find(ev=>ev.type==='spawn' && ev.enemy==='butterfly');
   const mouth=MAP.burrows.find(b=>b.pathId==='W');
-  assert.deepEqual([arrival.x,arrival.z],[mouth.x,mouth.z]);
+  assert.deepEqual([arrival.x,arrival.z,arrival.origin],[mouth.x,mouth.z,'transform']);
   assert.equal(c.enemyById.get(arrival.id).d,0);
   assert.equal(row.alive,2);
 });

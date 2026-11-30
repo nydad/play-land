@@ -84,7 +84,7 @@ export function deaths(c) {
     count++; x+=e.x; z+=e.z;
     if (e.type==='caterpillar') {
       spawn(c,'butterfly',e.pathId,e.wave,false,e.d,m.lateral,'transform',e.id);
-      queueReinforcements(c,e.wave,'butterfly',e.pathId,a.ability.children-1);
+      queueReinforcements(c,e.wave,'butterfly',e.pathId,a.ability.children-1,'transform');
     }
     if (e.boss && s.mode==='endless' && s.barn.hp>0) s.barn.hp=Math.min(s.barn.maxHp,s.barn.hp+ENDLESS.heal);
     if (c.special.plague && e.poison) {

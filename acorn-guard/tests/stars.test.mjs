@@ -71,11 +71,11 @@ function firstSpin(rng, family = 'cannon', branch = 'A') {
 }
 
 test('v2.2 star upgrades: Lv5 buys ★1..★5 at rising prices, each one spin, then the boost as before', () => {
-  assert.equal(RULES_VERSION, 11);
+  assert.equal(RULES_VERSION, 12);
   const sim = game({ stations: [['sling', 5, 'A']] }), s = sim.state, [t] = s.towers;
   let info = sim.towerInfo(t.id);
   assert.deepEqual([info.starLevel, info.starMax, info.boostable, info.starLine], [0, STAR.max, false, '']);
-  assert.deepEqual(info.starPool, ['dmg', 'rate', 'range', 'crit', 'refund']);
+  assert.deepEqual(info.starPool, ['dmg', 'rate', 'range', 'crit', 'refund', STAR.traits.sling]);
   // Below Lv5 there is no star to buy.
   const young = game({ stations: [['sling', 4, 'A']] });
   assert.deepEqual([young.towerInfo(young.state.towers[0].id).starCost, young.towerInfo(young.state.towers[0].id).starPool], [null, null]);
@@ -89,13 +89,13 @@ test('v2.2 star upgrades: Lv5 buys ★1..★5 at rising prices, each one spin, t
     sim.drainEvents();
     ok(sim, { type: 'upgrade', plotId });
     const events = sim.drainEvents(), roll = events.find(e => e.type === 'starRoll');
-    assert.deepEqual(Object.keys(roll).sort(), ['amount', 'cost', 'plotId', 'reel', 'result', 'star', 'towerId', 'type']);
+    assert.deepEqual(Object.keys(roll).sort(), ['amount', 'cost', 'jackpot', 'plotId', 'reel', 'result', 'star', 'towerId', 'type']);
     assert.deepEqual([roll.towerId, roll.plotId, roll.star, roll.cost], [t.id, plotId, k, cost]);
     assert.deepEqual(roll.reel, starPool('sling'));
     // A star is not a level: no upgrade event, no lucky-star roll.
     assert.ok(!events.some(e => e.type === 'upgrade' || e.type === 'luckyUpgrade'));
-    const refund = roll.result === 'refund' ? Math.floor(cost * STAR.bonus.refund) : 0;
-    assert.equal(roll.amount, refund || STAR.bonus[roll.result]);
+    const refund = roll.jackpot ? cost : roll.result === 'refund' ? Math.floor(cost * STAR.bonus.refund) : 0;
+    assert.equal(roll.amount, roll.result === 'refund' ? refund : STAR.bonus[roll.result]);
     assert.equal(s.money, money - cost + refund);
     assert.equal(t.invested, invested + cost - refund);
     assert.deepEqual([t.level, t.starUps.length, t.starUps.at(-1)], [5, k, roll.result]);
@@ -159,7 +159,7 @@ test('v2.2 each result makes that tower stronger: damage, attack speed, range, c
   assert.deepEqual([info[5].dps, info[5].range], [base.dps, base.range]);
   near(ratio(6), (1 + 2 * STAR.bonus.dmg) * (1 + STAR.bonus.rate), 0.002);
   // The panel names them, added up per stat.
-  assert.equal(info[6].starLine, '공격 +40% · 속도 +15%');
+  assert.equal(info[6].starLine, '공격 +40% · 공격 속도 +15%');
   assert.equal(info[5].starLine, '돌려받기 1번');
   assert.deepEqual(info[6].starBonus, { ...starBonus([]), dmg: 2 * STAR.bonus.dmg, rate: STAR.bonus.rate });
   assert.deepEqual(info[6].starRolls, ['dmg', 'dmg', 'rate']);
@@ -169,14 +169,14 @@ test('v2.2 each result makes that tower stronger: damage, attack speed, range, c
   const lucky = model({ mods: { all: {} } }, 'sling', 5, 'A', 1, 1, ['dmg']).dmg;
   near(lucky, model({ mods: { all: {} } }, 'sling', 5, 'A').dmg * 1.35, 1e-9);
   // The panel's line reads the same table.
-  assert.equal(starLine({ ...starBonus([]), range: 0.2, crit: 0.1 }, 2), '사거리 +20% · 치명타 +10% · 돌려받기 2번');
+  assert.equal(starLine({ ...starBonus([]), range: 0.2, crit: 0.1 }, 2), '사거리 +20% · 치명타 +10%p · 돌려받기 2번');
 });
 
 test('v2.2 a refund pays part of that star\'s price back at once; the star still counts', () => {
   let found = null;
   for (let rng = 1; rng < 400 && !found; rng++) {
     const { sim, roll } = firstSpin(rng);
-    if (roll.result === 'refund') found = { sim, roll };
+    if (roll.result === 'refund' && !roll.jackpot) found = { sim, roll };
   }
   assert.ok(found, 'no refund in 400 seeds');
   const { sim, roll } = found, s = sim.state, [t] = s.towers;
@@ -236,16 +236,18 @@ test('v2.2 with pad payment the pad pours acorns into the next star like a level
     }
   }
   assert.ok(roll && pays > 1, 'the pad paid in steps and finished the star');
-  const refund = roll.result === 'refund' ? Math.floor(cost * STAR.bonus.refund) : 0;
+  const refund = roll.jackpot ? cost : roll.result === 'refund' ? Math.floor(cost * STAR.bonus.refund) : 0;
   assert.equal(s.money, money - cost + refund);
   assert.equal(s.plots[0].paid, 0);
   assert.equal(t.overdrive, 0);
 });
 
 test('v2.2 trees roll yields (or a refund) and stop at ★5; fountains roll slows instead of crits', () => {
-  assert.deepEqual(starPool('tree'), ['yield', 'refund']);
-  assert.deepEqual(starPool('fountain'), ['slow', 'rate', 'range', 'dmg', 'refund']);
-  for (const f of ['sling', 'cannon', 'hive', 'shroom', 'mirror', 'trap']) assert.deepEqual(starPool(f), STAR.pools.attack);
+  assert.deepEqual(starPool('tree'), ['yield', 'refund', STAR.traits.tree]);
+  assert.deepEqual(starPool('fountain'), ['slow', 'rate', 'range', 'dmg', 'refund', STAR.traits.fountain]);
+  for (const f of ['sling', 'cannon', 'hive', 'shroom', 'mirror', 'trap']) {
+    assert.deepEqual(starPool(f), [...STAR.pools.attack, STAR.traits[f]]);
+  }
   const sim = game({ stations: [['tree', 5, 'A'], ['tree', 5, 'A', ['yield']], ['tree', 5, 'A', Array(STAR.max).fill('yield')]] });
   const [plain, one, full] = sim.state.towers.map(t => sim.towerInfo(t.id));
   const yieldOf = ups => model({ mods: { all: {} } }, 'tree', 5, 'A', 0, 1, ups).yield;

@@ -1,6 +1,11 @@
 import { spawnSync } from 'node:child_process';
 
-const result = spawnSync(process.execPath, ['--test', '--test-concurrency=1', 'tests/sim.test.mjs', 'tests/depth.test.mjs', 'tests/data.test.mjs', 'tests/save.test.mjs', 'tests/practice.test.mjs', 'tests/v12.test.mjs', 'tests/v2.test.mjs', 'tests/stars.test.mjs'], { stdio: 'inherit' });
+const suites = [
+  'tests/sim.test.mjs', 'tests/depth.test.mjs', 'tests/data.test.mjs', 'tests/save.test.mjs',
+  'tests/practice.test.mjs', 'tests/v12.test.mjs', 'tests/v2.test.mjs', 'tests/stars.test.mjs',
+  'tests/star-traits.test.mjs',
+];
+const result = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...suites], { stdio: 'inherit' });
 if (result.error) throw result.error;
 const status = result.status ?? 1;
 console.log(status === 0 ? 'Simulation, data and save checks passed.' : 'Simulation, data or save checks failed.');

@@ -3,7 +3,7 @@ import { TOWERS } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
 import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL, STAR, SKILL_CHAPTER, SLOT, retryGiftOf } from '../data/constants.js';
 import { endlessStage } from '../data/late.js';
-import { chapter, nextChapter, resetBurrows, firstGlobal, finishIntro, finishVictory, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
+import { chapter, nextChapter, resetBurrows, waveCount, lastIndex, firstGlobal, finishIntro, finishVictory, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
 import { MAX_ID, MAX_MONEY, MAX_COUNTER, clone, startPoint } from './world.js';
 import { levels, refresh, xpNext, stageFor } from './perks.js';
 import { auras, towerMemory } from './towers.js';
@@ -153,11 +153,11 @@ function validateCheckpoint(c,cp,sites) {
   need(whole(w.latest) && whole(w.latestIndex,-1) && num(w.hpMul,Number.MIN_VALUE));
   if (cp.cleared!==undefined) {
     need(cp.mode==='story' && cp.cleared===cp.chapter);
-    need(w.next===null && w.latestIndex===c.data.WAVES[cp.chapter-1].length-1 && w.latest===first+w.latestIndex);
+    need(w.next===null && w.latestIndex===lastIndex(c,cp.chapter) && w.latest===first+w.latestIndex);
   } else {
     const repeated = cp.mode==='endless' && w.latest===MAX_COUNTER && w.next===MAX_COUNTER;
     need(whole(w.next,first) && w.latestIndex===w.next-first-(repeated ? 0 : 1));
-    need(cp.mode==='endless'?cp.chapter===endlessStage(c.data.CHAPTERS.length):w.next<first+c.data.WAVES[cp.chapter-1].length);
+    need(cp.mode==='endless'?cp.chapter===endlessStage(c.data.CHAPTERS.length):w.next<first+waveCount(c,cp.chapter));
     need(repeated || w.latest===w.next-1 || (w.latest===0 && w.latestIndex===-1));
   }
   const ch=c.data.CHAPTERS[cp.chapter-1];
@@ -422,7 +422,7 @@ export function restore(c,cp,reason,from) {
   auras(c);
   // The surge lanes are derived (seed + wave index); preview() fills nextSurge again.
   c.currentChampions=[];
-  s.wave={...clone(cp.wave),total:s.mode==='endless'?null:c.data.WAVES[s.chapter-1].length,nextIn:WAVE.retry,running:[],canCall:false,callBonus:0,preview:[],
+  s.wave={...clone(cp.wave),total:s.mode==='endless'?null:waveCount(c),nextIn:WAVE.retry,running:[],canCall:false,callBonus:0,preview:[],
     surge:null,nextSurge:null};
   if (reason==='retry') {
     run.retries=Math.min(MAX_COUNTER,run.retries+1); c.cp.wave=cp;

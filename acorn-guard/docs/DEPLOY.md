@@ -4,12 +4,12 @@
 
 빌드 결과(`npm run build` → `dist/`):
 
-- `index.html`: 게임 전부(코드·스타일 인라인).
+- `index.html`: 시작 페이지. 3.0.0 성능 통합판은 함께 생성된 `assets/`에 3D·후처리 등 지연 로드 파일을 둔다. 이 파일들을 포함해 `dist/` 전체를 올린다.
 - `public/`에서 그대로 복사된 파일: `icon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `manifest.webmanifest`, `logo.webp`(시작 화면 간판), `og.jpg`(링크 미리보기 그림), `jua.woff2`(글꼴)와 `Jua-OFL.txt`, `sw.js`(오프라인용 서비스 워커).
 
 모든 경로는 상대 경로다(`base: './'`). 도메인 맨 위에도, 하위 경로에도 그대로 올라간다. 글꼴까지 함께 들어 있어 게임이 바깥으로 보내는 요청이 없다.
 
-## Firebase Hosting(공식 주소)
+## Firebase Hosting(단독 게임)
 
 - 주소: <https://acorn-defense.web.app/>
 - 프로젝트 `nydad-labs`, 사이트 `acorn-defense`. `.firebaserc`의 호스팅 대상 `acorn-defense`가 이 사이트를 가리킨다. 참치랜드와 같은 프로젝트의 다른 사이트다.
@@ -54,13 +54,15 @@ firebase hosting:channel:deploy playtest --only acorn-defense --project nydad-la
 
 - GitHub Pages(<https://nydad.github.io/play-land/>)에서는 허브와 두 게임이 'play land' 앱 하나로 깔린다. 서비스 워커도 사이트 것 하나다. 아래 'play land 사이트'를 본다.
 - 따로 하는 빌드(Firebase, 이 폴더의 `npm run build`)는 이 게임만 '도토리 수비대'로 깔린다. 주소창 없이 전체 화면으로 열린다(`manifest.webmanifest`의 `display: fullscreen`).
-- 오프라인(따로 하는 빌드): `public/sw.js`(https에서만 등록, 안드로이드 앱 안에서는 등록하지 않는다). 페이지(게임 전부가 든 `index.html`)는 인터넷을 먼저 시도하고, 꺼져 있거나 4초 안에 답이 없으면 마지막으로 받은 판을 연다. 아이콘·간판·글꼴은 캐시에서 주고 뒤에서 새로 받는다. 한 번 켠 뒤로는 인터넷 없이도 시작한다.
-- 캐시 이름은 `acorn-guard-v2`다. 아이콘·글꼴처럼 캐시에서 주는 파일을 크게 바꾸면 이름의 숫자를 올린다(옛 캐시는 지운다). 게임 코드는 매번 인터넷을 먼저 보므로 올리지 않아도 된다.
+- 오프라인(따로 하는 빌드): `public/sw.js`(https에서만 등록, 안드로이드 앱 안에서는 등록하지 않는다). 시작 페이지는 인터넷을 먼저 시도하고, 꺼져 있거나 4초 안에 답이 없으면 마지막으로 받은 판을 연다. 아이콘·간판·글꼴은 캐시에서 주고 뒤에서 새로 받는다. 한 번 켠 뒤로는 인터넷 없이도 시작한다.
+- 단독 게임의 캐시 이름은 `public/sw.js`에서 확인한다. 성능 통합판은 빌드 때 생성한 파일 목록으로 지연 로드 자산도 함께 받는다.
 - 저장은 브라우저의 그 주소(`nydad.github.io`, `acorn-defense.web.app`)에 남는다. 브라우저에서 하던 판을 설치한 앱에서 이어 한다.
 
 ## play land 사이트(GitHub Pages)
 
-<https://nydad.github.io/play-land/>는 허브(play land)와 두 게임을 한꺼번에 올리는 사이트다. 만드는 명령과 `site-dist/`의 내용은 저장소 맨 위 [README](../../README.md)에 있다(`cd hub && npm run site`, `npm test`). 올릴 때는 `site-dist/` 안의 파일을 그대로 `gh-pages` 브랜치 뿌리에 커밋한다.
+3.0.0 배포 기준은 GitHub Pages·Firebase의 두 허브와 단독 Firebase의 게임 버전 일치다. 허브는 `hub/`에서 `npm run site`와 `npm test`를 거친 같은 `site-dist/` 전체를 각각 `gh-pages` 뿌리와 Firebase 프로젝트 `nydad-labs`의 `play-land` 사이트에 올린다. 단독 사이트 `acorn-defense`는 같은 커밋으로 만든 게임 전용 `dist/`를 받는다. [Pages](https://nydad.github.io/play-land/) · [Firebase 허브](https://play-land.web.app/) · [단독판](https://acorn-defense.web.app/)
+
+공개 APK는 두 앱을 같은 기존 키로 서명해 먼저 gh-pages의 `apk/`에 올린다. 그 뒤 main의 `.github/release.env`와 공개 노트로 릴리스 워크플로를 실행한다. 3.0.0 테스트와 v4.0.0 공개 순서는 [TODO](../TODO.md)에 있다.
 
 ### 사이트용 빌드
 
@@ -74,7 +76,7 @@ firebase hosting:channel:deploy playtest --only acorn-defense --project nydad-la
 ### 사이트의 서비스 워커(`hub/sw.js`)
 
 - 사이트 맨 위(범위 `./`)의 워커 하나가 허브와 두 게임을 맡는다. 캐시 이름은 `play-land-v1`이고, 활성화할 때 다른 `play-land-` 캐시를 지운다. 받을 목록의 파일이 모두 캐시에 있으면, 목록에서 빠진 이 사이트 파일(예전 `hub.css?v=…` 같은 것)도 지운다.
-- 설치할 때 사이트 파일을 모두 받아 둔다(APK, 서비스 워커, 링크 미리보기 그림 `og.jpg`를 빼고 약 5MB. 빌드가 끝에 적어 준다). 허브만 한 번 열어도 두 게임이 인터넷 없이 열린다. 파일은 하나씩 받는다: 하나가 404이거나 받다가 끊겨도 설치는 끝나고(그 파일의 옛 사본은 그대로 남는다), 빠진 파일은 다음에 페이지를 열 때(길어도 1분에 한 번) 다시 받는다.
+- 설치할 때 사이트 파일을 모두 받아 둔다(APK, 서비스 워커, 링크 미리보기 그림 `og.jpg`를 빼고 빌드가 용량을 출력한다). 허브만 한 번 열어도 두 게임이 인터넷 없이 열린다. 파일 하나가 404이거나 받다가 끊겨도 설치는 끝나고(그 파일의 옛 사본은 그대로 남는다), 빠진 파일은 다음에 페이지를 열 때(길어도 1분에 한 번) 다시 받는다.
 - 받을 목록은 `build.mjs`가 `sw.js`에 적고, 첫 줄에 받는 파일 전체의 해시(`build …`)를 적는다. 파일이 하나라도 바뀌면(버전 숫자를 올리지 않은 게임 수정도) `sw.js`가 바뀌어 브라우저가 워커를 다시 설치하고 받아 둔 판을 모두 새로 받는다. 같은 소스로 다시 빌드하면 해시도 같다.
 - 허브 페이지는 `hub.css`와 `hub.js`를 내용 해시를 붙인 주소(`hub.css?v=…`, 사이트 빌드만)로 부른다. 새 허브 페이지가 캐시나 브라우저(GitHub Pages는 10분)에 남은 옛 스크립트·스타일과 섞이지 않는다.
 - 페이지는 인터넷을 먼저 보고, 끊겼거나 4초 안에 답이 없거나 서버가 오류(404, 5xx)를 주면 받아 둔 판을 연다(주소 뒤 `?…`는 보지 않고 페이지마다 한 벌). 나머지 같은 출처 파일은 캐시에서 주고 뒤에서 새로 받는다. `apk/`와 `sw.js`는 건드리지 않는다.
@@ -88,13 +90,13 @@ v2.0은 `/play-land/acorn-guard/`에 자기 워커(`acorn-guard/sw.js`, 캐시 `
 - 브라우저가 옛 워커의 업데이트를 확인하면(게임 페이지를 열 때, 그리고 허브와 사이트용 게임 페이지가 일부러 확인시킬 때) 이 사본이 바로 활성화된다. `acorn-guard-`로 시작하는 캐시를 지우고, 자기 등록을 지우고, 옛 워커가 맡던 게임 페이지를 한 번 다시 연다. 다시 열린 페이지는 사이트 워커 아래로 들어온다.
 - 다시 열기는 한 번뿐이다. 페이지를 가져가지(claim) 않으므로 옛 워커가 맡던 페이지만 다시 열고, 등록을 지운 뒤로는 어떤 페이지도 맡지 않는다. HTTP 캐시에 남은 옛 페이지가 이 사본을 다시 등록해도 그 페이지는 다시 열지 않고 사본이 스스로 다시 물러난다.
 - `hub/tests/site.mjs`가 옛 워커를 흉내 낸 워커(캐시 `acorn-guard-v2`)를 깔아 둔 브라우저로 세 경우(게임으로 바로, HTTP 캐시에 남은 옛 페이지, 허브 먼저)를 본다.
-- 따로 하는 빌드(Firebase)의 `public/sw.js`와 캐시 `acorn-guard-v2`는 그대로다. 출처가 달라 서로 닿지 않는다.
+- 단독 Firebase는 출처가 달라 허브의 워커 교체와 별도로 `public/sw.js`가 맡는다.
 
 ## Android 앱(APK)
 
 같은 빌드(`dist/`)를 [Capacitor](https://capacitorjs.com/) 7로 감싼 안드로이드 앱이다. 게임 코드는 그대로이고, 앱 안의 웹뷰가 `https://localhost`에서 `dist/`를 연다(바깥으로 나가는 요청 없음). 저장은 웹과 같은 `localStorage`라서 앱 데이터에 남는다. 앱을 지우면 저장도 지워진다.
 
-- 앱 ID `io.github.nydad.acornguard`, 이름 '도토리 수비대', 버전 `2.0.0`(versionCode 20000). 최소 Android 6.0(API 23), 대상 API 35.
+- 앱 ID `io.github.nydad.acornguard`, 이름 '도토리 수비대', 버전은 `android/app/build.gradle`의 versionName·versionCode를 따른다. 최소 Android 6.0(API 23), 대상 API 35.
 - 받기: <https://nydad.github.io/play-land/apk/acorn-guard.apk>. 폰에서 받아 열고 '출처를 알 수 없는 앱 설치'를 한 번 허용하면 깔린다(스토어 앱이 아니다). 허브의 설치 칸은 웹 설치와 허브용 APK(`apk/play-land.apk`)를 안내한다.
 - 앱에서 달라지는 것(`android/app/src/main/java/.../MainActivity.java`): 상태 줄과 내비게이션 줄을 숨긴다(가장자리를 밀면 잠깐 나온다). 게임 중에는 화면이 꺼지지 않는다. 뒤로 가기 버튼은 게임의 Esc와 같다(멈춤 메뉴를 열고 닫는다). 1.5초 안에 두 번 누르면 나간다. 기록 공유 링크는 `https://localhost` 대신 공개 주소를 쓴다(`src/ui/share.js`의 `shareBase`).
 - 아이콘과 시작 그림은 `public/icon-512.png`, `public/logo.webp`로 `python3 tools/android-assets.py`가 만든다.

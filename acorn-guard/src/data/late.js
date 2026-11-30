@@ -2,7 +2,7 @@
 // 그다음 스테이지는 일일히 어렵게 구성할필욘 없어." Stages 1-8 are hand-tuned and stay as they were. Every later stage
 // reuses the full map and the wave sets of stages 5-7 (stage 20 the bear's set of stage 8) and rises by one rule:
 //
-//   animal HP   × hpRise (1.16) per stage after stage 8 (stage 20: ×5.9), bosses the same
+//   animal HP   × (1 + hpStep·d + hpCurve·d²) after stage 8, d = stage − 8 (stage 20: ×5.8), bosses the same, the stage-5 pair pairLift more
 //   animal pace +speedRise per stage (stage 20: +14%), capped like every animal by THREAT.maxSpeed
 //   head count  +headcountRise animals per wave per stage; flying squirrels grow from stage-3 to gliderCap
 //   gift        giftBase (stage 8's) + giftStep per stage after 8: the acorns a stage opens with (chapter.gift)
@@ -11,8 +11,10 @@
 export const AUTHORED_STAGES = 8;
 export const STORY_STAGES = 20;
 export const LATE = Object.freeze({
-  hpRise: 1.16, speedRise: 0.012, headcountRise: 3, gliderCap: 5, gliderEvery: 2,
+  hpStep: 0.24, hpCurve: 0.0133, speedRise: 0.012, headcountRise: 3, gliderCap: 5, gliderEvery: 2,
   giftBase: 650, giftStep: 50,
+  // The finale of stage 5 (boar and mole king) is the easiest of the three wave sets: the late stages that replay it lift both leaders.
+  pairLift: 1.25,
   // Wave sets (stage numbers) the late stages cycle through; the last stage plays the bear's set of stage 8.
   sets: Object.freeze([5, 6, 7]),
 });
@@ -27,8 +29,15 @@ export function setOf(stage) {
   if (isFinal(stage)) return AUTHORED_STAGES;
   return LATE.sets[(stage - AUTHORED_STAGES - 1) % LATE.sets.length];
 }
-// How much tougher animals are than in stage 8: ×1.16 per stage.
-export const hpRatio = stage => isLate(stage) ? LATE.hpRise ** (stage - AUTHORED_STAGES) : 1;
+// How much tougher animals are than in stage 8: 1 + 0.24 d + 0.0133 d² (d stages after it). 3.0.9 first used ×1.16 per stage;
+// the 3.0.12 simulation pass found it too gentle in the teens: a practice board's army grows with the stage's income, which
+// rises about a quarter of stage 8's per stage and a little faster each stage (the same quadratic), so a constant ×1.16 let the
+// boards outgrow the animals until stage 16 and the bots kept barn 100. This curve follows the board and sits a bit above it.
+export const hpRatio = stage => {
+  if (!isLate(stage)) return 1;
+  const d = stage - AUTHORED_STAGES;
+  return 1 + LATE.hpStep * d + LATE.hpCurve * d * d;
+};
 export const speedRatio = stage => isLate(stage) ? 1 + LATE.speedRise * (stage - AUTHORED_STAGES) : 1;
 // Flying squirrels per wave: stage-3 as in stages 5-8, then one more every second stage from 5 (stage 20: 11).
 export const gliderCount = stage => isLate(stage) ?

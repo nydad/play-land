@@ -509,7 +509,10 @@ test('v2.1 log roll: beside a road the hero rolls a log against the march; walke
   assert.deepEqual(sim.cmd({ type: 'logRoll' }), { ok: false, reason: 'cooldown' });
   let knocked = 0;
   const crushed = [];
-  for (let i = 0; i < Math.round((LOGROLL.length / LOGROLL.speed + 0.5) / DT); i++) {
+  // The log rolls its length plus one per hero evolution (the board's hero level follows the recorded kills): wait until it ends.
+  for (let i = 0; i < Math.round(10 / DT) && (s.logs.length || i === 0); i++) {
+    // (a level-up card pauses the field; the board's hero is a few kills from the next level)
+    if (s.phase === 'perk') ok(sim, { type: 'pickPerk', offerId: s.perks.offer.id, index: 0 });
     sim.step(DT);
     for (const e of sim.drainEvents()) { if (e.type === 'knock') knocked++; if (e.type === 'hit' && e.by === 'log') crushed.push(e.id); }
   }

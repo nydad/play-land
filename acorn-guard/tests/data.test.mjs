@@ -18,9 +18,9 @@ import { MAP } from '../src/data/map.js';
 import { routes, coverage } from '../src/sim/world.js';
 import { ENDLESS, HIGH_GROUND, TRAP, WAVE } from '../src/data/constants.js';
 import { TUNING } from '../src/data/tuning.js';
-import { AUTHORED_STAGES, STORY_STAGES, LATE, setOf } from '../src/data/late.js';
+import { AUTHORED_STAGES, STORY_STAGES, LATE, setOf, hpRatio } from '../src/data/late.js';
 import { chapterBrief } from '../src/ui/briefing.js';
-import { TARGETS, SNAPSHOTS, measurements, lazyPass, carryPass, stageMinutes, stageMinutesOf, campaignMinutes, fullCampaignMinutes } from '../tools/targets.mjs';
+import { TARGETS, SNAPSHOTS, measurements, lazyPass, carryPass, stageMinutes, stageMinutesOf, campaignMinutes, fullCampaignMinutes, lateBites } from '../tools/targets.mjs';
 
 test('production map, waves, chapters, perks, copy and tuning satisfy the content validator',()=>{
   assert.deepEqual(validateData(),[]);
@@ -221,8 +221,9 @@ test('stages 9–20 rise by one rule over the wave sets of stages 5–8 and end 
   assert.deepEqual([9,10,11,12,13,14,15,16,17,18,19,20].map(setOf),[5,6,7,5,6,7,5,6,7,5,6,8]);
   for (let stage=AUTHORED_STAGES+1;stage<=STORY_STAGES;stage++) {
     const set=setOf(stage), ch=CHAPTERS[stage-1], i=stage-1;
-    // HP: 16% a stage from stage 8's start (the multipliers keep four digits); pace +1.2% of stage 8's a stage.
-    assert.ok(Math.abs(start(stage)/start(stage-1)/LATE.hpRise-1)<1e-3,'HP rise at stage '+stage);
+    // HP: 1 + hpStep·d + hpCurve·d² times stage 8's start (the multipliers keep four digits); pace +1.2% of stage 8's a stage.
+    assert.ok(Math.abs(start(stage)/start(AUTHORED_STAGES)/hpRatio(stage)-1)<1e-3,'HP rise at stage '+stage);
+    assert.ok(hpRatio(stage)>hpRatio(stage-1),'HP only rises');
     assert.ok(Math.abs(TUNING.speedMul[i]/TUNING.speedMul[AUTHORED_STAGES-1]-(1+LATE.speedRise*(stage-AUTHORED_STAGES)))<2e-3);
     for (const key of ['tempo','coinMul','countMul','intervalMul','ultCost']) assert.equal(TUNING[key][i],TUNING[key][AUTHORED_STAGES-1],key);
     // Every stage names a boss lineup of its wave set; only the last one is the bear's.
@@ -237,7 +238,10 @@ test('stages 9–20 rise by one rule over the wave sets of stages 5–8 and end 
       for (const kind of kinds(WAVES[set-1][j])) assert.ok(kinds(w).has(kind),'stage '+stage+' wave '+(j+1)+' keeps the '+kind);
       assert.equal(w.groups.filter(g=>g.escort).length,8);
     });
-    if (stage>AUTHORED_STAGES+3) WAVES[i].forEach((w,j)=>assert.ok(total(w)>total(WAVES[i-3][j]),'head count of stage '+stage+' wave '+(j+1)));
+    // The same wave set one round earlier (stage 20 plays stage 8's set): the head count only grows (3.0.12: the bear's set is not the
+    // three-leader set of stage 17, so stage 20 is not held to it).
+    const earlier=stage===STORY_STAGES ? AUTHORED_STAGES : stage-3;
+    if (earlier>AUTHORED_STAGES || stage===STORY_STAGES) WAVES[i].forEach((w,j)=>assert.ok(total(w)>total(WAVES[earlier-1][j]),'head count of stage '+stage+' wave '+(j+1)));
   }
   assert.equal(new Set(CHAPTERS.map(ch=>ch.name)).size,STORY_STAGES);
   assert.deepEqual(CHAPTERS.at(-1).bosses,['bear']);
@@ -248,8 +252,10 @@ test('stages 9–20 rise by one rule over the wave sets of stages 5–8 and end 
 
 test('a late stage names how much tougher its animals are than stage 8',()=>{
   assert.equal(chapterBrief(8).lateLine,'');
-  assert.equal(chapterBrief(9).lateLine,'동물이 스테이지 8보다 1.2배 튼튼하고 1% 빨라요.');
-  assert.equal(chapterBrief(20).lateLine,'동물이 스테이지 8보다 5.9배 튼튼하고 14% 빨라요.');
+  const line=stage=>'동물이 스테이지 8보다 '+(Math.round(hpRatio(stage)*10)/10)+'배 튼튼하고 '+Math.round(LATE.speedRise*(stage-AUTHORED_STAGES)*100)+'% 빨라요.';
+  assert.equal(chapterBrief(9).lateLine,line(9));
+  assert.equal(chapterBrief(20).lateLine,line(20));
+  assert.equal(chapterBrief(20).lateLine,'동물이 스테이지 8보다 '+hpRatio(20).toFixed(1)+'배 튼튼하고 14% 빨라요.');
 });
 
 test('recorded normal snapshots clear the density, barn, duration and midgame packet checks',()=>{
@@ -259,10 +265,13 @@ test('recorded normal snapshots clear the density, barn, duration and midgame pa
   for (const [i,sample] of SNAPSHOTS.entries()) {
     if (!sample) { assert.ok(i>=AUTHORED_STAGES); continue; }
     assert.ok(sample.killsMin>=TARGETS[i].killsMin && sample.peak<=WAVE.fieldLimit);
-    assert.ok(within(sample.barn,TARGETS[i].barn) && within(sample.minutes,stageMinutes));
+    assert.ok(within(sample.barn,TARGETS[i].barn) && within(sample.minutes,stageMinutesOf(i+1)));
     if (i>=2 && i<=5) assert.ok(sample.packetWindows>0 && sample.quietWindows>0);
   }
   assert.ok(within(SNAPSHOTS.slice(0,AUTHORED_STAGES).reduce((sum,s)=>sum+s.minutes,0),campaignMinutes));
+  // The late curve: the normal bot is bitten in at least two of three late stages and loses 25 barn or more on average.
+  assert.ok(SNAPSHOTS.slice(AUTHORED_STAGES).every(Boolean));
+  assert.ok(lateBites(SNAPSHOTS.slice(AUTHORED_STAGES).map(s=>s.barn)).ok,'late stages bite');
 });
 
 test('lazy stage one needs 30 barn and both real lazy handoffs cost at least 60 barn',()=>{

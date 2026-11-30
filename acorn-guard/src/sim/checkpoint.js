@@ -1,12 +1,13 @@
 import { TOWERS } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
-import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL } from '../data/constants.js';
+import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL, STAR } from '../data/constants.js';
 import { chapter, nextChapter, firstGlobal, finishIntro, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
 import { MAX_ID, MAX_MONEY, clone, startPoint } from './world.js';
 import { levels, refresh, xpNext, stageFor } from './perks.js';
 import { auras, towerMemory } from './towers.js';
 import { validRain, cratePurse } from './economy.js';
 import { honeyCooldown, rallyCooldown } from './combat.js';
+import { starPool, starUps } from './luck.js';
 
 // 9 (v1.2): hero stage and honey cooldown, previewed champions, per-chapter fever, new bites and level data.
 // 10 (v2.0): surge modifier, retries re-roll luck, overlap call premium, lane-identity waves and retuned data.
@@ -71,7 +72,7 @@ export function capture(c,next,chapterStart=false) {
     money:s.money,barn:{hp:s.barn.hp,maxHp:s.barn.maxHp},
     fever:{...s.fever},feverGrace:c.feverGrace,rain:clone(c.rain),skippedCountdown:c.skippedCountdown,
     hero:{level:s.hero.level,xp:s.hero.xp,ult:Math.min(1,s.hero.ult+(c.cast?.crateCharge??0)),stage:s.hero.stage,honeyCd:s.hero.honeyCd,rallyCd:s.hero.rallyCd,logCd:s.hero.logCd},
-    towers:s.towers.map(t=>({ id:t.id,plotId:t.plotId,type:t.type,level:t.level,stars:t.stars,branch:t.branch,branchId:t.branchId,invested:t.invested,
+    towers:s.towers.map(t=>({ id:t.id,plotId:t.plotId,type:t.type,level:t.level,stars:t.stars,starUps:[...starUps(t)],branch:t.branch,branchId:t.branchId,invested:t.invested,
       overdrive:t.overdrive,buildT:t.buildT,
       dmgDealt:t.dmgDealt,kills:t.kills,targetMode:t.targetMode,cooldown:towerMemory(c,t).cooldown,pulses:towerMemory(c,t).pulses,
       chapterDamage:towerMemory(c,t).chapterDamage })),
@@ -194,6 +195,9 @@ function validateCheckpoint(c,cp) {
     towerIds.add(t.id);
     need(cp.unlocked.includes(t.type) && has(TOWERS,t.type) && whole(t.level,1) && t.level<=5 && whole(t.invested));
     need(t.stars===undefined || (whole(t.stars) && t.stars<=LUCK.maxStars));
+    // starUps (v2.2): the star upgrade results, Lv5 only, each from the family's pool; absent in older saves.
+    need(t.starUps===undefined || (Array.isArray(t.starUps) && t.starUps.length<=STAR.max &&
+      (!t.starUps.length || t.level===5) && t.starUps.every(key=>starPool(t.type).includes(key))));
     need(t.overdrive===undefined || (num(t.overdrive) && t.overdrive<=PAD.boostCap));
     need(t.buildT===undefined || num(t.buildT));
     need(t.branch===null || ((t.branch==='A'||t.branch==='B') && t.level>=3));
@@ -287,7 +291,7 @@ export function restore(c,cp,reason,from) {
   refresh(c); s.hero.honeyCdMax=honeyCooldown(c); s.hero.rallyCdMax=rallyCooldown(c);
   for (const saved of cp.towers) {
     const { cooldown,pulses,chapterDamage,...row }=saved, p=c.plotById.get(row.plotId);
-    const t={...row,stars:row.stars??0,x:p.x,z:p.z,yaw:0,targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,
+    const t={...row,stars:row.stars??0,starUps:[...(row.starUps??[])],x:p.x,z:p.z,yaw:0,targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,
       overdrive:row.overdrive??0,range:0,buildT:row.buildT??PAD.buildGrace};
     s.towers.push(t); c.towerById.set(t.id,t);
     Object.assign(towerMemory(c,t),{cooldown,pulses,chapterDamage});

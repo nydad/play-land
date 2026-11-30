@@ -268,6 +268,30 @@ html, body {
 .ag-reel.landed {animation:ag-reel-land .25s ease-out;}
 .ag-reel.landed .ag-reel-window {background:#a46c25;}
 @keyframes ag-reel-land {0%{scale:.95}45%{scale:1.07}100%{scale:1}}
+/* v2.2 star upgrades (별 강화): blue-violet, apart from the gold of lucky stars (행운 ★) and of the crate reel. The roulette
+   opens over the tower panel's title row (.in-panel) or, once the panel has closed, at the top of the strip (.in-band). */
+.ag-star-reel {display:flex;align-items:center;gap:6px;padding:3px 10px 3px 5px;border:2px solid var(--ink);border-radius:14px;
+  color:var(--ink);background:linear-gradient(145deg,#f1f3ff,#bcc5ff);box-shadow:0 3px 0 #3f437c;pointer-events:none;}
+.ag-star-reel.in-panel {position:absolute;z-index:3;top:4px;left:10px;right:10px;justify-content:center;}
+.ag-star-reel.in-band {flex:none;}
+.ag-star-num {flex:none;padding:0 6px;border-radius:8px;border:1.5px solid var(--ink);background:#7080e6;color:#fff;font-size:15px;line-height:1.35;}
+.ag-star-window {flex:none;font-size:24px;position:relative;width:3em;height:1em;overflow:hidden;border-radius:7px;background:#3f437c;}
+.ag-star-window::after {content:'';position:absolute;inset:0 1em;border-inline:1.5px solid #f1f3ff;
+  box-shadow:-1em 0 #2c306a99,1em 0 #2c306a99;background:#ffffff22;}
+.ag-star-strip {display:flex;}
+.ag-star-strip .ag-art {flex:none;width:1em;height:1em;padding:1px;}
+.ag-star-caption {font-size:16px;white-space:nowrap;}
+.ag-star-reel.landed {animation:ag-reel-land .25s ease-out;}
+.ag-star-reel.landed .ag-star-window {background:#7080e6;}
+.ag-star-reel.landed.refund .ag-star-window {background:#c98a2b;}
+.ag-tray-title {display:flex;align-items:center;flex-wrap:wrap;gap:2px 7px;}
+.ag-starup-badge {padding:0 6px;border-radius:8px;border:1.5px solid var(--ink);background:#7080e6;color:#fff;font-size:14px;line-height:1.3;}
+.ag-lucky {color:#9a6410;font-size:14px;}
+.ag-starups {display:flex;flex-wrap:wrap;gap:2px 3px;line-height:1.15;}
+.ag-tower-stats .ag-starups > span {padding:1px 5px;border-radius:6px;border:1px solid #9aa4ec;background:#e6e9ff;color:#2c306a;font-size:11px;}
+.ag-tower-stats .ag-starups > .ag-star-wait {animation:ag-beat .45s ease-in-out infinite alternate;}
+#ui .ag-tower-actions .ag-upgrade.star {background:linear-gradient(145deg,#dfe3ff,#9aa6f4);}
+.star-pad .ag-tag-text {background:#e6e9ff;}
 .ag-world-tag, .ag-pin { position: absolute; top: 0; left: 0; width: 0; height: 0; transform: translate3d(var(--x),var(--y),0); }
 .ag-tag-text,.ag-tag-band,.ag-alert { position: absolute; white-space: nowrap; left: 0; border: 1.5px solid var(--ink); translate: -50% -100%; box-shadow: 0 2px 0 #63462c; }
 .ag-tag-text { top: 0; background: #fff5dfe8; border-radius: 8px; padding: 2px 6px; font-size: 13px; }

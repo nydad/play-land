@@ -1,9 +1,10 @@
 import { TOWERS, TOWER_ORDER, levelCost, towerRoles } from '../data/towers.js';
-import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, COIN, ENDLESS, WAVE, HIGH_GROUND } from '../data/constants.js';
+import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, COIN, ENDLESS, WAVE, HIGH_GROUND, STAR } from '../data/constants.js';
 import { treeScale } from './economy.js';
 import { stat } from './perks.js';
 import { newId, addMoney, coverage, coversLane, dist2, walkable, dec, random, reachOf, NOMINAL_REACH, COVERED } from './world.js';
-import { canStar, giveStar } from './luck.js';
+import { canStar, giveStar, starUps, starPool, starBonus, spinStar } from './luck.js';
+import { starLine } from '../data/text.js';
 import { ENEMIES } from '../data/enemies.js';
 import { threatsOf } from './roles.js';
 
@@ -11,6 +12,12 @@ const BOOST_BUY=10;
 export function price(c,t) { return t.level < 5 ? Math.round(levelCost(t.type,t.level+1)*c.discount) : 0; }
 // What the next level still costs after the pad payment (0 at Lv5).
 export const due=(c,t)=>Math.max(0,price(c,t)-c.plotById.get(t.plotId).paid);
+// v2.2: the next star upgrade's price, from the family's Lv5 cost with a rising multiplier and the upgrade discount
+// (0 below Lv5 and after the last star).
+export function starPrice(c,t) {
+  const n=starUps(t).length;
+  return t.level===5 && n<STAR.max ? Math.round(levelCost(t.type,5)*STAR.priceMul[n]*c.discount) : 0;
+}
 // A family's role answer to a threat tag: a strength counts 1, a weakness only wastes shots (−¼).
 const roleSign=(r,tag)=>r.strong.includes(tag)?1:r.weak.includes(tag)?-0.25:0;
 // Raw HP of a wave group at the chapter's tuning (bosses at their own scale).
@@ -21,7 +28,8 @@ function groupHp(c,a,count,elite) {
 const refundFor=(t,p)=>Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
 const boostPrice=t=>Math.max(1,Math.round(t.invested*PAD.boostValuePerSecond));
 const boostPhase=phase=>phase==='build' || phase==='wave' || phase==='countdown';
-const canBoost=(level,rate)=>level===5 && rate>0;
+// v2.2: the boost comes after the last star upgrade.
+const canBoost=(t,rate)=>t.level===5 && starUps(t).length>=STAR.max && rate>0;
 const inBuildGrace=t=>t.level===1 && t.buildT<PAD.buildGrace-1e-9;
 function branchCount(c,family,key) {
   return c.s.towers.filter(t=>t.type===family && t.branch===key).length;
@@ -29,37 +37,42 @@ function branchCount(c,family,key) {
 // v2.1: `reach` is the plot's range factor (HIGH_GROUND.range on high ground): attack range, trap reach
 // and pulse radius all grow with it.
 export const plotReach=(c,plotId)=>c.plotById.get(plotId)?.high ? HIGH_GROUND.range : 1;
-export function model(c, family, level, key, stars=0, reach=1) {
+// ups (v2.2): the tower's star upgrade results; their shares add to the lucky stars' damage and multiply rate, range
+// and yield after the cards, and their crit and slow add after the cards' caps are taken.
+export function model(c, family, level, key, stars=0, reach=1, ups=undefined) {
   const f = TOWERS[family], branch = level >= 4 ? f.branches[key] : null;
   const b = branch ? branch.levels[level-4] : f.levels[level-1];
   const get = (key,base) => stat(c,family,key,base);
-  const scaledDamage = base => get('dmg',base)*(1+stars*LUCK.starDamage);
+  const up = starBonus(ups);
+  const scaledDamage = base => get('dmg',base)*(1+stars*LUCK.starDamage+up.dmg);
   const beam = b.beam;
   const damage = b.dmg ?? b.sting ?? beam?.base ?? 0;
   return {
     id: branch?.id ?? null, dtype: branch?.dtype ?? f.dtype, air: branch?.air ?? f.air,
     dmg: scaledDamage(damage),
-    rate: get('rate',b.rate ?? (b.pulse ? 1/b.pulse : beam ? 4 : 0)),
-    range: get('range',b.range ?? 0)*reach, minRange: b.minRange ?? 0,
+    rate: get('rate',b.rate ?? (b.pulse ? 1/b.pulse : beam ? 4 : 0))*(1+up.rate),
+    range: get('range',b.range ?? 0)*reach*(1+up.range), minRange: b.minRange ?? 0,
     splash: get('splash',b.splash ?? 0), knock: b.knock ?? 0, burst: b.burst ? { count: b.burst.count,
       dmg: scaledDamage(b.burst.dmg), splash: get('splash',b.burst.splash) } : null,
-    slow: Math.min(STATUS.maxSlow,get('slow',b.slow ?? 0)), wet: b.wet ?? 0, pierce: b.pierce ?? 1,
+    slow: Math.min(STATUS.maxSlow,get('slow',b.slow ?? 0)+up.slow), wet: b.wet ?? 0, pierce: b.pierce ?? 1,
     freezeEvery: b.freezeEvery ?? 0, freezeDur: b.freezeDur ?? 0, shots: b.shots ?? 1,
     bees: b.bees ? get('bees',b.bees) : 0, poison: scaledDamage(b.poison ?? 0), poisonMax: b.poisonMax ?? 0,
     shred: b.shred ?? 0, melt: b.melt ?? 0, hunt: b.hunt ?? null, chains: b.chains ? get('chains',b.chains) : 1, jump: b.jump ?? 0, stun: b.stun ?? 0,
     // v2.1 leaf trap: the stock on the road (cards add whole traps), pop radius, surfacing and bare times.
     traps: b.traps ? Math.max(1,Math.round(get('traps',b.traps))) : 0, pop: b.pop ?? 0, surface: b.surface ?? 0, bare: b.bare ?? 0,
-    crit: damage ? Math.min(PERK_RULE.maxCrit,get('crit',STATUS.baseCrit+(b.crit ?? 0))) : 0,
+    crit: damage ? Math.min(PERK_RULE.maxCrit,get('crit',STATUS.baseCrit+(b.crit ?? 0))+up.crit) : 0,
     armorPierce: b.armorPierce ?? 0,
     beam: beam ? { ...beam, rampTime: beam.rampTime/get('rampSpeed',1) } : null,
-    yield: Math.round(get('yield',b.yield ?? 0)), goldShare: b.goldShare ?? 0, direct: b.direct ?? false, waveBonus: b.waveBonus ?? 0,
+    yield: Math.round(get('yield',b.yield ?? 0)*(1+up.yield)), goldShare: b.goldShare ?? 0, direct: b.direct ?? false, waveBonus: b.waveBonus ?? 0,
   };
 }
 export function towerMemory(c,t) {
   let m = c.towerMem.get(t);
   if (!m) { m = { rev: -1, level: -1, cooldown: 0, pulses: 0, chapterDamage: 0 }; c.towerMem.set(t,m); }
-  if (m.rev !== c.revision || m.level !== t.level || m.stars !== t.stars) {
-    m.base = model(c,t.type,t.level,t.branch,t.stars,plotReach(c,t.plotId)); m.rev = c.revision; m.level = t.level; m.stars=t.stars;
+  const ups = starUps(t);
+  if (m.rev !== c.revision || m.level !== t.level || m.stars !== t.stars || m.ups !== ups || m.upCount !== ups.length) {
+    m.base = model(c,t.type,t.level,t.branch,t.stars,plotReach(c,t.plotId),ups); m.rev = c.revision; m.level = t.level; m.stars=t.stars;
+    m.ups = ups; m.upCount = ups.length;
   }
   return m;
 }
@@ -145,10 +158,24 @@ function upgrade(c,t,p,cost) {
   // The roll always happens (replays stay aligned); only damaging towers can keep a star.
   if (random(c)<LUCK.starChance && canStar(c,t,towerMemory(c,t).base)) giveStar(c,t);
 }
+// v2.2: a star upgrade, with `cost` paid on the plot (any excess goes back to the wallet). The roulette keeps one result
+// from the tower's pool; a refund pays part of the price back at once. Stars add to `invested` (the sale and boost
+// prices read it) net of the refund. Lucky stars do not roll here.
+function star(c,t,p,cost) {
+  addMoney(c.s, p.paid-cost); p.paid = p.payCarry = 0;
+  const reel=starPool(t.type), result=spinStar(c,reel);
+  t.starUps=[...starUps(t),result];
+  const refund=result==='refund' ? Math.floor(cost*STAR.bonus.refund) : 0;
+  if (refund) addMoney(c.s, refund);
+  t.invested += cost-refund; t.buildT = 0; if (c.padId===p.id) c.s.hero.armT = 0; c.everUpgrade = true;
+  t.range = towerMemory(c,t).base.range;   // a range star shows in the panel at once
+  c.emit('starRoll',{ towerId:t.id,plotId:p.id,star:t.starUps.length,result,reel:[...reel],cost,
+    amount:refund || STAR.bonus[result] });
+}
 export function reconcilePrices(c) {
   for (const t of c.s.towers) {
-    const p = c.plotById.get(t.plotId), cost = price(c,t);
-    if (cost > 0 && p.paid >= cost && (t.level !== 3 || t.branch)) upgrade(c,t,p,cost);
+    const p = c.plotById.get(t.plotId), cost = price(c,t) || starPrice(c,t);
+    if (cost > 0 && p.paid >= cost && (t.level !== 3 || t.branch)) (t.level===5 ? star : upgrade)(c,t,p,cost);
   }
 }
 function payFromPad(c,pad,price,remaining) {
@@ -175,8 +202,10 @@ export function pads(c) {
   if (h.armT < PAD.arm - 1e-9) { h.armT = Math.min(PAD.arm,h.armT+DT); return; }
   if (inBuildGrace(t) || (t.level===3 && !t.branch)) return;
   if (c.manualUpgrade) return; // v2: the `upgrade` command pays instead
-  if (t.level===5) {
-    if (c.replayCountdown || !boostPhase(c.s.phase) || !canBoost(t.level,towerMemory(c,t).base.rate)) return;
+  // v2.2: at Lv5 the pad pays toward the next star like a level; after the last star it buys boost.
+  const next = price(c,t) || starPrice(c,t);
+  if (t.level===5 && !next) {
+    if (c.replayCountdown || !boostPhase(c.s.phase) || !canBoost(t,towerMemory(c,t).base.rate)) return;
     const pricePerSecond=boostPrice(t);
     // Only sell whole acorns' worth of time. A full bank never discards paid time.
     const capacity=Math.floor((PAD.boostCap-t.overdrive)*pricePerSecond+1e-9);
@@ -187,13 +216,12 @@ export function pads(c) {
     }
     return;
   }
-  const cost = price(c,t);
-  const amount=payFromPad(c,pad,cost,cost-pad.paid);
+  const amount=payFromPad(c,pad,next,next-pad.paid);
   if (amount) {
     pad.paid+=amount;
-    c.emit('pay',{plotId:pad.id,amount,progress:pad.paid/cost});
+    c.emit('pay',{plotId:pad.id,amount,progress:pad.paid/next});
   }
-  if (pad.paid >= cost) upgrade(c,t,pad,cost);
+  if (pad.paid >= next) (t.level===5 ? star : upgrade)(c,t,pad,next);
 }
 function covers(c,plotId,family) {
   if (family==='tree') return true;
@@ -246,7 +274,7 @@ export function padCommand(c,cmd) {
     if (o.locked) return 'locked';
     if (o.limitReached) return 'limit';
     if (!o.affordable) return 'money';
-    const tower = { id:newId(c),plotId:p.id,type:o.family,level:1,stars:0,branch:null,branchId:null,x:p.x,z:p.z,yaw:0,
+    const tower = { id:newId(c),plotId:p.id,type:o.family,level:1,stars:0,starUps:[],branch:null,branchId:null,x:p.x,z:p.z,yaw:0,
       targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,overdrive:0,
       range:0,targetMode:TOWERS[o.family].target ?? 'first',dmgDealt:0,kills:0,invested:o.cost,buildT:0 };
     c.s.money -= o.cost; p.towerId = tower.id; c.s.hero.armT = 0;
@@ -272,10 +300,12 @@ export function padCommand(c,cmd) {
     c.emit('sell',{plotId:p.id,refund}); return;
   }
   if (cmd.type === 'upgrade') {
-    // v2 manual upgrade: the whole next level at once, or BOOST_BUY s of Lv5 boost.
+    // v2 manual upgrade: the whole next level at once; v2.2: at Lv5 the next star, after the last star BOOST_BUY s
+    // of boost ('maxed' for a tower that cannot boost).
     if (t.level===3 && !t.branch) return 'branch';
-    if (t.level===5) {
-      if (c.replayCountdown || !boostPhase(c.s.phase) || !canBoost(t.level,towerMemory(c,t).base.rate)) return 'phase';
+    if (t.level===5 && !starPrice(c,t)) {
+      if (!canBoost(t,towerMemory(c,t).base.rate)) return 'maxed';
+      if (c.replayCountdown || !boostPhase(c.s.phase)) return 'phase';
       const perSecond=boostPrice(t), seconds=Math.min(BOOST_BUY,PAD.boostCap-t.overdrive);
       const cost=Math.ceil(seconds*perSecond);
       if (seconds<=1e-9) return 'limit';
@@ -283,10 +313,10 @@ export function padCommand(c,cmd) {
       c.s.money-=cost; t.invested+=0; t.overdrive=Math.min(PAD.boostCap,t.overdrive+seconds);
       c.emit('boost',{towerId:t.id,t:t.overdrive,amount:cost}); return;
     }
-    const cost=price(c,t), due=Math.max(0,cost-p.paid);
+    const cost=price(c,t) || starPrice(c,t), due=Math.max(0,cost-p.paid);
     if (c.s.money<due) return 'money';
     c.s.money-=due; p.paid+=due; c.emit('pay',{plotId:p.id,amount:due,progress:1});
-    upgrade(c,t,p,cost); return;
+    (t.level===5 ? star : upgrade)(c,t,p,cost); return;
   }
   if (cmd.type === 'targetMode') {
     if (!['first','strong','close','last'].includes(cmd.mode)) return 'badArg';
@@ -502,7 +532,7 @@ export function info(c,id) {
   const f = TOWERS[t.type], p = c.plotById.get(t.plotId), b = towerMemory(c,t).base, nextCost = price(c,t);
   const branch = t.branch ? f.branches[t.branch] : null;
   const choice = t.level === 3 && !branch;
-  const boostable = canBoost(t.level,b.rate);
+  const boostable = canBoost(t,b.rate);
   const now = describe(c,t,b), invested = t.invested;
   let nextPreview = null, next = null;
   if (nextCost && !choice) {
@@ -517,6 +547,7 @@ export function info(c,id) {
     lanes:t.type==='tree' ? [] : (c.s.openPaths??[]).filter(id=>coverage(c.paths.get(id),t.x,t.z,(t.range||0)+NOMINAL_ENEMY_RADIUS)>=COVERED),
     high:!!p.high,
     overdrive:t.overdrive,boostable,boostCostPerSecond:boostable?boostPrice(t):null,
+    ...starInfo(c,t,p),
     boostNow:boostable && boostPhase(c.s.phase) && !c.replayCountdown,
     armed:!inBuildGrace(t) && c.s.hero.padPlotId === p.id && c.s.hero.armT >= PAD.arm-1e-9,nextPreview,next,
     branchChoice:choice ? (advice=>Object.entries(f.branches).map(([key,v])=>previewBranch(c,t,key,v,nextCost,advice)))(branchAdvice(c,t)) : null,
@@ -526,6 +557,15 @@ export function info(c,id) {
     row.paybackWaves = next ? next.paybackWaves : null;
   }
   return row;
+}
+// v2.2 star upgrades in the panel: how many (of STAR.max), the next one's price and what is still due, the reel the
+// next spin uses (null below Lv5), the results kept so far, what they add up to and a line naming them
+// ('공격 +40% · 속도 +15% · 돌려받기 1번'; '' before the first star).
+function starInfo(c,t,p) {
+  const ups=starUps(t), cost=starPrice(c,t), bonus=starBonus(ups);
+  return { starLevel:ups.length,starMax:STAR.max,starCost:cost||null,starDue:cost ? Math.max(0,cost-p.paid) : null,
+    starPool:t.level===5 ? [...starPool(t.type)] : null,starRolls:[...ups],starBonus:bonus,
+    starLine:starLine(bonus,ups.filter(key=>key==='refund').length) };
 }
 // What the next level buys: absolute values, gains, and the marginal damage per 100 acorns spent
 // (compare with buildOptions().perHundred of a new Lv1 tower).

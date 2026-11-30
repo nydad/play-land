@@ -35,6 +35,7 @@ export class Village {
     this.step = 0;
     this.lastTime = 0;
     this.baseModel = assets.rig('makePlotBase').root;
+    this.plannedModel = assets.rig('makePlotBase',true).root;
     // v2.1: plots on high ground, and the towers standing on them (id -> x,z) for the shots they launch.
     this.high = new Set();
     this.raised = new Map();
@@ -47,6 +48,7 @@ export class Village {
     for (const r of this.towers.values()) this.batches.remove(r);
     for (const r of this.plots.values()) {
       this.batches.remove(r.base);
+      this.batches.remove(r.planned);
       if (r.hill) this.batches.remove(r.hill);
     }
     this.hero = this.barn = null;
@@ -160,14 +162,16 @@ export class Village {
       if (periodic && (this.step + e.id) % 2 === 0) this.fx.burst('star', e.x, y, e.z, 1, 0xffc553, 1.35);
     }
   }
-  plot(p, t, h, time) {
+  plot(p, t, h, time, briefing) {
     let rec = this.plots.get(p.id);
-    if (!p.open && !rec) return;
     if (!rec) {
       // v2.1.1: no pad beside the plot any more; the hero opens a plot by standing next to it (FOOTPRINT.nearRadius).
       const base = {root:this.baseModel.clone()};
       base.root.position.set(p.x, p.high ? HILL.top : 0, p.z);
+      const planned={root:this.plannedModel.clone()};
+      planned.root.position.set(p.x,0,p.z);
       rec = {
+        planned:this.batches.attach(planned,'planned-site',false),
         base: this.batches.attach(base, 'empty', false),
         wasOpen: null,
         empty: null,
@@ -184,6 +188,9 @@ export class Village {
     }
     const empty = p.open && !t;
     if (rec.wasOpen !== p.open) {
+      rec.planned.rig.root.visible = !p.open;
+      this.batches.sync(rec.planned);
+      if (rec.wasOpen===false && p.open) rec.revealPending=true;
       if (rec.hill) {
         rec.hill.rig.root.visible = p.open;
         this.batches.sync(rec.hill);
@@ -196,6 +203,18 @@ export class Village {
       rec.empty = empty;
     }
     if (!p.open) return;
+    // Let the player see the reveal after dismissing the stage briefing.
+    if(rec.revealPending && !briefing) {
+      rec.revealAt=time;
+      rec.revealPending=false;
+    }
+    if (rec.revealAt!=null) {
+      const k=Math.min(1,Math.max(0,(time-rec.revealAt)/.75));
+      rec.base.rig.root.scale.setScalar(1+.35*Math.sin(Math.PI*k)*this.fx.feel.motion);
+      this.batches.sync(rec.base);
+      this.fx.glow(p.x,(p.high?HILL.top:0)+.45,p.z,2*(1-k),0xffdc83,this.fx.feel.flash);
+      if(k===1) rec.revealAt=null;
+    }
     // The ring around the plot is where the hero stands to open it (FOOTPRINT.nearRadius). On a hill it lies on
     // the mound's apron at the height of the middle of its band (the slope eases out to the field there).
     const on = h.padPlotId === p.id,
@@ -248,7 +267,7 @@ export class Village {
     const h = s.hero,
       ground = this.terrain.height(h.x, h.z);
     for (const p of s.plots)
-      this.plot(p, this.towerById.get(p.towerId), h, time);
+      this.plot(p, this.towerById.get(p.towerId), h, time, s.phase==='chapterIntro');
     const root = this.hero.rig.root,
       p = this.params;
     root.position.set(h.x, ground, h.z);

@@ -50,7 +50,7 @@ async function capture(page, name) {
   });
   try {
     const path = join(output, 'game-' + name + '.png');
-    await page.screenshot({ path, timeout: 45000 });
+    await page.screenshot({ path, timeout: 45000, style:'#view-stats { visibility: hidden; }' });
     console.log(path, sample);
   } finally {
     await page.evaluate(() => window.resumeCapture());
@@ -100,6 +100,7 @@ async function captureCompactMap(page) {
     await capture(page, 'compact-start-'+width);
     if (!frame.barn || !frame.mouth || !['N3','F1'].every(id=>frame.plots.includes(id))) framingFailures.push(width);
   }
+  await page.getByRole('button',{name:'대장 보기',pressed:true}).click();
   // Hold the opening wallet just short, then fund the same visit. Both sheets
   // stay on screen long enough to review at portrait and landscape sizes.
   const wallet=await page.evaluate(()=>{
@@ -118,17 +119,41 @@ async function captureCompactMap(page) {
     },wallet);
     const tray=page.locator('.ag-tray.open');
     if(sheet==='swap') await tray.locator('.ag-build-card[aria-pressed="true"]').click();
-    for(const [width,height] of [[390,844],[740,360]]) {
+    for(const [width,height] of [[390,844],[740,360],[1720,907]]) {
       await page.setViewportSize({width,height});
       await tray.locator('.ag-build-card[aria-pressed="true"]').waitFor();
       if(sheet==='build') await tray.locator('.ag-build-card[aria-pressed="true"] .ag-reason').waitFor();
-      else await tray.getByRole('button',{name:/강화/}).waitFor();
+      else {
+        await tray.locator('.ag-tower-actions .ag-upgrade').waitFor();
+        if(await tray.locator('.ag-tray-title button').count()) throw Error('Duplicate upgrade in heading');
+      }
       if(await tray.getByRole('button',{name:'짓기',exact:true}).count()) throw Error('Unexpected separate build button');
       await delay(400);
       await capture(page,'compact-'+sheet+'-sheet-'+width);
     }
   }
   await page.setViewportSize({width:390,height:844});
+  await page.evaluate(()=>{
+    const {sim}=window.acornDock, p=sim.state.plots.find(p=>p.id==='W1');
+    Object.assign(sim.state.hero,{x:p.x+1.55,z:p.z});
+    sim.step(.25);
+  });
+  await page.locator('.ag-tray-title').filter({hasText:'7스테이지에 열려요'}).waitFor();
+  await delay(850);
+  await capture(page,'compact-planned-site-390');
+  await page.evaluate(()=>{
+    const dock=window.acornDock;
+    dock.state().phase='chapterClear';
+    if(!dock.sim.cmd({type:'nextChapter'}).ok) throw Error('Could not open stage two');
+  });
+  const brief=page.locator('.ag-briefing:visible');
+  await brief.getByText('새 터 2곳이 열렸어요',{exact:true}).waitFor();
+  await brief.getByRole('button',{name:'확인하고 시작'}).click();
+  await page.waitForFunction(()=>window.acornDock.state().phase==='build');
+  await page.getByRole('button',{name:'전체 보기',pressed:false}).click();
+  await page.evaluate(()=>window.acornDock.speed(.25));
+  await delay(850);
+  await capture(page,'compact-new-sites-390');
   for (const chapter of [3,5]) {
     await page.evaluate(async ch => {
       const dock=window.acornDock;

@@ -1,5 +1,5 @@
 import {art,button,el,flag,label,visible,number,meter,bar,keepTogether} from './dom.js';
-import {STAR} from '../data/constants.js';
+import {FOOTPRINT,STAR} from '../data/constants.js';
 import {starBonus,symbolOf} from '../sim/luck.js';
 import {isStarTrait,starLine,STAR_RESULT} from '../data/text.js';
 import {roles,strongLine,weakLine,THREAT_LONG,recommendedBuild} from './counters.js';
@@ -118,6 +118,11 @@ function starChips(node,rolls,pending) {
   node.title=chips.length ? '별 강화: '+chips.join(', ') : '';
 }
 
+export function traySite(s) {
+  const active=s.plots.find(p=>p.id===s.hero.padPlotId);
+  return active ?? s.plots.find(p=>!p.open && (s.hero.x-p.x)**2+(s.hero.z-p.z)**2<=FOOTPRINT.nearRadius**2);
+}
+
 export function makeTray(root, getState, command, onBuildPreview, notify, stars=null) {
   let plotId=null,towerId=null,options=[],info=null,mode='',hold=null,holdSource=null,branchId='',faceKey='',roleKey='';
   let previewKey=null;
@@ -125,9 +130,8 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
   // Paid stars and lucky damage stars have separate badges.
   const headText=el('span'), starBadge=el('b','ag-starup-badge'), lucky=el('span','ag-lucky');
   let selectedFamily=null;
-  const swapUpgrade=button('',buyUpgrade,'ag-swap-upgrade');
-  swapUpgrade.setAttribute('aria-keyshortcuts','U');
-  heading.append(headText,starBadge,lucky,swapUpgrade);
+  const swapHint=el('p','ag-swap-hint','다른 카드를 누르면 초소를 바꿀 수 있어요');
+  heading.append(headText,starBadge,lucky);
   root.dataset.widget='';
   root.setAttribute('aria-label','초소 관리');
   root.append(heading,body);
@@ -150,7 +154,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
   }
   function holdSell(source) {
     const p=currentPlot();
-    if(mode!=='tower' || hold!==null || !info || !p || p.towerId!==towerId) return;
+    if(!towerId || hold!==null || !info || !p || p.towerId!==towerId) return;
     const originalId=towerId,originalPlot=plotId;
     if(command({type:'holdSell',plotId,on:true})?.ok===false) return;
     holdSource=source;
@@ -163,7 +167,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
   }
   function selectAt(index) {
     const o=options[index];
-    if(!currentPlot() || mode==='tower' || !o) return;
+    if(!currentPlot() || (mode!=='build' && mode!=='swap') || !o) return;
     // Playtest 3.0.0 ("위치위에 올라가니까 자동으로 생성되네"): nothing builds by standing; tapping a card builds it.
     const empty=!currentPlot().towerId;
     const result=command(empty ? {type:'build',plotId,family:o.family,swappable:true} : {type:'select',plotId,family:o.family});
@@ -306,9 +310,19 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     const text='도토리 100당 1분 예상 피해 '+perMinute(own)+(finite(fresh)?' (새로 짓기 '+perMinute(fresh)+')':'');
     return next ? '강화하면 '+text : text;
   }
-  function refresh(s,sim) {
-    const p=s.plots.find(p=>p.id===s.hero.padPlotId);
-    if(!p?.open) {close();return;}
+  function refresh(s,sim,p=traySite(s)) {
+    if(!p) {close();return;}
+    if(!p.open) {
+      if(mode!=='locked' || plotId!==p.id) {
+        close();
+        mode='locked'; plotId=p.id;
+        flag(root,'open',true); root.inert=false;
+        visible(starBadge,false); visible(lucky,false); flag(heading,'hill',false);
+        label(headText,'터 예정지 · '+p.chapter+'스테이지에 열려요');
+        body.replaceChildren();
+      }
+      return;
+    }
     const wave=s.wave.next!=null?'다음 웨이브':'이번 웨이브';
     const nextMode=p.towerId==null?'build':s.hero.swapTowerId===p.towerId?'swap':'tower';
     const changed=mode!==nextMode || plotId!==p.id || towerId!==p.towerId;
@@ -318,29 +332,24 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       branches?.replaceChildren();
     }
     plotId=p.id; towerId=p.towerId; mode=nextMode;
-    visible(swapUpgrade,mode==='swap');
     flag(root,'open',true);if(root.inert) root.inert=false;
+    flag(heading,'hill',!!p.high);
     if(mode!=='tower') {
       info=mode==='swap' ? sim.towerInfo(towerId) : null;
       options=sim.buildOptions(plotId);
-      // v2.1 high ground: everything built here reaches HIGH_GROUND.range times as far.
-      visible(starBadge,false);visible(lucky,false);
-      flag(heading,'hill',!!p.high);
       if(!buildRow || slots.length!==options.length) buildRow=buildList();
-      if(body.firstChild!==buildRow) body.replaceChildren(buildRow);
+      if(mode==='build' && body.firstChild!==buildRow) body.replaceChildren(buildRow);
       if(changed) buildRow.scrollLeft=0;
       const recommended=info ? null : recommendedBuild(options,s);
       const family=info?.family ?? p.selectedFamily ?? recommended;
       const selected=options.find(o=>o.family===family);
       if(changed || family!==selectedFamily) onBuildPreview?.(plotId,selected?.range ?? 0);
       selectedFamily=family;
-      const guide=info ? '다른 카드를 고르면 초소를 바꿔요' : s.hero.soldHere ? '새로 세울 초소를 골라요' :
-        selected?.shortfall ? '도토리가 모이면 카드를 눌러 지어요' :
-        '초소 카드를 눌러 지어요';
-      label(headText,guide+(p.high ? ' · '+HILL : ''));
-      if(info) {
-        label(swapUpgrade,'강화 · '+number(info.due));
-        swapUpgrade.disabled=s.money<info.due;
+      if(mode==='build') {
+        visible(starBadge,false); visible(lucky,false);
+        const guide=s.hero.soldHere ? '새로 세울 초소를 골라요' :
+          selected?.shortfall ? '도토리가 모이면 카드를 눌러 지어요' : '초소 카드를 눌러 지어요';
+        label(headText,guide+(p.high ? ' · '+HILL : ''));
       }
       options.forEach((o,i)=>{
         const slot=slots[i];
@@ -376,12 +385,15 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
         flag(slot.b,'unavailable',!!why);
         label(slot.price.lastChild,number(o.cost));
       });
-      return;
+      if(mode==='build') return;
     }
-    info=sim.towerInfo(towerId);
+    if(mode==='tower') info=sim.towerInfo(towerId);
     if(!info) {close();return;}
     towerNodes??=towerPanel();
-    if(body.firstChild!==towerNodes[0]) body.replaceChildren(...towerNodes);
+    if(changed || body.firstChild!==towerNodes[0]) {
+      body.replaceChildren(...towerNodes);
+      if(mode==='swap') body.append(swapHint,buildRow);
+    }
     const name=(info.branchName || info.name)+(info.pendingBranch ? ' → '+info.pendingBranch : '');
     label(headText,name+' · '+info.level+'단계');
     // Paid and lucky stars have separate badges.

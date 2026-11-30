@@ -14,7 +14,7 @@ import {makeStarReels} from './stars.js';
 import {feverCues,jackpotFundsPurchase} from '../view/reward-cues.js';
 import {makeWaveHints,stageNotices} from './wave-hints.js';
 import {makeMap,makeWorld} from './world.js';
-import {makeTray} from './tray.js';
+import {makeTray,traySite} from './tray.js';
 import {makeScreens,stageProgress,currentEndless,eliteIntro,animalFace} from './screens.js';
 import {batchim,byRoad,matchup,road,roadNames} from './briefing.js';
 import {loadSettings,saveSetting,makeMvpBook,PACES} from './share.js';
@@ -781,9 +781,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       lastPad=live.hero.padPlotId;
       trayAt=nextRefresh(.03);
       // The sheet opens or closes in this refresh: the skill pad glides to its new place (moveSkills).
-      if(!!live.plots.find(p=>p.id===live.hero.padPlotId)?.open!==trayNode.classList.contains('open'))
-        moveSkills(()=>tray.refresh(live,sim));
-      else tray.refresh(live,sim);
+      const site=traySite(live);
+      if(!!site!==trayNode.classList.contains('open'))
+        moveSkills(()=>tray.refresh(live,sim,site));
+      else tray.refresh(live,sim,site);
     }
     if(hudTime>=worldAt) {world.refresh(live,sim,recommended,overview);worldAt=nextRefresh(.06);}
     if(hudTime>=mapAt) {drawMap(live);mapAt=nextRefresh(.09,smallMap.matches ? .24 : .12);}

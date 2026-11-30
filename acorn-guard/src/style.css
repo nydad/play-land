@@ -391,7 +391,6 @@ html, body {
 .ag-tray-title { font-size: 18px; margin: 0 0 5px 3px !important; }
 .ag-tray-body { max-height: min(35dvh,265px); overflow: auto; overscroll-behavior: contain; touch-action: pan-y; }
 .ag-tray-body:has(.ag-branches:not([hidden])) {max-height:min(42dvh,325px);}
-#ui .ag-swap-upgrade { margin-left:auto; min-height:44px; padding:4px 12px; }
 .ag-build-list { display: flex; gap: 6px; overflow-x: auto; padding: 2px 3px 6px; touch-action: pan-x; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #c59160 transparent; }
 #ui .ag-build-card {
   position:relative; flex: 1 0 117px; max-width: 165px; min-width: 0; padding: 5px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px;
@@ -984,3 +983,8 @@ html, body {
   .ag-star-flight {display:none;}
   .ag-reel,.ag-reel.landed .ag-reel-strip {animation:none !important;}
 }
+
+
+.ag-swap-hint { margin: 4px 3px; font-size: 12px; }
+
+.ag-field-tag.planned b { padding: 1px 4px; font-size: 10px; color: #f5f2e3; background: #545749e8; border: 1px dashed #d4d1bd; border-radius: 3px; }

@@ -246,6 +246,27 @@ test('the boss banner stays visible while a card holds the field and tracks the 
   hud.reset();assert.equal(pill.hidden,true);
 });
 
+test('a future site shows its opening stage, then offers cards on that stage',t=>{
+  setupDom(t);
+  const sim=createSim({seed:7,nearTowers:true}), s=sim.state;
+  const root=new Element('section'), tray=makeTray(root,()=>s,cmd=>sim.cmd(cmd));
+  const p=s.plots.find(p=>p.id==='H1');
+  sim.cmd({type:'skipIntro'});
+  function visit() {
+    Object.assign(s.hero,{x:p.x,z:p.z});
+    sim.step(.25);
+    tray.refresh(s,sim);
+  }
+  visit();
+  assert.equal(root.querySelector('.ag-tray-title').firstChild.textContent,'터 예정지 · 2스테이지에 열려요');
+  assert.equal(root.querySelector('.ag-build-list'),undefined);
+  s.phase='chapterClear';
+  assert.ok(sim.cmd({type:'nextChapter'}).ok);
+  sim.cmd({type:'skipIntro'});
+  visit();
+  assert.ok(root.querySelector('.ag-build-list'));
+});
+
 test('a card tap builds at an empty plot, lets you swap, then upgrades normally', t => {
   setupDom(t);
   const sim=createSim({seed:7,manualUpgrade:true,nearTowers:true}), s=sim.state;
@@ -284,7 +305,8 @@ test('a card tap builds at an empty plot, lets you swap, then upgrades normally'
   assert.equal(info.heatTime,mirror.heatTime);
   assert.equal(option.getAttribute('aria-pressed'),'true');
   assert.equal(option.querySelector('.ag-card-damage').textContent,'최근 1분 피해 0');
-  const firstUpgrade=root.querySelector('.ag-swap-upgrade');
+  assert.equal(root.querySelector('.ag-tray-title').querySelector('button'),undefined);
+  const firstUpgrade=root.querySelector('.ag-tower-actions').querySelector('.ag-upgrade');
   assert.equal(firstUpgrade.textContent,'강화 · '+info.nextCost);
   firstUpgrade.click();
   assert.equal(s.towers[0].level,2);

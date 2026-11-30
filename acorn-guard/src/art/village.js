@@ -261,7 +261,19 @@ function buildPlotBase() {
   }
   return bake(p);
 }
-export function makePlotBase() {return cached('plotBase',buildPlotBase).clone();}
+function buildPlannedBase() {
+  const p=group();
+  for(let i=0;i<10;i++){
+    const dash=new THREE.RingGeometry(.84,.99,3,1,i*TAU/10,TAU*.055);
+    piece(p,dash.rotateX(-Math.PI/2),'#c8c7b4',0,.065,0);
+  }
+  rod(p,P.wood,[0,0,0],[0,.95,0],.055,.045);
+  box(p,'#b6ab92',0,.82,0,.7,.36,.1,.04);
+  return bake(p);
+}
+export function makePlotBase(planned=false) {
+  return (planned ? cached('plannedBase',buildPlannedBase) : cached('plotBase',buildPlotBase)).clone();
+}
 // v2.1 high-ground plot (언덕 터): a raised mound behind a dry-stone wall, with a step on the pad side and
 // a red pennant. The tower, or the empty plot's marker, stands on its flat top HILL.top above the field,
 // so high ground reads as higher beside an ordinary plot and from across the map. `side` turns the step

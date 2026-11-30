@@ -65,7 +65,11 @@ export function makeMap(canvas) {
     ctx.beginPath(); ctx.moveTo(b.x-3.6,b.z-1.4); ctx.lineTo(b.x,b.z-5); ctx.lineTo(b.x+3.6,b.z-1.4); ctx.fillStyle='#f8b865'; ctx.fill();
     // The hill sits below the tower mark.
     for(const p of s.plots) {
-      if(!p.open) continue;
+      if(!p.open) {
+        ctx.beginPath(); ctx.arc(p.x,p.z,1.25*u,0,Math.PI*2);
+        ctx.strokeStyle='#ede5c8'; ctx.lineWidth=.8*u; ctx.stroke();
+        continue;
+      }
       if(p.high) hill(p.x,p.z,u);
       if(!p.towerId) {
         ctx.strokeStyle='#285952'; ctx.lineWidth=1.5*u;
@@ -188,7 +192,7 @@ export function makeWorld(layer, tray, safe, project) {
       const suggested=p.id===recommended;
       const distance=(p.x-s.hero.x)**2+(p.z-s.hero.z)**2;
       const field=p.open && p.high && !p.towerId && distance<=FIELD_R**2 && s.hero.padPlotId!==p.id;
-      if(field) fields.push(p);
+      if(field || !p.open) fields.push(p);
       if(!p.open || (!suggested && (overview ? s.hero.padPlotId!==p.id : distance>196))) continue;
       const t=towerMap.get(p.towerId);
       const info=t ? sim.towerTag(t.id) : null;
@@ -215,10 +219,12 @@ export function makeWorld(layer, tray, safe, project) {
     tagCount=near.length;
     for(let i=0;i<fields.length;i++) {
       const n=fieldAt(i);
-      if(!n._agCaption) {
-        n._agCaption='언덕 터';
-        flag(n,'hill',true);
-        n.firstChild.innerHTML=HILL_ICON+n._agCaption;
+      const p=fields[i], caption=p.open?'언덕 터':'예정지 · '+p.chapter+'스테이지';
+      if(n._agCaption!==caption) {
+        n._agCaption=caption;
+        flag(n,'hill',p.open); flag(n,'planned',!p.open);
+        if(p.open) n.firstChild.innerHTML=HILL_ICON+caption;
+        else label(n.firstChild,caption);
       }
     }
     for(let i=fields.length;i<fieldCount;i++) visible(fieldTags[i],false);
@@ -232,6 +238,13 @@ export function makeWorld(layer, tray, safe, project) {
     // start of the next frame. Read here, after this frame's DOM writes, the rects forced a layout of the whole
     // HUD, a frame-time spike twice a second (profile: the costliest UI call).
     if(++measured%4===1) remeasure=true;
+  }
+  function overlapsSign(x,y,count) {
+    for(let i=0;i<count;i++) {
+      const other=fieldTags[i];
+      if(!other.hidden && Math.abs(x-other._agX)<84 && Math.abs(y-other._agMidY)<19) return true;
+    }
+    return false;
   }
   function position() {
     // CONTRACT-GAP: projection result allocation belongs to worldToScreen. The UI
@@ -247,16 +260,18 @@ export function makeWorld(layer, tray, safe, project) {
       if(pos.onScreen) place(n,pos.x,pos.y);
     }
     for(let i=0;i<fields.length;i++) {
-      const p=fields[i], n=fieldTags[i], base=p.high?HILL.top:0;
-      let pos=project(p.x,base+2.2,p.z), below=false;
-      // On a short landscape screen a plot north of the hero puts its tag under the forecast row or a notice:
-      // then it hangs below the plot instead (v2.1 review).
-      if(pos.onScreen && underHud(pos.x,pos.y)) { pos=project(p.x,base,p.z); below=true; }
-      visible(n,pos.onScreen);
+      const p=fields[i], n=fieldTags[i], base=p.high && p.open?HILL.top:0;
+      let pos=project(p.x,base+2.2,p.z);
+      const x=p.open ? pos.x : Math.max(left+42,Math.min(width-right-42,pos.x));
+      // When two switchbacks project together, hang the later sign below its stake.
+      const below=pos.onScreen && (underHud(x,pos.y) || (!p.open && overlapsSign(x,pos.y-9,i)));
+      if(below) pos=project(p.x,base,p.z);
+      const y=below ? pos.y+14 : pos.y, midY=below ? y+9 : y-9;
+      const readable=p.open || (midY>y0 && midY<y1 && !underHud(x,midY+9) && !overlapsSign(x,midY,i));
+      visible(n,pos.onScreen && readable);
       if(n._agBelow!==below) { n._agBelow=below; flag(n,'below',below); }
-      if(pos.onScreen) {
-        place(n,pos.x,below?pos.y+14:pos.y);
-      }
+      n._agMidY=midY;
+      if(pos.onScreen && readable) place(n,x,y);
     }
     let count=0,warnings=0;
     const cx=width/2,cy=height/2;

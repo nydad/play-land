@@ -218,7 +218,7 @@ export function makeScreens(overlay, game, api) {
     const grid=el('div','ag-stats');
     statPair(grid,'처치',number(r.k));
     r.t.forEach((t,i)=>statPair(grid,'스테이지 '+(i+1),clock(t)));
-    if(r.t.length) statPair(grid,'전체 시간',clock(r.t.reduce((a,b)=>a+b,0)));
+    if(r.t.length) statPair(grid,'클리어 시간 합계',clock(r.t.reduce((a,b)=>a+b,0)));
     if(r.w) statPair(grid,'끝없는 숲','웨이브 '+r.w);
     panel.append(grid,el('small','',r.f?'도움 없이 지켰어요':'도움받은 기록이에요'),goButton('숲으로 가요',title));focus();
   }
@@ -259,7 +259,7 @@ export function makeScreens(overlay, game, api) {
   function counterChart(list) {
     const s=state(),unlocked=s?.unlocked || [];
     const table=el('table','ag-counter-table');
-    const caption=el('caption','','초소마다 잘 잡는 적과 못 잡는 적이 달라요');
+    const caption=el('caption','','초소마다 강한 상대와 약한 상대가 달라요');
     table.append(caption);
     const head=table.createTHead().insertRow();
     head.append(el('th','','초소'));
@@ -278,11 +278,11 @@ export function makeScreens(overlay, game, api) {
       for(const threat of THREATS) {
         const good=r.strong.includes(threat),bad=r.weak.includes(threat);
         const cell=el('td',good?'good':bad?'weak':'',good?'◎':bad?'×':'');
-        cell.setAttribute('aria-label',THREAT_LONG[threat]+' '+(good?'잘 잡아요':bad?'잘 못 잡아요':'보통이에요'));
+        cell.setAttribute('aria-label',THREAT_LONG[threat]+' · '+(good?'강해요':bad?'약해요':'보통이에요'));
         line.append(cell);
       }
     }
-    list.append(table,el('small','ag-legend','◎ 잘 잡아요 · × 잘 못 잡아요 · 빈칸은 보통이에요'));
+    list.append(table,el('small','ag-legend','◎ 강해요 · × 약해요 · 빈칸은 보통이에요'));
     for(const threat of THREATS) {
       const best=TOWER_ORDER.filter(f=>roles(f).strong.includes(threat)).map(f=>TOWERS[f].name).join(', ');
       list.append(entry(THREAT_ICONS[threat],THREAT_LONG[threat],threatExamples(threat).join(' · ')+(best?' — '+best:'')));
@@ -302,9 +302,9 @@ export function makeScreens(overlay, game, api) {
     const list=el('div','ag-book-list');
     if(which==='how') {
       for(const h of HOWTO) list.append(entry(h.icon,h.title,h.body));
-      list.append(entry('honey','끈끈이 꿀단지',SKILL_CHAPTER.honey+'스테이지부터 꿀단지 버튼이나 F를 눌러요. 대장 앞 무리에 꿀을 쏟아 잠깐 느리게 해요. 하늘 적도 날개가 끈적여요.'),
+      list.append(entry('honey','끈끈이 꿀단지',SKILL_CHAPTER.honey+'스테이지부터 꿀단지 버튼이나 F를 눌러요. 꿀이 묻으면 나는 적도 느려져요.'),
         entry('rally','응원 나팔',SKILL_CHAPTER.rally+'스테이지부터 나팔 버튼이나 C를 눌러요. 모든 초소가 '+RALLY.time+'초 동안 더 빨리 쏘고, 멈춘 초소가 바로 깨어나요.'),
-        entry('log','통나무 굴리기',SKILL_CHAPTER.logRoll+'스테이지부터 길 옆에서 통나무 버튼이나 V를 눌러요. 통나무가 굴 쪽으로 굴러가며 걷는 적을 치고 밀어내요. 하늘 적은 못 맞혀요.'),
+        entry('log','통나무 굴리기',SKILL_CHAPTER.logRoll+'스테이지부터 길 옆에서 통나무 버튼이나 V를 눌러요. 통나무가 길 위의 적을 굴 쪽으로 밀어내요. 나는 적에게는 닿지 않아요.'),
         entry('target','겨냥 바꾸기','겨냥 버튼(T)을 누를 때마다 곳간에 가까운 적, 체력이 많은 적, 초소에 가까운 적, 곳간에서 먼 적 순서로 바뀌어요.'),
         entry('evolve','수비 카드','카드마다 효과와 지속 시간이 적혀 있어요. 일시정지 메뉴의 내 카드에서 다시 볼 수 있어요.'),
         entry('fever','피버',feverFill+'. '+feverNotice()+'.'),

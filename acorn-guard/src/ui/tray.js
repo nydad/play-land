@@ -3,7 +3,7 @@ import {PAD,STAR} from '../data/constants.js';
 import {TOWERS} from '../data/towers.js';
 import {WAVES} from '../data/waves.js';
 import {starGain,STAR_RESULT} from '../data/text.js';
-import {roles,strongLine,weakLine,previewThreats,THREAT_LONG,THREAT_NAMES,recommendedBuild} from './counters.js';
+import {roles,strongLine,weakLine,THREAT_LONG,recommendedBuild} from './counters.js';
 import {byRoad,hillRange,road} from './briefing.js';
 
 const modes=['first','strong','close','last'];
@@ -371,7 +371,7 @@ export function makeTray(root, getState, command, reject, onBuildPreview, notify
         label(slot.lanes,lanes);visible(slot.lanes,!!lanes);
         const needs=o.locked || o.misplaced ? [] : o.answers ?? [];
         visible(slot.need,needs.length>0);
-        const needWords=needs.length ? '지금 필요 · 다음 웨이브에 아직 아무도 못 막는 '+needs.map(t=>THREAT_NAMES[t] ?? t).join('·') : '';
+        const needWords=needs.length ? '다음 웨이브 대비 · '+strongLine(needs) : '';
         if(slot.need.title!==needWords) {slot.need.title=needWords;slot.need.setAttribute('aria-label',needWords);}
         const why=o.locked?'잠겨 있어요':o.limitReached?'더 못 세워요':!o.affordable?'도토리 '+number(Math.max(0,o.cost-s.money))+'개 더':'';
         label(slot.why,why); visible(slot.why,!!why);

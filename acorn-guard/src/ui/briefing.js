@@ -46,7 +46,7 @@ export function batchim(word) {
 // TIERS[].tint as a CSS colour, for the ring that marks a tiered animal.
 export const tierColor=tier=>'#'+TIERS[tier].tint.toString(16).padStart(6,'0');
 // ENEMIES[].counter reads "what fails · what works" for an animal that shrugs a tower off.
-export function matchup(id,unlocked) {
+export function matchup(id,unlocked=Object.keys(TOWERS)) {
   const e=ENEMIES[id],parts=e.counter.split(' · ');
   const family=ENEMY_COUNTERS[id]?.find(f=>unlocked.includes(f));
   return {family,good:TOWERS[family]?.name,bad:parts.length>1?parts[0]:'',tip:parts.length>1?'':e.desc};

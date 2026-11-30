@@ -102,7 +102,7 @@ test('an unaffordable branch tap previews the card and shortfall, then U buys th
   dom(t);
   const sim=createSim({seed:1,manualUpgrade:true}), s=sim.state;
   sim.cmd({type:'skipIntro'});
-  const plot=s.plots.find(p=>p.open && !p.orchard);
+  const plot=s.plots.find(p=>p.open);
   Object.assign(s.hero,{x:plot.padX,z:plot.padZ});
   for(let i=0;i<30;i++) sim.step(DT);
   const cmd=(type,fields={})=>assert.ok(sim.cmd({type,plotId:plot.id,...fields}).ok);

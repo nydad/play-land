@@ -18,7 +18,6 @@ const FALLBACK={
   hive:{strong:['armored','flying'],weak:['swarm']},
   shroom:{strong:['swarm','armored','fast'],weak:['tank','flying']},
   mirror:{strong:['tank','flying'],weak:['swarm']},
-  tree:{strong:[],weak:[],support:'도토리 수확'},
 };
 // Branches that change a family's matchups (D1: "sniper: armored not weak"; v2: ants resist every pinecone).
 const BRANCH_FALLBACK={

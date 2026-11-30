@@ -35,7 +35,7 @@ const HORN = { speed: 36, draw: 34, reach: 110 };
 // v3 marks over a tower: two kinds of star in two rows and two looks. Lucky stars (행운 ★, LUCK.maxStars at most, +15%
 // damage each) stay gold with a brown rim and bob on top. Bought star upgrades (별 강화 ★1..★5) are smaller violet stars
 // with an indigo rim and a pale core that hold still in the row below; at ★5 they rise into a crown with a steady glow.
-// Trees (the farm) wear the violet row too. size: one bought star's radius; pop: how long the newest star swells.
+// size: one bought star's radius; pop: how long the newest star swells.
 const STAR_MARK = { violet:0x7b6cf2, light:0xb9adff, glow:0x8a78ff,
   size: 0.2, gap: 2.25, crown: 0.17, pop: 0.45 };
 export function createView(canvas, options = {}) {
@@ -291,7 +291,7 @@ export function createView(canvas, options = {}) {
       fx.mark(horn.x, horn.y, horn.z, r * 0.94, RALLY_TINT, 0.45 * fade, 1 - 0.35 / Math.max(1.4, r));
     }
     for (const t of s.towers) {
-      if (t.type === 'tree' || horn.seen.has(t.id) || (t.x - horn.x) ** 2 + (t.z - horn.z) ** 2 > r * r) continue;
+      if (horn.seen.has(t.id) || (t.x - horn.x) ** 2 + (t.z - horn.z) ** 2 > r * r) continue;
       horn.seen.add(t.id);
       const lift = village.towers.get(t.id)?.lift ?? 0;
       fx.ring(t.x, t.z, 2.1, RALLY_LIGHT, 0.5, 0.82, lift + 0.07);
@@ -310,7 +310,6 @@ export function createView(canvas, options = {}) {
         break;
       case 'chapterStart': {
         warmChapter(s);
-        camera.overview = false;
         camera.snap = true;
         logPlayback.rolls.clear();
         if ((!load || e.chapter > 1) && s.mode !== 'endless') {
@@ -637,7 +636,7 @@ export function createView(canvas, options = {}) {
         fx.mark(tower.x,y+0.006,tower.z,1.63,0xffcf46,0.98,0.89,tower.overdrive/PAD.boostCap);
       }
       if (tower.fireT < FEEL.recoilTime && !tower.disabled && !tower.stunned) {
-        if (s.fever.t > 0 && tower.type !== 'tree') {
+        if (s.fever.t > 0) {
           const tip = village.muzzle(tower.id);
           if (tip) fx.glow(tip.x, tip.y, tip.z, 0.8 * (1 - tower.fireT / FEEL.recoilTime), 0xffb727);
         }

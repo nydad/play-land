@@ -6,7 +6,7 @@ export const CHAPTERS = [
     id: 1, name: '도토리 곳간',
     intro: '겨울이 오기 전, 다람쥐들이 곳간에 도토리를 모았어요. 북쪽 길의 빈 터 옆에서 첫 초소를 지어요!',
     clear: '마지막 도토리까지 잘 지켰어요. 동쪽 마을에서 문을 열어 줘요.',
-    unlock: ['sling', 'cannon', 'tree'], newPaths: ['N'], newEnemies: ['mouse', 'weasel', 'ant'],
+    unlock: ['sling', 'cannon'], newPaths: ['N'], newEnemies: ['mouse', 'weasel', 'ant'],
     boss: 'boar', buildTime: 0, countdown: 6, startMoney: 720,
     tour: tour(['N']),
   },
@@ -15,7 +15,7 @@ export const CHAPTERS = [
     intro: '동쪽 오솔길에 흙더미가 들썩여요. 길에 낙엽 덫을 깔면 두더지가 퐁 튀어나와요.',
     clear: '흙더미가 잠잠해졌어요. 서쪽 숲길도 이제 열려요.',
     unlock: ['trap', 'fountain'], newPaths: ['E'], newEnemies: ['mole', 'snail', 'raccoon'],
-    boss: 'moleking', gift: 950,
+    barnBites: { mole: 2 }, boss: 'moleking', gift: 950,
     tour: tour(['E']),
   },
   {
@@ -24,7 +24,7 @@ export const CHAPTERS = [
     clear: '까마귀가 숲길에 도토리를 우수수 떨어뜨렸어요. 남쪽 버섯 숲에도 소식이 닿았어요.',
     unlock: ['hive'], newPaths: ['W'], newEnemies: ['crow', 'caterpillar', 'butterfly'],
     // The first sky road puts more of its barn damage on the flock a sling can intercept.
-    barnBites: { crow: 3.5, crowking: 15 },
+    barnBites: { crow: 3.5, crowking: 30 },
     boss: 'crowking', gift: 200,
     tour: tour(['W']),
   },

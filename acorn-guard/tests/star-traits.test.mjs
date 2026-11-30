@@ -38,7 +38,7 @@ test('seeded rolls without pity follow the 70/27/3 split',()=>{
 
 test('repeated family traits strengthen the matching mechanic on both branches', () => {
   const measure={
-    sling: b=>b.hunt.mul, cannon: b=>b.splash, tree: b=>b.waveBonus, trap: b=>b.traps,
+    sling: b=>b.hunt.mul, cannon: b=>b.splash, trap: b=>b.traps,
     fountain: b=>b.wet, hive: b=>b.bees, shroom: b=>b.chains, mirror: b=>1/b.beam.rampTime,
   };
   const c={mods:{all:{}}};

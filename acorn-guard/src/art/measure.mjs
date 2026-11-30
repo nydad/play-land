@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Box3, Vector3 } from 'three';
 import * as art from './index.js';
 
-const families = ['sling','cannon','tree','trap','fountain','hive','shroom','mirror'];
+const families = ['sling','cannon','trap','fountain','hive','shroom','mirror'];
 const levels = [[1,null],[2,null],[3,null],[4,'A'],[5,'A'],[4,'B'],[5,'B']];
 const props = [
   'mapleOrange','mapleRed','mapleYellow','pine','bush','rock','mushroom','bigMushroom',

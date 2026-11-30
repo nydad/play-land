@@ -9,15 +9,14 @@
 //   traps (most traps this tower has on the road at once), stun (toss: s the popped animal is stopped, D3 rules),
 //   pop (0 = only the frontmost animal on the trap; > 0 = every ground animal within pop m of it), surface (s a
 //   popped mole stays above ground), bare (s the popped animal's armour counts 0 for every hit), armorPierce, hunt.
-// tree: yield, direct, waveBonus, goldShare. All distances are meters, chances are fractions.
 //
-// v1.2 roles: every family has `kind` ('attack' | 'support' | 'economy'), `strong` and `weak`
+// v1.2 roles: every family has `kind` ('attack' | 'support'), `strong` and `weak`
 // lists of ROLE_TAGS and, for supports, `support` ('slow'). A branch may override
 // `strong`/`weak` when its mechanics change the matchup (e.g. the armor-piercing sniper).
 // Upgrade efficiency rises with level (see EFFICIENCY below and efficiencyTable()).
 export const ROLE_TAGS = Object.freeze(['swarm', 'fast', 'armored', 'flying', 'hidden', 'tank']);
-export const TOWER_ORDER = ['sling', 'cannon', 'tree', 'trap', 'fountain', 'hive', 'shroom', 'mirror'];
-export const COST_MULT = [1, 0.9, 1.6, 2.8, 5];
+export const TOWER_ORDER = ['sling', 'cannon', 'trap', 'fountain', 'hive', 'shroom', 'mirror'];
+export const COST_MULT = [1, 1.08, 1.92, 3.36, 6];
 const shot = (dmg, rate, range, extra = {}) => ({ dmg, rate, range, ...extra });
 const sling = (dmg, rate, range, extra) => shot(dmg, rate * 1.2, range * 1.2, extra);
 const water = (pulse, dmg, slow, range, extra = {}) => ({ pulse, dmg, slow, range, wet: 2, ...extra });
@@ -25,13 +24,12 @@ const hive = (bees, sting, poison, poisonMax = 5, shred = 1, melt = 0) => ({ bee
 const arc = (dmg, rate, range, chains, jump = 2.5) => ({ dmg, rate, range, chains, jump });
 const light = (base, range, mult = 4, rampTime = 1.5, beams = 1) => ({ range, beam: { base, mult, rampTime, beams } });
 const snare = (dmg, rate, range, traps, stun, extra = {}) => ({ dmg, rate, range, traps, stun, pop: 0, surface: 2.5, ...extra });
-const tree = (income, goldShare = 0, direct = false, waveBonus = 0) => ({ yield: income, goldShare, direct, waveBonus });
 const branch = (id, name, desc, levels, overrides = {}) => ({ id, name, desc, levels, ...overrides });
 const roles = (kind, strong, weak, support = null) => ({ kind, strong, weak, support });
 // target (v2.1): the target mode a new tower of the family starts with (default 'first'; the player can change it).
 function family(id, name, role, unlockChapter, baseCost, air, dtype, tags, levels, A, B, target = 'first') {
   return { family: id, name, role, unlockChapter, baseCost, air, dtype, ground: true, ...tags,
-    limit: id === 'tree' ? 1 : null, levels, branches: { A, B }, target };
+    levels, branches: { A, B }, target };
 }
 
 export const TOWERS = {
@@ -59,17 +57,17 @@ export const TOWERS = {
       { strong: ['fast', 'flying'], weak: ['armored', 'swarm'] })),
   cannon: family('cannon', '밤송이 대포', '펑! 땅 위에 몰린 무리를 한꺼번에 맞혀요', 1, 150, false, 'blast',
     roles('attack', ['swarm', 'armored'], ['fast', 'flying', 'hidden']),
-    [shot(22, 0.6, 6, { splash: 1.4 }), shot(39, 0.65, 6, { splash: 1.5 }), shot(65, 0.7, 6.5, { splash: 1.7 })],
+    [shot(24.64, 0.6, 6, { splash: 1.4 }), shot(43.68, 0.65, 6, { splash: 1.5 }), shot(72.8, 0.7, 6.5, { splash: 1.7 })],
     // Third round: the burst's spikes outdid the mortar everywhere. The mortar now fires heavier
     // shells with a tighter blast that crack armour (half of it), from far enough to cover two bends;
     // the burst keeps its spikes for close swarms with fewer, lighter shards.
     branch('mortar', '박격포', '갑옷 행렬·큰 적에 좋아요 · 아주 멀리서 갑옷을 깨는 큰 포탄',
-      [shot(232, 0.4, 9.5, { minRange: 2, splash: 1.6, knock: 0.6, armorPierce: 0.5 }),
-       shot(363, 0.45, 10.5, { minRange: 2, splash: 1.9, knock: 0.8, armorPierce: 0.5 })],
+      [shot(259.84, 0.4, 9.5, { minRange: 2, splash: 1.6, knock: 0.6, armorPierce: 0.5 }),
+       shot(406.56, 0.45, 10.5, { minRange: 2, splash: 1.9, knock: 0.8, armorPierce: 0.5 })],
       { strong: ['armored', 'tank'], weak: ['fast', 'flying', 'hidden'] }),
     branch('burst', '가시 폭탄', '가까이 몰린 떼에 좋아요 · 터지며 가시가 흩어져요',
-      [shot(89, 0.7, 7, { splash: 1.4, burst: { count: 3, dmg: 25, splash: 0.8 } }),
-       shot(135, 0.8, 7, { splash: 1.5, burst: { count: 4, dmg: 34.5, splash: 0.8 } })],
+      [shot(99.68, 0.7, 7, { splash: 1.4, burst: { count: 3, dmg: 28, splash: 0.8 } }),
+       shot(151.2, 0.8, 7, { splash: 1.5, burst: { count: 4, dmg: 38.64, splash: 0.8 } })],
       { strong: ['swarm'], weak: ['fast', 'flying', 'hidden', 'tank'] })),
   fountain: family('fountain', '옹달샘 분수', '물결로 적셔서 느리게 해요', 2, 120, false, 'frost',
     roles('support', ['fast'], ['tank'], 'slow'),
@@ -146,23 +144,22 @@ export const TOWERS = {
     branch('carpet', '줄줄이 덫', '빠른 무리·두더지 줄에 좋아요 · 덫을 줄줄이 깔아 여럿을 한꺼번에 튕겨요',
       [snare(67, 1.4, 5.5, 8, 0.35, { pop: 1.1, surface: 3.5 }), snare(92, 1.8, 6, 10, 0.35, { pop: 1.3, surface: 3.5 })],
       { strong: ['fast', 'hidden'], weak: ['tank', 'flying'] })),
-  tree: family('tree', '도토리 나무', '웨이브마다 도토리가 열려요', 1, 60, false, 'phys',
-    roles('economy', [], []),
-    // §20.D D8: a new tree pays back in 6–8 waves, each upgrade in 4–6 (golden pieces are worth
-    // COIN.goldMul, markets add their clear-bonus share); TUNING.treeMul scales the table per chapter.
-    [tree(8), tree(18), tree(36)],
-    branch('goldtree', '황금 도토리나무', '귀한 황금 도토리가 열려요', [tree(37, 0.2), tree(67, 0.2)]),
-    branch('market', '도토리 장터', '지갑을 채우고 웨이브 보너스를 늘려요',
-      [tree(64, 0, true, 0.08), tree(116, 0, true, 0.15)])),
 };
 // v2 playtest ("타워 밀도가 낮고 커버 범위가 작다", "레벨 높은 장비의 메리트를 못 느낀다"): every
 // tower reaches RANGE_SCALE× farther, and branch levels hit harder (Lv4 ×HIGH_LEVEL[0], Lv5 ×HIGH_LEVEL[1])
 // on every damage field, so the efficiency curve rises to 1.3 / 1.6 (EFFICIENCY.curve).
 const RANGE_SCALE = 1.15, HIGH_LEVEL = [1.08, 1.18];
 for (const f of Object.values(TOWERS)) {
-  if (f.kind === 'economy') continue;
   const all = [...f.levels, ...Object.values(f.branches).flatMap(b => b.levels)];
   for (const b of all) if (b.range) b.range = Math.round(b.range * RANGE_SCALE * 100) / 100;
+  // Preserve the rising return per acorn at Lv2 and Lv3 after raising their prices.
+  f.levels.slice(1).forEach((b,i)=>{
+    const gain=[1.085,1.13][i];
+    if (b.rate) b.rate*=gain;
+    if (b.pulse) b.pulse/=gain;
+    if (b.beam) b.beam.base*=gain;
+    if (b.poison) b.poison*=gain;
+  });
   for (const br of Object.values(f.branches)) br.levels.forEach((b, i) => {
     const k = HIGH_LEVEL[i];
     for (const key of ['dmg', 'sting', 'poison']) if (b[key]) b[key] *= k;
@@ -183,7 +180,7 @@ export function towerRoles(family, level = 1, key = null) {
 // Each branch is measured on its primary metric per acorn invested (cumulative level costs):
 // focused branches on single-target DPS, crowd branches on throughput = single-target DPS × typical
 // targets. Lv2–3 use the family metric. Targets: about 1.05× (Lv2), 1.1× (Lv3), 1.2× (Lv4) and at
-// most 1.35× (Lv5) of Lv1 on the same metric. Trees (payback) are excluded.
+// most 1.35× (Lv5) of Lv1 on the same metric.
 export const EFFICIENCY = Object.freeze({ curve: Object.freeze([1, 1.05, 1.1, 1.3, 1.6]), spacing: 1.2, baseCrit: 0.06,
   crowd: Object.freeze({ cannon: true, fountain: true, shroom: true, storm: true, prism: true, queen: true, mortar: true,
     burst: true, freeze: true, carpet: true }) });
@@ -213,7 +210,6 @@ export function efficiencyMetric(b, crowd) {
 // [{ level, key, id, ratio }] for every attacking level of a family (ratio vs Lv1 on the same metric).
 export function efficiencyTable(family) {
   const f = TOWERS[family], rows = [];
-  if (f.kind === 'economy') return rows;
   let invested = 0;
   const cum = [];
   for (let l = 1; l <= 5; l++) { invested += levelCost(family, l); cum.push(invested); }

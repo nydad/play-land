@@ -1,6 +1,6 @@
+import { garrisons } from '../data/garrisons.js';
 import { TOWERS, TOWER_ORDER, levelCost, towerRoles } from '../data/towers.js';
-import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, COIN, ENDLESS, WAVE, HIGH_GROUND, STAR } from '../data/constants.js';
-import { treeYield } from './economy.js';
+import { towerPermits, HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, WAVE, HIGH_GROUND, STAR } from '../data/constants.js';
 import { stat } from './perks.js';
 import { newId, addMoney, bump, coverage, dist2, walkable, dec, random, reachOf, NOMINAL_REACH, COVERED } from './world.js';
 import { canStar, giveStar, starUps, towerRolls, symbolOf, strengthOf, starPool, starBonus, spinStar } from './luck.js';
@@ -17,7 +17,7 @@ export const due=(c,t)=>Math.max(0,price(c,t)-c.plotById.get(t.plotId).paid);
 // Prices after the fifth use the previous whole-acorn purchase price.
 export function starPrice(c,t) {
   const n=starUps(t).length;
-  if (t.level!==5 || (t.type==='tree' && n>=STAR.max)) return 0;
+  if (t.level!==5) return 0;
   let cost=Math.round(levelCost(t.type,5)*STAR.priceMul[Math.min(n,STAR.max-1)]*c.discount);
   for (let i=STAR.max;i<=n;i++) cost=Math.round(cost*STAR.laterPrice);
   return cost;
@@ -77,7 +77,6 @@ export function model(c, family, level, key, stars=0, reach=1, ups=undefined, ne
     crit: damage ? Math.min(PERK_RULE.maxCrit,get('crit',STATUS.baseCrit+(b.crit ?? 0))+up.crit) : 0,
     armorPierce: b.armorPierce ?? 0,
     beam: beam ? { ...beam, rampTime: beam.rampTime/(get('rampSpeed',1)*(1+(up.beamHeat??0))) } : null,
-    yield: Math.round(get('yield',b.yield ?? 0)*(1+up.yield)*growth), goldShare: b.goldShare ?? 0, direct: b.direct ?? false, waveBonus: (b.waveBonus??0)+(up.clearReward??0),
   };
 }
 export function towerMemory(c,t) {
@@ -187,11 +186,9 @@ function star(c,t,p,cost) {
 
 function statValue(c,b,key) {
   switch (key) {
-    case 'yield': return yieldPerWave(c,b);
     case 'crit': case 'slow': return 100*b[key];
     case 'preyDamage': return b.hunt.mul;
     case 'blastRadius': return b.splash;
-    case 'clearReward': return 100*b.waveBonus;
     case 'trapStock': return b.traps;
     case 'wetTime': return b.wet;
     case 'swarmSize': return b.bees;
@@ -212,7 +209,7 @@ function applySpin(c,t,p,cost,levelUp) {
   bump(t,'invested',cost-refund);
   const family=TOWERS[t.type];
   const change=key=>({key,before:statValue(c,before,key),after:statValue(c,after,key)});
-  const growth=change(family.kind==='attack' ? 'dmg' : family.kind==='support' ? 'wetTime' : 'yield');
+  const growth=change(family.kind==='attack' ? 'dmg' : 'wetTime');
   const pending=c.s.run.starReceipts??=[];
   const sequence=(c.s.run.starSequence??0)+1; c.s.run.starSequence=sequence;
   const receipt={receipt:sequence,towerId:t.id,plotId:p.id,name:family.branches[t.branch].name,x:t.x,z:t.z,
@@ -289,18 +286,8 @@ function plotCoverage(c,p,b) {
   c.placementCache.set(key,result);
   return result;
 }
-// v2 orchards: on a map with orchard plots, acorn trees grow only there and nothing else does.
-const orchardOf=(c,plotId)=>{
-  c.orchards??=new Map(c.data.MAP.plots.map(p=>[p.id,!!p.orchard]));
-  c.hasOrchards??=c.data.MAP.plots.some(p=>p.orchard);
-  return c.orchards.get(plotId)??false;
-};
-function siteAllows(c,p,family) {
-  const orchard=orchardOf(c,p.id);
-  return !c.hasOrchards || (family==='tree')===orchard;
-}
 function buildLength(c,p,family,lane) {
-  return siteAllows(c,p,family) ? lengthInRange(c.paths.get(lane),p,lv1Reach(c,p,family)) : 0;
+  return lengthInRange(c.paths.get(lane),p,lv1Reach(c,p,family));
 }
 function towerCovers(c,t,lane) {
   const m=towerMemory(c,t);
@@ -309,7 +296,7 @@ function towerCovers(c,t,lane) {
   return m.covered.get(lane);
 }
 export function options(c,plotId) {
-  const p = c.plotById.get(plotId), orchard = orchardOf(c,plotId);
+  const p = c.plotById.get(plotId);
   const current=c.towerById.get(p?.towerId), swap=canSwap(c,current);
   const budget=c.s.money+(swap ? current.invested : 0);
   // v2.1 answers: the threats of the next wave nobody answers yet on a road this card reaches from here.
@@ -322,26 +309,21 @@ export function options(c,plotId) {
   }
   return TOWER_ORDER.map(family => {
     const f = TOWERS[family], cost = levelCost(family,1);
-    const misplaced = c.hasOrchards && (family==='tree') !== orchard;
-    const locked = !c.s.unlocked.includes(family) || !p?.open || misplaced;
-    const limitReached = f.limit !== null && c.s.towers.filter(t=>t.type===family && !(swap && t===current)).length >= f.limit;
+    const locked = !s.unlocked.includes(family) || !p?.open;
+    const limitReached = !swap && s.towers.length>=towerPermits(s.chapter);
     // perHundred: Lv1 damage per second per 100 acorns, comparable with towerInfo().next.gainPerHundred.
     const b = model(c,family,1,null,0,plotReach(c,plotId)), dps = estimate(c,family,b).dps;
     const roles = towerRoles(family);
     // lanes (v2.1): the open roads this family reaches from this plot, for the "닿는 길" chips.
     const placement=plotCoverage(c,p,b), lanes=placement.lanes;
     const answers = [...new Set(open.filter(n=>lanes.includes(n.row.pathId) && countersTrait(family,n.trait)).map(n=>n.trait))];
-    const row = { family,name:f.name,role:f.role,cost,affordable:budget>=cost,shortfall:Math.max(0,cost-budget),locked,limitReached,covers:family==='tree'||lanes.length>0,
-      orchard,misplaced,lanes:[...lanes],placement,range:b.range,answers,high:!!p?.high,
+    const row = { family,name:f.name,role:f.role,cost,affordable:budget>=cost,shortfall:Math.max(0,cost-budget),locked,limitReached,covers:lanes.length>0,
+      lanes:[...lanes],placement,range:b.range,answers,high:!!p?.high,
       air:f.air,traps:b.traps,armorGood:['blast','poison','elec','beam','pierce'].includes(f.dtype),
       kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,
       dps,perHundred:per100(dps,cost),fit:p?.open?fitFor(c,p,family,lanes):0 };
-    if (b.beam) row.heatTime=b.beam.rampTime;
-    if (family === 'tree') {
-      row.yieldPerWave = yieldPerWave(c,b);
-      row.paybackWaves = payback(cost,row.yieldPerWave);
-      row.wavesLeft=wavesLeft(c);
-    }
+    if (b.traps) row.traps=b.traps;
+  if (b.beam) row.heatTime=b.beam.rampTime;
     return row;
   });
 }
@@ -351,7 +333,7 @@ const attacking=o=>o.kind==='attack';
 // the next wave's threats that no built tower answers yet, so it teaches building wide for roles.
 export function recommendedBuild(options,s) {
   const usable=options.filter(o=>!o.locked && !o.limitReached && o.covers!==false);
-  const defenders=s.towers.filter(t=>t.type!=='tree' && t.type!=='fountain');
+  const defenders=s.towers.filter(t=>t.type!=='fountain');
   if(!defenders.length) {
     const first=usable.filter(o=>attacking(o) && o.affordable).sort((a,b)=>a.cost-b.cost)[0];
     if(first) return first.family;
@@ -388,10 +370,11 @@ export function recommendedBuild(options,s) {
 
 function buildWhileStopped(c,p) {
   const s=c.s;
+  if (s.towers.length>=towerPermits(s.chapter)) return;
   let family=p.selectedFamily;
   if (!family) {
     // Waiting at an empty site with an empty wallet needs no forecast or placement calculations.
-    if (!s.unlocked.some(f=>s.money>=levelCost(f,1) && siteAllows(c,p,f) && buildable(s,f))) return;
+    if (!s.unlocked.some(f=>s.money>=levelCost(f,1) && buildable(s,f))) return;
     family=recommendedBuild(options(c,p.id),s);
   }
   if (family && buildable(s,family) && s.money>=levelCost(family,1)) buildTower(c,p,family,true);
@@ -426,9 +409,9 @@ export function padCommand(c,cmd) {
     const select=cmd.type==='select', family=cmd.family;
     if (t && !(select && canSwap(c,t))) return 'occupied';
     if (!TOWER_ORDER.includes(family)) return 'badArg';
-    if (!c.s.unlocked.includes(family) || !siteAllows(c,p,family)) return 'locked';
+    if (!c.s.unlocked.includes(family)) return 'locked';
     if (t?.type===family) return;
-    if (!buildable(c.s,family)) return 'limit';
+    if (!t && !select && c.s.towers.length>=towerPermits(c.s.chapter)) return 'permits';
     if (select && !t) {
       p.selectedFamily=family; c.s.hero.soldHere=undefined; return;
     }
@@ -474,22 +457,6 @@ export function padCommand(c,cmd) {
 // at full heat, a shared poison pool once). Compare a new build's perHundred with an upgrade's
 // gainPerHundred (marginal ΔDPS per 100 acorns of its price).
 const per100=(dps,acorns)=>acorns>0 ? Math.round(dps/acorns*1000)/10 : 0;
-// Expected acorns per wave: gold pieces are worth COIN.goldMul, markets add their share of the clear bonus.
-function yieldPerWave(c,b) {
-  if (!b.yield) return 0;
-  const harvest=treeYield(c,b)*(1+b.goldShare*(COIN.goldMul-1));
-  const clear=COIN.waveBase+COIN.waveStep*Math.min(c.s.wave.next??c.s.wave.latest,ENDLESS.maxRewardIndex);
-  return Math.round((harvest+b.waveBonus*clear)*10)/10;
-}
-export function payback(cost,next,current=0) {
-  const tenths=Math.round(next*10)-Math.round(current*10);
-  return tenths>0 ? Math.ceil(cost*10/tenths) : null;
-}
-function wavesLeft(c) {
-  if (c.s.mode==='endless') return null;
-  const total=c.data.WAVES.reduce((n,w)=>n+w.length,0);
-  return Math.max(0,total-c.s.wave.latest);
-}
 // A family's panel DPS for an unbuilt tower (no stars).
 function estimate(c,family,b) { return describe(c,{type:family},b); }
 function describe(c,t,b) {
@@ -503,8 +470,6 @@ function describe(c,t,b) {
     if (b === m.base) parts.push('길에 깔린 덫 '+c.s.traps.filter(q=>q.owner===t.id).length+'개');
   }
   if (b.melt) parts.push('독 맞은 적이 받는 피해 +'+Math.round(b.melt*100)+'%');
-  if (b.yield) parts.push('웨이브마다 도토리 '+Math.round(yieldPerWave(c,b)));
-  if (b.waveBonus) parts.push('보너스 +'+Math.round(b.waveBonus*100)+'%');
   return { dps,dpsNote:b.beam?'가열 최대':b.bees?'독 최대':t.type==='trap'?'밟을 때':'',utility:parts.join(' · ') };
 }
 function panelDps(c,family,b) {
@@ -653,10 +618,6 @@ function previewBranch(c,t,key,branch,cost,advice=null) {
     dps,dpsNote,utility,dpsTotal:dpsTotal===null?null:Math.round(dpsTotal*10)/10,
     strong:roles.strong,weak:roles.weak,dpsGain:before>0 ? Math.round((total-before)/before*1000)/1000 : null,
     perHundred:per100(total,t.invested+cost),gainPerHundred:per100(total-before,cost),recommended:advice===key };
-  if (t.type==='tree') {
-    row.yieldPerWave=yieldPerWave(c,b);
-    row.paybackWaves=payback(cost,row.yieldPerWave,yieldPerWave(c,base));
-  }
   return row;
 }
 function nextModel(c,t) {
@@ -669,13 +630,11 @@ export function towerTag(c,id) {
   const p=c.plotById.get(t.plotId), base=towerMemory(c,t).base;
   const branchPending=t.level===3 && !t.branch, nextCost=price(c,t), cost=starPrice(c,t);
   const row={family:t.type,level:t.level,branchPending,nextCost,paid:p.paid,
-    starLevel:starUps(t).length,starMax:t.type==='tree' ? STAR.max : null,starCost:cost||null,starDue:cost ? Math.max(0,cost-p.paid) : null,
+    starLevel:starUps(t).length,starMax:null,starCost:cost||null,starDue:cost ? Math.max(0,cost-p.paid) : null,
     dps:panelDps(c,t.type,base),next:null};
-  if (t.type==='tree') row.yieldPerWave=yieldPerWave(c,base);
   if (nextCost && !branchPending) {
     const nb=nextModel(c,t), dps=panelDps(c,t.type,nb);
     row.next={dps,dpsGain:dpsGain(row.dps,dps)};
-    if (t.type==='tree') row.next.yieldPerWave=yieldPerWave(c,nb);
   }
   return row;
 }
@@ -704,15 +663,8 @@ export function info(c,id) {
     armed:!inBuildGrace(c,t) && c.s.hero.padPlotId === p.id && c.s.hero.armT >= PAD.arm-1e-9,nextPreview,next,
     branchChoice:choice ? (advice=>Object.entries(f.branches).map(([key,v])=>previewBranch(c,t,key,v,nextCost,advice)))(branchAdvice(c,t)) : null,
     sellValue:refundFor(t,p) };
+  if (b.traps) row.traps=b.traps;
   if (b.beam) row.heatTime=b.beam.rampTime;
-  if (t.type === 'tree') {
-    row.yieldPerWave = yieldPerWave(c,b); row.wavesLeft = wavesLeft(c);
-    if (row.starCost) {
-      const floor=model(c,t.type,5,t.branch,t.stars,plotReach(c,t.plotId),towerRolls(t),1);
-      row.nextStarYield=yieldPerWave(c,floor);
-    }
-    row.paybackWaves=next?.paybackWaves ?? (row.starCost ? payback(row.starCost,row.nextStarYield,row.yieldPerWave) : null);
-  }
   return row;
 }
 // v2.2 star upgrades in the panel: how many (of STAR.max), the next one's price and what is still due, the reel the
@@ -720,7 +672,7 @@ export function info(c,id) {
 // ('공격 +40% · 속도 +15% · 돌려받기 1번'; '' before the first star).
 function starInfo(c,t,p) {
   const ups=starUps(t), cost=starPrice(c,t), rolls=towerRolls(t), bonus=starBonus(rolls);
-  return { starLevel:ups.length,starMax:t.type==='tree' ? STAR.max : null,starCost:cost||null,starDue:cost ? Math.max(0,cost-p.paid) : null,
+  return { starLevel:ups.length,starMax:null,starCost:cost||null,starDue:cost ? Math.max(0,cost-p.paid) : null,
     starPool:t.level===5 ? [...starPool(t.type)] : null,starRolls:[...rolls],starBonus:bonus,
     starLine:starLine(bonus,rolls.filter(roll=>symbolOf(roll)==='refund').length) };
 }
@@ -732,10 +684,6 @@ function upgradeRow(c,t,b,nb,now,n,cost) {
   const row = { level:t.level+1,cost,dps:n.dps,dpsGain:dpsGain(before,total),
     range:Math.round(range*100)/100,rangeGain:Math.round((range-t.range)*100)/100,
     perHundred:per100(total,t.invested+cost),gainPerHundred:per100(total-before,cost),utility:n.utility };
-  if (t.type === 'tree') {
-    row.yieldPerWave = yieldPerWave(c,nb);
-    row.paybackWaves = payback(cost,row.yieldPerWave,yieldPerWave(c,b));
-  }
   return row;
 }
 // v1.2 opening: before the first tower, recommend the open plot whose Lv1 tower (best affordable
@@ -744,7 +692,7 @@ function upgradeRow(c,t,b,nb,now,n,cost) {
 export function firstPlot(c) {
   const s=c.s, open=s.openPaths.map(id=>c.paths.get(id));
   const families=s.unlocked.filter(f=>TOWERS[f].kind==='attack' && levelCost(f,1)<=s.money && buildable(s,f));
-  return rankOpening(s.plots.filter(p=>p.open && !p.towerId && !orchardOf(c,p.id)),open,families,
+  return rankOpening(s.plots.filter(p=>p.open && !p.towerId),open,families,
     (p,f)=>plotCoverage(c,p,lv1Reach(c,p,f)));
 }
 // The open plot that best covers a road (or a sky lane) for an affordable air attacker. v2.1: flyers
@@ -754,7 +702,7 @@ export function skyPlot(c,pathId) {
   if (!route) return null;
   const fams=s.unlocked.filter(f=>TOWERS[f].air && TOWERS[f].kind==='attack' && levelCost(f,1)<=s.money && buildable(s,f));
   let best=null, bestLength=0;
-  for (const p of s.plots) if (p.open && !p.towerId && !orchardOf(c,p.id)) for (const f of fams) {
+  for (const p of s.plots) if (p.open && !p.towerId) for (const f of fams) {
     const anti=c.data.MAP.plots.find(m=>m.id===p.id)?.antiAir ? 1.5 : 1;
     const reached=buildLength(c,p,f,pathId);
     if (reached<COVERED) continue;
@@ -772,7 +720,7 @@ export function recommend(c) {
   return c.recommendMemo.id;
 }
 // A family the player has unlocked and may still build (its limit).
-const buildable=(s,f)=>s.unlocked.includes(f) && (TOWERS[f].limit===null || s.towers.filter(t=>t.type===f).length<TOWERS[f].limit);
+const buildable=(s,f)=>s.unlocked.includes(f) && s.towers.length<towerPermits(s.chapter);
 // An open pad where such a tower answers this need on its road.
 const answers=(c,p,n)=>p.open && !p.towerId && c.s.unlocked.some(f=>
   buildable(c.s,f) && countersTrait(f,n.trait) && buildLength(c,p,f,n.row.pathId)>=COVERED);
@@ -782,6 +730,10 @@ function advise(c, all) {
   const s = c.s;
   // v2.1: a need no open pad can answer no longer sends the marker to some other road's pad (a newcomer
   // with a full north road put seven towers on the east road while the moles walked in from the north).
+  if (s.towers.length>=towerPermits(s.chapter)) {
+    const growing=bestUpgrade(c,towerNeeds(c));
+    return (growing ?? s.towers.slice().sort((a,b)=>a.level-b.level || starPrice(c,a)-starPrice(c,b))[0])?.plotId;
+  }
   const stuck=unanswerable(c,all), needs=stuck.length ? all.filter(n=>!stuck.includes(n)) : all;
   if (!s.towers.length && s.mode==='story' && s.chapter===1) {
     const first=firstPlot(c);
@@ -790,6 +742,13 @@ function advise(c, all) {
   // v2: a crow just got through. Point at the plot under its sky lane.
   const air=recentAirLeak(c), sky=air && skyPlot(c,air.path);
   if (sky) return sky.id;
+  if (s.mode==='story' && (s.wave.latestIndex<0 || (s.chapter===1 && s.wave.latestIndex===0))) {
+    for (const [id,family] of garrisons[s.chapter-1]?.orders??[]) {
+      const p=c.plotById.get(id);
+      if (p?.open && !p.towerId && buildable(s,family) && levelCost(family,1)<=s.money &&
+          s.openPaths.some(path=>buildLength(c,p,family,path)>=COVERED)) return id;
+    }
+  }
   const defenders=new Map(s.wave.preview.map(row=>[row.pathId,s.towers.filter(t=>
     towerMemory(c,t).base.rate>0 && towerCovers(c,t,row.pathId))]));
   // Set up the newly opened east bend before sending the player back north.
@@ -798,7 +757,7 @@ function advise(c, all) {
   if (s.mode==='story' && s.chapter===2 && s.wave.latestIndex<=2 && c.paths.has('E')) {
     const hidden=needs.some(n=>n.row.pathId==='E' && n.trait==='hidden');
     const trap=s.towers.find(t=>t.type==='trap' && coversThreat(c,t,'E','hidden'));
-    const guard=s.towers.filter(t=>t.type!=='tree' && t.type!=='trap' && towerCovers(c,t,'E'));
+    const guard=s.towers.filter(t=>t.type!=='trap' && towerCovers(c,t,'E'));
     if (hidden || guard.length<2) {
       const family=hidden?'trap':guard.some(t=>t.type==='cannon')?'sling':'cannon';
       if (s.money<levelCost(family,1)) return null;
@@ -828,8 +787,6 @@ function advise(c, all) {
   const lane=id=>guards.filter(t=>towerCovers(c,t,id));
   const forecast=defenders.size ? [...defenders.values()] : s.openPaths.map(lane);
   if (forecast.length && !needs.length && !armour.length && forecast.every(towers=>towers.length>=2)) {
-    const grove=s.wave.preview.length ? orchardPlot(c)?.id ?? treeUpgrade(c)?.plotId : null;
-    if (grove) return grove;
     const pressure=lanePressure(c);
     let front=null, most=0, towers=[];
     for (const id of s.openPaths) {
@@ -862,9 +819,9 @@ function advise(c, all) {
     let best = null, bestNeed = -1, bestNext = -1, bestTotal = -1, saving=false;
     for (const p of s.plots) if (p.open && !p.towerId) {
       let total=-1;
-      for (const f of available) if (siteAllows(c,p,f)) {
+      for (const f of available) {
         const placement=plotCoverage(c,p,lv1Reach(c,p,f));
-        if (f==='tree' || placement.lanes.length) total=Math.max(total,placement.unique);
+        if (placement.lanes.length) total=Math.max(total,placement.unique);
       }
       if (total<0) continue;
       let next = 0;
@@ -933,36 +890,7 @@ export function towerNeeds(c) {
   }
   return need;
 }
-// v2 growth advice (recommend). Trees are what keep later chapters' wallets full.
-const GROW={
-  full:4,        // mean defender level on the front road at which it gets another tower (measured: Lv4 beats Lv2/Lv3 targets in chapters 1-2)
-  treeEarly:4,   // tree levels come first only in a chapter's first waves (invest early, defend late)
-  treeBarn:0.9,  // ... and while the barn is at least this full
-  treeWaves:8,   // ... and when the level repays itself within this many waves of harvest
-  treeLevel1:3,  // chapter 1 trees stop here
-};
-// Recommend the nearest open orchard once three defenders cover the opening.
-function orchardPlot(c) {
-  const s=c.s;
-  if (s.mode!=='story' || s.money<levelCost('tree',1) ||
-      !buildable(s,'tree') || s.towers.length<3 || s.wave.latest<2) return null;
-  let best=null;
-  for (const p of s.plots) if (p.open && !p.towerId && orchardOf(c,p.id) && (!best || dist2(p,s.hero)<dist2(best,s.hero))) best=p;
-  return best;
-}
-// Early in a story chapter with a healthy barn: the tree whose affordable next level repays itself
-// soonest, within GROW.treeWaves of harvest.
-function treeUpgrade(c) {
-  const s=c.s;
-  if (s.mode!=='story' || s.wave.latestIndex>=GROW.treeEarly || s.barn.hp<GROW.treeBarn*s.barn.maxHp) return null;
-  let best=null, bestWaves=Math.min(GROW.treeWaves,wavesLeft(c))+1e-9;
-  for (const t of s.towers) {
-    if (t.type!=='tree' || t.level>=(s.chapter===1 ? GROW.treeLevel1 : 5) || due(c,t)>s.money) continue;
-    const row=info(c,t.id), rows=row.branchChoice ?? [row.next];
-    for (const r of rows) if (r?.paybackWaves!=null && r.paybackWaves<bestWaves) { best=t; bestWaves=r.paybackWaves; }
-  }
-  return best;
-}
+const GROW={full:4};
 // The attacker to grow: the most needed (towerNeeds `need`), then the one that has dealt the most
 // damage. With `defenders` (lane → its towers) it is saving advice: it also counts towers the player
 // cannot pay for yet, and weighs the need by how well the tower answers what is coming (growthFit).
@@ -971,7 +899,7 @@ function bestUpgrade(c,need,defenders=null,among=c.s.towers) {
   let best=null, bestNeed=-1;
   for (const t of among) {
     if (t.level===5 || (!saving && due(c,t)>s.money)) continue;
-    if (saving && (t.type==='tree' || !(towerMemory(c,t).base.rate>0) || t.disabled)) continue;
+    if (saving && (!(towerMemory(c,t).base.rate>0) || t.disabled)) continue;
     // One open lane has no towerNeeds: every tower then weighs the same before its fit.
     const base=need.size ? need.get(t.id)??0 : 1;
     const priority=saving && base ? base*growthFit(c,t,defenders) : base;

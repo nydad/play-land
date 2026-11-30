@@ -77,7 +77,7 @@ test('reaching Lv5 spins once, then every star spins at its rising price beyond 
   const fifth=press(sim,0);
   assert.deepEqual([fifth.star,fifth.cost,t.starUps.length,t.levelRoll.result],[0,levelCost('sling',5),0,fifth.result]);
   assert.ok(fifth.growth.after>fifth.growth.before);
-  const prices=[200,350,500,625,750,938,1173,1466,1833];
+  const prices=[660,780,930,1110,1320,1650,2063,2579,3224];
   for (const [i,cost] of prices.entries()) {
     const info=sim.towerInfo(t.id);
     assert.deepEqual([info.starCost,info.starMax],[cost,null]);
@@ -129,8 +129,10 @@ test('v2.2 the roulette rolls the run RNG: one save lands the same results, othe
 
 test('legacy star strings retain their saved damage, rate, range, crit and refund values', () => {
   const rows = [[], ['dmg'], ['rate'], ['range'], ['crit'], ['refund'], ['dmg', 'dmg', 'rate']];
-  const sim = game({ stations: rows.map(ups => ['sling', 5, 'A', ups]) });
-  const info = sim.state.towers.map(t => sim.towerInfo(t.id)), [base] = info;
+  const info = rows.map(ups=>{
+    const sim=game({stations:[['sling',5,'A',ups]]});
+    return sim.towerInfo(sim.state.towers[0].id);
+  }), [base]=info;
   const crit = STATUS.baseCrit + TOWERS.sling.branches.A.levels[1].crit;
   const ratio = i => info[i].dps / base.dps;
   near(ratio(1), 1 + STAR.bonus.dmg, 0.002);
@@ -173,11 +175,11 @@ test('v2.2 a refund pays part of that star\'s price back at once; the star still
 });
 
 test('v2.2 stars survive a save round-trip; bad star fields are refused; an older save without them still loads', () => {
-  const sim = game({ stations: [['sling', 5, 'A'], ['tree', 5, 'B'], ['fountain', 5, 'A'], ['cannon', 4, 'A']] });
-  for (const i of [0, 0, 0, 1, 2]) press(sim, i);
+  const sim = game({ stations: [['sling', 5, 'A'], ['fountain', 5, 'A']] });
+  for (const i of [0, 0, 0, 1]) press(sim, i);
   call(sim);
   const save = JSON.parse(JSON.stringify(sim.save())), rows = save.checkpoints.wave.towers;
-  assert.deepEqual(rows.map(r => r.starUps.length), [3, 1, 1, 0]);
+  assert.deepEqual(rows.map(r => r.starUps.length), [3, 1]);
   const data = field(), back = createSim({ save, manualUpgrade: true, data });
   for (const [i, t] of sim.state.towers.entries()) {
     const twin = back.state.towers[i], a = sim.towerInfo(t.id), b = back.towerInfo(twin.id);
@@ -191,10 +193,8 @@ test('v2.2 stars survive a save round-trip; bad star fields are refused; an olde
   for (const edit of [
     rows => { rows[0].starUps = ['dmg', 'gold']; },                   // not a result
     rows => { rows[0].starUps = Array(STAR.saveMax + 1).fill('dmg'); },   // exceeds save bound
-    rows => { rows[1].starUps = Array(6).fill('yield'); },
-    rows => { rows[3].starUps = ['dmg']; },                           // below Lv5
-    rows => { rows[1].starUps = ['dmg']; },                           // a tree rolls yields, not damage
-    rows => { rows[2].starUps = ['crit']; },                          // a fountain rolls slows, not crits
+    rows => { rows[0].level=4; rows[0].starUps=['dmg']; },                           // below Lv5
+    rows => { rows[1].starUps = ['crit']; },                          // a fountain rolls slows, not crits
     rows => { rows[0].levelRoll = {result:'dmg',jackpot:3}; },
     rows => { rows[0].starUps = [{result:'refund',jackpot:true}]; },
     rows => { rows[0].starUps = 'dmg'; },
@@ -227,23 +227,11 @@ test('v2.2 with pad payment the pad pours acorns into the next star like a level
   assert.equal(t.overdrive, 0);
 });
 
-test('v2.2 trees roll yields (or a refund) and stop at ★5; fountains roll slows instead of crits', () => {
-  assert.deepEqual(starPool('tree'), ['yield', 'refund', STAR.traits.tree]);
+test('v2.2 fountains roll slows instead of crits', () => {
   assert.deepEqual(starPool('fountain'), ['slow', 'rate', 'range', 'dmg', 'refund', STAR.traits.fountain]);
   for (const f of ['sling', 'cannon', 'hive', 'shroom', 'mirror', 'trap']) {
     assert.deepEqual(starPool(f), [...STAR.pools.attack, STAR.traits[f]]);
   }
-  const trees=[[],['yield'],Array(STAR.max).fill('yield')].map(ups=>game({stations:[['tree',5,'A',ups]]}));
-  const [plain, one, full] = trees.map(sim=>sim.towerInfo(sim.state.towers[0].id));
-  const sim=trees[2];
-  const yieldOf = ups => model({ mods: { all: {} } }, 'tree', 5, 'A', 0, 1, ups).yield;
-  assert.equal(yieldOf(['yield']), Math.round(TOWERS.tree.branches.A.levels[1].yield * (1 + STAR.bonus.yield)));
-  near(one.yieldPerWave / plain.yieldPerWave, yieldOf(['yield']) / yieldOf([]), 0.01);
-  assert.equal(one.starLine, '수확 +25%');
-  // A tree has no boost: at ★5 the button has nothing left to sell.
-  assert.equal(full.starCost, null);
-  const plotId = visit(sim, 0);
-  assert.deepEqual(sim.cmd({ type: 'upgrade', plotId }), { ok: false, reason: 'maxed' });
   const slow = ups => model({ mods: { all: {} } }, 'fountain', 5, 'A', 0, 1, ups).slow;
   near(slow(['slow', 'slow']), slow([]) + 2 * STAR.bonus.slow);
   assert.equal(slow(Array(STAR.max).fill('slow')), STATUS.maxSlow);
@@ -291,12 +279,11 @@ test('v2.2 bots: normal and good reach Lv5 and spend surplus acorns on a paid st
   for (const skill of ['normal', 'good']) {
     const first = play(skill, 300);
     assert.ok(first, skill + ' bought no star');
-    assert.notEqual(first.e.reel.join(), starPool('tree').join(), 'stars go to attackers');
   }
 });
 
 test('ordinary, refund, trait and jackpot grow the purchased tower and settle exactly one refund',()=>{
-  for (const [family,metric] of [['sling','dmg'],['fountain','wetTime'],['tree','yield']]) {
+  for (const [family,metric] of [['sling','dmg'],['fountain','wetTime']]) {
     const seen=new Set();
     for (let rng=1;rng<=400 && seen.size<4;rng++) {
       const {sim,roll}=firstSpin(rng,family);
@@ -422,26 +409,6 @@ test('a restored unpaid Lv3 reservation can be previewed again and bought on eit
   sim.state.money=due;
   ok(sim,{type:'branch',plotId,branch:'B'});
   assert.deepEqual([tower.level,tower.branch,sim.state.money],[4,'B',0]);
-});
-
-test('the tree star card quotes the average harvest from guaranteed growth through its fifth paid star',()=>{
-  const sim=game({stations:[['tree',4,'B']]});
-  const [tree]=sim.state.towers;
-  const {next}=sim.towerInfo(tree.id);
-  const milestone=press(sim,0);
-  assert.equal(milestone.star,0);
-  assert.ok(milestone.growth.after>=next.yieldPerWave);
-  for(let k=1;k<=5;k++) {
-    const info=sim.towerInfo(tree.id);
-    assert.ok(info.nextStarYield>info.yieldPerWave);
-    assert.equal(info.paybackWaves,Math.ceil(info.starCost*10/(Math.round(info.nextStarYield*10)-Math.round(info.yieldPerWave*10))));
-    const roll=press(sim,0);
-    assert.equal(roll.star,k);
-    assert.ok(roll.growth.after>=info.nextStarYield);
-  }
-  const money=sim.state.money;
-  assert.deepEqual(sim.cmd({type:'upgrade',plotId:tree.plotId}),{ok:false,reason:'maxed'});
-  assert.equal(sim.state.money,money);
 });
 
 test('selling a restored tower retires its streak on both retry points, including a replacement on the same pad',()=>{

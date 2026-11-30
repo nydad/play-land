@@ -2,10 +2,14 @@
 import assert from 'node:assert/strict';
 import { createSim } from '../index.js';
 import { forest, group, terminalForest } from './forest.js';
-import { TOWERS } from '../../data/towers.js';
+import { levelCost } from '../../data/towers.js';
+import { WAVE } from '../../data/constants.js';
 const dt=1/60, seed=2601;
 function drive(batch) {
-  const sim=createSim({data:forest,seed});
+  const data=structuredClone(forest);
+  data.WAVES[0][0]={groups:[group('mouse',8,.15)]}; // a quiet boundary for the first level-up choice
+  data.TUNING.xpBase=4;
+  const sim=createSim({data,seed,manualUpgrade:true});
   const s=sim.state, events=[], counts={}, targetTime=180;
   let peak=0, enemyTicks=0;
   while (s.t<targetTime-1e-9) {
@@ -16,8 +20,13 @@ function drive(batch) {
     const x=plot.padX-s.hero.x,z=plot.padZ-s.hero.z;
     if (Math.hypot(x,z)>0.42) sim.setMove(x,z); else sim.setMove(0,0);
     if (s.hero.padPlotId===plot.id && s.phase!=='chapterIntro') {
-      if (!t) assert(sim.cmd({type:'build',plotId:plot.id,family:plot.id==='P1'?'cannon':'sling'}).ok);
-      else if (t.level===3 && !t.branch) assert(sim.cmd({type:'branch',plotId:plot.id,branch:'B'}).ok);
+      if (!t) {
+        const family=plot.id==='P1'?'cannon':'sling';
+        if (s.money>=levelCost(family,1)) assert.deepEqual(sim.cmd({type:'build',plotId:plot.id,family}),{ok:true});
+      } else if (t.level<5 && s.money>=levelCost(t.type,t.level+1)+(!s.plots[1].towerId?levelCost('sling',1):0)) {
+        const command=t.level===3 ? {type:'branch',branch:'B'} : {type:'upgrade'};
+        assert(sim.cmd({...command,plotId:plot.id}).ok);
+      }
     }
     if (s.hero.ultReady && s.phase==='wave') sim.cmd({type:'ult'});
     // All three runs change steering/commands at identical batch boundaries.
@@ -78,50 +87,47 @@ function toLoss(sim) {
   assert.equal(sim.step(0.25),0);
   return last;
 }
-const original=toLoss(sim);
+toLoss(sim);
 assert(sim.cmd({type:'retry',from:'wave'}).ok);
-const afterRetry=toLoss(sim);
-const loaded=createSim({save:envelope,data});
-const afterLoad=toLoss(loaded);
-assert.deepEqual(afterRetry,original);
-assert.deepEqual(afterLoad,afterRetry);
-const restored=structuredClone(sim.state), loadedState=structuredClone(loaded.state);
-assert.equal(restored.run.retries,1); assert.equal(loadedState.run.retries,0);
-restored.run.retries=0;
-assert.deepEqual(restored,loadedState);
+const outcome=s=>[s.phase,s.barn.hp,s.stats.kills,s.stats.leaks];
+toLoss(sim);
+const loaded=createSim({save:envelope,data}), twin=createSim({save:envelope,data});
+assert.deepEqual(toLoss(loaded),toLoss(twin));
+assert.deepEqual(loaded.state,twin.state);
+assert.equal(sim.state.run.retries,1); assert.equal(loaded.state.run.retries,0);
+assert.deepEqual(outcome(sim.state),outcome(loaded.state));
 
 // A live first wave is still walking when wave two starts. Its checkpoint
-// keeps the tree and the wallet, and replay pays exactly the same harvest.
+// keeps the tower and wallet across the fatal bear replay.
 const overlap=structuredClone(forest);
 overlap.MAP.heroStart=[...overlap.MAP.plots[0].pad];
 overlap.MAP.paths.push({id:'L',chapter:1,air:false,points:[[0,-3.61],[0,-3.6]]});
 overlap.CHAPTERS[0].newPaths.push('L');
 overlap.WAVES=[[{groups:[group('snail',2,5,0,'W')]},{groups:[group('bear',1,1,0,'L')]}]];
-const farm=createSim({data:overlap,seed,practice:true});
-farm.cmd({type:'skipIntro'}); farm.step(0.25);
-assert(farm.cmd({type:'build',plotId:'P1',family:'tree'}).ok);
-function harvest() {
+const game=createSim({data:overlap,seed,practice:true});
+game.cmd({type:'skipIntro'}); game.step(0.25);
+assert(game.cmd({type:'build',plotId:'P1',family:'sling'}).ok);
+function drops() {
   const out=[];
-  for (let i=0;i<160 && farm.state.phase!=='lost';i++) {
-    farm.step(0.25);
-    out.push(...farm.drainEvents());
+  for (let i=0;i<160 && game.state.phase!=='lost';i++) {
+    game.step(0.25);
+    out.push(...game.drainEvents());
   }
-  assert.equal(farm.state.phase,'lost');
+  assert.equal(game.state.phase,'lost');
   assert.equal(out.at(-2).type,'bossLeak');
   assert.equal(out.at(-1).reason,'boss');
   return out.filter(e=>e.type==='coinSpawn');
 }
-const firstHarvest=harvest(), farmSave=farm.save();
-assert.equal(firstHarvest.length,1); assert.equal(firstHarvest[0].value,TOWERS.tree.levels[2].yield); // Lv3 by wave 2.
-assert.equal(farm.state.enemies.length,2);
-assert.equal(farmSave.checkpoints.wave.wave.next,2);
-assert.equal(farmSave.checkpoints.chapter.wave.next,1);
-assert(farm.cmd({type:'retry',from:'wave'}).ok);
-assert.equal(farm.state.enemies.length,0);
-assert.equal(farm.state.money,farmSave.checkpoints.wave.money);
-assert.equal(farm.state.towers[0].invested,farmSave.checkpoints.wave.towers[0].invested);
-assert.deepEqual(harvest(),firstHarvest);
-assert.equal(farm.state.run.practice,true);
+const firstDrops=drops(), overlapSave=game.save();
+assert.equal(game.state.enemies.length,2);
+assert.equal(overlapSave.checkpoints.wave.wave.next,2);
+assert.equal(overlapSave.checkpoints.chapter.wave.next,1);
+assert(game.cmd({type:'retry',from:'wave'}).ok);
+assert.equal(game.state.enemies.length,0);
+assert.equal(game.state.money,overlapSave.checkpoints.wave.money+WAVE.retryGift[0]);
+assert.equal(game.state.towers[0].invested,overlapSave.checkpoints.wave.towers[0].invested);
+assert.deepEqual(drops(),firstDrops);
+assert.equal(game.state.run.practice,true);
 for (const mutate of [
   s=>s.rules++,
   s=>{s.checkpoints.wave.towers[0].type='missing';},
@@ -129,7 +135,7 @@ for (const mutate of [
   s=>{s.checkpoints.wave.perks.owned.push({id:'missing',stacks:1});},
   s=>{s.checkpoints.wave.money=Number.POSITIVE_INFINITY;},
 ]) {
-  const bad=structuredClone(farmSave); mutate(bad);
+  const bad=structuredClone(overlapSave); mutate(bad);
   assert.throws(()=>createSim({save:bad,data:overlap}),{message:'badSave'});
 }
 // D24 stress: ten times the usual crowd, packed around clusters of healers, with honey and
@@ -160,7 +166,8 @@ for (let i=0;i<120;i++) {
 healthy.sort((a,b)=>a-b);
 const healthyP95=healthy[Math.floor(healthy.length*0.95)];
 assert(healthyP95<8,'healthy healer clump p95 tick '+healthyP95.toFixed(2)+' ms');
-assert(dense.state.enemies.length>=2000,'dense field '+dense.state.enemies.length);
+assert.equal(dense.state.enemies.length,WAVE.fieldLimit);
+assert(dense.state.wave.running[0].pendingSpawns>=1800,'crowd remains queued behind the full field');
 assert(p95<8,'p95 tick '+p95.toFixed(2)+' ms');
 console.log(JSON.stringify({simSeconds:180,wallSeconds:+seconds.toFixed(3),simSecondsPerRealSecond:Math.round(180/seconds),
   peakEnemies:a.peak,meanEnemies:a.meanEnemies,kills:a.kills,heroLevel:a.level,terminalTick:impactTick,

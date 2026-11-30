@@ -273,10 +273,10 @@ test('a walk-up builds the highlighted card, lets you swap, then upgrades normal
   assert.match(PERKS.find(p=>p.id==='chainPop').desc,/적 체력 배율/);
   assert.equal(TARGETS.strong,'최대 체력이 높은 적');
   const occupied=s.hero.padPlotId;
-  s.hero.padPlotId=s.plots.find(p=>p.open && !p.towerId && p.orchard).id;
+  s.hero.padPlotId=s.plots.find(p=>p.open && !p.towerId).id;
   tray.refresh(s,sim);
   assert.equal(root.querySelector('.ag-build-list').children[0],cards[0]);
-  assert.ok(option.hidden);
+  assert.ok(!option.hidden);
   s.hero.padPlotId=occupied;
   tray.refresh(s,sim);
   assert.equal(root.find(n=>n.tag==='button' && n.classList.contains('ag-upgrade')),upgrade);

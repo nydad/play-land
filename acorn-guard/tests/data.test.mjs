@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { collectionMeter } from '../tools/stage-check.mjs';
 import { bossTracker } from '../tools/fun-metrics.mjs';
 import { stageDigest } from '../tools/stage-digest.mjs';
@@ -123,11 +124,11 @@ test('S2 covers the south lane and the validator rejects unreachable plots and i
   // v2.1: high ground sits between roads and must watch two of them with a boosted sniper.
   Object.assign(oldMap.plots.find(p=>p.id==='H1'),{x:MAP.bounds.maxX+10,z:MAP.bounds.minZ-10});
   assert.ok(checkCoverage(oldMap).includes('high plot H1 watches 0 roads'));
-  Object.assign(oldMap.plots.find(p=>p.id==='H2'),{x:-6,z:-18});
-  assert.ok(checkCoverage(oldMap).includes('high plot H2 hugs a road'));
+  Object.assign(oldMap.plots.find(p=>p.id==='H3'),{x:-6,z:-18});
+  assert.ok(checkCoverage(oldMap).includes('high plot H3 hugs a road'));
   const narrow=structuredClone(TOWERS.fountain);
   narrow.levels[0].range=2; // Even with a body radius, this falls inside the minimum plot clearance.
-  const open=MAP.plots.filter(p=>!p.orchard && p.chapter<=narrow.unlockChapter).length;
+  const open=MAP.plots.filter(p=>p.chapter<=narrow.unlockChapter).length;
   assert.deepEqual(checkCoverage(MAP,{fountain:narrow}),['fountain Lv1 covers 2 m of lane from 0/'+open+' open plots']);
 });
 test('trap, fountain and shroom keep usable reach through all five levels of both branches',()=>{
@@ -163,13 +164,13 @@ test('v2.1: every plot open from chapter 2 whose Lv1 leaf trap reaches a road ha
     return seen.size;
   };
   let checked=0;
-  for (const p of MAP.plots.filter(p=>p.chapter<=2 && !p.orchard)) {
+  for (const p of MAP.plots.filter(p=>p.chapter<=2)) {
     const reach=base.range*(p.high ? HIGH_GROUND.range : 1);
     if (!roads.some(road=>coverage(lanes.get(road.id),p.x,p.z,reach+0.5)>=2)) continue;
     checked++;
     assert.ok(spots(p,reach)>=base.traps,p.id+' has '+spots(p,reach)+' spots');
   }
-  assert.equal(checked,13);
+  assert.equal(checked,16);
 });
 test('elite introduction and tip explain the crown and its reward',()=>{
   assert.equal(ENEMY_INTRO.elite,'왕관 쓴 정예 · 네 배 튼튼하고 더 세게 물어요 · 도토리도 세 배');
@@ -193,8 +194,7 @@ test('stage overview fits every open clearing, mouth and six-metre canopy on bot
       for (const {rect,chapter} of MAP.regions) if (chapter<=id)
         for (const x of [rect[0],rect[2]]) for (const z of [rect[1],rect[3]]) for (const y of [0,6]) fits(x,y,z);
       for (const b of MAP.burrows) if (b.chapter<=id) fits(b.x,3,b.z);
-      const tree=MAP.plots.find(p=>p.orchard);
-      fits(tree.x,2.2,tree.z);
+      for (const p of MAP.plots.filter(p=>p.chapter<=id)) fits(p.x,2.2,p.z);
     }
   }
 });
@@ -313,4 +313,12 @@ test('overlapping boss fights retain separate damage, slow time and terminal res
   tracker.hit({id:12,dmg:3,by:'hero'}); tracker.finish(12,'leak',row,5);
   assert.deepEqual(row.bosses.map(f=>[f.type,f.result,f.damage,f.ultDamage]),[['boar','kill',5,5],['moleking','leak',12,0]]);
   assert.equal(row.bossTicks,3); assert.equal(row.bossSlowTicks,1); assert.equal(row.margins.length,1);
+});
+
+test('opening and stage transitions leave overview as a player toggle',()=>{
+  for (const file of ['ui/index','view/index','view/camera']) {
+    const source=readFileSync(new URL('../src/'+file+'.js',import.meta.url),'utf8');
+    assert.doesNotMatch(source,/setOverview\(true\)|overview\s*=\s*true/);
+    if (file==='ui/index') assert.match(source,/setOverview\(!overview\)/);
+  }
 });

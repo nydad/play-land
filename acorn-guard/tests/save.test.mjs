@@ -664,10 +664,11 @@ test('legacy continue assigns one run id and retry preserves it', async t => {
   }
 });
 
-test('old rules archive a 53-site run verbatim, once across title visits, without a corrupt slot', async t => {
+test('old rules archive a rules-13 run with a tree verbatim, once across title visits, without a corrupt slot', async t => {
   const env = environment(t), { store, messages } = env.tab('A');
-  const old=envelope(); old.rules=12;
-  old.checkpoints.wave.plots=Array.from({length:53},(_,id)=>({id:'retired'+id}));
+  const old=envelope(); old.rules=13;
+  old.checkpoints.wave.plots.push({id:'T1',towerId:99});
+  old.checkpoints.wave.towers.push({id:99,plotId:'T1',type:'tree',invested:600});
   const raw=JSON.stringify(old,null,1);
   env.data.set(STORY,raw);
   const record='{"fair":{"times":[60,70,80,90,100],"total":400}}';
@@ -1106,7 +1107,7 @@ test('a mid-wave roulette flushes the run pity counters through app storage',asy
   const save=sim.save();
   save.run.practice=false; save.run.starPity={jackpotIn:1};
   const live=createSim({save,manualUpgrade:true}), s=live.state;
-  const tower=s.towers.find(t=>t.level===4 && t.type==='sling'), plot=s.plots.find(p=>p.id===tower.plotId);
+  const tower=s.towers.find(t=>t.level===5 && t.type==='sling'), plot=s.plots.find(p=>p.id===tower.plotId);
   const wave=live.checkpoints.wave;
   Object.assign(s.hero,{x:plot.padX,z:plot.padZ});
   for (let i=0;i<30;i++) live.step(DT);
@@ -1124,7 +1125,7 @@ test('a mid-wave roulette flushes the run pity counters through app storage',asy
   const receipt=events.find(e=>e.type==='starRoll');
   assert.ok(receipt.jackpot);
   assert.equal(restored.state.money,s.money);
-  assert.deepEqual(restored.state.towers.find(t=>t.id===tower.id).levelRoll,tower.levelRoll);
+  assert.deepEqual(restored.state.towers.find(t=>t.id===tower.id).starUps,tower.starUps);
   assert.equal(restored.state.towers.find(t=>t.id===tower.id).level,5);
   assert.equal(restored.state.run.starReceipts.length,1);
   restored.acknowledgeStar(receipt.receipt);

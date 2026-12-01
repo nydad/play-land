@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { FEEL } from './feel.js';
 import { FOOTPRINT, HILL } from '../data/constants.js';
+import { isFinal } from '../data/late.js';
+import { snowing } from './weather.js';
 
 const NEAR_RING = FOOTPRINT.nearRadius;
 
@@ -31,6 +33,7 @@ export class Village {
     this.towerById = new Map();
     this.params = {};
     this.tip = new THREE.Vector3();
+    this.glowAt = new THREE.Vector3();
     this.frame = 0;
     this.step = 0;
     this.lastTime = 0;
@@ -277,6 +280,11 @@ export class Village {
     p.cheering = (cheering && !h.moving && h.throwT > 0.24) || this.hornT > 0;
     p.onPad = h.padPlotId != null;
     p.t = time;
+    // 3.1.3 looks: the hero level's stage, snow weather (earmuffs), the last stage's snow cap, the fever's tail glow.
+    p.heroStage = h.stage ?? 0;
+    p.winter = snowing(s);
+    p.snowCap = isFinal(s.chapter);
+    p.fever = s.fever.t > 0;
     if (s.phase === 'victory') {
       p.t = this.fx.festivalAge;
       root.position.set(s.barn.x + 1.1, 0, s.barn.z + 7.6);
@@ -301,6 +309,12 @@ export class Village {
     this.hero.rig.update(dt, p);
     this.fx.locateHero(root.position, overview);
     this.batches.sync(this.hero);
+    // The tail tip's glow joint is a lit part of the hero's own mesh; this soft halo only shows it off.
+    const glint = this.hero.rig.parts.tipGlow.scale.x;
+    if (glint > 0.05) {
+      const at = this.hero.rig.parts.tipGlow.getWorldPosition(this.glowAt);
+      this.fx.glow(at.x, at.y, at.z, 0.62 * Math.min(1.3, glint), p.fever ? 0xffb727 : 0xffe28a);
+    }
     this.wake = Math.max(0, this.wake - dt * 2.2);
     if (h.moving && periodic && step % 2 === 0)
       this.fx.burst(

@@ -17,7 +17,7 @@ const AUTHORED = [
 //     which a re-record can move, and ends stage 20 at barn 17 and 20.
 //   - density: measured kills a minute run far above the five more animals a minute per stage.
 const LATE_CLEARS = 10;
-export const FINAL_BARN = 40;
+const FINAL_BARN = 40;
 export const TARGETS = [...AUTHORED, ...Array.from({length:STORY_STAGES-AUTHORED_STAGES},(_,i)=>{
   const late=i+1;
   return {killsMin:AUTHORED[AUTHORED_STAGES-1].killsMin+5*late,barn:[0,isFinal(AUTHORED_STAGES+late) ? FINAL_BARN : 100]};
@@ -33,6 +33,7 @@ export const lateBites=barns=>{
 // (six seeds, 3.0.12), so a late stage needs one clear in two and, of the twenty-four late samples, at most three may be lost.
 export const goodClearsOk=(stage,clears)=>isLate(stage) ? clears>=1 : clears===2;
 const LATE_GOOD_LOSSES=3;
+// Stages 1-10 must clear; a later stage only has to leave the barn in range (0 is a loss).
 export const mustClear=stage=>stage<=LATE_CLEARS;
 // What the twelve late stages add up to: the barn curve of the normal medians (lateBites) and the late samples the good bot lost.
 export const lateSummary=(barns,goodLost)=>{

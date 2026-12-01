@@ -166,7 +166,11 @@ export function thresholds(c,e) {
     if (e.type==='antking' && ratio<=a.callAt) { m.hud.phase=1; queenCall(c,e,a); }
     else if (e.type==='frostfox' && ratio<=a.cloneAt) { m.hud.phase=1; clones(c,e,a,m); }
     else if (e.type==='owl' && ratio<=a.huntAt) { m.hud.phase=1; m.huntWait=0; }
-    else if (e.type==='hedgeking' && ratio<=a.rainAt) { m.hud.phase=1; bossEvent(c,e,'rain',0); }
+    else if (e.type==='hedgeking' && ratio<=a.rainAt) {
+      m.hud.phase=1; bossEvent(c,e,'rain',0);
+      // A curl in progress keeps its pose (the cry is only the event and its sound).
+      if (m.curl) { e.ability='curl'; e.abilityT=m.charge; }
+    }
   }
 }
 // 개미왕 at half health: every open burrow sends `callCount` ants (the whole stage's mouths, not only its own).

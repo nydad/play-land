@@ -38,9 +38,7 @@ const skillRejects={
   rally:{phase:'응원 나팔은 적이 올 때 써요',cooldown:'응원 나팔은 조금 쉬었다 불어요',active:'응원 나팔이 울리고 있어요'},
   logRoll:{phase:'통나무는 적이 올 때 써요',cooldown:'통나무를 새로 구해 오고 있어요',noRoad:'통나무는 길 옆에 서서 써요'}};
 const shouts={50:'숲이 들썩여요!',100:'대단한 수비대예요!',200:'온 숲이 응원해요!'};
-const abilities={roar:'포효해요',charge:'돌진해요',burrow:'땅속에 숨어요',surface:'올라와요',dig:'땅을 파요',swoop:'내려와요',summon:'친구를 불러요',shell:'껍데기가 깨져요',takeoff:'날아올라요',slam:'내려쳐요',enrage:'빨라져요',
-  // 3.1.7 the late leaders (the ones that stop towers or change a fight have their own first-time lines: BOSS_PHASE and the stun line)
-  crouch:'웅크려요',blink:'뛰어넘어요',freeze:'초소를 얼려요',curl:'웅크려 굴러요'};
+const abilities={roar:'포효해요',charge:'돌진해요',burrow:'땅속에 숨어요',surface:'올라와요',dig:'땅을 파요',swoop:'내려와요',summon:'친구를 불러요',shell:'껍데기가 깨져요',takeoff:'날아올라요',slam:'내려쳐요',enrage:'빨라져요'};
 const phaseAbilities=new Set(['shell','takeoff','enrage']);
 const noticePriority={toast:1,intro:1,banner:2,ability:2,modifier:3,lucky:3,resist:4,boss:7,fever:5,jackpot:4,evolve:4,bite:6};
 // Controller evolutions at hero levels 5, 10, 15 and 20 (CONTRACT §20.17).

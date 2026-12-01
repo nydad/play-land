@@ -4,10 +4,11 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createSim } from '../src/sim/index.js';
 import { towerMemory as memoryOf, mix } from '../src/sim/world.js';
-import { DT, PAD, STAR } from '../src/data/constants.js';
+import { DT, PAD } from '../src/data/constants.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { ABILITIES, AWAKEN_AT, awakenInfo, awakenTier } from '../src/data/abilities.js';
 import { forest } from '../src/sim/_fixtures/forest.js';
+import { resetAbilities } from '../src/sim/awaken.js';
 
 // 3.1.5 tower awakening (docs/CONTENT-3.2.md section 4): every branch has an ability from its ★5 (각성) and a stronger one from
 // its ★8 (각성 II), derived from the branch and the bought star count alone.
@@ -64,6 +65,11 @@ test('the table covers all 14 branches with two tiers, and the thresholds are �
     assert.ok(row.name && row.text.every(line => typeof line === 'string' && line.length > 6), b.id);
   }
   assert.deepEqual([4, 5, 7, 8, 12].map(awakenTier), [0, 1, 1, 2, 2]);
+  // A tier II line says what the ability still does at ★8, not only what it adds: the base mechanic is in both lines.
+  assert.ok(ABILITIES.freeze.text.every(line => line.includes('번째 물결마다') && line.includes('얼음판')));
+  assert.ok(ABILITIES.freeze.text[1].includes('바로 얼어요'));
+  assert.ok(ABILITIES.lens.text.every(line => line.includes('꿰뚫어요') && line.includes('열이 남아요')));
+  assert.ok(ABILITIES.lens.text[1].includes('빨리 올라요'));
 });
 
 test('every branch: ★4 has no ability, ★5 has the first tier, ★8 the second', () => {
@@ -214,15 +220,31 @@ test('save and restore: an awakened tower keeps its ability and goes on firing; 
 });
 
 test('a restore clears the counters and the fields; a new wave starts them again', () => {
-  const sim = game([['cannon', 'A', 5]], { data: field({ enemy: 'snail', interval: 0.5, hp: 0.5 }) });
-  ticks(sim, Math.round(10 / DT));
-  const t = sim.state.towers[0];
-  assert.ok(memoryOf.get(t).ab !== null || true);
-  const before = JSON.stringify(sim.state.traps);
-  sim.cmd({ type: 'retry', from: 'wave' });
+  // A sniper (a dart counter in its memory) and a mortar (embers on the ground) against a long line of mice.
+  const sim = game([['sling', 'A', 5], ['cannon', 'A', 5]]);
+  const seen = [];
+  for (let i = 0; i < Math.round(30 / DT); i += 30) { ticks(sim, 30); seen.push(...sim.drainEvents()); }
+  const [sniper] = sim.state.towers;
+  assert.notEqual(memoryOf.get(sniper).ab, null, 'the sniper has counted darts by now');
+  assert.ok(cues(seen, 'ember').length > 0, 'the mortar has set the ground alight');
+  // Lose the wave and go back: nothing of the lost attempt's counters survives into the restored towers.
+  sim.state.barn.hp = 0;
+  ticks(sim, 1);
+  assert.equal(sim.state.phase, 'lost');
+  assert.deepEqual(sim.cmd({ type: 'retry', from: 'wave' }), { ok: true });
   assert.equal(sim.state.projectiles.length, 0);
-  assert.equal(memoryOf.get(sim.state.towers[0]).ab, null, 'the counters of a restored tower start empty');
-  assert.equal(before, JSON.stringify(sim.state.traps));
+  assert.equal(sim.state.towers.length, 2);
+  for (const t of sim.state.towers) assert.equal(memoryOf.get(t).ab, null, 'the counters of a restored tower start empty');
+  // The ground fields are the sim's private list: resetAbilities (a wave start and every restore) empties it.
+  const c = { fields: [{ kind: 'ember' }, { kind: 'ice' }], s: { towers: [] } };
+  resetAbilities(c);
+  assert.equal(c.fields.length, 0);
+  // The next wave counts again from zero.
+  for (let i = 0; i < Math.round(40 / DT) && memoryOf.get(sim.state.towers[0]).ab === null; i++) {
+    if (sim.state.wave.canCall && !sim.state.wave.running.length) sim.cmd({ type: 'callWave' });
+    sim.step(DT);
+  }
+  assert.notEqual(memoryOf.get(sim.state.towers[0]).ab, null, 'a new wave starts the sniper counting again');
 });
 
 test('the star roll that awakens a tower says so on its receipt', () => {
@@ -254,11 +276,27 @@ test('the star roll that awakens a tower says so on its receipt', () => {
   assert.deepEqual(awakens, [undefined, undefined, 2]);
 });
 
-test('the duel tool can set the stars and switch the abilities off', async () => {
+test('the duel tool can set the stars, switch the abilities off and log their cues', async () => {
   const { duel } = await import('../tools/tower-duel.mjs');
-  const on = duel('elite', 'sling', 5, 'A', 20, null, { stars: 5 }), off = duel('elite', 'sling', 5, 'A', 20, null, { stars: 5, off: true });
+  const logs = { on: [], off: [], four: [] };
+  const on = duel('elite', 'sling', 5, 'A', 20, null, { stars: 5, log: logs.on }), off = duel('elite', 'sling', 5, 'A', 20, null, { stars: 5, off: true, log: logs.off });
   assert.ok(on.dps > off.dps * 1.1, 'the sniper at ★5 out-damages the same tower without its ability');
-  const four = duel('elite', 'sling', 5, 'A', 20, null, { stars: 4 }), fourOff = duel('elite', 'sling', 5, 'A', 20, null, { stars: 4, off: true });
+  assert.ok(logs.on.length > 0 && logs.on.every(e => e.id === 'vital'), 'the log holds the sniper\'s vital cues');
+  assert.equal(logs.off.length, 0, 'switched off: no cue');
+  const four = duel('elite', 'sling', 5, 'A', 20, null, { stars: 4, log: logs.four }), fourOff = duel('elite', 'sling', 5, 'A', 20, null, { stars: 4, off: true });
   assert.equal(four.dps, fourOff.dps, '★4 has no ability to switch off');
-  assert.ok(STAR.growth > 1);
+  assert.equal(logs.four.length, 0, '★4: no cue');
+});
+
+test('the duel report can see the second tier: burst, prism, lens and hornet gain more at ★8 than at ★5 in their rows', async () => {
+  // The rows of 3.1.5's first report ('swarm', 'flock', 'elite') were wiped or too sparse to tell a tier from the next; these are
+  // streams the tower does not clear whole, whose bodies die.
+  const { AWAKEN_ROWS, awakenRow } = await import('../tools/tower-duel.mjs');
+  for (const row of AWAKEN_ROWS.filter(r => /연쇄 가시|무지개 분광|태양 집광|치명 독/.test(r[0]))) {
+    const { label, rows } = awakenRow(row, 25, [3, 4, 5]);
+    for (const r of rows) {
+      assert.ok(r.gain1 > 0.1, label + ' ' + r.name + ': tier I adds ' + Math.round(r.gain1 * 100) + '%');
+      assert.ok(r.second > 0.05, label + ' ' + r.name + ': tier II adds ' + Math.round(r.second * 100) + '% over tier I');
+    }
+  }
 });

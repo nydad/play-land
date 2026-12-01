@@ -9,7 +9,7 @@ import { coverage, routes } from '../src/sim/world.js';
 import { MAP } from '../src/data/map.js';
 import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
 import { PAD } from '../src/data/constants.js';
-import { checkMonitor, median, parseOptions, runJobs, serveJobs } from './fun-metrics.mjs';
+import { PAUSED, checkMonitor, median, parseOptions, runJobs, serveJobs } from './fun-metrics.mjs';
 import { recommendedBuild } from '../src/ui/counters.js';
 
 // Port of the original fun/newbie mover and hintFollower, including its
@@ -463,7 +463,7 @@ function advance(sim) {
   for (let i = 0; i < 6; i++) {
     const n = sim.step(1 / 60);
     ticks += n;
-    if (!n || ['lost', 'perk', 'victory', 'chapterClear'].includes(s.phase)) break;
+    if (!n || PAUSED.has(s.phase)) break;
   }
   return ticks;
 }

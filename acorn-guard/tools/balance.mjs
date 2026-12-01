@@ -13,6 +13,7 @@ import { MAP } from '../src/data/map.js';
 import { TOWERS } from '../src/data/towers.js';
 import { coverage as laneLength, routes as makeRoutes } from '../src/sim/world.js';
 import { machineState } from '../scripts/monitor.mjs';
+import { PAUSED } from './fun-metrics.mjs';
 
 const skills=['good','normal','lazy'];
 const targetMinutes=[8,12,12,13,15];
@@ -226,7 +227,7 @@ function play({seed,skill,difficulty,start,end,tuning,probe=false}) {
       ticks+=n; seconds=ticks/60; peak=Math.max(peak,s.enemies.length);
       const batch=sim.drainEvents();
       if (batch.length) events(batch);
-      if (!n || ['lost','perk','victory','chapterClear'].includes(s.phase)) break;
+      if (!n || PAUSED.has(s.phase)) break;
     }
     if (seconds>30000) throw Error('Exceeded 500 simulated minutes');
   }

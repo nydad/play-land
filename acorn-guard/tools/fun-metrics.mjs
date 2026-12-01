@@ -6,23 +6,26 @@ import { availableParallelism } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { createSim, RULES_VERSION } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
+import { BUFF_KEYS } from '../src/sim/luck.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { MAP } from '../src/data/map.js';
 import { PERKS } from '../src/data/perks.js';
-import { PERK_RULE } from '../src/data/constants.js';
+import { PERK_RULE, SLOT } from '../src/data/constants.js';
 import { levelCost } from '../src/data/towers.js';
 import { machineState } from '../scripts/monitor.mjs';
 
 const skills = ['normal', 'good', 'lazy'];
 const step = 1 / 60;
-const paused = new Set(['perk', 'lost', 'victory', 'chapterClear']);
+// Phases that end a decision's six ticks early (a perk to pick, the stage over), and those that end a run of one stage.
+export const PAUSED = new Set(['perk', 'lost', 'victory', 'chapterClear']);
+export const STAGE_END = new Set(['lost', 'victory', 'chapterClear']);
 const actionEvents = new Set(['build', 'upgrade', 'sell', 'perkPick', 'ult', 'wake', 'crateOpen']);
 const investmentEvents = new Set(['build', 'upgrade', 'pay', 'sell']);
 const shareFamilies = ['sling', 'cannon', 'fountain', 'hive', 'shroom', 'mirror', 'trap'];
 const outcomes = {
   jackpot: ['gold', 'mega', 'toad'],
-  crateRoll: ['acorns', 'dmg', 'rate', 'range', 'cheap', 'fever', 'ult', 'jackpot'],
+  crateRoll: [...SLOT.symbols, 'jackpot'],
   waveMod: ['gold', 'swarm', 'rush', 'surge'],
 };
 const labels = {
@@ -60,10 +63,9 @@ export function parseOptions(argv, allowSkill = true) {
       if (!/^\d+$/.test(value) || !Number.isSafeInteger(options.seeds) || options.seeds < 1)
         throw Error('씨앗 수는 양의 정수로 입력해 주세요.');
     } else if (key === 'chapters') {
-      const range = /^(\d+)(?:-(\d+))?$/.exec(value);
-      if (!range || +range[1] < 1 || Number(range[2] ?? range[1]) < Number(range[1]) || +(range[2] ?? range[1]) > TARGETS.length)
-        throw Error('스테이지 범위는 1-'+TARGETS.length+'처럼 입력해 주세요.');
-      options.chapters = TARGETS.map((_,i)=>i+1).filter(n => n >= +range[1] && n <= +(range[2] ?? range[1]));
+      const range = parseRange(value, TARGETS.length);
+      if (!range) throw Error('스테이지 범위는 1-'+TARGETS.length+'처럼 입력해 주세요.');
+      options.chapters = TARGETS.map((_,i)=>i+1).filter(n => n >= range.from && n <= range.end);
     } else options[key] = value;
   }
   if (allowSkill && ![...skills, 'all'].includes(options.skill)) throw Error('솜씨는 normal, good, lazy, all 중 하나로 골라 주세요.');
@@ -78,7 +80,25 @@ function chapter(id, start, opening) {
     firstWave: null, firstWaveAt: null, firstKill: null, hp: null, wallet: null, clear: false,
     buys: [], ups: [], big: [], charges: [], luck: new Set(), waves: new Set(), crowd: [], counts: {} };
 }
-function bump(obj, key) { obj[key] = (obj[key] ?? 0) + 1; }
+export function bump(obj, key, n = 1) { obj[key] = (obj[key] ?? 0) + n; }
+// The acorns a crate roll's prizes paid.
+export const crateAcorns = e => e.prizes.filter(p => p.kind === 'acorns').reduce((n, p) => n + p.amount, 0);
+// One decision of a stage run: the bot looks (0.1 s), then up to six ticks of the sim; onEvents gets each tick's events and a pause ends the decision early.
+export function decide(sim, bot, onEvents) {
+  bot.tick(0.1);
+  for (let tick = 0; tick < 6; tick++) {
+    sim.step(step);
+    onEvents(sim.drainEvents());
+    if (PAUSED.has(sim.state.phase)) break;
+  }
+}
+// '--chapters=a-b' (or one number): { from, end } within 1..max, else null.
+export function parseRange(value, max) {
+  const m = /^(\d+)(?:-(\d+))?$/.exec(value);
+  if (!m) return null;
+  const from = Number(m[1]), end = Number(m[2] ?? m[1]);
+  return from >= 1 && from <= end && end <= max ? { from, end } : null;
+}
 
 const pathLengths = new Map(MAP.paths.map(({ id, points }) => [id, points.slice(1).reduce(
   (sum, [x, z], i) => sum + Math.hypot(x - points[i][0], z - points[i][1]), 0)]));
@@ -226,7 +246,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
           if (e.bite > 0) {
             const wave = e.wave ?? origins.get(e.id) ?? latest;
             row.waves.add(wave);
-            row.bites[wave] = (row.bites[wave] ?? 0) + e.bite;
+            bump(row.bites, wave, e.bite);
           }
           break;
         case 'honey':
@@ -262,8 +282,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
           row.buffs = { ...(s.buffs ?? {}) };
           // Tower damage this chapter by family (towers sold during the chapter drop out).
           row.familyDamage = {};
-          for (const t of s.towers) row.familyDamage[t.type] = (row.familyDamage[t.type] ?? 0) +
-            Math.max(0, t.dmgDealt - (row.damageStart.get(t.id) ?? 0));
+          for (const t of s.towers) bump(row.familyDamage, t.type, Math.max(0, t.dmgDealt - (row.damageStart.get(t.id) ?? 0)));
           break;
         case 'crateDrop': case 'crateExpire': bump(row.counts, 'crate.' + e.type.slice(5).toLowerCase()); break;
         case 'jackpot': case 'crateRoll': case 'waveMod': {
@@ -272,7 +291,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
           bump(row.counts, e.type + '.' + kind);
           if (e.type === 'crateRoll') {
             bump(row.counts, 'crateTier.' + e.tier);
-            row.counts.crateAcorns = (row.counts.crateAcorns ?? 0) + e.prizes.filter(p => p.kind === 'acorns').reduce((n, p) => n + p.amount, 0);
+            bump(row.counts, 'crateAcorns', crateAcorns(e));
           }
           row.luck.add(ticks);
           if (e.type === 'crateRoll' || (e.type === 'jackpot' && ['mega', 'toad'].includes(kind)))
@@ -351,7 +370,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
         bump(row.crowd, s.enemies.length);
       }
       drain();
-      if (!n || paused.has(s.phase)) break;
+      if (!n || PAUSED.has(s.phase)) break;
     }
     stalled = before === ticks ? stalled + 1 : 0;
     if (stalled > 1000 || ticks > 30000 * 60) throw Error('진행 시간을 초과했어요. ' + skill + '/' + seed);
@@ -383,8 +402,8 @@ function measure(rows, features) {
   const buys = list('buys'), ups = list('ups'), big = list('big'), purchaseGaps = gaps(buys);
   const counts = {}, hist = [], waves = rows.flatMap(r => [...r.waves]).sort((a, b) => a - b);
   for (const r of rows) {
-    for (const [key, n] of Object.entries(r.counts)) counts[key] = (counts[key] ?? 0) + n;
-    r.crowd.forEach((n, i) => { hist[i] = (hist[i] ?? 0) + n; });
+    for (const [key, n] of Object.entries(r.counts)) bump(counts, key, n);
+    r.crowd.forEach((n, i) => bump(hist, i, n));
   }
   const earned = sum('earned'), spent = sum('spent'), available = first.opening + earned;
   const fights = list('bosses'), kills = fights.filter(f => f.result === 'kill');
@@ -426,7 +445,7 @@ function measure(rows, features) {
   }
   if (!['toad', 'jackpot', 'crateRoll', 'fever', 'luckyUpgrade', 'waveMod'].some(k => features.has(k))) stats.luckMin = null;
   // The supply slot's run-wide buffs when the stage was cleared (3.0.12): what a player carries into the next stage.
-  if (rows.length === 1 && last.buffs) for (const key of ['dmg', 'rate', 'range', 'cheap']) stats['buff.' + key] = last.buffs[key] ?? 0;
+  if (rows.length === 1 && last.buffs) for (const key of BUFF_KEYS) stats['buff.' + key] = last.buffs[key] ?? 0;
   // Share of tower damage per attacking family (one chapter only).
   if (rows.length === 1 && last.familyDamage) {
     const total = Object.values(last.familyDamage).reduce((a, b) => a + b, 0);
@@ -453,9 +472,9 @@ export async function checkMonitor() {
   if (state !== 'OK') throw Error('공유 PC 상태가 ' + state + '라서 측정을 시작할 수 없어요.');
 }
 
-export async function runJobs(url, jobs, data) {
+export async function runJobs(url, jobs, data, maxWorkers = 6) {
   // AG_WORKERS lets concurrent measurement runs share the machine's 6-thread budget.
-  const cap = Math.max(1, Math.min(6, Number(process.env.AG_WORKERS) || 6));
+  const cap = Math.max(1, Math.min(maxWorkers, Number(process.env.AG_WORKERS) || maxWorkers));
   const count = Math.min(cap, availableParallelism(), jobs.length);
   const workers = [], results = [];
   let next = 0;

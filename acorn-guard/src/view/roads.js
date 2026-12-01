@@ -61,6 +61,7 @@ export class RoadCues {
     this.terrain = terrain;
     this.fx = fx;
     this.camera = camera;
+    this.fxBounds = new THREE.Sphere();
     this.layers = new Layers(scene);
     const own = r => this.layers.own(r), fade = [['aFade', 1]];
     const ground = own(fadeMaterial(false)), overlay = own(fadeMaterial(true));
@@ -142,8 +143,14 @@ export class RoadCues {
   // The living parts of a level-3+ mouth, drawn every frame whether or not its road is in play: the skull's eyes flash in the road's
   // colour (level 3), the totem's eyes and coals flicker and it breathes black smoke (level 5). The middle piece stands 1.25 m behind
   // the mouth (terrain.js); glows are camera-facing, so nothing here depends on the mouth's yaw.
-  levelFx(route,lvl,tint,t,dt) {
+  levelFx(route,lvl,tint,t,dt,frustum) {
     const fx=this.fx, first=route.segments[0], x=first.x-first.dx*1.25, z=first.z-first.dz*1.25, y=this.terrain.height(x,z);
+    // A mouth off screen draws nothing (the sphere holds the skull, the coals and the smoke's first metres).
+    if (frustum) {
+      const b=this.fxBounds;
+      b.center.set(x,y+2.5,z); b.radius=6;
+      if (!frustum.intersectsSphere(b)) return;
+    }
     const phase=Math.abs((first.x*0.173+first.z*0.291)%1), k=eyeFlash(t,phase)*fx.feel.flash;
     if (lvl===3) {
       for (let side=-1;side<=1;side+=2) {
@@ -161,7 +168,8 @@ export class RoadCues {
     }
   }
   // size: how large the burrow arrow stands (the overview camera is far away).
-  update(s, dt, t, size = 1) {
+  // frustum: the camera's view (the last frame's is fine), so the living parts of mouths out of sight are skipped.
+  update(s, dt, t, size = 1, frustum = null) {
     roadsInPlay(s, this.forecast, this.live);
     const k = 1 - Math.exp(-dt * 3.5);
     const guide = this.guide ?? 1;
@@ -179,7 +187,7 @@ export class RoadCues {
       const lvl=s.openPaths.includes(route.id) ? burrowLevel(route.id,s.chapter) : 1;
       if (lvl>=2) {
         this.grownBurrow(route,tint,level,t,size,lvl);
-        if (lvl>=3) this.levelFx(route,lvl,tint,t,dt);
+        if (lvl>=3) this.levelFx(route,lvl,tint,t,dt,frustum);
       } else if (level) this.burrow(route,tint,level,t,size);
     }
     // A road the chapter intro is still drawing in gets its chevrons once it reaches the barn.

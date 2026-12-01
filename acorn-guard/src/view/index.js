@@ -765,7 +765,7 @@ export function createView(canvas, options = {}) {
     terrain.update(s, dt, clock);
     // Scale the marker in world units to about 18 CSS pixels.
     const markerScale=18 * 2 * camera.distance * camera.halfFov / (camera.h * 1.35);
-    roads.update(s, dt, clock, markerScale);
+    roads.update(s, dt, clock, markerScale, enemies.frustum);
     ambient.update(s,clock*feel.motion,camera.point,stage.crowded);
     drawPools(s, dt);
     hornWave(s, dt);

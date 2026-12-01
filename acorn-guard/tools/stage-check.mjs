@@ -93,7 +93,7 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href=
   const usage='node tools/stage-check.mjs --snap [--chapters=1-20 | --until=20] [--profiles=normal,good,lazy,carry] [--from=1] [--seeds=2] [--json=file] [--record]';
   if ('help' in opts) { console.log(usage); process.exit(0); }
   const firstSeed=Number(opts.from??1);
-  const range=parseRange(opts.chapters ?? '1-'+(opts.until??TARGETS.length),TARGETS.length);
+  const range=parseRange(opts.chapters ?? '1-'+(opts.until??STORY_STAGES),STORY_STAGES);
   const profiles=(opts.profiles ?? 'normal,good,lazy,carry').split(',');
   if (!range || profiles.some(p=>!['normal','good','lazy','carry'].includes(p))
       || !Number.isSafeInteger(firstSeed) || firstSeed<1 || Number(opts.seeds ?? 2)!==2) throw Error(usage);
@@ -184,13 +184,13 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href=
     }
   }
   if (report.some(r=>r.result==='MISS')) process.exitCode=1;
-  if (from===1 && end===TARGETS.length && profiles.includes('normal')) {
+  if (from===1 && end===STORY_STAGES && profiles.includes('normal')) {
     const minutes=rows.filter(r=>r.profile==='normal').reduce((sum,r)=>sum+r.minutes/2,0);
     console.log('Snapshot minutes',minutes.toFixed(2),'target',fullCampaignMinutes.join('–'));
     if (minutes<fullCampaignMinutes[0] || minutes>fullCampaignMinutes[1]) process.exitCode=1;
   }
   if ('record' in opts) {
-    if (firstSeed!==1 || from!==1 || end!==TARGETS.length || !['normal','good','lazy','carry'].every(p=>profiles.includes(p)))
+    if (firstSeed!==1 || from!==1 || end!==STORY_STAGES || !['normal','good','lazy','carry'].every(p=>profiles.includes(p)))
       throw Error('--record needs all stages, profiles and seeds 1 and 2');
     const measurements=rows.filter(r=>r.profile==='normal').map(r=>({
       stage:r.stage,seed:r.seed,inputHash:r.inputHash,cleared:r.cleared,openingIncome:r.openingIncome,closedIncome:r.closedIncome,

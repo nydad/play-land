@@ -12,10 +12,12 @@ import { ENEMIES } from '../src/data/enemies.js';
 import { MAP } from '../src/data/map.js';
 import { PERKS } from '../src/data/perks.js';
 import { PERK_RULE, SLOT } from '../src/data/constants.js';
+import { STORY_STAGES } from '../src/data/late.js';
 import { levelCost } from '../src/data/towers.js';
 import { machineState } from '../scripts/monitor.mjs';
 
 const skills = ['normal', 'good', 'lazy'];
+const STAGES = Array.from({ length: STORY_STAGES }, (_, i) => i + 1);
 const step = 1 / 60;
 // Phases that end a decision's six ticks early (a perk to pick, the stage over), and those that end a run of one stage.
 export const PAUSED = new Set(['perk', 'lost', 'victory', 'chapterClear']);
@@ -50,7 +52,7 @@ const labels = {
 
 export function parseOptions(argv, allowSkill = true) {
   // --from=N starts the seeds at N (validation runs use 11–15, D20); reports still number them 1…seeds.
-  const options = { ...(allowSkill && { skill: 'normal' }), seeds: 3, from: 1, chapters: TARGETS.map((_,i)=>i+1), json: null };
+  const options = { ...(allowSkill && { skill: 'normal' }), seeds: 3, from: 1, chapters: [...STAGES], json: null };
   for (const arg of argv) {
     const m = /^--(skill|seeds|from|chapters|json)=(.+)$/.exec(arg);
     if (!m || !Object.hasOwn(options, m[1])) throw Error('옵션을 확인해 주세요. ' + arg);
@@ -63,9 +65,9 @@ export function parseOptions(argv, allowSkill = true) {
       if (!/^\d+$/.test(value) || !Number.isSafeInteger(options.seeds) || options.seeds < 1)
         throw Error('씨앗 수는 양의 정수로 입력해 주세요.');
     } else if (key === 'chapters') {
-      const range = parseRange(value, TARGETS.length);
-      if (!range) throw Error('스테이지 범위는 1-'+TARGETS.length+'처럼 입력해 주세요.');
-      options.chapters = TARGETS.map((_,i)=>i+1).filter(n => n >= range.from && n <= range.end);
+      const range = parseRange(value, STORY_STAGES);
+      if (!range) throw Error('스테이지 범위는 1-'+STORY_STAGES+'처럼 입력해 주세요.');
+      options.chapters = STAGES.filter(n => n >= range.from && n <= range.end);
     } else options[key] = value;
   }
   if (allowSkill && ![...skills, 'all'].includes(options.skill)) throw Error('솜씨는 normal, good, lazy, all 중 하나로 골라 주세요.');
@@ -578,7 +580,7 @@ function targets(runs, summary, chapters) {
   metric('행운 순간/분', 'luckMin', () => [1, null]);
   metric('큰 순간 간격 최대(초)', 'bigMax', () => [null, 60], [...chapters, 'overall']);
   metric('스테이지 시간(분)', 'minutes', ch => stageMinutesOf(ch));
-  metric('전체 시간(분)', 'minutes', () => chapters.length===TARGETS.length ? fullCampaignMinutes : campaignMinutes, ['overall']);
+  metric('전체 시간(분)', 'minutes', () => chapters.length===STORY_STAGES ? fullCampaignMinutes : campaignMinutes, ['overall']);
   metric('종료 곳간(%)', 'hp', ch => {
     return TARGETS[ch-1].barn;
   });

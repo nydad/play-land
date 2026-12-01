@@ -430,11 +430,13 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     return ['▼ '+nameOf(e.enemy)+'에게는 '+tower+' 공격이 약해요',
       answer ? answer+(batchim(answer)?'이':'가')+' 좋아요' : ''];
   }
-  function enemyNotice(id) {
+  function enemyNotice(id,who) {
     let message=id==='elite'?eliteIntro():ENEMY_INTRO[id] || ENEMIES[id]?.name;
     // A species first met in a later chapter (an endless run, a practice board) already wears its tier.
     const plain=ENEMIES[id]?.name, named=id!=='elite' && nameOf(id);
     if(message && plain && named && named!==plain && message.startsWith(plain)) message=named+message.slice(plain.length);
+    // v3.1.6: the first armoured body names itself with the armour word in front ("갑옷 검은 들쥐 · 도토리 투구와 …").
+    if(id==='plated' && message && ENEMIES[who]) message=tierName(who,state()?.chapter ?? 1,true)+message.slice(message.indexOf(' · '));
     if(message) enqueue(message,'',id,'intro');
   }
   // "북쪽·동쪽 길에서 와요" for the roads of a wave; nothing while only one road is open.
@@ -515,7 +517,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // Keep the first explanation until the player can actually see it.
       case 'resist':{const [title,desc]=resistLine(e);enqueue(title,desc,e.enemy,'resist',{duration:2200,ttl:Infinity});break;}
       case 'newElite':enemyNotice('elite');break;
-      case 'newPlated':enemyNotice('plated');break;
+      case 'newPlated':enemyNotice('plated',e.enemy);break;
       case 'bossAbility': {
         const b=live.bosses.find(b=>b.id===e.id);
         const id=b?.type || live.enemies.find(n=>n.id===e.id)?.type || CHAPTERS[live.chapter-1].boss;

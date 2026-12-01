@@ -160,6 +160,7 @@ export function createView(canvas, options = {}) {
     starBursts.clear();
     starPops.clear();
     pools.length = 0;
+    ambushes.length = 0;
     heroShots.clear();
     disableBook.clear();
     ambient.reset();

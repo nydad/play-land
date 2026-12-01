@@ -352,6 +352,9 @@ export function readSave(c,save) {
       }
     }
     if (run.starPity) delete run.starPity.streaks;
+    // A save from before the caps were halved (3.0.12) may carry up to SLOT.legacyCap: trimmed to SLOT.cap once, here at load.
+    for (const point of [checkpoints.wave,checkpoints.chapter]) if (point?.buffs)
+      for (const key of BUFF_KEYS) point.buffs[key]=Math.min(point.buffs[key],SLOT.cap[key]);
     if (old) for (const point of [checkpoints.wave,checkpoints.chapter]) if (point) moveOldBoard(point,old);
     c.cp={wave:freeze(checkpoints.wave),chapter:freeze(checkpoints.chapter)}; c.s.run=run;
   } catch { throw Error('badSave'); }
@@ -363,8 +366,7 @@ export function restore(c,cp,reason,from) {
   c.acc=0; c.mx=c.mz=0; c.padId=null; c.sellHold=null; c.todoLines=[]; c.heroCooldown=0; c.cast=null; c.logAim=null; s.hero.logPreview=null; c.deaths.length=0;
   c.killWindow.length=0; c.lastMultiKillTick=null; c.airLeak=null; c.resistSeen={};
   c.tick=cp.tick; c.chapterTick=cp.chapterTick; c.rng=cp.rng; c.nextId=cp.nextId; c.crateT=cp.crateT;
-  // A save from before the caps were halved (3.0.12) keeps at most the new caps.
-  s.fever={...cp.fever}; s.buffs=Object.fromEntries(Object.entries({...noBuffs(),...cp.buffs}).map(([key,value])=>[key,Math.min(value,SLOT.cap[key])])); c.feverGrace=cp.feverGrace; c.rain=clone(cp.rain);
+  s.fever={...cp.fever}; s.buffs=Object.fromEntries(BUFF_KEYS.map(key=>[key,cp.buffs?.[key]??0])); c.feverGrace=cp.feverGrace; c.rain=clone(cp.rain);
   c.skippedCountdown=cp.skippedCountdown;
   c.replayCountdown=!cp.cleared && cp.countdownLeft===undefined && (cp.waveStart!==null || cp.wave.latestIndex>=0);
   c.waveStart=cp.waveStart ?? (c.replayCountdown ? {called:false,bonus:0} : null);

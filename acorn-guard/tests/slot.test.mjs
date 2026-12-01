@@ -293,7 +293,11 @@ test('buffs ride the checkpoints: a lost wave takes back its crates, a purchase 
   const bad = edit => { const copy = JSON.parse(JSON.stringify(sim.save())); for (const cp of Object.values(copy.checkpoints)) if (cp) edit(cp); return copy; };
   // A save from before the caps were halved (3.0.12) may carry up to the old caps and loads trimmed to the new ones.
   const legacy = bad(cp => { cp.buffs.dmg = SLOT.legacyCap.dmg; cp.buffs.range = SLOT.legacyCap.range; });
-  assert.deepEqual(createSim({ data: field(), save: legacy }).state.buffs, { dmg: SLOT.cap.dmg, rate: 0, range: SLOT.cap.range, cheap: 1 });
+  const trimmed = { dmg: SLOT.cap.dmg, rate: 0, range: SLOT.cap.range, cheap: 1 };
+  const loaded = createSim({ data: field(), save: legacy });
+  assert.deepEqual(loaded.state.buffs, trimmed);
+  // The trim is done once at load, on the retry points themselves, so a retry restores them as they are.
+  for (const cp of Object.values(loaded.checkpoints)) if (cp) assert.deepEqual(cp.buffs, trimmed);
   for (const edit of [cp => { cp.buffs.dmg = SLOT.legacyCap.dmg + 0.01; }, cp => { cp.buffs.range = -1; }, cp => { cp.buffs.cheap = 1.5; },
     cp => { cp.buffs.cheap = SLOT.cap.cheap + 1; }, cp => { cp.buffs.rate = 'x'; }, cp => { cp.buffs = [0, 0, 0, 0]; }, cp => { cp.buffs = { dmg: 0 }; }])
     assert.throws(() => createSim({ data: field(), save: bad(edit) }), /badSave/);

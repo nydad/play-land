@@ -126,7 +126,7 @@ test('서리 여우: it crouches on a frost mark and leaps 6 m, freezes the thre
   assert.ok(gaps[0] <= -3.5 && gaps.at(-1) >= 3.5, 'the look-alikes are at least 3.5 m from the fox: ' + gaps);
   for (const twin of twins) {
     near(twin.maxHp / e.maxHp, a.cloneHp, 1e-9);
-    assert.ok(twin.boss && twin.type === 'frostfox' && c.mob.get(twin).decoy === true && c.mob.get(twin).hud === null);
+    assert.ok(twin.boss && twin.type === 'frostfox' && twin.decoy === true && c.mob.get(twin).hud === null);
     assert.equal(Object.hasOwn(e, 'decoy'), false, 'the real fox carries no flag');
   }
   assert.ok(events(c, 'spawn').filter(x => x.decoy).every(x => x.boss === false && x.origin === 'decoy'));

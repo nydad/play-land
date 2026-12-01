@@ -72,8 +72,8 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,clock:0,cut:0}, lastBy:'hero',lastTower:null, dead:false,
     species:a, route:c.paths.get(pathId), tierRow:TIERS[tier], hud:null, summonT:0, flanked:false,
-    // v3.1.7 boss state: pher (ant king aura seconds left), hold (fox crouch seconds), curl (hedgehog king curled), decoy (a fox look-alike).
-    pher:0, hold:0, curl:false, decoy };
+    // v3.1.7 boss state: pher (ant king aura seconds left), hold (fox crouch seconds), curl (hedgehog king curled).
+    pher:0, hold:0, curl:false };
   position(e,m.route,m);
   if (type==='moleking') m.timer=a.ability.burrow;
   c.mob.set(e,m); c.enemyById.set(e.id,e); c.s.enemies.push(e); c.grid.add(e);

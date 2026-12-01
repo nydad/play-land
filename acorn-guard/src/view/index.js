@@ -36,8 +36,8 @@ function findId(list, id) {
 // Hero controller stages 1–4 (levels 5/10/15/20, §20.17): each wears its own glow.
 const STAGE_COLORS = [0xffffff, 0x8fe3ff, 0xa8f07a, 0xffa94d, 0xffd23f];
 const HONEY = 0xf2a62a, HONEY_DARK = 0xb8661c, HONEY_LIGHT = 0xffe29a;
-// The ring a boss's ability throws (view/feel.js SHAKING_ABILITIES): the roar's peach, then the colour of each late leader's cast
-// (taken from the disable look the leader already owns, so the two cannot drift).
+// The ring a boss's ability throws (view/feel.js SHAKING_ABILITIES): the roar's peach, the ant king's call, then the colour of each
+// late leader's cast (taken from the disable look the leader already owns, so the two cannot drift). The casts' bursts reuse them.
 const BOSS_RING = (() => {
   const acid = lookOf('antking', 'stun').color, ice = lookOf('frostfox', 'bury').color, dark = lookOf('owl', 'dark').color,
     thorn = lookOf('hedgeking', 'stun').color;
@@ -652,7 +652,7 @@ export function createView(canvas, options = {}) {
         // v3.1.7 a frost fox's look-alike steps out of the snow beside it.
         if (e.decoy) {
           fx.burst('star', e.x, 1, e.z, 10, 0xbfeaff, 2.2);
-          fx.ring(e.x, e.z, 1.9, 0x9fe9ff, 0.5, 0.84, terrain.height(e.x, e.z) + 0.07);
+          fx.ring(e.x, e.z, 1.9, BOSS_RING.blink, 0.5, 0.84, terrain.height(e.x, e.z) + 0.07);
         }
         break;
       // v3.1.7 the fox leaps (a frost burst where it was and where it lands), the ant king calls every burrow, the owl's circle starts to fall.
@@ -660,7 +660,7 @@ export function createView(canvas, options = {}) {
         for (const [x, z] of [[e.fromX, e.fromZ], [e.x, e.z]]) {
           fx.burst('star', x, 1, z, 12, 0xbfeaff, 2.4);
           fx.burst('drop', x, 0.6, z, 6, 0xdaf8ff, 1.6);
-          fx.ring(x, z, 2.2, 0x9fe9ff, 0.5, 0.84, terrain.height(x, z) + 0.07);
+          fx.ring(x, z, 2.2, BOSS_RING.blink, 0.5, 0.84, terrain.height(x, z) + 0.07);
         }
         break;
       case 'queenCall':
@@ -668,12 +668,12 @@ export function createView(canvas, options = {}) {
         for (const id of e.pathIds) {
           const at = routes.get(id)?.points[0];
           if (!at) continue;
-          fx.ring(at[0], at[1], 2.8, 0xff7a5c, 0.7, 0.8, terrain.height(at[0], at[1]) + 0.07);
+          fx.ring(at[0], at[1], 2.8, BOSS_RING.call, 0.7, 0.8, terrain.height(at[0], at[1]) + 0.07);
           fx.burst('dust', at[0], 0.3, at[1], 8, 0xc6a57a, 1.8);
         }
         break;
       case 'bossDarkWarn':
-        fx.ring(e.x, e.z, e.r, 0x6f6cff, 0.9, 0.92, terrain.height(e.x, e.z) + 0.07);
+        fx.ring(e.x, e.z, e.r, BOSS_RING.hunt, 0.9, 0.92, terrain.height(e.x, e.z) + 0.07);
         break;
       case 'decoyGone':
         fx.burst('star', e.x, 1, e.z, 8, 0xbfeaff, 1.6);
@@ -825,11 +825,11 @@ export function createView(canvas, options = {}) {
   function lateBossCue(e) {
     const y = terrain.height(e.x, e.z);
     switch (e.ability) {
-      case 'acid': fx.burst('drop', e.x, y + 1.6, e.z, 10, 0x8be04a, 2.4); break;
+      case 'acid': fx.burst('drop', e.x, y + 1.6, e.z, 10, BOSS_RING.acid, 2.4); break;
       case 'freeze': fx.burst('star', e.x, y + 1.1, e.z, 10, 0xbfeaff, 2.4); break;
       case 'crouch': fx.burst('drop', e.x, y + 0.5, e.z, 5, 0xdaf8ff, 1.2); break;
-      case 'thorns': case 'rain': fx.burst('chip', e.x, y + 1.2, e.z, 10, 0xff6fb5, 2.6); break;
-      case 'hunt': case 'dark': fx.burst('smoke', e.x, y + 2.4, e.z, 6, 0x6f6cff, 1.8, true); break;
+      case 'thorns': case 'rain': fx.burst('chip', e.x, y + 1.2, e.z, 10, BOSS_RING.thorns, 2.6); break;
+      case 'hunt': case 'dark': fx.burst('smoke', e.x, y + 2.4, e.z, 6, BOSS_RING.hunt, 1.8, true); break;
       default: break;
     }
   }
@@ -913,7 +913,7 @@ export function createView(canvas, options = {}) {
     disableMarks.warnings(s, village.towers, clock);
     for (const boss of s.bosses) {
       if (boss.type === 'bear' && boss.phase > 0) enrageGlow(boss);
-      else if (boss.type === 'owl' && enemies.find(boss.id)?.high) enrageGlow(boss, 0x6f6cff);
+      else if (boss.type === 'owl' && enemies.find(boss.id)?.high) enrageGlow(boss, BOSS_RING.hunt);
       else if (boss.type === 'antking') pheromone(boss);
     }
     towerAccents(s);

@@ -5,6 +5,9 @@ import {icon} from './icons.js';
 import {DISABLE_LOOK,lookOf} from '../view/disable-looks.js';
 import {SKILL_CHAPTER} from '../data/constants.js';
 
+// The list a boss without warnings or dark circles reads (shared, so the per-tower checks allocate nothing).
+const NONE=Object.freeze([]);
+
 // The warning sits outside the modal. Read live targets even while the field and its controls are paused.
 export function makeBossHud(banner,pill) {
   const title=banner.querySelector('b'),count=banner.querySelector('em'),meter=banner.querySelector('i');
@@ -21,7 +24,7 @@ export function makeBossHud(banner,pill) {
       if(!largest || b.maxHp>largest.maxHp) largest=b;
       const burial=b.burial?.towerIds.some(id=>s.towers.some(t=>t.id===id)) ? b.burial : null;
       let stun=b.stunWarnings?.[0];
-      for(const z of b.darkness??[]) if(z.remaining>0 && (!stun || z.remaining<stun.remaining)) stun=z;
+      for(const z of b.darkness??NONE) if(z.remaining>0 && (!stun || z.remaining<stun.remaining)) stun=z;
       const next=stun && (!burial || stun.remaining<burial.remaining) ? stun : burial;
       if(next && (!warning || next.remaining<warning.remaining)) { warned=b; warning=next; }
     }
@@ -56,11 +59,11 @@ export function towerWarning(bosses,t) {
   for(const boss of bosses) {
     const b=boss.burial;
     if(b?.towerIds.includes(t.id) && (!next || b.remaining<next.remaining)) next=b;
-    for(const w of boss.stunWarnings??[]) {
+    for(const w of boss.stunWarnings??NONE) {
       if((t.x-w.x)**2+(t.z-w.z)**2<=w.r*w.r && (!next || w.remaining<next.remaining)) next=w;
     }
     // v3.1.7 the owl's circle before it falls.
-    for(const z of boss.darkness??[]) {
+    for(const z of boss.darkness??NONE) {
       if(z.remaining>0 && (t.x-z.x)**2+(t.z-z.z)**2<=z.r*z.r && (!next || z.remaining<next.remaining)) next=z;
     }
   }
@@ -68,7 +71,7 @@ export function towerWarning(bosses,t) {
 }
 // The owl's dark circle a tower stands in now (it still shoots, at half its reach), or null.
 export function towerDark(bosses,t) {
-  for(const boss of bosses) for(const z of boss.darkness??[]) {
+  for(const boss of bosses) for(const z of boss.darkness??NONE) {
     if(z.remaining<=0 && z.left>0 && (t.x-z.x)**2+(t.z-z.z)**2<=z.r*z.r) return z;
   }
   return null;

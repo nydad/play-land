@@ -1,7 +1,7 @@
 {
   "name": "acorn-guard",
   "private": true,
-  "version": "3.1.6",
+  "version": "3.1.7",
   "type": "module",
   "description": "도토리 수비대(Acorn Guard) — 가을 숲 다람쥐 마을의 도토리 곳간을 지키는 타워 디펜스",
   "scripts": {

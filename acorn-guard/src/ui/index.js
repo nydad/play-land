@@ -20,6 +20,8 @@ import {batchim,byRoad,matchup,road,roadNames} from './briefing.js';
 import {loadSettings,saveSetting,makeMvpBook,PACES} from './share.js';
 import {previewThreats,countersFor,THREAT_ICONS,THREAT_LONG} from './counters.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
+import {burrowLevel} from '../data/burrows.js';
+import {GUARD_NAME} from '../data/burrow-looks.js';
 
 const {WAVE,COIN}=K;
 const rejects={money:'도토리가 모자라요',notOnPad:'터나 초소 바로 옆에 서 주세요',
@@ -672,8 +674,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       const r=road(row.pathId),way=el('span','ag-way'+(row.surge?' surge':'')),sign=el('b','ag-way-sign'),arrow=art('arrow');
       arrow.dataset.side=r.side;sign.append(arrow,r.short);way.append(sign);
       if(row.escorts?.length) {
-        const extra=row.escorts.map(g=>ENEMIES[g.enemy].name+' '+g.count+'마리').join(' · ');
-        lines.unshift('커진 '+r.short+'쪽 굴 · '+extra+' 추가');
+        const extra=row.escorts.map(g=>(g.guard ? GUARD_NAME : ENEMIES[g.enemy].name)+' '+g.count+'마리').join(' · ');
+        const level=burrowLevel(row.pathId,live.chapter);
+        lines.unshift('커진 '+r.short+'쪽 굴'+(level>=3 ? ' '+level+'단계' : '')+' · '+extra+' 추가');
       }
       const crowns=Math.max(0,Math.min(9,Number.isFinite(row.champions)?row.champions|0:0));
       for(let i=0;i<crowns;i++) way.append(art('elite'));
@@ -682,7 +685,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         if(!ENEMIES[id]) continue;
         const a={id,name:tierName(id,live.chapter),tier:tierOf(id,live.chapter)};
         way.append(animalFace(a));
-        const extra=row.escorts?.find(g=>g.enemy===id);
+        const extra=row.escorts?.find(g=>g.enemy===id && !g.guard);
         if(extra) way.append(el('small','','+'+extra.count));
         names.push(extra ? a.name+' (커진 굴에서 '+extra.count+'마리 더 와요)' : a.name);
       }

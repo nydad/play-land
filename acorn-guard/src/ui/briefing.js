@@ -1,5 +1,6 @@
 import {CHAPTERS} from '../data/chapters.js';
-import {BURROW_GROWTH} from '../data/burrows.js';
+import {BURROW_GROWTH,burrowLevel,levelStartsAt} from '../data/burrows.js';
+import {LEVEL_LINES} from '../data/burrow-looks.js';
 import {HIGH_GROUND,RALLY,SKILL_CHAPTER} from '../data/constants.js';
 import {ENEMIES,TIERS,TRANSFORMS,tierOf,tierName,withTransform} from '../data/enemies.js';
 import {MAP} from '../data/map.js';
@@ -155,10 +156,12 @@ export function chapterBrief(chapter) {
   // chapter's boss in a wave before it is an old one returning.
   const boss=bosses.findLast(b=>b.id===ch.boss) ?? bosses.find(b=>b.last) ?? null;
   const grown=ORDER.find(id=>BURROW_GROWTH.stage[id]===chapter);
+  // 3.1.4: the stage a level 3, 4 or 5 starts says what it brings (every road levels up at once); a road's twin mouths name the road.
+  const levelUp=levelStartsAt('N',chapter);
   return {
-    growthLine:grown ? ROAD_SIDES[grown]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.' : '',
+    growthLine:levelUp>=3 ? LEVEL_LINES[levelUp] : grown ? ROAD_SIDES[grown]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.' : '',
     lateLine:lateLine(chapter),
-    roads:list.map(({ids,count,...r})=>({...r,animals:ids.map(face)})),
+    roads:list.map(({ids,count,...r})=>({...r,level:burrowLevel(r.id,chapter),animals:ids.map(face)})),
     animals:seen.map(id=>({...face(id),road:firstRoad.get(id),...matchup(id,unlocked)})),
     tiers:tiersOf(seen,chapter),
     boss,finales:bosses.filter(b=>b.last),returning:bosses.filter(b=>!b.last),
@@ -176,7 +179,7 @@ export function endlessBrief(s) {
   const roads=new Map(),ids=[];
   for(const row of s.wave?.preview || []) {
     let r=roads.get(row.pathId);
-    if(!r) roads.set(row.pathId,r={...road(row.pathId),isNew:false,busiest:false,animals:[]});
+    if(!r) roads.set(row.pathId,r={...road(row.pathId),level:burrowLevel(row.pathId,s.chapter),isNew:false,busiest:false,animals:[]});
     for(const id of row.enemies || []) {
       if(!ENEMIES[id] || r.animals.some(a=>a.id===id)) continue;
       r.animals.push({id,name:tierName(id,s.chapter),isNew:false,tier:tierOf(id,s.chapter)});

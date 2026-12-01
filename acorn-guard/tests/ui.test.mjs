@@ -112,19 +112,27 @@ test('the stage briefing announces each newly grown burrow and introduces the gl
   setupDom(t);
   const sim=createSim({holdIntro:true}), sides=['북쪽','동쪽','서쪽','남쪽'];
   for(const stage of CHAPTERS) {
-    // Stages 9-20 grow no further burrow: all four keep the escorts of stage 8.
+    // Stages 9-20 level the burrows up at stages 9, 13 and 17 (3.1.4): the line says what the level brings, for all four roads at once.
     const chapter=stage.id, early=chapter<5, grown=Math.min(4,Math.max(0,chapter-4));
-    const line=early || chapter>8 ? '' : sides[chapter-5]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.';
+    const levelLines={9:'굴이 3단계가 되었어요: 마지막 웨이브에 왕관 쓴 굴지기가 나와요.',13:'굴이 4단계가 되었어요: 호위가 한 마리씩 더 나오고 굴지기가 갑옷을 입어요.',
+      17:'굴이 5단계가 되었어요: 웨이브마다 굴지기가 나오고 호위가 빨라져요.'};
+    const line=early ? '' : chapter>8 ? levelLines[chapter] ?? '' : sides[chapter-5]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.';
     const brief=chapterBrief(chapter);
     assert.equal(brief.growthLine,line);
-    for(const wave of WAVES[chapter-1]) {
+    for(const [j,wave] of WAVES[chapter-1].entries()) {
       assert.equal(wave.groups.some(g=>g.enemy==='glider'),!early);
-      const escorts=wave.groups.filter(g=>g.escort);
-      assert.equal(escorts.length,2*grown);
-      for (const path of 'NEWS'.slice(0,grown)) {
+      const escorts=wave.groups.filter(g=>g.escort && !g.guard);
+      assert.equal(escorts.length,2*Math.min(4,grown));
+      for (const path of 'NEWS'.slice(0,Math.min(4,grown))) {
         assert.deepEqual(escorts.filter(g=>g.path===path).map(g=>g.escort),['ground','air']);
       }
+      // The crowned guards of the later levels: one a mouth on the finale (levels 3 and 4), on every wave but the first (level 5).
+      const guards=wave.groups.filter(g=>g.guard);
+      assert.equal(guards.length,chapter>=17 ? (j ? 4 : 0) : chapter>=9 && j===5 ? 4 : 0,'guards in stage '+chapter+' wave '+(j+1));
     }
+    // The briefing's road rows carry the level of their burrow: 1 before a road's growth stage, 2 from it, then 3, 4 and 5.
+    const level=chapter>=17 ? 5 : chapter>=13 ? 4 : chapter>=9 ? 3 : 2;
+    assert.deepEqual(brief.roads.map(r=>r.level),brief.roads.map(r=>chapter>=9 || chapter>=5+'NEWS'.indexOf(r.id) ? level : 1),'road levels in stage '+chapter);
     if(early || chapter>8) continue;
     Object.assign(sim.state,{chapter,phase:'chapterIntro',unlocked:CHAPTERS.slice(0,chapter).flatMap(ch=>ch.unlock)});
     const {overlay}=screensFor(sim);

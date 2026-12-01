@@ -550,6 +550,8 @@ export function makeScreens(overlay, game, api) {
         const arrow=art('arrow');arrow.dataset.side=r.side;
         sign.append(arrow,(ROAD_SIDES[r.side] ?? r.name)+' 굴');line.append(sign);
         if(r.isNew) line.append(el('small','ag-tag','열려요'));
+        // 3.1.4: a burrow that has grown shows its level (2 the twin mouths, 3-5 the later looks).
+        if(r.level>=2) line.append(el('small','ag-tag lvl','굴 '+r.level+'단계'));
         if(r.busiest) line.append(el('small','ag-tag busy','붐벼요'));
         for(const a of r.animals) {
           const animal=el('span','ag-road-animal');
@@ -557,7 +559,7 @@ export function makeScreens(overlay, game, api) {
         }
         line.append(faces);
         line.setAttribute('role','group');
-        line.setAttribute('aria-label',[r.name+(r.isNew?' (새 길)':''),r.animals.map(a=>a.name+(a.isNew?'(새 동물)':'')).join(', '),r.busiest && '가장 붐벼요'].filter(Boolean).join(' · '));
+        line.setAttribute('aria-label',[r.name+(r.isNew?' (새 길)':''),r.level>=2 && '굴 '+r.level+'단계',r.animals.map(a=>a.name+(a.isNew?'(새 동물)':'')).join(', '),r.busiest && '가장 붐벼요'].filter(Boolean).join(' · '));
         roads.append(line);
       }
       into.append(roads);

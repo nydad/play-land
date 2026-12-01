@@ -1,7 +1,16 @@
+import * as THREE from 'three';
 import { instance,pack } from './rig.js';
 import { PAL as P } from './palette.js';
-import { group, joint, oval, rod, profile, sweep, eyes, sides, TAU, bake, MAT } from './geo.js';
+import { group, joint, piece, oval, rod, profile, sweep, eyes, sides, TAU, bake, MAT } from './geo.js';
 import { ear, stamp, cutout } from './details.js';
+
+// 3.1.3 hero looks. The hero level (stage 0 to 4 at levels 1, 5, 10, 15, 20) and the season add parts on extra
+// joints of the same skinned mesh and the same enamel material, so they cost no draw call. A part is shown by
+// scaling its joint 1 and hidden by scaling it 0 (a hidden joint collapses its vertices to a point).
+const RED='#d63a48', SNOW='#f6fbff', SNOW_SHADE='#d6e6f2', CAPE='#4a9a52', GLINT='#ffd86a';
+const POP=.55, POSE=1.3, HOP=.5, OVERSHOOT=1.70158;
+// easeOutBack: 0 to 1 with a small overshoot, so a new part pops onto the hero.
+const pop=u=>1+(OVERSHOOT+1)*(u-1)**3+OVERSHOOT*(u-1)**2;
 
 function fork(p) {
   rod(p,P.bark,[0,-.055,0],[0,.15,0],.039,.036);
@@ -26,6 +35,112 @@ function helmet(p) {
   }
   sweep(hat,P.barkDark,[[0,.245,0,.046,.044],[.021,.321,-.019,.040,.038],[.07,.354,-.035,.028,.027]],8);
 }
+// The scarf is drawn twice, blue (levels 1 to 4) and red (level 5 up), each on its own joint. Static pieces sit on a
+// joint at the neck ring's centre, so a part that pops in grows from where it lives.
+const SCARF_AT=[0,.683,.023], SCARF_TAIL_AT=[.163,.69,-.035];
+function scarfCollar(p,color,seg=20,rows=8) {
+  const [ox,oy,oz]=SCARF_AT;
+  oval(p,color,0,0,0,.273,.096,.256,seg,rows);
+  const bib=group(p,.125-ox,.654-oy,.217-oz);
+  bib.rotation.set(-.27,.28,-.20);
+  cutout(bib,color,[[-.09,.057],[.096,.065],[.119,-.147],[.052,-.194],[.009,-.165],[-.047,-.20]],.030);
+  const seam=cutout(bib,P.white,[[-.062,-.084],[.107,-.066],[.113,-.098],[-.055,-.117]],.005);
+  seam.position.z=.027;
+  oval(p,color,.158-ox,.69-oy,.174-oz,.092,.078,.085);
+}
+function scarfTail(p,color) {
+  sweep(p,color,[[0,0,0,.066,.034],[.11,-.068,-.06,.082,.038],[.208,-.091,-.13,.078,.035],[.266,-.084,-.18,.077,.029,P.white],[.294,-.092,-.204,.072,.026,P.white],[.356,-.098,-.243,.061,.018,color],[.40,-.086,-.26,.018,.009]],8,[0,1,0]);
+}
+// Level 5: an acorn medal pinned on the chest over a red ribbon.
+function buildMedal(p) {
+  for(const s of sides) {
+    const tail=group(p,s*.034,-.1,-.004);
+    tail.rotation.z=s*.2;
+    cutout(tail,RED,[[-.03,.05],[.03,.05],[.032,-.052],[0,-.026],[-.032,-.052]],.012);
+  }
+  oval(p,P.gold,0,0,.004,.074,.074,.02,10,4,MAT.metal);
+  const nut=group(p,0,-.004,.018);
+  profile(nut,'#c98148',0,-.04,0,[[0,-.045],[.036,-.026],[.043,.014]],7);
+  profile(nut,P.bark,0,-.04,0,[[.045,.01],[.042,.04],[.02,.058],[0,.06]],7);
+}
+// Level 10: a bark-and-plank breastplate (the plate is an ellipsoid hugging the chest) and a red feather on the helmet.
+const PLATE={rx:.215,ry:.21,rz:.16};
+function buildPlate(p) {
+  oval(p,P.wood,0,0,0,PLATE.rx,PLATE.ry,PLATE.rz,14,8);
+  const surface=(x,y)=>PLATE.rz*Math.sqrt(Math.max(0,1-(x/PLATE.rx)**2-(y/PLATE.ry)**2))+.006;
+  for(const x of [-.075,.075]) {
+    const rings=[.15,.06,-.04,-.12].map(y=>[x,y,surface(x,y),.011,.008]);
+    sweep(p,P.barkDark,rings,5,[1,0,0]);
+  }
+  const band=[-.12,0,.12].map((x,i)=>{const y=-.06-.02*(1-Math.abs(i-1));return [x,y,surface(x,y),.036,.007];});
+  sweep(p,P.woodLight,band,5,[0,1,0]);
+}
+function buildFeather(p) {
+  const rings=[[0,0,0,.03,.012,RED],[0,.075,-.04,.048,.013,RED],[0,.15,-.115,.056,.013,'#f08a7e'],[0,.205,-.2,.05,.012,'#fff0ce'],[0,.222,-.292,.03,.009,P.white]];
+  sweep(p,RED,rings,6,[0,0,1]);
+}
+// Level 15: a green cape with a gold hem. Two curved shells hang on hinged joints behind the shoulders (hinge at the
+// cape's back surface, so the hem swings out instead of lifting).
+const CAPE_AXIS=-.014, CAPE_JOINT=[.70,-.22], CAPE_HEM=[.57,-.22], CAPE_ARC=1.42;
+const bodyRadius=y=>.258*Math.sqrt(Math.max(.05,1-((y-.51)/.34)**2));
+function capeShell(p,at,y0,y1,flare0,flare1,color) {
+  const rows=[0,.5,1].map(k=>{const y=y0+(y1-y0)*k;return [y,bodyRadius(y)+.05+flare0+(flare1-flare0)*k];});
+  const outer=rows.map(([y,r])=>[r,y]), inner=[...rows].reverse().map(([y,r])=>[r-.02,y]);
+  const points=[...outer,...inner,outer[0]].map(([r,y])=>new THREE.Vector2(r,y));
+  const cloth=piece(p,new THREE.LatheGeometry(points,12,Math.PI-CAPE_ARC,CAPE_ARC*2),color,0,-at[0],CAPE_AXIS-at[1]);
+  cloth.scale.z=.84;
+  // Gold edging down both front edges.
+  for(const side of sides) {
+    const edge=rows.map(([y,r])=>{
+      const a=Math.PI+side*CAPE_ARC;
+      return [r*Math.sin(a)-side*.004,y-at[0],CAPE_AXIS-at[1]+.84*r*Math.cos(a),.013,.013];
+    });
+    sweep(p,P.gold,edge,5,[0,0,1],MAT.metal);
+  }
+}
+function capeTrim(p,at,y,flare) {
+  const r=bodyRadius(y)+.05+flare;
+  const points=[[r-.006,y-.018],[r+.014,y-.018],[r+.014,y+.02],[r-.006,y+.02],[r-.006,y-.018]].map(([a,b])=>new THREE.Vector2(a,b));
+  const band=piece(p,new THREE.LatheGeometry(points,12,Math.PI-CAPE_ARC,CAPE_ARC*2),P.gold,0,-at[0],CAPE_AXIS-at[1],MAT.metal);
+  band.scale.z=.84;
+}
+// Level 20: a golden acorn crown around the helmet. The hat joints keep the helmet's tilt; the squash sits outside them.
+function hatJoint(head,name) {
+  const j=joint(head,name,0,.147,-.02);
+  j.rotation.x=-.17;
+  const inner=group(j);
+  inner.scale.z=.86;
+  return [j,inner];
+}
+function buildCrown(p) {
+  // A ring that follows the dome near its top and five tall prongs with gold bead tips.
+  const ring=[[.292,.19],[.262,.222],[.236,.252],[.224,.246],[.252,.218],[.28,.188],[.292,.19]].map(([r,h])=>new THREE.Vector2(r,h));
+  piece(p,new THREE.LatheGeometry(ring,14),P.gold,0,0,0,MAT.metal);
+  for(let i=0;i<5;i++) {
+    const a=i*TAU/5, r=.255;
+    const prong=group(p,r*Math.sin(a),.225,r*Math.cos(a));
+    prong.rotation.set(-.12,a,0,'YXZ');
+    cutout(prong,'#ffcf54',[[-.09,-.02],[.09,-.02],[.04,.2],[-.04,.2]],.024,MAT.metal);
+    oval(prong,'#fff0af',0,.225,0,.043,.056,.043,5,3,MAT.metal);
+  }
+}
+// Snow weather on the last stage: a tiny cap of snow on the helmet.
+function buildSnowCap(p) {
+  const cap=[[.353,.15],[.362,.172],[.335,.2],[.285,.236],[.205,.266],[.08,.286],[0,.289]].map(([r,h])=>new THREE.Vector2(r,h));
+  piece(p,new THREE.LatheGeometry(cap,12),SNOW,0,0,0);
+  for(let i=0;i<5;i++) {
+    const a=(i+.3)*TAU/5, r=.352;
+    oval(p,i%2?SNOW:SNOW_SHADE,r*Math.sin(a),.16-.01*(i%3),r*Math.cos(a),.044,.058,.042,5,3);
+  }
+}
+// Snow weather: a fluffy white cuff around each ear.
+function buildEarmuff(p) {
+  oval(p,SNOW,0,0,0,.15,.078,.118,8,5);
+  for(let i=0;i<4;i++) {
+    const a=(i+.4)*TAU/4;
+    oval(p,i%2?SNOW:SNOW_SHADE,.13*Math.sin(a),.012*Math.sin(i*2),.1*Math.cos(a),.05,.044,.05,5,3);
+  }
+}
 function buildHero(){
   const root=group(), body=joint(root,'body'), head=joint(body,'head',0,.91,.036);
   oval(body,P.fur,0,.51,-.014,.258,.34,.217,14,9);
@@ -43,15 +158,12 @@ function buildHero(){
     sweep(head,'#995f49',[[0,-.04,.320,.009,.008],[s*.009,-.064,.321,.011,.009],[s*.039,-.071,.32,.01,.008],[s*.061,-.061,.321,.005,.005]],5,[0,1,0]);
   }
   helmet(head);
-  const scarf=joint(body,'scarf',.163,.69,-.035);
-  oval(body,P.scarf,0,.683,.023,.273,.096,.256,20,8);
-  const bib=group(body,.125,.654,.217);
-  bib.rotation.set(-.27,.28,-.20);
-  cutout(bib,P.scarf,[[-.09,.057],[.096,.065],[.119,-.147],[.052,-.194],[.009,-.165],[-.047,-.20]],.030);
-  const seam=cutout(bib,P.white,[[-.062,-.084],[.107,-.066],[.113,-.098],[-.055,-.117]],.005);
-  seam.position.z=.027;
-  oval(body,P.scarf,.158,.69,.174,.092,.078,.085);
-  sweep(scarf,P.scarf,[[0,0,0,.066,.034],[.11,-.068,-.06,.082,.038],[.208,-.091,-.13,.078,.035],[.266,-.084,-.18,.077,.029,P.white],[.294,-.092,-.204,.072,.026,P.white],[.356,-.098,-.243,.061,.018,P.scarf],[.40,-.086,-.26,.018,.009]],8,[0,1,0]);
+  const scarfBlue=joint(body,'scarfBlue',...SCARF_AT), scarfRed=joint(body,'scarfRed',...SCARF_AT);
+  scarfCollar(scarfBlue,P.scarf);
+  scarfCollar(scarfRed,RED,16,6);
+  const scarf=joint(body,'scarf',...SCARF_TAIL_AT), scarfRedTail=joint(body,'scarfRedTail',...SCARF_TAIL_AT);
+  scarfTail(scarf,P.scarf);
+  scarfTail(scarfRedTail,RED);
   const tail=joint(body,'tail',0,.275,-.163);
   // Overlapping tapered tufts keep the curl closed at both animated pivots.
   sweep(tail,P.furShade,[[0,0,0,.09,.09],[.013,.035,-.14,.16,.13],[.036,.115,-.278,.188,.17],[.066,.26,-.378,.20,.185],[.10,.42,-.404,.166,.15]],12);
@@ -59,7 +171,32 @@ function buildHero(){
   sweep(plume,P.fur,[[0,-.085,.027,.139,.15],[.022,.06,-.07,.22,.20],[.066,.25,-.12,.247,.221],[.132,.447,-.13,.252,.221],[.202,.60,-.09,.23,.201],[.25,.698,-.02,.19,.167],[.267,.72,.009,.148,.13]],16);
   const tip=joint(plume,'tailTip',.235,.68,-.038);
   sweep(tip,'#d9864e',[[-.035,-.065,-.047,.181,.154],[.003,.001,.004,.200,.175],[.049,.071,.076,.174,.154,'#ecb57c'],[.064,.102,.145,.149,.124,P.cream],[.054,.113,.216,.119,.102,P.cream],[.025,.090,.291,.079,.069,P.cream],[-.010,.044,.34,.042,.036,P.cream],[-.027,.009,.367,.009,.008,P.cream]],16);
-  const parts={body,head,tail,tailPlume:plume,tailTip:tip,scarf};
+  const parts={body,head,tail,tailPlume:plume,tailTip:tip,scarf,scarfBlue,scarfRed,scarfRedTail};
+  // Look parts (hero levels 5, 10, 15, 20; winter), hidden at scale 0 until makeHero().update shows them.
+  parts.medal=joint(body,'medal',-.105,.52,.225);
+  parts.medal.rotation.y=-.3;
+  buildMedal(parts.medal);
+  parts.plate=joint(body,'plate',0,.46,.10);
+  buildPlate(parts.plate);
+  parts.crest=joint(head,'crest',0,.395,-.075);
+  buildFeather(parts.crest);
+  parts.cape=joint(body,'cape',0,CAPE_JOINT[0],CAPE_JOINT[1]);
+  parts.capeHem=joint(parts.cape,'capeHem',0,CAPE_HEM[0]-CAPE_JOINT[0],0);
+  capeShell(parts.cape,CAPE_JOINT,.575,.715,0,0,CAPE);
+  capeShell(parts.capeHem,CAPE_HEM,.395,.575,.15,0,CAPE);
+  capeTrim(parts.capeHem,CAPE_HEM,.41,.15*(1-.083));
+  const [crown,crownInner]=hatJoint(head,'crown'), [snowCap,snowInner]=hatJoint(head,'snowCap');
+  buildCrown(crownInner);
+  buildSnowCap(snowInner);
+  Object.assign(parts,{crown,snowCap});
+  for(const s of sides) {
+    const muff=joint(head,'muff'+(s<0?'R':'L'),s*.325,.41,-.033);
+    muff.rotation.z=-s*.22;
+    buildEarmuff(muff);
+    parts[muff.name]=muff;
+  }
+  parts.tipGlow=joint(tip,'tipGlow',-.01,.04,.375);
+  oval(parts.tipGlow,GLINT,0,0,0,.085,.085,.085,8,5,MAT.amber);
   for(const s of sides){
     const side=s<0?'R':'L';
     const arm=joint(body,'arm'+side,s*.205,.653,.024);
@@ -81,29 +218,65 @@ function buildHero(){
   pack(root);
   return {root,parts};
 }
+// Joints that appear at hero stage 1 to 4 (levels 5, 10, 15, 20). Winter and fever have their own joints.
+const STAGE_PARTS=[[],['scarfRed','scarfRedTail','medal'],['plate','crest'],['cape'],['crown']];
+const HIDDEN=[...STAGE_PARTS.flat(),'muffL','muffR','snowCap','tipGlow'];
 export function makeHero(){
   const {root,parts}=instance('hero',buildHero);
   const {body,head,tail,tailPlume:plume,tailTip:tip,scarf}=parts;
-  let phase=0,clock=0;
-  return {root,parts,update(dt,{speed=0,throwT=Infinity,cheering=false,onPad=false,t}={}){
-    clock=t ?? clock+dt;
+  // Every look joint is resolved once; update() only writes scalars on them.
+  const stages=STAGE_PARTS.map(names=>names.map(name=>parts[name]));
+  const {scarfBlue,scarfRed:redCollar,scarfRedTail:redTail,medal,plate,cape,capeHem,muffL,muffR,snowCap,tipGlow}=parts;
+  for(const name of HIDDEN) parts[name].scale.setScalar(0);
+  // The clocks live on an object: a number held in a closure variable is boxed anew on every write.
+  const st={phase:0,clock:0,shown:-1,from:0,age:Infinity};
+  return {root,parts,update(dt,{speed=0,throwT=Infinity,cheering=false,onPad=false,t,heroStage=0,winter=false,snowCap:snowy=false,fever=false}={}){
+    const clock=st.clock=t ?? st.clock+dt;
+    const stage=heroStage>4 ? 4 : heroStage>0 ? heroStage|0 : 0;
+    // A level reached while the hero is on show: the new parts pop on, both arms go up and the hero hops once.
+    if(st.shown>=0 && stage>st.shown) {st.from=st.shown;st.age=0;}
+    else if(stage<st.shown) st.age=Infinity;
+    st.shown=stage;
+    const age=st.age+=dt;
+    const evolving=age<POSE, hop=age<HOP ? .16*Math.sin(Math.PI*age/HOP) : 0;
     const run=Math.min(1,Math.max(0,speed/5.2));
-    phase+=dt*(4+run*10);
-    const stride=Math.sin(phase)*run, idle=Math.sin(clock*2.8), cheer=Math.sin(clock*10);
+    const phase=st.phase+=dt*(4+run*10);
+    const stride=Math.sin(phase)*run, idle=Math.sin(clock*2.8), cheer=Math.sin(clock*10), up=cheering || evolving;
     const whip=throwT<.15 ? Math.sin(Math.PI*(.22+.78*throwT/.15)) : 0;
-    body.position.y=.008+.009*idle+.052*Math.abs(stride);
+    body.position.y=.008+.009*idle+.052*Math.abs(stride)+hop;
     body.rotation.z=.04*stride;
     head.rotation.x=.035*idle-.04*Math.abs(stride);
     head.rotation.y=.07*Math.sin(clock*1.6)*(1-run);
     parts.legL.rotation.x=.79*stride+(onPad?.21*Math.max(0,cheer):0);
     parts.legR.rotation.x=-.79*stride;
-    parts.armR.rotation.x=cheering ? -2.54+.27*cheer : -.18+.65*stride-1.60*whip;
-    parts.armL.rotation.x=cheering ? -2.52-.28*cheer : -.1-.65*stride;
-    parts.armL.rotation.z=cheering ? .46 : .09;
-    parts.armR.rotation.z=cheering ? -.46 : -.12;
+    parts.armR.rotation.x=up ? -2.54+.27*cheer : -.18+.65*stride-1.60*whip;
+    parts.armL.rotation.x=up ? -2.52-.28*cheer : -.1-.65*stride;
+    parts.armL.rotation.z=up ? .46 : .09;
+    parts.armR.rotation.z=up ? -.46 : -.12;
     tail.rotation.x=.06*idle+.12*stride;
     plume.rotation.z=-.14+.095*Math.sin(clock*2.2-.5);
     tip.rotation.x=.08*Math.sin(phase-.65)*run+.045*idle;
-    scarf.rotation.x=.11*Math.sin(clock*5+stride)+run*.36;
+    const wave=.11*Math.sin(clock*5+stride)+run*.36;
+    scarf.rotation.x=redTail.rotation.x=wave;
+    // Looks: a stage's parts show from that stage on; the stage just reached overshoots in.
+    const blue=stage<1 ? 1 : 0;
+    scarfBlue.scale.setScalar(blue);
+    scarf.scale.setScalar(blue);
+    for(let i=1;i<stages.length;i++) {
+      const k=stage<i ? 0 : i>st.from && age<POP ? pop(age/POP) : 1, list=stages[i];
+      for(let j=0;j<list.length;j++) list[j].scale.setScalar(k);
+    }
+    medal.position.z=.225+.022*Math.min(1,plate.scale.x);
+    const gust=run*(.5+.16*Math.sin(phase*2-1.1));
+    cape.rotation.x=.05+.05*idle+.4*run;
+    capeHem.rotation.x=.07+.04*idle+gust;
+    capeHem.rotation.z=.05*stride;
+    const cold=winter ? 1 : 0;
+    muffL.scale.setScalar(cold);
+    muffR.scale.setScalar(cold);
+    snowCap.scale.setScalar(cold && snowy ? 1 : 0);
+    // The tail tip glows gold in a fever and twinkles now and then once the hero is a level-20 forest king.
+    const twinkle=Math.max(0,Math.sin(clock*2.4)-.5)*2;
+    tipGlow.scale.setScalar(fever ? 1.05+.22*Math.sin(clock*13) : stage>3 ? .95*twinkle*twinkle : 0);
   }};
 }

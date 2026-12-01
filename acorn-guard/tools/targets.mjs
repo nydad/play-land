@@ -11,14 +11,11 @@ const AUTHORED = [
 // Stages 9-20 (3.0.9, late.js) have no hand tuning, so their targets are a rising curve instead of a fitted line. 3.0.12 measured
 // them (normal bot, and the jackpot-free good bot, two seeds, on practice boards that hold what a continuous good run has by then,
 // the supply buffs included):
-//   - barn: a median is a boss leak or none (a leaking mole king takes 52, the king beetle 80, the boar 38), so a late window
-//     cannot be a narrow band. Every late stage has the window [0, 100]; the curve is judged over the twelve (lateBites below),
-//     and the last stage has to leave the normal bot at most FINAL_BARN.
-//   - clears: in the recorded snapshots the normal bot loses no late sample, and the jackpot-free good bot loses one, stage 11 seed 1
-//     (the three-leader stage; seed 2 clears), which a re-record can move. LATE_CLEARS is 10: stages 1-10 must clear, and later
-//     stages only need the barn in range (0 is a loss).
-//   - the jackpot-free good bot clears every stage, and the last one narrowly (FINAL_BARN).
-//   - density: five more animals a minute per stage; measured kills a minute run far above it.
+//   - barn: a median is a boss leak or none (a leaking mole king takes 52, the king beetle 80, the boar 38), so no late window can
+//     be a narrow band.
+//   - clears: the normal bot loses no late sample; the good bot loses one, stage 11 seed 1 (the three-leader stage; seed 2 clears),
+//     which a re-record can move, and ends stage 20 at barn 17 and 20.
+//   - density: measured kills a minute run far above the five more animals a minute per stage.
 const LATE_CLEARS = 10;
 export const FINAL_BARN = 40;
 export const TARGETS = [...AUTHORED, ...Array.from({length:STORY_STAGES-AUTHORED_STAGES},(_,i)=>{
@@ -49,8 +46,7 @@ export const goodBarnOk=(stage,barn)=>!isFinal(stage) || barn<=FINAL_BARN;
 // applies to the samples that cleared.
 export const barnPass=(stage,barn)=>barn>=TARGETS[stage-1].barn[0] && barn<=TARGETS[stage-1].barn[1];
 export const densityPass=(stage,r)=>(!r.cleared && !mustClear(stage)) || r.killsMin>=TARGETS[stage-1].killsMin;
-// The duration gate reads the pair's median (3.0.12: one seed of stage 8 ends 15 seconds early while the other runs long; the
-// recorded snapshot is the pair's mean too) and only when a sample cleared: a lost one ends where it ended.
+// The duration gate reads the pair's median (the snapshot's mean) and only when a sample cleared: a lost one ends where it ended.
 export const durationPass=(stage,minutes,anyCleared)=>{
   const [low,high]=stageMinutesOf(stage);
   return !anyCleared || (minutes>=low && minutes<=high);

@@ -2,10 +2,10 @@
 // 그다음 스테이지는 일일히 어렵게 구성할필욘 없어." Stages 1-8 are hand-tuned and stay as they were. Every later stage
 // reuses the full map and the wave sets of stages 5-7 (stage 20 the bear's set of stage 8) and rises by one rule:
 //
-//   animal HP   × (1 + hpStep·d + hpCurve·d²) after stage 8, d = stage − 8 (stage 20: ×5.8), bosses the same, the stage-5 pair finaleLift more
-//   animal pace +speedRise per stage (stage 20: +14%), capped like every animal by THREAT.maxSpeed
-//   head count  +headcountRise animals per wave per stage; flying squirrels grow from stage-3 to gliderCap
-//   gift        giftBase (stage 8's) + giftStep per stage after 8: the acorns a stage opens with (chapter.gift)
+//   animal HP   × (1 + LATE.hpStep·d + LATE.hpCurve·d²) with d = stage − 8 (stage 20: ×5.8); bosses the same, the stage-5 pair LATE.finaleLift more
+//   animal pace +LATE.speedRise per stage (stage 20: +14%), capped like every animal by THREAT.maxSpeed
+//   head count  +LATE.headcountRise animals per wave per stage; flying squirrels grow from stage-3 to LATE.gliderCap
+//   gift        LATE.giftBase (stage 8's) + LATE.giftStep per stage after 8: the acorns a stage opens with (chapter.gift)
 //
 // This file is a leaf: chapters.js, tuning.js, waves.js and burrows.js read it, so it imports nothing.
 export const AUTHORED_STAGES = 8;
@@ -32,10 +32,9 @@ export function setOf(stage) {
   if (isFinal(stage)) return AUTHORED_STAGES;
   return LATE.sets[(stage - AUTHORED_STAGES - 1) % LATE.sets.length];
 }
-// How much tougher animals are than in stage 8: 1 + 0.24 d + 0.0133 d² (d stages after it). 3.0.9 first used ×1.16 per stage;
-// the 3.0.12 simulation pass found it too gentle in the teens: a practice board's army grows with the stage's income, which
-// rises about a quarter of stage 8's per stage and a little faster each stage (the same quadratic), so a constant ×1.16 let the
-// boards outgrow the animals until stage 16 and the bots kept barn 100. This curve follows the board and sits a bit above it.
+// How much tougher animals are than in stage 8 (the formula is in the header). 3.0.9 used ×1.16 a stage; the 3.0.12 pass found that too
+// gentle in the teens: a practice board's army grows with the stage's income, so a constant ×1.16 let the boards outgrow the animals
+// until stage 16 and the bots kept barn 100. This curve follows the board and sits a bit above it.
 export const hpRatio = stage => {
   if (!isLate(stage)) return 1;
   const d = stage - AUTHORED_STAGES;

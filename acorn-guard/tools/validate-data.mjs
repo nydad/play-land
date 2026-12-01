@@ -374,7 +374,7 @@ export function checkPressure(waves=WAVES,tuning=TUNING) {
       const next=measurements.find(r=>r.stage===stage+1 && r.seed===row.seed);
       if (next && !(row.closedIncome>=next.openingIncome))
         errors.push('stage '+stage+' seed '+row.seed+' practice budget exceeds observed earnings');
-      // A lost late sample ends where it ended, so its budget gate reads only the cleared ones (stage-check does the same).
+      // A lost late sample ends where it ended: its budget gate reads only the cleared ones.
       if (row.good && (row.good.jackpots!==0 || row.good.peak>WAVE.fieldLimit ||
           (next?.good && row.good.cleared && !(row.good.closedIncome>=next.good.openingIncome))))
         errors.push('stage '+stage+' seed '+row.seed+' jackpot-free clear or practice budget');

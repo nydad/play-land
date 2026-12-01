@@ -56,7 +56,7 @@ function extendLate(t) {
     t.returnBossHp[i] = round(t.returnBossHp[set - 1] * tougher);
     t.returnBossSpeed[i] = t.returnBossSpeed[set - 1];
     if (t.finaleHpByBoss[set]) t.finaleHpByBoss[stage] = { ...t.finaleHpByBoss[set] };
-    else if (set === 5) t.finaleHpByBoss[stage] = { boar: LATE.pairLift, moleking: LATE.pairLift };
+    else if (LATE.finaleLift[set]) t.finaleHpByBoss[stage] = { ...LATE.finaleLift[set] };
     for (const key of ['countMul', 'intervalMul', 'tempo', 'coinMul', 'ultCost']) t[key][i] = t[key][last];
     t.speedMul[i] = round(t.speedMul[last] * speedRatio(stage));
   }

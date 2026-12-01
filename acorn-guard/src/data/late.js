@@ -2,7 +2,7 @@
 // 그다음 스테이지는 일일히 어렵게 구성할필욘 없어." Stages 1-8 are hand-tuned and stay as they were. Every later stage
 // reuses the full map and the wave sets of stages 5-7 (stage 20 the bear's set of stage 8) and rises by one rule:
 //
-//   animal HP   × (1 + hpStep·d + hpCurve·d²) after stage 8, d = stage − 8 (stage 20: ×5.8), bosses the same, the stage-5 pair pairLift more
+//   animal HP   × (1 + hpStep·d + hpCurve·d²) after stage 8, d = stage − 8 (stage 20: ×5.8), bosses the same, the stage-5 pair finaleLift more
 //   animal pace +speedRise per stage (stage 20: +14%), capped like every animal by THREAT.maxSpeed
 //   head count  +headcountRise animals per wave per stage; flying squirrels grow from stage-3 to gliderCap
 //   gift        giftBase (stage 8's) + giftStep per stage after 8: the acorns a stage opens with (chapter.gift)
@@ -15,8 +15,9 @@ export const STAGE_WAVES = 6;
 export const LATE = Object.freeze({
   hpStep: 0.24, hpCurve: 0.0133, speedRise: 0.012, headcountRise: 3, gliderCap: 5, gliderEvery: 2,
   giftBase: 650, giftStep: 50,
-  // The finale of stage 5 (boar and mole king) is the easiest of the three wave sets: the late stages that replay it lift both leaders.
-  pairLift: 1.25,
+  // Extra HP multipliers of a wave set's finale leaders in the late stages that replay it (tuning.js finaleHpByBoss): the finale of
+  // stage 5 (boar and mole king) is the easiest of the three wave sets.
+  finaleLift: Object.freeze({ 5: Object.freeze({ boar: 1.25, moleking: 1.25 }) }),
   // Wave sets (stage numbers) the late stages cycle through; the last stage plays the bear's set of stage 8.
   sets: Object.freeze([5, 6, 7]),
 });

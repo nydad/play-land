@@ -247,9 +247,9 @@ export function checkMap(map = MAP) {
   }
   const grids = CHAPTERS.map((_,i)=>reachableGrid(map,i+1));
   required(grids[0](map.heroStart),'hero start blocked');
-  const expectedPlots = 'N1 N2 N3 N6 E1 E2 H1 W1 W2 W3 W5 H3 H4 S2 F1 A1 A2 B1 C1 C2 F3'.split(' ');
+  const expectedPlots = 'N1 N2 N3 N6 E1 E2 H1 W1 W2 W3 W5 H3 H4 S2 F1 A1 A2 B1 C1 C2 F3 F4 C3'.split(' ');
   // A site opens with the stage whose clearing holds its tower body and pad (no per-stage count, no build limit).
-  for (const [i,count] of [11,6,2,2,0,0,0,0].entries())
+  for (const [i,count] of [12,7,2,2,0,0,0,0].entries())
     required(map.plots.filter(p=>p.chapter===i+1).length===count,'combat unlocks at stage '+(i+1));
   for (const plot of map.plots) {
     const first=Math.max(map.regions.find(r=>inside(coordinates(plot),r.rect,foot.tower))?.chapter??99,
@@ -261,7 +261,7 @@ export function checkMap(map = MAP) {
   for (const [i,plot] of map.plots.entries()) {
     const p=coordinates(plot), pad=plot.pad, name='plot '+plot.id;
     required(chapterId(plot.chapter) && point(p) && point(pad),name+' shape');
-    required(map.plots.slice(i+1).every(q=>distance(p,coordinates(q))>=4.5),name+' plot spacing');
+    required(map.plots.slice(i+1).every(q=>distance(p,coordinates(q))>=3.5),name+' plot spacing');
     required(map.burrows.every(b=>distance(p,coordinates(b))>=6),name+' mouth clearance');
     required(ground.every(path=>toPath(p,path)>=2.6),name+' road clearance');
     const verge=Math.min(...ground.map(path=>toPath(p,path)))-1.2;

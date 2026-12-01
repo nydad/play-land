@@ -218,8 +218,8 @@ test('practice stages 1–8 open sites with their clearings, follow the garrison
   assert.equal(CHAPTERS.length,STORY_STAGES);
   for (let stage=1;stage<=AUTHORED_STAGES;stage++) {
     const sim=practiceSim(stage,{seed:1}), s=sim.state;
-    // No per-stage count: eleven sites in the first clearing, then the east (6), west (2) and south (2) forests.
-    assert.equal(s.plots.filter(p=>p.open).length,[11,17,19,21,21,21,21,21][stage-1]);
+    // No per-stage count: twelve sites in the first clearing, then the east (7), west (2) and south (2) forests.
+    assert.equal(s.plots.filter(p=>p.open).length,[12,19,21,23,23,23,23,23][stage-1]);
     assert.equal(s.towers.length,(stage-1)*2);
     for (const t of s.towers) assert.ok(s.plots.some(p=>p.id===t.plotId && p.chapter<stage));
     if (stage>=6) assert.ok(s.towers.some(t=>t.starUps.some(r=>r.result && r.jackpot===false)));
@@ -245,13 +245,16 @@ test('the endless forest after stage 20 is still stage 8\'s forest: its board, H
   assert.ok(Math.abs(s.wave.hpMul - expected) < 1e-9);
 });
 
-test('practice stages 9–20 open every site, fill the five last sites one a stage and keep adding stars',()=>{
+test('practice stages 9–20 open every site, fill the five last sites and then the two middle ones (F4, C3) one a stage and keep adding stars',()=>{
   let stars=0;
   for (let stage=AUTHORED_STAGES+1;stage<=STORY_STAGES;stage++) {
     const s=practiceSim(stage,{seed:1}).state;
     assert.equal(s.chapter,stage);
-    assert.equal(s.plots.filter(p=>p.open).length,21);
-    assert.equal(s.towers.length,Math.min(21,16+Math.max(0,stage-9)));
+    assert.equal(s.plots.filter(p=>p.open).length,23);
+    assert.equal(s.towers.length,Math.min(23,16+Math.max(0,stage-9)));
+    // The garrison plan reaches F4 on the stage-15 board (planned at stage 14) and C3 on the stage-16 board.
+    assert.equal(s.towers.some(t=>t.plotId==='F4'),stage>=15);
+    assert.equal(s.towers.some(t=>t.plotId==='C3'),stage>=16);
     const earned=s.towers.reduce((n,t)=>n+t.starUps.length,0);
     assert.ok(earned>=stars,'stage '+stage+' keeps the stars of the stage before');
     stars=earned;

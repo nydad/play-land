@@ -47,8 +47,8 @@ const burrows = paths.map(({ id, chapter, points: [[x,z], [nx,nz]] }) => ({
 }));
 
 // [id, x, z, padX, padZ, stage]. A site opens with the stage whose clearing holds its tower body and pad (`regions`;
-// the hero can only stand beside it then): eleven sites stand in the first clearing, six open with the east forest at
-// stage 2, two with the west at stage 3 and two with the south at stage 4. There is no count per stage and no build
+// the hero can only stand beside it then): twelve sites stand in the first clearing, seven open with the east forest at
+// stage 2, two with the west at stage 3 and two with the south at stage 4 (23 in all; 3.1.1 had 21). There is no count per stage and no build
 // limit (playtest 3.0.6: "초소 지어지는거 제한같은거 없도록"). validate-data checks every stage against its clearing.
 const plots = [
   ['N3', -0.25, -12.25, 2, -12.25, 1],
@@ -72,6 +72,10 @@ const plots = [
   ['W1', -16.5, -2.75, -14.25, -2.75, 1],
   ['E2', 15.75, -23.75, 16.14, -21.53, 2],
   ['S2', 9.5, 0.75, 10.08, 2.92, 4],
+  // 3.1.4: two sites in the middle of the forest, where the trunk of all four roads and the east+south merge run.
+  // F4 sits inside the trunk loop (3.5 m from N3); C3 beside the east+south merge C (4.0 m from C1).
+  ['F4', -2.75, -14.75, -2.75, -12.5, 1],
+  ['C3', 17.25, -9.75, 16.71, -7.72, 2],
 ].map(([id, x, z, padX, padZ, chapter]) => ({ id, chapter, x, z, pad: [padX, padZ], high: id.startsWith('H') }));
 
 function inside(x, z, [left, top, right, bottom], margin = 0) {

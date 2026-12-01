@@ -918,7 +918,10 @@ test('v2.1.1 nearTowers: building while standing on the plot steps the hero out 
 test('v2.1.1 nearTowers: a bot on a game sim still builds and upgrades', () => {
   const sim = createSim({ seed: 3, nearTowers: true, manualUpgrade: true, autoBuild:true }), s = sim.state, bot = createBot(sim, { skill: 'normal' });
   for (let i = 0; i < 60 * 60 * 4; i++) { bot.tick(DT); sim.step(DT); }
-  assert.ok(s.towers.length === 2, 'towers ' + s.towers.length);
+  // The plan's two seats, plus at most the tower this sim's autoBuild puts up when the idle hero stops beside F4's pad (3.1.4: a
+  // middle site next to the opening plot).
+  assert.ok(s.towers.length >= 2 && s.towers.length <= 3, 'towers ' + s.towers.length);
+  assert.ok(['N3', 'F1'].every(id => s.towers.some(t => t.plotId === id)), 'the garrison seats ' + s.towers.map(t => t.plotId));
   assert.ok(s.towers.some(t => t.level >= 2), 'upgrades');
   assert.ok(s.wave.latest >= 4, 'wave ' + s.wave.latest);
 });

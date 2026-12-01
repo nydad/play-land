@@ -62,7 +62,7 @@ firebase hosting:channel:deploy playtest --only acorn-defense --project nydad-la
 
 3.0.0 배포 기준은 GitHub Pages·Firebase의 두 허브와 단독 Firebase의 게임 버전 일치다. 허브는 `hub/`에서 `npm run site`와 `npm test`를 거친 같은 `site-dist/` 전체를 각각 `gh-pages` 뿌리와 Firebase 프로젝트 `nydad-labs`의 `play-land` 사이트에 올린다. 단독 사이트 `acorn-defense`는 같은 커밋으로 만든 게임 전용 `dist/`를 받는다. [Pages](https://nydad.github.io/play-land/) · [Firebase 허브](https://play-land.web.app/) · [단독판](https://acorn-defense.web.app/)
 
-공개 APK는 두 앱을 같은 기존 키로 서명해 먼저 gh-pages의 `apk/`에 올린다. 그 뒤 main의 `.github/release.env`와 공개 노트로 릴리스 워크플로를 실행한다. 3.0.0 테스트와 v4.0.0 공개 순서는 [TODO](../TODO.md)에 있다.
+공개 APK는 두 앱을 같은 기존 키로 서명해 먼저 gh-pages의 `apk/`에 올린다. 그 뒤 main의 `.github/release.env`와 공개 노트로 릴리스 워크플로를 실행한다. v3.1.0이 이 순서로 나갔다(소유자가 "모든게 마무리 되면 v3.1.0 스냅샷 찍으면돼"라고 정해 계획했던 v4.0.0 대신 v3.1.0이 공개판이다).
 
 ### 사이트용 빌드
 

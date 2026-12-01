@@ -2,7 +2,7 @@
 
 브라우저에서 바로 하는 게임 모음이다. 첫 화면(허브)에서 게임을 고른다. 폰에서는 'play land' 앱 하나로 깔리고, 한 번 열고 나면 인터넷 없이도 두 게임을 한다.
 
-- 3.0.0 웹 배포 기준은 두 허브와 단독판에서 같은 도토리 수비대 빌드를 제공하는 것이다. [GitHub Pages 허브](https://nydad.github.io/play-land/) · [Firebase 허브](https://play-land.web.app/) · [도토리 수비대 단독판](https://acorn-defense.web.app/)
+- 도토리 수비대 v3.1.0. 두 허브와 단독판에서 같은 빌드를 제공한다(Firebase 두 곳은 로그인한 PC에서 따로 올린다). [GitHub Pages 허브](https://nydad.github.io/play-land/) · [Firebase 허브](https://play-land.web.app/) · [도토리 수비대 단독판](https://acorn-defense.web.app/)
 - 안드로이드 APK: <https://nydad.github.io/play-land/apk/play-land.apk> (허브의 설치 칸에 링크가 있다)
 
 | 게임 | 폴더 | 한 줄 | 플레이 |

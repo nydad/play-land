@@ -4,8 +4,8 @@
 
 폰과 PC의 브라우저에서 돌고, 화면 글은 모두 한국어다. [참치랜드](../tuna-land/)와 같은 손으로 만든 형제 게임이다. 참치랜드가 겨울 바다의 경영 게임이라면 이쪽은 가을 숲의 디펜스 게임이다.
 
-- **3.0.0 소유자 테스트판**. 공개 릴리스 v4.0.0은 플레이 피드백을 반영한 뒤 진행한다. [변경 기록](CHANGELOG.md) · [남은 일](TODO.md)
-- 웹 배포 시 두 허브에서 도토리 수비대를 고를 수 있고 단독 주소에서도 같은 3.0.0 빌드가 열린다. [GitHub Pages 허브](https://nydad.github.io/play-land/) · [Firebase 허브](https://play-land.web.app/) · [단독판](https://acorn-defense.web.app/)
+- **v3.1.0 공개판**(2026-12-01): 스무 스테이지, 보급 슬롯머신, 시너지와 초소 설명, 관리자 모드. [변경 기록](CHANGELOG.md) · [남은 일](TODO.md) · [릴리스](https://github.com/nydad/play-land/releases)
+- 웹 배포 시 두 허브에서 도토리 수비대를 고를 수 있고 단독 주소에서도 같은 빌드가 열린다. [GitHub Pages 허브](https://nydad.github.io/play-land/) · [Firebase 허브](https://play-land.web.app/) · [단독판](https://acorn-defense.web.app/)
 - 앱으로 설치: 폰 브라우저로 게임을 열고 메뉴의 '앱 설치'(사파리는 '홈 화면에 추가')를 누른다. 한 번 켠 뒤로는 인터넷 없이도 된다. GitHub Pages에서는 참치랜드와 함께 'play land' 앱 하나로 깔린다.
 - 안드로이드 APK(보조): <https://nydad.github.io/play-land/apk/acorn-guard.apk> (Android 6.0 이상. 폰에서 받아 열고 '출처를 알 수 없는 앱 설치'를 허용한다). 빌드는 `npm run apk`, 자세한 것은 [docs/DEPLOY.md](docs/DEPLOY.md#android-앱apk).
 - GitHub Pages 배포: 이 폴더의 `dist/`를 따로 올리지 않는다. 저장소 맨 위의 play land 사이트 빌드(`cd ../hub && npm run site` → `site-dist/`)가 이 게임을 사이트용으로 빌드해 허브와 함께 올린다([README](../README.md), [docs/DEPLOY.md](docs/DEPLOY.md#play-land-사이트github-pages)).

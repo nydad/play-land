@@ -1,6 +1,6 @@
 import { CHAPTERS } from './chapters.js';
 import { growthEscorts } from './burrows.js';
-import { ENEMIES, FODDER, PLATED, SQUADS, TRANSFORMS, storyHealth, bossScale, platedShare, squadShare } from './enemies.js';
+import { ENEMIES, FODDER, PLATED, SQUADS, TRANSFORMS, crownable, storyHealth, bossScale, platedShare, squadShare } from './enemies.js';
 import { TUNING, roadFactor, waveGrowth } from './tuning.js';
 import { ROAD_SIDES } from './road-cues.js';
 import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, isLate, setOf, gliderCount } from './late.js';
@@ -138,6 +138,13 @@ const compass = ['N','E','W','S'];
 export const fronts = stage => [compass.slice(0,stage).filter((_,i)=>i%2===0),
   compass.slice(0,stage).filter((_,i)=>i%2===1)].filter(side=>side.length);
 
+// The first front's share of a wave's health must sit in 0.4-0.6 and on the right side of one half for the wave's parity (the first
+// front is heavier on even local waves). The validator (checkWaves) and the champion plan (sim/waves.js) ask the same question.
+// `margin` asks it with room to spare: the share and the shares `margin` either side of it must all be valid.
+const FRONT_MARGIN = 0.012;
+export function validFrontShare(share, firstHeavy, margin = 0) {
+  return [share - margin, share, share + margin].every(at => at >= 0.4 && at <= 0.6 && (firstHeavy ? at > 0.5 : at < 0.5));
+}
 // 전투개미 (v3.1.6). Stage 8 brings the first two squads, authored here (its second and fourth wave, by local index): a squad of 5
 // from the north burrow and one of 6 from the west. Every later stage turns squadShare(stage) of the ants of each wave into squads
 // of 5-6: one soldier replaces ENEMIES.soldierAnt.hp / ENEMIES.ant.hp ants, so the wave's nominal health is kept.
@@ -157,8 +164,10 @@ function arrange(source, stage, local) {
   const scale=waveGrowth**(i*STAGE_WAVES+local)*TUNING.chapterHpMul[i];
   const share=local%2 ? 0.46 : 0.54;
   const desired=Object.fromEntries(sides.flatMap((side,k)=>side.map(id=>[id,(k ? 1-share : share)/side.length])));
-  function place(g) {
-    groups.push(g);
+  // `tail` holds what the second balance pass adds (v3.1.6): it joins after every other group, so no older group changes its index.
+  const tail=[];
+  function place(g,into=groups) {
+    into.push(g);
     const factor=roadFactor[g.path];
     const hp=ENEMIES[g.enemy].boss ? ENEMIES[g.enemy].hp*factor*
       bossScale(TUNING,stage,finale,g.enemy) : storyHealth(g.enemy,stage,factor,scale,g.elite);
@@ -224,8 +233,10 @@ function arrange(source, stage, local) {
   }
   // Large armoured packets are indivisible to the first pass. Move individual
   // escort slots across the fronts to settle the HP budget without moving a boss.
-  // (v3.1.6: a function, run once more after the variants below; a squad stays whole and an armoured body stays where it is.)
-  const settle=()=>{
+  // (v3.1.6: a function, run once more after the variants below, `again`. A squad stays whole and an armoured body stays where it is.
+  // The second pass moves only bodies that no crown plan can name (the ants, a crowned file) and never empties a file: a saved plan names
+  // groups by index and slot, and sim/waves.js championEligible must keep seeing the same animals in the same places.)
+  const settle=(again=false)=>{
     if (sides.length!==2) return;
     const frontHp=()=>sides[0].reduce((n,id)=>n+load[id],0);
     const totalHp=()=>roads.reduce((n,id)=>n+load[id],0);
@@ -235,8 +246,9 @@ function arrange(source, stage, local) {
       const from=residual>0 ? 0 : 1, other=sides[1-from];
       const dest=other.reduce((a,b)=>load[a]<load[b] ? a : b);
       let choice=null, error=Math.abs(residual);
-      for (const g of groups) {
+      for (const g of again ? [...groups,...tail] : groups) {
         if (!sides[from].includes(g.path) || !g.count || g.pack || ENEMIES[g.enemy].boss || g.enemy===SQUADS.species || (g.plated??0)>=g.count) continue;
+        if (again && (!g.elite && crownable(g.enemy) || g.count<2)) continue;
         const old=storyHealth(g.enemy,stage,roadFactor[g.path],scale,g.elite);
         const next=storyHealth(g.enemy,stage,roadFactor[dest],scale,g.elite);
         const diff=Math.abs((first+(from===0 ? -old : next))/(total-old+next)-share);
@@ -245,16 +257,16 @@ function arrange(source, stage, local) {
       if (!choice) break;
       const {g,old,next}=choice;
       g.count--; load[g.path]-=old; load[dest]+=next;
-      const match=groups.find(h=>h.path===dest && h.enemy===g.enemy && h.elite===g.elite && h.delay===g.delay && h.interval===g.interval && !h.plated);
+      const match=[...groups,...tail].find(h=>h.path===dest && h.enemy===g.enemy && h.elite===g.elite && h.delay===g.delay && h.interval===g.interval && !h.plated);
       if (match) match.count++;
-      else { const {plated,...plain}=g; groups.push({...plain,path:dest,count:1}); }
+      else { const {plated,...plain}=g; (again ? tail : groups).push({...plain,path:dest,count:1}); }
     }
   };
   settle();
   // If a visiting boss alone outweighs the other front, reinforce the lighter
   // front with its strongest ordinary escort. Keep their original spacing.
   // (v3.1.6: a function too, so the variants below can settle a front that they pushed out of its window.)
-  const reinforce=()=>{
+  const reinforce=(again=false)=>{
     if (!bosses.length || sides.length!==2) return;
     const first=sides[0].reduce((sum,id)=>sum+load[id],0);
     const total=roads.reduce((sum,id)=>sum+load[id],0);
@@ -262,22 +274,21 @@ function arrange(source, stage, local) {
     if (fraction<.4 || fraction>.6 || (share>.5)!==(fraction>.5)) {
       const side=first/total<share ? 0 : 1, desiredShare=side ? 1-share : share;
       const present=side ? total-first : first;
-      const escort=groups.filter(g=>g.count && !g.elite && !ENEMIES[g.enemy].boss &&
+      const escort=[...groups,...tail].filter(g=>g.count && !g.elite && !ENEMIES[g.enemy].boss &&
         sides[side].includes(g.path)).sort((a,b)=>ENEMIES[b.enemy].hp-ENEMIES[a.enemy].hp)[0];
       if (escort) {
         const hp=storyHealth(escort.enemy,stage,roadFactor[escort.path],scale,false);
         const count=Math.ceil((desiredShare*total-present)/((1-desiredShare)*hp));
         const {plated,...plain}=escort;
-        place({...plain,count,delay:12,interval:.36});
+        place({...plain,count,delay:12,interval:.36},again ? tail : groups);
       }
     }
   };
   reinforce();
-  // The front shares the validator checks (neutral and a swarm wave: bodies x1.5 at x0.6 health, bosses as they are) sit inside 0.4-0.6, on the
-  // right side of one half for the wave's parity, and at least 0.012 from it.
+  // Do the front shares the validator checks (neutral and a swarm wave: bodies x1.5 at x0.6 health, bosses as they are) sit inside the
+  // window with FRONT_MARGIN to spare? The gliders and escorts that join later weigh in, as they do for the validator.
   const roomy=()=>{
     if (sides.length!==2) return true;
-    // The gliders and the grown burrows' escorts join after this balance but weigh in the validator's shares.
     const late=[...(stage>=5 ? [line('glider',compass[(stage-5+local)%compass.length],gliderCount(stage),local===0 ? 0 : 8,14)] : []),...growthEscorts(stage,local)];
     const by=(factor)=>{
       const hp=Object.fromEntries(roads.map(id=>[id,0]));
@@ -289,11 +300,7 @@ function arrange(source, stage, local) {
       }
       return sides[0].reduce((n,id)=>n+hp[id],0)/roads.reduce((n,id)=>n+hp[id],0);
     };
-    const heavy=local%2===0;
-    return [1,1.5].every(factor=>{
-      const at=by(factor);
-      return at>=0.4+0.012 && at<=0.6-0.012 && (heavy ? at>0.5+0.012 : at<0.5-0.012);
-    });
+    return [1,1.5].every(factor=>validFrontShare(by(factor),local%2===0,FRONT_MARGIN));
   };
   // A single boss can consume a whole road's HP budget. Keep the other mouth
   // on that front active with one fodder animal from a populated escort file.
@@ -333,9 +340,9 @@ function arrange(source, stage, local) {
     carry[g.enemy]-=plated;
     if (plated) { g.plated=plated; load[g.path]+=plated*(PLATED.hp-1)*storyHealth(g.enemy,stage,roadFactor[g.path],scale,false); }
   }
-  // Only a wave the variants pushed out of what checkWaves accepts (or onto its edge) is settled again, so every other wave keeps the
-  // groups it had (a saved crown plan names groups by index).
-  if ((sizes.length || plating) && !roomy()) { settle(); reinforce(); }
+  // Only a wave the variants pushed out of what checkWaves accepts (or onto its edge) is settled again, and then only with the ants and a
+  // crowned file (settle's second pass), so every group a saved crown plan can name stays where it was (tests/variants.test.mjs pins it).
+  if ((sizes.length || plating) && !roomy()) { settle(true); reinforce(true); }
   let tip=source.tip;
   if (i===1 && local===3) tip='두 굴에서 무리가 한꺼번에 나와요. 갈림길에 대포를 두고 두더지는 덫으로 끌어내요.';
   if (stage===3 && local===2) {
@@ -349,7 +356,7 @@ function arrange(source, stage, local) {
   const regroup=stage>=3 && stage<=6;
   const collectionSeconds=regroup && local===3 ? (stage<5 ? 4.1 : 5) : 0;
   if (stage>=5) groups.push({...line('glider',compass[(stage-5+local)%compass.length],gliderCount(stage),local===0 ? 0 : 8,14),bonusXp:true});
-  groups.push(...growthEscorts(stage,local),...squads);
+  groups.push(...growthEscorts(stage,local),...squads,...tail);
   if (collectionSeconds) for (const g of groups) g.delay+=collectionSeconds/TUNING.tempo[i];
   return {...source,...(collectionSeconds && {collectionSeconds}),...(stage>1 && {firstHeavy:local%2===0}),...(regroup && local===2 && {collectAfter:true}),groups:groups.filter(g=>g.count),...(tip && {tip}),...(i===1 && local===3 && {crunch:'pincer'})};
 }

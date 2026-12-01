@@ -53,6 +53,9 @@ export const flies = type => {
   const traits = ENEMIES[type].traits;
   return traits.includes('flying') || traits.includes('glide') || (type in TRANSFORMS && flies(TRANSFORMS[type]));
 };
+// May a body of this species wear a crown (a champion)? Not a boss, a swarm animal or an event animal; an elite file is never crowned either
+// (sim/waves.js championEligible). A saved crown plan names groups by index, so the wave data keeps these files where they were.
+export const crownable = type => !ENEMIES[type].boss && !ENEMIES[type].traits.includes('swarm') && !ENEMIES[type].traits.includes('event');
 // The small ordinary bodies: waves.js packs them in tight packets, a surge pulls them to its road, and their health is capped (storyHealth).
 export const FODDER = Object.freeze(['mouse', 'ant']);
 // The types whose story health is capped: the fodder and what a transformation turns into.

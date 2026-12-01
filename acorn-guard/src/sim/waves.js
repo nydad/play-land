@@ -1,4 +1,5 @@
-import { ENEMIES, FODDER, TRANSFORMS, PLATED, flies, platedCount, isPlated } from '../data/enemies.js';
+import { ENEMIES, FODDER, TRANSFORMS, PLATED, flies, platedCount, isPlated, crownable } from '../data/enemies.js';
+import { validFrontShare } from '../data/waves.js';
 import { BURROW_GROWTH, grownAt, growthEscorts } from '../data/burrows.js';
 import { TOWER_ORDER } from '../data/towers.js';
 import { DT, ENDLESS, WAVE, COIN, PERK_RULE } from '../data/constants.js';
@@ -112,8 +113,7 @@ export function championWave(c,index,wave,mode=c.s.mode) {
   return mode==='story' && !!wave && index>=WAVE.champFrom && (wave.tip===undefined || wave.champions!==undefined)
     && !wave.groups.some(g=>ENEMIES[g.enemy].boss);
 }
-export const championEligible=g=>!g.elite && !ENEMIES[g.enemy].boss && !ENEMIES[g.enemy].traits.includes('swarm')
-  && !ENEMIES[g.enemy].traits.includes('event');
+export const championEligible=g=>!g.elite && crownable(g.enemy);
 // Price the expanded schedule with the same enemy health as a live spawn.
 export function roadHealth(c,index,groups,mod=null,lane=null) {
   const totals={};
@@ -128,9 +128,8 @@ export function roadHealth(c,index,groups,mod=null,lane=null) {
   }
   return totals;
 }
-export function validFrontShare(share,firstHeavy) {
-  return share>=0.4 && share<=0.6 && (firstHeavy ? share>0.5 : share<0.5);
-}
+// (the rule itself is in data/waves.js, where the wave balance checks it too)
+export { validFrontShare };
 function crownBudget(c,index,wave,mod,lane) {
   const hp=roadHealth(c,index,wave.groups,mod,lane);
   const firstRoad=id=>id==='N' || id==='W';

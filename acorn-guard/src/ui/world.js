@@ -10,6 +10,13 @@ import { makePointers, measureKeepOut, edgeSpot } from './pointers.js';
 import { makePan } from './pan.js';
 import { DisableBook } from '../view/disable-looks.js';
 
+// A tower's own dot on the map and its outline (map metres): the boss-colour mark behind it has to reach past both.
+const FAMILY_R=1.8, FAMILY_LINE=1;
+// v3.1.2: the boss-colour disc behind a warned (or stopped) tower's dot. It is sized in screen pixels (u map metres per
+// pixel) so it reads on the phone map, but never smaller than a ring of its own around the dot: the desktop and landscape
+// maps are 84 to 108 px, where 4*u is smaller than the dot and its outline, which painted over the whole disc.
+const MARK_WARNED=FAMILY_R+FAMILY_LINE/2+1.9, MARK_STOPPED=FAMILY_R+FAMILY_LINE/2+1.5;
+export const markRadius=(u,warned)=>Math.max((warned?4:3.4)*u,warned?MARK_WARNED:MARK_STOPPED);
 export function makeMap(canvas, book=new DisableBook()) {
   // Draw the terrain once per chapter. Fixed internal resolution is crisp at both HUD sizes.
   canvas.width=canvas.height=256;
@@ -85,16 +92,16 @@ export function makeMap(canvas, book=new DisableBook()) {
     for(const t of s.towers) {
       // v3.1.2: a tower a boss is about to stop, and one it has stopped, wear that boss's colour on the map.
       const warning=towerWarning(s.bosses,t);
-      if(warning) point(t.x,t.z,4*u,book.warningLook(s.bosses,warning).css,'#2a1a10');
-      else if(t.stunned>0 || t.disabled>0) point(t.x,t.z,3.4*u,book.stateOf(t).css,'#2a1a10');
+      if(warning) point(t.x,t.z,markRadius(u,true),book.warningLook(s.bosses,warning).css,'#2a1a10');
+      else if(t.stunned>0 || t.disabled>0) point(t.x,t.z,markRadius(u,false),book.stateOf(t).css,'#2a1a10');
       if(!byFamily.has(t.type)) byFamily.set(t.type,[]);
       byFamily.get(t.type).push(t);
     }
     for(const [family,group] of byFamily) if(group.length) {
       ctx.beginPath();
-      for(const t of group) {ctx.moveTo(t.x+1.8,t.z);ctx.arc(t.x,t.z,1.8,0,Math.PI*2);}
+      for(const t of group) {ctx.moveTo(t.x+FAMILY_R,t.z);ctx.arc(t.x,t.z,FAMILY_R,0,Math.PI*2);}
       ctx.fillStyle=towerColors[family] ?? '#c9b48a'; ctx.fill();
-      ctx.lineWidth=1; ctx.strokeStyle='#473628'; ctx.stroke();
+      ctx.lineWidth=FAMILY_LINE; ctx.strokeStyle='#473628'; ctx.stroke();
     }
     if(s.enemies.length) {
       ctx.beginPath();

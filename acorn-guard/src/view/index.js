@@ -269,6 +269,8 @@ export function createView(canvas, options = {}) {
     const pulse = 0.5 + 0.5 * Math.sin(time * 3.2);
     fx.mark(h.x, y + 0.058, h.z, 1.05 + 0.04 * pulse, tint, 0.42 + 0.2 * pulse, 0.9);
     fx.glow(h.x, y + 0.75, h.z, 0.75 + 0.12 * pulse, tint, 0.35 * feel.flash);
+    // 3.1.3 level 20, the forest king: a crisp golden ring under the feet beside the pulsing stage ring.
+    if (stage >= 4) fx.mark(h.x, y + 0.066, h.z, 0.96 + 0.025 * pulse, 0xfff0a8, 0.96, 0.9);
     // One orbiting spark per stage: a quiet rank badge around the feet.
     for (let i = 0; i < stage; i++) {
       const a = time * 1.7 + i * Math.PI * 2 / stage;
@@ -391,6 +393,8 @@ export function createView(canvas, options = {}) {
         fx.levelUp(h.x, h.z);
         fx.ring(h.x, h.z, 4.2, tint, 0.8, 0.82);
         fx.sparkles(h.x, 1.1, h.z, 22, 3.4, false, 0.6);
+        // 3.1.3: the new look pops on (art/hero.js raises both arms); a burst of stars crowns the moment.
+        fx.burst('star', h.x, terrain.height(h.x, h.z) + 1.9, h.z, 14, tint, 2.6, true);
         break;
       }
       case 'transform':

@@ -21,6 +21,7 @@ import {batchim,byRoad,matchup,road,roadNames} from './briefing.js';
 import {loadSettings,saveSetting,makeMvpBook,PACES} from './share.js';
 import {previewThreats,countersFor,THREAT_ICONS,THREAT_LONG} from './counters.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
+import {evolveNotice} from './hero-looks.js';
 
 const {WAVE,COIN}=K;
 const rejects={money:'도토리가 모자라요',notOnPad:'터나 초소 바로 옆에 서 주세요',
@@ -594,8 +595,12 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'levelUp': {
         const {stat,from,to}=e.improvement,[name,unit]=improvements[stat];
         const value=n=>Number(n.toFixed(2))+unit;
-        enqueue('대장 Lv.'+e.level,name+' '+value(from)+' → '+value(to),'evolve','evolve',
-          {overModal:true,duration:2200,ttl:Infinity});
+        const gain=name+' '+value(from)+' → '+value(to);
+        // 3.1.3: a level that evolves the hero says what the hero now wears, with the level's gain on the second line.
+        const evolved=events.find(o=>o.type==='heroEvolve' && K.HERO.evolveAt[o.stage-1]===e.level);
+        const look=evolved && evolveNotice(evolved.stage,e.level,gain);
+        if(look) enqueue(look[0],look[1],'evolve','evolve',{overModal:true,duration:2800,ttl:Infinity});
+        else enqueue('대장 Lv.'+e.level,gain,'evolve','evolve',{overModal:true,duration:2200,ttl:Infinity});
         haptic(30);clock.force('hud');break;
       }
       case 'lost':clearNotices();screens.recordLoss(e.reason);break;

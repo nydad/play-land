@@ -42,7 +42,7 @@
 
 ### 자료 `src/data`
 
-`towers.js`(초소 8종 × 단계·갈래, 값표), `enemies.js`(적·보스, 변신하는 적의 새끼 `TRANSFORMS`, 떼 몸집 `FODDER`, 날 수 있는지 `flies`), `constants.js`(조정값 한곳), `map.js`(지도·길·터·장식, 고정 씨앗으로 장식을 흩뿌림), `waves.js`(20×6웨이브), `chapters.js`, `late.js`(스테이지 9~20의 규칙: 체력 1 + 0.24d + 0.0133d² 배 · 걸음 · 마릿수, 스테이지 5·6·7의 웨이브 묶음을 돌려 쓰고 20은 곰의 8. 스테이지당 웨이브 수 `STAGE_WAVES`도 여기 한 곳), `perks.js`(카드와 대체 카드), `road-cues.js`(길의 이름 `ROAD_SIDES`·색 — 길 이름은 이 표 하나에서 읽는다), `text.js`(이야기·적 소개·팁·하는 법), `tuning.js`(밸런스 도구가 고쳐 쓰는 배율).
+`towers.js`(초소 8종 × 단계·갈래, 값표), `enemies.js`(적·보스, 변신하는 적의 새끼 `TRANSFORMS`, 떼 몸집 `FODDER`, 날 수 있는지 `flies`), `constants.js`(조정값 한곳), `map.js`(지도·길·터·장식, 고정 씨앗으로 장식을 흩뿌림), `waves.js`(20×6웨이브), `chapters.js`, `abilities.js`(초소 각성의 값표: 갈래마다 ★5·★8 두 줄과 그 숫자로 쓴 글. 따로 둬서 고쳐도 스테이지 지문의 입력이 안 바뀐다, `sim/awaken.js`가 놀고 `view/awaken-fx.js`·`ui`가 이름·글을 읽는다), `late.js`(스테이지 9~20의 규칙: 체력 1 + 0.24d + 0.0133d² 배 · 걸음 · 마릿수, 스테이지 5·6·7의 웨이브 묶음을 돌려 쓰고 20은 곰의 8. 스테이지당 웨이브 수 `STAGE_WAVES`도 여기 한 곳), `perks.js`(카드와 대체 카드), `road-cues.js`(길의 이름 `ROAD_SIDES`·색 — 길 이름은 이 표 하나에서 읽는다), `text.js`(이야기·적 소개·팁·하는 법), `tuning.js`(밸런스 도구가 고쳐 쓰는 배율).
 
 ### 그림 `src/view`
 
@@ -54,6 +54,7 @@
 | `terrain.js` `village.js` | 땅(풀·흙길 그림), 장식·울타리·곳간·터·추천 고리, 장 열림 연출 |
 | `enemies.js` `instances.js` `rig-parts.js` `art.js` `portable.js` | 적 인스턴싱(번쩍임·납작·상태 색), 보스·초소·수비대장 리그 연결, 기기 호환 |
 | `items.js` `effects.js` `numbers.js` `glyphs.js` `feel.js` | 탄·도토리·보급, 폭발·번개·빛줄기·쓰러짐·첫눈·축제, 피해 숫자와 ★N 글자(글자판 사각형, 장면 뒤에 그리기 호출 1번), 타격감 상수 한곳 |
+| `awaken-fx.js` | 초소 각성의 능력 연출(3.1.5): `ability` 사건마다 하나씩(큰 일제 사격·하늘 벼락·해일 물보라…)과 땅에 몇 초 남는 불씨·얼음판. 기존 fx 층(표식·빛·입자·번개)만 쓰고 새 재질·프레임당 할당이 없다. 불씨·얼음판은 풀에 담긴 줄로 그린다 |
 | `ambient.js` `wind.js` | 마을 다람쥐·새·반딧불·낙엽을 움직인다. 바람 셰이더가 풀과 나무의 뿌리를 고정하고 끝을 흔든다 |
 | `leak-runners.js` `scenery-fade.js` | 곳간을 턴 동물과 보스가 항아리를 들고 달아나는 연출, 수비대장·보스를 가리는 장식 비치게 하기 |
 | `level-up.css` | 대장의 레벨업 연출이 끝나면 화면 아래에 카드 판을 펼친다. 판과 입력은 UI가 맡는다 |

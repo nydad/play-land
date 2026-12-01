@@ -17,7 +17,7 @@ import { Enemies, bearSits } from './enemies.js';
 import { Items } from './items.js';
 import { LogRollPlayback } from './log-roll.js';
 import { Village, RALLY_TINT, RALLY_LIGHT } from './village.js';
-import { DisableBook, lookOf } from './disable-looks.js';
+import { DisableBook } from './disable-looks.js';
 import { DisableMarks } from './disable-marks.js';
 import { Numbers } from './numbers.js';
 import { jackpotFundsPurchase } from './reward-cues.js';

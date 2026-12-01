@@ -113,7 +113,7 @@ export function vitalLine(c, m, p, e) {
     if (along > far) { far = along; lx = other.x; lz = other.z; }
     hit(c, other, p, m.sx, m.sz, other.boss || other.elite ? p.big : 1);
   }
-  c.emit('ability', { id: 'vital', tier: 0, x: m.sx, z: m.sz, tx, tz, ex: lx, ez: lz, n: rows + 1 });
+  c.emit('ability', { id: 'vital', towerId: p.owner, x: m.sx, z: m.sz, tx, tz, ex: lx, ez: lz, n: rows + 1 });
 }
 
 // ---- 불씨 포탄 (mortar): the shell's landing spot burns ----
@@ -209,7 +209,7 @@ export function spreadPoison(c, e, p) {
     poison(c, best, 1, p.poison, p.poisonMax, p.shred, p.owner, p.melt);
     tx = best.x; tz = best.z; n++;
   }
-  if (n) c.emit('ability', { id: 'legion', tier: 0, x: e.x, z: e.z, tx, tz, n });
+  if (n) c.emit('ability', { id: 'legion', towerId: p.owner, x: e.x, z: e.z, tx, tz, n });
 }
 
 // ---- 치명 독 (hornet): a melted body dies and its venom runs on ----

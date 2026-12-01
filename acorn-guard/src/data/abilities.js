@@ -26,7 +26,7 @@ export const ABILITIES = Object.freeze({
   sniper: entry('vital', '급소 사격', [
     { every: 4, line: 3, big: 2 },
     { every: 3, line: 3, big: 3 },
-  ], a => `${a.every}발마다 급소 사격: 일직선 ${a.line}마리를 꿰뚫고 정예·보스에게 ${num(a.big)}배`),
+  ], a => `${a.every}발마다 일직선 ${a.line}마리를 꿰뚫어요 · 정예·보스에게 ${num(a.big)}배`),
   // 연발 새총: every `every` s one pinecone at every body in reach (at most `max`), `mul` times as hard.
   rapid: entry('shower', '솔방울 소나기', [
     { timed: true, every: 6, mul: 2.4, max: 16 },
@@ -35,7 +35,7 @@ export const ABILITIES = Object.freeze({
   // 박격포: the shell's landing spot burns for `time` s over radius `r`; `burn` of the shell's damage per second.
   mortar: entry('ember', '불씨 포탄', [
     { r: 2.2, time: 3, burn: 0.25 },
-    { r: 2.8, time: 4, burn: 0.45 },
+    { r: 2.8, time: 4, burn: 0.5 },
   ], a => `떨어진 곳 ${num(a.r)}m가 ${second(a.time)} 타요 (초당 탄 피해의 ${pct(a.burn)}%)`),
   // 가시 폭탄: an animal this tower killed bursts into `spikes` spikes; what those spikes kill bursts again with half as many,
   // `chain` times in all (each generation halves); `dmg` times a shard's damage.
@@ -48,7 +48,7 @@ export const ABILITIES = Object.freeze({
   flip: entry('giantTrap', '거대 덫', [
     { every: 3, r: 1.6, mul: 2, bare: 2.5, stun: 1 },
     { every: 2, r: 1.6, mul: 2.3, bare: 2.5, stun: 1 },
-  ], a => `${a.every}번째 덫마다 거대 덫: 보스는 ${num(a.bare)}초 뒤집히고 일반 적은 ${num(a.stun)}초 기절`),
+  ], a => `${a.every}번째 덫이 커져요 · 보스는 ${num(a.bare)}초 뒤집히고 일반 적은 ${num(a.stun)}초 기절`),
   // 줄줄이 덫: a popped trap is armed again `again` more time(s) and pops `mul` times as hard the second time; `pop` widens the
   // toss radius by that share.
   carpet: entry('minefield', '지뢰밭', [
@@ -75,13 +75,13 @@ export const ABILITIES = Object.freeze({
   // 말벌: a body the hornet's venom had melted spreads it (and the melt) to the bodies within `r` m when it dies, `time` s.
   hornet: entry('lethal', '치명 독', [
     { r: 3.2, time: 4 },
-    { r: 3.8, time: 5 },
+    { r: 3.6, time: 5 },
   ], a => `독에 녹은 적이 죽으면 ${num(a.r)}m 안 적도 ${second(a.time)} 녹아요`),
   // 천둥 버섯: every `every` s a bolt from the sky strikes the toughest ground animal within `reach` times the reach, `mul`
   // times as hard, and the arcs run on from there.
   storm: entry('bolt', '낙뢰', [
     { timed: true, every: 6, mul: 4, reach: 2 },
-    { timed: true, every: 3, mul: 6, reach: 2 },
+    { timed: true, every: 2.5, mul: 8, reach: 2 },
   ], a => `${second(a.every)}마다 사거리 ${a.reach}배 안 가장 튼튼한 적에게 벼락 (${num(a.mul)}배)`),
   // 감전 버섯: the big bolt arcs on to `chains` more bodies (each carries `falloff` of the one before), each stunned as well,
   // and a boss is stunned `boss` s.
@@ -120,4 +120,8 @@ export function awakenInfo(branchId, bought, table = ABILITIES) {
   return { id: row.id, name: row.name, tier, text: tier ? row.text[tier - 1] : '',
     next, nextName: next === null ? null : tier ? row.name + ' II' : row.name, nextText: next === null ? '' : row.text[tier] };
 }
+// 각성 / 각성 II, by tier.
 export const AWAKEN_NAME = Object.freeze(['', '각성', '각성 II']);
+// The tray's one-line promise before the unlock: "★5에서 각성: 급소 사격".
+export const awakenPromise = (info, bought) => info?.next == null ? '' :
+  '★' + info.next + '에서 ' + AWAKEN_NAME[info.tier + 1] + ': ' + info.nextName + (bought != null && bought < info.next ? ' · 별 ' + (info.next - bought) + '번 더' : '');

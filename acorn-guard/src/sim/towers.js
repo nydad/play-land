@@ -599,7 +599,9 @@ function previewBranch(c,t,key,branch,cost) {
   }
   const roles=towerRoles(t.type,4,key), base=towerMemory(c,t).base;
   const before=towerForecast(c,t,base,'now'), total=towerForecast(c,t,b,key);
-  const row={ key,id:branch.id,name:branch.name,desc:branch.desc,cost,
+  // 3.1.5: what the branch awakens at ★5 (the branch card says so before it is picked).
+  const wake=awakenInfo(branch.id,0,c.data.ABILITIES ?? ABILITIES);
+  const row={ key,id:branch.id,name:branch.name,desc:branch.desc,cost,awaken:wake && { name:wake.name,at:wake.next },
     range,targets,shots,chains:b.chains,beams:b.beam?.beams??0,splash,air:b.air,traps:b.traps,dtype:b.dtype,
     dps,dpsNote,utility,dpsTotal:dpsTotal===null?null:Math.round(dpsTotal*10)/10,
     strong:roles.strong,weak:roles.weak,dpsGain:before>0 ? Math.round((total-before)/before*1000)/1000 : null,

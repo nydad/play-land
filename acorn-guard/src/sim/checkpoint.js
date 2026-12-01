@@ -334,6 +334,7 @@ export function readSave(c,save) {
       }
     }
     need(typeof r.seenElite==='boolean');
+    need(r.platedSeen===undefined || r.platedSeen===true);
     const cp=save.checkpoints;
     need(cp && (cp.wave||cp.chapter));
     c.validatingSeed=r.seed;

@@ -58,7 +58,8 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
   c.mob.set(e,m); c.enemyById.set(e.id,e); c.s.enemies.push(e); c.grid.add(e);
   row.alive++;
   if (!c.seen.has(type)) { c.seen.add(type); c.emit('newEnemy',{enemy:type}); }
-  if (plated && !c.platedSeen) { c.platedSeen=true; c.emit('newPlated',{enemy:type}); }
+  // Told once per run like the first elite: the flag is written only when set and saved with the run record (a reload does not tell it again).
+  if (plated && !c.s.run.platedSeen) { c.s.run.platedSeen=true; c.emit('newPlated',{enemy:type}); }
   if (fromId===null) c.emit('spawn',{id:e.id,enemy:type,pathId,x:e.x,z:e.z,elite,boss,origin,...(plated && { plated:true })});
   else c.emit('transform',{fromId,toIds:[e.id],enemy:type,pathId,x:e.x,z:e.z});
   if (elite && !c.s.run.seenElite) {
@@ -196,8 +197,7 @@ export function moveEnemies(c) {
       const healing=e.hitT>=TIER_TRAIT.regenAfter && e.hp<e.maxHp;
       if (healing) e.hp=Math.min(e.maxHp,e.hp+e.maxHp*TIER_TRAIT.regen*DT);
       e.healing=healing;
-    }
-    else if (trait==='shadow') {
+    } else if (trait==='shadow') {
       const blur=blurredAt(e.id,e.spawnT);
       if (blur!==e.blur) e.blur=blur;
     }

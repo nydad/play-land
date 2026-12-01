@@ -11,8 +11,8 @@ import { practiceSim } from '../src/game/practice.js';
 import { createSim } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { WAVE } from '../src/data/constants.js';
-import { TARGETS, stageMinutesOf, fullCampaignMinutes, lazyPass, carryPass, mustClear, pressureStep, pressureEnds, FINAL_BARN, lateBites, goodClearsOk, LATE_GOOD_LOSSES } from './targets.mjs';
-import { AUTHORED_STAGES, STORY_STAGES } from '../src/data/late.js';
+import { TARGETS, fullCampaignMinutes, lazyPass, carryPass, mustClear, pressureLow, densityPass, barnPass, durationPass, goodClearsOk, goodBarnOk, lateSummary } from './targets.mjs';
+import { AUTHORED_STAGES, STORY_STAGES, isLate } from '../src/data/late.js';
 import { STAGE_END, bump, decide, median, parseRange, runJobs, serveJobs } from './fun-metrics.mjs';
 
 // A four-second lull begins after a kill crest and must end with another
@@ -140,27 +140,24 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href=
   if (opts.json) writeFileSync(opts.json,JSON.stringify(rows,null,2));
   const report=[];
   for (let stage=from;stage<=end;stage++) for (const profile of profiles) {
-    const pair=rows.filter(r=>r.stage===stage && r.profile===profile), target=TARGETS[stage-1];
+    const pair=rows.filter(r=>r.stage===stage && r.profile===profile);
     if (!pair.length) continue;
     const mid=k=>median(pair.map(r=>r[k]));
     const show=n=>Number(n.toFixed(2));
     const barn=mid('barn'), minutes=mid('minutes'), killsMin=mid('killsMin'), peak=Math.max(...pair.map(r=>r.peak));
     const clears=pair.filter(r=>r.cleared).length;
-    // Late stages (targets.mjs LATE_CLEARS) are meant to bite: past the last must-clear stage a lost sample only has to leave
-    // the barn in range, and the density gate applies to the samples that cleared. The duration gate reads the pair's median
-    // (3.0.12: one seed of stage 8 ends 15 seconds early while the other runs long; the recorded snapshot is the pair's mean too).
-    const pass=pair.length===2 && peak<=WAVE.fieldLimit && (profile==='normal' ? (!mustClear(stage) || clears===2) && barn>=target.barn[0] && barn<=target.barn[1] &&
+    // Late stages are meant to bite (targets.mjs): a lost sample past the last must-clear stage only has to leave the barn in range.
+    const pass=pair.length===2 && peak<=WAVE.fieldLimit && (profile==='normal' ? (!mustClear(stage) || clears===2) && barnPass(stage,barn) &&
       (stage<3 || stage>6 || pair.every(r=>r.packetWindows>0 && r.quietWindows>0)) &&
-      pair.every(r=>(!r.cleared && !mustClear(stage)) || r.killsMin>=target.killsMin) &&
-      (!pair.some(r=>r.cleared) || (minutes>=stageMinutesOf(stage)[0] && minutes<=stageMinutesOf(stage)[1])) :
-      profile==='good' ? goodClearsOk(stage,clears) && pair.every(r=>r.jackpots===0) && (stage<STORY_STAGES || barn<=FINAL_BARN) :
+      pair.every(r=>densityPass(stage,r)) && durationPass(stage,minutes,clears>0) :
+      profile==='good' ? goodClearsOk(stage,clears) && pair.every(r=>r.jackpots===0) && goodBarnOk(stage,barn) :
       profile==='carry' ? pair.every(carryPass) : pair.every(r=>lazyPass(stage,r)));
     report.push({stage,profile,clears,killsMin:show(killsMin),peak,barn:show(barn),minutes:show(minutes),
       crest:mid('crest'),packets:mid('packetWindows'),quiet:mid('quietWindows'),army:mid('army'),result:pass?'PASS':'MISS'});
   }
   const normal=report.filter(r=>r.profile==='normal');
   // The authored stages never ease: the median barn only falls. A late barn is a boss leak or none, so it only has to stay bitten.
-  if (normal.some((r,i)=>i && r.stage<=AUTHORED_STAGES && r.barn>normal[i-1].barn)) {
+  if (normal.some((r,i)=>i && !isLate(r.stage) && r.barn>normal[i-1].barn)) {
     console.error('Normal median barn HP increased between stages'); process.exitCode=1;
   }
   const summaries=TARGETS.map((_,i)=>{
@@ -171,20 +168,19 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href=
   for (const r of normal) {
     const value=pressure[r.stage-1], previous=pressure[r.stage-2];
     r.pressure=Number(value.toFixed(2));
-    if (!Number.isFinite(value) || value<previous*pressureStep(r.stage)) r.result='MISS';
-    if (r.stage===STORY_STAGES && value<pressure[AUTHORED_STAGES]*pressureEnds) r.result='MISS';
+    if (pressureLow(r.stage,value,previous,pressure[AUTHORED_STAGES])) r.result='MISS';
   }
   console.table(report);
-  const late=normal.filter(r=>r.stage>AUTHORED_STAGES);
+  const late=normal.filter(r=>isLate(r.stage));
   if (late.length===STORY_STAGES-AUTHORED_STAGES) {
     const label='Late stages '+(AUTHORED_STAGES+1)+'-'+STORY_STAGES+':';
-    const bites=lateBites(late.map(r=>r.barn));
-    console.log(label+' normal median barn untouched in',bites.untouched,'of',late.length,', mean',bites.mean.toFixed(1),bites.ok?'PASS':'MISS');
-    if (!bites.ok) process.exitCode=1;
+    const goodLost=rows.filter(r=>r.profile==='good' && isLate(r.stage) && !r.cleared).length;
+    const summary=lateSummary(late.map(r=>r.barn),goodLost);
+    console.log(label+' normal median barn untouched in',summary.untouched,'of',late.length,', mean',summary.mean.toFixed(1),summary.bitesOk?'PASS':'MISS');
+    if (!summary.bitesOk) process.exitCode=1;
     if (profiles.includes('good')) {
-      const lost=rows.filter(r=>r.profile==='good' && r.stage>AUTHORED_STAGES && !r.cleared).length;
-      console.log(label+' jackpot-free good samples lost',lost,'of',seeds.length*late.length,lost<=LATE_GOOD_LOSSES?'PASS':'MISS');
-      if (lost>LATE_GOOD_LOSSES) process.exitCode=1;
+      console.log(label+' jackpot-free good samples lost',goodLost,'of',seeds.length*late.length,summary.goodOk?'PASS':'MISS');
+      if (!summary.goodOk) process.exitCode=1;
     }
   }
   if (report.some(r=>r.result==='MISS')) process.exitCode=1;

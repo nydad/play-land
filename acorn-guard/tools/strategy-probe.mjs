@@ -9,6 +9,7 @@ import { coverage, routes } from '../src/sim/world.js';
 import { MAP } from '../src/data/map.js';
 import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
 import { PAD } from '../src/data/constants.js';
+import { STORY_STAGES } from '../src/data/late.js';
 import { PAUSED, checkMonitor, median, parseOptions, runJobs, serveJobs } from './fun-metrics.mjs';
 import { recommendedBuild } from '../src/ui/counters.js';
 
@@ -638,7 +639,7 @@ function summarize(runs, options) {
 
 // The middle of the twenty stages: every control that leans on one thing (one family, one tower, the hero alone, bad sites) has
 // to have failed a stage by here (PT-31). The cap on the run (--chapters) can stop earlier, then the check reads n/a.
-export const MID_STAGE = 10;
+export const MID_STAGE = STORY_STAGES / 2;
 export function strategyChecks(runs, options) {
   const checks = [], end = options.chapters.at(-1);
   function check(policy, name, chapter, predicate, needed = options.seeds, sample = options.seeds) {

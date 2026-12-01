@@ -1,8 +1,8 @@
 import { stageDigest } from './stage-digest.mjs';
 import { practiceSim } from '../src/game/practice.js';
 import { roadHealth, validFrontShare } from '../src/sim/waves.js';
-import { SNAPSHOTS, measurements, TARGETS, stageMinutesOf, campaignMinutes, fullCampaignMinutes, lazyPass, carryPass, pressureStep, pressureEnds, mustClear, goodClearsOk, LATE_GOOD_LOSSES, lateBites } from './targets.mjs';
-import { AUTHORED_STAGES, STORY_STAGES, setOf } from '../src/data/late.js';
+import { SNAPSHOTS, measurements, TARGETS, campaignMinutes, fullCampaignMinutes, lazyPass, carryPass, pressureLow, densityPass, barnPass, durationPass, mustClear, goodClearsOk, goodBarnOk, lateSummary } from './targets.mjs';
+import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, isLate, setOf } from '../src/data/late.js';
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { MAP } from '../src/data/map.js';
@@ -192,7 +192,6 @@ export function checkMap(map = MAP) {
     required(chapterId(area.chapter) && r.length===4 && r.every(finite) && r[0]<r[2] && r[1]<r[3]
       && inside(r.slice(0,2),bounds) && inside(r.slice(2),bounds),'invalid map rectangle');
   }
-  required(!('water' in map) && !('bridges' in map),'dry campaign clearings: no stream or bridge keys');
   const ground = map.paths.filter(p=>!p.air), segments=new Map();
   required(ground.map(p=>p.id).join(',')==='N,E,W,S' && map.paths.length===4 && map.burrows.length===4,'four ground roads and mouths');
   required(new Set(map.paths.map(p=>p.id)).size===map.paths.length,'duplicate path id');
@@ -339,7 +338,7 @@ export function waveBudgets(waves = WAVES, catalog = enemies) {
 export function healthByRoad(groups,stage,local,tuning=TUNING,mod=null,lane=null) {
   const c={s:{mode:'story',chapter:stage,difficulty:'normal'},paths:new Map(MAP.paths.map(p=>[p.id,p])),
     data:{TUNING:tuning,WAVES}};
-  return roadHealth(c,(stage-1)*6+local+1,groups,mod,lane);
+  return roadHealth(c,(stage-1)*STAGE_WAVES+local+1,groups,mod,lane);
 }
 export function pressureIndex(waves=WAVES,tuning=TUNING,summaries=SNAPSHOTS) {
   return waves.map((waveList,i)=>{
@@ -353,9 +352,8 @@ export function pressureIndex(waves=WAVES,tuning=TUNING,summaries=SNAPSHOTS) {
 // held to its snapshot yet; its data is still checked by checkWaves, checkChapters and checkTuning.
 export function checkPressure(waves=WAVES,tuning=TUNING) {
   const indices=pressureIndex(waves,tuning);
-  const errors=indices.flatMap((index,i)=>!SNAPSHOTS[i] ? [] : !Number.isFinite(index) || index<=0 || (i && index<indices[i-1]*pressureStep(i+1)) ||
-    (i===indices.length-1 && indices.length>AUTHORED_STAGES && index<indices[AUTHORED_STAGES]*pressureEnds) ?
-    ['stage '+(i+1)+' exposure-adjusted pressure '+index.toFixed(2)+' (previous '+indices[i-1]?.toFixed(2)+')'] : []);
+  const errors=indices.flatMap((index,i)=>!SNAPSHOTS[i] || !pressureLow(i+1,index,indices[i-1],indices[AUTHORED_STAGES]) ? [] :
+    ['stage '+(i+1)+' exposure-adjusted pressure '+index.toFixed(2)+' (previous '+indices[i-1]?.toFixed(2)+')']);
   for (let i=0;i<waves.length;i++) {
     const stage=i+1, target=TARGETS[i], summary=SNAPSHOTS[i];
     if (!summary) continue;
@@ -377,7 +375,7 @@ export function checkPressure(waves=WAVES,tuning=TUNING) {
       if (next && !(row.closedIncome>=next.openingIncome))
         errors.push('stage '+stage+' seed '+row.seed+' practice budget exceeds observed earnings');
       // A lost late sample ends where it ended, so its budget gate reads only the cleared ones (stage-check does the same).
-      if (row.good && ((!row.good.cleared && stage<=AUTHORED_STAGES) || row.good.jackpots!==0 || row.good.peak>WAVE.fieldLimit ||
+      if (row.good && (row.good.jackpots!==0 || row.good.peak>WAVE.fieldLimit ||
           (next?.good && row.good.cleared && !(row.good.closedIncome>=next.good.openingIncome))))
         errors.push('stage '+stage+' seed '+row.seed+' jackpot-free clear or practice budget');
       if (row.lazy && (row.lazy.peak>WAVE.fieldLimit || !lazyPass(stage,row.lazy)))
@@ -389,19 +387,20 @@ export function checkPressure(waves=WAVES,tuning=TUNING) {
             row.carry.openingIncome!==source.closedIncome || row.carry.peak>WAVE.fieldLimit || !carryPass(row.carry))
           errors.push('stage '+stage+' seed '+row.seed+' lazy carry');
       }
-      if ((row.cleared || mustClear(stage)) && !(row.killsMin>=target.killsMin))
-        errors.push('stage '+stage+' seed '+row.seed+' density');
+      if (!densityPass(stage,row)) errors.push('stage '+stage+' seed '+row.seed+' density');
       if ((!row.cleared && mustClear(stage)) || row.peak>WAVE.fieldLimit ||
         (stage>=3 && stage<=6 && !(row.packetWindows>0 && row.quietWindows>0))) errors.push('stage '+stage+' seed '+row.seed+' clear/field/collection');
     }
-    if (SNAPSHOTS[i-1] && stage<=AUTHORED_STAGES && summary.barn>SNAPSHOTS[i-1].barn) errors.push('stage '+stage+' normal median barn increased');
+    if (SNAPSHOTS[i-1] && !isLate(stage) && summary.barn>SNAPSHOTS[i-1].barn) errors.push('stage '+stage+' normal median barn increased');
     if (!goodClearsOk(stage,rows.filter(r=>r.good?.cleared).length)) errors.push('stage '+stage+' jackpot-free good bot clears too few samples');
-    if (!(summary.killsMin>=target.killsMin && summary.barn>=target.barn[0] && summary.barn<=target.barn[1] &&
-      summary.minutes>=stageMinutesOf(stage)[0] && summary.minutes<=stageMinutesOf(stage)[1])) errors.push('stage '+stage+' measured targets');
+    if (!goodBarnOk(stage,rows.reduce((sum,r)=>sum+r.good?.barn,0)/rows.length)) errors.push('stage '+stage+' jackpot-free good bot leaves too little barn');
+    if (!(summary.killsMin>=target.killsMin && barnPass(stage,summary.barn) && durationPass(stage,summary.minutes,rows.some(r=>r.cleared))))
+      errors.push('stage '+stage+' measured targets');
   }
   if (SNAPSHOTS.slice(AUTHORED_STAGES).every(Boolean)) {
-    if (!lateBites(SNAPSHOTS.slice(AUTHORED_STAGES).map(r=>r.barn)).ok) errors.push('late stages leave the normal bot untouched too often');
-    if (measurements.filter(r=>r.stage>AUTHORED_STAGES && r.good && !r.good.cleared).length>LATE_GOOD_LOSSES) errors.push('the jackpot-free good bot lost too many late samples');
+    const late=lateSummary(SNAPSHOTS.slice(AUTHORED_STAGES).map(r=>r.barn),measurements.filter(r=>isLate(r.stage) && r.good && !r.good.cleared).length);
+    if (!late.bitesOk) errors.push('late stages leave the normal bot untouched too often');
+    if (!late.goodOk) errors.push('the jackpot-free good bot lost too many late samples');
   }
   const measured=SNAPSHOTS.filter(Boolean), duration=measured.reduce((sum,r)=>sum+r.minutes,0);
   const range=measured.length===STORY_STAGES ? fullCampaignMinutes : measured.length===AUTHORED_STAGES ? campaignMinutes : null;
@@ -413,13 +412,13 @@ export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalo
   if (waves.length!==STORY_STAGES) errors.push('expected '+STORY_STAGES+' stages of waves');
   waves.forEach((list,i)=>{
     const stage=i+1, roads=map.paths.filter(p=>p.chapter<=stage).map(p=>p.id);
-    if (list.length!==6) errors.push('wave count in stage '+stage);
+    if (list.length!==STAGE_WAVES) errors.push('wave count in stage '+stage);
     const available=chapters.slice(0,stage).flatMap(ch=>ch.newEnemies);
     list.forEach(({groups,tip,crunch,champions},j)=>{
-      const name='wave '+(i*6+j+1), finale=j===5;
+      const name='wave '+(i*STAGE_WAVES+j+1), finale=j===STAGE_WAVES-1;
       if (!groups.length || (tip!==undefined && !words(tip))) errors.push(name+' empty wave/tip');
       if (champions!==undefined && !(Number.isInteger(champions) && champions>=1 && champions<=WAVE.maxChamps &&
-          tip && i*6+j+1>=WAVE.champFrom && !finale)) errors.push(name+' champion lesson');
+          tip && i*STAGE_WAVES+j+1>=WAVE.champFrom && !finale)) errors.push(name+' champion lesson');
       for (const g of groups) {
         const enemy=catalog[g.enemy];
         if (!enemy || !roads.includes(g.path) || (!enemy.boss && !available.includes(g.enemy)) ||

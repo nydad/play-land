@@ -65,7 +65,7 @@
 
 ### 모델 `src/art`
 
-모든 모델을 코드로 깎는다. `palette.js`(색 한곳), `geo.js`·`rig.js`(정점 색·합치기·리그 캐시, 같은 모델은 지오메트리·재질 공유), `hero.js`, `enemies.js`, `bosses.js`, `towers.js`·`tower-details.js`, `village.js`(곳간·패드·터), `props.js`(나무·버섯·오두막·무대…), `items.js`(탄·낙엽 덫 더미·도토리·보급 바구니), `details.js`. `art.html` + `src/artgallery.js`는 개발용 모델 갤러리다.
+모든 모델을 코드로 깎는다. `palette.js`(색 한곳), `geo.js`·`rig.js`(정점 색·합치기·리그 캐시, 같은 모델은 지오메트리·재질 공유), `hero.js`(대장 하나에 레벨·눈·피버 모습이 관절로 달려 있고 `update`가 관절 크기 0/1로 켠다. 그리는 횟수는 그대로), `enemies.js`, `bosses.js`, `towers.js`·`tower-details.js`, `village.js`(곳간·패드·터), `props.js`(나무·버섯·오두막·무대…), `items.js`(탄·낙엽 덫 더미·도토리·보급 바구니), `details.js`. `art.html` + `src/artgallery.js`는 개발용 모델 갤러리다(대장은 레벨 1·5·10·15·20의 다섯 모습과 겨울·눈모자·피버·진화 순간을 보여 준다). 대장의 모습은 보기뿐이라 시뮬레이션·저장·스냅숏 해시에 닿지 않는다(`s.hero.stage`는 원래 있던 값이다).
 
 ### 소리 `src/audio`
 

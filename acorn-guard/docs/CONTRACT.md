@@ -257,7 +257,7 @@ Every event has `type`. Positions are world meters. Order inside a batch = order
 | `reject` | `cmd, reason` (when a command was rejected — UI shows the right toast) |
 | `rush` | `id` — once, when an animal starts its barn rush (§20.5) |
 | `honey` | `x, z, r, hits, boss, effective` (§20.16, D11) |
-| `heroEvolve` | `stage` (1–4, §20.17) |
+| `heroEvolve` | `stage` (1–4, §20.17). 3.1.3: the view bursts stars and the hero pops its new look (§8); the UI toast says what the hero now wears (`src/ui/hero-looks.js`) |
 
 ## 7. Commands (`sim.cmd({ type, … })`)
 
@@ -298,8 +298,9 @@ export function makeProjectileGeometry(kind): BufferGeometry;          // §5 ki
 export function makeCrate(): Rig;
 ```
 `Rig = { root: THREE.Group, parts: { [name]: THREE.Object3D }, update(dt, params) }`.
+- **Hero looks (3.1.3).** `heroStage` (0–4, `s.hero.stage`: hero levels 1, 5, 10, 15, 20), `winter` (snow weather: `snowing(s)` in `view/weather.js`, stages 5+ and the endless forest), `snowCap` (the last stage, `isFinal(s.chapter)`) and `fever` are optional and default to the plain level 1 hero. The hero is still one skinned mesh on the shared enamel material (draw calls unchanged); the looks are parts on extra joints (`scarfBlue`, `scarfRed`, `scarfRedTail`, `medal`, `plate`, `crest`, `cape`, `capeHem`, `crown`, `snowCap`, `muffL`, `muffR`, `tipGlow`) that `update` shows or hides by joint scale (1 / 0, a hidden joint collapses its vertices), writing scalars only. A stage reached while the hero is on show (`heroStage` rises) pops its parts in (0 → 1 with a small overshoot, 0.55 s), raises both arms for 1.3 s and hops once; a rig that first sees a stage (a loaded game) just shows it. `parts.tipGlow` scales 0 → 1 with the fever (and a slow twinkle at stage 4), so the view reads `parts.tipGlow.scale.x` for its halo. Param names are unique to the hero because `Village.params` is one object shared by every rig.
 - Draw-call budget: tower rig ≤ 3 meshes (merged static body, head, optional emissive/transparent), boss ≤ 5, hero ≤ 6, barn ≤ 6. Enemies are instanced by the view.
-- `makeHero().update(dt, { speed, throwT, cheering, onPad, t })`, `makeTower().update(dt, { yaw, fireT, active, stunned, disabled, heat, t })` (must expose `parts.head`, `parts.muzzle`), `makeBoss().update(dt, { speed, ability, abilityT, hpFrac, flying, hitT, t })`, `makeBarn().update(dt, { hpFrac, hitT, t })`.
+- `makeHero().update(dt, { speed, throwT, cheering, onPad, t, heroStage, winter, snowCap, fever })`, `makeTower().update(dt, { yaw, fireT, active, stunned, disabled, heat, t })` (must expose `parts.head`, `parts.muzzle`), `makeBoss().update(dt, { speed, ability, abilityT, hpFrac, flying, hitT, t })`, `makeBarn().update(dt, { hpFrac, hitT, t })`.
 
 ## 9. View API (`src/view/index.js`)
 

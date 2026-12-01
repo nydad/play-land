@@ -8,8 +8,9 @@ import { el,visible,flag,label } from './dom.js';
 import { mapBackground, road } from './minimap-background.js';
 import { makePointers, measureKeepOut, edgeSpot } from './pointers.js';
 import { makePan } from './pan.js';
+import { DisableBook } from '../view/disable-looks.js';
 
-export function makeMap(canvas) {
+export function makeMap(canvas, book=new DisableBook()) {
   // Draw the terrain once per chapter. Fixed internal resolution is crisp at both HUD sizes.
   canvas.width=canvas.height=256;
   const ctx=canvas.getContext('2d');
@@ -82,7 +83,10 @@ export function makeMap(canvas) {
     // A tower kind without a map colour yet (a new tower) still shows (an unset fillStyle keeps the last one).
     for(const group of byFamily.values()) group.length=0;
     for(const t of s.towers) {
-      if(towerWarning(s.bosses,t)) point(t.x,t.z,4*u,'#ffba5a','#5e2a12');
+      // v3.1.2: a tower a boss is about to stop, and one it has stopped, wear that boss's colour on the map.
+      const warning=towerWarning(s.bosses,t);
+      if(warning) point(t.x,t.z,4*u,book.warningLook(s.bosses,warning).css,'#2a1a10');
+      else if(t.stunned>0 || t.disabled>0) point(t.x,t.z,3.4*u,book.stateOf(t).css,'#2a1a10');
       if(!byFamily.has(t.type)) byFamily.set(t.type,[]);
       byFamily.get(t.type).push(t);
     }
@@ -118,7 +122,7 @@ const HILL_ICON='<svg class="ag-icon" viewBox="0 0 40 40" aria-hidden="true" foc
   '<path d="M3 35q2-14 17-15 15 1 17 15z" fill="#93a659" stroke="#3a291f" stroke-width="2"/>'+
   '<path d="M6 30h28" stroke="#c2c1b1" stroke-width="4"/><path d="M6 30h28" stroke="#757f84" stroke-width="1.2" stroke-dasharray="4 3"/>'+
   '<path d="M25 20V4" stroke="#3a291f" stroke-width="2.2"/><path d="m25 4 10 3.5L25 11z" fill="#e2553f" stroke="#3a291f" stroke-width="1.6"/></svg>';
-export function makeWorld(layer, tray, safe, project) {
+export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
   const pixels=[];
   const tags=[], pins=[], alerts=[], near=[], targets=[], towerMap=new Map(), fields=[], fieldTags=[];
   // The HUD controls edge arrows keep clear of, and the edge spots taken this frame.
@@ -198,9 +202,12 @@ export function makeWorld(layer, tray, safe, project) {
       towerMap.set(t.id,t);
       const warning=towerWarning(s.bosses,t);
       if(warning) {
-        targets.push({obj:t,art:'target',y:3.6,near:true,caption:Math.max(1,Math.ceil(warning.remaining-1e-9))+(warning.towerIds?'초 뒤 묻혀요':'초 뒤 멈춰요')});
+        const look=book.warningLook(s.bosses,warning);
+        targets.push({obj:t,art:'target',y:3.6,near:true,look,caption:Math.max(1,Math.ceil(warning.remaining-1e-9))+'초 뒤 '+look.verb});
       } else if(t.stunned>0 || t.disabled>0) {
-        targets.push({obj:t,art:'warn',y:3,near:(t.x-s.hero.x)**2+(t.z-s.hero.z)**2<=196,caption:t.disabled?'곁에서 파내기':'!'});
+        // v3.1.2: the bubble over a stopped tower is its boss's colour and says what to do.
+        const look=book.stateOf(t);
+        targets.push({obj:t,art:'warn',y:3,near:(t.x-s.hero.x)**2+(t.z-s.hero.z)**2<=196,look,caption:look.fix});
       }
     }
     for(const p of s.plots) {
@@ -308,8 +315,14 @@ export function makeWorld(layer, tray, safe, project) {
             pan.append(bubble);alerts[warnings]=bubble;
           }
           label(bubble.firstChild,target.caption);
-          flag(bubble.firstChild,'burial',target.caption!=='!' && target.art!=='crate');
+          flag(bubble.firstChild,'burial',target.art!=='crate');
           flag(bubble.firstChild,'crate',target.art==='crate');
+          const color=target.look?.css ?? '';
+          if(bubble.firstChild._agColor!==color) {
+            bubble.firstChild._agColor=color;
+            bubble.firstChild.style.setProperty('--alert',color);
+            bubble.firstChild.style.setProperty('--alert-ink',target.look?.ink ?? '');
+          }
           flag(bubble.firstChild,'late',!!target.late);
           visible(bubble,true);put(bubble,pos.x,pos.y);warnings++;
         }

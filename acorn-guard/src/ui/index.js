@@ -8,6 +8,7 @@ import {icon} from './icons.js';
 import {art,el,label,flag,visible,number,bar} from './dom.js';
 import {makeInput} from './input.js';
 import {makeBossHud} from './boss-hud.js';
+import {DisableBook,DISABLE_LOOK,lookOf} from '../view/disable-looks.js';
 import {makeLuckHud, makeSlot, makeBuffChips, feverFill, feverNotice, modifiers} from './luck.js';
 import {makeStarReels} from './stars.js';
 import {makeClock} from './clock.js';
@@ -43,12 +44,13 @@ const improvements={aura:['응원 반경','m'],slow:['던지기 둔화','%'],tar
 const shortNames={sling:'새총',cannon:'대포',trap:'낙엽 덫',fountain:'분수',hive:'벌집',shroom:'번개 버섯',mirror:'햇살 거울'};
 // A tower without a short name (a new family) is called by its data name.
 const towerName=f=>shortNames[f] ?? TOWERS[f]?.name ?? f;
-// v2.1 boss gimmicks that stop towers, said the first time in each fight (the horn wakes them at once).
-const stunLines={
-  boar:a=>['멧돼지가 돌진해요!',a.roarRadius+'m 안 초소가 멈춰요 · 곁에 가서 깨워요'],
-  crowking:a=>['까마귀 왕이 울어요!',a.screechRadius+'m 안 초소가 '+a.stun+'초 멈춰요 · 응원 나팔로 깨워요'],
-  kingbeetle:a=>['껍데기가 깨지며 충격파!',a.shock+'m 안 초소가 '+a.stun+'초 멈춰요 · 응원 나팔로 깨워요'],
-};
+// v2.1 boss gimmicks that stop towers, said the first time in each fight (the horn wakes them at once). v3.1.2: the line
+// names the colour of the towers that stop (view/disable-looks.js), and the bear says it too.
+function stunLine(id,a) {
+  const look=lookOf(id,'stun'), radius=a.roarRadius ?? a.screechRadius ?? a.shock;
+  return [look.title,(radius ? radius+'m 안 ' : '')+look.name+' 초소가 '+a.stun+'초 멈춰요 · 곁에 가서 깨워요'];
+}
+const stunBoss=id=>!!(ENEMIES[id]?.ability?.stun && DISABLE_LOOK[id]?.stun);
 // Their later roars are a screech and a shock, not a roar.
 const roarWords={crowking:'울어요',kingbeetle:'충격파를 보내요'};
 const honeyCooldown=K.HONEY?.cooldown ?? K.HONEY?.cd ?? K.HERO?.honeyCd ?? 10;
@@ -118,7 +120,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const waveHints=makeWaveHints(find('context'),preview,find('lesson'));
   const eventArt=eventBox.firstChild,eventTitle=eventBox.querySelector('b'),eventDesc=eventBox.querySelector('small');
   const bossHud=makeBossHud(boss,find('boss-hp'));
-  const drawMap=makeMap(map.querySelector('canvas')),world=makeWorld(find('world'),trayNode,find('safe'),worldToScreen);
+  // v3.1.2: which look each stopped tower wears (the bubble and the minimap use it), fed by the same events as the view's.
+  const disableBook=new DisableBook();
+  const drawMap=makeMap(map.querySelector('canvas'),disableBook),world=makeWorld(find('world'),trayNode,find('safe'),worldToScreen,disableBook);
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   // v2.1 review: on an upright phone the hero skills sit in a row above the open build sheet (style.css). The sheet
   // opening, closing or changing height used to move them at once while it slid: they snapped between the corner
@@ -348,7 +352,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     setOverview(false);
     if(simRef!==getSim()) {cheerShown=false;openingTipShown=false;rushShown=false;}
     // A retry or a load starts the fight again: its gimmicks are told again.
-    gimmicksSaid.clear();
+    gimmicksSaid.clear();disableBook.clear();
     generation=live?.gen;simRef=getSim();lastPad=null;nextAbilityToast=0;
     clock.reset();bossPhase=null;recommended=null;
     if(live) mvp.reset(live,reason,getSim().checkpoints);
@@ -518,22 +522,28 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const id=b?.type || live.enemies.find(n=>n.id===e.id)?.type || CHAPTERS[live.chapter-1].boss;
         if(e.ability==='intro') {
           bossHud.start(e.id);clock.lap('boss');clock.force('hud');
-        } else if(e.ability==='roar' && stunLines[id] && firstTime(e.id,'roar')) {
-          // v2.1: the crow king's screech and the king beetle's shock stop the towers near them.
-          const [title,desc]=stunLines[id](ENEMIES[id].ability);
+        } else if(e.ability==='roar' && stunBoss(id) && firstTime(e.id,'roar')) {
+          // v2.1: the crow king's screech and the king beetle's shock stop the towers near them. v3.1.2: so does the bear's roar.
+          const [title,desc]=stunLine(id,ENEMIES[id].ability);
           nextAbilityToast=performance.now()+6000;
           enqueue(title,desc,id,'boss',{duration:2800,ttl:8000});
+        } else if(e.ability==='enrage' && id==='bear') {
+          // v3.1.2: below 30% health the bear speeds up and calls an ant swarm every 8 seconds (the view glows red).
+          nextAbilityToast=performance.now()+6000;
+          enqueue('곰이 화났어요!','개미 떼가 몰려와요 · 곰이 빨라졌어요',id,'boss',{duration:2800,ttl:8000});
         } else if(abilities[e.ability] && (phaseAbilities.has(e.ability) || performance.now()>=nextAbilityToast)) {
           nextAbilityToast=performance.now()+6000;
           enqueue(e.ability==='roar' && roarWords[id] || abilities[e.ability],'',id,'ability');
         }
         haptic(38);break;
       }
+      case 'spawn':disableBook.see(e);break;
+      case 'stun':disableBook.note(e,live.bosses);break;
       case 'disable': {
-        const boss=live.bosses.find(b=>b.id===e.by);
-        if(boss && firstTime(e.by,'burial')) enqueue('초소가 흙에 묻혔어요!',
-          '곁에 '+K.HERO.wakeTime+'초 서서 파내요'+(live.chapter>=K.SKILL_CHAPTER.rally?' · 응원 나팔은 모두 깨워요':''),
-          boss.type,'boss',{duration:2600,ttl:2600});
+        const look=disableBook.note(e,live.bosses), type=disableBook.typeOf(e.by,live.bosses);
+        if(type && firstTime(e.by,'burial')) enqueue(look.title || '초소가 묻혔어요!',
+          look.name+' 초소 곁에 '+K.HERO.wakeTime+'초 서서 '+(look.accent==='ice'?'깨요':'파내요')+(live.chapter>=K.SKILL_CHAPTER.rally?' · 응원 나팔은 모두 깨워요':''),
+          type,'boss',{duration:2600,ttl:2600});
         break;
       }
       // v2.1: at half health the mole king sends moles down another road. Said once per fight.

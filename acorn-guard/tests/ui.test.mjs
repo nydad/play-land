@@ -34,7 +34,7 @@ class Element extends EventTarget {
     this.dataset={};
     this.attrs=new Map();
     this.className='';
-    this.style={setProperty() {}};
+    this.style={setProperty(name,value) { this[name]=value; }};
     this.classList={
       contains:name=>this.className.split(' ').includes(name),
       add:(...names)=>{ this.className+=' '+names.join(' '); },
@@ -266,6 +266,8 @@ test('the boss banner stays visible while a card holds the field and tracks the 
   hud.start();hud.update(s,0);
   assert.equal(banner.hidden,false);assert.equal(pill.hidden,true);
   assert.equal(title.textContent,'두더지 왕');assert.match(rule.textContent,/2초/);
+  // v3.1.2: the banner and its rule wear the colour of what the boss does (the mole king buries: earth brown).
+  assert.equal(banner.style['--boss-color'],'#b8814a');assert.match(rule.textContent,/흙갈색 초소 곁으로/);
   hud.update(s,0);
   assert.equal(banner.hidden,false);
   s.phase='wave';mole.burial=null;hud.update(s,2.1);
@@ -274,6 +276,7 @@ test('the boss banner stays visible while a card holds the field and tracks the 
   s.bosses[0].stunWarnings=[stun];
   hud.update(s,0);
   assert.equal(banner.hidden,false);assert.match(rule.textContent,/초소가 멈춰요.*2초/);
+  assert.equal(banner.style['--boss-color'],'#ff5c5c');assert.match(rule.textContent,/빨간 원 안의 초소가 멈춰요/);
   assert.equal(towerWarning(s.bosses,{x:6,z:0}),stun);
   assert.equal(towerWarning(s.bosses,{x:6.01,z:0}),null);
   hud.reset();assert.equal(pill.hidden,true);

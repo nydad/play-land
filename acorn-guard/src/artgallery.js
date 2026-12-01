@@ -80,10 +80,10 @@ function pageFor(id) {
     Object.assign(page,{cols:5,dx:1.5,dz:2,pitch:.27});
     // 3.1.3: the five looks by hero level (stage 0 to 4 at levels 1, 5, 10, 15, 20), then winter and the moving looks.
     for(const [stage,name] of heroLooks.entries()) add(art.makeHero(),name,1,{heroStage:stage},-.56);
-    add(art.makeHero(),'겨울 귀마개',1,{heroStage:2,winter:true},-.56);
-    add(art.makeHero(),'20스테이지 눈 모자',1,{heroStage:4,winter:true,snowCap:true},-.56);
-    add(art.makeHero(),'뒷모습 망토',1,{heroStage:3,speed:5.8},2.7,(state,t)=>{state.throwT=t%1.5;});
-    add(art.makeHero(),'피버 꼬리 빛',1,{heroStage:4,fever:true},-1.1);
+    add(art.makeHero(),'귀마개',1,{heroStage:2,winter:true},-.56);
+    add(art.makeHero(),'눈 모자',1,{heroStage:4,winter:true,snowCap:true},-.56);
+    add(art.makeHero(),'뒤 망토',1,{heroStage:3,speed:5.8},2.7,(state,t)=>{state.throwT=t%1.5;});
+    add(art.makeHero(),'피버 꼬리',1,{heroStage:4,fever:true},-1.1);
     // Evolution moment: every three seconds the next look pops on, both arms go up and the hero hops.
     add(art.makeHero(),'진화 순간',1,{heroStage:1},.34,(state,t)=>{state.heroStage=1+Math.floor(t/3)%4;});
   } else if(section==='enemies'){

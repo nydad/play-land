@@ -30,6 +30,8 @@
     footer { display:flex; justify-content:space-between; gap:10px; padding:8px clamp(14px,3vw,50px); font-size:12px; background:#fbefd8; color:#695740; border-top:1px solid #a79870; }
     #status { position:absolute; inset:45% 0 auto; text-align:center; pointer-events:none; }
     @media(max-width:650px){ header {padding:9px 12px 6px;gap:6px;} nav button {padding:5px 9px;font-size:12px;} footer{font-size:10px;} .label{padding:1px 5px;} }
+    /* A phone held sideways (740x360): five labels in a row need the narrow pill, and the footer is a bar of its own. */
+    @media(max-height:420px){ .label{padding:0 5px 1px;font-size:11px;} footer{padding-top:5px;padding-bottom:5px;} }
   </style>
 </head>
 <body>

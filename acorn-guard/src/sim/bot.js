@@ -48,12 +48,18 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   };
   const canBuild=option=>option?.covers && !option.locked;
   // Probe control `sites:'worst'` (3.0.12): the same towers in the same order, but each planned seat goes to the legal site
-  // that covers the least road, one that touches no merge before one that does. Seats are handed out once and kept.
-  const seats=new Map();
+  // that covers the least road, one that touches no merge before one that does. Seats are handed out once and kept. A scan that
+  // found no legal site is remembered with what decides legality (free sites, stage, reload, the perks and buff that set a tower's
+  // reach) and not repeated until one of them changes.
+  const seats=new Map(), missed=new Map();
+  const legality=()=>[s.gen,s.chapter,s.buffs.range,s.perks.owned.map(o=>o.id+':'+o.stacks).join(),
+    s.plots.filter(p=>p.open && !p.towerId).map(p=>p.id).join()].join('/');
   function seatFor(id,planned) {
     if (sites!=='worst') return id;
     if (seats.has(id)) return seats.get(id);
-    const family=F(planned), taken=new Set(seats.values());
+    const family=F(planned), key=id+'/'+family;
+    if (missed.has(key) && missed.get(key)===legality()) return id;
+    const taken=new Set(seats.values());
     let best=null, least=Infinity;
     for (const p of s.plots) {
       if (!p.open || p.towerId || taken.has(p.id)) continue;
@@ -62,7 +68,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       const cover=(option.placement.shared.length?1000:0)+option.placement.unique;
       if (cover<least) { best=p.id; least=cover; }
     }
-    if (best) seats.set(id,best);
+    if (best) seats.set(id,best); else missed.set(key,legality());
     return best ?? id;
   }
   function pick(id,planned) {

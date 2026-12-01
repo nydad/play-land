@@ -29,7 +29,7 @@
 | `index.js` | `createSim`(새 판·끝없는 숲·저장본에서), `step`, `cmd`, `drainEvents`, `save`, `towerInfo`, `buildOptions`, `recommendPlotId`, `todo`. 틱 차례(CONTRACT §13.1)를 돈다 |
 | `world.js` | 상태 만들기, 씨앗 난수, 지도 런타임(열린 땅·길·터), 걷기 판정 |
 | `waves.js` | 굴별 무리 출현, 다음 웨이브 변형 예고, 겹쳐 부르기·자동 출발과 보너스, 장 흐름·끝없는 숲 무리 만들기 |
-| `enemies.js` | 길 따라 걷기, 느림·젖음·껍질·굴리기·회복·두더지 박자·뒤집힘 등 적 상태, 보스 기술과 체력 문턱 |
+| `enemies.js` | 길 따라 걷기, 느림·젖음·껍질·굴리기·회복·두더지 박자·뒤집힘 등 적 상태, 갑옷 변종(`plated`)과 그림자 단계의 흐려짐(`blur`), 보스 기술과 체력 문턱 |
 | `towers.js` | 초소 능력치·응원·깨우기, 버튼 결제·갈래 구매, Lv5·유료 별 룰렛과 계열별 보정, 짓기·갈래 카드와 추천 터에 쓸 값 |
 | `combat.js` | 겨냥과 공격, 탄 이동·폭발·연쇄·독, 낙엽 덫 깔기·터지기(`s.traps`), 치명타와 숨은 적의 범위 피해, 솔방울 폭격 |
 | `economy.js` | 처치와 곳간 피해 판정, 도토리의 생성·합치기·자석·도둑, 대박과 보급 슬롯 보상 |
@@ -41,7 +41,7 @@
 
 ### 자료 `src/data`
 
-`towers.js`(초소 8종 × 단계·갈래, 값표), `enemies.js`(적·보스, 변신하는 적의 새끼 `TRANSFORMS`, 떼 몸집 `FODDER`, 날 수 있는지 `flies`), `constants.js`(조정값 한곳), `map.js`(지도·길·터·장식, 고정 씨앗으로 장식을 흩뿌림), `waves.js`(20×6웨이브), `chapters.js`, `late.js`(스테이지 9~20의 규칙: 체력 1 + 0.24d + 0.0133d² 배 · 걸음 · 마릿수, 스테이지 5·6·7의 웨이브 묶음을 돌려 쓰고 20은 곰의 8. 스테이지당 웨이브 수 `STAGE_WAVES`도 여기 한 곳), `perks.js`(카드와 대체 카드), `road-cues.js`(길의 이름 `ROAD_SIDES`·색 — 길 이름은 이 표 하나에서 읽는다), `text.js`(이야기·적 소개·팁·하는 법), `tuning.js`(밸런스 도구가 고쳐 쓰는 배율).
+`towers.js`(초소 8종 × 단계·갈래, 값표), `enemies.js`(적·보스, 변신하는 적의 새끼 `TRANSFORMS`, 떼 몸집 `FODDER`, 날 수 있는지 `flies`, 색 단계 `TIERS` 7칸과 늦은 색의 스테이지 `LATE_TIERS`, 갑옷 변종 `PLATED`·전투개미 분대 `SQUADS`의 비율), `constants.js`(조정값 한곳), `map.js`(지도·길·터·장식, 고정 씨앗으로 장식을 흩뿌림), `waves.js`(20×6웨이브), `chapters.js`, `late.js`(스테이지 9~20의 규칙: 체력 1 + 0.24d + 0.0133d² 배 · 걸음 · 마릿수, 스테이지 5·6·7의 웨이브 묶음을 돌려 쓰고 20은 곰의 8. 스테이지당 웨이브 수 `STAGE_WAVES`도 여기 한 곳), `perks.js`(카드와 대체 카드), `road-cues.js`(길의 이름 `ROAD_SIDES`·색 — 길 이름은 이 표 하나에서 읽는다), `text.js`(이야기·적 소개·팁·하는 법), `tuning.js`(밸런스 도구가 고쳐 쓰는 배율).
 
 ### 그림 `src/view`
 
@@ -51,7 +51,7 @@
 | `renderer.js` `lighting.js` `postfx.js` | 렌더러, 가을 오후 빛, 후처리(잉크 외곽선·n8ao·블룸·톤매핑·SMAA)와 자동 화질 조절 |
 | `camera.js` | 수비대장 따라가기, 숲 전체 보기, 장 열림 투어, 보스 비추기, 흔들림 |
 | `terrain.js` `village.js` | 땅(풀·흙길 그림), 장식·울타리·곳간·터·추천 고리, 장 열림 연출 |
-| `enemies.js` `instances.js` `rig-parts.js` `art.js` `portable.js` | 적 인스턴싱(번쩍임·납작·상태 색), 보스·초소·수비대장 리그 연결, 기기 호환 |
+| `enemies.js` `instances.js` `rig-parts.js` `art.js` `portable.js` | 적 인스턴싱(번쩍임·납작·상태 색, 색 단계 코트 6가지와 그림자의 보라 테두리, 갑옷 투구·어깨받이는 왕관처럼 한 층 `plates`), 보스·초소·수비대장 리그 연결, 기기 호환 |
 | `items.js` `effects.js` `numbers.js` `glyphs.js` `feel.js` | 탄·도토리·보급, 폭발·번개·빛줄기·쓰러짐·첫눈·축제, 피해 숫자와 ★N 글자(글자판 사각형, 장면 뒤에 그리기 호출 1번), 타격감 상수 한곳 |
 | `ambient.js` `wind.js` | 마을 다람쥐·새·반딧불·낙엽을 움직인다. 바람 셰이더가 풀과 나무의 뿌리를 고정하고 끝을 흔든다 |
 | `leak-runners.js` `scenery-fade.js` | 곳간을 턴 동물과 보스가 항아리를 들고 달아나는 연출, 수비대장·보스를 가리는 장식 비치게 하기 |

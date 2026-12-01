@@ -417,7 +417,8 @@ test('v2.1 tiers: a species that returns in a later chapter is recoloured, tough
   assert.deepEqual([mouse.tier, mole.tier], [1, 0]);
   assert.ok(Math.abs(mouse.maxHp - Math.min(ENEMIES.mouse.hp * TIERS[1].hp,16*1.45)) < 1e-9);
   assert.ok(Math.abs(mole.maxHp - ENEMIES.mole.hp) < 1e-9);
-  assert.ok(TIERS.every((t, i) => !i || (t.hp > TIERS[i - 1].hp && t.prefix && t.tint !== 0xffffff)));
+  // Each colour is tougher than the one before up to black; the two late colours (v3.1.6) keep black's health and add a trait instead.
+  assert.ok(TIERS.every((t, i) => !i || (t.prefix && t.tint !== 0xffffff && (i <= 4 ? t.hp > TIERS[i - 1].hp : t.hp === TIERS[4].hp))));
 });
 
 test('v2.1 rally horn: every tower attacks faster for RALLY.time, stunned towers wake, and the cooldown holds', () => {

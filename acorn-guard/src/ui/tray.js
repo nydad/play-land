@@ -4,6 +4,7 @@ import {starBonus,symbolOf} from '../sim/luck.js';
 import {isStarTrait,starLine,STAR_RESULT} from '../data/text.js';
 import {roles,roleSpans,strongLine,THREAT_LONG,recommendedBuild} from './counters.js';
 import {byRoad,hillRange,road} from './briefing.js';
+import {AWAKEN_NAME,awakenPromise} from '../data/abilities.js';
 
 const modes=['first','strong','close','last'];
 // Targeting ids stay; the words say what each one means (CONTRACT §20.13).
@@ -101,6 +102,8 @@ function branchCard(c,choose,family,wave) {
   if(family) roleChips(matchups,family,c,c.id);
   b.append(art(c.id),el('b','',c.name),el('small','ag-branch-desc',keepTogether(damage?attackRole(family,c):c.desc)),chips,matchups,
     el('span','ag-branch-output',keepTogether(output)),price);
+  // 3.1.5: the ability a ★5 star awakens in this branch, told before it is picked.
+  if(c.awaken) b.append(el('span','ag-branch-awaken','★'+c.awaken.at+'에서 각성: '+c.awaken.name));
   // Both branches cost the same. The ribbon compares their forecasts.
   if(c.recommended) b.append(el('span','ag-build-ribbon ag-branch-ribbon','추천'));
   return b;
@@ -131,7 +134,7 @@ export function traySite(s) {
 }
 
 export function makeTray(root, getState, command, onBuildPreview, notify, stars=null) {
-  let plotId=null,towerId=null,options=[],info=null,mode='',hold=null,holdSource=null,branchId='',faceKey='',roleKey='';
+  let awakenRow,awakenNow,awakenNext,plotId=null,towerId=null,options=[],info=null,mode='',hold=null,holdSource=null,branchId='',faceKey='',roleKey='';
   let previewKey=null;
   const heading=el('h2','ag-tray-title'), body=el('div','ag-tray-body');
   // Paid stars and lucky damage stars have separate badges.
@@ -256,9 +259,12 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     details=el('div','ag-tower-stats');
     roleLine=el('span','ag-roles');
     starRow=el('span','ag-starups');
+    awakenRow=el('span','ag-awaken');
+    awakenNow=el('b'); awakenNext=el('small');
+    awakenRow.append(awakenNow,awakenNext);
     stageTotals=el('span'); runTotals=el('small','ag-run-total');
     lanesLine=el('small','ag-lanes');
-    details.append(el('b'),stageTotals,runTotals,lanesLine,roleLine,starRow);
+    details.append(el('b'),stageTotals,runTotals,lanesLine,roleLine,starRow,awakenRow);
     const next=el('div','ag-upgrade');
     preview=el('b'); hint=el('small');progress=meter();compare=el('small','ag-compare');
     next.append(preview,progress,hint,compare);summary.append(portrait,details,next);
@@ -442,6 +448,18 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     if(starRow) {
       starChips(starRow,info.starRolls ?? [],stars?.pending(towerId) ?? 0);
       visible(starRow,starRow.childElementCount>0);
+    }
+    // 3.1.5 awakening: the ability the tower has now (gold), and what the next star count unlocks.
+    const aw=info.awaken, awakened=!!aw?.tier;
+    visible(awakenRow,!!aw);
+    if(aw) {
+      const bought=info.level===5 ? info.starLevel : null;
+      label(awakenNow,awakened ? AWAKEN_NAME[aw.tier]+' · '+aw.name : '');
+      visible(awakenNow,awakened);
+      label(awakenNext,awakened ? (aw.next==null ? aw.text : aw.text+' · '+awakenPromise(aw,bought))
+        : (info.level===5 ? '' : '5단계 ') + awakenPromise(aw,bought));
+      awakenRow.title=awakened ? aw.text : aw.nextText;
+      flag(awakenRow,'on',awakened);
     }
     const paying=!choice?.length && info.nextCost>0;
     visible(progress,paying);

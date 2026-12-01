@@ -8,6 +8,7 @@ import { el,visible,flag,label } from './dom.js';
 import { mapBackground, road } from './minimap-background.js';
 import { makePointers, measureKeepOut, edgeSpot } from './pointers.js';
 import { makePan } from './pan.js';
+import { AWAKEN_AT, AWAKEN_NAME, awakenTier } from '../data/abilities.js';
 
 export function makeMap(canvas) {
   // Draw the terrain once per chapter. Fixed internal resolution is crisp at both HUD sizes.
@@ -113,6 +114,9 @@ export function makeMap(canvas) {
 const rotations=Array.from({length:361},(_,i)=>'rotate('+(i-180)+'deg)');
 // Hill labels appear nearby.
 const FIELD_R=4.5;
+// 3.1.5 awakening in a tower's world tag: a star count that awakens ('별 강화 ★5 각성 · 1320') and the state of an awakened one ('★6 각성').
+const awakenNext=n=>n===AWAKEN_AT[0] ? ' '+AWAKEN_NAME[1] : n===AWAKEN_AT[1] ? ' '+AWAKEN_NAME[2] : '';
+const awakenNow=n=>awakenTier(n) ? ' '+AWAKEN_NAME[awakenTier(n)] : '';
 // The 언덕 터 mark: the mound, its stone wall and red pennant, as the 3D plot has them.
 const HILL_ICON='<svg class="ag-icon" viewBox="0 0 40 40" aria-hidden="true" focusable="false" stroke-linejoin="round" stroke-linecap="round">'+
   '<path d="M3 35q2-14 17-15 15 1 17 15z" fill="#93a659" stroke="#3a291f" stroke-width="2"/>'+
@@ -216,7 +220,8 @@ export function makeWorld(layer, tray, safe, project) {
       const close=(p.x-s.hero.x)**2+(p.z-s.hero.z)**2<=16;
       let tag=p.high ? '+ 언덕 터' : '+ 터';
       // Up close show the next purchase. A distant mark shows the paid star count.
-      if(info?.level===5 && info.starCost!=null) tag=close?'별 강화 ★'+(info.starLevel+1)+' · '+info.starDue:'★'+info.starLevel;
+      // 3.1.5: the star that awakens the tower says so, and an awakened tower wears 각성 beside its stars.
+      if(info?.level===5 && info.starCost!=null) tag=close?'별 강화 ★'+(info.starLevel+1)+awakenNext(info.starLevel+1)+' · '+info.starDue:'★'+info.starLevel+awakenNow(info.starLevel);
       else if(info?.level===5) tag='최고 단계';
       else if(info?.branchPending) tag='갈래 선택';
       else if(info) {

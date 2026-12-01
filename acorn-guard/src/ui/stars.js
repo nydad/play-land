@@ -1,4 +1,5 @@
 import {isStarTrait} from '../data/text.js';
+import {AWAKEN_NAME} from '../data/abilities.js';
 import {cachedArt,decimal,el,flag,label,visible,number} from './dom.js';
 
 export const STAR_ICONS={dmg:'ult',rate:'rush',range:'target',crit:'fever',slow:'freeze',refund:'coin',
@@ -20,6 +21,8 @@ const refundText=e=>'도토리 '+number(e.refund)+'개를 돌려받았어요';
 export const starCaption=e=>e.result==='refund' ? refundText(e) : changeText(e.effect);
 export const starDetail=e=>e.jackpot ? refundText(e) :
   e.growth.key!==e.effect?.key ? changeText(e.growth) : '';
+// 3.1.5 awakening: the star that awakens the tower says so ("각성! · 급소 사격: 4발마다 …").
+export const awakenText=e=>e.awaken ? AWAKEN_NAME[e.awaken.tier]+'! '+e.awaken.name+' · '+e.awaken.text : '';
 
 // Visible UI frames keep reading time independent of game speed. A backlog accelerates only the spin.
 export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
@@ -45,11 +48,12 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
     flag(node,'landed',true);
     flag(node,'trait',isStarTrait(current.result));
     flag(node,'jackpot',current.jackpot);
+    flag(node,'awaken',!!current.awaken);
     const milestone=current.star ? '★'+current.star : 'Lv5';
-    const kind=current.jackpot ? '대박!' : isStarTrait(current.result) ? '계열 특성' : '강화';
+    const kind=current.awaken ? AWAKEN_NAME[current.awaken.tier]+'!' : current.jackpot ? '대박!' : isStarTrait(current.result) ? '계열 특성' : '강화';
     label(title,current.name+' · '+milestone+' '+kind);
     label(caption,starCaption(current));
-    label(detail,starDetail(current));
+    label(detail,[awakenText(current),starDetail(current)].filter(Boolean).join(' · '));
     visible(detail,!!detail.textContent);
     onLand?.(current);
   }
@@ -66,7 +70,7 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
       strip.append(reelArt(STAR_ICONS[symbol]).cloneNode(true));
     }
     node.dataset.roll=current.towerId+'-'+current.star;
-    for (const cls of ['jackpot','landed','trait']) flag(node,cls,false);
+    for (const cls of ['jackpot','landed','trait','awaken']) flag(node,cls,false);
     label(title,current.name+' · '+(current.star ? '★'+current.star : 'Lv5'));
     label(caption,'강화 룰렛이 돌아요');
     visible(detail,false);
@@ -122,8 +126,8 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
       const outstanding=[...(current && phase==='spin' ? [current] : []),...queue];
       queue.length=0; finish();
       for (const e of outstanding) {
-        const title=e.name+' · '+(e.star ? '★'+e.star : 'Lv5')+(e.jackpot ? ' 대박!' : '');
-        panel.append(el('p','ag-star-result',[title,starCaption(e),starDetail(e)].filter(Boolean).join(' · ')));
+        const title=e.name+' · '+(e.star ? '★'+e.star : 'Lv5')+(e.jackpot ? ' 대박!' : '')+(e.awaken ? ' '+AWAKEN_NAME[e.awaken.tier]+'!' : '');
+        panel.append(el('p','ag-star-result',[title,starCaption(e),starDetail(e),awakenText(e)].filter(Boolean).join(' · ')));
         onLand?.(e);
       }
     },

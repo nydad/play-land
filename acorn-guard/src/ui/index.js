@@ -199,7 +199,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const gimmicksSaid=new Set();
   // 3.1.8: the surprises told once to this player in this session (an affix's first appearance, the first wanted elite); not saved.
   const surprisesSaid=new Set();
-  let omenShown='';
+  let omenShown='',omenMode=null,omenChapter=0;
   const bossRule=find('boss-rule');
   const notices=[];
   const state=()=>getSim()?.state || s;
@@ -787,6 +787,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   // 3.1.8 the stage's 겨울 징조 as a chip with its icon: its rule is the chip's title and what a tap says.
   function omenHud(live) {
+    if(live.mode===omenMode && live.chapter===omenChapter) return;
+    omenMode=live.mode;omenChapter=live.chapter;
     const omen=live.mode==='story' ? omenOfStage(live.chapter) : null, key=omen?.id ?? '';
     if(key===omenShown) return;
     omenShown=key;

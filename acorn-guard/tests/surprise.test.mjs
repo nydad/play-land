@@ -93,6 +93,9 @@ test('no omen without a late story stage: stages 1-8, endless and a forest that 
   for (const stage of [1, 5, 8]) assert.equal(omenFx(arena(stage)), null);
   const endless = arena(8); endless.s.mode = 'endless';
   assert.equal(omenFx(endless), null);
+  // A run outside the story reads nothing even on a chapter that names an omen.
+  const offStory = arena(12); offStory.s.mode = 'endless';
+  assert.equal(omenFx(offStory), null);
   assert.equal(omenFx(arena(12, { chapters: plain(12) })), null);
   assert.equal(omenFx(arena(12)).id, 'hoarfrost');
   assert.equal(omenFx(arena(20)).id, 'lastwinter');
@@ -315,7 +318,8 @@ test('분열: when it falls three small animals leave it where it stood', () => 
   e.hp = 0; c.deaths.push(e);
   deaths(c);
   const born = c.s.enemies.filter(x => x.hp > 0);
-  assert.equal(born.length, AFFIXES.split.children);
+  assert.equal(born.length, 3);
+  assert.equal(AFFIXES.split.child, 'mouse');
   assert.ok(born.every(x => x.type === AFFIXES.split.child && !x.elite && !x.affix && Math.abs(x.d - 12) < 1e-9));
   assert.equal(c.events.filter(x => x.type === 'split').length, 1);
   assert.ok(c.events.filter(x => x.type === 'spawn').every(x => x.origin === 'split'));

@@ -1303,17 +1303,16 @@ test('bot routes reach opened pads with all 25 compact sites occupied',()=>{
   }
 });
 
-test('navigation uses each map’s bounds and crosses water only on the open bridge',()=>{
-  const map={...MAP, bounds:{minX:80,maxX:100,minZ:0,maxZ:12},
-    regions:[{chapter:1,rect:[80,0,100,12]}], water:[{chapter:1,rect:[88,0,92,12]}],
-    bridges:[{chapter:1,rect:[87,8,93,10]}]};
+test('navigation uses each map’s bounds, and a closed region splits its route',()=>{
+  const map={...MAP, bounds:{minX:80,maxX:100,minZ:0,maxZ:12}, regions:[{chapter:1,rect:[80,0,100,12]}]};
   const s={chapter:1,towers:[],gen:0}, world={data:{MAP:map},s,foot:map.footprint};
   const from={x:84,z:2}, to={x:96,z:2};
-  assert.ok(!walkable(world,90,2) && walkable(world,90,9));
-  const way=navigator(s,map).route(from,to);
-  assert.deepEqual(way.at(-1),to);
-  assert.ok(way.some(p=>p.z>=8));
-  assert.deepEqual(navigator(s,{...map,bridges:[]}).route(from,to),[]);
+  assert.ok(walkable(world,90,2));
+  assert.deepEqual(navigator(s,map).route(from,to).at(-1),to);
+  // Ground outside every open region is not walkable: only a region's far half is reachable once the near half closes.
+  const split={...map,regions:[{chapter:1,rect:[80,0,88,12]},{chapter:1,rect:[92,0,100,12]}]};
+  assert.ok(!walkable({data:{MAP:split},s,foot:map.footprint},90,2));
+  assert.deepEqual(navigator(s,split).route(from,to),[]);
 });
 
 test('identical bot inputs, simulation seeds and commands replay identical state and events',()=>{

@@ -1,4 +1,5 @@
 import { WAVE } from '../data/constants.js';
+import { ROAD_SIDES } from '../data/road-cues.js';
 import { STORY } from '../data/text.js';
 import { TOWERS } from '../data/towers.js';
 import { due, forecastNeeds, options, recommend, recentAirLeak, skyPlot, unanswerable } from './towers.js';
@@ -7,7 +8,6 @@ const coinHint='도토리를 주워요';
 const saveForTrap='두더지가 와요 — 낙엽 덫 값을 모아요';
 const saveForCannon='다음 무리를 막을 밤송이 대포 값을 모아요';
 const counters={cannon:'대포',hive:'벌집',shroom:'번개',mirror:'햇살',sling:'새총',trap:'덫'};
-const groundLane={N:'북쪽',E:'동쪽',W:'서쪽',S:'남쪽'};
 function counterHint(c) {
   const s=c.s;
   const preview=s.wave.preview;
@@ -20,7 +20,7 @@ function counterHint(c) {
   // v2.1: every pad beside the moles' road is taken. Selling one is the way out; say so instead of
   // sending the player to build a leaf trap that cannot reach that road.
   const stuck=unanswerable(c,needs.filter(n=>n.trait==='hidden'))[0];
-  if (stuck && groundLane[stuck.row.pathId]) return groundLane[stuck.row.pathId]+' 길에 빈 터가 없어요 — 초소 하나를 팔고 낙엽 덫을 세워요';
+  if (stuck && ROAD_SIDES[stuck.row.pathId]) return ROAD_SIDES[stuck.row.pathId]+' 길에 빈 터가 없어요 — 초소 하나를 팔고 낙엽 덫을 세워요';
   const pad=c.plotById.get(s.hero.padPlotId);
   const plot=pad && !pad.towerId ? pad : c.plotById.get(recommend(c));
   if (!plot || plot.towerId) {
@@ -58,7 +58,7 @@ function counterHint(c) {
   if (uncovered('hidden') && card.strong.includes('hidden')) {
     const routes=needs.filter(n=>n.trait==='hidden').map(n=>n.row.pathId);
     const reached=routes.find(id=>card.lanes.includes(id));
-    const lane=groundLane[reached ?? routes[0]];
+    const lane=ROAD_SIDES[reached ?? routes[0]];
     // On a hill the trap reaches the road from farther away: name the hill, or the line reads as a mistake.
     // v2.1: only a hill whose trap reaches that road (H1's trap sees the north road, not the east one).
     return '두더지가 와요 — '+(lane ? lane+' 길'+(plot.high && reached ? '이 보이는 언덕에 ' : '에 ') : '')+'낙엽 덫을 세워요';
@@ -99,8 +99,8 @@ function candidates(c) {
   const counter=counterHint(c);
   if (counter) lines.push(counter);
   // v2 surge: name the piled lane while there is still time to grow its towers.
-  if (s.wave.nextMod==='surge' && groundLane[s.wave.nextSurge])
-    lines.push(groundLane[s.wave.nextSurge]+' 길로 몰려와요 — 그 길 초소를 키워요');
+  if (s.wave.nextMod==='surge' && ROAD_SIDES[s.wave.nextSurge])
+    lines.push(ROAD_SIDES[s.wave.nextSurge]+' 길로 몰려와요 — 그 길 초소를 키워요');
   const collect=restingPile(c);
   // A big resting pile is worth a reminder at any time; a small one before the first pickup.
   if (collect && (!s.stats.collected || counter===saveForTrap || counter===saveForCannon || restingPile(c,80)))

@@ -6,7 +6,6 @@ import {number} from './dom.js';
 import * as simPerks from '../sim/perks.js';
 
 const perkById=new Map(PERKS.map(p=>[p.id,p]));
-export const perkInfo=id=>perkById.get(id);
 export function perkCopy(offer,chapter) {
   const card=perkById.get(offer.id) ?? offer;
   const effects=card.effect?.effects ?? [card.effect];
@@ -52,7 +51,7 @@ function one(e,n) {
   }
   return [];
 }
-export function combinedEffect(id,stacks) {
+function combinedEffect(id,stacks) {
   const card=perkById.get(id);
   if(!card) return '';
   return one(card.effect,stacks).filter(Boolean).join(' · ');

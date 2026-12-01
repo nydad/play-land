@@ -1,8 +1,9 @@
 import {CHAPTERS} from '../data/chapters.js';
 import {BURROW_GROWTH} from '../data/burrows.js';
 import {HIGH_GROUND,RALLY,SKILL_CHAPTER} from '../data/constants.js';
-import {ENEMIES,TIERS,tierOf,tierName} from '../data/enemies.js';
+import {ENEMIES,TIERS,TRANSFORMS,tierOf,tierName,withTransform} from '../data/enemies.js';
 import {MAP} from '../data/map.js';
+import {ROAD_SIDES} from '../data/road-cues.js';
 import {BOSS_GIMMICK,ENEMY_COUNTERS,SKILL_BRIEF} from '../data/text.js';
 import {TOWERS} from '../data/towers.js';
 import {WAVES} from '../data/waves.js';
@@ -14,13 +15,12 @@ import {routes,mergeAt,nearestOnRoute} from '../sim/world.js';
 // and lanes that move follow the data.
 // A road is named after the side of the barn its burrow is on. The default camera looks north, so N is
 // the top of the screen: a road chip's arrow points to where its animals come from (↑북 →동 ←서 ↓남).
-export const SIDES={N:'북쪽',E:'동쪽',W:'서쪽',S:'남쪽'};
-const SHORT={N:'북',E:'동',W:'서',S:'남'};
-const ORDER=Object.keys(SIDES);
+const SHORT=Object.fromEntries(Object.entries(ROAD_SIDES).map(([id,name])=>[id,name[0]]));
+const ORDER=Object.keys(ROAD_SIDES);
 const lane=id=>MAP.paths.find(p=>p.id===id);
 // A lane other than the four roads is named after the side of the barn it starts on.
 function sideOf(id) {
-  if(SIDES[id]) return id;
+  if(ROAD_SIDES[id]) return id;
   const p=lane(id);
   if(!p) return '';
   const dx=p.points[0][0]-MAP.barn.x,dz=p.points[0][1]-MAP.barn.z;
@@ -30,7 +30,7 @@ function sideOf(id) {
 // its name ('남쪽 길' with a no-break space: the briefing's boss line left '길' alone on a 320 px phone).
 export function road(id) {
   const side=sideOf(id);
-  return {id,side,short:SHORT[side] ?? id,name:(side ? SIDES[side] : id)+'\u00a0길'};
+  return {id,side,short:SHORT[side] ?? id,name:(side ? ROAD_SIDES[side] : id)+'\u00a0길'};
 }
 function rank(id) {
   const i=ORDER.indexOf(id);
@@ -39,7 +39,7 @@ function rank(id) {
 export const byRoad=(a,b)=>rank(a)-rank(b);
 const inOrder=rows=>rows.sort((a,b)=>byRoad(a.id,b.id));
 // "북쪽·동쪽" for some roads, in compass order.
-export const roadNames=ids=>[...new Set(ids)].sort(byRoad).map(id=>{const side=sideOf(id);return side ? SIDES[side] : id;}).join('·');
+export const roadNames=ids=>[...new Set(ids)].sort(byRoad).map(id=>{const side=sideOf(id);return side ? ROAD_SIDES[side] : id;}).join('·');
 // Korean particles after a word: 은/는, 이/가 depend on whether its last syllable has a final consonant.
 export function batchim(word) {
   const last=String(word).charCodeAt(String(word).length-1);
@@ -63,12 +63,12 @@ export function briefCounter(brief,unlocked) {
   return family && {family,text:[lane,animal.name,bad,good+' 추천'].filter(Boolean).join(' · ')};
 }
 // What a boss does to the defence, in one sentence (text.js, numbers from ENEMIES[].ability).
-export const bossGimmick=id=>BOSS_GIMMICK[id]?.(ENEMIES[id]?.ability ?? {}) ?? '';
+const bossGimmick=id=>BOSS_GIMMICK[id]?.(ENEMIES[id]?.ability ?? {}) ?? '';
 // v2.1 colour tiers among some animals: [{tier,prefix,color,note,ids,names}] from the mildest. A caterpillar
 // brings its butterflies, which wear the same chapter's tier.
 function tiersOf(ids,chapter) {
   const rows=[],all=[...ids];
-  if(all.includes('caterpillar') && !all.includes('butterfly') && ENEMIES.butterfly) all.push('butterfly');
+  for(const id of ids) if(TRANSFORMS[id] && !all.includes(TRANSFORMS[id])) all.push(TRANSFORMS[id]);
   for(const id of all) {
     const tier=tierOf(id,chapter);
     if(!tier) continue;
@@ -142,7 +142,7 @@ export function chapterBrief(chapter) {
         continue;
       }
       r.count+=g.count;
-      for(const id of g.enemy==='caterpillar'?['caterpillar','butterfly']:[g.enemy]) {
+      for(const id of withTransform(g.enemy)) {
         if(!r.ids.includes(id)) r.ids.push(id);
         if(!firstRoad.has(id)) {seen.push(id);firstRoad.set(id,r.name);}
       }
@@ -156,7 +156,7 @@ export function chapterBrief(chapter) {
   const boss=bosses.findLast(b=>b.id===ch.boss) ?? bosses.find(b=>b.last) ?? null;
   const grown=ORDER.find(id=>BURROW_GROWTH.stage[id]===chapter);
   return {
-    growthLine:grown ? SIDES[grown]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.' : '',
+    growthLine:grown ? ROAD_SIDES[grown]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.' : '',
     lateLine:lateLine(chapter),
     roads:list.map(({ids,count,...r})=>({...r,animals:ids.map(face)})),
     animals:seen.map(id=>({...face(id),road:firstRoad.get(id),...matchup(id,unlocked)})),

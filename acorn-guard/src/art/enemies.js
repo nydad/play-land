@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { cached } from './rig.js';
 import { PAL as P } from './palette.js';
-import { group, oval, rod, sweep, leaf, cyl, piece, geometryOf, sides, TAU } from './geo.js';
+import { group, oval, rod, sweep, leaf, piece, geometryOf, sides, TAU } from './geo.js';
 import { face, stamp, cutout, sack, crown } from './details.js';
 
 const blob=(p,c,x,y,z,w,h,d)=>oval(p,c,x,y,z,w,h,d,8,4);

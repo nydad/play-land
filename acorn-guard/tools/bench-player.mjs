@@ -21,30 +21,20 @@
 // part of a frame the CPU throttle slows. On a machine without a GPU WebGL runs on SwiftShader, which shares the
 // cores with the page, so the interval then also contains software rasterisation (the output says which renderer).
 import { chromium } from 'playwright';
-import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { CHROMIUM, GAME, SEEK, observeThree, parseArgs, servePreview } from './bench-common.mjs';
 
-const args = process.argv.slice(2);
-const flags = Object.fromEntries(args.filter(a => a.startsWith('--')).map(a => {
-  const at = a.indexOf('='), k = at < 0 ? a.slice(2) : a.slice(2, at);
-  return [k, at < 0 ? 'true' : a.slice(at + 1)];
-}));
-const [dist, label] = args.filter(a => !a.startsWith('--'));
+const { flags, positional: [dist, label] } = parseArgs(process.argv.slice(2));
 if (!dist || !label) throw Error('Usage: bench-player.mjs <dist> <label> [--devices=phone,desktop] [--stages=3,5,8,14,20] [--reps=3]');
 const devices = (flags.devices ?? 'phone,desktop').split(',');
 const stages = (flags.stages ?? '3,5,8,14,20').split(',').map(Number);
 const reps = Number(flags.reps ?? 3), seed = Number(flags.seed ?? 3), seconds = Number(flags.seconds ?? 10);
-const game = fileURLToPath(new URL('../', import.meta.url));
-const out = resolve(flags.out ?? resolve(game, 'tools/out/player-pass'), label);
+const out = resolve(flags.out ?? resolve(GAME, 'tools/out/player-pass'), label);
 const gpuMode = flags.gpu ?? 'stub';
 const throttle = Number(flags.throttle ?? 4);
-const executablePath = process.env.AG_CHROMIUM || '/opt/pw-browsers/chromium';
-const port = Number(flags.port ?? 5800), url = 'http://127.0.0.1:' + port;
-// Step index (1/30 s each) of the bot's seek per stage and seed, from `node tools/bench-peaks.mjs <stages> <seed>`.
-const SEEK = { 3: { 3:5918 }, 5: { 3:4734 }, 8: { 3:3836 }, 14: { 3:4157 }, 20: { 3:3912 } };
+const port = Number(flags.port ?? 5800);
 for (const ch of stages) if (!SEEK[ch]?.[seed]) throw Error('No seek index for stage ' + ch + ' seed ' + seed + '; run tools/bench-peaks.mjs');
 
 const quantiles = (values, ps = [.5, .95, .99]) => {
@@ -151,19 +141,13 @@ function COUNT_DOM() {
   const anim = Element.prototype.animate; Element.prototype.animate = function (...a) { bump('animate', this); return anim.apply(this, a); };
 }
 
-function kill(child) { try { if (child?.pid) process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ } }
 let server, browser;
 const summaries = [];
 try {
-  if (await fetch(url).then(() => true, () => false)) throw Error('Port ' + port + ' is in use; pass --port=');
   await mkdir(out, { recursive: true });
-  server = spawn('npx', ['--no-install', 'vite', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--outDir', resolve(dist)],
-    { cwd: game, stdio: 'ignore', detached: true });
-  for (let i = 0; !await fetch(url).then(r => r.ok, () => false); i++) {
-    if (i > 150 || server.exitCode !== null) throw Error('Preview failed to start');
-    await wait(200);
-  }
-  browser = await chromium.launch({ executablePath, headless: true, args: ['--ignore-gpu-blocklist'] });
+  server = await servePreview(dist, port);
+  const url = server.url;
+  browser = await chromium.launch({ executablePath: CHROMIUM, headless: true, args: ['--ignore-gpu-blocklist'] });
   for (const device of devices) for (const ch of stages) for (let rep = 0; rep < reps; rep++) {
     const phone = device === 'phone', key = device + '-' + ch + '-r' + (rep + 1);
     const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1720, height: 907 },
@@ -204,9 +188,8 @@ try {
         };
         if (tier !== undefined) set.call(localStorage, 'acorn-guard-tier-3-' + (matchMedia('(pointer: coarse)').matches ? 'mobile' : 'desktop'), JSON.stringify({ rung: tier, at: Date.now() }));
       }, { tier: flags.tier === undefined ? undefined : Number(flags.tier) });
+      await page.addInitScript(observeThree);
       await page.addInitScript(() => {
-        window.__THREE_DEVTOOLS__ = new EventTarget();
-        __THREE_DEVTOOLS__.addEventListener('observe', ({ detail }) => { if (detail.isWebGLRenderer) window.benchRenderer = detail; if (detail.isScene) (window.benchScenes ??= []).push(detail); });
         window.longEntries = [];
         new PerformanceObserver(list => longEntries.push(...list.getEntries().map(e => [e.startTime, e.duration])))
           .observe({ type: 'longtask', buffered: true });
@@ -305,5 +288,5 @@ try {
   }
 } finally {
   await browser?.close().catch(() => {});
-  kill(server);
+  server?.stop();
 }

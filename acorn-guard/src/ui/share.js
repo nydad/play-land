@@ -23,7 +23,7 @@ export const checkAdminPassword = text => String(text ?? '').trim() === ADMIN_PA
 // The pace a run really uses: a saved 2 (or a stale settings object) is 1 unless admin mode is on.
 export const paceOf = settings => settings?.admin === true && settings.pace === 2 ? 2 : 1;
 // The difficulties a shared record may name (v1.0 links and v2.1.0 runs carried one; v2.1.1 plays 보통 only).
-export const DIFFICULTIES = Object.freeze(['easy', 'normal', 'hard']);
+const DIFFICULTIES = Object.freeze(['easy', 'normal', 'hard']);
 export function loadSettings() {
   const saved = readJson(SETTINGS);
   const defaults = { sound:true, music:true, shake:true, flash:true, vibrate:true, quality:'auto', pace:1, admin:false,
@@ -57,7 +57,7 @@ export function clock(seconds) {
 }
 // A shared record names its run's difficulty (d). v1.0 links carried it; v1.1-v2.0 had one difficulty and always
 // wrote 'normal', so their links still load (as 보통). v2.1 writes the run's own again.
-export function validRecord(r) {
+function validRecord(r) {
   return !!r && r.v === 1 && typeof r.n === 'string' && cleanNick(r.n) === r.n && DIFFICULTIES.includes(r.d)
     && Array.isArray(r.t) && r.t.length <= CHAPTERS.length && r.t.every(validRecordSeconds)
     && (r.start===undefined || (Number.isInteger(r.start) && r.start>=1 && r.start<=CHAPTERS.length && r.start+r.t.length-1<=CHAPTERS.length))
@@ -96,8 +96,8 @@ export function recordLink(record, href) {
   return url.href;
 }
 // The Android app serves the game from https://localhost: its record links point at the public page.
-export const PUBLIC_URL = 'https://nydad.github.io/play-land/acorn-guard/';
-export const shareBase = () => globalThis.Capacitor?.isNativePlatform?.() ? PUBLIC_URL : location.href;
+const PUBLIC_URL = 'https://nydad.github.io/play-land/acorn-guard/';
+const shareBase = () => globalThis.Capacitor?.isNativePlatform?.() ? PUBLIC_URL : location.href;
 export async function shareRecord(record, toast) {
   const url = recordLink(record, shareBase());
   if (typeof navigator.share === 'function') {

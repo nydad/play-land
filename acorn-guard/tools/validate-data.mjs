@@ -20,7 +20,9 @@ async function optional(path) {
   const url = new URL(path, import.meta.url);
   return existsSync(url) ? import(url.href) : {};
 }
-const { ENEMIES } = await optional('../src/data/enemies.js');
+const { ENEMIES, TRANSFORMS = {} } = await optional('../src/data/enemies.js');
+// Animals no wave places: the gold toad and what a transforming animal leaves behind.
+const UNPLACED = ['toad', ...Object.values(TRANSFORMS)];
 const { FOOTPRINT, FEVER, HERO, WAVE, HIGH_GROUND, NOMINAL_ENEMY_RADIUS = 0.5 } = await optional('../src/data/constants.js');
 const ROLE_TAGS = ['swarm','fast','armored','flying','hidden','tank'];
 const simStats = (await optional('../src/sim/perks.js')).PERK_STATS
@@ -425,7 +427,7 @@ export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalo
       for (const g of groups) {
         const enemy=catalog[g.enemy];
         if (!enemy || !roads.includes(g.path) || (!enemy.boss && !available.includes(g.enemy)) ||
-          ['toad','butterfly'].includes(g.enemy)) errors.push(name+' illegal route/enemy '+g.path+'/'+g.enemy);
+          UNPLACED.includes(g.enemy)) errors.push(name+' illegal route/enemy '+g.path+'/'+g.enemy);
         if (g.startD!==undefined) errors.push(name+' story startD on '+g.path);
         if (g.minInterval!==undefined && !(finite(g.minInterval) && g.minInterval>0 && g.minInterval<=5))
           errors.push(name+' invalid minInterval on '+g.path);
@@ -459,7 +461,7 @@ export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalo
   });
   const opening=waves[0]?.[0]?.groups??[];
   if (!opening.length || !opening.every(g=>g.enemy==='mouse' && g.path==='N') || !opening.some(g=>g.delay===0)) errors.push('opening mice');
-  for (const id of Object.keys(catalog)) if (!['toad','butterfly'].includes(id) && !seen.has(id)) errors.push('missing enemy '+id);
+  for (const id of Object.keys(catalog)) if (!UNPLACED.includes(id) && !seen.has(id)) errors.push('missing enemy '+id);
   return errors;
 }
 

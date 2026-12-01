@@ -84,7 +84,7 @@ export const MAP = {
   regions: [ { chapter: 1, rect: [minX, minZ, maxX, maxZ] }, … ],
   paths: [ { id: 'N', chapter: 1, air: false, points: [[x,z], …] }, { id: 'E', chapter: 2, air: false, points: [...] }, … ],
   plots: [ { id: 'N1', chapter: 1, x, z, pad: [x,z] }, … ],
-  water: [ { chapter: 3, rect: [...] } ], bridges: [ { chapter: 3, rect: [...] } ],
+  water: [], bridges: [],   // always empty (no stream is drawn or walked around); kept because the stage digest hashes the map
   barricades: [ { chapter: 2, x, z, len, yaw } ],
   burrows: [ { pathId: 'N', x, z, yaw } ],
   decor: [ { kind, x, z, yaw, s, chapter?, until? } ],   // chapter: appears from; until: disappears when that chapter opens
@@ -443,7 +443,7 @@ Luck (all rolls from the deterministic run rng; checkpoint replay must reproduce
 12. **Card reroll**: one free reroll per chapter on the level-up cards (command `reroll`; the cards re-emit). Card rarity odds unchanged.
 
 Compact map:
-13. The whole map is scaled to about 0.72 around the barn so chapter 1 fits roughly 26 × 42 m and later chapters stay proportionally smaller; plots keep every validator rule (nudge them where needed); on a 390×844 portrait screen the start view shows the barn, the lane and at least two plots. The view (terrain, forest walls, water, bridges, decor, village, camera bounds) follows the map data.
+13. The whole map is scaled to about 0.72 around the barn so chapter 1 fits roughly 26 × 42 m and later chapters stay proportionally smaller; plots keep every validator rule (nudge them where needed); on a 390×844 portrait screen the start view shows the barn, the lane and at least two plots. The view (terrain, forest walls, decor, village, camera bounds) follows the map data.
 14. RULES_VERSION bumps again (fever and stars are persisted).
 
 ## 19. v1.1 strategic depth (2026-11-28, fun audit "depth" lens 4/10, every item confirmed by a second verifier)

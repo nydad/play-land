@@ -115,7 +115,7 @@ const traitEffect = {
   chainTargets: n=>'연쇄 대상 +'+n+'마리', beamHeat: n=>'가열 속도 +'+percent(n)+'%',
 };
 export const isStarTrait = key=>Object.hasOwn(traitEffect,key);
-export function starGain(key,value) {
+function starGain(key,value) {
   if (isStarTrait(key)) return STAR_RESULT[key]+' · '+traitEffect[key](Number(value.toFixed(2)));
   return STAR_RESULT[key]+' +'+percent(value)+(key==='crit' || key==='slow' ? '%p' : '%');
 }

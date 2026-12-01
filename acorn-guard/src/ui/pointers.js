@@ -1,6 +1,5 @@
 import { MAP } from '../data/map.js';
-import { roadColor, roadsInPlay } from '../data/road-cues.js';
-import { laneNames } from './luck.js';
+import { ROAD_SIDES, roadColor, roadsInPlay } from '../data/road-cues.js';
 import { el, visible, flag, label } from './dom.js';
 import './pointers.css';
 
@@ -134,7 +133,7 @@ export function makePointers(layer, project, place) {
         node._agRoad = road;
         flag(node, 'road', !!road);
         node.style.setProperty('--road', road ? roadColor(road) : '');
-        label(node.lastChild, road ? (laneNames[road] ?? road).slice(0, 1) : '추천');
+        label(node.lastChild, road ? (ROAD_SIDES[road] ?? road).slice(0, 1) : '추천');
       }
       place(node, spot.x, spot.y);
       const angle = Math.round(Math.atan2(dy, dx) * 180 / Math.PI);

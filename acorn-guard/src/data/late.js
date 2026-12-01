@@ -10,6 +10,8 @@
 // This file is a leaf: chapters.js, tuning.js, waves.js and burrows.js read it, so it imports nothing.
 export const AUTHORED_STAGES = 8;
 export const STORY_STAGES = 20;
+// Every story stage plays six waves; the sixth is its finale (the leaders, waves.js).
+export const STAGE_WAVES = 6;
 export const LATE = Object.freeze({
   hpStep: 0.24, hpCurve: 0.0133, speedRise: 0.012, headcountRise: 3, gliderCap: 5, gliderEvery: 2,
   giftBase: 650, giftStep: 50,

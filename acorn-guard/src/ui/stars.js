@@ -23,7 +23,7 @@ export const starDetail=e=>e.jackpot ? refundText(e) :
 
 // Visible UI frames keep reading time independent of game speed. A backlog accelerates only the spin.
 export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
-  const node=el('div','ag-star-reel field'), title=el('b','ag-star-num');
+  const node=el('div','ag-star-reel'), title=el('b','ag-star-num');
   const win=el('span','ag-star-window'),strip=el('span','ag-star-strip');
   const caption=el('strong','ag-star-caption'),detail=el('span','ag-star-detail');
   const mark=el('span','ag-star-flight','★');

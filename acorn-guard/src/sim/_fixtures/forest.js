@@ -14,7 +14,7 @@ export const forest={
   MAP:{
     bounds:{minX:-60,maxX:60,minZ:-75,maxZ:20},footprint:{hero:0.35,tower:1,padRadius:0.9,barn:3.2},
     heroStart:[-5,-5],barn:{x:0,z:0,r:3.2,doors:{N:[0,-3.6]}},
-    regions:[{chapter:1,rect:[-60,-75,60,20]}],water:[],bridges:[],decor:[],barricades:[],burrows:[],
+    regions:[{chapter:1,rect:[-60,-75,60,20]}],decor:[],barricades:[],burrows:[],
     paths:[{id:'N',chapter:1,air:false,points:trail},{id:'W',chapter:1,air:false,points:[[-55,-11],[-55,-24],...trail.slice(3)]}],
     plots:[{id:'P1',chapter:1,x:-2,z:-8,pad:[-2,-5.8]},{id:'P2',chapter:1,x:5,z:-8,pad:[5,-5.8]}],
     crateSpots:[{x:0,z:-8,chapter:1}],

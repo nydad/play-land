@@ -1,9 +1,8 @@
-import { FEEL, NUMBER_STYLE } from './feel.js';
+import { FEEL, NUMBER_STYLE, SYNERGY_HIT } from './feel.js';
 import { GLYPH, GlyphAtlas, GlyphQuads } from './glyphs.js';
 
 // A hit a pairing made stronger says which one: 감전 (wet + lightning), 깨짐 (frozen + cannon), 방어↓ (shredded armour), 약점 (flipped).
-const SYNERGY_WORD = { shock: '감전! ', shatter: '깨짐! ', sting: '방어↓ ', flip: '약점! ' };
-const isSynergy = style => style in SYNERGY_WORD;
+const isSynergy = style => style in SYNERGY_HIT;
 
 const STAR_SIZE = 16;
 const rgbs = new Map();
@@ -156,7 +155,7 @@ export class Numbers {
     n.size = size; n.shown = shown; n.lastStyle = n.style;
     n.lastResist = n.resist; n.lastBlocked = n.blocked; n.version = this.atlas.version;
     let text = (n.resist ? '▼ ' : n.blocked ? '\u{1F6E1}\uFE0E ' : '') +
-      (n.style === 'crit' ? '치명! ' : n.style === 'gold' ? '+' : SYNERGY_WORD[n.style] ?? '') + shown;
+      (n.style === 'crit' ? '치명! ' : n.style === 'gold' ? '+' : SYNERGY_HIT[n.style]?.word ?? '') + shown;
     if (n.style === 'multi') text = '×' + shown + '!';
     if (n.style === 'bite') text = '곳간 −' + shown;
     if (upgrade) text = 'Lv ' + shown + '!';

@@ -1,5 +1,5 @@
 import { HERO, HONEY, COIN, STATUS, PERK_RULE as R, SKILL_CHAPTER, SLOT } from '../data/constants.js';
-import { ENEMIES } from '../data/enemies.js';
+import { ENEMIES, TRANSFORMS } from '../data/enemies.js';
 import { TOWER_ORDER } from '../data/towers.js';
 import { newId, addMoney, bump, clamp, random } from './world.js';
 import { groupCount } from './waves.js';
@@ -28,7 +28,7 @@ function authoredXp(c,includeBonus=true) {
   return c.data.WAVES.map((stage,i)=>stage.map(w=>w.groups.reduce((sum,g)=>{
     if (g.bonusXp && !includeBonus) return sum;
     const enemy=ENEMIES[g.enemy];
-    const children=g.enemy==='caterpillar' ? enemy.ability.children*ENEMIES.butterfly.xp : 0;
+    const children=TRANSFORMS[g.enemy] ? enemy.ability.children*ENEMIES[TRANSFORMS[g.enemy]].xp : 0;
     return sum+groupCount(c,g,null,i+1)*(enemy.xp+children);
   },0)));
 }

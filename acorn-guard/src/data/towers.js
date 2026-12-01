@@ -209,7 +209,7 @@ function targets(b) {
   if (b.splash) return 1 + b.splash / EFFICIENCY.spacing;
   return 1;
 }
-export function efficiencyMetric(b, crowd) {
+function efficiencyMetric(b, crowd) {
   if (!crowd) return singleTarget(b);
   let total = singleTarget(b) * targets(b);
   // A shard landing inside a column can splash neighbours on either side.

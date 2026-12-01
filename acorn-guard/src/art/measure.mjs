@@ -8,7 +8,7 @@ const levels = [[1,null],[2,null],[3,null],[4,'A'],[5,'A'],[4,'B'],[5,'B']];
 const props = [
   'mapleOrange','mapleRed','mapleYellow','pine','bush','rock','mushroom','bigMushroom',
   'leafPile','fence','barricade','hut','windmill','flowers','lantern','bunting','stump',
-  'log','burrow','grownBurrow','bridge','footbridge','stage','cloudPuff',
+  'log','burrow','grownBurrow','stage','cloudPuff',
 ];
 const surfaces = new Set();
 console.log('asset                              meshes    materials    limit');

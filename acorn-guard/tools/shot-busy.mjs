@@ -7,36 +7,27 @@
 // tools/bench-peaks.mjs), then the page runs on its own and a screenshot is taken in portrait (390x844, DPR 3) and
 // landscape (740x360, DPR 3). A few towers are given extra bought stars first, so the ★N labels (shown past five stars) are on screen.
 import { chromium } from 'playwright';
-import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { CHROMIUM, GAME, SEEK, observeThree, parseArgs, servePreview } from './bench-common.mjs';
 
-const args = process.argv.slice(2);
-const flags = Object.fromEntries(args.filter(a => a.startsWith('--')).map(a => { const at = a.indexOf('='); return [a.slice(2, at < 0 ? undefined : at), at < 0 ? 'true' : a.slice(at + 1)]; }));
-const [dist] = args.filter(a => !a.startsWith('--'));
+const { flags, positional: [dist] } = parseArgs(process.argv.slice(2));
 if (!dist) throw Error('Usage: shot-busy.mjs <dist> [--stage=20] [--out=<dir>]');
 const stage = Number(flags.stage ?? 20), seconds = Number(flags.seconds ?? 6), port = Number(flags.port ?? 5812);
-const SEEK = { 3: 5918, 5: 4734, 8: 3836, 14: 4157, 20: 3912 };
-const game = fileURLToPath(new URL('../', import.meta.url));
-const out = resolve(flags.out ?? resolve(game, 'tools/out/shots'));
+const out = resolve(flags.out ?? resolve(GAME, 'tools/out/shots'));
 await mkdir(out, { recursive: true });
-const executablePath = process.env.AG_CHROMIUM || '/opt/pw-browsers/chromium';
-const url = 'http://127.0.0.1:' + port;
-const server = spawn('npx', ['--no-install', 'vite', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--outDir', resolve(dist)],
-  { cwd: game, stdio: 'ignore', detached: true });
-const kill = () => { try { process.kill(-server.pid, 'SIGKILL'); } catch {} };
-let browser;
+let server, browser;
 try {
-  for (let i = 0; !await fetch(url).then(r => r.ok, () => false); i++) { if (i > 150) throw Error('Preview failed to start'); await wait(200); }
-  browser = await chromium.launch({ executablePath, headless: true, args: ['--ignore-gpu-blocklist'] });
+  server = await servePreview(dist, port);
+  const url = server.url;
+  browser = await chromium.launch({ executablePath: CHROMIUM, headless: true, args: ['--ignore-gpu-blocklist'] });
   for (const [name, width, height] of [['portrait', 390, 844], ['landscape', 740, 360]]) {
     const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.addInitScript(() => { window.__THREE_DEVTOOLS__ = new EventTarget(); __THREE_DEVTOOLS__.addEventListener('observe', ({ detail }) => { if (detail.isWebGLRenderer) window.benchRenderer = detail; }); });
+    await page.addInitScript(observeThree);
     await page.goto(url + '/?bot=good&chapter=' + stage + '&seed=3');
     await page.waitForFunction(() => window.benchRenderer && window.acornDock?.state()?.t > 0, null, { timeout: 120000 });
     await page.evaluate(async ({ ch, index }) => {
@@ -49,7 +40,7 @@ try {
       // The barn cannot fall while the picture is made; a few towers carry six to eight bought stars.
       sim.state.barn.hp = sim.state.barn.maxHp = 1e9;
       sim.state.towers.slice(0, 5).forEach((t, i) => { t.starUps = Array.from({ length: 6 + i % 3 }, () => ({})); });
-    }, { ch: stage, index: SEEK[stage] });
+    }, { ch: stage, index: SEEK[stage][3] });
     // Stand the hero in the open (no tower sheet over the field, which in landscape covers most of it) among the crowd.
     await page.evaluate(() => {
       const s = window.acornDock.state(), at = s.towers[0];
@@ -80,4 +71,4 @@ try {
     if (errors.length) throw Error(errors.join('\n'));
     await ctx.close();
   }
-} finally { await browser?.close().catch(() => {}); kill(); }
+} finally { await browser?.close().catch(() => {}); server?.stop(); }

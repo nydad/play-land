@@ -9,7 +9,7 @@ import * as THREE from 'three';
 // dark outline around it. A label draws every glyph's outline first, then every glyph's fill, so a neighbour's outline
 // never cuts into a glyph. The label colour is a per-instance value, so one atlas serves every style.
 export const GLYPH = { font: 64, cell: 92, stroke: 11, columns: 12, rows: 6 };
-export const OUTLINE_COLOR = [0x33 / 255, 0x23 / 255, 0x33 / 255];
+const OUTLINE_COLOR = [0x33 / 255, 0x23 / 255, 0x33 / 255];
 const FACE = '"Jua", "Malgun Gothic", sans-serif';
 // Everything the game prints in a number label. Glyphs outside this list are added the first time they are seen.
 const PRELOAD = '0123456789.+-×−!: Lv치명감전깨짐방어↓약점곳간★▼\u{1F6E1}';

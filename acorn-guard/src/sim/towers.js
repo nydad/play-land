@@ -1,6 +1,6 @@
 import { garrisons } from '../data/garrisons.js';
 import { TOWERS, TOWER_ORDER, levelCost, towerRoles } from '../data/towers.js';
-import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, WAVE, HIGH_GROUND, STAR } from '../data/constants.js';
+import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, HIGH_GROUND, STAR } from '../data/constants.js';
 import { expectedDps } from './damage-forecast.js';
 import { stat } from './perks.js';
 import { newId, addMoney, bump, coverage, dist2, walkable, dec, random, reachOf, NOMINAL_REACH, COVERED } from './world.js';
@@ -16,7 +16,7 @@ export function price(c,t) { return t.level < 5 ? Math.round(levelCost(t.type,t.
 // What the next level still costs after the pad payment (0 at Lv5).
 export const due=(c,t)=>Math.max(0,price(c,t)-c.plotById.get(t.plotId).paid);
 // Prices after the fifth use the previous whole-acorn purchase price.
-export function starPrice(c,t) {
+function starPrice(c,t) {
   const n=starUps(t).length;
   if (t.level!==5) return 0;
   let cost=Math.round(levelCost(t.type,5)*STAR.priceMul[Math.min(n,STAR.max-1)]*c.discount);
@@ -45,7 +45,7 @@ const canSwap=(c,t)=>t && c.s.hero.swapTowerId===t.id && c.s.hero.padPlotId===t.
 const inBuildGrace=(c,t)=>t.level===1 && (t.buildT<PAD.buildGrace-1e-9 || canSwap(c,t));
 // v2.1: `reach` is the plot's range factor (HIGH_GROUND.range on high ground): attack range, trap reach
 // and pulse radius all grow with it.
-export const plotReach=(c,plotId)=>c.plotById.get(plotId)?.high ? HIGH_GROUND.range : 1;
+const plotReach=(c,plotId)=>c.plotById.get(plotId)?.high ? HIGH_GROUND.range : 1;
 const rangeOf=(c,family,range,reach)=>stat(c,family,'range',range??0)*reach;
 // ups (v2.2): the tower's star upgrade results; their shares add to the lucky stars' damage and multiply rate, range
 // and yield after the cards, and their crit and slow add after the cards' caps are taken.
@@ -490,7 +490,7 @@ export function buildPerHundred(c,plotId,family) {
 }
 // Chapter-wide threat weights still guide plot coverage and growth priorities.
 const SWARM_WEIGHT=4;
-export function threatWeights(c,t) {
+function threatWeights(c,t) {
   const b=towerMemory(c,t).base;
   return laneWeights(c,roadForecast(c,t,b));
 }

@@ -2,12 +2,12 @@ import { MAP } from '../data/map.js';
 import { Sphere } from 'three';
 import { billboard } from './instances.js';
 import { CHAPTERS } from '../data/chapters.js';
-import { ENEMIES } from '../data/enemies.js';
+import { ENEMIES, TRANSFORMS } from '../data/enemies.js';
 import { PAD, STAR } from '../data/constants.js';
 import { TOWERS } from '../data/towers.js';
 import { Assets, RigBatches, towerStarHeight } from './art.js';
 import { PortableRigs } from './portable.js';
-import { FEEL, Feel, SHAKING_ABILITIES } from './feel.js';
+import { FEEL, Feel, SHAKING_ABILITIES, SYNERGY_HIT } from './feel.js';
 import { transformCue } from './transform-cue.js';
 import { Stage } from './renderer.js';
 import { CameraFollow, routesOf, sampleRoute } from './camera.js';
@@ -31,7 +31,7 @@ function findId(list, id) {
 const STAGE_COLORS = [0xffffff, 0x8fe3ff, 0xa8f07a, 0xffa94d, 0xffd23f];
 const HONEY = 0xf2a62a, HONEY_DARK = 0xb8661c, HONEY_LIGHT = 0xffe29a;
 // The spark of a hit a pairing made stronger (same colours as the numbers in feel.js NUMBER_STYLE).
-const SYNERGY_COLOR = { shock: 0x86e6ff, sting: 0xffb347, flip: 0xc7ecff, shatter: 0xe4f8ff };
+const SYNERGY_COLOR = Object.fromEntries(Object.entries(SYNERGY_HIT).map(([id, hit]) => [id, parseInt(hit.color.slice(1), 16)]));
 // v2.1 rally horn: its call sweeps the map at HORN.speed m/s and pings each tower as it passes.
 const HORN = { speed: 36, draw: 34, reach: 110 };
 // v3 marks over a tower: two kinds of star in two rows and two looks. Lucky stars (행운 ★, LUCK.maxStars at most, +15%
@@ -438,7 +438,7 @@ export function createView(canvas, options = {}) {
             items.gildDrop(drop.ids);
           }
         }
-        if (e.enemy!=='caterpillar') enemies.kill(e, s.mode !== 'endless');
+        if (!TRANSFORMS[e.enemy]) enemies.kill(e, s.mode !== 'endless');
         break;
       }
       case 'jackpot': {
@@ -750,7 +750,6 @@ export function createView(canvas, options = {}) {
     terrain.cullHorizon(enemies.frustum, camera.overview);
     village.update(s, dt, clock, camera.overview);
     heroGlow(s, clock);
-    // Playtest 3.0.1 ("대장이 길위로 가면 화살표 3개 초록색뜨는데 … 이거도 없애줘"): the log no longer paints aim arrows.
     if (previewPlot && previewRange>0 && previewPlot===s.hero.padPlotId) {
       const plot=findId(s.plots,previewPlot);
       // The reach lies on the field: measure the ground at the pad, not on a hill plot's mound (v2.1).

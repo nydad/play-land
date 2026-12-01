@@ -3,7 +3,7 @@ import { ENEMIES, TIERS, tierOf } from '../data/enemies.js';
 import { TOWERS } from '../data/towers.js';
 import { enemyHp } from './enemies.js';
 import { stat } from './perks.js';
-import { huntable, matchupOf, preyMul } from './roles.js';
+import { matchupOf, preyMul } from './roles.js';
 import { dist2, sampleRoute } from './world.js';
 import { firstGlobal, scheduledGroups, waveSpec } from './waves.js';
 

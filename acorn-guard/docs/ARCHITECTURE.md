@@ -41,7 +41,7 @@
 
 ### 자료 `src/data`
 
-`towers.js`(초소 8종 × 단계·갈래, 값표), `enemies.js`(적·보스), `constants.js`(조정값 한곳), `map.js`(지도·길·터·장식, 고정 씨앗으로 장식을 흩뿌림), `waves.js`(20×6웨이브), `chapters.js`, `late.js`(스테이지 9~20의 규칙: 체력 1 + 0.24d + 0.0133d² 배 · 걸음 · 마릿수, 스테이지 5·6·7의 웨이브 묶음을 돌려 쓰고 20은 곰의 8), `perks.js`(카드와 대체 카드), `text.js`(이야기·적 소개·팁·하는 법), `tuning.js`(밸런스 도구가 고쳐 쓰는 배율).
+`towers.js`(초소 8종 × 단계·갈래, 값표), `enemies.js`(적·보스, 변신하는 적의 새끼 `TRANSFORMS`, 떼 몸집 `FODDER`, 날 수 있는지 `flies`), `constants.js`(조정값 한곳), `map.js`(지도·길·터·장식, 고정 씨앗으로 장식을 흩뿌림), `waves.js`(20×6웨이브), `chapters.js`, `late.js`(스테이지 9~20의 규칙: 체력 1 + 0.24d + 0.0133d² 배 · 걸음 · 마릿수, 스테이지 5·6·7의 웨이브 묶음을 돌려 쓰고 20은 곰의 8. 스테이지당 웨이브 수 `STAGE_WAVES`도 여기 한 곳), `perks.js`(카드와 대체 카드), `road-cues.js`(길의 이름 `ROAD_SIDES`·색 — 길 이름은 이 표 하나에서 읽는다), `text.js`(이야기·적 소개·팁·하는 법), `tuning.js`(밸런스 도구가 고쳐 쓰는 배율).
 
 ### 그림 `src/view`
 
@@ -50,7 +50,7 @@
 | `index.js` | `createView`: 사건을 받아 연출을 띄우고 상태에 맞춰 모델을 움직인다. `worldToScreen`, `setOverview`, `setRecommend`, `timeScale` |
 | `renderer.js` `lighting.js` `postfx.js` | 렌더러, 가을 오후 빛, 후처리(잉크 외곽선·n8ao·블룸·톤매핑·SMAA)와 자동 화질 조절 |
 | `camera.js` | 수비대장 따라가기, 숲 전체 보기, 장 열림 투어, 보스 비추기, 흔들림 |
-| `terrain.js` `village.js` | 땅(풀·흙길·개울 그림), 장식·울타리·다리·곳간·터·추천 고리, 장 열림 연출 |
+| `terrain.js` `village.js` | 땅(풀·흙길 그림), 장식·울타리·곳간·터·추천 고리, 장 열림 연출 |
 | `enemies.js` `instances.js` `rig-parts.js` `art.js` `portable.js` | 적 인스턴싱(번쩍임·납작·상태 색), 보스·초소·수비대장 리그 연결, 기기 호환 |
 | `items.js` `effects.js` `numbers.js` `glyphs.js` `feel.js` | 탄·도토리·보급, 폭발·번개·빛줄기·쓰러짐·첫눈·축제, 피해 숫자와 ★N 글자(글자판 사각형, 장면 뒤에 그리기 호출 1번), 타격감 상수 한곳 |
 | `ambient.js` `wind.js` | 마을 다람쥐·새·반딧불·낙엽을 움직인다. 바람 셰이더가 풀과 나무의 뿌리를 고정하고 끝을 흔든다 |
@@ -59,13 +59,13 @@
 
 ### 화면 `src/ui`
 
-- `index.js`가 HUD와 위쪽 알림 띠, 보스 등장·체력 줄, 연속 처치를 맡는다. `luck.js`는 피버 게이지·대박 효과·보급 슬롯머신과 버프 칩을 그린다. 슬롯은 알림 줄과 따로 자기 대기열을 쓰고, 시뮬레이션이 `crateRoll`로 보낸 결과에서 세 칸이 차례로 멈춘다. `stars.js`는 초소의 Lv5·유료 별 결과를 중앙 릴에서 순서대로 보여 준다.
+- `index.js`가 HUD와 위쪽 알림 띠, 보스 등장·체력 줄, 연속 처치를 맡는다. `luck.js`는 피버 게이지·대박 효과·보급 슬롯머신과 버프 칩을 그린다. 슬롯은 알림 줄과 따로 자기 대기열을 쓰고, 시뮬레이션이 `crateRoll`로 보낸 결과에서 세 칸이 차례로 멈춘다. `stars.js`는 초소의 Lv5·유료 별 결과를 중앙 릴에서 순서대로 보여 준다(릴 하나, 클래스 `.ag-star-reel`). `clock.js`는 HUD의 주기 일(.12초 박자의 HUD 갱신, 초소 판·월드 층·미니맵·할 일의 차례, 보스 줄 초시계)을 시계 하나로 돈다.
 - `wave-hints.js`는 다음 웨이브의 요령과 할 일 문구를 번갈아 보여 주고 누르면 펼친다. `tray.js`는 짓기 판·초소 판·갈래 비교·판매를, `world.js`는 패드 값표·추천 터·화면 밖 핀·미니맵을 맡는다.
 - `input.js`는 조이스틱·키보드 입력을 받고 창이 뜨거나 멈추면 이동을 비운다. `screens.js`는 시작·멈춤 메뉴·도감·설정·레벨업·장 끝 카드·패배 조언·축제 화면을 연다. `share.js`는 기록 링크와 기기 기록·설정·닉네임을 맡는다. 아이콘은 `icons.js`, 화면 스타일은 `src/style.css`에 있다.
 
 ### 모델 `src/art`
 
-모든 모델을 코드로 깎는다. `palette.js`(색 한곳), `geo.js`·`rig.js`(정점 색·합치기·리그 캐시, 같은 모델은 지오메트리·재질 공유), `hero.js`, `enemies.js`, `bosses.js`, `towers.js`·`tower-details.js`, `village.js`(곳간·패드·터), `props.js`(나무·버섯·오두막·다리…), `items.js`(탄·낙엽 덫 더미·도토리·보급 바구니), `details.js`. `art.html` + `src/artgallery.js`는 개발용 모델 갤러리다.
+모든 모델을 코드로 깎는다. `palette.js`(색 한곳), `geo.js`·`rig.js`(정점 색·합치기·리그 캐시, 같은 모델은 지오메트리·재질 공유), `hero.js`, `enemies.js`, `bosses.js`, `towers.js`·`tower-details.js`, `village.js`(곳간·패드·터), `props.js`(나무·버섯·오두막·무대…), `items.js`(탄·낙엽 덫 더미·도토리·보급 바구니), `details.js`. `art.html` + `src/artgallery.js`는 개발용 모델 갤러리다.
 
 ### 소리 `src/audio`
 

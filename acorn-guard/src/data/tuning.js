@@ -1,6 +1,6 @@
 import { TOWERS } from './towers.js';
 import { MAP } from './map.js';
-import { AUTHORED_STAGES, STORY_STAGES, LATE, setOf, hpRatio, speedRatio, round } from './late.js';
+import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, setOf, hpRatio, speedRatio, round } from './late.js';
 
 // Exposure is measured along the route from the burrow to the barn, including the shared trunk.
 export const roadLength = Object.fromEntries(MAP.paths.map(({id, points}) => [id,
@@ -46,7 +46,7 @@ export const TUNING = {
 // multiplier here undoes the growth that the global wave number has already added. Bosses and returning bosses keep
 // the weights of the stage whose wave set they play (setOf), scaled by how much tougher the stage is than that one.
 function extendLate(t) {
-  const last = AUTHORED_STAGES - 1, grow = stage => waveGrowth ** (6 * (stage - 1));
+  const last = AUTHORED_STAGES - 1, grow = stage => waveGrowth ** (STAGE_WAVES * (stage - 1));
   const stageHp = stage => grow(stage) * t.chapterHpMul[stage - 1];
   for (let stage = AUTHORED_STAGES + 1; stage <= STORY_STAGES; stage++) {
     const set = setOf(stage), target = stageHp(AUTHORED_STAGES) * hpRatio(stage), i = stage - 1;

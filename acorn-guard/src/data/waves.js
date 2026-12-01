@@ -1,8 +1,9 @@
 import { CHAPTERS } from './chapters.js';
 import { growthEscorts } from './burrows.js';
-import { ENEMIES, storyHealth, bossScale } from './enemies.js';
+import { ENEMIES, FODDER, storyHealth, bossScale } from './enemies.js';
 import { TUNING, roadFactor, waveGrowth } from './tuning.js';
-import { AUTHORED_STAGES, STORY_STAGES, LATE, isLate, setOf, gliderCount } from './late.js';
+import { ROAD_SIDES } from './road-cues.js';
+import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, isLate, setOf, gliderCount } from './late.js';
 
 // Each line specifies when its first and last animal leave the burrow, in seconds.
 // Ants march shoulder to shoulder, so their last spawn follows from their count.
@@ -138,11 +139,11 @@ export const fronts = stage => [compass.slice(0,stage).filter((_,i)=>i%2===0),
   compass.slice(0,stage).filter((_,i)=>i%2===1)].filter(side=>side.length);
 
 function arrange(source, stage, local) {
-  const i=stage-1, set=setOf(stage)-1, finale=local===5, ch=CHAPTERS[i];
+  const i=stage-1, set=setOf(stage)-1, finale=local===STAGE_WAVES-1, ch=CHAPTERS[i];
   const sides=fronts(stage), roads=sides.flat(), load=Object.fromEntries(roads.map(id=>[id,0]));
   const groups=[], bosses=finale ? ch.bosses : source.groups.filter(g=>ENEMIES[g.enemy].boss).map(g=>g.enemy);
   const finalRoads=[['N'],['E'],['W'],['S'],['N','E'],['W','S'],['E','S','N'],['N']];
-  const scale=waveGrowth**(i*6+local)*TUNING.chapterHpMul[i];
+  const scale=waveGrowth**(i*STAGE_WAVES+local)*TUNING.chapterHpMul[i];
   const share=local%2 ? 0.46 : 0.54;
   const desired=Object.fromEntries(sides.flatMap((side,k)=>side.map(id=>[id,(k ? 1-share : share)/side.length])));
   function place(g) {
@@ -160,7 +161,7 @@ function arrange(source, stage, local) {
     place(boss(enemy,path,at));
   });
   const escort=source.groups.filter(g=>!ENEMIES[g.enemy].boss);
-  const light=g=>g.enemy==='mouse' || g.enemy==='ant';
+  const light=g=>FODDER.includes(g.enemy);
   const hard=escort.filter(g=>!light(g) && !g.pack), raw=hard.reduce((n,g)=>n+g.count,0);
   const target=headcounts[set]+(local-2)*8+(isLate(stage) ? LATE.headcountRise*(stage-AUTHORED_STAGES) : 0), fixed=escort.filter(g=>g.pack);
   fixed.forEach(g=>place({...g,delay:18}));
@@ -264,12 +265,11 @@ function arrange(source, stage, local) {
   let tip=source.tip;
   if (i===1 && local===3) tip='두 굴에서 무리가 한꺼번에 나와요. 갈림길에 대포를 두고 두더지는 덫으로 끌어내요.';
   if (stage===3 && local===2) {
-    const directions={N:'북쪽',E:'동쪽',W:'서쪽',S:'남쪽'};
     const packRoad=enemy=>roads.reduce((best,id)=>{
       const count=groups.reduce((n,g)=>n+(g.enemy===enemy && g.path===id ? g.count : 0),0);
       return count>best.count ? {id,count} : best;
     },{count:0}).id;
-    tip=directions[packRoad('crow')]+' 하늘의 까마귀 떼는 새총과 벌집으로, '+directions[packRoad('ant')]+' 길의 개미 떼는 대포로 막아요.';
+    tip=ROAD_SIDES[packRoad('crow')]+' 하늘의 까마귀 떼는 새총과 벌집으로, '+ROAD_SIDES[packRoad('ant')]+' 길의 개미 떼는 대포로 막아요.';
   }
   if (finale && bosses.length>1) tip='대장들이 다른 굴에서 차례로 나와요. 첫 대장을 막는 동안 다음 길도 살펴요.';
   const regroup=stage>=3 && stage<=6;

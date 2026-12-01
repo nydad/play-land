@@ -87,7 +87,7 @@ async function captureCompactMap(page) {
     });
     if (height===360) {
       const clearHealth=await page.evaluate(()=>{
-        const reel=document.querySelector('.ag-star-reel.field'),health=document.querySelector('.ag-barn-pill');
+        const reel=document.querySelector('.ag-star-reel'),health=document.querySelector('.ag-barn-pill');
         const hidden=reel.hidden;reel.hidden=false;
         try {
           const a=reel.getBoundingClientRect(),b=health.getBoundingClientRect();

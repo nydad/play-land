@@ -81,7 +81,6 @@ export const FEEL = Object.freeze({
   starRadius: 0.29,
   twinkleRate: 5.5,
   fountainCoins: 15,
-  reelTime: 0.8,
   blastFlashTime: 0.15,
   blastRingTime: 0.44,
   scorchTime: 2.7,
@@ -114,17 +113,21 @@ export const PARTICLE_PROFILE = {
   coin: [1.5, 0.88, 9],
   note: [0.15, 0.68, -0.6],
 };
+// v3.0.7 pairings (SYNERGY in constants.js): the number of a hit that a partner tower made stronger wears the pairing's word,
+// colour and size, and the hit throws sparks of the same colour (view/index.js). Keys are data/synergies.js ids.
+export const SYNERGY_HIT = {
+  shock: { word: '감전! ', color: '#86e6ff', size: 25 },
+  sting: { word: '방어↓ ', color: '#ffb347', size: 25 },
+  flip: { word: '약점! ', color: '#c7ecff', size: 25 },
+  shatter: { word: '깨짐! ', color: '#e4f8ff', size: 26 },
+};
 export const NUMBER_STYLE = {
   normal: ['#fff9ee', 22],
   crit: ['#ffda4b', 32],
   multi: ['#fff082', 38],
   gold: ['#ffdb54', 34],
   poison: ['#c3ee70', 17],
-  // v3.0.7 pairings: the number of a hit that a partner tower made stronger (SYNERGY in constants.js).
-  shock: ['#86e6ff', 25],
-  sting: ['#ffb347', 25],
-  flip: ['#c7ecff', 25],
-  shatter: ['#e4f8ff', 26],
+  ...Object.fromEntries(Object.entries(SYNERGY_HIT).map(([id, hit]) => [id, [hit.color, hit.size]])),
   blocked: ['#d5d6d8', 17],
   bite: ['#ff6b4f', 27],
 };

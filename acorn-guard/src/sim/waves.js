@@ -1,4 +1,4 @@
-import { ENEMIES } from '../data/enemies.js';
+import { ENEMIES, FODDER, TRANSFORMS, flies } from '../data/enemies.js';
 import { BURROW_GROWTH, grownAt, growthEscorts } from '../data/burrows.js';
 import { TOWER_ORDER } from '../data/towers.js';
 import { DT, ENDLESS, WAVE, COIN, PERK_RULE } from '../data/constants.js';
@@ -57,10 +57,13 @@ function randomSpec(c,k) {
   }
   return {groups};
 }
+// How many waves a stage plays, and the index of the last one, its finale (the fixtures' stages may have just one wave).
+export const waveCount=(c,chapter=c.s.chapter)=>c.data.WAVES[chapter-1].length;
+export const lastIndex=(c,chapter=c.s.chapter)=>waveCount(c,chapter)-1;
 export function firstGlobal(c) {
   if (c.s.mode==='endless') return ENDLESS.offset+1;
   let first=1;
-  for (let i=0;i<c.s.chapter-1;i++) first+=c.data.WAVES[i].length;
+  for (let i=1;i<c.s.chapter;i++) first+=waveCount(c,i);
   return first;
 }
 export function waveSpec(c,index) {
@@ -91,7 +94,7 @@ export function surgeLane(c,index,groups,seed=c.s.run.seed) {
   n=(Math.imul(n,1664525)+1013904223)>>>0; n=(Math.imul(n^(n>>>15),2246822519))>>>0;
   return eligible[n%eligible.length];
 }
-const surgeFodder=g=>!g.elite && (g.enemy==='ant' || g.enemy==='mouse');
+const surgeFodder=g=>!g.elite && FODDER.includes(g.enemy);
 // Expanded spawn count of a group (bosses and crowned packs keep their authored count). `lane` is the surge lane.
 export function groupCount(c,g,mod,chapter=c.s.chapter,lane=null) {
   if (ENEMIES[g.enemy].boss || g.pack) return g.count;
@@ -117,9 +120,9 @@ export function roadHealth(c,index,groups,mod=null,lane=null) {
   for (const g of groups) {
     if (!ENEMIES[g.enemy]) continue;
     const count=groupCount(c,g,mod,c.s.chapter,lane);
-    const children=ENEMIES[g.enemy].ability.children??0;
+    const into=TRANSFORMS[g.enemy];
     const hp=enemyHp(c,g.enemy,g.path,index,g.elite,mod,g.hpScale)+
-      (children ? children*enemyHp(c,'butterfly',g.path,index,false,mod) : 0);
+      (into ? ENEMIES[g.enemy].ability.children*enemyHp(c,into,g.path,index,false,mod) : 0);
     totals[g.path]=(totals[g.path]??0)+count*hp;
   }
   return totals;
@@ -182,7 +185,7 @@ export function preview(c) {
     if (!row.enemies.includes(g.enemy)) row.enemies.push(g.enemy);
     if (g.escort) (row.escorts??=[]).push({enemy:g.enemy,count:groupCount(c,g,w.nextMod,c.s.chapter,w.nextSurge)});
     for (const trait of ENEMIES[g.enemy].traits) if (!row.traits.includes(trait)) row.traits.push(trait);
-    if ((g.enemy==='caterpillar' || g.enemy==='glider') && !row.traits.includes('flying')) row.traits.push('flying');
+    if (flies(g.enemy) && !row.traits.includes('flying')) row.traits.push('flying');
     // Every animal of a crowned pack wears a crown, and the road's row shows them.
     const crowned=w.nextChampions.filter(([group])=>group===i).length+(g.pack ? g.count : 0);
     row.champions+=crowned;
@@ -209,7 +212,7 @@ export function nextChapter(c) {
   chapter(c,false);
 }
 export function resetBurrows(c) {
-  const s=c.s, bosses=s.mode==='story' ? c.data.WAVES[s.chapter-1].at(-1).groups.filter(g=>ENEMIES[g.enemy].boss) : [];
+  const s=c.s, bosses=s.mode==='story' ? c.data.WAVES[s.chapter-1][lastIndex(c)].groups.filter(g=>ENEMIES[g.enemy].boss) : [];
   c.reservedBosses=bosses.length>1 ? bosses.reduce((sum,g)=>sum+g.count,0) : 0;
   c.burrowTick=0;
   c.runnerRelease=new Map();
@@ -239,7 +242,7 @@ export function chapter(c,initial,nextMod,nextChampions) {
   s.unlocked=endless?[...TOWER_ORDER]:[...new Set([...s.unlocked,...ch.unlock])];
   s.openPaths=endless?c.data.MAP.paths.map(p=>p.id):[...new Set([...s.openPaths,...ch.newPaths])];
   for (const p of s.plots) p.open=endless||p.chapter<=s.chapter;
-  s.wave={latest:initial?0:firstGlobal(c)-1,latestIndex:-1,total:endless?null:c.data.WAVES[s.chapter-1].length,next:firstGlobal(c),
+  s.wave={latest:initial?0:firstGlobal(c)-1,latestIndex:-1,total:endless?null:waveCount(c),next:firstGlobal(c),
     mod:null,surge:null,nextMod,nextChampions,nextSurge:null,nextIn:null,running:[],canCall:false,callBonus:0,preview:[],hpMul:1};
   preview(c); c.phase('chapterIntro',WAVE.intro);
   c.emit('chapterStart',{chapter:s.chapter,newPaths:endless?[...s.openPaths]:[...ch.newPaths],unlocked:endless?[...s.unlocked]:[...ch.unlock],gift});
@@ -265,7 +268,7 @@ export function scheduledGroups(c,groups,local,mod,lane,plan) {
   // v2.1 tempo: the whole schedule (group delays and gaps) plays `tempo` times as long (< 1: brisker waves).
   const tempo=c.data.TUNING.tempo?.[s.chapter-1] ?? 1;
   const schedule=[];
-  const staggered=s.mode==='story' && local===c.data.WAVES[s.chapter-1].length-1 && groups.filter(g=>ENEMIES[g.enemy].boss).length>1;
+  const staggered=s.mode==='story' && local===lastIndex(c) && groups.filter(g=>ENEMIES[g.enemy].boss).length>1;
   const boss=groups.some(g=>ENEMIES[g.enemy].boss);
   groups.forEach((g,gi)=>{
     const count=groupCount(c,g,mod,s.chapter,lane);

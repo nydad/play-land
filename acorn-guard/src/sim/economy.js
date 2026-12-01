@@ -1,11 +1,11 @@
 import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK, SLOT } from '../data/constants.js';
-import { ENEMIES, TIERS, tierOf } from '../data/enemies.js';
+import { ENEMIES, TIERS, TRANSFORMS, tierOf } from '../data/enemies.js';
 import { newId, earnMoney, bump, random, dist2, walkable, dec } from './world.js';
 import { removeEnemy, spawn, queueReinforcements, waveHp } from './enemies.js';
 import { payload, areaHit, poison, charge } from './combat.js';
 import { stat } from './perks.js';
 import { reconcilePrices, towerMemory } from './towers.js';
-import { addBuff, killFever, rollSlot, startFever } from './luck.js';
+import { BUFF_KEYS, addBuff, killFever, rollSlot, startFever } from './luck.js';
 
 export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25) {
   if (amount<=0) return 0;
@@ -78,9 +78,9 @@ export function deaths(c) {
     if (e.type==='toad') c.emit('jackpot',{x:e.x,z:e.z,amount,tier:'toad'});
     killFever(c);
     count++; x+=e.x; z+=e.z;
-    if (e.type==='caterpillar') {
-      spawn(c,'butterfly',e.pathId,e.wave,false,e.d,m.lateral,'transform',e.id);
-      queueReinforcements(c,e.wave,'butterfly',e.pathId,a.ability.children-1,'transform');
+    if (TRANSFORMS[e.type]) {
+      spawn(c,TRANSFORMS[e.type],e.pathId,e.wave,false,e.d,m.lateral,'transform',e.id);
+      queueReinforcements(c,e.wave,TRANSFORMS[e.type],e.pathId,a.ability.children-1,'transform');
     }
     if (e.boss && s.mode==='endless' && s.barn.hp>0) s.barn.hp=Math.min(s.barn.maxHp,s.barn.hp+ENDLESS.heal);
     if (c.special.plague && e.poison) {
@@ -297,7 +297,7 @@ function openCrate(c,q) {
       }
       break;
     case 'jackpot':
-      for (const key of ['dmg','rate','range','cheap']) buff(key,SLOT.size[key]);
+      for (const key of BUFF_KEYS) buff(key,SLOT.size[key]);
       fever(SLOT.feverTime);
       acorns(purse*SLOT.jackpotPurse,true);
       break;

@@ -214,38 +214,6 @@ function grownBurrow(p) {
     clod.rotation.y=angle;
   }
 }
-function bridge(p,foot) {
-  const w=foot?.94:3,half=2.50,h=x=>.23+.17*(1-(x/half)**2);
-  if(foot) {
-    const trunk=group(p,0,.35,0);
-    trunk.rotation.z=-Math.PI/2;
-    cyl(trunk,P.bark,0,0,0,.36,.36,half*2,12);
-    for(const s of sides){
-      cyl(trunk,P.heartwood,0,s*half,0,.338,.338,.012,12);
-      hoop(trunk,P.woodLight,0,s*(half+.009),0,.215,.018);
-    }
-    box(p,P.woodLight,0,.59,0,4.96,.14,.67,.055);
-    for(let i=-4;i<=4;i++) box(p,P.wood,i*.49,.664,0,.026,.009,.37,.003);
-  } else {
-    for(const s of sides) rod(p,P.bark,[-half,.16,s*w*.37],[half,.16,s*w*.37],.147,.134,9);
-    for(let i=0;i<15;i++){
-      const x=(i-7)*.335;
-      const plank=box(p,i%3===0?P.woodLight:'#c89767',x,h(x),0,.322,.165,w,.044);
-      plank.rotation.z=-.054*x;
-    }
-  }
-  for(const s of foot?[1]:sides){
-    for(let i=0;i<4;i++){
-      const x=-2.34+i*1.56,z=s*w*(foot?.36:.464),base=foot?.54:h(x);
-      rod(p,P.bark,[x,base-.23,z],[x,base+.82,z],.087,.068,8);
-      cyl(p,P.straw,x,base+.66,z,.087,.087,.115,8);
-      if(i===3)continue;
-      const end=foot?.54:h(x+1.56);
-      if(foot) sweep(p,P.straw,[[x,base+.72,z,.033,.033],[x+.78,base+.54,z,.034,.034],[x+1.56,end+.72,z,.033,.033]],6,[0,0,1]);
-      else rod(p,P.woodLight,[x,base+.71,z],[x+1.56,end+.71,z],.069,.066);
-    }
-  }
-}
 function stage(p) {
   box(p,P.bark,0,.215,0,3.64,.43,2.23,.09);
   for(let i=0;i<10;i++) box(p,i%2?P.woodLight:'#d3a374',(i-4.5)*.36,.442,0,.348,.092,2.21,.026);
@@ -280,8 +248,6 @@ function buildProp(kind,v) {
     case 'log': log(p);break;
     case 'burrow': burrow(p);break;
     case 'grownBurrow': grownBurrow(p);break;
-    case 'bridge': bridge(p,false);break;
-    case 'footbridge': bridge(p,true);break;
     case 'stage': stage(p);break;
     case 'cloudPuff':
       for(let i=0;i<5;i++) oval(p,i%2?'#faf4e5':'#fffaf2',(i-2)*.23,.19+.10*Math.sin(i),Math.cos(i)*.098,.35,.19+.088*Math.sin(i*.8),.26,10,6);

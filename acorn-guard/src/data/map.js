@@ -264,9 +264,7 @@ for (const { chapter } of regions) {
   if (chapter > 1) scatter(chapter, [0,60,70,64,100][chapter-1], trees, 'closed');
 }
 
-// water and bridges stay empty: no stream is drawn or walked around any more, and the stage digest (tools/stage-digest.mjs)
-// hashes the whole map, so the two keys stay until the snapshots are recorded again.
 export const MAP = {
-  bounds, footprint, barn, heroStart, regions, paths, plots, water: [], bridges: [],
+  bounds, footprint, barn, heroStart, regions, paths, plots,
   barricades: forestGates(), burrows, decor, crateSpots,
 };

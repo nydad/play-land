@@ -126,11 +126,9 @@ function reachableGrid(map, chapter) {
   const { minX,maxX,minZ,maxZ } = map.bounds, { hero,tower,barn } = map.footprint;
   const width = Math.floor((maxX-minX)*2)+1, height = Math.floor((maxZ-minZ)*2)+1;
   const regions = map.regions.filter(r => r.chapter<=chapter);
-  const water = map.water.filter(r => r.chapter<=chapter), bridges = map.bridges.filter(r => r.chapter<=chapter);
   const open = p => regions.some(r => inside(p,r.rect));
   function walkable([x,z]) {
     if (!open([x-hero,z]) || !open([x+hero,z]) || !open([x,z-hero]) || !open([x,z+hero])) return false;
-    if (water.some(r => inside([x,z],r.rect,-hero)) && !bridges.some(r => inside([x,z],r.rect,hero))) return false;
     if ((x-map.barn.x)**2+(z-map.barn.z)**2 < (hero+barn)**2) return false;
     return !map.plots.some(p => (p.x-x)**2+(p.z-z)**2 < (hero+tower)**2);
   }
@@ -189,13 +187,12 @@ export function checkMap(map = MAP) {
   required(point(map.heroStart) && first && distance(map.heroStart,first.pad)<=4
     && map.plots.every(p=>distance(map.heroStart,p.pad)>foot.padRadius && distance(map.heroStart,coordinates(p))>FOOTPRINT.nearRadius),'hero start beside the recommended opening plot '+first?.id);
   const bounds=[map.bounds.minX,map.bounds.minZ,map.bounds.maxX,map.bounds.maxZ];
-  const dry = (p,margin=0) => map.water.every(r=>!inside(p,r.rect,-margin));
-  for (const area of [...map.regions,...map.water,...map.bridges]) {
+  for (const area of map.regions) {
     const r=area.rect;
     required(chapterId(area.chapter) && r.length===4 && r.every(finite) && r[0]<r[2] && r[1]<r[3]
       && inside(r.slice(0,2),bounds) && inside(r.slice(2),bounds),'invalid map rectangle');
   }
-  required(map.water.length===0 && map.bridges.length===0,'dry campaign clearings');
+  required(!('water' in map) && !('bridges' in map),'dry campaign clearings: no stream or bridge keys');
   const ground = map.paths.filter(p=>!p.air), segments=new Map();
   required(ground.map(p=>p.id).join(',')==='N,E,W,S' && map.paths.length===4 && map.burrows.length===4,'four ground roads and mouths');
   required(new Set(map.paths.map(p=>p.id)).size===map.paths.length,'duplicate path id');
@@ -235,9 +232,8 @@ export function checkMap(map = MAP) {
       const steps=Math.ceil(len*4);
       for (let i=0;i<=steps;i++) {
         const p=between(a,b,i/steps);
-        if (!map.regions.some(r=>r.chapter<=path.chapter && inside(p,r.rect))
-          || (!dry(p) && !map.bridges.some(r=>r.chapter<=path.chapter && inside(p,r.rect)))) {
-          errors.push(name+' leaves an open clearing or bridge at '+p); break;
+        if (!map.regions.some(r=>r.chapter<=path.chapter && inside(p,r.rect))) {
+          errors.push(name+' leaves an open clearing at '+p); break;
         }
       }
     }
@@ -272,9 +268,9 @@ export function checkMap(map = MAP) {
     const verge=Math.min(...ground.map(path=>toPath(p,path)))-1.2;
     required(verge>=2 && verge<=3,name+' outside roadside band');
     required(map.regions.some(r=>r.chapter<=plot.chapter && inside(p,r.rect,foot.tower)),name+' outside open region');
-    required(dry(p,foot.tower) && distance(p,coordinates(map.barn))>=foot.barn+foot.tower,name+' overlaps water/barn');
+    required(distance(p,coordinates(map.barn))>=foot.barn+foot.tower,name+' overlaps the barn');
     required(distance(p,pad)>=2.1 && ground.every(path=>toPath(pad,path)>=1.1+foot.padRadius),name+' pad offset or road clearance');
-    required(dry(pad,foot.padRadius) && distance(pad,coordinates(map.barn))>=foot.barn+foot.padRadius,name+' pad overlaps water/barn');
+    required(distance(pad,coordinates(map.barn))>=foot.barn+foot.padRadius,name+' pad overlaps the barn');
     required(map.plots.every(q=>distance(pad,coordinates(q))>=foot.tower+foot.padRadius),name+' pad overlaps tower');
     required(map.plots.slice(i+1).every(q=>distance(pad,q.pad)>=2*foot.padRadius),name+' overlapping pads');
     required(grids[plot.chapter-1]?.(pad),name+' pad unreachable');
@@ -284,7 +280,7 @@ export function checkMap(map = MAP) {
   errors.push(...checkCoverage(map));
   for (const c of map.crateSpots) {
     const p=coordinates(c);
-    required(map.burrows.every(b=>distance(p,coordinates(b))>=3) && grids[c.chapter-1]?.(p) && dry(p) && distance(p,coordinates(map.barn))<=18
+    required(map.burrows.every(b=>distance(p,coordinates(b))>=3) && grids[c.chapter-1]?.(p) && distance(p,coordinates(map.barn))<=18
       && map.plots.every(q=>distance(p,coordinates(q))>=1.6 && distance(p,q.pad)>=1.6),'crate '+p+' clearance/reach');
   }
   for (const d of map.decor) {
@@ -292,7 +288,7 @@ export function checkMap(map = MAP) {
     required(decorKinds.includes(d.kind) && point(p) && finite(d.yaw) && finite(d.s) && d.s>0 && inside(p,bounds),name+' shape');
     const ch=d.chapter??1;
     required(chapterId(ch) && (d.until===undefined || (chapterId(d.until) && ch<d.until)),name+' visibility');
-    required(dry(p) && map.bridges.every(b=>!inside(p,b.rect)) && distance(p,coordinates(map.barn))>=foot.barn+1.2
+    required(distance(p,coordinates(map.barn))>=foot.barn+1.2
       && map.paths.every(path=>toPath(p,path)>=2.3)
       && map.plots.every(q=>distance(p,coordinates(q))>=foot.tower+1.2 && distance(p,q.pad)>=foot.padRadius+1.2),name+' clearance');
   }

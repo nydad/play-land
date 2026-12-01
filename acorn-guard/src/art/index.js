@@ -1,6 +1,6 @@
 export { PAL,H } from './palette.js';
 export { makeHero } from './hero.js';
-export { makeEnemyGeometry,makeCrownGeometry } from './enemies.js';
+export { makeEnemyGeometry,makeCrownGeometry,makePlateGeometry } from './enemies.js';
 export { makeBoss } from './bosses.js';
 export { makeTower } from './towers.js';
 export { makeBarn,makePad,makePlotBase,makeHillBase,makeCrate } from './village.js';

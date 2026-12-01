@@ -11,11 +11,14 @@ const hitAttributes = [['aHit', 3]];
 // TIERS tint multiplied into the fur turned blue and purple to grey on the orange animals, so the view
 // recolours instead: the coat moves toward the tier's hue and keeps the model's own light and dark, so a
 // blue weasel reads blue and still shows its belly, ears and eyes.
+// v3.1.6: two late coats follow the black one by stage: 은빛 (pale steel, 13-16) and 그림자 (near-black violet with a violet rim, 17-20).
 const TIER_COATS = [
   [0.95, 0.15, 0.1, 0.74],
   [0.13, 0.42, 1, 0.78],
   [0.62, 0.27, 0.98, 0.76],
   [0.16, 0.15, 0.24, 0.86],
+  [0.86, 0.9, 0.97, 0.8],
+  [0.17, 0.08, 0.3, 0.92],
 ];
 function furMaterial(ghost = false) {
   const m = new THREE.MeshStandardMaterial({
@@ -42,7 +45,8 @@ function furMaterial(ghost = false) {
         ${coats}
         diffuseColor.rgb=mix(diffuseColor.rgb,coat.rgb*(.42+.9*lum),coat.a);
         lum=dot(diffuseColor.rgb,vec3(.28,.58,.14));
-        if(vHit.y>6.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.2,.12)*(.62+lum),.52);
+        if(vHit.y>7.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.66,1.)*(.55+lum),.82);
+        else if(vHit.y>6.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.2,.12)*(.62+lum),.52);
         else if(vHit.y>5.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.66,.14)*(.55+lum),.6);
         else if(vHit.y>4.5) diffuseColor.rgb=vec3(.12,.074,.068);
         else if(vHit.y>3.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(lum)*vec3(.94,.89,1.03),.89);
@@ -52,7 +56,9 @@ function furMaterial(ghost = false) {
         )
         .replace(
           '#include <opaque_fragment>',
-          'outgoingLight=mix(outgoingLight,vec3(1.85,1.79,1.64),vHit.x);\n#include <opaque_fragment>',
+          // 그림자 (coat 6): a violet rim light, so the near-black body keeps its outline on the dark road.
+          'outgoingLight=mix(outgoingLight,vec3(1.85,1.79,1.64),vHit.x);\n' +
+            'if(vHit.z>5.5){float rim=pow(1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.),2.4);outgoingLight+=vec3(.42,.16,.72)*rim*.9;}\n#include <opaque_fragment>',
         );
   };
   return m;
@@ -64,9 +70,17 @@ function variant(e) {
   if (e.type === 'snail' && (e.armor === 0 || e.hp / e.maxHp < 0.5)) return 'snail_cracked';
   return e.type;
 }
+// The ant and the soldier ant (v3.1.6) march shoulder to shoulder: their own lanes, hop and pace, and a smaller art scale.
+const antLike = type => type === 'ant' || type === 'soldierAnt';
 function artScale(type, boss) {
-  return boss ? 1.15 : type === 'ant' ? 1.27 : 1.6;
+  return boss ? 1.15 : type === 'ant' ? 1.27 : type === 'soldierAnt' ? 1.2 : 1.6;
 }
+// v3.1.6 갑옷 변종: where the shared helmet-and-plates accessory sits on each species' head, in model units before the body scale:
+// height of the cap's base, how far forward, and its size. A rolling hedgehog wears it on top of the ball.
+const PLATE_FIT = {
+  mouse: { y: 0.74, z: 0.15, s: 0.95 }, weasel: { y: 0.76, z: 0.3, s: 0.8 }, raccoon: { y: 0.9, z: 0.17, s: 1.05 },
+  hedgehog: { y: 0.43, z: 0.28, s: 0.68 }, hedgehog_ball: { y: 0.78, z: -0.07, s: 0.85 },
+};
 // A stable lane for each ant at both life and death. Successive ids sample
 // separate sides of the path even when several spawn on the same sim tick.
 function antLane(id) {
@@ -77,7 +91,7 @@ function antLane(id) {
 // MERGE_EASE m past the junction. Ants keep their own lanes; bosses and flyers keep to the middle.
 const MERGE_EASE = 1.5;
 function mergeLane(e, ends) {
-  if (!e || e.boss || e.flying || e.type === 'ant') return 0;
+  if (!e || e.boss || e.flying || antLike(e.type)) return 0;
   const k = (e.d - (ends.get(e.pathId) ?? Infinity)) / MERGE_EASE;
   return k > 0 ? Math.min(1, k) * ((e.id * 0.7548776662 % 1) - 0.5) * 0.9 : 0;
 }
@@ -106,6 +120,8 @@ export class Enemies {
       new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.28, roughness: 0.46 }),
     );
     this.crowns = this.layers.layer('crowns', assets.geometry('makeCrownGeometry'), gold, 32);
+    // v3.1.6: one shared layer for every armoured body's helmet and plates (one draw call while any is on the field).
+    this.plates = this.layers.layer('plates', assets.geometry('makePlateGeometry'), gold, 64);
     this.runners = new LeakRunners(this, gold);
     this.bars = this.layers.layer(
       'bars',
@@ -320,6 +336,14 @@ export class Enemies {
     this.bars.add(billboard(this.camera,x+(w-width+.038)/2,y+.004,z+.008,w,inner,1),
       hp < 0.28 ? 0xff755b : champion ? 0xff9c3a : 0xffc65d);
   }
+  // v3.1.6 갑옷 변종: the shared helmet-and-plates instance on the head of an armoured body.
+  plate(e, type, x, base, z, scale, walk) {
+    const fit = PLATE_FIT[type] ?? PLATE_FIT[e.type];
+    if (!fit) return;
+    const k = scale * fit.s;
+    this.plates.add(place(x + Math.sin(e.yaw) * fit.z * scale, base + fit.y * scale, z + Math.cos(e.yaw) * fit.z * scale, k, k, k,
+      e.yaw, 0, walk * 0.06));
+  }
   boss(e, dt, t, ground, hp, hitAge, x, z) {
     let rec = this.bosses.get(e.id);
     if (!rec) {
@@ -406,7 +430,7 @@ export class Enemies {
       const k = Math.max(0, 1 - hitAge / FEEL.squashTime);
       const offset = size * k * THREE.MathUtils.clamp(e.size * FEEL.hitOffsetRadius, FEEL.hitOffsetMin, FEEL.hitOffsetMax);
       const norm = Math.hypot(e.hitX, e.hitZ) || 1;
-      const ant = e.type === 'ant', emergence = Math.min(1,e.d);
+      const ant = antLike(e.type), emergence = Math.min(1,e.d);
       const lateral = ant ? emergence*antLane(e.id) : mergeLane(e, this.ownEnds);
       const along = ant ? emergence * .13 * Math.sin(e.id * 17.17) : 0;
       const x = e.x + offset * e.hitX / norm + lateral*Math.cos(e.yaw) + along*Math.sin(e.yaw);
@@ -430,15 +454,17 @@ export class Enemies {
         ground + Math.abs(walk) * hop * (sticky ? 0.35 : 1);
       // v2.1 enrage (붉은): a hurt red animal runs faster, wears the rush red and throbs.
       const angry = e.angry === true;
-      const flash = Math.max(Math.max(0, 1 - hitAge / FEEL.flash), angry ? 0.08 + 0.06 * Math.sin(t * 15 + e.id) : 0) *
-        this.feel.flash;
+      // v3.1.6 그림자: a blurred body shimmers pale violet (tint 8) and cannot be aimed at.
+      const blur = e.blur === true;
+      const flash = Math.max(Math.max(0, 1 - hitAge / FEEL.flash), angry ? 0.08 + 0.06 * Math.sin(t * 15 + e.id) : 0,
+        blur ? 0.2 + 0.12 * Math.sin(t * 24 + e.id) : 0) * this.feel.flash;
       const type = variant(e),
         layer = this.model(type);
       // Respect the gameplay radius, including elite size; artist radii include tails and wings.
       const scale = size * e.size / (ENEMIES[e.type]?.size || e.size);
       const sx = scale * (1 + (FEEL.squashXZ - 1) * k) * (fly && !gliding ? 1 + 0.13 * Math.sin(t * 15 + phase) * (sticky ? 0.4 : 1) : 1);
       const sy = scale * (1 - (1 - FEEL.squashY) * k) * (sticky ? 0.93 : 1);
-      const tint = e.frozen ? 1 : e.stunned ? 4 : sticky ? 6 : rushing || angry ? 7 : e.poison ? 2 : e.wet ? 3 : 0;
+      const tint = e.frozen ? 1 : e.stunned ? 4 : blur ? 8 : sticky ? 6 : rushing || angry ? 7 : e.poison ? 2 : e.wet ? 3 : 0;
       let y = base,
         rx = e.rolling ? phase * 1.4 : 0;
       // v2.1 leaf trap: popped animals hop and somersault; a flipped one lands on its back and stays belly-up
@@ -457,6 +483,7 @@ export class Enemies {
         this.body(this.model('mole', true), place(x, y + 0.08, z, scale, scale, scale, e.yaw), flash, tint, e.tier ?? 0);
       const top = base + (e.hidden && e.revealed ? this.model('mole', true).height : layer.height) * scale;
       if (e.elite) this.crowns.add(place(x, top + 0.02, z, scale * 1.15, scale * 1.15, scale * 1.15, e.yaw));
+      if (e.plated === true) this.plate(e, type, x, base, z, scale, walk);
       // Champions always show their (thicker) bar so the threat reads before the first hit.
       const barY = top + (e.elite ? 0.42 * scale + 0.06 : 0.24);
       if (hp < 1 || e.elite) this.bar(x, barY, z, Math.max(0.86, e.size * size * 1.35) * (e.elite ? 1.18 : 1), hp, e.elite);
@@ -497,6 +524,9 @@ export class Enemies {
           this.fx.particle('smoke', x + w * R.x, top, z + w * R.z, 1.1 * side * R.x, 1.4, 1.1 * side * R.z, STEAM,
             0.22 + 0.08 * scale, 0.45, -1.5);
         }
+      // 그림자: a puff of dark smoke when a body slips out of focus.
+      if (emit && blur && (tick + e.id) % 8 === 0)
+        this.fx.particle('smoke', x, base + layer.height * scale * 0.5, z, 0, 0.5, 0, 0x6c4fa8, 0.2 + 0.1 * scale, 0.5, -0.4);
       if (emit && sticky && (tick + e.id) % 3 === 0)
         this.fx.burst('drop', x, (fly ? base : ground) + 0.12, z, 1, 0xf0a52a, 0.35);
       if (emit && (tick + e.id) % 4 === 0) {
@@ -545,7 +575,7 @@ export class Enemies {
     d.y = e.y + this.terrain.height(e.x, e.z);
     d.z = e.z;
     d.yaw = old?.yaw ?? 0;
-    const lane = e.enemy === 'ant' ? antLane(e.id) : mergeLane(old, this.ownEnds);
+    const lane = antLike(e.enemy) ? antLane(e.id) : mergeLane(old, this.ownEnds);
     d.x += lane*Math.cos(d.yaw);
     d.z -= lane*Math.sin(d.yaw);
     d.scale = artScale(e.enemy, e.boss) * (e.elite ? 1.35 : 1);

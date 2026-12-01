@@ -52,6 +52,11 @@ const symbols = {
   glider: path('M2 11l9 5h18l9-5-4 15 2 8-16-5-16 5 2-8z','#eab98a')+
     oval(14,11,3.5,5,wood)+oval(26,11,3.5,5,wood)+oval(20,20,10,9,'#b57856')+eyes(19,5)+muzzle,
   ant: path('m13 14-7-7m20 8 7-8m-20 17-9 4m21-4 10 4','none',ink,2.7)+oval(20,16,9,8,'#b45750')+oval(20,28,8,7,'#8c4046')+eyes(16,4),
+  // v3.1.6 전투개미: a bigger red ant under a grey helmet with a centre ridge, mandibles out. 갑옷 변종: an acorn-cap helmet over a bark plate.
+  soldierAnt: path('m11 22-6-3m22 3 6-3m-22 9-8 4m22-4 8 4','none',ink,2.7)+oval(20,31,9,6,'#7a2f36')+oval(20,21,10,8,'#c9503a')+
+    path('M10 19q0-12 10-12t10 12z','#8d97a8')+path('M20 7v11m-6-8 1.6 8m8.4-8-1.6 8','none','#4c5666',1.5)+eyes(22,5)+path('m14 27-3 4m15-4 3 4','none',ink,2.6),
+  plated: path('M8 31h24v4q-12 4-24 0z','#a7b0b8')+path('M8 31q-2-9 3-14 9-5 18 0 5 5 3 14z','#815235')+
+    path('m12 22 3 2m4-5 3 2m4-2 3 2','none','#bc8752',1.6)+path('M19 7q1-4 4-4l1 3','none',ink,2.2)+shine('M13 16q3-4 7-5'),
   snail: path('M5 30q5 0 7-10l6 1q5 6 15 5 6 7-7 7H6z','#a9ce85')+oval(26,20,10,10,'#c189b8')+path('M29 23q-7 5-8-2-1-5 5-5 5 0 3 4l-3 1')+path('m9 23-2-9m8 8 1-10')+dot(7,14,2.4,ink)+dot(16,12,2.4,ink),
   caterpillar: oval(8,27,6,6,'#75ac57')+oval(15,25,7,7,'#9bc35e')+oval(24,23,8,8,'#8dba55')+oval(29,17,8,8,'#adcd72')+dot(26,17,1.3,ink)+dot(32,17,1.3,ink)+path('m26 10-2-5m8 6 3-4'),
   hedgehog: path('m3 27 3-9-2-6 7 1 3-8 5 4 6-6 2 8 8-1-1 8 4 7-8 7-18 2z','#9c7661')+oval(20,25,11,8,'#f2d4a5')+eyes(24,5)+dot(20,28,2,ink),

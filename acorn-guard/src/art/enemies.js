@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { cached } from './rig.js';
 import { PAL as P } from './palette.js';
-import { group, oval, rod, sweep, leaf, piece, geometryOf, sides, TAU } from './geo.js';
+import { group, oval, rod, sweep, leaf, piece, profile, geometryOf, sides, TAU } from './geo.js';
 import { face, stamp, cutout, sack, crown } from './details.js';
 
 const blob=(p,c,x,y,z,w,h,d)=>oval(p,c,x,y,z,w,h,d,8,4);
@@ -57,21 +57,43 @@ function glider(p,spread) {
   face(p,.15,.50,.436,.075);
   bead(p,P.barkDark,0,.44,.526,.055,.038,.034);
 }
-function ant(p) {
+// soldier (v3.1.6 전투개미): the same ant built 1.3x larger in darker red-black, a broader head, big curved mandibles, a steel
+// helmet with a centre ridge and cheek plates, and a small back plate. Same part count as the ant plus the helmet, so the shape stays light.
+function ant(p,soldier=false) {
+  const body=soldier?group(p):p;
+  if(soldier) body.scale.setScalar(1.3);
+  const gaster=soldier?'#47202a':'#963d29', waist=soldier?'#7a2c2c':'#be5230', head=soldier?'#a83a2f':'#ca5838', leg=soldier?'#34202a':'#793729';
   // A narrow waist separates the shiny gaster from the thorax.
-  oval(p,'#963d29',0,.235,-.32,.208,.19,.292,11,6).rotation.x=-.17;
-  oval(p,'#be5230',0,.216,.025,.118,.126,.165,9,5);
-  oval(p,'#ca5838',0,.325,.285,.216,.195,.202,11,6);
+  oval(body,gaster,0,.235,-.32,.208,.19,.292,11,6).rotation.x=-.17;
+  oval(body,waist,0,.216,.025,.118,.126,.165,9,5);
+  if(soldier) oval(body,head,0,.322,.28,.248,.215,.228,11,6); else oval(body,head,0,.325,.285,.216,.195,.202,11,6);
   for(const side of sides){
     for(let i=-1;i<=1;i++){
       const z=.027+i*.078;
-      sweep(p,'#793729',[[side*.079,.205,z,.025,.024],[side*(.23+.044*(1-Math.abs(i))),.151,z+i*.065,.026,.023],[side*(.316+.035*(1-Math.abs(i))),.018,z+i*.14,.014,.013]],5,[0,0,1]);
+      sweep(body,leg,[[side*.079,.205,z,.025,.024],[side*(.23+.044*(1-Math.abs(i))),.151,z+i*.065,.026,.023],[side*(.316+.035*(1-Math.abs(i))),.018,z+i*.14,.014,.013]],5,[0,0,1]);
     }
-    sweep(p,'#70392e',[[side*.09,.458,.303,.024,.024],[side*.155,.607,.283,.022,.021],[side*.207,.619,.424,.018,.018],[side*.222,.601,.476,.014,.015]],6,[1,0,0]);
-    bead(p,'#8c422d',side*.222,.601,.476,.029,.024,.030);
-    stamp(p,P.cream,side*.099,.355,.452,.070,.080,side*.40,8);
-    stamp(p,P.eye,side*.101,.359,.470,.046,.056,side*.40,7);
-    stamp(p,P.white,side*.099-.012,.381,.482,.014,.018,side*.40,6);
+    sweep(body,soldier?'#4b2a2c':'#70392e',[[side*.09,.458,.303,.024,.024],[side*.155,.607,.283,.022,.021],[side*.207,.619,.424,.018,.018],[side*.222,.601,.476,.014,.015]],6,[1,0,0]);
+    bead(body,soldier?'#6b3430':'#8c422d',side*.222,.601,.476,.029,.024,.030);
+    stamp(body,P.cream,side*.099,.355,soldier?.46:.452,.070,.080,side*.40,8);
+    stamp(body,P.eye,side*.101,.359,soldier?.478:.470,.046,.056,side*.40,7);
+    stamp(body,P.white,side*.099-.012,.381,soldier?.49:.482,.014,.018,side*.40,6);
+    if(soldier){
+      // Mandibles: curved pincers closing in front of the face.
+      sweep(body,'#2a1a1f',[[side*.085,.285,.47,.034,.03],[side*.15,.262,.565,.03,.026],[side*.12,.25,.665,.02,.018],[side*.045,.248,.715,.008,.008]],5,[1,0,0]);
+      // Cheek plates of the helmet hang beside the eyes.
+      const cheek=group(body,side*.205,.34,.33);
+      cheek.rotation.set(0,side*.5,side*.25);
+      oval(cheek,'#7d8799',0,0,0,.07,.115,.045,7,4);
+    }
+  }
+  if(soldier){
+    // The helmet caps the top and the front of the head: a steel dome tipped forward, a ridge along it and a nose guard between the eyes.
+    const helmet=group(body,0,.47,.255);
+    helmet.rotation.x=-.05;
+    profile(helmet,'#8d97a9',0,0,0,[[.245,-.02],[.225,.05],[.17,.11],[.09,.148],[0,.158]],10);
+    rod(helmet,'#566174',[0,.168,-.12],[0,.16,.12],.022,.026,5);
+    rod(helmet,'#566174',[0,.15,.13],[0,.0,.235],.02,.013,5);
+    oval(body,'#6e788b',0,.375,.04,.115,.05,.12,8,4);
   }
 }
 function snail(p,cracked) {
@@ -288,9 +310,9 @@ function toad(p) {
   }
   stamp(p,P.ruby,0,.57,.30,.08,.097,0,6).rotation.x=-.64;
 }
-const models={mouse,weasel,ant,snail:p=>snail(p,false),snail_cracked:p=>snail(p,true),raccoon,mole,mound,crow,caterpillar,butterfly,glider:p=>glider(p,false),glider_spread:p=>glider(p,true),beetle,hedgehog:p=>hedgehog(p,false),hedgehog_ball:p=>hedgehog(p,true),ladybug,toad};
+const models={mouse,weasel,ant,soldierAnt:p=>ant(p,true),snail:p=>snail(p,false),snail_cracked:p=>snail(p,true),raccoon,mole,mound,crow,caterpillar,butterfly,glider:p=>glider(p,false),glider_spread:p=>glider(p,true),beetle,hedgehog:p=>hedgehog(p,false),hedgehog_ball:p=>hedgehog(p,true),ladybug,toad};
 // Body radii exclude long tails, outstretched wings and digging claws.
-const bodyRadius={mouse:.50,weasel:.53,ant:.31,snail:.49,snail_cracked:.49,raccoon:.50,mole:.46,mound:.46,crow:.43,caterpillar:.47,butterfly:.32,glider:.44,glider_spread:.44,beetle:.48,hedgehog:.49,hedgehog_ball:.42,ladybug:.36,toad:.47};
+const bodyRadius={mouse:.50,weasel:.53,ant:.31,soldierAnt:.40,snail:.49,snail_cracked:.49,raccoon:.50,mole:.46,mound:.46,crow:.43,caterpillar:.47,butterfly:.32,glider:.44,glider_spread:.44,beetle:.48,hedgehog:.49,hedgehog_ball:.42,ladybug:.36,toad:.47};
 function buildEnemyGeometry(type) {
   const p=group();
   if(!Object.hasOwn(models,type)) throw new RangeError('Unknown forest animal '+type);
@@ -307,3 +329,26 @@ function buildCrown() {
   return geometryOf(p);
 }
 export function makeCrownGeometry() { return cached('crown',buildCrown); }
+
+// v3.1.6 갑옷 변종: one accessory for the armoured mouse, weasel, raccoon and hedgehog, drawn as ONE shared instance layer (like the elite
+// crowns): an acorn-cap helmet (scaled cap, ring of bark beads, stem) with two bark shoulder plates hanging at its sides. The origin is the
+// helmet's base, so the view sets it on the head of each species (view/enemies.js PLATE_FIT).
+function buildPlates() {
+  const p=group();
+  profile(p,'#93603c',0,0,0,[[.3,0],[.285,.06],[.25,.14],[.19,.21],[.1,.245],[0,.25]],10);
+  profile(p,'#5d3b28',0,-.03,0,[[0,-.06],[.25,-.06],[.315,-.025],[.3,0]],10);
+  for(let i=0;i<8;i++){
+    const a=i*TAU/8;
+    bead(p,'#c98c58',Math.sin(a)*.275,.07,Math.cos(a)*.275,.055,.045,.055);
+  }
+  rod(p,'#5a3d2b',[0,.24,0],[.02,.37,-.03],.045,.03,5);
+  for(const s of sides){
+    const plate=group(p,s*.34,-.1,-.02);
+    plate.rotation.z=-s*.5;
+    oval(plate,'#c08a58',0,0,0,.12,.17,.08,7,4);
+    oval(plate,'#93603c',0,-.08,.015,.09,.09,.07,6,3);
+    oval(plate,'#d9a672',0,.05,.06,.05,.06,.03,6,3);
+  }
+  return geometryOf(p,false);
+}
+export function makePlateGeometry() { return cached('plates',buildPlates); }

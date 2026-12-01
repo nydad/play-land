@@ -6,7 +6,7 @@ import { N8AOPostPass } from 'n8ao';
 import * as art from './art/index.js';
 
 const sections={hero:'수비대장',enemies:'숲 친구',bosses:'우두머리',towers:'초소',barn:'곳간과 보급',props:'마을 풍경',projectiles:'탄과 도토리'};
-const enemies={mouse:'들쥐',weasel:'족제비',ant:'개미',snail:'달팽이',snail_cracked:'깨진 달팽이',raccoon:'너구리',mole:'두더지',mound:'흙더미',crow:'까마귀',caterpillar:'애벌레',butterfly:'나비',glider:'날다람쥐',glider_spread:'활공하는 날다람쥐',beetle:'장수풍뎅이',hedgehog:'고슴도치',hedgehog_ball:'구른 고슴도치',ladybug:'무당벌레',toad:'황금 두꺼비'};
+const enemies={mouse:'들쥐',weasel:'족제비',ant:'개미',soldierAnt:'전투개미',snail:'달팽이',snail_cracked:'깨진 달팽이',raccoon:'너구리',mole:'두더지',mound:'흙더미',crow:'까마귀',caterpillar:'애벌레',butterfly:'나비',glider:'날다람쥐',glider_spread:'활공하는 날다람쥐',beetle:'장수풍뎅이',hedgehog:'고슴도치',hedgehog_ball:'구른 고슴도치',ladybug:'무당벌레',toad:'황금 두꺼비'};
 const bosses={boar:'멧돼지 대장',moleking:'두더지 왕',crowking:'까마귀 왕',kingbeetle:'대왕 풍뎅이',bear:'대왕 곰'};
 const towers={sling:['솔방울 새총','저격 망루','연발 새총'],cannon:['밤송이 대포','박격포','가시 폭탄'],fountain:['옹달샘 분수','얼음 샘','물대포'],hive:['꿀벌집','여왕벌','말벌'],shroom:['번개 버섯','천둥 버섯','감전 버섯'],mirror:['햇살 거울','돋보기','프리즘'],trap:['낙엽 덫','뒤집기 덫','줄줄이 덫']};
 const props={mapleOrange:'주황 단풍',mapleRed:'빨강 단풍',mapleYellow:'노랑 단풍',pine:'소나무',bush:'덤불',rock:'바위',mushroom:'작은 버섯',bigMushroom:'키 큰 버섯',leafPile:'낙엽 더미',fence:'나무 울타리',hut:'다람쥐 오두막',windmill:'풍차',flowers:'들꽃',lantern:'축제 등불',bunting:'축제 깃발',stump:'그루터기',log:'통나무',burrow:'뿌리 굴',barricade:'숲 울타리',stage:'축제 무대',cloudPuff:'구름'};
@@ -83,10 +83,11 @@ function pageFor(id) {
   } else if(section==='enemies'){
     Object.assign(page,{cols:6,dx:1.58,dz:2.59,pitch:.46});
     for(const [k,name] of Object.entries(enemies)) {
-      const sideView=k.startsWith('snail')||k==='beetle'||k==='weasel'||k==='ant';
-      add(mesh(art.makeEnemyGeometry(k).geometry,['toad','beetle'].includes(k)?gloss:clay),name,k==='crow'?.66:k==='ant'?1.28:1,{},sideView?-.88:-.38);
+      const sideView=k.startsWith('snail')||k==='beetle'||k==='weasel'||k==='ant'||k==='soldierAnt';
+      add(mesh(art.makeEnemyGeometry(k).geometry,['toad','beetle'].includes(k)?gloss:clay),name,k==='crow'?.66:k==='ant'?1.28:k==='soldierAnt'?1.05:1,{},sideView?-.88:-.38);
     }
     add(mesh(art.makeCrownGeometry(),gloss),'정예 왕관',1.83);
+    add(mesh(art.makePlateGeometry(),gloss),'갑옷 투구와 어깨받이',1.7);
   } else if(section==='bosses'){
     Object.assign(page,{cols:3,dx:4.05,dz:5.78,pitch:.38});
     for(const [k,name] of Object.entries(bosses)){

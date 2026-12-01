@@ -49,12 +49,13 @@ for (const [key,build,limit] of [
 ]) inspect(key,build,limit);
 for (const prop of props) for (let v=0; v<3; v++) inspect('prop:'+prop+':'+v,()=>art.makeProp(prop,v),3);
 
-const enemies = ['mouse','weasel','ant','snail','snail_cracked','raccoon','mole','mound','crow','caterpillar','butterfly','glider','glider_spread','beetle','hedgehog','hedgehog_ball','ladybug','toad'];
+const enemies = ['mouse','weasel','ant','soldierAnt','snail','snail_cracked','raccoon','mole','mound','crow','caterpillar','butterfly','glider','glider_spread','beetle','hedgehog','hedgehog_ball','ladybug','toad'];
 const items = ['pinecone','rapid','sniper','chestnut','mortar','spike','jet','bee','hornet','trap','trapFlip','trapCarpet','leafBundle','ultCone','acornCoin','goldCoin'];
 for (const type of enemies) assert.equal(art.makeEnemyGeometry(type).geometry,art.makeEnemyGeometry(type).geometry,type);
 for (const kind of items) assert.equal(art.makeProjectileGeometry(kind),art.makeProjectileGeometry(kind),kind);
 assert.equal(art.makeCrownGeometry(),art.makeCrownGeometry());
+assert.equal(art.makePlateGeometry(),art.makePlateGeometry());
 const barnSize = new Box3().setFromObject(art.makeBarn().root,true).getSize(new Vector3());
 console.log('\nBarn size (m), X/Y/Z:',barnSize.toArray().map(n=>n.toFixed(2)).join(' / '));
 console.log('Shared rig/prop materials:',surfaces.size);
-console.log('Cache identity and budgets OK, including all '+enemies.length+' enemy shapes, '+items.length+' items and the crown.');
+console.log('Cache identity and budgets OK, including all '+enemies.length+' enemy shapes, '+items.length+' items, the crown and the armour plates.');

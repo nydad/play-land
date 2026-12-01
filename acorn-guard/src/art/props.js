@@ -258,7 +258,7 @@ function thorns(p) {
     rod(p,dark,[x,y,z],[x+lean,y+.5+.1*(i%3),z-.08],.085,.03,5);
     rod(p,tip,[x+lean*.85,y+.4+.08*(i%3),z-.07],[x+lean*1.05,y+.62+.1*(i%3),z-.09],.032,.004,4);
   }
-  for (const s of sides) for (const [t,k] of [[.2,0],[.45,1],[.7,2]]) {
+  for (const s of sides) for (const t of [.2,.45,.7]) {
     const x=s*(1.02-.9*t), y=.05+.9*Math.sin(t*1.6), z=.75-.58*t;
     rod(p,dark,[x,y,z],[x+s*.12,y+.2,z+.16],.055,.004,4);
   }
@@ -274,9 +274,7 @@ function horns(p) {
     oval(p,'#2b2221',x,y-.01,z,r*2.1,r*.6,r*1.9,6,3);
   }
 }
-// The middle of a twin pair (world yaw 0 so it faces the camera). Level 3: a cairn that carries a skull; its eyes are lit in the
-// road's colour by the view (roads.js eyes).
-// The skull is tipped back (about 30 degrees) so that its face and eyes read from the high camera.
+// A skull tipped back (about 30 degrees) so that its face and eyes read from the high camera.
 function skull(p,y,r,c='#f1e6c9') {
   const g=group(p,0,y,0);
   g.rotation.x=-.52;
@@ -288,6 +286,8 @@ function skull(p,y,r,c='#f1e6c9') {
   }
   oval(g,'#2c2630',0,-.04*r,.62*r,.05*r,.07*r,.03*r,5,3);
 }
+// The middle of a twin pair (world yaw 0 so it faces the camera). Level 3: a cairn that carries a skull; its eyes are lit in the
+// road's colour by the view (roads.js eyes).
 function burrowSkull(p) {
   for (const [x,y,z,rx,ry,rz,c] of [[0,.55,0,.8,.7,.7,P.stone],[.18,1.15,-.05,.62,.5,.55,P.stoneShade],[-.1,1.62,0,.5,.4,.46,P.stone]]) oval(p,c,x,y,z,rx,ry,rz,7,5);
   skull(p,2.2,.88);

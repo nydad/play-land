@@ -8,7 +8,6 @@
 //   4      13-16   thorn-root arches, ridge thorns and a banner in the road's colour
 //   5      17-20   charred mounds with horns and ember cracks, a horned skull totem, embers and black smoke
 // The endless forest plays stage 8's forest and shows level 2 (burrows.js).
-export const LEVEL_NAMES = Object.freeze({ 1: '흙구멍', 2: '쌍굴', 3: '뼈 굴', 4: '가시 뿌리 굴', 5: '뿔 토템 굴' });
 
 // The briefing's line on the stage a level starts (a road's twin mouths, level 2, name their road: briefing.js).
 export const LEVEL_LINES = Object.freeze({

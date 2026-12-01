@@ -319,9 +319,8 @@ export function createView(canvas, options = {}) {
         logPlayback.rolls.clear();
         if ((!load || e.chapter > 1) && s.mode !== 'endless') {
           if (e.newPaths?.length) terrain.start(s, e.newPaths, e.chapter);
-          // 3.1.4: a stage that levels burrows up. The mouths burst, and the camera tour rests on one of them first.
-          // The tour (a player's overview) rests on one of them first; with the camera on the captain, the shot comes when the
-          // player starts the stage (the 'phase' event).
+          // 3.1.4: a stage that levels burrows up. The mouths burst. The camera tour (a player's overview) rests on one of them
+          // first; with the camera on the captain, the shot comes when the player starts the stage (the 'phase' event).
           const ups = MAP.burrows.filter(b => levelStartsAt(b.pathId, e.chapter));
           let hold = null;
           levelShot = null;

@@ -32,7 +32,6 @@ export function resetAbilities(c) {
 }
 // A crit for a hit the ability makes by itself: the tower's chance against a hash of (seed, tick, tower, index).
 const critFor = (c, t, b, index) => b.crit > 0 && mix(c.s.run.seed, c.tick, t.id * 64 + index) < b.crit;
-const alive = e => e.hp > 0;
 
 // ---- timed abilities: the tower's own clock, run at the tower's speed (cheer, rally horn, overdrive and fever speed them too) ----
 export function tickTimed(c, t, m, b, ab, speed) {
@@ -166,8 +165,8 @@ function touch(c, f) {
     const e = near[i];
     if (e.hp <= 0 || e.flying) continue;
     if (f.kind === 'ember') { hit(c, e, f.p, f.x, f.z, 1, true); continue; }
-    const m = c.mob.get(e);
-    addSlow(m, e.boss ? f.slow * STATUS.bossSlow : f.slow, 0.5); e.slow = Math.max(e.slow, f.slow);
+    const m = c.mob.get(e), slow = e.boss ? f.slow * STATUS.bossSlow : f.slow;
+    addSlow(m, slow, 0.5); e.slow = Math.max(e.slow, slow);
     // Tier II: whatever steps on the sheet freezes at once (a boss only slows), under the usual rest after a freeze.
     if (f.freeze && !e.boss && !e.frozen && !m.controlImmune) {
       const time = stopFor(c, e, m, f.freeze * frostResist(e));

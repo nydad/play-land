@@ -2,7 +2,7 @@ import {CHAPTERS} from '../data/chapters.js';
 import {BURROW_GROWTH,burrowLevel,levelStartsAt} from '../data/burrows.js';
 import {LEVEL_LINES} from '../data/burrow-looks.js';
 import {HIGH_GROUND,RALLY,SKILL_CHAPTER} from '../data/constants.js';
-import {ENEMIES,TIERS,TRANSFORMS,tierOf,tierName,withTransform} from '../data/enemies.js';
+import {ENEMIES,PLATED,TIERS,TRANSFORMS,platedShare,tierOf,tierName,withTransform} from '../data/enemies.js';
 import {MAP} from '../data/map.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {BOSS_GIMMICK,ENEMY_COUNTERS,SKILL_BRIEF} from '../data/text.js';
@@ -78,6 +78,14 @@ function tiersOf(ids,chapter) {
   }
   const order=Object.keys(ENEMIES),byKind=(a,b)=>order.indexOf(a)-order.indexOf(b);
   return rows.filter(Boolean).map(r=>({...r,ids:r.ids.sort(byKind),names:r.ids.map(id=>ENEMIES[id].name)}));
+}
+// v3.1.6 갑옷 변종 (stage 9+): the armoured share of the stage's animals as one more row of the tier list, with the animals that wear it.
+function platedOf(ids,chapter) {
+  const names=PLATED.species.filter(id=>ids.includes(id)).map(id=>ENEMIES[id].name);
+  if(!platedShare(chapter) || !names.length) return [];
+  const share=Math.round(platedShare(chapter)*100);
+  return [{tier:-1,prefix:PLATED.prefix,color:'#9fb0bd',ids:PLATED.species.filter(id=>ids.includes(id)),names,
+    note:'약 '+share+'%가 갑옷을 둘러요 · 갑옷 +'+PLATED.armor+', 체력 '+Math.round((PLATED.hp-1)*100)+'% 더'}];
 }
 const lanes=routes(MAP);
 // v2.1 high ground opened in this chapter, each with the two roads it sits between (map.js), among the roads open then.
@@ -163,7 +171,7 @@ export function chapterBrief(chapter) {
     lateLine:lateLine(chapter),
     roads:list.map(({ids,count,...r})=>({...r,level:burrowLevel(r.id,chapter),animals:ids.map(face)})),
     animals:seen.map(id=>({...face(id),road:firstRoad.get(id),...matchup(id,unlocked)})),
-    tiers:tiersOf(seen,chapter),
+    tiers:[...tiersOf(seen,chapter),...platedOf(seen,chapter)],
     boss,finales:bosses.filter(b=>b.last),returning:bosses.filter(b=>!b.last),
     hills:hillsOf(chapter),skills:skillsOf(chapter),merges:mergesOf(chapter),
   };

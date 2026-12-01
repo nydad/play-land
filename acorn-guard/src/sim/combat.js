@@ -1,7 +1,7 @@
 import { DAMAGE, DIFFICULTY, DT, HERO, HONEY, MATCHUP, STATUS, SYNERGY, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP, SKILL_CHAPTER } from '../data/constants.js';
 import { towerMemory } from './towers.js';
 import { addSlow, status, thresholds, waveHp } from './enemies.js';
-import { TIERS, TIER_TRAIT } from '../data/enemies.js';
+import { TIERS, frostResistOf } from '../data/enemies.js';
 import { newId, bump, random, dist2, position, dec, nearestOnRoute } from './world.js';
 import { stat } from './perks.js';
 import { matchupOf, huntable, preyMul } from './roles.js';
@@ -16,7 +16,8 @@ export function charge(c,amount) {
 // On merged roads, the animal with the shortest way left is in front.
 const left=(c,e)=>c.paths.get(e.pathId).length-e.d;
 function targetScore(c,source,e,mode,air,min,secondary) {
-  if (e.hp<=0 || (!air && e.flying) || (!secondary && e.hidden && !e.revealed)) return null;
+  // A 그림자 body that is blurred (e.blur, v3.1.6) cannot be aimed at, like a buried mole; pulses and area damage still reach it.
+  if (e.hp<=0 || (!air && e.flying) || (!secondary && ((e.hidden && !e.revealed) || e.blur))) return null;
   if (min || mode==='close') {
     const d2=dist2(source,e);
     if (min && d2<Math.max(0,min-e.size)**2) return null;
@@ -79,8 +80,8 @@ const slowFor=(e,amount)=>e.boss?amount*STATUS.bossSlow:amount;
 // Seconds a new freeze/stun/flinch may still hold the animal: a stop starts with its first
 // application and ends no later than start + the longest single duration applied to it (D3).
 // m.stopT counts the stop's elapsed seconds in moveEnemies (not the tick counter, which saturates).
-// v2.1 blue tier: freezes and stuns last TIER_TRAIT.frostResist as long (slows are cut where they apply).
-export const frostResist=e=>TIERS[e.tier??0].trait==='frost' ? TIER_TRAIT.frostResist : 1;
+// v2.1 blue tier: freezes and stuns last TIER_TRAIT.frostResist as long (slows are cut where they apply); v3.1.6 silver: half as long.
+export const frostResist=e=>frostResistOf(TIERS[e.tier??0].trait);
 export function stopFor(c,e,m,duration) {
   if ((!e.frozen && !e.stunned) || !Number.isFinite(m.stopT)) m.stopT=0;
   return Math.max(0,duration-m.stopT);

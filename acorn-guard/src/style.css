@@ -210,6 +210,8 @@ html, body {
 #ui .ag-way-sign .ag-art { width: 13px; height: 13px; }
 #ui .ag-way .ag-face { width: 19px; height: 19px; padding: 0; background: none; }
 .ag-way .ag-face.tiered { box-shadow: 0 0 0 1.5px var(--tier); }
+/* v3.1.6 갑옷 변종: the armoured count of a species on a road ("갑옷 6"), a small steel tag next to its face. */
+.ag-way .ag-plated { margin: 0 1px 0 0; padding: 0 3px; border-radius: 6px; background: #7c8896; color: #fff; font-size: 11px; line-height: 15px; }
 /* Next-wave threats, each with the unlocked towers that counter it. Stays on the one wave row; where the
    row is short the roads keep their room and the last threats are cut. */
 .ag-forecast-threats { display: flex; flex: 0 1 auto; min-width: 0; overflow: hidden; gap: 3px; }

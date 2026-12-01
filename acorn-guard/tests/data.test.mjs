@@ -105,7 +105,8 @@ test('all authored enemy and family references resolve to the production catalog
   }
   for (const [i,wave] of WAVES.flat().entries()) for (const g of wave.groups) enemy(g.enemy,'wave '+(i+1));
   for (const id of ENDLESS.bosses) enemy(id,'boss rotation');
-  assert.deepEqual(Object.keys(ENEMY_INTRO).sort(),[...Object.keys(ENEMIES),'elite'].sort());
+  // 'elite' and (v3.1.6) 'plated' are the two shared words that are not species.
+  assert.deepEqual(Object.keys(ENEMY_INTRO).sort(),[...Object.keys(ENEMIES),'elite','plated'].sort());
   for (const [id,e] of Object.entries(ENEMIES)) if (e.ability.summon) enemy(e.ability.summon,id);
   function effect(e,id) {
     if (e.kind==='towerStat' && e.family!=='all') tower(e.family,id);
@@ -217,7 +218,9 @@ test('stages 9–20 rise by one rule over the wave sets of stages 5–8 and end 
   assert.equal(CHAPTERS.length,STORY_STAGES); assert.equal(WAVES.length,STORY_STAGES);
   const start=stage=>WAVE.growth**(STAGE_WAVES*(stage-1))*TUNING.chapterHpMul[stage-1];   // animal HP multiplier at a stage's first wave
   const kinds=w=>new Set(w.groups.map(g=>g.enemy).filter(e=>e!=='glider'));
-  const total=w=>w.groups.reduce((n,g)=>n+g.count,0);
+  // Head count in ants: a 전투개미 squad takes the place of the ants of equal health (6.4 each), so a wave's budget holds as the share rises.
+  const antsPerSoldier=ENEMIES.soldierAnt.hp/ENEMIES.ant.hp;
+  const total=w=>w.groups.reduce((n,g)=>n+g.count*(g.enemy==='soldierAnt'?antsPerSoldier:1),0);
   assert.deepEqual([9,10,11,12,13,14,15,16,17,18,19,20].map(setOf),[5,6,7,5,6,7,5,6,7,5,6,8]);
   for (let stage=AUTHORED_STAGES+1;stage<=STORY_STAGES;stage++) {
     const set=setOf(stage), ch=CHAPTERS[stage-1], i=stage-1;

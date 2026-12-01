@@ -98,10 +98,13 @@ test('the guards come last: the escort groups of every row are an in-order prefi
     assert.deepEqual(plain.map(g=>g.escort+g.path),ROADS.flatMap(path=>['ground'+path,'air'+path]),name);
     assert.deepEqual(guards.map(g=>g.path),guards.length ? ROADS : [],name);
   }
-  // The built waves keep that order: their authored groups, then the escorts, then the guards.
+  // The built waves keep that order: their authored groups, then the escorts, then the guards in one block. Only groups added
+  // later (3.1.6's squads and second balance pass) may follow the guards, and never an escort.
   for (let stage=AUTHORED_STAGES+1;stage<=STORY_STAGES;stage++) WAVES[stage-1].forEach((wave,j)=>{
     const at=wave.groups.findIndex(g=>g.guard);
-    if (at>=0) assert.ok(wave.groups.slice(at).every(g=>g.guard),'stage '+stage+' wave '+(j+1));
+    if (at<0) return;
+    const rest=wave.groups.slice(at), end=rest.findIndex(g=>!g.guard);
+    if (end>=0) assert.ok(rest.slice(end).every(g=>!g.guard && !g.escort),'stage '+stage+' wave '+(j+1));
   });
 });
 
@@ -203,8 +206,8 @@ test('a faster escort (pace) covers more road than an ordinary one in the same t
   // Two ants from the same mouth, one with the level-5 pace; two crowned beetles, one with the level-4 armour.
   const pace=BURROW_GROWTH.escorts[17].pace;
   const c=await arenaOf();
-  const slow=spawn(c,'ant','N',1,false,0,0,'scheduled',null,1,0,1), fast=spawn(c,'ant','N',1,false,0,0,'scheduled',null,1,0,pace);
-  const armoured=spawn(c,'beetle','N',1,true,0,0,'scheduled',null,1,3,1), plain=spawn(c,'beetle','N',1,true);
+  const slow=spawn(c,'ant','N',1,false,0,0,'scheduled',null,1,false,0,1), fast=spawn(c,'ant','N',1,false,0,0,'scheduled',null,1,false,0,pace);
+  const armoured=spawn(c,'beetle','N',1,true,0,0,'scheduled',null,1,false,3,1), plain=spawn(c,'beetle','N',1,true);
   assert.equal(slow.armor,ENEMIES.ant.armor); assert.equal(armoured.armor,plain.armor+3);
   for (let i=0;i<60;i++) moveEnemies(c);
   assert.ok(slow.d>0);

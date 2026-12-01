@@ -28,7 +28,7 @@ const ROLE_TAGS = ['swarm','fast','armored','flying','hidden','tank'];
 const simStats = (await optional('../src/sim/perks.js')).PERK_STATS
   ?? (await optional('../src/sim/index.js')).PERK_STATS;
 
-const baseHp = { mouse: 32, weasel: 22, ant: 9, mole: 60, snail: 110, raccoon: 70,
+const baseHp = { mouse: 32, weasel: 22, ant: 9, soldierAnt: 58, mole: 60, snail: 110, raccoon: 70,
   crow: 40, caterpillar: 70, butterfly: 18, beetle: 260, hedgehog: 90, ladybug: 55, toad: 120 };
 const bosses = ['boar','moleking','crowking','kingbeetle','bear'];
 const enemies = ENEMIES ?? Object.fromEntries([...Object.entries(baseHp).map(([id,hp]) => [id,{ hp }]),
@@ -534,7 +534,7 @@ export function checkText({ STORY,ENEMY_INTRO,TIPS,HOWTO } = copy) {
   if (![STORY?.tagline,STORY?.lost].every(words) || STORY?.bossRule!=='보스가 곳간에 닿으면 크게 털려요!' || STORY?.bearRule!=='곰이 곳간에 닿으면 져요!'
     || STORY.chapters?.length!==CHAPTERS.length || !STORY.chapters.every((ch,i)=>ch.intro===CHAPTERS[i].intro && ch.clear===CHAPTERS[i].clear)
     || !Array.isArray(STORY.finale) || STORY.finale.length<1 || !STORY.finale.every(words)) errors.push('story text');
-  for (const id of [...Object.keys(enemies),'elite']) if (!words(ENEMY_INTRO?.[id])) errors.push('missing introduction '+id);
+  for (const id of [...Object.keys(enemies),'elite','plated']) if (!words(ENEMY_INTRO?.[id])) errors.push('missing introduction '+id);
   if (!Array.isArray(TIPS) || TIPS.length<15 || TIPS.length>25 || !TIPS.every(words)) errors.push('tips');
   if (!Array.isArray(HOWTO) || HOWTO.length<5 || HOWTO.length>6 ||
     !HOWTO.every(card=>words(card.title) && words(card.body) && typeof card.icon==='string' && card.icon.length)) errors.push('how-to cards');

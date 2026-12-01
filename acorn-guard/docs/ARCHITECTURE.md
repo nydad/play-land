@@ -29,7 +29,7 @@
 | `index.js` | `createSim`(새 판·끝없는 숲·저장본에서), `step`, `cmd`, `drainEvents`, `save`, `towerInfo`, `buildOptions`, `recommendPlotId`, `todo`. 틱 차례(CONTRACT §13.1)를 돈다 |
 | `world.js` | 상태 만들기, 씨앗 난수, 지도 런타임(열린 땅·길·터), 걷기 판정 |
 | `waves.js` | 굴별 무리 출현, 다음 웨이브 변형 예고, 겹쳐 부르기·자동 출발과 보너스, 장 흐름·끝없는 숲 무리 만들기 |
-| `enemies.js` | 길 따라 걷기, 느림·젖음·껍질·굴리기·회복·두더지 박자·뒤집힘 등 적 상태, 보스 기술과 체력 문턱 |
+| `enemies.js` | 길 따라 걷기, 느림·젖음·껍질·굴리기·회복·두더지 박자·뒤집힘 등 적 상태, 갑옷 변종(`plated`)과 그림자 단계의 흐려짐(`blur`), 보스 기술과 체력 문턱 |
 | `towers.js` | 초소 능력치·응원·깨우기, 버튼 결제·갈래 구매, Lv5·유료 별 룰렛과 계열별 보정, 짓기·갈래 카드와 추천 터에 쓸 값 |
 | `combat.js` | 겨냥과 공격, 탄 이동·폭발·연쇄·독, 낙엽 덫 깔기·터지기(`s.traps`), 치명타와 숨은 적의 범위 피해, 솔방울 폭격 |
 | `economy.js` | 처치와 곳간 피해 판정, 도토리의 생성·합치기·자석·도둑, 대박과 보급 슬롯 보상 |
@@ -42,7 +42,7 @@
 
 ### 자료 `src/data`
 
-`towers.js`(초소 8종 × 단계·갈래, 값표), `enemies.js`(적·보스, 변신하는 적의 새끼 `TRANSFORMS`, 떼 몸집 `FODDER`, 날 수 있는지 `flies`), `constants.js`(조정값 한곳), `map.js`(지도·길·터·장식, 고정 씨앗으로 장식을 흩뿌림), `waves.js`(20×6웨이브), `chapters.js`, `abilities.js`(초소 각성의 값표: 갈래마다 ★5·★8 두 줄과 그 숫자로 쓴 글. 따로 둬서 고쳐도 스테이지 지문의 입력이 안 바뀐다, `sim/awaken.js`가 놀고 `view/awaken-fx.js`·`ui`가 이름·글을 읽는다), `late.js`(스테이지 9~20의 규칙: 체력 1 + 0.24d + 0.0133d² 배 · 걸음 · 마릿수, 스테이지 5·6·7의 웨이브 묶음을 돌려 쓰고 20은 곰의 8. 스테이지당 웨이브 수 `STAGE_WAVES`도 여기 한 곳), `perks.js`(카드와 대체 카드), `road-cues.js`(길의 이름 `ROAD_SIDES`·색 — 길 이름은 이 표 하나에서 읽는다), `burrows.js`(굴의 크는 스테이지와 단계 `burrowLevel`, 단계별 호위·굴지기 줄 `BURROW_GROWTH.escorts`: 해시에 든다), `burrow-looks.js`(굴 단계의 브리핑 문구·고리 빛깔·자라는 연출·주변 비움: 해시에 들지 않는 겉모습 한곳), `garrisons.js`(스테이지별 수비대 계획), `text.js`(이야기·적 소개·팁·하는 법), `tuning.js`(밸런스 도구가 고쳐 쓰는 배율).
+`towers.js`(초소 8종 × 단계·갈래, 값표), `enemies.js`(적·보스, 변신하는 적의 새끼 `TRANSFORMS`, 떼 몸집 `FODDER`, 날 수 있는지 `flies`, 색 단계 `TIERS` 7칸과 늦은 색의 스테이지 `LATE_TIERS`, 갑옷 변종 `PLATED`·전투개미 분대 `SQUADS`의 비율), `constants.js`(조정값 한곳), `map.js`(지도·길·터·장식, 고정 씨앗으로 장식을 흩뿌림), `waves.js`(20×6웨이브), `chapters.js`, `abilities.js`(초소 각성의 값표: 갈래마다 ★5·★8 두 줄과 그 숫자로 쓴 글. 따로 둬서 고쳐도 스테이지 지문의 입력이 안 바뀐다, `sim/awaken.js`가 놀고 `view/awaken-fx.js`·`ui`가 이름·글을 읽는다), `late.js`(스테이지 9~20의 규칙: 체력 1 + 0.24d + 0.0133d² 배 · 걸음 · 마릿수, 스테이지 5·6·7의 웨이브 묶음을 돌려 쓰고 20은 곰의 8. 스테이지당 웨이브 수 `STAGE_WAVES`도 여기 한 곳), `perks.js`(카드와 대체 카드), `road-cues.js`(길의 이름 `ROAD_SIDES`·색 — 길 이름은 이 표 하나에서 읽는다), `burrows.js`(굴의 크는 스테이지와 단계 `burrowLevel`, 단계별 호위·굴지기 줄 `BURROW_GROWTH.escorts`: 해시에 든다), `burrow-looks.js`(굴 단계의 브리핑 문구·고리 빛깔·자라는 연출·주변 비움: 해시에 들지 않는 겉모습 한곳), `garrisons.js`(스테이지별 수비대 계획), `text.js`(이야기·적 소개·팁·하는 법), `tuning.js`(밸런스 도구가 고쳐 쓰는 배율).
 
 ### 그림 `src/view`
 
@@ -53,7 +53,7 @@
 | `camera.js` | 수비대장 따라가기, 숲 전체 보기, 장 열림 투어(굴이 자란 스테이지는 한 굴에 머물기), 보스·새 굴 비추기, 흔들림 |
 | `terrain.js` `village.js` | 땅(풀·흙길 그림), 장식·울타리·굴(단계마다 쌍굴 모양과 가운데 장식)·곳간·터·추천 고리, 장 열림과 굴 자라기 연출 |
 | `roads.js` | 길 빛깔 화살표·굴 표식(단계마다 고리 빛깔과 크기), 3단계 이상 굴의 눈 번쩍임·불씨·연기 |
-| `enemies.js` `instances.js` `rig-parts.js` `art.js` `portable.js` | 적 인스턴싱(번쩍임·납작·상태 색), 보스·초소·수비대장 리그 연결, 기기 호환 |
+| `enemies.js` `instances.js` `rig-parts.js` `art.js` `portable.js` | 적 인스턴싱(번쩍임·납작·상태 색, 색 단계 코트 6가지와 그림자의 보라 테두리, 갑옷 투구·어깨받이는 왕관처럼 한 층 `plates`), 보스·초소·수비대장 리그 연결, 기기 호환 |
 | `disable-looks.js` `disable-marks.js` | 보스별 무력화 색·그림 표 `DISABLE_LOOK`(아홉 보스), 이벤트로 멈춘 초소의 모습을 기억하는 `DisableBook`(보기와 화면이 하나씩), 예고 원·고리·멈춘 초소의 고리·빛·그림 셋·흙더미/얼음(그림 하나, 층 셋) |
 | `items.js` `effects.js` `numbers.js` `glyphs.js` `feel.js` | 탄·도토리·보급, 폭발·번개·빛줄기·쓰러짐·첫눈·축제, 피해 숫자와 ★N 글자(글자판 사각형, 장면 뒤에 그리기 호출 1번), 타격감 상수 한곳 |
 | `awaken-fx.js` | 초소 각성의 능력 연출(3.1.5): `ability` 사건마다 하나씩(큰 일제 사격·하늘 벼락·해일 물보라…)과 땅에 몇 초 남는 불씨·얼음판. 기존 fx 층(표식·빛·입자·번개)만 쓰고 새 재질·프레임당 할당이 없다. 불씨·얼음판은 풀에 담긴 줄로 그린다 |

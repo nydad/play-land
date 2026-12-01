@@ -417,7 +417,8 @@ test('v2.1 tiers: a species that returns in a later chapter is recoloured, tough
   assert.deepEqual([mouse.tier, mole.tier], [1, 0]);
   assert.ok(Math.abs(mouse.maxHp - Math.min(ENEMIES.mouse.hp * TIERS[1].hp,16*1.45)) < 1e-9);
   assert.ok(Math.abs(mole.maxHp - ENEMIES.mole.hp) < 1e-9);
-  assert.ok(TIERS.every((t, i) => !i || (t.hp > TIERS[i - 1].hp && t.prefix && t.tint !== 0xffffff)));
+  // Each colour is tougher than the one before up to black; the two late colours (v3.1.6) keep black's health and add a trait instead.
+  assert.ok(TIERS.every((t, i) => !i || (t.prefix && t.tint !== 0xffffff && (i <= 4 ? t.hp > TIERS[i - 1].hp : t.hp === TIERS[4].hp))));
 });
 
 test('v2.1 rally horn: every tower attacks faster for RALLY.time, stunned towers wake, and the cooldown holds', () => {
@@ -457,7 +458,8 @@ test('v2.1 tempo: TUNING.tempo plays a wave schedule (delays and gaps) in that s
 });
 
 test('v2.1 tier traits: red runs when hurt, blue shrugs off slows, purple heals when left alone, black blocks the first hit', () => {
-  assert.deepEqual(TIERS.map(t => t.trait), [null, 'enrage', 'frost', 'regen', 'shield']);
+  // v3.1.6: two late colours follow the black one (silver in stages 13-16, shadow in 17-20; tests/variants.test.mjs plays them).
+  assert.deepEqual(TIERS.map(t => t.trait), [null, 'enrage', 'frost', 'regen', 'shield', 'silver', 'shadow']);
   const far = (c, type) => { const e = spawn(c, type, 'N', 1, false, 2); e.hp = e.maxHp = 1000; return e; };
   const walk = (c, e, seconds = 1) => { const from = e.d; for (let i = 0; i < Math.round(seconds / DT); i++) moveEnemies(c); return e.d - from; };
   // Red (a mouse in chapter 2): below half health it runs enrageSpeed times as fast.
@@ -754,10 +756,12 @@ test('v2.1 crunch waves: one per chapter 1-3, on open roads, never rolled, previ
 // v2.1 chapter 5 (TODO §6): chapter 1's species return black in numbers, so many small hits matter there; a new mirror
 // aims at the largest body in reach (its beam heats only while it stays on one).
 test('v2.1 chapter 5: hundreds of black mice, weasels and ants; a new mirror starts on the strongest target', () => {
-  const black = WAVES[4].flatMap(w => w.groups).filter(g => tierOf(g.enemy, 5) === TIERS.length - 1)
+  // The black coat is tier 4 (silver and shadow, 5 and 6, come only from stage 13).
+  const BLACK = 4;
+  const black = WAVES[4].flatMap(w => w.groups).filter(g => tierOf(g.enemy, 5) === BLACK)
     .reduce((n, g) => n + Math.round(g.count * TUNING.countMul[4]), 0);
   assert.ok(black >= 400, String(black));
-  assert.deepEqual([...new Set(WAVES[4].flatMap(w => w.groups).filter(g => tierOf(g.enemy, 5) === TIERS.length - 1).map(g => g.enemy))].sort(),
+  assert.deepEqual([...new Set(WAVES[4].flatMap(w => w.groups).filter(g => tierOf(g.enemy, 5) === BLACK).map(g => g.enemy))].sort(),
     ['ant', 'mouse', 'weasel']);
   assert.ok(WAVES[4].some(w => w.tip?.includes('첫 한 방')));
   assert.ok(MATCHUP.tank.beam > MATCHUP.tank.pierce);

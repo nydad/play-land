@@ -1,6 +1,6 @@
 import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
-import {ENEMIES,tierName,tierOf} from '../data/enemies.js';
+import {ENEMIES,PLATED,tierName,tierOf} from '../data/enemies.js';
 import {CRUNCH,ENEMY_INTRO,TIPS} from '../data/text.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
@@ -430,11 +430,13 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     return ['▼ '+nameOf(e.enemy)+'에게는 '+tower+' 공격이 약해요',
       answer ? answer+(batchim(answer)?'이':'가')+' 좋아요' : ''];
   }
-  function enemyNotice(id) {
+  function enemyNotice(id,who) {
     let message=id==='elite'?eliteIntro():ENEMY_INTRO[id] || ENEMIES[id]?.name;
     // A species first met in a later chapter (an endless run, a practice board) already wears its tier.
     const plain=ENEMIES[id]?.name, named=id!=='elite' && nameOf(id);
     if(message && plain && named && named!==plain && message.startsWith(plain)) message=named+message.slice(plain.length);
+    // v3.1.6: the first armoured body names itself with the armour word in front ("갑옷 검은 들쥐 · 도토리 투구와 …").
+    if(id==='plated' && message && ENEMIES[who]) message=tierName(who,state()?.chapter ?? 1,true)+message.slice(message.indexOf(' · '));
     if(message) enqueue(message,'',id,'intro');
   }
   // "북쪽·동쪽 길에서 와요" for the roads of a wave; nothing while only one road is open.
@@ -500,7 +502,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const number=live.mode==='endless' && live.wave.latest===e.globalIndex?currentEndless(live):e.index+1;
         if(CRUNCH[e.crunch]) {const [title,desc]=crunchLine(e,live);enqueue('웨이브 '+number+' · '+title,desc,e.crunch==='pack'?'elite':'warn','modifier');break;}
         const way=wayLine(e.paths,live);
-        enqueue('웨이브 '+number+(way?' · '+way:' 시작!'),e.called?'다음 무리가 일찍 왔어요':'','barn');break;
+        // v3.1.6: a wave with armoured variants says so ("갑옷 변종 6마리가 섞여 와요").
+        const note=[e.called && '다음 무리가 일찍 왔어요',e.plated && PLATED.prefix+' 변종 '+e.plated+'마리가 섞여 와요'].filter(Boolean).join(' · ');
+        enqueue('웨이브 '+number+(way?' · '+way:' 시작!'),note,'barn');break;
       }
       case 'waveMod': {
         const [title,id,desc]=modifiers[e.kind];
@@ -513,6 +517,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // Keep the first explanation until the player can actually see it.
       case 'resist':{const [title,desc]=resistLine(e);enqueue(title,desc,e.enemy,'resist',{duration:2200,ttl:Infinity});break;}
       case 'newElite':enemyNotice('elite');break;
+      case 'newPlated':enemyNotice('plated',e.enemy);break;
       case 'bossAbility': {
         const b=live.bosses.find(b=>b.id===e.id);
         const id=b?.type || live.enemies.find(n=>n.id===e.id)?.type || CHAPTERS[live.chapter-1].boss;
@@ -693,9 +698,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         if(!ENEMIES[id]) continue;
         const a={id,name:tierName(id,live.chapter),tier:tierOf(id,live.chapter)};
         way.append(animalFace(a));
-        const extra=row.escorts?.find(g=>g.enemy===id && !g.guard);
+        const extra=row.escorts?.find(g=>g.enemy===id && !g.guard), plated=row.plated?.[id] ?? 0;
         if(extra) way.append(el('small','','+'+extra.count));
-        names.push(extra ? a.name+' (커진 굴에서 '+extra.count+'마리 더 와요)' : a.name);
+        // v3.1.6 갑옷 변종: "갑옷 6" next to the face of a species that brings armoured ones.
+        if(plated) way.append(el('small','ag-plated',PLATED.prefix+' '+plated));
+        names.push((extra ? a.name+' (커진 굴에서 '+extra.count+'마리 더 와요)' : a.name)+(plated ? ' ('+PLATED.prefix+' '+plated+'마리)' : ''));
       }
       const words=r.name+(row.surge?'(몰이)':'')+': '+[crowns && '왕관 쓴 정예 '+crowns+'마리',...names].filter(Boolean).join(', ');
       way.title=words;way.setAttribute('role','img');way.setAttribute('aria-label',words);

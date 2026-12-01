@@ -7,7 +7,7 @@ import { newId, addMoney, bump, coverage, dist2, walkable, dec, random, reachOf,
 import { canStar, giveStar, spendCheap, starUps, towerRolls, symbolOf, strengthOf, starPool, starBonus, spinStar } from './luck.js';
 import { starLine } from '../data/text.js';
 import { ABILITIES, AWAKEN_AT, abilityFor, awakenInfo } from '../data/abilities.js';
-import { ENEMIES } from '../data/enemies.js';
+import { ENEMIES, PLATED, platedCount } from '../data/enemies.js';
 import { enemyHp } from './enemies.js';
 import { groupCount, firstGlobal } from './waves.js';
 import { threatsOf } from './roles.js';
@@ -37,7 +37,8 @@ function forecastGroup(c,g,index) {
   if (rows.has(g)) return rows.get(g);
   const mod=next ? w.nextMod : c.waveById?.get(index)?.mod;
   const lane=next ? w.nextSurge : index===w.latest ? w.surge : null;
-  const hp=enemyHp(c,g.enemy,g.path,index,g.elite,mod,g.hpScale)*groupCount(c,g,mod,c.s.chapter,lane);
+  const count=groupCount(c,g,mod,c.s.chapter,lane);
+  const hp=enemyHp(c,g.enemy,g.path,index,g.elite,mod,g.hpScale)*(count+platedCount(g,count)*(PLATED.hp-1));
   rows.set(g,hp);
   return hp;
 }

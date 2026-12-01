@@ -2,23 +2,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createSim } from '../src/sim/index.js';
 import { MAP } from '../src/data/map.js';
 import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
-import { PERKS } from '../src/data/perks.js';
-import { TUNING, roadFactor, waveGrowth } from '../src/data/tuning.js';
+import { TUNING, waveGrowth } from '../src/data/tuning.js';
 import { ENEMIES, TIERS, TIER_TRAIT, LATE_TIERS, PLATED, SQUADS, tierOf, tierName, blurredAt, frostResistOf, tierShields,
   platedShare, squadShare, platedCount, isPlated, storyHealth } from '../src/data/enemies.js';
 import { ENEMY_INTRO, ENEMY_COUNTERS } from '../src/data/text.js';
-import { DT, DAMAGE, MATCHUP, STATUS, WAVE } from '../src/data/constants.js';
+import { DT, MATCHUP, STATUS, WAVE } from '../src/data/constants.js';
 import { AUTHORED_STAGES, STORY_STAGES, isLate } from '../src/data/late.js';
 import { initWorld } from '../src/sim/world.js';
 import { spawn, moveEnemies } from '../src/sim/enemies.js';
 import { hit, payload, act, areaHit } from '../src/sim/combat.js';
 import { matchup, threatsOf } from '../src/sim/roles.js';
 import { refresh } from '../src/sim/perks.js';
-import { scheduledGroups, groupCount, roadHealth } from '../src/sim/waves.js';
+import { scheduledGroups, roadHealth, championEligible } from '../src/sim/waves.js';
 import { forest, group } from '../src/sim/_fixtures/forest.js';
 import { practiceSim } from '../src/game/practice.js';
 import { chapterBrief } from '../src/ui/briefing.js';
@@ -249,11 +249,18 @@ test('a plated body: +3 armour, health x1.25, a `plated` flag only where it is w
 
 test('a plated file in a live wave: the wave start says how many, the forecast row counts them, and no random number is drawn', () => {
   const data = structuredClone(forest);
-  data.WAVES = [[{ groups: [{ ...group('mouse', 10, 0.2), plated: 4 }, group('ant', 6, 0.2, 1)] }, { groups: [group('mouse', 3, 0.3)] }]];
+  data.WAVES = [[{ groups: [{ ...group('mouse', 10, 0.2), plated: 4 }, group('ant', 6, 0.2, 1)] }, { groups: [{ ...group('weasel', 6, 0.9), plated: 3 }] }]];
   data.TUNING.xpBase = 1e9;
-  const sim = createSim({ seed: 11, data }), s = sim.state;
+  // The same wave with no plated body, run for the same time, draws exactly as many random numbers.
+  const plainData = structuredClone(data);
+  for (const wave of plainData.WAVES[0]) for (const g of wave.groups) delete g.plated;
+  let ctx, plainCtx;
+  // (A practice sim hands over its context, which is where the random state lives.)
+  const sim = createSim({ seed: 11, data, practice: true }, c => { ctx = c; }), s = sim.state;
+  const twin = createSim({ seed: 11, data: plainData, practice: true }, c => { plainCtx = c; });
   assert.deepEqual(sim.cmd({ type: 'skipIntro' }), { ok: true });
-  const rng = sim.save().rng ?? null;
+  assert.deepEqual(twin.cmd({ type: 'skipIntro' }), { ok: true });
+  for (let i = 0; i < 20 / DT; i++) twin.step(DT);
   // The first wave has already started at stage 1; read its preview row of the NEXT wave and the start of this one from the events.
   const events = [];
   for (let i = 0; i < 20 / DT; i++) { sim.step(DT); events.push(...sim.drainEvents()); }
@@ -265,7 +272,19 @@ test('a plated file in a live wave: the wave start says how many, the forecast r
   const live = s.enemies.filter(e => e.type === 'mouse');
   assert.ok(live.every(e => e.plated === undefined || e.plated === true));
   assert.equal(events.filter(e => e.type === 'newPlated').length, 1);
-  void rng;
+  assert.equal(ctx.rng, plainCtx.rng, 'a plated body costs no random number');
+  // The first armoured body is told once per run: the flag is saved with the run (only once set), so a reload does not tell it again.
+  assert.ok(!Object.hasOwn(twin.save().run, 'platedSeen') && s.run.platedSeen === true);
+  const saved = JSON.parse(JSON.stringify(sim.save()));
+  assert.equal(saved.run.platedSeen, true);
+  const reloaded = createSim({ save: saved, data });
+  assert.equal(reloaded.state.run.platedSeen, true);
+  const later = [];
+  assert.deepEqual(reloaded.cmd({ type: 'callWave' }), { ok: true });
+  for (let i = 0; i < 20 / DT; i++) { reloaded.step(DT); later.push(...reloaded.drainEvents()); }
+  assert.ok(later.some(e => e.type === 'spawn' && e.plated), 'the reloaded wave still brings armoured bodies');
+  assert.ok(!later.some(e => e.type === 'newPlated'));
+  assert.throws(() => createSim({ save: { ...saved, run: { ...saved.run, platedSeen: false } }, data }), /badSave/);
   // The preview of an upcoming plated wave names the count per species.
   const second = structuredClone(forest);
   second.WAVES = [[{ groups: [group('mouse', 3, 0.3)] }, { groups: [{ ...group('mouse', 10, 0.2), plated: 4 }, { ...group('weasel', 5, 0.8), plated: 2 }] }]];
@@ -293,7 +312,46 @@ test('the stage briefing tells the armour share and the late colours; the wave d
     assert.ok(g.enemy !== 'soldierAnt' && !g.plated, 'stage ' + stage);
   }
   assert.ok(isLate(9) && WAVE.fieldLimit >= 300);
-  void DAMAGE; void roadFactor; void groupCount;
+});
+
+// A saved crown plan names groups by index and slot ([group, slot] of the next wave), so the wave data may only ever grow at its end. These are the
+// group count and a digest of the 3.1.5 layout of every wave (checked at 3.1.6, before the variants): for each group its index, animal, road and
+// crowned flag, and for a group a crown can name (championEligible) also its count, delay and interval.
+const LAYOUT_3_1_5 = {
+  1: [[11, '12ffa7e5f6'], [11, 'b578bee876'], [20, 'f08bb14f6f'], [23, '77a84676e7'], [21, '8731f4a1c6'], [25, 'afe491e79f']],
+  2: [[22, 'c54e4a6c83'], [22, 'd7bd958b01'], [25, '64b0ba5c28'], [24, 'f5b896d913'], [28, '15b5c4372f'], [27, '0c24f22a0d']],
+  3: [[26, 'f953362f2c'], [30, '82847c5ba5'], [29, 'd60bb1b7fa'], [32, '6c544aec6a'], [30, 'd032b05017'], [29, '46c3286128']],
+  4: [[28, '825c3c1802'], [29, '44f76ef9b9'], [29, '60b659a6f8'], [30, 'c5a791b32d'], [31, '2466fb2180'], [35, 'd4cbab8da9']],
+  5: [[33, 'f0ec260233'], [34, '67b150399c'], [37, '2d64b7aa36'], [39, '97ac2bca44'], [38, 'f188163deb'], [48, '67bf399e84']],
+  6: [[39, 'd3de9b63ea'], [41, '8cb1fec559'], [40, 'c8261df97a'], [41, 'd84a52078c'], [45, '0489de66f0'], [47, 'c8208bae4f']],
+  7: [[44, '2fea81e342'], [42, 'c79f4cbde6'], [46, '8b506c6092'], [48, '13ca0dab2f'], [48, '7785426f16'], [62, '26d29429f7']],
+  8: [[42, '15da860b49'], [45, '5a10277047'], [56, '7117d2788b'], [48, '40d81818a2'], [50, '2a02886843'], [53, '4c398f553d']],
+  9: [[43, 'e5cd2e22c7'], [41, '2c4dfacc66'], [41, '87eebcc1e9'], [45, 'e8acf067d8'], [45, '75040dfe92'], [52, '6752715dfe']],
+  10: [[45, '10d6832c0f'], [46, '1a24b48bcc'], [47, '3fc72346cd'], [46, '3aaff84d81'], [48, 'b8c639be0c'], [51, 'f43697d903']],
+  11: [[46, '207752f7b6'], [47, 'b8ad5ab9dc'], [50, 'df53e61f42'], [51, '45a049dfd7'], [50, '4d7cf7d534'], [71, '19cd739e2d']],
+  12: [[44, 'dc9f156842'], [43, 'dbce1dfa0f'], [43, 'b579fa507c'], [47, '20f03aca42'], [47, '849fd9fcb3'], [51, '9d0af506d2']],
+  13: [[46, '72d1ecbfb3'], [48, '04d03d8efc'], [48, 'aa8b7742e9'], [47, '7e83a7245d'], [50, '44acfe5724'], [52, '3df42b308d']],
+  14: [[45, 'ed1544f1d0'], [46, '25ecf3c2fb'], [50, '121c270623'], [52, '1a432e3903'], [50, 'c60795202d'], [72, '1968f63a2c']],
+  15: [[44, 'f6fc94a06d'], [45, '8add218c8a'], [42, '7845e5ce57'], [47, '2b71669153'], [47, '77b5345dea'], [54, '65472a01a7']],
+  16: [[46, '8fcddc9c53'], [48, '56c2161e2e'], [49, 'bc22a62f7e'], [48, 'bed80bc4e8'], [53, '017daf4ab9'], [52, 'ce417e5cd0']],
+  17: [[48, 'dad2833947'], [49, '3092a0c4f1'], [53, 'fc4790a582'], [53, '5cae17f7c3'], [50, 'b0ae38c80d'], [73, '0a1125f4da']],
+  18: [[43, 'd8a1617468'], [44, '5b131e569f'], [46, '3d80ee43ff'], [48, '6f41e82226'], [47, 'c18c222db6'], [53, 'f1c09d61e5']],
+  19: [[48, 'f653716143'], [50, '7f3bfe9e72'], [50, 'ce39d25631'], [49, '9e4b048afc'], [52, '38eea88922'], [54, '3c96e1be3f']],
+  20: [[47, 'ec24b5694e'], [49, '1586148d70'], [59, '29cdc55adb'], [50, '5fe277c3f1'], [53, '04fced386d'], [55, '75ef8ab3a9']],
+};
+const layoutDigest = (groups, length) => createHash('sha1').update(groups.slice(0, length).map((g, i) =>
+  i + ':' + g.enemy + ':' + g.path + ':' + (g.elite ? 1 : 0) + (championEligible(g) ? ':' + g.count + ':' + g.delay + ':' + g.interval : '')).join('|')).digest('hex').slice(0, 10);
+
+test('the variants leave the 3.1.5 wave layout alone: every group a saved crown plan can name keeps its index, animal, road and count (older saves load)', () => {
+  let squads = 0;
+  WAVES.forEach((stage, s) => stage.forEach((wave, j) => {
+    const [length, digest] = LAYOUT_3_1_5[s + 1][j], name = 'stage ' + (s + 1) + ' wave ' + (j + 1);
+    assert.ok(wave.groups.length >= length, name + ' lost a group');
+    assert.equal(layoutDigest(wave.groups, length), digest, name + ' changed a group a saved plan may name');
+    // Whatever the variants add comes after the old groups: new squads and the second balance pass's moves.
+    squads += wave.groups.slice(length).filter(g => g.enemy === SQUADS.species).length;
+  }));
+  assert.ok(squads > 0, 'the squads join after the old layout');
 });
 
 test('late checkpoints keep loading: a stage 12 and a stage 17 board save, reload and show the same armoured forecast', () => {

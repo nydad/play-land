@@ -401,7 +401,7 @@ export function makeScreens(overlay, game, api) {
       }
       const [name,...details]=eliteIntro().split(' · ');
       list.append(entry('elite',name,details.join(' · ')));
-      // v3.1.6 갑옷 변종 (stage 9+): a shared word for the armoured ones of four animals.
+      // v3.1.6 갑옷 변종: a shared word for the armoured ones of four animals (they come from stage 9; like the elite entry the word is always listed).
       const [armour,...armourDetails]=ENEMY_INTRO.plated.split(' · ');
       list.append(entry('plated',armour,armourDetails.join(' · ')));
     }

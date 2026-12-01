@@ -115,19 +115,20 @@ export const tierName = (type, chapter, plated = false) => {
   return (plated ? PLATED.prefix + ' ' : '') + (prefix ? prefix + ' ' : '') + (ENEMIES[type]?.name ?? type);
 };
 
+// The share a variant rule takes of a wave: none before stage `rule.from`, then a straight line from `shareFrom` there to `shareTo` at the last stage.
+const risingShare = (stage, rule) => stage < rule.from ? 0 :
+  rule.shareFrom + (rule.shareTo - rule.shareFrom) * Math.min(1, (stage - rule.from) / (STORY_STAGES - rule.from));
 // v3.1.6 갑옷 변종 (armoured variants): from stage PLATED.from a deterministic share of these animals wears an acorn-cap helmet and
 // bark plates: `armor` more armour, `hp` times the health. The share rises from shareFrom (stage 9) to shareTo (stage 20) and is written
 // into the wave data (waves.js sets a group's `plated` count, the bodies spread evenly through the file), so the forecast, a retry and
 // a reload agree without any random draw. A crowned elite or a pack is never plated.
 export const PLATED = Object.freeze({ species: Object.freeze(['mouse', 'weasel', 'raccoon', 'hedgehog']), from: 9,
   armor: 3, hp: 1.25, prefix: '갑옷', shareFrom: 0.15, shareTo: 0.40 });
-export const platedShare = stage => stage < PLATED.from ? 0 :
-  PLATED.shareFrom + (PLATED.shareTo - PLATED.shareFrom) * Math.min(1, (stage - PLATED.from) / (STORY_STAGES - PLATED.from));
+export const platedShare = stage => risingShare(stage, PLATED);
 // 전투개미 squads (v3.1.6): stage 8 brings the first two, then every late stage turns this share of its ant bodies into soldier
 // squads, by health (waves.js), so a wave's budget holds. A squad is a file of 5-6.
 export const SQUADS = Object.freeze({ species: 'soldierAnt', from: 9, shareFrom: 0.30, shareTo: 0.60, size: Object.freeze([5, 6]) });
-export const squadShare = stage => stage < SQUADS.from ? 0 :
-  SQUADS.shareFrom + (SQUADS.shareTo - SQUADS.shareFrom) * Math.min(1, (stage - SQUADS.from) / (STORY_STAGES - SQUADS.from));
+export const squadShare = stage => risingShare(stage, SQUADS);
 // How many of a group's `count` bodies are plated (a count modifier scales the authored number), and whether body `j` of `count` is
 // one of them: Bresenham spacing, so the armoured ones are spread through the file instead of coming last.
 export const platedCount = (g, count) => g.plated ? Math.min(count, Math.round(g.plated * count / g.count)) : 0;

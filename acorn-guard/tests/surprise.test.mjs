@@ -527,22 +527,32 @@ test('an ambushed wave has no affix crown', () => {
   late(12, 1);
 });
 
-test('the wanted crown wears no affix, the others of its wave still may', () => {
+test('a wave with a wanted crown has no affix crown at all (one new event per wave)', () => {
   const plan = [[0, 0], [1, 1], [2, 0], [0, 1], [1, 0]];
-  let wantedWaves = 0, others = 0;
+  let wantedWaves = 0, wouldWear = 0;
   for (let stage = SURPRISE_FROM; stage <= STORY_STAGES; stage++) for (let seed = 1; seed <= 25; seed++) {
     const c = late(stage, seed * 29);
-    for (const { local, index } of waves(c)) {
+    for (const { local, index, wave } of waves(c)) {
       const tags = crownTags(c, index, plan), wanted = tags.filter(t => t.wanted);
       if (!wanted.length) continue;
       wantedWaves++;
       assert.equal(wanted.length, 1);
-      assert.equal(wanted[0].affix, null, 'stage ' + stage + ' wave ' + (local + 1) + ' wanted crown');
-      others += tags.filter(t => !t.wanted && t.affix).length;
+      assert.ok(tags.every(t => t.affix === null), 'stage ' + stage + ' wave ' + (local + 1) + ': no crown of a wanted wave wears an affix');
+      // Not vacuous: without the wanted ring the same hash would have dressed some of these crowns (the gate is what keeps them plain).
+      plan.forEach(([gi, j]) => {
+        if (local > 0 && affixesFor(wave.groups[gi]?.enemy).length && mix(c.s.run.seed, index, SALT.affix + (gi * 512 + j) * 7) < AFFIX.share) wouldWear++;
+      });
     }
   }
   assert.ok(wantedWaves > 100, 'wanted waves: ' + wantedWaves);
-  assert.ok(others > 0, 'the other crowns of a wanted wave may still wear one');
+  assert.ok(wouldWear > 50, 'crowns the affix roll would have taken: ' + wouldWear);
+  // And a quiet wave without a wanted crown still has them (the other test above counts those).
+  let dressed = 0;
+  for (let seed = 1; seed <= 25; seed++) {
+    const c = late(12, seed * 29);
+    for (const { local, index } of waves(c)) if (local > 0 && !WANTED.waves.includes(local + 1) && !ambushAt(c, index)) dressed += crownTags(c, index, plan).filter(t => t.affix).length;
+  }
+  assert.ok(dressed > 0, 'quiet waves keep their affix crowns: ' + dressed);
   late(12, 1);
 });
 

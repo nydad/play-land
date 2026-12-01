@@ -19,7 +19,7 @@ import { Enemies, bearSits } from './enemies.js';
 import { Items } from './items.js';
 import { LogRollPlayback } from './log-roll.js';
 import { Village, RALLY_TINT, RALLY_LIGHT } from './village.js';
-import { DisableBook } from './disable-looks.js';
+import { DisableBook, lookOf } from './disable-looks.js';
 import { DisableMarks } from './disable-marks.js';
 import { AwakenFx } from './awaken-fx.js';
 import { AWAKEN_AT, awakenTier } from '../data/abilities.js';
@@ -36,8 +36,13 @@ function findId(list, id) {
 // Hero controller stages 1–4 (levels 5/10/15/20, §20.17): each wears its own glow.
 const STAGE_COLORS = [0xffffff, 0x8fe3ff, 0xa8f07a, 0xffa94d, 0xffd23f];
 const HONEY = 0xf2a62a, HONEY_DARK = 0xb8661c, HONEY_LIGHT = 0xffe29a;
-// The ring a boss's ability throws (view/feel.js SHAKING_ABILITIES): the roar's peach, then the colour of each late leader's cast.
-const BOSS_RING = { roar: 0xffab86, acid: 0x8be04a, call: 0xff7a5c, blink: 0x9fe9ff, freeze: 0x9fe9ff, hunt: 0x6f6cff, thorns: 0xff6fb5, rain: 0xff6fb5 };
+// The ring a boss's ability throws (view/feel.js SHAKING_ABILITIES): the roar's peach, then the colour of each late leader's cast
+// (taken from the disable look the leader already owns, so the two cannot drift).
+const BOSS_RING = (() => {
+  const acid = lookOf('antking', 'stun').color, ice = lookOf('frostfox', 'bury').color, dark = lookOf('owl', 'dark').color,
+    thorn = lookOf('hedgeking', 'stun').color;
+  return { roar: 0xffab86, acid, call: 0xff7a5c, blink: ice, freeze: ice, hunt: dark, thorns: thorn, rain: thorn };
+})();
 // The spark of a hit a pairing made stronger (same colours as the numbers in feel.js NUMBER_STYLE).
 const SYNERGY_COLOR = Object.fromEntries(Object.entries(SYNERGY_HIT).map(([id, hit]) => [id, parseInt(hit.color.slice(1), 16)]));
 // v2.1 rally horn: its call sweeps the map at HORN.speed m/s and pings each tower as it passes.

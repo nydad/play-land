@@ -407,12 +407,12 @@ export function act(c) {
       c.heroCooldown=Math.max(-DT,c.heroCooldown)+1/HERO.rate;
     } else c.heroCooldown=0;
   }
-  const owls=c.s.bosses.length>0;
+  const bossAlive=c.s.bosses.length>0;
   for (let i=0;i<c.s.towers.length;i++) {
     const t=c.s.towers[i];
     // v3.1.7 the owl's darkness: a tower inside a dark circle reaches ENEMIES.owl.ability.darkReach of its range for the tick (the leaf trap's
     // laying reach is not a sight line and stays as it is).
-    if (owls && t.type!=='trap' && darkened(c,t)) { const full=t.range; t.range=full*DARK_REACH; actTower(c,t); t.range=full; }
+    if (bossAlive && t.type!=='trap' && darkened(c,t)) { const full=t.range; t.range=full*DARK_REACH; actTower(c,t); t.range=full; }
     else actTower(c,t);
   }
 }

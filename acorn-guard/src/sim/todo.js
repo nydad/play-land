@@ -87,10 +87,11 @@ function candidates(c) {
   if (s.phase==='lost') return ['괜찮아요, 다시 지켜 봐요'];
   if (s.phase==='victory') return ['숲 친구들과 도토리 축제를 열어요!'];
   if (s.barn.hp<WAVE.barnLow) lines.push('곳간이 위험해요!');
-  if (s.towers.some(t=>t.disabled) && s.bosses.some(b=>b.type==='moleking'))
-    lines.push('두더지 왕이 초소를 들쑤셔요! 가서 쫓아요');
-  else if (s.towers.some(t=>t.disabled) && s.bosses.some(b=>b.type==='frostfox'))
-    lines.push('서리 여우가 초소를 얼렸어요! 곁에 서서 깨요');
+  // Both of them alive (stages 11 and 15) and a tower stopped: either could have done it, so the line names neither.
+  const mole=s.bosses.some(b=>b.type==='moleking'), fox=s.bosses.some(b=>b.type==='frostfox');
+  if (s.towers.some(t=>t.disabled) && mole && fox) lines.push('초소가 멈췄어요! 곁에 가서 깨워요');
+  else if (s.towers.some(t=>t.disabled) && mole) lines.push('두더지 왕이 초소를 들쑤셔요! 가서 쫓아요');
+  else if (s.towers.some(t=>t.disabled) && fox) lines.push('서리 여우가 초소를 얼렸어요! 곁에 서서 깨요');
   else if (s.towers.some(t=>t.stunned||t.disabled)) lines.push('초소가 기절했어요! 곁에 가서 깨워요');
   if (s.bosses.length && !lines.length) lines.push(s.bosses.some(b=>b.type==='bear')?STORY.bearRule:STORY.bossRule);
   if (!s.towers.length) lines.push('깃발 터 옆에서 카드를 눌러요');

@@ -266,10 +266,9 @@ function owl(body,parts) {
   horn_.rotation.z=-.06;
   for(const s of sides){
     const wing=joint(body,'wing'+(s<0?'R':'L'),s*.62,1.76,-.14);
-    for(const [k,c,sc,dy] of [[0,slate,2.7,0],[1,'#7d8490',2.3,.05],[2,pale,1.9,.11]]){
+    for(const [c,sc] of [[slate,2.7],['#7d8490',2.3],[pale,1.9]]){
       const feather=crowWing(wing,s,c);
       feather.scale.multiplyScalar(sc);
-      feather.position.y=dy*s*0;
     }
     parts[wing.name]=wing;
     const tail=oval(body,'#6c7380',s*.17,.74,-.82,.17,.06,.62,8,5);

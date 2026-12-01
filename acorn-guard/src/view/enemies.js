@@ -388,10 +388,11 @@ export class Enemies {
     // Bosses show honey (amber) and the hero's stagger (dizzy stars) like any animal (§20.15–16).
     const sticky = this.honeyed(e);
     // v3.1.7 a frost fox's look-alike (e.decoy) is its twin in every way but one: once a second it blinks out for a moment and comes back
-    // with a flash (the real fox never does).
+    // with a flash (the real fox never does). The blink runs on the view's own clock (real seconds, whatever the play speed), and a frame
+    // drawn with dt 0 (paused, a still) shows the twin, so a pause never leaves one hidden.
     let shimmer = 0;
-    if (e.decoy) {
-      const blink = (t + e.id * 0.37) % 1 - 0.14;
+    if (e.decoy && dt > 0) {
+      const blink = (this.hitClock + e.id * 0.37) % 1 - 0.14;
       if (blink < 0) root.visible = false;
       else if (blink < 0.25) shimmer = 0.55 * (1 - blink / 0.25);
     }

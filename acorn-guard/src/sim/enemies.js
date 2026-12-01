@@ -180,12 +180,14 @@ function queenCall(c,e,a) {
   for (const pathId of roads) queueReinforcements(c,e.wave,a.call,pathId,a.callCount);
   c.emit('queenCall',{by:e.id,enemy:a.call,count:a.callCount,pathIds:roads});
 }
-// 서리 여우 at half health: `clones` look-alikes join it on the road, a little behind and ahead.
+// 서리 여우 at half health: `clones` look-alikes join it on the road, behind and ahead (a pair CLONE_GAP m out, a second pair
+// CLONE_STEP m further). The fox rig is about 4 m long with its tail, so a closer twin would overlap it into one smeared animal.
+const CLONE_GAP=3.6, CLONE_STEP=1.8;
 function clones(c,e,a,m) {
   bossEvent(c,e,'clone',0);
   const length=m.route.length;
   for (let k=0;k<a.clones;k++) {
-    const d=Math.max(0,Math.min(length-0.5,e.d+(k%2 ? 1 : -1)*(1.4+0.7*Math.floor(k/2))));
+    const d=Math.max(0,Math.min(length-0.5,e.d+(k%2 ? 1 : -1)*(CLONE_GAP+CLONE_STEP*Math.floor(k/2))));
     spawn(c,e.type,e.pathId,e.wave,false,d,0,'decoy',null,a.cloneHp,false,0,1,true);
   }
   c.emit('clone',{by:e.id,count:a.clones});

@@ -19,6 +19,7 @@ import { DISABLE_LOOK, lookOf } from '../src/view/disable-looks.js';
 import { makeBoss } from '../src/art/index.js';
 import { icon } from '../src/ui/icons.js';
 import { stunBoss, stunLine, towerWarning, towerDark } from '../src/ui/boss-hud.js';
+import { todo } from '../src/sim/todo.js';
 
 const ones = Array(CHAPTERS.length).fill(1);
 function arena(chapter = 9) {
@@ -120,6 +121,9 @@ test('서리 여우: it crouches on a frost mark and leaps 6 m, freezes the thre
   assert.equal(twins.length, a.clones);
   assert.equal(hud.phase, 1);
   assert.equal(c.s.bosses.length, 1, 'the HUD names the real one only');
+  // The twins stand clear of the fox (its rig is about 4 m long, so closer ones would read as one smeared fox): one behind, one ahead.
+  const gaps = twins.map(x => x.d - e.d).sort((p, q) => p - q);
+  assert.ok(gaps[0] <= -3.5 && gaps.at(-1) >= 3.5, 'the look-alikes are at least 3.5 m from the fox: ' + gaps);
   for (const twin of twins) {
     near(twin.maxHp / e.maxHp, a.cloneHp, 1e-9);
     assert.ok(twin.boss && twin.type === 'frostfox' && c.mob.get(twin).decoy === true && c.mob.get(twin).hud === null);
@@ -266,4 +270,16 @@ test('a rig, an icon, the words and the disable colours exist for every new lead
   assert.ok(stunBoss('antking') && stunBoss('hedgeking') && !stunBoss('owl') && !stunBoss('frostfox'));
   assert.ok(stunLine('antking', 9)[1].includes('부식') && stunLine('hedgeking', 12)[1].includes('찔려'));
   assert.deepEqual(Object.keys(DISABLE_LOOK).filter(k => ['antking', 'frostfox', 'owl', 'hedgeking'].includes(k)), ['antking', 'frostfox', 'owl', 'hedgeking']);
+});
+
+test('the hint for a stopped tower names its boss, and names neither while a mole king and a frost fox are both alive', () => {
+  const c = arena(11);
+  Object.assign(c.s, { phase: 'wave', unlocked: ['sling'] }); c.s.wave.preview = [];
+  tower(c, 'sling', 10, 10).disabled = 3;
+  const mole = spawn(c, 'moleking', 'E', 1, false, 20), fox = spawn(c, 'frostfox', 'N', 1, false, 20);
+  const hint = bosses => { c.s.bosses = bosses; c.todoLines = []; return todo(c).join(' / '); };
+  assert.ok(hint([c.mob.get(mole).hud]).includes('두더지 왕이 초소를'));
+  assert.ok(hint([c.mob.get(fox).hud]).includes('서리 여우가 초소를'));
+  const both = hint([c.mob.get(mole).hud, c.mob.get(fox).hud]);
+  assert.ok(both.includes('초소가 멈췄어요! 곁에 가서 깨워요') && !both.includes('두더지') && !both.includes('서리 여우'), both);
 });

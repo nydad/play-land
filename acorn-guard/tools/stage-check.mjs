@@ -11,7 +11,8 @@ import { practiceSim } from '../src/game/practice.js';
 import { createSim } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { WAVE } from '../src/data/constants.js';
-import { TARGETS, fullCampaignMinutes, lazyPass, carryPass, mustClear, pressureLow, densityPass, barnPass, durationPass, goodClearsOk, goodBarnOk, lateSummary } from './targets.mjs';
+import { ENEMIES } from '../src/data/enemies.js';
+import { TARGETS, fullCampaignMinutes, lazyPass, carryPass, mustClear, pressureLow, densityPass, barnPass, durationPass, goodClearsOk, goodBarnOk, lateSummary, nonBossShare, killWeight } from './targets.mjs';
 import { AUTHORED_STAGES, STORY_STAGES, isLate } from '../src/data/late.js';
 import { STAGE_END, bump, decide, median, parseRange, runJobs, serveJobs } from './fun-metrics.mjs';
 
@@ -35,6 +36,8 @@ export function collectionMeter() {
 }
 
 const WORKERS=4;
+// The bite table a sample recorded (species -> barn), to a tenth: validate-data reads the non-boss share of the late samples from it.
+const roundBites=bites=>Object.fromEntries(Object.entries(bites).map(([k,v])=>[k,Math.round(v*10)/10]));
 
 // The board a sample starts from (a carry sample plays on as the lazy bot).
 export const boardOptions=(seed,profile)=>({seed,skill:profile==='carry' ? 'lazy' : profile,manualUpgrade:true,nearTowers:true,holdIntro:true,
@@ -52,7 +55,7 @@ function sample({stage,seed,profile,save,keepNext}) {
   sim.cmd({type:'skipIntro'});
   const start=s.t, stats=s.stats.chapterStats;
   const bites={};
-  let peak=0, army=0, firstSpin=null, jackpots=openingJackpots, crest=0, periodKills=0, bucket=0;
+  let soldiers=0, peak=0, army=0, firstSpin=null, jackpots=openingJackpots, crest=0, periodKills=0, bucket=0;
   let packetWindows=0;
   for (let decision=0;decision<6000;decision++) {
     decide(sim,bot,events=>{
@@ -61,7 +64,7 @@ function sample({stage,seed,profile,save,keepNext}) {
         meter.event(e,s.t);
         if (e.type==='starRoll') { firstSpin??=s.wave.latest; if (e.jackpot) jackpots++; }
         if (e.type==='jackpot') jackpots++;
-        if (e.type==='kill') periodKills++;
+        if (e.type==='kill') { periodKills++; if (e.enemy==='soldierAnt') soldiers++; }
         if (e.type==='leak') bump(bites,e.enemy,e.bite);
       }
       if (Math.floor((s.t-start)/4)>bucket) {
@@ -84,7 +87,9 @@ function sample({stage,seed,profile,save,keepNext}) {
     if (!result.ok) throw Error('Cannot carry the lazy board into stage '+(stage+1));
     nextOpening=sim.save();
   }
-  return {stage,seed,profile,cleared,nextOpening,openingIncome,closedIncome,barn,killsMin:stats.kills/minutes,peak,minutes,crest,packetWindows,quietWindows:meter.gaps,inputHash,army,firstSpin,jackpots,bites,wave};
+  // killsMin reads kills in ant-equivalents (targets.mjs killWeight); bodiesMin is the plain count.
+  const killsEq=stats.kills+soldiers*(killWeight('soldierAnt')-1);
+  return {stage,seed,profile,cleared,nextOpening,openingIncome,closedIncome,barn,killsMin:killsEq/minutes,bodiesMin:stats.kills/minutes,peak,minutes,crest,packetWindows,quietWindows:meter.gaps,inputHash,army,firstSpin,jackpots,bites,wave};
 }
 
 if (!isMainThread && workerData?.stage) serveJobs(sample);
@@ -174,14 +179,28 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href=
   const late=normal.filter(r=>isLate(r.stage));
   if (late.length===STORY_STAGES-AUTHORED_STAGES) {
     const label='Late stages '+(AUTHORED_STAGES+1)+'-'+STORY_STAGES+':';
-    const goodLost=rows.filter(r=>r.profile==='good' && isLate(r.stage) && !r.cleared).length;
-    const summary=lateSummary(late.map(r=>r.barn),goodLost);
+    const lateRows=rows.filter(r=>isLate(r.stage) && ['normal','good'].includes(r.profile) && profiles.includes(r.profile));
+    const goodLostStages=rows.filter(r=>r.profile==='good' && isLate(r.stage) && !r.cleared).map(r=>r.stage);
+    const good=report.filter(r=>r.profile==='good' && isLate(r.stage));
+    const spike=good.length===late.length ? {normal:late.slice(0,-1).map(r=>r.barn),good:good.slice(0,-1).map(r=>r.barn)} : null;
+    const summary=lateSummary(late.map(r=>r.barn),goodLostStages,spike,lateRows.map(r=>r.bites));
     console.log(label+' normal median barn untouched in',summary.untouched,'of',late.length,', mean',summary.mean.toFixed(1),summary.bitesOk?'PASS':'MISS');
     if (!summary.bitesOk) process.exitCode=1;
     if (profiles.includes('good')) {
-      console.log(label+' jackpot-free good samples lost',goodLost,'of',seeds.length*late.length,summary.goodOk?'PASS':'MISS');
+      console.log(label+' jackpot-free good samples lost',summary.goodLost,'of',seeds.length*late.length,
+        goodLostStages.length ? '(stages '+goodLostStages.join(',')+')' : '',summary.goodOk?'PASS':'MISS');
       if (!summary.goodOk) process.exitCode=1;
+      if (spike) {
+        console.log(label+' stage 11 is '+(summary.spike ? 'a lone spike' : 'not a lone spike')+' (normal',spike.normal[2],'good',spike.good[2]+')',summary.spikeOk?'PASS':'MISS');
+        if (!summary.spikeOk) process.exitCode=1;
+      }
     }
+    const {lost,small}=nonBossShare(lateRows.map(r=>r.bites));
+    console.log(label+' non-boss share of the barn lost',(100*summary.nonBoss).toFixed(1)+'%','('+small.toFixed(0)+' of '+lost.toFixed(0)+' over',lateRows.length,'samples)',summary.nonBossOk?'PASS':'MISS');
+    if (!summary.nonBossOk) process.exitCode=1;
+    const leaks={};
+    for (const r of lateRows) for (const boss of Object.keys(r.bites).filter(k=>ENEMIES[k]?.boss)) (leaks[boss]??={normal:0,good:0})[r.profile]++;
+    console.log(label+' leader leaks (samples, normal/good):',Object.entries(leaks).map(([k,v])=>k+' '+v.normal+'/'+v.good).join(', ') || 'none');
   }
   if (report.some(r=>r.result==='MISS')) process.exitCode=1;
   if (from===1 && end===STORY_STAGES && profiles.includes('normal')) {
@@ -194,13 +213,14 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href=
       throw Error('--record needs all stages, profiles and seeds 1 and 2');
     const measurements=rows.filter(r=>r.profile==='normal').map(r=>({
       stage:r.stage,seed:r.seed,inputHash:r.inputHash,cleared:r.cleared,openingIncome:r.openingIncome,closedIncome:r.closedIncome,
-      barn:r.barn,killsMin:r.killsMin,
+      barn:r.barn,killsMin:r.killsMin,bites:roundBites(r.bites),
       peak:r.peak,minutes:r.minutes,army:r.army,packetWindows:r.packetWindows,quietWindows:r.quietWindows,
     }));
     for (const r of rows.filter(r=>r.profile!=='normal')) {
       const sample=measurements.find(row=>row.stage===r.stage && row.seed===r.seed);
       sample[r.profile]={cleared:r.cleared,barn:r.barn,peak:r.peak,jackpots:r.jackpots,
         killsMin:r.killsMin,minutes:r.minutes,openingIncome:r.openingIncome,closedIncome:r.closedIncome,inputHash:r.inputHash,
+        ...(r.profile==='good' && {bites:roundBites(r.bites)}),
         ...(r.nextInputHash && {nextInputHash:r.nextInputHash})};
     }
     if (process.exitCode) throw Error('Snapshot gates failed; recording cancelled');

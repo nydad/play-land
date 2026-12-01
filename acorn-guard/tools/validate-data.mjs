@@ -398,9 +398,16 @@ export function checkPressure(waves=WAVES,tuning=TUNING) {
       errors.push('stage '+stage+' measured targets');
   }
   if (SNAPSHOTS.slice(AUTHORED_STAGES).every(Boolean)) {
-    const late=lateSummary(SNAPSHOTS.slice(AUTHORED_STAGES).map(r=>r.barn),measurements.filter(r=>isLate(r.stage) && r.good && !r.good.cleared).length);
+    // The late gates over the recorded samples (stage-check prints the same ones): the normal curve, the good bot's lost samples and
+    // where they were, stage 11 against its neighbours (the medians of stages 9-19), and the non-boss share of the barn lost.
+    const lateRows=measurements.filter(r=>isLate(r.stage)), nine19=Array.from({length:STORY_STAGES-AUTHORED_STAGES-1},(_,i)=>AUTHORED_STAGES+1+i);
+    const goodMedian=stage=>{ const pair=lateRows.filter(r=>r.stage===stage); return pair.reduce((sum,r)=>sum+(r.good?.barn??0),0)/pair.length; };
+    const late=lateSummary(SNAPSHOTS.slice(AUTHORED_STAGES).map(r=>r.barn),lateRows.filter(r=>r.good && !r.good.cleared).map(r=>r.stage),
+      {normal:nine19.map(stage=>SNAPSHOTS[stage-1].barn),good:nine19.map(goodMedian)},lateRows.flatMap(r=>[r.bites,r.good?.bites]));
     if (!late.bitesOk) errors.push('late stages leave the normal bot untouched too often');
-    if (!late.goodOk) errors.push('the jackpot-free good bot lost too many late samples');
+    if (!late.goodOk) errors.push('the jackpot-free good bot lost too many late samples, or all at one stage');
+    if (!late.spikeOk) errors.push('stage 11 is a lone spike');
+    if (!late.nonBossOk) errors.push('too little of the late barn loss comes from animals that are not leaders');
   }
   const measured=SNAPSHOTS.filter(Boolean), duration=measured.reduce((sum,r)=>sum+r.minutes,0);
   const range=measured.length===STORY_STAGES ? fullCampaignMinutes : measured.length===AUTHORED_STAGES ? campaignMinutes : null;

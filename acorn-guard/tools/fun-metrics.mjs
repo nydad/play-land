@@ -1,4 +1,4 @@
-import { TARGETS, stageMinutesOf, campaignMinutes, fullCampaignMinutes } from './targets.mjs';
+import { TARGETS, stageMinutesOf, campaignMinutes, fullCampaignMinutes, killWeight, continuousBitten, CONTINUOUS_STAGES, CONTINUOUS_BITTEN } from './targets.mjs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -238,7 +238,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
           fights.hit(e,explosion);
           break;
         case 'kill':
-          row.kills++;
+          row.kills+=killWeight(e.enemy); // ant-equivalents (targets.mjs), so the late density floor stands for the same work as before the squads
           fights.finish(e.id,'kill',row,s.chapter);
           if (e.enemy === 'toad') bump(row.counts, 'toadKills');
           if (row.firstKill === null && row.firstWave !== null && (e.wave ?? origins.get(e.id)) === row.firstWave)
@@ -607,6 +607,16 @@ function targets(runs, summary, chapters) {
     check(name, target, [{ ch: 'overall', value: peers.length ? passed + '/' + peers.length : null, pass: passed === peers.length }],
       peers.length, skill);
   }
+  // 3.1.9: in continuous play most of the stages 13-19 end bitten (median of the seeds' barn below 100 in at least four of seven).
+  // The row shows each stage's median; only the overall column judges.
+  const [firstBitten, lastBitten] = CONTINUOUS_STAGES, bittenStages = chapters.filter(ch => ch >= firstBitten && ch <= lastBitten);
+  if (normal.length && bittenStages.length === lastBitten - firstBitten + 1) {
+    const medians = bittenStages.map(ch => summary.normal?.[ch]?.stats.hp?.median ?? 100), verdict = continuousBitten(medians);
+    check('연속 판 곳간 100 미만 스테이지', '≥' + CONTINUOUS_BITTEN + '/' + bittenStages.length, [
+      ...bittenStages.map((ch, i) => ({ ch, value: medians[i], pass: true })),
+      { ch: 'overall', value: verdict.bitten + '/' + verdict.of, pass: verdict.ok }], normal.length);
+    checks.at(-1).bitten = verdict;
+  }
   allSeeds('보통 완주', 'normal', normal, '모든 판 완주 · 재시도 ≤1', r => r.cleared && r.overall.stats.retries <= 1);
   allSeeds('잘함 무패', 'good', good, '모든 판 패배 0', r => r.cleared && !r.overall.stats.losses);
   return checks;
@@ -645,6 +655,8 @@ function print(report) {
       return (typeof v.value === 'number' ? fmt(v.value) : v.value) + (v.pass ? '' : ' ×');
     }), row.status].join(' | '));
   }
+  const bitten = report.checks.find(row => row.bitten)?.bitten;
+  if (bitten) console.log('Continuous play, stages ' + CONTINUOUS_STAGES.join('-') + ': normal median barn below 100 in ' + bitten.bitten + ' of ' + bitten.of + (bitten.ok ? ' PASS' : ' MISS'));
 }
 
 export async function runFunMetrics(argv = []) {

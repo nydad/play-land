@@ -114,8 +114,7 @@ function hatJoint(head,name) {
 }
 function buildCrown(p) {
   // A ring that follows the dome near its top and five tall prongs with gold bead tips.
-  const ring=[[.292,.19],[.262,.222],[.236,.252],[.224,.246],[.252,.218],[.28,.188],[.292,.19]].map(([r,h])=>new THREE.Vector2(r,h));
-  piece(p,new THREE.LatheGeometry(ring,14),P.gold,0,0,0,MAT.metal);
+  profile(p,P.gold,0,0,0,[[.292,.19],[.262,.222],[.236,.252],[.224,.246],[.252,.218],[.28,.188],[.292,.19]],14,MAT.metal);
   for(let i=0;i<5;i++) {
     const a=i*TAU/5, r=.255;
     const prong=group(p,r*Math.sin(a),.225,r*Math.cos(a));
@@ -126,8 +125,7 @@ function buildCrown(p) {
 }
 // Snow weather on the last stage: a tiny cap of snow on the helmet.
 function buildSnowCap(p) {
-  const cap=[[.353,.15],[.362,.172],[.335,.2],[.285,.236],[.205,.266],[.08,.286],[0,.289]].map(([r,h])=>new THREE.Vector2(r,h));
-  piece(p,new THREE.LatheGeometry(cap,12),SNOW,0,0,0);
+  profile(p,SNOW,0,0,0,[[.353,.15],[.362,.172],[.335,.2],[.285,.236],[.205,.266],[.08,.286],[0,.289]],12);
   for(let i=0;i<5;i++) {
     const a=(i+.3)*TAU/5, r=.352;
     oval(p,i%2?SNOW:SNOW_SHADE,r*Math.sin(a),.16-.01*(i%3),r*Math.cos(a),.044,.058,.042,5,3);

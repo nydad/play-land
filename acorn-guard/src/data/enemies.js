@@ -43,6 +43,30 @@ export const ENEMIES = {
     { thresholds: [0.75, 0.5, 0.25], armor: [12, 6, 0], takeoffAt: 0.5, summon: 'beetle', count: 2, shock: 8, stun: 3 }),
   bear: boss('대왕 곰', 150000, 0.73, 0, 2000, 0, 8, 1.7, ['armored'], '발을 쿵 구르고 큰 소리로 울어요', '표시된 초소 곁에서 파내거나, 발을 구른 뒤 응원 나팔로 모두 깨워요',
     { roarEvery: 10, roarRadius: 6, stun: 4, slamEvery: 14, warn: 2, slamCount: 2, disable: 8, enrageAt: 0.3, speedMul: 1.4, summonEvery: 8, summon: 'ant', count: 20 }),
+  // v3.1.7 four leaders for the late stages (docs/CONTENT-3.2.md section 6; lineups in late.js). Each has one gimmick, a disable colour
+  // (view/disable-looks.js) and a change at half health. Their health here is the spec's starting number: a late finale gives a leader
+  // the weight of the slot it takes (tuning.js), so the stage's roads and fronts stay as they were.
+  // 개미왕: every `summonEvery` s a squad of `count` 전투개미 comes out of its burrow; ants within `aura` m run `auraSpeed` times as
+  // fast and take `auraGuard` of the damage; every `acidEvery` s the `acidCount` nearest towers (within `acidRadius`) are marked `warn` s
+  // ahead and then stop for `stun` s (the hero's touch cleans them); at `callAt` of its health every open burrow sends `callCount` ants.
+  antking: boss('개미왕', 30000, 0.8, 70, 1400, 120, 10, 1.5, ['armored'], '왕관 쓴 거대한 붉은 개미예요. 전투개미 분대를 낳고, 곁의 개미를 북돋워요', '독·박격포·번개로 갑옷을 깎아요 · 개미산에 멈춘 초소는 손길로 닦아요',
+    { summonEvery: 7, summon: 'soldierAnt', count: 4, aura: 6, auraSpeed: 1.25, auraGuard: 0.8, acidEvery: 12, acidCount: 2, acidRadius: 16, warn: 1.5, stun: 6,
+      callAt: 0.5, call: 'ant', callCount: 12 }),
+  // 서리 여우: every `blinkEvery` s it crouches `blinkWarn` s on a frost mark `blinkDist` m ahead and jumps there; every `freezeEvery` s the
+  // `bury` nearest towers within `radius` are marked `warn` s ahead and frozen `disable` s (the hero stands beside one 0.3 s to break it);
+  // at `cloneAt` of its health `clones` look-alikes (`cloneHp` of its health, no bite) walk beside it and flicker every `flicker` s.
+  frostfox: boss('서리 여우', 16000, 1.6, 40, 900, 90, 2, 1.3, [], '큰 꼬리의 은빛 여우예요. 서리 자국 앞으로 뛰어넘고, 곁의 초소를 얼려요', '서리 자국 앞에 초소를 미리 두어요 · 반으로 갈라지면 깜빡이는 쪽은 가짜예요',
+    { blinkEvery: 10, blinkWarn: 1.2, blinkDist: 6, freezeEvery: 14, radius: 9, bury: 3, warn: 2, disable: 5, cloneAt: 0.5, clones: 2, cloneHp: 0.15, flicker: 1 }),
+  // 수리부엉이: flies. Every `darkEvery` s a circle of `darkRadius` m appears (`warn` s ahead) and for `darkDur` s the towers inside reach
+  // `darkReach` of their range; every `summonEvery` s it calls `count` crows. At `huntAt` of its health the night hunt begins (and
+  // repeats every `huntEvery` s): `huntDur` s up high, `speedMul` times as fast, and only a tower that aims at the sky can hit it.
+  owl: boss('수리부엉이', 20000, 1.2, 46, 1000, 100, 0, 1.4, ['flying'], '큰 눈의 회색 부엉이예요. 하늘에서 어둠을 드리워 초소의 사거리를 줄여요', '새총·벌집·거울로 맞혀요 · 어둠 밖에서 쏴요 · 까마귀 떼도 막아요',
+    { darkEvery: 14, warn: 1.5, darkRadius: 7, darkDur: 6, darkReach: 0.5, summonEvery: 12, summon: 'crow', count: 4, huntAt: 0.5, huntDur: 6, huntEvery: 20, speedMul: 1.4 }),
+  // 고슴도치 대왕: every `curlEvery` s it curls for `curl` s (`speedMul` times as fast; only lightning does more than `curlGuard` of its
+  // damage) and when it unrolls the `thorns` nearest towers within `thornRadius`, marked `warn` s before, stop `stun` s; at `rainAt` of its
+  // health the curl lasts `curl2` s and the thorns reach `thorns2` towers.
+  hedgeking: boss('고슴도치 대왕', 26000, 1.0, 60, 1100, 100, 6, 1.5, [], '가시 왕관을 쓴 커다란 고슴도치예요. 웅크려 굴러가다 풀면서 초소에 가시를 박아요', '웅크릴 땐 번개 버섯만 잘 들어가요 · 풀기를 기다려 쏴요 · 가시 맞은 초소는 손길로 깨워요',
+    { curlEvery: 12, curl: 3, speedMul: 2, curlGuard: 0.2, warn: 1.5, thorns: 3, thornRadius: 16, stun: 4, rainAt: 0.5, curl2: 5, thorns2: 5 }),
 };
 // What an animal with the `transform` trait leaves where it dies: `ability.children` of this species, down the same road.
 export const TRANSFORMS = Object.freeze({ caterpillar: 'butterfly' });

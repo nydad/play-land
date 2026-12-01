@@ -23,6 +23,11 @@ export const BOSS_GIMMICK = {
   crowking: a => `내려올 때마다 울어서 ${a.screechRadius}m 안 초소를 ${a.stun}초 멈추고, 도토리 더미를 낚아채요`,
   kingbeetle: a => `껍데기가 깨지면 ${a.shock}m 안 초소가 ${a.stun}초 멈춰요. 체력이 절반이 되면 날아올라요`,
   bear: a => `발을 구르기 ${a.warn}초 전에 초소 ${a.slamCount}곳을 겨눠요. 크게 다치면 개미 떼를 불러요 · 곳간에 닿으면 져요`,
+  // 3.1.7 the four late leaders: what they do, then what they do at half health.
+  antking: a => `${a.summonEvery}초마다 전투개미 ${a.count}마리를 낳고, ${a.aura}m 안 개미를 빠르고 단단하게 해요. 초소 ${a.acidCount}곳에 개미산을 뱉어요. 체력이 절반이 되면 굴마다 개미 ${a.callCount}마리가 와요`,
+  frostfox: a => `서리 자국 앞으로 ${a.blinkDist}m를 뛰어넘고, 초소 ${a.bury}곳을 ${a.disable}초 얼려요. 체력이 절반이 되면 깜빡이는 분신 ${a.clones}마리가 함께 달려요`,
+  owl: a => `${a.darkRadius}m 어둠 원을 드리워 안의 초소 사거리를 절반으로 줄이고, 까마귀를 불러요. 체력이 절반이 되면 ${a.huntDur}초 동안 높이 날아 하늘 초소만 맞혀요`,
+  hedgeking: a => `${a.curl}초 웅크리면 번개 말고는 거의 안 들어가요. 풀 때 초소 ${a.thorns}곳이 가시에 ${a.stun}초 멈춰요. 체력이 절반이 되면 더 오래 웅크리고 ${a.thorns2}곳을 찔러요`,
 };
 // v2.1 mid-chapter crunch (src/data/waves.js `crunch`): the forecast label, and the wave-start notice that says where it comes from.
 export const CRUNCH = {
@@ -57,6 +62,10 @@ export const ENEMY_INTRO = {
   crowking: '까마귀 왕 · 도토리 더미를 낚아채요 · 날아오는 길가의 도토리를 먼저 주워요.',
   kingbeetle: '대왕 풍뎅이 · 껍데기가 깨지면 날개를 펴요 · 하늘을 지킬 초소도 세워요.',
   bear: '대왕 곰 · 발을 구르면 초소가 들썩여요 · 대장이 달려가서 깨워요.',
+  antking: '개미왕 · 전투개미 분대를 낳고 곁의 개미를 북돋워요. 개미산 맞은 초소는 손길로 닦아요 · 독·박격포·번개로 갑옷을 깨요.',
+  frostfox: '서리 여우 · 서리 자국 앞으로 뛰어요. 얼은 초소는 곁에 서서 깨요 · 반으로 갈라지면 깜빡이는 쪽이 가짜예요.',
+  owl: '수리부엉이 · 어둠 원 안에선 초소 사거리가 절반이에요 · 새총·벌집·거울로 맞혀요. 밤 사냥 땐 하늘 초소만 닿아요.',
+  hedgeking: '고슴도치 대왕 · 웅크리면 번개 말고는 안 들어가요 · 풀 때 가시 맞은 초소는 손길로 깨워요.',
 };
 
 // Fourth round: the towers that do work when a tower barely hurts an animal (the resist notice).
@@ -66,6 +75,7 @@ export const ENEMY_COUNTERS = {
   butterfly:['sling','hive'], glider:['sling','hive'], beetle:['hive','shroom','mirror'], hedgehog:['shroom','trap'],
   ladybug:['shroom','sling'], soldierAnt:['hive','cannon','shroom'], toad:['sling'], boar:['sling'], moleking:['trap'], crowking:['sling','hive'],
   kingbeetle:['hive','mirror'], bear:['mirror','sling'],
+  antking:['hive','cannon','shroom'], frostfox:['sling','trap'], owl:['sling','hive','mirror'], hedgeking:['shroom','sling'],
 };
 
 export const TIPS = [

@@ -20,13 +20,25 @@ export const LATE = Object.freeze({
   finaleLift: Object.freeze({ 5: Object.freeze({ boar: 1.25, moleking: 1.25 }) }),
   // Wave sets (stage numbers) the late stages cycle through; the last stage plays the bear's set of stage 8.
   sets: Object.freeze([5, 6, 7]),
+  // v3.1.7 the finale leaders of stages 9-19 (docs/CONTENT-3.2.md section 6). A stage keeps its wave set's boss count and roads
+  // (set 5: two on N and E, set 6: two on W and S with the flying leader first, set 7: three on E, S and N); only the animals
+  // change, slot for slot, so the repeats of the three sets play differently. Stage 20 stays the bear's.
+  leaders: Object.freeze({
+    9: Object.freeze(['antking', 'boar']), 10: Object.freeze(['owl', 'kingbeetle']), 11: Object.freeze(['frostfox', 'moleking', 'crowking']),
+    12: Object.freeze(['hedgeking', 'antking']), 13: Object.freeze(['owl', 'hedgeking']), 14: Object.freeze(['boar', 'antking', 'crowking']),
+    15: Object.freeze(['frostfox', 'moleking']), 16: Object.freeze(['owl', 'kingbeetle']), 17: Object.freeze(['antking', 'hedgeking', 'frostfox']),
+    18: Object.freeze(['frostfox', 'boar']), 19: Object.freeze(['owl', 'antking']),
+  }),
+  // A new leader takes the health weight of the slot it replaces (tuning.js: base health × weight = the old leader's), so every wave's road and
+  // front shares, and a saved crown plan, stay what they were. These multiply that weight: the knob the balance pass turns.
+  leaderWeight: Object.freeze({ antking: 1, frostfox: 1, owl: 1, hedgeking: 1 }),
 });
 // The endless forest keeps the last authored stage's board, tuning and 48-wave replay (and its saves and records): it
 // opens after stage 20 but is stage 8's forest. With fewer stages (test forests) it is the last stage as before.
 export const endlessStage = stages => Math.min(stages, AUTHORED_STAGES);
 export const isLate = stage => stage > AUTHORED_STAGES;
 export const isFinal = stage => stage >= STORY_STAGES;
-// The authored stage whose waves, boss lineup and tables a stage plays: itself up to stage 8, then 5, 6, 7, 5, 6, 7 ...
+// The authored stage whose waves and tables a stage plays: itself up to stage 8, then 5, 6, 7, 5, 6, 7 ... (its finale leaders are LATE.leaders)
 export function setOf(stage) {
   if (!isLate(stage)) return stage;
   if (isFinal(stage)) return AUTHORED_STAGES;

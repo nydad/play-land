@@ -279,7 +279,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       while (damageSamples.length>1 && damageSamples[1].t<s.t-5) damageSamples.shift();
     }
     let boss=null;
-    for (const e of s.enemies) if (e.boss && (!boss || remaining(e)<remaining(boss))) boss=e;
+    for (const e of s.enemies) if (e.boss && !e.decoy && (!boss || remaining(e)<remaining(boss))) boss=e;
     const near=s.chapter>=SKILL_CHAPTER.ult && s.hero.ultReady?s.enemies.filter(e=>distance(s.hero,e)<=ULT.range+e.size):[];
     if (near.some(e=>e.boss || near.filter(o=>distance(o,e)<=ULT.splash+o.size).length>=(lazy?5:3))) sim.cmd({type:'ult'});
     honey(boss); rally(boss);

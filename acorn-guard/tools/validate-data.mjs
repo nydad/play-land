@@ -2,7 +2,7 @@ import { stageDigest } from './stage-digest.mjs';
 import { practiceSim } from '../src/game/practice.js';
 import { roadHealth, validFrontShare } from '../src/sim/waves.js';
 import { SNAPSHOTS, measurements, TARGETS, campaignMinutes, fullCampaignMinutes, lazyPass, carryPass, pressureLow, densityPass, barnPass, durationPass, mustClear, goodClearsOk, goodBarnOk, lateSummary } from './targets.mjs';
-import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, isLate, setOf } from '../src/data/late.js';
+import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, isLate, setOf } from '../src/data/late.js';
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { MAP } from '../src/data/map.js';
@@ -30,14 +30,14 @@ const simStats = (await optional('../src/sim/perks.js')).PERK_STATS
 
 const baseHp = { mouse: 32, weasel: 22, ant: 9, soldierAnt: 58, mole: 60, snail: 110, raccoon: 70,
   crow: 40, caterpillar: 70, butterfly: 18, beetle: 260, hedgehog: 90, ladybug: 55, toad: 120 };
-const bosses = ['boar','moleking','crowking','kingbeetle','bear'];
+const bosses = ['boar','moleking','crowking','kingbeetle','bear','antking','frostfox','owl','hedgeking'];
 const enemies = ENEMIES ?? Object.fromEntries([...Object.entries(baseHp).map(([id,hp]) => [id,{ hp }]),
   ...bosses.map(id => [id,{ boss: true }])]);
 const families = ['sling','cannon','trap','fountain','hive','shroom','mirror'];
 const finales = [['boar'],['moleking'],['crowking'],['kingbeetle'],['boar','moleking'],
   ['crowking','kingbeetle'],['boar','moleking','crowking'],['bear']];
-// Stages 9-20 close with the lineup of the authored stage whose waves they play (late.js).
-const finaleOf = i => finales[setOf(i+1)-1];
+// Stages 9-19 close with the leaders late.js names for them (3.1.7: the wave set's boss count and roads, other animals); stage 20 with the bear.
+const finaleOf = i => LATE.leaders[i+1] ?? finales[setOf(i+1)-1];
 const decorKinds = ['mapleOrange','mapleRed','mapleYellow','pine','bush','rock','mushroom','bigMushroom',
   'leafPile','fence','hut','windmill','flowers','lantern','bunting'];
 const statNames = {

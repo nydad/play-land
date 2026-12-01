@@ -315,32 +315,33 @@ test('the stage briefing tells the armour share and the late colours; the wave d
 });
 
 // A saved crown plan names groups by index and slot ([group, slot] of the next wave), so the wave data may only ever grow at its end. These are the
-// group count and a digest of the released 3.1.5 layout of every wave (with 3.1.4's burrow guards, before the variants): for each group its index, animal, road and
+// group count and a digest of the released 3.1.5 layout of every wave (with 3.1.4's burrow guards, before the variants): for each group its index, animal (a boss: 'boss'), road and
 // crowned flag, and for a group a crown can name (championEligible) also its count, delay and interval.
 const LAYOUT_3_1_5 = {
-  1: [[11, '12ffa7e5f6'], [11, 'b578bee876'], [20, 'f08bb14f6f'], [23, '77a84676e7'], [21, '8731f4a1c6'], [25, 'afe491e79f']],
-  2: [[22, 'c54e4a6c83'], [22, 'd7bd958b01'], [25, '64b0ba5c28'], [24, 'f5b896d913'], [28, '15b5c4372f'], [27, '0c24f22a0d']],
-  3: [[26, 'f953362f2c'], [30, '82847c5ba5'], [29, 'd60bb1b7fa'], [32, '6c544aec6a'], [30, 'd032b05017'], [29, '46c3286128']],
-  4: [[28, '825c3c1802'], [29, '44f76ef9b9'], [29, '60b659a6f8'], [30, 'c5a791b32d'], [31, '2466fb2180'], [35, 'd4cbab8da9']],
-  5: [[33, 'f0ec260233'], [34, '67b150399c'], [37, '2d64b7aa36'], [39, '97ac2bca44'], [38, 'f188163deb'], [48, '67bf399e84']],
-  6: [[39, 'd3de9b63ea'], [41, '8cb1fec559'], [40, 'c8261df97a'], [41, 'd84a52078c'], [45, '0489de66f0'], [47, 'c8208bae4f']],
-  7: [[44, '2fea81e342'], [42, 'c79f4cbde6'], [46, '8b506c6092'], [48, '13ca0dab2f'], [48, '7785426f16'], [62, '26d29429f7']],
-  8: [[42, '15da860b49'], [45, '5a10277047'], [56, '7117d2788b'], [48, '40d81818a2'], [50, '2a02886843'], [53, '4c398f553d']],
-  9: [[43, 'e5cd2e22c7'], [41, '2c4dfacc66'], [41, '87eebcc1e9'], [45, 'e8acf067d8'], [45, '75040dfe92'], [56, '9871f9e4e0']],
-  10: [[45, '10d6832c0f'], [46, '1a24b48bcc'], [47, '3fc72346cd'], [46, '3aaff84d81'], [48, 'b8c639be0c'], [55, '32b7d16663']],
-  11: [[46, '207752f7b6'], [47, 'b8ad5ab9dc'], [50, 'df53e61f42'], [51, '45a049dfd7'], [50, '4d7cf7d534'], [75, '546808bf3d']],
-  12: [[44, 'dc9f156842'], [43, 'dbce1dfa0f'], [43, 'b579fa507c'], [47, '20f03aca42'], [47, '849fd9fcb3'], [55, '4fd4610794']],
-  13: [[46, 'ff4c0fde81'], [48, '6f21b60048'], [48, '2f658848e3'], [47, '293022400e'], [50, 'f4a8589dfd'], [56, '8c340375cc']],
-  14: [[45, 'ad6087aa64'], [46, '8f810c3ef0'], [50, 'f416925818'], [52, '67c536b656'], [50, 'a01234e685'], [76, 'ee17aee464']],
-  15: [[44, 'f8b34b89a1'], [45, '2660c8e227'], [42, '2a74b056e2'], [47, '957e729849'], [47, '7e610a7b13'], [58, '517176c1be']],
-  16: [[46, '3d809251e8'], [48, '5bf9245498'], [49, 'c04094b77e'], [48, 'ce4c176b59'], [53, '3bd9f4940e'], [56, '9d233f1e9f']],
-  17: [[48, '2bf8f480c9'], [53, 'bdb45eaa04'], [57, 'c57e64d592'], [57, 'f9168a8e28'], [54, '502562e41e'], [77, '8e586b245b']],
-  18: [[43, '4362af40f2'], [48, '3ec72da9c9'], [50, 'dce5bbe724'], [52, '0256f6352a'], [51, 'ff54f7b77d'], [57, '8f6aa3eee7']],
-  19: [[48, '788cdfedb1'], [54, '43115cab2f'], [54, '2d3b65742c'], [53, '4711b01edd'], [56, '8aa24232a1'], [58, '355d36587c']],
-  20: [[47, '9b20dc9f22'], [53, '3f30434f0f'], [63, '6656a40b51'], [54, 'ebd6f6307c'], [57, 'c28ecea06c'], [59, 'f5225d676a']],
+  1: [[11, '12ffa7e5f6'], [11, 'b578bee876'], [20, 'f08bb14f6f'], [23, '77a84676e7'], [21, '8731f4a1c6'], [25, '2fa540119f']],
+  2: [[22, 'c54e4a6c83'], [22, 'd7bd958b01'], [25, '64b0ba5c28'], [24, 'f5b896d913'], [28, '15b5c4372f'], [27, '51786c1064']],
+  3: [[26, 'f953362f2c'], [30, '82847c5ba5'], [29, 'd60bb1b7fa'], [32, '5fb9a33a34'], [30, 'd032b05017'], [29, '2419576fdf']],
+  4: [[28, '825c3c1802'], [29, '44f76ef9b9'], [29, '60b659a6f8'], [30, '457d0bda58'], [31, '2466fb2180'], [35, 'beedf3d5cc']],
+  5: [[33, 'f0ec260233'], [34, '67b150399c'], [37, '2d64b7aa36'], [39, '97ac2bca44'], [38, 'f188163deb'], [48, 'cf01dc4c8f']],
+  6: [[39, 'd3de9b63ea'], [41, '8cb1fec559'], [40, 'c8261df97a'], [41, '5f48c74256'], [45, '0489de66f0'], [47, '2aa81c4745']],
+  7: [[44, '2fea81e342'], [42, '229ca89e4a'], [46, '8b506c6092'], [48, '13ca0dab2f'], [48, '7785426f16'], [62, '9e8d3990c0']],
+  8: [[42, '15da860b49'], [45, '5a10277047'], [56, '16d57b205a'], [48, '40d81818a2'], [50, '2a02886843'], [53, '38a21b1f42']],
+  9: [[43, 'e5cd2e22c7'], [41, '2c4dfacc66'], [41, '87eebcc1e9'], [45, 'e8acf067d8'], [45, '75040dfe92'], [56, '785ec7c958']],
+  10: [[45, '10d6832c0f'], [46, '1a24b48bcc'], [47, '3fc72346cd'], [46, '2ba57af07b'], [48, 'b8c639be0c'], [55, '08c33b27a6']],
+  11: [[46, '207752f7b6'], [47, '70fb8454ca'], [50, 'df53e61f42'], [51, '45a049dfd7'], [50, '4d7cf7d534'], [75, '7e90269296']],
+  12: [[44, 'dc9f156842'], [43, 'dbce1dfa0f'], [43, 'b579fa507c'], [47, '20f03aca42'], [47, '849fd9fcb3'], [55, '02add6fefe']],
+  13: [[46, 'ff4c0fde81'], [48, '6f21b60048'], [48, '2f658848e3'], [47, '200adf2dfe'], [50, 'f4a8589dfd'], [56, '8cef128d1c']],
+  14: [[45, 'ad6087aa64'], [46, '243a8e085e'], [50, 'f416925818'], [52, '67c536b656'], [50, 'a01234e685'], [76, '6de099f736']],
+  15: [[44, 'f8b34b89a1'], [45, '2660c8e227'], [42, '2a74b056e2'], [47, '957e729849'], [47, '7e610a7b13'], [58, '67cd588941']],
+  16: [[46, '3d809251e8'], [48, '5bf9245498'], [49, 'c04094b77e'], [48, '23a44fe1bb'], [53, '3bd9f4940e'], [56, 'e750433bbc']],
+  17: [[48, '2bf8f480c9'], [53, 'd0df9d900e'], [57, 'c57e64d592'], [57, 'f9168a8e28'], [54, '502562e41e'], [77, '0615cf1736']],
+  18: [[43, '4362af40f2'], [48, '3ec72da9c9'], [50, 'dce5bbe724'], [52, '0256f6352a'], [51, 'ff54f7b77d'], [57, '6a57e4c107']],
+  19: [[48, '788cdfedb1'], [54, '43115cab2f'], [54, '2d3b65742c'], [53, '01c3bcc831'], [56, '8aa24232a1'], [58, '42a23140fb']],
+  20: [[47, '9b20dc9f22'], [53, '3f30434f0f'], [63, '527fd519ae'], [54, 'ebd6f6307c'], [57, 'c28ecea06c'], [59, 'af09c27f0c']],
 };
+// A boss group is named 'boss' here: 3.1.7 changed the finale leaders of stages 9-19 (a boss is no crown's target, and the groups after them did not move).
 const layoutDigest = (groups, length) => createHash('sha1').update(groups.slice(0, length).map((g, i) =>
-  i + ':' + g.enemy + ':' + g.path + ':' + (g.elite ? 1 : 0) + (championEligible(g) ? ':' + g.count + ':' + g.delay + ':' + g.interval : '')).join('|')).digest('hex').slice(0, 10);
+  i + ':' + (ENEMIES[g.enemy].boss ? 'boss' : g.enemy) + ':' + g.path + ':' + (g.elite ? 1 : 0) + (championEligible(g) ? ':' + g.count + ':' + g.delay + ':' + g.interval : '')).join('|')).digest('hex').slice(0, 10);
 
 test('the variants leave the 3.1.5 wave layout alone: every group a saved crown plan can name keeps its index, animal, road and count (older saves load)', () => {
   let squads = 0;

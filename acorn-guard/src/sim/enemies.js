@@ -1,6 +1,22 @@
 import { ENEMIES, TIERS, TIER_TRAIT, PLATED, tierOf, tierShields, frostResistOf, blurredAt, storyHealth, bossScale } from '../data/enemies.js';
 import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT } from '../data/constants.js';
-import { newId, dec, dist2, position } from './world.js';
+import { newId, dec, dist2, position, sampleRoute } from './world.js';
+
+// v3.1.7 the ant king's pheromone and the hedgehog king's curl read these numbers from the species' own ability rows (data/enemies.js).
+const PHER=ENEMIES.antking.ability, PHER_TIME=0.25, CURL=ENEMIES.hedgeking.ability;
+// What a body takes of a hit (a multiplier before armour): 20% less near the ant king (its ants), and only the lightning's full strength
+// through a curled hedgehog king. The caller asks only when m.pher or m.curl is set.
+export const guardOf=(m,p)=>(m.pher>0 ? PHER.auraGuard : 1)*(m.curl && p.dtype!=='elec' ? CURL.curlGuard : 1);
+// Is tower t inside one of the owl's dark circles? (hud.darkness: not saved, it goes with the owl.) Its reach is halved there (combat.act).
+export function darkened(c,t) {
+  const bosses=c.s.bosses;
+  for (let i=0;i<bosses.length;i++) {
+    const zones=bosses[i].darkness;
+    if (!zones) continue;
+    for (let j=0;j<zones.length;j++) { const z=zones[j]; if (z.warn<=0 && z.remaining>0 && dist2(t,z)<=z.r*z.r) return true; }
+  }
+  return false;
+}
 
 export function waveHp(c,index,mod=c.waveById?.get(index)?.mod) {
   const endless = c.s.mode==='endless', exponent = endless ? index-ENDLESS.offset+ENDLESS.hpOffset : index-1;
@@ -33,7 +49,8 @@ export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)
 // place a body at a distance; the wave spawner releases all arrivals at distance zero.
 // plated (v3.1.6 갑옷 변종): wears the PLATED armour and health; the entity (and its spawn event) carries `plated` only then.
 // armor and pace (v3.1.4 burrow guards): extra armour on top of the species', and a speed factor kept on the private record.
-export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='scheduled',fromId=null,hpScale=1,plated=false,armor=0,pace=1) {
+// decoy (v3.1.7 the frost fox's look-alikes): a boss body with no HUD, no bite and no bounty; the entity and its events carry `decoy` only then.
+export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='scheduled',fromId=null,hpScale=1,plated=false,armor=0,pace=1,decoy=false) {
   const a = ENEMIES[type], boss = !!a.boss;
   const tier=boss ? 0 : tierOf(type,c.s.chapter);
   const row=c.waveById.get(wave);
@@ -49,11 +66,13 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     // Tier trait state (v2.1): a black animal starts shielded; angry and healing are set while they hold.
     shield:tierShields(TIERS[tier].trait),angry:false,healing:false,
     // New fields exist only where they are used: a plated body, and a 그림자 body's blur flag.
-    ...(plated && { plated:true }),...(TIERS[tier].trait==='shadow' && { blur:false }) };
+    ...(plated && { plated:true }),...(TIERS[tier].trait==='shadow' && { blur:false }),...(decoy && { decoy:true }) };
   const m = { segment:0, lateral, bossPace:boss && visitingBoss(c,wave) ? c.data.TUNING.returnBossSpeed?.[c.s.chapter-1]??1 : 1, pace, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,clock:0,cut:0}, lastBy:'hero',lastTower:null, dead:false,
-    species:a, route:c.paths.get(pathId), tierRow:TIERS[tier], hud:null, summonT:0, flanked:false };
+    species:a, route:c.paths.get(pathId), tierRow:TIERS[tier], hud:null, summonT:0, flanked:false,
+    // v3.1.7 boss state: pher (ant king aura seconds left), hold (fox crouch seconds), curl (hedgehog king curled), decoy (a fox look-alike).
+    pher:0, hold:0, curl:false, decoy };
   position(e,m.route,m);
   if (type==='moleking') m.timer=a.ability.burrow;
   c.mob.set(e,m); c.enemyById.set(e.id,e); c.s.enemies.push(e); c.grid.add(e);
@@ -61,7 +80,7 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
   if (!c.seen.has(type)) { c.seen.add(type); c.emit('newEnemy',{enemy:type}); }
   // Told once per run like the first elite: the flag is written only when set and saved with the run record (a reload does not tell it again).
   if (plated && !c.s.run.platedSeen) { c.s.run.platedSeen=true; c.emit('newPlated',{enemy:type}); }
-  if (fromId===null) c.emit('spawn',{id:e.id,enemy:type,pathId,x:e.x,z:e.z,elite,boss,origin,...(plated && { plated:true })});
+  if (fromId===null) c.emit('spawn',{id:e.id,enemy:type,pathId,x:e.x,z:e.z,elite,boss:boss && !decoy,origin,...(plated && { plated:true }),...(decoy && { decoy:true })});
   else c.emit('transform',{fromId,toIds:[e.id],enemy:type,pathId,x:e.x,z:e.z});
   if (elite && !c.s.run.seenElite) {
     c.s.run.seenElite=true;
@@ -69,7 +88,7 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     // Persist the run flag even if this spawn was delayed past the wave checkpoint.
     c.emit('checkpoint',{kind:'wave'});
   }
-  if (boss) {
+  if (boss && !decoy) {
     const hud = { id:e.id,type,hp:e.hp,maxHp:e.maxHp,phase:0 };
     m.hud = hud; c.s.bosses.push(hud); bossEvent(c,e,'intro',0);
   }
@@ -141,6 +160,30 @@ export function thresholds(c,e) {
     m.enrage=true; m.hud.phase=1; m.summonT=a.summonEvery;
     bossEvent(c,e,'enrage',0); status(c,e,'enrage',true);
   }
+  // v3.1.7 the half-health phases of the four late leaders (m.hud is null for a fox's look-alike). Each happens once.
+  if (m.hud && !m.hud.phase) {
+    if (e.type==='antking' && ratio<=a.callAt) { m.hud.phase=1; queenCall(c,e,a); }
+    else if (e.type==='frostfox' && ratio<=a.cloneAt) { m.hud.phase=1; clones(c,e,a,m); }
+    else if (e.type==='owl' && ratio<=a.huntAt) { m.hud.phase=1; m.huntWait=0; }
+    else if (e.type==='hedgeking' && ratio<=a.rainAt) { m.hud.phase=1; bossEvent(c,e,'rain',0); }
+  }
+}
+// 개미왕 at half health: every open burrow sends `callCount` ants (the whole stage's mouths, not only its own).
+function queenCall(c,e,a) {
+  const roads=c.s.openPaths.filter(id=>!c.paths.get(id)?.air);
+  bossEvent(c,e,'call',0);
+  for (const pathId of roads) queueReinforcements(c,e.wave,a.call,pathId,a.callCount);
+  c.emit('queenCall',{by:e.id,enemy:a.call,count:a.callCount,pathIds:roads});
+}
+// 서리 여우 at half health: `clones` look-alikes join it on the road, a little behind and ahead.
+function clones(c,e,a,m) {
+  bossEvent(c,e,'clone',0);
+  const length=m.route.length;
+  for (let k=0;k<a.clones;k++) {
+    const d=Math.max(0,Math.min(length-0.5,e.d+(k%2 ? 1 : -1)*(1.4+0.7*Math.floor(k/2))));
+    spawn(c,e.type,e.pathId,e.wave,false,d,0,'decoy',null,a.cloneHp,false,0,1,true);
+  }
+  c.emit('clone',{by:e.id,count:a.clones});
 }
 export function addSlow(m,amount,duration) {
   if (!amount || !duration) return;
@@ -216,6 +259,9 @@ export function moveEnemies(c) {
       if (rolling) speed*=a.ability.speedMul;
     }
     if (m.enrage || m.charge>0) speed*=a.ability.speedMul;
+    // v3.1.7: ants near the ant king run faster; the fox stands still while it crouches on its frost mark.
+    if (m.pher>0) { speed*=PHER.auraSpeed; m.pher=dec(m.pher,DT); }
+    if (m.hold>0) speed=0;
     const route=m.route, left=route.length-e.d;
     // Barn rush (from global wave rushFrom): flagged at warnDistance, ×rushSpeed for the last
     // rushDistance meters, once per animal. Bosses keep their pace.
@@ -357,10 +403,92 @@ export function abilities(c) {
         c.emit('explode',{x:e.x,z:e.z,r:a.roarRadius,kind:'bossSlam',power:1});
       }
       if (m.enrage && !(m.summonT=dec(m.summonT,DT))) { m.summonT=a.summonEvery; summon(c,e,a); }
-    }
+    } else if (e.type==='antking') antking(c,e,hud,a,m);
+    else if (e.type==='frostfox') frostfox(c,e,hud,a,m);
+    else if (e.type==='owl') owl(c,e,hud,a,m);
+    else if (e.type==='hedgeking') hedgeking(c,e,hud,a,m);
   }
+}
+// The marked towers stop `dur` s (the acid's burn, the thorns' sting): the same marks as a burial, a stun at the impact.
+function stunMarked(c,e,hud,dur,name) {
+  const ids=hud.burial?.towerIds, hit=[];
+  if (ids) for (const t of c.s.towers) if (ids.includes(t.id)) { t.stunned=Math.max(t.stunned,dur); hit.push(t.id); }
+  hud.burial=null;
+  bossEvent(c,e,name,0);
+  if (hit.length) c.emit('stun',{towerIds:hit,dur,by:e.id});
+}
+function antking(c,e,hud,a,m) {
+  if (m.timer>=a.summonEvery-1e-9) { m.timer=0; summon(c,e,a); }
+  // Pheromone: ants within `aura` m keep their boost for PHER_TIME s after they leave it.
+  const near=c.grid.near(e.x,e.z,a.aura,c.neighbors);
+  for (let i=0;i<near.length;i++) if (near[i].type==='ant' || near[i].type==='soldierAnt') c.mob.get(near[i]).pher=PHER_TIME;
+  warnBurial(c,e,hud,a.acidEvery-m.timer2,a.acidRadius,a.acidCount);
+  if (m.timer2>=a.acidEvery-1e-9) { m.timer2=0; stunMarked(c,e,hud,a.stun,'acid'); }
+}
+function frostfox(c,e,hud,a,m) {
+  if (m.hold>0) {
+    m.hold=dec(m.hold,DT);
+    hud.blink.remaining=m.hold;
+    if (!m.hold) blink(c,e,hud,m);
+  } else if (m.timer>=a.blinkEvery-1e-9 && m.route.length-e.d>a.blinkDist+2) {
+    // Crouch on the spot; the frost mark shows where it will land (a fixed point blinkDist m ahead on its road).
+    m.timer=0; m.hold=a.blinkWarn; m.blinkD=e.d+a.blinkDist;
+    const mark=sampleRoute(m.route,m.blinkD,{});
+    hud.blink={x:mark.x,z:mark.z,remaining:m.hold,span:a.blinkWarn};
+    bossEvent(c,e,'crouch',0);
+  }
+  warnBurial(c,e,hud,a.freezeEvery-m.timer2,a.radius,a.bury);
+  if (m.timer2>=a.freezeEvery-1e-9) { m.timer2=0; bossEvent(c,e,'freeze',a.radius); bury(c,e,hud,a.disable); }
+}
+function blink(c,e,hud,m) {
+  const fromX=e.x, fromZ=e.z;
+  e.d=Math.max(e.d,m.blinkD); position(e,m.route,m); c.grid.moved(e,fromX,fromZ);
+  hud.blink=null;
+  bossEvent(c,e,'blink',0);
+  c.emit('blink',{id:e.id,fromX,fromZ,x:e.x,z:e.z});
+}
+function owl(c,e,hud,a,m) {
+  if (m.timer>=a.darkEvery-1e-9) {
+    m.timer=0;
+    // The circle falls on the tower nearest the owl (within reach of it), so the towers that are shooting it are the ones that dim.
+    let at=null, best=14*14;
+    for (const t of c.s.towers) { const d=dist2(t,e); if (d<best || (d===best && at && t.id<at.id)) { best=d; at=t; } }
+    const zone={x:(at??e).x,z:(at??e).z,r:a.darkRadius,warn:a.warn,remaining:a.darkDur};
+    (hud.darkness??=[]).push(zone);
+    bossEvent(c,e,'dark',0);
+    c.emit('bossDarkWarn',{id:e.id,x:zone.x,z:zone.z,r:zone.r,warn:zone.warn,dur:zone.remaining});
+  }
+  if (m.timer2>=a.summonEvery-1e-9) { m.timer2=0; summon(c,e,a); }
+  const zones=hud.darkness;
+  if (zones?.length) {
+    let keep=0;
+    for (let i=0;i<zones.length;i++) {
+      const z=zones[i];
+      if (z.warn>0) z.warn=dec(z.warn,DT); else z.remaining=dec(z.remaining,DT);
+      if (z.warn>0 || z.remaining>0) zones[keep++]=z;
+    }
+    zones.length=keep;
+  }
+  // The night hunt (from half health, every huntEvery s): up high for huntDur s, faster (m.charge * speedMul in moveEnemies), and out of the
+  // reach of everything that does not aim at the sky (the hero's throws, lightning arcs, the ultimate).
+  if (hud.phase>0) {
+    m.huntWait=dec(m.huntWait??0,DT);
+    if (!m.huntWait && !(m.charge>0)) { m.charge=a.huntDur; m.huntWait=a.huntEvery; bossEvent(c,e,'hunt',0); e.abilityT=a.huntDur; }
+  }
+  const high=m.charge>0;
+  if (high!==!!e.high && (high || e.high)) e.high=high;
+  const lift=FLIGHT.height*(high ? 1.9 : 1), gap=lift-e.y;
+  if (gap) e.y=Math.abs(gap)<1e-3 ? lift : e.y+gap*Math.min(1,DT*5);
+}
+function hedgeking(c,e,hud,a,m) {
+  const long=hud.phase>0, length=long ? a.curl2 : a.curl, count=long ? a.thorns2 : a.thorns;
+  if (!m.curl && m.timer>=a.curlEvery-1e-9) { m.timer=0; m.curl=true; m.charge=length; bossEvent(c,e,'curl',0); e.abilityT=length; }
+  if (!m.curl) return;
+  // The thorns' targets are marked a warn before the unrolling.
+  warnBurial(c,e,hud,m.charge,a.thornRadius,count);
+  if (!(m.charge>0)) { m.curl=false; stunMarked(c,e,hud,a.stun,'thorns'); }
 }
 export function removeEnemy(c,e) {
   c.grid.remove(e); c.enemyById.delete(e.id); c.waveById.get(e.wave).alive--; c.mob.get(e).dead=true;
-  if (e.boss) c.s.bosses.splice(c.s.bosses.findIndex(b=>b.id===e.id),1);
+  if (e.boss && !e.decoy) c.s.bosses.splice(c.s.bosses.findIndex(b=>b.id===e.id),1);
 }

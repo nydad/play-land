@@ -89,6 +89,8 @@ function candidates(c) {
   if (s.barn.hp<WAVE.barnLow) lines.push('곳간이 위험해요!');
   if (s.towers.some(t=>t.disabled) && s.bosses.some(b=>b.type==='moleking'))
     lines.push('두더지 왕이 초소를 들쑤셔요! 가서 쫓아요');
+  else if (s.towers.some(t=>t.disabled) && s.bosses.some(b=>b.type==='frostfox'))
+    lines.push('서리 여우가 초소를 얼렸어요! 곁에 서서 깨요');
   else if (s.towers.some(t=>t.stunned||t.disabled)) lines.push('초소가 기절했어요! 곁에 가서 깨워요');
   if (s.bosses.length && !lines.length) lines.push(s.bosses.some(b=>b.type==='bear')?STORY.bearRule:STORY.bossRule);
   if (!s.towers.length) lines.push('깃발 터 옆에서 카드를 눌러요');

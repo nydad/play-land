@@ -53,6 +53,8 @@ export function deaths(c) {
     const e=c.deaths[i], m=c.mob.get(e), a=ENEMIES[e.type];
     if (m.dead) continue;
     removeEnemy(c,e);
+    // v3.1.7 a frost fox's look-alike pays nothing and is no kill: it only vanishes (no random draw, no stats, no fever).
+    if (e.decoy) { c.emit('kill',{id:e.id,enemy:e.type,x:e.x,y:e.y,z:e.z,elite:false,boss:false,decoy:true,value:0,by:m.lastBy,towerId:null}); continue; }
     const mod=c.waveById.get(e.wave).mod;
     // Kill values stay fractional (§20.D D14): each species carries its remainder, so a cheap swarm
     // is not floored at one acorn per body.
@@ -111,6 +113,8 @@ export function leaks(c) {
     if (e.hp<=0) continue;
     if (!fatalBoss && (s.barn.hp>0 || e.type==='bear') && e.d>=c.paths.get(e.pathId).length) {
       removeEnemy(c,e);
+      // v3.1.7 a look-alike has no bite: it reaches the door and is gone.
+      if (e.decoy) { c.emit('decoyGone',{id:e.id,x:e.x,z:e.z}); continue; }
       // Crowned elites bite harder.
       const baseBite=c.data.CHAPTERS?.[s.chapter-1]?.barnBites?.[e.type] ?? ENEMIES[e.type].bite;
       const bite=baseBite*(e.elite?WAVE.eliteBite:1);

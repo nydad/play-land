@@ -92,16 +92,23 @@ const CLEAR = [
   '눈보라가 잠깐 잦아들어요. 곳간 앞에 도토리 향이 퍼져요.',
   '친구들이 서로 어깨를 두드려요. 겨울은 아직 길어요.',
 ];
+// v3.1.7: the stage where a new leader first comes says so in its own words (the other late stages rotate INTRO).
+const FIRST_INTRO = {
+  9: '개미 떼가 땅을 덮어요. 왕관 쓴 개미왕이 전투개미를 거느리고 멧돼지 대장과 함께 곳간을 노려요.',
+  10: '밤하늘에 커다란 눈 두 개가 번쩍여요. 수리부엉이가 어둠을 드리우고 대왕 풍뎅이가 뒤따라와요.',
+  11: '눈 위에 서리 자국이 번져요. 서리 여우가 앞서 가고 두더지 왕과 까마귀 왕이 따라와요.',
+  12: '가시 왕관을 쓴 고슴도치 대왕이 굴러와요. 개미왕이 뒤를 따라 곳간으로 와요.',
+};
 function lateStage(id) {
   const set = authored[setOf(id) - 1], k = id - AUTHORED_STAGES - 1;
-  const bosses = set.bosses ?? [set.boss];
+  const bosses = LATE.leaders[id] ?? set.bosses ?? [set.boss];
   const base = { id, weather: 'snow', unlock: [], newPaths: [], newEnemies: [], bosses,
     gift: LATE.giftBase + LATE.giftStep * (id - AUTHORED_STAGES) };
   if (isFinal(id)) return { ...base, name: '겨울잠 전날 밤',
     intro: '대왕 곰이 겨울잠을 앞두고 마지막으로 찾아와요. 따뜻한 겨울을 보낼 마지막 도토리를 지켜요.',
     clear: '곳간 문을 활짝 열어요. 다 같이 나눠 먹을 도토리가 넉넉해요!' };
   return { ...base, name: WINTER[k % WINTER.length] + ' ' + PLACES[k % PLACES.length],
-    intro: INTRO[k % INTRO.length](leaders(bosses)), clear: CLEAR[k % CLEAR.length] };
+    intro: FIRST_INTRO[id] ?? INTRO[k % INTRO.length](leaders(bosses)), clear: CLEAR[k % CLEAR.length] };
 }
 export const CHAPTERS = [...authored, ...Array.from({ length: STORY_STAGES - AUTHORED_STAGES }, (_, i) => lateStage(AUTHORED_STAGES + 1 + i))].map(({gift,...ch}) => ({
   buildTime: 6, countdown: 5, tour: tour(['N','E','W','S']), bosses: ch.bosses ?? [ch.boss], ...ch,

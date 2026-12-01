@@ -36,9 +36,11 @@ export const SKILL_BRIEF = {
 
 export const ENEMY_INTRO = {
   elite: '왕관 쓴 정예 · 네 배 튼튼하고 더 세게 물어요 · 도토리도 세 배',
+  plated: '갑옷 변종 · 도토리 투구와 나무껍질 갑옷을 둘렀어요. 갑옷이 3 더 단단하고 체력이 25% 많아요. 독·번개·박격포로 깨요.',
   mouse: '들쥐 · 굽잇길에 새총을 세워요.',
   weasel: '족제비 · 폭발 피해를 거의 받지 않아요. 새총, 그중에 연발 새총이 잘 맞혀요.',
   ant: '개미 떼 · 솔방울 피해를 절반만 받아요. 대포로 한꺼번에 막아요.',
+  soldierAnt: '전투개미 · 투구를 쓴 개미 분대예요. 솔방울과 덫은 잘 안 들어가요. 여왕벌 독과 박격포, 번개 버섯으로 깨요.',
   mole: '두더지 · 땅속에 숨어도 낙엽 덫을 밟으면 튀어나와요.',
   snail: '달팽이 · 껍데기가 솔방울을 막아요. 대포로 막거나 벌집 독으로 껍데기를 깎아요.',
   raccoon: '너구리 · 도토리를 주워 가니 먼저 챙겨요.',
@@ -62,7 +64,7 @@ export const ENEMY_COUNTERS = {
   mouse:['sling'], weasel:['sling','shroom'], ant:['cannon','fountain'], snail:['cannon','hive'],
   mole:['trap'], raccoon:['sling'], crow:['sling','hive','mirror'], caterpillar:['sling','hive'],
   butterfly:['sling','hive'], glider:['sling','hive'], beetle:['hive','shroom','mirror'], hedgehog:['shroom','trap'],
-  ladybug:['shroom','sling'], toad:['sling'], boar:['sling'], moleking:['trap'], crowking:['sling','hive'],
+  ladybug:['shroom','sling'], soldierAnt:['hive','cannon','shroom'], toad:['sling'], boar:['sling'], moleking:['trap'], crowking:['sling','hive'],
   kingbeetle:['hive','mirror'], bear:['mirror','sling'],
 };
 

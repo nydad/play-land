@@ -1,4 +1,4 @@
-import { ENEMIES, FODDER, TRANSFORMS, flies } from '../data/enemies.js';
+import { ENEMIES, FODDER, TRANSFORMS, PLATED, flies, platedCount, isPlated } from '../data/enemies.js';
 import { BURROW_GROWTH, grownAt, growthEscorts } from '../data/burrows.js';
 import { TOWER_ORDER } from '../data/towers.js';
 import { DT, ENDLESS, WAVE, COIN, PERK_RULE } from '../data/constants.js';
@@ -123,7 +123,8 @@ export function roadHealth(c,index,groups,mod=null,lane=null) {
     const into=TRANSFORMS[g.enemy];
     const hp=enemyHp(c,g.enemy,g.path,index,g.elite,mod,g.hpScale)+
       (into ? ENEMIES[g.enemy].ability.children*enemyHp(c,into,g.path,index,false,mod) : 0);
-    totals[g.path]=(totals[g.path]??0)+count*hp;
+    // v3.1.6: the plated bodies of a file carry PLATED.hp times the health.
+    totals[g.path]=(totals[g.path]??0)+(count+platedCount(g,count)*(PLATED.hp-1))*hp;
   }
   return totals;
 }
@@ -184,6 +185,14 @@ export function preview(c) {
     }
     if (!row.enemies.includes(g.enemy)) row.enemies.push(g.enemy);
     if (g.escort) (row.escorts??=[]).push({enemy:g.enemy,count:groupCount(c,g,w.nextMod,c.s.chapter,w.nextSurge)});
+    // v3.1.6 갑옷 변종: how many of each species wear armour on this road ("갑옷 6" in the forecast), set only when there are some.
+    // A crowned champion is never plated, so its slot does not count.
+    if (g.plated) {
+      const count=groupCount(c,g,w.nextMod,c.s.chapter,w.nextSurge), plated=platedCount(g,count);
+      let n=plated;
+      for (const [gi,j] of w.nextChampions) if (gi===i && isPlated(j,count,plated)) n--;
+      if (n>0) { const by=row.plated??={}; by[g.enemy]=(by[g.enemy]??0)+n; }
+    }
     for (const trait of ENEMIES[g.enemy].traits) if (!row.traits.includes(trait)) row.traits.push(trait);
     if (flies(g.enemy) && !row.traits.includes('flying')) row.traits.push('flying');
     // Every animal of a crowned pack wears a crown, and the road's row shows them.
@@ -275,13 +284,14 @@ export function scheduledGroups(c,groups,local,mod,lane,plan) {
     // minInterval keeps fast runners apart however densely the chapter packs its columns.
     const gap=groupInterval(c,g);
     const startAt=staggered && ENEMIES[g.enemy].boss ? g.delay : g.delay*tempo;
+    const plated=platedCount(g,count);
     for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,elite:!!g.elite,at:startAt+i*gap,
-      origin:'scheduled',hpScale:g.hpScale,g:gi,j:i});
+      origin:'scheduled',hpScale:g.hpScale,plated:isPlated(i,count,plated),g:gi,j:i});
   });
   // Champions follow the saved plan (chosen after count expansion at preview), so retries match.
   for (const [gi,j] of plan) {
     const slot=schedule.find(x=>x.g===gi && x.j===j);
-    if (slot) slot.elite=true;
+    if (slot) { slot.elite=true; slot.plated=false; }
   }
   return {schedule,boss,staggered};
 }
@@ -325,6 +335,7 @@ export function startWave(c,called,intro=false) {
   w.next=w.total===null ? Math.min(MAX_COUNTER,index+1) : local+1<w.total ? index+1 : null; w.nextIn=null; w.nextMod=undefined; w.nextChampions=undefined;
   c.skippedCountdown=0;
   c.replayCountdown=false;
+  const platedTotal=schedule.reduce((n,slot)=>n+(slot.plated?1:0),0);
   // At the endless ceiling the index repeats. Only starting the next fight unlocks its boundary.
   if (w.next===index && s.perks.nextBoundary===index+1) s.perks.nextBoundary=index;
   if (s.mode==='endless') {
@@ -337,7 +348,8 @@ export function startWave(c,called,intro=false) {
   // paths (v2.1): the roads this wave comes down, for the HUD's "북쪽·동쪽 길에서 와요". crunch and packs: the
   // chapter's mid-chapter crunch says what it is ("왕관 무리", "한꺼번에") and where the crowns come from.
   c.emit('waveStart',{globalIndex:index,index:local,chapter:s.chapter,boss,called:start.called,paths:[...new Set(groups.map(g=>g.path))],
-    crunch:wave.crunch ?? null,packs:groups.filter(g=>g.pack).map(g=>({enemy:g.enemy,path:g.path,count:g.count}))});
+    crunch:wave.crunch ?? null,packs:groups.filter(g=>g.pack).map(g=>({enemy:g.enemy,path:g.path,count:g.count})),
+    ...(platedTotal && { plated:platedTotal })});
   if (mod) c.emit('waveMod',{kind:mod,wave:index,...(lane && {lane})});
   // v2.1: every wave starts with full leaf trap stocks. On a first play the traps left from the wave before stay where
   // they were and only the missing ones go to the entrance spots; after a retry or a reload no trap is left (traps are
@@ -388,7 +400,7 @@ export function spawner(c) {
       while (mouth.next<mouth.slots.length && !occupied.has(path) && s.enemies.length<escortLimit) {
         const g=mouth.slots[mouth.next];
         if (g.at>elapsed+1e-9) break;
-        spawn(c,g.enemy,path,row.globalIndex,g.elite,0,0,g.origin,null,g.hpScale);
+        spawn(c,g.enemy,path,row.globalIndex,g.elite,0,0,g.origin,null,g.hpScale,g.plated);
         mouth.next++; row.cursor++; row.pendingSpawns--;
         if (c.mouthIds.has(path)) occupied.add(path);
         if (mouth.runner) { c.runnerRelease.set(path,c.burrowTick+g.spacing); break; }

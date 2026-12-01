@@ -63,7 +63,7 @@ const authored = [
     id: 8, weather: 'snow', name: '겨울 곳간',
     intro: '북쪽 눈밭에서 곰이 몸을 일으켜요. 곰이 곳간에 닿기 전에 막아요.',
     clear: '곰이 도토리를 한 알 먹고 눈 속으로 물러가요. 겨울은 이제부터가 진짜예요.',
-    unlock: [], newPaths: [], newEnemies: [],
+    unlock: [], newPaths: [], newEnemies: ['soldierAnt'],
     boss: 'bear', gift: LATE.giftBase,
   },
 ];

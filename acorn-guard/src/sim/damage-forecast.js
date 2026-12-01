@@ -1,5 +1,5 @@
 import { DAMAGE, DIFFICULTY, DT, FLIGHT, PERK_RULE, STATUS, THREAT, WAVE } from '../data/constants.js';
-import { ENEMIES, TIERS, tierOf } from '../data/enemies.js';
+import { ENEMIES, TIERS, PLATED, tierOf, blurredAt } from '../data/enemies.js';
 import { TOWERS } from '../data/towers.js';
 import { enemyHp } from './enemies.js';
 import { stat } from './perks.js';
@@ -17,7 +17,7 @@ function traffic(c,index,mod,surge,champions) {
   const files=groups.map(g=>{
     const a=ENEMIES[g.enemy], route=c.paths.get(g.path), tier=TIERS[tierOf(g.enemy,stage)];
     const speed=a.speed*tier.speed*(tuning.speedMul?.[stage-1]??WAVE.speedMul)*DIFFICULTY[c.s.difficulty].speed;
-    return {type:g.enemy,route,animal:a,flying:a.traits.includes('flying'),
+    return {type:g.enemy,route,animal:a,flying:a.traits.includes('flying'),shadow:tier.trait==='shadow',
       slots:[],speed:a.boss?speed:Math.min(THREAT.maxSpeed,speed*(mod==='rush'?THREAT.modRushSpeed:1)),
       hp:enemyHp(c,g.enemy,g.path,index,false,mod,g.hpScale),eliteHp:enemyHp(c,g.enemy,g.path,index,true,mod,g.hpScale)};
   });
@@ -43,7 +43,7 @@ function traffic(c,index,mod,surge,champions) {
       }
       if (!next) break;
       const slot=next.slots[next.cursor++];
-      files[slot.g].slots.push({at:earliest*DT,elite:slot.elite});
+      files[slot.g].slots.push({at:earliest*DT,elite:slot.elite,plated:slot.plated,j:slot.j});
       if (slot.enemy==='weasel') next.ready=earliest+Math.ceil((groups[slot.g].minInterval??0)/DT);
       mouth=earliest+Number(c.mouthIds.has(path));
     }
@@ -81,10 +81,12 @@ function bodiesAt(files,t,plot,b,mode,secondaryReach) {
       const distance=Math.sqrt(dist2(plot,e)), size=g.animal.size*(elite?WAVE.eliteSize:1);
       if (distance>secondaryReach+size) continue;
       const primary=distance<=b.range+size && distance>=b.minRange-size;
-      const hp=elite?g.eliteHp:g.hp;
+      // v3.1.6: a plated body has PLATED.hp times the health and PLATED.armor more armour; a blurred 그림자 body cannot be aimed at.
+      const hp=(elite?g.eliteHp:g.hp)*(slot.plated?PLATED.hp:1), blurred=g.shadow && blurredAt(slot.j,age);
       const burrow=g.type==='mole' && t%(g.animal.ability.dig+g.animal.ability.peek)<g.animal.ability.dig;
       const glide=g.type==='glider' && age%g.animal.ability.interval>=g.animal.ability.interval-g.animal.ability.duration;
-      Object.assign(e,{primary,hidden:burrow,type:g.type,elite,flying:g.flying || glide,size,hp,maxHp:hp,armor:g.animal.armor,distance,
+      Object.assign(e,{primary,hidden:burrow,blurred,type:g.type,elite,flying:g.flying || glide,size,hp,maxHp:hp,
+        armor:g.animal.armor+(slot.plated?PLATED.armor:0),distance,
         left:g.route.length-d,seconds:g.speed ? g.exit-g.enter : Infinity,speed:g.speed,age,group:g});
       e.score=mode==='strong' ? -hp : mode==='close' ? distance : mode==='last' ? -e.left : e.left;
       bodies.push(e);
@@ -120,7 +122,7 @@ function shardChance(offset,radius,scatter) {
 }
 function volley(c,plot,family,b,bodies) {
   const groundPulse=family==='fountain' && b.id!=='jet', trap=family==='trap';
-  const targets=bodies.filter(e=>e.primary && (b.air || !e.flying) && (!e.hidden || trap || groundPulse));
+  const targets=bodies.filter(e=>e.primary && (b.air || !e.flying) && ((!e.hidden && !e.blurred) || trap || groundPulse));
   const first=targets[0];
   if (!first) return 0;
   let sum=0;

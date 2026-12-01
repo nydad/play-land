@@ -1,4 +1,4 @@
-import { ENEMIES, TIERS, TIER_TRAIT, tierOf, storyHealth, bossScale } from '../data/enemies.js';
+import { ENEMIES, TIERS, TIER_TRAIT, PLATED, tierOf, tierShields, frostResistOf, blurredAt, storyHealth, bossScale } from '../data/enemies.js';
 import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT } from '../data/constants.js';
 import { newId, dec, dist2, position } from './world.js';
 
@@ -31,7 +31,8 @@ export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)
 }
 // Only a transformation inherits a road distance. Direct combat fixtures can also
 // place a body at a distance; the wave spawner releases all arrivals at distance zero.
-export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='scheduled',fromId=null,hpScale=1) {
+// plated (v3.1.6 갑옷 변종): wears the PLATED armour and health; the entity (and its spawn event) carries `plated` only then.
+export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='scheduled',fromId=null,hpScale=1,plated=false) {
   const a = ENEMIES[type], boss = !!a.boss;
   const tier=boss ? 0 : tierOf(type,c.s.chapter);
   const row=c.waveById.get(wave);
@@ -40,12 +41,14 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     lateral=lanes.get(pathId);
     lanes.set(pathId,-lateral);
   }
-  const maxHp=enemyHp(c,type,pathId,wave,elite,row.mod,hpScale), flying=a.traits.includes('flying');
-  const e = { id:fromId ?? newId(c),type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:a.armor,size:a.size*(elite?WAVE.eliteSize:1),
+  const maxHp=enemyHp(c,type,pathId,wave,elite,row.mod,plated ? hpScale*PLATED.hp : hpScale), flying=a.traits.includes('flying');
+  const e = { id:fromId ?? newId(c),type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:plated ? a.armor+PLATED.armor : a.armor,size:a.size*(elite?WAVE.eliteSize:1),
     elite,boss,flying,hidden:a.traits.includes('hidden'),revealed:false,rolling:false,rushWarn:false,rush:false,frozen:0,stunned:0,slow:0,wet:0,poison:0,
     hitT:99,hitX:0,hitZ:0,pouch:0,ability:null,abilityT:0,pathId,d,spawnT:0,tier,bare:0,
     // Tier trait state (v2.1): a black animal starts shielded; angry and healing are set while they hold.
-    shield:TIERS[tier].trait==='shield',angry:false,healing:false };
+    shield:tierShields(TIERS[tier].trait),angry:false,healing:false,
+    // New fields exist only where they are used: a plated body, and a 그림자 body's blur flag.
+    ...(plated && { plated:true }),...(TIERS[tier].trait==='shadow' && { blur:false }) };
   const m = { segment:0, lateral, bossPace:boss && visitingBoss(c,wave) ? c.data.TUNING.returnBossSpeed?.[c.s.chapter-1]??1 : 1, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,clock:0,cut:0}, lastBy:'hero',lastTower:null, dead:false,
@@ -55,7 +58,8 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
   c.mob.set(e,m); c.enemyById.set(e.id,e); c.s.enemies.push(e); c.grid.add(e);
   row.alive++;
   if (!c.seen.has(type)) { c.seen.add(type); c.emit('newEnemy',{enemy:type}); }
-  if (fromId===null) c.emit('spawn',{id:e.id,enemy:type,pathId,x:e.x,z:e.z,elite,boss,origin});
+  if (plated && !c.platedSeen) { c.platedSeen=true; c.emit('newPlated',{enemy:type}); }
+  if (fromId===null) c.emit('spawn',{id:e.id,enemy:type,pathId,x:e.x,z:e.z,elite,boss,origin,...(plated && { plated:true })});
   else c.emit('transform',{fromId,toIds:[e.id],enemy:type,pathId,x:e.x,z:e.z});
   if (elite && !c.s.run.seenElite) {
     c.s.run.seenElite=true;
@@ -193,6 +197,10 @@ export function moveEnemies(c) {
       if (healing) e.hp=Math.min(e.maxHp,e.hp+e.maxHp*TIER_TRAIT.regen*DT);
       e.healing=healing;
     }
+    else if (trait==='shadow') {
+      const blur=blurredAt(e.id,e.spawnT);
+      if (blur!==e.blur) e.blur=blur;
+    }
     if (e.type==='snail' && m.threshold) speed=a.ability.crackedSpeed;
     if (e.type==='glider') {
       const {interval,duration}=a.ability;
@@ -220,7 +228,7 @@ export function moveEnemies(c) {
     const rush=Math.max(modRush,e.rush?THREAT.rushSpeed:1);
     const nominal=e.boss ? speed*speedMul*rush*m.bossPace : Math.min(THREAT.maxSpeed,speed*speedMul*rush);
     if (!e.frozen && !e.stunned) {
-      e.d=Math.min(route.length,e.d+DT*nominal*(1-Math.min(STATUS.maxSlow,e.slow)*(trait==='frost'?TIER_TRAIT.frostResist:1)));
+      e.d=Math.min(route.length,e.d+DT*nominal*(1-Math.min(STATUS.maxSlow,e.slow)*frostResistOf(trait)));
       position(e,route,m);
     }
     // Knockback later in the tick can only move a body away from the door.

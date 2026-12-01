@@ -1,3 +1,5 @@
+import { STORY_STAGES } from './late.js';
+
 function animal(name, hp, speed, bite, coin, xp, armor, size, traits, desc, counter, ability = {}) {
   return { name, hp, speed, bite, coin, xp, armor, size, traits, desc, counter, ability };
 }
@@ -10,6 +12,10 @@ export const ENEMIES = {
   mouse: animal('들쥐', 32, 1.7, 1, 5, 4, 0, 0.55, [], '작은 발로 곳간을 향해 달려요', '새총으로 한 마리씩 막아요'),
   weasel: animal('족제비', 22, 3.2, 1.1, 4, 1, 0, 0.54, ['fast'], '몸을 낮추고 빠르게 달려요', '대포 폭발은 거의 안 들어요 · 연발 새총·번개 버섯'),
   ant: animal('개미', 9, 2.0, 0.5, 1, 1, 0, 0.28, ['swarm'], '친구들과 줄지어 와요', '솔방울은 절반만 · 밤송이 대포·얼음 샘으로 한꺼번에'),
+  // v3.1.6 전투개미 (debut in stage 8; later stages turn part of the ant files into squads of them): HP about 6.5 ants and
+  // not fodder-capped (CAPPED below), armour 3. The `armored` archetype makes pine cones glance off (MATCHUP.armored), the
+  // species' own `resist` keeps the leaf trap from springing fully; venom, mortar shells and lightning work.
+  soldierAnt: animal('전투개미', 58, 1.75, 1, 4, 3, 3, 0.4, ['armored'], '투구를 쓴 개미 분대가 줄지어 와요', '솔방울·덫은 투구에 막혀요 · 여왕벌 독·박격포·번개 버섯'),
   snail: animal('달팽이', 110, 0.9, 1.5, 10, 3, 5, 0.65, ['armored'], '껍데기가 깨지면 빨라져요', '솔방울은 껍데기에 막혀요 · 대포·벌·번개', { threshold: 0.5, crackedSpeed: 1.3 }),
   raccoon: animal('너구리', 70, 2, 1, 7, 3, 0, 0.65, ['thief'], '바닥의 도토리를 자루에 담아요', '먼저 줍거나 자루를 되찾아요'),
   // v2.1: moles bob on one beat (sim time): every mole on the map digs for `dig` s, then peeks for `peek` s.
@@ -54,6 +60,8 @@ const CAPPED = new Set([...FODDER, ...Object.values(TRANSFORMS)]);
 // v3.0.7 species matchups (damage type -> multiplier, on top of the archetypes' MATCHUP): a ladybug mends what
 // poison eats, so venom barely holds on a healer's flock.
 ENEMIES.ladybug.resist = { poison: 0.5 };
+// v3.1.6: a soldier ant's helmet and shell keep a leaf trap from springing fully (the archetype already halves pine cones).
+ENEMIES.soldierAnt.resist = { spring: 0.7 };
 
 // v2.1 tiers (playtest: "같은 애들이 나오지 않고 스테이지 넘어가면 색깔 바꿔서 강화버전"): an animal that comes
 // back in a later chapter wears that chapter's colour and is tougher, faster and worth more. Its tier is
@@ -64,22 +72,62 @@ ENEMIES.ladybug.resist = { poison: 0.5 };
 //   frost  (푸른): slows, freezes and stuns reach it at frostResist of their strength and length: bring damage.
 //   regen  (보랏빛): after regenAfter s without a hit it heals regen of its health per second: keep hitting it.
 //   shield (검은): the first hit on it does nothing: many small hits beat one big one.
+// v3.1.6 two late colours: the black ladder saturated at stage 8 (everything black), so the stages that replay the three wave
+// sets wear one more colour each, by STAGE (not by species debut): 은빛 in stages 13-16 and 그림자 in stages 17-20.
+//   silver (은빛): slows, freezes and stuns reach it at half their strength and length, and the first hit is still absorbed (the black shield).
+//   shadow (그림자): every TIER_TRAIT.shadowEvery s it blurs for TIER_TRAIT.shadowBlur s (a per-body phase by id, so a crowd shimmers instead
+//                    of blinking together): single-target aiming skips it while it is blurred; traps, splash, lightning arcs and pulses still hit.
 export const TIERS = Object.freeze([
   { prefix: '', tint: 0xffffff, hp: 1, speed: 1, coin: 1, trait: null, note: '' },
   { prefix: '붉은', tint: 0xff8e78, hp: 1.25, speed: 1.04, coin: 1.15, trait: 'enrage', note: '다치면 더 빨리 달려요' },
   { prefix: '푸른', tint: 0x7fb4ff, hp: 1.5, speed: 1.08, coin: 1.3, trait: 'frost', note: '느려짐·얼음·기절이 덜 들어요' },
   { prefix: '보랏빛', tint: 0xc08cff, hp: 1.8, speed: 1.12, coin: 1.45, trait: 'regen', note: '가만두면 상처가 아물어요' },
   { prefix: '검은', tint: 0x6a6878, hp: 2.2, speed: 1.16, coin: 1.6, trait: 'shield', note: '첫 한 방을 막아요' },
+  { prefix: '은빛', tint: 0xdbe6f5, hp: 2.25, speed: 1.17, coin: 1.7, trait: 'silver', note: '느려짐·얼음이 반만 들어요 · 첫 한 방을 막아요' },
+  { prefix: '그림자', tint: 0x7d5fb8, hp: 2.3, speed: 1.18, coin: 1.8, trait: 'shadow', note: '3초마다 0.6초 흐려져 겨냥이 안 돼요 · 덫과 범위는 들어요' },
 ]);
-export const TIER_TRAIT = Object.freeze({ enrageAt: 0.5, enrageSpeed: 1.3, frostResist: 0.6, regenAfter: 2, regen: 0.025 });
+export const TIER_TRAIT = Object.freeze({ enrageAt: 0.5, enrageSpeed: 1.3, frostResist: 0.6, regenAfter: 2, regen: 0.025,
+  silverResist: 0.5, shadowEvery: 3, shadowBlur: 0.6, shadowPhases: 5 });
+// The tier traits that hold the first-hit shield (black and silver) and how much of a slow, freeze or stun lands (blue 60%, silver 50%).
+export const tierShields = trait => trait === 'shield' || trait === 'silver';
+export const frostResistOf = trait => trait === 'frost' ? TIER_TRAIT.frostResist : trait === 'silver' ? TIER_TRAIT.silverResist : 1;
+// Is this body blurred at `age` s after it spawned? `id` shifts its phase by one of shadowPhases equal steps of one blur, so a fifth of a
+// crowd is blurred at any moment (the 3 s cycle is exactly five 0.6 s windows).
+export const blurredAt = (id, age) => (age + (id % TIER_TRAIT.shadowPhases) * TIER_TRAIT.shadowBlur) % TIER_TRAIT.shadowEvery < TIER_TRAIT.shadowBlur;
 const DEBUT = Object.freeze({ mouse: 1, weasel: 1, ant: 1, mole: 2, snail: 2, raccoon: 2, crow: 3, caterpillar: 3, butterfly: 3,
-  beetle: 4, hedgehog: 4, ladybug: 4, glider: 5 });
-export const tierOf = (type, chapter) => DEBUT[type] ? Math.max(0, Math.min(TIERS.length - 1, chapter - DEBUT[type])) : 0;
-// "붉은 들쥐" in chapter 2, plain "들쥐" in chapter 1.
-export const tierName = (type, chapter) => {
-  const prefix = TIERS[tierOf(type, chapter)].prefix;
-  return (prefix ? prefix + ' ' : '') + (ENEMIES[type]?.name ?? type);
+  beetle: 4, hedgehog: 4, ladybug: 4, glider: 5, soldierAnt: 8 });
+// The five first tiers follow the species' own debut (a newcomer is plain in its chapter); the black ladder ends there until the
+// late colours take over by stage (silver from LATE_TIERS.silverFrom, shadow from LATE_TIERS.shadowFrom).
+export const LATE_TIERS = Object.freeze({ silverFrom: 13, shadowFrom: 17 });
+const BLACK = 4;
+export const tierOf = (type, chapter) => {
+  if (!DEBUT[type]) return 0;
+  const tier = Math.max(0, Math.min(BLACK, chapter - DEBUT[type]));
+  return tier < BLACK ? tier : BLACK + (chapter >= LATE_TIERS.shadowFrom ? 2 : chapter >= LATE_TIERS.silverFrom ? 1 : 0);
 };
+// "붉은 들쥐" in chapter 2, plain "들쥐" in chapter 1; `plated` puts the armour word in front ("갑옷 붉은 들쥐").
+export const tierName = (type, chapter, plated = false) => {
+  const prefix = TIERS[tierOf(type, chapter)].prefix;
+  return (plated ? PLATED.prefix + ' ' : '') + (prefix ? prefix + ' ' : '') + (ENEMIES[type]?.name ?? type);
+};
+
+// v3.1.6 갑옷 변종 (armoured variants): from stage PLATED.from a deterministic share of these animals wears an acorn-cap helmet and
+// bark plates: `armor` more armour, `hp` times the health. The share rises from shareFrom (stage 9) to shareTo (stage 20) and is written
+// into the wave data (waves.js sets a group's `plated` count, the bodies spread evenly through the file), so the forecast, a retry and
+// a reload agree without any random draw. A crowned elite or a pack is never plated.
+export const PLATED = Object.freeze({ species: Object.freeze(['mouse', 'weasel', 'raccoon', 'hedgehog']), from: 9,
+  armor: 3, hp: 1.25, prefix: '갑옷', shareFrom: 0.15, shareTo: 0.40 });
+export const platedShare = stage => stage < PLATED.from ? 0 :
+  PLATED.shareFrom + (PLATED.shareTo - PLATED.shareFrom) * Math.min(1, (stage - PLATED.from) / (STORY_STAGES - PLATED.from));
+// 전투개미 squads (v3.1.6): stage 8 brings the first two, then every late stage turns this share of its ant bodies into soldier
+// squads, by health (waves.js), so a wave's budget holds. A squad is a file of 5-6.
+export const SQUADS = Object.freeze({ species: 'soldierAnt', from: 9, shareFrom: 0.30, shareTo: 0.60, size: Object.freeze([5, 6]) });
+export const squadShare = stage => stage < SQUADS.from ? 0 :
+  SQUADS.shareFrom + (SQUADS.shareTo - SQUADS.shareFrom) * Math.min(1, (stage - SQUADS.from) / (STORY_STAGES - SQUADS.from));
+// How many of a group's `count` bodies are plated (a count modifier scales the authored number), and whether body `j` of `count` is
+// one of them: Bresenham spacing, so the armoured ones are spread through the file instead of coming last.
+export const platedCount = (g, count) => g.plated ? Math.min(count, Math.round(g.plated * count / g.count)) : 0;
+export const isPlated = (j, count, plated) => plated > 0 && Math.floor((j + 1) * plated / count + 1e-9) > Math.floor(j * plated / count + 1e-9);
 
 // Small ordinary bodies stay within one contemporary cannon shell. Stars, armour and bosses
 // carry the extra health on longer routes. Elite versions keep the full wave multiplier.

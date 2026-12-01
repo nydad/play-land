@@ -1,6 +1,6 @@
 import { CHAPTERS } from './chapters.js';
 import { growthEscorts } from './burrows.js';
-import { ENEMIES, FODDER, storyHealth, bossScale } from './enemies.js';
+import { ENEMIES, FODDER, PLATED, SQUADS, storyHealth, bossScale, platedShare, squadShare } from './enemies.js';
 import { TUNING, roadFactor, waveGrowth } from './tuning.js';
 import { ROAD_SIDES } from './road-cues.js';
 import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, isLate, setOf, gliderCount } from './late.js';
@@ -138,6 +138,17 @@ const compass = ['N','E','W','S'];
 export const fronts = stage => [compass.slice(0,stage).filter((_,i)=>i%2===0),
   compass.slice(0,stage).filter((_,i)=>i%2===1)].filter(side=>side.length);
 
+// 전투개미 (v3.1.6). Stage 8 brings the first two squads, authored here (its second and fourth wave, by local index): a squad of 5
+// from the north burrow and one of 6 from the west. Every later stage turns squadShare(stage) of the ants of each wave into squads
+// of 5-6: one soldier replaces ENEMIES.soldierAnt.hp / ENEMIES.ant.hp ants, so the wave's nominal health is kept.
+const DEBUT_SQUADS = Object.freeze({ 1: Object.freeze({ path: 'N', count: 5, delay: 14 }), 3: Object.freeze({ path: 'W', count: 6, delay: 20 }) });
+const antsPerSoldier = ENEMIES.soldierAnt.hp / ENEMIES.ant.hp;
+// Squad sizes for `soldiers` bodies: whole squads of SQUADS.size (5-6), as many as fit the number best, never fewer than one.
+function squadSizes(soldiers) {
+  const [low, high] = SQUADS.size, squads = Math.max(1, Math.round(soldiers / ((low + high) / 2)));
+  const total = Math.max(low * squads, Math.min(high * squads, soldiers));
+  return Array.from({ length: squads }, (_, k) => k < total - low * squads ? high : low);
+}
 function arrange(source, stage, local) {
   const i=stage-1, set=setOf(stage)-1, finale=local===STAGE_WAVES-1, ch=CHAPTERS[i];
   const sides=fronts(stage), roads=sides.flat(), load=Object.fromEntries(roads.map(id=>[id,0]));
@@ -213,7 +224,9 @@ function arrange(source, stage, local) {
   }
   // Large armoured packets are indivisible to the first pass. Move individual
   // escort slots across the fronts to settle the HP budget without moving a boss.
-  if (sides.length===2) {
+  // (v3.1.6: a function, run once more after the variants below; a squad stays whole and an armoured body stays where it is.)
+  const settle=()=>{
+    if (sides.length!==2) return;
     const frontHp=()=>sides[0].reduce((n,id)=>n+load[id],0);
     const totalHp=()=>roads.reduce((n,id)=>n+load[id],0);
     for (let pass=0;pass<target;pass++) {
@@ -223,7 +236,7 @@ function arrange(source, stage, local) {
       const dest=other.reduce((a,b)=>load[a]<load[b] ? a : b);
       let choice=null, error=Math.abs(residual);
       for (const g of groups) {
-        if (!sides[from].includes(g.path) || !g.count || g.pack || ENEMIES[g.enemy].boss) continue;
+        if (!sides[from].includes(g.path) || !g.count || g.pack || ENEMIES[g.enemy].boss || g.enemy===SQUADS.species || (g.plated??0)>=g.count) continue;
         const old=storyHealth(g.enemy,stage,roadFactor[g.path],scale,g.elite);
         const next=storyHealth(g.enemy,stage,roadFactor[dest],scale,g.elite);
         const diff=Math.abs((first+(from===0 ? -old : next))/(total-old+next)-share);
@@ -232,14 +245,17 @@ function arrange(source, stage, local) {
       if (!choice) break;
       const {g,old,next}=choice;
       g.count--; load[g.path]-=old; load[dest]+=next;
-      const match=groups.find(h=>h.path===dest && h.enemy===g.enemy && h.elite===g.elite && h.delay===g.delay && h.interval===g.interval);
+      const match=groups.find(h=>h.path===dest && h.enemy===g.enemy && h.elite===g.elite && h.delay===g.delay && h.interval===g.interval && !h.plated);
       if (match) match.count++;
-      else groups.push({...g,path:dest,count:1});
+      else { const {plated,...plain}=g; groups.push({...plain,path:dest,count:1}); }
     }
-  }
+  };
+  settle();
   // If a visiting boss alone outweighs the other front, reinforce the lighter
   // front with its strongest ordinary escort. Keep their original spacing.
-  if (bosses.length && sides.length===2) {
+  // (v3.1.6: a function too, so the variants below can settle a front that they pushed out of its window.)
+  const reinforce=()=>{
+    if (!bosses.length || sides.length!==2) return;
     const first=sides[0].reduce((sum,id)=>sum+load[id],0);
     const total=roads.reduce((sum,id)=>sum+load[id],0);
     const fraction=first/total;
@@ -251,10 +267,12 @@ function arrange(source, stage, local) {
       if (escort) {
         const hp=storyHealth(escort.enemy,stage,roadFactor[escort.path],scale,false);
         const count=Math.ceil((desiredShare*total-present)/((1-desiredShare)*hp));
-        place({...escort,count,delay:12,interval:.36});
+        const {plated,...plain}=escort;
+        place({...plain,count,delay:12,interval:.36});
       }
     }
-  }
+  };
+  reinforce();
   // A single boss can consume a whole road's HP budget. Keep the other mouth
   // on that front active with one fodder animal from a populated escort file.
   for (const path of roads) {
@@ -262,6 +280,36 @@ function arrange(source, stage, local) {
     const donor=groups.find(g=>light(g) && g.count>1);
     if (donor) { donor.count--; groups.push({...donor,path,count:1}); }
   }
+  // v3.1.6 variants, laid over the finished wave so every road and front decision above stays what it was: the 전투개미 squads take
+  // the place of ants, and a share of the mice, weasels, raccoons and hedgehogs wear armour (갑옷 변종, a `plated` count on the file).
+  const antFiles=groups.filter(g=>g.enemy==='ant' && g.count).sort((a,b)=>b.count-a.count);
+  const antBodies=antFiles.reduce((n,g)=>n+g.count,0), debut=stage===AUTHORED_STAGES ? DEBUT_SQUADS[local] : null;
+  let sizes=debut ? [debut.count] : [];
+  if (!debut && squadShare(stage)) {
+    const soldiers=Math.round(antBodies*squadShare(stage)/antsPerSoldier);
+    if (soldiers>=3) sizes=squadSizes(soldiers);
+  }
+  if (sizes.length && antBodies>antFiles.length) {
+    // The ants they replace leave the largest files first (a file keeps at least one).
+    const remove=Math.min(antBodies-antFiles.length,Math.round(sizes.reduce((n,k)=>n+k,0)*antsPerSoldier));
+    let left=remove;
+    for (const f of antFiles) { const take=Math.min(left,f.count-1,Math.floor(remove*f.count/antBodies)); f.count-=take; left-=take; }
+    for (const f of antFiles) { const take=Math.min(left,f.count-1); f.count-=take; left-=take; }
+    // A late squad comes out of the burrow that is lightest for its front; its crest is one of the wave's four (after the first seconds).
+    sizes.forEach((count,k)=>{
+      const path=debut ? debut.path : roads.reduce((a,b)=>load[b]/desired[b]<load[a]/desired[a] ? b : a);
+      place({enemy:SQUADS.species,count,interval:0.24,path,delay:debut ? debut.delay : 6+(k%4)*9,elite:false});
+    });
+  }
+  const plating=platedShare(stage), carry={};
+  if (plating) for (const g of groups) if (PLATED.species.includes(g.enemy) && !g.elite && !g.pack && g.count) {
+    // The share is carried across a species' files, so the wave's total is exact to a body.
+    carry[g.enemy]=(carry[g.enemy]??0)+g.count*plating;
+    const plated=Math.max(0,Math.min(g.count,Math.round(carry[g.enemy])));
+    carry[g.enemy]-=plated;
+    if (plated) { g.plated=plated; load[g.path]+=plated*(PLATED.hp-1)*storyHealth(g.enemy,stage,roadFactor[g.path],scale,false); }
+  }
+  if (sizes.length || plating) { settle(); reinforce(); }
   let tip=source.tip;
   if (i===1 && local===3) tip='두 굴에서 무리가 한꺼번에 나와요. 갈림길에 대포를 두고 두더지는 덫으로 끌어내요.';
   if (stage===3 && local===2) {

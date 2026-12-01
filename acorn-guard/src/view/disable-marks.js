@@ -124,7 +124,7 @@ function moundGeometry() {
     const g = new THREE.IcosahedronGeometry(r, 1);
     g.scale(1, squash, 1);
     g.translate(x, r * squash * 0.55, z);
-    parts.push(g.toNonIndexed());
+    parts.push(g);
   };
   for (let i = 0; i < 8; i++) {
     const a = i * TAU / 8 + 0.2, r = 0.5 + 0.1 * ((i * 5) % 3);
@@ -145,7 +145,7 @@ function iceGeometry() {
     g.rotateZ(0.22);
     g.rotateY(-a);
     g.translate(1.02 * Math.cos(a), tall * 0.34, 1.02 * Math.sin(a));
-    parts.push(g.toNonIndexed());
+    parts.push(g);
   }
   return mergeGeometries(parts);
 }

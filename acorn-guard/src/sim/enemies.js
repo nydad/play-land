@@ -7,13 +7,14 @@ const PHER=ENEMIES.antking.ability, PHER_TIME=0.25, CURL=ENEMIES.hedgeking.abili
 // What a body takes of a hit (a multiplier before armour): 20% less near the ant king (its ants), and only the lightning's full strength
 // through a curled hedgehog king. The caller asks only when m.pher or m.curl is set.
 export const guardOf=(m,p)=>(m.pher>0 ? PHER.auraGuard : 1)*(m.curl && p.dtype!=='elec' ? CURL.curlGuard : 1);
-// Is tower t inside one of the owl's dark circles? (hud.darkness: not saved, it goes with the owl.) Its reach is halved there (combat.act).
+// Is tower t inside one of the owl's dark circles (a zone is `remaining` s from falling, then holds `left` s)? hud.darkness is not saved and goes
+// with the owl; a tower's reach is cut there (combat.act).
 export function darkened(c,t) {
   const bosses=c.s.bosses;
   for (let i=0;i<bosses.length;i++) {
     const zones=bosses[i].darkness;
     if (!zones) continue;
-    for (let j=0;j<zones.length;j++) { const z=zones[j]; if (z.warn<=0 && z.remaining>0 && dist2(t,z)<=z.r*z.r) return true; }
+    for (let j=0;j<zones.length;j++) { const z=zones[j]; if (z.remaining<=0 && z.left>0 && dist2(t,z)<=z.r*z.r) return true; }
   }
   return false;
 }
@@ -453,10 +454,10 @@ function owl(c,e,hud,a,m) {
     // The circle falls on the tower nearest the owl (within reach of it), so the towers that are shooting it are the ones that dim.
     let at=null, best=14*14;
     for (const t of c.s.towers) { const d=dist2(t,e); if (d<best || (d===best && at && t.id<at.id)) { best=d; at=t; } }
-    const zone={x:(at??e).x,z:(at??e).z,r:a.darkRadius,warn:a.warn,remaining:a.darkDur};
+    const zone={x:(at??e).x,z:(at??e).z,r:a.darkRadius,remaining:a.warn,left:a.darkDur};
     (hud.darkness??=[]).push(zone);
     bossEvent(c,e,'dark',0);
-    c.emit('bossDarkWarn',{id:e.id,x:zone.x,z:zone.z,r:zone.r,warn:zone.warn,dur:zone.remaining});
+    c.emit('bossDarkWarn',{id:e.id,x:zone.x,z:zone.z,r:zone.r,remaining:zone.remaining,dur:zone.left});
   }
   if (m.timer2>=a.summonEvery-1e-9) { m.timer2=0; summon(c,e,a); }
   const zones=hud.darkness;
@@ -464,8 +465,8 @@ function owl(c,e,hud,a,m) {
     let keep=0;
     for (let i=0;i<zones.length;i++) {
       const z=zones[i];
-      if (z.warn>0) z.warn=dec(z.warn,DT); else z.remaining=dec(z.remaining,DT);
-      if (z.warn>0 || z.remaining>0) zones[keep++]=z;
+      if (z.remaining>0) z.remaining=dec(z.remaining,DT); else z.left=dec(z.left,DT);
+      if (z.remaining>0 || z.left>0) zones[keep++]=z;
     }
     zones.length=keep;
   }

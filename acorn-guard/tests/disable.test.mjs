@@ -187,7 +187,7 @@ function stubMarks() {
   camera.updateMatrixWorld();
   const frustum = new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   const scene = new Scene(), layers = new Layers(scene), marks = [], glows = [], bursts = [];
-  const fx = { layers, camera, mark: (...a) => marks.push(a), glow: (...a) => glows.push(a), burst: (...a) => bursts.push(a) };
+  const fx = { layers, camera, feel: { motion: 1 }, mark: (...a) => marks.push(a), glow: (...a) => glows.push(a), burst: (...a) => bursts.push(a) };
   const pen = new Proxy({}, { get: (t, k) => k in t ? t[k] : () => {}, set: (t, k, v) => { t[k] = v; return true; } });
   const makeCanvas = () => ({ getContext: () => pen });
   const book = new DisableBook();

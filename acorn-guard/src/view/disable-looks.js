@@ -9,7 +9,7 @@
 //
 // A look: color (the boss colour), icon (a glyph of view/disable-marks.js), label (the state, as the spec table names it),
 // name (the colour word in a sentence: "빨간 초소"), fix (what the player does), accent (the shared accessory under the tower:
-// 'mound' or 'ice'), title (the toast's headline when it lands) and verb (what happens to the towers in a warning: "멈춰요",
+// 'mound' or 'ice'), glow (the colour of the soft light over the stopped tower), title (the toast's headline when it lands) and verb (what happens to the towers in a warning: "멈춰요",
 // "묻혀요"), dust (the colour of the puffs a buried tower throws), tint (the sync() multiply of the stopped tower;
 // sync's gray channel would overwrite its green, so a tinted tower is not desaturated), css and ink (the bubble's background
 // and a readable text colour on it).
@@ -31,6 +31,8 @@ function look(color, icon, label, name, fix, extra) {
   return Object.freeze({
     color, icon, label, name, fix, accent: null, dust: color, title: '', verb: extra?.accent ? '묻혀요' : '멈춰요', ...extra,
     tint: extra?.tint ?? mix(WHITE, color, 0.8),
+    // The additive glow over a stopped tower: a pale colour would burn a bright tower white, so it is dimmed.
+    glow: mix(0, color, luma(color) > 0.65 ? 0.42 : 0.8),
     css: css(color), ink: luma(color) > 0.58 ? '#33210f' : '#fff7e6',
   });
 }

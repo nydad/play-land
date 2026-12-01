@@ -235,8 +235,8 @@ Every event has `type`. Positions are world meters. Order inside a batch = order
 | `upgrade` | `plotId, towerId, level, branch, branchId` |
 | `sell` | `plotId, refund` |
 | `targetMode` | `towerId, mode` |
-| `stun` | `towerIds, dur, by` |
-| `disable` | `towerId, dur, by` |
+| `stun` | `towerIds, dur, by` (`by`: the boss id; the view and the UI turn it into a boss type with the `spawn` events, `view/disable-looks.js`) |
+| `disable` | `towerId, dur, by` (same) |
 | `wake` | `towerId, what ('stun'|'disable')` |
 | `bossAbility` | `id, ability ('intro'|'roar'|'charge'|'burrow'|'surface'|'dig'|'swoop'|'summon'|'shell'|'takeoff'|'slam'|'enrage'), x, z, r` |
 | `levelUp` | `level` |
@@ -299,7 +299,7 @@ export function makeCrate(): Rig;
 ```
 `Rig = { root: THREE.Group, parts: { [name]: THREE.Object3D }, update(dt, params) }`.
 - Draw-call budget: tower rig ≤ 3 meshes (merged static body, head, optional emissive/transparent), boss ≤ 5, hero ≤ 6, barn ≤ 6. Enemies are instanced by the view.
-- `makeHero().update(dt, { speed, throwT, cheering, onPad, t })`, `makeTower().update(dt, { yaw, fireT, active, stunned, disabled, heat, t })` (must expose `parts.head`, `parts.muzzle`), `makeBoss().update(dt, { speed, ability, abilityT, hpFrac, flying, hitT, t })`, `makeBarn().update(dt, { hpFrac, hitT, t })`.
+- `makeHero().update(dt, { speed, throwT, cheering, onPad, t })`, `makeTower().update(dt, { yaw, fireT, active, stunned, disabled, heat, t })` (must expose `parts.head`, `parts.muzzle`), (3.1.2: a stopped tower only wobbles (`stunned`) or leans and sinks (`disabled`) in the rig; its icons, ring, glow and mound or ice are the view's, `view/disable-marks.js`), `makeBoss().update(dt, { speed, ability, abilityT, hpFrac, flying, hitT, t })`, `makeBarn().update(dt, { hpFrac, hitT, t })`.
 
 ## 9. View API (`src/view/index.js`)
 
@@ -360,6 +360,7 @@ Hidden tab → pause. Records and the "1 hour" budget are measured in sim second
 9. **Damage pipeline.** base (buffs & perks) → crit (×2) → vulnerability sum (mark, shatter, wet+elec, bossHunter) → rolling multiplier → armor: `armorEff = max(0, armor − shred) × (1 − armorPierce)`; phys/frost `max(0.2×d, d − armorEff)`, blast `max(0.4×d, d − 0.5×armorEff)`, pierce/elec/poison/beam ignore armor → round to 0.1. Bee/hornet stings are `poison` dtype. Ult, chainPop, shrapnel are `blast`. Damage that counts for stats and ult charge is effective damage capped at the enemy's remaining hp.
 10. **Status composition.** Slow: strongest only, cap 0.7. Freeze/stun: refresh to max(remaining, new). Bosses: freeze → 60% slow for that duration; stun × 0.2; knock × 0.2. After a knock, the enemy is knock-immune for 0.5 s; `d` never < 0. Poison: one pool per enemy `{ stacks, dps (max of sources), shred (max of sources), t (refresh 4 s) }`, kill credit to the last applier. Healing: an enemy is healed only by the strongest ladybug in range, never by itself; clamp at max hp.
 11. **Wake.** `stunned` and `disabled` are independent timers. Hero within 2.2 m of a tower clears `stunned` instantly; `disabled` clears after 0.3 s accumulated in `tower.wakeDwell` (resets when the hero leaves). Stunned/disabled towers do not attack or buff; trees still pay.
+11a. **Disable looks (3.1.2, view only).** Every boss that stops towers has a row in `DISABLE_LOOK` (`src/view/disable-looks.js`: `stun`, `bury` and for the owl `dark`; colour, icon, label, what the player does), nine bosses (the four of 3.1.7 included). A new boss in `ENEMIES` needs a row (`tests/disable.test.mjs` fails without). The sim carries nothing for it: the stun circle (`hud.stunWarnings`), the marked towers (`hud.burial.towerIds`) and the events above name the boss (`by`, or the `s.bosses` entry holding the warning) and the view resolves its type. A `DisableBook` per consumer (view, UI) keeps `{look, dur}` per tower from the events and drops it when the tower's own `stunned`/`disabled` reaches 0; a state without an event (a forced state, a restore) wears the boar's orange. The bear sits (`bearSits`) only on the last story stage's victory; anywhere else it dies like the other bosses and a leftover seat goes on `chapterStart`.
 12. **Coins.** One coin has one owner per tick in the order magnet → theft → expiry. Magnet coins are immune to theft/expiry and are credited on arrival or after 1.5 s of flight. Thieves take only `rest` coins: a raccoon pouch holds up to 12 coins (any value); crow king unlimited; on death the pouch value × 1.5 drops (no other multipliers re-applied). Expiry at age 20 s credits half value via a fractional carry. Drop value = round(base × growth × difficulty × coinMul × perk) ≥ 1, split into integer pieces that sum exactly. When more than 400 coins exist, new drops spawn as one coin carrying the whole value. On `chapterClear` every coin on the ground is vacuumed to the wallet at full value (`vacuumed`).
 13. **XP and perks.** XP from `ENEMIES[*].xp` (not scaled). `xpNext(L) = round(xpBase × xpGrowth^(L−1))`. Level-ups queue in `perks.pending`; entering `perk` stores `suspended`; each offer has a new `offerId`; picking resumes the next offer or the suspended phase. Offers sample unique cards (rarity 60/30/10 → weight ×3 for owned families, only unlocked families, under `max`); fewer than 3 eligible → offer fewer; none → a fallback card `acornBag` (instant 100 × chapter). Rerolls: 1 per chapter.
 14. **Ultimate.** Charge = effective damage by towers and hero (not the ult itself) ÷ (`TUNING.ultCost` × hpMul of `latest`). No charging while casting (1.6 s). Overflow discarded.

@@ -139,12 +139,12 @@ function moundGeometry() {
 // Ice shards leaning out around the tower, as if it were frozen into a block.
 function iceGeometry() {
   const parts = [];
-  for (let i = 0; i < 7; i++) {
-    const a = i * TAU / 7 + 0.3, tall = 1.5 + 0.55 * ((i * 3) % 3), g = new THREE.OctahedronGeometry(0.4, 0);
-    g.scale(0.9, tall, 0.9);
-    g.rotateZ(0.2);
+  for (let i = 0; i < 9; i++) {
+    const a = i * TAU / 9 + 0.3, tall = 1.15 + 0.5 * ((i * 5) % 3), g = new THREE.OctahedronGeometry(0.34, 0);
+    g.scale(0.85, tall, 0.85);
+    g.rotateZ(0.22);
     g.rotateY(-a);
-    g.translate(0.95 * Math.cos(a), tall * 0.4, 0.95 * Math.sin(a));
+    g.translate(1.02 * Math.cos(a), tall * 0.34, 1.02 * Math.sin(a));
     parts.push(g.toNonIndexed());
   }
   return mergeGeometries(parts);
@@ -161,8 +161,6 @@ export class DisableMarks {
     this.bounds = new THREE.Sphere(undefined, 3.4);
     const l = fx.layers, own = r => l.own(r);
     const map = own(new THREE.CanvasTexture(paintIcons(makeCanvas())));
-    map.generateMipmaps = true;
-    map.minFilter = THREE.LinearMipmapLinearFilter;
     this.icons = l.layer('disableIcons', own(new THREE.PlaneGeometry(1, 1)), own(new THREE.ShaderMaterial({
       uniforms: { uMap: { value: map } }, vertexShader: vertex, fragmentShader: fragment,
       transparent: true, depthWrite: false, depthTest: false,
@@ -171,7 +169,7 @@ export class DisableMarks {
     const clay = own(new THREE.MeshStandardMaterial({ roughness: 0.92, flatShading: true }));
     this.mounds = l.layer('disableMound', own(moundGeometry()), clay, 16);
     const glass = own(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.14, metalness: 0.05, flatShading: true,
-      transparent: true, opacity: 0.58, depthWrite: false }));
+      transparent: true, opacity: 0.66, depthWrite: false }));
     this.ice = l.layer('disableIce', own(iceGeometry()), glass, 16);
   }
   icon(name, x, y, z, size, tint) {
@@ -189,6 +187,8 @@ export class DisableMarks {
   // records (for each tower's lift); s.towers finds a marked tower's place.
   warnings(s, towers, time) {
     const fx = this.fx;
+    // Reduced motion: the rings hold their size and the icons stand still; the filling disc and the arc still count down.
+    if (fx.feel.motion < 1) time = 0;
     for (const boss of s.bosses) {
       const circles = boss.stunWarnings;
       if (circles?.length) {
@@ -224,6 +224,7 @@ export class DisableMarks {
   }
   // A stopped tower, every frame it stays stopped. look: the book's answer for it (never null here); now: the view's clock.
   tower(t, rec, look, time, step) {
+    if (this.fx.feel.motion < 1) time = t.id;
     const fx = this.fx, lift = rec.lift ?? 0, y = lift + this.terrain.height(t.x, t.z) + 0.07;
     this.bounds.center.set(t.x, y + 1, t.z);
     if (!this.frustum.intersectsSphere(this.bounds)) return;
@@ -233,7 +234,7 @@ export class DisableMarks {
     const dig = t.disabled > 0 && t.wakeDwell > 0 ? Math.min(1, t.wakeDwell / HERO.wakeTime) : 0;
     fx.mark(t.x, y + 0.008, t.z, 1.98, look.color, 0.95, 0.9, dig > 0 ? dig : Math.max(0.04, left));
     if (dig > 0) fx.mark(t.x, y + 0.01, t.z, 1.4, 0xffffff, 0.9, 0.86, dig);
-    fx.glow(t.x, lift + 1.35, t.z, 1.65 + 0.35 * beat, look.color);
+    fx.glow(t.x, lift + 1.35, t.z, 1.65 + 0.35 * beat, look.glow);
     const top = towerStarHeight(rec) - 0.2;
     for (let i = 0; i < 3; i++) {
       const a = time * 1.7 + t.id * 0.9 + i * TAU / 3;
@@ -244,7 +245,7 @@ export class DisableMarks {
     if (accent) {
       const k = Math.min(1, this.book.age(t, this.clock) * 4, t.disabled * 3.3);
       if (k > 0) (accent === 'ice' ? this.ice : this.mounds).add(place(t.x, lift + this.terrain.height(t.x, t.z), t.z, k, k, k, t.id * 1.3),
-        accent === 'ice' ? 0xdff6ff : look.color);
+        look.color);
     }
     if ((step & 3) === 0) {
       if (t.disabled > 0) fx.burst('dust', t.x, lift + 0.15, t.z, 2, look.dust, 0.8);

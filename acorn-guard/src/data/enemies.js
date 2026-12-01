@@ -49,6 +49,8 @@ export const flies = type => {
 };
 // The small ordinary bodies: waves.js packs them in tight packets, a surge pulls them to its road, and their health is capped (storyHealth).
 export const FODDER = Object.freeze(['mouse', 'ant']);
+// The types whose story health is capped: the fodder and what a transformation turns into.
+const CAPPED = new Set([...FODDER, ...Object.values(TRANSFORMS)]);
 // v3.0.7 species matchups (damage type -> multiplier, on top of the archetypes' MATCHUP): a ladybug mends what
 // poison eats, so venom barely holds on a healer's flock.
 ENEMIES.ladybug.resist = { poison: 0.5 };
@@ -84,8 +86,7 @@ export const tierName = (type, chapter) => {
 export function storyHealth(type, stage, pathFactor, waveScale, elite, eliteScale = 4) {
   const tier = TIERS[tierOf(type,stage)].hp;
   const hp = ENEMIES[type].hp * waveScale * tier * pathFactor * (elite ? eliteScale : 1);
-  const fodder = FODDER.includes(type) || Object.values(TRANSFORMS).includes(type);
-  return fodder && !elite ? Math.min(hp, (type === 'ant' ? 9 : 16) * (1 + (stage-1)*0.45)) : hp;
+  return CAPPED.has(type) && !elite ? Math.min(hp, (type === 'ant' ? 9 : 16) * (1 + (stage-1)*0.45)) : hp;
 }
 
 // All authored encounters use one scale for finale leaders and one for visiting bosses.

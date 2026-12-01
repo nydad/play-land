@@ -121,7 +121,7 @@ function rehearse(c,stage,skill) {
     // The supply buffs a run carries out of the stage (recorded with the receipts): the board of the next stage starts with them,
     // so they go in before nextChapter takes the next stage's opening checkpoint.
     const carried=practiceBuffs[s.chapter-1];
-    if (carried) for (const key of CARRIED_BUFFS) addBuff(c,key,carried[key]-(s.buffs?.[key]??0));
+    if (carried) for (const key of CARRIED_BUFFS) addBuff(c,key,carried[key]-s.buffs[key]);
     nextChapter(c);
     c.events.length=0;
   }

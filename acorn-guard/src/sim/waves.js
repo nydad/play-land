@@ -212,7 +212,7 @@ export function nextChapter(c) {
   chapter(c,false);
 }
 export function resetBurrows(c) {
-  const s=c.s, bosses=s.mode==='story' ? c.data.WAVES[s.chapter-1][lastIndex(c)].groups.filter(g=>ENEMIES[g.enemy].boss) : [];
+  const s=c.s, bosses=s.mode==='story' ? c.data.WAVES[s.chapter-1].at(-1).groups.filter(g=>ENEMIES[g.enemy].boss) : [];
   c.reservedBosses=bosses.length>1 ? bosses.reduce((sum,g)=>sum+g.count,0) : 0;
   c.burrowTick=0;
   c.runnerRelease=new Map();

@@ -4,6 +4,7 @@ import { billboard, place } from './instances.js';
 import { towerStarHeight } from './art.js';
 import { ICONS, lookOf } from './disable-looks.js';
 import { ENEMIES } from '../data/enemies.js';
+import { AFFIXES, WANTED } from '../data/omens.js';
 import { HERO } from '../data/constants.js';
 
 // v3.1.2 what a boss's disable looks like in the world (docs/CONTENT-3.2.md §1), drawn in the boss's colour from
@@ -71,6 +72,43 @@ const PAINT = {
     g.closePath();
     g.moveTo(8, 58); g.lineTo(13, 38); g.lineTo(21, 58); g.closePath();
     g.moveTo(43, 58); g.lineTo(51, 38); g.lineTo(56, 58); g.closePath();
+  },
+  // 3.1.8 the elite affixes' glyphs and the ambush's mark.
+  plus(g) {
+    g.beginPath();
+    g.moveTo(23, 6); g.lineTo(41, 6); g.lineTo(41, 23); g.lineTo(58, 23); g.lineTo(58, 41); g.lineTo(41, 41); g.lineTo(41, 58);
+    g.lineTo(23, 58); g.lineTo(23, 41); g.lineTo(6, 41); g.lineTo(6, 23); g.lineTo(23, 23);
+    g.closePath();
+  },
+  chevron(g) {
+    g.beginPath();
+    g.moveTo(3, 8); g.lineTo(28, 32); g.lineTo(3, 56); g.lineTo(3, 43); g.lineTo(15, 32); g.lineTo(3, 21); g.closePath();
+    g.moveTo(34, 8); g.lineTo(59, 32); g.lineTo(34, 56); g.lineTo(34, 43); g.lineTo(46, 32); g.lineTo(34, 21); g.closePath();
+  },
+  burst(g) {
+    g.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const r = i % 2 ? 13 : 28, a = i * Math.PI / 8;
+      g[i ? 'lineTo' : 'moveTo'](32 + r * Math.cos(a), 32 + r * Math.sin(a));
+    }
+    g.closePath();
+  },
+  shield(g) {
+    g.beginPath();
+    g.moveTo(9, 7); g.lineTo(55, 7); g.lineTo(55, 31); g.quadraticCurveTo(55, 50, 32, 60); g.quadraticCurveTo(9, 50, 9, 31);
+    g.closePath();
+  },
+  mound(g) {
+    g.beginPath();
+    g.moveTo(3, 56); g.quadraticCurveTo(8, 24, 32, 24); g.quadraticCurveTo(56, 24, 61, 56);
+    g.closePath();
+    g.moveTo(14, 18); g.lineTo(21, 8); g.lineTo(26, 20); g.closePath();
+    g.moveTo(38, 20); g.lineTo(43, 8); g.lineTo(50, 18); g.closePath();
+  },
+  bang(g) {
+    g.beginPath();
+    g.moveTo(23, 4); g.lineTo(41, 4); g.lineTo(37, 41); g.lineTo(27, 41); g.closePath();
+    g.moveTo(23, 47); g.lineTo(41, 47); g.lineTo(41, 60); g.lineTo(23, 60); g.closePath();
   },
   snow(g) {
     // A lump of snow with a flake over it.
@@ -258,6 +296,45 @@ export class DisableMarks {
     this.disc(b.x, y, b.z, 1.7, look.color, 0.1 + 0.1 * pulse, 0.8 + 0.18 * pulse);
     this.fx.mark(b.x, y + 0.006, b.z, Math.max(0.2, 1.7 * k), look.color, 0.35 + 0.25 * pulse, 0.0005);
     this.icon('flake', b.x, 1.6 + 0.15 * Math.sin(time * 4), b.z, 1.1 + 0.3 * k, look.color);
+  }
+  // 3.1.8 정예 특성 and 현상수배: the aura of a crowned elite that wears an affix (a ground disc and ring in the affix's colour, a soft glow, its glyph
+  // over the head; a healer's ring is its real 3 m reach) and of a wanted one (a gold disc whose arc runs down as the body nears its escape distance,
+  // a gold star over the head). x, z: where the body is drawn; top: the head's height; escape: 1 at the burrow down to 0 at the escape distance.
+  // Everything is the effects' own layers and the one icon layer, nothing is allocated, and a body out of the frustum never gets here.
+  elite(e, x, z, ground, top, scale, time, escape) {
+    const look = e.affix ? AFFIXES[e.affix] : null, wanted = e.wanted === true;
+    if (!look && !wanted) return;
+    const fx = this.fx;
+    if (fx.feel.motion < 1) time = e.id;
+    const y = ground + 0.075, beat = 0.5 + 0.5 * Math.sin(time * 5 + e.id);
+    let lift = top + 0.42 * scale + 0.6;
+    if (look) {
+      this.disc(x, y, z, Math.max(1.05, e.size * 1.7) + 0.1 * beat, look.color, 0.12 + 0.08 * beat, 0.8 + 0.18 * beat);
+      if (e.affix === 'heal') fx.mark(x, y + 0.004, z, look.radius, look.color, 0.3 + 0.12 * beat, 0.97);
+      fx.glow(x, ground + 0.7 * scale + 0.35, z, 1.0 + 0.25 * beat, look.color, 0.5 * fx.feel.flash);
+      this.icon(look.glyph, x, lift + 0.08 * Math.sin(time * 3.6 + e.id), z, 0.78, look.color);
+      lift += 0.78;
+    }
+    if (wanted) {
+      this.disc(x, y + 0.006, z, 1.6 + 0.1 * beat, WANTED.color, 0.1 + 0.08 * beat, 0.8 + 0.18 * beat);
+      fx.mark(x, y + 0.012, z, 2.0, WANTED.color, 0.95, 0.9, Math.max(0.04, escape));
+      fx.glow(x, ground + 0.7 * scale + 0.35, z, 1.3 + 0.3 * beat, WANTED.color, 0.45 * fx.feel.flash);
+      this.icon('star', x, lift + 0.12 * Math.sin(time * 4.2 + e.id), z, 0.95, WANTED.color);
+    }
+  }
+  // 매복: the burrow named by an ambush warning pulses red until the burst (k: 0 as the warning starts, 1 as the burst comes out).
+  ambush(route, k, time) {
+    const fx = this.fx, [x, z] = route.points[0], y = this.terrain.height(x, z) + 0.085;
+    if (fx.feel.motion < 1) time = 0;
+    const pulse = 0.5 + 0.5 * Math.sin(time * (8 + 14 * k)), color = 0xe8453c;
+    this.disc(x, y, z, 2.7 + 0.12 * pulse, color, 0.12 + 0.12 * pulse, 0.8 + 0.18 * pulse);
+    fx.mark(x, y + 0.006, z, Math.max(0.3, 2.7 * k), color, 0.3 + 0.22 * pulse, 0.0005);
+    for (let i = 0; i < 2; i++) {
+      const w = (time * 1.4 + i * 0.5) % 1;
+      fx.mark(x, y + 0.01, z, 0.9 + 2.8 * w, color, 0.85 * (1 - w), 0.82);
+    }
+    fx.glow(x, y + 1.6, z, 2.0 + 0.6 * pulse, color, 0.55 * fx.feel.flash);
+    this.icon('bang', x, y + 2.1 + 0.2 * Math.sin(time * 5), z, 1.3 + 0.3 * k, color);
   }
   towerAt(s, id) {
     for (const t of s.towers) if (t.id === id) return t;

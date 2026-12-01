@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ENEMIES } from '../data/enemies.js';
 import { FLIGHT } from '../data/constants.js';
 import { isFinal } from '../data/late.js';
+import { WANTED } from '../data/omens.js';
 import { Layers, billboard, place, pose } from './instances.js';
 import { FEEL } from './feel.js';
 import { LeakRunners } from './leak-runners.js';
@@ -129,6 +130,8 @@ export class Enemies {
     // v3.1.6: one shared layer for every armoured body's helmet and plates (one draw call while any is on the field).
     this.plates = this.layers.layer('plates', assets.geometry('makePlateGeometry'), gold, 64);
     this.runners = new LeakRunners(this, gold);
+    // v3.1.8: set by view/index.js (the DisableMarks that draws an affix's aura and a wanted elite's ring).
+    this.marks = null;
     this.bars = this.layers.layer(
       'bars',
       this.layers.own(new THREE.PlaneGeometry(1, 1)),
@@ -500,6 +503,9 @@ export class Enemies {
       const top = base + (e.hidden && e.revealed ? this.model('mole', true).height : layer.height) * scale;
       if (e.elite) this.crowns.add(place(x, top + 0.02, z, scale * 1.15, scale * 1.15, scale * 1.15, e.yaw));
       if (e.plated === true) this.plate(e, type, x, base, z, scale, walk);
+      // v3.1.8 an affix's aura and icon, a wanted elite's gold ring (view/disable-marks.js), told how far it is from escaping.
+      if (this.marks && (e.affix !== undefined || e.wanted === true))
+        this.marks.elite(e, x, z, ground, top, scale, t, e.wanted === true ? this.escapeLeft(e) : 0);
       // Champions always show their (thicker) bar so the threat reads before the first hit.
       const barY = top + (e.elite ? 0.42 * scale + 0.06 : 0.24);
       if (hp < 1 || e.elite) this.bar(x, barY, z, Math.max(0.86, e.size * size * 1.35) * (e.elite ? 1.18 : 1), hp, e.elite);
@@ -564,6 +570,11 @@ export class Enemies {
     const hitDuration = Math.max(FEEL.squashTime, FEEL.flash, FEEL.bossFlinchTime);
     for (const id of this.hits.keys()) if (this.hitClock - this.hits.get(id) >= hitDuration) this.hits.delete(id);
     this.layers.flush();
+  }
+  // How much of a wanted body's road is left before it escapes the bounty: 1 at the burrow, 0 at WANTED.escape of the road.
+  escapeLeft(e) {
+    const route = this.routes?.get(e.pathId);
+    return route ? Math.max(0, Math.min(1, 1 - e.d / (WANTED.escape * route.length))) : 1;
   }
   takeBoss(id, type) {
     const rig = this.bosses.get(id) ?? this.batches.attach(this.assets.rig('makeBoss', type), 'boss/' + type);

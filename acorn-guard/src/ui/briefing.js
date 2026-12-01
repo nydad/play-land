@@ -5,7 +5,8 @@ import {HIGH_GROUND,RALLY,SKILL_CHAPTER} from '../data/constants.js';
 import {ENEMIES,PLATED,TIERS,TRANSFORMS,platedShare,tierOf,tierName,withTransform} from '../data/enemies.js';
 import {MAP} from '../data/map.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
-import {BOSS_GIMMICK,ENEMY_COUNTERS,SKILL_BRIEF} from '../data/text.js';
+import {BOSS_GIMMICK,ENEMY_COUNTERS,SKILL_BRIEF,SURPRISE} from '../data/text.js';
+import {AFFIX,AFFIXES,AMBUSH,SURPRISE_FROM,WANTED,omenOfStage} from '../data/omens.js';
 import {TOWERS} from '../data/towers.js';
 import {WAVES} from '../data/waves.js';
 import {isLate,hpRatio,speedRatio} from '../data/late.js';
@@ -169,6 +170,8 @@ export function chapterBrief(chapter) {
   return {
     growthLine:levelUp>=3 ? LEVEL_LINES[levelUp] : grown ? ROAD_SIDES[grown]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.' : '',
     lateLine:lateLine(chapter),
+    omen:omenOfStage(chapter),
+    surprises:surpriseLines(chapter),
     roads:list.map(({ids,count,...r})=>({...r,level:burrowLevel(r.id,chapter),animals:ids.map(face)})),
     animals:seen.map(id=>({...face(id),road:firstRoad.get(id),...matchup(id,unlocked)})),
     tiers:[...tiersOf(seen,chapter),...platedOf(seen,chapter)],
@@ -181,6 +184,14 @@ export function lateLine(chapter) {
   if(!isLate(chapter)) return '';
   const hp=Math.round(hpRatio(chapter)*10)/10,pace=Math.round((speedRatio(chapter)-1)*100);
   return '동물이 스테이지 8보다 '+hp+'배 튼튼하고 '+pace+'% 빨라요.';
+}
+// v3.1.8 의외성: the stage's 겨울 징조 is in every late briefing (`omen`: {id,name,icon,line}); the first late stage also says what else can
+// surprise (the elite affixes, the ambush, the wanted elite), once. [{icon,text}].
+export function surpriseLines(chapter) {
+  if(chapter!==SURPRISE_FROM) return [];
+  const [affix,ambush,wanted]=SURPRISE.briefing;
+  return [{icon:affix.icon,text:affix.text({names:AFFIX.order.map(id=>AFFIXES[id].name).join(' · ')})},
+    {icon:ambush.icon,text:ambush.text(AMBUSH)},{icon:wanted.icon,text:wanted.text(WANTED)}];
 }
 // Endless has no wave table: the roads of the next wave come from the sim's preview.
 export function endlessBrief(s) {

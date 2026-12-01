@@ -23,6 +23,7 @@ import { DisableBook, lookOf } from './disable-looks.js';
 import { DisableMarks } from './disable-marks.js';
 import { AwakenFx } from './awaken-fx.js';
 import { AWAKEN_AT, awakenTier } from '../data/abilities.js';
+import { AFFIXES, WANTED } from '../data/omens.js';
 import { Numbers } from './numbers.js';
 import { jackpotFundsPurchase } from './reward-cues.js';
 import { SceneryFade } from './scenery-fade.js';
@@ -77,6 +78,7 @@ export function createView(canvas, options = {}) {
   const roads = new RoadCues(stage.scene, routes, terrain, fx, camera.camera);
   // v3.1.2 boss disable colours: which look each stopped tower wears (events set it, the tower's own seconds clear it).
   const disableBook = new DisableBook(), disableMarks = new DisableMarks(fx, terrain, disableBook, enemies.frustum);
+  enemies.marks = disableMarks;
   const village = new Village(assets, batches, terrain, fx, enemies, disableMarks),
     numbers = new Numbers(canvas, camera, calm);
   // 3.1.5 awakened towers: the cue of each ability and its ground patches (embers, ice sheets).
@@ -103,6 +105,8 @@ export function createView(canvas, options = {}) {
   let latestWave = 0, lastSimTime = 0, lastMultiStop = -Infinity, digs = 0, barnPulsed = false, levelShot = null;
   let previewPlot = null, previewRange = 0;
   let horn = null;
+  // v3.1.8 the ambush warnings still counting down: {pathId, left, total} (a burrow pulses red until its burst).
+  const ambushes = [];
   let gen = null,
     needsReset = true,
     load = false,
@@ -550,6 +554,38 @@ export function createView(canvas, options = {}) {
         fx.chain(e.points, e.kind, tower && village.muzzle(tower.id), e.shock, e.awake);
         break;
       }
+      // v3.1.8 매복: the named burrow pulses red until the burst (disableMarks.ambush); the burst itself is dust and a ring. A wanted elite's fall is
+      // a gold ring with sparkles, its escape a puff; a split elite's litter is a burst of orange.
+      case 'ambushWarn':
+        ambushes.push({ pathId: e.pathId, left: e.in, total: e.in });
+        break;
+      case 'ambush': {
+        for (let i = ambushes.length - 1; i >= 0; i--) if (ambushes[i].pathId === e.pathId) ambushes.splice(i, 1);
+        const mouth = routes.get(e.pathId)?.points[0];
+        if (mouth) {
+          const y = terrain.height(mouth[0], mouth[1]);
+          fx.ring(mouth[0], mouth[1], 3.4, 0xe8453c, 0.6, 0.8, y + 0.08);
+          fx.burst('dust', mouth[0], y + 0.3, mouth[1], 10, 0xc9a477, 2.2);
+          feel.bump(0.08);
+        }
+        break;
+      }
+      case 'wantedKill': {
+        const y = terrain.height(e.x, e.z);
+        fx.ring(e.x, e.z, 3.4, WANTED.color, 0.7, 0.8, y + 0.08);
+        fx.sparkles(e.x, y + 1.2, e.z, 16, 3.2, false, 0.5);
+        fx.burst('coin', e.x, y + 0.9, e.z, 10, 0xffffff, 2.8);
+        break;
+      }
+      case 'wantedLost':
+        fx.burst('smoke', e.x, terrain.height(e.x, e.z) + 0.8, e.z, 4, 0xd9cfae, 1.4);
+        break;
+      case 'split': {
+        const y = terrain.height(e.x, e.z);
+        fx.burst('star', e.x, y + 0.8, e.z, 8, AFFIXES.split.color, 2.2);
+        fx.ring(e.x, e.z, 1.8, AFFIXES.split.color, 0.4, 0.84, y + 0.07);
+        break;
+      }
       case 'explode':
         blast = e;
         if (!items.deferImpact(e)) fx.explode(e);
@@ -911,6 +947,12 @@ export function createView(canvas, options = {}) {
         fx.mark(plot.x,terrain.height(plot.padX,plot.padZ)+0.07,plot.z,previewRange,0x8ee9ff,0.84,0.977);
     }
     disableMarks.warnings(s, village.towers, clock);
+    for (let i = ambushes.length - 1; i >= 0; i--) {
+      const a = ambushes[i], route = routes.get(a.pathId);
+      a.left -= dt;
+      if (a.left <= -0.5 || !route) { ambushes.splice(i, 1); continue; }
+      disableMarks.ambush(route, Math.max(0, Math.min(1, 1 - a.left / a.total)), clock);
+    }
     for (const boss of s.bosses) {
       if (boss.type === 'bear' && boss.phase > 0) enrageGlow(boss);
       else if (boss.type === 'owl' && enemies.find(boss.id)?.high) enrageGlow(boss, BOSS_RING.hunt);

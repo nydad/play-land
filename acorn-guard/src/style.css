@@ -283,6 +283,8 @@ html, body {
 }
 .ag-events[data-kind="boss"] { background: #ffd1a8; font-size: 20px; }
 .ag-events[data-kind="bite"] { background: #ffc0a4; }
+/* 3.1.8: an ambush's warning is the one banner that is red: a burrow is about to burst. */
+.ag-events[data-kind="ambush"] { background: linear-gradient(145deg,#ffd2c4,#ff8f78); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 2px 0 #7b3326; }
 .ag-events:is([data-kind="jackpot"],[data-kind="lucky"],[data-kind="fever"],[data-kind="modifier"]) {
   border:2px solid var(--ink); color:var(--ink); border-radius:14px; box-shadow:0 3px 0 #704a2c;
   background:linear-gradient(145deg,#fff5c8,#ffce65); }
@@ -656,6 +658,8 @@ html, body {
 .ag-brief-notes > :is(.good,.weak) {padding:1px 5px;border:1px solid;border-radius:6px;}
 .ag-brief-body .ag-brief-tip {display:flex;align-items:center;justify-content:center;gap:5px;padding:5px 9px;border-radius:12px;background:#e1f0d4;color:#2e5531;font-size:14px;line-height:1.25;text-align:left;}
 .ag-brief-tip .ag-art {width:24px;height:24px;}
+/* 3.1.8: the stage's 겨울 징조 is the one tip in snow blue. */
+.ag-brief-body .ag-brief-omen {background:#d6e9f8;color:#23455f;font-weight:700;}
 
 .ag-overlay[data-screen="festival"] {place-items:end;background:transparent;}
 .ag-overlay[data-screen="celebration"],.ag-panel.ag-celebration {background:transparent;border:0;box-shadow:none;}
@@ -1075,6 +1079,10 @@ html, body {
 .ag-chip[data-key="rate"] {background:#cfe9ff;}
 .ag-chip[data-key="range"] {background:#d9efb8;}
 .ag-chip[data-key="cheap"] {background:#c8f0d2;}
+/* 3.1.8: the stage's 겨울 징조, the first chip of the streak column. */
+.ag-omen {background:linear-gradient(#e6f4ff,#bfdcf3);padding:0 8px 0 3px;gap:3px;font-weight:700;}
+.ag-omen .ag-art {width:19px;height:19px;}
+.ag-omen b {font-size:13px;}
 /* A crate lying on the field: a bubble with its time, over the 3D light pillar; and the edge pin pulses gold. */
 .ag-alert.crate {border-radius:9px; padding:1px 7px; font-size:14px; color:#5a3206; background:linear-gradient(#fff2b0,#ffc952);
   animation:ag-crate-bob .7s ease-in-out infinite alternate;}

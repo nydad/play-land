@@ -44,6 +44,20 @@ export const CRUNCH = {
   pack: { name: '왕관 무리', title: () => '왕관 무리가 와요!', line: (who, road) => `왕관 쓴 ${who}가 ${road}로 함께 달려와요` },
   pincer: { name: '양쪽 협공', title: roads => `${roads} 길에서 한꺼번에 와요!`, line: () => '길마다 초소를 키워 둬요' },
 };
+// 3.1.8 의외성 (data/omens.js): the briefing's lines the first time a stage can have them (stage 9), and the notices. The numbers come from the data.
+export const SURPRISE = {
+  briefing: [
+    { icon: 'elite', text: a => `정예 특성 · 왕관 쓴 정예 둘 중 하나는 색 고리와 표시를 달고 와요. 다음 웨이브 예고에서 미리 볼 수 있어요: ${a.names}` },
+    { icon: 'ambush', text: m => `매복 · 가끔 가장 조용한 길의 굴에서 한 무리가 불쑥 튀어나와요. ${m.warn}초 전에 굴이 붉게 깜빡이고 알림이 떠요. 처음 웨이브와 보스 웨이브에는 없어요` },
+    { icon: 'wanted', text: w => `현상수배 · ${w.waves.join('·')}번째 웨이브의 정예 하나에 금빛 고리가 둘려요. 길의 ${Math.round(w.escape * 100)}%를 지나기 전에 쓰러뜨리면 도토리 비가 내리고 대장 기술이 모두 준비돼요` },
+  ],
+  affixNotice: a => [a.name + ' 정예예요!', a.line + ' · ' + a.answer],
+  ambush: (side, who, count, warn) => [side + ' 굴에서 기습!', `${warn}초 뒤 ${who} ${count}마리가 튀어나와요 · 그 길 초소를 살펴봐요`],
+  wantedFirst: ['현상수배가 나타났어요!', '금빛 고리 정예를 길의 4분의 3을 지나기 전에 쓰러뜨려요 · 도토리 비가 내려요'],
+  wantedKill: amount => ['현상수배 처치! 도토리 +' + amount, '도토리 비가 내려요 · 대장 기술이 모두 준비됐어요'],
+  wantedLost: ['현상수배가 달아났어요', '이제는 평범한 정예예요 · 다음엔 더 일찍 잡아요'],
+  split: ['졸개가 튀어나왔어요!', '분열 정예가 쓰러지면서 졸개 3마리를 남겼어요'],
+};
 export const SKILL_BRIEF = {
   rally: r => `모든 초소가 ${r.time}초 동안 ${Math.round(r.rate * 100)}% 빨리 쏘고, 멈춘 초소가 깨어나요`,
   log: () => '길 옆에 서서 쓰면 통나무가 굴 쪽으로 굴러가며 걷는 적을 밀어내고 최대 체력의 '+Math.round(LOGROLL.pctHp*100)+'%를 깎아요 (보스는 '+Math.round(LOGROLL.bossPct*100)+'%)',

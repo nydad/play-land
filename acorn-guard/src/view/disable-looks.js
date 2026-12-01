@@ -59,7 +59,8 @@ const FALLBACK = {
 // Which row an event names: a stun or a stun warning is a `stun`, a buried tower (event 'disable') a `bury`. Only the events
 // the sim emits today are listed; a later boss that stops towers a new way (the owl's darkness) adds its own event's name.
 const KIND = { stun: 'stun', bossStunWarn: 'stun', disable: 'bury' };
-export const ICONS = ['star', 'dirt', 'feather', 'bolt', 'drop', 'flake', 'moon', 'thorn', 'snow'];
+// 3.1.8: the last six are the elite affixes' glyphs (plus, chevron, burst, shield, mound) and the ambush's exclamation mark.
+export const ICONS = ['star', 'dirt', 'feather', 'bolt', 'drop', 'flake', 'moon', 'thorn', 'snow', 'plus', 'chevron', 'burst', 'shield', 'mound', 'bang'];
 
 // The row of a boss type; a boss that has no row of that kind uses the one it has (the ant king's acid is a `stun`, the frost
 // fox's ice a `bury`), and an unknown boss the boar's.

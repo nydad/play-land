@@ -62,15 +62,15 @@ export const omenOfStage = stage => OMENS[STAGE_OMEN[stage]] ? { id: STAGE_OMEN[
 //   burrow  굴파기     digs under and peeks like a mole (the same beat), hidden while under
 export const AFFIX = Object.freeze({ share: 0.5, order: Object.freeze(['heal', 'dash', 'split', 'barrier', 'burrow']) });
 export const AFFIXES = Object.freeze({
-  heal: Object.freeze({ name: '치유 후광', icon: 'affixHeal', color: 0x5fdc6e, radius: 3, heal: 0.04, bossHeal: 0.005,
+  heal: Object.freeze({ glyph: 'plus', name: '치유 후광', icon: 'affixHeal', color: 0x5fdc6e, radius: 3, heal: 0.04, bossHeal: 0.005,
     line: '3m 안 친구의 체력을 채워요', answer: '가장 먼저 쓰러뜨려요' }),
-  dash: Object.freeze({ name: '질주', icon: 'affixDash', color: 0xffd83a, speed: 1.3,
+  dash: Object.freeze({ glyph: 'chevron', name: '질주', icon: 'affixDash', color: 0xffd83a, speed: 1.3,
     line: '1.3배 빨리 달려요', answer: '느려지게 하고 멀리서 맞혀요' }),
-  split: Object.freeze({ name: '분열', icon: 'affixSplit', color: 0xff8a2a, children: 3, child: 'mouse',
+  split: Object.freeze({ glyph: 'burst', name: '분열', icon: 'affixSplit', color: 0xff8a2a, children: 3, child: 'mouse',
     line: '쓰러지면 졸개 3마리가 튀어나와요', answer: '범위 공격으로 한꺼번에 쓸어요' }),
-  barrier: Object.freeze({ name: '방벽', icon: 'affixBarrier', color: 0xa9bccd, hits: 4, take: 0.5,
+  barrier: Object.freeze({ glyph: 'shield', name: '방벽', icon: 'affixBarrier', color: 0xa9bccd, hits: 4, take: 0.5,
     line: '처음 맞는 4번은 절반만 들어가요', answer: '독은 그대로 들어가요 · 센 한 방은 아껴요' }),
-  burrow: Object.freeze({ name: '굴파기', icon: 'affixBurrow', color: 0xa5703a, dig: 2.4, peek: 1.2,
+  burrow: Object.freeze({ glyph: 'mound', name: '굴파기', icon: 'affixBurrow', color: 0xa5703a, dig: 2.4, peek: 1.2,
     line: '땅속으로 숨었다가 나와요', answer: '대장이 곁에 가거나 낙엽 덫으로 드러내요' }),
 });
 // Which affixes a species may wear, in AFFIX.order (the pick is by hash): a flier has no ground to dig or to leave a litter on, a

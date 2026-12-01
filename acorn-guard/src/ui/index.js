@@ -1,7 +1,8 @@
 import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName,tierOf} from '../data/enemies.js';
-import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,TIPS} from '../data/text.js';
+import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,SURPRISE,TIPS} from '../data/text.js';
+import {AFFIXES,AMBUSH,omenOfStage} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
 import {icon} from './icons.js';
@@ -40,7 +41,7 @@ const skillRejects={
 const shouts={50:'숲이 들썩여요!',100:'대단한 수비대예요!',200:'온 숲이 응원해요!'};
 const abilities={roar:'포효해요',charge:'돌진해요',burrow:'땅속에 숨어요',surface:'올라와요',dig:'땅을 파요',swoop:'내려와요',summon:'친구를 불러요',shell:'껍데기가 깨져요',takeoff:'날아올라요',slam:'내려쳐요',enrage:'빨라져요'};
 const phaseAbilities=new Set(['shell','takeoff','enrage']);
-const noticePriority={toast:1,intro:1,banner:2,ability:2,modifier:3,lucky:3,resist:4,boss:7,fever:5,jackpot:4,evolve:4,bite:6};
+const noticePriority={toast:1,intro:1,banner:2,ability:2,modifier:3,lucky:3,resist:4,boss:7,fever:5,jackpot:4,evolve:4,bite:6,ambush:6};
 // Controller evolutions at hero levels 5, 10, 15 and 20 (CONTRACT §20.17).
 const improvements={aura:['응원 반경','m'],slow:['던지기 둔화','%'],targets:['던지기 대상','마리'],
   flinch:['정예·보스 멈칫','초'],honey:['꿀단지 반경','m']};
@@ -69,6 +70,7 @@ const SKELETON=`
       <label for="ag-map">전체 보기</label>
     </div>
     <div class="ag-streak">
+      <button type="button" class="ag-chip ag-omen" hidden></button>
       <div class="ag-combo" hidden><b></b><span class="ag-multi" hidden></span></div>
       <div class="ag-fever" role="progressbar" aria-label="피버 게이지" aria-valuemin="0" aria-valuemax="100">
         <span class="ag-fever-ring">${icon('fever')}</span><span><b>피버</b><small>${feverFill}</small><span class="ag-meter"><i></i></span></span>
@@ -110,7 +112,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const xpBar=level.querySelector('i'),levelText=level.querySelector('b'),hpBar=barn.querySelector('i'),barnText=barn.querySelector('b'),hpText=barn.querySelector('small');
   const cardWait=find('card-wait');
   const audio=find('audio'),map=find('map'),call=find('call'),preview=find('preview'),boss=find('boss'),ult=find('ult'),combo=find('combo');
-  const buffRow=find('buffs');
+  const buffRow=find('buffs'),omenChip=find('omen');
   const eventBox=find('events'),edge=find('edge'),danger=find('danger'),trayNode=find('tray'),honey=find('honey');
   const rally=find('rally'),log=find('log'),hpMeter=hpBar.parentElement,speed=find('speed'),skills=find('skills'),bottom=find('bottom');
   const waveHints=makeWaveHints(find('context'),preview,find('lesson'));
@@ -195,6 +197,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   let learnedStage=0,learnedUntil=0;
   const skillButtons={honey,rally,ult,logRoll:log};
   const gimmicksSaid=new Set();
+  // 3.1.8: the surprises told once to this player in this session (an affix's first appearance, the first wanted elite); not saved.
+  const surprisesSaid=new Set();
+  let omenShown='';
   const bossRule=find('boss-rule');
   const notices=[];
   const state=()=>getSim()?.state || s;
@@ -346,7 +351,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   function reset(live,reason) {
     clearNotices();starReels.reset();slot.reset();chips.reset();input.clear();tray.close();world.reset();screens.reset();
     setOverview(false);
-    if(simRef!==getSim()) {cheerShown=false;openingTipShown=false;rushShown=false;}
+    if(simRef!==getSim()) {cheerShown=false;openingTipShown=false;rushShown=false;surprisesSaid.clear();}
     // A retry or a load starts the fight again: its gimmicks are told again.
     gimmicksSaid.clear();disableBook.clear();
     generation=live?.gen;simRef=getSim();lastPad=null;nextAbilityToast=0;
@@ -543,7 +548,26 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         }
         haptic(38);break;
       }
-      case 'spawn':disableBook.see(e);break;
+      case 'spawn':
+        disableBook.see(e);
+        // 3.1.8: the first crowned elite of each affix, and the first wanted one, are named once.
+        if(e.affix && AFFIXES[e.affix] && !surprisesSaid.has(e.affix)) {
+          surprisesSaid.add(e.affix);
+          const [title,desc]=SURPRISE.affixNotice(AFFIXES[e.affix]);
+          enqueue(title,desc,AFFIXES[e.affix].icon,'intro',{duration:2800,ttl:6000});
+        } else if(e.wanted && !surprisesSaid.has('wanted')) {
+          surprisesSaid.add('wanted');
+          enqueue(SURPRISE.wantedFirst[0],SURPRISE.wantedFirst[1],'wanted','intro',{duration:2800,ttl:6000});
+        }
+        break;
+      // 3.1.8 매복: the quietest road's burrow is named AMBUSH.warn seconds before the burst (the view pulses it red).
+      case 'ambushWarn': {
+        const [title,desc]=SURPRISE.ambush(ROAD_SIDES[e.pathId] ?? e.pathId,nameOf(e.enemy),e.count,Math.round(e.in));
+        enqueue(title,desc,'ambush','ambush',{duration:3200,ttl:2500});haptic(60);break;
+      }
+      case 'wantedKill':{const [title,desc]=SURPRISE.wantedKill(number(e.amount));enqueue(title,desc,'wanted','jackpot',{duration:2600,ttl:5000});haptic(40);break;}
+      case 'wantedLost':enqueue(SURPRISE.wantedLost[0],SURPRISE.wantedLost[1],'wanted','toast',{duration:2000,ttl:3000});break;
+      case 'split':if(!surprisesSaid.has('split')) {surprisesSaid.add('split');enqueue(SURPRISE.split[0],SURPRISE.split[1],AFFIXES.split.icon,'toast',{duration:2000,ttl:3000});}break;
       case 'stun':disableBook.note(e,live.bosses);break;
       case 'disable': {
         const look=disableBook.note(e,live.bosses), type=disableBook.typeOf(e.by,live.bosses);
@@ -651,7 +675,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const on=w.next!=null && (live.phase==='build'||live.phase==='countdown'||w.canCall||w.nextIn!=null||!!mod);
     visible(preview,on);
     if(!on) {previewKey='';forecastCounters=[];return;}
-    const routes=w.preview.map(r=>[r.pathId,r.enemies,r.traits,r.threats,r.tags,r.champions ?? r.elites ?? r.elite,r.surge,r.crunch]
+    const routes=w.preview.map(r=>[r.pathId,r.enemies,r.traits,r.threats,r.tags,r.champions ?? r.elites ?? r.elite,r.surge,r.crunch,r.affixes,r.wanted]
       .map(v=>Array.isArray(v)?v.join('+'):String(v ?? '')).join(':')).join('|');
     // Champions are planned at preview (D6): wave.nextChampions holds the [group, spawn] slots and
     // every preview row counts its own crowns.
@@ -698,6 +722,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       }
       const crowns=Math.max(0,Math.min(9,Number.isFinite(row.champions)?row.champions|0:0));
       for(let i=0;i<crowns;i++) way.append(art('elite'));
+      // 3.1.8: a crown's affix (a coloured badge with a shape) and the gold ring of a wanted one, right after the crowns.
+      const marks=[...(row.affixes??[]).filter(id=>AFFIXES[id]).map(id=>AFFIXES[id].name),...(row.wanted?['현상수배']:[])];
+      for(const id of row.affixes??[]) if(AFFIXES[id]) way.append(art(AFFIXES[id].icon));
+      if(row.wanted) way.append(art('wanted'));
       const names=[];
       for(const id of row.enemies) {
         if(!ENEMIES[id]) continue;
@@ -709,7 +737,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         if(plated) way.append(el('small','ag-plated',PLATED.prefix+' '+plated));
         names.push((extra ? a.name+' (커진 굴에서 '+extra.count+'마리 더 와요)' : a.name)+(plated ? ' ('+PLATED.prefix+' '+plated+'마리)' : ''));
       }
-      const words=r.name+(row.surge?'(몰이)':'')+': '+[crowns && '왕관 쓴 정예 '+crowns+'마리',...names].filter(Boolean).join(', ');
+      const words=r.name+(row.surge?'(몰이)':'')+': '+[crowns && '왕관 쓴 정예 '+crowns+'마리'+(marks.length?' ('+marks.join('·')+')':''),...names].filter(Boolean).join(', ');
       way.title=words;way.setAttribute('role','img');way.setAttribute('aria-label',words);
       ways.append(way);told.push(words);
     }
@@ -757,9 +785,22 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const far=!wait && h.logCd<=0 && !h.logPreview;
     skillHud(log,'통나무 굴리기',far?'길가에서':'통나무',h.logCd,h.logCdMax,{wait:far?'길 옆에 서면 쓸 수 있어요':wait});
   }
+  // 3.1.8 the stage's 겨울 징조 as a chip with its icon: its rule is the chip's title and what a tap says.
+  function omenHud(live) {
+    const omen=live.mode==='story' ? omenOfStage(live.chapter) : null, key=omen?.id ?? '';
+    if(key===omenShown) return;
+    omenShown=key;
+    visible(omenChip,!!omen);
+    if(!omen) {omenChip.replaceChildren();return;}
+    const words='겨울 징조 · '+omen.name+': '+omen.line;
+    omenChip.replaceChildren(art(omen.icon),el('b','',omen.name));
+    omenChip.title=words;omenChip.setAttribute('aria-label',words);
+    omenChip.onclick=()=>enqueue('겨울 징조 · '+omen.name,omen.line,omen.icon,'toast',{overModal:true,duration:2800,ttl:3000});
+  }
   function hud(live,sim) {
     const h=live.hero,w=live.wave;
     label(barnText,stageProgress(live));
+    omenHud(live);
     // Bites may be fractional (ants 0.5, champions ×1.5): round down so every leak reads as a loss,
     // but a barn that still stands never shows 0.
     const hp=live.barn.hp,shownHp=hp>=1?Math.floor(hp+1e-9):hp>0?1:0;

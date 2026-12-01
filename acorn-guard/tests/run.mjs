@@ -9,7 +9,7 @@ const suites = [
   'tests/ui.test.mjs',
   'tests/sites.test.mjs', 'tests/star-presentation.test.mjs', 'tests/slot.test.mjs', 'tests/roles.test.mjs', 'tests/burrows.test.mjs', 'tests/awaken.test.mjs', 'tests/variants.test.mjs',
   'tests/disable.test.mjs',
-  'tests/hero-looks.test.mjs', 'tests/bosses.test.mjs',
+  'tests/hero-looks.test.mjs', 'tests/bosses.test.mjs', 'tests/surprise.test.mjs',
 ];
 const result = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...suites], { stdio: 'inherit' });
 if (result.error) throw result.error;

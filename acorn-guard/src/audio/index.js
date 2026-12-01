@@ -341,6 +341,10 @@ export function createAudio() {
           if (airborne.delete(e.id)) play('land', null, 3);
           break;
         case 'toad': play('toad', null, 5); break;
+        // 3.1.8 the ambush is a rush's warning sound, then the burst's roar; a wanted elite's fall is the jackpot's chime.
+        case 'ambushWarn': play('rush', null, 6); break;
+        case 'ambush': play('roar', null, 5); break;
+        case 'wantedKill': play('jackpot', e, 6, 'gold'); break;
         case 'chapterClear': if (!victory) play('chapterClear', null, 8); break;
         case 'victory': play('victory', null, 9); break;
         case 'lost': play('lost', null, 8); break;

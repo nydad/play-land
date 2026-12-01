@@ -20,8 +20,9 @@ function pop(age) {
   return 1 + (FEEL.buildPeak - 1) * Math.cos((k - 0.38) * 11) * (1 - (k - 0.38) / 0.62) ** 2;
 }
 export class Village {
-  constructor(assets, batches, terrain, fx, enemies) {
+  constructor(assets, batches, terrain, fx, enemies, marks) {
     this.assets = assets;
+    this.marks = marks;
     this.batches = batches;
     this.terrain = terrain;
     this.fx = fx;
@@ -91,6 +92,8 @@ export class Village {
     const rig = rec.rig,
       root = rig.root,
       lift = rec.lift;
+    // v3.1.2: a stopped tower wears its boss's colour (view/disable-looks.js).
+    const look = t.stunned > 0 || t.disabled > 0 ? this.marks?.book.stateOf(t) ?? null : null;
     // v2.1 rally horn: while its buff lasts every working tower keeps the horn's beat (RALLY_BEAT a
     // second, all in step): it bounces, flashes warm and sends a gold ripple out from its base.
     const rallied = this.rally > 0 && !t.stunned && !t.disabled;
@@ -118,8 +121,8 @@ export class Village {
         if (recoil) recoil.position.z = -(t.type === 'cannon' ? .34 : .13)
           * (1 - t.fireT / FEEL.recoilTime) ** 2 * this.fx.feel.motion;
       }
-      this.batches.sync(rec, t.stunned ? 0xacacb7 : rallied ? RALLY_WARM : 0xffffff,
-        (0.02 * fade + 0.16 * beat) * this.fx.feel.flash, t.stunned ? 0.78 : 0);
+      this.batches.sync(rec, look ? look.tint : rallied ? RALLY_WARM : 0xffffff,
+        (0.02 * fade + 0.16 * beat) * this.fx.feel.flash);
       rec.restYaw = quiet ? t.yaw : null;
       rec.restDisabled = t.disabled;
     }
@@ -137,9 +140,8 @@ export class Village {
           0.03 + 0.13 * Math.sin(Math.PI * rise) * fade, 0xffd34a);
       }
     }
+    if (look) this.marks.tower(t, rec, look, time, periodic ? this.step + t.id : 1);
     if (!periodic && !t.beams.length && !t.overdrive) return;
-    if (t.disabled && periodic && (this.step + t.id) % 4 === 0)
-      this.fx.burst('dust', t.x, lift + 0.12, t.z, 2, 0xb8a48b, 0.8);
     if (rallied ? periodic && (this.step + t.id) % 7 === 0 : t.cheered && periodic && (this.step + t.id) % 12 === 0)
       this.fx.burst('note', t.x + 0.4, lift + 1.65, t.z, 1, rallied ? 0xffd66e : 0x80ddd7, 0.65);
     if (t.overdrive) {

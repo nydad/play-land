@@ -17,6 +17,8 @@ import { Enemies, bearSits } from './enemies.js';
 import { Items } from './items.js';
 import { LogRollPlayback } from './log-roll.js';
 import { Village, RALLY_TINT, RALLY_LIGHT } from './village.js';
+import { DisableBook, lookOf } from './disable-looks.js';
+import { DisableMarks } from './disable-marks.js';
 import { Numbers } from './numbers.js';
 import { jackpotFundsPurchase } from './reward-cues.js';
 import { SceneryFade } from './scenery-fade.js';
@@ -62,7 +64,9 @@ export function createView(canvas, options = {}) {
   const items = new Items(stage.scene, assets, batches, terrain, fx);
   const logPlayback=new LogRollPlayback(options.logRumble);
   const roads = new RoadCues(stage.scene, routes, terrain, fx, camera.camera);
-  const village = new Village(assets, batches, terrain, fx, enemies),
+  // v3.1.2 boss disable colours: which look each stopped tower wears (events set it, the tower's own seconds clear it).
+  const disableBook = new DisableBook(), disableMarks = new DisableMarks(fx, terrain, disableBook, enemies.frustum);
+  const village = new Village(assets, batches, terrain, fx, enemies, disableMarks),
     numbers = new Numbers(canvas, camera, calm);
   items.raised = village.raised;
   function wheel(e) {
@@ -139,6 +143,7 @@ export function createView(canvas, options = {}) {
     starPops.clear();
     pools.length = 0;
     heroShots.clear();
+    disableBook.clear();
     ambient.reset();
     feel.reset();
     lastMultiStop = -Infinity;
@@ -333,6 +338,12 @@ export function createView(canvas, options = {}) {
           }
           if (e.ability === 'dig' || e.ability === 'surface' || e.ability === 'burrow')
             fx.burst('dust', e.x, 0.2, e.z, 12, 0xc6a57a, 2);
+          // v3.1.2: the bear's rage (below 30% health): a red ring and a shake, then it keeps a red glow (enrageGlow).
+          if (e.ability === 'enrage') {
+            feel.bump(FEEL.bossAbility);
+            fx.ring(e.x, e.z, 4.2, 0xff4b36, 0.7);
+            fx.burst('smoke', e.x, 1.2, e.z, 8, 0xff6a4d, 2.4, true);
+          }
         }
         break;
       case 'shot':
@@ -580,9 +591,27 @@ export function createView(canvas, options = {}) {
       case 'wake':
         village.wakeAt(findId(s.towers, e.towerId));
         break;
+      case 'spawn':
+        disableBook.see(e);
+        break;
+      // v3.1.2: the boss's roar or burial lands on each tower it names: a ring and a burst in the boss's colour, once.
+      case 'stun': {
+        const look = disableBook.note(e, s.bosses, clock);
+        for (const id of e.towerIds) {
+          const t = findId(s.towers, id), lift = village.towers.get(id)?.lift ?? 0;
+          if (!t) continue;
+          fx.ring(t.x, t.z, 2.6, look.color, 0.5, 0.82, lift + terrain.height(t.x, t.z) + 0.07);
+          fx.burst('star', t.x, lift + 1.8, t.z, 5, look.color, 1.8);
+        }
+        break;
+      }
       case 'disable': {
-        const t = findId(s.towers, e.towerId);
-        if (t) fx.burst('dust', t.x, terrain.height(t.x, t.z) + 0.15, t.z, 8, 0xc19c74, 1.6);
+        const t = findId(s.towers, e.towerId), look = disableBook.note(e, s.bosses, clock);
+        if (t) {
+          const g = terrain.height(t.x, t.z) + (village.towers.get(t.id)?.lift ?? 0);
+          fx.burst('dust', t.x, g + 0.15, t.z, 10, look.dust, 1.7);
+          fx.ring(t.x, t.z, 2.6, look.color, 0.5, 0.82, g + 0.07);
+        }
         break;
       }
       case 'leak':
@@ -698,6 +727,14 @@ export function createView(canvas, options = {}) {
     }
     return y + (crown ? 0.74 : 0.52);
   }
+  // The enraged bear glows red (its sim phase is 1; the rig itself has no enrage pose).
+  function enrageGlow(boss) {
+    const root = enemies.bosses.get(boss.id)?.rig.root;
+    if (!root?.visible) return;
+    const pulse = 0.5 + 0.5 * Math.sin(clock * 7), p = root.position;
+    fx.glow(p.x, p.y + 1.4, p.z, 3.3 + 0.5 * pulse, 0xff3b24);
+    fx.mark(p.x, terrain.height(p.x, p.z) + 0.07, p.z, 2.7 + 0.25 * pulse, 0xff3b24, 0.55, 0.78);
+  }
   function update(s, dt, realDt = dt, frameTime = realDt) {
     if (disposed) return;
     if (!needsReset && s.gen !== gen) pending.length = 0;
@@ -750,6 +787,7 @@ export function createView(canvas, options = {}) {
     hornWave(s, dt);
     enemies.update(s, dt, s.t, realDt);
     terrain.cullHorizon(enemies.frustum, camera.overview);
+    disableMarks.clock = clock;
     village.update(s, dt, clock, camera.overview);
     heroGlow(s, clock);
     if (previewPlot && previewRange>0 && previewPlot===s.hero.padPlotId) {
@@ -758,9 +796,8 @@ export function createView(canvas, options = {}) {
       if (plot && (plot.towerId==null || findId(s.towers,plot.towerId)?.level===3))
         fx.mark(plot.x,terrain.height(plot.padX,plot.padZ)+0.07,plot.z,previewRange,0x8ee9ff,0.84,0.977);
     }
-    for (const boss of s.bosses) for (const w of boss.stunWarnings??[]) {
-      fx.mark(w.x,terrain.height(w.x,w.z)+0.09,w.z,w.r,0xffa447,0.95,0.96);
-    }
+    disableMarks.warnings(s, village.towers, clock);
+    for (const boss of s.bosses) if (boss.type === 'bear' && boss.phase > 0) enrageGlow(boss);
     towerAccents(s);
     fx.runner(s.hero, village.hero.rig.root.position.y, s.fever.t > 0, Math.max(0, s.t - lastSimTime));
     lastSimTime = s.t;

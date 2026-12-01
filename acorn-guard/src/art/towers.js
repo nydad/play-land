@@ -271,16 +271,6 @@ function buildTower(type,level,branch,rigidParts) {
     oval(p,P.gold,-.58,h,-.24,.063,.067,.064,7,4,MAT.amber);
     hoop(p,P.gold,0,.038,0,.59,.039,MAT.metal);
   }
-  const stars=joint(model,'stars',0,deck+1.85,0);
-  for(let i=0;i<3;i++){
-    const pts=Array.from({length:10},(_,j)=>{
-      const a=j*TAU/10+Math.PI/2,r=j%2?.042:.093;
-      return [r*Math.cos(a),r*Math.sin(a)];
-    });
-    const star=cutout(stars,P.gold,pts,.022,MAT.amber);
-    star.position.set(.42*Math.cos(i*TAU/3),0,.42*Math.sin(i*TAU/3));
-  }
-  stars.visible=false;
   bake(root,true);
   const lights=[];
   recoil.traverse(o=>{
@@ -297,12 +287,11 @@ function buildTower(type,level,branch,rigidParts) {
     lamp.add(mesh);mesh.position.set(0,0,0);
   });
   pack(root,[parts.head],rigidParts);
-  stars.scale.setScalar(0);
   return {root,parts};
 }
 export function makeTower(type,level=1,branch=null,rigidParts=false) {
   const {root,parts}=instance(['tower',type,level,level>3?branch:'',rigidParts].join(':'),()=>buildTower(type,level,branch,rigidParts));
-  const p=root.getObjectByName('frame'),recoil=parts.head.getObjectByName('recoil'),stars=root.getObjectByName('stars');
+  const p=root.getObjectByName('frame'),recoil=parts.head.getObjectByName('recoil'),rest=p.position.y;
   const lamps=[];
   recoil.traverse(o=>{if(/^lamp\d+$/.test(o.name)) lamps.push(o);});
   let clock=0;
@@ -310,10 +299,9 @@ export function makeTower(type,level=1,branch=null,rigidParts=false) {
     clock=t??clock+dt;
     const kick=Math.max(0,1-fireT/.20)**2;
     parts.head.rotation.y=yaw;
+    // A buried tower leans and sinks into its mound. The icons over a stopped tower are the view's (view/disable-marks.js).
     p.rotation.z=disabled?.22:stunned?.055*Math.sin(clock*12):0;
-    stars.visible=!!stunned;
-    stars.scale.setScalar(stunned?1:0);
-    if(stunned) stars.rotation.y=clock*3;
+    p.position.y=rest-(disabled?.14:0);
     recoil.position.z=type==='cannon'?-.14*kick:0;
     recoil.rotation.x=type==='cannon'?-.13*kick:0;
     recoil.rotation.z=(type==='hive'||type==='shroom')?Math.sin(clock*2.5)*.021+kick*.13:0;

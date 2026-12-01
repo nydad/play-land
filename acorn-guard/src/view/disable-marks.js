@@ -1,0 +1,254 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { billboard, place } from './instances.js';
+import { towerStarHeight } from './art.js';
+import { ICONS, lookOf } from './disable-looks.js';
+import { ENEMIES } from '../data/enemies.js';
+import { HERO } from '../data/constants.js';
+
+// v3.1.2 what a boss's disable looks like in the world (docs/CONTENT-3.2.md §1), drawn in the boss's colour from
+// view/disable-looks.js: the warning (a filled disc and ring on the ground for a stun, a pulsing ring and countdown arc on
+// each tower a burial marks) and the stopped tower itself (a ground ring, a soft glow, three big icon glyphs around it and,
+// for earth and ice, a mound or ice block at its foot). Everything is instanced: the icons are one layer drawn from one
+// small atlas, the mound and the ice block one layer each, and the rings and glow go through the effects' own layers.
+// Nothing here allocates per frame and every layer is skipped while it is empty.
+const COLUMNS = 8, ROWS = 2, CELL = 64;
+const RIM = 0x2a1a10;
+const TAU = Math.PI * 2;
+
+// The glyphs: white fill with a dark outline, painted once. The shader tints the white by the instance's colour.
+const PAINT = {
+  star(g) {
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 11 : 27, a = -Math.PI / 2 + i * Math.PI / 5;
+      g[i ? 'lineTo' : 'moveTo'](32 + r * Math.cos(a), 35 + r * Math.sin(a));
+    }
+    g.closePath();
+  },
+  dirt(g) {
+    // A heap with a shovel stuck in it.
+    g.beginPath();
+    g.moveTo(5, 54); g.quadraticCurveTo(10, 30, 28, 30); g.quadraticCurveTo(40, 30, 44, 40); g.quadraticCurveTo(50, 44, 59, 54);
+    g.closePath();
+    g.moveTo(38, 8); g.lineTo(44, 6); g.lineTo(50, 30); g.lineTo(34, 30); g.closePath();
+  },
+  feather(g) {
+    g.beginPath();
+    g.moveTo(10, 56); g.quadraticCurveTo(14, 20, 42, 6); g.quadraticCurveTo(58, 22, 36, 44); g.quadraticCurveTo(26, 50, 10, 56);
+    g.closePath();
+  },
+  bolt(g) {
+    g.beginPath();
+    g.moveTo(38, 4); g.lineTo(14, 36); g.lineTo(29, 36); g.lineTo(22, 60); g.lineTo(50, 26); g.lineTo(34, 26); g.lineTo(44, 4);
+    g.closePath();
+  },
+  drop(g) {
+    g.beginPath();
+    g.moveTo(32, 4); g.bezierCurveTo(40, 20, 54, 32, 54, 42); g.arc(32, 42, 22, 0, Math.PI, false);
+    g.bezierCurveTo(10, 32, 24, 20, 32, 4);
+    g.closePath();
+  },
+  flake(g) {
+    g.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3, c = Math.cos(a), s = Math.sin(a);
+      g.moveTo(32, 32); g.lineTo(32 + 27 * c, 32 + 27 * s);
+      g.moveTo(32 + 16 * c, 32 + 16 * s); g.lineTo(32 + 25 * Math.cos(a + 0.55), 32 + 25 * Math.sin(a + 0.55));
+      g.moveTo(32 + 16 * c, 32 + 16 * s); g.lineTo(32 + 25 * Math.cos(a - 0.55), 32 + 25 * Math.sin(a - 0.55));
+    }
+  },
+  moon(g) {
+    g.beginPath();
+    g.arc(32, 32, 26, 0.9, TAU - 0.9);
+    g.bezierCurveTo(54, 20, 54, 44, 44.5, 49.4);
+    g.closePath();
+  },
+  thorn(g) {
+    // A big thorn with two small ones at its foot.
+    g.beginPath();
+    g.moveTo(32, 3); g.quadraticCurveTo(36, 30, 46, 58); g.lineTo(18, 58); g.quadraticCurveTo(28, 30, 32, 3);
+    g.closePath();
+    g.moveTo(8, 58); g.lineTo(13, 38); g.lineTo(21, 58); g.closePath();
+    g.moveTo(43, 58); g.lineTo(51, 38); g.lineTo(56, 58); g.closePath();
+  },
+  snow(g) {
+    // A lump of snow with a flake over it.
+    g.beginPath();
+    g.moveTo(4, 56); g.quadraticCurveTo(8, 32, 26, 32); g.quadraticCurveTo(44, 26, 48, 42); g.quadraticCurveTo(58, 46, 60, 56);
+    g.closePath();
+    g.moveTo(40, 6); g.lineTo(46, 10); g.lineTo(52, 6); g.lineTo(50, 16); g.lineTo(46, 22); g.lineTo(42, 16); g.closePath();
+  },
+};
+const LINE = new Set(['flake']);
+export function paintIcons(canvas) {
+  canvas.width = COLUMNS * CELL;
+  canvas.height = ROWS * CELL;
+  const g = canvas.getContext('2d');
+  g.lineJoin = g.lineCap = 'round';
+  ICONS.forEach((name, i) => {
+    g.save();
+    g.translate((i % COLUMNS) * CELL, Math.floor(i / COLUMNS) * CELL);
+    PAINT[name](g);
+    if (LINE.has(name)) {
+      g.strokeStyle = '#150b07'; g.lineWidth = 13; g.stroke();
+      g.strokeStyle = '#fff'; g.lineWidth = 6; g.stroke();
+    } else {
+      g.strokeStyle = '#150b07'; g.lineWidth = 8; g.stroke();
+      g.fillStyle = '#fff'; g.fill();
+    }
+    g.restore();
+  });
+  return canvas;
+}
+const vertex = /* glsl */ `
+attribute float aCell; varying vec2 vUv; varying vec3 vTint;
+void main(){
+  vUv=vec2((mod(aCell,${COLUMNS}.)+uv.x)/${COLUMNS}.,1.-(floor(aCell/${COLUMNS}.)+1.-uv.y)/${ROWS}.);
+  vTint=instanceColor;
+  gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+}`;
+const fragment = /* glsl */ `
+uniform sampler2D uMap; varying vec2 vUv; varying vec3 vTint;
+void main(){
+  vec4 t=texture2D(uMap,vUv);
+  if(t.a<.03) discard;
+  gl_FragColor=vec4(mix(vec3(.083,.043,.027),vTint,t.r),t.a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+// A ring of low clay lumps around a tower's foot: the earth (or snow) a buried tower sinks into.
+function moundGeometry() {
+  const parts = [];
+  const lump = (x, z, r, squash) => {
+    const g = new THREE.IcosahedronGeometry(r, 1);
+    g.scale(1, squash, 1);
+    g.translate(x, r * squash * 0.55, z);
+    parts.push(g.toNonIndexed());
+  };
+  for (let i = 0; i < 8; i++) {
+    const a = i * TAU / 8 + 0.2, r = 0.5 + 0.1 * ((i * 5) % 3);
+    lump(0.98 * Math.cos(a), 0.98 * Math.sin(a), r, 0.72);
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = i * TAU / 5 + 0.7;
+    lump(1.42 * Math.cos(a), 1.42 * Math.sin(a), 0.25 + 0.04 * (i % 2), 0.7);
+  }
+  return mergeGeometries(parts);
+}
+// Ice shards leaning out around the tower, as if it were frozen into a block.
+function iceGeometry() {
+  const parts = [];
+  for (let i = 0; i < 7; i++) {
+    const a = i * TAU / 7 + 0.3, tall = 1.5 + 0.55 * ((i * 3) % 3), g = new THREE.OctahedronGeometry(0.4, 0);
+    g.scale(0.9, tall, 0.9);
+    g.rotateZ(0.2);
+    g.rotateY(-a);
+    g.translate(0.95 * Math.cos(a), tall * 0.4, 0.95 * Math.sin(a));
+    parts.push(g.toNonIndexed());
+  }
+  return mergeGeometries(parts);
+}
+const BEAT = 6;
+export class DisableMarks {
+  // fx: the Effects the rings, the glow and the layers go through; book: the DisableBook the view feeds.
+  constructor(fx, terrain, book, frustum, makeCanvas = () => document.createElement('canvas')) {
+    this.fx = fx;
+    this.terrain = terrain;
+    this.book = book;
+    this.frustum = frustum;
+    this.clock = 0;
+    this.bounds = new THREE.Sphere(undefined, 3.4);
+    const l = fx.layers, own = r => l.own(r);
+    const map = own(new THREE.CanvasTexture(paintIcons(makeCanvas())));
+    map.generateMipmaps = true;
+    map.minFilter = THREE.LinearMipmapLinearFilter;
+    this.icons = l.layer('disableIcons', own(new THREE.PlaneGeometry(1, 1)), own(new THREE.ShaderMaterial({
+      uniforms: { uMap: { value: map } }, vertexShader: vertex, fragmentShader: fragment,
+      transparent: true, depthWrite: false, depthTest: false,
+    })), 32, [['aCell', 1]]);
+    this.icons.mesh.renderOrder = 6;
+    const clay = own(new THREE.MeshStandardMaterial({ roughness: 0.92, flatShading: true }));
+    this.mounds = l.layer('disableMound', own(moundGeometry()), clay, 16);
+    const glass = own(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.14, metalness: 0.05, flatShading: true,
+      transparent: true, opacity: 0.58, depthWrite: false }));
+    this.ice = l.layer('disableIce', own(iceGeometry()), glass, 16);
+  }
+  icon(name, x, y, z, size, tint) {
+    const i = this.icons.add(billboard(this.fx.camera, x, y, z, size), tint);
+    this.icons.mesh.geometry.attributes.aCell.setX(i, ICONS.indexOf(name));
+  }
+  // The ground disc, ring and rim: a warning circle (r wide) or a ring around a tower.
+  disc(x, y, z, r, color, fill, ring) {
+    const fx = this.fx;
+    if (fill > 0) fx.mark(x, y, z, r, color, fill, 0.0005);
+    fx.mark(x, y + 0.002, z, r + 0.09, RIM, 0.5 * ring, 0.955);
+    fx.mark(x, y + 0.004, z, r, color, ring, 0.9);
+  }
+  // Boss warnings: the stun circles (boss.stunWarnings) and the towers a burial marks (boss.burial). towers: view/village.js's
+  // records (for each tower's lift); s.towers finds a marked tower's place.
+  warnings(s, towers, time) {
+    const fx = this.fx;
+    for (const boss of s.bosses) {
+      const circles = boss.stunWarnings;
+      if (circles?.length) {
+        const look = lookOf(boss.type, 'stun');
+        for (const w of circles) {
+          // The fill grows from the middle as the roar nears: when it reaches the ring the towers inside stop.
+          const k = 1 - Math.max(0, Math.min(1, w.remaining / 1.5)), y = this.terrain.height(w.x, w.z) + 0.09;
+          const pulse = 0.5 + 0.5 * Math.sin(time * (7 + 14 * k));
+          this.disc(w.x, y, w.z, w.r, look.color, 0.1 + 0.1 * pulse, 0.78 + 0.2 * pulse);
+          fx.mark(w.x, y + 0.006, w.z, Math.max(0.2, w.r * k), look.color, 0.3 + 0.2 * pulse, 0.0005);
+          this.icon(look.icon, w.x, 2.4 + 0.18 * Math.sin(time * 4), w.z, 1.5 + 0.25 * k, look.color);
+        }
+      }
+      const burial = boss.burial;
+      if (burial) {
+        const look = lookOf(boss.type, 'bury'), span = ENEMIES[boss.type]?.ability?.warn ?? 2;
+        const k = Math.max(0, Math.min(1, burial.remaining / span)), pulse = 0.5 + 0.5 * Math.sin(time * (8 + 12 * (1 - k)));
+        for (const id of burial.towerIds) {
+          const t = this.towerAt(s, id);
+          if (!t) continue;
+          const lift = towers.get(id)?.lift ?? 0, y = lift + this.terrain.height(t.x, t.z) + 0.08;
+          this.disc(t.x, y, t.z, 1.75 + 0.14 * pulse, look.color, 0.14 + 0.1 * pulse, 0.8 + 0.18 * pulse);
+          fx.mark(t.x, y + 0.008, t.z, 2.3, look.color, 0.95, 0.91, k);
+          const rec = towers.get(id);
+          if (rec) this.icon(look.icon, t.x, towerStarHeight(rec) + 0.7 + 0.14 * Math.sin(time * 5 + id), t.z, 0.95, look.color);
+        }
+      }
+    }
+  }
+  towerAt(s, id) {
+    for (const t of s.towers) if (t.id === id) return t;
+    return null;
+  }
+  // A stopped tower, every frame it stays stopped. look: the book's answer for it (never null here); now: the view's clock.
+  tower(t, rec, look, time, step) {
+    const fx = this.fx, lift = rec.lift ?? 0, y = lift + this.terrain.height(t.x, t.z) + 0.07;
+    this.bounds.center.set(t.x, y + 1, t.z);
+    if (!this.frustum.intersectsSphere(this.bounds)) return;
+    const beat = 0.5 + 0.5 * Math.sin(time * BEAT + t.id), left = this.book.left(t);
+    this.disc(t.x, y, t.z, 1.7, look.color, 0, 0.7 + 0.25 * beat);
+    // The ring's bright arc runs down as the state runs out; a buried tower shows the hero's digging on it instead.
+    const dig = t.disabled > 0 && t.wakeDwell > 0 ? Math.min(1, t.wakeDwell / HERO.wakeTime) : 0;
+    fx.mark(t.x, y + 0.008, t.z, 1.98, look.color, 0.95, 0.9, dig > 0 ? dig : Math.max(0.04, left));
+    if (dig > 0) fx.mark(t.x, y + 0.01, t.z, 1.4, 0xffffff, 0.9, 0.86, dig);
+    fx.glow(t.x, lift + 1.35, t.z, 1.65 + 0.35 * beat, look.color);
+    const top = towerStarHeight(rec) - 0.2;
+    for (let i = 0; i < 3; i++) {
+      const a = time * 1.7 + t.id * 0.9 + i * TAU / 3;
+      this.icon(look.icon, t.x + 0.98 * Math.cos(a), top + 0.16 * Math.sin(time * 4 + i * 2.1), t.z + 0.98 * Math.sin(a), 0.78, look.color);
+    }
+    // The mound or the ice grows in over a quarter second and sinks away over the last third of one.
+    const accent = t.disabled > 0 ? look.accent : null;
+    if (accent) {
+      const k = Math.min(1, this.book.age(t, this.clock) * 4, t.disabled * 3.3);
+      if (k > 0) (accent === 'ice' ? this.ice : this.mounds).add(place(t.x, lift + this.terrain.height(t.x, t.z), t.z, k, k, k, t.id * 1.3),
+        accent === 'ice' ? 0xdff6ff : look.color);
+    }
+    if ((step & 3) === 0) {
+      if (t.disabled > 0) fx.burst('dust', t.x, lift + 0.15, t.z, 2, look.dust, 0.8);
+      else fx.burst('star', t.x, top + 0.2, t.z, 1, look.color, 0.9);
+    }
+  }
+}

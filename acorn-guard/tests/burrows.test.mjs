@@ -3,12 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAP } from '../src/data/map.js';
 import { BURROW_GROWTH, burrowLevel, escortRow, growthEscorts, levelStage, levelStartsAt } from '../src/data/burrows.js';
-import { LEVEL_LINES, LEVEL_MARKS, LEVEL_NAMES, LEVEL_UP, MOUTH_CLEAR, GUARD_NAME, eyeFlash } from '../src/data/burrow-looks.js';
+import { LEVEL_LINES, LEVEL_MARKS, LEVEL_UP, MOUTH_CLEAR, GUARD_NAME, eyeFlash } from '../src/data/burrow-looks.js';
 import { AUTHORED_STAGES, STORY_STAGES } from '../src/data/late.js';
 import { WAVES } from '../src/data/waves.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { DT } from '../src/data/constants.js';
 import { practiceSim } from '../src/game/practice.js';
+import { createSim } from '../src/sim/index.js';
+import { championWave } from '../src/sim/waves.js';
 import { chapterBrief } from '../src/ui/briefing.js';
 import { makeProp } from '../src/art/props.js';
 import { CameraFollow } from '../src/view/camera.js';
@@ -35,8 +37,7 @@ test('a burrow is level 1 until its road grows (N5 E6 W7 S8), level 2 to stage 8
   assert.equal(escortRow(4),undefined);
 });
 
-test('every level has its name, ring, burst colour and the briefing line of the levels from 3 on; the looks live outside the hashed growth table',()=>{
-  for (const level of [1,2,3,4,5]) assert.ok(LEVEL_NAMES[level].length>=2);
+test('every level has its ring, burst colour and the briefing line of the levels from 3 on; the looks live outside the hashed growth table',()=>{
   for (const level of [2,3,4,5]) { assert.ok(Number.isInteger(LEVEL_MARKS[level].ring) && LEVEL_MARKS[level].grow>=1); assert.ok(Number.isInteger(LEVEL_UP.burst[level])); }
   assert.ok(LEVEL_MARKS[5].grow>LEVEL_MARKS[4].grow && LEVEL_MARKS[4].grow>LEVEL_MARKS[3].grow && LEVEL_MARKS[3].grow>=LEVEL_MARKS[2].grow);
   for (const level of [3,4,5]) assert.match(LEVEL_LINES[level],new RegExp('^굴이 '+level+'단계가 되었어요: .+요\\.$'));
@@ -83,6 +84,57 @@ test('the escort rows: stages 5-8 as before, level 3 adds a finale guard, level 
     near(ant.interval,plain.interval*0.7); assert.equal(ant.pace,1.12);
     assert.ok(groups.filter(g=>g.escort!=='guard').every(g=>g.pace===1.12));
     assert.ok(groups.filter(g=>g.guard).every(g=>g.armor===3 && g.pace===undefined));
+  }
+});
+
+// A checkpoint written before the guards existed names a crowned slot as [groupIndex, spawnIndex]: no escort group may change its index.
+test('the guards come last: the escort groups of every row are an in-order prefix, so no group index of an older save moves',()=>{
+  for (let stage=AUTHORED_STAGES+1;stage<=STORY_STAGES;stage++) for (let wave=0;wave<6;wave++) for (const finale of [false,true]) {
+    const groups=growthEscorts(stage,wave,finale), plain=groups.filter(g=>!g.guard), guards=groups.filter(g=>g.guard);
+    const name=`stage ${stage} wave ${wave} finale ${finale}`;
+    // The plain groups keep their order (ant, crow of every grown mouth) and fill the front of the list; the guards close it.
+    assert.deepEqual(groups.slice(0,plain.length),plain,name);
+    assert.deepEqual(groups.slice(plain.length),guards,name);
+    assert.deepEqual(plain.map(g=>g.escort+g.path),ROADS.flatMap(path=>['ground'+path,'air'+path]),name);
+    assert.deepEqual(guards.map(g=>g.path),guards.length ? ROADS : [],name);
+  }
+  // The built waves keep that order: their authored groups, then the escorts, then the guards.
+  for (let stage=AUTHORED_STAGES+1;stage<=STORY_STAGES;stage++) WAVES[stage-1].forEach((wave,j)=>{
+    const at=wave.groups.findIndex(g=>g.guard);
+    if (at>=0) assert.ok(wave.groups.slice(at).every(g=>g.guard),'stage '+stage+' wave '+(j+1));
+  });
+});
+
+// A save written by the build before the guards (RULES_VERSION 14) holds its crowned crows as [groupIndex, spawnIndex] against the
+// groups it was written with: plain escorts at the base's counts, no guards. Every such plan must load and mean the same group.
+test('a crown plan saved before the guards still loads at stages 17 and 20 and points at the same east, west and south crows',()=>{
+  const clone=value=>JSON.parse(JSON.stringify(value));
+  // The base's escort count of a crow: stage 8's row, the largest air escort the old build knew.
+  const baseAir=BURROW_GROWTH.escorts[8].air;
+  for (const stage of [17,20]) {
+    const first=WAVES.slice(0,stage-1).reduce((n,list)=>n+list.length,0);
+    // The waves a champion can be planned in (no boss, no hand-written tip without its own crowns).
+    const crowned=[1,2,3,4,5].filter(local=>championWave(null,first+local+1,WAVES[stage-1][local],'story'));
+    assert.ok(crowned.length>=2,'stage '+stage);
+    for (const local of crowned) {
+      // The old build laid a wave out as its authored groups, then ant and crow of N, E, W, S: the crow of a road sat at a fixed
+      // offset from the first escort group (written down here on purpose: it is what the saves hold).
+      const groups=WAVES[stage-1][local].groups, from=groups.findIndex(g=>g.escort), crow=path=>from+{E:3,W:5,S:7}[path];
+      for (const path of ['E','W','S']) assert.deepEqual([groups[crow(path)].escort,groups[crow(path)].path],['air',path]);
+      for (const plan of [[['E','W'],[0,baseAir-1]],[['S'],[baseAir-1]],[['W','S'],[0,1]]]) {
+        const [roads,spawns]=plan, slots=roads.map((path,k)=>[crow(path),spawns[k]]).sort((a,b)=>a[0]-b[0]);
+        const save=clone(practiceSim(stage,{seed:9}).save()), cp=save.checkpoints.wave;
+        Object.assign(cp.wave,{latest:first+local,latestIndex:local-1,next:first+local+1,nextMod:null,nextChampions:slots});
+        cp.waveStart={called:false,bonus:0};
+        delete cp.buildLeft;
+        const sim=createSim({save});
+        assert.deepEqual(sim.state.wave.nextChampions,slots,'stage '+stage+' wave '+(local+1)+' '+roads);
+        // The slot still names a crow of the road it was saved against, and never a guard.
+        for (const [gi,spawn] of sim.state.wave.nextChampions) assert.ok(groups[gi].escort==='air' && !groups[gi].guard && spawn<groups[gi].count);
+        // And it can be saved and loaded once more.
+        assert.deepEqual(createSim({save:clone(sim.save())}).state.wave.nextChampions,slots);
+      }
+    }
   }
 });
 

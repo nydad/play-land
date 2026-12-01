@@ -45,7 +45,7 @@ export function levelStartsAt(path,stage) {
 
 // Every stage after the last growth stage keeps its escort sizes until the next level row (and the endless forest stays at 8's).
 export function growthEscorts(stage,wave,finale=false) {
-  const sizes=escortRow(stage), groups=[];
+  const sizes=escortRow(stage), groups=[], guards=[];
   if (!sizes) return groups;
   // The first wave of a stage stays calm (CONTENT-3.2 ground rules), so `every` means every wave after it.
   const guard=sizes.guard && (finale || (sizes.guard.every && wave>0));
@@ -58,8 +58,9 @@ export function growthEscorts(stage,wave,finale=false) {
       {path,enemy:'crow',count:sizes.air,hpScale:sizes.airHp,escort:'air',bonusXp:true,delay:delay+0.25,interval:0.7*rate,elite:false,...(pace && {pace})},
     );
     // The crowned guard of a level-3+ mouth walks out after its escorts. It keeps its authored count and wears its own crown.
-    if (guard) groups.push({path,enemy:sizes.guard.enemy,count:1,hpScale:sizes.guard.hp,escort:'guard',guard:true,bonusXp:true,
+    // Guards are appended after every mouth's escorts, so no escort group index moves (a saved crown plan keeps pointing at the same group).
+    if (guard) guards.push({path,enemy:sizes.guard.enemy,count:1,hpScale:sizes.guard.hp,escort:'guard',guard:true,bonusXp:true,
       delay:delay+4,interval:1,elite:true,...(sizes.guard.armor && {armor:sizes.guard.armor})});
   }
-  return groups;
+  return groups.concat(guards);
 }

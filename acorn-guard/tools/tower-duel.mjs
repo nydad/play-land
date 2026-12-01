@@ -42,14 +42,22 @@ const SCENARIOS = {
   healer: { enemy: 'ladybug', hp: 120, interval: 0.7, note: '치유 무당벌레 줄(서로 4%씩 치료, 0.7초 간격)' },
 };
 // Scenarios of the awakening report only (not in the roles matrix): moderate health, so kills happen and an ability that lives on
-// kills (the prism's rainbow, the hornet's lethal venom) shows; uncapped: the story's road factor leaves them alone.
+// kills (the burst's spikes, the prism's rainbow, the hornet's lethal venom) shows; uncapped: the story's road factor leaves them
+// alone. A row needs a stream the tower does not clear whole as it enters range (a wiped stream reads the same with and without an
+// ability, whatever the tier: 'swarm' for the burst, 'flock' for the prism were such rows) and bodies that do die (the matrix
+// scenarios keep every body alive on purpose, so no kill ability fires in them).
 const AWAKEN_SCENARIOS = {
   pack: { enemy: 'hedgehog', hp: 10, interval: 0.5, uncapped: true, note: '무너지는 고슴도치 떼(체력 900, 0.5초): 처치가 일어나는 줄' },
-  flock: { enemy: 'crow', hp: 40, interval: 0.5, uncapped: true, note: '까마귀 떼(체력 1600, 0.5초): 오래 비추면 쓰러지는 줄' },
   crown: { enemy: 'beetle', hp: 23, interval: 3, elite: true, note: '왕관 정예 딱정벌레(체력 ×4, 3초): 한 마리가 쓰러지면 곧 다음이 와요' },
+  cohort: { enemy: 'beetle', hp: 30, interval: 2.5, elite: true, note: '왕관 정예 무리(체력 ×4, 2.5초): 표적이 자꾸 바뀌어요' },
+  horde: { enemy: 'ant', hp: 40, interval: 0.01, uncapped: true, note: '빽빽한 개미 떼(체력 360, 0.01초): 한 방에 안 쓰러지고 서로 붙어 와요' },
+  brood: { enemy: 'ant', hp: 110, interval: 0.03, uncapped: true, note: '더 단단한 개미 떼(체력 990, 0.03초)' },
+  snails: { enemy: 'snail', hp: 20, interval: 0.2, uncapped: true, note: '달팽이 떼(체력 2200, 갑옷 5, 0.2초): 느려서 길게 이어 와요' },
+  band: { enemy: 'beetle', hp: 15, interval: 0.3, uncapped: true, note: '딱정벌레 떼(체력 3900, 갑옷 12, 0.3초)' },
+  dash: { enemy: 'weasel', hp: 45, interval: 0.4, uncapped: true, note: '빠른 족제비 떼(체력 990, 0.4초)' },
 };
 const ATTACKERS = ['sling', 'cannon', 'fountain', 'hive', 'shroom', 'mirror', 'trap'];
-function field(sc,seconds,partner=null,off=false,abilities=null) {
+function field(sc,seconds,partner=null,off=false) {
   const plot = { id: 'P', chapter: 1, x: 0, z: -22, pad: [0, -19.75] };
   // A pairing partner (v3.0.7) stands 4 m upstream: the same stream passes it first.
   const plots = partner ? [plot, { id: 'Q', chapter: 1, x: -4, z: -22, pad: [-4, -19.75] }] : [plot];
@@ -59,7 +67,6 @@ function field(sc,seconds,partner=null,off=false,abilities=null) {
   return {
     ...(sc.stationary && {jackpots:false}),
     ...(off && {ABILITIES:{}}),
-    ...(abilities && {ABILITIES:abilities}),
     MAP: { ...MAP, plots, paths: [road], heroStart: plot.pad },
     CHAPTERS: [chapter],
     WAVES: [[{ groups: [{ enemy: sc.enemy, count, path: 'N', delay: 0, interval: sc.interval, elite: !!sc.elite }] }]],
@@ -69,11 +76,12 @@ function field(sc,seconds,partner=null,off=false,abilities=null) {
   };
 }
 // opts.stars / opts.partnerStars: bought star upgrades set directly on the tower (neutral results, see the header); opts.off: no abilities;
-// opts.abilities: another ability table (tuning runs); opts.log: an array that collects the sim's `ability` events; opts.watch(sim, tower): called after the measured window; opts.seed: another run seed (default 3).
+// opts.log: an array that collects the sim's `ability` events; opts.seed: another run seed (default 3). To try other ability numbers, edit
+// data/abilities.js and run --awaken: the report is the check.
 const neutral = n => Array.from({ length: n }, () => ({ result: 'refund', jackpot: false }));
 export function duel(name, family, lv, branch, seconds=60, partner=null, opts={}) {
   const sc=typeof name==='object' ? name : SCENARIOS[name] ?? AWAKEN_SCENARIOS[name];
-  const sim = createSim({ data: field(sc,seconds,partner,opts.off,opts.abilities), seed: opts.seed ?? 3, manualUpgrade: true }), s = sim.state;
+  const sim = createSim({ data: field(sc,seconds,partner,opts.off), seed: opts.seed ?? 3, manualUpgrade: true }), s = sim.state;
   const run = n => { for (let i = 0; i < n; i++) { sim.step(DT); if (opts.log) for (const e of sim.drainEvents()) if (e.type === 'ability') opts.log.push(e); } };
   const runUntil = (seconds, done) => { for (let i = 0; i < seconds / DT && !done(); i++) sim.step(DT); };
   const ok = cmd => { const r = sim.cmd(cmd); if (r && r.ok === false) throw Error(JSON.stringify(cmd) + ' ' + r.reason); };
@@ -117,7 +125,6 @@ export function duel(name, family, lv, branch, seconds=60, partner=null, opts={}
   run(Math.round((sc.stationary ? 12 : 5) / DT));
   const before = t.dmgDealt;
   run(Math.round(seconds / DT));
-  opts.watch?.(sim, t);
   return { panel, expected, dps: (t.dmgDealt - before) / seconds };
 }
 
@@ -178,21 +185,21 @@ export function roleReport(rows, { weak = 0.3 } = {}) {
 // Each branch is run at ★4 (no ability), and at ★5 and ★8 with the ability and with ABILITIES {} (the same stars, so the growth
 // of the extra stars cancels out). A support branch (the fountain's two, whose own damage is not its job) stands beside a Lv5 mortar
 // and the number is the mortar's damage. [label, family, branch, [scenarios...], partner of the measured mortar or null]
-const AWAKEN_ROWS = [
+export const AWAKEN_ROWS = [
   ['저격 망루 급소 사격', 'sling', 'A', ['elite', 'beetle']],
   ['연발 새총 솔방울 소나기', 'sling', 'B', ['weasel', 'crow']],
   ['박격포 불씨 포탄', 'cannon', 'A', ['snail', 'beetle']],
-  ['가시 폭탄 연쇄 가시', 'cannon', 'B', ['swarm', 'ants']],
+  ['가시 폭탄 연쇄 가시', 'cannon', 'B', ['horde', 'brood']],
   ['뒤집기 덫 거대 덫', 'trap', 'A', ['elite', 'beetle']],
   ['줄줄이 덫 지뢰밭', 'trap', 'B', ['mole']],
   ['얼음 샘 빙결 지대', 'fountain', 'A', ['snail', 'beetle'], true],
   ['물대포 해일', 'fountain', 'B', ['beetle', 'snail'], true],
   ['여왕벌 벌떼 군단', 'hive', 'A', ['snail', 'beetle']],
-  ['말벌 치명 독', 'hive', 'B', ['pack']],
+  ['말벌 치명 독', 'hive', 'B', ['pack', 'dash']],
   ['천둥 버섯 낙뢰', 'shroom', 'A', ['hedgehog', 'weasel']],
   ['감전 버섯 과충전', 'shroom', 'B', ['healer']],
-  ['돋보기 태양 집광', 'mirror', 'A', ['crown', 'elite']],
-  ['프리즘 무지개 분광', 'mirror', 'B', ['flock']],
+  ['돋보기 태양 집광', 'mirror', 'A', ['crown', 'cohort']],
+  ['프리즘 무지개 분광', 'mirror', 'B', ['snails', 'band']],
 ];
 const AWAKEN_SEEDS = [3, 4, 5];
 export function awakenRow([label, family, branch, scenarios, support], seconds = 60, seeds = AWAKEN_SEEDS) {
@@ -219,6 +226,8 @@ function awakenReport(seconds) {
     for (const r of rows) console.log(label.padEnd(26) + r.name.padEnd(10) + [r.base, r.off5, r.on5, r.off8, r.on8].map(v => String(Math.round(v)).padStart(8)).join('') +
       sign(r.gain1).padStart(9) + sign(r.gain2).padStart(9) + sign(r.second).padStart(8) + sign(r.vs4at5).padStart(9) + sign(r.vs4at8).padStart(9));
   }
+  const used = [...new Set(AWAKEN_ROWS.flatMap(row => row[3]))];
+  console.log('\n표적: ' + used.map(n => n + ' = ' + (SCENARIOS[n] ?? AWAKEN_SCENARIOS[n]).note).join('\n      '));
 }
 function main() {
   const args = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')));

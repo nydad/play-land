@@ -17,6 +17,8 @@ const LIMITS = {
   goldDrop: [1, 1.5],
   // v2.1 leaf trap: a carpet row may pop several traps a tick; a whole mole column peeks on one beat.
   trapPop: [3, 0.1], trapLay: [2, 0.12], flipOver: [1, 0.2], peek: [1, 0.3],
+  // 3.1.5 an awakened tower's ability: one bright chime per cue, at most two a tick and rarely louder than a hit.
+  awaken: [2, 0.2],
   // A leaking column is one clear alarm per beat, not a machine gun; rush sniffs are sparse.
   leak: [1, 0.22], rush: [1, 0.7], honey: [1, 0.3], honeyReady: [1, 1], evolve: [1, 1],
 };
@@ -260,6 +262,7 @@ export function createAudio() {
           break;
         }
         case 'trapLay': play('trapLay', e, 1); break;
+        case 'ability': play('awaken', e, 1, e.id === 'bolt' || e.id === 'tsunami' ? 1 : 0); break;
         case 'trapPop': {
           // Pops of one tower within 0.3 s climb in pitch, so a carpet row sounds 퐁퐁퐁.
           const last = pops.get(e.towerId), t = state.t ?? 0;

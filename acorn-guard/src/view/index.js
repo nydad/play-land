@@ -17,6 +17,8 @@ import { Enemies } from './enemies.js';
 import { Items } from './items.js';
 import { LogRollPlayback } from './log-roll.js';
 import { Village, RALLY_TINT, RALLY_LIGHT } from './village.js';
+import { AwakenFx } from './awaken-fx.js';
+import { AWAKEN_AT, awakenTier } from '../data/abilities.js';
 import { Numbers } from './numbers.js';
 import { jackpotFundsPurchase } from './reward-cues.js';
 import { SceneryFade } from './scenery-fade.js';
@@ -64,6 +66,8 @@ export function createView(canvas, options = {}) {
   const roads = new RoadCues(stage.scene, routes, terrain, fx, camera.camera);
   const village = new Village(assets, batches, terrain, fx, enemies),
     numbers = new Numbers(canvas, camera, calm);
+  // 3.1.5 awakened towers: the cue of each ability and its ground patches (embers, ice sheets).
+  const awaken = new AwakenFx(fx, terrain, enemies);
   items.raised = village.raised;
   function wheel(e) {
     if (camera.overview || e.ctrlKey || !e.deltaY) return;
@@ -152,6 +156,7 @@ export function createView(canvas, options = {}) {
     roads.reset();
     terrain.reset(s);
     village.reset(s);
+    awaken.reset();
     locations.clear();
     bossIds.clear();
     if (s.phase === 'victory') startFinale();
@@ -488,7 +493,7 @@ export function createView(canvas, options = {}) {
       case 'chain': {
         const origin = e.points[0];
         const tower = s.towers.find(t => t.type === 'shroom' && t.x === origin[0] && t.z === origin[2]);
-        fx.chain(e.points, e.kind, tower && village.muzzle(tower.id), e.shock);
+        fx.chain(e.points, e.kind, tower && village.muzzle(tower.id), e.shock, e.awake);
         break;
       }
       case 'explode':
@@ -503,10 +508,20 @@ export function createView(canvas, options = {}) {
       case 'trapLay':
         items.leafArc(e, village.muzzle(e.towerId));
         break;
+      case 'ability':
+        awaken.event(e);
+        break;
       case 'trapPop': {
         const owner = findId(s.towers, e.towerId), g = terrain.height(e.x, e.z);
         const pop = owner?.level >= 4 ? TOWERS.trap.branches[owner.branch]?.levels[owner.level - 4]?.pop ?? 0 : 0;
         fx.ring(e.x, e.z, Math.max(0.6, pop), 0xe0592f, 0.35, 0.87, g + 0.067);
+        // 3.1.5 거대 덫: a gold ring as wide as the giant trap's reach and a heavier burst; 지뢰밭: a second small spark.
+        if (e.giant) {
+          fx.ring(e.x, e.z, e.giant * 1.25, 0xffd45a, 0.55, 0.78, g + 0.075);
+          fx.burst('dust', e.x, g + 0.2, e.z, 8, 0xd9b482, 2.2);
+          fx.burst('star', e.x, g + 0.5, e.z, 6, 0xffd45a, 2);
+        }
+        if (e.mine) fx.ring(e.x, e.z, 1.1, 0xffe27a, 0.3, 0.8, g + 0.075);
         fx.burst('leaf', e.x, g + 0.3, e.z, 12, 0xf48c34, 2.2);
         fx.sparkles(e.x, g + 0.3, e.z, 6, 2, true);
         enemies.hop(e.ids);
@@ -658,6 +673,7 @@ export function createView(canvas, options = {}) {
       const base = towerStarHeight(rec);
       starBounds.center.set(tower.x,base+.4,tower.z);
       if (!enemies.frustum.intersectsSphere(starBounds)) continue;
+      if (tower.level === 5 && bought >= AWAKEN_AT[0]) awakenedGlow(tower, rec, awakenTier(bought));
       // The violet row (별 강화) sits lowest; the gold row (행운 ★) rides above it.
       const y = bought ? boughtStars(tower, bought, base) : base;
       if (!lucky) continue;
@@ -669,6 +685,15 @@ export function createView(canvas, options = {}) {
       }
     }
     starBursts.clear();
+  }
+  // 3.1.5 각성: an awakened tower (★5, ★8) stands in a soft gold glow over a gold ring on the ground, a second ring at ★8 (the
+  // gold trim on the tower itself is its rig's own, village.js). Two marks and a glow: no particles.
+  function awakenedGlow(tower, rec, tier) {
+    const lift = rec.lift ?? 0, y = lift + terrain.height(tower.x, tower.z) * (lift ? 0 : 1) + 0.075;
+    const beat = calm ? 1 : 0.85 + 0.15 * Math.sin(clock * 2.4 + tower.id);
+    fx.mark(tower.x, y, tower.z, 1.55, 0xffd45a, 0.5 * beat, 0.9);
+    if (tier > 1) fx.mark(tower.x, y + 0.004, tower.z, 1.95, 0xfff0a8, 0.42 * beat, 0.93);
+    fx.glow(tower.x, lift + 1.2, tower.z, tier > 1 ? 2.5 : 1.9, 0xffcf52, 0.42 * beat * feel.flash);
   }
   // The camera's axes (column-major): [0],[2] its right along the ground, [8..10] back toward the viewer.
   const view = camera.camera.matrixWorld.elements;
@@ -760,6 +785,7 @@ export function createView(canvas, options = {}) {
       fx.mark(w.x,terrain.height(w.x,w.z)+0.09,w.z,w.r,0xffa447,0.95,0.96);
     }
     towerAccents(s);
+    awaken.update(dt);
     fx.runner(s.hero, village.hero.rig.root.position.y, s.fever.t > 0, Math.max(0, s.t - lastSimTime));
     lastSimTime = s.t;
     scenery.focus(scenery.uniforms.heroFocus, camera.camera, village.hero.rig.root.position, 0.85, realDt);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FEEL } from './feel.js';
 import { FOOTPRINT, HILL } from '../data/constants.js';
+import { awakenTier } from '../data/abilities.js';
 
 const NEAR_RING = FOOTPRINT.nearRadius;
 
@@ -106,10 +107,13 @@ export class Village {
     p.stunned = t.stunned;
     p.disabled = t.disabled;
     p.heat = t.beams[0]?.heat ?? 0;
+    // 3.1.5 gold trim of an awakened Lv5 tower (0 none, 1 각성, 2 각성 II).
+    const tier = t.level === 5 ? awakenTier(t.starUps?.length ?? 0) : 0;
+    p.awaken = tier;
     p.t = time;
     const quiet = (t.type === 'sling' || t.type === 'cannon' || (!p.active && (t.type === 'fountain' || t.type === 'mirror')))
       && !rallied && !t.stunned && !t.overdrive && t.buildT >= FEEL.buildTime && t.fireT >= Math.max(.22, FEEL.recoilTime)
-      && Math.abs(rec.yaw - t.yaw) < 0.0001;
+      && Math.abs(rec.yaw - t.yaw) < 0.0001 && rec.restTier === tier;
     if (!quiet || rec.restYaw !== t.yaw || rec.restDisabled !== t.disabled) {
       if (quiet) p.yaw = rec.yaw = t.yaw;
       rig.update(dt, p);
@@ -122,6 +126,7 @@ export class Village {
         (0.02 * fade + 0.16 * beat) * this.fx.feel.flash, t.stunned ? 0.78 : 0);
       rec.restYaw = quiet ? t.yaw : null;
       rec.restDisabled = t.disabled;
+      rec.restTier = tier;
     }
     if (rallied) {
       // An amber band with a dark rim (light gold alone vanishes on the sunny grass), just outside the

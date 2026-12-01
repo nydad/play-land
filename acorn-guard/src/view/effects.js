@@ -387,9 +387,9 @@ export class Effects {
   zip(x, y, z, targetX, targetY, targetZ, delay = 0, target = null) {
     this.zips.push({ x, y, z, targetX, targetY, targetZ, delay, age: 0, target });
   }
-  chain(points, kind, muzzle, shock = false) {
-    // 감전: a bolt that ran through wet bodies is whiter and thicker.
-    const color = shock ? 0xd6f8ff : kind === 'storm' ? 0xc69aff : 0x94dbff;
+  chain(points, kind, muzzle, shock = false, awake = 0) {
+    // 감전: a bolt that ran through wet bodies is whiter and thicker. 각성 (3.1.5): an awakened tower's bolt runs gold-white.
+    const color = awake ? (awake > 1 ? 0xfff6c8 : 0xffe27a) : shock ? 0xd6f8ff : kind === 'storm' ? 0xc69aff : 0x94dbff;
     for (let i = 1; i < points.length; i++) {
       const [bx, by, bz] = points[i];
       let [ax, ay, az] = points[i - 1];
@@ -404,7 +404,7 @@ export class Effects {
         const xx = ax + (bx - ax) * u + (rand() - 0.5) * m,
           yy = ay + (by - ay) * u + (rand() - 0.5) * m,
           zz = az + (bz - az) * u + (rand() - 0.5) * m;
-        this.bolts.push({ x, y, z, xx, yy, zz, r: shock ? 0.115 : 0.087, age: 0, color });
+        this.bolts.push({ x, y, z, xx, yy, zz, r: shock || awake ? 0.115 : 0.087, age: 0, color });
         if (j === Math.floor(steps * 0.6))
           this.bolts.push({
             x,

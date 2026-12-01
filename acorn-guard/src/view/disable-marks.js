@@ -202,6 +202,13 @@ export class DisableMarks {
           this.icon(look.icon, w.x, 2.4 + 0.18 * Math.sin(time * 4), w.z, 1.5 + 0.25 * k, look.color);
         }
       }
+      // v3.1.7: the owl's dark circles and the fox's frost mark (hud.darkness, hud.blink: not saved, they go with the boss).
+      const zones = boss.darkness;
+      if (zones?.length) {
+        const look = lookOf(boss.type, 'dark');
+        for (const z of zones) this.zone(z, look, s, towers, time, ENEMIES[boss.type]?.ability?.warn ?? 1.5);
+      }
+      if (boss.blink) this.blink(boss.blink, lookOf('frostfox', 'bury'), time);
       const burial = boss.burial;
       if (burial) {
         const look = lookOf(boss.type, 'bury'), span = ENEMIES[boss.type]?.ability?.warn ?? 2;
@@ -217,6 +224,40 @@ export class DisableMarks {
         }
       }
     }
+  }
+  // The owl's circle. Before it falls: a ring that fills from the middle as the second runs out, with a moon over it. Then, until it lifts: a
+  // dim disc in the boss's colour with moons turning round its rim, and a ring and a moon on every tower inside (they shoot at half their reach).
+  zone(z, look, s, towers, time, span) {
+    const fx = this.fx, y = this.terrain.height(z.x, z.z) + 0.09;
+    if (z.remaining > 0) {
+      const k = 1 - Math.max(0, Math.min(1, z.remaining / span)), pulse = 0.5 + 0.5 * Math.sin(time * (7 + 14 * k));
+      this.disc(z.x, y, z.z, z.r, look.color, 0.08 + 0.1 * pulse, 0.78 + 0.2 * pulse);
+      fx.mark(z.x, y + 0.006, z.z, Math.max(0.2, z.r * k), look.color, 0.3 + 0.2 * pulse, 0.0005);
+      this.icon(look.icon, z.x, 2.6 + 0.18 * Math.sin(time * 4), z.z, 1.6 + 0.3 * k, look.color);
+      return;
+    }
+    // Fades in over the first quarter second and out over the last half second.
+    const fade = Math.max(0, Math.min(1, z.left / 0.5, (ENEMIES.owl.ability.darkDur - z.left) / 0.25 + 0.2));
+    fx.mark(z.x, y, z.z, z.r, 0x3d2fb0, 0.5 * fade, 0.0005);
+    fx.mark(z.x, y + 0.004, z.z, z.r, look.color, 0.85 * fade, 0.93);
+    for (let i = 0; i < 5; i++) {
+      const a = time * 0.5 + i * TAU / 5;
+      this.icon(look.icon, z.x + (z.r - 0.5) * Math.cos(a), 1.5 + 0.2 * Math.sin(time * 2 + i), z.z + (z.r - 0.5) * Math.sin(a), 1.25 * fade + 0.01, look.color);
+    }
+    let shown = 0;
+    for (const t of s.towers) {
+      if (t.type === 'trap' || (t.x - z.x) ** 2 + (t.z - z.z) ** 2 > z.r * z.r) continue;
+      const rec = towers.get(t.id), lift = rec?.lift ?? 0, ty = lift + this.terrain.height(t.x, t.z) + 0.07;
+      this.disc(t.x, ty, t.z, 1.55, look.color, 0.07 * fade, 0.55 * fade);
+      if (rec && shown++ < 6) this.icon(look.icon, t.x, towerStarHeight(rec) + 0.3 + 0.1 * Math.sin(time * 3 + t.id), t.z, 0.7, look.color);
+    }
+  }
+  // The fox's frost mark: where it will land, a second and a bit before it does.
+  blink(b, look, time) {
+    const y = this.terrain.height(b.x, b.z) + 0.09, k = 1 - Math.max(0, Math.min(1, b.remaining / b.span)), pulse = 0.5 + 0.5 * Math.sin(time * (8 + 14 * k));
+    this.disc(b.x, y, b.z, 1.7, look.color, 0.1 + 0.1 * pulse, 0.8 + 0.18 * pulse);
+    this.fx.mark(b.x, y + 0.006, b.z, Math.max(0.2, 1.7 * k), look.color, 0.35 + 0.25 * pulse, 0.0005);
+    this.icon('flake', b.x, 1.6 + 0.15 * Math.sin(time * 4), b.z, 1.1 + 0.3 * k, look.color);
   }
   towerAt(s, id) {
     for (const t of s.towers) if (t.id === id) return t;

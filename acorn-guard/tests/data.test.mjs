@@ -236,7 +236,8 @@ test('stages 9–20 rise by one rule over the wave sets of stages 5–8 and end 
     // The wave set's animals all come back (the winter shell trade may add snails), with more gliders and head count as stages rise.
     WAVES[i].forEach((w,j)=>{
       for (const kind of kinds(WAVES[set-1][j])) assert.ok(kinds(w).has(kind),'stage '+stage+' wave '+(j+1)+' keeps the '+kind);
-      assert.equal(w.groups.filter(g=>g.escort).length,8);
+      // Four mouths' ground and air escorts; the later burrow levels add crowned guards (finale from stage 9, every wave but the first from 17).
+      assert.equal(w.groups.filter(g=>g.escort && !g.guard).length,8);
     });
     // The same wave set one stage earlier (stage 20 plays stage 8's set, not the three-leader set of stage 17): the head count only grows.
     let earlier=stage-1;

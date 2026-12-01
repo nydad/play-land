@@ -4,7 +4,8 @@ import { Layers, place } from './instances.js';
 import { mergeAt, sampleRoute } from '../sim/world.js';
 import { CHEVRON_RUN } from './roads.js';
 import { HILL } from '../data/constants.js';
-import { BURROW_GROWTH } from '../data/burrows.js';
+import { BURROW_GROWTH, burrowLevel, levelStage } from '../data/burrows.js';
+import { LEVEL_UP } from '../data/burrow-looks.js';
 
 const N = 1024,
   PAD = 30;
@@ -421,10 +422,18 @@ export class Terrain {
       const stage=BURROW_GROWTH.stage[mouth.pathId];
       this.prop({...mouth, kind:'burrow', chapter:routes.get(mouth.pathId).chapter, until:stage,
         x:mouth.x-dx*0.455*scale, z:mouth.z-dz*0.455*scale});
-      if (stage) for (const sign of [-1,1]) {
-        const side=sign*BURROW_GROWTH.laneOffset, s=scale*1.18;
-        this.prop({...mouth, kind:'grownBurrow', chapter:stage, s, sx:0.72,
-          x:mouth.x+dz*side-dx*0.455*s, z:mouth.z-dx*side-dz*0.455*s});
+      if (!stage) continue;
+      // Levels 2-5 (burrow-looks.js): twin mounds that each replace the ones before at their stage, and a middle piece (world yaw 0:
+      // it faces the camera) between them from level 3. The middle stands on the seam, 1.25 m behind the opening.
+      for (let level=2;level<=5;level++) {
+        const chapter=level===2 ? stage : levelStage(level), until=level<5 ? levelStage(level+1) : undefined, s=scale*1.18;
+        for (const sign of [-1,1]) {
+          const side=sign*BURROW_GROWTH.laneOffset;
+          this.prop({...mouth, kind:level===2 ? 'grownBurrow' : 'grownBurrow'+level, level, chapter, until, s, sx:0.72,
+            x:mouth.x+dz*side-dx*0.455*s, z:mouth.z-dx*side-dz*0.455*s});
+        }
+        const middle=level===3 ? 'burrowSkull' : level===4 ? 'burrowFlag'+mouth.pathId : level===5 ? 'burrowTotem' : null;
+        if (middle) this.prop({...mouth, kind:middle, level, chapter, until, yaw:0, s:1, x:mouth.x-dx*1.25, z:mouth.z-dz*1.25});
       }
     }
     const arrow = new THREE.Shape();
@@ -516,9 +525,34 @@ export class Terrain {
       root.visible = (p.d.chapter ?? 1) <= chapter && (!p.d.until || p.d.until > chapter);
       root.scale.copy(p.scale);
       p.gone = 0;
+      p.born = 0;
       this.batches.sync(p.record);
     }
     this.layers.clear();
+  }
+  // 3.1.4: the moment a burrow levels up. The new mounds and the middle piece grow in with a little overshoot (`paths`: the
+  // mouths that levelled up at this stage).
+  levelUp(s, chapter, paths) {
+    this.reset(s);
+    for (const p of this.props) {
+      if (!p.d.level || p.d.chapter !== chapter || !paths.includes(p.d.pathId)) continue;
+      p.born = 0.001;
+      p.record.rig.root.visible = true;
+      p.record.rig.root.scale.copy(p.scale).multiplyScalar(0.001);
+      this.batches.sync(p.record);
+    }
+  }
+  // ... and the mouth bursts in the level's colour (once when the stage opens, once more when the player starts it).
+  levelBurst(chapter, paths) {
+    for (const mouth of this.map.burrows) {
+      if (!paths.includes(mouth.pathId)) continue;
+      const level = burrowLevel(mouth.pathId, chapter), color = LEVEL_UP.burst[level] ?? 0xf6aa3d;
+      const dx = Math.sin(mouth.yaw), dz = Math.cos(mouth.yaw), x = mouth.x - dx * 1.25, z = mouth.z - dz * 1.25;
+      this.fx.burst('leaf', x, 1.2, z, 7, color, 3.2, true);
+      this.fx.burst('dust', x, 0.4, z, 9, 0xd2b48a, 2.6, true);
+      this.fx.burst('star', x, 1.8, z, 6, color, 2.2, true);
+      this.fx.ring(x, z, 3.4, color, 0.7, 0.86);
+    }
   }
   start(s, ids, chapter) {
     this.reset(s);
@@ -577,7 +611,14 @@ export class Terrain {
     }
     for (const p of this.props) {
       const rig = p.record.rig;
-      if (p.gone) {
+      if (p.born) {
+        // easeOutBack: 0 to 1 over 0.7 s, overshooting by about a tenth.
+        p.born += dt;
+        const k = Math.min(1, p.born / 0.7), e = 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
+        rig.root.scale.copy(p.scale).multiplyScalar(Math.max(0.001, e));
+        if (k === 1) p.born = 0;
+        this.batches.sync(p.record);
+      } else if (p.gone) {
         p.gone += dt;
         const k = Math.min(1, p.gone / 0.48);
         rig.root.scale.copy(p.scale).multiplyScalar(Math.max(0.001, 1 - k * k));

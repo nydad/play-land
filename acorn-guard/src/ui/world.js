@@ -2,6 +2,7 @@ import { towerWarning } from './boss-hud.js';
 import { MAP } from '../data/map.js';
 import { FOOTPRINT, HILL } from '../data/constants.js';
 import { roadColor, roadsInPlay, SHARED_TINT } from '../data/road-cues.js';
+import { burrowLevel } from '../data/burrows.js';
 import { routes as routesOf } from '../sim/world.js';
 import { icon,towerColors } from './icons.js';
 import { el,visible,flag,label } from './dom.js';
@@ -29,7 +30,8 @@ export function makeMap(canvas, book=new DisableBook()) {
   const tx=128-scale*(bounds.maxX+bounds.minX)/2, ty=128-scale*(bounds.maxZ+bounds.minZ)/2;
   const forecast=new Set(), live=new Set(), routes=routesOf(MAP), shared='#'+SHARED_TINT.toString(16).padStart(6,'0');
   const drawBackground=mapBackground(bg,MAP,routes,scale,tx,ty);
-  let shown=96;
+  let shown=96, digitU=0, digitSmall=false, digitFont='';
+  const DIGITS=['','1','2','3','4','5'];
   const byFamily=new Map();
   // The map's size on screen (47 px on a phone, 120 px on a desktop), for marks that keep a readable size.
   new ResizeObserver(()=>{ shown=Math.max(40,canvas.clientWidth || 96); }).observe(canvas);
@@ -65,8 +67,17 @@ export function makeMap(canvas, book=new DisableBook()) {
     for(const path of MAP.paths) {
       if(!s.openPaths.includes(path.id) || !(forecast.has(path.id) || live.has(path.id))) continue;
       ctx.globalAlpha=forecast.has(path.id) && !live.has(path.id) ? blink : 1;
-      const [x,z]=path.points[0];
-      point(x,z,3.6*u,roadColor(path.id),'#2a1a10');
+      const [x,z]=path.points[0], level=burrowLevel(path.id,s.chapter);
+      // 3.1.4: a grown burrow wears its level in the disc (2-5; the plain hole stays blank). A bigger disc and an ink digit, sized in
+      // screen pixels so it still reads on the 35-47 px phone map (a map under 50 px gets a bigger disc and digit).
+      const small=shown<50;
+      point(x,z,(level>1 ? (small ? 5.6 : 4.7) : 3.6)*u,roadColor(path.id),'#2a1a10');
+      if(level>1) {
+        if(digitU!==u || digitSmall!==small) { digitU=u; digitSmall=small; digitFont='bold '+((small ? 9.4 : 7.6)*u)+'px sans-serif'; }
+        ctx.font=digitFont; ctx.textAlign='center'; ctx.textBaseline='middle';
+        ctx.lineWidth=1.6*u; ctx.strokeStyle='#fffaf0'; ctx.strokeText(DIGITS[level],x,z+0.3*u);
+        ctx.fillStyle='#2a1a10'; ctx.fillText(DIGITS[level],x,z+0.3*u);
+      }
     }
     ctx.globalAlpha=1;
     const b=s.barn;

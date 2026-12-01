@@ -550,6 +550,8 @@ export function makeScreens(overlay, game, api) {
         const arrow=art('arrow');arrow.dataset.side=r.side;
         sign.append(arrow,(ROAD_SIDES[r.side] ?? r.name)+' 굴');line.append(sign);
         if(r.isNew) line.append(el('small','ag-tag','열려요'));
+        // 3.1.4: a burrow that has grown shows its level (2 the twin mouths, 3-5 the later looks).
+        if(r.level>=2) line.append(el('small','ag-tag lvl','굴 '+r.level+'단계'));
         if(r.busiest) line.append(el('small','ag-tag busy','붐벼요'));
         for(const a of r.animals) {
           const animal=el('span','ag-road-animal');
@@ -557,7 +559,7 @@ export function makeScreens(overlay, game, api) {
         }
         line.append(faces);
         line.setAttribute('role','group');
-        line.setAttribute('aria-label',[r.name+(r.isNew?' (새 길)':''),r.animals.map(a=>a.name+(a.isNew?'(새 동물)':'')).join(', '),r.busiest && '가장 붐벼요'].filter(Boolean).join(' · '));
+        line.setAttribute('aria-label',[r.name+(r.isNew?' (새 길)':''),r.level>=2 && '굴 '+r.level+'단계',r.animals.map(a=>a.name+(a.isNew?'(새 동물)':'')).join(', '),r.busiest && '가장 붐벼요'].filter(Boolean).join(' · '));
         roads.append(line);
       }
       into.append(roads);
@@ -570,7 +572,7 @@ export function makeScreens(overlay, game, api) {
       '동쪽 굽이(N6)와 서쪽 굽이(W1) 중 무리가 많은 길을 먼저 지켜요.',
       '동쪽 굽이(E2)와 남쪽 길목(S2)에 초소를 더 세울 수 있어요.'];
     // The advice names sites by id; it is left out while one of them is not open in this run (the sim's own plots).
-    // Stages 9-20 have no site to name (all 21 have been open since stage 4): they say what to do with what is left.
+    // Stages 9-20 have no site to name (all 23 have been open since stage 4): they say what to do with what is left.
     const spoken=advice[s.chapter-1] ?? (s.chapter>AUTHORED_STAGES ? '빈 터가 있으면 초소를 먼저 채우고, 남는 도토리로 별을 올려요.' : ''),named=[...spoken.matchAll(/\b([A-Z]\d)\b/g)];
     if(!endless && spoken && named.every(m=>s.plots?.find(p=>p.id===m[1])?.open ?? true)) tip('arrow',spoken);
     const counter=briefCounter(brief,s.unlocked);

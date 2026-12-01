@@ -31,7 +31,7 @@ export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)
 }
 // Only a transformation inherits a road distance. Direct combat fixtures can also
 // place a body at a distance; the wave spawner releases all arrivals at distance zero.
-export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='scheduled',fromId=null,hpScale=1) {
+export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='scheduled',fromId=null,hpScale=1,armor=0,pace=1) {
   const a = ENEMIES[type], boss = !!a.boss;
   const tier=boss ? 0 : tierOf(type,c.s.chapter);
   const row=c.waveById.get(wave);
@@ -41,12 +41,12 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     lanes.set(pathId,-lateral);
   }
   const maxHp=enemyHp(c,type,pathId,wave,elite,row.mod,hpScale), flying=a.traits.includes('flying');
-  const e = { id:fromId ?? newId(c),type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:a.armor,size:a.size*(elite?WAVE.eliteSize:1),
+  const e = { id:fromId ?? newId(c),type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:a.armor+armor,size:a.size*(elite?WAVE.eliteSize:1),
     elite,boss,flying,hidden:a.traits.includes('hidden'),revealed:false,rolling:false,rushWarn:false,rush:false,frozen:0,stunned:0,slow:0,wet:0,poison:0,
     hitT:99,hitX:0,hitZ:0,pouch:0,ability:null,abilityT:0,pathId,d,spawnT:0,tier,bare:0,
     // Tier trait state (v2.1): a black animal starts shielded; angry and healing are set while they hold.
     shield:TIERS[tier].trait==='shield',angry:false,healing:false };
-  const m = { segment:0, lateral, bossPace:boss && visitingBoss(c,wave) ? c.data.TUNING.returnBossSpeed?.[c.s.chapter-1]??1 : 1, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
+  const m = { segment:0, lateral, bossPace:boss && visitingBoss(c,wave) ? c.data.TUNING.returnBossSpeed?.[c.s.chapter-1]??1 : 1, pace, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,clock:0,cut:0}, lastBy:'hero',lastTower:null, dead:false,
     species:a, route:c.paths.get(pathId), tierRow:TIERS[tier], hud:null, summonT:0, flanked:false };
@@ -218,7 +218,7 @@ export function moveEnemies(c) {
     // The wave's modifier is looked up once per run of animals of the same wave, not once per animal.
     if (e.wave!==modWave) { modWave=e.wave; modRush=c.waveById.get(e.wave)?.mod==='rush'?THREAT.modRushSpeed:1; }
     const rush=Math.max(modRush,e.rush?THREAT.rushSpeed:1);
-    const nominal=e.boss ? speed*speedMul*rush*m.bossPace : Math.min(THREAT.maxSpeed,speed*speedMul*rush);
+    const nominal=e.boss ? speed*speedMul*rush*m.bossPace : Math.min(THREAT.maxSpeed,speed*speedMul*rush*m.pace);
     if (!e.frozen && !e.stunned) {
       e.d=Math.min(route.length,e.d+DT*nominal*(1-Math.min(STATUS.maxSlow,e.slow)*(trait==='frost'?TIER_TRAIT.frostResist:1)));
       position(e,route,m);

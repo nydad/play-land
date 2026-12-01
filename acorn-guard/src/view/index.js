@@ -2,6 +2,8 @@ import { MAP } from '../data/map.js';
 import { Sphere } from 'three';
 import { billboard } from './instances.js';
 import { CHAPTERS } from '../data/chapters.js';
+import { levelStartsAt } from '../data/burrows.js';
+import { LEVEL_UP } from '../data/burrow-looks.js';
 import { ENEMIES, TRANSFORMS } from '../data/enemies.js';
 import { PAD, STAR } from '../data/constants.js';
 import { TOWERS } from '../data/towers.js';
@@ -87,7 +89,7 @@ export function createView(canvas, options = {}) {
     // Honey pools live in the view from their event; enemies read the same list for the amber tint.
     pools = enemies.pools,
     heroShots = new Map();
-  let latestWave = 0, lastSimTime = 0, lastMultiStop = -Infinity, digs = 0, barnPulsed = false;
+  let latestWave = 0, lastSimTime = 0, lastMultiStop = -Infinity, digs = 0, barnPulsed = false, levelShot = null;
   let previewPlot = null, previewRange = 0;
   let horn = null;
   let gen = null,
@@ -132,6 +134,7 @@ export function createView(canvas, options = {}) {
     gen = s.gen;
     needsReset = false;
     clock = 0;
+    levelShot = null;
     transformExpires.fill(0);
     previewPlot = null;
     horn = null;
@@ -325,10 +328,30 @@ export function createView(canvas, options = {}) {
         logPlayback.rolls.clear();
         if ((!load || e.chapter > 1) && s.mode !== 'endless') {
           if (e.newPaths?.length) terrain.start(s, e.newPaths, e.chapter);
-          camera.open(e.newPaths, CHAPTERS[e.chapter - 1]?.tour);
+          // 3.1.4: a stage that levels burrows up. The mouths burst. The camera tour (a player's overview) rests on one of them
+          // first; with the camera on the captain, the shot comes when the player starts the stage (the 'phase' event).
+          const ups = MAP.burrows.filter(b => levelStartsAt(b.pathId, e.chapter));
+          let hold = null;
+          levelShot = null;
+          if (ups.length) {
+            const paths = ups.map(b => b.pathId), level = levelStartsAt(paths[0], e.chapter);
+            const mouth = ups.find(b => b.pathId === LEVEL_UP.path[level]) ?? ups[0];
+            terrain.levelUp(s, e.chapter, paths);
+            terrain.levelBurst(e.chapter, paths);
+            hold = { x: mouth.x, z: mouth.z, seconds: LEVEL_UP.hold };
+            levelShot = { x: mouth.x, z: mouth.z, chapter: e.chapter, paths };
+          }
+          camera.open(e.newPaths, CHAPTERS[e.chapter - 1]?.tour, hold);
         }
         break;
       }
+      case 'phase':
+        if (levelShot && e.prev === 'chapterIntro') {
+          camera.shot(levelShot.x, levelShot.z, LEVEL_UP.hold);
+          terrain.levelBurst(levelShot.chapter, levelShot.paths);
+          levelShot = null;
+        }
+        break;
       case 'bossAbility':
         if (e.ability === 'intro') {
           camera.boss(e.id, e.x, e.z);
@@ -785,7 +808,7 @@ export function createView(canvas, options = {}) {
     terrain.update(s, dt, clock);
     // Scale the marker in world units to about 18 CSS pixels.
     const markerScale=18 * 2 * camera.distance * camera.halfFov / (camera.h * 1.35);
-    roads.update(s, dt, clock, markerScale);
+    roads.update(s, dt, clock, markerScale, enemies.frustum);
     ambient.update(s,clock*feel.motion,camera.point,stage.crowded);
     drawPools(s, dt);
     hornWave(s, dt);

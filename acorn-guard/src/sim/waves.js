@@ -31,7 +31,7 @@ function endlessSpec(c,k) {
   const groups=wave.groups.filter(g=>!g.escort);
   groups.push(...growthEscorts(last+1,local).filter(g=>c.mouthIds.has(g.path)));
   // A crowned pack keeps its authored count, like a boss (v2.1).
-  return {groups:groups.map(g=>ENEMIES[g.enemy].boss || g.pack ? {...g} :
+  return {groups:groups.map(g=>ENEMIES[g.enemy].boss || g.pack || g.guard ? {...g} :
     {...g,count:Math.max(1,Math.round(g.count*count)),interval:g.interval*gap}),...(wave.crunch && {crunch:wave.crunch})};
 }
 function randomSpec(c,k) {
@@ -97,7 +97,7 @@ export function surgeLane(c,index,groups,seed=c.s.run.seed) {
 const surgeFodder=g=>!g.elite && FODDER.includes(g.enemy);
 // Expanded spawn count of a group (bosses and crowned packs keep their authored count). `lane` is the surge lane.
 export function groupCount(c,g,mod,chapter=c.s.chapter,lane=null) {
-  if (ENEMIES[g.enemy].boss || g.pack) return g.count;
+  if (ENEMIES[g.enemy].boss || g.pack || g.guard) return g.count;
   let mul=mod==='swarm'?1.5:1;
   if (mod==='surge' && lane && (c.s?.mode==='endless' || surgeFodder(g)) && !c.paths.get(g.path)?.air) mul=g.path===lane?WAVE.surgeMul:WAVE.surgeRest;
   return Math.max(1,Math.round(g.count*c.data.TUNING.countMul[chapter-1]*mul));
@@ -183,11 +183,11 @@ export function preview(c) {
       paths.set(g.path,row); w.preview.push(row);
     }
     if (!row.enemies.includes(g.enemy)) row.enemies.push(g.enemy);
-    if (g.escort) (row.escorts??=[]).push({enemy:g.enemy,count:groupCount(c,g,w.nextMod,c.s.chapter,w.nextSurge)});
+    if (g.escort) (row.escorts??=[]).push({enemy:g.enemy,count:groupCount(c,g,w.nextMod,c.s.chapter,w.nextSurge),...(g.guard && {guard:true})});
     for (const trait of ENEMIES[g.enemy].traits) if (!row.traits.includes(trait)) row.traits.push(trait);
     if (flies(g.enemy) && !row.traits.includes('flying')) row.traits.push('flying');
     // Every animal of a crowned pack wears a crown, and the road's row shows them.
-    const crowned=w.nextChampions.filter(([group])=>group===i).length+(g.pack ? g.count : 0);
+    const crowned=w.nextChampions.filter(([group])=>group===i).length+(g.pack || g.guard ? g.count : 0);
     row.champions+=crowned;
     for (const tag of threatsOf({type:g.enemy,elite:g.elite || crowned>0})) if (!row.threats.includes(tag)) row.threats.push(tag);
   });
@@ -276,7 +276,7 @@ export function scheduledGroups(c,groups,local,mod,lane,plan) {
     const gap=groupInterval(c,g);
     const startAt=staggered && ENEMIES[g.enemy].boss ? g.delay : g.delay*tempo;
     for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,elite:!!g.elite,at:startAt+i*gap,
-      origin:'scheduled',hpScale:g.hpScale,g:gi,j:i});
+      origin:'scheduled',hpScale:g.hpScale,armor:g.armor,pace:g.pace,g:gi,j:i});
   });
   // Champions follow the saved plan (chosen after count expansion at preview), so retries match.
   for (const [gi,j] of plan) {
@@ -388,7 +388,7 @@ export function spawner(c) {
       while (mouth.next<mouth.slots.length && !occupied.has(path) && s.enemies.length<escortLimit) {
         const g=mouth.slots[mouth.next];
         if (g.at>elapsed+1e-9) break;
-        spawn(c,g.enemy,path,row.globalIndex,g.elite,0,0,g.origin,null,g.hpScale);
+        spawn(c,g.enemy,path,row.globalIndex,g.elite,0,0,g.origin,null,g.hpScale,g.armor,g.pace);
         mouth.next++; row.cursor++; row.pendingSpawns--;
         if (c.mouthIds.has(path)) occupied.add(path);
         if (mouth.runner) { c.runnerRelease.set(path,c.burrowTick+g.spacing); break; }

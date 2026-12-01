@@ -625,6 +625,7 @@ html, body {
 .ag-brief-details summary {padding:10px 4px;cursor:pointer;color:#5e422e;}
 .ag-tag {flex:none;padding:0 4px;border:1px solid #876133;border-radius:3px 7px;background:var(--gold);font-size:11px;}
 .ag-tag.busy {border-color:#d9a28f;background:#f9ddd2;color:#7a3424;}
+.ag-tag.lvl {border-color:#7d6a45;background:#efe3c8;color:#4a3a22;}
 /* An animal's face; a ring in its colour tier's tint, a gold dot when it is new this chapter. */
 .ag-face {position:relative;width:23px;height:23px;padding:2px;border-radius:50%;background:#f6e2b7;}
 .ag-face.tiered {box-shadow:0 0 0 2px var(--tier);}

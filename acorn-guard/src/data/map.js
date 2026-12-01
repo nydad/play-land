@@ -1,3 +1,4 @@
+import { MOUTH_CLEAR } from './burrow-looks.js';
 const bounds = { minX: -24, maxX: 25, minZ: -32, maxZ: 12 };
 const footprint = { hero: 0.35, tower: 1, padRadius: 0.9, barn: 3.2 };
 const barn = {
@@ -47,8 +48,8 @@ const burrows = paths.map(({ id, chapter, points: [[x,z], [nx,nz]] }) => ({
 }));
 
 // [id, x, z, padX, padZ, stage]. A site opens with the stage whose clearing holds its tower body and pad (`regions`;
-// the hero can only stand beside it then): eleven sites stand in the first clearing, six open with the east forest at
-// stage 2, two with the west at stage 3 and two with the south at stage 4. There is no count per stage and no build
+// the hero can only stand beside it then): twelve sites stand in the first clearing, seven open with the east forest at
+// stage 2, two with the west at stage 3 and two with the south at stage 4 (23 in all; 3.1.1 had 21). There is no count per stage and no build
 // limit (playtest 3.0.6: "초소 지어지는거 제한같은거 없도록"). validate-data checks every stage against its clearing.
 const plots = [
   ['N3', -0.25, -12.25, 2, -12.25, 1],
@@ -72,6 +73,10 @@ const plots = [
   ['W1', -16.5, -2.75, -14.25, -2.75, 1],
   ['E2', 15.75, -23.75, 16.14, -21.53, 2],
   ['S2', 9.5, 0.75, 10.08, 2.92, 4],
+  // 3.1.4: two sites in the middle of the forest, where the trunk of all four roads and the east+south merge run.
+  // F4 sits inside the trunk loop (3.5 m from N3); C3 beside the east+south merge C (4.0 m from C1).
+  ['F4', -2.75, -14.75, -2.75, -12.5, 1],
+  ['C3', 17.25, -9.75, 16.71, -7.72, 2],
 ].map(([id, x, z, padX, padZ, chapter]) => ({ id, chapter, x, z, pad: [padX, padZ], high: id.startsWith('H') }));
 
 function inside(x, z, [left, top, right, bottom], margin = 0) {
@@ -146,7 +151,7 @@ for (const { chapter, rect } of regions) {
   for (let i = 0, accepted = 0; i < 5000 && accepted < 8; i++) {
     const x = Math.round(random()*68-34)/2, z = Math.round(random()*68-34)/2;
     const d = Math.hypot(x,z);
-    if (!inside(x,z,rect,-0.4) || d < 4.2 || d > 18 || nearMouth(x,z,3) || nearPlots(x,z,1.8,1.8)) continue;
+    if (!inside(x,z,rect,-0.4) || d < 4.2 || d > 18 || nearMouth(x,z,MOUTH_CLEAR.crate) || nearPlots(x,z,1.8,1.8)) continue;
     if (crateSpots.some(p => Math.hypot(x-p.x,z-p.z) < 2.1)) continue;
     crateSpots.push({ x, z, chapter });
     accepted++;
@@ -159,7 +164,7 @@ let maxPropRadius = 0;
 const propKey = (i,j) => i*65536+j;
 function roomForProp(x, z, space, chapter, until) {
   if (!inside(x,z,regions[4].rect,-space) || Math.hypot(x,z) < barn.r + Math.max(1.2,space)
-    || nearMouth(x,z,2.25 + space) || nearLane(x,z,1.1 + Math.max(1.22,space))
+    || nearMouth(x,z,MOUTH_CLEAR.decor + space) || nearLane(x,z,1.1 + Math.max(1.22,space))
     || nearPlots(x,z,footprint.tower + Math.max(1.22,space), footprint.padRadius + Math.max(1.22,space))
     || crateSpots.some(p => (x-p.x)**2 + (z-p.z)**2 < (space+0.6)**2)
     || Math.hypot(x-heroStart[0], z-heroStart[1]) < space + 0.8) return false;

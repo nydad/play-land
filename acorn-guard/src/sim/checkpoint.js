@@ -257,8 +257,9 @@ function validateCheckpoint(c,cp,sites) {
   const mvp=stats.chapterStats.mvp;
   if (mvp!==null) need(mvp && whole(mvp.towerId,1) && has(TOWERS,mvp.family) && num(mvp.dmgDealt));
 }
-// Rules 14 shipped with two older boards. Keep their original sites for validation
-// and use their actual positions when an occupied site has retired or opens later.
+// Rules 14 shipped with two older boards, and 3.1.4 added two sites to the 21-site board of 3.0.9-3.1.1. Keep their original
+// sites for validation and use their actual positions when an occupied site has retired or opens later; a board is told apart by
+// its site count, and the 21 sites of 3.1.1 all stand where they stood, so such a save only gains the two empty new ones.
 const legacyBoards=[
   [
     [['N3',-0.25,-11.75], ['N1',-10.75,-26], ['N7',-2.25,-28.75], ['N5',-6.75,-28.75], ['N2',2.75,-15.25], ['F1',-9,-9.25], ['A1',-0.5,-23.25], ['F3',-3.25,-6.25]],
@@ -273,6 +274,12 @@ const legacyBoards=[
     [['B1',-17.5,-11.75], ['W3',-17.75,-7.25], ['W1',-16.5,-2.75], ['W4',-21,-18.25]],
     [['C1',14.75,-6.5], ['C2',10.25,-6.5], ['S2',9.5,0.75], ['H3',16.25,-1.25]],
     [['W5',-8.5,-1.75], ['A2',-8.75,2.75], ['N4',16.25,6.25], ['F2',9.75,-28.75], ['H4',4,-1.75]],
+  ],
+  [
+    [['N3',-0.25,-12.25], ['F1',-9.5,-8.5], ['A1',-0.5,-22.75], ['N2',3.75,-14.75], ['F3',-3.25,-3.25], ['W2',-4.75,-21.25], ['N1',-11.25,-26.75], ['H4',4,-1.75], ['W5',-8.5,-1.75], ['A2',-8.75,2.75], ['W1',-16.5,-2.75]],
+    [['H1',9,-17], ['E1',17.5,-16.5], ['C1',14.75,-6.5], ['C2',10.25,-6.5], ['N6',11.25,-24.25], ['E2',15.75,-23.75]],
+    [['B1',-17.5,-11.75], ['W3',-17.75,-7.25]],
+    [['H3',16.25,-1.25], ['S2',9.5,0.75]],
   ],
 ].map(stages=>new Map(stages.flatMap((rows,i)=>rows.map(([id,x,z])=>[id,{chapter:i+1,x,z}]))));
 

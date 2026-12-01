@@ -41,7 +41,7 @@
 
 ### 자료 `src/data`
 
-`towers.js`(초소 8종 × 단계·갈래, 값표), `enemies.js`(적·보스, 변신하는 적의 새끼 `TRANSFORMS`, 떼 몸집 `FODDER`, 날 수 있는지 `flies`), `constants.js`(조정값 한곳), `map.js`(지도·길·터·장식, 고정 씨앗으로 장식을 흩뿌림), `waves.js`(20×6웨이브), `chapters.js`, `late.js`(스테이지 9~20의 규칙: 체력 1 + 0.24d + 0.0133d² 배 · 걸음 · 마릿수, 스테이지 5·6·7의 웨이브 묶음을 돌려 쓰고 20은 곰의 8. 스테이지당 웨이브 수 `STAGE_WAVES`도 여기 한 곳), `perks.js`(카드와 대체 카드), `road-cues.js`(길의 이름 `ROAD_SIDES`·색 — 길 이름은 이 표 하나에서 읽는다), `text.js`(이야기·적 소개·팁·하는 법), `tuning.js`(밸런스 도구가 고쳐 쓰는 배율).
+`towers.js`(초소 8종 × 단계·갈래, 값표), `enemies.js`(적·보스, 변신하는 적의 새끼 `TRANSFORMS`, 떼 몸집 `FODDER`, 날 수 있는지 `flies`), `constants.js`(조정값 한곳), `map.js`(지도·길·터·장식, 고정 씨앗으로 장식을 흩뿌림), `waves.js`(20×6웨이브), `chapters.js`, `late.js`(스테이지 9~20의 규칙: 체력 1 + 0.24d + 0.0133d² 배 · 걸음 · 마릿수, 스테이지 5·6·7의 웨이브 묶음을 돌려 쓰고 20은 곰의 8. 스테이지당 웨이브 수 `STAGE_WAVES`도 여기 한 곳), `perks.js`(카드와 대체 카드), `road-cues.js`(길의 이름 `ROAD_SIDES`·색 — 길 이름은 이 표 하나에서 읽는다), `burrows.js`(굴의 크는 스테이지와 단계 `burrowLevel`, 단계별 호위·굴지기 줄 `BURROW_GROWTH.escorts`: 해시에 든다), `burrow-looks.js`(굴 단계의 브리핑 문구·고리 빛깔·자라는 연출·주변 비움: 해시에 들지 않는 겉모습 한곳), `garrisons.js`(스테이지별 수비대 계획), `text.js`(이야기·적 소개·팁·하는 법), `tuning.js`(밸런스 도구가 고쳐 쓰는 배율).
 
 ### 그림 `src/view`
 
@@ -49,8 +49,9 @@
 | --- | --- |
 | `index.js` | `createView`: 사건을 받아 연출을 띄우고 상태에 맞춰 모델을 움직인다. `worldToScreen`, `setOverview`, `setRecommend`, `timeScale` |
 | `renderer.js` `lighting.js` `postfx.js` | 렌더러, 가을 오후 빛, 후처리(잉크 외곽선·n8ao·블룸·톤매핑·SMAA)와 자동 화질 조절 |
-| `camera.js` | 수비대장 따라가기, 숲 전체 보기, 장 열림 투어, 보스 비추기, 흔들림 |
-| `terrain.js` `village.js` | 땅(풀·흙길 그림), 장식·울타리·곳간·터·추천 고리, 장 열림 연출 |
+| `camera.js` | 수비대장 따라가기, 숲 전체 보기, 장 열림 투어(굴이 자란 스테이지는 한 굴에 머물기), 보스·새 굴 비추기, 흔들림 |
+| `terrain.js` `village.js` | 땅(풀·흙길 그림), 장식·울타리·굴(단계마다 쌍굴 모양과 가운데 장식)·곳간·터·추천 고리, 장 열림과 굴 자라기 연출 |
+| `roads.js` | 길 빛깔 화살표·굴 표식(단계마다 고리 빛깔과 크기), 3단계 이상 굴의 눈 번쩍임·불씨·연기 |
 | `enemies.js` `instances.js` `rig-parts.js` `art.js` `portable.js` | 적 인스턴싱(번쩍임·납작·상태 색), 보스·초소·수비대장 리그 연결, 기기 호환 |
 | `disable-looks.js` `disable-marks.js` | 보스별 무력화 색·그림 표 `DISABLE_LOOK`(아홉 보스), 이벤트로 멈춘 초소의 모습을 기억하는 `DisableBook`(보기와 화면이 하나씩), 예고 원·고리·멈춘 초소의 고리·빛·그림 셋·흙더미/얼음(그림 하나, 층 셋) |
 | `items.js` `effects.js` `numbers.js` `glyphs.js` `feel.js` | 탄·도토리·보급, 폭발·번개·빛줄기·쓰러짐·첫눈·축제, 피해 숫자와 ★N 글자(글자판 사각형, 장면 뒤에 그리기 호출 1번), 타격감 상수 한곳 |

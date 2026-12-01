@@ -138,10 +138,10 @@ export const ULT = { range: 10, duration: 1.6, count: 12, dmg: 36, waveDmg: 7, e
   bossDamage: 0.35, bossCap: 0.15, targetCap: 0.3, splash: 1.6, knock: 0.8 };
 // kills[chapter-1] kill steps fill the gauge (endless uses the last entry). No refill while active.
 export const FEVER = { kills: Object.freeze([104, 98, 98, 110, 120, 125, 130, 135]), grace: 4, decay: 0.03, duration: 6, rate: 1.25, speed: 1.2, coins: 1 };
-// 3.0.9 (playtest: "강화시 보너스 강화 확율을 지금보다 2배"): starChance 0.1 -> 0.2, and the Lv5 roulette's jackpot 0.03 -> 0.06 (STAR).
+// 3.0.6 (playtest: "강화시 보너스 강화 확율을 지금보다 2배"): starChance 0.1 -> 0.2, and the Lv5 roulette's jackpot 0.03 -> 0.06 (STAR).
 export const LUCK = { megaChance: 0.004, megaCoins: 40, goldCoins: 3, starChance: 0.2, starDamage: 0.15, maxStars: 3 };
 export const SKILL_CHAPTER = Object.freeze({ honey: 1, rally: 2, ult: 3, logRoll: 4 });
-// The family trait occupies the 24% between ordinary rolls and jackpots (3.0.9: jackpots 3% -> 6%).
+// The family trait occupies the 24% between ordinary rolls and jackpots (3.0.6: jackpots 3% -> 6%).
 export const STAR = Object.freeze({ max: 5, saveMax: 256, growth: 1.12, laterPrice: 1.25,
   ordinaryLimit: 4, firstJackpotBy: 6, jackpotStrength: 3,
   normalChance: 0.70, jackpotChance: 0.06, priceMul: Object.freeze([1.1, 1.3, 1.55, 1.85, 2.2]),
@@ -152,7 +152,7 @@ export const STAR = Object.freeze({ max: 5, saveMax: 256, growth: 1.12, laterPri
   weights: Object.freeze({ dmg: 3, rate: 3, range: 2, crit: 2, slow: 3, refund: 1 }),
   pools: Object.freeze({ attack: Object.freeze(['dmg', 'rate', 'range', 'crit', 'refund']),
     support: Object.freeze(['slow', 'rate', 'range', 'dmg', 'refund']) }) });
-// 3.0.9 supply crates (playtest: "보급 도토리는 빈도는 절반으로 줄이고 더 티나서 줏을수있게", "보상은 크게해서 도파민 터지도록"):
+// 3.0.6 supply crates (playtest: "보급 도토리는 빈도는 절반으로 줄이고 더 티나서 줏을수있게", "보상은 크게해서 도파민 터지도록"):
 // half as often (the first one of a run comes sooner), lying longer, and each one opens the slot machine (SLOT below).
 // purse: the acorns of a normal acorn prize = purse × the latest wave's number × the stage's coin scale (TUNING.coinMul).
 // A wave pays about 240 × wave × coinMul in the 3.0.5 snapshots, so a normal prize is 50-80% of one wave's kill income and
@@ -160,7 +160,7 @@ export const STAR = Object.freeze({ max: 5, saveMax: 256, growth: 1.12, laterPri
 // No per-stage table: stages 9+ follow the same two numbers.
 export const CRATE = { minTime: 90, maxTime: 140, firstMin: 45, firstMax: 70, ttl: 24, range: 18, openR: 1.25,
   purse: 120, bigMul: 2, rainTime: 5, rainInterval: 0.5, shower: 12, rate: 0.5, fall: 1 };
-// 3.0.9 supply slot machine (보급 슬롯머신). Opening a crate draws a tier, then a symbol; the three reels stop on it.
+// 3.0.6 supply slot machine (보급 슬롯머신). Opening a crate draws a tier, then a symbol; the three reels stop on it.
 //   tier normal / big (×2 sizes) / jackpot (777: every buff once, fever and a big acorn rain).
 //   symbols: acorns (normal: a 12-piece shower, big: a rain of bigMul× the purse), dmg / rate (all towers, run-wide, add up to
 //   cap), range (metres on every tower's reach), cheap (the next N paid upgrades cost cheapOff less), fever (feverTime s, ×mul), ult (the barrage
@@ -171,7 +171,7 @@ export const SLOT = Object.freeze({
   weights: Object.freeze({ acorns: 30, dmg: 12, rate: 12, range: 12, cheap: 14, fever: 10, ult: 10 }),
   tiers: Object.freeze([{ id: 'normal', weight: 70, mul: 1 }, { id: 'big', weight: 25, mul: 2 }, { id: 'jackpot', weight: 5, mul: 1 }]),
   size: Object.freeze({ dmg: 0.05, rate: 0.05, range: 0.5, cheap: 3 }),
-  // 3.0.12 halved the caps (3.0.9-3.0.11: dmg 0.5, rate 0.3, range 3): the simulation pass found a full set of buffs, which a run reaches
+  // 3.0.12 halved the caps (3.0.6-3.0.11: dmg 0.5, rate 0.3, range 3): the simulation pass found a full set of buffs, which a run reaches
   // by stage 12-16, turning every late stage into barn 100 for every bot while the same campaign without crates was tense. The
   // size of one draw (the owner's +5%, +0.5 m) stays. legacyCap is what an older save may still carry; a load trims it to cap.
   cap: Object.freeze({ dmg: 0.25, rate: 0.15, range: 1.5, cheap: 12 }),

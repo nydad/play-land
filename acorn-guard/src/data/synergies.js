@@ -1,7 +1,7 @@
 import { SYNERGY } from './constants.js';
 import { TOWERS } from './towers.js';
 
-// Tower pairings a player can plan around (owner, 3.0.6: "옹달샘이랑 전기랑 시너지내고 벌은 방어력을 낮추고 그런 설명들").
+// Tower pairings a player can plan around (owner, 3.0.8: "옹달샘이랑 전기랑 시너지내고 벌은 방어력을 낮추고 그런 설명들").
 // The tower guide and the briefing read this table; the sim applies the numbers (SYNERGY in constants.js, the hive's
 // `shred` and the flip's `bare` in towers.js), and the lines below are written from those same numbers, so they cannot drift.
 // towers: the families that make it happen ('*' = any tower profits). text: one short Korean line for players.

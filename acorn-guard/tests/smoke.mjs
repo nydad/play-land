@@ -72,7 +72,7 @@ async function exercise(page) {
   await page.getByRole('button', { name: '계속하기' }).click();
   clean();
 
-  // 3.0.6: the HUD's 초소 설명 (H) stops the run and lists the towers and their pairings; Esc picks the run up again.
+  // 3.0.7: the HUD's 초소 설명 (H) stops the run and lists the towers and their pairings; Esc picks the run up again.
   // A continued save waits on its stage briefing, where H does nothing; its button starts the stage.
   const screen = () => page.evaluate(() => document.querySelector('.ag-overlay').dataset.screen);
   if (await screen() === 'intro') {
@@ -90,7 +90,7 @@ async function exercise(page) {
   await page.waitForFunction(t => window.acornDock.state().t > t, frozen);
   clean();
 
-  // 3.0.6: everyone plays at 1×. The HUD's speed button and G belong to admin mode (password 0512); a wrong password
+  // 3.0.7: everyone plays at 1×. The HUD's speed button and G belong to admin mode (password 0512); a wrong password
   // says so, the right one shows the button, and 끄기 hides it again. (The HUD is covered while settings are open, so
   // the button is read by its hidden attribute, not by what Playwright can see.)
   const savedPace = () => page.evaluate(() => JSON.parse(localStorage.getItem('acorn-guard-settings-v1') || '{}').pace ?? 1);

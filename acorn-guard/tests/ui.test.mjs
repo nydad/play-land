@@ -732,7 +732,7 @@ test('a late practice split displays stage eight in both the victory panel and t
   assert.ok(!received.find(n=>n.textContent==='스테이지 1'));
 });
 
-// ---- 3.0.6: admin mode, the 초소 설명 panel, and the site lines of the briefing ----
+// ---- 3.0.7: admin mode, the 초소 설명 panel, and the site lines of the briefing ----
 const words=node=>typeof node==='string' ? node : [node.textContent,...node.children.map(words)].filter(Boolean).join(' ');
 const press=(code,target={})=>({code,target,repeat:false,preventDefault() {}});
 function storage(t,initial) {

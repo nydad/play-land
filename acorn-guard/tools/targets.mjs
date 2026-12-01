@@ -14,8 +14,9 @@ const AUTHORED = [
 //   - barn: a median is a boss leak or none (a leaking mole king takes 52, the king beetle 80, the boar 38), so a late window
 //     cannot be a narrow band. Every late stage has the window [0, 100]; the curve is judged over the twelve (lateBites below),
 //     and the last stage has to leave the normal bot at most FINAL_BARN.
-//   - clears: the normal bot cleared both samples of stages 9 and 10 and began to lose one from stage 11 (the three-leader set),
-//     so LATE_CLEARS is 10; after it a lost sample only has to leave the barn in range (0 is a loss).
+//   - clears: in the recorded snapshots the normal bot loses no late sample, and the jackpot-free good bot loses one, stage 11 seed 1
+//     (the three-leader stage; seed 2 clears), which a re-record can move. LATE_CLEARS is 10: stages 1-10 must clear, and later
+//     stages only need the barn in range (0 is a loss).
 //   - the jackpot-free good bot clears every stage, and the last one narrowly (FINAL_BARN).
 //   - density: five more animals a minute per stage; measured kills a minute run far above it.
 export const LATE_CLEARS = 10;
@@ -49,7 +50,7 @@ export const stageMinutes=[3.5,5], campaignMinutes=[32,40];
 // (3.0.12: the three-leader stages 11, 14 and 17 run 5.2-5.7 minutes), and the shortest a late stage may last is a quarter minute less:
 // the bear's stage 20 ends in 3.4 when the board is that far ahead.
 export const stageMinutesOf=stage=>stage>AUTHORED_STAGES ? [stageMinutes[0]-0.25,stageMinutes[1]+0.25*(stage-AUTHORED_STAGES)] : stageMinutes;
-// The eight authored stages total campaignMinutes; every later stage adds a normal stage's minutes (so all twenty: 74-100).
+// The eight authored stages total campaignMinutes; every later stage adds its own stageMinutesOf range (so all twenty: 71-119.5).
 export const fullCampaignMinutes=TARGETS.slice(AUTHORED_STAGES).reduce(([low,high],_,i)=>
   [low+stageMinutesOf(AUTHORED_STAGES+1+i)[0],high+stageMinutesOf(AUTHORED_STAGES+1+i)[1]],campaignMinutes);
 

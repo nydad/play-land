@@ -44,7 +44,7 @@ npm test                                    # site-dist/를 /play-land/ 아래�
 
 - 카드의 버전은 각 게임의 `package.json`에서 읽는다.
 - 설치 칸은 폰에 맞는 방법만 보여 준다: 안드로이드는 APK 링크(크롬이 설치를 권하면 '앱 설치' 단추도), 아이폰·아이패드는 사파리의 '홈 화면에 추가', 컴퓨터는 둘 다. 설치한 앱으로 열면 방법 대신 '설치한 앱으로 열었어요'가 뜬다.
-- 소스 브랜치에는 APK를 넣지 않는다. 공개용 두 파일은 `hub/apk/` 또는 `PLAY_LAND_APK_DIR`에서 사이트 빌드로 복사한다. gh-pages와 GitHub 릴리스에 같은 서명본을 올리는 순서는 [릴리스 목록](acorn-guard/TODO.md)에 있다.
+- 소스 브랜치에는 APK를 넣지 않는다. 공개용 두 파일은 `hub/apk/` 또는 `PLAY_LAND_APK_DIR`에서 사이트 빌드로 복사한다. gh-pages와 GitHub 릴리스에 같은 서명본을 올리는 순서는 [배포 절차](acorn-guard/docs/DEPLOY.md)의 "play land 사이트(GitHub Pages)"에 있다.
 - 올리기: `site-dist/` 안의 파일을 그대로 `gh-pages` 브랜치 뿌리에 커밋한다. 서비스 워커와 옛 워커 물리기는 [acorn-guard/docs/DEPLOY.md](acorn-guard/docs/DEPLOY.md)의 'play land 사이트'에 있다.
 - 아이콘은 `hub/icon.svg`에서 `npm run icons`로 다시 그린다. 허브 스크린숏은 `npm run shots -- <폴더>`.
 

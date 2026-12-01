@@ -193,7 +193,7 @@ d. The supply slot (SLOT.cap in src/data/constants.js). The same twenty-stage ca
    every stage and needed retries at 11, 14, 15, 17, 18 and 20: the slot decided the late game, so the caps are halved to damage +25%,
    speed +15%, reach +1.5 m (a run holds them by stage 10-15) and the boards carry the buffs a run holds. The size of one draw (+5% damage,
    +5% speed, +0.5 m, three 20% discounts), the crate cadence (90-140 s) and the table weights are the owner's numbers and stay. A save
-   made at 3.0.9-3.0.11 may carry up to the old caps; it is trimmed on load (SLOT.legacyCap).
+   made at 3.0.6-3.0.11 may carry up to the old caps; it is trimmed on load (SLOT.legacyCap).
 e. Tools. strategy-probe's scripted policies stopped on the first run (the Lv3 branch press needs the Lv4 acorns since 3.0.7) and now
    wait for them; new control bad-sites; the late checks. fun-metrics counts crates and records the buffs at each clear. stage-check's
    duration gate reads the pair's median (one seed of stage 8 ended 15 s early), targets.mjs holds the late gates.
@@ -328,7 +328,7 @@ extra damage a pairing adds on its flagged hits: shock +50% (the card adds more)
      bot untouched in 39% of them, so a re-record (node tools/practice-receipts.mjs --write, then stage-check --record) can flip a stage.
    - The bots follow the garrison plan (two new sites a stage, 21 by stage 13, then upgrades and stars); a person who uses every open site
      and chooses by the forecast is stronger than any bot here, so the boards are the bots' difficulty, not a human's.
-   - Real phone and real human measurements are still to do (TODO 1 and 3).
+   - Real phone and real human measurements are still to do (TODO 1 and 2).
 
 ========================================================================================================================
 

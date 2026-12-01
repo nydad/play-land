@@ -300,7 +300,7 @@ export function makeScreens(overlay, game, api) {
       list.append(entry(THREAT_ICONS[threat],THREAT_LONG[threat],threatExamples(threat).join(' · ')+(best?' — '+best:'')));
     }
   }
-  // 초소 설명 (3.0.6; owner: "오른쪽위에 타워 설명 같은거 두고 클릭하면 멈춤으로 읽을수있게 해줘"): every family with what
+  // 초소 설명 (3.0.7; owner: "오른쪽위에 타워 설명 같은거 두고 클릭하면 멈춤으로 읽을수있게 해줘"): every family with what
   // it is for, what it beats and what it loses to, its two branches, and the pairings of data/synergies.js at the
   // end. A family this run has not unlocked yet is dimmed with the stage that opens it. Shared by the HUD's
   // panel and the pause menu's 안내서 tab, so both always say the same.

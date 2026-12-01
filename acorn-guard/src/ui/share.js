@@ -14,7 +14,7 @@ function readJson(key) {
   try { return JSON.parse(read(key)); } catch { return null; }
 }
 // Play speed (the HUD's speed button, G): how many times as fast the simulation runs. It is a preference, unlike
-// the ?speed= test speed, which marks a run as practice and turns saving off. 3.0.6 (owner: "2배 속도는 설정에서
+// the ?speed= test speed, which marks a run as practice and turns saving off. 3.0.7 (owner: "2배 속도는 설정에서
 // 세팅할수있게하고 admin만 가능하도록", "1.5배속은 없애도돼"): everyone plays at 1×; 2× exists in admin mode only.
 export const PACES = Object.freeze([1, 2]);
 // The admin password (owner: "비밀번호는 0512"). A convenience lock for a game with no server, not a secret.

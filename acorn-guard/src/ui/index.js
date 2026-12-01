@@ -2,7 +2,7 @@ import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName,tierOf} from '../data/enemies.js';
 import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,SURPRISE,TIPS} from '../data/text.js';
-import {AFFIXES,omenOfStage} from '../data/omens.js';
+import {AFFIXES,WANTED,omenOfStage} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
 import {icon} from './icons.js';
@@ -567,7 +567,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       }
       case 'wantedKill':{const [title,desc]=SURPRISE.wantedKill(number(e.amount));enqueue(title,desc,'wanted','jackpot',{duration:2600,ttl:5000});haptic(40);break;}
       case 'wantedLost':enqueue(SURPRISE.wantedLost[0],SURPRISE.wantedLost[1],'wanted','toast',{duration:2000,ttl:3000});break;
-      case 'split':if(!surprisesSaid.has('split')) {surprisesSaid.add('split');enqueue(SURPRISE.split[0],SURPRISE.split[1],AFFIXES.split.icon,'toast',{duration:2000,ttl:3000});}break;
+      case 'split':if(!surprisesSaid.has('splitLitter')) {surprisesSaid.add('splitLitter');enqueue(SURPRISE.split[0],SURPRISE.split[1],AFFIXES.split.icon,'toast',{duration:2000,ttl:3000});}break;
       case 'stun':disableBook.note(e,live.bosses);break;
       case 'disable': {
         const look=disableBook.note(e,live.bosses), type=disableBook.typeOf(e.by,live.bosses);
@@ -723,7 +723,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       const crowns=Math.max(0,Math.min(9,Number.isFinite(row.champions)?row.champions|0:0));
       for(let i=0;i<crowns;i++) way.append(art('elite'));
       // 3.1.8: a crown's affix (a coloured badge with a shape) and the gold ring of a wanted one, right after the crowns.
-      const marks=[...(row.affixes??[]).filter(id=>AFFIXES[id]).map(id=>AFFIXES[id].name),...(row.wanted?['현상수배']:[])];
+      const marks=[...(row.affixes??[]).filter(id=>AFFIXES[id]).map(id=>AFFIXES[id].name),...(row.wanted?[WANTED.name]:[])];
       for(const id of row.affixes??[]) if(AFFIXES[id]) way.append(art(AFFIXES[id].icon));
       if(row.wanted) way.append(art('wanted'));
       const names=[];

@@ -14,6 +14,7 @@ export const AWAKEN_AT = Object.freeze([5, 8]);
 const pct = value => Math.round(value * 100);
 const num = value => Number(value.toFixed(2));
 const second = value => num(value) + '초';
+const times = n => (['', '한', '두', '세'][n] ?? n) + ' 번';
 
 function entry(id, name, tiers, line) {
   const rows = tiers.map((numbers, i) => Object.freeze({ id, tier: i + 1, ...numbers }));
@@ -41,8 +42,8 @@ export const ABILITIES = Object.freeze({
   // `chain` times in all (each generation halves); `dmg` times a shard's damage.
   burst: entry('chainSpike', '연쇄 가시', [
     { kill: true, spikes: 4, dmg: 1, chain: 1 },
-    { kill: true, spikes: 6, dmg: 1.25, chain: 2 },
-  ], a => `이 초소가 잡은 적이 가시 ${a.spikes}개로 터져요 · 가시가 잡아도 ${a.chain === 1 ? '한 번' : a.chain + '번'} 더 터져요`),
+    { kill: true, spikes: 8, dmg: 1.6, chain: 2 },
+  ], a => `이 초소가 잡은 적이 가시 ${a.spikes}개로 터져요 · 가시가 잡아도 ${times(a.chain)} 더 터져요`),
   // 뒤집기 덫: every `every`-th pop is a giant trap (radius `r`, `mul` times the pop); a boss is turned over `bare` s, every
   // other animal in it is stunned `stun` s at least.
   flip: entry('giantTrap', '거대 덫', [
@@ -60,8 +61,7 @@ export const ABILITIES = Object.freeze({
   freeze: entry('iceField', '빙결 지대', [
     { every: 3, r: 2.5, time: 4, slow: 0.5, freeze: 0 },
     { every: 3, r: 2.5, time: 4, slow: 0.5, freeze: 0.3 },
-  ], a => a.freeze ? `얼음판에 들어온 적이 바로 얼어요 (보스 제외) · ${pct(a.slow)}% 느림`
-    : `${a.every}번째 물결마다 길에 ${second(a.time)} 얼음판 (${pct(a.slow)}% 느림)`),
+  ], a => `${a.every}번째 물결마다 길에 ${second(a.time)} 얼음판 (${pct(a.slow)}% 느림)${a.freeze ? ' · 들어온 적은 바로 얼어요 (보스 제외)' : ''}`),
   // 물대포: every `every` s a wave pushes every ground animal in reach `push` m (a boss `boss` m) and hits it `dmg` times.
   jet: entry('tsunami', '해일', [
     { timed: true, every: 10, push: 3, boss: 1, dmg: 1 },
@@ -94,12 +94,11 @@ export const ABILITIES = Object.freeze({
   lens: entry('focus', '태양 집광', [
     { keep: 0.2, pierce: 6, share: 0.5, heat: 1 },
     { keep: 0.3, pierce: 6, share: 0.5, heat: 2.4 },
-  ], a => a.heat > 1 ? `열이 ${num(a.heat)}배 빨리 올라요 · 표적을 바꿔도 열이 남아요`
-    : `표적을 바꿔도 열이 남아요 · 다 뜨거우면 ${num(a.pierce)}m 꿰뚫어요`),
+  ], a => `표적을 바꿔도 열이 남아요 · 다 뜨거우면 ${num(a.pierce)}m 꿰뚫어요${a.heat > 1 ? ` · 열이 ${num(a.heat)}배 빨리 올라요` : ''}`),
   // 프리즘: every kill adds a beam for `time` s (every kill renews the time), up to `max` more.
   prism: entry('rainbow', '무지개 분광', [
-    { kill: true, max: 3, time: 4 },
-    { kill: true, max: 5, time: 4 },
+    { kill: true, max: 5, time: 5 },
+    { kill: true, max: 6, time: 5 },
   ], a => `처치마다 ${second(a.time)} 동안 빛줄기 +1 (최대 +${a.max})`),
 });
 

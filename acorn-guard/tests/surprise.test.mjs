@@ -218,6 +218,7 @@ test('affixes and the wanted ring are derived: the same wave plan gives the same
     const c = late(12, seed), index = firstGlobal(c) + 1;
     const once = crownTags(c, index, plan), twice = crownTags(c, index, plan);
     assert.deepEqual(once, twice);
+    if (ambushAt(c, index)) continue; // an ambushed wave has no affix at all (its own test below)
     for (const tag of once) { total++; if (tag.affix) worn++; assert.ok(!tag.affix || AFFIXES[tag.affix]); }
   }
   assert.ok(worn / total > 0.38 && worn / total < 0.62, 'about one crown in two: ' + (worn / total).toFixed(2));
@@ -506,6 +507,43 @@ test('two sims of one seed play the same late stage event for event (the derived
     return rows.join(',');
   };
   assert.equal(run(), run());
+});
+
+// Never two new events in one wave (docs/CONTENT-3.2.md section 7): the ambush, the wanted ring and an affix crown never share a wave, and
+// the wanted crown wears no affix, so every surprise is one clear thing the player can read.
+test('an ambushed wave has no affix crown', () => {
+  const plan = [[0, 0], [1, 1], [2, 0], [0, 1]];
+  let ambushed = 0, quiet = 0;
+  for (let stage = SURPRISE_FROM; stage <= STORY_STAGES; stage++) for (let seed = 1; seed <= 25; seed++) {
+    const c = late(stage, seed * 17);
+    for (const { local, index } of waves(c)) {
+      const tags = crownTags(c, index, plan);
+      if (ambushAt(c, index)) { ambushed++; assert.ok(tags.every(t => t.affix === null && !t.wanted), 'stage ' + stage + ' wave ' + (local + 1)); }
+      else if (tags.some(t => t.affix)) quiet++;
+    }
+  }
+  assert.ok(ambushed > 100, 'there are ambushed waves to look at: ' + ambushed);
+  assert.ok(quiet > 100, 'and quiet waves still have affix crowns: ' + quiet);
+  late(12, 1);
+});
+
+test('the wanted crown wears no affix, the others of its wave still may', () => {
+  const plan = [[0, 0], [1, 1], [2, 0], [0, 1], [1, 0]];
+  let wantedWaves = 0, others = 0;
+  for (let stage = SURPRISE_FROM; stage <= STORY_STAGES; stage++) for (let seed = 1; seed <= 25; seed++) {
+    const c = late(stage, seed * 29);
+    for (const { local, index } of waves(c)) {
+      const tags = crownTags(c, index, plan), wanted = tags.filter(t => t.wanted);
+      if (!wanted.length) continue;
+      wantedWaves++;
+      assert.equal(wanted.length, 1);
+      assert.equal(wanted[0].affix, null, 'stage ' + stage + ' wave ' + (local + 1) + ' wanted crown');
+      others += tags.filter(t => !t.wanted && t.affix).length;
+    }
+  }
+  assert.ok(wantedWaves > 100, 'wanted waves: ' + wantedWaves);
+  assert.ok(others > 0, 'the other crowns of a wanted wave may still wear one');
+  late(12, 1);
 });
 
 // ---- 현상수배 ----

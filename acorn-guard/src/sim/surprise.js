@@ -22,15 +22,15 @@ export function ambushAt(c,index) {
 }
 
 // The surprises of the planned crowns of wave `index`: [{affix, wanted}] aligned with `plan` ([[group, spawn], ...]), or null (not a late
-// story wave or no crowns). About one crown in two wears an affix its species may wear. In waves 3 and 5 one crown is wanted, unless the
-// wave is ambushed (never two new events in one wave).
+// story wave or no crowns). About one crown in two wears an affix its species may wear, except in the first wave of a stage (nothing new
+// surprises the opening wave). In waves 3 and 5 one crown is wanted, unless the wave is ambushed (never two new events in one wave).
 export function crownTags(c,index,plan) {
   if (!plan?.length || !active(c)) return null;
   const seed=c.s.run.seed, wave=waveSpec(c,index), local=index-firstGlobal(c);
   const wanted=WANTED.waves.includes(local+1) && !ambushAt(c,index) ? Math.floor(mix(seed,index,SALT.wanted)*plan.length) : -1;
   return plan.map(([gi,j],k)=>{
     const options=affixesFor(wave.groups[gi]?.enemy), key=(gi*512+j)*7;
-    const affix=options.length && mix(seed,index,SALT.affix+key)<AFFIX.share ? options[Math.floor(mix(seed,index,SALT.kind+key)*options.length)] : null;
+    const affix=local>0 && options.length && mix(seed,index,SALT.affix+key)<AFFIX.share ? options[Math.floor(mix(seed,index,SALT.kind+key)*options.length)] : null;
     return {affix,wanted:k===wanted};
   });
 }

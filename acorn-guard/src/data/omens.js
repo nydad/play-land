@@ -9,7 +9,7 @@
 //
 // Numbers here are the first pass; the 3.1.9 balance pass tunes them. Player text is Korean, the rest is English.
 import { ENEMIES, TRANSFORMS, flies } from './enemies.js';
-import { AUTHORED_STAGES, STORY_STAGES } from './late.js';
+import { AUTHORED_STAGES } from './late.js';
 
 // The first stage that has any of it (the late stages 9-20); endless and stages 1-8 stay as they were.
 export const SURPRISE_FROM = AUTHORED_STAGES + 1;
@@ -100,4 +100,3 @@ export const WANTED = Object.freeze({ waves: Object.freeze([3, 5]), escape: 0.75
 
 // The salts of the derived rolls (any distinct numbers).
 export const SALT = Object.freeze({ affix: 0x1f3a, kind: 0x2b51, wanted: 0x3c68, ambush: 0x4d85, ambushAt: 0x5ea2 });
-export const SURPRISE_STAGES = Object.freeze(Array.from({ length: STORY_STAGES - AUTHORED_STAGES }, (_, i) => AUTHORED_STAGES + 1 + i));

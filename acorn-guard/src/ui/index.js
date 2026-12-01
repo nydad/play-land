@@ -2,7 +2,7 @@ import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName,tierOf} from '../data/enemies.js';
 import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,SURPRISE,TIPS} from '../data/text.js';
-import {AFFIXES,AMBUSH,omenOfStage} from '../data/omens.js';
+import {AFFIXES,omenOfStage} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
 import {icon} from './icons.js';

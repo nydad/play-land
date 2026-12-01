@@ -221,6 +221,11 @@ test('affixes and the wanted ring are derived: the same wave plan gives the same
     for (const tag of once) { total++; if (tag.affix) worn++; assert.ok(!tag.affix || AFFIXES[tag.affix]); }
   }
   assert.ok(worn / total > 0.38 && worn / total < 0.62, 'about one crown in two: ' + (worn / total).toFixed(2));
+  // Never in the first wave of a stage: its crowns are plain (the wanted ring is waves 3 and 5 only).
+  for (let seed = 1; seed <= 100; seed++) {
+    const c = late(12, seed);
+    assert.ok(crownTags(c, firstGlobal(c), plan).every(tag => tag.affix === null && !tag.wanted), 'the opening wave of seed ' + seed);
+  }
   // Each tag is a pure function of (seed, wave, crown): a different seed or wave changes the picture, and no random draw is made.
   const c = late(12, 5), before = c.rng;
   crownTags(c, firstGlobal(c) + 1, plan); assert.equal(c.rng, before, 'the run stream is untouched');

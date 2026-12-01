@@ -29,6 +29,14 @@ export const BOSS_GIMMICK = {
   owl: a => `${a.darkRadius}m 어둠 원을 드리워 안의 초소 사거리를 절반으로 줄이고, 까마귀를 불러요. 체력이 절반이 되면 ${a.huntDur}초 동안 높이 날아 하늘 초소만 맞혀요`,
   hedgeking: a => `${a.curl}초 웅크리면 번개 말고는 거의 안 들어가요. 풀 때 초소 ${a.thorns}곳이 가시에 ${a.stun}초 멈춰요. 체력이 절반이 되면 더 오래 웅크리고 ${a.thorns2}곳을 찔러요`,
 };
+// v3.1.7 what the four late leaders say the first time each does something new in a fight (title, line); the numbers come from the data.
+export const BOSS_PHASE = {
+  call: a => ['개미왕이 개미를 불러요!', `굴마다 개미 ${a.callCount}마리가 몰려와요 · 전투개미도 계속 나와요`],
+  clone: a => ['서리 여우가 둘로 갈라졌어요!', `깜빡이는 ${a.clones}마리는 분신이에요 · 물지 않고 체력이 적어요`],
+  hunt: a => ['밤 사냥이 시작돼요!', `${a.huntDur}초 동안 높이 날아요 · 하늘 초소만 맞혀요`],
+  rain: a => ['가시 비가 내려요!', `웅크림이 ${a.curl2}초로 길어지고 초소 ${a.thorns2}곳에 가시가 박혀요`],
+  dark: a => ['부엉이가 어둠을 드리웠어요!', `남보라 원 안 초소는 사거리가 절반이에요 · ${a.darkDur}초 뒤 저절로 풀려요`],
+};
 // v2.1 mid-chapter crunch (src/data/waves.js `crunch`): the forecast label, and the wave-start notice that says where it comes from.
 export const CRUNCH = {
   pack: { name: '왕관 무리', title: () => '왕관 무리가 와요!', line: (who, road) => `왕관 쓴 ${who}가 ${road}로 함께 달려와요` },

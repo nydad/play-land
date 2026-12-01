@@ -136,11 +136,12 @@ export class DisableBook {
     const r = this.towers.get(t.id), at = t.disabled > 0 ? r?.buryAt : r?.stunAt;
     return at === undefined ? Infinity : now - at;
   }
-  // The look of a warning a boss holds (a stun circle or a burial mark), by the boss's type.
+  // The look of a warning a boss holds (a stun circle, a burial mark or the owl's circle before it falls), by the boss's type.
   warningLook(bosses, warning) {
     for (const b of bosses) {
       if (b.burial === warning) return lookOf(b.type, 'bury');
       if (b.stunWarnings?.includes(warning)) return lookOf(b.type, 'stun');
+      if (b.darkness?.includes(warning)) return lookOf(b.type, 'dark');
     }
     return FALLBACK.stun;
   }

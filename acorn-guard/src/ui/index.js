@@ -563,7 +563,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // 3.1.8 매복: the quietest road's burrow is named AMBUSH.warn seconds before the burst (the view pulses it red).
       case 'ambushWarn': {
         const [title,desc]=SURPRISE.ambush(ROAD_SIDES[e.pathId] ?? e.pathId,nameOf(e.enemy),e.count,Math.round(e.in));
-        enqueue(title,desc,'ambush','ambush',{duration:3200,ttl:2500});haptic(60);break;
+        enqueue(title,desc,'ambush','ambush',{duration:4000,ttl:2500});haptic(60);break;
       }
       case 'wantedKill':{const [title,desc]=SURPRISE.wantedKill(number(e.amount));enqueue(title,desc,'wanted','jackpot',{duration:2600,ttl:5000});haptic(40);break;}
       case 'wantedLost':enqueue(SURPRISE.wantedLost[0],SURPRISE.wantedLost[1],'wanted','toast',{duration:2000,ttl:3000});break;

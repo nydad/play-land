@@ -309,17 +309,17 @@ export class DisableMarks {
     const y = ground + 0.075, beat = 0.5 + 0.5 * Math.sin(time * 5 + e.id);
     let lift = top + 0.42 * scale + 0.6;
     if (look) {
-      this.disc(x, y, z, Math.max(1.05, e.size * 1.7) + 0.1 * beat, look.color, 0.12 + 0.08 * beat, 0.8 + 0.18 * beat);
-      if (e.affix === 'heal') fx.mark(x, y + 0.004, z, look.radius, look.color, 0.3 + 0.12 * beat, 0.97);
-      fx.glow(x, ground + 0.7 * scale + 0.35, z, 1.0 + 0.25 * beat, look.color, 0.5 * fx.feel.flash);
-      this.icon(look.glyph, x, lift + 0.08 * Math.sin(time * 3.6 + e.id), z, 0.78, look.color);
-      lift += 0.78;
+      this.disc(x, y, z, Math.max(1.15, e.size * 1.8) + 0.1 * beat, look.color, 0.2 + 0.1 * beat, 0.85 + 0.15 * beat);
+      if (e.affix === 'heal') fx.mark(x, y + 0.004, z, look.radius, look.color, 0.34 + 0.14 * beat, 0.97);
+      fx.glow(x, ground + 0.7 * scale + 0.35, z, 1.3 + 0.3 * beat, look.color, 0.55 * fx.feel.flash);
+      this.icon(look.glyph, x, lift + 0.08 * Math.sin(time * 3.6 + e.id), z, 1.0, look.color);
+      lift += 1.0;
     }
     if (wanted) {
       this.disc(x, y + 0.006, z, 1.6 + 0.1 * beat, WANTED.color, 0.1 + 0.08 * beat, 0.8 + 0.18 * beat);
       fx.mark(x, y + 0.012, z, 2.0, WANTED.color, 0.95, 0.9, Math.max(0.04, escape));
       fx.glow(x, ground + 0.7 * scale + 0.35, z, 1.3 + 0.3 * beat, WANTED.color, 0.45 * fx.feel.flash);
-      this.icon('star', x, lift + 0.12 * Math.sin(time * 4.2 + e.id), z, 0.95, WANTED.color);
+      this.icon('star', x, lift + 0.12 * Math.sin(time * 4.2 + e.id), z, 1.15, WANTED.color);
     }
   }
   // 매복: the burrow named by an ambush warning pulses red until the burst (k: 0 as the warning starts, 1 as the burst comes out).

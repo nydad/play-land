@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ENEMIES } from '../data/enemies.js';
 import { FLIGHT } from '../data/constants.js';
+import { isFinal } from '../data/late.js';
 import { Layers, billboard, place, pose } from './instances.js';
 import { FEEL } from './feel.js';
 import { LeakRunners } from './leak-runners.js';
@@ -88,6 +89,11 @@ function flyingHeight(y, id, t) {
 // phone size), the shield bubble (pale against the black tier's dark coat) and the angry heat and steam.
 const HEAL_TINT = 0x86f593, HEAL_RIM = 0x174f24, HEAL_GLOW = 0x1f8a3a, SHIELD_TINT = 0xdcebff, ANGRY_GLOW = 0xb3200c,
   STEAM = 0xffffff;
+// Whether a boss kill in this state ends with the bear seated: the story's last stage only (its victory scene). Stage
+// 8's bear (the story goes on to stage 20) and any endless bear die like every other boss.
+export function bearSits(s) {
+  return s.mode !== 'endless' && isFinal(s.chapter);
+}
 const quarterTurn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
 // v2.1 leaf trap pop: a popped animal hops this long (seconds, view only).
 const HOP_TIME = 0.45;
@@ -534,7 +540,9 @@ export class Enemies {
     const altitude = flying ? (boss ? y : flyingHeight(y, e.id, s.t)) : 0;
     this.runners.start(e, old, s, scale, altitude);
   }
-  kill(e, story = true) {
+  // final: the story's last stage. Only there does the bear sit down at its death (the victory scene's seat); on any
+  // other stage (stage 8's bear, an endless run) it dies like the other bosses, and the bear retreats into the snow.
+  kill(e, final = true) {
     const old = this.find(e.id),
       d = this.free.pop() || {};
     d.id = e.id;
@@ -552,7 +560,8 @@ export class Enemies {
     d.age = 0;
     d.big = !!(e.elite || e.boss || (ENEMIES[e.enemy]?.size ?? 0) >= 0.75);
     d.boss = e.boss;
-    d.sit = e.boss && story && e.enemy === 'bear';
+    d.sit = e.boss && final && e.enemy === 'bear';
+    d.snow = e.boss && !d.sit && e.enemy === 'bear';
     d.rig = e.boss ? this.takeBoss(e.id, e.enemy) : null;
     d.popped = false;
     if (d.rig) d.rig.rig.root.visible = true;
@@ -566,6 +575,28 @@ export class Enemies {
       this.fx.ring(e.x, e.z, 3.8, 0xffcf70, 0.6);
       this.fx.burst('confetti', e.x, e.y + 1, e.z, 22, 0xffc368, 3.4);
     } else if (e.elite) this.feel.hitStop();
+  }
+  // The bear of a stage that goes on retreats into the snow: a cloud of white puffs and flakes where it pops.
+  retreat(x, z, y) {
+    this.fx.burst('smoke', x, y + 0.5, z, 10, 0xeaf4ff, 2.2);
+    this.fx.burst('snow', x, y + 0.7, z, 18, 0xf6fbff, 3);
+    this.fx.ring(x, z, 3.2, 0xdff1ff, 0.55, 0.8);
+  }
+  // A seated bear is the victory scene's: any left from before (a stage that is not the last) goes with its rig.
+  dropSeated() {
+    let n = 0;
+    for (const d of this.dead) {
+      if (!d.sit) {
+        this.dead[n++] = d;
+        continue;
+      }
+      this.batches.remove(d.rig);
+      this.batches.remove(d.basket);
+      d.rig = d.basket = null;
+      d.sit = false;
+      this.free.push(d);
+    }
+    this.dead.length = n;
   }
   updateDead(dt, t, s) {
     // A view attached after the victory tick has no bear kill event to replay.
@@ -628,6 +659,7 @@ export class Enemies {
       } else {
         if (!d.popped) {
           this.fx.poof(x, y, z, d.big);
+          if (d.snow) this.retreat(x, z, d.y);
           this.batches.remove(d.rig);
           d.rig = null;
           d.popped = true;

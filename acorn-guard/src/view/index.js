@@ -13,7 +13,7 @@ import { Stage } from './renderer.js';
 import { CameraFollow, routesOf, sampleRoute } from './camera.js';
 import { Terrain } from './terrain.js';
 import { Effects } from './effects.js';
-import { Enemies } from './enemies.js';
+import { Enemies, bearSits } from './enemies.js';
 import { Items } from './items.js';
 import { LogRollPlayback } from './log-roll.js';
 import { Village, RALLY_TINT, RALLY_LIGHT } from './village.js';
@@ -312,6 +312,8 @@ export function createView(canvas, options = {}) {
         break;
       case 'chapterStart': {
         warmChapter(s);
+        // The seated bear belongs to the last stage's victory scene; a stage that goes on never keeps one.
+        if (s.phase !== 'victory') enemies.dropSeated();
         camera.snap = true;
         logPlayback.rolls.clear();
         if ((!load || e.chapter > 1) && s.mode !== 'endless') {
@@ -438,7 +440,7 @@ export function createView(canvas, options = {}) {
             items.gildDrop(drop.ids);
           }
         }
-        if (!TRANSFORMS[e.enemy]) enemies.kill(e, s.mode !== 'endless');
+        if (!TRANSFORMS[e.enemy]) enemies.kill(e, bearSits(s));
         break;
       }
       case 'jackpot': {

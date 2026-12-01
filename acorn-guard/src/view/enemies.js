@@ -18,7 +18,7 @@ const TIER_COATS = [
   [0.62, 0.27, 0.98, 0.76],
   [0.16, 0.15, 0.24, 0.86],
   [0.86, 0.9, 0.97, 0.8],
-  [0.17, 0.08, 0.3, 0.92],
+  [0.1, 0.05, 0.19, 0.95],
 ];
 function furMaterial(ghost = false) {
   const m = new THREE.MeshStandardMaterial({
@@ -58,7 +58,7 @@ function furMaterial(ghost = false) {
           '#include <opaque_fragment>',
           // 그림자 (coat 6): a violet rim light, so the near-black body keeps its outline on the dark road.
           'outgoingLight=mix(outgoingLight,vec3(1.85,1.79,1.64),vHit.x);\n' +
-            'if(vHit.z>5.5){float rim=pow(1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.),2.4);outgoingLight+=vec3(.42,.16,.72)*rim*.9;}\n#include <opaque_fragment>',
+            'if(vHit.z>5.5){float rim=pow(1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.),2.8);outgoingLight+=vec3(.4,.15,.7)*rim*.7;}\n#include <opaque_fragment>',
         );
   };
   return m;

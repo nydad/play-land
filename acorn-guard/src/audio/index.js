@@ -38,6 +38,10 @@ const SHOTS = {
 const BOSS = {
   roar: 'roar', charge: 'charge', burrow: 'burrow', surface: 'surface', dig: 'burrow',
   swoop: 'swoop', summon: 'summon', shell: 'shell', takeoff: 'swoop', slam: 'slam', enrage: 'roar',
+  // 3.1.7 the late leaders: the ant king's acid and call, the fox's crouch, leap and freeze and its look-alikes, the owl's dark and night hunt,
+  // the hedgehog king's curl, thorns and thorn rain.
+  acid: 'drip', call: 'summon', crouch: 'rustle', blink: 'swoop', freeze: 'freeze', clone: 'summon', dark: 'owl', hunt: 'swoop',
+  curl: 'charge', thorns: 'slam', rain: 'roar',
 };
 const STATUS = {
   frozen: 'freeze', stun: 'dizzy', wet: 'drip', revealed: 'peek', rolling: 'rustle', bare: 'flipOver',
@@ -179,6 +183,8 @@ export function createAudio() {
   }
   function defeat(e, ending, combo) {
     if (e.boss) return play(ending ? 'bigBlast' : 'bossDefeat', e, 7);
+    // v3.1.7 a frost fox's look-alike pops like a small animal.
+    if (e.decoy) return play('pop', e, 2, 900);
     const key = e.elite ? e.enemy + '/elite' : e.enemy;
     const size = sizes.get(key) ?? (
       e.elite ? 1.25 : ['beetle', 'toad', 'snail'].includes(e.enemy) ? 0.96 : e.enemy === 'ant' ? 0.3 : 0.55

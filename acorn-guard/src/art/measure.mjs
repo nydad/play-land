@@ -43,7 +43,7 @@ function inspect(key, build, limit) {
 for (const family of families) for (const [level,branch] of levels) {
   inspect(['tower',family,level,branch].filter(Boolean).join(':'),()=>art.makeTower(family,level,branch),3);
 }
-for (const boss of ['boar','moleking','crowking','kingbeetle','bear']) inspect('boss:'+boss,()=>art.makeBoss(boss),5);
+for (const boss of ['boar','moleking','crowking','kingbeetle','bear','antking','frostfox','owl','hedgeking']) inspect('boss:'+boss,()=>art.makeBoss(boss),5);
 for (const [key,build,limit] of [
   ['hero',art.makeHero,6],['barn',art.makeBarn,6],['pad',art.makePad,3],['crate',art.makeCrate,3],['plot',art.makePlotBase,3],
 ]) inspect(key,build,limit);

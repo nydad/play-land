@@ -217,7 +217,8 @@ test('pressure validator rejects flat exposure-adjusted health even with six wav
 test('stages 9–20 rise by one rule over the wave sets of stages 5–8 and end with the bear',()=>{
   assert.equal(CHAPTERS.length,STORY_STAGES); assert.equal(WAVES.length,STORY_STAGES);
   const start=stage=>WAVE.growth**(STAGE_WAVES*(stage-1))*TUNING.chapterHpMul[stage-1];   // animal HP multiplier at a stage's first wave
-  const kinds=w=>new Set(w.groups.map(g=>g.enemy).filter(e=>e!=='glider'));
+  // The finale's leaders are the stage's own (LATE.leaders): the wave set's animals are the others.
+  const kinds=(w,j)=>new Set(w.groups.map(g=>g.enemy).filter(e=>e!=='glider' && !(j===STAGE_WAVES-1 && ENEMIES[e].boss)));
   // Head count in ants: a 전투개미 squad takes the place of the ants of equal health (6.4 each), so a wave's budget holds as the share rises.
   const antsPerSoldier=ENEMIES.soldierAnt.hp/ENEMIES.ant.hp;
   const total=w=>w.groups.reduce((n,g)=>n+g.count*(g.enemy==='soldierAnt'?antsPerSoldier:1),0);
@@ -229,8 +230,8 @@ test('stages 9–20 rise by one rule over the wave sets of stages 5–8 and end 
     assert.ok(hpRatio(stage)>hpRatio(stage-1),'HP only rises');
     assert.ok(Math.abs(TUNING.speedMul[i]/TUNING.speedMul[AUTHORED_STAGES-1]-(1+LATE.speedRise*(stage-AUTHORED_STAGES)))<2e-3);
     for (const key of ['tempo','coinMul','countMul','intervalMul','ultCost']) assert.equal(TUNING[key][i],TUNING[key][AUTHORED_STAGES-1],key);
-    // Every stage names a boss lineup of its wave set; only the last one is the bear's.
-    assert.deepEqual(ch.bosses,CHAPTERS[set-1].bosses); assert.equal(ch.boss,CHAPTERS[set-1].boss);
+    // Every stage keeps the boss count of its wave set and names its own leaders (3.1.7: LATE.leaders, the new table below); only the last one is the bear's.
+    assert.deepEqual(ch.bosses,LATE.leaders[stage] ?? CHAPTERS[set-1].bosses); assert.equal(ch.bosses.length,CHAPTERS[set-1].bosses.length); assert.equal(ch.boss,ch.bosses[0]);
     assert.deepEqual(WAVES[i].at(-1).groups.filter(g=>ENEMIES[g.enemy].boss).map(g=>g.enemy),ch.bosses);
     assert.equal(ch.bosses.includes('bear'),stage===STORY_STAGES);
     assert.equal(ch.weather,'snow'); assert.deepEqual(ch.unlock,[]); assert.deepEqual(ch.newPaths,[]); assert.deepEqual(ch.newEnemies,[]);
@@ -238,7 +239,7 @@ test('stages 9–20 rise by one rule over the wave sets of stages 5–8 and end 
     assert.ok(ch.name.length>=4 && ch.intro.length>10 && ch.clear.length>10);
     // The wave set's animals all come back (the winter shell trade may add snails), with more gliders and head count as stages rise.
     WAVES[i].forEach((w,j)=>{
-      for (const kind of kinds(WAVES[set-1][j])) assert.ok(kinds(w).has(kind),'stage '+stage+' wave '+(j+1)+' keeps the '+kind);
+      for (const kind of kinds(WAVES[set-1][j],j)) assert.ok(kinds(w,j).has(kind),'stage '+stage+' wave '+(j+1)+' keeps the '+kind);
       // Four mouths' ground and air escorts; the later burrow levels add crowned guards (finale from stage 9, every wave but the first from 17).
       assert.equal(w.groups.filter(g=>g.escort && !g.guard).length,8);
     });
@@ -252,6 +253,42 @@ test('stages 9–20 rise by one rule over the wave sets of stages 5–8 and end 
   // The last stage ends the run with the bear's own words and the festival; stage 8 now only sends the bear away.
   assert.notEqual(CHAPTERS[AUTHORED_STAGES-1].clear,CHAPTERS.at(-1).clear);
   assert.equal(CHAPTERS[AUTHORED_STAGES-1].boss,'bear');
+});
+
+// 3.1.7 the late finales (docs/CONTENT-3.2.md section 6): stages 9-19 swap in the four new leaders, slot for slot, and keep each wave set's roads.
+test('the late finales name the new leaders in the spec table, keep the wave set\'s boss count and roads, and debut each leader once',()=>{
+  const spec={9:['antking','boar'],10:['owl','kingbeetle'],11:['frostfox','moleking','crowking'],12:['hedgeking','antking'],13:['owl','hedgeking'],
+    14:['boar','antking','crowking'],15:['frostfox','moleking'],16:['owl','kingbeetle'],17:['antking','hedgeking','frostfox'],18:['frostfox','boar'],
+    19:['owl','antking'],20:['bear']};
+  const road=g=>g.path, flyingFirst=new Set([10,13,16,19]);
+  const debut={};
+  for (const [stage,lineup] of Object.entries(spec)) {
+    const n=Number(stage), ch=CHAPTERS[n-1], own=CHAPTERS[setOf(n)-1], groups=WAVES[n-1].at(-1).groups.filter(g=>ENEMIES[g.enemy].boss);
+    assert.deepEqual(ch.bosses,lineup,'stage '+n); assert.deepEqual(groups.map(g=>g.enemy),lineup,'stage '+n+' wave 6');
+    assert.equal(new Set(lineup).size,lineup.length,'a leader once per stage');
+    // The roads and start gaps are the wave set's: only the animals change.
+    assert.deepEqual(groups.map(road),WAVES[setOf(n)-1].at(-1).groups.filter(g=>ENEMIES[g.enemy].boss).map(road),'stage '+n+' roads');
+    assert.equal(lineup.length,own.bosses.length);
+    assert.equal(ENEMIES[lineup[0]].traits.includes('flying'),flyingFirst.has(n),'the owl is the flying slot of set 6 (stage '+n+')');
+    for (const id of lineup) debut[id]??=n;
+  }
+  assert.deepEqual([debut.antking,debut.owl,debut.frostfox,debut.hedgeking],[9,10,11,12]);
+  // Set 5 (9, 12, 15, 18), set 6 (10, 13, 16, 19) and set 7 (11, 14, 17) play a different lineup every time they come round (the spec repeats
+  // owl + king beetle once, in 10 and 16, two rounds apart), and every late stage has at least one of the four new leaders.
+  for (const set of [[9,12,15,18],[10,13,16,19],[11,14,17]]) set.slice(1).forEach((n,k)=>assert.notEqual(spec[n].join(),spec[set[k]].join(),'repeat '+n));
+  for (let n=9;n<=19;n++) assert.ok(spec[n].some(id=>['antking','frostfox','owl','hedgeking'].includes(id)),'stage '+n);
+  // A new leader's health is the slot's: base health x tuning weight x the stage's boss multiplier equals the leader it replaces (so no front share moves).
+  for (const n of [9,10,11,12,13,14,15,16,17,18,19]) {
+    const set=setOf(n), own=CHAPTERS[set-1].bosses, weights=TUNING.finaleHpByBoss[n];
+    spec[n].forEach((id,k)=>{
+      const was=ENEMIES[own[k]].hp*(TUNING.finaleHpByBoss[set]?.[own[k]] ?? LATE.finaleLift[set]?.[own[k]] ?? 1);
+      assert.ok(Math.abs(ENEMIES[id].hp*weights[id]/(was*(LATE.leaderWeight[id] ?? 1))-1)<1e-6,'stage '+n+' slot '+k+' '+id);
+    });
+  }
+  // Each new leader has its text, its disable colour, a rig and a place in the endless rotation.
+  for (const id of ['antking','frostfox','owl','hedgeking']) {
+    assert.ok(ENEMIES[id].boss && ENEMY_INTRO[id] && ENEMIES[id].counter && ENDLESS.bosses.includes(id),id);
+  }
 });
 
 test('a late stage names how much tougher its animals are than stage 8',()=>{

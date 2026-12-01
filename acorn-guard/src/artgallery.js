@@ -7,7 +7,7 @@ import * as art from './art/index.js';
 
 const sections={hero:'수비대장',enemies:'숲 친구',bosses:'우두머리',towers:'초소',barn:'곳간과 보급',props:'마을 풍경',projectiles:'탄과 도토리'};
 const enemies={mouse:'들쥐',weasel:'족제비',ant:'개미',soldierAnt:'전투개미',snail:'달팽이',snail_cracked:'깨진 달팽이',raccoon:'너구리',mole:'두더지',mound:'흙더미',crow:'까마귀',caterpillar:'애벌레',butterfly:'나비',glider:'날다람쥐',glider_spread:'활공하는 날다람쥐',beetle:'장수풍뎅이',hedgehog:'고슴도치',hedgehog_ball:'구른 고슴도치',ladybug:'무당벌레',toad:'황금 두꺼비'};
-const bosses={boar:'멧돼지 대장',moleking:'두더지 왕',crowking:'까마귀 왕',kingbeetle:'대왕 풍뎅이',bear:'대왕 곰'};
+const bosses={boar:'멧돼지 대장',moleking:'두더지 왕',crowking:'까마귀 왕',kingbeetle:'대왕 풍뎅이',bear:'대왕 곰',antking:'개미왕',frostfox:'서리 여우',owl:'수리부엉이',hedgeking:'고슴도치 대왕'};
 const towers={sling:['솔방울 새총','저격 망루','연발 새총'],cannon:['밤송이 대포','박격포','가시 폭탄'],fountain:['옹달샘 분수','얼음 샘','물대포'],hive:['꿀벌집','여왕벌','말벌'],shroom:['번개 버섯','천둥 버섯','감전 버섯'],mirror:['햇살 거울','돋보기','프리즘'],trap:['낙엽 덫','뒤집기 덫','줄줄이 덫']};
 const props={mapleOrange:'주황 단풍',mapleRed:'빨강 단풍',mapleYellow:'노랑 단풍',pine:'소나무',bush:'덤불',rock:'바위',mushroom:'작은 버섯',bigMushroom:'키 큰 버섯',leafPile:'낙엽 더미',fence:'나무 울타리',hut:'다람쥐 오두막',windmill:'풍차',flowers:'들꽃',lantern:'축제 등불',bunting:'축제 깃발',stump:'그루터기',log:'통나무',burrow:'뿌리 굴 (1단계)',grownBurrow:'쌍굴 (2단계)',grownBurrow3:'뼈 굴 (3단계)',burrowSkull:'굴 해골 (3단계)',grownBurrow4:'가시 뿌리 굴 (4단계)',burrowFlagN:'굴 깃발 북 (4단계)',burrowFlagE:'굴 깃발 동',burrowFlagW:'굴 깃발 서',burrowFlagS:'굴 깃발 남',grownBurrow5:'뿔 토템 굴 (5단계)',burrowTotem:'뿔 토템 (5단계)',barricade:'숲 울타리',stage:'축제 무대',cloudPuff:'구름'};
 const items={pinecone:'솔방울',rapid:'연발 솔방울',sniper:'도토리 화살',chestnut:'밤송이',mortar:'큰 밤송이',spike:'밤 가시',jet:'물방울',bee:'꿀벌',hornet:'말벌',trap:'낙엽 덫',trapFlip:'뒤집기 덫',trapCarpet:'줄줄이 덫',leafBundle:'낙엽 뭉치',ultCone:'폭격 솔방울',acornCoin:'도토리',goldCoin:'황금 도토리'};
@@ -107,6 +107,11 @@ function pageFor(id) {
           state.ability=phase>4&&phase<5.1?'slam':phase>6&&phase<7?'roar':'';
         } else if(k==='boar')state.ability=phase>5&&phase<6?'roar':phase>=6&&phase<8?'charge':'';
         else if(k==='moleking')state.ability=phase>4&&phase<7?'burrow':'';
+        // 3.1.7: the late leaders show their own cast every twelve seconds (acid, crouch on the frost mark, darkness then the night hunt, the curl).
+        else if(k==='antking')state.ability=phase>4&&phase<5.5?'acid':phase>=7&&phase<8.5?'summon':'';
+        else if(k==='frostfox')state.ability=phase>3&&phase<4.2?'crouch':phase>=7&&phase<8.2?'freeze':'';
+        else if(k==='owl'){state.flying=true;state.ability=phase>3&&phase<5?'dark':phase>=7&&phase<10?'hunt':'';}
+        else if(k==='hedgeking')state.ability=phase>3&&phase<6?'curl':phase>=7&&phase<8?'thorns':'';
         else state.ability=phase>6&&phase<7.5?'swoop':'';
       });
     }

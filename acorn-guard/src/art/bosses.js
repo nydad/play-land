@@ -185,7 +185,132 @@ function bear(body,parts) {
   legs(body,parts,.393,.63,[.062],.291,fur,'#885642');
   parts.head=head;
 }
-const builders={boar,moleking,crowking,kingbeetle,bear};
+// v3.1.7 the four late leaders. Same budgets as the five above: one skinned mesh per rig, shared enamel, no new material (the frost's
+// glints use MAT.spark, which the enamel's emission strip already holds).
+// 개미왕: a giant red ant with a gold crown, big ivory mandibles, a pair of antennae and three pairs of legs (foot0R ... foot2L).
+function antking(body,parts) {
+  body.scale.setScalar(1.22);
+  const red='#b83f36', dark='#8b2a2a', shell='#9b3030';
+  sweep(body,red,[[0,1.02,-.55,.22,.20],[0,1.06,-.95,.55,.50],[0,1.10,-1.55,.78,.70,'#a8352f'],[0,1.02,-2.15,.62,.56],[0,.90,-2.62,.20,.18,dark],[0,.86,-2.78,.03,.03,'#e8c860']],14);
+  for(const z of [-1.28,-1.78]) hoop(body,dark,0,1.08,z,.76-Math.abs(z+1.5)*.14,.045);
+  oval(body,'#c9473a',0,1.22,-.12,.52,.50,.66,14,9);
+  oval(body,dark,0,1.02,-.64,.17,.17,.17,8,5);
+  for(let i=0;i<3;i++) oval(body,shell,0,1.64-i*.045,.18-i*.34,.24-i*.03,.085,.2,8,4);
+  const head=joint(body,'head',0,1.34,.74);
+  oval(head,red,0,0,.1,.54,.5,.56,14,9);
+  oval(head,'#7d2425',0,-.2,.5,.34,.18,.22,10,6);
+  eyes(head,.33,.12,.45,.105,true,.55);
+  for(const s of sides) sweep(head,'#d9a39a',[[s*.2,.34,.28,.045,.045],[s*.34,.78,.52,.04,.04],[s*.5,1.04,.92,.035,.035],[s*.6,1.0,1.28,.028,.028]],6);
+  const crown_=crown(head,0,.52,-.02,.32);
+  crown_.rotation.z=.1;
+  const mouth=joint(head,'jaw',0,-.14,.5);
+  for(const s of sides) sweep(mouth,'#f1dca8',[[s*.14,0,0,.10,.08],[s*.30,-.05,.26,.09,.07],[s*.34,-.01,.55,.06,.045],[s*.16,.08,.78,.018,.014]],8,[1,0,0]);
+  parts.jaw=mouth;
+  for(let i=0;i<3;i++) for(const s of sides){
+    const limb=joint(body,'foot'+i+(s<0?'R':'L'),s*.40,.98,.36-i*.50);
+    sweep(limb,'#7d2a29',[[0,0,0,.115,.105],[s*.42,.12,-.06,.10,.09],[s*.78,-.35,.0,.075,.065],[s*.94,-.97,.1,.03,.028]],7,[0,0,1]);
+    parts[limb.name]=limb;
+  }
+  parts.head=head;
+}
+// 서리 여우: a silver fox with a big frosted tail, ice shards along its back and a collar of ice (the glints are lit).
+function frostfox(body,parts) {
+  body.scale.setScalar(1.18);
+  const fur='#d5dde6', shade='#a9b5c4', tipc='#bfe9ff';
+  sweep(body,fur,[[0,.98,-.78,.30,.30],[0,1.04,-.2,.48,.46,'#e1e8ef'],[0,1.08,.45,.46,.44],[0,1.02,.85,.34,.34,'#eef3f8']],12);
+  oval(body,'#f4f8fb',0,.86,.62,.34,.36,.36,10,6);
+  const head=joint(body,'head',0,1.34,.92);
+  head.scale.setScalar(1.28);
+  oval(head,fur,0,.02,.06,.38,.34,.36,12,8);
+  sweep(head,'#f1f5f9',[[0,-.06,.2,.22,.18],[0,-.09,.45,.15,.125],[0,-.1,.66,.075,.062]],8);
+  oval(head,P.eye,0,-.08,.72,.07,.055,.06,8,5);
+  for(const s of sides){
+    ear(head,s*.22,.26,-.02,.24,'#7f8da0','#ffc9da').rotation.z=-s*.28;
+    oval(head,'#f4f8fb',s*.27,-.08,.2,.14,.1,.16,8,5);
+    oval(head,'#6d7c8f',s*.17,.08,.3,.15,.07,.07,8,5).rotation.z=s*.4;
+  }
+  eyes(head,.17,.07,.32,.06,true,.45);
+  for(let i=0;i<7;i++){
+    const a=-1.5+i*.5, shard=cutout(body,'#9fe9ff',[[-.1,0],[.1,0],[.025,.46+.06*(i%3)]],.045,MAT.spark);
+    shard.position.set(Math.sin(a)*.14,1.5-Math.abs(a)*.08,.55-i*.2);
+    shard.rotation.y=a*.5;
+  }
+  for(let i=0;i<5;i++){
+    const a=-1.1+i*.55, c=cutout(body,'#bfeaff',[[-.09,0],[.09,0],[0,.32]],.05,MAT.spark);
+    c.position.set(Math.sin(a)*.4,1.1+.2*Math.cos(a),.98);
+    c.rotation.z=-a*.7;
+  }
+  const tail=joint(body,'tail',0,1.0,-.74);
+  sweep(tail,fur,[[0,0,0,.17,.17],[0,.14,-.55,.40,.38],[0,.38,-1.2,.52,.48],[0,.74,-1.75,.36,.34,tipc],[0,1.02,-2.02,.07,.07,'#e9fbff']],10);
+  parts.tail=tail;
+  legs(body,parts,.27,.64,[.62,-.62],.115,fur,'#56636f');
+  parts.head=head;
+}
+// 수리부엉이: a big grey owl, upright, with two round facial discs, amber eyes, ear tufts, a hooked beak and wings that open (wingL, wingR).
+function owl(body,parts) {
+  const grey='#8a909b', pale='#cfd2d8', slate='#69707d';
+  sweep(body,grey,[[0,.62,-.62,.20,.18],[0,1.0,-.46,.6,.56],[0,1.64,-.12,.72,.62],[0,2.12,.12,.52,.46]],14,[1,0,0]);
+  oval(body,pale,0,1.46,.34,.46,.7,.34,12,8);
+  for(let i=0;i<4;i++) for(const s of sides) stamp(body,'#7a808c',s*(.11+.1*(i%2)),1.12+.2*i,.62-.02*i,.1,.065,s*.35,6);
+  const head=joint(body,'head',0,2.28,.18);
+  oval(head,grey,0,0,0,.72,.58,.5,16,10);
+  for(const s of sides){
+    oval(head,'#e9eaec',s*.31,-.01,.34,.31,.32,.12,12,8);
+    oval(head,'#f6bd33',s*.31,.0,.43,.19,.2,.06,12,8);
+    oval(head,P.eye,s*.31,.0,.475,.1,.115,.04,10,6);
+    oval(head,P.white,s*.27,.07,.5,.04,.045,.025,6,4);
+    sweep(head,slate,[[s*.4,.46,.0,.07,.06],[s*.5,.68,-.03,.1,.07],[s*.54,.98,-.07,.05,.045],[s*.54,1.07,-.08,.01,.01]],6);
+  }
+  sweep(head,'#f0b845',[[0,-.1,.5,.09,.06],[0,-.16,.62,.075,.06],[0,-.27,.7,.045,.04],[0,-.39,.66,.012,.012]],7);
+  const horn_=crown(head,0,.58,-.05,.26);
+  horn_.rotation.z=-.06;
+  for(const s of sides){
+    const wing=joint(body,'wing'+(s<0?'R':'L'),s*.62,1.76,-.14);
+    for(const [c,sc] of [[slate,2.7],['#7d8490',2.3],[pale,1.9]]){
+      const feather=crowWing(wing,s,c);
+      feather.scale.multiplyScalar(sc);
+    }
+    parts[wing.name]=wing;
+    const tail=oval(body,'#6c7380',s*.17,.74,-.82,.17,.06,.62,8,5);
+    tail.rotation.y=s*.28;
+  }
+  legs(body,parts,.28,.62,[.1],.15,'#dcd9cf','#e5b64a');
+  parts.head=head;
+}
+// 고슴도치 대왕: a round hedgehog under a coat of spines with a crown of long thorns; it curls into a rolling ball.
+function hedgeking(body,parts) {
+  const fur='#876650', belly='#e8cfa7';
+  oval(body,fur,0,1.0,-.1,.92,.86,1.08,16,10);
+  oval(body,belly,0,.78,.52,.55,.52,.44,12,8);
+  const spines=[];
+  for(let i=0;i<54;i++){
+    const h=1-1.55*(i+.5)/54, l=Math.sqrt(1-h*h), a=i*2.4;
+    spines.push([l*Math.sin(a),h,l*Math.cos(a)]);
+  }
+  spines.forEach(([x,y,z],i)=>{
+    if(z>.55 && y<.55) return;
+    const base=[x*.88,1.0+y*.82,-.1+z*1.02];
+    const len=.62+.2*((i*5)%3)/2, tip=[base[0]+x*len,base[1]+y*len,base[2]+z*len];
+    rod(body,i%7===0?'#ff7fb8':i%2?'#5c4033':'#a98562',base,tip,.085,.012,5);
+  });
+  const head=joint(body,'head',0,.88,.9);
+  oval(head,belly,0,0,.02,.44,.38,.4,12,8);
+  sweep(head,belly,[[0,-.08,.25,.28,.22],[0,-.1,.55,.2,.16],[0,-.1,.82,.1,.08]],8);
+  oval(head,'#ee8fae',0,-.08,.88,.085,.07,.075,8,5);
+  for(const s of sides) ear(head,s*.3,.3,-.04,.16,'#6e523f').rotation.z=-s*.5;
+  eyes(head,.22,.09,.32,.062,true,.4);
+  const band=group(head,0,.36,-.02);
+  hoop(band,P.gold,0,0,0,.34,.05);
+  for(let i=0;i<7;i++){
+    const a=i*TAU_/7-.9, x=Math.sin(a)*.34, z=Math.cos(a)*.34;
+    rod(band,P.gold,[x,.0,z],[x*1.25,.52+.1*(i%2),z*1.25],.055,.012,5,MAT.metal);
+    oval(band,'#ff6fb5',x*1.28,.55+.1*(i%2),z*1.28,.045,.045,.045,6,4);
+  }
+  legs(body,parts,.5,.52,[.5,-.55],.17,'#a98262','#6a4b39');
+  parts.head=head;
+}
+const TAU_=Math.PI*2;
+const builders={boar,moleking,crowking,kingbeetle,bear,antking,frostfox,owl,hedgeking};
 function buildBoss(type) {
   if (!Object.hasOwn(builders,type)) throw new RangeError('Unknown boss '+type);
   const root=group(),body=joint(root,'body'),parts={body};
@@ -213,26 +338,50 @@ function bindWings(root,parts) {
     wing.visible=shown;
   }
 }
+// The abilities that rear the head up with the mouth open (the late leaders' casts); a summon only for the two that call a crowd.
+const REAR=new Set(['acid','call','thorns','rain','freeze','clone','dark']);
 export function makeBoss(type) {
   const {root,parts}=instance('boss:'+type,()=>buildBoss(type));
   const {body}=parts;
   if(type==='kingbeetle')bindWings(root,parts);
-  let clock=0,phase=0,slamTime=0;
+  let clock=0,phase=0,slamTime=0,curlK=0,roll=0,crouchK=0;
   const legs=Object.values(parts).filter(o=>/^(leg|hind|foot)/.test(o.name));
+  // The hedgehog king tucks its head and legs toward the middle of its body while it rolls.
+  const tuck=type==='hedgeking' ? [[parts.head,parts.head.position.clone()],...legs.map(leg=>[leg,leg.position.clone()])] : [];
   return {root,parts, update(dt,{speed=0,ability='',abilityT=0,hpFrac=1,flying=false,hitT=Infinity,t}={}){
     clock=t??clock+dt;
     slamTime=ability==='slam'?slamTime+dt:0;
-    const charge=ability==='charge', roar=ability==='roar', dig=ability==='burrow'||ability==='dig';
+    const charge=ability==='charge', dig=ability==='burrow'||ability==='dig';
+    const roar=ability==='roar' || REAR.has(ability) || (ability==='summon' && (type==='antking' || type==='owl'));
+    const curl=type==='hedgeking' && ability==='curl', crouch=type==='frostfox' && ability==='crouch', hunt=type==='owl' && ability==='hunt';
+    curlK+=((curl?1:0)-curlK)*Math.min(1,dt*9);
+    crouchK+=((crouch?1:0)-crouchK)*Math.min(1,dt*12);
     const sit=type==='bear' && hpFrac<=0;
-    const intensity=sit?0:Math.min(1,Math.max(speed*.8,charge?1:0));
-    phase+=dt*(charge?18:6+intensity*2);
+    const intensity=sit?0:Math.min(1,Math.max(speed*.8,charge||curl?1:0));
+    phase+=dt*(charge?18:curl?16:6+intensity*2);
     const stride=Math.sin(phase)*intensity;
     const idle=Math.sin(clock*2.6);
-    body.position.y=sit?-.35:.014*(1+idle)+.059*Math.abs(stride);
+    body.position.y=sit?-.35:.014*(1+idle)+.059*Math.abs(stride)-.3*crouchK;
     body.rotation.z=.029*stride+.045*Math.max(0,1-hitT/.18);
-    body.rotation.x=sit?-.16:charge?.115:0;
+    body.rotation.x=sit?-.16:charge?.115:hunt?.34:crouchK*.1;
+    if(type==='hedgeking'){
+      // Rolling: the body turns over about its middle; unrolling eases it back to the nearest upright turn.
+      roll+=curl?dt*(10+4*intensity):(Math.round(roll/Math.PI/2)*Math.PI*2-roll)*Math.min(1,dt*7);
+      body.rotation.x=roll;
+      body.rotation.z=.03*Math.sin(clock*40)*curlK;
+      for(const [joint,home] of tuck){
+        joint.scale.setScalar(1-.93*curlK);
+        joint.position.set(home.x*(1-.7*curlK),home.y+(1-home.y)*.7*curlK,home.z*(1-.7*curlK));
+      }
+      body.position.y=.014*(1+idle)*(1-curlK)+.04*curlK;
+    }
     parts.head.rotation.x=roar?-.37:charge?.32:sit?.16:.035*idle;
     if(parts.jaw) parts.jaw.rotation.x=roar?.68+.09*Math.sin(clock*15):.02;
+    if(parts.tail){
+      // The fox's tail sways, and rises as it crouches to leap.
+      parts.tail.rotation.y=.26*Math.sin(clock*2.1)+.12*stride;
+      parts.tail.rotation.x=-.18-.55*crouchK+.06*Math.sin(clock*4.3);
+    }
     legs.forEach((leg,i)=>{leg.rotation.x=sit?-1.16:((i%4===1||i%4===2)?-1:1)*stride*.55;});
     if(parts.armR){
       const slam=ability==='slam';
@@ -243,10 +392,12 @@ export function makeBoss(type) {
       }
     }
     if(parts.wingL) for(const [wing,s] of [[parts.wingL,1],[parts.wingR,-1]]){
-      wing.visible=type==='crowking'||flying;
+      wing.visible=type==='crowking'||type==='owl'||flying;
       const tucked=ability==='swoop';
-      wing.rotation.y=s*(tucked?1.04:.09);
-      wing.rotation.z=s*(tucked?.38:.16+.43*Math.sin(clock*(type==='crowking'?5.2:18)));
+      // The owl beats slowly, spreads both wings wide when it darkens the field and beats fast on its night hunt.
+      const wide=type==='owl' && ability==='dark', beat=type==='crowking' ? 5.2 : type==='owl' ? (hunt ? 12 : 4.4) : 18;
+      wing.rotation.y=s*(tucked?1.04:hunt?.4:.09);
+      wing.rotation.z=s*(wide?.62+.1*Math.sin(clock*3):tucked?.38:.16+(hunt?.55:.43)*Math.sin(clock*beat));
     }
   }};
 }

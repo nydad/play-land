@@ -87,7 +87,7 @@ export const FEEL = Object.freeze({
   beamFlicker: 0.055,
   ultimateFall: 0.19,
 });
-export const SHAKING_ABILITIES = new Set(['slam', 'roar', 'surface', 'charge', 'takeoff', 'swoop']);
+export const SHAKING_ABILITIES = new Set(['slam', 'roar', 'surface', 'charge', 'takeoff', 'swoop', 'acid', 'call', 'blink', 'freeze', 'hunt', 'thorns', 'rain']);
 export const HIT_PARTICLES = {
   phys: ['chip', 0xe1ab65],
   pierce: ['star', 0xffde93],

@@ -1,5 +1,7 @@
 import { TOWERS } from './towers.js';
 import { MAP } from './map.js';
+import { ENEMIES } from './enemies.js';
+import { CHAPTERS } from './chapters.js';
 import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, setOf, hpRatio, speedRatio, round } from './late.js';
 
 // Exposure is measured along the route from the burrow to the barn, including the shared trunk.
@@ -57,6 +59,13 @@ function extendLate(t) {
     t.returnBossSpeed[i] = t.returnBossSpeed[set - 1];
     if (t.finaleHpByBoss[set]) t.finaleHpByBoss[stage] = { ...t.finaleHpByBoss[set] };
     else if (LATE.finaleLift[set]) t.finaleHpByBoss[stage] = { ...LATE.finaleLift[set] };
+    // v3.1.7: a stage with other leaders gives each the weight of the slot it takes: its base health times this factor is the health
+    // (times LATE.leaderWeight) the wave set's leader in that slot had, so the roads' and fronts' shares of the wave do not move.
+    const lineup = CHAPTERS[i].bosses, own = CHAPTERS[set - 1].bosses;
+    if (lineup.join() !== own.join()) {
+      const slot = own.map(id => ENEMIES[id].hp * (t.finaleHpByBoss[stage]?.[id] ?? 1));
+      t.finaleHpByBoss[stage] = Object.fromEntries(lineup.map((id, n) => [id, round(slot[n] * (LATE.leaderWeight[id] ?? 1) / ENEMIES[id].hp, 8)]));
+    }
     for (const key of ['countMul', 'intervalMul', 'tempo', 'coinMul', 'ultCost']) t[key][i] = t[key][last];
     t.speedMul[i] = round(t.speedMul[last] * speedRatio(stage));
   }

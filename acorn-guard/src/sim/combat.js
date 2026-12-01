@@ -1,7 +1,7 @@
 import { DAMAGE, DIFFICULTY, DT, HERO, HONEY, MATCHUP, STATUS, SYNERGY, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP, SKILL_CHAPTER } from '../data/constants.js';
 import { towerMemory } from './towers.js';
-import { addSlow, status, thresholds, waveHp } from './enemies.js';
-import { TIERS, frostResistOf } from '../data/enemies.js';
+import { addSlow, status, thresholds, waveHp, guardOf, darkened } from './enemies.js';
+import { TIERS, ENEMIES, frostResistOf } from '../data/enemies.js';
 import { newId, bump, random, dist2, position, dec, nearestOnRoute } from './world.js';
 import { stat } from './perks.js';
 import { matchupOf, huntable, preyMul } from './roles.js';
@@ -18,6 +18,8 @@ const left=(c,e)=>c.paths.get(e.pathId).length-e.d;
 function targetScore(c,source,e,mode,air,min,secondary) {
   // A 그림자 body that is blurred (e.blur, v3.1.6) cannot be aimed at, like a buried mole; pulses and area damage still reach it.
   if (e.hp<=0 || (!air && e.flying) || (!secondary && ((e.hidden && !e.revealed) || e.blur))) return null;
+  // v3.1.7 the owl's night hunt: up in the sky, out of the hero's reach (only the towers that aim at the sky hit it).
+  if (e.high && source===c.s.hero) return null;
   if (min || mode==='close') {
     const d2=dist2(source,e);
     if (min && d2<Math.max(0,min-e.size)**2) return null;
@@ -113,7 +115,8 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   const cut=e.bare>0 ? 1 : e.armor>0 ? Math.min(1,m.pool.shred*m.pool.stacks/e.armor) : 0;
   const penalty=MATCHUP.armored[p.dtype]??1, eased=cut>0 && penalty<1 && huntable(e,ARMORED) ? (penalty+(1-penalty)*cut)/penalty : 1;
   const prey=preyMul(e,p.hunt), affinity=(e.rolling?table.rolling:1)*matchupOf(e,p.dtype)*eased;
-  const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey;
+  // v3.1.7: the ant king's ants and a curled hedgehog king take a share of every hit (enemies.guardOf).
+  const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey*(m.pher>0 || m.curl ? guardOf(m,p) : 1);
   // Third round: say it once per tower family and animal when the matchup leaves little.
   if (affinity<=STATUS.resistNote && p.by==='tower') {
     const seen=(c.resistSeen??={})[p.family]??=new Set();
@@ -229,7 +232,7 @@ export function launch(c,kind,source,target,p,height=1.1) {
 }
 export function areaHit(c,x,z,p,kind,all=false) {
   c.emit('explode',{x,z,r:p.splash,kind,power:Math.min(1,0.2+p.dmg/300)});
-  for (const e of c.grid.near(x,z,p.splash,c.area)) if (all||!e.flying) hit(c,e,p,x,z);
+  for (const e of c.grid.near(x,z,p.splash,c.area)) if ((all||!e.flying) && !e.high) hit(c,e,p,x,z);
 }
 function shards(c,q,m,p,count,dmg,r,impactKind) {
   const phase=random(c)*Math.PI*2;
@@ -250,7 +253,7 @@ function impact(c,q,m) {
     return;
   }
   const e=c.enemyById.get(q.targetId);
-  if (e && e.hp>0 && (p.air||!e.flying)) {
+  if (e && e.hp>0 && (p.air||!e.flying) && !(e.high && p.owner==='hero')) {
     if (p.line) vitalLine(c,m,p,e); else hit(c,e,p,m.sx,m.sz);
   }
   if (q.kind==='jet' && p.pierce>1) {
@@ -295,7 +298,7 @@ export function projectiles(c) {
   list.length=keep;
 }
 // Secondary arcs can reach the older flying species. A glider evades even a jump during its glide.
-const arcReaches=e=>!e.flying || e.type!=='glider';
+const arcReaches=e=>(!e.flying || e.type!=='glider') && !e.high;
 // power (3.1.5 낙뢰): how many times as hard the first body is struck; sky: the bolt comes down from the clouds, not from the tower.
 export function lightning(c,t,b,p,first,power=1,sky=false) {
   const points=[sky ? [first.x,10,first.z] : [t.x,1.2,t.z]], used=c.chainIds;
@@ -404,30 +407,39 @@ export function act(c) {
       c.heroCooldown=Math.max(-DT,c.heroCooldown)+1/HERO.rate;
     } else c.heroCooldown=0;
   }
+  const bossAlive=c.s.bosses.length>0;
   for (let i=0;i<c.s.towers.length;i++) {
-    const t=c.s.towers[i], m=towerMemory(c,t), b=m.base;
-    if (t.stunned || t.disabled) { t.targetId=null; t.beams.length=0; continue; }
-    if (!b.rate) continue;
-    // The rally horn adds to the hero's own cheer (v2.1).
-    const speed=(1+(t.cheered?c.cheer:0)+(c.s.hero.rallyT>0?RALLY.rate:0))*(t.overdrive?1+CRATE.rate:1)*(c.s.fever.t?FEVER.rate:1);
-    // 3.1.5 each awakened ability on a timer (the sling's shower, the jet's wave, the storm's bolt) runs on the tower's own speed.
-    if (b.ability!==null && b.ability.timed) tickTimed(c,t,m,b,b.ability,speed);
-    // Cooldown is measured in attack cycles, so aura changes apply immediately.
-    m.cooldown-=DT*b.rate*speed;
-    if (m.cooldown>1e-9) continue;
-    // v2.1 leaf trap: a full stock keeps the cooldown at 0, so a popped trap is replaced on the next tick.
-    if (t.type==='trap') { m.cooldown=lay(c,t,b) ? Math.max(-DT*b.rate*speed,m.cooldown)+1 : 0; continue; }
-    // A self-centered water pulse needs no target lock; even a hidden ground
-    // animal can be inside it. Jets still acquire a visible primary target.
-    const pulse=t.type==='fountain' && b.id!=='jet';
-    const swarm=b.id==='queen' ? queenTargets(c,t,b) : null;
-    const e=swarm ? swarm[0] : select(c,t,t.range,t.targetMode,b.air,b.minRange,false,null,pulse);
-    t.targetId=e && (!pulse || !e.hidden || e.revealed)?e.id:null;
-    if (!e) { t.beams.length=0; m.cooldown=0; continue; }
-    t.yaw=Math.atan2(e.x-t.x,e.z-t.z);
-    fire(c,t,b,e,t.fireT,swarm); t.fireT=0;
-    m.cooldown=Math.max(-DT*b.rate*speed,m.cooldown)+1;
+    const t=c.s.towers[i];
+    // v3.1.7 the owl's darkness: a tower inside a dark circle reaches ENEMIES.owl.ability.darkReach of its range for the tick (the leaf trap's
+    // laying reach is not a sight line and stays as it is).
+    if (bossAlive && t.type!=='trap' && darkened(c,t)) { const full=t.range; t.range=full*DARK_REACH; actTower(c,t); t.range=full; }
+    else actTower(c,t);
   }
+}
+const DARK_REACH=ENEMIES.owl.ability.darkReach;
+function actTower(c,t) {
+  const m=towerMemory(c,t), b=m.base;
+  if (t.stunned || t.disabled) { t.targetId=null; t.beams.length=0; return; }
+  if (!b.rate) return;
+  // The rally horn adds to the hero's own cheer (v2.1).
+  const speed=(1+(t.cheered?c.cheer:0)+(c.s.hero.rallyT>0?RALLY.rate:0))*(t.overdrive?1+CRATE.rate:1)*(c.s.fever.t?FEVER.rate:1);
+  // 3.1.5 each awakened ability on a timer (the sling's shower, the jet's wave, the storm's bolt) runs on the tower's own speed.
+  if (b.ability!==null && b.ability.timed) tickTimed(c,t,m,b,b.ability,speed);
+  // Cooldown is measured in attack cycles, so aura changes apply immediately.
+  m.cooldown-=DT*b.rate*speed;
+  if (m.cooldown>1e-9) return;
+  // v2.1 leaf trap: a full stock keeps the cooldown at 0, so a popped trap is replaced on the next tick.
+  if (t.type==='trap') { m.cooldown=lay(c,t,b) ? Math.max(-DT*b.rate*speed,m.cooldown)+1 : 0; return; }
+  // A self-centered water pulse needs no target lock; even a hidden ground
+  // animal can be inside it. Jets still acquire a visible primary target.
+  const pulse=t.type==='fountain' && b.id!=='jet';
+  const swarm=b.id==='queen' ? queenTargets(c,t,b) : null;
+  const e=swarm ? swarm[0] : select(c,t,t.range,t.targetMode,b.air,b.minRange,false,null,pulse);
+  t.targetId=e && (!pulse || !e.hidden || e.revealed)?e.id:null;
+  if (!e) { t.beams.length=0; m.cooldown=0; return; }
+  t.yaw=Math.atan2(e.x-t.x,e.z-t.z);
+  fire(c,t,b,e,t.fireT,swarm); t.fireT=0;
+  m.cooldown=Math.max(-DT*b.rate*speed,m.cooldown)+1;
 }
 // ---- v2.1 낙엽 덫 (leaf trap) ----
 // Trap spots of a tower: the road points k × TRAP.spacing before the barn door (one global lattice, so two towers share

@@ -370,7 +370,8 @@ export class Enemies {
     this.bareMark(e, x, z, ground);
     const p = this.params;
     p.speed = e.stunned || e.frozen ? 0 : (ENEMIES[e.type]?.speed ?? 1);
-    p.ability = e.ability;
+    // The owl's night hunt (e.high) is a pose of its own while it lasts.
+    p.ability = e.high ? 'hunt' : e.ability;
     p.abilityT = e.abilityT;
     p.hpFrac = hp;
     p.flying = e.flying;
@@ -386,7 +387,16 @@ export class Enemies {
     }
     // Bosses show honey (amber) and the hero's stagger (dizzy stars) like any animal (§20.15–16).
     const sticky = this.honeyed(e);
-    this.batches.sync(rec, sticky ? 0xffc56a : 0xffffff, Math.max(0, 1 - hitAge / FEEL.flash) * this.feel.flash);
+    // v3.1.7 a frost fox's look-alike (e.decoy) is its twin in every way but one: once a second it blinks out for a moment and comes back
+    // with a flash (the real fox never does). The blink runs on the view's own clock (real seconds, whatever the play speed), and a frame
+    // drawn with dt 0 (paused, a still) shows the twin, so a pause never leaves one hidden.
+    let shimmer = 0;
+    if (e.decoy && dt > 0) {
+      const blink = (this.hitClock + e.id * 0.37) % 1 - 0.14;
+      if (blink < 0) root.visible = false;
+      else if (blink < 0.25) shimmer = 0.55 * (1 - blink / 0.25);
+    }
+    this.batches.sync(rec, sticky ? 0xffc56a : 0xffffff, Math.max(0, 1 - hitAge / FEEL.flash, shimmer) * this.feel.flash);
     if (e.hidden) this.body(this.model('mound'), place(e.x, ground, e.z, 2.3, 1.4, 2.3, e.yaw));
     if (root.visible && (!e.hidden || e.revealed)) {
       const head = root.position.y + this.headHeight(e) + 0.25;

@@ -64,6 +64,12 @@ const symbols = {
   toad: oval(20,26,16,9,'#f1bb48')+oval(11,18,6,7,'#ffda65')+oval(29,18,6,7,'#ffda65')+eyes(18,9)+path('M10 27q10 6 20-1')+dot(18,22,1.3,'#c58a3f'),
   boar: face('#ab7b60',pointed('#986b54'))+oval(20,29,7,4,'#e4a79b')+dot(17,29,1.4,ink)+dot(23,29,1.4,ink)+path('m6 26 5 6 3-3m13 0 3 3 4-7',cream)+crown,
   moleking:mole+crown,crowking:crow+crown,kingbeetle:beetle+crown,
+  // v3.1.7 the late leaders: the ant king is the ant under the crown, the hedgehog king the hedgehog; the fox is a silver face with an ice tuft, the owl two big amber eyes.
+  antking: path('m13 14-7-7m20 8 7-8m-20 17-9 4m21-4 10 4','none',ink,2.7)+oval(20,28,8,7,'#8c2f36')+oval(20,17,9.5,8,'#c4453b')+eyes(17,4.4)+path('m15 24-3 5m13-5 3 5','none','#f0d9a0',2.6)+crown,
+  frostfox: face('#e3e9f0',pointed('#8f9db0'),path('M7 25q4-2 7 2m19-2q-4-2-7 2','none','#8f9db0',2)+path('m15 10 2-5 3 4 3-4 2 5','none','#7fdcff',2.2))+crown,
+  owl: path('M7 14 5 6l8 4m14 0 8-4-2 8','#69707d')+oval(20,24,14.5,13,'#8a909b')+oval(20,29,7,6,'#d6d8dd','none')+oval(13,21,5.8,6,'#eceef0')+oval(27,21,5.8,6,'#eceef0')+
+    dot(13,21,3.4,'#f2b632')+dot(27,21,3.4,'#f2b632')+dot(13,21,1.6,ink)+dot(27,21,1.6,ink)+path('m18 25 2 5 2-5z','#f0b845')+crown,
+  hedgeking: path('m3 27 3-9-2-6 7 1 3-8 5 4 6-6 2 8 8-1-1 8 4 7-8 7-18 2z','#8a6a54')+oval(20,25,11,8,'#f2d4a5')+eyes(24,5)+dot(20,28,2,ink)+path('m9 16 1-4m5 1 1-4m12 0 2-4m5 4 3-3','none','#ff6fb5',2.2)+crown,
   bear: face('#ae815c',roundEars('#926748'))+crown,
   crate:path('m6 20 14-6 15 5-2 15-13 3-13-4z','#e7aa59')+path('m5 18 15-5 16 5-1 5-15 4-15-5z',gold)+path('M12 16q0-18 8-13 8-5 8 13m-8 10v10'),
   sound:path('M5 16h7l9-8v24l-9-8H5z','#f3bc60')+path('M26 14q6 6 0 12m5-17q10 11 0 22','none',ink,2.8),

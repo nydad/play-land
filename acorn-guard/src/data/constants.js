@@ -180,7 +180,7 @@ export const SLOT = Object.freeze({
 // offset: the endless forest numbers its waves after the eight authored stages' 48 (as it always has), not after stage 20.
 export const ENDLESS = { money: 4000, barn: 100, offset: WAVES.slice(0, AUTHORED_STAGES).reduce((total, stage) => total + stage.length, 0), hpOffset: 8, buildTime: 25, bossEvery: 10, bossGrowth: 1.25,
   lapCount: 0.25, maxLaps: 12,
-  bosses: ['boar','moleking','crowking','kingbeetle','bear'], heal: 10, maxMultiplier: 1e9, maxRewardIndex: 1e9 };
+  bosses: ['boar','moleking','crowking','kingbeetle','bear','antking','frostfox','owl','hedgeking'], heal: 10, maxMultiplier: 1e9, maxRewardIndex: 1e9 };
 export const FLIGHT = { retarget: 3, life: 4, height: 1.8,
   shardMinR: 0.35, shardSpread: 1, shrapnelSplash: 1,
   speed: { pinecone: 22.1, rapid: 27.3, sniper: 58.5, chestnut: 16.9, mortar: 20.8, spike: 18.2,

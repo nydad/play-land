@@ -1,7 +1,7 @@
 import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName,tierOf} from '../data/enemies.js';
-import {CRUNCH,ENEMY_INTRO,TIPS} from '../data/text.js';
+import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,TIPS} from '../data/text.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
 import {icon} from './icons.js';
@@ -523,9 +523,14 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const id=b?.type || live.enemies.find(n=>n.id===e.id)?.type || CHAPTERS[live.chapter-1].boss;
         if(e.ability==='intro') {
           bossHud.start(e.id);clock.lap('boss');clock.force('hud');
-        } else if(e.ability==='roar' && stunBoss(id) && firstTime(e.id,'roar')) {
-          // v2.1: the crow king's screech and the king beetle's shock stop the towers near them. v3.1.2: so does the bear's roar.
+        } else if((e.ability==='roar' || e.ability==='acid' || e.ability==='thorns') && stunBoss(id) && firstTime(e.id,'roar')) {
+          // v2.1: the crow king's screech and the king beetle's shock stop the towers near them. v3.1.2: so does the bear's roar. v3.1.7: the ant king's acid and the hedgehog king's thorns.
           const [title,desc]=stunLine(id,live.chapter);
+          nextAbilityToast=performance.now()+6000;
+          enqueue(title,desc,id,'boss',{duration:2800,ttl:8000});
+        } else if(BOSS_PHASE[e.ability] && ENEMIES[id]?.ability && firstTime(e.id,e.ability)) {
+          // v3.1.7: the ant king's call, the fox's look-alikes, the owl's dark and night hunt, the hedgehog king's thorn rain.
+          const [title,desc]=BOSS_PHASE[e.ability](ENEMIES[id].ability);
           nextAbilityToast=performance.now()+6000;
           enqueue(title,desc,id,'boss',{duration:2800,ttl:8000});
         } else if(e.ability==='enrage' && id==='bear') {

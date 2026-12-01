@@ -1,0 +1,285 @@
+// 3.1.7 the four late leaders (docs/CONTENT-3.2.md section 6): 개미왕 antking, 서리 여우 frostfox, 수리부엉이 owl, 고슴도치 대왕 hedgeking.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { MAP } from '../src/data/map.js';
+import { WAVES } from '../src/data/waves.js';
+import { CHAPTERS } from '../src/data/chapters.js';
+import { TUNING } from '../src/data/tuning.js';
+import { ENEMIES } from '../src/data/enemies.js';
+import { BOSS_GIMMICK, BOSS_PHASE, ENEMY_COUNTERS, ENEMY_INTRO } from '../src/data/text.js';
+import { DT, FLIGHT, HERO } from '../src/data/constants.js';
+import { initWorld, sampleRoute } from '../src/sim/world.js';
+import { spawn, moveEnemies, abilities, darkened } from '../src/sim/enemies.js';
+import { hit, payload, act, select, areaHit } from '../src/sim/combat.js';
+import { deaths, leaks } from '../src/sim/economy.js';
+import { refresh } from '../src/sim/perks.js';
+import { towerMemory } from '../src/sim/towers.js';
+import { DISABLE_LOOK, lookOf } from '../src/view/disable-looks.js';
+import { makeBoss } from '../src/art/index.js';
+import { icon } from '../src/ui/icons.js';
+import { stunBoss, stunLine, towerWarning, towerDark } from '../src/ui/boss-hud.js';
+import { todo } from '../src/sim/todo.js';
+
+const ones = Array(CHAPTERS.length).fill(1);
+function arena(chapter = 9) {
+  const c = { data: { MAP, WAVES, CHAPTERS, TUNING: { ...TUNING, chapterHpMul: ones, bossHpMul: ones, coinMul: ones, speedMul: ones } }, foot: MAP.footprint,
+    rng: 1, nextId: 1, tick: 0, revision: 0, seen: new Set(), mob: new WeakMap(), coinMem: new WeakMap(), shotMem: new WeakMap(),
+    towerMem: new WeakMap(), events: [], deaths: [], killWindow: [], lastMultiKillTick: null, heroCooldown: 0, pickT: 0, streak: 0, autoCarry: 0,
+    emit(type, fields) { this.events.push({ type, ...fields }); }, phase() {} };
+  c.s = { t: 0, chapter, mode: 'story', difficulty: 'normal', run: { seenElite: false }, money: 0, wave: { latest: 1, hpMul: 1, running: [] },
+    fever: { gauge: 0, t: 0 }, crates: [], hero: { x: 0, z: 12, level: 1, xp: 0, ult: 0, casting: 0, throwT: 0 }, perks: { owned: [] }, bosses: [],
+    barn: { hp: 100, maxHp: 100, x: 0, z: 0 },
+    towers: [], projectiles: [], coins: [], enemies: [], openPaths: ['N', 'E', 'W', 'S'], traps: [], logs: [], pools: [],
+    stats: { dmgDealt: 0, kills: 0, leaks: 0, combo: 0, bestCombo: 0, stolen: 0, collected: 0, autoCollected: 0, chapterStats: { kills: 0, dmgDealt: 0, collected: 0 } } };
+  initWorld(c); refresh(c); c.waveById.set(1, { alive: 0, mod: null, globalIndex: 1 });
+  return c;
+}
+function tower(c, type, x, z) {
+  const t = { id: c.nextId++, plotId: 'unit', type, level: 1, stars: 0, branch: null, x, z, range: 12, targetMode: 'first', cheered: false,
+    fireT: 0, buildT: 0, kills: 0, dmgDealt: 0, stunned: 0, disabled: 0, overdrive: 0, wakeDwell: 0, beams: [] };
+  c.s.towers.push(t); c.towerById.set(t.id, t); return t;
+}
+const tick = (c, n = 1) => { for (let i = 0; i < n; i++) { c.tick++; moveEnemies(c); abilities(c); } };
+const seconds = (c, s) => tick(c, Math.round(s / DT));
+const until = (c, test, limit = 40) => { for (let i = 0; i < limit / DT; i++) { if (test()) return i * DT; tick(c); } return -1; };
+function leader(type, chapter = 9, d = 20, path = 'N') {
+  const c = arena(chapter), e = spawn(c, type, path, 1, false, d), m = c.mob.get(e);
+  return { c, e, m, hud: c.s.bosses[0] };
+}
+const strike = (c, e, dmg, dtype = 'phys') => {
+  const hp = e.hp;
+  hit(c, e, payload(c, 'hero', 'hero', null, dmg, dtype, true, 'hero'), e.x, e.z);
+  return hp - e.hp;
+};
+const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, a + ' ≠ ' + b);
+const events = (c, type) => c.events.filter(e => e.type === type);
+const queued = (c, path, type) => { let n = 0; for (let g = c.waveById.get(1).reinforcements?.get(path)?.head; g; g = g.next) if (g.type === type) n += g.count; return n; };
+
+test('개미왕: squads of four every 7 s, ants near it run 25% faster and take 20% less, acid on the two nearest towers, a call at half health', () => {
+  const { c, e, hud } = leader('antking');
+  const a = ENEMIES.antking.ability;
+  assert.deepEqual([e.armor, e.flying, e.boss, hud.phase], [10, false, true, 0]);
+  const close = spawn(c, 'ant', 'N', 1, false, 22), far = spawn(c, 'ant', 'N', 1, false, 60);
+  close.hp = close.maxHp = far.hp = far.maxHp = 1e9; close.shield = far.shield = false;
+  tick(c);
+  assert.ok(c.mob.get(close).pher > 0 && !(c.mob.get(far).pher > 0), 'only the ants within ' + a.aura + ' m are boosted');
+  const d = [close.d, far.d]; tick(c, 12);
+  near((close.d - d[0]) / (far.d - d[1]), a.auraSpeed, 0.02);
+  near(strike(c, close, 1e5) / strike(c, far, 1e5), a.auraGuard, 0.01);
+  // Squads: soldier ants, a queue of four at its own burrow every 7 s.
+  seconds(c, a.summonEvery - c.tick * DT + 0.1);
+  assert.equal(queued(c, 'N', 'soldierAnt'), a.count);
+  // Acid: the two nearest towers (within acidRadius) are marked acidEvery-warn into the cycle and stop for `stun` s at acidEvery.
+  const t1 = tower(c, 'sling', e.x + 3, e.z), t2 = tower(c, 'sling', e.x + 6, e.z), t3 = tower(c, 'sling', e.x + 9, e.z), t4 = tower(c, 'sling', e.x + 40, e.z);
+  const at = until(c, () => hud.burial, 20);
+  assert.ok(at > 0, 'a warning comes');
+  assert.deepEqual(new Set(hud.burial.towerIds), new Set([t1.id, t2.id]));
+  near(hud.burial.remaining, a.warn, 2 * DT);
+  assert.ok([t1, t2, t3, t4].every(t => !t.stunned));
+  assert.ok(until(c, () => !hud.burial, 5) >= 0);
+  assert.deepEqual([t1.stunned, t2.stunned, t3.stunned, t4.stunned], [a.stun, a.stun, 0, 0]);
+  const stuns = events(c, 'stun');
+  assert.deepEqual([stuns.length, stuns[0].by, stuns[0].dur], [1, e.id, a.stun]);
+  assert.equal(events(c, 'bossAbility').at(-1).ability, 'acid');
+  // Half health: every open burrow sends callCount ants (once).
+  e.hp = e.maxHp * a.callAt + 1;
+  strike(c, e, 1000, 'blast');
+  assert.equal(hud.phase, 1);
+  for (const path of ['N', 'E', 'W', 'S']) assert.equal(queued(c, path, 'ant'), a.callCount, path);
+  assert.equal(events(c, 'queenCall').length, 1);
+  strike(c, e, 1000, 'blast');
+  assert.equal(queued(c, 'E', 'ant'), a.callCount, 'the call comes once');
+});
+
+test('서리 여우: it crouches on a frost mark and leaps 6 m, freezes the three nearest towers, and at half health two look-alikes join it', () => {
+  const { c, e, m, hud } = leader('frostfox', 11, 12, 'E');
+  const a = ENEMIES.frostfox.ability;
+  assert.equal(until(c, () => hud.blink, 20) > 9, true, 'the first crouch comes blinkEvery s in');
+  const from = e.d, mark = { ...hud.blink };
+  near(hud.blink.remaining, a.blinkWarn, 2 * DT);
+  const target = sampleRoute(c.paths.get('E'), from + a.blinkDist, {});
+  near(mark.x, target.x, 1e-6); near(mark.z, target.z, 1e-6);
+  seconds(c, a.blinkWarn - 3 * DT);
+  assert.equal(e.d, from, 'it stands still while it crouches');
+  assert.ok(until(c, () => !hud.blink, 3) >= 0);
+  near(e.d - from, a.blinkDist, 1e-6);
+  const blink = events(c, 'blink')[0];
+  assert.ok(blink && Math.hypot(blink.x - mark.x, blink.z - mark.z) < 1e-6 && Math.hypot(blink.fromX - blink.x, blink.fromZ - blink.z) > 4);
+  // Freeze: the three nearest within `radius` (the fourth is out of reach of the burial rule and of the fox), disabled `disable` s.
+  const near_ = [tower(c, 'sling', e.x + 3, e.z), tower(c, 'sling', e.x + 5, e.z), tower(c, 'sling', e.x - 5, e.z), tower(c, 'sling', e.x + 7, e.z), tower(c, 'sling', e.x + 40, e.z)];
+  assert.ok(until(c, () => hud.burial, 30) >= 0);
+  assert.deepEqual(new Set(hud.burial.towerIds), new Set(near_.slice(0, 3).map(t => t.id)));
+  assert.ok(until(c, () => !hud.burial, 5) >= 0);
+  assert.deepEqual(near_.map(t => t.disabled), [a.disable, a.disable, a.disable, 0, 0]);
+  const disables = events(c, 'disable');
+  assert.deepEqual([disables.length, disables[0].by, disables[0].dur], [3, e.id, a.disable]);
+  // Half health: two look-alikes with 15% of its health that do not bite, pay nothing and carry no HUD.
+  e.hp = e.maxHp * a.cloneAt + 1;
+  strike(c, e, 1000, 'blast');
+  const twins = c.s.enemies.filter(x => x.decoy);
+  assert.equal(twins.length, a.clones);
+  assert.equal(hud.phase, 1);
+  assert.equal(c.s.bosses.length, 1, 'the HUD names the real one only');
+  // The twins stand clear of the fox (its rig is about 4 m long, so closer ones would read as one smeared fox): one behind, one ahead.
+  const gaps = twins.map(x => x.d - e.d).sort((p, q) => p - q);
+  assert.ok(gaps[0] <= -3.5 && gaps.at(-1) >= 3.5, 'the look-alikes are at least 3.5 m from the fox: ' + gaps);
+  for (const twin of twins) {
+    near(twin.maxHp / e.maxHp, a.cloneHp, 1e-9);
+    assert.ok(twin.boss && twin.type === 'frostfox' && c.mob.get(twin).decoy === true && c.mob.get(twin).hud === null);
+    assert.equal(Object.hasOwn(e, 'decoy'), false, 'the real fox carries no flag');
+  }
+  assert.ok(events(c, 'spawn').filter(x => x.decoy).every(x => x.boss === false && x.origin === 'decoy'));
+  const before = { money: c.s.money, kills: c.s.stats.kills, rng: c.rng };
+  twins[0].hp = 0; c.deaths.push(twins[0]); deaths(c);
+  assert.equal(c.s.bosses.length, 1, 'a look-alike dying does not take the real fox off the HUD');
+  assert.deepEqual({ money: c.s.money, kills: c.s.stats.kills, rng: c.rng }, before);
+  assert.ok(events(c, 'kill').at(-1).decoy && events(c, 'kill').at(-1).value === 0);
+  twins[1].d = c.paths.get('E').length; c.s.enemies = c.s.enemies.filter(x => x !== twins[0]);
+  const barn = c.s.barn.hp, leaksBefore = c.s.stats.leaks;
+  assert.equal(leaks(c), false);
+  assert.deepEqual([c.s.barn.hp, c.s.stats.leaks, events(c, 'decoyGone').length, c.s.bosses.length], [barn, leaksBefore, 1, 1]);
+  assert.ok(!c.s.enemies.includes(twins[1]));
+});
+
+test('수리부엉이: a dark circle halves the reach of the towers inside it, it calls crows, and its night hunt takes it out of reach of everything that does not aim at the sky', () => {
+  const { c, e, m, hud } = leader('owl', 10, 20, 'W');
+  const a = ENEMIES.owl.ability;
+  assert.deepEqual([e.flying, e.y, hud.phase], [true, FLIGHT.height, 0]);
+  e.frozen = 1e9;   // it hovers where it is: the circle falls on the tower nearest its place
+  // Cannons see no flier, so what they aim at is the mouse and not the owl.
+  const t1 = tower(c, 'cannon', e.x + 3, e.z), t2 = tower(c, 'cannon', e.x + 16, e.z), pad = tower(c, 'trap', e.x + 4, e.z);
+  const mouse = spawn(c, 'mouse', 'W', 1, false, 5);
+  mouse.hp = mouse.maxHp = 1e9; mouse.frozen = 1e9; mouse.shield = false;
+  Object.assign(mouse, { x: t1.x + t1.range * 0.7, z: t1.z });
+  c.grid.add(mouse);
+  const reach = t1.range;
+  assert.ok(until(c, () => hud.darkness?.length, 30) >= a.darkEvery - 1, 'the first circle after darkEvery s');
+  const zone = hud.darkness[0];
+  assert.deepEqual([zone.x, zone.z, zone.r], [t1.x, t1.z, a.darkRadius], 'it falls on the tower nearest the owl');
+  near(zone.remaining, a.warn, 2 * DT);
+  assert.ok(!darkened(c, t1), 'not before it falls');
+  assert.equal(towerWarning(c.s.bosses, t1), zone, 'the UI warns the tower inside');
+  assert.ok(until(c, () => zone.remaining <= 0, 3) >= 0);
+  assert.deepEqual([darkened(c, t1), darkened(c, t2), darkened(c, pad)], [true, false, true]);
+  assert.equal(towerDark(c.s.bosses, t1), zone);
+  // Inside, the sling's reach is cut to darkReach of its range for the tick only; the mouse at 0.7 of it is out of the dark tower's reach.
+  towerMemory(c, t1).cooldown = 0; act(c);
+  assert.equal(t1.targetId, null, 'a dark tower does not see what stands at 70% of its reach');
+  assert.equal(t1.range, reach, 'and its reach is back after the tick');
+  towerMemory(c, t2).cooldown = 0; t2.x = mouse.x + 2; t2.z = mouse.z; act(c);
+  assert.equal(t2.targetId, mouse.id, 'a tower outside sees it');
+  // The circle lifts by itself after darkDur s (and the owl alone casts it: it goes when the owl goes).
+  assert.ok(until(c, () => !hud.darkness.length, 9) >= 0);
+  near(c.tick * DT >= a.darkEvery + a.warn + a.darkDur - 0.2 ? 1 : 0, 1);
+  assert.ok(!darkened(c, t1));
+  towerMemory(c, t1).cooldown = 0; act(c);
+  assert.equal(t1.targetId, mouse.id, 'full reach again');
+  assert.ok(queued(c, 'W', 'crow') >= a.count, 'crows were called');
+  // Night hunt: from half health, huntDur s, fast, up high, only the towers that aim at the sky.
+  e.frozen = 0;
+  const walked = e.d; tick(c, 30);
+  const pace = (e.d - walked) / 30;
+  e.hp = e.maxHp * a.huntAt + 1;
+  strike(c, e, 1000, 'blast');
+  assert.equal(hud.phase, 1);
+  tick(c, 1);
+  assert.equal(e.high, true);
+  const plain = e.d; tick(c, 30);
+  assert.ok(e.y > FLIGHT.height * 1.5, 'it climbs: ' + e.y);
+  near((e.d - plain) / 30 / pace, a.speedMul, 0.05);
+  Object.assign(c.s.hero, { x: e.x, z: e.z });
+  const only = x => x === e;
+  assert.equal(select(c, c.s.hero, HERO.range, 'first', true, 0, only), null, 'the hero cannot throw at it');
+  Object.assign(t1, { x: e.x + 2, z: e.z });
+  assert.equal(select(c, t1, 12, 'first', true, 0, only), e, 'a tower that aims at the sky still finds it');
+  const hp = e.hp;
+  areaHit(c, e.x, e.z, { ...payload(c, 'hero', 'hero', null, 1e4, 'blast', true, 'ult'), splash: 6 }, 'ultCone', true);
+  assert.equal(e.hp, hp, 'the ultimate does not reach it either');
+  assert.ok(until(c, () => e.high === false, 8) >= 0, 'the hunt ends');
+  Object.assign(c.s.hero, { x: e.x, z: e.z });
+  assert.equal(select(c, c.s.hero, HERO.range, 'first', true, 0, only), e, 'and the hero can again');
+  assert.ok(until(c, () => e.high === true, 25) >= 0, 'and comes round again');
+  near(e.y <= FLIGHT.height * 1.9 + 1e-9 ? 1 : 0, 1);
+});
+
+test('고슴도치 대왕: it curls for 3 s at double pace (only lightning gets through), then thorns stop the three nearest towers 4 s; at half health 5 s and five towers', () => {
+  const { c, e, m, hud } = leader('hedgeking', 12, 15);
+  const a = ENEMIES.hedgeking.ability;
+  const towers = [3, 4.5, 6, 7.5, 9, 10.5, 40].map(dx => tower(c, 'sling', e.x + dx, e.z));
+  e.hp = e.maxHp = 1e12;
+  const walk = n => { const d = e.d; tick(c, n); return e.d - d; };
+  const normal = walk(30);
+  assert.ok(until(c, () => m.curl, 20) >= 0);
+  assert.equal(e.ability, 'curl');
+  const curled = walk(30);
+  near(curled / normal, a.speedMul, 0.03);
+  const phys = strike(c, e, 1e6, 'phys'), elec = strike(c, e, 1e6, 'elec');
+  e.frozen = 1e9;   // the thorns mark the towers nearest where it stands
+  assert.ok(phys / elec < 0.3 && phys / elec > 0.15, 'a curled hedgehog king takes ~20% of everything but lightning: ' + phys / elec);
+  // The thorns: marked warn s before the unrolling, stun at it.
+  assert.ok(until(c, () => hud.burial, 5) >= 0);
+  assert.equal(hud.burial.towerIds.length, a.thorns);
+  const nearest = towers.slice().sort((p, q) => (p.x - e.x) ** 2 + (p.z - e.z) ** 2 - (q.x - e.x) ** 2 - (q.z - e.z) ** 2).slice(0, 3);
+  assert.deepEqual(new Set(hud.burial.towerIds), new Set(nearest.map(t => t.id)));
+  assert.ok(until(c, () => !m.curl, 5) >= 0);
+  assert.deepEqual(towers.map(t => t.stunned > 0), towers.map(t => nearest.includes(t)));
+  assert.ok(nearest.every(t => t.stunned === a.stun));
+  assert.equal(events(c, 'stun').at(-1).by, e.id);
+  near(c.tick * DT, a.curlEvery + a.curl, 0.2);
+  const uncurled = strike(c, e, 1e6, 'phys');
+  assert.ok(uncurled / elec > 0.9, 'unrolled it takes full damage');
+  // Thorn rain.
+  e.hp = e.maxHp * a.rainAt + 1;
+  strike(c, e, 1000, 'blast');
+  assert.equal(hud.phase, 1);
+  for (const t of towers) t.stunned = 0;
+  e.frozen = 1e9;
+  assert.ok(until(c, () => m.curl, 30) >= 0);
+  const start = c.tick;
+  assert.ok(until(c, () => hud.burial, 8) >= 0);
+  assert.equal(hud.burial.towerIds.length, a.thorns2);
+  assert.ok(until(c, () => !m.curl, 8) >= 0);
+  near((c.tick - start) * DT, a.curl2, 0.2);
+  assert.equal(towers.filter(t => t.stunned > 0).length, a.thorns2);
+});
+
+test('a rig, an icon, the words and the disable colours exist for every new leader, and every ability they cast is something the view and the sound know', () => {
+  const casts = ['', 'roar', 'acid', 'call', 'summon', 'thorns', 'rain', 'freeze', 'clone', 'dark', 'hunt', 'curl', 'crouch', 'blink'];
+  for (const id of ['antking', 'frostfox', 'owl', 'hedgeking']) {
+    const rig = makeBoss(id);
+    assert.ok(rig.parts.head && rig.parts.body, id);
+    let meshes = 0; rig.root.traverse(n => { if (n.isMesh) meshes++; });
+    assert.ok(meshes >= 1 && meshes <= 5, id + ' budget');
+    for (const ability of casts) rig.update(DT, { speed: 1, ability, abilityT: 1, flying: id === 'owl', t: 3 });
+    assert.notEqual(icon(id), icon('acorn'), id + ' icon');
+    assert.ok(ENEMY_INTRO[id] && ENEMY_COUNTERS[id]?.length && BOSS_GIMMICK[id](ENEMIES[id].ability).length > 20, id + ' words');
+    assert.ok(lookOf(id, 'stun'), id + ' colour');
+  }
+  // Each ability name the sim emits has a sound, and the shaking ones a ring.
+  const audio = readFileSync(new URL('../src/audio/index.js', import.meta.url), 'utf8'), feel = readFileSync(new URL('../src/view/feel.js', import.meta.url), 'utf8');
+  const emitted = new Set(readFileSync(new URL('../src/sim/enemies.js', import.meta.url), 'utf8').matchAll(/bossEvent\(c,e,'(\w+)'|stunMarked\(c,e,hud,a\.stun,'(\w+)'/g));
+  const names = [...emitted].map(m => m[1] ?? m[2]);
+  for (const name of ['acid', 'thorns', 'call', 'rain', 'clone', 'crouch', 'blink', 'freeze', 'dark', 'hunt', 'curl']) {
+    assert.ok(names.includes(name), 'the sim emits ' + name);
+    assert.ok(new RegExp('\\b' + name + ': ').test(audio.slice(audio.indexOf('const BOSS'), audio.indexOf('const STATUS'))), 'sound for ' + name);
+  }
+  for (const name of ['acid', 'thorns', 'call', 'rain', 'blink', 'freeze', 'hunt']) assert.ok(feel.includes("'" + name + "'"), 'shake for ' + name);
+  assert.ok(Object.keys(BOSS_PHASE).every(k => names.includes(k)));
+  // The toast of acid and thorns names what lands on which towers; the owl's circle warns before it falls.
+  assert.ok(stunBoss('antking') && stunBoss('hedgeking') && !stunBoss('owl') && !stunBoss('frostfox'));
+  assert.ok(stunLine('antking', 9)[1].includes('부식') && stunLine('hedgeking', 12)[1].includes('찔려'));
+  assert.deepEqual(Object.keys(DISABLE_LOOK).filter(k => ['antking', 'frostfox', 'owl', 'hedgeking'].includes(k)), ['antking', 'frostfox', 'owl', 'hedgeking']);
+});
+
+test('the hint for a stopped tower names its boss, and names neither while a mole king and a frost fox are both alive', () => {
+  const c = arena(11);
+  Object.assign(c.s, { phase: 'wave', unlocked: ['sling'] }); c.s.wave.preview = [];
+  tower(c, 'sling', 10, 10).disabled = 3;
+  const mole = spawn(c, 'moleking', 'E', 1, false, 20), fox = spawn(c, 'frostfox', 'N', 1, false, 20);
+  const hint = bosses => { c.s.bosses = bosses; c.todoLines = []; return todo(c).join(' / '); };
+  assert.ok(hint([c.mob.get(mole).hud]).includes('두더지 왕이 초소를'));
+  assert.ok(hint([c.mob.get(fox).hud]).includes('서리 여우가 초소를'));
+  const both = hint([c.mob.get(mole).hud, c.mob.get(fox).hud]);
+  assert.ok(both.includes('초소가 멈췄어요! 곁에 가서 깨워요') && !both.includes('두더지') && !both.includes('서리 여우'), both);
+});

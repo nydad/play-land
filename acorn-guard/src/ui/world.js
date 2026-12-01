@@ -1,4 +1,4 @@
-import { towerWarning } from './boss-hud.js';
+import { towerWarning, towerDark } from './boss-hud.js';
 import { MAP } from '../data/map.js';
 import { FOOTPRINT, HILL } from '../data/constants.js';
 import { roadColor, roadsInPlay, SHARED_TINT } from '../data/road-cues.js';
@@ -9,7 +9,7 @@ import { el,visible,flag,label } from './dom.js';
 import { mapBackground, road } from './minimap-background.js';
 import { makePointers, measureKeepOut, edgeSpot } from './pointers.js';
 import { makePan } from './pan.js';
-import { DisableBook } from '../view/disable-looks.js';
+import { DisableBook, lookOf } from '../view/disable-looks.js';
 import { AWAKEN_AT, AWAKEN_NAME, awakenTier } from '../data/abilities.js';
 
 // A tower's own dot on the map and its outline (map metres): the boss-colour mark behind it has to reach past both.
@@ -230,6 +230,13 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
         // v3.1.2: the bubble over a stopped tower is its boss's colour and says what to do.
         const look=book.stateOf(t);
         targets.push({obj:t,art:'warn',y:3,near:(t.x-s.hero.x)**2+(t.z-s.hero.z)**2<=196,look,caption:look.fix});
+      } else if(t.type!=='trap') {
+        // v3.1.7 the owl's dark circle: the tower works, at half its reach, until the dark lifts by itself.
+        const dark=towerDark(s.bosses,t);
+        if(dark) {
+          const look=lookOf('owl','dark');
+          targets.push({obj:t,art:'warn',y:3,near:(t.x-s.hero.x)**2+(t.z-s.hero.z)**2<=196,look,caption:'사거리 절반 · '+Math.max(1,Math.ceil(dark.left-1e-9))+'초'});
+        }
       }
     }
     for(const p of s.plots) {

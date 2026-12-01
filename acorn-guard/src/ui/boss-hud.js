@@ -20,7 +20,8 @@ export function makeBossHud(banner,pill) {
     for(const b of s.bosses) {
       if(!largest || b.maxHp>largest.maxHp) largest=b;
       const burial=b.burial?.towerIds.some(id=>s.towers.some(t=>t.id===id)) ? b.burial : null;
-      const stun=b.stunWarnings?.[0];
+      let stun=b.stunWarnings?.[0];
+      for(const z of b.darkness??[]) if(z.remaining>0 && (!stun || z.remaining<stun.remaining)) stun=z;
       const next=stun && (!burial || stun.remaining<burial.remaining) ? stun : burial;
       if(next && (!warning || next.remaining<warning.remaining)) { warned=b; warning=next; }
     }
@@ -31,9 +32,11 @@ export function makeBossHud(banner,pill) {
     const who=ENEMIES[boss.type].name;
     if(last!==boss.type) {last=boss.type;banner.firstChild.innerHTML=icon(last);label(title,who);}
     // v3.1.2: the banner wears the colour of what the boss is about to do (its stun circle, or the burial it marked).
-    const burying=warned && warning===boss.burial, look=lookOf(boss.type,burying?'bury':'stun');
+    const burying=warned && warning===boss.burial, look=lookOf(boss.type,burying?'bury':warning?.left!==undefined?'dark':'stun');
     if(accent!==look.css) {accent=look.css;banner.style.setProperty('--boss-color',look.css);}
-    if(prominent) label(rule,warned ? (burying?'표시된 '+look.name+' 초소 곁으로!':look.name+' 원 안의 초소가 '+look.verb+'!')+' · '+Math.max(1,Math.ceil(warning.remaining-1e-9))+'초 남았어요' :
+    // v3.1.7: a boss whose marks stop the tower (the ant king's acid, the hedgehog king's thorns) says what lands, not where to stand.
+    const sting=burying && !DISABLE_LOOK[boss.type]?.bury, dark=warning?.left!==undefined;
+    if(prominent) label(rule,warned ? (sting?'표시된 '+look.name+' 초소가 '+look.verb+'!':burying?'표시된 '+look.name+' 초소 곁으로!':look.name+' 원 안의 초소가 '+look.verb+'!')+' · '+Math.max(1,Math.ceil(warning.remaining-1e-9))+'초 남았어요' :
       boss.type==='bear'?STORY.bearRule:STORY.bossRule);
     label(name,who+(s.bosses.length>1?' ×'+s.bosses.length:''));
     bar(hp,boss.hp/boss.maxHp);bar(meter,boss.hp/boss.maxHp);
@@ -56,8 +59,19 @@ export function towerWarning(bosses,t) {
     for(const w of boss.stunWarnings??[]) {
       if((t.x-w.x)**2+(t.z-w.z)**2<=w.r*w.r && (!next || w.remaining<next.remaining)) next=w;
     }
+    // v3.1.7 the owl's circle before it falls.
+    for(const z of boss.darkness??[]) {
+      if(z.remaining>0 && (t.x-z.x)**2+(t.z-z.z)**2<=z.r*z.r && (!next || z.remaining<next.remaining)) next=z;
+    }
   }
   return next;
+}
+// The owl's dark circle a tower stands in now (it still shoots, at half its reach), or null.
+export function towerDark(bosses,t) {
+  for(const boss of bosses) for(const z of boss.darkness??[]) {
+    if(z.remaining<=0 && z.left>0 && (t.x-z.x)**2+(t.z-z.z)**2<=z.r*z.r) return z;
+  }
+  return null;
 }
 
 // v2.1 boss gimmicks that stop towers, said the first time in each fight. v3.1.2: the line names the colour of the towers
@@ -66,6 +80,7 @@ export function towerWarning(bosses,t) {
 export const stunBoss=id=>!!(ENEMIES[id]?.ability?.stun && DISABLE_LOOK[id]?.stun);
 export function stunLine(id,chapter) {
   const a=ENEMIES[id].ability, look=lookOf(id,'stun'), radius=a.roarRadius ?? a.screechRadius ?? a.shock;
-  return [look.title,(radius ? radius+'m 안 ' : '')+look.name+' 초소가 '+a.stun+'초 멈춰요 · 곁에 가서 깨워요'+
-    (chapter>=SKILL_CHAPTER.rally ? ' · 응원 나팔은 모두 깨워요' : '')];
+  // The ant king's acid and the hedgehog king's thorns hit marked towers, not a circle: the line says what the mark does.
+  const body=radius ? radius+'m 안 '+look.name+' 초소가 '+a.stun+'초 멈춰요 · 곁에 가서 깨워요' : '표시된 '+look.name+' 초소가 '+a.stun+'초 '+look.verb+' · '+look.fix;
+  return [look.title,body+(chapter>=SKILL_CHAPTER.rally ? ' · 응원 나팔은 모두 깨워요' : '')];
 }

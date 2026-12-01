@@ -42,7 +42,7 @@ function randomSpec(c,k) {
   const air=c.data.MAP.paths.filter(p=>p.air), ground=c.data.MAP.paths.filter(p=>!p.air);
   const groups=[], difficulty=Math.min(150,k), n=Math.min(12,3+Math.floor(k/4));
   function route(enemy) {
-    const paths=(enemy==='crow'||enemy==='crowking')&&air.length?air:ground;
+    const paths=(enemy==='crow'||enemy==='crowking'||enemy==='owl')&&air.length?air:ground;
     return paths[Math.floor(random(stream)*paths.length)].id;
   }
   if (k%ENDLESS.bossEvery===0) {

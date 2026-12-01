@@ -102,7 +102,9 @@ function damage(c,b,e,amount,dot=false) {
   const prey=dot ? 1 : preyMul(e,b.hunt,e.group.animal.boss);
   const rolling=e.group.animal.ability;
   const roll=e.type==='hedgehog' && e.age>=rolling.interval && e.age%rolling.interval<rolling.duration;
-  const raw=amount*matchupOf(e,type)*prey*(roll?table.rolling:1)*(1+b.melt+
+  // v3.1.7: the hedgehog king keeps a curl every curlEvery s (from the first one at that age); only lightning goes through it.
+  const curled=e.type==='hedgeking' && type!=='elec' && e.age>=rolling.curlEvery && e.age%rolling.curlEvery<rolling.curl;
+  const raw=amount*matchupOf(e,type)*prey*(roll?table.rolling:1)*(curled?rolling.curlGuard:1)*(1+b.melt+
     (e.group.animal.boss?(c.special.bossHunter??0)*PERK_RULE.bossHunter:0));
   const armor=e.armor*(1-b.armorPierce)*table.armor;
   const net=x=>Math.min(e.hp,Math.max(x*table.floor,x-armor));

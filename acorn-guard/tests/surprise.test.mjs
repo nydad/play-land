@@ -413,10 +413,10 @@ test('the ambush takes its bodies out of the schedule: the same count, one stapl
   assert.equal(plan.path, quiet);
   // A tenth of the wave or so: about AMBUSH.hp of its health (never more than the staple's late bodies allow).
   const total = before.reduce((n, s) => n + price(s), 0), took = moved.reduce((n, s) => n + price(s), 0);
-  assert.ok(took >= Math.min(AMBUSH.hp * total * 0.9, AMBUSH.minCount * 0.0) && took < AMBUSH.hp * total * 2.2, 'a modest burst: ' + (took / total).toFixed(3));
+  assert.ok((took >= AMBUSH.hp * total * 0.9 || plan.count === AMBUSH.minCount) && took < AMBUSH.hp * total * 2.2, 'a modest burst: ' + (took / total).toFixed(3));
   const span = Math.max(...before.map(s => s.at));
   assert.ok(plan.at >= AMBUSH.min - 1e-9, 'no sooner than ' + AMBUSH.min + ' s');
-  assert.ok(plan.at <= Math.max(AMBUSH.min, span * AMBUSH.to) + 1e-9 && plan.at >= Math.min(span * AMBUSH.from, plan.at), 'between 40% and 60% of the schedule');
+  assert.ok(plan.at <= Math.max(AMBUSH.min, span * AMBUSH.to) + 1e-9 && plan.at >= Math.max(AMBUSH.min, span * AMBUSH.from) - 1e-9, 'between 40% and 60% of the schedule');
   assert.ok(Math.abs(plan.warnAt - (plan.at - AMBUSH.warn)) < 1e-9 && plan.warnAt >= 3 - 1e-9, 'at least three seconds of telegraph');
   const times = moved.map(s => s.at);
   assert.ok(times.every((t, i) => !i || Math.abs(t - times[i - 1] - AMBUSH.gap) < 1e-9), 'spaced AMBUSH.gap apart');

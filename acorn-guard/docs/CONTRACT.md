@@ -257,7 +257,7 @@ Every event has `type`. Positions are world meters. Order inside a batch = order
 | `reject` | `cmd, reason` (when a command was rejected — UI shows the right toast) |
 | `rush` | `id` — once, when an animal starts its barn rush (§20.5) |
 | `honey` | `x, z, r, hits, boss, effective` (§20.16, D11) |
-| `heroEvolve` | `stage` (1–4, §20.17). 3.1.3: the view bursts stars and the hero pops its new look (§8); the UI toast says what the hero now wears (`src/ui/hero-looks.js`) |
+| `heroEvolve` | `stage` (1–4, §20.17). 3.1.3: the view bursts stars and the hero pops its new look (§8); the UI has no case of its own for it: the `levelUp` of that level picks it (the evolution whose `evolveAt` level it is) and makes its toast, the new look as the title and the level's gain on the second line (`src/ui/hero-looks.js`) |
 
 ## 7. Commands (`sim.cmd({ type, … })`)
 

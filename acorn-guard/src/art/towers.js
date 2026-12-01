@@ -271,6 +271,22 @@ function buildTower(type,level,branch,rigidParts) {
     oval(p,P.gold,-.58,h,-.24,.063,.067,.064,7,4,MAT.amber);
     hoop(p,P.gold,0,.038,0,.59,.039,MAT.metal);
   }
+  // 3.1.5 awakening (data/abilities.js): a Lv5 tower carries two hidden joints of gold trim, shown by the update's `awaken` tier (1:
+  // 각성 the first ring, 2: 각성 II the second as well). Gold metal and amber gems only: the same materials as the rest of the
+  // tower, so they cost no draw call and no new material, only a few triangles.
+  if(level===5){
+    const r=.83,first=joint(model,'awaken1',0,0,0),second=joint(model,'awaken2',0,0,0);
+    hoop(first,P.gold,0,.07,0,r*1.2,.05,MAT.metal);
+    for(let i=0;i<6;i++){
+      const a=i*TAU/6+.26;
+      oval(first,i%2?P.cream:P.gold,Math.cos(a)*r*1.2,.1,Math.sin(a)*r*1.2,.085,.075,.085,7,4,MAT.amber);
+    }
+    hoop(second,P.gold,0,.09,0,r*1.5,.045,MAT.metal);
+    for(let i=0;i<8;i++){
+      const a=i*TAU/8;
+      oval(second,P.gold,Math.cos(a)*r*1.5,.12,Math.sin(a)*r*1.5,.07,.1,.07,7,4,MAT.amber);
+    }
+  }
   bake(root,true);
   const lights=[];
   recoil.traverse(o=>{
@@ -287,16 +303,26 @@ function buildTower(type,level,branch,rigidParts) {
     lamp.add(mesh);mesh.position.set(0,0,0);
   });
   pack(root,[parts.head],rigidParts);
+  for(const name of ['awaken1','awaken2']){
+    const trim=root.getObjectByName(name);
+    if(trim){trim.visible=false;trim.scale.setScalar(0);}
+  }
   return {root,parts};
 }
 export function makeTower(type,level=1,branch=null,rigidParts=false) {
   const {root,parts}=instance(['tower',type,level,level>3?branch:'',rigidParts].join(':'),()=>buildTower(type,level,branch,rigidParts));
   const p=root.getObjectByName('frame'),recoil=parts.head.getObjectByName('recoil'),rest=p.position.y;
-  const lamps=[];
+  const lamps=[],trims=[root.getObjectByName('awaken1'),root.getObjectByName('awaken2')];
   recoil.traverse(o=>{if(/^lamp\d+$/.test(o.name)) lamps.push(o);});
   let clock=0;
-  return {root,parts,update(dt,{yaw=0,fireT=Infinity,active=false,stunned=0,disabled=0,heat=0,t}={}){
+  return {root,parts,update(dt,{yaw=0,fireT=Infinity,active=false,stunned=0,disabled=0,heat=0,awaken=0,t}={}){
     clock=t??clock+dt;
+    // Gold trim by tier (0 none, 1 the first ring, 2 both); only Lv5 towers have the joints.
+    for(let i=0;i<2;i++) if(trims[i]){
+      const on=awaken>i;
+      trims[i].visible=on;
+      trims[i].scale.setScalar(on?1:0);
+    }
     const kick=Math.max(0,1-fireT/.20)**2;
     parts.head.rotation.y=yaw;
     // A buried tower leans and sinks into its mound. The icons over a stopped tower are the view's (view/disable-marks.js).

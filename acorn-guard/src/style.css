@@ -1108,3 +1108,17 @@ html, body {
 @media (prefers-reduced-motion:reduce) {
   .ag-slot.landed,.ag-slot.jackpot,.ag-slot::before,.ag-alert.crate,.ag-pin.crate > span {animation:none !important;}
 }
+/* 3.1.5 tower awakening (각성): the tray's gold line, the star-roll card's gold frame */
+.ag-awaken {display:flex;flex-direction:column;gap:1px;line-height:1.2;font-size:11px;color:#6d5a2a;}
+.ag-awaken > small {font-size:11px;color:#6d5a2a;white-space:normal;word-break:keep-all;}
+.ag-awaken > b {display:inline-block;align-self:flex-start;padding:1px 6px;border-radius:6px;border:1px solid #d4a63a;background:linear-gradient(#fff2c0,#ffd96b);color:#5a3f06;font-size:11px;}
+.ag-awaken.on > small {color:#5a4a1d;}
+/* A short landscape tray scrolls: the awakening line (the ability now, or the next unlock) comes right after the tower's name, before the numbers and chips. */
+@media (max-height:500px) and (orientation:landscape) {
+  .ag-tower-stats > :first-child {order:-2;}
+  .ag-tower-stats > .ag-awaken {order:-1;}
+}
+.ag-star-reel.landed.awaken {background:rgba(83,60,12,.9);border-color:#ffd45a;box-shadow:0 0 14px #ffc94a88;}
+.ag-star-reel.awaken :is(.ag-star-num,.ag-star-detail) {color:#ffe9a6;}
+.ag-star-reel.awaken .ag-star-window {background:#8b6a14;}
+.ag-branch-awaken {grid-column:1/-1;display:block;font-size:12px;font-weight:700;color:#7a5a08;white-space:normal;word-break:keep-all;}

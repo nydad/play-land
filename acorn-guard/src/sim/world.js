@@ -57,6 +57,14 @@ export const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 export const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
 export const dec = (seconds, dt) => seconds <= dt + 1e-9 ? 0 : seconds - dt;
 export const clone = value => structuredClone(value);
+// Derived randomness (3.1.5 awakening, the way surgeLane hashes its seed): a pure function of (seed, index, salt) in [0, 1) that
+// never touches c.rng, so adding it to a path leaves every other draw of the run where it was.
+export function mix(seed, index, salt = 0) {
+  let n = ((seed >>> 0) ^ Math.imul((index >>> 0) + 1, 0x9e3779b1) ^ Math.imul((salt >>> 0) + 1, 0x85ebca6b)) >>> 0;
+  n = Math.imul(n ^ (n >>> 16), 0x7feb352d) >>> 0;
+  n = Math.imul(n ^ (n >>> 15), 0x846ca68b) >>> 0;
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
 export function random(c) {
   let n = c.rng = (c.rng + 0x6d2b79f5) >>> 0;
   n = Math.imul(n ^ (n >>> 15), n | 1);
@@ -392,5 +400,7 @@ export function initWorld(c) {
   c.coinGrid = new Grid();
   c.targets = []; c.area = []; c.effects = []; c.neighbors = []; c.coinsNear = []; c.chainIds = [];
   c.swarmTargets = []; c.swarmScores = [];
+  // Awakened towers' ground fields (embers, ice sheets): private, never saved, cleared on a restore and at every wave start.
+  c.fields = []; c.spread = [];
   c.enemyById = new Map(); c.towerById = new Map(); c.plotById = new Map(); c.waveById = new Map();
 }

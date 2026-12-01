@@ -10,6 +10,7 @@ import { refresh, levels, pick, xpNext, perkCatalog, ownedEffects } from './perk
 import { capture, rememberCards, settleBoard, restore, readSave, validRunId, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
 import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, towerTag, buildPerHundred, options, towerNeeds } from './towers.js';
 import { act, barrage, projectiles, traps, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, startRally, rallyCooldown, startLogRoll, previewLog, logs } from './combat.js';
+import { fieldsTick } from './awaken.js';
 import { deaths, leaks, coins, crates, crateInterval } from './economy.js';
 import { moveEnemies, abilities, reveal } from './enemies.js';
 import { chapterStats, chapter, nextChapter, finishIntro, startWave, spawner, complete, finishVictory, callState } from './waves.js';
@@ -120,7 +121,7 @@ function tick(c) {
   logs(c); abilities(c);
   if (s.bosses.length) auras(c);
   reveal(c);
-  act(c); barrage(c); projectiles(c); traps(c); dots(c);
+  act(c); barrage(c); projectiles(c); traps(c); dots(c); fieldsTick(c);
   const killed=deaths(c);
   if ((needsSweep || killed || s.barn.hp<=0) && leaks(c)) { levels(c); saveEarnedCards(c); callState(c); return; }
   coins(c); crates(c);

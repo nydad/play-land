@@ -7,7 +7,7 @@ const suites = [
   'tests/hero.test.mjs', 'tests/simplify.test.mjs', 'tests/arrows.test.mjs',
   'tests/phone-perf.test.mjs', 'tests/tiers.test.mjs', 'tests/offline-assets.test.mjs',
   'tests/ui.test.mjs',
-  'tests/sites.test.mjs', 'tests/star-presentation.test.mjs', 'tests/slot.test.mjs', 'tests/roles.test.mjs', 'tests/burrows.test.mjs',
+  'tests/sites.test.mjs', 'tests/star-presentation.test.mjs', 'tests/slot.test.mjs', 'tests/roles.test.mjs', 'tests/burrows.test.mjs', 'tests/awaken.test.mjs',
   'tests/disable.test.mjs',
   'tests/hero-looks.test.mjs',
 ];

@@ -121,6 +121,12 @@ export const effects = {
     s.tone(f * 2, 0.03, 0.03, { at: 0.02, wave: 'triangle' });
     s.noise(2400, 0.05, 0.04, { to: 900 });
   },
+  // 각성 cue: a short rising chime; the storm's bolt and the jet's wave (step 1) add a low thump.
+  awaken(s, step = 0) {
+    s.tone(660, 0.12, 0.07, { to: 990, wave: 'triangle' });
+    s.tone(1320, 0.08, 0.035, { at: 0.05, wave: 'triangle' });
+    if (step) s.noise(420, 0.16, 0.1, { to: 140 });
+  },
   flipOver(s) { knock(s, 0, 0.10); s.tone(120, 0.12, 0.09, { to: 80, at: 0.03 }); },
   peek(s) { s.tone(880, 0.05, 0.03, { to: 1180, wave: 'square', lp: 2400 }); },
   hit(s, weight) {

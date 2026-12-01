@@ -312,8 +312,15 @@ const familyOf = policy => policy === 'sling-only' ? 'sling' : policy === 'canno
   policy.startsWith('mono-') ? policy.slice(5).replace('+sup', '').replace('-mix', '') : null;
 const supportsOf = policy => policy.endsWith('+sup');
 const isNewbie = policy => policy === 'hint-follower' || policy.startsWith('newbie-');
-// Policies the normal bot drives itself (cards, intros and chapter changes included).
-const botPolicy = policy => policy === 'mixed' || policy === 'misplaced' || policy === 'bad-sites' || policy.startsWith('no-');
+// A newcomer is judged on more seeds than the others: 4 of the first 5.
+const NEWBIE_SEEDS = 5, NEWBIE_NEEDED = 4;
+// Policies the normal bot drives itself (cards, intros and chapter changes included): the mixed bot and its controls.
+//   misplaced (v2): its chapter 3-5 towers on rotated plots; no-<family>: without one family;
+//   bad-sites (3.0.12, PT-31, "같은 초소를 짓더라도 위치를 이상하게 하면 잘안되야"): its own towers in its own order, on the legal
+//   sites that cover the least road and touch no merge.
+const BOT_CONTROLS = { mixed: {}, misplaced: { shuffle: true }, 'bad-sites': { sites: 'worst' },
+  ...Object.fromEntries(supported.map(f => ['no-' + f, { ban: f }])) };
+const botPolicy = policy => Object.hasOwn(BOT_CONTROLS, policy);
 const unlock = policy => TOWERS[familyOf(policy)]?.unlockChapter ?? 1;
 const dt = 0.1;
 
@@ -439,13 +446,7 @@ function scripted(sim, policy, seed, variant) {
 }
 
 export function newPlayer(sim, policy, seed, variant) {
-  if (policy === 'mixed') return createBot(sim, { skill: 'normal', seed });
-  // v2 controls: the mixed bot with its chapter 3–5 towers on rotated plots, or without one family.
-  if (policy === 'misplaced') return createBot(sim, { skill: 'normal', seed, shuffle: true });
-  // 3.0.12 (PT-31, "같은 초소를 짓더라도 위치를 이상하게 하면 잘안되야"): the mixed bot's own towers in its own order, on the
-  // legal sites that cover the least road and touch no merge.
-  if (policy === 'bad-sites') return createBot(sim, { skill: 'normal', seed, sites: 'worst' });
-  if (policy.startsWith('no-')) return createBot(sim, { skill: 'normal', seed, ban: policy.slice(3) });
+  if (botPolicy(policy)) return createBot(sim, { skill: 'normal', seed, ...BOT_CONTROLS[policy] });
   if (policy.startsWith('casual')) {
     const rng = lcg(seed * 104729 + 7);
     return casual(sim, rng, makeMover(sim, rng), policy.split('-')[1] ?? null);
@@ -649,31 +650,32 @@ export function strategyChecks(runs, options) {
     checks.push({ policy, name, chapter, passed, sample, needed,
       status: !eligible ? 'n/a' : passed >= needed ? 'PASS' : 'FAIL' });
   }
-  const failedBy = deadline => r => r.chapters.some(c => !c.warmup && c.chapter <= deadline && c.result === 'failed');
-  // A bad-site board is a soft control: a stubborn player can retry a wave until it works. It counts as failed by the deadline when it
-  // gave up a stage or lost one three times (the seed that crept through stage 2 with 3 losses and 17 barn).
-  const failedOrStuckBy = deadline => r => r.chapters.some(c => !c.warmup && c.chapter <= deadline && (c.result === 'failed' || c.losses >= 3));
+  // A run failed by the deadline when it gave up a stage. A bad-site board is a soft control (a stubborn player retries a wave until it
+  // works), so `stuck` also counts a stage lost that many times: the seed that crept through stage 2 with 3 losses and 17 barn.
+  const failedBy = (deadline, stuck = Infinity) => r =>
+    r.chapters.some(c => !c.warmup && c.chapter <= deadline && (c.result === 'failed' || c.losses >= stuck));
+  const runOf = (policy, seed) => runs.find(r => r.policy === policy && r.seed === seed);
   // v2: like every mono build, one cannon family fails by stage 2. One tower, the sling alone and the hero alone fail by stage 5
   // (3.0.12: a single good tower holds stages 1-3, which stay forgiving; it is gone by 4 or 5).
-  check('cannon-only', '2장까지 실패', 2, failedBy(2));
-  for (const policy of ['single-tower', 'sling-only', 'hero-only'])
-    check(policy, '5장까지 실패', 5, failedBy(5));
+  const early = (policy, deadline) => check(policy, deadline + '장까지 실패', deadline, failedBy(deadline));
+  early('cannon-only', 2);
+  for (const policy of ['single-tower', 'sling-only', 'hero-only']) early(policy, 5);
   for (const family of families) {
-    const policy = 'mono-' + family, deadline = Math.min(6, unlock(policy) + 3);
+    const policy = 'mono-' + family, deadline = Math.min(6, unlock(policy) + 3), share = 0.75;
     // The dedicated sling and cannon policies prefer the other branch.
     // Either branch surviving the deadline disproves the family-level target.
     const variants = policies.filter(p => familyOf(p) === family);
     // §20.D D20: every variant fails by the deadline or ends that chapter >= 25 % below the mixed bot.
-    check(policy, deadline + '장까지 실패 또는 곳간 25%↓', deadline, r => variants.every(p => {
-      const chapters = runs.find(candidate => candidate.policy === p && candidate.seed === r.seed)?.chapters ?? [];
-      if (chapters.some(c => !c.warmup && c.chapter <= deadline && c.result === 'failed')) return true;
-      const mixed = runs.find(m => m.policy === 'mixed' && m.seed === r.seed)?.chapters.find(c => c.chapter === deadline);
-      const mine = chapters.find(c => c.chapter === deadline);
-      return !!mixed && !!mine && mine.hp <= 0.75 * mixed.hp;
+    check(policy, deadline + '장까지 실패 또는 곳간 ' + 100 * (1 - share) + '%↓', deadline, r => variants.every(p => {
+      const mine = runOf(p, r.seed) ?? { chapters: [] };
+      if (failedBy(deadline)(mine)) return true;
+      const mixed = runOf('mixed', r.seed)?.chapters.find(c => c.chapter === deadline);
+      const own = mine.chapters.find(c => c.chapter === deadline);
+      return !!mixed && !!own && own.hp <= share * mixed.hp;
     }));
     // 3.0.12 (PT-31): and every variant of the family has failed a stage by the middle of the twenty.
     check(policy, MID_STAGE + '장까지 실패(모든 갈래)', MID_STAGE, r => variants.every(p =>
-      failedBy(MID_STAGE)(runs.find(candidate => candidate.policy === p && candidate.seed === r.seed) ?? { chapters: [] })));
+      failedBy(MID_STAGE)(runOf(p, r.seed) ?? { chapters: [] })));
   }
   check('mixed', end + '장 통과', end, r => r.chapters.length === end && r.chapters.every(c => c.result !== 'failed'));
   // v2: placement and every attack family matter. Summed over all seeds and the chapters from..end, a
@@ -693,31 +695,32 @@ export function strategyChecks(runs, options) {
     const mine = total(policy), base = total('mixed');
     return mine.clears < base.clears || mine.losses > base.losses || mine.barn <= share * base.barn;
   }
-  function aggregate(policy, name, from, share) {
+  // `text` follows 'from~end장 '; a share other than the default is part of the label.
+  function aggregate(policy, text, from, share) {
     const ran = runs.some(r => r.policy === policy) && runs.some(r => r.policy === 'mixed');
     const passed = ran && end >= 5 ? Number(pays(policy, from, share)) : null;
-    checks.push({ policy, name, chapter: 5, passed, sample: 1, needed: 1,
+    checks.push({ policy, name: from + '~' + end + '장 ' + text, chapter: 5, passed, sample: 1, needed: 1,
       status: passed === null ? 'n/a' : passed ? 'PASS' : 'FAIL' });
   }
-  aggregate('misplaced', '3~' + end + '장 길에 안 맞는 초소면 손해(합계)', 3);
+  aggregate('misplaced', '길에 안 맞는 초소면 손해(합계)', 3);
   // 3.0.12 (PT-31, "같은 초소를 짓더라도 위치를 이상하게 하면 잘안되야"): the mixed bot's towers on the sites that cover the least
   // road lose clearly (a fifth of the barn total or more, or a failed stage) and fail a stage by the middle of the twenty.
-  aggregate('bad-sites', '2~' + end + '장 가장 안 닿는 터면 곳간 합계 80%↓·실패', 2, 0.8);
-  check('bad-sites', MID_STAGE + '장까지 실패(또는 한 스테이지에서 세 번 패배)', MID_STAGE, failedOrStuckBy(MID_STAGE));
-  for (const family of supported)
-    aggregate('no-' + family, TOWERS[family].unlockChapter + '~' + end + '장 이 초소 없으면 손해(합계)', TOWERS[family].unlockChapter);
+  const keep = 0.8;
+  aggregate('bad-sites', '가장 안 닿는 터면 곳간 합계 ' + 100 * keep + '%↓·실패', 2, keep);
+  check('bad-sites', MID_STAGE + '장까지 실패(또는 한 스테이지에서 세 번 패배)', MID_STAGE, failedBy(MID_STAGE, 3));
+  for (const family of supported) aggregate('no-' + family, '이 초소 없으면 손해(합계)', TOWERS[family].unlockChapter);
   check('hint-follower', '1장 첫 시도 통과', 1,
-    r => r.chapters[0].result === 'first', 4, 5);
+    r => r.chapters[0].result === 'first', NEWBIE_NEEDED, NEWBIE_SEEDS);
   check('hint-follower', '2장 웨이브 재시도 두 번 이내 통과', 2,
     r => r.chapters.some(c => c.chapter === 2 && c.result !== 'failed' && c.losses <= 2 &&
-      c.retries.every(retry => retry.from === 'wave')), 4, 5);
+      c.retries.every(retry => retry.from === 'wave')), NEWBIE_NEEDED, NEWBIE_SEEDS);
   return checks;
 }
 
 function print(report) {
   const { options, summary, checks } = report;
   const fmt = v => v === null ? '—' : Number(v.toFixed(2));
-  console.log('규칙 ' + report.rules + ' · 씨앗 1–' + options.seeds + ' · 초보자 기준은 씨앗 1–5예요.');
+  console.log('규칙 ' + report.rules + ' · 씨앗 1–' + options.seeds + ' · 초보자 기준은 씨앗 1–' + NEWBIE_SEEDS + '예요.');
   console.log('첫 통과/재시도 통과/실패/미도달 · 총 패배 · 종료 곳간 % 중앙값 · 실제 플레이 분 중앙값');
   console.log(['전략', ...options.chapters.map(ch => ch + '장')].join(' | '));
   for (const [policy, cols] of Object.entries(summary)) {
@@ -746,7 +749,7 @@ export async function runStrategyProbe(argv = []) {
   const end = options.chapters.at(-1), jobs = [];
   for (const policy of policies) {
     if (unlock(policy) > end || (only && !only.has(policy))) continue;
-    const seeds = isNewbie(policy) ? Math.max(5, options.seeds) : options.seeds;
+    const seeds = isNewbie(policy) ? Math.max(NEWBIE_SEEDS, options.seeds) : options.seeds;
     for (let seed = 1; seed <= seeds; seed++)
       jobs.push({ seed, policy, from: options.from, end: seed <= options.seeds ? end : Math.min(2, end) });
   }

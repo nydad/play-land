@@ -56,8 +56,9 @@ const FALLBACK = {
   bury: look(0xb8814a, 'dirt', '묻힘', '흙갈색', '곁에서 파내요', { accent: 'mound', dust: 0xb8a48b }),
   dark: look(0x6f6cff, 'moon', '어둠', '남보라', '저절로 풀려요'),
 };
-// Which row an event names: a stun or a stun warning is a `stun`, a buried tower (event 'disable') a `bury`.
-const KIND = { stun: 'stun', bossStunWarn: 'stun', disable: 'bury', burial: 'bury', dark: 'dark' };
+// Which row an event names: a stun or a stun warning is a `stun`, a buried tower (event 'disable') a `bury`. Only the events
+// the sim emits today are listed; a later boss that stops towers a new way (the owl's darkness) adds its own event's name.
+const KIND = { stun: 'stun', bossStunWarn: 'stun', disable: 'bury' };
 export const ICONS = ['star', 'dirt', 'feather', 'bolt', 'drop', 'flake', 'moon', 'thorn', 'snow'];
 
 // The row of a boss type; a boss that has no row of that kind uses the one it has (the ant king's acid is a `stun`, the frost

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { BoxGeometry, Object3D, PerspectiveCamera, Scene } from 'three';
 import { Enemies, bearSits } from '../src/view/enemies.js';
@@ -46,6 +47,17 @@ test('bug 3.1.2: the stage 8 bear does not sit on the road through the later sta
   for (let i = 0; i < 60 * 60; i++) enemies.updateDead(1 / 60, i / 60, i < 600 ? s8 : field('wave', 9));
   assert.equal(enemies.dead.length, 0, 'the dead list is empty again');
   assert.equal(live.size, 0, 'the rig was released');
+});
+
+test('a kill that does not say it is the final stage never seats the bear, and the view passes the stage in', () => {
+  const { enemies } = stubView();
+  enemies.kill(bearKill);
+  assert.equal(enemies.dead[0].sit, false, 'the default is the ordinary death');
+  assert.equal(enemies.dead[0].snow, true, 'the bear retreats into the snow');
+  // The only production caller is the view's kill event: it must ask bearSits, not guess from the mode.
+  const view = readFileSync(new URL('../src/view/index.js', import.meta.url), 'utf8');
+  assert.match(view, /enemies\.kill\(e, bearSits\(s\)\)/);
+  assert.equal((view.match(/enemies\.kill\(/g) ?? []).length, 1, 'one place kills; it is the one above');
 });
 
 test('the retreating bear leaves a cloud of snow where it pops', () => {
@@ -242,4 +254,99 @@ test('warnings: a stun circle is a filled disc and ring in the boss colour, a bu
   const brown = marks.filter(m => m[4] === 0xb8814a);
   assert.equal(brown.filter(m => m[7] !== undefined && m[7] < 1).length, 2, 'one countdown arc on each marked tower');
   assert.equal(layers.map.get('disableIcons').count, 3, 'and one shovel icon over each');
+});
+
+// ---- 3.1.2 review fixes: the minimap marks, the roar toast ----
+import { register } from 'node:module';
+import { stunBoss, stunLine } from '../src/ui/boss-hud.js';
+import { createSim } from '../src/sim/index.js';
+
+// ui/world.js pulls in a stylesheet (pointers.css) through the bundler; Node reads it as an empty module.
+register('data:text/javascript,' + encodeURIComponent(`export async function load(url, context, next) {
+  if (url.endsWith('.css')) return { format: 'module', source: '', shortCircuit: true };
+  return next(url, context);
+}`));
+const { makeMap, markRadius } = await import('../src/ui/world.js');
+
+// A canvas context that remembers what was painted, in order: each fill or stroke with the circles of its path, the style
+// and the line width. Anything else it is asked to do is a no-op.
+function recordingContext(log) {
+  const state = { arcs: [], fillStyle: '', strokeStyle: '', lineWidth: 1 };
+  return new Proxy(state, {
+    get(target, key) {
+      if (key in target) return target[key];
+      switch (key) {
+        case 'beginPath': return () => { target.arcs = []; };
+        case 'arc': return (x, z, r) => { target.arcs.push({ x, z, r }); };
+        case 'fill': return () => log.push({ op: 'fill', style: target.fillStyle, arcs: target.arcs.slice() });
+        case 'stroke': return () => log.push({ op: 'stroke', style: target.strokeStyle, width: target.lineWidth, arcs: target.arcs.slice() });
+        default: return () => {};
+      }
+    },
+    set(target, key, value) { target[key] = value; return true; },
+  });
+}
+// The map drawn at a size the canvas is shown at, with one tower and the boss state on it. Returns the paint log.
+function paintMap(shown, mutate) {
+  const log = [], terrain = { width: 0, height: 0, getContext: () => recordingContext([]) };
+  const canvas = { width: 0, height: 0, clientWidth: shown, getContext: () => recordingContext(log) };
+  const before = { ResizeObserver: globalThis.ResizeObserver, document: globalThis.document };
+  globalThis.ResizeObserver = class { constructor(f) { this.f = f; } observe() { this.f(); } };
+  globalThis.document = { createElement: () => terrain };
+  try {
+    const book = new DisableBook(), sim = createSim({ seed: 7 }), s = sim.state;
+    const tower = { id: 11, type: 'sling', x: -3, z: -6, stunned: 0, disabled: 0 };
+    s.towers.push(tower);
+    mutate(s, tower, book);
+    makeMap(canvas, book)(s);
+    return { log, tower };
+  } finally {
+    for (const [key, value] of Object.entries(before)) if (value === undefined) delete globalThis[key]; else globalThis[key] = value;
+  }
+}
+// How much of the boss-colour disc at the tower still shows: its radius, less half its outline, less whatever is painted
+// over it afterwards (the tower's own dot and that dot's outline, drawn later). A disc that nothing is painted around
+// shows its whole body.
+function exposedRing(log, tower, css) {
+  const at = a => a.x === tower.x && a.z === tower.z;
+  const mark = log.findIndex(p => p.op === 'fill' && p.style === css && p.arcs.some(at));
+  assert.ok(mark >= 0, 'the tower has a ' + css + ' disc on the map');
+  const disc = log[mark].arcs.find(at).r;
+  const stroke = log[mark + 1];
+  assert.equal(stroke.op, 'stroke', 'with its dark outline');
+  let covered = 0;
+  for (const p of log.slice(mark + 2)) for (const a of p.arcs) if (at(a)) covered = Math.max(covered, a.r + (p.op === 'stroke' ? p.width / 2 : 0));
+  return disc - stroke.width / 2 - covered;
+}
+
+test('the minimap shows a warned and a stopped tower in the boss colour at every size the map is shown', () => {
+  const warning = { x: -3, z: -6, r: 9, remaining: 1.5 };
+  const kinds = [
+    ['a stun circle over a tower', 'kingbeetle', DISABLE_LOOK.kingbeetle.stun, (s) => s.bosses.push({ id: 1, type: 'kingbeetle', stunWarnings: [warning] }), true],
+    ['a marked burial', 'moleking', DISABLE_LOOK.moleking.bury, (s, t) => s.bosses.push({ id: 2, type: 'moleking', burial: { towerIds: [t.id], remaining: 1 } }), true],
+    ['a stopped tower', 'bear', DISABLE_LOOK.bear.stun, (s, t, book) => { book.see({ type: 'spawn', id: 3, enemy: 'bear', boss: true }); book.note({ type: 'stun', towerIds: [t.id], dur: 4, by: 3 }); t.stunned = 4; }, false],
+    ['a buried tower', 'bear', DISABLE_LOOK.bear.bury, (s, t, book) => { book.see({ type: 'spawn', id: 3, enemy: 'bear', boss: true }); book.note({ type: 'disable', towerId: t.id, dur: 8, by: 3 }); t.disabled = 8; }, false],
+  ];
+  // 40 is the smallest the map is taken to be shown (a phone), 84 the landscape phone, 108 a desktop.
+  for (const shown of [40, 84, 108, 140]) for (const [what, , look, mutate, warned] of kinds) {
+    const { log, tower } = paintMap(shown, mutate);
+    const ring = exposedRing(log, tower, look.css);
+    assert.ok(ring >= 1, what + ' at ' + shown + ' px: ' + ring.toFixed(2) + ' map metres of boss colour show around the tower dot');
+  }
+  assert.ok(markRadius(0, true) > markRadius(0, false) && markRadius(0, false) >= 3.7, 'the smallest a disc gets is a ring around the dot, the warning one bigger');
+  // A working tower gets no disc.
+  const { log } = paintMap(108, () => {});
+  assert.ok(!log.some(p => p.op === 'fill' && p.style === DISABLE_LOOK.bear.stun.css));
+});
+
+test('the roar toast of a stun boss names its colour and, once the horn is unlocked, that the horn wakes every tower', () => {
+  for (const id of ['boar', 'crowking', 'kingbeetle', 'bear']) {
+    assert.ok(stunBoss(id), id + ' stops towers by a roar');
+    const [title, early] = stunLine(id, 1), [, late] = stunLine(id, 2);
+    assert.equal(title, DISABLE_LOOK[id].stun.title);
+    assert.ok(early.includes(DISABLE_LOOK[id].stun.name + ' 초소') && early.includes('곁에 가서 깨워요'));
+    assert.ok(!early.includes('나팔'), id + ': stage 1 has no horn yet');
+    assert.ok(late.startsWith(early) && late.endsWith('응원 나팔은 모두 깨워요'), id + ': the horn hint follows once it is unlocked');
+  }
+  assert.ok(!stunBoss('moleking') && !stunBoss('frostfox'), 'a burier has no roar toast of this kind');
 });

@@ -541,8 +541,9 @@ export class Enemies {
     this.runners.start(e, old, s, scale, altitude);
   }
   // final: the story's last stage. Only there does the bear sit down at its death (the victory scene's seat); on any
-  // other stage (stage 8's bear, an endless run) it dies like the other bosses, and the bear retreats into the snow.
-  kill(e, final = true) {
+  // other stage (stage 8's bear, an endless run) it dies like the other bosses, and the bear retreats into the snow. A
+  // caller that leaves it out gets that ordinary death, never the seat.
+  kill(e, final = false) {
     const old = this.find(e.id),
       d = this.free.pop() || {};
     d.id = e.id;

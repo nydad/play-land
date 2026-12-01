@@ -7,8 +7,8 @@ import {TOWERS} from '../data/towers.js';
 import {icon} from './icons.js';
 import {art,el,label,flag,visible,number,bar} from './dom.js';
 import {makeInput} from './input.js';
-import {makeBossHud} from './boss-hud.js';
-import {DisableBook,DISABLE_LOOK,lookOf} from '../view/disable-looks.js';
+import {makeBossHud,stunBoss,stunLine} from './boss-hud.js';
+import {DisableBook} from '../view/disable-looks.js';
 import {makeLuckHud, makeSlot, makeBuffChips, feverFill, feverNotice, modifiers} from './luck.js';
 import {makeStarReels} from './stars.js';
 import {makeClock} from './clock.js';
@@ -44,14 +44,7 @@ const improvements={aura:['응원 반경','m'],slow:['던지기 둔화','%'],tar
 const shortNames={sling:'새총',cannon:'대포',trap:'낙엽 덫',fountain:'분수',hive:'벌집',shroom:'번개 버섯',mirror:'햇살 거울'};
 // A tower without a short name (a new family) is called by its data name.
 const towerName=f=>shortNames[f] ?? TOWERS[f]?.name ?? f;
-// v2.1 boss gimmicks that stop towers, said the first time in each fight (the horn wakes them at once). v3.1.2: the line
-// names the colour of the towers that stop (view/disable-looks.js), and the bear says it too.
-function stunLine(id,a) {
-  const look=lookOf(id,'stun'), radius=a.roarRadius ?? a.screechRadius ?? a.shock;
-  return [look.title,(radius ? radius+'m 안 ' : '')+look.name+' 초소가 '+a.stun+'초 멈춰요 · 곁에 가서 깨워요'];
-}
-const stunBoss=id=>!!(ENEMIES[id]?.ability?.stun && DISABLE_LOOK[id]?.stun);
-// Their later roars are a screech and a shock, not a roar.
+// The crow king's and the king beetle's later roars are a screech and a shock, not a roar.
 const roarWords={crowking:'울어요',kingbeetle:'충격파를 보내요'};
 const honeyCooldown=K.HONEY?.cooldown ?? K.HONEY?.cd ?? K.HERO?.honeyCd ?? 10;
 let generalTip=0;
@@ -524,7 +517,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
           bossHud.start(e.id);clock.lap('boss');clock.force('hud');
         } else if(e.ability==='roar' && stunBoss(id) && firstTime(e.id,'roar')) {
           // v2.1: the crow king's screech and the king beetle's shock stop the towers near them. v3.1.2: so does the bear's roar.
-          const [title,desc]=stunLine(id,ENEMIES[id].ability);
+          const [title,desc]=stunLine(id,live.chapter);
           nextAbilityToast=performance.now()+6000;
           enqueue(title,desc,id,'boss',{duration:2800,ttl:8000});
         } else if(e.ability==='enrage' && id==='bear') {

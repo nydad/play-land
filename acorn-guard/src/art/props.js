@@ -4,6 +4,7 @@ import { group,joint,oval,cyl,rod,profile,hoop,sweep,box,leaf,sides,TAU,bake,sea
 import { cutout,acorn,flag,stamp } from './details.js';
 import { windowRound,doorway } from './village.js';
 import { stoneRing,mushroom,stripedAwning } from './tower-details.js';
+import { ROAD_TINTS } from '../data/road-cues.js';
 
 const mapleColors={
   mapleOrange:['#c16538',P.mapleOrange,'#f6aa49','#df7a32'],
@@ -193,25 +194,135 @@ function log(p){
   }
   rod(p,P.wood,[.18,.47,0],[.27,.73,-.16],.113,.076,8);
 }
-function burrow(p) {
+// The mound colours of a burrow's levels: the plain hole and the twin mouths (levels 1 and 2) as they always were, then darker.
+const MOUND={
+  1:{mound:'#977458',clod:'#b38157',clodDark:P.pathDark,root:P.bark,leaf:P.leaf},
+  3:{mound:'#85674f',clod:'#9d7a55',clodDark:'#7d5a3c',root:'#6d4a33',leaf:'#a89a55'},
+  4:{mound:'#6d5547',clod:'#85644a',clodDark:'#5d4333',root:'#4b3340',leaf:'#7d6a58'},
+  5:{mound:'#554541',clod:'#463836',clodDark:'#2f2625',root:'#3a2b2c',leaf:'#5c4a40'},
+};
+MOUND[2]=MOUND[1];
+function burrow(p,look=MOUND[1],thick=1) {
   const mound=group(p,0,0,-.24);
-  oval(mound,'#977458',0,.36,0,1.24,.74,.78,12,6);
+  oval(mound,look.mound,0,.36,0,1.24,.74,.78,12,6);
   const opening=group(p,0,.043,.35);
   oval(opening,P.barkDark,0,.30,0,.764,.54,.20);
   oval(opening,'#453b40',0,.255,.105,.651,.462,.126);
   for(const s of sides){
-    sweep(p,P.bark,[[s*1.05,.025,.75,.224,.152],[s*.81,.24,.55,.205,.17],[s*.76,.61,.39,.17,.151],[s*.53,.86,.26,.151,.133],[s*.13,.97,.16,.087,.079]],8);
-    leaf(p,P.leaf,s*.87,.35,.205,.47,.145,-s*.67);
+    sweep(p,look.root,[[s*1.05,.025,.75,.224*thick,.152*thick],[s*.81,.24,.55,.205*thick,.17*thick],[s*.76,.61,.39,.17*thick,.151*thick],[s*.53,.86,.26,.151*thick,.133*thick],[s*.13,.97,.16,.087*thick,.079*thick]],8);
+    leaf(p,look.leaf,s*.87,.35,.205,.47,.145,-s*.67);
   }
   oval(p,P.pathDark,0,.037,.64,.68,.041,.41,12,4);
 }
-function grownBurrow(p) {
-  burrow(p);
+// Height of the mound's surface at (x,z): the rim, ribs, thorns and embers sit on it.
+const moundTop=(x,z)=>.36+.74*Math.sqrt(Math.max(0,1-(x/1.24)**2-((z+.24)/.78)**2));
+function grownBurrow(p,level=2) {
+  const look=MOUND[level];
+  burrow(p,look,level>=4 ? 1.3 : 1);
   // Uneven clods with exposed seams form a broken lip around each entrance.
   for (let i=0;i<11;i++) {
     const angle=TAU*i/11, x=.87*Math.sin(angle), z=.61+.49*Math.cos(angle);
-    const clod=oval(p,i%3===0 ? P.pathDark : '#b38157',x,.05,z,.21,.09+(i%3)*.02,.11,5,3);
+    const rim=level===3 && i%2===0;
+    const clod=oval(p,rim ? [P.stone,P.cream,P.stoneShade][(i/2|0)%3] : i%3===0 ? look.clodDark : look.clod,x,.05+(rim?.03:0),z,rim?.23:.21,rim?.12:.09+(i%3)*.02,rim?.13:.11,5,3);
     clod.rotation.y=angle;
+  }
+  if (level===3) boneRim(p);
+  else if (level===4) thorns(p);
+  else if (level===5) horns(p);
+}
+// Level 3: bone arcs poking out of the mound like a buried ribcage (short, each its own way, so none reads as a post from any side)
+// and white bone ends among the rim stones.
+function boneRim(p) {
+  const arcs=[[-.78,-.1,.5,.7,.3],[.8,-.14,-.6,.66,.28],[-.38,-.5,1.2,.62,.3],[.34,-.55,-1.1,.6,.26],[-.12,.12,.15,.5,.22],[.5,.18,.8,.5,.22]];
+  for (const [x,z,yaw,len,rise] of arcs) {
+    const dx=Math.cos(yaw), dz=Math.sin(yaw), pts=[0,1,2,3,4].map(i=>{
+      const t=i/4, px=x+dx*(t-.5)*len, pz=z+dz*(t-.5)*len;
+      return [px,moundTop(px,pz)-.04+rise*4*t*(1-t),pz];
+    });
+    for (let i=1;i<pts.length;i++) {
+      rod(p,P.cream,pts[i-1],pts[i],.062,.056,5);
+      oval(p,P.cream,...pts[i],.075,.075,.075,5,4);
+    }
+  }
+  for (const [x,z,yaw] of [[-1.02,.42,.6],[1.04,.38,-.5],[-.45,1.08,.2],[.52,1.1,-.3]]) {
+    const a=[x-.17*Math.cos(yaw),.1,z-.17*Math.sin(yaw)], b=[x+.17*Math.cos(yaw),.11,z+.17*Math.sin(yaw)];
+    rod(p,P.cream,a,b,.055,.055,5);
+    for (const e of [a,b]) oval(p,P.cream,...e,.09,.07,.09,5,3);
+  }
+}
+// Level 4: thorns along the ridge and thorny roots (the arches are thicker and violet-dark: grownBurrow thick).
+function thorns(p) {
+  const dark='#2f2230', tip='#e8dcc0';
+  for (let i=0;i<7;i++) {
+    const x=-.9+i*.3, z=-.45+.34*Math.sin(i*1.9), y=moundTop(x,z)-.04, lean=(i%2?1:-1)*.16;
+    rod(p,dark,[x,y,z],[x+lean,y+.5+.1*(i%3),z-.08],.085,.03,5);
+    rod(p,tip,[x+lean*.85,y+.4+.08*(i%3),z-.07],[x+lean*1.05,y+.62+.1*(i%3),z-.09],.032,.004,4);
+  }
+  for (const s of sides) for (const [t,k] of [[.2,0],[.45,1],[.7,2]]) {
+    const x=s*(1.02-.9*t), y=.05+.9*Math.sin(t*1.6), z=.75-.58*t;
+    rod(p,dark,[x,y,z],[x+s*.12,y+.2,z+.16],.055,.004,4);
+  }
+}
+// Level 5: curved horns on every mound and glowing embers in its cracks.
+function horns(p) {
+  for (const s of sides) {
+    sweep(p,'#e9dcc2',[[s*.5,.9,-.5,.14,.11],[s*.66,1.38,-.56,.11,.09],[s*.8,1.8,-.46,.065,.055],[s*.78,2.06,-.28,.012,.01]],7);
+  }
+  for (const [x,z,r] of [[-.9,-.2,.07],[-.55,.12,.05],[-.2,-.62,.075],[.3,-.5,.06],[.78,-.1,.08],[.55,.2,.05],[-.05,-.12,.05],[.98,.3,.05]]) {
+    const y=moundTop(x,z)-.04;
+    oval(p,'#ffb347',x,y,z,r*1.4,r*.8,r*1.3,6,4,MAT.amber);
+    oval(p,'#2b2221',x,y-.01,z,r*2.1,r*.6,r*1.9,6,3);
+  }
+}
+// The middle of a twin pair (world yaw 0 so it faces the camera). Level 3: a cairn that carries a skull; its eyes are lit in the
+// road's colour by the view (roads.js eyes).
+// The skull is tipped back (about 30 degrees) so that its face and eyes read from the high camera.
+function skull(p,y,r,c='#f1e6c9') {
+  const g=group(p,0,y,0);
+  g.rotation.x=-.52;
+  oval(g,c,0,0,0,.48*r,.4*r,.44*r,10,7);
+  oval(g,c,0,-.1*r,.4*r,.2*r,.16*r,.26*r,8,5);
+  for (const s of sides) {
+    oval(g,'#2c2630',s*.2*r,.06*r,.34*r,.14*r,.16*r,.09*r,7,5);
+    box(g,P.cream,s*.09*r,-.27*r,.5*r,.06*r,.07*r,.04*r,0);
+  }
+  oval(g,'#2c2630',0,-.04*r,.62*r,.05*r,.07*r,.03*r,5,3);
+}
+function burrowSkull(p) {
+  for (const [x,y,z,rx,ry,rz,c] of [[0,.55,0,.8,.7,.7,P.stone],[.18,1.15,-.05,.62,.5,.55,P.stoneShade],[-.1,1.62,0,.5,.4,.46,P.stone]]) oval(p,c,x,y,z,rx,ry,rz,7,5);
+  skull(p,2.2,.88);
+  for (const [x,z] of [[-.7,.3],[.62,.38]]) { oval(p,P.stoneShade,x,.2,z,.3,.22,.26,6,4); }
+}
+function burrowFlag(p,tint) {
+  const color='#'+tint.toString(16).padStart(6,'0');
+  rod(p,'#4b3340',[0,0,0],[0,4.4,0],.17,.1,7);
+  oval(p,P.gold,0,4.5,0,.15,.15,.15,6,4);
+  for (const y of [.5,1.2,2.0]) hoop(p,'#2f2230',0,y,0,.17-.012*y,.04);
+  const cloth=cutout(p,color,[[0,0],[1.7,0],[1.7,-2.5],[.85,-2.0],[0,-2.5]],.04);
+  cloth.position.set(.12,4.2,.08);
+  const trim=cutout(p,P.cream,[[.18,-.2],[1.52,-.2],[1.52,-.36],[.18,-.36]],.015);
+  trim.position.set(.12,4.2,.13);
+  const crest=cutout(p,'#2f2230',[[.85,-.8],[1.18,-1.2],[.85,-1.7],[.52,-1.2]],.015);
+  crest.position.set(.12,4.2,.13);
+  for (const s of sides) rod(p,'#4b3340',[0,.0,0],[s*.7,.5,.45],.08,.03,5);
+}
+// Level 5: a stake with a horned skull and cords of teeth, coals at its feet.
+function burrowTotem(p) {
+  rod(p,'#3a2b2c',[0,0,0],[0,3.1,0],.19,.13,8);
+  for (const y of [.7,1.5,2.3]) hoop(p,'#8a6a48',0,y,0,.16,.04);
+  const head=group(p,0,3.5,0);
+  skull(head,0,1.05,'#efe3c8');
+  for (const s of sides) {
+    sweep(head,'#efe3c8',[[s*.5,.2,-.1,.18,.15],[s*.9,.55,-.1,.14,.12],[s*1.18,1.12,-.05,.08,.07],[s*1.1,1.62,.08,.012,.01]],7);
+    oval(head,'#ffb347',s*.236,.07,.5,.11,.13,.05,6,4,MAT.amber).rotation.x=-.52;
+  }
+  for (const s of sides) for (const [x,y] of [[.34,2.6],[.5,2.1]]) {
+    rod(p,P.straw,[s*.12,y+.3,.1],[s*x,y,.12],.015,.015,4);
+    oval(p,P.cream,s*x,y-.07,.12,.045,.09,.04,5,3);
+  }
+  for (const s of sides) {
+    oval(p,P.stoneShade,s*.85,.18,.35,.34,.24,.3,6,4);
+    oval(p,'#ffb347',s*.85,.36,.35,.2,.08,.18,6,4,MAT.amber);
   }
 }
 function stage(p) {
@@ -228,6 +339,7 @@ function stage(p) {
 function buildProp(kind,v) {
   const p=group();
   if(Object.hasOwn(mapleColors,kind)) maple(p,v,kind);
+  else if(kind.startsWith('burrowFlag')) burrowFlag(p,ROAD_TINTS[kind.slice(-1)]);
   else switch(kind){
     case 'pine': pine(p,v);break;
     case 'bush': bush(p,v);break;
@@ -248,6 +360,11 @@ function buildProp(kind,v) {
     case 'log': log(p);break;
     case 'burrow': burrow(p);break;
     case 'grownBurrow': grownBurrow(p);break;
+    case 'grownBurrow3': grownBurrow(p,3);break;
+    case 'grownBurrow4': grownBurrow(p,4);break;
+    case 'grownBurrow5': grownBurrow(p,5);break;
+    case 'burrowSkull': burrowSkull(p);break;
+    case 'burrowTotem': burrowTotem(p);break;
     case 'stage': stage(p);break;
     case 'cloudPuff':
       for(let i=0;i<5;i++) oval(p,i%2?'#faf4e5':'#fffaf2',(i-2)*.23,.19+.10*Math.sin(i),Math.cos(i)*.098,.35,.19+.088*Math.sin(i*.8),.26,10,6);

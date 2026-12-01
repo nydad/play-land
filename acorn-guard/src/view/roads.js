@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { roadGuide } from './framing.js';
 import { Layers, place, pose } from './instances.js';
 import { roadLegs, sampleRoute } from '../sim/world.js';
-import { BURROW_GROWTH, grownAt } from '../data/burrows.js';
+import { BURROW_GROWTH, burrowLevel } from '../data/burrows.js';
+import { LEVEL_MARKS, eyeFlash } from '../data/burrow-looks.js';
 import { ROAD_TINTS, SHARED_TINT, roadsInPlay } from '../data/road-cues.js';
 export const CHEVRON_RUN = 10.5;
 
@@ -127,14 +128,36 @@ export class RoadCues {
     this.add(this.markerEdge, pose.matrix, INK, 0.75 * level);
     this.add(this.marker, pose.matrix, tint, level);
   }
-  grownBurrow(route,tint,level,t,size) {
-    const first=route.segments[0], width=BURROW_GROWTH.laneOffset;
+  // Level 2 and up (3.1.4: the ring's colour and the arrow's size grow with the level; burrow-looks.js).
+  grownBurrow(route,tint,level,t,size,lvl=2) {
+    const first=route.segments[0], width=BURROW_GROWTH.laneOffset, mark=LEVEL_MARKS[lvl] ?? LEVEL_MARKS[2];
     const pulse=0.5+0.5*this.fx.feel.flash*Math.sin(t*2.8);
     for (let side=-1;side<=1;side+=2) {
       const x=first.x+side*width*first.dz, z=first.z-side*width*first.dx;
       const y=this.terrain.height(x,z);
-      this.fx.mark(x,y+0.12,z,1.2+0.18*pulse,0xffb458,0.44+0.26*pulse,0.78);
-      if (level) this.markerAt(x,y+0.35,z,tint,level,t,size*0.83);
+      this.fx.mark(x,y+0.12,z,(1.2+0.18*pulse)*mark.grow,mark.ring,0.44+0.26*pulse,0.78);
+      if (level) this.markerAt(x,y+0.35,z,tint,level,t,size*0.83*mark.grow);
+    }
+  }
+  // The living parts of a level-3+ mouth, drawn every frame whether or not its road is in play: the skull's eyes flash in the road's
+  // colour (level 3), the totem's eyes and coals flicker and it breathes black smoke (level 5). The middle piece stands 1.25 m behind
+  // the mouth (terrain.js); glows are camera-facing, so nothing here depends on the mouth's yaw.
+  levelFx(route,lvl,tint,t,dt) {
+    const fx=this.fx, first=route.segments[0], x=first.x-first.dx*1.25, z=first.z-first.dz*1.25, y=this.terrain.height(x,z);
+    const phase=Math.abs((first.x*0.173+first.z*0.291)%1), k=eyeFlash(t,phase)*fx.feel.flash;
+    if (lvl===3) {
+      for (let side=-1;side<=1;side+=2) {
+        fx.glow(x+side*0.2,y+2.2,z+0.46,0.34,tint,k);
+        fx.glow(x+side*0.2,y+2.2,z+0.46,0.14,0xffffff,k*0.8);
+      }
+    } else if (lvl===5) {
+      for (let side=-1;side<=1;side+=2) {
+        fx.glow(x+side*0.24,y+3.58,z+0.5,0.42,0xff8a2a,k);
+        fx.glow(x+side*0.85,y+0.6,z+0.38,0.5,0xff7b3a,0.7+0.3*Math.sin(t*9+side*2+phase*5));
+      }
+      // Black smoke from the skull, twice a second a mouth.
+      const rate=2.2, now=Math.floor(t*rate+phase*3), before=Math.floor((t-dt)*rate+phase*3);
+      if (dt>0 && now!==before && fx.room(false)>20) fx.burst('smoke',x,y+4.6,z,1,0x1d1819,0.45);
     }
   }
   // size: how large the burrow arrow stands (the overview camera is far away).
@@ -153,8 +176,11 @@ export class RoadCues {
       if (!on && level < 0.02) level = 0;
       this.levels.set(route.id, level);
       const tint=ROAD_TINTS[route.id] ?? SHARED_TINT;
-      if (grownAt(route.id,s.chapter) && s.openPaths.includes(route.id)) this.grownBurrow(route,tint,level,t,size);
-      else if (level) this.burrow(route,tint,level,t,size);
+      const lvl=s.openPaths.includes(route.id) ? burrowLevel(route.id,s.chapter) : 1;
+      if (lvl>=2) {
+        this.grownBurrow(route,tint,level,t,size,lvl);
+        if (lvl>=3) this.levelFx(route,lvl,tint,t,dt);
+      } else if (level) this.burrow(route,tint,level,t,size);
     }
     // A road the chapter intro is still drawing in gets its chevrons once it reaches the barn.
     for (const leg of roadLegs(this.routes, s.openPaths)) {

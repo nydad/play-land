@@ -36,18 +36,21 @@ export class CameraFollow {
     this.bossId = null;
     this.tour = null;
     this.tourSeconds = null;
+    this.hold = null;
     this.overview = false;
   }
   // The intro sweep (§20.19): CHAPTERS[].tour { paths, seconds } lists the lanes to follow from
   // their burrows to the barn, one after another within `seconds`. Without it, the first new
   // ground lane is swept in FEEL.tourTime.
-  open(ids, tour = null) {
+  // hold (3.1.4): { x, z, seconds } — the tour first rests that long on one burrow (a level-up), then sweeps the lanes in what is left.
+  open(ids, tour = null, hold = null) {
     const listed = Array.isArray(tour?.paths) && tour.paths.length ? tour.paths : null;
     const legs = (listed ?? [ids.find((id) => !this.routes.get(id)?.air) ?? ids[0]])
       .map((id) => this.routes.get(id)).filter((route) => route && route.length > 0);
     this.tour = legs.length ? legs : null;
     this.tourSeconds = Number.isFinite(tour?.seconds) && tour.seconds > 0 ? tour.seconds : null;
     this.tourT = 0;
+    this.hold = this.tour && hold && hold.seconds > 0 ? hold : null;
     this.snap = !!this.tour;
   }
   boss(id, x, z) {
@@ -55,6 +58,13 @@ export class CameraFollow {
     this.bossX = x;
     this.bossZ = z;
     this.bossTime = FEEL.introTime;
+  }
+  // 3.1.4: a short close look at a place no animal stands at (a burrow that has just levelled up), in the boss framing.
+  shot(x, z, seconds) {
+    this.bossId = null;
+    this.bossX = x;
+    this.bossZ = z;
+    this.bossTime = seconds;
   }
   ultimate(x, z, radius) {
     this.ultX = x;
@@ -113,17 +123,25 @@ export class CameraFollow {
       const frame=this.frame;
       x=frame.x; z=frame.z;
       if (this.tour) {
-        const total=this.tourSeconds ?? FEEL.tourTime;
-        const progress=Math.min(1,this.tourT/total), leg=Math.min(this.tour.length-1,Math.floor(progress*this.tour.length));
-        const u=progress*this.tour.length-leg, route=this.tour[leg];
-        sampleRoute(route,u*u*(3-2*u)*route.length,this.sample);
-        // Each sweep starts and ends on the clearing.
-        const focus=Math.sin(Math.PI*u)**2*(chapter===1 ? 0.18 : 0.65);
-        x=THREE.MathUtils.lerp(x,this.sample.x,focus);
-        z=THREE.MathUtils.lerp(z,this.sample.z,focus);
-        distance=THREE.MathUtils.lerp(frame.distance,distance,chapter===1 ? 0 : focus);
+        const total=this.tourSeconds ?? FEEL.tourTime, hold=this.hold?.seconds ?? 0;
+        if (this.tourT<hold) {
+          // A level-up: rest on the burrow, easing in and out of the clearing's frame.
+          const focus=Math.sin(Math.PI*this.tourT/hold)**0.5*0.92;
+          x=THREE.MathUtils.lerp(x,this.hold.x,focus);
+          z=THREE.MathUtils.lerp(z,this.hold.z,focus);
+          distance=THREE.MathUtils.lerp(frame.distance,distance,focus);
+        } else {
+          const progress=Math.min(1,(this.tourT-hold)/Math.max(0.5,total-hold)), leg=Math.min(this.tour.length-1,Math.floor(progress*this.tour.length));
+          const u=progress*this.tour.length-leg, route=this.tour[leg];
+          sampleRoute(route,u*u*(3-2*u)*route.length,this.sample);
+          // Each sweep starts and ends on the clearing.
+          const focus=Math.sin(Math.PI*u)**2*(chapter===1 ? 0.18 : 0.65);
+          x=THREE.MathUtils.lerp(x,this.sample.x,focus);
+          z=THREE.MathUtils.lerp(z,this.sample.z,focus);
+          distance=THREE.MathUtils.lerp(frame.distance,distance,chapter===1 ? 0 : focus);
+        }
         this.tourT+=dt;
-        if (this.tourT>=total) this.tour=null;
+        if (this.tourT>=total) { this.tour=null; this.hold=null; }
       } else distance=frame.distance;
     } else if (mode==='hero') {
       x = h.x;

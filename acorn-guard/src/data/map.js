@@ -1,3 +1,4 @@
+import { MOUTH_CLEAR } from './burrow-looks.js';
 const bounds = { minX: -24, maxX: 25, minZ: -32, maxZ: 12 };
 const footprint = { hero: 0.35, tower: 1, padRadius: 0.9, barn: 3.2 };
 const barn = {
@@ -150,7 +151,7 @@ for (const { chapter, rect } of regions) {
   for (let i = 0, accepted = 0; i < 5000 && accepted < 8; i++) {
     const x = Math.round(random()*68-34)/2, z = Math.round(random()*68-34)/2;
     const d = Math.hypot(x,z);
-    if (!inside(x,z,rect,-0.4) || d < 4.2 || d > 18 || nearMouth(x,z,3) || nearPlots(x,z,1.8,1.8)) continue;
+    if (!inside(x,z,rect,-0.4) || d < 4.2 || d > 18 || nearMouth(x,z,MOUTH_CLEAR.crate) || nearPlots(x,z,1.8,1.8)) continue;
     if (crateSpots.some(p => Math.hypot(x-p.x,z-p.z) < 2.1)) continue;
     crateSpots.push({ x, z, chapter });
     accepted++;
@@ -163,7 +164,7 @@ let maxPropRadius = 0;
 const propKey = (i,j) => i*65536+j;
 function roomForProp(x, z, space, chapter, until) {
   if (!inside(x,z,regions[4].rect,-space) || Math.hypot(x,z) < barn.r + Math.max(1.2,space)
-    || nearMouth(x,z,2.25 + space) || nearLane(x,z,1.1 + Math.max(1.22,space))
+    || nearMouth(x,z,MOUTH_CLEAR.decor + space) || nearLane(x,z,1.1 + Math.max(1.22,space))
     || nearPlots(x,z,footprint.tower + Math.max(1.22,space), footprint.padRadius + Math.max(1.22,space))
     || crateSpots.some(p => (x-p.x)**2 + (z-p.z)**2 < (space+0.6)**2)
     || Math.hypot(x-heroStart[0], z-heroStart[1]) < space + 0.8) return false;

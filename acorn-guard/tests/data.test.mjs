@@ -18,9 +18,9 @@ import { MAP } from '../src/data/map.js';
 import { routes, coverage } from '../src/sim/world.js';
 import { ENDLESS, HIGH_GROUND, TRAP, WAVE } from '../src/data/constants.js';
 import { TUNING } from '../src/data/tuning.js';
-import { AUTHORED_STAGES, STORY_STAGES, LATE, setOf, hpRatio } from '../src/data/late.js';
+import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, setOf, hpRatio } from '../src/data/late.js';
 import { chapterBrief } from '../src/ui/briefing.js';
-import { TARGETS, SNAPSHOTS, measurements, lazyPass, carryPass, stageMinutes, stageMinutesOf, campaignMinutes, fullCampaignMinutes, lateBites } from '../tools/targets.mjs';
+import { TARGETS, SNAPSHOTS, measurements, lazyPass, carryPass, stageMinutesOf, campaignMinutes, lateBites } from '../tools/targets.mjs';
 
 test('production map, waves, chapters, perks, copy and tuning satisfy the content validator',()=>{
   assert.deepEqual(validateData(),[]);
@@ -215,7 +215,7 @@ test('pressure validator rejects flat exposure-adjusted health even with six wav
 
 test('stages 9–20 rise by one rule over the wave sets of stages 5–8 and end with the bear',()=>{
   assert.equal(CHAPTERS.length,STORY_STAGES); assert.equal(WAVES.length,STORY_STAGES);
-  const start=stage=>WAVE.growth**(6*(stage-1))*TUNING.chapterHpMul[stage-1];   // animal HP multiplier at a stage's first wave
+  const start=stage=>WAVE.growth**(STAGE_WAVES*(stage-1))*TUNING.chapterHpMul[stage-1];   // animal HP multiplier at a stage's first wave
   const kinds=w=>new Set(w.groups.map(g=>g.enemy).filter(e=>e!=='glider'));
   const total=w=>w.groups.reduce((n,g)=>n+g.count,0);
   assert.deepEqual([9,10,11,12,13,14,15,16,17,18,19,20].map(setOf),[5,6,7,5,6,7,5,6,7,5,6,8]);
@@ -238,10 +238,10 @@ test('stages 9–20 rise by one rule over the wave sets of stages 5–8 and end 
       for (const kind of kinds(WAVES[set-1][j])) assert.ok(kinds(w).has(kind),'stage '+stage+' wave '+(j+1)+' keeps the '+kind);
       assert.equal(w.groups.filter(g=>g.escort).length,8);
     });
-    // The same wave set one round earlier (stage 20 plays stage 8's set): the head count only grows (3.0.12: the bear's set is not the
-    // three-leader set of stage 17, so stage 20 is not held to it).
-    const earlier=stage===STORY_STAGES ? AUTHORED_STAGES : stage-3;
-    if (earlier>AUTHORED_STAGES || stage===STORY_STAGES) WAVES[i].forEach((w,j)=>assert.ok(total(w)>total(WAVES[earlier-1][j]),'head count of stage '+stage+' wave '+(j+1)));
+    // The same wave set one stage earlier (stage 20 plays stage 8's set, not the three-leader set of stage 17): the head count only grows.
+    let earlier=stage-1;
+    while (earlier>0 && setOf(earlier)!==set) earlier--;
+    if (earlier>=AUTHORED_STAGES) WAVES[i].forEach((w,j)=>assert.ok(total(w)>total(WAVES[earlier-1][j]),'head count of stage '+stage+' wave '+(j+1)));
   }
   assert.equal(new Set(CHAPTERS.map(ch=>ch.name)).size,STORY_STAGES);
   assert.deepEqual(CHAPTERS.at(-1).bosses,['bear']);
@@ -254,7 +254,6 @@ test('a late stage names how much tougher its animals are than stage 8',()=>{
   assert.equal(chapterBrief(8).lateLine,'');
   const line=stage=>'동물이 스테이지 8보다 '+(Math.round(hpRatio(stage)*10)/10)+'배 튼튼하고 '+Math.round(LATE.speedRise*(stage-AUTHORED_STAGES)*100)+'% 빨라요.';
   assert.equal(chapterBrief(9).lateLine,line(9));
-  assert.equal(chapterBrief(20).lateLine,line(20));
   assert.equal(chapterBrief(20).lateLine,'동물이 스테이지 8보다 '+hpRatio(20).toFixed(1)+'배 튼튼하고 14% 빨라요.');
 });
 

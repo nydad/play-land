@@ -167,7 +167,10 @@ test('the cape swings out when the hero runs and hangs when it stands',()=>{
   assert.ok(hero.parts.cape.rotation.x>.3);
 });
 
-test('update() allocates nothing and creates no object: the scene graph and the parts stay what they were',()=>{
+// No heap-growth test stands in for this one: a scavenge frees short-lived garbage, so a per-call object cannot be told apart
+// from a clean run by a heap reading (a `new Vector3()` per update grew heapUsed by 0.4 MB over 300k calls). What holds the
+// frame cost at zero is this structure check (nothing is created, nothing is replaced), the source scan below and review.
+test('update() creates no object: the scene graph and the parts stay what they were',()=>{
   const hero=makeHero();
   const before=counts(hero),parts={...hero.parts};
   const params={speed:0,throwT:Infinity,cheering:false,onPad:false,t:0,heroStage:0,winter:false,snowCap:false,fever:false};
@@ -184,6 +187,17 @@ test('update() allocates nothing and creates no object: the scene graph and the 
   for (let i=0;i<6000;i++) {cycle(i);hero.update(1/60,params);}
   assert.deepEqual(counts(hero),before);
   for (const [name,part] of Object.entries(parts)) assert.equal(hero.parts[name],part,name);
+});
+
+test('update() reads as allocation-free: no constructor, closure, array literal or array copy in its body',()=>{
+  // Everything it touches is resolved once in makeHero (the joints, the per-stage lists); the body writes scalars.
+  const body=makeHero().update.toString().split('\n').slice(1).join('\n').replace(/\/\/.*$/gm,'');
+  assert.ok(body.length>1500,'the scan reads the whole body');
+  assert.doesNotMatch(body,/\bnew\s/);
+  assert.doesNotMatch(body,/=>|\bfunction\b/);
+  assert.doesNotMatch(body,/\.(map|filter|slice|concat|reduce|flatMap|from|assign)\(/);
+  assert.doesNotMatch(body,/\.\.\./);
+  assert.doesNotMatch(body,/[=(,:?]\s*[\[{]/);
 });
 
 test('the view picks the look from the hero stage, the weather and the stage number',()=>{
@@ -210,12 +224,14 @@ test('the evolution toast names the look, the level and what the level brings',(
   assert.equal(evolveNotice(2,10,'던지기 대상 1마리 → 2마리')[0],'대장이 갑옷을 입었어요');
   assert.equal(evolveNotice(3,15,'정예·보스 멈칫 0초 → 0.4초')[0],'망토가 생겼어요');
   assert.equal(evolveNotice(4,20,'꿀단지 반경 3.5m → 4.5m')[0],'숲의 왕이 되었어요');
-  assert.equal(evolveNotice(4,20)[1],'대장 Lv.20 · 황금 도토리 왕관','without a gain line it says what the hero wears');
-  assert.equal(evolveNotice(0,1),null);
-  assert.equal(evolveNotice(5,30),null);
+  assert.equal(evolveNotice(0,1,'x'),null);
+  assert.equal(evolveNotice(5,30,'x'),null);
   const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
-  assert.match(ui,/case 'heroEvolve'/);
+  // The sim emits [levelUp 5, heroEvolve 1, levelUp 6] in one batch when two levels land together: each levelUp picks the
+  // evolution of its own level, and the UI has no separate heroEvolve case (the event always follows its levelUp).
+  assert.match(ui,/o\.type==='heroEvolve' && K\.HERO\.evolveAt\[o\.stage-1\]===e\.level/);
   assert.match(ui,/evolveNotice\(evolved\.stage,e\.level,gain\)/);
+  assert.doesNotMatch(ui,/case 'heroEvolve'/);
 });
 
 test('the art gallery shows the five looks by hero level',()=>{

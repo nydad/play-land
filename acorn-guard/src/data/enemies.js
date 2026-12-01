@@ -73,7 +73,8 @@ ENEMIES.soldierAnt.resist = { spring: 0.7 };
 //   regen  (보랏빛): after regenAfter s without a hit it heals regen of its health per second: keep hitting it.
 //   shield (검은): the first hit on it does nothing: many small hits beat one big one.
 // v3.1.6 two late colours: the black ladder saturated at stage 8 (everything black), so the stages that replay the three wave
-// sets wear one more colour each, by STAGE (not by species debut): 은빛 in stages 13-16 and 그림자 in stages 17-20.
+// sets wear one more colour each, by STAGE (not by species debut): 은빛 in stages 13-16 and 그림자 in stages 17-20. They keep black's
+// health (the new trait is their difficulty, and the wave data's road and front decisions stay what they were), a little more pace and coin.
 //   silver (은빛): slows, freezes and stuns reach it at half their strength and length, and the first hit is still absorbed (the black shield).
 //   shadow (그림자): every TIER_TRAIT.shadowEvery s it blurs for TIER_TRAIT.shadowBlur s (a per-body phase by id, so a crowd shimmers instead
 //                    of blinking together): single-target aiming skips it while it is blurred; traps, splash, lightning arcs and pulses still hit.
@@ -83,8 +84,8 @@ export const TIERS = Object.freeze([
   { prefix: '푸른', tint: 0x7fb4ff, hp: 1.5, speed: 1.08, coin: 1.3, trait: 'frost', note: '느려짐·얼음·기절이 덜 들어요' },
   { prefix: '보랏빛', tint: 0xc08cff, hp: 1.8, speed: 1.12, coin: 1.45, trait: 'regen', note: '가만두면 상처가 아물어요' },
   { prefix: '검은', tint: 0x6a6878, hp: 2.2, speed: 1.16, coin: 1.6, trait: 'shield', note: '첫 한 방을 막아요' },
-  { prefix: '은빛', tint: 0xdbe6f5, hp: 2.25, speed: 1.17, coin: 1.7, trait: 'silver', note: '느려짐·얼음이 반만 들어요 · 첫 한 방을 막아요' },
-  { prefix: '그림자', tint: 0x7d5fb8, hp: 2.3, speed: 1.18, coin: 1.8, trait: 'shadow', note: '3초마다 0.6초 흐려져 겨냥이 안 돼요 · 덫과 범위는 들어요' },
+  { prefix: '은빛', tint: 0xdbe6f5, hp: 2.2, speed: 1.17, coin: 1.7, trait: 'silver', note: '느려짐·얼음이 반만 들어요 · 첫 한 방을 막아요' },
+  { prefix: '그림자', tint: 0x7d5fb8, hp: 2.2, speed: 1.18, coin: 1.8, trait: 'shadow', note: '3초마다 0.6초 흐려져 겨냥이 안 돼요 · 덫과 범위는 들어요' },
 ]);
 export const TIER_TRAIT = Object.freeze({ enrageAt: 0.5, enrageSpeed: 1.3, frostResist: 0.6, regenAfter: 2, regen: 0.025,
   silverResist: 0.5, shadowEvery: 3, shadowBlur: 0.6, shadowPhases: 5 });

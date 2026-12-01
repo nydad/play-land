@@ -1,6 +1,6 @@
 import { CHAPTERS } from './chapters.js';
 import { growthEscorts } from './burrows.js';
-import { ENEMIES, FODDER, PLATED, SQUADS, storyHealth, bossScale, platedShare, squadShare } from './enemies.js';
+import { ENEMIES, FODDER, PLATED, SQUADS, TRANSFORMS, storyHealth, bossScale, platedShare, squadShare } from './enemies.js';
 import { TUNING, roadFactor, waveGrowth } from './tuning.js';
 import { ROAD_SIDES } from './road-cues.js';
 import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, isLate, setOf, gliderCount } from './late.js';
@@ -273,6 +273,28 @@ function arrange(source, stage, local) {
     }
   };
   reinforce();
+  // The front shares the validator checks (neutral and a swarm wave: bodies x1.5 at x0.6 health, bosses as they are) sit inside 0.4-0.6, on the
+  // right side of one half for the wave's parity, and at least 0.012 from it.
+  const roomy=()=>{
+    if (sides.length!==2) return true;
+    // The gliders and the grown burrows' escorts join after this balance but weigh in the validator's shares.
+    const late=[...(stage>=5 ? [line('glider',compass[(stage-5+local)%compass.length],gliderCount(stage),local===0 ? 0 : 8,14)] : []),...growthEscorts(stage,local)];
+    const by=(factor)=>{
+      const hp=Object.fromEntries(roads.map(id=>[id,0]));
+      for (const g of [...groups,...squads,...late]) {
+        const boss=ENEMIES[g.enemy].boss, body=boss ? ENEMIES[g.enemy].hp*roadFactor[g.path]*bossScale(TUNING,stage,finale,g.enemy) :
+          (storyHealth(g.enemy,stage,roadFactor[g.path],scale,g.elite)*(g.hpScale??1)+(TRANSFORMS[g.enemy] ?
+            ENEMIES[g.enemy].ability.children*storyHealth(TRANSFORMS[g.enemy],stage,roadFactor[g.path],scale,false) : 0))*(1+(PLATED.hp-1)*(g.plated??0)/g.count);
+        hp[g.path]+=(boss || g.pack ? g.count : Math.max(1,Math.round(g.count*factor)))*body*(boss || g.pack ? 1 : factor===1 ? 1 : 0.6);
+      }
+      return sides[0].reduce((n,id)=>n+hp[id],0)/roads.reduce((n,id)=>n+hp[id],0);
+    };
+    const heavy=local%2===0;
+    return [1,1.5].every(factor=>{
+      const at=by(factor);
+      return at>=0.4+0.012 && at<=0.6-0.012 && (heavy ? at>0.5+0.012 : at<0.5-0.012);
+    });
+  };
   // A single boss can consume a whole road's HP budget. Keep the other mouth
   // on that front active with one fodder animal from a populated escort file.
   for (const path of roads) {
@@ -282,7 +304,7 @@ function arrange(source, stage, local) {
   }
   // v3.1.6 variants, laid over the finished wave so every road and front decision above stays what it was: the 전투개미 squads take
   // the place of ants, and a share of the mice, weasels, raccoons and hedgehogs wear armour (갑옷 변종, a `plated` count on the file).
-  const antFiles=groups.filter(g=>g.enemy==='ant' && g.count).sort((a,b)=>b.count-a.count);
+  const squads=[], antFiles=groups.filter(g=>g.enemy==='ant' && g.count).sort((a,b)=>b.count-a.count);
   const antBodies=antFiles.reduce((n,g)=>n+g.count,0), debut=stage===AUTHORED_STAGES ? DEBUT_SQUADS[local] : null;
   let sizes=debut ? [debut.count] : [];
   if (!debut && squadShare(stage)) {
@@ -296,9 +318,11 @@ function arrange(source, stage, local) {
     for (const f of antFiles) { const take=Math.min(left,f.count-1,Math.floor(remove*f.count/antBodies)); f.count-=take; left-=take; }
     for (const f of antFiles) { const take=Math.min(left,f.count-1); f.count-=take; left-=take; }
     // A late squad comes out of the burrow that is lightest for its front; its crest is one of the wave's four (after the first seconds).
+    // They join the list after the gliders and escorts, so no older group changes its index (a saved crown plan names groups by index).
     sizes.forEach((count,k)=>{
       const path=debut ? debut.path : roads.reduce((a,b)=>load[b]/desired[b]<load[a]/desired[a] ? b : a);
-      place({enemy:SQUADS.species,count,interval:0.24,path,delay:debut ? debut.delay : 6+(k%4)*9,elite:false});
+      squads.push({enemy:SQUADS.species,count,interval:0.24,path,delay:debut ? debut.delay : 6+(k%4)*9,elite:false});
+      load[path]+=count*storyHealth(SQUADS.species,stage,roadFactor[path],scale,false);
     });
   }
   const plating=platedShare(stage), carry={};
@@ -309,7 +333,9 @@ function arrange(source, stage, local) {
     carry[g.enemy]-=plated;
     if (plated) { g.plated=plated; load[g.path]+=plated*(PLATED.hp-1)*storyHealth(g.enemy,stage,roadFactor[g.path],scale,false); }
   }
-  if (sizes.length || plating) { settle(); reinforce(); }
+  // Only a wave the variants pushed out of what checkWaves accepts (or onto its edge) is settled again, so every other wave keeps the
+  // groups it had (a saved crown plan names groups by index).
+  if ((sizes.length || plating) && !roomy()) { settle(); reinforce(); }
   let tip=source.tip;
   if (i===1 && local===3) tip='두 굴에서 무리가 한꺼번에 나와요. 갈림길에 대포를 두고 두더지는 덫으로 끌어내요.';
   if (stage===3 && local===2) {
@@ -323,7 +349,7 @@ function arrange(source, stage, local) {
   const regroup=stage>=3 && stage<=6;
   const collectionSeconds=regroup && local===3 ? (stage<5 ? 4.1 : 5) : 0;
   if (stage>=5) groups.push({...line('glider',compass[(stage-5+local)%compass.length],gliderCount(stage),local===0 ? 0 : 8,14),bonusXp:true});
-  groups.push(...growthEscorts(stage,local));
+  groups.push(...growthEscorts(stage,local),...squads);
   if (collectionSeconds) for (const g of groups) g.delay+=collectionSeconds/TUNING.tempo[i];
   return {...source,...(collectionSeconds && {collectionSeconds}),...(stage>1 && {firstHeavy:local%2===0}),...(regroup && local===2 && {collectAfter:true}),groups:groups.filter(g=>g.count),...(tip && {tip}),...(i===1 && local===3 && {crunch:'pincer'})};
 }

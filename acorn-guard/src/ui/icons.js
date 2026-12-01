@@ -135,6 +135,28 @@ Object.assign(symbols,{
     path('m25 11 1-6 5 2-2 5','#a8683e')+path('M30 6q5-5 8 0-4 4-8 0z','#9ec965',ink,1.6)+
     oval(12,21,6,10,'#f3d7a3')+oval(12,21,2.6,4.8,'none','#b98654',1.6)+path('M3 36h9m4 0h4','none','#87cce1',2.4),
 });
+// 3.1.8 의외성: the stage's 겨울 징조 (omen*), the elite affixes (affix*: a coloured badge with a plain shape, so the forecast reads without the colour)
+// and the 현상수배 ring. Same 40-unit die; lines are drawn twice (ink, then colour) so they hold on a snowy ground.
+const ribbon = (d, color, width = 3) => path(d, 'none', ink, width + 2.4) + path(d, 'none', color, width);
+const badge = (color, shape) => oval(20, 20, 17, 17, color) + shape;
+Object.assign(symbols, {
+  omenGale: ribbon('M4 13h18a5 5 0 1 0-5-5', '#bfeaff') + ribbon('M4 22h27a5 5 0 1 1-5 5', '#bfeaff') + ribbon('M4 31h13', '#bfeaff'),
+  omenFrost: path('M8 6h24v14q0 11-12 16Q8 31 8 20z', '#cfe6f5') + ribbon('M20 11v18M12 15l16 10M28 15 12 25', '#ffffff', 2),
+  omenFamine: path('M4 20h32q-1 14-16 14T4 20z', '#c3a37d') + oval(20, 20, 16, 4, '#e4cfa7') + dot(14, 17, 1.6, '#815235') + dot(23, 16.4, 1.3, '#815235') +
+    path('m27 9 7-5m-3 11 6 1', 'none', ink, 2.2),
+  omenIce: path('M5 26 12 11l17-4 7 14-8 12-17 1z', '#a8e2f5') + path('m12 11 7 10 10-14m-10 14 2 12', 'none', '#e9fbff', 1.8) + shine('M9 24 12 16'),
+  omenNight: path('M26 5a15 15 0 1 0 9 23 12 12 0 0 1-9-23z', '#ffe08a') + path('m31 8 1.6 3.4 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z', '#fff1cd', ink, 1.4),
+  omenHarvest: ribbon('M20 36V10', '#c99a38') + [[12, 14], [28, 14], [11, 22], [29, 22], [12, 30], [28, 30]].map(([x, y]) => oval(x, y, 4.2, 6, gold)).join('') + oval(20, 8, 4, 6, gold),
+  omenLast: oval(20, 21, 15, 15, '#e9f4ff') + ribbon('M20 8v26M9 14l22 14M31 14 9 28', '#72b7e0', 2.4) + ribbon('M6 6h10M24 34h10', ink, 2),
+  affixHeal: badge('#5fdc6e', path('M20 10v20M10 20h20', 'none', '#ffffff', 5.4)),
+  affixDash: badge('#ffd83a', path('M10 11l9 9-9 9M21 11l9 9-9 9', 'none', ink, 4.4)),
+  affixSplit: badge('#ff8a2a', path('M20 20 11 11M20 20l9-9M20 20 11 29M20 20l9 9', 'none', '#fff4de', 3.2) + dot(20, 20, 3.4, '#fff4de')),
+  affixBarrier: badge('#a9bccd', path('M12 10h16v9q0 7-8 11-8-4-8-11z', '#e8eef4') + path('M20 11v18', 'none', '#7d93a7', 2)),
+  affixBurrow: badge('#a5703a', path('M8 29q2-12 12-12t12 12z', '#d9b07a') + dot(15, 25, 1.7, ink) + dot(25, 25, 1.7, ink) + path('M13 14l3 3m11-3-3 3', 'none', '#fff1cd', 2.2)),
+  wanted: oval(20, 20, 16.5, 16.5, 'none', '#ffc21f', 4) + oval(20, 20, 11, 11, '#fff1cd', ink, 1.6) + path('m20 12 2.3 5 5.4.6-4 3.7 1.1 5.3-4.8-2.7-4.8 2.7 1.1-5.3-4-3.7 5.4-.6z', '#ffc21f', ink, 1.4),
+  // 매복: the burrow it comes out of, red.
+  ambush: oval(20, 24, 15, 9, '#6a3b2a') + oval(20, 22, 11, 6, ink, 'none') + path('M20 4v12m-5-5 5 5 5-5', 'none', '#e8453c', 3.6) + dot(15, 23, 1.5, '#ffd15c') + dot(25, 23, 1.5, '#ffd15c'),
+});
 export const towerColors = {sling:'#a47345',cannon:'#78667c',trap:'#dd5f32',fountain:'#61b9d8',hive:'#efa234',shroom:'#9c72b6',mirror:'#e5dd8a'};
 const markup = Object.create(null);
 for (const [name, body] of Object.entries(symbols)) {

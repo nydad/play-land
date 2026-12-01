@@ -2,6 +2,7 @@ import { DAMAGE, DIFFICULTY, DT, FLIGHT, PERK_RULE, STATUS, THREAT, WAVE } from 
 import { ENEMIES, TIERS, PLATED, tierOf, blurredAt } from '../data/enemies.js';
 import { TOWERS } from '../data/towers.js';
 import { enemyHp } from './enemies.js';
+import { omenFx } from './omen.js';
 import { stat } from './perks.js';
 import { matchupOf, preyMul } from './roles.js';
 import { dist2, sampleRoute } from './world.js';
@@ -14,11 +15,13 @@ function traffic(c,index,mod,surge,champions) {
   const stage=c.s.chapter, tuning=c.data.TUNING;
   const groups=waveSpec(c,index).groups;
   const {schedule}=scheduledGroups(c,groups,index-firstGlobal(c),mod,surge,champions);
+  // v3.1.8 겨울 징조: 질풍 quickens the animals (not a leader) and 서릿발 puts frost armour on the species it names, as in the live wave.
+  const omen=omenFx(c), gale=omen?.speed ?? 1;
   const files=groups.map(g=>{
     const a=ENEMIES[g.enemy], route=c.paths.get(g.path), tier=TIERS[tierOf(g.enemy,stage)];
     const speed=a.speed*tier.speed*(tuning.speedMul?.[stage-1]??WAVE.speedMul)*DIFFICULTY[c.s.difficulty].speed;
     return {type:g.enemy,route,animal:a,flying:a.traits.includes('flying'),shadow:tier.trait==='shadow',
-      slots:[],speed:a.boss?speed:Math.min(THREAT.maxSpeed,speed*(mod==='rush'?THREAT.modRushSpeed:1)),
+      slots:[],speed:a.boss?speed:Math.min(THREAT.maxSpeed,speed*(mod==='rush'?THREAT.modRushSpeed:1)*gale),frost:omen?.armor?.[g.enemy] ?? 0,
       hp:enemyHp(c,g.enemy,g.path,index,false,mod,g.hpScale),eliteHp:enemyHp(c,g.enemy,g.path,index,true,mod,g.hpScale)};
   });
   // Shared runner spacing applies across files at the same mouth. Physical burrows also
@@ -86,7 +89,7 @@ function bodiesAt(files,t,plot,b,mode,secondaryReach) {
       const burrow=g.type==='mole' && t%(g.animal.ability.dig+g.animal.ability.peek)<g.animal.ability.dig;
       const glide=g.type==='glider' && age%g.animal.ability.interval>=g.animal.ability.interval-g.animal.ability.duration;
       Object.assign(e,{primary,hidden:burrow,blurred,type:g.type,elite,flying:g.flying || glide,size,hp,maxHp:hp,
-        armor:g.animal.armor+(slot.plated?PLATED.armor:0),distance,
+        armor:g.animal.armor+(slot.plated?PLATED.armor:0)+g.frost,distance,
         left:g.route.length-d,seconds:g.speed ? g.exit-g.enter : Infinity,speed:g.speed,age,group:g});
       e.score=mode==='strong' ? -hp : mode==='close' ? distance : mode==='last' ? -e.left : e.left;
       bodies.push(e);
@@ -258,7 +261,9 @@ export function expectedDps(c,plot,family,b,variant='build',base=null,mode=TOWER
   }
   const key=plot.id+'/'+family+'/'+variant, row=cache.rows.get(key);
   if (row && row.base===base && row.mode===mode) return row.value;
-  const value=forecast(c,plot,family,b,cache.groups,mode);
+  // v3.1.8 밤: the stage's night cuts every sight line but a trap's laying reach, so the advice prices the shorter range.
+  const night=family==='trap' ? 1 : omenFx(c)?.range ?? 1;
+  const value=forecast(c,plot,family,night<1 ? {...b,range:b.range*night} : b,cache.groups,mode);
   cache.rows.set(key,{base,mode,value});
   return value;
 }

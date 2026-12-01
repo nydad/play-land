@@ -1,4 +1,6 @@
 import { ENEMIES, TIERS, TIER_TRAIT, PLATED, tierOf, tierShields, frostResistOf, blurredAt, storyHealth, bossScale } from '../data/enemies.js';
+import { AFFIXES, WANTED } from '../data/omens.js';
+import { omenFx } from './omen.js';
 import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT } from '../data/constants.js';
 import { newId, dec, dist2, position, sampleRoute } from './world.js';
 
@@ -31,6 +33,8 @@ function visitingBoss(c,wave) {
 export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)?.mod,hpScale=1) {
   const a=ENEMIES[type], boss=!!a.boss;
   let mul = waveHp(c,wave,mod);
+  // 3.1.8 풍년: the stage's animals (not its leaders) are tougher; the coin side is economy.baseBounty.
+  if (!boss) mul *= omenFx(c)?.hp ?? 1;
   if (boss) {
     // v2.1: a boss of an earlier chapter that returns mid-chapter uses returnBossHp (its own base HP scaled
     // to this chapter); the chapter's own boss and endless bosses keep bossHpMul.
@@ -51,7 +55,9 @@ export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)
 // plated (v3.1.6 갑옷 변종): wears the PLATED armour and health; the entity (and its spawn event) carries `plated` only then.
 // armor and pace (v3.1.4 burrow guards): extra armour on top of the species', and a speed factor kept on the private record.
 // decoy (v3.1.7 the frost fox's look-alikes): a boss body with no HUD, no bite and no bounty; the entity and its events carry `decoy` only then.
-export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='scheduled',fromId=null,hpScale=1,plated=false,armor=0,pace=1,decoy=false) {
+// affix and wanted (v3.1.8 a crowned elite's 정예 특성 id and its 현상수배 ring): the entity and its spawn event carry them only then; the numbers
+// live on the private record (pace for a dash, barrier hits, a dig beat, the road distance a wanted body must not pass).
+export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='scheduled',fromId=null,hpScale=1,plated=false,armor=0,pace=1,decoy=false,affix=null,wanted=false) {
   const a = ENEMIES[type], boss = !!a.boss;
   const tier=boss ? 0 : tierOf(type,c.s.chapter);
   const row=c.waveById.get(wave);
@@ -61,19 +67,31 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     lanes.set(pathId,-lateral);
   }
   const maxHp=enemyHp(c,type,pathId,wave,elite,row.mod,plated ? hpScale*PLATED.hp : hpScale), flying=a.traits.includes('flying');
-  const e = { id:fromId ?? newId(c),type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:(plated ? a.armor+PLATED.armor : a.armor)+armor,size:a.size*(elite?WAVE.eliteSize:1),
+  // 3.1.8 서릿발: the stage's frost armour on the species it names (a mouse or an ant in stage 12 and 16).
+  const frost=omenFx(c)?.armor?.[type] ?? 0;
+  const e = { id:fromId ?? newId(c),type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:(plated ? a.armor+PLATED.armor : a.armor)+armor+frost,size:a.size*(elite?WAVE.eliteSize:1),
     elite,boss,flying,hidden:a.traits.includes('hidden'),revealed:false,rolling:false,rushWarn:false,rush:false,frozen:0,stunned:0,slow:0,wet:0,poison:0,
     hitT:99,hitX:0,hitZ:0,pouch:0,ability:null,abilityT:0,pathId,d,spawnT:0,tier,bare:0,
     // Tier trait state (v2.1): a black animal starts shielded; angry and healing are set while they hold.
     shield:tierShields(TIERS[tier].trait),angry:false,healing:false,
     // New fields exist only where they are used: a plated body, and a 그림자 body's blur flag.
-    ...(plated && { plated:true }),...(TIERS[tier].trait==='shadow' && { blur:false }),...(decoy && { decoy:true }) };
+    ...(plated && { plated:true }),...(TIERS[tier].trait==='shadow' && { blur:false }),...(decoy && { decoy:true }),
+    ...(affix && { affix }),...(wanted && { wanted:true }) };
   const m = { segment:0, lateral, bossPace:boss && visitingBoss(c,wave) ? c.data.TUNING.returnBossSpeed?.[c.s.chapter-1]??1 : 1, pace, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,clock:0,cut:0}, lastBy:'hero',lastTower:null, dead:false,
     species:a, route:c.paths.get(pathId), tierRow:TIERS[tier], hud:null, summonT:0, flanked:false,
     // v3.1.7 boss state: pher (ant king aura seconds left), hold (fox crouch seconds), curl (hedgehog king curled).
-    pher:0, hold:0, curl:false };
+    pher:0, hold:0, curl:false,
+    // v3.1.8: the elite affix (null: none), a barrier's hits left, a burrower's dig beat (or null) and the road distance a wanted body must
+    // not pass (0: none).
+    affix, barrier:0, dig:null, wanted:0 };
+  if (affix) {
+    if (affix==='dash') m.pace*=AFFIXES.dash.speed;
+    else if (affix==='barrier') m.barrier=AFFIXES.barrier.hits;
+    else if (affix==='burrow') m.dig=AFFIXES.burrow;
+  }
+  if (wanted) m.wanted=WANTED.escape*m.route.length;
   position(e,m.route,m);
   if (type==='moleking') m.timer=a.ability.burrow;
   c.mob.set(e,m); c.enemyById.set(e.id,e); c.s.enemies.push(e); c.grid.add(e);
@@ -81,7 +99,8 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
   if (!c.seen.has(type)) { c.seen.add(type); c.emit('newEnemy',{enemy:type}); }
   // Told once per run like the first elite: the flag is written only when set and saved with the run record (a reload does not tell it again).
   if (plated && !c.s.run.platedSeen) { c.s.run.platedSeen=true; c.emit('newPlated',{enemy:type}); }
-  if (fromId===null) c.emit('spawn',{id:e.id,enemy:type,pathId,x:e.x,z:e.z,elite,boss:boss && !decoy,origin,...(plated && { plated:true }),...(decoy && { decoy:true })});
+  if (fromId===null) c.emit('spawn',{id:e.id,enemy:type,pathId,x:e.x,z:e.z,elite,boss:boss && !decoy,origin,...(plated && { plated:true }),...(decoy && { decoy:true }),
+    ...(affix && { affix }),...(wanted && { wanted:true })});
   else c.emit('transform',{fromId,toIds:[e.id],enemy:type,pathId,x:e.x,z:e.z});
   if (elite && !c.s.run.seenElite) {
     c.s.run.seenElite=true;
@@ -200,7 +219,8 @@ export function addSlow(m,amount,duration) {
 // The hero startles underground animals within HERO.reveal (they stay revealed revealLinger s after). v2.1: a leaf trap
 // popping under a burrowed boss reveals it for TRAP.bossReveal s; the larger reveal wins.
 export function reveal(c) {
-  const nearby=c.grid.near(c.s.hero.x,c.s.hero.z,HERO.reveal,c.neighbors);
+  // 3.1.8 밤: the stage's night doubles the circle the hero startles underground animals out of.
+  const nearby=c.grid.near(c.s.hero.x,c.s.hero.z,HERO.reveal*(omenFx(c)?.reveal ?? 1),c.neighbors);
   for (let i=0;i<nearby.length;i++) {
     const m=c.mob.get(nearby[i]); m.reveal=Math.max(m.reveal,HERO.revealLinger);
   }
@@ -215,6 +235,8 @@ export function reveal(c) {
 export function moveEnemies(c) {
   const chapterSpeed=c.data.TUNING.speedMul?.[c.s.chapter-1]??WAVE.speedMul;
   const speedMul=chapterSpeed*DIFFICULTY[c.s.difficulty].speed;
+  // 3.1.8 겨울 징조: 질풍 (the animals' pace) and 얼음 길 (how much of a slow an animal feels), neutral without an omen.
+  const omen=omenFx(c), gale=omen?.speed ?? 1, thaw=omen?.frost ?? 1;
   const enemies=c.s.enemies, healers=c.healers, healed=c.healed;
   let healerCount=0, healedCount=0, needsSweep=false, modWave=-1, modRush=1;
   c.grid.clear();
@@ -225,10 +247,12 @@ export function moveEnemies(c) {
     // v2.1 mole beat: one beat on sim time for every digging animal on the map, so whole columns duck for `dig` s and
     // peek for `peek` s together (s.t is restored, so retries and reloads keep the phase). A trap pop throws one up for
     // its surfaceT. The mole king keeps its own cycle (it has no dig field).
-    if (!e.boss && a.ability?.dig) {
+    // v3.1.8 a 굴파기 elite keeps the same beat (m.dig is its own row, null for every other body).
+    const dig=e.boss ? null : a.ability?.dig ? a.ability : m.dig;
+    if (dig) {
       m.surfaceT=dec(m.surfaceT,DT);
-      const cycle=a.ability.dig+a.ability.peek;
-      const hidden=!m.surfaceT && (c.s.t%cycle)<a.ability.dig;
+      const cycle=dig.dig+dig.peek;
+      const hidden=!m.surfaceT && (c.s.t%cycle)<dig.dig;
       if (hidden!==e.hidden) { e.hidden=hidden; status(c,e,hidden?'burrow':'surface',true); }
     }
     e.slow=0; m.heal=0;
@@ -280,11 +304,13 @@ export function moveEnemies(c) {
     // The wave's modifier is looked up once per run of animals of the same wave, not once per animal.
     if (e.wave!==modWave) { modWave=e.wave; modRush=c.waveById.get(e.wave)?.mod==='rush'?THREAT.modRushSpeed:1; }
     const rush=Math.max(modRush,e.rush?THREAT.rushSpeed:1);
-    const nominal=e.boss ? speed*speedMul*rush*m.bossPace : Math.min(THREAT.maxSpeed,speed*speedMul*rush*m.pace);
+    const nominal=e.boss ? speed*speedMul*rush*m.bossPace : Math.min(THREAT.maxSpeed,speed*speedMul*rush*m.pace*gale);
     if (!e.frozen && !e.stunned) {
-      e.d=Math.min(route.length,e.d+DT*nominal*(1-Math.min(STATUS.maxSlow,e.slow)*frostResistOf(trait)));
+      e.d=Math.min(route.length,e.d+DT*nominal*(1-Math.min(STATUS.maxSlow,e.slow)*frostResistOf(trait)*(e.boss ? 1 : thaw)));
       position(e,route,m);
     }
+    // v3.1.8 현상수배: past its escape distance the ring goes out (told once); the bounty is only paid before it.
+    if (m.wanted>0 && e.d>=m.wanted) { m.wanted=0; e.wanted=false; c.emit('wantedLost',{id:e.id,x:e.x,z:e.z}); }
     // Knockback later in the tick can only move a body away from the door.
     if (e.d>=route.length || e.hp<=0) needsSweep=true;
     // Control recovery (D3): a thaw or a stun ending grants controlImmune s against both.
@@ -296,7 +322,7 @@ export function moveEnemies(c) {
     m.charge=dec(m.charge,DT); e.hitT=Math.min(99,e.hitT+DT); e.spawnT+=DT;
     e.abilityT=dec(e.abilityT,DT); if (!e.abilityT) e.ability=null;
     c.grid.add(e);
-    if (e.type==='ladybug' && e.hp>0 && !e.frozen && !e.stunned) healers[healerCount++]=e;
+    if ((e.type==='ladybug' || m.affix==='heal') && e.hp>0 && !e.frozen && !e.stunned) healers[healerCount++]=e;
   }
   healers.length=healerCount;
   // Each ladybug tends at most STATUS.healNeighbours wounded friends (grid order), bounding dense clusters
@@ -309,9 +335,10 @@ export function moveEnemies(c) {
       const e=enemies[i];
       if (e.hp>0 && e.hp<e.maxHp) wounded.add(e);
     }
-    const a=ENEMIES.ladybug.ability;
     for (let i=0;i<healerCount;i++) {
       const e=healers[i];
+      // A ladybug and a 치유 후광 elite tend the same way (the elite's row has the ladybug's three numbers).
+      const a=e.type==='ladybug' ? ENEMIES.ladybug.ability : AFFIXES.heal;
       const friends=wounded.near(e.x,e.z,a.radius,c.neighbors,STATUS.healNeighbours,other=>other!==e);
       for (let j=0;j<friends.length;j++) {
         const other=friends[j], m=c.mob.get(other);

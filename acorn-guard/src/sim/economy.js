@@ -1,5 +1,7 @@
 import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK, SLOT } from '../data/constants.js';
 import { ENEMIES, TIERS, TRANSFORMS, tierOf } from '../data/enemies.js';
+import { AFFIXES, WANTED } from '../data/omens.js';
+import { omenFx } from './omen.js';
 import { newId, earnMoney, bump, random, dist2, walkable, dec } from './world.js';
 import { removeEnemy, spawn, queueReinforcements, waveHp } from './enemies.js';
 import { payload, areaHit, poison, charge } from './combat.js';
@@ -43,8 +45,9 @@ function recordKills(c,count,x,z) {
 // Ordinary kill proceeds, before luck and fever. Also used to budget practice purchases.
 export function baseBounty(c,type,wave,elite,coinValue,tier=tierOf(type,c.s.chapter)) {
   const a=ENEMIES[type], stage=c.s.chapter;
+  // 3.1.8 굶주림 and 풍년: the stage's omen pays its animals' kills more (a leader's bounty stays what it was).
   return a.coin*TIERS[tier].coin*(1+COIN.growth*Math.min(wave-1,ENDLESS.maxRewardIndex))*
-    DIFFICULTY[c.s.difficulty].coin*c.data.TUNING.coinMul[stage-1]*coinValue*(elite?WAVE.eliteCoin:1);
+    DIFFICULTY[c.s.difficulty].coin*c.data.TUNING.coinMul[stage-1]*coinValue*(elite?WAVE.eliteCoin:1)*(a.boss ? 1 : omenFx(c)?.coin ?? 1);
 }
 export function deaths(c) {
   const s=c.s;
@@ -87,6 +90,9 @@ export function deaths(c) {
       spawn(c,TRANSFORMS[e.type],e.pathId,e.wave,false,e.d,m.lateral,'transform',e.id);
       queueReinforcements(c,e.wave,TRANSFORMS[e.type],e.pathId,a.ability.children-1,'transform');
     }
+    // v3.1.8 정예 특성 분열: the elite's litter runs on from where it fell. 현상수배: a wanted elite felled before its escape distance pays out.
+    if (m.affix==='split') splitUp(c,e,m);
+    if (e.wanted===true) wantedPayout(c,e);
     if (e.boss && s.mode==='endless' && s.barn.hp>0) s.barn.hp=Math.min(s.barn.maxHp,s.barn.hp+ENDLESS.heal);
     if (e.poison && m.pool.owner!==null) lethalVenom(c,e,m);
     if (c.special.plague && e.poison) {
@@ -106,6 +112,20 @@ export function deaths(c) {
   if (count) recordKills(c,count,x,z);
   return count;
 }
+// 분열: AFFIXES.split.children small animals leave the body, side by side on the road it was on (no random draw).
+function splitUp(c,e,m) {
+  const row=AFFIXES.split;
+  for (let k=0;k<row.children;k++) spawn(c,row.child,e.pathId,e.wave,false,e.d,m.lateral+(k-(row.children-1)/2)*0.45,'split');
+  c.emit('split',{id:e.id,x:e.x,z:e.z,count:row.children});
+}
+// 현상수배: WANTED.purse times a crate's normal purse as an acorn rain around the hero, and every hero skill ready (a big crate's ult prize).
+// Deterministic: no slot roll, and the amount is a function of the wave and the stage alone.
+function wantedPayout(c,e) {
+  const s=c.s, amount=Math.max(1,Math.round(cratePurse(c,e.wave)*WANTED.purse));
+  pourAcorns(c,amount,true);
+  for (const [field,ready] of SKILL_COOLDOWNS) if (s.hero[field]>0) { s.hero[field]=0; c.emit(ready,{}); }
+  c.emit('wantedKill',{id:e.id,x:e.x,z:e.z,amount});
+}
 export function leaks(c) {
   const s=c.s;
   let fatalBoss=null,keep=0;
@@ -117,7 +137,8 @@ export function leaks(c) {
       if (e.decoy) { c.emit('decoyGone',{id:e.id,x:e.x,z:e.z}); continue; }
       // Crowned elites bite harder.
       const baseBite=c.data.CHAPTERS?.[s.chapter-1]?.barnBites?.[e.type] ?? ENEMIES[e.type].bite;
-      const bite=baseBite*(e.elite?WAVE.eliteBite:1);
+      // v3.1.8 굶주림: a leaking animal (not a leader) bites the stage's omen times as hard.
+      const bite=baseBite*(e.elite?WAVE.eliteBite:1)*(e.boss ? 1 : omenFx(c)?.bite ?? 1);
       if (bite || e.boss) { bump(s.stats,'leaks'); bump(s.stats.chapterStats,'leaks'); }
       if (bite) {
         const before=s.barn.hp;

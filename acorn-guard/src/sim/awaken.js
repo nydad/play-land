@@ -169,7 +169,7 @@ function touch(c, f) {
     addSlow(m, slow, 0.5); e.slow = Math.max(e.slow, slow);
     // Tier II: whatever steps on the sheet freezes at once (a boss only slows), under the usual rest after a freeze.
     if (f.freeze && !e.boss && !e.frozen && !m.controlImmune) {
-      const time = stopFor(c, e, m, f.freeze * frostResist(e));
+      const time = stopFor(c, e, m, f.freeze * frostResist(e, c));
       if (time > 0) { status(c, e, 'frozen', true); e.frozen = Math.max(e.frozen, time); }
     }
   }

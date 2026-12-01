@@ -1,6 +1,8 @@
 import { DAMAGE, DIFFICULTY, DT, HERO, HONEY, MATCHUP, STATUS, SYNERGY, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP, SKILL_CHAPTER } from '../data/constants.js';
 import { towerMemory } from './towers.js';
 import { addSlow, status, thresholds, waveHp, guardOf, darkened } from './enemies.js';
+import { omenFx } from './omen.js';
+import { AFFIXES } from '../data/omens.js';
 import { TIERS, ENEMIES, frostResistOf } from '../data/enemies.js';
 import { newId, bump, random, dist2, position, dec, nearestOnRoute } from './world.js';
 import { stat } from './perks.js';
@@ -83,7 +85,8 @@ const slowFor=(e,amount)=>e.boss?amount*STATUS.bossSlow:amount;
 // application and ends no later than start + the longest single duration applied to it (D3).
 // m.stopT counts the stop's elapsed seconds in moveEnemies (not the tick counter, which saturates).
 // v2.1 blue tier: freezes and stuns last TIER_TRAIT.frostResist as long (slows are cut where they apply); v3.1.6 silver: half as long.
-export const frostResist=e=>frostResistOf(TIERS[e.tier??0].trait);
+// v3.1.8 얼음 길: on top of it, the stage's omen cuts an animal's freezes and stuns too (a boss has its own rules).
+export const frostResist=(e,c)=>frostResistOf(TIERS[e.tier??0].trait)*(c && !e.boss ? omenFx(c)?.frost ?? 1 : 1);
 export function stopFor(c,e,m,duration) {
   if ((!e.frozen && !e.stunned) || !Number.isFinite(m.stopT)) m.stopT=0;
   return Math.max(0,duration-m.stopT);
@@ -116,7 +119,9 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   const penalty=MATCHUP.armored[p.dtype]??1, eased=cut>0 && penalty<1 && huntable(e,ARMORED) ? (penalty+(1-penalty)*cut)/penalty : 1;
   const prey=preyMul(e,p.hunt), affinity=(e.rolling?table.rolling:1)*matchupOf(e,p.dtype)*eased;
   // v3.1.7: the ant king's ants and a curled hedgehog king take a share of every hit (enemies.guardOf).
-  const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey*(m.pher>0 || m.curl ? guardOf(m,p) : 1);
+  // v3.1.8 방벽: a steel-ringed elite takes AFFIXES.barrier.take of its first AFFIXES.barrier.hits hits (a venom tick is not a hit).
+  const steel=m.barrier>0 && p.by!=='dot' ? (m.barrier--, AFFIXES.barrier.take) : 1;
+  const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey*(m.pher>0 || m.curl ? guardOf(m,p) : 1)*steel;
   // Third round: say it once per tower family and animal when the matchup leaves little.
   if (affinity<=STATUS.resistNote && p.by==='tower') {
     const seen=(c.resistSeen??={})[p.family]??=new Set();
@@ -182,7 +187,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   if (p.freeze) {
     if (e.boss) { addSlow(m,STATUS.bossFreeze,p.freeze); e.slow=Math.max(e.slow,STATUS.bossFreeze); }
     else if (e.frozen || !m.controlImmune) {
-      const time=stopFor(c,e,m,p.freeze*frostResist(e));
+      const time=stopFor(c,e,m,p.freeze*frostResist(e,c));
       if (time>0) { if (!e.frozen) status(c,e,'frozen',true); e.frozen=Math.max(e.frozen,time); }
     }
   }
@@ -198,7 +203,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   }
   if (p.stun && (e.stunned || !m.controlImmune)) {
     // bossStun (the awakened coil, 3.1.5): a boss is stunned that long instead of the reduced share.
-    const time=stopFor(c,e,m,(e.boss && p.bossStun ? p.bossStun : p.stun*(e.boss?STATUS.bossControl:1))*frostResist(e));
+    const time=stopFor(c,e,m,(e.boss && p.bossStun ? p.bossStun : p.stun*(e.boss?STATUS.bossControl:1))*frostResist(e,c));
     if (time>0) { if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); }
   }
   if (p.mark) { m.markValue=m.mark?Math.max(m.markValue,p.mark):p.mark; m.mark=R.markTime; }
@@ -407,12 +412,13 @@ export function act(c) {
       c.heroCooldown=Math.max(-DT,c.heroCooldown)+1/HERO.rate;
     } else c.heroCooldown=0;
   }
-  const bossAlive=c.s.bosses.length>0;
+  const bossAlive=c.s.bosses.length>0, night=omenFx(c)?.range ?? 1;
   for (let i=0;i<c.s.towers.length;i++) {
     const t=c.s.towers[i];
     // v3.1.7 the owl's darkness: a tower inside a dark circle reaches ENEMIES.owl.ability.darkReach of its range for the tick (the leaf trap's
-    // laying reach is not a sight line and stays as it is).
-    if (bossAlive && t.type!=='trap' && darkened(c,t)) { const full=t.range; t.range=full*DARK_REACH; actTower(c,t); t.range=full; }
+    // laying reach is not a sight line and stays as it is). v3.1.8 밤: the stage's night takes its own share off every sight line, and the two multiply.
+    const reach=t.type==='trap' ? 1 : (bossAlive && darkened(c,t) ? DARK_REACH : 1)*night;
+    if (reach<1) { const full=t.range; t.range=full*reach; actTower(c,t); t.range=full; }
     else actTower(c,t);
   }
 }

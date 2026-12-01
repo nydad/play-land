@@ -12,6 +12,7 @@ import { finishCast, refillTraps } from './combat.js';
 import { resetAbilities } from './awaken.js';
 import { levels } from './perks.js';
 import { threatsOf } from './roles.js';
+import { crownTags, planAmbush } from './surprise.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug','glider'];
 // v2 endless: wave k replays the corresponding wave in the story cycle with its own chapter's counts and spacing
@@ -200,6 +201,14 @@ export function preview(c) {
     row.champions+=crowned;
     for (const tag of threatsOf({type:g.enemy,elite:g.elite || crowned>0})) if (!row.threats.includes(tag)) row.threats.push(tag);
   });
+  // v3.1.8 정예 특성 and 현상수배: the crowns of a late wave that wear an affix (`affixes`, ids in plan order) or the gold ring (`wanted`) say so on their
+  // road's row, set only when there are some. The ambush is not here: it is the surprise, and the spawner telegraphs it.
+  const tags=crownTags(c,w.next,w.nextChampions);
+  if (tags) w.nextChampions.forEach(([gi],k)=>{
+    const row=paths.get(groups[gi].path);
+    if (tags[k].affix) (row.affixes??=[]).push(tags[k].affix);
+    if (tags[k].wanted) row.wanted=true;
+  });
 }
 export function earlyBonus(w,seconds) {
   return Math.floor(seconds*(COIN.callBase+COIN.callStep*Math.min(w.next,ENDLESS.maxRewardIndex))+1e-9);
@@ -288,11 +297,16 @@ export function scheduledGroups(c,groups,local,mod,lane,plan) {
     for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,elite:!!g.elite,at:startAt+i*gap,
       origin:'scheduled',hpScale:g.hpScale,armor:g.armor,pace:g.pace,plated:isPlated(i,count,plated),g:gi,j:i});
   });
-  // Champions follow the saved plan (chosen after count expansion at preview), so retries match.
-  for (const [gi,j] of plan) {
+  // Champions follow the saved plan (chosen after count expansion at preview), so retries match. v3.1.8: a late wave's crowns may wear an
+  // affix or the 현상수배 ring (derived from the seed and the plan, surprise.js); the slot carries them only when set.
+  const tags=crownTags(c,firstGlobal(c)+local,plan);
+  plan.forEach(([gi,j],k)=>{
     const slot=schedule.find(x=>x.g===gi && x.j===j);
-    if (slot) { slot.elite=true; slot.plated=false; }
-  }
+    if (!slot) return;
+    slot.elite=true; slot.plated=false;
+    if (tags?.[k].affix) slot.affix=tags[k].affix;
+    if (tags?.[k].wanted) slot.wanted=true;
+  });
   return {schedule,boss,staggered};
 }
 export function startWave(c,called,intro=false) {
@@ -313,6 +327,8 @@ export function startWave(c,called,intro=false) {
       schedule.push({enemy:'toad',path,elite:false,at:arrival<pause ? pause+arrival : arrival,origin:'event'});
     }
   }
+  // v3.1.8 매복: a few of the wave's staple bodies leave the quietest road's burrow in a burst instead (the same number of bodies, telegraphed).
+  const ambush=planAmbush(c,index,groups,mod,schedule);
   schedule.sort((a,b)=>a.at-b.at);
   // The chapter-1 opening starts with the intro but its animals wait in the burrow until control starts.
   const row={ globalIndex:index,mod,boss,champions:plan.length,spawning:true,cursor:0,pendingSpawns:schedule.length,alive:0,hold:intro };
@@ -329,7 +345,7 @@ export function startWave(c,called,intro=false) {
   }
   const lanes=new Map();
   for (const path of c.mouthIds) if (grownAt(path,s.chapter)) lanes.set(path,-BURROW_GROWTH.laneOffset);
-  c.schedules.set(row,{mouths,ticks:0,leaders,lanes,collectAfter:wave.collectAfter}); w.running.push(row); c.waveById.set(index,row);
+  c.schedules.set(row,{mouths,ticks:0,leaders,lanes,collectAfter:wave.collectAfter,...(ambush && {ambush})}); w.running.push(row); c.waveById.set(index,row);
   c.currentChampions=plan;
   w.latest=index; w.latestIndex=local; w.mod=mod; w.surge=lane; w.hpMul=waveHp(c,index);
   w.next=w.total===null ? Math.min(MAX_COUNTER,index+1) : local+1<w.total ? index+1 : null; w.nextIn=null; w.nextMod=undefined; w.nextChampions=undefined;
@@ -393,7 +409,18 @@ export function spawner(c) {
     if (row.reinforcements?.size && s.enemies.length<escortLimit) releaseReinforcements(c,row,occupied,escortLimit);
     if (!row.spawning) continue;
     if (row.hold) { if (s.phase==='chapterIntro') continue; row.hold=false; }
-    const m=c.schedules.get(row), elapsed=m.ticks++*DT;
+    const m=c.schedules.get(row), elapsed=m.ticks++*DT, ambush=m.ambush;
+    // v3.1.8 매복: the road's burrow is named AMBUSH.warn s before the burst (the HUD's banner, the view's pulse), and again as it comes out.
+    if (ambush && !ambush.fired) {
+      if (!ambush.warned && elapsed>=ambush.warnAt-1e-9) {
+        ambush.warned=true;
+        c.emit('ambushWarn',{wave:row.globalIndex,pathId:ambush.path,in:ambush.at-elapsed,count:ambush.count,enemy:ambush.enemy});
+      }
+      if (elapsed>=ambush.at-1e-9) {
+        ambush.fired=true;
+        c.emit('ambush',{wave:row.globalIndex,pathId:ambush.path,count:ambush.count,enemy:ambush.enemy});
+      }
+    }
     for (const mouth of m.mouths.values()) {
       const path=mouth.path;
       if (mouth.runner && c.burrowTick<(c.runnerRelease.get(path)??0)) continue;
@@ -402,7 +429,7 @@ export function spawner(c) {
       while (mouth.next<mouth.slots.length && !occupied.has(path) && s.enemies.length<escortLimit) {
         const g=mouth.slots[mouth.next];
         if (g.at>elapsed+1e-9) break;
-        spawn(c,g.enemy,path,row.globalIndex,g.elite,0,0,g.origin,null,g.hpScale,g.plated,g.armor,g.pace);
+        spawn(c,g.enemy,path,row.globalIndex,g.elite,0,0,g.origin,null,g.hpScale,g.plated,g.armor,g.pace,false,g.affix,g.wanted);
         mouth.next++; row.cursor++; row.pendingSpawns--;
         if (c.mouthIds.has(path)) occupied.add(path);
         if (mouth.runner) { c.runnerRelease.set(path,c.burrowTick+g.spacing); break; }

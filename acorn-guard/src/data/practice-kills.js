@@ -166,13 +166,9 @@ export const practiceKills = [
   ],
 ];
 
-// Stage income allowances: 75% of the mean jackpot-free run's income in the stage, rounded down to 50. Rehearsal stops adding
-// kill proceeds once drops and wave income fill the allowance (jackpot-free boards only).
-export const noJackpotIncome = [2400,3850,5500,5400,6900,11350,14500,14500,16550,17450,22000,19550,24500,21900,27950,32500,26800,25650,37100,32650];
-
-// Receipts hold base bounty only; a run also earns call bonuses, loot recoveries and crate acorns. Rehearsal credits the receipts' bounty
-// times this (the allowance above still caps a jackpot-free board). Measured: boards then hold 90-95% of the good run's acorns.
-export const practiceLift = 1.15;
+// What the recorded runs earned in each stage (income at its last wave checkpoint, minus the opening's; the mean of the seeds that needed
+// no retry, since a retried stage reads low). practice.js turns it into the income allowance of a jackpot-free board.
+export const practiceEarned = [3252,5140.5,7370.5,7251,9211,15198.5,19369,19366,22097,23331.5,29395,26119,32695.5,29256.5,37293.5,43363.5,35775.5,34215.5,49479.5,43574.5];
 
 // The run-wide supply buffs (SLOT) the same runs carried when each stage was cleared, the smaller of the two seeds. A board for stage N
 // starts with the ones of stage N-1 (the discount charges are not carried): without them a board is a no-crate player's and reads

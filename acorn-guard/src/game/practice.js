@@ -1,4 +1,4 @@
-import { noJackpotIncome, practiceBuffs, practiceKills, practiceLift } from '../data/practice-kills.js';
+import { practiceBuffs, practiceEarned, practiceKills } from '../data/practice-kills.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { ENEMIES } from '../data/enemies.js';
 import { garrisons } from '../data/garrisons.js';
@@ -9,6 +9,18 @@ import { BUFF_KEYS, addBuff } from '../sim/luck.js';
 import { padCommand } from '../sim/towers.js';
 import { earnMoney, random } from '../sim/world.js';
 import { groupCount, nextChapter, startWave } from '../sim/waves.js';
+
+// The rehearsal's own rules; src/data/practice-kills.js holds only what the recorded runs measured.
+export const PRACTICE = Object.freeze({
+  // Receipts hold base bounty only; a run also earns call bonuses, loot recoveries and crate acorns. The rehearsal credits the
+  // receipts' bounty times this (measured: boards then hold 90-95% of the good run's acorns).
+  lift: 1.15,
+  // A jackpot-free board stops adding kill proceeds once its stage income reaches this share of what the recorded run earned
+  // in the stage, rounded down to a multiple of `step`.
+  keep: 0.75, step: 50,
+});
+export const allowanceOf = earned => Math.floor(PRACTICE.keep * earned / PRACTICE.step) * PRACTICE.step;
+export const noJackpotIncome = practiceEarned.map(allowanceOf);
 
 // The run-wide supply buffs a board carries over from the stage before (practiceBuffs): all but the discount charges.
 export const CARRIED_BUFFS = BUFF_KEYS.filter(key => key !== 'cheap');
@@ -25,7 +37,7 @@ function collectWave(c,wave,receipts,ceiling) {
     const count=Math.min(available[key]??0,groupCount(c,g,w.mod,s.chapter,w.surge));
     if (!count) continue;
     available[key]-=count;
-    const exact=count*baseBounty(c,type,w.latest,g.elite,rate)*practiceLift+(c.coinCarry[type]??0);
+    const exact=count*baseBounty(c,type,w.latest,g.elite,rate)*PRACTICE.lift+(c.coinCarry[type]??0);
     const whole=Math.floor(exact+1e-9);
     purse+=whole; c.coinCarry[type]=Math.max(0,exact-whole);
     s.hero.xp+=count*ENEMIES[type].xp;

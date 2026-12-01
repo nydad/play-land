@@ -1,8 +1,8 @@
-import { noJackpotIncome, practiceBuffs, practiceLift } from '../src/data/practice-kills.js';
+import { practiceBuffs } from '../src/data/practice-kills.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CARRIED_BUFFS, practiceSim } from '../src/game/practice.js';
+import { CARRIED_BUFFS, PRACTICE, noJackpotIncome, practiceSim } from '../src/game/practice.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { PERKS } from '../src/data/perks.js';
 import { MAP } from '../src/data/map.js';
@@ -347,7 +347,7 @@ test('practice spends earned wave proceeds, picks an offered unlocked card, and 
   const boards=[1,2].map(seed=>practiceSim(2,{seed,data}).save());
   for (const save of boards) {
     const cp=save.checkpoints.wave, [tower]=cp.towers;
-    const bounty=Math.floor(15*ENEMIES.mouse.coin*TUNING.coinMul[0]*practiceLift+1e-9);
+    const bounty=Math.floor(15*ENEMIES.mouse.coin*TUNING.coinMul[0]*PRACTICE.lift+1e-9);
     assert.equal(cp.income,bounty+Math.floor(COIN.waveBase+COIN.waveStep));
     assert.equal(cp.money+tower.invested,chapters[0].startMoney+cp.income+chapters[1].gift);
     assert.deepEqual(cp.stats.picks,['allDmg']);

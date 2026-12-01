@@ -1,13 +1,13 @@
-// Re-records src/data/practice-kills.js: the kills and income that fund a practice board's earlier stages (practice.js).
+// Re-records src/data/practice-kills.js: the kills and income that fund a practice board's earlier stages (src/game/practice.js).
 // A practice board for stage N rehearses stages 1..N-1 by crediting what a jackpot-free good run kills in each of them
-// (practiceKills, per wave and species) and capping the stage's income at what that run earned (noJackpotIncome). So a
-// board holds what a skilled player who got unlucky would have when the stage opens. Both tables follow the game: when waves,
-// counts or prices change the old rows credit too little (3.0.12 found the boards holding half the acorns a continuous run
-// has by stage 8) or too much.
+// (practiceKills, per wave and species) and capping the stage's income at a share of what that run earned (practiceEarned; the
+// share and the bounty lift are PRACTICE in practice.js). So a board holds what a skilled player who got unlucky would have when
+// the stage opens. The tables follow the game: when waves, counts or prices change the old rows credit too little (3.0.12 found
+// the boards holding half the acorns a continuous run has by stage 8) or too much.
 // The source is a continuous twenty-stage campaign of the good bot with jackpots off (seeds 1 and 2), the run a board stands for,
 // not a chain of boards: a board is poorer than the run it replaces, and its clear would credit less each time (a spiral).
 //   per species and wave: the smaller of the two seeds' kills (never credit what only one run killed)
-//   noJackpotIncome[stage]: 75% of the mean of the two seeds' income in that stage, rounded down to 50
+//   practiceEarned[stage]: the mean of the two seeds' income in that stage
 // node tools/practice-receipts.mjs [--write]      without --write it only prints the new tables
 import { isMainThread, workerData } from 'node:worker_threads';
 import { writeFileSync } from 'node:fs';
@@ -16,7 +16,7 @@ import { STORY_STAGES, STAGE_WAVES } from '../src/data/late.js';
 import { WAVES } from '../src/data/waves.js';
 import { createSim } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
-import { CARRIED_BUFFS } from '../src/game/practice.js';
+import { CARRIED_BUFFS, allowanceOf } from '../src/game/practice.js';
 import { bump, decide, runJobs, serveJobs } from './fun-metrics.mjs';
 
 function campaign({ seed }) {
@@ -69,7 +69,7 @@ if (!isMainThread && workerData?.receipts) serveJobs(campaign);
 else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const opts = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')));
   const runs = await runJobs(new URL(import.meta.url), [1, 2].map(seed => ({ seed })), { receipts: true });
-  const keep = Number(opts.keep ?? 0.75), kills = [], income = [], buffs = [];
+  const kills = [], earned = [], buffs = [];
   for (let stage = 1; stage <= STORY_STAGES; stage++) {
     const rows = runs.map(run => run[stage - 1]);
     kills.push(WAVES[stage - 1].map((_, w) => {
@@ -84,11 +84,10 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href 
     // A stage that needed a retry reads low (the checkpoint it returns to has less income behind it); its twin's clean run speaks for it.
     const clean = rows.filter(r => !r.retries);
     const basis = clean.length ? clean : rows;
-    income.push(Math.floor(keep * basis.reduce((n, r) => n + r.earned, 0) / basis.length / 50) * 50);
+    earned.push(basis.reduce((n, r) => n + r.earned, 0) / basis.length);
     buffs.push(Object.fromEntries(CARRIED_BUFFS.map(key => [key, Math.min(...rows.map(r => r.buffs[key] ?? 0))])));
-    console.log('stage', stage, 'earned', rows.map(r => r.earned).join('/'), 'barn', rows.map(r => r.barn).join('/'), 'retries', rows.map(r => r.retries).join('/'), 'allowance', income.at(-1));
+    console.log('stage', stage, 'earned', rows.map(r => r.earned).join('/'), 'barn', rows.map(r => r.barn).join('/'), 'retries', rows.map(r => r.retries).join('/'), 'allowance', allowanceOf(earned.at(-1)));
   }
-  const lift = opts.lift ?? '1.15';
   const buffsText = '[\n  ' + buffs.map(b => JSON.stringify(b)).join(',\n  ') + '\n]';
   const rowsText = kills.map((waves, i) => '  [ // Stage ' + (i + 1) + '\n' +
     waves.map(w => '    ' + JSON.stringify(w) + ',').join('\n') + '\n  ],').join('\n');
@@ -101,13 +100,9 @@ export const practiceKills = [
 ${rowsText}
 ];
 
-// Stage income allowances: 75% of the mean jackpot-free run's income in the stage, rounded down to 50. Rehearsal stops adding
-// kill proceeds once drops and wave income fill the allowance (jackpot-free boards only).
-export const noJackpotIncome = ${JSON.stringify(income)};
-
-// Receipts hold base bounty only; a run also earns call bonuses, loot recoveries and crate acorns. Rehearsal credits the receipts' bounty
-// times this (the allowance above still caps a jackpot-free board). Measured: boards then hold 90-95% of the good run's acorns.
-export const practiceLift = ${lift};
+// What the recorded runs earned in each stage (income at its last wave checkpoint, minus the opening's; the mean of the seeds that needed
+// no retry, since a retried stage reads low). practice.js turns it into the income allowance of a jackpot-free board.
+export const practiceEarned = ${JSON.stringify(earned)};
 
 // The run-wide supply buffs (SLOT) the same runs carried when each stage was cleared, the smaller of the two seeds. A board for stage N
 // starts with the ones of stage N-1 (the discount charges are not carried): without them a board is a no-crate player's and reads

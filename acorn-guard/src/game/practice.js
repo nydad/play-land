@@ -5,10 +5,13 @@ import { garrisons } from '../data/garrisons.js';
 import { createSim } from '../sim/index.js';
 import { baseBounty, clearBonus, vacuum } from '../sim/economy.js';
 import { levels, pick, stat } from '../sim/perks.js';
-import { addBuff } from '../sim/luck.js';
+import { BUFF_KEYS, addBuff } from '../sim/luck.js';
 import { padCommand } from '../sim/towers.js';
 import { earnMoney, random } from '../sim/world.js';
 import { groupCount, nextChapter, startWave } from '../sim/waves.js';
+
+// The run-wide supply buffs a board carries over from the stage before (practiceBuffs): all but the discount charges.
+export const CARRIED_BUFFS = BUFF_KEYS.filter(key => key !== 'cheap');
 
 // Spend only the common base drops of observed clears. A seed can schedule
 // fewer animals of a species; the smaller count always wins. Clear rewards,
@@ -106,7 +109,7 @@ function rehearse(c,stage,skill) {
     // The supply buffs a run carries out of the stage (recorded with the receipts): the board of the next stage starts with them,
     // so they go in before nextChapter takes the next stage's opening checkpoint.
     const carried=practiceBuffs[s.chapter-1];
-    if (carried) for (const key of ['dmg','rate','range']) addBuff(c,key,carried[key]-(s.buffs?.[key]??0));
+    if (carried) for (const key of CARRIED_BUFFS) addBuff(c,key,carried[key]-(s.buffs?.[key]??0));
     nextChapter(c);
     c.events.length=0;
   }

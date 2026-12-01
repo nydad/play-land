@@ -2,7 +2,7 @@ import { noJackpotIncome, practiceBuffs, practiceLift } from '../src/data/practi
 import { ENEMIES } from '../src/data/enemies.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { practiceSim } from '../src/game/practice.js';
+import { CARRIED_BUFFS, practiceSim } from '../src/game/practice.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { PERKS } from '../src/data/perks.js';
 import { MAP } from '../src/data/map.js';
@@ -369,13 +369,13 @@ test('a practice board starts with the supply buffs the recorded run carried out
   assert.deepEqual(practiceSim(1,{seed:7}).state.buffs??none,none);
   for (const stage of [2,5,9,14,20]) {
     const sim=practiceSim(stage,{seed:7}), carried=practiceBuffs[stage-2];
-    for (const key of ['dmg','rate','range']) {
+    for (const key of CARRIED_BUFFS) {
       assert.equal(sim.state.buffs[key],carried[key],'stage '+stage+' '+key);
       assert.equal(sim.save().checkpoints.wave.buffs[key],carried[key],'its opening checkpoint holds it');
     }
     assert.equal(sim.state.buffs.cheap,0,'the discount charges are not carried');
   }
   // What a run carries never shrinks, and never passes the caps.
-  for (let i=1;i<practiceBuffs.length;i++) for (const key of ['dmg','rate','range']) assert.ok(practiceBuffs[i][key]>=practiceBuffs[i-1][key]);
-  for (const carried of practiceBuffs) for (const key of ['dmg','rate','range']) assert.ok(carried[key]<=SLOT.cap[key]+1e-9);
+  for (let i=1;i<practiceBuffs.length;i++) for (const key of CARRIED_BUFFS) assert.ok(practiceBuffs[i][key]>=practiceBuffs[i-1][key]);
+  for (const carried of practiceBuffs) for (const key of CARRIED_BUFFS) assert.ok(carried[key]<=SLOT.cap[key]+1e-9);
 });

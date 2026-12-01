@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
-import { practiceSim } from '../src/game/practice.js';
+import { CARRIED_BUFFS, practiceSim } from '../src/game/practice.js';
 import { practiceBuffs } from '../src/data/practice-kills.js';
 import { CRATE, DT, LUCK, PAD, SKILL_CHAPTER, SLOT, STAR } from '../src/data/constants.js';
 import { TOWER_ORDER, TOWERS, levelCost } from '../src/data/towers.js';
@@ -345,7 +345,7 @@ test('a bot still opens the crates of a stage, and what the slot paid adds up to
     opened += rolls.length;
     // No lost wave here, so nothing was taken back: dmg, rate and range are what the board opened with (the buffs the recorded run carried
     // out of stage 1) plus exactly what the crates paid, up to the caps.
-    for (const key of ['dmg', 'rate', 'range']) near(s.buffs[key], Math.min(SLOT.cap[key], Math.round((practiceBuffs[0][key] + paid[key]) * 1e6) / 1e6), 1e-6);
+    for (const key of CARRIED_BUFFS) near(s.buffs[key], Math.min(SLOT.cap[key], Math.round((practiceBuffs[0][key] + paid[key]) * 1e6) / 1e6), 1e-6);
     assert.ok(s.buffs.cheap >= 0 && s.buffs.cheap <= paid.cheap);
     for (const roll of rolls) { assert.ok(['normal', 'big', 'jackpot'].includes(roll.tier)); assert.ok(roll.reel.includes(roll.result)); }
     // The buffs reach the towers: with a reach buff every tower's panel range exceeds its unbuffed model.

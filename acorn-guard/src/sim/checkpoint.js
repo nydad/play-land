@@ -394,6 +394,7 @@ export function restore(c,cp,reason,from) {
   if (s.mode==='endless') s.endless.wave=Math.max(s.endless.wave,run.endlessBest??0);
   s.unlocked=[...cp.unlocked]; s.openPaths=[...cp.openPaths];
   s.enemies.length=s.bosses.length=s.projectiles.length=s.coins.length=s.crates.length=s.towers.length=s.pools.length=s.logs.length=s.traps.length=0;
+  c.fields.length=0;
   // No cone survives a restore, so cast ids restart and a replay matches a fresh load.
   c.ultLedger=c.prevUltLedger=null; c.castSeq=0;
   const opening=cp.wave.latestIndex===-1 && (s.mode==='endless' || s.chapter===1);

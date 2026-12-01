@@ -5,6 +5,7 @@ import { removeEnemy, spawn, queueReinforcements, waveHp } from './enemies.js';
 import { payload, areaHit, poison, charge } from './combat.js';
 import { stat } from './perks.js';
 import { reconcilePrices, towerMemory } from './towers.js';
+import { onKill, lethalVenom } from './awaken.js';
 import { BUFF_KEYS, addBuff, killFever, rollSlot, startFever } from './luck.js';
 
 export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25) {
@@ -72,6 +73,8 @@ export function deaths(c) {
       bump(t,'kills');
       const memory=towerMemory(c,t);
       if (memory.chapterKills!==null) bump(memory,'chapterKills');
+      // 3.1.5: an awakened burst or prism tower's kill has its own follow-up (sim/awaken.js).
+      if (memory.base.ability!==null && memory.base.ability.kill) onKill(c,t,memory,memory.base.ability,e,m);
     }
     c.emit('kill',{id:e.id,enemy:e.type,x:e.x,y:e.y,z:e.z,elite:e.elite,boss:e.boss,value,by:m.lastBy,towerId:t?.id??null});
     if (tier) c.emit('jackpot',{x:e.x,z:e.z,amount,tier});
@@ -83,6 +86,7 @@ export function deaths(c) {
       queueReinforcements(c,e.wave,TRANSFORMS[e.type],e.pathId,a.ability.children-1,'transform');
     }
     if (e.boss && s.mode==='endless' && s.barn.hp>0) s.barn.hp=Math.min(s.barn.maxHp,s.barn.hp+ENDLESS.heal);
+    if (e.poison && m.pool.owner!==null) lethalVenom(c,e,m);
     if (c.special.plague && e.poison) {
       const pool=m.pool;
       for (const other of c.grid.near(e.x,e.z,R.plagueR,c.effects)) if (other.hp>0) {

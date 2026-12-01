@@ -8,6 +8,7 @@ import { clearBonus, vacuum } from './economy.js';
 import { MAX_COUNTER, addMoney, earnMoney, dec, random, clone, startPoint } from './world.js';
 import { auras, towerMemory } from './towers.js';
 import { finishCast, refillTraps } from './combat.js';
+import { resetAbilities } from './awaken.js';
 import { levels } from './perks.js';
 import { threatsOf } from './roles.js';
 
@@ -343,6 +344,8 @@ export function startWave(c,called,intro=false) {
   // they were and only the missing ones go to the entrance spots; after a retry or a reload no trap is left (traps are
   // never saved), so every trap starts at the entrance spots. Two loads of one save replay identically.
   refillTraps(c);
+  // 3.1.5: the awakened abilities' counters and ground fields start clean with the wave, for the same reason.
+  resetAbilities(c);
   preview(c); callState(c);
 }
 export function spawner(c) {

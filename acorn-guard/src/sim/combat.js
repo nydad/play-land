@@ -5,6 +5,7 @@ import { TIERS, TIER_TRAIT } from '../data/enemies.js';
 import { newId, bump, random, dist2, position, dec, nearestOnRoute } from './world.js';
 import { stat } from './perks.js';
 import { matchupOf, huntable, preyMul } from './roles.js';
+import { abState, tickTimed, vitalShot, vitalLine, addEmber, spreadPoison, pierceLine, giantTrap, mineAgain, iceSheet, extraBeams } from './awaken.js';
 
 export function charge(c,amount) {
   const h=c.s.hero;
@@ -24,7 +25,7 @@ function targetScore(c,source,e,mode,air,min,secondary) {
   if (mode==='strong') return -e.maxHp;
   return mode==='last' ? -left(c,e) : left(c,e);
 }
-function select(c,source,r,mode,air,min=0,eligible=null,exclude=null,secondary=false) {
+export function select(c,source,r,mode,air,min=0,eligible=null,exclude=null,secondary=false) {
   let best=null, bestScore=Number.MAX_VALUE;
   for (const e of c.grid.near(source.x,source.z,r,c.targets)) {
     if (exclude?.includes(e.id) || (eligible && !eligible(e))) continue;
@@ -42,9 +43,10 @@ export function payload(c,owner,family,branchId,dmg,dtype,air,by='tower') {
     wetShock:(c.special.wetShock??0)*R.wetShock,
     shatter:(c.special.shatter??0)*R.shatter,bossHunter:(c.special.bossHunter??0)*R.bossHunter };
 }
-function towerPayload(c,t,b) {
+// roll=false (an awakened ability's own hits): no crit draw from c.rng, the caller decides p.crit from a mix() hash.
+export function towerPayload(c,t,b,roll=true) {
   const p=payload(c,t.id,t.type,b.id,b.dmg,b.dtype,b.air);
-  p.crit=b.crit>0 && random(c)<b.crit; p.armorPierce=b.armorPierce;
+  p.crit=roll && b.crit>0 && random(c)<b.crit; p.armorPierce=b.armorPierce;
   p.splash=b.splash; p.knock=b.knock; p.wet=b.wet; p.slow=b.slow; p.stun=b.stun;
   p.poison=b.poison; p.poisonMax=b.poisonMax; p.shred=b.shred; p.melt=b.melt; p.hunt=b.hunt; p.pierce=b.pierce; p.bare=b.bare;
   if (b.burst) p.burst={...b.burst};
@@ -52,15 +54,22 @@ function towerPayload(c,t,b) {
     p.shards=R.shards+c.special.shrapnel-1; p.shardSplash=stat(c,t.type,'splash',FLIGHT.shrapnelSplash);
   }
   if (b.id==='sniper' || t.type==='trap') p.mark=(c.special.mark??0)*R.mark;
+  // 3.1.5 awakening: only the rows that ride on the payload set a field (a plain payload keeps its shape).
+  const ab=b.ability;
+  if (ab!==null) {
+    if (ab.id==='legion') p.spread=ab.spread;
+    else if (ab.id==='overcharge') p.bossStun=ab.boss;
+  }
   return p;
 }
 // v2 third round: a hornet's poison also melts the animal (`melt`): while poisoned it takes that
 // much more damage from every source.
-export function poison(c,e,stacks,dps,max,shred,owner,melt=0) {
+export function poison(c,e,stacks,dps,max,shred,owner,melt=0,time=STATUS.poisonTime) {
   const pool=c.mob.get(e).pool;
   pool.max=Math.max(pool.max,max); pool.stacks=Math.min(pool.max,pool.stacks+stacks);
   pool.dps=Math.max(pool.dps,dps); pool.shred=Math.max(pool.shred,shred); pool.melt=Math.max(pool.melt,melt);
-  pool.owner=owner; pool.t=STATUS.poisonTime; e.poison=pool.stacks;
+  // A longer time (the hornet's lethal venom, 3.1.5) never shortens a venom that still has longer to run.
+  pool.owner=owner; pool.t=time===STATUS.poisonTime ? time : Math.max(pool.t,time); e.poison=pool.stacks;
   // v3.0.7 sting: say it when the venom has eaten half and then all of an armoured animal's armour (the view flakes it off).
   const cut=e.armor>0 ? Math.min(1,pool.shred*pool.stacks/e.armor) : 0;
   if (cut>=0.5 && (cut>=1 ? pool.cut<1 : pool.cut<0.5)) c.events.push({type:'status',id:e.id,status:'shred',on:true,cut});
@@ -71,8 +80,8 @@ const slowFor=(e,amount)=>e.boss?amount*STATUS.bossSlow:amount;
 // application and ends no later than start + the longest single duration applied to it (D3).
 // m.stopT counts the stop's elapsed seconds in moveEnemies (not the tick counter, which saturates).
 // v2.1 blue tier: freezes and stuns last TIER_TRAIT.frostResist as long (slows are cut where they apply).
-const frostResist=e=>TIERS[e.tier??0].trait==='frost' ? TIER_TRAIT.frostResist : 1;
-function stopFor(c,e,m,duration) {
+export const frostResist=e=>TIERS[e.tier??0].trait==='frost' ? TIER_TRAIT.frostResist : 1;
+export function stopFor(c,e,m,duration) {
   if ((!e.frozen && !e.stunned) || !Number.isFinite(m.stopT)) m.stopT=0;
   return Math.max(0,duration-m.stopT);
 }
@@ -151,7 +160,11 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     charge(c,dmg*c.ultCharge/(chapterCost*c.s.wave.hpMul));
   }
   m.lastBy=p.by; m.lastTower=typeof p.owner==='number'?p.owner:null;
-  if (p.poison) poison(c,e,1,p.poison,p.poisonMax,p.shred,p.owner,p.melt);
+  if (p.poison) {
+    const fresh=p.spread && !e.poison;
+    poison(c,e,1,p.poison,p.poisonMax,p.shred,p.owner,p.melt);
+    if (fresh) spreadPoison(c,e,p);
+  }
   if (e.boss || e.type==='snail') thresholds(c,e);
   if (!e.hp) { c.deaths.push(e); return; }
   if (p.wet) {
@@ -180,19 +193,20 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     if (time>0) { if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); m.flinch=HERO.flinchCooldown; }
   }
   if (p.stun && (e.stunned || !m.controlImmune)) {
-    const time=stopFor(c,e,m,p.stun*(e.boss?STATUS.bossControl:1)*frostResist(e));
+    // bossStun (the awakened coil, 3.1.5): a boss is stunned that long instead of the reduced share.
+    const time=stopFor(c,e,m,(e.boss && p.bossStun ? p.bossStun : p.stun*(e.boss?STATUS.bossControl:1))*frostResist(e));
     if (time>0) { if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); }
   }
   if (p.mark) { m.markValue=m.mark?Math.max(m.markValue,p.mark):p.mark; m.mark=R.markTime; }
   // v2.1 flip trap: turned over, the animal's armour counts nothing for `bare` s (bosses TRAP.bossBare of it).
   if (p.bare) {
-    const time=p.bare*(e.boss?TRAP.bossBare:1);
+    const time=e.boss ? p.bossBare || p.bare*TRAP.bossBare : p.bare;
     if (!(e.bare>0)) status(c,e,'bare',true);
     e.bare=Math.max(e.bare,time);
   }
   if (p.knock && !e.flying && !m.knock) {
     const ox=e.x, oz=e.z;
-    let distance=Math.min(e.d,p.knock*(e.boss?STATUS.bossControl:1));
+    let distance=Math.min(e.d,e.boss && p.bossPush ? p.bossPush : p.knock*(e.boss?STATUS.bossControl:1));
     if (e.boss) distance=Math.min(distance,bossKnockAllowance(c,m));
     if (distance>0) {
       if (e.boss) m.knockLog.push({tick:c.tick,d:distance});
@@ -201,7 +215,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     }
   }
 }
-function launch(c,kind,source,target,p,height=1.1) {
+export function launch(c,kind,source,target,p,height=1.1) {
   const tx=target.x, ty=target.id!=null?target.y+target.size*0.6:0.12, tz=target.z;
   const q={ id:newId(c),kind,x:source.x,y:height,z:source.z,vx:0,vy:0,vz:0,targetId:target.id??null,owner:p.owner,payload:p };
   const ballistic=kind==='chestnut'||kind==='mortar'||kind==='spike'||kind==='ultCone';
@@ -229,12 +243,15 @@ function impact(c,q,m) {
   if (p.splash) {
     const kind=q.kind==='ultCone'?'ult':m.impactKind??q.kind;
     areaHit(c,m.tx,m.tz,p,kind,q.kind==='ultCone');
+    if (p.ember && q.kind==='mortar') addEmber(c,m.tx,m.tz,p);
     if (p.burst) shards(c,q,m,p,p.burst.count,p.burst.dmg,p.burst.splash,'spike');
     if (p.shards) shards(c,q,m,p,p.shards,p.dmg*R.shardDmg,p.shardSplash,'shrapnel');
     return;
   }
   const e=c.enemyById.get(q.targetId);
-  if (e && e.hp>0 && (p.air||!e.flying)) hit(c,e,p,m.sx,m.sz);
+  if (e && e.hp>0 && (p.air||!e.flying)) {
+    if (p.line) vitalLine(c,m,p,e); else hit(c,e,p,m.sx,m.sz);
+  }
   if (q.kind==='jet' && p.pierce>1) {
     const dx=m.tx-m.sx,dz=m.tz-m.sz,len=Math.hypot(dx,dz)||1,ux=dx/len,uz=dz/len,candidates=[];
     const jetRadius=0.2;
@@ -278,37 +295,50 @@ export function projectiles(c) {
 }
 // Secondary arcs can reach the older flying species. A glider evades even a jump during its glide.
 const arcReaches=e=>!e.flying || e.type!=='glider';
-function lightning(c,t,b,p,first) {
-  const points=[[t.x,1.2,t.z]], used=c.chainIds;
+// power (3.1.5 낙뢰): how many times as hard the first body is struck; sky: the bolt comes down from the clouds, not from the tower.
+export function lightning(c,t,b,p,first,power=1,sky=false) {
+  const points=[sky ? [first.x,10,first.z] : [t.x,1.2,t.z]], used=c.chainIds;
   used.length=0;
   // v3.0.7 감전: a bolt that crosses a wet body jumps one more time (up to SYNERGY.shock.extraJumps) and reaches
   // further from it. A single big bolt (chains 1: the coil) keeps its one body.
   let e=first,scale=1,extra=0;
+  // The awakened coil's extra arcs carry less of the big bolt than a storm's chain does (ab.falloff).
+  const fall=b.ability?.falloff ?? STATUS.chainFalloff;
   for (let i=0;e && i<b.chains+extra;i++) {
     points.push([e.x,e.y+e.size,e.z]); used.push(e.id);
+    const strike=i===0 ? scale*power : scale;
     if (p.splash) {
-      for (const other of c.grid.near(e.x,e.z,p.splash,c.area)) if (arcReaches(other)) hit(c,other,p,t.x,t.z,scale);
-    } else hit(c,e,p,t.x,t.z,scale);
-    scale*=STATUS.chainFalloff;
+      for (const other of c.grid.near(e.x,e.z,p.splash,c.area)) if (arcReaches(other)) hit(c,other,p,t.x,t.z,strike);
+    } else hit(c,e,p,t.x,t.z,strike);
+    scale*=fall;
     const wet=b.chains>1 && e.wet>0;
     if (wet && extra<SYNERGY.shock.extraJumps) extra++;
     if (i+1<b.chains+extra) e=select(c,e,b.jump*(wet?SYNERGY.shock.jumpMul:1),'close',true,0,arcReaches,used,true);
   }
-  c.emit('chain',{points,kind:b.id??'shroom',shock:extra>0});
+  c.emit('chain',{points,kind:b.id??'shroom',shock:extra>0,...(b.ability!==null && {awake:b.ability.tier})});
 }
-function beams(c,t,b,p,first,elapsed) {
-  const used=c.chainIds, previous=t.beams, next=[];
+function beams(c,t,b,p,first,elapsed,m) {
+  const used=c.chainIds, previous=t.beams, next=[], ab=b.ability;
   used.length=0;
+  // 3.1.5: the awakened lens keeps heat across targets and pierces at full heat; the prism has beams more for a few seconds
+  // after each kill (sim/awaken.js).
+  const focus=ab!==null && ab.id==='focus' ? abState(m,ab) : null, count=ab!==null && ab.id==='rainbow' ? b.beam.beams+extraBeams(c,m,ab) : b.beam.beams;
   let e=first;
-  for (let i=0;i<b.beam.beams && e;i++) {
+  for (let i=0;i<count && e;i++) {
     const old=previous.find(v=>v.targetId===e.id);
-    const heat=old ? Math.min(1,old.heat+elapsed/b.beam.rampTime) : 0;
+    let heat=old ? Math.min(1,old.heat+elapsed/b.beam.rampTime) : 0;
+    if (focus!==null && !old && i===0 && c.tick-focus.lastTick<=FOCUS_TICKS) heat=Math.min(1,focus.last*ab.keep+elapsed/b.beam.rampTime);
     next.push({targetId:e.id,heat}); used.push(e.id);
-    hit(c,e,p,t.x,t.z,(1+heat*(b.beam.mult-1))/4);
-    if (i+1<b.beam.beams) e=select(c,t,t.range,t.targetMode,true,0,false,used,true);
+    const scale=(1+heat*(b.beam.mult-1))/4;
+    hit(c,e,p,t.x,t.z,scale);
+    if (focus!==null && i===0 && heat>=1) pierceLine(c,t,p,e,ab,focus,scale);
+    if (i+1<count) e=select(c,t,t.range,t.targetMode,true,0,false,used,true);
   }
+  if (focus!==null) { focus.last=next[0]?.heat ?? 0; focus.lastTick=c.tick; }
   t.beams=next;
 }
+// How long the lens remembers the heat of the target it lost (ticks).
+const FOCUS_TICKS=Math.round(1.5/DT);
 export function queenTargets(c,t,b) {
   const picks=c.swarmTargets, scores=c.swarmScores;
   picks.length=scores.length=0;
@@ -333,19 +363,24 @@ function fire(c,t,b,e,elapsed,swarm) {
     bump(m,'pulses'); if (b.freezeEvery && m.pulses%b.freezeEvery===0) p.freeze=b.freezeDur;
     c.emit('pulse',{towerId:t.id,x:t.x,z:t.z,r:t.range,kind:b.id??'fountain'});
     for (const other of c.grid.near(t.x,t.z,t.range,c.area)) if (!other.flying) hit(c,other,p,t.x,t.z,1,true);
+    // 3.1.5 빙결 지대: every few pulses an ice sheet lies on the road ahead of the front animal.
+    if (b.ability!==null && b.ability.id==='iceField' && m.pulses%b.ability.every===0) iceSheet(c,t,m,b.ability,e);
   } else if (t.type==='shroom') lightning(c,t,b,p,e);
-  else if (b.beam) beams(c,t,b,p,e,elapsed);
+  else if (b.beam) beams(c,t,b,p,e,elapsed,m);
   else {
     let kind=b.id;
     if (t.type==='hive') kind=b.id==='hornet'?'hornet':'bee';
     if (t.type==='sling'&&!kind) kind='pinecone';
     if (t.type==='cannon' && kind!=='mortar') kind='chestnut';
-    const shots=b.bees||b.shots;
+    const shots=b.bees||b.shots, ab=b.ability;
+    if (ab!==null && ab.id==='ember') p.ember=ab;
     for (let i=0;i<shots;i++) {
-      const part=i?{...p,crit:b.crit>0 && random(c)<b.crit}:p;
+      const plain=i?{...p,crit:b.crit>0 && random(c)<b.crit}:p;
+      // 3.1.5 급소 사격: every few shots the sniper's dart is a piercing one (a copy; the sling's second shot stays plain).
+      const part=i===0 && ab!==null && ab.id==='vital' ? vitalShot(m,ab,plain) : plain;
       launch(c,kind,t,swarm?swarm[i%swarm.length]:e,part).reach=t.range;
       if (t.type==='sling' && c.doubleShot && random(c)<c.doubleShot) {
-        launch(c,kind,t,e,{...part,crit:b.crit>0 && random(c)<b.crit});
+        launch(c,kind,t,e,{...plain,crit:b.crit>0 && random(c)<b.crit});
       }
     }
   }
@@ -374,6 +409,8 @@ export function act(c) {
     if (!b.rate) continue;
     // The rally horn adds to the hero's own cheer (v2.1).
     const speed=(1+(t.cheered?c.cheer:0)+(c.s.hero.rallyT>0?RALLY.rate:0))*(t.overdrive?1+CRATE.rate:1)*(c.s.fever.t?FEVER.rate:1);
+    // 3.1.5 each awakened ability on a timer (the sling's shower, the jet's wave, the storm's bolt) runs on the tower's own speed.
+    if (b.ability!==null && b.ability.timed) tickTimed(c,t,m,b,b.ability,speed);
     // Cooldown is measured in attack cycles, so aura changes apply immediately.
     m.cooldown-=DT*b.rate*speed;
     if (m.cooldown>1e-9) continue;
@@ -487,8 +524,12 @@ export function traps(c) {
     if (!front) { list[keep++]=q; continue; }
     const owner=c.towerById.get(q.owner);
     if (!owner) continue;
-    const b=towerMemory(c,owner).base, p=towerPayload(c,owner,b);
-    const victims=b.pop>0 ? c.grid.near(q.x,q.z,Math.max(TRAP.trigger,b.pop),c.area).filter(e=>e.hp>0 && !e.flying) : [front];
+    const om=towerMemory(c,owner), b=om.base, p=towerPayload(c,owner,b), ab=b.ability;
+    // 3.1.5: the awakened flip's every n-th pop is a giant trap (sim/awaken.js giantTrap sets the payload and the radius).
+    const giant=ab!==null && ab.id==='giantTrap' && giantTrap(c,q,om,ab,p);
+    if (q.mines && ab!==null && ab.id==='minefield') p.dmg*=ab.mul;
+    const radius=giant ? Math.max(TRAP.trigger,ab.r) : b.pop;
+    const victims=giant || b.pop>0 ? c.grid.near(q.x,q.z,Math.max(TRAP.trigger,radius),c.area).filter(e=>e.hp>0 && !e.flying) : [front];
     for (const e of victims) {
       if (e.hidden) {
         const m=c.mob.get(e);
@@ -497,8 +538,11 @@ export function traps(c) {
       }
       hit(c,e,p,q.x,q.z,1,false);
     }
-    const rearm=c.doubleShot>0 && random(c)<c.doubleShot;
-    c.emit('trapPop',{id:q.id,towerId:q.owner,x:q.x,z:q.z,ids:victims.map(e=>e.id),rearm});
+    const perk=c.doubleShot>0 && random(c)<c.doubleShot;
+    // 3.1.5 지뢰밭: the awakened carpet arms a popped trap again (a trap that sprang by the perk keeps only the perk's second pop).
+    const mine=!perk && ab!==null && ab.id==='minefield' && mineAgain(q,ab);
+    const rearm=perk || mine;
+    c.emit('trapPop',{id:q.id,towerId:q.owner,x:q.x,z:q.z,ids:victims.map(e=>e.id),rearm,...(giant && {giant:radius}),...(mine && {mine:true})});
     if (rearm) { q.armT=TRAP.arm; list[keep++]=q; }
   }
   list.length=keep;

@@ -6,6 +6,7 @@ import { stat } from './perks.js';
 import { newId, addMoney, bump, coverage, dist2, walkable, dec, random, reachOf, NOMINAL_REACH, COVERED } from './world.js';
 import { canStar, giveStar, spendCheap, starUps, towerRolls, symbolOf, strengthOf, starPool, starBonus, spinStar } from './luck.js';
 import { starLine } from '../data/text.js';
+import { ABILITIES, AWAKEN_AT, abilityFor, awakenInfo } from '../data/abilities.js';
 import { ENEMIES } from '../data/enemies.js';
 import { enemyHp } from './enemies.js';
 import { groupCount, firstGlobal } from './waves.js';
@@ -49,8 +50,11 @@ const plotReach=(c,plotId)=>c.plotById.get(plotId)?.high ? HIGH_GROUND.range : 1
 const rangeOf=(c,family,range,reach)=>stat(c,family,'range',range??0)*reach;
 // ups (v2.2): the tower's star upgrade results; their shares add to the lucky stars' damage and multiply rate, range
 // and yield after the cards, and their crit and slow add after the cards' caps are taken.
-export function model(c, family, level, key, stars=0, reach=1, ups=undefined, nextSteps=0) {
+// bought (3.1.5): the tower's bought star count; from AWAKEN_AT[0] on the branch's awakening row (data/abilities.js) is part of
+// its numbers as `ability` (null before), and the rows that change a plain number (bees, chains, pop radius, heat speed) do it here.
+export function model(c, family, level, key, stars=0, reach=1, ups=undefined, nextSteps=0, bought=0) {
   const f = TOWERS[family], branch = level >= 4 ? f.branches[key] : null;
+  const ab = bought>=AWAKEN_AT[0] ? abilityFor(c.data.ABILITIES ?? ABILITIES, branch?.id, bought) : null;
   const b = branch ? branch.levels[level-4] : f.levels[level-1];
   const get = (key,base) => stat(c,family,key,base);
   const up = starBonus(ups);
@@ -67,14 +71,15 @@ export function model(c, family, level, key, stars=0, reach=1, ups=undefined, ne
       dmg: scaledDamage(b.burst.dmg), splash: get('splash',b.burst.splash) } : null,
     slow: Math.min(STATUS.maxSlow,get('slow',b.slow ?? 0)+up.slow), wet: (b.wet??0)*growth+(up.wetTime??0), pierce: b.pierce ?? 1,
     freezeEvery: b.freezeEvery ?? 0, freezeDur: b.freezeDur ?? 0, shots: b.shots ?? 1,
-    bees: b.bees ? get('bees',b.bees)+(up.swarmSize??0) : 0, poison: scaledDamage(b.poison ?? 0), poisonMax: b.poisonMax ?? 0,
+    bees: b.bees ? get('bees',b.bees)+(up.swarmSize??0)+(ab?.bees??0) : 0, poison: scaledDamage(b.poison ?? 0), poisonMax: b.poisonMax ?? 0,
     shred: b.shred ?? 0, melt: b.melt ?? 0, hunt: b.hunt && up.preyDamage ? {...b.hunt,mul:b.hunt.mul+up.preyDamage} : b.hunt ?? null,
-    chains: b.chains ? get('chains',b.chains)+(up.chainTargets??0) : 1, jump: b.jump ?? 0, stun: b.stun ?? 0,
+    chains: b.chains ? get('chains',b.chains)+(up.chainTargets??0)+(ab?.chains??0) : 1, jump: b.jump ?? 0, stun: b.stun ?? 0,
     // v2.1 leaf trap: the stock on the road (cards add whole traps), pop radius, surfacing and bare times.
-    traps: b.traps ? Math.max(1,Math.round(get('traps',b.traps)))+(up.trapStock??0) : 0, pop: b.pop ?? 0, surface: b.surface ?? 0, bare: b.bare ?? 0,
+    traps: b.traps ? Math.max(1,Math.round(get('traps',b.traps)))+(up.trapStock??0) : 0, pop: (b.pop ?? 0)*(1+(ab?.pop??0)), surface: b.surface ?? 0, bare: b.bare ?? 0,
     crit: damage ? Math.min(PERK_RULE.maxCrit,get('crit',STATUS.baseCrit+(b.crit ?? 0))+up.crit) : 0,
     armorPierce: b.armorPierce ?? 0,
-    beam: beam ? { ...beam, rampTime: beam.rampTime/(get('rampSpeed',1)*(1+(up.beamHeat??0))) } : null,
+    beam: beam ? { ...beam, rampTime: beam.rampTime/(get('rampSpeed',1)*(1+(up.beamHeat??0))*(ab?.heat??1)) } : null,
+    ability: ab,
   };
 }
 // One slot per fixed tick. Only ticks that removed HP occupy space, and all hits
@@ -106,13 +111,15 @@ class DamageWindow {
 export function towerMemory(c,t) {
   let m = c.towerMem.get(t);
   if (!m) {
-    m={rev:-1,level:-1,cooldown:0,pulses:0,chapterDamage:0,chapterKills:0,
+    // ab (3.1.5): the awakened ability's counters and timers (sim/awaken.js). Never saved: every wave start clears them, so a reload
+    // replays the wave the way continuous play began it.
+    m={rev:-1,level:-1,cooldown:0,pulses:0,chapterDamage:0,chapterKills:0,ab:null,
       recent:new DamageWindow(t.dmgDealt>0)};
     c.towerMem.set(t,m);
   }
   const ups = starUps(t);
   if (m.rev !== c.revision || m.level !== t.level || m.stars !== t.stars || m.levelRoll !== t.levelRoll || m.ups !== ups || m.upCount !== ups.length) {
-    m.base = model(c,t.type,t.level,t.branch,t.stars,plotReach(c,t.plotId),towerRolls(t)); m.levelRoll=t.levelRoll; m.rev = c.revision; m.level = t.level; m.stars=t.stars;
+    m.base = model(c,t.type,t.level,t.branch,t.stars,plotReach(c,t.plotId),towerRolls(t),0,ups.length); m.levelRoll=t.levelRoll; m.rev = c.revision; m.level = t.level; m.stars=t.stars;
     m.ups = ups; m.upCount = ups.length;
   }
   return m;
@@ -246,6 +253,11 @@ function applySpin(c,t,p,cost,levelUp) {
   const receipt={receipt:sequence,towerId:t.id,plotId:p.id,name:family.branches[t.branch].name,x:t.x,z:t.z,
     star:starUps(t).length,result,jackpot,reel:starPool(t.type),cost,refund,growth,
     effect:result==='refund' ? null : change(result),amount:result==='refund' ? refund : strengthOf(roll)*STAR.bonus[result]};
+  // 3.1.5: the star that awakens the tower (★5, ★8) says so on its card.
+  if (after.ability && after.ability.tier!==before.ability?.tier) {
+    const info=awakenInfo(t.branchId,receipt.star,c.data.ABILITIES ?? ABILITIES);
+    receipt.awaken={tier:info.tier,id:info.id,name:info.name,text:info.text};
+  }
   pending.push(receipt); c.settleBoard();
   c.emit('starRoll',receipt);
 }
@@ -653,7 +665,10 @@ function starInfo(c,t,p) {
   const ups=starUps(t), cost=starPrice(c,t), rolls=towerRolls(t), bonus=starBonus(rolls);
   return { starLevel:ups.length,starMax:null,starCost:cost||null,starDue:cost ? Math.max(0,cost-p.paid) : null,
     starPool:t.level===5 ? [...starPool(t.type)] : null,starRolls:[...rolls],starBonus:bonus,
-    starLine:starLine(bonus,rolls.filter(roll=>symbolOf(roll)==='refund').length) };
+    starLine:starLine(bonus,rolls.filter(roll=>symbolOf(roll)==='refund').length),
+    // 3.1.5 awakening: { id, name, tier (0: not yet), text, next (the star count that unlocks the next tier), nextName, nextText } for a
+    // tower with a branch (Lv4+); null before it.
+    awaken:t.branchId ? awakenInfo(t.branchId,ups.length,c.data.ABILITIES ?? ABILITIES) : null };
 }
 // What the next level buys: absolute values, gains, and the marginal damage per 100 acorns spent
 // (compare with buildOptions().perHundred of a new Lv1 tower).

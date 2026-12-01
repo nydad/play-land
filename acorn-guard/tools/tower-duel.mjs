@@ -6,6 +6,11 @@
 // its damage alone (the pairings of SYNERGY, plus what the hornet's melt and the jet's push give). tests/roles.test.mjs pins
 // the structure: every type has its own best branch, no branch wins three types, every family wins one.
 //   node tools/tower-duel.mjs [--level=5] [--scenarios=beetle,hedgehog,...] [--seconds=60] [--pairs=no]
+//   node tools/tower-duel.mjs --stars=N [--level=5 ...]   every Lv5 tower in the table has N bought star upgrades (controlled: neutral
+//     'refund' results, so only the growth of each star and the awakening count; the levelRoll is neutral too)
+//   node tools/tower-duel.mjs --awaken [--seconds=40]   what each branch's awakening adds (3.1.5): the same tower at ★4, at ★5 and ★8
+//     with and without the ability (ABILITIES {} through createSim's data), per role scenario; support branches through a mortar
+//     beside them. The report prints the ability's own gain (on / off at the same stars) and the second tier over the first.
 import { pathToFileURL } from 'node:url';
 import { createSim } from '../src/sim/index.js';
 import { MAP } from '../src/data/map.js';
@@ -36,8 +41,15 @@ const SCENARIOS = {
   // line of them only falls to bursts that outrun the mending, to bodies pushed or held apart, or to beams that stay on one.
   healer: { enemy: 'ladybug', hp: 120, interval: 0.7, note: '치유 무당벌레 줄(서로 4%씩 치료, 0.7초 간격)' },
 };
+// Scenarios of the awakening report only (not in the roles matrix): moderate health, so kills happen and an ability that lives on
+// kills (the prism's rainbow, the hornet's lethal venom) shows; uncapped: the story's road factor leaves them alone.
+const AWAKEN_SCENARIOS = {
+  pack: { enemy: 'hedgehog', hp: 10, interval: 0.5, uncapped: true, note: '무너지는 고슴도치 떼(체력 900, 0.5초): 처치가 일어나는 줄' },
+  flock: { enemy: 'crow', hp: 40, interval: 0.5, uncapped: true, note: '까마귀 떼(체력 1600, 0.5초): 오래 비추면 쓰러지는 줄' },
+  crown: { enemy: 'beetle', hp: 23, interval: 3, elite: true, note: '왕관 정예 딱정벌레(체력 ×4, 3초): 한 마리가 쓰러지면 곧 다음이 와요' },
+};
 const ATTACKERS = ['sling', 'cannon', 'fountain', 'hive', 'shroom', 'mirror', 'trap'];
-function field(sc,seconds,partner=null) {
+function field(sc,seconds,partner=null,off=false,abilities=null) {
   const plot = { id: 'P', chapter: 1, x: 0, z: -22, pad: [0, -19.75] };
   // A pairing partner (v3.0.7) stands 4 m upstream: the same stream passes it first.
   const plots = partner ? [plot, { id: 'Q', chapter: 1, x: -4, z: -22, pad: [-4, -19.75] }] : [plot];
@@ -46,6 +58,8 @@ function field(sc,seconds,partner=null) {
   const chapter = { ...CHAPTERS[0], unlock: [...ATTACKERS], newPaths: ['N'], startMoney: 1e7 };
   return {
     ...(sc.stationary && {jackpots:false}),
+    ...(off && {ABILITIES:{}}),
+    ...(abilities && {ABILITIES:abilities}),
     MAP: { ...MAP, plots, paths: [road], heroStart: plot.pad },
     CHAPTERS: [chapter],
     WAVES: [[{ groups: [{ enemy: sc.enemy, count, path: 'N', delay: 0, interval: sc.interval, elite: !!sc.elite }] }]],
@@ -54,10 +68,13 @@ function field(sc,seconds,partner=null) {
       speedMul: [sc.stationary ? 0 : TUNING.speedMul[4], 1, 1, 1, 1], xpBase: 1e9 }, // chapter 5 walking speed
   };
 }
-export function duel(name, family, lv, branch, seconds=60, partner=null) {
-  const sc=SCENARIOS[name];
-  const sim = createSim({ data: field(sc,seconds,partner), seed: 3, manualUpgrade: true }), s = sim.state;
-  const run = n => { for (let i = 0; i < n; i++) sim.step(DT); };
+// opts.stars / opts.partnerStars: bought star upgrades set directly on the tower (neutral results, see the header); opts.off: no abilities;
+// opts.abilities: another ability table (tuning runs); opts.log: an array that collects the sim's `ability` events; opts.watch(sim, tower): called after the measured window; opts.seed: another run seed (default 3).
+const neutral = n => Array.from({ length: n }, () => ({ result: 'refund', jackpot: false }));
+export function duel(name, family, lv, branch, seconds=60, partner=null, opts={}) {
+  const sc=typeof name==='object' ? name : SCENARIOS[name] ?? AWAKEN_SCENARIOS[name];
+  const sim = createSim({ data: field(sc,seconds,partner,opts.off,opts.abilities), seed: opts.seed ?? 3, manualUpgrade: true }), s = sim.state;
+  const run = n => { for (let i = 0; i < n; i++) { sim.step(DT); if (opts.log) for (const e of sim.drainEvents()) if (e.type === 'ability') opts.log.push(e); } };
   const runUntil = (seconds, done) => { for (let i = 0; i < seconds / DT && !done(); i++) sim.step(DT); };
   const ok = cmd => { const r = sim.cmd(cmd); if (r && r.ok === false) throw Error(JSON.stringify(cmd) + ' ' + r.reason); };
   ok({ type: 'skipIntro' });
@@ -70,6 +87,7 @@ export function duel(name, family, lv, branch, seconds=60, partner=null) {
   }
   const t = s.towers[0];
   t.stars = 0;
+  if (opts.stars !== undefined && lv === 5) { t.levelRoll = { result: 'refund', jackpot: false }; t.starUps = neutral(opts.stars); }
   const {dps:panel,expectedDps:expected}=sim.towerInfo(t.id);
   if (partner) {
     const q = s.plots.find(plot => plot.id === 'Q');
@@ -82,6 +100,7 @@ export function duel(name, family, lv, branch, seconds=60, partner=null) {
       run(1);
     }
     s.towers[1].stars = 0;
+    if (opts.partnerStars !== undefined) { s.towers[1].levelRoll = { result: 'refund', jackpot: false }; s.towers[1].starUps = neutral(opts.partnerStars); }
   }
   // The hero stays far from the road: no throws, no cheering.
   Object.assign(s.hero, { x: 0, z: 25 });
@@ -98,6 +117,7 @@ export function duel(name, family, lv, branch, seconds=60, partner=null) {
   run(Math.round((sc.stationary ? 12 : 5) / DT));
   const before = t.dmgDealt;
   run(Math.round(seconds / DT));
+  opts.watch?.(sim, t);
   return { panel, expected, dps: (t.dmgDealt - before) / seconds };
 }
 
@@ -121,7 +141,7 @@ export function pairGain(name, tower, partner, seconds = 60) {
 }
 
 // The table behind the printout: one row per family (Lv1-3) or branch (Lv4-5), one cell per scenario.
-export function matrix(level, { scenarios = Object.keys(SCENARIOS).filter(n => n !== 'single'), seconds = 60 } = {}) {
+export function matrix(level, { scenarios = Object.keys(SCENARIOS).filter(n => n !== 'single'), seconds = 60, stars } = {}) {
   const rows = [];
   const cost = f => [1, 2, 3, 4, 5].slice(0, level).reduce((n, l) => n + levelCost(f, l), 0);
   for (const family of ATTACKERS) {
@@ -129,7 +149,7 @@ export function matrix(level, { scenarios = Object.keys(SCENARIOS).filter(n => n
     for (const [branch, label] of found) {
       const cells = {};
       for (const name of scenarios) {
-        const r = duel(name, family, level, branch, seconds);
+        const r = duel(name, family, level, branch, seconds, null, { stars });
         cells[name] = { dps: r.dps, per100: 100 * r.dps / cost(family), panel: r.panel };
       }
       rows.push({ family, branch, label, cost: cost(family), cells });
@@ -154,12 +174,60 @@ export function roleReport(rows, { weak = 0.3 } = {}) {
   return { names, columns, wins, weakAt, familyWins };
 }
 
+// ---- 3.1.5 awakening: what each branch's ability adds in the scenarios of its role ----
+// Each branch is run at ★4 (no ability), and at ★5 and ★8 with the ability and with ABILITIES {} (the same stars, so the growth
+// of the extra stars cancels out). A support branch (the fountain's two, whose own damage is not its job) stands beside a Lv5 mortar
+// and the number is the mortar's damage. [label, family, branch, [scenarios...], partner of the measured mortar or null]
+const AWAKEN_ROWS = [
+  ['저격 망루 급소 사격', 'sling', 'A', ['elite', 'beetle']],
+  ['연발 새총 솔방울 소나기', 'sling', 'B', ['weasel', 'crow']],
+  ['박격포 불씨 포탄', 'cannon', 'A', ['snail', 'beetle']],
+  ['가시 폭탄 연쇄 가시', 'cannon', 'B', ['swarm', 'ants']],
+  ['뒤집기 덫 거대 덫', 'trap', 'A', ['elite', 'beetle']],
+  ['줄줄이 덫 지뢰밭', 'trap', 'B', ['mole']],
+  ['얼음 샘 빙결 지대', 'fountain', 'A', ['snail', 'beetle'], true],
+  ['물대포 해일', 'fountain', 'B', ['beetle', 'snail'], true],
+  ['여왕벌 벌떼 군단', 'hive', 'A', ['snail', 'beetle']],
+  ['말벌 치명 독', 'hive', 'B', ['pack']],
+  ['천둥 버섯 낙뢰', 'shroom', 'A', ['hedgehog', 'weasel']],
+  ['감전 버섯 과충전', 'shroom', 'B', ['healer']],
+  ['돋보기 태양 집광', 'mirror', 'A', ['crown', 'elite']],
+  ['프리즘 무지개 분광', 'mirror', 'B', ['flock']],
+];
+const AWAKEN_SEEDS = [3, 4, 5];
+export function awakenRow([label, family, branch, scenarios, support], seconds = 60, seeds = AWAKEN_SEEDS) {
+  const rows = [];
+  for (const name of scenarios) {
+    // The mean over a few run seeds: a duel is chaotic (which shell lands where), a single seed moves by 10 % or more.
+    const run = (stars, off) => seeds.reduce((sum, seed) => sum + (support
+      ? duel(name, 'cannon', 5, 'A', seconds, { family, level: 5, branch }, { stars: 0, partnerStars: stars, off, seed }).dps
+      : duel(name, family, 5, branch, seconds, null, { stars, off, seed }).dps), 0) / seeds.length;
+    const base = run(4, true), off5 = run(5, true), on5 = run(5, false), off8 = run(8, true), on8 = run(8, false);
+    rows.push({ name, base, off5, on5, off8, on8, gain1: on5 / off5 - 1, gain2: on8 / off8 - 1, second: (on8 / off8) / (on5 / off5) - 1,
+      vs4at5: on5 / base - 1, vs4at8: on8 / base - 1 });
+  }
+  return { label, rows };
+}
+function awakenReport(seconds) {
+  const sign = v => (v >= 0 ? '+' : '') + Math.round(v * 100) + '%';
+  console.log('각성 측정 (' + seconds + '초 · 시드 ' + AWAKEN_SEEDS.join(',') + ' 평균, 초당 실효 피해): 같은 별 수에서 능력을 켠 것 ÷ 끈 것, 각성 II ÷ 각성 I');
+  console.log('목표: 각성 I +25~40%, 각성 II는 I보다 +15~25% 더. 받침 초소(얼음 샘·물대포)는 옆 박격포가 입힌 피해.');
+  console.log('갈래'.padEnd(26) + '표적'.padEnd(10) + '★4'.padStart(8) + '★5끔'.padStart(8) + '★5켬'.padStart(8) + '★8끔'.padStart(8) + '★8켬'.padStart(8) +
+    '각성 I'.padStart(9) + '각성 II'.padStart(9) + 'II/I'.padStart(8) + '★5/★4'.padStart(9) + '★8/★4'.padStart(9));
+  for (const row of AWAKEN_ROWS) {
+    const { label, rows } = awakenRow(row, seconds);
+    for (const r of rows) console.log(label.padEnd(26) + r.name.padEnd(10) + [r.base, r.off5, r.on5, r.off8, r.on8].map(v => String(Math.round(v)).padStart(8)).join('') +
+      sign(r.gain1).padStart(9) + sign(r.gain2).padStart(9) + sign(r.second).padStart(8) + sign(r.vs4at5).padStart(9) + sign(r.vs4at8).padStart(9));
+  }
+}
 function main() {
   const args = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')));
+  if ('awaken' in args) return awakenReport(Number(args.seconds ?? 60));
   const level = Number(args.level ?? 5), seconds = Number(args.seconds ?? 60);
   const names = (args.scenarios ?? Object.keys(SCENARIOS).filter(n=>n!=='single').join(',')).split(',');
-  const rows = matrix(level, { scenarios: names, seconds });
-  console.log('Lv' + level + ' 실측 초당 피해(넘친 피해 제외) · 도토리 100개당 · 같은 Lv 대포(가장 센 갈래) 대비');
+  const stars = args.stars === undefined ? undefined : Number(args.stars);
+  const rows = matrix(level, { scenarios: names, seconds, stars });
+  console.log('Lv' + level + (stars === undefined ? '' : ' ★' + stars) + ' 실측 초당 피해(넘친 피해 제외) · 도토리 100개당 · 같은 Lv 대포(가장 센 갈래) 대비');
   console.log('갈래'.padEnd(18) + names.map(n => n.padStart(20)).join(''));
   const cannons = Object.fromEntries(names.map(n => [n,
     Math.max(...rows.filter(r => r.family === 'cannon').map(r => r.cells[n].dps ?? 0))]));

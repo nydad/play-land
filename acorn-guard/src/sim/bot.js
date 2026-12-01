@@ -19,7 +19,7 @@ const beside = p => {
 // Honey: drop it on a boss in reach, or on a crowd pressing the barn (remaining road <= barnReach).
 const barnReach = 16;
 
-export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=false,ban=null}={}) {
+export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=false,ban=null,sites=null}={}) {
   const map=sim.map ?? MAP;
   const paths=routes(map);
   const remaining=e=>(paths.get(e.pathId)?.length ?? 100)-e.d;
@@ -47,6 +47,24 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     return s.unlocked.includes(want) ? want : ['sling','cannon','hive','shroom'].find(f=>f!==ban && s.unlocked.includes(f));
   };
   const canBuild=option=>option?.covers && !option.locked;
+  // Probe control `sites:'worst'` (3.0.12): the same towers in the same order, but each planned seat goes to the legal site
+  // that covers the least road, one that touches no merge before one that does. Seats are handed out once and kept.
+  const seats=new Map();
+  function seatFor(id,planned) {
+    if (sites!=='worst') return id;
+    if (seats.has(id)) return seats.get(id);
+    const family=F(planned), taken=new Set(seats.values());
+    let best=null, least=Infinity;
+    for (const p of s.plots) {
+      if (!p.open || p.towerId || taken.has(p.id)) continue;
+      const option=sim.buildOptions(p.id).find(o=>o.family===family);
+      if (!canBuild(option)) continue;
+      const cover=(option.placement.shared.length?1000:0)+option.placement.unique;
+      if (cover<least) { best=p.id; least=cover; }
+    }
+    if (best) seats.set(id,best);
+    return best ?? id;
+  }
   function pick(id,planned) {
     if (!shuffle || s.chapter<3) return F(planned);
     let worst=null;
@@ -103,8 +121,8 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       lock=null;
     }
     const queue=[...(buildOrders[s.chapter-1] ?? []),...buildOrders.slice(0,s.chapter-1).flat()];
-    for (const [id,planned] of queue) {
-      const p=plots.get(id);
+    for (const [seat,planned] of queue) {
+      const id=seatFor(seat,planned), p=plots.get(id);
       if (!p?.open || p.towerId) continue;
       const family=pick(id,planned);
       const option=sim.buildOptions(id).find(o=>o.family===family);

@@ -1,6 +1,6 @@
 import { TOWERS } from './towers.js';
 import { MAP } from './map.js';
-import { AUTHORED_STAGES, STORY_STAGES, setOf, hpRatio, speedRatio, round } from './late.js';
+import { AUTHORED_STAGES, STORY_STAGES, LATE, setOf, hpRatio, speedRatio, round } from './late.js';
 
 // Exposure is measured along the route from the burrow to the barn, including the shared trunk.
 export const roadLength = Object.fromEntries(MAP.paths.map(({id, points}) => [id,
@@ -29,11 +29,11 @@ export const TUNING = {
   intervalMul: [1,1,1,1,1,1,1,1],
   tempo: [0.96,1,0.96,0.67,0.7,0.62,0.69,0.65],
   coinMul: [0.85,0.48,0.42,0.38,0.35,0.34,0.32,0.31],
-  chapterHpMul: [7,9.95,3.85,6.75,4.65,5.08,3.95,4.16],
-  bossHpMul: [13.3,10,9,0.8,85,5,43,3.2],
+  chapterHpMul: [7,9.95,4.81,7.3,4.65,6.2,4.54,6.3],
+  bossHpMul: [16,24,11.25,0.8,180,5,72.8,3.2],
   // The seventh finale's burrowing leader is the tank. The flying escort is lighter.
   finaleHpByBoss: {7:{boar:.4,moleking:5.6,crowking:.2}},
-  returnBossHp: [1,1.8,28,32,1.4,40,4,15],
+  returnBossHp: [1,1.8,28,40,1.4,52,6.76,46],
   // Visiting leaders can advance ahead of their escorts.
   returnBossSpeed: [1,1,1,2.75,1,4.2,1,1.9],
   speedMul: [1.29,3,3.45,1.58,2,1.69,1.36,1.07],
@@ -41,7 +41,7 @@ export const TUNING = {
   ultCost: [3700,4030,5720,10000,13500,15860,17500,19000],
 };
 
-// Stages 9-20 (late.js): no hand tuning. Animal and boss HP rise by LATE.hpRise per stage from stage 8's start, speed by
+// Stages 9-20 (late.js): no hand tuning. Animal and boss HP rise by hpRatio(stage) (1 + hpStep·d + hpCurve·d², late.js) from stage 8's start, speed by
 // LATE.speedRise; the pace, coin scale and counts stay at stage 8's. waveHp() is growth^(wave-1) × chapterHpMul, so the
 // multiplier here undoes the growth that the global wave number has already added. Bosses and returning bosses keep
 // the weights of the stage whose wave set they play (setOf), scaled by how much tougher the stage is than that one.
@@ -56,6 +56,7 @@ function extendLate(t) {
     t.returnBossHp[i] = round(t.returnBossHp[set - 1] * tougher);
     t.returnBossSpeed[i] = t.returnBossSpeed[set - 1];
     if (t.finaleHpByBoss[set]) t.finaleHpByBoss[stage] = { ...t.finaleHpByBoss[set] };
+    else if (set === 5) t.finaleHpByBoss[stage] = { boar: LATE.pairLift, moleking: LATE.pairLift };
     for (const key of ['countMul', 'intervalMul', 'tempo', 'coinMul', 'ultCost']) t[key][i] = t[key][last];
     t.speedMul[i] = round(t.speedMul[last] * speedRatio(stage));
   }

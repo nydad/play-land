@@ -17,7 +17,7 @@
 - [x] 동물 유형마다 도토리 100당 1등 초소가 다르고(꿀벌집이 아홉 유형 중 여섯을 이기던 것을 갈래마다 나눔), 연발 새총이 빠른 적·나는 적의 답이다. `node tools/tower-duel.mjs --level=3|5`가 유형별 1등과 짝 효과를 출력한다.
 - [x] 짝 시너지 넷(감전·벌 독침·뒤집기·깨짐)을 수치로 넣고, 짝 덕에 세진 숫자에 색과 말을 붙였다.
 - [ ] 소유자 확인: 연발 새총이 빠른 적·하늘에 확실한지, 옹달샘 + 번개 버섯과 벌 독침이 숫자로 느껴지는지, 개미 떼에 가시 폭탄보다 얼음 샘이 나은 게 어색하지 않은지.
-- [ ] 최종 시뮬레이션 뒤 스테이지 구간 재기록: 이 패치는 숫자를 추론과 대결 표로만 잡았다. 봇은 예전처럼 스테이지당 두 곳씩 짓는 계획표(`garrisons.js`)를 따르므로, 열린 터를 더 쓰는 사람이 봇보다 일찍 세진다.
+- [x] 최종 시뮬레이션 뒤 스테이지 구간 재기록: 3.0.12에서 마쳤다. 스무 스테이지 스냅숏(두 씨앗)을 다시 받았고, 연습 판의 표가 반쪽 수입이던 것을 연속 판에서 다시 받았다([balance-report](docs/balance-report.txt)의 3.0.12 절).
 
 ## 3. 휴대폰 성능 (3.0.10·3.0.11에서 두 번 했어요, 목표는 아직 못 맞췄어요)
 
@@ -40,7 +40,8 @@
 
 ## 5. v4.0.0 공개
 
-1. [ ] 위 1~3을 반영한 뒤 스무 스테이지를 모두 잰다: `acorn-guard/`에서 `node tools/stage-check.mjs --snap --record`(시드 2개). 기준은 [targets.mjs](tools/targets.mjs). 스테이지 9~20은 처음 재는 것이다(3.0.9의 첫 값: 동물·보스 체력 스테이지마다 ×1.16, 걸음 +1.2%, 웨이브당 +3마리, 연습 판 일반 봇 한 시드로는 12~18에서 곳간이 거의 안 닳고 20은 곰에 8~20 남는다). 졸개(쥐·개미·나비)의 체력은 `storyHealth`의 상한에 묶여 스테이지 20에서도 8의 2.3배뿐이니, 후반이 너무 쉬우면 이 상한도 `LATE.hpRise`를 따르게 할지 정한다. 잰 값으로 `LATE.hpRise`(`src/data/late.js`)와 `LATE_CLEARS`·후반 목표(`tools/targets.mjs`)를 다시 맞추고, `practice-kills.js`의 스테이지 8 행을 새 숫자로 다시 받는다.
+1. [x] 위 1~3을 반영한 뒤 스무 스테이지를 모두 잰다: 3.0.12에서 마쳤다. `acorn-guard/`에서 `node tools/practice-receipts.mjs --write`(연습 판의 표를 대박 없는 숙련 봇의 연속 판에서 다시 받는다), 이어서 `node tools/stage-check.mjs --snap --record`. 후반 체력은 `LATE.hpStep`·`hpCurve`(스테이지 8의 1 + 0.24d + 0.0133d²배)로 확정했고(졸개 체력 상한은 그대로, 총량의 0.3%), `LATE_CLEARS`는 10이다. 숫자와 이유는 [balance-report](docs/balance-report.txt) 3.0.12 절.
+   - [ ] 남은 것(그 절의 7): 실제 연속 판(보급·대박·더 많은 수입)에서는 후반 13~19스테이지가 보통 봇에게 쉽다(곳간 100). 대박 없는 숙련 봇이 끝까지 깨야 하는 기준을 지키려고 체력은 더 올리지 않았다. 소유자가 후반을 해 보고 쉬우면 체력보다 행운(`STAR.jackpotStrength`, 큰 도토리 확률)을 먼저 줄인다.
 2. [ ] `node tests/run.mjs`, `node tools/validate-data.mjs`, 운영 빌드와 허브 검사를 통과시키고 두 앱의 versionName·versionCode, 웹 캐시, 변경 기록을 v4.0.0으로 맞춘다.
 3. [ ] **기존 릴리스 키로 APK 두 개를 만든다.** JDK 21·Android SDK 35가 있는 기기에서 `ANDROID_HOME`과 `acorn-guard/android/keystore.properties`·기존 키를 준비하고 `hub/`에서 `npm run apk -- --acorn-guard`. 지금 사이트의 APK는 v2.1.1이다(이 PC에는 Android SDK가 없다).
 4. [ ] 두 APK를 `hub/apk/`에 두고 `npm run site`, `npm test` 뒤 `site-dist/`를 gh-pages와 Firebase 허브(`firebase deploy --only hosting --project nydad-labs`, APK는 GitHub Pages로 넘긴다)에, 단독판(`acorn-guard/`에서 `firebase deploy --only hosting:acorn-defense --project nydad-labs`)에 올린다.

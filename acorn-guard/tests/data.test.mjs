@@ -17,8 +17,8 @@ import { framingMode, clearingFrame, FOV, PITCH } from '../src/view/framing.js';
 import { MAP } from '../src/data/map.js';
 import { routes, coverage } from '../src/sim/world.js';
 import { ENDLESS, HIGH_GROUND, TRAP, WAVE } from '../src/data/constants.js';
-import { TUNING } from '../src/data/tuning.js';
-import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, setOf, hpRatio } from '../src/data/late.js';
+import { TUNING, LAYOUT } from '../src/data/tuning.js';
+import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, LIFT, setOf, hpRatio, round } from '../src/data/late.js';
 import { chapterBrief } from '../src/ui/briefing.js';
 import { TARGETS, SNAPSHOTS, measurements, lazyPass, carryPass, stageMinutesOf, campaignMinutes, lateBites } from '../tools/targets.mjs';
 
@@ -216,7 +216,8 @@ test('pressure validator rejects flat exposure-adjusted health even with six wav
 
 test('stages 9–20 rise by one rule over the wave sets of stages 5–8 and end with the bear',()=>{
   assert.equal(CHAPTERS.length,STORY_STAGES); assert.equal(WAVES.length,STORY_STAGES);
-  const start=stage=>WAVE.growth**(STAGE_WAVES*(stage-1))*TUNING.chapterHpMul[stage-1];   // animal HP multiplier at a stage's first wave
+  // The curve is the layout's (3.1.8) numbers; the live ones are those times the stage's balance lift (late.js LIFT, 3.1.9).
+  const start=stage=>WAVE.growth**(STAGE_WAVES*(stage-1))*LAYOUT.chapterHpMul[stage-1];   // animal HP multiplier at a stage's first wave
   // The finale's leaders are the stage's own (LATE.leaders): the wave set's animals are the others.
   const kinds=(w,j)=>new Set(w.groups.map(g=>g.enemy).filter(e=>e!=='glider' && !(j===STAGE_WAVES-1 && ENEMIES[e].boss)));
   // Head count in ants: a 전투개미 squad takes the place of the ants of equal health (6.4 each), so a wave's budget holds as the share rises.
@@ -228,6 +229,7 @@ test('stages 9–20 rise by one rule over the wave sets of stages 5–8 and end 
     // HP: 1 + hpStep·d + hpCurve·d² times stage 8's start (the multipliers keep four digits); pace +1.2% of stage 8's a stage.
     assert.ok(Math.abs(start(stage)/start(AUTHORED_STAGES)/hpRatio(stage)-1)<1e-3,'HP rise at stage '+stage);
     assert.ok(hpRatio(stage)>hpRatio(stage-1),'HP only rises');
+    assert.equal(TUNING.chapterHpMul[i],round(LAYOUT.chapterHpMul[i]*(LIFT.animals[stage]??1)),'live health = layout x lift, stage '+stage);
     assert.ok(Math.abs(TUNING.speedMul[i]/TUNING.speedMul[AUTHORED_STAGES-1]-(1+LATE.speedRise*(stage-AUTHORED_STAGES)))<2e-3);
     for (const key of ['tempo','coinMul','countMul','intervalMul','ultCost']) assert.equal(TUNING[key][i],TUNING[key][AUTHORED_STAGES-1],key);
     // Every stage keeps the boss count of its wave set and names its own leaders (3.1.7: LATE.leaders, the new table below); only the last one is the bear's.
@@ -255,6 +257,23 @@ test('stages 9–20 rise by one rule over the wave sets of stages 5–8 and end 
   assert.equal(CHAPTERS[AUTHORED_STAGES-1].boss,'bear');
 });
 
+// 3.1.9: waves.js lays a wave out from LAYOUT, the 3.1.8 numbers, so the balance lifts (late.js LIFT, LATE.leaderWeight) move health and no group.
+test('the wave layout is made from the 3.1.8 tuning numbers and the balance lifts only multiply the live ones',()=>{
+  assert.deepEqual(LAYOUT.chapterHpMul.slice(0,AUTHORED_STAGES),[7,9.95,4.81,7.3,4.65,6.2,4.54,6.3]);
+  assert.deepEqual(LAYOUT.bossHpMul.slice(0,AUTHORED_STAGES),[16,24,11.25,0.8,180,5,72.8,3.2]);
+  assert.deepEqual(LAYOUT.returnBossHp.slice(0,AUTHORED_STAGES),[1,1.8,28,40,1.4,52,6.76,46]);
+  for (let stage=1;stage<=STORY_STAGES;stage++) {
+    const i=stage-1;
+    assert.equal(TUNING.bossHpMul[i],round(LAYOUT.bossHpMul[i]*(LIFT.finale[stage]??1)),'finale stage '+stage);
+    assert.equal(TUNING.returnBossHp[i],round(LAYOUT.returnBossHp[i]*(LIFT.visiting[stage]??1)),'visiting stage '+stage);
+  }
+  for (const table of Object.values(LIFT)) for (const [stage,value] of Object.entries(table)) {
+    assert.ok(stage>=1 && stage<=STORY_STAGES,'lift stage '+stage);
+    for (const x of [value].flat()) assert.ok(x>0.3 && x<3,'a lift is a multiplier near 1: stage '+stage);
+  }
+  for (const [stage,lifts] of Object.entries(LIFT.slots)) assert.equal(lifts.length,CHAPTERS[stage-1].bosses.length,'one slot lift per leader in stage '+stage);
+});
+
 // 3.1.7 the late finales (docs/CONTENT-3.2.md section 6): stages 9-19 swap in the four new leaders, slot for slot, and keep each wave set's roads.
 test('the late finales name the new leaders in the spec table, keep the wave set\'s boss count and roads, and debut each leader once',()=>{
   const spec={9:['antking','boar'],10:['owl','kingbeetle'],11:['frostfox','moleking','crowking'],12:['hedgeking','antking'],13:['owl','hedgeking'],
@@ -279,10 +298,13 @@ test('the late finales name the new leaders in the spec table, keep the wave set
   for (let n=9;n<=19;n++) assert.ok(spec[n].some(id=>['antking','frostfox','owl','hedgeking'].includes(id)),'stage '+n);
   // A new leader's health is the slot's: base health x tuning weight x the stage's boss multiplier equals the leader it replaces (so no front share moves).
   for (const n of [9,10,11,12,13,14,15,16,17,18,19]) {
-    const set=setOf(n), own=CHAPTERS[set-1].bosses, weights=TUNING.finaleHpByBoss[n];
+    // (the layout's table: LATE.leaderWeight and LIFT.slots move the live weights after the layout copy, the next assertion)
+    const set=setOf(n), own=CHAPTERS[set-1].bosses, weights=LAYOUT.finaleHpByBoss[n];
     spec[n].forEach((id,k)=>{
-      const was=ENEMIES[own[k]].hp*(TUNING.finaleHpByBoss[set]?.[own[k]] ?? LATE.finaleLift[set]?.[own[k]] ?? 1);
-      assert.ok(Math.abs(ENEMIES[id].hp*weights[id]/(was*(LATE.leaderWeight[id] ?? 1))-1)<1e-6,'stage '+n+' slot '+k+' '+id);
+      const was=ENEMIES[own[k]].hp*(LAYOUT.finaleHpByBoss[set]?.[own[k]] ?? LATE.finaleLift[set]?.[own[k]] ?? 1);
+      assert.ok(Math.abs(ENEMIES[id].hp*weights[id]/was-1)<1e-6,'stage '+n+' slot '+k+' '+id);
+      const lifted=weights[id]*(LATE.leaderWeight[id] ?? 1)*(LIFT.slots[n]?.[k] ?? 1);
+      assert.ok(Math.abs((TUNING.finaleHpByBoss[n]?.[id] ?? 1)/lifted-1)<1e-6,'live weight of '+id+' in stage '+n);
     });
   }
   // Each new leader has its text, its disable colour, a rig and a place in the endless rotation.

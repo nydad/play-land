@@ -2,7 +2,7 @@ import { TOWERS } from './towers.js';
 import { MAP } from './map.js';
 import { ENEMIES } from './enemies.js';
 import { CHAPTERS } from './chapters.js';
-import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, setOf, hpRatio, speedRatio, round } from './late.js';
+import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, LIFT, setOf, hpRatio, speedRatio, round } from './late.js';
 
 // Exposure is measured along the route from the burrow to the barn, including the shared trunk.
 export const roadLength = Object.fromEntries(MAP.paths.map(({id, points}) => [id,
@@ -60,14 +60,36 @@ function extendLate(t) {
     if (t.finaleHpByBoss[set]) t.finaleHpByBoss[stage] = { ...t.finaleHpByBoss[set] };
     else if (LATE.finaleLift[set]) t.finaleHpByBoss[stage] = { ...LATE.finaleLift[set] };
     // v3.1.7: a stage with other leaders gives each the weight of the slot it takes: its base health times this factor is the health
-    // (times LATE.leaderWeight) the wave set's leader in that slot had, so the roads' and fronts' shares of the wave do not move.
+    // the wave set's leader in that slot had, so the roads' and fronts' shares of the wave do not move (LATE.leaderWeight and LIFT.slots
+    // move them, after the layout copy below).
     const lineup = CHAPTERS[i].bosses, own = CHAPTERS[set - 1].bosses;
     if (lineup.join() !== own.join()) {
       const slot = own.map(id => ENEMIES[id].hp * (t.finaleHpByBoss[stage]?.[id] ?? 1));
-      t.finaleHpByBoss[stage] = Object.fromEntries(lineup.map((id, n) => [id, round(slot[n] * (LATE.leaderWeight[id] ?? 1) / ENEMIES[id].hp, 8)]));
+      t.finaleHpByBoss[stage] = Object.fromEntries(lineup.map((id, n) => [id, round(slot[n] / ENEMIES[id].hp, 8)]));
     }
     for (const key of ['countMul', 'intervalMul', 'tempo', 'coinMul', 'ultCost']) t[key][i] = t[key][last];
     t.speedMul[i] = round(t.speedMul[last] * speedRatio(stage));
   }
 }
 extendLate(TUNING);
+
+// The numbers waves.js lays a wave out from: the 3.1.8 table (the literals above and extendLate), copied before the balance lifts. A saved crown
+// plan names groups by index and slot, so the layout of every wave stays what 3.1.5 released (tests/variants.test.mjs); the lifts below
+// change what an animal is worth in health, not where a group sits.
+export const LAYOUT = Object.freeze({ chapterHpMul: [...TUNING.chapterHpMul], bossHpMul: [...TUNING.bossHpMul], returnBossHp: [...TUNING.returnBossHp],
+  finaleHpByBoss: structuredClone(TUNING.finaleHpByBoss) });
+// 3.1.9: the balance lifts (late.js LIFT, LATE.leaderWeight) multiply the live numbers of every stage.
+function liftTuning(t) {
+  for (let stage = 1; stage <= STORY_STAGES; stage++) {
+    const i = stage - 1;
+    t.chapterHpMul[i] = round(t.chapterHpMul[i] * (LIFT.animals[stage] ?? 1));
+    t.bossHpMul[i] = round(t.bossHpMul[i] * (LIFT.finale[stage] ?? 1));
+    t.returnBossHp[i] = round(t.returnBossHp[i] * (LIFT.visiting[stage] ?? 1));
+    // A late finale's leaders: each keeps the weight of its slot (finaleHpByBoss), times the leader's own weight and the stage's slot lift.
+    CHAPTERS[i].bosses.forEach((id, n) => {
+      const factor = (stage > AUTHORED_STAGES ? LATE.leaderWeight[id] ?? 1 : 1) * (LIFT.slots[stage]?.[n] ?? 1);
+      if (factor !== 1) (t.finaleHpByBoss[stage] ??= {})[id] = round((t.finaleHpByBoss[stage]?.[id] ?? 1) * factor, 8);
+    });
+  }
+}
+liftTuning(TUNING);

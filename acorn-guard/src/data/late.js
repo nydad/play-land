@@ -30,8 +30,22 @@ export const LATE = Object.freeze({
     18: Object.freeze(['frostfox', 'boar']), 19: Object.freeze(['owl', 'antking']),
   }),
   // A new leader takes the health weight of the slot it replaces (tuning.js: base health × weight = the old leader's), so every wave's road and
-  // front shares, and a saved crown plan, stay what they were. These multiply that weight: the knob the balance pass turns.
+  // front shares, and a saved crown plan, stay what they were. These multiply that weight once the layout copy is taken (LIFT below).
   leaderWeight: Object.freeze({ antking: 1, frostfox: 1, owl: 1, hedgeking: 1 }),
+});
+// v3.1.9 the balance lifts (docs/balance-report.txt). A wave's layout (waves.js) is decided from the 3.1.8 tuning numbers (the table in tuning.js
+// and LATE's curve, copied as LAYOUT before anything below is applied), because a saved crown plan names a wave's groups by index and slot, so
+// every group such a plan can name must stay where it was (tests/variants.test.mjs pins it). These multiply the live numbers after that copy,
+// so a stage's health can be tuned without moving a group. A missing stage is 1.
+//   animals   the stage's ordinary animals (chapterHpMul)
+//   finale    every leader of the stage's finale (bossHpMul)
+//   visiting  the leader that visits the stage (returnBossHp)
+//   slots     the leaders of a late finale by position in LATE.leaders (on top of `finale` and leaderWeight)
+export const LIFT = Object.freeze({
+  animals: Object.freeze({ 2: 1.02, 3: 1.04, 6: 1.12, 7: 1.1 }),
+  finale: Object.freeze({ 1: 0.84375, 5: 1.12 }),
+  visiting: Object.freeze({ 6: 1.3 }),
+  slots: Object.freeze({}),
 });
 // The endless forest keeps the last authored stage's board, tuning and 48-wave replay (and its saves and records): it
 // opens after stage 20 but is stage 8's forest. With fewer stages (test forests) it is the last stage as before.

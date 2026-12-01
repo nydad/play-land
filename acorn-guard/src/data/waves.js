@@ -1,7 +1,7 @@
 import { CHAPTERS } from './chapters.js';
 import { growthEscorts } from './burrows.js';
 import { ENEMIES, FODDER, PLATED, SQUADS, TRANSFORMS, crownable, storyHealth, bossScale, platedShare, squadShare } from './enemies.js';
-import { TUNING, roadFactor, waveGrowth } from './tuning.js';
+import { TUNING, LAYOUT, roadFactor, waveGrowth } from './tuning.js';
 import { ROAD_SIDES } from './road-cues.js';
 import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, isLate, setOf, gliderCount } from './late.js';
 
@@ -161,7 +161,7 @@ function arrange(source, stage, local) {
   const sides=fronts(stage), roads=sides.flat(), load=Object.fromEntries(roads.map(id=>[id,0]));
   const groups=[], bosses=finale ? ch.bosses : source.groups.filter(g=>ENEMIES[g.enemy].boss).map(g=>g.enemy);
   const finalRoads=[['N'],['E'],['W'],['S'],['N','E'],['W','S'],['E','S','N'],['N']];
-  const scale=waveGrowth**(i*STAGE_WAVES+local)*TUNING.chapterHpMul[i];
+  const scale=waveGrowth**(i*STAGE_WAVES+local)*LAYOUT.chapterHpMul[i];
   const share=local%2 ? 0.46 : 0.54;
   const desired=Object.fromEntries(sides.flatMap((side,k)=>side.map(id=>[id,(k ? 1-share : share)/side.length])));
   // `tail` holds what the second balance pass adds (v3.1.6): it joins after every other group, so no older group changes its index.
@@ -170,7 +170,7 @@ function arrange(source, stage, local) {
     into.push(g);
     const factor=roadFactor[g.path];
     const hp=ENEMIES[g.enemy].boss ? ENEMIES[g.enemy].hp*factor*
-      bossScale(TUNING,stage,finale,g.enemy) : storyHealth(g.enemy,stage,factor,scale,g.elite);
+      bossScale(LAYOUT,stage,finale,g.enemy) : storyHealth(g.enemy,stage,factor,scale,g.elite);
     load[g.path]+=g.count*hp;
   }
   bosses.forEach((enemy,n)=>{
@@ -293,7 +293,7 @@ function arrange(source, stage, local) {
     const by=(factor)=>{
       const hp=Object.fromEntries(roads.map(id=>[id,0]));
       for (const g of [...groups,...squads,...late]) {
-        const boss=ENEMIES[g.enemy].boss, body=boss ? ENEMIES[g.enemy].hp*roadFactor[g.path]*bossScale(TUNING,stage,finale,g.enemy) :
+        const boss=ENEMIES[g.enemy].boss, body=boss ? ENEMIES[g.enemy].hp*roadFactor[g.path]*bossScale(LAYOUT,stage,finale,g.enemy) :
           (storyHealth(g.enemy,stage,roadFactor[g.path],scale,g.elite)*(g.hpScale??1)+(TRANSFORMS[g.enemy] ?
             ENEMIES[g.enemy].ability.children*storyHealth(TRANSFORMS[g.enemy],stage,roadFactor[g.path],scale,false) : 0))*(1+(PLATED.hp-1)*(g.plated??0)/g.count);
         hp[g.path]+=(boss || g.pack ? g.count : Math.max(1,Math.round(g.count*factor)))*body*(boss || g.pack ? 1 : factor===1 ? 1 : 0.6);

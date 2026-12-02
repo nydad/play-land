@@ -61,7 +61,7 @@ const SKELETON=`
   <div class="ag-edge" aria-hidden="true"></div>
   <div class="ag-danger" aria-hidden="true"></div>
   <header class="ag-hud" aria-label="수비 상황">
-    <div class="ag-wallet" role="group" aria-label="도토리">${icon('acorn')}<b></b></div>
+    <div class="ag-wallet" role="group" aria-label="도토리">${icon('acorn')}<b></b><small class="ag-owed" hidden title="이 웨이브에서 이미 받아 쓴 도토리를 먼저 다시 모아요"></small></div>
     <div class="ag-level">${icon('hero')}<b></b><span class="ag-meter" aria-label="경험치"><i></i></span></div>
     <div class="ag-barn-pill">${icon('barn')}<div><b></b><span class="ag-hp-line"><span class="ag-meter"><i></i></span><small></small></span><span class="ag-boss-hp" hidden><small role="status"></small><span class="ag-meter"><i></i></span></span></div></div>
     <div class="ag-tools"><button type="button" class="ag-speed" aria-keyshortcuts="G" hidden></button><button type="button" class="ag-guide-btn" aria-label="초소 설명" aria-keyshortcuts="H">${icon('guide')}<small>초소</small></button><button type="button" class="ag-audio"></button><button type="button" class="ag-pause" aria-label="잠깐 쉬어요">${icon('pause')}</button></div>
@@ -110,7 +110,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   mvp=makeMvpBook()}) {
   root.innerHTML=SKELETON;
   const find=cls=>root.querySelector('.ag-'+cls);
-  const game=find('game'),wallet=find('wallet'),moneyNum=wallet.querySelector('b'),level=find('level'),barn=find('barn-pill');
+  const game=find('game'),wallet=find('wallet'),moneyNum=wallet.querySelector('b'),owedNote=wallet.querySelector('.ag-owed'),level=find('level'),barn=find('barn-pill');
   const xpBar=level.querySelector('i'),levelText=level.querySelector('b'),hpBar=barn.querySelector('i'),barnText=barn.querySelector('b'),hpText=barn.querySelector('small');
   const cardWait=find('card-wait');
   cardWait.addEventListener('click',()=>command({type:'openPerks'}));
@@ -921,6 +921,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       const n=Math.round(moneyShown);
       if(moneyNum._agValue!==n) {moneyNum._agValue=n;label(moneyNum,number(n));}
     }
+    // 3.2.0: after 이어가기, a reload or a retry, acorns this wave already paid into a durable purchase are collected again before the
+    // wallet grows (sim.owed); the wallet says so instead of standing still without a word.
+    const owed=sim.owed??0;
+    if(owedNote._agValue!==owed) {owedNote._agValue=owed;owedNote.hidden=!owed;if(owed) label(owedNote,'다시 모으는 중 '+number(owed));}
     if(refresh) {
       recommended=sim.recommendPlotId();onRecommend?.(recommended);
       hud(live,sim);mvp.track(live);

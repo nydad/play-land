@@ -402,9 +402,9 @@ test('마지막 질주: it does not stack with the leader\'s own speed-up, the l
   m.charge = 2.5; near(stepOf(c, e) / walk, Math.max(ENEMIES.boar.ability.speedMul, LAST_STAND.mult), 1e-6);
 });
 
-// 3.2.0 대장의 함성 (constants.js ROAR): while a leader of a wave is alive, that wave's ordinary animals walk 1.08 times as fast.
+// 3.2.0 대장의 함성 (constants.js ROAR): while a leader of a wave is alive, that wave's ordinary animals walk 1.12 times as fast (the 3.2.0 balance pass).
 test('대장의 함성: only the ordinary animals of the leader\'s own wave, only while a leader of that wave is alive and on the road', () => {
-  assert.equal(ROAR.mult, 1.08);
+  assert.equal(ROAR.mult, 1.12);
   const { c, e } = leader('boar', 1, 10); plain(c);
   c.waveById.set(2, { alive: 0, mod: null, globalIndex: 2 });
   const own = spawn(c, 'mouse', 'N', 1, false, 5), other = spawn(c, 'mouse', 'E', 2, false, 5), mouse = ENEMIES.mouse.speed * DT;
@@ -447,7 +447,7 @@ test('마지막 질주 and 대장의 함성 have their words, a sound, a colour 
   assert.equal(LEADER_RULES.standToast(4), '대장이 마지막 힘으로 달려요! 꿀단지와 통나무로 막아요');
   assert.equal(LEADER_RULES.standToast(2), '대장이 마지막 힘으로 달려요! 꿀단지로 막아요', 'the log roll opens at stage 4');
   assert.deepEqual([LEADER_RULES.brace, LEADER_RULES.run], ['준비!', '질주!']);
-  assert.match(LEADER_RULES.briefing(), /8% 빨라져요.*30% 아래.*1초 멈췄다가 6초 동안 2\.2배/);
+  assert.match(LEADER_RULES.briefing(), /12% 빨라져요.*30% 아래.*1초 멈췄다가 6초 동안 2\.2배/);
   // The sim says brace and sprint, the sound and the view know them (and the state of the bar follows the HUD record, the one thing not sent as an event).
   const audio = readFileSync(new URL('../src/audio/index.js', import.meta.url), 'utf8'), sim = readFileSync(new URL('../src/sim/enemies.js', import.meta.url), 'utf8');
   const sounds = audio.slice(audio.indexOf('const BOSS'), audio.indexOf('const STATUS'));

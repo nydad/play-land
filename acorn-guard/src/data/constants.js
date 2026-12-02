@@ -128,7 +128,7 @@ export const LAST_STAND = Object.freeze({ at: 0.3, brace: 1, mult: 2.2, run: 6, 
 // v3.2.0 대장의 함성 (the commander's roar): while a leader of a wave is alive, the ordinary animals of that same wave (the same wave index: its escorts and
 // what its summons and flank add, not another wave's animals, not a fox's look-alikes) walk `mult` times as fast, under THREAT.maxSpeed like every animal.
 // It ends when the last leader of the wave dies or leaks. First-pass number.
-export const ROAR = Object.freeze({ mult: 1.08 });
+export const ROAR = Object.freeze({ mult: 1.12 });
 // Mechanical matchups (§20.D D1), applied in hit() before armor: damage-type multipliers by archetype.
 // v2: ants are too small and too many for pinecones (swarm takes phys ×0.5), so every sling,
 // branch included, needs a splash or chain partner on an ant lane.

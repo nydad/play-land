@@ -37,7 +37,7 @@ export const LATE = Object.freeze({
   // its 80, the window of stage 20). Half a leader's bite lets a barn that lost one leader take a second, and the animals that get through (the crowned
   // crows and hedgehogs, the owl's flocks, whatever slips by while the fox has frozen the towers; the ambushes and guards are all felled in the
   // samples) make about a fifth of what the barn loses (targets.mjs nonBossShare asks a tenth).
-  bite: Object.freeze({ animal: 1.2, leader: Object.freeze({ boar: 0.5, moleking: 0.5, crowking: 0.5, antking: 0.5, frostfox: 0.5, owl: 0.5, hedgeking: 0.5 }) }),
+  bite: Object.freeze({ animal: 1.4, leader: Object.freeze({ boar: 0.5, moleking: 0.5, crowking: 0.5, antking: 0.5, frostfox: 0.5, owl: 0.5, hedgeking: 0.5 }) }),
 });
 // v3.1.9 the balance lifts (docs/balance-report.txt). A wave's layout (waves.js) is decided from the 3.1.8 tuning numbers (the table in tuning.js
 // and LATE's curve, copied as LAYOUT before anything below is applied), because a saved crown plan names a wave's groups by index and slot, so
@@ -87,12 +87,12 @@ export const LIFT = Object.freeze({
   //   owl          dark circles and a night hunt that only the sky towers reach: 41% in every pair (10, 13, 16, 19), the smaller seat of a pair
   //   frost fox    freezes three towers and splits in two: the smallest seat of 11 and 17 (25%), 41% in a pair (15, 18)
   slots: Object.freeze({
-    5: [2.58, 0.531], 6: [2.36, 0.714], 7: [24, 0.319, 6.18],
-    9: [1.63, 0.695], 10: [6.36, 1.92], 11: [12.7, 0.456, 7.07], 12: [1.55, 0.66], 13: [2.59, 0.782], 14: [24, 0.319, 6.18],
+    6: [2.36, 0.714],
+    9: [1.63, 0.695], 10: [6.36, 1.92], 11: [1, 0.95, 1], 12: [0.4, 1], 13: [2.59, 0.782], 14: [24, 0.319, 6.18],
     15: [1.66, 0.706], 16: [8.37, 2.53], 17: [15.7, 0.469, 6.06], 18: [1.79, 0.765], 19: [2.36, 0.714],
   }),
-  pace: Object.freeze({ 11: [1,1.5,1], 12: [1, 1.8], 13: [2.2,1], 14: [1, 2.1, 1], 15: [1.9,0.85], 18: [1.8,0.8], 19: [1.8,1] }),
-  visitPace: Object.freeze({ 13: 1.25, 16: 1.5, 19: 2.2, 20: 1.6 }),
+  pace: Object.freeze({ 1: [1.5], 11: [1,1.5,1], 12: [1, 1.8], 13: [2.2,1], 14: [1, 2.1, 1], 15: [1.9,0.85], 18: [1.8,0.8], 19: [1.8,1] }),
+  visitPace: Object.freeze({ 13: 1.25, 16: 1.5, 19: 2.2, 20: 2 }),
 });
 // v3.2.0 the walk of a leader whose own entry in LIFT.pace / visitPace is exactly 1: 대장이 서둘러 와요. Halving a leader's health alone made it a
 // shorter stand at the same road (the research: boss time on the field fell 3-5 points while the leaks all but vanished), so a leader that would
@@ -101,7 +101,7 @@ export const LIFT = Object.freeze({
 // the bear (its own last stand is the enrage below 30%) and the king beetle. Applied in tuning.js liftTuning to finaleBossSpeed (a finale) and
 // returnBossSpeed (a visiting leader, any species that is not `still`; only the king beetle of 8 and 20 visits with one of those, and it has its own
 // entries). These are first-pass numbers: the final balance pass tunes them.
-export const LEADER_PACE = Object.freeze({ early: 1.3, late: 1.25, still: Object.freeze(['bear', 'kingbeetle']) });
+export const LEADER_PACE = Object.freeze({ early: 1.15, late: 1.5, still: Object.freeze(['bear', 'kingbeetle']) });
 // 3.2.0 acts: stages 9-20 are four acts of three stages (chapters.js carries the title on every late stage; music.js gives each act its own
 // key and tempo; the briefing, the result screen and the continue card say it). An act is a story chapter, not a rule: nothing in the sim reads it.
 export const ACTS = Object.freeze([

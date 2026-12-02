@@ -458,6 +458,7 @@ const FINALE_319=[32400,194507,151526,51277,1890803,387829,4320457,480000,104082
 const VISITING_319=[1,1.8,28,48,1.4,67.6,6.76,46,6.785,163,24.48,11.76,309.7,38.84,18.04,641.6,56.38,25.61,781.3,266.6];
 const finaleLeaders=stage=>WAVES[stage-1].at(-1).groups.filter(g=>ENEMIES[g.enemy].boss);
 const leaderHp=(tuning,stage,g)=>ENEMIES[g.enemy].hp*roadFactor[g.path]*bossScale(tuning,stage,true,g.enemy);
+const KEPT_SEATS=[5,7,11,12];
 test('every leader has half the health it had in 3.1.9, finale and visiting, and a finale\'s leaders are levelled to 20-60% each',()=>{
   assert.equal(LIFT.leaderHp,0.5);
   for (let stage=1;stage<=STORY_STAGES;stage++) {
@@ -465,7 +466,9 @@ test('every leader has half the health it had in 3.1.9, finale and visiting, and
     // The finale's leaders are half of 3.1.9's in all (the slot factors are rounded to three digits), the visiting ones exactly half.
     assert.ok(Math.abs(total/FINALE_319[stage-1]-0.5)<0.005,'stage '+stage+' finale total '+total+' against '+FINALE_319[stage-1]);
     assert.ok(Math.abs(TUNING.returnBossHp[stage-1]/VISITING_319[stage-1]-0.5)<0.01,'stage '+stage+' visiting leader');
-    if (leaders.length<2) continue;
+    // The 3.2.0 balance pass kept the 3.1.9 seats (at half health) of stages 5, 7, 11 and 12: levelled, their boar, fox and hedgehog king
+    // lived long enough to lose the good bot those stages.
+    if (leaders.length<2 || KEPT_SEATS.includes(stage)) continue;
     // No decoration and no sponge: every leader of a finale holds 20-60% of its leader health.
     hp.forEach((x,n)=>assert.ok(x/total>=0.2 && x/total<=0.6,'stage '+stage+' '+leaders[n].enemy+' holds '+(100*x/total).toFixed(1)+'%'));
     // A pair is about 59/41 and a trio about 45/30/25: the biggest seat is the tank.
@@ -473,11 +476,12 @@ test('every leader has half the health it had in 3.1.9, finale and visiting, and
     assert.ok(leaders.length===2 ? shares[0]<=0.6 && shares[1]>=0.4 : shares[0]>=0.44 && shares[0]<=0.46 && shares[2]>=0.24 && shares[2]<=0.26,'stage '+stage+' '+shares.map(x=>x.toFixed(3)));
   }
   // The levelling is the slot table's alone: it names a seat for every leader of the stages that have two or three.
-  for (const stage of [5,6,7,9,10,11,12,13,14,15,16,17,18,19]) assert.equal(LIFT.slots[stage]?.length,CHAPTERS[stage-1].bosses.length,'slots of stage '+stage);
+  for (const stage of [6,9,10,13,14,15,16,17,18,19]) assert.equal(LIFT.slots[stage]?.length,CHAPTERS[stage-1].bosses.length,'slots of stage '+stage);
+  for (const stage of [5,7]) assert.equal(LIFT.slots[stage],undefined,'stage '+stage+' keeps its 3.1.9 seats');
 });
 
-test('a leader whose pace entry is 1 walks LEADER_PACE faster: 1.3 in stages 1-8 and 1.25 in 9-20, never the bear or the king beetle; other entries stay',()=>{
-  assert.deepEqual([LEADER_PACE.early,LEADER_PACE.late,[...LEADER_PACE.still]],[1.3,1.25,['bear','kingbeetle']]);
+test('a leader whose pace entry is 1 walks LEADER_PACE faster: 1.15 in stages 1-8 and 1.5 in 9-20, never the bear or the king beetle; other entries stay',()=>{
+  assert.deepEqual([LEADER_PACE.early,LEADER_PACE.late,[...LEADER_PACE.still]],[1.15,1.5,['bear','kingbeetle']]);
   for (let stage=1;stage<=STORY_STAGES;stage++) {
     const quicker=stage<=AUTHORED_STAGES ? LEADER_PACE.early : LEADER_PACE.late;
     CHAPTERS[stage-1].bosses.forEach((id,n)=>{

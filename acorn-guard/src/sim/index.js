@@ -215,6 +215,8 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
     get checkpoints() { return Object.freeze({...c.cp}); },
     // 3.2.0: the awakened towers' ground fields (kind 'ember' | 'ice', x, z, r, t): the live list, for the view to draw from and never to change.
     get fields() { return c.fields; },
+    // 3.2.0: acorns a replayed wave still collects before the wallet grows (a durable purchase spent them before the reload; restore()).
+    get owed() { return Math.max(0,(c.prepaidIncome??0)-(c.income??0)); },
     save() { return clone({v:1,rules:RULES_VERSION,run:s.run,checkpoints:c.cp}); },
     setMove(x,z) {
       if (!Number.isFinite(x)||!Number.isFinite(z)) { c.mx=c.mz=0; return; }

@@ -114,6 +114,9 @@ html, body {
   transform-origin: 10% 50%;
 }
 .ag-wallet .ag-icon { width: 36px; height: 36px; transform: rotate(-12deg); }
+/* 3.2.0 the wallet's note while a replayed wave collects acorns it already paid (sim.owed). */
+.ag-wallet .ag-owed { position: absolute; left: 44px; bottom: -2px; font-size: 10px; line-height: 1; font-weight: 800; color: #9a5a1c; white-space: nowrap; pointer-events: none; }
+.ag-wallet .ag-owed[hidden] { display: none; }
 .ag-level { top: 54px; left: 0; gap: 4px; padding: 2px 8px 3px 4px; background: #d5eced; font-size: 15px; border-radius: 22px; }
 .ag-level .ag-icon { width: 25px; height: 25px; }
 .ag-meter { display: block; overflow: hidden; background: #5a463b; border: 1px solid #583d29; border-radius: 8px; height: 8px; }

@@ -16,7 +16,7 @@ import { SYNERGIES } from '../src/data/synergies.js';
 import { makeTray, TARGETS, mirrorAdvice } from '../src/ui/tray.js';
 import { recommendedBuild, strongLine } from '../src/ui/counters.js';
 import { CHAPTERS } from '../src/data/chapters.js';
-import { DT, FEVER, SLOT } from '../src/data/constants.js';
+import { DT, FEVER, ROAR, SLOT } from '../src/data/constants.js';
 import { LEADER_RULES } from '../src/data/text.js';
 import { compact } from '../src/data/units.js';
 import { big } from '../src/ui/dom.js';
@@ -177,7 +177,7 @@ test('every stage briefing lists the leaders\' rules once, in the numbers of the
     overlay.find(n=>{ if(n.className?.includes('ag-brief-tip') && n.children.some(c=>typeof c==='string' && c.replace(/\u00a0/g,' ')===line)) tips.push(n); return false; });
     assert.equal(tips.length,1,'stage '+chapter);
   }
-  assert.match(line,/8% 빨라져요/); assert.match(line,/30% 아래/); assert.match(line,/2\.2배/);
+  assert.match(line,new RegExp(Math.round((ROAR.mult-1)*100)+'% 빨라져요')); assert.match(line,/30% 아래/); assert.match(line,/2\.2배/);
 });
 
 // Every site is open from stage 4 on (3.0.8), so a late stage has no site tip: it says how much tougher the animals are and what to do with the board.

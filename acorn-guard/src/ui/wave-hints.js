@@ -7,6 +7,9 @@ export function stageNotices(queue,current,now) {
   return waiting;
 }
 
+// A tap holds the hint open this long (ms). On a short landscape screen it also lists the forecast's roads, which take a moment to read.
+const EXPAND_MS=6000;
+
 export function makeWaveHints(button, preview, hint) {
   let wave, current='', rotateAt=0, expandedUntil=0;
   let lastText, lastHeading, lastExpanded;
@@ -26,7 +29,7 @@ export function makeWaveHints(button, preview, hint) {
   }
   button.onclick=()=>{
     const now=performance.now();
-    expandedUntil=expandedUntil ? 0 : now+4000;
+    expandedUntil=expandedUntil ? 0 : now+EXPAND_MS;
     rotateAt=(expandedUntil || now)+3000;
     draw();
   };

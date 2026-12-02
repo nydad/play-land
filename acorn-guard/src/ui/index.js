@@ -1,8 +1,8 @@
 import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
-import {ENEMIES,PLATED,tierName,tierOf} from '../data/enemies.js';
+import {ENEMIES,PLATED,tierName} from '../data/enemies.js';
 import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,SURPRISE,TIPS} from '../data/text.js';
-import {AFFIXES,WANTED,omenOfStage} from '../data/omens.js';
+import {AFFIXES,omenOfStage} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
 import {icon} from './icons.js';
@@ -17,14 +17,13 @@ import {feverCues,jackpotFundsPurchase} from '../view/reward-cues.js';
 import {makeWaveHints,stageNotices} from './wave-hints.js';
 import {makeMap,makeWorld} from './world.js';
 import {makeTray,traySite} from './tray.js';
-import {makeScreens,stageProgress,currentEndless,eliteIntro,animalFace} from './screens.js';
+import {makeScreens,stageProgress,currentEndless,eliteIntro} from './screens.js';
 import {batchim,byRoad,matchup,road,roadNames} from './briefing.js';
+import {wayRow,forecastLoad,loadClass,FOLD_LOADS} from './forecast.js';
 import {loadSettings,saveSetting,makeMvpBook,PACES} from './share.js';
 import {previewThreats,countersFor,THREAT_ICONS,THREAT_LONG} from './counters.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {evolveNotice} from './hero-looks.js';
-import {burrowLevel} from '../data/burrows.js';
-import {GUARD_NAME} from '../data/burrow-looks.js';
 
 const {WAVE,COIN}=K;
 const rejects={money:'도토리가 모자라요',notOnPad:'터나 초소 바로 옆에 서 주세요',
@@ -97,7 +96,7 @@ const SKELETON=`
   </div>
   <div class="ag-wave-row">
     <button type="button" class="ag-context" aria-expanded="false" hidden>
-      <span class="ag-preview" hidden><b></b><span class="ag-forecast-mod"></span><span class="ag-forecast-art"></span><span class="ag-forecast-threats"></span></span>
+      <span class="ag-preview" hidden><b></b><span class="ag-forecast-mod"></span><span class="ag-forecast-threats"></span><span class="ag-forecast-art"></span></span>
       <span class="ag-lesson" hidden></span>
     </button>
     <button type="button" class="ag-call" hidden><b></b><small></small></button>
@@ -115,7 +114,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const buffRow=find('buffs'),omenChip=find('omen');
   const eventBox=find('events'),edge=find('edge'),danger=find('danger'),trayNode=find('tray'),honey=find('honey');
   const rally=find('rally'),log=find('log'),hpMeter=hpBar.parentElement,speed=find('speed'),skills=find('skills'),bottom=find('bottom');
-  const waveHints=makeWaveHints(find('context'),preview,find('lesson'));
+  const context=find('context'),waveHints=makeWaveHints(context,preview,find('lesson'));
   const eventArt=eventBox.firstChild,eventTitle=eventBox.querySelector('b'),eventDesc=eventBox.querySelector('small');
   const bossHud=makeBossHud(boss,find('boss-hp'));
   // v3.1.2: which look each stopped tower wears (the bubble and the minimap use it), fed by the same events as the view's.
@@ -179,10 +178,13 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     flag(root,'ag-boss-visible',!boss.hidden);
     flag(game,'ag-reel-visible',!starReels.node.hidden);
     flag(band,'ag-has-event',!eventBox.hidden);
+    flag(band,'ag-tray-up',trayNode.classList.contains('open'));
+    flag(band,'ag-hint-open',context.getAttribute('aria-expanded')==='true');
     flag(waveRow,'ag-has-call',!call.hidden);
     flag(waveRow,'ag-idle',allHidden(waveRow));
     flag(noticeSlot,'ag-idle',allHidden(noticeSlot));
   }
+  context.addEventListener('click',relate);
   const chips=makeBuffChips(buffRow,{toast:text=>toast(text),reduced});
   const settings=loadSettings();
   const comboCount=combo.firstElementChild,multi=combo.lastElementChild;
@@ -713,34 +715,13 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     ways.replaceChildren();modArt.replaceChildren();
     if(mod) modArt.append(art(mod[1]));
     for(const row of [...w.preview].sort((a,b)=>byRoad(a.pathId,b.pathId))) {
-      const r=road(row.pathId),way=el('span','ag-way'+(row.surge?' surge':'')),sign=el('b','ag-way-sign'),arrow=art('arrow');
-      arrow.dataset.side=r.side;sign.append(arrow,r.short);way.append(sign);
-      if(row.escorts?.length) {
-        const extra=row.escorts.map(g=>(g.guard ? GUARD_NAME : ENEMIES[g.enemy].name)+' '+g.count+'마리').join(' · ');
-        const level=burrowLevel(row.pathId,live.chapter);
-        lines.unshift('커진 '+r.short+'쪽 굴'+(level>=3 ? ' '+level+'단계' : '')+' · '+extra+' 추가');
-      }
-      const crowns=Math.max(0,Math.min(9,Number.isFinite(row.champions)?row.champions|0:0));
-      for(let i=0;i<crowns;i++) way.append(art('elite'));
-      // 3.1.8: a crown's affix (a coloured badge with a shape) and the gold ring of a wanted one, right after the crowns.
-      const marks=[...(row.affixes??[]).filter(id=>AFFIXES[id]).map(id=>AFFIXES[id].name),...(row.wanted?[WANTED.name]:[])];
-      for(const id of row.affixes??[]) if(AFFIXES[id]) way.append(art(AFFIXES[id].icon));
-      if(row.wanted) way.append(art('wanted'));
-      const names=[];
-      for(const id of row.enemies) {
-        if(!ENEMIES[id]) continue;
-        const a={id,name:tierName(id,live.chapter),tier:tierOf(id,live.chapter)};
-        way.append(animalFace(a));
-        const extra=row.escorts?.find(g=>g.enemy===id && !g.guard), plated=row.plated?.[id] ?? 0;
-        if(extra) way.append(el('small','','+'+extra.count));
-        // v3.1.6 갑옷 변종: "갑옷 6" next to the face of a species that brings armoured ones.
-        if(plated) way.append(el('small','ag-plated',PLATED.prefix+' '+plated));
-        names.push((extra ? a.name+' (커진 굴에서 '+extra.count+'마리 더 와요)' : a.name)+(plated ? ' ('+PLATED.prefix+' '+plated+'마리)' : ''));
-      }
-      const words=r.name+(row.surge?'(몰이)':'')+': '+[crowns && '왕관 쓴 정예 '+crowns+'마리'+(marks.length?' ('+marks.join('·')+')':''),...names].filter(Boolean).join(', ');
-      way.title=words;way.setAttribute('role','img');way.setAttribute('aria-label',words);
+      const {way,words,burrow}=wayRow(row,live.chapter);
+      if(burrow) lines.unshift(burrow);
       ways.append(way);told.push(words);
     }
+    // Exactly one class tells how long the roads are (ag-load-0 ... -N); a short landscape panel lists the animals or shows the brief by it.
+    const klass=loadClass(forecastLoad(w.preview));
+    for(let i=0;i<=FOLD_LOADS.length;i++) flag(preview,'ag-load-'+i,i===klass);
     preview.title=[preview.firstChild.textContent,...told,...spoken].filter(Boolean).join(' · ');
     forecastCounters=lines;
   }

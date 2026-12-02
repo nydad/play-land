@@ -23,6 +23,8 @@ import { towerWarning, makeBossHud } from '../src/ui/boss-hud.js';
 import { feverFill, feverNotice, makeLuckHud, makeSlot, makeBuffChips, slotArt, slotBadge, slotCaption, slotDetail, prizeLine, chipTip, STOPS, HOLD } from '../src/ui/luck.js';
 import { perkCopy } from '../src/ui/perk-effects.js';
 import { makeScreens, stageProgress } from '../src/ui/screens.js';
+import { wayRow, forecastLoad, roadsFit, loadClass, FOLD_LOADS, FOLD_REACH } from '../src/ui/forecast.js';
+import { firstGlobal, waveCount, preview as wavePreview } from '../src/sim/waves.js';
 
 // The sheet and screens use plain DOM buttons. Exercise their event handlers without WebGL.
 class Element extends EventTarget {
@@ -965,4 +967,219 @@ test('a briefing leaves out advice about a site that is not open in this run',t=
     assert.match(open,site,'stage '+chapter+' names a site when all are open');
     assert.doesNotMatch(closed,/[(][A-Z]\d[·)]/,'stage '+chapter+' names none when none is open');
   }
+});
+
+// 3.1.9: the wave forecast's roads wrapped under the call card and past the panel's edge on a phone (3.1.6's "갑옷 N" and 3.1.8's
+// affix and wanted marks made them longer). A road is now its sign and a wrapping list; the style sheet lets the list wrap.
+test('a forecast road lists its crowns, marks and animals beside its sign, and keeps each animal with its escort count and armour tag',t=>{
+  setupDom(t);
+  const row={pathId:'W',enemies:['beetle','ladybug','snail'],champions:3,affixes:['barrier'],wanted:true,surge:true,
+    escorts:[{enemy:'ladybug',count:4}],plated:{beetle:6,snail:2}};
+  const {way,words,burrow}=wayRow(row,15);
+  const [sign,items]=way.children;
+  assert.equal(way.className,'ag-way surge');
+  assert.equal(sign.className,'ag-way-sign');
+  assert.equal(items.className,'ag-way-items');
+  assert.equal(way.children.length,2,'nothing else sits in the road: the sign and one list');
+  const kinds=items.children.filter(n=>n.className==='ag-kind');
+  assert.equal(items.children.length-kinds.length,3+1+1+1,'three crowns, the affix badge and the wanted ring come first, the armoured total last');
+  assert.ok(items.children.slice(0,5).every(n=>n.className==='ag-art'));
+  assert.equal(kinds.length,3);
+  // The armoured total (6 + 2) is the road's brief: the short landscape panel shows it in place of the animals.
+  const armor=items.children.at(-1);
+  assert.equal(armor.className,'ag-plated ag-way-armor');
+  assert.equal(armor.textContent,'갑옷 8');
+  // Each animal is one group (a face, then its tags), so a wrapped line never parts a face from its "+4" or "갑옷 6".
+  const tags=kinds.map(k=>k.children.slice(1).map(n=>n.className+':'+n.textContent));
+  assert.ok(kinds.every(k=>k.children[0].className.includes('ag-face')));
+  assert.deepEqual(tags,[['ag-plated:갑옷 6'],[':+4'],['ag-plated:갑옷 2']]);
+  assert.equal(way.title,words);
+  assert.equal(way.getAttribute('aria-label'),words);
+  assert.match(words,/왕관 쓴 정예 3마리 \(방벽·현상수배\)/);
+  assert.match(words,/갑옷 6마리/);
+  assert.match(burrow,/^커진 서쪽 굴 .*무당벌레 4마리 추가$/);
+  // A plain road has no tags and no burrow line.
+  const plain=wayRow({pathId:'N',enemies:['beetle'],champions:0},15);
+  assert.equal(plain.burrow,'');
+  assert.deepEqual(plain.way.children[1].children.map(n=>n.className),['ag-kind'],'no armour, no total');
+  assert.equal(plain.way.children[1].children[0].children.length,1);
+});
+
+test('the forecast panel wraps instead of clipping: roads wrap beside their sign, the call button is the foot of a narrow panel',()=>{
+  const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
+  // Every plain rule by its selector (a comment before it is dropped); a selector may repeat inside media blocks.
+  const rules=new Map();
+  for (const [,selector,body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const key=selector.split('*/').pop().trim().replace(/\s+/g,' ');
+    rules.set(key,(rules.get(key) ?? '')+';'+body.replace(/\s+/g,' '));
+  }
+  const body=sel=>{assert.ok(rules.has(sel),sel+' is styled');return rules.get(sel);};
+  // The label line and the road list wrap; nothing in the forecast hides its overflow or refuses to wrap, except the chip line below.
+  assert.match(body('.ag-preview'),/flex-wrap: wrap/);
+  assert.doesNotMatch(body('.ag-preview'),/overflow: hidden|white-space: nowrap/);
+  assert.match(body('.ag-forecast-art'),/flex-wrap: wrap/);
+  assert.doesNotMatch(body('.ag-forecast-art'),/overflow: hidden|white-space: nowrap/);
+  // A road is a sign beside a wrapping list, never wider than the panel; an animal and its tags stay together.
+  assert.match(body('.ag-way'),/inline-grid/);
+  assert.match(body('.ag-way'),/max-width: 100%/);
+  assert.match(body('.ag-way-items'),/flex-wrap: wrap/);
+  assert.match(body('.ag-kind'),/flex: none/);
+  // An animal and the road's armoured total take the form the panel asks for: the animals by default, the total only where the style
+  // sheet sets --armor-d (the short landscape panel's brief).
+  assert.match(body('.ag-kind'),/display: var\(--kind-d, inline-flex\)/);
+  assert.match(body('.ag-way .ag-way-armor'),/display: var\(--armor-d, none\)/);
+  // The threat chips are whole or absent: a second line is pushed out of the clipped box instead of cutting a chip.
+  assert.match(body('.ag-forecast-threats'),/flex-wrap: wrap/);
+  assert.match(body('.ag-forecast-threats'),/max-height: 21px/);
+  assert.match(body('.ag-forecast-threats'),/overflow: hidden/);
+  assert.match(body('.ag-forecast-threats'),/gap: 22px 3px/);
+  // Where the band is narrow (an upright phone, a tablet's band under 560 px) the roads are one row each and the call button is a bar under
+  // the panel, not a card beside it. A short landscape screen keeps the card.
+  const narrowQuery='@media (max-width: 600px) and (min-height: 501px), (max-width: 600px) and (orientation:portrait), (min-width: 601px) and (max-width: 991px) and (min-height: 501px) {';
+  const narrow=css.indexOf(narrowQuery,css.indexOf('3.1.9: where the band is narrow'));
+  assert.ok(narrow>0,'the narrow-panel block exists');
+  assert.ok(!css.includes('(max-width: 600px) and (orientation:portrait), (max-height: 500px) and (orientation:landscape) {'),'a short landscape screen is not in the bar block');
+  const block=css.slice(narrow,css.indexOf('\n}\n',narrow));
+  assert.match(block,/\.ag-forecast-art \{flex:1 0 100%;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:2px;\}/);
+  assert.match(block,/\.ag-way \{display:grid;\}/);
+  assert.match(block,/\.ag-wave-row \{flex-direction:column;align-items:stretch;\}/);
+  assert.match(block,/#ui \.ag-call \{display:flex;[^}]*max-width:none;/);
+  // The block ends where the band, from the counters' column (284 px) to the map's side (115 px up to 950 px of width, 148 px above), reaches
+  // 560 px: the card beside the roads (about 200 px) then leaves them 350 px, about a dozen animals to a line; narrower, the bar gives them the whole width.
+  const narrowMax=991, leftInset=284, rightInset=w=>w<=950?115:148, bandWidth=w=>w-leftInset-rightInset(w);
+  assert.ok(bandWidth(narrowMax)<560 && bandWidth(narrowMax+1)>=560,'the narrow block ends where the band reaches 560 px');
+  // A tablet or small laptop keeps the panel clear of the counters' column: the column is --streak-width wide (the fourth buff chip wraps
+  // under the others), the band starts 12 px right of it and, on a wide screen, keeps its 148 px inset (the panel, 640 px at most, is then
+  // centred and starts at 284 px at the soonest).
+  const mid=css.slice(css.indexOf('@media (min-width: 601px) and (min-height: 501px) {'));
+  const midBlock=mid.slice(0,mid.indexOf('\n}\n'));
+  assert.match(midBlock,/#ui \{--streak-width:256px;\}/);
+  assert.match(midBlock,/\.ag-streak \{max-width:var\(--streak-width\);\}/);
+  assert.match(midBlock,/\.ag-band \{left:calc\(var\(--safe-l\) \+ clamp\(148px, 1356px - 100vw, 16px \+ var\(--streak-width\) \+ 12px\)\);max-height:none;\}/,'the band is as tall as its content: a cap clipped the call button');
+  // 16 px of margin + the column + 12 px of air is the 284 px the panel has to clear; the buff row (3 chips, 80 px each, 3 px apart) fits it.
+  assert.equal(16+256+12,leftInset);
+  assert.ok(3*81+2*3<=256,'three buff chips stay on one row of the column');
+  // The clamp keeps a centred 640 px panel from the column: left inset L, right inset 148, so the panel starts at (L+W-148)/2-320 >= 284.
+  for (const W of [1072,1100,1150,1180,1207,1208,1280,1920]) {
+    const L=Math.min(Math.max(148,1356-W),leftInset);
+    assert.ok((L+(W-148))/2-640/2>=leftInset-1e-9,'the 640 px panel clears the column at '+W+' px');
+    assert.ok(W<1208||L===148,'the inset is the base 148 px from 1208 px of width');
+  }
+  // On a short screen the roads give way to a notice or the open build sheet, which the UI reports on the band.
+  assert.match(css,/\.ag-band:is\(\.ag-has-event,\.ag-tray-up\) \.ag-context\[aria-expanded\] \.ag-forecast-art \{display:none;\}/);
+  assert.match(ui,/flag\(band,'ag-tray-up',trayNode\.classList\.contains\('open'\)\)/);
+  // The band may grow to the roads: the old cap (22% of the screen) cut the call button off, and 52% still did on a 320 px phone.
+  assert.match(css,/\.ag-band \{max-height:calc\(66dvh - var\(--band-top\)\);\}\n  \.ag-bottom \{--skills-w:0px;\}/);
+  assert.doesNotMatch(css,/min\(22dvh, calc\(33\.333dvh/);
+  // A short landscape screen (the hero stands at its middle, the skill pad fills the lower right): the band ends left of the pad, the
+  // call stays a card at the side, and the roads are one line of animals or, when that is too long, a brief per road; a tap lists every road whole.
+  const land=css.indexOf('@media (max-height: 500px) and (orientation:landscape) {\n  .ag-streak');
+  const landBlock=css.slice(land,css.indexOf('\n}\n',land));
+  assert.match(landBlock,/\.ag-band \{right:calc\(var\(--safe-r\) \+ 162px\);max-height:calc\(68dvh - var\(--band-top\)\);container:ag-band\/inline-size;\}/);
+  assert.match(landBlock,/#ui \.ag-call \{max-width:118px;white-space:normal;text-align:center;\}/);
+  // The tapped panel lists every road whole, so its cap is higher than the resting panel's (it must never cut the last road or the hint).
+  assert.match(landBlock,/\.ag-band\.ag-hint-open:not\(\.ag-has-event\) \{max-height:calc\(88dvh - var\(--band-top\)\);\}/);
+  assert.match(ui,/flag\(band,'ag-hint-open',context\.getAttribute\('aria-expanded'\)==='true'\)/);
+  assert.match(ui,/context\.addEventListener\('click',relate\)/);
+  // The threat chips share the label's line (a chip that does not fit is hidden, never cut): the panel stays two or three lines tall.
+  assert.match(landBlock,/\.ag-forecast-threats \{flex:1 1 0;min-width:40px;\}/);
+  // The skill pad is 126 px from the screen's edge on a phone this small, so the band stops that far from it (and never a card's width less).
+  assert.match(css,/@media \(max-height: 500px\) and \(orientation:landscape\) and \(max-width:600px\) \{\n  \.ag-band \{right:calc\(var\(--safe-r\) \+ 126px\);\}/);
+  assert.match(landBlock,/\.ag-context\[aria-expanded="true"\] \.ag-preview \.ag-forecast-art \{display:flex;\}/);
+  assert.match(landBlock,/\.ag-context\[aria-expanded="true"\] \.ag-preview \{display:flex;--kind-d:inline-flex;--armor-d:none;\}/,'the tapped panel lists the animals, not the brief');
+  // Beside a notice the panel is too narrow for a chip next to the label: the chips give way (none is cut at its box's edge).
+  assert.match(landBlock,/\.ag-band\.ag-has-event \.ag-forecast-threats \{display:none;\}/);
+  // A tap with a notice up lays the notice above the panel, so the hint keeps a readable width and the call card stays inside the band.
+  assert.match(landBlock,/\.ag-band\.ag-has-event\.ag-hint-open \{flex-direction:column;align-items:center;max-height:calc\(88dvh - var\(--band-top\)\);\}/);
+  assert.match(landBlock,/\.ag-band\.ag-has-event\.ag-hint-open \.ag-notice-slot \{max-width:100%;\}/);
+  // The band is the container the unfold rules ask (its insets already leave out the skill pad and a notch). A road list that is too long for
+  // the line is shown as a brief per road (the default: a browser without container queries gets it too); a load class j lists the animals
+  // while the band is wider than FOLD_LOADS[j] + FOLD_REACH, class 0 on every screen, and the last class never.
+  const fold=css.slice(css.indexOf('@media (max-height: 500px) and (orientation:landscape) {\n  .ag-preview {--kind-d:none;'));
+  assert.ok(fold.startsWith('@media (max-height: 500px) and (orientation:landscape) {\n  .ag-preview {--kind-d:none;--armor-d:inline-flex;}\n'),'the brief is the default');
+  assert.ok(fold.includes('\n  .ag-preview.ag-load-0 {--kind-d:inline-flex;--armor-d:none;}\n'),'a short forecast lists its animals everywhere');
+  FOLD_LOADS.slice(0,-1).forEach((_,i)=>
+    assert.ok(fold.includes('  @container ag-band (min-width:'+(FOLD_LOADS[i+1]+FOLD_REACH+1)+'px) {.ag-preview.ag-load-'+(i+1)+' {--kind-d:inline-flex;--armor-d:none;}}\n'),'unfold rule '+(i+1)));
+  assert.doesNotMatch(css,new RegExp('\\.ag-load-'+FOLD_LOADS.length+' \\{--kind-d:inline-flex'),'the last class is a brief on every screen');
+  assert.doesNotMatch(css,/\.ag-preview\.ag-load-\d+ \.ag-forecast-art \{display:none;\}/,'no class folds the roads away');
+  assert.doesNotMatch(css,/min-width:(601px|700px|800px)\) (and \(max-width:\d+px\) )?\{\n  \.ag-preview\.ag-load/,'no media-width rules are left');
+  assert.match(ui,/for\(let i=0;i<=FOLD_LOADS\.length;i\+\+\) flag\(preview,'ag-load-'\+i,i===klass\)/);
+  // The wave row is a wrapping list in the markup too: the chips sit on the label's line, the roads below them.
+  assert.match(ui,/<span class="ag-forecast-mod"><\/span><span class="ag-forecast-threats"><\/span><span class="ag-forecast-art"><\/span>/);
+});
+
+// 3.1.9: a short landscape screen keeps the forecast panel to the size it had; roads that do not fit one line show as a brief per road.
+test('the forecast load tells which waves list their animals on one line of a short landscape screen, and the rest show a brief',()=>{
+  const row=(over={})=>({pathId:'N',enemies:['beetle','snail'],champions:0,...over});
+  const plain=forecastLoad([row()]);
+  assert.ok(plain>0 && plain<=FOLD_LOADS[1],'one short road is a small load: '+plain);
+  assert.ok(forecastLoad([row({champions:2})])>plain,'crowns take room');
+  assert.ok(forecastLoad([row({affixes:['barrier'],wanted:true})])>plain,'an affix badge and the wanted ring take room');
+  assert.ok(forecastLoad([row({plated:{beetle:4}})])>plain+30,'an armour tag takes room');
+  assert.ok(forecastLoad([row({escorts:[{enemy:'snail',count:3}]})])>plain,'an escort count takes room');
+  assert.ok(forecastLoad([row(),row({pathId:'E'})])>2*plain,'each road adds its sign and a gap');
+  assert.deepEqual(FOLD_LOADS,[...FOLD_LOADS].sort((a,b)=>a-b),'a wider band has a longer line');
+  // roadsFit: the band's content width against the load's class (a 740 px screen leaves the band 424 px, 667 px 351, 568 px 432, 844 px 528).
+  assert.ok(roadsFit(plain,300),'a short road fits a narrow band');
+  assert.ok(roadsFit(270,FOLD_LOADS[4]+FOLD_REACH+1),'a load at a class limit fits the band that class needs');
+  assert.ok(!roadsFit(271,FOLD_LOADS[4]+FOLD_REACH+1),'one px more is the next class, which needs a wider band');
+  assert.ok(roadsFit(271,FOLD_LOADS[5]+FOLD_REACH+1));
+  assert.ok(!roadsFit(FOLD_LOADS.at(-1)+1,5000),'the last class never fits');
+  // The class is the number of limits the load is over, the number the UI puts on the forecast as .ag-load-N.
+  assert.equal(loadClass(0),0);
+  assert.equal(loadClass(FOLD_LOADS[0]),0,'a load at a limit is still in the class below');
+  assert.equal(loadClass(FOLD_LOADS[0]+1),1);
+  assert.equal(loadClass(FOLD_LOADS.at(-1)+1),FOLD_LOADS.length);
+  // The real waves: stage 1 and 2 forecasts fit a line on a 740 px screen; from stage 9 (four roads, armour, crowns) none fits any line.
+  const loads=stage=>{
+    const out=[];
+    for(const seed of [1,2,3]) {
+      let k;createSim({seed,practice:true},x=>{k=x;});
+      k.s.chapter=stage;
+      const first=firstGlobal(k),total=waveCount(k);
+      for(let local=0;local<total;local++) {
+        k.s.wave={latest:first+local-1,next:first+local,nextMod:undefined,nextChampions:undefined,preview:[],total,running:[]};
+        wavePreview(k);
+        out.push(forecastLoad(k.s.wave.preview));
+      }
+    }
+    return out;
+  };
+  for(const stage of [1,2]) assert.ok(loads(stage).every(n=>roadsFit(n,424)),'stage '+stage+' keeps its roads on a 740 px screen');
+  for(const stage of [9,12,15,18,20]) assert.ok(loads(stage).every(n=>!roadsFit(n,5000)),'stage '+stage+' shows its roads as a brief on every landscape width');
+});
+
+// 3.1.9: the brief of a road (its sign, crowns, affix badges, wanted ring and armoured total) is short enough that even the densest real
+// wave's four roads take about two lines of the narrowest short landscape panel (a 667 px phone leaves 225 px beside the call card).
+test('a road brief is short: no real road needs more than 150 px of it and no real wave more than 420 px',t=>{
+  setupDom(t);
+  const px=row=>{
+    const marks=Math.min(9,row.champions|0)+(row.affixes?.length ?? 0)+(row.wanted?1:0);
+    const armour=row.enemies.reduce((n,id)=>n+(row.plated?.[id] ?? 0),0);
+    return 30+marks*17+(armour?42:0);
+  };
+  let road=0,wave=0,armoured=0;
+  for(let stage=1;stage<=20;stage++) for(const seed of [1,2,3]) {
+    let k;createSim({seed,practice:true},x=>{k=x;});
+    k.s.chapter=stage;
+    const first=firstGlobal(k),total=waveCount(k);
+    for(let local=0;local<total;local++) {
+      k.s.wave={latest:first+local-1,next:first+local,nextMod:undefined,nextChampions:undefined,preview:[],total,running:[]};
+      wavePreview(k);
+      const rows=k.s.wave.preview;
+      road=Math.max(road,...rows.map(px));
+      wave=Math.max(wave,rows.reduce((n,r)=>n+px(r)+3,0));
+      for(const r of rows) {
+        // The brief's total is the sum of the tags the full list shows, and a road with armour shows it.
+        const {way}=wayRow(r,stage);
+        const total=r.enemies.reduce((n,id)=>n+(r.plated?.[id] ?? 0),0),tag=way.querySelector('.ag-way-armor');
+        assert.equal(tag?.textContent ?? null,total?'갑옷 '+total:null,'stage '+stage+' seed '+seed+' wave '+local+' road '+r.pathId);
+        armoured+=total?1:0;
+      }
+    }
+  }
+  assert.ok(road<=150,'longest road brief: '+road);
+  assert.ok(wave<=420,'longest wave brief: '+wave);
+  assert.ok(armoured>0,'the real waves do bring armoured roads');
 });

@@ -133,7 +133,7 @@ test('the HUD asks the browser no :has() question outside the overlay panels', (
   // A :has() whose argument names [hidden] is re-tested on every hidden flip anywhere in the HUD (ui/index.js relate()).
   for (const rule of css.split('}')) if (/:has\(/.test(rule.split('{')[0])) assert.match(rule.split('{')[0], /\.ag-panel/, rule.trim().slice(0, 80));
   const ui = readFileSync(new URL('../src/ui/index.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/ui/tray.js', import.meta.url), 'utf8');
-  for (const cls of ['ag-boss-visible', 'ag-reel-visible', 'ag-has-event', 'ag-has-call', 'ag-idle', 'ag-has-speed', 'ag-tray-open', 'ag-has-summary', 'ag-has-branches', 'ag-has-builds'])
+  for (const cls of ['ag-boss-visible', 'ag-reel-visible', 'ag-has-event', 'ag-has-call', 'ag-tray-up', 'ag-hint-open', 'ag-idle', 'ag-has-speed', 'ag-tray-open', 'ag-has-summary', 'ag-has-branches', 'ag-has-builds'])
     assert.ok(css.includes(cls) && ui.includes(cls), cls + ' is set by the UI and read by the style sheet');
 });
 

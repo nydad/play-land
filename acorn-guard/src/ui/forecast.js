@@ -1,0 +1,77 @@
+import {ENEMIES,PLATED,tierName,tierOf} from '../data/enemies.js';
+import {AFFIXES,WANTED} from '../data/omens.js';
+import {burrowLevel} from '../data/burrows.js';
+import {GUARD_NAME} from '../data/burrow-looks.js';
+import {art,el} from './dom.js';
+import {road} from './briefing.js';
+import {animalFace} from './screens.js';
+
+// The wave forecast's road row (3.1.9). A road is its sign (↑북 →동 ←서 ↓남: N is the top of the default camera) and, beside it, a
+// wrapping list (.ag-way-items) of what comes down it: the crowns, their affix badges and the wanted ring, then each species as one
+// .ag-kind (its face with its "+N" escort count and its "갑옷 N" tag, which never part). The style sheet wraps the list inside the
+// panel, so a long road takes a second line beside its sign instead of running under the call card or past the panel's edge.
+// A road that brings armoured animals also ends in one .ag-way-armor tag, the road's armoured total: a short landscape panel has no room to
+// list every animal, so it shows each road as a brief (sign, crowns, marks, that total) and the style sheet swaps the animals for the tag.
+// Returns the row, its spoken line (title and aria-label) and, for a road with a grown burrow, the hint line that says so.
+export function wayRow(row,chapter) {
+  const r=road(row.pathId),way=el('span','ag-way'+(row.surge?' surge':'')),sign=el('b','ag-way-sign'),arrow=art('arrow'),items=el('span','ag-way-items');
+  arrow.dataset.side=r.side;sign.append(arrow,r.short);way.append(sign,items);
+  let burrow='';
+  if(row.escorts?.length) {
+    const extra=row.escorts.map(g=>(g.guard ? GUARD_NAME : ENEMIES[g.enemy].name)+' '+g.count+'마리').join(' · ');
+    const level=burrowLevel(row.pathId,chapter);
+    burrow='커진 '+r.short+'쪽 굴'+(level>=3 ? ' '+level+'단계' : '')+' · '+extra+' 추가';
+  }
+  const crowns=Math.max(0,Math.min(9,Number.isFinite(row.champions)?row.champions|0:0));
+  for(let i=0;i<crowns;i++) items.append(art('elite'));
+  // 3.1.8: a crown's affix (a coloured badge with a shape) and the gold ring of a wanted one, right after the crowns.
+  const marks=[...(row.affixes??[]).filter(id=>AFFIXES[id]).map(id=>AFFIXES[id].name),...(row.wanted?[WANTED.name]:[])];
+  for(const id of row.affixes??[]) if(AFFIXES[id]) items.append(art(AFFIXES[id].icon));
+  if(row.wanted) items.append(art('wanted'));
+  const names=[];let armour=0;
+  for(const id of row.enemies) {
+    if(!ENEMIES[id]) continue;
+    const a={id,name:tierName(id,chapter),tier:tierOf(id,chapter)};
+    const kind=el('span','ag-kind');kind.append(animalFace(a));
+    const extra=row.escorts?.find(g=>g.enemy===id && !g.guard), plated=row.plated?.[id] ?? 0;
+    if(extra) kind.append(el('small','','+'+extra.count));
+    // v3.1.6 갑옷 변종: "갑옷 6" next to the face of a species that brings armoured ones.
+    if(plated) {kind.append(el('small','ag-plated',PLATED.prefix+' '+plated));armour+=plated;}
+    items.append(kind);
+    names.push((extra ? a.name+' (커진 굴에서 '+extra.count+'마리 더 와요)' : a.name)+(plated ? ' ('+PLATED.prefix+' '+plated+'마리)' : ''));
+  }
+  if(armour) items.append(el('small','ag-plated ag-way-armor',PLATED.prefix+' '+armour));
+  const words=r.name+(row.surge?'(몰이)':'')+': '+[crowns && '왕관 쓴 정예 '+crowns+'마리'+(marks.length?' ('+marks.join('·')+')':''),...names].filter(Boolean).join(', ');
+  way.title=words;way.setAttribute('role','img');way.setAttribute('aria-label',words);
+  return {way,words,burrow};
+}
+
+// How much room a forecast's roads take on one line, in px at the short-landscape glyph sizes (a road's sign, its crowns and marks at
+// 17 px, each animal's face at 18 px, a "갑옷 N" tag at 38 px and a "+N" escort count at 14 px, 3 px between roads; measured on the real
+// rows it is at most 7 px short). A short landscape screen keeps its panel small (the hero stands right below it), so it has room for
+// one line of roads under the label and no more. ui/index.js tags the forecast with .ag-load-N, N = loadClass(load): the number of
+// FOLD_LOADS the load is over (.ag-load-0 is a load that fits any screen). A road list that is too long for the line does not vanish: the
+// panel shows each road as a brief instead (its sign, its crowns, affix badges and wanted ring, and the road's armoured total, a few
+// dozen px a road; the longest real wave takes 410 px of it, and a brief that is wider than the line wraps by road, never under the call
+// card), and a tap lists every animal whole. The style sheet's container query on the band picks the form: a load in class j (above
+// FOLD_LOADS[j-1], at most FOLD_LOADS[j]) lists the animals when the band's content is wider than FOLD_LOADS[j] + FOLD_REACH (the line is
+// the band less the call card, the panel's padding and 8 px of air; the band's width already counts the skill pad and a notch), and a
+// browser without container queries shows the brief. The last class (the row never grows past 640 px, about 495 px of line) is a brief on
+// every screen.
+export const FOLD_LOADS=[110,150,190,230,270,310,350,390,430,470];
+export const FOLD_REACH=150;
+export const loadClass=load=>FOLD_LOADS.filter(limit=>load>limit).length;
+// Whether a forecast of this load lists its animals on one line, in a band whose content is this wide.
+export function roadsFit(load,bandWidth) {
+  const j=loadClass(load);
+  return j===0 || (j<FOLD_LOADS.length && bandWidth>FOLD_LOADS[j]+FOLD_REACH);
+}
+export function forecastLoad(rows) {
+  let px=0;
+  for(const row of rows) {
+    const marks=Math.max(0,Math.min(9,Number.isFinite(row.champions)?row.champions|0:0))+(row.affixes?.length ?? 0)+(row.wanted?1:0);
+    const kinds=(row.enemies ?? []).filter(id=>ENEMIES[id]);
+    px+=30+marks*17+kinds.length*18+kinds.reduce((n,id)=>n+(row.plated?.[id]?38:0)+(row.escorts?.some(g=>g.enemy===id && !g.guard)?14:0),0);
+  }
+  return px+3*Math.max(0,rows.length-1);
+}

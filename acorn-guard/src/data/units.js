@@ -10,8 +10,16 @@
 // The unit is chosen after the rounding, so a value never prints as '10.0만' or '10000만': 99,999 is 10만 and 99,999,999 is 1억. A fractional value is
 // rounded to a whole one first (9,999.5 is the first to read as 1만), a negative one keeps its '-' in front, and a value that is not a number reads as zero.
 // Acorn amounts (the wallet, the prices, the supply) do not go through this: they keep their own format.
+// A share as a whole percent: percent(0.25) is 25 (the texts add the sign).
+export const percent = value => Math.round(value * 100);
+// Korean particles (은/는, 이/가, 과/와) depend on whether a word's last syllable has a final consonant. A last character that is not a Hangul
+// syllable has none.
+export function batchim(word) {
+  const last = String(word).charCodeAt(String(word).length - 1);
+  return last >= 0xac00 && last <= 0xd7a3 && (last - 0xac00) % 28 !== 0;
+}
 const UNITS = [[1e4, '만'], [1e8, '억'], [1e12, '조']];
-export const COMPACT_FROM = 10000;
+const COMPACT_FROM = 10000;
 export function compact(value, plain = String) {
   if (!Number.isFinite(value)) return plain(0);
   const a = Math.abs(value);

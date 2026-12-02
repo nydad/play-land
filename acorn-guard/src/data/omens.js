@@ -9,8 +9,9 @@
 //   현상수배 (WANTED): one planned crown in waves 3 and 5 pays an acorn rain when it falls early on its road.
 //
 // Numbers here are the first pass; the 3.1.9 balance pass tunes them. Player text is Korean, the rest is English.
-import { ENEMIES, TRANSFORMS, flies } from './enemies.js';
+import { ENEMIES, FODDER, SQUADS, TRANSFORMS, flies } from './enemies.js';
 import { AUTHORED_STAGES } from './late.js';
+import { percent } from './units.js';
 
 // The first stage that has any of it (the late stages 9-20); endless and stages 1-8 stay as they were.
 export const SURPRISE_FROM = AUTHORED_STAGES + 1;
@@ -21,6 +22,9 @@ export const SURPRISE_FROM = AUTHORED_STAGES + 1;
 // function of the stage and the wave index (sim/omen.js), so a save needs nothing new. `blend` is the view's: seconds a rule's look takes to
 // come in or go out. First pass: the full balance pass tunes the numbers.
 export const TWIST = Object.freeze({ wave: 4, breather: 12, blend: 2 });
+// The twist's wave as a zero-based index inside its stage, and whether it rules the wave at zero-based index `local` of the stage.
+export const TWIST_AT = TWIST.wave - 1;
+export const twistRules = local => local >= TWIST_AT;
 // 3.2.0 the four new rules (first pass). They are numbers on the animals, never on a leader.
 //   skyHp     하늘 안개: every animal that takes to the air (data/enemies.js flies(): crows, butterflies, gliders, a caterpillar and its
 //             butterflies) has this much of its health.
@@ -31,7 +35,7 @@ export const TWIST = Object.freeze({ wave: 4, breather: 12, blend: 2 });
 //   meltRate / meltAfter 녹는 길: an animal not hit for `meltAfter` s heals `meltRate` of its health a second (the red-tier path, enemies.js).
 export const TILT = Object.freeze({ skyHp: 1.4, ironArmor: 4, swarmHp: 1.35, bigHp: 0.9, bigFrom: 90, meltRate: 0.01, meltAfter: 2 });
 // The small bodies of 떼 지은 밤: the fodder and the soldier ants that replace part of the ant files (data/waves.js SQUADS).
-export const SWARM_KIN = Object.freeze(['mouse', 'ant', 'soldierAnt']);
+export const SWARM_KIN = Object.freeze([...FODDER, SQUADS.species]);
 
 // A rule is a bundle of multipliers (1 = no change). armor: extra armour by species. hpBy: health multipliers by class (fly, swarm,
 // big), read after the story health cap so the small bodies feel them; armorBy: extra armour by class (armored); regen: the share of its
@@ -59,7 +63,7 @@ export const OMENS = Object.freeze({
   night: Object.freeze({ name: '밤', icon: 'omenNight', line: '초소 사거리 −10% · 대장이 드러내는 반경 2배', rules: Object.freeze(['night']) }),
   harvest: Object.freeze({ name: '풍년', icon: 'omenHarvest', line: '처치 도토리 +25% · 동물 체력 +10%', rules: Object.freeze(['harvest']) }),
   // 3.2.0 the four role-tilting rules (TILT): they open no stage; they are the twists (STAGE_TWIST) that change which tower shines.
-  skyfog: Object.freeze({ name: '하늘 안개', icon: 'omenSky', line: '날짐승 체력 +' + Math.round((TILT.skyHp - 1) * 100) + '%', rules: Object.freeze(['skyfog']) }),
+  skyfog: Object.freeze({ name: '하늘 안개', icon: 'omenSky', line: '날짐승 체력 +' + percent(TILT.skyHp - 1) + '%', rules: Object.freeze(['skyfog']) }),
   ironsnow: Object.freeze({ name: '철갑 눈', icon: 'omenIron', line: '갑옷 동물 갑옷 +' + TILT.ironArmor + ' · 방어↓가 빛나요', rules: Object.freeze(['ironsnow']) }),
   swarmnight: Object.freeze({ name: '떼 지은 밤', icon: 'omenSwarm', line: '작은 무리가 단단해져요 · 범위 공격으로', rules: Object.freeze(['swarmnight']) }),
   meltroad: Object.freeze({ name: '녹는 길', icon: 'omenMelt', line: '가만두면 체력이 차요 · 쉬지 말고 때려요', rules: Object.freeze(['meltroad']) }),
@@ -113,17 +117,21 @@ function merge(id, rules) {
 }
 export const OMEN_FX = Object.freeze(Object.fromEntries(Object.entries(OMENS).map(([id, omen]) => [id, merge(id, omen.rules)])));
 // The rows of a stage's opening omen with its twist joined in ("harvest+swarmnight"), made once per pair.
+// Keyed by the two ids in turn: omenFx asks every tick, and a joined key string would be built each time.
 const JOINED = new Map();
 export function joinedFx(omenId, twistId) {
   if (!twistId || !OMENS[twistId]) return OMEN_FX[omenId] ?? null;
   if (!OMENS[omenId]) return null;
-  const key = omenId + '+' + twistId;
-  let fx = JOINED.get(key);
-  if (!fx) JOINED.set(key, fx = merge(key, [...OMENS[omenId].rules, ...OMENS[twistId].rules]));
+  let by = JOINED.get(omenId);
+  if (!by) JOINED.set(omenId, by = new Map());
+  let fx = by.get(twistId);
+  if (!fx) by.set(twistId, fx = merge(omenId + '+' + twistId, [...OMENS[omenId].rules, ...OMENS[twistId].rules]));
   return fx;
 }
-export const omenOfStage = stage => OMENS[STAGE_OMEN[stage]] ? { id: STAGE_OMEN[stage], ...OMENS[STAGE_OMEN[stage]] } : null;
-export const twistOfStage = stage => OMENS[STAGE_TWIST[stage]] ? { id: STAGE_TWIST[stage], ...OMENS[STAGE_TWIST[stage]] } : null;
+// An omen's row with its id, or null for an id the table does not hold.
+export const omenRule = id => OMENS[id] ? { id, ...OMENS[id] } : null;
+export const omenOfStage = stage => omenRule(STAGE_OMEN[stage]);
+export const twistOfStage = stage => omenRule(STAGE_TWIST[stage]);
 // Where a stage's twist stands, read from the stage's row and its wave record alone (so a reload, a retry and a save from before 3.2.0 all say the
 // same, and the state carries nothing for it): TWIST_NONE before the countdown that precedes its wave, TWIST_NEXT during that countdown (the
 // breather: announced, the rules not yet ruling) and TWIST_ON from the moment its wave has started to the end of the stage. `latestIndex` is the
@@ -132,16 +140,17 @@ export const TWIST_NONE = 0, TWIST_NEXT = 1, TWIST_ON = 2;
 export function twistPhase(ch, w) {
   if (!ch?.omen || !ch.twist || !w) return TWIST_NONE;
   const latest = w.latestIndex ?? -1;
-  if (latest >= TWIST.wave - 1) return TWIST_ON;
-  return w.next != null && w.nextIn != null && latest + 1 === TWIST.wave - 1 ? TWIST_NEXT : TWIST_NONE;
+  if (twistRules(latest)) return TWIST_ON;
+  return w.next != null && w.nextIn != null && latest + 1 === TWIST_AT ? TWIST_NEXT : TWIST_NONE;
 }
 // The announcement of a twist (the toast, the hint line and the chip's words): "눈보라가 거세져요 · 하늘 안개: 날짐승 체력 +40%".
-export const twistWords = twist => '눈보라가 거세져요 · ' + twist.name + ': ' + twist.line;
+export const twistTitle = twist => '눈보라가 거세져요 · ' + twist.name;
+export const twistWords = twist => twistTitle(twist) + ': ' + twist.line;
 
 // The classes a rule can name. A body of species `type` is: a flier (flies()), swarm kin, big (a non-leader, non-event animal of
 // TILT.bigFrom health or more: the golden toad runs past the rules), and armoured when it has armour before any omen: its species',
 // its armoured variant's plates and a burrow guard's (`armour`, the sum the caller already holds).
-export const isBig = type => !ENEMIES[type].boss && !ENEMIES[type].traits.includes('event') && ENEMIES[type].hp >= TILT.bigFrom;
+const isBig = type => !ENEMIES[type].boss && !ENEMIES[type].traits.includes('event') && ENEMIES[type].hp >= TILT.bigFrom;
 // The health multiplier of a fx row's classes for one species (1 without hpBy). The row's flat `hp` is applied by the caller.
 export function classHp(fx, type) {
   const by = fx?.hpBy;
@@ -193,7 +202,7 @@ export function affixesFor(type) {
 // 매복: from stage SURPRISE_FROM, an ordinary wave (not the first of its stage, not a boss or crunch wave, not right after another ambush)
 // is ambushed with probability `chance`, so about one in three. The burst leaves the burrow of the quietest open ground road
 // (the least scheduled health this wave) at `from`..`to` of the schedule's length (no sooner than `min` s), `warn` s after its telegraph;
-// it is `hp` of the wave's health in bodies of the wave's own staple species (`min`..`max` of them), spaced `gap` s, all taken out of the schedule.
+// it is `hp` of the wave's health in bodies of the wave's own staple species (`minCount`..`maxCount` of them), spaced `gap` s, all taken out of the schedule.
 export const AMBUSH = Object.freeze({ chance: 0.42, warn: 4, from: 0.4, to: 0.6, min: 7, hp: 0.08, minCount: 3, maxCount: 14, gap: 0.3 });
 
 // 현상수배: in waves 3 and 5 (`waves`, 1-based) of a late stage one planned crown wears the gold ring. Felled before it passes `escape`

@@ -9,9 +9,10 @@
 // fires when the tower's own kill dies). Texts are written from the numbers below so they cannot drift from the rules.
 // tools/tower-duel.mjs --awaken measures each row's gain against the same tower with the ability switched off (the duel
 // injects `ABILITIES: {}` through createSim's `data`).
+import { percent } from './units.js';
+
 export const AWAKEN_AT = Object.freeze([5, 8]);
 
-const pct = value => Math.round(value * 100);
 const num = value => Number(value.toFixed(2));
 const second = value => num(value) + '초';
 const times = n => (['', '한', '두', '세'][n] ?? n) + ' 번';
@@ -37,7 +38,7 @@ export const ABILITIES = Object.freeze({
   mortar: entry('ember', '불씨 포탄', [
     { r: 2.2, time: 3, burn: 0.25 },
     { r: 2.8, time: 4, burn: 0.5 },
-  ], a => `내 포탄이 떨어진 곳 ${num(a.r)}m가 ${second(a.time)} 타요 · 들어선 적만 아파요 (초당 탄 피해의 ${pct(a.burn)}%)`),
+  ], a => `내 포탄이 떨어진 곳 ${num(a.r)}m가 ${second(a.time)} 타요 · 들어선 적만 아파요 (초당 탄 피해의 ${percent(a.burn)}%)`),
   // 가시 폭탄: an animal this tower killed bursts into `spikes` spikes; what those spikes kill bursts again with half as many,
   // `chain` times in all (each generation halves); `dmg` times a shard's damage.
   burst: entry('chainSpike', '연쇄 가시', [
@@ -55,13 +56,13 @@ export const ABILITIES = Object.freeze({
   carpet: entry('minefield', '지뢰밭', [
     { again: 1, pop: 0, mul: 0.35 },
     { again: 1, pop: 0.3, mul: 0.42 },
-  ], a => a.pop ? `터진 덫이 한 번 더 장전돼요 · 튕김 반경 +${pct(a.pop)}%` : '터진 덫이 한 번 더 장전돼요'),
+  ], a => a.pop ? `터진 덫이 한 번 더 장전돼요 · 튕김 반경 +${percent(a.pop)}%` : '터진 덫이 한 번 더 장전돼요'),
   // 얼음 샘: every `every`-th pulse leaves an ice sheet (radius `r`, `time` s, `slow`); tier II freezes `freeze` s whatever
   // steps on it (not a boss).
   freeze: entry('iceField', '빙결 지대', [
     { every: 3, r: 2.5, time: 4, slow: 0.5, freeze: 0 },
     { every: 3, r: 2.5, time: 4, slow: 0.5, freeze: 0.3 },
-  ], a => `${a.every}번째 물결마다 길에 ${second(a.time)} 얼음판 (${pct(a.slow)}% 느림)${a.freeze ? ' · 들어온 적은 바로 얼어요 (보스 제외)' : ''}`),
+  ], a => `${a.every}번째 물결마다 길에 ${second(a.time)} 얼음판 (${percent(a.slow)}% 느림)${a.freeze ? ' · 들어온 적은 바로 얼어요 (보스 제외)' : ''}`),
   // 물대포: every `every` s a wave pushes every ground animal in reach `push` m (a boss `boss` m) and hits it `dmg` times.
   jet: entry('tsunami', '해일', [
     { timed: true, every: 10, push: 3, boss: 1, dmg: 1 },
@@ -105,8 +106,8 @@ export const ABILITIES = Object.freeze({
 // The row a branch has at `bought` star upgrades, or null before the first awakening. `table` is ABILITIES unless the sim
 // was given another one (c.data.ABILITIES; the duel tool passes {} to switch the abilities off).
 export function abilityFor(table, branchId, bought) {
-  const row = branchId ? table[branchId] : null;
-  return row && bought >= AWAKEN_AT[0] ? row.tiers[bought >= AWAKEN_AT[1] ? 1 : 0] : null;
+  const row = branchId ? table[branchId] : null, tier = awakenTier(bought);
+  return row && tier ? row.tiers[tier - 1] : null;
 }
 export const awakenTier = bought => bought >= AWAKEN_AT[1] ? 2 : bought >= AWAKEN_AT[0] ? 1 : 0;
 

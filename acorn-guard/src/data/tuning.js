@@ -2,7 +2,7 @@ import { TOWERS } from './towers.js';
 import { MAP } from './map.js';
 import { ENEMIES } from './enemies.js';
 import { CHAPTERS } from './chapters.js';
-import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, LIFT, LEADER_PACE, setOf, hpRatio, speedRatio, round } from './late.js';
+import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, LIFT, LEADER_PACE, isLate, setOf, hpRatio, speedRatio, round } from './late.js';
 
 // Exposure is measured along the route from the burrow to the barn, including the shared trunk.
 export const roadLength = Object.fromEntries(MAP.paths.map(({id, points}) => [id,
@@ -86,7 +86,7 @@ export const LAYOUT = Object.freeze({ chapterHpMul: [...TUNING.chapterHpMul], bo
 // 3.2.0: every leader's health is LIFT.leaderHp (half) of what the stage's lifts leave, and a leader whose pace entry is 1 walks LEADER_PACE faster.
 function liftTuning(t) {
   for (let stage = 1; stage <= STORY_STAGES; stage++) {
-    const i = stage - 1, quicker = stage <= AUTHORED_STAGES ? LEADER_PACE.early : LEADER_PACE.late;
+    const i = stage - 1, quicker = isLate(stage) ? LEADER_PACE.late : LEADER_PACE.early;
     t.chapterHpMul[i] = round(t.chapterHpMul[i] * (LIFT.animals[stage] ?? 1));
     t.speedMul[i] = round(t.speedMul[i] * (LIFT.speed[stage] ?? 1));
     t.bossHpMul[i] = round(t.bossHpMul[i] * (LIFT.finale[stage] ?? 1) * LIFT.leaderHp);
@@ -94,15 +94,13 @@ function liftTuning(t) {
     // A visiting leader's pace: the stage's own lift, and LEADER_PACE where that leaves it at exactly 1 (a stage with no visiting leader keeps an unused entry).
     t.returnBossSpeed[i] = round(t.returnBossSpeed[i] * (LIFT.visitPace[stage] ?? 1));
     if (t.returnBossSpeed[i] === 1) t.returnBossSpeed[i] = quicker;
-    // The finale's leaders' pace by species (sim/enemies.js spawn reads it where a visiting leader reads returnBossSpeed).
     CHAPTERS[i].bosses.forEach((id, n) => {
+      // The finale's leaders' pace by species (sim/enemies.js spawn reads it where a visiting leader reads returnBossSpeed).
       let pace = LIFT.pace[stage]?.[n] ?? 1;
       if (pace === 1 && !LEADER_PACE.still.includes(id)) pace = quicker;
       if (pace !== 1) (t.finaleBossSpeed[stage] ??= {})[id] = pace;
-    });
-    // A late finale's leaders: each keeps the weight of its slot (finaleHpByBoss), times the leader's own weight and the stage's slot lift.
-    CHAPTERS[i].bosses.forEach((id, n) => {
-      const factor = (stage > AUTHORED_STAGES ? LATE.leaderWeight[id] ?? 1 : 1) * (LIFT.slots[stage]?.[n] ?? 1);
+      // A late finale's leaders: each keeps the weight of its slot (finaleHpByBoss), times the leader's own weight and the stage's slot lift.
+      const factor = (isLate(stage) ? LATE.leaderWeight[id] ?? 1 : 1) * (LIFT.slots[stage]?.[n] ?? 1);
       if (factor !== 1) (t.finaleHpByBoss[stage] ??= {})[id] = round((t.finaleHpByBoss[stage]?.[id] ?? 1) * factor, 8);
     });
   }

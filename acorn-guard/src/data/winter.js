@@ -7,10 +7,11 @@
 //          rule starts, the twist at wave 4 included, and out when it ends). Only existing parameters move: the fog and the sky colour, the
 //          hemisphere and sun light, the picture's saturation, the ground shader (an icy road, a frosty sheen, a cold grey, a violet dusk, a thawed
 //          road), the falling snow's sideways drift and speed, the ambient leaves' colour, the lamps' glow. No look adds geometry.
-//   TIER   the phone's cheapest variant: light and colour only (no extra glow sprites), as docs/PERFORMANCE.md asks.
+//   On the phone tier (view/mood.js: `rich` false) the looks use light and colour only (no extra glow sprites), as docs/PERFORMANCE.md asks.
+import { AUTHORED_STAGES, STORY_STAGES } from './late.js';
 // The picture's colour grade as the post pass makes it (view/postfx.js); the mood adds to its saturation and takes it back.
 export const GRADE = Object.freeze({ saturation: 0.075 });
-export const SNOW = Object.freeze({ from: 5, open: 0.09, hold: 0.4, holdTo: 8, deep: 0.75, deepAt: 20 });
+export const SNOW = Object.freeze({ from: 5, open: 0.09, hold: 0.4, holdTo: AUTHORED_STAGES, deep: 0.75, deepAt: STORY_STAGES });
 // The snow depth of a story stage (`progress`: how far through its waves the stage is, 0-1) or of the endless forest (stage 5's build-up).
 export function snowDepth(stage, progress, endless = false) {
   if (endless || stage === SNOW.from) return SNOW.open + (SNOW.hold - SNOW.open) * Math.min(1, Math.max(0, progress));

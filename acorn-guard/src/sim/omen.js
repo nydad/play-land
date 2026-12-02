@@ -1,4 +1,4 @@
-import { OMEN_FX, TWIST, joinedFx } from '../data/omens.js';
+import { OMEN_FX, TWIST, TWIST_AT, joinedFx, twistRules } from '../data/omens.js';
 
 // The 겨울 징조 (data/omens.js) of the stage being played: one frozen row of multipliers, or null (stages 1-8, endless, a test forest whose
 // chapters name none). It is read from the chapter table on every call, so nothing is stored or saved and a reload or a retry
@@ -24,8 +24,6 @@ function localWave(c, wave) {
   if (wave === undefined) return c.s.wave?.latestIndex ?? -1;
   return c.data.WAVES ? wave - firstOf(c.data.WAVES, c.s.chapter) : -1;
 }
-// Does the stage's twist rule the wave (zero-based index `local` within its stage)?
-export const twistRules = local => local >= TWIST.wave - 1;
 export function omenFx(c, wave) {
   const s = c.s;
   if (s.mode !== 'story') return null;
@@ -39,7 +37,7 @@ export function omenFx(c, wave) {
 export function countdownBefore(c, chapter, next, mode = c.s.mode) {
   const ch = c.data.CHAPTERS[chapter - 1], base = ch.countdown;
   if (mode !== 'story' || !ch.omen || !ch.twist || !c.data.WAVES || next == null) return base;
-  return base + (next - firstOf(c.data.WAVES, chapter) === TWIST.wave - 1 ? TWIST.breather : 0);
+  return base + (next - firstOf(c.data.WAVES, chapter) === TWIST_AT ? TWIST.breather : 0);
 }
 // The breather itself (the seconds the countdown before `next` has beyond the chapter's own), for the clear-the-field trim in waves.js.
 export const breatherBefore = (c, chapter, next, mode) => countdownBefore(c, chapter, next, mode) - c.data.CHAPTERS[chapter - 1].countdown;

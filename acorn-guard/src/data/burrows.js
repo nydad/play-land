@@ -49,13 +49,15 @@ export function growthEscorts(stage,wave,finale=false) {
   if (!sizes) return groups;
   // The first wave of a stage stays calm (CONTENT-3.2 ground rules), so `every` means every wave after it.
   const guard=sizes.guard && (finale || (sizes.guard.every && wave>0));
+  // The escorts' spacing and march pace are the row's, the same at every mouth.
+  const rate=sizes.rate ?? 1, paced=sizes.pace ? {pace:sizes.pace} : null;
   for (const [path,first] of Object.entries(BURROW_GROWTH.stage)) {
     if (stage<first) continue;
     // Stagger pairs between mouths and overlap the walkers with their air cover.
-    const delay=5+(first+wave)%4*3, rate=sizes.rate ?? 1, pace=sizes.pace;
+    const delay=5+(first+wave)%4*3;
     groups.push(
-      {path,enemy:'ant',count:sizes.ground,hpScale:sizes.groundHp,escort:'ground',bonusXp:true,delay,interval:0.32*rate,elite:false,...(pace && {pace})},
-      {path,enemy:'crow',count:sizes.air,hpScale:sizes.airHp,escort:'air',bonusXp:true,delay:delay+0.25,interval:0.7*rate,elite:false,...(pace && {pace})},
+      {path,enemy:'ant',count:sizes.ground,hpScale:sizes.groundHp,escort:'ground',bonusXp:true,delay,interval:0.32*rate,elite:false,...paced},
+      {path,enemy:'crow',count:sizes.air,hpScale:sizes.airHp,escort:'air',bonusXp:true,delay:delay+0.25,interval:0.7*rate,elite:false,...paced},
     );
     // The crowned guard of a level-3+ mouth walks out after its escorts. It keeps its authored count and wears its own crown.
     // Guards are appended after every mouth's escorts, so no escort group index moves (a saved crown plan keeps pointing at the same group).

@@ -166,6 +166,10 @@ function arrange(source, stage, local) {
   const desired=Object.fromEntries(sides.flatMap((side,k)=>side.map(id=>[id,(k ? 1-share : share)/side.length])));
   // `tail` holds what the second balance pass adds (v3.1.6): it joins after every other group, so no older group changes its index.
   const tail=[];
+  // The groups the passes below look through: `groups` itself until the second pass has added a tail (a copy is only made then).
+  const pool=()=>tail.length ? [...groups,...tail] : groups;
+  // The flying squirrels of stage 5 on (the wave's room for them is counted before they join, below).
+  const glider=stage>=5 ? line('glider',compass[(stage-5+local)%compass.length],gliderCount(stage),local===0 ? 0 : 8,14) : null;
   function place(g,into=groups) {
     into.push(g);
     const factor=roadFactor[g.path];
@@ -246,7 +250,7 @@ function arrange(source, stage, local) {
       const from=residual>0 ? 0 : 1, other=sides[1-from];
       const dest=other.reduce((a,b)=>load[a]<load[b] ? a : b);
       let choice=null, error=Math.abs(residual);
-      for (const g of again ? [...groups,...tail] : groups) {
+      for (const g of pool()) {
         if (!sides[from].includes(g.path) || !g.count || g.pack || ENEMIES[g.enemy].boss || g.enemy===SQUADS.species || (g.plated??0)>=g.count) continue;
         if (again && (!g.elite && crownable(g.enemy) || g.count<2)) continue;
         const old=storyHealth(g.enemy,stage,roadFactor[g.path],scale,g.elite);
@@ -257,7 +261,7 @@ function arrange(source, stage, local) {
       if (!choice) break;
       const {g,old,next}=choice;
       g.count--; load[g.path]-=old; load[dest]+=next;
-      const match=[...groups,...tail].find(h=>h.path===dest && h.enemy===g.enemy && h.elite===g.elite && h.delay===g.delay && h.interval===g.interval && !h.plated);
+      const match=pool().find(h=>h.path===dest && h.enemy===g.enemy && h.elite===g.elite && h.delay===g.delay && h.interval===g.interval && !h.plated);
       if (match) match.count++;
       else { const {plated,...plain}=g; (again ? tail : groups).push({...plain,path:dest,count:1}); }
     }
@@ -274,7 +278,7 @@ function arrange(source, stage, local) {
     if (fraction<.4 || fraction>.6 || (share>.5)!==(fraction>.5)) {
       const side=first/total<share ? 0 : 1, desiredShare=side ? 1-share : share;
       const present=side ? total-first : first;
-      const escort=[...groups,...tail].filter(g=>g.count && !g.elite && !ENEMIES[g.enemy].boss &&
+      const escort=pool().filter(g=>g.count && !g.elite && !ENEMIES[g.enemy].boss &&
         sides[side].includes(g.path)).sort((a,b)=>ENEMIES[b.enemy].hp-ENEMIES[a.enemy].hp)[0];
       if (escort) {
         const hp=storyHealth(escort.enemy,stage,roadFactor[escort.path],scale,false);
@@ -289,7 +293,7 @@ function arrange(source, stage, local) {
   // window with FRONT_MARGIN to spare? The gliders and escorts that join later weigh in, as they do for the validator.
   const roomy=()=>{
     if (sides.length!==2) return true;
-    const late=[...(stage>=5 ? [line('glider',compass[(stage-5+local)%compass.length],gliderCount(stage),local===0 ? 0 : 8,14)] : []),...growthEscorts(stage,local,finale)];
+    const late=[...(glider ? [glider] : []),...growthEscorts(stage,local,finale)];
     const by=(factor)=>{
       const hp=Object.fromEntries(roads.map(id=>[id,0]));
       for (const g of [...groups,...squads,...late]) {
@@ -314,8 +318,9 @@ function arrange(source, stage, local) {
   const squads=[], antFiles=groups.filter(g=>g.enemy==='ant' && g.count).sort((a,b)=>b.count-a.count);
   const antBodies=antFiles.reduce((n,g)=>n+g.count,0), debut=stage===AUTHORED_STAGES ? DEBUT_SQUADS[local] : null;
   let sizes=debut ? [debut.count] : [];
-  if (!debut && squadShare(stage)) {
-    const soldiers=Math.round(antBodies*squadShare(stage)/antsPerSoldier);
+  const squadFrac=squadShare(stage);
+  if (!debut && squadFrac) {
+    const soldiers=Math.round(antBodies*squadFrac/antsPerSoldier);
     if (soldiers>=3) sizes=squadSizes(soldiers);
   }
   if (sizes.length && antBodies>antFiles.length) {
@@ -355,7 +360,7 @@ function arrange(source, stage, local) {
   if (finale && bosses.length>1) tip='대장들이 다른 굴에서 차례로 나와요. 첫 대장을 막는 동안 다음 길도 살펴요.';
   const regroup=stage>=3 && stage<=6;
   const collectionSeconds=regroup && local===3 ? (stage<5 ? 4.1 : 5) : 0;
-  if (stage>=5) groups.push({...line('glider',compass[(stage-5+local)%compass.length],gliderCount(stage),local===0 ? 0 : 8,14),bonusXp:true});
+  if (glider) groups.push({...glider,bonusXp:true});
   groups.push(...growthEscorts(stage,local,finale),...squads,...tail);
   if (collectionSeconds) for (const g of groups) g.delay+=collectionSeconds/TUNING.tempo[i];
   return {...source,...(collectionSeconds && {collectionSeconds}),...(stage>1 && {firstHeavy:local%2===0}),...(regroup && local===2 && {collectAfter:true}),groups:groups.filter(g=>g.count),...(tip && {tip}),...(i===1 && local===3 && {crunch:'pincer'})};

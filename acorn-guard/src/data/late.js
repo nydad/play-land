@@ -7,7 +7,7 @@
 //   head count  +LATE.headcountRise animals per wave per stage; flying squirrels grow from stage-3 to LATE.gliderCap
 //   gift        LATE.giftBase (stage 8's) + LATE.giftStep per stage after 8: the acorns a stage opens with (chapter.gift)
 //
-// This file is a leaf: chapters.js, tuning.js, waves.js and burrows.js read it, so it imports nothing.
+// This file is a leaf: chapters.js, constants.js, enemies.js, omens.js, tuning.js, waves.js and winter.js read it, so it imports nothing.
 export const AUTHORED_STAGES = 8;
 export const STORY_STAGES = 20;
 // Every story stage plays six waves; the sixth is its finale (the leaders, waves.js).

@@ -1,5 +1,6 @@
-// What a burrow level looks like and says (3.1.4). Presentation only: tools/stage-digest.mjs does not hash this file. What a level does
-// to a wave (escort sizes, the crowned guard, the escorts' pace) lives in BURROW_GROWTH (burrows.js), which is hashed.
+// What a burrow level looks like and says (3.1.4). Presentation only, with one exception: tools/stage-digest.mjs does not hash this file, but
+// MOUTH_CLEAR is read by map.js for the crate spots, which the digest does hash through MAP.crateSpots (MAP.decor it does not). What a level
+// does to a wave (escort sizes, the crowned guard, the escorts' pace) lives in BURROW_GROWTH (burrows.js), which is hashed.
 //
 //   level  stages  look
 //   1      1-4     the plain hole (a road's mouth until its own growth stage)

@@ -1,5 +1,6 @@
 import { CHAPTERS } from './chapters.js';
 import { SKILL_CHAPTER, LOGROLL, LAST_STAND, ROAR } from './constants.js';
+import { percent } from './units.js';
 
 export const STORY = {
   tagline: '첫눈이 올 때까지, 다람쥐 마을의 도토리를 지켜요!',
@@ -22,7 +23,7 @@ export const LEADER_RULES = {
   roarToast: '대장이 살아 있으면 같은 무리가 빨라져요. 대장부터 잡아요!',
   standToast: chapter => '대장이 마지막 힘으로 달려요! ' + (chapter >= SKILL_CHAPTER.logRoll ? '꿀단지와 통나무로 막아요' : '꿀단지로 막아요'),
   brace: '준비!', run: '질주!',
-  briefing: () => '대장 규칙 · 대장이 살아 있으면 같은 무리가 ' + Math.round((ROAR.mult - 1) * 100) + '% 빨라져요. 체력이 ' + Math.round(LAST_STAND.at * 100) +
+  briefing: () => '대장 규칙 · 대장이 살아 있으면 같은 무리가 ' + percent(ROAR.mult - 1) + '% 빨라져요. 체력이 ' + percent(LAST_STAND.at) +
     '% 아래로 내려가면 ' + LAST_STAND.brace + '초 멈췄다가 ' + LAST_STAND.run + '초 동안 ' + LAST_STAND.mult + '배로 달려요(곰은 대신 화가 나요)',
 };
 // v2.1 chapter briefing and boss notices: each boss's gimmick in one sentence, and the two new hero skills.
@@ -59,7 +60,7 @@ export const SURPRISE = {
   briefing: [
     { icon: 'elite', text: a => `정예 특성 · 왕관 쓴 정예 둘 중 하나는 색 고리와 표시를 달고 와요. 다음 웨이브 예고에서 미리 볼 수 있어요: ${a.names}` },
     { icon: 'ambush', text: m => `매복 · 가끔 가장 조용한 길의 굴에서 한 무리가 불쑥 튀어나와요. ${m.warn}초 전에 굴이 붉게 깜빡이고 알림이 떠요. 처음 웨이브와 보스 웨이브에는 없어요` },
-    { icon: 'wanted', text: w => `현상수배 · ${w.waves.join('·')}번째 웨이브의 정예 하나에 금빛 고리가 둘려요. 길의 ${Math.round(w.escape * 100)}%를 지나기 전에 쓰러뜨리면 도토리 비가 내리고 대장 기술이 모두 준비돼요` },
+    { icon: 'wanted', text: w => `현상수배 · ${w.waves.join('·')}번째 웨이브의 정예 하나에 금빛 고리가 둘려요. 길의 ${percent(w.escape)}%를 지나기 전에 쓰러뜨리면 도토리 비가 내리고 대장 기술이 모두 준비돼요` },
   ],
   affixNotice: a => [a.name + ' 정예예요!', a.line + ' · ' + a.answer],
   ambush: (side, who, count, warn) => [side + ' 굴에서 기습!', `${warn}초 뒤 ${who} ${count}마리가 튀어나와요 · 그 길 초소를 살펴봐요`],
@@ -71,8 +72,8 @@ export const SURPRISE = {
   ember: ['불씨 포탄: 내 박격포가 떨어뜨린 불이에요', '들어선 동물이 타요 · 내 초소와 대장은 안 다쳐요'],
 };
 export const SKILL_BRIEF = {
-  rally: r => `모든 초소가 ${r.time}초 동안 ${Math.round(r.rate * 100)}% 빨리 쏘고, 멈춘 초소가 깨어나요`,
-  log: () => '길 옆에 서서 쓰면 통나무가 굴 쪽으로 굴러가며 걷는 적을 밀어내고 최대 체력의 '+Math.round(LOGROLL.pctHp*100)+'%를 깎아요 (보스는 '+Math.round(LOGROLL.bossPct*100)+'%)',
+  rally: r => `모든 초소가 ${r.time}초 동안 ${percent(r.rate)}% 빨리 쏘고, 멈춘 초소가 깨어나요`,
+  log: () => '길 옆에 서서 쓰면 통나무가 굴 쪽으로 굴러가며 걷는 적을 밀어내고 최대 체력의 '+percent(LOGROLL.pctHp)+'%를 깎아요 (보스는 '+percent(LOGROLL.bossPct)+'%)',
 };
 
 export const ENEMY_INTRO = {
@@ -155,7 +156,6 @@ export const HOWTO = [
 export const STAR_RESULT = { dmg: '공격', rate: '공격 속도', range: '사거리', crit: '치명타', slow: '감속', refund: '돌려받기',
   preyDamage: '사냥 본능', blastRadius: '넓은 폭발', trapStock: '여분의 덫',
   wetTime: '오래가는 물방울', swarmSize: '벌떼', chainTargets: '갈래 번개', beamHeat: '빠른 가열' };
-const percent = value => Math.round(value * 100);
 const traitEffect = {
   preyDamage: n=>'특화 대상 피해 배율 +'+n, blastRadius: n=>'포탄 폭발 반경 +'+n+'m',
   trapStock: n=>'설치 한도 +'+n+'개',

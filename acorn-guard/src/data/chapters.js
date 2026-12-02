@@ -3,6 +3,7 @@
 import { ENEMIES } from './enemies.js';
 import { AUTHORED_STAGES, STORY_STAGES, LATE, setOf, isFinal, actOf, actTitle } from './late.js';
 import { STAGE_OMEN, STAGE_TWIST } from './omens.js';
+import { batchim } from './units.js';
 const tour = (paths, seconds = 5) => ({ paths, seconds });
 const authored = [
   {
@@ -74,7 +75,6 @@ const authored = [
 // of four wordings is gone). The intros of stages 13-19 are templates over the stage's leaders (`who`, named from the data, so a changed
 // lineup changes the words); stages 9-12 keep the 3.1.7 lines that introduce each new leader. The last stage ends the run: the bear's words
 // and the festival are the old stage 8 ones.
-const batchim = word => (word.charCodeAt(word.length - 1) - 0xAC00) % 28 !== 0;
 const pair = (word, withFinal, without) => word + (batchim(word) ? withFinal : without);
 function leaders(ids) {
   const names = ids.map(id => ENEMIES[id].name);

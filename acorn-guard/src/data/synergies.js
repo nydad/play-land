@@ -1,4 +1,5 @@
 import { SYNERGY } from './constants.js';
+import { percent } from './units.js';
 import { TOWERS } from './towers.js';
 
 // Tower pairings a player can plan around (owner, 3.0.8: "옹달샘이랑 전기랑 시너지내고 벌은 방어력을 낮추고 그런 설명들").
@@ -7,7 +8,6 @@ import { TOWERS } from './towers.js';
 // towers: the families that make it happen ('*' = any tower profits). text: one short Korean line for players.
 // In play the pairing shows on the hit itself: the damage number of a hit it strengthened wears its colour and word
 // (감전 / 방어↓ / 약점 / 깨짐) and carries `syn` on the sim's hit event.
-const percent = value => Math.round(value * 100);
 const flip = TOWERS.trap.branches.A.levels[0];
 export const SYNERGIES = Object.freeze([
   Object.freeze({ id: 'shock', towers: Object.freeze(['fountain', 'shroom']), name: '감전',

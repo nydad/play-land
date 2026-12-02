@@ -42,11 +42,6 @@ export const byRoad=(a,b)=>rank(a)-rank(b);
 const inOrder=rows=>rows.sort((a,b)=>byRoad(a.id,b.id));
 // "북쪽·동쪽" for some roads, in compass order.
 export const roadNames=ids=>[...new Set(ids)].sort(byRoad).map(id=>{const side=sideOf(id);return side ? ROAD_SIDES[side] : id;}).join('·');
-// Korean particles after a word: 은/는, 이/가 depend on whether its last syllable has a final consonant.
-export function batchim(word) {
-  const last=String(word).charCodeAt(String(word).length-1);
-  return last>=0xac00 && last<=0xd7a3 && (last-0xac00)%28!==0;
-}
 // TIERS[].tint as a CSS colour, for the ring that marks a tiered animal.
 export const tierColor=tier=>'#'+TIERS[tier].tint.toString(16).padStart(6,'0');
 // ENEMIES[].counter reads "what fails · what works" for an animal that shrugs a tower off.

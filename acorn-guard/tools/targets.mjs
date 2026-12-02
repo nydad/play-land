@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { AUTHORED_STAGES, STORY_STAGES, isFinal, isLate } from '../src/data/late.js';
+import { AUTHORED_STAGES, STORY_STAGES, LATE, isFinal, isLate } from '../src/data/late.js';
 import { ENEMIES } from '../src/data/enemies.js';
 
 // Two independent 1× seeds per stage. Medians use the mean of the middle pair.
@@ -49,9 +49,9 @@ const LATE_GOOD_LOSSES=3;
 export const mustClear=stage=>stage<=LATE_CLEARS;
 // Stage 11 (the three-leader stage) was a lone spike in the 3.1.8 build: it cost the normal bot a lost sample and the good bot both, with
 // the stages beside it level. It is a spike when, for the normal medians and for the good medians of stages 9-19 alike, it is the unique
-// minimum and sits more than one boss leak (the smallest late leader bite, the boar's 28: LATE.bite) under the typical stage (the median of the others).
+// minimum and sits more than one boss leak (the smallest late leader bite, the boar's 19: LATE.bite) under the typical stage (the median of the others).
 // `medians` lists the stages 9-19 in order (stage 11 is the third); a spike needs both profiles to say so, so one hard profile is a curve.
-export const ONE_LEAK=28;
+export const ONE_LEAK=Math.min(...Object.entries(LATE.bite.leader).map(([id,mul])=>ENEMIES[id].bite*mul));
 const SPIKE_STAGE=11;
 const middle=values=>{ const sorted=[...values].sort((a,b)=>a-b), half=sorted.length>>1; return sorted.length%2 ? sorted[half] : (sorted[half-1]+sorted[half])/2; };
 export const loneSpike=medians=>{

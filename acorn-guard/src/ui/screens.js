@@ -20,6 +20,14 @@ export const eliteIntro=()=>ENEMY_INTRO.elite || '왕관 쓴 정예 · 네 배 �
 export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-ENDLESS.offset);
 // 3.2.0 겨울 보급: the card pick at a late story stage's opening (before its first wave): the same state sim/perks.js supplyOpening reads, so a
 // reloaded opening says it too.
+// 3.2.0: the HUD's waiting-card chip (null: nothing waits or the offer is up). While a wave runs it is a button (pickable): a tap sends
+// openPerks. At a quiet phase the offer comes by itself and the chip only says it waits.
+export function cardWaitLine(s) {
+  const pending=s.perks.pending;
+  if(!(pending>0) || s.perks.offer) return null;
+  const pickable=s.phase==='wave';
+  return {pickable,text:(supplyOffer(s) ? '겨울 보급' : '카드 '+pending+'장')+(pickable ? ' 고르기' : ' 대기')};
+}
 export const supplyOffer=s=>s.mode==='story' && isLate(s.chapter) && s.chapter<=CHAPTERS.length && s.wave.latestIndex<0;
 
 export function stageProgress(s) {
@@ -497,15 +505,21 @@ export function makeScreens(overlay, game, api) {
   function perks(s) {
     const offer=s.perks.offer;
     const supply=supplyOffer(s);
+    // 3.2.0: a card opened by a tap on the HUD's gold button (the fight waits behind the sheet) opens right where that thumb is: a second tap
+    // on the same spot would land on a card the player has not read. Cards and the reroll ignore a tap this soon after the sheet opened.
+    const opened=performance.now(),guard=s.suspended?.phase==='wave';
+    const early=()=>guard && performance.now()-opened<doubleTap;
     open('perk',supply?'겨울 보급이 왔어요':'수비 카드 한 장을 골라요');offerId=offer.id;
     if(supply) panel.querySelector('.ag-heading').append(el('small','ag-supply','카드 한 장을 골라요'));
+    // 3.2.0: a card picked while a wave runs (the HUD's card button): the fight waits behind the sheet.
+    else if(s.suspended?.phase==='wave') panel.querySelector('.ag-heading').append(el('small','ag-supply','싸움은 잠깐 멈춰 있어요'));
     // The supply's offer always has a keystone card, which says more (an upside and a downside): its sheet may stand taller than a level-up's.
     if(offer.cards.some(card=>card.keystone)) panel.classList.add('ag-has-keystone');
     // Most common/rare cards stack to 3 and epics to 1, but honey cards stop at 2 (D11): each card says its own limit.
     const cards=el('div','ag-perk-deck');
     const owned=s.perks.owned || [];
     offer.cards.forEach((p,i)=>{
-      const card=button('',()=>command({type:'pickPerk',offerId:offer.id,index:i}),'ag-perk-card '+p.rarity);
+      const card=button('',()=>{if(!early()) command({type:'pickPerk',offerId:offer.id,index:i});},'ag-perk-card '+p.rarity);
       card.style.setProperty('--deal',i*110+'ms');
       const {duration,desc}=perkCopy(p,s.chapter);
       // 3.2.0 keystone (결단) card: the upside in the card's own colour, the downside below it in another (sim offers carry up and down).
@@ -517,7 +531,7 @@ export function makeScreens(overlay, game, api) {
       if(stacks) card.append(el('small','ag-stacks',stacks));
       cards.append(card);
     });
-    const reroll=button('다시 뽑기 · 이번 스테이지 동안 '+s.perks.rerolls+'회',()=>command({type:'reroll',offerId:offer.id}),'ag-secondary ag-reroll');
+    const reroll=button('다시 뽑기 · 이번 스테이지 동안 '+s.perks.rerolls+'회',()=>{if(!early()) command({type:'reroll',offerId:offer.id});},'ag-secondary ag-reroll');
     reroll.setAttribute('aria-keyshortcuts','R');
     reroll.append(el('kbd','','R'));
     reroll.disabled=s.perks.rerolls<1;panel.append(cards,reroll);focus();

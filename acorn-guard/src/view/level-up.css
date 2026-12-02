@@ -38,14 +38,20 @@
 #ui .ag-perk-card.epic::after {animation:ag-spark .78s ease-out calc(var(--deal) + .19s) both;}
 @keyframes ag-spark {0%{opacity:0;scale:.4}45%{opacity:1;scale:1.3}100%{opacity:.9;scale:.85}}
 .ag-no-flash .ag-perk-card.epic::before {display:none;}
+/* 3.2.0 flow: on a short landscape screen the three cards' words did not fit the bottom third (they overlapped: the duration and stack lines
+   had no cell of their own, the 600 px phone rules put the duration over the words) and the sheet scrolled. Every offer holds the game
+   still, so the sheet may stand to 52% of the screen (the keystone offer's 58% below is kept), and each line has its own row. */
 @media(max-height:500px) and (orientation:landscape) {
-  #ui .ag-panel.ag-perk {max-height:calc(33.333dvh - var(--safe-b) - 7px);padding:2px 8px 4px;}
+  #ui .ag-panel.ag-perk {max-height:calc(52dvh - var(--safe-b) - 7px);padding:2px 8px 4px;}
+  #ui .ag-perk-deck {padding:1px 0 2px;}
   #ui .ag-perk > .ag-reroll {min-height:30px;font-size:13px;}
-  #ui .ag-perk .ag-perk-card {display:grid;grid-template-columns:auto 1fr;gap:1px 4px;padding:3px 5px;text-align:left;}
+  #ui .ag-perk .ag-perk-card {display:grid;grid-template-columns:auto 1fr;gap:1px 4px;padding:3px 5px;text-align:left;align-content:center;}
   #ui .ag-perk-card .ag-art {grid-column:1;grid-row:1/3;}
   #ui .ag-perk-card > b {grid-column:2;grid-row:1;}
   #ui .ag-perk-card .ag-rarity {grid-column:1;grid-row:3;font-size:9px;padding:0 2px;}
-  #ui .ag-perk-card > span:not(.ag-art) {grid-column:2;grid-row:2/4;}
+  #ui .ag-perk-card > span:not(.ag-art) {grid-column:2;grid-row:2;}
+  #ui .ag-perk-card .ag-duration {grid-column:2;grid-row:3;font-size:12px;line-height:1.15;}
+  #ui .ag-perk-card .ag-stacks {grid-column:2;grid-row:4;justify-self:start;padding:0 5px;font-size:11px;line-height:1.3;}
 }
 /* Portrait phones: the offer keeps to the bottom third, so the cards give up a little size to keep
    each card's stack line ("가진 것 0/3→1/3", §20.14) in view. */
@@ -70,4 +76,16 @@
   white-space:nowrap; padding:2px 5px; border:1px solid var(--ink); border-radius:8px;
   color:var(--ink); background:#ffdf78; font-size:11px; line-height:1.1; pointer-events:none;
 }
-.ag-card-wait { font-size:.78em; white-space:nowrap; }
+/* 3.2.0 flow: the waiting card is a button over the hero skills' corner, where the thumb rests (a chip in the level pill was 9 px tall on
+   a phone). While a wave runs it is gold and a tap opens the pick at once (ui/index.js hud, the openPerks command); at a quiet phase the
+   offer comes by itself and it is the small grey label it was. Still, never animated (the phone's lean look). It is the pad's last child
+   and lies out of the grid, above the pad's top edge, so it follows the pad wherever the build sheet puts it. */
+#ui .ag-card-wait {
+  position:absolute; right:0; bottom:calc(100% + 8px); z-index:1; width:max-content; max-width:calc(100vw - 16px);
+  padding:5px 14px 6px; border-width:3px; border-radius:16px; font-size:16px; line-height:1.15; white-space:nowrap;
+  background:linear-gradient(#ffe58c,#ffc750);
+}
+#ui .ag-card-wait:disabled {
+  min-height:32px; padding:2px 10px 3px; border-width:2px; border-radius:12px; font-size:13px; opacity:1; color:#4a5654;
+  background:#e4e8e6; border-color:#8f9c9a; box-shadow:none;
+}

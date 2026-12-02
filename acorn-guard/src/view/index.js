@@ -1053,6 +1053,10 @@ export function createView(canvas, options = {}) {
     numberLabels() {
       return numbers.snapshot();
     },
+    // 3.2.0 flow: the pixels a left side panel (the short landscape tray) takes the hero's place from, 0 when it is closed.
+    setSideShift(px) {
+      camera.sideShift = Number.isFinite(px) ? Math.max(0, Math.min(px, camera.w * 0.3)) : 0;
+    },
     setOverview(on) {
       camera.overview = !!on;
       if (!on) camera.tour = null;

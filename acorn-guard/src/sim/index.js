@@ -6,7 +6,7 @@ import { TUNING } from '../data/tuning.js';
 import { endlessStage } from '../data/late.js';
 import { DT, HERO, HONEY, DIFFICULTY, ENDLESS, WAVE, PERK_RULE, SKILL_CHAPTER, RALLY, LOGROLL } from '../data/constants.js';
 import { initWorld, dec, clone, enemyMemory, towerMemory, shotMemory, coinMemory } from './world.js';
-import { refresh, levels, pick, xpNext, perkCatalog, ownedEffects } from './perks.js';
+import { refresh, levels, pick, openPerks, xpNext, perkCatalog, ownedEffects } from './perks.js';
 import { capture, rememberCards, settleBoard, restore, readSave, validRunId, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
 import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, towerTag, buildPerHundred, options, towerNeeds } from './towers.js';
 import { act, barrage, projectiles, traps, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, startRally, rallyCooldown, startLogRoll, previewLog, logs } from './combat.js';
@@ -24,7 +24,7 @@ const padPhases=['build','countdown','wave','chapterClear'];
 const phases={
   autoBuild:[...padPhases,'chapterIntro','perk','lost','victory'],
   build:padPhases,select:padPhases,branch:padPhases,sell:padPhases,holdSell:padPhases,targetMode:padPhases,upgrade:padPhases,
-  callWave:['build','countdown','wave'],ready:['build'],ult:['countdown','wave'],honey:['countdown','wave'],rally:['countdown','wave'],logRoll:['countdown','wave'],pickPerk:['perk'],reroll:['perk'],
+  callWave:['build','countdown','wave'],ready:['build'],ult:['countdown','wave'],honey:['countdown','wave'],rally:['countdown','wave'],logRoll:['countdown','wave'],openPerks:['wave'],pickPerk:['perk'],reroll:['perk'],
   skipIntro:['chapterIntro'],nextChapter:['chapterClear'],retry:['lost'],difficulty:['chapterIntro','build','countdown','wave','chapterClear'],
 };
 const frozen=phase=>phase==='perk'||phase==='lost'||phase==='victory';
@@ -65,6 +65,12 @@ function command(c,cmd) {
         if (c.s.phase==='perk') break;
       }
       startWave(c,true); break;
+    // 3.2.0: the waiting card, picked while the waves run (perks.openPerks); the offer is remembered like one made at a quiet phase.
+    case 'openPerks': {
+      const reason=openPerks(c);
+      if (!reason) saveEarnedCards(c);
+      return reason;
+    }
     case 'pickPerk': case 'reroll': {
       const cleared=c.s.suspended?.phase==='chapterClear';
       const chapterStart=c.s.suspended?.phase==='build';

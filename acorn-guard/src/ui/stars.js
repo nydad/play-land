@@ -25,6 +25,12 @@ export const starDetail=e=>e.jackpot ? refundText(e) :
 export const awakenText=e=>e.awaken ? AWAKEN_NAME[e.awaken.tier]+'! '+e.awaken.name+' · '+e.awaken.text : '';
 
 // Visible UI frames keep reading time independent of game speed. A backlog accelerates only the spin.
+// 3.2.0 flow: an ordinary roll is a compact strip over the tower it rolled for (the mini reel, then the stat it changed): no card in the
+// middle of the field, no flight, and it holds only as long as a glance needs, less while others wait behind it. An awakening (각성) keeps
+// its strip longer, with the line that says what the tower learned. Only a jackpot (대박) is the big card at the field's top as before.
+// None of it takes input (pointer-events:none in style.css) and nothing waits for it: the simulation never reads the reel.
+export const STRIP={spin:.55,spinQueued:.22,hold:1.1,holdQueued:.4,holdAwaken:2.4,lift:3.4,gap:6,top:118,foot:60,edge:8};
+const BIG={spin:.95,spinQueued:.38,hold:1.25};
 export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
   const node=el('div','ag-star-reel'), title=el('b','ag-star-num');
   const win=el('span','ag-star-window'),strip=el('span','ag-star-strip');
@@ -39,8 +45,21 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
   node.hidden=mark.hidden=true;
   const queue=[];
   const reelArt=cachedArt();
-  let current=null,phase='',elapsed=0,start=0,stop=0,origin=null;
+  let current=null,phase='',elapsed=0,start=0,stop=0,origin=null,big=false,shownBig=false;
+  let px=NaN,py=NaN,half=0;
   const offset=i=>'translateX('+(1-i)+'em)';
+
+  // The strip rides the tower's projected head: written only when it moved a pixel, clamped inside the screen (and under the HUD).
+  function place() {
+    const w=globalThis.innerWidth||390,h=globalThis.innerHeight||844,dest=project?.(current.x,STRIP.lift,current.z);
+    let x=w/2,y=h*.42;
+    if (dest && dest.onScreen!==false) {x=dest.x;y=dest.y-STRIP.gap;}
+    x=Math.min(w-half-STRIP.edge,Math.max(half+STRIP.edge,x));
+    y=Math.min(h-STRIP.foot,Math.max(STRIP.top,y));
+    if (Math.abs(x-px)<1 && Math.abs(y-py)<1) return;
+    px=x;py=y;
+    node.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-100%)';
+  }
 
   function land() {
     phase='hold';elapsed=0;
@@ -49,18 +68,22 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
     flag(node,'trait',isStarTrait(current.result));
     flag(node,'jackpot',current.jackpot);
     flag(node,'awaken',!!current.awaken);
+    flag(node,'tall',!!current.awaken && !big);
     const milestone=current.star ? '★'+current.star : 'Lv5';
     const kind=current.awaken ? AWAKEN_NAME[current.awaken.tier]+'!' : current.jackpot ? '대박!' : isStarTrait(current.result) ? '계열 특성' : '강화';
-    label(title,current.name+' · '+milestone+' '+kind);
+    label(title,big ? current.name+' · '+milestone+' '+kind : milestone+' '+kind);
     label(caption,starCaption(current));
     label(detail,[awakenText(current),starDetail(current)].filter(Boolean).join(' · '));
     visible(detail,!!detail.textContent);
+    // The strip's width settles with its text: one measure per roll, then it is re-placed.
+    if (!big) {half=(node.offsetWidth||0)/2;px=NaN;place();}
     onLand?.(current);
   }
 
   function next() {
     if (current || !queue.length || covered()) return;
     current=queue.shift();phase='spin';elapsed=0;
+    big=!!current.jackpot;
     const {reel,result,jackpot}=current;
     start=reel.length;
     stop=3*reel.length+reel.indexOf(result);
@@ -70,12 +93,15 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
       strip.append(reelArt(STAR_ICONS[symbol]).cloneNode(true));
     }
     node.dataset.roll=current.towerId+'-'+current.star;
-    for (const cls of ['jackpot','landed','trait','awaken']) flag(node,cls,false);
-    label(title,current.name+' · '+(current.star ? '★'+current.star : 'Lv5'));
-    label(caption,'강화 룰렛이 돌아요');
+    for (const cls of ['jackpot','landed','trait','awaken','tall']) flag(node,cls,false);
+    flag(node,'big',big);shownBig=big;
+    if (big) {node.style.transform='';px=py=NaN;}
+    label(title,big ? current.name+' · '+(current.star ? '★'+current.star : 'Lv5') : current.star ? '★'+current.star : 'Lv5');
+    label(caption,big ? '강화 룰렛이 돌아요' : '룰렛이 돌아요');
     visible(detail,false);
     visible(node,true);
     strip.style.transform=offset(start);
+    if (!big) {half=(node.offsetWidth||0)/2;px=NaN;place();}
     if (reduced.matches) land();
     else onSpin?.();
   }
@@ -83,11 +109,11 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
   function finish() {
     visible(mark,false);visible(node,false);
     delete node.dataset.roll;
-    current=null;phase='';
+    current=null;phase='';shownBig=false;
     next();
   }
   function fly() {
-    if (reduced.matches) {finish();return;}
+    if (reduced.matches || !big) {finish();return;}
     const box=win.getBoundingClientRect();
     origin={x:box.left+box.width/2,y:box.top+box.height/2};
     visible(node,false);
@@ -98,13 +124,15 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
     if (covered()) return;
     if (!current) {next();return;}
     if (phase==='spin') {
-      elapsed+=dt/(queue.length ? 0.38 : 0.95);
+      const span=big ? BIG : STRIP;
+      elapsed+=dt/(queue.length ? span.spinQueued : span.spin);
       if (reduced.matches || elapsed>=1) land();
       else strip.style.transform=offset(start+(stop-start)*(1-(1-elapsed)**2));
     } else if (phase==='hold') {
       elapsed+=dt;
-      if (elapsed>=1.25) fly();
+      if (elapsed>=(big ? BIG.hold : current.awaken ? STRIP.holdAwaken : queue.length ? STRIP.holdQueued : STRIP.hold)) fly();
     }
+    if (current && !big && phase!=='flight') place();
     if (phase==='flight') {
       const dest=project(current.x,2.8,current.z);
       if (!dest || reduced.matches) {finish();return;}
@@ -117,6 +145,8 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
   }
   return {
     node,mark,sync,
+    // The big card (a jackpot) is on the field: the HUD moves what it would cover (style.css .ag-reel-visible). A strip never is.
+    bigShown:()=>shownBig && !node.hidden,
     push(e) {
       if (e.receipt && (current?.receipt===e.receipt || queue.some(row=>row.receipt===e.receipt))) return;
       queue.push(e); next();

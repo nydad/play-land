@@ -265,6 +265,20 @@ export function levels(c) {
     c.phase('perk'); offer(c); c.cardsChanged=true;
   }
 }
+// 3.2.0 openPerks: from stage 7 on the waves never pause, so levels() finds no quiet phase and a card earned mid-stage would wait for the
+// clear. The command asks for the offer at once, in the wave phase: the same state levels() builds at a quiet phase (the 'perk' phase, the
+// phase it left in c.s.suspended, the offer, the boundary mark), so pickPerk / reroll give the game back exactly as from a countdown, with
+// the wave's phaseT and every clock where they stood (a frozen phase runs no tick). Allowed in the wave phase only (an offer already up
+// means the 'perk' phase, so it is refused as 'phase' too) and only with a pick pending (else 'noPick').
+// The offer is remembered by the caller (index.js saveEarnedCards -> rememberCards) like any other, so a reload keeps the same hand.
+export function openPerks(c) {
+  const s = c.s, p = s.perks;
+  if (s.phase !== 'wave' || p.offer) return 'phase';
+  if (!p.pending) return 'noPick';
+  p.nextBoundary = s.wave.latest;
+  s.suspended = { phase: s.phase, phaseT: s.phaseT };
+  c.phase('perk'); offer(c); c.cardsChanged = true;
+}
 export function pick(c, cmd) {
   const p = c.s.perks;
   if (cmd.offerId !== p.offer.id) return 'staleOffer';

@@ -129,6 +129,10 @@ function starChips(node,rolls,pending) {
   node.title=chips.length ? '별 강화: '+chips.join(', ') : '';
 }
 
+// 3.2.0 flow: on a short landscape screen the tray is a side panel at the left (style.css) and the camera carries the hero this many
+// pixels to the right, to the middle of the ground between the panel's right edge and the skill pad's left edge (nothing with no panel).
+export const trayShift=(panelRight,padLeft,width)=>Math.max(0,Math.round((panelRight+padLeft)/2-width/2));
+
 export function traySite(s) {
   const active=s.plots.find(p=>p.id===s.hero.padPlotId);
   return active ?? s.plots.find(p=>!p.open && (s.hero.x-p.x)**2+(s.hero.z-p.z)**2<=FOOTPRINT.nearRadius**2);

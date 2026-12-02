@@ -10,6 +10,7 @@ import { Numbers } from '../src/view/numbers.js';
 import { PRELOAD, SHAPES } from '../src/view/glyphs.js';
 import { brotliDecompressSync } from 'node:zlib';
 import { createSim } from '../src/sim/index.js';
+import { practiceSim } from '../src/game/practice.js';
 import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
 import { SYNERGIES } from '../src/data/synergies.js';
 import { makeTray, TARGETS, mirrorAdvice } from '../src/ui/tray.js';
@@ -1572,6 +1573,82 @@ test('the card pick at a late stage opening is the winter supply: its own banner
     assert.equal(headingOf(again.overlay),'수비 카드 한 장을 골라요',chapter+' '+latestIndex);
     assert.equal(again.overlay.querySelector('.ag-supply'),undefined);
   }
+});
+
+// A clock the test moves by hand: the sheet's tap-through guard reads performance.now().
+function fakeClock(t) {
+  const clock={now:1000};
+  t.mock.method(performance,'now',()=>clock.now);
+  return clock;
+}
+test('a card picked while a wave runs says the fight waits, and a tap on a card gives the wave back',t=>{
+  setupDom(t);
+  const clock=fakeClock(t);
+  const sim=practiceSim(8,{seed:7}),s=sim.state;
+  sim.cmd({type:'skipIntro'});
+  if (s.phase==='perk') sim.cmd({type:'pickPerk',offerId:s.perks.offer.id,index:0});
+  sim.cmd({type:'callWave'});
+  for (let i=0;i<600;i++) sim.step(DT);
+  s.hero.xp=s.hero.xpNext; sim.step(DT);
+  assert.equal(s.phase,'wave'); assert.equal(s.perks.pending,1);
+  assert.deepEqual(sim.cmd({type:'openPerks'}),{ok:true});
+  const {overlay}=screensFor(sim);
+  assert.equal(headingOf(overlay),'수비 카드 한 장을 골라요');
+  assert.equal(overlay.querySelector('.ag-supply').textContent,'싸움은 잠깐 멈춰 있어요');
+  const time=s.t;
+  clock.now=1000+400;
+  overlay.querySelector('.ag-perk-deck').children[0].click();
+  assert.equal(s.phase,'wave'); assert.equal(s.perks.pending,0); assert.equal(s.t,time);
+  // A pick at a quiet phase (a countdown) has no such line.
+  Object.assign(s,{phase:'perk',suspended:{phase:'countdown',phaseT:0}}); s.perks.pending=1;
+  s.perks.offer={id:99,cards:[{id:'allDmg',name:'수비대 훈련',desc:'x',rarity:'common',owned:0,max:3}]};
+  assert.equal(screensFor(sim).overlay.querySelector('.ag-supply'),undefined);
+});
+
+test('a second tap on the card button lands on no card: a pick right after a mid-wave sheet opens is ignored, one after 400 ms picks',t=>{
+  setupDom(t);
+  const clock=fakeClock(t);
+  const sim=practiceSim(8,{seed:7}),s=sim.state;
+  sim.cmd({type:'skipIntro'});
+  if (s.phase==='perk') sim.cmd({type:'pickPerk',offerId:s.perks.offer.id,index:0});
+  sim.cmd({type:'callWave'});
+  for (let i=0;i<600;i++) sim.step(DT);
+  s.hero.xp=s.hero.xpNext; sim.step(DT);
+  assert.equal(s.perks.pending,1);
+  assert.deepEqual(sim.cmd({type:'openPerks'}),{ok:true});
+  const {screens,overlay}=screensFor(sim);
+  const deck=overlay.querySelector('.ag-perk-deck').children, reroll=overlay.querySelector('.ag-reroll'), id=s.perks.offer.id;
+  assert.equal(s.perks.rerolls,1);
+  // The thumb that opened the sheet taps again 0, 60, 150, 300 and 399 ms later: nothing is picked or rerolled.
+  for (const late of [0,60,150,300,399]) {
+    clock.now=1000+late;
+    for (const card of deck) card.click();
+    reroll.click();
+    assert.equal(s.phase,'perk',late+' ms'); assert.equal(s.perks.pending,1); assert.equal(s.perks.offer.id,id); assert.equal(s.perks.rerolls,1);
+  }
+  // After 400 ms the reroll works; the fresh sheet it deals guards its own first moment again.
+  clock.now=1000+400;
+  reroll.click();
+  assert.equal(s.perks.rerolls,0); assert.notEqual(s.perks.offer.id,id);
+  screens.sync(s);
+  const fresh=overlay.querySelector('.ag-perk-deck').children;
+  fresh[0].click();
+  assert.equal(s.phase,'perk','the new hand is as unread as the first');
+  clock.now+=399; fresh[1].click();
+  assert.equal(s.phase,'perk');
+  clock.now+=1; fresh[1].click();
+  assert.equal(s.phase,'wave'); assert.equal(s.perks.pending,0); assert.equal(s.perks.offer,null);
+});
+test('a card picked at a quiet phase (no wave behind the sheet) takes a tap at once',t=>{
+  setupDom(t);
+  fakeClock(t);
+  const sim=practiceSim(3,{seed:7}),s=sim.state;
+  sim.cmd({type:'skipIntro'});
+  Object.assign(s,{phase:'perk',suspended:{phase:'countdown',phaseT:0}}); s.perks.pending=1;
+  s.perks.offer={id:99,cards:[{id:'allDmg',name:'수비대 훈련',desc:'x',rarity:'common',owned:0,max:3}]};
+  const {overlay}=screensFor(sim);
+  overlay.querySelector('.ag-perk-deck').children[0].click();
+  assert.equal(s.perks.pending,0);
 });
 
 test('a late briefing and result screen carry the act title, and the result says what the stage gave in one line',t=>{

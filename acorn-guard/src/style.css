@@ -1168,18 +1168,28 @@ html, body {
   #ui .ag-skill.urgent {outline:4px solid #be482f;}
   #ui .ag-sell.holding::before {animation:none !important;background:#e9a073;}
 }
-/* The star reel (ui/stars.js) lies on the field, over the world: the bottom sheet and movement keep their input. Blue-violet,
-   apart from the gold of lucky stars (행운 ★) and of the supply slot. A family trait (특성) lands teal, a jackpot (대박) gold;
-   with flashes turned off the waiting chip holds still (reduced motion already stops it). */
+/* The star reel (ui/stars.js) lies on the field, over the world, and takes no input: the bottom sheet, the field and movement keep theirs.
+   3.2.0 flow: an ordinary roll is a compact strip that rides the tower it rolled for (stars.js writes its translate; it is anchored by its
+   bottom centre): the mini reel and one line, the family trait's or the awakening's extra line below. Only a jackpot (대박, .big) is the card
+   at the field's top it used to be. Blue-violet, apart from the gold of lucky stars (행운 ★) and of the supply slot. A family trait (특성)
+   lands teal, an awakening (각성) and a jackpot gold; with flashes turned off the waiting chip holds still (reduced motion already stops it). */
 .ag-no-flash .ag-starups > .ag-star-wait {animation:none;}
 .ag-star-reel {
-  position:absolute; z-index:14; left:50%; top:max(var(--safe-t),16dvh); transform:translateX(-50%);
-  width:min(300px,calc(100% - 20px)); min-height:138px; padding:8px 10px;
-  display:grid; justify-items:center; align-content:center; gap:4px; text-align:center;
-  color:#f6f4ff; border:2px solid #b4baf6; border-radius:19px;
-  background:rgba(35,38,75,.83); box-shadow:0 3px 0 #26294f88,0 6px 20px #17243b44;
-  pointer-events:none;
+  position:absolute; z-index:14; left:0; top:0; width:max-content; max-width:min(300px,calc(100% - 16px));
+  display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:0 7px; padding:4px 10px 4px 5px; text-align:left;
+  color:#f6f4ff; border:2px solid #b4baf6; border-radius:14px;
+  background:rgba(35,38,75,.88); box-shadow:0 2px 0 #26294f88;
+  pointer-events:none; animation:ag-strip-in .14s ease-out;
 }
+@keyframes ag-strip-in {from {opacity:0}}
+.ag-lean .ag-star-reel {animation:none;}
+@media (prefers-reduced-motion:reduce) {.ag-star-reel {animation:none;}}
+/* Heard by a screen reader (the strip says it in its first words), never drawn in the strip. */
+.ag-star-reel:not(.big) .ag-star-num {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+.ag-star-reel:not(.big) .ag-star-window {grid-column:1;grid-row:1/span 2;font-size:21px;}
+.ag-star-reel:not(.big) .ag-star-caption {grid-column:2;grid-row:1;font-size:15px;line-height:1.2;}
+.ag-star-reel:not(.big) .ag-star-detail {grid-column:2;grid-row:2;font-size:12px;line-height:1.2;}
+.ag-star-reel.tall {max-width:min(330px,calc(100% - 16px));}
 .ag-star-num {padding:0 6px;font-size:15px;line-height:1.35;color:#d7ddff;}
 .ag-star-window {font-size:38px;position:relative;width:3em;height:1em;overflow:hidden;border-radius:7px;background:#414571;}
 .ag-star-window::after {content:'';position:absolute;inset:0 1em;border-inline:1.5px solid #f1f3ff;
@@ -1189,6 +1199,11 @@ html, body {
 .ag-star-caption {font-size:21px;color:#fff;white-space:normal;word-break:keep-all;line-height:1.15;}
 .ag-star-detail {font-size:16px;line-height:1.15;color:#dce5ff;}
 .ag-star-reel.trait .ag-star-window {background:#387269;}
+.ag-star-reel.big {
+  left:50%; top:max(var(--safe-t),16dvh); transform:translateX(-50%); width:min(300px,calc(100% - 20px)); max-width:none; min-height:138px; padding:8px 10px;
+  grid-template-columns:none; justify-items:center; align-content:center; gap:4px; text-align:center; border-radius:19px;
+  background:rgba(35,38,75,.83); box-shadow:0 3px 0 #26294f88,0 6px 20px #17243b44;
+}
 .ag-star-reel.landed.jackpot {background:rgba(83,51,21,.88);border-color:#ffdc70;}
 .ag-star-reel.landed.jackpot .ag-star-window::after {box-shadow:none;inset:0;border:1px solid #ffe08b;}
 .ag-star-reel.jackpot :is(.ag-star-num,.ag-star-detail) {color:#ffe797;}
@@ -1197,14 +1212,15 @@ html, body {
   line-height:1;text-shadow:0 1px 3px #453977,0 0 6px #978bff;}
 #ui .ag-branch[aria-pressed="true"] {outline:2px solid #564783;outline-offset:-3px;}
 @media (orientation:landscape) and (max-height:500px) {
-  #ui.ag-boss-visible .ag-star-reel {top:auto;bottom:calc(var(--safe-b) + 5px);}
+  #ui.ag-boss-visible .ag-star-reel.big {top:auto;bottom:calc(var(--safe-b) + 5px);}
   .ag-game.ag-reel-visible .ag-barn-pill {
     position:absolute;left:calc(50% - 140px);top:0;transform:translateX(-100%);min-height:34px;padding:3px 6px;
   }
-  .ag-star-reel {width:min(264px,calc(100% - 20px));min-height:112px;top:max(var(--safe-t),2dvh);padding:4px 8px;gap:2px;}
-  .ag-star-window {font-size:32px;}
-  .ag-star-caption {font-size:18px;}
-  .ag-star-detail,.ag-star-num {font-size:14px;}
+  .ag-star-reel.big {width:min(264px,calc(100% - 20px));min-height:112px;top:max(var(--safe-t),2dvh);padding:4px 8px;gap:2px;}
+  .ag-star-reel.big .ag-star-window {font-size:32px;}
+  .ag-star-reel.big .ag-star-caption {font-size:18px;}
+  .ag-star-reel.big :is(.ag-star-detail,.ag-star-num) {font-size:14px;}
+  .ag-star-reel:not(.big) .ag-star-caption {font-size:14px;}
 }
 @media (prefers-reduced-motion:reduce) {
   .ag-star-flight {display:none;}
@@ -1325,3 +1341,69 @@ html, body {
 .ag-star-reel.awaken :is(.ag-star-num,.ag-star-detail) {color:#ffe9a6;}
 .ag-star-reel.awaken .ag-star-window {background:#8b6a14;}
 .ag-branch-awaken {grid-column:1/-1;display:block;font-size:12px;font-weight:700;color:#7a5a08;white-space:normal;word-break:keep-all;}
+
+/* 3.2.0 flow: on a short landscape screen (the CSS's usual max-height:500px) the tray is a side panel, not a bottom sheet. The sheet spanned
+   the screen's width and stood to 58-70% of its height, so it covered the hero (who stands at the middle of this screen) and the ground
+   around him, the bear's red roar disc among it. The panel keeps to the left under the wallet (the skills keep their corner at the right),
+   as wide as 36% of the screen (236-320 px), and everything in it stacks in one column that scrolls, the buttons pinned at its foot. The UI
+   asks the camera to carry the hero to the middle of what is left (ui/index.js sideShift, view/camera.js), so he and his tower stay clear
+   of the panel and of the skill pad. Below this width a portrait phone and a tablet keep the bottom sheet. */
+@media (max-height:500px) and (orientation:landscape) {
+  #ui {--side-w:clamp(236px,36vw,320px);--side-top:63px;}
+  .ag-tray {
+    --tray-w:var(--side-w);
+    left:0; translate:none; width:var(--side-w); padding:6px 6px 7px; border-radius:17px;
+    display:flex; flex-direction:column;
+    max-height:calc(100dvh - var(--safe-t) - var(--safe-b) - var(--side-top) - 13px);
+    transform:translateX(calc(-100% - 24px - var(--safe-l)));
+  }
+  .ag-tray.open {transform:none;}
+  .ag-tray-title {flex:none;}
+  .ag-tray-body, .ag-tray-body.ag-has-summary, .ag-tray-body.ag-has-branches, .ag-tray-body.ag-has-builds
+    {flex:1 1 auto;min-height:0;max-height:none;}
+  .ag-band.ag-tray-up {left:calc(var(--safe-l) + 5px + var(--side-w) + 8px);}
+  /* The build cards: one row each (picture, name and price, then what it is good and bad against), scrolled down with the sheet. The
+     estimate keeps its line; the road and the record of a built tower show on the card that is picked (aria-pressed). */
+  .ag-build-list {display:flex;flex-direction:column;gap:5px;overflow:visible;touch-action:pan-y;padding:9px 1px 4px;}
+  #ui .ag-build-card {
+    flex:none;max-width:none;touch-action:pan-y;display:grid;align-items:center;justify-items:start;text-align:left;padding:5px 7px 6px;
+    grid-template-columns:36px minmax(0,1fr) auto;column-gap:7px;row-gap:2px;
+    grid-template-areas:"art name price" "role role role" "chips chips chips" "why why why" "need need need" "reach reach reach" "damage damage damage" "record record record" "lanes lanes lanes";
+  }
+  .ag-build-card > .ag-art {grid-area:art;width:36px;height:36px;}
+  .ag-build-card > b {grid-area:name;font-size:16px;order:0;}
+  .ag-build-card > .ag-price {grid-area:price;order:0;}
+  .ag-build-card > .ag-role {grid-area:role;display:block;font-size:12px;order:0;}
+  .ag-build-card > .ag-roles {grid-area:chips;justify-content:flex-start;margin:0;}
+  .ag-build-card > .ag-reason {grid-area:why;order:0;}
+  .ag-build-card > .ag-need {grid-area:need;position:static;rotate:none;box-shadow:none;}
+  .ag-build-card > .ag-reach-warning {grid-area:reach;}
+  .ag-build-card > .ag-card-damage {grid-area:damage;font-size:11px;line-height:1.2;color:#5a4432;}
+  .ag-build-card > .ag-card-record {grid-area:record;}
+  .ag-build-card > .ag-lanes {grid-area:lanes;}
+  .ag-build-card:not([aria-pressed="true"]) > :is(.ag-card-record,.ag-lanes) {display:none;}
+  .ag-build-card > .ag-build-ribbon {top:-8px;left:auto;right:8px;rotate:4deg;}
+  /* The tower: its picture and numbers, then the upgrade; the three buttons are a row of one and a row of two. */
+  .ag-tower-summary {grid-template-columns:38px minmax(0,1fr);gap:2px 6px;align-items:start;}
+  .ag-tower-summary > .ag-upgrade {grid-column:1/-1;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:2px 6px;}
+  .ag-tower-summary > .ag-upgrade > small {grid-column:1/-1;}
+  .ag-tower-portrait .ag-art {width:36px;height:36px;}
+  .ag-tower-actions {display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+  #ui .ag-tower-actions > .ag-upgrade {grid-column:1/-1;}
+  #ui .ag-tower-actions > button {min-width:0;}
+  /* A tower that never aims (a leaf trap, a pulse fountain) hides the aim button: the sell button takes its row. */
+  #ui .ag-tower-actions > [hidden] + .ag-sell {grid-column:1/-1;}
+  .ag-branches {flex-direction:column;}
+  /* A jackpot's card (the star is bought at the tower, so the panel is open) stands over the free ground between the panel and the skill pad
+     instead of the screen's middle, which the panel reaches. */
+  .ag-game.ag-tray-open .ag-star-reel.big {left:calc((var(--side-w) + 5px + 100% - 130px) / 2);width:min(264px,calc(100% - var(--side-w) - 147px));}
+  .ag-game.ag-tray-open .ag-star-reel.big .ag-star-caption {font-size:16px;}
+}
+@media (max-height:500px) and (orientation:landscape) and (max-width:600px) {
+  #ui {--side-w:236px;--side-top:57px;}
+}
+/* 3.2.0 flow: the pick sheet's second heading line ("싸움은 잠깐 멈춰 있어요") stands beside the heading on a short landscape screen: its 16 px
+   are the ones the three cards could not spare there. */
+@media (max-height:500px) and (orientation:landscape) {
+  .ag-perk .ag-heading > .ag-supply {display:inline;margin:0 0 0 8px;}
+}

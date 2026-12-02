@@ -16,8 +16,8 @@ import {makeClock} from './clock.js';
 import {feverCues,jackpotFundsPurchase} from '../view/reward-cues.js';
 import {makeWaveHints,stageNotices} from './wave-hints.js';
 import {makeMap,makeWorld} from './world.js';
-import {makeTray,traySite} from './tray.js';
-import {makeScreens,stageProgress,currentEndless,eliteIntro,supplyOffer} from './screens.js';
+import {makeTray,traySite,trayShift} from './tray.js';
+import {makeScreens,stageProgress,currentEndless,eliteIntro,cardWaitLine} from './screens.js';
 import {batchim,byRoad,matchup,road,roadNames} from './briefing.js';
 import {wayRow,forecastLoad,loadClass,FOLD_LOADS} from './forecast.js';
 import {loadSettings,saveSetting,makeMvpBook,PACES} from './share.js';
@@ -31,7 +31,7 @@ const rejects={money:'도토리가 모자라요',notOnPad:'터나 초소 바로 
   notLv3:'3단계에서 갈래를 골라요',hasBranch:'이미 갈래를 골랐어요',noCall:'다음 무리를 조금만 기다려요',
   notReady:'솔방울을 모으고 있어요',staleOffer:'새 카드에서 골라 주세요',badIndex:'펼쳐진 카드를 골라 주세요',
   noReroll:'이번 스테이지에서는 이미 다시 뽑았어요',noCheckpoint:'다시 시작할 기록이 없어요',badArg:'다시 골라 주세요',
-  maxed:'더 키울 수 없어요'};
+  maxed:'더 키울 수 없어요',noPick:'고를 카드가 없어요'};
 // Hero skills answer in their own words (v2.1: the rally horn and the log roll join the honey pot).
 const skillRejects={
   honey:{phase:'꿀단지는 적이 올 때 써요',cooldown:'꿀단지를 다시 채우고 있어요'},
@@ -61,7 +61,7 @@ const SKELETON=`
   <div class="ag-danger" aria-hidden="true"></div>
   <header class="ag-hud" aria-label="수비 상황">
     <div class="ag-wallet" role="group" aria-label="도토리">${icon('acorn')}<b></b></div>
-    <div class="ag-level">${icon('hero')}<b></b><span class="ag-meter" aria-label="경험치"><i></i></span><small class="ag-card-wait" role="status" hidden></small></div>
+    <div class="ag-level">${icon('hero')}<b></b><span class="ag-meter" aria-label="경험치"><i></i></span></div>
     <div class="ag-barn-pill">${icon('barn')}<div><b></b><span class="ag-hp-line"><span class="ag-meter"><i></i></span><small></small></span><span class="ag-boss-hp" hidden><small role="status"></small><span class="ag-meter"><i></i></span></span></div></div>
     <div class="ag-tools"><button type="button" class="ag-speed" aria-keyshortcuts="G" hidden></button><button type="button" class="ag-guide-btn" aria-label="초소 설명" aria-keyshortcuts="H">${icon('guide')}<small>초소</small></button><button type="button" class="ag-audio"></button><button type="button" class="ag-pause" aria-label="잠깐 쉬어요">${icon('pause')}</button></div>
     <div class="ag-map-control" data-widget>
@@ -83,6 +83,7 @@ const SKELETON=`
       <button type="button" class="ag-skill ag-log" aria-label="통나무 굴리기" aria-keyshortcuts="V" hidden>${icon('log')}<b></b></button>
       <button type="button" class="ag-skill ag-honey" aria-label="끈끈이 꿀단지" aria-keyshortcuts="F" hidden>${icon('honey')}<b></b></button>
       <button type="button" class="ag-ult" aria-label="솔방울 폭격" aria-keyshortcuts="Space" hidden>${icon('ult')}<b></b></button>
+      <button type="button" class="ag-card-wait" hidden></button>
     </div>
     <section class="ag-tray"></section>
   </div>
@@ -104,13 +105,14 @@ const SKELETON=`
   </div>
 </div>`;
 
-export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,worldToScreen,getEndlessSave,onCrateResult,onBuildPreview,onRecommend,
+export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,worldToScreen,getEndlessSave,onCrateResult,onBuildPreview,onTrayShift,onRecommend,
   mvp=makeMvpBook()}) {
   root.innerHTML=SKELETON;
   const find=cls=>root.querySelector('.ag-'+cls);
   const game=find('game'),wallet=find('wallet'),moneyNum=wallet.querySelector('b'),level=find('level'),barn=find('barn-pill');
   const xpBar=level.querySelector('i'),levelText=level.querySelector('b'),hpBar=barn.querySelector('i'),barnText=barn.querySelector('b'),hpText=barn.querySelector('small');
   const cardWait=find('card-wait');
+  cardWait.addEventListener('click',()=>command({type:'openPerks'}));
   const audio=find('audio'),map=find('map'),call=find('call'),preview=find('preview'),boss=find('boss'),ult=find('ult'),combo=find('combo');
   const buffRow=find('buffs'),omenRow=find('omens'),omenChip=find('omen'),twistChip=find('twist');
   const eventBox=find('events'),edge=find('edge'),danger=find('danger'),trayNode=find('tray'),honey=find('honey');
@@ -145,6 +147,24 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       });
     });
   }
+  // 3.2.0 flow: on a short landscape screen the tray is a side panel at the left (style.css), and the camera carries the hero to the middle
+  // of the free ground between it and the skill pad. The shift is measured when the panel opens or closes or the window changes (layout
+  // metrics that ignore the slide's transform), never per frame.
+  const sideTray=matchMedia('(max-height:500px) and (orientation:landscape)');
+  // The last measured window (0x0 while the panel is shut): two numbers, so a refresh that finds nothing new allocates nothing.
+  let sideW=0,sideH=0;
+  function syncSide() {
+    const on=sideTray.matches && trayNode.classList.contains('open');
+    const w=on ? innerWidth : 0,h=on ? innerHeight : 0;
+    if(w===sideW && h===sideH) return;
+    sideW=w;sideH=h;
+    let px=0;
+    if(on) {
+      const right=bottom.offsetLeft+trayNode.offsetLeft+trayNode.offsetWidth,left=bottom.offsetLeft+skills.offsetLeft;
+      px=trayShift(right,left,innerWidth);
+    }
+    onTrayShift?.(px);
+  }
   // --sheet-h: the sheet's height, for the row above it.
   function setSheet(h) {
     if(h!==sheetH) {sheetH=h;bottom.style.setProperty('--sheet-h',h+'px');}
@@ -177,10 +197,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const allHidden=row=>{for(const c of row.children) if(!c.hidden) return false;return true;};
   function relate() {
     flag(root,'ag-boss-visible',!boss.hidden);
-    flag(game,'ag-reel-visible',!starReels.node.hidden);
+    flag(game,'ag-reel-visible',starReels.bigShown());
     flag(band,'ag-has-event',!eventBox.hidden);
     flag(band,'ag-has-leaders',!leaderList.hidden && !game.inert && !game.hidden);
     flag(band,'ag-tray-up',trayNode.classList.contains('open'));
+    flag(game,'ag-tray-open',trayNode.classList.contains('open'));
     flag(band,'ag-hint-open',context.getAttribute('aria-expanded')==='true');
     flag(waveRow,'ag-has-call',!call.hidden);
     flag(waveRow,'ag-idle',allHidden(waveRow));
@@ -353,7 +374,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     clearTimeout(multiTimer);visible(multi,false);visible(combo,false);
   }
   function reset(live,reason) {
-    clearNotices();starReels.reset();slot.reset();chips.reset();input.clear();tray.close();world.reset();screens.reset();
+    clearNotices();starReels.reset();slot.reset();chips.reset();input.clear();tray.close();syncSide();world.reset();screens.reset();
     setOverview(false);
     if(simRef!==getSim()) {cheerShown=false;openingTipShown=false;rushShown=false;surprisesSaid.clear();}
     // A retry or a load starts the fight again: its gimmicks are told again.
@@ -370,7 +391,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(paused) screens.setPaused(true);
   }
   function showTitle(data) {
-    showingTitle=true;paused=false;s=null;simRef=null;supply=0;input.clear();tray.close();world.reset();clearNotices();starReels.reset();slot.reset();chips.reset();
+    showingTitle=true;paused=false;s=null;simRef=null;supply=0;input.clear();tray.close();syncSide();world.reset();clearNotices();starReels.reset();slot.reset();chips.reset();
     setOverview(false);
     visible(game,false);screens.showTitle(data);
   }
@@ -826,9 +847,14 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     label(hpText,shownHp+'/'+live.barn.maxHp);bar(hpBar,hp/live.barn.maxHp);
     flag(barn,'low',live.barn.hp<30);flag(edge,'low',live.barn.hp<30);
     label(levelText,'Lv.'+h.level);bar(xpBar,h.xp/h.xpNext);
-    const pending=live.perks.pending;
-    visible(cardWait,pending>0 && !live.perks.offer);
-    if(pending) label(cardWait,supplyOffer(live) ? '겨울 보급 대기' : '카드 '+pending+'장 대기');
+    // 3.2.0: from stage 7 on the waves never pause, so the waiting card is a button while a wave runs: a tap opens the pick at once
+    // (the openPerks command; the field waits behind the sheet). At a quiet phase the offer comes by itself and the chip only waits.
+    const wait=cardWaitLine(live);
+    visible(cardWait,!!wait);
+    if(wait) {
+      label(cardWait,wait.text);
+      if(cardWait.disabled===wait.pickable) cardWait.disabled=!wait.pickable;
+    }
     const xpTitle='경험치 '+h.xp+' / '+h.xpNext;
     if(level.title!==xpTitle) level.title=xpTitle;
     visible(call,(w.canCall || live.phase==='build') && w.next!=null);
@@ -913,6 +939,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       if(!!site!==trayNode.classList.contains('open'))
         moveSkills(()=>tray.refresh(live,sim,site));
       else tray.refresh(live,sim,site);
+      syncSide();
     }
     if(clock.due('world')) {world.refresh(live,sim,recommended,overview,bossHud.order);clock.book('world',.06);}
     if(clock.due('map')) {drawMap(live);clock.book('map',.09,smallMap.matches ? .24 : .12);}

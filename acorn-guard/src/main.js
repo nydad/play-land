@@ -53,6 +53,7 @@ function boot() {
     onOverview(on) { view?.setOverview(on);redraw=true; },
     onRecommend(id) { view?.setRecommend(id); },
     onBuildPreview(plotId,range) { view?.setBuildPreview(plotId,range); },
+    onTrayShift(px) { view?.setSideShift(px); },
     onSettings(value) {
       settings = value;
       view?.setSettings({ ...value, quality: quality() });

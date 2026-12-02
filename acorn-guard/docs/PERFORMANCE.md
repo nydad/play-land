@@ -1,5 +1,14 @@
 # Mobile horde performance
 
+## 3.2.0 flow: the card button, the star strip and the landscape side panel
+
+Nothing here adds a layer, mesh, material or draw call, and nothing allocates per frame.
+
+- **The card button** (`ui/index.js hud`) writes its text and `disabled` only when `cardWaitLine` changes them (`label`, and a guarded `disabled` flip), at the HUD's .12 s beat; no animation (the lean look would stop it anyway).
+- **The star strip** (`ui/stars.js`) is the one existing node; while a roll shows it projects its tower with the camera's shared `screenPoint` (no allocation) and writes `style.transform` only when the point moved a pixel (a standing hero: one write a roll). Its width is measured once a roll (`offsetWidth`, at the spin's start and at the landing) and read nowhere else. The only animation is a 0.14 s opacity fade-in (`ag-strip-in`), off in the lean look and under reduced motion. A jackpot is the old card: no new cost.
+- **The side panel** is the same node and the same CSS transition as the sheet (a `transform` slide), so it is composited. `syncSide()` reads three offset metrics once when the panel opens or closes or the window changes size (the `ResizeObserver` and the tray refresh already ran there), never per frame; it compares the window's two stored numbers (`sideW`, `sideH`), so a refresh that finds nothing new builds no string; `CameraFollow.update` gains one multiply and one subtract while `sideShift > 0`, nothing otherwise.
+- The build list is a column of rows in the panel (no horizontal scroller, no `scrollLeft` writes); `tests/phone-perf.test.mjs` still passes (no `:has()`).
+
 ## 3.2.0 ember patch, number styles and the 방어↓ cue (display track)
 
 What drew a few more things on the field, and what it costs. Nothing here touches the simulation's per-tick work except two comparisons in `hit()` (the pairing's counterfactual runs only for a body whose armour is reduced) and one field write in `poison()`.

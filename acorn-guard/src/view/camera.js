@@ -15,6 +15,8 @@ export class CameraFollow {
     this.sample = {};
     this.pitch = PITCH;
     this.zoom = 1;
+    // 3.2.0 flow: the pixels the hero is carried to the right while a side panel stands at the left (setSideShift); 0 with none.
+    this.sideShift = 0;
     this.resize(1, 1);
     this.reset();
   }
@@ -166,6 +168,11 @@ export class CameraFollow {
       z = b?.z ?? this.bossZ;
       distance *= 0.71;
     }
+    // 3.2.0 flow: a short landscape screen's tray is a side panel at the left (ui/index.js syncSide). The hero is carried to the middle of
+    // what it leaves: the camera aims that many pixels (of the ground at its target's depth) to his left. Not in the overview, the victory
+    // frame or the barrage's framing, which place the picture themselves; it eases in and out with the camera's own follow.
+    if (this.sideShift > 0 && mode !== 'overview' && mode !== 'victory' && mode !== 'barrage')
+      x -= this.sideShift / this.w * distance * 2 * this.halfFov * a;
     this.bossTime = Math.max(0, this.bossTime - dt);
     const bounds = this.map.bounds;
     const framing = this.ultTime > 0;

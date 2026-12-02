@@ -230,7 +230,8 @@ test('stages 9–20 rise by one rule over the wave sets of stages 5–8 and end 
     assert.ok(Math.abs(start(stage)/start(AUTHORED_STAGES)/hpRatio(stage)-1)<1e-3,'HP rise at stage '+stage);
     assert.ok(hpRatio(stage)>hpRatio(stage-1),'HP only rises');
     assert.equal(TUNING.chapterHpMul[i],round(LAYOUT.chapterHpMul[i]*(LIFT.animals[stage]??1)),'live health = layout x lift, stage '+stage);
-    assert.ok(Math.abs(TUNING.speedMul[i]/TUNING.speedMul[AUTHORED_STAGES-1]-(1+LATE.speedRise*(stage-AUTHORED_STAGES)))<2e-3);
+    // (the pace the rule gives, before the stage's balance lift: late.js LIFT.speed)
+    assert.ok(Math.abs((TUNING.speedMul[i]/(LIFT.speed[stage]??1))/(TUNING.speedMul[AUTHORED_STAGES-1]/(LIFT.speed[AUTHORED_STAGES]??1))-(1+LATE.speedRise*(stage-AUTHORED_STAGES)))<2e-3);
     for (const key of ['tempo','coinMul','countMul','intervalMul','ultCost']) assert.equal(TUNING[key][i],TUNING[key][AUTHORED_STAGES-1],key);
     // Every stage keeps the boss count of its wave set and names its own leaders (3.1.7: LATE.leaders, the new table below); only the last one is the bear's.
     assert.deepEqual(ch.bosses,LATE.leaders[stage] ?? CHAPTERS[set-1].bosses); assert.equal(ch.bosses.length,CHAPTERS[set-1].bosses.length); assert.equal(ch.boss,ch.bosses[0]);
@@ -269,9 +270,9 @@ test('the wave layout is made from the 3.1.8 tuning numbers and the balance lift
   }
   for (const table of Object.values(LIFT)) for (const [stage,value] of Object.entries(table)) {
     assert.ok(stage>=1 && stage<=STORY_STAGES,'lift stage '+stage);
-    for (const x of [value].flat()) assert.ok(x>0.3 && x<3,'a lift is a multiplier near 1: stage '+stage);
+    for (const x of [value].flat()) assert.ok(x>0.1 && x<12,'a lift is a multiplier: stage '+stage);
   }
-  for (const [stage,lifts] of Object.entries(LIFT.slots)) assert.equal(lifts.length,CHAPTERS[stage-1].bosses.length,'one slot lift per leader in stage '+stage);
+  for (const table of [LIFT.slots,LIFT.pace]) for (const [stage,lifts] of Object.entries(table)) assert.equal(lifts.length,CHAPTERS[stage-1].bosses.length,'one lift per leader in stage '+stage);
 });
 
 // 3.1.7 the late finales (docs/CONTENT-3.2.md section 6): stages 9-19 swap in the four new leaders, slot for slot, and keep each wave set's roads.

@@ -77,7 +77,7 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     // New fields exist only where they are used: a plated body, and a 그림자 body's blur flag.
     ...(plated && { plated:true }),...(TIERS[tier].trait==='shadow' && { blur:false }),...(decoy && { decoy:true }),
     ...(affix && { affix }),...(wanted && { wanted:true }) };
-  const m = { segment:0, lateral, bossPace:boss && visitingBoss(c,wave) ? c.data.TUNING.returnBossSpeed?.[c.s.chapter-1]??1 : 1, pace, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
+  const m = { segment:0, lateral, bossPace:boss ? (visitingBoss(c,wave) ? c.data.TUNING.returnBossSpeed?.[c.s.chapter-1] : c.data.TUNING.finaleBossSpeed?.[c.s.chapter]?.[type]) ?? 1 : 1, pace, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,clock:0,cut:0}, lastBy:'hero',lastTower:null, dead:false,
     species:a, route:c.paths.get(pathId), tierRow:TIERS[tier], hud:null, summonT:0, flanked:false,
@@ -206,6 +206,9 @@ function clones(c,e,a,m) {
   bossEvent(c,e,'clone',0);
   const length=m.route.length;
   for (let k=0;k<a.clones;k++) {
+    // 3.1.9: a look-alike needs room on the field like every other body (the field limit is a ceiling: stage-check read 301 and 302 at the
+    // fox's half health in the crowded stages 11 and 17).
+    if (c.s.enemies.length>=WAVE.fieldLimit) break;
     const d=Math.max(0,Math.min(length-0.5,e.d+(k%2 ? 1 : -1)*(CLONE_GAP+CLONE_STEP*Math.floor(k/2))));
     spawn(c,e.type,e.pathId,e.wave,false,d,0,'decoy',null,a.cloneHp,false,0,1,true);
   }

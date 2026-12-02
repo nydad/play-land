@@ -1,6 +1,7 @@
 import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK, SLOT } from '../data/constants.js';
 import { ENEMIES, TIERS, TRANSFORMS, tierOf } from '../data/enemies.js';
 import { AFFIXES, WANTED } from '../data/omens.js';
+import { LATE, isLate } from '../data/late.js';
 import { omenFx } from './omen.js';
 import { newId, earnMoney, bump, random, dist2, walkable, dec } from './world.js';
 import { removeEnemy, spawn, queueReinforcements, waveHp } from './enemies.js';
@@ -115,7 +116,8 @@ export function deaths(c) {
 // 분열: AFFIXES.split.children small animals leave the body, side by side on the road it was on (no random draw).
 function splitUp(c,e,m) {
   const row=AFFIXES.split;
-  for (let k=0;k<row.children;k++) spawn(c,row.child,e.pathId,e.wave,false,e.d,m.lateral+(k-(row.children-1)/2)*0.45,'split');
+  // 3.1.9: the children need room on the field like every other body (stage-check read 302 animals when a crowned split fell in a crowd).
+  for (let k=0;k<row.children && c.s.enemies.length<WAVE.fieldLimit;k++) spawn(c,row.child,e.pathId,e.wave,false,e.d,m.lateral+(k-(row.children-1)/2)*0.45,'split');
   c.emit('split',{id:e.id,x:e.x,z:e.z,count:row.children});
 }
 // 현상수배: WANTED.purse times a crate's normal purse as an acorn rain around the hero, and every hero skill ready (a big crate's ult prize).
@@ -138,7 +140,9 @@ export function leaks(c) {
       // Crowned elites bite harder.
       const baseBite=c.data.CHAPTERS?.[s.chapter-1]?.barnBites?.[e.type] ?? ENEMIES[e.type].bite;
       // v3.1.8 굶주림: a leaking animal (not a leader) bites the stage's omen times as hard.
-      const bite=baseBite*(e.elite?WAVE.eliteBite:1)*(e.boss ? 1 : omenFx(c)?.bite ?? 1);
+      // v3.1.9 the late stages' bites (late.js LATE.bite): what a leaked animal and a leaked leader cost there.
+      const winter=s.mode==='story' && isLate(s.chapter) ? (e.boss ? LATE.bite.leader[e.type] ?? 1 : LATE.bite.animal) : 1;
+      const bite=baseBite*(e.elite?WAVE.eliteBite:1)*(e.boss ? 1 : omenFx(c)?.bite ?? 1)*winter;
       if (bite || e.boss) { bump(s.stats,'leaks'); bump(s.stats.chapterStats,'leaks'); }
       if (bite) {
         const before=s.barn.hp;

@@ -10,7 +10,7 @@ import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES, crownable, frostResistOf } from '../src/data/enemies.js';
 import { AFFIX, AFFIXES, AMBUSH, OMENS, OMEN_FX, SALT, STAGE_OMEN, SURPRISE_FROM, WANTED, affixesFor, omenOfStage } from '../src/data/omens.js';
 import { AUTHORED_STAGES, STORY_STAGES, setOf } from '../src/data/late.js';
-import { CRATE, DT, STATUS } from '../src/data/constants.js';
+import { CRATE, DT, STATUS, WAVE } from '../src/data/constants.js';
 import { initWorld, mix } from '../src/sim/world.js';
 import { spawn, moveEnemies, reveal, enemyHp, addSlow } from '../src/sim/enemies.js';
 import { hit, payload } from '../src/sim/combat.js';
@@ -121,7 +121,7 @@ test('서릿발: 들쥐 and 개미 wear frost armour, nothing else does', () => 
   assert.ok(strike(a, ea, 8) < strike(b, eb, 8), 'armour takes some of every hit');
 });
 
-test('굶주림: a leaking animal bites 1.4 times as hard and kills pay 15% more; a leader neither', () => {
+test('굶주림: a leaking animal bites 1.2 times as hard and kills pay 15% more; a leader neither', () => {
   const stage = 14, bite = (type, chapters) => {
     const c = arena(stage, { chapters }), e = mob(c, type);
     e.d = c.paths.get('N').length;
@@ -130,7 +130,7 @@ test('굶주림: a leaking animal bites 1.4 times as hard and kills pay 15% more
     return before - c.s.barn.hp;
   };
   const mouse = bite('mouse', CHAPTERS), calm = bite('mouse', plain(stage));
-  assert.ok(Math.abs(mouse / calm - 1.4) < 1e-9, mouse + ' vs ' + calm);
+  assert.ok(Math.abs(mouse / calm - 1.2) < 1e-9, mouse + ' vs ' + calm);
   assert.equal(bite('boar', CHAPTERS), bite('boar', plain(stage)), 'a leader bites what it bit');
   const pay = (type, chapters) => baseBounty(arena(stage, { chapters }), type, 1, false, 1, 0);
   assert.ok(Math.abs(pay('mouse', CHAPTERS) / pay('mouse', plain(stage)) - 1.15) < 1e-9);
@@ -187,7 +187,7 @@ test('풍년: kills pay 25% more and the animals (not a leader) have 10% more he
 
 test('마지막 겨울 is 질풍 and 굶주림 together', () => {
   assert.equal(OMEN_FX.lastwinter.speed, 1.1);
-  assert.equal(OMEN_FX.lastwinter.bite, 1.4);
+  assert.equal(OMEN_FX.lastwinter.bite, 1.2);
   assert.equal(OMEN_FX.lastwinter.coin, 1.15);
   assert.equal(OMEN_FX.lastwinter.hp, 1);
   const c = arena(20), calm = arena(20, { chapters: plain(20) });
@@ -310,6 +310,20 @@ test('치유 후광 mends wounded friends within 3 m, a plain elite does not', (
   const c = arena(10), healer = mob(c, 'weasel', { elite: true, affix: 'heal', d: 10 }), far = mob(c, 'snail', { d: 10 + AFFIXES.heal.radius + 14 });
   far.hp = far.maxHp * 0.5; const hp = far.hp; walk(c, 1);
   assert.equal(far.hp, hp);
+});
+
+// 3.1.9: the litter needs room on the field like every other body (stage-check read 302 animals when a crowned split fell in a crowd).
+test('분열 in a crowd: the children only fill the room the field has, never above the field limit', () => {
+  for (const [others, children] of [[10, AFFIXES.split.children], [WAVE.fieldLimit - 3, 2], [WAVE.fieldLimit - 2, 1], [WAVE.fieldLimit - 1, 0]]) {
+    const c = arena(10), e = mob(c, 'snail', { elite: true, affix: 'split', d: 12 });
+    for (let i = 0; i < others; i++) mob(c, 'mouse', { d: 2 });
+    const before = c.s.enemies.length;
+    e.hp = 0; c.deaths.push(e);
+    deaths(c);
+    const room = Math.max(0, WAVE.fieldLimit - (before - 1));
+    assert.equal(c.s.enemies.filter(x => x.hp > 0).length - others, Math.min(children, room), 'with ' + others + ' others out');
+    assert.ok(c.s.enemies.length <= WAVE.fieldLimit);
+  }
 });
 
 test('분열: when it falls three small animals leave it where it stood', () => {

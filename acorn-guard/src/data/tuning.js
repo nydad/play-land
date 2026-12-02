@@ -35,6 +35,8 @@ export const TUNING = {
   bossHpMul: [16,24,11.25,0.8,180,5,72.8,3.2],
   // The seventh finale's burrowing leader is the tank. The flying escort is lighter.
   finaleHpByBoss: {7:{boar:.4,moleking:5.6,crowking:.2}},
+  // v3.1.9 the finale's leaders' walking pace by stage and species (late.js LIFT.pace); empty means every leader walks at its species' pace.
+  finaleBossSpeed: {},
   returnBossHp: [1,1.8,28,40,1.4,52,6.76,46],
   // Visiting leaders can advance ahead of their escorts.
   returnBossSpeed: [1,1,1,2.75,1,4.2,1,1.9],
@@ -83,8 +85,12 @@ function liftTuning(t) {
   for (let stage = 1; stage <= STORY_STAGES; stage++) {
     const i = stage - 1;
     t.chapterHpMul[i] = round(t.chapterHpMul[i] * (LIFT.animals[stage] ?? 1));
+    t.speedMul[i] = round(t.speedMul[i] * (LIFT.speed[stage] ?? 1));
     t.bossHpMul[i] = round(t.bossHpMul[i] * (LIFT.finale[stage] ?? 1));
     t.returnBossHp[i] = round(t.returnBossHp[i] * (LIFT.visiting[stage] ?? 1));
+    t.returnBossSpeed[i] = round(t.returnBossSpeed[i] * (LIFT.visitPace[stage] ?? 1));
+    // The finale's leaders' pace by species (sim/enemies.js spawn reads it where a visiting leader reads returnBossSpeed).
+    CHAPTERS[i].bosses.forEach((id, n) => { const pace = LIFT.pace[stage]?.[n] ?? 1; if (pace !== 1) (t.finaleBossSpeed[stage] ??= {})[id] = pace; });
     // A late finale's leaders: each keeps the weight of its slot (finaleHpByBoss), times the leader's own weight and the stage's slot lift.
     CHAPTERS[i].bosses.forEach((id, n) => {
       const factor = (stage > AUTHORED_STAGES ? LATE.leaderWeight[id] ?? 1 : 1) * (LIFT.slots[stage]?.[n] ?? 1);

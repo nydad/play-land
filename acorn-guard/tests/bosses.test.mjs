@@ -8,7 +8,7 @@ import { CHAPTERS } from '../src/data/chapters.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { BOSS_GIMMICK, BOSS_PHASE, ENEMY_COUNTERS, ENEMY_INTRO } from '../src/data/text.js';
-import { DT, FLIGHT, HERO } from '../src/data/constants.js';
+import { DT, FLIGHT, HERO, WAVE } from '../src/data/constants.js';
 import { initWorld, sampleRoute } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, darkened } from '../src/sim/enemies.js';
 import { hit, payload, act, select, areaHit } from '../src/sim/combat.js';
@@ -283,3 +283,42 @@ test('the hint for a stopped tower names its boss, and names neither while a mol
   const both = hint([c.mob.get(mole).hud, c.mob.get(fox).hud]);
   assert.ok(both.includes('초소가 멈췄어요! 곁에 가서 깨워요') && !both.includes('두더지') && !both.includes('서리 여우'), both);
 });
+
+// 3.1.9 balance: a finale's leader walks at TUNING.finaleBossSpeed[stage][species] times its species' pace (late.js LIFT.pace), a visiting one at
+// returnBossSpeed; the factor lives on the private record (m.bossPace), so nothing is saved.
+test('a finale leader walks at the pace the balance lifts give its species, a visiting leader at returnBossSpeed, and an empty table changes nothing', () => {
+  const finale = WAVES.slice(0, 9).reduce((n, stage) => n + stage.length, 0);
+  const walk = (wave, tuning) => {
+    const c = arena(9);
+    Object.assign(c.data.TUNING, tuning);
+    c.waveById.set(finale, { alive: 0, mod: null, globalIndex: finale });
+    const e = spawn(c, 'antking', 'N', wave, false, 20), before = e.d;
+    moveEnemies(c);
+    return { step: e.d - before, pace: c.mob.get(e).bossPace };
+  };
+  const plain = walk(finale, { finaleBossSpeed: {}, returnBossSpeed: ones.map(() => 1) });
+  assert.equal(plain.pace, 1); assert.ok(plain.step > 0);
+  const quick = walk(finale, { finaleBossSpeed: { 9: { antking: 2 } }, returnBossSpeed: ones.map(() => 1) });
+  assert.equal(quick.pace, 2); near(quick.step / plain.step, 2);
+  assert.equal(walk(finale, { finaleBossSpeed: { 9: { frostfox: 3 } }, returnBossSpeed: ones.map(() => 1) }).pace, 1, 'another species');
+  assert.equal(walk(finale, { finaleBossSpeed: { 10: { antking: 3 } }, returnBossSpeed: ones.map(() => 1) }).pace, 1, 'another stage');
+  const visiting = walk(1, { finaleBossSpeed: { 9: { antking: 2 } }, returnBossSpeed: ones.map(() => 1.5) });
+  assert.equal(visiting.pace, 1.5);
+  // The live table is the lift table: every entry names a leader of that stage's lineup.
+  for (const [stage, row] of Object.entries(TUNING.finaleBossSpeed)) for (const id of Object.keys(row)) assert.ok(CHAPTERS[stage - 1].bosses.includes(id), stage + ' ' + id);
+});
+
+// 3.1.9: the field limit is a ceiling for the fox's look-alikes too (a crowded stage 11 or 17 read 301 and 302 animals at its half health).
+test('the frost fox\'s look-alikes need room on the field: with 299 bodies out only one fits, with 300 none', () => {
+  for (const bodies of [10, WAVE.fieldLimit - 2, WAVE.fieldLimit - 1, WAVE.fieldLimit]) {
+    const { c, e, hud } = leader('frostfox', 11);
+    for (let i = 0; i < bodies - 1; i++) spawn(c, 'mouse', 'N', 1, false, 2);
+    e.hp = e.maxHp * ENEMIES.frostfox.ability.cloneAt + 1;
+    strike(c, e, 1000, 'blast');
+    const made = c.s.enemies.filter(x => x.decoy).length;
+    assert.equal(made, Math.min(ENEMIES.frostfox.ability.clones, Math.max(0, WAVE.fieldLimit - bodies)), 'with ' + bodies + ' bodies out: ' + made);
+    assert.ok(c.s.enemies.length <= WAVE.fieldLimit);
+    assert.equal(hud.phase, 1, 'the half-health phase begins anyway');
+  }
+});
+

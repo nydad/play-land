@@ -19,7 +19,7 @@ export const SURPRISE_FROM = AUTHORED_STAGES + 1;
 const RULES = Object.freeze({
   gale: Object.freeze({ speed: 1.1 }),
   hoarfrost: Object.freeze({ armor: Object.freeze({ mouse: 3, ant: 3 }) }),
-  famine: Object.freeze({ bite: 1.4, coin: 1.15 }),
+  famine: Object.freeze({ bite: 1.2, coin: 1.15 }),
   iceroad: Object.freeze({ frost: 0.6 }),
   night: Object.freeze({ range: 0.9, reveal: 2 }),
   harvest: Object.freeze({ coin: 1.25, hp: 1.1 }),
@@ -29,11 +29,11 @@ const RULES = Object.freeze({
 export const OMENS = Object.freeze({
   gale: Object.freeze({ name: '질풍', icon: 'omenGale', line: '동물이 10% 빨라요', rules: Object.freeze(['gale']) }),
   hoarfrost: Object.freeze({ name: '서릿발', icon: 'omenFrost', line: '들쥐와 개미가 서리 갑옷을 입어요 (갑옷 +3)', rules: Object.freeze(['hoarfrost']) }),
-  famine: Object.freeze({ name: '굶주림', icon: 'omenFamine', line: '샌 동물이 곳간을 1.4배 물어요 · 처치 도토리 +15%', rules: Object.freeze(['famine']) }),
+  famine: Object.freeze({ name: '굶주림', icon: 'omenFamine', line: '샌 동물이 곳간을 1.2배 물어요 · 처치 도토리 +15%', rules: Object.freeze(['famine']) }),
   iceroad: Object.freeze({ name: '얼음 길', icon: 'omenIce', line: '느려짐과 얼음이 40% 덜 들어요', rules: Object.freeze(['iceroad']) }),
   night: Object.freeze({ name: '밤', icon: 'omenNight', line: '초소 사거리 −10% · 대장이 드러내는 반경 2배', rules: Object.freeze(['night']) }),
   harvest: Object.freeze({ name: '풍년', icon: 'omenHarvest', line: '처치 도토리 +25% · 동물 체력 +10%', rules: Object.freeze(['harvest']) }),
-  lastwinter: Object.freeze({ name: '마지막 겨울', icon: 'omenLast', line: '질풍과 굶주림이 함께 와요 · 동물이 10% 빠르고 샌 동물이 1.4배 물어요', rules: Object.freeze(['gale', 'famine']) }),
+  lastwinter: Object.freeze({ name: '마지막 겨울', icon: 'omenLast', line: '질풍과 굶주림이 함께 와요 · 동물이 10% 빠르고 샌 동물이 1.2배 물어요', rules: Object.freeze(['gale', 'famine']) }),
 });
 // Which omen each late stage opens with, authored so the repeats of a wave set differ: stages 9/12/15/18 replay set 5, 10/13/16/19
 // set 6 and 11/14/17 set 7, and no two stages of a set (or next to each other) share one. 얼음 길 stays out of the silver stages

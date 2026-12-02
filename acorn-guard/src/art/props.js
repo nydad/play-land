@@ -4,7 +4,7 @@ import { group,joint,oval,cyl,rod,profile,hoop,sweep,box,leaf,sides,TAU,bake,sea
 import { cutout,acorn,flag,stamp } from './details.js';
 import { windowRound,doorway } from './village.js';
 import { stoneRing,mushroom,stripedAwning } from './tower-details.js';
-import { ROAD_TINTS } from '../data/road-cues.js';
+import { roadColor } from '../data/road-cues.js';
 
 const mapleColors={
   mapleOrange:['#c16538',P.mapleOrange,'#f6aa49','#df7a32'],
@@ -293,8 +293,7 @@ function burrowSkull(p) {
   skull(p,2.2,.88);
   for (const [x,z] of [[-.7,.3],[.62,.38]]) { oval(p,P.stoneShade,x,.2,z,.3,.22,.26,6,4); }
 }
-function burrowFlag(p,tint) {
-  const color='#'+tint.toString(16).padStart(6,'0');
+function burrowFlag(p,color) {
   rod(p,'#4b3340',[0,0,0],[0,4.4,0],.17,.1,7);
   oval(p,P.gold,0,4.5,0,.15,.15,.15,6,4);
   for (const y of [.5,1.2,2.0]) hoop(p,'#2f2230',0,y,0,.17-.012*y,.04);
@@ -339,7 +338,7 @@ function stage(p) {
 function buildProp(kind,v) {
   const p=group();
   if(Object.hasOwn(mapleColors,kind)) maple(p,v,kind);
-  else if(kind.startsWith('burrowFlag')) burrowFlag(p,ROAD_TINTS[kind.slice(-1)]);
+  else if(kind.startsWith('burrowFlag')) burrowFlag(p,roadColor(kind.slice(-1)));
   else switch(kind){
     case 'pine': pine(p,v);break;
     case 'bush': bush(p,v);break;

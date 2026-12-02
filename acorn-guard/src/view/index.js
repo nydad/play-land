@@ -23,7 +23,7 @@ import { DisableBook, leaderLook, lookOf } from './disable-looks.js';
 import { DisableMarks } from './disable-marks.js';
 import { AwakenFx } from './awaken-fx.js';
 import { hitStyle, isBurn, synOf } from './number-style.js';
-import { AWAKEN_AT, awakenTier } from '../data/abilities.js';
+import { awakenTier } from '../data/abilities.js';
 import { AFFIXES, WANTED } from '../data/omens.js';
 import { Numbers } from './numbers.js';
 import { jackpotFundsPurchase } from './reward-cues.js';
@@ -36,11 +36,13 @@ import './level-up.css';
 function findId(list, id) {
   for (const row of list) if (row.id === id) return row;
 }
-// Hero controller stages 1–4 (levels 5/10/15/20, §20.17): each wears its own glow.
+// The shared empty list update() defaults its `fields` to (no ground fields).
 const NO_FIELDS = [];
 // One tint per hero stage (levels 1, 5, 10, 15, 20, 25, 29): the pulsing ring, the evolve burst and the orbiting sparks.
 const STAGE_COLORS = [0xffffff, 0x8fe3ff, 0xa8f07a, 0xffa94d, 0xffd23f, 0xc9ecff, 0xfff0a8];
 const HONEY = 0xf2a62a, HONEY_DARK = 0xb8661c, HONEY_LIGHT = 0xffe29a;
+// The frost fox's two colours: its stars and its pale drops.
+const FROST = 0xbfeaff, FROST_PALE = 0xdaf8ff;
 // The ring a boss's ability throws (view/feel.js SHAKING_ABILITIES): the roar's peach, the ant king's call, then the colour of each
 // late leader's cast (taken from the disable look the leader already owns, so the two cannot drift). The casts' bursts reuse them.
 const BOSS_RING = (() => {
@@ -507,8 +509,7 @@ export function createView(canvas, options = {}) {
       case 'kill': {
         // v3.1.7 a look-alike of the frost fox only bursts into frost (it is no kill and no boss).
         if (e.decoy) {
-          fx.burst('star', e.x, e.y + 1, e.z, 12, 0xbfeaff, 2.4);
-          fx.burst('drop', e.x, e.y + 0.6, e.z, 6, 0xdaf8ff, 1.6);
+          frostPuff(e.x, e.y, e.z);
           break;
         }
         const wave = enemies.find(e.id)?.wave ?? latestWave;
@@ -707,15 +708,14 @@ export function createView(canvas, options = {}) {
         disableBook.see(e);
         // v3.1.7 a frost fox's look-alike steps out of the snow beside it.
         if (e.decoy) {
-          fx.burst('star', e.x, 1, e.z, 10, 0xbfeaff, 2.2);
+          fx.burst('star', e.x, 1, e.z, 10, FROST, 2.2);
           fx.ring(e.x, e.z, 1.9, BOSS_RING.blink, 0.5, 0.84, terrain.height(e.x, e.z) + 0.07);
         }
         break;
       // v3.1.7 the fox leaps (a frost burst where it was and where it lands), the ant king calls every burrow, the owl's circle starts to fall.
       case 'blink':
         for (const [x, z] of [[e.fromX, e.fromZ], [e.x, e.z]]) {
-          fx.burst('star', x, 1, z, 12, 0xbfeaff, 2.4);
-          fx.burst('drop', x, 0.6, z, 6, 0xdaf8ff, 1.6);
+          frostPuff(x, 0, z);
           fx.ring(x, z, 2.2, BOSS_RING.blink, 0.5, 0.84, terrain.height(x, z) + 0.07);
         }
         break;
@@ -732,7 +732,7 @@ export function createView(canvas, options = {}) {
         fx.ring(e.x, e.z, e.r, BOSS_RING.hunt, 0.9, 0.92, terrain.height(e.x, e.z) + 0.07);
         break;
       case 'decoyGone':
-        fx.burst('star', e.x, 1, e.z, 8, 0xbfeaff, 1.6);
+        fx.burst('star', e.x, 1, e.z, 8, FROST, 1.6);
         break;
       // v3.1.2: the boss's roar or burial lands on each tower it names: a ring and a burst in the boss's colour, once.
       case 'stun': {
@@ -829,7 +829,8 @@ export function createView(canvas, options = {}) {
       const base = towerStarHeight(rec);
       starBounds.center.set(tower.x,base+.4,tower.z);
       if (!enemies.frustum.intersectsSphere(starBounds)) continue;
-      if (tower.level === 5 && bought >= AWAKEN_AT[0]) awakenedGlow(tower, rec, awakenTier(bought));
+      const tier = tower.level === 5 ? awakenTier(bought) : 0;
+      if (tier) awakenedGlow(tower, rec, tier);
       // The violet row (별 강화) sits lowest; the gold row (행운 ★) rides above it.
       const y = bought ? boughtStars(tower, bought, base) : base;
       if (!lucky) continue;
@@ -882,25 +883,36 @@ export function createView(canvas, options = {}) {
     const y = terrain.height(e.x, e.z);
     switch (e.ability) {
       case 'acid': fx.burst('drop', e.x, y + 1.6, e.z, 10, BOSS_RING.acid, 2.4); break;
-      case 'freeze': fx.burst('star', e.x, y + 1.1, e.z, 10, 0xbfeaff, 2.4); break;
-      case 'crouch': fx.burst('drop', e.x, y + 0.5, e.z, 5, 0xdaf8ff, 1.2); break;
+      case 'freeze': fx.burst('star', e.x, y + 1.1, e.z, 10, FROST, 2.4); break;
+      case 'crouch': fx.burst('drop', e.x, y + 0.5, e.z, 5, FROST_PALE, 1.2); break;
       case 'thorns': case 'rain': fx.burst('chip', e.x, y + 1.2, e.z, 10, BOSS_RING.thorns, 2.6); break;
       case 'hunt': case 'dark': fx.burst('smoke', e.x, y + 2.4, e.z, 6, BOSS_RING.hunt, 1.8, true); break;
       default: break;
     }
   }
+  // A frost burst at (x, y, z): twelve stars and six pale drops (the fox's look-alike pops, and its leap leaves one at each end).
+  function frostPuff(x, y, z) {
+    fx.burst('star', x, y + 1, z, 12, FROST, 2.4);
+    fx.burst('drop', x, y + 0.6, z, 6, FROST_PALE, 1.6);
+  }
+  // A leader's rig root while it is in sight (the mole king under the ground has none), else null.
+  function bossRoot(boss) {
+    const root = enemies.bosses.get(boss.id)?.rig.root;
+    return root?.visible ? root : null;
+  }
   // The ant king's pheromone: a faint warm ring on the ground at the reach in which its ants run faster and take less damage.
   function pheromone(boss) {
-    const root = enemies.bosses.get(boss.id)?.rig.root;
-    if (!root?.visible) return;
+    const root = bossRoot(boss);
+    if (!root) return;
     const p = root.position, pulse = 0.5 + 0.5 * Math.sin(clock * 3);
     fx.mark(p.x, terrain.height(p.x, p.z) + 0.06, p.z, ENEMIES.antking.ability.aura, 0xff8a5c, 0.16 + 0.06 * pulse, 0.94);
   }
   // 3.2.0 what every leader wears in its own colour: the roar's soft disc while some animals of its wave are quickened (boss.roar), and in its last stand the
   // telegraph of the dash (boss.stand 1) or the '!' and glow of the run (2). Skipped while the leader is out of sight (the mole king under the ground).
   function leaderMarks(boss) {
-    const rec = enemies.bosses.get(boss.id), root = rec?.rig.root;
-    if (!root?.visible) return;
+    if (!(boss.roar > 0) && !(boss.stand > 0)) return;
+    const root = bossRoot(boss);
+    if (!root) return;
     const e = enemies.find(boss.id);
     if (!e) return;
     const p = root.position, color = leaderLook(boss.type).color;
@@ -913,8 +925,8 @@ export function createView(canvas, options = {}) {
   // The enraged bear glows red (its sim phase is 1; the rig itself has no enrage pose).
   // v3.1.7: the owl wears the same kind of glow in its night colour while it hunts.
   function enrageGlow(boss, color = 0xff3b24) {
-    const root = enemies.bosses.get(boss.id)?.rig.root;
-    if (!root?.visible) return;
+    const root = bossRoot(boss);
+    if (!root) return;
     const pulse = 0.5 + 0.5 * Math.sin(clock * 7), p = root.position;
     fx.glow(p.x, p.y + 1.4, p.z, 3.3 + 0.5 * pulse, color);
     fx.mark(p.x, terrain.height(p.x, p.z) + 0.07, p.z, 2.7 + 0.25 * pulse, color, 0.55, 0.78);
@@ -975,7 +987,6 @@ export function createView(canvas, options = {}) {
     hornWave(s, dt);
     enemies.update(s, dt, s.t, realDt);
     terrain.cullHorizon(enemies.frustum, camera.overview);
-    disableMarks.clock = clock;
     village.update(s, dt, clock, camera.overview);
     heroGlow(s, clock);
     if (previewPlot && previewRange>0 && previewPlot===s.hero.padPlotId) {
@@ -1044,10 +1055,6 @@ export function createView(canvas, options = {}) {
     },
     worldToScreen(x, y, z) {
       return camera.project(x, y, z);
-    },
-    // The weights of the omen looks now ruling and what they publish (view/mood.js), for tools and tests.
-    moodState() {
-      return { weight: { ...mood.weight }, out: { ...mood.out }, snow: terrain.snow };
     },
     // The number and star labels placed in the last frame (text, centre in CSS pixels, opacity, size), for tools and tests.
     numberLabels() {

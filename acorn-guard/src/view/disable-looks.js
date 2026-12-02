@@ -4,15 +4,14 @@
 //
 // A boss has up to three rows: `stun` (the tower stands still until the hero touches it: 포효, 울음, 충격, 개미산, 가시),
 // `bury` (it is held in earth or ice until the hero stands beside it for HERO.wakeTime: 두더지 왕, the bear's slam, the
-// frost fox) and `dark` (the owl's night: the tower still shoots, at half range, and clears by itself). The four bosses of
-// 3.1.7 have their rows here already so that track only emits events (`stun`, `disable`, ...) with `by` = the boss id.
+// frost fox) and `dark` (the owl's night: the tower still shoots, at half range, and clears by itself). The four late bosses (3.1.7) have
+// their rows beside the older five; the sim's `stun` and `disable` events name a boss with `by` = the boss id.
 //
 // A look: color (the boss colour), icon (a glyph of view/disable-marks.js), label (the state, as the spec table names it),
 // name (the colour word in a sentence: "빨간 초소"), fix (what the player does), accent (the shared accessory under the tower:
 // 'mound' or 'ice'), glow (the colour of the soft light over the stopped tower), title (the toast's headline when it lands) and verb (what happens to the towers in a warning: "멈춰요",
-// "묻혀요"), dust (the colour of the puffs a buried tower throws), tint (the sync() multiply of the stopped tower;
-// sync's gray channel would overwrite its green, so a tinted tower is not desaturated), css and ink (the bubble's background
-// and a readable text colour on it).
+// "묻혀요"), dust (the colour of the puffs a buried tower throws), tint (the sync() multiply of the stopped tower), css and ink (the
+// bubble's background and a readable text colour on it).
 
 const WHITE = 0xffffff;
 function mix(a, b, k) {
@@ -56,8 +55,8 @@ const FALLBACK = {
   bury: look(0xb8814a, 'dirt', '묻힘', '흙갈색', '곁에서 파내요', { accent: 'mound', dust: 0xb8a48b }),
   dark: look(0x6f6cff, 'moon', '어둠', '남보라', '저절로 풀려요'),
 };
-// Which row an event names: a stun or a stun warning is a `stun`, a buried tower (event 'disable') a `bury`. Only the events
-// the sim emits today are listed; a later boss that stops towers a new way (the owl's darkness) adds its own event's name.
+// Which row an event names: a stun or a stun warning is a `stun`, a buried tower (event 'disable') a `bury`. Only the events that name
+// towers are listed; the owl's dark circles come from the boss's own state (`boss.darkness`, `lookOf(type, 'dark')` in disable-marks.js), not an event.
 const KIND = { stun: 'stun', bossStunWarn: 'stun', disable: 'bury' };
 // 3.1.8: the last six are the elite affixes' glyphs (plus, chevron, burst, shield, mound) and the ambush's exclamation mark.
 export const ICONS = ['star', 'dirt', 'feather', 'bolt', 'drop', 'flake', 'moon', 'thorn', 'snow', 'plus', 'chevron', 'burst', 'shield', 'mound', 'bang'];

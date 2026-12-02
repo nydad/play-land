@@ -48,7 +48,7 @@ export class PortableRigs {
     this.sync(rec);
     return rec;
   }
-  sync(rec, tint = 0xffffff, flash = 0, gray = 0) {
+  sync(rec, tint = 0xffffff, flash = 0) {
     rec.rig.root.updateMatrixWorld(true);
     if (rec.fixed) {
       const p=rec.rig.root.position, x=Math.floor(p.x/12), z=Math.floor(p.z/12);
@@ -67,7 +67,7 @@ export class PortableRigs {
       rec.tint = tint;
       return;
     }
-    for (const part of rec.draws) syncPart(part, tint, flash, gray);
+    for (const part of rec.draws) syncPart(part, tint, flash);
   }
   present(camera) {
     this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);

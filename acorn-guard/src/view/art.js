@@ -123,18 +123,17 @@ export class RigBatches {
           const colorChunk = THREE.ShaderChunk.color_vertex.replace(
             'vColor *= getBatchingColor( getIndirectIndex( gl_DrawID ) );',
             `vec4 partColor=getBatchingColor(getIndirectIndex(gl_DrawID));
-             vPartFeel=max(vec2(0.),partColor.rg-1.);
+             vPartFeel=max(0.,partColor.r-1.);
              vColor*=min(vec4(1.),partColor);`,
           );
           shader.vertexShader =
-            'varying vec2 vPartFeel;\n' +
-            shader.vertexShader.replace('#include <color_vertex>', 'vPartFeel=vec2(0.);\n' + colorChunk);
+            'varying float vPartFeel;\n' +
+            shader.vertexShader.replace('#include <color_vertex>', 'vPartFeel=0.;\n' + colorChunk);
           shader.fragmentShader =
-            'varying vec2 vPartFeel;\n' +
+            'varying float vPartFeel;\n' +
             shader.fragmentShader.replace(
               '#include <opaque_fragment>',
-              `outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.28,.58,.14))),vPartFeel.y);
-              outgoingLight=mix(outgoingLight,vec3(1.85,1.79,1.64),vPartFeel.x);
+              `outgoingLight=mix(outgoingLight,vec3(1.85,1.79,1.64),vPartFeel);
               #include <opaque_fragment>`,
             );
         };
@@ -173,9 +172,9 @@ export class RigBatches {
     this.sync(record);
     return record;
   }
-  sync(record, tint = 0xffffff, flash = 0, gray = 0) {
+  sync(record, tint = 0xffffff, flash = 0) {
     record.rig.root.updateMatrixWorld(true);
-    for (const skin of record.skins) syncPart(skin, tint, flash, gray);
+    for (const skin of record.skins) syncPart(skin, tint, flash);
     for (const slot of record.nodes) {
       let visible = true;
       for (let o = slot.node; o; o = o.parent)
@@ -194,14 +193,12 @@ export class RigBatches {
         for (let i = 0; i < 16; i++) if (held[i] !== e[i]) { moved = true; held[i] = e[i]; }
         if (moved) slot.mesh.setMatrixAt(slot.id, slot.node.matrixWorld);
       }
-      if (slot.tint !== tint || slot.flash !== flash || slot.gray !== gray) {
+      if (slot.tint !== tint || slot.flash !== flash) {
         color.setHex(tint);
         if (flash) color.r = 1 + flash;
-        if (gray) color.g = 1 + gray;
         slot.mesh.setColorAt(slot.id, color);
         slot.tint = tint;
         slot.flash = flash;
-        slot.gray = gray;
       }
     }
   }

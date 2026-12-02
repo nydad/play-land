@@ -4,20 +4,17 @@ import * as THREE from 'three';
 // palette and PBR maps intact. The view owns the proxy material and bone texture.
 export function drawPart(scene, node, shadow, hero = false, scenery = null) {
   const m = node.material.clone(),
-    flash = { value: 0 },
-    gray = { value: 0 };
+    flash = { value: 0 };
   m.onBeforeCompile = (shader) => {
     shader.uniforms.viewFlash = flash;
-    shader.uniforms.viewGray = gray;
     shader.uniforms.heroRim = { value: hero ? 1 : 0 };
     shader.fragmentShader =
-      'uniform float viewFlash,viewGray,heroRim;\n' +
+      'uniform float viewFlash,heroRim;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `#ifdef STANDARD
         outgoingLight += heroRim * vec3(.11,.30,.46) * pow(1.-abs(dot(normal,normalize(vViewPosition))),2.8);
         #endif
-        outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.28,.58,.14))),viewGray);
         outgoingLight=mix(outgoingLight,vec3(1.85,1.79,1.64),viewFlash);
         #include <opaque_fragment>`,
       );
@@ -35,20 +32,19 @@ export function drawPart(scene, node, shadow, hero = false, scenery = null) {
   mesh.receiveShadow = true;
   mesh.matrixAutoUpdate = false;
   scene.add(mesh);
-  return { node, mesh, flash, gray };
+  return { node, mesh, flash };
 }
 export function visiblePart(node) {
   for (let o = node; o; o = o.parent) if (!o.visible) return false;
   return true;
 }
-export function syncPart(part, tint, flash, gray) {
+export function syncPart(part, tint, flash) {
   const m = part.mesh;
   m.visible = visiblePart(part.node);
   m.matrix.copy(part.node.matrixWorld);
   m.matrixWorldNeedsUpdate = true;
   m.material.color.copy(part.node.material.color).multiply(color.setHex(tint));
   part.flash.value = flash;
-  part.gray.value = gray;
 }
 export function removePart(part) {
   const m = part.mesh;

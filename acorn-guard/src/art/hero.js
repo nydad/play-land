@@ -197,7 +197,7 @@ function buildHero(){
   const tip=joint(plume,'tailTip',.235,.68,-.038);
   sweep(tip,'#d9864e',[[-.035,-.065,-.047,.181,.154],[.003,.001,.004,.200,.175],[.049,.071,.076,.174,.154,'#ecb57c'],[.064,.102,.145,.149,.124,P.cream],[.054,.113,.216,.119,.102,P.cream],[.025,.090,.291,.079,.069,P.cream],[-.010,.044,.34,.042,.036,P.cream],[-.027,.009,.367,.009,.008,P.cream]],16);
   const parts={body,head,tail,tailPlume:plume,tailTip:tip,scarf,scarfBlue,scarfRed,scarfRedTail};
-  // Look parts (hero levels 5, 10, 15, 20; winter), hidden at scale 0 until makeHero().update shows them.
+  // Look parts (hero levels 5 to 29, winter, the fever tail glow), hidden at scale 0 until makeHero().update shows them.
   parts.medal=joint(body,'medal',-.105,.52,.225);
   parts.medal.rotation.y=-.3;
   buildMedal(parts.medal);

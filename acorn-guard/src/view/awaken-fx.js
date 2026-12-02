@@ -67,7 +67,7 @@ export class AwakenFx {
     if (this.fire.size > 640) for (const [id, at] of this.fire) if (at < this.frame - 2) this.fire.delete(id);
   }
   burning(e) {
-    return this.fire.get(e.id) === this.frame;
+    return this.embers.length > 0 && this.fire.get(e.id) === this.frame;
   }
   // A blast `dot` (an ember tick) on body m: added to its patch's sum, shown about once a second as one amber number ("불씨 312").
   burnDot(m, dmg) {
@@ -189,13 +189,17 @@ export class AwakenFx {
     for (let i = 0; i < this.rows.length; i++) if (this.rows[i].f === f) return this.rows[i];
     return null;
   }
-  // A patch wholly outside the camera's view costs nothing.
-  visible(f) {
+  // Is a sphere of radius r at (x, y, z) in the camera's view? (Always, before the first frame has a frustum.)
+  inView(x, y, z, r) {
     const frustum = this.enemies.frustum;
     if (!frustum) return true;
-    this.sphere.center.set(f.x, 0.5, f.z);
-    this.sphere.radius = f.r + 1;
+    this.sphere.center.set(x, y, z);
+    this.sphere.radius = r;
     return frustum.intersectsSphere(this.sphere);
+  }
+  // A patch wholly outside the camera's view costs nothing.
+  visible(f) {
+    return this.inView(f.x, 0.5, f.z, f.r + 1);
   }
   // The scorched ground, the coals, the flame tongues and the sparks of one ember patch. Tier II (a wider patch) has more of each, taller
   // and hotter (white-yellow cores, brighter coals).
@@ -241,7 +245,7 @@ export class AwakenFx {
     let n = 0;
     for (let i = 0; i < list.length && n < cap; i++) {
       const b = list[i];
-      if (this.fire.get(b.id) !== this.frame || b.hp <= 0) continue;
+      if (!this.burning(b) || b.hp <= 0) continue;
       if (!this.visibleBody(b)) continue;
       n++;
       const lick = calm ? 0.7 : 0.5 + 0.5 * Math.abs(Math.sin(k * 0.23 + b.id * 1.7)), head = this.enemies.headHeight(b);
@@ -254,11 +258,7 @@ export class AwakenFx {
     }
   }
   visibleBody(b) {
-    const frustum = this.enemies.frustum;
-    if (!frustum) return true;
-    this.sphere.center.set(b.x, 0.7, b.z);
-    this.sphere.radius = Math.max(1.2, b.size * 2);
-    return frustum.intersectsSphere(this.sphere);
+    return this.inView(b.x, 0.7, b.z, Math.max(1.2, b.size * 2));
   }
   // Each patch's burn since its last number: one amber "불씨 N" over the patch, about once a second (or at once when the patch is gone).
   flushBurn() {

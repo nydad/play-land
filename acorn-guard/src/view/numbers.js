@@ -3,9 +3,6 @@ import { GLYPH, GlyphAtlas, GlyphQuads } from './glyphs.js';
 import { isSynergy, strongerStyle, strongerSyn } from './number-style.js';
 import { compact } from '../data/units.js';
 
-// A hit a pairing made stronger says which one: 감전 (wet + lightning), 깨짐 (frozen + cannon), 방어↓ (shredded armour), 약점 (flipped).
-// 3.2.0: a crit keeps the word too (number-style.js).
-
 const STAR_SIZE = 16;
 const rgbs = new Map();
 // A CSS hex colour as sRGB floats: the label shader writes them to the canvas as they are, as the 2D canvas did.

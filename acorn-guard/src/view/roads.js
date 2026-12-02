@@ -130,8 +130,8 @@ export class RoadCues {
     this.add(this.marker, pose.matrix, tint, level);
   }
   // Level 2 and up (3.1.4: the ring's colour and the arrow's size grow with the level; burrow-looks.js).
-  grownBurrow(route,tint,level,t,size,lvl=2) {
-    const first=route.segments[0], width=BURROW_GROWTH.laneOffset, mark=LEVEL_MARKS[lvl] ?? LEVEL_MARKS[2];
+  grownBurrow(route,tint,level,t,size,lvl) {
+    const first=route.segments[0], width=BURROW_GROWTH.laneOffset, mark=LEVEL_MARKS[lvl];
     const pulse=0.5+0.5*this.fx.feel.flash*Math.sin(t*2.8);
     for (let side=-1;side<=1;side+=2) {
       const x=first.x+side*width*first.dz, z=first.z-side*width*first.dx;

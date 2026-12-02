@@ -11,7 +11,10 @@ import { mergeAt } from '../sim/world.js';
 
 // 3.2.0 방어↓: the chevrons over a body whose armour is reduced (a V pointing down, orange like the word), with a dark rim for the grass.
 const SHRED_TINT = 0xffb347, SHRED_RIM = 0x3a2418, SHRED_BODIES = [14, 7, 3];
-const roll = new THREE.Quaternion(), forward = new THREE.Vector3(0, 0, 1);
+const forward = new THREE.Vector3(0, 0, 1);
+// The chevron's two arms lean TILT from the vertical: the roll of each side (-1, then 1) and the arm's height and sideways share of its length.
+const TILT = 0.72, TILT_COS = Math.cos(TILT), TILT_SIN = Math.sin(TILT);
+const SIDE_ROLL = [-1, 1].map(side => new THREE.Quaternion().setFromAxisAngle(forward, side * TILT));
 const hitAttributes = [['aHit', 3]];
 // v2.1 tier coats (붉은, 푸른, 보랏빛, 검은), indexed by tier - 1: [r, g, b, strength]. The data's pale
 // TIERS tint multiplied into the fur turned blue and purple to grey on the orange animals, so the view
@@ -239,13 +242,17 @@ export class Enemies {
     if (f >= 1 || f < 0) { this.hops.delete(id); return null; }
     return f;
   }
+  // Does body `e` stand in an ember patch this frame? (`fire` is the AwakenFx, not its stamp map.)
+  burning(e) {
+    return this.fire !== null && this.fire.burning(e);
+  }
   // A flipped animal (e.bare) shows a pale ring underfoot while its armour does not count.
   bareMark(e, x, z, ground) {
     if (e.bare > 0) this.fx.mark(x, ground + 0.04, z, 0.3 + 0.5 * e.size, 0x9fd3ff, 0.5, 0.8);
   }
   // 3.2.0 방어↓: a persistent cue over a body whose armour is reduced, for as long as it lasts: one to three orange chevrons (a V pointing
   // down, billboards of the shared confetti layer with a dark rim: no mesh and no state per body), by how much of the armour is off.
-  // At most SHRED_BODIES a frame (fewer on the phone rungs), the nearest to the camera's focus first by the order of the list.
+  // At most SHRED_BODIES a frame (fewer on the phone rungs): the first bodies in the list that are in view get one.
   shredMark(e, x, y, z, scale, t) {
     const level = shredLevel(armourCut(e));
     if (!level) return;
@@ -258,9 +265,9 @@ export class Enemies {
       for (let rim = 1; rim >= 0; rim--) {
         const grow = rim ? 1.5 : 1, d = rim ? -0.05 : 0;
         for (let side = -1; side <= 1; side += 2) {
-          pose.quaternion.copy(this.camera.quaternion).multiply(roll.setFromAxisAngle(forward, side * 0.72));
+          pose.quaternion.copy(this.camera.quaternion).multiply(SIDE_ROLL[(side + 1) >> 1]);
           // The two arms meet at the bottom: each is centred half an arm out from the point, up and to its side.
-          const half = size * 0.5 * Math.cos(0.72), out = size * 0.5 * Math.sin(0.72) * side;
+          const half = size * 0.5 * TILT_COS, out = size * 0.5 * TILT_SIN * side;
           pose.position.set(x + R.x * out + back.x * d, lift + half + back.y * d, z + R.z * out + back.z * d);
           pose.scale.set(size * grow, size * 0.3 * grow, size * 0.1);
           pose.updateMatrix();
@@ -434,7 +441,7 @@ export class Enemies {
       if (blink < 0) root.visible = false;
       else if (blink < 0.25) shimmer = 0.55 * (1 - blink / 0.25);
     }
-    const burning = this.fire !== null && this.fire.burning(e);
+    const burning = this.burning(e);
     this.batches.sync(rec, sticky ? 0xffc56a : burning ? 0xffb066 : 0xffffff, Math.max(0, 1 - hitAge / FEEL.flash, shimmer) * this.feel.flash);
     if (e.hidden) this.body(this.model('mound'), place(e.x, ground, e.z, 2.3, 1.4, 2.3, e.yaw));
     if (root.visible && (!e.hidden || e.revealed)) {
@@ -526,7 +533,7 @@ export class Enemies {
       const sx = scale * (1 + (FEEL.squashXZ - 1) * k) * (fly && !gliding ? 1 + 0.13 * Math.sin(t * 15 + phase) * (sticky ? 0.4 : 1) : 1);
       const sy = scale * (1 - (1 - FEEL.squashY) * k) * (sticky ? 0.93 : 1);
       // 9 (3.2.0): standing in an ember patch, a warm amber glow under the poison and wet tints' place.
-      const burning = this.fire !== null && this.fire.burning(e);
+      const burning = this.burning(e);
       const tint = e.frozen ? 1 : e.stunned ? 4 : blur ? 8 : sticky ? 6 : rushing || angry ? 7 : burning ? 9 : e.poison ? 2 : e.wet ? 3 : 0;
       let y = base,
         rx = e.rolling ? phase * 1.4 : 0;

@@ -198,7 +198,6 @@ export class DisableMarks {
     this.terrain = terrain;
     this.book = book;
     this.frustum = frustum;
-    this.clock = 0;
     this.bounds = new THREE.Sphere(undefined, 3.4);
     this.dot = { x: 0, z: 0 };
     const l = fx.layers, own = r => l.own(r);
@@ -374,9 +373,10 @@ export class DisableMarks {
     for (const t of s.towers) if (t.id === id) return t;
     return null;
   }
-  // A stopped tower, every frame it stays stopped. look: the book's answer for it (never null here); now: the view's clock.
-  tower(t, rec, look, time, step) {
-    if (this.fx.feel.motion < 1) time = t.id;
+  // A stopped tower, every frame it stays stopped. look: the book's answer for it (never null here); now: the view's clock (under reduced
+  // motion the marks keep still on a phase of their own, `time`, but the book's ages still run on the real clock).
+  tower(t, rec, look, now, step) {
+    const time = this.fx.feel.motion < 1 ? t.id : now;
     const fx = this.fx, lift = rec.lift ?? 0, y = lift + this.terrain.height(t.x, t.z) + 0.07;
     this.bounds.center.set(t.x, y + 1, t.z);
     if (!this.frustum.intersectsSphere(this.bounds)) return;
@@ -395,7 +395,7 @@ export class DisableMarks {
     // The mound or the ice grows in over a quarter second and sinks away over the last third of one.
     const accent = t.disabled > 0 ? look.accent : null;
     if (accent) {
-      const k = Math.min(1, this.book.age(t, this.clock) * 4, t.disabled * 3.3);
+      const k = Math.min(1, this.book.age(t, now) * 4, t.disabled * 3.3);
       if (k > 0) (accent === 'ice' ? this.ice : this.mounds).add(place(t.x, lift + this.terrain.height(t.x, t.z), t.z, k, k, k, t.id * 1.3),
         look.color);
     }

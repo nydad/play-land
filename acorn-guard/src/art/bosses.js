@@ -1,6 +1,6 @@
 import { instance,pack } from './rig.js';
 import { PAL as P } from './palette.js';
-import { group,joint,oval,rod,cyl,profile,hoop,eyes,sweep,sides,bake,MAT } from './geo.js';
+import { group,joint,oval,rod,cyl,profile,hoop,eyes,sweep,sides,TAU,bake,MAT } from './geo.js';
 import { ear,stamp,cutout,crown,sack,acorn } from './details.js';
 import { crowWing,horn } from './enemies.js';
 
@@ -302,14 +302,13 @@ function hedgeking(body,parts) {
   const band=group(head,0,.36,-.02);
   hoop(band,P.gold,0,0,0,.34,.05);
   for(let i=0;i<7;i++){
-    const a=i*TAU_/7-.9, x=Math.sin(a)*.34, z=Math.cos(a)*.34;
+    const a=i*TAU/7-.9, x=Math.sin(a)*.34, z=Math.cos(a)*.34;
     rod(band,P.gold,[x,.0,z],[x*1.25,.52+.1*(i%2),z*1.25],.055,.012,5,MAT.metal);
     oval(band,'#ff6fb5',x*1.28,.55+.1*(i%2),z*1.28,.045,.045,.045,6,4);
   }
   legs(body,parts,.5,.52,[.5,-.55],.17,'#a98262','#6a4b39');
   parts.head=head;
 }
-const TAU_=Math.PI*2;
 const builders={boar,moleking,crowking,kingbeetle,bear,antking,frostfox,owl,hedgeking};
 function buildBoss(type) {
   if (!Object.hasOwn(builders,type)) throw new RangeError('Unknown boss '+type);
@@ -352,7 +351,7 @@ export function makeBoss(type) {
     clock=t??clock+dt;
     slamTime=ability==='slam'?slamTime+dt:0;
     const charge=ability==='charge', dig=ability==='burrow'||ability==='dig';
-    const roar=ability==='roar' || REAR.has(ability) || (ability==='summon' && (type==='antking' || type==='owl'));
+    const rear=ability==='roar' || REAR.has(ability) || (ability==='summon' && (type==='antking' || type==='owl'));
     const curl=type==='hedgeking' && ability==='curl', crouch=type==='frostfox' && ability==='crouch', hunt=type==='owl' && ability==='hunt';
     curlK+=((curl?1:0)-curlK)*Math.min(1,dt*9);
     crouchK+=((crouch?1:0)-crouchK)*Math.min(1,dt*12);
@@ -369,14 +368,14 @@ export function makeBoss(type) {
       roll+=curl?dt*(10+4*intensity):(Math.round(roll/Math.PI/2)*Math.PI*2-roll)*Math.min(1,dt*7);
       body.rotation.x=roll;
       body.rotation.z=.03*Math.sin(clock*40)*curlK;
-      for(const [joint,home] of tuck){
-        joint.scale.setScalar(1-.93*curlK);
-        joint.position.set(home.x*(1-.7*curlK),home.y+(1-home.y)*.7*curlK,home.z*(1-.7*curlK));
+      for(const [limb,home] of tuck){
+        limb.scale.setScalar(1-.93*curlK);
+        limb.position.set(home.x*(1-.7*curlK),home.y+(1-home.y)*.7*curlK,home.z*(1-.7*curlK));
       }
       body.position.y=.014*(1+idle)*(1-curlK)+.04*curlK;
     }
-    parts.head.rotation.x=roar?-.37:charge?.32:sit?.16:.035*idle;
-    if(parts.jaw) parts.jaw.rotation.x=roar?.68+.09*Math.sin(clock*15):.02;
+    parts.head.rotation.x=rear?-.37:charge?.32:sit?.16:.035*idle;
+    if(parts.jaw) parts.jaw.rotation.x=rear?.68+.09*Math.sin(clock*15):.02;
     if(parts.tail){
       // The fox's tail sways, and rises as it crouches to leap.
       parts.tail.rotation.y=.26*Math.sin(clock*2.1)+.12*stride;

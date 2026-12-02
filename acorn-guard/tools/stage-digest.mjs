@@ -6,7 +6,7 @@ import { ENEMIES, TIERS, LATE_TIERS, PLATED } from '../src/data/enemies.js';
 import { TOWERS } from '../src/data/towers.js';
 import * as rules from '../src/data/constants.js';
 import { PERKS } from '../src/data/perks.js';
-import { AUTHORED_STAGES } from '../src/data/late.js';
+import { AUTHORED_STAGES, LATE, isLate } from '../src/data/late.js';
 import { OMENS, STAGE_OMEN, AFFIX, AFFIXES, AMBUSH, WANTED, SALT } from '../src/data/omens.js';
 import { ABILITIES, AWAKEN_AT } from '../src/data/abilities.js';
 
@@ -21,12 +21,16 @@ export function tuningUpTo(tuning,count) {
   if (out.finaleHpByBoss) out.finaleHpByBoss=Object.fromEntries(Object.entries(out.finaleHpByBoss).filter(([stage])=>stage<=count));
   return out;
 }
-export function stageDigest(stage,seed,save,waves,tuning) {
+// `late` is LATE unless a test hands in a changed copy (LATE is frozen).
+export function stageDigest(stage,seed,save,waves,tuning,late=LATE) {
   const bound=Math.max(stage,AUTHORED_STAGES);
   const inputs={stage,seed,waves:waves.slice(0,bound).map(stageWaves=>stageWaves.map(({tip,...wave})=>wave)),tuning:tuningUpTo(tuning,bound),
     chapter:play(CHAPTERS[stage-1]),map:{...MAP,decor:undefined},burrows:BURROW_GROWTH,enemies:ENEMIES,towers:TOWERS,rules,perks:PERKS,
     // 3.2: the colour tiers and armour plates (3.1.6), the awakening table (3.1.5) and the surprises (3.1.8) change play too.
     tiers:TIERS,lateTiers:LATE_TIERS,plated:PLATED,awaken:{ABILITIES,AWAKEN_AT},surprise:{OMENS,STAGE_OMEN,AFFIX,AFFIXES,AMBUSH,WANTED,SALT},
+    // 3.1.9: what a leak costs the barn in the late stages (economy.leaks) sets every late barn value and bites table. It is bound for the late
+    // stages only, so retuning it leaves the recorded snapshots of stages 1-8 as they were.
+    ...(isLate(stage) && {bite:late.bite}),
     run:save.run,opening:save.checkpoints.wave};
   return createHash('sha256').update(JSON.stringify(inputs)).digest('hex');
 }

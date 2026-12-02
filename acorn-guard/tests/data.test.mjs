@@ -387,6 +387,17 @@ test('the pressure gate detects stale timing, authored waves and opening boards'
   assert.notEqual(stageDigest(2,1,opening,WAVES,TUNING),hash);
 });
 
+test('the stage digest binds the late bite multipliers, for the late stages only',()=>{
+  const bitten=bite=>({...LATE,bite:{...LATE.bite,...bite}});
+  const late=practiceSim(9,{seed:1}).save(), hash=stageDigest(9,1,late,WAVES,TUNING);
+  assert.equal(stageDigest(9,1,late,WAVES,TUNING,LATE),hash);
+  assert.notEqual(stageDigest(9,1,late,WAVES,TUNING,bitten({animal:LATE.bite.animal+1})),hash);
+  assert.notEqual(stageDigest(9,1,late,WAVES,TUNING,bitten({leader:{...LATE.bite.leader,boar:1}})),hash);
+  // the bite never touches a stage before the late ones, whose recorded snapshots stay valid when it is retuned
+  const early=practiceSim(2,{seed:1}).save();
+  assert.equal(stageDigest(2,1,early,WAVES,TUNING,bitten({animal:LATE.bite.animal+1})),stageDigest(2,1,early,WAVES,TUNING));
+});
+
 test('each surge expansion keeps the announced heavier front and the 40–60% budget',()=>{
   for (let stage=4;stage<=8;stage++) for (const [i,w] of WAVES[stage-1].entries()) {
     if (w.crunch || w.groups.some(g=>ENEMIES[g.enemy].boss)) continue;

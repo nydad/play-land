@@ -25,6 +25,9 @@ const enamel = new THREE.MeshStandardMaterial({
   emissive: 0xffffff, emissiveIntensity: 2.6, emissiveMap: emission,
 });
 
+// The glow of every lit part (lamps, sparks, lit nuts) is this one material's emissive intensity; the view's night mood raises it (view/mood.js).
+export const setEnamelGlow = scale => { enamel.emissiveIntensity = 2.6 * scale; };
+
 // Input has already been baked in each pivot's local space. A bucket attached
 // to one pivot is an ordinary mesh. Multiple moving pivots use rigid skin
 // weights (one bone per vertex), preserving the source transforms exactly.

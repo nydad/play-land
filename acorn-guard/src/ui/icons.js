@@ -147,6 +147,14 @@ Object.assign(symbols, {
   omenIce: path('M5 26 12 11l17-4 7 14-8 12-17 1z', '#a8e2f5') + path('m12 11 7 10 10-14m-10 14 2 12', 'none', '#e9fbff', 1.8) + shine('M9 24 12 16'),
   omenNight: path('M26 5a15 15 0 1 0 9 23 12 12 0 0 1-9-23z', '#ffe08a') + path('m31 8 1.6 3.4 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z', '#fff1cd', ink, 1.4),
   omenHarvest: ribbon('M20 36V10', '#c99a38') + [[12, 14], [28, 14], [11, 22], [29, 22], [12, 30], [28, 30]].map(([x, y]) => oval(x, y, 4.2, 6, gold)).join('') + oval(20, 8, 4, 6, gold),
+  // 3.2.0 눈보라 (the four role-tilting rules and the twist's own mark): a bird in the fog, a plated snowflake, a crowd of small round bodies, a
+  // road that thaws back to green, and the gust that turns the weather.
+  omenSky: ribbon('M3 28h10M8 33h12M26 29h11', '#bfeaff', 2.6) + path('M7 18q9-12 18-3 6-5 9 1-6 1-8 5-8 4-19-3z', '#e9f4ff') + dot(28, 14, 1.5, ink) + path('M33 15l4 1.5-4 1z', '#f0a736'),
+  omenIron: path('M20 3l14 6v10q0 11-14 18Q6 30 6 19V9z', '#8797a8') + path('M8 14h24M8 22h24', 'none', '#cfd9e2', 2.6) + path('M20 5v30', 'none', '#cfd9e2', 2.6) +
+    [[13, 10], [27, 10], [13, 18], [27, 18], [14, 26], [26, 26]].map(([x, y]) => dot(x, y, 1.5, ink)).join('') + path('M20 3l14 6v10q0 11-14 18Q6 30 6 19V9z', 'none', ink, 1.8),
+  omenSwarm: [[12, 24], [20, 28], [28, 24], [16, 15], [25, 15], [20, 7]].map(([x, y]) => oval(x, y, 5.2, 4.6, '#9aa9b8') + dot(x + 1.5, y - 1, 1, ink)).join('') + path('M29 30l5 4m-24-5-5 4', 'none', '#ffe08a', 2.4),
+  omenMelt: path('M3 30q9-6 17 0t17 0v6H3z', '#b4d98a') + path('M6 24q7-8 14 0t14 0', 'none', '#e9fbff', 3) + path('M20 5q-7 9-7 14a7 7 0 0 0 14 0q0-5-7-14z', '#8fd7f2') + shine('M17 17q-1 3 1 5'),
+  omenTwist: ribbon('M5 12h20a5 5 0 1 0-5-5', '#bfeaff') + ribbon('M5 21h27a5 5 0 1 1-5 5', '#bfeaff') + ribbon('M5 30h14', '#bfeaff') + path('m31 8 1.6 3.2 3.5.4-2.6 2.4.7 3.5-3.2-1.8-3.2 1.8.7-3.5-2.6-2.4 3.5-.4z', '#ffffff', ink, 1.3),
   omenLast: oval(20, 21, 15, 15, '#e9f4ff') + ribbon('M20 8v26M9 14l22 14M31 14 9 28', '#72b7e0', 2.4) + ribbon('M6 6h10M24 34h10', ink, 2),
   affixHeal: badge('#5fdc6e', path('M20 10v20M10 20h20', 'none', '#ffffff', 5.4)),
   affixDash: badge('#ffd83a', path('M10 11l9 9-9 9M21 11l9 9-9 9', 'none', ink, 4.4)),

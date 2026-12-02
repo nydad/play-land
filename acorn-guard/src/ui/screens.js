@@ -547,6 +547,8 @@ export function makeScreens(overlay, game, api) {
     if(brief.lateLine) tip('bear',brief.lateLine);
     // 3.1.8: the stage's 겨울 징조 and, in the first late stage, the surprises that can come (briefing.js).
     if(brief.omen) tip(brief.omen.icon,'겨울 징조 · '+brief.omen.name+': '+brief.omen.line).classList.add('ag-brief-omen');
+    // 3.2.0: and that a twist comes (the line does not name it).
+    if(brief.twist) tip(brief.twist.icon,brief.twist.text).classList.add('ag-brief-omen');
     for(const line of brief.surprises ?? []) tip(line.icon,line.text);
     if(brief.roads.length) {
       head(endless?'다음 무리가 오는 길':'이번 스테이지의 길');

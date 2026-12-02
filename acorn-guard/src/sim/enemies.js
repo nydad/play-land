@@ -1,5 +1,5 @@
 import { ENEMIES, TIERS, TIER_TRAIT, PLATED, tierOf, tierShields, frostResistOf, blurredAt, storyHealth, bossScale } from '../data/enemies.js';
-import { AFFIXES, WANTED } from '../data/omens.js';
+import { AFFIXES, TILT, WANTED, classHp, omenArmor } from '../data/omens.js';
 import { omenFx } from './omen.js';
 import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT, LAST_STAND, ROAR } from '../data/constants.js';
 import { newId, dec, dist2, position, sampleRoute } from './world.js';
@@ -40,8 +40,10 @@ export function leaderPace(c,type,wave) {
 export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)?.mod,hpScale=1) {
   const a=ENEMIES[type], boss=!!a.boss;
   let mul = waveHp(c,wave,mod);
-  // 3.1.8 풍년: the stage's animals (not its leaders) are tougher; the coin side is economy.baseBounty.
-  if (!boss) mul *= omenFx(c)?.hp ?? 1;
+  // 3.1.8 풍년: the stage's animals (not its leaders) are tougher; the coin side is economy.baseBounty. 3.2.0: the rule of the animal's own
+  // wave (the twist joins at wave 4), and the class rules (하늘 안개, 떼 지은 밤) below, after the story health cap.
+  const omen=boss ? null : omenFx(c,wave);
+  if (omen) mul *= omen.hp;
   if (boss) {
     // v2.1: a boss of an earlier chapter that returns mid-chapter uses returnBossHp (its own base HP scaled
     // to this chapter); the chapter's own boss and endless bosses keep bossHpMul.
@@ -55,7 +57,7 @@ export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)
   const factor=campaign ? c.data.TUNING.roadFactor[pathId] : 1;
   const hp=campaign && !boss ? storyHealth(type,c.s.chapter,factor,mul,elite,WAVE.eliteHp) :
     a.hp*mul*factor*(elite ? WAVE.eliteHp : 1)*TIERS[tier].hp;
-  return hp*hpScale;
+  return hp*hpScale*(omen ? classHp(omen,type) : 1);
 }
 // Only a transformation inherits a road distance. Direct combat fixtures can also
 // place a body at a distance; the wave spawner releases all arrivals at distance zero.
@@ -74,9 +76,11 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     lanes.set(pathId,-lateral);
   }
   const maxHp=enemyHp(c,type,pathId,wave,elite,row.mod,plated ? hpScale*PLATED.hp : hpScale), flying=a.traits.includes('flying');
-  // 3.1.8 서릿발: the stage's frost armour on the species it names (a mouse or an ant in stage 12 and 16).
-  const frost=omenFx(c)?.armor?.[type] ?? 0;
-  const e = { id:fromId ?? newId(c),type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:(plated ? a.armor+PLATED.armor : a.armor)+armor+frost,size:a.size*(elite?WAVE.eliteSize:1),
+  // 3.1.8 서릿발: the stage's frost armour on the species it names (a mouse or an ant in stage 12 and 16). 3.2.0 철갑 눈: and on every animal
+  // that has armour already (its species', its variant's plates, a guard's), by the rule of its own wave.
+  const plates=(plated ? a.armor+PLATED.armor : a.armor)+armor;
+  const frost=boss ? 0 : omenArmor(omenFx(c,wave),type,plates);
+  const e = { id:fromId ?? newId(c),type,wave,x:0,y:flying?FLIGHT.height:0,z:0,yaw:0,hp:maxHp,maxHp,armor:plates+frost,size:a.size*(elite?WAVE.eliteSize:1),
     elite,boss,flying,hidden:a.traits.includes('hidden'),revealed:false,rolling:false,rushWarn:false,rush:false,frozen:0,stunned:0,slow:0,wet:0,poison:0,
     hitT:99,hitX:0,hitZ:0,pouch:0,ability:null,abilityT:0,pathId,d,spawnT:0,tier,bare:0,
     // Tier trait state (v2.1): a black animal starts shielded; angry and healing are set while they hold.
@@ -274,8 +278,9 @@ const roaring=[], roared=[], hudWaves=[];
 export function moveEnemies(c) {
   const chapterSpeed=c.data.TUNING.speedMul?.[c.s.chapter-1]??WAVE.speedMul;
   const speedMul=chapterSpeed*DIFFICULTY[c.s.difficulty].speed;
-  // 3.1.8 겨울 징조: 질풍 (the animals' pace) and 얼음 길 (how much of a slow an animal feels), neutral without an omen.
-  const omen=omenFx(c), gale=omen?.speed ?? 1, thaw=omen?.frost ?? 1;
+  // 3.1.8 겨울 징조: 질풍 (the animals' pace) and 얼음 길 (how much of a slow an animal feels), neutral without an omen. 3.2.0: read for the animal's
+  // own wave (a twist joins at wave 4), once per run of animals of the same wave with the wave's modifier below; 녹는 길 (`melt`) also.
+  let gale=1, thaw=1, melt=0;
   const enemies=c.s.enemies, healers=c.healers, healed=c.healed;
   let healerCount=0, healedCount=0, needsSweep=false, modWave=-1, modRush=1, modRoar=1, modSlot=-1;
   // 대장의 함성 (v3.2.0, ROAR): the waves of the leaders that are alive and have not reached the door (a look-alike has no HUD record).
@@ -323,6 +328,19 @@ export function moveEnemies(c) {
       const blur=blurredAt(e.id,e.spawnT);
       if (blur!==e.blur) e.blur=blur;
     }
+    // 3.2.0 녹는 길: an animal (not a leader, and not a purple one, which has its own faster mending) not hit for TILT.meltAfter s heals `melt`
+    // of its health a second, the red-tier path (a venom tick is not a hit). The wave's rule is read below, so the test comes after it.
+    if (e.wave!==modWave) {
+      modWave=e.wave; modRush=c.waveById.get(e.wave)?.mod==='rush'?THREAT.modRushSpeed:1;
+      modSlot=roaring.indexOf(e.wave); modRoar=modSlot<0?1:ROAR.mult;
+      const omen=omenFx(c,e.wave);
+      gale=omen?.speed ?? 1; thaw=omen?.frost ?? 1; melt=omen?.regen ?? 0;
+    }
+    if (melt && !e.boss && trait!=='regen') {
+      const healing=e.hitT>=TILT.meltAfter && e.hp<e.maxHp && e.hp>0;
+      if (healing) e.hp=Math.min(e.maxHp,e.hp+e.maxHp*melt*DT);
+      e.healing=healing;
+    }
     if (e.type==='snail' && m.threshold) speed=a.ability.crackedSpeed;
     if (e.type==='glider') {
       const {interval,duration}=a.ability;
@@ -350,8 +368,7 @@ export function moveEnemies(c) {
       if (!e.rush && left<=THREAT.rushDistance+1e-9) { e.rush=true; c.emit('rush',{id:e.id}); }
     }
     // A rush wave and the barn rush do not stack; the larger multiplier wins. Non-boss speed is capped.
-    // The wave's modifier is looked up once per run of animals of the same wave, not once per animal.
-    if (e.wave!==modWave) { modWave=e.wave; modRush=c.waveById.get(e.wave)?.mod==='rush'?THREAT.modRushSpeed:1; modSlot=roaring.indexOf(e.wave); modRoar=modSlot<0?1:ROAR.mult; }
+    // The wave's modifier, roar slot and rules are looked up once per run of animals of the same wave (above), not once per animal.
     if (modSlot>=0 && !e.boss) roared[modSlot]++;
     const rush=Math.max(modRush,e.rush?THREAT.rushSpeed:1);
     const nominal=e.boss ? speed*speedMul*rush*m.bossPace : Math.min(THREAT.maxSpeed,speed*speedMul*rush*m.pace*gale*modRoar);

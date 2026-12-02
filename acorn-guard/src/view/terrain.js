@@ -6,6 +6,7 @@ import { CHEVRON_RUN } from './roads.js';
 import { HILL } from '../data/constants.js';
 import { BURROW_GROWTH, burrowLevel, levelStage } from '../data/burrows.js';
 import { LEVEL_UP } from '../data/burrow-looks.js';
+import { snowDepth } from '../data/winter.js';
 
 const N = 1024,
   PAD = 30;
@@ -239,6 +240,9 @@ function makeGround(map, routes, store) {
     chapter: { value: 1 },
     snow: { value: 0 },
     breeze: { value: 0 },
+    // 3.2.0 the stage's mood (view/mood.js): an icy road, a frosty sheen, a cold grey, a violet dusk; a thawed road. Zero is the ground as it was.
+    moodA: { value: new THREE.Vector4(0, 0, 0, 0) },
+    moodB: { value: new THREE.Vector2() },
   };
   const rectCode = map.regions
     .map(
@@ -264,7 +268,7 @@ function makeGround(map, routes, store) {
     shader.fragmentShader =
       'varying vec2 vLand; uniform sampler2D laneMask,laneMask2,trailDetail; uniform float opened[' +
       reveal.length +
-      ']; uniform float chapter,snow,breeze;\n' +
+      ']; uniform float chapter,snow,breeze; uniform vec4 moodA; uniform vec2 moodB;\n' +
       shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
@@ -289,7 +293,15 @@ function makeGround(map, routes, store) {
       float sweep=sin(.81*p.x+.49*p.y-1.55*breeze+.8*sin(.74*p.y))+
                   .55*sin(1.31*p.y-.54*p.x+.83*breeze);
       turf*=1.-.14*smoothstep(.67,1.31,sweep);
-      diffuseColor.rgb=mix(mix(turf,sand,road),vec3(.92,.89,.85),snow*(.45+.45*grain)*(1.-road*.65));`,
+      diffuseColor.rgb=mix(mix(turf,sand,road),vec3(.92,.89,.85),snow*(.45+.45*grain)*(1.-road*mix(.65,.88,clamp((snow-.4)/.35,0.,1.))));
+      // The mood of the stage's rules: each term is zero (and the ground as it was) when no rule asks for it.
+      vec3 col=diffuseColor.rgb;
+      col=mix(col,vec3(dot(col,vec3(.3,.59,.11)))*vec3(.93,.97,1.03),moodA.z);
+      col=mix(col,col*vec3(.74,.7,1.1),moodA.w);
+      col=mix(col,vec3(.62,.84,.97)*(.84+.3*grain),moodA.x*road);
+      col=mix(col,vec3(.94,.97,1.)*(.9+.2*grain),moodA.y*(.4+.3*grain)*(1.-road*.85));
+      col=mix(col,col*vec3(.74,.86,.66),moodB.x*road*.8);
+      diffuseColor.rgb=col;`,
     );
   };
   const geo = store.own(new THREE.PlaneGeometry(w + 2 * horizon, h + 2 * horizon)
@@ -377,6 +389,8 @@ export class Terrain {
     this.props = [];
     this.templates = new Map();
     this.opening = new Set();
+    // The snow depth written to the ground last frame (view/mood.js thins it on a thawed road).
+    this.snow = 0;
     // v2.1: the high-ground plots, whose mounds raise whatever stands on them (Terrain.height).
     this.hills = map.plots.filter(p => p.high);
     this.ground = makeGround(map, routes, this.layers);
@@ -599,10 +613,9 @@ export class Terrain {
     const u = this.ground.uniforms;
     u.breeze.value = t*this.fx.feel.motion;
     u.chapter.value = ch;
-    u.snow.value =
-      ch === 5
-        ? 0.09 + 0.31 * Math.min(1, Math.max(0, s.wave.latestIndex + 1) / Math.max(1, s.wave.total ?? 12))
-        : 0;
+    // 3.2.0: the snow stays after stage 5 and deepens through the late stages (data/winter.js); stages 1-4 stay autumn, endless as it was.
+    this.snow = snowDepth(s.chapter, Math.max(0, s.wave.latestIndex + 1) / Math.max(1, s.wave.total ?? 12), s.mode === 'endless');
+    u.snow.value = this.snow;
     if (this.opening.size) {
       this.age += dt;
       const k = s.phase === 'chapterIntro' ? Math.min(1, this.age / FEEL.revealTime) : 1;

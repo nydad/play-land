@@ -17,6 +17,7 @@ import {
   EffectAttribute,
 } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
+import { GRADE } from '../data/winter.js';
 
 // n8ao의 투명 물체 처리.
 // true: 투명 물체만 골라 장면을 두 번 더 그려(그림자 맵까지 매 프레임) 그 자리의 AO를 지운다 → 바다·바닥·패드·길 위에 AO가 안 진다.
@@ -112,7 +113,8 @@ export class PostFX {
     }
     const tone = new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL });
     const bc = new BrightnessContrastEffect({ brightness: 0.005, contrast: 0.055 });
-    const color = new HueSaturationEffect({ saturation: 0.075 });
+    const color = new HueSaturationEffect({ saturation: GRADE.saturation });
+    this.grade = color;
     this.vignette = new VignetteEffect({ offset: 0.42, darkness: 0.2 });
     // 선 굵기는 화면 해상도에 맞춘다(세로 640px당 1px쯤)
     this.ink = new InkEffect({ thickness: Math.max(1, size.y / 640), strength: 0.69, sceneryUniforms });

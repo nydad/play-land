@@ -16,7 +16,9 @@ function traffic(c,index,mod,surge,champions) {
   const groups=waveSpec(c,index).groups;
   const {schedule}=scheduledGroups(c,groups,index-firstGlobal(c),mod,surge,champions);
   // v3.1.8 겨울 징조: 질풍 quickens the animals (not a leader) and 서릿발 puts frost armour on the species it names, as in the live wave.
-  const omen=omenFx(c), gale=omen?.speed ?? 1;
+  // 3.2.0: the rules of the wave being priced (`index`), so the breather's forecast of wave 4 already holds the twist: 철갑 눈 (`iron`, armour on
+  // the armoured), and the health rules (하늘 안개, 떼 지은 밤, 풍년) come through enemyHp.
+  const omen=omenFx(c,index), gale=omen?.speed ?? 1;
   // v3.2.0: a leader walks at its pace (leaderPace, the lifts and LEADER_PACE) and, while it lives, its wave's animals at ROAR.mult. The price assumes the leader
   // lives through the wave: a volley that kills it early finds the animals slower than priced, never faster. The last stand is not priced (it needs the health).
   const roar=groups.some(g=>ENEMIES[g.enemy].boss) ? ROAR.mult : 1;
@@ -25,6 +27,7 @@ function traffic(c,index,mod,surge,champions) {
     const speed=a.speed*tier.speed*(tuning.speedMul?.[stage-1]??WAVE.speedMul)*DIFFICULTY[c.s.difficulty].speed;
     return {type:g.enemy,route,animal:a,flying:a.traits.includes('flying'),shadow:tier.trait==='shadow',
       slots:[],speed:a.boss?speed*leaderPace(c,g.enemy,index):Math.min(THREAT.maxSpeed,speed*(mod==='rush'?THREAT.modRushSpeed:1)*gale*roar),frost:omen?.armor?.[g.enemy] ?? 0,
+      iron:a.boss ? 0 : omen?.armorBy?.armored ?? 0,
       hp:enemyHp(c,g.enemy,g.path,index,false,mod,g.hpScale),eliteHp:enemyHp(c,g.enemy,g.path,index,true,mod,g.hpScale)};
   });
   // Shared runner spacing applies across files at the same mouth. Physical burrows also
@@ -92,7 +95,7 @@ function bodiesAt(files,t,plot,b,mode,secondaryReach) {
       const burrow=g.type==='mole' && t%(g.animal.ability.dig+g.animal.ability.peek)<g.animal.ability.dig;
       const glide=g.type==='glider' && age%g.animal.ability.interval>=g.animal.ability.interval-g.animal.ability.duration;
       Object.assign(e,{primary,hidden:burrow,blurred,type:g.type,elite,flying:g.flying || glide,size,hp,maxHp:hp,
-        armor:g.animal.armor+(slot.plated?PLATED.armor:0)+g.frost,distance,
+        armor:g.animal.armor+(slot.plated?PLATED.armor:0)+g.frost+(g.iron && (g.animal.armor>0 || slot.plated) ? g.iron : 0),distance,
         left:g.route.length-d,seconds:g.speed ? g.exit-g.enter : Infinity,speed:g.speed,age,group:g});
       e.score=mode==='strong' ? -hp : mode==='close' ? distance : mode==='last' ? -e.left : e.left;
       bodies.push(e);
@@ -265,7 +268,7 @@ export function expectedDps(c,plot,family,b,variant='build',base=null,mode=TOWER
   const key=plot.id+'/'+family+'/'+variant, row=cache.rows.get(key);
   if (row && row.base===base && row.mode===mode) return row.value;
   // v3.1.8 밤: the stage's night cuts every sight line but a trap's laying reach, so the advice prices the shorter range.
-  const night=family==='trap' ? 1 : omenFx(c)?.range ?? 1;
+  const night=family==='trap' ? 1 : omenFx(c,index)?.range ?? 1;
   const value=forecast(c,plot,family,night<1 ? {...b,range:b.range*night} : b,cache.groups,mode);
   cache.rows.set(key,{base,mode,value});
   return value;

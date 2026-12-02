@@ -29,6 +29,7 @@ import { Numbers } from './numbers.js';
 import { jackpotFundsPurchase } from './reward-cues.js';
 import { SceneryFade } from './scenery-fade.js';
 import { Ambient } from './ambient.js';
+import { Mood } from './mood.js';
 import { RoadCues } from './roads.js';
 import './level-up.css';
 
@@ -73,6 +74,9 @@ export function createView(canvas, options = {}) {
   const restoreMasks = terrain.ground.restoreMasks;
   canvas.addEventListener('webglcontextrestored', restoreMasks);
   const ambient = new Ambient(stage.scene, terrain, fx, scenery);
+  // 3.2.0 arc: the looks of the stage's omen rules (view/mood.js); the snow and the ambient leaves and lamps read what it publishes.
+  const mood = new Mood(stage, terrain);
+  fx.mood = ambient.mood = mood.out;
   const enemies = new Enemies(stage.scene, assets, batches, terrain, fx, camera.camera, feel);
   enemies.routes = routes;
   const items = new Items(stage.scene, assets, batches, terrain, fx);
@@ -959,6 +963,7 @@ export function createView(canvas, options = {}) {
     stage.lightAt();
     terrain.setOuterShadows(!stage.economy);
     terrain.update(s, dt, clock);
+    mood.update(s, realDt, camera.overview);
     // Scale the marker in world units to about 18 CSS pixels.
     const markerScale=18 * 2 * camera.distance * camera.halfFov / (camera.h * 1.35);
     roads.update(s, dt, clock, markerScale, enemies.frustum);
@@ -1037,6 +1042,10 @@ export function createView(canvas, options = {}) {
     worldToScreen(x, y, z) {
       return camera.project(x, y, z);
     },
+    // The weights of the omen looks now ruling and what they publish (view/mood.js), for tools and tests.
+    moodState() {
+      return { weight: { ...mood.weight }, out: { ...mood.out }, snow: terrain.snow };
+    },
     // The number and star labels placed in the last frame (text, centre in CSS pixels, opacity, size), for tools and tests.
     numberLabels() {
       return numbers.snapshot();
@@ -1079,6 +1088,7 @@ export function createView(canvas, options = {}) {
       roads.dispose();
       enemies.dispose();
       ambient.dispose();
+      mood.dispose();
       terrain.dispose();
       fx.dispose();
       batches.dispose();

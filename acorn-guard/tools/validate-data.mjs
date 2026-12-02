@@ -8,6 +8,8 @@ import { pathToFileURL } from 'node:url';
 import { MAP } from '../src/data/map.js';
 import { WAVES, fronts } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
+import { OMENS, STAGE_OMEN, STAGE_TWIST, TWIST, TILT, SWARM_KIN } from '../src/data/omens.js';
+import { LOOKS, SNOW, GRADE, snowDepth } from '../src/data/winter.js';
 import { PERKS } from '../src/data/perks.js';
 import { TUNING, LAYOUT, roadLength } from '../src/data/tuning.js';
 import { TOWERS, levelCost, efficiencyTable, EFFICIENCY } from '../src/data/towers.js';
@@ -622,9 +624,49 @@ export function checkTuning(tuning=TUNING) {
   return errors;
 }
 
+// 3.2.0 arc: the omen and twist tables, the breather and the looks that show them. A late stage names an opening omen and a twist that is not it
+// (nor the last winter), neighbours and the stages of a wave set differ, 얼음 길 stays out of the silver stages, every rule has a look, the
+// constants are in their bounds, and the snow deepens in a straight line from stage 8 to 20.
+export function checkWinter(chapters = CHAPTERS, twists = STAGE_TWIST, omens = OMENS, looks = LOOKS) {
+  const errors=[], ok=(cond,text)=>{ if (!cond) errors.push(text); };
+  const authored=AUTHORED_STAGES;
+  ok(Number.isInteger(TWIST.wave) && TWIST.wave>=2 && TWIST.wave<=4,'twist wave');
+  ok(finite(TWIST.breather) && TWIST.breather>0 && TWIST.breather<=20,'twist breather');
+  ok(finite(TWIST.blend) && TWIST.blend>0 && TWIST.blend<=4,'twist blend');
+  ok(TILT.skyHp>1 && TILT.skyHp<=2 && Number.isInteger(TILT.ironArmor) && TILT.ironArmor>0 && TILT.ironArmor<=8,'tilt sky and iron');
+  ok(TILT.swarmHp>1 && TILT.swarmHp<=2 && TILT.bigHp>0.5 && TILT.bigHp<1 && TILT.bigFrom>=60,'tilt swarm and big');
+  ok(TILT.meltRate>0 && TILT.meltRate<=0.05 && TILT.meltAfter>=1 && TILT.meltAfter<=5,'tilt melt');
+  ok(SWARM_KIN.every(id=>enemies[id] && !enemies[id].boss),'swarm kin');
+  const rules=new Set();
+  for (const [id,omen] of Object.entries(omens)) {
+    ok(words(omen.name) && words(omen.line) && omen.line.length<=80 && typeof omen.icon==='string' && omen.icon && Array.isArray(omen.rules) && omen.rules.length>0,'omen '+id);
+    for (const rule of omen.rules) rules.add(rule);
+  }
+  for (const rule of rules) ok(looks[rule],'omen rule without a look '+rule);
+  for (const rule of Object.keys(looks)) ok(rules.has(rule),'look without a rule '+rule);
+  const used=new Set();
+  for (const [i,ch] of chapters.entries()) {
+    const stage=i+1;
+    if (stage<=authored) { ok(ch.omen===undefined && ch.twist===undefined,'stage '+stage+' has no omen or twist'); continue; }
+    ok(omens[ch.omen] && ch.omen===STAGE_OMEN[stage],'stage '+stage+' omen');
+    ok(omens[ch.twist] && ch.twist===twists[stage],'stage '+stage+' twist');
+    ok(ch.twist!==ch.omen && ch.twist!=='lastwinter','stage '+stage+' twist is its own omen or the last winter');
+    if (stage>authored+1) ok(ch.twist!==chapters[i-1].twist,'stages '+(stage-1)+' and '+stage+' share a twist');
+    if (stage>=13 && stage<=16) ok(ch.twist!=='iceroad' && ch.omen!=='iceroad','silver stage '+stage+' with the icy road');
+    for (let j=authored+1;j<stage;j++) if (setOf(j)===setOf(stage)) ok(chapters[j-1].twist!==ch.twist,'stages '+j+' and '+stage+' of one wave set share a twist');
+    used.add(ch.twist);
+  }
+  for (const id of Object.keys(omens)) if (id!=='lastwinter') ok(used.has(id),'omen '+id+' is never a twist');
+  ok(SNOW.from===5 && SNOW.open>0 && SNOW.open<SNOW.hold && SNOW.hold<SNOW.deep && SNOW.deep<=0.9 && SNOW.holdTo===8 && SNOW.deepAt===STORY_STAGES,'snow curve');
+  for (let stage=1;stage<STORY_STAGES;stage++) ok(snowDepth(stage+1,0)>=snowDepth(stage,1)-1e-12 || stage===4,'snow never thins from stage '+stage);
+  ok(snowDepth(4,1)===0 && snowDepth(8,0)===SNOW.hold && Math.abs(snowDepth(STORY_STAGES,0)-SNOW.deep)<1e-12,'snow ends');
+  ok(GRADE.saturation>0 && GRADE.saturation<0.3,'grade');
+  return errors;
+}
+
 export function validateData() {
   return [...checkMap(), ...checkChapters(), ...checkWaves(), ...checkPressure(), ...checkPerks(), ...checkText(), ...checkTuning(),
-    ...checkRoles(), ...checkConstants(), ...checkEfficiency(),
+    ...checkRoles(), ...checkConstants(), ...checkEfficiency(), ...checkWinter(),
     ...['speedMul','returnBossSpeed','ultCost'].filter(key=>TUNING[key]?.length!==CHAPTERS.length).map(key=>'campaign tuning '+key)];
 }
 

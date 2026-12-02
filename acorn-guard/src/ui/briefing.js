@@ -6,7 +6,7 @@ import {ENEMIES,PLATED,TIERS,TRANSFORMS,platedShare,tierOf,tierName,withTransfor
 import {MAP} from '../data/map.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {BOSS_GIMMICK,ENEMY_COUNTERS,SKILL_BRIEF,SURPRISE} from '../data/text.js';
-import {AFFIX,AFFIXES,AMBUSH,SURPRISE_FROM,WANTED,omenOfStage} from '../data/omens.js';
+import {AFFIX,AFFIXES,AMBUSH,SURPRISE_FROM,TWIST,WANTED,omenOfStage,twistOfStage} from '../data/omens.js';
 import {TOWERS} from '../data/towers.js';
 import {WAVES} from '../data/waves.js';
 import {isLate,hpRatio,speedRatio} from '../data/late.js';
@@ -171,6 +171,7 @@ export function chapterBrief(chapter) {
     growthLine:levelUp>=3 ? LEVEL_LINES[levelUp] : grown ? ROAD_SIDES[grown]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.' : '',
     lateLine:lateLine(chapter),
     omen:omenOfStage(chapter),
+    twist:twistLine(chapter),
     surprises:surpriseLines(chapter),
     roads:list.map(({ids,count,...r})=>({...r,level:burrowLevel(r.id,chapter),animals:ids.map(face)})),
     animals:seen.map(id=>({...face(id),road:firstRoad.get(id),...matchup(id,unlocked)})),
@@ -184,6 +185,12 @@ export function lateLine(chapter) {
   if(!isLate(chapter)) return '';
   const hp=Math.round(hpRatio(chapter)*10)/10,pace=Math.round((speedRatio(chapter)-1)*100);
   return '동물이 스테이지 8보다 '+hp+'배 튼튼하고 '+pace+'% 빨라요.';
+}
+// 3.2.0 눈보라: a late stage's briefing says a twist comes, when and that the wave before it has a longer breather, never which twist it is (the
+// toast names it as it lands). {icon,text} or null.
+export function twistLine(chapter) {
+  if(!twistOfStage(chapter)) return null;
+  return {icon:'omenTwist',text:'눈보라 · '+TWIST.wave+'번째 웨이브에 날씨가 바뀌어요 · 그 앞에서 '+TWIST.breather+'초 더 쉬어요'};
 }
 // v3.1.8 의외성: the stage's 겨울 징조 is in every late briefing (`omen`: {id,name,icon,line}); the first late stage also says what else can
 // surprise (the elite affixes, the ambush, the wanted elite), once. [{icon,text}].

@@ -4,6 +4,8 @@ import { BURROW_GROWTH, grownAt, growthEscorts } from '../data/burrows.js';
 import { TOWER_ORDER } from '../data/towers.js';
 import { DT, ENDLESS, WAVE, COIN, PERK_RULE } from '../data/constants.js';
 import { endlessStage } from '../data/late.js';
+import { SWARM_KIN } from '../data/omens.js';
+import { omenFx, countdownBefore, breatherBefore } from './omen.js';
 import { spawn, releaseReinforcements, waveHp, enemyHp } from './enemies.js';
 import { clearBonus, vacuum } from './economy.js';
 import { MAX_COUNTER, addMoney, earnMoney, dec, random, clone, startPoint } from './world.js';
@@ -201,6 +203,13 @@ export function preview(c) {
     row.champions+=crowned;
     for (const tag of threatsOf({type:g.enemy,elite:g.elite || crowned>0})) if (!row.threats.includes(tag)) row.threats.push(tag);
   });
+  // 3.2.0 눈보라: a rule that tilts a class (철갑 눈 the armoured, 떼 지은 밤 the swarm) names that class as the road's threat, so the
+  // forecast's chips (and the counters they list) answer the rules of the wave that is coming, the twist included from wave 4.
+  const fx=omenFx(c,w.next);
+  if (fx?.armorBy?.armored || fx?.hpBy?.swarm>1) for (const row of w.preview) {
+    if (fx.armorBy?.armored && !row.threats.includes('armored') && (row.plated || row.enemies.some(id=>ENEMIES[id].armor>0))) row.threats.push('armored');
+    if (fx.hpBy?.swarm>1 && !row.threats.includes('swarm') && row.enemies.some(id=>SWARM_KIN.includes(id))) row.threats.push('swarm');
+  }
   // v3.1.8 정예 특성 and 현상수배: the crowns of a late wave that wear an affix (`affixes`, ids in plan order) or the gold ring (`wanted`) say so on their
   // road's row, set only when there are some. The ambush is not here: it is the surprise, and the spawner telegraphs it.
   const tags=crownTags(c,w.next,w.nextChampions);
@@ -437,7 +446,7 @@ export function spawner(c) {
     }
     if (!row.pendingSpawns) {
       row.spawning=false; c.emit('waveSpawned',{globalIndex:row.globalIndex});
-      if (row.globalIndex===w.latest && !m.collectAfter && w.next!==null) w.nextIn=c.data.CHAPTERS[s.chapter-1].countdown;
+      if (row.globalIndex===w.latest && !m.collectAfter && w.next!==null) w.nextIn=countdownBefore(c,s.chapter,w.next);
     }
   }
 }
@@ -458,8 +467,9 @@ export function complete(c) {
   if (keep) return;
   if (w.next!==null) {
     if (fieldJustCleared) {
-      const remaining=w.nextIn??c.data.CHAPTERS[s.chapter-1].countdown;
-      w.nextIn=Math.min(remaining,WAVE.autoNext);
+      // 3.2.0: the breather before the twist's wave is not trimmed by a field that cleared early (its seconds are the player's to spend or call).
+      const remaining=w.nextIn??countdownBefore(c,s.chapter,w.next);
+      w.nextIn=Math.min(remaining,WAVE.autoNext+breatherBefore(c,s.chapter,w.next));
       c.skippedCountdown=remaining-w.nextIn;
     }
     if (s.phase!=='chapterIntro') c.phase('countdown');

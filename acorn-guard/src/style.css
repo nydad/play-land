@@ -933,6 +933,15 @@ html, body {
 }
 @media (max-height: 500px) and (orientation:landscape) {
   .ag-streak {top:0;left:clamp(105px,17vw,158px);}
+  /* 3.2.0 눈보라: every short landscape screen (not only 601-950 px) shows the stage's chip and the twist's as two icons on one line. In the
+     601-950 px column (120 px wide) the stage's chip with its label alone takes 114 px, so the twist's chip wrapped the two into two rows and
+     pushed the fever, the combo and the buff chips 47 px down, off a 360 px screen; on a screen of 600 px or less the column sits at the
+     top left and the twist's chip with its label ran under the stage banner (568x320: 106 of the banner's 156 px, its "20스테이지" hidden).
+     As icons (a button is at least 44 px wide) the pair is about 94 px wide; a tap on either says its name and rule, and the toast and the
+     briefing named them already. */
+  .ag-omens.ag-two {flex-wrap:nowrap;}
+  #ui .ag-omens.ag-two .ag-omen {padding:0 2px;justify-content:center;}
+  .ag-omens.ag-two .ag-omen b {display:none;}
   /* v2.1: a notice beside the wave row keeps a readable width (the forecast gives way while it shows), and
      the band grows to the notice's two or three lines instead of clipping its second half. */
   .ag-band.ag-has-event {flex-direction:row;align-items:start;justify-content:center;
@@ -1172,6 +1181,11 @@ html, body {
 .ag-omen {background:linear-gradient(#e6f4ff,#bfdcf3);padding:0 8px 0 3px;gap:3px;font-weight:700;}
 .ag-omen .ag-art {width:19px;height:19px;}
 .ag-omen b {font-size:13px;}
+/* 3.2.0 눈보라: the twist's chip sits beside the stage's own (the two wrap on a narrow screen) and is a shade warmer. */
+.ag-omens {display:flex; flex-wrap:wrap; gap:3px; max-width:100%;}
+.ag-omens[hidden] {display:none;}
+/* (`#ui button` sets the paper colour and a button's padding with an id's weight, so these rules name #ui as well.) */
+#ui .ag-twist {background:linear-gradient(#fff1d4,#f6d6a0);}
 /* A crate lying on the field: a bubble with its time, over the 3D light pillar; and the edge pin pulses gold. */
 .ag-alert.crate {border-radius:9px; padding:1px 7px; font-size:14px; color:#5a3206; background:linear-gradient(#fff2b0,#ffc952);
   animation:ag-crate-bob .7s ease-in-out infinite alternate;}

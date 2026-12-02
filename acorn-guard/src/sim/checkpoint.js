@@ -7,6 +7,7 @@ import { chapter, nextChapter, resetBurrows, waveCount, lastIndex, firstGlobal, 
 import { MAX_ID, MAX_MONEY, MAX_COUNTER, clone, startPoint } from './world.js';
 import { levels, refresh, xpNext, stageFor } from './perks.js';
 import { auras, towerMemory } from './towers.js';
+import { countdownBefore, breatherBefore } from './omen.js';
 import { validRain, crateMaxPurse } from './economy.js';
 import { honeyCooldown, rallyCooldown } from './combat.js';
 import { starPool, starUps, BUFF_KEYS, noBuffs } from './luck.js';
@@ -162,8 +163,12 @@ function validateCheckpoint(c,cp,sites) {
   }
   const ch=c.data.CHAPTERS[cp.chapter-1];
   const buildTime=cp.mode==='endless'?ENDLESS.buildTime:(ch.buildTime??WAVE.build);
-  const countdown=w.next!==null && w.latestIndex>=0 ? ch.countdown : 0;
-  need(num(cp.skippedCountdown) && cp.skippedCountdown<=Math.max(0,countdown-WAVE.autoNext));
+  // 3.2.0 눈보라: the countdown before a late stage's twist wave is the chapter's own plus the breather (sim/omen.js), and the clear-the-field trim
+  // leaves the breather alone, so the bounds below are the old ones plus the breather. A save from before (a countdown of at most the chapter's own)
+  // is inside them: the new countdown is longer, never shorter.
+  const counting=w.next!==null && w.latestIndex>=0;
+  const countdown=counting ? countdownBefore(c,cp.chapter,w.next,cp.mode) : 0, breather=counting ? breatherBefore(c,cp.chapter,w.next,cp.mode) : 0;
+  need(num(cp.skippedCountdown) && cp.skippedCountdown<=Math.max(0,countdown-breather-WAVE.autoNext));
   // A rain earned in the previous chapter's last wave can still be falling when the next chapter opens
   // (it pauses on the clear card and lasts CRATE.rainTime s), so an opening allows that chapter's purse too.
   let purse=crateMaxPurse(c,w.latest,cp.chapter);

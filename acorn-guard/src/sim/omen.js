@@ -1,11 +1,45 @@
-import { OMEN_FX } from '../data/omens.js';
+import { OMEN_FX, TWIST, joinedFx } from '../data/omens.js';
 
 // The 겨울 징조 (data/omens.js) of the stage being played: one frozen row of multipliers, or null (stages 1-8, endless, a test forest whose
 // chapters name none). It is read from the chapter table on every call, so nothing is stored or saved and a reload or a retry
 // answers the same. A leaf module: enemies, combat, economy and the forecast all ask it.
-export function omenFx(c) {
-  const s=c.s;
-  if (s.mode!=='story') return null;
-  const id=c.data.CHAPTERS?.[s.chapter-1]?.omen;
-  return id ? OMEN_FX[id] ?? null : null;
+//
+// 3.2.0 눈보라: from wave TWIST.wave of the stage the row also holds the stage's twist (the chapter's `twist`). `wave` is a global wave index
+// (an animal's own wave, the wave a forecast prices); without it the answer is for the wave being played now (the latest one started), which
+// is what a tower's sight line and the hero's reveal circle need. So a wave-3 animal still on the road when wave 4 starts keeps the
+// opening omen's rules, and the forecast of wave 4 during the breather already prices the twist.
+const FIRSTS = new WeakMap();
+// The global index of the first wave of `chapter` in a wave table (the sum of the earlier stages' lengths, plus one), by prefix sums made once.
+function firstOf(waves, chapter) {
+  let prefix = FIRSTS.get(waves);
+  if (!prefix) {
+    prefix = [1];
+    for (let i = 0; i < waves.length; i++) prefix.push(prefix[i] + waves[i].length);
+    FIRSTS.set(waves, prefix);
+  }
+  return prefix[chapter - 1] ?? 1;
 }
+// The zero-based index of global wave `wave` inside the stage being played (negative before it), or the latest started wave's when omitted.
+export function localWave(c, wave) {
+  if (wave === undefined) return c.s.wave?.latestIndex ?? -1;
+  return c.data.WAVES ? wave - firstOf(c.data.WAVES, c.s.chapter) : -1;
+}
+// Does the stage's twist rule the wave (zero-based index `local` within its stage)?
+export const twistRules = local => local >= TWIST.wave - 1;
+export function omenFx(c, wave) {
+  const s = c.s;
+  if (s.mode !== 'story') return null;
+  const ch = c.data.CHAPTERS?.[s.chapter - 1], id = ch?.omen;
+  if (!id) return null;
+  if (ch.twist && twistRules(localWave(c, wave))) return joinedFx(id, ch.twist);
+  return OMEN_FX[id] ?? null;
+}
+// The seconds of countdown before global wave `next` of stage `chapter`: the chapter's own, plus the breather before the twist's wave in a
+// story stage that has a twist. A checkpoint's validator asks the same with the stage and the wave it names.
+export function countdownBefore(c, chapter, next, mode = c.s.mode) {
+  const ch = c.data.CHAPTERS[chapter - 1], base = ch.countdown;
+  if (mode !== 'story' || !ch.omen || !ch.twist || !c.data.WAVES || next == null) return base;
+  return base + (next - firstOf(c.data.WAVES, chapter) === TWIST.wave - 1 ? TWIST.breather : 0);
+}
+// The breather itself (the seconds the countdown before `next` has beyond the chapter's own), for the clear-the-field trim in waves.js.
+export const breatherBefore = (c, chapter, next, mode) => countdownBefore(c, chapter, next, mode) - c.data.CHAPTERS[chapter - 1].countdown;

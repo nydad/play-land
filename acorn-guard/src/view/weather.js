@@ -2,22 +2,25 @@ import { CHAPTERS } from '../data/chapters.js';
 
 // Snow weather: the stages from 5 on (data/chapters.js) and the endless forest. The hero wears earmuffs in it.
 export const snowing = s => s.mode==='endless' || CHAPTERS[s.chapter-1]?.weather==='snow';
+// 3.2.0 질풍: `fx.mood` (view/mood.js) says how hard the wind blows the flakes sideways (`drift`, m/s) and how much faster they fall (`fall`); the
+// same flakes at the same rate, only their velocity and where they start change (upwind, so the field stays full), so the cost is the same.
 export function emitSnow(fx,s,dt,focus) {
   if (fx.feel.motion<1 || !snowing(s)) return;
+  const wind=fx.mood?.drift ?? 0, fall=fx.mood?.fall ?? 1;
   fx.snowCarry = (fx.snowCarry || 0) + dt * 15;
   while (fx.snowCarry >= 1) {
     fx.snowCarry--;
     fx.particle(
       'snow',
-      focus.x + (Math.random() - 0.5) * 25,
+      focus.x + (Math.random() - 0.5) * 25 - wind * 2,
       3 + Math.random() * 5,
       focus.z + (Math.random() - 0.5) * 23,
-      0.16,
-      -0.8 - Math.random() * 0.7,
+      0.16 + wind,
+      (-0.8 - Math.random() * 0.7) * fall,
       0.08,
       0xfff4f1,
       0.035 + Math.random() * 0.026,
-      4 + Math.random(),
+      (4 + Math.random()) / (wind ? 1.4 : 1),
       0,
     );
   }

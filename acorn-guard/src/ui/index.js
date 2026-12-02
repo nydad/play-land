@@ -2,7 +2,7 @@ import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName} from '../data/enemies.js';
 import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,LEADER_RULES,SURPRISE,TIPS} from '../data/text.js';
-import {AFFIXES,omenOfStage} from '../data/omens.js';
+import {AFFIXES,OMENS,TWIST_NEXT,TWIST_NONE,omenOfStage,twistPhase,twistWords} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
 import {icon} from './icons.js';
@@ -69,7 +69,7 @@ const SKELETON=`
       <label for="ag-map">전체 보기</label>
     </div>
     <div class="ag-streak">
-      <button type="button" class="ag-chip ag-omen" hidden></button>
+      <div class="ag-omens" hidden><button type="button" class="ag-chip ag-omen" hidden></button><button type="button" class="ag-chip ag-omen ag-twist" hidden></button></div>
       <div class="ag-combo" hidden><b></b><span class="ag-multi" hidden></span></div>
       <div class="ag-fever" role="progressbar" aria-label="피버 게이지" aria-valuemin="0" aria-valuemax="100">
         <span class="ag-fever-ring">${icon('fever')}</span><span><b>피버</b><small>${feverFill}</small><span class="ag-meter"><i></i></span></span>
@@ -111,7 +111,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const xpBar=level.querySelector('i'),levelText=level.querySelector('b'),hpBar=barn.querySelector('i'),barnText=barn.querySelector('b'),hpText=barn.querySelector('small');
   const cardWait=find('card-wait');
   const audio=find('audio'),map=find('map'),call=find('call'),preview=find('preview'),boss=find('boss'),ult=find('ult'),combo=find('combo');
-  const buffRow=find('buffs'),omenChip=find('omen');
+  const buffRow=find('buffs'),omenRow=find('omens'),omenChip=find('omen'),twistChip=find('twist');
   const eventBox=find('events'),edge=find('edge'),danger=find('danger'),trayNode=find('tray'),honey=find('honey');
   const rally=find('rally'),log=find('log'),hpMeter=hpBar.parentElement,speed=find('speed'),skills=find('skills'),bottom=find('bottom');
   const context=find('context'),waveHints=makeWaveHints(context,preview,find('lesson'));
@@ -201,7 +201,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const gimmicksSaid=new Set();
   // 3.1.8: the surprises told once to this player in this session (an affix's first appearance, the first wanted elite); not saved.
   const surprisesSaid=new Set();
-  let omenShown='',omenMode=null,omenChapter=0;
+  let omenShown='',twistShown='',omenMode=null,omenChapter=0;
   const bossRule=find('boss-rule');
   const notices=[];
   const state=()=>getSim()?.state || s;
@@ -778,19 +778,38 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const far=!wait && h.logCd<=0 && !h.logPreview;
     skillHud(log,'통나무 굴리기',far?'길가에서':'통나무',h.logCd,h.logCdMax,{wait:far?'길 옆에 서면 쓸 수 있어요':wait});
   }
-  // 3.1.8 the stage's 겨울 징조 as a chip with its icon: its rule is the chip's title and what a tap says.
+  // 3.1.8 the stage's 겨울 징조 as a chip with its icon: its rule is the chip's title and what a tap says. 3.2.0 눈보라: from the countdown before
+  // wave TWIST.wave (live.wave.twist, derived by the sim) a second chip with the twist's rule joins it, and the moment it appears (the breather
+  // before the wave, `twistNext`) says so once in a toast.
+  function chip(node,omen,head) {
+    const words=head+' · '+omen.name+': '+omen.line;
+    node.replaceChildren(art(omen.icon),el('b','',omen.name));
+    node.title=words;node.setAttribute('aria-label',words);
+    node.onclick=()=>enqueue(head+' · '+omen.name,omen.line,omen.icon,'toast',{overModal:true,duration:2800,ttl:3000});
+    visible(node,true);
+  }
   function omenHud(live) {
-    if(live.mode===omenMode && live.chapter===omenChapter) return;
+    const w=live.wave,story=live.mode==='story',ch=story ? CHAPTERS[live.chapter-1] : null;
+    const phase=twistPhase(ch,w),twistId=phase!==TWIST_NONE ? ch.twist : '';
+    if(live.mode===omenMode && live.chapter===omenChapter && twistId===twistShown) return;
     omenMode=live.mode;omenChapter=live.chapter;
-    const omen=live.mode==='story' ? omenOfStage(live.chapter) : null, key=omen?.id ?? '';
-    if(key===omenShown) return;
-    omenShown=key;
-    visible(omenChip,!!omen);
-    if(!omen) {omenChip.replaceChildren();return;}
-    const words='겨울 징조 · '+omen.name+': '+omen.line;
-    omenChip.replaceChildren(art(omen.icon),el('b','',omen.name));
-    omenChip.title=words;omenChip.setAttribute('aria-label',words);
-    omenChip.onclick=()=>enqueue('겨울 징조 · '+omen.name,omen.line,omen.icon,'toast',{overModal:true,duration:2800,ttl:3000});
+    const omen=story ? omenOfStage(live.chapter) : null, key=omen?.id ?? '';
+    if(key!==omenShown) {
+      omenShown=key;
+      if(omen) chip(omenChip,omen,'겨울 징조');
+      else {visible(omenChip,false);omenChip.replaceChildren();}
+    }
+    const twist=omen && twistId && OMENS[twistId] ? {id:twistId,...OMENS[twistId]} : null;
+    if((twist?.id ?? '')!==twistShown) {
+      twistShown=twist?.id ?? '';
+      if(twist) {
+        chip(twistChip,twist,'눈보라');
+        if(phase===TWIST_NEXT) enqueue('눈보라가 거세져요 · '+twist.name,twist.line,twist.icon,'toast',{overModal:true,duration:3600,ttl:4000});
+      } else {visible(twistChip,false);twistChip.replaceChildren();}
+    }
+    visible(omenRow,!!omen);
+    // Two chips in the row: a short landscape screen puts them side by side as icons (style.css, the landscape block).
+    flag(omenRow,'ag-two',!!twist);
   }
   function hud(live,sim) {
     const h=live.hero,w=live.wave;
@@ -817,7 +836,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const tip=live.mode==='story' && (live.phase==='build' || w.nextIn!=null) ? lessons[w.next-1] : '';
     if(clock.due('todo')) {todoLines=sim.todo();clock.ahead('todo',.48);}
     const lines=todoLines.filter(line=>boss.hidden || line!==bossRule.textContent);
-    waveHints.update(w.next,[tip,...lines,...forecastCounters]);
+    // 3.2.0: in the breather before the twist's wave the hint line says what is coming (the toast said it once).
+    const ch=live.mode==='story' ? CHAPTERS[live.chapter-1] : null;
+    const twistLine=twistPhase(ch,w)===TWIST_NEXT && OMENS[ch.twist] ? twistWords(OMENS[ch.twist]) : '';
+    waveHints.update(w.next,[twistLine,tip,...lines,...forecastCounters]);
     skillsHud(live);
     if(!cheerShown && live.towers.some(t=>t.cheered)) {
       cheerShown=true;

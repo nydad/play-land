@@ -46,9 +46,9 @@ function recordKills(c,count,x,z) {
 // Ordinary kill proceeds, before luck and fever. Also used to budget practice purchases.
 export function baseBounty(c,type,wave,elite,coinValue,tier=tierOf(type,c.s.chapter)) {
   const a=ENEMIES[type], stage=c.s.chapter;
-  // 3.1.8 굶주림 and 풍년: the stage's omen pays its animals' kills more (a leader's bounty stays what it was).
+  // 3.1.8 굶주림 and 풍년: the stage's omen pays its animals' kills more (a leader's bounty stays what it was). 3.2.0: the rule of the animal's wave.
   return a.coin*TIERS[tier].coin*(1+COIN.growth*Math.min(wave-1,ENDLESS.maxRewardIndex))*
-    DIFFICULTY[c.s.difficulty].coin*c.data.TUNING.coinMul[stage-1]*coinValue*(elite?WAVE.eliteCoin:1)*(a.boss ? 1 : omenFx(c)?.coin ?? 1);
+    DIFFICULTY[c.s.difficulty].coin*c.data.TUNING.coinMul[stage-1]*coinValue*(elite?WAVE.eliteCoin:1)*(a.boss ? 1 : omenFx(c,wave)?.coin ?? 1);
 }
 export function deaths(c) {
   const s=c.s;
@@ -142,7 +142,7 @@ export function leaks(c) {
       // v3.1.8 굶주림: a leaking animal (not a leader) bites the stage's omen times as hard.
       // v3.1.9 the late stages' bites (late.js LATE.bite): what a leaked animal and a leaked leader cost there.
       const winter=s.mode==='story' && isLate(s.chapter) ? (e.boss ? LATE.bite.leader[e.type] ?? 1 : LATE.bite.animal) : 1;
-      const bite=baseBite*(e.elite?WAVE.eliteBite:1)*(e.boss ? 1 : omenFx(c)?.bite ?? 1)*winter;
+      const bite=baseBite*(e.elite?WAVE.eliteBite:1)*(e.boss ? 1 : omenFx(c,e.wave)?.bite ?? 1)*winter;
       if (bite || e.boss) { bump(s.stats,'leaks'); bump(s.stats.chapterStats,'leaks'); }
       if (bite) {
         const before=s.barn.hp;

@@ -2,7 +2,7 @@
 // barn within `seconds`, before control starts. Chapter 1 sweeps the north lane.
 import { ENEMIES } from './enemies.js';
 import { AUTHORED_STAGES, STORY_STAGES, LATE, setOf, isFinal } from './late.js';
-import { STAGE_OMEN } from './omens.js';
+import { STAGE_OMEN, STAGE_TWIST } from './omens.js';
 const tour = (paths, seconds = 5) => ({ paths, seconds });
 const authored = [
   {
@@ -103,8 +103,9 @@ const FIRST_INTRO = {
 function lateStage(id) {
   const set = authored[setOf(id) - 1], k = id - AUTHORED_STAGES - 1;
   const bosses = LATE.leaders[id] ?? set.bosses ?? [set.boss];
-  // 3.1.8 omen: the stage's 겨울 징조 (data/omens.js), one authored rule that changes how the stage plays.
-  const base = { id, weather: 'snow', unlock: [], newPaths: [], newEnemies: [], bosses, omen: STAGE_OMEN[id],
+  // 3.1.8 omen: the stage's 겨울 징조 (data/omens.js), one authored rule that changes how the stage plays. 3.2.0 twist: the rule that joins
+  // it at wave TWIST.wave (눈보라, after a longer breather).
+  const base = { id, weather: 'snow', unlock: [], newPaths: [], newEnemies: [], bosses, omen: STAGE_OMEN[id], twist: STAGE_TWIST[id],
     gift: LATE.giftBase + LATE.giftStep * (id - AUTHORED_STAGES) };
   if (isFinal(id)) return { ...base, name: '겨울잠 전날 밤',
     intro: '대왕 곰이 겨울잠을 앞두고 마지막으로 찾아와요. 따뜻한 겨울을 보낼 마지막 도토리를 지켜요.',

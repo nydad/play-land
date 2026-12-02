@@ -7,7 +7,7 @@ import { TOWERS } from '../src/data/towers.js';
 import * as rules from '../src/data/constants.js';
 import { PERKS } from '../src/data/perks.js';
 import { AUTHORED_STAGES, LATE, isLate } from '../src/data/late.js';
-import { OMENS, STAGE_OMEN, AFFIX, AFFIXES, AMBUSH, WANTED, SALT } from '../src/data/omens.js';
+import { OMENS, STAGE_OMEN, STAGE_TWIST, TWIST, TILT, SWARM_KIN, TILT_OMENS, AFFIX, AFFIXES, AMBUSH, WANTED, SALT } from '../src/data/omens.js';
 import { ABILITIES, AWAKEN_AT } from '../src/data/abilities.js';
 
 // Only what changes play is bound: stage copy (intro, clear, tour) and the forest props are presentation.
@@ -27,7 +27,11 @@ export function stageDigest(stage,seed,save,waves,tuning,late=LATE) {
   const inputs={stage,seed,waves:waves.slice(0,bound).map(stageWaves=>stageWaves.map(({tip,...wave})=>wave)),tuning:tuningUpTo(tuning,bound),
     chapter:play(CHAPTERS[stage-1]),map:{...MAP,decor:undefined},burrows:BURROW_GROWTH,enemies:ENEMIES,towers:TOWERS,rules,perks:PERKS,
     // 3.2: the colour tiers and armour plates (3.1.6), the awakening table (3.1.5) and the surprises (3.1.8) change play too.
-    tiers:TIERS,lateTiers:LATE_TIERS,plated:PLATED,awaken:{ABILITIES,AWAKEN_AT},surprise:{OMENS,STAGE_OMEN,AFFIX,AFFIXES,AMBUSH,WANTED,SALT},
+    // 3.2.0 눈보라: the four new omens, the twist table and the breather are bound for the late stages only (nothing in stages 1-8 reads them), so
+    // the recorded snapshots of stages 1-8 stay as they were.
+    tiers:TIERS,lateTiers:LATE_TIERS,plated:PLATED,awaken:{ABILITIES,AWAKEN_AT},
+    surprise:{OMENS:isLate(stage) ? OMENS : Object.fromEntries(Object.entries(OMENS).filter(([id])=>!TILT_OMENS.includes(id))),
+      STAGE_OMEN,AFFIX,AFFIXES,AMBUSH,WANTED,SALT,...(isLate(stage) && {twist:{STAGE_TWIST,TWIST,TILT,SWARM_KIN}})},
     // 3.1.9: what a leak costs the barn in the late stages (economy.leaks) sets every late barn value and bites table. It is bound for the late
     // stages only, so retuning it leaves the recorded snapshots of stages 1-8 as they were.
     ...(isLate(stage) && {bite:late.bite}),

@@ -4,6 +4,7 @@ import { windMaterial } from './wind.js';
 
 const TAU = 2*Math.PI;
 const leaves = [0xf6ac26,0xd64423,0xffcf56,0xd96a26];
+const goldLeaves = [0xffd23a,0xf6b823,0xffe27a,0xf0c24a];
 const wrap = (v, width) => v - width * Math.floor(v / width + 0.5);
 
 function meadow(scene, map, store, clock) {
@@ -107,26 +108,30 @@ export class Ambient {
     this.fx.mark(x,.037,z,.47,0x4b382e,.42,0);
   }
   fireflies(x,y,z,t) {
+    // 3.2.0 밤: at night the lamps' fireflies glow bigger and warmer (the same four sprites a lamp always had).
+    const lamp=this.mood?.lamp ?? 0, size=1+1.1*lamp, tint=lamp>.5 ? 0xffb85a : 0xffec77;
     for (let i=0;i<4;i++) {
       const a=t*(.9+.11*i)+i*2.4+x;
       const xx=x+.70*Math.sin(a), yy=y+.33*Math.cos(a*1.6), zz=z+.57*Math.cos(a);
       const pulse=.5+.5*Math.sin(t*3.2+i*2.2);
-      this.fx.glow(xx,yy,zz,.10+.10*pulse,0xffec77,1);
+      this.fx.glow(xx,yy,zz,(.10+.10*pulse)*size,tint,1);
     }
   }
   update(s,t,focus,crowded = false) {
     this.clock.value=t;
     // Wrap in world space, so running under a leaf doesn't drag it with the camera.
+    // 3.2.0 풍년: the same leaves turn gold and grow (a recolour and a scale, no new leaf).
+    const gold=this.mood?.gold ?? 0, grow=1+.45*gold, palette=gold>.5 ? goldLeaves : leaves;
     for (let i=0;i<(crowded ? 20 : 100);i++) {
       const phase=i*2.39996, size=.14+.105*(.5+.5*Math.sin(i*47.7));
       const x=focus.x+wrap(i*13.79+t*.98+.58*Math.sin(t*1.7+phase)-focus.x,25);
       const z=focus.z+wrap(i*i*3.71+t*.31+.47*Math.sin(t*1.2+phase)-focus.z,30);
       const y=4+wrap(i*.83-t*(.62+.08*Math.cos(i)),8);
       const taper=Math.min(1,y*3,(8-y)*2)*size;
-      this.fx.pieces.leaf.add(place(x,y,z,taper,taper,taper,phase+t*1.9,
-        .64*Math.sin(phase+t*2.5),phase+.9*t),leaves[i%leaves.length]);
+      this.fx.pieces.leaf.add(place(x,y,z,taper*grow,taper*grow,taper*grow,phase+t*1.9,
+        .64*Math.sin(phase+t*2.5),phase+.9*t),palette[i%palette.length]);
     }
-    const b=s.barn;
+    const b=s.barn, lamp=this.mood?.lamp ?? 0, rich=this.mood?.rich ?? true;
     this.villager(b.x-2.1,b.z-3.05,.62,t,0x689c8c);
     for (const hut of this.huts) {
       if (!hut.record.rig.root.visible) continue;
@@ -136,9 +141,13 @@ export class Ambient {
     for(let i=0;i<4;i++) {
       const a=i*Math.PI/2-.42;
       this.fireflies(b.x+2.92*Math.sin(a),1.96,b.z+2.92*Math.cos(a),t+i);
+      // 3.2.0 밤: a warm halo round each barn lamp (the festival's glow, on the stages that are dark; not on the phone tier).
+      if (lamp>.02 && rich) this.fx.glow(b.x+2.92*Math.sin(a),1.96,b.z+2.92*Math.cos(a),.62*lamp+.05*Math.sin(t*2+i),0xffa850);
     }
-    for (const p of this.terrain.lanterns) if (p.record.rig.root.visible)
+    for (const p of this.terrain.lanterns) if (p.record.rig.root.visible) {
       this.fireflies(p.d.x,1.65*p.scale.y,p.d.z,t);
+      if (lamp>.02 && rich) this.fx.glow(p.d.x,1.55*p.scale.y,p.d.z,.5*lamp,0xffa850);
+    }
     const c=this.chimney.position;
     for(let i=0;i<6;i++) {
       const u=(t*.49+i/6)%1;

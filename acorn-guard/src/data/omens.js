@@ -3,6 +3,7 @@
 // sim/world.js mix(), never from the run's random stream, so a retry or a reloaded save replays the same stage.
 //
 //   겨울 징조 (OMENS, STAGE_OMEN): one authored rule per stage, in the briefing and as a HUD chip.
+//   눈보라 (TWIST, STAGE_TWIST): 3.2.0, a second authored rule that joins the first at wave TWIST.wave, after a longer breather.
 //   정예 특성 (AFFIXES, AFFIX): a coloured aura and icon on about one crowned elite in two.
 //   매복 (AMBUSH): a telegraphed burst from the quietest road's burrow, taken from the wave's own schedule.
 //   현상수배 (WANTED): one planned crown in waves 3 and 5 pays an acorn rain when it falls early on its road.
@@ -14,8 +15,28 @@ import { AUTHORED_STAGES } from './late.js';
 // The first stage that has any of it (the late stages 9-20); endless and stages 1-8 stay as they were.
 export const SURPRISE_FROM = AUTHORED_STAGES + 1;
 
-// A rule is a bundle of multipliers (1 = no change). armor: extra armour by species. All of them apply to the animals, never to a
-// boss (a leader keeps its own pace, bite and bounty).
+// 3.2.0 눈보라 (docs/GAME.md, "a late stage in four beats"): waves 1-3 of a late stage play under its opening omen, a breather (the countdown
+// before wave `wave` is `breather` s longer; an early call still pays its bonus for the seconds it skips) announces the twist, and waves
+// `wave`-6 play under the opening plus the twist. The twist is one of the omens below, picked per stage by STAGE_TWIST. It is a pure
+// function of the stage and the wave index (sim/omen.js), so a save needs nothing new. `blend` is the view's: seconds a rule's look takes to
+// come in or go out. First pass: the full balance pass tunes the numbers.
+export const TWIST = Object.freeze({ wave: 4, breather: 12, blend: 2 });
+// 3.2.0 the four new rules (first pass). They are numbers on the animals, never on a leader.
+//   skyHp     하늘 안개: every animal that takes to the air (data/enemies.js flies(): crows, butterflies, gliders, a caterpillar and its
+//             butterflies) has this much of its health.
+//   ironArmor 철갑 눈: every animal that already has armour (its species', an armoured variant's plates, a burrow guard's) has this many
+//             points more.
+//   swarmHp / bigHp 떼 지은 밤: the swarm animals (SWARM_KIN) have `swarmHp` of their health, the big ones (a species of bigFrom health or
+//             more: snail, beetle, hedgehog) `bigHp`.
+//   meltRate / meltAfter 녹는 길: an animal not hit for `meltAfter` s heals `meltRate` of its health a second (the red-tier path, enemies.js).
+export const TILT = Object.freeze({ skyHp: 1.4, ironArmor: 4, swarmHp: 1.35, bigHp: 0.9, bigFrom: 90, meltRate: 0.01, meltAfter: 2 });
+// The small bodies of 떼 지은 밤: the fodder and the soldier ants that replace part of the ant files (data/waves.js SQUADS).
+export const SWARM_KIN = Object.freeze(['mouse', 'ant', 'soldierAnt']);
+
+// A rule is a bundle of multipliers (1 = no change). armor: extra armour by species. hpBy: health multipliers by class (fly, swarm,
+// big), read after the story health cap so the small bodies feel them; armorBy: extra armour by class (armored); regen: the share of its
+// health an animal not hit for TILT.meltAfter s heals each second. All of them apply to the animals, never to a boss (a leader keeps
+// its own pace, bite and bounty).
 const RULES = Object.freeze({
   gale: Object.freeze({ speed: 1.1 }),
   hoarfrost: Object.freeze({ armor: Object.freeze({ mouse: 3, ant: 3 }) }),
@@ -23,6 +44,10 @@ const RULES = Object.freeze({
   iceroad: Object.freeze({ frost: 0.6 }),
   night: Object.freeze({ range: 0.9, reveal: 2 }),
   harvest: Object.freeze({ coin: 1.25, hp: 1.1 }),
+  skyfog: Object.freeze({ hpBy: Object.freeze({ fly: TILT.skyHp }) }),
+  ironsnow: Object.freeze({ armorBy: Object.freeze({ armored: TILT.ironArmor }) }),
+  swarmnight: Object.freeze({ hpBy: Object.freeze({ swarm: TILT.swarmHp, big: TILT.bigHp }) }),
+  meltroad: Object.freeze({ regen: TILT.meltRate }),
 });
 // id → { name, icon, line, rules: [rule ids] }. `icon` names an art in ui/icons.js; `line` is the one-line rule the briefing
 // and the HUD chip say.
@@ -33,8 +58,15 @@ export const OMENS = Object.freeze({
   iceroad: Object.freeze({ name: '얼음 길', icon: 'omenIce', line: '느려짐과 얼음이 40% 덜 들어요', rules: Object.freeze(['iceroad']) }),
   night: Object.freeze({ name: '밤', icon: 'omenNight', line: '초소 사거리 −10% · 대장이 드러내는 반경 2배', rules: Object.freeze(['night']) }),
   harvest: Object.freeze({ name: '풍년', icon: 'omenHarvest', line: '처치 도토리 +25% · 동물 체력 +10%', rules: Object.freeze(['harvest']) }),
+  // 3.2.0 the four role-tilting rules (TILT): they open no stage; they are the twists (STAGE_TWIST) that change which tower shines.
+  skyfog: Object.freeze({ name: '하늘 안개', icon: 'omenSky', line: '날짐승 체력 +' + Math.round((TILT.skyHp - 1) * 100) + '%', rules: Object.freeze(['skyfog']) }),
+  ironsnow: Object.freeze({ name: '철갑 눈', icon: 'omenIron', line: '갑옷 동물 갑옷 +' + TILT.ironArmor + ' · 방어↓가 빛나요', rules: Object.freeze(['ironsnow']) }),
+  swarmnight: Object.freeze({ name: '떼 지은 밤', icon: 'omenSwarm', line: '작은 무리가 단단해져요 · 범위 공격으로', rules: Object.freeze(['swarmnight']) }),
+  meltroad: Object.freeze({ name: '녹는 길', icon: 'omenMelt', line: '가만두면 체력이 차요 · 쉬지 말고 때려요', rules: Object.freeze(['meltroad']) }),
   lastwinter: Object.freeze({ name: '마지막 겨울', icon: 'omenLast', line: '질풍과 굶주림이 함께 와요 · 동물이 10% 빠르고 샌 동물이 1.2배 물어요', rules: Object.freeze(['gale', 'famine']) }),
 });
+// The omens 3.2.0 added (the digest of stages 1-8 does not bind them: nothing there reads them).
+export const TILT_OMENS = Object.freeze(['skyfog', 'ironsnow', 'swarmnight', 'meltroad']);
 // Which omen each late stage opens with, authored so the repeats of a wave set differ: stages 9/12/15/18 replay set 5, 10/13/16/19
 // set 6 and 11/14/17 set 7, and no two stages of a set (or next to each other) share one. 얼음 길 stays out of the silver stages
 // (13-16: silver already halves the slows) and 풍년 opens stage 9, the gentlest. Stage 20 is the last winter.
@@ -42,16 +74,86 @@ export const STAGE_OMEN = Object.freeze({
   9: 'harvest', 10: 'gale', 11: 'iceroad', 12: 'hoarfrost', 13: 'night', 14: 'famine',
   15: 'gale', 16: 'hoarfrost', 17: 'night', 18: 'iceroad', 19: 'harvest', 20: 'lastwinter',
 });
-const NEUTRAL = Object.freeze({ speed: 1, bite: 1, coin: 1, frost: 1, range: 1, reveal: 1, hp: 1, armor: null });
-// The merged multipliers of an omen (two rules multiply), precomputed so the sim reads one frozen row.
-export const OMEN_FX = Object.freeze(Object.fromEntries(Object.entries(OMENS).map(([id, omen]) => {
+// 3.2.0 눈보라: which omen joins each late stage at wave TWIST.wave. Authored to tilt the stage against its opening (the twist swaps which
+// tower shines) and to fit what waves 4-6 of its wave set bring (data/waves.js: set 5 = stages 9/12/15/18 is swarm-heavy, set 6 =
+// 10/13/16/19 has the crows, set 7 = 11/14/17 is armour and big bodies). Rules: no stage's twist is its own omen (nor the last winter, which only
+// stage 20 opens with), neighbours differ, and so do the stages of one wave set; 얼음 길 stays out of the silver stages 13-16, as it does
+// as an opening. Every one of the ten omens that can twist is used at least once.
+//    9 풍년 → 떼 지은 밤   fat singles that pay well, then the small ones harden: area fire over the single hitter (set 5 is 26% swarm)
+//   10 질풍 → 녹는 길     fast animals that also mend when left alone: slows and traps hold them in the fire, which must not pause
+//   11 얼음 길 → 서릿발   slows weak, then the small ones armoured: shred and area over the sling
+//   12 서릿발 → 얼음 길   armour on the small ones, then no help from ice: raw damage carries the board
+//   13 밤 → 풍년          the silver re-tint, a dim map, then a richer and tougher second half: more acorns to rebuild with
+//   14 굶주림 → 철갑 눈   leaks cost more and the armoured ones are plated again: shred (set 7 is 75% armour)
+//   15 질풍 → 밤          fast animals, then a dim map: reach matters, the hero's reveal circle doubles
+//   16 서릿발 → 하늘 안개 armour on the ground, then the crows toughen (set 6 is 22% fliers): anti-air
+//   17 밤 → 녹는 길       a dim map, then the red-eyed healing: burst and focus fire
+//   18 얼음 길 → 굶주림   no slows to lean on, and a leak bites 20% harder
+//   19 풍년 → 질풍        the richest stage, then the fastest
+//   20 마지막 겨울 → 떼 지은 밤  the bear's twenty ants a call are swarm animals: the last stage ends on area fire
+export const STAGE_TWIST = Object.freeze({
+  9: 'swarmnight', 10: 'meltroad', 11: 'hoarfrost', 12: 'iceroad', 13: 'harvest', 14: 'ironsnow',
+  15: 'night', 16: 'skyfog', 17: 'meltroad', 18: 'famine', 19: 'gale', 20: 'swarmnight',
+});
+const NEUTRAL = Object.freeze({ speed: 1, bite: 1, coin: 1, frost: 1, range: 1, reveal: 1, hp: 1, armor: null, hpBy: null, armorBy: null, regen: 0 });
+// The merged rows of a list of rules (two rules multiply or add), precomputed so the sim reads one frozen row.
+function merge(id, rules) {
   const fx = { ...NEUTRAL };
-  for (const rule of omen.rules) {
-    for (const [key, value] of Object.entries(RULES[rule])) fx[key] = key === 'armor' ? { ...(fx.armor ?? {}), ...value } : fx[key] * value;
+  for (const rule of rules) {
+    for (const [key, value] of Object.entries(RULES[rule])) {
+      if (key === 'armor' || key === 'armorBy' || key === 'hpBy') {
+        const into = fx[key] = { ...(fx[key] ?? {}) };
+        for (const [name, n] of Object.entries(value)) into[name] = key === 'hpBy' ? (into[name] ?? 1) * n : (into[name] ?? 0) + n;
+      } else if (key === 'regen') fx.regen = Math.max(fx.regen, value);
+      else fx[key] *= value;
+    }
   }
-  return [id, Object.freeze({ id, ...fx })];
-})));
+  for (const key of ['armor', 'armorBy', 'hpBy']) if (fx[key]) Object.freeze(fx[key]);
+  return Object.freeze({ id, ...fx });
+}
+export const OMEN_FX = Object.freeze(Object.fromEntries(Object.entries(OMENS).map(([id, omen]) => [id, merge(id, omen.rules)])));
+// The rows of a stage's opening omen with its twist joined in ("harvest+swarmnight"), made once per pair.
+const JOINED = new Map();
+export function joinedFx(omenId, twistId) {
+  if (!twistId || !OMENS[twistId]) return OMEN_FX[omenId] ?? null;
+  if (!OMENS[omenId]) return null;
+  const key = omenId + '+' + twistId;
+  let fx = JOINED.get(key);
+  if (!fx) JOINED.set(key, fx = merge(key, [...OMENS[omenId].rules, ...OMENS[twistId].rules]));
+  return fx;
+}
 export const omenOfStage = stage => OMENS[STAGE_OMEN[stage]] ? { id: STAGE_OMEN[stage], ...OMENS[STAGE_OMEN[stage]] } : null;
+export const twistOfStage = stage => OMENS[STAGE_TWIST[stage]] ? { id: STAGE_TWIST[stage], ...OMENS[STAGE_TWIST[stage]] } : null;
+// Where a stage's twist stands, read from the stage's row and its wave record alone (so a reload, a retry and a save from before 3.2.0 all say the
+// same, and the state carries nothing for it): TWIST_NONE before the countdown that precedes its wave, TWIST_NEXT during that countdown (the
+// breather: announced, the rules not yet ruling) and TWIST_ON from the moment its wave has started to the end of the stage. `latestIndex` is the
+// zero-based index of the latest wave started in the stage (-1 before the first), so the wave to come is `latestIndex + 1`.
+export const TWIST_NONE = 0, TWIST_NEXT = 1, TWIST_ON = 2;
+export function twistPhase(ch, w) {
+  if (!ch?.omen || !ch.twist || !w) return TWIST_NONE;
+  const latest = w.latestIndex ?? -1;
+  if (latest >= TWIST.wave - 1) return TWIST_ON;
+  return w.next != null && w.nextIn != null && latest + 1 === TWIST.wave - 1 ? TWIST_NEXT : TWIST_NONE;
+}
+// The announcement of a twist (the toast, the hint line and the chip's words): "눈보라가 거세져요 · 하늘 안개: 날짐승 체력 +40%".
+export const twistWords = twist => '눈보라가 거세져요 · ' + twist.name + ': ' + twist.line;
+
+// The classes a rule can name. A body of species `type` is: a flier (flies()), swarm kin, big (a non-leader, non-event animal of
+// TILT.bigFrom health or more: the golden toad runs past the rules), and armoured when it has armour before any omen: its species',
+// its armoured variant's plates and a burrow guard's (`armour`, the sum the caller already holds).
+export const isBig = type => !ENEMIES[type].boss && !ENEMIES[type].traits.includes('event') && ENEMIES[type].hp >= TILT.bigFrom;
+// The health multiplier of a fx row's classes for one species (1 without hpBy). The row's flat `hp` is applied by the caller.
+export function classHp(fx, type) {
+  const by = fx?.hpBy;
+  if (!by) return 1;
+  let mul = 1;
+  if (by.fly && flies(type)) mul *= by.fly;
+  if (by.swarm && SWARM_KIN.includes(type)) mul *= by.swarm;
+  if (by.big && isBig(type)) mul *= by.big;
+  return mul;
+}
+// The extra armour a fx row gives a body of species `type` whose armour before any omen is `armour`.
+export const omenArmor = (fx, type, armour) => (fx?.armor?.[type] ?? 0) + (fx?.armorBy?.armored && armour > 0 ? fx.armorBy.armored : 0);
 
 // 정예 특성: a crowned elite (a planned champion) of stage SURPRISE_FROM on wears one with probability `share`. `icon` names an art
 // in ui/icons.js, `color` the aura ring, the icon's tint and the forecast chip. The rows list their own numbers.

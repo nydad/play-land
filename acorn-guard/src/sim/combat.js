@@ -93,7 +93,7 @@ const slowFor=(e,amount)=>e.boss?amount*STATUS.bossSlow:amount;
 // m.stopT counts the stop's elapsed seconds in moveEnemies (not the tick counter, which saturates).
 // v2.1 blue tier: freezes and stuns last TIER_TRAIT.frostResist as long (slows are cut where they apply); v3.1.6 silver: half as long.
 // v3.1.8 얼음 길: on top of it, the stage's omen cuts an animal's freezes and stuns too (a boss has its own rules).
-export const frostResist=(e,c)=>frostResistOf(TIERS[e.tier??0].trait)*(c && !e.boss ? omenFx(c)?.frost ?? 1 : 1);
+export const frostResist=(e,c)=>frostResistOf(TIERS[e.tier??0].trait)*(c && !e.boss ? omenFx(c,e.wave)?.frost ?? 1 : 1);
 export function stopFor(c,e,m,duration) {
   if ((!e.frozen && !e.stunned) || !Number.isFinite(m.stopT)) m.stopT=0;
   return Math.max(0,duration-m.stopT);

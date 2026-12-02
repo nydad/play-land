@@ -92,6 +92,7 @@ const SKELETON=`
 <div class="ag-band">
   <div class="ag-boss" hidden><span class="ag-boss-art"></span><b></b><em></em><span class="ag-meter"><i></i></span><strong class="ag-boss-rule" role="alert"></strong><small class="ag-boss-roar" hidden></small></div>
   <div class="ag-notice-slot">
+    <div class="ag-leaders" role="group" aria-label="대장" hidden>${'<div class="ag-leader" hidden><span class="ag-leader-art"></span><b></b><em role="status"></em><span class="ag-meter"><i></i></span></div>'.repeat(3)}</div>
     <div class="ag-events" role="status" hidden><span></span><div><b></b><small></small></div></div>
   </div>
   <div class="ag-wave-row">
@@ -116,7 +117,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const rally=find('rally'),log=find('log'),hpMeter=hpBar.parentElement,speed=find('speed'),skills=find('skills'),bottom=find('bottom');
   const context=find('context'),waveHints=makeWaveHints(context,preview,find('lesson'));
   const eventArt=eventBox.firstChild,eventTitle=eventBox.querySelector('b'),eventDesc=eventBox.querySelector('small');
-  const bossHud=makeBossHud(boss,find('boss-hp'));
+  const leaderList=find('leaders'),bossHud=makeBossHud(boss,find('boss-hp'),leaderList);
   // v3.1.2: which look each stopped tower wears (the bubble and the minimap use it), fed by the same events as the view's.
   const disableBook=new DisableBook();
   const drawMap=makeMap(map.querySelector('canvas'),disableBook),world=makeWorld(find('world'),trayNode,find('safe'),worldToScreen,disableBook);
@@ -178,6 +179,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     flag(root,'ag-boss-visible',!boss.hidden);
     flag(game,'ag-reel-visible',!starReels.node.hidden);
     flag(band,'ag-has-event',!eventBox.hidden);
+    flag(band,'ag-has-leaders',!leaderList.hidden && !game.inert && !game.hidden);
     flag(band,'ag-tray-up',trayNode.classList.contains('open'));
     flag(band,'ag-hint-open',context.getAttribute('aria-expanded')==='true');
     flag(waveRow,'ag-has-call',!call.hidden);
@@ -614,7 +616,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         luck.sync(live.fever);
         break;
 
+      // 3.2.0 round 2: a leader that falls or reaches the barn keeps its row a moment, with the word for it (boss-hud.js).
+      case 'kill':if(e.boss && !e.decoy) bossHud.end(e.id,'down');break;
       case 'leak':case 'bossLeak': {
+        if(e.type==='bossLeak') bossHud.end(e.id,'leak');
         const enemy=ENEMIES[e.enemy];
         if(e.type==='leak' || e.enemy==='bear') screens.recordLeak(e.enemy);
         // A boss bite also emits an ordinary leak. Give the impact one caption and one pulse.
@@ -876,7 +881,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     notifications();
     if(blocked) {
       if (!paused && live.phase==='chapterIntro' && sceneChanged) {
-        if (refresh) {recommended=sim.recommendPlotId();onRecommend?.(recommended);world.refresh(live,sim,recommended,overview);drawMap(live);}
+        if (refresh) {recommended=sim.recommendPlotId();onRecommend?.(recommended);world.refresh(live,sim,recommended,overview,bossHud.order);drawMap(live);}
         world.position();
       }
       starReels.sync(dt);slot.sync(dt);return;
@@ -909,7 +914,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         moveSkills(()=>tray.refresh(live,sim,site));
       else tray.refresh(live,sim,site);
     }
-    if(clock.due('world')) {world.refresh(live,sim,recommended,overview);clock.book('world',.06);}
+    if(clock.due('world')) {world.refresh(live,sim,recommended,overview,bossHud.order);clock.book('world',.06);}
     if(clock.due('map')) {drawMap(live);clock.book('map',.09,smallMap.matches ? .24 : .12);}
     starReels.sync(dt);slot.sync(dt);world.position();
   }

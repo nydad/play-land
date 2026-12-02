@@ -266,7 +266,7 @@ register('data:text/javascript,' + encodeURIComponent(`export async function loa
   if (url.endsWith('.css')) return { format: 'module', source: '', shortCircuit: true };
   return next(url, context);
 }`));
-const { makeMap, markRadius } = await import('../src/ui/world.js');
+const { makeMap, markRadius, leaderPointers, LEADER_PINS } = await import('../src/ui/world.js');
 
 // A canvas context that remembers what was painted, in order: each fill or stroke with the circles of its path, the style
 // and the line width. Anything else it is asked to do is a no-op.
@@ -349,4 +349,26 @@ test('the roar toast of a stun boss names its colour and, once the horn is unloc
     assert.ok(late.startsWith(early) && late.endsWith('응원 나팔은 모두 깨워요'), id + ': the horn hint follows once it is unlocked');
   }
   assert.ok(!stunBoss('moleking') && !stunBoss('frostfox'), 'a burier has no roar toast of this kind');
+});
+
+// ---- 3.2.0 round 2: the pointers of leaders that are off the screen ----
+test('an off-screen leader\'s pointer: its colour and health, the first three of the HUD\'s order, none in the overview, none for a leader that is gone', () => {
+  const pool = Array.from({ length: LEADER_PINS }, () => ({ obj: null, art: '', leader: true, frac: 1, color: '' }));
+  const enemies = [10, 11, 12, 13, 14].map(id => ({ id, boss: true, x: id, z: 0 }));
+  const order = [{ id: 12, type: 'antking', frac: 0.4 }, { id: 404, type: 'bear', frac: 1 }, { id: 10, type: 'owl', frac: 0.9 },
+    { id: 11, type: 'boar', frac: 0.2 }, { id: 13, type: 'moleking', frac: 1 }];
+  assert.equal(LEADER_PINS, 3);
+  // the first three of the order that have a body on the field (a record whose body is gone is skipped), each in its own colour, with its health
+  const n = leaderPointers(enemies, order, false, pool);
+  assert.equal(n, 3);
+  assert.deepEqual(pool.slice(0, n).map(t => [t.obj.id, t.art, t.frac, t.color]),
+    [[12, 'antking', 0.4, '#8be04a'], [10, 'owl', 0.9, '#6f6cff'], [11, 'boar', 0.2, '#ff9a3c']]);
+  // the overview shows the whole forest: none
+  assert.equal(leaderPointers(enemies, order, true, pool), 0);
+  // no order, or an order of leaders that are gone
+  assert.equal(leaderPointers(enemies, null, false, pool), 0);
+  assert.equal(leaderPointers(enemies, [{ id: 404, type: 'bear', frac: 1 }], false, pool), 0);
+  // fewer than three alive: only those
+  assert.equal(leaderPointers(enemies, [{ id: 11, type: 'boar', frac: 0.2 }], false, pool), 1);
+  assert.equal(pool[0].obj.id, 11);
 });

@@ -1,6 +1,7 @@
 import { FEEL, NUMBER_STYLE, SYNERGY_HIT } from './feel.js';
 import { GLYPH, GlyphAtlas, GlyphQuads } from './glyphs.js';
 import { isSynergy, strongerStyle, strongerSyn } from './number-style.js';
+import { compact } from '../data/units.js';
 
 // A hit a pairing made stronger says which one: 감전 (wet + lightning), 깨짐 (frozen + cannon), 방어↓ (shredded armour), 약점 (flipped).
 // 3.2.0: a crit keeps the word too (number-style.js).
@@ -161,9 +162,10 @@ export class Numbers {
     n.size = size; n.shown = shown; n.lastStyle = n.style; n.lastSyn = n.syn;
     n.lastResist = n.resist; n.lastBlocked = n.blocked; n.version = this.atlas.version;
     // ⊘: this kind of attack barely works on that body (it was ▼, which read like 방어↓); the shield: armour took a real share.
+    // 3.2.0: a count of damage of 10,000 or more reads in Korean units ('치명! 6만', '불씨 1.2만': data/units.js); a bite, an acorn amount and a level keep theirs.
     let text = (n.resist ? '⊘ ' : n.blocked ? '\u{1F6E1}\uFE0E ' : '') +
       (n.style === 'crit' ? '치명! ' + (n.syn === null ? '' : SYNERGY_HIT[n.syn].word) : n.style === 'gold' ? '+' : n.style === 'burn' ? '불씨 ' :
-        SYNERGY_HIT[n.style]?.word ?? '') + shown;
+        SYNERGY_HIT[n.style]?.word ?? '') + (n.damage && n.style !== 'bite' ? compact(shown) : shown);
     if (n.style === 'multi') text = '×' + shown + '!';
     if (n.style === 'bite') text = '곳간 −' + shown;
     if (upgrade) text = 'Lv ' + shown + '!';

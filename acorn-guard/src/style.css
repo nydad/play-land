@@ -269,6 +269,79 @@ html, body {
 .ag-boss-hp.ag-sprint, .ag-boss.ag-sprint {color:#7a4a00;}
 .ag-boss-hp.ag-sprint small {font-weight:700;}
 .ag-boss-hp.ag-sprint .ag-meter > i, .ag-boss.ag-sprint .ag-meter > i {background:#f2b02e;}
+/* 3.2.0 round 2: a row for each leader alive (ui/boss-hud.js), above the notice in the band's notice slot. The row on top (the one being fought) wears a frame in
+   its colour and a taller bar; the others are thin. The row's bar has the same lines and road marker as the pill's. A leader that has fallen or reached the barn
+   keeps its row greyed for a moment (.ag-fell, .ag-leak). Static: no animation, so the lean look and reduced motion need no case of their own. */
+.ag-notice-slot {display:flex; flex-direction:column; align-items:center; gap:3px;}
+.ag-leaders {display:grid; gap:2px; width:236px; max-width:100%;}
+.ag-game:is([inert],[hidden]) ~ .ag-band .ag-leaders {display:none;}
+.ag-leader {--leader:#ffd54a; display:grid; grid-template-columns:auto minmax(0,auto) minmax(28px,1fr) auto; align-items:center; column-gap:4px;
+  min-height:20px; padding:1px 7px 1px 3px; border:2px solid var(--ink); border-left:5px solid var(--leader); border-radius:12px; background:var(--paper);
+  box-shadow:0 2px 0 #805a35; color:#83382a; font-size:11px; line-height:1.1;}
+.ag-leader > * {grid-row:1;}
+.ag-leader-art {grid-column:1;}
+.ag-leader-art .ag-icon {display:block; width:16px; height:16px;}
+.ag-leader b {grid-column:2; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.ag-leader em {grid-column:4; font-style:normal; font-weight:700; white-space:nowrap;}
+.ag-leader em:empty {display:none;}
+.ag-leader .ag-meter {grid-column:3; position:relative; overflow:visible; height:5px; min-width:0;}
+.ag-leader .ag-meter > i {border-radius:inherit; background:#ec745b;}
+.ag-leader.ag-lead {min-height:28px; padding-block:2px; font-size:13px; box-shadow:0 0 0 2px var(--leader), 0 3px 0 #805a35;}
+.ag-leader.ag-lead .ag-leader-art .ag-icon {width:23px; height:23px;}
+.ag-leader.ag-lead .ag-meter {height:8px;}
+.ag-leader.ag-lead .ag-road-mark {top:-2px; height:12px;}
+.ag-leader.ag-sprint {color:#7a4a00;}
+.ag-leader.ag-sprint .ag-meter > i {background:#f2b02e;}
+.ag-leader:is(.ag-fell,.ag-leak) {background:#efe3cf; color:#6a5545;}
+.ag-leader:is(.ag-fell,.ag-leak) .ag-leader-art {filter:grayscale(1) opacity(.7);}
+.ag-leader.ag-leak em {color:#b2412b;}
+.ag-leader:is(.ag-fell,.ag-leak) :is(.ag-notch,.ag-road-mark) {display:none;}
+.ag-leader.ag-fell .ag-meter {display:none;}
+/* A short landscape screen has the band 100 to 125 px tall for the notice and the forecast beside it: the rows are thinner (three of them and a notice fit). */
+@media (max-height:500px) and (orientation:landscape) {
+  .ag-leaders {gap:1px;}
+  .ag-leader {min-height:17px; padding-block:0; font-size:10.5px; border-width:1.5px; border-left-width:4px;}
+  .ag-leader-art .ag-icon {width:13px; height:13px;}
+  .ag-leader.ag-lead {min-height:22px; font-size:12px; padding-block:1px;}
+  .ag-leader.ag-lead .ag-leader-art .ag-icon {width:18px; height:18px;}
+  .ag-leader.ag-lead .ag-meter {height:7px;}
+  .ag-leader.ag-lead .ag-road-mark {height:11px;}
+}
+/* 3.2.0 round 2, a short screen no wider than 600 px (568x320): the omens, the combo, the fever and the buff chips stand in one column at the top left (the
+   chips from y 123), so the band must end above it. A row of leaders is 55 to 70 px tall, and the forecast under it ended 45 px lower: the rows and the
+   pill hid half of a chip. The band (flagged ag-has-leaders by ui/index.js while the rows show) is a grid: the warning card has its line, then the rows in
+   a column of 200 px and the notice (or, with no notice, the forecast, shown as its label as it is beside a notice) in the column beside them. The rows
+   are thinner (15 px, the one on top 20 px; only the top one keeps its face), so a band of three rows, a card and the notice ends at about y 115 (no card).
+   A tapped forecast (ag-hint-open) is the whole panel, as wide as the band: the rows give way while it is open. */
+@media (max-height:500px) and (orientation:landscape) and (max-width:600px) {
+  #ui .ag-band.ag-has-leaders:not(.ag-hint-open) {display:grid; grid-template-columns:200px minmax(0,auto); justify-content:center; justify-items:center; align-items:start; gap:3px 4px;}
+  .ag-band.ag-has-leaders:not(.ag-hint-open) .ag-notice-slot {display:contents;}
+  .ag-band.ag-has-leaders:not(.ag-hint-open) .ag-boss {grid-column:1/-1;}
+  .ag-band.ag-has-leaders:not(.ag-hint-open) .ag-leaders {grid-column:1; width:100%;}
+  .ag-band.ag-has-leaders:not(.ag-hint-open) :is(.ag-events,.ag-wave-row) {grid-column:2; width:auto; max-width:100%; margin:0; min-width:0;}
+  .ag-band.ag-has-leaders.ag-has-event:not(.ag-hint-open) .ag-wave-row {display:none;}
+  /* A tapped forecast lists the roads in a panel as wide as the band (as it did before the rows): rows over it would end below the chips, so the rows
+     give way for the few seconds (6) the player reads it. */
+  .ag-band.ag-has-leaders.ag-hint-open .ag-notice-slot {display:contents;}
+  .ag-band.ag-has-leaders.ag-hint-open .ag-leaders {display:none;}
+  .ag-band.ag-has-leaders:not(.ag-hint-open) .ag-forecast-threats {display:none;}
+  .ag-band.ag-has-leaders:not(.ag-hint-open) .ag-context[aria-expanded] .ag-forecast-art {display:none;}
+  /* The forecast keeps its label and its hint under the rows only as far as the band's height allows: with a label, the hint line (it only rotates tips) waits for a tap. */
+  .ag-band.ag-has-leaders:not(.ag-hint-open) .ag-preview:not([hidden]) ~ .ag-lesson {display:none;}
+  /* The notice beside the rows has 228 px (a fever's two lines were three at 14 px): it is set smaller while the rows show. */
+  .ag-band.ag-has-leaders:not(.ag-hint-open) .ag-events {gap:4px; padding:2px 7px; font-size:12px; line-height:1.15;}
+  .ag-band.ag-has-leaders:not(.ag-hint-open) .ag-events[data-kind] {font-size:12px;}
+  .ag-band.ag-has-leaders:not(.ag-hint-open) .ag-events small {font-size:11px;}
+  .ag-band.ag-has-leaders:not(.ag-hint-open) .ag-events .ag-icon {width:20px; height:20px;}
+  .ag-leaders {gap:1px;}
+  .ag-leader {min-height:15px; padding:0 6px 0 3px; font-size:10px; line-height:1.05; column-gap:3px; border-width:1.5px; border-left-width:4px;}
+  .ag-leader:not(.ag-lead) .ag-leader-art {display:none;}
+  .ag-leader .ag-meter {height:4px;}
+  .ag-leader.ag-lead {min-height:20px; padding-block:0; font-size:11.5px;}
+  .ag-leader.ag-lead .ag-leader-art .ag-icon {width:15px; height:15px;}
+  .ag-leader.ag-lead .ag-meter {height:6px;}
+  .ag-leader.ag-lead .ag-road-mark {top:-2px; height:10px;}
+}
 .ag-streak { position:absolute; top:95px; left:0; display:grid; justify-items:start; gap:4px; }
 .ag-combo { position:static; gap:4px; padding:3px 8px; background:var(--gold); font-size:16px; }
 .ag-fever { display:flex; align-items:center; gap:3px; padding:2px 5px 2px 2px; border:2px solid var(--ink);
@@ -330,6 +403,15 @@ html, body {
 .ag-pin > i { position: absolute; top: -5px; left: 0; width: 22px; height: 10px; transform-origin: 0 50%; }
 .ag-pin > i::after { content:''; position:absolute; right:0; border-left: 10px solid var(--ink); border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
 .ag-pin.danger > span { background: #ffb89a; }
+/* 3.2.0 round 2: an off-screen leader's pointer (ui/world.js): its face inside a ring in its own colour that is as full as its health, and an arrow in that colour.
+   It takes a tap and does nothing with it (data-widget: the joystick does not start under it). */
+.ag-pin.leader {pointer-events:auto; --leader:#ffd54a; --hp:100;}
+.ag-pin.leader > span {left:-19px; top:-19px; width:38px; height:38px; border-width:2px; box-sizing:border-box; padding:0;
+  background:conic-gradient(var(--leader) calc(var(--hp) * 1%), #4a382c 0);}
+.ag-pin.leader .ag-icon {width:28px; height:28px; border-radius:50%; background:#fff0bf;}
+.ag-pin.leader > i {width:28px;}
+.ag-pin.leader > i::before {content:''; position:absolute; right:-2px; top:-2px; border-left:15px solid var(--ink); border-top:7px solid transparent; border-bottom:7px solid transparent;}
+.ag-pin.leader > i::after {right:1px; top:0; border-left:11px solid var(--leader); border-top:5px solid transparent; border-bottom:5px solid transparent;}
 .ag-pin.suggested > span {left:-19px; width:38px; border-radius:10px; background:var(--gold); font-size:13px;}
 /* --skills-w: the corner the build sheet leaves to the hero skills (0 where the sheet spans the screen). */
 .ag-bottom { --skills-w: 152px; position: absolute; bottom: calc(var(--safe-b) + 13px); left: calc(var(--safe-l) + 13px); right: calc(var(--safe-r) + 13px); isolation: isolate; }

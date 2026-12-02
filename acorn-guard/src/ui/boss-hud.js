@@ -1,6 +1,6 @@
 import {ENEMIES} from '../data/enemies.js';
 import {STORY,LEADER_RULES} from '../data/text.js';
-import {bar,el,flag,label,number,visible} from './dom.js';
+import {bar,big,el,flag,label,visible} from './dom.js';
 import {icon} from './icons.js';
 import {DISABLE_LOOK,leaderLook,lookOf} from '../view/disable-looks.js';
 import {SKILL_CHAPTER,LAST_STAND} from '../data/constants.js';
@@ -29,9 +29,9 @@ function makeRace(track) {
   track.append(mark);
   let type='',road=-1;
   return {
-    show(boss) {
-      if(type!==boss.type) {
-        type=boss.type;
+    show(species,left) {
+      if(type!==species) {
+        type=species;
         for(const n of notches.splice(0)) n.remove();
         for(const {at,kind} of phaseLines(type)) {
           const n=el('u','ag-notch '+kind);
@@ -40,66 +40,173 @@ function makeRace(track) {
           notches.push(n);
         }
       }
-      const v=Math.round(Math.max(0,Math.min(1,boss.road ?? 1))*100);
+      const v=Math.round(Math.max(0,Math.min(1,left ?? 1))*100);
       if(road!==v) {road=v;mark.style.left=v+'%';}
     },
   };
 }
 
+// 3.2.0 round 2: the HUD follows the fight, not the biggest number. Every leader alive has a row (up to three) with its own bar, lines and road marker; the one
+// whose bar is falling fastest (or that braces or runs, or is nearest the door) is on top and wears a frame; a leader that falls or reaches the barn keeps its row
+// a moment with a word ("쓰러졌어요", "곳간에 닿았어요"). One leader alone keeps the compact pill in the barn's box; the rows (a list under the band's top) come
+// when there are two, or while a beat shows. The warning card (a stun circle, a burial, a leader coming in) is the top row grown: it names the leader the
+// warning is about, and the rows under it are the others.
+export const LEADER_BEAT = {down:'쓰러졌어요',leak:'곳간에 닿았어요'};
+// How the fight is read: a leader's heat is the share of its health it lost in the last moments (a drop adds to it, `tau` seconds of quiet take most of it
+// away), so a leader the towers merely chip is not the one being fought. A heat of `min` or more counts as being fought; the leader on top keeps the top
+// until another is `swap` times hotter, so two leaders under fire do not trade places hit by hit. How long a beat stays, and how many rows there are.
+export const LEADER_HEAT={tau:2,min:0.004,swap:1.5};
+export const LEADER_BEAT_TIME=2.6, LEADER_ROWS=3;
+
+// Whether record a belongs above record b: a warned leader (the earliest warning first), then the one coming in, then one in its last stand (running before
+// bracing), then the ones being fought (the hotter; the top one stays unless the other is `swap` times hotter), then the one nearest the door.
+function before(a,b,arrival) {
+  const ka=a.warning ? 3 : a.id===arrival ? 2 : a.stand>0 ? 1 : 0, kb=b.warning ? 3 : b.id===arrival ? 2 : b.stand>0 ? 1 : 0;
+  if(ka!==kb) return ka>kb;
+  if(ka===3 && a.warning.remaining!==b.warning.remaining) return a.warning.remaining<b.warning.remaining;
+  if(ka===1 && a.stand!==b.stand) return a.stand>b.stand;
+  const ha=a.heat>=LEADER_HEAT.min, hb=b.heat>=LEADER_HEAT.min;
+  if(ha!==hb) return ha;
+  if(ha && a.top!==b.top) {
+    const top=a.top ? a : b, other=a.top ? b : a, stays=top.heat*LEADER_HEAT.swap>=other.heat;
+    return a.top ? stays : !stays;
+  }
+  if(ha && a.heat!==b.heat) return a.heat>b.heat;
+  if(a.road!==b.road) return a.road<b.road;
+  return a.id<b.id;
+}
+
 // The warning sits outside the modal. Read live targets even while the field and its controls are paused.
-export function makeBossHud(banner,pill) {
+// banner: the warning card, pill: the compact line in the barn's box, list: the rows (three, built by the page's skeleton).
+export function makeBossHud(banner,pill,list) {
   const title=banner.querySelector('b'),count=banner.querySelector('em'),meter=banner.querySelector('i');
   const rule=banner.querySelector('.ag-boss-rule'),roar=banner.querySelector('.ag-boss-roar'),name=pill.querySelector('small'),hp=pill.querySelector('i');
   const races=[makeRace(meter.parentElement),makeRace(hp.parentElement)];
-  let intro=0,arrival=null,last='',accent='',leader='';
-  function update(s,dt) {
-    if(s.phase==='lost' || s.phase==='victory') {
-      intro=0;visible(banner,false);visible(pill,false);
-      return;
+  const rows=[];
+  for(const node of list?.children ?? []) {
+    const track=node.querySelector('.ag-meter');
+    rows.push({node,art:node.querySelector('.ag-leader-art'),name:node.querySelector('b'),state:node.querySelector('em'),fill:track.querySelector('i'),
+      race:makeRace(track),type:'',color:'',hp:NaN,max:NaN,roar:NaN,tip:'',id:0});
+  }
+  // One record per leader seen: its last health and heat, the pieces the order reads, and, once it has left the field, its beat.
+  const recs=new Map(),alive=[],gone=[];
+  let intro=0,arrival=null,last='',accent='',leader='',tick=0;
+  function record(b) {
+    let r=recs.get(b.id);
+    if(!r) recs.set(b.id,r={id:b.id,type:b.type,hp:b.hp,heat:0,top:false,seen:0,how:'',beat:0,warning:null,burying:false,stand:0,road:1,roar:0,frac:1,maxHp:b.maxHp});
+    return r;
+  }
+  function hideAll() {
+    visible(banner,false);visible(pill,false);if(list) visible(list,false);
+    for(const r of rows) visible(r.node,false);
+  }
+  function clear() {
+    intro=0;recs.clear();alive.length=gone.length=0;hideAll();
+  }
+  // One row: the leader's face and name (and how many more are alive but have no row), its bar with its lines and marker, its state (the beat's word, the last
+  // stand's, or the roar) and its colour. Every write skips a value that did not change.
+  function bindRow(row,r,lead,more) {
+    const state=r.how ? LEADER_BEAT[r.how] : r.stand>0 ? (r.stand===2 ? LEADER_RULES.run : LEADER_RULES.brace) : r.roar>0 ? '함성' : '';
+    if(row.type!==r.type) {row.type=r.type;row.art.innerHTML=icon(r.type);}
+    label(row.name,ENEMIES[r.type].name+(more>0 ? ' 외 '+more : ''));
+    label(row.state,state);
+    bar(row.fill,r.how==='down' ? 0 : r.frac);
+    row.race.show(r.type,r.road);
+    const own=leaderLook(r.type).css;
+    if(row.color!==own) {row.color=own;row.node.style.setProperty('--leader',own);}
+    flag(row.node,'ag-lead',lead);flag(row.node,'ag-sprint',r.stand>0 && !r.how);
+    flag(row.node,'ag-fell',r.how==='down');flag(row.node,'ag-leak',r.how==='leak');
+    // The tooltip: who, how much health is left and what the leader's roar does (the numbers in Korean units). The string is built only when a raw value
+    // changed and written only when the string did (a heavy fight changes health every tick; the unit text changes a few times a minute).
+    if(row.hp!==r.hp || row.max!==r.maxHp || row.roar!==r.roar || row.id!==r.id) {
+      row.id=r.id;row.hp=r.hp;row.max=r.maxHp;row.roar=r.roar;
+      const tip=ENEMIES[r.type].name+' · '+big(r.hp)+'/'+big(r.maxHp)+(r.roar>0 ? ' · '+LEADER_RULES.roar : '');
+      if(tip!==row.tip) {row.tip=tip;row.node.title=tip;}
     }
+    visible(row.node,true);
+  }
+  function update(s,dt) {
+    if(s.phase==='lost' || s.phase==='victory') {clear();return;}
+    tick++;
+    const cool=dt>0 ? Math.exp(-dt/LEADER_HEAT.tau) : 1;
     intro=s.bosses.length ? Math.max(0,intro-dt) : 0;
-    let warned=null,warning=null,largest=null,standing=null;
+    alive.length=0;gone.length=0;
+    const coming=intro>0 ? arrival : null;
     for(const b of s.bosses) {
-      if(!largest || b.maxHp>largest.maxHp) largest=b;
-      if(b.stand>0 && (!standing || b.stand>standing.stand)) standing=b;
+      const r=record(b);
+      r.heat=r.heat*cool+(b.hp<r.hp && b.maxHp>0 ? (r.hp-b.hp)/b.maxHp : 0);
+      r.hp=b.hp;r.maxHp=b.maxHp;r.seen=tick;r.frac=b.maxHp>0 ? b.hp/b.maxHp : 0;r.type=b.type;r.stand=b.stand>0 ? b.stand : 0;r.road=b.road ?? 1;r.roar=b.roar>0 ? b.roar : 0;
+      r.warning=null;r.burying=false;
       const burial=b.burial?.towerIds.some(id=>s.towers.some(t=>t.id===id)) ? b.burial : null;
       let stun=b.stunWarnings?.[0];
       for(const z of b.darkness??NONE) if(z.remaining>0 && (!stun || z.remaining<stun.remaining)) stun=z;
       const next=stun && (!burial || stun.remaining<burial.remaining) ? stun : burial;
-      if(next && (!warning || next.remaining<warning.remaining)) { warned=b; warning=next; }
+      if(next) {r.warning=next;r.burying=next===burial;}
+      // Insertion into the order (a handful of leaders at most, nothing allocated).
+      let at=alive.length;
+      alive.push(r);
+      while(at>0 && before(r,alive[at-1],coming)) {alive[at]=alive[at-1];at--;}
+      alive[at]=r;
     }
-    const arriving=intro>0 && s.bosses.find(b=>b.id===arrival);
-    // A leader that braces or runs (its last stand) is the one the bar follows, until it has run.
-    const boss=warned || arriving || standing || largest, prominent=!!(warned || arriving);
-    visible(banner,prominent);visible(pill,!!boss && !prominent);
-    if(!boss) return;
-    const who=ENEMIES[boss.type].name;
+    // A leader that left the field keeps its row for a beat if an event said how (kill, bossLeak), else it simply goes.
+    for(const r of recs.values()) {
+      if(r.seen===tick) continue;
+      if(r.beat===0 && r.how) {r.beat=LEADER_BEAT_TIME;r.warning=null;r.stand=0;}
+      else if(r.beat>0) r.beat-=dt;
+      if(r.beat>0) gone.push(r);
+      else recs.delete(r.id);
+    }
+    for(const r of alive) r.top=false;
+    const lead=alive[0] ?? null;
+    if(lead) lead.top=true;
+    // The leader the card and the compact line show: the warned one, the one coming in, else the top of the order.
+    const warned=lead?.warning ? lead : null,prominent=!!(warned || (lead && lead.id===coming));
+    // The rows: the order (under the card, the others), then the beats; a beat takes the place of the lowest leader when there are more than the rows.
+    const shown=prominent ? alive.length-1 : alive.length,room=Math.max(0,LEADER_ROWS-gone.length),first=prominent ? 1 : 0;
+    const rowCount=Math.min(LEADER_ROWS,Math.min(shown,room)+gone.length),hidden=Math.max(0,shown-room);
+    const useRows=rows.length>0 && (alive.length+gone.length>=2 || (gone.length>0 && !lead)) && rowCount>0;
+    const single=!!lead && !prominent && !useRows;
+    visible(banner,prominent);visible(pill,single);
+    if(list) visible(list,useRows);
+    let k=0;
+    if(useRows) {
+      const take=Math.min(shown,room);
+      for(let i=0;i<take;i++) bindRow(rows[k++],alive[first+i],!prominent && i===0,i===take-1 ? hidden : 0);
+      for(let i=0;i<gone.length && k<rows.length;i++) bindRow(rows[k++],gone[i],false,0);
+    }
+    for(let i=k;i<rows.length;i++) visible(rows[i].node,false);
+    if(!lead) return;
+    const who=ENEMIES[lead.type].name,boss=lead;
     if(last!==boss.type) {last=boss.type;banner.firstChild.innerHTML=icon(last);label(title,who);}
     // v3.1.2: the banner wears the colour of what the boss is about to do (its stun circle, or the burial it marked).
-    const burying=warned && warning===boss.burial, look=lookOf(boss.type,burying?'bury':warning?.left!==undefined?'dark':'stun');
+    const warning=lead.warning,look=lookOf(boss.type,lead.burying?'bury':warning?.left!==undefined?'dark':'stun');
     if(accent!==look.css) {accent=look.css;banner.style.setProperty('--boss-color',look.css);}
     // v3.1.7: a boss whose marks stop the tower (the ant king's acid, the hedgehog king's thorns) says what lands, not where to stand.
-    const sting=burying && !DISABLE_LOOK[boss.type]?.bury, dark=warning?.left!==undefined;
+    const burying=lead.burying,sting=burying && !DISABLE_LOOK[boss.type]?.bury;
     if(prominent) label(rule,warned ? (sting?'표시된 '+look.name+' 초소가 '+look.verb+'!':burying?'표시된 '+look.name+' 초소 곁으로!':look.name+' 원 안의 초소가 '+look.verb+'!')+' · '+Math.max(1,Math.ceil(warning.remaining-1e-9))+'초 남았어요' :
       boss.type==='bear'?STORY.bearRule:STORY.bossRule);
     // 3.2.0: the pill says what the leader is doing in its last stand ("준비!" while it braces, "질주!" while it runs) in place of the count.
-    const stand=boss.stand>0,state=boss.stand===2?LEADER_RULES.run:boss.stand===1?LEADER_RULES.brace:'';
-    label(name,who+(stand?' '+state:s.bosses.length>1?' ×'+s.bosses.length:''));
+    const stand=boss.stand>0,state=boss.stand===2?LEADER_RULES.run:LEADER_RULES.brace,total=alive.length;
+    label(name,who+(stand?' '+state:''));
     flag(pill,'ag-sprint',stand);flag(banner,'ag-sprint',stand);
-    bar(hp,boss.hp/boss.maxHp);bar(meter,boss.hp/boss.maxHp);
-    for(const race of races) race.show(boss);
+    bar(hp,boss.frac);bar(meter,boss.frac);
+    for(const race of races) race.show(boss.type,boss.road);
     // The leader's own colour (the one its disable marks wear) rings the road marker.
     const own=leaderLook(boss.type).css;
     if(own!==leader) {leader=own;pill.style.setProperty('--leader',own);banner.style.setProperty('--leader',own);}
-    visible(count,s.bosses.length>1);label(count,'×'+s.bosses.length);
+    visible(count,total>1);label(count,'×'+total);
     // The roar line shows while some ordinary animals of the leader's wave are quickened by it (hud.roar counts them).
     visible(roar,boss.roar>0);label(roar,LEADER_RULES.roar);
-    const description=who+' · '+number(boss.hp)+'/'+number(boss.maxHp)+(boss.roar>0 ? ' · '+LEADER_RULES.roar : '');
+    const description=who+' · '+big(boss.hp)+'/'+big(boss.maxHp)+(boss.roar>0 ? ' · '+LEADER_RULES.roar : '');
     if(banner.title!==description) banner.title=pill.title=description;
   }
   return {
     update,start(id){intro=2;arrival=id;},
-    reset(){intro=0;visible(banner,false);visible(pill,false);},
+    // An event said how a leader left the field: it falls ('down') or reaches the barn ('leak'). The next update gives its row the beat.
+    end(id,how){const r=recs.get(id);if(r && !r.how) r.how=how;},
+    // The leaders in the order the rows show them (the first is the one the bar follows): the world layer's edge pointers read it. Alive ones only.
+    get order() {return alive;},
+    reset:clear,
   };
 }
 

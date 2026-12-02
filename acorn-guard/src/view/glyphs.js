@@ -12,10 +12,13 @@ export const GLYPH = { font: 64, cell: 92, stroke: 11, columns: 12, rows: 6 };
 const OUTLINE_COLOR = [0x33 / 255, 0x23 / 255, 0x33 / 255];
 const FACE = '"Jua", "Malgun Gothic", sans-serif';
 // Everything the game prints in a number label. Glyphs outside this list are added the first time they are seen.
-// 3.2.0: 불씨 (the ember's number) joins them, and ⊘ replaces ▼ (that one pointed down like 방어↓).
-const PRELOAD = '0123456789.+-×−!: Lv치명감전깨짐방어↓약점곳간불씨★⊘\u{1F6E1}';
+// 3.2.0: 불씨 (the ember's number) joins them, and ⊘ replaces ▼ (that one pointed down like 방어↓). 만, 억 and 조 are the units of a big count
+// (data/units.js): painted with the rest, once, so a late fight's first '치명! 6만' paints nothing.
+// The canvas's font stack ends in the system fonts, not in the lazy full face, so every one of them must be in the HUD's Jua subset (ui/jua-hud.woff2,
+// scripts/subset-font.py): a glyph missing there was drawn wider, in another font (3.2.0 round 2: 억).
+export const PRELOAD = '0123456789.+-×−!: Lv치명감전깨짐방어↓약점곳간불씨★⊘\u{1F6E1}만억조';
 // Shapes are drawn as paths, not text: they look the same on every device and never depend on an emoji font.
-const SHAPES = { '★': 0.9, '⊘': 0.82, '\u{1F6E1}': 0.78 };
+export const SHAPES = { '★': 0.9, '⊘': 0.82, '\u{1F6E1}': 0.78 };
 const SKIP = '︎️';
 
 function shapePath(pen, ch, x, y, em) {

@@ -9,7 +9,7 @@ import { el,visible,flag,label } from './dom.js';
 import { mapBackground, road } from './minimap-background.js';
 import { makePointers, measureKeepOut, edgeSpot } from './pointers.js';
 import { makePan } from './pan.js';
-import { DisableBook, lookOf } from '../view/disable-looks.js';
+import { DisableBook, leaderLook, lookOf } from '../view/disable-looks.js';
 import { AWAKEN_AT, AWAKEN_NAME, awakenTier } from '../data/abilities.js';
 
 // A tower's own dot on the map and its outline (map metres): the boss-colour mark behind it has to reach past both.
@@ -134,6 +134,23 @@ export function makeMap(canvas, book=new DisableBook()) {
 }
 
 const rotations=Array.from({length:361},(_,i)=>'rotate('+(i-180)+'deg)');
+// 3.2.0 round 2: a leader that is off the screen has a pointer on the edge, in its own colour, with its face and a ring for its health. At most three (the order
+// the boss rows show them in), none in the overview. The pointer is information only: it takes a tap (so the tap starts no joystick) and does nothing with it.
+export const LEADER_PINS=3;
+// The leaders that get a pointer: the first LEADER_PINS of the boss HUD's order whose body is on the field (a look-alike has no record, so none), none in the
+// overview, which shows the whole forest. Fills `out` (pooled targets {obj, art, y, leader, frac, color}) and returns how many it filled.
+export function leaderPointers(enemies,leaders,overview,out) {
+  let n=0;
+  for(let i=0;!overview && leaders && i<leaders.length && n<LEADER_PINS;i++) {
+    const r=leaders[i];
+    let body=null;
+    for(const e of enemies) if(e.id===r.id) {body=e;break;}
+    if(!body) continue;
+    const t=out[n++];
+    t.obj=body;t.art=r.type;t.frac=r.frac;t.color=leaderLook(r.type).css;
+  }
+  return n;
+}
 // Hill labels appear nearby.
 const FIELD_R=4.5;
 // 3.1.5 awakening in a tower's world tag: a star count that awakens ('별 강화 ★5 각성 · 1320') and the state of an awakened one ('★6 각성').
@@ -146,15 +163,16 @@ const HILL_ICON='<svg class="ag-icon" viewBox="0 0 40 40" aria-hidden="true" foc
   '<path d="M25 20V4" stroke="#3a291f" stroke-width="2.2"/><path d="m25 4 10 3.5L25 11z" fill="#e2553f" stroke="#3a291f" stroke-width="1.6"/></svg>';
 export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
   const pixels=[];
-  const tags=[], pins=[], alerts=[], near=[], targets=[], towerMap=new Map(), fields=[], fieldTags=[];
+  const tags=[], pins=[], alerts=[], near=[], targets=[], towerMap=new Map(), fields=[], fieldTags=[], leaderTargets=[];
+  for(let i=0;i<LEADER_PINS;i++) leaderTargets.push({obj:null,art:'',y:1.5,leader:true,frac:1,color:''});
   // The HUD controls edge arrows keep clear of, and the edge spots taken this frame.
-  const keepOut=[], taken=[], spot={x:0,y:0}, box={x0:0,x1:0,y0:0,y1:0}, pinSpots=[];
+  const keepOut=[], taken=[], spot={x:0,y:0}, box={x0:0,x1:0,y0:0,y1:0}, leaderBox={x0:0,x1:0,y0:0,y1:0}, pinSpots=[];
   const inside=p=>p.onScreen && p.x>=box.x0 && p.x<=box.x1 && p.y>=box.y0+20 && p.y<=box.y1;
   // #ui: the controls to keep clear of live beside the world layer and in the band above it.
   const root=layer.parentElement?.parentElement ?? document;
   let tagCount=0, pinCount=0, alertCount=0, fieldCount=0, width=0,height=0,left=0,right=0,top=0,bottom=0,trayHeight=0,measured=0;
   let remeasure=false, keepShown=0;
-  const keepNodes=root.querySelectorAll('.ag-wallet,.ag-level,.ag-barn-pill,.ag-tools > button,.ag-skills > button,.ag-map-control,.ag-streak > *,.ag-wave-row > *,.ag-notice-slot > *');
+  const keepNodes=root.querySelectorAll('.ag-wallet,.ag-level,.ag-barn-pill,.ag-tools > button,.ag-skills > button,.ag-map-control,.ag-streak > *,.ag-wave-row > *,.ag-notice-slot > *,.ag-boss');
   function measureKeep() {
     if (!remeasure) return;
     remeasure=false;
@@ -168,6 +186,8 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
     top=parseFloat(style.paddingTop)||0; bottom=parseFloat(style.paddingBottom)||0;
     // (The skill row above the sheet on an upright phone follows its height too: ui/index.js sets --sheet-h.)
     trayHeight=Math.ceil(tray.getBoundingClientRect().height);
+    // A new size moves the HUD's controls too: the pointers' keep-out is measured again at the next frame, not at the next cadence (up to a second later).
+    remeasure=true;
   }
   window.addEventListener('resize',measure);
   const observer=new ResizeObserver(measure);
@@ -217,7 +237,8 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
     n.append(el('b'));
     pan.append(n); return fieldTags[i]=n;
   }
-  function refresh(s,sim,recommended,overview) {
+  // leaders: the boss HUD's order of the leaders alive (ui/boss-hud.js), the pointers' choice and order.
+  function refresh(s,sim,recommended,overview,leaders) {
     near.length=targets.length=fields.length=0;
     towerMap.clear();
     for(const t of s.towers) {
@@ -281,7 +302,10 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
     }
     for(let i=fields.length;i<fieldCount;i++) visible(fieldTags[i],false);
     fieldCount=fields.length;
-    for(const e of s.enemies) if(e.boss || e.type==='toad') targets.push({obj:e,art:e.type,y:1.5});
+    for(const e of s.enemies) if(e.type==='toad') targets.push({obj:e,art:e.type,y:1.5});
+    // A leader's pointer: a body found by the HUD record's id (a look-alike has no record, so no pointer). The overview shows the whole forest: no pointer.
+    const pointed=leaderPointers(s.enemies,leaders,overview,leaderTargets);
+    for(let i=0;i<pointed;i++) targets.push(leaderTargets[i]);
     // 3.0.9: a crate lies on the field with its time in a bubble; off the screen its pin points the way (pulsing gold).
     for(const c of s.crates) targets.push({obj:c,art:'crate',y:c.landed ? 2.6 : 1,near:c.landed,late:c.ttl<6,caption:'보급 '+Math.max(1,Math.ceil(c.ttl-1e-9))+'초'});
     if(s.barn.hp<30) targets.push({obj:s.barn,art:'barn',y:1});
@@ -311,6 +335,8 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
     const x0=left+23,x1=width-right-23,y0=top+68;
     const y1=Math.max(y0+32,height-bottom-23-(tray.classList.contains('open')?trayHeight:0));
     box.x0=x0; box.x1=x1; box.y0=y0; box.y1=y1;
+    // A leader's badge and arrow are bigger than a pin's: their spot lies a little further in, so the arrow's tip stays on the screen.
+    leaderBox.x0=x0+8; leaderBox.x1=x1-8; leaderBox.y0=y0; leaderBox.y1=y1-8;
     taken.length=0;
     for(let i=0;i<near.length;i++) {
       // v2.1.1: the tag stands at the front of the plot's ring (the camera looks from +z), where the pad was.
@@ -361,10 +387,17 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
       if(!Number.isFinite(pos.x) || !Number.isFinite(pos.y)) continue;
       // v2.1: a point behind the camera projects mirrored; the same edge rules as the pointers.
       const flip=pos.behind?-1:1, dx=(pos.x-(x0+x1)/2)*flip, dy=(pos.y-(y0+y1)/2)*flip;
-      // The pin's pointer reaches 22 px from its centre (style.css .ag-pin > i).
-      if(!edgeSpot(dx,dy,box,keepOut,taken,17,spot,22)) continue;
+      // The pin's pointer reaches 22 px from its centre (style.css .ag-pin > i); a leader's is a bigger badge and reaches 28.
+      const lead=!!target.leader;
+      if(!edgeSpot(dx,dy,lead?leaderBox:box,keepOut,taken,lead?20:17,spot,lead?28:22)) continue;
       const n=pinAt(count++);
       visible(n,true);
+      if(n._lead!==lead) {n._lead=lead;flag(n,'leader',lead);n.toggleAttribute('data-widget',lead);}
+      if(lead) {
+        const hp=Math.round(Math.max(0,Math.min(1,target.frac))*100);
+        if(n._hp!==hp) {n._hp=hp;n.style.setProperty('--hp',hp);}
+        if(n._color!==target.color) {n._color=target.color;n.style.setProperty('--leader',target.color);}
+      }
       if(n._art!==target.art) {
         n._art=target.art;
         n.lastChild.innerHTML=icon(target.art);

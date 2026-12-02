@@ -1,4 +1,4 @@
-import {art,button,el,flag,label,visible,number,meter,bar,keepTogether} from './dom.js';
+import {art,button,el,flag,label,visible,number,big,meter,bar,keepTogether} from './dom.js';
 import {FOOTPRINT,STAR} from '../data/constants.js';
 import {starBonus,symbolOf} from '../sim/luck.js';
 import {isStarTrait,starLine,STAR_RESULT} from '../data/text.js';
@@ -18,7 +18,8 @@ const aims=info=>info.dps>0 && !(info.family==='fountain' && info.branchId!=='je
 const decimal=value=>Number(value.toFixed(1));
 const finite=v=>typeof v==='number' && Number.isFinite(v);
 export const mirrorAdvice=seconds=>'한 마리를 '+Number(seconds.toFixed(2))+'초 비추면 가장 세져요';
-const perMinute=rate=>number(rate*60);
+// 3.2.0: damage counts read in Korean units from 10,000 ('1분 예상 피해 1.2만'); acorn prices keep their own format.
+const perMinute=rate=>big(Math.round(rate*60));
 const shortRoads=lanes=>[...lanes].sort(byRoad).map(id=>road(id).short).join('·');
 export function reachLine(placement) {
   if (!placement?.lanes.length) return '길에 안 닿아요';
@@ -73,11 +74,11 @@ function attackRole(family,b) {
 }
 function waveEstimate(wave,rate) { return wave+' · 1분 예상 피해 '+perMinute(rate); }
 function recentLine(info) {
-  return '최근 1분 피해 '+number(info.recentDamage)+(info.recentSinceLoad?' · 불러온 뒤부터 집계해요':'');
+  return '최근 1분 피해 '+big(info.recentDamage)+(info.recentSinceLoad?' · 불러온 뒤부터 집계해요':'');
 }
 function showRecord(info,stageTotals,runTotals) {
-  label(stageTotals,'이번 스테이지 깎은 체력 '+number(info.chapterDamage)+' · 처치 '+(info.chapterKills==null?'기록 없음':number(info.chapterKills)));
-  label(runTotals,'이번 판 전체 · 깎은 체력 '+number(info.dmgDealt)+' · 처치 '+number(info.kills));
+  label(stageTotals,'이번 스테이지 깎은 체력 '+big(info.chapterDamage)+' · 처치 '+(info.chapterKills==null?'기록 없음':number(info.chapterKills)));
+  label(runTotals,'이번 판 전체 · 깎은 체력 '+big(info.dmgDealt)+' · 처치 '+number(info.kills));
   visible(runTotals,(Math.round(info.chapterDamage)!==Math.round(info.dmgDealt) || info.chapterKills!==info.kills));
 }
 function branchCard(c,choose,family,wave) {

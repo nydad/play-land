@@ -7,6 +7,8 @@ import { Feel, FEEL } from '../src/view/feel.js';
 import { createScore } from '../src/audio/music.js';
 import { hz } from '../src/audio/synth.js';
 import { Numbers } from '../src/view/numbers.js';
+import { PRELOAD, SHAPES } from '../src/view/glyphs.js';
+import { brotliDecompressSync } from 'node:zlib';
 import { createSim } from '../src/sim/index.js';
 import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
 import { SYNERGIES } from '../src/data/synergies.js';
@@ -15,12 +17,14 @@ import { recommendedBuild, strongLine } from '../src/ui/counters.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { DT, FEVER, SLOT } from '../src/data/constants.js';
 import { LEADER_RULES } from '../src/data/text.js';
+import { compact } from '../src/data/units.js';
+import { big } from '../src/ui/dom.js';
 import { readFileSync } from 'node:fs';
 import { PERKS } from '../src/data/perks.js';
 import { WAVES } from '../src/data/waves.js';
 import { group, terminalForest } from '../src/sim/_fixtures/forest.js';
 import { briefCounter, chapterBrief, siteLine } from '../src/ui/briefing.js';
-import { towerWarning, makeBossHud, phaseLines } from '../src/ui/boss-hud.js';
+import { towerWarning, makeBossHud, phaseLines, LEADER_HEAT, LEADER_BEAT_TIME } from '../src/ui/boss-hud.js';
 import { feverFill, feverNotice, makeLuckHud, makeSlot, makeBuffChips, slotArt, slotBadge, slotCaption, slotDetail, prizeLine, chipTip, STOPS, HOLD } from '../src/ui/luck.js';
 import { perkCopy } from '../src/ui/perk-effects.js';
 import { makeScreens, stageProgress } from '../src/ui/screens.js';
@@ -275,10 +279,7 @@ test('the fever gauge explains charging and counts down the live bonus', t => {
   assert.equal(gauge.getAttribute('aria-valuetext'),feverFill+' · 40%');
   const bonus='초소 공격 속도 +'+Math.round((FEVER.rate-1)*100)+'%, 대장 이동 속도 +'+Math.round((FEVER.speed-1)*100)+'%';
   assert.equal(feverNotice(),FEVER.duration+'초 동안 '+bonus);
-  const banner=new Element('div'),pill=new Element('div');
-  child(banner,'span');child(banner,'b');child(banner,'em');child(banner,'i');child(banner,'strong','ag-boss-rule');child(banner,'small','ag-boss-roar');
-  child(pill,'small');child(pill,'i');
-  const bosses=makeBossHud(banner,pill);
+  const {banner,hud:bosses}=hudDom();
   const live={phase:'wave',towers:[{id:3}],bosses:[{id:1,type:'moleking',hp:10,maxHp:10,burial:{towerIds:[3],remaining:2}}]};
   for(let elapsed=0;elapsed<FEVER.duration/2;elapsed+=0.25) {
     if(elapsed===1.25) {live.bosses[0].burial=null;bosses.start(1);}
@@ -292,23 +293,34 @@ test('the fever gauge explains charging and counts down the live bonus', t => {
   }
 });
 
+// The boss HUD's pieces as the page's skeleton builds them: the warning card, the compact line in the barn's box and the three rows.
+function hudDom() {
+  const banner=new Element('div'),pill=new Element('div'),list=new Element('div');
+  child(banner,'span');const title=child(banner,'b');child(banner,'em');const bannerTrack=child(banner,'span','ag-meter');child(bannerTrack,'i');
+  const rule=child(banner,'strong','ag-boss-rule'),roar=child(banner,'small','ag-boss-roar');
+  const name=child(pill,'small'),track=child(pill,'span','ag-meter');child(track,'i');
+  const rows=[0,1,2].map(()=>{
+    const row=child(list,'div','ag-leader');
+    child(row,'span','ag-leader-art');child(row,'b');child(row,'em');child(child(row,'span','ag-meter'),'i');
+    return row;
+  });
+  return {banner,pill,list,title,rule,roar,name,track,bannerTrack,rows,hud:makeBossHud(banner,pill,list)};
+}
 test('the boss banner stays visible while a card holds the field and tracks the marked tower', t => {
   setupDom(t);
-  const banner=new Element('div'),pill=new Element('div');
-  child(banner,'span');const title=child(banner,'b');child(banner,'em');child(banner,'i');
-  const rule=child(banner,'strong','ag-boss-rule');child(banner,'small','ag-boss-roar');child(pill,'small');child(pill,'i');
-  const hud=makeBossHud(banner,pill);
-  const mole={type:'moleking',hp:10,maxHp:10,burial:{towerIds:[3],remaining:1.2}};
-  const s={phase:'perk',towers:[{id:3}],bosses:[{type:'bear',hp:20,maxHp:20},mole]};
-  hud.start();hud.update(s,0);
+  const {banner,pill,list,title,rule,hud}=hudDom();
+  const mole={id:2,type:'moleking',hp:10,maxHp:10,burial:{towerIds:[3],remaining:1.2}};
+  const s={phase:'perk',towers:[{id:3}],bosses:[{id:1,type:'bear',hp:20,maxHp:20},mole]};
+  hud.start(2);hud.update(s,0);
   assert.equal(banner.hidden,false);assert.equal(pill.hidden,true);
   assert.equal(title.textContent,'두더지 왕');assert.match(rule.textContent,/2초/);
   // v3.1.2: the banner and its rule wear the colour of what the boss does (the mole king buries: earth brown).
   assert.equal(banner.style['--boss-color'],'#b8814a');assert.match(rule.textContent,/흙갈색 초소 곁으로/);
   hud.update(s,0);
   assert.equal(banner.hidden,false);
+  // The card goes with the warning; two leaders are on the field, so their rows show (and the compact line, for one leader alone, does not).
   s.phase='wave';mole.burial=null;hud.update(s,2.1);
-  assert.equal(banner.hidden,true);assert.equal(pill.hidden,false);
+  assert.equal(banner.hidden,true);assert.equal(pill.hidden,true);assert.equal(list.hidden,false);
   const stun={x:0,z:0,r:6,remaining:1.5};
   s.bosses[0].stunWarnings=[stun];
   hud.update(s,0);
@@ -317,6 +329,139 @@ test('the boss banner stays visible while a card holds the field and tracks the 
   assert.equal(towerWarning(s.bosses,{x:6,z:0}),stun);
   assert.equal(towerWarning(s.bosses,{x:6.01,z:0}),null);
   hud.reset();assert.equal(pill.hidden,true);
+});
+
+// 3.2.0 round 2: the HUD follows the fight. Every leader alive has a row; the one being fought is on top and stays there while it is hurt.
+test('boss rows: the leader being fought is on top and stays there while it is hurt; the warned, coming and running ones come first', t => {
+  setupDom(t);
+  const {banner,pill,list,rows,hud}=hudDom();
+  const a={id:1,type:'boar',hp:100,maxHp:100,road:0.8,stand:0,roar:0}, b={id:2,type:'antking',hp:100,maxHp:100,road:0.3,stand:0,roar:0};
+  const s={phase:'wave',towers:[{id:5}],bosses:[a,b]};
+  const order=()=>hud.order.map(r=>r.id).join(), names=()=>rows.map(r=>r.hidden?'-':r.children[1].textContent);
+  hud.update(s,0.12);
+  assert.equal(order(),'2,1','nobody is hurt: the one nearest the door is on top');
+  assert.deepEqual(names(),['개미왕','멧돼지 대장','-']);
+  assert.ok(rows[0].classList.contains('ag-lead') && !rows[1].classList.contains('ag-lead'));
+  a.hp=90; hud.update(s,0.12);
+  assert.equal(order(),'1,2','the boar is hurt: it is the one being fought');
+  assert.deepEqual(names(),['멧돼지 대장','개미왕','-']);
+  assert.equal(rows[0].children[3].children[0]._agFill,90,'its row has its own bar');
+  // both under fire: the top row keeps its place, the rows do not trade places hit by hit
+  for(let i=0;i<8;i++) {b.hp-=1; hud.update(s,0.12); a.hp-=1; hud.update(s,0.12); assert.equal(order(),'1,2');}
+  // the boar is left alone while the ant king is hit hit after hit: its heat cools (LEADER_HEAT.tau) and the ant king takes the top
+  let quiet=0;
+  while(order()==='1,2' && quiet<80) {b.hp-=1; hud.update(s,0.12); quiet++;}
+  assert.equal(order(),'2,1');
+  assert.ok(quiet>3 && quiet*0.12<4*LEADER_HEAT.tau,'after a moment of hits, not at once and not never: '+quiet*0.12+' s');
+  // a leader in its last stand comes first (running before bracing), and says so
+  a.stand=1; hud.update(s,0.12); assert.equal(order(),'1,2'); assert.equal(rows[0].children[2].textContent,'준비!');
+  b.stand=2; hud.update(s,0.12); assert.equal(order(),'2,1'); assert.equal(rows[0].children[2].textContent,'질주!');
+  a.stand=b.stand=0;
+  // a warning outranks all of it, and the card is that leader's: the rows under it are the others
+  a.stunWarnings=[{x:0,z:0,r:6,remaining:1.5}]; hud.update(s,0.12);
+  assert.equal(order(),'1,2'); assert.equal(banner.hidden,false); assert.equal(pill.hidden,true);
+  assert.deepEqual(names(),['개미왕','-','-']);
+  a.stunWarnings=null; hud.update(s,0.12);
+  assert.equal(banner.hidden,true); assert.deepEqual(names().filter(n=>n!=='-').length,2);
+  // a leader coming in is on the card; the rows under it are the others
+  hud.start(1); hud.update(s,0.12);
+  assert.equal(order()[0],'1'); assert.equal(banner.hidden,false); assert.deepEqual(names(),['개미왕','-','-']);
+  hud.update(s,2.1); assert.equal(banner.hidden,true);
+});
+
+test('boss rows: a leader the towers only chip is not the one being fought; a big drop is', t => {
+  setupDom(t);
+  const {hud}=hudDom();
+  const near={id:1,type:'boar',hp:1e6,maxHp:1e6,road:0.3,stand:0,roar:0}, far={id:2,type:'owl',hp:1e6,maxHp:1e6,road:0.8,stand:0,roar:0};
+  const s={phase:'wave',towers:[],bosses:[near,far]};
+  const order=()=>hud.order.map(r=>r.id).join();
+  hud.update(s,0.12);
+  assert.equal(order(),'1,2','nobody is hurt: the one nearest the door');
+  // a chip of 0.05% every second is under the line: nothing is fought, the road decides
+  for(let i=0;i<20;i++) {far.hp-=500; hud.update(s,0.5);}
+  assert.equal(order(),'1,2');
+  // a 6% drop on the far one: it is the one being fought, until the heat cools
+  far.hp-=6e4; hud.update(s,0.12);
+  assert.equal(order(),'2,1');
+  for(let i=0;i<60;i++) hud.update(s,0.12);
+  assert.equal(order(),'1,2','a long quiet gives the order back to the road');
+  // a leader that is healed is not hot
+  far.hp=1e6; hud.update(s,0.12); assert.equal(order(),'1,2');
+});
+
+test('boss rows: a leader that falls or reaches the barn keeps its row a moment, and one leader alone is the compact line', t => {
+  setupDom(t);
+  const {banner,pill,list,rows,hud}=hudDom();
+  const mk=(id,type,hp,road)=>({id,type,hp,maxHp:100,road,stand:0,roar:0});
+  const a=mk(1,'boar',100,0.9), b=mk(2,'antking',60,0.5), c=mk(3,'owl',100,0.7);
+  const s={phase:'wave',towers:[],bosses:[a,b,c]};
+  const line=r=>r.hidden?'-':r.children[1].textContent+'|'+r.children[2].textContent+'|'+r.className.split(' ').filter(n=>/^ag-(fell|leak|lead)$/.test(n)).join(',');
+  hud.update(s,0.12);
+  assert.deepEqual(rows.map(line),['개미왕||ag-lead','수리부엉이||','멧돼지 대장||']);
+  assert.equal(pill.hidden,true);
+  // the ant king falls (the kill event says so): its row stays, grey, with the word, and the others move up
+  s.bosses.splice(1,1); hud.end(2,'down'); hud.update(s,0.12);
+  assert.deepEqual(rows.map(line).map(l=>l.split('|').slice(0,2).join('|')),['수리부엉이|','멧돼지 대장|','개미왕|쓰러졌어요']);
+  assert.ok(rows[2].classList.contains('ag-fell'));
+  assert.equal(rows[2].children[3].children[0]._agFill,0,'its bar is empty');
+  // the owl reaches the barn: its row says so, the bar stays where it was
+  const owlFrac=c.hp/c.maxHp*100;
+  s.bosses.splice(s.bosses.indexOf(c),1); hud.end(3,'leak'); hud.update(s,0.12);
+  assert.ok(rows.some(r=>!r.hidden && r.children[2].textContent==='곳간에 닿았어요' && r.classList.contains('ag-leak')));
+  const leak=rows.find(r=>r.classList.contains('ag-leak'));
+  assert.equal(leak.children[3].children[0]._agFill,owlFrac);
+  // the beat ends after LEADER_BEAT_TIME: the boar is alone, so the compact line is back and the rows are gone
+  for(let t0=0;t0<LEADER_BEAT_TIME+0.5;t0+=0.12) hud.update(s,0.12);
+  assert.equal(list.hidden,true); assert.equal(pill.hidden,false); assert.deepEqual(rows.map(r=>r.hidden),[true,true,true]);
+  // the last one falls: its row is the beat alone, then nothing
+  s.bosses.length=0; hud.end(1,'down'); hud.update(s,0.12);
+  assert.equal(list.hidden,false); assert.deepEqual(rows.map(line).map(l=>l.split('|').slice(0,2).join('|')),['멧돼지 대장|쓰러졌어요','-','-']);
+  assert.equal(pill.hidden,true);
+  for(let t0=0;t0<LEADER_BEAT_TIME+0.5;t0+=0.12) hud.update(s,0.12);
+  assert.equal(list.hidden,true); assert.equal(pill.hidden,true);
+  // a leader that goes with no event (a reset, a retry) leaves no beat; an event for a leader never seen is ignored
+  s.bosses.push(mk(7,'moleking',50,0.5),mk(8,'owl',50,0.6)); hud.update(s,0.12);
+  assert.equal(list.hidden,false);
+  s.bosses.length=0; hud.end(99,'down'); hud.update(s,0.12);
+  assert.equal(list.hidden,true,'no beat without an event');
+  // more leaders than rows: three rows, the last names how many more are alive; a beat takes a row from the lowest leader
+  s.bosses.push(mk(11,'boar',100,0.9),mk(12,'antking',100,0.8),mk(13,'owl',100,0.7),mk(14,'moleking',100,0.6)); hud.update(s,0.12);
+  assert.deepEqual(rows.map(r=>r.children[1].textContent),['두더지 왕','수리부엉이','개미왕 외 1']);
+  s.bosses.splice(0,1); hud.end(11,'down'); hud.update(s,0.12);
+  assert.equal(rows.length,3); assert.ok(rows.some(r=>r.classList.contains('ag-fell')));
+  assert.ok(rows.every(r=>!r.hidden));
+  // a defeat or a victory clears the lot
+  s.phase='lost'; hud.update(s,0.12);
+  assert.equal(list.hidden,true); assert.equal(banner.hidden,true); assert.equal(pill.hidden,true);
+});
+
+// 3.2.0 round 2: a state class on a leader's row is global to the page, so a class another screen already styles (the keystone card's `.ag-down` line was
+// one: its `display:block` made the fallen row a block and ran its face, name and word together) must never be one. Every class the HUD toggles on a row is
+// styled only through `.ag-leader`, and the row's grid keeps the bar in the word's line.
+test('the leader rows\' state classes are styled nowhere but on the row, and the row stays one grid line',()=>{
+  const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  const hudSource=readFileSync(new URL('../src/ui/boss-hud.js',import.meta.url),'utf8');
+  const flags=[...hudSource.matchAll(/flag\(row\.node,'([\w-]+)'/g)].map(m=>m[1]);
+  assert.deepEqual([...new Set(flags)].sort(),['ag-fell','ag-lead','ag-leak','ag-sprint'],'the row toggles these four');
+  assert.ok(!hudSource.includes("'ag-down'"),'ag-down is the keystone card\'s downside line, not a row state');
+  const rules=[];
+  for (const [,selector,body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    for (const sel of selector.split('*/').pop().split(/,(?![^()]*\))/)) rules.push({sel:sel.trim().replace(/\s+/g,' '),body:body.replace(/\s+/g,' ')});
+  }
+  for (const name of flags) {
+    const users=rules.filter(r=>new RegExp('\\.'+name+'(?![\\w-])').test(r.sel));
+    assert.ok(users.length>0,name+' is styled');
+    // ag-sprint is shared with the compact pill and the card, which have their own compound selectors; the other three are the row's alone.
+    for (const r of users) assert.match(r.sel,name==='ag-sprint' ? /^\.ag-(leader|boss-hp|boss)\.ag-sprint\b/ : /^\.ag-leader[.:]/,name+' only inside the row: '+r.sel);
+  }
+  // The row is a grid; every child of it is on the grid's first line (the bar is placed by column, so without it the word's column, which is
+  // higher, sends the bar to a second line); no rule gives a row state another display.
+  const own=rules.filter(r=>r.sel==='.ag-leader');
+  assert.ok(own.some(r=>/display:\s*grid/.test(r.body)),'.ag-leader is a grid');
+  assert.ok(own.every(r=>!/display:\s*(?!grid)/.test(r.body)));
+  assert.ok(rules.some(r=>r.sel==='.ag-leader > *' && /grid-row:\s*1/.test(r.body)),'every child on the first line');
+  assert.deepEqual(rules.filter(r=>/^\.ag-(fell|leak|lead)$/.test(r.sel)),[],'no bare rule for a row state');
+  for (const r of rules.filter(r=>/^\.ag-leader[.:].*\bag-(fell|leak)\b/.test(r.sel))) assert.doesNotMatch(r.body,/display:\s*(?!none)/,'a state may only hide a part: '+r.sel);
 });
 
 // 3.2.0 the leader's bar reads as a race: lines at its phases and its last stand, a marker for the road it has left, the last stand's name and the roar.
@@ -328,29 +473,70 @@ test('the boss bar has lines at the leader\'s phases and a marker for the road l
   assert.deepEqual(lines('moleking'),['0.3stand','0.5phase']);
   assert.deepEqual(lines('owl'),['0.3stand','0.5phase']);
   assert.deepEqual(lines('bear'),['0.3stand'],'the bear\'s rage is its line');
-  const banner=new Element('div'),pill=new Element('div');
-  child(banner,'span');child(banner,'b');child(banner,'em');const bannerTrack=child(banner,'span','ag-meter');child(bannerTrack,'i');
-  child(banner,'strong','ag-boss-rule');const roar=child(banner,'small','ag-boss-roar');
-  const name=child(pill,'small'),track=child(pill,'span','ag-meter');child(track,'i');
-  const hud=makeBossHud(banner,pill);
-  const kind={id:1,type:'kingbeetle',hp:20,maxHp:40,road:0.4,stand:0,standT:0,roar:12};
-  const owl={id:2,type:'owl',hp:9,maxHp:10,road:0.9,stand:0,standT:0,roar:0};
-  const s={phase:'wave',towers:[],bosses:[kind,owl]};
-  hud.update(s,0);
   const notches=bar=>bar.children.filter(n=>n.tag==='u').map(n=>n.style.left+' '+n.className.split(' ')[1]);
-  assert.deepEqual(notches(track),['25% shell','30% stand','50% shell','75% shell']);
-  assert.deepEqual(notches(bannerTrack),notches(track));
   const mark=bar=>bar.children.find(n=>n.tag==='b').style.left;
-  assert.equal(mark(track),'40%'); kind.road=0.255; hud.update(s,0); assert.equal(mark(track),'26%');
-  assert.equal(name.textContent,'대왕 풍뎅이 ×2'); assert.equal(roar.hidden,false); assert.equal(roar.textContent,'함성: 같은 무리가 빨라요');
-  assert.ok(!pill.classList.contains('ag-sprint'));
-  // the owl braces and runs: the bar follows it, with the lines of the owl and its state in place of the count
-  owl.stand=1; hud.update(s,0);
-  assert.equal(name.textContent,'수리부엉이 준비!'); assert.ok(pill.classList.contains('ag-sprint')); assert.deepEqual(notches(track),['30% stand','50% phase']);
-  assert.equal(roar.hidden,true,'no animal of its wave is roared');
-  owl.stand=2; hud.update(s,0); assert.equal(name.textContent,'수리부엉이 질주!');
-  owl.stand=0; hud.update(s,0); assert.equal(name.textContent,'대왕 풍뎅이 ×2'); assert.ok(!pill.classList.contains('ag-sprint'));
-  assert.match(pill.title,/함성/);
+  // One leader alone: the compact line in the barn's box, with the lines and the marker of its road.
+  const one=hudDom();
+  const kind={id:1,type:'kingbeetle',hp:20,maxHp:40,road:0.4,stand:0,standT:0,roar:12};
+  const s={phase:'wave',towers:[],bosses:[kind]};
+  one.hud.update(s,0);
+  assert.equal(one.pill.hidden,false);assert.equal(one.list.hidden,true);assert.equal(one.banner.hidden,true);
+  assert.deepEqual(notches(one.track),['25% shell','30% stand','50% shell','75% shell']);
+  assert.equal(mark(one.track),'40%'); kind.road=0.255; one.hud.update(s,0); assert.equal(mark(one.track),'26%');
+  assert.equal(one.name.textContent,'대왕 풍뎅이');
+  assert.match(one.pill.title,/함성/);
+  assert.ok(!one.pill.classList.contains('ag-sprint'));
+  kind.stand=1; one.hud.update(s,0); assert.equal(one.name.textContent,'대왕 풍뎅이 준비!'); assert.ok(one.pill.classList.contains('ag-sprint'));
+  kind.stand=2; one.hud.update(s,0); assert.equal(one.name.textContent,'대왕 풍뎅이 질주!');
+  kind.stand=0; one.hud.update(s,0); assert.equal(one.name.textContent,'대왕 풍뎅이'); assert.ok(!one.pill.classList.contains('ag-sprint'));
+  // Two leaders: every leader has its own row (the lines of its own kind, its own road marker); the roar is a word in the row of a roared leader, and the card
+  // that a warning or an arrival raises keeps the full line.
+  const {banner,pill,list,bannerTrack,roar,rows,hud}=hudDom();
+  const kind2={id:1,type:'kingbeetle',hp:20,maxHp:40,road:0.4,stand:0,standT:0,roar:12};
+  const owl={id:2,type:'owl',hp:9,maxHp:10,road:0.9,stand:0,standT:0,roar:0};
+  const two={phase:'wave',towers:[],bosses:[kind2,owl]};
+  hud.update(two,0);
+  assert.equal(pill.hidden,true);assert.equal(list.hidden,false);assert.equal(banner.hidden,true);
+  const track=row=>row.children[3];
+  assert.deepEqual(rows.map(r=>r.hidden),[false,false,true]);
+  assert.equal(rows[0].children[1].textContent,'대왕 풍뎅이');assert.equal(rows[1].children[1].textContent,'수리부엉이');
+  assert.deepEqual(notches(track(rows[0])),['25% shell','30% stand','50% shell','75% shell']);
+  assert.deepEqual(notches(track(rows[1])),['30% stand','50% phase']);
+  assert.equal(mark(track(rows[0])),'40%');assert.equal(mark(track(rows[1])),'90%');
+  assert.equal(rows[0].children[2].textContent,'함성','a roared leader says so in its row');assert.equal(rows[1].children[2].textContent,'');
+  assert.match(rows[0].title,/함성: 같은 무리가 빨라요/);
+  // the owl braces and runs: its row is on top, with its state and the gold bar
+  owl.stand=1; hud.update(two,0);
+  assert.equal(rows[0].children[1].textContent,'수리부엉이');assert.equal(rows[0].children[2].textContent,'준비!');assert.ok(rows[0].classList.contains('ag-sprint'));
+  owl.stand=2; hud.update(two,0); assert.equal(rows[0].children[2].textContent,'질주!');
+  owl.stand=0; hud.update(two,0); assert.ok(!rows[0].classList.contains('ag-sprint'));
+  // a warning raises the card for the leader it is about (the card is that leader's row grown), and the rows under it are the others
+  kind2.stunWarnings=[{x:0,z:0,r:6,remaining:2}]; hud.update(two,0);
+  assert.equal(banner.hidden,false);assert.equal(roar.hidden,false);assert.equal(roar.textContent,'함성: 같은 무리가 빨라요');
+  assert.deepEqual(rows.map(r=>r.hidden),[false,true,true]);assert.equal(rows[0].children[1].textContent,'수리부엉이');
+  assert.ok(!rows[0].classList.contains('ag-lead'),'under a card no row is the lead');
+  assert.deepEqual(notches(bannerTrack),['25% shell','30% stand','50% shell','75% shell']);
+});
+
+// 3.2.0 round 2: a row's tooltip is written when its words change, not at every hit: in the units the string stays the same for thousands of health.
+test('a row\'s tooltip is written only when its text changes, and follows the leader the row now shows',t=>{
+  setupDom(t);
+  const {rows,hud}=hudDom();
+  const writes=[];
+  for(const [i,row] of rows.entries()) {let v='';Object.defineProperty(row,'title',{get:()=>v,set(x){v=x;writes.push(i+':'+x);},configurable:true});}
+  const a={id:1,type:'boar',hp:5e6,maxHp:5e6,road:0.9,stand:0,standT:0,roar:0}, b={id:2,type:'owl',hp:5e6,maxHp:5e6,road:0.5,stand:0,standT:0,roar:0};
+  const s={phase:'wave',towers:[],bosses:[a,b]};
+  hud.update(s,0.12);
+  assert.equal(writes.length,2); assert.match(rows[0].title,/500만\/500만/);
+  // hits that stay inside the same unit text: nothing is written
+  for(let i=0;i<20;i++) {a.hp-=1;b.hp-=7; hud.update(s,0.12);}
+  assert.equal(writes.length,2,'no write while the text is the same');
+  // the text changes: one write for that row
+  b.hp=4.8e6; hud.update(s,0.12);
+  assert.equal(writes.length,3); assert.match(writes[2],/480만\/500만/);
+  // the rows swap leaders with the same numbers: each tooltip names its new leader
+  b.hp=a.hp=5e6; a.type='owl'; b.type='boar'; a.id=2; b.id=1; hud.update(s,0.12);
+  assert.deepEqual(rows.slice(0,2).map(r=>r.title.split(' · ')[0]),rows.slice(0,2).map(r=>r.children[1].textContent));
 });
 
 test('a future site shows its opening stage, then offers cards on that stage',t=>{
@@ -394,7 +580,8 @@ test('a card tap builds at an empty plot and opens the normal tower sheet at onc
   const mirror=choices.find(o=>o.family==='mirror'), option=cards[choices.indexOf(mirror)];
   assert.equal(mirror.heatTime,TOWERS.mirror.levels[0].beam.rampTime);
   assert.equal(option.querySelector('.ag-role').textContent,mirrorAdvice(mirror.heatTime));
-  const minute=rate=>(rate*60).toLocaleString('ko-KR',{maximumFractionDigits:0});
+  // 3.2.0: a damage estimate of 10,000 or more reads in Korean units (data/units.js); below it the sheet's grouped format.
+  const minute=rate=>compact(Math.round(rate*60),n=>n.toLocaleString('ko-KR',{maximumFractionDigits:0}));
   assert.equal(option.querySelector('.ag-card-damage').textContent,
     '다음 웨이브 · 1분 예상 피해 '+minute(mirror.expectedDps)+' · 도토리 100당 '+minute(mirror.perHundred));
   const money=s.money;
@@ -581,10 +768,7 @@ test('briefing counters name the first scheduled mole and crow roads',()=>{
 });
 test('the arrival banner identifies the arriving boss even with a larger boss on the field',t=>{
   setupDom(t);
-  const banner=new Element('div'),pill=new Element('div');
-  child(banner,'span');const title=child(banner,'b');child(banner,'em');child(banner,'i');
-  child(banner,'strong','ag-boss-rule');child(banner,'small','ag-boss-roar');child(pill,'small');child(pill,'i');
-  const hud=makeBossHud(banner,pill);
+  const {title,hud}=hudDom();
   hud.start(8);
   hud.update({bosses:[{id:7,type:'bear',maxHp:90,hp:80},{id:8,type:'moleking',maxHp:20,hp:10}],towers:[],phase:'wave'},0);
   assert.equal(title.textContent,'두더지 왕');
@@ -722,6 +906,121 @@ test('the slot never joins the notice queue: a crate roll goes straight to its o
   assert.match(source,/const covered=\(\)=>game\.inert \|\| game\.hidden \|\| document\.hidden/);
   assert.match(source,/makeSlot\(\{reduced,covered,/);
   assert.match(source,/makeStarReels\(\{reduced,covered,/);
+});
+
+// 3.2.0 round 2: a count of health or damage of 10,000 or more reads in Korean units (data/units.js). One pure formatter, its boundaries, and the places it is used.
+test('compact numbers: below 10,000 unchanged, then 만 and 억 with one decimal under ten of the unit and none above', () => {
+  const read = (value, plain) => compact(value, plain);
+  // below 10,000 the caller's own format, untouched ('9999' in a number label, '9,999' on the sheet)
+  assert.equal(read(0), '0');
+  assert.equal(read(1), '1');
+  assert.equal(read(9999), '9999');
+  assert.equal(read(9999, n => n.toLocaleString('ko-KR')), '9,999');
+  assert.equal(read(0.3), '0.3');
+  // 10,000 and up: 만, one decimal under 10만 (a trailing .0 is dropped)
+  assert.equal(read(10000), '1만');
+  assert.equal(read(12000), '1.2만');
+  assert.equal(read(12345), '1.2만');
+  assert.equal(read(60333), '6만');
+  assert.equal(read(99949), '10만', 'rounds up into the next step, never 10.0만');
+  assert.equal(read(99999), '10만');
+  // 100,000 and up: whole 만
+  assert.equal(read(100000), '10만');
+  assert.equal(read(151721), '15만');
+  assert.equal(read(1234567), '123만');
+  assert.equal(read(98765432), '9877만');
+  assert.equal(read(99999999), '1억', 'rounds into 억, never 10000만');
+  // 억: one decimal under 10억, whole above
+  assert.equal(read(100000000), '1억');
+  assert.equal(read(123456789), '1.2억');
+  assert.equal(read(999999999), '10억');
+  assert.equal(read(1234567890), '12억');
+  assert.equal(read(1.5e12), '1.5조');
+  // a fractional value is rounded first: 9,999.5 is the first to read as 1만
+  assert.equal(read(9999.4), '9999.4');
+  assert.equal(read(9999.5), '1만');
+  assert.equal(read(12345.67), '1.2만');
+  // negative values keep their sign in front
+  assert.equal(read(-12345), '-1.2만');
+  assert.equal(read(-100000000), '-1억');
+  assert.equal(read(-9999), '-9999');
+  // not a number reads as zero
+  assert.equal(read(NaN), '0');
+  assert.equal(read(Infinity), '0');
+  assert.equal(read(undefined), '0');
+  // the sheet's variant: grouped below 10,000
+  assert.equal(big(9999), '9,999');
+  assert.equal(big(60333), '6만');
+  assert.equal(big(1234567890), '12억');
+});
+
+test('damage numbers, the ember\'s sum and a blast total read in Korean units from 10,000; a bite, an acorn amount and a level keep their format', () => {
+  const ns = new Numbers(null, { project: (x, y, z, out) => Object.assign(out, { x: 100 + x, y: 300 + y * 10 - z, onScreen: true }) }, true, stubCanvas());
+  ns.resize(390, 844);
+  ns.setBudget(false);
+  const texts = () => { ns.update(0.016); ns.draw(); return ns.snapshot().filter(l => l.style !== 'star').map(l => l.text); };
+  ns.add(1, 60333, 0, 1, 0, 'crit', false, 0, false, false, false, undefined, null);
+  ns.add(2, 151721, 5, 1, 0, 'normal');
+  ns.add(3, 9999, 10, 1, 0, 'normal');
+  ns.add(4, 12345, 15, 1, 0, 'burn', false, 0, false, false, false, 0.2);
+  ns.add(5, 123456789, 20, 1, 0, 'normal', false, 0, false, false, true);
+  const blast = { x: 30, z: 0 };
+  ns.addBlast(blast, 40000, 1, 'crit', false, 1e6, false);
+  ns.addBlast(blast, 30000, 1, 'crit', false, 1e6, false);
+  ns.add('barn', 25, 40, 1, 0, 'bite');
+  ns.add(6, 25000, 45, 1, 0, 'gold');
+  ns.add(7, 5, 50, 1, 0, 'upgrade');
+  const shown = texts();
+  for (const text of ['치명! 6만', '15만', '9999', '불씨 1.2만', '1.2억', '치명! 7만', '곳간 −25', '+25000', 'Lv 5!']) assert.ok(shown.includes(text), text + ' in ' + shown.join(' | '));
+  // the glyphs for the units are in the atlas from the start
+  const atlas = readFileSync(new URL('../src/view/glyphs.js', import.meta.url), 'utf8');
+  assert.ok(/PRELOAD = '[^']*만억조'/.test(atlas), '만, 억 and 조 are painted with the rest, once');
+  const counts = {}, painted = new Numbers(null, { project: () => ({ x: 1, y: 1, onScreen: true }) }, true, stubCanvas(counts));
+  const before = counts.text;
+  painted.resize(390, 844);
+  painted.add(1, 60333, 0, 1, 0, 'crit', false, 0, false, false, false, undefined, null);
+  painted.update(0.016); painted.draw();
+  assert.equal(counts.text, before, 'a first 치명! 6만 paints no glyph');
+});
+
+// The characters a woff2 file has a glyph for (its cmap, format 4 or 12), read without a font library: the header, the table directory (the tables are
+// one brotli stream, cmap among them), then the cmap's segments.
+function woff2Chars(file) {
+  const b = readFileSync(new URL(file, import.meta.url)), tables = b.readUInt16BE(12);
+  let at = 48;
+  const base128 = () => { let v = 0; for (let i = 0; i < 5; i++) { const byte = b[at++]; v = v * 128 + (byte & 127); if (!(byte & 128)) break; } return v; };
+  const list = [];
+  for (let i = 0; i < tables; i++) {
+    const flags = b[at++], index = flags & 63, version = flags >> 6;
+    if (index === 63) at += 4;
+    const length = base128(), transformed = (index === 10 || index === 11) ? version === 0 : version !== 0;
+    list.push({ index, stored: transformed ? base128() : length });
+  }
+  const data = brotliDecompressSync(b.subarray(at, at + b.readUInt32BE(20)));
+  let offset = 0;
+  for (const t of list) { if (t.index === 0) break; offset += t.stored; }
+  const cmap = data.subarray(offset), has = new Set();
+  for (let i = 0; i < cmap.readUInt16BE(2); i++) {
+    const sub = cmap.subarray(cmap.readUInt32BE(4 + i * 8 + 4)), format = sub.readUInt16BE(0);
+    if (format === 4) {
+      const n = sub.readUInt16BE(6) / 2, end = 14, start = end + 2 * n + 2, delta = start + 2 * n, range = delta + 2 * n;
+      for (let s = 0; s < n; s++) for (let c = sub.readUInt16BE(start + 2 * s); c <= sub.readUInt16BE(end + 2 * s) && c < 0xffff; c++) {
+        const r = sub.readUInt16BE(range + 2 * s), g = r ? sub.readUInt16BE(range + 2 * s + r + 2 * (c - sub.readUInt16BE(start + 2 * s))) : 1;
+        if (g) has.add(c);
+      }
+    } else if (format === 12) {
+      for (let g = 0; g < sub.readUInt32BE(12); g++) for (let c = sub.readUInt32BE(16 + 12 * g); c <= sub.readUInt32BE(20 + 12 * g); c++) has.add(c);
+    }
+  }
+  return has;
+}
+
+test('the HUD font subset has every glyph the number atlas paints that the full Jua has (the canvas has no lazy fallback: 억 was drawn in another font)', () => {
+  const full = woff2Chars('../public/jua.woff2'), hud = woff2Chars('../src/ui/jua-hud.woff2');
+  assert.ok(full.size > hud.size && hud.size > 300, 'the reader finds the subset inside the full face (' + hud.size + ' of ' + full.size + ')');
+  for (const ch of '만억조씨불') assert.ok(hud.has(ch.codePointAt(0)), ch + ' is in the HUD subset');
+  const missing = [...PRELOAD].filter(ch => !(ch in SHAPES) && full.has(ch.codePointAt(0)) && !hud.has(ch.codePointAt(0)));
+  assert.deepEqual(missing, [], 'rebuild the subset: python3 scripts/subset-font.py');
 });
 
 // A canvas whose 2D context only counts what is asked of it: the glyph atlas paints through it, nothing else does.

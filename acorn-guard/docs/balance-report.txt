@@ -1,3 +1,367 @@
+BALANCE-3.1.9 · 2026-12-02 · gameplay commit 9b540d5 (the full simulation and balance pass, stages 1-20, after the 3.2 content round 3.1.4-3.1.8)
+
+Commands, from acorn-guard/ (AG_WORKERS=2, one measurement at a time):
+  node tools/practice-receipts.mjs --write                    boards re-recorded twice: on the 3.1.8 build (5f7973c), on the balanced build (2a49094)
+  node tools/stage-check.mjs --snap --chapters=1-20 --profiles=normal,good,lazy,carry --json=...   the before (3.1.8 source on the 5f7973c boards, with
+                                                              this pass's tools) and after tables, and every candidate on its own re-recorded boards
+  node tools/stage-check.mjs --snap --chapters=9-20 --profiles=normal,good --from=1|3|5   six seeds (1-6) of the late stages, the candidates' judge
+  node tools/stage-check.mjs --snap --record                  tools/stage-snapshots.json, stages 1-20 (3 minutes)
+  node tools/fun-metrics.mjs --skill=all --seeds=3            continuous campaigns; now also the continuous-play gate (13-19 bitten)
+  node tools/strategy-probe.mjs --seeds=3 --chapters=1-10     the controls
+  node tools/slot-report.mjs --chapters=1-20 --seeds=2        the slot and the pairings
+  node tools/tower-duel.mjs --awaken                          the tower awakenings (3.1.5) against their band
+  node tests/run.mjs (575 pass), node tools/validate-data.mjs (PASS), npx vite build, tests/smoke.mjs ("Smoke passed.")
+
+The instruments are 3.0.12's (stage-check one stage per sample from a practice board, two fixed seeds; normal the bot with its luck, good the
+jackpot-free expert, lazy and carry the careless players; fun-metrics and the probe continuous campaigns from stage 1) plus what 3.1.9 added
+to them: stage-check records the bites of every normal and good sample by species (what took the barn), prints the late gates and the leader
+leaks, and a sample's density counts a killed soldier ant as the 6.4 ants it replaces (tools/targets.mjs killWeight). A barn median over two
+seeds is still a boss leak or none, so the late gates judge the curve (untouched stages, mean barn, lost samples) and not a window per stage.
+Six-seed numbers below are the same stage-check on seeds 1-6 of the same boards; the recorded two-seed ones are what the gates read.
+
+1. BEFORE (3.1.8, e6b3994 source, the boards recorded on it at 5f7973c, the gates of 903c007; the two digest tests fail on its snapshots)
+Normal barn median by stage: 62 48 48 48 74 48 48 17 | 62 74 24 100 100 100 100 100 40 100 100 100. Good: 62 48 48 48 48 48 48 18.5 | 31 48 0 65 48
+87 8 48 40 42 48 20. Twelve table rows and two late gates MISS. Stage 1 sits at 62 (the boar leaks in both seeds, the window 80-95 wants one leak
+in two), stage 5 at 74 (one seed untouched), the late curve leaves the normal bot untouched on 8 of 12 stages (mean barn 83, limits 3 and 80)
+because the leaders that reach the door are the old ones (of the 48 normal and good late samples: mole king 15, boar 6, king beetle 2; the four
+new bosses 9 between them: ant king 2, hedgehog king 4, frost fox 3, owl 0), stage 11 is the lone spike (normal 24, good 0: both lost), and in
+continuous play the normal bot ends all seven stages 13-19 at barn 100 (fun-metrics, 3 seeds: 0 of 7 bitten).
+Stage  Profile   Clear   Kills/min  Peak     HP1     HP2  Median  Minutes  Pressure   Growth
+    1  normal     2/2      282.87   145      62      62      62     4.52      6.66         
+    1  good       2/2      281.35   134      62      62      62     4.53                   
+    1  lazy       2/2       281.9   149      62      62      62     4.53                   
+    2  normal     2/2      318.97    89      48      48      48      4.4     12.86  +93.09%
+    2  good       2/2      319.58    87      48      48      48     4.37                   
+    2  lazy       2/2      313.59   108      46      48      47     4.45                   
+    2  carry      1/2      313.53   160      44       0      22     4.37                   
+    3  normal     2/2      454.44   174      48      48      48     3.94     13.75   +6.92%
+    3  good       2/2      470.93   158      48      48      48     3.94                   
+    3  lazy       2/2      420.07   145      18      18      18     4.07                   
+    3  carry      2/2      420.04   166      18      18      18     4.07                   
+    4  normal     2/2      415.76   141      48      48      48     3.82     17.49   +27.2%
+    4  good       2/2      402.05   154      48      48      48      4.1                   
+    4  lazy       2/2      359.33   216      48      48      48     4.42                   
+    5  normal     2/2      453.22   120      48     100      74     3.98      23.9  +36.65%
+    5  good       2/2      438.47   145      48      48      48     4.01                   
+    5  lazy       2/2      401.46   150      48      48      48     4.17                   
+    6  normal     2/2      502.71   223      48      48      48     4.14     26.24   +9.79%
+    6  good       2/2      440.83   250      48      48      48     4.42                   
+    6  lazy       2/2         400   232      48      36      42     4.68                   
+    7  normal     2/2      400.15   262      48      48      48     4.77     32.12  +22.41%
+    7  good       2/2      395.81   299      48      48      48     4.85                   
+    7  lazy       1/2      405.15   300      48       0      24     4.44                   
+    8  normal     2/2      538.04   300      14      20      17      3.7     49.67  +54.64%
+    8  good       2/2      572.22   300      17      20    18.5      3.8                   
+    8  lazy       0/2       589.6   300       0       0       0     2.88                   
+    9  normal     2/2      514.41   300      62      62      62     4.31     52.05   +4.79%
+    9  good       1/2       528.1   299       0      62      31     4.61                   
+    9  lazy       0/2      484.74   300       0       0       0     4.23                   
+   10  normal     2/2      548.37   300     100      48      74     4.06     41.24  -20.77%
+   10  good       2/2      510.38   300      48      48      48     4.14                   
+   10  lazy       2/2       441.2   300      48      20      34     4.81                   
+   11  normal     1/2      390.13   301      48       0      24     5.21     45.73  +10.89%
+   11  good       0/2      414.41   300       0       0       0     4.81                   
+   11  lazy       0/2      454.91   301       0       0       0     3.02                   
+   12  normal     2/2      483.26   262     100     100     100     5.23     42.32   -7.46%
+   12  good       2/2      459.92   243      30     100      65     5.68                   
+   12  lazy       0/2      441.86   300       0       0       0     4.84                   
+   13  normal     2/2      650.99   245     100     100     100     3.36     52.58  +24.24%
+   13  good       2/2      571.63   298      48      48      48     4.04                   
+   13  lazy       0/2      542.66   300       0       0       0      3.2                   
+   14  normal     2/2      494.78   299     100     100     100     5.64     43.44  -17.38%
+   14  good       2/2      466.41   300    74.8     100    87.4     6.49                   
+   14  lazy       0/2      481.86   300       0       0       0      4.7                   
+   15  normal     2/2      428.53   206     100     100     100      4.6     48.16  +10.87%
+   15  good       2/2      429.84   233       8       8       8     4.83                   
+   15  lazy       1/2       432.2   300       8       0       4     4.74                   
+   16  normal     2/2      650.99   214     100     100     100     3.41     51.43   +6.79%
+   16  good       2/2         568   300      48      48      48     3.91                   
+   16  lazy       2/2      545.94   300      48      31    39.5     4.25                   
+   17  normal     2/2      491.03   299      40      40      40     4.84        55   +6.94%
+   17  good       2/2      532.08   300      40      40      40     4.76                   
+   17  lazy       2/2      551.45   302      40       2      21     4.98                   
+   18  normal     2/2       546.8   204     100     100     100     4.12     59.03   +7.33%
+   18  good       2/2      509.78   241      22      62      42     3.94                   
+   18  lazy       0/2      494.29   300       0       0       0     3.98                   
+   19  normal     2/2       807.7   239     100     100     100     3.18     61.39      +4%
+   19  good       2/2      686.53   300      48      48      48     3.81                   
+   19  lazy       2/2      671.78   300      48      48      48     4.13                   
+   20  normal     2/2      817.47   230     100     100     100     2.94     68.56  +11.68%
+   20  good       2/2      783.63   284      20      20      20     3.31                   
+   20  lazy       1/2      720.42   300      20       0      10     3.23                   
+
+2. AFTER (the recorded snapshots, tools/stage-snapshots.json, 40 normal samples with good, lazy and the lazy handoffs; the same table as the
+last stage-check --record)
+Every gate PASS (no MISS row), validate-data PASS, snapshot minutes 84.41 (target 71-119.5), most animals at once 300 (the field limit).
+Normal barn median by stage: 81 48 48 48 48 48 48 20 | 81 74 74 65 74 65 71 74 70 75 69 14 (stages 1-8 inside every window, stage 1 is one boar
+leak in two seeds; 9-20 are all bitten, mean 67, and no normal sample is lost; stage 20 is the king beetle's 80, barn 8 and 20).
+Good: 62 48 48 48 48 48 48 12.5 | 74 83 68 63 31 41 45 38 35 29 45 16: the jackpot-free expert clears both seeds of every stage (0 of 24 late
+samples lost; six seeds lose 4 of 72, 5.6%: stage 16, stage 17 and stage 20 twice).
+Stage  Profile   Clear   Kills/min  Peak     HP1     HP2  Median  Minutes  Pressure   Growth
+    1  normal     2/2      283.42   145     100      62      81     4.51      6.19         
+    1  good       2/2      281.35   134      62      62      62     4.53                   
+    1  lazy       2/2       281.9   149      62      62      62     4.53                   
+    2  normal     2/2      321.39    86      48      48      48     4.37     11.14  +79.97%
+    2  good       2/2      332.49    86      48      48      48      4.4                   
+    2  lazy       2/2      314.32   114      48      38      43     4.43                   
+    2  carry      2/2      310.49   149      40       2      21     4.44                   
+    3  normal     2/2      437.55   122      48      48      48     3.92     14.38  +29.08%
+    3  good       2/2      469.42   132      48      48      48     3.91                   
+    3  lazy       2/2      439.74   148      18      18      18     4.06                   
+    3  carry      2/2      418.53   162      18      18      18     4.08                   
+    4  normal     2/2      421.67   142      48      48      48     3.87     17.13  +19.12%
+    4  good       2/2      395.84   185      48      48      48     4.14                   
+    4  lazy       2/2      378.33   257      48      48      48     4.38                   
+    5  normal     2/2      434.23   126      48      48      48        4     22.66  +32.28%
+    5  good       2/2      410.22   129      48      48      48      4.1                   
+    5  lazy       2/2      404.86   163      48       5    26.5     4.32                   
+    6  normal     2/2      482.07   231      48      48      48     4.16     28.98  +27.89%
+    6  good       2/2      418.77   203      48      48      48     4.46                   
+    6  lazy       1/2      388.73   252      48       0      24     3.75                   
+    7  normal     2/2      387.88   278      48      48      48     4.91     32.85  +13.35%
+    7  good       2/2      375.95   279      48      48      48     4.89                   
+    7  lazy       1/2      436.78   300      48       0      24     4.49                   
+    8  normal     2/2       581.3   300      20      20      20     3.73     48.09  +46.39%
+    8  good       2/2      494.99   300       5      20    12.5     4.19                   
+    8  lazy       2/2      491.66   300      11      13      12     4.43                   
+    9  normal     2/2      525.75   292      81      81      81     4.18     54.74  +13.83%
+    9  good       2/2      499.79   300    66.6      81    73.8     4.34                   
+    9  lazy       1/2      446.34   300    61.8       0    30.9     4.69                   
+   10  normal     2/2      459.19   282      74      74      74     4.61     45.23  -17.37%
+   10  good       2/2      436.62   300      74    92.8    83.4     4.66                   
+   10  lazy       1/2      397.62   300    54.8       0    27.4     4.93                   
+   11  normal     2/2      464.15   221      74      74      74     4.32     47.23   +4.42%
+   11  good       2/2       464.8   300    70.4      65    67.7      4.3                   
+   11  lazy       1/2      405.59   300      20       0      10     4.62                   
+   12  normal     2/2      569.86   256      65      65      65     4.15     61.31  +29.81%
+   12  good       2/2       479.9   300    61.4      65    63.2     4.45                   
+   12  lazy       1/2      409.81   300      65       0    32.5     4.76                   
+   13  normal     2/2      607.13   298      74      74      74     3.63     57.14    -6.8%
+   13  good       2/2      537.15   300    29.4      33    31.2     4.19                   
+   13  lazy       2/2      483.07   300    18.6      15    16.8      4.5                   
+   14  normal     2/2      570.42   283      65      65      65     4.23     55.22   -3.36%
+   14  good       2/2       599.4   300   17.48      65   41.24     4.07                   
+   14  lazy       1/2      533.54   300   62.12       0   31.06     4.42                   
+   15  normal     2/2      418.71   226    65.6    76.4      71     4.95     47.55  -13.89%
+   15  good       2/2      412.81   290    60.8    28.8    44.8     5.09                   
+   15  lazy       1/2      374.38   300      12       0       6     5.43                   
+   16  normal     2/2      513.08   300      74      74      74     4.41     66.47  +39.79%
+   16  good       2/2      466.57   300    36.6      39    37.8     4.74                   
+   16  lazy       1/2      501.03   300     2.4       0     1.2     4.75                   
+   17  normal     2/2      541.28   300      70      70      70     4.61     69.42   +4.44%
+   17  good       2/2      544.46   300      40    30.4    35.2     4.76                   
+   17  lazy       0/2      457.07   300       0       0       0     4.44                   
+   18  normal     2/2      487.07   255    69.2      80    74.6     4.43     67.68   -2.51%
+   18  good       2/2      456.92   300    53.8     3.4    28.6     4.68                   
+   18  lazy       1/2      398.43   300     6.4       0     3.2     5.07                   
+   19  normal     2/2      664.95   300    71.6    66.8    69.2     4.01     81.27  +20.08%
+   19  good       2/2      526.69   300      39    51.2    45.1     5.29                   
+   19  lazy       2/2      499.59   300    59.6    48.8    54.2     5.94                   
+   20  normal     2/2      671.25   281    8.48      20   14.24     3.43     80.84   -0.53%
+   20  good       2/2       610.4   300   17.12   14.24   15.68     4.15                   
+   20  lazy       1/2      567.74   300      20       0      10     3.25                   
+
+The gates the content round asked for (CONTENT-3.2 section 7), before -> after (two recorded seeds; six seeds in brackets):
+  a. late curve        normal median barn untouched on 8 of 12 (mean 83) MISS  ->  0 of 12, mean 67 PASS   [6 seeds: 2 of 72 samples untouched, mean 65.0, one normal sample lost (stage 16, seed 5)]
+  b. continuous play   stages 13-19 bitten (median barn below 100): 0 of 7 MISS  ->  5 of 7 PASS (13 74, 14 65, 15 100, 16 74, 17 70, 18 100, 19 74;
+                       good 6 of 7, lazy 7 of 7); every campaign cleared, normal and good lost no wave
+  c. good bot losses   3 of 24 (stages 9, 11, 11) PASS  ->  0 of 24 PASS   [6 seeds: 4 of 72 (5.6%): 16, 17, 20, 20; before the pass 3 of 24 on its own boards]
+  d. stage 11          lone spike (normal 24, good 0) MISS  ->  normal 74, good 68: not a spike PASS   [6 seeds: normal 74 on all six; good 70 65 74 52 29 74]
+  e. non-boss share    11.8% (224 of 1892 barn) PASS  ->  20.6% (423 of 2052) PASS   [6 seeds: 22.8%; normal bot alone 12.7%, good bot alone 29.3%]
+  f. density floor     counted in ant-equivalents (a killed soldier ant is 58/9 = 6.4 ants): the late floor 300 + 5 a stage stays the line; the stages 9-20
+                       schedule 8-21% fewer bodies than before the squads (stage 9 8.8%, 11 15%, 14 16%, 17 21%, 20 18%), and a stage's normal sample
+                       kills 19-29% fewer bodies a minute than ant-equivalents (stage 9 407 and 430 bodies, 501 and 551 equivalents)
+  g. stages 1-8        before: stage 1 normal 62 and stage 5 normal 74 outside their windows (80-95, 30-65)  ->  all eight inside (81 48 48 48 48 48 48 20),
+                       stage 8's duration 3.73 minutes against the 3.5 floor (3.70 before)
+
+3. WHAT MOVED AND WHY
+a. The practice boards. Re-recorded on the 3.1.8 build (5f7973c; the old ones were from 3.1.3) and again on the balanced build (2a49094): both
+   continuous runs clear every stage of both seeds with no retry. The recordings differ by chance, not by design: the stage income the boards cap
+   at moved by -25% to +30% from one recording to the next (stage 3 7712 -> 5812, stage 12 20336 -> 26390, stage 13 36252 -> 40228), and the
+   late numbers move with it. A candidate was therefore always judged on the boards re-recorded for it AND on six seeds, never on two seeds of
+   boards from another build. This is the biggest noise of the pass: of the same content, the good bot lost 7 of 72 late samples on one
+   recording's boards and 13 of 72 on the next one's (3c table, k6 and m2x) before the bites were settled.
+b. Stages 1-8 (src/data/late.js LIFT, a layer over the 3.1.8 numbers: see c). The two middle sites (F4 from stage 1, C3 from stage 2), the
+   burrow guards and the awakenings made the normal bot stronger than the windows were drawn for. Finale leaders: stage 1 boar x0.84375 (bossHpMul
+   16 -> 13.5: it leaked in both seeds, the window wants one leak in two, now 100 and 62). Regular animals: stage 2 x1.03 (9.95 -> 10.25), 3 x1.04
+   (4.81 -> 5.00), 6 x1.12 (6.2 -> 6.94), 7 x1.10 (4.54 -> 4.99), 8 x0.98 (6.3 -> 6.17: its duration floor, the soldier ant's debut came with it).
+   Visiting leaders: stage 4 mole king x1.2 (40 -> 48, the normal bot left it untouched in one seed), stage 6 x1.3 (52 -> 67.6). The pressure index
+   (scheduled HP a minute per acorn of army) still rises 13-80% a stage through stage 8: 6.2 11.1 14.4 17.1 22.7 29.0 32.9 48.1.
+c. Stages 9-20 (src/data/late.js LIFT). A saved crown plan names a wave's groups by [group, slot] and a wave's layout moves with the smallest
+   health change (stage 2 regular 9.95 -> 10.2 already moves two waves, stage 8 6.3 -> 6.4 five waves of stages 8-20), so the layout is now laid
+   out from LAYOUT, a copy of the 3.1.8 table, and LIFT multiplies the live numbers after it (CONTRACT section 29; tests/data.test.mjs pins live =
+   layout x lift, tests/variants.test.mjs the layout). Regular animals (live regular health, 3.1.8 -> 3.1.9): 9 5.57 -> 6.12, 10 4.80 -> 5.76,
+   11 4.06 -> 3.45, 12 3.38 -> 4.40, 13 2.78 -> 3.33, 14 2.26 -> 2.14, 15 1.82 -> 2.03, 16 1.45 -> 2.29, 17 1.15 -> 1.44, 18 0.90 -> 1.17, 19 0.71 -> 1.19,
+   20 0.55 -> 0.77 (x1.10 1.20 0.85 1.30 1.20 0.95 1.12 1.58 1.25 1.30 1.68 1.40 on the quadratic curve of 3.0.12, which stays: the normal bot was untouched
+   on 12-16 and 18-20 before, so those stages gain and the three-leader stages 11 and 14, where it and the good bot both lost samples, ease); animals' pace x1.10 at 12, x1.05 at 14, x1.06 at 15, x1.10 at 17 (a faster animal is a shorter walk under fire and no front
+   share moves). Visiting leaders (health x, pace x): stage 13 mole king 1.15 and 1.25, 16 1.6 and 1.5, 19 1.4 and 2.2, 20 king beetle pace 1.6.
+   The leaders. Only the old mole king, boar and king beetle ever reached the door and the three new ones (ant king, hedgehog king, fox) did not:
+   a leader is most of a front's health and checkWaves keeps the first front's share of a wave in 0.4-0.5, so health cannot be moved much and
+   pace is the lever (LIFT.pace, TUNING.finaleBossSpeed, a leader walks at its species' pace times it; under 1 is slower):
+     ant king   12 x1.8, 14 x2.1 (24 of 24 normal and good samples at the door)
+     hedgehog   no pace lift: 17 (11 of 12 samples) and 12 (3 of 6 for the good bot) already reach the door; at 13 its weight x0.8 gives the owl room
+     frost fox  15 x1.9 and 18 x1.8 (slot weight x1: it freezes 3 towers every 14 s, which is what lets the crows through), the mole king of 15
+                walks at 0.85 and the boar of 18 at 0.8 so the stage's leak is the fox's, and 11 keeps the mole king at x1.5
+     owl        13 x2.2 with health weight x2.5 (the hedgehog king x0.8 beside it keeps the share at 0.498) and the visiting mole king eased 1.3 -> 1.15
+                health and 1.5 -> 1.25 pace, 16 health x9 against the king beetle x2.4, 19 x1.8, 10 health x6 against the king beetle x2
+   Candidates, six seeds (1-6) of stages 9-20, normal and good, each on the boards re-recorded for it (the later rows have the later boards):
+     w1   d342ab5 as committed (pace 12 14 15 18 at 1.45 1.6 1.35 1.45), g19 boards   bites 1.6 / 0.65   good lost 6 of 72 (8%)   non-boss 12.4%   owl 6 fox 3
+     k1   fox x1.6 at 11 15 17 18, owl x1.8 at 13 19                        bites 2.4 / 0.6    good lost 12 of 72 (17%)  non-boss 18.7%   owl 8 fox 8
+     k6   the hand-over of 13 15 18 (below)                                 bites 2.0 / 0.6    good lost 7 of 72 (10%)   non-boss 16.6%   owl 10 fox 24
+     m1   k6 + fox x1.6 at 11 and 17, boards re-recorded with 3 retries    bites 2.0 / 0.5    good lost 8 of 24 on two seeds: rejected, 11 and 17 reverted
+     m2x  k6 on the final boards                                            bites 1.8 / 0.5    good lost 13 of 72 (18%)  non-boss 29.4%   owl 14 fox 24
+     fin  the same                                                          bites 1.5 / 0.5    good lost 8 of 72 (11%)   non-boss 26.3%   owl 14 fox 24
+     fin2 the same                                                          bites 1.2 / 0.5    good lost 4 of 72 (5.6%)  non-boss 22.8%   owl 14 fox 24   <- chosen
+   (normal untouched samples 3 1 3 - 2 2 2 of 72, mean barn 62.5 62.9 63.7 - 63.6 64.3 65.0; the bites change no play, only the barn, so the
+   last three rows have the same boards and the same animals, and fin and fin2 were measured, not estimated.)
+   The hand-over of stages 13, 15 and 18 (six seeds, stages 13-18, leaks of the leader that was meant to lead, normal / good out of six):
+     k1  fox 1.6 slot 0.4 (15) and 0.5 (18): fox 0/6 normal, 3/6 and 4/6 good; mole king and boar 6/6 both -> the fox is a rumour, the old leader always leaks
+     k2  fox 2.0 slot 0.8, mole king 1.2, boar 1.4 at 15 and 18           -> fox 5/6 and 6/6, mole king 5/6 and 6/6: two leaks a stage, barn 21-53
+     k3  fox 1.8 slot 0.6, mole king 1.0 slot 0.7 (18: 1.7, 0.75, boar 1.0 0.8) -> normal untouched in 7 of 36 samples, and its slot weights break
+         the front-share window (0.501 and 0.516: checkWaves)
+     k4  mole king slot 0.35, boar slot 0.4                               -> front share 0.62 and 0.64: rejected; a leader's weight cannot be what
+         tames it, so it is slowed (pace under 1)
+     k5  fox 1.9 and 1.8 at slot 1, mole king 0.85, boar 0.8, owl 13 2.2 / 2.5 -> fox 6/6 and 5/6 normal, 6/6 good; the old leader leaks less (mole king
+         2/6 good at 15, boar 1/6 normal at 18); owl 4/6 good at 13; good lost 3 of 36   <- chosen (the fin2 grid below)
+d. What a leak costs (LATE.bite, sim/economy.js leaks, stages 9-20 only): a leaked animal bites 1.2x its species' bite (1x in 3.1.8, 1.6x in
+   d342ab5; the famine omen's 1.2 stacks on it) and a leaked leader 0.5x its own (boar 19, mole king 26, crow king 22, ant king 35, fox 20,
+   owl 23, hedgehog king 30; 1x in 3.1.8, 0.65x in d342ab5; the king beetle keeps its 80, the window of stage 20). Famine 1.4 -> 1.2 (omens.js).
+   Half a leader's bite lets a barn that lost one leader take a second (a mole king that charged 52 charges 26: barn 74 where 3.1.8 left 48), and
+   the animals take a fifth of what the barn loses: crows 89% of it (the crowned crows and the owl's and crow king's flocks that a frozen or
+   distracted tower lets past), hedgehogs 10%.
+   Why the animals' bite is only 1.2: what the animals take is a flood, not a trickle. A late sample is either clean or lets 8-19 crows past (3.6-6
+   barn each at 1.2-2.0x), and the same animals at 2.0x killed the good bot in 18% of its late samples on these boards (m2x), at 1.5x in 11% (fin),
+   at 1.2x in 5.6% (fin2) while the share stayed 23%. The non-boss gate needs a tenth and has twice that here; on the 3.1.8 build (1x) it already
+   read 11.8%. The leaders' half bite is what let the animals stay at 1.2.
+e. What was left alone: AFFIX (share 0.5, but its gates, no affix in a first wave, an ambushed wave or a wave with a wanted crown, leave one or two
+   affixed crowns in a stage), AMBUSH (chance 0.42, 8% of the wave, 3-14 bodies) and WANTED (purse 0.75). Leak diagnostics on the final build
+   (the good bot, seeds 1-2, stages 9-20 and the normal bot, seeds 1-2, at 15-18: 32 samples, every body tagged by where it came from) show:
+   the ambushes (183 bodies came) took 0 barn, the affixed crowns (12) 0, the wanted crowns (44) 4, the armoured variants (4873 bodies) 4, the
+   split litters 0; the leaders took 1083 barn, crowns without an affix (crows and hedgehogs of the wave data) 165, plain crows 156, the owl's
+   and crow king's summoned crows 73.
+   So the affixed elites, the ambushes and the armoured variants matter to the player (the forecast, the warning, the order a player kills in)
+   but not to the barn on these boards; making them leak would take bodies the bots cannot stop, and the non-boss share is carried by crows
+   and hedgehogs. The gate says "animals that are not leaders", which is what it measures.
+f. Tools (903c007 and dae05e5): targets.mjs lateBites at most 3 of 12 untouched (was 5), the good bot's lost samples not all one stage's,
+   loneSpike (ONE_LEAK now the smallest leader bite, 19, read from LATE.bite), nonBossShare, continuousBitten, killWeight; stage-check prints them
+   and records the bite tables of the normal and good samples; validate-data reads them from the snapshots; fun-metrics prints the continuous gate
+   (a PASS line: "연속 판 곳간 100 미만 스테이지"). Two simulation guards found by the density check: the fox's look-alikes and a 분열 elite's litter
+   now respect WAVE.fieldLimit (stage-check read 301 and 302 animals in the three-leader stages).
+
+4. CONTROLS (PT-31), strategy-probe, 3 seeds, continuous campaigns, stages 1-10; first stage a control fails (seeds failing it of three)
+cannon-only     fails stage 1 (3 of 3 seeds fail it)
+single-tower    fails stage 2 (2 of 3 seeds fail it)
+sling-only      fails stage 1 (3 of 3 seeds fail it)
+mono-sling      fails stage 2 (3 of 3 seeds fail it)
+mono-cannon     fails stage 1 (3 of 3 seeds fail it)
+mono-trap       fails stage 3 (3 of 3 seeds fail it)
+mono-fountain   fails stage 3 (3 of 3 seeds fail it)
+mono-hive       fails stage 3 (2 of 3 seeds fail it)
+mono-shroom     fails stage 4 (3 of 3 seeds fail it)
+mono-mirror     fails stage 5 (3 of 3 seeds fail it)
+mono-sling-mix  fails stage 1 (3 of 3 seeds fail it)
+mono-cannon-mix fails stage 1 (3 of 3 seeds fail it)
+mono-trap-mix   fails stage 3 (3 of 3 seeds fail it)
+mono-hive-mix   fails stage 5 (2 of 3 seeds fail it)
+mono-shroom-mix fails stage 4 (3 of 3 seeds fail it)
+mono-mirror-mix fails stage 5 (3 of 3 seeds fail it)
+mono-sling+sup  fails stage 1 (3 of 3 seeds fail it)
+mono-cannon+sup fails stage 1 (3 of 3 seeds fail it)
+mono-trap+sup   fails stage 3 (3 of 3 seeds fail it)
+mono-hive+sup   fails stage 5 (2 of 3 seeds fail it)
+mono-shroom+sup fails stage 4 (3 of 3 seeds fail it)
+mono-mirror+sup fails stage 5 (3 of 3 seeds fail it)
+hero-only       fails stage 1 (3 of 3 seeds fail it)
+wide-lv1        fails stage 2 (3 of 3 seeds fail it)
+tall            fails stage 1 (3 of 3 seeds fail it)
+mixed           clears 10, 0 losses
+hint-follower   fails stage 6 (1 of 3 seeds fail it)
+newbie-turtle   fails stage 2 (2 of 3 seeds fail it)
+newbie-wanderer fails stage 5 (2 of 3 seeds fail it)
+misplaced       clears 10, 0 losses
+bad-sites       fails stage 2 (2 of 3 seeds fail it)
+no-sling        fails stage 1 (3 of 3 seeds fail it)
+no-cannon       clears 10, 7 losses
+no-trap         clears 10, 0 losses
+no-hive         clears 10, 0 losses
+no-shroom       clears 10, 0 losses
+no-mirror       clears 10, 0 losses
+   Gates (all PASS): cannon-only fails by stage 2 (it fails stage 1); single-tower, sling-only and hero-only by 5 (stage 2, 1, 1); every branch of
+   every mono family by 10 (they all fail by 5: sling 2, cannon 1, trap 3, fountain 3, hive 3-5, shroom 4, mirror 5); the mixed bot clears all ten
+   with no loss (barn 100 48 48 48 48 48 100 20 81 100); bad-sites loses over 80% of the mixed bot's barn total and fails or loses three times by
+   10 (two seeds fail stage 2); misplaced (the wrong tower on the right site) costs barn (10-29 at stages 3-6) but never a stage; the newcomer
+   hint-follower clears stage 1 first try on 5 of 5 seeds and stage 2 within two retries on 5 of 5. Stage 9 and 10 are the only controls'
+   stages the late numbers touch (animals x1.10 and x1.20): the mixed bot's barn there is 81 and 100.
+   Open, as in 3.0.12: taking one family away from the normal bot costs nothing measurable (no-trap, no-hive and no-shroom clear all ten with no loss
+   and the aggregate checks FAIL; no-sling fails stage 1, no-cannon and no-mirror cost barn).
+
+5. FUN NUMBERS (continuous campaigns, fun-metrics, 3 seeds; per stage, medians; barn %, kills a minute, minutes, losses)
+# fun/final.json seeds 3, the final build seeds 3
+normal cleared Y/Y/Y losses 0/0/0 minutes 78.6/82.5/79.8
+  barn    100 48 48 48 48 48 100 20 81 100 74 65 74 65 100 74 70 100 74 20
+  kills/m 291 325 471 431 427 473 407 614 455 519 433 562 636 578 538 598 540 552 737 763
+  minutes 4.4 4.4 3.8 3.7 4.1 4.1 4.8 3.5 4.2 4.2 4.4 4.2 3.4 4.2 4 3.7 4.6 3.8 3.4 3
+  losses  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+good cleared Y/Y/Y losses 0/0/0 minutes 84.2/82.0/84.5
+  barn    100 48 48 48 48 48 48 20 81 74 74 65 74 65 80 74 70 100 74 20
+  kills/m 283 321 465 424 429 472 383 561 487 464 448 525 639 596 434 595 519 539 748 674
+  minutes 4.5 4.4 3.8 3.8 4 4.3 4.8 3.8 4.5 4.7 4.3 4.3 3.5 4.2 4.7 4.1 4.6 4.1 3.6 3.4
+  losses  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+lazy cleared Y/Y/Y losses 0/5/1 minutes 84.8/102.0/86.0
+  barn    62 46 18 48 10 45 48 20 70.2 70.4 74 65 74 65 58.4 74 62.8 57.4 74 20
+  kills/m 282 315 423 413 394 445 407 527 510 513 455 535 619 555 383 545 465 406 692 713
+  minutes 4.5 4.4 4 3.9 4.1 4.6 4.9 4.1 4.3 4.4 4.4 4.2 3.6 4.4 5.2 4.1 5.2 4.9 3.8 3.4
+  losses  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+(before the pass, 3.1.8, normal: barn 100 48 48 48 48 48 48 20 62 100 48 100 100 100 100 100 100 100 100 100)
+   Continuous play, stages 13-19: normal median barn below 100 in 5 of 7 PASS (4 needed): the normal bot, with every crate, jackpot and the
+   whole income, still meets the fox (15, 18) with a clean barn, and the good bot is bitten in 6 of 7. Campaigns last 79-83 minutes (normal),
+   all cleared with no lost wave for normal and good; the lazy bot loses 6 waves in three campaigns (4 of them at stage 5, 1 at 6, 1 at 8) and
+   clears all of them. Thirteen fun-metrics rows FAIL before the pass and twelve now (levels, bombardment charge, stage minutes at 9 and 20,
+   fever, spend, boss kill position and room, damaged waves): they are the 3.0.7 per-stage targets and not gates of this pass.
+
+6. LEADERS AT THE DOOR (six seeds, stages 9-20, samples out of six in which the leader took barn; chip = barn the non-leaders took a sample)
+stage  9 [antking,boar] normal: boar 6/6 [chip 0.0, lost 0]  ||  good: boar 6/6 [chip 6.0, lost 0]
+stage 10 [owl,kingbeetle] normal: moleking 5/6 [chip 0.4, lost 0]  ||  good: moleking 5/6, owl 1/6 [chip 4.2, lost 0]
+stage 11 [frostfox,moleking,crowking] normal: moleking 6/6 [chip 0.0, lost 0]  ||  good: moleking 6/6 [chip 13.2, lost 0]
+stage 12 [hedgeking,antking] normal: antking 6/6 [chip 0.0, lost 0]  ||  good: antking 6/6, hedgeking 3/6 [chip 11.8, lost 0]
+stage 13 [owl,hedgeking] normal: moleking 5/6 [chip 0.0, lost 0]  ||  good: moleking 6/6, owl 4/6 [chip 10.8, lost 0]
+stage 14 [boar,antking,crowking] normal: antking 6/6 [chip 0.0, lost 0]  ||  good: antking 6/6 [chip 8.4, lost 0]
+stage 15 [frostfox,moleking] normal: frostfox 6/6 [chip 9.6, lost 0]  ||  good: frostfox 6/6, moleking 5/6 [chip 21.3, lost 0]
+stage 16 [owl,kingbeetle] normal: moleking 6/6, owl 2/6 [chip 11.2, lost 1]  ||  good: moleking 6/6, owl 5/6 [chip 23.8, lost 1]
+stage 17 [antking,hedgeking,frostfox] normal: hedgeking 6/6 [chip 13.6, lost 0]  ||  good: hedgeking 5/6 [chip 36.7, lost 1]
+stage 18 [frostfox,boar] normal: frostfox 6/6 [chip 14.4, lost 0]  ||  good: frostfox 6/6, boar 6/6 [chip 32.4, lost 0]
+stage 19 [owl,antking] normal: moleking 6/6 [chip 2.0, lost 0]  ||  good: moleking 6/6, owl 2/6 [chip 13.8, lost 0]
+stage 20 [bear] normal: kingbeetle 6/6 [chip 2.4, lost 0]  ||  good: kingbeetle 6/6 [chip 8.4, lost 2]
+   Per boss over the 144 normal and good samples: boar 18, mole king 62, ant king 24, hedgehog king 14, frost fox 24, owl 14, king beetle 12
+   (before the pass, two seeds: boar 6, mole king 15, ant king 2, hedgehog king 4, frost fox 3, king beetle 2, owl 0). Where each stands:
+   ant king 12 and 14 (always), hedgehog king 17 (always) and 12 (3 of 6 good), frost fox 15 and 18 (always, normal and good), owl 13 and 16
+   (4 of 6 and 5 of 6 for the good bot, 2 of 6 for the normal bot at 16), 19 (2 of 6 good). The owl is the one the normal bot mostly beats:
+   it reaches the door in the good bot's samples and in the normal bot's only at stage 16.
+
+7. THE SLOT AND THE AWAKENINGS
+   Slot (slot-report on the boards, normal bot, 2 seeds): a board sees 2.1 crates a stage, opens 1.4 and loses 0.7 (3.0.12: 2.3, 1.6, 0.7); acorn prizes are 0-17% of a
+   stage's income; the pairings' share of tower damage 16-50% (stages 4-20), shock 8-17%, sting 5-32% (it grows with the armoured animals
+   and the soldier squads), shatter 0.3-7.6%. Nothing in this pass touched the slot.
+   Awakenings (tower-duel --awaken, seeds 3-5, 60 s, 26 role rows): awakening I adds a median +30% (mean 31%, 14 of 26 rows inside the intended
+   +25-40%, the others from +3% (water cannon on snails) to +80% (the flip trap on a beetle line)), awakening II a further +19.5% over I (16 of 26 inside
+   +15-25%). The ability numbers were not touched, so the band is where 3.1.5 left it; the sniper, the rapid sling and the thunder mushroom sit
+   inside it, the queen bee, the flip trap and the thorn bomb on a brood run above it, the ice spring and the water cannon on a beetle below.
+
+8. WHAT STAYS OPEN
+   - Board noise. A re-record moves a stage's income by -25% to +30% and the good bot's lost count in a late stage with it: six seeds of the same
+     content lost 5.6% of its late samples on these boards and 7-18% on the previous ones (3c). The two-seed gate (at most 3 of 24) trips 4% of
+     the time at 5.6% a sample and 27% of the time at 11%; that is why the animals' bite is the low 1.2 and not the 1.5-2.0 that gives a bigger
+     non-boss share.
+   - The normal bot in continuous play leaves 15 and 18, the fox's stages, untouched (median 100): its crates and jackpots buy it enough
+     towers; on the boards (72% income) the same stages leak the fox in every sample. The continuous gate passes with one stage to spare.
+   - The owl is a threat for the good bot (13, 16, 19) and a rare one for the normal bot (16 in 2 of 6 seeds); frost fox and owl bite 20 and 23
+     barn, the old leaders 19-26: no new boss is the stage's one leak by weight of its bite, only by reaching the door.
+   - The affixes, the ambush and the wanted elite are felled in every sample; they shape what a player kills first, and the non-boss share is
+     crows and hedgehogs. A bigger ambush (AMBUSH.hp 0.16, up to 24 bodies, tried on the good bot at stages 9-14) leaked nothing either.
+   - Stage 20 and the king beetle's 80: the normal bot ends at 8-20 and the good bot at 0-20; two of its six seeds lose the stage to the 80 plus a
+     crow flood (two of the four lost late samples; the others are stage 16 and 17 once each).
+
+
 BALANCE-3.0.12 · 2026-11-30 · gameplay commit 7514e4c (the full simulation and balance pass, stages 1-20)
 
 Commands, from acorn-guard/ (AG_WORKERS=2, one measurement at a time):

@@ -117,6 +117,9 @@ export const actTitle = stage => { const act = actOf(stage); return act ? act.id
 // opens after stage 20 but is stage 8's forest. With fewer stages (test forests) it is the last stage as before.
 export const endlessStage = stages => Math.min(stages, AUTHORED_STAGES);
 export const isLate = stage => stage > AUTHORED_STAGES;
+// 3.2.0 겨울 보급: is state `s` the opening of a late story stage (the stage is one of the first `stages` rows and no wave has started)? The sim
+// (perks.js supplyOpening) and the card sheet (ui/screens.js supplyOffer) ask the same thing of their own copy of the stage count.
+export const supplyStage = (s, stages) => s.mode === 'story' && isLate(s.chapter) && s.chapter <= stages && s.wave.latestIndex < 0;
 export const isFinal = stage => stage >= STORY_STAGES;
 // The authored stage whose waves and tables a stage plays: itself up to stage 8, then 5, 6, 7, 5, 6, 7 ... (its finale leaders are LATE.leaders)
 export function setOf(stage) {

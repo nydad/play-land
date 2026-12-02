@@ -15,7 +15,7 @@ const TARGET_TIPS={first:'곳간에 가장 가까운 적부터 쏴요',strong:'�
 const damageNames={phys:'물리',pierce:'관통',blast:'폭발',frost:'냉기',poison:'독',elec:'전기',beam:'햇살',spring:'튕김'};
 // Fountains pulse around themselves (only the jet aims); leaf traps lie where animals come (v2.1).
 const aims=info=>info.dps>0 && !(info.family==='fountain' && info.branchId!=='jet') && info.family!=='trap';
-const decimal=value=>Number(value.toFixed(1));
+const round1=value=>Number(value.toFixed(1));
 const finite=v=>typeof v==='number' && Number.isFinite(v);
 export const mirrorAdvice=seconds=>'한 마리를 '+Number(seconds.toFixed(2))+'초 비추면 가장 세져요';
 // 3.2.0: damage counts read in Korean units from 10,000 ('1분 예상 피해 1.2만'); acorn prices keep their own format.
@@ -87,10 +87,10 @@ function branchCard(c,choose,family,wave) {
   b.dataset.branch=c.key;
   const chips=el('span','ag-branch-chips');
   const damage=c.dps>0;
-  const target=c.splash?'반경 '+decimal(c.splash)+'m':c.targets===0?'공격 없음':
+  const target=c.splash?'반경 '+round1(c.splash)+'m':c.targets===0?'공격 없음':
     c.targets+'마리'+(c.shots>1 && c.targets===1?' · '+c.shots+'발':'');
   const traits=[damage && (c.air?'대공':'지상'),c.traps && '덫 '+c.traps+'개',damage && damageNames[c.dtype]].filter(Boolean);
-  chips.append(el('span','',c.range?'거리 '+decimal(c.range)+'m':'거리 없음'),el('span','',target),
+  chips.append(el('span','',c.range?'거리 '+round1(c.range)+'m':'거리 없음'),el('span','',target),
     el('span','',traits.join(' · ')));
   let output=c.utility;
   if(damage) {
@@ -314,7 +314,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     }
     if(!gain) {
       const reach=finite(next?.rangeGain) ? next.rangeGain : finite(next?.range) && finite(info.range) ? next.range-info.range : 0;
-      if(reach>0.05) gain=' · 사거리 +'+decimal(reach)+'m';
+      if(reach>0.05) gain=' · 사거리 +'+round1(reach)+'m';
     }
     return '강화 '+number(remaining)+gain;
   }

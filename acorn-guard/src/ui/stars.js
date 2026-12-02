@@ -21,8 +21,11 @@ const refundText=e=>'도토리 '+number(e.refund)+'개를 돌려받았어요';
 export const starCaption=e=>e.result==='refund' ? refundText(e) : changeText(e.effect);
 export const starDetail=e=>e.jackpot ? refundText(e) :
   e.growth.key!==e.effect?.key ? changeText(e.growth) : '';
+// The milestone a roll belongs to ("★7", or "Lv5" for the roll the tower's level-up gives) and the word of an awakening roll ("각성!", "각성 II!").
+const milestone=e=>e.star ? '★'+e.star : 'Lv5';
+const awakenWord=e=>AWAKEN_NAME[e.awaken.tier]+'!';
 // 3.1.5 awakening: the star that awakens the tower says so ("각성! · 급소 사격: 4발마다 …").
-export const awakenText=e=>e.awaken ? AWAKEN_NAME[e.awaken.tier]+'! '+e.awaken.name+' · '+e.awaken.text : '';
+export const awakenText=e=>e.awaken ? awakenWord(e)+' '+e.awaken.name+' · '+e.awaken.text : '';
 
 // Visible UI frames keep reading time independent of game speed. A backlog accelerates only the spin.
 // 3.2.0 flow: an ordinary roll is a compact strip over the tower it rolled for (the mini reel, then the stat it changed): no card in the
@@ -69,9 +72,8 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
     flag(node,'jackpot',current.jackpot);
     flag(node,'awaken',!!current.awaken);
     flag(node,'tall',!!current.awaken && !big);
-    const milestone=current.star ? '★'+current.star : 'Lv5';
-    const kind=current.awaken ? AWAKEN_NAME[current.awaken.tier]+'!' : current.jackpot ? '대박!' : isStarTrait(current.result) ? '계열 특성' : '강화';
-    label(title,big ? current.name+' · '+milestone+' '+kind : milestone+' '+kind);
+    const kind=current.awaken ? awakenWord(current) : current.jackpot ? '대박!' : isStarTrait(current.result) ? '계열 특성' : '강화';
+    label(title,big ? current.name+' · '+milestone(current)+' '+kind : milestone(current)+' '+kind);
     label(caption,starCaption(current));
     label(detail,[awakenText(current),starDetail(current)].filter(Boolean).join(' · '));
     visible(detail,!!detail.textContent);
@@ -96,7 +98,7 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
     for (const cls of ['jackpot','landed','trait','awaken','tall']) flag(node,cls,false);
     flag(node,'big',big);shownBig=big;
     if (big) {node.style.transform='';px=py=NaN;}
-    label(title,big ? current.name+' · '+(current.star ? '★'+current.star : 'Lv5') : current.star ? '★'+current.star : 'Lv5');
+    label(title,big ? current.name+' · '+milestone(current) : milestone(current));
     label(caption,big ? '강화 룰렛이 돌아요' : '룰렛이 돌아요');
     visible(detail,false);
     visible(node,true);
@@ -156,7 +158,7 @@ export function makeStarReels({reduced,covered,project,onSpin,onLand}) {
       const outstanding=[...(current && phase==='spin' ? [current] : []),...queue];
       queue.length=0; finish();
       for (const e of outstanding) {
-        const title=e.name+' · '+(e.star ? '★'+e.star : 'Lv5')+(e.jackpot ? ' 대박!' : '')+(e.awaken ? ' '+AWAKEN_NAME[e.awaken.tier]+'!' : '');
+        const title=e.name+' · '+milestone(e)+(e.jackpot ? ' 대박!' : '')+(e.awaken ? ' '+awakenWord(e) : '');
         panel.append(el('p','ag-star-result',[title,starCaption(e),starDetail(e),awakenText(e)].filter(Boolean).join(' · ')));
         onLand?.(e);
       }

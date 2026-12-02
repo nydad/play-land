@@ -204,8 +204,7 @@ html, body {
 .ag-forecast-art { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: flex-start; gap: 2px 4px; min-width: 0; max-width: 100%; }
 .ag-forecast-mod { display: flex; flex: none; }
 .ag-forecast-mod:empty { display: none; }
-.ag-forecast-mod .ag-art { width: 19px; height: 19px; }
-.ag-forecast-art .ag-art { width: 19px; height: 19px; }
+.ag-forecast-mod .ag-art, .ag-forecast-art .ag-art { width: 19px; height: 19px; }
 /* v2.1: the next wave by road. The arrow points to the side the road comes from (N up, as the camera looks). */
 .ag-way { display: inline-grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 2px; flex: 0 1 auto; min-width: 0; max-width: 100%; padding: 1px 2px 1px 0; border-radius: 8px; background: #fff3d61a; }
 .ag-way.surge { box-shadow: inset 0 0 0 1px #ffb15c; background: #ff9b5a33; }
@@ -289,7 +288,7 @@ html, body {
 .ag-leader.ag-lead {min-height:28px; padding-block:2px; font-size:13px; box-shadow:0 0 0 2px var(--leader), 0 3px 0 #805a35;}
 .ag-leader.ag-lead .ag-leader-art .ag-icon {width:23px; height:23px;}
 .ag-leader.ag-lead .ag-meter {height:8px;}
-.ag-leader.ag-lead .ag-road-mark {top:-2px; height:12px;}
+.ag-leader.ag-lead .ag-road-mark {height:12px;}
 .ag-leader.ag-sprint {color:#7a4a00;}
 .ag-leader.ag-sprint .ag-meter > i {background:#f2b02e;}
 .ag-leader:is(.ag-fell,.ag-leak) {background:#efe3cf; color:#6a5545;}
@@ -340,7 +339,7 @@ html, body {
   .ag-leader.ag-lead {min-height:20px; padding-block:0; font-size:11.5px;}
   .ag-leader.ag-lead .ag-leader-art .ag-icon {width:15px; height:15px;}
   .ag-leader.ag-lead .ag-meter {height:6px;}
-  .ag-leader.ag-lead .ag-road-mark {top:-2px; height:10px;}
+  .ag-leader.ag-lead .ag-road-mark {height:10px;}
 }
 .ag-streak { position:absolute; top:95px; left:0; display:grid; justify-items:start; gap:4px; }
 .ag-combo { position:static; gap:4px; padding:3px 8px; background:var(--gold); font-size:16px; }

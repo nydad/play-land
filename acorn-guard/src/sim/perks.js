@@ -3,7 +3,7 @@ import { ENEMIES, TRANSFORMS } from '../data/enemies.js';
 import { TOWER_ORDER } from '../data/towers.js';
 import { newId, addMoney, bump, clamp, random, mix } from './world.js';
 import { groupCount, firstGlobal } from './waves.js';
-import { isLate } from '../data/late.js';
+import { supplyStage } from '../data/late.js';
 
 export const PERK_STATS = {
   towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','traps','crit'],
@@ -159,7 +159,7 @@ export function keystoneFits(towers, card) {
 }
 // The winter supply (see grantSupply): a late story stage's opening, before its first wave has started. Pure state, so a reload of that
 // moment (the pick still pending) and the continuous game agree; the offer screen and the offer's keystone slot read it.
-export const supplyOpening = c => c.s.mode==='story' && isLate(c.s.chapter) && c.s.chapter<=c.data.CHAPTERS.length && c.s.wave.latestIndex<0;
+export const supplyOpening = c => supplyStage(c.s,c.data.CHAPTERS.length);
 function drawCards(c) {
   const cards = [], pool = [], counts = { common: 0, rare: 0, epic: 0, keystone: 0 };
   for (const p of c.data.PERKS) {

@@ -77,11 +77,10 @@ function tiersOf(ids,chapter) {
 }
 // v3.1.6 갑옷 변종 (stage 9+): the armoured share of the stage's animals as one more row of the tier list, with the animals that wear it.
 function platedOf(ids,chapter) {
-  const names=PLATED.species.filter(id=>ids.includes(id)).map(id=>ENEMIES[id].name);
-  if(!platedShare(chapter) || !names.length) return [];
-  const share=Math.round(platedShare(chapter)*100);
-  return [{tier:-1,prefix:PLATED.prefix,color:'#9fb0bd',ids:PLATED.species.filter(id=>ids.includes(id)),names,
-    note:'약 '+share+'%가 갑옷을 둘러요 · 갑옷 +'+PLATED.armor+', 체력 '+Math.round((PLATED.hp-1)*100)+'% 더'}];
+  const worn=PLATED.species.filter(id=>ids.includes(id)),share=platedShare(chapter);
+  if(!share || !worn.length) return [];
+  return [{tier:-1,prefix:PLATED.prefix,color:'#9fb0bd',ids:worn,names:worn.map(id=>ENEMIES[id].name),
+    note:'약 '+Math.round(share*100)+'%가 갑옷을 둘러요 · 갑옷 +'+PLATED.armor+', 체력 '+Math.round((PLATED.hp-1)*100)+'% 더'}];
 }
 const lanes=routes(MAP);
 // v2.1 high ground opened in this chapter, each with the two roads it sits between (map.js), among the roads open then.

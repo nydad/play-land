@@ -692,7 +692,7 @@ test('every salt is distinct and every surprise stays out of the run stream (no 
 // elite needs a key of its own (with 'split' it could never fire, the affix being announced first).
 test('the first-time keys of the surprise notices never collide (the split litter toast can fire after the split affix is announced)', () => {
   const ui = readFileSync(new URL('../src/ui/index.js', import.meta.url), 'utf8');
-  const litter = /case 'split':if\(!surprisesSaid\.has\('([^']+)'\)\) \{surprisesSaid\.add\('\1'\)/.exec(ui)?.[1];
+  const litter = /case 'split':if\(told\(surprisesSaid,'([^']+)'\)\)/.exec(ui)?.[1];
   assert.ok(litter, 'the litter toast is guarded by one key');
   assert.ok(!(litter in AFFIXES) && litter !== 'wanted', 'a key apart from every affix id and the wanted notice: ' + litter);
   assert.ok(SURPRISE.split[0] && SURPRISE.split[1]);

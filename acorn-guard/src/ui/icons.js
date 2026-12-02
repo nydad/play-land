@@ -36,6 +36,11 @@ const horn = path('M18 19 17 9l-4-6 7 4 6-5-3 10 1 7z','#536075');
 const beetle = oval(20,23,14,12,'#536488')+path('m20 16-1 17','none','#292e44')+horn+eyes(26,7)+shine('m10 21 3-4');
 const butterfly = path('M19 20C7-2 0 5 3 15c1 6 6 8 11 8-12 1-10 14-3 11l9-9 9 9c9 2 9-10-2-11 16-5 12-25 2-16z','#7acde7')+oval(11,26,4,5,gold)+oval(29,26,4,5,gold)+oval(20,22,2,9,'#62576c')+path('m20 15-5-5m5 5 5-5');
 const face = (c,e,marks='') => fur(c,e,marks+eyes()+muzzle);
+// The ant's six legs (the ant, and the ant king under his crown), and the hedgehog's spiky body (the hedgehog, and the hedgehog king in a darker coat).
+const antLegs = path('m13 14-7-7m20 8 7-8m-20 17-9 4m21-4 10 4','none',ink,2.7);
+const hedgehogBody = coat => path('m3 27 3-9-2-6 7 1 3-8 5 4 6-6 2 8 8-1-1 8 4 7-8 7-18 2z',coat)+oval(20,25,11,8,'#f2d4a5')+eyes(24,5)+dot(20,28,2,ink);
+// omenIron's shield, filled and then outlined.
+const shield = 'M20 3l14 6v10q0 11-14 18Q6 30 6 19V9z';
 const symbols = {
   acorn,leaf,sling,cannon,trap,fountain,hive,shroom,mirror,
   move:oval(15,29,11,6,'#86cde5')+path('m15 28 7-14','none',wood,5)+oval(23,12,7,7,'#ed9765'),
@@ -51,7 +56,7 @@ const symbols = {
   mole,crow,beetle,butterfly,
   glider: path('M2 11l9 5h18l9-5-4 15 2 8-16-5-16 5 2-8z','#eab98a')+
     oval(14,11,3.5,5,wood)+oval(26,11,3.5,5,wood)+oval(20,20,10,9,'#b57856')+eyes(19,5)+muzzle,
-  ant: path('m13 14-7-7m20 8 7-8m-20 17-9 4m21-4 10 4','none',ink,2.7)+oval(20,16,9,8,'#b45750')+oval(20,28,8,7,'#8c4046')+eyes(16,4),
+  ant: antLegs+oval(20,16,9,8,'#b45750')+oval(20,28,8,7,'#8c4046')+eyes(16,4),
   // v3.1.6 전투개미: a bigger red ant under a grey helmet with a centre ridge, mandibles out. 갑옷 변종: an acorn-cap helmet over a bark plate.
   soldierAnt: path('m11 22-6-3m22 3 6-3m-22 9-8 4m22-4 8 4','none',ink,2.7)+oval(20,31,9,6,'#7a2f36')+oval(20,21,10,8,'#c9503a')+
     path('M10 19q0-12 10-12t10 12z','#8d97a8')+path('M20 7v11m-6-8 1.6 8m8.4-8-1.6 8','none','#4c5666',1.5)+eyes(22,5)+path('m14 27-3 4m15-4 3 4','none',ink,2.6),
@@ -59,17 +64,17 @@ const symbols = {
     path('m12 22 3 2m4-5 3 2m4-2 3 2','none','#bc8752',1.6)+path('M19 7q1-4 4-4l1 3','none',ink,2.2)+shine('M13 16q3-4 7-5'),
   snail: path('M5 30q5 0 7-10l6 1q5 6 15 5 6 7-7 7H6z','#a9ce85')+oval(26,20,10,10,'#c189b8')+path('M29 23q-7 5-8-2-1-5 5-5 5 0 3 4l-3 1')+path('m9 23-2-9m8 8 1-10')+dot(7,14,2.4,ink)+dot(16,12,2.4,ink),
   caterpillar: oval(8,27,6,6,'#75ac57')+oval(15,25,7,7,'#9bc35e')+oval(24,23,8,8,'#8dba55')+oval(29,17,8,8,'#adcd72')+dot(26,17,1.3,ink)+dot(32,17,1.3,ink)+path('m26 10-2-5m8 6 3-4'),
-  hedgehog: path('m3 27 3-9-2-6 7 1 3-8 5 4 6-6 2 8 8-1-1 8 4 7-8 7-18 2z','#9c7661')+oval(20,25,11,8,'#f2d4a5')+eyes(24,5)+dot(20,28,2,ink),
+  hedgehog: hedgehogBody('#9c7661'),
   ladybug: oval(20,16,9,8,'#514953')+oval(20,25,14,11,'#e26453')+path('M20 15v20')+dot(12,21,3,ink)+dot(28,22,2.6,ink)+dot(15,29,2,ink)+dot(26,30,2,ink)+path('m16 10-4-5m12 5 4-5'),
   toad: oval(20,26,16,9,'#f1bb48')+oval(11,18,6,7,'#ffda65')+oval(29,18,6,7,'#ffda65')+eyes(18,9)+path('M10 27q10 6 20-1')+dot(18,22,1.3,'#c58a3f'),
   boar: face('#ab7b60',pointed('#986b54'))+oval(20,29,7,4,'#e4a79b')+dot(17,29,1.4,ink)+dot(23,29,1.4,ink)+path('m6 26 5 6 3-3m13 0 3 3 4-7',cream)+crown,
   moleking:mole+crown,crowking:crow+crown,kingbeetle:beetle+crown,
   // v3.1.7 the late leaders: the ant king is the ant under the crown, the hedgehog king the hedgehog; the fox is a silver face with an ice tuft, the owl two big amber eyes.
-  antking: path('m13 14-7-7m20 8 7-8m-20 17-9 4m21-4 10 4','none',ink,2.7)+oval(20,28,8,7,'#8c2f36')+oval(20,17,9.5,8,'#c4453b')+eyes(17,4.4)+path('m15 24-3 5m13-5 3 5','none','#f0d9a0',2.6)+crown,
+  antking: antLegs+oval(20,28,8,7,'#8c2f36')+oval(20,17,9.5,8,'#c4453b')+eyes(17,4.4)+path('m15 24-3 5m13-5 3 5','none','#f0d9a0',2.6)+crown,
   frostfox: face('#e3e9f0',pointed('#8f9db0'),path('M7 25q4-2 7 2m19-2q-4-2-7 2','none','#8f9db0',2)+path('m15 10 2-5 3 4 3-4 2 5','none','#7fdcff',2.2))+crown,
   owl: path('M7 14 5 6l8 4m14 0 8-4-2 8','#69707d')+oval(20,24,14.5,13,'#8a909b')+oval(20,29,7,6,'#d6d8dd','none')+oval(13,21,5.8,6,'#eceef0')+oval(27,21,5.8,6,'#eceef0')+
     dot(13,21,3.4,'#f2b632')+dot(27,21,3.4,'#f2b632')+dot(13,21,1.6,ink)+dot(27,21,1.6,ink)+path('m18 25 2 5 2-5z','#f0b845')+crown,
-  hedgeking: path('m3 27 3-9-2-6 7 1 3-8 5 4 6-6 2 8 8-1-1 8 4 7-8 7-18 2z','#8a6a54')+oval(20,25,11,8,'#f2d4a5')+eyes(24,5)+dot(20,28,2,ink)+path('m9 16 1-4m5 1 1-4m12 0 2-4m5 4 3-3','none','#ff6fb5',2.2)+crown,
+  hedgeking: hedgehogBody('#8a6a54')+path('m9 16 1-4m5 1 1-4m12 0 2-4m5 4 3-3','none','#ff6fb5',2.2)+crown,
   bear: face('#ae815c',roundEars('#926748'))+crown,
   crate:path('m6 20 14-6 15 5-2 15-13 3-13-4z','#e7aa59')+path('m5 18 15-5 16 5-1 5-15 4-15-5z',gold)+path('M12 16q0-18 8-13 8-5 8 13m-8 10v10'),
   sound:path('M5 16h7l9-8v24l-9-8H5z','#f3bc60')+path('M26 14q6 6 0 12m5-17q10 11 0 22','none',ink,2.8),
@@ -150,8 +155,8 @@ Object.assign(symbols, {
   // 3.2.0 눈보라 (the four role-tilting rules and the twist's own mark): a bird in the fog, a plated snowflake, a crowd of small round bodies, a
   // road that thaws back to green, and the gust that turns the weather.
   omenSky: ribbon('M3 28h10M8 33h12M26 29h11', '#bfeaff', 2.6) + path('M7 18q9-12 18-3 6-5 9 1-6 1-8 5-8 4-19-3z', '#e9f4ff') + dot(28, 14, 1.5, ink) + path('M33 15l4 1.5-4 1z', '#f0a736'),
-  omenIron: path('M20 3l14 6v10q0 11-14 18Q6 30 6 19V9z', '#8797a8') + path('M8 14h24M8 22h24', 'none', '#cfd9e2', 2.6) + path('M20 5v30', 'none', '#cfd9e2', 2.6) +
-    [[13, 10], [27, 10], [13, 18], [27, 18], [14, 26], [26, 26]].map(([x, y]) => dot(x, y, 1.5, ink)).join('') + path('M20 3l14 6v10q0 11-14 18Q6 30 6 19V9z', 'none', ink, 1.8),
+  omenIron: path(shield, '#8797a8') + path('M8 14h24M8 22h24', 'none', '#cfd9e2', 2.6) + path('M20 5v30', 'none', '#cfd9e2', 2.6) +
+    [[13, 10], [27, 10], [13, 18], [27, 18], [14, 26], [26, 26]].map(([x, y]) => dot(x, y, 1.5, ink)).join('') + path(shield, 'none', ink, 1.8),
   omenSwarm: [[12, 24], [20, 28], [28, 24], [16, 15], [25, 15], [20, 7]].map(([x, y]) => oval(x, y, 5.2, 4.6, '#9aa9b8') + dot(x + 1.5, y - 1, 1, ink)).join('') + path('M29 30l5 4m-24-5-5 4', 'none', '#ffe08a', 2.4),
   omenMelt: path('M3 30q9-6 17 0t17 0v6H3z', '#b4d98a') + path('M6 24q7-8 14 0t14 0', 'none', '#e9fbff', 3) + path('M20 5q-7 9-7 14a7 7 0 0 0 14 0q0-5-7-14z', '#8fd7f2') + shine('M17 17q-1 3 1 5'),
   omenTwist: ribbon('M5 12h20a5 5 0 1 0-5-5', '#bfeaff') + ribbon('M5 21h27a5 5 0 1 1-5 5', '#bfeaff') + ribbon('M5 30h14', '#bfeaff') + path('m31 8 1.6 3.2 3.5.4-2.6 2.4.7 3.5-3.2-1.8-3.2 1.8.7-3.5-2.6-2.4 3.5-.4z', '#ffffff', ink, 1.3),

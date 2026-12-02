@@ -12,14 +12,15 @@ import {ownedCards,perkCopy} from './perk-effects.js';
 import {feverNotice,feverFill} from './luck.js';
 import {briefCounter,chapterBrief,endlessBrief,hillRange,roadNames,siteLine,tierColor} from './briefing.js';
 import {PLAY_LAND} from '../site.js';
-import {AUTHORED_STAGES,actOf,actTitle,isLate} from '../data/late.js';
+import {AUTHORED_STAGES,actOf,actTitle,isLate,supplyStage} from '../data/late.js';
 import {stageGain} from './hero-looks.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 
 export const eliteIntro=()=>ENEMY_INTRO.elite || '왕관 쓴 정예 · 네 배 튼튼해요 · 도토리도 세 배예요';
 export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-ENDLESS.offset);
-// 3.2.0 겨울 보급: the card pick at a late story stage's opening (before its first wave): the same state sim/perks.js supplyOpening reads, so a
-// reloaded opening says it too.
+// 3.2.0 겨울 보급: the card pick at a late story stage's opening (before its first wave): the same state sim/perks.js supplyOpening reads (data/late.js
+// supplyStage), so a reloaded opening says it too.
+export const supplyOffer=s=>supplyStage(s,CHAPTERS.length);
 // 3.2.0: the HUD's waiting-card chip (null: nothing waits or the offer is up). While a wave runs it is a button (pickable): a tap sends
 // openPerks. At a quiet phase the offer comes by itself and the chip only says it waits.
 export function cardWaitLine(s) {
@@ -28,7 +29,6 @@ export function cardWaitLine(s) {
   const pickable=s.phase==='wave';
   return {pickable,text:(supplyOffer(s) ? '겨울 보급' : '카드 '+pending+'장')+(pickable ? ' 고르기' : ' 대기')};
 }
-export const supplyOffer=s=>s.mode==='story' && isLate(s.chapter) && s.chapter<=CHAPTERS.length && s.wave.latestIndex<0;
 
 export function stageProgress(s) {
   return s.mode==='endless' ? '끝없는 숲 · '+currentEndless(s) :
@@ -279,7 +279,7 @@ export function makeScreens(overlay, game, api) {
       if(card?.keystone) {row.classList.add('keystone');row.querySelector('p').append(el('em','ag-down',card.down));}
       // The numbers of a keystone: its gains as they are, its downside in red with its minus (the sim's rows, perk-effects.js).
       const numbers=card?.keystone && c.rows.length ? el('small','ag-traits') : null;
-      c.rows.forEach((r,i)=>{if(numbers) {if(i) numbers.append(' · ');numbers.append(el('span',r.down?'ag-minus':'',r.text));}});
+      if(numbers) c.rows.forEach((r,i)=>{if(i) numbers.append(' · ');numbers.append(el('span',r.down?'ag-minus':'',r.text));});
       row.append(el('small','ag-traits',duration+' · 보유 '+c.stacks+'장'));
       if(numbers) row.append(numbers);
       if(c.stacks>1 && c.effect && duration!=='즉시') row.append(el('small','ag-traits',c.effect));
@@ -507,12 +507,12 @@ export function makeScreens(overlay, game, api) {
     const supply=supplyOffer(s);
     // 3.2.0: a card opened by a tap on the HUD's gold button (the fight waits behind the sheet) opens right where that thumb is: a second tap
     // on the same spot would land on a card the player has not read. Cards and the reroll ignore a tap this soon after the sheet opened.
-    const opened=performance.now(),guard=s.suspended?.phase==='wave';
-    const early=()=>guard && performance.now()-opened<doubleTap;
+    const opened=performance.now(),midWave=s.suspended?.phase==='wave';
+    const early=()=>midWave && performance.now()-opened<doubleTap;
     open('perk',supply?'겨울 보급이 왔어요':'수비 카드 한 장을 골라요');offerId=offer.id;
-    if(supply) panel.querySelector('.ag-heading').append(el('small','ag-supply','카드 한 장을 골라요'));
     // 3.2.0: a card picked while a wave runs (the HUD's card button): the fight waits behind the sheet.
-    else if(s.suspended?.phase==='wave') panel.querySelector('.ag-heading').append(el('small','ag-supply','싸움은 잠깐 멈춰 있어요'));
+    const note=supply ? '카드 한 장을 골라요' : midWave ? '싸움은 잠깐 멈춰 있어요' : '';
+    if(note) panel.querySelector('.ag-heading').append(el('small','ag-supply',note));
     // The supply's offer always has a keystone card, which says more (an upside and a downside): its sheet may stand taller than a level-up's.
     if(offer.cards.some(card=>card.keystone)) panel.classList.add('ag-has-keystone');
     // Most common/rare cards stack to 3 and epics to 1, but honey cards stop at 2 (D11): each card says its own limit.

@@ -60,8 +60,11 @@ export const LEADER_BEAT_TIME=2.6, LEADER_ROWS=3;
 
 // Whether record a belongs above record b: a warned leader (the earliest warning first), then the one coming in, then one in its last stand (running before
 // bracing), then the ones being fought (the hotter; the top one stays unless the other is `swap` times hotter), then the one nearest the door.
+const rank=(r,arrival)=>r.warning ? 3 : r.id===arrival ? 2 : r.stand>0 ? 1 : 0;
+// The word of the last stand: "질주!" while it runs, "준비!" while it braces.
+const standWord=stand=>stand===2 ? LEADER_RULES.run : LEADER_RULES.brace;
 function before(a,b,arrival) {
-  const ka=a.warning ? 3 : a.id===arrival ? 2 : a.stand>0 ? 1 : 0, kb=b.warning ? 3 : b.id===arrival ? 2 : b.stand>0 ? 1 : 0;
+  const ka=rank(a,arrival), kb=rank(b,arrival);
   if(ka!==kb) return ka>kb;
   if(ka===3 && a.warning.remaining!==b.warning.remaining) return a.warning.remaining<b.warning.remaining;
   if(ka===1 && a.stand!==b.stand) return a.stand>b.stand;
@@ -106,7 +109,7 @@ export function makeBossHud(banner,pill,list) {
   // One row: the leader's face and name (and how many more are alive but have no row), its bar with its lines and marker, its state (the beat's word, the last
   // stand's, or the roar) and its colour. Every write skips a value that did not change.
   function bindRow(row,r,lead,more) {
-    const state=r.how ? LEADER_BEAT[r.how] : r.stand>0 ? (r.stand===2 ? LEADER_RULES.run : LEADER_RULES.brace) : r.roar>0 ? '함성' : '';
+    const state=r.how ? LEADER_BEAT[r.how] : r.stand>0 ? standWord(r.stand) : r.roar>0 ? '함성' : '';
     if(row.type!==r.type) {row.type=r.type;row.art.innerHTML=icon(r.type);}
     label(row.name,ENEMIES[r.type].name+(more>0 ? ' 외 '+more : ''));
     label(row.state,state);
@@ -160,7 +163,7 @@ export function makeBossHud(banner,pill,list) {
     const lead=alive[0] ?? null;
     if(lead) lead.top=true;
     // The leader the card and the compact line show: the warned one, the one coming in, else the top of the order.
-    const warned=lead?.warning ? lead : null,prominent=!!(warned || (lead && lead.id===coming));
+    const warning=lead?.warning ?? null,prominent=!!(warning || (lead && lead.id===coming));
     // The rows: the order (under the card, the others), then the beats; a beat takes the place of the lowest leader when there are more than the rows.
     const shown=prominent ? alive.length-1 : alive.length,room=Math.max(0,LEADER_ROWS-gone.length),first=prominent ? 1 : 0;
     const rowCount=Math.min(LEADER_ROWS,Math.min(shown,room)+gone.length),hidden=Math.max(0,shown-room);
@@ -176,28 +179,28 @@ export function makeBossHud(banner,pill,list) {
     }
     for(let i=k;i<rows.length;i++) visible(rows[i].node,false);
     if(!lead) return;
-    const who=ENEMIES[lead.type].name,boss=lead;
-    if(last!==boss.type) {last=boss.type;banner.firstChild.innerHTML=icon(last);label(title,who);}
+    const who=ENEMIES[lead.type].name;
+    if(last!==lead.type) {last=lead.type;banner.firstChild.innerHTML=icon(last);label(title,who);}
     // v3.1.2: the banner wears the colour of what the boss is about to do (its stun circle, or the burial it marked).
-    const warning=lead.warning,look=lookOf(boss.type,lead.burying?'bury':warning?.left!==undefined?'dark':'stun');
+    const look=lookOf(lead.type,lead.burying?'bury':warning?.left!==undefined?'dark':'stun');
     if(accent!==look.css) {accent=look.css;banner.style.setProperty('--boss-color',look.css);}
     // v3.1.7: a boss whose marks stop the tower (the ant king's acid, the hedgehog king's thorns) says what lands, not where to stand.
-    const burying=lead.burying,sting=burying && !DISABLE_LOOK[boss.type]?.bury;
-    if(prominent) label(rule,warned ? (sting?'표시된 '+look.name+' 초소가 '+look.verb+'!':burying?'표시된 '+look.name+' 초소 곁으로!':look.name+' 원 안의 초소가 '+look.verb+'!')+' · '+Math.max(1,Math.ceil(warning.remaining-1e-9))+'초 남았어요' :
-      boss.type==='bear'?STORY.bearRule:STORY.bossRule);
+    const burying=lead.burying,sting=burying && !DISABLE_LOOK[lead.type]?.bury;
+    if(prominent) label(rule,warning ? (sting?'표시된 '+look.name+' 초소가 '+look.verb+'!':burying?'표시된 '+look.name+' 초소 곁으로!':look.name+' 원 안의 초소가 '+look.verb+'!')+' · '+Math.max(1,Math.ceil(warning.remaining-1e-9))+'초 남았어요' :
+      lead.type==='bear'?STORY.bearRule:STORY.bossRule);
     // 3.2.0: the pill says what the leader is doing in its last stand ("준비!" while it braces, "질주!" while it runs) in place of the count.
-    const stand=boss.stand>0,state=boss.stand===2?LEADER_RULES.run:LEADER_RULES.brace,total=alive.length;
-    label(name,who+(stand?' '+state:''));
+    const stand=lead.stand>0,total=alive.length;
+    label(name,who+(stand?' '+standWord(lead.stand):''));
     flag(pill,'ag-sprint',stand);flag(banner,'ag-sprint',stand);
-    bar(hp,boss.frac);bar(meter,boss.frac);
-    for(const race of races) race.show(boss.type,boss.road);
+    bar(hp,lead.frac);bar(meter,lead.frac);
+    for(const race of races) race.show(lead.type,lead.road);
     // The leader's own colour (the one its disable marks wear) rings the road marker.
-    const own=leaderLook(boss.type).css;
+    const own=leaderLook(lead.type).css;
     if(own!==leader) {leader=own;pill.style.setProperty('--leader',own);banner.style.setProperty('--leader',own);}
     visible(count,total>1);label(count,'×'+total);
     // The roar line shows while some ordinary animals of the leader's wave are quickened by it (hud.roar counts them).
-    visible(roar,boss.roar>0);label(roar,LEADER_RULES.roar);
-    const description=who+' · '+big(boss.hp)+'/'+big(boss.maxHp)+(boss.roar>0 ? ' · '+LEADER_RULES.roar : '');
+    visible(roar,lead.roar>0);label(roar,LEADER_RULES.roar);
+    const description=who+' · '+big(lead.hp)+'/'+big(lead.maxHp)+(lead.roar>0 ? ' · '+LEADER_RULES.roar : '');
     if(banner.title!==description) banner.title=pill.title=description;
   }
   return {

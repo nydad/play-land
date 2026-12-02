@@ -2,13 +2,13 @@ import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName} from '../data/enemies.js';
 import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,LEADER_RULES,SURPRISE,TIPS} from '../data/text.js';
-import {AFFIXES,OMENS,TWIST_NEXT,TWIST_NONE,omenOfStage,twistPhase,twistWords} from '../data/omens.js';
+import {AFFIXES,OMENS,TWIST_NEXT,TWIST_NONE,omenOfStage,omenRule,twistPhase,twistTitle,twistWords} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
 import {icon} from './icons.js';
 import {art,el,label,flag,visible,number,bar} from './dom.js';
 import {makeInput} from './input.js';
-import {makeBossHud,stunBoss,stunLine} from './boss-hud.js';
+import {makeBossHud,stunBoss,stunLine,LEADER_ROWS} from './boss-hud.js';
 import {DisableBook} from '../view/disable-looks.js';
 import {makeLuckHud, makeSlot, makeBuffChips, feverFill, feverNotice, modifiers} from './luck.js';
 import {makeStarReels} from './stars.js';
@@ -94,7 +94,7 @@ const SKELETON=`
 <div class="ag-band">
   <div class="ag-boss" hidden><span class="ag-boss-art"></span><b></b><em></em><span class="ag-meter"><i></i></span><strong class="ag-boss-rule" role="alert"></strong><small class="ag-boss-roar" hidden></small></div>
   <div class="ag-notice-slot">
-    <div class="ag-leaders" role="group" aria-label="대장" hidden>${'<div class="ag-leader" hidden><span class="ag-leader-art"></span><b></b><em role="status"></em><span class="ag-meter"><i></i></span></div>'.repeat(3)}</div>
+    <div class="ag-leaders" role="group" aria-label="대장" hidden>${'<div class="ag-leader" hidden><span class="ag-leader-art"></span><b></b><em role="status"></em><span class="ag-meter"><i></i></span></div>'.repeat(LEADER_ROWS)}</div>
     <div class="ag-events" role="status" hidden><span></span><div><b></b><small></small></div></div>
   </div>
   <div class="ag-wave-row">
@@ -218,13 +218,16 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   let recommended=null,bossPhase=null,todoLines=[];
   let moneyShown=NaN,lastMoney=NaN,lastBump=-10000,lastHaptic=-10000,lastPct=-1,lastReady=null,previewKey='';
   let storedWarning=false,noticeTimer,multiTimer,currentNotice=null,forecastCounters=[];
-  let nextAbilityToast=0,cheerShown=false,openingTipShown=false,rushShown=false;
+  let nextAbilityToast=0,cheerShown=false;
   let honeyMax=honeyCooldown,lastHoneyCd=0,rallyMax=0,supply=0;
   let learnedStage=0,learnedUntil=0;
   const skillButtons={honey,rally,ult,logRoll:log};
   const gimmicksSaid=new Set();
-  // 3.1.8: the surprises told once to this player in this session (an affix's first appearance, the first wanted elite); not saved.
+  // 3.1.8: the surprises told once to this player in this session (an affix's first appearance, the first wanted elite, the rush and the opening
+  // tip); not saved. Each notice has a key of its own (an affix's is its id).
   const surprisesSaid=new Set();
+  // True the first time a key is asked in a set, and remembers it: `told(surprisesSaid,'roar')` guards a notice that is said once.
+  const told=(set,key)=>!set.has(key) && !!set.add(key);
   let omenShown='',twistShown='',omenMode=null,omenChapter=0;
   const bossRule=find('boss-rule');
   const notices=[];
@@ -377,7 +380,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   function reset(live,reason) {
     clearNotices();starReels.reset();slot.reset();chips.reset();input.clear();tray.close();syncSide();world.reset();screens.reset();
     setOverview(false);
-    if(simRef!==getSim()) {cheerShown=false;openingTipShown=false;rushShown=false;surprisesSaid.clear();}
+    if(simRef!==getSim()) {cheerShown=false;surprisesSaid.clear();}
     // A retry or a load starts the fight again: its gimmicks are told again.
     gimmicksSaid.clear();disableBook.clear();
     generation=live?.gen;simRef=getSim();lastPad=null;nextAbilityToast=0;
@@ -487,11 +490,15 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const paths=e.paths ?? [],open=live.openPaths ?? [];
     return [kind.title(open.length>2 && open.every(id=>paths.includes(id)) ? '모든' : roadNames(paths)),kind.line()];
   }
+  // A boss ability's toast holds the next ordinary ability toast back for ABILITY_GAP ms.
+  const ABILITY_GAP=6000;
+  function bossToast(title,desc,id) {
+    nextAbilityToast=performance.now()+ABILITY_GAP;
+    enqueue(title,desc,id,'boss',{duration:2800,ttl:8000});
+  }
   // A boss gimmick is told once per fight (the boss's id), until a retry starts the fight again.
   function firstTime(id,what) {
-    const key=id+':'+what;
-    if(gimmicksSaid.has(key)) return false;
-    gimmicksSaid.add(key);return true;
+    return told(gimmicksSaid,id+':'+what);
   }
   function multiPop(count) {
     clearTimeout(multiTimer);
@@ -530,12 +537,12 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         if(e.globalIndex===1 && live.mode==='story') break;
         if(events.some(other=>other.type==='waveMod' && other.wave===e.globalIndex)) break;
         // v2.1: the notice says where the wave comes from ("웨이브 3 · 북쪽·동쪽 길에서 와요!").
-        const number=live.mode==='endless' && live.wave.latest===e.globalIndex?currentEndless(live):e.index+1;
-        if(CRUNCH[e.crunch]) {const [title,desc]=crunchLine(e,live);enqueue('웨이브 '+number+' · '+title,desc,e.crunch==='pack'?'elite':'warn','modifier');break;}
+        const waveNo=live.mode==='endless' && live.wave.latest===e.globalIndex?currentEndless(live):e.index+1;
+        if(CRUNCH[e.crunch]) {const [title,desc]=crunchLine(e,live);enqueue('웨이브 '+waveNo+' · '+title,desc,e.crunch==='pack'?'elite':'warn','modifier');break;}
         const way=wayLine(e.paths,live);
         // v3.1.6: a wave with armoured variants says so ("갑옷 변종 6마리가 섞여 와요").
         const note=[e.called && '다음 무리가 일찍 왔어요',e.plated && PLATED.prefix+' 변종 '+e.plated+'마리가 섞여 와요'].filter(Boolean).join(' · ');
-        enqueue('웨이브 '+number+(way?' · '+way:' 시작!'),note,'barn');break;
+        enqueue('웨이브 '+waveNo+(way?' · '+way:' 시작!'),note,'barn');break;
       }
       case 'waveMod': {
         const [title,id,desc]=modifiers[e.kind];
@@ -555,26 +562,21 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         if(e.ability==='intro') {
           bossHud.start(e.id);clock.lap('boss');clock.force('hud');
           // v3.2.0 대장의 함성: said the first time a leader comes in a run (surprisesSaid is cleared with the run, and not saved).
-          if(!surprisesSaid.has('roar')) {surprisesSaid.add('roar');enqueue(LEADER_RULES.roarToast,'',id,'boss',{duration:2800,ttl:9000});}
+          if(told(surprisesSaid,'roar')) enqueue(LEADER_RULES.roarToast,'',id,'boss',{duration:2800,ttl:9000});
         } else if(e.ability==='brace') {
           // v3.2.0 마지막 질주: said the first time a leader braces in a run; the bar and the dash's marks say it every time.
-          if(!surprisesSaid.has('lastStand')) {surprisesSaid.add('lastStand');enqueue(LEADER_RULES.standToast(live.chapter),'',id,'boss',{duration:2800,ttl:8000});}
+          if(told(surprisesSaid,'lastStand')) enqueue(LEADER_RULES.standToast(live.chapter),'',id,'boss',{duration:2800,ttl:8000});
         } else if((e.ability==='roar' || e.ability==='acid' || e.ability==='thorns') && stunBoss(id) && firstTime(e.id,'roar')) {
           // v2.1: the crow king's screech and the king beetle's shock stop the towers near them. v3.1.2: so does the bear's roar. v3.1.7: the ant king's acid and the hedgehog king's thorns.
-          const [title,desc]=stunLine(id,live.chapter);
-          nextAbilityToast=performance.now()+6000;
-          enqueue(title,desc,id,'boss',{duration:2800,ttl:8000});
+          bossToast(...stunLine(id,live.chapter),id);
         } else if(BOSS_PHASE[e.ability] && ENEMIES[id]?.ability && firstTime(e.id,e.ability)) {
           // v3.1.7: the ant king's call, the fox's look-alikes, the owl's dark and night hunt, the hedgehog king's thorn rain.
-          const [title,desc]=BOSS_PHASE[e.ability](ENEMIES[id].ability);
-          nextAbilityToast=performance.now()+6000;
-          enqueue(title,desc,id,'boss',{duration:2800,ttl:8000});
+          bossToast(...BOSS_PHASE[e.ability](ENEMIES[id].ability),id);
         } else if(e.ability==='enrage' && id==='bear') {
           // v3.1.2: below 30% health the bear speeds up and calls an ant swarm every 8 seconds (the view glows red).
-          nextAbilityToast=performance.now()+6000;
-          enqueue('곰이 화났어요!','개미 떼가 몰려와요 · 곰이 빨라졌어요',id,'boss',{duration:2800,ttl:8000});
+          bossToast('곰이 화났어요!','개미 떼가 몰려와요 · 곰이 빨라졌어요',id);
         } else if(abilities[e.ability] && (phaseAbilities.has(e.ability) || performance.now()>=nextAbilityToast)) {
-          nextAbilityToast=performance.now()+6000;
+          nextAbilityToast=performance.now()+ABILITY_GAP;
           enqueue(e.ability==='roar' && roarWords[id] || abilities[e.ability],'',id,'ability');
         }
         haptic(38);break;
@@ -582,12 +584,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'spawn':
         disableBook.see(e);
         // 3.1.8: the first crowned elite of each affix, and the first wanted one, are named once.
-        if(e.affix && AFFIXES[e.affix] && !surprisesSaid.has(e.affix)) {
-          surprisesSaid.add(e.affix);
+        if(e.affix && AFFIXES[e.affix] && told(surprisesSaid,e.affix)) {
           const [title,desc]=SURPRISE.affixNotice(AFFIXES[e.affix]);
           enqueue(title,desc,AFFIXES[e.affix].icon,'intro',{duration:2800,ttl:6000});
-        } else if(e.wanted && !surprisesSaid.has('wanted')) {
-          surprisesSaid.add('wanted');
+        } else if(e.wanted && told(surprisesSaid,'wanted')) {
           enqueue(SURPRISE.wantedFirst[0],SURPRISE.wantedFirst[1],'wanted','intro',{duration:2800,ttl:6000});
         }
         break;
@@ -600,12 +600,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'wantedLost':enqueue(SURPRISE.wantedLost[0],SURPRISE.wantedLost[1],'wanted','toast',{duration:2000,ttl:3000});break;
       // 3.2.0: the first ember patch of a run is named once, like an affix's first sighting (the patch is the player's own fire).
       case 'ability':
-        if(e.id==='ember' && !surprisesSaid.has('ember')) {
-          surprisesSaid.add('ember');
+        if(e.id==='ember' && told(surprisesSaid,'ember')) {
           enqueue(SURPRISE.ember[0],SURPRISE.ember[1],'mortar','intro',{duration:2800,ttl:6000});
         }
         break;
-      case 'split':if(!surprisesSaid.has('splitLitter')) {surprisesSaid.add('splitLitter');enqueue(SURPRISE.split[0],SURPRISE.split[1],AFFIXES.split.icon,'toast',{duration:2000,ttl:3000});}break;
+      case 'split':if(told(surprisesSaid,'splitLitter')) enqueue(SURPRISE.split[0],SURPRISE.split[1],AFFIXES.split.icon,'toast',{duration:2000,ttl:3000});break;
       case 'stun':disableBook.note(e,live.bosses);break;
       case 'disable': {
         const look=disableBook.note(e,live.bosses), type=disableBook.typeOf(e.by,live.bosses);
@@ -654,10 +653,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         break;
       }
       case 'rush':
-        if(!rushShown) {
-          rushShown=true;
-          enqueue('곳간 냄새를 맡으면 달려요!','곳간 앞에도 초소를 세워요','rush','toast',{duration:2600});
-        }
+        if(told(surprisesSaid,'rush')) enqueue('곳간 냄새를 맡으면 달려요!','곳간 앞에도 초소를 세워요','rush','toast',{duration:2600});
         break;
       case 'honeyReady':pulse(honey);break;
       case 'rallyReady':pulse(rally);break;
@@ -694,10 +690,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         } else if(e.cmd!=='holdSell') reject(e.reason);
         break;
       case 'phase':
-        if(!openingTipShown && e.prev==='chapterIntro' && live.chapter===1 && live.mode==='story' && e.phase==='wave') {
-          openingTipShown=true;
+        if(e.prev==='chapterIntro' && live.chapter===1 && live.mode==='story' && e.phase==='wave' && told(surprisesSaid,'openingTip'))
           enqueue('추천 터 옆에서 초소 카드를 눌러 보세요','','sling','toast',{duration:2000});
-        }
         break;
       case 'perkOffer':input.clear();break;
     }
@@ -728,21 +722,21 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     // Each threat of the next wave with the unlocked towers that counter it (§20, forecast).
     const threats=previewThreats(w);
     const lines=[],spoken=[];
-    const chips=preview.querySelector('.ag-forecast-threats');
-    chips.replaceChildren();
+    const threatRow=preview.querySelector('.ag-forecast-threats');
+    threatRow.replaceChildren();
     for(const threat of threats) {
       const answers=countersFor(threat,live.unlocked);
-      const chip=document.createElement('span');
-      chip.className='ag-threat'+(answers.length?'':' open');
-      chip.append(art(THREAT_ICONS[threat]));
-      for(const family of answers.slice(0,2)) chip.append(art(family));
+      const badge=document.createElement('span');
+      badge.className='ag-threat'+(answers.length?'':' open');
+      badge.append(art(THREAT_ICONS[threat]));
+      for(const family of answers.slice(0,2)) badge.append(art(family));
       const words=THREAT_LONG[threat]+(answers.length?' · '+answers.map(towerName).join('·'):'');
-      chip.title=words;chip.setAttribute('role','img');chip.setAttribute('aria-label',words);
-      chips.append(chip);
+      badge.title=words;badge.setAttribute('role','img');badge.setAttribute('aria-label',words);
+      threatRow.append(badge);
       lines.push(answers.length ? THREAT_LONG[threat]+' → '+answers.slice(0,3).map(towerName).join('·') : '조심 · '+THREAT_LONG[threat]);
       spoken.push(words);
     }
-    visible(chips,threats.length>0);
+    visible(threatRow,threats.length>0);
     // A surge names its lane (v2): the player can still grow the towers on that road.
     const surge=w.nextMod==='surge' && ROAD_SIDES[w.nextSurge] ? ' · '+ROAD_SIDES[w.nextSurge]+' 길' : '';
     // v2.1: the chapter's crunch is named before it comes ("다음 · 양쪽 협공").
@@ -805,33 +799,33 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const far=!wait && h.logCd<=0 && !h.logPreview;
     skillHud(log,'통나무 굴리기',far?'길가에서':'통나무',h.logCd,h.logCdMax,{wait:far?'길 옆에 서면 쓸 수 있어요':wait});
   }
-  // 3.1.8 the stage's 겨울 징조 as a chip with its icon: its rule is the chip's title and what a tap says. 3.2.0 눈보라: from the countdown before
-  // wave TWIST.wave (live.wave.twist, derived by the sim) a second chip with the twist's rule joins it, and the moment it appears (the breather
-  // before the wave, `twistNext`) says so once in a toast.
-  function chip(node,omen,head) {
+  // A chip with an omen's icon: its rule is the chip's title, its aria-label and what a tap says.
+  function showOmenChip(node,omen,head) {
     const words=head+' · '+omen.name+': '+omen.line;
     node.replaceChildren(art(omen.icon),el('b','',omen.name));
     node.title=words;node.setAttribute('aria-label',words);
     node.onclick=()=>enqueue(head+' · '+omen.name,omen.line,omen.icon,'toast',{overModal:true,duration:2800,ttl:3000});
     visible(node,true);
   }
-  function omenHud(live) {
-    const w=live.wave,story=live.mode==='story',ch=story ? CHAPTERS[live.chapter-1] : null;
-    const phase=twistPhase(ch,w),twistId=phase!==TWIST_NONE ? ch.twist : '';
+  // 3.1.8 the stage's 겨울 징조 as a chip with its icon. 3.2.0 눈보라: from the countdown before wave TWIST.wave (twistPhase of the stage row and the
+  // wave record: derived here in the view, the state carries nothing for it) a second chip with the twist's rule joins it, and the breather before
+  // that wave (TWIST_NEXT) also says so once in a toast.
+  function omenHud(live,ch,phase) {
+    const story=live.mode==='story',twistId=phase!==TWIST_NONE ? ch.twist : '';
     if(live.mode===omenMode && live.chapter===omenChapter && twistId===twistShown) return;
     omenMode=live.mode;omenChapter=live.chapter;
     const omen=story ? omenOfStage(live.chapter) : null, key=omen?.id ?? '';
     if(key!==omenShown) {
       omenShown=key;
-      if(omen) chip(omenChip,omen,'겨울 징조');
+      if(omen) showOmenChip(omenChip,omen,'겨울 징조');
       else {visible(omenChip,false);omenChip.replaceChildren();}
     }
-    const twist=omen && twistId && OMENS[twistId] ? {id:twistId,...OMENS[twistId]} : null;
+    const twist=omen && twistId ? omenRule(twistId) : null;
     if((twist?.id ?? '')!==twistShown) {
       twistShown=twist?.id ?? '';
       if(twist) {
-        chip(twistChip,twist,'눈보라');
-        if(phase===TWIST_NEXT) enqueue('눈보라가 거세져요 · '+twist.name,twist.line,twist.icon,'toast',{overModal:true,duration:3600,ttl:4000});
+        showOmenChip(twistChip,twist,'눈보라');
+        if(phase===TWIST_NEXT) enqueue(twistTitle(twist),twist.line,twist.icon,'toast',{overModal:true,duration:3600,ttl:4000});
       } else {visible(twistChip,false);twistChip.replaceChildren();}
     }
     visible(omenRow,!!omen);
@@ -839,9 +833,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     flag(omenRow,'ag-two',!!twist);
   }
   function hud(live,sim) {
-    const h=live.hero,w=live.wave;
+    const h=live.hero,w=live.wave,ch=live.mode==='story' ? CHAPTERS[live.chapter-1] : null,phase=twistPhase(ch,w);
     label(barnText,stageProgress(live));
-    omenHud(live);
+    omenHud(live,ch,phase);
     // Bites may be fractional (ants 0.5, champions ×1.5): round down so every leak reads as a loss,
     // but a barn that still stands never shows 0.
     const hp=live.barn.hp,shownHp=hp>=1?Math.floor(hp+1e-9):hp>0?1:0;
@@ -869,8 +863,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(clock.due('todo')) {todoLines=sim.todo();clock.ahead('todo',.48);}
     const lines=todoLines.filter(line=>boss.hidden || line!==bossRule.textContent);
     // 3.2.0: in the breather before the twist's wave the hint line says what is coming (the toast said it once).
-    const ch=live.mode==='story' ? CHAPTERS[live.chapter-1] : null;
-    const twistLine=twistPhase(ch,w)===TWIST_NEXT && OMENS[ch.twist] ? twistWords(OMENS[ch.twist]) : '';
+    const twistLine=phase===TWIST_NEXT && OMENS[ch.twist] ? twistWords(OMENS[ch.twist]) : '';
     waveHints.update(w.next,[twistLine,tip,...lines,...forecastCounters]);
     skillsHud(live);
     if(!cheerShown && live.towers.some(t=>t.cheered)) {

@@ -12,6 +12,9 @@ import {animalFace} from './screens.js';
 // panel, so a long road takes a second line beside its sign instead of running under the call card or past the panel's edge.
 // A road that brings armoured animals also ends in one .ag-way-armor tag, the road's armoured total: a short landscape panel has no room to
 // list every animal, so it shows each road as a brief (sign, crowns, marks, that total) and the style sheet swaps the animals for the tag.
+// The crowns a road row shows (0-9) and the escort file of a species in it (a burrow guard is no escort of its species).
+const crownCount=row=>Math.max(0,Math.min(9,Number.isFinite(row.champions)?row.champions|0:0));
+const escortOf=(row,id)=>row.escorts?.find(g=>g.enemy===id && !g.guard);
 // Returns the row, its spoken line (title and aria-label) and, for a road with a grown burrow, the hint line that says so.
 export function wayRow(row,chapter) {
   const r=road(row.pathId),way=el('span','ag-way'+(row.surge?' surge':'')),sign=el('b','ag-way-sign'),arrow=art('arrow'),items=el('span','ag-way-items');
@@ -22,18 +25,19 @@ export function wayRow(row,chapter) {
     const level=burrowLevel(row.pathId,chapter);
     burrow='커진 '+r.short+'쪽 굴'+(level>=3 ? ' '+level+'단계' : '')+' · '+extra+' 추가';
   }
-  const crowns=Math.max(0,Math.min(9,Number.isFinite(row.champions)?row.champions|0:0));
+  const crowns=crownCount(row);
   for(let i=0;i<crowns;i++) items.append(art('elite'));
   // 3.1.8: a crown's affix (a coloured badge with a shape) and the gold ring of a wanted one, right after the crowns.
-  const marks=[...(row.affixes??[]).filter(id=>AFFIXES[id]).map(id=>AFFIXES[id].name),...(row.wanted?[WANTED.name]:[])];
-  for(const id of row.affixes??[]) if(AFFIXES[id]) items.append(art(AFFIXES[id].icon));
+  const badges=(row.affixes??[]).filter(id=>AFFIXES[id]);
+  const marks=[...badges.map(id=>AFFIXES[id].name),...(row.wanted?[WANTED.name]:[])];
+  for(const id of badges) items.append(art(AFFIXES[id].icon));
   if(row.wanted) items.append(art('wanted'));
   const names=[];let armour=0;
   for(const id of row.enemies) {
     if(!ENEMIES[id]) continue;
     const a={id,name:tierName(id,chapter),tier:tierOf(id,chapter)};
     const kind=el('span','ag-kind');kind.append(animalFace(a));
-    const extra=row.escorts?.find(g=>g.enemy===id && !g.guard), plated=row.plated?.[id] ?? 0;
+    const extra=escortOf(row,id), plated=row.plated?.[id] ?? 0;
     if(extra) kind.append(el('small','','+'+extra.count));
     // v3.1.6 갑옷 변종: "갑옷 6" next to the face of a species that brings armoured ones.
     if(plated) {kind.append(el('small','ag-plated',PLATED.prefix+' '+plated));armour+=plated;}
@@ -69,9 +73,9 @@ export function roadsFit(load,bandWidth) {
 export function forecastLoad(rows) {
   let px=0;
   for(const row of rows) {
-    const marks=Math.max(0,Math.min(9,Number.isFinite(row.champions)?row.champions|0:0))+(row.affixes?.length ?? 0)+(row.wanted?1:0);
+    const marks=crownCount(row)+(row.affixes?.length ?? 0)+(row.wanted?1:0);
     const kinds=(row.enemies ?? []).filter(id=>ENEMIES[id]);
-    px+=30+marks*17+kinds.length*18+kinds.reduce((n,id)=>n+(row.plated?.[id]?38:0)+(row.escorts?.some(g=>g.enemy===id && !g.guard)?14:0),0);
+    px+=30+marks*17+kinds.length*18+kinds.reduce((n,id)=>n+(row.plated?.[id]?38:0)+(escortOf(row,id)?14:0),0);
   }
   return px+3*Math.max(0,rows.length-1);
 }

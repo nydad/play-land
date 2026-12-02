@@ -149,7 +149,7 @@ export function validFrontShare(share, firstHeavy, margin = 0) {
 // from the north burrow and one of 6 from the west. Every later stage turns squadShare(stage) of the ants of each wave into squads
 // of 5-6: one soldier replaces ENEMIES.soldierAnt.hp / ENEMIES.ant.hp ants, so the wave's nominal health is kept.
 const DEBUT_SQUADS = Object.freeze({ 1: Object.freeze({ path: 'N', count: 5, delay: 14 }), 3: Object.freeze({ path: 'W', count: 6, delay: 20 }) });
-const antsPerSoldier = ENEMIES.soldierAnt.hp / ENEMIES.ant.hp;
+export const antsPerSoldier = ENEMIES.soldierAnt.hp / ENEMIES.ant.hp;
 // Squad sizes for `soldiers` bodies: whole squads of SQUADS.size (5-6), as many as fit the number best, never fewer than one.
 function squadSizes(soldiers) {
   const [low, high] = SQUADS.size, squads = Math.max(1, Math.round(soldiers / ((low + high) / 2)));

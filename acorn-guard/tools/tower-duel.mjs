@@ -8,7 +8,7 @@
 //   node tools/tower-duel.mjs [--level=5] [--scenarios=beetle,hedgehog,...] [--seconds=60] [--pairs=no]
 //   node tools/tower-duel.mjs --stars=N [--level=5 ...]   every Lv5 tower in the table has N bought star upgrades (controlled: neutral
 //     'refund' results, so only the growth of each star and the awakening count; the levelRoll is neutral too)
-//   node tools/tower-duel.mjs --awaken [--seconds=40]   what each branch's awakening adds (3.1.5): the same tower at ★4, at ★5 and ★8
+//   node tools/tower-duel.mjs --awaken [--seconds=60]   what each branch's awakening adds (3.1.5): the same tower at ★4, at ★5 and ★8
 //     with and without the ability (ABILITIES {} through createSim's data), per role scenario; support branches through a mortar
 //     beside them. The report prints the ability's own gain (on / off at the same stars) and the second tier over the first.
 import { pathToFileURL } from 'node:url';
@@ -56,6 +56,8 @@ const AWAKEN_SCENARIOS = {
   band: { enemy: 'beetle', hp: 15, interval: 0.3, uncapped: true, note: '딱정벌레 떼(체력 3900, 갑옷 12, 0.3초)' },
   dash: { enemy: 'weasel', hp: 45, interval: 0.4, uncapped: true, note: '빠른 족제비 떼(체력 990, 0.4초)' },
 };
+// A scenario by name: the role scenarios first, then the awakening rows' own.
+const scenarioOf = name => SCENARIOS[name] ?? AWAKEN_SCENARIOS[name];
 const ATTACKERS = ['sling', 'cannon', 'fountain', 'hive', 'shroom', 'mirror', 'trap'];
 function field(sc,seconds,partner=null,off=false) {
   const plot = { id: 'P', chapter: 1, x: 0, z: -22, pad: [0, -19.75] };
@@ -78,9 +80,12 @@ function field(sc,seconds,partner=null,off=false) {
 // opts.stars / opts.partnerStars: bought star upgrades set directly on the tower (neutral results, see the header); opts.off: no abilities;
 // opts.log: an array that collects the sim's `ability` events; opts.seed: another run seed (default 3). To try other ability numbers, edit
 // data/abilities.js and run --awaken: the report is the check.
-const neutral = n => Array.from({ length: n }, () => ({ result: 'refund', jackpot: false }));
+const neutralRoll = () => ({ result: 'refund', jackpot: false });
+const neutral = n => Array.from({ length: n }, neutralRoll);
+// A Lv5 tower with n bought stars of neutral results (a fresh levelRoll and a fresh list of rolls each time).
+const withStars = (tower, n) => { tower.levelRoll = neutralRoll(); tower.starUps = neutral(n); };
 export function duel(name, family, lv, branch, seconds=60, partner=null, opts={}) {
-  const sc=typeof name==='object' ? name : SCENARIOS[name] ?? AWAKEN_SCENARIOS[name];
+  const sc=scenarioOf(name);
   const sim = createSim({ data: field(sc,seconds,partner,opts.off), seed: opts.seed ?? 3, manualUpgrade: true }), s = sim.state;
   const run = n => { for (let i = 0; i < n; i++) { sim.step(DT); if (opts.log) for (const e of sim.drainEvents()) if (e.type === 'ability') opts.log.push(e); } };
   const runUntil = (seconds, done) => { for (let i = 0; i < seconds / DT && !done(); i++) sim.step(DT); };
@@ -95,7 +100,7 @@ export function duel(name, family, lv, branch, seconds=60, partner=null, opts={}
   }
   const t = s.towers[0];
   t.stars = 0;
-  if (opts.stars !== undefined && lv === 5) { t.levelRoll = { result: 'refund', jackpot: false }; t.starUps = neutral(opts.stars); }
+  if (opts.stars !== undefined && lv === 5) withStars(t, opts.stars);
   const {dps:panel,expectedDps:expected}=sim.towerInfo(t.id);
   if (partner) {
     const q = s.plots.find(plot => plot.id === 'Q');
@@ -108,7 +113,7 @@ export function duel(name, family, lv, branch, seconds=60, partner=null, opts={}
       run(1);
     }
     s.towers[1].stars = 0;
-    if (opts.partnerStars !== undefined) { s.towers[1].levelRoll = { result: 'refund', jackpot: false }; s.towers[1].starUps = neutral(opts.partnerStars); }
+    if (opts.partnerStars !== undefined) withStars(s.towers[1], opts.partnerStars);
   }
   // The hero stays far from the road: no throws, no cheering.
   Object.assign(s.hero, { x: 0, z: 25 });
@@ -227,7 +232,7 @@ function awakenReport(seconds) {
       sign(r.gain1).padStart(9) + sign(r.gain2).padStart(9) + sign(r.second).padStart(8) + sign(r.vs4at5).padStart(9) + sign(r.vs4at8).padStart(9));
   }
   const used = [...new Set(AWAKEN_ROWS.flatMap(row => row[3]))];
-  console.log('\n표적: ' + used.map(n => n + ' = ' + (SCENARIOS[n] ?? AWAKEN_SCENARIOS[n]).note).join('\n      '));
+  console.log('\n표적: ' + used.map(n => n + ' = ' + scenarioOf(n).note).join('\n      '));
 }
 function main() {
   const args = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')));

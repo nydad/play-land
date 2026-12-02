@@ -2,9 +2,8 @@ import { stageDigest } from './stage-digest.mjs';
 import { practiceSim } from '../src/game/practice.js';
 import { roadHealth } from '../src/sim/waves.js';
 import { validFrontShare } from '../src/data/waves.js';
-import { SNAPSHOTS, measurements, TARGETS, campaignMinutes, fullCampaignMinutes, lazyPass, carryPass, pressureLow, densityPass, barnPass, durationPass, mustClear, goodClearsOk, goodBarnOk, lateSummary } from './targets.mjs';
+import { SNAPSHOTS, measurements, TARGETS, campaignMinutes, fullCampaignMinutes, lazyPass, carryPass, pressureLow, densityPass, barnPass, durationPass, mustClear, goodClearsOk, goodBarnOk, lateSummary, SPIKE_STAGE } from './targets.mjs';
 import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, ACTS, actOf, actTitle, isLate, setOf } from '../src/data/late.js';
-import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { MAP } from '../src/data/map.js';
 import { WAVES, fronts } from '../src/data/waves.js';
@@ -16,26 +15,17 @@ import { TUNING, LAYOUT, roadLength } from '../src/data/tuning.js';
 import { TOWERS, levelCost, efficiencyTable, EFFICIENCY } from '../src/data/towers.js';
 import * as copy from '../src/data/text.js';
 import { routes, coversLane, coverage, sharedRun, mergeAt, rankOpening, reachOf, measurePlacement } from '../src/sim/world.js';
+import { ENEMIES, TRANSFORMS } from '../src/data/enemies.js';
+import { FOOTPRINT, FEVER, HERO, WAVE, HIGH_GROUND, ULT, LOGROLL, PERK_RULE, SUPPLY, NOMINAL_ENEMY_RADIUS } from '../src/data/constants.js';
+import { PERK_STATS } from '../src/sim/perks.js';
 
-// Optional during parallel authoring. Missing dependencies of a present module
-// must still surface as errors. Only the snapshot gate reconstructs opening boards; it never advances combat.
-async function optional(path) {
-  const url = new URL(path, import.meta.url);
-  return existsSync(url) ? import(url.href) : {};
-}
-const { ENEMIES, TRANSFORMS = {} } = await optional('../src/data/enemies.js');
+// Only the snapshot gate reconstructs opening boards; it never advances combat.
 // Animals no wave places: the gold toad and what a transforming animal leaves behind.
 const UNPLACED = ['toad', ...Object.values(TRANSFORMS)];
-const { FOOTPRINT, FEVER, HERO, WAVE, HIGH_GROUND, ULT, LOGROLL, PERK_RULE, SUPPLY, NOMINAL_ENEMY_RADIUS = 0.5 } = await optional('../src/data/constants.js');
 const ROLE_TAGS = ['swarm','fast','armored','flying','hidden','tank'];
-const simStats = (await optional('../src/sim/perks.js')).PERK_STATS
-  ?? (await optional('../src/sim/index.js')).PERK_STATS;
 
-const baseHp = { mouse: 32, weasel: 22, ant: 9, soldierAnt: 58, mole: 60, snail: 110, raccoon: 70,
-  crow: 40, caterpillar: 70, butterfly: 18, beetle: 260, hedgehog: 90, ladybug: 55, toad: 120 };
-const bosses = ['boar','moleking','crowking','kingbeetle','bear','antking','frostfox','owl','hedgeking'];
-const enemies = ENEMIES ?? Object.fromEntries([...Object.entries(baseHp).map(([id,hp]) => [id,{ hp }]),
-  ...bosses.map(id => [id,{ boss: true }])]);
+// The ordinary animals every stage list must introduce (the leaders and the toad are told apart).
+const BASE_ANIMALS = ['mouse','weasel','ant','soldierAnt','mole','snail','raccoon','crow','caterpillar','butterfly','beetle','hedgehog','ladybug','toad'];
 const families = ['sling','cannon','trap','fountain','hive','shroom','mirror'];
 const finales = [['boar'],['moleking'],['crowking'],['kingbeetle'],['boar','moleking'],
   ['crowking','kingbeetle'],['boar','moleking','crowking'],['bear']];
@@ -321,7 +311,7 @@ export function checkMap(map = MAP) {
   return errors;
 }
 
-export function waveBudgets(waves = WAVES, catalog = enemies) {
+export function waveBudgets(waves = WAVES, catalog = ENEMIES) {
   let number = 0, previous = 0;
   return waves.flatMap((chapter,i) => chapter.map(({groups}) => {
     // Bosses and crowned packs (v2.1) are set pieces outside the ramp: they keep their authored count.
@@ -362,8 +352,8 @@ export function pressureIndex(waves=WAVES,tuning=TUNING,summaries=SNAPSHOTS) {
     return total/minutes/(army*mean/60.9);
   });
 }
-// A stage without recorded measurements (the late stages 9-20 until the final simulation pass of 3.0.9 records them) is not
-// held to its snapshot yet; its data is still checked by checkWaves, checkChapters and checkTuning.
+// A stage without recorded measurements (a partial --record) is not held to its snapshot; its data is still checked by checkWaves,
+// checkChapters and checkTuning.
 export function checkPressure(waves=WAVES,tuning=TUNING) {
   const indices=pressureIndex(waves,tuning);
   const errors=indices.flatMap((index,i)=>!SNAPSHOTS[i] || !pressureLow(i+1,index,indices[i-1],indices[AUTHORED_STAGES]) ? [] :
@@ -414,13 +404,13 @@ export function checkPressure(waves=WAVES,tuning=TUNING) {
   if (SNAPSHOTS.slice(AUTHORED_STAGES).every(Boolean)) {
     // The late gates over the recorded samples (stage-check prints the same ones): the normal curve, the good bot's lost samples and
     // where they were, stage 11 against its neighbours (the medians of stages 9-19), and the non-boss share of the barn lost.
-    const lateRows=measurements.filter(r=>isLate(r.stage)), nine19=Array.from({length:STORY_STAGES-AUTHORED_STAGES-1},(_,i)=>AUTHORED_STAGES+1+i);
+    const lateRows=measurements.filter(r=>isLate(r.stage)), normal=SNAPSHOTS.slice(AUTHORED_STAGES).map(r=>r.barn);
     const goodMedian=stage=>{ const pair=lateRows.filter(r=>r.stage===stage); return pair.reduce((sum,r)=>sum+(r.good?.barn??0),0)/pair.length; };
-    const late=lateSummary(SNAPSHOTS.slice(AUTHORED_STAGES).map(r=>r.barn),lateRows.filter(r=>r.good && !r.good.cleared).map(r=>r.stage),
-      {normal:nine19.map(stage=>SNAPSHOTS[stage-1].barn),good:nine19.map(goodMedian)},lateRows.flatMap(r=>[r.bites,r.good?.bites]));
+    const late=lateSummary(normal,lateRows.filter(r=>r.good && !r.good.cleared).map(r=>r.stage),
+      {normal,good:Array.from({length:STORY_STAGES-AUTHORED_STAGES},(_,i)=>goodMedian(AUTHORED_STAGES+1+i))},lateRows.flatMap(r=>[r.bites,r.good?.bites]));
     if (!late.bitesOk) errors.push('late stages leave the normal bot untouched too often');
     if (!late.goodOk) errors.push('the jackpot-free good bot lost too many late samples, or all at one stage');
-    if (!late.spikeOk) errors.push('stage 11 is a lone spike');
+    if (!late.spikeOk) errors.push('stage '+SPIKE_STAGE+' is a lone spike');
     if (!late.nonBossOk) errors.push('too little of the late barn loss comes from animals that are not leaders');
   }
   const measured=SNAPSHOTS.filter(Boolean), duration=measured.reduce((sum,r)=>sum+r.minutes,0);
@@ -428,9 +418,10 @@ export function checkPressure(waves=WAVES,tuning=TUNING) {
   if (range && !(duration>=range[0] && duration<=range[1])) errors.push('campaign snapshot minutes '+duration);
   return errors;
 }
-export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalog = enemies) {
+export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalog = ENEMIES) {
   const errors=[], seen=new Set();
   if (waves.length!==STORY_STAGES) errors.push('expected '+STORY_STAGES+' stages of waves');
+  const priced=layoutWave();
   waves.forEach((list,i)=>{
     const stage=i+1, roads=map.paths.filter(p=>p.chapter<=stage).map(p=>p.id);
     if (list.length!==STAGE_WAVES) errors.push('wave count in stage '+stage);
@@ -467,7 +458,7 @@ export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalo
           if (stage>=WAVE.surgeFrom) for (const id of roads) scenarios.push(['surge',id]);
         }
         for (const [mod,lane] of scenarios) {
-          const hp=healthByRoad(groups,stage,j,layoutWave(),mod,lane), first=fronts(stage)[0].reduce((n,id)=>n+(hp[id]??0),0);
+          const hp=healthByRoad(groups,stage,j,priced,mod,lane), first=fronts(stage)[0].reduce((n,id)=>n+(hp[id]??0),0);
           const share=first/Object.values(hp).reduce((a,b)=>a+b,0);
           if (!validFrontShare(share,j%2===0))
             errors.push(name+' '+(mod??'neutral')+' '+(lane??'')+' front HP share '+share.toFixed(3));
@@ -488,7 +479,7 @@ export function checkChapters(chapters = CHAPTERS, map = MAP) {
   if (ACTS.length!==4 || ACTS.some((a,i)=>a.id!==i+1 || a.from!==AUTHORED_STAGES+1+3*i || a.to!==a.from+2 || !words(a.name)) || ACTS.at(-1).to!==STORY_STAGES) errors.push('acts');
   for (const [i,ch] of chapters.entries()) {
     const n=i+1, paths=map.paths.filter(p=>p.chapter===n).map(p=>p.id);
-    if (ch.id!==n || ![ch.name,ch.intro,ch.clear].every(words) || ch.bosses?.join()!==finaleOf(i)?.join() || !enemies[ch.boss]?.boss
+    if (ch.id!==n || ![ch.name,ch.intro,ch.clear].every(words) || ch.bosses?.join()!==finaleOf(i)?.join() || !ENEMIES[ch.boss]?.boss
       || !(ch.buildTime>=0 && ch.buildTime<=15) || !(ch.countdown>=5 && ch.countdown<=6) || (i===0 ? !(Number.isSafeInteger(ch.startMoney) && ch.startMoney>=0) :
         !(Number.isInteger(ch.gift) && ch.gift>0))) errors.push('invalid chapter '+n);
     if (ch.newPaths.length!==paths.length || paths.some(id=>!ch.newPaths.includes(id))) errors.push('new paths in chapter '+n);
@@ -508,24 +499,24 @@ export function checkChapters(chapters = CHAPTERS, map = MAP) {
       unlocked.add(id);
     }
     for (const id of ch.newEnemies) {
-      if (!enemies[id] || enemies[id].boss || introduced.has(id)) errors.push('chapter enemy '+id);
+      if (!ENEMIES[id] || ENEMIES[id].boss || introduced.has(id)) errors.push('chapter enemy '+id);
       introduced.add(id);
     }
   }
   if (families.some(id=>!unlocked.has(id))) errors.push('missing tower unlock');
-  if (Object.keys(baseHp).some(id=>id!=='toad' && !introduced.has(id))) errors.push('missing enemy introduction');
+  if (BASE_ANIMALS.some(id=>id!=='toad' && !introduced.has(id))) errors.push('missing enemy introduction');
   return errors;
 }
 
+// 3.2.0 keystone (결단) cards
+const keystoneIds = ['trapMaster','venomWoods','bombardier','thunderWoods','iceKingdom','barnKeeper'];
 const perkIds = [
   'slingRate','cannonRadius','fountainSlow','hiveBee','shroomChain','mirrorHeat','trapStock',
   'allDmg','allRange','heroDmg','magnet','speed','auraRange','waveBonus','discount','wetShock','shatter',
   'plague','shrapnel','mark','cheer','ultCharge','acornValue','goldChance','crit','chainPop','bossHunter',
   'doubleShot','blessing','goldenAcorn','acornBag','honeyWide','honeyQuick','rallyLong','rallyQuick',
-  // 3.2.0 keystone (결단) cards
-  'trapMaster','venomWoods','bombardier','thunderWoods','iceKingdom','barnKeeper',
+  ...keystoneIds,
 ];
-const keystoneIds = ['trapMaster','venomWoods','bombardier','thunderWoods','iceKingdom','barnKeeper'];
 const perkMax = { acornBag: 99, honeyWide: 2, honeyQuick: 2, rallyLong: 2, rallyQuick: 2 };
 const addOnly = ['slow','bees','chains','traps','crit','cheer','goldChance'];
 function validEffect(e, registry) {
@@ -543,7 +534,7 @@ function validEffect(e, registry) {
   return permits(e.stat) && finite(e[op]) && e[op]>0;
 }
 
-export function checkPerks(perks = PERKS, registry = simStats) {
+export function checkPerks(perks = PERKS, registry = PERK_STATS) {
   const errors=[];
   if (perks.length!==perkIds.length || perkIds.some(id=>!perks.some(p=>p.id===id))) errors.push('perk roster');
   if (PERK_RULE && !(Number.isInteger(PERK_RULE.keystoneFrom) && PERK_RULE.keystoneFrom>AUTHORED_STAGES && PERK_RULE.keystoneFrom<=STORY_STAGES
@@ -561,7 +552,7 @@ export function checkPerks(perks = PERKS, registry = simStats) {
     if (bag && (p.rarity!=='common' || p.effect?.kind!=='instant' || p.effect.money!==100)) errors.push('fallback card');
     if (Boolean(p.keystone)!==keystoneIds.includes(p.id)) errors.push('keystone flag '+p.id);
     if (p.keystone) {
-      // A keystone: an epic whose effect is a multi of gains and losses (a mul under 1 is the loss), words for each, one family at most.
+      // A keystone: an epic whose effect is a multi of gains and losses, words for each, one family at most.
       // A mul under 1 is a loss, except on a price, a wait or the barn's damage taken, where lower is better.
       const lower=e=>['barnDamage','upgradeCost','honeyCd','rallyCd'].includes(e.stat), kids=p.effect?.effects ?? [];
       const gain=e=>lower(e) ? (e.mul??1)<1 : (e.mul??1)>1 || (e.add??0)>0, loss=e=>lower(e) ? (e.mul??1)>1 : (e.mul??1)<1;
@@ -583,7 +574,7 @@ export function checkText({ STORY,ENEMY_INTRO,TIPS,HOWTO } = copy) {
   if (![STORY?.tagline,STORY?.lost].every(words) || STORY?.bossRule!=='보스가 곳간에 닿으면 크게 털려요!' || STORY?.bearRule!=='곰이 곳간에 닿으면 져요!'
     || STORY.chapters?.length!==CHAPTERS.length || !STORY.chapters.every((ch,i)=>ch.intro===CHAPTERS[i].intro && ch.clear===CHAPTERS[i].clear)
     || !Array.isArray(STORY.finale) || STORY.finale.length<1 || !STORY.finale.every(words)) errors.push('story text');
-  for (const id of [...Object.keys(enemies),'elite','plated']) if (!words(ENEMY_INTRO?.[id])) errors.push('missing introduction '+id);
+  for (const id of [...Object.keys(ENEMIES),'elite','plated']) if (!words(ENEMY_INTRO?.[id])) errors.push('missing introduction '+id);
   if (!Array.isArray(TIPS) || TIPS.length<15 || TIPS.length>25 || !TIPS.every(words)) errors.push('tips');
   if (!Array.isArray(HOWTO) || HOWTO.length<5 || HOWTO.length>6 ||
     !HOWTO.every(card=>words(card.title) && words(card.body) && typeof card.icon==='string' && card.icon.length)) errors.push('how-to cards');
@@ -672,7 +663,7 @@ export function checkWinter(chapters = CHAPTERS, twists = STAGE_TWIST, omens = O
   ok(TILT.skyHp>1 && TILT.skyHp<=2 && Number.isInteger(TILT.ironArmor) && TILT.ironArmor>0 && TILT.ironArmor<=8,'tilt sky and iron');
   ok(TILT.swarmHp>1 && TILT.swarmHp<=2 && TILT.bigHp>0.5 && TILT.bigHp<1 && TILT.bigFrom>=60,'tilt swarm and big');
   ok(TILT.meltRate>0 && TILT.meltRate<=0.05 && TILT.meltAfter>=1 && TILT.meltAfter<=5,'tilt melt');
-  ok(SWARM_KIN.every(id=>enemies[id] && !enemies[id].boss),'swarm kin');
+  ok(SWARM_KIN.every(id=>ENEMIES[id] && !ENEMIES[id].boss),'swarm kin');
   const rules=new Set();
   for (const [id,omen] of Object.entries(omens)) {
     ok(words(omen.name) && words(omen.line) && omen.line.length<=80 && typeof omen.icon==='string' && omen.icon && Array.isArray(omen.rules) && omen.rules.length>0,'omen '+id);
@@ -710,8 +701,7 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const errors=validateData(), rows=waveBudgets();
   console.log('Map: %d plots, %d lanes, %d baskets, %d props. Content: %d chapters, %d waves, %d cards.',
     MAP.plots.length,MAP.paths.length,MAP.crateSpots.length,MAP.decor.length,CHAPTERS.length,rows.length,PERKS.length);
-  console.log('Catalogs: enemies %s, towers %s, perk stats %s.',
-    ENEMIES?'SIM':'design',TOWERS?'SIM':'design',simStats?'SIM':'contract');
+  console.log('Catalogs: enemies SIM, towers SIM, perk stats SIM.');
   console.log('Wave  Ch    Raw HP   Ratio    Spawn (s)');
   for (const r of rows) console.log(String(r.wave).padStart(4),String(r.chapter).padStart(3),
     String(r.rawHp).padStart(9),(r.ratio?.toFixed(3)??'-').padStart(7),r.seconds.toFixed(1).padStart(12));

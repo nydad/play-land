@@ -12,7 +12,7 @@ import { createSim } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { WAVE } from '../src/data/constants.js';
 import { ENEMIES } from '../src/data/enemies.js';
-import { TARGETS, fullCampaignMinutes, lazyPass, carryPass, mustClear, pressureLow, densityPass, barnPass, durationPass, goodClearsOk, goodBarnOk, lateSummary, nonBossShare, killWeight } from './targets.mjs';
+import { TARGETS, fullCampaignMinutes, lazyPass, carryPass, mustClear, pressureLow, densityPass, barnPass, durationPass, goodClearsOk, goodBarnOk, lateSummary, SPIKE_STAGE, SPIKE_AT, killWeight } from './targets.mjs';
 import { AUTHORED_STAGES, STORY_STAGES, isLate } from '../src/data/late.js';
 import { STAGE_END, bump, decide, median, parseRange, runJobs, serveJobs } from './fun-metrics.mjs';
 
@@ -179,10 +179,10 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href=
   const late=normal.filter(r=>isLate(r.stage));
   if (late.length===STORY_STAGES-AUTHORED_STAGES) {
     const label='Late stages '+(AUTHORED_STAGES+1)+'-'+STORY_STAGES+':';
-    const lateRows=rows.filter(r=>isLate(r.stage) && ['normal','good'].includes(r.profile) && profiles.includes(r.profile));
-    const goodLostStages=rows.filter(r=>r.profile==='good' && isLate(r.stage) && !r.cleared).map(r=>r.stage);
+    const lateRows=rows.filter(r=>isLate(r.stage) && ['normal','good'].includes(r.profile));
+    const goodLostStages=lateRows.filter(r=>r.profile==='good' && !r.cleared).map(r=>r.stage);
     const good=report.filter(r=>r.profile==='good' && isLate(r.stage));
-    const spike=good.length===late.length ? {normal:late.slice(0,-1).map(r=>r.barn),good:good.slice(0,-1).map(r=>r.barn)} : null;
+    const spike=good.length===late.length ? {normal:late.map(r=>r.barn),good:good.map(r=>r.barn)} : null;
     const summary=lateSummary(late.map(r=>r.barn),goodLostStages,spike,lateRows.map(r=>r.bites));
     console.log(label+' normal median barn untouched in',summary.untouched,'of',late.length,', mean',summary.mean.toFixed(1),summary.bitesOk?'PASS':'MISS');
     if (!summary.bitesOk) process.exitCode=1;
@@ -191,12 +191,11 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href=
         goodLostStages.length ? '(stages '+goodLostStages.join(',')+')' : '',summary.goodOk?'PASS':'MISS');
       if (!summary.goodOk) process.exitCode=1;
       if (spike) {
-        console.log(label+' stage 11 is '+(summary.spike ? 'a lone spike' : 'not a lone spike')+' (normal',spike.normal[2],'good',spike.good[2]+')',summary.spikeOk?'PASS':'MISS');
+        console.log(label+' stage '+SPIKE_STAGE+' is '+(summary.spike ? 'a lone spike' : 'not a lone spike')+' (normal',spike.normal[SPIKE_AT],'good',spike.good[SPIKE_AT]+')',summary.spikeOk?'PASS':'MISS');
         if (!summary.spikeOk) process.exitCode=1;
       }
     }
-    const {lost,small}=nonBossShare(lateRows.map(r=>r.bites));
-    console.log(label+' non-boss share of the barn lost',(100*summary.nonBoss).toFixed(1)+'%','('+small.toFixed(0)+' of '+lost.toFixed(0)+' over',lateRows.length,'samples)',summary.nonBossOk?'PASS':'MISS');
+    console.log(label+' non-boss share of the barn lost',(100*summary.nonBoss).toFixed(1)+'%','('+summary.nonBossSmall.toFixed(0)+' of '+summary.nonBossLost.toFixed(0)+' over',lateRows.length,'samples)',summary.nonBossOk?'PASS':'MISS');
     if (!summary.nonBossOk) process.exitCode=1;
     const leaks={};
     for (const r of lateRows) for (const boss of Object.keys(r.bites).filter(k=>ENEMIES[k]?.boss)) (leaks[boss]??={normal:0,good:0})[r.profile]++;

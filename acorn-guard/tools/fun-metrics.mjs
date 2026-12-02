@@ -1,4 +1,4 @@
-import { TARGETS, stageMinutesOf, campaignMinutes, fullCampaignMinutes, killWeight, continuousBitten, CONTINUOUS_STAGES, CONTINUOUS_BITTEN } from './targets.mjs';
+import { TARGETS, stageMinutesOf, campaignMinutes, fullCampaignMinutes, killWeight, continuousBitten, middle, CONTINUOUS_STAGES, CONTINUOUS_BITTEN } from './targets.mjs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -383,9 +383,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
 }
 
 export function median(values) {
-  if (!values.length) return null;
-  const sorted = [...values].sort((a, b) => a - b), half = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
+  return values.length ? middle(values) : null;
 }
 function gaps(times) { return times.slice(1).map((t, i) => (t - times[i]) * step); }
 function crowdMedian(hist, ticks) {

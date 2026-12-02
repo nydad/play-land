@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { AUTHORED_STAGES, STORY_STAGES, LATE, isFinal, isLate } from '../src/data/late.js';
 import { ENEMIES } from '../src/data/enemies.js';
+import { antsPerSoldier } from '../src/data/waves.js';
 
 // Two independent 1× seeds per stage. Medians use the mean of the middle pair.
 const AUTHORED = [
@@ -29,7 +30,6 @@ export const TARGETS = [...AUTHORED, ...Array.from({length:STORY_STAGES-AUTHORED
 // 8-21% fewer bodies than they would without squads (stage 9: 8.8%, 11: 15%, 14: 16%, 17: 21%, 20: 18%), and that shortfall is the
 // floor's, not the wave's. So a killed soldier ant counts as the ants it stands for, and the floor (the same line as ever) is read in
 // kills a minute of ant-equivalents.
-export const antsPerSoldier=ENEMIES.soldierAnt.hp/ENEMIES.ant.hp;
 export const killWeight=species=>species==='soldierAnt' ? antsPerSoldier : 1;
 // The late curve over the normal medians of stages 9-20. 3.0.12 let the normal bot get through five of the twelve untouched (barn 100);
 // the 3.2 content round (CONTENT-3.2 section 7) asks for a bitten late story: at least nine of the twelve below 100 (untouched at most
@@ -41,27 +41,31 @@ export const lateBites=barns=>{
   return {untouched,mean,ok:untouched<=Math.floor(barns.length*LATE_UNTOUCHED) && mean<=80};
 };
 // The jackpot-free good bot clears both samples of every authored stage. A late stage is a coin flip it wins about nine times in ten
-// (six seeds, 3.0.12), so a late stage needs one clear in two and, of the twenty-four late samples, at most three may be lost, and
-// they may not all be one stage's (a stage that loses both seeds with nothing else lost is a spike, not a curve).
+// (six seeds, 3.0.12), so a late stage needs one clear in two.
 export const goodClearsOk=(stage,clears)=>isLate(stage) ? clears>=1 : clears===2;
+// Of the twenty-four late samples at most three may be lost, and they may not all be one stage's (a stage that loses both seeds with
+// nothing else lost is a spike, not a curve; lateSummary).
 const LATE_GOOD_LOSSES=3;
 // Stages 1-10 must clear; a later stage only has to leave the barn in range (0 is a loss).
 export const mustClear=stage=>stage<=LATE_CLEARS;
 // Stage 11 (the three-leader stage) was a lone spike in the 3.1.8 build: it cost the normal bot a lost sample and the good bot both, with
 // the stages beside it level. It is a spike when, for the normal medians and for the good medians of stages 9-19 alike, it is the unique
 // minimum and sits more than one boss leak (the smallest late leader bite, the boar's 19: LATE.bite) under the typical stage (the median of the others).
-// `medians` lists the stages 9-19 in order (stage 11 is the third); a spike needs both profiles to say so, so one hard profile is a curve.
-export const ONE_LEAK=Math.min(...Object.entries(LATE.bite.leader).map(([id,mul])=>ENEMIES[id].bite*mul));
-const SPIKE_STAGE=11;
-const middle=values=>{ const sorted=[...values].sort((a,b)=>a-b), half=sorted.length>>1; return sorted.length%2 ? sorted[half] : (sorted[half-1]+sorted[half])/2; };
-export const loneSpike=medians=>{
-  const at=SPIKE_STAGE-AUTHORED_STAGES-1, others=medians.filter((_,i)=>i!==at);
-  return medians[at]<Math.min(...others) && medians[at]<middle(others)-ONE_LEAK;
+// `medians` lists the late stages 9-20 in order (stage 11 is the third; the last stage, with the bear and no neighbour, is left out of the comparison);
+// a spike needs both profiles to say so, so one hard profile is a curve.
+const ONE_LEAK=Math.min(...Object.entries(LATE.bite.leader).map(([id,mul])=>ENEMIES[id].bite*mul));
+// The lone-spike stage and its place in `medians` (stage 9 is index 0).
+export const SPIKE_STAGE=11, SPIKE_AT=SPIKE_STAGE-AUTHORED_STAGES-1;
+// The median of a non-empty list: the middle one, or the mean of the middle pair.
+export const middle=values=>{ const sorted=[...values].sort((a,b)=>a-b), half=sorted.length>>1; return sorted.length%2 ? sorted[half] : (sorted[half-1]+sorted[half])/2; };
+const loneSpike=medians=>{
+  const others=medians.slice(0,-1).filter((_,i)=>i!==SPIKE_AT);
+  return medians[SPIKE_AT]<Math.min(...others) && medians[SPIKE_AT]<middle(others)-ONE_LEAK;
 };
 // Of the barn the animals took (normal and good late samples), the share that came from non-leaders: affixed elites, ambushes, guards,
 // armoured variants and the leaders' escorts. `bites` is the stage-check bite table of a sample (species -> barn). 3.1.8 added these
 // events and 3.1.9 asks that they matter: at least a tenth of the barn lost, so a late stage is not only boss leaks.
-export const NON_BOSS_SHARE=0.10;
+const NON_BOSS_SHARE=0.10;
 export const nonBossShare=samples=>{
   let lost=0,small=0;
   for (const bites of samples) for (const [species,barn] of Object.entries(bites ?? {})) {
@@ -71,14 +75,15 @@ export const nonBossShare=samples=>{
   return {lost,small,share:lost ? small/lost : 0};
 };
 // What the twelve late stages add up to: the barn curve of the normal medians (lateBites), the late samples the good bot lost and which
-// stages they were (a list of stage numbers), the stage-11 spike (the normal and good medians of stages 9-19), and the non-boss share.
-export const lateSummary=(barns,goodLostStages,spike=null,bites=null)=>{
+// stages they were (a list of stage numbers), the stage-11 spike (the normal and good medians of stages 9-20, or null), and the non-boss share
+// (`bites`: one stage-check bite table per sample).
+export const lateSummary=(barns,goodLostStages,spike,bites)=>{
   const {untouched,mean,ok}=lateBites(barns), goodLost=goodLostStages.length;
   const spread=!(goodLost>1 && new Set(goodLostStages).size===1);
   const lone=spike ? loneSpike(spike.normal) && loneSpike(spike.good) : false;
-  const small=bites ? nonBossShare(bites) : null;
+  const {lost,small,share}=nonBossShare(bites);
   return {untouched,mean,bitesOk:ok,goodLost,goodOk:goodLost<=LATE_GOOD_LOSSES && spread,spike:lone,spikeOk:!lone,
-    nonBoss:small?.share??null,nonBossOk:small ? small.share>=NON_BOSS_SHARE : true};
+    nonBoss:share,nonBossLost:lost,nonBossSmall:small,nonBossOk:share>=NON_BOSS_SHARE};
 };
 // Continuous play (fun-metrics: campaigns from stage 1, three seeds, the normal bot with all its luck and income) is richer than a
 // board: 3.0.12 found it ending every stage from 13 on at barn 100. 3.1.9 asks that most of the seven stages 13-19 end bitten: the median

@@ -37,7 +37,7 @@ export const LATE = Object.freeze({
   // its 80, the window of stage 20). Half a leader's bite lets a barn that lost one leader take a second, and the animals that get through (the crowned
   // crows and hedgehogs, the owl's flocks, whatever slips by while the fox has frozen the towers; the ambushes and guards are all felled in the
   // samples) make about a fifth of what the barn loses (targets.mjs nonBossShare asks a tenth).
-  bite: Object.freeze({ animal: 1.5, leader: Object.freeze({ boar: 0.5, moleking: 0.5, crowking: 0.5, antking: 0.5, frostfox: 0.5, owl: 0.5, hedgeking: 0.5 }) }),
+  bite: Object.freeze({ animal: 1.2, leader: Object.freeze({ boar: 0.5, moleking: 0.5, crowking: 0.5, antking: 0.5, frostfox: 0.5, owl: 0.5, hedgeking: 0.5 }) }),
 });
 // v3.1.9 the balance lifts (docs/balance-report.txt). A wave's layout (waves.js) is decided from the 3.1.8 tuning numbers (the table in tuning.js
 // and LATE's curve, copied as LAYOUT before anything below is applied), because a saved crown plan names a wave's groups by index and slot, so

@@ -34,8 +34,10 @@ export const LATE = Object.freeze({
   leaderWeight: Object.freeze({ antking: 1, frostfox: 1, owl: 1, hedgeking: 1 }),
   // v3.1.9 what a leak costs the barn in the late stages (economy.leaks): a leaked animal bites `animal` times its species' bite (the winter's
   // animals are hungrier, so what slips past a defence is felt), a leaked leader `leader[species]` times its own (default 1: the king beetle keeps
-  // its 80). A barn that has lost one leader's bite can take a second, and the animals that get through make up a tenth of what the barn loses.
-  bite: Object.freeze({ animal: 1.6, leader: Object.freeze({ boar: 0.65, moleking: 0.65, crowking: 0.65, antking: 0.65, frostfox: 0.65, owl: 0.65, hedgeking: 0.65 }) }),
+  // its 80, the window of stage 20). Half a leader's bite lets a barn that lost one leader take a second, and the animals that get through (the crowned
+  // crows and hedgehogs, the owl's flocks, whatever slips by while the fox has frozen the towers; the ambushes and guards are all felled in the
+  // samples) make about a fifth of what the barn loses (targets.mjs nonBossShare asks a tenth).
+  bite: Object.freeze({ animal: 1.5, leader: Object.freeze({ boar: 0.5, moleking: 0.5, crowking: 0.5, antking: 0.5, frostfox: 0.5, owl: 0.5, hedgeking: 0.5 }) }),
 });
 // v3.1.9 the balance lifts (docs/balance-report.txt). A wave's layout (waves.js) is decided from the 3.1.8 tuning numbers (the table in tuning.js
 // and LATE's curve, copied as LAYOUT before anything below is applied), because a saved crown plan names a wave's groups by index and slot, so
@@ -47,16 +49,17 @@ export const LATE = Object.freeze({
 //   visiting  the leader that visits the stage (returnBossHp)
 //   slots     the leaders of a late finale by position in LATE.leaders (on top of `finale` and leaderWeight)
 //   pace      the finale's leaders' walking pace by position in the stage's lineup (CHAPTERS bosses), where `slots` cannot reach: a leader's
-//             health is bound by the front-share window of its wave (checkWaves: a leader is most of a front's health)
+//             health is bound by the front-share window of its wave (checkWaves: a leader is most of a front's health). Under 1 is slower than the
+//             species: a leader that leaks in every sample (the mole king of 15, the boar of 18) hands the stage to the one the pass wants to leak
 //   visitPace the visiting leader's pace (returnBossSpeed)
 export const LIFT = Object.freeze({
   animals: Object.freeze({ 2: 1.03, 3: 1.04, 6: 1.12, 7: 1.1, 8: 0.98, 9: 1.1, 10: 1.2, 11: 0.85, 12: 1.3, 13: 1.2, 14: 0.95, 15: 1.12, 16: 1.58, 17: 1.25, 18: 1.3, 19: 1.68, 20: 1.4 }),
   speed: Object.freeze({ 12: 1.1, 14: 1.05, 15: 1.06, 17: 1.1 }),
   finale: Object.freeze({ 1: 0.84375 }),
-  visiting: Object.freeze({ 4: 1.2, 6: 1.3, 13: 1.3, 16: 1.6, 19: 1.4 }),
-  slots: Object.freeze({ 9: [0.6, 1], 10: [6, 2], 11: [1, 0.95, 1], 12: [0.4, 1], 15: [0.4, 0.9], 16: [9, 2.4], 17: [1, 1, 0.5], 18: [0.5, 1] }),
-  pace: Object.freeze({ 12: [1, 1.45], 14: [1, 1.6, 1], 15: [1, 1.35], 18: [1, 1.45] }),
-  visitPace: Object.freeze({ 13: 1.5, 16: 1.5, 19: 2.2, 20: 1.6 }),
+  visiting: Object.freeze({ 4: 1.2, 6: 1.3, 13: 1.15, 16: 1.6, 19: 1.4 }),
+  slots: Object.freeze({ 9: [0.6, 1], 10: [6, 2], 11: [1, 0.95, 1], 12: [0.4, 1], 13: [2.5, 0.8], 15: [1, 0.9], 16: [9, 2.4], 17: [1, 1, 0.5], 18: [1, 1] }),
+  pace: Object.freeze({ 11: [1,1.5,1], 12: [1, 1.8], 13: [2.2,1], 14: [1, 2.1, 1], 15: [1.9,0.85], 18: [1.8,0.8], 19: [1.8,1] }),
+  visitPace: Object.freeze({ 13: 1.25, 16: 1.5, 19: 2.2, 20: 1.6 }),
 });
 // The endless forest keeps the last authored stage's board, tuning and 48-wave replay (and its saves and records): it
 // opens after stage 20 but is stage 8's forest. With fewer stages (test forests) it is the last stage as before.

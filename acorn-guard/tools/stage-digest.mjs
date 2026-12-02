@@ -10,8 +10,8 @@ import { AUTHORED_STAGES, LATE, isLate } from '../src/data/late.js';
 import { OMENS, STAGE_OMEN, STAGE_TWIST, TWIST, TILT, SWARM_KIN, TILT_OMENS, AFFIX, AFFIXES, AMBUSH, WANTED, SALT } from '../src/data/omens.js';
 import { ABILITIES, AWAKEN_AT } from '../src/data/abilities.js';
 
-// Only what changes play is bound: stage copy (intro, clear, tour) and the forest props are presentation.
-const play=({intro,clear,name,tour,...rest})=>rest;
+// Only what changes play is bound: stage copy (intro, clear, tour, act title) and the forest props are presentation.
+const play=({intro,clear,name,tour,act,actTitle,...rest})=>rest;
 // A stage's inputs are the stages up to it (never the later ones), and at least the eight authored stages: adding the late
 // stages 9-20 (3.0.9) left every recorded digest of stages 1-8 as it was.
 const perStage=['countMul','intervalMul','tempo','coinMul','chapterHpMul','bossHpMul','returnBossHp','returnBossSpeed','speedMul','ultCost'];

@@ -157,7 +157,10 @@ test('the built waves carry the guards: four on a level-3 and level-4 finale, no
 function guardRun(stage,wave,finale) {
   const groups=growthEscorts(stage,wave,finale).map(g=>({...g,delay:g.delay-4}));
   const data={WAVES:WAVES.map((waves,i)=>i===stage-1 ? [{groups}] : waves)};
-  return {sim:practiceSim(stage,{seed:4,data}),groups};
+  const sim=practiceSim(stage,{seed:4,data});
+  // 3.2.0: a late stage opens on the winter supply's card pick; take it so the stage's build phase is where the test starts.
+  if (sim.state.phase==='perk') sim.cmd({type:'pickPerk',offerId:sim.state.perks.offer.id,index:0});
+  return {sim,groups};
 }
 test('a level-4 finale sends one crowned, armoured beetle out of every mouth, always one, however the wave is modified',()=>{
   const {sim,groups}=guardRun(13,5,true), s=sim.state;

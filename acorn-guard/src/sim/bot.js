@@ -4,8 +4,11 @@ import { PERKS } from '../data/perks.js';
 import { HERO, HONEY, ULT, FEVER, SKILL_CHAPTER } from '../data/constants.js';
 import { navigator } from './bot-nav.js';
 import { routes } from './world.js';
+import { keystoneFits } from './perks.js';
 
 const cards = new Map(PERKS.map(p=>[p.id,p]));
+// A fitting keystone outranks every other card's score (the best of those is bossHunter's 12 plus a point or two).
+const KEYSTONE_SCORE = 20;
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 const pad = p => ({ x:p.padX, z:p.padZ, radius:0.45, key:p.id });
 // v2.1.1: on a nearTowers sim (the game) pads no longer count; stand inside the plot's ring on the pad side,
@@ -91,6 +94,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       plague:7, doubleShot:7, cheer:6, waveBonus:5, magnet:5, wetShock:8, mark:7 };
     if (!lazy && s.perks.rerolls>0) {
       const fitsPlan=card=>{
+        if (cards.get(card.id)?.keystone) return keystoneFits(s.towers,cards.get(card.id));
         const tags=cards.get(card.id)?.tags??[];
         if (!tags.length) return (priority[card.id]??0)>=6;
         return tags.every(family=>s.towers.some(t=>t.type===family) ||
@@ -104,6 +108,9 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       let score=priority[card.id] ?? 4;
       for (const tag of cards.get(card.id)?.tags ?? []) score+=s.towers.some(t=>t.type===tag)?1:-4;
       score+=random()*(good?1:lazy?15:6);
+      // 3.2.0 keystone (결단) cards: take one when its family is one of the two this board has put the most acorns into, else skip it
+      // (a skipped keystone is only taken when the whole offer is keystones). The bot's random() above is still drawn, so its stream is unchanged.
+      if (cards.get(card.id)?.keystone) score=keystoneFits(s.towers,cards.get(card.id)) ? KEYSTONE_SCORE : -100;
       if (score>best) { best=score; index=i; }
     });
     sim.cmd({type:'pickPerk',offerId:offer.id,index});

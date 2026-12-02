@@ -2,7 +2,7 @@ import { stageDigest } from './stage-digest.mjs';
 import { practiceSim } from '../src/game/practice.js';
 import { roadHealth, validFrontShare } from '../src/sim/waves.js';
 import { SNAPSHOTS, measurements, TARGETS, campaignMinutes, fullCampaignMinutes, lazyPass, carryPass, pressureLow, densityPass, barnPass, durationPass, mustClear, goodClearsOk, goodBarnOk, lateSummary } from './targets.mjs';
-import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, isLate, setOf } from '../src/data/late.js';
+import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, ACTS, actOf, actTitle, isLate, setOf } from '../src/data/late.js';
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { MAP } from '../src/data/map.js';
@@ -25,7 +25,7 @@ async function optional(path) {
 const { ENEMIES, TRANSFORMS = {} } = await optional('../src/data/enemies.js');
 // Animals no wave places: the gold toad and what a transforming animal leaves behind.
 const UNPLACED = ['toad', ...Object.values(TRANSFORMS)];
-const { FOOTPRINT, FEVER, HERO, WAVE, HIGH_GROUND, NOMINAL_ENEMY_RADIUS = 0.5 } = await optional('../src/data/constants.js');
+const { FOOTPRINT, FEVER, HERO, WAVE, HIGH_GROUND, ULT, LOGROLL, PERK_RULE, SUPPLY, NOMINAL_ENEMY_RADIUS = 0.5 } = await optional('../src/data/constants.js');
 const ROLE_TAGS = ['swarm','fast','armored','flying','hidden','tank'];
 const simStats = (await optional('../src/sim/perks.js')).PERK_STATS
   ?? (await optional('../src/sim/index.js')).PERK_STATS;
@@ -45,7 +45,7 @@ const decorKinds = ['mapleOrange','mapleRed','mapleYellow','pine','bush','rock',
 const statNames = {
   towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','traps','yield','crit'],
   heroStat: ['dmg','magnet','speed','auraR','cheer','ultCharge','honeyR','honeyCd','rallyT','rallyCd'],
-  eco: ['waveBonus','upgradeCost','coinValue','goldChance'],
+  eco: ['waveBonus','upgradeCost','coinValue','goldChance','barnDamage'],
   special: ['wetShock','shatter','plague','shrapnel','mark','chainPop','bossHunter','doubleShot'],
   instant: ['money'], multi: ['effects'],
 };
@@ -483,12 +483,20 @@ export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalo
 export function checkChapters(chapters = CHAPTERS, map = MAP) {
   const errors=[], unlocked=new Set(), introduced=new Set();
   if (chapters.length!==STORY_STAGES) errors.push('expected '+STORY_STAGES+' stage records');
+  // The acts tile stages 9 to 20 in order, three stages each.
+  if (ACTS.length!==4 || ACTS.some((a,i)=>a.id!==i+1 || a.from!==AUTHORED_STAGES+1+3*i || a.to!==a.from+2 || !words(a.name)) || ACTS.at(-1).to!==STORY_STAGES) errors.push('acts');
   for (const [i,ch] of chapters.entries()) {
     const n=i+1, paths=map.paths.filter(p=>p.chapter===n).map(p=>p.id);
     if (ch.id!==n || ![ch.name,ch.intro,ch.clear].every(words) || ch.bosses?.join()!==finaleOf(i)?.join() || !enemies[ch.boss]?.boss
       || !(ch.buildTime>=0 && ch.buildTime<=15) || !(ch.countdown>=5 && ch.countdown<=6) || (i===0 ? !(Number.isSafeInteger(ch.startMoney) && ch.startMoney>=0) :
         !(Number.isInteger(ch.gift) && ch.gift>0))) errors.push('invalid chapter '+n);
     if (ch.newPaths.length!==paths.length || paths.some(id=>!ch.newPaths.includes(id))) errors.push('new paths in chapter '+n);
+    // 3.2.0 acts: every late stage names its act and has a name, an intro and a clear line of its own (stages 9-20 are not a rotation any more).
+    if (isLate(n)) {
+      const act=actOf(n);
+      if (!act || ch.act!==act.id || ch.actTitle!==actTitle(n)) errors.push('act of chapter '+n);
+      for (const key of ['name','intro','clear']) if (chapters.some((other,j)=>j!==i && isLate(j+1) && other[key]===ch[key])) errors.push('repeated '+key+' in chapter '+n);
+    } else if (ch.act!==undefined) errors.push('act of chapter '+n);
     const tour=ch.tour;
     // v2.1: chapter 5 opens no road of its own (flyers use the roads); its camera sweeps the open ones.
     const toured=ch.newPaths.length ? ch.newPaths : map.paths.filter(p=>p.chapter<=n).map(p=>p.id);
@@ -513,7 +521,10 @@ const perkIds = [
   'allDmg','allRange','heroDmg','magnet','speed','auraRange','waveBonus','discount','wetShock','shatter',
   'plague','shrapnel','mark','cheer','ultCharge','acornValue','goldChance','crit','chainPop','bossHunter',
   'doubleShot','blessing','goldenAcorn','acornBag','honeyWide','honeyQuick','rallyLong','rallyQuick',
+  // 3.2.0 keystone (결단) cards
+  'trapMaster','venomWoods','bombardier','thunderWoods','iceKingdom','barnKeeper',
 ];
+const keystoneIds = ['trapMaster','venomWoods','bombardier','thunderWoods','iceKingdom','barnKeeper'];
 const perkMax = { acornBag: 99, honeyWide: 2, honeyQuick: 2, rallyLong: 2, rallyQuick: 2 };
 const addOnly = ['slow','bees','chains','traps','crit','cheer','goldChance'];
 function validEffect(e, registry) {
@@ -534,12 +545,29 @@ function validEffect(e, registry) {
 export function checkPerks(perks = PERKS, registry = simStats) {
   const errors=[];
   if (perks.length!==perkIds.length || perkIds.some(id=>!perks.some(p=>p.id===id))) errors.push('perk roster');
+  if (PERK_RULE && !(Number.isInteger(PERK_RULE.keystoneFrom) && PERK_RULE.keystoneFrom>AUTHORED_STAGES && PERK_RULE.keystoneFrom<=STORY_STAGES
+    && finite(PERK_RULE.weights?.keystone) && PERK_RULE.weights.keystone>0 && finite(PERK_RULE.minBarnDamage) && PERK_RULE.minBarnDamage>0 && PERK_RULE.minBarnDamage<=1))
+    errors.push('keystone rules');
+  if (SUPPLY && !(Number.isInteger(SUPPLY.picks) && SUPPLY.picks>=0 && Number.isInteger(SUPPLY.keystones) && SUPPLY.keystones>=0 && SUPPLY.keystones<=PERK_RULE?.cards
+    && Number.isInteger(SUPPLY.stride) && SUPPLY.stride>PERK_RULE?.rerolls && Number.isInteger(SUPPLY.saltKeystone) && Number.isInteger(SUPPLY.saltShuffle)
+    && Math.abs(SUPPLY.saltKeystone-SUPPLY.saltShuffle)>PERK_RULE?.cards))
+    errors.push('supply rules');
   for (const p of perks) {
     const bag=p.id==='acornBag';
     if (![p.name,p.desc].every(words) || !['common','rare','epic'].includes(p.rarity)
       || p.max!==(perkMax[p.id]??(p.rarity==='epic'?1:3)) || Boolean(p.fallback)!==bag || p.lastOfferChapter!==undefined
       || !Array.isArray(p.tags) || !p.tags.every(t=>typeof t==='string') || !validEffect(p.effect,registry)) errors.push('perk '+p.id);
     if (bag && (p.rarity!=='common' || p.effect?.kind!=='instant' || p.effect.money!==100)) errors.push('fallback card');
+    if (Boolean(p.keystone)!==keystoneIds.includes(p.id)) errors.push('keystone flag '+p.id);
+    if (p.keystone) {
+      // A keystone: an epic whose effect is a multi of gains and losses (a mul under 1 is the loss), words for each, one family at most.
+      // A mul under 1 is a loss, except on a price, a wait or the barn's damage taken, where lower is better.
+      const lower=e=>['barnDamage','upgradeCost','honeyCd','rallyCd'].includes(e.stat), kids=p.effect?.effects ?? [];
+      const gain=e=>lower(e) ? (e.mul??1)<1 : (e.mul??1)>1 || (e.add??0)>0, loss=e=>lower(e) ? (e.mul??1)>1 : (e.mul??1)<1;
+      if (p.rarity!=='epic' || p.effect?.kind!=='multi' || !kids.some(gain) || !kids.some(loss) || kids.some(e=>e.kind==='instant' || e.kind==='special')
+        || !words(p.up) || !words(p.down) || p.desc!==p.up+' '+p.down || p.tags.length>1 || p.tags.some(t=>!families.includes(t))
+        || kids.some(e=>e.kind==='towerStat' && e.family!=='all' && !families.includes(e.family))) errors.push('keystone '+p.id);
+    }
     if (p.id==='goldenAcorn') {
       const [gift,bonus]=p.effect?.effects??[];
       if (p.effect?.kind!=='multi' || p.effect.effects.length!==2 || gift?.kind!=='instant' || gift.money!==300
@@ -598,6 +626,11 @@ export function checkConstants() {
   if (WAVE && !(Array.isArray(WAVE.champChance) && WAVE.champChance.length===AUTHORED_STAGES && WAVE.champChance.every(p=>p>=0 && p<=1)
     && Array.isArray(WAVE.champTwo) && WAVE.champTwo.length===AUTHORED_STAGES && WAVE.champTwo.every(p=>p>=0 && p<=1) && WAVE.champFrom>=1))
     errors.push('champion rates');
+  // 3.2.0 hero evolutions: Lv5, 10, 15, 20, 25 and 29, rising; the throw stops growing at the Lv20 one; the new ones widen, never harden.
+  if (HERO && !(HERO.evolveAt.length===6 && HERO.evolveAt.every((n,i)=>Number.isInteger(n) && n>(HERO.evolveAt[i-1]??0)) && HERO.damageCap===HERO.evolveAt[3]))
+    errors.push('hero evolutions');
+  if (LOGROLL && !(LOGROLL.evolvedStage===5 && LOGROLL.evolvedWidth>LOGROLL.width && LOGROLL.evolvedHits>LOGROLL.maxHits)) errors.push('evolved log roll');
+  if (ULT && !(ULT.evolvedStage===6 && ULT.evolvedCount>ULT.count && ULT.evolvedSpread>ULT.spread && ULT.evolutionStages===4)) errors.push('evolved bombardment');
   if (WAVE.retryGift.length!==AUTHORED_STAGES || !WAVE.retryGift.every(n=>Number.isInteger(n) && n>0)) errors.push('retry gifts');
   return errors;
 }
@@ -615,7 +648,9 @@ export function checkTuning(tuning=TUNING) {
       errors.push('tuning finaleHpByBoss '+stage);
   }
   const stages=tuning.xpBase;
-  if (!positive(stages) && !(Array.isArray(stages) && stages.length===HERO.evolveAt.length &&
+  // xpBase lists the stage each of the first evolutions lands in (the authored ones: Lv5 to Lv20); 3.2.0's Lv25 and Lv29 have no authored stage,
+  // they follow the growth curve (sim/perks.js xpNext), so the list may be shorter than HERO.evolveAt but never longer.
+  if (!positive(stages) && !(Array.isArray(stages) && stages.length<=HERO.evolveAt.length &&
     [...stages].every((n,i)=>Number.isSafeInteger(n) && n>(stages[i-1]??0)))) errors.push('tuning xpBase');
   if (!positive(tuning.xpGrowth)) errors.push('tuning xpGrowth');
   for (const key of ['speedMul','returnBossSpeed'])

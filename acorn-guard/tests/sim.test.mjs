@@ -9,6 +9,7 @@ import { navigator } from '../src/sim/bot-nav.js';
 import { MAP } from '../src/data/map.js';
 import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
+import { AUTHORED_STAGES } from '../src/data/late.js';
 import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
@@ -956,6 +957,8 @@ test('hero commands and briefings unlock honey, rally, barrage and log in order'
   for (const {id:chapter} of CHAPTERS) {
     const sim=practiceSim(chapter,{seed:7}), h=sim.state.hero;
     if (sim.state.phase==='chapterIntro') sample(sim,{type:'skipIntro'});
+    // 3.2.0: a late stage opens on the winter supply's card pick.
+    if (sim.state.phase==='perk') sample(sim,{type:'pickPerk',offerId:sim.state.perks.offer.id,index:0});
     if (sim.state.phase==='build') sample(sim,{type:'ready'});
     Object.assign(h,{x:0,z:-8,ult:1,ultReady:true});
     for (const [index,type] of unlocks.entries()) {
@@ -1463,7 +1466,10 @@ test('all twenty stages transition through their public phases and preserve towe
     sample(sim,{type:'nextChapter'});
     assert.equal(s.money,wallet+CHAPTERS[ch].gift); assert.equal(s.barn.hp,s.barn.maxHp);
     assert.deepEqual(s.towers.map(t=>[t.id,t.level,t.invested]),towers);
-    assert.equal(s.phase,'chapterIntro'); sample(sim,{type:'skipIntro'}); assert.equal(s.phase,'build');
+    assert.equal(s.phase,'chapterIntro'); sample(sim,{type:'skipIntro'});
+    // 3.2.0: a late stage opens on the winter supply's card pick; taking it gives the briefing's build phase back.
+    if (ch+1>AUTHORED_STAGES) { assert.equal(s.phase,'perk','stage '+(ch+1)+' opens on its supply'); sample(sim,{type:'pickPerk',offerId:s.perks.offer.id,index:0}); }
+    assert.equal(s.phase,'build');
     sample(sim,{type:'ready'});
   }
   assert.equal(s.stats.chapterTimes.length,CHAPTERS.length);

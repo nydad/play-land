@@ -142,7 +142,7 @@ export function leaks(c) {
       // v3.1.8 굶주림: a leaking animal (not a leader) bites the stage's omen times as hard.
       // v3.1.9 the late stages' bites (late.js LATE.bite): what a leaked animal and a leaked leader cost there.
       const winter=s.mode==='story' && isLate(s.chapter) ? (e.boss ? LATE.bite.leader[e.type] ?? 1 : LATE.bite.animal) : 1;
-      const bite=baseBite*(e.elite?WAVE.eliteBite:1)*(e.boss ? 1 : omenFx(c,e.wave)?.bite ?? 1)*winter;
+      const bite=baseBite*(e.elite?WAVE.eliteBite:1)*(e.boss ? 1 : omenFx(c,e.wave)?.bite ?? 1)*winter*(c.barnDamage??1);
       if (bite || e.boss) { bump(s.stats,'leaks'); bump(s.stats.chapterStats,'leaks'); }
       if (bite) {
         const before=s.barn.hp;

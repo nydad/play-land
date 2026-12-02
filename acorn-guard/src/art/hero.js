@@ -4,10 +4,10 @@ import { PAL as P } from './palette.js';
 import { group, joint, piece, oval, rod, profile, sweep, eyes, sides, TAU, bake, MAT } from './geo.js';
 import { ear, stamp, cutout } from './details.js';
 
-// 3.1.3 hero looks. The hero level (stage 0 to 4 at levels 1, 5, 10, 15, 20) and the season add parts on extra
+// 3.1.3 hero looks (3.2.0: stage 0 to 6 at levels 1, 5, 10, 15, 20, 25, 29). The hero level and the season add parts on extra
 // joints of the same skinned mesh and the same enamel material, so they cost no draw call. A part is shown by
 // scaling its joint 1 and hidden by scaling it 0 (a hidden joint collapses its vertices to a point).
-const RED='#d63a48', SNOW='#f6fbff', SNOW_SHADE='#d6e6f2', CAPE='#4a9a52', GLINT='#ffd86a';
+const RED='#d63a48', SNOW='#f6fbff', SNOW_SHADE='#d6e6f2', CAPE='#4a9a52', GLINT='#ffd86a', ICE='#8ec5ef', FUR='#f1f5f8';
 const POP=.55, POSE=1.3, HOP=.5, OVERSHOOT=1.70158;
 // easeOutBack: 0 to 1 with a small overshoot, so a new part pops onto the hero.
 const pop=u=>1+(OVERSHOOT+1)*(u-1)**3+OVERSHOOT*(u-1)**2;
@@ -123,6 +123,33 @@ function buildCrown(p) {
     oval(prong,'#fff0af',0,.225,0,.043,.056,.043,5,3,MAT.metal);
   }
 }
+// Level 25: a winter fur cloak. A snow-white fur mantle hangs over the green cape's shoulders (it is a child of the cape joint, so it swings
+// with it), a fluffy ruff rings the neck, and the red scarf gives way to an icy blue one.
+function buildMantle(p) {
+  // Positions are written in body space, as capeShell does, and moved to the cape joint they hang from.
+  capeShell(p,CAPE_JOINT,.60,.745,.05,.07,FUR);
+  for(let i=0;i<9;i++) {
+    const a=Math.PI+(i/8-.5)*2*CAPE_ARC*.92, r=bodyRadius(.62)+.13;
+    oval(p,i%2?FUR:SNOW_SHADE,r*Math.sin(a),.606-CAPE_JOINT[0],CAPE_AXIS-CAPE_JOINT[1]+.84*r*Math.cos(a),.056,.05,.056,5,3);
+  }
+}
+function buildRuff(p) {
+  for(let i=0;i<10;i++) {
+    const a=(i+.2)*TAU/10, r=.288;
+    oval(p,i%2?FUR:SNOW_SHADE,r*Math.sin(a),.02*Math.sin(i*2.1),r*Math.cos(a)*.92,.074,.062,.07,5,3);
+  }
+}
+// Level 29: a golden acorn on the crown, a soft halo over it and three motes of light circling the hero.
+function buildJewel(p) {
+  oval(p,'#ffcf54',0,.38,0,.118,.138,.118,10,6,MAT.metal);
+  oval(p,'#c98a3a',0,.468,0,.128,.058,.128,10,4,MAT.metal);
+  sweep(p,P.barkDark,[[0,.5,0,.017,.017],[.01,.56,0,.013,.013]],5);
+  oval(p,'#fff0af',-.04,.4,.095,.032,.044,.026,5,3,MAT.metal);
+}
+const HALO_Y=.82, MOTE_AT=[[.58,.32,0,.05],[-.3,.54,.5,.042],[-.32,.76,-.48,.046]];
+// A flat ring (a lathe of a four-sided strip: cheaper than a torus), lying over the head.
+function buildHalo(p) { profile(p,GLINT,0,0,0,[[.30,-.022],[.36,-.022],[.36,.022],[.30,.022],[.30,-.022]],16,MAT.litNut); }
+function buildMotes(p) { for(const [x,y,z,r] of MOTE_AT) oval(p,GLINT,x,y,z,r,r,r,5,3,MAT.litNut); }
 // Snow weather on the last stage: a tiny cap of snow on the helmet.
 function buildSnowCap(p) {
   profile(p,SNOW,0,0,0,[[.353,.15],[.362,.172],[.335,.2],[.285,.236],[.205,.266],[.08,.286],[0,.289]],12);
@@ -193,6 +220,22 @@ function buildHero(){
     buildEarmuff(muff);
     parts[muff.name]=muff;
   }
+  // Levels 25 and 29 (stages 5 and 6): the fur mantle hangs from the cape joint, the ruff and the ice scarf sit where the scarf does.
+  parts.furMantle=joint(parts.cape,'furMantle',0,0,0);
+  buildMantle(parts.furMantle);
+  parts.furRuff=joint(body,'furRuff',...SCARF_AT);
+  buildRuff(parts.furRuff);
+  parts.iceScarf=joint(body,'iceScarf',...SCARF_AT);
+  scarfCollar(parts.iceScarf,ICE,16,6);
+  parts.iceScarfTail=joint(body,'iceScarfTail',...SCARF_TAIL_AT);
+  scarfTail(parts.iceScarfTail,ICE);
+  const [jewel,jewelInner]=hatJoint(head,'acornJewel');
+  buildJewel(jewelInner);
+  parts.acornJewel=jewel;
+  parts.halo=joint(head,'halo',0,HALO_Y,-.02);
+  buildHalo(parts.halo);
+  parts.aura=joint(body,'aura',0,.3,0);
+  buildMotes(parts.aura);
   parts.tipGlow=joint(tip,'tipGlow',-.01,.04,.375);
   oval(parts.tipGlow,GLINT,0,0,0,.085,.085,.085,8,5,MAT.amber);
   for(const s of sides){
@@ -216,21 +259,24 @@ function buildHero(){
   pack(root);
   return {root,parts};
 }
-// Joints that appear at hero stage 1 to 4 (levels 5, 10, 15, 20). Winter and fever have their own joints.
-const STAGE_PARTS=[[],['scarfRed','scarfRedTail','medal'],['plate','crest'],['cape'],['crown']];
+// Joints that appear at hero stage 1 to 6 (levels 5, 10, 15, 20, 25, 29). Winter and fever have their own joints. From stage 5 the ice
+// scarf takes the red one's place (update() hides the red pair).
+const STAGE_PARTS=[[],['scarfRed','scarfRedTail','medal'],['plate','crest'],['cape'],['crown'],['furMantle','furRuff','iceScarf','iceScarfTail'],
+  ['acornJewel','halo','aura']];
+const LAST_STAGE=STAGE_PARTS.length-1;
 const HIDDEN=[...STAGE_PARTS.flat(),'muffL','muffR','snowCap','tipGlow'];
 export function makeHero(){
   const {root,parts}=instance('hero',buildHero);
   const {body,head,tail,tailPlume:plume,tailTip:tip,scarf}=parts;
   // Every look joint is resolved once; update() only writes scalars on them.
   const stages=STAGE_PARTS.map(names=>names.map(name=>parts[name]));
-  const {scarfBlue,scarfRed:redCollar,scarfRedTail:redTail,medal,plate,cape,capeHem,muffL,muffR,snowCap,tipGlow}=parts;
+  const {scarfBlue,scarfRed:redCollar,scarfRedTail:redTail,medal,plate,cape,capeHem,muffL,muffR,snowCap,tipGlow,iceScarfTail:iceTail,halo,aura}=parts;
   for(const name of HIDDEN) parts[name].scale.setScalar(0);
   // The clocks live on an object: a number held in a closure variable is boxed anew on every write.
   const st={phase:0,clock:0,shown:-1,from:0,age:Infinity};
   return {root,parts,update(dt,{speed=0,throwT=Infinity,cheering=false,onPad=false,t,heroStage=0,winter=false,snowCap:snowy=false,fever=false}={}){
     const clock=st.clock=t ?? st.clock+dt;
-    const stage=heroStage>4 ? 4 : heroStage>0 ? heroStage|0 : 0;
+    const stage=heroStage>LAST_STAGE ? LAST_STAGE : heroStage>0 ? heroStage|0 : 0;
     // A level reached while the hero is on show: the new parts pop on, both arms go up and the hero hops once.
     if(st.shown>=0 && stage>st.shown) {st.from=st.shown;st.age=0;}
     else if(stage<st.shown) st.age=Infinity;
@@ -255,7 +301,7 @@ export function makeHero(){
     plume.rotation.z=-.14+.095*Math.sin(clock*2.2-.5);
     tip.rotation.x=.08*Math.sin(phase-.65)*run+.045*idle;
     const wave=.11*Math.sin(clock*5+stride)+run*.36;
-    scarf.rotation.x=redTail.rotation.x=wave;
+    scarf.rotation.x=redTail.rotation.x=iceTail.rotation.x=wave;
     // Looks: a stage's parts show from that stage on; the stage just reached overshoots in.
     const blue=stage<1 ? 1 : 0;
     scarfBlue.scale.setScalar(blue);
@@ -264,6 +310,8 @@ export function makeHero(){
       const k=stage<i ? 0 : i>st.from && age<POP ? pop(age/POP) : 1, list=stages[i];
       for(let j=0;j<list.length;j++) list[j].scale.setScalar(k);
     }
+    // From level 25 the icy scarf replaces the red one.
+    if(stage>4) {redCollar.scale.setScalar(0);redTail.scale.setScalar(0);}
     medal.position.z=.225+.022*Math.min(1,plate.scale.x);
     const gust=run*(.5+.16*Math.sin(phase*2-1.1));
     cape.rotation.x=.05+.05*idle+.4*run;
@@ -273,6 +321,9 @@ export function makeHero(){
     muffL.scale.setScalar(cold);
     muffR.scale.setScalar(cold);
     snowCap.scale.setScalar(cold && snowy ? 1 : 0);
+    // Level 29: the halo bobs a little and the motes circle the hero.
+    halo.position.y=HALO_Y+.014*idle;
+    aura.rotation.y=clock*1.3;
     // The tail tip glows gold in a fever and twinkles now and then once the hero is a level-20 forest king.
     const twinkle=Math.max(0,Math.sin(clock*2.4)-.5)*2;
     tipGlow.scale.setScalar(fever ? 1.05+.22*Math.sin(clock*13) : stage>3 ? .95*twinkle*twinkle : 0);

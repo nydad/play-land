@@ -1,10 +1,18 @@
 import { hz } from './synth.js';
+import { actOf } from '../data/late.js';
 
 const chapters = [
   { transpose: 0, bpm: 106 }, { transpose: 2, bpm: 110 }, { transpose: -3, bpm: 112 },
   { transpose: 5, bpm: 115 }, { transpose: 7, bpm: 118 },
   { transpose: 3, bpm: 120 }, { transpose: -2, bpm: 122 }, { transpose: 7, bpm: 124 },
 ];
+// 3.2.0 the four acts of stages 9-20 (late.js ACTS) each have a key none of stages 1-8 uses, a tempo of their own, and read the phrase
+// book from their own place (`start`, in two-bar steps of the arrangement), so the late stages stop repeating the winter keys of stages
+// 5-8: 1막 a calm step up, 2막 a bright cold key, 3막 the slowest and lowest (the long night), 4막 the highest and quickest (the last winter).
+export const ACT_KEYS = Object.freeze([
+  Object.freeze({ transpose: 1, bpm: 110, start: 1 }), Object.freeze({ transpose: 4, bpm: 118, start: 3 }),
+  Object.freeze({ transpose: -5, bpm: 100, start: 5 }), Object.freeze({ transpose: 9, bpm: 128, start: 7 }),
+]);
 // Bass, two pad notes and five melody tones. Keep the upper voices close as the
 // harmony moves. The boss answer starts and resolves on B minor (D's relative minor).
 const MAJOR = [
@@ -43,8 +51,8 @@ export function createScore(synth) {
   let step = 0;
   let timer = null;
 
-  // Stages 9-20 repeat the four winter keys of stages 5-8 in turn (the finale has its own layer mix).
-  const keyOf = n => n <= chapters.length ? chapters[n-1] : chapters[chapters.length-4 + (n-chapters.length-1)%4];
+  // Stages 1-8 keep their own keys; a late stage takes its act's key and tempo (the finale has its own layer mix). Endless plays the stage 8 key.
+  const keyOf = n => n <= chapters.length ? chapters[n-1] : ACT_KEYS[(actOf(n)?.id ?? 4) - 1];
   function setMode(value, active = false, chapterNumber = 1) {
     chapter = chapterNumber >= 1 ? keyOf(chapterNumber) : chapters[0];
     fever = active;
@@ -61,7 +69,7 @@ export function createScore(synth) {
     const boss = mode === 'boss';
     const layer = boss ? 1 : 0;
     const [root, third, fifth, tones] = (boss ? MINOR : MAJOR)[bar % 8];
-    const phrase = PHRASES[ARRANGEMENT[Math.floor(bar / 2) % ARRANGEMENT.length]][bar % 2];
+    const phrase = PHRASES[ARRANGEMENT[(Math.floor(bar / 2) + (chapter.start ?? 0)) % ARRANGEMENT.length]][bar % 2];
 
     if (beat === 0) {
       const pad = voice(layer, t, 2);

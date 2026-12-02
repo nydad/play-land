@@ -717,6 +717,14 @@ html, body {
 .ag-stacks {font-size:12px;color:#5b4231;background:#fff8e8c4;border-radius:8px;padding:1px 7px;}
 .ag-events[data-kind="evolve"] {border:2px solid var(--ink);color:var(--ink);border-radius:14px;box-shadow:0 3px 0 #704a2c;
   background:linear-gradient(145deg,#e6fbff,#9fdcf1 55%,#ffd977);}
+/* 3.2.0 keystone (결단) cards: the upside is the card's own words, the downside below it is in red. */
+.ag-down {display:block;margin-top:3px;font-style:normal;font-weight:700;color:#a8262b;}
+#ui .ag-perk-card.keystone {background:linear-gradient(130deg,#fff0c4,#f0a94a 60%,#e7c36d);border-color:#7a4a1f;}
+.ag-card-entry.keystone .ag-down {margin-top:2px;}
+.ag-minus {color:#a8262b;font-weight:700;}
+.ag-supply {display:block;margin-top:2px;font-size:max(12px,.56em);font-weight:400;line-height:1.2;color:#6b4c34;}
+.ag-act {display:block;font-size:14px;color:#6b4c34;text-align:center;letter-spacing:.02em;}
+.ag-gain {font-size:15px !important;color:#2e5531;}
 .ag-card-entry.rare {background:#eef9ff;}
 .ag-card-entry.epic {background:#fff6d6;}
 /* 상성표: towers × threats. */

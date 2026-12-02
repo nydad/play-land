@@ -12,11 +12,15 @@ import {ownedCards,perkCopy} from './perk-effects.js';
 import {feverNotice,feverFill} from './luck.js';
 import {briefCounter,chapterBrief,endlessBrief,hillRange,roadNames,siteLine,tierColor} from './briefing.js';
 import {PLAY_LAND} from '../site.js';
-import {AUTHORED_STAGES} from '../data/late.js';
+import {AUTHORED_STAGES,actOf,actTitle,isLate} from '../data/late.js';
+import {stageGain} from './hero-looks.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 
 export const eliteIntro=()=>ENEMY_INTRO.elite || '왕관 쓴 정예 · 네 배 튼튼해요 · 도토리도 세 배예요';
 export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-ENDLESS.offset);
+// 3.2.0 겨울 보급: the card pick at a late story stage's opening (before its first wave): the same state sim/perks.js supplyOpening reads, so a
+// reloaded opening says it too.
+export const supplyOffer=s=>s.mode==='story' && isLate(s.chapter) && s.chapter<=CHAPTERS.length && s.wave.latestIndex<0;
 
 export function stageProgress(s) {
   return s.mode==='endless' ? '끝없는 숲 · '+currentEndless(s) :
@@ -25,9 +29,9 @@ export function stageProgress(s) {
 
 const perkById=new Map(PERKS.map(p=>[p.id,p]));
 const traits={fast:'빠름',swarm:'떼',flying:'하늘',hidden:'숨어 옴',armored:'갑옷',rolling:'구르기',healer:'회복',transform:'변신',thief:'도둑',event:'황금 친구',boss:'보스'};
-const rarityName={common:'보통',rare:'귀함',epic:'전설'};
+const rarityName={common:'보통',rare:'귀함',epic:'전설',keystone:'결단'};
 const settingNames={sound:'소리',music:'음악',shake:'흔들림',flash:'번쩍임',vibrate:'진동'};
-const perkImages={allDmg:'sling',allRange:'sniper',heroDmg:'hero',magnet:'acorn',speed:'hero',auraRange:'hero',waveBonus:'coin',discount:'acorn',wetShock:'shroom',shatter:'freeze',plague:'hornet',shrapnel:'burst',mark:'trap',cheer:'hero',ultCharge:'ult',acornValue:'acorn',goldChance:'acorn',crit:'sniper',chainPop:'burst',bossHunter:'bear',doubleShot:'rapid',blessing:'leaf',goldenAcorn:'acorn'};
+const perkImages={allDmg:'sling',allRange:'sniper',heroDmg:'hero',magnet:'acorn',speed:'hero',auraRange:'hero',waveBonus:'coin',discount:'acorn',wetShock:'shroom',shatter:'freeze',plague:'hornet',shrapnel:'burst',mark:'trap',cheer:'hero',ultCharge:'ult',acornValue:'acorn',goldChance:'acorn',crit:'sniper',chainPop:'burst',bossHunter:'bear',doubleShot:'rapid',blessing:'leaf',goldenAcorn:'acorn',barnKeeper:'barn'};
 // Honey cards (§20.18) arrive with the sim's ids; recognise them by id or stat.
 function perkArt(id) {
   const card=perkById.get(id);
@@ -89,7 +93,8 @@ export function makeScreens(overlay, game, api) {
   panel.tabIndex=-1;
   panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');
   overlay.append(panel);overlay.hidden=true;
-  function open(name,title) {
+  // kicker (3.2.0): a small line above the heading (a late stage's act).
+  function open(name,title,kicker='') {
     commitNickname?.();commitNickname=null;
     if(!screen) previousFocus=document.activeElement;
     if (screen==='title' && name!=='title') titleNotice=null;
@@ -97,6 +102,7 @@ export function makeScreens(overlay, game, api) {
     overlay.hidden=false;overlay.dataset.screen=name;
     panel.replaceChildren();panel.className='ag-panel ag-'+name;
     panel.setAttribute('aria-label',title);
+    if(kicker) panel.append(el('small','ag-act',kicker));
     if(name!=='title' && name!=='festival') panel.append(el('h2','ag-heading',title));
     panel.scrollTop=0;
   }
@@ -141,7 +147,8 @@ export function makeScreens(overlay, game, api) {
       const save=titleData.saveInfo;
       if(save) {
         const progress='웨이브 '+(save.waveIndex+1)+' 준비';
-        c.append(el('small','','스테이지 '+save.chapter+' · '+progress));
+        const act=actOf(save.chapter);
+        c.append(el('small','','스테이지 '+save.chapter+' · '+(act ? act.id+'막 · ' : '')+progress));
       }
       delete main.dataset.initial;c.dataset.initial='';panel.append(c);
     }
@@ -259,9 +266,14 @@ export function makeScreens(overlay, game, api) {
     if(!owned.length) list.append(el('p','','레벨이 오를 때마다 카드를 한 장씩 골라요.'));
     for(const c of owned) {
       const card=perkById.get(c.id),duration=perkCopy(card ?? c,state().chapter).duration;
-      const row=entry(perkArt(c.id),c.name+(c.stacks>1?' ×'+c.stacks:''),card?.desc ?? c.effect);
+      const row=entry(perkArt(c.id),c.name+(c.stacks>1?' ×'+c.stacks:''),card?.keystone ? card.up : card?.desc ?? c.effect);
       row.classList.add('ag-card-entry',c.rarity);
+      if(card?.keystone) {row.classList.add('keystone');row.querySelector('p').append(el('em','ag-down',card.down));}
+      // The numbers of a keystone: its gains as they are, its downside in red with its minus (the sim's rows, perk-effects.js).
+      const numbers=card?.keystone && c.rows.length ? el('small','ag-traits') : null;
+      c.rows.forEach((r,i)=>{if(numbers) {if(i) numbers.append(' · ');numbers.append(el('span',r.down?'ag-minus':'',r.text));}});
       row.append(el('small','ag-traits',duration+' · 보유 '+c.stacks+'장'));
+      if(numbers) row.append(numbers);
       if(c.stacks>1 && c.effect && duration!=='즉시') row.append(el('small','ag-traits',c.effect));
       list.append(row);
     }
@@ -484,7 +496,11 @@ export function makeScreens(overlay, game, api) {
   }
   function perks(s) {
     const offer=s.perks.offer;
-    open('perk','수비 카드 한 장을 골라요');offerId=offer.id;
+    const supply=supplyOffer(s);
+    open('perk',supply?'겨울 보급이 왔어요':'수비 카드 한 장을 골라요');offerId=offer.id;
+    if(supply) panel.querySelector('.ag-heading').append(el('small','ag-supply','카드 한 장을 골라요'));
+    // The supply's offer always has a keystone card, which says more (an upside and a downside): its sheet may stand taller than a level-up's.
+    if(offer.cards.some(card=>card.keystone)) panel.classList.add('ag-has-keystone');
     // Most common/rare cards stack to 3 and epics to 1, but honey cards stop at 2 (D11): each card says its own limit.
     const cards=el('div','ag-perk-deck');
     const owned=s.perks.owned || [];
@@ -492,7 +508,11 @@ export function makeScreens(overlay, game, api) {
       const card=button('',()=>command({type:'pickPerk',offerId:offer.id,index:i}),'ag-perk-card '+p.rarity);
       card.style.setProperty('--deal',i*110+'ms');
       const {duration,desc}=perkCopy(p,s.chapter);
-      card.append(el('small','ag-rarity',rarityName[p.rarity]),art(perkArt(p.id)),el('b','',p.name),el('strong','ag-duration',duration),el('span','',desc));
+      // 3.2.0 keystone (결단) card: the upside in the card's own colour, the downside below it in another (sim offers carry up and down).
+      const words=el('span','',p.keystone ? p.up : desc);
+      if(p.keystone) words.append(el('em','ag-down',p.down));
+      card.append(el('small','ag-rarity',rarityName[p.keystone?'keystone':p.rarity]),art(perkArt(p.id)),el('b','',p.name),el('strong','ag-duration',duration),words);
+      if(p.keystone) card.classList.add('keystone');
       const stacks=stackLine(p,owned);
       if(stacks) card.append(el('small','ag-stacks',stacks));
       cards.append(card);
@@ -521,7 +541,8 @@ export function makeScreens(overlay, game, api) {
   function briefing(s,review=false) {
     const endless=s.mode==='endless',ch=CHAPTERS[s.chapter-1];
     const brief=endless?endlessBrief(s):chapterBrief(s.chapter);
-    open(review?'brief':'intro',endless?'끝없는 숲':'스테이지 '+s.chapter+' · '+ch.name);
+    // 3.2.0 acts: a late stage says which act of the winter it is in, above its name.
+    open(review?'brief':'intro',endless?'끝없는 숲':'스테이지 '+s.chapter+' · '+ch.name,endless ? '' : actTitle(s.chapter));
     panel.classList.add('ag-briefing');
     // Each section is one part. A phone held upright reads them in one column; on a short landscape screen they
     // flow into two balanced columns (v2.1 review: the roads and bosses had a column of their own, half empty,
@@ -545,6 +566,7 @@ export function makeScreens(overlay, game, api) {
     if(sites) tip('sling',sites);
     if(brief.growthLine) tip('branch',brief.growthLine);
     if(brief.lateLine) tip('bear',brief.lateLine);
+    if(brief.supplyLine) tip('acorn',brief.supplyLine);
     // 3.1.8: the stage's 겨울 징조 and, in the first late stage, the surprises that can come (briefing.js).
     if(brief.omen) tip(brief.omen.icon,'겨울 징조 · '+brief.omen.name+': '+brief.omen.line).classList.add('ag-brief-omen');
     // 3.2.0: and that a twist comes (the line does not name it).
@@ -688,7 +710,7 @@ export function makeScreens(overlay, game, api) {
     void shareRecord(r,toast).catch(()=>toast('기록 링크를 만들 수 없어요'));
   }
   function result(s,final) {
-    open(final?'victory':'chapterClear','스테이지 '+s.chapter+' 클리어!');
+    open(final?'victory':'chapterClear','스테이지 '+s.chapter+' 클리어!',actTitle(s.chapter));
     panel.prepend(art(final?'hero':'barn'));
     if (final) api.finishStars?.(panel);
     panel.append(el('p','ag-story',final?STORY.finale.join(' '):STORY.chapters[s.chapter-1].clear));
@@ -722,6 +744,9 @@ export function makeScreens(overlay, game, api) {
       panel.append(splits);
     }
     const picks=final?s.stats.picks:chapterStats.picks;
+    // 3.2.0: what a late stage gave, in one line: the winter supply's card and the hero's newest look (hero-looks.js).
+    const gain=final ? '' : stageGain({late:isLate(s.chapter),picks:chapterStats.picks,names:new Map(PERKS.map(p=>[p.id,p.name])),hero:detail?.hero});
+    if(gain) {subhead('이번에 얻은 것');panel.append(el('p','ag-gain',gain));}
     if(picks.length) {
       const tally=new Map();
       for(const id of picks) tally.set(id,(tally.get(id)||0)+1);

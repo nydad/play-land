@@ -6,6 +6,12 @@
  * Cards last for the whole run (they carry across chapters). Common and rare cards stack
  * to max (3 unless set), epics once. Percent bonuses of one stat add, never compound.
  * Offers include cards that modify a hero skill once the hero learns that skill.
+ *
+ * 3.2.0 keystone (결단) cards: epics with `keystone: true`, a build direction with a real upside (`up`) and a smaller real downside (`down`),
+ * made of the same effect kinds as every card (a multi of tower, hero and eco effects; a mul under 1 is the downside). They join the draw
+ * from stage PERK_RULE.keystoneFrom (9) on as a group of their own (PERK_RULE.weights.keystone), and the winter supply (SUPPLY.keystones) always
+ * puts one in front of the player. `desc` is `up + ' ' + down`; the card face shows `down` in its own colour. The numbers are first guesses
+ * for the 3.2.0 balance pass: every effect below is one named line, so tuning one is a one-number change.
  */
 const tower = (family, stat, change) => ({ kind: 'towerStat', family, stat, ...change });
 const hero = (stat, change) => ({ kind: 'heroStat', stat, ...change });
@@ -14,6 +20,12 @@ const special = key => ({ kind: 'special', key });
 const instant = money => ({ kind: 'instant', money, perChapter: true });
 const card = (rarity, id, name, desc, tags, effect) => ({
   id, name, desc, rarity, max: rarity === 'epic' ? 1 : 3, tags, effect,
+});
+
+// A keystone: tags name the one family the card is built around (the offer weighs it up when you own that family; the bot keeps a keystone
+// only when that family is one of its two most invested). Its `effects` mix the upside and the downside (a mul under 1).
+const keystone = (id, name, up, down, tags, effects) => ({
+  ...card('epic', id, name, up + ' ' + down, tags, { kind: 'multi', effects }), keystone: true, up, down,
 });
 
 export const PERKS = [
@@ -53,5 +65,17 @@ export const PERKS = [
   card('epic', 'goldenAcorn', '황금 도토리', '도토리를 스테이지 번호 × 300개 받고, 이번 판 내내 도토리 값이 8% 올라요.', [], {
     kind: 'multi', effects: [instant(300), eco('coinValue', { mul: 1.08 })],
   }),
+  keystone('trapMaster', '덫 장인', '낙엽 덫이 하나 더 깔리고, 덫 피해가 30% 늘어요.', '대신 새총 피해가 10% 줄어요.', ['trap'],
+    [tower('trap', 'traps', { add: 1 }), tower('trap', 'dmg', { mul: 1.3 }), tower('sling', 'dmg', { mul: 0.9 })]),
+  keystone('venomWoods', '독의 숲', '벌집의 침과 독이 40% 더 아파요.', '대신 대포 피해가 10% 줄어요.', ['hive'],
+    [tower('hive', 'dmg', { mul: 1.4 }), tower('cannon', 'dmg', { mul: 0.9 })]),
+  keystone('bombardier', '포격 대장', '대포가 터지는 반지름이 30% 커져요.', '대신 대포가 10% 느리게 쏴요.', ['cannon'],
+    [tower('cannon', 'splash', { mul: 1.3 }), tower('cannon', 'rate', { mul: 0.9 })]),
+  keystone('thunderWoods', '번개 숲', '버섯 번개가 두 번 더 튀어요.', '대신 버섯 사거리가 8% 줄어요.', ['shroom'],
+    [tower('shroom', 'chains', { add: 2 }), tower('shroom', 'range', { mul: 0.92 })]),
+  keystone('iceKingdom', '얼음 왕국', '분수가 10%p 더 느리게 하고, 물결 피해가 40% 늘어요.', '대신 모든 초소 피해가 5% 줄어요.', ['fountain'],
+    [tower('fountain', 'slow', { add: 0.1 }), tower('fountain', 'dmg', { mul: 1.4 }), tower('all', 'dmg', { mul: 0.95 })]),
+  keystone('barnKeeper', '곳간지기', '곳간이 받는 피해가 25% 줄어요.', '대신 처치하면 받는 도토리가 10% 줄어요.', [],
+    [eco('barnDamage', { mul: 0.75 }), eco('coinValue', { mul: 0.9 })]),
   { ...card('common', 'acornBag', '도토리 주머니', '도토리를 스테이지 번호 × 100개 받아요.', [], instant(100)), max: 99, fallback: true },
 ];

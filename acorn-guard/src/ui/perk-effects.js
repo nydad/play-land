@@ -20,7 +20,7 @@ const towerStat={rate:'공격 속도',dmg:'피해',range:'사거리',splash:'폭
   rampSpeed:'빛이 뜨거워지는 빠르기',traps:'덫 수',crit:'치명 확률'};
 const heroStat={dmg:'대장 솔방울 피해',magnet:'도토리 당기는 거리',speed:'대장 달리기',auraR:'응원 거리',cheer:'응원 공격 속도',
   ultCharge:'폭격이 차는 빠르기',honeyR:'꿀단지 넓이',honeyCd:'꿀단지 대기 시간',rallyT:'나팔 소리 길이',rallyCd:'나팔 대기 시간'};
-const ecoStat={waveBonus:'웨이브 보너스',upgradeCost:'강화 값',coinValue:'도토리 값',goldChance:'황금 도토리 확률'};
+const ecoStat={waveBonus:'웨이브 보너스',upgradeCost:'강화 값',coinValue:'도토리 값',goldChance:'황금 도토리 확률',barnDamage:'곳간이 받는 피해'};
 const pointStats=new Set(['slow','crit','cheer','goldChance']);
 const countStats=new Set(['bees','chains','traps']);
 const pct=v=>(v>=0?'+':'−')+Math.round(Math.abs(v)*100)+'%';
@@ -68,7 +68,9 @@ export function ownedCards(state) {
     // Instant cards read better as what already happened than as a formula.
     const parts=Array.isArray(row?.effects) ? row.effects.map(e=>e.kind==='instant' ?
       '고를 때 도토리를 '+(e.perChapter?'스테이지 번호 × ':'')+e.money+'개 받았어요' : e.text).filter(Boolean) : null;
+    // rows (3.2.0): each effect's words with its downside flagged, so "내 카드" can write a keystone's minus in red.
+    const rows=Array.isArray(row?.effects) ? row.effects.filter(e=>e.kind!=='instant' && e.text).map(e=>({text:e.text,down:!!e.down})) : [];
     return {id:o.id,stacks:o.stacks,max:row?.max ?? card?.max ?? 1,name:row?.name || card?.name || '도토리 주머니',
-      rarity:row?.rarity || card?.rarity || 'common',effect:parts?.length ? parts.join(' · ') : row?.summary || combinedEffect(o.id,o.stacks)};
+      rarity:row?.rarity || card?.rarity || 'common',effect:parts?.length ? parts.join(' · ') : row?.summary || combinedEffect(o.id,o.stacks),rows};
   });
 }

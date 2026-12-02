@@ -70,7 +70,8 @@ export function makeProjectileGeometry(kind) {
 }
 // v2.1 log roll: an oak log lying along X, centred on its own axis so the view can spin it about X.
 // Pale sawn ends, bark ridges, branch stubs and a moss patch break the tube so the roll reads from above.
-export const LOG = Object.freeze({ radius:.5, length:2.3 });
+// wide: the size factor of the Lv25 log (3.2.0, constants.js LOGROLL.evolvedWidth over LOGROLL.width, rounded).
+export const LOG = Object.freeze({ radius:.5, length:2.3, wide:1.3 });
 function buildLog() {
   const p=group(), r=LOG.radius, half=LOG.length/2;
   rod(p,'#a06a42',[-half+.1,0,0],[half-.1,0,0],r,r*.94,12);

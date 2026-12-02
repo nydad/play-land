@@ -12,7 +12,7 @@ import { MAX_COUNTER, addMoney, earnMoney, dec, random, clone, startPoint } from
 import { auras, towerMemory } from './towers.js';
 import { finishCast, refillTraps } from './combat.js';
 import { resetAbilities } from './awaken.js';
-import { levels } from './perks.js';
+import { levels, grantSupply, supplyOpening, stageFor } from './perks.js';
 import { threatsOf } from './roles.js';
 import { crownTags, planAmbush } from './surprise.js';
 
@@ -272,6 +272,8 @@ export function chapter(c,initial,nextMod,nextChampions) {
   s.wave={latest:initial?0:firstGlobal(c)-1,latestIndex:-1,total:endless?null:waveCount(c),next:firstGlobal(c),
     mod:null,surge:null,nextMod,nextChampions,nextSurge:null,nextIn:null,running:[],canCall:false,callBonus:0,preview:[],hpMul:1};
   preview(c); c.phase('chapterIntro',WAVE.intro);
+  // 3.2.0 겨울 보급: a late stage's opening hands out its free card pick before the opening checkpoint is taken (perks.grantSupply).
+  if (!initial) grantSupply(c);
   c.emit('chapterStart',{chapter:s.chapter,newPaths:endless?[...s.openPaths]:[...ch.newPaths],unlocked:endless?[...s.unlocked]:[...ch.unlock],gift});
   if (!initial || !c.cp.wave) c.checkpoint(s.wave.next);
   if (initial && !endless && s.chapter===1) startWave(c,false,true);
@@ -285,7 +287,8 @@ export function finishIntro(c) {
   }
   // A restored clear can carry a card into the briefing. Give control back on confirm
   // and keep that pick for the first break in the fighting.
-  c.deferOpeningOffer=c.holdIntro && s.perks.pending>0;
+  // The winter supply is the stage's own opening, so it is not held back to the first break in the fighting (perks.supplyOpening).
+  c.deferOpeningOffer=c.holdIntro && s.perks.pending>0 && !supplyOpening(c);
   if (s.perks.pending && !c.deferOpeningOffer) levels(c);
   callState(c);
 }
@@ -479,7 +482,9 @@ export function complete(c) {
   s.stats.chapterTimes.push(time);
   c.phase('chapterClear'); callState(c);
   if (s.chapter<c.data.CHAPTERS.length) {
-    c.emit('chapterClear',{chapter:s.chapter,time,stats:clone(s.stats.chapterStats),vacuumed});
+    // 3.2.0: the hero's look at the stage's opening (its checkpoint's level) and now, so the result screen can say what the stage gave.
+    const opened=c.cp.chapter?.chapter===s.chapter ? stageFor(c.cp.chapter.hero.level) : s.hero.stage??0;
+    c.emit('chapterClear',{chapter:s.chapter,time,stats:clone(s.stats.chapterStats),vacuumed,hero:{from:opened,to:s.hero.stage??0}});
   }
   return true;
 }

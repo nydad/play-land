@@ -38,7 +38,8 @@ function findId(list, id) {
 }
 // Hero controller stages 1–4 (levels 5/10/15/20, §20.17): each wears its own glow.
 const NO_FIELDS = [];
-const STAGE_COLORS = [0xffffff, 0x8fe3ff, 0xa8f07a, 0xffa94d, 0xffd23f];
+// One tint per hero stage (levels 1, 5, 10, 15, 20, 25, 29): the pulsing ring, the evolve burst and the orbiting sparks.
+const STAGE_COLORS = [0xffffff, 0x8fe3ff, 0xa8f07a, 0xffa94d, 0xffd23f, 0xc9ecff, 0xfff0a8];
 const HONEY = 0xf2a62a, HONEY_DARK = 0xb8661c, HONEY_LIGHT = 0xffe29a;
 // The ring a boss's ability throws (view/feel.js SHAKING_ABILITIES): the roar's peach, the ant king's call, then the colour of each
 // late leader's cast (taken from the disable look the leader already owns, so the two cannot drift). The casts' bursts reuse them.
@@ -298,6 +299,8 @@ export function createView(canvas, options = {}) {
     fx.glow(h.x, y + 0.75, h.z, 0.75 + 0.12 * pulse, tint, 0.35 * feel.flash);
     // 3.1.3 level 20, the forest king: a crisp golden ring under the feet beside the pulsing stage ring.
     if (stage >= 4) fx.mark(h.x, y + 0.066, h.z, 0.96 + 0.025 * pulse, 0xfff0a8, 0.96, 0.9);
+    // 3.2.0 level 29, the golden acorn crown: a wide soft golden glow around the hero (art/hero.js adds the halo and the motes).
+    if (stage >= 6) fx.glow(h.x, y + 0.95, h.z, 1.5 + 0.18 * pulse, 0xffe9a0, 0.3 * feel.flash);
     // One orbiting spark per stage: a quiet rank badge around the feet.
     for (let i = 0; i < stage; i++) {
       const a = time * 1.7 + i * Math.PI * 2 / stage;

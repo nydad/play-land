@@ -163,7 +163,8 @@ export class Items {
       // a: along the log as drawn; b: the march (toward the barn), where the dust it kicks up goes.
       const ax = Math.cos(rec.yaw), az = -Math.sin(rec.yaw), bx = Math.sin(log.yaw), bz = Math.cos(log.yaw);
       const y = ground + r + 1.5 * fall + 0.09 * Math.abs(Math.sin(log.d * 1.7)) * k;
-      const size = 0.9 + 0.3 * k;
+      // 3.2.0 Lv25: the evolved log is a thicker one.
+      const size = (0.9 + 0.3 * k) * (log.wide ? LOG.wide : 1);
       const pose=place(log.x, y, log.z, size, size, size, rec.yaw, rec.spin);
       layer.add(pose); outline.add(pose);
       for (let i = -1; i <= 1; i++)

@@ -11,7 +11,7 @@ const bosses={boar:'멧돼지 대장',moleking:'두더지 왕',crowking:'까마�
 const towers={sling:['솔방울 새총','저격 망루','연발 새총'],cannon:['밤송이 대포','박격포','가시 폭탄'],fountain:['옹달샘 분수','얼음 샘','물대포'],hive:['꿀벌집','여왕벌','말벌'],shroom:['번개 버섯','천둥 버섯','감전 버섯'],mirror:['햇살 거울','돋보기','프리즘'],trap:['낙엽 덫','뒤집기 덫','줄줄이 덫']};
 const props={mapleOrange:'주황 단풍',mapleRed:'빨강 단풍',mapleYellow:'노랑 단풍',pine:'소나무',bush:'덤불',rock:'바위',mushroom:'작은 버섯',bigMushroom:'키 큰 버섯',leafPile:'낙엽 더미',fence:'나무 울타리',hut:'다람쥐 오두막',windmill:'풍차',flowers:'들꽃',lantern:'축제 등불',bunting:'축제 깃발',stump:'그루터기',log:'통나무',burrow:'뿌리 굴 (1단계)',grownBurrow:'쌍굴 (2단계)',grownBurrow3:'뼈 굴 (3단계)',burrowSkull:'굴 해골 (3단계)',grownBurrow4:'가시 뿌리 굴 (4단계)',burrowFlagN:'굴 깃발 북 (4단계)',burrowFlagE:'굴 깃발 동',burrowFlagW:'굴 깃발 서',burrowFlagS:'굴 깃발 남',grownBurrow5:'뿔 토템 굴 (5단계)',burrowTotem:'뿔 토템 (5단계)',barricade:'숲 울타리',stage:'축제 무대',cloudPuff:'구름'};
 const items={pinecone:'솔방울',rapid:'연발 솔방울',sniper:'도토리 화살',chestnut:'밤송이',mortar:'큰 밤송이',spike:'밤 가시',jet:'물방울',bee:'꿀벌',hornet:'말벌',trap:'낙엽 덫',trapFlip:'뒤집기 덫',trapCarpet:'줄줄이 덫',leafBundle:'낙엽 뭉치',ultCone:'폭격 솔방울',acornCoin:'도토리',goldCoin:'황금 도토리'};
-const heroLooks=['Lv.1 투구','Lv.5 훈장','Lv.10 갑옷','Lv.15 망토','Lv.20 왕관'];
+const heroLooks=['Lv.1 투구','Lv.5 훈장','Lv.10 갑옷','Lv.15 망토','Lv.20 왕관','Lv.25 털망토','Lv.29 황금 왕관'];
 const $=s=>document.querySelector(s);
 const canvas=$('canvas'), main=$('main'),labelLayer=$('#labels');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
@@ -84,8 +84,10 @@ function pageFor(id) {
     add(art.makeHero(),'눈 모자',1,{heroStage:4,winter:true,snowCap:true},-.56);
     add(art.makeHero(),'뒤 망토',1,{heroStage:3,speed:5.8},2.7,(state,t)=>{state.throwT=t%1.5;});
     add(art.makeHero(),'피버 꼬리',1,{heroStage:4,fever:true},-1.1);
+    add(art.makeHero(),'털망토 뒤',1,{heroStage:5,speed:5.8},2.7,(state,t)=>{state.throwT=t%1.5;});
+    add(art.makeHero(),'후광 뒤',1,{heroStage:6},2.7);
     // Evolution moment: every three seconds the next look pops on, both arms go up and the hero hops.
-    add(art.makeHero(),'진화 순간',1,{heroStage:1},.34,(state,t)=>{state.heroStage=1+Math.floor(t/3)%4;});
+    add(art.makeHero(),'진화 순간',1,{heroStage:1},.34,(state,t)=>{state.heroStage=1+Math.floor(t/3)%6;});
   } else if(section==='enemies'){
     Object.assign(page,{cols:6,dx:1.58,dz:2.59,pitch:.46});
     for(const [k,name] of Object.entries(enemies)) {

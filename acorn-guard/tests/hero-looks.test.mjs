@@ -12,9 +12,12 @@ import { evolveNotice, HERO_LOOKS } from '../src/ui/hero-looks.js';
 
 // 3.1.3 hero looks (docs/CONTENT-3.2.md section 2): the hero is one skinned mesh on one material, so the looks are parts on
 // extra joints of that mesh that makeHero().update shows or hides by joint scale, with nothing created per frame.
-const LOOK_JOINTS=['scarfBlue','scarfRed','scarfRedTail','medal','plate','crest','cape','capeHem','crown','snowCap','muffL','muffR','tipGlow'];
-// Which hero stage (0 to 4 at levels 1, 5, 10, 15, 20) shows which joint.
-const FROM_STAGE={scarfRed:1,scarfRedTail:1,medal:1,plate:2,crest:2,cape:3,capeHem:3,crown:4};
+const LOOK_JOINTS=['scarfBlue','scarfRed','scarfRedTail','medal','plate','crest','cape','capeHem','crown','snowCap','muffL','muffR','tipGlow',
+  'furMantle','furRuff','iceScarf','iceScarfTail','acornJewel','halo','aura'];
+// Which hero stage (0 to 6 at levels 1, 5, 10, 15, 20, 25, 29) shows which joint (3.2.0: the stage 5 and 6 looks). The red scarf pair is
+// the stage 1 to 4 look: from stage 5 the ice scarf takes its place.
+const FROM_STAGE={scarfRed:1,scarfRedTail:1,medal:1,plate:2,crest:2,cape:3,capeHem:3,crown:4,furMantle:5,furRuff:5,iceScarf:5,iceScarfTail:5,acornJewel:6,halo:6,aura:6};
+const REPLACED={scarfRed:5,scarfRedTail:5};
 const scale=part=>part.scale.x;
 // A joint under a hidden parent (the cape's hem) is hidden too: judge by the length of its world x axis.
 const shownScale=part=>{part.updateWorldMatrix(true,false);const e=part.matrixWorld.elements;return Math.round(1000*Math.hypot(e[0],e[1],e[2]))/1000;};
@@ -67,15 +70,15 @@ test('the looks add no draw call: one skinned mesh, one material, one geometry, 
   assert.equal(skinA.material,skinB.material,'and the enamel material');
   assert.notEqual(skinA.skeleton,skinB.skeleton);
   // The vertex budget grows, not the draw count (docs/PERFORMANCE.md): keep an eye on it.
-  assert.ok(skinA.geometry.attributes.position.count<6500,'hero vertices '+skinA.geometry.attributes.position.count);
+  assert.ok(skinA.geometry.attributes.position.count<7000,'hero vertices '+skinA.geometry.attributes.position.count);
   assert.ok(skinA.skeleton.bones.length<=32);
 });
 
 test('update() shows each look from its stage on and hides it below by joint scale',()=>{
-  for (let stage=0;stage<=4;stage++) {
+  for (let stage=0;stage<=6;stage++) {
     const hero=makeHero();
     settle(hero,{heroStage:stage},3);
-    for (const [name,from] of Object.entries(FROM_STAGE)) assert.equal(shownScale(hero.parts[name]),stage>=from ? 1 : 0,name+' at stage '+stage);
+    for (const [name,from] of Object.entries(FROM_STAGE)) assert.equal(shownScale(hero.parts[name]),stage>=from && !(stage>=(REPLACED[name]??99)) ? 1 : 0,name+' at stage '+stage);
     // The blue scarf is the stage 0 look; the red one replaces it from stage 1.
     assert.equal(scale(hero.parts.scarfBlue),stage<1 ? 1 : 0);
     assert.equal(scale(hero.parts.scarf),stage<1 ? 1 : 0);
@@ -88,11 +91,12 @@ test('update() shows each look from its stage on and hides it below by joint sca
   // A hero fresh from makeHero() already shows the plain level 1 look, before its first update.
   const fresh=makeHero();
   assert.equal(scale(fresh.parts.scarfBlue),1);
-  for (const name of ['scarfRed','medal','plate','crest','cape','crown','muffL','muffR','snowCap','tipGlow']) assert.equal(scale(fresh.parts[name]),0,name);
+  for (const name of ['scarfRed','medal','plate','crest','cape','crown','muffL','muffR','snowCap','tipGlow','furMantle','furRuff','iceScarf','acornJewel','halo','aura']) assert.equal(scale(fresh.parts[name]),0,name);
   // Out-of-range or missing stages clamp instead of breaking the rig.
   const odd=makeHero();
   settle(odd,{heroStage:9},3);
   assert.equal(scale(odd.parts.crown),1);
+  assert.equal(scale(odd.parts.halo),1,'a stage past the last clamps to the last look');
   settle(odd,{heroStage:-3},3);
   assert.equal(scale(odd.parts.crown),0);
   assert.equal(scale(odd.parts.scarfBlue),1);
@@ -175,7 +179,7 @@ test('update() creates no object: the scene graph and the parts stay what they w
   const before=counts(hero),parts={...hero.parts};
   const params={speed:0,throwT:Infinity,cheering:false,onPad:false,t:0,heroStage:0,winter:false,snowCap:false,fever:false};
   const cycle=i=>{
-    params.heroStage=(i>>5)%5;
+    params.heroStage=(i>>5)%7;
     params.winter=(i>>3&1)===1;
     params.snowCap=(i>>4&1)===1;
     params.fever=(i>>6&1)===1;
@@ -208,9 +212,9 @@ test('the view picks the look from the hero stage, the weather and the stage num
   assert.equal(snowing({mode:'endless',chapter:1}),true);
   assert.equal(isFinal(20),true);
   assert.equal(isFinal(19),false);
-  // The hero stage is the sim's own pure function of the level: 1 / 5 / 10 / 15 / 20.
-  assert.deepEqual([1,4,5,9,10,14,15,19,20,30].map(stageFor),[0,0,1,1,2,2,3,3,4,4]);
-  assert.deepEqual(HERO.evolveAt,[5,10,15,20]);
+  // The hero stage is the sim's own pure function of the level: 1 / 5 / 10 / 15 / 20 / 25 / 29 (3.2.0 added the last two).
+  assert.deepEqual([1,4,5,9,10,14,15,19,20,24,25,28,29,30,99].map(stageFor),[0,0,1,1,2,2,3,3,4,4,5,5,6,6,6]);
+  assert.deepEqual(HERO.evolveAt,[5,10,15,20,25,29]);
   const source=readFileSync(new URL('../src/view/village.js',import.meta.url),'utf8');
   assert.match(source,/p\.heroStage = h\.stage \?\? 0/);
   assert.match(source,/p\.winter = snowing\(s\)/);
@@ -219,13 +223,15 @@ test('the view picks the look from the hero stage, the weather and the stage num
 });
 
 test('the evolution toast names the look, the level and what the level brings',()=>{
-  assert.equal(HERO_LOOKS.length,5);
+  assert.equal(HERO_LOOKS.length,7);
   assert.deepEqual(evolveNotice(1,5,'던지기 둔화 15% → 25%'),['대장이 훈장을 받았어요','대장 Lv.5 · 던지기 둔화 15% → 25%']);
   assert.equal(evolveNotice(2,10,'던지기 대상 1마리 → 2마리')[0],'대장이 갑옷을 입었어요');
   assert.equal(evolveNotice(3,15,'정예·보스 멈칫 0초 → 0.4초')[0],'망토가 생겼어요');
   assert.equal(evolveNotice(4,20,'꿀단지 반경 3.5m → 4.5m')[0],'숲의 왕이 되었어요');
+  assert.deepEqual(evolveNotice(5,25,'통나무 너비 2.6m → 3.6m'),['겨울 털망토를 둘렀어요','대장 Lv.25 · 통나무 너비 2.6m → 3.6m']);
+  assert.deepEqual(evolveNotice(6,29,'폭격 도토리 12개 → 16개'),['황금 도토리 왕관을 썼어요','대장 Lv.29 · 폭격 도토리 12개 → 16개']);
   assert.equal(evolveNotice(0,1,'x'),null);
-  assert.equal(evolveNotice(5,30,'x'),null);
+  assert.equal(evolveNotice(7,40,'x'),null);
   const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
   // The sim emits [levelUp 5, heroEvolve 1, levelUp 6] in one batch when two levels land together: each levelUp picks the
   // evolution of its own level, and the UI has no separate heroEvolve case (the event always follows its levelUp).
@@ -234,11 +240,11 @@ test('the evolution toast names the look, the level and what the level brings',(
   assert.doesNotMatch(ui,/case 'heroEvolve'/);
 });
 
-test('the art gallery shows the five looks by hero level',()=>{
+test('the art gallery shows the seven looks by hero level',()=>{
   const gallery=readFileSync(new URL('../src/artgallery.js',import.meta.url),'utf8');
   const looks=gallery.match(/const heroLooks=\[(.*?)\];/s)?.[1].match(/'[^']+'/g) ?? [];
-  assert.equal(looks.length,5);
-  for (const [i,level] of [1,5,10,15,20].entries()) assert.ok(looks[i].includes('Lv.'+level),looks[i]);
+  assert.equal(looks.length,7);
+  for (const [i,level] of [1,5,10,15,20,25,29].entries()) assert.ok(looks[i].includes('Lv.'+level),looks[i]);
   assert.match(gallery,/heroStage:stage/);
   assert.match(gallery,/winter:true/);
   assert.match(gallery,/snowCap:true/);

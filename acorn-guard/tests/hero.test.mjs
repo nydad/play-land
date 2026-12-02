@@ -18,7 +18,7 @@ import { LogRollPlayback } from '../src/view/log-roll.js';
 import { effects } from '../src/audio/effects.js';
 import { stageLevelTarget } from '../tools/balance.mjs';
 
-test('authored kill XP reaches evolution 5 in the first boss wave and 10/15/20 in stages 3/5/7',()=>{
+test('authored kill XP reaches evolution 5 in the first boss wave, 10/15/20 in stages 3/5/7 and 25/29 in stages 11/17',()=>{
   const c={data:{WAVES,TUNING}};
   let xp=0, level=1;
   const milestones=[];
@@ -46,7 +46,7 @@ test('authored kill XP reaches evolution 5 in the first boss wave and 10/15/20 i
     }
     assert.equal(stageLevelTarget(stage),level-openingLevel,'stage '+stage+' balance target');
   }
-  assert.deepEqual(milestones.map(([level,stage])=>[level,stage]),[[5,1],[10,3],[15,5],[20,7]]);
+  assert.deepEqual(milestones.map(([level,stage])=>[level,stage]),[[5,1],[10,3],[15,5],[20,7],[25,11],[29,17]]);
   assert.ok(WAVES[0][milestones[0][2]].groups.some(g=>ENEMIES[g.enemy].boss));
 });
 

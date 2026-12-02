@@ -4,7 +4,7 @@ import { ENEMIES } from '../data/enemies.js';
 import { garrisons } from '../data/garrisons.js';
 import { createSim } from '../sim/index.js';
 import { baseBounty, clearBonus, vacuum } from '../sim/economy.js';
-import { levels, pick, stat } from '../sim/perks.js';
+import { levels, pick, stat, keystoneFits } from '../sim/perks.js';
 import { BUFF_KEYS, addBuff } from '../sim/luck.js';
 import { padCommand } from '../sim/towers.js';
 import { earnMoney, random } from '../sim/world.js';
@@ -108,7 +108,9 @@ function rehearse(c,stage,skill) {
         const {id,cards}=s.perks.offer;
         // Take the best offered damage or coverage improvement for the standing army.
         const priority=card=>{
-          const effect=c.cards.get(card.id).effect;
+          const own=c.cards.get(card.id), effect=own.effect;
+          // 3.2.0 a keystone is taken when it is about one of the board's two most invested families (the bot's rule), else skipped.
+          if (own.keystone) return keystoneFits(s.towers,own) ? 6 : -1;
           if (effect.kind==='special' || effect.kind==='multi') return 3;
           if (effect.kind!=='towerStat') return 0;
           return effect.family==='all' ? 5 : 1+2*s.towers.filter(t=>t.type===effect.family).length/Math.max(1,s.towers.length);

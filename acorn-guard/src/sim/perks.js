@@ -1,13 +1,14 @@
-import { HERO, HONEY, COIN, STATUS, PERK_RULE as R, SKILL_CHAPTER, SLOT } from '../data/constants.js';
+import { HERO, HONEY, COIN, STATUS, PERK_RULE as R, SKILL_CHAPTER, SLOT, SUPPLY, LOGROLL, ULT } from '../data/constants.js';
 import { ENEMIES, TRANSFORMS } from '../data/enemies.js';
 import { TOWER_ORDER } from '../data/towers.js';
-import { newId, addMoney, bump, clamp, random } from './world.js';
-import { groupCount } from './waves.js';
+import { newId, addMoney, bump, clamp, random, mix } from './world.js';
+import { groupCount, firstGlobal } from './waves.js';
+import { isLate } from '../data/late.js';
 
 export const PERK_STATS = {
   towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','traps','crit'],
   heroStat: ['dmg','magnet','speed','auraR','cheer','ultCharge','honeyR','honeyCd','rallyT','rallyCd'],
-  eco: ['waveBonus','upgradeCost','coinValue','goldChance'],
+  eco: ['waveBonus','upgradeCost','coinValue','goldChance','barnDamage'],
   special: ['wetShock','shatter','plague','shrapnel','mark','chainPop','bossHunter','doubleShot'],
   instant: ['money'], multi: ['effects'],
 };
@@ -133,30 +134,67 @@ export function refresh(c) {
   c.rallyCd = Math.max(0.1, stat(c,'heroStat','rallyCd',1));
   c.heroCrit = Math.min(R.maxCrit,stat(c,'all','crit',STATUS.baseCrit));
   c.discount = Math.max(R.minPrice, stat(c,'eco','upgradeCost',1)) * (buffs?.cheap>0 ? 1-SLOT.cheapOff : 1);
+  // 3.2.0 곳간지기: the share of a leak's bite the barn takes (economy.leaks).
+  c.barnDamage = Math.max(R.minBarnDamage, stat(c,'eco','barnDamage',1));
   c.goldChance = clamp(stat(c,'eco','goldChance',COIN.goldChance),0,R.maxGold);
   c.doubleShot = Math.min(R.maxDouble, (c.special.doubleShot ?? 0)*R.doubleShot);
   c.revision++;
 }
+// 3.2.0: where a card is drawn from. A keystone card is its own group (PERK_RULE.weights.keystone) and is offered from stage
+// PERK_RULE.keystoneFrom on; every other card keeps its rarity group in every stage, so stages 1-8 draw exactly as before.
+const groupOf = p => p.keystone ? 'keystone' : p.rarity;
+export const keystoneOpen = chapter => chapter >= R.keystoneFrom;
+// The `n` tower families this board has put the most acorns into (ties: the family order of TOWER_ORDER), the bot's and the practice
+// garrison's idea of "its build". A pure function of the towers, so the choice it drives is deterministic.
+export function topFamilies(towers, n=2) {
+  const spent = new Map();
+  for (const t of towers) spent.set(t.type, (spent.get(t.type) ?? 0) + (t.invested ?? 0));
+  return [...spent].sort((a,b) => b[1]-a[1] || TOWER_ORDER.indexOf(a[0])-TOWER_ORDER.indexOf(b[0])).slice(0,n).map(row => row[0]);
+}
+// A keystone fits a board whose build it is about: the family the card is built around is one of the two most invested ones.
+// A keystone about no family (곳간지기) never fits; a bot skips what does not fit.
+export function keystoneFits(towers, card) {
+  const family = card?.tags?.find(tag => TOWER_ORDER.includes(tag));
+  return !!family && topFamilies(towers).includes(family);
+}
+// The winter supply (see grantSupply): a late story stage's opening, before its first wave has started. Pure state, so a reload of that
+// moment (the pick still pending) and the continuous game agree; the offer screen and the offer's keystone slot read it.
+export const supplyOpening = c => c.s.mode==='story' && isLate(c.s.chapter) && c.s.chapter<=c.data.CHAPTERS.length && c.s.wave.latestIndex<0;
 function drawCards(c) {
-  const cards = [], pool = [], counts = { common: 0, rare: 0, epic: 0 };
+  const cards = [], pool = [], counts = { common: 0, rare: 0, epic: 0, keystone: 0 };
   for (const p of c.data.PERKS) {
     if (p.id===BAG.id || c.s.chapter>p.lastOfferChapter) continue;
+    if (p.keystone && !keystoneOpen(c.s.chapter)) continue;
     if (!effectUnlocked(p.effect,c.s.chapter)) continue;
     const families = p.tags.filter(tag => TOWER_ORDER.includes(tag));
     if (families.some(f => !c.s.unlocked.includes(f))) continue;
     if ((c.s.perks.owned.find(o => o.id === p.id)?.stacks ?? 0) >= p.max) continue;
     const preferred = families.some(f => c.s.towers.some(t => t.type === f));
     pool.push({ p, weight: preferred ? R.ownedWeight : 1 });
-    counts[p.rarity]++;
+    counts[groupOf(p)]++;
   }
-  for (const row of pool) row.weight *= R.weights[row.p.rarity] / counts[row.p.rarity];
+  for (const row of pool) row.weight *= R.weights[groupOf(row.p)] / counts[groupOf(row.p)];
+  const take = i => cards.push(pool.splice(i,1)[0].p);
+  // The supply always shows SUPPLY.keystones keystone cards while any is left (a weighted draw among them), then fills up as usual.
+  // These draws come from mix(seed, chapter and rerolls used, salt), never the run's stream (c.rng), so a reroll differs and nothing else shifts.
+  let guaranteed = 0;
+  const seed = c.s.run.seed, index = c.s.chapter*SUPPLY.stride + Math.max(0,R.rerolls-(c.s.perks.rerolls??0));
+  if (supplyOpening(c)) for (; guaranteed<SUPPLY.keystones && cards.length<R.cards; guaranteed++) {
+    const rows = pool.filter(row => row.p.keystone);
+    if (!rows.length) break;
+    let roll = mix(seed,index,SUPPLY.saltKeystone+guaranteed) * rows.reduce((sum, a) => sum + a.weight, 0), j = 0;
+    while (j+1 < rows.length && (roll -= rows[j].weight) >= 0) j++;
+    take(pool.indexOf(rows[j]));
+  }
   while (pool.length && cards.length < R.cards) {
     let roll = random(c) * pool.reduce((sum, a) => sum + a.weight, 0);
     let i = 0;
     while (i+1 < pool.length && (roll -= pool[i].weight) >= 0) i++;
-    cards.push(pool.splice(i,1)[0].p);
+    take(i);
   }
   if (!cards.length) cards.push(c.cards.get(BAG.id));
+  // A guaranteed keystone sits among the others, not always first (the shuffle is hashed the same way; no other offer shuffles).
+  if (guaranteed) for (let i=cards.length-1;i>0;i--) { const j=Math.floor(mix(seed,index,SUPPLY.saltShuffle+i)*(i+1)); [cards[i],cards[j]]=[cards[j],cards[i]]; }
   return cards;
 }
 function offer(c) {
@@ -168,8 +206,23 @@ function offer(c) {
   // owned/max let the card say "가진 것 1/3 → 2/3".
   const owned = card => c.s.perks.owned.find(o => o.id === card.id)?.stacks ?? 0;
   c.s.perks.offer = { id, cards: cards.map(card => ({ id:card.id,name:card.name,desc:card.desc,rarity:card.rarity,
-    owned:owned(card),max:card.max })) };
+    owned:owned(card),max:card.max,...(card.keystone && { keystone:true,up:card.up,down:card.down }) })) };
   c.emit('perkOffer', { offerId: id, cards: c.s.perks.offer.cards });
+}
+// 3.2.0 겨울 보급: the stage opening of a late story stage (chapter() calls this before the opening checkpoint) hands the player
+// SUPPLY.picks free card picks through the saved pending counter: no new field. It is derived from where the game is, not remembered:
+// the checkpoint taken at that opening already holds the pick, and one taken after the pick (rememberCards) holds the pick made, so a
+// reload of either never grants it again, while a stage-clear checkpoint (cleared) enters the next stage through chapter() once more
+// and grants exactly the stage that opens. Stages 1-8 and endless never call it with a grant.
+export function grantSupply(c) {
+  const s=c.s, p=s.perks;
+  if (s.mode!=='story' || !isLate(s.chapter) || s.chapter>c.data.CHAPTERS.length || !SUPPLY.picks) return false;
+  bump(p,'pending',SUPPLY.picks);
+  // The pick is due at once: this stage's opening boundary (the wave before its first), never later than a pick still waiting.
+  p.nextBoundary=Math.min(p.nextBoundary??0,firstGlobal(c)-1);
+  c.cardsChanged=true;
+  c.emit('winterSupply',{chapter:s.chapter,picks:SUPPLY.picks});
+  return true;
 }
 const auraRadius=(c,level)=>stat(c,'heroStat','auraR',HERO.auraR+HERO.levelAura*(level-1));
 function improvement(c,level) {
@@ -179,6 +232,10 @@ function improvement(c,level) {
     case 1: return {stat:'targets',from:1,to:2};
     case 2: return {stat:'flinch',from:0,to:HERO.flinch};
     case 3: return {stat:'honey',from:HONEY.radius*c.honeyR,to:HONEY.evolvedRadius*c.honeyR};
+    // 3.2.0 Lv25: the log roll's log is wider (twice the half width is the span the log crushes) and holds more animals.
+    case 4: return {stat:'log',from:LOGROLL.width*2,to:LOGROLL.evolvedWidth*2};
+    // Lv29: the bombardment drops more acorns over a wider patch (the same total damage).
+    case 5: return {stat:'ult',from:ULT.count,to:ULT.evolvedCount};
     default: return {stat:'aura',from:auraRadius(c,level-1),to:auraRadius(c,level)};
   }
 }
@@ -238,7 +295,7 @@ const STAT_NAME = {
   heroStat: { dmg: '대장 피해', magnet: '도토리 당기는 거리', speed: '대장 빠르기', auraR: '응원 반지름',
     cheer: '응원 공격 속도', ultCharge: '폭격 충전 빠르기', honeyR: '꿀단지 넓이', honeyCd: '꿀단지 대기 시간',
     rallyT: '나팔 소리 길이', rallyCd: '나팔 대기 시간' },
-  eco: { waveBonus: '웨이브 보너스', upgradeCost: '강화 값', coinValue: '도토리 값', goldChance: '황금 도토리 확률' },
+  eco: { waveBonus: '웨이브 보너스', upgradeCost: '강화 값', coinValue: '도토리 값', goldChance: '황금 도토리 확률', barnDamage: '곳간이 받는 피해' },
 };
 const ADD_UNIT = { slow: '%p', crit: '%p', cheer: '%p', goldChance: '%p', bees: '마리', chains: '번', traps: '개' };
 const SPECIAL_TEXT = {
@@ -251,6 +308,8 @@ const SPECIAL_TEXT = {
   bossHunter: n => '보스가 받는 피해 +' + Math.round(n * R.bossHunter * 100) + '%',
   doubleShot: n => Math.round(Math.min(R.maxDouble, n * R.doubleShot) * 100) + '% 확률로 한 발 더',
 };
+// Stats a mul under 1 improves (a lower price, wait or damage taken): their minus sign is the card's gain.
+export const LOWER_IS_BETTER = new Set(['upgradeCost', 'honeyCd', 'rallyCd', 'barnDamage']);
 const signed = (n, unit) => (n >= 0 ? '+' : '−') + Number(Math.abs(n).toFixed(1)) + unit;
 function combined(e, stacks, out) {
   if (e.kind === 'multi') { for (const child of e.effects) combined(child, stacks, out); return; }
@@ -275,6 +334,10 @@ function combined(e, stacks, out) {
     row.pct = ((e.mul ?? 1) - 1) * stacks;
     row.text = who + label + ' ' + signed(row.pct * 100, '%');
   }
+  // 3.2.0: a keystone card's downside is a row that takes away (a mul under 1; for a price or a wait, over 1), written with its own sign
+  // and flagged for the screens.
+  const sign = Math.sign(row.pct ?? row.add);
+  if (LOWER_IS_BETTER.has(e.stat) ? sign > 0 : sign < 0) row.down = true;
   out.push(row);
 }
 // owned: s.perks.owned rows. cards: PERKS (array) or a catalog Map. Unknown ids are skipped.

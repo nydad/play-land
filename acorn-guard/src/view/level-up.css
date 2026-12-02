@@ -58,6 +58,12 @@
   #ui .ag-perk-card > span:not(.ag-art) {font-size:12.5px;line-height:1.17;}
   #ui .ag-perk-card .ag-stacks {font-size:10.5px;padding:1px 4px;letter-spacing:-.2px;white-space:nowrap;}
 }
+/* 3.2.0 an offer with a keystone card (the winter supply always has one) says an upside and a downside: its sheet stands up to half the screen,
+   so the downside line is never left below the fold on a short landscape phone. The game waits behind the offer. */
+#ui .ag-panel.ag-perk.ag-has-keystone {max-height:calc(50dvh - var(--safe-b) - 10px);}
+@media(max-height:500px) and (orientation:landscape) {
+  #ui .ag-panel.ag-perk.ag-has-keystone {max-height:calc(58dvh - var(--safe-b) - 7px);}
+}
 @media(pointer:coarse) { .ag-reroll kbd {display:none;} }
 #ui .ag-skills .learned::after {
   content:'새 기술'; position:absolute; top:-7px; left:50%; transform:translateX(-50%);

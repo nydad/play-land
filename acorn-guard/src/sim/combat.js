@@ -609,10 +609,13 @@ export function startUlt(c) {
     if (count>best || (count===best && e.id<target.id)) { best=count; target=e; }
   }
   const baseDamage=ULT.dmg+ULT.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex);
-  const dmg=baseDamage*c.s.wave.hpMul*(1+ULT.evolutionDmg*(h.stage??0));
+  // 3.2.0 Lv29 (hero stage 6): more acorns over a wider patch for the same total damage (constants.js ULT); the hit's own +12% a stage stops at stage 4.
+  const grand=(h.stage??0)>=ULT.evolvedStage, count=grand ? ULT.evolvedCount : ULT.count, spread=grand ? ULT.evolvedSpread : ULT.spread;
+  // Below Lv29 these are exactly 3.1.9's expressions (no regrouping: 12*x/12 is not x in floating point); the Lv29 cast splits the same total over more acorns.
+  const per=baseDamage*c.s.wave.hpMul*(1+ULT.evolutionDmg*Math.min(h.stage??0,ULT.evolutionStages)), dmg=grand ? per*ULT.count/count : per;
   c.castSeq=(c.castSeq??0)+1; c.prevUltLedger=c.ultLedger??null;
-  c.ultLedger={castId:c.castSeq,dealt:new Map(),remaining:ULT.count*dmg};
-  c.cast={id:c.castSeq,x:target.x,z:target.z,fired:0,crateCharge:0,dmg};
+  c.ultLedger={castId:c.castSeq,dealt:new Map(),remaining:ULT.count*per};
+  c.cast={id:c.castSeq,x:target.x,z:target.z,fired:0,crateCharge:0,dmg,count,spread};
   h.casting=ULT.duration; h.ult=0; h.ultReady=false;
   c.emit('ult',{x:target.x,z:target.z,r:ULT.splash});
 }
@@ -625,9 +628,9 @@ export function barrage(c) {
   const h=c.s.hero, cast=c.cast;
   if (!h.casting || !cast) return;
   // Last impact lands before the end of the cast.
-  const due=Math.min(ULT.count,1+Math.floor((ULT.duration-h.casting)/(ULT.duration-0.23)*(ULT.count-1)+1e-8));
+  const due=Math.min(cast.count,1+Math.floor((ULT.duration-h.casting)/(ULT.duration-0.23)*(cast.count-1)+1e-8));
   while (cast.fired<due) {
-    const a=random(c)*Math.PI*2,r=Math.sqrt(random(c))*ULT.splash*0.7;
+    const a=random(c)*Math.PI*2,r=Math.sqrt(random(c))*ULT.splash*cast.spread;
     const x=cast.x+r*Math.cos(a),z=cast.z+r*Math.sin(a);
     const p=payload(c,'hero','hero',null,cast.dmg,'blast',true,'ult'); p.splash=ULT.splash; p.knock=ULT.knock; p.castId=cast.id;
     launch(c,'ultCone',{x,z},{x,z},p,5.6); cast.fired++;
@@ -637,7 +640,8 @@ export function barrage(c) {
 // ---- Hero controller (v1.2) ----
 export function heroDamage(c) {
   const h=c.s.hero;
-  const levels=Math.min(h.level,HERO.evolveAt.at(-1))-1;
+  // 3.2.0: the throw stops growing at the Lv20 evolution; the Lv25 and Lv29 evolutions add no damage.
+  const levels=Math.min(h.level,HERO.damageCap)-1;
   return stat(c,'heroStat','dmg',(HERO.dmg+levels*HERO.levelDmg)*heroScale(c));
 }
 // How much tougher the current wave's animals are than stage 1's first wave (no swarm discount), never below 1.
@@ -676,7 +680,9 @@ function honeyCenter(c,targetId) {
 // v2.1 log roll. The nearest ground road within LOGROLL.reach of the hero, and where on it the hero stands. v2.2: where
 // roads have merged, the nearest point lies on each of them; the log takes the one with the most animals on the stretch
 // it will roll back over (ties: the open-road order), so it goes up the branch they come down.
-const logReach=c=>LOGROLL.length+(c.s.hero.stage??0)*LOGROLL.evolutionLength;
+// The length grows by a metre at each of the first four evolutions (3.2.0: no further; Lv25 widens the log instead).
+const logReach=c=>LOGROLL.length+Math.min(c.s.hero.stage??0,LOGROLL.lengthStages)*LOGROLL.evolutionLength;
+const logWide=c=>(c.s.hero.stage??0)>=LOGROLL.evolvedStage;
 const logAimRange={reach:LOGROLL.reach,tie:1e-9};
 function roadBeside(c) {
   const h=c.s.hero, near=[];
@@ -732,8 +738,9 @@ export function startLogRoll(c) {
   if (h.logCd>1e-9) return 'cooldown';
   const road=h.logPreview ?? roadBeside(c);
   if (!road) return 'noRoad';
-  const log={id:newId(c),pathId:road.pathId,d:road.at,end:Math.max(0,road.at-logReach(c)),x:0,z:0,yaw:0};
-  const mem={segment:0,hit:new Set(),road:logRoad(c,road.pathId),
+  const wide=logWide(c);
+  const log={id:newId(c),pathId:road.pathId,d:road.at,end:Math.max(0,road.at-logReach(c)),x:0,z:0,yaw:0,wide};
+  const mem={segment:0,hit:new Set(),road:logRoad(c,road.pathId),width:wide?LOGROLL.evolvedWidth:LOGROLL.width,hits:wide?LOGROLL.evolvedHits:LOGROLL.maxHits,
     dmg:(LOGROLL.dmg+LOGROLL.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex))*c.s.wave.hpMul};
   position(log,mem.road.route,mem);
   (c.logMem??=new WeakMap()).set(log,mem);
@@ -751,18 +758,18 @@ export function logs(c) {
     log.d=Math.max(log.end,log.d-LOGROLL.speed*DT);
     position(log,mem.road.route,mem);
     for (const e of c.s.enemies) {
-      if (mem.hit.size>=LOGROLL.maxHits) break;
+      if (mem.hit.size>=mem.hits) break;
       if (e.hp<=0 || e.flying || (e.hidden && !e.revealed) || mem.hit.has(e.id)) continue;
       // v2.2: on a merged stretch it crushes the animals of every road that walks it.
       const d=onRoad(e,c.mob.get(e).route.length-e.d,mem.road);
-      if (d===null || d<log.d-LOGROLL.width || d>from+LOGROLL.width) continue;
+      if (d===null || d<log.d-mem.width || d>from+mem.width) continue;
       mem.hit.add(e.id);
       const share=e.maxHp*(e.boss?LOGROLL.bossPct:LOGROLL.pctHp);
       const p=payload(c,'hero','hero',null,Math.max(mem.dmg*(e.boss?LOGROLL.bossDamage:1),share),'crush',false,'log');
       p.knock=LOGROLL.knock; p.contact={logId:log.id,contactD:log.d};
       hit(c,e,p,log.x,log.z);
     }
-    if (mem.hit.size<LOGROLL.maxHits && log.d>log.end+1e-9) list[keep++]=log;
+    if (mem.hit.size<mem.hits && log.d>log.end+1e-9) list[keep++]=log;
     else c.emit('logEnd',{id:log.id,d:log.d,x:log.x,z:log.z});
   }
   list.length=keep;

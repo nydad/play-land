@@ -455,17 +455,18 @@ test('a wave that is not ambushed has its schedule left alone', () => {
 
 // Plays `seconds` of a late wave on a practice board and keeps every event (the sim's drained batches), reading the stage from its first wave.
 // `collect` returns true to stop (the batch it is in is still read to its end).
-function play(sim, seconds, collect) {
-  for (let i = 0; i < Math.round(seconds / DT); i += 6) {
+// `chunk` ticks a step: events are stamped at the end of their chunk, so a test that compares two runs' timings to the tick passes 1.
+function play(sim, seconds, collect, chunk = 6) {
+  for (let i = 0; i < Math.round(seconds / DT); i += chunk) {
     sim.state.barn.hp = sim.state.barn.maxHp;
     if (sim.state.perks.offer) sim.cmd({ type: 'pickPerk', offerId: sim.state.perks.offer.id, index: 0 });
-    sim.step(6 * DT);
+    sim.step(chunk * DT);
     let stop = false;
     for (const e of sim.drainEvents()) stop = collect(e, sim.state) === true || stop;
     if (stop) return;
   }
 }
-function firstAmbushRun(stage) {
+function firstAmbushRun(stage, chunk = 6) {
   for (let seed = 1; seed < 12; seed++) {
     const sim = practiceSim(stage, { seed, skill: 'normal', manualUpgrade: true, nearTowers: true, holdIntro: true, data: { jackpots: true } });
     sim.cmd({ type: 'skipIntro' });
@@ -477,7 +478,7 @@ function firstAmbushRun(stage) {
       if (['ambushWarn', 'ambush', 'waveStart', 'waveSpawned'].includes(e.type) || (e.type === 'spawn' && e.origin === 'ambush')) log.push({ ...e, at: +(s.t - t0).toFixed(2) });
       if (e.type === 'spawn' && e.origin === 'ambush') burst++;
       return burst >= 2;
-    });
+    }, chunk);
     if (log.some(x => x.type === 'ambushWarn')) return { sim, seed, log };
   }
   throw Error('no ambush played');
@@ -498,7 +499,8 @@ test('the ambush is telegraphed four seconds ahead and then the burst leaves tha
 
 test('a retry replays the same ambush: the same road, the same count, the same second', () => {
   const stage = 12;
-  const { sim, log } = firstAmbushRun(stage);
+  // One tick a step: with six-tick chunks the two runs' wave starts can sit at different phases of a chunk and read 0.1 s apart (the sim itself replays to the tick).
+  const { sim, log } = firstAmbushRun(stage, 1);
   const wave = log.find(e => e.type === 'ambushWarn').wave;
   const strip = rows => rows.filter(e => ['ambushWarn', 'ambush'].includes(e.type)).map(e => ({ type: e.type, wave: e.wave, pathId: e.pathId, count: e.count, enemy: e.enemy, at: e.at }));
   // The run played past the ambushed wave's start; lose it and play the wave again from its checkpoint.
@@ -510,7 +512,7 @@ test('a retry replays the same ambush: the same road, the same count, the same s
   play(sim, 300, (e, s) => {
     if (e.type === 'waveStart') t0 = s.t;
     if (['ambushWarn', 'ambush'].includes(e.type) && t0 !== null) again.push({ ...e, at: +(s.t - t0).toFixed(2) });
-  });
+  }, 1);
   const first = strip(log).filter(e => e.wave === wave), second = strip(again).filter(e => e.wave === wave);
   assert.ok(first.length === 2 && second.length >= 2, 'both runs saw it');
   assert.deepEqual(second.slice(0, 2), first);

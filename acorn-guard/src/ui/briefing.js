@@ -170,6 +170,7 @@ export function chapterBrief(chapter) {
   return {
     growthLine:levelUp>=3 ? LEVEL_LINES[levelUp] : grown ? ROAD_SIDES[grown]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.' : '',
     lateLine:lateLine(chapter),
+    supplyLine:supplyLine(chapter),
     omen:omenOfStage(chapter),
     twist:twistLine(chapter),
     surprises:surpriseLines(chapter),
@@ -191,6 +192,10 @@ export function lateLine(chapter) {
 export function twistLine(chapter) {
   if(!twistOfStage(chapter)) return null;
   return {icon:'omenTwist',text:'눈보라 · '+TWIST.wave+'번째 웨이브에 날씨가 바뀌어요 · 그 앞에서 '+TWIST.breather+'초 더 쉬어요'};
+}
+// 3.2.0 겨울 보급: every late stage opens with a free card pick (sim/perks.js grantSupply), and a keystone card is always among the three.
+export function supplyLine(chapter) {
+  return isLate(chapter) ? '겨울 보급 · 시작할 때 카드 한 장을 골라요. 결단 카드는 좋은 점과 나쁜 점이 함께 있어요.' : '';
 }
 // v3.1.8 의외성: the stage's 겨울 징조 is in every late briefing (`omen`: {id,name,icon,line}); the first late stage also says what else can
 // surprise (the elite affixes, the ambush, the wanted elite), once. [{icon,text}].

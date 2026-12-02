@@ -246,8 +246,18 @@ test('each offered card gives its duration and a single effect sentence', t => {
   PERKS.forEach((p,i)=>{
     const {duration,desc}=perkCopy(p,s.chapter);
     assert.equal(buttons[i].querySelector('.ag-duration').textContent,duration);
-    assert.ok(buttons[i].find(n=>n.textContent===desc));
-    assert.equal(desc.match(/[.!?](?:\s|$)/g)?.length,1,p.id);
+    // 3.2.0 a keystone card says two things: its upside (the card's words) and its downside (its own line, in red).
+    if(p.keystone) {
+      assert.equal(desc,p.up+' '+p.down);
+      assert.ok(buttons[i].find(n=>n.textContent===p.up));
+      assert.equal(buttons[i].querySelector('.ag-down').textContent,p.down);
+      assert.equal(p.up.match(/[.!?](?:\s|$)/g)?.length,1,p.id);
+      assert.equal(p.down.match(/[.!?](?:\s|$)/g)?.length,1,p.id);
+      assert.equal(buttons[i].querySelector('.ag-rarity').textContent,'결단');
+    } else {
+      assert.ok(buttons[i].find(n=>n.textContent===desc));
+      assert.equal(desc.match(/[.!?](?:\s|$)/g)?.length,1,p.id);
+    }
     if(p.id==='acornBag') { assert.equal(duration,'즉시'); assert.match(desc,/300개/); }
     else if(p.id==='goldenAcorn') { assert.equal(duration,'즉시 · 이번 판 내내'); assert.match(desc,/900개.*8%/); }
     else assert.equal(duration,'이번 판 내내');
@@ -550,8 +560,8 @@ test('boss and jackpot kicks respect shake and reduced motion settings', () => {
 
 test('the winter stages retain snow and play their own key and tempo',()=>{
   assert.deepEqual(CHAPTERS.filter(ch=>ch.weather==='snow').map(ch=>ch.id),Array.from({length:CHAPTERS.length-4},(_,i)=>i+5));
-  // Stages 9-20 return to the winter keys in turn: 9 plays stage 5's, 12 stage 8's, 13 stage 5's again.
-  for (const [stage,transpose,bpm] of [[6,3,120],[7,-2,122],[8,7,124],[9,7,118],[12,7,124],[13,7,118],[20,7,124]]) {
+  // 3.2.0: stages 9-20 play their act's key and tempo (late.js ACTS, music.js ACT_KEYS), none of them a key of stages 1-8.
+  for (const [stage,transpose,bpm] of [[6,3,120],[7,-2,122],[8,7,124],[9,1,110],[11,1,110],[12,4,118],[14,4,118],[15,-5,100],[17,-5,100],[18,9,128],[20,9,128]]) {
     const tones=[];
     const score=createScore({ctx:{state:'running',currentTime:0},bus:()=>({}),clear(){},
       instrument:()=>({tone:(freq,seconds)=>tones.push([freq,seconds])})});
@@ -1234,4 +1244,72 @@ test('a road brief is short: no real road needs more than 150 px of it and no re
   assert.ok(road<=150,'longest road brief: '+road);
   assert.ok(wave<=420,'longest wave brief: '+wave);
   assert.ok(armoured>0,'the real waves do bring armoured roads');
+});
+
+// ---- 3.2.0 grow: the supply screen, the keystone face, the acts and what a late stage gave ----
+const keystoneCard=id=>{const p=PERKS.find(card=>card.id===id);return {id:p.id,name:p.name,desc:p.desc,rarity:p.rarity,owned:0,max:1,keystone:true,up:p.up,down:p.down};};
+const headingOf=overlay=>overlay.querySelector('.ag-heading').textContent;
+test('the card pick at a late stage opening is the winter supply: its own banner, a keystone face with the downside in its own line',t=>{
+  setupDom(t);
+  const sim=createSim({seed:7}),s=sim.state;
+  Object.assign(s,{chapter:11,phase:'perk'});
+  s.wave.latestIndex=-1;
+  s.perks.offer={id:9,cards:[keystoneCard('trapMaster'),{id:'allDmg',name:'수비대 훈련',desc:'x',rarity:'common',owned:0,max:3},keystoneCard('barnKeeper')]};
+  const {overlay}=screensFor(sim);
+  assert.equal(headingOf(overlay),'겨울 보급이 왔어요');
+  assert.equal(overlay.querySelector('.ag-supply').textContent,'카드 한 장을 골라요');
+  const deck=overlay.querySelector('.ag-perk-deck').children;
+  assert.equal(deck.length,3);
+  const trap=PERKS.find(p=>p.id==='trapMaster');
+  assert.ok(deck[0].classList.contains('keystone'));
+  assert.equal(deck[0].querySelector('.ag-rarity').textContent,'결단');
+  assert.ok(deck[0].find(n=>n.textContent===trap.up));
+  assert.equal(deck[0].querySelector('.ag-down').textContent,trap.down);
+  assert.ok(!deck[1].classList.contains('keystone') && !deck[1].querySelector('.ag-down'));
+  // A level-up pick later in the stage, or in a stage before 9, is the ordinary pick.
+  for (const [chapter,latestIndex] of [[11,0],[8,-1],[3,-1]]) {
+    Object.assign(s,{chapter,phase:'perk'}); s.wave.latestIndex=latestIndex; s.perks.offer={id:chapter*10+latestIndex+2,cards:[...s.perks.offer.cards]};
+    const again=screensFor(sim);
+    assert.equal(headingOf(again.overlay),'수비 카드 한 장을 골라요',chapter+' '+latestIndex);
+    assert.equal(again.overlay.querySelector('.ag-supply'),undefined);
+  }
+});
+
+test('a late briefing and result screen carry the act title, and the result says what the stage gave in one line',t=>{
+  setupDom(t);
+  const sim=createSim({holdIntro:true}),s=sim.state;
+  for (const [chapter,title] of [[9,'1막 · 깊어지는 겨울'],[14,'2막 · 얼어붙은 길'],[16,'3막 · 긴 밤'],[20,'4막 · 마지막 겨울']]) {
+    Object.assign(s,{chapter,phase:'chapterIntro',unlocked:CHAPTERS.slice(0,chapter).flatMap(ch=>ch.unlock)});
+    const {overlay}=screensFor(sim);
+    assert.equal(overlay.querySelector('.ag-act').textContent,title);
+    assert.ok(overlay.find(n=>String(n.textContent).includes(CHAPTERS[chapter-1].name)));
+    assert.ok(overlay.find(n=>n.children.includes(chapterBrief(chapter).supplyLine)),'the briefing says the supply');
+  }
+  for (const chapter of [3,8]) {
+    Object.assign(s,{chapter,phase:'chapterIntro'});
+    const {overlay}=screensFor(sim);
+    assert.equal(overlay.querySelector('.ag-act'),undefined,'stage '+chapter+' has no act');
+    assert.ok(!overlay.find(n=>String(n.children?.[0]).includes?.('겨울 보급 ·')));
+  }
+  // The result of stage 12: its act, its own clear line, and the supply card with the new look.
+  Object.assign(s,{chapter:12,phase:'chapterClear',mode:'story'});
+  const {screens,overlay}=screensFor(sim);
+  screens.chapterClear({chapter:12,time:200,stats:{kills:300,leaks:0,collected:0,dmgDealt:1,picks:['trapMaster','allDmg'],mvp:null},hero:{from:4,to:5}});
+  screens.sync(s,.1); screens.sync(s,2);
+  assert.equal(overlay.querySelector('.ag-act').textContent,'2막 · 얼어붙은 길');
+  assert.ok(overlay.find(n=>n.textContent===CHAPTERS[11].clear || n.children?.includes(CHAPTERS[11].clear)));
+  assert.equal(overlay.querySelector('.ag-gain').textContent,'겨울 보급 「덫 장인」 · 대장의 새 모습 「겨울 털망토」');
+  // Stage 8 and a late stage that gave nothing new say nothing extra.
+  Object.assign(s,{chapter:8});
+  const old=screensFor(sim);
+  old.screens.chapterClear({chapter:8,time:200,stats:{kills:1,leaks:0,collected:0,dmgDealt:1,picks:['allDmg'],mvp:null},hero:{from:3,to:4}});
+  old.screens.sync(s,.1); old.screens.sync(s,2);
+  assert.ok(old.overlay.find(n=>n.textContent==='스테이지 8 클리어!'));
+  assert.equal(old.overlay.querySelector('.ag-gain'),undefined);
+  assert.equal(old.overlay.querySelector('.ag-act'),undefined);
+  Object.assign(s,{chapter:13});
+  const quiet=screensFor(sim);
+  quiet.screens.chapterClear({chapter:13,time:200,stats:{kills:1,leaks:0,collected:0,dmgDealt:1,picks:[],mvp:null},hero:{from:4,to:4}});
+  quiet.screens.sync(s,.1); quiet.screens.sync(s,2);
+  assert.equal(quiet.overlay.querySelector('.ag-gain'),undefined,'a late stage that gave nothing to say says nothing');
 });

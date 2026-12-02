@@ -12,7 +12,10 @@ export const HERO = { speed: 7.2, dmg: 6, levelDmg: 1, levelAura: 0.1,
   rate: 2.2, range: 5.5, magnet: 3.6,
   reveal: 4.5, revealLinger: 1, auraR: 4.5, cheer: 0.25, wakeR: 2.2, wakeTime: 0.3,
   stagger: 0.15, staggerEvolved: 0.25, staggerTime: 1.5, bossStagger: 0.5,
-  evolveAt: Object.freeze([5, 10, 15, 20]), flinch: 0.4, flinchCooldown: 4 };
+  // 3.2.0: Lv25 and Lv29 join the four evolutions of 3.1.3 (a winter fur cloak, a golden acorn crown). Every evolution is a pure function
+  // of the hero level (sim/perks.js stageFor), so a save made before 3.2.0 with a Lv26 hero loads as stage 5. The throw's damage stops
+  // growing at damageCap (the old last evolution): the new ones widen the controller kit (LOGROLL.evolvedWidth, ULT.evolvedCount), never the damage.
+  evolveAt: Object.freeze([5, 10, 15, 20, 25, 29]), damageCap: 20, flinch: 0.4, flinchCooldown: 4 };
 // Honey pot skill (§20.D D11). The puddle lives `time` s (evolved: evolvedTime); animals inside
 // are slowed `slow` while inside and `linger` s after leaving; bosses take half. Cooldown cards
 // never take it below minCooldown. Damage is light phys (hero damage × dmg).
@@ -26,8 +29,10 @@ export const RALLY = { time: 8, evolvedTime: 10, cooldown: 40, minCooldown: 28, 
 // toward the burrow for `length` m at `speed` m/s. Every walking animal it meets (within `width` along
 // the road) takes (dmg + waveDmg × wave) × the wave's HP scale as crush damage (bosses bossDamage of it)
 // and is knocked `knock` m back. Flyers and animals still underground are not touched.
-export const LOGROLL = { reach: 4, length: 14, evolutionLength: 1, speed: 10, width: 1.3, dmg: 9, waveDmg: 0.6,
+export const LOGROLL = { reach: 4, length: 14, evolutionLength: 1, lengthStages: 4, speed: 10, width: 1.3, dmg: 9, waveDmg: 0.6,
   bossDamage: 0.35, bossCap: 0.05, hitCap: 0.35, maxHits: 12,
+  // 3.2.0 Lv25 (hero stage 5): a thicker log that crushes more animals in one roll; the hit itself stays what it was.
+  evolvedStage: 5, evolvedWidth: 1.8, evolvedHits: 16,
   // Playtest 3.0.3: percent of each crushed animal's maximum HP (bosses bossPct), never below the flat hit.
   pctHp: 0.35, bossPct: 0.05, knock: 1.5, cooldown: 40 };
 // nearRadius (v2.1.1, playtest: "초소 발판 말고 초소 옆에 붙으면 뜨게"): in the game the hero is at a plot when its
@@ -75,10 +80,19 @@ export const STATUS = { maxSlow: 0.7, bossFreeze: 0.6, bossControl: 0.2, knockIm
   // A matchup that leaves this share or less marks the damage number (⊘) / is said once per tower and animal. 3.2.0: armour marks the number
   // (the shield) only when it took this share or more of the hit (it was any amount before, so 0.1% of a crit wore it).
   resistMark: 0.5, resistNote: 0.25, blockMark: 0.15 };
-export const PERK_RULE = { weights: { common: 60, rare: 30, epic: 10 }, ownedWeight: 3, cards: 3, rerolls: 1,
+// 3.2.0 keystone (결단) cards, the epics of data/perks.js with `keystone: true`: from stage keystoneFrom on they join the draw as a group of
+// their own (weights.keystone, shared among the keystones still unowned), so the five older epics keep their weight in every stage.
+// minBarnDamage: the 곳간지기 card cannot take the barn's damage below this share.
+export const PERK_RULE = { weights: { common: 60, rare: 30, epic: 10, keystone: 14 }, ownedWeight: 3, cards: 3, rerolls: 1,
   maxCrit: 0.6, maxGold: 0.5, minPrice: 0.6, maxDouble: 0.5, wetShock: 0.5, shatter: 0.3,
   plagueStacks: 2, plagueR: 2, shards: 3, shardDmg: 0.3, mark: 0.15, markTime: 3, popChance: 0.08, popDmg: 40,
-  popR: 1.6, bossHunter: 0.25, doubleShot: 0.15, fallbackMoney: 100 };
+  popR: 1.6, bossHunter: 0.25, doubleShot: 0.15, fallbackMoney: 100, keystoneFrom: 9, minBarnDamage: 0.5 };
+// 3.2.0 겨울 보급 (winter supply): every late story stage (9-20, isLate) opens with `picks` free card picks through the saved pending-pick
+// flow (perks.pending): chapter() grants them before the stage's opening checkpoint, so no new save field is needed, and the offer shows at once
+// after the briefing. keystones: how many of the offer's cards are a keystone (while one is left to offer), so a supply is a real choice.
+// The supply's own draws (the guaranteed keystone, the shuffle) never touch the run's random stream: they hash (seed, chapter*stride + rerolls
+// used, salt + position) through world.js mix(), so a reroll still shows a different offer and the rest of the stage's crits and drops stay put.
+export const SUPPLY = { picks: 1, keystones: 1, stride: 4, saltKeystone: 0x5e1100, saltShuffle: 0x5e1200 };
 // v2.1 어려움 (hp 1.35 -> 1.05, speed 1.08 -> 1): the good bot lost chapters 3-5 outright. Faster runners and barn rushes
 // were the wall more than HP. At hp 1.1 it still lost chapter 5 in 3 of seeds 1-20 (and 1 of 20 with coin 1); at 1.05 it
 // clears all five chapters in seeds 1-20, keeping about half its barn in chapters 3-5 (70-90 on 보통).
@@ -144,7 +158,11 @@ export const SYNERGY = Object.freeze({
   shatter: Object.freeze({ blast: 0.5 }),
 });
 // bossCap: one barrage removes at most this fraction of a boss's max HP in total.
-export const ULT = { range: 10, duration: 1.6, count: 12, dmg: 36, waveDmg: 7, evolutionDmg: 0.12,
+// 3.2.0 Lv29 (hero stage 6): the bombardment drops evolvedCount acorns over a patch of evolvedSpread (a share of splash) instead of
+// count over spread, with the same total damage (each acorn hits for count / evolvedCount of its old hit), so it covers more ground
+// and not more damage. evolutionStages: the 12% a stage on the hit stops at the Lv20 evolution.
+export const ULT = { range: 10, duration: 1.6, count: 12, dmg: 36, waveDmg: 7, evolutionDmg: 0.12, evolutionStages: 4,
+  evolvedStage: 6, evolvedCount: 16, spread: 0.7, evolvedSpread: 0.95,
   bossDamage: 0.35, bossCap: 0.15, targetCap: 0.3, splash: 1.6, knock: 0.8 };
 // kills[chapter-1] kill steps fill the gauge (endless uses the last entry). No refill while active.
 export const FEVER = { kills: Object.freeze([104, 98, 98, 110, 120, 125, 130, 135]), grace: 4, decay: 0.03, duration: 6, rate: 1.25, speed: 1.2, coins: 1 };

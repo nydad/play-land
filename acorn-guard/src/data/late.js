@@ -102,6 +102,17 @@ export const LIFT = Object.freeze({
 // returnBossSpeed (a visiting leader, any species that is not `still`; only the king beetle of 8 and 20 visits with one of those, and it has its own
 // entries). These are first-pass numbers: the final balance pass tunes them.
 export const LEADER_PACE = Object.freeze({ early: 1.3, late: 1.25, still: Object.freeze(['bear', 'kingbeetle']) });
+// 3.2.0 acts: stages 9-20 are four acts of three stages (chapters.js carries the title on every late stage; music.js gives each act its own
+// key and tempo; the briefing, the result screen and the continue card say it). An act is a story chapter, not a rule: nothing in the sim reads it.
+export const ACTS = Object.freeze([
+  Object.freeze({ id: 1, name: '깊어지는 겨울', from: 9, to: 11 }),
+  Object.freeze({ id: 2, name: '얼어붙은 길', from: 12, to: 14 }),
+  Object.freeze({ id: 3, name: '긴 밤', from: 15, to: 17 }),
+  Object.freeze({ id: 4, name: '마지막 겨울', from: 18, to: 20 }),
+]);
+// The act a story stage belongs to (stages 1-8 and endless: none), and its title as the screens write it: "2막 · 얼어붙은 길".
+export const actOf = stage => ACTS.find(act => stage >= act.from && stage <= act.to) ?? null;
+export const actTitle = stage => { const act = actOf(stage); return act ? act.id + '막 · ' + act.name : ''; };
 // The endless forest keeps the last authored stage's board, tuning and 48-wave replay (and its saves and records): it
 // opens after stage 20 but is stage 8's forest. With fewer stages (test forests) it is the last stage as before.
 export const endlessStage = stages => Math.min(stages, AUTHORED_STAGES);

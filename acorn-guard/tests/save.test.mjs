@@ -420,7 +420,8 @@ test('a completed campaign remains resumable until its last paid star receipt is
   const change={key:'dmg',before:100,after:120};
   save.run.starReceipts=[1,2].map(receipt=>({receipt,towerId:cp.towers[0].id,star:receipt,name:'새총',
     result:'dmg',reel:['dmg'],growth:change,effect:change,x:0,z:0,jackpot:receipt===2,refund:receipt===2?300:0}));
-  Object.assign(cp,{cleared:CHAPTERS.length,skippedCountdown:0,waveStart:null});
+  // 3.2.0: practiceSim(20) opens with the winter supply's pick pending; a campaign that was won took it.
+  Object.assign(cp,{cleared:CHAPTERS.length,skippedCountdown:0,waveStart:null,perks:{...cp.perks,pending:0}});
   delete cp.buildLeft;
   Object.assign(cp.wave,{latest:WAVES.flat().length,latestIndex:WAVES.at(-1).length-1,next:null,nextMod:null,nextChampions:[]});
   save.checkpoints.chapter=cp;

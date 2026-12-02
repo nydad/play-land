@@ -17,7 +17,7 @@ import {feverCues,jackpotFundsPurchase} from '../view/reward-cues.js';
 import {makeWaveHints,stageNotices} from './wave-hints.js';
 import {makeMap,makeWorld} from './world.js';
 import {makeTray,traySite} from './tray.js';
-import {makeScreens,stageProgress,currentEndless,eliteIntro} from './screens.js';
+import {makeScreens,stageProgress,currentEndless,eliteIntro,supplyOffer} from './screens.js';
 import {batchim,byRoad,matchup,road,roadNames} from './briefing.js';
 import {wayRow,forecastLoad,loadClass,FOLD_LOADS} from './forecast.js';
 import {loadSettings,saveSetting,makeMvpBook,PACES} from './share.js';
@@ -41,9 +41,9 @@ const shouts={50:'숲이 들썩여요!',100:'대단한 수비대예요!',200:'�
 const abilities={roar:'포효해요',charge:'돌진해요',burrow:'땅속에 숨어요',surface:'올라와요',dig:'땅을 파요',swoop:'내려와요',summon:'친구를 불러요',shell:'껍데기가 깨져요',takeoff:'날아올라요',slam:'내려쳐요',enrage:'빨라져요'};
 const phaseAbilities=new Set(['shell','takeoff','enrage']);
 const noticePriority={toast:1,intro:1,banner:2,ability:2,modifier:3,lucky:3,resist:4,boss:7,fever:5,jackpot:4,evolve:4,bite:6,ambush:6};
-// Controller evolutions at hero levels 5, 10, 15 and 20 (CONTRACT §20.17).
+// Controller evolutions at hero levels 5, 10, 15, 20, 25 and 29 (CONTRACT §20.17; 3.2.0 the last two).
 const improvements={aura:['응원 반경','m'],slow:['던지기 둔화','%'],targets:['던지기 대상','마리'],
-  flinch:['정예·보스 멈칫','초'],honey:['꿀단지 반경','m']};
+  flinch:['정예·보스 멈칫','초'],honey:['꿀단지 반경','m'],log:['통나무 너비','m'],ult:['폭격 도토리','개']};
 const shortNames={sling:'새총',cannon:'대포',trap:'낙엽 덫',fountain:'분수',hive:'벌집',shroom:'번개 버섯',mirror:'햇살 거울'};
 // A tower without a short name (a new family) is called by its data name.
 const towerName=f=>shortNames[f] ?? TOWERS[f]?.name ?? f;
@@ -823,7 +823,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     label(levelText,'Lv.'+h.level);bar(xpBar,h.xp/h.xpNext);
     const pending=live.perks.pending;
     visible(cardWait,pending>0 && !live.perks.offer);
-    if(pending) label(cardWait,'카드 '+pending+'장 대기');
+    if(pending) label(cardWait,supplyOffer(live) ? '겨울 보급 대기' : '카드 '+pending+'장 대기');
     const xpTitle='경험치 '+h.xp+' / '+h.xpNext;
     if(level.title!==xpTitle) level.title=xpTitle;
     visible(call,(w.canCall || live.phase==='build') && w.next!=null);

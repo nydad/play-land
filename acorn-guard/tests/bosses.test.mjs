@@ -381,10 +381,10 @@ test('마지막 질주: slows, freezes and stuns still act on the sprint, its ti
   // honey and the like: the sprint multiplies its own pace and the slow takes its share of that.
   addSlow(m, 0.5, 100);
   near(stepOf(c, e) / walk, LAST_STAND.mult * 0.5, 1e-6);
-  const left = m.standT;
+  const left = m.hud.standT;
   e.frozen = 1; const held = e.d; tick(c, 30);
   assert.equal(e.d, held, 'a frozen leader does not move');
-  near(left - m.standT, 0.5, 1e-6);
+  near(left - m.hud.standT, 0.5, 1e-6);
   e.stunned = 1; tick(c, 30); assert.equal(e.d, held);
   // Bosses are not under THREAT.maxSpeed (every animal is): at a stage's tripled pace the sprint is far above it, in metres a second.
   const fast = leader('boar', 9, 10); plain(fast.c); fast.c.data.TUNING.speedMul = ones.map(() => 3);

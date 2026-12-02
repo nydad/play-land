@@ -39,9 +39,9 @@ export function tickTimed(c, t, m, b, ab, speed) {
   if (st.t > ab.every) st.t = ab.every;
   st.t -= DT * speed;
   if (st.t > 1e-9) return;
-  st.t = fireTimed(c, t, m, b, ab) ? ab.every : RETRY;
+  st.t = fireTimed(c, t, b, ab) ? ab.every : RETRY;
 }
-function fireTimed(c, t, m, b, ab) {
+function fireTimed(c, t, b, ab) {
   switch (ab.id) {
     case 'shower': {
       // One pinecone for each body in reach (the nearest to the barn first, at most ab.max), no flight: it lands at once.
@@ -178,7 +178,7 @@ function touch(c, f) {
 // ---- 거대 덫 / 지뢰밭 (traps) ----
 // The flip's n-th pop is a giant trap: it tosses everything in its radius, hits `mul` times as hard, stuns an ordinary animal at
 // least `stun` s and turns a boss over `bare` s. Sets the payload; the caller widens the victims.
-export function giantTrap(c, q, om, ab, p) {
+export function giantTrap(om, ab, p) {
   const st = abState(om, ab);
   if (++st.n % ab.every !== 0) return false;
   p.dmg *= ab.mul; p.stun = Math.max(p.stun, ab.stun); p.bossBare = ab.bare;

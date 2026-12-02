@@ -1,6 +1,7 @@
 import { stageDigest } from './stage-digest.mjs';
 import { practiceSim } from '../src/game/practice.js';
-import { roadHealth, validFrontShare } from '../src/sim/waves.js';
+import { roadHealth } from '../src/sim/waves.js';
+import { validFrontShare } from '../src/data/waves.js';
 import { SNAPSHOTS, measurements, TARGETS, campaignMinutes, fullCampaignMinutes, lazyPass, carryPass, pressureLow, densityPass, barnPass, durationPass, mustClear, goodClearsOk, goodBarnOk, lateSummary } from './targets.mjs';
 import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, ACTS, actOf, actTitle, isLate, setOf } from '../src/data/late.js';
 import { existsSync } from 'node:fs';

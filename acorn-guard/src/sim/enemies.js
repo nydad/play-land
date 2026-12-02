@@ -59,8 +59,8 @@ export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)
     a.hp*mul*factor*(elite ? WAVE.eliteHp : 1)*TIERS[tier].hp;
   return hp*hpScale*(omen ? classHp(omen,type) : 1);
 }
-// Only a transformation inherits a road distance. Direct combat fixtures can also
-// place a body at a distance; the wave spawner releases all arrivals at distance zero.
+// A transformation, a split elite's litter and a fox's look-alikes start at a road distance; direct combat fixtures can also place a body at
+// one; the wave spawner releases all arrivals at distance zero.
 // plated (v3.1.6 갑옷 변종): wears the PLATED armour and health; the entity (and its spawn event) carries `plated` only then.
 // armor and pace (v3.1.4 burrow guards): extra armour on top of the species', and a speed factor kept on the private record.
 // decoy (v3.1.7 the frost fox's look-alikes): a boss body with no HUD, no bite and no bounty; the entity and its events carry `decoy` only then.
@@ -93,8 +93,8 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,lethal:null,clock:0,cut:0}, lastBy:'hero',lastTower:null, dead:false,
     species:a, route:c.paths.get(pathId), tierRow:TIERS[tier], hud:null, summonT:0, flanked:false,
     // v3.1.7 boss state: pher (ant king aura seconds left), hold (fox crouch seconds), curl (hedgehog king curled).
-    // v3.2.0 stand: the last stand (0 waiting, 1 bracing, 2 running, 3 spent) and standT the seconds left of the brace or the run.
-    pher:0, hold:0, curl:false, stand:0, standT:0,
+    // v3.2.0 stand: the last stand (0 waiting, 1 bracing, 2 running, 3 spent); the seconds left of the brace or the run are the HUD record's standT.
+    pher:0, hold:0, curl:false, stand:0,
     // v3.1.8: the elite affix (null: none), a barrier's hits left, a burrower's dig beat (or null) and the road distance a wanted body must
     // not pass (0: none).
     affix, barrier:0, dig:null, wanted:0 };
@@ -121,7 +121,7 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     c.emit('checkpoint',{kind:'wave'});
   }
   if (boss && !decoy) {
-    // stand and standT: the last stand (0 none, 1 bracing, 2 running; seconds left), road: the share of its road still ahead of it (the bar's race marker),
+    // stand and standT: the last stand (0 none, 1 bracing, 2 running; seconds left of the brace or the run), road: the share of its road still ahead of it (the bar's race marker),
     // roar: how many ordinary animals of its wave its roar quickens now (ROAR).
     const hud = { id:e.id,type,hp:e.hp,maxHp:e.maxHp,phase:0,stand:0,standT:0,road:1,roar:0 };
     m.hud = hud; c.s.bosses.push(hud); bossEvent(c,e,'intro',0);
@@ -160,9 +160,11 @@ export function releaseReinforcements(c,row,occupied,fieldLimit=WAVE.fieldLimit)
     }
   }
 }
+// The open roads an animal can walk (not the air lane), in the stage's order.
+export const groundRoads=c=>c.s.openPaths.filter(id=>!c.paths.get(id)?.air);
 // The flank comes out of the burrow of the next open ground road after the boss's own.
 function flank(c,e,a) {
-  const roads=c.s.openPaths.filter(id=>!c.paths.get(id)?.air), at=roads.indexOf(e.pathId);
+  const roads=groundRoads(c), at=roads.indexOf(e.pathId);
   if (roads.length<2) return;
   const pathId=roads[(at+1)%roads.length];
   bossEvent(c,e,'flank',0);
@@ -208,7 +210,7 @@ export function thresholds(c,e) {
 }
 // 개미왕 at half health: every open burrow sends `callCount` ants (the whole stage's mouths, not only its own).
 function queenCall(c,e,a) {
-  const roads=c.s.openPaths.filter(id=>!c.paths.get(id)?.air);
+  const roads=groundRoads(c);
   bossEvent(c,e,'call',0);
   for (const pathId of roads) queueReinforcements(c,e.wave,a.call,pathId,a.callCount);
   c.emit('queenCall',{by:e.id,enemy:a.call,count:a.callCount,pathIds:roads});
@@ -250,26 +252,27 @@ export function reveal(c) {
   }
 }
 // 마지막 질주 (v3.2.0, constants.js LAST_STAND): the first time a leader's health is at or below `at` of its maximum it braces for `brace` s (speed
-// 0: the view marks the road ahead), then runs for `run` s at `mult` times its pace. m.stand: 0 waiting, 1 bracing, 2 running, 3 spent; m.standT the
-// seconds left of the brace or the run; the HUD record shows both (hud.stand, hud.standT) for the bar and the view. Returns the leader's speed multiplier
+// 0: the view marks the road ahead), then runs for `run` s at `mult` times its pace. m.stand: 0 waiting, 1 bracing, 2 running, 3 spent (the HUD
+// record's stand maps spent to 0); hud.standT is the one clock, the seconds left of the brace or the run, for the bar and the view. Returns the leader's speed multiplier
 // for the tick: `boost` (what its own ability gives: charge, curl, hunt, enrage), 0 while it braces, and `mult` when that is more than `boost` while
 // it runs (the two never stack). The bear (LAST_STAND.except) and a look-alike (no HUD) never stand. Everything is a function of the tick: no draw.
 function lastStand(c,e,m,boost) {
+  const hud=m.hud;
   if (m.stand===0) {
     if (!(e.hp>0) || e.hp>e.maxHp*LAST_STAND.at+1e-9 || LAST_STAND.except.includes(e.type)) return boost;
-    m.stand=1; m.standT=m.hud.standT=LAST_STAND.brace; m.hud.stand=1;
+    m.stand=1; hud.standT=LAST_STAND.brace; hud.stand=1;
     bossEvent(c,e,'brace',0);
     return 0;
   }
   if (m.stand===3) return boost;
-  m.hud.standT=m.standT=dec(m.standT,DT);
+  hud.standT=dec(hud.standT,DT);
   if (m.stand===1) {
-    if (m.standT) return 0;
-    m.stand=2; m.standT=m.hud.standT=LAST_STAND.run; m.hud.stand=2;
+    if (hud.standT) return 0;
+    m.stand=2; hud.standT=LAST_STAND.run; hud.stand=2;
     bossEvent(c,e,'sprint',0);
     return Math.max(boost,LAST_STAND.mult);
   }
-  if (!m.standT) { m.stand=3; m.hud.stand=0; return boost; }
+  if (!hud.standT) { m.stand=3; hud.stand=0; return boost; }
   return Math.max(boost,LAST_STAND.mult);
 }
 // The waves that have a leader alive on the road this tick (the roar, ROAR), how many ordinary animals each roars, and the wave of each HUD record's
@@ -325,8 +328,7 @@ export function moveEnemies(c) {
       if (healing) e.hp=Math.min(e.maxHp,e.hp+e.maxHp*TIER_TRAIT.regen*DT);
       e.healing=healing;
     } else if (trait==='shadow') {
-      const blur=blurredAt(e.id,e.spawnT);
-      if (blur!==e.blur) e.blur=blur;
+      e.blur=blurredAt(e.id,e.spawnT);
     }
     // 3.2.0 녹는 길: an animal (not a leader, and not a purple one, which has its own faster mending) not hit for TILT.meltAfter s heals `melt`
     // of its health a second, the red-tier path (a venom tick is not a hit). The wave's rule is read below, so the test comes after it.
@@ -580,7 +582,7 @@ function owl(c,e,hud,a,m) {
     if (!m.huntWait && !(m.charge>0)) { m.charge=a.huntDur; m.huntWait=a.huntEvery; bossEvent(c,e,'hunt',0); e.abilityT=a.huntDur; }
   }
   const high=m.charge>0;
-  if (high!==!!e.high && (high || e.high)) e.high=high;
+  if (high!==!!e.high) e.high=high;
   const lift=FLIGHT.height*(high ? 1.9 : 1), gap=lift-e.y;
   if (gap) e.y=Math.abs(gap)<1e-3 ? lift : e.y+gap*Math.min(1,DT*5);
 }

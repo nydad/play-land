@@ -7,11 +7,14 @@ import { newId, addMoney, bump, coverage, dist2, walkable, dec, random, reachOf,
 import { canStar, giveStar, spendCheap, starUps, towerRolls, symbolOf, strengthOf, starPool, starBonus, spinStar } from './luck.js';
 import { starLine } from '../data/text.js';
 import { ABILITIES, AWAKEN_AT, abilityFor, awakenInfo } from '../data/abilities.js';
-import { ENEMIES, PLATED, platedCount } from '../data/enemies.js';
+import { ENEMIES, platedWeight } from '../data/enemies.js';
 import { enemyHp } from './enemies.js';
 import { groupCount, firstGlobal } from './waves.js';
 import { threatsOf } from './roles.js';
 import { mergeAt, rankOpening, lengthInRange, measurePlacement } from './world.js';
+
+// A fixture's own ability table wins over the shipped one.
+const abilityTable=c=>c.data.ABILITIES ?? ABILITIES;
 
 export function price(c,t) { return t.level < 5 ? Math.round(levelCost(t.type,t.level+1)*c.discount) : 0; }
 // What the next level still costs after the pad payment (0 at Lv5).
@@ -38,7 +41,7 @@ function forecastGroup(c,g,index) {
   const mod=next ? w.nextMod : c.waveById?.get(index)?.mod;
   const lane=next ? w.nextSurge : index===w.latest ? w.surge : null;
   const count=groupCount(c,g,mod,c.s.chapter,lane);
-  const hp=enemyHp(c,g.enemy,g.path,index,g.elite,mod,g.hpScale)*(count+platedCount(g,count)*(PLATED.hp-1));
+  const hp=enemyHp(c,g.enemy,g.path,index,g.elite,mod,g.hpScale)*platedWeight(g,count);
   rows.set(g,hp);
   return hp;
 }
@@ -55,7 +58,7 @@ const rangeOf=(c,family,range,reach)=>stat(c,family,'range',range??0)*reach;
 // its numbers as `ability` (null before), and the rows that change a plain number (bees, chains, pop radius, heat speed) do it here.
 export function model(c, family, level, key, stars=0, reach=1, ups=undefined, nextSteps=0, bought=0) {
   const f = TOWERS[family], branch = level >= 4 ? f.branches[key] : null;
-  const ab = bought>=AWAKEN_AT[0] ? abilityFor(c.data.ABILITIES ?? ABILITIES, branch?.id, bought) : null;
+  const ab = bought>=AWAKEN_AT[0] ? abilityFor(abilityTable(c), branch?.id, bought) : null;
   const b = branch ? branch.levels[level-4] : f.levels[level-1];
   const get = (key,base) => stat(c,family,key,base);
   const up = starBonus(ups);
@@ -256,7 +259,7 @@ function applySpin(c,t,p,cost,levelUp) {
     effect:result==='refund' ? null : change(result),amount:result==='refund' ? refund : strengthOf(roll)*STAR.bonus[result]};
   // 3.1.5: the star that awakens the tower (★5, ★8) says so on its card.
   if (after.ability && after.ability.tier!==before.ability?.tier) {
-    const info=awakenInfo(t.branchId,receipt.star,c.data.ABILITIES ?? ABILITIES);
+    const info=awakenInfo(t.branchId,receipt.star,abilityTable(c));
     receipt.awaken={tier:info.tier,id:info.id,name:info.name,text:info.text};
   }
   pending.push(receipt); c.settleBoard();
@@ -601,7 +604,7 @@ function previewBranch(c,t,key,branch,cost) {
   const roles=towerRoles(t.type,4,key), base=towerMemory(c,t).base;
   const before=towerForecast(c,t,base,'now'), total=towerForecast(c,t,b,key);
   // 3.1.5: what the branch awakens at ★5 (the branch card says so before it is picked).
-  const wake=awakenInfo(branch.id,0,c.data.ABILITIES ?? ABILITIES);
+  const wake=awakenInfo(branch.id,0,abilityTable(c));
   const row={ key,id:branch.id,name:branch.name,desc:branch.desc,cost,awaken:wake && { name:wake.name,at:wake.next },
     range,targets,shots,chains:b.chains,beams:b.beam?.beams??0,splash,air:b.air,traps:b.traps,dtype:b.dtype,
     dps,dpsNote,utility,dpsTotal:dpsTotal===null?null:Math.round(dpsTotal*10)/10,
@@ -671,7 +674,7 @@ function starInfo(c,t,p) {
     starLine:starLine(bonus,rolls.filter(roll=>symbolOf(roll)==='refund').length),
     // 3.1.5 awakening: { id, name, tier (0: not yet), text, next (the star count that unlocks the next tier), nextName, nextText } for a
     // tower with a branch (Lv4+); null before it.
-    awaken:t.branchId ? awakenInfo(t.branchId,ups.length,c.data.ABILITIES ?? ABILITIES) : null };
+    awaken:t.branchId ? awakenInfo(t.branchId,ups.length,abilityTable(c)) : null };
 }
 // What the next level buys: absolute values, gains, and the marginal damage per 100 acorns spent
 // (compare with buildOptions().perHundred of a new Lv1 tower).

@@ -1,6 +1,6 @@
 import { ENEMIES, PLATED, flies } from '../data/enemies.js';
 import { AFFIX, AMBUSH, SALT, SURPRISE_FROM, WANTED, affixesFor } from '../data/omens.js';
-import { enemyHp } from './enemies.js';
+import { enemyHp, groundRoads } from './enemies.js';
 import { mix } from './world.js';
 import { firstGlobal, lastIndex, waveSpec } from './waves.js';
 
@@ -44,7 +44,7 @@ export function crownTags(c,index,plan) {
 //   at     AMBUSH.from..to of the schedule's length (hash), no sooner than AMBUSH.min s; the telegraph comes AMBUSH.warn s before
 export function planAmbush(c,index,groups,mod,schedule) {
   if (!ambushAt(c,index)) return null;
-  const roads=c.s.openPaths.filter(id=>!c.paths.get(id)?.air && c.mouthIds.has(id)).sort();
+  const roads=groundRoads(c).filter(id=>c.mouthIds.has(id)).sort();
   if (!roads.length) return null;
   const price=slot=>enemyHp(c,slot.enemy,slot.path,index,slot.elite,mod,slot.hpScale)*(slot.plated?PLATED.hp:1);
   const byRoad=new Map(), species=new Map();
@@ -55,7 +55,7 @@ export function planAmbush(c,index,groups,mod,schedule) {
     total+=hp; span=Math.max(span,slot.at);
     byRoad.set(slot.path,(byRoad.get(slot.path)??0)+hp);
     if (slot.elite || slot.plated || slot.enemy==='weasel' || ENEMIES[slot.enemy].boss || flies(slot.enemy) || c.paths.get(slot.path).air ||
-        g?.pack || g?.guard || g?.escort) continue;
+        g?.pack || g?.escort) continue;
     const row=species.get(slot.enemy) ?? species.set(slot.enemy,{type:slot.enemy,hp:0,slots:[]}).get(slot.enemy);
     row.hp+=hp; row.slots.push(slot);
   }

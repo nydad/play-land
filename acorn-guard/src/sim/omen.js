@@ -20,7 +20,7 @@ function firstOf(waves, chapter) {
   return prefix[chapter - 1] ?? 1;
 }
 // The zero-based index of global wave `wave` inside the stage being played (negative before it), or the latest started wave's when omitted.
-export function localWave(c, wave) {
+function localWave(c, wave) {
   if (wave === undefined) return c.s.wave?.latestIndex ?? -1;
   return c.data.WAVES ? wave - firstOf(c.data.WAVES, c.s.chapter) : -1;
 }

@@ -93,7 +93,7 @@ const slowFor=(e,amount)=>e.boss?amount*STATUS.bossSlow:amount;
 // m.stopT counts the stop's elapsed seconds in moveEnemies (not the tick counter, which saturates).
 // v2.1 blue tier: freezes and stuns last TIER_TRAIT.frostResist as long (slows are cut where they apply); v3.1.6 silver: half as long.
 // v3.1.8 얼음 길: on top of it, the stage's omen cuts an animal's freezes and stuns too (a boss has its own rules).
-export const frostResist=(e,c)=>frostResistOf(TIERS[e.tier??0].trait)*(c && !e.boss ? omenFx(c,e.wave)?.frost ?? 1 : 1);
+export const frostResist=(e,c)=>frostResistOf(TIERS[e.tier??0].trait)*(e.boss ? 1 : omenFx(c,e.wave)?.frost ?? 1);
 export function stopFor(c,e,m,duration) {
   if ((!e.frozen && !e.stunned) || !Number.isFinite(m.stopT)) m.stopT=0;
   return Math.max(0,duration-m.stopT);
@@ -110,7 +110,10 @@ function bossKnockAllowance(c,m) {
 // Still resting from a freeze or a stun (D3). 3.2.0: the rest after the ice sheet's own short freeze (빙결 지대 II) is the sheet's alone
 // (`sheetStop`, awaken.js touch): it keeps the sheet from freezing again at once, but it never blocks the pulse's longer freeze or a stun,
 // so ★8 freezes at least as much as ★5.
-const restless=m=>m.controlImmune>0 && !m.sheetStop;
+const resting=m=>m.controlImmune>0 && !m.sheetStop;
+// A freeze or a stun lands: the event first, then the longer of the time it holds and the new one; the ice sheet's own rest (sheetStop) is over.
+const freezeFor=(c,e,m,time)=>{ if (!e.frozen) status(c,e,'frozen',true); e.frozen=Math.max(e.frozen,time); m.sheetStop=false; };
+const stunFor=(c,e,m,time)=>{ if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); m.sheetStop=false; };
 const ARMORED=['armored'];
 export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.dtype==='beam') {
   if (e.hp<=0) return;
@@ -204,9 +207,9 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // staggered freeze fountains or coils cannot hold an animal in place.
   if (p.freeze) {
     if (e.boss) { addSlow(m,STATUS.bossFreeze,p.freeze); e.slow=Math.max(e.slow,STATUS.bossFreeze); }
-    else if (e.frozen || !restless(m)) {
+    else if (e.frozen || !resting(m)) {
       const time=stopFor(c,e,m,p.freeze*frostResist(e,c));
-      if (time>0) { if (!e.frozen) status(c,e,'frozen',true); e.frozen=Math.max(e.frozen,time); m.sheetStop=false; }
+      if (time>0) freezeFor(c,e,m,time);
     }
   }
   // Hero throws stagger (bosses take half) and, once evolved, make crowned animals flinch.
@@ -215,14 +218,14 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     addSlow(m,amount,p.staggerT); e.slow=Math.max(e.slow,amount);
   }
   // The evolved flinch is a 0.4 s stop after resistance (bosses are not reduced), 4 s per target.
-  if (p.flinch && (e.elite || e.boss) && !m.flinch && (e.stunned || !restless(m))) {
+  if (p.flinch && (e.elite || e.boss) && !m.flinch && (e.stunned || !resting(m))) {
     const time=stopFor(c,e,m,p.flinch);
-    if (time>0) { if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); m.flinch=HERO.flinchCooldown; m.sheetStop=false; }
+    if (time>0) { stunFor(c,e,m,time); m.flinch=HERO.flinchCooldown; }
   }
-  if (p.stun && (e.stunned || !restless(m))) {
+  if (p.stun && (e.stunned || !resting(m))) {
     // bossStun (the awakened coil, 3.1.5): a boss is stunned that long instead of the reduced share.
     const time=stopFor(c,e,m,(e.boss && p.bossStun ? p.bossStun : p.stun*(e.boss?STATUS.bossControl:1))*frostResist(e,c));
-    if (time>0) { if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); m.sheetStop=false; }
+    if (time>0) stunFor(c,e,m,time);
   }
   if (p.mark) { m.markValue=m.mark?Math.max(m.markValue,p.mark):p.mark; m.mark=R.markTime; }
   // v2.1 flip trap: turned over, the animal's armour counts nothing for `bare` s (bosses TRAP.bossBare of it).
@@ -562,8 +565,8 @@ export function traps(c) {
     const owner=c.towerById.get(q.owner);
     if (!owner) continue;
     const om=towerMemory(c,owner), b=om.base, p=towerPayload(c,owner,b), ab=b.ability;
-    // 3.1.5: the awakened flip's every n-th pop is a giant trap (sim/awaken.js giantTrap sets the payload and the radius).
-    const giant=ab!==null && ab.id==='giantTrap' && giantTrap(c,q,om,ab,p);
+    // 3.1.5: the awakened flip's every n-th pop is a giant trap (sim/awaken.js giantTrap sets the payload; the radius is widened here).
+    const giant=ab!==null && ab.id==='giantTrap' && giantTrap(om,ab,p);
     if (q.mines && ab!==null && ab.id==='minefield') p.dmg*=ab.mul;
     const radius=giant ? Math.max(TRAP.trigger,ab.r) : b.pop;
     const victims=giant || b.pop>0 ? c.grid.near(q.x,q.z,Math.max(TRAP.trigger,radius),c.area).filter(e=>e.hp>0 && !e.flying) : [front];

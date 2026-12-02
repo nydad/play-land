@@ -156,6 +156,8 @@ export const squadShare = stage => risingShare(stage, SQUADS);
 // How many of a group's `count` bodies are plated (a count modifier scales the authored number), and whether body `j` of `count` is
 // one of them: Bresenham spacing, so the armoured ones are spread through the file instead of coming last.
 export const platedCount = (g, count) => g.plated ? Math.min(count, Math.round(g.plated * count / g.count)) : 0;
+// The health of an expanded group in bodies' worth: its `count` plus the plated share's extra (PLATED.hp times the health each).
+export const platedWeight = (g, count) => count + platedCount(g, count) * (PLATED.hp - 1);
 export const isPlated = (j, count, plated) => plated > 0 && Math.floor((j + 1) * plated / count + 1e-9) > Math.floor(j * plated / count + 1e-9);
 
 // Small ordinary bodies stay within one contemporary cannon shell. Stars, armour and bosses

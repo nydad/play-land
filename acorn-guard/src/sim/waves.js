@@ -1,4 +1,4 @@
-import { ENEMIES, FODDER, TRANSFORMS, PLATED, flies, platedCount, isPlated, crownable } from '../data/enemies.js';
+import { ENEMIES, FODDER, TRANSFORMS, flies, platedCount, platedWeight, isPlated, crownable } from '../data/enemies.js';
 import { validFrontShare } from '../data/waves.js';
 import { BURROW_GROWTH, grownAt, growthEscorts } from '../data/burrows.js';
 import { TOWER_ORDER } from '../data/towers.js';
@@ -36,7 +36,7 @@ function endlessSpec(c,k) {
   const groups=wave.groups.filter(g=>!g.escort);
   groups.push(...growthEscorts(last+1,local).filter(g=>c.mouthIds.has(g.path)));
   // A crowned pack keeps its authored count, like a boss (v2.1).
-  return {groups:groups.map(g=>ENEMIES[g.enemy].boss || g.pack || g.guard ? {...g} :
+  return {groups:groups.map(g=>ENEMIES[g.enemy].boss || g.pack ? {...g} :
     {...g,count:Math.max(1,Math.round(g.count*count)),interval:g.interval*gap}),...(wave.crunch && {crunch:wave.crunch})};
 }
 function randomSpec(c,k) {
@@ -128,12 +128,10 @@ export function roadHealth(c,index,groups,mod=null,lane=null) {
     const hp=enemyHp(c,g.enemy,g.path,index,g.elite,mod,g.hpScale)+
       (into ? ENEMIES[g.enemy].ability.children*enemyHp(c,into,g.path,index,false,mod) : 0);
     // v3.1.6: the plated bodies of a file carry PLATED.hp times the health.
-    totals[g.path]=(totals[g.path]??0)+(count+platedCount(g,count)*(PLATED.hp-1))*hp;
+    totals[g.path]=(totals[g.path]??0)+platedWeight(g,count)*hp;
   }
   return totals;
 }
-// (the rule itself is in data/waves.js, where the wave balance checks it too)
-export { validFrontShare };
 function crownBudget(c,index,wave,mod,lane) {
   const hp=roadHealth(c,index,wave.groups,mod,lane);
   const firstRoad=id=>id==='N' || id==='W';

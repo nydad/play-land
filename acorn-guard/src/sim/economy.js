@@ -123,9 +123,9 @@ function splitUp(c,e,m) {
 // 현상수배: WANTED.purse times a crate's normal purse as an acorn rain around the hero, and every hero skill ready (a big crate's ult prize).
 // Deterministic: no slot roll, and the amount is a function of the wave and the stage alone.
 function wantedPayout(c,e) {
-  const s=c.s, amount=Math.max(1,Math.round(cratePurse(c,e.wave)*WANTED.purse));
+  const amount=Math.max(1,Math.round(cratePurse(c,e.wave)*WANTED.purse));
   pourAcorns(c,amount,true);
-  for (const [field,ready] of SKILL_COOLDOWNS) if (s.hero[field]>0) { s.hero[field]=0; c.emit(ready,{}); }
+  readySkills(c);
   c.emit('wantedKill',{id:e.id,x:e.x,z:e.z,amount});
 }
 export function leaks(c) {
@@ -308,6 +308,10 @@ function pourAcorns(c,total,rain) {
   for (let i=0;i<n;i++) scatter(c,Math.floor(total/n)+Number(i<total%n),false);
 }
 const SKILL_COOLDOWNS=[['honeyCd','honeyReady'],['rallyCd','rallyReady'],['logCd','logReady']];
+// Every hero skill that is cooling down is ready now (a big crate's ult prize, and 현상수배's payout).
+function readySkills(c) {
+  for (const [field,ready] of SKILL_COOLDOWNS) if (c.s.hero[field]>0) { c.s.hero[field]=0; c.emit(ready,{}); }
+}
 // Opens the slot: draws tier and symbol (luck.js rollSlot), pays it at once and tells the UI what the reels land on.
 // prizes: what really arrived, [{kind,amount}] (a capped buff pays only its remaining room).
 function openCrate(c,q) {
@@ -325,7 +329,7 @@ function openCrate(c,q) {
       prizes.push({kind:'ult',amount:1});
       // A big one readies every hero skill too.
       if (mul>1) {
-        for (const [field,ready] of SKILL_COOLDOWNS) if (s.hero[field]>0) { s.hero[field]=0; c.emit(ready,{}); }
+        readySkills(c);
         prizes.push({kind:'skills',amount:1});
       }
       break;

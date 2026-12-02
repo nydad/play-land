@@ -143,7 +143,7 @@ export function refresh(c) {
 // 3.2.0: where a card is drawn from. A keystone card is its own group (PERK_RULE.weights.keystone) and is offered from stage
 // PERK_RULE.keystoneFrom on; every other card keeps its rarity group in every stage, so stages 1-8 draw exactly as before.
 const groupOf = p => p.keystone ? 'keystone' : p.rarity;
-export const keystoneOpen = chapter => chapter >= R.keystoneFrom;
+const keystoneOpen = chapter => chapter >= R.keystoneFrom;
 // The `n` tower families this board has put the most acorns into (ties: the family order of TOWER_ORDER), the bot's and the practice
 // garrison's idea of "its build". A pure function of the towers, so the choice it drives is deterministic.
 export function topFamilies(towers, n=2) {
@@ -213,10 +213,11 @@ function offer(c) {
 // SUPPLY.picks free card picks through the saved pending counter: no new field. It is derived from where the game is, not remembered:
 // the checkpoint taken at that opening already holds the pick, and one taken after the pick (rememberCards) holds the pick made, so a
 // reload of either never grants it again, while a stage-clear checkpoint (cleared) enters the next stage through chapter() once more
-// and grants exactly the stage that opens. Stages 1-8 and endless never call it with a grant.
+// and grants exactly the stage that opens. Stages 1-8 and endless never call it with a grant. chapter() calls it right after it makes the
+// stage's wave record (no wave started yet), so it is supplyOpening that decides.
 export function grantSupply(c) {
   const s=c.s, p=s.perks;
-  if (s.mode!=='story' || !isLate(s.chapter) || s.chapter>c.data.CHAPTERS.length || !SUPPLY.picks) return false;
+  if (!supplyOpening(c) || !SUPPLY.picks) return false;
   bump(p,'pending',SUPPLY.picks);
   // The pick is due at once: this stage's opening boundary (the wave before its first), never later than a pick still waiting.
   p.nextBoundary=Math.min(p.nextBoundary??0,firstGlobal(c)-1);
@@ -261,13 +262,17 @@ export function levels(c) {
   const final=s.phase==='chapterClear' && s.chapter===c.data.CHAPTERS.length;
   if (quiet && (final || boundary>=(p.nextBoundary??0))) {
     p.nextBoundary=boundary;
-    c.s.suspended = { phase: c.s.phase, phaseT: c.s.phaseT };
-    c.phase('perk'); offer(c); c.cardsChanged=true;
+    openOffer(c);
   }
 }
+// The offer opens: the phase it leaves is kept in c.s.suspended (pick gives it back), the 'perk' phase starts and the hand is dealt.
+function openOffer(c) {
+  c.s.suspended = { phase: c.s.phase, phaseT: c.s.phaseT };
+  c.phase('perk'); offer(c); c.cardsChanged=true;
+}
 // 3.2.0 openPerks: from stage 7 on the waves never pause, so levels() finds no quiet phase and a card earned mid-stage would wait for the
-// clear. The command asks for the offer at once, in the wave phase: the same state levels() builds at a quiet phase (the 'perk' phase, the
-// phase it left in c.s.suspended, the offer, the boundary mark), so pickPerk / reroll give the game back exactly as from a countdown, with
+// clear. The command asks for the offer at once, in the wave phase: the same state levels() builds at a quiet phase (openOffer: the 'perk' phase,
+// the phase it left in c.s.suspended, the offer; and the boundary mark set here), so pickPerk / reroll give the game back exactly as from a countdown, with
 // the wave's phaseT and every clock where they stood (a frozen phase runs no tick). Allowed in the wave phase only (an offer already up
 // means the 'perk' phase, so it is refused as 'phase' too) and only with a pick pending (else 'noPick').
 // The offer is remembered by the caller (index.js saveEarnedCards -> rememberCards) like any other, so a reload keeps the same hand.
@@ -276,8 +281,7 @@ export function openPerks(c) {
   if (s.phase !== 'wave' || p.offer) return 'phase';
   if (!p.pending) return 'noPick';
   p.nextBoundary = s.wave.latest;
-  s.suspended = { phase: s.phase, phaseT: s.phaseT };
-  c.phase('perk'); offer(c); c.cardsChanged = true;
+  openOffer(c);
 }
 export function pick(c, cmd) {
   const p = c.s.perks;
@@ -323,7 +327,7 @@ const SPECIAL_TEXT = {
   doubleShot: n => Math.round(Math.min(R.maxDouble, n * R.doubleShot) * 100) + '% 확률로 한 발 더',
 };
 // Stats a mul under 1 improves (a lower price, wait or damage taken): their minus sign is the card's gain.
-export const LOWER_IS_BETTER = new Set(['upgradeCost', 'honeyCd', 'rallyCd', 'barnDamage']);
+const LOWER_IS_BETTER = new Set(['upgradeCost', 'honeyCd', 'rallyCd', 'barnDamage']);
 const signed = (n, unit) => (n >= 0 ? '+' : '−') + Number(Math.abs(n).toFixed(1)) + unit;
 function combined(e, stacks, out) {
   if (e.kind === 'multi') { for (const child of e.effects) combined(child, stacks, out); return; }

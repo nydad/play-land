@@ -272,6 +272,12 @@ export const effects = {
   error: s => tune(s, [62, 60], 0.11, { dur: 0.115, gain: 0.085 }),
   rustle: s => s.noise(1150, 0.09, 0.055, { to: 460, attack: 0.019 }),
   drip: s => s.tone(420, 0.07, 0.033, { to: 640 }),
+  // 3.2.0 the ember patch: three tiny dry ticks of noise, quiet (the burn is a texture under the fight, not a hit).
+  crackle(s) {
+    s.noise(2700, 0.02, 0.04, { to: 1500, q: 2 });
+    s.noise(1900, 0.016, 0.03, { at: 0.034, to: 1100, q: 2 });
+    s.noise(3200, 0.013, 0.026, { at: 0.075, to: 1800, q: 2 });
+  },
   heal: s => s.tone(622, 0.13, 0.03, { to: 830, attack: 0.022 }),
   transform(s) { wing(s); tune(s, [74, 78], 0.078, { gain: 0.064 }); },
   steal: s => tune(s, [78, 72], 0.05, { dur: 0.11, gain: 0.064 }),

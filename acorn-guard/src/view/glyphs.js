@@ -12,9 +12,10 @@ export const GLYPH = { font: 64, cell: 92, stroke: 11, columns: 12, rows: 6 };
 const OUTLINE_COLOR = [0x33 / 255, 0x23 / 255, 0x33 / 255];
 const FACE = '"Jua", "Malgun Gothic", sans-serif';
 // Everything the game prints in a number label. Glyphs outside this list are added the first time they are seen.
-const PRELOAD = '0123456789.+-×−!: Lv치명감전깨짐방어↓약점곳간★▼\u{1F6E1}';
+// 3.2.0: 불씨 (the ember's number) joins them, and ⊘ replaces ▼ (that one pointed down like 방어↓).
+const PRELOAD = '0123456789.+-×−!: Lv치명감전깨짐방어↓약점곳간불씨★⊘\u{1F6E1}';
 // Shapes are drawn as paths, not text: they look the same on every device and never depend on an emoji font.
-const SHAPES = { '★': 0.9, '▼': 0.8, '\u{1F6E1}': 0.78 };
+const SHAPES = { '★': 0.9, '⊘': 0.82, '\u{1F6E1}': 0.78 };
 const SKIP = '︎️';
 
 function shapePath(pen, ch, x, y, em) {
@@ -25,8 +26,22 @@ function shapePath(pen, ch, x, y, em) {
       const r = i % 2 ? inner : outer, a = -Math.PI / 2 + i * Math.PI / 5;
       pen[i ? 'lineTo' : 'moveTo'](x + r * Math.cos(a), y + 0.04 * em + r * Math.sin(a));
     }
-  } else if (ch === '▼') {
-    pen.moveTo(x - 0.33 * em, y - 0.2 * em); pen.lineTo(x + 0.33 * em, y - 0.2 * em); pen.lineTo(x, y + 0.3 * em);
+  } else if (ch === '⊘') {
+    // A ring with a slash: this kind of attack barely works on that body. The outer ring and the slash wind one way, the inner ring the
+    // other, so the ring is hollow and the slash crosses the hole. Only moveTo / lineTo / closePath: no arc, so a stub canvas can paint it.
+    const outer = 0.36 * em, inner = 0.22 * em, steps = 20, slash = 0.07 * em, reach = outer * 0.95, d = Math.SQRT1_2;
+    for (let i = 0; i < steps; i++) {
+      const a = i * 2 * Math.PI / steps;
+      pen[i ? 'lineTo' : 'moveTo'](x + outer * Math.cos(a), y + outer * Math.sin(a));
+    }
+    pen.closePath();
+    for (let i = 0; i < steps; i++) {
+      const a = -i * 2 * Math.PI / steps;
+      pen[i ? 'lineTo' : 'moveTo'](x + inner * Math.cos(a), y + inner * Math.sin(a));
+    }
+    pen.closePath();
+    pen.moveTo(x - d * (reach - slash), y - d * (reach + slash)); pen.lineTo(x + d * (reach + slash), y + d * (reach - slash));
+    pen.lineTo(x + d * (reach - slash), y + d * (reach + slash)); pen.lineTo(x - d * (reach + slash), y - d * (reach - slash));
   } else {
     // A heart-less little shield: flat top, straight sides, a pointed bottom.
     pen.moveTo(x - 0.3 * em, y - 0.32 * em); pen.lineTo(x + 0.3 * em, y - 0.32 * em); pen.lineTo(x + 0.3 * em, y + 0.04 * em);

@@ -78,8 +78,8 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     ...(plated && { plated:true }),...(TIERS[tier].trait==='shadow' && { blur:false }),...(decoy && { decoy:true }),
     ...(affix && { affix }),...(wanted && { wanted:true }) };
   const m = { segment:0, lateral, bossPace:boss ? (visitingBoss(c,wave) ? c.data.TUNING.returnBossSpeed?.[c.s.chapter-1] : c.data.TUNING.finaleBossSpeed?.[c.s.chapter]?.[type]) ?? 1 : 1, pace, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
-    reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, stopT:0, flinch:0, knockLog:[],
-    pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,clock:0,cut:0}, lastBy:'hero',lastTower:null, dead:false,
+    reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, sheetStop:false, stopT:0, flinch:0, knockLog:[],
+    pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,lethal:null,clock:0,cut:0}, lastBy:'hero',lastTower:null, dead:false,
     species:a, route:c.paths.get(pathId), tierRow:TIERS[tier], hud:null, summonT:0, flanked:false,
     // v3.1.7 boss state: pher (ant king aura seconds left), hold (fox crouch seconds), curl (hedgehog king curled).
     pher:0, hold:0, curl:false,

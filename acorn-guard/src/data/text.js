@@ -57,6 +57,8 @@ export const SURPRISE = {
   wantedKill: amount => ['현상수배 처치! 도토리 +' + amount, '도토리 비가 내려요 · 대장 기술이 모두 준비됐어요'],
   wantedLost: ['현상수배가 달아났어요', '이제는 평범한 정예예요 · 다음엔 더 일찍 잡아요'],
   split: ['졸개가 튀어나왔어요!', '분열 정예가 쓰러지면서 졸개 3마리를 남겼어요'],
+  // 3.2.0: the first ember patch of a run (박격포 불씨 포탄): it is the player's own fire, not a warning.
+  ember: ['불씨 포탄: 내 박격포가 떨어뜨린 불이에요', '들어선 동물이 타요 · 내 초소와 대장은 안 다쳐요'],
 };
 export const SKILL_BRIEF = {
   rally: r => `모든 초소가 ${r.time}초 동안 ${Math.round(r.rate * 100)}% 빨리 쏘고, 멈춘 초소가 깨어나요`,

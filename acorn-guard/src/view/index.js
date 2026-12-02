@@ -22,6 +22,7 @@ import { Village, RALLY_TINT, RALLY_LIGHT } from './village.js';
 import { DisableBook, lookOf } from './disable-looks.js';
 import { DisableMarks } from './disable-marks.js';
 import { AwakenFx } from './awaken-fx.js';
+import { hitStyle, isBurn, synOf } from './number-style.js';
 import { AWAKEN_AT, awakenTier } from '../data/abilities.js';
 import { AFFIXES, WANTED } from '../data/omens.js';
 import { Numbers } from './numbers.js';
@@ -35,6 +36,7 @@ function findId(list, id) {
   for (const row of list) if (row.id === id) return row;
 }
 // Hero controller stages 1–4 (levels 5/10/15/20, §20.17): each wears its own glow.
+const NO_FIELDS = [];
 const STAGE_COLORS = [0xffffff, 0x8fe3ff, 0xa8f07a, 0xffa94d, 0xffd23f];
 const HONEY = 0xf2a62a, HONEY_DARK = 0xb8661c, HONEY_LIGHT = 0xffe29a;
 // The ring a boss's ability throws (view/feel.js SHAKING_ABILITIES): the roar's peach, the ant king's call, then the colour of each
@@ -82,7 +84,8 @@ export function createView(canvas, options = {}) {
   const village = new Village(assets, batches, terrain, fx, enemies, disableMarks),
     numbers = new Numbers(canvas, camera, calm);
   // 3.1.5 awakened towers: the cue of each ability and its ground patches (embers, ice sheets).
-  const awaken = new AwakenFx(fx, terrain, enemies);
+  const awaken = new AwakenFx(fx, terrain, enemies, numbers);
+  enemies.fire = awaken;
   items.raised = village.raised;
   function wheel(e) {
     if (camera.overview || e.ctrlKey || !e.deltaY) return;
@@ -449,10 +452,11 @@ export function createView(canvas, options = {}) {
           (e.x-blast.x)**2+(e.z-blast.z)**2 <= (blast.r+(enemy?.size ?? 1.8))**2 ? blast : null;
         const def = ENEMIES[enemy?.enemy ?? enemy?.type];
         const maxHp = enemy?.maxHp ?? (def?.hp ?? e.dmg)*s.wave.hpMul*(enemy?.elite ? 4 : 1);
-        const style = e.crit ? 'crit' : e.syn ?? (e.blocked || e.resist ? 'blocked' : e.dtype === 'poison' ? 'poison' : 'normal');
+        // A crit that a pairing strengthened keeps the pairing's word beside "치명!" (number-style.js).
+        const style = hitStyle(e), syn = synOf(e);
         const boss = enemy?.boss || bossIds.has(e.id);
-        if (group && !boss) numbers.addBlast(group, e.dmg, y, style, e.blocked, maxHp, !!e.resist);
-        else numbers.add(e.id, e.dmg, e.x, y, e.z, style, e.blocked, maxHp, false, !!e.resist, boss);
+        if (group && !boss) numbers.addBlast(group, e.dmg, y, style, e.blocked, maxHp, !!e.resist, syn);
+        else numbers.add(e.id, e.dmg, e.x, y, e.z, style, e.blocked, maxHp, false, !!e.resist, boss, undefined, syn);
         enemies.hit(e.id);
         if (e.by==='log') {
           enemies.hop([e.id]);
@@ -482,6 +486,8 @@ export function createView(canvas, options = {}) {
         if (!m) break;
         const y = (m.y ?? 0) + enemies.headHeight(m) + terrain.height(m.x, m.z);
         if (e.type === 'heal') fx.particle('star', m.x, y, m.z, 0, 0.8, 0, 0x82ed92, 0.18, 0.32, 0);
+        // 3.2.0: the ember's tick is the player's own fire (damage type blast), not a venom: it is summed per patch into one amber 불씨 number.
+        else if (isBurn(e)) awaken.burnDot(m, e.dmg);
         else numbers.add(e.id, e.dmg, m.x, y, m.z, 'poison', false, m.maxHp);
         break;
       }
@@ -886,7 +892,8 @@ export function createView(canvas, options = {}) {
     fx.glow(p.x, p.y + 1.4, p.z, 3.3 + 0.5 * pulse, color);
     fx.mark(p.x, terrain.height(p.x, p.z) + 0.07, p.z, 2.7 + 0.25 * pulse, color, 0.55, 0.78);
   }
-  function update(s, dt, realDt = dt, frameTime = realDt) {
+  // fields: the sim's ground fields (sim.fields, read only): the ember patches and ice sheets are drawn from it every frame.
+  function update(s, dt, realDt = dt, frameTime = realDt, fields = NO_FIELDS) {
     if (disposed) return;
     if (!needsReset && s.gen !== gen) pending.length = 0;
     if (needsReset || s.gen !== gen) clear(s);
@@ -912,6 +919,8 @@ export function createView(canvas, options = {}) {
     barnPulsed = false;
     fx.beginFrame(stage.economy, stage.crowded);
     numbers.setBudget(stage.economy, stage.crowded);
+    // Which bodies stand in an ember patch, before the events (their ticks) and the bodies are handled.
+    awaken.mark(fields, s.enemies);
     for (const w of s.wave.running) if (w.mod === 'gold') goldWaves.add(w.globalIndex);
     for (let i=0;i<pending.length;i++) {
       const e=pending[i];
@@ -960,7 +969,7 @@ export function createView(canvas, options = {}) {
       else if (boss.type === 'antking') pheromone(boss);
     }
     towerAccents(s);
-    awaken.update(dt);
+    awaken.update(dt, fields, s.enemies);
     fx.runner(s.hero, village.hero.rig.root.position.y, s.fever.t > 0, Math.max(0, s.t - lastSimTime));
     lastSimTime = s.t;
     scenery.focus(scenery.uniforms.heroFocus, camera.camera, village.hero.rig.root.position, 0.85, realDt);

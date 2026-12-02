@@ -31,6 +31,30 @@ function towerStarGeometry(star, coats) {
   });
   return mergeGeometries(parts);
 }
+// A flame tongue (3.2.0, the ember patch and the bodies burning in it): a teardrop from a round foot to a point, standing on y = 0 (scale it
+// to its width and height); the vertex colours go from deep orange at the foot to pale yellow at the tip, and the instance tint multiplies them.
+function flameGeometry(seg = 8, rings = 6) {
+  const stops = [[0, [0.9, 0.17, 0.02]], [0.45, [1, 0.46, 0.05]], [1, [1, 0.76, 0.22]]], position = [], color = [], index = [];
+  for (let j = 0; j <= rings; j++) {
+    const t = j / rings, r = Math.sin(Math.min(1, t * 2.4 + 0.08) * Math.PI * 0.5) * (1 - t) ** 0.85;
+    const hi = t <= 0.45 ? 1 : 2, a = stops[hi - 1], b = stops[hi], k = (t - a[0]) / (b[0] - a[0]);
+    for (let i = 0; i < seg; i++) {
+      const angle = (i / seg) * TAU;
+      // The tip leans to one side (the instance's yaw turns it), so a row of tongues is not a row of cones.
+      position.push(Math.cos(angle) * r + 0.9 * t * t, t, Math.sin(angle) * r);
+      color.push(a[1][0] + (b[1][0] - a[1][0]) * k, a[1][1] + (b[1][1] - a[1][1]) * k, a[1][2] + (b[1][2] - a[1][2]) * k);
+    }
+  }
+  for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) {
+    const a = j * seg + i, b = j * seg + (i + 1) % seg;
+    index.push(a, b, a + seg, b, b + seg, a + seg);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+  geometry.setIndex(index);
+  return geometry;
+}
 function noteGeometry() {
   const shape = new THREE.Shape();
   shape.moveTo(0, 0);
@@ -131,6 +155,8 @@ export class Effects {
     this.lucky = l.layer('luckyStars',own(towerStarGeometry(star,[[1,0x87541b,0],[.83,0xffdf57,.04]])),coat,32);
     this.clouds = l.layer('clouds', own(new THREE.PlaneGeometry(2,2)), own(smokeMaterial()), 128, [['aFade',1]]);
     this.clouds.mesh.renderOrder = 3;
+    // 3.2.0: one instanced draw for every flame on the field (it is not drawn while there is none).
+    this.flames = l.layer('flames', own(flameGeometry()), own(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })), 64);
     this.ringLayer = l.layer(
       'marks',
       own(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2)),
@@ -226,6 +252,7 @@ export class Effects {
   }
   beginFrame(economy, crowded = false) {
     this.economy = economy;
+    this.crowded = crowded;
     this.liveLimit = crowded ? 180 : economy ? 600 : FEEL.maxParticles;
     this.remaining = Math.round((crowded ? 40 : economy ? 96 : 384) * this.feel.motion);
     this.lastHitBlast = null;
@@ -319,6 +346,10 @@ export class Effects {
     m.type = type; m.x = x; m.y = y; m.z = z;
     m.r = r; m.tint = tint; m.life = life; m.inner = inner; m.age = 0;
     this.marks.push(m);
+  }
+  // A flame tongue standing at (x, y, z): w wide, h tall, leaning rx / rz radians, its tip turned by yaw; tint multiplies its orange-to-yellow shading.
+  flame(x, y, z, w, h, tint = 0xffffff, rx = 0, rz = 0, yaw = 0) {
+    this.flames.add(place(x, y, z, w, h, w, yaw, rx, rz), tint);
   }
   cloud(x,y,z,size,tint,fade) {
     const i = this.clouds.add(billboard(this.camera,x,y,z,size),tint);

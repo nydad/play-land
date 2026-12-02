@@ -5,9 +5,13 @@ import { isFinal } from '../data/late.js';
 import { WANTED } from '../data/omens.js';
 import { Layers, billboard, place, pose } from './instances.js';
 import { FEEL } from './feel.js';
+import { armourCut, shredLevel } from './status-cues.js';
 import { LeakRunners } from './leak-runners.js';
 import { mergeAt } from '../sim/world.js';
 
+// 3.2.0 방어↓: the chevrons over a body whose armour is reduced (a V pointing down, orange like the word), with a dark rim for the grass.
+const SHRED_TINT = 0xffb347, SHRED_RIM = 0x3a2418, SHRED_BODIES = [14, 7, 3];
+const roll = new THREE.Quaternion(), forward = new THREE.Vector3(0, 0, 1);
 const hitAttributes = [['aHit', 3]];
 // v2.1 tier coats (붉은, 푸른, 보랏빛, 검은), indexed by tier - 1: [r, g, b, strength]. The data's pale
 // TIERS tint multiplied into the fur turned blue and purple to grey on the orange animals, so the view
@@ -47,7 +51,8 @@ function furMaterial(ghost = false) {
         ${coats}
         diffuseColor.rgb=mix(diffuseColor.rgb,coat.rgb*(.42+.9*lum),coat.a);
         lum=dot(diffuseColor.rgb,vec3(.28,.58,.14));
-        if(vHit.y>7.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.66,1.)*(.55+lum),.82);
+        if(vHit.y>8.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.5,.1)*(.45+lum*1.3),.5);
+        else if(vHit.y>7.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.66,1.)*(.55+lum),.82);
         else if(vHit.y>6.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.2,.12)*(.62+lum),.52);
         else if(vHit.y>5.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.66,.14)*(.55+lum),.6);
         else if(vHit.y>4.5) diffuseColor.rgb=vec3(.12,.074,.068);
@@ -132,6 +137,9 @@ export class Enemies {
     this.runners = new LeakRunners(this, gold);
     // v3.1.8: set by view/index.js (the DisableMarks that draws an affix's aura and a wanted elite's ring).
     this.marks = null;
+    // 3.2.0: set by view/index.js (the AwakenFx that knows which bodies stand in an ember patch: `fire.burning(e)`).
+    this.fire = null;
+    this.shredded = 0;
     this.bars = this.layers.layer(
       'bars',
       this.layers.own(new THREE.PlaneGeometry(1, 1)),
@@ -234,6 +242,32 @@ export class Enemies {
   // A flipped animal (e.bare) shows a pale ring underfoot while its armour does not count.
   bareMark(e, x, z, ground) {
     if (e.bare > 0) this.fx.mark(x, ground + 0.04, z, 0.3 + 0.5 * e.size, 0x9fd3ff, 0.5, 0.8);
+  }
+  // 3.2.0 방어↓: a persistent cue over a body whose armour is reduced, for as long as it lasts: one to three orange chevrons (a V pointing
+  // down, billboards of the shared confetti layer with a dark rim: no mesh and no state per body), by how much of the armour is off.
+  // At most SHRED_BODIES a frame (fewer on the phone rungs), the nearest to the camera's focus first by the order of the list.
+  shredMark(e, x, y, z, scale, t) {
+    const level = shredLevel(armourCut(e));
+    if (!level) return;
+    const fx = this.fx, cap = SHRED_BODIES[fx.crowded ? 2 : fx.economy ? 1 : 0];
+    if (this.shredded >= cap) return;
+    this.shredded++;
+    const R = this.right, back = this.toCamera, bob = 0.035 * Math.sin(t * 5 + e.id), size = 0.2 * Math.max(0.85, scale);
+    for (let i = 0; i < level; i++) {
+      const lift = y + 0.1 + bob + i * 0.115 * Math.max(0.85, scale);
+      for (let rim = 1; rim >= 0; rim--) {
+        const grow = rim ? 1.5 : 1, d = rim ? -0.05 : 0;
+        for (let side = -1; side <= 1; side += 2) {
+          pose.quaternion.copy(this.camera.quaternion).multiply(roll.setFromAxisAngle(forward, side * 0.72));
+          // The two arms meet at the bottom: each is centred half an arm out from the point, up and to its side.
+          const half = size * 0.5 * Math.cos(0.72), out = size * 0.5 * Math.sin(0.72) * side;
+          pose.position.set(x + R.x * out + back.x * d, lift + half + back.y * d, z + R.z * out + back.z * d);
+          pose.scale.set(size * grow, size * 0.3 * grow, size * 0.1);
+          pose.updateMatrix();
+          fx.pieces.confetti.add(pose.matrix, rim ? SHRED_RIM : SHRED_TINT);
+        }
+      }
+    }
   }
   // A hero hit slows and dazes its target (§20.15); the sim flag wins when it exists.
   stagger(id, time = FEEL.staggerTime) {
@@ -399,10 +433,12 @@ export class Enemies {
       if (blink < 0) root.visible = false;
       else if (blink < 0.25) shimmer = 0.55 * (1 - blink / 0.25);
     }
-    this.batches.sync(rec, sticky ? 0xffc56a : 0xffffff, Math.max(0, 1 - hitAge / FEEL.flash, shimmer) * this.feel.flash);
+    const burning = this.fire !== null && this.fire.burning(e);
+    this.batches.sync(rec, sticky ? 0xffc56a : burning ? 0xffb066 : 0xffffff, Math.max(0, 1 - hitAge / FEEL.flash, shimmer) * this.feel.flash);
     if (e.hidden) this.body(this.model('mound'), place(e.x, ground, e.z, 2.3, 1.4, 2.3, e.yaw));
     if (root.visible && (!e.hidden || e.revealed)) {
       const head = root.position.y + this.headHeight(e) + 0.25;
+      if (e.shred > 0 || e.bare > 0) this.shredMark(e, x, head + 0.1, z, 1.6, t);
       if (this.dazed(e))
         for (let i = 0; i < 4; i++) {
           const a = t * 5 + i * Math.PI / 2;
@@ -436,6 +472,7 @@ export class Enemies {
     this.right.setFromMatrixColumn(this.camera.matrixWorld, 0);
     this.up.setFromMatrixColumn(this.camera.matrixWorld, 1);
     let warned = 0;
+    this.shredded = 0;
     for (const e of s.enemies) {
       const boss = e.boss || this.knownBosses.has(e.id);
       this.sphere.center.set(e.x, e.y + 0.7, e.z);
@@ -483,7 +520,9 @@ export class Enemies {
       const scale = size * e.size / (ENEMIES[e.type]?.size || e.size);
       const sx = scale * (1 + (FEEL.squashXZ - 1) * k) * (fly && !gliding ? 1 + 0.13 * Math.sin(t * 15 + phase) * (sticky ? 0.4 : 1) : 1);
       const sy = scale * (1 - (1 - FEEL.squashY) * k) * (sticky ? 0.93 : 1);
-      const tint = e.frozen ? 1 : e.stunned ? 4 : blur ? 8 : sticky ? 6 : rushing || angry ? 7 : e.poison ? 2 : e.wet ? 3 : 0;
+      // 9 (3.2.0): standing in an ember patch, a warm amber glow under the poison and wet tints' place.
+      const burning = this.fire !== null && this.fire.burning(e);
+      const tint = e.frozen ? 1 : e.stunned ? 4 : blur ? 8 : sticky ? 6 : rushing || angry ? 7 : burning ? 9 : e.poison ? 2 : e.wet ? 3 : 0;
       let y = base,
         rx = e.rolling ? phase * 1.4 : 0;
       // v2.1 leaf trap: popped animals hop and somersault; a flipped one lands on its back and stays belly-up
@@ -501,6 +540,7 @@ export class Enemies {
       if (e.hidden && e.revealed)
         this.body(this.model('mole', true), place(x, y + 0.08, z, scale, scale, scale, e.yaw), flash, tint, e.tier ?? 0);
       const top = base + (e.hidden && e.revealed ? this.model('mole', true).height : layer.height) * scale;
+      if (e.shred > 0 || e.bare > 0) this.shredMark(e, x, top + (e.elite ? 0.55 : 0.12) * scale + (e.plated === true ? 0.1 : 0), z, scale, t);
       if (e.elite) this.crowns.add(place(x, top + 0.02, z, scale * 1.15, scale * 1.15, scale * 1.15, e.yaw));
       if (e.plated === true) this.plate(e, type, x, base, z, scale, walk);
       // v3.1.8 an affix's aura and icon, a wanted elite's gold ring (view/disable-marks.js), told how far it is from escaping.

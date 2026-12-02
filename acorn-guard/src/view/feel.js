@@ -127,6 +127,8 @@ export const NUMBER_STYLE = {
   multi: ['#fff082', 38],
   gold: ['#ffdb54', 34],
   poison: ['#c3ee70', 17],
+  // 3.2.0: the ember patch's burn, summed per patch about once a second (the player's own fire, in amber).
+  burn: ['#ffc15a', 23],
   ...Object.fromEntries(Object.entries(SYNERGY_HIT).map(([id, hit]) => [id, [hit.color, hit.size]])),
   blocked: ['#d5d6d8', 17],
   bite: ['#ff6b4f', 27],

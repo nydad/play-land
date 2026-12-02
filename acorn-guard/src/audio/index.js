@@ -11,7 +11,7 @@ const LIMITS = {
   rapid: [1, 0.13], sniper: [2, 0.10], bee: [2, 0.14], hornet: [2, 0.16],
   armor: [2, 0.10], crit: [1, 0.16], multiKill: [1, 0.45], spike: [1, 0.09], coin: [3, 0.11],
   pay: [1, 0.072], auto: [1, 0.28], gold: [2, 0.19], seeds: [1, 0.23],
-  rustle: [1, 0.35], heal: [1, 0.8], drip: [1, 0.32], freeze: [1, 0.18],
+  rustle: [1, 0.35], heal: [1, 0.8], drip: [1, 0.32], crackle: [1, 0.5], freeze: [1, 0.18],
   lightning: [2, 0.12], splash: [1, 0.13], roar: [1, 0.75], slam: [1, 0.38],
   falling: [1, 0.15], alarm: [1, 5.8], shell: [1, 0.20], land: [1, 0.14],
   goldDrop: [1, 1.5],
@@ -258,7 +258,8 @@ export function createAudio() {
         case 'hit':
           swarmSound(e.crit ? 'crit' : e.blocked ? 'armor' : 'hit', e, e.crit ? 3 : 1, e.big);
           break;
-        case 'dot': play('drip', e, 0); break;
+        // 3.2.0: the ember's tick (damage type blast) is a soft crackle, not the venom's drip; at most two a second whatever the board.
+        case 'dot': play(e.dtype === 'blast' ? 'crackle' : 'drip', e, 0); break;
         case 'heal': play('heal', e, 0); break;
         case 'status': {
           if (!e.on || !STATUS[e.status]) break;

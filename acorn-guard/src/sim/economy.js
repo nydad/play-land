@@ -1,4 +1,4 @@
-import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK, SLOT } from '../data/constants.js';
+import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK, SLOT, STATUS } from '../data/constants.js';
 import { ENEMIES, TIERS, TRANSFORMS, tierOf } from '../data/enemies.js';
 import { AFFIXES, WANTED } from '../data/omens.js';
 import { LATE, isLate } from '../data/late.js';
@@ -95,11 +95,11 @@ export function deaths(c) {
     if (m.affix==='split') splitUp(c,e,m);
     if (e.wanted===true) wantedPayout(c,e);
     if (e.boss && s.mode==='endless' && s.barn.hp>0) s.barn.hp=Math.min(s.barn.maxHp,s.barn.hp+ENDLESS.heal);
-    if (e.poison && m.pool.owner!==null) lethalVenom(c,e,m);
+    if (e.poison && m.pool.lethal!==null) lethalVenom(c,e,m);
     if (c.special.plague && e.poison) {
       const pool=m.pool;
       for (const other of c.grid.near(e.x,e.z,R.plagueR,c.effects)) if (other.hp>0) {
-        poison(c,other,R.plagueStacks*c.special.plague,pool.dps,pool.max,pool.shred,pool.owner,pool.melt);
+        poison(c,other,R.plagueStacks*c.special.plague,pool.dps,pool.max,pool.shred,pool.owner,pool.melt,STATUS.poisonTime,pool.lethal);
       }
     }
     if (c.special.chainPop && random(c)<Math.min(1,R.popChance*c.special.chainPop)) {

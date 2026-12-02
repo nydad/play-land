@@ -64,17 +64,24 @@ export function towerPayload(c,t,b,roll=true) {
   if (ab!==null) {
     if (ab.id==='legion') p.spread=ab.spread;
     else if (ab.id==='overcharge') p.bossStun=ab.boss;
+    else if (ab.id==='lethal') p.lethal=t.id;
   }
   return p;
 }
 // v2 third round: a hornet's poison also melts the animal (`melt`): while poisoned it takes that
 // much more damage from every source.
-export function poison(c,e,stacks,dps,max,shred,owner,melt=0,time=STATUS.poisonTime) {
+export function poison(c,e,stacks,dps,max,shred,owner,melt=0,time=STATUS.poisonTime,lethal=null) {
   const pool=c.mob.get(e).pool;
   pool.max=Math.max(pool.max,max); pool.stacks=Math.min(pool.max,pool.stacks+stacks);
   pool.dps=Math.max(pool.dps,dps); pool.shred=Math.max(pool.shred,shred); pool.melt=Math.max(pool.melt,melt);
-  // A longer time (the hornet's lethal venom, 3.1.5) never shortens a venom that still has longer to run.
-  pool.owner=owner; pool.t=time===STATUS.poisonTime ? time : Math.max(pool.t,time); e.poison=pool.stacks;
+  // A longer time (the hornet's lethal venom, 3.1.5) never shortens a venom that still has longer to run (3.2.0: a plain sting is 4 s
+  // and used to cut a 5 s venom back to it).
+  pool.owner=owner; pool.t=Math.max(pool.t,time); e.poison=pool.stacks;
+  // 3.2.0: the awakened hornet whose venom is on the body stays on the pool while the pool lasts (`lethal`: its tower id, from the sting's
+  // payload), whoever stung last, so 치명 독 spreads on the death whenever its venom is there. A spread carries the same hornet on.
+  if (lethal!==null) pool.lethal=lethal;
+  // 3.2.0: the armour the venom takes off now (points), for the view's cue on the body (only a venom that shreds sets it).
+  if (pool.shred>0) e.shred=pool.shred*pool.stacks;
   // v3.0.7 sting: say it when the venom has eaten half and then all of an armoured animal's armour (the view flakes it off).
   const cut=e.armor>0 ? Math.min(1,pool.shred*pool.stacks/e.armor) : 0;
   if (cut>=0.5 && (cut>=1 ? pool.cut<1 : pool.cut<0.5)) c.events.push({type:'status',id:e.id,status:'shred',on:true,cut});
@@ -100,6 +107,10 @@ function bossKnockAllowance(c,m) {
   m.knockLog.length=keep;
   return Math.max(0,STATUS.bossKnockCap-used);
 }
+// Still resting from a freeze or a stun (D3). 3.2.0: the rest after the ice sheet's own short freeze (빙결 지대 II) is the sheet's alone
+// (`sheetStop`, awaken.js touch): it keeps the sheet from freezing again at once, but it never blocks the pulse's longer freeze or a stun,
+// so ★8 freezes at least as much as ★5.
+const restless=m=>m.controlImmune>0 && !m.sheetStop;
 const ARMORED=['armored'];
 export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.dtype==='beam') {
   if (e.hp<=0) return;
@@ -130,7 +141,8 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // v2.1: a flipped (bare) animal's armour counts nothing for any hit.
   const armor=(e.bare>0?0:Math.max(0,e.armor-m.pool.shred*m.pool.stacks))*(1-p.armorPierce);
   const net=Math.max(raw*table.floor,raw-armor*table.armor);
-  let dmg=Math.min(e.hp,Math.round(net*10)/10);
+  const hp=e.hp;
+  let dmg=Math.min(hp,Math.round(net*10)/10);
   // Spend actual damage after vulnerabilities and armour. Splash shares one cast budget across the field.
   if (p.by==='ult' && p.castId) {
     const ledger=c.ultLedger?.castId===p.castId ? c.ultLedger : c.prevUltLedger?.castId===p.castId ? c.prevUltLedger : null;
@@ -146,9 +158,15 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   if (p.by==='dot') c.events.push({type:'dot',id:e.id,dmg,dtype:p.dtype});
   else {
     e.hitT=0; e.hitX=e.x-x; e.hitZ=e.z-z;
-    // syn: which pairing made this hit hit harder (the view colours its number): shock, shatter, sting or flip.
-    const syn=shock ? 'shock' : shatter ? 'shatter' : cut>0 && p.family!=='hive' && (eased>1 || (e.armor>0 && table.armor>0)) ? (e.bare>0?'flip':'sting') : null;
-    c.events.push({type:'hit',id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw,resist:affinity<=STATUS.resistMark,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by,...(syn&&{syn}),...p.contact});
+    // syn: which pairing made this hit hit harder (the view colours its number): shock, shatter, sting or flip. 3.2.0: the sting and the flip
+    // only when they really changed this hit: it is compared with the same hit against a body whose armour is whole (the flip's own
+    // pops pierce armour, a sling hit on an armourless body gains nothing: neither wears the word).
+    let syn=shock ? 'shock' : shatter ? 'shatter' : null;
+    if (syn===null && cut>0 && p.family!=='hive') {
+      const plain=raw/eased, whole=Math.max(plain*table.floor,plain-e.armor*(1-p.armorPierce)*table.armor);
+      if (Math.round(Math.min(hp,net)*10)>Math.round(Math.min(hp,whole)*10)) syn=e.bare>0?'flip':'sting';
+    }
+    c.events.push({type:'hit',id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw*(1-STATUS.blockMark),resist:affinity<=STATUS.resistMark,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by,...(syn&&{syn}),...p.contact});
   }
   const t=c.towerById.get(p.owner);
   if (t) {
@@ -171,7 +189,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   m.lastBy=p.by; m.lastTower=typeof p.owner==='number'?p.owner:null;
   if (p.poison) {
     const fresh=p.spread && !e.poison;
-    poison(c,e,1,p.poison,p.poisonMax,p.shred,p.owner,p.melt);
+    poison(c,e,1,p.poison,p.poisonMax,p.shred,p.owner,p.melt,STATUS.poisonTime,p.lethal ?? null);
     if (fresh) spreadPoison(c,e,p);
   }
   if (e.boss || e.type==='snail') thresholds(c,e);
@@ -186,9 +204,9 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // staggered freeze fountains or coils cannot hold an animal in place.
   if (p.freeze) {
     if (e.boss) { addSlow(m,STATUS.bossFreeze,p.freeze); e.slow=Math.max(e.slow,STATUS.bossFreeze); }
-    else if (e.frozen || !m.controlImmune) {
+    else if (e.frozen || !restless(m)) {
       const time=stopFor(c,e,m,p.freeze*frostResist(e,c));
-      if (time>0) { if (!e.frozen) status(c,e,'frozen',true); e.frozen=Math.max(e.frozen,time); }
+      if (time>0) { if (!e.frozen) status(c,e,'frozen',true); e.frozen=Math.max(e.frozen,time); m.sheetStop=false; }
     }
   }
   // Hero throws stagger (bosses take half) and, once evolved, make crowned animals flinch.
@@ -197,14 +215,14 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     addSlow(m,amount,p.staggerT); e.slow=Math.max(e.slow,amount);
   }
   // The evolved flinch is a 0.4 s stop after resistance (bosses are not reduced), 4 s per target.
-  if (p.flinch && (e.elite || e.boss) && !m.flinch && (e.stunned || !m.controlImmune)) {
+  if (p.flinch && (e.elite || e.boss) && !m.flinch && (e.stunned || !restless(m))) {
     const time=stopFor(c,e,m,p.flinch);
-    if (time>0) { if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); m.flinch=HERO.flinchCooldown; }
+    if (time>0) { if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); m.flinch=HERO.flinchCooldown; m.sheetStop=false; }
   }
-  if (p.stun && (e.stunned || !m.controlImmune)) {
+  if (p.stun && (e.stunned || !restless(m))) {
     // bossStun (the awakened coil, 3.1.5): a boss is stunned that long instead of the reduced share.
     const time=stopFor(c,e,m,(e.boss && p.bossStun ? p.bossStun : p.stun*(e.boss?STATUS.bossControl:1))*frostResist(e,c));
-    if (time>0) { if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); }
+    if (time>0) { if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); m.sheetStop=false; }
   }
   if (p.mark) { m.markValue=m.mark?Math.max(m.markValue,p.mark):p.mark; m.mark=R.markTime; }
   // v2.1 flip trap: turned over, the animal's armour counts nothing for `bare` s (bosses TRAP.bossBare of it).
@@ -577,7 +595,7 @@ export function dots(c) {
       pool.clock=0;
       hit(c,e,payload(c,pool.owner,'hive',null,pool.dps*pool.stacks*STATUS.dotPeriod,'poison',true,'dot'),e.x,e.z);
     }
-    if (pool.t<=1e-9 && e.hp>0) { pool.t=pool.max=pool.dps=pool.shred=pool.melt=pool.stacks=pool.clock=pool.cut=e.poison=0; pool.owner=null; }
+    if (pool.t<=1e-9 && e.hp>0) { pool.t=pool.max=pool.dps=pool.shred=pool.melt=pool.stacks=pool.clock=pool.cut=e.poison=0; pool.owner=pool.lethal=null; if (e.shred!==undefined) e.shred=0; }
   }
 }
 const living = e => e.hp > 0;

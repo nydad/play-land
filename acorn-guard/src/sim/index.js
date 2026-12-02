@@ -207,6 +207,8 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
     manualUpgrade:c.manualUpgrade,
     nearTowers:c.nearTowers,
     get checkpoints() { return Object.freeze({...c.cp}); },
+    // 3.2.0: the awakened towers' ground fields (kind 'ember' | 'ice', x, z, r, t): the live list, for the view to draw from and never to change.
+    get fields() { return c.fields; },
     save() { return clone({v:1,rules:RULES_VERSION,run:s.run,checkpoints:c.cp}); },
     setMove(x,z) {
       if (!Number.isFinite(x)||!Number.isFinite(z)) { c.mx=c.mz=0; return; }

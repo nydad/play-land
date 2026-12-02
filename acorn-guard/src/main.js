@@ -316,7 +316,7 @@ function boot() {
         const events=deliver();
         const still=paused || screen()==='perk' || (briefing && !view.introAnimating());
         const draw=!still || !held || redraw || events;
-        if (draw) view.update(sim.state,still?0:dt,still?0:realDt,still?0:frameTime);
+        if (draw) view.update(sim.state,still?0:dt,still?0:realDt,still?0:frameTime,sim.fields);
         ui.update(sim.state, realDt, draw);
         if (!paused) audio.update(sim.state, realDt);
         if (draw) view.render();

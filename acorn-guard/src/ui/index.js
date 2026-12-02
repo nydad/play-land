@@ -434,7 +434,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const nameOf=id=>ENEMIES[id] ? tierName(id,state()?.chapter ?? 1) : '';
   function resistLine(e) {
     const tower=TOWERS[e.family]?.name ?? '', answer=matchup(e.enemy,state().unlocked).good;
-    return ['▼ '+nameOf(e.enemy)+'에게는 '+tower+' 공격이 약해요',
+    return [nameOf(e.enemy)+'에게는 '+tower+' 공격이 약해요',
       answer ? answer+(batchim(answer)?'이':'가')+' 좋아요' : ''];
   }
   function enemyNotice(id,who) {
@@ -569,6 +569,13 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       }
       case 'wantedKill':{const [title,desc]=SURPRISE.wantedKill(number(e.amount));enqueue(title,desc,'wanted','jackpot',{duration:2600,ttl:5000});haptic(40);break;}
       case 'wantedLost':enqueue(SURPRISE.wantedLost[0],SURPRISE.wantedLost[1],'wanted','toast',{duration:2000,ttl:3000});break;
+      // 3.2.0: the first ember patch of a run is named once, like an affix's first sighting (the patch is the player's own fire).
+      case 'ability':
+        if(e.id==='ember' && !surprisesSaid.has('ember')) {
+          surprisesSaid.add('ember');
+          enqueue(SURPRISE.ember[0],SURPRISE.ember[1],'mortar','intro',{duration:2800,ttl:6000});
+        }
+        break;
       case 'split':if(!surprisesSaid.has('splitLitter')) {surprisesSaid.add('splitLitter');enqueue(SURPRISE.split[0],SURPRISE.split[1],AFFIXES.split.icon,'toast',{duration:2000,ttl:3000});}break;
       case 'stun':disableBook.note(e,live.bosses);break;
       case 'disable': {

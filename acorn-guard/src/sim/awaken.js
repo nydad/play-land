@@ -170,7 +170,7 @@ function touch(c, f) {
     // Tier II: whatever steps on the sheet freezes at once (a boss only slows), under the usual rest after a freeze.
     if (f.freeze && !e.boss && !e.frozen && !m.controlImmune) {
       const time = stopFor(c, e, m, f.freeze * frostResist(e, c));
-      if (time > 0) { status(c, e, 'frozen', true); e.frozen = Math.max(e.frozen, time); }
+      if (time > 0) { status(c, e, 'frozen', true); e.frozen = Math.max(e.frozen, time); m.sheetStop = true; }
     }
   }
 }
@@ -212,8 +212,9 @@ export function spreadPoison(c, e, p) {
 }
 
 // ---- 치명 독 (hornet): a melted body dies and its venom runs on ----
+// 3.2.0: the hornet is the one whose venom is on the pool (`pool.lethal`), not the last stinger: a queen's sting on top no longer drops it.
 export function lethalVenom(c, e, m) {
-  const owner = c.towerById.get(m.pool.owner);
+  const owner = c.towerById.get(m.pool.lethal);
   if (!owner) return;
   const ab = towerMemory(c, owner).base.ability;
   if (ab === null || ab.id !== 'lethal') return;
@@ -222,7 +223,7 @@ export function lethalVenom(c, e, m) {
   for (let i = 0; i < near.length; i++) {
     const o = near[i];
     if (o === e || o.hp <= 0) continue;
-    poison(c, o, 1, pool.dps, pool.max, pool.shred, pool.owner, pool.melt, ab.time); n++;
+    poison(c, o, 1, pool.dps, pool.max, pool.shred, pool.owner, pool.melt, ab.time, pool.lethal); n++;
   }
   if (n) c.emit('ability', { id: ab.id, tier: ab.tier, towerId: owner.id, x: e.x, z: e.z, r: ab.r, n });
 }

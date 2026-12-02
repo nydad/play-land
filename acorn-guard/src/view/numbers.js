@@ -1,8 +1,9 @@
 import { FEEL, NUMBER_STYLE, SYNERGY_HIT } from './feel.js';
 import { GLYPH, GlyphAtlas, GlyphQuads } from './glyphs.js';
+import { isSynergy, strongerStyle, strongerSyn } from './number-style.js';
 
 // A hit a pairing made stronger says which one: 감전 (wet + lightning), 깨짐 (frozen + cannon), 방어↓ (shredded armour), 약점 (flipped).
-const isSynergy = style => style in SYNERGY_HIT;
+// 3.2.0: a crit keeps the word too (number-style.js).
 
 const STAR_SIZE = 16;
 const rgbs = new Map();
@@ -58,8 +59,9 @@ export class Numbers {
     this.h = h;
     this.quads.resize(w, h);
   }
-  // One ordinary total and one critical total per explosion preserve both amounts.
-  addBlast(blast, value, y, style, blocked, maxHp, resist) {
+  // One ordinary total and one critical total per explosion preserve both amounts. 3.2.0: the total's look does not depend on the order
+  // the victims were hit in (a pairing word if any victim's hit carried one, the blocked mark only if every victim was blocked).
+  addBlast(blast, value, y, style, blocked, maxHp, resist, syn = null) {
     if (this.blast !== blast) {
       this.flushBlasts();
       this.blast = blast;
@@ -68,14 +70,16 @@ export class Numbers {
     if (!sum.value) {
       sum.y = y;
       sum.style = style;
+      sum.syn = null;
       sum.weight = 0;
-      sum.blocked = false;
+      sum.blocked = true;
       sum.resist = true;
     }
-    if (style !== 'blocked') sum.style = style;
+    sum.style = strongerStyle(sum.style, style);
+    sum.syn = strongerSyn(sum.syn, syn);
     sum.value += value;
     sum.weight += maxHp > 0 ? Math.min(1, value / maxHp) : 0;
-    sum.blocked ||= blocked;
+    sum.blocked &&= blocked;
     sum.resist &&= resist;
   }
   flushBlasts() {
@@ -83,17 +87,17 @@ export class Numbers {
     for (const sum of this.blastTotals) {
       if (!sum.value) continue;
       this.add(this.blast, sum.value, this.blast.x, sum.y, this.blast.z, sum.style, sum.blocked,
-        0, true, sum.resist, false, sum.weight);
+        0, true, sum.resist, false, sum.weight, sum.syn);
       sum.value = 0;
     }
     this.blast = null;
   }
   add(id, value, x, y, z, style, blocked = false, maxHp = 0, blast = false, resist = false,
-      boss = false, weight = maxHp > 0 ? Math.min(1, value / maxHp) : 0) {
+      boss = false, weight = maxHp > 0 ? Math.min(1, value / maxHp) : 0, syn = null) {
     const label = style === 'upgrade' || style === 'starUp';
     const damage = !label && style !== 'multi' && style !== 'gold';
     const priority = label || style === 'multi' || style === 'gold' || style === 'bite' ? 3
-      : boss || style === 'crit' || isSynergy(style) ? 2 : blast ? 1 : 0;
+      : boss || style === 'crit' || style === 'burn' || isSynergy(style) ? 2 : blast ? 1 : 0;
     const end = priority ? this.limit : this.limit - 6;
     let chosen = null, oldest = null;
     for (let i = 0; i < end; i++) {
@@ -107,9 +111,10 @@ export class Numbers {
       if (merge) {
         n.value += value;
         n.weight += weight;
-        n.blocked ||= blocked;
+        n.blocked = blast ? n.blocked && blocked : n.blocked || blocked;
         n.resist = blast ? n.resist && resist : n.resist || resist;
         if (style === 'crit' || (isSynergy(style) && n.style !== 'crit') || (n.style === 'blocked' && style !== 'blocked')) n.style = style;
+        n.syn = strongerSyn(n.syn, syn);
         if (priority > n.priority) { n.lift = 0; n.priority = priority; }
         n.x = x; n.y = y + 0.35; n.z = z;
         n.popped = this.clock;
@@ -133,6 +138,7 @@ export class Numbers {
     n.y = y + 0.35;
     n.z = z;
     n.style = style;
+    n.syn = syn;
     n.blocked = blocked;
     n.resist = resist;
     n.born = this.clock;
@@ -150,12 +156,14 @@ export class Numbers {
     const [color, base] = upgrade ? (amount===5 ? ['#d6ccff',38] : ['#fff2a0',31]) :
       starUp ? (amount===5 ? ['#d6ccff',40] : ['#c4bcff',34]) : NUMBER_STYLE[n.style];
     const size = upgrade || starUp || n.style === 'multi' ? base : Math.round(base * (0.83 + Math.min(0.70, 0.49 * Math.sqrt(n.weight))));
-    if (n.size === size && n.shown === shown && n.lastStyle === n.style && n.lastResist === n.resist &&
+    if (n.size === size && n.shown === shown && n.lastStyle === n.style && n.lastResist === n.resist && n.lastSyn === n.syn &&
         n.lastBlocked === n.blocked && n.version === this.atlas.version) return;
-    n.size = size; n.shown = shown; n.lastStyle = n.style;
+    n.size = size; n.shown = shown; n.lastStyle = n.style; n.lastSyn = n.syn;
     n.lastResist = n.resist; n.lastBlocked = n.blocked; n.version = this.atlas.version;
-    let text = (n.resist ? '▼ ' : n.blocked ? '\u{1F6E1}\uFE0E ' : '') +
-      (n.style === 'crit' ? '치명! ' : n.style === 'gold' ? '+' : SYNERGY_HIT[n.style]?.word ?? '') + shown;
+    // ⊘: this kind of attack barely works on that body (it was ▼, which read like 방어↓); the shield: armour took a real share.
+    let text = (n.resist ? '⊘ ' : n.blocked ? '\u{1F6E1}\uFE0E ' : '') +
+      (n.style === 'crit' ? '치명! ' + (n.syn === null ? '' : SYNERGY_HIT[n.syn].word) : n.style === 'gold' ? '+' : n.style === 'burn' ? '불씨 ' :
+        SYNERGY_HIT[n.style]?.word ?? '') + shown;
     if (n.style === 'multi') text = '×' + shown + '!';
     if (n.style === 'bite') text = '곳간 −' + shown;
     if (upgrade) text = 'Lv ' + shown + '!';

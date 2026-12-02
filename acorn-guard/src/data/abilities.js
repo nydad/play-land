@@ -37,7 +37,7 @@ export const ABILITIES = Object.freeze({
   mortar: entry('ember', '불씨 포탄', [
     { r: 2.2, time: 3, burn: 0.25 },
     { r: 2.8, time: 4, burn: 0.5 },
-  ], a => `떨어진 곳 ${num(a.r)}m가 ${second(a.time)} 타요 (초당 탄 피해의 ${pct(a.burn)}%)`),
+  ], a => `내 포탄이 떨어진 곳 ${num(a.r)}m가 ${second(a.time)} 타요 · 들어선 적만 아파요 (초당 탄 피해의 ${pct(a.burn)}%)`),
   // 가시 폭탄: an animal this tower killed bursts into `spikes` spikes; what those spikes kill bursts again with half as many,
   // `chain` times in all (each generation halves); `dmg` times a shard's damage.
   burst: entry('chainSpike', '연쇄 가시', [

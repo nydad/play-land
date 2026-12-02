@@ -1,32 +1,100 @@
 // 초소 각성 (tower awakening, 3.1.5) on the field: one cue for every ability's firing (sim `ability` events) and the ground patches
-// that last a few seconds (embers, ice sheets). Everything goes through the existing fx layers (marks, glows, particles, bolts):
-// no new material, no per-frame allocation (patches are pooled rows), and the particles ask fx.room() through burst()/particle().
+// that last a few seconds (embers, ice sheets). Everything goes through the existing fx layers (marks, glows, flames, particles, bolts):
+// no new material, no per-frame allocation (the burn sums are pooled rows), and the particles ask fx.room() through burst()/particle().
+import { Sphere } from 'three';
+
 const GOLD = 0xffd45a;
 // The prism's kills shine in the colours of its rainbow, one per stack.
 const RAINBOW = [0xff6a6a, 0xffb347, 0xffe66b, 0x7be07b, 0x6bc7ff, 0xb28cff];
 const SHOWER_LIMIT = 16;
+// 불씨 포탄 (3.2.0): the patch is the player's own fire, so it is drawn as one: a scorched dark ground with amber and gold flame tongues and
+// rising sparks. No ring and no red or orange fill: those are what the enemies' warnings (ambush, roars, enrage rings) are made of.
+const SCORCH = 0x1a110b, SCORCH_CORE = 0x2c1809, EMBER_GLOW = 0xff8a24, HOT_GLOW = 0xffb040;
+const COAL = 0xff7a1c, COAL_HOT = 0xffb83a, COAL_DEEP = 0xd9480e;
+const TONGUE_CORE = 0xffc94a, TONGUE_WHITE = 0xfff0b8, SPARK = [0xffd27a, 0xffb347, 0xffe9a6];
+// How many patches, tongues per patch (by awakening tier I and II) and burning bodies' flames one frame draws, on the full, the economy
+// (phone) and the crowded rungs of the graphics governor (view/tiers.js). The ground fields themselves are never capped here: the sim's.
+const PATCHES = [9, 5, 3];
+const TONGUES = [[9, 14], [5, 8], [3, 4]];
+const COALS = [[10, 15], [6, 9], [3, 5]];
+const BODY_FLAMES = [10, 4, 0];
+const BURN_EVERY = 1;            // seconds between one patch's burn numbers
+const NONE = [];
 
+// The ground patches of the awakened towers (embers, ice sheets) are drawn from the sim's own field list every frame (`sim.fields`:
+// kind, x, z, r, t), so the disc is exactly where the patch burns, moves with it, and goes with it at a wave start. Nothing here mirrors an
+// event any more; the `ability` events only throw the landing burst.
 export class AwakenFx {
-  constructor(fx, terrain, enemies) {
+  constructor(fx, terrain, enemies, numbers = null) {
     this.fx = fx;
     this.terrain = terrain;
     this.enemies = enemies;
-    this.patches = [];
-    this.free = [];
+    this.numbers = numbers;
     this.step = 0;
+    this.clock = 0;
+    this.frame = 0;
+    this.born = new WeakMap();        // field -> the view clock when it was first drawn (flames spring up)
+    this.fire = new Map();            // enemy id -> frame it stood in a patch (a stamp, so nothing is cleared per frame)
+    this.embers = [];                 // this frame's ember fields
+    this.rows = [];                   // per patch: the burn since the last number { f, x, z, r, sum, due, alive, id }
+    this.freeRows = [];
+    this.uid = 0;
+    this.sphere = new Sphere();
   }
   reset() {
-    this.free.push(...this.patches);
-    this.patches.length = 0;
+    this.fire.clear();
+    this.embers.length = 0;
+    this.freeRows.push(...this.rows);
+    this.rows.length = 0;
+    this.frame = 0;
   }
-  patch(kind, e) {
-    for (const p of this.patches) {
-      if (p.kind === kind && (p.x - e.x) ** 2 + (p.z - e.z) ** 2 < (p.r * 0.5) ** 2) { p.t = p.life = e.t; p.r = e.r; return p; }
+  // Every frame, before the bodies are drawn: which ground bodies stand in an ember patch (they glow, see Enemies).
+  mark(fields, list) {
+    this.frame++;
+    const embers = this.embers;
+    embers.length = 0;
+    for (let i = 0; i < fields.length; i++) if (fields[i].kind === 'ember') embers.push(fields[i]);
+    if (!embers.length) return;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      if (b.hp <= 0 || b.flying || (b.hidden && !b.revealed)) continue;
+      for (let k = 0; k < embers.length; k++) {
+        const f = embers[k];
+        if ((b.x - f.x) ** 2 + (b.z - f.z) ** 2 <= (f.r + b.size) ** 2) { this.fire.set(b.id, this.frame); break; }
+      }
     }
-    const p = this.free.pop() ?? {};
-    p.kind = kind; p.x = e.x; p.z = e.z; p.r = e.r; p.t = p.life = e.t; p.y = this.terrain.height(e.x, e.z); p.tier = e.tier;
-    this.patches.push(p);
-    return p;
+    // Ids of bodies that left are forgotten now and then, not every frame.
+    if (this.fire.size > 640) for (const [id, at] of this.fire) if (at < this.frame - 2) this.fire.delete(id);
+  }
+  burning(e) {
+    return this.fire.get(e.id) === this.frame;
+  }
+  // A blast `dot` (an ember tick) on body m: added to its patch's sum, shown about once a second as one amber number ("불씨 312").
+  burnDot(m, dmg) {
+    let best = null, near = Infinity;
+    for (let i = 0; i < this.embers.length; i++) {
+      const f = this.embers[i], d = (f.x - m.x) ** 2 + (f.z - m.z) ** 2;
+      if (d <= (f.r + (m.size ?? 0.6)) ** 2 && d < near) { best = f; near = d; }
+    }
+    let row = null;
+    if (best !== null) {
+      row = this.rowOf(best) ?? this.row(best);
+    } else {
+      // The patch ended in the tick that burned this body (or a wave start emptied the fields): its row still takes the last of it.
+      for (let i = 0; i < this.rows.length; i++) {
+        const r = this.rows[i];
+        if (!r.alive && (r.x - m.x) ** 2 + (r.z - m.z) ** 2 <= (r.r + (m.size ?? 0.6)) ** 2) { row = r; break; }
+      }
+    }
+    if (row === null) return;
+    row.sum += dmg;
+    if (row.due === 0) row.due = this.clock + BURN_EVERY;
+  }
+  row(f) {
+    const r = this.freeRows.pop() ?? { id: --this.uid };
+    r.f = f; r.x = f.x; r.z = f.z; r.r = f.r; r.sum = 0; r.due = 0; r.alive = true;
+    this.rows.push(r);
+    return r;
   }
   // One `ability` event of the sim.
   event(e) {
@@ -56,12 +124,11 @@ export class AwakenFx {
         break;
       }
       case 'ember':
-        this.patch('ember', e);
+        // The shell lands: a puff of dark smoke and a handful of gold sparks (the patch itself is drawn from the sim's field, see update).
         fx.burst('smoke', e.x, g + 0.3, e.z, 3, 0x3a2a22, 1.2);
-        fx.burst('star', e.x, g + 0.4, e.z, 4, 0xff8a2b, 1.6);
+        fx.burst('star', e.x, g + 0.4, e.z, 5, 0xffc15a, 1.8);
         break;
       case 'iceField':
-        this.patch('ice', e);
         fx.ring(e.x, e.z, e.r * 1.1, 0xdff6ff, 0.45, 0.8, g + 0.07);
         fx.burst('snow', e.x, g + 0.5, e.z, 8, 0xeaffff, 1.8);
         break;
@@ -98,35 +165,123 @@ export class AwakenFx {
         break;
     }
   }
-  // Every frame: the patches on the ground (and a few sparks over them).
-  update(dt) {
-    const { fx, patches } = this;
+  // Every frame: the patches on the ground (and a few sparks over them), the flames on the bodies in the embers, the burn numbers.
+  update(dt, fields = NONE, list = NONE) {
+    const { fx } = this;
     this.step++;
-    let keep = 0;
-    for (let i = 0; i < patches.length; i++) {
-      const p = patches[i];
-      p.t -= dt;
-      if (p.t <= 0) { this.free.push(p); continue; }
-      patches[keep++] = p;
-      const fade = Math.min(1, p.t * 2), y = p.y + 0.05;
-      if (p.kind === 'ember') {
-        const flicker = 0.75 + 0.25 * Math.sin(this.step * 0.5 + p.x * 3);
-        fx.mark(p.x, y, p.z, p.r, 0xff5a1a, 0.42 * fade * flicker, 0);
-        fx.mark(p.x, y + 0.004, p.z, p.r, 0xffb347, 0.85 * fade, 0.9);
-        fx.glow(p.x, y + 0.4, p.z, p.r * 0.8, 0xff7a2a, 0.5 * fade * flicker);
-        if (this.step % 7 === 0) {
-          const a = (this.step * 2.4 + p.x) % 6.28, r = p.r * 0.7 * ((this.step * 0.37 + p.z) % 1);
-          fx.particle('star', p.x + Math.cos(a) * r, y + 0.2, p.z + Math.sin(a) * r, 0, 1.6, 0, 0xffa43a, 0.12, 0.5, 0);
-        }
-      } else {
-        fx.mark(p.x, y, p.z, p.r, 0xbfe8ff, 0.5 * fade, 0);
-        fx.mark(p.x, y + 0.004, p.z, p.r, 0xffffff, 0.9 * fade, 0.9);
-        if (this.step % 9 === 0) {
-          const a = (this.step * 1.7 + p.z) % 6.28, r = p.r * 0.8 * ((this.step * 0.29 + p.x) % 1);
-          fx.particle('star', p.x + Math.cos(a) * r, y + 0.15, p.z + Math.sin(a) * r, 0, 1.1, 0, 0xe4faff, 0.1, 0.5, 0);
-        }
-      }
+    this.clock += dt;
+    const tier = fx.crowded ? 2 : fx.economy ? 1 : 0, calm = fx.feel.motion < 1;
+    for (let i = 0; i < this.rows.length; i++) this.rows[i].alive = false;
+    let patches = 0;
+    // The newest patches first: when there are more than the rung draws, the oldest (about to run out) go dark first.
+    for (let i = fields.length - 1; i >= 0; i--) {
+      const f = fields[i];
+      if (f.kind === 'ember') {
+        const row = this.rowOf(f);
+        if (row !== null) { row.alive = true; row.x = f.x; row.z = f.z; row.r = f.r; }
+        if (patches < PATCHES[tier] && this.visible(f)) { patches++; this.ember(f, tier, calm); }
+      } else if (f.kind === 'ice' && patches < PATCHES[tier] && this.visible(f)) { patches++; this.ice(f); }
     }
-    patches.length = keep;
+    if (this.embers.length && BODY_FLAMES[tier]) this.bodyFlames(list, BODY_FLAMES[tier], calm);
+    this.flushBurn();
+  }
+  rowOf(f) {
+    for (let i = 0; i < this.rows.length; i++) if (this.rows[i].f === f) return this.rows[i];
+    return null;
+  }
+  // A patch wholly outside the camera's view costs nothing.
+  visible(f) {
+    const frustum = this.enemies.frustum;
+    if (!frustum) return true;
+    this.sphere.center.set(f.x, 0.5, f.z);
+    this.sphere.radius = f.r + 1;
+    return frustum.intersectsSphere(this.sphere);
+  }
+  // The scorched ground, the coals, the flame tongues and the sparks of one ember patch. Tier II (a wider patch) has more of each, taller
+  // and hotter (white-yellow cores, brighter coals).
+  ember(f, tier, calm) {
+    const { fx } = this, ground = this.terrain.height(f.x, f.z), y = ground + 0.05, k = this.step;
+    const heat = Math.max(0, Math.min(1, (f.r - 2.2) / 0.6)), fade = Math.min(1, f.t * 2);
+    let born = this.born.get(f);
+    if (born === undefined) this.born.set(f, born = this.clock);
+    const rise = Math.min(1, (this.clock - born) * 5) * fade, hot = heat > 0.5 ? 1 : 0;
+    fx.mark(f.x, y, f.z, f.r * 1.04, SCORCH, 0.8 * fade, 0);
+    fx.mark(f.x, y + 0.003, f.z, f.r * 0.64, SCORCH_CORE, 0.5 * fade, 0);
+    // Coals: small hot spots lying on the char, flickering out of step.
+    const coals = COALS[tier][hot];
+    for (let j = 0; j < coals; j++) {
+      const a = j * 2.39996 + f.x * 1.7, rr = f.r * 0.9 * Math.sqrt((j + 0.5) / coals);
+      const glow = calm ? 0.8 : 0.55 + 0.45 * Math.abs(Math.sin(k * 0.13 + j * 1.3 + f.z));
+      fx.mark(f.x + Math.cos(a) * rr, y + 0.006, f.z + Math.sin(a) * rr, 0.17 + 0.2 * ((j * 7) % 5) / 4 + 0.05 * heat,
+        j % 3 === 0 ? COAL_HOT : j % 3 === 1 ? COAL : COAL_DEEP, (0.5 + 0.4 * heat) * glow * fade, 0);
+    }
+    fx.glow(f.x, y + 0.2, f.z, f.r * 0.5, hot ? HOT_GLOW : EMBER_GLOW, 0.22 * rise);
+    const n = TONGUES[tier][hot];
+    for (let j = 0; j < n; j++) {
+      // Tongues stand round the edge (so the size of the patch reads), on an inner ring, and a few in the middle.
+      const ring = j % 3 === 0 ? 0.5 : j % 7 === 6 ? 0.1 : 0.88, a = j * 2.39996 + f.z + (calm ? 0 : 0.12 * Math.sin(k * 0.02 + j));
+      const rr = f.r * ring * (0.94 + (calm ? 0 : 0.06 * Math.sin(k * 0.11 + j * 2.3)));
+      const lick = calm ? 0.7 : 0.5 + 0.5 * Math.abs(Math.sin(k * 0.19 + j * 1.9 + f.x));
+      const h = (0.65 + 0.75 * lick) * (1 + 0.45 * heat) * rise, w = 0.22 + 0.07 * lick + 0.05 * heat;
+      const x = f.x + Math.cos(a) * rr, z = f.z + Math.sin(a) * rr, lean = calm ? 0 : 0.18 * Math.sin(k * 0.09 + j * 1.7);
+      fx.flame(x, y, z, w, h, 0xffffff, lean, 0.12 * Math.cos(k * 0.07 + j), j * 1.9);
+      fx.flame(x, y, z, w * 0.55, h * 0.66, hot ? TONGUE_WHITE : TONGUE_CORE, lean, 0.12 * Math.cos(k * 0.07 + j), j * 1.9);
+      if (j % 2 === 0) fx.glow(x, y + h * 0.35, z, 0.55 + 0.2 * heat, EMBER_GLOW, 0.5 * rise * (calm ? 0.8 : 0.7 + 0.3 * lick));
+    }
+    // Sparks rise off the patch (the particle budget decides: the phone rungs give fewer, the crowded one none).
+    if (k % (tier ? 6 : 3) === 0 && fx.room(false) > 0 && rise > 0.5) {
+      const a = (k * 2.4 + f.x * 5) % 6.28, r = f.r * 0.85 * ((k * 0.37 + f.z) % 1);
+      fx.particle('star', f.x + Math.cos(a) * r, y + 0.2, f.z + Math.sin(a) * r, 0.25 * Math.cos(k), 1.7 + 0.5 * heat, 0.25 * Math.sin(k),
+        SPARK[k % 3], 0.1, 0.8, 0);
+    }
+  }
+  // A body standing in a patch burns: a flame on its back and a spark now and then (the amber tint is Enemies' own, see `burning`).
+  bodyFlames(list, cap, calm) {
+    const { fx } = this, k = this.step;
+    let n = 0;
+    for (let i = 0; i < list.length && n < cap; i++) {
+      const b = list[i];
+      if (this.fire.get(b.id) !== this.frame || b.hp <= 0) continue;
+      if (!this.visibleBody(b)) continue;
+      n++;
+      const lick = calm ? 0.7 : 0.5 + 0.5 * Math.abs(Math.sin(k * 0.23 + b.id * 1.7)), head = this.enemies.headHeight(b);
+      const ground = this.terrain.height(b.x, b.z) + (b.y ?? 0), w = 0.16 + 0.1 * b.size, h = (0.3 + 0.28 * lick) * (0.8 + 0.5 * b.size);
+      const x = b.x + 0.25 * b.size * Math.sin(b.id + k * 0.05), z = b.z + 0.25 * b.size * Math.cos(b.id + k * 0.05), y = ground + head * 0.5;
+      fx.flame(x, y, z, w, h, 0xffffff, 0.15 * Math.sin(k * 0.1 + b.id), 0.15 * Math.cos(k * 0.08 + b.id), b.id);
+      fx.flame(x, y, z, w * 0.5, h * 0.66, TONGUE_CORE, 0, 0, b.id);
+      if ((k + b.id) % 9 === 0 && fx.room(false) > 0)
+        fx.particle('star', x, y + h, z, 0.2 * Math.sin(b.id + k), 1.5, 0.2 * Math.cos(b.id + k), SPARK[(k + b.id) % 3], 0.08, 0.55, 0);
+    }
+  }
+  visibleBody(b) {
+    const frustum = this.enemies.frustum;
+    if (!frustum) return true;
+    this.sphere.center.set(b.x, 0.7, b.z);
+    this.sphere.radius = Math.max(1.2, b.size * 2);
+    return frustum.intersectsSphere(this.sphere);
+  }
+  // Each patch's burn since its last number: one amber "불씨 N" over the patch, about once a second (or at once when the patch is gone).
+  flushBurn() {
+    const rows = this.rows;
+    let keep = 0;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (r.sum > 0 && this.numbers && (!r.alive || this.clock >= r.due)) {
+        this.numbers.add(r.id, r.sum, r.x, this.terrain.height(r.x, r.z) + 1.9, r.z, 'burn', false, 0, false, false, false, 0.2);
+        r.sum = 0; r.due = 0;
+      }
+      if (!r.alive && r.sum === 0) { r.f = null; this.freeRows.push(r); continue; }
+      rows[keep++] = r;
+    }
+    rows.length = keep;
+  }
+  ice(f) {
+    const { fx } = this, y = this.terrain.height(f.x, f.z) + 0.05, fade = Math.min(1, f.t * 2);
+    fx.mark(f.x, y, f.z, f.r, 0xbfe8ff, 0.5 * fade, 0);
+    fx.mark(f.x, y + 0.004, f.z, f.r, 0xffffff, 0.9 * fade, 0.9);
+    if (this.step % 9 === 0) {
+      const a = (this.step * 1.7 + f.z) % 6.28, r = f.r * 0.8 * ((this.step * 0.29 + f.x) % 1);
+      fx.particle('star', f.x + Math.cos(a) * r, y + 0.15, f.z + Math.sin(a) * r, 0, 1.1, 0, 0xe4faff, 0.1, 0.5, 0);
+    }
   }
 }

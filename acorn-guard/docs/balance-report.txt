@@ -247,6 +247,10 @@ f. Tools (903c007 and dae05e5): targets.mjs lateBites at most 3 of 12 untouched 
    and records the bite tables of the normal and good samples; validate-data reads them from the snapshots; fun-metrics prints the continuous gate
    (a PASS line: "연속 판 곳간 100 미만 스테이지"). Two simulation guards found by the density check: the fox's look-alikes and a 분열 elite's litter
    now respect WAVE.fieldLimit (stage-check read 301 and 302 animals in the three-leader stages).
+g. The stage digest binds LATE.bite (found by the verifier). tools/stage-digest.mjs hashed the tuning table (so LIFT's paces moved every digest) but
+   not LATE.bite, the knob this pass retuned twice (1.6 -> 1.5 -> 1.2), so a bite change left validate-data at PASS with every late barn value and
+   bites table stale. It is now an input of the late stages' digests (stages 9-20; the digests of stages 1-8 are unchanged by it) and
+   tests/data.test.mjs pins it. stage-check --record rewrote only inputHash and nextInputHash of stages 9-20: every recorded number is as measured.
 
 4. CONTROLS (PT-31), strategy-probe, 3 seeds, continuous campaigns, stages 1-10; first stage a control fails (seeds failing it of three)
 cannon-only     fails stage 1 (3 of 3 seeds fail it)
@@ -292,8 +296,9 @@ no-mirror       clears 10, 0 losses
    10 (two seeds fail stage 2); misplaced (the wrong tower on the right site) costs barn (10-29 at stages 3-6) but never a stage; the newcomer
    hint-follower clears stage 1 first try on 5 of 5 seeds and stage 2 within two retries on 5 of 5. Stage 9 and 10 are the only controls'
    stages the late numbers touch (animals x1.10 and x1.20): the mixed bot's barn there is 81 and 100.
-   Open, as in 3.0.12: taking one family away from the normal bot costs nothing measurable (no-trap, no-hive and no-shroom clear all ten with no loss
-   and the aggregate checks FAIL; no-sling fails stage 1, no-cannon and no-mirror cost barn).
+   Open: taking one family away from the normal bot costs nothing measurable (no-trap, no-hive and no-shroom clear all ten with no loss and the
+   aggregate checks FAIL; no-sling fails stage 1, no-cannon and no-mirror cost barn). Against 3.0.12 that is one change: no-trap, which lost
+   five waves there and passed, now joins no-hive and no-shroom, and no-mirror, which was open there, now passes its aggregate (the verifier's re-run).
 
 5. FUN NUMBERS (continuous campaigns, fun-metrics, 3 seeds; per stage, medians; barn %, kills a minute, minutes, losses)
 # fun/final.json seeds 3, the final build seeds 3

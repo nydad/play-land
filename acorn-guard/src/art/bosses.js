@@ -338,8 +338,8 @@ function bindWings(root,parts) {
     wing.visible=shown;
   }
 }
-// The abilities that rear the head up with the mouth open (the late leaders' casts); a summon only for the two that call a crowd.
-const REAR=new Set(['acid','call','thorns','rain','freeze','clone','dark']);
+// The abilities that rear the head up with the mouth open (the late leaders' casts, and any leader bracing for its last stand); a summon only for the two that call a crowd.
+const REAR=new Set(['acid','call','thorns','rain','freeze','clone','dark','brace']);
 export function makeBoss(type) {
   const {root,parts}=instance('boss:'+type,()=>buildBoss(type));
   const {body}=parts;

@@ -256,6 +256,19 @@ html, body {
   background:#ffdcad; color:#632d20; line-height:1.2; text-align:center; word-break:keep-all;
   box-shadow:inset 0 0 0 2px var(--boss-color, transparent), inset 0 -4px 0 var(--boss-color, transparent);}
 .ag-boss-art .ag-icon {filter:drop-shadow(0 0 3px var(--boss-color, transparent));}
+.ag-boss-roar {grid-column:1/-1; margin:0 -4px; padding:1px 7px 2px; border-radius:9px; background:#fff0d0; color:#7a3d22; font-size:12px; line-height:1.2; text-align:center; word-break:keep-all;}
+/* 3.2.0 the leader's bar reads as a race: lines at its phases and its last stand, a marker for the road it has left, and a gold bar while it makes its last stand
+   (static: no animation, so the lean look and reduced motion need no case of their own). */
+.ag-boss-hp .ag-meter, .ag-boss .ag-meter {position:relative; overflow:visible;}
+.ag-boss-hp .ag-meter > i, .ag-boss .ag-meter > i {border-radius:inherit;}
+.ag-notch {position:absolute; top:0; bottom:0; width:2px; margin-left:-1px; background:#fff6df; opacity:.7; pointer-events:none;}
+.ag-notch.shell {opacity:.45;}
+.ag-notch.stand {width:3px; margin-left:-1.5px; background:#ffd54a; opacity:1;}
+.ag-road-mark {position:absolute; top:-2px; height:9px; width:7px; margin-left:-3.5px; box-sizing:border-box; border-radius:3px; border:1.5px solid var(--leader,#ffd54a);
+  background:#fff6df; box-shadow:0 0 0 1px #3a2414; pointer-events:none;}
+.ag-boss-hp.ag-sprint, .ag-boss.ag-sprint {color:#7a4a00;}
+.ag-boss-hp.ag-sprint small {font-weight:700;}
+.ag-boss-hp.ag-sprint .ag-meter > i, .ag-boss.ag-sprint .ag-meter > i {background:#f2b02e;}
 .ag-streak { position:absolute; top:95px; left:0; display:grid; justify-items:start; gap:4px; }
 .ag-combo { position:static; gap:4px; padding:3px 8px; background:var(--gold); font-size:16px; }
 .ag-fever { display:flex; align-items:center; gap:3px; padding:2px 5px 2px 2px; border:2px solid var(--ink);

@@ -43,24 +43,65 @@ export const LATE = Object.freeze({
 // and LATE's curve, copied as LAYOUT before anything below is applied), because a saved crown plan names a wave's groups by index and slot, so
 // every group such a plan can name must stay where it was (tests/variants.test.mjs pins it). These multiply the live numbers after that copy,
 // so a stage's health can be tuned without moving a group. A missing stage is 1.
-//   animals   the stage's ordinary animals (chapterHpMul)
+//   animals   the stage's ordinary animals (chapterHpMul). v3.2.0 stage 10 1.2 -> 1.3: the pressure rule now prices the leaders at LAYOUT, where stage 10's
+//             owl and king beetle weigh what the layout gave them (3.1.9's slot lifts made up the difference), so the stage's animals carry the ramp
 //   speed     the stage's animals' pace (speedMul): a faster animal is a shorter walk under fire, and no front share moves
 //   finale    every leader of the stage's finale (bossHpMul)
 //   visiting  the leader that visits the stage (returnBossHp)
-//   slots     the leaders of a late finale by position in LATE.leaders (on top of `finale` and leaderWeight)
+//   leaderHp  v3.2.0 every leader's health, finale and visiting alike, in every stage (a number, not a table): the owner, "보스몬스터들이 체력이
+//             너무 비정상적으로 많은거같아 절반정도로 낮춰줘야 될거같아". It multiplies `finale` and `visiting`, so a later pass can still tune a stage's
+//             leaders alone; the endless forest plays stage 8's row and so the bear's half too
+//   slots     the leaders of a multi-leader finale (stages 5, 6, 7 and 9-19) by position in the stage's lineup (CHAPTERS bosses; on top of `finale`,
+//             `leaderHp` and, from stage 9, leaderWeight). v3.2.0 levels them: each leader holds 20-60% of its finale's leader health (tests/data.test.mjs
+//             pins it) and the finale's total is half of 3.1.9's. The tank is chosen by role (see the comment on the table)
 //   pace      the finale's leaders' walking pace by position in the stage's lineup (CHAPTERS bosses), where `slots` cannot reach: a leader's
 //             health is bound by the front-share window of its wave (checkWaves: a leader is most of a front's health). Under 1 is slower than the
 //             species: a leader that leaks in every sample (the mole king of 15, the boar of 18) hands the stage to the one the pass wants to leak
 //   visitPace the visiting leader's pace (returnBossSpeed)
+//
+// v3.2.0 the rule for what these lifts may and may not move. A wave's layout (its groups, roads and front shares) is the 3.1.8 numbers, LAYOUT. The two
+// validators that are rules of the layout, checkWaves' front-share window and checkPressure's exposure-adjusted pressure (tools/validate-data.mjs
+// `layoutLeaders`), price every leader with LAYOUT and the animals with the live numbers: so a leader's live health (`finale`, `visiting`, `leaderHp`,
+// `slots`) is threat tuning, never layout, and is bounded by the measured gates of tools/targets.mjs instead (the barn windows, the late curve, the
+// continuous-play gate). A leader's pace, its last stand and its roar change no health and are bound the same way. The animals' lift (`animals`) is a
+// per-stage uniform factor, so no non-boss wave's front share can move by it (tests/data.test.mjs pins both).
 export const LIFT = Object.freeze({
-  animals: Object.freeze({ 2: 1.03, 3: 1.04, 6: 1.12, 7: 1.1, 8: 0.98, 9: 1.1, 10: 1.2, 11: 0.85, 12: 1.3, 13: 1.2, 14: 0.95, 15: 1.12, 16: 1.58, 17: 1.25, 18: 1.3, 19: 1.68, 20: 1.4 }),
+  animals: Object.freeze({ 2: 1.03, 3: 1.04, 6: 1.12, 7: 1.1, 8: 0.98, 9: 1.1, 10: 1.3, 11: 0.85, 12: 1.3, 13: 1.2, 14: 0.95, 15: 1.12, 16: 1.58, 17: 1.25, 18: 1.3, 19: 1.68, 20: 1.4 }),
   speed: Object.freeze({ 12: 1.1, 14: 1.05, 15: 1.06, 17: 1.1 }),
   finale: Object.freeze({ 1: 0.84375 }),
   visiting: Object.freeze({ 4: 1.2, 6: 1.3, 13: 1.15, 16: 1.6, 19: 1.4 }),
-  slots: Object.freeze({ 9: [0.6, 1], 10: [6, 2], 11: [1, 0.95, 1], 12: [0.4, 1], 13: [2.5, 0.8], 15: [1, 0.9], 16: [9, 2.4], 17: [1, 1, 0.5], 18: [1, 1] }),
+  leaderHp: 0.5,
+  // v3.2.0 the leaders levelled: each stage's finale keeps half of its 3.1.9 leader health in all (leaderHp 0.5) but no leader is a decoration (2-4% of a
+  // finale in 3.1.9: the stage 7 boar, the stage 11 fox, the stage 17 ant king and fox) and none a sponge (the stage 17 hedgehog king was 96%), so a
+  // finale's leaders each hold 20-60% of its total (a pair 59/41, three 45/30/25). A factor here is the share wanted times half of 3.1.9's
+  // finale total over the leader's own half-health (the factors of 3.1.9's slots table are inside the totals): to change a share, change its factor and
+  // keep the sum. The tank is the leader whose long life costs the defence least. What a leader does on a clock (the owl's dark circles, the fox's
+  // freeze, the mole king's burial, the hedgehog king's thorns) is paid for in every second it lives, so those hold the smaller seats:
+  //   boar         the plainest (one roar every 9 s, armour 3): the tank wherever it stands (5, 9 and 18: 59%, 14: 45%)
+  //   king beetle  its three shocks come with its shells, not with the clock, so its length costs nothing extra: the ballast (6, 10 and 16: 59%)
+  //   ant king     armour 10 and a squad every 7 s: the tank against the hedgehog king (12) and the owl (19), 59%; 30% in 14 and 17
+  //   hedgehog king curls 3-5 s, then thorns on 3-5 towers: the tank only against the owl (13, 59%) and beside the ant king and the fox (17, 45%)
+  //   mole king    buries three towers each time it surfaces and is out of reach half the time: the tank only against the fox (15, 59%) and with the
+  //                crow king and the fox (11, 45%); 41% beside the boar (5) and 30% in the stage 7 trio, where it was the sponge (94%)
+  //   crow king    flies, screeches and calls crows: 41% of its pair (6), 30% in 11 and the smallest seat of 7 and 14 (25%)
+  //   owl          dark circles and a night hunt that only the sky towers reach: 41% in every pair (10, 13, 16, 19), the smaller seat of a pair
+  //   frost fox    freezes three towers and splits in two: the smallest seat of 11 and 17 (25%), 41% in a pair (15, 18)
+  slots: Object.freeze({
+    5: [2.58, 0.531], 6: [2.36, 0.714], 7: [24, 0.319, 6.18],
+    9: [1.63, 0.695], 10: [6.36, 1.92], 11: [12.7, 0.456, 7.07], 12: [1.55, 0.66], 13: [2.59, 0.782], 14: [24, 0.319, 6.18],
+    15: [1.66, 0.706], 16: [8.37, 2.53], 17: [15.7, 0.469, 6.06], 18: [1.79, 0.765], 19: [2.36, 0.714],
+  }),
   pace: Object.freeze({ 11: [1,1.5,1], 12: [1, 1.8], 13: [2.2,1], 14: [1, 2.1, 1], 15: [1.9,0.85], 18: [1.8,0.8], 19: [1.8,1] }),
   visitPace: Object.freeze({ 13: 1.25, 16: 1.5, 19: 2.2, 20: 1.6 }),
 });
+// v3.2.0 the walk of a leader whose own entry in LIFT.pace / visitPace is exactly 1: 대장이 서둘러 와요. Halving a leader's health alone made it a
+// shorter stand at the same road (the research: boss time on the field fell 3-5 points while the leaks all but vanished), so a leader that would
+// walk at its species' pace now walks faster: `early` in stages 1-8, `late` in 9-20. An entry above 1 (the mole king of stage 4's 2.75, the owl of
+// 13's 2.2) and below 1 (the stage-15 mole king's 0.85) is the balance pass's own choice and stays. `still` are the two whose weight is their show:
+// the bear (its own last stand is the enrage below 30%) and the king beetle. Applied in tuning.js liftTuning to finaleBossSpeed (a finale) and
+// returnBossSpeed (a visiting leader, any species that is not `still`; only the king beetle of 8 and 20 visits with one of those, and it has its own
+// entries). These are first-pass numbers: the final balance pass tunes them.
+export const LEADER_PACE = Object.freeze({ early: 1.3, late: 1.25, still: Object.freeze(['bear', 'kingbeetle']) });
 // The endless forest keeps the last authored stage's board, tuning and 48-wave replay (and its saves and records): it
 // opens after stage 20 but is stage 8's forest. With fewer stages (test forests) it is the last stage as before.
 export const endlessStage = stages => Math.min(stages, AUTHORED_STAGES);

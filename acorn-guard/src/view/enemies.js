@@ -408,7 +408,8 @@ export class Enemies {
     const p = this.params;
     p.speed = e.stunned || e.frozen ? 0 : (ENEMIES[e.type]?.speed ?? 1);
     // The owl's night hunt (e.high) is a pose of its own while it lasts.
-    p.ability = e.high ? 'hunt' : e.ability;
+    // 3.2.0: a leader in its last stand's run (hud.stand 2) runs in the charge pose for all six seconds, not only the 1.2 s its event shows.
+    p.ability = e.high ? 'hunt' : this.sprinting ? 'charge' : e.ability;
     p.abilityT = e.abilityT;
     p.hpFrac = hp;
     p.flying = e.flying;
@@ -494,7 +495,11 @@ export class Enemies {
       this.fx.mark(x, ground + 0.037, z, e.size * size * 1.2, 0x33213c, e.flying ? 0.31 : 0.53, 0);
       if (boss) {
         this.shellPhase = 0;
-        if (e.type === 'kingbeetle') for (const b of s.bosses) if (b.id === e.id) this.shellPhase = b.phase;
+        this.sprinting = false;
+        for (const b of s.bosses) if (b.id === e.id) {
+          if (e.type === 'kingbeetle') this.shellPhase = b.phase;
+          this.sprinting = b.stand === 2;
+        }
         this.boss(e, dt, t, ground, hp, hitAge, x, z);
         continue;
       }

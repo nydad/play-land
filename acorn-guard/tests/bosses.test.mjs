@@ -7,15 +7,15 @@ import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
-import { BOSS_GIMMICK, BOSS_PHASE, ENEMY_COUNTERS, ENEMY_INTRO } from '../src/data/text.js';
-import { DT, FLIGHT, HERO, WAVE } from '../src/data/constants.js';
+import { BOSS_GIMMICK, BOSS_PHASE, ENEMY_COUNTERS, ENEMY_INTRO, LEADER_RULES } from '../src/data/text.js';
+import { DT, FLIGHT, HERO, WAVE, THREAT, STATUS, LAST_STAND, ROAR } from '../src/data/constants.js';
 import { initWorld, sampleRoute } from '../src/sim/world.js';
-import { spawn, moveEnemies, abilities, darkened } from '../src/sim/enemies.js';
+import { spawn, moveEnemies, abilities, darkened, addSlow } from '../src/sim/enemies.js';
 import { hit, payload, act, select, areaHit } from '../src/sim/combat.js';
 import { deaths, leaks } from '../src/sim/economy.js';
 import { refresh } from '../src/sim/perks.js';
 import { towerMemory } from '../src/sim/towers.js';
-import { DISABLE_LOOK, lookOf } from '../src/view/disable-looks.js';
+import { DISABLE_LOOK, leaderLook, lookOf } from '../src/view/disable-looks.js';
 import { makeBoss } from '../src/art/index.js';
 import { icon } from '../src/ui/icons.js';
 import { stunBoss, stunLine, towerWarning, towerDark } from '../src/ui/boss-hud.js';
@@ -322,3 +322,149 @@ test('the frost fox\'s look-alikes need room on the field: with 299 bodies out o
   }
 });
 
+
+// 3.2.0 마지막 질주 (constants.js LAST_STAND): the first time a leader's health is at or below 30% it braces 1 s (it stops), then runs 6 s at 2.2 times its
+// pace; once per leader, every leader but the bear (its enrage is its own), a visiting one too; a slow, a freeze and a stun still act on it.
+function plain(c) { Object.assign(c.data.TUNING, { finaleBossSpeed: {}, returnBossSpeed: ones, speedMul: ones.map(() => 1) }); return c; }
+const stepOf = (c, e) => { const before = e.d; tick(c); return e.d - before; };
+test('마지막 질주: at 30% a leader braces 1 s, then runs 6 s at 2.2 times its pace, once, and the bar says so', () => {
+  assert.deepEqual([LAST_STAND.at, LAST_STAND.brace, LAST_STAND.run, LAST_STAND.mult, [...LAST_STAND.except]], [0.3, 1, 6, 2.2, ['bear']]);
+  for (const type of ['boar', 'antking', 'kingbeetle']) {
+    const { c, e, m, hud } = leader(type, 9, 10); plain(c);
+    const walk = stepOf(c, e);
+    assert.ok(walk > 0 && m.stand === 0 && hud.stand === 0, type);
+    e.hp = e.maxHp * 0.31 + 1; tick(c, 30);
+    assert.equal(m.stand, 0, type + ' above 30% it walks as ever');
+    e.hp = e.maxHp * LAST_STAND.at; tick(c);
+    assert.deepEqual([m.stand, hud.stand, events(c, 'bossAbility').filter(x => x.ability === 'brace').length], [1, 1, 1], type + ' braces');
+    // 1.0 s of standing still (the trigger tick is the first), then 6.0 s of 2.2 times the pace, then the pace again.
+    let still = 1, before = e.d;
+    while (c.mob.get(e).stand === 1) { tick(c); if (e.d === before && m.stand === 1) still++; }
+    assert.equal(still, Math.round(LAST_STAND.brace / DT), type + ' stands ' + still + ' ticks');
+    assert.equal(hud.stand, 2);
+    assert.equal(events(c, 'bossAbility').filter(x => x.ability === 'sprint').length, 1);
+    const ran = [];
+    while (m.stand === 2) { ran.push(stepOf(c, e)); }
+    assert.equal(ran.length, Math.round(LAST_STAND.run / DT) , type + ' runs ' + ran.length + ' ticks');
+    ran.slice(0, -1).forEach(x => near(x / walk, LAST_STAND.mult, 1e-6));
+    assert.deepEqual([m.stand, hud.stand], [3, 0]);
+    near(stepOf(c, e) / walk, 1, 1e-6);
+    // Once: healed above 30% and wounded again, it does not brace a second time.
+    e.hp = e.maxHp; tick(c); e.hp = e.maxHp * 0.1; tick(c, 30);
+    assert.deepEqual([m.stand, events(c, 'bossAbility').filter(x => x.ability === 'brace').length], [3, 1], type + ' once');
+  }
+});
+
+test('마지막 질주: not the bear, not a look-alike, not a body that is already dead; a visiting leader sprints too', () => {
+  const bear = leader('bear', 20, 10); plain(bear.c);
+  bear.e.hp = bear.e.maxHp * 0.2; tick(bear.c, 5);
+  assert.deepEqual([bear.m.stand, bear.hud.stand, events(bear.c, 'bossAbility').some(x => x.ability === 'brace')], [0, 0, false]);
+  const { c, e, m } = leader('frostfox', 11, 10); plain(c);
+  const twin = spawn(c, 'frostfox', 'N', 1, false, 14, 0, 'decoy', null, 0.15, false, 0, 1, true), twinM = c.mob.get(twin);
+  twin.hp = twin.maxHp * 0.1; tick(c, 5);
+  assert.equal(twinM.stand, 0, 'a look-alike has no last stand');
+  e.hp = 0; tick(c);
+  assert.equal(m.stand, 0, 'a body at 0 health is dying, not sprinting');
+  // A leader that visits (a wave that is not the stage's last) has the same last stand.
+  const v = leader('moleking', 10, 10); plain(v.c); v.c.waveById.set(2, { alive: 0, mod: null, globalIndex: 2 });
+  const visitor = spawn(v.c, 'moleking', 'E', 2, false, 10); visitor.hp = visitor.maxHp * 0.25; tick(v.c);
+  assert.equal(v.c.mob.get(visitor).stand, 1);
+});
+
+test('마지막 질주: slows, freezes and stuns still act on the sprint, its timers run while it is held, and no animal speed cap holds a leader down', () => {
+  const { c, e, m } = leader('boar', 9, 10); plain(c);
+  const walk = stepOf(c, e);
+  e.hp = e.maxHp * 0.2; tick(c, 61);
+  assert.equal(m.stand, 2);
+  const free = stepOf(c, e);
+  near(free / walk, LAST_STAND.mult, 1e-6);
+  // honey and the like: the sprint multiplies its own pace and the slow takes its share of that.
+  addSlow(m, 0.5, 100);
+  near(stepOf(c, e) / walk, LAST_STAND.mult * 0.5, 1e-6);
+  const left = m.standT;
+  e.frozen = 1; const held = e.d; tick(c, 30);
+  assert.equal(e.d, held, 'a frozen leader does not move');
+  near(left - m.standT, 0.5, 1e-6);
+  e.stunned = 1; tick(c, 30); assert.equal(e.d, held);
+  // Bosses are not under THREAT.maxSpeed (every animal is): at a stage's tripled pace the sprint is far above it, in metres a second.
+  const fast = leader('boar', 9, 10); plain(fast.c); fast.c.data.TUNING.speedMul = ones.map(() => 3);
+  const base = stepOf(fast.c, fast.e) / DT;
+  fast.e.hp = fast.e.maxHp * 0.1; tick(fast.c, 61);
+  const sprint = stepOf(fast.c, fast.e) / DT;
+  assert.ok(base > 3 && sprint > THREAT.maxSpeed && Math.abs(sprint / base - LAST_STAND.mult) < 1e-6, base + ' -> ' + sprint);
+});
+
+test('마지막 질주: it does not stack with the leader\'s own speed-up, the larger of the two wins', () => {
+  const { c, e, m } = leader('boar', 9, 10); plain(c);
+  const walk = stepOf(c, e);
+  m.charge = 2.5; near(stepOf(c, e) / walk, ENEMIES.boar.ability.speedMul, 1e-6);
+  m.charge = 0; e.hp = e.maxHp * 0.2; tick(c, 61);
+  m.charge = 2.5; near(stepOf(c, e) / walk, Math.max(ENEMIES.boar.ability.speedMul, LAST_STAND.mult), 1e-6);
+});
+
+// 3.2.0 대장의 함성 (constants.js ROAR): while a leader of a wave is alive, that wave's ordinary animals walk 1.08 times as fast.
+test('대장의 함성: only the ordinary animals of the leader\'s own wave, only while a leader of that wave is alive and on the road', () => {
+  assert.equal(ROAR.mult, 1.08);
+  const { c, e } = leader('boar', 1, 10); plain(c);
+  c.waveById.set(2, { alive: 0, mod: null, globalIndex: 2 });
+  const own = spawn(c, 'mouse', 'N', 1, false, 5), other = spawn(c, 'mouse', 'E', 2, false, 5), mouse = ENEMIES.mouse.speed * DT;
+  const steps = () => { const a = own.d, b = other.d; tick(c); return [(own.d - a) / mouse, (other.d - b) / mouse]; };
+  let [mine, theirs] = steps();
+  near(mine, ROAR.mult); near(theirs, 1);
+  // a summon of the leader's wave is one of the wave's animals; a second leader keeps the roar going when the first dies
+  const second = spawn(c, 'crowking', 'W', 1, false, 20);
+  e.hp = 0; [mine, theirs] = steps();
+  near(mine, ROAR.mult); near(theirs, 1);
+  // a look-alike is not a leader: with the real ones gone it keeps nothing alive
+  second.hp = 0;
+  const twin = spawn(c, 'frostfox', 'N', 1, false, 14, 0, 'decoy', null, 0.15, false, 0, 1, true);
+  [mine, theirs] = steps();
+  near(mine, 1); near(theirs, 1);
+  assert.ok(twin.hp > 0);
+});
+
+test('대장의 함성: it ends when the leader leaks, it counts the visiting leader\'s wave, and the animals\' speed cap still holds', () => {
+  const { c, e } = leader('boar', 1, 10); plain(c);
+  const own = spawn(c, 'mouse', 'N', 1, false, 5), mouse = ENEMIES.mouse.speed * DT;
+  let before = own.d; tick(c); near((own.d - before) / mouse, ROAR.mult);
+  e.d = c.mob.get(e).route.length; before = own.d; tick(c);
+  near((own.d - before) / mouse, 1);
+  // a visiting leader roars for its own wave only
+  const v = { c: plain(arena(1)) }; v.c.waveById.set(2, { alive: 0, mod: null, globalIndex: 2 });
+  spawn(v.c, 'moleking', 'E', 2, false, 10);
+  const mine = spawn(v.c, 'mouse', 'E', 2, false, 5), others = spawn(v.c, 'mouse', 'N', 1, false, 5);
+  const a = mine.d, b = others.d; tick(v.c);
+  near((mine.d - a) / mouse, ROAR.mult); near((others.d - b) / mouse, 1);
+  // under THREAT.maxSpeed like every animal: a weasel already at the cap is not quickened
+  const fast = leader('boar', 1, 10); plain(fast.c); fast.c.data.TUNING.speedMul = ones.map(() => 3);
+  const weasel = spawn(fast.c, 'weasel', 'N', 1, false, 5), start = weasel.d;
+  tick(fast.c); near((weasel.d - start) / DT, THREAT.maxSpeed);
+});
+
+test('마지막 질주 and 대장의 함성 have their words, a sound, a colour that is never red, and the briefing line says the numbers', () => {
+  assert.equal(LEADER_RULES.roar, '함성: 같은 무리가 빨라요');
+  assert.equal(LEADER_RULES.roarToast, '대장이 살아 있으면 같은 무리가 빨라져요. 대장부터 잡아요!');
+  assert.equal(LEADER_RULES.standToast(4), '대장이 마지막 힘으로 달려요! 꿀단지와 통나무로 막아요');
+  assert.equal(LEADER_RULES.standToast(2), '대장이 마지막 힘으로 달려요! 꿀단지로 막아요', 'the log roll opens at stage 4');
+  assert.deepEqual([LEADER_RULES.brace, LEADER_RULES.run], ['준비!', '질주!']);
+  assert.match(LEADER_RULES.briefing(), /8% 빨라져요.*30% 아래.*1초 멈췄다가 6초 동안 2\.2배/);
+  // The sim says brace and sprint, the sound and the view know them (and the state of the bar follows the HUD record, the one thing not sent as an event).
+  const audio = readFileSync(new URL('../src/audio/index.js', import.meta.url), 'utf8'), sim = readFileSync(new URL('../src/sim/enemies.js', import.meta.url), 'utf8');
+  const sounds = audio.slice(audio.indexOf('const BOSS'), audio.indexOf('const STATUS'));
+  for (const name of ['brace', 'sprint']) {
+    assert.ok(new RegExp("bossEvent\\(c,e,'" + name + "'").test(sim), 'the sim emits ' + name);
+    assert.ok(new RegExp('\\b' + name + ': ').test(sounds), 'sound for ' + name);
+  }
+  // Every leader draws in its own colour (view/disable-looks.js leaderLook): nothing a leader puts on the field is red or orange-red (hue 345-22 degrees).
+  const hue = hex => {
+    const [r, g, b] = [16, 8, 0].map(shift => ((hex >> shift) & 255) / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    if (!d) return 0;
+    const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return (h * 60 + 360) % 360;
+  };
+  for (const id of Object.keys(ENEMIES).filter(id => ENEMIES[id].boss)) {
+    const h = hue(leaderLook(id).color);
+    assert.ok(h > 22 && h < 345 || leaderLook(id).color === 0xdff1ff, id + ' hue ' + h.toFixed(0));
+  }
+  assert.equal(leaderLook('bear').color, lookOf('bear', 'bury').color, 'the bear\'s own colour is its slam\'s white, not the roar\'s red');
+});

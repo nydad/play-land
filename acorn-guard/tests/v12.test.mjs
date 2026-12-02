@@ -30,7 +30,7 @@ const g=(enemy,count=1,path='N',delay=0,interval=1,extra={})=>({enemy,count,path
 
 // A minimal sim context on the production map (same shape as sim.test.mjs's arena).
 function arena(chapter=1) {
-  const c={data:{MAP,TUNING:{...TUNING,chapterHpMul:Array(5).fill(1),bossHpMul:Array(5).fill(1),coinMul:Array(5).fill(1),speedMul:Array(5).fill(1)}},
+  const c={data:{MAP,TUNING:{...TUNING,chapterHpMul:Array(5).fill(1),bossHpMul:Array(5).fill(1),coinMul:Array(5).fill(1),speedMul:Array(5).fill(1),finaleBossSpeed:{},returnBossSpeed:Array(5).fill(1)}},
     foot:MAP.footprint,rng:1,nextId:1,tick:0,revision:0,seen:new Set(),cards:perkCatalog(PERKS),
     mob:new WeakMap(),coinMem:new WeakMap(),shotMem:new WeakMap(),towerMem:new WeakMap(),
     events:[],deaths:[],killWindow:[],lastMultiKillTick:null,heroCooldown:0,pickT:0,streak:0,autoCarry:0,
@@ -129,7 +129,7 @@ test('§20.4 / D5 small animals bite 1–2 (ants 0.5) and the leak reports the b
 
 test('§20.5 / D5 barn rush: warned at 14 m, ×1.25 for the last 10 m once, from wave 3, bosses exempt, speed capped',()=>{
   const c=arena(), route=c.paths.get('N');
-  const runner=mob(c,'mouse',route.length-15,3), early=mob(c,'mouse',route.length-15,2), boss=mob(c,'boar',route.length-15,3);
+  const runner=mob(c,'mouse',route.length-15,3), early=mob(c,'mouse',route.length-15,2), boss=mob(c,'boar',route.length-15,4);  // (its own wave: a leader's roar, v3.2.0, quickens its wave's animals)
   for (let i=0;i<600 && !runner.rush;i++) moveEnemies(c);
   assert.ok(runner.rushWarn && runner.rush && !early.rush && !early.rushWarn && !boss.rush);
   assert.ok(route.length-runner.d<=THREAT.rushDistance+0.05);

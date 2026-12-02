@@ -1,5 +1,5 @@
 import { CHAPTERS } from './chapters.js';
-import { SKILL_CHAPTER, LOGROLL } from './constants.js';
+import { SKILL_CHAPTER, LOGROLL, LAST_STAND, ROAR } from './constants.js';
 
 export const STORY = {
   tagline: '첫눈이 올 때까지, 다람쥐 마을의 도토리를 지켜요!',
@@ -15,6 +15,16 @@ export const STORY = {
   bearRule: '곰이 곳간에 닿으면 져요!',
 };
 
+// 3.2.0 what a leader does to the animals and to itself, in the words of the boss bar, the two first-time toasts (said once in a run) and the briefing. The
+// numbers come from the data (constants.js LAST_STAND, ROAR). A tip names the stopper the stage has: the log roll opens at stage 4.
+export const LEADER_RULES = {
+  roar: '함성: 같은 무리가 빨라요',
+  roarToast: '대장이 살아 있으면 같은 무리가 빨라져요. 대장부터 잡아요!',
+  standToast: chapter => '대장이 마지막 힘으로 달려요! ' + (chapter >= SKILL_CHAPTER.logRoll ? '꿀단지와 통나무로 막아요' : '꿀단지로 막아요'),
+  brace: '준비!', run: '질주!',
+  briefing: () => '대장 규칙 · 대장이 살아 있으면 같은 무리가 ' + Math.round((ROAR.mult - 1) * 100) + '% 빨라져요. 체력이 ' + Math.round(LAST_STAND.at * 100) +
+    '% 아래로 내려가면 ' + LAST_STAND.brace + '초 멈췄다가 ' + LAST_STAND.run + '초 동안 ' + LAST_STAND.mult + '배로 달려요(곰은 대신 화가 나요)',
+};
 // v2.1 chapter briefing and boss notices: each boss's gimmick in one sentence, and the two new hero skills.
 // The numbers come from the data (ENEMIES[].ability, RALLY) so the words follow the tuning.
 export const BOSS_GIMMICK = {

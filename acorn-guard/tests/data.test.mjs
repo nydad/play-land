@@ -5,11 +5,11 @@ import { stageDigest } from '../tools/stage-digest.mjs';
 import { practiceSim } from '../src/game/practice.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateData, checkMap, checkCoverage, checkTuning, checkWaves, checkPressure, healthByRoad, openingPlot } from '../tools/validate-data.mjs';
-import { ENEMIES } from '../src/data/enemies.js';
+import { validateData, checkMap, checkCoverage, checkTuning, checkWaves, checkPressure, healthByRoad, pressureIndex, layoutLeaders, layoutWave, openingPlot } from '../tools/validate-data.mjs';
+import { ENEMIES, bossScale } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
 import { CHAPTERS } from '../src/data/chapters.js';
-import { WAVES } from '../src/data/waves.js';
+import { WAVES, fronts, validFrontShare } from '../src/data/waves.js';
 import { PERKS } from '../src/data/perks.js';
 import { ENEMY_INTRO, TIPS } from '../src/data/text.js';
 import { transformCue } from '../src/view/transform-cue.js';
@@ -17,8 +17,8 @@ import { framingMode, clearingFrame, FOV, PITCH } from '../src/view/framing.js';
 import { MAP } from '../src/data/map.js';
 import { routes, coverage } from '../src/sim/world.js';
 import { ENDLESS, HIGH_GROUND, TRAP, WAVE } from '../src/data/constants.js';
-import { TUNING, LAYOUT } from '../src/data/tuning.js';
-import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, LIFT, setOf, hpRatio, round } from '../src/data/late.js';
+import { TUNING, LAYOUT, roadFactor } from '../src/data/tuning.js';
+import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, LIFT, LEADER_PACE, setOf, hpRatio, round } from '../src/data/late.js';
 import { chapterBrief } from '../src/ui/briefing.js';
 import { TARGETS, SNAPSHOTS, measurements, lazyPass, carryPass, stageMinutesOf, campaignMinutes, lateBites } from '../tools/targets.mjs';
 
@@ -265,12 +265,15 @@ test('the wave layout is made from the 3.1.8 tuning numbers and the balance lift
   assert.deepEqual(LAYOUT.returnBossHp.slice(0,AUTHORED_STAGES),[1,1.8,28,40,1.4,52,6.76,46]);
   for (let stage=1;stage<=STORY_STAGES;stage++) {
     const i=stage-1;
-    assert.equal(TUNING.bossHpMul[i],round(LAYOUT.bossHpMul[i]*(LIFT.finale[stage]??1)),'finale stage '+stage);
-    assert.equal(TUNING.returnBossHp[i],round(LAYOUT.returnBossHp[i]*(LIFT.visiting[stage]??1)),'visiting stage '+stage);
+    // 3.2.0: every leader's health is LIFT.leaderHp (half) of the layout's, finale and visiting alike, on top of the stage's own lift.
+    assert.equal(TUNING.bossHpMul[i],round(LAYOUT.bossHpMul[i]*(LIFT.finale[stage]??1)*LIFT.leaderHp),'finale stage '+stage);
+    assert.equal(TUNING.returnBossHp[i],round(LAYOUT.returnBossHp[i]*(LIFT.visiting[stage]??1)*LIFT.leaderHp),'visiting stage '+stage);
   }
-  for (const table of Object.values(LIFT)) for (const [stage,value] of Object.entries(table)) {
+  // (LIFT.leaderHp, 3.2.0, is a number for every stage: Object.entries of it is empty.) The slots may run higher: they lift a leader that was a decoration
+  // (2% of its finale) to its seat (up to 60%), 24 times at most.
+  for (const [name,table] of Object.entries(LIFT)) for (const [stage,value] of Object.entries(table)) {
     assert.ok(stage>=1 && stage<=STORY_STAGES,'lift stage '+stage);
-    for (const x of [value].flat()) assert.ok(x>0.1 && x<12,'a lift is a multiplier: stage '+stage);
+    for (const x of [value].flat()) assert.ok(x>0.1 && x<(name==='slots' ? 30 : 12),'a lift is a multiplier: stage '+stage);
   }
   for (const table of [LIFT.slots,LIFT.pace]) for (const [stage,lifts] of Object.entries(table)) assert.equal(lifts.length,CHAPTERS[stage-1].bosses.length,'one lift per leader in stage '+stage);
 });
@@ -447,4 +450,85 @@ test('opening and stage transitions leave overview as a player toggle',()=>{
     assert.doesNotMatch(source,/setOverview\(true\)|overview\s*=\s*true/);
     if (file==='ui/index') assert.match(source,/setOverview\(!overview\)/);
   }
+});
+
+// 3.2.0 보스 체력 절반 (the owner: "보스몬스터들이 체력이 너무 비정상적으로 많은거같아 절반정도로 낮춰줘야 될거같아"). The totals below are 3.1.9's: the health
+// of every leader of a stage's finale (tuning numbers x road factor, as the sim spawns them) and the visiting leaders' returnBossHp.
+const FINALE_319=[32400,194507,151526,51277,1890803,387829,4320457,480000,10408235,3275149,14907942,17131832,2199354,24824827,28100527,10603305,35306823,43238989,4162183,2781000];
+const VISITING_319=[1,1.8,28,48,1.4,67.6,6.76,46,6.785,163,24.48,11.76,309.7,38.84,18.04,641.6,56.38,25.61,781.3,266.6];
+const finaleLeaders=stage=>WAVES[stage-1].at(-1).groups.filter(g=>ENEMIES[g.enemy].boss);
+const leaderHp=(tuning,stage,g)=>ENEMIES[g.enemy].hp*roadFactor[g.path]*bossScale(tuning,stage,true,g.enemy);
+test('every leader has half the health it had in 3.1.9, finale and visiting, and a finale\'s leaders are levelled to 20-60% each',()=>{
+  assert.equal(LIFT.leaderHp,0.5);
+  for (let stage=1;stage<=STORY_STAGES;stage++) {
+    const leaders=finaleLeaders(stage), hp=leaders.map(g=>leaderHp(TUNING,stage,g)), total=hp.reduce((a,b)=>a+b,0);
+    // The finale's leaders are half of 3.1.9's in all (the slot factors are rounded to three digits), the visiting ones exactly half.
+    assert.ok(Math.abs(total/FINALE_319[stage-1]-0.5)<0.005,'stage '+stage+' finale total '+total+' against '+FINALE_319[stage-1]);
+    assert.ok(Math.abs(TUNING.returnBossHp[stage-1]/VISITING_319[stage-1]-0.5)<0.01,'stage '+stage+' visiting leader');
+    if (leaders.length<2) continue;
+    // No decoration and no sponge: every leader of a finale holds 20-60% of its leader health.
+    hp.forEach((x,n)=>assert.ok(x/total>=0.2 && x/total<=0.6,'stage '+stage+' '+leaders[n].enemy+' holds '+(100*x/total).toFixed(1)+'%'));
+    // A pair is about 59/41 and a trio about 45/30/25: the biggest seat is the tank.
+    const shares=hp.map(x=>x/total).sort((a,b)=>b-a);
+    assert.ok(leaders.length===2 ? shares[0]<=0.6 && shares[1]>=0.4 : shares[0]>=0.44 && shares[0]<=0.46 && shares[2]>=0.24 && shares[2]<=0.26,'stage '+stage+' '+shares.map(x=>x.toFixed(3)));
+  }
+  // The levelling is the slot table's alone: it names a seat for every leader of the stages that have two or three.
+  for (const stage of [5,6,7,9,10,11,12,13,14,15,16,17,18,19]) assert.equal(LIFT.slots[stage]?.length,CHAPTERS[stage-1].bosses.length,'slots of stage '+stage);
+});
+
+test('a leader whose pace entry is 1 walks LEADER_PACE faster: 1.3 in stages 1-8 and 1.25 in 9-20, never the bear or the king beetle; other entries stay',()=>{
+  assert.deepEqual([LEADER_PACE.early,LEADER_PACE.late,[...LEADER_PACE.still]],[1.3,1.25,['bear','kingbeetle']]);
+  for (let stage=1;stage<=STORY_STAGES;stage++) {
+    const quicker=stage<=AUTHORED_STAGES ? LEADER_PACE.early : LEADER_PACE.late;
+    CHAPTERS[stage-1].bosses.forEach((id,n)=>{
+      const own=LIFT.pace[stage]?.[n] ?? 1, got=TUNING.finaleBossSpeed[stage]?.[id];
+      if (own!==1) assert.equal(got,own,'stage '+stage+' '+id+' keeps its own pace');
+      else if (LEADER_PACE.still.includes(id)) assert.equal(got,undefined,'stage '+stage+' '+id+' stays at its species\' pace');
+      else assert.equal(got,quicker,'stage '+stage+' '+id);
+    });
+    // A visiting leader: the stage's entry (3.1.8's literal, from 9 the wave set's times the stage's visitPace) when it is not 1, else the default.
+    const entry=TUNING.returnBossSpeed[stage-1], literal=[1,1,1,2.75,1,4.2,1,1.9];
+    if (stage<=AUTHORED_STAGES) assert.equal(entry,literal[stage-1]!==1 ? literal[stage-1] : quicker,'stage '+stage+' visiting pace');
+    else if (entry<=quicker) assert.equal(entry,quicker,'stage '+stage+' visiting pace');
+    assert.ok(entry>=1,'stage '+stage+' visiting leaders are never slower');
+  }
+  // The bear (stages 8 and 20) is no faster than its species.
+  for (const stage of [8,20]) assert.equal(TUNING.finaleBossSpeed[stage]?.bear,undefined);
+});
+
+test('the layout validators price leaders at LAYOUT: a live-only leader lift moves no front share and no pressure, and no wave leaves the window',()=>{
+  assert.deepEqual(checkWaves(),[]);
+  // Everything the leaders' live numbers are made of, lifted: the validators do not see it.
+  const lifted={...TUNING,bossHpMul:TUNING.bossHpMul.map(x=>x*7),returnBossHp:TUNING.returnBossHp.map(x=>x*3),
+    finaleHpByBoss:Object.fromEntries(Object.entries(TUNING.finaleHpByBoss).map(([stage,row])=>[stage,Object.fromEntries(Object.entries(row).map(([id,x])=>[id,x*5]))]))};
+  assert.deepEqual(pressureIndex(WAVES,lifted),pressureIndex(WAVES,TUNING));
+  for (const [stage,list] of WAVES.entries()) {
+    if (stage===0) continue;
+    for (const [j,w] of list.entries()) {
+      const share=tuning=>{
+        const hp=healthByRoad(w.groups,stage+1,j,layoutWave(tuning)), first=fronts(stage+1)[0].reduce((n,id)=>n+(hp[id]??0),0);
+        return first/Object.values(hp).reduce((a,b)=>a+b,0);
+      };
+      assert.equal(share(lifted),share(TUNING),'stage '+(stage+1)+' wave '+(j+1));
+      assert.ok(validFrontShare(share(TUNING),j%2===0),'stage '+(stage+1)+' wave '+(j+1)+' front share '+share(TUNING));
+    }
+  }
+  // The animals' lift is a uniform factor per stage, so a wave with no leader keeps its front share to a thousandth whether the lift counts or not
+  // (the story health cap on the mice and ants is the only thing that could move it).
+  let worst=0;
+  for (const [stage,list] of WAVES.entries()) {
+    if (stage===0) continue;
+    for (const [j,w] of list.entries()) {
+      if (w.groups.some(g=>ENEMIES[g.enemy].boss)) continue;
+      const share=tuning=>{
+        const hp=healthByRoad(w.groups,stage+1,j,tuning), first=fronts(stage+1)[0].reduce((n,id)=>n+(hp[id]??0),0);
+        return first/Object.values(hp).reduce((a,b)=>a+b,0);
+      };
+      worst=Math.max(worst,Math.abs(share(layoutWave(TUNING))-share({...layoutWave(TUNING),chapterHpMul:TUNING.chapterHpMul})));
+    }
+  }
+  assert.ok(worst<0.002,'a non-boss wave\'s front share moved by '+worst);
+  // layoutLeaders alone leaves the animals as they are (the pressure rule's pricing).
+  assert.equal(layoutLeaders(lifted).chapterHpMul,lifted.chapterHpMul);
+  assert.equal(layoutLeaders(lifted).bossHpMul,LAYOUT.bossHpMul);
 });

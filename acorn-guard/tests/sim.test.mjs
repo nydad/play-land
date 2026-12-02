@@ -78,7 +78,7 @@ function blastDamage(raw,enemy) {
 }
 function arena(chapter=1) {
   const ones=Array(CHAPTERS.length).fill(1);
-  const c={data:{MAP,TUNING:{...TUNING,chapterHpMul:ones,bossHpMul:ones,coinMul:ones,speedMul:ones}},foot:MAP.footprint,rng:1,nextId:1,tick:0,revision:0,seen:new Set(),
+  const c={data:{MAP,TUNING:{...TUNING,chapterHpMul:ones,bossHpMul:ones,coinMul:ones,speedMul:ones,finaleBossSpeed:{},returnBossSpeed:ones}},foot:MAP.footprint,rng:1,nextId:1,tick:0,revision:0,seen:new Set(),
     mob:new WeakMap(),coinMem:new WeakMap(),shotMem:new WeakMap(),towerMem:new WeakMap(),
     events:[],deaths:[],killWindow:[],lastMultiKillTick:null,heroCooldown:0,pickT:0,streak:0,autoCarry:0,
     emit(type,fields) { this.events.push({type,...fields}); }};

@@ -1,7 +1,7 @@
 import {CHAPTERS} from '../data/chapters.js';
 import {TOWERS,TOWER_ORDER} from '../data/towers.js';
 import {ENEMIES,tierName} from '../data/enemies.js';
-import {HOWTO,STORY,ENEMY_INTRO} from '../data/text.js';
+import {HOWTO,STORY,ENEMY_INTRO,LEADER_RULES} from '../data/text.js';
 import {PERKS} from '../data/perks.js';
 import {art,button,el,keepTogether,number} from './dom.js';
 import {PACES,checkAdminPassword,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord} from './share.js';
@@ -597,6 +597,8 @@ export function makeScreens(overlay, game, api) {
       if(own && b.tip) line.append(el('small','ag-brief-answer',keepTogether(b.tip)));
       part(line);
     }
+    // v3.2.0 what every leader does to its wave and to itself (the roar and the last stand), once under the bosses' own rows.
+    if(brief.finales.length) tip(brief.finales[0].id,keepTogether(LEADER_RULES.briefing()));
     // v2.1 colour tiers: an animal met in an earlier chapter comes back tougher, in colour, with a trait.
     if(brief.tiers.length) {
       head('색이 바뀌어 돌아온 친구');

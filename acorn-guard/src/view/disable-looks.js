@@ -68,6 +68,10 @@ export function lookOf(type, kind = 'stun') {
   const rows = DISABLE_LOOK[type];
   return rows?.[kind] ?? rows?.stun ?? rows?.bury ?? rows?.dark ?? FALLBACK[kind] ?? FALLBACK.stun;
 }
+// 3.2.0 the leader's own colour, the one the road marker of its bar, the roar's aura and the last stand's telegraph wear: its disable look (a stun, a burial or
+// the owl's dark), and the bear's white of its slam instead of the red of its roar: the owner did not read a red ring (docs/CONTENT-3.2.md), so nothing a leader
+// draws on the field is red or orange-red (tests/bosses.test.mjs reads the hue).
+export const leaderLook = type => lookOf(type, type === 'bear' ? 'bury' : 'stun');
 // The look of an event that names its boss: stun{towerIds,dur,by}, disable{towerId,dur,by}, bossStunWarn{id,...}. types maps a
 // boss id to its type (the view's and the UI's DisableBook keep it from the spawn events); a list of the live bosses
 // (state.bosses) answers too.

@@ -14,12 +14,13 @@ import { makeTray, TARGETS, mirrorAdvice } from '../src/ui/tray.js';
 import { recommendedBuild, strongLine } from '../src/ui/counters.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { DT, FEVER, SLOT } from '../src/data/constants.js';
+import { LEADER_RULES } from '../src/data/text.js';
 import { readFileSync } from 'node:fs';
 import { PERKS } from '../src/data/perks.js';
 import { WAVES } from '../src/data/waves.js';
 import { group, terminalForest } from '../src/sim/_fixtures/forest.js';
 import { briefCounter, chapterBrief, siteLine } from '../src/ui/briefing.js';
-import { towerWarning, makeBossHud } from '../src/ui/boss-hud.js';
+import { towerWarning, makeBossHud, phaseLines } from '../src/ui/boss-hud.js';
 import { feverFill, feverNotice, makeLuckHud, makeSlot, makeBuffChips, slotArt, slotBadge, slotCaption, slotDetail, prizeLine, chipTip, STOPS, HOLD } from '../src/ui/luck.js';
 import { perkCopy } from '../src/ui/perk-effects.js';
 import { makeScreens, stageProgress } from '../src/ui/screens.js';
@@ -71,6 +72,7 @@ class Element extends EventTarget {
   querySelector(selector) {
     return this.find(n=>selector.startsWith('.') ? n.classList.contains(selector.slice(1)) : n.tag===selector);
   }
+  remove() { const siblings=this.parentElement?.children; if (siblings?.includes(this)) siblings.splice(siblings.indexOf(this),1); }
   click() { if (!this.disabled) this.dispatchEvent(new Event('click')); }
   cloneNode() { const copy=new Element(this.tag); copy.className=this.className; copy.innerHTML=this.innerHTML; return copy; }
 }
@@ -157,6 +159,20 @@ test('the briefing says a hill stands beside the only open road in stage 1 and b
     assert.ok(tip,'stage '+chapter+' has a hill tip');
     assert.match(tip.children.find(c=>typeof c==='string'),pattern);
   }
+});
+
+// 3.2.0: every stage has a finale, so every briefing says once what a leader does to its wave and to itself (the numbers are the data's).
+test('every stage briefing lists the leaders\' rules once, in the numbers of the data',t=>{
+  setupDom(t);
+  const sim=createSim({holdIntro:true}), line=LEADER_RULES.briefing();
+  for(const chapter of [1,5,9,20]) {
+    Object.assign(sim.state,{chapter,phase:'chapterIntro',unlocked:CHAPTERS.slice(0,chapter).flatMap(ch=>ch.unlock)});
+    const {overlay}=screensFor(sim);
+    const tips=[];
+    overlay.find(n=>{ if(n.className?.includes('ag-brief-tip') && n.children.some(c=>typeof c==='string' && c.replace(/\u00a0/g,' ')===line)) tips.push(n); return false; });
+    assert.equal(tips.length,1,'stage '+chapter);
+  }
+  assert.match(line,/8% 빨라져요/); assert.match(line,/30% 아래/); assert.match(line,/2\.2배/);
 });
 
 // Every site is open from stage 4 on (3.0.8), so a late stage has no site tip: it says how much tougher the animals are and what to do with the board.
@@ -250,7 +266,7 @@ test('the fever gauge explains charging and counts down the live bonus', t => {
   const bonus='초소 공격 속도 +'+Math.round((FEVER.rate-1)*100)+'%, 대장 이동 속도 +'+Math.round((FEVER.speed-1)*100)+'%';
   assert.equal(feverNotice(),FEVER.duration+'초 동안 '+bonus);
   const banner=new Element('div'),pill=new Element('div');
-  child(banner,'span');child(banner,'b');child(banner,'em');child(banner,'i');child(banner,'strong','ag-boss-rule');
+  child(banner,'span');child(banner,'b');child(banner,'em');child(banner,'i');child(banner,'strong','ag-boss-rule');child(banner,'small','ag-boss-roar');
   child(pill,'small');child(pill,'i');
   const bosses=makeBossHud(banner,pill);
   const live={phase:'wave',towers:[{id:3}],bosses:[{id:1,type:'moleking',hp:10,maxHp:10,burial:{towerIds:[3],remaining:2}}]};
@@ -266,10 +282,11 @@ test('the fever gauge explains charging and counts down the live bonus', t => {
   }
 });
 
-test('the boss banner stays visible while a card holds the field and tracks the marked tower', () => {
+test('the boss banner stays visible while a card holds the field and tracks the marked tower', t => {
+  setupDom(t);
   const banner=new Element('div'),pill=new Element('div');
   child(banner,'span');const title=child(banner,'b');child(banner,'em');child(banner,'i');
-  const rule=child(banner,'strong','ag-boss-rule');child(pill,'small');child(pill,'i');
+  const rule=child(banner,'strong','ag-boss-rule');child(banner,'small','ag-boss-roar');child(pill,'small');child(pill,'i');
   const hud=makeBossHud(banner,pill);
   const mole={type:'moleking',hp:10,maxHp:10,burial:{towerIds:[3],remaining:1.2}};
   const s={phase:'perk',towers:[{id:3}],bosses:[{type:'bear',hp:20,maxHp:20},mole]};
@@ -290,6 +307,40 @@ test('the boss banner stays visible while a card holds the field and tracks the 
   assert.equal(towerWarning(s.bosses,{x:6,z:0}),stun);
   assert.equal(towerWarning(s.bosses,{x:6.01,z:0}),null);
   hud.reset();assert.equal(pill.hidden,true);
+});
+
+// 3.2.0 the leader's bar reads as a race: lines at its phases and its last stand, a marker for the road it has left, the last stand's name and the roar.
+test('the boss bar has lines at the leader\'s phases and a marker for the road left, says 준비 and 질주 in its last stand, and names the roar',t=>{
+  setupDom(t);
+  const lines=type=>phaseLines(type).map(l=>l.at+l.kind);
+  assert.deepEqual(lines('boar'),['0.3stand']);
+  assert.deepEqual(lines('kingbeetle'),['0.25shell','0.3stand','0.5shell','0.75shell']);
+  assert.deepEqual(lines('moleking'),['0.3stand','0.5phase']);
+  assert.deepEqual(lines('owl'),['0.3stand','0.5phase']);
+  assert.deepEqual(lines('bear'),['0.3stand'],'the bear\'s rage is its line');
+  const banner=new Element('div'),pill=new Element('div');
+  child(banner,'span');child(banner,'b');child(banner,'em');const bannerTrack=child(banner,'span','ag-meter');child(bannerTrack,'i');
+  child(banner,'strong','ag-boss-rule');const roar=child(banner,'small','ag-boss-roar');
+  const name=child(pill,'small'),track=child(pill,'span','ag-meter');child(track,'i');
+  const hud=makeBossHud(banner,pill);
+  const kind={id:1,type:'kingbeetle',hp:20,maxHp:40,road:0.4,stand:0,standT:0,roar:12};
+  const owl={id:2,type:'owl',hp:9,maxHp:10,road:0.9,stand:0,standT:0,roar:0};
+  const s={phase:'wave',towers:[],bosses:[kind,owl]};
+  hud.update(s,0);
+  const notches=bar=>bar.children.filter(n=>n.tag==='u').map(n=>n.style.left+' '+n.className.split(' ')[1]);
+  assert.deepEqual(notches(track),['25% shell','30% stand','50% shell','75% shell']);
+  assert.deepEqual(notches(bannerTrack),notches(track));
+  const mark=bar=>bar.children.find(n=>n.tag==='b').style.left;
+  assert.equal(mark(track),'40%'); kind.road=0.255; hud.update(s,0); assert.equal(mark(track),'26%');
+  assert.equal(name.textContent,'대왕 풍뎅이 ×2'); assert.equal(roar.hidden,false); assert.equal(roar.textContent,'함성: 같은 무리가 빨라요');
+  assert.ok(!pill.classList.contains('ag-sprint'));
+  // the owl braces and runs: the bar follows it, with the lines of the owl and its state in place of the count
+  owl.stand=1; hud.update(s,0);
+  assert.equal(name.textContent,'수리부엉이 준비!'); assert.ok(pill.classList.contains('ag-sprint')); assert.deepEqual(notches(track),['30% stand','50% phase']);
+  assert.equal(roar.hidden,true,'no animal of its wave is roared');
+  owl.stand=2; hud.update(s,0); assert.equal(name.textContent,'수리부엉이 질주!');
+  owl.stand=0; hud.update(s,0); assert.equal(name.textContent,'대왕 풍뎅이 ×2'); assert.ok(!pill.classList.contains('ag-sprint'));
+  assert.match(pill.title,/함성/);
 });
 
 test('a future site shows its opening stage, then offers cards on that stage',t=>{
@@ -518,10 +569,11 @@ test('briefing counters name the first scheduled mole and crow roads',()=>{
     assert.ok(briefCounter(brief,unlocked).text.startsWith(road));
   }
 });
-test('the arrival banner identifies the arriving boss even with a larger boss on the field',()=>{
+test('the arrival banner identifies the arriving boss even with a larger boss on the field',t=>{
+  setupDom(t);
   const banner=new Element('div'),pill=new Element('div');
   child(banner,'span');const title=child(banner,'b');child(banner,'em');child(banner,'i');
-  child(banner,'strong','ag-boss-rule');child(pill,'small');child(pill,'i');
+  child(banner,'strong','ag-boss-rule');child(banner,'small','ag-boss-roar');child(pill,'small');child(pill,'i');
   const hud=makeBossHud(banner,pill);
   hud.start(8);
   hud.update({bosses:[{id:7,type:'bear',maxHp:90,hp:80},{id:8,type:'moleking',maxHp:20,hp:10}],towers:[],phase:'wave'},0);

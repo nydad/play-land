@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { billboard, place } from './instances.js';
 import { towerStarHeight } from './art.js';
 import { ICONS, lookOf } from './disable-looks.js';
+import { sampleRoute } from '../sim/world.js';
 import { ENEMIES } from '../data/enemies.js';
 import { AFFIXES, WANTED } from '../data/omens.js';
 import { HERO } from '../data/constants.js';
@@ -188,6 +189,8 @@ function iceGeometry() {
   return mergeGeometries(parts);
 }
 const BEAT = 6;
+// 마지막 질주's telegraph: this many dots, this far apart (m), along the road ahead of a bracing leader.
+const ROAD_DOTS = 10, ROAD_GAP = 1.5;
 export class DisableMarks {
   // fx: the Effects the rings, the glow and the layers go through; book: the DisableBook the view feeds.
   constructor(fx, terrain, book, frustum, makeCanvas = () => document.createElement('canvas')) {
@@ -197,6 +200,7 @@ export class DisableMarks {
     this.frustum = frustum;
     this.clock = 0;
     this.bounds = new THREE.Sphere(undefined, 3.4);
+    this.dot = { x: 0, z: 0 };
     const l = fx.layers, own = r => l.own(r);
     const map = own(new THREE.CanvasTexture(paintIcons(makeCanvas())));
     this.icons = l.layer('disableIcons', own(new THREE.PlaneGeometry(1, 1)), own(new THREE.ShaderMaterial({
@@ -335,6 +339,36 @@ export class DisableMarks {
     }
     fx.glow(x, y + 1.6, z, 2.0 + 0.6 * pulse, color, 0.55 * fx.feel.flash);
     this.icon('bang', x, y + 2.1 + 0.2 * Math.sin(time * 5), z, 1.3 + 0.3 * k, color);
+  }
+  // 3.2.0 대장의 함성: a soft disc under a leader in its own colour and a slow ring on it, while it lives and its wave has animals to quicken (two marks, no layer
+  // of its own). x, z: where the leader stands; size: its radius.
+  roar(x, z, size, color, time, id) {
+    const fx = this.fx;
+    if (fx.feel.motion < 1) time = id;
+    const y = this.terrain.height(x, z) + 0.055, pulse = 0.5 + 0.5 * Math.sin(time * 2.4 + id), r = Math.max(2.4, size * 1.9) * (1 + 0.05 * pulse);
+    fx.mark(x, y, z, r, color, 0.13 + 0.05 * pulse, 0);
+    fx.mark(x, y + 0.004, z, r, color, 0.34 + 0.12 * pulse, 0.9);
+  }
+  // 마지막 질주: while a leader braces, the road ahead of it lights up in its own colour, a dot every metre and a half (ROAD_DOTS of them, growing, the nearest first as
+  // the brace runs out) and a '!' stands over its head (k: 0 as the brace starts, 1 as it ends). A running leader keeps the '!' (smaller) and a glow. Marks, one
+  // icon and one glow a leader; nothing is allocated (the sample is one scratch point).
+  stand(route, d, x, y, z, head, color, k, running, time, id) {
+    const fx = this.fx;
+    if (fx.feel.motion < 1) time = id;
+    const beat = 0.5 + 0.5 * Math.sin(time * 9 + id);
+    if (!running && route) {
+      const lit = Math.min(ROAD_DOTS, Math.ceil((0.15 + 0.85 * k) * ROAD_DOTS));
+      for (let i = 0; i < ROAD_DOTS; i++) {
+        const at = d + ROAD_GAP * (i + 1);
+        if (at >= route.length) break;
+        sampleRoute(route, at, this.dot);
+        const on = i < lit, py = this.terrain.height(this.dot.x, this.dot.z) + 0.07, r = 0.32 + 0.4 * (i / (ROAD_DOTS - 1));
+        fx.mark(this.dot.x, py, this.dot.z, r, color, on ? 0.78 : 0.2, 0);
+        if (on) fx.mark(this.dot.x, py + 0.004, this.dot.z, r + 0.12, RIM, 0.55, 0.78);
+      }
+    }
+    this.icon('bang', x, head + 0.2 * beat, z, running ? 0.95 : 1.3 + 0.25 * beat, color);
+    fx.glow(x, y + 1.3, z, running ? 3.1 + 0.6 * beat : 2.4 + 0.5 * beat, color, 0.7 * fx.feel.flash);
   }
   towerAt(s, id) {
     for (const t of s.towers) if (t.id === id) return t;

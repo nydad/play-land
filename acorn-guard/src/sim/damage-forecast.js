@@ -1,7 +1,7 @@
-import { DAMAGE, DIFFICULTY, DT, FLIGHT, PERK_RULE, STATUS, THREAT, WAVE } from '../data/constants.js';
+import { DAMAGE, DIFFICULTY, DT, FLIGHT, PERK_RULE, ROAR, STATUS, THREAT, WAVE } from '../data/constants.js';
 import { ENEMIES, TIERS, PLATED, tierOf, blurredAt } from '../data/enemies.js';
 import { TOWERS } from '../data/towers.js';
-import { enemyHp } from './enemies.js';
+import { enemyHp, leaderPace } from './enemies.js';
 import { omenFx } from './omen.js';
 import { stat } from './perks.js';
 import { matchupOf, preyMul } from './roles.js';
@@ -17,11 +17,14 @@ function traffic(c,index,mod,surge,champions) {
   const {schedule}=scheduledGroups(c,groups,index-firstGlobal(c),mod,surge,champions);
   // v3.1.8 겨울 징조: 질풍 quickens the animals (not a leader) and 서릿발 puts frost armour on the species it names, as in the live wave.
   const omen=omenFx(c), gale=omen?.speed ?? 1;
+  // v3.2.0: a leader walks at its pace (leaderPace, the lifts and LEADER_PACE) and, while it lives, its wave's animals at ROAR.mult. The price assumes the leader
+  // lives through the wave: a volley that kills it early finds the animals slower than priced, never faster. The last stand is not priced (it needs the health).
+  const roar=groups.some(g=>ENEMIES[g.enemy].boss) ? ROAR.mult : 1;
   const files=groups.map(g=>{
     const a=ENEMIES[g.enemy], route=c.paths.get(g.path), tier=TIERS[tierOf(g.enemy,stage)];
     const speed=a.speed*tier.speed*(tuning.speedMul?.[stage-1]??WAVE.speedMul)*DIFFICULTY[c.s.difficulty].speed;
     return {type:g.enemy,route,animal:a,flying:a.traits.includes('flying'),shadow:tier.trait==='shadow',
-      slots:[],speed:a.boss?speed:Math.min(THREAT.maxSpeed,speed*(mod==='rush'?THREAT.modRushSpeed:1)*gale),frost:omen?.armor?.[g.enemy] ?? 0,
+      slots:[],speed:a.boss?speed*leaderPace(c,g.enemy,index):Math.min(THREAT.maxSpeed,speed*(mod==='rush'?THREAT.modRushSpeed:1)*gale*roar),frost:omen?.armor?.[g.enemy] ?? 0,
       hp:enemyHp(c,g.enemy,g.path,index,false,mod,g.hpScale),eliteHp:enemyHp(c,g.enemy,g.path,index,true,mod,g.hpScale)};
   });
   // Shared runner spacing applies across files at the same mouth. Physical burrows also

@@ -2,7 +2,7 @@ import { TOWERS } from './towers.js';
 import { MAP } from './map.js';
 import { ENEMIES } from './enemies.js';
 import { CHAPTERS } from './chapters.js';
-import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, LIFT, setOf, hpRatio, speedRatio, round } from './late.js';
+import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, LIFT, LEADER_PACE, setOf, hpRatio, speedRatio, round } from './late.js';
 
 // Exposure is measured along the route from the burrow to the barn, including the shared trunk.
 export const roadLength = Object.fromEntries(MAP.paths.map(({id, points}) => [id,
@@ -33,9 +33,11 @@ export const TUNING = {
   coinMul: [0.85,0.48,0.42,0.38,0.35,0.34,0.32,0.31],
   chapterHpMul: [7,9.95,4.81,7.3,4.65,6.2,4.54,6.3],
   bossHpMul: [16,24,11.25,0.8,180,5,72.8,3.2],
-  // The seventh finale's burrowing leader is the tank. The flying escort is lighter.
+  // The seventh finale's burrowing leader is the tank in the layout (the weights wave 7 is laid out from: the flying escort is lighter). The live seats are
+  // levelled by late.js LIFT.slots (3.2.0), so no front share and no crown plan depends on them.
   finaleHpByBoss: {7:{boar:.4,moleking:5.6,crowking:.2}},
-  // v3.1.9 the finale's leaders' walking pace by stage and species (late.js LIFT.pace); empty means every leader walks at its species' pace.
+  // v3.1.9 the finale's leaders' walking pace by stage and species (late.js LIFT.pace); a species without an entry walks at its pace. liftTuning fills it
+  // (3.2.0: LEADER_PACE gives every leader whose entry is 1, but the bear and the king beetle, a quicker walk).
   finaleBossSpeed: {},
   returnBossHp: [1,1.8,28,40,1.4,52,6.76,46],
   // Visiting leaders can advance ahead of their escorts.
@@ -81,16 +83,23 @@ extendLate(TUNING);
 export const LAYOUT = Object.freeze({ chapterHpMul: [...TUNING.chapterHpMul], bossHpMul: [...TUNING.bossHpMul], returnBossHp: [...TUNING.returnBossHp],
   finaleHpByBoss: structuredClone(TUNING.finaleHpByBoss) });
 // 3.1.9: the balance lifts (late.js LIFT, LATE.leaderWeight) multiply the live numbers of every stage.
+// 3.2.0: every leader's health is LIFT.leaderHp (half) of what the stage's lifts leave, and a leader whose pace entry is 1 walks LEADER_PACE faster.
 function liftTuning(t) {
   for (let stage = 1; stage <= STORY_STAGES; stage++) {
-    const i = stage - 1;
+    const i = stage - 1, quicker = stage <= AUTHORED_STAGES ? LEADER_PACE.early : LEADER_PACE.late;
     t.chapterHpMul[i] = round(t.chapterHpMul[i] * (LIFT.animals[stage] ?? 1));
     t.speedMul[i] = round(t.speedMul[i] * (LIFT.speed[stage] ?? 1));
-    t.bossHpMul[i] = round(t.bossHpMul[i] * (LIFT.finale[stage] ?? 1));
-    t.returnBossHp[i] = round(t.returnBossHp[i] * (LIFT.visiting[stage] ?? 1));
+    t.bossHpMul[i] = round(t.bossHpMul[i] * (LIFT.finale[stage] ?? 1) * LIFT.leaderHp);
+    t.returnBossHp[i] = round(t.returnBossHp[i] * (LIFT.visiting[stage] ?? 1) * LIFT.leaderHp);
+    // A visiting leader's pace: the stage's own lift, and LEADER_PACE where that leaves it at exactly 1 (a stage with no visiting leader keeps an unused entry).
     t.returnBossSpeed[i] = round(t.returnBossSpeed[i] * (LIFT.visitPace[stage] ?? 1));
+    if (t.returnBossSpeed[i] === 1) t.returnBossSpeed[i] = quicker;
     // The finale's leaders' pace by species (sim/enemies.js spawn reads it where a visiting leader reads returnBossSpeed).
-    CHAPTERS[i].bosses.forEach((id, n) => { const pace = LIFT.pace[stage]?.[n] ?? 1; if (pace !== 1) (t.finaleBossSpeed[stage] ??= {})[id] = pace; });
+    CHAPTERS[i].bosses.forEach((id, n) => {
+      let pace = LIFT.pace[stage]?.[n] ?? 1;
+      if (pace === 1 && !LEADER_PACE.still.includes(id)) pace = quicker;
+      if (pace !== 1) (t.finaleBossSpeed[stage] ??= {})[id] = pace;
+    });
     // A late finale's leaders: each keeps the weight of its slot (finaleHpByBoss), times the leader's own weight and the stage's slot lift.
     CHAPTERS[i].bosses.forEach((id, n) => {
       const factor = (stage > AUTHORED_STAGES ? LATE.leaderWeight[id] ?? 1 : 1) * (LIFT.slots[stage]?.[n] ?? 1);

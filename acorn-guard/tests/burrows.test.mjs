@@ -217,7 +217,7 @@ async function arenaOf() {
   // The minimal context the sim tests use (tests/v12.test.mjs arena), on the production map.
   const {TUNING}=await import('../src/data/tuning.js'), {PERKS}=await import('../src/data/perks.js');
   const {initWorld}=await import('../src/sim/world.js'), {refresh,perkCatalog}=await import('../src/sim/perks.js');
-  const c={data:{MAP,TUNING:{...TUNING,chapterHpMul:Array(5).fill(1),bossHpMul:Array(5).fill(1),coinMul:Array(5).fill(1),speedMul:Array(5).fill(1)}},
+  const c={data:{MAP,TUNING:{...TUNING,chapterHpMul:Array(5).fill(1),bossHpMul:Array(5).fill(1),coinMul:Array(5).fill(1),speedMul:Array(5).fill(1),finaleBossSpeed:{},returnBossSpeed:Array(5).fill(1)}},
     foot:MAP.footprint,rng:1,nextId:1,tick:0,revision:0,seen:new Set(),cards:perkCatalog(PERKS),
     mob:new WeakMap(),coinMem:new WeakMap(),shotMem:new WeakMap(),towerMem:new WeakMap(),
     events:[],deaths:[],killWindow:[],lastMultiKillTick:null,heroCooldown:0,pickT:0,streak:0,autoCarry:0,

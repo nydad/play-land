@@ -1,7 +1,7 @@
 import { ENEMIES, TIERS, TIER_TRAIT, PLATED, tierOf, tierShields, frostResistOf, blurredAt, storyHealth, bossScale } from '../data/enemies.js';
 import { AFFIXES, WANTED } from '../data/omens.js';
 import { omenFx } from './omen.js';
-import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT } from '../data/constants.js';
+import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT, LAST_STAND, ROAR } from '../data/constants.js';
 import { newId, dec, dist2, position, sampleRoute } from './world.js';
 
 // v3.1.7 the ant king's pheromone and the hedgehog king's curl read these numbers from the species' own ability rows (data/enemies.js).
@@ -29,6 +29,13 @@ export function waveHp(c,index,mod=c.waveById?.get(index)?.mod) {
 function visitingBoss(c,wave) {
   return c.s.mode==='story' && c.data.WAVES &&
     wave!==c.data.WAVES.slice(0,c.s.chapter).reduce((n,w)=>n+w.length,0);
+}
+// How fast a leader of this wave walks, as a multiple of its species' pace: a visiting leader's stage entry (returnBossSpeed) or a finale leader's by
+// species (finaleBossSpeed); 1 when the table has none (a fixture's tuning, the endless forest's leaders). 3.1.9 LIFT.pace, 3.2.0 LEADER_PACE. The
+// spawn record keeps it as m.bossPace and the damage forecast prices a leader's time on the road with it.
+export function leaderPace(c,type,wave) {
+  const tuning=c.data.TUNING;
+  return (visitingBoss(c,wave) ? tuning.returnBossSpeed?.[c.s.chapter-1] : tuning.finaleBossSpeed?.[c.s.chapter]?.[type]) ?? 1;
 }
 export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)?.mod,hpScale=1) {
   const a=ENEMIES[type], boss=!!a.boss;
@@ -77,12 +84,13 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     // New fields exist only where they are used: a plated body, and a 그림자 body's blur flag.
     ...(plated && { plated:true }),...(TIERS[tier].trait==='shadow' && { blur:false }),...(decoy && { decoy:true }),
     ...(affix && { affix }),...(wanted && { wanted:true }) };
-  const m = { segment:0, lateral, bossPace:boss ? (visitingBoss(c,wave) ? c.data.TUNING.returnBossSpeed?.[c.s.chapter-1] : c.data.TUNING.finaleBossSpeed?.[c.s.chapter]?.[type]) ?? 1 : 1, pace, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
+  const m = { segment:0, lateral, bossPace:boss ? leaderPace(c,type,wave) : 1, pace, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, sheetStop:false, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,lethal:null,clock:0,cut:0}, lastBy:'hero',lastTower:null, dead:false,
     species:a, route:c.paths.get(pathId), tierRow:TIERS[tier], hud:null, summonT:0, flanked:false,
     // v3.1.7 boss state: pher (ant king aura seconds left), hold (fox crouch seconds), curl (hedgehog king curled).
-    pher:0, hold:0, curl:false,
+    // v3.2.0 stand: the last stand (0 waiting, 1 bracing, 2 running, 3 spent) and standT the seconds left of the brace or the run.
+    pher:0, hold:0, curl:false, stand:0, standT:0,
     // v3.1.8: the elite affix (null: none), a barrier's hits left, a burrower's dig beat (or null) and the road distance a wanted body must
     // not pass (0: none).
     affix, barrier:0, dig:null, wanted:0 };
@@ -109,7 +117,9 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     c.emit('checkpoint',{kind:'wave'});
   }
   if (boss && !decoy) {
-    const hud = { id:e.id,type,hp:e.hp,maxHp:e.maxHp,phase:0 };
+    // stand and standT: the last stand (0 none, 1 bracing, 2 running; seconds left), road: the share of its road still ahead of it (the bar's race marker),
+    // roar: how many ordinary animals of its wave its roar quickens now (ROAR).
+    const hud = { id:e.id,type,hp:e.hp,maxHp:e.maxHp,phase:0,stand:0,standT:0,road:1,roar:0 };
     m.hud = hud; c.s.bosses.push(hud); bossEvent(c,e,'intro',0);
   }
   if (type==='toad') c.emit('toad',{id:e.id});
@@ -235,13 +245,47 @@ export function reveal(c) {
     m.reveal=dec(m.reveal,DT);
   }
 }
+// 마지막 질주 (v3.2.0, constants.js LAST_STAND): the first time a leader's health is at or below `at` of its maximum it braces for `brace` s (speed
+// 0: the view marks the road ahead), then runs for `run` s at `mult` times its pace. m.stand: 0 waiting, 1 bracing, 2 running, 3 spent; m.standT the
+// seconds left of the brace or the run; the HUD record shows both (hud.stand, hud.standT) for the bar and the view. Returns the leader's speed multiplier
+// for the tick: `boost` (what its own ability gives: charge, curl, hunt, enrage), 0 while it braces, and `mult` when that is more than `boost` while
+// it runs (the two never stack). The bear (LAST_STAND.except) and a look-alike (no HUD) never stand. Everything is a function of the tick: no draw.
+function lastStand(c,e,m,boost) {
+  if (m.stand===0) {
+    if (!(e.hp>0) || e.hp>e.maxHp*LAST_STAND.at+1e-9 || LAST_STAND.except.includes(e.type)) return boost;
+    m.stand=1; m.standT=m.hud.standT=LAST_STAND.brace; m.hud.stand=1;
+    bossEvent(c,e,'brace',0);
+    return 0;
+  }
+  if (m.stand===3) return boost;
+  m.hud.standT=m.standT=dec(m.standT,DT);
+  if (m.stand===1) {
+    if (m.standT) return 0;
+    m.stand=2; m.standT=m.hud.standT=LAST_STAND.run; m.hud.stand=2;
+    bossEvent(c,e,'sprint',0);
+    return Math.max(boost,LAST_STAND.mult);
+  }
+  if (!m.standT) { m.stand=3; m.hud.stand=0; return boost; }
+  return Math.max(boost,LAST_STAND.mult);
+}
+// The waves that have a leader alive on the road this tick (the roar, ROAR), how many ordinary animals each roars, and the wave of each HUD record's
+// leader (-1: not roaring): module scratch, rebuilt by every moveEnemies.
+const roaring=[], roared=[], hudWaves=[];
 export function moveEnemies(c) {
   const chapterSpeed=c.data.TUNING.speedMul?.[c.s.chapter-1]??WAVE.speedMul;
   const speedMul=chapterSpeed*DIFFICULTY[c.s.difficulty].speed;
   // 3.1.8 겨울 징조: 질풍 (the animals' pace) and 얼음 길 (how much of a slow an animal feels), neutral without an omen.
   const omen=omenFx(c), gale=omen?.speed ?? 1, thaw=omen?.frost ?? 1;
   const enemies=c.s.enemies, healers=c.healers, healed=c.healed;
-  let healerCount=0, healedCount=0, needsSweep=false, modWave=-1, modRush=1;
+  let healerCount=0, healedCount=0, needsSweep=false, modWave=-1, modRush=1, modRoar=1, modSlot=-1;
+  // 대장의 함성 (v3.2.0, ROAR): the waves of the leaders that are alive and have not reached the door (a look-alike has no HUD record).
+  roaring.length=0; hudWaves.length=0;
+  for (const hud of c.s.bosses) {
+    const leader=c.enemyById.get(hud.id), alive=!!leader && leader.hp>0 && leader.d<c.mob.get(leader).route.length;
+    hudWaves.push(alive ? leader.wave : -1);
+    if (alive && !roaring.includes(leader.wave)) roaring.push(leader.wave);
+  }
+  roared.length=roaring.length; roared.fill(0);
   c.grid.clear();
   for (let i=0;i<enemies.length;i++) {
     const e=enemies[i], m=c.mob.get(e), a=m.species;
@@ -292,7 +336,9 @@ export function moveEnemies(c) {
       if (rolling!==e.rolling) { e.rolling=rolling; status(c,e,'rolling',rolling); }
       if (rolling) speed*=a.ability.speedMul;
     }
-    if (m.enrage || m.charge>0) speed*=a.ability.speedMul;
+    let boost=m.enrage || m.charge>0 ? a.ability.speedMul : 1;
+    if (e.boss && m.hud) boost=lastStand(c,e,m,boost);
+    speed*=boost;
     // v3.1.7: ants near the ant king run faster; the fox stands still while it crouches on its frost mark.
     if (m.pher>0) { speed*=PHER.auraSpeed; m.pher=dec(m.pher,DT); }
     if (m.hold>0) speed=0;
@@ -305,13 +351,15 @@ export function moveEnemies(c) {
     }
     // A rush wave and the barn rush do not stack; the larger multiplier wins. Non-boss speed is capped.
     // The wave's modifier is looked up once per run of animals of the same wave, not once per animal.
-    if (e.wave!==modWave) { modWave=e.wave; modRush=c.waveById.get(e.wave)?.mod==='rush'?THREAT.modRushSpeed:1; }
+    if (e.wave!==modWave) { modWave=e.wave; modRush=c.waveById.get(e.wave)?.mod==='rush'?THREAT.modRushSpeed:1; modSlot=roaring.indexOf(e.wave); modRoar=modSlot<0?1:ROAR.mult; }
+    if (modSlot>=0 && !e.boss) roared[modSlot]++;
     const rush=Math.max(modRush,e.rush?THREAT.rushSpeed:1);
-    const nominal=e.boss ? speed*speedMul*rush*m.bossPace : Math.min(THREAT.maxSpeed,speed*speedMul*rush*m.pace*gale);
+    const nominal=e.boss ? speed*speedMul*rush*m.bossPace : Math.min(THREAT.maxSpeed,speed*speedMul*rush*m.pace*gale*modRoar);
     if (!e.frozen && !e.stunned) {
       e.d=Math.min(route.length,e.d+DT*nominal*(1-Math.min(STATUS.maxSlow,e.slow)*frostResistOf(trait)*(e.boss ? 1 : thaw)));
       position(e,route,m);
     }
+    if (m.hud) m.hud.road=1-e.d/route.length;
     // v3.1.8 현상수배: past its escape distance the ring goes out (told once); the bounty is only paid before it.
     if (m.wanted>0 && e.d>=m.wanted) { m.wanted=0; e.wanted=false; c.emit('wantedLost',{id:e.id,x:e.x,z:e.z}); }
     // Knockback later in the tick can only move a body away from the door.
@@ -327,6 +375,8 @@ export function moveEnemies(c) {
     c.grid.add(e);
     if ((e.type==='ladybug' || m.affix==='heal') && e.hp>0 && !e.frozen && !e.stunned) healers[healerCount++]=e;
   }
+  // The HUD records say how many animals of the leader's wave its roar quickens (the bar's line shows only while some are).
+  for (let i=0;i<hudWaves.length;i++) c.s.bosses[i].roar=hudWaves[i]<0 ? 0 : roared[roaring.indexOf(hudWaves[i])];
   healers.length=healerCount;
   // Each ladybug tends at most STATUS.healNeighbours wounded friends (grid order), bounding dense clusters
   // (D24). Healers scan an index of wounded animals only, so a healthy crowd costs nothing to skip; it is

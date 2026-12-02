@@ -5,7 +5,7 @@ import { CHAPTERS } from '../data/chapters.js';
 import { levelStartsAt } from '../data/burrows.js';
 import { LEVEL_UP } from '../data/burrow-looks.js';
 import { ENEMIES, TRANSFORMS } from '../data/enemies.js';
-import { PAD, STAR } from '../data/constants.js';
+import { LAST_STAND, PAD, STAR } from '../data/constants.js';
 import { TOWERS } from '../data/towers.js';
 import { Assets, RigBatches, towerStarHeight } from './art.js';
 import { PortableRigs } from './portable.js';
@@ -19,7 +19,7 @@ import { Enemies, bearSits } from './enemies.js';
 import { Items } from './items.js';
 import { LogRollPlayback } from './log-roll.js';
 import { Village, RALLY_TINT, RALLY_LIGHT } from './village.js';
-import { DisableBook, lookOf } from './disable-looks.js';
+import { DisableBook, leaderLook, lookOf } from './disable-looks.js';
 import { DisableMarks } from './disable-marks.js';
 import { AwakenFx } from './awaken-fx.js';
 import { hitStyle, isBurn, synOf } from './number-style.js';
@@ -382,6 +382,12 @@ export function createView(canvas, options = {}) {
             fx.ring(e.x, e.z, Math.max(1.8, e.r), BOSS_RING[e.ability] ?? 0xf2ce8c, 0.56);
           }
           lateBossCue(e);
+          // 3.2.0 마지막 질주: a ring in the leader's own colour as it braces and as it sets off.
+          if (e.ability === 'brace' || e.ability === 'sprint') {
+            const type = enemies.find(e.id)?.type;
+            if (type) fx.ring(e.x, e.z, e.ability === 'brace' ? 3.2 : 4.4, leaderLook(type).color, 0.6);
+            feel.bump(FEEL.bossAbility);
+          }
           if (e.ability === 'dig' || e.ability === 'surface' || e.ability === 'burrow')
             fx.burst('dust', e.x, 0.2, e.z, 12, 0xc6a57a, 2);
           // v3.1.2: the bear's rage (below 30% health): a red ring and a shake, then it keeps a red glow (enrageGlow).
@@ -883,6 +889,20 @@ export function createView(canvas, options = {}) {
     const p = root.position, pulse = 0.5 + 0.5 * Math.sin(clock * 3);
     fx.mark(p.x, terrain.height(p.x, p.z) + 0.06, p.z, ENEMIES.antking.ability.aura, 0xff8a5c, 0.16 + 0.06 * pulse, 0.94);
   }
+  // 3.2.0 what every leader wears in its own colour: the roar's soft disc while some animals of its wave are quickened (boss.roar), and in its last stand the
+  // telegraph of the dash (boss.stand 1) or the '!' and glow of the run (2). Skipped while the leader is out of sight (the mole king under the ground).
+  function leaderMarks(boss) {
+    const rec = enemies.bosses.get(boss.id), root = rec?.rig.root;
+    if (!root?.visible) return;
+    const e = enemies.find(boss.id);
+    if (!e) return;
+    const p = root.position, color = leaderLook(boss.type).color;
+    if (boss.roar > 0) disableMarks.roar(p.x, p.z, e.size, color, clock, boss.id);
+    if (boss.stand > 0) {
+      disableMarks.stand(routes.get(e.pathId), e.d, p.x, p.y, p.z, p.y + enemies.headHeight(e) + 0.6, color,
+        boss.stand === 1 ? 1 - Math.max(0, boss.standT) / LAST_STAND.brace : 1, boss.stand === 2, clock, boss.id);
+    }
+  }
   // The enraged bear glows red (its sim phase is 1; the rig itself has no enrage pose).
   // v3.1.7: the owl wears the same kind of glow in its night colour while it hunts.
   function enrageGlow(boss, color = 0xff3b24) {
@@ -967,6 +987,7 @@ export function createView(canvas, options = {}) {
       if (boss.type === 'bear' && boss.phase > 0) enrageGlow(boss);
       else if (boss.type === 'owl' && enemies.find(boss.id)?.high) enrageGlow(boss, BOSS_RING.hunt);
       else if (boss.type === 'antking') pheromone(boss);
+      leaderMarks(boss);
     }
     towerAccents(s);
     awaken.update(dt, fields, s.enemies);

@@ -106,6 +106,15 @@ export const WAVE = { growth: waveGrowth, eliteHp: 4, eliteSize: 1.35, eliteCoin
 // left runs rushSpeed× (bosses exempt), flagged `rushWarn` from warnDistance m. It does not stack with
 // a `rush` wave modifier (the larger wins). Non-boss speed is capped at maxSpeed after all multipliers.
 export const THREAT = { rushDistance: 10, warnDistance: 14, rushSpeed: 1.25, modRushSpeed: 1.3, rushFrom: 3, maxSpeed: 5 };
+// v3.2.0 마지막 질주 (last stand): the first time a leader's health falls to `at` of its maximum it braces `brace` s (it stops; the view marks the road
+// ahead and puts a '!' over its head), then runs `mult` times its own pace for `run` s (never together with its own ability's speed-up: the larger wins).
+// The bear has its own (the enrage below 30%) and is `except`. A slow, a freeze, a stun, honey and the log roll act on it as ever. Bosses are not under
+// THREAT.maxSpeed, so the multiplier is real. First-pass numbers: the final balance pass tunes them.
+export const LAST_STAND = Object.freeze({ at: 0.3, brace: 1, mult: 2.2, run: 6, except: Object.freeze(['bear']) });
+// v3.2.0 대장의 함성 (the commander's roar): while a leader of a wave is alive, the ordinary animals of that same wave (the same wave index: its escorts and
+// what its summons and flank add, not another wave's animals, not a fox's look-alikes) walk `mult` times as fast, under THREAT.maxSpeed like every animal.
+// It ends when the last leader of the wave dies or leaks. First-pass number.
+export const ROAR = Object.freeze({ mult: 1.08 });
 // Mechanical matchups (§20.D D1), applied in hit() before armor: damage-type multipliers by archetype.
 // v2: ants are too small and too many for pinecones (swarm takes phys ×0.5), so every sling,
 // branch included, needs a splash or chain partner on an ant lane.

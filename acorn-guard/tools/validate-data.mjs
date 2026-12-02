@@ -9,7 +9,7 @@ import { MAP } from '../src/data/map.js';
 import { WAVES, fronts } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { PERKS } from '../src/data/perks.js';
-import { TUNING, roadLength } from '../src/data/tuning.js';
+import { TUNING, LAYOUT, roadLength } from '../src/data/tuning.js';
 import { TOWERS, levelCost, efficiencyTable, EFFICIENCY } from '../src/data/towers.js';
 import * as copy from '../src/data/text.js';
 import { routes, coversLane, coverage, sharedRun, mergeAt, rankOpening, reachOf, measurePlacement } from '../src/sim/world.js';
@@ -340,9 +340,20 @@ export function healthByRoad(groups,stage,local,tuning=TUNING,mod=null,lane=null
     data:{TUNING:tuning,WAVES}};
   return roadHealth(c,(stage-1)*STAGE_WAVES+local+1,groups,mod,lane);
 }
+// v3.2.0 what the layout's validators price a leader at. A wave's front shares and a stage's exposure-adjusted pressure are rules of the layout (waves.js
+// lays a wave out from LAYOUT, the 3.1.8 numbers, because a saved crown plan names its groups by index), so the leaders in them cost what the layout was
+// built from: LAYOUT's bossHpMul, returnBossHp and finaleHpByBoss, with everything else (the animals' lift included) as the live tuning has it. A leader's
+// live health (late.js LIFT: finale, visiting, leaderHp, slots) is threat tuning, bounded by the measured gates of tools/targets.mjs and never by these
+// two rules: lifting it moves no front share here (tests/data.test.mjs).
+export const layoutLeaders=(tuning=TUNING)=>({...tuning,bossHpMul:LAYOUT.bossHpMul,returnBossHp:LAYOUT.returnBossHp,finaleHpByBoss:LAYOUT.finaleHpByBoss});
+// The front-share window is a rule of one wave, so the whole wave is priced from the layout: the leaders as above and the animals at LAYOUT's chapterHpMul
+// too (a leader's share of a wave is its health against the animals', and the animals' lift moves that ratio by up to a tenth of a share in the late
+// stages; for a wave without a leader the lift is a uniform factor and no front share moves by it, a thousandth at most: tests/data.test.mjs).
+export const layoutWave=(tuning=TUNING)=>({...layoutLeaders(tuning),chapterHpMul:LAYOUT.chapterHpMul});
 export function pressureIndex(waves=WAVES,tuning=TUNING,summaries=SNAPSHOTS) {
+  const priced=layoutLeaders(tuning);
   return waves.map((waveList,i)=>{
-    const total=waveList.reduce((sum,w,j)=>sum+Object.values(healthByRoad(w.groups,i+1,j,tuning)).reduce((a,b)=>a+b,0),0);
+    const total=waveList.reduce((sum,w,j)=>sum+Object.values(healthByRoad(w.groups,i+1,j,priced)).reduce((a,b)=>a+b,0),0);
     const roads=fronts(i+1).flat(), mean=roads.reduce((sum,id)=>sum+roadLength[id],0)/roads.length;
     const {minutes,army}=summaries[i]??{};
     return total/minutes/(army*mean/60.9);
@@ -453,7 +464,7 @@ export function checkWaves(waves = WAVES, map = MAP, chapters = CHAPTERS, catalo
           if (stage>=WAVE.surgeFrom) for (const id of roads) scenarios.push(['surge',id]);
         }
         for (const [mod,lane] of scenarios) {
-          const hp=healthByRoad(groups,stage,j,TUNING,mod,lane), first=fronts(stage)[0].reduce((n,id)=>n+(hp[id]??0),0);
+          const hp=healthByRoad(groups,stage,j,layoutWave(),mod,lane), first=fronts(stage)[0].reduce((n,id)=>n+(hp[id]??0),0);
           const share=first/Object.values(hp).reduce((a,b)=>a+b,0);
           if (!validFrontShare(share,j%2===0))
             errors.push(name+' '+(mod??'neutral')+' '+(lane??'')+' front HP share '+share.toFixed(3));

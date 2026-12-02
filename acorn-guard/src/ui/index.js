@@ -1,7 +1,7 @@
 import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName} from '../data/enemies.js';
-import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,SURPRISE,TIPS} from '../data/text.js';
+import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,LEADER_RULES,SURPRISE,TIPS} from '../data/text.js';
 import {AFFIXES,omenOfStage} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
@@ -90,7 +90,7 @@ const SKELETON=`
 </div>
 <div class="ag-overlay" hidden></div>
 <div class="ag-band">
-  <div class="ag-boss" hidden><span class="ag-boss-art"></span><b></b><em></em><span class="ag-meter"><i></i></span><strong class="ag-boss-rule" role="alert"></strong></div>
+  <div class="ag-boss" hidden><span class="ag-boss-art"></span><b></b><em></em><span class="ag-meter"><i></i></span><strong class="ag-boss-rule" role="alert"></strong><small class="ag-boss-roar" hidden></small></div>
   <div class="ag-notice-slot">
     <div class="ag-events" role="status" hidden><span></span><div><b></b><small></small></div></div>
   </div>
@@ -530,6 +530,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const id=b?.type || live.enemies.find(n=>n.id===e.id)?.type || CHAPTERS[live.chapter-1].boss;
         if(e.ability==='intro') {
           bossHud.start(e.id);clock.lap('boss');clock.force('hud');
+          // v3.2.0 대장의 함성: said the first time a leader comes in a run (surprisesSaid is cleared with the run, and not saved).
+          if(!surprisesSaid.has('roar')) {surprisesSaid.add('roar');enqueue(LEADER_RULES.roarToast,'',id,'boss',{duration:2800,ttl:9000});}
+        } else if(e.ability==='brace') {
+          // v3.2.0 마지막 질주: said the first time a leader braces in a run; the bar and the dash's marks say it every time.
+          if(!surprisesSaid.has('lastStand')) {surprisesSaid.add('lastStand');enqueue(LEADER_RULES.standToast(live.chapter),'',id,'boss',{duration:2800,ttl:8000});}
         } else if((e.ability==='roar' || e.ability==='acid' || e.ability==='thorns') && stunBoss(id) && firstTime(e.id,'roar')) {
           // v2.1: the crow king's screech and the king beetle's shock stop the towers near them. v3.1.2: so does the bear's roar. v3.1.7: the ant king's acid and the hedgehog king's thorns.
           const [title,desc]=stunLine(id,live.chapter);

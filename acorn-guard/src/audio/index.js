@@ -42,6 +42,8 @@ const BOSS = {
   // the hedgehog king's curl, thorns and thorn rain.
   acid: 'drip', call: 'summon', crouch: 'rustle', blink: 'swoop', freeze: 'freeze', clone: 'summon', dark: 'owl', hunt: 'swoop',
   curl: 'charge', thorns: 'slam', rain: 'roar',
+  // 3.2.0 마지막 질주: the shout as the leader braces and the charge as it sets off.
+  brace: 'roar', sprint: 'charge',
 };
 const STATUS = {
   frozen: 'freeze', stun: 'dizzy', wet: 'drip', revealed: 'peek', rolling: 'rustle', bare: 'flipOver',

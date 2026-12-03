@@ -657,6 +657,7 @@ html, body {
 .ag-admin {grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 8px;text-align:left;font-size:16px;}
 #ui .ag-admin input {width:100%;border:2px solid #977757;border-radius:12px;padding:5px 9px;background:#fffdf5;font-size:17px;user-select:text;-webkit-user-select:text;}
 #ui .ag-admin button {padding:6px 12px;border-radius:13px;background:#ffe9ba;box-shadow:0 2px 0 #b08c64;}
+#ui .ag-admin .ag-admin-money {grid-column:1/-1;background:#ffd36b;font-weight:800;}
 .ag-admin-state {justify-self:start;background:#b0dda5;border-radius:12px;padding:3px 9px;font-size:14px;}
 .ag-admin-note {grid-column:1/-1;font-size:14px;color:#a3341f;}
 .ag-admin-note:empty {display:none;}

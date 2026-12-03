@@ -4,8 +4,8 @@ import { CHAPTERS } from '../data/chapters.js';
 import { PERKS } from '../data/perks.js';
 import { TUNING } from '../data/tuning.js';
 import { endlessStage } from '../data/late.js';
-import { DT, HERO, HONEY, DIFFICULTY, ENDLESS, WAVE, PERK_RULE, SKILL_CHAPTER, RALLY, LOGROLL } from '../data/constants.js';
-import { initWorld, dec, clone, enemyMemory, towerMemory, shotMemory, coinMemory } from './world.js';
+import { DT, HERO, HONEY, DIFFICULTY, ENDLESS, WAVE, PERK_RULE, SKILL_CHAPTER, RALLY, LOGROLL, ADMIN } from '../data/constants.js';
+import { initWorld, dec, clone, enemyMemory, towerMemory, shotMemory, coinMemory, addMoney } from './world.js';
 import { refresh, levels, pick, openPerks, xpNext, perkCatalog, ownedEffects } from './perks.js';
 import { capture, rememberCards, settleBoard, restore, readSave, validRunId, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
 import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, towerTag, buildPerHundred, options, towerNeeds } from './towers.js';
@@ -25,7 +25,7 @@ const phases={
   autoBuild:[...padPhases,'chapterIntro','perk','lost','victory'],
   build:padPhases,select:padPhases,branch:padPhases,sell:padPhases,holdSell:padPhases,targetMode:padPhases,upgrade:padPhases,
   callWave:['build','countdown','wave'],ready:['build'],ult:['countdown','wave'],honey:['countdown','wave'],rally:['countdown','wave'],logRoll:['countdown','wave'],openPerks:['wave'],pickPerk:['perk'],reroll:['perk'],
-  skipIntro:['chapterIntro'],nextChapter:['chapterClear'],retry:['lost'],difficulty:['chapterIntro','build','countdown','wave','chapterClear'],
+  skipIntro:['chapterIntro'],nextChapter:['chapterClear'],retry:['lost'],difficulty:['chapterIntro','build','countdown','wave','chapterClear'],adminMoney:padPhases,
 };
 const frozen=phase=>phase==='perk'||phase==='lost'||phase==='victory';
 function changeDifficulty(c,value) {
@@ -91,6 +91,15 @@ function command(c,cmd) {
     case 'rally': return startRally(c);
     case 'logRoll': return startLogRoll(c);
     case 'difficulty': return changeDifficulty(c,cmd.value);
+    // 3.2.1 관리자 모드: ADMIN.money acorns at once, kept by both retry points (a reload or a retry keeps them) and saved at once.
+    case 'adminMoney': {
+      const before=c.s.money;
+      addMoney(c.s,ADMIN.money); c.s.run.assisted=true;
+      rememberCards(c,c.s.money-before);
+      c.emit('adminMoney',{amount:c.s.money-before});
+      c.emit('checkpoint',{kind:c.cp.wave?'wave':'chapter'});
+      break;
+    }
     case 'retry': {
       const from=cmd.from;
       if ((from!=='wave' && from!=='chapter') || !c.cp[from]) return 'noCheckpoint';

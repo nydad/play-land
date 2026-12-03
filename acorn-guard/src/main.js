@@ -47,7 +47,8 @@ function boot() {
     audio.setSettings({ sound: settings.sound, music: settings.music && active });
   }
   const ui = createUI(document.getElementById('ui'), {
-    onCommand(command) { if (sim && !paused && !onTitle && !entering) return sim.cmd(command); },
+    // 3.2.1 the admin acorns come from the settings sheet over a paused game.
+    onCommand(command) { if (sim && (!paused || command.type === 'adminMoney') && !onTitle && !entering) return sim.cmd(command); },
     onMenu: menu,
     onCrateResult: result => { if (!paused && !onTitle) audio.ui('reward-' + result); },
     onOverview(on) { view?.setOverview(on);redraw=true; },

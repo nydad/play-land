@@ -6,7 +6,7 @@ import {PERKS} from '../data/perks.js';
 import {art,button,el,keepTogether,number} from './dom.js';
 import {PACES,checkAdminPassword,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord} from './share.js';
 import {SYNERGIES} from '../data/synergies.js';
-import {CRATE,ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE,retryGiftOf} from '../data/constants.js';
+import {ADMIN,CRATE,ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE,retryGiftOf} from '../data/constants.js';
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,roleSpans,threatExamples} from './counters.js';
 import {ownedCards,perkCopy} from './perk-effects.js';
 import {feverNotice,feverFill} from './luck.js';
@@ -437,6 +437,12 @@ export function makeScreens(overlay, game, api) {
       const off=button('끄기',()=>{setting('admin',false);preferences();},'ag-admin-btn');
       off.dataset.initial='';
       box.append(el('span','ag-admin-state','켜짐'),off);
+      // 3.2.1: 도토리 100만 개, into the running game only (the title and the result screens have no wallet to fill).
+      const gift=button('도토리 +'+(ADMIN.money/10000)+'만',()=>{
+        const reason=command({type:'adminMoney'});
+        toast(reason?.ok ? '도토리 '+(ADMIN.money/10000)+'만 개를 넣었어요' : '게임 중에만 넣을 수 있어요');
+      },'ag-admin-btn ag-admin-money');
+      box.append(gift);
       return box;
     }
     const field=el('input'),note=el('small','ag-admin-note');

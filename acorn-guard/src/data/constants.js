@@ -218,3 +218,6 @@ export const FLIGHT = { retarget: 3, life: 4, height: 1.8,
 export const retryGiftOf = stage => WAVE.retryGift[Math.min(WAVE.retryGift.length, Math.max(1, stage)) - 1];
 export const feverKills = chapter => FEVER.kills[Math.min(FEVER.kills.length, Math.max(1, chapter)) - 1];
 export const HILL = Object.freeze({ top:.7, rim:1.2, foot:1.86 });
+// 3.2.1 관리자 모드 (owner: "admin 기능으로 돈 100만 추가 되는 기능넣어줘"): one tap in the admin settings adds `money` acorns to the
+// running game (sim command adminMoney). The run counts as helped (run.assisted), like a lowered difficulty.
+export const ADMIN = Object.freeze({ money: 1000000 });

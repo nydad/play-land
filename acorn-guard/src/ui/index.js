@@ -19,7 +19,7 @@ import {makeMap,makeWorld} from './world.js';
 import {makeTray,traySite,trayShift} from './tray.js';
 import {makeScreens,stageProgress,currentEndless,eliteIntro,cardWaitLine} from './screens.js';
 import {byRoad,matchup,road,roadNames} from './briefing.js';
-import {batchim} from '../data/units.js';
+import {batchim,compact} from '../data/units.js';
 import {wayRow,forecastLoad,loadClass,FOLD_LOADS} from './forecast.js';
 import {loadSettings,saveSetting,makeMvpBook,PACES} from './share.js';
 import {previewThreats,countersFor,THREAT_ICONS,THREAT_LONG} from './counters.js';
@@ -301,7 +301,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     toast('빠르기 '+settings.pace+'배');
   }
   function command(cmd) {
-    if(paused || showingTitle) return;
+    // The admin acorns are asked for from the settings sheet, which is opened over a paused game.
+    if((paused && cmd.type!=='adminMoney') || showingTitle) return;
     if(cmd.type==='sell' || (cmd.type==='select' && state()?.hero.swapTowerId)) mvp.track(state());
     return onCommand(cmd);
   }
@@ -919,7 +920,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       moneyShown+= (live.money-moneyShown)*Math.min(1,dt*14);
       if(Math.abs(live.money-moneyShown)<.6) moneyShown=live.money;
       const n=Math.round(moneyShown);
-      if(moneyNum._agValue!==n) {moneyNum._agValue=n;label(moneyNum,number(n));}
+      // 3.2.1: a wallet of 100,000 or more (the admin's million) reads in 만 so it fits the phone's pill.
+      if(moneyNum._agValue!==n) {moneyNum._agValue=n;label(moneyNum,n>=100000 ? compact(n,number) : number(n));}
     }
     // 3.2.0: after 이어가기, a reload or a retry, acorns this wave already paid into a durable purchase are collected again before the
     // wallet grows (sim.owed); the wallet says so instead of standing still without a word.

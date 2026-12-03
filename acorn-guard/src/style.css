@@ -207,6 +207,10 @@ html, body {
    the roads follow, and a road that is longer than the panel wraps beside its own sign (never under the call card or past
    the panel's edge). Where the whole forecast fits one line (an early wave on a wide screen) it still stays on one line. */
 .ag-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; min-width: 0; }
+/* 3.2.2: a chevron after the label says the panel opens on a tap (the roads whole, the hint); it points up while it is open. */
+.ag-preview > b::after {content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 0 3px 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; opacity: .7;}
+.ag-context:disabled .ag-preview > b::after {display: none;}
+.ag-context[aria-expanded="true"] .ag-preview > b::after {rotate: 225deg; margin-bottom: -1px;}
 .ag-forecast-art { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: flex-start; gap: 2px 4px; min-width: 0; max-width: 100%; }
 .ag-forecast-mod { display: flex; flex: none; }
 .ag-forecast-mod:empty { display: none; }
@@ -240,7 +244,7 @@ html, body {
   content: ''; position: absolute; right: 2px; top: 30%; width: 5px; height: 5px;
   border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
 }
-.ag-context[aria-expanded="true"] .ag-preview { display: none; }
+/* 3.2.2: a tap no longer swaps the roads for the hint on a tablet or desktop: the panel keeps its roads whole (they are listed there already) and the hint opens under them. */
 .ag-context[aria-expanded="true"] .ag-lesson { white-space: normal; }
 .ag-context[aria-expanded="true"] .ag-lesson::after { top: 6px; transform: rotate(225deg); }
 .ag-events {
@@ -989,7 +993,8 @@ html, body {
   /* The streak count and its ×N badge keep their own widths, so the badge never covers "연속". */
   .ag-combo > * {flex:none;white-space:nowrap;}
   .ag-band {right:calc(var(--safe-r) + 6px + var(--streak-width) + 6px);}
-  /* A late wave's four roads wrap to about 280 px on a 320 px phone (the band is only 200 px wide there): the cap leaves the call bar whole. */
+  /* The cap of a tapped panel (3.2.2: the collapsed one is far shorter): a late wave's four roads, listed whole, wrap to about 280 px on a 320 px phone (the
+     band is only 200 px wide there), and the label button scrolls them inside the cap so the call bar stays whole. */
   .ag-band {max-height:calc(66dvh - var(--band-top));}
   .ag-bottom {--skills-w:0px;}
   /* The 추천 ribbon and the 지금 필요 badge hang over a build card's top edge, as the branch cards' ribbon does: on a
@@ -1014,6 +1019,62 @@ html, body {
     padding:3px 8px;white-space:normal;text-align:center;}
   :is(.ag-forecast-art,.ag-forecast-mod) .ag-art {width:16px;height:16px;}
   #ui .ag-way .ag-face {width:17px;height:17px;}
+}
+/* 3.2.2 compact panel (owner, testing 3.2.1: the next-wave panel covered too much of the screen). An upright phone's forecast is collapsed by default:
+   its title line (the label, the stage's modifier, the threat chips that fit, a chevron), each road as one brief (its sign, crowns, affix badges, wanted
+   ring and armoured total: ui/forecast.js wayRow; the briefs sit side by side and wrap by road, never inside one) and a slim call bar. The animals are
+   listed instead only while the whole forecast fits one line (the same load classes as the short landscape panel, FOLD_LOADS, but the line here is the
+   panel's width less its padding: FOLD_BAR_REACH). The hint line waits for a tap, and while a wave runs (ui/index.js flags the band ag-fighting) the
+   roads wait too: the panel is the title and the call bar. A tap lists every road whole (the old tapped panel showed the hint alone) above the hint,
+   and the call bar stays under them: the tapped band scrolls its roads inside the cap instead of cutting the bar, and an open build sheet lowers the cap
+   to the skill row above the sheet. */
+@media (max-width:600px) and (min-height:501px), (max-width:600px) and (orientation:portrait) {
+  .ag-band {container:ag-band/inline-size;}
+  .ag-preview {--kind-d:none;--armor-d:inline-flex;}
+  .ag-preview.ag-load-0 {--kind-d:inline-flex;--armor-d:none;}
+  @container ag-band (min-width:177px) {.ag-preview.ag-load-1 {--kind-d:inline-flex;--armor-d:none;}}
+  @container ag-band (min-width:217px) {.ag-preview.ag-load-2 {--kind-d:inline-flex;--armor-d:none;}}
+  @container ag-band (min-width:257px) {.ag-preview.ag-load-3 {--kind-d:inline-flex;--armor-d:none;}}
+  @container ag-band (min-width:297px) {.ag-preview.ag-load-4 {--kind-d:inline-flex;--armor-d:none;}}
+  @container ag-band (min-width:337px) {.ag-preview.ag-load-5 {--kind-d:inline-flex;--armor-d:none;}}
+  @container ag-band (min-width:377px) {.ag-preview.ag-load-6 {--kind-d:inline-flex;--armor-d:none;}}
+  @container ag-band (min-width:417px) {.ag-preview.ag-load-7 {--kind-d:inline-flex;--armor-d:none;}}
+  @container ag-band (min-width:457px) {.ag-preview.ag-load-8 {--kind-d:inline-flex;--armor-d:none;}}
+  @container ag-band (min-width:497px) {.ag-preview.ag-load-9 {--kind-d:inline-flex;--armor-d:none;}}
+  .ag-forecast-art {flex-direction:row;flex-wrap:wrap;align-items:flex-start;gap:2px 3px;}
+  .ag-way {display:inline-grid;flex:0 1 auto;}
+  .ag-way-items {flex-wrap:nowrap;}
+  #ui .ag-context {min-height:0;padding:0 7px 1px;gap:1px;}
+  .ag-preview {row-gap:1px;}
+  .ag-preview > b {line-height:17px;}
+  .ag-forecast-threats {max-height:17px;padding:0;}
+  .ag-way {padding:0 2px 0 0;}
+  .ag-way-sign {margin-top:0;line-height:16px;}
+  .ag-context:not([aria-expanded="true"]) .ag-way-items > .ag-art {width:14px;height:14px;}
+  .ag-wave-row {gap:2px;padding:1px 2px;}
+  .ag-band {padding-top:0;}
+  .ag-context:not([aria-expanded="true"]) .ag-preview:not([hidden]) ~ .ag-lesson {display:none;}
+  .ag-band.ag-fighting .ag-context:not([aria-expanded="true"]) .ag-forecast-art {display:none;}
+  #ui .ag-call {flex-wrap:nowrap;white-space:nowrap;gap:0 7px;min-height:28px;padding:1px 8px;}
+  .ag-call small {min-width:0;overflow:hidden;text-overflow:ellipsis;}
+  /* The bar is 28 px tall to the eye and 34 px to the thumb: its hit area reaches 3 px over and under it (the gap and the panel's padding). */
+  #ui .ag-call {position:relative;}
+  #ui .ag-call::before {content:'';position:absolute;inset:-3px -2px;}
+  /* A tap: the title, every road whole (one row each, the animals listed), the hint, the call bar. */
+  .ag-context[aria-expanded="true"] .ag-preview {display:flex;--kind-d:inline-flex;--armor-d:none;}
+  .ag-context[aria-expanded="true"] .ag-forecast-art {flex-direction:column;flex-wrap:nowrap;align-items:stretch;}
+  .ag-context[aria-expanded="true"] .ag-way {display:grid;}
+  .ag-context[aria-expanded="true"] .ag-way-items {flex-wrap:wrap;}
+  #ui .ag-band.ag-hint-open .ag-call {flex-wrap:wrap;white-space:normal;}
+  .ag-band.ag-hint-open .ag-wave-row {flex:0 1 auto;min-height:0;}
+  #ui .ag-band.ag-hint-open .ag-context {flex:0 1 auto;min-height:0;overflow-y:auto;touch-action:pan-y;align-content:start;}
+  .ag-band.ag-hint-open.ag-tray-up {max-height:calc(100dvh - var(--band-top) - var(--safe-b) - var(--sheet-h,180px) - 85px);}
+}
+/* 3.2.2: on a 320 px phone the panel's line is 174 px: a stage's modifier ("다음 · 떼거리 웨이브" and its icon, 150 px) leaves the chips less than the 40 px
+   they need, so they would start a line of their own under the label (17 px more on a screen that has 68 px for the whole panel). They give way
+   to the modifier; a tap brings them back (every threat is in the panel's title and in the hint). */
+@media (max-width:340px) and (min-height:501px), (max-width:340px) and (orientation:portrait) {
+  .ag-context:not([aria-expanded="true"]) .ag-forecast-mod:not(:empty) ~ .ag-forecast-threats {display:none;}
 }
 /* 3.1.9: a tablet or a small laptop (601 px and wider, over 500 px tall) keeps the forecast panel clear of the counters' column on the left
    (wallet, level, the winter omen, the fever, up to three buff chips in a row, the fourth wraps under them): the column is at most
@@ -1117,14 +1178,31 @@ html, body {
      the resting size for the few seconds the hint stays open (the UI flags the band ag-hint-open, so the browser asks no descendant question). */
   .ag-band.ag-hint-open:not(.ag-has-event) {max-height:calc(88dvh - var(--band-top));}
   #ui .ag-call {max-width:118px;white-space:normal;text-align:center;}
-  #ui .ag-context {padding-block:1px;gap:1px;}
-  .ag-preview {row-gap:1px;}
+  #ui .ag-context {padding-block:0 1px;gap:1px;}
+  .ag-preview {gap:1px 3px;}
+  .ag-wave-row {padding:1px 2px;}
   .ag-forecast-threats {flex:1 1 0;min-width:40px;}
   :is(.ag-forecast-art,.ag-forecast-mod) .ag-art {width:16px;height:16px;}
   #ui .ag-way .ag-face {width:17px;height:17px;}
   .ag-context[aria-expanded="true"] .ag-preview {display:flex;--kind-d:inline-flex;--armor-d:none;}
   .ag-context[aria-expanded="true"] .ag-preview > :not(.ag-forecast-art) {display:none;}
+  /* 3.2.2: collapsed, the panel is the title line and the roads' briefs and a slim card: the hint line waits for a tap, and while a wave runs
+     (ag-fighting) so do the roads. The card says its countdown and bonus on one line (the overlap's note is cut off by an ellipsis until a tap). */
+  .ag-context:not([aria-expanded="true"]) .ag-preview:not([hidden]) ~ .ag-lesson {display:none;}
+  .ag-context:not([aria-expanded="true"]) .ag-way-items > .ag-art {width:14px;height:14px;}
+  .ag-way {padding:0 2px 0 0;}
+  .ag-way-sign {margin-top:0;line-height:16px;}
+  #ui .ag-call {min-height:36px;padding:1px 6px;}
+  .ag-call small {display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  #ui .ag-band.ag-hint-open .ag-call small {white-space:normal;}
   .ag-context[aria-expanded="true"] .ag-preview .ag-forecast-art {display:flex;}
+  /* 3.2.2: a forecast over load class 4 (FOLD_LOADS[4], 270 px of animals: its roads need more than a line even as briefs) gives its title line to the
+     roads: the label, the stage's modifier and the briefs stand in one wrapping flow and the chips give way, so a late wave's briefs take two lines
+     with the label, not a title line and two more. A lighter forecast keeps its title line (and the chips that fit it) over one line of roads. */
+  .ag-context:not([aria-expanded="true"]) .ag-preview:is(.ag-load-5,.ag-load-6,.ag-load-7,.ag-load-8,.ag-load-9,.ag-load-10) .ag-forecast-art {display:contents;}
+  .ag-context:not([aria-expanded="true"]) .ag-preview:is(.ag-load-5,.ag-load-6,.ag-load-7,.ag-load-8,.ag-load-9,.ag-load-10) .ag-forecast-threats {display:none;}
+  /* While a wave runs the collapsed panel is the title and the card only. */
+  .ag-band.ag-fighting .ag-context:not([aria-expanded="true"]) .ag-forecast-art {display:none;}
   .ag-band:is(.ag-has-event,.ag-tray-up) .ag-context[aria-expanded] .ag-forecast-art {display:none;}
   /* While a notice shares the band the panel is only about 250 px wide, too narrow for a chip beside the label (every threat is in the
      panel's title): the chips give way, so none is ever cut at its box's edge. */
@@ -1161,6 +1239,12 @@ html, body {
   @container ag-band (min-width:541px) {.ag-preview.ag-load-7 {--kind-d:inline-flex;--armor-d:none;}}
   @container ag-band (min-width:581px) {.ag-preview.ag-load-8 {--kind-d:inline-flex;--armor-d:none;}}
   @container ag-band (min-width:621px) {.ag-preview.ag-load-9 {--kind-d:inline-flex;--armor-d:none;}}
+}
+/* 3.2.2: a collapsed panel ends well above the skill pad (the pad's top is at about 60% of a short screen's height) and beside the minimap, so on a
+   landscape screen of 601 to 950 px it takes the room up to the minimap (its edge is 115 px in) instead of the pad's 162 px: the late waves' briefs
+   (and the title) fit one line less. A tapped panel is tall (it lists every road whole) and keeps the 162 px that clear the pad. */
+@media (min-width:601px) and (max-width:950px) and (max-height:500px) and (orientation:landscape) {
+  .ag-band:not(.ag-hint-open) {right:calc(var(--safe-r) + 118px);}
 }
 /* The skill pad is narrower on a phone this small: 118 px of pad and 8 px of air. */
 @media (max-height: 500px) and (orientation:landscape) and (max-width:600px) {

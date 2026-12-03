@@ -167,9 +167,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     }
     onTrayShift?.(px);
   }
-  // --sheet-h: the sheet's height, for the row above it.
+  // --sheet-h: the sheet's height, for the row above it and (3.2.2) for the tapped forecast's cap above that row: it is set on the UI's root
+  // so the band, which stands beside the bottom group, reads it as well.
   function setSheet(h) {
-    if(h!==sheetH) {sheetH=h;bottom.style.setProperty('--sheet-h',h+'px');}
+    if(h!==sheetH) {sheetH=h;root.style.setProperty('--sheet-h',h+'px');}
   }
   new ResizeObserver(([entry])=>{
     const h=Math.ceil(entry.borderBoxSize?.[0]?.blockSize ?? trayNode.getBoundingClientRect().height);
@@ -205,6 +206,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     flag(band,'ag-tray-up',trayNode.classList.contains('open'));
     flag(game,'ag-tray-open',trayNode.classList.contains('open'));
     flag(band,'ag-hint-open',context.getAttribute('aria-expanded')==='true');
+    // 3.2.2: while a wave runs the collapsed forecast is its title and the call bar only (style.css).
+    flag(band,'ag-fighting',s?.phase==='wave');
     flag(waveRow,'ag-has-call',!call.hidden);
     flag(waveRow,'ag-idle',allHidden(waveRow));
     flag(noticeSlot,'ag-idle',allHidden(noticeSlot));

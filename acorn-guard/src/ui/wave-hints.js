@@ -7,7 +7,8 @@ export function stageNotices(queue,current,now) {
   return waiting;
 }
 
-// A tap holds the hint open this long (ms). On a short landscape screen it also lists the forecast's roads, which take a moment to read.
+// A tap holds the hint open this long (ms). It also lists the forecast's roads whole (3.2.2: on every screen; the collapsed panel shows each road as a
+// brief), which take a moment to read.
 const EXPAND_MS=6000;
 
 export function makeWaveHints(button, preview, hint) {
@@ -21,11 +22,13 @@ export function makeWaveHints(button, preview, hint) {
     lastText=current;lastHeading=heading;lastExpanded=expanded;
     const chars=Array.from(current);
     label(hint,!expanded && chars.length>22 ? chars.slice(0,21).join('')+'…' : current);
+    // 3.2.2: a forecast with no hint to read is still tapped (it lists its roads whole): the button is enabled whenever it shows.
+    const tappable=!!current || !preview.hidden;
     visible(hint,!!current);
-    visible(button,!!current || !preview.hidden);
-    button.disabled=!current;
+    visible(button,tappable);
+    button.disabled=!tappable;
     button.setAttribute('aria-expanded',String(expanded));
-    button.setAttribute('aria-label',[heading,current,current && (expanded?'접기':'펼쳐 보기')].filter(Boolean).join(' · '));
+    button.setAttribute('aria-label',[heading,current,tappable && (expanded?'접기':'펼쳐 보기')].filter(Boolean).join(' · '));
   }
   button.onclick=()=>{
     const now=performance.now();

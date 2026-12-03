@@ -1,5 +1,5 @@
 import { runRecord, recordLink, loadSettings, saveSetting, paceOf, PACES, checkAdminPassword } from '../src/ui/share.js';
-import { stageNotices } from '../src/ui/wave-hints.js';
+import { stageNotices, makeWaveHints } from '../src/ui/wave-hints.js';
 import { makeNoticeQueue, NOTICE_PRIORITY, TWIST_NOTICE, REPLAY_NOTICE, REPLAY_LINE } from '../src/ui/notices.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,7 +33,7 @@ import { towerWarning, makeBossHud, phaseLines, LEADER_HEAT, LEADER_BEAT_TIME } 
 import { feverFill, feverNotice, makeLuckHud, makeSlot, makeBuffChips, slotArt, slotBadge, slotCaption, slotDetail, prizeLine, chipTip, STOPS, HOLD } from '../src/ui/luck.js';
 import { perkCopy } from '../src/ui/perk-effects.js';
 import { makeScreens, stageProgress } from '../src/ui/screens.js';
-import { wayRow, forecastLoad, roadsFit, loadClass, FOLD_LOADS, FOLD_REACH } from '../src/ui/forecast.js';
+import { wayRow, forecastLoad, roadsFit, loadClass, FOLD_LOADS, FOLD_REACH, FOLD_BAR_REACH, BRIEF, briefWidth, briefLines } from '../src/ui/forecast.js';
 import { firstGlobal, waveCount, preview as wavePreview } from '../src/sim/waves.js';
 
 // The sheet and screens use plain DOM buttons. Exercise their event handlers without WebGL.
@@ -1571,6 +1571,130 @@ test('a road brief is short: no real road needs more than 150 px of it and no re
   assert.ok(road<=150,'longest road brief: '+road);
   assert.ok(wave<=420,'longest wave brief: '+wave);
   assert.ok(armoured>0,'the real waves do bring armoured roads');
+});
+
+// 3.2.2 (owner, testing 3.2.1: "다음 웨이브 설명창이 화면을 너무 다 가려"): the forecast panel is collapsed by default. The title line, one brief per road
+// and a slim call bar; the hint waits for a tap, and while a wave runs so do the roads. A tap lists every road whole, capped so the call and the skill pad
+// stay reachable. These are the style sheet's rules, pinned; the next test is the node model of what they add up to.
+test('the collapsed forecast is a title, a brief per road and a slim call: the hint, and while a wave runs the roads, wait for a tap',()=>{
+  const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
+  const block=(query,from)=>{const at=css.indexOf(query,css.indexOf(from));assert.ok(at>0,query);return css.slice(at,css.indexOf('\n}\n',at));};
+  // An upright phone: the brief is the default, the first load class always lists its animals and the others while the whole forecast fits
+  // one line of the panel (the band less the panel's padding, FOLD_BAR_REACH), the briefs sit side by side and never wrap inside a road.
+  const phone=block('@media (max-width:600px) and (min-height:501px), (max-width:600px) and (orientation:portrait) {','3.2.2 compact panel');
+  assert.match(phone,/\.ag-band \{container:ag-band\/inline-size;\}/);
+  assert.match(phone,/\.ag-preview \{--kind-d:none;--armor-d:inline-flex;\}/,'the brief is the default');
+  assert.match(phone,/\.ag-preview\.ag-load-0 \{--kind-d:inline-flex;--armor-d:none;\}/,'a short forecast lists its animals');
+  FOLD_LOADS.slice(0,-1).forEach((_,i)=>
+    assert.ok(phone.includes('  @container ag-band (min-width:'+(FOLD_LOADS[i+1]+FOLD_BAR_REACH+1)+'px) {.ag-preview.ag-load-'+(i+1)+' {--kind-d:inline-flex;--armor-d:none;}}\n'),'phone unfold rule '+(i+1)));
+  assert.match(phone,/\.ag-forecast-art \{flex-direction:row;flex-wrap:wrap;/,'the briefs sit side by side');
+  assert.match(phone,/\.ag-way-items \{flex-wrap:nowrap;\}/,'a brief is one line');
+  // The hint waits while a label shows, and the roads wait while a wave runs (ui/index.js flags the band).
+  assert.match(phone,/\.ag-context:not\(\[aria-expanded="true"\]\) \.ag-preview:not\(\[hidden\]\) ~ \.ag-lesson \{display:none;\}/);
+  assert.match(phone,/\.ag-band\.ag-fighting \.ag-context:not\(\[aria-expanded="true"\]\) \.ag-forecast-art \{display:none;\}/);
+  assert.match(ui,/flag\(band,'ag-fighting',s\?\.phase==='wave'\)/);
+  // The call is a slim bar on one line (the overlap's note is cut by an ellipsis until a tap).
+  assert.match(phone,/#ui \.ag-call \{flex-wrap:nowrap;white-space:nowrap;gap:0 7px;min-height:28px;/);
+  assert.match(phone,/\.ag-call small \{min-width:0;overflow:hidden;text-overflow:ellipsis;\}/);
+  assert.match(phone,/#ui \.ag-call::before \{content:'';position:absolute;inset:-3px -2px;\}/,'28 px to the eye, 34 px to the thumb');
+  // A tap lists every road whole (one row each, the animals, wrapping beside the sign); the band's cap holds, the label button scrolls its roads and the
+  // call bar stays under them, and an open build sheet lowers the cap to the skill row above it (--sheet-h is set on the UI root, so the band reads it).
+  assert.match(phone,/\.ag-context\[aria-expanded="true"\] \.ag-preview \{display:flex;--kind-d:inline-flex;--armor-d:none;\}/);
+  assert.match(phone,/\.ag-context\[aria-expanded="true"\] \.ag-forecast-art \{flex-direction:column;flex-wrap:nowrap;align-items:stretch;\}/);
+  assert.match(phone,/\.ag-context\[aria-expanded="true"\] \.ag-way-items \{flex-wrap:wrap;\}/);
+  assert.match(phone,/#ui \.ag-band\.ag-hint-open \.ag-context \{flex:0 1 auto;min-height:0;overflow-y:auto;touch-action:pan-y;align-content:start;\}/);
+  assert.match(phone,/\.ag-band\.ag-hint-open\.ag-tray-up \{max-height:calc\(100dvh - var\(--band-top\) - var\(--safe-b\) - var\(--sheet-h,180px\) - 85px\);\}/);
+  assert.match(ui,/root\.style\.setProperty\('--sheet-h',h\+'px'\)/);
+  assert.doesNotMatch(css,/\.ag-context\[aria-expanded="true"\] \.ag-preview \{ display: none; \}/,'a tap no longer swaps the roads for the hint');
+  // A short landscape screen: the same, with the card at the side (a slim one), and from load class 5 the label and the briefs share one flow.
+  const land=block('@media (max-height: 500px) and (orientation:landscape) {\n  .ag-streak','@media (min-width:601px) and (max-width:950px) and (max-height:500px)');
+  assert.match(land,/\.ag-context:not\(\[aria-expanded="true"\]\) \.ag-preview:not\(\[hidden\]\) ~ \.ag-lesson \{display:none;\}/);
+  assert.match(land,/\.ag-band\.ag-fighting \.ag-context:not\(\[aria-expanded="true"\]\) \.ag-forecast-art \{display:none;\}/);
+  assert.match(land,/#ui \.ag-call \{min-height:36px;padding:1px 6px;\}/);
+  assert.match(land,/\.ag-context:not\(\[aria-expanded="true"\]\) \.ag-way-items > \.ag-art \{width:14px;height:14px;\}/,'the briefs use the phone\'s compact glyphs');
+  assert.match(land,/\.ag-preview \{gap:1px 3px;\}/);
+  assert.match(land,/\.ag-wave-row \{padding:1px 2px;\}/);
+  assert.match(land,/\.ag-call small \{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;\}/);
+  const dense=FOLD_LOADS.map((_,i)=>'.ag-load-'+(i+1)).slice(4).join(',');
+  assert.ok(land.includes('.ag-preview:is('+dense+') .ag-forecast-art {display:contents;}'),'a forecast over load class 4 shares its title line with the briefs');
+  assert.ok(land.includes('.ag-preview:is('+dense+') .ag-forecast-threats {display:none;}'),'and gives up its chips');
+  // The notice and the open build sheet still hide the roads: their rules come after the flow, which would otherwise win the tie.
+  assert.ok(land.indexOf('{display:contents;}')<land.indexOf('.ag-band.ag-fighting')&&land.indexOf('.ag-band.ag-fighting')<land.indexOf('.ag-band:is(.ag-has-event,.ag-tray-up)'));
+  assert.match(css,/@media \(min-width:601px\) and \(max-width:950px\) and \(max-height:500px\) and \(orientation:landscape\) \{\n  \.ag-band:not\(\.ag-hint-open\) \{right:calc\(var\(--safe-r\) \+ 118px\);\}/);
+  // A chevron after the label says the panel opens on a tap.
+  assert.match(css,/@media \(max-width:340px\) and \(min-height:501px\), \(max-width:340px\) and \(orientation:portrait\) \{\n  \.ag-context:not\(\[aria-expanded="true"\]\) \.ag-forecast-mod:not\(:empty\) ~ \.ag-forecast-threats \{display:none;\}/,'on a 320 px phone the modifier takes the chips\' room, collapsed');
+  assert.match(css,/\.ag-preview > b::after \{content: ''; display: inline-block;/);
+  assert.doesNotMatch(phone,/:has\(/,'no :has() in the phone rules (tests/phone-perf.test.mjs bars it in the HUD)');
+});
+
+// 3.2.2: the label button is what a tap lists the roads with, so it taps whenever the forecast shows, hint or none.
+test('the forecast button taps whenever the forecast shows, with a hint to read or without; a tap opens it and a second one closes it',t=>{
+  setupDom(t);
+  const button=document.createElement('button'),preview=document.createElement('span'),hint=document.createElement('span');
+  const hints=makeWaveHints(button,preview,hint);
+  preview.hidden=false;preview.title='다음 웨이브 · 북쪽 길';
+  hints.update(3,[]);
+  assert.equal(button.hidden,false,'the forecast shows');
+  assert.equal(button.disabled,false,'and it is tappable although there is no hint to read');
+  assert.equal(hint.hidden,true,'with no hint line');
+  button.onclick();
+  assert.equal(button.getAttribute('aria-expanded'),'true');
+  assert.match(button.getAttribute('aria-label'),/접기$/);
+  button.onclick();
+  assert.equal(button.getAttribute('aria-expanded'),'false');
+  assert.match(button.getAttribute('aria-label'),/펼쳐 보기$/);
+  preview.hidden=true;hints.update(4,[]);
+  assert.equal(button.hidden,true,'no forecast and no hint: no button');
+  hints.update(4,['초소 옆에서 강화 비용을 확인해요.']);
+  assert.equal(button.hidden,false);
+  assert.equal(button.disabled,false,'a hint alone is a button as before');
+});
+
+// The node model of the collapsed panel on an upright phone: the panel's lines are the briefs wrapped by road (or one line of animals while the
+// whole forecast fits it), the same sums the style sheet's container queries make. Its bottom edge is the band's top, the title line, the call bar
+// and the paddings (measured in a browser: 125 px at 320x568 for one line of roads, 17 px more for each line more, 107 px while a wave runs) plus those
+// lines. Every real wave of stages 1-20 stays within 22% of the screen's height on a phone of 667 px or more; a 320x568 has 68 px under the HUD for the
+// panel, so it keeps 22% for the waves of one line (half of them) and ends at 25% for two lines and 28% for the three-line few.
+test('the collapsed forecast of every real wave ends within 22% of an upright phone (a 320x568: one line of roads in 22%)',t=>{
+  setupDom(t);
+  const row=(over={})=>({pathId:'N',enemies:['beetle'],champions:0,...over});
+  assert.equal(briefWidth(row()),BRIEF.sign,'a plain road is its sign');
+  assert.equal(briefWidth(row({champions:2,affixes:['barrier'],wanted:true,plated:{beetle:3,snail:2}})),BRIEF.sign+4*BRIEF.mark+BRIEF.armor,'crowns, badge and ring are marks, the armour is one tag');
+  assert.equal(briefLines([],200),0);
+  assert.equal(briefLines([row(),row()],200),1);
+  assert.equal(briefLines([row(),row(),row()],BRIEF.sign*3+BRIEF.gap*2),1,'a line that holds them all');
+  assert.equal(briefLines([row(),row(),row()],BRIEF.sign*3+BRIEF.gap*2-1),2,'a road never splits: one px less and the third goes down');
+  assert.equal(briefLines([row()],120,100),2,'a label that leads the line takes its room');
+  const BAND_TOP=57,BAR=108,LINE=17,share=(lines,H)=>(BAR+LINE*lines)/H;
+  assert.equal(BAND_TOP+(BAR-BAND_TOP)+LINE,125,'one line of roads ends at 125 px');
+  const phones=[[390,844],[360,780],[375,667],[320,568]];
+  const stats=new Map(phones.map(([W,H])=>[W+'x'+H,{worst:0,within:0,lines:0,n:0}]));
+  for(let stage=1;stage<=20;stage++) for(const seed of [1,2,3]) {
+    let k;createSim({seed,practice:true},x=>{k=x;});
+    k.s.chapter=stage;
+    const first=firstGlobal(k),total=waveCount(k);
+    for(let local=0;local<total;local++) {
+      k.s.wave={latest:first+local-1,next:first+local,nextMod:undefined,nextChampions:undefined,preview:[],total,running:[]};
+      wavePreview(k);
+      const rows=k.s.wave.preview,load=forecastLoad(rows);
+      for(const [W,H] of phones) {
+        // The band is the screen less 4 px at the left and the streak column's 118 px; its content is 6 px less, the panel's line 18 px less again.
+        const container=W-122-6,line=container-18;
+        const lines=roadsFit(load,container,FOLD_BAR_REACH) ? 1 : briefLines(rows,line);
+        const st=stats.get(W+'x'+H);
+        st.n++;st.lines=Math.max(st.lines,lines);st.worst=Math.max(st.worst,share(lines,H));
+        if(share(lines,H)<=.2201) st.within++;
+      }
+    }
+  }
+  for(const [name,st] of stats) {
+    assert.equal(st.n,360,name+' covers every real wave');
+    if(name==='320x568') {
+      assert.ok(st.within>=170,name+' waves within 22%: '+st.within);
+      assert.ok(st.lines<=3 && st.worst<=.28+1e-9,name+' worst '+st.worst.toFixed(3)+' in '+st.lines+' lines');
+    } else assert.ok(st.within===360 && st.worst<=.2201,name+' worst '+st.worst.toFixed(3)+', within '+st.within);
+  }
 });
 
 // ---- 3.2.0 grow: the supply screen, the keystone face, the acts and what a late stage gave ----

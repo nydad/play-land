@@ -10,8 +10,9 @@ import {animalFace} from './screens.js';
 // wrapping list (.ag-way-items) of what comes down it: the crowns, their affix badges and the wanted ring, then each species as one
 // .ag-kind (its face with its "+N" escort count and its "갑옷 N" tag, which never part). The style sheet wraps the list inside the
 // panel, so a long road takes a second line beside its sign instead of running under the call card or past the panel's edge.
-// A road that brings armoured animals also ends in one .ag-way-armor tag, the road's armoured total: a short landscape panel has no room to
-// list every animal, so it shows each road as a brief (sign, crowns, marks, that total) and the style sheet swaps the animals for the tag.
+// A road that brings armoured animals also ends in one .ag-way-armor tag, the road's armoured total: a collapsed panel (3.2.2: every phone, and a short
+// landscape screen since 3.1.9) has no room to list every animal, so it shows each road as a brief (sign, crowns, marks, that total) and the style sheet
+// swaps the animals for the tag; a tap lists them whole.
 // The crowns a road row shows (0-9) and the escort file of a species in it (a burrow guard is no escort of its species).
 const crownCount=row=>Math.max(0,Math.min(9,Number.isFinite(row.champions)?row.champions|0:0));
 const escortOf=(row,id)=>row.escorts?.find(g=>g.enemy===id && !g.guard);
@@ -64,11 +65,29 @@ export function wayRow(row,chapter) {
 // every screen.
 export const FOLD_LOADS=[110,150,190,230,270,310,350,390,430,470];
 export const FOLD_REACH=150;
+// 3.2.2: an upright phone's collapsed panel has no card beside its roads (the call is a bar under them), so the line the animals have is the band
+// less the panel's own padding: this much (the band's 3 px each side, the panel's 2 px, the label button's 7 px, and a few px of air).
+export const FOLD_BAR_REACH=26;
 export const loadClass=load=>FOLD_LOADS.filter(limit=>load>limit).length;
 // Whether a forecast of this load lists its animals on one line, in a band whose content is this wide.
-export function roadsFit(load,bandWidth) {
+export function roadsFit(load,bandWidth,reach=FOLD_REACH) {
   const j=loadClass(load);
-  return j===0 || (j<FOLD_LOADS.length && bandWidth>FOLD_LOADS[j]+FOLD_REACH);
+  return j===0 || (j<FOLD_LOADS.length && bandWidth>FOLD_LOADS[j]+reach);
+}
+// 3.2.2: the collapsed panel shows each road as a brief (its sign, a 14 px icon for each crown, affix badge and the wanted ring, the armoured total's
+// tag), the briefs side by side with 3 px between them, wrapping by road (never inside one). briefWidth is one brief in px at the compact glyph sizes
+// (measured on the real rows in a browser, within 2 px); briefLines is how many lines the briefs of a forecast take in a line this wide (the panel's
+// own text, the label, leads the first line when it shares it: `lead` px). The style sheet is the truth: this is the node-checkable copy of it.
+export const BRIEF={sign:30,mark:15,armor:40,gap:3};
+const armourOf=row=>Object.values(row.plated ?? {}).reduce((n,k)=>n+k,0);
+export const briefWidth=row=>BRIEF.sign+(crownCount(row)+(row.affixes?.length ?? 0)+(row.wanted?1:0))*BRIEF.mark+(armourOf(row)?BRIEF.armor:0);
+export function briefLines(rows,lineWidth,lead=0) {
+  let lines=rows.length?1:0,used=lead;
+  for(const row of rows) {
+    const w=briefWidth(row);
+    if(used>0 && used+BRIEF.gap+w>lineWidth) {lines++;used=w;} else used+=(used>0?BRIEF.gap:0)+w;
+  }
+  return lines;
 }
 export function forecastLoad(rows) {
   let px=0;

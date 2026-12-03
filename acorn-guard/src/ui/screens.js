@@ -443,6 +443,19 @@ export function makeScreens(overlay, game, api) {
         toast(reason?.ok ? '도토리 '+(ADMIN.money/10000)+'만 개를 넣었어요' : '게임 중에만 넣을 수 있어요');
       },'ag-admin-btn ag-admin-money');
       box.append(gift);
+      // 3.2.2: start a new run at the stage typed here (1-20), on that stage's ready board; the run that was playing is replaced.
+      const stages=CHAPTERS.length;
+      const jump=el('input');
+      jump.type='number';jump.min='1';jump.max=String(stages);jump.step='1';jump.inputMode='numeric';jump.placeholder='1–'+stages;
+      jump.setAttribute('aria-label','이동할 스테이지');jump.className='ag-admin-stage';
+      const go=()=>{
+        const n=Number(jump.value);
+        if(!Number.isInteger(n) || n<1 || n>stages) {toast('1부터 '+stages+' 사이 숫자를 넣어 주세요');jump.focus({preventScroll:true});return;}
+        toast(n+'스테이지로 가요');menu({action:'jump',stage:n});
+      };
+      jump.addEventListener('keydown',e=>{if(e.key==='Enter') {e.preventDefault();go();}});
+      box.append(el('span','ag-admin-label','스테이지 이동'),jump,button('이동',go,'ag-admin-btn ag-admin-go'),
+        el('small','ag-admin-hint','하던 판 대신 그 스테이지의 준비된 판으로 새로 시작해요'));
       return box;
     }
     const field=el('input'),note=el('small','ag-admin-note');

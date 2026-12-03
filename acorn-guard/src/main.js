@@ -187,6 +187,27 @@ function boot() {
       practice: params.has('chapter') || botRun || dockTouched || speed !== 1 };
     return enter(mode === 'story' && fromChapter ? practiceSim(fromChapter, options) : createSim(options),request);
   }
+  // 3.2.2 관리자 모드 (owner: "admin 모드에 stage를 숫자를 넣어서 그만큼 넘어가는 것도 만들어줘"): a new story run that opens at `stage`
+  // on that stage's practice board (the towers, cards and acorns a good run has by then, as ?chapter=N shows), but saved like any run and
+  // counted as helped (run.assisted). It replaces the run that was playing.
+  async function jumpTo(stage) {
+    if (!Number.isInteger(stage) || stage < 1 || stage > CHAPTERS.length) return;
+    const request = ++startRequest;
+    if (!(disableSaving || dockTouched || botSkill || speed !== 1)) {
+      await saves.readForStart('story');
+      if (request !== startRequest) return;
+    }
+    const options = { seed: seed(), runId: newRunId(), difficulty: 'normal', mode: 'story', manualUpgrade: true, nearTowers: true, autoBuild: false, holdIntro: !botSkill };
+    let next;
+    if (stage === 1) next = createSim(options);
+    else {
+      const save = practiceSim(stage, options).save();
+      save.run = { ...save.run, practice: false, assisted: true };
+      next = createSim({ ...options, save });
+    }
+    next.state.run.assisted = true;
+    await enter(next, request);
+  }
   async function startRun(mode, resume = false) {
     const request = ++startRequest;
     if (resume || !(disableSaving || dockTouched || botSkill || speed !== 1)) {
@@ -219,6 +240,7 @@ function boot() {
       case 'continue': void startRun('story', true); break;
       case 'endless': void startRun('endless', message.resume); break;
       case 'restart': void startRun(sim?.state.mode ?? 'story', false); break;
+      case 'jump': void jumpTo(message.stage); break;
       case 'replayFinale': if (sim?.state.phase === 'victory') view?.replayFinale?.(); break;
       case 'pause': pause(true); break;
       case 'resume': pause(false); break;

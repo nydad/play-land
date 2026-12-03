@@ -137,21 +137,21 @@ test('굶주림: a leaking animal bites 1.2 times as hard and kills pay 15% more
   assert.equal(pay('boar', CHAPTERS), pay('boar', plain(stage)));
 });
 
-test('얼음 길: slows and freezes are 40% weaker on the animals, not on a leader', () => {
+test('얼음 길: slows and freezes are 20% weaker (3.2.2; 40% before) on the animals, not on a leader', () => {
   const stage = 11;
   const slowed = chapters => { const c = arena(stage, { chapters }), e = mob(c, 'mouse'), m = c.mob.get(e); addSlow(m, 0.5, 30); walk(c, 3); return e.d; };
   const free = chapters => { const c = arena(stage, { chapters }), e = mob(c, 'mouse'); walk(c, 3); return e.d; };
   const withOmen = slowed(CHAPTERS) / free(CHAPTERS), without = slowed(plain(stage)) / free(plain(stage));
-  // The black tier takes the slow in full: 1 - 0.5 = 0.5 of the pace; the icy road leaves 1 - 0.5 × 0.6 = 0.7.
+  // The black tier takes the slow in full: 1 - 0.5 = 0.5 of the pace; the icy road leaves 1 - 0.5 × 0.8 = 0.6.
   assert.ok(Math.abs(without - (1 - 0.5 * frostResistOf('shield'))) < 0.02, without);
-  assert.ok(Math.abs(withOmen - (1 - 0.5 * 0.6)) < 0.02, withOmen);
+  assert.ok(Math.abs(withOmen - (1 - 0.5 * 0.8)) < 0.02, withOmen);
   const freeze = chapters => {
     const c = arena(stage, { chapters }), e = mob(c, 'mouse');
     e.shield = false;
     hit(c, e, { ...payload(c, 'hero', 'hero', null, 1, 'phys', true, 'hero'), freeze: 2 }, e.x, e.z);
     return e.frozen;
   };
-  assert.ok(Math.abs(freeze(CHAPTERS) / freeze(plain(stage)) - 0.6) < 1e-9);
+  assert.ok(Math.abs(freeze(CHAPTERS) / freeze(plain(stage)) - 0.8) < 1e-9);
 });
 
 test('밤: a tower sees 10% less and the hero startles hidden animals twice as far', () => {

@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { preview } from 'vite';
 import { withBrowser } from '../scripts/browser.mjs';
 import { machineState } from '../scripts/monitor.mjs';
+import { checkWalletNote } from './wallet-note.mjs';
 
 const state = await machineState();
 if (state !== 'OK') throw new Error('Smoke deferred: resmon state ' + state);
@@ -143,6 +144,9 @@ async function run(flags) {
     started = true;
     await exercise(page);
     await page.close();
+    // 3.2.2: after 이어가기 from a real purchase the wallet's note stands under the wallet on every screen size (tests/wallet-note.mjs).
+    const note = await checkWalletNote(browser, origin, { shots: 'tests/out' });
+    console.log('wallet note', note.results.length + ' layouts');
   });
 }
 try {

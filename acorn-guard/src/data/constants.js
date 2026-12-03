@@ -123,8 +123,13 @@ export const THREAT = { rushDistance: 10, warnDistance: 14, rushSpeed: 1.25, mod
 // v3.2.0 마지막 질주 (last stand): the first time a leader's health falls to `at` of its maximum it braces `brace` s (it stops; the view marks the road
 // ahead and puts a '!' over its head), then runs `mult` times its own pace for `run` s (never together with its own ability's speed-up: the larger wins).
 // The bear has its own (the enrage below 30%) and is `except`. A slow, a freeze, a stun, honey and the log roll act on it as ever. Bosses are not under
-// THREAT.maxSpeed, so the multiplier is real. First-pass numbers: the final balance pass tunes them.
-export const LAST_STAND = Object.freeze({ at: 0.3, brace: 1, mult: 2.2, run: 6, except: Object.freeze(['bear']) });
+// THREAT.maxSpeed, so the multiplier is real, up to `cap` (3.2.2). First-pass numbers: the final balance pass tunes them.
+export const LAST_STAND = Object.freeze({ at: 0.3, brace: 1, mult: 2.2, run: 6, except: Object.freeze(['bear']),
+  // 3.2.2 (audit D5): the sprint never takes a leader above `cap` m/s (mult x the animals' own cap, THREAT.maxSpeed: 11), or above its own pace when that is
+  // already faster. The stage 19 mole king walks 12.6 m/s and ran 27.8, across a 106 m road in 3.8 s: no honey pot or log could be thrown in time. A leader
+  // that already walks `cap` or more has nothing to speed up: no brace, no telegraph. `warn`: the telegraph's road dots reach as far as the leader runs in
+  // this many seconds of the run (the brace itself stands still).
+  cap: 2.2 * THREAT.maxSpeed, warn: 1 });
 // v3.2.0 대장의 함성 (the commander's roar): while a leader of a wave is alive, the ordinary animals of that same wave (the same wave index: its escorts and
 // what its summons and flank add, not another wave's animals, not a fox's look-alikes) walk `mult` times as fast, under THREAT.maxSpeed like every animal.
 // It ends when the last leader of the wave dies or leaks. First-pass number.

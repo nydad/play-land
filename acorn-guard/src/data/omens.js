@@ -31,9 +31,11 @@ export const twistRules = local => local >= TWIST_AT;
 //   ironArmor 철갑 눈: every animal that already has armour (its species', an armoured variant's plates, a burrow guard's) has this many
 //             points more.
 //   swarmHp / bigHp 떼 지은 밤: the swarm animals (SWARM_KIN) have `swarmHp` of their health, the big ones (a species of bigFrom health or
-//             more: snail, beetle, hedgehog) `bigHp`.
+//             more: snail, beetle, hedgehog) `bigHp` (1: unchanged).
 //   meltRate / meltAfter 녹는 길: an animal not hit for `meltAfter` s heals `meltRate` of its health a second (the red-tier path, enemies.js).
-export const TILT = Object.freeze({ skyHp: 1.4, ironArmor: 4, swarmHp: 1.35, bigHp: 0.9, bigFrom: 90, meltRate: 0.01, meltAfter: 2 });
+// 3.2.2 (audit D8): bigHp was 0.9 and swarmHp 1.35, and the big bodies hold more health than the small ones, so 떼 지은 밤 took about 7% of the health off waves
+// 4-6 overall while its words said the small ones get harder. The big ones now keep theirs (1): the rule only hardens the swarm, as it says.
+export const TILT = Object.freeze({ skyHp: 1.4, ironArmor: 4, swarmHp: 1.35, bigHp: 1, bigFrom: 90, meltRate: 0.01, meltAfter: 2 });
 // The small bodies of 떼 지은 밤: the fodder and the soldier ants that replace part of the ant files (data/waves.js SQUADS).
 export const SWARM_KIN = Object.freeze([...FODDER, SQUADS.species]);
 
@@ -45,7 +47,7 @@ const RULES = Object.freeze({
   gale: Object.freeze({ speed: 1.1 }),
   hoarfrost: Object.freeze({ armor: Object.freeze({ mouse: 3, ant: 3 }) }),
   famine: Object.freeze({ bite: 1.2, coin: 1.15 }),
-  iceroad: Object.freeze({ frost: 0.6 }),
+  iceroad: Object.freeze({ frost: 0.8 }),
   night: Object.freeze({ range: 0.9, reveal: 2 }),
   harvest: Object.freeze({ coin: 1.25, hp: 1.1 }),
   skyfog: Object.freeze({ hpBy: Object.freeze({ fly: TILT.skyHp }) }),
@@ -59,13 +61,13 @@ export const OMENS = Object.freeze({
   gale: Object.freeze({ name: '질풍', icon: 'omenGale', line: '동물이 10% 빨라요', rules: Object.freeze(['gale']) }),
   hoarfrost: Object.freeze({ name: '서릿발', icon: 'omenFrost', line: '들쥐와 개미가 서리 갑옷을 입어요 (갑옷 +3)', rules: Object.freeze(['hoarfrost']) }),
   famine: Object.freeze({ name: '굶주림', icon: 'omenFamine', line: '샌 동물이 곳간을 1.2배 물어요 · 처치 도토리 +15%', rules: Object.freeze(['famine']) }),
-  iceroad: Object.freeze({ name: '얼음 길', icon: 'omenIce', line: '느려짐과 얼음이 40% 덜 들어요', rules: Object.freeze(['iceroad']) }),
+  iceroad: Object.freeze({ name: '얼음 길', icon: 'omenIce', line: '느려짐과 얼음이 20% 덜 들어요', rules: Object.freeze(['iceroad']) }),
   night: Object.freeze({ name: '밤', icon: 'omenNight', line: '초소 사거리 −10% · 대장이 드러내는 반경 2배', rules: Object.freeze(['night']) }),
   harvest: Object.freeze({ name: '풍년', icon: 'omenHarvest', line: '처치 도토리 +25% · 동물 체력 +10%', rules: Object.freeze(['harvest']) }),
   // 3.2.0 the four role-tilting rules (TILT): they open no stage; they are the twists (STAGE_TWIST) that change which tower shines.
   skyfog: Object.freeze({ name: '하늘 안개', icon: 'omenSky', line: '날짐승 체력 +' + percent(TILT.skyHp - 1) + '%', rules: Object.freeze(['skyfog']) }),
-  ironsnow: Object.freeze({ name: '철갑 눈', icon: 'omenIron', line: '갑옷 동물 갑옷 +' + TILT.ironArmor + ' · 방어↓가 빛나요', rules: Object.freeze(['ironsnow']) }),
-  swarmnight: Object.freeze({ name: '떼 지은 밤', icon: 'omenSwarm', line: '작은 무리가 단단해져요 · 범위 공격으로', rules: Object.freeze(['swarmnight']) }),
+  ironsnow: Object.freeze({ name: '철갑 눈', icon: 'omenIron', line: '갑옷 동물 갑옷 +' + TILT.ironArmor + ' · 약한 공격은 더 막혀요', rules: Object.freeze(['ironsnow']) }),
+  swarmnight: Object.freeze({ name: '떼 지은 밤', icon: 'omenSwarm', line: '작은 무리 체력 +' + percent(TILT.swarmHp - 1) + '% · 범위 공격으로', rules: Object.freeze(['swarmnight']) }),
   meltroad: Object.freeze({ name: '녹는 길', icon: 'omenMelt', line: '가만두면 체력이 차요 · 쉬지 말고 때려요', rules: Object.freeze(['meltroad']) }),
   lastwinter: Object.freeze({ name: '마지막 겨울', icon: 'omenLast', line: '질풍과 굶주림이 함께 와요 · 동물이 10% 빠르고 샌 동물이 1.2배 물어요', rules: Object.freeze(['gale', 'famine']) }),
 });

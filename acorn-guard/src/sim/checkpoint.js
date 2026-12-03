@@ -375,7 +375,10 @@ export function readSave(c,save) {
 }
 export function restore(c,cp,reason,from) {
   const s=c.s,run=s.run,gen=Math.min(MAX_COUNTER,Math.max(s.gen,cp.gen)+1);
-  c.events.length=0; c.emit('reset',{gen,reason});
+  // 3.2.2: a resume or a retry in the middle of a wave starts that wave over (its checkpoint is the wave's start): `replay` lets the HUD say so,
+  // since the wallet then stands where it stood when the wave began (or after the last purchase), not where the player left it.
+  const replay=reason!=='start' && !cp.cleared && cp.countdownLeft===undefined && cp.buildLeft===undefined && (cp.waveStart!==null || cp.wave.latestIndex>=0);
+  c.events.length=0; c.emit('reset',{gen,reason,...(replay && {replay:true})});
   c.acc=0; c.mx=c.mz=0; c.padId=null; c.sellHold=null; c.todoLines=[]; c.heroCooldown=0; c.cast=null; c.logAim=null; s.hero.logPreview=null; c.deaths.length=0;
   c.killWindow.length=0; c.lastMultiKillTick=null; c.airLeak=null; c.resistSeen={};
   c.tick=cp.tick; c.chapterTick=cp.chapterTick; c.rng=cp.rng; c.nextId=cp.nextId; c.crateT=cp.crateT;
@@ -403,17 +406,10 @@ export function restore(c,cp,reason,from) {
   }
   c.income=cp.income??0; c.prepaidIncome=cp.prepaidIncome??0;
   s.money=cp.money; s.stats=clone(cp.stats); s.endless=clone(cp.endless);
-  // 3.2.0 (the owner: "이어가기 하거나 할때 도토리가 증가하지 않는 버그"): a durable purchase in the middle of a wave (settleBoard) saves the wallet
-  // it left and a watermark of the income already in that wallet, so the replayed wave cannot pay those acorns twice. The replay used to
-  // withhold every acorn up to the watermark, and after 이어가기, a reload or a retry the wallet stood still for most of a wave. The same sum
-  // now comes off the restored wallet at once (never the retry gift just added), and only what the wallet cannot cover is still withheld:
-  // the wallet grows from the first kill and reaches the same amount at the same point of the replay. A pure function of the checkpoint,
-  // so a reload of the same checkpoint gives the same wallet.
-  const owed=Math.max(0,c.prepaidIncome-c.income);
-  if (owed) {
-    const paid=Math.min(owed,Math.max(0,s.money-retryGift));
-    s.money-=paid; c.prepaidIncome=c.income+(owed-paid);
-  }
+  // 3.2.2 (the owner: "이어가기 하거나 할때 도토리가 증가하지 않는 버그"): the saved wallet is restored as it is, never lowered. What a durable
+  // purchase (settleBoard) already took from this wave's income is a debt (prepaidIncome - income) that earnMoney repays at half rate, so
+  // the wallet grows from the first kill, with or without a retry gift or the admin's acorns, and the same checkpoint always loads the
+  // same wallet and debt. 3.2.0 took the debt off the wallet here instead, which left most saves at 0 acorns for a minute.
   if (retryGift) c.emit('retryGift',{amount:retryGift});
   if (s.mode==='endless') s.endless.wave=Math.max(s.endless.wave,run.endlessBest??0);
   s.unlocked=[...cp.unlocked]; s.openPaths=[...cp.openPaths];

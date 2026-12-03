@@ -1,5 +1,6 @@
 import { runRecord, recordLink, loadSettings, saveSetting, paceOf, PACES, checkAdminPassword } from '../src/ui/share.js';
 import { stageNotices } from '../src/ui/wave-hints.js';
+import { makeNoticeQueue, NOTICE_PRIORITY, TWIST_NOTICE, REPLAY_NOTICE, REPLAY_LINE } from '../src/ui/notices.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emitSnow } from '../src/view/weather.js';
@@ -16,15 +17,18 @@ import { SYNERGIES } from '../src/data/synergies.js';
 import { makeTray, TARGETS, mirrorAdvice } from '../src/ui/tray.js';
 import { recommendedBuild, strongLine } from '../src/ui/counters.js';
 import { CHAPTERS } from '../src/data/chapters.js';
-import { DT, FEVER, ROAR, SLOT } from '../src/data/constants.js';
-import { LEADER_RULES } from '../src/data/text.js';
-import { compact } from '../src/data/units.js';
+import { DT, FEVER, ROAR, SLOT, LAST_STAND, SUPPLY, PERK_RULE } from '../src/data/constants.js';
+import { ABILITIES } from '../src/data/abilities.js';
+import { TILT, TWIST } from '../src/data/omens.js';
+import { icon } from '../src/ui/icons.js';
+import { LEADER_RULES, WINTER_BOOK } from '../src/data/text.js';
+import { compact, percent } from '../src/data/units.js';
 import { big } from '../src/ui/dom.js';
 import { readFileSync } from 'node:fs';
 import { PERKS } from '../src/data/perks.js';
 import { WAVES } from '../src/data/waves.js';
 import { group, terminalForest } from '../src/sim/_fixtures/forest.js';
-import { briefCounter, chapterBrief, siteLine } from '../src/ui/briefing.js';
+import { briefCounter, chapterBrief, siteLine, rulesSeen } from '../src/ui/briefing.js';
 import { towerWarning, makeBossHud, phaseLines, LEADER_HEAT, LEADER_BEAT_TIME } from '../src/ui/boss-hud.js';
 import { feverFill, feverNotice, makeLuckHud, makeSlot, makeBuffChips, slotArt, slotBadge, slotCaption, slotDetail, prizeLine, chipTip, STOPS, HOLD } from '../src/ui/luck.js';
 import { perkCopy } from '../src/ui/perk-effects.js';
@@ -1263,10 +1267,33 @@ test('closing the tower guide resumes a run it paused, and goes back to the menu
   assert.equal(run.screens.screen,'pause');
   assert.deepEqual(run.calls,[]);
   // The pause menu's own 안내서 carries the same book under the new name.
-  buttonNamed(run.overlay,'하는 법 · 상성표 · 도감').click();
+  buttonNamed(run.overlay,'하는 법 · 상성표 · 도감 · 겨울 규칙').click();
   buttonNamed(run.overlay,'초소 설명').click();
   assert.ok(run.overlay.find(n=>n.classList.contains('ag-synergy')));
   assert.equal(run.screens.screen,'guide');
+});
+
+// 3.2.2 (audit D14): the 안내서 has a page for what the late stages and the winter added, written from the data.
+test('the guide\'s 겨울 규칙 page lists the ember, the roar, the last stand, the twist, the four rules, the supply and the keystones from the data',t=>{
+  const sim=createSim({seed:1}), {screens,overlay}=menuFor(sim,t);
+  screens.setPaused(true);
+  buttonNamed(overlay,'하는 법 · 상성표 · 도감 · 겨울 규칙').click();
+  buttonNamed(overlay,'겨울 규칙').click();
+  assert.equal(screens.screen,'guide');
+  const titles=[];
+  overlay.find(n=>{ if(n.className==='ag-book-entry') titles.push(n.children.find(c=>c.tag==='h3')?.textContent ?? n.children.find(c=>c.tag==='h3')?.children?.[0]); return false; });
+  assert.deepEqual(titles,WINTER_BOOK.map(w=>w.title));
+  for (const name of ['불씨 포탄','대장의 함성','마지막 질주','눈보라','하늘 안개','철갑 눈','떼 지은 밤','녹는 길','겨울 보급','결단 카드']) assert.ok(titles.some(t=>t.includes(name)),name);
+});
+test('the 겨울 규칙 entries are built from the data constants and name real icons',()=>{
+  const by=Object.fromEntries(WINTER_BOOK.map(w=>[w.title,w.body]));
+  assert.match(by['불씨 포탄'],new RegExp(ABILITIES.mortar.text[0].replace(/[()·+.]/g,'\\$&')));
+  assert.ok(by['대장의 함성'].includes(percent(ROAR.mult-1)+'%'));
+  for (const n of [percent(LAST_STAND.at)+'%',LAST_STAND.brace+'초',LAST_STAND.run+'초',LAST_STAND.mult+'배','초속 '+LAST_STAND.cap+'m']) assert.ok(by['마지막 질주'].includes(n),n);
+  assert.ok(by['겨울 징조와 눈보라'].includes(TWIST.wave+'번째') && by['겨울 징조와 눈보라'].includes(TWIST.breather+'초'));
+  assert.ok(by['하늘 안개'].includes('+'+percent(TILT.skyHp-1)+'%') && by['철갑 눈'].includes('+'+TILT.ironArmor) && by['떼 지은 밤'].includes('+'+percent(TILT.swarmHp-1)+'%') && by['녹는 길'].includes(percent(TILT.meltRate)+'%'));
+  assert.ok(by['겨울 보급'].includes(SUPPLY.picks+'장') && by['결단 카드'].includes('스테이지 '+PERK_RULE.keystoneFrom));
+  for (const w of WINTER_BOOK) { assert.ok(w.body.length>20 && w.icon); if (w.icon!=='acorn') assert.notEqual(icon(w.icon),icon('acorn'),w.title+' icon '+w.icon); }
 });
 
 test('the arrow and page keys scroll the tower guide body',t=>{
@@ -1688,4 +1715,129 @@ test('a late briefing and result screen carry the act title, and the result says
   quiet.screens.chapterClear({chapter:13,time:200,stats:{kills:1,leaks:0,collected:0,dmgDealt:1,picks:[],mvp:null},hero:{from:4,to:4}});
   quiet.screens.sync(s,.1); quiet.screens.sync(s,2);
   assert.equal(quiet.overlay.querySelector('.ag-gain'),undefined,'a late stage that gave nothing to say says nothing');
+});
+
+// ---- 3.2.2 the notice strip (D12): the 눈보라 rule is always told ----
+// A strip on a fake clock: update() is called by the test instead of the microtask, a timer fires when advance() passes it.
+function strip(allowed=()=>true) {
+  let t=0,timers=[];
+  const shownTitles=[];
+  const q=makeNoticeQueue({now:()=>t,allowed,show:n=>shownTitles.push(n.title),hide() {},
+    schedule:(fn,ms)=>{const timer={at:t+ms,fn};timers.push(timer);return timer;},cancel:timer=>{timers=timers.filter(x=>x!==timer);}});
+  function advance(ms) {
+    const end=t+ms;
+    for(;;) {
+      timers.sort((a,b)=>a.at-b.at);
+      const next=timers[0];
+      if(!next || next.at>end) break;
+      timers.shift();t=next.at;next.fn();
+    }
+    t=end;q.update();
+  }
+  return {q,advance,shownTitles};
+}
+// The strip the owner's phone sees at the twist's countdown: a boss rule, a fever and three first-time resistance lines, the way ui/index.js queues them.
+function crowd(strip) {
+  const {q}=strip;
+  q.enqueue('대장의 함성','',null,'boss',{duration:2800,ttl:8000});
+  q.enqueue('피버!','',null,'fever',{duration:2000,ttl:Infinity});
+  for(const name of ['A','B','C']) q.enqueue('resist '+name,'',null,'resist',{duration:2200,ttl:Infinity});
+}
+test('the 눈보라 toast shows even behind a boss rule, a fever and three resistance lines',()=>{
+  const run=strip();
+  crowd(run);
+  run.q.enqueue('눈보라: 철갑 눈','방어가 단단해져요',null,'toast',TWIST_NOTICE);
+  run.q.update();
+  run.advance(15000);
+  assert.ok(run.shownTitles.includes('눈보라: 철갑 눈'),'shown: '+run.shownTitles.join(' | '));
+  // It is told before the resistance lines (it is the one-time line of that countdown) and after the boss, who outranks everything.
+  const order=run.shownTitles;
+  assert.equal(order[0],'대장의 함성');
+  assert.ok(order.indexOf('눈보라: 철갑 눈')<order.indexOf('resist A'));
+});
+test('the line that says a resumed wave starts over is told too, behind the same crowd, and before the resistance lines',()=>{
+  const run=strip();
+  crowd(run);
+  run.q.enqueue(REPLAY_LINE,'',null,'toast',REPLAY_NOTICE);
+  run.q.update();
+  run.advance(12000);
+  assert.ok(run.shownTitles.includes(REPLAY_LINE),'shown: '+run.shownTitles.join(' | '));
+  assert.ok(run.shownTitles.indexOf(REPLAY_LINE)<run.shownTitles.indexOf('resist A'));
+  assert.equal(REPLAY_LINE,'웨이브를 처음부터 다시 해요 · 도토리도 그때부터');
+});
+test('the 3.2.0 toast (priority 1, waits 4 s) was dropped by the same crowd',()=>{
+  const run=strip();
+  crowd(run);
+  run.q.enqueue('눈보라: 철갑 눈','',null,'toast',{overModal:true,duration:3600,ttl:4000});
+  run.q.update();
+  run.advance(15000);
+  assert.ok(!run.shownTitles.includes('눈보라: 철갑 눈'),'the old options lose it');
+});
+test('the 눈보라 toast shows over a modal sheet that holds the other notices back',()=>{
+  const run=strip(n=>n.overModal || n.kind==='boss');
+  crowd(run);
+  run.q.enqueue('눈보라: 철갑 눈','',null,'toast',TWIST_NOTICE);
+  run.q.update();
+  run.advance(8000);
+  assert.ok(run.shownTitles.includes('눈보라: 철갑 눈'));
+  assert.ok(!run.shownTitles.includes('resist A'),'the sheet still holds the others back');
+});
+test('the twist notice outranks the notices that crowd it and may wait most of the 17 s countdown',()=>{
+  const {priority,ttl,duration,overModal}=TWIST_NOTICE;
+  for(const kind of ['toast','banner','ability','modifier','lucky','resist','jackpot','evolve']) assert.ok(priority>NOTICE_PRIORITY[kind],kind);
+  for(const kind of ['boss','bite','ambush']) assert.ok(priority<NOTICE_PRIORITY[kind],kind);
+  assert.ok(ttl>=15000 && ttl<=17000 && duration>=3000 && overModal);
+});
+test('a notice pushed aside by a more pressing one comes back for the rest of its time, and a stale one is dropped',()=>{
+  const run=strip();
+  run.q.enqueue('resist A','',null,'resist',{duration:2200,ttl:Infinity});
+  run.q.update();
+  run.advance(1000);
+  run.q.enqueue('boss','',null,'boss',{duration:2800,ttl:8000});
+  run.q.enqueue('late','',null,'banner',{duration:1000,ttl:500});
+  run.q.update();
+  assert.deepEqual(run.shownTitles,['resist A','boss']);
+  run.advance(2800);
+  assert.deepEqual(run.shownTitles,['resist A','boss','resist A'],'the resistance line returns, the 0.5 s banner expired');
+  run.q.enqueue('resist A','',null,'resist',{});
+  assert.equal(run.q.waiting.length,0,'a title that is showing is not queued twice');
+});
+
+// ---- 3.2.2 the briefing keeps the road list near the top (audit D13) ----
+// The briefing's parts in the order a phone reads them: the rule cards above the roads, the roads, and what waits in the details.
+function briefingOrder(overlay) {
+  const order=[];
+  const walk=(node,inDetails)=>{
+    if(typeof node!=='object') return;
+    if(node.className?.includes('ag-roads')) order.push({kind:'roads',inDetails});
+    if(node.className?.includes('ag-brief-tip')) order.push({kind:'tip',inDetails,text:node.children.filter(c=>typeof c==='string').join('')});
+    for(const child of node.children ?? []) walk(child,inDetails || node.tag==='details');
+  };
+  walk(overlay,false);
+  return order;
+}
+test('the first late stage explains the winter\'s rules above the roads; the next ones fold them, so the road list stays near the top',t=>{
+  setupDom(t);
+  const sim=createSim({holdIntro:true});
+  for (const p of sim.state.plots) p.open=true;   // every site has been open since stage 4
+  const read=chapter=>{
+    Object.assign(sim.state,{chapter,phase:'chapterIntro',unlocked:CHAPTERS.slice(0,chapter).flatMap(ch=>ch.unlock)});
+    const order=briefingOrder(screensFor(sim).overlay), roads=order.findIndex(p=>p.kind==='roads');
+    return {above:order.slice(0,roads).filter(p=>p.kind==='tip').map(p=>p.text),folded:order.filter(p=>p.inDetails && p.kind==='tip').map(p=>p.text),roads};
+  };
+  const brief9=chapterBrief(9), brief10=chapterBrief(10);
+  assert.equal(rulesSeen(8),false); assert.equal(rulesSeen(9),false); assert.equal(rulesSeen(10),true); assert.equal(rulesSeen(20),true);
+  const first=read(9);
+  assert.ok(first.above.some(t=>t.startsWith('겨울 보급')) && first.above.some(t=>t.startsWith('눈보라')) && first.above.some(t=>t.startsWith('겨울 징조')),'new there: '+first.above.join(' | '));
+  assert.ok(!first.above.some(t=>t.startsWith('정예 특성')||t.startsWith('매복')||t.startsWith('현상수배')),'the three surprises wait in the details');
+  assert.equal(first.folded.filter(t=>/정예 특성|매복|현상수배/.test(t)).length,3);
+  const later=read(10);
+  assert.deepEqual(later.above.filter(t=>t.startsWith('겨울 보급')||t.startsWith('눈보라')),[],'seen in stage 9');
+  assert.ok(later.above.some(t=>t.startsWith('겨울 징조 · '+brief10.omen.name)),'the stage\'s own rule stays in view');
+  assert.ok(later.folded.some(t=>t.startsWith('겨울 보급')) && later.folded.some(t=>t.startsWith('눈보라')),'folded, not gone');
+  // Fewer cards above the roads than the seven of 3.2.0 (stage 9) and the six of its second stage.
+  assert.ok(first.above.length<=5 && later.above.length<=3,first.above.length+' / '+later.above.length+' :: '+first.above.join(' | ')+' :: '+later.above.join(' | '));
+  assert.ok(brief9.omen && brief9.twist && brief9.supplyLine && brief9.surprises.length===3);
+  // Stages before the winter are as they were.
+  assert.equal(read(8).folded.some(t=>t.startsWith('겨울')),false);
 });

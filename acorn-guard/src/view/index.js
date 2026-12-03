@@ -919,7 +919,7 @@ export function createView(canvas, options = {}) {
     if (boss.roar > 0) disableMarks.roar(p.x, p.z, e.size, color, clock, boss.id);
     if (boss.stand > 0) {
       disableMarks.stand(routes.get(e.pathId), e.d, p.x, p.y, p.z, p.y + enemies.headHeight(e) + 0.6, color,
-        boss.stand === 1 ? 1 - Math.max(0, boss.standT) / LAST_STAND.brace : 1, boss.stand === 2, clock, boss.id);
+        boss.stand === 1 ? 1 - Math.max(0, boss.standT) / LAST_STAND.brace : 1, boss.stand === 2, clock, boss.id, boss.reach);
     }
   }
   // The enraged bear glows red (its sim phase is 1; the rig itself has no enrage pose).

@@ -121,9 +121,10 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     c.emit('checkpoint',{kind:'wave'});
   }
   if (boss && !decoy) {
-    // stand and standT: the last stand (0 none, 1 bracing, 2 running; seconds left of the brace or the run), road: the share of its road still ahead of it (the bar's race marker),
+    // stand and standT: the last stand (0 none, 1 bracing, 2 running; seconds left of the brace or the run), reach: metres the sprint covers in LAST_STAND.warn s (the
+    // telegraph's length, set when it braces), road: the share of its road still ahead of it (the bar's race marker),
     // roar: how many ordinary animals of its wave its roar quickens now (ROAR).
-    const hud = { id:e.id,type,hp:e.hp,maxHp:e.maxHp,phase:0,stand:0,standT:0,road:1,roar:0 };
+    const hud = { id:e.id,type,hp:e.hp,maxHp:e.maxHp,phase:0,stand:0,standT:0,road:1,roar:0,reach:0 };
     m.hud = hud; c.s.bosses.push(hud); bossEvent(c,e,'intro',0);
   }
   if (type==='toad') c.emit('toad',{id:e.id});
@@ -256,11 +257,15 @@ export function reveal(c) {
 // record's stand maps spent to 0); hud.standT is the one clock, the seconds left of the brace or the run, for the bar and the view. Returns the leader's speed multiplier
 // for the tick: `boost` (what its own ability gives: charge, curl, hunt, enrage), 0 while it braces, and `mult` when that is more than `boost` while
 // it runs (the two never stack). The bear (LAST_STAND.except) and a look-alike (no HUD) never stand. Everything is a function of the tick: no draw.
-function lastStand(c,e,m,boost) {
+// 3.2.2: a sprint never exceeds LAST_STAND.cap m/s, or the leader's own walk when that is above it (sprintOf); `walk` is the leader's pace in m/s.
+export const sprintOf = walk => Math.min(walk * LAST_STAND.mult, Math.max(walk, LAST_STAND.cap));
+function lastStand(c,e,m,boost,walk) {
   const hud=m.hud;
   if (m.stand===0) {
     if (!(e.hp>0) || e.hp>e.maxHp*LAST_STAND.at+1e-9 || LAST_STAND.except.includes(e.type)) return boost;
-    m.stand=1; hud.standT=LAST_STAND.brace; hud.stand=1;
+    // A leader that walks as fast as a sprint may go has nothing to speed up (the stage 19 mole king): no brace and no telegraph.
+    if (walk>=LAST_STAND.cap) { m.stand=3; return boost; }
+    m.stand=1; hud.standT=LAST_STAND.brace; hud.stand=1; hud.reach=sprintOf(walk)*LAST_STAND.warn;
     bossEvent(c,e,'brace',0);
     return 0;
   }
@@ -357,7 +362,8 @@ export function moveEnemies(c) {
       if (rolling) speed*=a.ability.speedMul;
     }
     let boost=m.enrage || m.charge>0 ? a.ability.speedMul : 1;
-    if (e.boss && m.hud) boost=lastStand(c,e,m,boost);
+    const own=boost;
+    if (e.boss && m.hud) boost=lastStand(c,e,m,boost,speed*speedMul*Math.max(1,modRush)*m.bossPace*own);
     speed*=boost;
     // v3.1.7: ants near the ant king run faster; the fox stands still while it crouches on its frost mark.
     if (m.pher>0) { speed*=PHER.auraSpeed; m.pher=dec(m.pher,DT); }
@@ -373,7 +379,9 @@ export function moveEnemies(c) {
     // The wave's modifier, roar slot and rules are looked up once per run of animals of the same wave (above), not once per animal.
     if (modSlot>=0 && !e.boss) roared[modSlot]++;
     const rush=Math.max(modRush,e.rush?THREAT.rushSpeed:1);
-    const nominal=e.boss ? speed*speedMul*rush*m.bossPace : Math.min(THREAT.maxSpeed,speed*speedMul*rush*m.pace*gale*modRoar);
+    let nominal=e.boss ? speed*speedMul*rush*m.bossPace : Math.min(THREAT.maxSpeed,speed*speedMul*rush*m.pace*gale*modRoar);
+    // The sprint stops at LAST_STAND.cap, or at the leader's own pace when that is above it (the multiplier is in `boost`, the rest of the pace is not).
+    if (boost>own) nominal=Math.min(nominal,Math.max(nominal/boost*own,LAST_STAND.cap));
     if (!e.frozen && !e.stunned) {
       e.d=Math.min(route.length,e.d+DT*nominal*(1-Math.min(STATUS.maxSlow,e.slow)*frostResistOf(trait)*(e.boss ? 1 : thaw)));
       position(e,route,m);

@@ -201,7 +201,7 @@ test('the word is on exactly the hits whose damage the pairing changed (no flag 
   assert.equal(changeWithout, 0, 'a change the word does not say');
 });
 
-test('the shield mark (blocked) needs armour to take at least a seventh of the hit', () => {
+test('the shield mark (blocked) needs armour to take at least 15% of the hit (STATUS.blockMark)', () => {
   const c = arena(), beetle = body(c, 'beetle', 5);                                  // armour 12
   assert.equal(STATUS.blockMark, 0.15);
   // 1000 on a body whose armour takes 0.5 of 12 (blast): 6 of 1000, not worth the mark.

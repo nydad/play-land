@@ -114,10 +114,13 @@ html, body {
   transform-origin: 10% 50%;
 }
 .ag-wallet .ag-icon { width: 36px; height: 36px; transform: rotate(-12deg); }
-/* 3.2.0 the wallet's note while a replayed wave collects acorns it already paid (sim.owed). */
-.ag-wallet .ag-owed { position: absolute; left: 44px; bottom: -2px; font-size: 10px; line-height: 1; font-weight: 800; color: #9a5a1c; white-space: nowrap; pointer-events: none; }
-.ag-wallet .ag-owed[hidden] { display: none; }
-.ag-level { top: 54px; left: 0; gap: 4px; padding: 2px 8px 3px 4px; background: #d5eced; font-size: 15px; border-radius: 22px; }
+/* 3.2.2 the wallet's note while a replayed wave still repays acorns a durable purchase spent (sim.owed): a pill of its own under the wallet,
+   in the flow of the counters' column (never an absolute label drifting over the map: 3.2.0 left it 170-290 px from the wallet on a phone). The
+   column below it (level chip, counters) makes room by --owed-h while the note shows (#ui.ag-owing, ui/index.js). 12 px at the least, dark on paper. */
+.ag-owed { position: absolute; top: 49px; left: 0; padding: 2px 9px 3px; border: 2px solid var(--ink); border-radius: 13px; background: var(--paper);
+  box-shadow: 0 2px 0 #805a35; font-size: 13px; line-height: 16px; font-weight: 800; color: #4a2c0b; white-space: nowrap; pointer-events: none; }
+#ui.ag-owing { --owed-h: 25px; }
+.ag-level { top: calc(54px + var(--owed-h, 0px)); left: 0; gap: 4px; padding: 2px 8px 3px 4px; background: #d5eced; font-size: 15px; border-radius: 22px; }
 .ag-level .ag-icon { width: 25px; height: 25px; }
 .ag-meter { display: block; overflow: hidden; background: #5a463b; border: 1px solid #583d29; border-radius: 8px; height: 8px; }
 .ag-meter > i { display: block; width: 100%; height: 100%; transform-origin: left; background: var(--cash); }
@@ -344,7 +347,7 @@ html, body {
   .ag-leader.ag-lead .ag-meter {height:6px;}
   .ag-leader.ag-lead .ag-road-mark {height:10px;}
 }
-.ag-streak { position:absolute; top:95px; left:0; display:grid; justify-items:start; gap:4px; }
+.ag-streak { position:absolute; top:calc(95px + var(--owed-h, 0px)); left:0; display:grid; justify-items:start; gap:4px; }
 .ag-combo { position:static; gap:4px; padding:3px 8px; background:var(--gold); font-size:16px; }
 .ag-fever { display:flex; align-items:center; gap:3px; padding:2px 5px 2px 2px; border:2px solid var(--ink);
   border-radius:14px; box-shadow:0 2px 0 #795333; font-size:11px; line-height:1; background:#fff2d4; }
@@ -839,6 +842,11 @@ html, body {
   .ag-hud {inset:calc(var(--safe-t) + 7px) calc(var(--safe-r) + 6px) auto calc(var(--safe-l) + 6px);
     display:grid;grid-template-columns:minmax(60px,1fr) minmax(112px,1.35fr) auto;align-items:start;gap:4px;}
   .ag-wallet,.ag-barn-pill,.ag-tools {position:static;transform:none;}
+  /* 3.2.2 the note takes the grid's second row beside the map button (the level chip hangs above it at 26 px): a line of 12 px that never
+     reaches the barn pill (40 px tall) or the map button; the forecast panel, which starts at 57 px, steps down by its height. */
+  #ui.ag-owing {--owed-h:26px;}
+  .ag-owed {position:static;grid-column:1/3;grid-row:2;justify-self:start;max-width:100%;padding:1px 7px 2px;border-radius:11px;font-size:12px;line-height:15px;}
+  #ui.ag-owing .ag-band {margin-top:var(--owed-h);}
   .ag-wallet {justify-self:start;max-width:100%;gap:1px;font-size:clamp(16px,5.1vw,23px);min-height:39px;padding:2px 6px 2px 3px;}
   .ag-wallet b {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .ag-wallet .ag-icon {width:25px;height:25px;}
@@ -1022,13 +1030,19 @@ html, body {
   /* Stack the counters with the wallet so a multikill or active fever clears the wave notice. */
   #ui {--streak-width:120px;}
   .ag-hud {display:grid;justify-items:start;gap:8px;}
-  .ag-wallet,.ag-level,.ag-streak {position:static;}
+  .ag-wallet,.ag-level,.ag-streak,.ag-owed {position:static;}
   .ag-streak {max-width:var(--streak-width);gap:7px;}
   .ag-combo {order:1;}
   .ag-band {left:calc(var(--safe-l) + 16px + var(--streak-width) + 12px);}
 }
 @media (max-height: 500px) and (orientation:landscape) {
   .ag-streak {top:0;left:clamp(105px,17vw,158px);}
+  /* 3.2.2 a landscape phone (600 px or less) keeps the counters' column right of the wallet from 105 px on: the wallet's note is no wider than the
+     gap, so a four-digit sum takes a second line (the panel steps down for both lines). */
+  @media (max-width:600px) {
+    #ui.ag-owing {--owed-h:41px;}
+    .ag-owed {white-space:normal;max-width:calc(clamp(105px,17vw,158px) - 6px);}
+  }
   /* 3.2.0 눈보라: every short landscape screen (not only 601-950 px) shows the stage's chip and the twist's as two icons on one line. In the
      601-950 px column (120 px wide) the stage's chip with its label alone takes 114 px, so the twist's chip wrapped the two into two rows and
      pushed the fever, the combo and the buff chips 47 px down, off a 360 px screen; on a screen of 600 px or less the column sits at the

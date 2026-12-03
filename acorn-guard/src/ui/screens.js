@@ -1,7 +1,7 @@
 import {CHAPTERS} from '../data/chapters.js';
 import {TOWERS,TOWER_ORDER} from '../data/towers.js';
 import {ENEMIES,tierName} from '../data/enemies.js';
-import {HOWTO,STORY,ENEMY_INTRO,LEADER_RULES} from '../data/text.js';
+import {HOWTO,STORY,ENEMY_INTRO,LEADER_RULES,WINTER_BOOK} from '../data/text.js';
 import {PERKS} from '../data/perks.js';
 import {art,button,el,keepTogether,number} from './dom.js';
 import {PACES,checkAdminPassword,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord} from './share.js';
@@ -261,7 +261,7 @@ export function makeScreens(overlay, game, api) {
     const cards=button('내 카드',myCards);
     cards.append(el('small','',count?'고른 카드 '+count+'종':'아직 고른 카드가 없어요'));
     panel.append(goButton('계속하기',()=>menu({action:'resume'})),cards,button('길 안내 다시 보기',()=>briefing(state(),true)),
-      button('하는 법 · 상성표 · 도감',()=>guide('how')),button('설정',preferences),
+      button('하는 법 · 상성표 · 도감 · 겨울 규칙',()=>guide('how')),button('설정',preferences),
       button('처음부터',confirmRestart),button('제목 화면',away('title'),'ag-secondary'));
     if(PLAY_LAND) panel.append(hubButton(away('hub')));
     focus();
@@ -391,7 +391,7 @@ export function makeScreens(overlay, game, api) {
     tab=which;open('guide','수비대 안내서');
     const tabs=el('nav','ag-tabs');
     tabs.setAttribute('aria-label','안내서 목록');
-    for(const [k,name] of [['how','하는 법'],['counter','상성표'],['tower','초소 설명'],['enemy','친구 도감']]) {
+    for(const [k,name] of [['how','하는 법'],['counter','상성표'],['tower','초소 설명'],['enemy','친구 도감'],['winter','겨울 규칙']]) {
       const b=button(name,()=>guide(k),k===tab?'selected':'');
       b.setAttribute('aria-pressed',String(k===tab));
       if(k===tab) b.dataset.initial='';
@@ -409,6 +409,10 @@ export function makeScreens(overlay, game, api) {
         entry('fever','피버',feverFill+'. '+feverNotice()+'.'),
         entry('crate','보급 슬롯',CRATE.minTime+'~'+CRATE.maxTime+'초마다 보급이 떨어져요. 빛기둥으로 달려가 닿으면 슬롯이 돌아요. 모든 초소 공격력·공격 속도·사거리, 강화 할인, 도토리, 피버가 나오고 대박은 두 배, 잭팟 777은 전부예요. 버프는 이번 판 내내 가고 위쪽 칩에서 볼 수 있어요.'),
         entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~7로 초소 카드를 고르고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 부르고 Space로 폭격, F로 꿀단지, C로 나팔, V로 통나무를 써요. H로 초소 설명을 열고, Tab은 지도, Esc·P는 멈춤이에요.'));
+    } else if(which==='winter') {
+      // 3.2.2: the rules the late stages and the winter added, from the data (data/text.js WINTER_BOOK).
+      list.append(el('p','ag-tg-note','스테이지 9부터 겨울이 깊어져요. 이 규칙들은 처음 나올 때 알림으로도 알려 줘요.'));
+      for(const w of WINTER_BOOK) list.append(entry(w.icon,w.title,w.body));
     } else if(which==='counter') counterChart(list);
     else if(which==='tower') towerBook(list);
     else {
@@ -599,12 +603,13 @@ export function makeScreens(overlay, game, api) {
     if(sites) tip('sling',sites);
     if(brief.growthLine) tip('branch',brief.growthLine);
     if(brief.lateLine) tip('bear',brief.lateLine);
-    if(brief.supplyLine) tip('acorn',brief.supplyLine);
-    // 3.1.8: the stage's 겨울 징조 and, in the first late stage, the surprises that can come (briefing.js).
+    // 3.2.2 (audit D13): the supply and the twist are explained above the roads in the first late stage only; the rest of the winter's rules (and the
+    // surprises that can come) wait in the details below, so the road list stays near the top of a phone's screen (briefing.js rulesSeen).
+    if(brief.supplyLine && !brief.rulesSeen) tip('acorn',brief.supplyLine);
+    // 3.1.8: the stage's 겨울 징조, which is a different rule every stage and so always in view.
     if(brief.omen) tip(brief.omen.icon,'겨울 징조 · '+brief.omen.name+': '+brief.omen.line).classList.add('ag-brief-omen');
     // 3.2.0: and that a twist comes (the line does not name it).
-    if(brief.twist) tip(brief.twist.icon,brief.twist.text).classList.add('ag-brief-omen');
-    for(const line of brief.surprises ?? []) tip(line.icon,line.text);
+    if(brief.twist && !brief.rulesSeen) tip(brief.twist.icon,brief.twist.text).classList.add('ag-brief-omen');
     if(brief.roads.length) {
       head(endless?'다음 무리가 오는 길':'이번 스테이지의 길');
       const roads=el('div','ag-roads');
@@ -642,7 +647,9 @@ export function makeScreens(overlay, game, api) {
     if(counter) tip(counter.family,counter.text);
     const details=el('details','ag-brief-details');
     parts=el('div','ag-brief-parts');
-    details.append(el('summary','','동물별 공략과 새로 열린 것'),parts);body.append(details);
+    const rules=[...(brief.rulesSeen ? [brief.supplyLine && {icon:'acorn',text:brief.supplyLine},brief.twist].filter(Boolean) : []),...(brief.surprises ?? [])];
+    details.append(el('summary','',rules.length?'겨울 규칙과 동물별 공략, 새로 열린 것':'동물별 공략과 새로 열린 것'),parts);body.append(details);
+    for(const rule of rules) tip(rule.icon,rule.text);
     // v2.2: where the new road meets an older one (the Y): one stand there guards both.
     for(const m of brief.merges) tip('arrow',ROAD_SIDES[m.id]+' 길은 '+(m.front?'곳간 앞에서 ':'')+ROAD_SIDES[m.into]+' 길과 만나요. 만나는 곳을 지키면 두 길을 함께 막아요');
     // v2.1: an old boss that comes back mid-chapter, then the chapter's own boss, each with what it does.

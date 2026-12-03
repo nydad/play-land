@@ -224,8 +224,11 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
     get checkpoints() { return Object.freeze({...c.cp}); },
     // 3.2.0: the awakened towers' ground fields (kind 'ember' | 'ice', x, z, r, t): the live list, for the view to draw from and never to change.
     get fields() { return c.fields; },
-    // 3.2.0: acorns a replayed wave still collects before the wallet grows (a durable purchase spent them before the reload; restore()).
+    // 3.2.2: acorns a replayed wave still holds back (half of each acorn collected) until the wallet is back to what the run without a reload
+    // would hold: what a durable purchase already spent of this wave's income, before the reload (world.js earnMoney, restore()).
     get owed() { return Math.max(0,(c.prepaidIncome??0)-(c.income??0)); },
+    // The run's income so far (every acorn collected or paid as a bonus, never the gifts), read-only.
+    get income() { return c.income??0; },
     save() { return clone({v:1,rules:RULES_VERSION,run:s.run,checkpoints:c.cp}); },
     setMove(x,z) {
       if (!Number.isFinite(x)||!Number.isFinite(z)) { c.mx=c.mz=0; return; }

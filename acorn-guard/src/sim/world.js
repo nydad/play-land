@@ -45,12 +45,18 @@ export function addMoney(state, amount) {
   state.money = Math.min(MAX_MONEY, state.money + amount);
 }
 
-// A durable star purchase can carry a later wallet back to an earlier wave.
-// Count replayed income up to that wallet's watermark before paying fresh earnings.
+// A durable star purchase (settleBoard) saves the wallet it left and the income level that wallet already holds (prepaidIncome), while the
+// wave's checkpoint keeps the income it started at. A resume or a retry replays the wave from that start, so the acorns it earns on the way
+// back up to that level are in the wallet already. 3.2.2 (the owner: "이어가기 하거나 할때 도토리가 증가하지 않는 버그"): the replay repays this
+// debt (prepaidIncome - income) at half rate, so the wallet grows from the very first kill and never drops on load. Each earned amount pays
+// all but min(debt, ceil(amount/2)); the debt falls by what was held back and prepaidIncome follows it (prepaidIncome = income + debt), so
+// the pair stays the only record. Once the debt is gone the wallet is what the run without a reload would hold at the same income level.
 export function earnMoney(c,amount) {
-  const income=c.income??0, prepaid=Math.max(0,(c.prepaidIncome??0)-income);
+  const income=c.income??0, debt=Math.max(0,(c.prepaidIncome??0)-income);
   c.income=Math.min(Number.MAX_SAFE_INTEGER,income+amount);
-  addMoney(c.s,Math.max(0,amount-prepaid));
+  const held=Math.min(debt,Math.ceil(amount/2));
+  if (debt) c.prepaidIncome=c.income+(debt-held);
+  addMoney(c.s,amount-held);
 }
 
 export const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));

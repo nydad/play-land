@@ -165,6 +165,7 @@ export function chapterBrief(chapter) {
     growthLine:levelUp>=3 ? LEVEL_LINES[levelUp] : grown ? ROAD_SIDES[grown]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.' : '',
     lateLine:lateLine(chapter),
     supplyLine:supplyLine(chapter),
+    rulesSeen:rulesSeen(chapter),
     omen:omenOfStage(chapter),
     twist:twistLine(chapter),
     surprises:surpriseLines(chapter),
@@ -191,6 +192,10 @@ export function twistLine(chapter) {
 export function supplyLine(chapter) {
   return isLate(chapter) ? '겨울 보급 · 시작할 때 카드 한 장을 골라요. 결단 카드는 좋은 점과 나쁜 점이 함께 있어요.' : '';
 }
+// 3.2.2 (audit D13): the briefing says what the winter's rules are (the supply card, the twist) in the first late stage, where they are new, and folds
+// those two cards into the details from the next late stage on: seven rule cards above the roads pushed the road list 115-136 px down a phone's screen. A
+// run reaches the second late stage only through the first, so "seen" needs no record. The stage's own 겨울 징조 changes every stage and stays in view.
+export const rulesSeen=chapter=>isLate(chapter) && chapter>SURPRISE_FROM;
 // v3.1.8 의외성: the stage's 겨울 징조 is in every late briefing (`omen`: {id,name,icon,line}); the first late stage also says what else can
 // surprise (the elite affixes, the ambush, the wanted elite), once. [{icon,text}].
 export function surpriseLines(chapter) {

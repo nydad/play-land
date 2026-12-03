@@ -1,5 +1,7 @@
 import { CHAPTERS } from './chapters.js';
-import { SKILL_CHAPTER, LOGROLL, LAST_STAND, ROAR } from './constants.js';
+import { SKILL_CHAPTER, LOGROLL, LAST_STAND, ROAR, SUPPLY, PERK_RULE } from './constants.js';
+import { ABILITIES, AWAKEN_AT } from './abilities.js';
+import { OMENS, TILT, TILT_OMENS, TWIST, SURPRISE_FROM } from './omens.js';
 import { percent } from './units.js';
 
 export const STORY = {
@@ -152,6 +154,29 @@ export const HOWTO = [
   { title: '응원·꿀단지·폭격', body: `대장이 곁에 있으면 초소가 빨라져요. 꿀단지(F)로 무리를 늦추고, 스테이지 ${SKILL_CHAPTER.ult}부터 힘이 차면 폭격을 눌러요.`, icon: 'ult' },
 ];
 
+// 3.2.2 (audit D14) the 안내서's 겨울 규칙 page: what the winter and the late stages add, one entry each, written from the data so the words follow the numbers
+// (ABILITIES.mortar, ROAR, LAST_STAND, TWIST, TILT, SUPPLY, PERK_RULE). { title, body, icon }; the page lists them in this order.
+const ember = ABILITIES.mortar;
+export const WINTER_BOOK = Object.freeze([
+  { title: '불씨 포탄', icon: 'mortar',
+    body: `박격포 갈래가 별 ${AWAKEN_AT[0]}개를 모으면 깨어나요(각성). ${ember.text[0]}. 별 ${AWAKEN_AT[1]}개(각성 Ⅱ)가 되면 ${ember.text[1]}. 불씨는 내 박격포가 놓은 불이에요: 내 초소와 대장과 도토리는 다치지 않고, 붉거나 주황빛 동그라미는 적이 보내는 경고예요.` },
+  { title: '대장의 함성', icon: 'boar',
+    body: `대장이 살아 있는 동안 같은 웨이브의 보통 동물이 ${percent(ROAR.mult - 1)}% 빨라져요. 대장이 쓰러지거나 곳간에 닿으면 끝나요. 대장 발밑의 부드러운 빛이 그 표시예요. 대장부터 잡아요.` },
+  { title: '마지막 질주', icon: 'rush',
+    body: `곰을 뺀 대장은 체력이 ${percent(LAST_STAND.at)}% 아래로 내려가면 ${LAST_STAND.brace}초 멈춰 서서 숨을 골라요(머리 위 '!', 앞길에 이어지는 색 점: 달릴 길이에요). 그다음 ${LAST_STAND.run}초 동안 제 걸음의 ${LAST_STAND.mult}배로 달려요. 초속 ${LAST_STAND.cap}m가 한계이고, 대장마다 한 번뿐이에요. 꿀단지와 통나무로 막고 느리게 해요. 곰은 대신 화가 나요.` },
+  { title: '겨울 징조와 눈보라', icon: 'omenTwist',
+    body: `스테이지 ${SURPRISE_FROM}부터 스테이지마다 겨울 징조가 하나 걸려요(위쪽 칩). ${TWIST.wave}번째 웨이브부터는 눈보라가 하나 더 겹쳐요. 그 앞 카운트다운은 ${TWIST.breather}초 더 길어요: 그 틈에 초소를 손보거나, 서둘러 불러 보너스를 받아요. 눈보라의 이름과 규칙은 그때 알려 줘요.` },
+  ...TILT_OMENS.map(id => ({ title: OMENS[id].name, icon: OMENS[id].icon, body: {
+    skyfog: `날 수 있는 동물(까마귀·나비·날다람쥐)의 체력이 +${percent(TILT.skyHp - 1)}%예요. 하늘을 겨누는 연발 새총·벌집·햇살 거울이 빛나요.`,
+    ironsnow: `갑옷이 이미 있는 동물의 갑옷이 +${TILT.ironArmor}예요. 약한 공격은 더 막히니 센 한 방이나, 갑옷을 깎는 방어↓(벌 독·번개·박격포)가 필요해요.`,
+    swarmnight: `들쥐·개미·전투개미 같은 작은 무리의 체력이 +${percent(TILT.swarmHp - 1)}%예요. 한 마리씩 때리는 것보다 범위 공격이 좋아요. 덩치 큰 동물은 그대로예요.`,
+    meltroad: `${TILT.meltAfter}초 동안 맞지 않은 동물은 초당 체력 ${percent(TILT.meltRate)}%를 채워요. 쉬지 않고 때리는 초소와 계속 붙들어 두는 느려짐이 좋아요.`,
+  }[id] })),
+  { title: '겨울 보급', icon: 'acorn',
+    body: `스테이지 ${SURPRISE_FROM}부터 스테이지가 시작할 때마다 카드 ${SUPPLY.picks}장을 공짜로 골라요. ${PERK_RULE.cards}장 가운데 결단 카드가 ${SUPPLY.keystones}장은 꼭 들어 있어요. 마음에 안 들면 다시 뽑기가 스테이지마다 ${PERK_RULE.rerolls}번 있어요.` },
+  { title: '결단 카드', icon: 'evolve',
+    body: `스테이지 ${PERK_RULE.keystoneFrom}부터 나오는 특별한 카드예요. 좋은 점과 나쁜 점이 한 장에 함께 적혀 있어요: 대개 한 초소 갈래를 크게 키워 주고 다른 곳이 조금 약해져요. 지금 키우는 초소와 맞는 카드를 골라요.` },
+]);
 // v2.2 star upgrades (별 강화): what each roulette result is called on the reel's caption and in the tower panel.
 export const STAR_RESULT = { dmg: '공격', rate: '공격 속도', range: '사거리', crit: '치명타', slow: '감속', refund: '돌려받기',
   preyDamage: '사냥 본능', blastRadius: '넓은 폭발', trapStock: '여분의 덫',

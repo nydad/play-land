@@ -661,7 +661,7 @@ export function checkWinter(chapters = CHAPTERS, twists = STAGE_TWIST, omens = O
   ok(finite(TWIST.breather) && TWIST.breather>0 && TWIST.breather<=20,'twist breather');
   ok(finite(TWIST.blend) && TWIST.blend>0 && TWIST.blend<=4,'twist blend');
   ok(TILT.skyHp>1 && TILT.skyHp<=2 && Number.isInteger(TILT.ironArmor) && TILT.ironArmor>0 && TILT.ironArmor<=8,'tilt sky and iron');
-  ok(TILT.swarmHp>1 && TILT.swarmHp<=2 && TILT.bigHp>0.5 && TILT.bigHp<1 && TILT.bigFrom>=60,'tilt swarm and big');
+  ok(TILT.swarmHp>1 && TILT.swarmHp<=2 && TILT.bigHp>0.5 && TILT.bigHp<=1 && TILT.bigFrom>=60,'tilt swarm and big');
   ok(TILT.meltRate>0 && TILT.meltRate<=0.05 && TILT.meltAfter>=1 && TILT.meltAfter<=5,'tilt melt');
   ok(SWARM_KIN.every(id=>ENEMIES[id] && !ENEMIES[id].boss),'swarm kin');
   const rules=new Set();

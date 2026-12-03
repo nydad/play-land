@@ -51,13 +51,19 @@ export const LATE = Object.freeze({
 //   leaderHp  v3.2.0 every leader's health, finale and visiting alike, in every stage (a number, not a table): the owner, "보스몬스터들이 체력이
 //             너무 비정상적으로 많은거같아 절반정도로 낮춰줘야 될거같아". It multiplies `finale` and `visiting`, so a later pass can still tune a stage's
 //             leaders alone; the endless forest plays stage 8's row and so the bear's half too
-//   slots     the leaders of a multi-leader finale (stages 5, 6, 7 and 9-19) by position in the stage's lineup (CHAPTERS bosses; on top of `finale`,
-//             `leaderHp` and, from stage 9, leaderWeight). v3.2.0 levels them: each leader holds 20-60% of its finale's leader health (tests/data.test.mjs
-//             pins it) and the finale's total is half of 3.1.9's. The tank is chosen by role (see the comment on the table)
-//   pace      the finale's leaders' walking pace by position in the stage's lineup (CHAPTERS bosses), where `slots` cannot reach: a leader's
-//             health is bound by the front-share window of its wave (checkWaves: a leader is most of a front's health). Under 1 is slower than the
+//   slots     the leaders of a multi-leader finale by position in the stage's lineup (CHAPTERS bosses; on top of `finale`, `leaderHp` and, from stage 9,
+//             leaderWeight). v3.2.0 levels the finales of stages 6, 9, 10 and 13-19: each leader holds 25-59% of its finale's leader health (tests/data.test.mjs
+//             pins it) and the finale's total is half of 3.1.9's. The tank is chosen by role (see the comment on the table). Stages 5, 7, 11 and 12 are
+//             NOT levelled (tests/data.test.mjs KEPT_SEATS): they keep their 3.1.9 seats at half the total, so their big leader still holds most of the finale
+//             (5: boar 23 / mole king 77; 7: boar 2 / mole king 94 / crow king 4; 11: fox 2 / mole king 94 / crow king 4; 12: hedgehog king 11 / ant king 89
+//             percent) and leaks in every sample; levelled there, the boar, fox and hedgehog king lived long enough to lose the good bot stages 5 and 7
+//             (the table's entries for 11 and 12 only keep the layout's weights)
+//   pace      the finale's leaders' walking pace by position in the stage's lineup (CHAPTERS bosses). Stage 1's {1:[1.5]} is a written override of
+//             LEADER_PACE.early (1.15): the first stage's boar walks 1.5 times its species' pace (1.42 -> 2.13 m/s). Where `slots` cannot reach, pace
+//             is the lever: a leader's health is bound by the front-share window of its wave (checkWaves: a leader is most of a front's health). Under 1 is slower than the
 //             species: a leader that leaks in every sample (the mole king of 15, the boar of 18) hands the stage to the one the pass wants to leak
-//   visitPace the visiting leader's pace (returnBossSpeed)
+//   visitPace the visiting leader's pace (returnBossSpeed). Stage 20's 2 is a written override too (3.1.9: 1.6): the visiting king beetle, a
+//             LEADER_PACE.still species that has its own entry, walks 2 times its pace (4.39 -> 5.49 m/s)
 //
 // v3.2.0 the rule for what these lifts may and may not move. A wave's layout (its groups, roads and front shares) is the 3.1.8 numbers, LAYOUT. The two
 // validators that are rules of the layout, checkWaves' front-share window and checkPressure's exposure-adjusted pressure (tools/validate-data.mjs
@@ -77,15 +83,15 @@ export const LIFT = Object.freeze({
   // finale total over the leader's own half-health (the factors of 3.1.9's slots table are inside the totals): to change a share, change its factor and
   // keep the sum. The tank is the leader whose long life costs the defence least. What a leader does on a clock (the owl's dark circles, the fox's
   // freeze, the mole king's burial, the hedgehog king's thorns) is paid for in every second it lives, so those hold the smaller seats:
-  //   boar         the plainest (one roar every 9 s, armour 3): the tank wherever it stands (5, 9 and 18: 59%, 14: 45%)
+  //   boar         the plainest (one roar every 9 s, armour 3): the tank wherever it is levelled (9 and 18: 59%, 14: 45%; stage 5 keeps 23%)
   //   king beetle  its three shocks come with its shells, not with the clock, so its length costs nothing extra: the ballast (6, 10 and 16: 59%)
-  //   ant king     armour 10 and a squad every 7 s: the tank against the hedgehog king (12) and the owl (19), 59%; 30% in 14 and 17
+  //   ant king     armour 10 and a squad every 7 s: the tank against the owl (19), 59%; 30% in 14 and 17 (stage 12 keeps 89%)
   //   hedgehog king curls 3-5 s, then thorns on 3-5 towers: the tank only against the owl (13, 59%) and beside the ant king and the fox (17, 45%)
-  //   mole king    buries three towers each time it surfaces and is out of reach half the time: the tank only against the fox (15, 59%) and with the
-  //                crow king and the fox (11, 45%); 41% beside the boar (5) and 30% in the stage 7 trio, where it was the sponge (94%)
-  //   crow king    flies, screeches and calls crows: 41% of its pair (6), 30% in 11 and the smallest seat of 7 and 14 (25%)
+  //   mole king    buries three towers each time it surfaces and is out of reach half the time: the tank only against the fox (15, 59%); in 5, 7 and 11,
+  //                which keep their 3.1.9 seats, it is still the sponge (77, 94 and 94%)
+  //   crow king    flies, screeches and calls crows: 41% of its pair (6) and the smallest seat of 14 (25%); 4% in 7 and 11 (3.1.9 seats)
   //   owl          dark circles and a night hunt that only the sky towers reach: 41% in every pair (10, 13, 16, 19), the smaller seat of a pair
-  //   frost fox    freezes three towers and splits in two: the smallest seat of 11 and 17 (25%), 41% in a pair (15, 18)
+  //   frost fox    freezes three towers and splits in two: the smallest seat of 17 (25%), 41% in a pair (15, 18); 2% in 11 (3.1.9 seat)
   slots: Object.freeze({
     6: [2.36, 0.714],
     9: [1.63, 0.695], 10: [6.36, 1.92], 11: [1, 0.95, 1], 12: [0.4, 1], 13: [2.59, 0.782], 14: [24, 0.319, 6.18],

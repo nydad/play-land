@@ -14,7 +14,8 @@ import {makeLuckHud, makeSlot, makeBuffChips, feverFill, feverNotice, modifiers}
 import {makeStarReels} from './stars.js';
 import {makeClock} from './clock.js';
 import {feverCues,jackpotFundsPurchase} from '../view/reward-cues.js';
-import {makeWaveHints,stageNotices} from './wave-hints.js';
+import {makeWaveHints} from './wave-hints.js';
+import {makeNoticeQueue,TWIST_NOTICE,REPLAY_NOTICE,REPLAY_LINE} from './notices.js';
 import {makeMap,makeWorld} from './world.js';
 import {makeTray,traySite,trayShift} from './tray.js';
 import {makeScreens,stageProgress,currentEndless,eliteIntro,cardWaitLine} from './screens.js';
@@ -41,7 +42,6 @@ const skillRejects={
 const shouts={50:'숲이 들썩여요!',100:'대단한 수비대예요!',200:'온 숲이 응원해요!'};
 const abilities={roar:'포효해요',charge:'돌진해요',burrow:'땅속에 숨어요',surface:'올라와요',dig:'땅을 파요',swoop:'내려와요',summon:'친구를 불러요',shell:'껍데기가 깨져요',takeoff:'날아올라요',slam:'내려쳐요',enrage:'빨라져요'};
 const phaseAbilities=new Set(['shell','takeoff','enrage']);
-const noticePriority={toast:1,intro:1,banner:2,ability:2,modifier:3,lucky:3,resist:4,boss:7,fever:5,jackpot:4,evolve:4,bite:6,ambush:6};
 // Controller evolutions at hero levels 5, 10, 15, 20, 25 and 29 (CONTRACT §20.17; 3.2.0 the last two).
 const improvements={aura:['응원 반경','m'],slow:['던지기 둔화','%'],targets:['던지기 대상','마리'],
   flinch:['정예·보스 멈칫','초'],honey:['꿀단지 반경','m'],log:['통나무 너비','m'],ult:['폭격 도토리','개']};
@@ -61,7 +61,8 @@ const SKELETON=`
   <div class="ag-edge" aria-hidden="true"></div>
   <div class="ag-danger" aria-hidden="true"></div>
   <header class="ag-hud" aria-label="수비 상황">
-    <div class="ag-wallet" role="group" aria-label="도토리">${icon('acorn')}<b></b><small class="ag-owed" hidden title="이 웨이브에서 이미 받아 쓴 도토리를 먼저 다시 모아요"></small></div>
+    <div class="ag-wallet" role="group" aria-label="도토리">${icon('acorn')}<b></b></div>
+    <div class="ag-owed" hidden title="이 웨이브에서 이미 쓴 도토리를, 모으는 도토리의 절반씩 먼저 다시 채워요"></div>
     <div class="ag-level">${icon('hero')}<b></b><span class="ag-meter" aria-label="경험치"><i></i></span></div>
     <div class="ag-barn-pill">${icon('barn')}<div><b></b><span class="ag-hp-line"><span class="ag-meter"><i></i></span><small></small></span><span class="ag-boss-hp" hidden><small role="status"></small><span class="ag-meter"><i></i></span></span></div></div>
     <div class="ag-tools"><button type="button" class="ag-speed" aria-keyshortcuts="G" hidden></button><button type="button" class="ag-guide-btn" aria-label="초소 설명" aria-keyshortcuts="H">${icon('guide')}<small>초소</small></button><button type="button" class="ag-audio"></button><button type="button" class="ag-pause" aria-label="잠깐 쉬어요">${icon('pause')}</button></div>
@@ -110,7 +111,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   mvp=makeMvpBook()}) {
   root.innerHTML=SKELETON;
   const find=cls=>root.querySelector('.ag-'+cls);
-  const game=find('game'),wallet=find('wallet'),moneyNum=wallet.querySelector('b'),owedNote=wallet.querySelector('.ag-owed'),level=find('level'),barn=find('barn-pill');
+  const game=find('game'),wallet=find('wallet'),moneyNum=wallet.querySelector('b'),owedNote=find('owed'),level=find('level'),barn=find('barn-pill');
   const xpBar=level.querySelector('i'),levelText=level.querySelector('b'),hpBar=barn.querySelector('i'),barnText=barn.querySelector('b'),hpText=barn.querySelector('small');
   const cardWait=find('card-wait');
   cardWait.addEventListener('click',()=>command({type:'openPerks'}));
@@ -217,7 +218,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const clock=makeClock({tray:.03,world:.06,map:.09},['boss']);
   let recommended=null,bossPhase=null,todoLines=[];
   let moneyShown=NaN,lastMoney=NaN,lastBump=-10000,lastHaptic=-10000,lastPct=-1,lastReady=null,previewKey='';
-  let storedWarning=false,noticeTimer,multiTimer,currentNotice=null,forecastCounters=[];
+  let storedWarning=false,multiTimer,forecastCounters=[];
   let nextAbilityToast=0,cheerShown=false;
   let honeyMax=honeyCooldown,lastHoneyCd=0,rallyMax=0,supply=0;
   let learnedStage=0,learnedUntil=0;
@@ -230,7 +231,6 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const told=(set,key)=>!set.has(key) && !!set.add(key);
   let omenShown='',twistShown='',omenMode=null,omenChapter=0;
   const bossRule=find('boss-rule');
-  const notices=[];
   const state=()=>getSim()?.state || s;
   function toast(message) {
     if(message) enqueue(message,'',null,'toast',{overModal:true});
@@ -371,10 +371,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     else clock.force('hud');
   }
   function clearNotices(keepLevels=false) {
-    const carry=keepLevels ? stageNotices(notices,currentNotice,performance.now()) : [];
-    notices.length=0;
-    hideNotice();luck.reset();waveHints.reset();
-    notices.push(...carry);
+    notices.clear(keepLevels,()=>{luck.reset();waveHints.reset();});
     bossHud.reset();
     clearTimeout(multiTimer);visible(multi,false);visible(combo,false);
   }
@@ -398,66 +395,28 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   function showTitle(data) {
     showingTitle=true;paused=false;s=null;simRef=null;supply=0;input.clear();tray.close();syncSide();world.reset();clearNotices();starReels.reset();slot.reset();chips.reset();
     setOverview(false);
+    owedNote._agValue=undefined;owedNote.hidden=true;root.classList.remove('ag-owing');
     visible(game,false);screens.showTitle(data);
   }
   function hideTitle() {
     showingTitle=false;screens.hideTitle();visible(game,true);clock.force('hud');input.clear();
   }
-  // ttl: how long a notice may wait for its turn (lucky and jackpot captions crowd the strip).
-  function enqueue(title,desc,id,kind='banner',{overModal=false,duration=1600,ttl=3000}={}) {
-    const now=performance.now();
-    if(currentNotice?.title===title || notices.some(n=>n.title===title && now<n.expires)) return;
-    notices.push({title,desc,id,kind,priority:noticePriority[kind],overModal,duration,expires:now+ttl});
-    notices.sort((a,b)=>b.priority-a.priority);
-    // Batch events from the same tick before choosing the next caption.
-    if(notices.length===1) queueMicrotask(notifications);
-  }
+  // ttl: how long a notice may wait for its turn (lucky and jackpot captions crowd the strip); priority: defaults to the kind's (ui/notices.js).
+  const enqueue=(...args)=>notices.enqueue(...args);
   function noticeAllowed(n) {
     if(!boss.hidden) return false;
     if(screens.blocked()) return (n.overModal || n.kind==='boss') && screens.screen!=='intro';
     return true;
   }
-  function hideNotice() {
-    clearTimeout(noticeTimer);
-    currentNotice=null;
-    visible(eventBox,false);relate();
-  }
-  function suspendNotice(now) {
-    const n=currentNotice;
-    if(n && now<n.expires && now<n.ends) {
-      n.duration=n.ends-now;
-      notices.push(n);
-      notices.sort((a,b)=>b.priority-a.priority);
-    }
-    hideNotice();
-  }
-  function finishNotice() {
-    hideNotice();
-    notifications();
-  }
-  function notifications() {
-    if(!currentNotice && !notices.length) return;
-    const now=performance.now();
-    for(let i=notices.length-1;i>=0;i--) {
-      const n=notices[i];
-      if(now>=n.expires || (n.kind==='fever' && !state()?.fever.t)) notices.splice(i,1);
-    }
-    const next=notices.find(noticeAllowed);
-    if(currentNotice) {
-      if(noticeAllowed(currentNotice) && (!next || currentNotice.priority>=next.priority)) return;
-      suspendNotice(now);
-    }
-    if(!next) return;
-    const [n]=notices.splice(notices.indexOf(next),1);
-    currentNotice=n;
-    eventBox.dataset.kind=n.kind;
-    eventArt.innerHTML=n.id?icon(n.id):'';
-    visible(eventArt,!!n.id);
-    label(eventTitle,n.title);label(eventDesc,n.desc);visible(eventDesc,!!n.desc);
-    visible(eventBox,true);relate();
-    n.ends=now+n.duration;
-    noticeTimer=setTimeout(finishNotice,n.duration);
-  }
+  const notices=makeNoticeQueue({allowed:noticeAllowed,stale:n=>n.kind==='fever' && !state()?.fever.t,
+    hide() {visible(eventBox,false);relate();},
+    show(n) {
+      eventBox.dataset.kind=n.kind;
+      eventArt.innerHTML=n.id?icon(n.id):'';
+      visible(eventArt,!!n.id);
+      label(eventTitle,n.title);label(eventDesc,n.desc);visible(eventDesc,!!n.desc);
+      visible(eventBox,true);relate();
+    }});
   // v2.1: an animal is named with this chapter's colour tier ("붉은 족제비"); tierOf keeps chapter 1 plain.
   const nameOf=id=>ENEMIES[id] ? tierName(id,state()?.chapter ?? 1) : '';
   function resistLine(e) {
@@ -526,7 +485,12 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const ending=events.some(e=>e.type==='chapterClear' || e.type==='victory');
     let strongestBite=null;
     for(const e of events) switch(e.type) {
-      case 'reset': strongestBite=null;reset(live,e.reason);break;
+      case 'reset':
+        strongestBite=null;reset(live,e.reason);
+        // 3.2.2: 이어가기 or a retry in the middle of a wave starts that wave over, with the acorns it started with: a wallet smaller than the one
+        // at quit time is explained, not found out.
+        if(e.replay) enqueue(REPLAY_LINE,'',null,'toast',REPLAY_NOTICE);
+        break;
       case 'sell':mvp.sale(e.plotId);break;
       case 'checkpoint':if(live.mode==='story') mvp.checkpoint(getSim().checkpoints);break;
       case 'chapterStart':
@@ -826,7 +790,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       twistShown=twist?.id ?? '';
       if(twist) {
         showOmenChip(twistChip,twist,'눈보라');
-        if(phase===TWIST_NEXT) enqueue(twistTitle(twist),twist.line,twist.icon,'toast',{overModal:true,duration:3600,ttl:4000});
+        if(phase===TWIST_NEXT) enqueue(twistTitle(twist),twist.line,twist.icon,'toast',TWIST_NOTICE);
       } else {visible(twistChip,false);twistChip.replaceChildren();}
     }
     visible(omenRow,!!omen);
@@ -899,7 +863,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       bossHud.update(live,clock.lap('boss'));
       bossPhase=live.phase;
     }
-    notifications();
+    notices.update();
     if(blocked) {
       if (!paused && live.phase==='chapterIntro' && sceneChanged) {
         if (refresh) {recommended=sim.recommendPlotId();onRecommend?.(recommended);world.refresh(live,sim,recommended,overview,bossHud.order);drawMap(live);}
@@ -923,10 +887,14 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // 3.2.1: a wallet of 100,000 or more (the admin's million) reads in 만 so it fits the phone's pill.
       if(moneyNum._agValue!==n) {moneyNum._agValue=n;label(moneyNum,n>=100000 ? compact(n,number) : number(n));}
     }
-    // 3.2.0: after 이어가기, a reload or a retry, acorns this wave already paid into a durable purchase are collected again before the
-    // wallet grows (sim.owed); the wallet says so instead of standing still without a word.
+    // 3.2.2: after 이어가기, a reload or a retry, the replayed wave repays acorns a durable purchase already spent (sim.owed) out of half of each
+    // acorn it collects; the note under the wallet says how many are left, and #ui.ag-owing lets the column below it (and the forecast panel
+    // on a phone) step aside while it shows.
     const owed=sim.owed??0;
-    if(owedNote._agValue!==owed) {owedNote._agValue=owed;owedNote.hidden=!owed;if(owed) label(owedNote,'다시 모으는 중 '+number(owed));}
+    if(owedNote._agValue!==owed) {
+      owedNote._agValue=owed;owedNote.hidden=!owed;root.classList.toggle('ag-owing',!!owed);
+      if(owed) label(owedNote,'다시 모으는 중 '+(owed>=100000 ? compact(owed,number) : number(owed)));
+    }
     if(refresh) {
       recommended=sim.recommendPlotId();onRecommend?.(recommended);
       hud(live,sim);mvp.track(live);

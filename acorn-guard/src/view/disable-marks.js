@@ -189,8 +189,11 @@ function iceGeometry() {
   return mergeGeometries(parts);
 }
 const BEAT = 6;
-// 마지막 질주's telegraph: this many dots, this far apart (m), along the road ahead of a bracing leader.
-const ROAD_DOTS = 10, ROAD_GAP = 1.5;
+// 마지막 질주's telegraph: at least this many dots, this far apart (m), along the road ahead of a bracing leader; 3.2.2 (audit D5) it reaches as far as the leader
+// runs in the first LAST_STAND.warn seconds of its run (`reach`, the HUD record's: the brace stands still), so a quick one's dots are not crossed before the
+// player can answer. ROAD_MAX bounds the marks of one leader.
+export const ROAD_DOTS = 10, ROAD_GAP = 1.5, ROAD_MAX = 16;
+export const roadDots = reach => Math.min(ROAD_MAX, Math.max(ROAD_DOTS, Math.ceil((reach || 0) / ROAD_GAP)));
 export class DisableMarks {
   // fx: the Effects the rings, the glow and the layers go through; book: the DisableBook the view feeds.
   constructor(fx, terrain, book, frustum, makeCanvas = () => document.createElement('canvas')) {
@@ -348,20 +351,20 @@ export class DisableMarks {
     fx.mark(x, y, z, r, color, 0.13 + 0.05 * pulse, 0);
     fx.mark(x, y + 0.004, z, r, color, 0.34 + 0.12 * pulse, 0.9);
   }
-  // 마지막 질주: while a leader braces, the road ahead of it lights up in its own colour, a dot every metre and a half (ROAD_DOTS of them, growing, the nearest first as
+  // 마지막 질주: while a leader braces, the road ahead of it lights up in its own colour, a dot every metre and a half (roadDots of them, growing, the nearest first as
   // the brace runs out) and a '!' stands over its head (k: 0 as the brace starts, 1 as it ends). A running leader keeps the '!' (smaller) and a glow. Marks, one
   // icon and one glow a leader; nothing is allocated (the sample is one scratch point).
-  stand(route, d, x, y, z, head, color, k, running, time, id) {
+  stand(route, d, x, y, z, head, color, k, running, time, id, reach = 0) {
     const fx = this.fx;
     if (fx.feel.motion < 1) time = id;
     const beat = 0.5 + 0.5 * Math.sin(time * 9 + id);
     if (!running && route) {
-      const lit = Math.min(ROAD_DOTS, Math.ceil((0.15 + 0.85 * k) * ROAD_DOTS));
-      for (let i = 0; i < ROAD_DOTS; i++) {
+      const dots = roadDots(reach), lit = Math.min(dots, Math.ceil((0.15 + 0.85 * k) * dots));
+      for (let i = 0; i < dots; i++) {
         const at = d + ROAD_GAP * (i + 1);
         if (at >= route.length) break;
         sampleRoute(route, at, this.dot);
-        const on = i < lit, py = this.terrain.height(this.dot.x, this.dot.z) + 0.07, r = 0.32 + 0.4 * (i / (ROAD_DOTS - 1));
+        const on = i < lit, py = this.terrain.height(this.dot.x, this.dot.z) + 0.07, r = 0.32 + 0.4 * (i / (dots - 1));
         fx.mark(this.dot.x, py, this.dot.z, r, color, on ? 0.78 : 0.2, 0);
         if (on) fx.mark(this.dot.x, py + 0.004, this.dot.z, r + 0.12, RIM, 0.55, 0.78);
       }

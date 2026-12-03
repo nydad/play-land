@@ -10,12 +10,13 @@ import { ENEMIES } from '../src/data/enemies.js';
 import { BOSS_GIMMICK, BOSS_PHASE, ENEMY_COUNTERS, ENEMY_INTRO, LEADER_RULES } from '../src/data/text.js';
 import { DT, FLIGHT, HERO, WAVE, THREAT, STATUS, LAST_STAND, ROAR } from '../src/data/constants.js';
 import { initWorld, sampleRoute } from '../src/sim/world.js';
-import { spawn, moveEnemies, abilities, darkened, addSlow } from '../src/sim/enemies.js';
+import { spawn, moveEnemies, abilities, darkened, addSlow, sprintOf } from '../src/sim/enemies.js';
 import { hit, payload, act, select, areaHit } from '../src/sim/combat.js';
 import { deaths, leaks } from '../src/sim/economy.js';
 import { refresh } from '../src/sim/perks.js';
 import { towerMemory } from '../src/sim/towers.js';
 import { DISABLE_LOOK, leaderLook, lookOf } from '../src/view/disable-looks.js';
+import { roadDots, ROAD_GAP, ROAD_MAX } from '../src/view/disable-marks.js';
 import { makeBoss } from '../src/art/index.js';
 import { icon } from '../src/ui/icons.js';
 import { stunBoss, stunLine, towerWarning, towerDark } from '../src/ui/boss-hud.js';
@@ -392,6 +393,63 @@ test('마지막 질주: slows, freezes and stuns still act on the sprint, its ti
   fast.e.hp = fast.e.maxHp * 0.1; tick(fast.c, 61);
   const sprint = stepOf(fast.c, fast.e) / DT;
   assert.ok(base > 3 && sprint > THREAT.maxSpeed && Math.abs(sprint / base - LAST_STAND.mult) < 1e-6, base + ' -> ' + sprint);
+});
+
+// 3.2.2 (audit D5): the sprint stops at LAST_STAND.cap (11 m/s, 2.2 times the animals' own cap), or at the leader's own pace when that is already above it, and a
+// leader that walks that fast has no last stand at all: the stage 19 mole king walked 12.6 m/s and ran 27.8, a 106 m road in 3.8 s, too fast for a honey pot or a log.
+test('마지막 질주: the sprint never takes a leader above the cap, or above its own pace, and the telegraph reaches as far as it runs', () => {
+  assert.equal(LAST_STAND.cap, 2.2 * THREAT.maxSpeed);
+  assert.equal(sprintOf(2), 4.4); assert.equal(sprintOf(6), LAST_STAND.cap); assert.equal(sprintOf(LAST_STAND.cap), LAST_STAND.cap);
+  assert.equal(sprintOf(12.64), 12.64, 'a quicker walker only keeps its pace');
+  const walkOf = (speedMul) => {
+    const { c, e, m, hud } = leader('boar', 9, 10); plain(c); c.data.TUNING.speedMul = ones.map(() => speedMul);
+    const walk = stepOf(c, e) / DT;
+    e.hp = e.maxHp * 0.2; tick(c);
+    return { c, e, m, hud, walk };
+  };
+  // A slow leader runs 2.2 times its pace, a quicker one is held at the cap, one already at the cap never braces.
+  const slow = walkOf(1);
+  assert.ok(slow.walk * LAST_STAND.mult < LAST_STAND.cap && slow.m.stand === 1);
+  near(slow.hud.reach, slow.walk * LAST_STAND.mult * LAST_STAND.warn, 1e-9);
+  const quick = walkOf(3.5);
+  assert.ok(quick.walk < LAST_STAND.cap && quick.walk * LAST_STAND.mult > LAST_STAND.cap, 'a pace between the two: ' + quick.walk);
+  assert.equal(quick.m.stand, 1);
+  near(quick.hud.reach, LAST_STAND.cap * LAST_STAND.warn, 1e-9);
+  tick(quick.c, Math.round(LAST_STAND.brace / DT));
+  assert.equal(quick.m.stand, 2);
+  near(stepOf(quick.c, quick.e) / DT, LAST_STAND.cap, 1e-6);
+  const fast = walkOf(9);
+  assert.ok(fast.walk >= LAST_STAND.cap, 'a pace above the cap: ' + fast.walk);
+  tick(fast.c, 30);
+  assert.deepEqual([fast.m.stand, fast.hud.stand, events(fast.c, 'bossAbility').some(x => x.ability === 'brace')], [3, 0, false], 'no brace for a leader that cannot speed up');
+  near(stepOf(fast.c, fast.e) / DT, fast.walk, 1e-6);
+  // A slow still acts on the capped sprint, as on any other.
+  addSlow(quick.m, 0.5, 100); quick.m.stand = 2; quick.m.hud.standT = 3;
+  near(stepOf(quick.c, quick.e) / DT, LAST_STAND.cap * 0.5, 1e-6);
+});
+
+test('마지막 질주: every leader of every stage sprints at most 11 m/s (or keeps its quicker pace), and its telegraph is as long as its first second of running', () => {
+  const top = new Map();
+  WAVES.forEach((stage, i) => stage.forEach((w, j) => {
+    const first = 1 + WAVES.slice(0, i).reduce((n, s) => n + s.length, 0), g = first + j;
+    for (const type of new Set(w.groups.map(x => x.enemy).filter(t => ENEMIES[t]?.boss && !LAST_STAND.except.includes(t)))) {
+      const c = arena(i + 1); c.data.TUNING = TUNING; c.s.wave.latest = g; c.waveById.set(g, { alive: 0, mod: null, globalIndex: g });
+      const e = spawn(c, type, 'E', g, false, 0), m = c.mob.get(e), hud = c.s.bosses[0];
+      const walk = stepOf(c, e) / DT;
+      e.hp = e.maxHp * 0.29; tick(c, 2);
+      const label = 'stage ' + (i + 1) + ' wave ' + (j + 1) + ' ' + type + ' (walk ' + walk.toFixed(2) + ')';
+      if (walk >= LAST_STAND.cap) { assert.equal(m.stand, 3, label + ' has no last stand'); continue; }
+      assert.equal(m.stand, 1, label + ' braces');
+      assert.ok(roadDots(hud.reach) * ROAD_GAP >= hud.reach && hud.reach <= LAST_STAND.cap * LAST_STAND.warn + 1e-9, label + ' reach ' + hud.reach);
+      assert.ok(hud.reach >= walk, label);
+      let run = 0;
+      while (m.stand !== 3 && m.hud.stand !== 0 || m.stand === 1) { const before = e.d; tick(c); run = Math.max(run, (e.d - before) / DT); if (c.tick > 2000) break; }
+      assert.ok(run <= LAST_STAND.cap + 1e-6 && run >= Math.min(walk * LAST_STAND.mult, LAST_STAND.cap) - 1e-6, label + ' runs ' + run.toFixed(2));
+      top.set(i + 1, Math.max(top.get(i + 1) ?? 0, run));
+    }
+  }));
+  assert.ok(Math.max(...top.values()) <= LAST_STAND.cap + 1e-6 && top.size > 10, [...top].map(([k, v]) => k + ':' + v.toFixed(1)).join(' '));
+  assert.ok(roadDots(0) === 10 && roadDots(27.8) === ROAD_MAX, 'a quick leader gets more dots, never more than the bound');
 });
 
 test('마지막 질주: it does not stack with the leader\'s own speed-up, the larger of the two wins', () => {

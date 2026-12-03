@@ -1,0 +1,77 @@
+import {stageNotices} from './wave-hints.js';
+
+// The strip over the field says one thing at a time; the rest wait here, the most pressing first.
+export const NOTICE_PRIORITY=Object.freeze({toast:1,intro:1,banner:2,ability:2,modifier:3,lucky:3,resist:4,boss:7,fever:5,jackpot:4,evolve:4,bite:6,ambush:6});
+// 3.2.2 (D12): the 눈보라 rule is told once, in the countdown before its wave, and was a plain toast (priority 1, waiting at most 4 s): two
+// resistance notices back to back kept it off the strip for the whole countdown. It now outranks everything but the boss, the bites and the
+// ambush, and may wait for most of that 17 s countdown (5 s of countdown after the 12 s breather: data/omens.js twistPhase).
+export const TWIST_NOTICE=Object.freeze({overModal:true,priority:5,duration:3600,ttl:15000});
+
+// 3.2.2: the line that says 이어가기 or a retry starts the wave over (the wallet is smaller than at quit time: sim.restore's `replay`) is told once at the
+// resume, when the strip is busiest (the leader rules, the hints), so it gets the twist's priority and may wait as long as the first of them takes.
+export const REPLAY_NOTICE=Object.freeze({overModal:true,priority:5,duration:3600,ttl:12000});
+export const REPLAY_LINE='웨이브를 처음부터 다시 해요 · 도토리도 그때부터';
+
+// The queue of notices: enqueue() adds one (a title already showing or waiting is not added twice), update() shows the most pressing one
+// the screen allows, a notice that is pushed aside by a more pressing one comes back for the rest of its time, and one that waited past its
+// ttl is dropped. `show` and `hide` draw the strip; `now`, `schedule` and `cancel` are the clock (a test passes its own).
+export function makeNoticeQueue({allowed,stale=()=>false,show,hide,now=()=>performance.now(),schedule=(fn,ms)=>setTimeout(fn,ms),cancel=id=>clearTimeout(id)}) {
+  const waiting=[];
+  let current=null,timer;
+  const order=()=>waiting.sort((a,b)=>b.priority-a.priority);
+  function enqueue(title,desc,id,kind='banner',{overModal=false,duration=1600,ttl=3000,priority=NOTICE_PRIORITY[kind]}={}) {
+    const t=now();
+    if(current?.title===title || waiting.some(n=>n.title===title && t<n.expires)) return;
+    waiting.push({title,desc,id,kind,priority,overModal,duration,expires:t+ttl});
+    order();
+    // Batch events from the same tick before choosing the next caption.
+    if(waiting.length===1) queueMicrotask(update);
+  }
+  function hideCurrent() {
+    cancel(timer);
+    current=null;
+    hide();
+  }
+  function suspend(t) {
+    const n=current;
+    if(n && t<n.expires && t<n.ends) {
+      n.duration=n.ends-t;
+      waiting.push(n);
+      order();
+    }
+    hideCurrent();
+  }
+  function finish() {
+    hideCurrent();
+    update();
+  }
+  function update() {
+    if(!current && !waiting.length) return;
+    const t=now();
+    for(let i=waiting.length-1;i>=0;i--) {
+      const n=waiting[i];
+      if(t>=n.expires || stale(n)) waiting.splice(i,1);
+    }
+    const next=waiting.find(allowed);
+    if(current) {
+      if(allowed(current) && (!next || current.priority>=next.priority)) return;
+      suspend(t);
+    }
+    if(!next) return;
+    const [n]=waiting.splice(waiting.indexOf(next),1);
+    current=n;
+    show(n);
+    n.ends=t+n.duration;
+    timer=schedule(finish,n.duration);
+  }
+  // A new stage or a retry clears the strip; the level and resistance notices of the stage carry over (stageNotices). `between` runs after
+  // the strip is hidden and before the carried notices are queued again.
+  function clear(keepLevels=false,between=()=>{}) {
+    const carry=keepLevels ? stageNotices(waiting,current,now()) : [];
+    waiting.length=0;
+    hideCurrent();
+    between();
+    waiting.push(...carry);
+  }
+  return {enqueue,update,clear,get current() {return current;},get waiting() {return waiting;}};
+}

@@ -83,8 +83,8 @@ test('every late stage has a twist that tilts it against its opening: not its ow
 
 test('the words of the new rules and of the announcement', () => {
   assert.equal(OMENS.skyfog.name + ': ' + OMENS.skyfog.line, '하늘 안개: 날짐승 체력 +40%');
-  assert.equal(OMENS.ironsnow.name + ': ' + OMENS.ironsnow.line, '철갑 눈: 갑옷 동물 갑옷 +4 · 방어↓가 빛나요');
-  assert.equal(OMENS.swarmnight.name + ': ' + OMENS.swarmnight.line, '떼 지은 밤: 작은 무리가 단단해져요 · 범위 공격으로');
+  assert.equal(OMENS.ironsnow.name + ': ' + OMENS.ironsnow.line, '철갑 눈: 갑옷 동물 갑옷 +4 · 약한 공격은 더 막혀요');
+  assert.equal(OMENS.swarmnight.name + ': ' + OMENS.swarmnight.line, '떼 지은 밤: 작은 무리 체력 +35% · 범위 공격으로');
   assert.equal(OMENS.meltroad.name + ': ' + OMENS.meltroad.line, '녹는 길: 가만두면 체력이 차요 · 쉬지 말고 때려요');
   assert.equal(twistWords(twistOfStage(16)), '눈보라가 거세져요 · 하늘 안개: 날짐승 체력 +40%');
   for (const id of ['skyfog', 'ironsnow', 'swarmnight', 'meltroad']) assert.ok(OMENS[id].line.length <= 30, id + ' is one short line a chip');
@@ -169,16 +169,20 @@ test('철갑 눈: armoured animals (plates included) get 4 more armour from wave
   assert.ok(strike(c, a) < strike(calm, b));
 });
 
-test('떼 지은 밤: the swarm animals have 35% more health and the big ones 10% less from wave 4', () => {
+// 3.2.2 (audit D8): the big ones used to have 10% less, which took more health off the wave than the swarm's 35% put on; the words say the small ones harden, so only they do.
+test('떼 지은 밤: the swarm animals have 35% more health from wave 4 and the big ones keep theirs', () => {
   const stage = 20; // 마지막 겨울, then 떼 지은 밤 (the last winter changes no health)
   const ratio = (type, n = 4) => hpAt(stage, type, n) / hpAt(stage, type, n, plain(stage));
   assert.deepEqual([...SWARM_KIN], ['mouse', 'ant', 'soldierAnt']);
   for (const type of SWARM_KIN) assert.ok(Math.abs(ratio(type) - TILT.swarmHp) < 1e-9, type + ' ' + ratio(type));
-  for (const type of ['snail', 'beetle', 'hedgehog']) assert.ok(Math.abs(ratio(type) - TILT.bigHp) < 1e-9, type + ' ' + ratio(type));
+  assert.equal(TILT.bigHp, 1, 'the words promise no cut');
+  for (const type of ['snail', 'beetle', 'hedgehog']) assert.ok(Math.abs(ratio(type) - TILT.bigHp) < 1e-9 && ratio(type) === 1, type + ' ' + ratio(type));
   for (const type of ['weasel', 'raccoon', 'mole', 'crow', 'ladybug', 'glider']) assert.equal(ratio(type), 1, type + ' is neither');
   // The golden toad (an event animal of 120 health) is not a "big" one: it runs past the rule.
   assert.equal(ratio('toad'), 1, 'the golden toad is left alone');
   assert.equal(ratio('mouse', 3), 1, 'before the twist');
+  // So the rule only adds health: no animal of any wave of the stage's set has less than without it (the 3.2.0 rule took about 7% off waves 4-6).
+  for (const n of [4, 5, 6]) for (const g of WAVES[stage - 1][n - 1].groups) if (!ENEMIES[g.enemy].boss) assert.ok(ratio(g.enemy, n) >= 1, g.enemy + ' in wave ' + n);
   for (const boss of ['bear', 'kingbeetle']) assert.equal(hpAt(stage, boss, 6), hpAt(stage, boss, 6, plain(stage)), boss + ' stays outside');
   // The small bodies' health is capped by the story (storyHealth); the rule comes after the cap, so the cap does not eat it.
   const c = arena(stage), calm = arena(stage, { chapters: plain(stage) });

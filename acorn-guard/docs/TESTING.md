@@ -26,6 +26,7 @@ npx playwright install chromium     # 브라우저 검사 전에 한 번
 | `node tools/strategy-probe.mjs [--seeds=3] [--chapters=1-10] [--policies=a,b]` | 한 가지만 짓는 대조군(한 종류만·대포만·새총만·초소 하나·대장만), 갈래 하나씩, 초소 하나를 뺀 판, 엉뚱한 초소(`misplaced`)와 엉뚱한 터(`bad-sites`: 같은 초소를 같은 순서로 짓되 길을 가장 적게 덮는 터에)를 연속 판으로 돌려 어느 스테이지에서 지는지 센다. 대조군은 10스테이지까지 한 번은 져야 하고(PT-31) 보통 봇(`mixed`)은 지지 않아야 한다 | 없음 |
 | `node tools/slot-report.mjs [--chapters=1-20] [--profile=normal]` | 스테이지마다 보급 상자(떨어진·연·놓친 수, 등급, 그림, 도토리 상금, 끝의 버프)와 짝 시너지 넷이 더한 피해의 몫을 잰다 | 없음 |
 | `node tests/smoke.mjs` | 빌드한 게임(`dist/`): 봇 120초(콘솔 에러 없음, 웨이브가 나아가는지, 처치·초소가 생기는지), 시작 화면, 저장 후 이어 하기, 5장 연습 판 1분, 세로·가로 스크린샷(`tests/out/`) | 있음 |
+| `node tests/wallet-note.mjs` | (3.2.2, `smoke.mjs`도 부른다) 봇이 진짜로 별을 산 저장을 이어 하기로 불러와 여덟 화면 크기에서 "다시 모으는 중 N" 상자가 지갑 바로 아래에 있고 12px 이상 어두운 글씨이며 곳간 알약·레벨 칩·도구·지도 단추·버프 칩·예보 판에 가려지지도 겹치지도 않는지 본다. `AG_ORIGIN`으로 켜 둔 개발 서버를 가리킬 수 있다 | 있음 |
 | `node tools/shot-game.mjs` | 개발 서버로 띄워 봇 장면 스크린샷(`tools/out/game-*.png`) | 있음 |
 | `node tools/shot-art.mjs` | 모델 갤러리 스크린샷(`tools/out/art-*.png`) | 있음 |
 | `node scripts/make-og.mjs [--icons]` | 링크 미리보기 그림(`public/og.jpg`)과 아이콘 PNG를 굽는다 | 있음 |

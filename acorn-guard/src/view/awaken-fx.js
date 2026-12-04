@@ -12,6 +12,12 @@ const SHOWER_LIMIT = 16;
 const SCORCH = 0x1a110b, SCORCH_CORE = 0x2c1809, EMBER_GLOW = 0xff8a24, HOT_GLOW = 0xffb040;
 const COAL = 0xff7a1c, COAL_HOT = 0xffb83a, COAL_DEEP = 0xd9480e;
 const TONGUE_CORE = 0xffc94a, TONGUE_WHITE = 0xfff0b8, SPARK = [0xffd27a, 0xffb347, 0xffe9a6];
+// 3.2.3 바닥에 불 (the burning log's trail, sim fields of kind 'fire'): the same fire as the ember patch, drawn warmer and taller: a charred road
+// under red-orange tongues with a yellow core and a hot red glow, no coals (the patches are small and many). Its own budget: the trail is ten
+// patches of the same cast, so a rung that shows nine ember patches shows about as many of these.
+const ROAD_CHAR = 0x1b0e08, ROAD_HOT = 0x4a1a0c, FIRE_OUT = 0xff8e66, FIRE_CORE = 0xffd36a, FIRE_GLOW = 0xff5a22, FIRE_SPARK = [0xffb347, 0xff7a3a, 0xffe08a];
+const FIRE_PATCHES = [12, 8, 5];
+const FIRE_TONGUES = [6, 4, 3];
 // How many patches, tongues per patch (by awakening tier I and II) and burning bodies' flames one frame draws, on the full, the economy
 // (phone) and the crowded rungs of the graphics governor (view/tiers.js). The ground fields themselves are never capped here: the sim's.
 const PATCHES = [9, 5, 3];
@@ -53,7 +59,7 @@ export class AwakenFx {
     this.frame++;
     const embers = this.embers;
     embers.length = 0;
-    for (let i = 0; i < fields.length; i++) if (fields[i].kind === 'ember') embers.push(fields[i]);
+    for (let i = 0; i < fields.length; i++) if (fields[i].kind === 'ember' || fields[i].kind === 'fire') embers.push(fields[i]);
     if (!embers.length) return;
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
@@ -79,6 +85,8 @@ export class AwakenFx {
     let row = null;
     if (best !== null) {
       row = this.rowOf(best) ?? this.row(best);
+      // A trail's patches share one row: its number stands over the body that burned last.
+      if (best.kind === 'fire') { row.x = m.x; row.z = m.z; }
     } else {
       // The patch ended in the tick that burned this body (or a wave start emptied the fields): its row still takes the last of it.
       for (let i = 0; i < this.rows.length; i++) {
@@ -172,7 +180,7 @@ export class AwakenFx {
     this.clock += dt;
     const tier = fx.crowded ? 2 : fx.economy ? 1 : 0, calm = fx.feel.motion < 1;
     for (let i = 0; i < this.rows.length; i++) this.rows[i].alive = false;
-    let patches = 0;
+    let patches = 0, trail = 0;
     // The newest patches first: when there are more than the rung draws, the oldest (about to run out) go dark first.
     for (let i = fields.length - 1; i >= 0; i--) {
       const f = fields[i];
@@ -180,13 +188,21 @@ export class AwakenFx {
         const row = this.rowOf(f);
         if (row !== null) { row.alive = true; row.x = f.x; row.z = f.z; row.r = f.r; }
         if (patches < PATCHES[tier] && this.visible(f)) { patches++; this.ember(f, tier, calm); }
+      } else if (f.kind === 'fire') {
+        const row = this.rowOf(f);
+        if (row !== null) { row.alive = true; row.r = f.r; }
+        if (trail < FIRE_PATCHES[tier] && this.visible(f)) { trail++; this.trail(f, tier, calm); }
       } else if (f.kind === 'ice' && patches < PATCHES[tier] && this.visible(f)) { patches++; this.ice(f); }
     }
     if (this.embers.length && BODY_FLAMES[tier]) this.bodyFlames(list, BODY_FLAMES[tier], calm);
     this.flushBurn();
   }
   rowOf(f) {
-    for (let i = 0; i < this.rows.length; i++) if (this.rows[i].f === f) return this.rows[i];
+    // The patches of one trail share their cast's payload (and so one row).
+    for (let i = 0; i < this.rows.length; i++) {
+      const g = this.rows[i].f;
+      if (g === f || (f.kind === 'fire' && g?.kind === 'fire' && g.p === f.p)) return this.rows[i];
+    }
     return null;
   }
   // Is a sphere of radius r at (x, y, z) in the camera's view? (Always, before the first frame has a frustum.)
@@ -237,6 +253,36 @@ export class AwakenFx {
       const a = (k * 2.4 + f.x * 5) % 6.28, r = f.r * 0.85 * ((k * 0.37 + f.z) % 1);
       fx.particle('star', f.x + Math.cos(a) * r, y + 0.2, f.z + Math.sin(a) * r, 0.25 * Math.cos(k), 1.7 + 0.5 * heat, 0.25 * Math.sin(k),
         SPARK[k % 3], 0.1, 0.8, 0);
+    }
+  }
+  // One patch of the burning log's fire: char on the road, flame tongues standing round it and in it, a hot glow and a spark now and then.
+  trail(f, tier, calm) {
+    const { fx } = this, ground = this.terrain.height(f.x, f.z), y = ground + 0.05, k = this.step;
+    const fade = Math.min(1, f.t * 2);
+    let born = this.born.get(f);
+    if (born === undefined) {
+      this.born.set(f, born = this.clock);
+      fx.burst('smoke', f.x, ground + 0.3, f.z, 2, 0x2e1c14, 1);
+    }
+    const rise = Math.min(1, (this.clock - born) * 6) * fade, big = f.r > 1.4 ? 1 : 0;
+    fx.mark(f.x, y, f.z, f.r * 1.05, ROAD_CHAR, 0.78 * fade, 0);
+    fx.mark(f.x, y + 0.003, f.z, f.r * 0.62, ROAD_HOT, 0.55 * fade, 0);
+    fx.mark(f.x, y + 0.006, f.z, f.r * 0.85, FIRE_GLOW, 0.32 * fade * (calm ? 0.9 : 0.75 + 0.25 * Math.sin(k * 0.17 + f.x)), 0.4);
+    fx.glow(f.x, y + 0.25, f.z, f.r * 0.8, FIRE_GLOW, 0.3 * rise);
+    const n = FIRE_TONGUES[tier] + (tier === 0 ? big : 0);
+    for (let j = 0; j < n; j++) {
+      const ring = j === 0 ? 0.1 : 0.62, a = j * 2.39996 + f.z + (calm ? 0 : 0.14 * Math.sin(k * 0.025 + j));
+      const rr = f.r * ring * (0.92 + (calm ? 0 : 0.08 * Math.sin(k * 0.12 + j * 2.1)));
+      const lick = calm ? 0.7 : 0.5 + 0.5 * Math.abs(Math.sin(k * 0.21 + j * 1.7 + f.x));
+      const h = (1.05 + 1.0 * lick) * (1 + 0.35 * big) * rise, w = 0.38 + 0.08 * lick + 0.06 * big;
+      const x = f.x + Math.cos(a) * rr, z = f.z + Math.sin(a) * rr, lean = calm ? 0 : 0.2 * Math.sin(k * 0.1 + j * 1.5);
+      fx.flame(x, y, z, w, h, FIRE_OUT, lean, 0.1 * Math.cos(k * 0.08 + j), j * 1.7);
+      fx.flame(x, y, z, w * 0.55, h * 0.64, FIRE_CORE, lean, 0.1 * Math.cos(k * 0.08 + j), j * 1.7);
+    }
+    if (k % (tier ? 7 : 4) === 0 && fx.room(false) > 0 && rise > 0.5) {
+      const a = (k * 2.1 + f.x * 5) % 6.28, r = f.r * 0.8 * ((k * 0.31 + f.z) % 1);
+      fx.particle('star', f.x + Math.cos(a) * r, y + 0.25, f.z + Math.sin(a) * r, 0.3 * Math.cos(k), 2 + 0.6 * big, 0.3 * Math.sin(k),
+        FIRE_SPARK[k % 3], 0.11, 0.85, 0);
     }
   }
   // A body standing in a patch burns: a flame on its back and a spark now and then (the amber tint is Enemies' own, see `burning`).

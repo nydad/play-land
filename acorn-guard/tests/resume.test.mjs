@@ -66,8 +66,8 @@ test('the wallet rises from the first acorn collected, by the half the debt does
     if (sim.state.money>before && first===null) first=i*DT;
   }
   assert.notEqual(first,null,'the wallet grew');
-  // 3.2.0 stood at 0 for 20-80 s here; the first kill of the replay now pays.
-  assert.ok(first<45,'first growth at '+first);
+  // 3.2.0 stood at 0 for 20-80 s here; the first kill of the replay now pays (3.2.3: the hero's boomerang kills a moment later than his pinecone did: 45.3 s).
+  assert.ok(first<50,'first growth at '+first);
   assert.ok(sim.owed<debt);
 });
 

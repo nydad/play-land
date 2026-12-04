@@ -507,6 +507,7 @@ test('the first ember of a run is named once, in plain words, and the ability ro
 test('the ember tick plays a soft crackle, rate limited, not the poison drip', () => {
   assert.equal(typeof effects.crackle, 'function');
   const audio = readFileSync(new URL('../src/audio/index.js', import.meta.url), 'utf8');
-  assert.match(audio, /case 'dot': play\(e\.dtype === 'blast' \? 'crackle' : 'drip', e, 0\)/);
+  // 3.2.3: the burning log's fire (damage type fire) crackles like the ember.
+  assert.match(audio, /case 'dot': play\(e\.dtype === 'blast' \|\| e\.dtype === 'fire' \? 'crackle' : 'drip', e, 0\)/);
   assert.match(audio, /crackle: \[1, 0\.5\]/);
 });

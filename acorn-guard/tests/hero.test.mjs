@@ -13,7 +13,7 @@ import { waveHp } from '../src/sim/enemies.js';
 import { forest, group } from '../src/sim/_fixtures/forest.js';
 import { practiceSim } from '../src/game/practice.js';
 import { MAP } from '../src/data/map.js';
-import { position, routes } from '../src/sim/world.js';
+import { position, routes, sampleRoute } from '../src/sim/world.js';
 import { LogRollPlayback } from '../src/view/log-roll.js';
 import { effects } from '../src/audio/effects.js';
 import { stageLevelTarget } from '../tools/balance.mjs';
@@ -167,31 +167,47 @@ test('an early clear preserves its quiet countdown, card and call bonus across r
   assert.equal(sim.state.perks.pending,0);
 });
 
-test('a ready log previews the cast road and a roll completed between frames still travels to its burrow',()=>{
+test('a ready burning log previews the cast road and a roll completed between frames still travels the way it was fired',()=>{
   const sim=practiceSim(4,{seed:19}), s=sim.state, h=s.hero;
   if (s.phase==='chapterIntro') sim.cmd({type:'skipIntro'});
   assert.ok(sim.cmd({type:'ready'}).ok);
-  const path=MAP.paths.find(p=>s.openPaths.includes(p.id) && !p.air);
-  const [[x,z]]=path.points;
-  Object.assign(h,{x,z}); sim.step(DT);
-  const aim=h.logPreview;
-  assert.equal(aim.pathId,path.id);
-  assert.ok(sim.cmd({type:'logRoll'}).ok); assert.equal(h.logPreview,null);
-  sim.step(0.25);
-  const events=sim.drainEvents(), launch=events.find(e=>e.type==='logRoll'), end=events.find(e=>e.type==='logEnd');
-  assert.deepEqual([launch.pathId,launch.d],[aim.pathId,aim.at]);
-  assert.ok(end && !s.logs.length,'the sim finished the entire roll in one presented frame');
-  const playback=new LogRollPlayback(), route=routes(MAP).get(path.id), points=[], breaks=[];
-  playback.start(launch);
-  for (let i=0;i<12;i++) {
-    const visible=playback.frame([],0.1,log=>position(log,route,{segment:0}),log=>breaks.push([log.x,log.z]));
-    for (const log of visible) points.push([log.d,log.x,log.z]);
-  }
-  assert.ok(points.length>=5);
-  assert.deepEqual(points[0],[launch.d,launch.x,launch.z]);
-  for(let i=1;i<points.length;i++) assert.ok(points[i][0]<points[i-1][0]);
-  assert.deepEqual(points.at(-1),[0,end.x,end.z]);
-  assert.deepEqual(breaks,[[end.x,end.z]]);
+  const path=MAP.paths.find(p=>s.openPaths.includes(p.id) && !p.air), route=routes(MAP).get(path.id);
+  const spot=sampleRoute(route,25,{});
+  Object.assign(h,{x:spot.x,z:spot.z}); sim.step(DT);
+  // Only a full gauge previews the road (the button says so when the hero stands too far from one).
+  assert.equal(h.logPreview,null);
+  const fire=yaw=>{
+    Object.assign(h,{ult:1,ultReady:true,casting:0}); sim.step(DT);
+    const aim=h.logPreview;
+    assert.equal(aim.pathId,path.id);
+    assert.ok(sim.cmd({type:'ult',yaw}).ok); assert.equal(h.logPreview,null);
+    for (let i=0;i<300 && s.logs.length;i++) sim.step(DT); // the whole roll between two presented frames
+    const events=sim.drainEvents(), launch=events.find(e=>e.type==='logRoll'), end=events.find(e=>e.type==='logEnd');
+    assert.deepEqual([launch.pathId,launch.d],[aim.pathId,aim.at]);
+    assert.ok(end && !s.logs.length,'the sim finished the entire roll in one presented frame');
+    const playback=new LogRollPlayback(), points=[], breaks=[];
+    playback.start(launch);
+    for (let i=0;i<12;i++) {
+      const visible=playback.frame([],0.1,log=>position(log,route,{segment:0}),log=>breaks.push([log.x,log.z]));
+      for (const log of visible) points.push([log.d,log.x,log.z]);
+    }
+    assert.ok(points.length>=5);
+    assert.deepEqual(points[0],[launch.d,launch.x,launch.z]);
+    assert.deepEqual(points.at(-1),[end.d,end.x,end.z]);
+    assert.deepEqual(breaks,[[end.x,end.z]]);
+    return {launch,end,points};
+  };
+  // Facing against the march: toward the burrow, d falls (as the old log roll went).
+  const back=fire(spot.yaw+Math.PI);
+  assert.equal(back.launch.dir,-1);
+  for(let i=1;i<back.points.length;i++) assert.ok(back.points[i][0]<=back.points[i-1][0]);
+  assert.ok(back.end.d<back.launch.d-10);
+  for (let i=0;i<150;i++) sim.step(DT); // the bombardment falls and ends
+  // Facing with it: toward the barn, d grows.
+  const forward=fire(spot.yaw);
+  assert.equal(forward.launch.dir,1);
+  for(let i=1;i<forward.points.length;i++) assert.ok(forward.points[i][0]>=forward.points[i-1][0]);
+  assert.ok(forward.end.d>forward.launch.d+10);
 });
 
 test('the log rumble has a low rolling beat over its dust trail',()=>{
@@ -207,7 +223,8 @@ test('overlap and the last kill settle every earned level before victory, includ
   Object.assign(data.TUNING,{xpBase:ENEMIES.mouse.xp,xpGrowth:1,chapterHpMul:[0.001]});
   const sim=createSim({data,seed:19}),s=sim.state;
   sim.cmd({type:'skipIntro'});
-  Object.assign(s.hero,{x:-12,z:-7});
+  // (2 m from the burrow mouth: the boomerang hits a mouse that appears on top of the hero in the very tick it spawns, which would end the first wave before the second is called.)
+  Object.assign(s.hero,{x:-12,z:-5});
   for(let i=0;i<600 && s.phase!=='perk';i++) {
     sim.step(DT);
     if(s.wave.canCall) sim.cmd({type:'callWave'});

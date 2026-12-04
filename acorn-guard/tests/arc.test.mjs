@@ -214,7 +214,7 @@ test('녹는 길: an animal not hit for 2 s heals 1% of its health a second from
   const boss = mob(c, 'boar', 6); boss.hp = boss.maxHp * 0.5; boss.hitT = 99; walk(c, 3);
   assert.equal(boss.hp, boss.maxHp * 0.5);
   // A venom tick is not a hit (the red tier's rule): it does not hold the mending off.
-  assert.match(readFileSync(new URL('../src/sim/combat.js', import.meta.url), 'utf8'), /if \(p\.by==='dot'\) c\.events\.push/);
+  assert.match(readFileSync(new URL('../src/sim/combat.js', import.meta.url), 'utf8'), /if \(p\.by==='dot' \|\| p\.by==='fire'\) c\.events\.push/);
 });
 
 test('the rules do not touch the red tier\'s own heal and an omen-free stage reads nothing', () => {

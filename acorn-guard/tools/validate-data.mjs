@@ -16,7 +16,7 @@ import { TOWERS, levelCost, efficiencyTable, EFFICIENCY } from '../src/data/towe
 import * as copy from '../src/data/text.js';
 import { routes, coversLane, coverage, sharedRun, mergeAt, rankOpening, reachOf, measurePlacement } from '../src/sim/world.js';
 import { ENEMIES, TRANSFORMS } from '../src/data/enemies.js';
-import { FOOTPRINT, FEVER, HERO, WAVE, HIGH_GROUND, ULT, LOGROLL, PERK_RULE, SUPPLY, NOMINAL_ENEMY_RADIUS } from '../src/data/constants.js';
+import { FOOTPRINT, FEVER, HERO, WAVE, HIGH_GROUND, ULT, LOGROLL, FIRE, BOOMERANG, RALLY, PERK_RULE, SUPPLY, NOMINAL_ENEMY_RADIUS } from '../src/data/constants.js';
 import { PERK_STATS } from '../src/sim/perks.js';
 
 // Only the snapshot gate reconstructs opening boards; it never advances combat.
@@ -623,6 +623,12 @@ export function checkConstants() {
     errors.push('hero evolutions');
   if (LOGROLL && !(LOGROLL.evolvedStage===5 && LOGROLL.evolvedWidth>LOGROLL.width && LOGROLL.evolvedHits>LOGROLL.maxHits)) errors.push('evolved log roll');
   if (ULT && !(ULT.evolvedStage===6 && ULT.evolvedCount>ULT.count && ULT.evolvedSpread>ULT.spread && ULT.evolutionStages===4)) errors.push('evolved bombardment');
+  // 3.2.3: the burning log is one skill: its two halves' boss caps stay within the fifth the two skills took apart, its fire patches overlap along the road
+  // and grow at Lv29, the boomerang's damage table has an entry for every hero stage and never falls, and the horn's gauge has numbers to wait on.
+  if (ULT && LOGROLL && !(ULT.bossCap+LOGROLL.bossCap<=0.2+1e-9)) errors.push('burning log boss caps');
+  if (FIRE && !(FIRE.evolvedStage===6 && FIRE.evolvedRadius>FIRE.radius && FIRE.evolvedTime>FIRE.time && FIRE.spacing<=2*FIRE.radius && FIRE.pct>0 && FIRE.bossPct<FIRE.pct)) errors.push('burning log fire');
+  if (BOOMERANG && !(BOOMERANG.dmg.length===HERO.evolveAt.length+1 && BOOMERANG.dmg.every((n,i)=>n>0 && n<1 && (i===0 || n>=BOOMERANG.dmg[i-1])) && BOOMERANG.reach>HERO.range && BOOMERANG.maxHits>0)) errors.push('hero boomerang');
+  if (RALLY && !(RALLY.minCooldown<=RALLY.cooldown && RALLY.reach>0 && RALLY.minFoes>=1 && RALLY.evolvedTime>RALLY.time)) errors.push('rally horn');
   if (WAVE.retryGift.length!==AUTHORED_STAGES || !WAVE.retryGift.every(n=>Number.isInteger(n) && n>0)) errors.push('retry gifts');
   return errors;
 }

@@ -23,7 +23,7 @@ export const STORY = {
 export const LEADER_RULES = {
   roar: '함성: 같은 무리가 빨라요',
   roarToast: '대장이 살아 있으면 같은 무리가 빨라져요. 대장부터 잡아요!',
-  standToast: chapter => '대장이 마지막 힘으로 달려요! ' + (chapter >= SKILL_CHAPTER.logRoll ? '꿀단지와 통나무로 막아요' : '꿀단지로 막아요'),
+  standToast: chapter => '대장이 마지막 힘으로 달려요! ' + (chapter >= SKILL_CHAPTER.ult ? '꿀단지와 불 통나무로 막아요' : '꿀단지로 막아요'),
   brace: '준비!', run: '질주!',
   briefing: () => '대장 규칙 · 대장이 살아 있으면 같은 무리가 ' + percent(ROAR.mult - 1) + '% 빨라져요. 체력이 ' + percent(LAST_STAND.at) +
     '% 아래로 내려가면 ' + LAST_STAND.brace + '초 멈췄다가 ' + LAST_STAND.run + '초 동안 ' + LAST_STAND.mult + '배로 달려요(곰은 대신 화가 나요)',
@@ -74,8 +74,8 @@ export const SURPRISE = {
   ember: ['불씨 포탄: 내 박격포가 떨어뜨린 불이에요', '들어선 동물이 타요 · 내 초소와 대장은 안 다쳐요'],
 };
 export const SKILL_BRIEF = {
-  rally: r => `모든 초소가 ${r.time}초 동안 ${percent(r.rate)}% 빨리 쏘고, 멈춘 초소가 깨어나요`,
-  log: () => '길 옆에 서서 쓰면 통나무가 굴 쪽으로 굴러가며 걷는 적을 밀어내고 최대 체력의 '+percent(LOGROLL.pctHp)+'%를 깎아요 (보스는 '+percent(LOGROLL.bossPct)+'%)',
+  rally: r => `버튼이 없어요. 힘이 차고 적이 대장 가까이 오면 저절로 울려요: 모든 초소가 ${r.time}초 동안 ${percent(r.rate)}% 빨리 쏘고, 멈춘 초소가 깨어나요`,
+  fireLog: () => '길 옆에서 누르면 불 통나무가 대장이 보는 쪽 길로 굴러요. 걷는 적을 밀어내며 최대 체력의 '+percent(LOGROLL.pctHp)+'%를 깎고(보스는 '+percent(LOGROLL.bossPct)+'%), 길에 불을 남기고, 멈춘 곳에 도토리 폭격이 떨어져요',
 };
 
 export const ENEMY_INTRO = {
@@ -124,7 +124,7 @@ export const TIPS = [
   '세 단계까지 키운 초소는 두 갈래 중 하나를 골라요.',
   '저격 망루는 수에 제한이 없어요. 여러 길을 겨눌 자리를 골라요.',
   '5단계에 도달하면 강화 룰렛이 돌아요. 그 뒤로는 별을 살 때마다 돌아요.',
-  '수비대장은 달리면서도 가까운 적에게 솔방울을 던져요.',
+  '수비대장은 달리면서도 가까운 적에게 도토리 부메랑을 던져요. 나갈 때도 돌아올 때도 맞혀요.',
   '대장이 흙더미 곁에 가면 두더지가 놀라 고개를 내밀어요.',
   '두더지는 다 함께 숨었다가 다 함께 고개를 내밀어요. 그때 새총이 맞혀요.',
   '보스가 초소를 멈추거나 흙으로 덮어도 길에 깔린 낙엽 덫은 그대로 터져요.',
@@ -142,16 +142,16 @@ export const TIPS = [
   '준비가 끝났다면 다음 무리를 일찍 불러 보너스를 받아요.',
   '미니맵을 누르면 숲 전체와 대장 주변을 번갈아 볼 수 있어요.',
   '왕관 쓴 정예를 돌려보내면 도토리를 세 배 받아요.',
-  '솔방울 폭격은 대장 근처에 떨어져요. 먼저 북적이는 길로 달려가요.',
+  '불 통나무는 대장이 보는 쪽 길로 굴러가며 불을 남겨요. 북적이는 길 옆에서 써요.',
 ];
 
 export const HOWTO = [
-  { title: '움직이기', body: '화면을 누른 채 끌거나 방향키로 걸어요. 대장이 가까운 적에게 솔방울을 던져요.', icon: 'move' },
+  { title: '움직이기', body: '화면을 누른 채 끌거나 방향키로 걸어요. 대장이 가까운 적에게 도토리 부메랑을 던져요.', icon: 'move' },
   { title: '도토리 줍기', body: '떨어진 도토리 곁으로 가면 주머니에 쏙 들어와요. 도토리는 사라지지 않고 더미로 모여요.', icon: 'coin' },
   { title: '초소 세우기·키우기', body: '빈 터 옆에 서면 초소 카드가 떠요. 카드를 누르면 바로 지어져요. 자리를 뜨거나 강화하기 전에 다른 카드를 고르면 처음 낸 값을 돌려받고 새 초소 값만 내요. 초소 옆에서 강화(U)를 눌러 키워요.', icon: 'build' },
   { title: '갈래 고르기', body: '세 단계까지 키우면 초소 옆에서 갈래를 골라요. 다음 두 단계는 고른 모습으로 자라요. 첫 별은 5단계 강화보다 조금 비싸고, 다음 별부터 값이 더 올라요.', icon: 'branch' },
   { title: '숨은 적·나는 적·갑옷', body: '두더지는 다 함께 숨었다가 고개를 내밀어요. 낙엽 덫을 밟으면 퐁 튀어나와요. 날면 연발 새총으로 맞히고, 갑옷은 벌집 독으로 깎아요.', icon: 'target' },
-  { title: '응원·꿀단지·폭격', body: `대장이 곁에 있으면 초소가 빨라져요. 꿀단지(F)로 무리를 늦추고, 스테이지 ${SKILL_CHAPTER.ult}부터 힘이 차면 폭격을 눌러요.`, icon: 'ult' },
+  { title: '응원·꿀단지·불 통나무', body: `대장이 곁에 있으면 초소가 빨라져요. 꿀단지(F)로 무리를 늦추고, 스테이지 ${SKILL_CHAPTER.ult}부터 힘이 차면 길 옆에서 불 통나무(Space)를 굴려요. 응원 나팔은 버튼이 없고, 힘이 차면 저절로 울려요.`, icon: 'fireLog' },
 ];
 
 // 3.2.2 (audit D14) the 안내서's 겨울 규칙 page: what the winter and the late stages add, one entry each, written from the data so the words follow the numbers

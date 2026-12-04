@@ -494,7 +494,7 @@ test('depth 9 - widened boss abilities reach the lane and hero damage stays in l
   }
 });
 
-test('depth 10 - ult snapshots wave HP scaling and keeps the boss multiplier on impact',()=>{
+test('depth 10 - the burning log\'s bombardment snapshots wave HP scaling and keeps the boss multiplier on impact',()=>{
   const data=field([group('boar'),group('beetle')]);
   for (let id=2;id<=SKILL_CHAPTER.ult;id++) {
     data.CHAPTERS.push({...data.CHAPTERS[0],id,newPaths:[],unlock:[],newEnemies:[]});
@@ -507,9 +507,12 @@ test('depth 10 - ult snapshots wave HP scaling and keeps the boss multiplier on 
   data.TUNING.speedMul=[0,0,0];
   const sim=game(data,[],[],SKILL_CHAPTER.ult); cmd(sim,'ready'); ticks(sim,1);
   const s=sim.state, [boss,escort]=s.enemies;
-  Object.assign(s.hero,{x:0,z:-12,ult:1,ultReady:true});
-  cmd(sim,'ult'); ticks(sim,1);
-  const cone=s.projectiles.find(p=>p.kind==='ultCone');
+  // The hero stands on the road 14 m from the burrow (the log rolls back to it, where the animals stand still) and the acorns come down there.
+  Object.assign(s.hero,{x:14,z:-12,ult:1,ultReady:true});
+  cmd(sim,'ult',{yaw:-Math.PI/2}); // facing against the march (the road runs east)
+  let cone=null;
+  for (let i=0;i<300 && !cone;i++) { ticks(sim,1); cone=s.projectiles.find(p=>p.kind==='ultCone'); }
+  assert.ok(cone,'the acorns fall where the log stops');
   const scale=WAVE.growth**(s.wave.latest-1)*data.TUNING.chapterHpMul[s.chapter-1];
   const raw=(ULT.dmg+ULT.waveDmg*s.wave.latest)*scale;
   near(cone.payload.dmg,raw);

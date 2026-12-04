@@ -15,8 +15,8 @@ test('log aim keeps the first near-tied segment within reach', () => {
   const {reach}=LOGROLL, delta=0.5e-9;
   for (const first of [reach,reach+delta]) {
     const paths=routes({paths:[{id:'N',points:[[0,first],[10,first],[10,first-delta],[0,first-delta]]}]});
-    const hero={x:3,z:0};
-    previewLog({paths,s:{phase:'wave',chapter:4,openPaths:['N'],hero}});
+    const hero={x:3,z:0,ultReady:true};
+    previewLog({paths,s:{phase:'wave',chapter:3,openPaths:['N'],hero}});
     const later=paths.get('N').segments[2].start+7;
     assert.deepEqual(hero.logPreview,{pathId:'N',at:first===reach ? 3 : later,dist:reach});
   }

@@ -502,8 +502,8 @@ test('대장의 함성: it ends when the leader leaks, it counts the visiting le
 test('마지막 질주 and 대장의 함성 have their words, a sound, a colour that is never red, and the briefing line says the numbers', () => {
   assert.equal(LEADER_RULES.roar, '함성: 같은 무리가 빨라요');
   assert.equal(LEADER_RULES.roarToast, '대장이 살아 있으면 같은 무리가 빨라져요. 대장부터 잡아요!');
-  assert.equal(LEADER_RULES.standToast(4), '대장이 마지막 힘으로 달려요! 꿀단지와 통나무로 막아요');
-  assert.equal(LEADER_RULES.standToast(2), '대장이 마지막 힘으로 달려요! 꿀단지로 막아요', 'the log roll opens at stage 4');
+  assert.equal(LEADER_RULES.standToast(4), '대장이 마지막 힘으로 달려요! 꿀단지와 불 통나무로 막아요');
+  assert.equal(LEADER_RULES.standToast(2), '대장이 마지막 힘으로 달려요! 꿀단지로 막아요', 'the burning log opens at stage 3');
   assert.deepEqual([LEADER_RULES.brace, LEADER_RULES.run], ['준비!', '질주!']);
   assert.match(LEADER_RULES.briefing(), /12% 빨라져요.*30% 아래.*1초 멈췄다가 6초 동안 2\.2배/);
   // The sim says brace and sprint, the sound and the view know them (and the state of the bar follows the HUD record, the one thing not sent as an event).

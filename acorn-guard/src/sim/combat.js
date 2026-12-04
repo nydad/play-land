@@ -1,13 +1,13 @@
-import { DAMAGE, DIFFICULTY, DT, HERO, HONEY, MATCHUP, STATUS, SYNERGY, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP, SKILL_CHAPTER } from '../data/constants.js';
+import { BOOMERANG, DAMAGE, DIFFICULTY, DT, FIRE, HERO, HONEY, MATCHUP, STATUS, SYNERGY, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP, SKILL_CHAPTER } from '../data/constants.js';
 import { towerMemory } from './towers.js';
 import { addSlow, status, thresholds, waveHp, guardOf, darkened } from './enemies.js';
 import { omenFx } from './omen.js';
 import { AFFIXES } from '../data/omens.js';
 import { TIERS, ENEMIES, frostResistOf } from '../data/enemies.js';
-import { newId, bump, random, dist2, position, dec, nearestOnRoute } from './world.js';
+import { newId, bump, random, dist2, position, dec, nearestOnRoute, mix } from './world.js';
 import { stat } from './perks.js';
 import { matchupOf, huntable, preyMul } from './roles.js';
-import { abState, tickTimed, vitalShot, vitalLine, addEmber, spreadPoison, pierceLine, giantTrap, mineAgain, iceSheet, extraBeams } from './awaken.js';
+import { abState, tickTimed, vitalShot, vitalLine, addEmber, addFire, spreadPoison, pierceLine, giantTrap, mineAgain, iceSheet, extraBeams } from './awaken.js';
 
 export function charge(c,amount) {
   const h=c.s.hero;
@@ -158,7 +158,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     dmg=Math.min(dmg,cap);
   }
   e.hp=Math.max(0,e.hp-dmg);
-  if (p.by==='dot') c.events.push({type:'dot',id:e.id,dmg,dtype:p.dtype});
+  if (p.by==='dot' || p.by==='fire') c.events.push({type:'dot',id:e.id,dmg,dtype:p.dtype});
   else {
     e.hitT=0; e.hitX=e.x-x; e.hitZ=e.z-z;
     // syn: which pairing made this hit hit harder (the view colours its number): shock, shatter, sting or flip. 3.2.0: the sting and the flip
@@ -184,7 +184,8 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     }
   }
   c.s.stats.dmgDealt+=dmg; c.s.stats.chapterStats.dmgDealt+=dmg;
-  if (p.by!=='ult' && !c.s.hero.casting && (p.owner==='hero'||typeof p.owner==='number')) {
+  // 3.2.3: the burning log's own crush, fire and bombardment do not refill the gauge that fired them.
+  if (p.by!=='ult' && p.by!=='log' && p.by!=='fire' && !c.s.hero.casting && (p.owner==='hero'||typeof p.owner==='number')) {
     const cost=c.data.TUNING.ultCost;
     const chapterCost=Array.isArray(cost)?cost[c.s.chapter-1]:cost;
     charge(c,dmg*c.ultCharge/(chapterCost*c.s.wave.hpMul));
@@ -295,6 +296,47 @@ function impact(c,q,m) {
     for (let i=0;i<Math.min(p.pierce-1,candidates.length);i++) hit(c,candidates[i].other,p,m.sx,m.sz,1,true);
   }
 }
+// ---- 도토리 부메랑 (3.2.3): the hero's own throw ----
+// The way out is straight, along the line from the hero's hand to the animal it was thrown at (the line turns with that animal while it lives, so a
+// runner is still struck), `reach` m, slowing toward the turn. The way home is the same line bowed `bend` m to one side, so the two passes sweep two
+// lanes beside each other. The base of the loop slides from the throwing point to the hero's hand wherever he has run to.
+const smooth=u=>u*u*(3-2*u);
+function throwBoomerang(c,h,aim,p,stage,sd) {
+  const dx=aim.x-h.x, dz=aim.z-h.z, len=Math.hypot(dx,dz)||1, ux=dx/len, uz=dz/len;
+  const kind=stage>=5 ? 'boomerang3' : stage>=3 ? 'boomerang2' : 'boomerang';
+  const q={ id:newId(c),kind,x:h.x,y:0.85,z:h.z,vx:0,vy:0,vz:0,targetId:aim.id??null,owner:'hero',payload:p };
+  const m={ age:0,boom:true,ux,uz,sx:h.x,sz:h.z,sd,pass:0,hits:0,seen:new Set(),back:{...p,dmg:p.dmg*BOOMERANG.back} };
+  c.shotMem.set(q,m); c.s.projectiles.push(q);
+  c.events.push({type:'shot',owner:'hero',family:'hero',branchId:null,kind,x:q.x,y:q.y,z:q.z,tx:h.x+ux*BOOMERANG.reach,ty:0.85,tz:h.z+uz*BOOMERANG.reach,targetId:q.targetId});
+}
+// One tick of a boomerang: moves it along its loop and strikes every body it touches (once a pass, at most BOOMERANG.maxHits a pass). True when it is home.
+function flyBoomerang(c,q,m) {
+  const h=c.s.hero, u=Math.min(1,m.age/BOOMERANG.flight), turn=2*Math.PI*u, w=smooth(u);
+  const bx=m.sx+(h.x-m.sx)*w, bz=m.sz+(h.z-m.sz)*w;
+  if (m.pass===0) {
+    const e=c.enemyById.get(q.targetId);
+    if (e && e.hp>0) {
+      const dx=e.x-bx, dz=e.z-bz, len=Math.hypot(dx,dz);
+      if (len>0.5) { m.ux=dx/len; m.uz=dz/len; }
+    }
+    if (u>=0.5) { m.pass=1; m.hits=0; m.seen.clear(); q.payload=m.back; }
+  }
+  // (ux, uz) is the way out; (-uz, ux) its left.
+  const a=(1-Math.cos(turn))*0.5*BOOMERANG.reach, bow=m.pass===0 ? 0 : -BOOMERANG.bend*Math.sin(turn)*m.sd;
+  q.x=bx+m.ux*a-m.uz*bow;
+  q.z=bz+m.uz*a+m.ux*bow;
+  q.y=0.85+0.3*Math.sin(Math.PI*u);
+  if (u<1) {
+    const near=c.grid.near(q.x,q.z,BOOMERANG.width,c.area);
+    for (let i=0;i<near.length && m.hits<BOOMERANG.maxHits;i++) {
+      const e=near[i];
+      if (e.hp<=0 || e.high || e.blur || (e.hidden && !e.revealed) || m.seen.has(e.id)) continue;
+      m.seen.add(e.id); m.hits++;
+      hit(c,e,q.payload,q.x,q.z);
+    }
+  }
+  return u>=1;
+}
 export function projectiles(c) {
   const list=c.s.projectiles;
   let keep=0;
@@ -302,6 +344,12 @@ export function projectiles(c) {
     const q=list[i], m=c.shotMem.get(q); m.age+=DT;
     const ox=q.x,oy=q.y,oz=q.z;
     let arrived=false;
+    if (m.boom) {
+      arrived=flyBoomerang(c,q,m);
+      q.vx=(q.x-ox)/DT; q.vy=(q.y-oy)/DT; q.vz=(q.z-oz)/DT;
+      if (!arrived) list[keep++]=q;
+      continue;
+    }
     if (m.ballistic) {
       const f=Math.min(1,m.age/m.life);
       q.x=m.sx+(m.tx-m.sx)*f; q.z=m.sz+(m.tz-m.sz)*f;
@@ -422,15 +470,18 @@ export function act(c) {
     const e=select(c,h,HERO.range,'first',true);
     if (e) {
       const stage=h.stage??0, p=heroPayload(c);
+      p.dmg*=BOOMERANG.dmg[Math.min(stage,BOOMERANG.dmg.length-1)];
       p.stagger=stage>=1?HERO.staggerEvolved:HERO.stagger; p.staggerT=HERO.staggerTime;
       p.flinch=stage>=3?HERO.flinch:0;
       p.crit=random(c)<c.heroCrit;
-      launch(c,'pinecone',h,e,p,0.8); h.throwT=0;
-      // Evolution 2: a second animal in reach takes its own pinecone (own crit roll).
+      // The loop swings to a side that the tick decides (a hash, not the run's random stream); the second boomerang takes the other.
+      const sd=mix(c.s.run.seed,c.tick,0xb0e)<0.5 ? -1 : 1;
+      throwBoomerang(c,h,e,p,stage,sd); h.throwT=0;
+      // Evolution 2: a second animal in reach takes its own boomerang (own crit roll).
       const second=stage>=2 ? select(c,h,HERO.range,'first',true,0,false,[e.id]) : null;
-      if (second) launch(c,'pinecone',h,second,{...p,crit:random(c)<c.heroCrit},0.8);
+      if (second) throwBoomerang(c,h,second,{...p,crit:random(c)<c.heroCrit},stage,-sd);
       if (!h.moving) h.yaw=Math.atan2(e.x-h.x,e.z-h.z);
-      c.heroCooldown=Math.max(-DT,c.heroCooldown)+1/HERO.rate;
+      c.heroCooldown=Math.max(-DT,c.heroCooldown)+1/BOOMERANG.rate;
     } else c.heroCooldown=0;
   }
   const bossAlive=c.s.bosses.length>0, night=omenFx(c)?.range ?? 1;
@@ -602,15 +653,44 @@ export function dots(c) {
   }
 }
 const living = e => e.hp > 0;
-export function startUlt(c) {
+// 3.2.3 불 통나무 (the burning log): the old bombardment's button now fires one skill in two halves. A burning log rolls down the road nearest the
+// hero, the way he faces (his last step or throw; `cmd.yaw` names another, the bots use it), crushes what it rolls over (logs() below), lays
+// fire on the road (awaken.js addFire) and, where it stops, the acorns come down (startBarrage). The gauge is the bombardment's and empties at the
+// press; the skill is refused while the last log is still rolling or its acorns are still falling ('busy').
+export function startUlt(c,cmd) {
   const h=c.s.hero;
   if (!h.ultReady) return 'notReady';
-  const near=c.grid.near(h.x,h.z,ULT.range,c.neighbors);
-  let target=h,best=0;
-  for (const e of near) if (e.hp>0) {
+  if (h.casting>0 || c.s.logs.length) return 'busy';
+  if (cmd?.yaw!==undefined && !Number.isFinite(cmd.yaw)) return 'badArg';
+  const road=h.logPreview ?? roadBeside(c);
+  if (!road) return 'noRoad';
+  const route=c.paths.get(road.pathId), wide=logWide(c), reach=logReach(c);
+  const log={id:newId(c),pathId:road.pathId,d:road.at,end:0,dir:-1,x:0,z:0,yaw:0,wide,fire:true};
+  const mem={segment:0,hit:new Set(),road:logRoad(c,road.pathId),width:wide?LOGROLL.evolvedWidth:LOGROLL.width,hits:wide?LOGROLL.evolvedHits:LOGROLL.maxHits,
+    dmg:(LOGROLL.dmg+LOGROLL.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex))*c.s.wave.hpMul,laid:road.at,fire:firePayload(c)};
+  position(log,route,mem);
+  // The way he faces against the way the road marches (log.yaw): with the march the log rolls toward the barn, against it toward the burrow. A
+  // log that would run out of road at once rolls the other way.
+  const facing=cmd?.yaw ?? h.yaw;
+  log.dir=Math.cos(facing-log.yaw)>0 ? 1 : -1;
+  if (log.dir>0 ? route.length-road.at<3 : road.at<3) log.dir=-log.dir;
+  log.end=log.dir<0 ? Math.max(0,road.at-reach) : Math.min(route.length,road.at+reach);
+  (c.logMem??=new WeakMap()).set(log,mem);
+  c.s.logs.push(log);
+  h.ult=0; h.ultReady=false; h.logPreview=null;
+  layFire(c,log,mem);
+  c.emit('logRoll',{...log,length:Math.abs(log.d-log.end)});
+}
+// The bombardment, where the log stopped: on the stop itself, or, when animals stand within ULT.snap m of it, on the middle of the densest group
+// among them (the old bombardment's choice, ties: the lower id), so the acorns do not fall on an empty road beside a crowd.
+export function startBarrage(c,x,z) {
+  const h=c.s.hero;
+  let aim=null,best=0;
+  for (const e of c.grid.near(x,z,ULT.snap,c.neighbors)) if (e.hp>0) {
     const count=c.grid.count(e.x,e.z,ULT.splash,living);
-    if (count>best || (count===best && e.id<target.id)) { best=count; target=e; }
+    if (count>best || (count===best && aim && e.id<aim.id)) { best=count; aim=e; }
   }
+  if (aim) { x=aim.x; z=aim.z; }
   const baseDamage=ULT.dmg+ULT.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex);
   // 3.2.0 Lv29 (hero stage 6): more acorns over a wider patch for the same total damage (constants.js ULT); the hit's own +12% a stage stops at stage 4.
   const grand=(h.stage??0)>=ULT.evolvedStage, count=grand ? ULT.evolvedCount : ULT.count, spread=grand ? ULT.evolvedSpread : ULT.spread;
@@ -618,9 +698,9 @@ export function startUlt(c) {
   const per=baseDamage*c.s.wave.hpMul*(1+ULT.evolutionDmg*Math.min(h.stage??0,ULT.evolutionStages)), dmg=grand ? per*ULT.count/count : per;
   c.castSeq=(c.castSeq??0)+1; c.prevUltLedger=c.ultLedger??null;
   c.ultLedger={castId:c.castSeq,dealt:new Map(),remaining:ULT.count*per};
-  c.cast={id:c.castSeq,x:target.x,z:target.z,fired:0,crateCharge:0,dmg,count,spread};
-  h.casting=ULT.duration; h.ult=0; h.ultReady=false;
-  c.emit('ult',{x:target.x,z:target.z,r:ULT.splash});
+  c.cast={id:c.castSeq,x,z,fired:0,crateCharge:0,dmg,count,spread};
+  h.casting=ULT.duration;
+  c.emit('ult',{x,z,r:ULT.splash});
 }
 export function finishCast(c) {
   c.s.hero.casting=0;
@@ -683,8 +763,9 @@ function honeyCenter(c,targetId) {
 // v2.1 log roll. The nearest ground road within LOGROLL.reach of the hero, and where on it the hero stands. v2.2: where
 // roads have merged, the nearest point lies on each of them; the log takes the one with the most animals on the stretch
 // it will roll back over (ties: the open-road order), so it goes up the branch they come down.
-// The length grows by a metre at each of the first four evolutions (3.2.0: no further; Lv25 widens the log instead).
-const logReach=c=>LOGROLL.length+Math.min(c.s.hero.stage??0,LOGROLL.lengthStages)*LOGROLL.evolutionLength;
+// The length grows by a metre at each of the first four evolutions (3.2.0: no further; Lv25 widens the log instead), and 3.2.3 Lv29 lays the fire
+// FIRE.evolvedLength m further.
+const logReach=c=>LOGROLL.length+Math.min(c.s.hero.stage??0,LOGROLL.lengthStages)*LOGROLL.evolutionLength+((c.s.hero.stage??0)>=FIRE.evolvedStage ? FIRE.evolvedLength : 0);
 const logWide=c=>(c.s.hero.stage??0)>=LOGROLL.evolvedStage;
 const logAimRange={reach:LOGROLL.reach,tie:1e-9};
 function roadBeside(c) {
@@ -728,7 +809,7 @@ function onRoad(e,way,{route,shared}) {
 // per second, or immediately when the hero has moved a meaningful distance.
 export function previewLog(c) {
   const {hero:h,phase,chapter}=c.s;
-  if (chapter<SKILL_CHAPTER.logRoll || h.logCd || (phase!=='wave' && phase!=='countdown')) {
+  if (chapter<SKILL_CHAPTER.ult || !h.ultReady || (phase!=='wave' && phase!=='countdown')) {
     h.logPreview=null; c.logAim=null; return;
   }
   const aim=c.logAim;
@@ -736,44 +817,46 @@ export function previewLog(c) {
   h.logPreview=roadBeside(c);
   c.logAim={x:h.x,z:h.z,ticks:Math.ceil(.1/DT)};
 }
-export function startLogRoll(c) {
-  const h=c.s.hero;
-  if (h.logCd>1e-9) return 'cooldown';
-  const road=h.logPreview ?? roadBeside(c);
-  if (!road) return 'noRoad';
-  const wide=logWide(c);
-  const log={id:newId(c),pathId:road.pathId,d:road.at,end:Math.max(0,road.at-logReach(c)),x:0,z:0,yaw:0,wide};
-  const mem={segment:0,hit:new Set(),road:logRoad(c,road.pathId),width:wide?LOGROLL.evolvedWidth:LOGROLL.width,hits:wide?LOGROLL.evolvedHits:LOGROLL.maxHits,
-    dmg:(LOGROLL.dmg+LOGROLL.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex))*c.s.wave.hpMul};
-  position(log,mem.road.route,mem);
-  (c.logMem??=new WeakMap()).set(log,mem);
-  c.s.logs.push(log);
-  h.logCd=h.logCdMax=LOGROLL.cooldown; h.logPreview=null;
-  c.emit('logRoll',{...log,length:log.d-log.end});
+// The fire the log leaves (awaken.js addFire): one patch where it was set down, then one every FIRE.spacing m of its run, and one where it stops. Lv29
+// (hero stage 6) lays wider, longer-lasting patches.
+const fireRadius=c=>(c.s.hero.stage??0)>=FIRE.evolvedStage ? FIRE.evolvedRadius : FIRE.radius;
+const fireTime=c=>(c.s.hero.stage??0)>=FIRE.evolvedStage ? FIRE.evolvedTime : FIRE.time;
+function firePayload(c) { return payload(c,'hero','hero',null,0,'fire',false,'fire'); }
+function layFire(c,log,mem) {
+  mem.laid=log.d;
+  addFire(c,log.x,log.z,mem.fire,fireRadius(c),fireTime(c),mem.dmg*FIRE.flat*FIRE.period);
 }
-// The log rolls against the animals' march; whoever it reaches is crushed once and thrown back.
+// The log rolls with or against the animals' march; whoever it reaches is crushed once and thrown back. Where it stops the acorns come down.
 export function logs(c) {
   const s=c.s,list=s.logs;
   if (!list?.length) return;
   let keep=0;
   for (const log of list) {
     const mem=c.logMem.get(log), from=log.d;
-    log.d=Math.max(log.end,log.d-LOGROLL.speed*DT);
+    log.d=log.dir<0 ? Math.max(log.end,log.d-LOGROLL.speed*DT) : Math.min(log.end,log.d+LOGROLL.speed*DT);
     position(log,mem.road.route,mem);
+    const lo=Math.min(from,log.d)-mem.width, hi=Math.max(from,log.d)+mem.width;
     for (const e of c.s.enemies) {
       if (mem.hit.size>=mem.hits) break;
       if (e.hp<=0 || e.flying || (e.hidden && !e.revealed) || mem.hit.has(e.id)) continue;
       // v2.2: on a merged stretch it crushes the animals of every road that walks it.
       const d=onRoad(e,c.mob.get(e).route.length-e.d,mem.road);
-      if (d===null || d<log.d-mem.width || d>from+mem.width) continue;
+      if (d===null || d<lo || d>hi) continue;
       mem.hit.add(e.id);
       const share=e.maxHp*(e.boss?LOGROLL.bossPct:LOGROLL.pctHp);
       const p=payload(c,'hero','hero',null,Math.max(mem.dmg*(e.boss?LOGROLL.bossDamage:1),share),'crush',false,'log');
       p.knock=LOGROLL.knock; p.contact={logId:log.id,contactD:log.d};
       hit(c,e,p,log.x,log.z);
     }
-    if (mem.hit.size<mem.hits && log.d>log.end+1e-9) list[keep++]=log;
-    else c.emit('logEnd',{id:log.id,d:log.d,x:log.x,z:log.z});
+    if (mem.hit.size<mem.hits && log.d!==log.end) {
+      // (not within half a spacing of its end: the patch where it stops comes next)
+      if (Math.abs(log.d-mem.laid)>=FIRE.spacing-1e-9 && Math.abs(log.d-log.end)>FIRE.spacing/2) layFire(c,log,mem);
+      list[keep++]=log;
+    } else {
+      layFire(c,log,mem);
+      c.emit('logEnd',{id:log.id,d:log.d,x:log.x,z:log.z});
+      startBarrage(c,log.x,log.z);
+    }
   }
   list.length=keep;
 }
@@ -782,13 +865,24 @@ function rallyTime(c) { return ((c.s.hero.stage??0)>=3?RALLY.evolvedTime:RALLY.t
 export function rallyCooldown(c) { return Math.max(RALLY.minCooldown,RALLY.cooldown*(c.rallyCd??1)); }
 export function startRally(c) {
   const h=c.s.hero;
-  if (h.rallyCd>1e-9) return 'cooldown';
   h.rallyT=rallyTime(c); h.rallyCd=h.rallyCdMax=rallyCooldown(c);
   let woke=0;
   for (const t of c.s.towers) if (t.stunned || t.disabled) {
     t.stunned=t.disabled=0; t.wakeDwell=0; woke++; c.emit('wake',{towerId:t.id,what:'rally'});
   }
   c.emit('rally',{time:h.rallyT,woke});
+}
+// 3.2.3 the horn has no button: every tenth tick, once its gauge is full and a wave is running, it sounds by itself when RALLY.minFoes animals (or a
+// leader) are within RALLY.reach m of the hero (a toad does not count: it is no threat).
+export function autoRally(c) {
+  const h=c.s.hero;
+  if (c.s.chapter<SKILL_CHAPTER.rally || h.rallyCd>1e-9 || h.rallyT>0 || c.s.phase!=='wave' || c.tick%10!==0) return;
+  let foes=0, leader=false;
+  for (const e of c.grid.near(h.x,h.z,RALLY.reach,c.neighbors)) {
+    if (e.hp<=0 || e.type==='toad') continue;
+    foes++; leader||=e.boss;
+  }
+  if (foes>=RALLY.minFoes || leader) startRally(c);
 }
 export function startHoney(c,cmd) {
   const h=c.s.hero;

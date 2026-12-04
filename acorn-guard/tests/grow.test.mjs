@@ -5,10 +5,11 @@ import { mix } from '../src/sim/world.js';
 import { practiceSim } from '../src/game/practice.js';
 import { createBot } from '../src/sim/bot.js';
 import { refresh, stat, topFamilies, keystoneFits, perkCatalog, xpNext } from '../src/sim/perks.js';
-import { heroDamage, startUlt } from '../src/sim/combat.js';
+import { heroDamage, startBarrage } from '../src/sim/combat.js';
+import { MAP } from '../src/data/map.js';
 import { PERKS } from '../src/data/perks.js';
 import { CHAPTERS } from '../src/data/chapters.js';
-import { HERO, LOGROLL, ULT, ENDLESS, PERK_RULE, SUPPLY, DT } from '../src/data/constants.js';
+import { FIRE, HERO, LOGROLL, ULT, ENDLESS, PERK_RULE, SUPPLY, DT } from '../src/data/constants.js';
 import { ACTS, AUTHORED_STAGES, STORY_STAGES, actOf, actTitle, isLate } from '../src/data/late.js';
 import { LATE } from '../src/data/late.js';
 import { ENEMIES } from '../src/data/enemies.js';
@@ -307,7 +308,8 @@ test('hero evolutions at Lv25 and Lv29 are a pure function of the level, with no
   // The two new gains.
   assert.ok(LOGROLL.evolvedWidth>LOGROLL.width && LOGROLL.evolvedHits>LOGROLL.maxHits);
   assert.ok(ULT.evolvedCount>ULT.count && ULT.evolvedSpread>ULT.spread);
-  // A level that lands says what it gives: the wider log at Lv25, the bigger bombardment at Lv29.
+  // A level that lands says what it gives: the wider log at Lv25, the longer-burning fire (and the bigger bombardment) at Lv29.
+  assert.ok(FIRE.evolvedTime>FIRE.time && FIRE.evolvedRadius>FIRE.radius && FIRE.evolvedLength>0);
   const base=practiceSim(9,{seed:2}).save();
   const climb=(from,to)=>{
     const save=structuredClone(base);
@@ -326,7 +328,7 @@ test('hero evolutions at Lv25 and Lv29 are a pure function of the level, with no
   assert.deepEqual(events.find(e=>e.type==='levelUp'),{type:'levelUp',level:25,improvement:{stat:'log',from:LOGROLL.width*2,to:LOGROLL.evolvedWidth*2}});
   assert.deepEqual(events.find(e=>e.type==='heroEvolve'),{type:'heroEvolve',stage:5});
   ({events}=climb(28,29));
-  assert.deepEqual(events.find(e=>e.type==='levelUp'),{type:'levelUp',level:29,improvement:{stat:'ult',from:ULT.count,to:ULT.evolvedCount}});
+  assert.deepEqual(events.find(e=>e.type==='levelUp'),{type:'levelUp',level:29,improvement:{stat:'fire',from:FIRE.time,to:FIRE.evolvedTime}});
   assert.deepEqual(events.find(e=>e.type==='heroEvolve'),{type:'heroEvolve',stage:6});
   ({events}=climb(25,26));
   assert.equal(events.find(e=>e.type==='levelUp').improvement.stat,'aura');
@@ -364,11 +366,14 @@ test('the bombardment of a Lv29 hero drops more acorns over a wider patch for th
     const sim=createSim({save}), s=sim.state;
     sim.cmd({type:'skipIntro'}); sim.cmd({type:'callWave'});
     for (let i=0;i<60*14;i++) sim.step(DT);
-    assert.ok(s.hero.ultReady,'the barrage is ready');
+    assert.ok(s.hero.ultReady,'the gauge is full');
     sim.drainEvents();
     const shells=new Map();
+    // The hero stands on a road; the log rolls, and where it stops the acorns come down.
+    const [[x,z]]=MAP.paths.find(p=>s.openPaths.includes(p.id) && !p.air).points;
+    Object.assign(s.hero,{x,z});
     assert.deepEqual(sim.cmd({type:'ult'}),{ok:true});
-    for (let i=0;i<Math.ceil(ULT.duration/DT)+5;i++) {
+    for (let i=0;i<Math.ceil((30/LOGROLL.speed+ULT.duration)/DT)+10;i++) {
       sim.step(DT);
       for (const p of s.projectiles) if (p.kind==='ultCone' && !shells.has(p.id)) shells.set(p.id,{dmg:p.payload.dmg});
     }
@@ -410,7 +415,7 @@ test('a stage 1-8 or Lv<29 bombardment keeps 3.1.9\'s exact per-acorn damage and
   const hero={ultReady:true,x:0,z:0,stage:0,casting:0,ult:1};
   for (const stage of [0,1,2,3,4,5]) for (const latest of [1,7,16,33,40]) for (const hpMul of [1,1.37,2.718281828,3.3,0.9,5.07,9.123456789]) {
     const c={s:{hero:{...hero,stage},wave:{latest,hpMul}},grid:{near:()=>[],count:()=>0},neighbors:[],emit(){},castSeq:0};
-    assert.equal(startUlt(c),undefined);
+    startBarrage(c,0,0);
     // 3.1.9: dmg=baseDamage*hpMul*(1+evolutionDmg*stage); remaining=ULT.count*dmg (a stage past the fourth adds no more).
     const base=ULT.dmg+ULT.waveDmg*Math.min(latest,ENDLESS.maxRewardIndex);
     const old=base*hpMul*(1+ULT.evolutionDmg*Math.min(stage,ULT.evolutionStages));
@@ -420,7 +425,7 @@ test('a stage 1-8 or Lv<29 bombardment keeps 3.1.9\'s exact per-acorn damage and
   }
   // Lv29 (hero stage 6) splits the same total over more acorns.
   const c={s:{hero:{...hero,stage:6},wave:{latest:16,hpMul:1.37}},grid:{near:()=>[],count:()=>0},neighbors:[],emit(){},castSeq:0};
-  startUlt(c);
+  startBarrage(c,0,0);
   const per=(ULT.dmg+ULT.waveDmg*16)*1.37*(1+ULT.evolutionDmg*ULT.evolutionStages);
   near(c.cast.dmg*ULT.evolvedCount,per*ULT.count,1e-9);
   assert.equal(c.cast.count,ULT.evolvedCount);

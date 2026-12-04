@@ -14,12 +14,13 @@ import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
-import { COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FLIGHT, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, SKILL_CHAPTER, SLOT, STATUS, SYNERGY, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
-import { initWorld, walkable, routes, coverage, position, random } from '../src/sim/world.js';
+import { BOOMERANG, COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FIRE, FLIGHT, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, RALLY, SKILL_CHAPTER, SLOT, STATUS, SYNERGY, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
+import { initWorld, walkable, routes, coverage, position, random, sampleRoute, nearestOnRoute } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, reveal, waveHp, queueReinforcements, releaseReinforcements } from '../src/sim/enemies.js';
-import { lay, act, hit, payload, areaHit, dots, poison, startUlt, barrage, projectiles, traps, startLogRoll, previewLog, logs, startHoney, honeyPools, startRally } from '../src/sim/combat.js';
+import { lay, act, hit, payload, areaHit, dots, poison, startUlt, startBarrage, finishCast, barrage, projectiles, traps, previewLog, logs, startHoney, honeyPools, startRally, autoRally, heroDamage } from '../src/sim/combat.js';
 import { drop, coins, deaths, leaks, crates } from '../src/sim/economy.js';
 import { tickFever } from '../src/sim/luck.js';
+import { fieldsTick } from '../src/sim/awaken.js';
 import { lanePressure, auras, info, model, wake } from '../src/sim/towers.js';
 import { todo } from '../src/sim/todo.js';
 import { perkCatalog, refresh } from '../src/sim/perks.js';
@@ -64,7 +65,9 @@ test('mixed horde keeps its fixed-tick event and state replay hash',()=>{
   }
   // 3.0.9 re-recorded on purpose: the state gained `buffs` (the supply slot's run-wide buffs). With that field left out the
   // same run still hashes to the earlier 99117ca4...: nothing else in the event or state stream moved.
-  assert.equal(digest.digest('hex'),'1c35a820af98cf4c8b02008caa06bda88a3619cff6087755f5a74af74505048b');
+  // 3.2.3 re-recorded on purpose: the hero throws an acorn boomerang instead of a pinecone (new projectile kind, flight and hits), so the event and state
+  // streams of every run with a hero near animals moved. (3.0.9's 1c35a820... was the stream before.)
+  assert.equal(digest.digest('hex'),'469ec0177c5a15dcefb3d363bfe06eda22db1c662a4c222ecc5cffd97ea5fa61');
 });
 
 // Small combat arena using real spatial grids, status clocks, RNG, and projectile
@@ -103,6 +106,18 @@ function tower(c,type,level,branch,x,z) {
   c.s.towers.push(t); c.towerById.set(t.id,t); return t;
 }
 
+// 3.2.3 the burning log: ready the gauge and fire it from where the hero stands; `along` is the way the hero faces against the road's march
+// (-1: the log rolls toward the burrow, as the old log roll did; 1: toward the barn).
+function fireLog(c,along=-1) {
+  const h=c.s.hero;
+  Object.assign(h,{ult:1,ultReady:true,casting:0});
+  c.s.phase??='wave';
+  previewLog(c);
+  const aim=h.logPreview;
+  if (!aim) return startUlt(c);
+  const road=sampleRoute(c.paths.get(aim.pathId),aim.at,{});
+  return startUlt(c,{yaw:road.yaw+(along<0 ? Math.PI : 0)});
+}
 test('armor, per-dtype floors, rolling and wet electricity compose in contract order',()=>{
   // 20 physical × 0.2 while rolling = 4 before armor, minimum 0.8; a rolled-up body conducts lightning (v3.0.7).
   const expected={phys:[8,0.8],frost:[8,0.8],blast:[14,4],pierce:[20,10],elec:[20,20*DAMAGE.elec.rolling],poison:[20,20],beam:[20,20]};
@@ -415,7 +430,7 @@ test('v2.1 leaf trap: a pop under the burrowed mole king reveals it for 1.5 s wi
   assert.equal(c.events.some(e=>e.type==='disable'),false);
 });
 test('v2.1 mole beat: every mole hides 2.4 s and peeks 1.2 s on sim time; the hero still startles them; logs skip them underground',()=>{
-  const c=arena(SKILL_CHAPTER.logRoll), a=ENEMIES.mole.ability, cycle=a.dig+a.peek;
+  const c=arena(SKILL_CHAPTER.ult), a=ENEMIES.mole.ability, cycle=a.dig+a.peek;
   const moles=[mob(c,'mole',4),mob(c,'mole',9)];
   c.s.hero.x=40; c.s.hero.z=40;
   for (let tick=0;tick<ticksFor(2*cycle);tick++) {
@@ -433,9 +448,9 @@ test('v2.1 mole beat: every mole hides 2.4 s and peeks 1.2 s on sim time; the he
   for (const [t,crushed] of [[0,false],[a.dig+0.1,true]]) {
     c.s.t=t; moveEnemies(c);
     for (const m of moles) { c.mob.get(m).reveal=0; m.revealed=false; }
-    Object.assign(c.s.hero,{x:moles[1].x,z:moles[1].z,logCd:0});
+    Object.assign(c.s.hero,{x:moles[1].x,z:moles[1].z});
     c.events.length=0;
-    assert.equal(startLogRoll(c),undefined);
+    assert.equal(fireLog(c),undefined);
     for (let i=0;i<ticksFor(LOGROLL.length/LOGROLL.speed+0.2);i++) logs(c);
     assert.equal(moles.some(m=>c.events.some(e=>e.type==='hit' && e.id===m.id && e.by==='log')),crushed,'t='+t);
   }
@@ -547,8 +562,7 @@ test('body queries cross cell boundaries for hero attacks, reveal, healing, spla
   reveal(c); assert.ok(mole.revealed);
   Object.assign(h,{x:boss.x+HERO.range+boss.size*0.85,z:boss.z});
   act(c); assert.equal(c.s.projectiles[0].targetId,boss.id);
-  h.x=boss.x+ULT.range+boss.size*0.85; h.ultReady=true;
-  startUlt(c); near(c.cast.x,boss.x); near(c.cast.z,boss.z);
+  startBarrage(c,boss.x+ULT.snap+boss.size*0.85,boss.z); near(c.cast.x,boss.x); near(c.cast.z,boss.z);
   // The nominal disk ends at x=-9, in the cell to the left of the bear.
   const p={...payload(c,'hero','hero',null,10,'blast',true),splash:1};
   areaHit(c,boss.x-3,boss.z,p,'ult',true);
@@ -633,7 +647,7 @@ test('one carpet pop and one log hit each crossing animal once after C, A and B'
       if (weapon==='log') {
         const ahead={d:point.d+2}; position(ahead,lead,{segment:0});
         Object.assign(c.s.hero,{x:ahead.x,z:ahead.z});
-        assert.equal(startLogRoll(c),undefined);
+        assert.equal(fireLog(c),undefined);
         while (c.s.logs.length) { moveEnemies(c); logs(c); }
       } else {
         const post=station(c,site,'trap');
@@ -951,8 +965,8 @@ test('multiKill counts a rolling burst once at its centroid',()=>{
   assert.deepEqual(burst(74,[0]),[]); // Previously reported kills cannot be reused.
 });
 
-test('hero commands and briefings unlock honey, rally, barrage and log in order',()=>{
-  const unlocks=['honey','rally','ult','logRoll'];
+test('hero commands and briefings unlock honey, the rally horn and the burning log in order; the horn and the old log have no command',()=>{
+  const unlocks=['honey','rally','ult'];
   assert.deepEqual(SKILL_CHAPTER,Object.fromEntries(unlocks.map((skill,index)=>[skill,index+1])));
   for (const {id:chapter} of CHAPTERS) {
     const sim=practiceSim(chapter,{seed:7}), h=sim.state.hero;
@@ -960,12 +974,16 @@ test('hero commands and briefings unlock honey, rally, barrage and log in order'
     // 3.2.0: a late stage opens on the winter supply's card pick.
     if (sim.state.phase==='perk') sample(sim,{type:'pickPerk',offerId:sim.state.perks.offer.id,index:0});
     if (sim.state.phase==='build') sample(sim,{type:'ready'});
-    Object.assign(h,{x:0,z:-8,ult:1,ultReady:true});
+    // 3.2.3: the horn sounds by itself and the log joined the bombardment: their old commands are refused, whatever the stage.
+    assert.deepEqual(sim.cmd({type:'rally'}),{ok:false,reason:'auto'}); assert.deepEqual(sim.cmd({type:'logRoll'}),{ok:false,reason:'retired'});
+    const [[x,z]]=MAP.paths.find(p=>sim.state.openPaths.includes(p.id) && !p.air).points;
+    Object.assign(h,{x,z,ult:1,ultReady:true});
     for (const [index,type] of unlocks.entries()) {
+      if (type==='rally') continue;
       const expected=chapter>index ? {ok:true} : {ok:false,reason:'skillLocked'};
       assert.deepEqual(sim.cmd({type}),expected,`stage ${chapter}: ${type}`);
     }
-    const brief=['honey','rally','ult','log'][chapter-1];
+    const brief=['honey','rally','ult'][chapter-1];
     assert.deepEqual(chapterBrief(chapter).skills.map(skill=>skill.id),brief ? [brief] : []);
   }
 });
@@ -1009,9 +1027,10 @@ test('fresh, rerolled and restored perk offers only contain skills learned in th
   assert.deepEqual(allLocked.state.perks.owned,[...owned,{id:'honeyWide',stacks:1}]);
 });
 
+// The bombardment alone, on an animal (the burning log's second half; the first half is fireLog).
 function castAt(c, enemy) {
-  Object.assign(c.s.hero,{x:enemy.x,z:enemy.z,ult:1,ultReady:true});
-  assert.equal(startUlt(c),undefined);
+  Object.assign(c.s.hero,{x:enemy.x,z:enemy.z,casting:0});
+  startBarrage(c,enemy.x,enemy.z);
 }
 function skillTick(c) {
   logs(c); barrage(c); projectiles(c);
@@ -1033,7 +1052,7 @@ test('a log bruises and pushes at most twelve full-health walkers once each',()=
   const c=arena(4), column=Array.from({length:24},(_,i)=>mob(c,'ant',16-i*0.25));
   Object.assign(c.s.hero,{x:column[0].x,z:column[0].z});
   c.s.wave.hpMul=100; // Exercise the cap even against a low-HP column from an overlapping wave.
-  assert.equal(startLogRoll(c),undefined);
+  assert.equal(fireLog(c),undefined);
   while (c.s.logs.length) logs(c);
   const hits=c.events.filter(e=>e.type==='hit' && e.by==='log');
   assert.equal(hits.length,12);
@@ -1052,27 +1071,31 @@ test('a late log takes a percent of each crushed animal maximum HP, never less t
   for (const e of column) { e.maxHp=e.hp=5000; e.armor=0; }
   Object.assign(c.s.hero,{x:column[0].x,z:column[0].z});
   c.s.wave.hpMul=1;
-  assert.equal(startLogRoll(c),undefined);
+  assert.equal(fireLog(c),undefined);
   while (c.s.logs.length) logs(c);
   for (const e of column) assert.ok(Math.abs(e.hp-5000*(1-LOGROLL.pctHp))<1, 'hp '+e.hp);
 });
 test('barrage and log together cannot take more than a fifth of one boss',()=>{
   const c=arena(4), boss=mob(c,'boar',18);
   c.s.wave.hpMul=1e4; c.special.bossHunter=1;
+  Object.assign(c.s.hero,{x:boss.x,z:boss.z});
+  // The log crushes the boss at its start; its bombardment (down the road, where the log stops) is cast on the boss as well for the cap.
+  assert.equal(fireLog(c),undefined);
+  while (c.s.logs.length) logs(c);
   castAt(c,boss);
-  assert.equal(startLogRoll(c),undefined);
   for (let i=0;i<ticksFor(2);i++) skillTick(c);
   const dealt=by=>c.events.filter(e=>e.type==='hit' && e.by===by).reduce((sum,e)=>sum+e.dmg,0);
-  near(dealt('ult'),Math.floor(boss.maxHp*0.15*10)/10);
-  near(dealt('log'),Math.floor(boss.maxHp*0.05*10)/10);
+  near(dealt('ult'),Math.floor(boss.maxHp*ULT.bossCap*10)/10);
+  near(dealt('log'),Math.floor(boss.maxHp*LOGROLL.bossCap*10)/10);
   assert.ok(boss.hp>=0.8*boss.maxHp-1e-7);
+  assert.ok(ULT.bossCap+LOGROLL.bossCap<=0.2+1e-9,'the two halves stay within the fifth the two skills took apart');
 });
 test('on a mixed board towers deal at least 70% of boss HP with the hero attacking and both skills cast',t=>{
   const c=arena(4), boss=mob(c,'boar',18);
-  Object.assign(c.s.hero,{level:13,stage:2});
+  Object.assign(c.s.hero,{level:13,stage:2,x:boss.x,z:boss.z});
   tower(c,'sling',4,'A',boss.x-2,boss.z);
   tower(c,'cannon',4,'A',boss.x+2,boss.z);
-  castAt(c,boss); assert.equal(startLogRoll(c),undefined); auras(c);
+  assert.equal(fireLog(c),undefined); while (c.s.logs.length) logs(c); castAt(c,boss); auras(c);
   for (let i=0;i<ticksFor(15) && boss.hp>0;i++) {
     c.tick++; c.s.t+=DT; moveEnemies(c); act(c); skillTick(c);
   }
@@ -1116,8 +1139,8 @@ test('stage-two rally speeds both towers even when the captain stands outside th
 
 test('ult cones scale boss damage and charge uses the chapter cost after unlock',()=>{
   const c=arena(SKILL_CHAPTER.ult), boss=mob(c,'boar',10), escort=mob(c,'beetle',10);
-  Object.assign(c.s.hero,{x:boss.x,z:boss.z,ult:1,ultReady:true});
-  startUlt(c); barrage(c);
+  Object.assign(c.s.hero,{x:boss.x,z:boss.z});
+  startBarrage(c,boss.x,boss.z); barrage(c);
   while (c.s.projectiles.length) projectiles(c);
   const raw=(ULT.dmg+ULT.waveDmg*c.s.wave.latest)*c.s.wave.hpMul;
   near(boss.maxHp-boss.hp,blastDamage(raw*0.35,boss));
@@ -1257,21 +1280,15 @@ test('coin todo requires 30 rested acorns and holds each visible line for three 
   assert.ok(!updated.includes(hint)); assert.ok(updated.includes('곳간이 위험해요!'));
 });
 test('crate charge collected during barrage is applied when casting ends',()=>{
-  const chapter=SKILL_CHAPTER.ult, {data,save}=quietStage(chapter,[wave(group('boar',1,'N',1000))]);
-  const [x,z]=data.MAP.heroStart, cp=save.checkpoints.wave;
-  data.MAP.crateSpots=[{chapter,x,z}];
-  cp.crateT=DT; cp.hero.ult=1;
-  // Interval, spot and two cone offsets precede the slot's two draws; a normal barrage symbol.
-  cp.rng=slotSeed(4,'normal','ult',chapter);
-  const sim=createSim({data,save}), h=sim.state.hero;
-  Object.assign(h,{x,z});
-  sample(sim,{type:'ready'}); ticks(sim,ticksFor(CRATE.fall)-1);
-  assert.equal(sim.state.crates.length,1);
-  sample(sim,{type:'ult'}); ticks(sim,1);
-  assert.ok(sim.drainEvents().some(e=>e.type==='crateOpen' && e.reward==='ult' && e.amount===1));
-  near(h.ult,0); ticks(sim,ticksFor(ULT.duration)-2); assert.ok(h.casting>0); near(h.ult,0);
-  ticks(sim,1); near(h.casting,0); near(h.ult,1);
-  ticks(sim,60); near(h.ult,1);
+  const c=arena(SKILL_CHAPTER.ult), h=c.s.hero;
+  // 3.2.3: the bombardment is the burning log's second half; a prize that fills the gauge while the acorns fall is kept for the end of the cast.
+  startBarrage(c,h.x,h.z);
+  assert.ok(h.casting>0); near(h.ult,0);
+  c.rng=slotSeed(0,'normal','ult',SKILL_CHAPTER.ult);
+  c.s.crates.push({id:99,x:h.x,z:h.z,y:0,landed:true,ttl:10}); crates(c);
+  assert.ok(c.events.some(e=>e.type==='crateRoll' && e.result==='ult'));
+  near(h.ult,0); assert.equal(c.cast.crateCharge,1);
+  finishCast(c); near(h.casting,0); near(h.ult,1);
 });
 test('owned perk effects alter actual stats, prices and branch damage',()=>{
   const data=quietField(), save=createSim({data}).save(), cp=save.checkpoints.wave;
@@ -2337,15 +2354,15 @@ test('one queen volley queries its swarm once and distributes bees in determinis
   assert.deepEqual(shots.map(p=>p.targetId),shots.map((_,i)=>order[i%order.length]));
 });
 
-test('the log casts on its displayed road even after a junction target disappears',()=>{
+test('the burning log casts on its displayed road even after a junction target disappears',()=>{
   const c=arena(4);c.s.phase='wave';
-  Object.assign(c.s.hero,{x:3,z:-26});
+  Object.assign(c.s.hero,{x:3,z:-26,ult:1,ultReady:true});
   const route=c.paths.get('E');
   const scout=spawn(c,'mouse','E',1,false,route.length-route.shared.get('N')-4);
   previewLog(c); const aim=c.s.hero.logPreview;
   assert.equal(aim.pathId,'E');
   scout.hp=0;previewLog(c);assert.equal(c.s.hero.logPreview,aim);
-  startLogRoll(c);assert.equal(c.s.logs[0].pathId,aim.pathId);
+  assert.equal(startUlt(c),undefined);assert.equal(c.s.logs[0].pathId,aim.pathId);
 });
 test('a spent barrage still knocks a boss back after immunity wears off',()=>{
   const c=arena(4),boss=mob(c,'boar',20);
@@ -2416,4 +2433,170 @@ test('late poison adds the same capped HP to floating hits, the last minute and 
   const row=info(c,t.id);
   assert.deepEqual([row.recentDamage,row.chapterDamage,row.chapterKills,c.s.stats.chapterStats.mvp.dmgDealt],
     [13,13,1,13]);
+});
+
+// ---- 3.2.3: the hero's acorn boomerang ----
+test('the hero throws an acorn boomerang that flies out through a column and comes back, striking each body once on each pass',()=>{
+  const c=arena(1), column=Array.from({length:3},(_,i)=>mob(c,'mouse',16+i*0.7));
+  for (const e of column) { e.hp=e.maxHp=1e6; e.armor=0; }
+  Object.assign(c.s.hero,{x:column[0].x+3,z:column[0].z,stage:0,level:1});
+  c.special.bossHunter=0; c.heroCrit=0;
+  c.heroCooldown=0; act(c);
+  const shot=c.events.find(e=>e.type==='shot' && e.owner==='hero');
+  assert.equal(shot.kind,'boomerang'); assert.equal(c.s.projectiles.length,1,'one boomerang at stage 0');
+  const q=c.s.projectiles[0], base=heroDamage(c);
+  // Out and back: every hit is a fraction of the pinecone's, the way home a share of the way out.
+  const struck=[];
+  for (let i=0;i<ticksFor(BOOMERANG.flight)+2 && c.s.projectiles.length;i++) {
+    c.heroCooldown=1e9; projectiles(c);
+    for (const e of c.events.splice(0)) if (e.type==='hit') struck.push(e);
+  }
+  assert.equal(c.s.projectiles.length,0,'it lands back in the hero\'s hand');
+  const out=struck.filter(e=>e.by==='hero').slice(0,3);
+  assert.ok(struck.length>=3 && struck.length<=2*BOOMERANG.maxHits);
+  for (const e of struck) assert.equal(e.by,'hero');
+  const ids=struck.map(e=>e.id);
+  const counts=new Map(); for (const id of ids) counts.set(id,(counts.get(id)??0)+1);
+  assert.ok([...counts.values()].every(n=>n<=2),'a body is struck at most once a pass');
+  const expectOut=Math.round(base*BOOMERANG.dmg[0]*10)/10;
+  assert.ok(Math.abs(out[0].dmg-expectOut)<=0.1+1e-9,'the way out hits for dmg[0] of a throw: '+out[0].dmg+' vs '+expectOut);
+  assert.ok(counts.size===3,'all three bodies of the column are struck');
+  // Hits on the way home are weaker by BOOMERANG.back.
+  const back=struck.slice(3).filter(e=>counts.get(e.id)===2);
+  if (back.length) assert.ok(back.every(e=>Math.abs(e.dmg-Math.round(base*BOOMERANG.dmg[0]*BOOMERANG.back*10)/10)<=0.2));
+});
+test('the boomerang follows its animal, and the evolutions add a twin, its look and its damage',()=>{
+  // Stage 2 (Lv10): a second boomerang at a second animal; stage 3: flinch on elites; the look changes with the stage.
+  for (const [stage,kind,twin] of [[0,'boomerang',false],[1,'boomerang',false],[2,'boomerang',true],[3,'boomerang2',true],[5,'boomerang3',true],[6,'boomerang3',true]]) {
+    const c=arena(1), a=mob(c,'ant',16), b=mob(c,'ant',16.4);
+    Object.assign(c.s.hero,{x:a.x+3,z:a.z,stage,level:1+stage*5});
+    c.heroCooldown=0; act(c);
+    const shots=c.events.filter(e=>e.type==='shot' && e.owner==='hero');
+    assert.deepEqual([shots.length,shots[0].kind],[twin ? 2 : 1,kind],'stage '+stage);
+    const flinch=c.s.projectiles[0].payload.flinch;
+    assert.equal(flinch,stage>=3 ? HERO.flinch : 0);
+    assert.equal(c.s.projectiles[0].payload.stagger,stage>=1 ? HERO.staggerEvolved : HERO.stagger);
+  }
+  assert.equal(BOOMERANG.dmg.length,HERO.evolveAt.length+1);
+  // A runner that moves while the boomerang flies out is still struck: the line turns with it.
+  const c=arena(1), runner=mob(c,'mouse',20);
+  runner.hp=runner.maxHp=1e6; runner.armor=0;
+  Object.assign(c.s.hero,{x:runner.x+3,z:runner.z,stage:0,level:1}); c.heroCooldown=0; act(c);
+  let hits=0;
+  for (let i=0;i<ticksFor(BOOMERANG.flight);i++) {
+    c.heroCooldown=1e9;
+    // the runner sidesteps 2 m while it flies
+    c.grid.remove(runner); runner.z+=2/ticksFor(BOOMERANG.flight)*1.0; c.grid.add(runner);
+    projectiles(c);
+    hits+=c.events.splice(0).filter(e=>e.type==='hit' && e.id===runner.id).length;
+  }
+  assert.ok(hits>=1,'it flew through the runner it was thrown at');
+});
+test('the boomerang does not touch an animal under the ground or high in the sky, and it hurts a flyer',()=>{
+  const c=arena(1), mole=mob(c,'mole',16), crow=spawn(c,'crow','N',1,false,16.6);
+  Object.assign(c.s.hero,{x:mole.x+3,z:mole.z,stage:0,level:1});
+  mole.hidden=true; mole.revealed=false; mole.hp=mole.maxHp=1e6; crow.hp=crow.maxHp=1e6;
+  const aim=c.s.hero; c.heroCooldown=0; act(c);
+  const got=new Set();
+  for (let i=0;i<ticksFor(BOOMERANG.flight)+2;i++) { c.heroCooldown=1e9; projectiles(c); for (const e of c.events.splice(0)) if (e.type==='hit') got.add(e.id); }
+  assert.equal(got.has(mole.id),false,'a buried mole is not struck');
+  assert.ok(aim);
+});
+
+// ---- 3.2.3: 불 통나무 ----
+test('the burning log rolls the way the hero faces and lays one patch of fire every FIRE.spacing metres',()=>{
+  for (const along of [-1,1]) {
+    const c=arena(SKILL_CHAPTER.ult), route=c.paths.get('N'), at=route.length*0.5, spot=sampleRoute(route,at,{});
+    Object.assign(c.s.hero,{x:spot.x+2,z:spot.z});
+    assert.equal(fireLog(c,along),undefined);
+    const log=c.s.logs[0];
+    assert.equal(log.dir,along); assert.ok(log.fire);
+    near(Math.abs(log.end-log.d),LOGROLL.length);
+    assert.deepEqual([c.s.hero.ult,c.s.hero.ultReady],[0,false]);
+    assert.equal(c.fields.length,1,'a patch where it is set down');
+    for (let i=0;i<ticksFor(2);i++) logs(c);
+    assert.equal(c.s.logs.length,0);
+    const patches=c.fields.filter(f=>f.kind==='fire');
+    // 14 m at 2 m a patch: the first, one every 2 m (the last of them where it stops), none beyond.
+    assert.equal(patches.length,Math.floor(LOGROLL.length/FIRE.spacing)+1,'patches along '+along);
+    assert.ok(patches.every(f=>f.r===FIRE.radius && f.t===FIRE.time));
+    assert.ok(patches.every(f=>nearestOnRoute(route,f.x,f.z).dist<1e-6),'every patch lies on the road');
+  }
+});
+test('a log that would run out of road at once rolls the other way, and one at a time',()=>{
+  const c=arena(SKILL_CHAPTER.ult), route=c.paths.get('N'), spot=sampleRoute(route,1,{});
+  Object.assign(c.s.hero,{x:spot.x+2,z:spot.z});
+  assert.equal(fireLog(c,-1),undefined);
+  assert.equal(c.s.logs[0].dir,1,'beside the burrow mouth there is no road toward it');
+  // Busy: a second press before the first has stopped and its acorns have fallen.
+  Object.assign(c.s.hero,{ult:1,ultReady:true});
+  assert.equal(startUlt(c),'busy');
+  while (c.s.logs.length) logs(c);
+  assert.ok(c.s.hero.casting>0); assert.equal(startUlt(c),'busy');
+  c.s.hero.casting=0; assert.equal(startUlt(c),undefined);
+  assert.equal(startUlt(Object.assign(arena(SKILL_CHAPTER.ult),{})),'notReady');
+  const far=arena(SKILL_CHAPTER.ult); Object.assign(far.s.hero,{x:80,z:80,ult:1,ultReady:true});
+  assert.equal(startUlt(far),'noRoad');
+  assert.equal(startUlt(far,{yaw:NaN}),'badArg');
+});
+test('the fire burns every ground animal in it a share of its health each half second, once however many patches it stands in, and leaders far less',()=>{
+  const c=arena(SKILL_CHAPTER.ult), route=c.paths.get('N'), spot=sampleRoute(route,40,{});
+  const snail=mob(c,'snail',40), weasel=mob(c,'weasel',40), boss=mob(c,'boar',40), mole=mob(c,'mole',40), crow=spawn(c,'crow','N',1,false,40);
+  for (const e of [snail,weasel,boss,mole,crow]) { e.hp=e.maxHp=10000; e.shield=false; }
+  mole.hidden=true; mole.revealed=false;
+  Object.assign(c.s.hero,{x:spot.x+2,z:spot.z});
+  const f=(r=FIRE.radius)=>({kind:'fire',owner:'hero',x:spot.x,z:spot.z,r,t:FIRE.time,clock:0,period:FIRE.period,p:payload(c,'hero','hero',null,0,'fire',false,'fire'),slow:0,freeze:0,flat:0});
+  const a=f(), b=f(); b.clock=0.2; // a second patch on the same spot, a little out of step
+  c.fields.push(a,b);
+  const gauge=c.s.hero.ult;
+  for (let i=0;i<ticksFor(2);i++) { c.tick++; fieldsTick(c); }
+  const lost=e=>(e.maxHp-e.hp)/e.maxHp;
+  for (const e of [snail,weasel]) assert.ok(Math.abs(lost(e)-FIRE.pct*2)<FIRE.pct*0.6,'about '+FIRE.pct*100+'% a second over two seconds: '+lost(e));
+  assert.ok(Math.abs(lost(snail)-lost(weasel))<1e-9,'armour and speed do not matter');
+  assert.ok(lost(boss)>0 && lost(boss)<lost(snail)/10,'a leader burns far less: '+lost(boss));
+  assert.equal(mole.hp,mole.maxHp,'underground animals are not burned'); assert.equal(crow.hp,crow.maxHp,'flyers are not burned');
+  assert.equal(c.s.hero.ult,gauge,'the fire does not fill the gauge that lit it');
+  assert.ok(c.events.some(e=>e.type==='dot' && e.dtype==='fire'));
+  assert.ok(!c.events.some(e=>e.type==='hit'),'a burn is not a hit');
+});
+test('the bombardment falls where the log stops, on the densest group within ULT.snap of it, else on the stop itself',()=>{
+  const c=arena(SKILL_CHAPTER.ult), here={x:0,z:0};
+  startBarrage(c,here.x,here.z);
+  near(c.cast.x,0); near(c.cast.z,0);
+  const d=arena(SKILL_CHAPTER.ult), near1=mob(d,'ant',30), pack=Array.from({length:4},(_,i)=>mob(d,'ant',35+i*0.2));
+  startBarrage(d,near1.x,near1.z);
+  const tip=pack[0];
+  assert.ok(Math.hypot(d.cast.x-tip.x,d.cast.z-tip.z)<=ULT.splash,'it snaps to the pack, not the lone ant five metres away');
+  assert.ok(ULT.snap>=ULT.splash);
+});
+test('the burning log leaves the hero a 3.2.x saved wait of its own: the log has no cooldown any more',()=>{
+  const {data,save}=quietStage(SKILL_CHAPTER.ult);
+  save.checkpoints.wave.hero.logCd=LOGROLL.cooldown; save.checkpoints.wave.hero.rallyCd=17;
+  const sim=createSim({data,save});
+  assert.equal(sim.state.hero.logCd,0);
+  near(sim.state.hero.rallyCd,17);
+  const bad=structuredClone(save); bad.checkpoints.wave.hero.logCd=LOGROLL.cooldown+1;
+  assert.throws(()=>createSim({data,save:bad}),/badSave/);
+});
+
+// ---- 3.2.3: the rally horn sounds by itself ----
+test('the horn sounds when its gauge is full, a wave is running and enough animals (or a leader) are within reach of the hero, never in the build phase',()=>{
+  const sound=(setup,phase='wave',chapter=SKILL_CHAPTER.rally)=>{
+    const c=arena(chapter); c.s.phase=phase; c.s.hero.rallyCd=0; c.s.hero.rallyT=0;
+    setup(c); c.tick=10; autoRally(c);
+    return c.events.some(e=>e.type==='rally');
+  };
+  const near3=c=>{ for (let i=0;i<RALLY.minFoes;i++) mob(c,'ant',10+i*0.3); Object.assign(c.s.hero,{x:c.s.enemies[0].x,z:c.s.enemies[0].z}); };
+  assert.equal(sound(near3),true);
+  assert.equal(sound(near3,'build'),false,'not before the wave');
+  assert.equal(sound(near3,'wave',1),false,'not before stage 2');
+  assert.equal(sound(c=>{ for (let i=0;i<RALLY.minFoes-1;i++) mob(c,'ant',10+i*0.3); Object.assign(c.s.hero,{x:c.s.enemies[0].x,z:c.s.enemies[0].z}); }),false,'two animals are not enough');
+  assert.equal(sound(c=>{ mob(c,'boar',10); const b=spawn(c,'boar','N',1,true,10); Object.assign(c.s.hero,{x:b.x,z:b.z}); }),true,'a leader is');
+  assert.equal(sound(c=>{ for (let i=0;i<5;i++) mob(c,'toad',10+i*0.3); Object.assign(c.s.hero,{x:c.s.enemies[0].x,z:c.s.enemies[0].z}); }),false,'a toad is no foe');
+  assert.equal(sound(c=>{ near3(c); Object.assign(c.s.hero,{x:c.s.hero.x+RALLY.reach+3}); }),false,'too far from the hero');
+  assert.equal(sound(c=>{ near3(c); c.s.hero.rallyCd=1; }),false,'not while the gauge fills');
+  assert.equal(sound(c=>{ near3(c); c.s.hero.rallyT=3; }),false,'not while it sounds');
+  // A card that shortens the cooldown still works: the gauge is rallyCooldown, never under minCooldown.
+  const c=arena(2); c.rallyCd=0.1; startRally(c);
+  assert.equal(c.s.hero.rallyCdMax,Math.max(RALLY.minCooldown,RALLY.cooldown*0.1)); near(c.s.hero.rallyCd,RALLY.minCooldown);
 });

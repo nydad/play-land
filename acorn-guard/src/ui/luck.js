@@ -75,7 +75,7 @@ const SLOT_ART={
     sp('m31 22 1.8 4.4 4.4 1.8-4.4 1.8L31 34.4l-1.8-4.4-4.4-1.8 4.4-1.8z','#ffd15c',INK,1.4),
 };
 // What each symbol of the reel draws (anything not listed is drawn here).
-const BORROWED={acorns:'coin',rate:'rush',range:'target',fever:'fever',ult:'ult'};
+const BORROWED={acorns:'coin',rate:'rush',range:'target',fever:'fever',ult:'fireLog'};
 export function slotArt(name) {
   const wrap=el('span','ag-art');
   wrap.innerHTML=SLOT_ART[name]
@@ -94,7 +94,7 @@ export function prizeLine({kind,amount}) {
     case 'range': return '모든 초소 사거리 +'+metres(amount);
     case 'cheap': return '강화 값 '+percent(SLOT.cheapOff)+' 할인 · 다음 '+amount+'번';
     case 'fever': return '피버 '+amount+'초';
-    case 'ult': return '폭격 충전';
+    case 'ult': return '불 통나무 충전';
     case 'skills': return '대장 기술 모두 준비';
     default: return '';
   }
@@ -114,7 +114,7 @@ export function slotDetail(roll,totals={}) {
     case 'range': return '이번 판 내내 · 지금 +'+metres(totals.range ?? first);
     case 'cheap': return '다음 강화부터 · 남은 할인 '+(totals.cheap ?? first)+'번';
     case 'fever': return feverNotice(first);
-    case 'ult': return big ? '폭격 게이지와 대장 기술이 모두 찼어요' : '폭격 게이지가 가득 찼어요';
+    case 'ult': return big ? '불 통나무 게이지와 대장 기술이 모두 찼어요' : '불 통나무 게이지가 가득 찼어요';
     case 'jackpot': return roll.prizes.map(p=>SHORT[p.kind]?.(p) ?? prizeLine(p)).filter(Boolean).join(' · ');
     default: return '';
   }

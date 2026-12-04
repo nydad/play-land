@@ -422,7 +422,9 @@ export function restore(c,cp,reason,from) {
   // Rules-12 saves can contain charge earned before the barrage is learned.
   const ult=s.chapter>=SKILL_CHAPTER.ult ? cp.hero.ult : 0;
   Object.assign(s.hero,{...cp.hero,x,z,yaw:0,speed:0,moving:false,xpNext:xpNext(c,cp.hero.level),ult,ultReady:ult>=1,
-    casting:0,throwT:99,padPlotId:null,padDwell:0,armT:0,swapTowerId:undefined,soldHere:undefined,stage:stageFor(cp.hero.level),rallyT:0,logCdMax:LOGROLL.cooldown});
+    casting:0,throwT:99,padPlotId:null,padDwell:0,armT:0,swapTowerId:undefined,soldHere:undefined,stage:stageFor(cp.hero.level),rallyT:0,
+    // 3.2.3: the log has no cooldown of its own any more (logCd stays in the saved record, always 0 now; a 3.2.x save's wait is dropped).
+    logCd:0});
   c.savedOffer=cp.perks.offer ?? null;
   c.deferOpeningOffer=false;
   s.perks={...clone(cp.perks),offer:null}; s.suspended=null;

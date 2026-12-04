@@ -422,6 +422,8 @@ export function createView(canvas, options = {}) {
       case 'logRoll':
         logPlayback.start(e);
         fx.burst('dust', h.x, terrain.height(h.x, h.z) + 0.12, h.z, 4, 0xd2b48a, 1.2);
+        // 3.2.3 the log is alight: a few sparks leave the hero's hands with it.
+        fx.burst('star', h.x, terrain.height(h.x, h.z) + 0.9, h.z, 6, 0xffb347, 1.6);
         break;
       case 'shieldBreak': {
         // v2.1 black tier: the first hit only pops the bubble: a short white flash, and its shards fly off the

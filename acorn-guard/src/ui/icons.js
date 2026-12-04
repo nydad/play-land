@@ -136,6 +136,10 @@ Object.assign(symbols,{
   // v2.1 hero skills: the rally horn and the rolling log.
   rally:`<g transform="rotate(-24 20 20)">`+path('M2 16h6v8H2z',wood)+path('M8 17h11q8-1 11-10v26q-3-9-11-10H8z',gold)+
     oval(30,20,3.8,13,'#fff1cd')+path('m12 23-1 9 4-2 3 3V23z','#eb6551')+`</g>`+path('m33 3 2-2m2 8 2-1','none',ink,2.4),
+  // 3.2.3 불 통나무: a log lying on its side with flames over it (the skill button, the card that fills it, the slot-machine prize).
+  fireLog:path('M3 27h29q5 0 5 5t-5 5H3q-3 0-3-5t3-5z','#a8683e')+oval(4,32,4,5,'#f3d7a3')+oval(4,32,1.6,2.4,'none','#b98654',1.5)+
+    path('M13 30h12m-9 4h13','none','#6f4326',1.8)+
+    path('M9 26q-4-8 1-14 2 4 4 5-1-7 4-14 2 6 5 9 3-2 2-6 6 8 2 20z','#ef6a2a',ink,1.6)+path('M15 26q-3-5 1-9 1 3 3 3 1-3 0-6 5 5 2 12z','#ffd15c'),
   log:path('M12 11h17q7 1 7 10t-7 10H12z','#a8683e')+path('m19 16 8 0m-4 6h9m-12 5h7','none','#6f4326',1.8)+
     path('m25 11 1-6 5 2-2 5','#a8683e')+path('M30 6q5-5 8 0-4 4-8 0z','#9ec965',ink,1.6)+
     oval(12,21,6,10,'#f3d7a3')+oval(12,21,2.6,4.8,'none','#b98654',1.6)+path('M3 36h9m4 0h4','none','#87cce1',2.4),

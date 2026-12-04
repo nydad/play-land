@@ -31,10 +31,23 @@ function trapPile(p,scale,colors,coil) {
   }
   hoop(g,coil,0,.08,0,.07,.018);
 }
+// 3.2.3 도토리 부메랑 (the hero's throw): a flat V of wood in a darker rim with a small acorn at its elbow, about 0.9 m across; it lies in the XZ plane and the
+// view spins it about Y. By hero stage: plain wood (Lv1-14), teal rim and a bronze acorn (Lv15-24), gold (Lv25 on).
+function boomerang(p,blade,rim,gold) {
+  const g=group(p), v=[[-.44,.15],[-.03,-.15],[.03,-.15],[.44,.15],[.37,.30],[0,.075],[-.37,.30]];
+  const edge=cutout(g,rim,v.map(([x,y])=>[x*1.14,(y-.07)*1.14+.07]),.035);
+  edge.rotation.x=Math.PI/2; edge.position.y=-.012;
+  const wing=cutout(g,blade,v,.05);
+  wing.rotation.x=Math.PI/2;
+  acorn(g,0,.04,-.02,.1,gold,true);
+}
 function buildProjectile(kind) {
   const p=group();
   switch(kind){
     case 'pinecone': pinecone(p,0,0,0,.127,true).rotation.x=.98;break;
+    case 'boomerang': boomerang(p,P.woodLight,P.barkDark,false);break;
+    case 'boomerang2': boomerang(p,P.wood,P.teal,false);break;
+    case 'boomerang3': boomerang(p,'#f5c64a',P.brass,true);break;
     case 'ultCone': pinecone(p,0,0,0,.488).rotation.x=.24;break;
     case 'sniper':
       rod(p,P.wood,[0,0,-.39],[0,0,.26],.038,.035,7);

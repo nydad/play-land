@@ -166,11 +166,13 @@ test('every symbol pays at its tier: acorns pour, buffs raise all towers, fever 
     const fever = opening({ tier, symbol: 'fever' }, { stage });
     near(fever.sim.state.fever.t, SLOT.feverTime * mul, DT * 2);
     assert.deepEqual(fever.events.filter(e => e.type === 'fever').map(e => e.dur), [SLOT.feverTime * mul]);
-    // The barrage: full charge; a big one readies every skill too.
+    // The burning log: full charge; a big one readies every skill too.
+    // (3.2.3: the log has no wait of its own; a 3.2.x save's logCd of 20 loads as 0.)
     const ult = opening({ tier, symbol: 'ult' }, { stage, mutate: cp => Object.assign(cp.hero, { honeyCd: 5, rallyCd: 9, logCd: 20 }) });
     near(ult.sim.state.hero.ult, 1);
-    const cds = ['honeyCd', 'rallyCd', 'logCd'].map(k => ult.sim.state.hero[k]);
-    assert.deepEqual(cds.map(v => v === 0), [mul > 1, mul > 1, mul > 1]);
+    const cds = ['honeyCd', 'rallyCd'].map(k => ult.sim.state.hero[k]);
+    assert.deepEqual(cds.map(v => v === 0), [mul > 1, mul > 1]);
+    assert.equal(ult.sim.state.hero.logCd, 0);
   }
   // Acorns: a normal prize is a shower of the purse, a big prize a rain of twice the purse.
   const shower = opening({ tier: 'normal', symbol: 'acorns' });

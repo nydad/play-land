@@ -36,7 +36,7 @@ function commandAt(sim, tick) {
     assert.ok(sim.cmd({type:'honey'}).ok);
     assert.ok(sim.cmd({type:'ult'}).ok);
   }
-  if (tick === 730) assert.ok(sim.cmd({type:'rally'}).ok);
+  // (3.2.3: the rally horn has no command; it sounds by itself.)
 }
 
 function transcript(env, seed) {

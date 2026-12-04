@@ -9,32 +9,52 @@ export const NOMINAL_ENEMY_RADIUS = 0.5; // Representative body for lane coverag
 // Playtest 3.0.5 ("대장 데미지가 너무 약하다 스테이지에 걸맞게 레벨에 맞게 그래도 유의미하게 해줘"): a throw is
 // (dmg + levelDmg per level) times how much tougher the current wave's animals are than stage 1's first wave.
 export const HERO = { speed: 7.2, dmg: 6, levelDmg: 1, levelAura: 0.1,
-  rate: 2.2, range: 5.5, magnet: 3.6,
+  range: 5.5, magnet: 3.6,
   reveal: 4.5, revealLinger: 1, auraR: 4.5, cheer: 0.25, wakeR: 2.2, wakeTime: 0.3,
   stagger: 0.15, staggerEvolved: 0.25, staggerTime: 1.5, bossStagger: 0.5,
   // 3.2.0: Lv25 and Lv29 join the four evolutions of 3.1.3 (a winter fur cloak, a golden acorn crown). Every evolution is a pure function
   // of the hero level (sim/perks.js stageFor), so a save made before 3.2.0 with a Lv26 hero loads as stage 5. The throw's damage stops
   // growing at damageCap (the old last evolution): the new ones widen the controller kit (LOGROLL.evolvedWidth, ULT.evolvedCount), never the damage.
   evolveAt: Object.freeze([5, 10, 15, 20, 25, 29]), damageCap: 20, flinch: 0.4, flinchCooldown: 4 };
+// (3.2.3: `HERO.rate` 2.2 pinecones a second is gone: BOOMERANG.rate is the hero's throw.)
+// 3.2.3 도토리 부메랑 (owner: "대장이 쓰는 무기도 일반적이라서 별론거같고"): the hero no longer lobs a pinecone at one animal. An acorn boomerang flies out
+// `reach` m from the hero along the line to the nearest animal (it follows that animal while it lives), turns and comes back along the same
+// line bowed `bend` m to one side, so it strikes the animals on both passes (each body once per pass, at most `maxHits` a pass; `back` of the outward hit on the way home) and
+// flies through every one it meets. `flight` s there and back. Each hit is `dmg[stage]` of what the pinecone did (a pass strikes several
+// bodies, a pinecone one): the share of the damage the hero deals stays where it was (about 12% in stage 1, 1% after). Evolution 2 throws
+// a second boomerang at a second animal (as it threw a second pinecone), and the stagger and flinch ride on every hit as before.
+// First-pass numbers measured with the bot (stage 1: hero 11-13% of the damage before).
+export const BOOMERANG = Object.freeze({ rate: 1.8, flight: 0.8, reach: 7.5, bend: 1.3, width: 0.45, maxHits: 5, back: 0.85,
+  dmg: Object.freeze([0.32, 0.34, 0.36, 0.38, 0.40, 0.42, 0.44]) });
 // Honey pot skill (§20.D D11). The puddle lives `time` s (evolved: evolvedTime); animals inside
 // are slowed `slow` while inside and `linger` s after leaving; bosses take half. Cooldown cards
 // never take it below minCooldown. Damage is light phys (hero damage × dmg).
 export const HONEY = { reach: 6, radius: 3.5, slow: 0.5, time: 4, linger: 1, cooldown: 10, minCooldown: 8, bossSlow: 0.5,
   dmg: 1, evolvedRadius: 4.5, evolvedTime: 6 };
-// v2.1 rally horn (응원 나팔, playtest: "응원 같은 스킬로 전체 타워 버프"): wherever the hero stands, every tower
-// attacks `rate` faster for `time` s (evolved at hero stage 3: evolvedTime) and stunned or disabled towers
-// wake at once. The cooldown runs from the cast; cooldown cards never take it below minCooldown.
-export const RALLY = { time: 8, evolvedTime: 10, cooldown: 40, minCooldown: 28, rate: 0.35 };
-// v2.1 log roll (통나무 굴리기): standing within `reach` m of a road, the hero sends a log rolling along it
-// toward the burrow for `length` m at `speed` m/s. Every walking animal it meets (within `width` along
-// the road) takes (dmg + waveDmg × wave) × the wave's HP scale as crush damage (bosses bossDamage of it)
-// and is knocked `knock` m back. Flyers and animals still underground are not touched.
-export const LOGROLL = { reach: 4, length: 14, evolutionLength: 1, lengthStages: 4, speed: 10, width: 1.3, dmg: 9, waveDmg: 0.6,
+// v2.1 rally horn (응원 나팔, playtest: "응원 같은 스킬로 전체 타워 버프"): every tower attacks `rate` faster for `time` s (evolved at hero stage 3:
+// evolvedTime) and stunned or disabled towers wake at once. 3.2.3 (owner: "응원 나팔은 피버 처럼 그냥 시간되면 자동으로 발동되는 구조로"): there
+// is no button. The horn's gauge fills for `cooldown` s (cards shorten it, never below minCooldown); once it is full the horn sounds by itself
+// the moment a wave is running and `minFoes` animals (or a leader) are within `reach` m of the hero, and the gauge starts to fill again.
+export const RALLY = { time: 8, evolvedTime: 10, cooldown: 40, minCooldown: 28, rate: 0.35, reach: 12, minFoes: 3 };
+// v2.1 log roll (통나무 굴리기), 3.2.3 불 통나무: the log is now the first half of one skill with the old bombardment (ULT below), it has no button
+// and no cooldown of its own (cooldown is only the largest wait a 3.2.x save may hold, kept so such a save loads). Standing within `reach` m of a
+// road, the hero fires the skill and a burning log rolls along that road for `length` m at `speed` m/s, toward the burrow or toward the barn,
+// whichever way the hero faces. Every walking animal it meets (within `width` along the road) takes (dmg + waveDmg × wave) × the wave's HP
+// scale as crush damage (bosses bossDamage of it, at least pctHp of its health) and is knocked `knock` m back. Flyers and animals still
+// underground are not touched. Where it stops (the end of its run, or `maxHits` animals) the bombardment (ULT) comes down.
+export const LOGROLL = { reach: 8, length: 14, evolutionLength: 1, lengthStages: 4, speed: 10, width: 1.3, dmg: 9, waveDmg: 0.6,
   bossDamage: 0.35, bossCap: 0.05, hitCap: 0.35, maxHits: 12,
   // 3.2.0 Lv25 (hero stage 5): a thicker log that crushes more animals in one roll; the hit itself stays what it was.
   evolvedStage: 5, evolvedWidth: 1.8, evolvedHits: 16,
-  // Playtest 3.0.3: percent of each crushed animal's maximum HP (bosses bossPct), never below the flat hit.
-  pctHp: 0.35, bossPct: 0.05, knock: 1.5, cooldown: 40 };
+  // Playtest 3.0.3: percent of each crushed animal's maximum HP (bosses bossPct), never below the flat hit. 3.2.3: 30% (the fire and the
+  // bombardment come on top of it; the two skills together stay near what they did apart).
+  pctHp: 0.3, bossPct: 0.05, knock: 1.5, cooldown: 40 };
+// 3.2.3 바닥에 불 (owner: "바닥에 불지르기 같은 기능도 있으면 괜찮을거같고"): the burning log sets the road alight. Every `spacing` m it rolls it leaves a
+// patch of fire of radius `radius` on the road (a ground field of kind 'fire', the ember patch's list and look in a warmer colour) that burns
+// ground animals standing in it for `time` s: every `period` s, `pct` of a body's maximum health a second (a leader `bossPct`), never below
+// `flat` of the log's flat hit a second. Lv29 (hero stage 6) lays a longer-lasting, wider fire. The fire neither slows nor stops anything.
+export const FIRE = Object.freeze({ spacing: 2, radius: 1.2, time: 4.5, period: 0.5, pct: 0.045, bossPct: 0.002, flat: 0.25,
+  evolvedStage: 6, evolvedRadius: 1.6, evolvedTime: 6.5, evolvedLength: 4 });
 // nearRadius (v2.1.1, playtest: "초소 발판 말고 초소 옆에 붙으면 뜨게"): in the game the hero is at a plot when its
 // centre is this close. A tower blocks the hero at tower + hero = 1.35, leaving room to stand beside it.
 export const FOOTPRINT = { hero: 0.35, tower: 1, padRadius: 0.9, barn: 3.2, nearRadius: 1.75 };
@@ -62,6 +82,8 @@ export const DAMAGE = {
   elec: { floor: 1, armor: 0, rolling: 1.8 }, poison: { floor: 1, armor: 0, rolling: 1 }, beam: { floor: 1, armor: 0, rolling: 1 },
   // v2.1: a rolling log crushes whatever walks: no armour, no matchup.
   crush: { floor: 1, armor: 0, rolling: 1 },
+  // 3.2.3 the fire the burning log leaves on the road burns whatever stands in it, armoured or quick: no matchup.
+  fire: { floor: 1, armor: 0, rolling: 1 },
   // v2.1 leaf trap: flat armour counts, but a rolling hedgehog takes the pop in full (the trap's edge on the west road).
   spring: { floor: 0.5, armor: 1, rolling: 1 },
 };
@@ -162,18 +184,23 @@ export const SYNERGY = Object.freeze({
   shock: Object.freeze({ elec: 0.5, extraJumps: 2, jumpMul: 1.4 }),
   shatter: Object.freeze({ blast: 0.5 }),
 });
-// bossCap: one barrage removes at most this fraction of a boss's max HP in total.
+// 3.2.3 the bombardment is the second half of the burning log: it comes down where the log stops (the skill's gauge is still `ULT`'s: it fills
+// from the hero's own damage and a slot-machine prize, and the log's button is the old barrage button). dmg 36 -> 27: the log and the fire
+// deal the rest, so the skill as a whole stays near the two it replaces. bossCap: one barrage removes at most this fraction of a boss's max HP
+// in total (0.15 -> 0.12; the log's own 5% and the fire's trickle bring a cast to the old 20%).
 // 3.2.0 Lv29 (hero stage 6): the bombardment drops evolvedCount acorns over a patch of evolvedSpread (a share of splash) instead of
 // count over spread, with the same total damage (each acorn hits for count / evolvedCount of its old hit), so it covers more ground
-// and not more damage. evolutionStages: the 12% a stage on the hit stops at the Lv20 evolution.
-export const ULT = { range: 10, duration: 1.6, count: 12, dmg: 36, waveDmg: 7, evolutionDmg: 0.12, evolutionStages: 4,
+// and not more damage. evolutionStages: the 12% a stage on the hit stops at the Lv20 evolution. snap: where animals stand within this many metres of
+// the log's stop, the acorns fall on the middle of the densest group instead of the stop itself.
+export const ULT = { range: 10, snap: 4, duration: 1.6, count: 12, dmg: 27, waveDmg: 5.2, evolutionDmg: 0.12, evolutionStages: 4,
   evolvedStage: 6, evolvedCount: 16, spread: 0.7, evolvedSpread: 0.95,
-  bossDamage: 0.35, bossCap: 0.15, targetCap: 0.3, splash: 1.6, knock: 0.8 };
+  bossDamage: 0.35, bossCap: 0.12, targetCap: 0.3, splash: 1.6, knock: 0.8 };
 // kills[chapter-1] kill steps fill the gauge (endless uses the last entry). No refill while active.
 export const FEVER = { kills: Object.freeze([104, 98, 98, 110, 120, 125, 130, 135]), grace: 4, decay: 0.03, duration: 6, rate: 1.25, speed: 1.2, coins: 1 };
 // 3.0.6 (playtest: "강화시 보너스 강화 확율을 지금보다 2배"): starChance 0.1 -> 0.2, and the Lv5 roulette's jackpot 0.03 -> 0.06 (STAR).
 export const LUCK = { megaChance: 0.004, megaCoins: 40, goldCoins: 3, starChance: 0.2, starDamage: 0.15, maxStars: 3 };
-export const SKILL_CHAPTER = Object.freeze({ honey: 1, rally: 2, ult: 3, logRoll: 4 });
+// 3.2.3 the log joined the bombardment (ult: 불 통나무) and the horn sounds by itself: honey 1, rally 2 (automatic), ult 3 are the three skills.
+export const SKILL_CHAPTER = Object.freeze({ honey: 1, rally: 2, ult: 3 });
 // The family trait occupies the 24% between ordinary rolls and jackpots (3.0.6: jackpots 3% -> 6%).
 export const STAR = Object.freeze({ max: 5, saveMax: 256, growth: 1.12, laterPrice: 1.25,
   ordinaryLimit: 4, firstJackpotBy: 6, jackpotStrength: 3,

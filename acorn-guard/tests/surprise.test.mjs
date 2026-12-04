@@ -599,7 +599,7 @@ test('a wanted elite is one planned crown of waves 3 and 5 of a late stage, neve
 
 test('a wanted elite felled before 75% of its road pays an acorn rain and readies the skills; past it, the ring just goes out', () => {
   const c = arena(12), e = mob(c, 'beetle', { elite: true, wanted: true }), m = c.mob.get(e), length = c.paths.get('N').length;
-  c.s.hero.honeyCd = 5; c.s.hero.rallyCd = 12; c.s.hero.logCd = 3;
+  c.s.hero.honeyCd = 5; c.s.hero.rallyCd = 12;
   assert.equal(m.wanted, WANTED.escape * length);
   e.d = length * 0.5; e.hp = 0; c.deaths.push(e);
   c.events.length = 0;
@@ -608,7 +608,7 @@ test('a wanted elite felled before 75% of its road pays an acorn rain and readie
   assert.ok(payout, 'paid');
   assert.equal(payout.amount, Math.max(1, Math.round(cratePurse(c, 1) * WANTED.purse)), 'a function of the wave and the stage');
   assert.ok(c.rain && c.rain.remaining + 1 >= 0, 'a rain begins');
-  assert.deepEqual([c.s.hero.honeyCd, c.s.hero.rallyCd, c.s.hero.logCd], [0, 0, 0], 'every skill is ready');
+  assert.deepEqual([c.s.hero.honeyCd, c.s.hero.rallyCd], [0, 0], 'every skill is ready');
   // Past the escape distance: told once, no bounty.
   const d = arena(12), late1 = mob(d, 'beetle', { elite: true, wanted: true });
   late1.d = d.paths.get('N').length * 0.76;

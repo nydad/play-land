@@ -7,6 +7,11 @@ import { LOG } from '../art/index.js';
 // v2.1 log roll: the drop onto the road and the break-up at the end of the run, in seconds.
 const LOG_DROP = 0.18, LOG_BREAK = 0.3;
 
+// 3.2.3 the hero's acorn boomerangs (one look per hero stage): flat, spinning about the vertical.
+const BOOMERANGS = new Set(['boomerang', 'boomerang2', 'boomerang3']);
+// The burning log's own colours (the flames are the ember patch's, warmer: view/awaken-fx.js).
+const LOG_CHAR = 0xe09a6c, FIRE_OUT = 0xff8e66, FIRE_CORE = 0xffd36a;
+
 // v2.1 leaf trap piles by the owner's branch.
 const PILES = { flip: 'trapFlip', carpet: 'trapCarpet' };
 
@@ -166,16 +171,20 @@ export class Items {
       // 3.2.0 Lv25: the evolved log is a thicker one.
       const size = (0.9 + 0.3 * k) * (log.wide ? LOG.wide : 1);
       const pose=place(log.x, y, log.z, size, size, size, rec.yaw, rec.spin);
-      layer.add(pose); outline.add(pose);
+      // 3.2.3 the burning log: scorched bark, flames along its back and a glow on the road under it.
+      layer.add(pose, log.fire ? LOG_CHAR : 0xffffff); outline.add(pose);
+      if (log.fire && k >= 1) this.burn(log, rec, size, tick);
       for (let i = -1; i <= 1; i++)
         fx.mark(log.x + ax * i * 0.72, ground + 0.036, log.z + az * i * 0.72, 0.95 * size, 0x33213c, 0.5 * (1 - 0.6 * fall), 0);
       if (!emit || k < 1) continue;
       const side = ((tick + log.id) % 3 - 1) * 0.78;
-      fx.particle('dust', log.x + bx * 0.6 + ax * side, ground + 0.2, log.z + bz * 0.6 + az * side,
-        bx * 1.3, 0.7, bz * 1.3, 0xf3e3c4, 0.42, 0.7, -0.5);
+      // The dust it kicks up goes out behind it, whichever way it rolls.
+      const behind = log.dir < 0 ? 1 : -1;
+      fx.particle('dust', log.x + behind * bx * 0.6 + ax * side, ground + 0.2, log.z + behind * bz * 0.6 + az * side,
+        behind * bx * 1.3, 0.7, behind * bz * 1.3, 0xf3e3c4, 0.42, 0.7, -0.5);
       if (tick % 2 === 0)
         fx.particle(tick % 4 ? 'leaf' : 'chip', log.x + ax * side, ground + 0.35, log.z + az * side,
-          bx * 2.2 + ax * side, 3, bz * 2.2 + az * side, tick % 4 ? 0xf08a2c : 0x9b6a43, 0.16, 0.6, 8);
+          behind * bx * 2.2 + ax * side, 3, behind * bz * 2.2 + az * side, tick % 4 ? 0xf08a2c : 0x9b6a43, 0.16, 0.6, 8);
     }
     let keep = 0;
     for (const rec of this.rolling) {
@@ -196,6 +205,17 @@ export class Items {
       layer.add(place(rec.x, ground + r * size, rec.z, size, size, size, rec.yaw, rec.spin + k));
     }
     this.spent.length = keep;
+  }
+  // 3.2.3 the flames of a burning log: three tongues along its back with a lighter core each, a hot glow and now and then a spark that rises.
+  burn(log, rec, size, tick) {
+    const fx = this.fx, ground = this.terrain.height(log.x, log.z), top = ground + LOG.radius * size * 1.75, ax = Math.cos(rec.yaw), az = -Math.sin(rec.yaw);
+    for (let i = -1; i <= 1; i++) {
+      const lick = 0.5 + 0.5 * Math.abs(Math.sin(tick * 0.9 + i * 2.1 + log.id)), h = (0.55 + 0.6 * lick) * size, w = 0.34 * size;
+      const x = log.x + ax * i * 0.72 * size, z = log.z + az * i * 0.72 * size;
+      fx.flame(x, top, z, w, h, FIRE_OUT, 0.12 * Math.sin(tick * 0.7 + i), 0.1 * Math.cos(tick * 0.6 + i), i * 1.9);
+      fx.flame(x, top, z, w * 0.55, h * 0.64, FIRE_CORE, 0, 0, i * 1.9);
+    }
+    fx.glow(log.x, top, log.z, 1.5 * size, 0xff5a22, 0.38);
   }
   update(s, dt, t, frustum, logs = s.logs) {
     this.frame++;
@@ -250,6 +270,14 @@ export class Items {
     for (const c of this.lastCoins.values()) if (this.coinStamp.get(c) !== this.frame) this.lastCoins.delete(c.id);
     for (const id of this.goldDrops) if (!this.lastCoins.has(id)) this.goldDrops.delete(id);
     for (const q of s.projectiles) {
+      if (BOOMERANGS.has(q.kind)) {
+        // 3.2.3 도토리 부메랑: it spins flat, with a warm glow and a short streak behind it.
+        const y = q.y + this.terrain.height(q.x, q.z);
+        this.layer(q.kind).add(place(q.x, y, q.z, 1.45, 1.45, 1.45, t * 24 + q.id * 1.7));
+        this.fx.glow(q.x, y, q.z, 0.75, 0xffe3a0, 0.5);
+        this.fx.beam(q.x, y, q.z, q.x - q.vx * 0.05, y - q.vy * 0.05, q.z - q.vz * 0.05, 0.03, 0xfff0c2);
+        continue;
+      }
       const bug = q.kind === 'bee' || q.kind === 'hornet',
         jet = q.kind === 'jet',
         ult = q.kind === 'ultCone';

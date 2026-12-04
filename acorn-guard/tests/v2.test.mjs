@@ -421,25 +421,41 @@ test('v2.1 tiers: a species that returns in a later chapter is recoloured, tough
   assert.ok(TIERS.every((t, i) => !i || (t.prefix && t.tint !== 0xffffff && (i <= 4 ? t.hp > TIERS[i - 1].hp : t.hp === TIERS[4].hp))));
 });
 
-test('v2.1 rally horn: every tower attacks faster for RALLY.time, stunned towers wake, and the cooldown holds', () => {
+test('3.2.3 rally horn: no button; the gauge fills over the cooldown and the horn sounds by itself when animals come near the hero; stunned towers wake', () => {
   const sim = practiceSim(2, { seed: 4, manualUpgrade: true }), s = sim.state;
   if (s.phase === 'chapterIntro') ok(sim, { type: 'skipIntro' });
   assert.equal(s.phase, 'build');
-  assert.deepEqual(sim.cmd({ type: 'rally' }), { ok: false, reason: 'phase' }); // not while building
+  // The old button is refused in words, whatever the phase; the old log button too.
+  assert.deepEqual(sim.cmd({ type: 'rally' }), { ok: false, reason: 'auto' });
+  assert.deepEqual(sim.cmd({ type: 'logRoll' }), { ok: false, reason: 'retired' });
   ok(sim, { type: 'callWave' });
   s.towers[0].stunned = 5;
   s.towers[1].disabled = 5;
   sim.drainEvents();
-  ok(sim, { type: 'rally' });
+  // Full gauge, a wave running, but nobody near the hero: it stays quiet.
+  Object.assign(s.hero, { x: 40, z: 40 });
+  for (let i = 0; i < 90; i++) sim.step(DT);
+  assert.equal(sim.drainEvents().some(e => e.type === 'rally'), false);
+  assert.equal(s.hero.rallyCd, 0);
+  // RALLY.minFoes animals within RALLY.reach m of the hero: it sounds (at most a tenth of a second later), wakes the towers and starts to fill again.
+  for (let i = 0; i < 40 / DT && s.enemies.length < RALLY.minFoes; i++) sim.step(DT);
+  assert.ok(s.enemies.length >= RALLY.minFoes);
+  sim.drainEvents();
+  const lead = s.enemies[0];
+  Object.assign(s.hero, { x: lead.x, z: lead.z });
+  for (let i = 0; i < 10; i++) sim.step(DT);
   const events = sim.drainEvents();
   assert.equal(events.filter(e => e.type === 'wake' && e.what === 'rally').length, 2);
-  assert.deepEqual(events.find(e => e.type === 'rally'), { type: 'rally', time: RALLY.time, woke: 2 });
+  const sound = events.find(e => e.type === 'rally');
+  assert.deepEqual(sound, { type: 'rally', time: RALLY.time, woke: 2 });
   assert.ok(s.towers.every(t => !t.stunned && !t.disabled));
-  assert.deepEqual([s.hero.rallyT, s.hero.rallyCd, s.hero.rallyCdMax], [RALLY.time, RALLY.cooldown, RALLY.cooldown]);
-  assert.deepEqual(sim.cmd({ type: 'rally' }), { ok: false, reason: 'cooldown' });
+  assert.ok(Math.abs(s.hero.rallyT - RALLY.time) <= 10 * DT + 1e-9 && s.hero.rallyCd > RALLY.cooldown - 10 * DT - 1e-9);
+  assert.equal(s.hero.rallyCdMax, RALLY.cooldown);
+  // It does not sound again while it fills; when the buff ends the gauge is part full.
   for (let i = 0; i < Math.round((RALLY.time + 0.5) / DT); i++) sim.step(DT);
   assert.equal(s.hero.rallyT, 0);
   assert.ok(s.hero.rallyCd > 0 && s.hero.rallyCd < RALLY.cooldown - RALLY.time);
+  assert.equal(sim.drainEvents().some(e => e.type === 'rally'), false);
 });
 
 test('v2.1 tempo: TUNING.tempo plays a wave schedule (delays and gaps) in that share of its authored time', () => {
@@ -488,8 +504,8 @@ test('v2.1 tier traits: red runs when hurt, blue shrugs off slows, purple heals 
   assert.ok(strike(c, e, 'phys', 50) > 0);
 });
 
-test('v2.1 log roll: beside a road the hero rolls a log against the march; walkers are crushed once and thrown back', () => {
-  const chapter = SKILL_CHAPTER.logRoll;
+test('3.2.3 burning log: beside a road the hero fires it the way he faces; walkers are crushed once and thrown back, the road burns and the acorns fall where it stops', () => {
+  const chapter = SKILL_CHAPTER.ult;
   const wave = { groups: [{ enemy: 'mouse', path: 'N', count: 4, interval: 0.5, delay: 0 }] };
   const data = { WAVES: WAVES.map((stage, i) => i === chapter - 1 ? [wave] : stage) };
   const save = practiceSim(chapter, { seed: 3, data }).save(), cp = save.checkpoints.wave;
@@ -498,30 +514,42 @@ test('v2.1 log roll: beside a road the hero rolls a log against the march; walke
   save.checkpoints.chapter = cp;
   const sim = createSim({ data, save }), s = sim.state;
   ok(sim, { type: 'ready' });
-  Object.assign(s.hero, { x: 30, z: 30 }); // nowhere near the north road
+  Object.assign(s.hero, { x: 30, z: 30, ult: 1, ultReady: true }); // nowhere near the north road
   for (let i = 0; i < 5; i++) sim.step(DT);
-  assert.deepEqual(sim.cmd({ type: 'logRoll' }), { ok: false, reason: 'noRoad' });
+  assert.deepEqual(sim.cmd({ type: 'ult' }), { ok: false, reason: 'noRoad' });
+  assert.equal(s.hero.ultReady, true, 'a refused press keeps the gauge');
   // Wait for mice on the road, then stand beside its last straight before the barn.
   for (let i = 0; i < 40 / DT && s.enemies.filter(e => e.d > 8).length < 3; i++) sim.step(DT);
   const lead = s.enemies.reduce((a, b) => (a.d > b.d ? a : b));
   Object.assign(s.hero, { x: lead.x + 2.5, z: lead.z });
   sim.step(DT); sim.drainEvents();
-  ok(sim, { type: 'logRoll' });
+  // Facing against the march: the log rolls toward the burrow (the way the old log roll went).
+  ok(sim, { type: 'ult', yaw: lead.yaw + Math.PI });
   assert.equal(s.logs.length, 1);
-  assert.deepEqual(sim.cmd({ type: 'logRoll' }), { ok: false, reason: 'cooldown' });
-  let knocked = 0;
+  assert.equal(s.logs[0].dir, -1);
+  assert.deepEqual([s.hero.ult, s.hero.ultReady], [0, false], 'the press empties the gauge');
+  assert.deepEqual(sim.cmd({ type: 'ult' }), { ok: false, reason: 'notReady' });
+  let knocked = 0, bombarded = false, burning = 0;
   const crushed = [];
   // The log rolls its length plus one per hero evolution (the board's hero level follows the recorded kills): wait until it ends.
   for (let i = 0; i < Math.round(10 / DT) && (s.logs.length || i === 0); i++) {
     // (a level-up card pauses the field; the board's hero is a few kills from the next level)
     if (s.phase === 'perk') ok(sim, { type: 'pickPerk', offerId: s.perks.offer.id, index: 0 });
     sim.step(DT);
-    for (const e of sim.drainEvents()) { if (e.type === 'knock') knocked++; if (e.type === 'hit' && e.by === 'log') crushed.push(e.id); }
+    burning = Math.max(burning, sim.fields.filter(f => f.kind === 'fire').length);
+    for (const e of sim.drainEvents()) {
+      if (e.type === 'knock') knocked++;
+      if (e.type === 'hit' && e.by === 'log') crushed.push(e.id);
+      if (e.type === 'ult') bombarded = true;
+    }
   }
   assert.equal(s.logs.length, 0);
   assert.ok(crushed.length >= 1 && knocked >= 1, crushed.length + ' hits, ' + knocked + ' knocks');
   assert.equal(new Set(crushed).size, crushed.length, 'each walker is crushed at most once');
-  assert.ok(s.hero.logCd > 0 && s.hero.logCd < LOGROLL.cooldown);
+  assert.ok(burning >= 2, 'the road burns behind it: ' + burning + ' patches');
+  assert.ok(bombarded || s.hero.casting > 0, 'the acorns come down where it stops');
+  // The old command is gone, whatever the state of the gauge.
+  assert.deepEqual(sim.cmd({ type: 'logRoll' }), { ok: false, reason: 'retired' });
 });
 
 test('v2.1 boss gimmicks: the mole king buries three towers and flanks, the crow king screeches, the king beetle shocks', () => {

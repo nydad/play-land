@@ -864,7 +864,7 @@ test('every prize has short polite copy; a jackpot lists every part of it',()=>{
     acorns:['도토리 1,234개',{kind:'acorns',amount:1234}],dmg:['모든 초소 공격력 +10%',{kind:'dmg',amount:0.1}],
     rate:['모든 초소 공격 속도 +5%',{kind:'rate',amount:0.05}],range:['모든 초소 사거리 +0.5m',{kind:'range',amount:0.5}],
     cheap:['강화 값 20% 할인 · 다음 3번',{kind:'cheap',amount:3}],fever:['피버 12초',{kind:'fever',amount:12}],
-    ult:['폭격 충전',{kind:'ult',amount:1}],skills:['대장 기술 모두 준비',{kind:'skills',amount:1}],
+    ult:['불 통나무 충전',{kind:'ult',amount:1}],skills:['대장 기술 모두 준비',{kind:'skills',amount:1}],
   };
   for (const [,[text,prize]] of Object.entries(lines)) assert.equal(prizeLine(prize),text);
   assert.equal(slotBadge('normal'),'당첨!'); assert.equal(slotBadge('big'),'대박! ×2'); assert.equal(slotBadge('jackpot'),'잭팟!! 777');
@@ -1964,4 +1964,16 @@ test('the first late stage explains the winter\'s rules above the roads; the nex
   assert.ok(brief9.omen && brief9.twist && brief9.supplyLine && brief9.surprises.length===3);
   // Stages before the winter are as they were.
   assert.equal(read(8).folded.some(t=>t.startsWith('겨울')),false);
+});
+
+test('3.2.3 the skill pad is the horn\'s gauge, honey and the burning log: no log button, no horn button, no C or V key, every refusal in words',()=>{
+  const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8'), css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  assert.match(ui,/<div class="ag-rally" role="progressbar"/,'the horn is a gauge, not a button');
+  assert.doesNotMatch(ui,/class="ag-skill ag-rally"|ag-log|KeyC|KeyV/);
+  assert.match(ui,/class="ag-ult" aria-label="불 통나무" aria-keyshortcuts="Space"/);
+  for (const reason of ['phase','notReady','noRoad','busy']) assert.match(ui,new RegExp(reason+':\'불 통나무'));
+  assert.match(ui,/rally:\{auto:'응원 나팔은 저절로 울려요'\}/); assert.match(ui,/logRoll:\{retired:'통나무는 불 통나무로 합쳐졌어요'\}/);
+  assert.match(css,/\.ag-skills > :nth-child\(1\) \{ grid-area: 1\/1\/2\/3;/,'the gauge spans the pad above the two buttons');
+  assert.match(css,/\.ag-lean #ui \.ag-rally\.active \.ag-icon/,'the lean look stops its beat');
+  assert.match(css,/#ui \.ag-rally \{[^}]*pointer-events: none;/,'the gauge takes no touch');
 });

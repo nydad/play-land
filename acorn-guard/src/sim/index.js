@@ -4,12 +4,12 @@ import { CHAPTERS } from '../data/chapters.js';
 import { PERKS } from '../data/perks.js';
 import { TUNING } from '../data/tuning.js';
 import { endlessStage } from '../data/late.js';
-import { DT, HERO, HONEY, DIFFICULTY, ENDLESS, WAVE, PERK_RULE, SKILL_CHAPTER, RALLY, LOGROLL, ADMIN } from '../data/constants.js';
+import { DT, HERO, HONEY, DIFFICULTY, ENDLESS, WAVE, PERK_RULE, SKILL_CHAPTER, RALLY, ADMIN } from '../data/constants.js';
 import { initWorld, dec, clone, enemyMemory, towerMemory, shotMemory, coinMemory, addMoney } from './world.js';
 import { refresh, levels, pick, openPerks, xpNext, perkCatalog, ownedEffects } from './perks.js';
 import { capture, rememberCards, settleBoard, restore, readSave, validRunId, MAX_COUNTER, RULES_VERSION } from './checkpoint.js';
 import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, towerTag, buildPerHundred, options, towerNeeds } from './towers.js';
-import { act, barrage, projectiles, traps, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, startRally, rallyCooldown, startLogRoll, previewLog, logs } from './combat.js';
+import { act, barrage, projectiles, traps, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, autoRally, rallyCooldown, previewLog, logs } from './combat.js';
 import { fieldsTick } from './awaken.js';
 import { deaths, leaks, coins, crates, crateInterval } from './economy.js';
 import { moveEnemies, abilities, reveal } from './enemies.js';
@@ -28,6 +28,7 @@ const phases={
   skipIntro:['chapterIntro'],nextChapter:['chapterClear'],retry:['lost'],difficulty:['chapterIntro','build','countdown','wave','chapterClear'],adminMoney:padPhases,
 };
 const frozen=phase=>phase==='perk'||phase==='lost'||phase==='victory';
+const retired={rally:'auto',logRoll:'retired'};
 function changeDifficulty(c,value) {
   if (typeof value!=='string' || !Object.hasOwn(DIFFICULTY,value)) return 'badArg';
   const s=c.s,old=DIFFICULTY[s.difficulty],next=DIFFICULTY[value];
@@ -48,6 +49,8 @@ function command(c,cmd) {
   c.commands++;
   if (!cmd || typeof cmd!=='object' || typeof cmd.type!=='string' || !Object.hasOwn(phases,cmd.type)) return 'badArg';
   if (cmd.type==='holdSell' && cmd.on===false) { c.sellHold=null; return; }
+  // 3.2.3: the horn sounds by itself and the log joined the bombardment: the old buttons are refused, politely.
+  if (Object.hasOwn(retired,cmd.type)) return retired[cmd.type];
   if (!phases[cmd.type].includes(c.s.phase)) return 'phase';
   if (Object.hasOwn(SKILL_CHAPTER,cmd.type) && c.s.chapter<SKILL_CHAPTER[cmd.type]) return 'skillLocked';
   switch (cmd.type) {
@@ -86,10 +89,8 @@ function command(c,cmd) {
       }
       return reason;
     }
-    case 'ult': return startUlt(c);
+    case 'ult': return startUlt(c,cmd);
     case 'honey': return startHoney(c,cmd);
-    case 'rally': return startRally(c);
-    case 'logRoll': return startLogRoll(c);
     case 'difficulty': return changeDifficulty(c,cmd.value);
     // 3.2.1 관리자 모드: ADMIN.money acorns at once, kept by both retry points (a reload or a retry keeps them) and saved at once.
     case 'adminMoney': {
@@ -126,7 +127,6 @@ function tick(c) {
   if (!c.replayCountdown) {
     if (s.hero.rallyT && !(s.hero.rallyT=dec(s.hero.rallyT,DT))) c.emit('rallyEnd',{});
     if (s.hero.rallyCd && !(s.hero.rallyCd=dec(s.hero.rallyCd,DT))) c.emit('rallyReady',{});
-    if (s.hero.logCd && !(s.hero.logCd=dec(s.hero.logCd,DT))) c.emit('logReady',{});
   }
   moveHero(c); wake(c); pads(c,c.autoBuild && padPhases.includes(s.phase));
   spawner(c);
@@ -136,7 +136,7 @@ function tick(c) {
   logs(c); abilities(c);
   if (s.bosses.length) auras(c);
   reveal(c);
-  act(c); barrage(c); projectiles(c); traps(c); dots(c); fieldsTick(c);
+  autoRally(c); act(c); barrage(c); projectiles(c); traps(c); dots(c); fieldsTick(c);
   const killed=deaths(c);
   if ((needsSweep || killed || s.barn.hp<=0) && leaks(c)) { levels(c); saveEarnedCards(c); callState(c); return; }
   coins(c); crates(c);
@@ -197,7 +197,7 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
     money:endless?ENDLESS.money:(c.data.CHAPTERS[0].startMoney??WAVE.openingMoney),barn:{x:map.barn.x,z:map.barn.z,hp,maxHp:hp,hitT:null},
     hero:{x,z,yaw:0,speed:0,moving:false,level:1,xp:0,xpNext:xpNext(c,1),ult:0,ultReady:false,casting:0,throwT:99,
       magnetR:HERO.magnet,revealR:HERO.reveal,auraR:HERO.auraR,padPlotId:null,padDwell:0,armT:0,swapTowerId:undefined,soldHere:undefined,
-      stage:0,honeyCd:0,honeyCdMax:HONEY.cooldown,rallyT:0,rallyCd:0,rallyCdMax:RALLY.cooldown,logCd:0,logPreview:null,logCdMax:LOGROLL.cooldown},
+      stage:0,honeyCd:0,honeyCdMax:HONEY.cooldown,rallyT:0,rallyCd:0,rallyCdMax:RALLY.cooldown,logCd:0,logPreview:null},
     // traps (v2.1): the leaf traps on the road. Never saved: every wave start lays full stocks again.
     fever:{gauge:0,t:0},buffs:noBuffs(),bosses:[],enemies:[],towers:[],projectiles:[],coins:[],crates:[],pools:[],logs:[],traps:[],
     plots:map.plots.map(p=>({id:p.id,chapter:p.chapter,x:p.x,z:p.z,padX:p.pad[0],padZ:p.pad[1],towerId:null,paid:0,payCarry:0,open:false,selectedFamily:undefined,

@@ -103,16 +103,6 @@ function ultButton(sim, rnd, lo, hi, needEnemy) {
     }
   };
 }
-// v2.1: the two skill buttons beside the ult (응원 C, 통나무 V). A newcomer presses a lit button a few
-// seconds late, in a wave with animals on the field; a log with no road beside the hero just stays lit.
-function skillButton(sim, rnd, lo, hi, cooldown, type) {
-  const s = sim.state; let at = null;
-  return now => {
-    if (s.hero[cooldown] > 0 || s.phase !== 'wave' || !s.enemies.length) { at = null; return; }
-    if (at === null) at = now + lo + (hi - lo) * rnd();
-    if (now >= at) { sim.cmd({ type }); at = null; }
-  };
-}
 
 // (1) Does exactly what the todo lines and the gold "추천" band say, 1.5–3 s late.
 // style (ported from the old newcomer harness): 'turtle' keeps to the barn (no pickups or chases
@@ -124,7 +114,6 @@ function hintFollower(sim, rnd, mover, style = null) {
   let now = 0, action = null, pending = null, onPadSince = null, branchAt = null, hinted = null;
   const seen = new Set();
   const ult = ultButton(sim, rnd, 2, 4, false);
-  const rally = skillButton(sim, rnd, 3, 8, 'rallyCd', 'rally'), log = skillButton(sim, rnd, 3, 8, 'logCd', 'logRoll');
   const react = () => 1.5 + 1.5 * rnd();
   function desired(todo, rec) {
     const has = txt => todo.some(l => l.includes(txt));
@@ -203,7 +192,7 @@ function hintFollower(sim, rnd, mover, style = null) {
         seen.add(e.type);
         if (introHint[e.type] && s.unlocked.includes(introHint[e.type])) hinted = { family: introHint[e.type], until: now + 60 };
       }
-      ult(now); rally(now); log(now);
+      ult(now);
       const want = desired(todo, rec);
       if ((want?.key ?? null) !== (action?.key ?? null)) {
         if (!pending || pending.key !== (want?.key ?? null)) pending = { key: want?.key ?? null, at: now + react() };
@@ -262,7 +251,6 @@ function hintFollower(sim, rnd, mover, style = null) {
 function casual(sim, rnd, mover, only = null) {
   const s = sim.state, plot = id => s.plots.find(p => p.id === id), pick = list => list[Math.floor(rnd() * list.length)];
   const ult = ultButton(sim, rnd, 2, 4, true);
-  const rally = skillButton(sim, rnd, 3, 8, 'rallyCd', 'rally'), log = skillButton(sim, rnd, 3, 8, 'logCd', 'logRoll');
   const cards = p => sim.buildOptions(p.id).filter(o => o.affordable && !o.locked && o.covers !== false && (!only || o.family === only));
   let now = 0, job = null, think = 0;
   function plan() {
@@ -276,7 +264,7 @@ function casual(sim, rnd, mover, only = null) {
   return {
     reset() { job = null; think = 0; mover.stop(); },
     tick() {
-      now += dt; ult(now); rally(now); log(now);
+      now += dt; ult(now);
       if (!job && (think -= dt) <= 0) { job = plan(); think = 1 + rnd(); }
       if (!job) {
         const pile = nearest(piles(s), s.hero);

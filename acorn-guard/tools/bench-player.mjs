@@ -75,7 +75,6 @@ function HUMAN(dock) {
     if (s.enemies.length > 20) {
       if (h.ultReady) sim.cmd({ type: 'ult' });
       else if (!h.honeyCd) sim.cmd({ type: 'honey' });
-      else if (!h.rallyCd && h.rallyT <= 0) sim.cmd({ type: 'rally' });
     }
     // The pad the hero stands at: buy what is affordable there.
     const here = s.plots.find(p => p.id === h.padPlotId);

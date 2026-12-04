@@ -8,7 +8,7 @@ import { feverCues, jackpotFundsPurchase } from '../view/reward-cues.js';
 // attack. Their gain rises at most 26%, even if an entire swarm is struck.
 const LIMITS = {
   hit: [3, 0.06], pop: [4, 0.08], bigPop: [2, 0.12], sling: [3, 0.1],
-  rapid: [1, 0.13], sniper: [2, 0.10], bee: [2, 0.14], hornet: [2, 0.16],
+  rapid: [1, 0.13], boomerang: [2, 0.2], sniper: [2, 0.10], bee: [2, 0.14], hornet: [2, 0.16],
   armor: [2, 0.10], crit: [1, 0.16], multiKill: [1, 0.45], spike: [1, 0.09], coin: [3, 0.11],
   pay: [1, 0.072], auto: [1, 0.28], gold: [2, 0.19], seeds: [1, 0.23],
   rustle: [1, 0.35], heal: [1, 0.8], drip: [1, 0.32], crackle: [1, 0.5], freeze: [1, 0.18],
@@ -34,6 +34,8 @@ const UI = new Set(['click', 'open', 'close', 'error', ...REWARDS]);
 const SHOTS = {
   sniper: 'sniper', rapid: 'rapid', chestnut: 'cannon', mortar: 'mortar', spike: 'spike', jet: 'jet',
   bee: 'bee', hornet: 'hornet', ultCone: 'falling',
+  // 3.2.3 the hero's acorn boomerangs, one sound for the three looks.
+  boomerang: 'boomerang', boomerang2: 'boomerang', boomerang3: 'boomerang',
 };
 const BOSS = {
   roar: 'roar', charge: 'charge', burrow: 'burrow', surface: 'surface', dig: 'burrow',
@@ -261,7 +263,7 @@ export function createAudio() {
           swarmSound(e.crit ? 'crit' : e.blocked ? 'armor' : 'hit', e, e.crit ? 3 : 1, e.big);
           break;
         // 3.2.0: the ember's tick (damage type blast) is a soft crackle, not the venom's drip; at most two a second whatever the board.
-        case 'dot': play(e.dtype === 'blast' ? 'crackle' : 'drip', e, 0); break;
+        case 'dot': play(e.dtype === 'blast' || e.dtype === 'fire' ? 'crackle' : 'drip', e, 0); break;
         case 'heal': play('heal', e, 0); break;
         case 'status': {
           if (!e.on || !STATUS[e.status]) break;

@@ -309,7 +309,7 @@ function pourAcorns(c,total,rain) {
   const n=CRATE.shower;
   for (let i=0;i<n;i++) scatter(c,Math.floor(total/n)+Number(i<total%n),false);
 }
-const SKILL_COOLDOWNS=[['honeyCd','honeyReady'],['rallyCd','rallyReady'],['logCd','logReady']];
+const SKILL_COOLDOWNS=[['honeyCd','honeyReady'],['rallyCd','rallyReady']];
 // Every hero skill that is cooling down is ready now (a big crate's ult prize, and 현상수배's payout).
 function readySkills(c) {
   for (const [field,ready] of SKILL_COOLDOWNS) if (c.s.hero[field]>0) { c.s.hero[field]=0; c.emit(ready,{}); }

@@ -15,7 +15,7 @@ import { TOWERS, TOWER_ORDER, ROLE_TAGS, levelCost, efficiencyTable, EFFICIENCY 
 import { COIN, CRATE, DT, FEVER, HERO, HONEY, LUCK, MATCHUP, PERK_RULE, SKILL_CHAPTER, SLOT, STATUS, THREAT, ULT, WAVE, feverKills } from '../src/data/constants.js';
 import { initWorld, routes, sampleRoute, coverage, random } from '../src/sim/world.js';
 import { spawn, moveEnemies } from '../src/sim/enemies.js';
-import { hit, payload, projectiles, startUlt, barrage, act, startHoney, honeyPools } from '../src/sim/combat.js';
+import { hit, payload, projectiles, startBarrage, barrage, act, startHoney, honeyPools } from '../src/sim/combat.js';
 import { deaths, leaks, crates } from '../src/sim/economy.js';
 import { killFever } from '../src/sim/luck.js';
 import { refresh, perkCatalog } from '../src/sim/perks.js';
@@ -203,12 +203,12 @@ test('§20.6 / D6 invalid champion plans are rejected and lessons without champi
   assert.ok(WAVES[0][3].groups.some(g=>g.pack && g.elite)); assert.equal(WAVE.champFrom,5);
 });
 
-test('§20.7 / D12 one barrage removes at most 15 % of a boss’s max HP',()=>{
+test('§20.7 / D12 one barrage removes at most 12 % of a boss’s max HP',()=>{
   const c=arena(SKILL_CHAPTER.ult), boss=mob(c,'boar',20);
   boss.hp=boss.maxHp=1000;
-  Object.assign(c.s.hero,{x:boss.x,z:boss.z,ult:1,ultReady:true});
+  Object.assign(c.s.hero,{x:boss.x,z:boss.z});
   c.s.wave.hpMul=20; // Heavy cones: uncapped they would remove far more than the cap.
-  startUlt(c);
+  startBarrage(c,boss.x,boss.z);
   for (let i=0;i<ticksFor(ULT.duration)+30;i++) {
     barrage(c); projectiles(c);
     c.s.hero.casting=Math.max(0,c.s.hero.casting-DT);
@@ -588,13 +588,13 @@ test('§20.D D3 staggered freeze fountains and coils cannot chain one stop past 
 test('§20.D D12 a cone keeps its own cast’s allowance after the next cast starts; unknown casts deal nothing to bosses',()=>{
   const c=arena(SKILL_CHAPTER.ult), boss=mob(c,'boar',20);
   boss.hp=boss.maxHp=1000; boss.armor=0;
-  const cone=castId=>hit(c,boss,{...payload(c,'hero','hero',null,400,'blast',true,'ult'),castId},boss.x,boss.z);
-  const cast=()=>{ Object.assign(c.s.hero,{ult:1,ultReady:true,casting:0}); assert.equal(startUlt(c),undefined); return c.ultLedger.castId; };
+  const cone=castId=>hit(c,boss,{...payload(c,'hero','hero',null,300,'blast',true,'ult'),castId},boss.x,boss.z);
+  const cast=()=>{ Object.assign(c.s.hero,{casting:0}); startBarrage(c,boss.x,boss.z); return c.ultLedger.castId; };
   const a=cast();
-  cone(a); near(boss.hp,1000-400*ULT.bossDamage);
+  cone(a); near(boss.hp,1000-300*ULT.bossDamage);
   const b=cast();
   cone(a); near(boss.hp,1000-ULT.bossCap*1000); // the late cone of cast a only fills a's allowance
-  cone(b); near(boss.hp,1000-ULT.bossCap*1000-400*ULT.bossDamage);
+  cone(b); near(boss.hp,1000-ULT.bossCap*1000-300*ULT.bossDamage);
   const hp=boss.hp; cone(b+7); near(boss.hp,hp);
 });
 

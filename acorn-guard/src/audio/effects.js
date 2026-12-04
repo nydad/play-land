@@ -67,6 +67,14 @@ export const effects = {
     s.tone(480, 0.083, 0.15, { wave: 'triangle', to: 128, wobble: [41, 90] });
     s.noise(1100, 0.066, 0.115, { to: 2850, at: 0.012 });
   },
+  // 3.2.3 the acorn boomerang: a whoosh out, a second one coming home (the flight is 0.8 s, constants.js BOOMERANG) and a soft pat when it is caught.
+  boomerang(s) {
+    s.noise(1500, 0.17, 0.085, { to: 620, attack: 0.025, q: 1.3 });
+    s.tone(420, 0.2, 0.075, { to: 250, wave: 'triangle', wobble: [22, 55] });
+    s.noise(1250, 0.17, 0.06, { to: 520, attack: 0.03, at: 0.44, q: 1.3 });
+    s.tone(270, 0.2, 0.05, { to: 400, wave: 'triangle', wobble: [22, 45], at: 0.44 });
+    knock(s, 0.76, 0.05);
+  },
   sniper(s) {
     knock(s, 0, 0.17);
     s.noise(3200, 0.076, 0.25, { to: 780, at: 0.015 });

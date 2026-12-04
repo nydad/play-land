@@ -1,4 +1,4 @@
-import { HERO, HONEY, COIN, STATUS, PERK_RULE as R, SKILL_CHAPTER, SLOT, SUPPLY, LOGROLL, ULT } from '../data/constants.js';
+import { HERO, HONEY, COIN, STATUS, PERK_RULE as R, SKILL_CHAPTER, SLOT, SUPPLY, LOGROLL, FIRE } from '../data/constants.js';
 import { ENEMIES, TRANSFORMS } from '../data/enemies.js';
 import { TOWER_ORDER } from '../data/towers.js';
 import { newId, addMoney, bump, clamp, random, mix } from './world.js';
@@ -235,8 +235,8 @@ function improvement(c,level) {
     case 3: return {stat:'honey',from:HONEY.radius*c.honeyR,to:HONEY.evolvedRadius*c.honeyR};
     // 3.2.0 Lv25: the log roll's log is wider (twice the half width is the span the log crushes) and holds more animals.
     case 4: return {stat:'log',from:LOGROLL.width*2,to:LOGROLL.evolvedWidth*2};
-    // Lv29: the bombardment drops more acorns over a wider patch (the same total damage).
-    case 5: return {stat:'ult',from:ULT.count,to:ULT.evolvedCount};
+    // Lv29: the burning log lays a wider, longer-lasting fire along a longer road, and the bombardment drops more acorns (the same total damage).
+    case 5: return {stat:'fire',from:FIRE.time,to:FIRE.evolvedTime};
     default: return {stat:'aura',from:auraRadius(c,level-1),to:auraRadius(c,level)};
   }
 }
@@ -311,7 +311,7 @@ const STAT_NAME = {
   towerStat: { rate: '공격 속도', dmg: '피해', range: '사거리', splash: '폭발 반지름', slow: '느려짐', bees: '벌',
     chains: '번개 튀는 수', rampSpeed: '빛이 달아오르는 빠르기', traps: '덫 수', crit: '치명 확률' },
   heroStat: { dmg: '대장 피해', magnet: '도토리 당기는 거리', speed: '대장 빠르기', auraR: '응원 반지름',
-    cheer: '응원 공격 속도', ultCharge: '폭격 충전 빠르기', honeyR: '꿀단지 넓이', honeyCd: '꿀단지 대기 시간',
+    cheer: '응원 공격 속도', ultCharge: '불 통나무 충전 빠르기', honeyR: '꿀단지 넓이', honeyCd: '꿀단지 대기 시간',
     rallyT: '나팔 소리 길이', rallyCd: '나팔 대기 시간' },
   eco: { waveBonus: '웨이브 보너스', upgradeCost: '강화 값', coinValue: '도토리 값', goldChance: '황금 도토리 확률', barnDamage: '곳간이 받는 피해' },
 };

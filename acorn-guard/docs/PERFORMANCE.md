@@ -1,5 +1,14 @@
 # Mobile horde performance
 
+## 3.2.3 the boomerang, the burning log and the horn's gauge
+
+No new material, mesh class or draw call (the boomerang is one more `Layers` instanced layer per hero look, the fire reuses the effect layers) and nothing allocates per frame; the sim adds nothing to a quiet tick.
+
+- **The boomerang** (`view/items.js`): at most four are live (1.8 throws a second, a twin from Lv10, 0.8 s a flight): per boomerang one instance in a layer of its look (`boomerang`, `boomerang2`, `boomerang3`, 64 slots each, created on first use), one glow and one beam. In the sim a flight is one `grid.near` of a 0.45 m radius per tick and per boomerang (a `Set` of ids per throw, cleared at the turn, no per-tick allocation).
+- **The fire trail** (`view/awaken-fx.js trail`): drawn from the sim's field list like the ember patch, with its own caps by graphics rung: patches 12 / 8 / 5 (full, phone, crowded), flame tongues per patch 6 or 7 / 4 / 3, two marks, a lit-ground mark and a glow each, a spark every 4th / 7th frame. At the full rung that is at most about 190 instances a frame, at the phone rung about 100, at the crowded rung about 50, while a cast lasts (4.5 s a patch, 6.5 s at Lv29); nine ember patches draw about 300. The fields are shared with the ember and ice patches (`MAX_FIELDS` 64, the oldest goes first); a trail is 8-12 of them. Burning bodies reuse the ember's flame cap (10 / 4 / 0) and one summed number per cast.
+- **The burning log** adds three flame tongues (two instances each) and a glow to a log that is already drawn, for the 1.4-2 s it rolls.
+- **The horn's gauge** (`ui/index.js hornHud`) writes through `label`, `bar` and `flag` (guarded) only when its key (percent, seconds, state) changes; its only loop is the `.active` icon beat, which the lean look stops (`.ag-lean #ui .ag-rally.active .ag-icon`, `tests/phone-perf.test.mjs`). `autoRally` scans the grid every tenth tick and only while the gauge is full.
+
 ## 3.2.0 flow: the card button, the star strip and the landscape side panel
 
 Nothing here adds a layer, mesh, material or draw call, and nothing allocates per frame.

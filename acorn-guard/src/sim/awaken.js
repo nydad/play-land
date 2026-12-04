@@ -6,7 +6,7 @@
 //  - O(1) on the common path (a counter, a timer); a grid query only when an ability actually fires.
 //  - Private state: counters on the tower memory (`m.ab`), ground fields on `c.fields`. None of it is saved; every wave start and
 //    every restore clear it, so a reload plays a wave the way continuous play began it.
-import { DT, FLIGHT, STATUS } from '../data/constants.js';
+import { DT, FIRE, FLIGHT, STATUS } from '../data/constants.js';
 import { addSlow, status } from './enemies.js';
 import { hit, payload, select, launch, towerPayload, lightning, queenTargets, stopFor, frostResist, poison } from './combat.js';
 import { towerMemory } from './towers.js';
@@ -16,7 +16,7 @@ const RETRY = 0.4;         // seconds before a ready timed ability looks for a t
 const MAX_BURSTS = 3;      // kill bursts of one tower per tick
 const PROJECTILE_CAP = 240;
 const SPREAD_R = 2.5;      // how far from a poisoned body the legion's venom reaches
-const MAX_FIELDS = 48;
+const MAX_FIELDS = 64;
 const SHOWER = { bees: 16, air: true, minRange: 0 };
 const SPIKE_BY = ['spike1', 'spike2', 'spike3'];   // the `by` of a burst's spikes, by generation
 const ticks = seconds => Math.round(seconds / DT);
@@ -134,6 +134,24 @@ export function addEmber(c, x, z, p) {
   c.emit('ability', { id: 'ember', tier: ab.tier, towerId: p.owner, x, z, r: ab.r, t: ab.time });
 }
 
+// ---- 바닥에 불 (3.2.3, the burning log): a patch of fire on the road ----
+// The ember patch's list and tick, with a payload of damage type 'fire' (no matchup, no armour) and a burn of a share of each body's health: a
+// patch is laid by the log every FIRE.spacing m and lasts `time` s. `flat`: the least burn of one tick (a share of the log's own hit).
+export function addFire(c, x, z, p, r, time, flat) {
+  const list = c.fields;
+  if (list.length >= MAX_FIELDS) list.shift();
+  list.push({ kind: 'fire', owner: 'hero', x, z, r, t: time, clock: 0, period: FIRE.period, p, slow: 0, freeze: 0, flat });
+}
+const BURN_GAP = Math.round(FIRE.period / DT) - 2;
+// A body in two patches at once burns once a period, not twice: it keeps the tick of its last burn.
+function burn(c, f, e) {
+  const m = c.mob.get(e);
+  if (c.tick - (m.burnAt ?? -1e9) < BURN_GAP) return;
+  m.burnAt = c.tick;
+  f.p.dmg = Math.max(f.flat, e.maxHp * (e.boss ? FIRE.bossPct : FIRE.pct) * f.period);
+  hit(c, e, f.p, f.x, f.z, 1, true);
+}
+
 // ---- 빙결 지대 (freeze fountain): an ice sheet lies on the road just ahead of the front animal ----
 const spot = {};
 export function iceSheet(c, t, m, ab, e) {
@@ -165,6 +183,7 @@ function touch(c, f) {
     const e = near[i];
     if (e.hp <= 0 || e.flying) continue;
     if (f.kind === 'ember') { hit(c, e, f.p, f.x, f.z, 1, true); continue; }
+    if (f.kind === 'fire') { if (!e.hidden || e.revealed) burn(c, f, e); continue; }
     const m = c.mob.get(e), slow = e.boss ? f.slow * STATUS.bossSlow : f.slow;
     addSlow(m, slow, 0.5); e.slow = Math.max(e.slow, slow);
     // Tier II: whatever steps on the sheet freezes at once (a boss only slows), under the usual rest after a freeze.

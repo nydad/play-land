@@ -273,13 +273,6 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     }
     if (pressing>=4 || (!lazy && crowd>=(good?5:6))) sim.cmd({type:'honey'});
   }
-  // v2.1 rally horn: for a boss, a crowded field or animals pressing the barn. The lazy bot forgets it half the time.
-  function rally(boss) {
-    if (s.chapter<SKILL_CHAPTER.rally || s.hero.rallyCd>0 || s.phase!=='wave' || !s.towers.length) return;
-    let pressing=0;
-    for (const e of s.enemies) if (e.type!=='toad' && remaining(e)<=barnReach) pressing++;
-    if ((boss || pressing>=3 || s.enemies.length>=(good?18:24)) && (!lazy || random()<0.02)) sim.cmd({type:'rally'});
-  }
   function decide() {
     if (good) {
       damageSamples.push({t:s.t,damage:s.stats.dmgDealt});
@@ -287,11 +280,12 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     }
     let boss=null;
     for (const e of s.enemies) if (e.boss && !e.decoy && (!boss || remaining(e)<remaining(boss))) boss=e;
+    // 3.2.3 불 통나무: fired at a boss or a group within reach, facing it (the log rolls the way it lies); the sim refuses it away from a road. The
+    // horn sounds by itself, so the bots no longer press it.
     const near=s.chapter>=SKILL_CHAPTER.ult && s.hero.ultReady?s.enemies.filter(e=>distance(s.hero,e)<=ULT.range+e.size):[];
-    if (near.some(e=>e.boss || near.filter(o=>distance(o,e)<=ULT.splash+o.size).length>=(lazy?5:3))) sim.cmd({type:'ult'});
-    honey(boss); rally(boss);
-    // v2.1 log roll: the sim refuses it away from a road; five walkers on the field make it worth a try.
-    if (!lazy && s.chapter>=SKILL_CHAPTER.logRoll && !s.hero.logCd && s.phase==='wave' && s.enemies.filter(e=>!e.flying && e.type!=='toad').length>=5) sim.cmd({type:'logRoll'});
+    const crowd=near.find(e=>e.boss || near.filter(o=>distance(o,e)<=ULT.splash+o.size).length>=(lazy?5:3));
+    if (crowd) sim.cmd({type:'ult',yaw:Math.atan2(crowd.x-s.hero.x,crowd.z-s.hero.z)});
+    honey(boss);
     let threat=null;
     for (const e of s.enemies) if (e.type!=='toad' && (!threat || remaining(e)<remaining(threat))) threat=e;
     const bossWave=s.mode==='endless' && s.wave.running.some(w=>w.boss);
@@ -350,10 +344,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     }
     if (s.chapter>=5 && s.barn.hp<65) {
       const bird=s.enemies.find(e=>e.flying && e.elite && !e.boss);
-      if (bird) {
-        if (s.chapter>=SKILL_CHAPTER.ult && s.hero.ultReady && distance(s.hero,bird)<9) sim.cmd({type:'ult'});
-        return defend(bird);
-      }
+      if (bird) return defend(bird);
     }
     // Meet the opening mice while saving for the next station.
     if (s.wave.latest===1 && threat) return defend(threat);

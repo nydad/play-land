@@ -41,7 +41,7 @@ export const ENEMIES = {
   // v2.1: every shell that breaks sends a shockwave: towers within `shock` are stunned for `stun` s.
   kingbeetle: boss('대왕 풍뎅이', 45000, 1.18, 80, 1200, 140, 20, 1.4, ['armored'], '껍데기가 깨질 때마다 충격파로 초소를 멈추고, 끝내 날개를 펴요', '갑옷을 뚫고 하늘도 겨누는 초소를 세워요 · 멈춘 초소를 깨워요',
     { thresholds: [0.75, 0.5, 0.25], armor: [12, 6, 0], takeoffAt: 0.5, summon: 'beetle', count: 2, shock: 8, stun: 3 }),
-  bear: boss('대왕 곰', 150000, 0.73, 0, 2000, 0, 8, 1.7, ['armored'], '발을 쿵 구르고 큰 소리로 울어요', '표시된 초소 곁에서 파내거나, 발을 구른 뒤 응원 나팔로 모두 깨워요',
+  bear: boss('대왕 곰', 150000, 0.73, 0, 2000, 0, 8, 1.7, ['armored'], '발을 쿵 구르고 큰 소리로 울어요', '표시된 초소 곁에서 파내거나, 발을 구른 뒤 응원 나팔이 울리면 모두 깨어나요',
     { roarEvery: 10, roarRadius: 6, stun: 4, slamEvery: 14, warn: 2, slamCount: 2, disable: 8, enrageAt: 0.3, speedMul: 1.4, summonEvery: 8, summon: 'ant', count: 20 }),
   // v3.1.7 four leaders for the late stages (docs/CONTENT-3.2.md section 6; lineups in late.js). Each has one gimmick, a disable colour
   // (view/disable-looks.js) and a change at half health. Their health here is the spec's starting number: a late finale gives a leader

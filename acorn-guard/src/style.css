@@ -1033,6 +1033,29 @@ html, body {
    roads wait too: the panel is the title and the call bar. A tap lists every road whole (the old tapped panel showed the hint alone) above the hint,
    and the call bar stays under them: the tapped band scrolls its roads inside the cap instead of cutting the bar, and an open build sheet lowers the cap
    to the skill row above the sheet. */
+/* 3.2.4 (owner, on a tablet-sized screen: "다음웨이브 설명이 화면을 다 가린다"): tablets and desktops (601 px wide and more, over 500 px tall)
+   fold the panel like a phone does: while a wave runs it is the title and the call, the hint waits for a tap, and the roads stand side by side
+   on one flowing line (the animals listed while the whole forecast fits a line, else each road's brief); a tap lists every road whole. */
+@media (min-width:601px) and (min-height:501px) {
+  .ag-band {container:ag-band/inline-size;}
+  .ag-preview {--kind-d:none;--armor-d:inline-flex;}
+  .ag-preview.ag-load-0 {--kind-d:inline-flex;--armor-d:none;}
+  @container ag-band (min-width:217px) {.ag-preview.ag-load-1 {--kind-d:inline-flex;--armor-d:none;}}
+  @container ag-band (min-width:257px) {.ag-preview.ag-load-2 {--kind-d:inline-flex;--armor-d:none;}}
+  @container ag-band (min-width:297px) {.ag-preview.ag-load-3 {--kind-d:inline-flex;--armor-d:none;}}
+  @container ag-band (min-width:337px) {.ag-preview.ag-load-4 {--kind-d:inline-flex;--armor-d:none;}}
+  @container ag-band (min-width:377px) {.ag-preview.ag-load-5 {--kind-d:inline-flex;--armor-d:none;}}
+  @container ag-band (min-width:417px) {.ag-preview.ag-load-6 {--kind-d:inline-flex;--armor-d:none;}}
+  @container ag-band (min-width:457px) {.ag-preview.ag-load-7 {--kind-d:inline-flex;--armor-d:none;}}
+  @container ag-band (min-width:497px) {.ag-preview.ag-load-8 {--kind-d:inline-flex;--armor-d:none;}}
+  @container ag-band (min-width:537px) {.ag-preview.ag-load-9 {--kind-d:inline-flex;--armor-d:none;}}
+  .ag-context:not([aria-expanded="true"]) .ag-forecast-art {flex-direction:row;flex-wrap:wrap;align-items:flex-start;gap:2px 8px;}
+  .ag-context:not([aria-expanded="true"]) .ag-way {display:inline-grid;flex:0 1 auto;}
+  .ag-context:not([aria-expanded="true"]) .ag-way-items {flex-wrap:nowrap;}
+  .ag-context:not([aria-expanded="true"]) .ag-preview:not([hidden]) ~ .ag-lesson {display:none;}
+  .ag-band.ag-fighting .ag-context:not([aria-expanded="true"]) .ag-forecast-art {display:none;}
+  .ag-context[aria-expanded="true"] .ag-preview {--kind-d:inline-flex;--armor-d:none;}
+}
 @media (max-width:600px) and (min-height:501px), (max-width:600px) and (orientation:portrait) {
   .ag-band {container:ag-band/inline-size;}
   .ag-preview {--kind-d:none;--armor-d:inline-flex;}

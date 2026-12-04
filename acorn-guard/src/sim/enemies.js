@@ -21,6 +21,9 @@ export function darkened(c,t) {
   return false;
 }
 
+// 3.2.3 how much the endless forest has grown since its first wave (WAVE.growth a wave): the leaders' health follows it (ENDLESS) and a kill's
+// bounty follows it to the power ENDLESS.coinFollow (economy.baseBounty).
+export const endlessGrowth = wave => Math.min(ENDLESS.maxMultiplier, WAVE.growth ** Math.min(400, Math.max(0, wave-ENDLESS.offset-1)));
 export function waveHp(c,index,mod=c.waveById?.get(index)?.mod) {
   const endless = c.s.mode==='endless', exponent = endless ? index-ENDLESS.offset+ENDLESS.hpOffset : index-1;
   const swarm=mod==='swarm';
@@ -49,7 +52,7 @@ export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)
     // to this chapter); the chapter's own boss and endless bosses keep bossHpMul.
     const own=!visitingBoss(c,wave);
     mul = bossScale(c.data.TUNING,c.s.chapter,own,type)*DIFFICULTY[c.s.difficulty].hp;
-    if (c.s.mode==='endless') mul *= Math.min(ENDLESS.maxMultiplier,ENDLESS.bossGrowth ** Math.min(120,(wave-ENDLESS.offset)/ENDLESS.bossEvery));
+    if (c.s.mode==='endless') mul *= endlessGrowth(wave);
   }
   // v2.1: a returning species wears the chapter's tier (colour in the view) and is tougher for it.
   const tier = boss ? 0 : tierOf(type,c.s.chapter);

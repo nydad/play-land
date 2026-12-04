@@ -211,7 +211,11 @@ export const SLOT = Object.freeze({
   legacyCap: Object.freeze({ dmg: 0.5, rate: 0.3, range: 3, cheap: 12 }),
   cheapOff: 0.2, jackpotPurse: 2, feverTime: 10 });
 // offset: the endless forest numbers its waves after the eight authored stages' 48 (as it always has), not after stage 20.
-export const ENDLESS = { money: 4000, barn: 100, offset: WAVES.slice(0, AUTHORED_STAGES).reduce((total, stage) => total + stage.length, 0), hpOffset: 8, buildTime: 25, bossEvery: 10, bossGrowth: 1.25,
+// 3.2.3 (owner: "끝없는 숲 … 몬스터는 기하급수적으로 강해지는데 도토리 나오는 수준은 그대로라 업그레이드가 불가능해져 … 보스몬스터가 일반몬스터보다 약한"):
+// a leader of the endless forest grows with the wave exactly as the animals do (WAVE.growth a wave; it was 1.25 every ten waves, so by wave 96
+// the animals were 254x and the leaders 8x), and a kill pays coinFollow of the animals' growth on top of the coin's linear rise (the bounty
+// was linear while health was exponential), so upgrades stay in reach for long while the forest still outgrows the board.
+export const ENDLESS = { money: 4000, barn: 100, offset: WAVES.slice(0, AUTHORED_STAGES).reduce((total, stage) => total + stage.length, 0), hpOffset: 8, buildTime: 25, bossEvery: 10, coinFollow: 0.75,
   lapCount: 0.25, maxLaps: 12,
   bosses: ['boar','moleking','crowking','kingbeetle','bear','antking','frostfox','owl','hedgeking'], heal: 10, maxMultiplier: 1e9, maxRewardIndex: 1e9 };
 export const FLIGHT = { retarget: 3, life: 4, height: 1.8,

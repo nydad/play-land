@@ -5,7 +5,7 @@ import { stageDigest } from '../tools/stage-digest.mjs';
 import { practiceSim } from '../src/game/practice.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateData, checkMap, checkCoverage, checkTuning, checkWaves, checkPressure, healthByRoad, pressureIndex, layoutLeaders, layoutWave, openingPlot } from '../tools/validate-data.mjs';
+import { validateData, checkMap, checkCoverage, checkTuning, checkWaves, checkPressure, checkChapters, healthByRoad, pressureIndex, layoutLeaders, layoutWave, openingPlot } from '../tools/validate-data.mjs';
 import { ENEMIES, bossScale } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
 import { CHAPTERS } from '../src/data/chapters.js';
@@ -117,6 +117,27 @@ test('all authored enemy and family references resolve to the production catalog
     p.tags.forEach(id=>tower(id,p.id));
     effect(p.effect,p.id);
   }
+});
+
+// 3.4.0 모든 초소를 처음부터 (owner: "처음부터 초소 제한없이 다 설치할수있게 해주고").
+test('every family is built from stage 1: stage 1 unlocks TOWER_ORDER, later stages unlock nothing and keep their spotlight',()=>{
+  assert.deepEqual(CHAPTERS[0].unlock,TOWER_ORDER);
+  for (const family of TOWER_ORDER) assert.equal(TOWERS[family].unlockChapter,1,family);
+  for (const ch of CHAPTERS.slice(1)) assert.deepEqual(ch.unlock,[],'stage '+ch.id);
+  // The spotlight keeps each stage's teaching beat: the towers it used to open.
+  assert.deepEqual(CHAPTERS.slice(0,5).map(ch=>ch.spotlight.slice(0,2)),[['sling','cannon'],['trap','fountain'],['hive'],['shroom'],['mirror']]);
+  for (const ch of CHAPTERS) for (const id of ch.spotlight ?? []) assert.ok(Object.hasOwn(TOWERS,id),ch.id+' '+id);
+  assert.deepEqual(CHAPTERS[0].starter,['sling','cannon']);
+  assert.ok(CHAPTERS[0].starter.every(id=>CHAPTERS[0].unlock.includes(id)));
+  assert.ok(CHAPTERS.slice(1).every(ch=>ch.starter===undefined));
+  assert.match(CHAPTERS[0].intro,/모든 초소를 처음부터 지을 수 있어요/);
+  // The validator holds the rule: a family that opens later, or a starter that is not unlocked, is reported.
+  const late=CHAPTERS.map((ch,i)=>i===0 ? {...ch,unlock:ch.unlock.filter(id=>id!=='mirror')} : i===4 ? {...ch,unlock:['mirror']} : ch);
+  assert.ok(checkChapters(late).includes('every tower opens in stage 1'));
+  assert.ok(checkChapters(late).includes('unlock mirror in chapter 5'));
+  const odd=CHAPTERS.map((ch,i)=>i===0 ? {...ch,starter:['sling','owl']} : ch);
+  assert.ok(checkChapters(odd).includes('starter in chapter 1'));
+  assert.deepEqual(checkChapters(),[]);
 });
 
 test('S2 covers the south lane and the validator rejects unreachable plots and ineffective Lv1 ranges',()=>{

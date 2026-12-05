@@ -356,6 +356,10 @@ export function options(c,plotId) {
     const key=s.chapter+'/'+s.wave.latestIndex+'/'+s.mode+'/'+c.revision+'/'+s.towers.map(t=>t.id+':'+t.level+(t.branch??'')+':'+t.range).join(',');
     if (c.fitCache?.key!==key) c.fitCache={key,rows:new Map()};
   }
+  // 3.4.0 모든 초소를 처음부터: while a stage with `starter` families (stage 1: sling and cannon) has fewer than two towers on the board,
+  // those cards are marked, and recommendedBuild ranks them first (the 추천 ribbon and the stand-to-build pick), so a newcomer meets the
+  // nine cards with the two simplest ones advised.
+  const starter=s.mode==='endless' || s.towers.length>=2 ? null : c.data.CHAPTERS[s.chapter-1]?.starter ?? null;
   return TOWER_ORDER.map(family => {
     const f = TOWERS[family], cost = levelCost(family,1);
     const locked = !s.unlocked.includes(family) || !p?.open;
@@ -366,6 +370,7 @@ export function options(c,plotId) {
     const placement=plotCoverage(c,p,b), lanes=placement.lanes;
     const answers = [...new Set(open.filter(n=>lanes.includes(n.row.pathId) && countersTrait(family,n.trait)).map(n=>n.trait))];
     const row = { family,name:f.name,role:f.role,cost,affordable:budget>=cost,shortfall:Math.max(0,cost-budget),locked,covers:lanes.length>0,
+      starter:!!starter?.includes(family),
       lanes:[...lanes],placement,range:b.range,answers,high:!!p?.high,
       air:f.air,traps:b.traps,armorGood:['blast','poison','elec','beam','pierce'].includes(f.dtype),
       kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,
@@ -376,9 +381,10 @@ export function options(c,plotId) {
 }
 // Rank legal cards by predicted damage on this plot. A player saving up sees the
 // same ranking among unaffordable cards once there are no affordable choices.
+// 3.4.0: the stage's starter cards (options() `starter`) come before that ranking.
 export function recommendedBuild(options) {
   const usable=options.filter(o=>!o.locked && o.covers!==false);
-  usable.sort((a,b)=>Number(b.affordable)-Number(a.affordable) || b.expectedDps-a.expectedDps || a.cost-b.cost);
+  usable.sort((a,b)=>Number(!!b.starter)-Number(!!a.starter) || Number(b.affordable)-Number(a.affordable) || b.expectedDps-a.expectedDps || a.cost-b.cost);
   return usable[0]?.family ?? options.find(o=>!o.locked)?.family;
 }
 

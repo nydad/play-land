@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { retryGiftOf, PAD, ADMIN } from '../src/data/constants.js';
+import { TOWER_ORDER } from '../src/data/towers.js';
+import { practiceSim } from '../src/game/practice.js';
 
 const opts={seed:7,manualUpgrade:true,holdIntro:true,nearTowers:true,autoBuild:false};
 const json=value=>JSON.parse(JSON.stringify(value));
@@ -208,4 +210,23 @@ test('a resume or a retry in the middle of a wave says it starts the wave over; 
   }
   assert.ok(quiet,'a save during a countdown exists');
   assert.equal(reset(load(quiet)).replay,undefined,'a countdown resumes where it was');
+});
+
+// 3.4.0 모든 초소를 처음부터 (owner: "처음부터 초소 제한없이 다 설치할수있게 해주고"): a save from before 3.4.0 lists only the families its stages had
+// opened (stage 3: five). It loads (no RULES_VERSION bump) and resumes with every family, the way a new run has them from stage 1.
+test('a stage 3 save from before 3.4.0 (five families unlocked) resumes with every family and offers every card', () => {
+  const save=json(practiceSim(3,{seed:1}).save());
+  const old=['sling','cannon','trap','fountain','hive'];
+  for (const cp of Object.values(save.checkpoints)) if (cp) cp.unlocked=[...old];
+  for (const settings of [{},{practice:true}]) {
+    const sim=createSim({...settings,save:json(save)}), s=sim.state;
+    assert.equal(s.chapter,3);
+    assert.deepEqual(s.unlocked,[...old,...TOWER_ORDER.filter(f=>!old.includes(f))],'the saved order first, then the rest');
+    assert.deepEqual([...s.unlocked].sort(),[...TOWER_ORDER].sort());
+    const empty=s.plots.find(p=>p.open && !p.towerId);
+    assert.ok(sim.buildOptions(empty.id).every(o=>!o.locked),'no card is locked');
+  }
+  // A save that lists every family already loads as it is.
+  const sim=createSim({save:json(practiceSim(3,{seed:1}).save())});
+  assert.deepEqual(sim.state.unlocked,[...TOWER_ORDER]);
 });

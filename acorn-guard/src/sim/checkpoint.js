@@ -416,7 +416,10 @@ export function restore(c,cp,reason,from) {
   // same wallet and debt. 3.2.0 took the debt off the wallet here instead, which left most saves at 0 acorns for a minute.
   if (retryGift) c.emit('retryGift',{amount:retryGift});
   if (s.mode==='endless') s.endless.wave=Math.max(s.endless.wave,run.endlessBest??0);
-  s.unlocked=[...cp.unlocked]; s.openPaths=[...cp.openPaths];
+  // 3.4.0 모든 초소를 처음부터: a save from before 3.4.0 lists only the families its stages had opened (a stage 3 save: five). It resumes with
+  // every family the stages up to its own unlock now (stage 1: all of them), so the board matches a new run; no RULES_VERSION bump, as the
+  // saved record is unchanged.
+  s.unlocked=[...new Set([...cp.unlocked,...c.data.CHAPTERS.slice(0,cp.chapter).flatMap(ch=>ch.unlock)])]; s.openPaths=[...cp.openPaths];
   s.enemies.length=s.bosses.length=s.projectiles.length=s.coins.length=s.crates.length=s.towers.length=s.pools.length=s.logs.length=s.traps.length=0;
   c.fields.length=0;
   // No cone survives a restore, so cast ids restart and a replay matches a fresh load.

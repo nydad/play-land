@@ -170,6 +170,29 @@ test('the briefing says a hill stands beside the only open road in stage 1 and b
   }
 });
 
+// 3.4.0 모든 초소를 처음부터: the briefing's '먼저 써 볼 초소' names the stage's spotlight (the towers it used to open); stage 1 then says the rest
+// are open too, with the count from the data. No stage says a tower opens later.
+test('the briefing names the stage spotlight under 먼저 써 볼 초소, and stage 1 says every other tower is open too',t=>{
+  setupDom(t);
+  const sim=createSim({holdIntro:true});
+  const rest=CHAPTERS[0].unlock.length-CHAPTERS[0].spotlight.length;
+  for(const chapter of [1,2,3,5,6]) {
+    Object.assign(sim.state,{chapter,phase:'chapterIntro',unlocked:CHAPTERS.slice(0,chapter).flatMap(ch=>ch.unlock)});
+    const {overlay}=screensFor(sim), text=words(overlay);
+    assert.ok(!text.includes('새 초소'),'stage '+chapter);
+    assert.ok(!text.includes('스테이지에 열려요'),'stage '+chapter);
+    const spot=CHAPTERS[chapter-1].spotlight ?? [];
+    const block=overlay.find(n=>n.className==='ag-brief-list ag-brief-towers');
+    assert.equal(text.includes('먼저 써 볼 초소'),spot.length>0,'stage '+chapter);
+    if(!spot.length) { assert.ok(!block); continue; }
+    const names=block.children.filter(n=>n.className==='ag-brief-row').map(n=>words(n));
+    assert.deepEqual(names.map(n=>TOWER_ORDER.find(f=>n.includes(TOWERS[f].name))),spot,'stage '+chapter);
+    const line='나머지 '+rest+'종도 처음부터 지을 수 있어요 · 초소 설명에서 하나씩 볼 수 있어요';
+    assert.equal(words(block).includes(line),chapter===1,'stage '+chapter);
+  }
+  assert.ok(CHAPTERS[2].spotlight.includes('hive'));
+});
+
 // 3.2.0: every stage has a finale, so every briefing says once what a leader does to its wave and to itself (the numbers are the data's).
 test('every stage briefing lists the leaders\' rules once, in the numbers of the data',t=>{
   setupDom(t);
@@ -1201,7 +1224,7 @@ test('settings: the admin row takes 0512, says so when the password is wrong, an
   assert.ok(overlay.querySelector('.ag-admin').find(n=>n.tag==='input'));
 });
 
-test('the tower guide names every family with its roles, both branches, the unlock stage and the synergy table',t=>{
+test('the tower guide names every family with its roles, both branches and the synergy table, with nothing locked from stage 1',t=>{
   const sim=createSim({seed:1,holdIntro:true}), s=sim.state;
   const {screens,overlay}=menuFor(sim,t);
   s.phase='wave';
@@ -1218,21 +1241,17 @@ test('the tower guide names every family with its roles, both branches, the unlo
     assert.ok(text.includes(f.role),f.name+' says what it is for');
     assert.match(text,/에 강해요/);assert.match(text,/에 약해요/);
     for (const b of Object.values(f.branches)) assert.ok(text.includes(b.name+' · '+b.desc),b.name);
-    const locked=!s.unlocked.includes(family);
-    assert.equal(entry.classList.contains('locked'),locked,family);
-    assert.equal(text.includes(f.unlockChapter+'스테이지에 열려요'),locked,family);
+    // 3.4.0 모든 초소를 처음부터: every family is open at stage 1, so no entry is dimmed or names a stage that opens it.
+    assert.ok(s.unlocked.includes(family),family);
+    assert.ok(!entry.classList.contains('locked'),family);
+    assert.ok(!text.includes('스테이지에 열려요'),family);
   }
-  assert.ok(entries.some(n=>n.classList.contains('locked')) && entries.some(n=>n.classList.contains('ag-tower-entry') && !n.classList.contains('locked')));
   const pairs=entries.filter(n=>n.classList.contains('ag-synergy'));
   assert.equal(pairs.length,SYNERGIES.length);
   SYNERGIES.forEach((syn,i)=>{assert.ok(words(pairs[i]).includes(syn.name));assert.ok(words(pairs[i]).includes(syn.text));});
   assert.ok(SYNERGIES.some(syn=>/감전/.test(syn.name)) && words(pairs.at(-1)).length>0);
-  // A synergy waits for the tower it needs: the shock pair needs the mushroom.
-  const shock=pairs[SYNERGIES.findIndex(syn=>syn.id==='shock')];
-  assert.equal(shock.classList.contains('locked'),!s.unlocked.includes('shroom') || !s.unlocked.includes('fountain'));
-  s.unlocked=[...TOWER_ORDER];
-  screens.setPaused(false);screens.setPaused(true);screens.towerGuide('run');
-  assert.ok(!overlay.find(n=>n.classList.contains('locked')),'a fully unlocked run dims nothing');
+  assert.ok(!overlay.find(n=>n.classList.contains('locked')),'a stage 1 run dims nothing');
+  assert.ok(!words(overlay).includes('스테이지에 열려요'));
 });
 
 test('closing the tower guide resumes a run it paused, and goes back to the menu when the player had paused',t=>{

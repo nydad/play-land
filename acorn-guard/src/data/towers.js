@@ -32,6 +32,8 @@ const roles = (kind, strong, weak, support = null) => ({ kind, strong, weak, sup
 const SWARMS = mul => ({ hunt: { mul, tags: ['swarm'], boss: 1 } });
 const RUNNERS = (mul, boss = 1) => ({ hunt: { mul, tags: ['runner', 'flying'], boss } });
 // target (v2.1): the target mode a new tower of the family starts with (default 'first'; the player can change it).
+// unlockChapter: the stage that opens the family. 3.4.0 (owner: "처음부터 초소 제한없이 다 설치할수있게 해주고"): 1 for every family,
+// so stage 1 lists them all (data/chapters.js) and the codex never dims one.
 function family(id, name, role, unlockChapter, baseCost, air, dtype, tags, levels, A, B, target = 'first') {
   return { family: id, name, role, unlockChapter, baseCost, air, dtype, ground: true, ...tags,
     levels, branches: { A, B }, target };
@@ -76,7 +78,7 @@ export const TOWERS = {
       [shot(99.68, 0.7, 7, { splash: 1.4, ...SWARMS(1.5), burst: { count: 3, dmg: 28, splash: 0.8 } }),
        shot(151.2, 0.8, 7, { splash: 1.5, ...SWARMS(1.5), burst: { count: 4, dmg: 38.64, splash: 0.8 } })],
       { strong: ['swarm'], weak: ['fast', 'flying', 'hidden', 'tank'] })),
-  fountain: family('fountain', '옹달샘 분수', '물결로 적셔서 느리게 해요 · 젖은 적은 번개에 약해요', 2, 120, false, 'frost',
+  fountain: family('fountain', '옹달샘 분수', '물결로 적셔서 느리게 해요 · 젖은 적은 번개에 약해요', 1, 120, false, 'frost',
     roles('support', ['fast'], ['tank'], 'slow'),
     [water(1.2, 2, 0.30, 5.0), water(1.1, 3.6, 0.35, 5.3), water(1, 6.3, 0.40, 5.6)],
     branch('freeze', '얼음 샘', '떼를 묶어 둘 때 · 가끔 얼려요 · 언 적은 대포를 더 세게 맞아요',
@@ -86,7 +88,7 @@ export const TOWERS = {
     branch('jet', '물대포', '곳간 앞에서 밀어낼 때 · 뒤로 밀어 적을 뭉치게 해요(대포가 한꺼번에 맞혀요)',
       [water(1, 14, 0, 6, { knock: 1.6, pierce: 1 }), water(1.2, 32, 0.3, 6.5, { knock: 2.4, pierce: 3 })],
       { weak: ['tank', 'flying'] })),
-  hive: family('hive', '꿀벌집', '독이 쌓이면 갑옷이 약해져요 · 하늘도 쫓아요', 3, 175, true, 'poison',
+  hive: family('hive', '꿀벌집', '독이 쌓이면 갑옷이 약해져요 · 하늘도 쫓아요', 1, 175, true, 'poison',
     roles('attack', ['armored'], ['swarm']),
     // v3.0.7 roles: the hive was the best tower per acorn against five of the nine animal types. Its stings and poison are a
     // fifth weaker and runners, flyers and moles shake most venom off (MATCHUP poison x0.6): it keeps armour, where the
@@ -106,7 +108,7 @@ export const TOWERS = {
     branch('hornet', '말벌', '보스 한 마리에 좋아요 · 독 맞은 적이 모든 피해를 더 받아요', [hive(4, 33.5, 12.6, 5, 3, 0.2), hive(6, 48.4, 14.1, 5, 3, 0.3)],
       { strong: ['tank'], weak: ['swarm'] })),
   // v2: lightning runs through the ground, so mushrooms leave the sky to slings, hives and mirrors.
-  shroom: family('shroom', '번개 버섯', '번개가 땅 위 적들 사이를 튀어 다녀요 · 젖은 적 사이로는 더 튀어요', 4, 200, false, 'elec',
+  shroom: family('shroom', '번개 버섯', '번개가 땅 위 적들 사이를 튀어 다녀요 · 젖은 적 사이로는 더 튀어요', 1, 200, false, 'elec',
     roles('attack', ['fast', 'armored'], ['tank', 'flying']),
     // v2 third round: ground-only and dearer than the hive, so every level hits 2.2× the earlier v2
     // numbers: on its roads (armour, runners, ground crowds) it beats the hive and the cannon
@@ -122,7 +124,7 @@ export const TOWERS = {
       [{ ...arc(269, 0.8, 6.0, 1), stun: 0.5, splash: 0.3, hunt: { mul: 1.8, tags: ['tank', 'healer'] } },
        { ...arc(482, 0.9, 6.5, 1), stun: 0.5, splash: 0.4, hunt: { mul: 1.8, tags: ['tank', 'healer'] } }],
       { strong: ['tank', 'armored'], weak: ['swarm', 'flying'] })),
-  mirror: family('mirror', '햇살 거울', '한 적을 오래 비출수록 뜨거워져요', 5, 250, true, 'beam',
+  mirror: family('mirror', '햇살 거울', '한 적을 오래 비출수록 뜨거워져요', 1, 250, true, 'beam',
     // Third round: the role tags follow the duels. A beam that has to start over on every new body is
     // poor against swarms and runners and best on long-lived armour, elites and bosses.
     roles('attack', ['tank', 'armored'], ['swarm', 'fast']),
@@ -141,7 +143,7 @@ export const TOWERS = {
   // replaces the lantern. It is the only tower that works the road ahead of the animals: it flicks leaf-covered
   // spring traps onto the road, and whatever steps on one (a mole digging into it from below too) is popped and
   // tossed. Laid traps keep working while the tower is stunned or buried, which every boss does to towers.
-  trap: family('trap', '낙엽 덫', '길에 낙엽 덫을 깔아요 · 밟으면 퐁!', 2, 130, false, 'spring',
+  trap: family('trap', '낙엽 덫', '길에 낙엽 덫을 깔아요 · 밟으면 퐁!', 1, 130, false, 'spring',
     roles('attack', ['hidden', 'fast'], ['swarm', 'flying']),
     [snare(48, 0.5, 5, 3, 0.6), snare(74, 0.65, 5, 4, 0.7), snare(120, 0.8, 5.5, 5, 0.8)],
     // The flip lays at the feet of the heaviest armoured or crowned animal and turns it over: its armour

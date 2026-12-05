@@ -500,12 +500,20 @@ export function checkChapters(chapters = CHAPTERS, map = MAP) {
       if (!families.includes(id) || unlocked.has(id) || (TOWERS && TOWERS[id]?.unlockChapter!==n)) errors.push('unlock '+id+' in chapter '+n);
       unlocked.add(id);
     }
+    // 3.4.0 모든 초소를 처음부터: a stage's spotlight (the towers its briefing puts first) names families, once each; stage 1's starter
+    // cards are among its own unlocks.
+    const spot=ch.spotlight ?? [];
+    if (!Array.isArray(spot) || spot.some(id=>!families.includes(id)) || new Set(spot).size!==spot.length) errors.push('spotlight in chapter '+n);
+    if (ch.starter!==undefined && (i!==0 || !Array.isArray(ch.starter) || !ch.starter.length || ch.starter.some(id=>!ch.unlock.includes(id) || !spot.includes(id))))
+      errors.push('starter in chapter '+n);
     for (const id of ch.newEnemies) {
       if (!ENEMIES[id] || ENEMIES[id].boss || introduced.has(id)) errors.push('chapter enemy '+id);
       introduced.add(id);
     }
   }
   if (families.some(id=>!unlocked.has(id))) errors.push('missing tower unlock');
+  // 3.4.0 (owner: "처음부터 초소 제한없이 다 설치할수있게 해주고"): every family is built from stage 1.
+  if (families.some(id=>!chapters[0]?.unlock.includes(id) || (TOWERS && TOWERS[id]?.unlockChapter!==1))) errors.push('every tower opens in stage 1');
   if (BASE_ANIMALS.some(id=>id!=='toad' && !introduced.has(id))) errors.push('missing enemy introduction');
   return errors;
 }

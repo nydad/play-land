@@ -289,7 +289,6 @@ export function makeScreens(overlay, game, api) {
   }
   // 상성표: towers × threats (§20.1). ◎ strong, × weak, blank = ordinary.
   function counterChart(list) {
-    const s=state(),unlocked=s?.unlocked || [];
     const table=el('table','ag-counter-table');
     const caption=el('caption','','초소마다 강한 상대와 약한 상대가 달라요');
     table.append(caption);
@@ -305,7 +304,6 @@ export function makeScreens(overlay, game, api) {
       const name=el('th');name.scope='row';
       name.append(art(family),el('span','',t.name));
       if(r.support) name.append(el('small','',r.support));
-      if(s && !unlocked.includes(family)) {line.classList.add('locked');name.append(el('small','',t.unlockChapter+'스테이지에 열려요'));}
       line.append(name);
       for(const threat of THREATS) {
         const good=r.strong.includes(threat),bad=r.weak.includes(threat);
@@ -322,16 +320,12 @@ export function makeScreens(overlay, game, api) {
   }
   // 초소 설명 (3.0.7; owner: "오른쪽위에 타워 설명 같은거 두고 클릭하면 멈춤으로 읽을수있게 해줘"): every family with what
   // it is for, what it beats and what it loses to, its two branches, and the pairings of data/synergies.js at the
-  // end. A family this run has not unlocked yet is dimmed with the stage that opens it. Shared by the HUD's
-  // panel and the pause menu's 안내서 tab, so both always say the same.
+  // end. Shared by the HUD's panel and the pause menu's 안내서 tab, so both always say the same. (3.4.0: every family
+  // is open from stage 1, so no entry or pairing is dimmed with the stage that opens it any more.)
   function towerBook(list) {
-    const unlocked=state()?.unlocked;
-    const locked=family=>!!unlocked && !unlocked.includes(family);
-    const opens=family=>(TOWERS[family].unlockChapter ?? 1)+'스테이지에 열려요';
     for(const family of TOWER_ORDER) {
       const t=TOWERS[family],row=entry(family,t.name,t.role),r=roles(family);
       row.classList.add('ag-tower-entry');
-      if(locked(family)) {row.classList.add('locked');row.append(el('small','ag-lock',opens(family)));}
       if(r.strong.length || r.weak.length) {
         const chips=el('div','ag-roles');
         chips.append(...roleSpans(r));
@@ -362,11 +356,6 @@ export function makeScreens(overlay, game, api) {
       });
       title.append(pair,el('b','',syn.name));
       row.append(title,el('p','',syn.text));
-      const late=syn.towers.filter(f=>f!=='*' && TOWERS[f] && locked(f));
-      if(late.length) {
-        row.classList.add('locked');
-        row.append(el('small','ag-lock',Math.max(...late.map(f=>TOWERS[f].unlockChapter ?? 1))+'스테이지에 열려요'));
-      }
       list.append(row);
     }
   }
@@ -684,13 +673,18 @@ export function makeScreens(overlay, game, api) {
       for(const a of brief.animals) row(animals,a.id,a.name,a.good && el('span','good',a.good.replaceAll(' ','\u00a0')+' 추천'),
         a.bad && el('span','weak',a.bad),a.tip && el('span','',keepTogether(a.tip)));
     }
-    if(!endless && ch.unlock.length) {
-      head('새 초소');
+    // 3.4.0 모든 초소를 처음부터: every family can be built from stage 1, so this block names the stage's spotlight (the towers it used to
+    // open, data/chapters.js) as the ones to try first; stage 1 then says the rest are open too (the count from the data).
+    const spotlight=endless ? [] : (ch.spotlight ?? ch.unlock).filter(family=>TOWERS[family]);
+    if(spotlight.length) {
+      head('먼저 써 볼 초소');
       const towers=list('ag-brief-towers');
-      for(const family of ch.unlock) {
+      for(const family of spotlight) {
         const t=TOWERS[family];
-        if(t) row(towers,family,t.name,el('span','',keepTogether(t.desc ?? t.role)));
+        row(towers,family,t.name,el('span','',keepTogether(t.desc ?? t.role)));
       }
+      const rest=ch.unlock.filter(family=>TOWERS[family] && !spotlight.includes(family)).length;
+      if(rest) towers.append(el('p','ag-brief-rest','나머지 '+rest+'종도 처음부터 지을 수 있어요 · 초소 설명에서 하나씩 볼 수 있어요'));
     }
     if(brief.skills.length) {
       head('대장 기술');

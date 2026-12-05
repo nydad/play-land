@@ -702,10 +702,6 @@ html, body {
 }
 .ag-tg-body > * {flex-shrink:0;}
 .ag-tg-note {font-size:15px !important;line-height:1.3;text-align:center;}
-.ag-book-entry .ag-lock {grid-column:2;justify-self:start;padding:1px 8px 2px;border-radius:9px;background:#5a463b;color:#fff3d6;font-size:12px;}
-.ag-book-entry.locked {background:#ece3d0;border-style:dashed;}
-.ag-book-entry.locked > .ag-art {filter:grayscale(.85);opacity:.6;}
-.ag-book-entry.locked :is(.ag-book-branch,.ag-roles) {opacity:.72;}
 .ag-syn-head {margin-top:4px;}
 .ag-book-entry.ag-synergy {grid-template-columns:minmax(0,1fr);gap:4px;}
 .ag-synergy > * {grid-column:1 !important;}
@@ -786,6 +782,8 @@ html, body {
 .ag-brief-row + .ag-brief-row {border-top:1px dashed #d8c19c;}
 .ag-brief-row > .ag-art {width:28px;height:28px;}
 .ag-brief-towers .ag-brief-row, .ag-brief-skills .ag-brief-row {grid-template-columns:28px 5.8em 1fr;}
+/* 3.4.0: stage 1's line under its two starter towers (the rest are open too). */
+.ag-brief-rest {margin:4px 2px 0;padding-top:4px;border-top:1px dashed #d8c19c;font-size:14px;line-height:1.3;color:#5a463b;}
 .ag-brief-notes kbd {padding:0 5px;border:1.5px solid var(--ink);border-bottom-width:2.5px;border-radius:6px;background:#fff;font:inherit;font-size:12px;}
 .ag-brief-notes {display:flex;flex-wrap:wrap;gap:3px 4px;font-size:13px;line-height:1.2;color:#624c39;}
 .ag-brief-notes > :is(.good,.weak) {padding:1px 5px;border:1px solid;border-radius:6px;}
@@ -852,7 +850,6 @@ html, body {
 .ag-counter-table td {font-size:17px;width:12%;}
 .ag-counter-table td.good {color:#2f7a3b;background:#e6f3dc;}
 .ag-counter-table td.weak {color:#b2412b;background:#fbe5dc;}
-.ag-counter-table tr.locked {opacity:.62;}
 .ag-legend {color:#6b4c34;font-size:12px;}
 @keyframes ag-flip { from {opacity:0;transform:translateY(12px) rotateY(-58deg)} to {opacity:1;transform:none} }
 .ag-copy {position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;}

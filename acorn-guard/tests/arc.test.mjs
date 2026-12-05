@@ -9,6 +9,7 @@ import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES, PLATED, flies } from '../src/data/enemies.js';
+import { TOWER_ORDER } from '../src/data/towers.js';
 import { OMENS, OMEN_FX, STAGE_OMEN, STAGE_TWIST, SWARM_KIN, TILT, TWIST, TWIST_NEXT, TWIST_NONE, TWIST_ON, joinedFx, twistOfStage, twistPhase, twistWords } from '../src/data/omens.js';
 import { AUTHORED_STAGES, STORY_STAGES, setOf } from '../src/data/late.js';
 import { COIN, DT, WAVE } from '../src/data/constants.js';
@@ -445,7 +446,7 @@ test('the late briefing names the opening omen and says a twist comes at wave 4 
   }
   assert.equal(twistLine(AUTHORED_STAGES), null);
   assert.equal(twistLine(1), null);
-  const unlocked = ['sling', 'cannon', 'trap', 'fountain', 'hive', 'shroom', 'mirror'];
+  const unlocked = [...TOWER_ORDER];
   assert.equal(chapterBrief(12, unlocked).omen.id, 'hoarfrost');
   assert.deepEqual(chapterBrief(12, unlocked).twist, twistLine(12));
   assert.equal(chapterBrief(5, unlocked).twist, null);

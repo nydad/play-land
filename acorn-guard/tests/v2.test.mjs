@@ -154,6 +154,10 @@ const file=(enemy,path,count=6)=>({enemy,path,count,delay:12,interval:0.5,elite:
 function forecast(stage,...groups) {
   return {WAVES:WAVES.map((ws,i)=>i===stage-1 ? ws.map(()=>({groups})) : ws)};
 }
+// 3.4.0 opens every family at stage 1. The advice tests below compare the cards a stage used to open (the 3.3.0 gates), so they keep
+// those gates on their own fixture (the sim still reads CHAPTERS[n].unlock).
+const GATES_3_3=[['sling','cannon'],['trap','fountain'],['hive'],['shroom'],['mirror']];
+const oldGates=data=>({...data,CHAPTERS:CHAPTERS.map((ch,i)=>({...ch,unlock:[...(GATES_3_3[i] ?? [])]}))});
 
 test('v2 branch advice: a chapter 1 sling facing weasel files gets the rapid ribbon', () => {
   const sim = createSim({ seed: 1,data:forecast(1,file('weasel','N')) }), s = sim.state;
@@ -173,7 +177,7 @@ test('v2 branch advice: a chapter 1 sling facing weasel files gets the rapid rib
 test('trap branch advice follows the gap between animals on this plot', () => {
   for (const [chapter, plotId, key, gap, types] of [[2,'E1','A',0.5,['snail','weasel']],[2,'E1','B',0.06,['snail','weasel']],[2,'E1','B',0.5,['mole','weasel']],
       [4,'C2','B',0.5],[4,'C2','A',2.5]]) {
-    const sim = practiceSim(chapter, { seed: 5, data:chapter===2 ? forecast(2,...types.map(type=>({...file(type,'E'),interval:gap}))) : forecast(4,{...file('beetle','S'),interval:gap}) }), s = sim.state, p = s.plots.find(x => x.id === plotId);
+    const sim = practiceSim(chapter, { seed: 5, data:oldGates(chapter===2 ? forecast(2,...types.map(type=>({...file(type,'E'),interval:gap}))) : forecast(4,{...file('beetle','S'),interval:gap})) }), s = sim.state, p = s.plots.find(x => x.id === plotId);
     Object.assign(s.hero, { x: p.padX, z: p.padZ });
     for (let i = 0; i < 30; i++) sim.step(DT);
     ok(sim, { type: 'build', plotId, family: 'trap' });
@@ -637,7 +641,7 @@ test('v2.1 retry supplies: the n-th retry of the same wave brings n times retryG
 });
 
 test('the ribbon ranks plot damage while the todo names the missing counter on the east road', () => {
-  const sim = practiceSim(2, { seed: 5, manualUpgrade: true, data:forecast(2,file('mole','E'),file('mouse','N')) }), s = sim.state;
+  const sim = practiceSim(2, { seed: 5, manualUpgrade: true, data:oldGates(forecast(2,file('mole','E'),file('mouse','N'))) }), s = sim.state;
   const stand = (x, z) => { Object.assign(s.hero, { x, z }); for (let i = 0; i < 30; i++) sim.step(DT); };
   const trap = id => sim.buildOptions(id).find(o => o.family === 'trap');
   // Moles are coming down the east road and nothing there answers them.
@@ -675,7 +679,7 @@ test('v2.1 advice: a pad whose leaf trap misses the moles\' road gets neither th
   // approach on this fixture to exercise the no-counter fallback.
   const map=structuredClone(MAP);
   Object.assign(map.plots.find(p=>p.id==='H3'),{chapter:1,x:-15,z:-26,pad:[-15,-28.25]});
-  const sim = practiceSim(2, { seed:5, manualUpgrade:true, data:{MAP:map,...forecast(2,file('mole','E'),file('mouse','N'))} }), s = sim.state;
+  const sim = practiceSim(2, { seed:5, manualUpgrade:true, data:oldGates({MAP:map,...forecast(2,file('mole','E'),file('mouse','N'))}) }), s = sim.state;
   assert.deepEqual(s.wave.preview.find(row => row.pathId === 'E').threats, ['hidden']);
   assert.deepEqual(sim.buildOptions('H1').find(o => o.family === 'trap').lanes, ['N', 'E']);
   {

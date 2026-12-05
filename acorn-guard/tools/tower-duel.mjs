@@ -16,7 +16,7 @@ import { createSim } from '../src/sim/index.js';
 import { MAP } from '../src/data/map.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { TUNING } from '../src/data/tuning.js';
-import { TOWERS, levelCost } from '../src/data/towers.js';
+import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { DT } from '../src/data/constants.js';
 
 // Spacing follows the real chapter 4-5 groups; the HP scale keeps every stream ahead of the strongest
@@ -65,7 +65,8 @@ function field(sc,seconds,partner=null,off=false) {
   const plots = partner ? [plot, { id: 'Q', chapter: 1, x: -4, z: -22, pad: [-4, -19.75] }] : [plot];
   const road = { id: 'N', chapter: 1, air: false, points: sc.stationary ? [[0,-25],[0.5,-25]] : [[-16, -25], [60, -25]] };
   const count = sc.count ?? Math.ceil((seconds + 40) / sc.interval);
-  const chapter = { ...CHAPTERS[0], unlock: [...ATTACKERS], newPaths: ['N'], startMoney: 1e7 };
+  // 3.4.0: every family is open (as in stage 1 of the game), so a pairing partner that is not an attacker can be built too.
+  const chapter = { ...CHAPTERS[0], unlock: [...TOWER_ORDER], newPaths: ['N'], startMoney: 1e7 };
   return {
     ...(sc.stationary && {jackpots:false}),
     ...(off && {ABILITIES:{}}),

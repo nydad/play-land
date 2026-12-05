@@ -21,7 +21,7 @@ import { lay, act, hit, payload, areaHit, dots, poison, startUlt, startBarrage, 
 import { drop, coins, deaths, leaks, crates } from '../src/sim/economy.js';
 import { tickFever } from '../src/sim/luck.js';
 import { fieldsTick } from '../src/sim/awaken.js';
-import { lanePressure, auras, info, model, wake } from '../src/sim/towers.js';
+import { lanePressure, auras, info, model, wake, recommendedBuild } from '../src/sim/towers.js';
 import { todo } from '../src/sim/todo.js';
 import { perkCatalog, refresh } from '../src/sim/perks.js';
 import { forest, terminalForest } from '../src/sim/_fixtures/forest.js';
@@ -846,6 +846,35 @@ test('build options report Lv1 lane coverage on W3 and ground-only cards remain 
   }
   sample(sim,{type:'skipIntro'}); ticks(sim,ticksFor(PAD.dwell));
   sample(sim,{type:'build',plotId:'W3',family:'cannon'});
+});
+// 3.4.0 모든 초소를 처음부터: stage 1 offers every card; its starter cards (sling, cannon) carry the 추천 ribbon and the stand-to-build pick
+// until two towers stand, then the plot's damage ranks every family as before.
+test('stage 1 advises its starter towers until two towers are built, then plot damage ranks every card',()=>{
+  const sim=createSim({seed:1}), s=sim.state;
+  sample(sim,{type:'skipIntro'});
+  const best=options=>recommendedBuild(options.map(o=>({...o,starter:false})));
+  for (const id of ['F1','A2']) {
+    const options=sim.buildOptions(id);
+    assert.deepEqual(options.map(o=>o.family),TOWER_ORDER);
+    assert.ok(options.every(o=>!o.locked),id);
+    assert.deepEqual(options.filter(o=>o.starter).map(o=>o.family),CHAPTERS[0].starter,id);
+    assert.ok(CHAPTERS[0].starter.includes(recommendedBuild(options)),id);
+    // On these two plots another family would out-damage both starters (the fountain on F1, the mirror on A2).
+    assert.ok(!CHAPTERS[0].starter.includes(best(options)),id+' '+best(options));
+  }
+  for (const [plotId,family] of [['N3','sling'],['N1','mirror']]) {
+    const p=s.plots.find(q=>q.id===plotId);
+    Object.assign(s.hero,{x:p.padX,z:p.padZ}); ticks(sim,ticksFor(PAD.dwell)+2);
+    sample(sim,{type:'build',plotId,family});
+  }
+  for (const id of ['F1','A2']) {
+    const options=sim.buildOptions(id);
+    assert.ok(options.every(o=>!o.starter),id);
+    assert.equal(recommendedBuild(options),best(options),id);
+    assert.ok(!CHAPTERS[0].starter.includes(recommendedBuild(options)),id);
+  }
+  // Stage 2 has no starter cards.
+  assert.equal(CHAPTERS[1].starter,undefined);
 });
 test('recommendation requires an affordable unlocked family covering two meters of one open lane',()=>{
   const data=quietField(levelCost('fountain',1));

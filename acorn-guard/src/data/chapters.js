@@ -6,12 +6,19 @@ import { STAGE_OMEN, STAGE_TWIST } from './omens.js';
 import { debutIn } from './visitors.js';
 import { batchim } from './units.js';
 const tour = (paths, seconds = 5) => ({ paths, seconds });
+// 3.4.0 모든 초소를 처음부터 (owner: "처음부터 초소 제한없이 다 설치할수있게 해주고"): stage 1 unlocks every family (written out, so this
+// file needs no import of data/towers.js; a data test holds it equal to TOWER_ORDER) and stages 2-5 unlock nothing new. The sim still reads
+// `unlock` (sim/waves.js chapter), so a test can keep limiting the families through CHAPTERS. `spotlight`: the families a stage's briefing
+// puts first ('먼저 써 볼 초소'), the old unlock lists, so each stage keeps the teaching beat it had. `starter` (stage 1): the families the
+// 추천 ribbon and the stand-to-build pick rank first until the player has two towers (sim/towers.js recommendedBuild).
 const authored = [
   {
     id: 1, name: '도토리 곳간',
-    intro: '겨울이 오기 전, 다람쥐들이 곳간에 도토리를 모았어요. 북쪽 길의 빈 터 옆에서 카드를 눌러 첫 초소를 지어요.',
+    intro: '겨울이 오기 전, 다람쥐들이 곳간에 도토리를 모았어요. 북쪽 길의 빈 터 옆에서 카드를 눌러 첫 초소를 지어요. 모든 초소를 처음부터 지을 수 있어요. 새총이나 대포부터 세워 보세요.',
     clear: '마지막 도토리까지 잘 지켰어요. 동쪽 마을에서 문을 열어 줘요.',
-    unlock: ['sling', 'cannon'], newPaths: ['N'], newEnemies: ['mouse', 'weasel', 'ant'],
+    unlock: ['sling', 'cannon', 'trap', 'fountain', 'hive', 'shroom', 'mirror'],
+    spotlight: ['sling', 'cannon'], starter: ['sling', 'cannon'],
+    newPaths: ['N'], newEnemies: ['mouse', 'weasel', 'ant'],
     boss: 'boar', buildTime: 0, countdown: 6, startMoney: 720,
     tour: tour(['N']),
   },
@@ -19,7 +26,7 @@ const authored = [
     id: 2, name: '다람쥐 마을',
     intro: '동쪽 오솔길에 흙더미가 들썩여요. 길에 낙엽 덫을 깔면 두더지가 퐁 튀어나와요.',
     clear: '흙더미가 잠잠해졌어요. 서쪽 숲길도 이제 열려요.',
-    unlock: ['trap', 'fountain'], newPaths: ['E'], newEnemies: ['mole', 'snail', 'raccoon'],
+    unlock: [], spotlight: ['trap', 'fountain'], newPaths: ['E'], newEnemies: ['mole', 'snail', 'raccoon'],
     barnBites: { mole: 2 }, boss: 'moleking', gift: 950,
     tour: tour(['E']),
   },
@@ -27,7 +34,7 @@ const authored = [
     id: 3, name: '서쪽 굽잇길',
     intro: '서쪽 굴에서 까마귀가 날아와요. 길이 만나는 곳에 벌집을 세워요.',
     clear: '까마귀가 숲길에 도토리를 우수수 떨어뜨렸어요. 남쪽 버섯 숲에도 소식이 닿았어요.',
-    unlock: ['hive'], newPaths: ['W'], newEnemies: ['crow', 'caterpillar', 'butterfly'],
+    unlock: [], spotlight: ['hive'], newPaths: ['W'], newEnemies: ['crow', 'caterpillar', 'butterfly'],
     // The first sky road puts more of its barn damage on the flock a sling can intercept.
     barnBites: { crow: 3.5, crowking: 30 },
     boss: 'crowking', gift: 200,
@@ -37,7 +44,7 @@ const authored = [
     id: 4, name: '버섯 숲',
     intro: '남쪽 숲에 커다란 버섯이 우산처럼 폈어요. 굽잇길에 번개 버섯을 세워요.',
     clear: '풍뎅이가 날개를 접고 버섯 밑에서 쉬어요. 풀잎 끝에 서리가 내려요.',
-    unlock: ['shroom'], newPaths: ['S'], newEnemies: ['beetle', 'hedgehog', 'ladybug'],
+    unlock: [], spotlight: ['shroom'], newPaths: ['S'], newEnemies: ['beetle', 'hedgehog', 'ladybug'],
     boss: 'kingbeetle', gift: 250,
     tour: tour(['S']),
   },
@@ -45,7 +52,7 @@ const authored = [
     id: 5, weather: 'snow', name: '서리 내린 들길',
     intro: '풀잎에 서리가 앉았어요. 멧돼지 발자국 옆으로 두더지 굴이 길게 이어져요.',
     clear: '두 대장이 물러갔어요. 마을 친구들이 숲길에 등을 걸어요.',
-    unlock: ['mirror'], newPaths: [], newEnemies: ['glider'],
+    unlock: [], spotlight: ['mirror'], newPaths: [], newEnemies: ['glider'],
     bosses: ['boar','moleking'], gift: 420,
   },
   {

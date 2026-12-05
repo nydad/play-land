@@ -47,7 +47,9 @@ function recordKills(c,count,x,z) {
 export function baseBounty(c,type,wave,elite,coinValue,tier=tierOf(type,c.s.chapter)) {
   const a=ENEMIES[type], stage=c.s.chapter;
   // 3.1.8 굶주림 and 풍년: the stage's omen pays its animals' kills more (a leader's bounty stays what it was). 3.2.0: the rule of the animal's wave.
-  return a.coin*TIERS[tier].coin*(1+COIN.growth*Math.min(wave-1,ENDLESS.maxRewardIndex))*
+  // 3.2.5 the endless forest holds the linear rise where it starts and pays its growth in full instead (ENDLESS.coinFollow).
+  const rise=c.s.mode==='endless' ? Math.min(wave-1,ENDLESS.offset) : Math.min(wave-1,ENDLESS.maxRewardIndex);
+  return a.coin*TIERS[tier].coin*(1+COIN.growth*rise)*
     DIFFICULTY[c.s.difficulty].coin*c.data.TUNING.coinMul[stage-1]*coinValue*(elite?WAVE.eliteCoin:1)*(a.boss ? 1 : omenFx(c,wave)?.coin ?? 1)*
     // 3.2.3 the endless forest pays more as it grows (constants.js ENDLESS.coinFollow).
     (c.s.mode==='endless' ? endlessGrowth(wave)**ENDLESS.coinFollow : 1);

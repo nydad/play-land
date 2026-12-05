@@ -3,6 +3,7 @@ import { bar, el, flag, label, number, visible } from './dom.js';
 import { icon } from './icons.js';
 
 const feverEffect='초소 공격 속도 +'+Math.round((FEVER.rate-1)*100)+'%, 대장 이동 속도 +'+Math.round((FEVER.speed-1)*100)+'%';
+const feverShort='초소 +'+Math.round((FEVER.rate-1)*100)+'% · 대장 +'+Math.round((FEVER.speed-1)*100)+'%';
 export const feverNotice=(seconds=FEVER.duration)=>seconds+'초 동안 '+feverEffect;
 export const feverFill='연속 처치로 채워요';
 export const modifiers = {
@@ -31,7 +32,8 @@ export function makeLuckHud(root, reduced) {
       gauge._percent = percent; gauge._active = active; gauge._seconds=seconds;
       gauge.setAttribute('aria-valuenow', percent);
       gauge.setAttribute('aria-valuetext', active ? '피버 ' + seconds + '초 · '+feverEffect : feverFill+' · '+percent + '%');
-      label(description,active ? feverEffect : feverFill);
+      // 3.2.5 the chip says the effect in a few words while it runs (the long line stays in its title and the announcement).
+      label(description,active ? feverShort : feverFill);
       gauge.title=active ? feverEffect : feverFill;
       label(gaugeText, active ? '피버 '+seconds + '초' : '피버');
     }

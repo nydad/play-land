@@ -42,7 +42,7 @@ export class Numbers {
   get overlayCamera() { return this.quads.camera; }
   get glyphs() { return this.quads.count; }
   setBudget(economy, crowded = false) {
-    const limit = crowded ? 12 : economy ? 28 : FEEL.numberLimit;
+    const limit = crowded ? 8 : economy ? 16 : FEEL.numberLimit;
     if (limit < this.limit) {
       // Let a priority cue finish when auto quality drops in the middle of it.
       for (let i = limit - 6; i < this.pool.length; i++) {
@@ -94,8 +94,9 @@ export class Numbers {
       boss = false, weight = maxHp > 0 ? Math.min(1, value / maxHp) : 0, syn = null) {
     const label = style === 'upgrade' || style === 'starUp';
     const damage = !label && style !== 'multi' && style !== 'gold';
+    // 3.2.5 a resisted hit (⊘) is the least worth reading: it never displaces another number, crit or not (a boss's keeps its place).
     const priority = label || style === 'multi' || style === 'gold' || style === 'bite' ? 3
-      : boss || style === 'crit' || style === 'burn' || isSynergy(style) ? 2 : blast ? 1 : 0;
+      : resist && !boss ? 0 : boss || style === 'crit' || style === 'burn' || isSynergy(style) ? 2 : blast ? 1 : 0;
     const end = priority ? this.limit : this.limit - 6;
     let chosen = null, oldest = null;
     for (let i = 0; i < end; i++) {

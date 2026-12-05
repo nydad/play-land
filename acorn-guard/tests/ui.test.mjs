@@ -293,7 +293,8 @@ test('the fever gauge explains charging and counts down the live bonus', t => {
     hud.sync({t:seconds,gauge:0});
     assert.equal(banner.hidden,false);
     assert.equal(title.textContent,'피버 '+Math.ceil(seconds)+'초');
-    assert.equal(explanation.textContent,bonus);
+    // 3.2.5 the chip says it in a few words; the long line stays in its aria text and the announcement.
+    assert.equal(explanation.textContent,'초소 +'+Math.round((FEVER.rate-1)*100)+'% · 대장 +'+Math.round((FEVER.speed-1)*100)+'%');
     assert.ok(gauge.getAttribute('aria-valuetext').includes(bonus));
   }
 });

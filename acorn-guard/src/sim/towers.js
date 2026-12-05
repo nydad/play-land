@@ -1,6 +1,6 @@
 import { garrisons } from '../data/garrisons.js';
 import { TOWERS, TOWER_ORDER, levelCost, towerRoles } from '../data/towers.js';
-import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, HIGH_GROUND, STAR } from '../data/constants.js';
+import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, HIGH_GROUND, STAR, ENDLESS } from '../data/constants.js';
 import { expectedDps } from './damage-forecast.js';
 import { stat } from './perks.js';
 import { newId, addMoney, bump, coverage, dist2, walkable, dec, random, reachOf, NOMINAL_REACH, COVERED } from './world.js';
@@ -24,7 +24,9 @@ function starPrice(c,t) {
   const n=starUps(t).length;
   if (t.level!==5) return 0;
   let cost=Math.round(levelCost(t.type,5)*STAR.priceMul[Math.min(n,STAR.max-1)]*c.discount);
-  for (let i=STAR.max;i<=n;i++) cost=Math.round(cost*STAR.laterPrice);
+  // 3.2.5 the endless forest prices a star past ★5 by a star's own power (ENDLESS.starPrice), so acorns that follow its growth keep buying.
+  const later=c.s.mode==='endless' ? ENDLESS.starPrice : STAR.laterPrice;
+  for (let i=STAR.max;i<=n;i++) cost=Math.round(cost*later);
   return cost;
 }
 // A family's role answer to a threat tag: a strength counts 1, a weakness only wastes shots (−¼).

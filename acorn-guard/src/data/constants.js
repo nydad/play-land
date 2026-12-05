@@ -242,7 +242,10 @@ export const SLOT = Object.freeze({
 // a leader of the endless forest grows with the wave exactly as the animals do (WAVE.growth a wave; it was 1.25 every ten waves, so by wave 96
 // the animals were 254x and the leaders 8x), and a kill pays coinFollow of the animals' growth on top of the coin's linear rise (the bounty
 // was linear while health was exponential), so upgrades stay in reach for long while the forest still outgrows the board.
-export const ENDLESS = { money: 4000, barn: 100, offset: WAVES.slice(0, AUTHORED_STAGES).reduce((total, stage) => total + stage.length, 0), hpOffset: 8, buildTime: 25, bossEvery: 10, coinFollow: 0.75,
+// 3.2.5 (owner: "난이도 비례하는 도토리 수급"): the bounty follows the growth in full (coinFollow 1, the linear rise held where the forest
+// starts), so a kill pays in proportion to the animals' health, and a star past ★5 costs starPrice more each (the story's laterPrice 1.25
+// outran a star's power, so a board stopped growing however many acorns came in); the forest is still won by its head count and leaders.
+export const ENDLESS = { money: 4000, barn: 100, offset: WAVES.slice(0, AUTHORED_STAGES).reduce((total, stage) => total + stage.length, 0), hpOffset: 8, buildTime: 25, bossEvery: 10, coinFollow: 1, starPrice: 1.12,
   lapCount: 0.25, maxLaps: 12,
   bosses: ['boar','moleking','crowking','kingbeetle','bear','antking','frostfox','owl','hedgeking'], heal: 10, maxMultiplier: 1e9, maxRewardIndex: 1e9 };
 export const FLIGHT = { retarget: 3, life: 4, height: 1.8,

@@ -3,6 +3,7 @@
 import { ENEMIES } from './enemies.js';
 import { AUTHORED_STAGES, STORY_STAGES, LATE, setOf, isFinal, actOf, actTitle } from './late.js';
 import { STAGE_OMEN, STAGE_TWIST } from './omens.js';
+import { debutIn } from './visitors.js';
 import { batchim } from './units.js';
 const tour = (paths, seconds = 5) => ({ paths, seconds });
 const authored = [
@@ -51,7 +52,7 @@ const authored = [
     id: 6, weather: 'snow', name: '등불 켠 숲',
     intro: '등불 위로 커다란 날개 둘이 보여요. 까마귀 왕 뒤에 대왕 풍뎅이가 따라와요.',
     clear: '날갯소리가 잦아들었어요. 등불 아래로 눈송이가 내려와요.',
-    unlock: [], newPaths: [], newEnemies: [],
+    unlock: [], newPaths: [], newEnemies: [debutIn(6)],
     bosses: ['crowking','kingbeetle'], gift: 500,
   },
   {
@@ -126,7 +127,7 @@ function lateStage(id) {
   // 3.1.8 omen: the stage's 겨울 징조 (data/omens.js), one authored rule that changes how the stage plays. 3.2.0 twist: the rule that joins
   // it at wave TWIST.wave (눈보라, after a longer breather). 3.2.0 act: the story chapter the stage belongs to (late.js ACTS).
   const act = actOf(id);
-  const base = { id, weather: 'snow', unlock: [], newPaths: [], newEnemies: [], bosses, omen: STAGE_OMEN[id], twist: STAGE_TWIST[id], act: act.id, actTitle: actTitle(id),
+  const base = { id, weather: 'snow', unlock: [], newPaths: [], newEnemies: debutIn(id) ? [debutIn(id)] : [], bosses, omen: STAGE_OMEN[id], twist: STAGE_TWIST[id], act: act.id, actTitle: actTitle(id),
     gift: LATE.giftBase + LATE.giftStep * (id - AUTHORED_STAGES) };
   if (isFinal(id)) return { ...base, name: '겨울잠 전날 밤',
     intro: '대왕 곰이 겨울잠을 앞두고 마지막으로 찾아와요. 따뜻한 겨울을 보낼 마지막 도토리를 지켜요.',

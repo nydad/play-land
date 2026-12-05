@@ -1,5 +1,7 @@
 import { clamp, hz } from './synth.js';
 
+// Root note (midi) of each leader's entrance sting; a leader with no entry (a new one) takes 51.
+const STING_ROOT = { boar: 46, moleking: 47, crowking: 52, kingbeetle: 45, bear: 43, antking: 48, frostfox: 55, owl: 53, hedgeking: 49 };
 function tune(s, notes, step, { at = 0, gain = 0.10, dur = 0.26, wave = 'triangle' } = {}) {
   notes.forEach((m, i) => {
     if (m != null) s.tone(hz(m), dur, gain, { at: at + i * step, wave, lp: 2100 });
@@ -264,6 +266,16 @@ export const effects = {
     [840, 520, 370].forEach((f, i) => s.tone(f, 0.089, 0.095, { at: i * 0.04, to: f * 0.48, wave: 'triangle' }));
   },
   summon: s => tune(s, [59, 66, 71], 0.085, { gain: 0.096 }),
+  // 3.3.0 a leader walks in: a three-note brass sting under its roar, pitched by who it is (STING_ROOT: the boar low and blunt, the owl and the
+  // fox higher), then a bell on top. A crowned champion's entrance is just the bell pair.
+  sting(s, type) {
+    const root = STING_ROOT[type] ?? 51;
+    brass(s, root, 0, 0.15, 0.085);
+    brass(s, root + 3, 0.16, 0.15, 0.085);
+    brass(s, root + 7, 0.32, 0.46, 0.105);
+    bell(s, hz(root + 19), 0.34, 0.05, 0.5);
+  },
+  champion(s) { bell(s, hz(79), 0, 0.05, 0.2); bell(s, hz(86), 0.085, 0.045, 0.32); },
   slam(s) { boom(s, 1.3); knock(s, 0.14); },
   bossDefeat(s) { boom(s, 1.05); salute(s, [62, 66, 69, null, 74, 78], 0.12); },
   chapterClear: s => salute(s, [69, 74, 78, 76, null, 74], 0.14),
@@ -287,6 +299,18 @@ export const effects = {
     s.noise(3200, 0.013, 0.026, { at: 0.075, to: 1800, q: 2 });
   },
   heal: s => s.tone(622, 0.13, 0.03, { to: 830, attack: 0.022 }),
+  // 3.3.0 손님. 산토끼: the soft pad of paws where a leap ends. 스컹크: a long sour hiss with a wet gurgle under it. 박쥐: a thin double chirp over a flutter.
+  hop(s) { s.noise(760, 0.05, 0.07, { to: 300, filter: 'lowpass' }); s.tone(215, 0.07, 0.055, { to: 118, wave: 'triangle' }); },
+  musk(s) {
+    s.noise(3400, 0.42, 0.12, { to: 1200, q: 1.1, attack: 0.03 });
+    s.tone(132, 0.3, 0.07, { to: 82, wave: 'triangle', wobble: [17, 60] });
+    s.noise(520, 0.22, 0.08, { at: 0.12, to: 210, filter: 'lowpass' });
+  },
+  flutter(s) {
+    s.tone(3100, 0.045, 0.04, { to: 4200, wave: 'sine' });
+    s.tone(3500, 0.04, 0.035, { at: 0.07, to: 4700, wave: 'sine' });
+    s.noise(2400, 0.06, 0.05, { at: 0.02, to: 900, attack: 0.01 });
+  },
   transform(s) { wing(s); tune(s, [74, 78], 0.078, { gain: 0.064 }); },
   steal: s => tune(s, [78, 72], 0.05, { dur: 0.11, gain: 0.064 }),
   seeds: s => { knock(s, 0, 0.04); knock(s, 0.047, 0.029); },

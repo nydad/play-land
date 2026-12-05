@@ -13,12 +13,16 @@ import {animalFace} from './screens.js';
 // A road that brings armoured animals also ends in one .ag-way-armor tag, the road's armoured total: a collapsed panel (3.2.2: every phone, and a short
 // landscape screen since 3.1.9) has no room to list every animal, so it shows each road as a brief (sign, crowns, marks, that total) and the style sheet
 // swaps the animals for the tag; a tap lists them whole.
+// The tag's text and its width in px at the list's glyph sizes (11 px bold, 3 px of padding each side, 1 px of margin).
+export const MOVED={text:'바뀜',width:30};
 // The crowns a road row shows (0-9) and the escort file of a species in it (a burrow guard is no escort of its species).
 const crownCount=row=>Math.max(0,Math.min(9,Number.isFinite(row.champions)?row.champions|0:0));
 const escortOf=(row,id)=>row.escorts?.find(g=>g.enemy===id && !g.guard);
+// 3.3.0 손님: the visitor squad this road brings ({enemy,count}, sim/waves.js preview), if any, and whether a species is it.
+const squadOf=(row,id)=>row.squads?.find(g=>g.enemy===id);
 // Returns the row, its spoken line (title and aria-label) and, for a road with a grown burrow, the hint line that says so.
 export function wayRow(row,chapter) {
-  const r=road(row.pathId),way=el('span','ag-way'+(row.surge?' surge':'')),sign=el('b','ag-way-sign'),arrow=art('arrow'),items=el('span','ag-way-items');
+  const r=road(row.pathId),way=el('span','ag-way'+(row.surge?' surge':'')+(row.moved?' moved':'')),sign=el('b','ag-way-sign'),arrow=art('arrow'),items=el('span','ag-way-items');
   arrow.dataset.side=r.side;sign.append(arrow,r.short);way.append(sign,items);
   let burrow='';
   if(row.escorts?.length) {
@@ -26,6 +30,9 @@ export function wayRow(row,chapter) {
     const level=burrowLevel(row.pathId,chapter);
     burrow='커진 '+r.short+'쪽 굴'+(level>=3 ? ' '+level+'단계' : '')+' · '+extra+' 추가';
   }
+  // 3.3.0 길 섞기: a road that carries another burrow's animals than the stage's plan has it (sim/roads.js) wears a small "바뀜" tag first. The tag
+  // shows where the animals are listed; the collapsed brief has no room for it and rings the road's sign in amber instead (style sheet, .moved).
+  if(row.moved) items.append(el('small','ag-moved',MOVED.text));
   const crowns=crownCount(row);
   for(let i=0;i<crowns;i++) items.append(art('elite'));
   // 3.1.8: a crown's affix (a coloured badge with a shape) and the gold ring of a wanted one, right after the crowns.
@@ -33,20 +40,25 @@ export function wayRow(row,chapter) {
   const marks=[...badges.map(id=>AFFIXES[id].name),...(row.wanted?[WANTED.name]:[])];
   for(const id of badges) items.append(art(AFFIXES[id].icon));
   if(row.wanted) items.append(art('wanted'));
+  // 3.3.0: a visitor squad is one more mark of its road in the collapsed panel (its face; the listed form has the face and "×N" among the animals).
+  for(const g of row.squads??[]) if(ENEMIES[g.enemy]) {
+    const mark=art(g.enemy);mark.classList.add('ag-guest-mark');mark.title=ENEMIES[g.enemy].name+' '+g.count+'마리';items.append(mark);
+  }
   const names=[];let armour=0;
   for(const id of row.enemies) {
     if(!ENEMIES[id]) continue;
     const a={id,name:tierName(id,chapter),tier:tierOf(id,chapter)};
     const kind=el('span','ag-kind');kind.append(animalFace(a));
-    const extra=escortOf(row,id), plated=row.plated?.[id] ?? 0;
+    const extra=escortOf(row,id), plated=row.plated?.[id] ?? 0, guest=squadOf(row,id);
     if(extra) kind.append(el('small','','+'+extra.count));
+    if(guest) kind.append(el('small','ag-visit','×'+guest.count));
     // v3.1.6 갑옷 변종: "갑옷 6" next to the face of a species that brings armoured ones.
     if(plated) {kind.append(el('small','ag-plated',PLATED.prefix+' '+plated));armour+=plated;}
     items.append(kind);
-    names.push((extra ? a.name+' (커진 굴에서 '+extra.count+'마리 더 와요)' : a.name)+(plated ? ' ('+PLATED.prefix+' '+plated+'마리)' : ''));
+    names.push((extra ? a.name+' (커진 굴에서 '+extra.count+'마리 더 와요)' : a.name)+(guest ? ' (손님 '+guest.count+'마리)' : '')+(plated ? ' ('+PLATED.prefix+' '+plated+'마리)' : ''));
   }
   if(armour) items.append(el('small','ag-plated ag-way-armor',PLATED.prefix+' '+armour));
-  const words=r.name+(row.surge?'(몰이)':'')+': '+[crowns && '왕관 쓴 정예 '+crowns+'마리'+(marks.length?' ('+marks.join('·')+')':''),...names].filter(Boolean).join(', ');
+  const words=r.name+(row.surge?'(몰이)':'')+(row.moved?' ('+MOVED.text+': 평소와 다른 굴의 무리가 와요)':'')+': '+[crowns && '왕관 쓴 정예 '+crowns+'마리'+(marks.length?' ('+marks.join('·')+')':''),...names].filter(Boolean).join(', ');
   way.title=words;way.setAttribute('role','img');way.setAttribute('aria-label',words);
   return {way,words,burrow};
 }
@@ -80,7 +92,7 @@ export function roadsFit(load,bandWidth,reach=FOLD_REACH) {
 // own text, the label, leads the first line when it shares it: `lead` px). The style sheet is the truth: this is the node-checkable copy of it.
 export const BRIEF={sign:30,mark:15,armor:40,gap:3};
 const armourOf=row=>Object.values(row.plated ?? {}).reduce((n,k)=>n+k,0);
-export const briefWidth=row=>BRIEF.sign+(crownCount(row)+(row.affixes?.length ?? 0)+(row.wanted?1:0))*BRIEF.mark+(armourOf(row)?BRIEF.armor:0);
+export const briefWidth=row=>BRIEF.sign+(crownCount(row)+(row.affixes?.length ?? 0)+(row.wanted?1:0)+(row.squads?.length ?? 0))*BRIEF.mark+(armourOf(row)?BRIEF.armor:0);
 export function briefLines(rows,lineWidth,lead=0) {
   let lines=rows.length?1:0,used=lead;
   for(const row of rows) {
@@ -94,7 +106,7 @@ export function forecastLoad(rows) {
   for(const row of rows) {
     const marks=crownCount(row)+(row.affixes?.length ?? 0)+(row.wanted?1:0);
     const kinds=(row.enemies ?? []).filter(id=>ENEMIES[id]);
-    px+=30+marks*17+kinds.length*18+kinds.reduce((n,id)=>n+(row.plated?.[id]?38:0)+(escortOf(row,id)?14:0),0);
+    px+=30+(row.moved?MOVED.width:0)+marks*17+kinds.length*18+kinds.reduce((n,id)=>n+(row.plated?.[id]?38:0)+(escortOf(row,id)?14:0)+(squadOf(row,id)?17:0),0);
   }
   return px+3*Math.max(0,rows.length-1);
 }

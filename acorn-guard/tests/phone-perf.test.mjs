@@ -13,6 +13,7 @@ import { Layer } from '../src/view/instances.js';
 import { steadyIndirect, RigBatches } from '../src/view/art.js';
 import { makePan } from '../src/ui/pan.js';
 import { enemyMemory, towerMemory, shotMemory, coinMemory } from '../src/sim/world.js';
+import { MAX_BIRDS, MAX_BUTTERFLIES, MAX_FIREFLIES, WISPS } from '../src/view/world-life.js';
 
 test('instance colors survive growth, skipped uploads and a mutable beam tint',()=>{
   const geometry=new BoxGeometry(), material=new MeshBasicMaterial();
@@ -260,4 +261,32 @@ test('rig batches keep their per-instance culling (it halves the triangles a pho
   // The HUD boxes are read when the sheet opens or closes (it moves the skill row) and again once the glide has settled.
   assert.match(world, /let shown=tray\.classList\.contains\('open'\)/);
   assert.match(world, /measured=12/);
+});
+
+test('3.3.0 detail is pooled and capped by the graphics rung: nothing allocates per frame, the crowded rung gets none of the ambient lives, the phone the cheap set', () => {
+  const read = name => readFileSync(new URL('../src/' + name, import.meta.url), 'utf8');
+  const life = read('view/world-life.js'), fx = read('view/effects.js'), css = read('style.css'), enemies = read('view/enemies.js'), animal = read('view/animal-fx.js');
+  // The per-frame paths of the small lives build no arrays, closures or objects (the birds are made once when the props appear).
+  for (const method of ['update', 'birdsUpdate', 'perched', 'flying', 'butterflies', 'fireflies', 'wisps']) {
+    const at = life.indexOf('\n  ' + method + '(');
+    assert.ok(at > 0, method + ' exists');
+    const body = life.slice(at, life.indexOf('\n  }\n', at));
+    assert.ok(!/\bnew \w|=>|\.map\(|\.filter\(|\[\.\.\./.test(body), method + ' allocates nothing per frame');
+  }
+  assert.ok(!/\bnew \w/.test(animal.slice(animal.indexOf('export function hitPose'), animal.indexOf('// What an animal leaves'))), 'the hit and fidget poses reuse their objects');
+  // The ambient lives: full, phone, crowded.
+  assert.deepEqual([MAX_BIRDS, MAX_BUTTERFLIES, MAX_FIREFLIES, WISPS].map(a => a.join('/')), ['6/3/0', '8/4/0', '14/7/0', '5/2/0']);
+  // The effects: the acorn pop, the confetti shower and the footstep's second particle are throttled by rung, and a death's pieces take the frame's room.
+  assert.match(fx, /this\.acornPops >= \(this\.crowded \? 1 : this\.economy \? 2 : 4\)/);
+  assert.match(fx, /\(this\.crowded \? 6 : this\.economy \? 14 : 34\)/);
+  assert.match(fx, /if \(this\.economy && !winter\) return;/);
+  assert.match(fx, /const bits = this\.crowded \? null : SHOT_BITS\[e\.family\]/);
+  assert.match(fx, /const count = Math\.min\(big \? f\.big : f\.bits, this\.room\(false\)\)/);
+  // The hit pose and the fidgets run only for a body that was hit or is held, and the strength halves with reduced motion (feel.motion).
+  assert.match(enemies, /hitAge < HIT_TIME \? hitPose\(/);
+  assert.match(enemies, /e\.frozen > 0 \|\| e\.stunned > 0 \|\| sticky \? fidget\(/);
+  assert.match(enemies, /\(struck\.sx - 1\) \* motion/);
+  // The button press has no animation under the lean look or reduced motion.
+  assert.match(css, /\.ag-lean #ui button\.ag-pressed \{ animation: none; \}/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{ #ui button\.ag-pressed \{ animation: none; \} \}/);
 });

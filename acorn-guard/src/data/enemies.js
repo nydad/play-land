@@ -1,4 +1,5 @@
 import { STORY_STAGES } from './late.js';
+import { VISITORS } from './visitors.js';
 
 function animal(name, hp, speed, bite, coin, xp, armor, size, traits, desc, counter, ability = {}) {
   return { name, hp, speed, bite, coin, xp, armor, size, traits, desc, counter, ability };
@@ -28,6 +29,21 @@ export const ENEMIES = {
   hedgehog: animal('고슴도치', 90, 1.5, 3, 9, 20, 0, 0.6, ['rolling'], '동그랗게 말아 빠르게 굴러요', '구를 때 솔방울·대포가 잘 안 들어요 · 번개 버섯', { interval: 4.5, duration: 1.6, speedMul: 1.8 }),
   ladybug: animal('무당벌레', 55, 1.5, 2, 8, 22, 0, 0.47, ['healer'], '곁에 있는 친구들의 체력을 채워요', '무당벌레부터 돌려보내요 · 감전 버섯은 기절시켜요', { radius: 3, heal: 0.04, bossHeal: 0.005 }),
   toad: animal('황금 두꺼비', 120, 3.7, 0, 120, 10, 0, 0.64, ['event'], '도토리를 가득 안고 뛰어요', '달아나기 전에 따라잡아요'),
+  // 3.3.0 three visitors (docs/GAME.md, "손님"). No authored wave holds them: sim/visitors.js brings each in as a small squad appended after a wave's own
+  // groups (VISITORS in data/visitors.js: debut stage, size, how often), taking a share of the wave's health. Each has one rule of its own.
+  // 산토끼: hops in bounds (an `interval` s cycle, `air` s of it in the air at `leap` times its pace, the rest of the cycle at `rest` times it, so its
+  // average pace is about the species' own). While it is airborne the leaf traps do not spring under it and slows (honey, wet, ice) do not hold it:
+  // only direct fire answers a leap. `height` is the arc's top in metres.
+  hare: animal('산토끼', 26, 2.3, 1, 5, 6, 0, 0.5, ['fast','hopper'], '폴짝폴짝 뛰어와요. 뛰는 동안은 덫도 꿀도 닿지 않아요', '뛰는 동안은 낙엽 덫과 꿀이 안 통해요 · 새총·번개 버섯으로 바로 맞혀요',
+    { interval: 1.5, air: 0.6, leap: 2.2, rest: 0.5, height: 0.95 }),
+  // 스컹크: when a tower's shot hits it (not the hero's boomerang, not venom or fire) and it lives, it sprays a cloud of `r` m for `time` s on the spot
+  // (a field on c.fields, kind 'musk'): a tower inside fires at `rate` of its speed. It sprays again no sooner than `every` s.
+  skunk: animal('스컹크', 90, 1.4, 1.5, 9, 14, 0, 0.62, ['sprayer'], '맞으면 냄새 구름을 뿜어요. 구름 속 초소는 느려져요', '구름 속 초소는 느리게 쏴요 · 멀리서 한 번에 잡거나 대장의 부메랑으로 잡아요',
+    { every: 3.2, r: 3.6, time: 4.5, rate: 0.5 }),
+  // 박쥐: a small flier that zigzags across its road (`amp` m to each side over `length` m of the road) and comes in tight flocks. It flies by night
+  // (trait 'nocturnal'): a night rule (밤, 떼 지은 밤) makes it DUSK times as fast (data/omens.js).
+  bat: animal('박쥐', 12, 2.6, 0.5, 2, 3, 0, 0.34, ['flying','flock','nocturnal'], '떼를 지어 지그재그로 날아와요. 밤에는 더 빨라요', '대포·번개는 못 맞혀요 · 연발 새총·벌집·거울이 따라가요',
+    { amp: 1, length: 4.6 }),
   boar: boss('멧돼지 대장', 2400, 1.1, 38, 250, 40, 3, 1.25, [], '포효로 초소를 놀라게 하고 돌진해요', '초소 곁에 가서 깨워요',
     { interval: 9, duration: 2.5, speedMul: 2.2, roarRadius: 9, stun: 4 }),
   // v2.1 (playtest: "스테이지2 보스는 뭐가 없었어"): each time it surfaces it buries the `bury` nearest towers within
@@ -123,7 +139,9 @@ export const frostResistOf = trait => trait === 'frost' ? TIER_TRAIT.frostResist
 // crowd is blurred at any moment (the 3 s cycle is exactly five 0.6 s windows).
 export const blurredAt = (id, age) => (age + (id % TIER_TRAIT.shadowPhases) * TIER_TRAIT.shadowBlur) % TIER_TRAIT.shadowEvery < TIER_TRAIT.shadowBlur;
 const DEBUT = Object.freeze({ mouse: 1, weasel: 1, ant: 1, mole: 2, snail: 2, raccoon: 2, crow: 3, caterpillar: 3, butterfly: 3,
-  beetle: 4, hedgehog: 4, ladybug: 4, glider: 5, soldierAnt: 8 });
+  beetle: 4, hedgehog: 4, ladybug: 4, glider: 5, soldierAnt: 8,
+  // 3.3.0 the visitors (data/visitors.js): a newcomer is plain in its debut stage and puts on the colour ladder after it.
+  ...Object.fromEntries(Object.entries(VISITORS.species).map(([id, row]) => [id, row.from])) });
 // The five first tiers follow the species' own debut (a newcomer is plain in its chapter); the black ladder ends there until the
 // late colours take over by stage (silver from LATE_TIERS.silverFrom, shadow from LATE_TIERS.shadowFrom).
 export const LATE_TIERS = Object.freeze({ silverFrom: 13, shadowFrom: 17 });

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FEEL } from './feel.js';
-import { windMaterial } from './wind.js';
+import { windMaterial, clothMaterial } from './wind.js';
 
 // Positions are in normalized device coordinates. The Bayer cells are actual
 // framebuffer pixels, independent of the phone's CSS size and quality level.
@@ -81,13 +81,21 @@ export class SceneryFade {
     const cache = wind ? this.windMaterials : this.materials;
     if (!cache.has(source)) {
       const material = this.patch(source.clone());
+      if (source.userData.cloth) clothMaterial(material,this.wind);
       cache.set(source, wind ? windMaterial(material,this.wind) : material);
     }
     return cache.get(source);
   }
+  // The flutter-shader copy of a cloth material for a rig that is not scenery (the portable path's plot bases): no fade, only the wave.
+  cloth(source) {
+    if (!this.clothMaterials) this.clothMaterials = new Map();
+    if (!this.clothMaterials.has(source)) this.clothMaterials.set(source, clothMaterial(source.clone(), this.wind));
+    return this.clothMaterials.get(source);
+  }
   dispose() {
     for (const material of this.materials.values()) material.dispose();
     for (const material of this.windMaterials.values()) material.dispose();
+    for (const material of this.clothMaterials?.values() ?? []) material.dispose();
     this.windMaterials.clear();
     this.windDepth.dispose();
     this.materials.clear();

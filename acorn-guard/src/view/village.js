@@ -22,6 +22,8 @@ function pop(age) {
   if (k < 0.38) return FEEL.buildStart + (FEEL.buildPeak - FEEL.buildStart) * (1 - (1 - k / 0.38) ** 2);
   return 1 + (FEEL.buildPeak - 1) * Math.cos((k - 0.38) * 11) * (1 - (k - 0.38) / 0.62) ** 2;
 }
+// 3.3.0 a shot kicks the whole tower (it squats a little as it fires: KICK_TIME s); a star or a lucky star makes it hop (POP_TIME s).
+const KICK_TIME = 0.12, POP_TIME = 0.4;
 export class Village {
   constructor(assets, batches, terrain, fx, enemies, marks) {
     this.assets = assets;
@@ -46,6 +48,9 @@ export class Village {
     this.raised = new Map();
     this.rally = false;
     this.hornT = 0;
+    this.cheerT = 0;
+    this.pops = new Map();
+    this.stepSide = 1;
   }
   clear() {
     this.batches.remove(this.hero);
@@ -64,6 +69,8 @@ export class Village {
     this.raised.clear();
     this.rally = false;
     this.hornT = 0;
+    this.cheerT = 0;
+    this.pops.clear();
     this.recommend = null;
     this.wake = 0;
     this.step = 0;
@@ -104,7 +111,17 @@ export class Village {
     const fade = rallied ? Math.min(1, this.rally / 0.8) : 0,
       kick = rallied ? Math.max(0, 1 - (time * RALLY_BEAT % 1) / 0.4) ** 2 : 0, beat = kick * fade;
     root.position.set(t.x, lift, t.z);
-    root.scale.setScalar(1.2 * pop(t.buildT) * (1 + 0.07 * beat * this.fx.feel.motion));
+    const motion = this.fx.feel.motion, grow = 1.2 * pop(t.buildT) * (1 + 0.07 * beat * motion);
+    // 3.3.0 the kick of a shot (squat and widen) and the hop of a new star.
+    const shotKick = !t.disabled && !t.stunned && t.fireT < KICK_TIME ? (1 - t.fireT / KICK_TIME) ** 2 * motion : 0;
+    let hop = 0;
+    const popAt = this.pops.get(t.id);
+    if (popAt !== undefined) {
+      const u = (time - popAt) / POP_TIME;
+      if (u >= 1 || u < 0) this.pops.delete(t.id);
+      else hop = 0.14 * Math.sin(Math.PI * u) * (1 - u) * motion;
+    }
+    root.scale.set(grow * (1 + 0.035 * shotKick + hop * 0.6), grow * (1 - 0.05 * shotKick + hop), grow * (1 + 0.035 * shotKick + hop * 0.6));
     rec.yaw = turn(rec.yaw, t.yaw, 1 - Math.exp(-dt * 16));
     const p = this.params;
     p.yaw = rec.yaw;
@@ -284,7 +301,8 @@ export class Village {
     root.rotation.y = turn(root.rotation.y, h.yaw, 1 - Math.exp(-dt * 19));
     p.speed = h.speed;
     p.throwT = h.throwT;
-    p.cheering = (cheering && !h.moving && h.throwT > 0.24) || this.hornT > 0;
+    this.cheerT = Math.max(0, this.cheerT - dt);
+    p.cheering = (cheering && !h.moving && h.throwT > 0.24) || this.hornT > 0 || this.cheerT > 0;
     p.onPad = h.padPlotId != null;
     p.t = time;
     // 3.1.3 looks: the hero level's stage, snow weather (earmuffs), the last stage's snow cap, the fever's tail glow.
@@ -323,16 +341,10 @@ export class Village {
       this.fx.glow(at.x, at.y, at.z, 0.62 * Math.min(1.3, glint), p.fever ? 0xffb727 : 0xffe28a);
     }
     this.wake = Math.max(0, this.wake - dt * 2.2);
-    if (h.moving && periodic && step % 2 === 0)
-      this.fx.burst(
-        'dust',
-        h.x - 0.22 * Math.sin(h.yaw),
-        ground + 0.06,
-        h.z - 0.22 * Math.cos(h.yaw),
-        1,
-        0xc5a974,
-        0.45,
-      );
+    if (h.moving && periodic && (step % 2 === 0 || this.fx.feel.motion === 1 && !this.fx.economy)) {
+      this.stepSide = -this.stepSide;
+      this.fx.footstep(h.x, h.z, h.yaw, ground, p.winter, this.stepSide);
+    }
     p.hpFrac = s.barn.hp / s.barn.maxHp;
     p.hitT = s.phase === 'victory' || s.phase === 'perk' ? 99 : (s.barn.hitT ?? 99);
     this.barn.rig.update(dt, p);
@@ -341,6 +353,13 @@ export class Village {
   // The hero throws both arms up for the horn call.
   horn() {
     this.hornT = 0.9;
+  }
+  // 3.3.0 the same pose for a leader's fall or a stage's clear (`seconds`); a new star or lucky star on tower `id` makes it hop.
+  cheer(seconds) {
+    this.cheerT = Math.max(this.cheerT, seconds);
+  }
+  pop(id, time) {
+    this.pops.set(id, time);
   }
   wakeAt(t) {
     this.wake = 1;

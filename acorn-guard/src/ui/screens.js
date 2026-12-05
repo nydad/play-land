@@ -36,7 +36,7 @@ export function stageProgress(s) {
 }
 
 const perkById=new Map(PERKS.map(p=>[p.id,p]));
-const traits={fast:'빠름',swarm:'떼',flying:'하늘',hidden:'숨어 옴',armored:'갑옷',rolling:'구르기',healer:'회복',transform:'변신',thief:'도둑',event:'황금 친구',boss:'보스'};
+const traits={fast:'빠름',hopper:'폴짝',sprayer:'냄새 구름',flock:'무리 지어 날아요',nocturnal:'밤에 빨라요',swarm:'떼',flying:'하늘',hidden:'숨어 옴',armored:'갑옷',rolling:'구르기',healer:'회복',transform:'변신',thief:'도둑',event:'황금 친구',boss:'보스'};
 const rarityName={common:'보통',rare:'귀함',epic:'전설',keystone:'결단'};
 const settingNames={sound:'소리',music:'음악',shake:'흔들림',flash:'번쩍임',vibrate:'진동'};
 const perkImages={allDmg:'sling',allRange:'sniper',heroDmg:'hero',magnet:'acorn',speed:'hero',auraRange:'hero',waveBonus:'coin',discount:'acorn',wetShock:'shroom',shatter:'freeze',plague:'hornet',shrapnel:'burst',mark:'trap',cheer:'hero',ultCharge:'fireLog',acornValue:'acorn',goldChance:'acorn',crit:'sniper',chainPop:'burst',bossHunter:'bear',doubleShot:'rapid',blessing:'leaf',goldenAcorn:'acorn',barnKeeper:'barn'};
@@ -603,6 +603,7 @@ export function makeScreens(overlay, game, api) {
     if(sites) tip('sling',sites);
     if(brief.growthLine) tip('branch',brief.growthLine);
     if(brief.lateLine) tip('bear',brief.lateLine);
+    if(brief.roadLine) tip('arrow',brief.roadLine);
     // 3.2.2 (audit D13): the supply and the twist are explained above the roads in the first late stage only; the rest of the winter's rules (and the
     // surprises that can come) wait in the details below, so the road list stays near the top of a phone's screen (briefing.js rulesSeen).
     if(brief.supplyLine && !brief.rulesSeen) tip('acorn',brief.supplyLine);
@@ -610,6 +611,8 @@ export function makeScreens(overlay, game, api) {
     if(brief.omen) tip(brief.omen.icon,'겨울 징조 · '+brief.omen.name+': '+brief.omen.line).classList.add('ag-brief-omen');
     // 3.2.0: and that a twist comes (the line does not name it).
     if(brief.twist && !brief.rulesSeen) tip(brief.twist.icon,brief.twist.text).classList.add('ag-brief-omen');
+    // 3.3.0: the stage a visitor species debuts in says it comes as a small squad from any road.
+    if(brief.guest) tip(brief.guest.icon,brief.guest.text);
     if(brief.roads.length) {
       head(endless?'다음 무리가 오는 길':'이번 스테이지의 길');
       const roads=el('div','ag-roads');

@@ -1,5 +1,27 @@
 # Mobile horde performance
 
+## 3.3.0 detail: the small lives and cues of the field
+
+View, audio and CSS only (the simulation adds nothing to a tick). Every effect is pooled (fixed arrays, the effects' particle and mark layers, the ambient `round` and `wings` layers) and capped by the graphics rung; `tests/phone-perf.test.mjs` pins the caps and that the per-frame paths allocate nothing, `tests/detail.test.mjs` the behaviour.
+
+| What | full | phone (economy) | crowded |
+|---|---|---|---|
+| perched birds (`view/world-life.js`), 5 instances each, not drawn past 30 m | 6 | 3 | 0 |
+| butterflies by day (3 instances each, a third under reduced motion) | 8 | 4 | 0 |
+| fireflies, night omens and the autumn dusk (one glow each) | 14 | 7 | 0 |
+| ground snow on the snow stages, particles a second (none under reduced motion) | 5 | 2 | 0 |
+| acorn pops a frame (`fx.acornPop`) | 4 | 2 | 1 |
+| confetti shower after a stage clear, pieces a second (3.4 s; none under reduced motion) | 34 | 14 | 6 |
+| the shot's family bits at the muzzle (`SHOT_BITS`) | 1-3 | half | none |
+| the fountain's ripples (rings per jet or pulse) | 3 | 2 | 1 |
+| the footstep's second particle (a flick of grass or powder) | yes | snow only | snow only |
+
+- **Animals.** The hit pose (`animal-fx.js hitPose`: one damped spring, a hop and a lean) runs only for a body hit in the last 0.26 s and the fidgets only for a frozen, stunned or honey-held body; both write into one shared object and the strength halves with `feel.motion`. A death's family pieces (feathers, shell bits, leaves) take the same `room()` as the old poof and number about the same (9-11 against 10-14).
+- **Ambient.** In the snow stages the falling leaves go from 100 to 16 (6 crowded), which pays for the rest. The evening of `view/mood.js` is colour and intensity writes on parameters the scene already has (one `apply` a frame while a rule rules, as before; none otherwise once the day has settled).
+- **Flags.** The cloth of the plots' pennants, the burrow banners, the bunting and the stage prop is one material, so all of the map's cloth is one more batch (+1 draw call) and the barn's bunting is one more skinned mesh on the barn's rig (+1), and the wave is two sines in the cloth's vertex shader. A tower's flag is left still: cloth on a skinned tower would add a draw call to each one.
+- **Buttons.** One delegated `pointerup`; the press animation is CSS, off under `.ag-lean` and reduced motion.
+- **Measured** (`tools/bench-player.mjs`, phone 390x844, 4x CPU throttle, SwiftShader, the practice stages 5 and 14 at seed 3, 10 s of play after the seek, 10 runs of each build interleaved with the build before): main-thread JS per frame p50 / p95 / p99, median of runs: stage 5 **18.8 / 39.3 / 55.8 ms before, 17.0 / 29.6 / 41.6 after** (13 towers, about 135 animals; the baseline's own p95 ranged 27-47 ms between runs), stage 14 **18.6 / 32.4 / 43.9 before, 20.8 / 38.1 / 47.6 after** (23 towers, about 137 animals; the baseline's p50 ranged 15.8-18.9 and the build with the evening tint switched off measured 19.6-21.8, so the tint is not what moved it). Draw calls 54 -> 56 and 58 -> 59, triangles unchanged within 2%, the governor settles on the same rung 7 (crowded) in every run. Read the stage 14 difference (+1 to +2 ms at p50, about +10%) as a real but small cost with no single cause found on this machine: nothing on the crowded rung adds more than a few instances a frame.
+
 ## 3.2.3 the boomerang, the burning log and the horn's gauge
 
 No new material, mesh class or draw call (the boomerang is one more `Layers` instanced layer per hero look, the fire reuses the effect layers) and nothing allocates per frame; the sim adds nothing to a quiet tick.

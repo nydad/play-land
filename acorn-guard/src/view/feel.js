@@ -109,6 +109,8 @@ export const PARTICLE_PROFILE = {
   plank: [0.46, 0.85, 10],
   drop: [0.088, 0.45, 7],
   confetti: [0.11, 1.4, 2.1],
+  // 3.3.0 feathers (and the wing scales of a butterfly): a thin plate that sinks slowly, drifting.
+  feather: [0.19, 1.15, 1.3],
   snow: [0.052, 2.7, 0],
   coin: [1.5, 0.88, 9],
   note: [0.15, 0.68, -0.6],

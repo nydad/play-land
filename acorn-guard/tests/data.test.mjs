@@ -19,6 +19,7 @@ import { routes, coverage } from '../src/sim/world.js';
 import { ENDLESS, HIGH_GROUND, TRAP, WAVE } from '../src/data/constants.js';
 import { TUNING, LAYOUT, roadFactor } from '../src/data/tuning.js';
 import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, LIFT, LEADER_PACE, setOf, hpRatio, round } from '../src/data/late.js';
+import { debutIn } from '../src/data/visitors.js';
 import { chapterBrief } from '../src/ui/briefing.js';
 import { TARGETS, SNAPSHOTS, measurements, lazyPass, carryPass, stageMinutesOf, campaignMinutes, lateBites } from '../tools/targets.mjs';
 
@@ -237,7 +238,7 @@ test('stages 9–20 rise by one rule over the wave sets of stages 5–8 and end 
     assert.deepEqual(ch.bosses,LATE.leaders[stage] ?? CHAPTERS[set-1].bosses); assert.equal(ch.bosses.length,CHAPTERS[set-1].bosses.length); assert.equal(ch.boss,ch.bosses[0]);
     assert.deepEqual(WAVES[i].at(-1).groups.filter(g=>ENEMIES[g.enemy].boss).map(g=>g.enemy),ch.bosses);
     assert.equal(ch.bosses.includes('bear'),stage===STORY_STAGES);
-    assert.equal(ch.weather,'snow'); assert.deepEqual(ch.unlock,[]); assert.deepEqual(ch.newPaths,[]); assert.deepEqual(ch.newEnemies,[]);
+    assert.equal(ch.weather,'snow'); assert.deepEqual(ch.unlock,[]); assert.deepEqual(ch.newPaths,[]); assert.deepEqual(ch.newEnemies,debutIn(stage) ? [debutIn(stage)] : []);
     assert.equal(ch.gift,LATE.giftBase+LATE.giftStep*(stage-AUTHORED_STAGES));
     assert.ok(ch.name.length>=4 && ch.intro.length>10 && ch.clear.length>10);
     // The wave set's animals all come back (the winter shell trade may add snails), with more gliders and head count as stages rise.

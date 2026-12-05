@@ -9,7 +9,7 @@ import { starLine } from '../data/text.js';
 import { ABILITIES, AWAKEN_AT, abilityFor, awakenInfo } from '../data/abilities.js';
 import { ENEMIES, platedWeight } from '../data/enemies.js';
 import { enemyHp } from './enemies.js';
-import { groupCount, firstGlobal } from './waves.js';
+import { groupCount, firstGlobal, plannedGroups } from './waves.js';
 import { threatsOf } from './roles.js';
 import { mergeAt, rankOpening, lengthInRange, measurePlacement } from './world.js';
 
@@ -540,7 +540,7 @@ function laneWeights(c,reachesLane,lanes=null) {
   if (s.mode==='story') {
     const waves=c.data.WAVES[s.chapter-1]??[];
     const first=firstGlobal(c);
-    for (let i=Math.max(0,s.wave.latestIndex);i<waves.length;i++) for (const g of waves[i].groups) {
+    for (let i=Math.max(0,s.wave.latestIndex);i<waves.length;i++) for (const g of plannedGroups(c,first+i)) {
       add(g.enemy,g.path,forecastGroup(c,g,first+i),g.elite);
     }
   } else for (const row of s.wave.preview) for (const enemy of row.enemies)
@@ -855,7 +855,7 @@ export function lanePressure(c) {
   const map=new Map(), ch=s.chapter-1;
   if (s.mode==='story') {
     const waves=c.data.WAVES[ch]??[], first=firstGlobal(c);
-    for (let i=Math.max(0,s.wave.latestIndex);i<waves.length;i++) for (const g of waves[i].groups) {
+    for (let i=Math.max(0,s.wave.latestIndex);i<waves.length;i++) for (const g of plannedGroups(c,first+i)) {
       const a=ENEMIES[g.enemy];
       if (!a || a.traits.includes('event')) continue;
       map.set(g.path,(map.get(g.path)??0)+forecastGroup(c,g,first+i));

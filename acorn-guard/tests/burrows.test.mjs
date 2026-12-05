@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAP } from '../src/data/map.js';
+import { MAT } from '../src/art/geo.js';
 import { BURROW_GROWTH, burrowLevel, escortRow, growthEscorts, levelStage, levelStartsAt } from '../src/data/burrows.js';
 import { LEVEL_LINES, LEVEL_MARKS, LEVEL_UP, MOUTH_CLEAR, GUARD_NAME, eyeFlash } from '../src/data/burrow-looks.js';
 import { AUTHORED_STAGES, STORY_STAGES } from '../src/data/late.js';
@@ -245,8 +246,10 @@ test('no crate or forest prop stands inside a mouth\'s clear room (the bigger mo
 test('the level props build: twin mounds per level, a skull, a banner a road and a totem, each one mesh and sized to sit over the seam of the twins',()=>{
   for (const kind of ['burrow','grownBurrow','grownBurrow3','grownBurrow4','grownBurrow5','burrowSkull','burrowFlagN','burrowFlagE','burrowFlagW','burrowFlagS','burrowTotem']) {
     const root=makeProp(kind,0);
-    const meshes=[]; root.traverse(o=>{ if (o.isMesh) meshes.push(o); });
+    // 3.3.0: a banner's cloth waves, so it is one more mesh in the shared cloth material (all of the map's cloth is one batch, tests/detail.test.mjs).
+    const meshes=[], cloth=[]; root.traverse(o=>{ if (o.isMesh) (o.material===MAT.cloth ? cloth : meshes).push(o); });
     assert.equal(meshes.length,1,kind);
+    assert.equal(cloth.length,kind.startsWith('burrowFlag') ? 1 : 0,kind+' cloth (the banner, its trim and its crest are one mesh)');
     const box=meshes[0].geometry.boundingBox ?? (meshes[0].geometry.computeBoundingBox(),meshes[0].geometry.boundingBox);
     assert.ok(box.min.y>=-1e-6,kind+' sits on the ground');
     assert.ok(box.max.y>0.9 && box.max.y<6,kind+' is '+box.max.y.toFixed(2)+' m tall');

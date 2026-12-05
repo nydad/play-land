@@ -4,9 +4,16 @@ import { Layers, billboard, place, pose, between } from './instances.js';
 import { FEEL, HIT_PARTICLES, PARTICLE_PROFILE } from './feel.js';
 import { HERO } from '../data/constants.js';
 import { emitSnow } from './weather.js';
+import { deathOf } from './animal-fx.js';
 
 const TAU = Math.PI * 2,
   rand = Math.random;
+// What a shot throws at the muzzle by tower family: [particle kind, count, colour, speed].
+const SHOT_BITS = {
+  cannon: ['star', 3, 0xffa43a, 1.9], sling: ['star', 1, 0xffe9a0, 1.0], fountain: ['drop', 3, 0x9be8ff, 1.4],
+  hive: ['star', 1, 0xffd34a, 0.9], shroom: ['drop', 2, 0xc9a0ff, 1.1], mirror: ['star', 1, 0xfff0a8, 1.1],
+};
+const CONFETTI = [0xff795e, 0xffdf71, 0x8ddbed, 0xf7a1c9, 0xa6e06f, 0xffffff];
 function starGeometry(n = 5) {
   const s = new THREE.Shape();
   for (let i = 0; i < 2 * n; i++) {
@@ -145,6 +152,8 @@ export class Effects {
     };
     this.pieces = {};
     for (const [kind, [g, m]] of Object.entries(pieces)) this.pieces[kind] = l.layer(kind, g, m, 32);
+    // 3.3.0 a feather is a thin flat plate like the confetti (the same layer, a white or a dark tint and a slower fall).
+    this.pieces.feather = this.pieces.confetti;
     const coat = own(new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.DoubleSide }));
     coat.onBeforeCompile = shader => {
       // The accents sit a fixed world distance apart, including during a purchase pop.
@@ -247,6 +256,8 @@ export class Effects {
     this.time = 0;
     this.firework = 0;
     this.stride = 0;
+    this.confetti = this.confettiTotal = this.confettiCarry = 0;
+    this.acornPops = 0;
     this.markMatrix = new THREE.Matrix4();
     this.beginFrame(false);
   }
@@ -256,6 +267,7 @@ export class Effects {
     this.liveLimit = crowded ? 180 : economy ? 600 : FEEL.maxParticles;
     this.remaining = Math.round((crowded ? 40 : economy ? 96 : 384) * this.feel.motion);
     this.lastHitBlast = null;
+    this.acornPops = 0;
   }
   room(priority) {
     // Leave room for a critical hit or reward arriving after the horde's ordinary impacts.
@@ -275,6 +287,7 @@ export class Effects {
     this.festivalAge = 0;
     this.snowCarry = 0;
     this.stride = 0;
+    this.confetti = this.confettiTotal = this.confettiCarry = 0;
   }
   locateHero(position, overview) {
     this.pin.visible = true;
@@ -461,6 +474,18 @@ export class Effects {
     this.transient('flash', x, y, z, (e.family === 'cannon' ? 1.0 : 0.57) * (fever ? 1.4 : 1), color, FEEL.muzzleTime);
     if (fever) this.burst('star', x, y, z, 2, color, 1.45);
     this.burst(water ? 'drop' : 'smoke', x, y, z, e.family === 'cannon' ? 4 : 1, water ? color : 0xe2c8a4, 0.65);
+    // 3.3.0 every shot leaves its family's own bits at the muzzle: the cannon's sparks, the fountain's spray, the shroom's spores...
+    // (Not on the crowded rung, half of them on the phone's: a column of towers firing fills the particle budget quickly.)
+    const bits = this.crowded ? null : SHOT_BITS[e.family];
+    if (bits && this.room(false) > 8) this.burst(bits[0], x, y, z, this.economy ? (bits[1] + 1) >> 1 : bits[1], fever ? color : bits[2], bits[3]);
+  }
+  // 3.3.0 the hero's footstep: a puff of dust from the foot that just came down (they alternate), a flick of grass or, on snow, powder.
+  footstep(x, z, yaw, ground, winter, side) {
+    const sx = Math.sin(yaw), sz = Math.cos(yaw), px = x - 0.22 * sx + side * 0.13 * sz, pz = z - 0.22 * sz - side * 0.13 * sx;
+    this.particle('dust', px, ground + 0.06, pz, -0.3 * sx, 0.3, -0.3 * sz, winter ? 0xf2f7ff : 0xc5a974, 0.15, 0.4, -0.4);
+    if (this.economy && !winter) return;
+    if (winter) this.particle('snow', px, ground + 0.08, pz, -0.7 * sx + side * 0.3 * sz, 1.0, -0.7 * sz - side * 0.3 * sx, 0xffffff, 0.06, 0.45, 5);
+    else this.particle('chip', px, ground + 0.08, pz, -0.9 * sx + side * 0.4 * sz, 1.3, -0.9 * sz - side * 0.4 * sx, 0x8cb04a, 0.07, 0.36, 9);
   }
   hit(e, y, blast) {
     if (this.economy && blast && !e.crit) {
@@ -483,10 +508,45 @@ export class Effects {
     this.burst('smoke', x, 0.22, z, 3 + Math.round(power * 4), 0xdabf9a, r * 0.65);
     if (this.cameraFollow.project(x, 0.3, z).onScreen) this.feel.blast(e);
   }
-  poof(x, y, z, big) {
-    this.burst('smoke', x, y + 0.16, z, big ? 13 : 4, 0xe9d8bf, big ? 2.5 : 1.2);
-    const count = big ? FEEL.starsMax : FEEL.starsMin + Math.floor(rand() * 5);
-    this.sparkles(x, y + 0.36, z, count, big ? 3.8 : 2.3, true);
+  // 3.3.0: `type` is the species that fell. Its family (view/animal-fx.js) decides the pieces: a leaf puff for the forest animals, feathers for
+  // the birds, a spray of shell bits for the beetles and snails. Two of the old gold sparkles stay so the pop still reads as a pop; a call
+  // with no species (a crate's expiry) keeps the original poof.
+  poof(x, y, z, big, type) {
+    if (!type) {
+      this.burst('smoke', x, y + 0.16, z, big ? 13 : 4, 0xe9d8bf, big ? 2.5 : 1.2);
+      const count = big ? FEEL.starsMax : FEEL.starsMin + Math.floor(rand() * 5);
+      this.sparkles(x, y + 0.36, z, count, big ? 3.8 : 2.3, true);
+      return;
+    }
+    const f = deathOf(type);
+    this.burst('smoke', x, y + 0.16, z, big ? 9 : 3, f.smoke, big ? 2.2 : 1.1);
+    this.sparkles(x, y + 0.36, z, big ? 6 : 2, big ? 3.2 : 2.1, false);
+    const count = Math.min(big ? f.big : f.bits, this.room(false));
+    const [size, life, g] = PARTICLE_PROFILE[f.kind];
+    const start = rand() * TAU;
+    for (let i = 0; i < count; i++) {
+      const a = start + i * 2.39996, r = (0.35 + rand() * 0.65) * f.speed;
+      this.particle(f.kind, x + 0.1 * Math.cos(a), y + 0.34, z + 0.1 * Math.sin(a), Math.cos(a) * r, (1.1 + rand() * 1.5) * (f.kind === 'chip' ? 1.2 : 1),
+        Math.sin(a) * r, f.tints[i % f.tints.length], size * (big ? 1.5 : 1) * (0.75 + rand() * 0.6), life * (0.8 + rand() * 0.5), g);
+    }
+  }
+  // 3.3.0: the little acorn pop where a fallen animal's coins land: two brown bits, a gold glint and a tiny ring (at most a few a frame, and
+  // only what the frame's particle room allows, so a swarm dying at once does not pile them on).
+  acornPop(x, y, z) {
+    if (this.acornPops >= (this.crowded ? 1 : this.economy ? 2 : 4) || this.room(false) < 4) return;
+    this.acornPops++;
+    this.burst('chip', x, y + 0.2, z, 2, 0xb97a45, 1.1);
+    this.burst('star', x, y + 0.3, z, 1, 0xffd54a, 0.8);
+    if (!this.economy) this.ring(x, z, 0.5, 0xffe08a, 0.22, 0.8, y + 0.06);
+  }
+  // Rings spreading where water lands (the fountain's splash): two or three, one inside the other, each a little later in dying.
+  ripples(x, z, r, y = 0.07, rings = 3) {
+    for (let i = 0; i < rings; i++) this.ring(x, z, r * (0.55 + 0.3 * i), 0xdff6ff, 0.32 + 0.12 * i, 0.9, y + 0.002 * i);
+  }
+  // 3.3.0: a stage-clear confetti shower: `seconds` of paper over the field, thinning toward the end.
+  rainConfetti(seconds) {
+    this.confetti = Math.max(this.confetti, seconds);
+    this.confettiTotal = Math.max(this.confettiTotal, seconds);
   }
   sparkles(x, y, z, count, speed, leaves = false, radius = 0, priority = false) {
     count = Math.min(count, this.room(priority));
@@ -521,6 +581,17 @@ export class Effects {
   }
   weather(s, dt, focus) {
     emitSnow(this,s,dt,focus);
+    if (this.confetti > 0) {
+      this.confetti = Math.max(0, this.confetti - dt);
+      // Paper falls from above the view, a few dozen pieces a second (a quarter of that on the phone rungs), fewer as the shower ends.
+      this.confettiCarry += dt * (this.crowded ? 6 : this.economy ? 14 : 34) * Math.min(1, this.confetti / (0.4 * this.confettiTotal)) * this.feel.motion;
+      while (this.confettiCarry >= 1) {
+        this.confettiCarry--;
+        this.particle('confetti', focus.x + (rand() - 0.5) * 20, 6.5 + rand() * 2.5, focus.z + (rand() - 0.5) * 16,
+          (rand() - 0.5) * 1.4, -1.2 - rand(), (rand() - 0.5) * 1.4, CONFETTI[(this.frame + this.confettiCarry) % CONFETTI.length | 0],
+          0.13 + rand() * 0.05, 3.4 + rand(), 0.35);
+      }
+    }
     if (this.finale) {
       this.festivalAge += dt;
       this.firework -= dt;
@@ -571,7 +642,14 @@ export class Effects {
         continue;
       }
       const size = p.size * Math.min(1, (1 - k) * 3.4);
-      const flat = p.kind === 'confetti' || p.kind === 'plank';
+      const feather = p.kind === 'feather', flat = feather || p.kind === 'confetti' || p.kind === 'plank';
+      // A feather drifts side to side as it sinks and turns slowly; paper does the same, less.
+      if (feather || p.kind === 'confetti') {
+        const sway = (feather ? 1.1 : 0.5) * dt * Math.sin(p.age * 7 + p.spin);
+        p.x += sway;
+        p.z += sway * 0.6;
+      }
+      const turn = feather ? 0.45 : 1;
       this.pieces[p.kind].add(
         place(
           p.x,
@@ -580,9 +658,9 @@ export class Effects {
           size,
           flat ? size * 0.22 : size,
           flat ? size * 0.48 : size,
-          p.spin + p.age * 3,
-          p.spin + p.age * 5,
-          p.spin + p.age * 2,
+          p.spin + p.age * 3 * turn,
+          p.spin + p.age * 5 * turn,
+          p.spin + p.age * 2 * turn,
         ),
         p.tint,
       );

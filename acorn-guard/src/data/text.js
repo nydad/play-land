@@ -96,6 +96,10 @@ export const ENEMY_INTRO = {
   hedgehog: '고슴도치 · 구를 때는 솔방울이 잘 안 들어요. 번개 버섯이 가장 잘 통해요.',
   ladybug: '무당벌레 · 곁에 있는 적을 치료하니 먼저 막아요. 감전 버섯은 기절시켜서 치료를 멈춰요.',
   toad: '황금 두꺼비 · 도토리를 가득 품었어요 · 달아나기 전에 따라가요.',
+  // 3.3.0 손님 (data/visitors.js): the three that come as small squads, from stage 6, 14 and 18.
+  hare: '산토끼 · 길 위를 폴짝폴짝 뛰어와요. 뛰는 동안은 낙엽 덫도 꿀도 닿지 않아요. 새총과 번개 버섯으로 바로 맞혀요.',
+  skunk: '스컹크 · 맞으면 냄새 구름을 뿜어요. 구름 안의 초소는 한동안 느리게 쏴요. 멀리서 한 번에 잡거나 대장의 부메랑으로 잡아요.',
+  bat: '박쥐 · 떼를 지어 지그재그로 날아와요. 하늘을 맞히는 초소만 닿고, 밤에는 더 빨라요. 연발 새총·벌집·거울로 막아요.',
   boar: '멧돼지 대장 · 우렁찬 소리로 초소를 놀라게 해요 · 곁으로 가서 깨워요.',
   moleking: '두더지 왕 · 표시된 초소가 흙에 묻혀요. 곁에 서서 파내요.',
   crowking: '까마귀 왕 · 도토리 더미를 낚아채요 · 날아오는 길가의 도토리를 먼저 주워요.',
@@ -107,12 +111,20 @@ export const ENEMY_INTRO = {
   hedgeking: '고슴도치 대왕 · 웅크리면 번개 말고는 안 들어가요 · 풀 때 가시 맞은 초소는 손길로 깨워요.',
 };
 
+// 3.3.0 손님: the one-line hint the forecast gives for a road that brings a squad, by species (the face and its "×N" stand beside the road's other animals).
+export const VISITOR_HINTS = {
+  hare: '산토끼 무리 · 뛰는 동안은 덫도 꿀도 안 통해요: 새총·번개 버섯으로 바로 맞혀요',
+  skunk: '스컹크 무리 · 맞으면 냄새 구름을 뿜어요: 멀리서 한 번에 잡거나 대장의 부메랑으로',
+  bat: '박쥐 떼 · 지그재그로 날아와요: 하늘을 맞히는 초소를 길 곁에',
+};
+
 // Fourth round: the towers that do work when a tower barely hurts an animal (the resist notice).
 export const ENEMY_COUNTERS = {
   mouse:['sling'], weasel:['sling','shroom'], ant:['cannon','fountain'], snail:['cannon','hive'],
   mole:['trap'], raccoon:['sling'], crow:['sling','hive','mirror'], caterpillar:['sling','hive'],
   butterfly:['sling','hive'], glider:['sling','hive'], beetle:['hive','shroom','mirror'], hedgehog:['shroom','trap'],
-  ladybug:['shroom','sling'], soldierAnt:['hive','cannon','shroom'], toad:['sling'], boar:['sling'], moleking:['trap'], crowking:['sling','hive'],
+  ladybug:['shroom','sling'], soldierAnt:['hive','cannon','shroom'], toad:['sling'],
+  hare:['sling','shroom'], skunk:['sling','mirror'], bat:['sling','hive','mirror'], boar:['sling'], moleking:['trap'], crowking:['sling','hive'],
   kingbeetle:['hive','mirror'], bear:['mirror','sling'],
   antking:['hive','cannon','shroom'], frostfox:['sling','trap'], owl:['sling','hive','mirror'], hedgeking:['shroom','sling'],
 };

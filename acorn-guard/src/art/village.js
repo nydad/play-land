@@ -3,7 +3,7 @@ import { HILL } from '../data/constants.js';
 import { cached,instance,pack } from './rig.js';
 import { PAL as P } from './palette.js';
 import { group,joint,oval,rod,profile,hoop,sweep,box,leaf,piece,sides,TAU,bake,seatOnGround,MAT } from './geo.js';
-import { acorn,cutout,stamp } from './details.js';
+import { acorn,cutout,cloth,stamp } from './details.js';
 import { acornBasket,stoneRing,stripedAwning,lantern } from './tower-details.js';
 
 function archedSlab(p,color,w,straight,depth,bevel) {
@@ -131,7 +131,7 @@ function buntingArc(p) {
   for(let i=0;i<8;i++){
     rod(p,P.straw,point(i),point(i+1),.022,.022,5);
     const [x,h,z]=point(i+.5);
-    const flag=cutout(p,[P.scarf,P.gold,P.ruby,P.teal][i%4],[[-.165,0],[.16,0],[.022,-.29]],.024);
+    const flag=cloth(p,[P.scarf,P.gold,P.ruby,P.teal][i%4],[[-.165,0],[.16,0],[.022,-.29]],.024,{len:.29,amp:.045,axis:'y'});
     flag.position.set(x,h,z);flag.rotation.y=(i/8-.5)*1.48;
   }
 }
@@ -254,7 +254,7 @@ function buildPlotBase() {
   profile(p,'#77877d',0,0,0,[[1.04,.012],[1.04,.074],[.72,.074],[.72,.012]],24);
   rod(p,P.wood,[-.65,.03,-.45],[-.65,1.15,-.45],.065,.05);
   const pennant=group(p,-.65,1.12,-.45);
-  cutout(pennant,'#268e90',[[0,0],[.65,-.085],[.44,-.23],[.65,-.36],[0,-.33]],.045);
+  cloth(pennant,'#268e90',[[0,0],[.65,-.085],[.44,-.23],[.65,-.36],[0,-.33]],.045,{len:.65,amp:.1});
   for(const yaw of [0,Math.PI/2]){
     box(p,'#306868',0,.105,.06,.99,.07,.32,.025).rotation.y=yaw;
     box(p,'#fff3be',0,.159,.06,.86,.043,.21,.018,MAT.litNut).rotation.y=yaw;

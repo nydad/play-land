@@ -14,8 +14,8 @@ import { firstGlobal, scheduledGroups, waveSpec } from './waves.js';
 const samples=32;
 function traffic(c,index,mod,surge,champions) {
   const stage=c.s.chapter, tuning=c.data.TUNING;
-  const groups=waveSpec(c,index).groups;
-  const {schedule}=scheduledGroups(c,groups,index-firstGlobal(c),mod,surge,champions);
+  // 3.3.0: the groups come back with the schedule: a wave's visitor squad is the last of them (slot.g indexes this list).
+  const {schedule,groups}=scheduledGroups(c,waveSpec(c,index).groups,index-firstGlobal(c),mod,surge,champions);
   // v3.1.8 겨울 징조: 질풍 quickens the animals (not a leader) and 서릿발 puts frost armour on the species it names, as in the live wave.
   // 3.2.0: the rules of the wave being priced (`index`), so the breather's forecast of wave 4 already holds the twist: 철갑 눈 (armour on the
   // armoured, data/omens.js omenArmor), and the health rules (하늘 안개, 떼 지은 밤, 풍년) come through enemyHp.
@@ -27,7 +27,9 @@ function traffic(c,index,mod,surge,champions) {
     const a=ENEMIES[g.enemy], route=c.paths.get(g.path), tier=TIERS[tierOf(g.enemy,stage)];
     // The armour of one body of this file, with its omen armour (a leader has none): `armor0` as it is, `armor1` in its plated variant.
     const wear=base=>base+(a.boss ? 0 : omenArmor(omen,g.enemy,base));
-    const speed=a.speed*tier.speed*(tuning.speedMul?.[stage-1]??WAVE.speedMul)*DIFFICULTY[c.s.difficulty].speed;
+    // A hare's leaps and pauses average to about 1.2 times its pace (ENEMIES.hare.ability); the other animals walk at theirs.
+    const hop=a.ability.leap ? (a.ability.air*a.ability.leap+(a.ability.interval-a.ability.air)*a.ability.rest)/a.ability.interval : 1;
+    const speed=a.speed*hop*tier.speed*(tuning.speedMul?.[stage-1]??WAVE.speedMul)*DIFFICULTY[c.s.difficulty].speed;
     return {type:g.enemy,route,animal:a,flying:a.traits.includes('flying'),shadow:tier.trait==='shadow',
       slots:[],speed:a.boss?speed*leaderPace(c,g.enemy,index):Math.min(THREAT.maxSpeed,speed*(mod==='rush'?THREAT.modRushSpeed:1)*gale*roar),
       armor0:wear(a.armor),armor1:wear(a.armor+PLATED.armor),

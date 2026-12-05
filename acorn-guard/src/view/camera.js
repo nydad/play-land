@@ -4,6 +4,8 @@ import { framingMode, clearingFrame, FOV, PITCH } from './framing.js';
 import { sampleRoute } from '../sim/world.js';
 export { routes as routesOf, sampleRoute } from '../sim/world.js';
 
+// 3.3.0 the leader-entrance nudge: its length (s), how far it steps toward the entrance (m) and how much it moves in (a share of the distance).
+const KICK = 0.7, KICK_STEP = 0.8, KICK_ZOOM = 0.04;
 export class CameraFollow {
   constructor(map, routes) {
     this.map = map;
@@ -33,6 +35,7 @@ export class CameraFollow {
     this.lastX = this.lastZ = null;
     this.leadX = this.leadZ = 0;
     this.bossTime = 0;
+    this.kickT = 0;
     this.ultTime = 0;
     this.ultRadius = 0;
     this.bossId = null;
@@ -60,6 +63,16 @@ export class CameraFollow {
     this.bossX = x;
     this.bossZ = z;
     this.bossTime = FEEL.introTime;
+  }
+  // 3.3.0 a leader walks in: the picture is pushed a step toward where it entered and in a little, then settles (KICK seconds). `power` is
+  // 0-1 (the shake setting: 0 leaves the camera alone, which reduced motion does).
+  kick(x, z, power = 1) {
+    if (!(power > 0)) return;
+    const dx = x - this.point.x, dz = z - this.point.z, n = Math.hypot(dx, dz) || 1;
+    this.kickX = dx / n;
+    this.kickZ = dz / n;
+    this.kickP = Math.min(1, power);
+    this.kickT = KICK;
   }
   // 3.1.4: a short close look at a place no animal stands at (a burrow that has just levelled up), in the boss framing.
   shot(x, z, seconds) {
@@ -174,6 +187,12 @@ export class CameraFollow {
     if (this.sideShift > 0 && mode !== 'overview' && mode !== 'victory' && mode !== 'barrage')
       x -= this.sideShift / this.w * distance * 2 * this.halfFov * a;
     this.bossTime = Math.max(0, this.bossTime - dt);
+    let nudge = 0;
+    if (this.kickT > 0) {
+      const u = 1 - this.kickT / KICK;
+      nudge = Math.sin(Math.PI * Math.min(1, u * 1.6)) * (1 - u) * this.kickP;
+      this.kickT = Math.max(0, this.kickT - dt);
+    }
     const bounds = this.map.bounds;
     const framing = this.ultTime > 0;
     this.ultTime = Math.max(0, this.ultTime - dt);
@@ -184,11 +203,11 @@ export class CameraFollow {
     this.point.z += (z - this.point.z) * k;
     this.distance = this.snap ? distance : this.distance + (distance - this.distance) * k;
     this.snap = false;
-    const c = this.camera;
+    const c = this.camera, push = 1 - KICK_ZOOM * nudge;
     c.position.set(
-      this.point.x + feel.x,
-      this.distance * Math.sin(this.pitch),
-      this.point.z + this.distance * Math.cos(this.pitch) + feel.z,
+      this.point.x + feel.x + (nudge ? this.kickX * KICK_STEP * nudge : 0),
+      this.distance * push * Math.sin(this.pitch),
+      this.point.z + this.distance * push * Math.cos(this.pitch) + feel.z + (nudge ? this.kickZ * KICK_STEP * nudge : 0),
     );
     c.rotation.order = 'YXZ';
     c.rotation.set(-this.pitch, 0, feel.roll);

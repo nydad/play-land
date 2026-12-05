@@ -11,9 +11,9 @@ const LIMITS = {
   rapid: [1, 0.13], boomerang: [2, 0.2], sniper: [2, 0.10], bee: [2, 0.14], hornet: [2, 0.16],
   armor: [2, 0.10], crit: [1, 0.16], multiKill: [1, 0.45], spike: [1, 0.09], coin: [3, 0.11],
   pay: [1, 0.072], auto: [1, 0.28], gold: [2, 0.19], seeds: [1, 0.23],
-  rustle: [1, 0.35], heal: [1, 0.8], drip: [1, 0.32], crackle: [1, 0.5], freeze: [1, 0.18],
+  rustle: [1, 0.35], hop: [2, 0.2], musk: [1, 0.4], flutter: [1, 0.2], heal: [1, 0.8], drip: [1, 0.32], crackle: [1, 0.5], freeze: [1, 0.18],
   lightning: [2, 0.12], splash: [1, 0.13], roar: [1, 0.75], slam: [1, 0.38],
-  falling: [1, 0.15], alarm: [1, 5.8], shell: [1, 0.20], land: [1, 0.14],
+  falling: [1, 0.15], alarm: [1, 5.8], shell: [1, 0.20], land: [1, 0.14], sting: [1, 1.5], champion: [1, 0.6],
   goldDrop: [1, 1.5],
   // v2.1 leaf trap: a carpet row may pop several traps a tick; a whole mole column peeks on one beat.
   trapPop: [3, 0.1], trapLay: [2, 0.12], flipOver: [1, 0.2], peek: [1, 0.3],
@@ -27,7 +27,7 @@ const DEFAULT_LIMIT = [2, 0.12];
 const REWARDS = ['shower', 'ult', 'fever', 'xp', 'rain', 'starSpin', 'starUp', 'starJackpot'].map(name => 'reward-' + name);
 const MELODIC = new Set([
   'gold', 'coin', 'pay', 'upgrade', 'sell', 'level', 'pick', 'ready', 'toad',
-  'horn', 'rally', 'waveClear', 'call', 'alarm', 'bossDefeat', 'chapterClear', 'victory', 'lost', 'chapter', 'combo',
+  'horn', 'rally', 'waveClear', 'call', 'alarm', 'bossDefeat', 'sting', 'chapterClear', 'victory', 'lost', 'chapter', 'combo',
   'goldDrop', 'jackpot', 'luckyStar', 'feverStart', 'feverChime', ...REWARDS, 'evolve', 'leak', 'honeyReady',
 ]);
 const UI = new Set(['click', 'open', 'close', 'error', ...REWARDS]);
@@ -49,7 +49,7 @@ const BOSS = {
 };
 const STATUS = {
   frozen: 'freeze', stun: 'dizzy', wet: 'drip', revealed: 'peek', rolling: 'rustle', bare: 'flipOver',
-  shellBreak: 'shell', enrage: 'roar', burrow: 'burrow', surface: 'surface', fly: 'owl',
+  shellBreak: 'shell', enrage: 'roar', burrow: 'burrow', surface: 'surface', fly: 'owl', land: 'hop',
 };
 const REST = new Set(['perk', 'chapterIntro', 'chapterClear', 'victory', 'lost']);
 const EMPTY = [];
@@ -246,10 +246,14 @@ export function createAudio() {
             const size = state.enemies?.find(enemy => enemy.id === e.id)?.size;
             if (size > 0) sizes.set(key, size);
           }
-          play(e.boss ? 'roar' : 'rustle', e, e.boss ? 6 : 0);
+          play(e.boss ? 'roar' : e.enemy === 'bat' ? 'flutter' : 'rustle', e, e.boss ? 6 : 0);
+          // 3.3.0 a leader's entrance has its own sting over the roar; a crowned champion's, a bell pair.
+          if (e.boss && !e.decoy) play('sting', e, 6, e.enemy);
+          else if (e.elite) play('champion', e, 3);
           break;
         }
         case 'newEnemy': play('open', null, 3); break;
+        case 'musk': play('musk', e, 3); break;
         case 'shot': {
           let name = SHOTS[e.kind];
           if (e.kind === 'pinecone') {

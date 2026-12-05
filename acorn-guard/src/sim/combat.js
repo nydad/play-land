@@ -1,6 +1,7 @@
 import { BOOMERANG, DAMAGE, DIFFICULTY, DT, FIRE, HERO, HONEY, MATCHUP, STATUS, SYNERGY, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP, SKILL_CHAPTER } from '../data/constants.js';
 import { towerMemory } from './towers.js';
 import { addSlow, status, thresholds, waveHp, guardOf, darkened } from './enemies.js';
+import { spray, muskRate } from './musk.js';
 import { omenFx } from './omen.js';
 import { AFFIXES } from '../data/omens.js';
 import { TIERS, ENEMIES, frostResistOf } from '../data/enemies.js';
@@ -198,6 +199,8 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   }
   if (e.boss || e.type==='snail') thresholds(c,e);
   if (!e.hp) { c.deaths.push(e); return; }
+  // 3.3.0 스컹크: a tower's shot that leaves it alive makes it spray a cloud where it stands (a kill, the hero's boomerang, venom and fire do not).
+  if (e.type==='skunk' && p.by==='tower') spray(c,e,m);
   if (p.wet) {
     if (!e.wet) status(c,e,'wet',true);
     const slow=slowFor(e,p.slow);
@@ -500,7 +503,8 @@ function actTower(c,t) {
   if (t.stunned || t.disabled) { t.targetId=null; t.beams.length=0; return; }
   if (!b.rate) return;
   // The rally horn adds to the hero's own cheer (v2.1).
-  const speed=(1+(t.cheered?c.cheer:0)+(c.s.hero.rallyT>0?RALLY.rate:0))*(t.overdrive?1+CRATE.rate:1)*(c.s.fever.t?FEVER.rate:1);
+  // 3.3.0 스컹크: a tower inside a skunk's cloud fires at a part of that speed (musk.js).
+  const speed=(1+(t.cheered?c.cheer:0)+(c.s.hero.rallyT>0?RALLY.rate:0))*(t.overdrive?1+CRATE.rate:1)*(c.s.fever.t?FEVER.rate:1)*(c.fields.length ? muskRate(c,t) : 1);
   // 3.1.5 each awakened ability on a timer (the sling's shower, the jet's wave, the storm's bolt) runs on the tower's own speed.
   if (b.ability!==null && b.ability.timed) tickTimed(c,t,m,b,b.ability,speed);
   // Cooldown is measured in attack cycles, so aura changes apply immediately.
@@ -608,7 +612,7 @@ export function traps(c) {
     if (q.armT>0) { q.armT=dec(q.armT,DT); list[keep++]=q; continue; }
     let front=null, ahead=0;
     for (const e of c.grid.near(q.x,q.z,TRAP.trigger,c.area)) {
-      if (e.hp<=0 || e.flying) continue;
+      if (e.hp<=0 || e.flying || e.airborne) continue;
       const way=left(c,e);
       if (!front || way<ahead || (way===ahead && e.id<front.id)) { front=e; ahead=way; }
     }
@@ -620,7 +624,7 @@ export function traps(c) {
     const giant=ab!==null && ab.id==='giantTrap' && giantTrap(om,ab,p);
     if (q.mines && ab!==null && ab.id==='minefield') p.dmg*=ab.mul;
     const radius=giant ? Math.max(TRAP.trigger,ab.r) : b.pop;
-    const victims=giant || b.pop>0 ? c.grid.near(q.x,q.z,Math.max(TRAP.trigger,radius),c.area).filter(e=>e.hp>0 && !e.flying) : [front];
+    const victims=giant || b.pop>0 ? c.grid.near(q.x,q.z,Math.max(TRAP.trigger,radius),c.area).filter(e=>e.hp>0 && !e.flying && !e.airborne) : [front];
     for (const e of victims) {
       if (e.hidden) {
         const m=c.mob.get(e);

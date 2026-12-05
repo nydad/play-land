@@ -8,7 +8,7 @@ import { levels, pick, stat, keystoneFits } from '../sim/perks.js';
 import { BUFF_KEYS, addBuff } from '../sim/luck.js';
 import { padCommand } from '../sim/towers.js';
 import { earnMoney, random } from '../sim/world.js';
-import { groupCount, nextChapter, startWave } from '../sim/waves.js';
+import { groupCount, nextChapter, startWave, waveSpec } from '../sim/waves.js';
 
 // The rehearsal's own rules; src/data/practice-kills.js holds only what the recorded runs measured.
 export const PRACTICE = Object.freeze({
@@ -100,7 +100,8 @@ function rehearse(c,stage,skill) {
     const ceiling=c.data.jackpots===false ? openingIncome+(noJackpotIncome[s.chapter-1]??Infinity) : Infinity;
     for (let i=0;i<waves.length;i++) {
       if (i || s.chapter>1) startWave(c,false);
-      collectWave(c,waves[i],practiceKills[s.chapter-1]?.[i],ceiling);
+      // 3.3.0: the wave as it was played (its surge lane is the shuffled layout's, sim/roads.js).
+      collectWave(c,waveSpec(c,s.wave.latest),practiceKills[s.chapter-1]?.[i],ceiling);
       s.wave.running.length=0; c.waveById.clear();
       c.phase('countdown');
       levels(c);

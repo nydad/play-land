@@ -15,13 +15,15 @@ import { TUNING, LAYOUT, roadLength } from '../src/data/tuning.js';
 import { TOWERS, levelCost, efficiencyTable, EFFICIENCY } from '../src/data/towers.js';
 import * as copy from '../src/data/text.js';
 import { routes, coversLane, coverage, sharedRun, mergeAt, rankOpening, reachOf, measurePlacement } from '../src/sim/world.js';
-import { ENEMIES, TRANSFORMS } from '../src/data/enemies.js';
+import { ENEMIES, TRANSFORMS, tierOf } from '../src/data/enemies.js';
+import { VISITORS } from '../src/data/visitors.js';
 import { FOOTPRINT, FEVER, HERO, WAVE, HIGH_GROUND, ULT, LOGROLL, FIRE, BOOMERANG, RALLY, PERK_RULE, SUPPLY, NOMINAL_ENEMY_RADIUS } from '../src/data/constants.js';
 import { PERK_STATS } from '../src/sim/perks.js';
 
 // Only the snapshot gate reconstructs opening boards; it never advances combat.
-// Animals no wave places: the gold toad and what a transforming animal leaves behind.
-const UNPLACED = ['toad', ...Object.values(TRANSFORMS)];
+// Animals no wave places: the gold toad, what a transforming animal leaves behind and the visitors (3.3.0: sim/visitors.js brings each in as a squad
+// appended after a wave's own groups, so no authored group may hold one: a saved crown plan names the groups by index).
+const UNPLACED = ['toad', ...Object.values(TRANSFORMS), ...Object.keys(VISITORS.species)];
 const ROLE_TAGS = ['swarm','fast','armored','flying','hidden','tank'];
 
 // The ordinary animals every stage list must introduce (the leaders and the toad are told apart).
@@ -697,9 +699,39 @@ export function checkWinter(chapters = CHAPTERS, twists = STAGE_TWIST, omens = O
   return errors;
 }
 
+// 3.3.0 손님: the visitors' table (data/visitors.js) against the animal catalog, the stage records and the words. Each visitor is a real animal with its own
+// rule's numbers, debuts in one stage that says so (the chapter's newEnemies, once), is plain there and wears the first colour in the next, and has its
+// introduction, its counters and its forecast hint.
+export function checkVisitors(visitors = VISITORS, chapters = CHAPTERS, catalog = ENEMIES, text = copy) {
+  const errors=[], ok=(cond,note)=>{ if (!cond) errors.push(note); };
+  ok(Number.isInteger(visitors.first) && visitors.first>=2 && visitors.first<=STORY_STAGES,'visitors first stage');
+  ok(finite(visitors.chance) && visitors.chance>0 && visitors.chance<1,'visitors chance');
+  ok(finite(visitors.from) && finite(visitors.to) && visitors.from>=0 && visitors.from<visitors.to && visitors.to<=1,'visitors moment');
+  ok(finite(visitors.min) && visitors.min>=3 && finite(visitors.leaderMin) && visitors.leaderMin>=visitors.min,'visitors times');
+  const debuts=new Set(), hint=text.VISITOR_HINTS ?? {};
+  const rules={
+    hare:a=>a.interval>a.air && a.air>0 && a.leap>1 && a.rest>0 && a.rest<1 && a.height>0,
+    skunk:a=>a.every>0 && a.r>0 && a.time>0 && a.rate>0 && a.rate<1,
+    bat:a=>a.amp>0 && a.length>a.amp*2,
+  };
+  for (const [id,row] of Object.entries(visitors.species)) {
+    const animal=catalog[id];
+    ok(animal && !animal.boss && !animal.traits.includes('event') && words(animal.name) && words(animal.desc) && words(animal.counter),'visitor '+id+' is not an animal');
+    ok(rules[id]?.(animal?.ability ?? {}),'visitor '+id+' ability');
+    ok(Number.isInteger(row.from) && row.from>=visitors.first && row.from<=STORY_STAGES && !debuts.has(row.from),'visitor '+id+' debut stage');
+    debuts.add(row.from);
+    ok(Array.isArray(row.size) && row.size.length===2 && Number.isInteger(row.size[0]) && Number.isInteger(row.size[1]) && row.size[0]>=1 && row.size[0]<=row.size[1] && row.size[1]<=30,'visitor '+id+' size');
+    ok(finite(row.interval) && row.interval>0 && row.interval<=3,'visitor '+id+' interval');
+    chapters.forEach((ch,i)=>ok(ch.newEnemies.includes(id)===(i+1===row.from),'visitor '+id+' is introduced by stage '+(i+1)+' wrongly'));
+    ok(tierOf(id,row.from)===0 && tierOf(id,row.from+1)===1,'visitor '+id+' colour ladder');
+    ok(words(text.ENEMY_INTRO?.[id]) && text.ENEMY_COUNTERS?.[id]?.length>0 && words(hint[id]),'visitor '+id+' words');
+  }
+  return errors;
+}
+
 export function validateData() {
   return [...checkMap(), ...checkChapters(), ...checkWaves(), ...checkPressure(), ...checkPerks(), ...checkText(), ...checkTuning(),
-    ...checkRoles(), ...checkConstants(), ...checkEfficiency(), ...checkWinter(),
+    ...checkRoles(), ...checkConstants(), ...checkEfficiency(), ...checkWinter(), ...checkVisitors(),
     ...['speedMul','returnBossSpeed','ultCost'].filter(key=>TUNING[key]?.length!==CHAPTERS.length).map(key=>'campaign tuning '+key)];
 }
 

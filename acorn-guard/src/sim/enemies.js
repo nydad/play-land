@@ -90,7 +90,9 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     shield:tierShields(TIERS[tier].trait),angry:false,healing:false,
     // New fields exist only where they are used: a plated body, and a 그림자 body's blur flag.
     ...(plated && { plated:true }),...(TIERS[tier].trait==='shadow' && { blur:false }),...(decoy && { decoy:true }),
-    ...(affix && { affix }),...(wanted && { wanted:true }) };
+    ...(affix && { affix }),...(wanted && { wanted:true }),
+    // 3.3.0 산토끼: true while it is in the air of a leap (see moveEnemies); only a hare carries it.
+    ...(a.ability.leap && { airborne:false }) };
   const m = { segment:0, lateral, bossPace:boss ? leaderPace(c,type,wave) : 1, pace, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, sheetStop:false, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,lethal:null,clock:0,cut:0}, lastBy:'hero',lastTower:null, dead:false,
@@ -100,7 +102,9 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     pher:0, hold:0, curl:false, stand:0,
     // v3.1.8: the elite affix (null: none), a barrier's hits left, a burrower's dig beat (or null) and the road distance a wanted body must
     // not pass (0: none).
-    affix, barrier:0, dig:null, wanted:0 };
+    affix, barrier:0, dig:null, wanted:0,
+    // 3.3.0 스컹크: the tick before which it does not spray again (visitors.js spray).
+    sprayAt:0 };
   if (affix) {
     if (affix==='dash') m.pace*=AFFIXES.dash.speed;
     else if (affix==='barrier') m.barrier=AFFIXES.barrier.hits;
@@ -283,6 +287,15 @@ function lastStand(c,e,m,boost,walk) {
   if (!hud.standT) { m.stand=3; hud.stand=0; return boost; }
   return Math.max(boost,LAST_STAND.mult);
 }
+// 박쥐: a flier zigzags across its road, `amp` m to each side over `length` m of the road (a phase of its own by id; it eases in over the first 3 m, so a
+// body leaves the burrow on the road's line). The heading follows the weave. Called right after position(), which has just set e.x, e.z and e.yaw.
+const WEAVE_EASE=3;
+function weave(e,a) {
+  const k=Math.PI*2/a.length, ease=Math.min(1,e.d/WEAVE_EASE), turn=e.d*k+e.id*2.399963;
+  const side=Math.sin(turn)*a.amp*ease;
+  e.x+=side*Math.cos(e.yaw); e.z-=side*Math.sin(e.yaw);
+  e.yaw+=Math.atan(Math.cos(turn)*a.amp*k*ease);
+}
 // The waves that have a leader alive on the road this tick (the roar, ROAR), how many ordinary animals each roars, and the wave of each HUD record's
 // leader (-1: not roaring): module scratch, rebuilt by every moveEnemies.
 const roaring=[], roared=[], hudWaves=[];
@@ -291,7 +304,7 @@ export function moveEnemies(c) {
   const speedMul=chapterSpeed*DIFFICULTY[c.s.difficulty].speed;
   // 3.1.8 겨울 징조: 질풍 (the animals' pace) and 얼음 길 (how much of a slow an animal feels), neutral without an omen. 3.2.0: read for the animal's
   // own wave (a twist joins at wave 4), once per run of animals of the same wave with the wave's modifier below; 녹는 길 (`melt`) also.
-  let gale=1, thaw=1, melt=0;
+  let gale=1, thaw=1, melt=0, dusk=1;
   const enemies=c.s.enemies, healers=c.healers, healed=c.healed;
   let healerCount=0, healedCount=0, needsSweep=false, modWave=-1, modRush=1, modRoar=1, modSlot=-1;
   // 대장의 함성 (v3.2.0, ROAR): the waves of the leaders that are alive and have not reached the door (a look-alike has no HUD record).
@@ -344,7 +357,7 @@ export function moveEnemies(c) {
       modWave=e.wave; modRush=c.waveById.get(e.wave)?.mod==='rush'?THREAT.modRushSpeed:1;
       modSlot=roaring.indexOf(e.wave); modRoar=modSlot<0?1:ROAR.mult;
       const omen=omenFx(c,e.wave);
-      gale=omen?.speed ?? 1; thaw=omen?.frost ?? 1; melt=omen?.regen ?? 0;
+      gale=omen?.speed ?? 1; thaw=omen?.frost ?? 1; melt=omen?.regen ?? 0; dusk=omen?.dusk ?? 1;
     }
     if (melt && !e.boss && trait!=='regen') {
       const healing=e.hitT>=TILT.meltAfter && e.hp<e.maxHp && e.hp>0;
@@ -364,6 +377,16 @@ export function moveEnemies(c) {
       if (rolling!==e.rolling) { e.rolling=rolling; status(c,e,'rolling',rolling); }
       if (rolling) speed*=a.ability.speedMul;
     }
+    // 3.3.0 산토끼: a leap (a.ability.air s of every a.ability.interval, a phase of its own by id) is `leap` times its pace and arcs through the air; the
+    // rest of the cycle it crouches at `rest` times it. 박쥐: a night rule (밤, 떼 지은 밤) quickens the animals that fly by night (dusk).
+    if (e.type==='hare') {
+      const {interval,air,leap,rest,height}=a.ability;
+      // A frozen or stunned hare stays on the ground (it neither hops in place nor dodges a trap while held).
+      const phase=(e.spawnT+DT+(e.id*0.61803398875%1)*interval+1e-9)%interval, up=phase<air && !e.frozen && !e.stunned;
+      if (up!==e.airborne) { e.airborne=up; status(c,e,up ? 'leap' : 'land',true); }
+      e.y=up ? height*Math.sin(Math.PI*phase/air) : 0;
+      speed*=up ? leap : rest;
+    } else if (dusk>1 && a.traits.includes('nocturnal')) speed*=dusk;
     let boost=m.enrage || m.charge>0 ? a.ability.speedMul : 1;
     const own=boost;
     if (e.boss && m.hud) boost=lastStand(c,e,m,boost,speed*speedMul*Math.max(1,modRush)*m.bossPace*own);
@@ -386,8 +409,11 @@ export function moveEnemies(c) {
     // The sprint stops at LAST_STAND.cap, or at the leader's own pace when that is above it (the multiplier is in `boost`, the rest of the pace is not).
     if (boost>own) nominal=Math.min(nominal,Math.max(nominal/boost*own,LAST_STAND.cap));
     if (!e.frozen && !e.stunned) {
-      e.d=Math.min(route.length,e.d+DT*nominal*(1-Math.min(STATUS.maxSlow,e.slow)*frostResistOf(trait)*(e.boss ? 1 : thaw)));
+      // An airborne hare feels no slow (honey, water, ice are ground things); a freeze or a stun still holds it.
+      const held=e.airborne ? 0 : Math.min(STATUS.maxSlow,e.slow);
+      e.d=Math.min(route.length,e.d+DT*nominal*(1-held*frostResistOf(trait)*(e.boss ? 1 : thaw)));
       position(e,route,m);
+      if (a.ability.amp) weave(e,a.ability);
     }
     if (m.hud) m.hud.road=1-e.d/route.length;
     // v3.1.8 현상수배: past its escape distance the ring goes out (told once); the bounty is only paid before it.

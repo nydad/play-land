@@ -1,12 +1,12 @@
 import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName} from '../data/enemies.js';
-import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,LEADER_RULES,SURPRISE,TIPS} from '../data/text.js';
+import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,LEADER_RULES,SURPRISE,TIPS,VISITOR_HINTS} from '../data/text.js';
 import {AFFIXES,OMENS,TWIST_NEXT,TWIST_NONE,omenOfStage,omenRule,twistPhase,twistTitle,twistWords} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
 import {icon} from './icons.js';
-import {art,el,label,flag,visible,number,bar} from './dom.js';
+import {art,el,label,flag,visible,number,bar,pressFeedback} from './dom.js';
 import {makeInput} from './input.js';
 import {makeBossHud,stunBoss,stunLine,LEADER_ROWS} from './boss-hud.js';
 import {DisableBook} from '../view/disable-looks.js';
@@ -113,6 +113,7 @@ const SKELETON=`
 export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,worldToScreen,getEndlessSave,onCrateResult,onBuildPreview,onTrayShift,onRecommend,
   mvp=makeMvpBook()}) {
   root.innerHTML=SKELETON;
+  pressFeedback(root);
   const find=cls=>root.querySelector('.ag-'+cls);
   const game=find('game'),wallet=find('wallet'),moneyNum=wallet.querySelector('b'),owedNote=find('owed'),level=find('level'),barn=find('barn-pill');
   const xpBar=level.querySelector('i'),levelText=level.querySelector('b'),hpBar=barn.querySelector('i'),barnText=barn.querySelector('b'),hpText=barn.querySelector('small');
@@ -677,7 +678,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const on=w.next!=null && (live.phase==='build'||live.phase==='countdown'||w.canCall||w.nextIn!=null||!!mod);
     visible(preview,on);
     if(!on) {previewKey='';forecastCounters=[];return;}
-    const routes=w.preview.map(r=>[r.pathId,r.enemies,r.traits,r.threats,r.tags,r.champions ?? r.elites ?? r.elite,r.surge,r.crunch,r.affixes,r.wanted]
+    const routes=w.preview.map(r=>[r.pathId,r.enemies,r.traits,r.threats,r.tags,r.champions ?? r.elites ?? r.elite,r.surge,r.crunch,r.affixes,r.wanted,r.moved,
+      r.squads?.map(g=>g.enemy+g.count)]
       .map(v=>Array.isArray(v)?v.join('+'):String(v ?? '')).join(':')).join('|');
     // Champions are planned at preview (D6): wave.nextChampions holds the [group, spawn] slots and
     // every preview row counts its own crowns.
@@ -717,6 +719,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     for(const row of [...w.preview].sort((a,b)=>byRoad(a.pathId,b.pathId))) {
       const {way,words,burrow}=wayRow(row,live.chapter);
       if(burrow) lines.unshift(burrow);
+      for(const g of row.squads??[]) if(VISITOR_HINTS[g.enemy]) lines.unshift(VISITOR_HINTS[g.enemy]);
       ways.append(way);told.push(words);
     }
     // Exactly one class tells how long the roads are (ag-load-0 ... -N); a short landscape panel lists the animals or shows the brief by it.

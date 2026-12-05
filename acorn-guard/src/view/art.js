@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as art from '../art/index.js';
 import { drawPart, removePart, syncPart } from './rig-parts.js';
-import { sways, windMaterial } from './wind.js';
+import { sways, windMaterial, clothMaterial } from './wind.js';
 
 const noop = () => {};
 const towerBounds = new THREE.Box3();
@@ -103,7 +103,7 @@ export class RigBatches {
     rig.root.traverse((node) => {
       if (!node.isMesh) return;
       if (node.isSkinnedMesh) {
-        skins.push(drawPart(this.scene, node, shadow, key === 'hero', decor && this.scenery));
+        skins.push(drawPart(this.scene, node, shadow, key === 'hero', decor && this.scenery, this.scenery?.wind));
         return;
       }
       const m = node.material,
@@ -139,6 +139,8 @@ export class RigBatches {
         };
         if (decor) this.scenery.patch(material);
         if (wind) windMaterial(material,this.scenery.wind);
+        // 3.3.0 flags that wave: cloth (art/geo.js MAT.cloth) gets the flutter shader on whichever rig it hangs from.
+        if (m.userData.cloth) clothMaterial(material,this.scenery?.wind);
         const mesh = new THREE.BatchedMesh(64, vertices, indices, material);
         mesh.matrixAutoUpdate = false;
         if (wind) mesh.customDepthMaterial = this.scenery.windDepth;

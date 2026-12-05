@@ -33,7 +33,7 @@ import { towerWarning, makeBossHud, phaseLines, LEADER_HEAT, LEADER_BEAT_TIME } 
 import { feverFill, feverNotice, makeLuckHud, makeSlot, makeBuffChips, slotArt, slotBadge, slotCaption, slotDetail, prizeLine, chipTip, STOPS, HOLD } from '../src/ui/luck.js';
 import { perkCopy } from '../src/ui/perk-effects.js';
 import { makeScreens, stageProgress } from '../src/ui/screens.js';
-import { wayRow, forecastLoad, roadsFit, loadClass, FOLD_LOADS, FOLD_REACH, FOLD_BAR_REACH, BRIEF, briefWidth, briefLines } from '../src/ui/forecast.js';
+import { wayRow, forecastLoad, roadsFit, loadClass, FOLD_LOADS, FOLD_REACH, FOLD_BAR_REACH, BRIEF, MOVED, briefWidth, briefLines } from '../src/ui/forecast.js';
 import { firstGlobal, waveCount, preview as wavePreview } from '../src/sim/waves.js';
 
 // The sheet and screens use plain DOM buttons. Exercise their event handlers without WebGL.
@@ -1395,6 +1395,45 @@ test('a forecast road lists its crowns, marks and animals beside its sign, and k
   assert.equal(plain.way.children[1].children[0].children.length,1);
 });
 
+// 3.3.0 길 섞기: a road that carries another burrow's animals than the stage's plan has it says so in the next-wave panel.
+test('a moved road wears a 바뀜 tag where the animals are listed and a ringed sign everywhere; the stage 4 briefing says so once',t=>{
+  setupDom(t);
+  const row=(over={})=>({pathId:'S',enemies:['beetle','snail'],champions:0,...over});
+  const plain=wayRow(row(),4),moved=wayRow(row({moved:true}),4);
+  assert.ok(!plain.way.querySelector('.ag-moved') && !plain.way.classList.contains('moved'));
+  const tag=moved.way.querySelector('.ag-moved');
+  assert.equal(tag.textContent,'바뀜');
+  assert.ok(moved.way.classList.contains('moved'));
+  assert.equal(moved.way.children[1].children[0],tag,'the tag comes first, before the crowns and the animals');
+  assert.match(moved.words,/바뀜/);
+  assert.equal(forecastLoad([row({moved:true})]),forecastLoad([row()])+MOVED.width,'the list is as long as the tag');
+  assert.equal(briefWidth(row({moved:true})),briefWidth(row()),'the collapsed brief has no width for it: the sign is ringed instead');
+  const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  assert.match(css,/\.ag-way \.ag-moved \{ display: var\(--kind-d, inline-flex\);/,'the tag shows exactly where the animals do');
+  assert.match(css,/\.ag-way\.moved \.ag-way-sign \{ box-shadow: 0 0 0 1\.5px #ffb15c; \}/);
+  const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
+  assert.match(ui,/r\.wanted,r\.moved,/,'a road that turns moved rebuilds the forecast');
+  assert.equal(chapterBrief(4).roadLine,'굴에서 나오는 길이 웨이브마다 바뀔 수 있어요 · 다음 웨이브 판을 보세요');
+  for(const stage of [1,2,3,5,9,20]) assert.equal(chapterBrief(stage).roadLine,'','stage '+stage);
+});
+// 3.3.0 손님: a road that brings a visitor squad lists the species with its "×N" and, in the folded panel, one mark of its face.
+test('a forecast road with a visitor squad shows the face with its count, one mark for the folded panel, and says so in its words',t=>{
+  setupDom(t);
+  const row={pathId:'E',enemies:['beetle','hare'],champions:0,squads:[{enemy:'hare',count:9}]};
+  const {way,words}=wayRow(row,7);
+  const items=way.children[1];
+  const kinds=items.children.filter(n=>n.className==='ag-kind'), marks=items.children.filter(n=>n.className.includes('ag-guest-mark'));
+  assert.equal(kinds.length,2);
+  assert.deepEqual(kinds.map(k=>k.children.slice(1).map(n=>n.className+':'+n.textContent)),[[],['ag-visit:×9']]);
+  assert.equal(marks.length,1,'the folded panel has one mark for the squad');
+  assert.equal(marks[0].title,'산토끼 9마리');
+  assert.match(words,/산토끼 \(손님 9마리\)/);
+  assert.equal(briefWidth(row),BRIEF.sign+BRIEF.mark,'the folded road is its sign and one mark');
+  assert.ok(forecastLoad([row])>forecastLoad([{...row,squads:undefined}]));
+  const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  assert.match(css,/\.ag-way \.ag-guest-mark \{ display: var\(--armor-d, none\); \}/,'the mark shows only where the animals are folded away');
+});
+
 test('the forecast panel wraps instead of clipping: roads wrap beside their sign, the call button is the foot of a narrow panel',()=>{
   const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
   const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
@@ -1670,7 +1709,7 @@ test('the collapsed forecast of every real wave ends within 22% of an upright ph
   const BAND_TOP=57,BAR=108,LINE=17,share=(lines,H)=>(BAR+LINE*lines)/H;
   assert.equal(BAND_TOP+(BAR-BAND_TOP)+LINE,125,'one line of roads ends at 125 px');
   const phones=[[390,844],[360,780],[375,667],[320,568]];
-  const stats=new Map(phones.map(([W,H])=>[W+'x'+H,{worst:0,within:0,lines:0,n:0}]));
+  const stats=new Map(phones.map(([W,H])=>[W+'x'+H,{worst:0,within:0,lines:0,n:0,four:0}]));
   for(let stage=1;stage<=20;stage++) for(const seed of [1,2,3]) {
     let k;createSim({seed,practice:true},x=>{k=x;});
     k.s.chapter=stage;
@@ -1684,7 +1723,7 @@ test('the collapsed forecast of every real wave ends within 22% of an upright ph
         const container=W-122-6,line=container-18;
         const lines=roadsFit(load,container,FOLD_BAR_REACH) ? 1 : briefLines(rows,line);
         const st=stats.get(W+'x'+H);
-        st.n++;st.lines=Math.max(st.lines,lines);st.worst=Math.max(st.worst,share(lines,H));
+        st.n++;st.lines=Math.max(st.lines,lines);st.worst=Math.max(st.worst,share(lines,H));st.four+=lines>=4 ? 1 : 0;
         if(share(lines,H)<=.2201) st.within++;
       }
     }
@@ -1693,7 +1732,9 @@ test('the collapsed forecast of every real wave ends within 22% of an upright ph
     assert.equal(st.n,360,name+' covers every real wave');
     if(name==='320x568') {
       assert.ok(st.within>=170,name+' waves within 22%: '+st.within);
-      assert.ok(st.lines<=3 && st.worst<=.28+1e-9,name+' worst '+st.worst.toFixed(3)+' in '+st.lines+' lines');
+      // 3.3.0: a visitor squad adds one mark to its road, which pushes one wave of the 360 (stage 18's, with two crowns and a badge on a road beside the squad's)
+      // to a fourth line on this smallest phone; every other wave ends where it did.
+      assert.ok(st.lines<=4 && st.four<=1 && st.worst<=.31+1e-9,name+' worst '+st.worst.toFixed(3)+' in '+st.lines+' lines, '+st.four+' waves of four');
     } else assert.ok(st.within===360 && st.worst<=.2201,name+' worst '+st.worst.toFixed(3)+', within '+st.within);
   }
 });

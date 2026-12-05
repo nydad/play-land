@@ -4,6 +4,7 @@ import { ENEMIES } from '../data/enemies.js';
 import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL, STAR, SKILL_CHAPTER, SLOT, retryGiftOf } from '../data/constants.js';
 import { endlessStage } from '../data/late.js';
 import { chapter, nextChapter, resetBurrows, waveCount, lastIndex, firstGlobal, finishIntro, finishVictory, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
+import { shuffledWave } from './roads.js';
 import { MAX_ID, MAX_MONEY, MAX_COUNTER, clone, startPoint } from './world.js';
 import { levels, refresh, xpNext, stageFor } from './perks.js';
 import { auras, towerMemory } from './towers.js';
@@ -180,15 +181,18 @@ function validateCheckpoint(c,cp,sites) {
   if (w.nextChampions!==undefined) {
     need(Array.isArray(w.nextChampions) && w.nextChampions.length<=WAVE.maxChamps);
     if (w.nextChampions.length) {
-      const wave=cp.mode==='story' && w.next!==null ? c.data.WAVES[cp.chapter-1][w.next-first] : null;
-      need(championWave(c,w.next,wave,cp.mode));
+      const authored=cp.mode==='story' && w.next!==null ? c.data.WAVES[cp.chapter-1][w.next-first] : null;
+      need(championWave(c,w.next,authored,cp.mode));
+      // 3.3.0 길 섞기: the wave is read as it will be played (the saved run's seed: c.s.run is only replaced after validation), so its surge lane and
+      // the file counts that follow are the shuffled layout's. A plan made by an older build names slots of the authored layout: a slot is valid
+      // in either, and the spawner leaves out a slot the played layout has no body for.
+      const wave=shuffledWave(c,authored,{mode:cp.mode,chapter:cp.chapter,seed:c.validatingSeed??c.s.run?.seed,index:w.next,local:w.next-first});
       const seen=new Set();
       for (const slot of w.nextChampions) {
         need(Array.isArray(slot) && slot.length===2 && whole(slot[0]) && whole(slot[1]) && slot[0]<wave.groups.length);
         const g=wave.groups[slot[0]], key=slot.join(':');
-        // The saved run's seed: c.s.run is only replaced after validation.
-        const lane=w.nextMod==='surge'?surgeLane(c,w.next,wave.groups,c.validatingSeed):null;
-        need(championEligible(g) && slot[1]<groupCount(c,g,w.nextMod,cp.chapter,lane) && !seen.has(key));
+        const bodies=(spec)=>groupCount(c,spec.groups[slot[0]],w.nextMod,cp.chapter,w.nextMod==='surge'?surgeLane(c,w.next,spec.groups,c.validatingSeed):null);
+        need(championEligible(g) && slot[1]<Math.max(bodies(wave),bodies(authored)) && !seen.has(key));
         seen.add(key);
       }
     }

@@ -15,7 +15,11 @@ export const MAT = {
   spark: standard({ emissive: '#84dbff', emissiveIntensity: 2.6 }),
   water: standard({ transparent: true, opacity: .76, roughness: .32, depthWrite: false }),
   glass: standard({ transparent: true, opacity: .21, roughness: .3, depthWrite: false }),
+  // 3.3.0 flags that wave: cloth is its own material (userData.cloth), so the view can give it the flutter shader (view/wind.js clothMaterial);
+  // its vertices carry `aFlutter`, how far each one may swing (metres, 0 at the pole), see details.js cloth().
+  cloth: standard({ side: THREE.DoubleSide, roughness: .9 }),
 };
+MAT.cloth.userData.cloth = true;
 const tint = new THREE.Color();
 const temp = new THREE.Vector3();
 const up = new THREE.Vector3(0, 1, 0);

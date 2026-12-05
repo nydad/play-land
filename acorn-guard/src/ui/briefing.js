@@ -8,8 +8,10 @@ import {ROAD_SIDES} from '../data/road-cues.js';
 import {BOSS_GIMMICK,ENEMY_COUNTERS,SKILL_BRIEF,SURPRISE} from '../data/text.js';
 import {AFFIX,AFFIXES,AMBUSH,SURPRISE_FROM,TWIST,WANTED,omenOfStage,twistOfStage} from '../data/omens.js';
 import {TOWERS} from '../data/towers.js';
+import {VISITORS,debutIn} from '../data/visitors.js';
 import {WAVES} from '../data/waves.js';
 import {isLate,hpRatio,speedRatio} from '../data/late.js';
+import {ROAD_SHUFFLE} from '../data/roads.js';
 import {routes,mergeAt,nearestOnRoute} from '../sim/world.js';
 
 // Chapter briefing rows, read from the wave table: which animals use which road, what works on them
@@ -151,6 +153,9 @@ export function chapterBrief(chapter) {
       }
     }
   });
+  // 3.3.0 손님: the visitor that debuts in this stage is in no authored wave; it joins the list of what to answer (it has no road of its own).
+  const guest=debutIn(chapter);
+  if(guest && !seen.includes(guest)) seen.push(guest);
   const list=inOrder([...roads.values()]);
   if(list.length>1) list.reduce((a,b)=>b.count>a.count?b:a).busiest=true;
   const face=id=>({id,name:tierName(id,chapter),isNew:ch.newEnemies.includes(id),tier:tierOf(id,chapter)});
@@ -163,11 +168,13 @@ export function chapterBrief(chapter) {
   return {
     growthLine:levelUp>=3 ? LEVEL_LINES[levelUp] : grown ? ROAD_SIDES[grown]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.' : '',
     lateLine:lateLine(chapter),
+    roadLine:roadLine(chapter),
     supplyLine:supplyLine(chapter),
     rulesSeen:rulesSeen(chapter),
     omen:omenOfStage(chapter),
     twist:twistLine(chapter),
     surprises:surpriseLines(chapter),
+    guest:guestLine(chapter),
     roads:list.map(({ids,count,...r})=>({...r,level:burrowLevel(r.id,chapter),animals:ids.map(face)})),
     animals:seen.map(id=>({...face(id),road:firstRoad.get(id),...matchup(id,unlocked)})),
     tiers:[...tiersOf(seen,chapter),...platedOf(seen,chapter)],
@@ -175,11 +182,21 @@ export function chapterBrief(chapter) {
     hills:hillsOf(chapter),skills:skillsOf(chapter),merges:mergesOf(chapter),
   };
 }
+// 3.3.0 길 섞기: the stage where all four roads open says, once, that the burrows a wave comes out of can change from wave to wave (sim/roads.js);
+// the forecast's "바뀜" tag marks a road that changed.
+export const roadLine=chapter=>chapter===ROAD_SHUFFLE.from ? '굴에서 나오는 길이 웨이브마다 바뀔 수 있어요 · 다음 웨이브 판을 보세요' : '';
 // Stages 9-20 (late.js) rise by one rule, so the briefing says how much tougher and faster the animals are than in stage 8.
 export function lateLine(chapter) {
   if(!isLate(chapter)) return '';
   const hp=Math.round(hpRatio(chapter)*10)/10,pace=Math.round((speedRatio(chapter)-1)*100);
   return '동물이 스테이지 8보다 '+hp+'배 튼튼하고 '+pace+'% 빨라요.';
+}
+// 3.3.0 손님: the stage where a visitor species debuts says so once: it comes as a small squad from any open road in about one wave in three, and the
+// forecast names it before it comes. {icon,text} or null. Later stages do not repeat it (the forecast and the 도감 do).
+export function guestLine(chapter) {
+  const id=debutIn(chapter);
+  if(!id) return null;
+  return {icon:id,text:'새 손님 · '+ENEMIES[id].name+' 무리가 가끔 어느 길로든 불쑥 와요. 다음 웨이브 예보에 미리 나와요 · '+(VISITORS.species[id].size[0])+'~'+(VISITORS.species[id].size[1])+'마리'};
 }
 // 3.2.0 눈보라: a late stage's briefing says a twist comes, when and that the wave before it has a longer breather, never which twist it is (the
 // toast names it as it lands). {icon,text} or null.

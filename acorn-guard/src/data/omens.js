@@ -39,6 +39,9 @@ export const TILT = Object.freeze({ skyHp: 1.4, ironArmor: 4, swarmHp: 1.35, big
 // The small bodies of 떼 지은 밤: the fodder and the soldier ants that replace part of the ant files (data/waves.js SQUADS).
 export const SWARM_KIN = Object.freeze([...FODDER, SQUADS.species]);
 
+// 3.3.0 박쥐 (data/enemies.js bat, trait 'nocturnal'): under a night rule (밤, 떼 지은 밤) the animals that fly by night run this much faster. It is the
+// only thing the two rules do to them; nothing else reads it.
+export const DUSK = 1.3;
 // A rule is a bundle of multipliers (1 = no change). armor: extra armour by species. hpBy: health multipliers by class (fly, swarm,
 // big), read after the story health cap so the small bodies feel them; armorBy: extra armour by class (armored); regen: the share of its
 // health an animal not hit for TILT.meltAfter s heals each second. All of them apply to the animals, never to a boss (a leader keeps
@@ -48,11 +51,11 @@ const RULES = Object.freeze({
   hoarfrost: Object.freeze({ armor: Object.freeze({ mouse: 3, ant: 3 }) }),
   famine: Object.freeze({ bite: 1.2, coin: 1.15 }),
   iceroad: Object.freeze({ frost: 0.8 }),
-  night: Object.freeze({ range: 0.9, reveal: 2 }),
+  night: Object.freeze({ range: 0.9, reveal: 2, dusk: DUSK }),
   harvest: Object.freeze({ coin: 1.25, hp: 1.1 }),
   skyfog: Object.freeze({ hpBy: Object.freeze({ fly: TILT.skyHp }) }),
   ironsnow: Object.freeze({ armorBy: Object.freeze({ armored: TILT.ironArmor }) }),
-  swarmnight: Object.freeze({ hpBy: Object.freeze({ swarm: TILT.swarmHp, big: TILT.bigHp }) }),
+  swarmnight: Object.freeze({ hpBy: Object.freeze({ swarm: TILT.swarmHp, big: TILT.bigHp }), dusk: DUSK }),
   meltroad: Object.freeze({ regen: TILT.meltRate }),
 });
 // id → { name, icon, line, rules: [rule ids] }. `icon` names an art in ui/icons.js; `line` is the one-line rule the briefing
@@ -101,7 +104,7 @@ export const STAGE_TWIST = Object.freeze({
   9: 'swarmnight', 10: 'meltroad', 11: 'hoarfrost', 12: 'iceroad', 13: 'harvest', 14: 'ironsnow',
   15: 'night', 16: 'skyfog', 17: 'meltroad', 18: 'famine', 19: 'gale', 20: 'swarmnight',
 });
-const NEUTRAL = Object.freeze({ speed: 1, bite: 1, coin: 1, frost: 1, range: 1, reveal: 1, hp: 1, armor: null, hpBy: null, armorBy: null, regen: 0 });
+const NEUTRAL = Object.freeze({ speed: 1, bite: 1, coin: 1, frost: 1, range: 1, reveal: 1, hp: 1, dusk: 1, armor: null, hpBy: null, armorBy: null, regen: 0 });
 // The merged rows of a list of rules (two rules multiply or add), precomputed so the sim reads one frozen row.
 function merge(id, rules) {
   const fx = { ...NEUTRAL };

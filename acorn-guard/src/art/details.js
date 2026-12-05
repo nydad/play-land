@@ -21,6 +21,20 @@ export function cutout(p,c,outline,depth=.035,mat,back=true) {
   g.computeVertexNormals();
   return piece(p,g,c,0,0,0,mat);
 }
+// 3.3.0 a piece of cloth that waves (the view's flutter shader moves its vertices by `aFlutter`): the same cutout, in the cloth material, with
+// each vertex's swing set by how far it is from the part that is held: along x from the pole at x = 0 over `len` (a flag), or down y from the
+// top over `len` (a pennant on a string); `amp` is the swing at the free end in metres. The pieces laid on a flag (a trim, a crest) use the same
+// `len` and frame so they move with it.
+export function cloth(p,c,outline,depth=.035,{len=.5,amp=.06,axis='x'}={}) {
+  const m=cutout(p,c,outline,depth,MAT.cloth);
+  const n=outline.length,pos=m.geometry.attributes.position,weights=new Float32Array(pos.count);
+  for(let i=0;i<pos.count;i++){
+    const along=axis==='x' ? pos.getX(i) : -pos.getY(i);
+    weights[i]=amp*Math.min(1,Math.max(0,along/len))**1.3;
+  }
+  m.geometry.setAttribute('aFlutter',new THREE.BufferAttribute(weights,1));
+  return m;
+}
 export function stamp(p,c,x,y,z,w,h,yaw=0,n=8) {
   const m=cutout(p,c,Array.from({length:n},(_,i)=>[w*Math.cos(TAU*i/n),h*Math.sin(TAU*i/n)]),Math.min(w,h)*.22);
   m.position.set(x,y,z);
@@ -105,9 +119,10 @@ export function burr(p,x,y,z,r) {
   g.scale.setScalar(r);
   return g;
 }
-export function flag(p,x,y,z,h,c=P.ruby) {
+export function flag(p,x,y,z,h,c=P.ruby,wave=false) {
   rod(p,P.bark,[x,y,z],[x,y+h,z],.032,.023,6);
-  const pennant=cutout(p,c,[[0,0],[.36,.02],[.48,.16],[.21,.23],[0,.21]],.025);
+  const outline=[[0,0],[.36,.02],[.48,.16],[.21,.23],[0,.21]];
+  const pennant=wave ? cloth(p,c,outline,.025,{len:.48,amp:.07}) : cutout(p,c,outline,.025);
   pennant.position.set(x,y+h-.25,z);
   oval(p,P.gold,x,y+h,z,.048,.057,.048,6,4);
 }

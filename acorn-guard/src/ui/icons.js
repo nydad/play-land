@@ -56,6 +56,11 @@ const symbols = {
   mole,crow,beetle,butterfly,
   glider: path('M2 11l9 5h18l9-5-4 15 2 8-16-5-16 5 2-8z','#eab98a')+
     oval(14,11,3.5,5,wood)+oval(26,11,3.5,5,wood)+oval(20,20,10,9,'#b57856')+eyes(19,5)+muzzle,
+  // 3.3.0 손님: the hare (two tall ears, pale belly, a white cotton tail beside it), the skunk (a dark face with the white stripe between the eyes) and
+  // the bat (two wings spread over a small dark body, pointed ears).
+  hare: path('M10 21 6 3q8-3 10 12m8 0Q26 0 34 3l-4 18','#c9a07a')+path('M9 18 8 7q4-1 5 8m14 0q1-9 5-8l-1 11','#f0b8ab','none')+oval(20,26,13.5,11,'#c9a07a')+oval(20,31,8,5,cream,'none')+eyes(24,6)+oval(20,28,2.6,1.9,'#d9776b','none')+path('m16 31 2 1.4 2-1.4 2 1.4 2-1.4','none',ink,1.6),
+  skunk: path('M7 17 6 6l8 5m14 0 8-5-1 11','#46424d')+oval(20,24,14.5,12.5,'#46424d')+path('M20 11v21','none','#f7f4ec',5.5)+oval(20,29,6,4.2,'#d9d5df','none')+oval(20,26.5,2.5,1.8,ink,'none')+dot(13,22,2.1,'#f7f4ec')+dot(27,22,2.1,'#f7f4ec')+dot(13,22,1.3,ink)+dot(27,22,1.3,ink),
+  bat: path('M2 12q8-1 12 6 2-4 6-4t6 4q4-7 12-6-2 8-3 13-4-3-7 2l-8 6-8-6q-3-5-7-2-1-5-3-13z','#5b4c78')+oval(20,22,6.5,8,'#4a3e63')+path('M14 15 13 7l5 5m4 0 5-5-1 8','#4a3e63')+dot(17.5,20,1.6,'#ffe27a')+dot(22.5,20,1.6,'#ffe27a')+path('m18 26 1 2 1-2 1 2 1-2','none',cream,1.4),
   ant: antLegs+oval(20,16,9,8,'#b45750')+oval(20,28,8,7,'#8c4046')+eyes(16,4),
   // v3.1.6 전투개미: a bigger red ant under a grey helmet with a centre ridge, mandibles out. 갑옷 변종: an acorn-cap helmet over a bark plate.
   soldierAnt: path('m11 22-6-3m22 3 6-3m-22 9-8 4m22-4 8 4','none',ink,2.7)+oval(20,31,9,6,'#7a2f36')+oval(20,21,10,8,'#c9503a')+

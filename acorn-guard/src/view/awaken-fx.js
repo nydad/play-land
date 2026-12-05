@@ -24,6 +24,9 @@ const PATCHES = [9, 5, 3];
 const TONGUES = [[9, 14], [5, 8], [3, 4]];
 const COALS = [[10, 15], [6, 9], [3, 5]];
 const BODY_FLAMES = [10, 4, 0];
+// 3.3.0 스컹크's cloud (sim fields of kind 'musk'): a sour green haze on the road with slow wisps. At most this many clouds a frame, by rung (the sim holds 6).
+const MUSK_COLOR = 0x9fcf5a, MUSK_DEEP = 0x5f8a3a, MUSK_GLOW = 0xcbe87c, MUSK_WISP = 0xb4d874;
+const CLOUDS = [4, 3, 2];
 const BURN_EVERY = 1;            // seconds between one patch's burn numbers
 const NONE = [];
 
@@ -180,7 +183,7 @@ export class AwakenFx {
     this.clock += dt;
     const tier = fx.crowded ? 2 : fx.economy ? 1 : 0, calm = fx.feel.motion < 1;
     for (let i = 0; i < this.rows.length; i++) this.rows[i].alive = false;
-    let patches = 0, trail = 0;
+    let patches = 0, trail = 0, clouds = 0;
     // The newest patches first: when there are more than the rung draws, the oldest (about to run out) go dark first.
     for (let i = fields.length - 1; i >= 0; i--) {
       const f = fields[i];
@@ -193,6 +196,7 @@ export class AwakenFx {
         if (row !== null) { row.alive = true; row.r = f.r; }
         if (trail < FIRE_PATCHES[tier] && this.visible(f)) { trail++; this.trail(f, tier, calm); }
       } else if (f.kind === 'ice' && patches < PATCHES[tier] && this.visible(f)) { patches++; this.ice(f); }
+      else if (f.kind === 'musk' && clouds < CLOUDS[tier] && this.visible(f)) { clouds++; this.musk(f, tier, calm); }
     }
     if (this.embers.length && BODY_FLAMES[tier]) this.bodyFlames(list, BODY_FLAMES[tier], calm);
     this.flushBurn();
@@ -320,6 +324,21 @@ export class AwakenFx {
       rows[keep++] = r;
     }
     rows.length = keep;
+  }
+  // One skunk cloud: a green haze that swells over its first third of a second and fades over the last half second, a soft glow over it, and a wisp now
+  // and then (the particle budget decides: the phone rungs give fewer).
+  musk(f, tier, calm) {
+    const { fx } = this, y = this.terrain.height(f.x, f.z) + 0.05, k = this.step, fade = Math.min(1, f.t * 2);
+    let born = this.born.get(f);
+    if (born === undefined) this.born.set(f, born = this.clock);
+    const rise = Math.min(1, (this.clock - born) * 3) * fade, swell = f.r * (0.6 + 0.4 * Math.min(1, (this.clock - born) * 3)) * (calm ? 1 : 1 + 0.025 * Math.sin(k * 0.12 + f.x));
+    fx.mark(f.x, y, f.z, swell, MUSK_DEEP, 0.3 * fade, 0.3);
+    fx.mark(f.x, y + 0.004, f.z, swell * 0.7, MUSK_COLOR, 0.24 * fade, 0.55);
+    fx.glow(f.x, y + 0.8, f.z, swell * 0.9, MUSK_GLOW, 0.14 * rise);
+    if (k % (tier ? 9 : 5) === 0 && fx.room(false) > 0 && rise > 0.4) {
+      const a = (k * 2.3 + f.x * 3) % 6.28, r = f.r * 0.8 * ((k * 0.31 + f.z) % 1);
+      fx.particle('smoke', f.x + Math.cos(a) * r, y + 0.25, f.z + Math.sin(a) * r, 0.15 * Math.cos(k), 0.7, 0.15 * Math.sin(k), MUSK_WISP, 0.45, 1.2, -0.1);
+    }
   }
   ice(f) {
     const { fx } = this, y = this.terrain.height(f.x, f.z) + 0.05, fade = Math.min(1, f.t * 2);

@@ -22,6 +22,17 @@ export function button(label, click, cls='') {
   n.addEventListener('click',click);
   return n;
 }
+// 3.3.0 crisp presses (style.css `.ag-pressed`): when a finger or the mouse lets go of an enabled button, it springs once (a squash past its size
+// and back). One listener on the root for every button, no per-button state; the class comes off when the animation ends.
+export function pressFeedback(root) {
+  root.addEventListener('pointerup', e => {
+    const b = e.target instanceof Element ? e.target.closest('button') : null;
+    if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return;
+    b.classList.remove('ag-pressed');
+    requestAnimationFrame(() => b.classList.add('ag-pressed'));
+  });
+  root.addEventListener('animationend', e => { if (e.animationName === 'ag-press') e.target.classList.remove('ag-pressed'); });
+}
 export function label(node, text) {
   if(node._agText !== text) {
     node._agText=text;

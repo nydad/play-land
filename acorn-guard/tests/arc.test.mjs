@@ -499,13 +499,13 @@ const snapshot = v => JSON.stringify([v.stage.scene.fog.color.getHex(), v.stage.
   v.stage.lights.hemi.color.getHex(), v.stage.lights.sun.intensity, v.stage.lights.sun.color.getHex(), v.stage.post.grade.saturation, v.terrain.ground.uniforms.moodA.value.toArray(),
   v.terrain.ground.uniforms.moodB.value.toArray(), v.terrain.ground.uniforms.snow.value]);
 
-test('the mood leaves stages 1-8 and the endless forest exactly as they were made', () => {
+test('the mood leaves stages 1-8 and the endless forest exactly as they were made (3.3.0: at their first wave; the evening comes with the later waves, tests/detail.test.mjs)', () => {
   const v = fakeView(), before = snapshot(v);
-  for (const stage of [1, 5, 8]) { v.mood.update(rec(stage, 3), 1 / 60); v.mood.update(rec(stage, 4), 1 / 60, true); }
-  const endless = rec(14, 4); endless.mode = 'endless';
+  for (const stage of [1, 5, 8]) { v.mood.update(rec(stage, 0), 1 / 60); v.mood.update(rec(stage, 0), 1 / 60, true); }
+  const endless = rec(14, 0); endless.mode = 'endless';
   v.mood.update(endless, 1 / 60);
   assert.equal(snapshot(v), before);
-  assert.deepEqual(v.mood.out, { drift: 0, fall: 1, gold: 0, lamp: 0, rich: true });
+  assert.deepEqual(v.mood.out, { drift: 0, fall: 1, gold: 0, lamp: 0, rich: true, day: 0, dusk: 0 });
 });
 
 test('a rule that rules is shown: the opening omen from the stage\'s start (a saved stage takes it whole), the twist blended in over two seconds at wave 4', () => {
@@ -529,7 +529,7 @@ test('a rule that rules is shown: the opening omen from the stage\'s start (a sa
   assert.ok(Math.abs(u.moodA.value.x - LOOKS.iceroad.ice) < 1e-6);
   assert.ok(Math.abs(u.moodA.value.y - LOOKS.hoarfrost.frost) < 1e-6, 'the opening omen goes on');
   // A different stage blends the old look out and the new one in; a neutral stage gives every parameter back.
-  for (let i = 0; i < 600; i++) v.mood.update(rec(5, 2), 1 / 60);
+  for (let i = 0; i < 600; i++) v.mood.update(rec(5, 0), 1 / 60);
   assert.equal(snapshot(v), b, 'back to the scene as it was made');
 });
 

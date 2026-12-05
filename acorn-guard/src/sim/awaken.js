@@ -182,6 +182,7 @@ function touch(c, f) {
   for (let i = 0; i < near.length; i++) {
     const e = near[i];
     if (e.hp <= 0 || e.flying) continue;
+    if (e.airborne && f.kind === 'ice') continue;   // a hare in the air of a leap feels no ice
     if (f.kind === 'ember') { hit(c, e, f.p, f.x, f.z, 1, true); continue; }
     if (f.kind === 'fire') { if (!e.hidden || e.revealed) burn(c, f, e); continue; }
     const m = c.mob.get(e), slow = e.boss ? f.slow * STATUS.bossSlow : f.slow;

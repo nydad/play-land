@@ -310,9 +310,72 @@ function toad(p) {
   }
   stamp(p,P.ruby,0,.57,.30,.08,.097,0,6).rotation.x=-.64;
 }
-const models={mouse,weasel,ant,soldierAnt:p=>ant(p,true),snail:p=>snail(p,false),snail_cracked:p=>snail(p,true),raccoon,mole,mound,crow,caterpillar,butterfly,glider:p=>glider(p,false),glider_spread:p=>glider(p,true),beetle,hedgehog:p=>hedgehog(p,false),hedgehog_ball:p=>hedgehog(p,true),ladybug,toad};
+// 3.3.0 손님 (data/visitors.js). 산토끼: a long-eared tan hare with a cotton tail and long hind feet (the view stretches it through a leap). 스컹크: a
+// low black skunk with two white stripes down its back, a white blaze, and a bushy tail curled up over it. 박쥐: a small violet bat, pointed ears and two
+// scalloped wings; `down` is the wing beat's other pose (the view swaps the two by the clock, as the glider's spread wings).
+function hare(p) {
+  const fur='#c79d73', pale='#f2e3c8', dark='#8f6e4f';
+  blob(p,P.white,0,.31,-.52,.12,.12,.12);
+  blob(p,fur,0,.32,-.20,.27,.27,.40);
+  blob(p,fur,0,.42,.16,.23,.23,.28);
+  blob(p,pale,0,.27,.23,.16,.13,.19);
+  for(const s of sides){
+    blob(p,fur,s*.2,.24,-.24,.1,.17,.2);
+    blob(p,dark,s*.2,.075,-.30,.085,.07,.27);
+    bead(p,pale,s*.1,.07,.31,.06,.065,.105);
+  }
+  blob(p,fur,0,.58,.38,.19,.18,.23);
+  blob(p,pale,0,.51,.55,.11,.08,.1);
+  bead(p,'#d9776b',0,.54,.645,.042,.032,.032);
+  for(const s of sides){
+    const ear=group(p,s*.08,.69,.3);
+    ear.rotation.set(-.4,0,-s*.17);
+    blob(ear,fur,0,.2,0,.062,.21,.04);
+    blob(ear,P.cheek,0,.2,.026,.032,.15,.02);
+  }
+  face(p,.097,.625,.545,.045);
+}
+function skunk(p) {
+  const fur='#3d3945', stripe='#f5f1e6';
+  sweep(p,fur,[[0,.3,-.4,.08,.08],[0,.46,-.6,.13,.12],[0,.68,-.62,.17,.15],[0,.88,-.5,.15,.13],[0,.96,-.36,.05,.05]],8);
+  blob(p,stripe,0,.84,-.56,.05,.17,.07).rotation.x=-.5;
+  blob(p,fur,0,.29,-.12,.3,.27,.45);
+  blob(p,fur,0,.34,.3,.23,.21,.24);
+  for(const s of sides){
+    blob(p,stripe,s*.115,.51,-.12,.05,.035,.44);
+    roundEar(p,s,.13,.54,.37,.075,fur);
+  }
+  blob(p,fur,0,.36,.5,.19,.17,.2);
+  blob(p,stripe,0,.46,.5,.045,.04,.14);
+  blob(p,'#e4dfe8',0,.3,.64,.1,.075,.09);
+  bead(p,'#2a2630',0,.335,.72,.04,.03,.03);
+  face(p,.09,.4,.62,.04);
+  feet(p,'#2c2833',.17,[-.3,.22],.1);
+}
+function bat(p,down) {
+  const body='#4c4068', wingC='#6a5a8c', rib='#3b3052';
+  blob(p,body,0,.34,-.02,.12,.12,.2);
+  blob(p,body,0,.38,.2,.12,.11,.12);
+  for(const s of sides){
+    const wing=group(p,s*.07,.38,-.02);
+    wing.scale.x=s;
+    wing.rotation.z=s*(down ? -.5 : .6);
+    const skin=cutout(wing,wingC,[[0,.12],[.3,.34],[.62,.36],[.92,.2],[.78,.05],[.9,-.12],[.62,-.04],[.56,-.2],[.3,-.06],[0,-.14]],.03);
+    skin.rotation.x=Math.PI/2;
+    rod(wing,rib,[0,0,.02],[.9,0,.2],.02,.012,4);
+    rod(wing,rib,[0,0,-.02],[.78,0,-.12],.018,.012,4);
+    const ear=group(p,s*.065,.5,.22);
+    ear.rotation.z=-s*.25;
+    cutout(ear,body,[[-.045,0],[.045,0],[0,.14]],.035);
+    stamp(p,'#ffe27a',s*.05,.405,.3,.032,.036,s*.4,6);
+  }
+  bead(p,'#2a2438',0,.36,.31,.035,.028,.026);
+  bead(p,P.white,-.014,.325,.322,.011,.017,.01);
+  bead(p,P.white,.014,.325,.322,.011,.017,.01);
+}
+const models={mouse,weasel,ant,hare,skunk,bat:p=>bat(p,false),bat_down:p=>bat(p,true),soldierAnt:p=>ant(p,true),snail:p=>snail(p,false),snail_cracked:p=>snail(p,true),raccoon,mole,mound,crow,caterpillar,butterfly,glider:p=>glider(p,false),glider_spread:p=>glider(p,true),beetle,hedgehog:p=>hedgehog(p,false),hedgehog_ball:p=>hedgehog(p,true),ladybug,toad};
 // Body radii exclude long tails, outstretched wings and digging claws.
-const bodyRadius={mouse:.50,weasel:.53,ant:.31,soldierAnt:.40,snail:.49,snail_cracked:.49,raccoon:.50,mole:.46,mound:.46,crow:.43,caterpillar:.47,butterfly:.32,glider:.44,glider_spread:.44,beetle:.48,hedgehog:.49,hedgehog_ball:.42,ladybug:.36,toad:.47};
+const bodyRadius={hare:.46,skunk:.5,bat:.3,bat_down:.3,mouse:.50,weasel:.53,ant:.31,soldierAnt:.40,snail:.49,snail_cracked:.49,raccoon:.50,mole:.46,mound:.46,crow:.43,caterpillar:.47,butterfly:.32,glider:.44,glider_spread:.44,beetle:.48,hedgehog:.49,hedgehog_ball:.42,ladybug:.36,toad:.47};
 function buildEnemyGeometry(type) {
   const p=group();
   if(!Object.hasOwn(models,type)) throw new RangeError('Unknown forest animal '+type);

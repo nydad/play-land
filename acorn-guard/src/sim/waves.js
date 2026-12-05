@@ -15,6 +15,8 @@ import { resetAbilities } from './awaken.js';
 import { levels, grantSupply, supplyOpening, stageFor } from './perks.js';
 import { threatsOf } from './roles.js';
 import { crownTags, planAmbush } from './surprise.js';
+import { shuffledWave } from './roads.js';
+import { playGroups, visitStart } from './visitors.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug','glider'];
 // v2 endless: wave k replays the corresponding wave in the story cycle with its own chapter's counts and spacing
@@ -71,8 +73,19 @@ export function firstGlobal(c) {
   for (let i=1;i<c.s.chapter;i++) first+=waveCount(c,i);
   return first;
 }
+// A wave as it is played. 3.3.0 길 섞기: a story wave of stage 4 on may leave its burrows in another order than the authored table (sim/roads.js,
+// derived from the run's seed and the wave's index), so spawning, the forecast, the damage forecast, the surge lane, the ambush and the
+// minimap all read the roads from here. The groups keep their order and indexes; only their `path` can differ.
 export function waveSpec(c,index) {
-  return c.s.mode==='endless'?endlessSpec(c,index-ENDLESS.offset):c.data.WAVES[c.s.chapter-1][index-firstGlobal(c)];
+  if (c.s.mode==='endless') return endlessSpec(c,index-ENDLESS.offset);
+  const local=index-firstGlobal(c);
+  return shuffledWave(c,c.data.WAVES[c.s.chapter-1][local],{chapter:c.s.chapter,seed:c.s.run?.seed,index,local});
+}
+// The groups a board is advised from (a tower's fit, an upgrade's need): the waves on the field and the one the forecast shows come as they will be
+// played, the rest of the stage as authored (a later wave's roads are not told yet, and the advice is not to know them).
+export function plannedGroups(c,index) {
+  const w=c.s.wave;
+  return index<=(w.next??w.latest) ? waveSpec(c,index).groups : c.data.WAVES[c.s.chapter-1][index-firstGlobal(c)].groups;
 }
 // A chapter's crunch (v2.1) is a set piece: like a boss wave it never rolls a modifier.
 function rollModifier(c,wave) {
@@ -170,21 +183,25 @@ function planChampions(c,index,wave,mod) {
 export function preview(c) {
   const w=c.s.wave; w.preview=[];
   if (w.next===null) { w.nextMod=null; w.nextChampions=[]; w.nextSurge=null; return; }
-  const wave=waveSpec(c,w.next), groups=wave.groups;
+  const wave=waveSpec(c,w.next);
   // undefined means this wave has never been previewed. null/[] is a saved, ordinary wave.
   if (w.nextMod===undefined) w.nextMod=rollModifier(c,wave);
   if (w.nextChampions===undefined) w.nextChampions=planChampions(c,w.next,wave,w.nextMod);
-  w.nextSurge=w.nextMod==='surge'?surgeLane(c,w.next,groups):null;
+  w.nextSurge=w.nextMod==='surge'?surgeLane(c,w.next,wave.groups):null;
+  // 3.3.0: the roads and faces of the forecast come from the groups the wave will play, its visitor squad included (sim/visitors.js).
+  const {groups}=playGroups(c,w.next,wave,w.nextMod,w.nextSurge);
   const paths=new Map();
   groups.forEach((g,i)=>{
     let row=paths.get(g.path);
     if (!row) {
       // crunch (v2.1): the chapter's mid-chapter set piece, 'pack' (a crowned pack) or 'pincer' (two roads at once).
       row={pathId:g.path,air:c.paths.get(g.path).air,enemies:[],traits:[],threats:[],champions:0,mod:w.nextMod,
-        surge:w.nextSurge===g.path,crunch:wave.crunch ?? null};
+        surge:w.nextSurge===g.path,crunch:wave.crunch ?? null,...(wave.swapped?.includes(g.path) && {moved:true})};
       paths.set(g.path,row); w.preview.push(row);
     }
     if (!row.enemies.includes(g.enemy)) row.enemies.push(g.enemy);
+    // 3.3.0 손님: the squad's species and how many of them come down this road, set only on the road that has them.
+    if (g.visitor) (row.squads??=[]).push({enemy:g.enemy,count:g.count});
     if (g.escort) (row.escorts??=[]).push({enemy:g.enemy,count:groupCount(c,g,w.nextMod,c.s.chapter,w.nextSurge),...(g.guard && {guard:true})});
     // v3.1.6 갑옷 변종: how many of each species wear armour on this road ("갑옷 6" in the forecast), set only when there are some.
     // A crowned champion is never plated, so its slot does not count.
@@ -291,14 +308,25 @@ export function finishIntro(c) {
   callState(c);
 }
 // Both purchasing advice and the live spawner expand the same groups, timing floors and crowns.
-export function scheduledGroups(c,groups,local,mod,lane,plan) {
-  const s=c.s;
+// 3.3.0 the visitor squad (sim/visitors.js) joins here: a wave's own groups come back with their share of the squad's health given up (hpScale) and the squad
+// as the last group, and its bodies are the schedule's last slots (origin 'visitor'). `groups` comes back too (the live wave, the forecast and the damage
+// price all read the groups the schedule was made from: slot.g is an index into it). Only the wave's own authored list is dressed: a caller that hands in
+// groups of its own (a test's, the endless forest's) gets its schedule as it was.
+const WAVES_OF=c=>c.data.WAVES;
+export function scheduledGroups(c,authored,local,mod,lane,plan) {
+  const s=c.s, index=firstGlobal(c)+local;
+  // 3.3.0 the wave as played (길 섞기 may have moved its roads: waveSpec is cached per wave, so its groups keep their identity) or as authored.
+  const own=s.mode==='endless' ? null : c.data.WAVES?.[s.chapter-1]?.[local];
+  const played=own && c.data.WAVES===WAVES_OF(c) ? waveSpec(c,index) : null;
+  const spec=played?.groups===authored ? played : own?.groups===authored ? own : null;
+  const {groups,visit}=spec ? playGroups(c,index,spec,mod,lane) : {groups:authored,visit:null};
   // v2.1 tempo: the whole schedule (group delays and gaps) plays `tempo` times as long (< 1: brisker waves).
   const tempo=c.data.TUNING.tempo?.[s.chapter-1] ?? 1;
   const schedule=[];
   const staggered=s.mode==='story' && local===lastIndex(c) && groups.filter(g=>ENEMIES[g.enemy].boss).length>1;
   const boss=groups.some(g=>ENEMIES[g.enemy].boss);
   groups.forEach((g,gi)=>{
+    if (g.visitor) return;
     const count=groupCount(c,g,mod,s.chapter,lane);
     // minInterval keeps fast runners apart however densely the chapter packs its columns.
     const gap=groupInterval(c,g);
@@ -309,7 +337,7 @@ export function scheduledGroups(c,groups,local,mod,lane,plan) {
   });
   // Champions follow the saved plan (chosen after count expansion at preview), so retries match. v3.1.8: a late wave's crowns may wear an
   // affix or the 현상수배 ring (derived from the seed and the plan, surprise.js); the slot carries them only when set.
-  const tags=crownTags(c,firstGlobal(c)+local,plan);
+  const tags=crownTags(c,index,plan);
   plan.forEach(([gi,j],k)=>{
     const slot=schedule.find(x=>x.g===gi && x.j===j);
     if (!slot) return;
@@ -317,7 +345,14 @@ export function scheduledGroups(c,groups,local,mod,lane,plan) {
     if (tags?.[k].affix) slot.affix=tags[k].affix;
     if (tags?.[k].wanted) slot.wanted=true;
   });
-  return {schedule,boss,staggered};
+  if (visit) {
+    let span=0;
+    for (const slot of schedule) span=Math.max(span,slot.at);
+    const at=visitStart(visit,span,boss), gi=groups.length-1;
+    for (let i=0;i<visit.count;i++) schedule.push({enemy:visit.enemy,path:visit.path,elite:false,at:at+i*visit.interval,origin:'visitor',hpScale:1,plated:false,g:gi,j:i});
+    groups[gi].delay=at;
+  }
+  return {schedule,boss,staggered,groups,visit};
 }
 export function startWave(c,called,intro=false) {
   const s=c.s,w=s.wave,index=w.next,local=index-firstGlobal(c),mod=w.nextMod,plan=w.nextChampions??[];
@@ -326,8 +361,8 @@ export function startWave(c,called,intro=false) {
   c.waveStart=start;
   if (!intro || c.cp.wave?.wave.next!==index) c.checkpoint(index);
   c.waveStart=null;
-  const wave=waveSpec(c,index), groups=wave.groups, lane=mod==='surge'?surgeLane(c,index,groups):null;
-  const {schedule,boss,staggered}=scheduledGroups(c,groups,local,mod,lane,plan);
+  const wave=waveSpec(c,index), lane=mod==='surge'?surgeLane(c,index,wave.groups):null;
+  const {schedule,boss,staggered,groups}=scheduledGroups(c,wave.groups,local,mod,lane,plan);
   const runIndex=s.mode==='endless'?local:index-1;
   if (!boss && runIndex>=WAVE.toadFrom && random(c)<WAVE.toadChance) {
     const path=groups.find(g=>!c.paths.get(g.path).air)?.path ?? s.openPaths.find(id=>!c.paths.get(id).air);

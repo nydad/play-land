@@ -1,10 +1,14 @@
 import * as THREE from 'three';
 import { Layers, place } from './instances.js';
 import { windMaterial } from './wind.js';
+import { snowing } from './weather.js';
+import { WorldLife } from './world-life.js';
 
 const TAU = 2*Math.PI;
 const leaves = [0xf6ac26,0xd64423,0xffcf56,0xd96a26];
 const goldLeaves = [0xffd23a,0xf6b823,0xffe27a,0xf0c24a];
+// 3.3.0 winter: the last brown leaves the snow has not buried yet (a few, not the autumn's fall).
+const barePalette = [0x8f6f4a,0xa8825a,0x7a6244,0xb89466];
 const wrap = (v, width) => v - width * Math.floor(v / width + 0.5);
 
 function meadow(scene, map, store, clock) {
@@ -77,6 +81,7 @@ export class Ambient {
     })));
     this.chimney.position.set(terrain.map.barn.x-1.48,5.85,terrain.map.barn.z+.28);
     scene.add(this.chimney);
+    this.life=new WorldLife(this);
   }
   part(x,y,z,w,h,d,color,lean=0) {
     this.partMatrix.multiplyMatrices(this.local,place(x,y,z,w,h,d,0,0,lean));
@@ -121,8 +126,10 @@ export class Ambient {
     this.clock.value=t;
     // Wrap in world space, so running under a leaf doesn't drag it with the camera.
     // 3.2.0 풍년: the same leaves turn gold and grow (a recolour and a scale, no new leaf).
-    const gold=this.mood?.gold ?? 0, grow=1+.45*gold, palette=gold>.5 ? goldLeaves : leaves;
-    for (let i=0;i<(crowded ? 20 : 100);i++) {
+    // 3.3.0 seasons: the autumn stages (1-4) let the leaves fall thick; in the snow stages only a few brown ones are left and the snow does the falling.
+    const gold=this.mood?.gold ?? 0, winter=snowing(s), grow=(1+.45*gold)*(winter ? .85 : 1), palette=winter ? barePalette : gold>.5 ? goldLeaves : leaves;
+    const fall=winter ? (crowded ? 6 : 16) : crowded ? 20 : 100;
+    for (let i=0;i<fall;i++) {
       const phase=i*2.39996, size=.14+.105*(.5+.5*Math.sin(i*47.7));
       const x=focus.x+wrap(i*13.79+t*.98+.58*Math.sin(t*1.7+phase)-focus.x,25);
       const z=focus.z+wrap(i*i*3.71+t*.31+.47*Math.sin(t*1.2+phase)-focus.z,30);
@@ -148,12 +155,14 @@ export class Ambient {
       this.fireflies(p.d.x,1.65*p.scale.y,p.d.z,t);
       if (lamp>.02 && rich) this.fx.glow(p.d.x,1.55*p.scale.y,p.d.z,.5*lamp,0xffa850);
     }
-    const c=this.chimney.position;
+    // 3.3.0 the chimney's smoke leans with the stage's wind, rises thicker and whiter on a cold stage, and glows warm at its foot at night.
+    const c=this.chimney.position, wind=this.mood?.drift ?? 0, cold=winter ? 1.25 : 1;
     for(let i=0;i<6;i++) {
       const u=(t*.49+i/6)%1;
-      this.fx.cloud(c.x+1.14*u+.12*Math.sin(t*2+i)*u,c.y+.96+2.3*u,c.z+.23*u,
-        .19+.47*u,0xffebcf,Math.min(1,u*12)*.66*(1-u));
+      this.fx.cloud(c.x+1.14*u+.12*Math.sin(t*2+i)*u+.28*wind*u*u,c.y+.96+2.3*u,c.z+.23*u,
+        (.19+.47*u)*cold,winter ? 0xf6f0e8 : 0xffebcf,Math.min(1,u*12)*.66*(1-u)*(winter ? 1.1 : 1));
     }
+    if (lamp>.3 && rich) this.fx.glow(c.x,c.y+1,c.z,.34+.04*Math.sin(t*6),0xff9a4a,.8*lamp);
     const cycle=Math.floor((t+3)/17), pass=(t+3)%17;
     if (cycle!==this.cycle) {this.cycle=cycle;this.flockX=focus.x;this.flockZ=focus.z;}
     if (pass<6.5) for(let i=0;i<5;i++) {
@@ -165,9 +174,11 @@ export class Ambient {
         this.wings.add(place(x,y,z,.64,.64,.64,wing*Math.PI/2,0,flap),0x61595a);
       this.fx.mark(x+.35,.039,z+.5,.44,0x443729,.42,0);
     }
+    // 3.3.0 the small lives (view/world-life.js): perched birds, butterflies, fireflies, snow blown along the ground.
+    this.life.update(s,t,focus,s.hero,s.enemies);
     this.layers.flush();
   }
-  reset(){this.cycle=-1;}
+  reset(){this.cycle=-1;this.life.reset();}
   dispose(){
     this.meadow.removeFromParent();
     this.meadow.dispose();

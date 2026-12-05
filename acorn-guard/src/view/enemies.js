@@ -5,6 +5,7 @@ import { isFinal } from '../data/late.js';
 import { WANTED } from '../data/omens.js';
 import { Layers, billboard, place, pose } from './instances.js';
 import { FEEL } from './feel.js';
+import { HIT_TIME, hitPose, fidget } from './animal-fx.js';
 import { armourCut, shredLevel } from './status-cues.js';
 import { LeakRunners } from './leak-runners.js';
 import { mergeAt } from '../sim/world.js';
@@ -73,8 +74,11 @@ function furMaterial(ghost = false) {
   };
   return m;
 }
-function variant(e) {
+// 3.3.0 박쥐: the wing beat swaps two models, up and down, five times a second, each body on a beat of its own (by id); the other animals have one pose.
+const BEAT = 5;
+function variant(e, t = 0) {
   if (e.hidden) return 'mound';
+  if (e.type === 'bat') return Math.floor(t * BEAT * 2 + e.id * 0.37) & 1 ? 'bat_down' : 'bat';
   if (e.flying && e.type === 'glider') return 'glider_spread';
   if (e.rolling && e.type === 'hedgehog') return 'hedgehog_ball';
   if (e.type === 'snail' && (e.armor === 0 || e.hp / e.maxHp < 0.5)) return 'snail_cracked';
@@ -83,8 +87,17 @@ function variant(e) {
 // The ant and the soldier ant (v3.1.6) march shoulder to shoulder: their own lanes, hop and pace, and a smaller art scale.
 const antLike = type => type === 'ant' || type === 'soldierAnt';
 function artScale(type, boss) {
-  return boss ? 1.15 : type === 'ant' ? 1.27 : type === 'soldierAnt' ? 1.2 : 1.6;
+  return boss ? 1.15 : type === 'ant' ? 1.27 : type === 'soldierAnt' ? 1.2 : type === 'bat' ? 1.25 : 1.6;
 }
+// 3.3.0 산토끼: where a hare is in its leap cycle (the sim's own phase, sim/enemies.js moveEnemies): `u` 0..1 through the air of a leap, or the share
+// 0..1 of the crouch before the next one when it stands (`crouch` true).
+function leapOf(e, out) {
+  const a = ENEMIES.hare.ability, phase = (e.spawnT + (e.id * 0.61803398875 % 1) * a.interval) % a.interval;
+  out.crouch = phase >= a.air;
+  out.u = out.crouch ? (phase - a.air) / (a.interval - a.air) : phase / a.air;
+  return out;
+}
+const leap = { u: 0, crouch: false };
 // v3.1.6 갑옷 변종: where the shared helmet-and-plates accessory sits on each species' head, in model units before the body scale:
 // height of the cap's base, how far forward, and its size. A rolling hedgehog wears it on top of the ball.
 const PLATE_FIT = {
@@ -170,6 +183,8 @@ export class Enemies {
     this.tick = 0;
     this.shells = new Map();
     this.hops = new Map();
+    // 3.3.0 스컹크: when each skunk last sprayed (view clock); it stands on its front paws for a moment.
+    this.sprays = new Map();
     this.stamps = new WeakMap();
     this.indexFrame = 0;
     this.frustum = new THREE.Frustum();
@@ -202,6 +217,7 @@ export class Enemies {
     this.layers.clear();
     this.shells.clear();
     this.hops.clear();
+    this.sprays.clear();
     this.clock = 0;
     this.tick = 0;
   }
@@ -513,12 +529,13 @@ export class Enemies {
       const phase = ant ? e.d*(6.5+.6*Math.sin(e.id))+e.id*2.39996 : e.d*5.9+e.id*1.73,
         walk = Math.sin(phase),
         fly = e.flying;
+      const hare = e.type === 'hare', skunk = e.type === 'skunk', bat = e.type === 'bat';
       const hop = e.type === 'toad' ? 0.38 : ant ? 0.19 : 0.067;
       const sticky = this.honeyed(e);
       const rushing = e.rush === true && e.type !== 'toad';
       // Honey drags the feet: a lower hop and a slight squat (§20.16).
       const gliding = fly && e.type === 'glider';
-      const base = gliding ? ground + e.y : fly ? ground + Math.min(1,e.spawnT / .45) * flyingHeight(e.y, e.id, t) - (sticky ? 0.25 : 0) :
+      const base = gliding || hare ? ground + e.y : fly ? ground + Math.min(1,e.spawnT / .45) * flyingHeight(e.y, e.id, t) - (sticky ? 0.25 : 0) :
         ground + Math.abs(walk) * hop * (sticky ? 0.35 : 1);
       // v2.1 enrage (붉은): a hurt red animal runs faster, wears the rush red and throbs.
       const angry = e.angry === true;
@@ -526,17 +543,41 @@ export class Enemies {
       const blur = e.blur === true;
       const flash = Math.max(Math.max(0, 1 - hitAge / FEEL.flash), angry ? 0.08 + 0.06 * Math.sin(t * 15 + e.id) : 0,
         blur ? 0.2 + 0.12 * Math.sin(t * 24 + e.id) : 0) * this.feel.flash;
-      const type = variant(e),
+      const type = variant(e, t),
         layer = this.model(type);
       // Respect the gameplay radius, including elite size; artist radii include tails and wings.
       const scale = size * e.size / (ENEMIES[e.type]?.size || e.size);
-      const sx = scale * (1 + (FEEL.squashXZ - 1) * k) * (fly && !gliding ? 1 + 0.13 * Math.sin(t * 15 + phase) * (sticky ? 0.4 : 1) : 1);
-      const sy = scale * (1 - (1 - FEEL.squashY) * k) * (sticky ? 0.93 : 1);
+      // 3.3.0 a hit is a squash-and-stretch hop with a lean away from the blow (view/animal-fx.js); a body held still (frozen, stunned, in honey, flipped)
+      // fidgets instead of standing like a statue. Both fade to nothing under reduced motion's half-strength clock (feel.motion).
+      const motion = this.feel.motion, struck = hitAge < HIT_TIME ? hitPose(hitAge, e.hitX, e.hitZ, e.yaw, layer.height * scale) : null;
+      const held = e.frozen > 0 || e.stunned > 0 || sticky ? fidget(e, sticky, t) : null;
+      const hsx = struck ? 1 + (struck.sx - 1) * motion : 1, hsy = struck ? 1 + (struck.sy - 1) * motion : 1;
+      const fsx = held ? held.sx : 1, fsy = held ? held.sy : 1;
+      const sx = scale * hsx * fsx * (fly && !gliding && !bat ? 1 + 0.13 * Math.sin(t * 15 + phase) * (sticky ? 0.4 : 1) : 1);
+      let sy = scale * hsy * fsy * (sticky ? 0.93 : 1);
+      const sz = scale * hsx * fsx;
+      // 산토끼: stretched through the air, nose up at the take-off and down at the landing; squashed in the crouch before and just after a leap.
+      let pitch = 0, roll = walk * 0.06;
+      if (hare) {
+        leapOf(e, leap);
+        if (!leap.crouch) { sy *= 1 + 0.16 * Math.sin(Math.PI * leap.u); pitch = -0.5 * Math.cos(Math.PI * leap.u); }
+        else sy *= 1 - 0.2 * Math.max(0, Math.min(1, (leap.u - 0.55) * 2.2), Math.max(0, 1 - leap.u * 6));
+      } else if (skunk) {
+        // The waddle: a bigger sway than the others'; and for half a second after a spray it stands on its front paws, tail high.
+        roll = walk * 0.16;
+        const since = this.clock - (this.sprays.get(e.id) ?? -9);
+        if (since < 0.6) pitch = 0.9 * Math.sin(Math.PI * since / 0.6);
+      } else if (bat) {
+        // The weave banks the body into each turn (the sim's zigzag, sim/enemies.js weave).
+        const w = ENEMIES.bat.ability, k2 = Math.PI * 2 / w.length;
+        roll = -0.9 * Math.atan(Math.cos(e.d * k2 + e.id * 2.399963) * w.amp * k2 * Math.min(1, e.d / 3));
+      }
       // 9 (3.2.0): standing in an ember patch, a warm amber glow under the poison and wet tints' place.
       const burning = this.burning(e);
       const tint = e.frozen ? 1 : e.stunned ? 4 : blur ? 8 : sticky ? 6 : rushing || angry ? 7 : burning ? 9 : e.poison ? 2 : e.wet ? 3 : 0;
-      let y = base,
-        rx = e.rolling ? phase * 1.4 : 0;
+      let y = base + (struck ? struck.hop * motion * (fly ? 0.4 : 1) : 0) + (held ? held.hop * layer.height * scale : 0),
+        rx = e.rolling ? phase * 1.4 : pitch,
+        rz = roll + (held ? held.rz : 0);
       // v2.1 leaf trap: popped animals hop and somersault; a flipped one lands on its back and stays belly-up
       // while it is stopped and bare.
       const toss = fly ? null : this.hopPhase(e.id), belly = toss === null && e.bare > 0 && e.stunned > 0;
@@ -544,10 +585,14 @@ export class Enemies {
         y += 0.9 * 4 * toss * (1 - toss);
         rx += Math.PI * toss * (e.bare > 0 ? 1 : 2);
       } else if (belly) rx = Math.PI;
+      else if (struck && !e.rolling) {
+        rx += struck.rx * motion;
+        rz += struck.rz * motion;
+      }
       // The model stands on its feet: lift it while it turns so it never dips into the ground.
       if (e.rolling || toss !== null || belly) y += layer.height * scale * 0.5 * (1 - Math.cos(rx));
       if (!fly) this.bareMark(e, x, z, ground);
-      this.body(layer, place(x, y, z, sx, sy, scale * (1 + (FEEL.squashXZ - 1) * k), e.yaw, rx, walk * 0.06), flash, tint,
+      this.body(layer, place(x, y, z, sx, sy, sz, held ? e.yaw + held.yaw : e.yaw, rx, rz), flash, tint,
         e.hidden ? 0 : e.tier ?? 0);
       if (e.hidden && e.revealed)
         this.body(this.model('mole', true), place(x, y + 0.08, z, scale, scale, scale, e.yaw), flash, tint, e.tier ?? 0);
@@ -616,10 +661,11 @@ export class Enemies {
     for (const id of this.staggered.keys()) if (this.staggered.get(id) <= this.clock) this.staggered.delete(id);
     for (const id of this.sticky.keys()) if (this.sticky.get(id) <= this.clock) this.sticky.delete(id);
     for (const id of this.hops.keys()) if (this.clock - this.hops.get(id) >= HOP_TIME) this.hops.delete(id);
+    for (const id of this.sprays.keys()) if (this.clock - this.sprays.get(id) >= 1) this.sprays.delete(id);
     this.updateDead(dt, s.phase === 'victory' ? this.fx.festivalAge : t, s);
     this.runners.update(dt > 0 || s.phase === 'lost' ? realDt : 0);
     this.hitClock += realDt;
-    const hitDuration = Math.max(FEEL.squashTime, FEEL.flash, FEEL.bossFlinchTime);
+    const hitDuration = Math.max(FEEL.squashTime, FEEL.flash, FEEL.bossFlinchTime, HIT_TIME);
     for (const id of this.hits.keys()) if (this.hitClock - this.hits.get(id) >= hitDuration) this.hits.delete(id);
     this.layers.flush();
   }
@@ -762,7 +808,7 @@ export class Enemies {
         } else this.body(this.model(d.variant), place(x, y, z, pulse, height, pulse, d.yaw, arc * 3.4, arc * 1.2), 0, 0, d.tier);
       } else {
         if (!d.popped) {
-          this.fx.poof(x, y, z, d.big);
+          this.fx.poof(x, y, z, d.big, d.type);
           if (d.snow) this.retreat(x, z, d.y);
           this.batches.remove(d.rig);
           d.rig = null;

@@ -3,6 +3,7 @@ import { CHAPTERS } from '../data/chapters.js';
 import { OMENS, TWIST, TWIST_ON, twistPhase } from '../data/omens.js';
 import { GRADE, LOOKS } from '../data/winter.js';
 import { setEnamelGlow } from '../art/rig.js';
+import { snowing } from './weather.js';
 
 // 3.2.0 arc: the world shows the rules that rule. Every omen rule of the stage (its opening omen from the stage's start, its twist from the wave
 // it joins at) has a look in data/winter.js; this blends the looks in over TWIST.blend s when a rule starts and out when it ends, and writes
@@ -18,6 +19,21 @@ const PREPARED = IDS.map(id => {
   return { id, look, fog: c(look.fog), hemi: c(look.hemi), hemiGround: c(look.hemiGround), sun: c(look.sun) };
 });
 const EPS = 0.002;
+// 3.3.0 a slow day across a stage's waves: the first wave is the scene as it was made (nothing applied), and the light turns toward evening
+// with the waves: the sun and sky warm to peach (on a snow stage, a cold violet), the light dims a little and the lit lamps glow stronger. It
+// glides over about DAY.glide seconds after each wave starts; the victory scene stands at dusk. The endless forest cycles through it every
+// DAY.cycle waves. `out.dusk` (0-1) is what the fireflies and butterflies of view/world-life.js read; colours only, so the phone tier costs the same.
+export const DAY = Object.freeze({ glide: 9, from: 0.4, cycle: 12, sunI: 0.88, hemiI: 0.9, density: 0.12, lamp: 0.35 });
+const smooth = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+const EVENING = { warm: { fog: new THREE.Color('#f2b98c'), hemi: new THREE.Color('#ffd2b4'), ground: new THREE.Color('#c18d93'), sun: new THREE.Color('#ff8e4a') },
+  cold: { fog: new THREE.Color('#c3b2de'), hemi: new THREE.Color('#d6c8f0'), ground: new THREE.Color('#8f86b6'), sun: new THREE.Color('#ffb9a0') } };
+// How far through its day a state is (0 the first wave, 1 the last): a story stage by its waves, the endless forest on a cycle, the victory at dusk.
+export function dayOf(s) {
+  if (s.phase === 'victory') return 1;
+  const i = Math.max(0, s.wave?.latestIndex ?? 0), total = s.wave?.total ?? 6;
+  if (s.mode === 'endless') return (i % DAY.cycle) / (DAY.cycle - 1);
+  return total > 1 ? Math.min(1, i / (total - 1)) : 0;
+}
 export class Mood {
   constructor(stage, terrain) {
     this.stage = stage;
@@ -35,7 +51,10 @@ export class Mood {
     this.ready = false;
     this.applied = false;
     // What weather.js (the snow) and ambient.js (the leaves and the lamps) read.
-    this.out = { drift: 0, fall: 1, gold: 0, lamp: 0, rich: true };
+    this.out = { drift: 0, fall: 1, gold: 0, lamp: 0, rich: true, day: 0, dusk: 0 };
+    this.day = 0;
+    this.appliedDay = 0;
+    this.anyBefore = false;
     this.tmp = { fog: new THREE.Color(), sky: new THREE.Color(), hemi: new THREE.Color(), hemiGround: new THREE.Color(), sun: new THREE.Color() };
   }
   // Which rules rule now: the stage's opening omen from its start, its twist once the wave it joins at has begun (data/omens.js twistPhase, from the wave record).
@@ -61,11 +80,20 @@ export class Mood {
       if (this.weight[id] > 0) any = true;
     }
     this.out.rich = !this.stage.economy;
-    if (!any && !this.applied) return;
-    this.apply();
-    this.applied = any;
+    // The day glides toward the wave's hour (a saved stage takes it whole on the first frame).
+    const goal = dayOf(s);
+    this.day = k === 1 ? goal : this.day + (goal - this.day) * (1 - Math.exp(-dt / DAY.glide));
+    if (Math.abs(goal - this.day) < 0.001) this.day = goal;
+    const dusk = smooth(DAY.from, 1, this.day), dayChanged = Math.abs(this.day - this.appliedDay) > 0.0015 || (this.day === goal && this.day !== this.appliedDay);
+    this.out.day = this.day;
+    this.out.dusk = dusk;
+    const need = any || this.anyBefore || dayChanged;
+    this.anyBefore = any;
+    if (!need) return;
+    this.apply(dusk, snowing(s));
+    this.appliedDay = this.day;
   }
-  apply() {
+  apply(evening = 0, cold = false) {
     const { scene, lights, post } = this.stage, b = this.base, t = this.tmp, u = this.uniforms, out = this.out;
     t.fog.copy(b.fog); t.sky.copy(b.sky); t.hemi.copy(b.hemi); t.hemiGround.copy(b.hemiGround); t.sun.copy(b.sun);
     let density = 1, hemiI = 1, sunI = 1, sat = 0, ice = 0, frost = 0, grey = 0, dusk = 0, thaw = 0, drift = 0, fall = 1, gold = 0, lamp = 0;
@@ -85,6 +113,15 @@ export class Mood {
       fall *= 1 + w * ((look.fall ?? 1) - 1);
       gold += w * (look.gold ?? 0); lamp += w * (look.lamp ?? 0);
     }
+    // 3.3.0 the evening: a rule that already darkens the world (the night) takes its share of the hour away, so the two never stack into mud.
+    if (evening > 0) {
+      const e = (cold ? EVENING.cold : EVENING.warm), w = evening * (1 - Math.min(1, lamp));
+      t.fog.lerp(e.fog, 0.3 * w); t.sky.lerp(e.fog, 0.3 * w);
+      t.hemi.lerp(e.hemi, 0.26 * w); t.hemiGround.lerp(e.ground, 0.22 * w);
+      t.sun.lerp(e.sun, 0.5 * w);
+      density *= 1 + DAY.density * w; hemiI *= 1 - (1 - DAY.hemiI) * w; sunI *= 1 - (1 - DAY.sunI) * w;
+      sat += 0.03 * w;
+    }
     // The overview looks from far away: a thicker fog would blank the map, so the fog rules weigh a third as much there.
     if (this.overview) density = 1 + (density - 1) * 0.35;
     scene.fog.color.copy(t.fog); scene.fog.density = b.density * density; scene.background.copy(t.sky);
@@ -96,7 +133,7 @@ export class Mood {
     u.moodB.value.set(Math.min(1, thaw), 0);
     u.snow.value = this.terrain.snow * (1 - 0.5 * Math.min(1, thaw));
     out.drift = drift; out.fall = fall; out.gold = Math.min(1, gold); out.lamp = Math.min(1, lamp);
-    setEnamelGlow(1 + 0.7 * out.lamp);
+    setEnamelGlow(1 + 0.7 * out.lamp + DAY.lamp * evening);
   }
   dispose() {
     setEnamelGlow(1);

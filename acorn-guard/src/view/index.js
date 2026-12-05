@@ -409,7 +409,12 @@ export function createView(canvas, options = {}) {
         break;
       case 'shot':
         if (e.kind === 'ultCone') items.fallingCone(e, s);
-        else fx.shot(e, village.muzzle(e.owner), s.fever.t > 0);
+        else {
+          fx.shot(e, village.muzzle(e.owner), s.fever.t > 0);
+          // 3.3.0 a cannon going off sends the perched birds near it up; a fountain's jet leaves ripples where it lands.
+          if (e.family === 'cannon') ambient.life.disturb(e.x, e.z, 10);
+          else if (e.kind === 'jet') fx.ripples(e.tx, e.tz, 0.8, terrain.height(e.tx, e.tz) + 0.07, fx.crowded ? 1 : fx.economy ? 2 : 3);
+        }
         if (e.owner === 'hero' && e.targetId != null) heroShots.set(e.targetId, clock);
         break;
       case 'honey':
@@ -514,6 +519,11 @@ export function createView(canvas, options = {}) {
           frostPuff(e.x, e.y, e.z);
           break;
         }
+        // 3.3.0 the hero cheers when a leader falls.
+        if (e.boss) {
+          village.cheer(2.6);
+          fx.burst('star', h.x, terrain.height(h.x, h.z) + 1.9, h.z, 8, 0xffe27a, 2.4, true);
+        }
         const wave = enemies.find(e.id)?.wave ?? latestWave;
         if (e.enemy === 'toad' || goldWaves.has(wave)) {
           // A kill follows its coinSpawn (and a second pile for stolen loot).
@@ -542,6 +552,7 @@ export function createView(canvas, options = {}) {
       }
       case 'luckyUpgrade':
         starBursts.add(e.towerId);
+        if (!calm) village.pop(e.towerId, clock);
         break;
       // v3 star upgrade: acorns fly to the tower, a violet ring, and "★n!" over it. The result itself is the reel's to
       // tell (ui/stars.js), so a jackpot is not given away here before that reel lands.
@@ -557,6 +568,7 @@ export function createView(canvas, options = {}) {
             fx.burst('star', p.x, g + 1.7, p.z, top ? 12 : 6, STAR_MARK.light, top ? 2.2 : 1.5);
           }
           starPops.set(e.towerId, clock);
+          village.pop(e.towerId, clock);
         }
         if (e.star>0) numbers.add(e.towerId, e.star, p.x, g + 2.9, p.z, 'starUp');
         break;
@@ -611,10 +623,12 @@ export function createView(canvas, options = {}) {
       }
       case 'explode':
         blast = e;
+        ambient.life.disturb(e.x, e.z, e.r + 7);
         if (!items.deferImpact(e)) fx.explode(e);
         break;
       case 'pulse':
         fx.ring(e.x, e.z, e.r, e.kind === 'freeze' ? 0xc7f4ff : 0x7fdbff, 0.52, 0.944);
+        if (e.kind !== 'freeze') fx.ripples(e.x, e.z, 1.35, terrain.height(e.x, e.z) + 0.07, fx.economy ? 2 : 3);
         fx.burst('drop', e.x, 0.44, e.z, 5, 0x98e2f5, 1.2);
         break;
       // v2.1 leaf trap: the arm flicks a leaf bundle onto the road; a pop goes 퐁 and tosses whatever stood on it.
@@ -665,6 +679,18 @@ export function createView(canvas, options = {}) {
         }
         else if (e.status === 'wet' || e.status === 'frozen')
           fx.burst('drop', m.x, y * 0.7, m.z, 6, e.status === 'wet' ? 0x64c6ee : 0xcffaff, 1.6);
+        // 3.3.0 산토끼: a small puff where a leap ends (the same per-frame budget as the moles' dirt).
+        else if (e.status === 'land' && digs < 12) {
+          digs++;
+          fx.burst('dust', m.x, terrain.height(m.x, m.z) + 0.1, m.z, 2, 0xd2b88f, 0.8);
+        }
+        break;
+      }
+      // 3.3.0 스컹크: the cloud itself is drawn from the sim's field list (AwakenFx); the spray is the puff at its tail and the handstand.
+      case 'musk': {
+        enemies.sprays.set(e.id, enemies.clock);
+        const g = terrain.height(e.x, e.z);
+        fx.burst('smoke', e.x, g + 0.5, e.z, 8, 0xa6cf6b, 1.8);
         break;
       }
       case 'knock': {
@@ -708,6 +734,12 @@ export function createView(canvas, options = {}) {
         break;
       case 'spawn':
         disableBook.see(e);
+        // 3.3.0 a leader walks in: the picture steps toward the entrance and pushes in (not under reduced motion or with the shake off), and
+        // a ring in its colour opens where it came from (the sting is the audio's).
+        if (e.boss && !e.decoy) {
+          camera.kick(e.x, e.z, feel.shake);
+          fx.ring(e.x, e.z, 3, leaderLook(e.enemy).color, 0.6, 0.82, terrain.height(e.x, e.z) + 0.07);
+        }
         // v3.1.7 a frost fox's look-alike steps out of the snow beside it.
         if (e.decoy) {
           fx.burst('star', e.x, 1, e.z, 10, FROST, 2.2);
@@ -788,6 +820,15 @@ export function createView(canvas, options = {}) {
       case 'chapterClear':
         fx.burst('coin', s.barn.x, 3, s.barn.z, 22, 0xffffff, 3.4);
         fx.sparkles(h.x,1,h.z,20,3.8);
+        // 3.3.0 a stage clear: a burst of paper over the barn and a few seconds of confetti falling over the field; the hero cheers.
+        fx.burst('confetti', s.barn.x, 3.2, s.barn.z, 40, 0xffc368, 4, true);
+        fx.burst('confetti', h.x, 2.2, h.z, 20, 0x8ddbed, 3.2, true);
+        if (!calm) fx.rainConfetti(3.4);
+        village.cheer(3);
+        break;
+      // 3.3.0 the acorn pop where an animal's coins land.
+      case 'coinSpawn':
+        fx.acornPop(e.x, terrain.height(e.x, e.z), e.z);
         break;
       case 'victory':
         startFinale();

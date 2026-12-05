@@ -1,7 +1,7 @@
 import { cached,pack } from './rig.js';
 import { PAL as P } from './palette.js';
 import { group,joint,oval,cyl,rod,profile,hoop,sweep,box,leaf,sides,TAU,bake,seatOnGround,MAT } from './geo.js';
-import { cutout,acorn,flag,stamp } from './details.js';
+import { cutout,cloth,acorn,flag,stamp } from './details.js';
 import { windowRound,doorway } from './village.js';
 import { stoneRing,mushroom,stripedAwning } from './tower-details.js';
 import { roadColor } from '../data/road-cues.js';
@@ -173,7 +173,7 @@ function bunting(p,w=3.6,h=1.64) {
   for(let i=0;i<8;i++){
     const x=w*(i/8-.5),next=x+w/8,mid=(x+next)/2;
     rod(p,P.straw,[x,sag(x),0],[next,sag(next),0],.018,.018,4);
-    const pennant=cutout(p,[P.ruby,P.gold,P.scarf,P.cream,P.teal][i%5],[[-.14,0],[.14,0],[.025,-.28]],.018);
+    const pennant=cloth(p,[P.ruby,P.gold,P.scarf,P.cream,P.teal][i%5],[[-.14,0],[.14,0],[.025,-.28]],.018,{len:.28,amp:.05,axis:'y'});
     pennant.position.set(mid,sag(mid),.006);
     pennant.rotation.z=Math.atan2(sag(next)-sag(x),next-x);
   }
@@ -297,11 +297,13 @@ function burrowFlag(p,color) {
   rod(p,'#4b3340',[0,0,0],[0,4.4,0],.17,.1,7);
   oval(p,P.gold,0,4.5,0,.15,.15,.15,6,4);
   for (const y of [.5,1.2,2.0]) hoop(p,'#2f2230',0,y,0,.17-.012*y,.04);
-  const cloth=cutout(p,color,[[0,0],[1.7,0],[1.7,-2.5],[.85,-2.0],[0,-2.5]],.04);
-  cloth.position.set(.12,4.2,.08);
-  const trim=cutout(p,P.cream,[[.18,-.2],[1.52,-.2],[1.52,-.36],[.18,-.36]],.015);
+  // 3.3.0 the banner waves: the cloth, its trim and its crest share one swing (1.7 m long, swinging 0.3 m at its free edge).
+  const wave={len:1.7,amp:.3};
+  const banner=cloth(p,color,[[0,0],[1.7,0],[1.7,-2.5],[.85,-2.0],[0,-2.5]],.04,wave);
+  banner.position.set(.12,4.2,.08);
+  const trim=cloth(p,P.cream,[[.18,-.2],[1.52,-.2],[1.52,-.36],[.18,-.36]],.015,wave);
   trim.position.set(.12,4.2,.13);
-  const crest=cutout(p,'#2f2230',[[.85,-.8],[1.18,-1.2],[.85,-1.7],[.52,-1.2]],.015);
+  const crest=cloth(p,'#2f2230',[[.85,-.8],[1.18,-1.2],[.85,-1.7],[.52,-1.2]],.015,wave);
   crest.position.set(.12,4.2,.13);
   for (const s of sides) rod(p,'#4b3340',[0,.0,0],[s*.7,.5,.45],.08,.03,5);
 }
@@ -332,7 +334,7 @@ function stage(p) {
   const crest=group(p,0,1.47,-.88);
   box(crest,P.teal,0,0,0,.94,1.0,.081,.081);
   acorn(crest,0,0,.079,.29);
-  flag(p,1.55,2.48,-.84,.62,P.gold);
+  flag(p,1.55,2.48,-.84,.62,P.gold,true);
   box(p,P.woodLight,0,.096,1.22,1.77,.19,.48,.047);
 }
 function buildProp(kind,v) {

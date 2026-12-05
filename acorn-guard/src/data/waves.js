@@ -138,6 +138,24 @@ const compass = ['N','E','W','S'];
 export const fronts = stage => [compass.slice(0,stage).filter((_,i)=>i%2===0),
   compass.slice(0,stage).filter((_,i)=>i%2===1)].filter(side=>side.length);
 
+// The first front's share of a wave's health at the layout's prices (LAYOUT, the numbers the waves were laid out from): the neutral case of the
+// validator's front-share rule, for any list of groups. The road shuffle (sim/roads.js) asks it of a wave it would swap, so a shuffled wave keeps
+// the window and the side its authored layout has.
+export function frontShare(groups, stage, local) {
+  const i = stage - 1, finale = local === STAGE_WAVES - 1, scale = waveGrowth ** (i * STAGE_WAVES + local) * LAYOUT.chapterHpMul[i];
+  const hp = {};
+  for (const g of groups) {
+    const a = ENEMIES[g.enemy], factor = roadFactor[g.path];
+    if (!a || factor === undefined) continue;
+    const body = a.boss ? a.hp * factor * bossScale(LAYOUT, stage, finale, g.enemy) :
+      (storyHealth(g.enemy, stage, factor, scale, g.elite) * (g.hpScale ?? 1) + (TRANSFORMS[g.enemy] ?
+        a.ability.children * storyHealth(TRANSFORMS[g.enemy], stage, factor, scale, false) : 0)) * (1 + (PLATED.hp - 1) * (g.plated ?? 0) / g.count);
+    hp[g.path] = (hp[g.path] ?? 0) + g.count * body;
+  }
+  const first = fronts(stage)[0].reduce((n, id) => n + (hp[id] ?? 0), 0), total = Object.values(hp).reduce((n, v) => n + v, 0);
+  return total ? first / total : 0.5;
+}
+
 // The first front's share of a wave's health must sit in 0.4-0.6 and on the right side of one half for the wave's parity (the first
 // front is heavier on even local waves). The validator (checkWaves) and the champion plan (sim/waves.js) ask the same question.
 // `margin` asks it with room to spare: the share and the shares `margin` either side of it must all be valid.

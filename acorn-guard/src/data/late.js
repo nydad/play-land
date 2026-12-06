@@ -59,7 +59,7 @@ export const LATE = Object.freeze({
 //             percent) and leaks in every sample; levelled there, the boar, fox and hedgehog king lived long enough to lose the good bot stages 5 and 7
 //             (the table's entries for 11 and 12 only keep the layout's weights)
 //   pace      the finale's leaders' walking pace by position in the stage's lineup (CHAPTERS bosses). Stage 1's {1:[1.5]} is a written override of
-//             LEADER_PACE.early (1.15): the first stage's boar walks 1.5 times its species' pace (1.42 -> 2.13 m/s). Where `slots` cannot reach, pace
+//             LEADER_PACE.early (1.15): the first stage's boar walks 1.5 times its species' pace (1.43 -> 2.15 m/s). Where `slots` cannot reach, pace
 //             is the lever: a leader's health is bound by the front-share window of its wave (checkWaves: a leader is most of a front's health). Under 1 is slower than the
 //             species: a leader that leaks in every sample (the mole king of 15, the boar of 18) hands the stage to the one the pass wants to leak
 //   visitPace the visiting leader's pace (returnBossSpeed). Stage 20's 2 is a written override too (3.1.9: 1.6): the visiting king beetle, a
@@ -75,16 +75,36 @@ export const LATE = Object.freeze({
 // 3.4.0 luck compensation. A lucky star on every level-up and bought star (35%, up to 5) gives the practice boards a stage starts from
 // x1.3-1.6 damage, and the curve went flat (normal barn 100 at 11 of 12 late stages). So each stage's `animals`, `finale` and `visiting`
 // carry k, the measured lucky-star damage ratio of that stage's boards (2: 1.107 ... 20: 1.394), and stage 4's king beetle walks k faster.
-// leaderHp stays 0.5: the leaders' extra health is this per-stage k, not a change of the halving. Stage 1 and stage 8's animal and finale
-// rows (the endless forest's) are not lifted. Stages 3-8 go past k where the 3.4.0 boards held the leader each stage's window is about
-// (the mole king in 3-7, the visiting king beetle in 8): visiting 3 1.3, 4 1.7, 6 1.55, 8 1.3; finale 5 1.25, 7 1.3; the mole king walks
-// 1.45 (3) and 1.35 (5, 7) times its species' pace where LEADER_PACE gave 1.15, and 1.4 (4) and 1.15 (6) times its TUNING base; the king
-// beetle of 8 1.25 times its 1.9. Stage 3's animals 1.26 keep its pressure 10% above stage 2's (targets.mjs pressureLow).
+// leaderHp stays 0.5: the leaders' extra health is this per-stage k, not a change of the halving. Stage 8's animal and finale rows (the
+// endless forest's) are not lifted, and stage 1's animals are not either: sim/combat.js heroScale measures the hero's throw against stage 1's
+// animals, so lifting them would weaken the hero in every later stage and in the endless forest. Stages 3-8 go past k where the 3.4.0 boards
+// held the leader each stage's window is about (the mole king in 3-7, the visiting king beetle in 8): visiting 3 1.3, 4 1.7, 6 2, 8 1.4;
+// finale 5 1.25, 7 1.3; the mole king walks 1.45 (3) and 1.35 (5, 7) times its species' pace where LEADER_PACE gave 1.15, and 1.4 (4) and
+// 1.15 (6) times its TUNING base; the king beetle of 8 walks its TUNING 1.9. Stage 3's animals 1.26 keep its pressure 10% above stage 2's
+// (targets.mjs pressureLow).
+// The final pass of stages 1-8 (stage-check --snap, seeds 1-2 and 3-4, each stage on its own board):
+//   - stage 1: the boar 0.84375 -> 1.4 and the stage's animals walk 1.01 times faster (`speed`). Its window (80-95) is one boar leak (38) in
+//     two samples, and at 0.84375 no board leaked it (barn 100 in all four seeds). Seed 1's board is the weakest against the boar at every
+//     pace from 0.7 to 3, so the leak lands there, and seed 1 must still earn the 4207 acorns stage 2's board opens with (its rehearsal took
+//     황금 도토리; the other seeds' boards open with 3979): at the old pace the seed-1 run made 3956 with one mega jackpot where seeds 2-4 had
+//     5-8, so the boar's 249-acorn bounty alone could not close it. The 1% quicker walk moves the luck of the run (the animals' health would
+//     have done the same but moves the hero, above): seed 1 now makes 4345 after the leak, seed 4 4531 after its leak, seeds 2 and 3 keep
+//     the boar dead. The same two seeds leak with the boar at 1.35-1.5 and its pace at 1.4-1.6; the good and the lazy bot leak it in all four
+//     seeds and clear at 62. The lazy clear loses the boar's bounty too, so the stage-2 carry samples of seeds 1-2 end at 0 and 31.
+//   - stage 6: the visiting mole king 1.55 -> 2. At 1.55 the seed-4 board killed it (barn 98, the pair's median 69.5 above stage 5's 48);
+//     from 1.75 to 2.3 it leaks in all four seeds (barn 48) and the good bot still clears every sample.
+//   - stage 8: the visiting king beetle 1.3 -> 1.4 and its pace 1.25 -> 1 (its animals and its bear are the endless forest's, above). The
+//     slower beetle stays on the road longer and the normal median runs 3.55 minutes (seeds 1-2) and 3.54 (3-4) where it ran 3.43 and 3.44
+//     (the floor is 3.5); it still leaks in every sample (barn 20). Of the pairs tried (health 1.3-3, pace 0.6-1.1), the beetle at 1.3 and
+//     pace 1 left seeds 3-4 at 3.49, and at health 1.3-1.8 a pace of 0.6-0.8 let a board kill it (barn 100).
+//   - stage 2 keeps its rows. Its carry samples of seeds 3-4 end at 44 and 46 (the mole king's 52 and 4 and 2 of moles; the gate is 40) at
+//     every mole king health (0.9-1.8) and pace (0.85-1.8) tried. Only the animals move them, and the lift that brings one under 40 (1.26:
+//     34 and 42) already puts stage 2's pressure within 8% of stage 3's, under the 10% step (targets.mjs pressureLow).
 export const LIFT = Object.freeze({
   animals: Object.freeze({ 2: 1.14, 3: 1.26, 4: 1.165, 5: 1.152, 6: 1.272, 7: 1.236, 8: 0.98, 9: 1.262, 10: 1.41, 11: 0.945, 12: 1.459, 13: 1.366, 14: 1.216, 15: 1.462, 16: 1.834, 17: 1.469, 18: 1.767, 19: 2.313, 20: 1.952 }),
-  speed: Object.freeze({ 12: 1.1, 14: 1.05, 15: 1.06, 17: 1.1 }),
-  finale: Object.freeze({ 1: 0.84375, 2: 1.107, 3: 1.131, 4: 1.165, 5: 1.25, 6: 1.136, 7: 1.3, 9: 1.147, 10: 1.17, 11: 1.222, 12: 1.39, 13: 1.276, 14: 1.28, 15: 1.305, 16: 1.321, 17: 1.35, 18: 1.55, 19: 1.377, 20: 1.394 }),
-  visiting: Object.freeze({ 2: 1.107, 3: 1.3, 4: 1.7, 5: 1.152, 6: 1.55, 7: 1.124, 8: 1.3, 9: 1.147, 10: 1.31, 11: 1.222, 12: 1.244, 13: 1.8, 14: 1.28, 15: 1.305, 16: 2.37, 17: 1.35, 18: 1.359, 19: 2.1, 20: 1.5 }),
+  speed: Object.freeze({ 1: 1.01, 12: 1.1, 14: 1.05, 15: 1.06, 17: 1.1 }),
+  finale: Object.freeze({ 1: 1.4, 2: 1.107, 3: 1.131, 4: 1.165, 5: 1.25, 6: 1.136, 7: 1.3, 9: 1.147, 10: 1.17, 11: 1.222, 12: 1.39, 13: 1.276, 14: 1.28, 15: 1.305, 16: 1.321, 17: 1.35, 18: 1.55, 19: 1.377, 20: 1.394 }),
+  visiting: Object.freeze({ 2: 1.107, 3: 1.3, 4: 1.7, 5: 1.152, 6: 2, 7: 1.124, 8: 1.4, 9: 1.147, 10: 1.31, 11: 1.222, 12: 1.244, 13: 1.8, 14: 1.28, 15: 1.305, 16: 2.37, 17: 1.35, 18: 1.359, 19: 2.1, 20: 1.5 }),
   // Late trims (stages 9-20, seeds 1-4): the animals of 10-13 and 16-17 sit halfway between the full k and their 3.3.0 lift (with all of it the good bot
   // lost 6 of 24 samples to crows on seeds 3-4), and that pressure sits on the leaders instead: 12's ant king and 18's fox are tougher and walk faster,
   // the visiting mole king of 10, 13, 16 and 19 is tougher or quicker, and the visiting king beetle of 20 holds 1.5 (with 1.394 one normal sample of two
@@ -111,7 +131,7 @@ export const LIFT = Object.freeze({
     15: [1.66, 0.706], 16: [8.37, 2.53], 17: [15.7, 0.469, 6.06], 18: [1.79, 0.765], 19: [2.36, 0.714],
   }),
   pace: Object.freeze({ 1: [1.5], 4: [1.165], 5: [1,1.35], 7: [1,1.35,1], 11: [1,1.5,1], 12: [1, 2.1], 13: [2.2,1], 14: [1, 2.1, 1], 15: [1.9,0.85], 18: [2.1,0.8], 19: [1.8,1] }),
-  visitPace: Object.freeze({ 3: 1.45, 4: 1.4, 6: 1.15, 8: 1.25, 10: 1.15, 13: 1.6, 16: 1.5, 19: 2.5, 20: 2 }),
+  visitPace: Object.freeze({ 3: 1.45, 4: 1.4, 6: 1.15, 8: 1, 10: 1.15, 13: 1.6, 16: 1.5, 19: 2.5, 20: 2 }),
 });
 // v3.2.0 the walk of a leader whose own entry in LIFT.pace / visitPace is exactly 1: 대장이 서둘러 와요. Halving a leader's health alone made it a
 // shorter stand at the same road (the research: boss time on the field fell 3-5 points while the leaks all but vanished), so a leader that would

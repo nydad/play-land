@@ -485,7 +485,7 @@ Luck (all rolls from the deterministic run rng; checkpoint replay must reproduce
 7. **Lucky drops**: each kill rolls 3 % for a golden acorn (×8 that kill's coins, tier `gold`) and 0.4 % for a jackpot pouch (×40, tier `mega`); event `jackpot { x, z, amount, tier }`. The coins drop as normal coin items (one item may carry a large value).
 8. **Crate roulette** (superseded in 3.0.9 by the supply slot machine, §22): opening a crate used to roll `shower`, `ult`, `fever`, `star`, `xp` or `rain`.
 9. **Fever** (`s.fever { gauge 0..1, t }`, persisted in checkpoints): each kill adds 1/40; the gauge decays 0.06/s after 2 s without a kill; when full, 8 s of fever: tower attack rate ×1.4, hero speed ×1.2, kill coins ×2. Events `fever { on: true, dur }` / `fever { on: false }`.
-10. **Lucky stars**: every paid tower level-up rolls 20 % (3.0.9; 10 % before): the tower gains a star (+15 % damage, max 3, persisted, kept on branch). Event `luckyUpgrade { towerId, stars }`.
+10. **Lucky stars**: every paid tower level-up and (3.4.0) every bought star (별 강화) rolls `LUCK.starChance` 35 % (3.4.0; 20 % in 3.0.9, 10 % before): the tower gains a star (+15 % damage, max `LUCK.maxStars` 5 since 3.4.0, 3 before; persisted, kept on branch). Event `luckyUpgrade { towerId, stars }`.
 11. **Wave modifiers** from chapter 2: each non-boss wave rolls 30 % for one of `gold` (kill coins ×2), `swarm` (count ×1.5, hp ×0.6), `rush` (speed ×1.3, coins ×1.3); never two modified waves in a row; the next-wave preview knows it; event `waveMod { kind, wave }` at wave start.
 12. **Card reroll**: one free reroll per chapter on the level-up cards (command `reroll`; the cards re-emit). Card rarity odds unchanged.
 

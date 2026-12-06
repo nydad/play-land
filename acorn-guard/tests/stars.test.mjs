@@ -5,7 +5,8 @@ import { createBot } from '../src/sim/bot.js';
 import { model } from '../src/sim/towers.js';
 import { starPool, starBonus, spinStar } from '../src/sim/luck.js';
 import { practiceSim } from '../src/game/practice.js';
-import { DT, PAD, STAR, STATUS } from '../src/data/constants.js';
+import { DT, LUCK, PAD, STAR, STATUS } from '../src/data/constants.js';
+import { random } from '../src/sim/world.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { starLine } from '../src/data/text.js';
 import { forest } from '../src/sim/_fixtures/forest.js';
@@ -451,4 +452,20 @@ test('a scarecrow star grows its rattle, and its trait shelters one more tower',
     assert.deepEqual(roll.reel, starPool('scarecrow'));
   }
   assert.deepEqual([rolls[1].effect.key, rolls[1].effect.after - rolls[1].effect.before], ['strawCover', 1]);
+});
+
+// 3.4.0: a bought star (별 강화) rolls for a lucky star (행운 별) like a level-up does, and the five-star cap holds.
+test('3.4.0 a bought star rolls for a lucky star like a level-up, up to the cap', () => {
+  const seedWhere = lucky => { for (let seed = 0; seed < 100000; seed++) { const r = { rng: seed }; if ((random(r) < LUCK.starChance) === lucky) return seed; } };
+  for (const lucky of [true, false]) {
+    const sim = game({ stations: [['sling', 5, 'A']], rng: seedWhere(lucky) }), [t] = sim.state.towers;
+    assert.equal(t.stars, 0);
+    const roll = press(sim, 0);
+    assert.ok(roll && t.starUps.length === 1);
+    assert.equal(t.stars, lucky ? 1 : 0);
+  }
+  const sim = game({ stations: [['sling', 5, 'A']], rng: seedWhere(true) }), [t] = sim.state.towers;
+  t.stars = LUCK.maxStars;
+  press(sim, 0);
+  assert.equal(t.stars, LUCK.maxStars);
 });

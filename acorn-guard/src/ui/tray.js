@@ -1,5 +1,5 @@
 import {art,button,el,flag,label,visible,number,big,meter,bar,keepTogether} from './dom.js';
-import {FOOTPRINT,STAR} from '../data/constants.js';
+import {FOOTPRINT,LUCK,STAR} from '../data/constants.js';
 import {starBonus,symbolOf} from '../sim/luck.js';
 import {isStarTrait,starLine,STAR_RESULT} from '../data/text.js';
 import {roles,roleSpans,strongLine,THREAT_LONG,recommendedBuild} from './counters.js';
@@ -443,7 +443,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     }
     visible(lucky,info.stars>0);
     label(lucky,info.stars ? '행운 '+'★'.repeat(info.stars) : '');
-    lucky.title=info.stars ? '행운 별 '+info.stars+'개 · 피해 +'+15*info.stars+'%' : '';
+    lucky.title=info.stars ? '행운 별 '+info.stars+'개 · 피해 +'+Math.round(100*LUCK.starDamage*info.stars)+'%' : '';
     const face=info.branchId || info.family;
     if(face!==faceKey) {portrait.replaceChildren(art(face));faceKey=face;}
     let utility=info.utility || '';

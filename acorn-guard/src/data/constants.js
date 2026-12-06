@@ -198,7 +198,7 @@ export const ULT = { range: 10, snap: 4, duration: 1.6, count: 12, dmg: 27, wave
 // kills[chapter-1] kill steps fill the gauge (endless uses the last entry). No refill while active.
 export const FEVER = { kills: Object.freeze([104, 98, 98, 110, 120, 125, 130, 135]), grace: 4, decay: 0.03, duration: 6, rate: 1.25, speed: 1.2, coins: 1 };
 // 3.0.6 (playtest: "강화시 보너스 강화 확율을 지금보다 2배"): starChance 0.1 -> 0.2, and the Lv5 roulette's jackpot 0.03 -> 0.06 (STAR).
-export const LUCK = { megaChance: 0.004, megaCoins: 40, goldCoins: 3, starChance: 0.2, starDamage: 0.15, maxStars: 3 };
+export const LUCK = { megaChance: 0.004, megaCoins: 40, goldCoins: 3, starChance: 0.35, starDamage: 0.15, maxStars: 5 };
 // 3.2.3 the log joined the bombardment (ult: 불 통나무) and the horn sounds by itself: honey 1, rally 2 (automatic), ult 3 are the three skills.
 export const SKILL_CHAPTER = Object.freeze({ honey: 1, rally: 2, ult: 3 });
 // The family trait occupies the 24% between ordinary rolls and jackpots (3.0.6: jackpots 3% -> 6%).

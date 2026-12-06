@@ -240,6 +240,8 @@ function star(c,t,p,cost) {
   t.buildT=0;
   if (c.padId===p.id) c.s.hero.armT=0;
   c.everUpgrade=true;
+  // 3.4.0: a bought star (별 강화) rolls for a lucky star too, like a level-up (the roll always happens, so replays stay aligned).
+  if (random(c)<LUCK.starChance && canStar(c,t,towerMemory(c,t).base)) giveStar(c,t);
   applySpin(c,t,p,cost,false);
 }
 

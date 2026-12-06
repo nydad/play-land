@@ -76,8 +76,8 @@ function opening(want, { stage = 1, ...setup } = {}) {
 const coinTotal = events => events.filter(e => e.type === 'coinSpawn').reduce((n, e) => n + e.value, 0);
 const infoOf = sim => sim.towerInfo(sim.state.towers[0].id);
 
-test('3.0.9 the bonus upgrade chances are twice 3.0.5: lucky star 10% to 20%, roulette jackpot 3% to 6%', () => {
-  assert.equal(LUCK.starChance, 0.2); assert.equal(STAR.jackpotChance, 0.06);
+test('3.4.0 lucky stars come at 35% (3.0.9: 20%, 3.0.5: 10%) up to five; the roulette jackpot stays at 6%', () => {
+  assert.equal(LUCK.starChance, 0.35); assert.equal(LUCK.maxStars, 5); assert.equal(STAR.jackpotChance, 0.06);
   assert.equal(STAR.normalChance, 0.7); // the ordinary share stays; the family trait gives up the 3% the jackpot took
 });
 

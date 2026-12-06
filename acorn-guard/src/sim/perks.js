@@ -6,7 +6,7 @@ import { groupCount, firstGlobal } from './waves.js';
 import { supplyStage } from '../data/late.js';
 
 export const PERK_STATS = {
-  towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','traps','crit'],
+  towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','traps','crit','restraw'],
   heroStat: ['dmg','magnet','speed','auraR','cheer','ultCharge','honeyR','honeyCd','rallyT','rallyCd'],
   eco: ['waveBonus','upgradeCost','coinValue','goldChance','barnDamage'],
   special: ['wetShock','shatter','plague','shrapnel','mark','chainPop','bossHunter','doubleShot'],
@@ -309,7 +309,7 @@ const FAMILY_NAME = { all: '모든 초소', sling: '새총', cannon: '대포', t
   hive: '벌집', shroom: '버섯', mirror: '거울', dandelion: '민들레', scarecrow: '허수아비' };
 const STAT_NAME = {
   towerStat: { rate: '공격 속도', dmg: '피해', range: '사거리', splash: '폭발 반지름', slow: '느려짐', bees: '벌',
-    chains: '번개 튀는 수', rampSpeed: '빛이 달아오르는 빠르기', traps: '덫 수', crit: '치명 확률' },
+    chains: '번개 튀는 수', rampSpeed: '빛이 달아오르는 빠르기', traps: '덫 수', crit: '치명 확률', restraw: '쓰러져 있는 시간' },
   heroStat: { dmg: '대장 피해', magnet: '도토리 당기는 거리', speed: '대장 빠르기', auraR: '응원 반지름',
     cheer: '응원 공격 속도', ultCharge: '불 통나무 충전 빠르기', honeyR: '꿀단지 넓이', honeyCd: '꿀단지 대기 시간',
     rallyT: '나팔 소리 길이', rallyCd: '나팔 대기 시간' },
@@ -327,7 +327,8 @@ const SPECIAL_TEXT = {
   doubleShot: n => Math.round(Math.min(R.maxDouble, n * R.doubleShot) * 100) + '% 확률로 한 발 더',
 };
 // Stats a mul under 1 improves (a lower price, wait or damage taken): their minus sign is the card's gain.
-const LOWER_IS_BETTER = new Set(['upgradeCost', 'honeyCd', 'rallyCd', 'barnDamage']);
+// 3.4.0: and the seconds a scarecrow lies fallen (빠른 짚단).
+const LOWER_IS_BETTER = new Set(['upgradeCost', 'honeyCd', 'rallyCd', 'barnDamage', 'restraw']);
 const signed = (n, unit) => (n >= 0 ? '+' : '−') + Number(Math.abs(n).toFixed(1)) + unit;
 function combined(e, stacks, out) {
   if (e.kind === 'multi') { for (const child of e.effects) combined(child, stacks, out); return; }

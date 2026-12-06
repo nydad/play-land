@@ -36,7 +36,7 @@ const finaleOf = i => LATE.leaders[i+1] ?? finales[setOf(i+1)-1];
 const decorKinds = ['mapleOrange','mapleRed','mapleYellow','pine','bush','rock','mushroom','bigMushroom',
   'leafPile','fence','hut','windmill','flowers','lantern','bunting'];
 const statNames = {
-  towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','traps','yield','crit'],
+  towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','traps','yield','crit','restraw'],
   heroStat: ['dmg','magnet','speed','auraR','cheer','ultCharge','honeyR','honeyCd','rallyT','rallyCd'],
   eco: ['waveBonus','upgradeCost','coinValue','goldChance','barnDamage'],
   special: ['wetShock','shatter','plague','shrapnel','mark','chainPop','bossHunter','doubleShot'],
@@ -521,7 +521,7 @@ export function checkChapters(chapters = CHAPTERS, map = MAP) {
 // 3.2.0 keystone (결단) cards
 const keystoneIds = ['trapMaster','venomWoods','bombardier','thunderWoods','iceKingdom','barnKeeper'];
 const perkIds = [
-  'slingRate','cannonRadius','fountainSlow','hiveBee','shroomChain','mirrorHeat','trapStock',
+  'slingRate','cannonRadius','fountainSlow','hiveBee','shroomChain','mirrorHeat','trapStock','puffWide','strawQuick',
   'allDmg','allRange','heroDmg','magnet','speed','auraRange','waveBonus','discount','wetShock','shatter',
   'plague','shrapnel','mark','cheer','ultCharge','acornValue','goldChance','crit','chainPop','bossHunter',
   'doubleShot','blessing','goldenAcorn','acornBag','honeyWide','honeyQuick','rallyLong','rallyQuick',
@@ -585,7 +585,8 @@ export function checkText({ STORY,ENEMY_INTRO,TIPS,HOWTO } = copy) {
     || STORY.chapters?.length!==CHAPTERS.length || !STORY.chapters.every((ch,i)=>ch.intro===CHAPTERS[i].intro && ch.clear===CHAPTERS[i].clear)
     || !Array.isArray(STORY.finale) || STORY.finale.length<1 || !STORY.finale.every(words)) errors.push('story text');
   for (const id of [...Object.keys(ENEMIES),'elite','plated']) if (!words(ENEMY_INTRO?.[id])) errors.push('missing introduction '+id);
-  if (!Array.isArray(TIPS) || TIPS.length<15 || TIPS.length>25 || !TIPS.every(words)) errors.push('tips');
+  // 3.4.0: four more for the dandelion and the scarecrow (the build-phase lessons cycle through them, ui/index.js).
+  if (!Array.isArray(TIPS) || TIPS.length<15 || TIPS.length>30 || !TIPS.every(words)) errors.push('tips');
   if (!Array.isArray(HOWTO) || HOWTO.length<5 || HOWTO.length>6 ||
     !HOWTO.every(card=>words(card.title) && words(card.body) && typeof card.icon==='string' && card.icon.length)) errors.push('how-to cards');
   return errors;

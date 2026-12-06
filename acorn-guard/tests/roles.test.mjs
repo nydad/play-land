@@ -200,7 +200,8 @@ test('the hive is no longer the answer to everything: venom shakes off runners, 
 });
 
 test('the pairing table is written from the numbers the sim uses', () => {
-  assert.deepEqual(SYNERGIES.map(s => s.id), ['shock', 'sting', 'flip', 'shatter']);
+  // 3.4.0: 추락 (dandelion) and 허수아비 지킴 (scarecrow) follow; data.test reads their numbers.
+  assert.deepEqual(SYNERGIES.map(s => s.id), ['shock', 'sting', 'flip', 'shatter', 'drop', 'ward']);
   for (const s of SYNERGIES) {
     assert.ok(s.name && s.text && s.text.endsWith('요.') && s.towers.every(t => t === '*' || TOWERS[t]), s.id);
     assert.ok(s.towers.some(t => t !== '*'), s.id);

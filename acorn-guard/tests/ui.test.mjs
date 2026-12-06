@@ -21,7 +21,7 @@ import { DT, FEVER, ROAR, SLOT, LAST_STAND, SUPPLY, PERK_RULE } from '../src/dat
 import { ABILITIES } from '../src/data/abilities.js';
 import { TILT, TWIST } from '../src/data/omens.js';
 import { icon } from '../src/ui/icons.js';
-import { LEADER_RULES, WINTER_BOOK } from '../src/data/text.js';
+import { LEADER_RULES, TOWER_BOOK, WINTER_BOOK, wardWords } from '../src/data/text.js';
 import { compact, percent } from '../src/data/units.js';
 import { big } from '../src/ui/dom.js';
 import { readFileSync } from 'node:fs';
@@ -206,6 +206,8 @@ test('every stage briefing lists the leaders\' rules once, in the numbers of the
     assert.equal(tips.length,1,'stage '+chapter);
   }
   assert.match(line,new RegExp(Math.round((ROAR.mult-1)*100)+'% 빨라져요')); assert.match(line,/30% 아래/); assert.match(line,/2\.2배/);
+  // 3.4.0: and the answer to a leader's stops, the scarecrow beside a tower.
+  assert.match(line,/대장이 초소를 멈추려 하면 곁의 짚 허수아비가 대신 맞아요$/);
 });
 
 // Every site is open from stage 4 on (3.0.8), so a late stage has no site tip: it says how much tougher the animals are and what to do with the board.
@@ -1242,6 +1244,8 @@ test('the tower guide names every family with its roles, both branches and the s
     assert.ok(text.includes(f.role),f.name+' says what it is for');
     assert.match(text,/에 강해요/);assert.match(text,/에 약해요/);
     for (const b of Object.values(f.branches)) assert.ok(text.includes(b.name+' · '+b.desc),b.name);
+    // 3.4.0: the two new families say a little more (TOWER_BOOK); the old seven keep their card line.
+    assert.equal(!!entry.find(n=>n.classList.contains('ag-book-more') && words(n).includes(TOWER_BOOK[family])),['dandelion','scarecrow'].includes(family),family);
     // 3.4.0 모든 초소를 처음부터: every family is open at stage 1, so no entry is dimmed or names a stage that opens it.
     assert.ok(s.unlocked.includes(family),family);
     assert.ok(!entry.classList.contains('locked'),family);
@@ -1253,6 +1257,34 @@ test('the tower guide names every family with its roles, both branches and the s
   assert.ok(SYNERGIES.some(syn=>/감전/.test(syn.name)) && words(pairs.at(-1)).length>0);
   assert.ok(!overlay.find(n=>n.classList.contains('locked')),'a stage 1 run dims nothing');
   assert.ok(!words(overlay).includes('스테이지에 열려요'));
+});
+
+// 3.4.0 texts-codex: the keyboard page names a number key for every family, and the 추락 and 허수아비 지킴 pairings close the tower guide.
+test('the guide names number keys for all nine families and ends the pairings with 추락 and 허수아비 지킴',t=>{
+  const sim=createSim({seed:1,holdIntro:true}), {screens,overlay}=menuFor(sim,t);
+  screens.setPaused(true);
+  buttonNamed(overlay,'하는 법 · 상성표 · 도감 · 겨울 규칙').click();
+  assert.match(words(overlay),new RegExp('1~'+TOWER_ORDER.length+'로 초소 카드를 고르고'));
+  buttonNamed(overlay,'초소 설명').click();
+  const rows=[];overlay.find(n=>{ if(n.classList?.contains('ag-synergy')) rows.push(words(n)); return false; });
+  assert.deepEqual(rows.slice(-2).map(r=>r.includes('추락') ? 'drop' : r.includes('허수아비 지킴') ? 'ward' : r),['drop','ward']);
+  assert.ok(rows.at(-1).includes('짚 허수아비') && rows.at(-2).includes('홀씨 그물'));
+});
+
+// 3.4.0 texts-codex: a scarecrow's panel says what it keeps and when it stands (from its model), and while it lies fallen, how long is left.
+test('the tower panel says what a scarecrow keeps, how long it lies fallen, and counts down while it lies',()=>{
+  const sim=createSim({seed:4242}), s=sim.state;
+  sim.cmd({type:'skipIntro'});
+  s.money=5000;
+  const p=s.plots.find(q=>q.open && !q.towerId);
+  Object.assign(s.hero,{x:p.padX,z:p.padZ});
+  for (let k=0;k<120;k++) sim.step(DT);
+  assert.equal(sim.cmd({type:'build',plotId:p.id,family:'scarecrow'})?.ok,true);
+  const t=s.towers.find(q=>q.type==='scarecrow'), lv1=TOWERS.scarecrow.levels[0];
+  assert.equal(sim.towerInfo(t.id).utility,wardWords(lv1).join(' · '));
+  assert.match(sim.towerInfo(t.id).nextPreview.desc,/곁 6m 안의 초소 2곳을 지켜요 · 쓰러지면 14초 뒤 일어나요/);
+  t.straw=6.4;
+  assert.equal(sim.towerInfo(t.id).utility,'쓰러졌어요 · 7초 뒤 일어나요 · 수비대장이 곁에 가면 바로 일어나요');
 });
 
 test('closing the tower guide resumes a run it paused, and goes back to the menu when the player had paused',t=>{

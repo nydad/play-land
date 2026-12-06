@@ -667,6 +667,7 @@ html, body {
 .ag-book-entry .ag-traits,.ag-book-entry .ag-counter,.ag-book-branch { grid-column:2; }
 .ag-book-entry .ag-traits {font-size:12px;color:#785639;}
 .ag-book-entry .ag-counter {font-size:14px;color:#3a6661;}
+.ag-book-entry .ag-book-more {grid-column:2;font-size:13px;color:#5d4630;}
 .ag-book-branch {display:flex;flex-wrap:wrap;align-items:center;gap:5px;border-top:1px dashed #d6bd95;padding-top:3px;font-size:13px;}
 .ag-book-branch .ag-art {width:28px;height:28px;}
 .ag-book-branch > span:not(.ag-art):not(.ag-roles) {flex:1 1 0;min-width:0;}

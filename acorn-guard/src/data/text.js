@@ -20,13 +20,15 @@ export const STORY = {
 
 // 3.2.0 what a leader does to the animals and to itself, in the words of the boss bar, the two first-time toasts (said once in a run) and the briefing. The
 // numbers come from the data (constants.js LAST_STAND, ROAR). A tip names the stopper the stage has: the log roll opens at stage 4.
+// 3.4.0: the briefing ends with the answer to a leader's stops, the 짚 허수아비 beside a tower (every family is open from stage 1).
 export const LEADER_RULES = {
   roar: '함성: 같은 무리가 빨라요',
   roarToast: '대장이 살아 있으면 같은 무리가 빨라져요. 대장부터 잡아요!',
   standToast: chapter => '대장이 마지막 힘으로 달려요! ' + (chapter >= SKILL_CHAPTER.ult ? '꿀단지와 불 통나무로 막아요' : '꿀단지로 막아요'),
   brace: '준비!', run: '질주!',
   briefing: () => '대장 규칙 · 대장이 살아 있으면 같은 무리가 ' + percent(ROAR.mult - 1) + '% 빨라져요. 체력이 ' + percent(LAST_STAND.at) +
-    '% 아래로 내려가면 ' + LAST_STAND.brace + '초 멈췄다가 ' + LAST_STAND.run + '초 동안 ' + LAST_STAND.mult + '배로 달려요(곰은 대신 화가 나요)',
+    '% 아래로 내려가면 ' + LAST_STAND.brace + '초 멈췄다가 ' + LAST_STAND.run + '초 동안 ' + LAST_STAND.mult + '배로 달려요(곰은 대신 화가 나요). ' +
+    '대장이 초소를 멈추려 하면 곁의 짚 허수아비가 대신 맞아요',
 };
 // v2.1 chapter briefing and boss notices: each boss's gimmick in one sentence, and the two new hero skills.
 // The numbers come from the data (ENEMIES[].ability, RALLY) so the words follow the tuning.
@@ -88,7 +90,7 @@ export const ENEMY_INTRO = {
   mole: '두더지 · 땅속에 숨어도 낙엽 덫을 밟으면 튀어나와요.',
   snail: '달팽이 · 껍데기가 솔방울을 막아요. 대포로 막거나 벌집 독으로 껍데기를 깎아요.',
   raccoon: '너구리 · 도토리를 주워 가니 먼저 챙겨요.',
-  crow: '까마귀 · 길 위로 날아와요. 새총, 그중에 연발 새총으로 막아요.',
+  crow: '까마귀 · 길 위로 날아와요. 새총, 그중에 연발 새총으로 막아요. 떼로 오면 민들레 홀씨포도 좋아요.',
   caterpillar: '애벌레 · 나비로 변하면 같은 굴에서 나비가 한 마리 더 날아와요. 연발 새총을 준비해요.',
   butterfly: '나비 · 대포와 번개가 닿지 않아요. 연발 새총으로 맞혀요.',
   glider: '날다람쥐 · 달리다가 발을 쫙 펴고 날아요. 새총은 날 때도 맞혀요.',
@@ -99,7 +101,7 @@ export const ENEMY_INTRO = {
   // 3.3.0 손님 (data/visitors.js): the three that come as small squads, from stage 6, 14 and 18.
   hare: '산토끼 · 길 위를 폴짝폴짝 뛰어와요. 뛰는 동안은 낙엽 덫도 꿀도 닿지 않아요. 새총과 번개 버섯으로 바로 맞혀요.',
   skunk: '스컹크 · 맞으면 냄새 구름을 뿜어요. 구름 안의 초소는 한동안 느리게 쏴요. 멀리서 한 번에 잡거나 대장의 부메랑으로 잡아요.',
-  bat: '박쥐 · 떼를 지어 지그재그로 날아와요. 하늘을 맞히는 초소만 닿고, 밤에는 더 빨라요. 연발 새총·벌집·거울로 막아요.',
+  bat: '박쥐 · 떼를 지어 지그재그로 날아와요. 하늘을 맞히는 초소만 닿고, 밤에는 더 빨라요. 민들레 홀씨포가 떼를 한꺼번에 맞혀요.',
   boar: '멧돼지 대장 · 우렁찬 소리로 초소를 놀라게 해요 · 곁으로 가서 깨워요.',
   moleking: '두더지 왕 · 표시된 초소가 흙에 묻혀요. 곁에 서서 파내요.',
   crowking: '까마귀 왕 · 도토리 더미를 낚아채요 · 날아오는 길가의 도토리를 먼저 주워요.',
@@ -111,22 +113,35 @@ export const ENEMY_INTRO = {
   hedgeking: '고슴도치 대왕 · 웅크리면 번개 말고는 안 들어가요 · 풀 때 가시 맞은 초소는 손길로 깨워요.',
 };
 
+// 3.4.0 (owner: "초소 2종류 발굴해봐"): the 초소 설명 says a little more about the two new families than their card line, because what
+// they do is new: a puff that bursts in the sky, a bird that falls, a stand-in that falls for its neighbours and gets back up.
+export const TOWER_BOOK = {
+  dandelion: '하늘을 향해 홀씨 뭉치를 쏘아 올려요. 홀씨는 적 곁에서 펑 터져 둘레의 나는 적을 함께 맞혀요. 땅 위 적도 맞히지만 덜 아파요. ' +
+    '홀씨 그물에 걸린 새는 잠깐 땅에 내려앉지만, 대장·날다람쥐·산토끼는 떨어지지 않아요.',
+  scarecrow: '대장이 초소를 기절시키거나 흙에 묻으려 하면, 곁의 초소 대신 허수아비가 맞고 쓰러져요. 쓰러진 허수아비는 잠시 뒤 다시 일어나고, ' +
+    `수비대장이 곁에 가면 바로 일어나요. 딸랑이를 흔들면 놀란 적이 ${PERK_RULE.markTime}초 동안 더 아파요.`,
+};
+
 // 3.3.0 손님: the one-line hint the forecast gives for a road that brings a squad, by species (the face and its "×N" stand beside the road's other animals).
 export const VISITOR_HINTS = {
   hare: '산토끼 무리 · 뛰는 동안은 덫도 꿀도 안 통해요: 새총·번개 버섯으로 바로 맞혀요',
   skunk: '스컹크 무리 · 맞으면 냄새 구름을 뿜어요: 멀리서 한 번에 잡거나 대장의 부메랑으로',
-  bat: '박쥐 떼 · 지그재그로 날아와요: 하늘을 맞히는 초소를 길 곁에',
+  bat: '박쥐 떼 · 지그재그로 날아와요: 민들레 홀씨포나 하늘을 맞히는 초소를 길 곁에',
 };
 
 // Fourth round: the towers that do work when a tower barely hurts an animal (the resist notice).
+// The first unlocked family is the one the briefing and the notice name (briefing.js matchup), so the order matters. 3.4.0: the
+// dandelion leads on the bat flock and follows on the other flyers; the scarecrow follows the damage answers of every leader that
+// stops towers, so the line still names an attacker first.
 export const ENEMY_COUNTERS = {
   mouse:['sling'], weasel:['sling','shroom'], ant:['cannon','fountain'], snail:['cannon','hive'],
-  mole:['trap'], raccoon:['sling'], crow:['sling','hive','mirror'], caterpillar:['sling','hive'],
-  butterfly:['sling','hive'], glider:['sling','hive'], beetle:['hive','shroom','mirror'], hedgehog:['shroom','trap'],
+  mole:['trap'], raccoon:['sling'], crow:['sling','hive','mirror','dandelion'], caterpillar:['sling','hive'],
+  butterfly:['sling','hive','dandelion'], glider:['sling','hive'], beetle:['hive','shroom','mirror'], hedgehog:['shroom','trap'],
   ladybug:['shroom','sling'], soldierAnt:['hive','cannon','shroom'], toad:['sling'],
-  hare:['sling','shroom'], skunk:['sling','mirror'], bat:['sling','hive','mirror'], boar:['sling'], moleking:['trap'], crowking:['sling','hive'],
-  kingbeetle:['hive','mirror'], bear:['mirror','sling'],
-  antking:['hive','cannon','shroom'], frostfox:['sling','trap'], owl:['sling','hive','mirror'], hedgeking:['shroom','sling'],
+  hare:['sling','shroom'], skunk:['sling','mirror'], bat:['dandelion','sling','hive','mirror'], boar:['sling','scarecrow'], moleking:['trap','scarecrow'],
+  crowking:['sling','hive','dandelion','scarecrow'], kingbeetle:['hive','mirror','scarecrow'], bear:['mirror','sling','scarecrow'],
+  antking:['hive','cannon','shroom','scarecrow'], frostfox:['sling','trap','scarecrow'], owl:['sling','hive','mirror','dandelion','scarecrow'],
+  hedgeking:['shroom','sling','scarecrow'],
 };
 
 export const TIPS = [
@@ -140,17 +155,21 @@ export const TIPS = [
   '대장이 흙더미 곁에 가면 두더지가 놀라 고개를 내밀어요.',
   '두더지는 다 함께 숨었다가 다 함께 고개를 내밀어요. 그때 새총이 맞혀요.',
   '보스가 초소를 멈추거나 흙으로 덮어도 길에 깔린 낙엽 덫은 그대로 터져요.',
+  '대장이 지나는 길목의 초소 곁에 짚 허수아비를 세우면 기절과 흙 덮기를 대신 맞아요.',
   '낙엽 덫은 적이 들어오는 길목부터 깔려요. 웨이브가 시작되면 가득 채워져요.',
   '뒤집기 덫에 뒤집힌 적은 갑옷이 없는 것과 같아서 새총도 대포도 그대로 들어가요.',
   '꿀벌집 독이 쌓일수록 갑옷이 깎여요. 독을 맞은 적에게 새총과 덫도 잘 들어가요.',
   '얼음 샘에 언 적은 밤송이 대포를 더 세게 맞아요.',
   '굴에서 나온 길은 곳곳에서 합쳐져요. 합쳐진 길목에 초소를 세워요.',
   '까마귀는 길을 따라 그 위로 날아와요. 길마다 새총이나 벌집을 세워요.',
+  '박쥐 떼가 몰려오는 길 곁에 민들레 홀씨포를 세워요. 홀씨가 하늘에서 펑 터져요.',
+  '홀씨 그물로 떨어뜨린 까마귀는 대포와 번개 버섯도 맞혀요.',
   '애벌레가 나비로 변하면 같은 굴에서 나비가 한 마리 더 날아와요.',
   '분수에 젖은 적은 번개 피해를 더 받고, 번개가 젖은 적 사이로 더 튀어요.',
   '떨어진 도토리는 사라지지 않고 더미로 모여요. 너구리보다 먼저 챙겨요.',
   '너구리를 따라잡으면 자루에 담긴 도토리를 더 많이 돌려받아요.',
   '곰 발에 들썩이는 초소 곁에 잠깐 서면 다시 일을 시작해요.',
+  '쓰러진 허수아비 곁에 수비대장이 가면 바로 일어나요.',
   '준비가 끝났다면 다음 무리를 일찍 불러 보너스를 받아요.',
   '미니맵을 누르면 숲 전체와 대장 주변을 번갈아 볼 수 있어요.',
   '왕관 쓴 정예를 돌려보내면 도토리를 세 배 받아요.',
@@ -162,7 +181,7 @@ export const HOWTO = [
   { title: '도토리 줍기', body: '떨어진 도토리 곁으로 가면 주머니에 쏙 들어와요. 도토리는 사라지지 않고 더미로 모여요.', icon: 'coin' },
   { title: '초소 세우기·키우기', body: '빈 터 옆에 서면 초소 카드가 떠요. 카드를 누르면 바로 지어져요. 자리를 뜨거나 강화하기 전에 다른 카드를 고르면 처음 낸 값을 돌려받고 새 초소 값만 내요. 초소 옆에서 강화(U)를 눌러 키워요.', icon: 'build' },
   { title: '갈래 고르기', body: '세 단계까지 키우면 초소 옆에서 갈래를 골라요. 다음 두 단계는 고른 모습으로 자라요. 첫 별은 5단계 강화보다 조금 비싸고, 다음 별부터 값이 더 올라요.', icon: 'branch' },
-  { title: '숨은 적·나는 적·갑옷', body: '두더지는 다 함께 숨었다가 고개를 내밀어요. 낙엽 덫을 밟으면 퐁 튀어나와요. 날면 연발 새총으로 맞히고, 갑옷은 벌집 독으로 깎아요.', icon: 'target' },
+  { title: '숨은 적·나는 적·갑옷', body: '두더지는 다 함께 숨었다가 고개를 내밀어요. 낙엽 덫을 밟으면 퐁 튀어나와요. 날면 연발 새총이나 민들레 홀씨포로 맞히고, 갑옷은 벌집 독으로 깎아요.', icon: 'target' },
   { title: '응원·꿀단지·불 통나무', body: `대장이 곁에 있으면 초소가 빨라져요. 꿀단지(F)로 무리를 늦추고, 스테이지 ${SKILL_CHAPTER.ult}부터 힘이 차면 길 옆에서 불 통나무(Space)를 굴려요. 응원 나팔은 버튼이 없고, 힘이 차면 저절로 울려요.`, icon: 'fireLog' },
 ];
 
@@ -179,7 +198,7 @@ export const WINTER_BOOK = Object.freeze([
   { title: '겨울 징조와 눈보라', icon: 'omenTwist',
     body: `스테이지 ${SURPRISE_FROM}부터 스테이지마다 겨울 징조가 하나 걸려요(위쪽 칩). ${TWIST.wave}번째 웨이브부터는 눈보라가 하나 더 겹쳐요. 그 앞 카운트다운은 ${TWIST.breather}초 더 길어요: 그 틈에 초소를 손보거나, 서둘러 불러 보너스를 받아요. 눈보라의 이름과 규칙은 그때 알려 줘요.` },
   ...TILT_OMENS.map(id => ({ title: OMENS[id].name, icon: OMENS[id].icon, body: {
-    skyfog: `날 수 있는 동물(까마귀·나비·날다람쥐)의 체력이 +${percent(TILT.skyHp - 1)}%예요. 하늘을 겨누는 연발 새총·벌집·햇살 거울이 빛나요.`,
+    skyfog: `날 수 있는 동물(까마귀·나비·날다람쥐)의 체력이 +${percent(TILT.skyHp - 1)}%예요. 하늘을 겨누는 연발 새총·민들레 홀씨포·벌집·햇살 거울이 빛나요.`,
     ironsnow: `갑옷이 이미 있는 동물의 갑옷이 +${TILT.ironArmor}예요. 약한 공격은 더 막히니 센 한 방이나, 갑옷을 깎는 방어↓(벌 독·번개·박격포)가 필요해요.`,
     swarmnight: `들쥐·개미·전투개미 같은 작은 무리의 체력이 +${percent(TILT.swarmHp - 1)}%예요. 한 마리씩 때리는 것보다 범위 공격이 좋아요. 덩치 큰 동물은 그대로예요.`,
     meltroad: `${TILT.meltAfter}초 동안 맞지 않은 동물은 초당 체력 ${percent(TILT.meltRate)}%를 채워요. 쉬지 않고 때리는 초소와 계속 붙들어 두는 느려짐이 좋아요.`,
@@ -193,8 +212,9 @@ export const WINTER_BOOK = Object.freeze([
 export const STAR_RESULT = { dmg: '공격', rate: '공격 속도', range: '사거리', crit: '치명타', slow: '감속', refund: '돌려받기',
   preyDamage: '사냥 본능', blastRadius: '넓은 폭발', trapStock: '여분의 덫',
   wetTime: '오래가는 물방울', swarmSize: '벌떼', chainTargets: '갈래 번개', beamHeat: '빠른 가열',
-  // 3.4.0 the dandelion's and the scarecrow's family traits.
-  fluffRadius: '솜털 홀씨', strawSpeed: '날쌘 짚단' };
+  // 3.4.0 the dandelion's and the scarecrow's family traits. The scarecrow's is the 오뚝이 (a roly-poly that always gets back up), a
+  // name of its own beside the card that does the same thing (빠른 짚단, data/perks.js).
+  fluffRadius: '솜털 홀씨', strawSpeed: '오뚝이' };
 const traitEffect = {
   preyDamage: n=>'특화 대상 피해 배율 +'+n, blastRadius: n=>'포탄 폭발 반경 +'+n+'m',
   trapStock: n=>'설치 한도 +'+n+'개',
@@ -203,6 +223,17 @@ const traitEffect = {
   fluffRadius: n=>'홀씨 터지는 반경 +'+n+'m', strawSpeed: n=>'다시 일어나는 빠르기 +'+percent(n)+'%',
 };
 export const isStarTrait = key=>Object.hasOwn(traitEffect,key);
+// 3.4.0 the tower panel's words for the two new families (sim/towers.js describe), from the model's numbers (stars, cards and the hill
+// already in them): what a scarecrow keeps and how long it lies fallen (while it lies, the seconds left and the hero's quick fix), and
+// how long a seed net holds a bird down.
+const tenths = n=>Math.round(n*10)/10;
+export function wardWords(b, straw = 0) {
+  if (straw > 0) return ['쓰러졌어요 · '+Math.ceil(straw)+'초 뒤 일어나요', '수비대장이 곁에 가면 바로 일어나요'];
+  const extra = b.ring ? '풍경 '+tenths(b.ring)+'m 안 멈춘 초소를 깨워요' : b.taunt ? '속은 대장이 받는 피해 +'+percent(b.taunt)+'%'
+    : '놀란 적이 받는 피해 +'+percent(b.scare)+'%';
+  return ['곁 '+tenths(b.guard)+'m 안의 초소 '+b.cover+'곳을 지켜요', '쓰러지면 '+tenths(b.restraw)+'초 뒤 일어나요', extra];
+}
+export const groundWords = b=>'홀씨에 걸린 새는 '+tenths(b.ground)+'초 동안 땅에 내려와요';
 function starGain(key,value) {
   if (isStarTrait(key)) return STAR_RESULT[key]+' · '+traitEffect[key](Number(value.toFixed(2)));
   return STAR_RESULT[key]+' +'+percent(value)+(key==='crit' || key==='slow' ? '%p' : '%');

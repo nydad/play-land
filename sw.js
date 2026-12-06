@@ -1,4 +1,4 @@
-// play land 3.4.0 · acorn-guard 3.4.0 · tuna-land 4.1.0 · build e93605c78ce6 (hub/build.mjs)
+// play land 3.4.0 · acorn-guard 3.4.0 · tuna-land 4.1.0 · build 890ef009d83f (hub/build.mjs)
 // play land: one service worker for the hub and both games (scope ./, the site root).
 // Pages are network first, so a new deploy reaches players at once; offline, after 4 s without an answer, or when
 // the server answers with an error, the last copy opens. The site's other files come from the cache and are

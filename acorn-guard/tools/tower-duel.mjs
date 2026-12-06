@@ -62,7 +62,10 @@ const AWAKEN_SCENARIOS = {
   dash: { enemy: 'weasel', hp: 45, interval: 0.4, uncapped: true, note: '빠른 족제비 떼(체력 990, 0.4초)' },
   // 3.4.0 the dandelion's rows: flyers that live through a burst or two.
   flock: { enemy: 'bat', hp: 150, interval: 0.3, uncapped: true, note: '단단한 박쥐 떼(체력 1800, 0.3초): 한 번 터져서는 안 떨어져요' },
-  crows: { enemy: 'crow', hp: 30, interval: 0.4, uncapped: true, note: '단단한 까마귀 떼(체력 1200, 0.4초)' },
+  // v34 balance: 3600 HP (was 1200). At 1200 the starred towers emptied the stream: the seednet's own puffs at ★8 killed the crows before
+  // the mortar's shells landed (the mortar beside it dealt less at ★8 than at ★5 with the ability off, 432 vs 469), and the fluff at ★8
+  // took 70 % of the supply, so both rows read tier II low (fluff +13 % over tier I here, +38 % on these crows; seednet +2 % vs +9 %).
+  crows: { enemy: 'crow', hp: 90, interval: 0.4, uncapped: true, note: '단단한 까마귀 떼(체력 3600, 0.4초)' },
 };
 // 3.4.0 standoffs (the scarecrow's pairs, not in the roles matrix): a leader that never walks (speed 0, health ×400 on a road of half a
 // metre at (0,-25)) in front of the measured tower at P (0,-22), the partner at Q (-4,-22) beside it. What a scarecrow is for is the

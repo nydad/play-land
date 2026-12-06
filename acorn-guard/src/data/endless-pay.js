@@ -9,6 +9,6 @@
 //   starPrice  each star past ★5 costs this much more than the one before in the endless forest (3.2.5: 1.12; the story keeps STAR.laterPrice
 //              1.25): with half the pay, 1.09 keeps the board level with the forest to about wave 150 and then lets the forest gain slowly
 // Kept out of constants.js on purpose: tools/stage-digest.mjs binds the whole constants module into every story stage's digest, and the story
-// never reads these numbers, so a table of its own leaves every recorded stage digest as it was. ENDLESS.coinFollow and ENDLESS.starPrice
-// (constants.js) are no longer read; the next digest re-record removes them.
+// never reads these numbers, so a table of its own leaves every recorded stage digest as it was (3.2.5's ENDLESS.coinFollow and
+// ENDLESS.starPrice were removed from constants.js with the 3.4.0 digest re-record).
 export const ENDLESS_PAY = Object.freeze({ knee: 30, follow: 0.5, starPrice: 1.09 });

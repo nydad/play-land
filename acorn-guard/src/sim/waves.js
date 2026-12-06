@@ -269,7 +269,7 @@ export function chapter(c,initial,nextMod,nextChampions) {
     s.perks.rerolls=PERK_RULE.rerolls; s.projectiles.length=s.crates.length=s.coins.length=s.enemies.length=s.bosses.length=s.pools.length=s.logs.length=s.traps.length=0;
     c.waveById.clear(); c.enemyById.clear(); c.grid.clear(); finishCast(c);
     for (const t of s.towers) {
-      t.stunned=t.disabled=t.wakeDwell=0; t.beams.length=0; t.targetId=null;
+      t.stunned=t.disabled=t.wakeDwell=t.straw=0; t.beams.length=0; t.targetId=null; // 3.4.0 straw: every scarecrow stands
       Object.assign(towerMemory(c,t),{chapterDamage:0,chapterKills:0});
     }
     auras(c);

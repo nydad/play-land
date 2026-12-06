@@ -229,9 +229,12 @@ test('v2.2 with pad payment the pad pours acorns into the next star like a level
 
 test('v2.2 fountains roll slows instead of crits', () => {
   assert.deepEqual(starPool('fountain'), ['slow', 'rate', 'range', 'dmg', 'refund', STAR.traits.fountain]);
-  for (const f of ['sling', 'cannon', 'hive', 'shroom', 'mirror', 'trap']) {
+  for (const f of ['sling', 'cannon', 'hive', 'shroom', 'mirror', 'trap', 'dandelion']) {
     assert.deepEqual(starPool(f), [...STAR.pools.attack, STAR.traits[f]]);
   }
+  // 3.4.0: the scarecrow is a 'guard' support: it rolls from the guard pool, never 'slow' (it slows nothing) and never 'crit'.
+  assert.deepEqual(starPool('scarecrow'), ['rate', 'range', 'dmg', 'refund', 'strawSpeed']);
+  for (let rng = 1; rng <= 3000; rng++) assert.notEqual(spinStar({ rng }, 'scarecrow').result, 'slow');
   const slow = ups => model({ mods: { all: {} } }, 'fountain', 5, 'A', 0, 1, ups).slow;
   near(slow(['slow', 'slow']), slow([]) + 2 * STAR.bonus.slow);
   assert.equal(slow(Array(STAR.max).fill('slow')), STATUS.maxSlow);
@@ -430,4 +433,20 @@ test('selling a restored tower retires its streak on both retry points, includin
     ok(live,{type:'build',family:'sling',plotId:p});
     assert.equal(live.state.towers[0].ordinary??0,0);
   }
+});
+
+// 3.4.0: a star's paid growth step shows what it grows for the tower's kind: an attack's damage, the fountain's wet time, and for
+// the scarecrow (a 'guard' support) the seconds it lies fallen, which go down.
+test('a scarecrow star grows its restraw: the growth line counts the seconds down', () => {
+  let roll = null;
+  for (let rng = 1; rng <= 400 && !roll; rng++) {
+    const r = firstSpin(rng, 'scarecrow').roll;
+    if (!r.jackpot && r.result !== 'refund') roll = r;
+  }
+  assert.ok(roll);
+  assert.equal(roll.growth.key, 'restraw');
+  assert.ok(roll.growth.after < roll.growth.before);
+  assert.ok(Math.abs(roll.growth.before - TOWERS.scarecrow.branches.A.levels[1].restraw) < 1e-9);
+  assert.deepEqual(roll.reel, starPool('scarecrow'));
+  if (roll.result === 'strawSpeed') assert.ok(roll.effect.after < roll.effect.before);
 });

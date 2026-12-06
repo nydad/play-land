@@ -14,7 +14,8 @@ const TARGET_TIPS={first:'곳간에 가장 가까운 적부터 쏴요',strong:'�
   close:'초소에 가장 가까운 적부터 쏴요',last:'곳간까지 길이 가장 많이 남은 적부터 쏴요'};
 const damageNames={phys:'물리',pierce:'관통',blast:'폭발',frost:'냉기',poison:'독',elec:'전기',beam:'햇살',spring:'튕김'};
 // Fountains pulse around themselves (only the jet aims); leaf traps lie where animals come (v2.1).
-const aims=info=>info.dps>0 && !(info.family==='fountain' && info.branchId!=='jet') && info.family!=='trap';
+// 3.4.0: the scarecrow's rattle is a pulse like the fountain's, so it has no target to choose either.
+const aims=info=>info.dps>0 && !(info.family==='fountain' && info.branchId!=='jet') && info.family!=='trap' && info.family!=='scarecrow';
 const round1=value=>Number(value.toFixed(1));
 const finite=v=>typeof v==='number' && Number.isFinite(v);
 export const mirrorAdvice=seconds=>'한 마리를 '+Number(seconds.toFixed(2))+'초 비추면 가장 세져요';
@@ -448,7 +449,8 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     if (selected) previewKey=selected.key;
     if(choice?.length) description=selected ? selected.name+' · '+selected.desc : '4단계 갈래를 골라요';
     else if(info.nextCost>0) description=upgradeText(info,next);
-    else if(starNext) description='룰렛 · '+(info.kind==='support' ? '젖음·감속 시간' : '공격력')+' +'+Math.round((STAR.growth-1)*100)+'%';
+    // 3.4.0: a star grows what applySpin grows for the kind (the scarecrow, a 'guard' support, stands up sooner).
+    else if(starNext) description='룰렛 · '+(info.kind!=='support' ? '공격력' : info.support==='guard' ? '일어나는 빠르기' : '젖음·감속 시간')+' +'+Math.round((STAR.growth-1)*100)+'%';
     label(preview,description);
     if(starRow) {
       starChips(starRow,info.starRolls ?? [],stars?.pending(towerId) ?? 0);

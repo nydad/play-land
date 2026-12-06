@@ -61,6 +61,8 @@ function buildProjectile(kind) {
     case 'mortar': burr(p,0,0,0,.29);break;
     case 'spike': sweep(p,P.heartwood,[[0,0,-.15,.021,.02],[0,0,-.075,.069,.062],[0,0,.20,.003,.003]],6);break;
     case 'jet': oval(p,'#79cee9',0,0,0,.5,.5,.5,10,6);break;
+    // 3.4.0 the dandelion's seed puffs: a plain white ball, placeholder until the view-audio track draws the seed globe.
+    case 'puff': case 'fluff': case 'seednet': oval(p,P.white,0,0,0,.16,.16,.16,8,5);break;
     case 'bee': insect(p,false);break;
     case 'hornet': insect(p,true);break;
     case 'trap': trapPile(p,1,[P.mapleRed,P.mapleOrange,P.mapleYellow],P.brass);break;

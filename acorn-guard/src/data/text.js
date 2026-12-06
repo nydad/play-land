@@ -192,12 +192,15 @@ export const WINTER_BOOK = Object.freeze([
 // v2.2 star upgrades (별 강화): what each roulette result is called on the reel's caption and in the tower panel.
 export const STAR_RESULT = { dmg: '공격', rate: '공격 속도', range: '사거리', crit: '치명타', slow: '감속', refund: '돌려받기',
   preyDamage: '사냥 본능', blastRadius: '넓은 폭발', trapStock: '여분의 덫',
-  wetTime: '오래가는 물방울', swarmSize: '벌떼', chainTargets: '갈래 번개', beamHeat: '빠른 가열' };
+  wetTime: '오래가는 물방울', swarmSize: '벌떼', chainTargets: '갈래 번개', beamHeat: '빠른 가열',
+  // 3.4.0 the dandelion's and the scarecrow's family traits.
+  fluffRadius: '솜털 홀씨', strawSpeed: '날쌘 짚단' };
 const traitEffect = {
   preyDamage: n=>'특화 대상 피해 배율 +'+n, blastRadius: n=>'포탄 폭발 반경 +'+n+'m',
   trapStock: n=>'설치 한도 +'+n+'개',
   wetTime: n=>'젖음·감속 +'+n+'초', swarmSize: n=>'벌 +'+n+'마리',
   chainTargets: n=>'연쇄 대상 +'+n+'마리', beamHeat: n=>'가열 속도 +'+percent(n)+'%',
+  fluffRadius: n=>'홀씨 터지는 반경 +'+n+'m', strawSpeed: n=>'다시 일어나는 빠르기 +'+percent(n)+'%',
 };
 export const isStarTrait = key=>Object.hasOwn(traitEffect,key);
 function starGain(key,value) {

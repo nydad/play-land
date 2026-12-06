@@ -1714,7 +1714,8 @@ test('enemy movement uses the chapter speed or its configured default',()=>{
 });
 
 test('all projectile kinds have flight speeds and tracking and ballistic shots use them',()=>{
-  const kinds=['pinecone','rapid','sniper','chestnut','mortar','spike','jet','bee','hornet','ultCone'];
+  // 3.4.0: the dandelion's puffs (Lv1-3, fluff, seednet) float, not lobbed.
+  const kinds=['pinecone','rapid','sniper','chestnut','mortar','spike','jet','bee','hornet','ultCone','puff','fluff','seednet'];
   assert.deepEqual(Object.keys(FLIGHT.speed).sort(),kinds.sort());
   for (const speed of Object.values(FLIGHT.speed)) assert.ok(Number.isFinite(speed) && speed>0);
   const c=arena(), target=mob(c,'snail');

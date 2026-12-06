@@ -28,6 +28,11 @@ function field({ enemy = 'mouse', count = 60, interval = 0.25, hp = 0.3, waves =
   Object.assign(data.TUNING, { chapterHpMul: [hp], bossHpMul: [1], speedMul: [1], xpBase: 1e8 });
   return data;
 }
+// A plot for every branch side by side: the field's sixteen, then P16, P17 … further along (3.4.0: 18 branches).
+function roomForAll(data) {
+  for (let i = data.MAP.plots.length; i < BRANCHES.length; i++) data.MAP.plots.push({ id: 'P' + i, chapter: 1, x: i * 5, z: -8, pad: [i * 5, -5.8] });
+  return data;
+}
 // A sim whose plots hold the stations ([family, branch, bought stars]) on a real checkpoint, the way a loaded save does.
 function game(stations, { data = field(), seed = 11 } = {}) {
   const save = createSim({ data, seed }).save(), cp = save.checkpoints.wave;
@@ -55,7 +60,7 @@ function battle(family, key, stars, { seconds = 40, seed = 11, scenario, off = f
 }
 const cues = (events, id) => events.filter(e => e.type === 'ability' && e.id === id);
 
-test('the table covers all 14 branches with two tiers, and the thresholds are ★5 and ★8', () => {
+test('the table covers all 18 branches with two tiers, and the thresholds are ★5 and ★8', () => {
   assert.deepEqual([...AWAKEN_AT], [5, 8]);
   assert.deepEqual(Object.keys(ABILITIES).sort(), BRANCHES.map(b => b.id).sort());
   for (const b of BRANCHES) {
@@ -75,7 +80,7 @@ test('the table covers all 14 branches with two tiers, and the thresholds are �
 test('every branch: ★4 has no ability, ★5 has the first tier, ★8 the second', () => {
   const rows = [4, 5, 7, 8, 11];
   const sims = rows.map(stars => game(BRANCHES.map(b => [b.family, b.key, stars]), { data: (() => {
-    const data = field(); data.MAP.plots.push({ id: 'P16', chapter: 1, x: 80, z: -8, pad: [80, -5.8] }); return data; })() }));
+    const data = field(); roomForAll(data); return data; })() }));
   for (const [r, sim] of sims.entries()) {
     ticks(sim, 2);
     for (const [i, b] of BRANCHES.entries()) {
@@ -161,10 +166,9 @@ test('an ability never draws c.rng and every cue is derived from mix()', () => {
   assert.notEqual(mix(7, 5, 3), mix(7, 5, 4));
 });
 
-// All fourteen branches awakened side by side on one road, a long wave against them.
+// All the branches (eighteen since 3.4.0) awakened side by side on one road, a long wave against them.
 const everyone = () => {
-  const data = field({ count: 140, interval: 0.2, hp: 3, waves: 1 });
-  data.MAP.plots.push({ id: 'P16', chapter: 1, x: 80, z: -8, pad: [80, -5.8] });
+  const data = roomForAll(field({ count: 140, interval: 0.2, hp: 3, waves: 1 }));
   const sim = game(BRANCHES.map((b, i) => [b.family, b.key, i % 2 ? 8 : 5]), { data });
   sim.state.barn.hp = sim.state.barn.maxHp = 1e9;
   return sim;
@@ -184,8 +188,7 @@ test('determinism: two runs of the same awakened board play the same events and 
 });
 
 test('awakened towers change the fight (the table is not decoration)', () => {
-  const data = field({ count: 140, interval: 0.2, hp: 3, waves: 1 });
-  data.MAP.plots.push({ id: 'P16', chapter: 1, x: 80, z: -8, pad: [80, -5.8] });
+  const data = roomForAll(field({ count: 140, interval: 0.2, hp: 3, waves: 1 }));
   data.ABILITIES = {};
   const plain = game(BRANCHES.map((b, i) => [b.family, b.key, i % 2 ? 8 : 5]), { data }), on = everyone();
   plain.state.barn.hp = plain.state.barn.maxHp = 1e9;
@@ -196,7 +199,7 @@ test('awakened towers change the fight (the table is not decoration)', () => {
 test('save and restore: an awakened tower keeps its ability and goes on firing; two loads replay alike', () => {
   const sim = everyone();
   ticks(sim, Math.round(12 / DT));
-  const save = sim.save(), data = (() => { const d = field({ count: 140, interval: 0.2, hp: 3, waves: 1 }); d.MAP.plots.push({ id: 'P16', chapter: 1, x: 80, z: -8, pad: [80, -5.8] }); return d; })();
+  const save = sim.save(), data = roomForAll(field({ count: 140, interval: 0.2, hp: 3, waves: 1 }));
   // The save has no field for it: the stars alone make the tier.
   const savedTower = save.checkpoints.wave.towers[0];
   assert.ok(!Object.keys(savedTower).some(k => /abilit|awaken/i.test(k)));
@@ -299,4 +302,24 @@ test('the duel report can see the second tier: burst, prism, lens and hornet gai
       assert.ok(r.second > 0.05, label + ' ' + r.name + ': tier II adds ' + Math.round(r.second * 100) + '% over tier I');
     }
   }
+});
+
+// 3.4.0: the four rows of the new branches, their texts written from the numbers, and the tray's awakenInfo for them.
+test('the dandelion and scarecrow branches have their awakening rows and texts', () => {
+  const rows = { fluff: ['seedShower', '홀씨 소나기'], seednet: ['stickySeed', '끈끈 홀씨'], decoy: ['strawTwin', '짚 분신'], chime: ['bellCheer', '종소리 응원'] };
+  for (const [branch, [id, name]] of Object.entries(rows)) {
+    assert.equal(ABILITIES[branch].id, id);
+    assert.equal(ABILITIES[branch].name, name);
+    const info = awakenInfo(branch, AWAKEN_AT[0]);
+    assert.deepEqual([info.tier, info.name, info.text], [1, name, ABILITIES[branch].text[0]]);
+    assert.equal(awakenInfo(branch, AWAKEN_AT[1]).text, ABILITIES[branch].text[1]);
+  }
+  assert.deepEqual([...ABILITIES.fluff.text], ['3번째 홀씨마다 다른 하늘 적 3마리에게 작은 홀씨 (60%)', '2번째 홀씨마다 다른 하늘 적 5마리에게 작은 홀씨 (80%)']);
+  assert.deepEqual([...ABILITIES.seednet.text], ['떨어진 새가 1초 더 머물고 15% 더 아파요', '떨어진 새가 2초 더 머물고 25% 더 아파요']);
+  assert.equal(ABILITIES.decoy.text[0], '대장의 공격을 두 번까지 막고 쓰러져요');
+  assert.match(ABILITIES.decoy.text[1], /두 번까지 막고 쓰러져요 · 그 뒤 40% 빨리 일어나요/);
+  assert.deepEqual([...ABILITIES.chime.text], ['풍경에 깬 초소가 3초 동안 25% 빨리 쏴요', '풍경에 깬 초소가 4초 동안 40% 빨리 쏴요']);
+  // Ability ids stay unique across the whole table (awaken.js and the view key on them).
+  const ids = Object.values(ABILITIES).map(row => row.id);
+  assert.equal(new Set(ids).size, ids.length);
 });

@@ -11,7 +11,8 @@ import { STAR_ICONS } from '../src/ui/stars.js';
 test('paid stars use disjoint 70/24/6 outcomes and jackpots roll power symbols', () => {
   assert.equal(STAR.jackpotChance,0.06); assert.equal(STAR.normalChance,0.70);
   for (const family of TOWER_ORDER) {
-    const ordinary=STAR.pools[TOWERS[family].kind], trait=STAR.traits[family];
+    // 3.4.0: a 'guard' support (the scarecrow) has its own pool without 'slow'.
+    const ordinary=STAR.pools[TOWERS[family].support==='guard' ? 'guard' : TOWERS[family].kind], trait=STAR.traits[family];
     const reel=starPool(family), regular=new Set(), jackpots=new Set();
     assert.deepEqual(reel,[...ordinary,trait]);
     assert.equal(STAR_ICONS[trait],family);
@@ -42,6 +43,8 @@ test('repeated family traits strengthen the matching mechanic on both branches',
   const measure={
     sling: b=>b.hunt.mul, cannon: b=>b.splash, trap: b=>b.traps,
     fountain: b=>b.wet, hive: b=>b.bees, shroom: b=>b.chains, mirror: b=>1/b.beam.rampTime,
+    // 3.4.0: the puff bursts wider by metres; the scarecrow stands up (1 + n×bonus) times as fast.
+    dandelion: b=>b.splash, scarecrow: b=>1/b.restraw,
   };
   const c={mods:{all:{}}};
   for (const family of TOWER_ORDER) {
@@ -51,7 +54,7 @@ test('repeated family traits strengthen the matching mechanic on both branches',
       const base=metric([]);
       for (const count of [1,2,5]) {
         const actual=metric(Array(count).fill(trait));
-        const expected=family==='mirror' ? base*(1+count*amount) : base+count*amount;
+        const expected=family==='mirror' || family==='scarecrow' ? base*(1+count*amount) : base+count*amount;
         assert.ok(Math.abs(actual-expected)<1e-7,family+' '+branch+' ×'+count);
       }
     }
@@ -64,4 +67,25 @@ test('the fountain trait adds exactly its advertised seconds on top of paid grow
     const wet=result=>model({mods:{all:{}}},'fountain',5,branch,0,1,[...previous,{result,jackpot}]).wet;
     assert.ok(Math.abs(wet('wetTime')-wet('refund')-STAR.bonus.wetTime*(jackpot?3:1))<1e-8);
   }
+});
+
+// 3.4.0 the two new families' traits, in plain numbers: 솜털 홀씨 adds 0.3 m of burst per trait star at every level, 날쌘 짚단 divides
+// the seconds a fallen scarecrow lies by (1 + 0.2 per trait star), and the paid growth shortens them further.
+test('fluffRadius widens the puff by 0.3 m a trait star; strawSpeed and growth shorten restraw', () => {
+  const c={mods:{all:{}}};
+  assert.equal(STAR.bonus.fluffRadius,0.3); assert.equal(STAR.bonus.strawSpeed,0.2);
+  for (const [level,branch] of [[1,null],[3,null],[5,'A'],[5,'B']]) {
+    const splash=ups=>model(c,'dandelion',level,branch,0,1,ups).splash;
+    assert.ok(Math.abs(splash(['fluffRadius','fluffRadius'])-splash([])-0.6)<1e-9,level+' '+branch);
+    const restraw=ups=>model(c,'scarecrow',level,branch,0,1,ups).restraw;
+    assert.ok(Math.abs(restraw(['strawSpeed'])-restraw([])/1.2)<1e-9,level+' '+branch);
+  }
+  // Lv1 lies 16 s; a paid growth step (a roll object) shortens it by STAR.growth, the trait on top of that.
+  assert.equal(model(c,'scarecrow',1,null).restraw,16);
+  const grown=model(c,'scarecrow',5,'A',0,1,[{result:'rate',jackpot:false}]).restraw;
+  assert.ok(Math.abs(grown-9/STAR.growth)<1e-9);
+  // The old families carry the new fields as zeros, so nothing they do changes.
+  const sling=model(c,'sling',5,'A');
+  assert.deepEqual([sling.airBurst,sling.ground,sling.guard,sling.cover,sling.restraw,sling.scare,sling.taunt,sling.ring,sling.dig],
+    [false,0,0,0,0,0,0,0,0]);
 });

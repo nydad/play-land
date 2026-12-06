@@ -7,7 +7,7 @@ import { due, forecastNeeds, options, recommend, recentAirLeak, skyPlot, unanswe
 const coinHint='도토리를 주워요';
 const saveForTrap='두더지가 와요 — 낙엽 덫 값을 모아요';
 const saveForCannon='다음 무리를 막을 밤송이 대포 값을 모아요';
-const counters={cannon:'대포',hive:'벌집',shroom:'번개',mirror:'햇살',sling:'새총',trap:'덫'};
+const counters={cannon:'대포',hive:'벌집',shroom:'번개',mirror:'햇살',sling:'새총',trap:'덫',dandelion:'민들레',scarecrow:'허수아비'};
 function counterHint(c) {
   const s=c.s;
   const preview=s.wave.preview;

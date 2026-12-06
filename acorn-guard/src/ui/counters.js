@@ -9,7 +9,8 @@ export const THREAT_LONG={swarm:'떼로 오는 적',fast:'빠른 적',armored:'�
 export const THREAT_ICONS={swarm:'ant',fast:'rush',armored:'armor',flying:'air',hidden:'mound',tank:'elite'};
 // D1 calls the fast archetype "runner"; the data keeps "fast". Accept both spellings.
 const alias=tag=>tag==='runner'?'fast':tag;
-const SUPPORT_NAMES={slow:'느리게 해요'};
+// 3.4.0: the scarecrow's support role, 'guard', takes a leader's stop in place of the towers beside it.
+const SUPPORT_NAMES={slow:'느리게 해요',guard:'대신 맞아요'};
 // The data table wins. This copy of §20.1 / D1 keeps cards readable while the data catches up.
 const FALLBACK={
   sling:{strong:['fast','flying','tank'],weak:['armored','swarm']},
@@ -19,6 +20,8 @@ const FALLBACK={
   hive:{strong:['armored','flying'],weak:['swarm']},
   shroom:{strong:['swarm','armored','fast'],weak:['tank','flying']},
   mirror:{strong:['tank','flying'],weak:['swarm']},
+  dandelion:{strong:['flying'],weak:['armored','tank']},
+  scarecrow:{strong:['tank'],weak:['swarm','hidden'],support:'대신 맞아요'},
 };
 // Branches that change a family's matchups (D1: "sniper: armored not weak"; v2: ants resist every pinecone).
 const BRANCH_FALLBACK={

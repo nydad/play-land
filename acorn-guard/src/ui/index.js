@@ -47,7 +47,7 @@ const phaseAbilities=new Set(['shell','takeoff','enrage']);
 // Controller evolutions at hero levels 5, 10, 15, 20, 25 and 29 (CONTRACT §20.17; 3.2.0 the last two).
 const improvements={aura:['응원 반경','m'],slow:['던지기 둔화','%'],targets:['던지기 대상','마리'],
   flinch:['정예·보스 멈칫','초'],honey:['꿀단지 반경','m'],log:['불 통나무 너비','m'],fire:['불길 지속','초']};
-const shortNames={sling:'새총',cannon:'대포',trap:'낙엽 덫',fountain:'분수',hive:'벌집',shroom:'번개 버섯',mirror:'햇살 거울'};
+const shortNames={sling:'새총',cannon:'대포',trap:'낙엽 덫',fountain:'분수',hive:'벌집',shroom:'번개 버섯',mirror:'햇살 거울',dandelion:'민들레',scarecrow:'허수아비'};
 // A tower without a short name (a new family) is called by its data name.
 const towerName=f=>shortNames[f] ?? TOWERS[f]?.name ?? f;
 // The crow king's and the king beetle's later roars are a screech and a shock, not a roar.

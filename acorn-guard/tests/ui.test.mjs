@@ -190,7 +190,8 @@ test('the briefing names the stage spotlight under 먼저 써 볼 초소, and st
     const line='나머지 '+rest+'종도 처음부터 지을 수 있어요 · 초소 설명에서 하나씩 볼 수 있어요';
     assert.equal(words(block).includes(line),chapter===1,'stage '+chapter);
   }
-  assert.ok(CHAPTERS[2].spotlight.includes('hive'));
+  // Stage 3 (the crows' debut) puts the hive and, since 3.4.0, the dandelion first.
+  assert.deepEqual(CHAPTERS[2].spotlight,['hive','dandelion']);
 });
 
 // 3.2.0: every stage has a finale, so every briefing says once what a leader does to its wave and to itself (the numbers are the data's).

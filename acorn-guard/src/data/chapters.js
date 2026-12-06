@@ -9,14 +9,15 @@ const tour = (paths, seconds = 5) => ({ paths, seconds });
 // 3.4.0 모든 초소를 처음부터 (owner: "처음부터 초소 제한없이 다 설치할수있게 해주고"): stage 1 unlocks every family (written out, so this
 // file needs no import of data/towers.js; a data test holds it equal to TOWER_ORDER) and stages 2-5 unlock nothing new. The sim still reads
 // `unlock` (sim/waves.js chapter), so a test can keep limiting the families through CHAPTERS. `spotlight`: the families a stage's briefing
-// puts first ('먼저 써 볼 초소'), the old unlock lists, so each stage keeps the teaching beat it had. `starter` (stage 1): the families the
+// puts first ('먼저 써 볼 초소'), the old unlock lists, so each stage keeps the teaching beat it had; the dandelion joins stage 3 (the crows'
+// debut) and the scarecrow stage 5 (the first leader's roar). `starter` (stage 1): the families the
 // 추천 ribbon and the stand-to-build pick rank first until the player has two towers (sim/towers.js recommendedBuild).
 const authored = [
   {
     id: 1, name: '도토리 곳간',
     intro: '겨울이 오기 전, 다람쥐들이 곳간에 도토리를 모았어요. 북쪽 길의 빈 터 옆에서 카드를 눌러 첫 초소를 지어요. 모든 초소를 처음부터 지을 수 있어요. 새총이나 대포부터 세워 보세요.',
     clear: '마지막 도토리까지 잘 지켰어요. 동쪽 마을에서 문을 열어 줘요.',
-    unlock: ['sling', 'cannon', 'trap', 'fountain', 'hive', 'shroom', 'mirror'],
+    unlock: ['sling', 'cannon', 'trap', 'fountain', 'hive', 'shroom', 'mirror', 'dandelion', 'scarecrow'],
     spotlight: ['sling', 'cannon'], starter: ['sling', 'cannon'],
     newPaths: ['N'], newEnemies: ['mouse', 'weasel', 'ant'],
     boss: 'boar', buildTime: 0, countdown: 6, startMoney: 720,
@@ -34,7 +35,7 @@ const authored = [
     id: 3, name: '서쪽 굽잇길',
     intro: '서쪽 굴에서 까마귀가 날아와요. 길이 만나는 곳에 벌집을 세워요.',
     clear: '까마귀가 숲길에 도토리를 우수수 떨어뜨렸어요. 남쪽 버섯 숲에도 소식이 닿았어요.',
-    unlock: [], spotlight: ['hive'], newPaths: ['W'], newEnemies: ['crow', 'caterpillar', 'butterfly'],
+    unlock: [], spotlight: ['hive', 'dandelion'], newPaths: ['W'], newEnemies: ['crow', 'caterpillar', 'butterfly'],
     // The first sky road puts more of its barn damage on the flock a sling can intercept.
     barnBites: { crow: 3.5, crowking: 30 },
     boss: 'crowking', gift: 200,
@@ -52,7 +53,7 @@ const authored = [
     id: 5, weather: 'snow', name: '서리 내린 들길',
     intro: '풀잎에 서리가 앉았어요. 멧돼지 발자국 옆으로 두더지 굴이 길게 이어져요.',
     clear: '두 대장이 물러갔어요. 마을 친구들이 숲길에 등을 걸어요.',
-    unlock: [], spotlight: ['mirror'], newPaths: [], newEnemies: ['glider'],
+    unlock: [], spotlight: ['mirror', 'scarecrow'], newPaths: [], newEnemies: ['glider'],
     bosses: ['boar','moleking'], gift: 420,
   },
   {

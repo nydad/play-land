@@ -41,7 +41,8 @@ export function giveStar(c,tower) {
 // A tower's star results, oldest first (towers restored from an older save, or made by hand, have none).
 const NO_STARS=Object.freeze([]);
 export const starUps=tower=>tower.starUps ?? NO_STARS;
-const ordinaryPool=family=>STAR.pools[TOWERS[family]?.kind] ?? STAR.pools.attack;
+// 3.4.0: a 'guard' support (the scarecrow) rolls from its own pool, which has no 'slow'.
+const ordinaryPool=family=>{ const f=TOWERS[family]; return STAR.pools[f?.support==='guard' ? 'guard' : f?.kind] ?? STAR.pools.attack; };
 // The displayed reel and the allowed results in a checkpoint share the same symbols.
 export const starPool=family=>[...ordinaryPool(family),STAR.traits[family]];
 // Legacy saves used plain symbols. New rolls also carry their growth step and jackpot strength.

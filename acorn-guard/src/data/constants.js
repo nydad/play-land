@@ -206,12 +206,22 @@ export const STAR = Object.freeze({ max: 5, saveMax: 256, growth: 1.12, laterPri
   ordinaryLimit: 4, firstJackpotBy: 6, jackpotStrength: 3,
   normalChance: 0.70, jackpotChance: 0.06, priceMul: Object.freeze([1.1, 1.3, 1.55, 1.85, 2.2]),
   traits: Object.freeze({ sling: 'preyDamage', cannon: 'blastRadius', trap: 'trapStock',
-    fountain: 'wetTime', hive: 'swarmSize', shroom: 'chainTargets', mirror: 'beamHeat' }),
+    fountain: 'wetTime', hive: 'swarmSize', shroom: 'chainTargets', mirror: 'beamHeat',
+    // 3.4.0: the dandelion's puff bursts fluffRadius m wider, the scarecrow stands up strawSpeed sooner (restraw / (1 + n×bonus)).
+    dandelion: 'fluffRadius', scarecrow: 'strawSpeed' }),
   bonus: Object.freeze({ dmg: 0.2, rate: 0.15, range: 0.1, crit: 0.1, slow: 0.06, refund: 0.6,
-    preyDamage: 0.4, blastRadius: 0.4, trapStock: 2, wetTime: 0.8, swarmSize: 1, chainTargets: 1, beamHeat: 0.4 }),
+    preyDamage: 0.4, blastRadius: 0.4, trapStock: 2, wetTime: 0.8, swarmSize: 1, chainTargets: 1, beamHeat: 0.4,
+    fluffRadius: 0.3, strawSpeed: 0.2 }),
   weights: Object.freeze({ dmg: 3, rate: 3, range: 2, crit: 2, slow: 3, refund: 1 }),
   pools: Object.freeze({ attack: Object.freeze(['dmg', 'rate', 'range', 'crit', 'refund']),
-    support: Object.freeze(['slow', 'rate', 'range', 'dmg', 'refund']) }) });
+    support: Object.freeze(['slow', 'rate', 'range', 'dmg', 'refund']),
+    // 3.4.0: the scarecrow slows nothing, so a 'guard' support never rolls 'slow' (luck.js picks this pool by f.support).
+    guard: Object.freeze(['rate', 'range', 'dmg', 'refund']) }) });
+// 3.4.0 scarecrow: a darkness the owl aims at a sheltered tower lands on the scarecrow with radius darkR m instead, and a
+// leader a decoy fooled takes the decoy's taunt for tauntTime s.
+export const WARD = Object.freeze({ darkR: 1.2, tauntTime: 4 });
+// 3.4.0 dandelion seednet: a grounded bird glides down to y m and, once it is up again, cannot be grounded for immune s.
+export const GROUNDED = Object.freeze({ y: 0.35, immune: 2 });
 // 3.0.6 supply crates (playtest: "보급 도토리는 빈도는 절반으로 줄이고 더 티나서 줏을수있게", "보상은 크게해서 도파민 터지도록"):
 // half as often (the first one of a run comes sooner), lying longer, and each one opens the slot machine (SLOT below).
 // purse: the acorns of a normal acorn prize = purse × the latest wave's number × the stage's coin scale (TUNING.coinMul).
@@ -251,7 +261,9 @@ export const ENDLESS = { money: 4000, barn: 100, offset: WAVES.slice(0, AUTHORED
 export const FLIGHT = { retarget: 3, life: 4, height: 1.8,
   shardMinR: 0.35, shardSpread: 1, shrapnelSplash: 1,
   speed: { pinecone: 22.1, rapid: 27.3, sniper: 58.5, chestnut: 16.9, mortar: 20.8, spike: 18.2,
-    jet: 31.2, bee: 13, hornet: 18.2, ultCone: 39 } };
+    jet: 31.2, bee: 13, hornet: 18.2, ultCone: 39,
+    // 3.4.0 the dandelion's seed puffs (Lv1-3, fluff, seednet): slow floaters, not lobbed.
+    puff: 12, fluff: 12, seednet: 13 } };
 // The per-stage arrays of WAVE (retryGift, champChance, champTwo) and FEVER.kills hold the eight authored stages; stages
 // 9-20 use the last entry.
 export const retryGiftOf = stage => WAVE.retryGift[Math.min(WAVE.retryGift.length, Math.max(1, stage)) - 1];

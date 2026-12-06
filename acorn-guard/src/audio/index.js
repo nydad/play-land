@@ -36,7 +36,12 @@ const SHOTS = {
   bee: 'bee', hornet: 'hornet', ultCone: 'falling',
   // 3.2.3 the hero's acorn boomerangs, one sound for the three looks.
   boomerang: 'boomerang', boomerang2: 'boomerang', boomerang3: 'boomerang',
+  // 3.4.0 the dandelion's puffs: the sling's twang, placeholder until the view-audio track gives them a sound of their own.
+  puff: 'sling', fluff: 'sling', seednet: 'sling',
 };
+// 3.4.0 the scarecrow's rattle pulses (plain, decoy, chime): a rustle, placeholder until the view-audio track. play() has no
+// guard, so every pulse kind needs a name here or in effects.
+const PULSES = { fountain: 'splash', scarecrow: 'rustle', decoy: 'rustle', chime: 'rustle' };
 const BOSS = {
   roar: 'roar', charge: 'charge', burrow: 'burrow', surface: 'surface', dig: 'burrow',
   swoop: 'swoop', summon: 'summon', shell: 'shell', takeoff: 'swoop', slam: 'slam', enrage: 'roar',
@@ -299,7 +304,7 @@ export function createAudio() {
             p && { x: p[0], z: p[2] }, 3);
           break;
         }
-        case 'pulse': play(e.kind === 'fountain' ? 'splash' : e.kind, e, 2); break;
+        case 'pulse': play(PULSES[e.kind] ?? e.kind, e, 2); break;
         case 'knock': swarmSound('rustle', e, 0); break;
         case 'kill': defeat(e, ending, state.stats?.combo ?? 0); break;
         case 'jackpot':

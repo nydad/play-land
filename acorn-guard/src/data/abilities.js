@@ -1,6 +1,6 @@
 // 초소 각성 (tower awakening, 3.1.5, docs/CONTENT-3.2.md section 4). A Lv5 tower that has bought AWAKEN_AT[0] star upgrades
-// is awakened (각성, "Lv10": 5단계 + ★5); AWAKEN_AT[1] stars awaken it a second time (각성 II, "Lv13"). Every one of the 14
-// branches has one ability, derived from its branch id and the bought star count (starUps.length): nothing is saved, so every
+// is awakened (각성, "Lv10": 5단계 + ★5); AWAKEN_AT[1] stars awaken it a second time (각성 II, "Lv13"). Every one of the 18
+// branches (14 until 3.4.0) has one ability, derived from its branch id and the bought star count (starUps.length): nothing is saved, so every
 // existing save simply has the ability from its next load. The table lives in its own module (not in TOWERS or constants.js)
 // so the numbers can be tuned without touching the stage digests' inputs; sim/towers.js model() copies the tier's row into
 // the tower's numbers as `ability`, sim/awaken.js plays it, view/ and ui/ read the names and texts from here.
@@ -101,6 +101,28 @@ export const ABILITIES = Object.freeze({
     { kill: true, max: 5, time: 5 },
     { kill: true, max: 6, time: 5 },
   ], a => `처치마다 ${second(a.time)} 동안 빛줄기 +1 (최대 +${a.max})`),
+  // 3.4.0 rows for the two new families (data only here: sim/awaken.js plays them in the dandelion and scarecrow tracks).
+  // 솜털 폭죽: every `every`-th puff also sends a small puff at the `seeds` other flyers nearest its target within reach
+  // (by distance, then id), each `mul` times the hit and without splash.
+  fluff: entry('seedShower', '홀씨 소나기', [
+    { every: 3, seeds: 3, mul: 0.6 },
+    { every: 2, seeds: 5, mul: 0.8 },
+  ], a => `${a.every}번째 홀씨마다 다른 하늘 적 ${a.seeds}마리에게 작은 홀씨 (${percent(a.mul)}%)`),
+  // 홀씨 그물: a grounded bird stays down `more` s longer and takes `mark` more damage while it is down.
+  seednet: entry('stickySeed', '끈끈 홀씨', [
+    { more: 1, mark: 0.15 },
+    { more: 2, mark: 0.25 },
+  ], a => `떨어진 새가 ${second(a.more)} 더 머물고 ${percent(a.mark)}% 더 아파요`),
+  // 큰 허수아비: one fall takes `charges` blocked stops; tier II lies fallen `refall` of its restraw after such a fall.
+  decoy: entry('strawTwin', '짚 분신', [
+    { charges: 2 },
+    { charges: 2, refall: 0.6 },
+  ], a => `대장의 공격을 ${times(a.charges)}까지 막고 쓰러져요${a.refall ? ` · 그 뒤 ${percent(1 - a.refall)}% 빨리 일어나요` : ''}`),
+  // 풍경 허수아비: a tower the chime wakes fires `haste` times as fast for `time` s.
+  chime: entry('bellCheer', '종소리 응원', [
+    { haste: 1.25, time: 3 },
+    { haste: 1.4, time: 4 },
+  ], a => `풍경에 깬 초소가 ${second(a.time)} 동안 ${percent(a.haste - 1)}% 빨리 쏴요`),
 });
 
 // The row a branch has at `bought` star upgrades, or null before the first awakening. `table` is ABILITIES unless the sim

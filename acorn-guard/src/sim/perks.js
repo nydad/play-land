@@ -306,7 +306,7 @@ export function pick(c, cmd) {
 
 // ---- Owned-card summary (pure; for the card panel and the pause menu's "내 카드") ----
 const FAMILY_NAME = { all: '모든 초소', sling: '새총', cannon: '대포', trap: '낙엽 덫', fountain: '분수',
-  hive: '벌집', shroom: '버섯', mirror: '거울' };
+  hive: '벌집', shroom: '버섯', mirror: '거울', dandelion: '민들레', scarecrow: '허수아비' };
 const STAT_NAME = {
   towerStat: { rate: '공격 속도', dmg: '피해', range: '사거리', splash: '폭발 반지름', slow: '느려짐', bees: '벌',
     chains: '번개 튀는 수', rampSpeed: '빛이 달아오르는 빠르기', traps: '덫 수', crit: '치명 확률' },

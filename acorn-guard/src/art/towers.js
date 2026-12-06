@@ -4,7 +4,8 @@ import { group,joint,oval,box,cyl,rod,hoop,profile,sweep,leaf,sides,TAU,bake,MAT
 import { basket,burr,pinecone,flag,cutout,crown,stamp } from './details.js';
 import { foundation,guard,stoneRing,mushroom } from './tower-details.js';
 
-const colors={sling:P.scarf,cannon:P.ruby,fountain:P.sky,hive:P.honey,shroom:P.lilac,mirror:P.gold,trap:P.teal};
+// 3.4.0 dandelion and scarecrow colors: placeholder until the view-audio track gives them their own models.
+const colors={sling:P.scarf,cannon:P.ruby,fountain:P.sky,hive:P.honey,shroom:P.lilac,mirror:P.gold,trap:P.teal,dandelion:P.cream,scarecrow:P.straw};
 function post(p,h,r=.22) {
   profile(p,P.wood,0,0,0,[[r*1.3,0],[r*1.37,.12],[r*1.15,.22],[r*.91,h*.8],[r,h]],10);
   cyl(p,P.heartwood,0,h-.036,0,r*1.08,r*1.05,.085,10);
@@ -248,7 +249,9 @@ function snare(ctx){
   } else parts.arm=catapult(h,'arm',0,cup);
   ctx.tip(0,.79,.36);
 }
-const builders={sling,cannon,fountain,hive,shroom,mirror,trap:snare};
+// 3.4.0: the dandelion borrows the sling's frame and the scarecrow the fountain's (a pulse tower): placeholder until the
+// view-audio track adds dandelion() and scarecrow(), so the stage intro can warm a rig for every family without throwing.
+const builders={sling,cannon,fountain,hive,shroom,mirror,trap:snare,dandelion:sling,scarecrow:fountain};
 function buildTower(type,level,branch,rigidParts) {
   if(!Object.hasOwn(builders,type)) throw new RangeError('Unknown tower '+type);
   const root=group(),parts={},model=joint(root,'model');

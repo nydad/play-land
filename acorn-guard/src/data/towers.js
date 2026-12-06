@@ -15,7 +15,9 @@
 // `strong`/`weak` when its mechanics change the matchup (e.g. the armor-piercing sniper).
 // Upgrade efficiency rises with level (see EFFICIENCY below and efficiencyTable()).
 export const ROLE_TAGS = Object.freeze(['swarm', 'fast', 'armored', 'flying', 'hidden', 'tank']);
-export const TOWER_ORDER = ['sling', 'cannon', 'trap', 'fountain', 'hive', 'shroom', 'mirror'];
+// 3.4.0 (owner: "초소 2종류 발굴해봐"): the dandelion and the scarecrow go at the END, so the Digit1-7 hotkeys, the tray
+// order and every old family's perk mods stay where they were.
+export const TOWER_ORDER = ['sling', 'cannon', 'trap', 'fountain', 'hive', 'shroom', 'mirror', 'dandelion', 'scarecrow'];
 export const COST_MULT = [1, 1.08, 1.92, 3.36, 6];
 const shot = (dmg, rate, range, extra = {}) => ({ dmg, rate, range, ...extra });
 const sling = (dmg, rate, range, extra) => shot(dmg, rate * 1.2, range * 1.2, extra);
@@ -31,6 +33,14 @@ const roles = (kind, strong, weak, support = null) => ({ kind, strong, weak, sup
 // `boss` (optional): what a boss takes instead of `mul`; the 3.0.7 type bonuses are 1 there, so no stage boss got easier.
 const SWARMS = mul => ({ hunt: { mul, tags: ['swarm'], boss: 1 } });
 const RUNNERS = (mul, boss = 1) => ({ hunt: { mul, tags: ['runner', 'flying'], boss } });
+// 3.4.0 dandelion: a seed puff (`airBurst`) bursts in the air, so its splash reaches flyers too; `ground` (branch B)
+// is how long a puff grounds a bird. FLYERS is the flyer hunt every dandelion level carries (bosses take base damage).
+const puff = (dmg, rate, range, splash, extra = {}) => ({ dmg, rate, range, splash, airBurst: true, ...extra });
+const FLYERS = mul => ({ hunt: { mul, tags: ['flying'], boss: 1 } });
+// 3.4.0 scarecrow: `pulse` s between rattles (dmg to every animal in range), `guard` m it shelters up to `cover`
+// towers from a leader's stop, `restraw` s it lies fallen after taking one, `scare` the extra damage a rattled animal
+// takes. RANGE_SCALE reaches `range` only, so `guard` and `ring` stay as written.
+const ward = (dmg, pulse, range, guard, cover, restraw, scare, extra = {}) => ({ dmg, pulse, range, guard, cover, restraw, scare, ...extra });
 // target (v2.1): the target mode a new tower of the family starts with (default 'first'; the player can change it).
 // unlockChapter: the stage that opens the family. 3.4.0 (owner: "처음부터 초소 제한없이 다 설치할수있게 해주고"): 1 for every family,
 // so stage 1 lists them all (data/chapters.js) and the codex never dims one.
@@ -156,6 +166,28 @@ export const TOWERS = {
     branch('carpet', '줄줄이 덫', '두더지 줄에 좋아요 · 숨은 적에 1.8배, 덫을 줄줄이 깔아 여럿을 한꺼번에 튕겨요',
       [snare(67, 1.4, 5.5, 8, 0.35, { pop: 1.1, surface: 3.5, hunt: { mul: 1.8, tags: ['hidden'], boss: 1 } }), snare(92, 1.8, 6, 10, 0.35, { pop: 1.3, surface: 3.5, hunt: { mul: 1.8, tags: ['hidden'], boss: 1 } })],
       { strong: ['hidden', 'swarm'], weak: ['tank', 'flying'] })),
+  // 3.4.0 (owner: "초소 2종류 발굴해봐"): a sky splash for bat flocks and crows. It aims at flyers first and still hits
+  // ground animals at base damage, which reads as "little" next to the 1.4x/2x flyer hunt.
+  dandelion: family('dandelion', '민들레 홀씨포', '홀씨가 하늘에서 펑! 나는 무리를 한꺼번에 맞혀요 · 땅에는 조금', 1, 140, true, 'phys',
+    roles('attack', ['flying'], ['armored', 'tank']),
+    [puff(12, 0.8, 5.5, 1.4, FLYERS(1.4)), puff(24, 0.8, 5.5, 1.45, FLYERS(1.4)), puff(45, 0.8, 6.0, 1.5, FLYERS(1.4))],
+    branch('fluff', '솜털 폭죽', '박쥐·까마귀 떼에 좋아요 · 하늘 무리에 2배, 크게 터져요',
+      [puff(80, 0.8, 6.5, 2.1, FLYERS(2)), puff(124, 0.85, 7, 2.3, FLYERS(2))],
+      { strong: ['flying', 'swarm'], weak: ['armored', 'tank'] }),
+    branch('seednet', '홀씨 그물', '날개에 홀씨가 붙어 땅에 떨어져요 · 떨어진 새는 대포·번개·분수·덫도 맞혀요',
+      [puff(84, 0.8, 6.5, 1.5, { ...FLYERS(1.4), ground: 1.5 }), puff(128, 0.85, 7, 1.6, { ...FLYERS(1.4), ground: 2 })],
+      { strong: ['flying'], weak: ['armored', 'tank', 'swarm'] })),
+  // 3.4.0: a support against leaders. It takes a leader's stun, burial or darkness in place of a tower beside it, falls
+  // for `restraw` s, and its rattle marks the animals around it (the mark takes the max, it never stacks).
+  // Decoy numbers per the lead: restraw 10/9 and cover 3 at Lv4/Lv5, so one decoy cannot lock a leader out by itself.
+  scarecrow: family('scarecrow', '짚 허수아비', '대장이 노리는 초소를 대신 맞아요 · 딸랑이에 놀란 적은 더 아파요', 1, 120, true, 'phys',
+    roles('support', ['tank'], ['swarm', 'hidden'], 'guard'),
+    [ward(5, 2.5, 4.0, 5.5, 2, 16, 0.08), ward(10.5, 2.5, 4.0, 6.0, 2, 14, 0.10), ward(19, 2.5, 4.3, 6.5, 3, 12, 0.12)],
+    branch('decoy', '큰 허수아비', '대장에 좋아요 · 더 넓게 감싸고 빨리 일어나요 · 속은 대장은 더 아파요',
+      [ward(28, 2.2, 4.6, 7.5, 3, 10, 0.12, { taunt: 0.2 }), ward(42, 2.0, 5.0, 8.5, 3, 9, 0.15, { taunt: 0.25 })]),
+    branch('chime', '풍경 허수아비', '멈춘 초소를 깨워요 · 풍경 소리에 곁의 초소가 깨고 냄새 구름이 흩어져요',
+      [ward(20, 1.6, 5.0, 6.5, 3, 12, 0.15, { ring: 6, dig: 2.5 }), ward(30, 1.4, 5.4, 7.0, 3, 11, 0.18, { ring: 7, dig: 3 })],
+      { strong: ['tank', 'swarm'], weak: ['hidden', 'armored'] })),
 };
 // v2 playtest ("타워 밀도가 낮고 커버 범위가 작다", "레벨 높은 장비의 메리트를 못 느낀다"): every
 // tower reaches RANGE_SCALE× farther, and branch levels hit harder (Lv4 ×HIGH_LEVEL[0], Lv5 ×HIGH_LEVEL[1])
@@ -195,7 +227,9 @@ export function towerRoles(family, level = 1, key = null) {
 // most 1.35× (Lv5) of Lv1 on the same metric.
 export const EFFICIENCY = Object.freeze({ curve: Object.freeze([1, 1.05, 1.1, 1.3, 1.6]), spacing: 1.2, baseCrit: 0.06,
   crowd: Object.freeze({ cannon: true, fountain: true, shroom: true, storm: true, prism: true, queen: true, mortar: true,
-    burst: true, freeze: true, carpet: true }) });
+    burst: true, freeze: true, carpet: true,
+    // 3.4.0: the puff's splash and the rattle's pulse both reach a crowd (splash and pulse metrics below).
+    dandelion: true, fluff: true, seednet: true, scarecrow: true, decoy: true, chime: true }) });
 function singleTarget(b) {
   const crit = 1 + EFFICIENCY.baseCrit + (b.crit ?? 0);
   if (b.beam) return b.beam.base * b.beam.mult * crit;

@@ -446,8 +446,9 @@ export function restore(c,cp,reason,from) {
     const { cooldown,pulses,chapterDamage,chapterKills,targetTicks,waveStartDamage,lastTicks,lastDamage,...row }=saved, p=c.plotById.get(row.plotId);
     // Earlier saves could reserve a Lv3 branch before it was paid for.
     const t={...row,ordinary:row.ordinary??0,branch:row.level===3 ? null : row.branch,stars:row.stars??0,starUps:clone(row.starUps??[]),
-      ...(row.levelRoll && {levelRoll:{...row.levelRoll}}),x:p.x,z:p.z,yaw:0,targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,
-      overdrive:row.overdrive??0,range:0,buildT:row.buildT??PAD.buildGrace};
+      ...(row.levelRoll && {levelRoll:{...row.levelRoll}}),x:p.x,z:p.z,yaw:0,targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,
+      // 3.4.0 straw (a scarecrow's seconds until it stands) is not saved: every restored scarecrow stands.
+      straw:0,cheered:false,overdrive:row.overdrive??0,range:0,buildT:row.buildT??PAD.buildGrace};
     s.towers.push(t); c.towerById.set(t.id,t);
     Object.assign(towerMemory(c,t),{cooldown,pulses,chapterDamage,
       chapterKills:chapterKills===undefined ? (chapterDamage===t.dmgDealt ? t.kills : chapterDamage===0 ? 0 : null) : chapterKills});

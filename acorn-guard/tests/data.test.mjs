@@ -5,9 +5,9 @@ import { stageDigest } from '../tools/stage-digest.mjs';
 import { practiceSim } from '../src/game/practice.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateData, checkMap, checkCoverage, checkTuning, checkWaves, checkPressure, checkChapters, healthByRoad, pressureIndex, layoutLeaders, layoutWave, openingPlot } from '../tools/validate-data.mjs';
+import { validateData, checkRoles, checkMap, checkCoverage, checkTuning, checkWaves, checkPressure, checkChapters, healthByRoad, pressureIndex, layoutLeaders, layoutWave, openingPlot } from '../tools/validate-data.mjs';
 import { ENEMIES, bossScale } from '../src/data/enemies.js';
-import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
+import { TOWERS, TOWER_ORDER, efficiencyTable } from '../src/data/towers.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { WAVES, fronts, validFrontShare } from '../src/data/waves.js';
 import { PERKS } from '../src/data/perks.js';
@@ -124,8 +124,9 @@ test('every family is built from stage 1: stage 1 unlocks TOWER_ORDER, later sta
   assert.deepEqual(CHAPTERS[0].unlock,TOWER_ORDER);
   for (const family of TOWER_ORDER) assert.equal(TOWERS[family].unlockChapter,1,family);
   for (const ch of CHAPTERS.slice(1)) assert.deepEqual(ch.unlock,[],'stage '+ch.id);
-  // The spotlight keeps each stage's teaching beat: the towers it used to open.
-  assert.deepEqual(CHAPTERS.slice(0,5).map(ch=>ch.spotlight.slice(0,2)),[['sling','cannon'],['trap','fountain'],['hive'],['shroom'],['mirror']]);
+  // The spotlight keeps each stage's teaching beat: the towers it used to open, with the dandelion on the crows' stage and the
+  // scarecrow on the first leader's roar.
+  assert.deepEqual(CHAPTERS.slice(0,5).map(ch=>ch.spotlight),[['sling','cannon'],['trap','fountain'],['hive','dandelion'],['shroom'],['mirror','scarecrow']]);
   for (const ch of CHAPTERS) for (const id of ch.spotlight ?? []) assert.ok(Object.hasOwn(TOWERS,id),ch.id+' '+id);
   assert.deepEqual(CHAPTERS[0].starter,['sling','cannon']);
   assert.ok(CHAPTERS[0].starter.every(id=>CHAPTERS[0].unlock.includes(id)));
@@ -138,6 +139,37 @@ test('every family is built from stage 1: stage 1 unlocks TOWER_ORDER, later sta
   const odd=CHAPTERS.map((ch,i)=>i===0 ? {...ch,starter:['sling','owl']} : ch);
   assert.ok(checkChapters(odd).includes('starter in chapter 1'));
   assert.deepEqual(checkChapters(),[]);
+});
+
+// 3.4.0 (owner: "초소 2종류 발굴해봐"): the two new families are data like the others: Korean names and lines, appended to TOWER_ORDER
+// (the old hotkeys stay), unique branch ids, the efficiency curve the spec measured, and the scarecrow's new support role 'guard'.
+test('the dandelion and the scarecrow join TOWER_ORDER at the end with Korean text and the spec\'s efficiency',()=>{
+  assert.deepEqual(TOWER_ORDER.slice(7),['dandelion','scarecrow']);
+  assert.deepEqual(TOWER_ORDER.slice(0,7),['sling','cannon','trap','fountain','hive','shroom','mirror']);
+  const hangul=/[가-힣]/;
+  for (const family of ['dandelion','scarecrow']) {
+    const f=TOWERS[family];
+    assert.ok(hangul.test(f.name) && hangul.test(f.role),family);
+    for (const b of Object.values(f.branches)) assert.ok(hangul.test(b.name) && hangul.test(b.desc),b.id);
+  }
+  assert.deepEqual([TOWERS.dandelion.name,TOWERS.scarecrow.name],['민들레 홀씨포','짚 허수아비']);
+  assert.deepEqual(Object.values(TOWERS.dandelion.branches).map(b=>[b.id,b.name]),[['fluff','솜털 폭죽'],['seednet','홀씨 그물']]);
+  assert.deepEqual(Object.values(TOWERS.scarecrow.branches).map(b=>[b.id,b.name]),[['decoy','큰 허수아비'],['chime','풍경 허수아비']]);
+  const ids=Object.values(TOWERS).flatMap(f=>Object.values(f.branches).map(b=>b.id));
+  assert.equal(new Set(ids).size,ids.length);
+  assert.deepEqual([TOWERS.dandelion.kind,TOWERS.dandelion.air,TOWERS.dandelion.baseCost],['attack',true,140]);
+  assert.deepEqual([TOWERS.scarecrow.kind,TOWERS.scarecrow.support,TOWERS.scarecrow.air,TOWERS.scarecrow.baseCost],['support','guard',true,120]);
+  // The lead's decoy numbers: restraw 10/9 and cover 3 at Lv4/Lv5; guard and ring are not stretched by RANGE_SCALE.
+  assert.deepEqual(TOWERS.scarecrow.branches.A.levels.map(b=>[b.restraw,b.cover,b.guard]),[[10,3,7.5],[9,3,8.5]]);
+  assert.deepEqual(TOWERS.scarecrow.branches.B.levels.map(b=>[b.ring,b.dig]),[[6,2.5],[7,3]]);
+  assert.deepEqual(TOWERS.dandelion.branches.B.levels.map(b=>b.ground),[1.5,2]);
+  const ratios=family=>efficiencyTable(family).map(r=>Math.round(r.ratio*100)/100);
+  assert.deepEqual(ratios('dandelion'),[1,1.06,1.1,1.24,1.31,1.07,1.08]);
+  assert.deepEqual(ratios('scarecrow'),[1,1.09,1.14,1.05,1.11,1.1,1.21]);
+  // checkRoles takes a support that slows or guards, and nothing else.
+  assert.deepEqual(checkRoles(),[]);
+  assert.deepEqual(checkRoles({scarecrow:{...TOWERS.scarecrow,support:'heal'}}),['roles of scarecrow']);
+  assert.deepEqual(checkRoles({dandelion:{...TOWERS.dandelion,support:'guard'}}),['roles of dandelion']);
 });
 
 test('S2 covers the south lane and the validator rejects unreachable plots and ineffective Lv1 ranges',()=>{

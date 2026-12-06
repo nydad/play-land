@@ -28,7 +28,7 @@ const ROLE_TAGS = ['swarm','fast','armored','flying','hidden','tank'];
 
 // The ordinary animals every stage list must introduce (the leaders and the toad are told apart).
 const BASE_ANIMALS = ['mouse','weasel','ant','soldierAnt','mole','snail','raccoon','crow','caterpillar','butterfly','beetle','hedgehog','ladybug','toad'];
-const families = ['sling','cannon','trap','fountain','hive','shroom','mirror'];
+const families = ['sling','cannon','trap','fountain','hive','shroom','mirror','dandelion','scarecrow'];
 const finales = [['boar'],['moleking'],['crowking'],['kingbeetle'],['boar','moleking'],
   ['crowking','kingbeetle'],['boar','moleking','crowking'],['bear']];
 // Stages 9-19 close with the leaders late.js names for them (3.1.7: the wave set's boss count and roads, other animals); stage 20 with the bear.
@@ -596,7 +596,8 @@ export function checkRoles(catalog=TOWERS) {
   for (const [id,f] of Object.entries(catalog)) {
     const ok=(strong,weak)=>tags(strong) && tags(weak) && strong.every(t=>!weak.includes(t));
     if (!['attack','support','economy'].includes(f.kind) || !ok(f.strong,f.weak)
-      || (f.kind==='support') !== (f.support==='slow') || (f.kind==='economy' && (f.strong.length || f.weak.length)))
+      // 3.4.0: a support either slows (the fountain) or guards (the scarecrow takes a leader's stop for its neighbours).
+      || (f.kind==='support') !== ['slow','guard'].includes(f.support) || (f.kind==='economy' && (f.strong.length || f.weak.length)))
       errors.push('roles of '+id);
     for (const b of Object.values(f.branches)) if (!ok(b.strong??f.strong,b.weak??f.weak)) errors.push('roles of '+b.id);
   }

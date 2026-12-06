@@ -60,6 +60,7 @@ export function towerPayload(c,t,b,roll=true) {
     p.shards=R.shards+c.special.shrapnel-1; p.shardSplash=stat(c,t.type,'splash',FLIGHT.shrapnelSplash);
   }
   if (b.id==='sniper' || t.type==='trap') p.mark=(c.special.mark??0)*R.mark;
+  if (b.airBurst) p.airBurst=true;   // 3.4.0 the dandelion's puff bursts in the air (areaHit); other payloads keep their shape
   // 3.1.5 awakening: only the rows that ride on the payload set a field (a plain payload keeps its shape).
   const ab=b.ability;
   if (ab!==null) {
@@ -262,7 +263,10 @@ export function launch(c,kind,source,target,p,height=1.1) {
 }
 export function areaHit(c,x,z,p,kind,all=false) {
   c.emit('explode',{x,z,r:p.splash,kind,power:Math.min(1,0.2+p.dmg/300)});
-  for (const e of c.grid.near(x,z,p.splash,c.area)) if ((all||!e.flying) && !e.high) hit(c,e,p,x,z);
+  // 3.4.0: a puff that bursts in the air (p.airBurst, the dandelion) reaches flyers and the owl's high hunt too, as the towers that aim at
+  // the sky do (combat.js targetScore); every other splash stays on the ground.
+  const sky=!!p.airBurst;
+  for (const e of c.grid.near(x,z,p.splash,c.area)) if ((all||sky||!e.flying) && (sky||!e.high)) hit(c,e,p,x,z);
 }
 function shards(c,q,m,p,count,dmg,r,impactKind) {
   const phase=random(c)*Math.PI*2;
@@ -446,12 +450,19 @@ function fire(c,t,b,e,elapsed,swarm) {
     for (const other of c.grid.near(t.x,t.z,t.range,c.area)) if (!other.flying) hit(c,other,p,t.x,t.z,1,true);
     // 3.1.5 빙결 지대: every few pulses an ice sheet lies on the road ahead of the front animal.
     if (b.ability!==null && b.ability.id==='iceField' && m.pulses%b.ability.every===0) iceSheet(c,t,m,b.ability,e);
+  } else if (t.type==='scarecrow') {
+    // 3.4.0 the scarecrow's rattle, as a plain pulse for now (the scarecrow-sim track adds the scare mark, the fall and the chime):
+    // every visible animal in reach takes it, flyers included, but not the owl up in its high hunt.
+    bump(m,'pulses');
+    c.emit('pulse',{towerId:t.id,x:t.x,z:t.z,r:t.range,kind:b.id??'scarecrow'});
+    for (const other of c.grid.near(t.x,t.z,t.range,c.area)) if (!other.high && !(other.hidden && !other.revealed)) hit(c,other,p,t.x,t.z,1,true);
   } else if (t.type==='shroom') lightning(c,t,b,p,e);
   else if (b.beam) beams(c,t,b,p,e,elapsed,m);
   else {
     let kind=b.id;
     if (t.type==='hive') kind=b.id==='hornet'?'hornet':'bee';
     if (t.type==='sling'&&!kind) kind='pinecone';
+    if (t.type==='dandelion'&&!kind) kind='puff';   // 3.4.0: Lv1-3 puffs; the branches fly as 'fluff' and 'seednet'
     if (t.type==='cannon' && kind!=='mortar') kind='chestnut';
     const shots=b.bees||b.shots, ab=b.ability;
     if (ab!==null && ab.id==='ember') p.ember=ab;
@@ -514,7 +525,7 @@ function actTower(c,t) {
   if (t.type==='trap') { m.cooldown=lay(c,t,b) ? Math.max(-DT*b.rate*speed,m.cooldown)+1 : 0; return; }
   // A self-centered water pulse needs no target lock; even a hidden ground
   // animal can be inside it. Jets still acquire a visible primary target.
-  const pulse=t.type==='fountain' && b.id!=='jet';
+  const pulse=(t.type==='fountain' && b.id!=='jet') || t.type==='scarecrow';   // 3.4.0 the rattle is a pulse too
   const swarm=b.id==='queen' ? queenTargets(c,t,b) : null;
   const e=swarm ? swarm[0] : select(c,t,t.range,t.targetMode,b.air,b.minRange,false,null,pulse);
   t.targetId=e && (!pulse || !e.hidden || e.revealed)?e.id:null;
@@ -871,8 +882,9 @@ export function startRally(c) {
   const h=c.s.hero;
   h.rallyT=rallyTime(c); h.rallyCd=h.rallyCdMax=rallyCooldown(c);
   let woke=0;
-  for (const t of c.s.towers) if (t.stunned || t.disabled) {
-    t.stunned=t.disabled=0; t.wakeDwell=0; woke++; c.emit('wake',{towerId:t.id,what:'rally'});
+  for (const t of c.s.towers) {
+    if (t.straw) t.straw=0;   // 3.4.0: the horn stands every fallen scarecrow up too
+    if (t.stunned || t.disabled) { t.stunned=t.disabled=0; t.wakeDwell=0; woke++; c.emit('wake',{towerId:t.id,what:'rally'}); }
   }
   c.emit('rally',{time:h.rallyT,woke});
 }

@@ -179,7 +179,9 @@ Object.assign(symbols, {
   // 매복: the burrow it comes out of, red.
   ambush: oval(20, 24, 15, 9, '#6a3b2a') + oval(20, 22, 11, 6, ink, 'none') + path('M20 4v12m-5-5 5 5 5-5', 'none', '#e8453c', 3.6) + dot(15, 23, 1.5, '#ffd15c') + dot(25, 23, 1.5, '#ffd15c'),
 });
-export const towerColors = {sling:'#a47345',cannon:'#78667c',trap:'#dd5f32',fountain:'#61b9d8',hive:'#efa234',shroom:'#9c72b6',mirror:'#e5dd8a'};
+export const towerColors = {sling:'#a47345',cannon:'#78667c',trap:'#dd5f32',fountain:'#61b9d8',hive:'#efa234',shroom:'#9c72b6',mirror:'#e5dd8a',
+  // 3.4.0: the dandelion's seed white and the scarecrow's straw (their symbols fall back to the acorn until the view-audio track).
+  dandelion:'#f4efe0',scarecrow:'#d9a95b'};
 const markup = Object.create(null);
 for (const [name, body] of Object.entries(symbols)) {
   markup[name] = `<svg class="ag-icon" viewBox="0 0 40 40" aria-hidden="true" focusable="false" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;

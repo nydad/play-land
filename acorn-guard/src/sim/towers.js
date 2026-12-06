@@ -73,7 +73,7 @@ export function model(c, family, level, key, stars=0, reach=1, ups=undefined, ne
     dmg: scaledDamage(damage),
     rate: get('rate',b.rate ?? (b.pulse ? 1/b.pulse : beam ? 4 : 0))*(1+up.rate),
     range: rangeOf(c,family,b.range,reach)*(1+up.range), minRange: b.minRange ?? 0,
-    splash: get('splash',b.splash ?? 0)+(up.blastRadius??0), knock: b.knock ?? 0, burst: b.burst ? { count: b.burst.count,
+    splash: get('splash',b.splash ?? 0)+(up.blastRadius??0)+(up.fluffRadius??0), knock: b.knock ?? 0, burst: b.burst ? { count: b.burst.count,
       dmg: scaledDamage(b.burst.dmg), splash: get('splash',b.burst.splash) } : null,
     slow: Math.min(STATUS.maxSlow,get('slow',b.slow ?? 0)+up.slow), wet: (b.wet??0)*growth+(up.wetTime??0), pierce: b.pierce ?? 1,
     freezeEvery: b.freezeEvery ?? 0, freezeDur: b.freezeDur ?? 0, shots: b.shots ?? 1,
@@ -85,6 +85,14 @@ export function model(c, family, level, key, stars=0, reach=1, ups=undefined, ne
     crit: damage ? Math.min(PERK_RULE.maxCrit,get('crit',STATUS.baseCrit+(b.crit ?? 0))+up.crit) : 0,
     armorPierce: b.armorPierce ?? 0,
     beam: beam ? { ...beam, rampTime: beam.rampTime/(get('rampSpeed',1)*(1+(up.beamHeat??0))*(ab?.heat??1)) } : null,
+    // 3.4.0 dandelion: the puff bursts in the air (its splash reaches flyers) and seednet grounds a bird for `ground` s.
+    airBurst: !!b.airBurst, ground: b.ground ?? 0,
+    // 3.4.0 scarecrow: shelters `cover` towers within `guard` m and lies fallen `restraw` s after taking a leader's stop
+    // (stars shorten it the way they lengthen the fountain's wet time; the trait adds strawSpeed); `scare` marks what
+    // it rattles, `taunt` the leader a decoy fooled, `ring`/`dig` the chime's wake circle and the burial it shortens.
+    guard: b.guard ?? 0, cover: b.cover ?? 0,
+    restraw: b.restraw ? get('restraw',b.restraw)/(growth*(1+(up.strawSpeed??0))) : 0,
+    scare: b.scare ?? 0, taunt: b.taunt ?? 0, ring: b.ring ?? 0, dig: b.dig ?? 0,
     ability: ab,
   };
 }
@@ -204,6 +212,8 @@ export function wake(c) {
       t.disabled = 0; t.wakeDwell = 0; c.emit('wake',{towerId:t.id,what:'disable'});
     }
     t.disabled = dec(t.disabled,DT);
+    // 3.4.0 a fallen scarecrow (straw > 0) stands up by itself after its restraw, or at once when the hero comes by.
+    if (t.straw) t.straw = dist2(c.s.hero,t) <= HERO.wakeR**2 ? 0 : dec(t.straw,DT);
   }
 }
 function upgrade(c,t,p,cost) {
@@ -238,6 +248,8 @@ function statValue(c,b,key) {
     case 'swarmSize': return b.bees;
     case 'chainTargets': return b.chains;
     case 'beamHeat': return b.beam.rampTime;
+    case 'fluffRadius': return b.splash;               // 3.4.0 dandelion trait: the puff's burst radius
+    case 'strawSpeed': case 'restraw': return b.restraw; // 3.4.0 scarecrow trait and growth: seconds fallen
     default: return b[key];
   }
 }
@@ -253,7 +265,8 @@ function applySpin(c,t,p,cost,levelUp) {
   bump(t,'invested',cost-refund);
   const family=TOWERS[t.type];
   const change=key=>({key,before:statValue(c,before,key),after:statValue(c,after,key)});
-  const growth=change(family.kind==='attack' ? 'dmg' : 'wetTime');
+  // 3.4.0: what a star's growth step improves, per kind (an attack's damage, a slow's wet time, a guard's restraw).
+  const growth=change(family.kind==='attack' ? 'dmg' : family.support==='guard' ? 'restraw' : 'wetTime');
   const pending=c.s.run.starReceipts??=[];
   const sequence=(c.s.run.starSequence??0)+1; c.s.run.starSequence=sequence;
   const receipt={receipt:sequence,towerId:t.id,plotId:p.id,name:family.branches[t.branch].name,x:t.x,z:t.z,
@@ -401,7 +414,7 @@ function buildWhileStopped(c,p) {
 function buildTower(c,p,family,swappable,refund=0) {
   const cost=levelCost(family,1);
   const tower = { id:newId(c),plotId:p.id,type:family,level:1,stars:0,starUps:[],branch:null,branchId:null,x:p.x,z:p.z,yaw:0,
-    targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,cheered:false,overdrive:0,
+    targetId:null,fireT:99,beams:[],stunned:0,disabled:0,wakeDwell:0,straw:0,cheered:false,overdrive:0,
     range:0,targetMode:TOWERS[family].target ?? 'first',dmgDealt:0,kills:0,invested:cost,buildT:0 };
   addMoney(c.s,refund-cost); p.towerId=tower.id; p.selectedFamily=undefined; c.s.hero.armT=0;
   c.s.hero.swapTowerId=swappable ? tower.id : undefined;

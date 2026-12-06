@@ -2630,3 +2630,74 @@ test('the horn sounds when its gauge is full, a wave is running and enough anima
   const c=arena(2); c.rallyCd=0.1; startRally(c);
   assert.equal(c.s.hero.rallyCdMax,Math.max(RALLY.minCooldown,RALLY.cooldown*0.1)); near(c.s.hero.rallyCd,RALLY.minCooldown);
 });
+
+// ---- 3.4.0 짚 허수아비 (owner: "초소 2종류 발굴해봐"): what the sim keeps of a scarecrow, its rattle and the skunk, the mark rule ----
+// Build `family` on plot `plotId` the way a player does: the hero stands on its pad, then the card.
+function buildOn(sim,plotId,family) {
+  const p=sim.state.plots.find(q=>q.id===plotId);
+  Object.assign(sim.state.hero,{x:p.padX,z:p.padZ}); ticks(sim,ticksFor(PAD.dwell));
+  sample(sim,{type:'build',plotId,family});
+}
+test('a scarecrow\'s straw is never saved: its save row has the keys a sling\'s has, a restore and a stage start stand it up',()=>{
+  const data=clearCardField();
+  data.TUNING.bossHpMul=[1,1];   // a boar that lives long enough for both builds to make the stage's checkpoints
+  const sim=createSim({data,seed:24}), s=sim.state;
+  sample(sim,{type:'skipIntro'});
+  buildOn(sim,'P0','sling'); buildOn(sim,'P1','scarecrow');
+  const scare=()=>s.towers.find(t=>t.type==='scarecrow');
+  assert.equal(scare().straw,0,'built standing');
+  until(sim,()=>sim.state.phase==='chapterClear',3000);
+  scare().straw=7;
+  const saved=JSON.parse(JSON.stringify(sim.save()));
+  for (const cp of Object.values(saved.checkpoints)) {
+    const [sling,straw]=['sling','scarecrow'].map(type=>cp.towers.find(t=>t.type===type));
+    assert.deepEqual(Object.keys(straw).sort(),Object.keys(sling).sort(),'the save format is unchanged');
+  }
+  assert.ok(!JSON.stringify(saved).includes('straw'));
+  const restored=createSim({data,save:saved}).state.towers.find(t=>t.type==='scarecrow');
+  assert.equal(restored.straw,0,'every restored scarecrow stands');
+  sample(sim,{type:'nextChapter'});
+  assert.equal(scare().straw,0,'and every stage starts with it standing');
+});
+test('a rattle hits every visible body in reach without a target lock, never makes a skunk spray, and its mark takes the higher of two marks without adding',()=>{
+  const c=arena(14), skunk=mob(c,'skunk',20), mouse=mob(c,'mouse',20.5);
+  for (const e of [skunk,mouse]) Object.assign(e,{hp:1e6,maxHp:1e6,frozen:1e9,shield:false});
+  const t=tower(c,'scarecrow',3,null,skunk.x+1,skunk.z), scare=model(c,'scarecrow',3,null).scare;
+  t.straw=0;
+  c.mob.get(mouse).mark=10; c.mob.get(mouse).markValue=0.5;   // a higher mark is on the mouse already (a sniper's, say)
+  act(c);
+  assert.deepEqual(c.events.filter(e=>e.type==='pulse').map(e=>[e.towerId,e.kind]),[[t.id,'scarecrow']]);
+  assert.ok(skunk.hp<1e6 && mouse.hp<1e6,'both animals in reach are rattled');
+  assert.equal(c.fields.filter(f=>f.kind==='musk').length,0,'the skunk does not spray at a rattle');
+  assert.ok(!c.events.some(e=>e.type==='musk'));
+  const [ms,mm]=[skunk,mouse].map(e=>c.mob.get(e));
+  assert.deepEqual([ms.markValue,ms.mark],[scare,PERK_RULE.markTime],'a rattled animal takes `scare` more for 3 s');
+  assert.deepEqual([mm.markValue,mm.mark],[0.5,10],'the higher mark and the longer time win, none adds');
+  // A tower's shot that leaves it alive does make it spray (the rule the rattle stays out of).
+  hit(c,skunk,payload(c,t.id,'sling',null,1,'phys',true,'tower'),skunk.x,skunk.z);
+  assert.equal(c.fields.filter(f=>f.kind==='musk').length,1);
+});
+test('a stage with scarecrows replays to the same digest from the same seed',()=>{
+  const run=()=>{
+    const data=structuredClone(forest);
+    data.WAVES=[[wave(group('boar',1,'N',0,1),...['mouse','skunk','crow'].map(enemy=>group(enemy,6,'N',0.5,0.3)))]];
+    data.TUNING.xpBase=1e9; data.MAP.heroStart=[-30,-30];
+    Object.assign(data.MAP.plots.find(p=>p.id==='P2'),{x:2,pad:[2,-5.8]});   // 4 m from P1: the scarecrow there shelters it
+    Object.assign(data.CHAPTERS[0],{unlock:[...TOWER_ORDER],startMoney:5000});
+    const sim=createSim({seed:4242,data}), digest=createHash('sha256');
+    let falls=0;
+    sample(sim,{type:'skipIntro'});
+    for (const [i,p] of sim.state.plots.filter(q=>q.open).entries()) buildOn(sim,p.id,['scarecrow','sling'][i]);
+    assert.deepEqual(sim.state.towers.map(t=>t.type),['scarecrow','sling']);
+    for (let i=0;i<60*40;i++) {
+      sim.step(DT);
+      const events=sim.drainEvents();
+      falls+=events.filter(e=>e.type==='decoy').length;
+      digest.update(JSON.stringify(events));
+    }
+    digest.update(JSON.stringify(sim.state.towers.map(t=>[t.id,t.straw,t.stunned,t.dmgDealt])));
+    assert.ok(falls>0,'the boar\'s roar felled the scarecrow');
+    return digest.digest('hex');
+  };
+  assert.equal(run(),run());
+});

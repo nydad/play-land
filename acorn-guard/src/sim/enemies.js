@@ -1,8 +1,9 @@
 import { ENEMIES, TIERS, TIER_TRAIT, PLATED, tierOf, tierShields, frostResistOf, blurredAt, storyHealth, bossScale } from '../data/enemies.js';
 import { AFFIXES, TILT, WANTED, classHp, omenArmor } from '../data/omens.js';
 import { omenFx } from './omen.js';
-import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT, LAST_STAND, ROAR } from '../data/constants.js';
+import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT, LAST_STAND, ROAR, WARD } from '../data/constants.js';
 import { newId, dec, dist2, position, sampleRoute } from './world.js';
+import { shelter, fallAll, fall, markTargets, landMarks, isScarecrow, standing } from './ward.js';
 
 // v3.1.7 the ant king's pheromone and the hedgehog king's curl read these numbers from the species' own ability rows (data/enemies.js).
 const PHER=ENEMIES.antking.ability, PHER_TIME=0.25, CURL=ENEMIES.hedgeking.ability;
@@ -484,30 +485,29 @@ function advanceStuns(c,e,hud,dur) {
     if (w.remaining>1e-9) continue;
     e.ability='roar'; e.abilityT=1.2;
     c.emit('bossAbility',{id:e.id,ability:'roar',x:w.x,z:w.z,r:w.r});
-    const towerIds=[];
-    for (const t of c.s.towers) if (dist2(t,w)<=w.r*w.r) {
+    // 3.4.0 a standing scarecrow takes the stun for the towers it shelters, and falls (sim/ward.js); it is never stunned itself.
+    const {hit,spent}=shelter(c,c.s.towers,t=>dist2(t,w)<=w.r*w.r), towerIds=[];
+    for (const t of hit) {
       t.stunned=Math.max(t.stunned,dur);
       towerIds.push(t.id);
     }
     if (towerIds.length) c.emit('stun',{towerIds,dur,by:e.id});
+    fallAll(c,spent,e);
   }
   while (warnings.length && warnings[0].remaining<=1e-9) warnings.shift();
 }
 function warnBurial(c,e,hud,remaining,radius,count) {
   if (remaining>ENEMIES[e.type].ability.warn+1e-9) return;
-  if (!hud.burial) {
-    const targets=c.s.towers.filter(t=>dist2(t,e)<=radius*radius)
-      .sort((a,b)=>dist2(a,e)-dist2(b,e) || a.id-b.id).slice(0,count);
-    hud.burial={towerIds:targets.map(t=>t.id),remaining};
-  }
+  // 3.4.0: a scarecrow is never a target, and a sheltered target's mark is drawn on the scarecrow that will take it (sim/ward.js).
+  if (!hud.burial) hud.burial={...markTargets(c,e,radius,count),remaining};
   hud.burial.remaining=Math.max(0,remaining);
 }
 function bury(c,e,hud,dur) {
-  // Resolve the marked identities even if the boss has moved or a tower was sold and rebuilt.
-  for (const t of c.s.towers) if (hud.burial?.towerIds.includes(t.id)) {
+  // Resolve the marked identities even if the boss has moved or a tower was sold and rebuilt. 3.4.0: a marked scarecrow falls instead.
+  if (hud.burial) landMarks(c,e,hud.burial,t=>{
     t.disabled=Math.max(t.disabled,dur);
     c.emit('disable',{towerId:t.id,dur,by:e.id});
-  }
+  });
   hud.burial=null;
 }
 export function abilities(c) {
@@ -554,8 +554,8 @@ export function abilities(c) {
 }
 // The marked towers stop `dur` s (the acid's burn, the thorns' sting): the same marks as a burial, a stun at the impact.
 function stunMarked(c,e,hud,dur,name) {
-  const ids=hud.burial?.towerIds, hit=[];
-  if (ids) for (const t of c.s.towers) if (ids.includes(t.id)) { t.stunned=Math.max(t.stunned,dur); hit.push(t.id); }
+  // 3.4.0: as at a burial, a marked scarecrow falls instead of being stunned.
+  const hit=hud.burial ? landMarks(c,e,hud.burial,t=>{ t.stunned=Math.max(t.stunned,dur); }) : [];
   hud.burial=null;
   bossEvent(c,e,name,0);
   if (hit.length) c.emit('stun',{towerIds:hit,dur,by:e.id});
@@ -594,9 +594,12 @@ function owl(c,e,hud,a,m) {
   if (m.timer>=a.darkEvery-1e-9) {
     m.timer=0;
     // The circle falls on the tower nearest the owl (within reach of it), so the towers that are shooting it are the ones that dim.
+    // 3.4.0: never on a scarecrow; a sheltered tower's circle shrinks to WARD.darkR m on its scarecrow, which falls when it lands.
     let at=null, best=14*14;
-    for (const t of c.s.towers) { const d=dist2(t,e); if (d<best || (d===best && at && t.id<at.id)) { best=d; at=t; } }
-    const zone={x:(at??e).x,z:(at??e).z,r:a.darkRadius,remaining:a.warn,left:a.darkDur};
+    for (const t of c.s.towers) { const d=dist2(t,e); if (!isScarecrow(t) && (d<best || (d===best && at && t.id<at.id))) { best=d; at=t; } }
+    const {spent}=at ? shelter(c,[at]) : {spent:[]}, ward=spent[0];
+    const zone=ward ? {x:ward.s.x,z:ward.s.z,r:WARD.darkR,remaining:a.warn,left:a.darkDur,ward:ward.s.id,spared:ward.spared}
+      : {x:(at??e).x,z:(at??e).z,r:a.darkRadius,remaining:a.warn,left:a.darkDur};
     (hud.darkness??=[]).push(zone);
     bossEvent(c,e,'dark',0);
     c.emit('bossDarkWarn',{id:e.id,x:zone.x,z:zone.z,r:zone.r,remaining:zone.remaining,dur:zone.left});
@@ -607,7 +610,11 @@ function owl(c,e,hud,a,m) {
     let keep=0;
     for (let i=0;i<zones.length;i++) {
       const z=zones[i];
-      if (z.remaining>0) z.remaining=dec(z.remaining,DT); else z.left=dec(z.left,DT);
+      if (z.remaining>0) {
+        z.remaining=dec(z.remaining,DT);
+        // 3.4.0 the circle a scarecrow took lands: it falls if it still stands (one that fell meanwhile is passed over).
+        if (!z.remaining && z.ward!==undefined) { const s=c.towerById.get(z.ward); if (s && standing(s)) fall(c,s,e,z.spared); }
+      } else z.left=dec(z.left,DT);
       if (z.remaining>0 || z.left>0) zones[keep++]=z;
     }
     zones.length=keep;

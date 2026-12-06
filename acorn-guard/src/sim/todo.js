@@ -2,7 +2,9 @@ import { WAVE } from '../data/constants.js';
 import { ROAD_SIDES } from '../data/road-cues.js';
 import { STORY } from '../data/text.js';
 import { TOWERS } from '../data/towers.js';
-import { due, forecastNeeds, options, recommend, recentAirLeak, skyPlot, unanswerable } from './towers.js';
+import { due, forecastNeeds, options, recommend, recentAirLeak, skyPlot, unanswerable, towerMemory } from './towers.js';
+import { lengthInRange, COVERED } from './world.js';
+import { isScarecrow, keeps, standing, stopsTowers } from './ward.js';
 
 const coinHint='도토리를 주워요';
 const saveForTrap='두더지가 와요 — 낙엽 덫 값을 모아요';
@@ -74,6 +76,18 @@ function counterHint(c) {
     return '단단한 적 — '+names([card.family,...['cannon','hive','shroom','mirror'].filter(id=>id!==card.family)])+' 초소가 좋아요';
   }
 }
+// 3.4.0 짚 허수아비: the next wave brings a leader that stops towers, and no standing scarecrow shelters a tower on that leader's road.
+const wardLine='허수아비를 세우면 대장이 멈추게 할 초소를 지켜요';
+function wardHint(c) {
+  const s=c.s;
+  if (!s.unlocked?.includes('scarecrow')) return;
+  const roads=s.wave.preview.filter(row=>row.enemies?.some(stopsTowers)).map(row=>row.pathId);
+  if (!roads.length) return;
+  const onRoad=s.towers.filter(t=>!isScarecrow(t) && roads.some(id=>lengthInRange(c.paths.get(id),t,towerMemory(c,t).base)>=COVERED));
+  if (!onRoad.length) return;
+  const kept=new Set(s.towers.filter(standing).flatMap(t=>keeps(c,t)));
+  if (!onRoad.some(t=>kept.has(t.id))) return wardLine;
+}
 function restingPile(c,least=30) {
   let total=0;
   for (const q of c.s.coins) {
@@ -102,6 +116,8 @@ function candidates(c) {
     : '날아서 빠져나갔어요 — 하늘을 맞히는 새총·벌집을 키워요');
   const counter=counterHint(c);
   if (counter) lines.push(counter);
+  const ward=wardHint(c);
+  if (ward) lines.push(ward);
   // v2 surge: name the piled lane while there is still time to grow its towers.
   if (s.wave.nextMod==='surge' && ROAD_SIDES[s.wave.nextSurge])
     lines.push(ROAD_SIDES[s.wave.nextSurge]+' 길로 몰려와요 — 그 길 초소를 키워요');

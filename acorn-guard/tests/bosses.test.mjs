@@ -8,13 +8,13 @@ import { CHAPTERS } from '../src/data/chapters.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { BOSS_GIMMICK, BOSS_PHASE, ENEMY_COUNTERS, ENEMY_INTRO, LEADER_RULES } from '../src/data/text.js';
-import { DT, FLIGHT, HERO, WAVE, THREAT, STATUS, LAST_STAND, ROAR } from '../src/data/constants.js';
+import { DT, FLIGHT, HERO, WAVE, THREAT, STATUS, LAST_STAND, ROAR, WARD } from '../src/data/constants.js';
 import { initWorld, sampleRoute } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, darkened, addSlow, sprintOf } from '../src/sim/enemies.js';
-import { hit, payload, act, select, areaHit } from '../src/sim/combat.js';
+import { hit, payload, act, select, areaHit, startRally } from '../src/sim/combat.js';
 import { deaths, leaks } from '../src/sim/economy.js';
 import { refresh } from '../src/sim/perks.js';
-import { towerMemory } from '../src/sim/towers.js';
+import { towerMemory, wake } from '../src/sim/towers.js';
 import { DISABLE_LOOK, leaderLook, lookOf } from '../src/view/disable-looks.js';
 import { roadDots, ROAD_GAP, ROAD_MAX } from '../src/view/disable-marks.js';
 import { makeBoss } from '../src/art/index.js';
@@ -525,4 +525,185 @@ test('마지막 질주 and 대장의 함성 have their words, a sound, a colour 
     assert.ok(h > 22 && h < 345 || leaderLook(id).color === 0xdff1ff, id + ' hue ' + h.toFixed(0));
   }
   assert.equal(leaderLook('bear').color, lookOf('bear', 'bury').color, 'the bear\'s own colour is its slam\'s white, not the roar\'s red');
+});
+
+// ---- 3.4.0 짚 허수아비 (owner: "초소 2종류 발굴해봐"; sim/ward.js): a standing scarecrow takes a leader's stop for the towers it shelters ----
+// The arena runs no towers.wake, so a fallen scarecrow lies until a test stands it up (t.straw = 0) and a stopped tower stays stopped.
+const neutral = n => Array.from({ length: n }, () => ({ result: 'refund', jackpot: false }));
+function scarecrow(c, x, z, level = 1, branch = null, stars = 0) {
+  return Object.assign(tower(c, 'scarecrow', x, z), { level, branch, straw: 0, ...(stars && { starUps: neutral(stars) }) });
+}
+// A sling 2 m from the scarecrow (sheltered), the scarecrow, and a sling 9 m from it (outside its guard) but 5 m from the leader, inside every
+// stop's reach: the stop still lands on that one.
+function warded(c, e, level = 1, branch = null, stars = 0) {
+  const kept = tower(c, 'sling', e.x + 2, e.z), s = scarecrow(c, e.x + 4, e.z, level, branch, stars), open = tower(c, 'sling', e.x - 5, e.z);
+  return { kept, s, open };
+}
+const stopped = (c, t) => t.stunned > 0 || t.disabled > 0 || darkened(c, t);
+// [leader, stage, road, distance along it, seconds before the towers go up (the frost fox leaps first), its stop]
+const STOPS = [['boar', 9, 'N', 20, 0, 'roar'], ['crowking', 9, 'N', 20, 0, 'screech'], ['kingbeetle', 9, 'N', 20, 0, 'shell shock'],
+  ['moleking', 9, 'N', 20, 0, 'burial'], ['bear', 20, 'N', 20, 0, 'roar and slam'], ['frostfox', 11, 'E', 12, 11.5, 'freeze'],
+  ['antking', 9, 'N', 20, 0, 'acid'], ['hedgeking', 12, 'N', 15, 0, 'thorns'], ['owl', 10, 'W', 20, 0, 'darkness']];
+for (const [type, stage, road, d, wait, what] of STOPS) {
+  test('짚 허수아비 vs ' + type + ': its ' + what + ' aimed at a sheltered tower leaves that tower running and fells the scarecrow instead', () => {
+    const { c, e } = leader(type, stage, d, road);
+    e.hp = e.maxHp = 1e12;
+    seconds(c, wait);
+    e.frozen = 1e9;   // it stands where the towers were put up around it
+    const { kept, s, open } = warded(c, e);
+    if (type === 'kingbeetle') { e.hp = e.maxHp * 0.74; strike(c, e, 1); }   // the first shell breaks: its shock
+    let falls = 0;
+    for (let i = 0; i < 40 / DT; i++) {
+      tick(c);
+      assert.ok(!stopped(c, kept), 'the sheltered tower keeps working (' + (i * DT).toFixed(2) + ' s)');
+      assert.ok(!s.stunned && !s.disabled, 'a scarecrow is never stopped itself');
+      if (!(s.straw > 0)) continue;
+      falls++;
+      assert.equal(s.straw, towerMemory(c, s).base.restraw, 'it lies its restraw');
+      const fell = events(c, 'decoy').at(-1);
+      assert.deepEqual([fell.tower, fell.enemy, fell.spared, fell.straw], [s.id, e.id, [kept.id], s.straw]);
+      s.straw = 0;   // stood up again for the next one
+    }
+    assert.ok(falls >= 1 && falls === events(c, 'decoy').length, falls + ' falls');
+    if (type === 'owl') {
+      // The circle that would have dimmed the sheltered tower falls on the scarecrow, WARD.darkR m wide, so it dims nothing else.
+      const warn = events(c, 'bossDarkWarn')[0];
+      assert.deepEqual([warn.x, warn.z, warn.r], [s.x, s.z, WARD.darkR]);
+    } else assert.ok(open.stunned > 0 || open.disabled > 0, 'the same stop lands on a tower the scarecrow does not shelter');
+    // Every stun and burial cue names the open tower at most, never the sheltered one or the scarecrow.
+    for (const ev of [...events(c, 'stun').flatMap(x => x.towerIds), ...events(c, 'disable').map(x => x.towerId)]) assert.equal(ev, open.id);
+  });
+}
+
+test('짚 허수아비: a burial\'s warning ring is drawn on the scarecrow in place of the tower it shelters, and a scarecrow is never a target itself', () => {
+  const { c, e, hud } = leader('moleking');
+  e.hp = e.maxHp = 1e12; e.frozen = 1e9;
+  const { kept, s, open } = warded(c, e);
+  assert.ok(until(c, () => hud.burial, 15) >= 0);
+  assert.deepEqual(hud.burial.towerIds, [open.id, s.id]);
+  assert.deepEqual(hud.burial.ward, { [s.id]: [kept.id] });
+  // It fell meanwhile (another leader, say): the tower it covered is spared all the same, and nothing else is buried in its place.
+  s.straw = 3;
+  assert.ok(until(c, () => !hud.burial, 5) >= 0);
+  assert.deepEqual([kept.disabled, s.disabled, s.straw, events(c, 'decoy').length], [0, 0, 3, 0]);
+  assert.ok(open.disabled > 0);
+  // With no tower beside it to shelter, a lone scarecrow is passed over: the burial picks the towers it would have picked without it.
+  const lone = leader('moleking'), far = scarecrow(lone.c, lone.e.x + 1, lone.e.z);
+  lone.e.hp = lone.e.maxHp = 1e12; lone.e.frozen = 1e9;
+  const only = tower(lone.c, 'sling', lone.e.x - 6, lone.e.z);
+  assert.ok(until(lone.c, () => lone.hud.burial, 15) >= 0);
+  assert.deepEqual(lone.hud.burial.towerIds, [only.id]);
+  assert.equal(far.straw, 0);
+});
+
+test('짚 허수아비: fallen it neither shelters nor rattles; it stands after its restraw, at once when the hero comes within 2.2 m, and at the rally horn', () => {
+  const { c, e } = leader('boar');
+  e.hp = e.maxHp = 1e12; e.frozen = 1e9;
+  const { kept, s } = warded(c, e);
+  s.straw = 30;
+  assert.ok(until(c, () => kept.stunned > 0, 12) >= 0, 'the roar stuns the tower beside a fallen scarecrow');
+  assert.equal(events(c, 'decoy').length, 0);
+  // The rattle: nothing while it lies, every body in reach once it stands.
+  const mouse = spawn(c, 'mouse', 'N', 1, false, 20);
+  Object.assign(mouse, { hp: 1e9, maxHp: 1e9, shield: false, frozen: 1e9 });
+  Object.assign(s, { x: mouse.x + 1, z: mouse.z });
+  towerMemory(c, s).cooldown = 0; act(c);
+  assert.equal(events(c, 'pulse').filter(x => x.towerId === s.id).length, 0, 'a fallen scarecrow does not rattle');
+  assert.equal(mouse.hp, 1e9);
+  s.straw = 0; act(c);
+  assert.deepEqual(events(c, 'pulse').filter(x => x.towerId === s.id).map(x => x.kind), ['scarecrow']);
+  assert.ok(mouse.hp < 1e9, 'it rattles every animal in reach');
+  near(c.mob.get(mouse).markValue, towerMemory(c, s).base.scare);
+  // Standing up: by itself after its restraw, at once when the hero comes within HERO.wakeR m, and at the horn.
+  c.s.phase = 'wave'; c.events.length = 0;
+  Object.assign(c.s.hero, { x: s.x + HERO.wakeR + 0.5, z: s.z });
+  s.straw = 0.5;
+  for (let i = 0; i < 0.5 / DT - 1; i++) wake(c);
+  assert.ok(s.straw > 0 && s.straw <= DT + 1e-9);
+  wake(c);
+  assert.equal(s.straw, 0, 'up after its restraw');
+  s.straw = 9; wake(c);
+  assert.ok(s.straw > 8.9, 'the hero 2.7 m away does not stand it up');
+  c.s.hero.x = s.x + HERO.wakeR - 0.1; wake(c);
+  assert.equal(s.straw, 0, 'the hero within 2.2 m does');
+  assert.deepEqual(events(c, 'wake').filter(x => x.towerId === s.id).map(x => x.what), ['straw']);
+  for (const t of c.s.towers) t.stunned = 0;
+  s.straw = 9; kept.stunned = 3; c.events.length = 0;
+  startRally(c);
+  assert.deepEqual([s.straw, kept.stunned], [0, 0]);
+  assert.deepEqual(events(c, 'wake').map(x => [x.towerId, x.what]), [[kept.id, 'rally'], [s.id, 'straw']]);
+  assert.equal(events(c, 'rally')[0].woke, 1, 'the horn counts the stopped towers it woke, not the scarecrows');
+});
+
+test('큰 허수아비: it shelters three towers in 8.5 m, the leader it fooled takes 25% more for 4 s, and awakened it takes two stops before it falls', () => {
+  const { c, e } = leader('boar');
+  e.hp = e.maxHp = 1e12; e.frozen = 1e9;
+  const s = scarecrow(c, e.x, e.z + 3, 5, 'A');
+  const b = towerMemory(c, s).base;
+  assert.deepEqual([b.cover, b.guard, b.taunt], [3, 8.5, 0.25]);
+  const towers = [2, -2, 4, -6].map(dx => tower(c, 'sling', e.x + dx, e.z));
+  assert.ok(until(c, () => s.straw > 0, 12) >= 0);
+  assert.deepEqual(towers.map(t => t.stunned > 0), [false, false, false, true], 'the three nearest are sheltered, the fourth is not');
+  assert.deepEqual(events(c, 'decoy')[0].spared, towers.slice(0, 3).map(t => t.id));
+  const m = c.mob.get(e);
+  assert.deepEqual([m.markValue, m.mark], [b.taunt, WARD.tauntTime]);
+  // A higher mark already on it stays and keeps its longer time (marks never add).
+  m.markValue = 0.4; m.mark = 20; s.straw = 0;
+  for (const t of towers) t.stunned = 0;
+  assert.ok(until(c, () => s.straw > 0, 12) >= 0);
+  assert.ok(m.markValue === 0.4 && m.mark > WARD.tauntTime, m.markValue + ' for ' + m.mark + ' s');
+  // 짚 분신: from ★5 the first stop of every pair takes it standing (an ability cue with the charges left), the second fells it; ★8 lies 60%.
+  for (const [stars, refall] of [[5, 1], [8, 0.6]]) {
+    const { c: c2, e: e2 } = leader('boar');
+    e2.hp = e2.maxHp = 1e12; e2.frozen = 1e9;
+    const { kept, s: s2 } = warded(c2, e2, 5, 'A', stars);
+    const restraw = towerMemory(c2, s2).base.restraw;
+    assert.ok(until(c2, () => events(c2, 'ability').length, 12) >= 0);
+    assert.deepEqual(events(c2, 'ability').map(x => [x.id, x.left, x.spared]), [['strawTwin', 1, [kept.id]]]);
+    assert.deepEqual([s2.straw, kept.stunned, events(c2, 'decoy').length], [0, 0, 0], '★' + stars + ': the first stop takes it standing');
+    assert.ok(until(c2, () => s2.straw > 0, 12) >= 0);
+    near(s2.straw, restraw * refall);
+    assert.equal(kept.stunned, 0);
+  }
+});
+
+test('풍경 허수아비: its rattle wakes a stunned tower in its ring, digs a buried one out by `dig` s and blows the skunks\' clouds away; awakened, the woken fire faster', () => {
+  for (const stars of [0, 5]) {
+    const c = arena(9);
+    const s = scarecrow(c, 30, 30, 5, 'B', stars), b = towerMemory(c, s).base;
+    assert.deepEqual([b.ring, b.dig], [7, 3]);
+    const stunned = tower(c, 'sling', 34, 30), buried = tower(c, 'sling', 30, 36), deep = tower(c, 'sling', 26, 30), out = tower(c, 'sling', 30, 38);
+    Object.assign(stunned, { stunned: 4 }); Object.assign(buried, { disabled: 2.5 }); Object.assign(deep, { disabled: 8 }); Object.assign(out, { stunned: 4 });
+    c.fields.push({ kind: 'musk', owner: 99, x: 32, z: 32, r: 3, t: 6 }, { kind: 'musk', owner: 98, x: 40, z: 40, r: 3, t: 6 });
+    towerMemory(c, s).cooldown = 0; act(c);
+    assert.equal(events(c, 'pulse').filter(x => x.towerId === s.id && x.kind === 'chime').length, 1, 'it rings with no animal in reach');
+    assert.deepEqual([stunned.stunned, buried.disabled, deep.disabled, out.stunned], [0, 0, 8 - b.dig, 4]);
+    assert.deepEqual(events(c, 'wake').map(x => [x.towerId, x.what, x.by]), [[stunned.id, 'chime', s.id], [buried.id, 'chime', s.id]]);
+    assert.deepEqual(c.fields.map(f => f.owner), [98], 'the cloud inside the ring is gone, the far one stays');
+    assert.equal(events(c, 'muskClear').length, 1);
+    const haste = [stunned, buried].map(t => towerMemory(c, t)).map(m => m.haste > c.tick ? m.hasteMul : 1);
+    assert.deepEqual(haste, stars ? [1.25, 1.25] : [1, 1], '★' + stars);
+    // Nothing stopped and nothing in reach: it waits.
+    towerMemory(c, s).cooldown = 0; deep.disabled = 0; c.events.length = 0; act(c);
+    assert.equal(events(c, 'pulse').length, 0);
+  }
+});
+
+test('the todo names the scarecrow when the next wave brings a stopping leader and no standing scarecrow shelters a tower on its road', () => {
+  const c = arena(9);
+  Object.assign(c.s, { phase: 'build', unlocked: ['sling', 'scarecrow'] });
+  const line = '허수아비를 세우면 대장이 멈추게 할 초소를 지켜요';
+  const on = sampleRoute(c.paths.get('N'), 30, {});
+  const sling = tower(c, 'sling', on.x + 2, on.z);
+  const row = (pathId, enemies) => ({ pathId, air: false, enemies, traits: [], threats: [] });
+  const lines = (...preview) => { c.s.wave.preview = preview; c.todoLines = []; return todo(c); };
+  assert.ok(!lines(row('N', ['mouse'])).includes(line), 'no leader, no line');
+  assert.ok(lines(row('N', ['mouse', 'boar'])).includes(line));
+  assert.ok(!lines(row('W', ['boar'])).includes(line), 'a leader on a road no tower covers');
+  const s = scarecrow(c, sling.x + 2, sling.z);
+  assert.ok(!lines(row('N', ['boar'])).includes(line), 'a standing scarecrow shelters it');
+  s.straw = 5;
+  assert.ok(lines(row('N', ['boar'])).includes(line), 'a fallen one does not');
+  s.straw = 0; c.s.unlocked = ['sling'];
+  assert.ok(!lines(row('N', ['boar'])).includes(line), 'not before the scarecrow can be built');
 });

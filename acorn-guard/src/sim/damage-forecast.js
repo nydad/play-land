@@ -200,6 +200,9 @@ function volley(c,plot,family,b,bodies) {
       const stacks=Math.min(b.poisonMax,stings*(1+volleys)/2);
       sum+=damage(c,b,e,b.poison*stacks/b.rate,true);
     }
+  } else if (family==='scarecrow') {
+    // 3.4.0 the rattle (combat.js): every visible body in reach takes it, flyers too.
+    for (const e of targets) deal(e,b.dmg);
   } else if (groundPulse || b.pop) {
     const victims=groundPulse?targets:bodies;
     for (const e of victims) if (!e.flying && (groundPulse || dist2(e,first)<=(b.pop+e.size)**2)) deal(e,b.dmg);

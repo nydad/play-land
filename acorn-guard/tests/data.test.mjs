@@ -159,8 +159,9 @@ test('the dandelion and the scarecrow join TOWER_ORDER at the end with Korean te
   assert.equal(new Set(ids).size,ids.length);
   assert.deepEqual([TOWERS.dandelion.kind,TOWERS.dandelion.air,TOWERS.dandelion.baseCost],['attack',true,140]);
   assert.deepEqual([TOWERS.scarecrow.kind,TOWERS.scarecrow.support,TOWERS.scarecrow.air,TOWERS.scarecrow.baseCost],['support','guard',true,120]);
-  // The lead's decoy numbers: restraw 10/9 and cover 3 at Lv4/Lv5; guard and ring are not stretched by RANGE_SCALE.
-  assert.deepEqual(TOWERS.scarecrow.branches.A.levels.map(b=>[b.restraw,b.cover,b.guard]),[[10,3,7.5],[9,3,8.5]]);
+  // The lead's decoy numbers: restraw 10 and cover 3 at Lv4/Lv5, Lv5's restraw 12 after the standoff cap gate (roles.test); guard and
+  // ring are not stretched by RANGE_SCALE.
+  assert.deepEqual(TOWERS.scarecrow.branches.A.levels.map(b=>[b.restraw,b.cover,b.guard]),[[10,3,7.5],[12,3,8.5]]);
   assert.deepEqual(TOWERS.scarecrow.branches.B.levels.map(b=>[b.ring,b.dig]),[[6,2.5],[7,3]]);
   assert.deepEqual(TOWERS.dandelion.branches.B.levels.map(b=>b.ground),[1.5,2]);
   const ratios=family=>efficiencyTable(family).map(r=>Math.round(r.ratio*100)/100);

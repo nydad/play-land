@@ -3,6 +3,7 @@ import { AFFIXES, TILT, WANTED, classHp, omenArmor } from '../data/omens.js';
 import { omenFx } from './omen.js';
 import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT, LAST_STAND, ROAR } from '../data/constants.js';
 import { newId, dec, dist2, position, sampleRoute } from './world.js';
+import { ENDLESS_PAY } from '../data/endless-pay.js';
 
 // v3.1.7 the ant king's pheromone and the hedgehog king's curl read these numbers from the species' own ability rows (data/enemies.js).
 const PHER=ENEMIES.antking.ability, PHER_TIME=0.25, CURL=ENEMIES.hedgeking.ability;
@@ -21,9 +22,15 @@ export function darkened(c,t) {
   return false;
 }
 
-// 3.2.3 how much the endless forest has grown since its first wave (WAVE.growth a wave): the leaders' health follows it (ENDLESS) and a kill's
-// bounty follows it to the power ENDLESS.coinFollow (economy.baseBounty).
+// 3.2.3 how much the endless forest has grown since its first wave (WAVE.growth a wave): the leaders' health follows it in full (enemyHp).
 export const endlessGrowth = wave => Math.min(ENDLESS.maxMultiplier, WAVE.growth ** Math.min(400, Math.max(0, wave-ENDLESS.offset-1)));
+// 3.4.0 what a kill's bounty follows instead (economy.baseBounty; owner: "도토리 나오는양이 말도안되게 많이나와 몇억씩나와 120탄넘어가니까"):
+// the same growth for the first ENDLESS_PAY.knee waves after the first (exactly endlessGrowth there, so endless waves 1-31 pay as in 3.3.0),
+// then ENDLESS_PAY.follow of each further wave's growth. Health keeps the full growth, so a board that stops buying still falls behind.
+export const endlessPay = wave => {
+  const w=Math.min(400, Math.max(0, wave-ENDLESS.offset-1)), { knee, follow }=ENDLESS_PAY;
+  return Math.min(ENDLESS.maxMultiplier, WAVE.growth ** (Math.min(w, knee)+follow*Math.max(0, w-knee)));
+};
 export function waveHp(c,index,mod=c.waveById?.get(index)?.mod) {
   const endless = c.s.mode==='endless', exponent = endless ? index-ENDLESS.offset+ENDLESS.hpOffset : index-1;
   const swarm=mod==='swarm';

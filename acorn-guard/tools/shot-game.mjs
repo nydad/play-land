@@ -10,6 +10,16 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const output = join(root, 'tools', 'out');
 const url = 'http://localhost:5182';
 const compact = process.argv.includes('--compact-map');
+// 3.4.0 --endless[=scenes] [--size=WxH,...] [--out=dir]: the growing endless forest at its acceptance moments (k1, the hold at the end of 24, the 솔숲 opening
+// at 25 and its countdown, the moves at 31 and 55, the 꽃밭 opening at 49, the eight roads at 97), at 360x780 and 1280x720. It runs anywhere
+// (no resource monitor, no GPU slot): a Vite dev server in this process, Chromium from Playwright or AG_CHROMIUM.
+const endless = process.argv.find(a => a === '--endless' || a.startsWith('--endless='));
+if (endless) {
+  const sizes = process.argv.find(a => a.startsWith('--size='))?.slice(7).split(',').map(size => size.split('x').map(Number));
+  await endlessShots(endless.includes('=') ? endless.split('=')[1].split(',') : null,
+    process.argv.find(a => a.startsWith('--out='))?.slice(6) ?? join(output, 'endless'), sizes);
+  process.exit(0);
+}
 // Only one capture job may use this shared GPU. WMIC has been retired on some
 // Windows installations. CIM reads the same Win32_Process command lines and IDs.
 async function waitForCaptureSlot() {
@@ -634,4 +644,140 @@ export default { ...project, cacheDir: ${JSON.stringify(join(temp, 'cache'))}, s
     stopTree(server);
     await rm(temp, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
   }
+}
+
+// ---- 3.4.0 the endless forest's shots ----
+// Each scene: a save to resume (a 3.3.0 fixture, or the k37 one moved to the start of wave k), and what to do: play on at sim speed until a
+// forest event, then shots at so many seconds of game time after it (a frame clock, below), each after an optional camera look.
+async function endlessShots(only, out, sizes = [[360, 780], [1280, 720]]) {
+  const { createServer } = await import('vite');
+  const { readFile } = await import('node:fs/promises');
+  const fixture = async name => JSON.parse(await readFile(join(root, 'tests', '_fixtures', 'endless-330-' + name + '.json'), 'utf8'));
+  const { ENDLESS, DT } = await import('../src/data/constants.js');
+  const OFF = ENDLESS.offset;
+  const movedTo = (save, k) => {
+    const next = structuredClone(save), cp = next.checkpoints.wave;
+    Object.assign(cp.wave, { latest: OFF + k - 1, latestIndex: k - 2, next: OFF + k });
+    cp.waveStart = { called: false, bonus: 0 }; cp.skippedCountdown = 0;
+    cp.endless = { current: k - 1, wave: k - 1 }; next.run.endlessBest = Math.max(next.run.endlessBest, k - 1);
+    cp.tick += (k - 37) * 3600; cp.t = cp.tick * DT;
+    return next;
+  };
+  const k37 = await fixture('k37-start');
+  const scenes = [
+    { name: 'k1', save: await fixture('k1-build'), shots: [['k1', 2.5]] },
+    // [name, seconds after the event (the change itself plays once the card pick is done), a place for the camera to look at first]
+    { name: 'k24', save: await fixture('k24-countdown'), until: 'forestHold', shots: [['k24-hold', 1.2]],
+      then: { until: 'forestShift', shots: [['k25-shift', 0.7], ['k25-shift-late', 1.6], ['k25-countdown', 5, [7, -37]]] }, overview: 'k25-overview' },
+    { name: 'k31', save: movedTo(k37, 30), until: 'forestShift', shots: [['k31-move', 0.5], ['k31-after', 4.5, [-17, -21]]] },
+    { name: 'k49', save: movedTo(k37, 48), until: 'forestShift', shots: [['k49-open', 0.8], ['k49-after', 4.5, [-7, 18]]], overview: 'k49-overview' },
+    { name: 'k55', save: movedTo(k37, 54), until: 'forestShift', shots: [['k55-move', 0.6], ['k55-north', 6, [-15, -22]], ['k55-south', 10, [10, 10]]] },
+    { name: 'k97', save: movedTo(k37, 97), shots: [['k97', 2.5], ['k97-southeast', 6, [17, 18]]], overview: 'k97-overview' },
+  ].filter(scene => !only || only.includes(scene.name));
+  await mkdir(out, { recursive: true });
+  // --game=dir shoots another checkout (an exported 3.3.0, say) with this tool; the saves are 3.3.0 ones either way.
+  const game = process.argv.find(a => a.startsWith('--game='))?.slice(7) ?? root;
+  const server = await createServer({ root: game, logLevel: 'error', configFile: join(game, 'vite.config.js'),
+    server: { host: '127.0.0.1', port: 0, hmr: false, watch: null } });
+  await server.listen();
+  const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
+  const executablePath = process.env.AG_CHROMIUM || undefined;
+  const browser = await chromium.launch({ headless: true, ...(executablePath && { executablePath }),
+    args: process.platform === 'win32' ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']
+      : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const report = [];
+  try {
+    for (const [width, height] of sizes) for (const scene of scenes) {
+      const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+      const errors = [];
+      page.on('pageerror', e => errors.push(String(e)));
+      page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+      await page.addInitScript(raw => { try { localStorage.setItem('acorn-guard-endless-v1', raw); } catch {} }, JSON.stringify(scene.save));
+      // A frame clock: every presented frame is 1/60 s for the game, however long a software GL takes to draw it, so a shot "1.4 s into the
+      // change" is that far into the dig and the camera's look on any machine.
+      await page.addInitScript(() => {
+        const realNow = performance.now.bind(performance), next = requestAnimationFrame.bind(window);
+        let base = null, frames = 0, lastReal = -1;
+        performance.now = () => base === null ? realNow() : base + frames * 1000 / 60;
+        window.requestAnimationFrame = fn => next(real => {
+          base ??= realNow();
+          if (real !== lastReal) { lastReal = real; frames++; }
+          fn(base + frames * 1000 / 60);
+        });
+        window.shotClock = () => frames / 60;
+      });
+      const after = seconds => page.evaluate(() => window.shotClock()).then(from =>
+        page.waitForFunction(at => window.shotClock() >= at, from + seconds, { timeout: 600000, polling: 50 }));
+      await page.goto(origin + '/', { waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: /끝없는 숲 이어 하기/ }).click({ timeout: 60000 });
+      await page.waitForFunction(() => window.acornDock?.state()?.mode === 'endless', undefined, { timeout: 60000 });
+      // The briefing comes up a beat after the resume (later on a wide screen); start once it is there, or once the run is already going.
+      const go = page.getByRole('button', { name: '확인하고 시작' });
+      for (let i = 0; i < 100; i++) {
+        if (await go.isVisible().catch(() => false)) { await go.click(); break; }
+        if (i > 20 && await page.evaluate(() => window.acornDock.state().phase !== 'chapterIntro')) break;
+        await delay(100);
+      }
+      await page.waitForFunction(() => window.acornDock.state().phase !== 'chapterIntro', undefined, { timeout: 30000 });
+      const take = async name => {
+        const path = join(out, name + '-' + width + 'x' + height + '.png');
+        await page.screenshot({ path, timeout: 60000 });
+        const s = await page.evaluate(() => { const s = window.acornDock.state(); return { k: s.wave.next - 48, open: s.openPaths.join(','), phase: s.phase, nextIn: s.wave.nextIn }; });
+        report.push({ path, ...s });
+        console.log(path, JSON.stringify(s));
+      };
+      // Play on at sim speed until the forest event, handing every event to the view and the HUD as the game would. The saves' towers hold
+      // the waves; the player only keeps the run going (perk picks, readying, calling the next wave near the end of a countdown).
+      const until = type => page.evaluate(async type => {
+        const dock = window.acornDock, sim = dock.sim, view = dock.view, ui = dock.ui, s = sim.state;
+        dock.speed(0.05);
+        // The forest's change plays once no panel covers the field (view/forest.js), so a card pick that comes with it is taken too.
+        let seen = false;
+        for (let i = 0; i < 400000; i++) {
+          if (seen && s.phase !== 'perk') { sim.setMove(0, 0); dock.speed(1); return i; }
+          if (s.phase === 'perk') sim.cmd({ type: 'pickPerk', offerId: s.perks.offer.id, index: 0 });
+          else if (s.phase === 'build') sim.cmd({ type: 'ready' });
+          else if (s.phase === 'countdown' && s.wave.canCall && s.wave.nextIn !== null && s.wave.nextIn < 3) sim.cmd({ type: 'callWave' });
+          sim.step(1 / 60);
+          const events = sim.drainEvents();
+          if (events.length) { view.handle(events); ui.handle(events); }
+          if (events.some(e => e.type === type)) seen = true;
+        }
+        dock.speed(1);
+        throw new Error('no ' + type);
+      }, type);
+      const play = async step => {
+        if (step.until) await until(step.until);
+        let clock = 0;
+        for (const [name, at, look] of step.shots) {
+          if (look) {
+            await after(at - clock - 1.5);
+            await page.evaluate(([x, z]) => window.acornDock.view.look(x, z, 3), look);
+            await after(1.5);
+          } else await after(at - clock);
+          clock = at;
+          await take(name);
+        }
+      };
+      await after(0.8);
+      await play(scene);
+      if (scene.then) await play(scene.then);
+      if (scene.overview) {
+        const overview = page.getByRole('button', { name: '전체 보기', exact: true, pressed: false });
+        if (await overview.isVisible().catch(() => false)) {
+          await overview.click();
+          await after(2.2);
+          await take(scene.overview);
+        }
+      }
+      if (errors.length) throw new Error(scene.name + ': ' + errors.join('\n'));
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+  // One report per run, named for what it took, so a partial rerun does not overwrite an earlier one.
+  const tag = [only?.join('+'), sizes.length === 1 && sizes[0].join('x')].filter(Boolean).join('-');
+  await writeFile(join(out, 'endless-shots' + (tag ? '-' + tag : '') + '.json'), JSON.stringify(report, null, 2));
 }

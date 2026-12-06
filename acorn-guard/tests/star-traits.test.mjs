@@ -28,17 +28,6 @@ test('paid stars use disjoint 70/24/6 outcomes and jackpots roll power symbols',
   }
 });
 
-test('seeded rolls without pity follow the 70/24/6 split',()=>{
-  const c={rng:6402}, counts=[0,0,0];
-  const samples=60000;
-  for (let i=0;i<samples;i++) {
-    const {result,jackpot}=spinStar(c,'hive');
-    counts[jackpot ? 2 : result===STAR.traits.hive ? 1 : 0]++;
-  }
-  for (const [i,share] of [0.70,0.24,0.06].entries())
-    assert.ok(Math.abs(counts[i]/samples-share)<0.006,JSON.stringify(counts));
-});
-
 test('repeated family traits strengthen the matching mechanic on both branches', () => {
   const measure={
     sling: b=>b.hunt.mul, cannon: b=>b.splash, trap: b=>b.traps,

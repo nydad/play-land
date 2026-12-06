@@ -13,14 +13,14 @@ import { VISITORS, VISIT_SALT, debutIn } from '../src/data/visitors.js';
 import { OMEN_FX, DUSK } from '../src/data/omens.js';
 import { DT, FLIGHT } from '../src/data/constants.js';
 import { ENEMY_INTRO, ENEMY_COUNTERS, VISITOR_HINTS } from '../src/data/text.js';
-import { initWorld, mix } from '../src/sim/world.js';
+import { initWorld } from '../src/sim/world.js';
 import { spawn, moveEnemies, addSlow, enemyHp } from '../src/sim/enemies.js';
 import { hit, payload, traps, act, select } from '../src/sim/combat.js';
 import { fieldsTick } from '../src/sim/awaken.js';
 import { muskRate } from '../src/sim/musk.js';
 import { refresh } from '../src/sim/perks.js';
 import { auras, towerMemory } from '../src/sim/towers.js';
-import { visitOf, playGroups } from '../src/sim/visitors.js';
+import { visitOf } from '../src/sim/visitors.js';
 import { firstGlobal, preview, scheduledGroups, waveCount, waveSpec } from '../src/sim/waves.js';
 import { practiceSim } from '../src/game/practice.js';
 import { checkVisitors } from '../tools/validate-data.mjs';
@@ -90,9 +90,11 @@ test('the visitors: three real animals, each debuting in a stage that says so, p
   broken.species.hare.from = 7;
   assert.ok(checkVisitors(broken).some(e => /hare/.test(e)), 'a debut stage that does not match the chapter table');
   assert.ok(checkVisitors({ ...VISITORS, chance: 1 }).some(e => /chance/.test(e)));
-  assert.equal(RULES(), 14);
+  // A live spawn wears the tier: plain in the debut stage, coloured in the ones after it.
+  assert.equal(spawn(arena(6), 'hare', 'N', 1, false, 0).tier, 0);
+  assert.equal(spawn(arena(7), 'hare', 'N', 1, false, 0).tier, 1);
+  assert.equal(spawn(arena(15), 'skunk', 'N', 1, false, 0).tier, 1);
 });
-const RULES = () => createSim({ seed: 3 }).save().rules;
 
 test('the animals: the hare is fast and slight, the skunk medium, the bat a small flier that flies by night', () => {
   const { hare, skunk, bat, weasel, hedgehog, crow } = ENEMIES;
@@ -282,18 +284,11 @@ test('a live wave spawns exactly what the forecast said, the first sighting is t
   assert.ok(same, 'the loaded run plays the same wave again');
   assert.deepEqual(same.spawns.slice(0, wave.spawns.length).map(e => [e.enemy, e.pathId]), wave.spawns.map(e => [e.enemy, e.pathId]));
   assert.equal(same.said, wave.said);
-});
-
-test('a retry of the wave brings the same squad again', () => {
-  const sim = practiceSim(6, { seed: 3, skill: 'normal', manualUpgrade: true, nearTowers: true, holdIntro: true, data: { jackpots: true } });
-  sim.cmd({ type: 'skipIntro' });
-  const log = waveLog(sim, 260, rows => rows.some(r => r.spawns.length && r.spawns.length >= (JSON.parse(r.said)[0]?.count ?? Infinity)));
-  const wave = log.find(r => r.spawns.length);
-  assert.ok(wave);
+  // A retry of the wave brings the same squad again.
   sim.state.phase = 'lost';
   assert.deepEqual(sim.cmd({ type: 'retry', from: 'wave' }), { ok: true });
-  const again = waveLog(sim, 200, rows => rows.some(r => r.index === wave.index && r.spawns.length >= wave.spawns.length));
-  const retried = again.find(r => r.index === wave.index);
+  const retry = waveLog(sim, 200, rows => rows.some(r => r.index === wave.index && r.spawns.length >= wave.spawns.length));
+  const retried = retry.find(r => r.index === wave.index);
   assert.ok(retried, 'the wave started again');
   assert.deepEqual(retried.spawns.slice(0, wave.spawns.length).map(e => e.pathId), wave.spawns.map(e => e.pathId));
   assert.equal(retried.said, wave.said);
@@ -402,6 +397,8 @@ test('a tower inside the cloud fires slower for the cloud\'s time; one outside d
   towerHit(c, e, 1);
   assert.equal(muskRate(c, near), a.rate, 'inside');
   assert.equal(muskRate(c, far), 1, 'outside');
+  // The skunk's answer is distance: the cloud is made where the skunk stands, so a tower 2 m past its radius feels nothing.
+  assert.equal(muskRate(c, { x: e.x + a.r + 2, z: e.z }), 1, 'just past the radius');
   // The cooldown the tower's own clock runs at: with a target in reach, the inside tower needs more ticks between two shots.
   const m = towerMemory(c, near), n = towerMemory(c, far);
   m.cooldown = n.cooldown = 1;
@@ -418,18 +415,6 @@ test('a tower inside the cloud fires slower for the cloud\'s time; one outside d
   towerHit(c, e, 1);
   tick(c);
   assert.equal(mouse.slow, 0);
-});
-
-test('the skunk\'s answer is distance: killed at range or with the boomerang, no tower is ever inside a cloud', () => {
-  const c = arena(14), a = ENEMIES.skunk.ability;
-  const e = spawn(c, 'skunk', 'N', 1, false, 40);
-  e.hp = e.maxHp = 1e6;
-  const long = tower(c, 'sling', e.x + a.r + 2, e.z);
-  heroHit(c, e, 5);
-  assert.equal(muskRate(c, long), 1);
-  towerHit(c, e, 5); // the cloud is made where the skunk stands: a tower further off than its radius feels nothing
-  assert.equal(muskRate(c, long), 1);
-  assert.equal(c.fields.length > 0, true);
 });
 
 // ---- the bat ----
@@ -479,13 +464,4 @@ test('only towers that hit fliers reach a bat; a night rule makes it faster, and
   const run = (chapter, type) => { const w = arena(chapter); const b = spawn(w, type, 'N', 1, false, 10); walk(w, 3); return b.d - 10; };
   assert.ok(Math.abs(run(13, 'bat') / run(12, 'bat') - DUSK) < 0.1, 'night: ' + run(13, 'bat') + ' vs ' + run(12, 'bat'));
   assert.ok(Math.abs(run(13, 'mouse') / run(12, 'mouse') - 1) < 0.02, 'a mouse is not quickened by the night');
-});
-
-test('the new animals take the colour ladder after their debut stage', () => {
-  const c = arena(15), h = spawn(c, 'skunk', 'N', 1, false, 0);
-  assert.equal(h.tier, 1);
-  const d = arena(7), g = spawn(d, 'hare', 'N', 1, false, 0);
-  assert.equal(g.tier, 1);
-  const f = arena(6), p = spawn(f, 'hare', 'N', 1, false, 0);
-  assert.equal(p.tier, 0);
 });

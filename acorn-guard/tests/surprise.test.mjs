@@ -10,10 +10,11 @@ import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES, crownable, frostResistOf } from '../src/data/enemies.js';
 import { AFFIX, AFFIXES, AMBUSH, OMENS, OMEN_FX, SALT, STAGE_OMEN, SURPRISE_FROM, WANTED, affixesFor, omenOfStage } from '../src/data/omens.js';
 import { AUTHORED_STAGES, STORY_STAGES, setOf } from '../src/data/late.js';
-import { CRATE, DT, STATUS, WAVE } from '../src/data/constants.js';
+import { DT, WAVE } from '../src/data/constants.js';
 import { initWorld, mix } from '../src/sim/world.js';
 import { spawn, moveEnemies, reveal, enemyHp, addSlow } from '../src/sim/enemies.js';
-import { hit, payload } from '../src/sim/combat.js';
+import { act, hit, payload } from '../src/sim/combat.js';
+import { towerMemory } from '../src/sim/towers.js';
 import { baseBounty, cratePurse, deaths, leaks } from '../src/sim/economy.js';
 import { omenFx } from '../src/sim/omen.js';
 import { ambushAt, crownTags, planAmbush } from '../src/sim/surprise.js';
@@ -167,9 +168,17 @@ test('밤: a tower sees 10% less and the hero startles hidden animals twice as f
   assert.equal(revealed(CHAPTERS), true, 'seven and a half metres: inside the doubled circle');
   assert.equal(revealed(plain(stage)), false, 'and outside the ordinary one');
   assert.equal(OMEN_FX.night.range, 0.9);
-  // The sight line is cut where the tower acts (combat.js multiplies t.range for the tick): said in the source, so the two numbers cannot drift apart.
-  const combat = readFileSync(new URL('../src/sim/combat.js', import.meta.url), 'utf8');
-  assert.match(combat, /omenFx\(c\)\?\.range/);
+  // The sight line is cut where the tower acts: a sling sees a mouse at 95% of its reach on a calm stage, not at night, and its reach is whole after the tick.
+  const sees = chapters => {
+    const c = arena(stage, { chapters }), e = mob(c, 'mouse', { d: 5 });
+    const t = { id: c.nextId++, plotId: 'unit', type: 'sling', level: 1, stars: 0, branch: null, x: e.x + 12 * 0.95, z: e.z, range: 12, targetMode: 'first',
+      cheered: false, fireT: 0, buildT: 0, kills: 0, dmgDealt: 0, stunned: 0, disabled: 0, overdrive: 0, wakeDwell: 0, beams: [] };
+    c.s.towers.push(t); c.towerById.set(t.id, t);
+    towerMemory(c, t).cooldown = 0; act(c);
+    assert.equal(t.range, 12);
+    return t.targetId === e.id;
+  };
+  assert.deepEqual([sees(CHAPTERS), sees(plain(stage))], [false, true]);
 });
 
 test('풍년: kills pay 25% more and the animals (not a leader) have 10% more health', () => {
@@ -484,8 +493,10 @@ function firstAmbushRun(stage, chunk = 6) {
   throw Error('no ambush played');
 }
 
-test('the ambush is telegraphed four seconds ahead and then the burst leaves that burrow', () => {
-  const { log } = firstAmbushRun(12);
+test('the ambush is telegraphed four seconds ahead, the burst leaves that burrow, and a retry replays it: the same road, the same count, the same second', () => {
+  const stage = 12;
+  // One tick a step: with six-tick chunks the two runs' wave starts can sit at different phases of a chunk and read 0.1 s apart (the sim itself replays to the tick).
+  const { sim, log } = firstAmbushRun(stage, 1);
   const warn = log.find(e => e.type === 'ambushWarn'), burst = log.find(e => e.type === 'ambush'), spawns = log.filter(e => e.type === 'spawn' && e.origin === 'ambush');
   assert.ok(warn && burst && spawns.length >= 2);
   assert.equal(warn.pathId, burst.pathId);
@@ -495,13 +506,7 @@ test('the ambush is telegraphed four seconds ahead and then the burst leaves tha
   assert.ok(spawns.every(s => s.pathId === warn.pathId && s.at >= burst.at - 0.05), 'out of the named burrow, not before');
   assert.ok(spawns.length <= warn.count, 'the burst is a file of the bodies the warning names');
   assert.ok(warn.at >= 3, 'never in the first seconds of the wave');
-});
-
-test('a retry replays the same ambush: the same road, the same count, the same second', () => {
-  const stage = 12;
-  // One tick a step: with six-tick chunks the two runs' wave starts can sit at different phases of a chunk and read 0.1 s apart (the sim itself replays to the tick).
-  const { sim, log } = firstAmbushRun(stage, 1);
-  const wave = log.find(e => e.type === 'ambushWarn').wave;
+  const wave = warn.wave;
   const strip = rows => rows.filter(e => ['ambushWarn', 'ambush'].includes(e.type)).map(e => ({ type: e.type, wave: e.wave, pathId: e.pathId, count: e.count, enemy: e.enemy, at: e.at }));
   // The run played past the ambushed wave's start; lose it and play the wave again from its checkpoint.
   sim.state.phase = 'lost';
@@ -512,86 +517,58 @@ test('a retry replays the same ambush: the same road, the same count, the same s
   play(sim, 300, (e, s) => {
     if (e.type === 'waveStart') t0 = s.t;
     if (['ambushWarn', 'ambush'].includes(e.type) && t0 !== null) again.push({ ...e, at: +(s.t - t0).toFixed(2) });
+    return again.filter(x => x.wave === wave).length >= 2;
   }, 1);
   const first = strip(log).filter(e => e.wave === wave), second = strip(again).filter(e => e.wave === wave);
   assert.ok(first.length === 2 && second.length >= 2, 'both runs saw it');
   assert.deepEqual(second.slice(0, 2), first);
 });
 
-test('two sims of one seed play the same late stage event for event (the derived rolls draw nothing from the run stream)', () => {
+test('two sims of one seed play the same late stage event for event (the derived rolls draw nothing from the run stream), a real wanted crown among them', () => {
+  let wanted = null;
   const run = () => {
     const sim = practiceSim(10, { seed: 4, skill: 'normal', manualUpgrade: true, nearTowers: true, holdIntro: true, data: { jackpots: true } });
     sim.cmd({ type: 'skipIntro' });
     const rows = [];
-    play(sim, 90, e => { if (['spawn', 'ambushWarn', 'ambush', 'kill', 'leak', 'split'].includes(e.type)) rows.push(e.type + (e.affix ?? '') + (e.wanted ? 'w' : '') + (e.id ?? '') + (e.pathId ?? '')); });
+    play(sim, 90, (e, s) => {
+      if (['spawn', 'ambushWarn', 'ambush', 'kill', 'leak', 'split'].includes(e.type)) rows.push(e.type + (e.affix ?? '') + (e.wanted ? 'w' : '') + (e.id ?? '') + (e.pathId ?? ''));
+      if (!wanted && e.type === 'spawn' && e.wanted) wanted = { e, local: s.wave.latestIndex };
+    });
     return rows.join(',');
   };
   assert.equal(run(), run());
+  // A wanted body is a real spawned crown in a real late wave (wave 3 or 5), not a leader.
+  assert.ok(wanted, 'one appears');
+  assert.ok(wanted.e.elite && !wanted.e.boss);
+  assert.ok(WANTED.waves.includes(wanted.local + 1), 'in wave 3 or 5');
 });
+
+// ---- one new event per wave; 현상수배 ----
 
 // Never two new events in one wave (docs/CONTENT-3.2.md section 7): the ambush, the wanted ring and an affix crown never share a wave, and
 // the wanted crown wears no affix, so every surprise is one clear thing the player can read.
-test('an ambushed wave has no affix crown', () => {
-  const plan = [[0, 0], [1, 1], [2, 0], [0, 1]];
-  let ambushed = 0, quiet = 0;
-  for (let stage = SURPRISE_FROM; stage <= STORY_STAGES; stage++) for (let seed = 1; seed <= 25; seed++) {
-    const c = late(stage, seed * 17);
-    for (const { local, index } of waves(c)) {
-      const tags = crownTags(c, index, plan);
-      if (ambushAt(c, index)) { ambushed++; assert.ok(tags.every(t => t.affix === null && !t.wanted), 'stage ' + stage + ' wave ' + (local + 1)); }
-      else if (tags.some(t => t.affix)) quiet++;
-    }
-  }
-  assert.ok(ambushed > 100, 'there are ambushed waves to look at: ' + ambushed);
-  assert.ok(quiet > 100, 'and quiet waves still have affix crowns: ' + quiet);
-  late(12, 1);
-});
-
-test('a wave with a wanted crown has no affix crown at all (one new event per wave)', () => {
+test('a wanted elite is one planned crown of waves 3 and 5 of a late stage; an ambushed wave has no wanted or affix crown, a wanted wave no affix crown', () => {
   const plan = [[0, 0], [1, 1], [2, 0], [0, 1], [1, 0]];
-  let wantedWaves = 0, wouldWear = 0;
+  let seen = 0, ambushed = 0, quiet = 0, wouldWear = 0;
   for (let stage = SURPRISE_FROM; stage <= STORY_STAGES; stage++) for (let seed = 1; seed <= 25; seed++) {
-    const c = late(stage, seed * 29);
+    const c = late(stage, seed * 31);
     for (const { local, index, wave } of waves(c)) {
-      const tags = crownTags(c, index, plan), wanted = tags.filter(t => t.wanted);
-      if (!wanted.length) continue;
-      wantedWaves++;
-      assert.equal(wanted.length, 1);
-      assert.ok(tags.every(t => t.affix === null), 'stage ' + stage + ' wave ' + (local + 1) + ': no crown of a wanted wave wears an affix');
+      const at = 'stage ' + stage + ' wave ' + (local + 1), tags = crownTags(c, index, plan), wanted = tags.filter(t => t.wanted).length, ambush = ambushAt(c, index);
+      assert.deepEqual(tags, crownTags(c, index, plan), 'derived, so the same');
+      if (ambush) { ambushed++; assert.ok(tags.every(t => t.affix === null && !t.wanted), at + ': an ambushed wave has no crown event'); continue; }
+      if (!WANTED.waves.includes(local + 1)) { assert.equal(wanted, 0, at); if (tags.some(t => t.affix)) quiet++; continue; }
+      assert.equal(wanted, 1, at); seen++;
+      assert.ok(tags.every(t => t.affix === null), at + ': no crown of a wanted wave wears an affix');
       // Not vacuous: without the wanted ring the same hash would have dressed some of these crowns (the gate is what keeps them plain).
       plan.forEach(([gi, j]) => {
-        if (local > 0 && affixesFor(wave.groups[gi]?.enemy).length && mix(c.s.run.seed, index, SALT.affix + (gi * 512 + j) * 7) < AFFIX.share) wouldWear++;
+        if (affixesFor(wave.groups[gi]?.enemy).length && mix(c.s.run.seed, index, SALT.affix + (gi * 512 + j) * 7) < AFFIX.share) wouldWear++;
       });
     }
   }
-  assert.ok(wantedWaves > 100, 'wanted waves: ' + wantedWaves);
+  assert.ok(seen > 100, 'wanted waves: ' + seen);
+  assert.ok(ambushed > 100, 'there are ambushed waves to look at: ' + ambushed);
+  assert.ok(quiet > 100, 'and quiet waves still have affix crowns: ' + quiet);
   assert.ok(wouldWear > 50, 'crowns the affix roll would have taken: ' + wouldWear);
-  // And a quiet wave without a wanted crown still has them (the other test above counts those).
-  let dressed = 0;
-  for (let seed = 1; seed <= 25; seed++) {
-    const c = late(12, seed * 29);
-    for (const { local, index } of waves(c)) if (local > 0 && !WANTED.waves.includes(local + 1) && !ambushAt(c, index)) dressed += crownTags(c, index, plan).filter(t => t.affix).length;
-  }
-  assert.ok(dressed > 0, 'quiet waves keep their affix crowns: ' + dressed);
-  late(12, 1);
-});
-
-// ---- 현상수배 ----
-
-test('a wanted elite is one planned crown of waves 3 and 5 of a late stage, never in an ambushed wave', () => {
-  const plan = [[0, 0], [1, 1], [2, 0]];
-  let seen = 0;
-  for (let stage = SURPRISE_FROM; stage <= STORY_STAGES; stage++) for (let seed = 1; seed <= 25; seed++) {
-    const c = late(stage, seed * 31);
-    for (const { local, index } of waves(c)) {
-      const tags = crownTags(c, index, plan), wanted = tags.filter(t => t.wanted).length;
-      if (WANTED.waves.includes(local + 1) && !ambushAt(c, index)) { assert.equal(wanted, 1, 'stage ' + stage + ' wave ' + (local + 1)); seen++; }
-      else assert.equal(wanted, 0, 'stage ' + stage + ' wave ' + (local + 1));
-      if (ambushAt(c, index)) assert.equal(wanted, 0, 'never two events in one wave');
-      assert.deepEqual(tags, crownTags(c, index, plan), 'derived, so the same');
-    }
-  }
-  assert.ok(seen > 100);
   assert.deepEqual([...WANTED.waves], [3, 5]);
   assert.equal(crownTags(late(8, 3), 45, plan), null);
   late(12, 1);
@@ -626,18 +603,6 @@ test('a wanted elite felled before 75% of its road pays an acorn rain and readie
   b.rng = 12345;
   for (const x of [a, b]) { const w = mob(x, 'beetle', { elite: true, wanted: true }); w.hp = 0; x.deaths.push(w); x.events.length = 0; deaths(x); }
   assert.equal(a.events.find(x => x.type === 'wantedKill').amount, b.events.find(x => x.type === 'wantedKill').amount);
-});
-
-test('a wanted body is a real spawned crown in a real late wave', () => {
-  let wanted = null;
-  for (let seed = 1; seed < 12 && !wanted; seed++) {
-    const sim = practiceSim(10, { seed, skill: 'normal', manualUpgrade: true, nearTowers: true, holdIntro: true, data: { jackpots: true } });
-    sim.cmd({ type: 'skipIntro' });
-    play(sim, 200, (e, s) => { if (!wanted && e.type === 'spawn' && e.wanted) wanted = { e, wave: s.wave.latest, local: s.wave.latestIndex }; });
-  }
-  assert.ok(wanted, 'one appears');
-  assert.ok(wanted.e.elite && !wanted.e.boss);
-  assert.ok(WANTED.waves.includes(wanted.local + 1), 'in wave 3 or 5');
 });
 
 // ---- Saves, text and the rest ----

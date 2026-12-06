@@ -5,8 +5,7 @@ import { createSim } from '../src/sim/index.js';
 import { practiceSim } from '../src/game/practice.js';
 import { WAVES, frontShare, validFrontShare } from '../src/data/waves.js';
 import { ENEMIES } from '../src/data/enemies.js';
-import { ROAD_SHUFFLE, namesRoad } from '../src/data/roads.js';
-import { WAVE } from '../src/data/constants.js';
+import { namesRoad } from '../src/data/roads.js';
 import { STAGE_WAVES } from '../src/data/late.js';
 import { firstGlobal, groupCount, plannedGroups, scheduledGroups, surgeLane, waveSpec } from '../src/sim/waves.js';
 import { options } from '../src/sim/towers.js';
@@ -40,7 +39,7 @@ test('the shuffle is derived: the same seed and wave give the same roads in a fr
   }
 });
 
-test('about half of the waves of stages 4-20 keep the authored roads; stages 1-3 and the endless forest are never shuffled', () => {
+test('about half of the waves of stages 4-20 keep the authored roads; stages 1-3, the endless forest and a forest short of four roads are never shuffled', () => {
   let total = 0, changed = 0;
   const byStage = new Array(21).fill(0);
   for (const seed of SEEDS) for (let stage = 4; stage <= 20; stage++) for (let local = 0; local < STAGE_WAVES; local++) {
@@ -59,6 +58,13 @@ test('about half of the waves of stages 4-20 keep the authored roads; stages 1-3
   endless.s.chapter = 8;
   const w = waveSpec(endless, 60);
   assert.equal(w.swapped, undefined);
+  // shuffledWave itself: the endless forest, a stage before 4, a forest with fewer than four roads and no wave are left alone.
+  const c = late(10, 5), wave = WAVES[9][2];
+  assert.equal(shuffledWave(c, wave, { mode: 'endless', chapter: 10, seed: 5, index: 60, local: 2 }), wave);
+  assert.equal(shuffledWave(c, wave, { mode: 'story', chapter: 3, seed: 5, index: 20, local: 2 }), wave);
+  const sparse = { paths: new Map(COMPASS.slice(0, 2).map(id => [id, { id, chapter: 1, air: false }])) };
+  for (let seed = 1; seed < 30; seed++) assert.equal(shuffledWave(sparse, wave, { mode: 'story', chapter: 10, seed, index: 60, local: 2 }), wave);
+  assert.equal(shuffledWave(c, undefined, { chapter: 10, seed: 1, index: 1, local: 0 }), undefined);
 });
 
 test('a shuffled wave swaps one pair or two pairs of roads, never rotates, and keeps every group, its place and its numbers', () => {
@@ -244,15 +250,4 @@ test('the lane advice (a tower fit, an upgrade need) reads the wave on the field
   const next = plannedGroups(c, index), later = plannedGroups(c, index + 1);
   assert.equal(next, waveSpec(c, index).groups);
   assert.equal(later, WAVES[stage - 1][3].groups, 'a later wave is not told yet');
-});
-
-test('shuffledWave leaves a forest with fewer than four roads and every non-story mode alone', () => {
-  const c = late(10, 5);
-  const wave = WAVES[9][2];
-  assert.equal(shuffledWave(c, wave, { mode: 'endless', chapter: 10, seed: 5, index: 60, local: 2 }), wave);
-  assert.equal(shuffledWave(c, wave, { mode: 'story', chapter: 3, seed: 5, index: 20, local: 2 }), wave);
-  const sparse = { paths: new Map(COMPASS.slice(0, 2).map(id => [id, { id, chapter: 1, air: false }])) };
-  for (let seed = 1; seed < 30; seed++) assert.equal(shuffledWave(sparse, wave, { mode: 'story', chapter: 10, seed, index: 60, local: 2 }), wave);
-  assert.equal(shuffledWave(c, undefined, { chapter: 10, seed: 1, index: 1, local: 0 }), undefined);
-  assert.equal(WAVE.surgeFrom <= 10, true);
 });

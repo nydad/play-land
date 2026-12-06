@@ -15,7 +15,7 @@ import { TOWERS, TOWER_ORDER, ROLE_TAGS, levelCost, efficiencyTable, EFFICIENCY 
 import { COIN, CRATE, DT, FEVER, HERO, HONEY, LUCK, MATCHUP, PERK_RULE, SKILL_CHAPTER, SLOT, STATUS, THREAT, ULT, WAVE, feverKills } from '../src/data/constants.js';
 import { initWorld, routes, sampleRoute, coverage, random } from '../src/sim/world.js';
 import { spawn, moveEnemies } from '../src/sim/enemies.js';
-import { hit, payload, projectiles, startBarrage, barrage, act, startHoney, honeyPools } from '../src/sim/combat.js';
+import { hit, payload, projectiles, startBarrage, barrage, act, startHoney } from '../src/sim/combat.js';
 import { deaths, leaks, crates } from '../src/sim/economy.js';
 import { killFever } from '../src/sim/luck.js';
 import { refresh, perkCatalog } from '../src/sim/perks.js';
@@ -631,25 +631,6 @@ function envelopeAt(save,next) {
   return copy;
 }
 
-test('ladybugs skip a healthy crowd without scanning it and still tend the same eight wounded friends',()=>{
-  const c=arena(), bug=mob(c,'ladybug',10);
-  const healthy=Array.from({length:30},()=>mob(c,'snail',10)), hurt=Array.from({length:20},()=>mob(c,'snail',10));
-  for (const e of hurt) e.hp=e.maxHp/2;
-  moveEnemies(c);
-  assert.equal(hurt.filter(e=>e.hp>e.maxHp/2).length,STATUS.healNeighbours);
-  assert.ok(healthy.every(e=>e.hp===e.maxHp) && bug.hp===bug.maxHp);
-  // The first eight in enemy order are chosen (the main grid's order).
-  assert.ok(hurt.slice(0,STATUS.healNeighbours).every(e=>e.hp>e.maxHp/2));
-  // 2,200 healthy healers in one clump: nothing to heal, so a tick costs almost nothing.
-  const crowd=arena();
-  for (let i=0;i<2200;i++) mob(crowd,'ladybug',10);
-  moveEnemies(crowd);
-  const t0=process.hrtime.bigint();
-  for (let i=0;i<10;i++) moveEnemies(crowd);
-  const ms=Number(process.hrtime.bigint()-t0)/1e6/10;
-  assert.ok(ms<8,'healthy healer clump '+ms.toFixed(2)+' ms per tick');
-});
-
 test('§20.D D23 rules version 9 persists hero stage, honey cooldown, the champion plan and coin carry',()=>{
   assert.equal(RULES_VERSION,14);
   const save=createSim({seed:5}).save(), cp=save.checkpoints.wave;
@@ -662,16 +643,16 @@ test('§20.D D23 rules version 9 persists hero stage, honey cooldown, the champi
   assert.throws(()=>createSim({save:{...save,rules:8}}),/badSave/);
 });
 
+// (The cost of a healthy healer clump is tools/bench-frames.mjs's and docs/PERFORMANCE.md's, not a wall-clock assert here.)
 test('§20.D D24 a ladybug tends at most eight wounded neighbours',()=>{
-  const c=arena();
-  const bug=mob(c,'ladybug',10);
-  const friends=Array.from({length:20},()=>mob(c,'snail',10));
+  const c=arena(), bug=mob(c,'ladybug',10);
+  const healthy=Array.from({length:30},()=>mob(c,'snail',10)), friends=Array.from({length:20},()=>mob(c,'snail',10));
   for (const e of friends) e.hp=e.maxHp/2;
-  c.s.enemies.forEach(e=>{ c.grid.add(e); });
   moveEnemies(c);
-  const healed=friends.filter(e=>e.hp>e.maxHp/2).length;
-  assert.equal(healed,STATUS.healNeighbours);
-  assert.equal(bug.hp,bug.maxHp);
+  assert.equal(friends.filter(e=>e.hp>e.maxHp/2).length,STATUS.healNeighbours);
+  assert.ok(healthy.every(e=>e.hp===e.maxHp) && bug.hp===bug.maxHp,'a healthy crowd is passed over and the bug never heals itself');
+  // The first eight in enemy order are chosen (the main grid's order).
+  assert.ok(friends.slice(0,STATUS.healNeighbours).every(e=>e.hp>e.maxHp/2));
 });
 
 test('normal bot clears chapter 1 and drops honey at least once per wave',()=>{

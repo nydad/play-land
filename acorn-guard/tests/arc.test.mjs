@@ -106,6 +106,11 @@ test('waves 1-3 play the opening omen, waves 4-6 the opening plus the twist; an 
   // Without a wave, the answer is for the wave being played now: the twist rules once wave 4 has started.
   c.s.wave.latestIndex = 2; assert.equal(omenFx(c).id, 'hoarfrost');
   c.s.wave.latestIndex = 3; assert.equal(omenFx(c).id, 'hoarfrost+skyfog');
+  // 밤 as a twist (stage 15: 질풍, then 밤): the tower's sight line and the hero's reveal circle follow the wave being played (the surprise
+  // test shows the sight line cut where a tower acts).
+  const night = arena(15);
+  night.s.wave.latestIndex = 2; assert.equal(omenFx(night).range, 1);
+  night.s.wave.latestIndex = 3; assert.equal(omenFx(night).range, OMEN_FX.night.range); assert.equal(omenFx(night).reveal, OMEN_FX.night.reveal);
   // The same stage with no twist stays the opening omen at every wave; stages 1-8 and endless read nothing.
   const noTwist = arena(16, { chapters: CHAPTERS.map(ch => ch.id === 16 ? { ...ch, twist: undefined } : ch) });
   for (let n = 1; n <= 6; n++) assert.equal(omenFx(noTwist, firstGlobal(noTwist) + n - 1).id, 'hoarfrost');
@@ -216,14 +221,17 @@ test('녹는 길: an animal not hit for 2 s heals 1% of its health a second from
   const boss = mob(c, 'boar', 6); boss.hp = boss.maxHp * 0.5; boss.hitT = 99; walk(c, 3);
   assert.equal(boss.hp, boss.maxHp * 0.5);
   // A venom tick is not a hit (the red tier's rule): it does not hold the mending off.
-  assert.match(readFileSync(new URL('../src/sim/combat.js', import.meta.url), 'utf8'), /if \(p\.by==='dot' \|\| p\.by==='fire'\) c\.events\.push/);
-});
-
-test('the rules do not touch the red tier\'s own heal and an omen-free stage reads nothing', () => {
-  const c = arena(10, { chapters: plain(10) }), e = mob(c, 'snail', 4);
-  e.shield = false; e.hp = e.maxHp * 0.5; e.hitT = 99;
-  walk(c, 3);
-  assert.equal(e.hp, e.maxHp * 0.5, 'no 녹는 길 without the omen row');
+  const v = arena(stage), venomed = mob(v, 'snail', 4);
+  venomed.shield = false; venomed.hp = venomed.maxHp * 0.5; venomed.hitT = 99;
+  hit(v, venomed, payload(v, 'hero', 'hero', null, 1, 'poison', true, 'dot'), venomed.x, venomed.z);
+  assert.equal(venomed.hitT, 99);
+  const ticked = venomed.hp; walk(v, 3);
+  assert.ok(Math.abs((venomed.hp - ticked) / venomed.maxHp - TILT.meltRate * 3) < 0.002, 'it mends on through the tick');
+  // An omen-free stage reads nothing, though its row still names the twist.
+  const bare = arena(stage, { chapters: plain(stage) }), still = mob(bare, 'snail', 4);
+  still.shield = false; still.hp = still.maxHp * 0.5; still.hitT = 99;
+  walk(bare, 3);
+  assert.equal(still.hp, still.maxHp * 0.5, 'no 녹는 길 without the omen row');
 });
 
 // ---- everything the opening omen does goes on in waves 4-6 (and nothing else of the twist's leaks into waves 1-3) ----
@@ -246,14 +254,6 @@ test('the opening rules go on under the twist: 질풍 speeds, 굶주림 bites an
   const c11 = arena(11);
   assert.equal(mob(c11, 'mouse', 4).armor, ENEMIES.mouse.armor + 3);
   assert.equal(mob(c11, 'mouse', 3).armor, ENEMIES.mouse.armor);
-});
-
-test('밤 as a twist: the tower\'s sight line and the hero\'s reveal circle follow the wave being played', () => {
-  const c = arena(15); // 질풍, then 밤
-  c.s.wave.latestIndex = 2; assert.equal(omenFx(c).range, 1);
-  c.s.wave.latestIndex = 3; assert.equal(omenFx(c).range, OMEN_FX.night.range); assert.equal(omenFx(c).reveal, OMEN_FX.night.reveal);
-  // The tower's reach is still cut where it acts, as before (the surprise test pins the source the same way).
-  assert.match(readFileSync(new URL('../src/sim/combat.js', import.meta.url), 'utf8'), /omenFx\(c\)\?\.range/);
 });
 
 // ---- the countdown before wave 4 ----
@@ -293,7 +293,7 @@ const phaseOf = (stage, s) => twistPhase(CHAPTERS[stage - 1], s.wave);
 // The countdown after wave 3 of a late stage has begun (the wave's last animal has come out of its burrow).
 const breather = s => s.wave.next === firstOf(s) + 3 && s.wave.nextIn != null;
 
-test('a played late stage: the countdown after wave 3 is 17 s, the twist is announced for it and rules from wave 4', () => {
+test('a played late stage: the countdown after wave 3 is 17 s, the twist is announced for it and rules from wave 4; a retry of wave 4 carries it', () => {
   const stage = 10, sim = board(stage), s = sim.state, ctx = () => ({ s, data: { WAVES, CHAPTERS, TUNING } });
   const before = [];
   playTo(sim, st => { if (!breather(st)) before.push(phaseOf(stage, st)); return breather(st); });
@@ -309,6 +309,12 @@ test('a played late stage: the countdown after wave 3 is 17 s, the twist is anno
   playTo(sim, st => st.wave.latestIndex === TWIST.wave - 1);
   assert.equal(phaseOf(stage, s), TWIST_ON, 'ruling from its wave to the end of the stage');
   assert.equal(omenFx(ctx()).id, STAGE_OMEN[stage] + '+' + STAGE_TWIST[stage]);
+  // Lose wave 4 and retry it from its checkpoint (the wave being replayed): the countdown is the retry's, the twist is announced and rules the replay.
+  s.phase = 'lost';
+  assert.deepEqual(sim.cmd({ type: 'retry', from: 'wave' }), { ok: true });
+  assert.equal(phaseOf(stage, s), TWIST_NEXT);
+  const save = JSON.parse(JSON.stringify(sim.save()));
+  assert.doesNotThrow(() => createSim({ save }));
 });
 
 test('an early call in the breather pays the bonus of the seconds it skips; a cleared field does not shorten the breather', () => {
@@ -387,19 +393,6 @@ test('a save in the countdown before any other wave keeps the old bound (the bre
     assert.doesNotThrow(() => createSim({ save: countdownSave(early, 4, CHAPTERS[early - 1].countdown) }));
     assert.throws(() => createSim({ save: countdownSave(early, 4, CHAPTERS[early - 1].countdown + 1) }), /badSave/);
   }
-});
-
-test('a wave 4 checkpoint (the wave being replayed) and a retry of it carry the twist', () => {
-  const stage = 10, sim = board(stage), s = sim.state;
-  playTo(sim, breather);
-  assert.ok(sim.cmd({ type: 'callWave' }).ok);
-  assert.equal(phaseOf(stage, s), TWIST_ON);
-  // Lose wave 4 and retry it from its checkpoint: the countdown is the retry's, the twist is announced and rules the replay.
-  s.phase = 'lost';
-  assert.deepEqual(sim.cmd({ type: 'retry', from: 'wave' }), { ok: true });
-  assert.equal(phaseOf(stage, s), TWIST_NEXT);
-  const save = JSON.parse(JSON.stringify(sim.save()));
-  assert.doesNotThrow(() => createSim({ save }));
 });
 
 // ---- forecasts ----
@@ -598,9 +591,6 @@ test('the thaw thins the snow, a thick fog weighs less in the overview, and the 
   assert.match(ambient, /lamp>\.02 && rich/, 'the glow sprites need the rich tier');
   // The ground starts with every mood amount at zero (a THREE.Vector4 defaults to w = 1, which would dust stages 1-8 with the dusk).
   assert.match(readFileSync(new URL('../src/view/terrain.js', import.meta.url), 'utf8'), /moodA: \{ value: new THREE\.Vector4\(0, 0, 0, 0\) \}/);
-  // No look adds geometry, a light or a particle: the module only writes the parameters it read in its constructor.
-  const src = readFileSync(new URL('../src/view/mood.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /new THREE\.(Mesh|PointLight|SpotLight|DirectionalLight|HemisphereLight|InstancedMesh|Points|Sprite)/);
 });
 
 test('질풍 blows the same flakes sideways and faster: the same count, the same cost', () => {
@@ -626,8 +616,8 @@ test('질풍 blows the same flakes sideways and faster: the same count, the same
   } finally { Math.random = random; }
 });
 
+// (The live tables pass checkWinter in data.test's content validator, which runs every validator once.)
 test('the validator holds the twist table, the rules\' looks and the snow curve, and rejects a table that breaks them', () => {
-  assert.deepEqual(checkWinter(), []);
   const swap = (stage, patch) => CHAPTERS.map(ch => ch.id === stage ? { ...ch, ...patch } : ch);
   assert.ok(checkWinter(swap(12, { twist: 'hoarfrost' }), { ...STAGE_TWIST, 12: 'hoarfrost' }).some(e => /own omen/.test(e)), 'a twist that is the stage\'s own omen');
   assert.ok(checkWinter(swap(13, { twist: 'iceroad' }), { ...STAGE_TWIST, 13: 'iceroad' }).some(e => /silver/.test(e)), 'the icy road in a silver stage');

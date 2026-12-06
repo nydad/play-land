@@ -17,6 +17,7 @@ import { refresh } from '../src/sim/perks.js';
 import { towerMemory, wake } from '../src/sim/towers.js';
 import { DISABLE_LOOK, leaderLook, lookOf } from '../src/view/disable-looks.js';
 import { roadDots, ROAD_GAP, ROAD_MAX } from '../src/view/disable-marks.js';
+import { SHAKING_ABILITIES } from '../src/view/feel.js';
 import { makeBoss } from '../src/art/index.js';
 import { icon } from '../src/ui/icons.js';
 import { stunBoss, stunLine, towerWarning, towerDark } from '../src/ui/boss-hud.js';
@@ -55,6 +56,8 @@ const strike = (c, e, dmg, dtype = 'phys') => {
 };
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, a + ' ≠ ' + b);
 const events = (c, type) => c.events.filter(e => e.type === type);
+// The leader cast each of `names` (its bossAbility events; the sound and the view key on these names).
+const casts = (c, ...names) => { const cast = new Set(events(c, 'bossAbility').map(x => x.ability)); for (const name of names) assert.ok(cast.has(name), 'it casts ' + name); };
 const queued = (c, path, type) => { let n = 0; for (let g = c.waveById.get(1).reinforcements?.get(path)?.head; g; g = g.next) if (g.type === type) n += g.count; return n; };
 
 test('개미왕: squads of four every 7 s, ants near it run 25% faster and take 20% less, acid on the two nearest towers, a call at half health', () => {
@@ -91,6 +94,7 @@ test('개미왕: squads of four every 7 s, ants near it run 25% faster and take 
   assert.equal(events(c, 'queenCall').length, 1);
   strike(c, e, 1000, 'blast');
   assert.equal(queued(c, 'E', 'ant'), a.callCount, 'the call comes once');
+  casts(c, 'summon', 'acid', 'call');
 });
 
 test('서리 여우: it crouches on a frost mark and leaps 6 m, freezes the three nearest towers, and at half health two look-alikes join it', () => {
@@ -141,6 +145,7 @@ test('서리 여우: it crouches on a frost mark and leaps 6 m, freezes the thre
   assert.equal(leaks(c), false);
   assert.deepEqual([c.s.barn.hp, c.s.stats.leaks, events(c, 'decoyGone').length, c.s.bosses.length], [barn, leaksBefore, 1, 1]);
   assert.ok(!c.s.enemies.includes(twins[1]));
+  casts(c, 'crouch', 'blink', 'freeze', 'clone');
 });
 
 test('수리부엉이: a dark circle halves the reach of the towers inside it, it calls crows, and its night hunt takes it out of reach of everything that does not aim at the sky', () => {
@@ -202,6 +207,7 @@ test('수리부엉이: a dark circle halves the reach of the towers inside it, i
   assert.equal(select(c, c.s.hero, HERO.range, 'first', true, 0, only), e, 'and the hero can again');
   assert.ok(until(c, () => e.high === true, 25) >= 0, 'and comes round again');
   near(e.y <= FLIGHT.height * 1.9 + 1e-9 ? 1 : 0, 1);
+  casts(c, 'summon', 'dark', 'hunt');
 });
 
 test('고슴도치 대왕: it curls for 3 s at double pace (only lightning gets through), then thorns stop the three nearest towers 4 s; at half health 5 s and five towers', () => {
@@ -243,6 +249,7 @@ test('고슴도치 대왕: it curls for 3 s at double pace (only lightning gets 
   assert.ok(until(c, () => !m.curl, 8) >= 0);
   near((c.tick - start) * DT, a.curl2, 0.2);
   assert.equal(towers.filter(t => t.stunned > 0).length, a.thorns2);
+  casts(c, 'curl', 'thorns', 'rain');
 });
 
 test('a rig, an icon, the words and the disable colours exist for every new leader, and every ability they cast is something the view and the sound know', () => {
@@ -257,15 +264,12 @@ test('a rig, an icon, the words and the disable colours exist for every new lead
     assert.ok(ENEMY_INTRO[id] && ENEMY_COUNTERS[id]?.length && BOSS_GIMMICK[id](ENEMIES[id].ability).length > 20, id + ' words');
     assert.ok(lookOf(id, 'stun'), id + ' colour');
   }
-  // Each ability name the sim emits has a sound, and the shaking ones a ring.
-  const audio = readFileSync(new URL('../src/audio/index.js', import.meta.url), 'utf8'), feel = readFileSync(new URL('../src/view/feel.js', import.meta.url), 'utf8');
-  const emitted = new Set(readFileSync(new URL('../src/sim/enemies.js', import.meta.url), 'utf8').matchAll(/bossEvent\(c,e,'(\w+)'|stunMarked\(c,e,hud,a\.stun,'(\w+)'/g));
-  const names = [...emitted].map(m => m[1] ?? m[2]);
-  for (const name of ['acid', 'thorns', 'call', 'rain', 'clone', 'crouch', 'blink', 'freeze', 'dark', 'hunt', 'curl']) {
-    assert.ok(names.includes(name), 'the sim emits ' + name);
-    assert.ok(new RegExp('\\b' + name + ': ').test(audio.slice(audio.indexOf('const BOSS'), audio.indexOf('const STATUS'))), 'sound for ' + name);
-  }
-  for (const name of ['acid', 'thorns', 'call', 'rain', 'blink', 'freeze', 'hunt']) assert.ok(feel.includes("'" + name + "'"), 'shake for ' + name);
+  // Each ability they cast (the four tests above see the sim cast every one) has a sound (the audio's BOSS table is not exported: read as text,
+  // the one guard of it), the shaking ones a ring, and every phase line names one of them.
+  const audio = readFileSync(new URL('../src/audio/index.js', import.meta.url), 'utf8'), sounds = audio.slice(audio.indexOf('const BOSS'), audio.indexOf('const STATUS'));
+  const names = ['acid', 'thorns', 'call', 'rain', 'clone', 'crouch', 'blink', 'freeze', 'dark', 'hunt', 'curl'];
+  for (const name of names) assert.ok(new RegExp('\\b' + name + ': ').test(sounds), 'sound for ' + name);
+  for (const name of ['acid', 'thorns', 'call', 'rain', 'blink', 'freeze', 'hunt']) assert.ok(SHAKING_ABILITIES.has(name), 'shake for ' + name);
   assert.ok(Object.keys(BOSS_PHASE).every(k => names.includes(k)));
   // The toast of acid and thorns names what lands on which towers; the owl's circle warns before it falls.
   assert.ok(stunBoss('antking') && stunBoss('hedgeking') && !stunBoss('owl') && !stunBoss('frostfox'));
@@ -506,13 +510,9 @@ test('마지막 질주 and 대장의 함성 have their words, a sound, a colour 
   assert.equal(LEADER_RULES.standToast(2), '대장이 마지막 힘으로 달려요! 꿀단지로 막아요', 'the burning log opens at stage 3');
   assert.deepEqual([LEADER_RULES.brace, LEADER_RULES.run], ['준비!', '질주!']);
   assert.match(LEADER_RULES.briefing(), /12% 빨라져요.*30% 아래.*1초 멈췄다가 6초 동안 2\.2배/);
-  // The sim says brace and sprint, the sound and the view know them (and the state of the bar follows the HUD record, the one thing not sent as an event).
-  const audio = readFileSync(new URL('../src/audio/index.js', import.meta.url), 'utf8'), sim = readFileSync(new URL('../src/sim/enemies.js', import.meta.url), 'utf8');
-  const sounds = audio.slice(audio.indexOf('const BOSS'), audio.indexOf('const STATUS'));
-  for (const name of ['brace', 'sprint']) {
-    assert.ok(new RegExp("bossEvent\\(c,e,'" + name + "'").test(sim), 'the sim emits ' + name);
-    assert.ok(new RegExp('\\b' + name + ': ').test(sounds), 'sound for ' + name);
-  }
+  // The sim casts brace and sprint (the first 마지막 질주 test sees both), and the sound knows them (and the state of the bar follows the HUD record, the one thing not sent as an event).
+  const audio = readFileSync(new URL('../src/audio/index.js', import.meta.url), 'utf8'), sounds = audio.slice(audio.indexOf('const BOSS'), audio.indexOf('const STATUS'));
+  for (const name of ['brace', 'sprint']) assert.ok(new RegExp('\\b' + name + ': ').test(sounds), 'sound for ' + name);
   // Every leader draws in its own colour (view/disable-looks.js leaderLook): nothing a leader puts on the field is red or orange-red (hue 345-22 degrees).
   const hue = hex => {
     const [r, g, b] = [16, 8, 0].map(shift => ((hex >> shift) & 255) / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;

@@ -111,6 +111,8 @@ test('a minute of battle music varies in every voice and never loops', () => {
 });
 
 test('the first winter and each act have their own instrument colours, and the boss its own voices', () => {
+  // Every stage has a tempo the renderer knows.
+  for (let stage = 1; stage <= 20; stage++) assert.ok(bpmOf(stage) >= 100 && bpmOf(stage) <= 128, 'stage ' + stage + ' bpm ' + bpmOf(stage));
   const colours = new Map();
   for (const stage of [1, 4, 5, 8, 9, 12, 15, 18, 20]) {
     const r = renderMusic({ stage, mode: 'wave', seconds: 12 });
@@ -187,8 +189,4 @@ test('stopping the score silences it and a stopped score follows the mode withou
     assert.equal(timers, 0);
     assert.deepEqual(cleared, ['music']);
   } finally { globalThis.setInterval = realSet; globalThis.clearInterval = realClear; }
-});
-
-test('every stage has a tempo the renderer knows', () => {
-  for (let stage = 1; stage <= 20; stage++) assert.ok(bpmOf(stage) >= 100 && bpmOf(stage) <= 128);
 });

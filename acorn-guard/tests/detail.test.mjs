@@ -237,6 +237,9 @@ test('the day runs across a stage: its first wave is the scene as made, its last
   const loaded = fakeView();
   loaded.mood.update(rec(2, 5), 1 / 60);
   assert.equal(loaded.mood.out.dusk, 1);
+  // The mood publishes the existing rules' parameters next to the evening's; the lamp rule stays the omens' alone.
+  assert.deepEqual(Object.keys(loaded.mood.out).sort(), ['day', 'drift', 'dusk', 'fall', 'gold', 'lamp', 'rich']);
+  assert.equal(loaded.mood.out.lamp, 0, 'the lamp rule is the omens\' alone');
   // A snow stage's evening is a cold violet, not peach: the sun is bluer than the warm stage's.
   const cold = fakeView(), warm = fakeView();
   cold.mood.update(rec(6, 5), 1 / 60);
@@ -246,13 +249,6 @@ test('the day runs across a stage: its first wave is the scene as made, its last
   const phone = fakeView(true);
   phone.mood.update(rec(2, 5), 1 / 60);
   assert.ok(sun(phone).equals(sun(warm)));
-});
-
-test('the lamps glow stronger at dusk, and the existing rules\' parameters are the mood\'s own to publish', () => {
-  const v = fakeView();
-  v.mood.update(rec(2, 5), 1 / 60);
-  assert.deepEqual(Object.keys(v.mood.out).sort(), ['day', 'drift', 'dusk', 'fall', 'gold', 'lamp', 'rich']);
-  assert.equal(v.mood.out.lamp, 0, 'the lamp rule is the omens\' alone');
 });
 
 // ---- the leader's entrance and the stage's cues ----
@@ -288,7 +284,6 @@ test('the camera steps toward a leader\'s entrance and pushes in, then settles; 
   }
   assert.ok(far > 0.25 && far < 2.2, 'a small push: ' + far);
   assert.ok(near < 0.05, 'and it settles: ' + near);
-  assert.ok(kicked.camera.position.x > still.camera.position.x - 1e-3 || far > 0);
   const quiet = make(), unkicked = make();
   quiet.kick(10, -10, 0);
   quiet.update(state, 1 / 60, feel);

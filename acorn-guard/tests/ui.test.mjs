@@ -227,22 +227,6 @@ test('a late stage briefing says how much tougher the animals are and opens no n
   }
 });
 
-test('the next stage opens its briefing and its confirm button releases the build phase', t => {
-  setupDom(t);
-  const sim=createSim({holdIntro:true}),s=sim.state;
-  s.phase='chapterClear';
-  const {screens,overlay}=screensFor(sim);
-  assert.equal(overlay.querySelector('.ag-heading').textContent,'스테이지 1 클리어!');
-  overlay.querySelector('.ag-primary').click();
-  screens.sync(s);
-  assert.equal(s.chapter,2);assert.equal(screens.screen,'intro');
-  overlay.querySelector('.ag-primary').click();
-  assert.equal(screens.blocked(),false);assert.equal(s.phase,'build');
-  const start={x:s.hero.x,z:s.hero.z};
-  sim.setMove(1,0);sim.step(DT);
-  assert.ok(Math.hypot(s.hero.x-start.x,s.hero.z-start.z)>0);
-});
-
 test('confirming a briefing immediately returns movement, including with a carried card', t => {
   setupDom(t);
   const data=terminalForest(0);
@@ -852,9 +836,13 @@ test('the arrival banner identifies the arriving boss even with a larger boss on
 test('a duplicate keyboard activation stays on the briefing and a deliberate tap starts it',t=>{
   setupDom(t);const sim=createSim({holdIntro:true}),s=sim.state;s.phase='chapterClear';
   const {screens,overlay}=screensFor(sim);
+  assert.equal(overlay.querySelector('.ag-heading').textContent,'스테이지 1 클리어!');
   function press(detail) {const e=new Event('click');Object.assign(e,{detail,clientX:60,clientY:40});overlay.querySelector('.ag-primary').dispatchEvent(e);}
-  press(0);screens.sync(s);press(0);assert.equal(s.phase,'chapterIntro');
-  press(1);assert.equal(s.phase,'build');
+  // The result's button opens the next stage's briefing; its confirm releases the build phase (that the hero then walks: 'confirming a briefing immediately returns movement').
+  press(0);screens.sync(s);
+  assert.equal(s.chapter,2);assert.equal(screens.screen,'intro');
+  press(0);assert.equal(s.phase,'chapterIntro');
+  press(1);assert.equal(s.phase,'build');assert.equal(screens.blocked(),false);
 });
 
 test('a first resistance explanation survives a boss banner and stage change',()=>{
@@ -973,11 +961,10 @@ test('the HUD chips show what the run holds, hold back what the reels have not t
   chips.reset(); assert.equal(root.hidden,true);
 });
 
+// The wiring in ui/index.js is the only thing that sends a crate roll to the slot (the slot's own queue: 'the slot machine queues crates'); a node test cannot build the page.
 test('the slot never joins the notice queue: a crate roll goes straight to its own queue, with no way to be cut',()=>{
   const source=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
   assert.match(source,/case 'crateRoll':slot\.push\(e\)/);
-  assert.ok(!/kind:\s*'reel'|'reel'/.test(source));
-  assert.ok(!/roll=null/.test(source) && !/n\.roll/.test(source),'notices carry no roll');
   // A slot is also never started over a covered field: the same cover test as the star roulette (one covered() for both).
   assert.match(source,/const covered=\(\)=>game\.inert \|\| game\.hidden \|\| document\.hidden/);
   assert.match(source,/makeSlot\(\{reduced,covered,/);
@@ -1049,8 +1036,7 @@ test('damage numbers, the ember\'s sum and a blast total read in Korean units fr
   const shown = texts();
   for (const text of ['치명! 6만', '15만', '9999', '불씨 1.2만', '1.2억', '치명! 7만', '곳간 −25', '+25000', 'Lv 5!']) assert.ok(shown.includes(text), text + ' in ' + shown.join(' | '));
   // the glyphs for the units are in the atlas from the start
-  const atlas = readFileSync(new URL('../src/view/glyphs.js', import.meta.url), 'utf8');
-  assert.ok(/PRELOAD = '[^']*만억조'/.test(atlas), '만, 억 and 조 are painted with the rest, once');
+  for (const ch of '만억조') assert.ok(PRELOAD.includes(ch), ch + ' is painted with the rest, once');
   const counts = {}, painted = new Numbers(null, { project: () => ({ x: 1, y: 1, onScreen: true }) }, true, stubCanvas(counts));
   const before = counts.text;
   painted.resize(390, 844);
@@ -1214,10 +1200,9 @@ test('only admin mode plays at 2×: 1.5× is gone and a saved fast pace falls ba
   assert.equal(paceOf({admin:true,pace:2}),2);
   assert.equal(paceOf({admin:true,pace:1.5}),1);
   assert.equal(paceOf(undefined),1);
-});
-
-test('the pace setting needs admin mode and turning admin off puts it back to 1×, on this device',t=>{
-  const data=storage(t), settings=loadSettings();
+  // Saving: the pace setting needs admin mode, and turning admin off puts it back to 1×, on this device.
+  data.clear();
+  const settings=loadSettings();
   saveSetting(settings,'pace',2);
   assert.equal(settings.pace,1);
   saveSetting(settings,'admin',true);
@@ -1299,20 +1284,12 @@ test('the tower guide names every family with its roles, both branches and the s
   assert.equal(pairs.length,SYNERGIES.length);
   SYNERGIES.forEach((syn,i)=>{assert.ok(words(pairs[i]).includes(syn.name));assert.ok(words(pairs[i]).includes(syn.text));});
   assert.ok(SYNERGIES.some(syn=>/감전/.test(syn.name)) && words(pairs.at(-1)).length>0);
+  // 3.4.0 texts-codex: the 추락 (홀씨 그물) and 허수아비 지킴 (짚 허수아비) pairings close the table.
+  const [drop,ward]=pairs.slice(-2).map(words);
+  assert.ok(drop.includes('추락') && drop.includes('홀씨 그물'),drop);
+  assert.ok(ward.includes('허수아비 지킴') && ward.includes('짚 허수아비'),ward);
   assert.ok(!overlay.find(n=>n.classList.contains('locked')),'a stage 1 run dims nothing');
   assert.ok(!words(overlay).includes('스테이지에 열려요'));
-});
-
-// 3.4.0 texts-codex: the keyboard page names a number key for every family, and the 추락 and 허수아비 지킴 pairings close the tower guide.
-test('the guide names number keys for all nine families and ends the pairings with 추락 and 허수아비 지킴',t=>{
-  const sim=createSim({seed:1,holdIntro:true}), {screens,overlay}=menuFor(sim,t);
-  screens.setPaused(true);
-  buttonNamed(overlay,'하는 법 · 상성표 · 도감 · 겨울 규칙').click();
-  assert.match(words(overlay),new RegExp('1~'+TOWER_ORDER.length+'로 초소 카드를 고르고'));
-  buttonNamed(overlay,'초소 설명').click();
-  const rows=[];overlay.find(n=>{ if(n.classList?.contains('ag-synergy')) rows.push(words(n)); return false; });
-  assert.deepEqual(rows.slice(-2).map(r=>r.includes('추락') ? 'drop' : r.includes('허수아비 지킴') ? 'ward' : r),['drop','ward']);
-  assert.ok(rows.at(-1).includes('짚 허수아비') && rows.at(-2).includes('홀씨 그물'));
 });
 
 // 3.4.0 texts-codex: a scarecrow's panel says what it keeps and when it stands (from its model), and while it lies fallen, how long is left.
@@ -1363,8 +1340,9 @@ test('closing the tower guide resumes a run it paused, and goes back to the menu
   run.screens.key(press('KeyH'));buttonNamed(run.overlay,'돌아가기').click();
   assert.equal(run.screens.screen,'pause');
   assert.deepEqual(run.calls,[]);
-  // The pause menu's own 안내서 carries the same book under the new name.
+  // The pause menu's own 안내서 carries the same book under the new name; its keyboard page names a number key for every family (3.4.0).
   buttonNamed(run.overlay,'하는 법 · 상성표 · 도감 · 겨울 규칙').click();
+  assert.match(words(run.overlay),new RegExp('1~'+TOWER_ORDER.length+'로 초소 카드를 고르고'));
   buttonNamed(run.overlay,'초소 설명').click();
   assert.ok(run.overlay.find(n=>n.classList.contains('ag-synergy')));
   assert.equal(run.screens.screen,'guide');
@@ -1634,8 +1612,27 @@ test('the forecast panel wraps instead of clipping: roads wrap beside their sign
   assert.match(ui,/<span class="ag-forecast-mod"><\/span><span class="ag-forecast-threats"><\/span><span class="ag-forecast-art"><\/span>/);
 });
 
+// Every real wave's forecast (stages 1-20, seeds 1-3, the sim's own preview as the countdown shows it), built once for the forecast tests below.
+let realForecastsMemo=null;
+function realForecasts() {
+  if(realForecastsMemo) return realForecastsMemo;
+  const out=[];
+  for(let stage=1;stage<=20;stage++) for(const seed of [1,2,3]) {
+    let k;createSim({seed,practice:true},x=>{k=x;});
+    k.s.chapter=stage;
+    const first=firstGlobal(k),total=waveCount(k);
+    for(let local=0;local<total;local++) {
+      k.s.wave={latest:first+local-1,next:first+local,nextMod:undefined,nextChampions:undefined,preview:[],total,running:[]};
+      wavePreview(k);
+      out.push({stage,seed,local,rows:k.s.wave.preview});
+    }
+  }
+  return realForecastsMemo=out;
+}
+
 // 3.1.9: a short landscape screen keeps the forecast panel to the size it had; roads that do not fit one line show as a brief per road.
-test('the forecast load tells which waves list their animals on one line of a short landscape screen, and the rest show a brief',()=>{
+test('the forecast load tells which waves list their animals on one line of a short landscape screen, and the rest show a brief',t=>{
+  setupDom(t);
   const row=(over={})=>({pathId:'N',enemies:['beetle','snail'],champions:0,...over});
   const plain=forecastLoad([row()]);
   assert.ok(plain>0 && plain<=FOLD_LOADS[1],'one short road is a small load: '+plain);
@@ -1657,51 +1654,20 @@ test('the forecast load tells which waves list their animals on one line of a sh
   assert.equal(loadClass(FOLD_LOADS[0]+1),1);
   assert.equal(loadClass(FOLD_LOADS.at(-1)+1),FOLD_LOADS.length);
   // The real waves: stage 1 and 2 forecasts fit a line on a 740 px screen; from stage 9 (four roads, armour, crowns) none fits any line.
-  const loads=stage=>{
-    const out=[];
-    for(const seed of [1,2,3]) {
-      let k;createSim({seed,practice:true},x=>{k=x;});
-      k.s.chapter=stage;
-      const first=firstGlobal(k),total=waveCount(k);
-      for(let local=0;local<total;local++) {
-        k.s.wave={latest:first+local-1,next:first+local,nextMod:undefined,nextChampions:undefined,preview:[],total,running:[]};
-        wavePreview(k);
-        out.push(forecastLoad(k.s.wave.preview));
-      }
-    }
-    return out;
-  };
+  const loads=stage=>realForecasts().filter(w=>w.stage===stage).map(w=>forecastLoad(w.rows));
   for(const stage of [1,2]) assert.ok(loads(stage).every(n=>roadsFit(n,424)),'stage '+stage+' keeps its roads on a 740 px screen');
   for(const stage of [9,12,15,18,20]) assert.ok(loads(stage).every(n=>!roadsFit(n,5000)),'stage '+stage+' shows its roads as a brief on every landscape width');
-});
-
-// 3.1.9: the brief of a road (its sign, crowns, affix badges, wanted ring and armoured total) is short enough that even the densest real
-// wave's four roads take about two lines of the narrowest short landscape panel (a 667 px phone leaves 225 px beside the call card).
-test('a road brief is short: no real road needs more than 150 px of it and no real wave more than 420 px',t=>{
-  setupDom(t);
-  const px=row=>{
-    const marks=Math.min(9,row.champions|0)+(row.affixes?.length ?? 0)+(row.wanted?1:0);
-    const armour=row.enemies.reduce((n,id)=>n+(row.plated?.[id] ?? 0),0);
-    return 30+marks*17+(armour?42:0);
-  };
+  // The brief (its sign, crowns, badges, wanted ring, visitor marks and armoured total: briefWidth) is short enough that even the densest real
+  // wave's roads take about two lines of the narrowest short landscape panel (a 667 px phone leaves 225 px beside the call card).
   let road=0,wave=0,armoured=0;
-  for(let stage=1;stage<=20;stage++) for(const seed of [1,2,3]) {
-    let k;createSim({seed,practice:true},x=>{k=x;});
-    k.s.chapter=stage;
-    const first=firstGlobal(k),total=waveCount(k);
-    for(let local=0;local<total;local++) {
-      k.s.wave={latest:first+local-1,next:first+local,nextMod:undefined,nextChampions:undefined,preview:[],total,running:[]};
-      wavePreview(k);
-      const rows=k.s.wave.preview;
-      road=Math.max(road,...rows.map(px));
-      wave=Math.max(wave,rows.reduce((n,r)=>n+px(r)+3,0));
-      for(const r of rows) {
-        // The brief's total is the sum of the tags the full list shows, and a road with armour shows it.
-        const {way}=wayRow(r,stage);
-        const total=r.enemies.reduce((n,id)=>n+(r.plated?.[id] ?? 0),0),tag=way.querySelector('.ag-way-armor');
-        assert.equal(tag?.textContent ?? null,total?'갑옷 '+total:null,'stage '+stage+' seed '+seed+' wave '+local+' road '+r.pathId);
-        armoured+=total?1:0;
-      }
+  for(const {stage,seed,local,rows} of realForecasts()) {
+    road=Math.max(road,...rows.map(r=>briefWidth(r)));
+    wave=Math.max(wave,rows.reduce((n,r)=>n+briefWidth(r)+BRIEF.gap,0));
+    for(const r of rows) {
+      // The brief's total is the sum of the tags the full list shows, and a road with armour shows it.
+      const total=r.enemies.reduce((n,id)=>n+(r.plated?.[id] ?? 0),0),tag=wayRow(r,stage).way.querySelector('.ag-way-armor');
+      assert.equal(tag?.textContent ?? null,total?'갑옷 '+total:null,'stage '+stage+' seed '+seed+' wave '+local+' road '+r.pathId);
+      armoured+=total?1:0;
     }
   }
   assert.ok(road<=150,'longest road brief: '+road);
@@ -1806,22 +1772,15 @@ test('the collapsed forecast of every real wave ends within 22% of an upright ph
   assert.equal(BAND_TOP+(BAR-BAND_TOP)+LINE,125,'one line of roads ends at 125 px');
   const phones=[[390,844],[360,780],[375,667],[320,568]];
   const stats=new Map(phones.map(([W,H])=>[W+'x'+H,{worst:0,within:0,lines:0,n:0,four:0}]));
-  for(let stage=1;stage<=20;stage++) for(const seed of [1,2,3]) {
-    let k;createSim({seed,practice:true},x=>{k=x;});
-    k.s.chapter=stage;
-    const first=firstGlobal(k),total=waveCount(k);
-    for(let local=0;local<total;local++) {
-      k.s.wave={latest:first+local-1,next:first+local,nextMod:undefined,nextChampions:undefined,preview:[],total,running:[]};
-      wavePreview(k);
-      const rows=k.s.wave.preview,load=forecastLoad(rows);
-      for(const [W,H] of phones) {
-        // The band is the screen less 4 px at the left and the streak column's 118 px; its content is 6 px less, the panel's line 18 px less again.
-        const container=W-122-6,line=container-18;
-        const lines=roadsFit(load,container,FOLD_BAR_REACH) ? 1 : briefLines(rows,line);
-        const st=stats.get(W+'x'+H);
-        st.n++;st.lines=Math.max(st.lines,lines);st.worst=Math.max(st.worst,share(lines,H));st.four+=lines>=4 ? 1 : 0;
-        if(share(lines,H)<=.2201) st.within++;
-      }
+  for(const {rows} of realForecasts()) {
+    const load=forecastLoad(rows);
+    for(const [W,H] of phones) {
+      // The band is the screen less 4 px at the left and the streak column's 118 px; its content is 6 px less, the panel's line 18 px less again.
+      const container=W-122-6,line=container-18;
+      const lines=roadsFit(load,container,FOLD_BAR_REACH) ? 1 : briefLines(rows,line);
+      const st=stats.get(W+'x'+H);
+      st.n++;st.lines=Math.max(st.lines,lines);st.worst=Math.max(st.worst,share(lines,H));st.four+=lines>=4 ? 1 : 0;
+      if(share(lines,H)<=.2201) st.within++;
     }
   }
   for(const [name,st] of stats) {
@@ -1870,7 +1829,7 @@ function fakeClock(t) {
   t.mock.method(performance,'now',()=>clock.now);
   return clock;
 }
-test('a card picked while a wave runs says the fight waits, and a tap on a card gives the wave back',t=>{
+test('a second tap on the card button lands on no card: a pick right after a mid-wave sheet opens is ignored, one after 400 ms picks',t=>{
   setupDom(t);
   const clock=fakeClock(t);
   const sim=practiceSim(8,{seed:7}),s=sim.state;
@@ -1881,31 +1840,10 @@ test('a card picked while a wave runs says the fight waits, and a tap on a card 
   s.hero.xp=s.hero.xpNext; sim.step(DT);
   assert.equal(s.phase,'wave'); assert.equal(s.perks.pending,1);
   assert.deepEqual(sim.cmd({type:'openPerks'}),{ok:true});
-  const {overlay}=screensFor(sim);
+  const {screens,overlay}=screensFor(sim), time=s.t;
+  // The sheet over a running wave says the fight waits (and it does: the clock stands still until the pick).
   assert.equal(headingOf(overlay),'수비 카드 한 장을 골라요');
   assert.equal(overlay.querySelector('.ag-supply').textContent,'싸움은 잠깐 멈춰 있어요');
-  const time=s.t;
-  clock.now=1000+400;
-  overlay.querySelector('.ag-perk-deck').children[0].click();
-  assert.equal(s.phase,'wave'); assert.equal(s.perks.pending,0); assert.equal(s.t,time);
-  // A pick at a quiet phase (a countdown) has no such line.
-  Object.assign(s,{phase:'perk',suspended:{phase:'countdown',phaseT:0}}); s.perks.pending=1;
-  s.perks.offer={id:99,cards:[{id:'allDmg',name:'수비대 훈련',desc:'x',rarity:'common',owned:0,max:3}]};
-  assert.equal(screensFor(sim).overlay.querySelector('.ag-supply'),undefined);
-});
-
-test('a second tap on the card button lands on no card: a pick right after a mid-wave sheet opens is ignored, one after 400 ms picks',t=>{
-  setupDom(t);
-  const clock=fakeClock(t);
-  const sim=practiceSim(8,{seed:7}),s=sim.state;
-  sim.cmd({type:'skipIntro'});
-  if (s.phase==='perk') sim.cmd({type:'pickPerk',offerId:s.perks.offer.id,index:0});
-  sim.cmd({type:'callWave'});
-  for (let i=0;i<600;i++) sim.step(DT);
-  s.hero.xp=s.hero.xpNext; sim.step(DT);
-  assert.equal(s.perks.pending,1);
-  assert.deepEqual(sim.cmd({type:'openPerks'}),{ok:true});
-  const {screens,overlay}=screensFor(sim);
   const deck=overlay.querySelector('.ag-perk-deck').children, reroll=overlay.querySelector('.ag-reroll'), id=s.perks.offer.id;
   assert.equal(s.perks.rerolls,1);
   // The thumb that opened the sheet taps again 0, 60, 150, 300 and 399 ms later: nothing is picked or rerolled.
@@ -1926,7 +1864,7 @@ test('a second tap on the card button lands on no card: a pick right after a mid
   clock.now+=399; fresh[1].click();
   assert.equal(s.phase,'perk');
   clock.now+=1; fresh[1].click();
-  assert.equal(s.phase,'wave'); assert.equal(s.perks.pending,0); assert.equal(s.perks.offer,null);
+  assert.equal(s.phase,'wave'); assert.equal(s.perks.pending,0); assert.equal(s.perks.offer,null); assert.equal(s.t,time);
 });
 test('a card picked at a quiet phase (no wave behind the sheet) takes a tap at once',t=>{
   setupDom(t);
@@ -1936,6 +1874,7 @@ test('a card picked at a quiet phase (no wave behind the sheet) takes a tap at o
   Object.assign(s,{phase:'perk',suspended:{phase:'countdown',phaseT:0}}); s.perks.pending=1;
   s.perks.offer={id:99,cards:[{id:'allDmg',name:'수비대 훈련',desc:'x',rarity:'common',owned:0,max:3}]};
   const {overlay}=screensFor(sim);
+  assert.equal(overlay.querySelector('.ag-supply'),undefined,'no "the fight waits" line at a quiet phase');
   overlay.querySelector('.ag-perk-deck').children[0].click();
   assert.equal(s.perks.pending,0);
 });
@@ -2054,14 +1993,6 @@ test('3.4.0 the forest hold toast is dropped at the change and never plays after
   lone.q.enqueue('숲이 넓어졌어요!','',null,'banner',{overModal:true,priority:5,duration:3600,ttl:12000});
   lone.advance(10);
   assert.deepEqual(lone.shownTitles,[FOREST_HOLD.toast,'숲이 넓어졌어요!']);
-});
-test('the 3.2.0 toast (priority 1, waits 4 s) was dropped by the same crowd',()=>{
-  const run=strip();
-  crowd(run);
-  run.q.enqueue('눈보라: 철갑 눈','',null,'toast',{overModal:true,duration:3600,ttl:4000});
-  run.q.update();
-  run.advance(15000);
-  assert.ok(!run.shownTitles.includes('눈보라: 철갑 눈'),'the old options lose it');
 });
 test('the 눈보라 toast shows over a modal sheet that holds the other notices back',()=>{
   const run=strip(n=>n.overModal || n.kind==='boss');

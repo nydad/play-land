@@ -5,7 +5,13 @@ import {createSim} from '../src/sim/index.js';
 // Playtest 3.0.6: "초소 지어지는거 제한같은거 없도록". A site opens with the clearing that holds it and then takes any
 // tower; nothing counts per stage or per family.
 const OPEN_BY_STAGE=[12,19,21,23,23,23,23,23];
-test('every site of the first clearing accepts construction and forest sites that are still closed reject it',()=>{
+test('sites open by clearing: 12, 19, 21 and 23 from stage 1, 2, 3 and 4 and every one stays open after; an open site accepts construction, a closed one rejects it',()=>{
+  for(let stage=1;stage<=8;stage++){
+    const s=practiceSim(stage,{seed:1}).state;
+    assert.equal(s.plots.filter(p=>p.open).length,OPEN_BY_STAGE[stage-1],'stage '+stage);
+    assert.ok(s.plots.every(p=>p.open===(p.chapter<=stage)));
+  }
+  // Stage 1: every site of the first clearing takes a tower, the forest sites that are still closed refuse one.
   const sim=createSim({seed:1,nearTowers:true,manualUpgrade:true}), s=sim.state;
   sim.cmd({type:'skipIntro'});
   s.money=100000;
@@ -17,14 +23,6 @@ test('every site of the first clearing accepts construction and forest sites tha
   }
   assert.equal(s.towers.length,OPEN_BY_STAGE[0]);
   assert.deepEqual(s.plots.filter(p=>!p.open).map(p=>p.chapter).sort(),[2,2,2,2,2,2,2,3,3,4,4]);
-});
-
-test('sites open by clearing: 12, 19, 21 and 23 from stage 1, 2, 3 and 4 and every one stays open after',()=>{
-  for(let stage=1;stage<=8;stage++){
-    const s=practiceSim(stage,{seed:1}).state;
-    assert.equal(s.plots.filter(p=>p.open).length,OPEN_BY_STAGE[stage-1],'stage '+stage);
-    assert.ok(s.plots.every(p=>p.open===(p.chapter<=stage)));
-  }
 });
 
 for(const size of [24,30]) test('both '+size+'-site retry boards retain towers on retired or delayed sites',()=>{

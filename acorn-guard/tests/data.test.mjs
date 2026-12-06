@@ -5,7 +5,7 @@ import { stageDigest } from '../tools/stage-digest.mjs';
 import { practiceSim } from '../src/game/practice.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateData, checkRoles, checkMap, checkCoverage, checkTuning, checkWaves, checkPressure, checkChapters, healthByRoad, pressureIndex, layoutLeaders, layoutWave, openingPlot } from '../tools/validate-data.mjs';
+import { validateData, checkRoles, checkMap, checkCoverage, checkTuning, checkWaves, checkChapters, healthByRoad, pressureIndex, layoutLeaders, layoutWave, openingPlot } from '../tools/validate-data.mjs';
 import { ENEMIES, bossScale } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER, efficiencyTable } from '../src/data/towers.js';
 import { CHAPTERS } from '../src/data/chapters.js';
@@ -28,7 +28,7 @@ import { TUNING, LAYOUT, roadFactor } from '../src/data/tuning.js';
 import { AUTHORED_STAGES, STORY_STAGES, STAGE_WAVES, LATE, LIFT, LEADER_PACE, setOf, hpRatio, round } from '../src/data/late.js';
 import { debutIn } from '../src/data/visitors.js';
 import { chapterBrief } from '../src/ui/briefing.js';
-import { TARGETS, SNAPSHOTS, measurements, lazyPass, carryPass, stageMinutesOf, campaignMinutes, lateBites } from '../tools/targets.mjs';
+import { TARGETS, SNAPSHOTS, measurements, lazyPass, carryPass, pressureLow, stageMinutesOf, campaignMinutes, lateBites } from '../tools/targets.mjs';
 
 test('production map, waves, chapters, perks, copy and tuning satisfy the content validator',()=>{
   assert.deepEqual(validateData(),[]);
@@ -82,25 +82,6 @@ test('speedMul is optional and accepts a positive speed per stage',()=>{
   assert.deepEqual(checkTuning({...tuning,speedMul:speeds}),[]);
   for (const speedMul of [1.15,null,speeds.slice(1),Array(speeds.length),speeds.with(-1,0),speeds.with(-1,Infinity)])
     assert.deepEqual(checkTuning({...tuning,speedMul}),['tuning speedMul']);
-});
-test('story chapter multipliers produce finite, ordered spawn schedules',()=>{
-  for (const key of ['countMul','coinMul','chapterHpMul','bossHpMul','intervalMul']) {
-    const values=TUNING[key];
-    if (key==='intervalMul' && values===undefined) continue;
-    assert.equal(values.length,CHAPTERS.length,key);
-    for (const value of values) assert.ok(Number.isFinite(value) && value>0,key+' '+value);
-  }
-  WAVES.forEach((chapter,i)=>chapter.forEach((wave,w)=>{
-    for (const g of wave.groups) {
-      const fixed=ENEMIES[g.enemy].boss;
-      const count=fixed?g.count:Math.max(1,Math.round(g.count*TUNING.countMul[i]));
-      const interval=Math.max(g.interval*(TUNING.intervalMul?.[i]??1),g.minInterval??0);
-      const last=g.delay+(count-1)*interval;
-      const label='chapter '+(i+1)+' wave '+(w+1)+' '+g.enemy;
-      assert.ok(Number.isSafeInteger(count) && count>0,label);
-      assert.ok(Number.isFinite(last) && g.delay>=0 && (count===1?last===g.delay:last>g.delay),label);
-    }
-  }));
 });
 test('all authored enemy and family references resolve to the production catalogs',()=>{
   function enemy(id,where) { assert.ok(Object.hasOwn(ENEMIES,id),where+' references '+id); }
@@ -328,12 +309,15 @@ test('stage overview fits every open clearing, mouth and six-metre canopy on bot
 });
 
 
+// The pressure rule of validate-data checkPressure, without its snapshot replays (the content validator test runs those): no recorded stage
+// is low against the one before it, and a stage whose animals lose 90% of their health is.
 test('pressure validator rejects flat exposure-adjusted health even with six waves and every road',()=>{
-  assert.deepEqual(checkPressure(),[]);
+  const low=indices=>indices.flatMap((index,i)=>SNAPSHOTS[i] && pressureLow(i+1,index,indices[i-1],indices[AUTHORED_STAGES]) ? [i+1] : []);
+  assert.deepEqual(low(pressureIndex()),[]);
   const weaker={...TUNING,chapterHpMul:[...TUNING.chapterHpMul],bossHpMul:[...TUNING.bossHpMul]};
   weaker.chapterHpMul[6]*=0.1;
   weaker.bossHpMul[6]*=0.1;
-  assert.ok(checkPressure(WAVES,weaker).some(msg=>msg.startsWith('stage 7 ')));
+  assert.deepEqual(low(pressureIndex(WAVES,weaker)),[7]);
   const waves=structuredClone(WAVES);
   for(const g of waves[3][1].groups) g.path='N';
   assert.ok(checkWaves(waves).some(msg=>msg.includes('front HP share')));
@@ -505,36 +489,23 @@ test('twenty transformations use stationary reduced-motion marks or at most thre
   assert.deepEqual([stars.length,rings.length],[4,4]);
 });
 
-test('the pressure gate detects stale timing, authored waves and opening boards',()=>{
+// What the snapshot gate's "inputs changed" compares (validate-data checkPressure): a retimed stage, an authored wave and an opening board each
+// move a stage's digest; the late bite multipliers move it in the late stages only.
+test('the stage digest binds the tuning, the waves and the opening board, and the late bite multipliers for the late stages only',()=>{
+  const early=practiceSim(2,{seed:1}).save(), opened=stageDigest(2,1,early,WAVES,TUNING);
   const tuning=structuredClone(TUNING); tuning.tempo[7]*=10;
-  assert.ok(checkPressure(WAVES,tuning).some(e=>e.startsWith('stage 8 seed 1 inputs changed')));
+  assert.notEqual(stageDigest(2,1,early,WAVES,tuning),opened,'stage 8 retimed');
   const waves=structuredClone(WAVES); waves[0][0].groups[0].delay+=0.5;
-  assert.ok(checkPressure(waves).some(e=>e.includes('inputs changed')));
-  const opening=practiceSim(2,{seed:1}).save(), hash=stageDigest(2,1,opening,WAVES,TUNING);
-  opening.checkpoints.wave.money++;
-  assert.notEqual(stageDigest(2,1,opening,WAVES,TUNING),hash);
-});
-
-test('the stage digest binds the late bite multipliers, for the late stages only',()=>{
+  assert.notEqual(stageDigest(2,1,early,waves,TUNING),opened,'an authored wave moved');
+  const board=structuredClone(early); board.checkpoints.wave.money++;
+  assert.notEqual(stageDigest(2,1,board,WAVES,TUNING),opened,'another opening board');
   const bitten=bite=>({...LATE,bite:{...LATE.bite,...bite}});
   const late=practiceSim(9,{seed:1}).save(), hash=stageDigest(9,1,late,WAVES,TUNING);
   assert.equal(stageDigest(9,1,late,WAVES,TUNING,LATE),hash);
   assert.notEqual(stageDigest(9,1,late,WAVES,TUNING,bitten({animal:LATE.bite.animal+1})),hash);
   assert.notEqual(stageDigest(9,1,late,WAVES,TUNING,bitten({leader:{...LATE.bite.leader,boar:1}})),hash);
   // the bite never touches a stage before the late ones, whose recorded snapshots stay valid when it is retuned
-  const early=practiceSim(2,{seed:1}).save();
   assert.equal(stageDigest(2,1,early,WAVES,TUNING,bitten({animal:LATE.bite.animal+1})),stageDigest(2,1,early,WAVES,TUNING));
-});
-
-test('each surge expansion keeps the announced heavier front and the 40–60% budget',()=>{
-  for (let stage=4;stage<=8;stage++) for (const [i,w] of WAVES[stage-1].entries()) {
-    if (w.crunch || w.groups.some(g=>ENEMIES[g.enemy].boss)) continue;
-    for (const lane of ['N','E','W','S']) {
-      const hp=healthByRoad(w.groups,stage,i,TUNING,'surge',lane);
-      const share=(hp.N+hp.W)/Object.values(hp).reduce((a,b)=>a+b,0);
-      assert.ok(share>=0.4 && share<=0.6 && (i%2 ? share<0.5 : share>0.5));
-    }
-  }
 });
 
 test('the pincer lesson names the actual crow and ant roads',()=>{

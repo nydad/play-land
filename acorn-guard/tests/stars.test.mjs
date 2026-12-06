@@ -4,7 +4,6 @@ import { createSim } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { model } from '../src/sim/towers.js';
 import { starPool, starBonus, spinStar } from '../src/sim/luck.js';
-import { practiceSim } from '../src/game/practice.js';
 import { DT, LUCK, PAD, STAR, STATUS } from '../src/data/constants.js';
 import { random } from '../src/sim/world.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
@@ -157,24 +156,6 @@ test('legacy star strings retain their saved damage, rate, range, crit and refun
   assert.equal(starLine({ ...starBonus([]), range: 0.2, crit: 0.1 }, 2), '사거리 +20% · 치명타 +10%p · 돌려받기 2번');
 });
 
-test('v2.2 a refund pays part of that star\'s price back at once; the star still counts', () => {
-  let found = null;
-  for (let rng = 1; rng < 400 && !found; rng++) {
-    const { sim, roll } = firstSpin(rng);
-    if (roll.result === 'refund' && !roll.jackpot) found = { sim, roll };
-  }
-  assert.ok(found, 'no refund in 400 seeds');
-  const { sim, roll } = found, s = sim.state, [t] = s.towers;
-  const cost = starCost('cannon', 1), refund = Math.floor(cost * STAR.bonus.refund);
-  assert.equal(roll.amount, refund);
-  const invested = Array.from({ length: 5 }, (_, n) => levelCost('cannon', n + 1)).reduce((a, b) => a + b);
-  assert.equal(t.invested, invested + cost - refund);
-  assert.equal(s.money, 30000 - cost + refund);
-  const info = sim.towerInfo(t.id);
-  assert.deepEqual([info.starLevel, info.starLine, info.starCost], [1, '돌려받기 1번', starCost('cannon', 2)]);
-  assert.equal(info.sellValue, Math.floor(0.7 * t.invested));
-});
-
 test('v2.2 stars survive a save round-trip; bad star fields are refused; an older save without them still loads', () => {
   const sim = game({ stations: [['sling', 5, 'A'], ['fountain', 5, 'A']] });
   for (const i of [0, 0, 0, 1]) press(sim, i);
@@ -267,25 +248,6 @@ test('v2.2 a run that buys no star is untouched: refused presses and panel reads
   assert.ok(runs[1].state.towers.every(t => t.starUps.length === 0));
 });
 
-test('v2.2 bots: normal and good reach Lv5 and spend surplus acorns on a paid star', () => {
-  // A chapter 1 opening with a deep wallet: the bots build, level up and star their attackers.
-  const play = (skill, seconds) => {
-    const sim = practiceSim(1, { seed: 4, manualUpgrade: true }), s = sim.state, bot = createBot(sim, { skill, seed: 4 });
-    s.money = 60000;
-    let first = null;
-    for (let i = 0; i < 6 * seconds && s.phase !== 'lost' && !first; i++) {
-      bot.tick(1 / 6);
-      for (let k = 0; k < 10; k++) sim.step(1 / 60);
-      for (const e of sim.drainEvents()) if (e.type === 'starRoll' && e.star>0 && !first) first = { e, money: s.money };
-    }
-    return first;
-  };
-  for (const skill of ['normal', 'good']) {
-    const first = play(skill, 300);
-    assert.ok(first, skill + ' bought no star');
-  }
-});
-
 test('ordinary, refund, trait and jackpot grow the purchased tower and settle exactly one refund',()=>{
   for (const [family,metric] of [['sling','dmg'],['fountain','wetTime']]) {
     const seen=new Set();
@@ -299,6 +261,13 @@ test('ordinary, refund, trait and jackpot grow the purchased tower and settle ex
       assert.ok(roll.growth.after>roll.growth.before);
       assert.equal(sim.state.money,30000-roll.cost+roll.refund);
       assert.equal(roll.refund,roll.jackpot ? roll.cost : kind==='refund' ? Math.floor(roll.cost*0.6) : 0);
+      if (kind==='refund') {
+        // A refund pays part of that star's price back at once; the star still counts, and the tower sells for its share of what it now holds.
+        const [t]=sim.state.towers, info=sim.towerInfo(t.id);
+        assert.equal(roll.amount,roll.refund);
+        assert.equal(t.invested,Array.from({length:5},(_,n)=>levelCost(family,n+1)).reduce((a,b)=>a+b)+roll.cost-roll.refund);
+        assert.deepEqual([info.starLevel,info.starLine,info.starCost,info.sellValue],[1,'돌려받기 1번',starCost(family,2),Math.floor(0.7*t.invested)]);
+      }
       if (roll.effect) {
         assert.ok(roll.effect.after>roll.effect.before);
         assert.equal(roll.amount,STAR.bonus[roll.result]*(roll.jackpot ? 3 : 1));
@@ -391,16 +360,17 @@ test('legacy streaks migrate onto both matching tower checkpoints before an imme
 });
 
 test('all bot profiles spend a surplus on the sixth star at a full-grown tower',()=>{
-  for(const skill of ['normal','good','lazy']) {
-    const sim=game({stations:[['sling',5,'B',Array(5).fill('range')]]});
+  // And on the first paid star of a fresh Lv5 tower (v2.2: the bots spend surplus acorns on a paid star).
+  for(const ups of [[],Array(5).fill('range')]) for(const skill of ['normal','good','lazy']) {
+    const sim=game({stations:[['sling',5,'B',ups]]});
     const bot=createBot(sim,{skill,seed:4});
     visit(sim,0);
-    for(let i=0;i<5 && sim.state.towers[0].starUps.length===5;i++) {
+    for(let i=0;i<5 && sim.state.towers[0].starUps.length===ups.length;i++) {
       bot.tick(3);
       sim.step(DT);
     }
-    assert.equal(sim.state.towers[0].starUps.length,6,skill);
-    assert.ok(sim.drainEvents().some(e=>e.type==='starRoll' && e.star===6));
+    assert.equal(sim.state.towers[0].starUps.length,ups.length+1,skill+' star '+(ups.length+1));
+    assert.ok(sim.drainEvents().some(e=>e.type==='starRoll' && e.star===ups.length+1));
   }
 });
 

@@ -574,7 +574,7 @@ Review: `rvx-v12-design.md` in the session scratch. Decisions by the lead design
 - **D21 Opening clock**: spawning waits until control starts (skipped or not); first-kill gate 25 s, measured near the recommended plot.
 - **D22** "Burrow only" applies to scheduled arrivals; spawn events carry `origin` (`scheduled`, `summon`, `transform`, `event`).
 - **D23** RULES_VERSION bumps; `s.hero.stage`, `s.hero.honeyCd` and the champion plan are persisted and validated; the replay countdown freezes the honey cooldown like other timed effects (§13.21).
-- **D24 Performance**: add a 10×-density stress case with healer clusters to the self-check; ladybug healing scans are bounded (≤ 8 neighbours); p95 sim tick under 8 ms on this desktop.
+- **D24 Performance**: add a 10×-density stress case with healer clusters to the self-check; ladybug healing scans are bounded (≤ 8 neighbours); p95 sim tick under 8 ms on this desktop (measured by tools/bench-horde.mjs and docs/PERFORMANCE.md, not by a wall-clock test).
 
 
 ## 21. v2.0 difficulty, lane identity, luck and placement (2026-11-28, playtest: "난이도 너무 쉽지 않게", "대충 하면 못 깨는 느낌", "후반부는 운도 좋아야", "공격 타워마다 개성", "실력이 뛰어나면 깰 수는 있게", "배치와 강화 선택이 후반에 영향")

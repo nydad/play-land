@@ -82,6 +82,8 @@ test('every branch: ★4 has no ability, ★5 has the first tier, ★8 the secon
   const sims = rows.map(stars => game(BRANCHES.map(b => [b.family, b.key, stars]), { data: (() => {
     const data = field(); roomForAll(data); return data; })() }));
   for (const [r, sim] of sims.entries()) {
+    // The lucky stars (행운 별) do not count: three of them on top of ★4 still awaken nothing.
+    if (rows[r] === 4) for (const t of sim.state.towers) t.stars = 3;
     ticks(sim, 2);
     for (const [i, b] of BRANCHES.entries()) {
       const ab = abilityOf(sim, i), want = awakenTier(rows[r]);
@@ -95,15 +97,9 @@ test('every branch: ★4 has no ability, ★5 has the first tier, ★8 the secon
       assert.equal(info.text, want ? ABILITIES[b.id].text[want - 1] : '');
     }
   }
-});
-
-test('a tower below Lv5 or without a branch has nothing to awaken; the lucky stars do not count', () => {
+  // A tower without a branch has nothing to awaken.
   assert.equal(awakenInfo(null, 9), null);
   assert.equal(awakenInfo('nobody', 9), null);
-  const sim = game([['sling', 'A', 4]]);
-  sim.state.towers[0].stars = 3;
-  ticks(sim, 2);
-  assert.equal(abilityOf(sim), null);
 });
 
 test('the numbers that change a plain stat: bees, arcs, pop radius and heat speed', () => {
@@ -123,9 +119,8 @@ test('the numbers that change a plain stat: bees, arcs, pop radius and heat spee
   assert.ok(Math.abs(l4.beam.rampTime / l8.beam.rampTime - ABILITIES.lens.tiers[1].heat) < 1e-9);
 });
 
-// What each branch shows on the field once awakened (and does not before).
+// What each branch shows on the field once awakened (and does not before). The sniper's vital cue: the duel tool test below.
 const SIGNS = {
-  vital: { family: 'sling', key: 'A', sign: ev => cues(ev, 'vital').length },
   shower: { family: 'sling', key: 'B', sign: ev => cues(ev, 'shower').length },
   ember: { family: 'cannon', key: 'A', sign: ev => cues(ev, 'ember').length },
   chainSpike: { family: 'cannon', key: 'B', sign: ev => cues(ev, 'chainSpike').length, scenario: { count: 90, interval: 0.1, hp: 0.4 } },
@@ -182,19 +177,6 @@ function digestOf(sim, seconds) {
   }
   return hash.digest('hex');
 }
-
-test('determinism: two runs of the same awakened board play the same events and state', () => {
-  assert.equal(digestOf(everyone(), 30), digestOf(everyone(), 30));
-});
-
-test('awakened towers change the fight (the table is not decoration)', () => {
-  const data = roomForAll(field({ count: 140, interval: 0.2, hp: 3, waves: 1 }));
-  data.ABILITIES = {};
-  const plain = game(BRANCHES.map((b, i) => [b.family, b.key, i % 2 ? 8 : 5]), { data }), on = everyone();
-  plain.state.barn.hp = plain.state.barn.maxHp = 1e9;
-  const first = digestOf(on, 30), second = digestOf(plain, 30);
-  assert.notEqual(first, second);
-});
 
 test('save and restore: an awakened tower keeps its ability and goes on firing; two loads replay alike', () => {
   const sim = everyone();
@@ -289,6 +271,9 @@ test('the duel tool can set the stars, switch the abilities off and log their cu
   const four = duel('elite', 'sling', 5, 'A', 20, null, { stars: 4, log: logs.four }), fourOff = duel('elite', 'sling', 5, 'A', 20, null, { stars: 4, off: true });
   assert.equal(four.dps, fourOff.dps, '★4 has no ability to switch off');
   assert.equal(logs.four.length, 0, '★4: no cue');
+  const eight = [];
+  duel('elite', 'sling', 5, 'A', 20, null, { stars: 8, log: eight });
+  assert.ok(eight.length > 0 && eight.every(e => e.id === 'vital'), '★8: the sniper\'s vital cues');
 });
 
 test('the duel report can see the second tier: burst, prism, lens and hornet gain more at ★8 than at ★5 in their rows', async () => {

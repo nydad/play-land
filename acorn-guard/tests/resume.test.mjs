@@ -48,38 +48,18 @@ function play(sim,{seconds=400,until=()=>false}={}) {
   return trace;
 }
 
-test('이어가기 after a real star purchase keeps the wallet the purchase left, and a second load gives the same wallet and debt', () => {
-  const {sim,debt,wallet,save}=purchase();
-  assert.ok(debt>=100);
-  const a=load(save), b=load(save);
-  assert.equal(a.state.money,wallet,'the saved wallet loads untouched');
-  assert.equal(a.owed,debt);
-  assert.equal(b.state.money,a.state.money); assert.equal(b.owed,a.owed); assert.equal(b.income,a.income);
-  assert.ok(sim.state.money>=wallet,'and it is the wallet the player saw after buying');
-});
-
-test('the wallet rises from the first acorn collected, by the half the debt does not hold back', () => {
-  const {debt,save}=purchase({min:150,max:400});
-  const sim=load(save);
-  let first=null;
-  for (let i=0;i<120*60 && sim.owed>0;i++) {
-    const before=sim.state.money;
-    sim.step(DT); sim.drainEvents();
-    if (sim.state.money>before && first===null) first=i*DT;
-  }
-  assert.notEqual(first,null,'the wallet grew');
-  // 3.2.0 stood at 0 for 20-80 s here; the first kill of the replay now pays (3.2.3: the hero's boomerang kills a moment later than his pinecone did: 45.3 s).
-  assert.ok(first<50,'first growth at '+first);
-  assert.ok(sim.owed<debt);
-});
-
-test('every acorn collected during the debt pays all but min(debt, ceil(acorns/2))', () => {
-  const {save}=purchase({min:150,max:400});
-  const sim=load(save);
-  let checked=0;
-  for (let i=0;i<150*60 && checked<6;i++) {
+test('이어가기 after a real star purchase keeps the wallet the purchase left, then every acorn collected pays all but min(debt, ceil(acorns/2)), so the wallet rises from the first kill', () => {
+  const {sim:live,debt,wallet,save}=purchase({min:150,max:400});
+  assert.ok(live.state.money>=wallet,'the wallet the player saw after buying');
+  const sim=load(save), again=load(save);
+  assert.equal(sim.state.money,wallet,'the saved wallet loads untouched');
+  assert.equal(sim.owed,debt);
+  assert.deepEqual([again.state.money,again.owed,again.income],[sim.state.money,sim.owed,sim.income],'a second load gives the same wallet and debt');
+  let checked=0, first=null;
+  for (let i=0;i<150*60 && sim.owed>0 && (checked<6 || first===null);i++) {
     const money=sim.state.money, owed=sim.owed, income=sim.income;
     sim.step(DT); sim.drainEvents();
+    if (sim.state.money>money && first===null) first=i*DT;
     const gain=sim.income-income;
     if (!gain || !owed) continue;
     const held=Math.min(owed,Math.ceil(gain/2));
@@ -88,6 +68,10 @@ test('every acorn collected during the debt pays all but min(debt, ceil(acorns/2
     checked++;
   }
   assert.ok(checked>=3,'several acorns were checked');
+  assert.notEqual(first,null,'the wallet grew');
+  // 3.2.0 stood at 0 for 20-80 s here; the first kill of the replay now pays (3.2.3: the hero's boomerang kills a moment later than his pinecone did: 45.3 s).
+  assert.ok(first<50,'first growth at '+first);
+  assert.ok(sim.owed<debt);
 });
 
 test('past the repayment point the wallet is what the run without a reload holds at the same income', () => {
@@ -142,7 +126,9 @@ test('a retry after losing the wave starts at the saved wallet plus the retry gi
 
 test('the admin gift (3.2.1) is kept by a reload and hides nothing: the debt and the half rate are the same', () => {
   const {sim,debt,wallet}=purchase();
+  const live=sim.state.money;
   assert.equal(sim.cmd({type:'adminMoney'}).ok,true);
+  assert.equal(sim.state.money,live+ADMIN.money,'in the middle of the wave the gift lands at once');
   const loaded=load(sim.save());
   assert.equal(loaded.state.money,wallet+ADMIN.money);
   assert.equal(loaded.owed,debt,'3.2.0 paid the whole debt out of such a wallet and showed no note');

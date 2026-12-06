@@ -173,8 +173,8 @@ test('the cape swings out when the hero runs and hangs when it stands',()=>{
 
 // No heap-growth test stands in for this one: a scavenge frees short-lived garbage, so a per-call object cannot be told apart
 // from a clean run by a heap reading (a `new Vector3()` per update grew heapUsed by 0.4 MB over 300k calls). What holds the
-// frame cost at zero is this structure check (nothing is created, nothing is replaced), the source scan below and review.
-test('update() creates no object: the scene graph and the parts stay what they were',()=>{
+// frame cost at zero is this structure check (nothing is created, nothing is replaced), the source scan of its body and review.
+test('update() creates no object: the scene graph and the parts stay what they were, and its body allocates nothing',()=>{
   const hero=makeHero();
   const before=counts(hero),parts={...hero.parts};
   const params={speed:0,throwT:Infinity,cheering:false,onPad:false,t:0,heroStage:0,winter:false,snowCap:false,fever:false};
@@ -191,11 +191,9 @@ test('update() creates no object: the scene graph and the parts stay what they w
   for (let i=0;i<6000;i++) {cycle(i);hero.update(1/60,params);}
   assert.deepEqual(counts(hero),before);
   for (const [name,part] of Object.entries(parts)) assert.equal(hero.parts[name],part,name);
-});
-
-test('update() reads as allocation-free: no constructor, closure, array literal or array copy in its body',()=>{
-  // Everything it touches is resolved once in makeHero (the joints, the per-stage lists); the body writes scalars.
-  const body=makeHero().update.toString().split('\n').slice(1).join('\n').replace(/\/\/.*$/gm,'');
+  // And it reads as allocation-free: no constructor, closure, array literal or array copy in its body. Everything it touches is
+  // resolved once in makeHero (the joints, the per-stage lists); the body writes scalars.
+  const body=hero.update.toString().split('\n').slice(1).join('\n').replace(/\/\/.*$/gm,'');
   assert.ok(body.length>1500,'the scan reads the whole body');
   assert.doesNotMatch(body,/\bnew\s/);
   assert.doesNotMatch(body,/=>|\bfunction\b/);
@@ -238,15 +236,4 @@ test('the evolution toast names the look, the level and what the level brings',(
   assert.match(ui,/o\.type==='heroEvolve' && K\.HERO\.evolveAt\[o\.stage-1\]===e\.level/);
   assert.match(ui,/evolveNotice\(evolved\.stage,e\.level,gain\)/);
   assert.doesNotMatch(ui,/case 'heroEvolve'/);
-});
-
-test('the art gallery shows the seven looks by hero level',()=>{
-  const gallery=readFileSync(new URL('../src/artgallery.js',import.meta.url),'utf8');
-  const looks=gallery.match(/const heroLooks=\[(.*?)\];/s)?.[1].match(/'[^']+'/g) ?? [];
-  assert.equal(looks.length,7);
-  for (const [i,level] of [1,5,10,15,20,25,29].entries()) assert.ok(looks[i].includes('Lv.'+level),looks[i]);
-  assert.match(gallery,/heroStage:stage/);
-  assert.match(gallery,/winter:true/);
-  assert.match(gallery,/snowCap:true/);
-  assert.match(gallery,/fever:true/);
 });

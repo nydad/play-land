@@ -261,8 +261,18 @@ test('earned cards survive defeat and both retries without awarding a second car
   }
 });
 
-test('an early break presents its contacts and ends the rumble at the rendered endpoint at either pace',()=>{
+test('the log rumble lasts as long as the rendered roll at either pace: sixteen metres in full, or to an early break with its contacts',()=>{
   for(const speed of [1,2]) {
+    // The full roll: the rumble follows sixteen metres of playback.
+    let frames=0;
+    const full=new LogRollPlayback(log=>{if(log) frames++;});
+    full.start({id:1,d:16,end:0});
+    for(let i=0;i<120;i++) {
+      const d=16-i*speed*10/60;
+      full.frame(d>0 ? [{id:1,d}] : [],1/60,()=>{},()=>{});
+    }
+    assert.ok(Math.abs(frames/60-1.6/speed)<=1/60);
+    // An early break presents its contacts and ends the rumble at the rendered endpoint.
     const audio=[],impacts=[],player=new LogRollPlayback(log=>audio.push(!!log));
     player.start({id:4,d:16,end:0,length:16});
     player.queue({logId:4,contactD:13,id:1});
@@ -275,18 +285,5 @@ test('an early break presents its contacts and ends the rumble at the rendered e
     assert.ok(impacts[0][1]<=13 && impacts[0][1]>12);
     assert.equal(afterBreak,1);assert.equal(d,12);
     assert.ok(audio.indexOf(false)>0);assert.ok(!audio.slice(audio.indexOf(false)).includes(true));
-  }
-});
-
-test('the full log rumble follows sixteen metres of playback at both game speeds',()=>{
-  for (const pace of [1,2]) {
-    let frames=0;
-    const player=new LogRollPlayback(log=>{if(log) frames++;});
-    player.start({id:1,d:16,end:0});
-    for(let i=0;i<120;i++) {
-      const d=16-i*pace*10/60;
-      player.frame(d>0 ? [{id:1,d}] : [],1/60,()=>{},()=>{});
-    }
-    assert.ok(Math.abs(frames/60-1.6/pace)<=1/60);
   }
 });

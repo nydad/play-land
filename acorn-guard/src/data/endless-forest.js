@@ -109,6 +109,9 @@ const NEW_PLOTS = [
 ].map(([id, x, z, padX, padZ, from]) => Object.freeze({ id, chapter: 5, x, z, pad: Object.freeze([padX, padZ]), high: false, from }));
 // A site's opening wave: the story sites (no `from`) are open from wave 1.
 export const plotFrom = p => p.from ?? 1;
+// The sites that rest in some layout (above; validate-data's checkEndlessForest finds exactly these over seeds 1-50, waves up to 300). The bot
+// builds on every other site first.
+export const RESTING = Object.freeze(['G4', 'G5', 'R3', 'R5']);
 
 // Low brush (view only: the hero walks through it, so walkable ground and coverage do not change), [x, z, r]. Grove i stands in an epoch when
 // its ground is open and the epoch's roll says so (groveOn), so the brush reshuffles at every change.
@@ -166,6 +169,8 @@ export function changesAt(k) {
   const e = epochOf(k);
   return LOGICAL.some(r => r.opens === k || (r.opens < k && e >= r.first && (e - r.first) % 4 === 0));
 }
+// The kind of the change at wave k ('open' when a road opens, 'move' when only burrows move), or null. Seed-independent like changesAt.
+export const changeKind = k => !changesAt(k) ? null : LOGICAL.some(r => r.opens === k) ? 'open' : 'move';
 // What changes at wave k: { k, kind: 'open'|'move', moved: [ri…], opened: ri|null, from: [site…], to: [site…] } (from/to: the moved roads'
 // old and new sites; for an opening, `to` is the new road's site), or null.
 export function forestChange(seed, k) {

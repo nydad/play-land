@@ -12,6 +12,7 @@ import { enemyHp } from './enemies.js';
 import { groupCount, firstGlobal, plannedGroups } from './waves.js';
 import { threatsOf } from './roles.js';
 import { mergeAt, rankOpening, lengthInRange, measurePlacement } from './world.js';
+import { idleAt } from './forest.js';
 
 // A fixture's own ability table wins over the shipped one.
 const abilityTable=c=>c.data.ABILITIES ?? ABILITIES;
@@ -47,7 +48,8 @@ function forecastGroup(c,g,index) {
   rows.set(g,hp);
   return hp;
 }
-const refundFor=(t,p)=>Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
+// 3.4.0 쉬는 초소: a tower whose site reaches no open road of the endless forest now (sim/forest.js idleAt) sells for every acorn it took.
+const refundFor=(c,t,p)=>idleAt(c,p) ? t.invested+p.paid : Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
 const canSwap=(c,t)=>t && c.s.hero.swapTowerId===t.id && c.s.hero.padPlotId===t.plotId && t.level===1 && !starUps(t).length;
 const inBuildGrace=(c,t)=>t.level===1 && (t.buildT<PAD.buildGrace-1e-9 || canSwap(c,t));
 // v2.1: `reach` is the plot's range factor (HIGH_GROUND.range on high ground): attack range, trap reach
@@ -353,7 +355,7 @@ export function options(c,plotId) {
   const open = p?.open ? [...forecastNeeds(c),...forecastNeeds(c,['armored'])] : [];
   const s=c.s;
   if (p?.open) {
-    const key=s.chapter+'/'+s.wave.latestIndex+'/'+s.mode+'/'+c.revision+'/'+s.towers.map(t=>t.id+':'+t.level+(t.branch??'')+':'+t.range).join(',');
+    const key=s.chapter+'/'+s.wave.latestIndex+'/'+s.mode+'/'+c.revision+'/'+(c.forestK??'')+'/'+s.towers.map(t=>t.id+':'+t.level+(t.branch??'')+':'+t.range).join(',');
     if (c.fitCache?.key!==key) c.fitCache={key,rows:new Map()};
   }
   return TOWER_ORDER.map(family => {
@@ -439,7 +441,7 @@ export function padCommand(c,cmd) {
     return;
   }
   if (cmd.type === 'sell') {
-    const refund = refundFor(t,p);
+    const refund = refundFor(c,t,p);
     addMoney(c.s,refund); removeTower(c,p,t,refund); auras(c);
     c.s.hero.soldHere=true; return;
   }
@@ -661,7 +663,9 @@ export function info(c,id) {
     ...starInfo(c,t,p),
     armed:!inBuildGrace(c,t) && c.s.hero.padPlotId === p.id && c.s.hero.armT >= PAD.arm-1e-9,nextPreview,next,
     branchChoice:choice ? branchChoices(c,t,nextCost) : null,
-    sellValue:refundFor(t,p) };
+    sellValue:refundFor(c,t,p),
+    // 3.4.0: set (true) only while the site reaches no open road of the endless forest (the tray's 쉬는 초소 and 제값에 팔기).
+    ...(idleAt(c,p) && {idle:true}) };
   if (b.traps) row.traps=b.traps;
   if (b.beam) row.heatTime=b.beam.rampTime;
   return row;
@@ -850,7 +854,8 @@ function advise(c, all) {
 }
 // Raw HP still to come this chapter on each lane (story: the remaining waves at tuned counts).
 export function lanePressure(c) {
-  const s=c.s, key=s.chapter+'/'+s.wave.latestIndex+'/'+s.mode;
+  // 3.4.0: the endless forest's layout (c.forestK) names the roads the pressure is on.
+  const s=c.s, key=s.chapter+'/'+s.wave.latestIndex+'/'+s.mode+'/'+(c.forestK??'');
   if (c.pressureCache?.key===key) return c.pressureCache.map;
   const map=new Map(), ch=s.chapter-1;
   if (s.mode==='story') {

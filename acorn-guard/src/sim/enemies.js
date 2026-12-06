@@ -218,7 +218,13 @@ export function thresholds(c,e) {
 }
 // 개미왕 at half health: every open burrow sends `callCount` ants (the whole stage's mouths, not only its own).
 function queenCall(c,e,a) {
-  const roads=groundRoads(c);
+  let roads=groundRoads(c);
+  // 3.4.0: in the grown endless forest (up to eight roads) the call reaches its own road and the next three open ones after it, in the forest's
+  // order, so eight burrows do not pour out twice the ants the four-road forest was tuned for. Four roads or fewer: every one, as before.
+  if (c.s.mode==='endless' && roads.length>4) {
+    const at=Math.max(0,roads.indexOf(e.pathId));
+    roads=[0,1,2,3].map(i=>roads[(at+i)%roads.length]);
+  }
   bossEvent(c,e,'call',0);
   for (const pathId of roads) queueReinforcements(c,e.wave,a.call,pathId,a.callCount);
   c.emit('queenCall',{by:e.id,enemy:a.call,count:a.callCount,pathIds:roads});

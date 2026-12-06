@@ -1,4 +1,6 @@
 import { OMEN_FX, TWIST, TWIST_AT, joinedFx, twistRules } from '../data/omens.js';
+import { ENDLESS } from '../data/constants.js';
+import { ENDLESS_MAP, FOREST, changeKind } from '../data/endless-forest.js';
 
 // The 겨울 징조 (data/omens.js) of the stage being played: one frozen row of multipliers, or null (stages 1-8, endless, a test forest whose
 // chapters name none). It is read from the chapter table on every call, so nothing is stored or saved and a reload or a retry
@@ -36,6 +38,10 @@ export function omenFx(c, wave) {
 // story stage that has a twist. A checkpoint's validator asks the same with the stage and the wave it names.
 export function countdownBefore(c, chapter, next, mode = c.s.mode) {
   const ch = c.data.CHAPTERS[chapter - 1], base = ch.countdown;
+  // 3.4.0: before a wave that changes the endless forest (its own board only), a breather to look at the new map: FOREST.breather.move, or .open
+  // when a road opens. The field has cleared by then (sim/forest.js), so the clear-the-field trim leaves it alone like the twist's.
+  const forest = mode === 'endless' && c.data.MAP === ENDLESS_MAP && next != null ? changeKind(next - ENDLESS.offset) : null;
+  if (forest) return base + FOREST.breather[forest];
   if (mode !== 'story' || !ch.omen || !ch.twist || !c.data.WAVES || next == null) return base;
   return base + (next - firstOf(c.data.WAVES, chapter) === TWIST_AT ? TWIST.breather : 0);
 }

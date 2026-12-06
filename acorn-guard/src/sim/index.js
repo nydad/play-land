@@ -1,4 +1,5 @@
 import { MAP } from '../data/map.js';
+import { ENDLESS_MAP } from '../data/endless-forest.js';
 import { WAVES } from '../data/waves.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { PERKS } from '../data/perks.js';
@@ -14,6 +15,8 @@ import { fieldsTick } from './awaken.js';
 import { deaths, leaks, coins, crates, crateInterval } from './economy.js';
 import { moveEnemies, abilities, reveal } from './enemies.js';
 import { chapterStats, chapter, nextChapter, finishIntro, startWave, spawner, complete, finishVictory, callState } from './waves.js';
+import { countdownBefore } from './omen.js';
+import { holdTimedOut, pendingShift, shiftForest } from './forest.js';
 import { todo } from './todo.js';
 import { tickFever, noBuffs } from './luck.js';
 export { RULES_VERSION };
@@ -148,6 +151,13 @@ function tick(c) {
     if (s.wave.running.length) s.wave.nextIn=null;
     else s.wave.nextIn??=c.data.CHAPTERS[s.chapter-1].countdown;
   }
+  // 3.4.0: the endless forest's change waits for a clear field (forest.js holdForest), but not for ever: FOREST.maxWait s after the last spawn it
+  // happens with animals still out (a closed burrow's route stays, so they walk on), and the countdown runs with its breather.
+  if (holdTimedOut(c)) {
+    const k=pendingShift(c);
+    if (k) { shiftForest(c,k); s.wave.nextIn=countdownBefore(c,s.chapter,s.wave.next); }
+    else c.forestHoldAt=null;
+  }
   if (c.deferOpeningOffer && (s.phase==='countdown' || s.phase==='chapterClear' || s.phase==='build')) c.deferOpeningOffer=false;
   levels(c);
   previewLog(c);
@@ -168,8 +178,12 @@ function seedFor(seed) {
 // counts as a helped one (assisted), as a run lowered to easy by the difficulty command does.
 export function createSim({seed=1,runId,mode='story',difficulty:level='normal',practice=false,save=null,data=null,manualUpgrade=false,holdIntro=false,nearTowers=false,autoBuild=false}={}, preparePractice) {
   if (runId!==undefined && !validRunId(runId)) throw Error('badSave');
+  // 3.4.0: the endless forest plays on its own board (data/endless-forest.js), so the board is picked before a save is read: by the save's own mode
+  // (game/save.js hands no mode in), else by `mode`. A test's injected map wins.
+  const runMode=save ? save?.checkpoints?.wave?.mode ?? save?.checkpoints?.chapter?.mode : mode;
+  const board=runMode==='endless' && !data?.MAP ? ENDLESS_MAP : MAP;
   const c={
-    data:{MAP,WAVES,CHAPTERS,PERKS,TUNING,...data},events:[],cp:{wave:null,chapter:null},acc:0,tick:0,chapterTick:0,
+    data:{MAP:board,WAVES,CHAPTERS,PERKS,TUNING,...data},events:[],cp:{wave:null,chapter:null},acc:0,tick:0,chapterTick:0,
     mx:0,mz:0,heroCooldown:0,rng:seedFor(seed),nextId:1,revision:0,commands:0,resistSeen:{},seen:new Set(),cast:null,savedOffer:null,padId:null,deaths:[],
     feverGrace:0,rain:null,skippedCountdown:0,replayCountdown:false,manualUpgrade:!!manualUpgrade,holdIntro:!!holdIntro,nearTowers:!!nearTowers,autoBuild,
     towerMem:towerMemory,shotMem:shotMemory,coinMem:coinMemory,mob:enemyMemory,schedules:new WeakMap(),
@@ -229,6 +243,10 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
     get owed() { return Math.max(0,(c.prepaidIncome??0)-(c.income??0)); },
     // The run's income so far (every acorn collected or paid as a bonus, never the gifts), read-only.
     get income() { return c.income??0; },
+    // 3.4.0 the endless forest: the endless wave whose layout the board shows (null off the growing forest) and the regions open now (the story's
+    // and the open clearings; null off the growing forest: the map's own regions). Read-only: the camera, the minimap and the bot frame on them.
+    get forestK() { return c.forestK ?? null; },
+    get openRegions() { return c.openRegions ?? null; },
     save() { return clone({v:1,rules:RULES_VERSION,run:s.run,checkpoints:c.cp}); },
     setMove(x,z) {
       if (!Number.isFinite(x)||!Number.isFinite(z)) { c.mx=c.mz=0; return; }

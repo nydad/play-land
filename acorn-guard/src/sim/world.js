@@ -354,9 +354,11 @@ function openAt(rects, ch, x, z, margin) {
 }
 export function walkable(c, x, z) {
   const map = c.data.MAP, ch = c.s.chapter, r = c.foot.hero;
+  // 3.4.0: the endless forest's clearings are ground only once they open (sim/forest.js keeps c.openRegions); elsewhere the map's regions by chapter.
+  const regions = c.openRegions ?? map.regions;
   // Test the union before shrinking it: adjacent regions can share walkable boundaries.
-  if (!openAt(map.regions,ch,x-r,z,0) || !openAt(map.regions,ch,x+r,z,0)
-    || !openAt(map.regions,ch,x,z-r,0) || !openAt(map.regions,ch,x,z+r,0)) return false;
+  if (!openAt(regions,ch,x-r,z,0) || !openAt(regions,ch,x+r,z,0)
+    || !openAt(regions,ch,x,z-r,0) || !openAt(regions,ch,x,z+r,0)) return false;
   if ((x-map.barn.x)**2 + (z-map.barn.z)**2 < (r + c.foot.barn)**2) return false;
   for (const t of c.s.towers) if ((x-t.x)**2 + (z-t.z)**2 < (r+c.foot.tower)**2) return false;
   return true;

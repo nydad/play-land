@@ -43,6 +43,17 @@ export function levelStartsAt(path,stage) {
   return level>1 && burrowLevel(path,stage-1)<level ? level : 0;
 }
 
+// The escort pair one grown mouth sends with a wave (ground walkers, then their air cover a beat later). Mouths are staggered by `phase` (a story
+// road's growth stage) and the wave, so pairs leave different burrows apart. 3.4.0: the endless forest's new roads send the same pair from their
+// own sites (sim/forest.js), so the pair is made in one place; growthEscorts' output is unchanged.
+export function escortPair(path,phase,wave,sizes) {
+  const rate=sizes.rate ?? 1, paced=sizes.pace ? {pace:sizes.pace} : null;
+  const delay=5+(phase+wave)%4*3;
+  return [
+    {path,enemy:'ant',count:sizes.ground,hpScale:sizes.groundHp,escort:'ground',bonusXp:true,delay,interval:0.32*rate,elite:false,...paced},
+    {path,enemy:'crow',count:sizes.air,hpScale:sizes.airHp,escort:'air',bonusXp:true,delay:delay+0.25,interval:0.7*rate,elite:false,...paced},
+  ];
+}
 // Every stage after the last growth stage keeps its escort sizes until the next level row (and the endless forest stays at 8's).
 export function growthEscorts(stage,wave,finale=false) {
   const sizes=escortRow(stage), groups=[], guards=[];
@@ -50,15 +61,12 @@ export function growthEscorts(stage,wave,finale=false) {
   // The first wave of a stage stays calm (CONTENT-3.2 ground rules), so `every` means every wave after it.
   const guard=sizes.guard && (finale || (sizes.guard.every && wave>0));
   // The escorts' spacing and march pace are the row's, the same at every mouth.
-  const rate=sizes.rate ?? 1, paced=sizes.pace ? {pace:sizes.pace} : null;
+  const paced=sizes.pace ? {pace:sizes.pace} : null;
   for (const [path,first] of Object.entries(BURROW_GROWTH.stage)) {
     if (stage<first) continue;
     // Stagger pairs between mouths and overlap the walkers with their air cover.
     const delay=5+(first+wave)%4*3;
-    groups.push(
-      {path,enemy:'ant',count:sizes.ground,hpScale:sizes.groundHp,escort:'ground',bonusXp:true,delay,interval:0.32*rate,elite:false,...paced},
-      {path,enemy:'crow',count:sizes.air,hpScale:sizes.airHp,escort:'air',bonusXp:true,delay:delay+0.25,interval:0.7*rate,elite:false,...paced},
-    );
+    groups.push(...escortPair(path,first,wave,sizes));
     // The crowned guard of a level-3+ mouth walks out after its escorts. It keeps its authored count and wears its own crown.
     // Guards are appended after every mouth's escorts, so no escort group index moves (a saved crown plan keeps pointing at the same group).
     if (guard) guards.push({path,enemy:sizes.guard.enemy,count:1,hpScale:sizes.guard.hp,escort:'guard',guard:true,bonusXp:true,

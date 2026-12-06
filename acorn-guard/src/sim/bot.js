@@ -5,6 +5,7 @@ import { HERO, HONEY, ULT, FEVER, SKILL_CHAPTER } from '../data/constants.js';
 import { navigator } from './bot-nav.js';
 import { routes } from './world.js';
 import { keystoneFits } from './perks.js';
+import { RESTING } from '../data/endless-forest.js';
 
 const cards = new Map(PERKS.map(p=>[p.id,p]));
 // A fitting keystone outranks every other card's score (the best of those is bossHunter's 12 plus a point or two).
@@ -26,7 +27,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   const map=sim.map ?? MAP;
   const paths=routes(map);
   const remaining=e=>(paths.get(e.pathId)?.length ?? 100)-e.d;
-  const s=sim.state, nav=navigator(s,map), plots=new Map(s.plots.map(p=>[p.id,p]));
+  const s=sim.state, nav=navigator(s,map,sim), plots=new Map(s.plots.map(p=>[p.id,p]));
   const good=skill==='good', lazy=skill==='lazy';
   let rng=2166136261;
   for (const c of String(seed)) rng=Math.imul(rng^c.charCodeAt(0),16777619);
@@ -68,7 +69,8 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       if (!p.open || p.towerId || taken.has(p.id)) continue;
       const option=sim.buildOptions(p.id).find(o=>o.family===family);
       if (!canBuild(option)) continue;
-      const cover=(option.placement.shared.length?1000:0)+option.placement.unique;
+      // 3.4.0: a site of the endless forest that rests in some layout (RESTING) comes after every site covered in all of them.
+      const cover=(RESTING.includes(p.id)?1e6:0)+(option.placement.shared.length?1000:0)+option.placement.unique;
       if (cover<least) { best=p.id; least=cover; }
     }
     if (best) seats.set(id,best); else missed.set(key,legality());
@@ -127,7 +129,9 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   function nextJob() {
     if (lock) {
       const p=plots.get(lock.id), t=s.towers.find(o=>o.id===p?.towerId);
-      if (lock.star!==undefined) {
+      if (lock.sell) {
+        if (p?.open && t && sim.towerInfo(t.id)?.idle) return lock;
+      } else if (lock.star!==undefined) {
         // v2.2: a star job holds while that star is still the next one and the acorns for it are still there.
         if (p?.open && t?.level===5 && (t.starUps?.length ?? 0)===lock.star && sim.towerInfo(t.id).starDue<=s.money) return lock;
       } else if (p?.open && (lock.family?!t:t?.level===lock.level) && (lock.family || s.money>0)) return lock;
@@ -141,7 +145,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       const option=sim.buildOptions(id).find(o=>o.family===family);
       if (!canBuild(option)) continue;
       // Save for this placement while coins are still on the ground.
-      return option.affordable ? lock={id,family} : null;
+      return option.affordable ? lock={id,family} : lock=idleSale();
     }
     if (lazy && !retryWave && random()<0.55) return null;
     const guards=s.towers;
@@ -162,7 +166,13 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       const merit=upgradeMerit(t,info,p,needs,top);
       if (merit>score) { best={id:p.id,level:t.level}; score=merit; }
     }
-    return lock=best;
+    return lock=best ?? idleSale();
+  }
+  // 3.4.0 쉬는 초소: short of acorns for the plan's next buy, the bot takes back a tower whose site reaches no open road of the endless forest (it
+  // sells for every acorn it took). Only a tower on a resting site can be idle, so elsewhere no panel is read.
+  function idleSale() {
+    for (const t of s.towers) if (RESTING.includes(t.plotId) && sim.towerInfo(t.id)?.idle) return {id:t.plotId,sell:true};
+    return null;
   }
   function upgradeMerit(t,info,p,needs,top) {
     let merit=2*Math.log1p(t.dmgDealt)+t.level;
@@ -332,7 +342,8 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     if (job) {
       const p=plots.get(job.id);
       if (s.hero.padPlotId===p.id && (sim.nearTowers || distance(s.hero,{x:p.padX,z:p.padZ})<=0.85)) {
-        if (job.family) sim.cmd({type:'build',plotId:p.id,family:job.family});
+        if (job.sell) sim.cmd({type:'sell',plotId:p.id});
+        else if (job.family) sim.cmd({type:'build',plotId:p.id,family:job.family});
         else {
           const t=s.towers.find(o=>o.id===p.towerId);
           if (t?.level===3 && !t.branch) sim.cmd({type:'branch',plotId:p.id,branch:planBranch(t)});

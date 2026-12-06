@@ -64,6 +64,12 @@ export function makeNoticeQueue({allowed,stale=()=>false,show,hide,now=()=>perfo
     n.ends=t+n.duration;
     timer=schedule(finish,n.duration);
   }
+  // 3.4.0: take back every notice `match` picks, the one showing included (it ends at once and the next one shows): a request the game has just
+  // answered, such as the forest hold's toast once the forest has changed.
+  function drop(match) {
+    for(let i=waiting.length-1;i>=0;i--) if(match(waiting[i])) waiting.splice(i,1);
+    if(current && match(current)) finish();
+  }
   // A new stage or a retry clears the strip; the level and resistance notices of the stage carry over (stageNotices). `between` runs after
   // the strip is hidden and before the carried notices are queued again.
   function clear(keepLevels=false,between=()=>{}) {
@@ -73,5 +79,5 @@ export function makeNoticeQueue({allowed,stale=()=>false,show,hide,now=()=>perfo
     between();
     waiting.push(...carry);
   }
-  return {enqueue,update,clear,get current() {return current;},get waiting() {return waiting;}};
+  return {enqueue,update,clear,drop,get current() {return current;},get waiting() {return waiting;}};
 }

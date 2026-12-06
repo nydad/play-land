@@ -231,7 +231,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const clock=makeClock({tray:.03,world:.06,map:.09},['boss']);
   let recommended=null,bossPhase=null,todoLines=[];
   let moneyShown=NaN,lastMoney=NaN,lastBump=-10000,lastHaptic=-10000,lastPct=-1,lastReady=null,previewKey='';
-  let storedWarning=false,multiTimer,forecastCounters=[];
+  // forestLead (3.4.0): the forest chip's detail while the chip shows, which leads the hint line (forecast()).
+  let storedWarning=false,multiTimer,forecastCounters=[],forestLead='';
   let nextAbilityToast=0,cheerShown=false;
   let honeyMax=honeyCooldown,lastHoneyCd=0,rallyMax=0,supply=0;
   let learnedStage=0,learnedUntil=0;
@@ -419,7 +420,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(screens.blocked()) return (n.overModal || n.kind==='boss') && screens.screen!=='intro';
     return true;
   }
-  const notices=makeNoticeQueue({allowed:noticeAllowed,stale:n=>n.kind==='fever' && !state()?.fever.t,
+  // 3.4.0 review: the hold's toast ('남은 동물을 모두 돌려보내면 숲이 바뀌어요') often waits behind the boss bar; once the hold is over (the forest
+  // has changed, or a retry left it) it is stale, so it never plays after the change it asks for.
+  const holdToast=n=>n.id==='forest' && n.kind==='toast';
+  const notices=makeNoticeQueue({allowed:noticeAllowed,
+    stale:n=>(n.kind==='fever' && !state()?.fever.t) || (holdToast(n) && !forestHolding(state(),getSim())),
     hide() {visible(eventBox,false);relate();},
     show(n) {
       eventBox.dataset.kind=n.kind;
@@ -672,7 +677,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // 3.4.0 자라는 끝없는 숲: the change waits for the field (the toast says so once), happens (a banner: what moved or opened), or happened while the
       // player was away (a save from before it loads on its wave's forest: said once, as the load's first notice).
       case 'forestHold':enqueue(FOREST_HOLD.toast,'','forest','toast',FOREST_HOLD_NOTICE);break;
-      case 'forestShift':{const [title,line]=forestBanner(e);enqueue(title,line,'forest','banner',FOREST_NOTICE);haptic(30);break;}
+      // The hold's toast, waiting or showing, gives way: the banner says what happened at once.
+      case 'forestShift':{const [title,line]=forestBanner(e);notices.drop(holdToast);enqueue(title,line,'forest','banner',FOREST_NOTICE);haptic(30);break;}
       case 'forestRestored':if(told(surprisesSaid,'forestRestored:'+live.gen)) enqueue(FOREST_RESTORED[0],FOREST_RESTORED[1],'forest','banner',{...FOREST_NOTICE,ttl:20000});break;
     }
     if(strongestBite!==null) {
@@ -698,8 +704,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const holding=forestHolding(live,sim),pending=forestPending(live,sim);
     const on=w.next!=null && (live.phase==='build'||live.phase==='countdown'||w.canCall||w.nextIn!=null||!!mod||holding);
     visible(preview,on);
-    if(!on) {previewKey='';forecastCounters=[];return;}
+    if(!on) {previewKey='';forecastCounters=[];forestLead='';return;}
     const ahead=w.forestNext ?? null,tagOf=row=>forestTag(row,ahead),chip=forestChip(ahead,pending);
+    forestLead=chip?.detail ?? '';
     lastBriefLine=briefLine();
     const routes=w.preview.map(r=>[r.pathId,r.enemies,r.traits,r.threats,r.tags,r.champions ?? r.elites ?? r.elite,r.surge,r.crunch,r.affixes,r.wanted,r.moved,
       r.squads?.map(g=>g.enemy+g.count),tagOf(r)]
@@ -763,9 +770,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       more.title='길 '+folded.size+'개 더 · 눌러서 모두 봐요';
       ways.append(more);
     }
-    // 3.4.0: the forest's next change in words, and after an opening that the new road's first wave brings only its scouts, lead the hint line.
+    // 3.4.0: after an opening, that the new road's first wave brings only its scouts leads the forecast's lines (the chip's detail leads the
+    // whole hint line while the chip shows: forestLead).
     if(ahead?.in===0 && !pending && ahead.kind==='open') lines.unshift(SCOUT_TIP);
-    else if(chip) lines.unshift(chip.detail);
     // Exactly one class tells how long the roads are (ag-load-0 ... -N); a short landscape panel lists the animals or shows the brief by it.
     const klass=loadClass(forecastLoad(w.preview,tagOf));
     for(let i=0;i<=FOLD_LOADS.length;i++) flag(preview,'ag-load-'+i,i===klass);
@@ -896,7 +903,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const lines=todoLines.filter(line=>boss.hidden || line!==bossRule.textContent);
     // 3.2.0: in the breather before the twist's wave the hint line says what is coming (the toast said it once).
     const twistLine=phase===TWIST_NEXT && OMENS[ch.twist] ? twistWords(OMENS[ch.twist]) : '';
-    waveHints.update(w.next,[twistLine,tip,...lines,...forecastCounters]);
+    // 3.4.0 review: the forest's coming change (which roads) comes first: on an upright phone the collapsed panel hides the hint line, so a tap
+    // opens it on the road names instead of after the twist, the lesson and every to-do line.
+    waveHints.update(w.next,[forestLead,twistLine,tip,...lines,...forecastCounters]);
     skillsHud(live);
     if(!cheerShown && live.towers.some(t=>t.cheered)) {
       cheerShown=true;

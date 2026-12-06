@@ -1885,10 +1885,10 @@ test('a late briefing and result screen carry the act title, and the result says
 
 // ---- 3.2.2 the notice strip (D12): the 눈보라 rule is always told ----
 // A strip on a fake clock: update() is called by the test instead of the microtask, a timer fires when advance() passes it.
-function strip(allowed=()=>true) {
+function strip(allowed=()=>true,stale=()=>false) {
   let t=0,timers=[];
   const shownTitles=[];
-  const q=makeNoticeQueue({now:()=>t,allowed,show:n=>shownTitles.push(n.title),hide() {},
+  const q=makeNoticeQueue({now:()=>t,allowed,stale,show:n=>shownTitles.push(n.title),hide() {},
     schedule:(fn,ms)=>{const timer={at:t+ms,fn};timers.push(timer);return timer;},cancel:timer=>{timers=timers.filter(x=>x!==timer);}});
   function advance(ms) {
     const end=t+ms;
@@ -1930,6 +1930,34 @@ test('the line that says a resumed wave starts over is told too, behind the same
   assert.ok(run.shownTitles.includes(REPLAY_LINE),'shown: '+run.shownTitles.join(' | '));
   assert.ok(run.shownTitles.indexOf(REPLAY_LINE)<run.shownTitles.indexOf('resist A'));
   assert.equal(REPLAY_LINE,'웨이브를 처음부터 다시 해요 · 도토리도 그때부터');
+});
+// 3.4.0 review: the hold's toast waited (ttl 20 s) behind the crowd and played after the forest had changed, saying the forest would change and
+// holding the change's banner back for its 3.2 s. ui/index.js marks it stale once the hold is over and drops it, showing or waiting, at the
+// forestShift: the banner follows at once and the toast never comes after it.
+test('3.4.0 the forest hold toast is dropped at the change and never plays after it; the banner shows at once',()=>{
+  let holding=true;
+  const holdToast=n=>n.id==='forest' && n.kind==='toast';
+  const run=strip(()=>true,n=>holdToast(n) && !holding);
+  crowd(run);
+  run.q.enqueue(FOREST_HOLD.toast,'','forest','toast',{priority:5,duration:3200,ttl:20000});
+  run.q.update();
+  run.advance(1000);
+  assert.equal(run.shownTitles.at(-1),'대장의 함성','the toast waits behind the boss');
+  holding=false;run.q.drop(holdToast);
+  run.q.enqueue('숲이 움직였어요!','',null,'banner',{overModal:true,priority:5,duration:3600,ttl:12000});
+  run.advance(20000);
+  assert.ok(!run.shownTitles.includes(FOREST_HOLD.toast),'shown: '+run.shownTitles.join(' | '));
+  assert.ok(run.shownTitles.includes('숲이 움직였어요!'));
+  // Showing when the change comes: it ends at once and the banner takes the strip.
+  holding=true;
+  const lone=strip(()=>true,n=>holdToast(n) && !holding);
+  lone.q.enqueue(FOREST_HOLD.toast,'','forest','toast',{priority:5,duration:3200,ttl:20000});
+  lone.q.update();
+  assert.deepEqual(lone.shownTitles,[FOREST_HOLD.toast]);
+  holding=false;lone.q.drop(holdToast);
+  lone.q.enqueue('숲이 넓어졌어요!','',null,'banner',{overModal:true,priority:5,duration:3600,ttl:12000});
+  lone.advance(10);
+  assert.deepEqual(lone.shownTitles,[FOREST_HOLD.toast,'숲이 넓어졌어요!']);
 });
 test('the 3.2.0 toast (priority 1, waits 4 s) was dropped by the same crowd',()=>{
   const run=strip();
@@ -2024,7 +2052,7 @@ test('3.2.3 the skill pad is the horn\'s gauge, honey and the burning log: no lo
 // 주기적으로 구멍 위치도"): eight roads on a phone, the change told two waves ahead, the hold, the resting towers, the minimap from the sim's board ----
 import { register as registerLoader } from 'node:module';
 import { ENDLESS, PAD } from '../src/data/constants.js';
-import { ENDLESS_MAP, LOGICAL, SITE_BASE, CLEARINGS, RESTING, forestChange, changesAt, forestAhead } from '../src/data/endless-forest.js';
+import { ENDLESS_MAP, FOREST, LOGICAL, SITE_BASE, CLEARINGS, RESTING, forestChange, changesAt, forestAhead } from '../src/data/endless-forest.js';
 import { ROAD_SIDES, ROAD_TINTS, roadColor } from '../src/data/road-cues.js';
 import { road as roadOf, roadNames, byRoad, endlessBrief, FOREST_LINE, SCOUT_TIP } from '../src/ui/briefing.js';
 import { forestTag, forestChip, forestDetail, forestBanner, foldBriefs, forestPending, forestHolding, FOREST_HOLD, FOREST_RESTORED, FOREST_TAGS, BRIEF_LINES } from '../src/ui/forecast.js';
@@ -2151,9 +2179,14 @@ test('3.4.0 the tree chip counts down two waves ahead, says 곧 while the change
     assert.equal(forestChip(now,false),null,'once it has happened the tags say it');
     assert.equal(now.kind,kind);
   }
-  assert.equal(forestDetail(forestAhead(1,23)),'2웨이브 뒤 숲이 넓어져요: 새 길 솔숲 길');
-  assert.equal(forestDetail(forestAhead(1,30)),'1웨이브 뒤 숲이 바뀌어요: 북쪽 굴 이사');
-  assert.equal(forestDetail(forestAhead(1,25)),'곧 숲이 넓어져요: 새 길 솔숲 길');
+  // 3.4.0 review: the detail names just the road, so it reads whole on the hint line (cut past 22 characters) and says 길 once.
+  assert.equal(forestDetail(forestAhead(1,23)),'2웨이브 뒤 솔숲\u00a0길이 열려요');
+  assert.equal(forestDetail(forestAhead(1,30)),'1웨이브 뒤 북쪽 굴 이사');
+  assert.equal(forestDetail(forestAhead(1,25)),'곧 솔숲\u00a0길이 열려요');
+  for(let seed=1;seed<=20;seed++) for(let next=FOREST.from-FOREST.warnAhead;next<=300;next++) {
+    const ahead=forestAhead(seed,next);
+    if(ahead) assert.ok(Array.from(forestDetail(ahead)).length<=22,seed+'/'+next+': '+forestDetail(ahead));
+  }
   assert.deepEqual(forestBanner({kind:'open',road:'NE',plots:['G1','G2','G3','G4','G5']}),['숲이 넓어졌어요!','솔숲 길이 열렸어요 · 새 초소 자리 5곳']);
   assert.deepEqual(forestBanner({kind:'move',moved:['S','N']}),['숲이 움직였어요!','북쪽·남쪽 굴이 자리를 옮겼어요 · 새 굴에서 와요']);
   assert.deepEqual(FOREST_RESTORED,['숲이 그새 바뀌었어요','끝없는 숲이 커지고 굴이 옮겨 갔어요. 지도를 확인해요']);
@@ -2174,7 +2207,11 @@ test('3.4.0 the tree chip counts down two waves ahead, says 곧 while the change
   // The notices: a hold toast, a banner for each change, the restore notice once per load (ui/index.js).
   const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
   assert.match(ui,/case 'forestHold':enqueue\(FOREST_HOLD\.toast,/);
-  assert.match(ui,/case 'forestShift':\{const \[title,line\]=forestBanner\(e\);enqueue\(title,line,'forest','banner',FOREST_NOTICE\)/);
+  assert.match(ui,/case 'forestShift':\{const \[title,line\]=forestBanner\(e\);notices\.drop\(holdToast\);enqueue\(title,line,'forest','banner',FOREST_NOTICE\)/);
+  // 3.4.0 review: a hold toast still waiting when the forest changes is dropped (stale once the hold is over), so the banner comes at once.
+  assert.match(ui,/stale:n=>\(n\.kind==='fever' && !state\(\)\?\.fever\.t\) \|\| \(holdToast\(n\) && !forestHolding\(state\(\),getSim\(\)\)\)/);
+  // While the chip shows, its detail leads the hint line (a tap on an upright phone opens on the road's name).
+  assert.match(ui,/waveHints\.update\(w\.next,\[forestLead,twistLine,tip,\.\.\.lines,\.\.\.forecastCounters\]\)/);
   assert.match(ui,/case 'forestRestored':if\(told\(surprisesSaid,'forestRestored:'\+live\.gen\)\) enqueue\(FOREST_RESTORED\[0\],FOREST_RESTORED\[1\],'forest','banner'/);
   assert.match(ui,/<b><\/b><span class="ag-forest-chip" hidden><\/span><span class="ag-forecast-mod">/);
   assert.ok(icon('forest')!==icon('nothing-like-it'),'the chip has a tree of its own');
@@ -2207,45 +2244,62 @@ test('3.4.0 during the hold the call bar reads 숲 정리 중 and cannot call; t
   assert.equal(forestChip(s.wave.forestNext,forestPending(s,sim)),null);
 });
 
-test('3.4.0 a resting tower wears 쉬는 초소 and sells for every acorn (제값에 팔기); a resting site says so; a 256-star tower shows 최고',t=>{
+test('3.4.0 a resting tower wears 쉬는 초소 and sells for every acorn (제값에 팔기); a resting card says so; a 256-star tower shows 최고',t=>{
   setupDom(t);
-  // Seed 1 at wave 43 digs NEb: G4 reaches no open road (tests/endless-forest.test.mjs).
-  const sim=endlessAt(43),s=sim.state;
+  // 3.4.0 review: a tower rests only when its own reach misses every open road. Wave 37 digs NE, 7.2 m from G5: a leaf trap there rests, a
+  // sling does not (tests/endless-forest.test.mjs).
+  const sim=endlessAt(37),s=sim.state;
   const root=new Element('section'),tray=makeTray(root,()=>s,cmd=>sim.cmd(cmd));
-  const p=s.plots.find(q=>q.id==='G4');
+  const p=s.plots.find(q=>q.id==='G5');
   const stand=()=>{Object.assign(s.hero,{x:p.padX,z:p.padZ});sim.setMove(0,0);for(let i=0;i<30;i++) sim.step(DT);tray.refresh(s,sim);};
   stand();
   const note=root.querySelector('.ag-site-note');
-  assert.ok(note && !note.hidden,'the build sheet on a resting site says it may rest');
   assert.equal(note.textContent,IDLE.site);
   assert.equal(note.parentElement.firstChild,note,'above the cards, where a phone\'s sheet does not scroll it away');
-  assert.equal(sim.cmd({type:'build',plotId:'G4',family:'sling'}).ok,true);
+  // The note follows the card: on for a card that would rest here, off for one that reaches a road.
+  assert.equal(sim.cmd({type:'select',plotId:'G5',family:'trap'}).ok,true);tray.refresh(s,sim);
+  assert.equal(note.hidden,false,'the trap card on G5 says it may rest');
+  assert.equal(sim.cmd({type:'select',plotId:'G5',family:'sling'}).ok,true);tray.refresh(s,sim);
+  assert.equal(note.hidden,true,'a sling on G5 reaches NE: no note');
+  assert.equal(sim.cmd({type:'build',plotId:'G5',family:'trap'}).ok,true);
   stand();
-  const t4=s.towers.find(q=>q.plotId==='G4'),info=sim.towerInfo(t4.id);
-  assert.equal(info.idle,true);
+  const trap=s.towers.find(q=>q.plotId==='G5'),info=sim.towerInfo(trap.id);
+  assert.equal(info.idle,true);assert.equal(info.expectedDps,0);
   const chip=root.querySelector('.ag-idle-chip');
   assert.equal(chip.hidden,false);assert.equal(chip.textContent,'쉬는 초소');
-  assert.equal(root.querySelector('.ag-sell').firstChild.textContent,'꾹 눌러 제값에 팔기 · '+number(t4.invested));
-  assert.equal(info.sellValue,t4.invested);
-  assert.equal(root.querySelector('.ag-lanes').textContent,'이 초소에 닿는 길이 지금은 닫혔어요 — 팔면 쓴 도토리를 모두 돌려받아요');
+  assert.equal(root.querySelector('.ag-sell').firstChild.textContent,IDLE.sell+number(trap.invested));
+  assert.equal(info.sellValue,trap.invested);
+  assert.equal(root.querySelector('.ag-lanes').textContent,IDLE.line);
+  assert.equal(root.querySelector('.ag-compare').textContent,'','no damage line beside the chip');
   assert.ok(sim.todo().includes(FOREST_TODO.idle),'the hint line says a resting tower sells for its price');
-  // A covered site: no chip, the usual share.
-  const g5=s.plots.find(q=>q.id==='G5');
-  Object.assign(s.hero,{x:g5.padX,z:g5.padZ});for(let i=0;i<30;i++) sim.step(DT);
-  assert.equal(sim.cmd({type:'build',plotId:'G5',family:'sling'}).ok,true);
-  for(let i=0;i<2;i++) sim.step(DT);
-  tray.refresh(s,sim);
-  assert.equal(root.querySelector('.ag-idle-chip').hidden,true);
+  // 3.4.0 review safety net: a tower the forecast expects to hit never wears the chip or the full-price label, whatever idle says.
+  tray.refresh(s,{...sim,towerInfo:id=>({...sim.towerInfo(id),expectedDps:3.5})});
+  assert.equal(chip.hidden,true);
   assert.match(root.querySelector('.ag-sell').firstChild.textContent,/^꾹 눌러 팔기 · /);
-  assert.equal(sim.towerInfo(s.towers.find(q=>q.plotId==='G5').id).sellValue,Math.floor(s.towers.find(q=>q.plotId==='G5').invested*PAD.refund));
+  assert.notEqual(root.querySelector('.ag-lanes').textContent,IDLE.line);
+  tray.refresh(s,sim);assert.equal(chip.hidden,false);
   // 최고: a Lv5 tower with STAR.saveMax stars buys no more star (towerInfo starMax, the economy's cap).
-  const g5t=s.towers.find(q=>q.plotId==='G5');
   tray.refresh(s,{...sim,towerInfo:id=>({...sim.towerInfo(id),level:5,starLevel:256,starMax:256,starCost:null,starDue:null,nextCost:0,branchChoice:null,next:null})});
-  const badge=root.querySelector('.ag-starup-badge'),upgrade=root.querySelector('.ag-upgrade');
+  const badge=root.querySelector('.ag-starup-badge');
   assert.equal(badge.textContent,'★256 '+STAR_TOP);assert.ok(badge.classList.contains('top'));
   const button=root.find(n=>n.tag==='button' && n.className.includes('ag-upgrade'));
   assert.equal(button.textContent,STAR_TOP);assert.equal(button.disabled,true);assert.equal(button.hidden,false);
-  assert.ok(upgrade && g5t);
+  // Seed 1 at wave 43 digs NEb: G4's nominal circle misses it but a sling's reach does not. No chip, the usual share, no note on any card.
+  const k43=endlessAt(43),s43=k43.state,root43=new Element('section'),tray43=makeTray(root43,()=>s43,cmd=>k43.cmd(cmd));
+  const g4=s43.plots.find(q=>q.id==='G4');
+  Object.assign(s43.hero,{x:g4.padX,z:g4.padZ});k43.setMove(0,0);for(let i=0;i<30;i++) k43.step(DT);
+  assert.ok(s43.openPaths.includes('NEb'));
+  for(const o of k43.buildOptions('G4')) {
+    assert.equal(k43.cmd({type:'select',plotId:'G4',family:o.family}).ok,true);tray43.refresh(s43,k43);
+    assert.equal(root43.querySelector('.ag-site-note').hidden,true,o.family+' on G4');
+  }
+  assert.equal(k43.cmd({type:'build',plotId:'G4',family:'sling'}).ok,true);
+  for(let i=0;i<2;i++) k43.step(DT);
+  tray43.refresh(s43,k43);
+  const sling=s43.towers.find(q=>q.plotId==='G4');
+  assert.equal(root43.querySelector('.ag-idle-chip').hidden,true);
+  assert.match(root43.querySelector('.ag-sell').firstChild.textContent,/^꾹 눌러 팔기 · /);
+  assert.equal(k43.towerInfo(sling.id).sellValue,Math.floor(sling.invested*PAD.refund));
   // Off the endless forest nothing rests: the resting sites are not story sites.
   assert.ok(RESTING.every(id=>!s.plots.some(q=>q.id===id && q.chapter<5)));
 });

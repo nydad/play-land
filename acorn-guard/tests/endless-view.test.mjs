@@ -145,6 +145,30 @@ test('a scripted opening: the new road digs from its mouth to the join, the gate
   assert.ok(rig.mounds.every(shown));
 });
 
+// 3.4.0 review: a retry to wave 1 keeps every bought tower, so a clearing can hold one before its wave. The sim keeps that clearing ground
+// (sim.openRegions); the board shows it open too (no gate, no dark floor, the hero not walking through a fence), and its real opening later
+// plays no second gate fall.
+test('a clearing the sim keeps open under a tower shows open before its wave, and its opening does not fall a second gate', () => {
+  const board = forestBoard(1), { forest, terrain, s, run, to } = board;
+  assert.ok(forest.gates[0].every(shown) && forest.closedAt(8, -40));
+  terrain.source.openRegions = [...MAP.regions, CLEARINGS[0]];
+  forest.reset(s);
+  assert.equal(forest.clearOpen.x, 1);
+  assert.ok(forest.gates[0].every(p => !shown(p)) && forest.band[0].every(p => !shown(p)) && forest.decor[0].every(shown));
+  assert.ok(!forest.closedAt(8, -40));
+  for (const i of [1, 2, 3]) assert.ok(forest.gates[i].every(shown) && forest.clearOpen.getComponent(i) === 0);
+  // Wave 25 opens 솔숲 for real: its road digs, but the clearing is already open, so nothing falls or sinks again.
+  s.phase = 'countdown';
+  to(25);
+  run(0.1);
+  assert.equal(forest.k, 25);
+  assert.equal(forest.opening.length, 0);
+  assert.ok(forest.gates[0].every(p => !shown(p)) && forest.decor[0].every(shown));
+  run(TIMES.dig + TIMES.open + 1.5);
+  assert.equal(forest.clearOpen.x, 1);
+  assert.ok(forest.gates[0].every(p => !shown(p)) && forest.band[0].every(p => !shown(p)) && forest.decor[0].every(shown));
+});
+
 test('a scripted move: the old road closes to grass from its burrow, held while an animal still walks it; groves reshuffle', () => {
   const board = forestBoard(37), { forest, routes, front, run, to, s } = board, S = Math.fround(SHUT);
   assert.deepEqual(front('NE'), [S, S, S, S]);

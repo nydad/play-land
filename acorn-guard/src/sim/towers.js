@@ -13,7 +13,7 @@ import { enemyHp } from './enemies.js';
 import { groupCount, firstGlobal, plannedGroups } from './waves.js';
 import { threatsOf } from './roles.js';
 import { mergeAt, rankOpening, lengthInRange, measurePlacement } from './world.js';
-import { idleAt } from './forest.js';
+import { idleAt, mayRest } from './forest.js';
 
 // A fixture's own ability table wins over the shipped one.
 const abilityTable=c=>c.data.ABILITIES ?? ABILITIES;
@@ -53,8 +53,10 @@ function forecastGroup(c,g,index) {
   rows.set(g,hp);
   return hp;
 }
-// 3.4.0 쉬는 초소: a tower whose site reaches no open road of the endless forest now (sim/forest.js idleAt) sells for every acorn it took.
-const refundFor=(c,t,p)=>idleAt(c,p) ? t.invested+p.paid : Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
+// 3.4.0 쉬는 초소: a tower that reaches no open road of the endless forest now (sim/forest.js idleAt, by its own reach) sells for every acorn it
+// took.
+export const towerIdle=(c,t)=>idleAt(c,c.plotById.get(t.plotId),towerMemory(c,t).base);
+const refundFor=(c,t,p)=>towerIdle(c,t) ? t.invested+p.paid : Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
 const canSwap=(c,t)=>t && c.s.hero.swapTowerId===t.id && c.s.hero.padPlotId===t.plotId && t.level===1 && !starUps(t).length;
 const inBuildGrace=(c,t)=>t.level===1 && (t.buildT<PAD.buildGrace-1e-9 || canSwap(c,t));
 // v2.1: `reach` is the plot's range factor (HIGH_GROUND.range on high ground): attack range, trap reach
@@ -376,7 +378,9 @@ export function options(c,plotId) {
       lanes:[...lanes],placement,range:b.range,answers,high:!!p?.high,
       air:f.air,traps:b.traps,armorGood:['blast','poison','elec','beam','pierce'].includes(f.dtype),
       kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,
-      dps,expectedDps:expected,perHundred:per100(expected,cost),fit:p?.open?fitFor(c,p,family,lanes):0 };
+      dps,expectedDps:expected,perHundred:per100(expected,cost),fit:p?.open?fitFor(c,p,family,lanes):0,
+      // 3.4.0: set (true) on a site of the endless forest where this card's Lv1 may rest in some layout (the tray's site note, IDLE.site).
+      ...(mayRest(c,p,b) && {rests:true}) };
     if (b.beam) row.heatTime=b.beam.rampTime;
     return row;
   });
@@ -669,8 +673,8 @@ export function info(c,id) {
     armed:!inBuildGrace(c,t) && c.s.hero.padPlotId === p.id && c.s.hero.armT >= PAD.arm-1e-9,nextPreview,next,
     branchChoice:choice ? branchChoices(c,t,nextCost) : null,
     sellValue:refundFor(c,t,p),
-    // 3.4.0: set (true) only while the site reaches no open road of the endless forest (the tray's 쉬는 초소 and 제값에 팔기).
-    ...(idleAt(c,p) && {idle:true}) };
+    // 3.4.0: set (true) only while the tower reaches no open road of the endless forest (the tray's 쉬는 초소 and 제값에 팔기).
+    ...(idleAt(c,p,b) && {idle:true}) };
   if (b.traps) row.traps=b.traps;
   if (b.beam) row.heatTime=b.beam.rampTime;
   return row;

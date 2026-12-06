@@ -3,7 +3,7 @@
 // (data/endless-forest.js). Nothing here is saved: a checkpoint's wave names the layout, and a load or a retry derives it again.
 //
 //   c.forestK      the endless wave whose layout the board shows (s.openPaths, every site's `open`, c.openRegions)
-//   c.openRegions  the regions the hero may walk (the story's and the open clearings; world.js walkable reads it)
+//   c.openRegions  the regions the hero may walk (the story's, the open clearings and any clearing that holds a tower; world.js walkable reads it)
 //   c.forestHoldAt the tick the change of the next wave started waiting for the field to clear (the hold), or null
 //
 // Only the endless forest on its own board grows (a test's injected map keeps the 3.3.0 rules), and only from wave FOREST.from: waves 1-24
@@ -11,8 +11,8 @@
 import { ENDLESS, DT } from '../data/constants.js';
 import { ENEMIES } from '../data/enemies.js';
 import { BURROW_GROWTH, escortRow, escortPair } from '../data/burrows.js';
-import { ENDLESS_MAP, FOREST, LOGICAL, CLEARINGS, NEIGHBOURS, forestLayout, forestChange, changesAt, changeKind, plotFrom, seedK } from '../data/endless-forest.js';
-import { COVERED, mix } from './world.js';
+import { ENDLESS_MAP, FOREST, LOGICAL, CLEARINGS, NEIGHBOURS, SITE_BASE, forestLayout, forestChange, changesAt, changeKind, plotFrom, seedK, clearingAt, RESTING } from '../data/endless-forest.js';
+import { COVERED, mix, lengthInRange } from './world.js';
 
 export const growing = c => c.s.mode === 'endless' && c.data.MAP === ENDLESS_MAP;
 // The endless wave of global wave `index`.
@@ -24,6 +24,10 @@ const plotOpens = id => FROM.get(id) ?? 1;
 
 // Show the layout of endless wave k. Idempotent: nothing happens when the board already shows k. A site opens with its clearing and never
 // closes under a tower (a tower on a site that loses its road keeps standing: it rests, idleAt). The revision moves only when the board did.
+// 3.4.0 review: a clearing that holds a tower is ground before its wave too, and stays ground for as long as this board is shown (k only grows
+// between two resetForest calls). settleBoard copies every bought tower into both retry points, so a retry (the chapter point is wave 1) or a
+// load can put a tower in a clearing that has not opened yet; without this the hero could not reach its pad to sell or upgrade it, and once
+// open, a clearing never shuts under the hero's feet (a tower sold there leaves its ground open).
 export function applyForest(c, k) {
   if (!growing(c) || c.forestK === k) return false;
   const s = c.s, layout = forestLayout(s.run.seed, k);
@@ -33,11 +37,19 @@ export function applyForest(c, k) {
     const open = plotOpens(p.id) <= k || p.towerId != null;
     if (p.open !== open) { p.open = open; changed = true; }
   }
-  const regions = ENDLESS_MAP.regions.filter(r => (r.from ?? 1) <= k);
-  if (c.openRegions?.length !== regions.length) { c.openRegions = regions; changed = true; }
+  const held = new Set(c.openRegions ?? []);
+  for (const p of s.plots) if (p.towerId != null) for (const [x, z] of [[p.x, p.z], [p.padX, p.padZ]]) held.add(clearingAt(x, z));
+  const regions = ENDLESS_MAP.regions.filter(r => (r.from ?? 1) <= k || held.has(r));
+  if (c.openRegions?.length !== regions.length || regions.some((r, i) => r !== c.openRegions[i])) { c.openRegions = regions; changed = true; }
   if (changed) c.revision++;
   c.forestK = k;
   return changed;
+}
+// Show the layout of endless wave k afresh (a new run, a load, a retry): nothing of the board shown before carries over.
+export function resetForest(c, k) {
+  c.forestK = null;
+  c.openRegions = null;
+  applyForest(c, k);
 }
 // The change of endless wave k happens: the board shows its layout, and `forestShift` tells the view and the HUD what changed.
 //   kind 'open' | 'move'; opened / closed the burrow sites dug and filled in; moved the logical roads whose burrow moved; road the logical road that
@@ -47,9 +59,28 @@ export function shiftForest(c, k) {
   c.forestHoldAt = null;
   applyForest(c, k);
   if (!change) return;
+  // 3.4.0 review: after the hold's fallback a leader may still walk a site that just closed. Its queued reinforcements leave from its road's
+  // new site, appended to whatever that site has queued (enemies.js queueReinforcements maps the ones it calls later the same way).
+  for (const row of s.wave.running) {
+    const mouths = row.reinforcements;
+    if (!mouths) continue;
+    for (const id of change.from) {
+      const queue = mouths.get(id), to = liveSite(c, id);
+      if (!queue || to === id) continue;
+      mouths.delete(id);
+      const there = mouths.get(to);
+      if (there) { there.tail.next = queue.head; there.tail = queue.tail; } else mouths.set(to, queue);
+    }
+  }
   c.emit('forestShift', { k, kind: change.kind, opened: [...change.to], closed: [...change.from],
     moved: change.moved.map(ri => LOGICAL[ri].id), road: change.opened === null ? null : LOGICAL[change.opened].id,
     clearing: CLEARINGS.find(r => r.from === k)?.id ?? null, plots: s.plots.filter(p => p.open && !before.has(p.id)).map(p => p.id) });
+}
+// The site a road's animals come out of now. The hold's fallback (holdTimedOut) can change the forest with animals on the field; a closed site
+// keeps its route, so they walk on, but a leader there calls its summons and flanks out of its road's open site, not the filled-in burrow.
+export function liveSite(c, pathId) {
+  if (!growing(c) || c.s.openPaths.includes(pathId)) return pathId;
+  return c.s.openPaths.find(id => SITE_BASE[id] === SITE_BASE[pathId]) ?? pathId;
 }
 // The endless wave whose change is still to happen before the next wave can start (0 when none): the hold is on while it is.
 export function pendingShift(c) {
@@ -71,12 +102,25 @@ export function holdForest(c) {
 export function holdTimedOut(c) {
   return c.forestHoldAt != null && c.tick - c.forestHoldAt >= Math.round(FOREST.maxWait / DT);
 }
-// A site that reaches no open road now (3.4.0 쉬는 초소): its nominal circle covers less than COVERED of every open site. Only the endless forest's
-// new sites G4, G5, R3 and R5 ever are (validate-data checks that no story site is in any layout); a tower there sells for its full price.
-export function idleAt(c, p) {
+// A tower that reaches no open road now (3.4.0 쉬는 초소): it sells for its full price. Judged by the tower that stands there, `b` its model
+// (towerMemory(c,t).base): no open site comes within its reach (its range plus a nominal body, the measure lengthInRange gives coversThreat and
+// the tray's road line), so it has nothing to shoot. 3.4.0 review: the site's nominal 5.5 m circle alone called a Lv1 sling on G4 idle while it
+// shot NEb's animals (every family's Lv1 reach is 6.25 m or more), so a working tower sold for every acorn. Any reach at all counts: a cannon on
+// G5 that only grazes NE (less than COVERED of it) still hits what passes there. The nominal test comes first: only the endless forest's new
+// sites G4, G5, R3 and R5 ever pass it (RESTING; validate-data checks that no story site is in any layout), so a story tower never rests.
+export function idleAt(c, p, b) {
   if (!growing(c) || !p) return false;
-  const row = c.coverage.get(p.id);
-  return !c.s.openPaths.some(id => (row.get(id) ?? 0) >= COVERED);
+  const row = c.coverage.get(p.id), open = c.s.openPaths;
+  if (open.some(id => (row.get(id) ?? 0) >= COVERED)) return false;
+  return !open.some(id => lengthInRange(c.paths.get(id), p, b) > 0);
+}
+// May a tower of model `b` on site p rest in some layout (the tray's note on a site before anything is built there, IDLE.site)? Each road open
+// when p's ground opens has a site that b does not reach (roads that open later only add cover). In fact only G5 does, and only for a short
+// reach (a Lv1 trap, fountain or shroom); G4, R3 and R5 are always within some open road's reach of every family.
+export function mayRest(c, p, b) {
+  if (!growing(c) || !p || !RESTING.includes(p.id)) return false;
+  const from = plotOpens(p.id);
+  return LOGICAL.every(r => r.opens > from || r.sites.some(id => !(lengthInRange(c.paths.get(id), p, b) > 0)));
 }
 
 const ROAD = Object.fromEntries(LOGICAL.map(r => [r.id, r]));

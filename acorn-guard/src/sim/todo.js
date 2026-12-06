@@ -2,19 +2,18 @@ import { WAVE } from '../data/constants.js';
 import { ROAD_SIDES } from '../data/road-cues.js';
 import { STORY } from '../data/text.js';
 import { TOWERS } from '../data/towers.js';
-import { due, forecastNeeds, options, recommend, recentAirLeak, skyPlot, unanswerable } from './towers.js';
+import { due, forecastNeeds, options, recommend, recentAirLeak, skyPlot, towerIdle, unanswerable } from './towers.js';
 import { RESTING } from '../data/endless-forest.js';
-import { idleAt } from './forest.js';
 
 const coinHint='도토리를 주워요';
 const saveForTrap='두더지가 와요 — 낙엽 덫 값을 모아요';
 const saveForCannon='다음 무리를 막을 밤송이 대포 값을 모아요';
 const counters={cannon:'대포',hive:'벌집',shroom:'번개',mirror:'햇살',sling:'새총',trap:'덫'};
 // 3.4.0 자라는 끝없는 숲 (the owner: "끝없는숲 모드에서는 숲모양 변형을 좀 주고 주기적으로 구멍 위치도"): while the forest's change waits for the
-// field to clear (the hold, sim/forest.js c.forestHoldAt) the line says what it waits for; a tower that rests (쉬는 초소, idleAt) sells for its
+// field to clear (the hold, sim/forest.js c.forestHoldAt) the line says what it waits for; a tower that rests (쉬는 초소, towerIdle) sells for its
 // full price, and the line says that too.
 export const FOREST_TODO=Object.freeze({hold:'동물을 다 돌려보내면 숲이 바뀌어요',idle:'쉬는 초소는 제값에 팔 수 있어요'});
-const resting=c=>c.s.towers.some(t=>RESTING.includes(t.plotId) && idleAt(c,c.plotById.get(t.plotId)));
+const resting=c=>c.s.towers.some(t=>RESTING.includes(t.plotId) && towerIdle(c,t));
 function counterHint(c) {
   const s=c.s;
   const preview=s.wave.preview;

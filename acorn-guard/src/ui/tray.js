@@ -5,7 +5,7 @@ import {isStarTrait,starLine,STAR_RESULT} from '../data/text.js';
 import {roles,roleSpans,strongLine,THREAT_LONG,recommendedBuild} from './counters.js';
 import {byRoad,hillRange,road} from './briefing.js';
 import {AWAKEN_NAME,awakenPromise} from '../data/abilities.js';
-import {ENDLESS_MAP,RESTING,plotFrom} from '../data/endless-forest.js';
+import {ENDLESS_MAP,plotFrom} from '../data/endless-forest.js';
 
 const modes=['first','strong','close','last'];
 // Targeting ids stay; the words say what each one means (CONTRACT §20.13).
@@ -40,7 +40,8 @@ export function reachLine(placement) {
 const HILL='언덕 터 · 사거리 +'+hillRange+'%';
 // 3.4.0 자라는 끝없는 숲 (the owner: "끝없는숲 모드에서는 숲모양 변형을 좀 주고 주기적으로 구멍 위치도"): a burrow that moves can leave a site
 // reaching no open road. The tower there rests (쉬는 초소, sim towerInfo `idle`) and sells for every acorn it took while it does (제값에 팔기), so
-// following the burrows costs nothing; the four sites that ever rest (RESTING) say so before anything is built on them.
+// following the burrows costs nothing. Before anything is built, a site says so when the chosen card's Lv1 may rest there (buildOptions `rests`;
+// 3.4.0 review: judged by the card's own reach, which leaves only short reaches on G5, not every site of RESTING).
 export const IDLE={chip:'쉬는 초소',sell:'꾹 눌러 제값에 팔기 · ',line:'이 초소에 닿는 길이 지금은 닫혔어요 — 팔면 쓴 도토리를 모두 돌려받아요',
   site:'가끔 쉬는 자리 · 굴이 옮기면 길이 닿지 않을 수 있어요'};
 // 3.4.0: a tower with every star a save holds (sim towerInfo `starMax`, STAR.saveMax) buys no more: its badge and button say 최고.
@@ -377,11 +378,11 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       // 3.4.0: a site that rests in some layout of the endless forest says so before a tower goes up on it, above the cards (below them a phone's
       // sheet scrolls it out of sight).
       if(mode==='build' && body.firstChild!==siteNote) body.replaceChildren(siteNote,buildRow);
-      visible(siteNote,mode==='build' && s.mode==='endless' && RESTING.includes(p.id));
       if(changed) buildRow.scrollLeft=0;
       const recommended=info ? null : recommendedBuild(options,s);
       const family=info?.family ?? p.selectedFamily ?? recommended;
       const selected=options.find(o=>o.family===family);
+      visible(siteNote,mode==='build' && !!selected?.rests);
       if(changed || family!==selectedFamily) onBuildPreview?.(plotId,selected?.range ?? 0);
       selectedFamily=family;
       if(mode==='build') {
@@ -443,7 +444,10 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       starBadge.title='별 강화 '+info.starLevel+'회'+(top ? ' · 더 강화할 수 없어요' : '');
     }
     flag(starBadge,'top',top);
-    visible(idleChip,!!info.idle);
+    // 3.4.0 review: the rest shows only on a tower that is forecast to deal nothing (the sim judges idle by its reach and a nominal body; a big
+    // animal grazing that reach can still be hit), so the chip and 'roads closed' never stand beside a damage forecast.
+    const resting=!!info.idle && !(info.expectedDps>0);
+    visible(idleChip,resting);
     visible(lucky,info.stars>0);
     label(lucky,info.stars ? '행운 '+'★'.repeat(info.stars) : '');
     lucky.title=info.stars ? '행운 별 '+info.stars+'개 · 피해 +'+15*info.stars+'%' : '';
@@ -453,7 +457,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     if(info.family==='mirror') utility=[mirrorAdvice(info.heatTime),utility].filter(Boolean).join(' · ');
     label(details.firstChild,keepTogether([recentLine(info),utility].filter(Boolean).join(' · ')));
     showRecord(info,stageTotals,runTotals);
-    const where=info.idle ? IDLE.line : [reachLine(info.placement),info.high && HILL].filter(Boolean).join(' · ');
+    const where=resting ? IDLE.line : [reachLine(info.placement),info.high && HILL].filter(Boolean).join(' · ');
     label(lanesLine,where);visible(lanesLine,!!where);
     flag(lanesLine,'hill',!!info.high);
     const roleStamp=info.family+'|'+info.branchId+'|'+(info.strong||'')+'|'+(info.weak||'');
@@ -495,7 +499,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     const due=Math.max(0,info.nextCost-info.paid);
     const note=hintLine(s.money,info,{due,paying,starNext,picking:!!choice?.length});
     label(hint,note); visible(hint,!!note);
-    const versus=compareText(sim,info,paying?next:null);
+    const versus=resting ? '' : compareText(sim,info,paying?next:null);
     // (keepTogether: at 740×360 this line broke inside '(새로 짓기 20)' and started a line with '· 밟을 때'.)
     label(compare,keepTogether(versus)); visible(compare,!!versus);
     const stamp=choice?.length ? wave+JSON.stringify(choice) : '';
@@ -517,8 +521,8 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     label(targetBtn,'겨냥 · '+(TARGETS[info.targetMode] || TARGETS.first));
     const tip=TARGET_TIPS[info.targetMode] || TARGET_TIPS.first;
     if(targetBtn.title!==tip) {targetBtn.title=tip;targetBtn.setAttribute('aria-description',tip);}
-    label(sellBtn.firstChild,(info.idle ? IDLE.sell : '꾹 눌러 팔기 · ')+number(info.sellValue));
-    flag(sellBtn,'full',!!info.idle);
+    label(sellBtn.firstChild,(resting ? IDLE.sell : '꾹 눌러 팔기 · ')+number(info.sellValue));
+    flag(sellBtn,'full',resting);
     const cost=starNext ? info.starDue : due, capped=upgrades && top;
     visible(upgradeBtn,info.level<5 || starNext || capped);
     label(upgradeBtn,capped ? STAR_TOP : '강화 · '+number(cost));

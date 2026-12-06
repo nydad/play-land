@@ -89,8 +89,9 @@ export const siteFrom = id => ROADS.find(r => r.id === id)?.from ?? 1;
 
 // The fourteen new tower sites, [id, x, z, padX, padZ, from] (from: the wave their clearing opens). Checked in scratch (v34e/lead/plotcheck.mjs)
 // and by validate-data's checkEndlessForest: at least 6 m from every mouth of the catalogue and 2.6 m from every road, pads 2-3 m from a road,
-// tower and pad inside the ground open at `from`. G4, G5, R3 and R5 reach only one of their road's sites (they rest, 쉬는 초소, while the other
-// is dug: sim/forest.js idleAt); every other new site and every story site is covered in every layout.
+// tower and pad inside the ground open at `from`. G4, G5, R3 and R5 cover only one of their road's sites by the nominal 5.5 m reach (the
+// candidates to rest while the other is dug); every other new site and every story site is covered in every layout. 3.4.0 review: a tower
+// there rests (쉬는 초소) only when its own reach misses every open road too (sim/forest.js idleAt), which leaves G5's short reaches.
 const NEW_PLOTS = [
   ['G1', 4.5, -33.25, 2.25, -33.25, 25],
   ['G2', -4.5, -29.5, -2.25, -29.5, 25],
@@ -109,8 +110,8 @@ const NEW_PLOTS = [
 ].map(([id, x, z, padX, padZ, from]) => Object.freeze({ id, chapter: 5, x, z, pad: Object.freeze([padX, padZ]), high: false, from }));
 // A site's opening wave: the story sites (no `from`) are open from wave 1.
 export const plotFrom = p => p.from ?? 1;
-// The sites that rest in some layout (above; validate-data's checkEndlessForest finds exactly these over seeds 1-50, waves up to 300). The bot
-// builds on every other site first.
+// The sites that may rest in some layout (above; validate-data's checkEndlessForest finds exactly these by the nominal reach over seeds 1-50,
+// waves up to 300). The bot builds on every other site first.
 export const RESTING = Object.freeze(['G4', 'G5', 'R3', 'R5']);
 
 // Low brush (view only: the hero walks through it, so walkable ground and coverage do not change), [x, z, r]. Grove i stands in an epoch when

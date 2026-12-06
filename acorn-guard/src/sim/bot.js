@@ -168,7 +168,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     }
     return lock=best ?? idleSale();
   }
-  // 3.4.0 쉬는 초소: short of acorns for the plan's next buy, the bot takes back a tower whose site reaches no open road of the endless forest (it
+  // 3.4.0 쉬는 초소: short of acorns for the plan's next buy, the bot takes back a tower that reaches no open road of the endless forest (it
   // sells for every acorn it took). Only a tower on a resting site can be idle, so elsewhere no panel is read.
   function idleSale() {
     for (const t of s.towers) if (RESTING.includes(t.plotId) && sim.towerInfo(t.id)?.idle) return {id:t.plotId,sell:true};

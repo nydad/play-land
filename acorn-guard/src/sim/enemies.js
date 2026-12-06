@@ -4,6 +4,7 @@ import { omenFx } from './omen.js';
 import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT, LAST_STAND, ROAR } from '../data/constants.js';
 import { newId, dec, dist2, position, sampleRoute } from './world.js';
 import { ENDLESS_PAY } from '../data/endless-pay.js';
+import { liveSite } from './forest.js';
 
 // v3.1.7 the ant king's pheromone and the hedgehog king's curl read these numbers from the species' own ability rows (data/enemies.js).
 const PHER=ENEMIES.antking.ability, PHER_TIME=0.25, CURL=ENEMIES.hedgeking.ability;
@@ -152,6 +153,8 @@ function bossEvent(c,e,ability,r) {
 const reinforcementGap=Math.ceil(0.25/DT);
 export function queueReinforcements(c,wave,type,pathId,count,origin='summon') {
   if (count<=0) return;
+  // 3.4.0 review: a site the endless forest closed under a walking leader (the hold's fallback) sends nothing more; its road's open site does.
+  pathId=liveSite(c,pathId);
   const row=c.waveById.get(wave), mouths=row.reinforcements??=new Map();
   const group={type,count,origin,next:null};
   const mouth=mouths.get(pathId);
@@ -179,7 +182,7 @@ export function releaseReinforcements(c,row,occupied,fieldLimit=WAVE.fieldLimit)
 export const groundRoads=c=>c.s.openPaths.filter(id=>!c.paths.get(id)?.air);
 // The flank comes out of the burrow of the next open ground road after the boss's own.
 function flank(c,e,a) {
-  const roads=groundRoads(c), at=roads.indexOf(e.pathId);
+  const roads=groundRoads(c), at=roads.indexOf(liveSite(c,e.pathId));
   if (roads.length<2) return;
   const pathId=roads[(at+1)%roads.length];
   bossEvent(c,e,'flank',0);
@@ -229,7 +232,7 @@ function queenCall(c,e,a) {
   // 3.4.0: in the grown endless forest (up to eight roads) the call reaches its own road and the next three open ones after it, in the forest's
   // order, so eight burrows do not pour out twice the ants the four-road forest was tuned for. Four roads or fewer: every one, as before.
   if (c.s.mode==='endless' && roads.length>4) {
-    const at=Math.max(0,roads.indexOf(e.pathId));
+    const at=Math.max(0,roads.indexOf(liveSite(c,e.pathId)));
     roads=[0,1,2,3].map(i=>roads[(at+i)%roads.length]);
   }
   bossEvent(c,e,'call',0);

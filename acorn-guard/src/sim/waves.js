@@ -17,7 +17,7 @@ import { threatsOf } from './roles.js';
 import { crownTags, planAmbush } from './surprise.js';
 import { shuffledWave } from './roads.js';
 import { playGroups, visitStart } from './visitors.js';
-import { growing, forestWave, forestShaped, forestGroups, applyForest, shiftForest, pendingShift, holdForest } from './forest.js';
+import { growing, forestWave, forestShaped, forestGroups, applyForest, resetForest, shiftForest, pendingShift, holdForest } from './forest.js';
 import { forestAhead } from '../data/endless-forest.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug','glider'];
@@ -293,7 +293,7 @@ export function chapter(c,initial,nextMod,nextChampions) {
   s.unlocked=endless?[...TOWER_ORDER]:[...new Set([...s.unlocked,...ch.unlock])];
   c.forestHoldAt=null;
   // 3.4.0: the endless forest opens on its first layout (the four story burrows and sites, the story ground); its clearings wait for their waves.
-  if (endless && growing(c)) { c.forestK=null; applyForest(c,1); }
+  if (endless && growing(c)) resetForest(c,1);
   else {
     s.openPaths=endless?c.data.MAP.paths.map(p=>p.id):[...new Set([...s.openPaths,...ch.newPaths])];
     for (const p of s.plots) p.open=endless||p.chapter<=s.chapter;

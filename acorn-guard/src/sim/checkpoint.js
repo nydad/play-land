@@ -13,7 +13,7 @@ import { countdownBefore, breatherBefore } from './omen.js';
 import { validRain, crateMaxPurse } from './economy.js';
 import { honeyCooldown, rallyCooldown } from './combat.js';
 import { starPool, starUps, BUFF_KEYS, noBuffs } from './luck.js';
-import { growing, applyForest } from './forest.js';
+import { growing, resetForest } from './forest.js';
 
 // 9 (v1.2): hero stage and honey cooldown, previewed champions, per-chapter fever, new bites and level data.
 // 10 (v2.0): surge modifier, retries re-roll luck, overlap call premium, lane-identity waves and retuned data.
@@ -224,8 +224,11 @@ function validateCheckpoint(c,cp,sites) {
     plots.set(p.id,p);
   }
   need(Array.isArray(cp.towers));
-  // 3.4.0: a site of the endless forest's clearings holds a tower only from the wave its clearing opens (the layout of the checkpoint's wave).
-  const forestK=cp.mode==='endless' && c.data.MAP===ENDLESS_MAP && w.next!==null ? w.next-first+1 : Infinity;
+  // 3.4.0: a site of the endless forest's clearings holds a tower only once its clearing has opened in the run. 3.4.0 review: by the furthest
+  // wave the run has reached (run.endlessBest; the change before wave best+1 may have happened), not the checkpoint's own wave. settleBoard
+  // copies the board a Lv5 spin, a star or a sale leaves into both retry points, so the chapter point (wave 1) and the wave point of the
+  // wave before a change (a tower built in the countdown after it) hold such towers; judged by their own wave, the save would not load.
+  const forestK=cp.mode==='endless' && c.data.MAP===ENDLESS_MAP && w.next!==null ? Math.max(w.next-first+1,(c.validatingBest??0)+1) : Infinity;
   for (const t of cp.towers) {
     const p=plots.get(t.plotId);
     need(p && p.towerId===t.id && whole(t.id,1) && t.id<=MAX_ID && !towerIds.has(t.id));
@@ -366,7 +369,7 @@ export function readSave(c,save) {
     need(r.platedSeen===undefined || r.platedSeen===true);
     const cp=save.checkpoints;
     need(cp && (cp.wave||cp.chapter));
-    c.validatingSeed=r.seed;
+    c.validatingSeed=r.seed; c.validatingBest=r.endlessBest;
     for (const value of [cp.wave,cp.chapter]) if (value!==null) validateCheckpoint(c,value,sites);
     if (cp.chapter && cp.wave) need(cp.chapter.mode===cp.wave.mode && cp.chapter.chapter===cp.wave.chapter && cp.chapter.cleared===cp.wave.cleared);
     const checkpoints=clone(cp), run=clone(r);
@@ -395,7 +398,7 @@ export function readSave(c,save) {
     }
     c.cp={wave:freeze(checkpoints.wave),chapter:freeze(checkpoints.chapter)}; c.s.run=run;
   } catch { throw Error('badSave'); }
-  finally { c.validatingSeed=undefined; }
+  finally { c.validatingSeed=c.validatingBest=undefined; }
 }
 export function restore(c,cp,reason,from) {
   const s=c.s,run=s.run,gen=Math.min(MAX_COUNTER,Math.max(s.gen,cp.gen)+1);
@@ -459,7 +462,7 @@ export function restore(c,cp,reason,from) {
     p.selectedFamily=row.selectedFamily;
   }
   // 3.4.0: the endless forest shows the layout of the checkpoint's wave (its paths, its open sites and clearings), derived, never read from the save.
-  if (growing(c)) { c.forestK=null; applyForest(c,cp.wave.next-ENDLESS.offset); }
+  if (growing(c)) resetForest(c,cp.wave.next-ENDLESS.offset);
   refresh(c); s.hero.honeyCdMax=honeyCooldown(c); s.hero.rallyCdMax=rallyCooldown(c);
   for (const saved of cp.towers) {
     // Discard older per-wave display samples when rebuilding the live tower.

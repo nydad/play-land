@@ -27,12 +27,13 @@ export function forestTag(row,ahead) {
   return ahead.kind==='open' ? 'open' : 'move';
 }
 const noTag=()=>null;
-// The forest's next change in words (the chip's title, and a hint line), from forestAhead: "2웨이브 뒤 숲이 바뀌어요: 북쪽·남쪽 굴 이사" or
-// "2웨이브 뒤 숲이 넓어져요: 새 길 솔숲 길" (`in` 0: "곧").
+// The forest's next change in words (the chip's title and aria-label, and the first hint line while the chip shows), from forestAhead:
+// "2웨이브 뒤 북쪽·남쪽 굴 이사" or "2웨이브 뒤 솔숲 길이 열려요" (`in` 0: "곧"). 3.4.0 review: just the facts, so the road names come before the
+// hint line's cut (wave-hints.js: 22 characters; the longest, two new roads moving, is 21) and 길 is said once.
 export function forestDetail(ahead) {
   const when=ahead.in>0 ? ahead.in+'웨이브 뒤 ' : '곧 ';
-  if(ahead.kind==='open') return when+'숲이 넓어져요: 새 길 '+road(LOGICAL[ahead.opened].id).name;
-  return when+'숲이 바뀌어요: '+roadNames(ahead.moved.map(ri=>LOGICAL[ri].id))+' 굴 이사';
+  if(ahead.kind==='open') return when+road(LOGICAL[ahead.opened].id).name+'이 열려요';
+  return when+roadNames(ahead.moved.map(ri=>LOGICAL[ri].id))+' 굴 이사';
 }
 // The small tree chip on the forecast's title line ({text, detail} or null): two waves and one wave before a change it counts down ("숲 변화 ·
 // 2웨이브 뒤", "1웨이브 뒤"); in the wave before it, until the change has happened (the hold: `pending`), it says "곧". Once the forest has

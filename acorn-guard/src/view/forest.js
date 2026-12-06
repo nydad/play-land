@@ -81,6 +81,9 @@ export class ForestView {
     this.seed = 0;
     this.k = null;
     this.layout = null;
+    // The clearings shown open (by index into CLEARINGS): those of the wave shown, and 3.4.0 review: any the sim keeps open because it holds a
+    // tower (sim.openRegions: a retry to a wave before the clearing's opening keeps every bought tower), so such a tower never stands in the dark.
+    this.shown = new Set();
     this.clock = 0;
     this.closeClock = 0;
     this.held = false;
@@ -224,7 +227,11 @@ export class ForestView {
     else this.terrain.ground.front(route.slot, -1, SHUT, SHUT, g);
   }
   clearingOpen(c) {
-    return c.from <= (this.k ?? 1);
+    return this.shown.has(CLEARINGS.indexOf(c));
+  }
+  // Is clearing c open on the board of wave k (its wave, or the sim keeps it open under a tower)?
+  opensOn(c, k) {
+    return c.from <= k || !!this.terrain.source?.openRegions?.includes(c);
   }
   // Is (x, z) in a clearing still shut? (world-life keeps its perches and critters out of the band forest.)
   closedAt(x, z) {
@@ -301,8 +308,10 @@ export class ForestView {
     this.layout = layout;
     this.pave(layout.open);
     for (const route of this.routes.values()) this.setFront(route, this.visOf(route.id, open));
+    this.shown.clear();
     CLEARINGS.forEach((c, i) => {
-      const on = c.from <= layout.k;
+      const on = this.opensOn(c, layout.k);
+      if (on) this.shown.add(i);
       this.clearOpen.setComponent(i, on ? 1 : 0);
       for (const p of this.gates[i]) t.place(p, !on);
       for (const p of this.band[i]) t.place(p, !on);
@@ -356,7 +365,8 @@ export class ForestView {
     }
     // The clearing that opens: its gate falls, its band trees sink, its floor brightens, its own decor grows in behind them.
     CLEARINGS.forEach((c, i) => {
-      if (!(c.from <= k) || c.from <= before.k) return;
+      if (!this.opensOn(c, k) || this.shown.has(i)) return;
+      this.shown.add(i);
       this.opening.push({ i, t: 0 });
       for (const p of this.gates[i]) {
         t.animate(p, 'gone');

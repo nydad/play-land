@@ -187,7 +187,7 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
     mx:0,mz:0,heroCooldown:0,rng:seedFor(seed),nextId:1,revision:0,commands:0,resistSeen:{},seen:new Set(),cast:null,savedOffer:null,padId:null,deaths:[],
     feverGrace:0,rain:null,skippedCountdown:0,replayCountdown:false,manualUpgrade:!!manualUpgrade,holdIntro:!!holdIntro,nearTowers:!!nearTowers,autoBuild,
     towerMem:towerMemory,shotMem:shotMemory,coinMem:coinMemory,mob:enemyMemory,schedules:new WeakMap(),
-    waveStart:null,deferOpeningOffer:false,airLeak:null,validatingSeed:undefined,coinsLanded:[],occupiedMouths:new Set(),
+    waveStart:null,deferOpeningOffer:false,airLeak:null,validatingSeed:undefined,validatingBest:undefined,coinsLanded:[],occupiedMouths:new Set(),
     ultLedger:null,prevUltLedger:null,castSeq:0,logMem:new WeakMap(),
     comboT:0,killWindow:[],lastMultiKillTick:null,pickT:0,streak:0,autoCarry:0,coinCarry:Object.create(null),everUpgrade:false,sellHold:null,todoLines:[],
     emit(type,fields) { this.events.push({type,...fields}); },

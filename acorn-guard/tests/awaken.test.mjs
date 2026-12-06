@@ -319,6 +319,22 @@ test('the dandelion\'s awakenings pay in their rows: the seed shower and the sti
   }
 });
 
+// 3.4.0 the scarecrow's two rows (the sniper's damage beside it in a leader's standoff): 짚 분신 lets the decoy take a second stop before it
+// falls, 종소리 응원 hastes the sniper the chime woke. Small next to an attacker's awakening (a scarecrow's job is the stop it takes, not
+// damage), but each tier adds, and the second adds more than the first.
+test('the scarecrow\'s awakenings pay in their rows: the straw twin and the bell cheer', async () => {
+  const { AWAKEN_ROWS, awakenRow } = await import('../tools/tower-duel.mjs');
+  const rows = AWAKEN_ROWS.filter(r => r[1] === 'scarecrow');
+  assert.deepEqual(rows.map(r => r[2]), ['A', 'B']);
+  for (const row of rows) {
+    const { label, rows: measured } = awakenRow(row, 25, [3, 4, 5]);
+    for (const r of measured) {
+      assert.ok(r.gain1 >= 0.02, label + ' ' + r.name + ': tier I adds ' + Math.round(r.gain1 * 100) + '%');
+      assert.ok(r.gain2 > r.gain1, label + ' ' + r.name + ': tier II ' + Math.round(r.gain2 * 100) + '% over tier I ' + Math.round(r.gain1 * 100) + '%');
+    }
+  }
+});
+
 // 3.4.0: the four rows of the new branches, their texts written from the numbers, and the tray's awakenInfo for them.
 test('the dandelion and scarecrow branches have their awakening rows and texts', () => {
   const rows = { fluff: ['seedShower', '홀씨 소나기'], seednet: ['stickySeed', '끈끈 홀씨'], decoy: ['strawTwin', '짚 분신'], chime: ['bellCheer', '종소리 응원'] };

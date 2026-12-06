@@ -261,7 +261,8 @@ export function roleReport(rows, { weak = 0.3 } = {}) {
 // ---- 3.1.5 awakening: what each branch's ability adds in the scenarios of its role ----
 // Each branch is run at ★4 (no ability), and at ★5 and ★8 with the ability and with ABILITIES {} (the same stars, so the growth
 // of the extra stars cancels out). A support branch (the fountain's two, whose own damage is not its job) stands beside a Lv5 mortar
-// and the number is the mortar's damage. [label, family, branch, [scenarios...], partner of the measured mortar or null]
+// and the number is the mortar's damage. [label, family, branch, [scenarios...], support]: support true measures a mortar A Lv5 beside the
+// branch, a tower ({family, branch}, 3.4.0: the scarecrow's sniper) measures that tower at Lv5 instead.
 export const AWAKEN_ROWS = [
   ['저격 망루 급소 사격', 'sling', 'A', ['elite', 'beetle']],
   ['연발 새총 솔방울 소나기', 'sling', 'B', ['weasel', 'crow']],
@@ -281,14 +282,20 @@ export const AWAKEN_ROWS = [
   // birds the seednet holds down (its job is the others' damage, like the fountains').
   ['솜털 폭죽 홀씨 소나기', 'dandelion', 'A', ['flock', 'crows']],
   ['홀씨 그물 끈끈 홀씨', 'dandelion', 'B', ['crows'], true],
+  // 3.4.0 the scarecrow's two rows: their job is the sniper beside them in a leader's standoff (PAIR_SCENARIOS), so the number is the
+  // sniper's damage. 짚 분신 takes two stops before the decoy falls; 종소리 응원 hastes a tower the chime woke, which only happens where a
+  // stop gets past the chime (the bear's roar and stomp come close together), so its row is the bear's.
+  ['큰 허수아비 짚 분신', 'scarecrow', 'A', ['antking', 'crowfall'], SNIPER],
+  ['풍경 허수아비 종소리 응원', 'scarecrow', 'B', ['bear'], SNIPER],
 ];
 const AWAKEN_SEEDS = [3, 4, 5];
 export function awakenRow([label, family, branch, scenarios, support], seconds = 60, seeds = AWAKEN_SEEDS) {
   const rows = [];
   for (const name of scenarios) {
     // The mean over a few run seeds: a duel is chaotic (which shell lands where), a single seed moves by 10 % or more.
+    const measured = support === true ? { family: 'cannon', branch: 'A' } : support;
     const run = (stars, off) => seeds.reduce((sum, seed) => sum + (support
-      ? duel(name, 'cannon', 5, 'A', seconds, { family, level: 5, branch }, { stars: 0, partnerStars: stars, off, seed }).dps
+      ? duel(name, measured.family, 5, measured.branch, seconds, { family, level: 5, branch }, { stars: 0, partnerStars: stars, off, seed }).dps
       : duel(name, family, 5, branch, seconds, null, { stars, off, seed }).dps), 0) / seeds.length;
     const base = run(4, true), off5 = run(5, true), on5 = run(5, false), off8 = run(8, true), on8 = run(8, false);
     rows.push({ name, base, off5, on5, off8, on8, gain1: on5 / off5 - 1, gain2: on8 / off8 - 1, second: (on8 / off8) / (on5 / off5) - 1,
@@ -299,7 +306,7 @@ export function awakenRow([label, family, branch, scenarios, support], seconds =
 function awakenReport(seconds) {
   const sign = v => (v >= 0 ? '+' : '') + Math.round(v * 100) + '%';
   console.log('각성 측정 (' + seconds + '초 · 시드 ' + AWAKEN_SEEDS.join(',') + ' 평균, 초당 실효 피해): 같은 별 수에서 능력을 켠 것 ÷ 끈 것, 각성 II ÷ 각성 I');
-  console.log('목표: 각성 I +25~40%, 각성 II는 I보다 +15~25% 더. 받침 초소(얼음 샘·물대포)는 옆 박격포가 입힌 피해.');
+  console.log('목표: 각성 I +25~40%, 각성 II는 I보다 +15~25% 더. 받침 초소(얼음 샘·물대포·홀씨 그물)는 옆 박격포가, 허수아비는 곁의 저격 망루가 입힌 피해.');
   console.log('갈래'.padEnd(26) + '표적'.padEnd(10) + '★4'.padStart(8) + '★5끔'.padStart(8) + '★5켬'.padStart(8) + '★8끔'.padStart(8) + '★8켬'.padStart(8) +
     '각성 I'.padStart(9) + '각성 II'.padStart(9) + 'II/I'.padStart(8) + '★5/★4'.padStart(9) + '★8/★4'.padStart(9));
   for (const row of AWAKEN_ROWS) {

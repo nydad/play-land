@@ -379,7 +379,10 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
         if(slot.b.getAttribute('aria-pressed')!==pressed) slot.b.setAttribute('aria-pressed',pressed);
         if(o.family==='mirror') label(slot.role,mirrorAdvice(o.heatTime));
         label(slot.ribbon,info?'현재 초소':'추천');
-        visible(slot.ribbon,o.family===(info?.family ?? recommended));
+        // 3.4.0 모든 초소를 처음부터 (owner: "처음부터 초소 제한없이 다 설치할수있게 해주고"): until the stage's first two towers stand, every
+        // starter card (stage 1: sling and cannon, options() `starter`) wears 추천, not only the one the sheet picks, so a newcomer facing
+        // nine cards sees both easy first towers marked.
+        visible(slot.ribbon,info ? o.family===info.family : o.family===recommended || !!o.starter);
         if(changed && o.family===family) globalThis.requestAnimationFrame?.(()=>{
           if(mode==='tower' || plotId!==p.id || slot.b.hidden) return;
           const offset=slot.b.getBoundingClientRect().left-buildRow.getBoundingClientRect().left;

@@ -713,6 +713,32 @@ test('an unaffordable card shows its shortfall and needs another tap after colle
   assert.deepEqual([s.towers[0].type,s.money],['cannon',0]);
 });
 
+// 3.4.0 unlock-all: on stage 1 the nine cards are all buildable, and both starter cards wear 추천 until two towers stand; then only the
+// sheet's own pick does.
+test('stage 1: sling and cannon both wear 추천 until two towers stand, then one card does',t=>{
+  setupDom(t);
+  const sim=createSim({seed:7,manualUpgrade:true,nearTowers:true}),s=sim.state;
+  sim.cmd({type:'skipIntro'});
+  const root=new Element('section'),tray=makeTray(root,()=>s,cmd=>sim.cmd(cmd));
+  const ribbons=p=>{
+    Object.assign(s.hero,{x:p.x,z:p.z}); sim.step(.25); tray.refresh(s,sim);
+    const cards=root.querySelector('.ag-build-list').children, options=sim.buildOptions(p.id);
+    assert.equal(cards.length,TOWER_ORDER.length);
+    return options.filter((o,i)=>!cards[i].querySelector('.ag-build-ribbon').hidden).map(o=>o.family).sort();
+  };
+  const free=()=>s.plots.filter(p=>p.open && !p.towerId);
+  assert.deepEqual(ribbons(free()[0]),['cannon','sling']);
+  s.money=10000;
+  for (const family of ['dandelion','scarecrow']) {
+    const p=free()[0];
+    Object.assign(s.hero,{x:p.x,z:p.z}); sim.step(.25);
+    assert.ok(sim.cmd({type:'build',plotId:p.id,family}).ok,family);
+  }
+  const after=ribbons(free()[0]);
+  assert.equal(after.length,1);
+  assert.equal(after[0],recommendedBuild(sim.buildOptions(free()[0].id),s));
+});
+
 test('walking away and coming back opens the regular Lv1 upgrade and hold-to-sell sheet',t=>{
   setupDom(t);
   const sim=createSim({nearTowers:true,manualUpgrade:true}),s=sim.state;

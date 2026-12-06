@@ -265,18 +265,32 @@ export function spreadPoison(c, e, p) {
 
 // ---- 치명 독 (hornet): a melted body dies and its venom runs on ----
 // 3.2.0: the hornet is the one whose venom is on the pool (`pool.lethal`), not the last stinger: a queen's sting on top no longer drops it.
+// v34 balance: one generation. The venom it passes on carries no hornet (no `lethal` on the new pools), so a body that caught it spreads
+// nothing when it dies, unless the hornet stung it itself. Before, the chain ran through a whole pack: tier I added +1822 % on a swarm,
+// +575 % on stage-like mouse packs, and a lone hornet Lv5 held stages 3-7 for the single-tower control.
+const caught = [];   // scratch: the bodies one death passes the venom on to
 export function lethalVenom(c, e, m) {
   const owner = c.towerById.get(m.pool.lethal);
   if (!owner) return;
   const ab = towerMemory(c, owner).base.ability;
   if (ab === null || ab.id !== 'lethal') return;
   const pool = m.pool, near = c.grid.near(e.x, e.z, ab.r, c.spread);
-  let n = 0;
-  for (let i = 0; i < near.length; i++) {
-    const o = near[i];
-    if (o === e || o.hp <= 0) continue;
-    poison(c, o, 1, pool.dps, pool.max, pool.shred, pool.owner, pool.melt, ab.time, pool.lethal); n++;
+  // v34 balance: the `bodies` nearest (by distance, then id), not every body within r: in a packed horde one death poisoned hundreds.
+  caught.length = 0;
+  for (let pass = 0; pass < ab.bodies; pass++) {
+    let best = null, bestD = Infinity;
+    for (let i = 0; i < near.length; i++) {
+      const o = near[i];
+      if (o === e || o.hp <= 0 || caught.includes(o)) continue;
+      const d = (o.x - e.x) ** 2 + (o.z - e.z) ** 2;
+      if (d < bestD || (d === bestD && o.id < best.id)) { best = o; bestD = d; }
+    }
+    if (best === null) break;
+    caught.push(best);
   }
+  for (let i = 0; i < caught.length; i++) poison(c, caught[i], 1, pool.dps, pool.max, pool.shred, pool.owner, pool.melt, ab.time);
+  const n = caught.length;
+  caught.length = 0;
   if (n) c.emit('ability', { id: ab.id, tier: ab.tier, towerId: owner.id, x: e.x, z: e.z, r: ab.r, n });
 }
 

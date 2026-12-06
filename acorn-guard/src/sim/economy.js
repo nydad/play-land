@@ -103,7 +103,8 @@ export function deaths(c) {
     if (c.special.plague && e.poison) {
       const pool=m.pool;
       for (const other of c.grid.near(e.x,e.z,R.plagueR,c.effects)) if (other.hp>0) {
-        poison(c,other,R.plagueStacks*c.special.plague,pool.dps,pool.max,pool.shred,pool.owner,pool.melt,STATUS.poisonTime,pool.lethal);
+        // v34 balance: the 독 퍼짐 card's venom carries no hornet either, so 치명 독 spreads one generation with the card too.
+        poison(c,other,R.plagueStacks*c.special.plague,pool.dps,pool.max,pool.shred,pool.owner,pool.melt,STATUS.poisonTime);
       }
     }
     if (c.special.chainPop && random(c)<Math.min(1,R.popChance*c.special.chainPop)) {

@@ -30,10 +30,13 @@ export const ABILITIES = Object.freeze({
     { every: 3, line: 3, big: 3 },
   ], a => `${a.every}발마다 일직선 ${a.line}마리를 꿰뚫어요 · 정예·보스에게 ${num(a.big)}배`),
   // 연발 새총: every `every` s one pinecone at every body in reach (at most `max`), `mul` times as hard.
+  // v34 balance: at most 8 (tier II 10) bodies, was 16. At 16 tier I added +53 % on the bat flock (+74 % at four times its health), above
+  // the band, and at ★5 the rapid took the bats column from the fluff (179.7 vs 140.7 per 100): the rapid won three columns and the
+  // dandelion none. The weasel and crow rows stay in the band (tools/tower-duel.mjs --awaken).
   rapid: entry('shower', '솔방울 소나기', [
-    { timed: true, every: 6, mul: 2.4, max: 16 },
-    { timed: true, every: 4, mul: 3, max: 16 },
-  ], a => `${second(a.every)}마다 사거리 안 모든 적에게 한 발씩 (${num(a.mul)}배)`),
+    { timed: true, every: 6, mul: 2.4, max: 8 },
+    { timed: true, every: 4, mul: 3, max: 10 },
+  ], a => `${second(a.every)}마다 사거리 안 적 ${a.max}마리까지 한 발씩 (${num(a.mul)}배)`),
   // 박격포: the shell's landing spot burns for `time` s over radius `r`; `burn` of the shell's damage per second.
   mortar: entry('ember', '불씨 포탄', [
     { r: 2.2, time: 3, burn: 0.25 },
@@ -47,10 +50,15 @@ export const ABILITIES = Object.freeze({
   ], a => `이 초소가 잡은 적이 가시 ${a.spikes}개로 터져요 · 가시가 잡아도 ${times(a.chain)} 더 터져요`),
   // 뒤집기 덫: every `every`-th pop is a giant trap (radius `r`, `mul` times the pop); a boss is turned over `bare` s, every
   // other animal in it is stunned `stun` s at least.
+  // v34 balance: r 0.6 (was 1.6), mul 1.8 / 2.1 (was 2 / 2.3). At 1.6 m the giant pop tossed a whole line: tier I added +510 % on a
+  // snail line and +80 % on its own beetle row, and at ★5 the flip won four of eleven columns (snail, hedgehog, mole, healer) and the
+  // trap family five. Now it is a heavier pop at the feet of the big animal it was laid for, plus whoever the stun has bunched against
+  // it (on the beetle line a giant pop lands on 1.25 beetles): tier I +27 % on elites, +49 % on the beetle line (tower-duel --awaken).
+  // stun 1.2: the Lv5 flip's own stun, which the giant pop always kept (giantTrap takes the larger), so the card says what happens.
   flip: entry('giantTrap', '거대 덫', [
-    { every: 3, r: 1.6, mul: 2, bare: 2.5, stun: 1 },
-    { every: 2, r: 1.6, mul: 2.3, bare: 2.5, stun: 1 },
-  ], a => `${a.every}번째 덫이 커져요 · 보스는 ${num(a.bare)}초 뒤집히고 일반 적은 ${num(a.stun)}초 기절`),
+    { every: 3, r: 0.6, mul: 1.8, bare: 2.5, stun: 1.2 },
+    { every: 2, r: 0.6, mul: 2.1, bare: 2.5, stun: 1.2 },
+  ], a => `${a.every}번째 덫이 커져요 (${num(a.mul)}배) · 보스는 ${num(a.bare)}초 뒤집히고 일반 적은 ${num(a.stun)}초 기절`),
   // 줄줄이 덫: a popped trap is armed again `again` more time(s) and pops `mul` times as hard the second time; `pop` widens the
   // toss radius by that share.
   carpet: entry('minefield', '지뢰밭', [
@@ -74,10 +82,11 @@ export const ABILITIES = Object.freeze({
     { bees: 5, spread: 2 },
   ], a => `벌 +${a.bees}마리 · 독이 옆 적 ${a.spread}마리로 번져요`),
   // 말벌: a body the hornet's venom had melted spreads it (and the melt) to the bodies within `r` m when it dies, `time` s.
+  // v34 balance: one generation (sim/awaken.js lethalVenom): what caught the venom this way spreads nothing more when it dies.
   hornet: entry('lethal', '치명 독', [
-    { r: 3.2, time: 4 },
-    { r: 3.6, time: 5 },
-  ], a => `독에 녹은 적이 죽으면 ${num(a.r)}m 안 적도 ${second(a.time)} 녹아요`),
+    { r: 3.2, time: 4, bodies: 3 },
+    { r: 3.6, time: 5, bodies: 5 },
+  ], a => `독에 녹은 적이 죽으면 ${num(a.r)}m 안 가까운 적 ${a.bodies}마리도 ${second(a.time)} 녹아요 · 옮은 독은 다시 번지지 않아요`),
   // 천둥 버섯: every `every` s a bolt from the sky strikes the toughest ground animal within `reach` times the reach, `mul`
   // times as hard, and the arcs run on from there.
   storm: entry('bolt', '낙뢰', [
@@ -105,13 +114,13 @@ export const ABILITIES = Object.freeze({
   // 솜털 폭죽: every `every`-th puff also sends a small puff at the `seeds` other flyers nearest its target within reach
   // (by distance, then id), each `mul` times the hit and without splash.
   fluff: entry('seedShower', '홀씨 소나기', [
-    { every: 3, seeds: 3, mul: 0.6 },
+    { every: 3, seeds: 4, mul: 0.8 },
     { every: 2, seeds: 5, mul: 0.8 },
   ], a => `${a.every}번째 홀씨마다 다른 하늘 적 ${a.seeds}마리에게 작은 홀씨 (${percent(a.mul)}%)`),
   // 홀씨 그물: a grounded bird stays down `more` s longer and takes `mark` more damage while it is down.
   seednet: entry('stickySeed', '끈끈 홀씨', [
-    { more: 1, mark: 0.15 },
-    { more: 2, mark: 0.25 },
+    { more: 2, mark: 0.3 },
+    { more: 2, mark: 0.55 },
   ], a => `떨어진 새가 ${second(a.more)} 더 머물고 ${percent(a.mark)}% 더 아파요`),
   // 큰 허수아비: the second figure takes the first `twins` leader stops of each wave standing, and a leader the decoy fooled takes its
   // taunt for `tauntTime` s (WARD.tauntTime otherwise). 3.4.0 review: the spec's rows (a fall takes two stops every time; tier II lies

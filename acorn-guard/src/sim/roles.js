@@ -31,11 +31,14 @@ export const matchup = (type, dtype) => MATCH.get(type)?.[dtype] ?? 1;
 // A branch special `hunt: { mul, tags }` hits animals carrying one of its threat tags harder: the rapid
 // sling runners and flyers, the sniper elites, bosses and armour. Flying counts only while airborne (a
 // walking caterpillar is not yet prey), tank for a crowned elite as well as a boss.
+// v34 balance: a bird the seednet glued to the road (e.grounded) is still a flyer for every hunt. Reach and targeting treat it as a
+// ground body (so the storm, the cannon and the traps can hit it), but before this the rapid sling lost its 3.6x and the fluff its 2x on
+// every bird the seednet brought down: beside a seednet the rapid dealt 0.60x of its damage alone, the fluff 0.71x.
 const SPECIES_TAGS = new Map([...SPECIES].map(([type, tags]) => [type, new Set(tags)]));
 // Besides the archetypes: 'runner' is a fast animal that keeps its feet (the weasel, not the rolling hedgehog),
 // 'rolling' the hedgehog and 'healer' the ladybug (hunts may name them; the card chips keep the six archetypes).
 export const huntable = (e, tags) => tags.some(tag =>
-  tag === 'flying' ? !!e.flying :
+  tag === 'flying' ? !!e.flying || !!e.grounded :
   tag === 'tank' ? !!e.elite || SPECIES_TAGS.get(e.type)?.has('tank') :
   tag === 'runner' ? SPECIES_TAGS.get(e.type)?.has('fast') && !ENEMIES[e.type].traits.includes('rolling') :
   tag === 'rolling' || tag === 'healer' ? ENEMIES[e.type]?.traits.includes(tag) :

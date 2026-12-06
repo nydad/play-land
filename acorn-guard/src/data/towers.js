@@ -114,8 +114,9 @@ export const TOWERS = {
     // (the sniper's reach covers two roads and a sky lane; strategy-probe no-hive, ten seeds). Kept.
     branch('queen', '여왕벌', '줄지은 갑옷에 좋아요 · 벌이 흩어져 독을 쌓고, 독이 갑옷을 깎아요', [hive(7, 14, 16.7, 5, 1.5), hive(10, 17.8, 21.1, 8, 1.5)],
       { strong: ['armored'], weak: ['swarm', 'tank'] }),
-    // Third round: the hornet's poison melts its target, which takes +20 % / +30 % from every tower.
-    branch('hornet', '말벌', '보스 한 마리에 좋아요 · 독 맞은 적이 모든 피해를 더 받아요', [hive(4, 33.5, 12.6, 5, 3, 0.2), hive(6, 48.4, 14.1, 5, 3, 0.3)],
+    // Third round: the hornet's poison melts its target, which takes +20 % / +40 % from every tower (v34 balance: Lv5 0.4, was 0.3;
+    // the melt pair, a sniper beside a hornet Lv5, dealt 57.5 per 100 acorns as a team, below the sniper alone at 62.6).
+    branch('hornet', '말벌', '보스 한 마리에 좋아요 · 독 맞은 적이 모든 피해를 더 받아요', [hive(4, 33.5, 12.6, 5, 3, 0.2), hive(6, 48.4, 14.1, 5, 3, 0.4)],
       { strong: ['tank'], weak: ['swarm'] })),
   // v2: lightning runs through the ground, so mushrooms leave the sky to slings, hives and mirrors.
   shroom: family('shroom', '번개 버섯', '번개가 땅 위 적들 사이를 튀어 다녀요 · 젖은 적 사이로는 더 튀어요', 1, 200, false, 'elec',

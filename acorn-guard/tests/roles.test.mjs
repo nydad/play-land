@@ -151,9 +151,10 @@ test('연발 새총 hunts runners and flyers (3.6x), every sling 1.9x, the rolli
   assert.ok(!huntable({ type: 'ladybug' }, TOWERS.shroom.branches.A.levels[0].hunt.tags));
 });
 
-// 3.4.0 민들레 홀씨포: every level hunts flyers (Lv1-3 and seednet 1.4x, fluff 2x); a leader takes base damage; a bird the seednet glued
-// to the road is a ground body, so the hunt of every tower that hunts flyers (the dandelion's and the rapid sling's) is off while it is down.
-test('the dandelion hunts flyers, never a leader, and a grounded bird is no flyer for any hunt', () => {
+// 3.4.0 민들레 홀씨포: every level hunts flyers (Lv1-3 and seednet 1.4x, fluff 2x); a leader takes base damage. A bird the seednet glued
+// to the road walks it as a ground body (the ground towers reach it), and v34 balance: it stays a flyer for every hunt that names flyers
+// (the dandelion's, the rapid sling's, every sling's 1.9x), so the seednet no longer takes their bonus away from its partners.
+test('the dandelion hunts flyers, never a leader, and a grounded bird is still a flyer for every hunt', () => {
   const c = arena();
   const hunts = [...TOWERS.dandelion.levels, ...TOWERS.dandelion.branches.A.levels, ...TOWERS.dandelion.branches.B.levels].map(l => l.hunt);
   assert.deepEqual(hunts.map(h => h.mul), [1.4, 1.4, 1.4, 2, 2, 1.4, 1.4]);
@@ -168,8 +169,11 @@ test('the dandelion hunts flyers, never a leader, and a grounded bird is no flye
   const glued = body(c, 'crow', 3);
   hit(c, glued, { ...payload(c, null, 'dandelion', 'seednet', 1, 'phys', true), splash: 1.6, airBurst: true, ground: 2 }, glued.x, glued.z);
   assert.equal(glued.flying, false);
-  assert.equal(preyMul(glued, hunts[3]), 1);
-  assert.equal(preyMul(glued, TOWERS.sling.branches.B.levels[0].hunt), 1);
+  for (const h of hunts) assert.equal(preyMul(glued, h), h.mul);
+  assert.equal(preyMul(glued, TOWERS.sling.branches.B.levels[0].hunt), 3.6);
+  assert.equal(preyMul(glued, TOWERS.sling.levels[0].hunt), 1.9);
+  // A ground-only hunt does not pick it up: the grounded crow is not a runner, armour or a swarm.
+  for (const tags of [['runner'], ['armored'], ['swarm'], ['hidden'], ['rolling']]) assert.equal(huntable(glued, tags), false, tags[0]);
 });
 
 test('the 3.0.7 type bonuses leave the stage bosses alone, only the rapid sling keeps its old 2.4x on a flying boss', () => {

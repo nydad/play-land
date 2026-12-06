@@ -1,6 +1,6 @@
 // 3.4.0 자라는 끝없는 숲 (the owner: "끝없는 숲모드에서 맵 모양이 바뀌었으면해 길도 늘어나고", "끝없는숲 모드에서는 숲모양 변형을 좀 주고
 // 주기적으로 구멍 위치도"): the endless forest's own board and its layout, a pure function of (run seed, endless wave) (data/endless-forest.js,
-// sim/forest.js). Waves 1-24 replay 3.3.0's state stream; from wave 25 the forest changes every six waves, on a clear field, with a breather.
+// sim/forest.js). Waves 1-24 keep the story forest (the recorded 3.4.0 state stream); from wave 25 the forest changes every six waves, on a clear field, with a breather.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -27,7 +27,7 @@ import { driver, projection } from './_fixtures/endless-driver.mjs';
 
 const OFF = ENDLESS.offset;
 const fixture = name => JSON.parse(readFileSync(new URL('./_fixtures/endless-330-' + name + '.json', import.meta.url), 'utf8'));
-const GOLDEN = fixture('golden');
+const GOLDEN = JSON.parse(readFileSync(new URL('./_fixtures/endless-340-golden.json', import.meta.url), 'utf8'));
 const STORY = MAP.paths.map(p => p.id).join();
 const NEW = ['NE', 'SW', 'NW', 'SE'];
 // The k37 start (a 3.3.0 save) moved on to the start of endless wave k, as the k100 fixture was made (tests/_fixtures, record330).
@@ -87,12 +87,14 @@ test('the layout is a pure function of the seed and the endless wave: the story 
   assert.ok([25, 31, 37, 43, 97, 103, 109].some(k => groveOn(1, k, 0) !== groveOn(1, 25, 0)));
 });
 
-test('waves 1-24 of the endless forest play exactly as 3.3.0 did (seeds 1-5, the recorded state-hash stream)', async () => {
+// Recorded at 3.4.0: waves 1-24 matched, live to live, the same tree without the endless forest (the forest changes nothing before wave 25).
+// 3.3.0's stream (276668e) differs only by the 3.4.0 tower roster, its cards and the balance pass, none of them the forest's.
+test('waves 1-24 of the endless forest play exactly as recorded at 3.4.0 (seeds 1-5, the recorded state-hash stream)', async () => {
   const runs = await Promise.all(GOLDEN.runs.map(({ seed }) => new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./_fixtures/endless-golden-worker.mjs', import.meta.url), { workerData: { seed } });
     worker.once('message', resolve); worker.once('error', reject);
   })));
-  assert.equal(GOLDEN.recordedAt, '276668e');
+  assert.equal(GOLDEN.recordedAt, '3.4.0');
   for (const [i, run] of runs.entries()) {
     const was = GOLDEN.runs[i];
     // The marks first, so a break names the first ten seconds that differ.

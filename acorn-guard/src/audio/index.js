@@ -21,6 +21,10 @@ const LIMITS = {
   awaken: [2, 0.2],
   // A leaking column is one clear alarm per beat, not a machine gun; rush sniffs are sparse.
   leak: [1, 0.22], rush: [1, 0.7], honey: [1, 0.3], honeyReady: [1, 1], evolve: [1, 1],
+  // 3.4.0 the dandelion: at most three puffs at once in a dense wave (as the rapid sling is capped), their bursts and the birds coming down;
+  // the scarecrow: its rattles, its fall (one each 0.3 s, on the boss warnings' priority lane so it is heard over the fight), its getting up.
+  puff: [3, 0.12], puffBurst: [2, 0.12], fluffBurst: [2, 0.12], grounded: [2, 0.2], unground: [2, 0.2], seedShower: [1, 0.3],
+  rattle: [2, 0.15], decoyRattle: [2, 0.15], chimeRattle: [1, 0.2], fall: [1, 0.3], standUp: [1, 0.25], ringWake: [1, 0.3], bellCheer: [1, 0.3],
 };
 const DEFAULT_LIMIT = [2, 0.12];
 // What the slot machine and the star roulette tell the UI to sound (main.js onCrateResult).
@@ -36,12 +40,15 @@ const SHOTS = {
   bee: 'bee', hornet: 'hornet', ultCone: 'falling',
   // 3.2.3 the hero's acorn boomerangs, one sound for the three looks.
   boomerang: 'boomerang', boomerang2: 'boomerang', boomerang3: 'boomerang',
-  // 3.4.0 the dandelion's puffs: the sling's twang, placeholder until the view-audio track gives them a sound of their own.
-  puff: 'sling', fluff: 'sling', seednet: 'sling',
+  // 3.4.0 the dandelion's puffs (every level and branch): a breathy "fff" (effects.puff).
+  puff: 'puff', fluff: 'puff', seednet: 'puff',
 };
-// 3.4.0 the scarecrow's rattle pulses (plain, decoy, chime): a rustle, placeholder until the view-audio track. play() has no
-// guard, so every pulse kind needs a name here or in effects.
-const PULSES = { fountain: 'splash', scarecrow: 'rustle', decoy: 'rustle', chime: 'rustle' };
+// 3.4.0 the scarecrow's rattle by its pulse kind. play() has no guard, so every pulse kind needs a name here or in effects.
+const PULSES = { fountain: 'splash', scarecrow: 'rattle', decoy: 'decoyRattle', chime: 'chimeRattle' };
+// 3.4.0 the puff kinds whose 'explode' is a seed burst, not a blast, and its voice.
+const PUFF_BURSTS = { puff: 'puffBurst', fluff: 'fluffBurst', seednet: 'puffBurst' };
+// 3.4.0 awakening cues with a voice of their own (every other ability plays 'awaken').
+const ABILITY_VOICES = { seedShower: 'seedShower', bellCheer: 'bellCheer' };
 const BOSS = {
   roar: 'roar', charge: 'charge', burrow: 'burrow', surface: 'surface', dig: 'burrow',
   swoop: 'swoop', summon: 'summon', shell: 'shell', takeoff: 'swoop', slam: 'slam', enrage: 'roar',
@@ -82,6 +89,10 @@ export function createAudio() {
   const airborne = new Set();
   // v2.1: per trap tower, its last pop (sim time) and the step of its run of pops.
   const pops = new Map();
+  // 3.4.0 the scarecrows lying down (ids), to hear one get up (straw back to 0: by itself, the hero or the horn); the puff bursts so far
+  // (their bells walk the scale).
+  const fallen = new Set();
+  let bursts = 0;
   const batchSounds = { hit: 0, armor: 0, crit: 0, rustle: 0 };
   const sizes = new Map();
   const live = () => synth?.ctx.state === 'running' && !doc?.hidden;
@@ -104,6 +115,7 @@ export function createAudio() {
     gates.clear();
     airborne.clear();
     pops.clear();
+    fallen.clear();
   }
   function syncClock() {
     score.run(Boolean(live() && music && hasState));
@@ -275,6 +287,8 @@ export function createAudio() {
         case 'dot': play(e.dtype === 'blast' || e.dtype === 'fire' ? 'crackle' : 'drip', e, 0); break;
         case 'heal': play('heal', e, 0); break;
         case 'status': {
+          // 3.4.0 홀씨 그물: a bird glued down, and taking off again.
+          if (e.status === 'grounded') { play(e.on ? 'grounded' : 'unground', e, 1); break; }
           if (!e.on || !STATUS[e.status]) break;
           // Moles bob up and down on one beat: a squeak, not the mole king's rumble.
           const dig = (e.status === 'burrow' || e.status === 'surface') && !state.bosses?.some(b => b.id === e.id);
@@ -282,7 +296,11 @@ export function createAudio() {
           break;
         }
         case 'trapLay': play('trapLay', e, 1); break;
-        case 'ability': play('awaken', e, 1, e.id === 'bolt' || e.id === 'tsunami' ? 1 : 0); break;
+        case 'ability':
+          play(ABILITY_VOICES[e.id] ?? 'awaken', e, 1, ABILITY_VOICES[e.id] ? bursts++ : e.id === 'bolt' || e.id === 'tsunami' ? 1 : 0);
+          // 3.4.0 짚 분신: the second straw figure falls in the scarecrow's place.
+          if (e.id === 'strawTwin') play('fall', e, 6);
+          break;
         case 'trapPop': {
           // Pops of one tower within 0.3 s climb in pitch, so a carpet row sounds 퐁퐁퐁.
           const last = pops.get(e.towerId), t = state.t ?? 0;
@@ -293,6 +311,7 @@ export function createAudio() {
         }
         case 'explode': {
           if (e.kind === 'bossSlam') { play('slam', e, 6); break; }
+          if (PUFF_BURSTS[e.kind]) { play(PUFF_BURSTS[e.kind], e, 2, bursts++); break; }
           const big = e.kind === 'mortar' || e.r >= 2.5 || e.power >= 0.82;
           const small = e.kind === 'spike' || (e.r <= 1.25 && e.power < 0.5);
           play(small ? 'smallBlast' : big ? 'bigBlast' : 'mediumBlast', e, e.kind === 'ult' ? 5 : 3);
@@ -304,7 +323,12 @@ export function createAudio() {
             p && { x: p[0], z: p[2] }, 3);
           break;
         }
-        case 'pulse': play(PULSES[e.kind] ?? e.kind, e, 2); break;
+        case 'pulse': play(PULSES[e.kind] ?? e.kind, e, 2, e.towerId ?? 0); break;
+        // 3.4.0 a scarecrow took a leader's stop and falls (the boss warnings' lane: heard over the fight).
+        case 'decoy':
+          fallen.add(e.tower);
+          play('fall', e, 6);
+          break;
         case 'knock': swarmSound('rustle', e, 0); break;
         case 'kill': defeat(e, ending, state.stats?.combo ?? 0); break;
         case 'jackpot':
@@ -342,7 +366,11 @@ export function createAudio() {
           break;
         case 'targetMode': play('click', null, 3); break;
         case 'stun': case 'disable': play('dizzy', null, 4); break;
-        case 'wake': play('wake', null, 4); break;
+        // 3.4.0 the chime's ring woke a tower: its bells; the horn standing a scarecrow up is heard from update() (standUp).
+        case 'wake':
+          if (e.what === 'chime') play('ringWake', null, 4);
+          else if (e.what !== 'straw') play('wake', null, 4);
+          break;
         case 'bossAbility': if (BOSS[e.ability]) play(BOSS[e.ability], e, 6); break;
         case 'levelUp': play('level', null, 6); break;
         case 'perkOffer': play('flip', null, 4); break;
@@ -383,8 +411,15 @@ export function createAudio() {
     if (state.t < previousSimTime) {
       nextAlarm = -Infinity;
       airborne.clear();
+      fallen.clear();
     }
     previousSimTime = state.t;
+    // 3.4.0 a fallen scarecrow gets up (straw back to 0): the slide whistle up.
+    for (const t of state.towers || EMPTY) {
+      if (t.type !== 'scarecrow') continue;
+      if (t.straw > 0) fallen.add(t.id);
+      else if (fallen.delete(t.id)) play('standUp', t, 4);
+    }
     if (REST.has(state.phase)) beam.stop();
     else beam.update(state.towers || EMPTY);
     for (const crate of state.crates || EMPTY) {

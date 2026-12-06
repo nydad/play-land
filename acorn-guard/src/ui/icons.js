@@ -179,8 +179,38 @@ Object.assign(symbols, {
   // 매복: the burrow it comes out of, red.
   ambush: oval(20, 24, 15, 9, '#6a3b2a') + oval(20, 22, 11, 6, ink, 'none') + path('M20 4v12m-5-5 5 5 5-5', 'none', '#e8453c', 3.6) + dot(15, 23, 1.5, '#ffd15c') + dot(25, 23, 1.5, '#ffd15c'),
 });
+// 3.4.0 새 초소 ("초소 2종류 발굴해봐"): the dandelion is a white seed globe on a green stem (spokes, a gold heart, one seed already
+// drifting off), the scarecrow a cross with a straw hat (sack head, blue shirt, straw out of the sleeves). Both hold at the 27 px of a
+// phone's tray card: the globe and the hat are the two shapes no other family has.
+const spokes = (cx, cy, r, n, turn = 0) => Array.from({length: n}, (_, i) => {
+  const a = turn + i * Math.PI * 2 / n;
+  return `M${cx} ${cy}l${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a)).toFixed(1)}`;
+}).join('');
+const globe = (cx, cy, r, fill = '#fbf8ee', spoke = '#bdb49c', heart = '#d8b04a') =>
+  oval(cx, cy, r, r, fill) + path(spokes(cx, cy, r * .78, 10, .3), 'none', spoke, 1.3) + dot(cx, cy, r * .2, heart);
+const dandelion = base + path('M20 33q-2-8 0-15', 'none', '#5d8f3c', 3) + path('M19 31q-8 0-11-6 7-1 11 4z', '#8fc15a') +
+  path('M21 30q7-1 10-6-6-1-10 3z', '#7bb04c') + globe(19, 13, 11) + path('m33 4 3.4-2.2', 'none', '#bdb49c', 1.3) + dot(36.6, 1.8, 1.6, '#fbf8ee');
+const straw = '#e8bf5a';
+const scarecrow = base + path('M20 34V14', 'none', wood, 3.4) + path('M4 19h32', 'none', wood, 3) +
+  path('M13 17h14l-2 13H15z', '#5f8fc4') + path('M15 22h10', 'none', '#456f9c', 1.6) +
+  path('M5 17 2 15m3 6-3 2m33-6 3-2m-3 6 3 2', 'none', straw, 2.2) + path('m17 30-1 4m4-4v4m4-4 1 4', 'none', straw, 2.2) +
+  oval(20, 13, 5.6, 5, '#c9a26b') + dot(17.8, 12.6, 1.1, ink) + dot(22.2, 12.6, 1.1, ink) + path('M17.5 15.5q2.5 1.6 5 0', 'none', ink, 1.2) +
+  oval(20, 8.4, 10.5, 2.4, '#d9a95b') + path('M14.5 8q0-6.5 5.5-6.5T25.5 8z', '#d9a95b') + path('M15 6h10', 'none', '#c94f3c', 1.8);
+Object.assign(symbols, {
+  dandelion, scarecrow,
+  // 솜털 폭죽: three small globes bursting gold; 홀씨 그물: one amber globe caught in a net; 큰 허수아비: the patched coat;
+  // 풍경 허수아비: the wind chime's three pale blue tubes under a bar.
+  fluff: detail(dandelion, globe(20, 11, 8, '#fff4d2', '#e4b64a', '#ffd35c') + globe(10, 27, 7, '#fff4d2', '#e4b64a', '#ffd35c') +
+    globe(30, 28, 7, '#fff4d2', '#e4b64a', '#ffd35c') + path('m3 8 3 2m31-3-3 2M20 36v3', 'none', gold, 2.4)),
+  seednet: detail(dandelion, globe(20, 20, 15, '#f6e3b5', '#e9a23b', '#e9a23b') +
+    path('M7 12q13 8 26 0M5 22q15 6 30 0M9 31q11 5 22 0M13 7q-4 13 0 26m14-26q4 13 0 26', 'none', '#b8741f', 1.6)),
+  decoy: detail(scarecrow, path('M7 5h26l-3 31H10z', '#7d8f55') + path('M20 5v31', 'none', '#5d6b3e', 1.6) +
+    path('M11 14h7v7h-7z', '#c9a26b', ink, 1.4) + path('M23 24h7v6h-7z', '#d9a95b', ink, 1.4) + path('m12 17 5 1m7 9 5 0', 'none', ink, 1)),
+  chime: detail(scarecrow, path('M4 5h32', 'none', wood, 3.4) + path('M10 5v20m10-20v28m10-20v16', 'none', ink, 6.4) +
+    path('M10 5v20m10-20v28m10-20v16', 'none', '#bfe8ff', 4) + path('M6 36q3-3 6 0m12-1q3-3 6 0', 'none', '#8fcbe8', 2)),
+});
 export const towerColors = {sling:'#a47345',cannon:'#78667c',trap:'#dd5f32',fountain:'#61b9d8',hive:'#efa234',shroom:'#9c72b6',mirror:'#e5dd8a',
-  // 3.4.0: the dandelion's seed white and the scarecrow's straw (their symbols fall back to the acorn until the view-audio track).
+  // 3.4.0: the dandelion's seed white and the scarecrow's straw.
   dandelion:'#f4efe0',scarecrow:'#d9a95b'};
 const markup = Object.create(null);
 for (const [name, body] of Object.entries(symbols)) {

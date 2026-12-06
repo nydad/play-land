@@ -53,7 +53,7 @@ function boot() {
     onCrateResult: result => { if (!paused && !onTitle) audio.ui('reward-' + result); },
     onOverview(on) { view?.setOverview(on);redraw=true; },
     onRecommend(id) { view?.setRecommend(id); },
-    onBuildPreview(plotId,range) { view?.setBuildPreview(plotId,range); },
+    onBuildPreview(plotId,range,...ward) { view?.setBuildPreview(plotId,range,...ward); },
     onTrayShift(px) { view?.setSideShift(px); },
     onSettings(value) {
       settings = value;

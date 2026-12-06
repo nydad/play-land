@@ -606,7 +606,8 @@ test('a card tap builds at an empty plot and opens the normal tower sheet at onc
   const cards=root.querySelector('.ag-build-list').children;
   assert.equal(root.querySelector('.ag-build-confirm'),undefined);
   assert.equal(cards[choices.indexOf(advised)].getAttribute('aria-pressed'),'true');
-  assert.deepEqual(range.at(-1),[s.hero.padPlotId,advised.range]);
+  // 3.4.0: the family rides along, so the view can draw a scarecrow's guard and chime ring beside its reach.
+  assert.deepEqual(range.at(-1),[s.hero.padPlotId,advised.range,advised.family]);
   const mirror=choices.find(o=>o.family==='mirror'), option=cards[choices.indexOf(mirror)];
   assert.equal(mirror.heatTime,TOWERS.mirror.levels[0].beam.rampTime);
   assert.equal(option.querySelector('.ag-role').textContent,mirrorAdvice(mirror.heatTime));
@@ -2038,4 +2039,37 @@ test('3.2.3 the skill pad is the horn\'s gauge, honey and the burning log: no lo
   assert.match(css,/\.ag-skills > :nth-child\(1\) \{ grid-area: 1\/1\/2\/3;/,'the gauge spans the pad above the two buttons');
   assert.match(css,/\.ag-lean #ui \.ag-rally\.active \.ag-icon/,'the lean look stops its beat');
   assert.match(css,/#ui \.ag-rally \{[^}]*pointer-events: none;/,'the gauge takes no touch');
+});
+
+// 3.4.0 (owner: "처음부터 초소 제한없이 다 설치할수있게 해주고"): stage 1 shows all nine cards, the two new ones with their own pictures, keys 8 and 9 pick them,
+// and the cards scroll inside their own row (the page never grows sideways; tools/shot check at 320 and 360 px measures the real one).
+test('3.4.0 the stage-1 build list has the nine cards in order, keys 8 and 9 build the dandelion and the scarecrow, and the row scrolls inside itself', t => {
+  setupDom(t);
+  const sim=createSim({seed:7,manualUpgrade:true,nearTowers:true}), s=sim.state;
+  sim.cmd({type:'skipIntro'});
+  assert.equal(s.chapter,1);
+  const p=s.plots.find(p=>p.id===sim.recommendPlotId());
+  Object.assign(s.hero,{x:p.x,z:p.z});
+  sim.step(.15);
+  const root=new Element('section'), previews=[];
+  const tray=makeTray(root,()=>s,cmd=>sim.cmd(cmd),(...args)=>previews.push(args));
+  tray.refresh(s,sim);
+  const cards=[...root.querySelector('.ag-build-list').children];
+  assert.equal(cards.length,9);
+  assert.equal(TOWER_ORDER.length,9);
+  assert.deepEqual(TOWER_ORDER.slice(7),['dandelion','scarecrow']);
+  cards.forEach((card,i)=>{
+    assert.ok(card.querySelector('b').textContent.includes(TOWERS[TOWER_ORDER[i]].name) || card.textContent.includes(TOWERS[TOWER_ORDER[i]].name),TOWER_ORDER[i]+' card '+i);
+  });
+  for (const family of ['dandelion','scarecrow']) assert.notEqual(icon(family),icon('acorn'),family+' has its own picture');
+  const input=readFileSync(new URL('../src/ui/input.js',import.meta.url),'utf8');
+  assert.match(input,/'Digit8','Digit9'\]/);
+  s.money=99999;
+  tray.selectAt(8);
+  const built=s.towers.find(t=>t.plotId===p.id);
+  assert.equal(built?.type,'scarecrow','key 9 builds the scarecrow at the plot');
+  assert.deepEqual(previews.at(-1).slice(2),['scarecrow'],'its preview names the family (the guard circle)');
+  const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  assert.match(css,/\.ag-build-list \{ display: flex; gap: 6px; overflow-x: auto;/,'the row is its own scroller');
+  assert.ok(css.includes('#ui .ag-build-card {flex-basis:104px;}'),'a narrow phone keeps the cards at 104 px');
 });

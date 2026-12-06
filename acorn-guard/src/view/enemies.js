@@ -1,17 +1,20 @@
 import * as THREE from 'three';
 import { ENEMIES } from '../data/enemies.js';
-import { FLIGHT } from '../data/constants.js';
+import { FLIGHT, GROUNDED } from '../data/constants.js';
 import { isFinal } from '../data/late.js';
 import { WANTED } from '../data/omens.js';
 import { Layers, billboard, place, pose } from './instances.js';
 import { FEEL } from './feel.js';
 import { HIT_TIME, hitPose, fidget } from './animal-fx.js';
-import { armourCut, shredLevel } from './status-cues.js';
+import { armourCut, shredLevel, groundedLift } from './status-cues.js';
 import { LeakRunners } from './leak-runners.js';
 import { mergeAt } from '../sim/world.js';
 
 // 3.2.0 방어↓: the chevrons over a body whose armour is reduced (a V pointing down, orange like the word), with a dark rim for the grass.
 const SHRED_TINT = 0xffb347, SHRED_RIM = 0x3a2418, SHRED_BODIES = [14, 7, 3];
+// 3.4.0 홀씨 그물: a seed-glued bird wears white seed dots and a round shadow under it; this many bodies a frame (full, phone, crowded),
+// and the amber glow of an awakened seednet (끈끈 홀씨) on each of them. GROUND_SEEDS: where the dots sit on the body (x, y, z over its size).
+const GROUND_BODIES = [16, 8, 4], GROUND_SEEDS = [[0.35, 0.55, 0.3], [-0.4, 0.7, 0.1], [0.1, 0.85, -0.35], [-0.15, 0.45, 0.42]];
 const forward = new THREE.Vector3(0, 0, 1);
 // The chevron's two arms lean TILT from the vertical: the roll of each side (-1, then 1) and the arm's height and sideways share of its length.
 const TILT = 0.72, TILT_COS = Math.cos(TILT), TILT_SIN = Math.sin(TILT);
@@ -156,6 +159,9 @@ export class Enemies {
     // 3.2.0: set by view/index.js (the AwakenFx that knows which bodies stand in an ember patch: `fire.burning(e)`).
     this.fire = null;
     this.shredded = 0;
+    this.grounded = 0;
+    // 3.4.0: set by view/index.js while an awakened seednet (끈끈 홀씨) stands on the field.
+    this.stickySeed = false;
     this.bars = this.layers.layer(
       'bars',
       this.layers.own(new THREE.PlaneGeometry(1, 1)),
@@ -291,6 +297,23 @@ export class Enemies {
         }
       }
     }
+  }
+  // 3.4.0 홀씨 그물: a bird the seeds brought down wears four white seed dots stuck on its body and a round drop shadow under it (the
+  // effects' own drop layer and one mark: no state per body); an awakened seednet (끈끈 홀씨, this.stickySeed, set by the view) adds an
+  // amber glow. At most GROUND_BODIES a frame.
+  groundedMark(e, x, y, z, ground, height, scale, t) {
+    const fx = this.fx, cap = GROUND_BODIES[fx.crowded ? 2 : fx.economy ? 1 : 0];
+    if (this.grounded >= cap) return;
+    this.grounded++;
+    fx.mark(x, ground + 0.045, z, 0.32 + 0.35 * e.size, 0x2b2a22, 0.42, 0);
+    // A ring of white fluff on the road round it: the seeds that hold it down (it reads from far off, where the dots do not).
+    fx.mark(x, ground + 0.05, z, 0.5 + 0.4 * e.size, 0xfffaf1, 0.75, 0.72);
+    const r = 0.5 * height, d = 0.085 * Math.max(0.8, scale);
+    for (let i = 0; i < GROUND_SEEDS.length; i++) {
+      const [sx, sy, sz] = GROUND_SEEDS[i], bob = 0.02 * Math.sin(t * 4 + e.id + i);
+      fx.pieces.drop.add(place(x + sx * r, y + sy * height + bob, z + sz * r, d, d, d), 0xfffaf1);
+    }
+    if (this.stickySeed) fx.glow(x, y + 0.5 * height, z, 0.55 + 0.4 * e.size, 0xffb43a, 0.5 * fx.feel.flash);
   }
   // A hero hit slows and dazes its target (§20.15); the sim flag wins when it exists.
   stagger(id, time = FEEL.staggerTime) {
@@ -497,6 +520,7 @@ export class Enemies {
     this.up.setFromMatrixColumn(this.camera.matrixWorld, 1);
     let warned = 0;
     this.shredded = 0;
+    this.grounded = 0;
     for (const e of s.enemies) {
       const boss = e.boss || this.knownBosses.has(e.id);
       this.sphere.center.set(e.x, e.y + 0.7, e.z);
@@ -535,7 +559,10 @@ export class Enemies {
       const rushing = e.rush === true && e.type !== 'toad';
       // Honey drags the feet: a lower hop and a slight squat (§20.16).
       const gliding = fly && e.type === 'glider';
-      const base = gliding || hare ? ground + e.y : fly ? ground + Math.min(1,e.spawnT / .45) * flyingHeight(e.y, e.id, t) - (sticky ? 0.25 : 0) :
+      // 3.4.0 홀씨 그물: a glued bird is drawn between the road (GROUNDED.y, the sim's) and its flight height by the sim's eased e.y.
+      const lift = groundedLift(e);
+      const base = lift >= 0 ? ground + GROUNDED.y + (flyingHeight(FLIGHT.height, e.id, t) - GROUNDED.y) * lift :
+        gliding || hare ? ground + e.y : fly ? ground + Math.min(1,e.spawnT / .45) * flyingHeight(e.y, e.id, t) - (sticky ? 0.25 : 0) :
         ground + Math.abs(walk) * hop * (sticky ? 0.35 : 1);
       // v2.1 enrage (붉은): a hurt red animal runs faster, wears the rush red and throbs.
       const angry = e.angry === true;
@@ -553,7 +580,11 @@ export class Enemies {
       const held = e.frozen > 0 || e.stunned > 0 || sticky ? fidget(e, sticky, t) : null;
       const hsx = struck ? 1 + (struck.sx - 1) * motion : 1, hsy = struck ? 1 + (struck.sy - 1) * motion : 1;
       const fsx = held ? held.sx : 1, fsy = held ? held.sy : 1;
-      const sx = scale * hsx * fsx * (fly && !gliding && !bat ? 1 + 0.13 * Math.sin(t * 15 + phase) * (sticky ? 0.4 : 1) : 1);
+      // 3.4.0 a glued bird (e.grounded) folds its wings in (narrower) and struggles: a quick shiver of the wings and a rock from side to side
+      // (the 3.4.0 screenshots: spread wings on the road read as a bird still flying, only lower).
+      const glued = lift >= 0 && e.grounded === true;
+      const sx = scale * hsx * fsx * (glued ? 0.72 + 0.05 * Math.sin(t * 23 + e.id) * motion :
+        fly && !gliding && !bat ? 1 + 0.13 * Math.sin(t * 15 + phase) * (sticky ? 0.4 : 1) : 1);
       let sy = scale * hsy * fsy * (sticky ? 0.93 : 1);
       const sz = scale * hsx * fsx;
       // 산토끼: stretched through the air, nose up at the take-off and down at the landing; squashed in the crouch before and just after a leap.
@@ -577,7 +608,7 @@ export class Enemies {
       const tint = e.frozen ? 1 : e.stunned ? 4 : blur ? 8 : sticky ? 6 : rushing || angry ? 7 : burning ? 9 : e.poison ? 2 : e.wet ? 3 : 0;
       let y = base + (struck ? struck.hop * motion * (fly ? 0.4 : 1) : 0) + (held ? held.hop * layer.height * scale : 0),
         rx = e.rolling ? phase * 1.4 : pitch,
-        rz = roll + (held ? held.rz : 0);
+        rz = roll + (held ? held.rz : 0) + (glued ? 0.14 * Math.sin(t * 7 + e.id) * motion : 0);
       // v2.1 leaf trap: popped animals hop and somersault; a flipped one lands on its back and stays belly-up
       // while it is stopped and bare.
       const toss = fly ? null : this.hopPhase(e.id), belly = toss === null && e.bare > 0 && e.stunned > 0;
@@ -598,6 +629,7 @@ export class Enemies {
         this.body(this.model('mole', true), place(x, y + 0.08, z, scale, scale, scale, e.yaw), flash, tint, e.tier ?? 0);
       const top = base + (e.hidden && e.revealed ? this.model('mole', true).height : layer.height) * scale;
       if (e.shred > 0 || e.bare > 0) this.shredMark(e, x, top + (e.elite ? 0.55 : 0.12) * scale + (e.plated === true ? 0.1 : 0), z, scale, t);
+      if (e.grounded === true) this.groundedMark(e, x, y, z, ground, layer.height * scale, scale, t);
       if (e.elite) this.crowns.add(place(x, top + 0.02, z, scale * 1.15, scale * 1.15, scale * 1.15, e.yaw));
       if (e.plated === true) this.plate(e, type, x, base, z, scale, walk);
       // v3.1.8 an affix's aura and icon, a wanted elite's gold ring (view/disable-marks.js), told how far it is from escaping.

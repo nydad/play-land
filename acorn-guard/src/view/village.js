@@ -4,6 +4,7 @@ import { FOOTPRINT, HILL } from '../data/constants.js';
 import { isFinal } from '../data/late.js';
 import { snowing } from './weather.js';
 import { awakenTier } from '../data/abilities.js';
+import { wardOf } from './status-cues.js';
 
 const NEAR_RING = FOOTPRINT.nearRadius;
 
@@ -24,6 +25,10 @@ function pop(age) {
 }
 // 3.3.0 a shot kicks the whole tower (it squats a little as it fires: KICK_TIME s); a star or a lucky star makes it hop (POP_TIME s).
 const KICK_TIME = 0.12, POP_TIME = 0.4;
+// 3.4.0 an idle dandelion lets a seed or two drift off its globe every SEED_DRIFT[0]..[1] s (view only: the view's own random).
+const SEED_DRIFT = [3, 5];
+// 3.4.0 the scarecrow's circles where the hero stands by it: its guard (dashed straw) and the chime's wake ring (pale sky blue).
+export const GUARD_TINT = 0xffc23d, RING_TINT = 0xbfe8ff;
 export class Village {
   constructor(assets, batches, terrain, fx, enemies, marks) {
     this.assets = assets;
@@ -51,6 +56,8 @@ export class Village {
     this.cheerT = 0;
     this.pops = new Map();
     this.stepSide = 1;
+    // 3.4.0 an awakened seednet (끈끈 홀씨) stands on the field this frame (the grounded birds glow amber: view/enemies.js).
+    this.stickySeed = false;
   }
   clear() {
     this.batches.remove(this.hero);
@@ -134,6 +141,12 @@ export class Village {
     const tier = t.level === 5 ? awakenTier(t.starUps?.length ?? 0) : 0;
     p.awaken = tier;
     p.t = time;
+    // 3.4.0 the scarecrow lies down while straw counts (and 짚 분신's second figure topples for a second when its charge takes a stop).
+    p.straw = t.straw ?? 0;
+    p.twinT = rec.twinAt === undefined ? Infinity : time - rec.twinAt;
+    if (t.type === 'scarecrow') this.strawState(t, rec, time);
+    else if (t.type === 'dandelion') this.drift(t, rec, time);
+    if (tier && t.branchId === 'seednet') this.stickySeed = true;
     const quiet = (t.type === 'sling' || t.type === 'cannon' || (!p.active && (t.type === 'fountain' || t.type === 'mirror')))
       && !rallied && !t.stunned && !t.overdrive && t.buildT >= FEEL.buildTime && t.fireT >= Math.max(.22, FEEL.recoilTime)
       && Math.abs(rec.yaw - t.yaw) < 0.0001 && rec.restTier === tier;
@@ -166,6 +179,7 @@ export class Village {
       }
     }
     if (look) this.marks.tower(t, rec, look, time, periodic ? this.step + t.id : 1);
+    else if (t.straw > 0) this.marks?.straw(t, rec, t.straw / (rec.strawTotal || t.straw), time);
     if (!periodic && !t.beams.length && !t.overdrive) return;
     if (rallied ? periodic && (this.step + t.id) % 7 === 0 : t.cheered && periodic && (this.step + t.id) % 12 === 0)
       this.fx.burst('note', t.x + 0.4, lift + 1.65, t.z, 1, rallied ? 0xffd66e : 0x80ddd7, 0.65);
@@ -253,6 +267,9 @@ export class Village {
       if (t) {
         this.fx.mark(p.x, y + 0.06, p.z, ring - 0.1, 0xa5edff, 0.95, 0.92, h.armT / 0.8);
         if (t.range > 0) this.fx.mark(t.x, 0.055, t.z, t.range, 0x93c9ee, 0.24, 0.985);
+        // 3.4.0 a scarecrow also shows whom it shelters (its guard, dashed straw) and how far the chime's ring wakes towers (pale blue).
+        const w = t.type === 'scarecrow' ? wardOf(t.type, t.level, t.branch) : null;
+        if (w) wardCircles(this.fx, t.x, 0.06, t.z, w);
       }
     }
     if (this.recommend === p.id) {
@@ -271,6 +288,7 @@ export class Village {
   }
   update(s, dt, time, overview) {
     this.frame++;
+    this.stickySeed = false;
     const step = Math.floor(time * 12),
       periodic = step !== this.step;
     this.step = step;
@@ -350,6 +368,36 @@ export class Village {
     this.barn.rig.update(dt, p);
     this.batches.sync(this.barn, 0xffffff, Math.max(0, 1 - p.hitT / FEEL.flash) * this.fx.feel.flash);
   }
+  // 3.4.0 짚 허수아비: the seconds it fell for (the most straw seen since it last stood, for the countdown ring's arc), and its getting up:
+  // when straw runs back to 0 (by itself, the hero beside it or the horn) a puff of straw and a small ring as it springs up.
+  strawState(t, rec, time) {
+    const straw = t.straw ?? 0, was = rec.straw ?? 0;
+    if (straw > was) rec.strawTotal = straw;
+    if (was > 0 && !(straw > 0)) {
+      const y = rec.lift + this.terrain.height(t.x, t.z);
+      this.fx.burst('straw', t.x, y + 0.6, t.z, 5, 0xffffff, 1.4);
+      this.fx.ring(t.x, t.z, 1.5, GUARD_TINT, 0.35, 0.86, y + 0.067);
+      rec.strawTotal = 0;
+    }
+    rec.straw = straw;
+  }
+  // 짚 분신: the second figure took the stop in the scarecrow's place (the 'strawTwin' ability event).
+  twin(id, time) {
+    const rec = this.towers.get(id);
+    if (rec) rec.twinAt = time;
+  }
+  // An idle dandelion: now and then a seed or two let go of the globe and drift off on the wind (not while it fires, not on the crowded rung).
+  drift(t, rec, time) {
+    if (rec.seedAt === undefined) rec.seedAt = time + SEED_DRIFT[0] + Math.random() * (SEED_DRIFT[1] - SEED_DRIFT[0]);
+    if (time < rec.seedAt) return;
+    rec.seedAt = time + SEED_DRIFT[0] + Math.random() * (SEED_DRIFT[1] - SEED_DRIFT[0]);
+    const fx = this.fx;
+    if (fx.crowded || t.fireT < 0.6 || t.disabled || t.stunned || !rec.rig.parts.muzzle) return;
+    const at = rec.rig.parts.muzzle.getWorldPosition(this.tip);
+    for (let i = 0, n = 1 + (Math.random() < 0.5 ? 1 : 0); i < n; i++)
+      fx.particle('feather', at.x + 0.2 * (Math.random() - 0.5), at.y + 0.25, at.z + 0.2 * (Math.random() - 0.5),
+        0.5 + 0.4 * Math.random(), 0.25 + 0.2 * Math.random(), 0.2 * (Math.random() - 0.5), 0xfffaf1, 0.09, 2.6, -0.05);
+  }
   // The hero throws both arms up for the horn call.
   horn() {
     this.hornT = 0.9;
@@ -373,4 +421,12 @@ export class Village {
     const part = owner === 'hero' ? this.hero.rig.parts.sling : this.towers.get(owner)?.rig.parts.muzzle;
     return part ? part.getWorldPosition(this.tip) : null;
   }
+}
+// 3.4.0 the scarecrow's guard circle (dashed straw) and, for the chime, its wake ring (pale sky blue), at (x, y, z) on the ground (the
+// placement preview and the selection both draw them; w: status-cues wardOf).
+export function wardCircles(fx, x, y, z, w) {
+  // The ring first, as a soft band, then the dashes over it: the chime's guard and ring are both 7 m at Lv5, and the 3.4.0 screenshots
+  // lost the dashes under a solid ring (and pale straw dashes on the grass): gold dashes, a band twice as thick.
+  if (w.ring > 0) fx.mark(x, y + 0.004, z, w.ring, RING_TINT, 0.5, 0.92);
+  if (w.guard > 0) fx.dashed(x, y + 0.008, z, w.guard, GUARD_TINT, 1, 0.955, Math.max(16, Math.round(w.guard * 5)));
 }

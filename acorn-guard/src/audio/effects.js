@@ -64,7 +64,62 @@ function salute(s, melody, step) {
 }
 
 const PENTA = [0, 2, 4, 7, 9];
+// 3.4.0 짚 허수아비: the decoy's knock, lower and fuller than knock().
+function thump(s, at = 0, gain = 0.1) {
+  s.tone(300, 0.1, gain, { wave: 'triangle', to: 120, at });
+  s.noise(760, 0.04, gain * 0.8, { at, q: 1.6 });
+}
+// 3.4.0 n: a count the caller keeps (the bursts so far, a tower's id), so the bells walk the pentatonic scale with no random draw.
+const pentaBell = (s, root, n, k, at, gain, dur) => bell(s, hz(root + PENTA[(n + k) % 5]), at, gain, dur);
 export const effects = {
+  // ---- 3.4.0 민들레 홀씨포 (owner: "초소 2종류 발굴해봐") ----
+  // The launch: a soft breathy "fff" and a tiny pip.
+  puff(s) {
+    s.noise(2400, 0.12, 0.09, { to: 900, attack: 0.02, q: 1.2 });
+    s.tone(880, 0.06, 0.05, { to: 1320, wave: 'triangle' });
+  },
+  // The burst: an airy "fwoof" and two quiet pentatonic bells an octave up; fluff's is louder with three.
+  puffBurst(s, n = 0) {
+    s.noise(3500, 0.18, 0.08, { to: 700, filter: 'lowpass' });
+    for (let k = 0; k < 2; k++) pentaBell(s, 84, n, k, 0.04 + 0.07 * k, 0.035, 0.3);
+  },
+  fluffBurst(s, n = 0) {
+    s.noise(3500, 0.18, 0.104, { to: 700, filter: 'lowpass' });
+    for (let k = 0; k < 3; k++) pentaBell(s, 84, n, k, 0.04 + 0.07 * k, 0.045, 0.3);
+  },
+  // 홀씨 그물: a bird glued down whistles down and lands with a knock; taking off again is a short rising flutter.
+  grounded(s) {
+    s.tone(900, 0.25, 0.06, { to: 300, wave: 'triangle' });
+    knock(s, 0.24, 0.06);
+  },
+  unground: s => s.noise(1800, 0.1, 0.05, { to: 3000 }),
+  // 홀씨 소나기: a bell arpeggio over the burst.
+  seedShower(s, n = 0) { for (let k = 0; k < 4; k++) pentaBell(s, 79, n, k, 0.05 * k, 0.05, 0.32); },
+  // ---- 3.4.0 짚 허수아비 ----
+  // The rattle: three quick wooden knocks and a dry rattle; the decoy's is lower and fuller with a tin-can clink; the chime's is three
+  // soft bells in its own order (the tower's id) with a long release.
+  rattle(s) {
+    knock(s, 0, 0.08); knock(s, 0.05, 0.07); knock(s, 0.1, 0.06);
+    s.noise(2200, 0.09, 0.07, { q: 2 });
+  },
+  decoyRattle(s) {
+    thump(s, 0, 0.096); thump(s, 0.05, 0.084); thump(s, 0.1, 0.072);
+    s.noise(1700, 0.11, 0.08, { q: 1.6 });
+    s.tone(1650, 0.05, 0.04, { wave: 'square', lp: 3000, at: 0.03 });
+  },
+  chimeRattle(s, id = 0) { for (let k = 0; k < 3; k++) pentaBell(s, 79, id, k, 0.07 * k, 0.05, 0.6); },
+  // It takes a stop and falls: a straw whump and a comic slide whistle down; standing up is the whistle back up and a rustle.
+  fall(s) {
+    s.noise(420, 0.3, 0.12, { to: 150, filter: 'lowpass' });
+    s.tone(520, 0.35, 0.06, { to: 180, wave: 'triangle' });
+  },
+  standUp(s) {
+    s.tone(200, 0.25, 0.05, { to: 520, wave: 'triangle' });
+    s.noise(2600, 0.12, 0.04, { at: 0.08 });
+  },
+  // 풍경: the ring wakes a tower (a rising three-bell arpeggio), and 종소리 응원 hastes them (one bright bell an octave up).
+  ringWake(s) { [76, 79, 84].forEach((m, k) => bell(s, hz(m), 0.06 * k, 0.06, 0.4)); },
+  bellCheer: s => bell(s, hz(91), 0, 0.08, 0.5),
   sling(s) {
     s.tone(480, 0.083, 0.15, { wave: 'triangle', to: 128, wobble: [41, 90] });
     s.noise(1100, 0.066, 0.115, { to: 2850, at: 0.012 });

@@ -290,3 +290,99 @@ test('3.3.0 detail is pooled and capped by the graphics rung: nothing allocates 
   assert.match(css, /\.ag-lean #ui button\.ag-pressed \{ animation: none; \}/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{ #ui button\.ag-pressed \{ animation: none; \} \}/);
 });
+
+// ---- 3.4.0 the dandelion on a phone: six of them firing into a bat flock ----
+import { MAP } from '../src/data/map.js';
+import { WAVES } from '../src/data/waves.js';
+import { CHAPTERS } from '../src/data/chapters.js';
+import { TUNING } from '../src/data/tuning.js';
+import { DT } from '../src/data/constants.js';
+import { initWorld } from '../src/sim/world.js';
+import { spawn, moveEnemies } from '../src/sim/enemies.js';
+import { act, projectiles } from '../src/sim/combat.js';
+import { fieldsTick } from '../src/sim/awaken.js';
+import { refresh } from '../src/sim/perks.js';
+import { auras } from '../src/sim/towers.js';
+import { Effects } from '../src/view/effects.js';
+import { Items, PUFFS } from '../src/view/items.js';
+import { makeTower } from '../src/art/index.js';
+
+function batArena() {
+  const ones = Array(CHAPTERS.length).fill(1);
+  const c = { data: { MAP, WAVES, CHAPTERS, TUNING: { ...TUNING, chapterHpMul: ones, bossHpMul: ones, coinMul: ones, speedMul: ones } }, foot: MAP.footprint,
+    rng: 1, nextId: 1, tick: 0, revision: 0, seen: new Set(), mob: new WeakMap(), coinMem: new WeakMap(), shotMem: new WeakMap(),
+    towerMem: new WeakMap(), events: [], deaths: [], killWindow: [], lastMultiKillTick: null, heroCooldown: 0, pickT: 0, streak: 0, autoCarry: 0, coinCarry: Object.create(null),
+    rain: null, comboT: 0, schedules: new WeakMap(), emit(type, fields) { this.events.push({ type, ...fields }); } };
+  c.s = { t: 0, chapter: 18, mode: 'story', difficulty: 'normal', run: { seenElite: false, seed: 3 }, money: 0, wave: { latest: 1, hpMul: 1, running: [] },
+    fever: { gauge: 0, t: 0 }, crates: [], hero: { x: 0, z: 40, level: 1, xp: 0, ult: 0, casting: 0, throwT: 0, honeyCd: 0, rallyCd: 0, logCd: 0 }, perks: { owned: [] }, bosses: [],
+    barn: { x: 0, z: 0, hp: 1e9, maxHp: 1e9, hitT: null }, towers: [], projectiles: [], coins: [], enemies: [], openPaths: ['N', 'E', 'W', 'S'], traps: [], logs: [], pools: [],
+    stats: { dmgDealt: 0, kills: 0, leaks: 0, combo: 0, bestCombo: 0, stolen: 0, collected: 0, autoCollected: 0, chapterStats: { kills: 0, leaks: 0, dmgDealt: 0, collected: 0 } } };
+  initWorld(c); refresh(c); c.waveById.set(1, { alive: 0, mod: null });
+  c.phase = () => {};
+  return c;
+}
+
+test('3.4.0 six dandelions firing into a bat flock stay inside the phone budget: pooled puffs, capped bursts, capped voices, tower art like the old towers', () => {
+  const c = batArena();
+  // Forty bats along the north road, six dandelions (two of each look: Lv3, fluff Lv5, seednet Lv5) standing beside them.
+  const bats = Array.from({ length: 40 }, (_, i) => spawn(c, 'bat', 'N', 1, false, 6 + i * 0.6));
+  for (const b of bats) { b.hp *= 50; b.maxHp *= 50; }
+  const looks = [[3, null], [3, null], [5, 'A'], [5, 'A'], [5, 'B'], [5, 'B']];
+  looks.forEach(([level, branch], i) => {
+    const e = bats[i * 6];
+    const t = { id: c.nextId++, plotId: 'unit' + i, type: 'dandelion', level, stars: 0, branch, branchId: branch ? (branch === 'A' ? 'fluff' : 'seednet') : null,
+      x: e.x + (i % 2 ? 2 : -2), z: e.z, range: 12, targetMode: 'first', cheered: false, fireT: 0, buildT: 0, kills: 0, dmgDealt: 0, stunned: 0, disabled: 0,
+      overdrive: 0, wakeDwell: 0, beams: [], straw: 0 };
+    c.s.towers.push(t); c.towerById.set(t.id, t);
+  });
+  auras(c);
+  // The view's pieces, driven as view/index.js drives them: Items keeps a pooled record per puff in flight; every puff that leaves the
+  // list is drawn as a burst (the worst case: the sim's 'explode' may name fewer); Effects.puffBurst on the phone's economy rung.
+  const items = Object.assign(Object.create(Items.prototype), { puffs: new Map(), freePuffs: [], bodies: { byId: c.enemyById }, frame: 0 });
+  let made = 0, particles = 0, worstFrame = 0, worstFlight = 0, shots = 0;
+  const fx = Object.assign(Object.create(Effects.prototype), { economy: true, crowded: false, feel: { flash: 1 }, transient() {}, glow() {}, burst() {}, sparkles() {},
+    particle() { particles++; }, room: () => 40 });
+  const starts = [];
+  for (let tick = 0; tick < 8 / DT; tick++) {
+    c.events.length = 0;
+    moveEnemies(c); act(c); projectiles(c); fieldsTick(c); c.s.t += DT; c.tick++;
+    items.frame++;
+    let flight = 0;
+    for (const q of c.s.projectiles) if (PUFFS.has(q.kind)) {
+      if (!items.puffs.has(q.id) && !items.freePuffs.length) made++;
+      items.puffArc(q, items.frame); flight++;
+    }
+    for (const [id, r] of items.puffs) if (r.frame !== items.frame) { items.puffs.delete(id); items.freePuffs.push(r); }
+    worstFlight = Math.max(worstFlight, flight);
+    particles = 0;
+    for (const e of c.events) {
+      if (e.type === 'shot' && PUFFS.has(e.kind)) { shots++; starts.push(c.s.t); }
+      if (e.type === 'explode' && PUFFS.has(e.kind)) fx.puffBurst(e.x, 1.5, e.z, e.r ?? 1.2, e.kind, false);
+    }
+    worstFrame = Math.max(worstFrame, particles);
+  }
+  assert.ok(shots > 20, 'the dandelions fired: ' + shots);
+  assert.ok(made <= worstFlight + 6, 'puff records are pooled: ' + made + ' made for at most ' + worstFlight + ' in flight');
+  assert.ok(worstFlight <= 40, 'puffs in flight stay few: ' + worstFlight);
+  // A burst on the phone rung: at most 6 seeds, at most 4 when crowded, never past the frame's room.
+  const count = (economy, crowded, room) => { particles = 0; Object.assign(fx, { economy, crowded, room: () => room }); fx.puffBurst(0, 1, 0, 2, 'fluff', true); return particles; };
+  assert.deepEqual([count(false, false, 40), count(true, false, 40), count(true, true, 40), count(false, false, 3)], [12, 6, 4, 3]);
+  assert.ok(worstFrame <= 6 * 4, 'a frame of bursts stays a handful of seeds: ' + worstFrame);
+  // The voices: a puff is one of at most three in 0.12 s, whatever the six towers fire (the audio gate, LIMITS).
+  const audio = readFileSync(new URL('../src/audio/index.js', import.meta.url), 'utf8');
+  const [limit, window] = audio.match(/\bpuff: \[(\d), ([\d.]+)\]/).slice(1).map(Number);
+  let heard = 0, gate = [];
+  for (const t of starts) { gate = gate.filter(s => s > t - window); if (gate.length < limit && t - (gate.at(-1) ?? -1) >= 0.009) { gate.push(t); heard++; } }
+  assert.ok(heard <= Math.ceil(8 / window) * limit && heard <= shots, 'puffs heard ' + heard + ' of ' + shots);
+  // The towers are art like the old ones: a few meshes each, and under the busiest old tower's triangles.
+  const tris = root => { let n = 0; root.traverse(o => { if (o.isMesh) n += o.geometry.index.count / 3; }); return n; };
+  const sling = tris(makeTower('sling', 5, 'B').root);
+  for (const [level, branch] of looks) assert.ok(tris(makeTower('dandelion', level, branch).root) <= sling * 1.05, 'dandelion ' + level + (branch ?? ''));
+  for (const [level, branch] of [[1, null], [3, null], [5, 'A'], [5, 'B']]) assert.ok(tris(makeTower('scarecrow', level, branch).root) <= sling, 'scarecrow ' + level + (branch ?? ''));
+  // The pose update of the new rigs allocates nothing per frame (scalars on joints only).
+  const towers = readFileSync(new URL('../src/art/towers.js', import.meta.url), 'utf8');
+  for (const fn of ['function dandelionPose', 'function scarecrowPose']) {
+    const at = towers.indexOf(fn), body = towers.slice(at, towers.indexOf('\n  }\n', at));
+    assert.ok(at > 0 && !/\bnew \w|=>|\.map\(|\.filter\(|\[\.\.\.|of \[/.test(body), fn + ' allocates nothing');
+  }
+});

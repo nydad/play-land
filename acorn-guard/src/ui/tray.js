@@ -187,7 +187,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     // Playtest 3.0.0 ("위치위에 올라가니까 자동으로 생성되네"): nothing builds by standing; tapping a card builds it.
     const empty=!currentPlot().towerId;
     const result=command(empty ? {type:'build',plotId,family:o.family,swappable:true} : {type:'select',plotId,family:o.family});
-    if(result?.ok) {onBuildPreview?.(plotId,o.range);return;}
+    if(result?.ok) {onBuildPreview?.(plotId,o.range,o.family);return;}
     if(empty && result?.reason==='money') {
       command({type:'select',plotId,family:o.family});
       notify?.('도토리 '+number(o.cost-getState().money)+'개 더 필요해요');
@@ -197,7 +197,8 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     const choice=info?.branchChoice?.find(c=>c.key===key);
     if(currentPlot()?.towerId!==towerId || !choice) return;
     previewKey=key;
-    onBuildPreview?.(plotId,choice.range);
+    // 3.4.0: the family, level and branch let the view draw a scarecrow's guard and chime ring beside its reach.
+    onBuildPreview?.(plotId,choice.range,info.family,4,key);
     const missing=info.due-getState().money;
     if(missing>0) notify?.('도토리 '+number(missing)+'개 더 필요해요');
     else command({type:'branch',plotId,branch:key});
@@ -222,7 +223,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
   function buildList() {
     const row=el('div','ag-build-list');
     function previewOption(index) {
-      if(options[index]) onBuildPreview?.(plotId,options[index].range);
+      if(options[index]) onBuildPreview?.(plotId,options[index].range,options[index].family);
     }
     const restoreReach=()=>previewOption(options.findIndex(o=>o.family===selectedFamily));
     row.addEventListener('pointermove',e=>{
@@ -364,7 +365,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       const recommended=info ? null : recommendedBuild(options,s);
       const family=info?.family ?? p.selectedFamily ?? recommended;
       const selected=options.find(o=>o.family===family);
-      if(changed || family!==selectedFamily) onBuildPreview?.(plotId,selected?.range ?? 0);
+      if(changed || family!==selectedFamily) onBuildPreview?.(plotId,selected?.range ?? 0,selected?.family ?? null);
       selectedFamily=family;
       if(mode==='build') {
         visible(starBadge,false); visible(lucky,false);

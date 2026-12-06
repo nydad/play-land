@@ -114,6 +114,8 @@ export const PARTICLE_PROFILE = {
   snow: [0.052, 2.7, 0],
   coin: [1.5, 0.88, 9],
   note: [0.15, 0.68, -0.6],
+  // 3.4.0 straw from a toppling scarecrow (a 0.3 m bunch at size 1).
+  straw: [0.9, 0.9, 6],
 };
 // v3.0.7 pairings (SYNERGY in constants.js): the number of a hit that a partner tower made stronger wears the pairing's word,
 // colour and size, and the hit throws sparks of the same colour (view/index.js). Keys are data/synergies.js ids.

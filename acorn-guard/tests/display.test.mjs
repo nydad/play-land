@@ -511,3 +511,112 @@ test('the ember tick plays a soft crackle, rate limited, not the poison drip', (
   assert.match(audio, /case 'dot': play\(e\.dtype === 'blast' \|\| e\.dtype === 'fire' \? 'crackle' : 'drip', e, 0\)/);
   assert.match(audio, /crackle: \[1, 0\.5\]/);
 });
+
+// ---- 3.4.0 새 초소 ("초소 2종류 발굴해봐"): the dandelion and the scarecrow on screen and in the speakers ----
+import { makeTower } from '../src/art/index.js';
+import { Vector3 } from 'three';
+import { wardOf, sheltered, groundedLift } from '../src/view/status-cues.js';
+import { GROUNDED, FLIGHT } from '../src/data/constants.js';
+import { icon } from '../src/ui/icons.js';
+import { TOWERS } from '../src/data/towers.js';
+
+const NEW_FAMILIES = ['dandelion', 'scarecrow'];
+const variants34 = type => [[1, null], [2, null], [3, null], [4, 'A'], [5, 'A'], [4, 'B'], [5, 'B']].map(([level, branch]) => ({ type, level, branch }));
+const triangles = root => { let n = 0; root.traverse(o => { if (o.isMesh) n += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; }); return n; };
+const finite = root => { let ok = true; root.traverse(o => { for (const v of [o.position, o.rotation, o.scale]) if (![v.x, v.y, v.z].every(Number.isFinite)) ok = false; }); return ok; };
+
+test('3.4.0 both new families build at every level and branch with their moving parts, inside the phone triangle budget', () => {
+  for (const type of NEW_FAMILIES) for (const { level, branch } of variants34(type)) {
+    const name = type + ' ' + level + (branch ?? ''), tower = makeTower(type, level, branch), { root, parts } = tower;
+    assert.ok(parts.head && root.getObjectByName('recoil') && root.getObjectByName('muzzle'), name + ' aims and has a muzzle');
+    let meshes = 0, materials = new Set();
+    root.traverse(o => { if (o.isMesh) { meshes++; materials.add(o.material); } });
+    assert.ok(meshes <= 6 && materials.size <= 2, name + ' stays a few draw calls: ' + meshes + ' meshes');
+    // sling 5B, the busiest of the old towers, is about 8k; the new ones sit under the same line.
+    assert.ok(triangles(root) < 9000, name + ' triangles ' + triangles(root));
+    const id = branch ? TOWERS[type].branches[branch].id : null;
+    if (type === 'dandelion') {
+      assert.ok(parts.stem && parts.globe, name + ' has the stem that nods and a seed globe');
+      const globes = [parts.globe, parts.globe2, parts.globe3].filter(Boolean).length;
+      assert.equal(globes, id === 'fluff' ? 3 : (id === 'seednet' || level === 3) ? 2 : 1, name + ' globes');
+    } else {
+      assert.ok(parts.body && parts.armL && parts.armR, name + ' has the body that topples and two arms that jerk');
+      assert.equal(!!parts.chimes, id === 'chime', name + ' chime tubes only on the chime');
+      assert.equal(!!parts.clappers, level >= 3 && id !== 'chime', name + ' clappers from Lv3 (the chime rings tubes instead)');
+      assert.equal(!!parts.twin, id === 'decoy' && level === 5, name + ' 짚 분신 figure only on the decoy Lv5');
+    }
+  }
+});
+
+test('3.4.0 the new rigs move by the sim\'s fields: the head nods on a release, the scarecrow lies down while straw > 0 and springs back up', () => {
+  const d = makeTower('dandelion', 3);
+  d.update(1 / 60, { t: 1, fireT: 2 });
+  d.update(1 / 60, { t: 1.05, fireT: 0.05 });
+  assert.notEqual(d.root.getObjectByName('recoil').rotation.x, 0, 'the release flicks the head');
+  assert.ok(finite(d.root));
+  const s = makeTower('scarecrow', 5, 'A'), body = s.parts.body;
+  let t = 0;
+  const step = (fields, n = 30) => { for (let i = 0; i < n; i++) s.update(1 / 60, { t: t += 1 / 60, ...fields }); };
+  step({ straw: 0 });
+  assert.ok(Math.abs(body.rotation.x) < 0.2, 'stands');
+  step({ straw: 4 });
+  // Back and to one side, about 80 degrees from upright.
+  const up = new Vector3(0, 1, 0).applyEuler(body.rotation);
+  assert.ok(up.y < Math.cos(1.2) && body.rotation.x < -0.8 && Math.abs(body.rotation.z) > 0.8, 'lies down: ' + up.y.toFixed(2));
+  step({ straw: 0 }, 60);
+  assert.ok(Math.abs(body.rotation.x) < 0.2, 'up again after the spring');
+  step({ straw: 0, twinT: 0.2 }, 1);
+  assert.ok(s.parts.twin.rotation.x < -0.5, '짚 분신 topples in its place');
+  step({ fireT: 0.2 }, 1);
+  assert.ok(s.parts.armR.rotation.z > 0.3, 'the rattle jerks the arms');
+  assert.ok(finite(s.root));
+  // A family that is not one of the two never touches the new joints (the quiet towers skip update by type).
+  const sling = makeTower('sling', 2);
+  sling.update(1 / 60, { t: 1, straw: 3, twinT: 0 });
+  assert.ok(finite(sling.root));
+});
+
+test('3.4.0 the view\'s ward and grounded cues read the sim\'s rows and fields the way sim/ward.js and the seed net do', () => {
+  assert.deepEqual(wardOf('scarecrow', 1), { guard: 5.5, cover: 2, ring: 0 });
+  assert.equal(wardOf('scarecrow', 5, 'B').ring > 0, true, 'the chime has its ring');
+  assert.equal(wardOf('scarecrow', 5, 'A').ring, 0);
+  assert.equal(wardOf('sling', 3), null);
+  assert.equal(wardOf('scarecrow', 4, null), null, 'a Lv4 without its branch has no row (no throw)');
+  const scare = { id: 9, type: 'scarecrow', level: 1, x: 0, z: 0, straw: 0 };
+  const towers = [scare, { id: 3, type: 'sling', x: 3, z: 0 }, { id: 2, type: 'cannon', x: 0, z: 3 }, { id: 1, type: 'hive', x: 1, z: 0 },
+    { id: 4, type: 'scarecrow', level: 1, x: 1, z: 1, straw: 0 }, { id: 5, type: 'mirror', x: 20, z: 0 }];
+  const out = new Set();
+  assert.deepEqual([...sheltered(towers, out)].sort(), [1, 2], 'cover 2: the nearest first, ties by id (cannon 2 before sling 3), never a scarecrow');
+  scare.straw = 3;
+  assert.deepEqual([...sheltered(towers, out)].sort(), [1, 2], 'the other scarecrow (id 4) still stands and covers the same two');
+  towers[4].straw = 1;
+  assert.equal(sheltered(towers, out).size, 0, 'a fallen scarecrow shelters nobody');
+  assert.equal(groundedLift({ y: FLIGHT.height }), -1, 'never glued');
+  assert.equal(groundedLift({ grounded: true, y: GROUNDED.y }), 0);
+  assert.ok(groundedLift({ grounded: false, y: 1 }) > 0 && groundedLift({ grounded: false, y: 1 }) < 1, 'taking off again');
+  assert.equal(groundedLift({ grounded: false, y: FLIGHT.height }), -1, 'back up');
+});
+
+test('3.4.0 the tray, codex and briefing draw the new families and branches, not the acorn fallback', () => {
+  for (const name of ['dandelion', 'scarecrow', 'fluff', 'seednet', 'decoy', 'chime']) assert.notEqual(icon(name), icon('acorn'), name);
+  assert.notEqual(icon('fluff'), icon('seednet'));
+  assert.notEqual(icon('decoy'), icon('chime'));
+});
+
+test('3.4.0 every new voice exists and is capped; awakenings and sim events the other tracks send never throw in the view', () => {
+  const audio = readFileSync(new URL('../src/audio/index.js', import.meta.url), 'utf8');
+  for (const name of ['puff', 'puffBurst', 'fluffBurst', 'grounded', 'unground', 'seedShower', 'rattle', 'decoyRattle', 'chimeRattle', 'fall', 'standUp', 'ringWake', 'bellCheer']) {
+    assert.equal(typeof effects[name], 'function', name);
+    assert.match(audio, new RegExp('\\b' + name + ': \\[\\d, 0\\.\\d+\\]'), name + ' has a LIMITS cap');
+  }
+  const fx = { ...fxStub(), sparkles() {}, glow() {}, feel: { motion: 1, flash: 1 } };
+  const bird = { id: 7, x: 2, z: 1, y: 1.8, flying: true };
+  const awaken = new AwakenFx(fx, { height: () => 0 }, { frustum: null, headHeight: () => 1, byId: new Map([[7, bird]]), find: id => (id === 7 ? bird : null) });
+  awaken.event({ type: 'ability', id: 'seedShower', towerId: 1, x: 0, z: 0, ids: [7, 99] });
+  awaken.event({ type: 'ability', id: 'strawTwin', towerId: 1, x: 0, z: 0, left: 1, spared: 5 });
+  awaken.event({ type: 'ability', id: 'bellCheer', towerId: 1, x: 0, z: 0, ids: [2], haste: 0.2, time: 4 }, { towers: [{ id: 2, x: 1, z: 1 }] });
+  awaken.event({ type: 'ability', id: 'bellCheer', towerId: 1, x: 0, z: 0 });
+  assert.ok(fx.calls.particle.some(p => p[0] === 'feather'), 'the shower trails seeds to the bird');
+  // A stub with no body list (an older test's) is no reason to throw either.
+  new AwakenFx(fx, { height: () => 0 }, { frustum: null, headHeight: () => 1 }).event({ id: 'seedShower', x: 0, z: 0, ids: [1] });
+});

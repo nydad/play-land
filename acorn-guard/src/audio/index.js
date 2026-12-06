@@ -3,6 +3,12 @@ import { effects } from './effects.js';
 import { createScore } from './music.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { feverCues, jackpotFundsPurchase } from '../view/reward-cues.js';
+import { ENDLESS_MAP } from '../data/endless-forest.js';
+
+// 3.4.0: where each burrow site of the endless forest is (a forest change sounds from its new mouth).
+const FOREST_MOUTHS = new Map(ENDLESS_MAP.burrows.map(b => [b.pathId, b]));
+// The phases a full panel covers the field in (view/forest.js waits them out too).
+const BEHIND = new Set(['perk', 'chapterIntro', 'chapterClear']);
 
 // [maximum starts, rolling window in seconds]. Simultaneous copies share an
 // attack. Their gain rises at most 26%, even if an entire swarm is struck.
@@ -68,6 +74,8 @@ export function createAudio() {
   let music = true;
   let mode = 'calm', chapter = 1;
   let fever = false;
+  // 3.4.0: the new burrow's 'surface' a beat after the old one's 'burrow' ({ at: audio clock, mouth }), or null.
+  let surfaceAt = null, forestCue = null;
   let hasState = false;
   let nextAlarm = -Infinity;
   let previousSimTime = -Infinity;
@@ -236,6 +244,10 @@ export function createAudio() {
           // Other transitions have dedicated events and musical layers.
           if (e.phase === 'build') play('open', null, 3);
           break;
+        case 'forestShift':
+          // 3.4.0 the forest changes; it sounds as the view plays it, once no panel covers the field (update()).
+          forestCue = e;
+          break;
         case 'waveStart': play('horn', null, 5); break;
         case 'waveSpawned': if (state.wave?.canCall) play('auto', null, 2); break;
         case 'waveClear': if (!ending) play('waveClear', null, 5); break;
@@ -371,15 +383,31 @@ export function createAudio() {
     chapter = state.chapter;
     fever = state.fever?.t > 0 && !REST.has(state.phase);
     hasState = true;
-    if (!synth) return;
+    if (!synth) { forestCue = null; return; }
     score.setMode(mode, fever, chapter);
     syncClock();
-    if (!live() || !sound) return;
+    if (!live() || !sound) { forestCue = null; return; }
     if (state.t < previousSimTime) {
       nextAlarm = -Infinity;
       airborne.clear();
     }
     previousSimTime = state.t;
+    // 3.4.0 the forest's change (view/forest.js plays it when no card pick, briefing or stage end covers the field): a move sounds the old
+    // burrow caving in ('burrow') and, a beat later (TIMES.erupt), the new one bursting open ('surface'), both from the new mouth; an opening
+    // gets the stage's sting ('chapter').
+    if (forestCue && !BEHIND.has(state.phase)) {
+      const mouth = FOREST_MOUTHS.get(forestCue.opened?.[0]);
+      if (forestCue.kind === 'open') play('chapter', null, 6);
+      else {
+        play('burrow', mouth, 5);
+        surfaceAt = { at: synth.ctx.currentTime + 0.55, mouth };
+      }
+      forestCue = null;
+    }
+    if (surfaceAt && synth.ctx.currentTime >= surfaceAt.at) {
+      play('surface', surfaceAt.mouth, 5);
+      surfaceAt = null;
+    }
     if (REST.has(state.phase)) beam.stop();
     else beam.update(state.towers || EMPTY);
     for (const crate of state.crates || EMPTY) {

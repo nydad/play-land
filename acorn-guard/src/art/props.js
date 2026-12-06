@@ -337,10 +337,35 @@ function stage(p) {
   flag(p,1.55,2.48,-.84,.62,P.gold,true);
   box(p,P.woodLight,0,.096,1.22,1.77,.19,.48,.047);
 }
+// 3.4.0 the endless forest: a young tree on an abandoned spur (a thin stem, two tufts of leaves and a few new maple leaves at the top; the
+// variant picks the leaf colour), 0.9 m tall at scale 1.
+function sapling(p,v) {
+  const tuft=['#7aa255','#8aac4f','#6f9a58'][v], leafy=[P.mapleOrange,P.mapleYellow,P.mapleRed][v];
+  rod(p,P.bark,[0,0,0],[.05,.62,.02],.045,.026,6);
+  rod(p,P.bark,[.03,.36,.01],[.2,.52,.06],.02,.014,5);
+  oval(p,tuft,.04,.66,.02,.2,.17,.19,8,5);
+  oval(p,tuft,.2,.55,.07,.14,.12,.13,7,4);
+  for(let i=0;i<3;i++) mapleLeaf(p,leafy,.05+.1*Math.cos(i*2.1),.79+.03*i,.03+.1*Math.sin(i*2.1),.2,i*2.1).rotation.x=-.9;
+  oval(p,'#977458',0,.03,0,.26,.05,.24,8,3);
+}
+// 3.4.0 the dig cue: a fresh molehill where a burrow is about to open (loose earth, darker clods, a few torn grass blades), about 1.1 m across.
+function moleMound(p) {
+  oval(p,'#8d6a4d',0,.16,0,.62,.36,.55,11,6);
+  oval(p,'#a7805a',.05,.34,-.02,.36,.18,.32,9,5);
+  for(let i=0;i<9;i++) {
+    const a=i*TAU/9+.3, r=.55+.12*(i%3);
+    const clod=oval(p,i%3===0?P.pathDark:'#9b7552',r*Math.cos(a),.06,r*Math.sin(a),.13+.03*(i%2),.08,.11,5,3);
+    clod.rotation.y=a;
+  }
+  for(const s of sides) leaf(p,'#7aa255',s*.5,.12,.35,.3,.09,s*.8);
+}
+// The road a level-4 flag flies the colour of: 3.4.0 `burrowFlag:<id>` (the whole id: NE is 솔숲's lime, not E's pink); the 3.3.0 form
+// burrowFlag<letter> (the gallery, the measure list) still reads its last letter.
+export const burrowFlagColor = kind => roadColor(kind.includes(':') ? kind.slice(kind.indexOf(':') + 1) : kind.slice(-1));
 function buildProp(kind,v) {
   const p=group();
   if(Object.hasOwn(mapleColors,kind)) maple(p,v,kind);
-  else if(kind.startsWith('burrowFlag')) burrowFlag(p,roadColor(kind.slice(-1)));
+  else if(kind.startsWith('burrowFlag')) burrowFlag(p,burrowFlagColor(kind));
   else switch(kind){
     case 'pine': pine(p,v);break;
     case 'bush': bush(p,v);break;
@@ -367,6 +392,8 @@ function buildProp(kind,v) {
     case 'burrowSkull': burrowSkull(p);break;
     case 'burrowTotem': burrowTotem(p);break;
     case 'stage': stage(p);break;
+    case 'sapling': sapling(p,v);break;
+    case 'moleMound': moleMound(p);break;
     case 'cloudPuff':
       for(let i=0;i<5;i++) oval(p,i%2?'#faf4e5':'#fffaf2',(i-2)*.23,.19+.10*Math.sin(i),Math.cos(i)*.098,.35,.19+.088*Math.sin(i*.8),.26,10,6);
       break;
@@ -374,7 +401,7 @@ function buildProp(kind,v) {
   }
   return pack(seatOnGround(bake(p)));
 }
-const varied=new Set([...Object.keys(mapleColors),'pine','bush','rock','mushroom','bigMushroom','leafPile','hut','flowers','stump']);
+const varied=new Set([...Object.keys(mapleColors),'pine','bush','rock','mushroom','bigMushroom','leafPile','hut','flowers','stump','sapling']);
 export function makeProp(kind,variant=0) {
   const v=varied.has(kind)?((Math.floor(variant)%3)+3)%3:0;
   const root=cached('prop:'+kind+':'+v,()=>buildProp(kind,v)).clone();

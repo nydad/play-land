@@ -145,12 +145,13 @@ function boot() {
   async function enter(next,request) {
     entering=true;
     sim = next;
-    if (!warmed) {
+    // 3.4.0: the endless forest has a board of its own (sim.map); the first time it is shown the view paints its lanes, so the cover stays up.
+    if (!warmed || view?.needsBoard(next.map)) {
       cover.hidden=false;controls.inert=true;
       // Give the loading status a paint before terrain and rigs take the main thread.
       await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
       if (request!==startRequest) return;
-      await loadView();
+      if (!warmed) await loadView();
     }
     if (botSkill && !createBot) await loadBot();
     if (request!==startRequest) return;
@@ -166,7 +167,7 @@ function boot() {
     initView();
     soundSettings();
     deliver();
-    view.init(sim.state);
+    view.init(sim.state, sim);
     if (!warmed) {
       await view.warmup();
       if (request!==startRequest) return;

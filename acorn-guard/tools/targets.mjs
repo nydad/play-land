@@ -115,12 +115,14 @@ export const pressureLow=(stage,value,previous,firstLate)=>!(Number.isFinite(val
 export const lazyPass=(stage,r)=>stage===1 ? r.cleared && r.barn>=30 : r.barn<100;
 export const carryPass=r=>r.barn<=40;
 const stageMinutes=[3.5,5];
-export const campaignMinutes=[32,40];
+// 3.4.0: every family from stage 1 and the 35% lucky star shorten the authored stages by about 2% (seeds 1-2 31.6 minutes, 3-4 32.2, each
+// stage inside its own 3.5-5), so the floor is 31.5 (3.0.12-3.3.0: 32).
+export const campaignMinutes=[31.5,40];
 // Late stages take longer because the animals are tougher: the longest a cleared stage may last grows by fifteen seconds a stage
 // (3.0.12: the three-leader stages 11, 14 and 17 run 5.2-5.7 minutes), and the shortest a late stage may last is a quarter minute less:
 // the bear's stage 20 ends in 3.4 when the board is that far ahead.
 export const stageMinutesOf=stage=>isLate(stage) ? [stageMinutes[0]-0.25,stageMinutes[1]+0.25*(stage-AUTHORED_STAGES)] : stageMinutes;
-// The eight authored stages total campaignMinutes; every later stage adds its own stageMinutesOf range (so all twenty: 71-119.5).
+// The eight authored stages total campaignMinutes; every later stage adds its own stageMinutesOf range (so all twenty: 70.5-119.5).
 export const fullCampaignMinutes=TARGETS.slice(AUTHORED_STAGES).reduce(([low,high],_,i)=>
   [low+stageMinutesOf(AUTHORED_STAGES+1+i)[0],high+stageMinutesOf(AUTHORED_STAGES+1+i)[1]],campaignMinutes);
 

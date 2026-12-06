@@ -535,8 +535,9 @@ test('§20.20 the first recommendation covers the most lane; hero starts beside 
     assert.ok(arrival!==null && firstShot!==null);
     const after=arrival-control;
     t.diagnostic('N3 firing range at '+(firstShot-control).toFixed(2)+' s, original line at '+after.toFixed(2)+' s');
-    assert.ok(after>=15 && after<=20,(skip?'skipped':'watched')+' intro: '+after.toFixed(1)+' s');
-    assert.ok(firstShot-control>=14 && firstShot-control<=20);
+    // 3.4.0: stage 1's animals walk 1.01 times faster (late.js LIFT.speed), so the mice reach the line a tenth of a second sooner (14.9 s).
+    assert.ok(after>=14.8 && after<=20,(skip?'skipped':'watched')+' intro: '+after.toFixed(1)+' s');
+    assert.ok(firstShot-control>=13.8 && firstShot-control<=20);
     assert.ok(firstShot<arrival-0.5);
   }
 });

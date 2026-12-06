@@ -49,7 +49,10 @@ Stage | normal barn s1-2 / s3-4 | normal min s1-2 / s3-4 | good barn | lazy barn
   Snapshot minutes 80.48 (71-119.5). Seeds 3-4: every row PASS but the stage-2 carry (44 and 46); late untouched 0 of 12, mean 70.0, good lost 0,
   non-boss 15.0%. Pressure 8.50 / 13.91 / 16.14 / 19.61 / 25.99 / 30.45 / 40.16 / 49.13 / 60.25 / 50.70 / 49.55 / 74.54 / 75.61 / 72.91 / 79.45 /
   84.78 / 92.52 / 103.89 / 135.82 / 117.01.
-  fun-metrics (3 seeds, continuous): total 74.29 minutes, peak animals at most 300, normal finishes 3/3, good undefeated 3/3, every table row PASS.
+  fun-metrics (3 seeds, continuous): total 74.29 minutes, peak animals at most 300, normal finishes 3/3, good undefeated 3/3. (Corrected in 3.4.1:
+  this line said every table row passed. The target table prints 12 FAIL rows, 3.3.0 printed 13: level-ups, ult charge, fever time, damaged
+  waves, the stage-1 and late barns, boss position and margin at stage 5, continuous 13-19 bitten 0/7, and the economy rows spent% (13 stages),
+  last buy (stages 12, 17) and Lv5-affordable time (11-20). A continuous run carries a growing board, as targets.mjs explains; see BALANCE-3.4.1.)
 
 4. KNOWN MISSES AND JUDGEMENT CALLS
   - Stage 2 carry, seeds 3-4: 44 and 46 against 40 (the carried board leaks only the mole king and 2-4 moles). Every mole king health and pace

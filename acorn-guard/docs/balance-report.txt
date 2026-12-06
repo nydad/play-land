@@ -1,3 +1,63 @@
+BALANCE-3.4.1 · 2026-12-06 · acorn inflation and upgrade prices re-checked (owner: "도토리 인플레이션 체크도 다시해봐 너무 많이 벌리진 않는지 초소
+업그레이드 가격은 적절한지"); jet Lv4 and seednet Lv5 fixed; the fun-metrics Lv5-affordable row made to count stars
+
+Commands, from acorn-guard/ (AG_WORKERS=2, raw outputs kept out of the repo):
+  node tools/fun-metrics.mjs --skill=all --seeds=3                   continuous campaigns, on 3.4.0 (675db8b), on 3.3.0 (276668e) and on the final tree
+  node tools/endless-econ.mjs --seeds=1-3 --waves=250, --model       endless economy (seed 1 also to k330)
+  tower-duel duel() partner grids, seeds 3/7/11                      the jet Lv4 and seednet Lv5 steps (15 and 18 layouts)
+  node tools/stage-check.mjs --snap --chapters=1-20 --record         every gate PASS on seeds 1-2; only three lazy samples moved
+  node tests/run.mjs (813 pass), node tools/validate-data.mjs (PASS)
+
+1. STORY: NOT INFLATED, AND 3.4.0 DID NOT RAISE INCOME
+  No economy constant changed in 3.4.0 (COIN, CRATE, coinMul, COST_MULT, baseCost, STAR); only LUCK starChance/maxStars, which adds damage.
+  Normal bot, 3 seeds, medians: campaign income 636k (3.3.0 712k; ranges overlap), spent 98.9-99.4% of it. Stage-end wallet 0.5-4.9k at stages
+  1-8 (gate <=3000 at 1-4 PASS, max 2694; 3.3.0 failed it at 3659), 10-29k at 11-19. Those piles are the finale: the last wave pays 29-50% of a
+  stage's income and the end-of-stage sweep up to 16k, and the next stage spends them before its wave 2 (wallet at a wave start never above 6.4k).
+  Income: kill bounty 70.9%, mega jackpot 10.7%, crate acorns 5.3%, wanted elite 4.7%, gold coin 3.4%, rest under 3% each; 67% is earned at 13-20.
+  The careless (lazy) bot sits on 6-44k because it buys slowly (skips 55% of decisions, stars only above 6000), not because of prices.
+  What-ifs (scratch copies): late coinMul fading 4% a stage cut income 19% and moved no economy row (spent% misses 13 -> 14 stages, tail 2 -> 4);
+  halving LUCK.megaCoins showed nothing at 3 seeds. Neither was taken.
+
+2. PRICES: THE LADDER STAYS
+  Lv1-5 (COST_MULT 1/1.08/1.92/3.36/6) binds at stages 1-5 (stage 1's 3.9k buys two Lv5 towers and a star); a site's whole ladder is 1.3-3.3k,
+  4.1-4.6 average waves at stage 1 and 0.25 at stage 20. From stage 6 bought stars take 72-100% of spending (93% of the campaign), and the star
+  ladder (x1.1-2.2 of the Lv5 price, then x1.25 a star) keeps the median next purchase at 0.37-0.60 of an average wave from stage 5 to 20.
+  Lv5 per acorn is 1.26-1.41x Lv1 on the damage branches (design curve ~1.3, ceiling 1.6). New families' Lv1 prices are in line in the duels
+  (dandelion 140: 30.0 per 100 acorns on the story's crows against the sling's 27.5, best on bats; scarecrow 120: sniper x1.93 against leaders).
+  Two steps did not earn their price, and were fixed:
+  - Jet Lv4 (+403) had slow 0 (Lv3 0.40): a partner did worse than beside a Lv3 fountain (storm Lv5 on hedgehogs x1.07 against x2.36).
+    Now slow 0.3. Partner gain, mean of seeds 3/7/11, before -> after: cannon Lv3 beetle 2.42 -> 2.92, weasel 0.95 -> 1.29; mortar beetle
+    1.68 -> 2.06, weasel 1.42 -> 1.73; storm hedgehog 1.07 -> 1.36, beetle 1.02 -> 1.12; 11 of 15 pairs gain, cannon Lv3 on the ant swarm
+    1.18 -> 1.05 (still above alone). The 추천 ribbon and the card line are unchanged (the jet's own forecast does not move). Pierce 2 was
+    measured with it and dropped: cannon Lv3 on the swarm fell below alone (0.92) and the ribbon moved to jet on two stage-4 boards at the storm
+    site, where freeze gives the storm x2.26 against jet's x1.39.
+  - Seednet Lv5 (+840) reached 7 (Lv4 6.5). Birds land ~4 m past the net's reach, so the extra 0.6 m of road dropped them past the partner:
+    storm Lv5 4 m downstream on bats 931 -> 429, mortar beside on crows 334 -> 227. Now 6.5. Partner Lv5 >= Lv4 in 15 of 18 layouts (12),
+    pair total 18 of 18 (17); bats + storm 949. The net's own DPS still doubles (card 112 -> 198). Bats + mortar stays below Lv4 (the net now
+    kills more of the flock itself). Ground time, rate, damage and splash were each tried instead and fixed fewer layouts.
+  Not changed, noted: scarecrow and fountain Lv1 give most of their value for 120; burst Lv5 is weak on swarms (known since 3.2).
+
+3. ENDLESS: NO BUYING-POWER INFLATION
+  3 seeds to k250 (seed 1 to k330), greedy bot: 99.75-99.90% spent, wallet at most 0.21 of a wave's pay, the next star on the best tower
+  0.09-0.23 of a wave from k31 to k330, top tower ★91 at k250 (cap 256), the 12 checks of 3.4.0 ok. Pay a wave ±5: k120 26-29만 (3.3.0 381만),
+  k200 ~300만 (3.3.0 2.54억), k250 1,100-1,175만. The first single wave of 1억 is k282 (3.3.0 k173, ~155 sim-minutes without calls); from
+  k300 1-4.7억 a wave. A star adds x1.12 damage for x1.09 price, so a greedy board outgrows the forest (0 leaks k32-330). ENDLESS_PAY.follow 0.45
+  only moves the first 1억 wave to k316 and fails the k200 check; a pay ceiling at k250 (none to k330, model none to k400) is the lever if 억
+  waves after 2.5 hours matter. Neither was taken. Gaps: the bot builds the 23 garrison seats of 37 sites and drops wave calls.
+
+4. GATES
+  fun-metrics '모든 터 Lv5 가능 시간' read 100% once every site was Lv5 (costToMax returned 0), so it failed at 11-20 whatever the prices. It is now
+  '모든 터 다음 단계 가능 시간': a Lv5 site counts its next star (the tray's starDue; tests/stars.test.mjs pins it). It reads 0 on every stage for
+  every bot: the wallet never covered the next step everywhere (at most 27% for normal, 43% for lazy). It is a ceiling, not a fine detector.
+  Final tree, fun-metrics 3 seeds: 74.29 minutes, 11 FAIL rows (3.4.0 12, 3.3.0 13), the same rows as before less the Lv5 one: level-ups, ult
+  charge, stage minutes, barns, fever time, spent% (finale carry-over), last buy (stages 12, 17), boss position/margin at stage 5, damaged waves,
+  continuous 13-19 bitten 0/7. Late power in continuous play (barn 100 from stage 6) is a difficulty question, not an acorn one: the 19% income
+  cut moved 0/7 only to 2/7.
+
+5. KNOWN GAPS
+  - No bot builds the dandelion or the scarecrow (garrisons.js), so no campaign number covers them; their prices rest on the duels.
+  - All of this is bots. The lazy profile is the nearest to a careless human and is the one that hoards.
+
 BALANCE-3.4.0 · 2026-12-06 · the balance of the release that opens every family from stage 1, adds the dandelion and the scarecrow and makes
 the lucky star 35% (level-ups and bought stars, up to 5)
 

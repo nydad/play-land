@@ -322,6 +322,9 @@ test('the dandelion\'s awakenings pay in their rows: the seed shower and the sti
 // 3.4.0 the scarecrow's two rows (the sniper's damage beside it in a leader's standoff): 짚 분신 takes the first stop of each wave standing
 // and lengthens the fooled leader's taunt, 종소리 응원 hastes the sniper the chime woke. Small next to an attacker's awakening (a
 // scarecrow's job is the stop it takes, not damage), but each tier adds, and the second adds more than the first.
+// v34 balance: the guard band, in place of the attack band (+25-40 / +15-25): tier I at least +5%, tier II at least 3 points over tier I.
+// What a guard may add is bounded by the leader cap gate (beside one decoy Lv5 every leader but the frost fox still lands a stop in each
+// 30 s, roles.test); one more sheltered tower per tier left both rows under the attack band too (docs/TESTING.md).
 // 3.4.0 review: measured over 60 s (the tool's --awaken default). In 25 s one stop more or less in the window decides the number (a
 // 4-6 s stop is a fifth of it), so the rows read the phase of the leader's beat more than the ability.
 test('the scarecrow\'s awakenings pay in their rows: the straw twin and the bell cheer', async () => {
@@ -331,8 +334,8 @@ test('the scarecrow\'s awakenings pay in their rows: the straw twin and the bell
   for (const row of rows) {
     const { label, rows: measured } = awakenRow(row, 60, [3, 4, 5]);
     for (const r of measured) {
-      assert.ok(r.gain1 >= 0.02, label + ' ' + r.name + ': tier I adds ' + Math.round(r.gain1 * 100) + '%');
-      assert.ok(r.gain2 > r.gain1, label + ' ' + r.name + ': tier II ' + Math.round(r.gain2 * 100) + '% over tier I ' + Math.round(r.gain1 * 100) + '%');
+      assert.ok(r.gain1 >= 0.05, label + ' ' + r.name + ': tier I adds ' + Math.round(r.gain1 * 100) + '%');
+      assert.ok(r.gain2 >= r.gain1 + 0.03, label + ' ' + r.name + ': tier II ' + Math.round(r.gain2 * 100) + '% over tier I ' + Math.round(r.gain1 * 100) + '%');
     }
   }
 });
@@ -352,7 +355,7 @@ test('the dandelion and scarecrow branches have their awakening rows and texts',
   // 3.4.0 review: once a wave, and a longer taunt (the spec's two stops per fall broke the lead's 30 s gate, roles.test).
   assert.deepEqual([...ABILITIES.decoy.text], ['웨이브마다 대장의 첫 공격은 분신이 막아요 · 속은 대장은 6초 동안 더 아파요',
     '웨이브마다 대장의 첫 공격은 분신이 막아요 · 속은 대장은 9초 동안 더 아파요']);
-  assert.deepEqual([...ABILITIES.chime.text], ['풍경에 깬 초소가 3초 동안 25% 빨리 쏴요', '풍경에 깬 초소가 4초 동안 40% 빨리 쏴요']);
+  assert.deepEqual([...ABILITIES.chime.text], ['풍경에 깬 초소가 4초 동안 25% 빨리 쏴요', '풍경에 깬 초소가 5초 동안 50% 빨리 쏴요']);
   // Ability ids stay unique across the whole table (awaken.js and the view key on them).
   const ids = Object.values(ABILITIES).map(row => row.id);
   assert.equal(new Set(ids).size, ids.length);

@@ -347,8 +347,15 @@ test('the dandelion and scarecrow branches have their awakening rows and texts',
     assert.deepEqual([info.tier, info.name, info.text], [1, name, ABILITIES[branch].text[0]]);
     assert.equal(awakenInfo(branch, AWAKEN_AT[1]).text, ABILITIES[branch].text[1]);
   }
-  assert.deepEqual([...ABILITIES.fluff.text], ['3번째 홀씨마다 다른 하늘 적 3마리에게 작은 홀씨 (60%)', '2번째 홀씨마다 다른 하늘 적 5마리에게 작은 홀씨 (80%)']);
-  assert.deepEqual([...ABILITIES.seednet.text], ['떨어진 새가 1초 더 머물고 15% 더 아파요', '떨어진 새가 2초 더 머물고 25% 더 아파요']);
+  // v34 balance: both dandelion rows into the band (tower-duel --awaken: fluff +36 % on its flock and crows, seednet +30 %).
+  assert.deepEqual([...ABILITIES.fluff.text], ['3번째 홀씨마다 다른 하늘 적 4마리에게 작은 홀씨 (80%)', '2번째 홀씨마다 다른 하늘 적 5마리에게 작은 홀씨 (80%)']);
+  assert.deepEqual([...ABILITIES.seednet.text], ['떨어진 새가 2초 더 머물고 30% 더 아파요', '떨어진 새가 2초 더 머물고 55% 더 아파요']);
+  // v34 balance: the rows the card texts now carry numbers for (the rapid's most targets, the giant trap's pop, the hornet's bodies).
+  assert.deepEqual([...ABILITIES.rapid.text], ['6초마다 사거리 안 적 8마리까지 한 발씩 (2.4배)', '4초마다 사거리 안 적 10마리까지 한 발씩 (3배)']);
+  assert.deepEqual([...ABILITIES.flip.text], ['3번째 덫이 커져요 (1.75배) · 보스는 2.5초 뒤집히고 일반 적은 1.2초 기절',
+    '2번째 덫이 커져요 (2.05배) · 보스는 2.5초 뒤집히고 일반 적은 1.2초 기절']);
+  assert.deepEqual([...ABILITIES.hornet.text], ['독에 녹은 적이 죽으면 3.2m 안 가까운 적 2마리도 4초 녹아요 · 옮은 독은 다시 번지지 않아요',
+    '독에 녹은 적이 죽으면 3.6m 안 가까운 적 3마리도 4.5초 녹아요 · 옮은 독은 다시 번지지 않아요']);
   // 3.4.0 review: once a wave, and a longer taunt (the spec's two stops per fall broke the lead's 30 s gate, roles.test).
   assert.deepEqual([...ABILITIES.decoy.text], ['웨이브마다 대장의 첫 공격은 분신이 막아요 · 속은 대장은 6초 동안 더 아파요',
     '웨이브마다 대장의 첫 공격은 분신이 막아요 · 속은 대장은 9초 동안 더 아파요']);

@@ -69,7 +69,8 @@ test('치명 독: the hornet\'s venom spreads on the death whoever stung last (o
     assert.ok(c.events.some(e => e.type === 'ability' && e.id === 'lethal'), order + ': 치명 독 fires');
     assert.ok(neighbour.poison > 0, order + ': the neighbour is poisoned');
     assert.equal(far.poison, 0, order + ': a body out of reach is not');
-    assert.equal(c.mob.get(neighbour).pool.lethal, hornet.id, order + ': the venom it was given carries the hornet on');
+    // v34 balance: one generation. The venom it was given carries no hornet, so the neighbour's death spreads nothing more.
+    assert.equal(c.mob.get(neighbour).pool.lethal, null, order + ': the venom it was given does not carry the hornet on');
   }
 });
 

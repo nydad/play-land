@@ -334,7 +334,7 @@ test('v2 branch specials: the rapid sling hunts runners and flyers, the hornet m
   Object.assign(sting, { poison: 1, poisonMax: 5, melt: 0.3 });
   hit(c, target, sting, target.x, target.z);
   assert.equal(dealt(target, payload(c, null, 'cannon', null, 10, 'elec', false)), 13);
-  assert.equal(TOWERS.hive.branches.B.levels[1].melt, 0.3);
+  assert.equal(TOWERS.hive.branches.B.levels[1].melt, 0.4);   // v34 balance: 0.4 (was 0.3)
   assert.ok(TOWERS.sling.branches.B.levels.every(l => l.hunt.mul === 3.6 && l.hunt.tags.join() === 'runner,flying'));
   // The rolling hedgehog is the thunder mushroom's prey, not the rapid sling's.
   const rolled = hp(spawn(c, 'hedgehog', 'N', 1, false, 8));

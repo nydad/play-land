@@ -37,6 +37,8 @@ const RUNNERS = (mul, boss = 1) => ({ hunt: { mul, tags: ['runner', 'flying'], b
 // is how long a puff grounds a bird. FLYERS is the flyer hunt every dandelion level carries (bosses take base damage).
 const puff = (dmg, rate, range, splash, extra = {}) => ({ dmg, rate, range, splash, airBurst: true, ...extra });
 const FLYERS = mul => ({ hunt: { mul, tags: ['flying'], boss: 1 } });
+// v34 balance: the coil's hunt on elites, bosses and ladybugs; its branch text reads the same number.
+const COIL_HUNT = 2;
 // 3.4.0 scarecrow: `pulse` s between rattles (dmg to every animal in range), `guard` m it shelters up to `cover`
 // towers from a leader's stop, `restraw` s it lies fallen after taking one, `scare` the extra damage a rattled animal
 // takes. RANGE_SCALE reaches `range` only, so `guard` and `ring` stay as written.
@@ -86,7 +88,10 @@ export const TOWERS = {
       { strong: ['armored'], weak: ['fast', 'flying', 'hidden'] }),
     branch('burst', '가시 폭탄', '가까이 몰린 떼에 좋아요 · 떼에 1.5배, 터지며 가시가 흩어져요',
       [shot(99.68, 0.7, 7, { splash: 1.4, ...SWARMS(1.5), burst: { count: 3, dmg: 28, splash: 0.8 } }),
-       shot(151.2, 0.8, 7, { splash: 1.5, ...SWARMS(1.5), burst: { count: 4, dmg: 38.64, splash: 0.8 } })],
+       // v34 balance: Lv5 has a wider blast and one more shard (splash 1.5, four shards before). Lv4 already one-shot its swarm targets,
+       // so the heavier Lv5 shell added little: with a neutral roll it reached 0.64 of the best on the swarm, now 0.77 (0.82 over 20 s).
+       // A faster shell (125 at 1/s, the plan's 0.93) wiped the awakening rows' ant horde at ★8, so 연쇄 가시's tier II added nothing there.
+       shot(151.2, 0.8, 7, { splash: 1.6, ...SWARMS(1.5), burst: { count: 5, dmg: 38.64, splash: 0.8 } })],
       { strong: ['swarm'], weak: ['fast', 'flying', 'hidden', 'tank'] })),
   fountain: family('fountain', '옹달샘 분수', '물결로 적셔서 느리게 해요 · 젖은 적은 번개에 약해요', 1, 120, false, 'frost',
     roles('support', ['fast'], ['tank'], 'slow'),
@@ -115,7 +120,8 @@ export const TOWERS = {
     branch('queen', '여왕벌', '줄지은 갑옷에 좋아요 · 벌이 흩어져 독을 쌓고, 독이 갑옷을 깎아요', [hive(7, 14, 16.7, 5, 1.5), hive(10, 17.8, 21.1, 8, 1.5)],
       { strong: ['armored'], weak: ['swarm', 'tank'] }),
     // Third round: the hornet's poison melts its target, which takes +20 % / +40 % from every tower (v34 balance: Lv5 0.4, was 0.3;
-    // the melt pair, a sniper beside a hornet Lv5, dealt 57.5 per 100 acorns as a team, below the sniper alone at 62.6).
+    // the melt pair, a sniper beside a hornet Lv5, dealt 57.5 per 100 acorns as a team, below the sniper alone at 62.6. At 0.4 the
+    // sniper beside it deals x1.33 on crowned elites; 0.45 read the same, as the venom is not on every elite the sniper shoots).
     branch('hornet', '말벌', '보스 한 마리에 좋아요 · 독 맞은 적이 모든 피해를 더 받아요', [hive(4, 33.5, 12.6, 5, 3, 0.2), hive(6, 48.4, 14.1, 5, 3, 0.4)],
       { strong: ['tank'], weak: ['swarm'] })),
   // v2: lightning runs through the ground, so mushrooms leave the sky to slings, hives and mirrors.
@@ -128,12 +134,13 @@ export const TOWERS = {
     branch('storm', '천둥 버섯', '구르는 고슴도치·빠른 무리에 좋아요 · 번개가 열 마리까지 튀어요',
       [{ ...arc(134, 1, 6.0, 7, 3.2), hunt: { mul: 1.3, tags: ['rolling'], boss: 1 } }, { ...arc(197, 1.2, 6.5, 10, 3.2), hunt: { mul: 1.3, tags: ['rolling'], boss: 1 } }],
       { strong: ['fast', 'armored'], weak: ['tank', 'flying'] }),
-    branch('coil', '감전 버섯', '정예·보스·무당벌레 한 마리에 좋아요 · 그들에게 1.8배, 큰 번개와 기절',
+    branch('coil', '감전 버섯', `정예·보스·무당벌레 한 마리에 좋아요 · 그들에게 ${COIL_HUNT}배, 큰 번개와 기절`,
       // Third round: a tighter bolt (splash 0.3/0.4) so the coil is the single-target branch and the
       // storm owns crowds and runners. Fourth round: 1.8× on elites and bosses (`hunt`), where it
       // trailed the cheaper sniper per acorn.
-      [{ ...arc(269, 0.8, 6.0, 1), stun: 0.5, splash: 0.3, hunt: { mul: 1.8, tags: ['tank', 'healer'] } },
-       { ...arc(482, 0.9, 6.5, 1), stun: 0.5, splash: 0.4, hunt: { mul: 1.8, tags: ['tank', 'healer'] } }],
+      // v34 balance: 2x (was 1.8). With neutral rolls the coil led the healer column by only x1.04 over the storm.
+      [{ ...arc(269, 0.8, 6.0, 1), stun: 0.5, splash: 0.3, hunt: { mul: COIL_HUNT, tags: ['tank', 'healer'] } },
+       { ...arc(482, 0.9, 6.5, 1), stun: 0.5, splash: 0.4, hunt: { mul: COIL_HUNT, tags: ['tank', 'healer'] } }],
       { strong: ['tank', 'armored'], weak: ['swarm', 'flying'] })),
   mirror: family('mirror', '햇살 거울', '한 적을 오래 비출수록 뜨거워져요', 1, 250, true, 'beam',
     // Third round: the role tags follow the duels. A beam that has to start over on every new body is
@@ -143,7 +150,8 @@ export const TOWERS = {
     // Third round: 15 % brighter again, so the dearest tower leads on its own roads.
     [light(20.1, 6.5), light(40.25, 6.5), light(77.6, 7)],
     // Third round: the lens heats up in 2.5 s (was 4), so it clearly leads on elites and bosses.
-    branch('lens', '돋보기', '보스·정예에 좋아요 · 한 적을 빠르게 아주 뜨겁게', [light(76.2, 7, 8, 2.5), light(152.4, 8, 8, 2.5)]),
+    // v34 balance: Lv4 88 (was 76.2). The Lv4 lens was worth less per acorn than a mirror Lv3 on elites (52.7 vs 61.5) and the prism Lv4 beat it there.
+    branch('lens', '돋보기', '보스·정예에 좋아요 · 한 적을 빠르게 아주 뜨겁게', [light(88, 7, 8, 2.5), light(152.4, 8, 8, 2.5)]),
     branch('prism', '프리즘', '갑옷 무리·정예·하늘에 좋아요 · 빛을 나눠 여럿을 달궈요', [light(67.55, 7, 3, 1.5, 3), light(80.5, 7.5, 3, 1.5, 5)],
       { strong: ['armored', 'tank', 'flying'], weak: ['swarm'] }),
     // v2.1: a beam heats only while it stays on one body, and "곳간에 가까운" kept jumping to the newest ant or mouse at

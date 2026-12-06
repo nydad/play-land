@@ -132,7 +132,8 @@ export function seedShower(c, q, m, p) {
   seedPick.length = 0;
   for (let i = 0; i < near.length; i++) {
     const e = near[i];
-    if (e.id !== q.targetId && e.hp > 0 && e.flying && !e.high && !e.blur) seedPick.push(e);
+    // v34 balance: a bird the seednet glued to the road is still a flyer here, as for every hunt (roles.huntable).
+    if (e.id !== q.targetId && e.hp > 0 && (e.flying || e.grounded) && !e.high && !e.blur) seedPick.push(e);
   }
   if (!seedPick.length) return;
   const d2 = e => (e.x - m.tx) ** 2 + (e.z - m.tz) ** 2;

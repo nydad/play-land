@@ -8,7 +8,7 @@
 // the structure: every type has its own best branch, no branch wins three types, every family wins one.
 //   node tools/tower-duel.mjs [--level=5] [--scenarios=beetle,hedgehog,...] [--seconds=60] [--pairs=no]
 //   node tools/tower-duel.mjs --stars=N [--level=5 ...]   every Lv5 tower in the table has N bought star upgrades (controlled: neutral
-//     'refund' results, so only the growth of each star and the awakening count; the levelRoll is neutral too)
+//     'refund' results, so only the growth of each star and the awakening count; the levelRoll is neutral too). Default ★0: neutral rolls.
 //   node tools/tower-duel.mjs --standoff [--seconds=20]   3.4.0: the scarecrow's standoffs (PAIR_SCENARIOS): a sniper Lv5's gain with each
 //     scarecrow beside it per leader, and the cap gate (beside one decoy Lv5 every leader still lands a stop in each 30 s window)
 //   node tools/tower-duel.mjs --awaken [--seconds=60]   what each branch's awakening adds (3.1.5): the same tower at ★4, at ★5 and ★8
@@ -238,7 +238,9 @@ function standoffReport(seconds) {
   console.log('\n표적: ' + Object.entries(PAIR_SCENARIOS).map(([n, sc]) => n + ' = ' + sc.note).join('\n      '));
 }
 // The table behind the printout: one row per family (Lv1-3) or branch (Lv4-5), one cell per scenario.
-export function matrix(level, { scenarios = Object.keys(SCENARIOS).filter(n => n !== 'single'), seconds = 60, stars } = {}) {
+// v34 balance: a Lv5 row wears neutral rolls by default (stars 0, a neutral level roll), so a lucky level-up roll cannot hide a tie
+// (the coil led the healer column by x1.20 on its random roll, x1.04 on a neutral one).
+export function matrix(level, { scenarios = Object.keys(SCENARIOS).filter(n => n !== 'single'), seconds = 60, stars = 0 } = {}) {
   const rows = [];
   const cost = f => [1, 2, 3, 4, 5].slice(0, level).reduce((n, l) => n + levelCost(f, l), 0);
   for (const family of ATTACKERS) {
@@ -339,7 +341,7 @@ function main() {
   const names = (args.scenarios ?? Object.keys(SCENARIOS).filter(n=>n!=='single').join(',')).split(',');
   const stars = args.stars === undefined ? undefined : Number(args.stars);
   const rows = matrix(level, { scenarios: names, seconds, stars });
-  console.log('Lv' + level + (stars === undefined ? '' : ' ★' + stars) + ' 실측 초당 피해(넘친 피해 제외) · 도토리 100개당 · 같은 Lv 대포(가장 센 갈래) 대비');
+  console.log('Lv' + level + (level === 5 ? ' ★' + (stars ?? 0) : '') + ' 실측 초당 피해(넘친 피해 제외) · 도토리 100개당 · 같은 Lv 대포(가장 센 갈래) 대비');
   console.log('갈래'.padEnd(18) + names.map(n => n.padStart(20)).join(''));
   const cannons = Object.fromEntries(names.map(n => [n,
     Math.max(...rows.filter(r => r.family === 'cannon').map(r => r.cells[n].dps ?? 0))]));

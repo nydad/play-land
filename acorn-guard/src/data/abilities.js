@@ -50,14 +50,15 @@ export const ABILITIES = Object.freeze({
   ], a => `이 초소가 잡은 적이 가시 ${a.spikes}개로 터져요 · 가시가 잡아도 ${times(a.chain)} 더 터져요`),
   // 뒤집기 덫: every `every`-th pop is a giant trap (radius `r`, `mul` times the pop); a boss is turned over `bare` s, every
   // other animal in it is stunned `stun` s at least.
-  // v34 balance: r 0.6 (was 1.6), mul 1.8 / 2.1 (was 2 / 2.3). At 1.6 m the giant pop tossed a whole line: tier I added +510 % on a
+  // v34 balance: r 0.6 (was 1.6), mul 1.75 / 2.05 (was 2 / 2.3). At 1.6 m the giant pop tossed a whole line: tier I added +510 % on a
   // snail line and +80 % on its own beetle row, and at ★5 the flip won four of eleven columns (snail, hedgehog, mole, healer) and the
   // trap family five. Now it is a heavier pop at the feet of the big animal it was laid for, plus whoever the stun has bunched against
-  // it (on the beetle line a giant pop lands on 1.25 beetles): tier I +27 % on elites, +49 % on the beetle line (tower-duel --awaken).
+  // it: tier I +26 % on elites, +44 % on the beetle line, tier II +18 % / +19 % more (tower-duel --awaken). The armoured beetle line
+  // always reads about 20 points over the elites (the pop's extra damage is all past the armour), so 1.8 / 2.1 put it at +49 %.
   // stun 1.2: the Lv5 flip's own stun, which the giant pop always kept (giantTrap takes the larger), so the card says what happens.
   flip: entry('giantTrap', '거대 덫', [
-    { every: 3, r: 0.6, mul: 1.8, bare: 2.5, stun: 1.2 },
-    { every: 2, r: 0.6, mul: 2.1, bare: 2.5, stun: 1.2 },
+    { every: 3, r: 0.6, mul: 1.75, bare: 2.5, stun: 1.2 },
+    { every: 2, r: 0.6, mul: 2.05, bare: 2.5, stun: 1.2 },
   ], a => `${a.every}번째 덫이 커져요 (${num(a.mul)}배) · 보스는 ${num(a.bare)}초 뒤집히고 일반 적은 ${num(a.stun)}초 기절`),
   // 줄줄이 덫: a popped trap is armed again `again` more time(s) and pops `mul` times as hard the second time; `pop` widens the
   // toss radius by that share.
@@ -81,11 +82,13 @@ export const ABILITIES = Object.freeze({
     { bees: 3, spread: 1 },
     { bees: 5, spread: 2 },
   ], a => `벌 +${a.bees}마리 · 독이 옆 적 ${a.spread}마리로 번져요`),
-  // 말벌: a body the hornet's venom had melted spreads it (and the melt) to the bodies within `r` m when it dies, `time` s.
-  // v34 balance: one generation (sim/awaken.js lethalVenom): what caught the venom this way spreads nothing more when it dies.
+  // 말벌: a body the hornet's venom had melted spreads it (and the melt) to the `bodies` nearest within `r` m when it dies, `time` s.
+  // v34 balance: one generation (sim/awaken.js lethalVenom): what caught the venom this way spreads nothing more when it dies; 2 / 3 bodies,
+  // tier II 4.5 s. Tier I now adds +25 % / +22 % on its pack and dash rows (tier II +14 % / +23 % more) and +82 % on a dense ant swarm,
+  // +65 % on a horde, +45 % on stage-like mouse packs (was +1822 %, +1662 %, +575 %). With 3 / 5 bodies the swarm still read +122 %.
   hornet: entry('lethal', '치명 독', [
-    { r: 3.2, time: 4, bodies: 3 },
-    { r: 3.6, time: 5, bodies: 5 },
+    { r: 3.2, time: 4, bodies: 2 },
+    { r: 3.6, time: 4.5, bodies: 3 },
   ], a => `독에 녹은 적이 죽으면 ${num(a.r)}m 안 가까운 적 ${a.bodies}마리도 ${second(a.time)} 녹아요 · 옮은 독은 다시 번지지 않아요`),
   // 천둥 버섯: every `every` s a bolt from the sky strikes the toughest ground animal within `reach` times the reach, `mul`
   // times as hard, and the arcs run on from there.

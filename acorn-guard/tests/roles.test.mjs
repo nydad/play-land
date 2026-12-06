@@ -239,7 +239,8 @@ const CHAMPIONS5 = { beetle: 'hive/queen', snail: 'cannon/mortar', hedgehog: 'sh
   // 3.4.0: the bat flock is the dandelion's (one puff bursting in the sky hits many).
   bats: 'dandelion/fluff' };
 test('Lv5 duel: every animal type has its own best branch per acorn, no branch rules three, every family wins one', () => {
-  const rows = matrix(5, { seconds: 20 }), report = roleReport(rows);
+  // v34 balance: neutral rolls (★0, a neutral level roll), so no row passes on a lucky level-up roll.
+  const rows = matrix(5, { seconds: 20, stars: 0 }), report = roleReport(rows);
   for (const [type, label] of Object.entries(CHAMPIONS5)) {
     assert.equal(report.columns[type].top[0].label, label, type + ' ' + JSON.stringify(report.columns[type].top));
     assert.ok(report.columns[type].margin >= 1.1, type + ' margin ×' + report.columns[type].margin.toFixed(2));

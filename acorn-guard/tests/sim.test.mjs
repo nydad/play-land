@@ -179,7 +179,7 @@ test('hive poison and armour shred reach the combat payload for base, queen and 
 
 test('spike bombs use the smaller archived shells and shard bursts at both branch levels',()=>{
   const c=arena();
-  for (const [level,dmg,count,shard] of [[4,107.6544,3,30.24],[5,178.416,4,45.5952]]) {
+  for (const [level,dmg,count,shard] of [[4,107.6544,3,30.24],[5,178.416,5,45.5952]]) {
     const b=model(c,'cannon',level,'B');
     near(b.dmg,dmg); near(b.burst.dmg,shard);
     assert.equal(b.burst.count,count); near(b.burst.splash,0.8);

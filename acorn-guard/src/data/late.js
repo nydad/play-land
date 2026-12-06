@@ -82,6 +82,7 @@ export const LATE = Object.freeze({
 // finale 5 1.25, 7 1.3; the mole king walks 1.45 (3) and 1.35 (5, 7) times its species' pace where LEADER_PACE gave 1.15, and 1.4 (4) and
 // 1.15 (6) times its TUNING base; the king beetle of 8 walks its TUNING 1.9. Stage 3's animals 1.26 keep its pressure 10% above stage 2's
 // (targets.mjs pressureLow).
+// Stages 9-20 move off k where the late samples on the 3.4.0 boards asked for it (the late trims below): their animals, and stage 20's bear.
 // The final pass of stages 1-8 (stage-check --snap, seeds 1-2 and 3-4, each stage on its own board):
 //   - stage 1: the boar 0.84375 -> 1.4 and the stage's animals walk 1.01 times faster (`speed`). Its window (80-95) is one boar leak (38) in
 //     two samples, and at 0.84375 no board leaked it (barn 100 in all four seeds). Seed 1's board is the weakest against the boar at every
@@ -101,14 +102,27 @@ export const LATE = Object.freeze({
 //     every mole king health (0.9-1.8) and pace (0.85-1.8) tried. Only the animals move them, and the lift that brings one under 40 (1.26:
 //     34 and 42) already puts stage 2's pressure within 8% of stage 3's, under the 10% step (targets.mjs pressureLow).
 export const LIFT = Object.freeze({
-  animals: Object.freeze({ 2: 1.14, 3: 1.26, 4: 1.165, 5: 1.152, 6: 1.272, 7: 1.236, 8: 0.98, 9: 1.262, 10: 1.41, 11: 0.945, 12: 1.459, 13: 1.366, 14: 1.216, 15: 1.462, 16: 1.834, 17: 1.469, 18: 1.767, 19: 2.313, 20: 1.952 }),
+  animals: Object.freeze({ 2: 1.14, 3: 1.26, 4: 1.165, 5: 1.152, 6: 1.272, 7: 1.236, 8: 0.98, 9: 1.262, 10: 1.44, 11: 0.95, 12: 1.52, 13: 1.6, 14: 1.23, 15: 1.8, 16: 2.15, 17: 1.5, 18: 1.88, 19: 2.75, 20: 2 }),
   speed: Object.freeze({ 1: 1.01, 12: 1.1, 14: 1.05, 15: 1.06, 17: 1.1 }),
-  finale: Object.freeze({ 1: 1.4, 2: 1.107, 3: 1.131, 4: 1.165, 5: 1.25, 6: 1.136, 7: 1.3, 9: 1.147, 10: 1.17, 11: 1.222, 12: 1.39, 13: 1.276, 14: 1.28, 15: 1.305, 16: 1.321, 17: 1.35, 18: 1.55, 19: 1.377, 20: 1.394 }),
+  finale: Object.freeze({ 1: 1.4, 2: 1.107, 3: 1.131, 4: 1.165, 5: 1.25, 6: 1.136, 7: 1.3, 9: 1.147, 10: 1.17, 11: 1.222, 12: 1.39, 13: 1.276, 14: 1.28, 15: 1.305, 16: 1.321, 17: 1.35, 18: 1.55, 19: 1.377, 20: 1.7 }),
   visiting: Object.freeze({ 2: 1.107, 3: 1.3, 4: 1.7, 5: 1.152, 6: 2, 7: 1.124, 8: 1.4, 9: 1.147, 10: 1.31, 11: 1.222, 12: 1.244, 13: 1.8, 14: 1.28, 15: 1.305, 16: 2.37, 17: 1.35, 18: 1.359, 19: 2.1, 20: 1.5 }),
-  // Late trims (stages 9-20, seeds 1-4): the animals of 10-13 and 16-17 sit halfway between the full k and their 3.3.0 lift (with all of it the good bot
-  // lost 6 of 24 samples to crows on seeds 3-4), and that pressure sits on the leaders instead: 12's ant king and 18's fox are tougher and walk faster,
-  // the visiting mole king of 10, 13, 16 and 19 is tougher or quicker, and the visiting king beetle of 20 holds 1.5 (with 1.394 one normal sample of two
-  // killed it and kept barn 100; stage 20's window is 40).
+  // Late trims (stages 9-20, seeds 1-4). The leaders carry the late bite: 12's ant king and 18's fox are tougher and walk faster, the visiting mole
+  // king of 10, 13, 16 and 19 is tougher or quicker, and the visiting king beetle of 20 holds 1.5 (with 1.394 one normal sample of two killed it and
+  // kept barn 100; stage 20's window is 40). The first 3.4.0 pass also put the animals of 10-13 and 16-17 halfway between the full k (the 3.3.0 lift
+  // times k) and their 3.3.0 lift, because on the old boards the good bot lost 6 of 24 samples to crows on seeds 3-4. On the re-recorded 3.4.0 boards
+  // the good bot lost none, and the ordinary animals took only 5.3% of the barn the late normal and good samples lost on seeds 1-2 (91 of 1727;
+  // targets.mjs asks a tenth): the leaders took nearly all of it. So the animals carry more again. 10 1.44, 11 0.95, 12 1.52, 13 1.6, 14 1.23 and
+  // 17 1.5 sit at 0.89-1.05 of the full k, each just under a step where the good bot starts losing: 10 at 1.455 and 1.47, 13 at 1.63, 14 at 1.24
+  // and 1.28, 17 at 1.53 each cost it samples to crows and hedgehogs. 16 2.15 and 18 1.88 sit a little above the full k (2.25 and 1.95 each cost
+  // a good sample). 15 1.8 and 19 2.75 sit well above it (1.23 and 1.19 times): there one leader (the fox, the visiting mole king) leaks in nearly
+  // every sample and the good bot kept 29-74 barn, so their animals take most of the non-boss bites. Measured on the 3.4.0 boards: non-boss share
+  // 17.0% (seeds 1-2) and 15.0% (seeds 3-4), good bot lost 0 of 24 on both, normal median barn untouched at no late stage, mean 65.4 and 70.0.
+  // Stage 20 (the bear's) has a length problem, not a bite one: with k (bear 1.394, animals 1.952) the normal bot ran it in 3.37 minutes on seeds 1-2
+  // and 3.22 on seeds 3-4, under the 3.25 floor. It ends some 26 s after the bear falls (the armoured beetles of the last wave die last), and the
+  // bear falls with 86-90% of its road ahead, so it can be tougher without nearing the barn. No number tried lengthens the stage on average: over
+  // eight tries of the animals (1.952-2.05), the bear (1.394-2.0) and the pace of the animals (0.9-1) the four seeds' mean stayed 3.23-3.30 minutes,
+  // and one seed's run moved between 3.09 and 3.33. The bear 1.7 with the animals 2.0 is the try that clears the floor on both pairs: 3.27 (seeds 1-2)
+  // and 3.25 (seeds 3-4: 3.33 and 3.18). The floor is met, not cleared; the normal and good barn stays 20 (the king beetle's leak).
   leaderHp: 0.5,
   // v3.2.0 the leaders levelled: each stage's finale keeps half of its 3.1.9 leader health in all (leaderHp 0.5) but no leader is a decoration (2-4% of a
   // finale in 3.1.9: the stage 7 boar, the stage 11 fox, the stage 17 ant king and fox) and none a sponge (the stage 17 hedgehog king was 96%), so a

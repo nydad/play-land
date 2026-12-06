@@ -2441,4 +2441,13 @@ test('3.4.0 the stage-1 build list has the nine cards in order, keys 8 and 9 bui
   const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
   assert.match(css,/\.ag-build-list \{ display: flex; gap: 6px; overflow-x: auto;/,'the row is its own scroller');
   assert.ok(css.includes('#ui .ag-build-card {flex-basis:104px;}'),'a narrow phone keeps the cards at 104 px');
+  // 3.4.1 (owner: the sheet did not scroll down to a card's price): a card stands taller than the phone's sheet, so a vertical swipe on it
+  // scrolls the sheet (pan-y beside the row's pan-x) and the price and shortfall sit under the name, in view without scrolling.
+  assert.match(css,/\.ag-build-list \{[^}]*touch-action: pan-x pan-y;[^}]*overscroll-behavior-x: contain;/,'the row hands vertical swipes to the sheet');
+  assert.match(css,/#ui \.ag-build-card \{[^}]*touch-action: pan-x pan-y;/,'a card takes vertical swipes');
+  assert.ok(css.includes('.ag-build-card > :is(.ag-art,b,.ag-price,.ag-reason) {order:-1;}'),'the price stands under the name');
+  const panelAt=css.indexOf('@media (max-height:500px) and (orientation:landscape) {\n  #ui {--side-w');
+  assert.ok(panelAt>0,'the side panel block is where this test expects it');
+  const sheet=css.slice(0,panelAt);
+  assert.doesNotMatch(sheet,/\.ag-build-(list|card) \{[^}]*touch-action: ?pan-x;/,'no bottom-sheet rule takes the vertical swipe away again');
 });

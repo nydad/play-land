@@ -533,13 +533,18 @@ html, body {
 .ag-tray-title { font-size: 18px; margin: 0 0 5px 3px !important; }
 .ag-tray-body { max-height: min(35dvh,265px); overflow: auto; overscroll-behavior: contain; touch-action: pan-y; }
 .ag-tray-body.ag-has-branches {max-height:min(42dvh,325px);}
-.ag-build-list { display: flex; gap: 6px; overflow-x: auto; padding: 2px 3px 6px; touch-action: pan-x; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #c59160 transparent; }
+/* 3.4.1 (owner: "초소 카드 지을때 밑으로 안내려가 그래서 얼만지 안보여"): nine cards with their estimate and road lines stand 267-274 px, taller
+   than the sheet (218-266 px on a phone, 252 px on a 1280×720 screen), and a card took only sideways swipes (pan-x), so the price at its foot
+   was cut off and nothing scrolled down to it. A card now takes both directions (a sideways swipe scrolls the row, an upward one the sheet),
+   and the price and the shortfall sit under the name, where the sheet's first 120 px show them on every screen. */
+.ag-build-list { display: flex; gap: 6px; overflow-x: auto; padding: 2px 3px 6px; touch-action: pan-x pan-y; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: #c59160 transparent; }
 #ui .ag-build-card {
   position:relative; flex: 1 0 117px; max-width: 165px; min-width: 0; padding: 5px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  border-radius: 14px; background: #fffaf0; box-shadow: 0 3px 0 #9c794e; touch-action: pan-x; line-height: 1.12;
+  border-radius: 14px; background: #fffaf0; box-shadow: 0 3px 0 #9c794e; touch-action: pan-x pan-y; line-height: 1.12;
 }
 .ag-build-card > .ag-art { width: 40px; height: 40px; }
 .ag-build-card > b { font-size: 16px; }
+.ag-build-card > :is(.ag-art,b,.ag-price,.ag-reason) {order:-1;}
 .ag-build-card[aria-pressed="true"] .ag-role { display:block; }
 .ag-build-ribbon {position:absolute;top:4px;left:3px;padding:2px 6px;border-radius:3px 7px;background:var(--gold);
   border:1px solid #876133;box-shadow:0 1px 0 #876133;color:var(--ink);font-size:11px;rotate:-6deg;}
@@ -1239,9 +1244,7 @@ html, body {
   .ag-tray-body.ag-has-summary, .ag-tray-body.ag-has-branches {max-height:46dvh;}
   .ag-tray-body:not(.ag-has-branches) > .ag-tower-actions {position:sticky;bottom:0;z-index:1;margin-top:0;
     padding-top:6px;background:var(--paper);}
-  /* Keep the price and shortfall in view above the longer matchup and road details. */
   .ag-build-card > .ag-art {width:30px;height:30px;}
-  .ag-build-card > :is(.ag-art,b,.ag-price,.ag-reason) {order:-1;}
   .ag-build-card[aria-pressed] > .ag-role {font-size:11px;line-height:1.12;}
   .ag-tray-body.ag-has-builds {max-height:42dvh;}
   /* 3.1.9: the forecast panel keeps to the size it had (the hero stands at the middle of this screen, just below it, and the skill pad fills

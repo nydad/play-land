@@ -1,5 +1,6 @@
 import { MAP } from '../data/map.js';
-import { ROAD_SIDES, roadColor, roadsInPlay } from '../data/road-cues.js';
+import { roadColor, roadsInPlay } from '../data/road-cues.js';
+import { road as roadName } from './briefing.js';
 import { el, visible, flag, label } from './dom.js';
 import './pointers.css';
 
@@ -104,12 +105,13 @@ export function makePointers(layer, project, place) {
     layer.append(n);
     return arrows[i] = n;
   }
-  function refresh(s, recommended) {
+  // map: the board the sim plays (sim.map; 3.4.0: the endless forest's has a burrow row for every site, and only the dug ones are in openPaths).
+  function refresh(s, recommended, map = MAP) {
     targets.length = 0;
     if (recommended != null)
       for (const p of s.plots) if (p.id === recommended) { targets.push({ x: p.x, y: 0.42, z: p.z, road: null }); break; }
     roadsInPlay(s, forecast, live);
-    for (const b of MAP.burrows)
+    for (const b of map.burrows)
       if (forecast.has(b.pathId) && s.openPaths.includes(b.pathId)) targets.push({ x: b.x, y: 0.6, z: b.z, road: b.pathId });
   }
   // box: the edge rectangle; inside(pos): whether a projected point counts as seen; taken: spots used by
@@ -133,7 +135,8 @@ export function makePointers(layer, project, place) {
         node._agRoad = road;
         flag(node, 'road', !!road);
         node.style.setProperty('--road', road ? roadColor(road) : '');
-        label(node.lastChild, road ? (ROAD_SIDES[road] ?? road).slice(0, 1) : '추천');
+        // The road's one-syllable short (북 동 서 남, 3.4.0 솔 꽃 풍 버): a burrow site is its road's (briefing.js road()).
+        label(node.lastChild, road ? roadName(road).short : '추천');
       }
       place(node, spot.x, spot.y);
       const angle = Math.round(Math.atan2(dy, dx) * 180 / Math.PI);

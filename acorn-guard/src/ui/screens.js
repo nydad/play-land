@@ -18,6 +18,9 @@ import {ROAD_SIDES} from '../data/road-cues.js';
 
 export const eliteIntro=()=>ENEMY_INTRO.elite || '왕관 쓴 정예 · 네 배 튼튼해요 · 도토리도 세 배예요';
 export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-ENDLESS.offset);
+// 3.4.0 the endless briefing's first line (the owner: "끝없는 숲모드에서 맵 모양이 바뀌었으면해 길도 늘어나고"): the forest no longer opens
+// every road at once, so it no longer says so; the tip under it (briefing.js FOREST_LINE) tells when it grows.
+export const ENDLESS_INTRO='무리가 끝없이 와요. 몇 번째 무리까지 지킬 수 있을까요?';
 // 3.2.0 겨울 보급: the card pick at a late story stage's opening (before its first wave): the same state sim/perks.js supplyOpening reads (data/late.js
 // supplyStage), so a reloaded opening says it too.
 export const supplyOffer=s=>supplyStage(s,CHAPTERS.length);
@@ -596,7 +599,10 @@ export function makeScreens(overlay, game, api) {
       line.append(art(id),el('b','',name),words);parent.append(line);
     }
     const tip=(id,text)=>{const n=el('p','ag-brief-tip');n.append(art(id),text);part(n);return n;};
-    body.append(el('p','',endless?'숲길이 모두 열렸어요. 몇 번째 무리까지 지킬 수 있을까요?':STORY.chapters[s.chapter-1].intro),parts);
+    // 3.4.0 자라는 끝없는 숲: the endless forest is no longer one map with every road open; it grows and its burrows move, and the first tip says when.
+    body.append(el('p','',endless?ENDLESS_INTRO:STORY.chapters[s.chapter-1].intro),parts);
+    if(brief.forestLine) tip('forest',brief.forestLine);
+    if(brief.scoutLine) tip('forest',brief.scoutLine);
     // The site tip reads the sim's plots. Every site is open from stage 4 on, so stages 5-20 have none: a late stage only
     // gets tougher (briefing.js lateLine).
     const sites=endless ? '' : siteLine(s);
@@ -621,6 +627,7 @@ export function makeScreens(overlay, game, api) {
         const arrow=art('arrow');arrow.dataset.side=r.side;
         sign.append(arrow,(ROAD_SIDES[r.side] ?? r.name)+' 굴');line.append(sign);
         if(r.isNew) line.append(el('small','ag-tag','열려요'));
+        if(r.moved) line.append(el('small','ag-tag moved','이사'));
         // 3.1.4: a burrow that has grown shows its level (2 the twin mouths, 3-5 the later looks).
         if(r.level>=2) line.append(el('small','ag-tag lvl','굴 '+r.level+'단계'));
         if(r.busiest) line.append(el('small','ag-tag busy','붐벼요'));
@@ -630,7 +637,7 @@ export function makeScreens(overlay, game, api) {
         }
         line.append(faces);
         line.setAttribute('role','group');
-        line.setAttribute('aria-label',[r.name+(r.isNew?' (새 길)':''),r.level>=2 && '굴 '+r.level+'단계',r.animals.map(a=>a.name+(a.isNew?'(새 동물)':'')).join(', '),r.busiest && '가장 붐벼요'].filter(Boolean).join(' · '));
+        line.setAttribute('aria-label',[r.name+(r.isNew?' (새 길)':r.moved?' (굴 이사)':''),r.level>=2 && '굴 '+r.level+'단계',r.animals.map(a=>a.name+(a.isNew?'(새 동물)':'')).join(', '),r.busiest && '가장 붐벼요'].filter(Boolean).join(' · '));
         roads.append(line);
       }
       into.append(roads);

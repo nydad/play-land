@@ -9,6 +9,7 @@ import { random } from '../src/sim/world.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { starLine } from '../src/data/text.js';
 import { forest } from '../src/sim/_fixtures/forest.js';
+import { nextStepCost } from '../tools/fun-metrics.mjs';
 
 const ok = (sim, cmd) => assert.deepEqual(sim.cmd(cmd), { ok: true }, JSON.stringify(cmd));
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} differs from ${b}`);
@@ -95,6 +96,18 @@ test('reaching Lv5 spins once, then every star spins at its rising price beyond 
   assert.deepEqual(back.state.towers[0].levelRoll,t.levelRoll);
   assert.equal(back.towerInfo(t.id).starLevel,prices.length);
   assert.deepEqual(back.towerInfo(t.id).starBonus,sim.towerInfo(t.id).starBonus);
+});
+
+// tools/fun-metrics.mjs '모든 터 다음 단계 가능 시간(%)': once every site is Lv5, a site's next step is its next star at the price the
+// upgrade button shows (towerInfo().starDue), with the discount card, past the fifth star and less what the pad already holds.
+test('fun-metrics prices a Lv5 site at the star the upgrade button shows', () => {
+  const stations = [...TOWER_ORDER, 'sling'].map((family, i) => [family, 5, i % 2 ? 'B' : 'A', Array(i).fill('dmg')]);
+  const sim = game({ stations, owned: [{ id: 'discount', stacks: 2 }] }), s = sim.state;
+  s.plots[3].paid = 100;
+  assert.ok(s.plots.every(p => !p.open || s.towers.some(t => t.plotId === p.id)));
+  const dues = s.towers.map(t => sim.towerInfo(t.id).starDue);
+  assert.ok(dues.every(due => due > 0));
+  assert.equal(nextStepCost(s), dues.reduce((a, b) => a + b));
 });
 
 test('v2.2 a star needs its whole price; the upgrade discount card makes stars cheaper too', () => {

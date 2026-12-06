@@ -6,12 +6,12 @@ import { availableParallelism } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { createSim, RULES_VERSION } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
-import { BUFF_KEYS } from '../src/sim/luck.js';
+import { BUFF_KEYS, starUps } from '../src/sim/luck.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { MAP } from '../src/data/map.js';
 import { PERKS } from '../src/data/perks.js';
-import { PERK_RULE, SLOT } from '../src/data/constants.js';
+import { PERK_RULE, SLOT, STAR } from '../src/data/constants.js';
 import { STORY_STAGES } from '../src/data/late.js';
 import { levelCost } from '../src/data/towers.js';
 import { machineState } from '../scripts/monitor.mjs';
@@ -40,7 +40,7 @@ const labels = {
   toads: '두꺼비 등장', toadKills: '두꺼비 처치', luckMin: '행운 순간/분', bigMin: '큰 순간/분',
   bigMax: '큰 순간 간격 최대(초)', earned: '도토리 수입', spent: '도토리 지출', wallet: '종료 지갑',
   opening: '시작 지갑', spentPct: '시작 지갑+수입 대비 지출(%)',
-  tailMin: '마지막 구매 뒤(분)', maxablePct: '모든 터 Lv5 가능 시간(%)', feverPct: '피버 시간(%)',
+  tailMin: '마지막 구매 뒤(분)', maxablePct: '모든 터 다음 단계 가능 시간(%)', feverPct: '피버 시간(%)',
   bossProgress: '처치한 보스의 길 진행률(%)', bossKilled: '보스 처치 여부(0/1)', ultBossPct: '보스 피해 중 폭격(%)',
   bossMargin: '보스 처치 여유(초)', bossSlowPct: '보스 느려진 시간(%)', honeyWave: '꿀단지/웨이브',
   honeyEffWave: '효과 본 꿀단지/웨이브', leakWave: '샌 웨이브 평균 피해', leakEarly: '첫 4웨이브 웨이브당 피해',
@@ -106,9 +106,12 @@ const pathLengths = new Map(MAP.paths.map(({ id, points }) => [id, points.slice(
   (sum, [x, z], i) => sum + Math.hypot(x - points[i][0], z - points[i][1]), 0)]));
 const cards = new Map(PERKS.map(card => [card.id, card]));
 
-// Existing families stay put. Fill empty pads with the cheapest legal Lv5
-// builds (no family has a count limit). Only levels 2–5 receive the perk discount.
-function costToMax(s) {
+// The acorns that buy the next step on every open site at once (the maxablePct row): existing families stay put, a tower below Lv5
+// counts its levels up to Lv5, a Lv5 tower its next star, and an empty pad the cheapest legal Lv5 build (no family has a count limit).
+// Only levels 2–5 and stars receive the perk discount. The star is the upgrade button's price (towerInfo().starDue: sim/towers.js
+// starPrice less what the pad holds, 0 at the STAR.saveMax cap; story prices), so the row keeps asking about inflation once every site
+// is Lv5. Like the levels it leaves out the slot machine's coupon (SLOT cheap, a few purchases at a fifth off).
+export function nextStepCost(s) {
   let adjustment = 0;
   function apply(effect, stacks) {
     if (effect?.kind === 'multi') effect.effects.forEach(e => apply(e, stacks));
@@ -122,12 +125,19 @@ function costToMax(s) {
     for (let l = level + 1; l <= 5; l++) sum += Math.round(levelCost(family, l) * discount);
     return sum;
   }
+  function star(t) {
+    const n = starUps(t).length;
+    if (n >= STAR.saveMax) return 0;
+    let cost = Math.round(levelCost(t.type, 5) * STAR.priceMul[Math.min(n, STAR.max - 1)] * discount);
+    for (let i = STAR.max; i <= n; i++) cost = Math.round(cost * STAR.laterPrice);
+    return cost;
+  }
   const owned = new Map(s.towers.map(t => [t.id, t]));
   let empty = 0, total = 0;
   for (const p of s.plots) {
     if (!p.open) continue;
     const t = owned.get(p.towerId);
-    if (t) total += Math.max(0, upgrades(t.type, t.level) - p.paid);
+    if (t) total += Math.max(0, (t.level === 5 ? star(t) : upgrades(t.type, t.level)) - p.paid);
     else empty++;
   }
   if (!empty) return total;
@@ -180,7 +190,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
   const features = new Set(supported);
   if (typeof s.perks?.rerolls === 'number') features.add('reroll');
   let ticks = 0, row, latest = 0, cast = null, feverOn = false;
-  let wallet = s.money, capital = 0, maxCost = 0;
+  let wallet = s.money, capital = 0, stepCost = 0;
   const fights=bossTracker();
   const towerCapital = () => s.towers.reduce((v, t) => v + t.invested, 0) + s.plots.reduce((v, p) => v + p.paid, 0);
 
@@ -326,7 +336,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
     if (checkpoint) for (const cp of Object.values(sim.checkpoints)) {
       if (cp && !ledgers.has(cp)) ledgers.set(cp, { spent: row.spent });
     }
-    if (reset || pricesChanged || invested) maxCost = costToMax(s);
+    if (reset || pricesChanged || invested) stepCost = nextStepCost(s);
     wallet = s.money;
   }
   drain();
@@ -359,7 +369,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
     for (let i = 0; i < 6; i++) {
       const { x, z } = s.hero;
       const activeFever = s.fever ? s.fever.t > 0 : feverOn;
-      const maxable = s.money >= maxCost;
+      const maxable = s.money >= stepCost;
       const n = sim.step(step);
       ticks += n;
       if (n) {
@@ -586,7 +596,7 @@ function targets(runs, summary, chapters) {
   metric('종료 지갑', 'wallet', () => [null, 3000], [1, 2, 3, 4], true);
   metric('시작 지갑+수입 대비 지출(%)', 'spentPct', () => [80, null], chapters, true);
   metric('마지막 구매 뒤(분)', 'tailMin', () => [null, 1.5], chapters, true);
-  metric('모든 터 Lv5 가능 시간(%)', 'maxablePct', () => [null, 20], chapters, true);
+  metric('모든 터 다음 단계 가능 시간(%)', 'maxablePct', () => [null, 20], chapters, true);
   metric('보스 처치 위치(%)', 'bossProgress', () => [60, 85], [1, 2, 5], true);
   metric('보스 처치 여유(초)', 'bossMargin', () => [6, null], [1, 2, 5], true);
   metric('보스 느려진 시간(%)', 'bossSlowPct', () => [25, null]);

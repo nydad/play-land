@@ -677,19 +677,6 @@ test('saved and legacy MVP rows drop garbage and retain valid chapter winners', 
   }
 });
 
-test('id counter overflow is rejected in either checkpoint', () => {
-  for (const kind of ['wave', 'chapter']) {
-    for (const value of [2 ** 40 + 1, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER + 1, 1.5, 0, -1]) {
-      const save = envelope();
-      save.checkpoints[kind] = { ...save.checkpoints[kind], nextId:value };
-      assert.throws(() => createSim({ save }), /^Error: badSave$/);
-    }
-    const save = envelope();
-    save.checkpoints[kind] = { ...save.checkpoints[kind], nextId:2 ** 40 };
-    assert.doesNotThrow(() => createSim({ save }));
-  }
-});
-
 test('legacy continue assigns one run id and retry preserves it', async t => {
   const env = environment(t), { store } = env.tab('A');
   const save = envelope(2);
@@ -921,6 +908,17 @@ test('run and checkpoint counters reject out-of-domain integers and fractions', 
       if (original === undefined) delete owner[key];
       else owner[key] = original;
     }
+  }
+  // The id counter of either checkpoint starts at 1 and runs to the same ceiling.
+  for (const cp of Object.values(save.checkpoints)) {
+    const original = cp.nextId;
+    for (const value of [counterCeiling + 1, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER + 1, 1.5, 0, -1]) {
+      cp.nextId = value;
+      assert.throws(() => createSim({ save }), /^Error: badSave$/, 'nextId = ' + value);
+    }
+    cp.nextId = counterCeiling;
+    assert.doesNotThrow(() => createSim({ save }));
+    cp.nextId = original;
   }
 });
 

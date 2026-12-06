@@ -43,7 +43,7 @@ test('the graphics setting still overrides: low and high never move, auto hands 
   assert.equal(planQuality({ quality: 'auto', mobile: false, floor: 0 }).governor.rung, 0);
 });
 
-test('a phone that cannot hold 60 Hz presents a steady 30 Hz instead of cutting the art further', () => {
+test('a phone that cannot hold 60 Hz presents a steady 30 Hz instead of cutting the art further, and the ladder ends at the crowded rung', () => {
   const gov = new Governor({ floor: 2, start: 4 });
   assert.deepEqual(at(gov), [4, 60]);
   feed(gov, 0.025, 2.1);                       // 25 ms frames: past the 21 ms line
@@ -52,6 +52,10 @@ test('a phone that cannot hold 60 Hz presents a steady 30 Hz instead of cutting 
   assert.deepEqual(at(gov), [4, 30]);
   feed(gov, 0.05, 2.1);                        // 50 ms frames miss even 30 Hz
   assert.deepEqual(at(gov), [5, 30]);
+  // The ladder ends at the crowded rung and stays there.
+  feed(gov, 0.07, 30);
+  assert.deepEqual(at(gov), [6, 30]);
+  assert.equal(gov.rung, LAST_RUNG);
 });
 
 test('a hitch among healthy frames does not move the ladder, a run of slow ones does', () => {
@@ -60,13 +64,6 @@ test('a hitch among healthy frames does not move the ladder, a run of slow ones 
   assert.equal(gov.rung, 2);
   feed(gov, 0.04, 4.2);
   assert.ok(gov.rung > 2);
-});
-
-test('the ladder ends at the crowded rung and stays there', () => {
-  const gov = new Governor({ floor: 2, start: 5 });
-  feed(gov, 0.07, 30);
-  assert.deepEqual(at(gov), [6, 30]);
-  assert.equal(gov.rung, LAST_RUNG);
 });
 
 // Feeds frames until the rung changes; returns the seconds that took.
@@ -102,11 +99,10 @@ test('the floor holds: a phone never climbs past its cheap rung and a fast deskt
   assert.equal(desktop.rung, 0);
 });
 
-test('the renderer asks the governor and the main loop paces by it', async () => {
+test('the renderer asks the governor for its quality and samples every frame into it', async () => {
   const { readFileSync } = await import('node:fs');
   const renderer = readFileSync(new URL('../src/view/renderer.js', import.meta.url), 'utf8');
   assert.match(renderer, /planQuality\(/);
   assert.match(renderer, /this\.gov\.sample\(dt\)/);
-  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(main, /view\?\.paceHz\?\.\(\) \?\? 60/);
+  // The main loop's pacing by view.paceHz() is played through main.js itself in tests/phone-loop.mjs (phone-perf.test).
 });

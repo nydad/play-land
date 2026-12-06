@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { performance } from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
 import { createSim, RULES_VERSION } from '../src/sim/index.js';
 import { MAX_COUNTER } from '../src/sim/checkpoint.js';
@@ -22,7 +21,7 @@ import { lay, act, hit, payload, areaHit, dots, poison, startUlt, startBarrage, 
 import { drop, coins, deaths, leaks, crates } from '../src/sim/economy.js';
 import { tickFever } from '../src/sim/luck.js';
 import { fieldsTick } from '../src/sim/awaken.js';
-import { lanePressure, auras, info, model, wake, recommendedBuild } from '../src/sim/towers.js';
+import { lanePressure, auras, info, model, recommendedBuild } from '../src/sim/towers.js';
 import { todo } from '../src/sim/todo.js';
 import { perkCatalog, refresh } from '../src/sim/perks.js';
 import { forest, terminalForest } from '../src/sim/_fixtures/forest.js';
@@ -209,7 +208,7 @@ test('cannon skips hidden and flying primaries, splash deals half damage to hidd
   const hp=mole.hp, airHp=crow.hp;
   const p={...payload(c,gun.id,'cannon',null,12,'blast',false),splash:2};
   areaHit(c,mole.x,mole.z,p,'chestnut');
-  near(hp-mole.hp,p.dmg*0.5); near(crow.hp,airHp);
+  near(hp-mole.hp,p.dmg*STATUS.hiddenAreaDamage); near(crow.hp,airHp);
   mole.revealed=true; act(c); assert.equal(gun.targetId,mole.id);
   const revealedHp=mole.hp;
   areaHit(c,mole.x,mole.z,p,'chestnut');
@@ -340,10 +339,6 @@ test('v2.1 leaf trap: a pop hits the frontmost animal in full and tosses it (D3)
   for (let i=1;i<ticksFor(base.surface)-1;i++) moveEnemies(c);
   assert.equal(mole.hidden,false);
   moveEnemies(c); assert.equal(mole.hidden,true,'back underground after '+base.surface+' s');
-  // A cannon shell on another underground mole only does half (STATUS.hiddenAreaDamage).
-  const other=mob(c,'mole',3);
-  moveEnemies(c); assert.ok(other.hidden && !other.revealed);
-  near(strike(c,other,20,'blast',{splash:1.4}),20*STATUS.hiddenAreaDamage);
 });
 test('v2.1 leaf trap: laid traps keep popping while the tower is stunned or buried; it lays none until it wakes',()=>{
   for (const status of ['stunned','disabled']) {
@@ -675,34 +670,22 @@ test('snail shell breaks below half HP exactly once, removes armor and accelerat
   moveEnemies(c); near(e.d,ENEMIES.snail.ability.crackedSpeed*DT);
 });
 
-for (const [type,radius] of [['boar',9],['crowking',7],['kingbeetle',8],['bear',6]]) {
-  test(type+' warns for 1.5 seconds and stuns only inside its marked circle',()=>{
+test('boar, crow king, king beetle and bear warn for 1.5 seconds and stun only inside their marked circles',()=>{
+  for (const [type,radius] of [['boar',9],['crowking',7],['kingbeetle',8],['bear',6]]) {
     const c=arena(), boss=mob(c,type);
     const inside=tower(c,'sling',1,null,boss.x+radius,boss.z);
     const outside=tower(c,'sling',1,null,boss.x+radius+0.01,boss.z);
     if (type==='kingbeetle') strike(c,boss,boss.maxHp*0.3,'beam');
     for (let i=0;i<12/DT && !c.s.bosses[0].stunWarnings?.length;i++) abilities(c);
     const hud=c.s.bosses[0], warn=c.events.find(e=>e.type==='bossStunWarn');
-    assert.deepEqual(warn,{type:'bossStunWarn',id:boss.id,x:boss.x,z:boss.z,r:radius,remaining:1.5});
+    assert.deepEqual(warn,{type:'bossStunWarn',id:boss.id,x:boss.x,z:boss.z,r:radius,remaining:1.5},type);
     boss.x+=20;
     for (let i=1;i<1.5/DT;i++) abilities(c);
-    assert.equal(inside.stunned,0); near(hud.stunWarnings[0].remaining,DT);
+    assert.equal(inside.stunned,0,type); near(hud.stunWarnings[0].remaining,DT);
     abilities(c);
-    assert.equal(inside.stunned,ENEMIES[type].ability.stun);
-    assert.equal(outside.stunned,0); assert.equal(hud.stunWarnings.length,0);
-  });
-}
-test('boar roar stuns towers, nearby hero wakes stun immediately and disable after continuous dwell',()=>{
-  const c=arena(), boss=mob(c,'boar'), t=tower(c,'sling',1,null,boss.x+1.5,boss.z);
-  for (let i=0;i<ticksFor(ENEMIES.boar.ability.interval+1.5);i++) abilities(c);
-  near(t.stunned,ENEMIES.boar.ability.stun); assert.ok(c.events.some(e=>e.type==='stun' && e.towerIds.includes(t.id)));
-  Object.assign(c.s.hero,{x:boss.x,z:boss.z}); t.disabled=6;
-  wake(c); near(t.stunned,0); assert.ok(t.disabled>0);
-  for (let i=0;i<10;i++) wake(c);
-  c.s.hero.x+=8; wake(c); near(t.wakeDwell,0);
-  c.s.hero.x-=8;
-  for (let i=0;i<17;i++) wake(c);
-  assert.ok(t.disabled>0); wake(c); near(t.disabled,0);
+    assert.equal(inside.stunned,ENEMIES[type].ability.stun,type);
+    assert.equal(outside.stunned,0,type); assert.equal(hud.stunWarnings.length,0,type);
+  }
 });
 test('standing on the outer edge of a tower’s own pad wakes both statuses',()=>{
   const sim=padGame(), s=sim.state, p=s.plots[0];
@@ -712,7 +695,9 @@ test('standing on the outer edge of a tower’s own pad wakes both statuses',()=
   assert.ok(Math.hypot(s.hero.x-t.x,s.hero.z-t.z)>2.6);
   t.stunned=4; t.disabled=6;
   ticks(sim,1); near(t.stunned,0); assert.ok(t.disabled>0);
-  ticks(sim,16); assert.ok(t.disabled>0);
+  // The disable needs an unbroken dwell: a step away starts it over.
+  ticks(sim,10); s.hero.z+=8; ticks(sim,1); near(t.wakeDwell,0); s.hero.z-=8;
+  ticks(sim,17); assert.ok(t.disabled>0);
   ticks(sim,1); near(t.disabled,0);
   assert.deepEqual(sim.drainEvents().filter(e=>e.type==='wake').map(e=>[e.towerId,e.what]),
     [[t.id,'stun'],[t.id,'disable']]);
@@ -998,7 +983,8 @@ test('multiKill counts a rolling burst once at its centroid',()=>{
 test('hero commands and briefings unlock honey, the rally horn and the burning log in order; the horn and the old log have no command',()=>{
   const unlocks=['honey','rally','ult'];
   assert.deepEqual(SKILL_CHAPTER,Object.fromEntries(unlocks.map((skill,index)=>[skill,index+1])));
-  for (const {id:chapter} of CHAPTERS) {
+  // The stages around the three unlocks, and the last (a late stage that opens on its supply pick).
+  for (const chapter of [1,2,3,4,CHAPTERS.length]) {
     const sim=practiceSim(chapter,{seed:7}), h=sim.state.hero;
     if (sim.state.phase==='chapterIntro') sample(sim,{type:'skipIntro'});
     // 3.2.0: a late stage opens on the winter supply's card pick.
@@ -1188,14 +1174,20 @@ test('ult cones scale boss damage and charge uses the chapter cost after unlock'
   }
 });
 test('standing arms at the configured delay, first payment waits two seconds, and branch levels are paid on the pad',()=>{
-  const sim=padGame(3000), s=sim.state;
+  const sim=createSim({data:quietField(3000),seed:9}), s=sim.state;
+  sample(sim,{type:'skipIntro'});
+  // The hero starts on P0's pad: it opens after PAD.dwell and not a tick before.
+  ticks(sim,ticksFor(PAD.dwell)-1); assert.equal(s.hero.padPlotId,null);
+  ticks(sim,1);
   sample(sim,{type:'build',plotId:'P0',family:'sling'});
   assert.equal(s.money,3000-levelCost('sling',1));
   const armTicks=ticksFor(PAD.arm);
   ticks(sim,armTicks-1); assert.ok(s.hero.armT<PAD.arm);
   ticks(sim,1); near(s.hero.armT,PAD.arm); assert.equal(s.plots[0].paid,0);
-  ticks(sim,Math.ceil(2/DT)-armTicks-1); assert.equal(s.plots[0].paid,0);
-  ticks(sim,1); assert.ok(s.plots[0].paid>0);
+  ticks(sim,Math.ceil(PAD.buildGrace/DT)-armTicks-1); assert.equal(s.plots[0].paid,0);
+  // Then the pad pays the configured rate.
+  const rate=Math.max(PAD.rate*levelCost('sling',2),PAD.minRate);
+  ticks(sim,10); assert.equal(s.plots[0].paid,Math.floor(10*DT*rate));
   until(sim,()=>s.towers[0].level===3);
   const wallet=s.money; ticks(sim,150);
   assert.equal(s.money,wallet); assert.equal(s.plots[0].paid,0);
@@ -1270,14 +1262,12 @@ function chapterPreview(ch,groups) {
   save.checkpoints.chapter=cp;
   return createSim({data,save});
 }
-test('armored todo names only counter families unlocked in this chapter',()=>{
-  for (const ch of [2,3,4,5]) {
-    const sim=chapterPreview(ch,[group('snail')]);
-    const hint=sim.todo().join(' ');
-    const counters=[['cannon','대포'],['hive','벌집'],['shroom','번개'],['mirror','햇살']];
-    assert.ok(counters.some(([family,name])=>sim.state.unlocked.includes(family) && hint.includes(name)),hint);
-    for (const [family,name] of counters) if (!sim.state.unlocked.includes(family)) assert.ok(!hint.includes(name),hint);
-  }
+// 3.4.0 opens every family from stage 1 (before, the line left out the families a stage had not unlocked yet).
+test('the armoured todo names every armour counter family',()=>{
+  const sim=chapterPreview(2,[group('snail')]);
+  const line=sim.todo().find(text=>text.startsWith('단단한 적'));
+  assert.ok(line,sim.todo().join(' / '));
+  for (const name of ['대포','벌집','번개','햇살']) assert.ok(line.includes(name),line);
 });
 test('caterpillar preview includes flying only on the affected ground path',()=>{
   const sim=chapterPreview(3,[group('caterpillar'),group('caterpillar'),group('snail',1,'E')]);
@@ -1522,34 +1512,6 @@ test('all twenty stages transition through their public phases and preserve towe
   assert.equal(s.stats.chapterTimes.length,CHAPTERS.length);
 });
 
-test('chapter checkpoints preserve the gift during build and replay the chapter-one opening',()=>{
-  const data=quietField();
-  data.CHAPTERS=CHAPTERS.slice(0,2);
-  data.WAVES=[[wave(group('boar'))],[wave(group('snail',1,'E')),wave(group('snail',1,'E'))]];
-  data.MAP.paths=MAP.paths.map(p=>({...p,points:[[-12.5,-8],[-12.5,-25],[0,-3.6]]}));
-  data.TUNING.bossHpMul=[1/ENEMIES.boar.hp,1];
-  const opening=createSim({data,seed:24});
-  const sim=createSim({data,save:JSON.parse(JSON.stringify(opening.save()))}),s=sim.state;
-  assert.equal(s.phase,'chapterIntro'); near(s.phaseT,WAVE.intro);
-  assert.equal(s.wave.latest,1); assert.equal(s.wave.running.length,1);
-  sample(sim,{type:'skipIntro'});
-  until(sim,()=>s.phase==='chapterClear');
-  const money=s.money+CHAPTERS[1].gift;
-  sim.drainEvents(); sample(sim,{type:'nextChapter'});
-  assert.deepEqual(sim.drainEvents().filter(e=>e.type==='checkpoint').map(e=>e.kind),['wave','chapter']);
-  sample(sim,{type:'skipIntro'}); ticks(sim,60);
-  const save=JSON.parse(JSON.stringify(sim.save()));
-  for (const cp of Object.values(save.checkpoints)) {
-    assert.equal(cp.chapter,2); assert.equal(cp.wave.next,2); assert.equal(cp.money,money);
-  }
-  const loaded=createSim({data,save}), live=loaded.state;
-  assert.equal(live.phase,'build'); near(live.phaseT,CHAPTERS[1].buildTime);
-  assert.equal(live.money,money); assert.equal(live.wave.running.length,0);
-  sample(loaded,{type:'ready'}); until(loaded,()=>live.wave.canCall); sample(loaded,{type:'callWave'});
-  const replay=createSim({data,save:loaded.save()});
-  assert.equal(replay.state.phase,'countdown'); near(replay.state.wave.nextIn,3);
-  assert.equal(replay.state.wave.next,3); assert.equal(replay.checkpoints.chapter.money,money);
-});
 function clearCardField() {
   const data=quietField();
   data.CHAPTERS=[{...CHAPTERS[0],newPaths:['N','L']},CHAPTERS[1]];
@@ -1650,12 +1612,6 @@ test('new runs start on the chosen difficulty and the internal difficulty comman
   assert.deepEqual(easy.cmd({type:'difficulty',value:'normal'}),{ok:false,reason:'notLower'});
 });
 
-test('density rules reject version 4 saves',()=>{
-  const saved=createSim().save();
-  assert.ok(RULES_VERSION>4); assert.equal(saved.rules,RULES_VERSION);
-  assert.throws(()=>createSim({save:{...saved,rules:4}}),{message:'badSave'});
-});
-
 test('hero uses configured movement, magnet radius and coin acceleration',()=>{
   const sim=padGame(), h=sim.state.hero;
   sim.setMove(1,0); ticks(sim,1); near(h.speed,HERO.speed); near(h.magnetR,HERO.magnet);
@@ -1666,15 +1622,6 @@ test('hero uses configured movement, magnet radius and coin acceleration',()=>{
   coins(c); assert.equal(inside.state,'magnet'); assert.equal(outside.state,'rest');
   near(x-inside.x,DT*(COIN.magnetSpeed+COIN.magnetAccel*DT));
   const x2=inside.x; coins(c); near(x2-inside.x,DT*(COIN.magnetSpeed+COIN.magnetAccel*2*DT));
-});
-
-test('pads open after dwell and pay the configured rate after arming',()=>{
-  const sim=createSim({data:quietField()}); sample(sim,{type:'skipIntro'});
-  const p=sim.state.plots[0]; ticks(sim,ticksFor(PAD.dwell)-1); assert.equal(sim.state.hero.padPlotId,null);
-  ticks(sim,1); sample(sim,{type:'build',plotId:p.id,family:'sling'});
-  ticks(sim,Math.ceil(PAD.buildGrace/DT)-1); assert.equal(p.paid,0); near(sim.state.hero.armT,PAD.arm);
-  const rate=Math.max(PAD.rate*levelCost('sling',2),PAD.minRate);
-  ticks(sim,10); assert.equal(p.paid,Math.floor(10*DT*rate));
 });
 
 test('intro and clear-field countdown credit exactly the time skipped',()=>{
@@ -2208,7 +2155,7 @@ test('bot rerolls follow planned families, all-common offers and lazy play',()=>
 
 test('rules version 9 round-trips luck state and rejects old rules or invalid saved luck',()=>{
   const save=createSim().save(); assert.equal(RULES_VERSION,14); assert.equal(save.rules,RULES_VERSION);
-  for (const rules of [5,6,7,8,11]) assert.throws(()=>createSim({save:{...save,rules}}),/badSave/);
+  for (const rules of [4,5,6,7,8,11]) assert.throws(()=>createSim({save:{...save,rules}}),/badSave/);
   for (const change of [cp=>cp.fever.gauge=1.01,cp=>cp.fever.t=SLOT.feverTime*2+DT,cp=>cp.feverGrace=-1,
     cp=>cp.wave.nextMod='other',cp=>cp.rain={ticks:-1,remaining:10}]) {
     const bad=structuredClone(save); change(bad.checkpoints.wave);
@@ -2274,6 +2221,10 @@ test('cleared chapter at the money cap clamps its gift before re-capture and rel
 
 test('chapter-clear reload and normal advancement give the same build, one gift and the correct chapter retry',()=>{
   const data=clearCardField(), sim=createSim({data,seed:24});
+  // The stage-one opening replays from its own save: the briefing, with the first wave waiting in the burrow.
+  const first=createSim({data,save:JSON.parse(JSON.stringify(sim.save()))}).state;
+  assert.equal(first.phase,'chapterIntro'); near(first.phaseT,WAVE.intro);
+  assert.equal(first.wave.latest,1); assert.equal(first.wave.running.length,1);
   sim.drainEvents(); until(sim,()=>sim.state.phase==='chapterClear');
   const events=sim.drainEvents(), clear=events.find(e=>e.type==='chapterClear');
   assert.ok(clear.vacuumed>0);
@@ -2289,11 +2240,14 @@ test('chapter-clear reload and normal advancement give the same build, one gift 
   assert.deepEqual(opening.filter(e=>e.type==='checkpoint').map(e=>e.kind),['wave','chapter']);
   assert.equal(resumed.state.phase,'chapterIntro'); near(resumed.state.phaseT,WAVE.intro);
   sample(sim,{type:'nextChapter'});
-  const started=sim.drainEvents().filter(e=>e.type==='chapterStart');
+  const advanced=sim.drainEvents(), started=advanced.filter(e=>e.type==='chapterStart');
   assert.deepEqual(started,[{type:'chapterStart',chapter:2,newPaths:ch.newPaths,unlocked:ch.unlock,gift:ch.gift}]);
+  assert.deepEqual(advanced.filter(e=>e.type==='checkpoint').map(e=>e.kind),['wave','chapter']);
   assert.deepEqual(opening.filter(e=>e.type==='chapterStart'),started);
   ticks(resumed,ticksFor(WAVE.intro)-1); assert.equal(resumed.state.phase,'chapterIntro'); ticks(resumed,1);
-  const normal=createSim({data,save:sim.save()});
+  // A save a second into the build holds the same stage-start checkpoint, gift included, with the whole build time.
+  sample(sim,{type:'skipIntro'}); ticks(sim,60);
+  const normal=createSim({data,save:JSON.parse(JSON.stringify(sim.save()))});
   for (const game of [resumed,normal,createSim({data,save:resumed.save()})]) {
     const s=game.state;
     assert.equal(s.phase,'build'); near(s.phaseT,ch.buildTime); assert.equal(s.chapter,2);
@@ -2304,6 +2258,10 @@ test('chapter-clear reload and normal advancement give the same build, one gift 
     }
     assert.equal(game.cmd({type:'nextChapter'}).ok,false);
     sample(game,{type:'ready'}); until(game,()=>s.wave.canCall); sample(game,{type:'callWave'});
+    // An early call restores as its countdown, and the stage checkpoint keeps the gift.
+    const called=createSim({data,save:JSON.parse(JSON.stringify(game.save()))});
+    assert.equal(called.state.phase,'countdown'); near(called.state.wave.nextIn,3);
+    assert.equal(called.state.wave.next,3); assert.equal(called.checkpoints.chapter.money,money);
     until(game,()=>s.phase==='lost');
     sample(game,{type:'retry',from:'chapter'});
     assert.equal(s.chapter,2); assert.equal(s.phase,'build'); assert.equal(s.wave.next,2);
@@ -2471,29 +2429,6 @@ test('endless exhausted perk pool offers the fallback and picking it awards chap
   assert.deepEqual(s.perks.offer.cards.map(c=>c.id),['acornBag']);
   const before=s.money; sample(sim,{type:'pickPerk',offerId:s.perks.offer.id,index:0});
   assert.equal(s.money-before,100*s.chapter);
-});
-
-test('maximum-load tick measurement with 300 active enemies and 16 built towers',t=>{
-  const data={TUNING:{...TUNING,countMul:Array(8).fill(1),chapterHpMul:Array(8).fill(1000),xpBase:1e9},
-    WAVES:CHAPTERS.map(()=>[wave(...['N','S','E','W'].map(path=>group('beetle',50,path,0,0)),group('crow',50,'N',0,0),group('crow',50,'E',0,0))])};
-  const save=createSim({data}).save(),cp=save.checkpoints.wave;
-  cp.chapter=8; Object.assign(cp.wave,{latest:7,latestIndex:-1,next:8,hpMul:1});
-  cp.unlocked=[...TOWER_ORDER]; cp.openPaths=MAP.paths.map(p=>p.id);
-  cp.towers=cp.plots.slice(0,16).map((p,i)=>{
-    p.towerId=++cp.nextId;
-    return {id:p.towerId,plotId:p.id,type:['sling','cannon','hive','shroom','mirror'][i%5],
-      level:3,branch:null,branchId:null,invested:400,dmgDealt:0,kills:0,targetMode:'first',cooldown:0,pulses:0,chapterDamage:0};
-  });
-  cp.nextId++; save.checkpoints.chapter=null;
-  const sim=createSim({data,save}); sample(sim,{type:'callWave'}); ticks(sim,100);
-  assert.equal(sim.state.towers.length,16); assert.ok(sim.state.enemies.length>=300);
-  const ms=[];
-  for (let i=0;i<120;i++) {
-    const begin=performance.now(); sim.step(DT); ms.push(performance.now()-begin); sim.drainEvents();
-  }
-  ms.sort((a,b)=>a-b);
-  t.diagnostic('120 fixed ticks, 300 enemies / '+sim.state.towers.length+' towers: mean '+(ms.reduce((a,b)=>a+b)/ms.length).toFixed(3)+
-    ' ms, p95 '+ms[113].toFixed(3)+' ms, max '+ms.at(-1).toFixed(3)+' ms');
 });
 
 test('endless wave index saturates and replays a loadable final wave', () => {

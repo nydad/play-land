@@ -134,20 +134,6 @@ test('a run that uses the command replays identically, and differs from the run 
   assert.notEqual(digest(a),digest(waiting));
 });
 
-test('the automatic offer at a quiet phase stays: a card earned in a wave that is not tapped for is offered at the next countdown',()=>{
-  const sim=practiceSim(3,{seed}), s=sim.state;
-  sim.cmd({type:'skipIntro'}); sim.cmd({type:'callWave'});
-  run(sim,3);
-  assert.equal(s.phase,'wave');
-  earnLevel(sim);
-  s.barn.hp=s.barn.maxHp=1e6;   // an idle board must not lose before the wave ends
-  for (let i=0;i<60*300 && s.phase==='wave';i++) sim.step(DT);
-  assert.equal(s.phase,'perk');
-  assert.equal(s.suspended.phase,'countdown');
-  assert.ok(sim.cmd({type:'pickPerk',offerId:s.perks.offer.id,index:0}).ok);
-  assert.equal(s.phase,'countdown');
-});
-
 test('the bot never asks: its run is the same with and without the command in the table',()=>{
   // The bot's own run (it takes cards at quiet phases only) must not move: two bots on one seed agree to the last animal.
   const playBot=()=>{

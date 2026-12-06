@@ -14,24 +14,11 @@ import { createSim } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { COIN, DT, ENDLESS, SLOT, WAVE, retryGiftOf } from '../src/data/constants.js';
 
-// The `?chapter=N` practice jump rebuilds prior purchases. Every persisted
-// field the loader requires (wave modifiers, luck and depth state) must be
-// present, or the jump lands on a bad-save screen instead of the chapter.
-test('practice jumps load every chapter and keep running', () => {
-  for (let chapter = 1; chapter <= CHAPTERS.length; chapter++) {
-    const sim = practiceSim(chapter, { seed: 7 });
-    for (let i = 0; i < Math.round(10 / DT); i++) sim.step(DT);
-    const s = sim.state;
-    assert.equal(s.chapter, chapter, `chapter ${chapter} jump starts in its own chapter`);
-    assert.ok(!s.badSave, `chapter ${chapter} jump is not a bad save`);
-    assert.notEqual(s.phase, 'lost', `chapter ${chapter} jump does not start lost`);
-    if (chapter > 1) assert.ok(s.towers.length > 0, `chapter ${chapter} jump has its garrison`);
-  }
-});
-
 test('each stage resumes at its own opening and retry retains investments', () => {
   let nextWave = 1;
   for (const stage of CHAPTERS) {
+    // The options of the game's `?chapter=N` practice jump (main.js), which rebuilds prior purchases. Every persisted field the loader
+    // requires (wave modifiers, luck and depth state) must be present, or the jump lands on a bad-save screen instead of the chapter.
     const options = { seed:7, holdIntro:true, manualUpgrade:true };
     const sim = practiceSim(stage.id, options);
     assert.equal(sim.state.phase, 'chapterIntro');
@@ -48,15 +35,16 @@ test('each stage resumes at its own opening and retry retains investments', () =
     assert.ok(restored.state.money > cp.money);
     const bot = createBot(restored);
     for (let tick = 0; tick < 300; tick++) { bot.tick(DT); restored.step(DT); }
+    // The jump keeps running in its own stage, with its garrison.
+    assert.equal(restored.state.chapter, stage.id);
+    assert.ok(!restored.state.badSave, `stage ${stage.id} jump is not a bad save`);
+    assert.notEqual(restored.state.phase, 'lost', `stage ${stage.id} jump does not go lost`);
+    if (stage.id > 1) assert.ok(cp.towers.length > 0, `stage ${stage.id} jump has its garrison`);
     nextWave += WAVES[stage.id - 1].length;
   }
-  // The endless forest keeps stage 8's board and numbers its waves after the eight authored stages' 48 (late.js).
-  const endless = createSim({mode:'endless', seed:7});
-  assert.equal(endless.state.chapter, AUTHORED_STAGES);
+  // The endless forest numbers its waves after the eight authored stages' 48 (late.js; its start is the endless test below).
   assert.equal(ENDLESS.offset + 1, 1 + WAVES.slice(0, AUTHORED_STAGES).reduce((n, w) => n + w.length, 0));
   assert.equal(nextWave, 1 + WAVES.reduce((n, w) => n + w.length, 0));
-  assert.equal(endless.save().checkpoints.wave.wave.next, ENDLESS.offset + 1);
-  assert.equal(createSim({save:endless.save()}).state.mode, 'endless');
 });
 
 const quietWave = (enemy = 'mouse') => ({ groups:[{enemy, path:'N', count:1, interval:1, delay:30}] });

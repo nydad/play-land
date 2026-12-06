@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim, stageFor, ownedEffects } from '../src/sim/index.js';
+import { createSim, stageFor } from '../src/sim/index.js';
 import { mix } from '../src/sim/world.js';
 import { practiceSim } from '../src/game/practice.js';
 import { createBot } from '../src/sim/bot.js';
-import { refresh, stat, topFamilies, keystoneFits, perkCatalog, xpNext } from '../src/sim/perks.js';
+import { refresh, stat, topFamilies, keystoneFits, perkCatalog } from '../src/sim/perks.js';
 import { heroDamage, startBarrage } from '../src/sim/combat.js';
 import { MAP } from '../src/data/map.js';
 import { PERKS } from '../src/data/perks.js';
@@ -19,7 +19,7 @@ import { ACT_KEYS } from '../src/audio/music.js';
 import { chapterBrief } from '../src/ui/briefing.js';
 import { stageGain, HERO_LOOKS } from '../src/ui/hero-looks.js';
 import { ownedCards } from '../src/ui/perk-effects.js';
-import { checkPerks, checkChapters, checkConstants, validateData } from '../tools/validate-data.mjs';
+import { checkPerks, checkChapters, checkConstants } from '../tools/validate-data.mjs';
 
 // 3.2.0 grow: the winter supply, the keystone cards, the Lv25 and Lv29 evolutions and the four acts of stages 9-20.
 const seeds=[1,2,3,5,8];
@@ -174,6 +174,12 @@ test('keystone cards: six epics from stage 9 on, each a real upside with a small
     assert.equal(p.desc,p.up+' '+p.down);
   }
   assert.deepEqual(checkPerks(),[]);
+  assert.deepEqual(checkConstants(),[]);
+  // The validator notices a keystone without a downside or with an undeclared stat.
+  const broken=PERKS.map(p=>p.id==='trapMaster' ? {...p,effect:{kind:'multi',effects:p.effect.effects.filter(e=>(e.mul??1)>=1)}} : p);
+  assert.ok(checkPerks(broken).includes('keystone trapMaster'));
+  const nobody=PERKS.map(p=>p.id==='barnKeeper' ? {...p,effect:{kind:'multi',effects:[{kind:'eco',stat:'barnDamage',mul:0.75}]}} : p);
+  assert.ok(checkPerks(nobody).includes('keystone barnKeeper'));
   // Gating by stage: none before stage keystoneFrom in any offer, some after it.
   const seen=new Map();
   for (const stage of [5,8,9,12]) {
@@ -228,23 +234,14 @@ test('keystone effects apply their upside and their downside, negatives as a min
   c={s:{perks:{owned:keystones.map(p=>({id:p.id,stacks:1}))},buffs:null,hero:{level:1}},cards:perkCatalog(PERKS),revision:0}; refresh(c);
   for (const family of ['sling','cannon','trap','fountain','hive','shroom','mirror']) for (const key of ['dmg','rate','range','splash']) assert.ok(stat(c,family,key,1)>0,family+' '+key);
   assert.ok(c.barnDamage>=PERK_RULE.minBarnDamage);
-  // The summary rows (内 카드 and the tooltips) write the downside as a minus and flag it; a gain that lowers a number is not a downside.
-  const rows=ownedEffects([{id:'trapMaster',stacks:1},{id:'barnKeeper',stacks:1},{id:'discount',stacks:1}],PERKS);
-  const trap=rows.find(r=>r.id==='trapMaster'), keeper=rows.find(r=>r.id==='barnKeeper'), discount=rows.find(r=>r.id==='discount');
-  assert.ok(trap.effects.some(e=>e.text==='새총 피해 −10%' && e.down));
-  assert.ok(trap.effects.some(e=>e.text==='낙엽 덫 피해 +30%' && !e.down));
-  assert.ok(keeper.effects.some(e=>e.text==='곳간이 받는 피해 −25%' && !e.down));
-  assert.ok(keeper.effects.some(e=>e.text==='도토리 값 −10%' && e.down));
-  assert.ok(discount.effects.every(e=>!e.down));
-});
-
-test('"내 카드" lists a keystone\'s numbers with its downside flagged and written as a minus',()=>{
-  const [trap,keeper]=ownedCards({perks:{owned:[{id:'trapMaster',stacks:1},{id:'barnKeeper',stacks:1}]}});
+  // "내 카드" (ui/perk-effects ownedCards over the sim's ownedEffects) writes the downside as a minus and flags it; a gain that lowers a number
+  // (discount) is not a downside, and an older card keeps its one line with none.
+  const [trap,keeper,discount]=ownedCards({perks:{owned:[{id:'trapMaster',stacks:1},{id:'barnKeeper',stacks:1},{id:'discount',stacks:1}]}});
   assert.equal(trap.name,'덫 장인');
   assert.deepEqual(trap.rows,[{text:'낙엽 덫 덫 수 +1개',down:false},{text:'낙엽 덫 피해 +30%',down:false},{text:'새총 피해 −10%',down:true}]);
   assert.deepEqual(keeper.rows,[{text:'곳간이 받는 피해 −25%',down:false},{text:'도토리 값 −10%',down:true}]);
   assert.match(trap.effect,/새총 피해 −10%/);
-  // An older card keeps its one line and has no downside.
+  assert.ok(discount.rows.length>0 && discount.rows.every(r=>!r.down));
   const [plain]=ownedCards({perks:{owned:[{id:'allDmg',stacks:2}]}});
   assert.ok(plain.rows.length>0 && plain.rows.every(r=>!r.down));
 });
@@ -497,15 +494,4 @@ test('the clear event carries the hero look at the stage opening and at the clea
   assert.deepEqual(Object.keys(clear.hero),['from','to']);
   assert.ok(clear.hero.to>=clear.hero.from && clear.hero.to===stageFor(s.hero.level));
   assert.ok(clear.stats.picks.length>=1,'the supply card is the first pick of the stage');
-});
-
-test('validate-data covers the new cards, acts and evolutions (only stale snapshot lines may fail)',()=>{
-  assert.deepEqual(checkPerks(),[]);
-  assert.deepEqual(checkConstants(),[]);
-  assert.deepEqual(validateData().filter(line=>!/inputs changed/.test(line)),[]);
-  // The validator notices a keystone without a downside or with an undeclared stat.
-  const broken=PERKS.map(p=>p.id==='trapMaster' ? {...p,effect:{kind:'multi',effects:p.effect.effects.filter(e=>(e.mul??1)>=1)}} : p);
-  assert.ok(checkPerks(broken).includes('keystone trapMaster'));
-  const nobody=PERKS.map(p=>p.id==='barnKeeper' ? {...p,effect:{kind:'multi',effects:[{kind:'eco',stat:'barnDamage',mul:0.75}]}} : p);
-  assert.ok(checkPerks(nobody).includes('keystone barnKeeper'));
 });

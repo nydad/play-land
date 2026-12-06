@@ -28,14 +28,6 @@ function stubView() {
 const bearKill = { id: 7, enemy: 'bear', boss: true, x: -14, y: 0, z: -20 };
 const field = (phase, chapter = 8) => ({ phase, chapter, mode: 'story', enemies: [], bosses: [], barn: { x: 4, z: 12 }, t: 1 });
 
-test('only the story\'s last stage seats the bear: stage 8 and an endless run do not', () => {
-  assert.equal(STORY_STAGES, 20);
-  assert.equal(bearSits({ mode: 'story', chapter: 8 }), false, 'stage 8 is not the last stage since 3.0.9');
-  assert.equal(bearSits({ mode: 'story', chapter: 19 }), false);
-  assert.equal(bearSits({ mode: 'story', chapter: STORY_STAGES }), true);
-  assert.equal(bearSits({ mode: 'endless', chapter: STORY_STAGES }), false);
-});
-
 test('bug 3.1.2: the stage 8 bear does not sit on the road through the later stages', () => {
   const { enemies, live } = stubView();
   const s8 = field('wave', 8);
@@ -58,6 +50,12 @@ test('a kill that does not say it is the final stage never seats the bear, and t
   const view = readFileSync(new URL('../src/view/index.js', import.meta.url), 'utf8');
   assert.match(view, /enemies\.kill\(e, bearSits\(s\)\)/);
   assert.equal((view.match(/enemies\.kill\(/g) ?? []).length, 1, 'one place kills; it is the one above');
+  // bearSits: only the story's last stage seats the bear; stage 8 (the last stage before 3.0.9) and an endless run do not.
+  assert.equal(STORY_STAGES, 20);
+  assert.equal(bearSits({ mode: 'story', chapter: 8 }), false, 'stage 8 is not the last stage since 3.0.9');
+  assert.equal(bearSits({ mode: 'story', chapter: 19 }), false);
+  assert.equal(bearSits({ mode: 'story', chapter: STORY_STAGES }), true);
+  assert.equal(bearSits({ mode: 'endless', chapter: STORY_STAGES }), false);
 });
 
 test('the retreating bear leaves a cloud of snow where it pops', () => {

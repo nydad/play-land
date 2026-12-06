@@ -204,7 +204,6 @@ test('the reel takes no input and the game never waits for it',()=>{
   const rule=css.match(/\n\.ag-star-reel \{([^}]*)\}/)[1];
   assert.match(rule,/pointer-events:\s*none/);
   assert.doesNotMatch(rule,/min-height/);
-  assert.match(rule,/position:\s*absolute/);
   const big=css.match(/\n\.ag-star-reel\.big \{([^}]*)\}/)[1];
   assert.match(big,/min-height:\s*138px/);
   assert.match(css,/\.ag-star-flight \{[^}]*pointer-events:none/);

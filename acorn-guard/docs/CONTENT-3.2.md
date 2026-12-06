@@ -4,7 +4,7 @@ Owner requests PT-35 to PT-44 (docs/REQUIREMENTS.md). This file is the single sp
 
 Ground rules for every track:
 - Deterministic sim (DT 1/60, seeded RNG). New randomness is derived with a `mix(seed, index, salt)` hash like `surgeLane` (sim/waves.js), never by drawing `c.rng` in a new place, so existing streams do not shift.
-- New per-enemy runtime state goes in the private side record `m = c.mob.get(e)`. A new field on the enemy entity `e`, on towers, on `s.wave` or `s.bosses` is set **only when used** (tests/sim.test.mjs:54-66 hashes the state).
+- New per-enemy runtime state goes in the private side record `m = c.mob.get(e)`. A new field on the enemy entity `e`, on towers, on `s.wave` or `s.bosses` is set **only when used** (tests/sim.test.mjs 'mixed horde keeps its fixed-tick event and state replay hash' hashes the state).
 - Save compatibility: checkpoints stay loadable (RULES_VERSION stays 14). Anything derived from saved data (seed, wave index, champion slots, stars) needs no save field.
 - Every surprise is telegraphed: at least 3 s on the map plus a HUD line, and a briefing line on first appearance. Never two new surprise events in one wave, never in wave 1 of a stage.
 - Phone performance (docs/PERFORMANCE.md): new looks reuse the shared enamel/fur materials and instanced layers; per-frame code allocates nothing; particles go through `fx.room()` budgets.

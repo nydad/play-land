@@ -11,8 +11,7 @@ import { ENEMIES } from '../src/data/enemies.js';
 import { DT } from '../src/data/constants.js';
 import { practiceSim } from '../src/game/practice.js';
 import { createSim } from '../src/sim/index.js';
-import { championWave } from '../src/sim/waves.js';
-import { chapterBrief } from '../src/ui/briefing.js';
+import { championWave, groupCount } from '../src/sim/waves.js';
 import { makeProp } from '../src/art/props.js';
 import { CameraFollow } from '../src/view/camera.js';
 import { routes } from '../src/sim/world.js';
@@ -116,7 +115,7 @@ test('a crown plan saved before the guards still loads at stages 17 and 20 and p
   // The base's escort count of a crow: stage 8's row, the largest air escort the old build knew.
   const baseAir=BURROW_GROWTH.escorts[8].air;
   for (const stage of [17,20]) {
-    const first=WAVES.slice(0,stage-1).reduce((n,list)=>n+list.length,0);
+    const first=WAVES.slice(0,stage-1).reduce((n,list)=>n+list.length,0), base=practiceSim(stage,{seed:9}).save();
     // The waves a champion can be planned in (no boss, no hand-written tip without its own crowns).
     const crowned=[1,2,3,4,5].filter(local=>championWave(null,first+local+1,WAVES[stage-1][local],'story'));
     assert.ok(crowned.length>=2,'stage '+stage);
@@ -127,7 +126,7 @@ test('a crown plan saved before the guards still loads at stages 17 and 20 and p
       for (const path of ['E','W','S']) assert.deepEqual([groups[crow(path)].escort,groups[crow(path)].path],['air',path]);
       for (const plan of [[['E','W'],[0,baseAir-1]],[['S'],[baseAir-1]],[['W','S'],[0,1]]]) {
         const [roads,spawns]=plan, slots=roads.map((path,k)=>[crow(path),spawns[k]]).sort((a,b)=>a[0]-b[0]);
-        const save=clone(practiceSim(stage,{seed:9}).save()), cp=save.checkpoints.wave;
+        const save=clone(base), cp=save.checkpoints.wave;
         Object.assign(cp.wave,{latest:first+local,latestIndex:local-1,next:first+local+1,nextMod:null,nextChampions:slots});
         cp.waveStart={called:false,bonus:0};
         delete cp.buildLeft;
@@ -179,6 +178,12 @@ test('a level-4 finale sends one crowned, armoured beetle out of every mouth, al
   }
   assert.deepEqual([...spawned].sort(),[...ROADS].sort());
   assert.equal(groups.filter(g=>g.guard).length,4);
+  // However the wave is modified: a swarm or surge never multiplies a guard, while an ordinary escort grows with the swarm.
+  const ctx={data:{TUNING:{countMul:Array(20).fill(1.5)}},paths:new Map(MAP.paths.map(p=>[p.id,p])),s:{chapter:17,mode:'story'}};
+  const late=growthEscorts(17,3,false), guard=late.find(g=>g.guard), ant=late.find(g=>g.escort==='ground');
+  assert.equal(groupCount(ctx,guard,'swarm',17),1);
+  assert.equal(groupCount(ctx,guard,null,17),1);
+  assert.ok(groupCount(ctx,ant,'swarm',17)>ant.count);
   // Previewing it: the road row names one crowned body, flags the guard in its escorts and counts it among the crowns.
   const forecast=practiceSim(13,{seed:4,data:{WAVES:WAVES.map((waves,i)=>i===12 ? [{groups}] : waves)}}).state.wave;
   assert.equal(forecast.preview.length,4);
@@ -191,18 +196,6 @@ test('a level-4 finale sends one crowned, armoured beetle out of every mouth, al
     assert.equal(row.champions,champions+1);
   }
   assert.ok(forecast.nextChampions.every(([gi])=>!groups[gi].guard),'a guard is no champion candidate');
-});
-
-test('a swarm or surge never multiplies a guard, and an ordinary escort keeps the count of its row',()=>{
-  const groups=growthEscorts(17,3,false);
-  // groupCount is exported for the preview; a guard keeps 1 where a plain escort would grow with the swarm.
-  return import('../src/sim/waves.js').then(({groupCount})=>{
-    const ctx={data:{TUNING:{countMul:Array(20).fill(1.5)}},paths:new Map(MAP.paths.map(p=>[p.id,p])),s:{chapter:17,mode:'story'}};
-    const guard=groups.find(g=>g.guard), ant=groups.find(g=>g.escort==='ground');
-    assert.equal(groupCount(ctx,guard,'swarm',17),1);
-    assert.equal(groupCount(ctx,guard,null,17),1);
-    assert.ok(groupCount(ctx,ant,'swarm',17)>ant.count);
-  });
 });
 
 test('a faster escort (pace) covers more road than an ordinary one in the same time, and armour adds to the species armour',async()=>{

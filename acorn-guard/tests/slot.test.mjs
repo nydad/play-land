@@ -83,7 +83,7 @@ test('3.4.0 lucky stars come at 35% (3.0.9: 20%, 3.0.5: 10%) up to five; the rou
 
 test('crates come about twice as rarely, the first one sooner, and lie longer', () => {
   assert.deepEqual([CRATE.minTime, CRATE.maxTime], [90, 140]); // 3.0.5: 45-70 s
-  assert.ok(CRATE.minTime >= 2 * 45 && CRATE.maxTime >= 2 * 70 - 1e-9 && CRATE.ttl > 18);
+  assert.ok(CRATE.ttl > 18); // 3.0.5: 18 s
   for (let rng = 0; rng < 200; rng++) {
     const gap = crateInterval({ rng }), first = crateInterval({ rng }, true);
     assert.ok(gap >= CRATE.minTime && gap <= CRATE.maxTime, gap);
@@ -95,11 +95,7 @@ test('crates come about twice as rarely, the first one sooner, and lie longer', 
   const drop = sim.drainEvents().find(e => e.type === 'crateDrop');
   assert.ok(drop && drop.ttl === CRATE.ttl);
   assert.equal(sim.state.crates.length, 1);
-});
-
-test('a crate lies there for CRATE.ttl seconds after it lands, whatever the stage', () => {
-  const sim = game({ mutate: cp => { cp.crateT = DT * 3; } });
-  ticks(sim, 4); sim.drainEvents();
+  // It lies there for CRATE.ttl seconds after it lands (the hero stays away), then leaves.
   const [crate] = sim.state.crates;
   Object.assign(sim.state.hero, { x: crate.x + 30, z: crate.z });
   while (!crate.landed) ticks(sim, 1);
@@ -136,19 +132,6 @@ test('the slot draws a tier (70/25/5) then a symbol by weight; capped buffs and 
   const probe = { rng: 4242, s: { chapter: 1, buffs: noBuffs() } }, mirror = { rng: 4242 };
   rollSlot(probe); random(mirror); random(mirror);
   assert.equal(probe.rng, mirror.rng);
-});
-
-test('buffs add up to their caps and say what they really added', () => {
-  const c = { rng: 1, s: { chapter: 1, buffs: noBuffs() }, mods: null };
-  // addBuff refreshes the towers; a bare context has no card table, so check the bookkeeping on a real sim.
-  const sim = game({ stations: [['sling', 1]] });
-  const bag = sim.state.buffs;
-  assert.deepEqual(bag, noBuffs());
-  // 3.0.12: caps halved after the simulation pass showed a full set of buffs turning every late stage into barn 100.
-  assert.deepEqual(SLOT.cap, { dmg: 0.25, rate: 0.15, range: 1.5, cheap: 12 });
-  assert.equal(c.s.buffs.dmg, 0); assert.equal(buffRoom(c, 'range'), SLOT.cap.range);
-  c.s.buffs.range = SLOT.cap.range - 0.25; assert.equal(buffRoom(c, 'range'), 0.25);
-  assert.equal(addBuff({ s: { buffs: { ...noBuffs(), dmg: SLOT.cap.dmg } } }, 'dmg', 0.05), 0);
 });
 
 test('every symbol pays at its tier: acorns pour, buffs raise all towers, fever and the barrage fire', () => {
@@ -206,6 +189,13 @@ test('a jackpot pays every buff once, a fever and a big acorn rain; a full buff 
 });
 
 test('a buff stops at its cap: the last crate pays only what fits, then the reel drops it', () => {
+  // 3.0.12: caps halved after the simulation pass showed a full set of buffs turning every late stage into barn 100.
+  assert.deepEqual(SLOT.cap, { dmg: 0.25, rate: 0.15, range: 1.5, cheap: 12 });
+  // buffRoom is what is left under a cap; addBuff says what it really added (nothing at the cap).
+  const c = { rng: 1, s: { chapter: 1, buffs: noBuffs() }, mods: null };
+  assert.equal(buffRoom(c, 'range'), SLOT.cap.range);
+  c.s.buffs.range = SLOT.cap.range - 0.25; assert.equal(buffRoom(c, 'range'), 0.25);
+  assert.equal(addBuff({ s: { buffs: { ...noBuffs(), dmg: SLOT.cap.dmg } } }, 'dmg', 0.05), 0);
   const { sim, roll } = opening({ tier: 'big', symbol: 'range' }, { buffs: { range: SLOT.cap.range - 0.25 } });
   assert.deepEqual(roll.prizes, [{ kind: 'range', amount: 0.25 }]);
   assert.equal(sim.state.buffs.range, SLOT.cap.range);
@@ -333,7 +323,7 @@ test('the acorn purse follows the wave number and the stage coin scale, with no 
 });
 
 test('a bot still opens the crates of a stage, and what the slot paid adds up to the buffs the towers carry', () => {
-  let opened = 0, buffed = 0;
+  let opened = 0;
   for (const seed of [1, 2, 3]) {
     const sim = practiceSim(2, { seed, skill: 'normal', manualUpgrade: true, nearTowers: true, holdIntro: true }), s = sim.state;
     const bot = createBot(sim, { seed, skill: 'normal' }), paid = { dmg: 0, rate: 0, range: 0, cheap: 0 }, rolls = [];
@@ -356,12 +346,10 @@ test('a bot still opens the crates of a stage, and what the slot paid adds up to
     for (const roll of rolls) { assert.ok(['normal', 'big', 'jackpot'].includes(roll.tier)); assert.ok(roll.reel.includes(roll.result)); }
     // The buffs reach the towers: with a reach buff every tower's panel range exceeds its unbuffed model.
     if (s.buffs.range > 0) for (const t of s.towers) assert.ok(sim.towerInfo(t.id).range > 0);
-    if (Object.values(s.buffs).some(v => v > 0)) buffed++;
   }
-  assert.ok(opened >= 3, 'the bot opened ' + opened + ' crates over three stages');
   // Whether a buff came up depends on the seeds' rolls (every symbol has its own unit test above), so it is not
   // asserted here; the bookkeeping above must hold either way.
-  assert.ok(buffed >= 0);
+  assert.ok(opened >= 3, 'the bot opened ' + opened + ' crates over three stages');
 });
 
 test('the jackpot cue knows the slot discount: a pouch that only pays for a 20% cheaper upgrade still counts', () => {

@@ -14,7 +14,7 @@ const suites = [
   'tests/visitors.test.mjs', 'tests/detail.test.mjs', 'tests/display.test.mjs', 'tests/flow.test.mjs', 'tests/resume.test.mjs', 'tests/admin.test.mjs', 'tests/music.test.mjs',
   'tests/endless-pay.test.mjs',
 ];
-const result = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...suites], { stdio: 'inherit' });
+const result = spawnSync(process.execPath, ['--test', ...suites], { stdio: 'inherit' });
 if (result.error) throw result.error;
 const status = result.status ?? 1;
 console.log(status === 0 ? 'Simulation, data and save checks passed.' : 'Simulation, data or save checks failed.');

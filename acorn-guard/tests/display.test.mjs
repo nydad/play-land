@@ -52,7 +52,7 @@ test('a plain sting never shortens a longer venom (the hornet\'s 5 s lethal veno
   assert.equal(pool.t, 5, 'and a longer one still lengthens it');
 });
 
-test('치명 독: the hornet\'s venom spreads on the death whoever stung last (orders HHH, HHQ, QHH, HQHQ)', () => {
+test('치명 독: the hornet\'s venom spreads on the death whoever stung last (orders HHH, HHQ, QHH, HQHQ), and never from a body only a queen stung', () => {
   for (const order of ['HHH', 'HHQ', 'QHH', 'HQHQ']) {
     const c = arena(), hornet = tower(c, 'hive', 'B', 5), queen = tower(c, 'hive', 'A', 5);
     assert.equal(towerMemory(c, hornet).base.ability.id, 'lethal');
@@ -72,17 +72,15 @@ test('치명 독: the hornet\'s venom spreads on the death whoever stung last (o
     // v34 balance: one generation. The venom it was given carries no hornet, so the neighbour's death spreads nothing more.
     assert.equal(c.mob.get(neighbour).pool.lethal, null, order + ': the venom it was given does not carry the hornet on');
   }
-});
-
-test('a body only a queen has stung does not spread lethal venom', () => {
-  const c = arena(), hornet = tower(c, 'hive', 'B', 5), queen = tower(c, 'hive', 'A', 5);
-  const a = body(c, 'beetle', 30), neighbour = body(c, 'mouse', 29.5);
+  // QQQ: a body only a queen has stung does not spread lethal venom, though a hornet stands on the board.
+  const c = arena();
+  tower(c, 'hive', 'B', 5);
+  const queen = tower(c, 'hive', 'A', 5), a = body(c, 'beetle', 30), neighbour = body(c, 'mouse', 29.5);
   for (let i = 0; i < 3; i++) hit(c, a, stingOf(c, queen), a.x, a.z);
   assert.equal(c.mob.get(a).pool.lethal, null);
   c.events.length = 0; a.hp = 1e-3; c.deaths.push(a); deaths(c);
-  assert.ok(!c.events.some(e => e.type === 'ability' && e.id === 'lethal'));
+  assert.ok(!c.events.some(e => e.type === 'ability' && e.id === 'lethal'), 'QQQ: no 치명 독');
   assert.equal(c.mob.get(neighbour).pool.lethal, null, 'the queen\'s legion spread gave it no hornet');
-  assert.ok(hornet.id);
 });
 
 test('a venom that runs out forgets its hornet and the armour it shredded', () => {
@@ -160,29 +158,26 @@ function strike(c, e, dmg, dtype, extra = {}) {
   const event = c.events.slice(from).find(v => v.type === 'hit');
   return { dealt: before - e.hp, event };
 }
-test('방어↓ and 약점 appear only on a hit the shred or the flip made bigger', () => {
-  const c = arena(), beetle = body(c, 'beetle', 5), mouse = body(c, 'mouse', 10);     // armour 12 and 0
-  poison(c, beetle, 8, 1, 8, 1.5, null);                                              // 12 shred: all of the armour
-  poison(c, mouse, 8, 1, 8, 1.5, null);
-  const sling = strike(c, beetle, 22, 'phys');
+test('the word is on exactly the hits whose damage the pairing changed (no flag without a change, no change without a flag)', () => {
+  // 방어↓ and 약점 by name: the shred and the flip, on the hits they made bigger.
+  const named = arena(), beetle = body(named, 'beetle', 5), mouse = body(named, 'mouse', 10);  // armour 12 and 0
+  poison(named, beetle, 8, 1, 8, 1.5, null);                                                  // 12 shred: all of the armour
+  poison(named, mouse, 8, 1, 8, 1.5, null);
+  const sling = strike(named, beetle, 22, 'phys');
   assert.equal(sling.event.syn, 'sting', 'a sling pinecone on the shredded beetle');
-  assert.ok(sling.dealt > 5 * strike(c, body(c, 'beetle', 3), 22, 'phys').dealt, 'and it did hit harder');
-  assert.equal(strike(c, mouse, 22, 'phys').event.syn, undefined, 'no armour to shred: no word');
-  // The flip trap\'s own pops pierce armour: on a bare or shredded body they hit exactly as hard as before.
-  const flipPop = { armorPierce: 1, dtype: 'spring', by: 'trap' };
-  assert.equal(strike(c, beetle, 100, 'spring', { armorPierce: 1 }).event.syn, undefined, 'a pop that pierces armour gains nothing from the shred');
+  assert.ok(sling.dealt > 5 * strike(named, body(named, 'beetle', 3), 22, 'phys').dealt, 'and it did hit harder');
+  assert.equal(strike(named, mouse, 22, 'phys').event.syn, undefined, 'no armour to shred: no word');
+  // The flip trap's own pops pierce armour: on a bare or shredded body they hit exactly as hard as before.
+  assert.equal(strike(named, beetle, 100, 'spring', { armorPierce: 1 }).event.syn, undefined, 'a pop that pierces armour gains nothing from the shred');
   beetle.bare = 3;
-  assert.equal(strike(c, beetle, 100, 'spring', { armorPierce: 1 }).event.syn, undefined, 'nor from the flip it just set');
-  assert.equal(strike(c, beetle, 22, 'phys').event.syn, 'flip', 'but a sling hit on the flipped body does');
-  assert.ok(flipPop);
+  assert.equal(strike(named, beetle, 100, 'spring', { armorPierce: 1 }).event.syn, undefined, 'nor from the flip it just set');
+  assert.equal(strike(named, beetle, 22, 'phys').event.syn, 'flip', 'but a sling hit on the flipped body does');
   // Lightning never sees armour or the armoured matchup: the flip changes nothing for it. A sniper dart ignores the armour's points but
   // not the armoured body's 0.8: a flipped body lifts that, so the dart does hit harder and says so.
-  assert.equal(strike(c, beetle, 100, 'elec').event.syn, undefined);
-  assert.equal(strike(c, beetle, 100, 'pierce').event.syn, 'flip');
-  assert.equal(strike(c, mouse, 100, 'pierce').event.syn, undefined, 'a body with no armour has no penalty to lift');
-});
-
-test('the word is on exactly the hits whose damage the pairing changed (no flag without a change, no change without a flag)', () => {
+  assert.equal(strike(named, beetle, 100, 'elec').event.syn, undefined);
+  assert.equal(strike(named, beetle, 100, 'pierce').event.syn, 'flip');
+  assert.equal(strike(named, mouse, 100, 'pierce').event.syn, undefined, 'a body with no armour has no penalty to lift');
+  // The sweep.
   const c = arena();
   let flagWithout = 0, changeWithout = 0, flagged = 0;
   for (const armor of [0, 3, 6, 12, 20]) for (const stacks of [0, 1, 3, 5, 8]) for (const dtype of ['phys', 'blast', 'pierce', 'spring', 'elec', 'beam']) for (const pierce of [0, 0.5, 1]) {
@@ -222,8 +217,9 @@ import { ABILITIES } from '../src/data/abilities.js';
 import { SURPRISE } from '../src/data/text.js';
 import { forest } from '../src/sim/_fixtures/forest.js';
 import { Numbers } from '../src/view/numbers.js';
+import { PRELOAD, SHAPES } from '../src/view/glyphs.js';
 import { NUMBER_STYLE, SYNERGY_HIT } from '../src/view/feel.js';
-import { hitStyle, isBurn, strongerStyle, strongerSyn, styleRank, synOf } from '../src/view/number-style.js';
+import { hitStyle, isBurn, strongerSyn, styleRank, synOf } from '../src/view/number-style.js';
 import { armourCut, shredLevel } from '../src/view/status-cues.js';
 import { AwakenFx } from '../src/view/awaken-fx.js';
 import { effects } from '../src/audio/effects.js';
@@ -268,7 +264,7 @@ test('hits that merge into one number keep the crit and the pairing word whichev
   assert.equal(labels(mixed)[0].text, '치명! 감전! 120', 'a crit and a pairing hit merged: both words');
 });
 
-test('the style of one explosion\'s total does not depend on the order its victims were hit in', () => {
+test('the style of one explosion\'s total does not depend on the order its victims were hit in (two pairings pick by a fixed rank)', () => {
   const styles = ['blocked', 'normal', 'sting', 'flip', 'shock', 'shatter'];
   const total = list => {
     const ns = numbers(), blast = { x: 0, z: 0, r: 3 };
@@ -295,15 +291,9 @@ test('the style of one explosion\'s total does not depend on the order its victi
   ns.addBlast(blast, 300, 1, 'crit', false, 1000, false, null);
   ns.addBlast(blast, 300, 1, 'crit', false, 1000, false, 'sting');
   assert.equal(labels(ns)[0].text, '치명! 방어↓ 600');
-});
-
-test('the rank of a style: crit, then a pairing, then ordinary, then blocked; two pairings pick by a fixed order', () => {
+  // The rank behind it: crit, then a pairing, then ordinary (a venom tick too), then blocked; no pairing loses to any.
   assert.ok(styleRank('crit') > styleRank('sting') && styleRank('sting') > styleRank('normal') && styleRank('normal') > styleRank('blocked'));
   assert.equal(styleRank('poison'), styleRank('normal'));
-  for (const a of Object.keys(SYNERGY_HIT)) for (const b of Object.keys(SYNERGY_HIT)) if (a !== b) {
-    assert.equal(strongerSyn(a, b), strongerSyn(b, a), a + ' vs ' + b);
-    assert.equal(strongerStyle(a, b), strongerStyle(b, a));
-  }
   assert.equal(strongerSyn(null, 'flip'), 'flip');
   assert.equal(strongerSyn('flip', null), 'flip');
   assert.equal(strongerSyn(null, null), null);
@@ -316,10 +306,7 @@ test('⊘ is the resist mark and nothing in the number atlas points down any mor
   const shield = numbers();
   shield.add(1, 12, 0, 1, 0, 'blocked', true);
   assert.equal(labels(shield)[0].text, '\u{1F6E1}︎ 12');
-  const atlas = readFileSync(new URL('../src/view/glyphs.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
-  assert.ok(!atlas.includes('▼') && atlas.includes('⊘'), 'the atlas draws ⊘ and no ▼');
-  const toast = readFileSync(new URL('../src/ui/index.js', import.meta.url), 'utf8');
-  assert.ok(!toast.includes("'▼ '"), 'the first-resist notice no longer names the mark with ▼');
+  assert.ok(PRELOAD.includes('⊘') && '⊘' in SHAPES && !PRELOAD.includes('▼'), 'the atlas draws ⊘ and no ▼');
 });
 
 test('the ember tick is a burn number: 불씨 N, amber, ranked with a crit', () => {
@@ -351,10 +338,10 @@ test('what a body shows of its armour: nothing for a bare-armoured one, chevrons
 
 // ---- the ember patch is drawn from the sim's own field list ----
 function fxStub() {
-  const calls = { mark: [], glow: [], flame: [], particle: [], tongues: 0 };
+  const calls = { mark: [], glow: [], flame: [], particle: [], ring: [], tongues: 0 };
   return { calls, economy: false, crowded: false, feel: { motion: 1 }, room: () => 40,
-    mark: (x, y, z, r, tint, alpha) => calls.mark.push({ x, z, r, tint, alpha }), glow: (...a) => calls.glow.push(a),
-    flame: (...a) => calls.flame.push(a), particle: (...a) => calls.particle.push(a), burst() {}, ring() {}, transient() {} };
+    mark: (x, y, z, r, tint, alpha, inner) => calls.mark.push({ x, z, r, tint, alpha, inner }), glow: (...a) => calls.glow.push(a),
+    flame: (...a) => calls.flame.push(a), particle: (...a) => calls.particle.push(a), burst() {}, ring: (...a) => calls.ring.push(a), transient() {} };
 }
 const field = (x, z, r = 2.2, t = 3) => ({ kind: 'ember', owner: 1, x, z, r, t, clock: 0, period: 0.5, p: null, slow: 0, freeze: 0 });
 function patches(fields = [], extra = {}) {
@@ -394,10 +381,9 @@ test('the ember look: no ring, no red fill, tongues of fire and scorch; the seco
     return fx.calls;
   };
   const one = draw(2.2), two = draw(2.8);
-  // the marks layer draws a ring when its inner radius (6th argument) is above 0: nothing may
-  const src = readFileSync(new URL('../src/view/awaken-fx.js', import.meta.url), 'utf8');
-  const ember = src.slice(src.indexOf('  ember(f, tier, calm) {'), src.indexOf('  // A body standing in a patch burns'));
-  assert.ok(!/fx\.ring\(/.test(ember) && !/fx\.mark\([^)]*,\s*0\.\d+\)\s*;/.test(ember.replace(/, 0\);/g, ';')), 'no ring and no inner radius in the ember patch');
+  // the marks layer (view/effects.js mark) draws a ring when its inner radius is above 0, and 0.9 is its default: every mark passes 0
+  assert.equal(one.ring.length + two.ring.length, 0, 'no ring');
+  for (const call of [...one.mark, ...two.mark]) assert.equal(call.inner, 0, 'a filled disc, no inner radius');
   const warning = [0xe8453c, 0xff5c5c, 0xff4b36, 0xff9a3c, 0xff7b3a, 0xff9a72, 0xff5a1a, 0xff5a3c];
   for (const call of [...one.mark, ...two.mark]) assert.ok(!warning.includes(call.tint), 'no enemy warning colour: ' + call.tint.toString(16));
   assert.ok(one.flame.length >= 14 && two.flame.length > one.flame.length, 'II draws more tongues: ' + one.flame.length + ' → ' + two.flame.length);

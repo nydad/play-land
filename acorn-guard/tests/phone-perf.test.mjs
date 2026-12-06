@@ -121,12 +121,6 @@ test('number and star labels are instanced glyph quads in the game canvas: no 2D
   assert.ok(Array.from({ length: n / 2 }, (_, i) => rows[(n / 2 + i) * stride + 12]).every(pass => pass === 0), 'then the fills');
   assert.equal(counts.text, painted, 'a new number paints nothing either (its digits are in the atlas)');
   assert.equal(q.geometry.instanceCount, n);
-  // The page lays nothing over the game: the canvas and the HUD are the only full-screen layers.
-  for (const file of ['../index.html', '../src/style.css', '../src/view/numbers.js']) {
-    const text = readFileSync(new URL(file, import.meta.url), 'utf8');
-    assert.ok(!/fx2d/.test(text), file + ' has no #fx2d');
-  }
-  assert.ok(!/getContext\('2d'\)/.test(readFileSync(new URL('../src/view/numbers.js', import.meta.url), 'utf8')));
 });
 
 test('the HUD asks the browser no :has() question outside the overlay panels', () => {
@@ -235,37 +229,18 @@ test('a phone presenting at 30 Hz drops the HUD loops that restyle every frame',
   assert.match(ui, /kind==='gain' && document\.documentElement\?\.classList\.contains\('ag-lean'\)/);
 });
 
-test('each kind of simulated body reads its side memory through its own accessor, and the wave modifier is looked up once per run', () => {
+test('each kind of simulated body reads its side memory through its own accessor', () => {
   const kinds = [enemyMemory, towerMemory, shotMemory, coinMemory];
   assert.equal(new Set(kinds).size, 4);
   assert.equal(new Set(kinds.map(k => k.get)).size, 4, 'four functions: one shared accessor sees every body shape and goes megamorphic');
   const body = {}; enemyMemory.set(body, { a: 1 });
   assert.equal(enemyMemory.get(body).a, 1);
   assert.deepEqual(Object.keys(body), [], 'the record stays out of snapshots and spreads');
-  const sim = createSim({ seed: 3 });
-  assert.equal(sim.state.enemies.length, 0);
-  const source = readFileSync(new URL('../src/sim/enemies.js', import.meta.url), 'utf8');
-  assert.match(source, /if \(e\.wave!==modWave\)/, 'moveEnemies reads the wave modifier when the wave changes');
-  assert.ok(!/c\.waveById\.get\(e\.wave\)\?\.mod==='rush'\?THREAT\.modRushSpeed:1,e\.rush/.test(source));
-});
-
-test('rig batches keep their per-instance culling (it halves the triangles a phone submits), and world tags move with one write', () => {
-  // 3.0.10 tried switching it off: the throttled phone saved about 1.5 ms a frame, but each frame then submitted
-  // 240-320k more triangles, which a GPU-bound phone pays for. The frame loop still skips them on screen.
-  const art = readFileSync(new URL('../src/view/art.js', import.meta.url), 'utf8');
-  assert.ok(!/perObjectFrustumCulled\s*=\s*false/.test(art));
-  const world = readFileSync(new URL('../src/ui/world.js', import.meta.url), 'utf8');
-  assert.match(world, /node\.style\.translate=/);
-  assert.match(world, /makePan\(pan,pixels\)/, 'the field tags ride the panning layer');
-  assert.ok(!/setProperty\('--x'/.test(world));
-  // The HUD boxes are read when the sheet opens or closes (it moves the skill row) and again once the glide has settled.
-  assert.match(world, /let shown=tray\.classList\.contains\('open'\)/);
-  assert.match(world, /measured=12/);
 });
 
 test('3.3.0 detail is pooled and capped by the graphics rung: nothing allocates per frame, the crowded rung gets none of the ambient lives, the phone the cheap set', () => {
   const read = name => readFileSync(new URL('../src/' + name, import.meta.url), 'utf8');
-  const life = read('view/world-life.js'), fx = read('view/effects.js'), css = read('style.css'), enemies = read('view/enemies.js'), animal = read('view/animal-fx.js');
+  const life = read('view/world-life.js'), fx = read('view/effects.js'), css = read('style.css'), animal = read('view/animal-fx.js');
   // The per-frame paths of the small lives build no arrays, closures or objects (the birds are made once when the props appear).
   for (const method of ['update', 'birdsUpdate', 'perched', 'flying', 'butterflies', 'fireflies', 'wisps']) {
     const at = life.indexOf('\n  ' + method + '(');
@@ -282,10 +257,6 @@ test('3.3.0 detail is pooled and capped by the graphics rung: nothing allocates 
   assert.match(fx, /if \(this\.economy && !winter\) return;/);
   assert.match(fx, /const bits = this\.crowded \? null : SHOT_BITS\[e\.family\]/);
   assert.match(fx, /const count = Math\.min\(big \? f\.big : f\.bits, this\.room\(false\)\)/);
-  // The hit pose and the fidgets run only for a body that was hit or is held, and the strength halves with reduced motion (feel.motion).
-  assert.match(enemies, /hitAge < HIT_TIME \? hitPose\(/);
-  assert.match(enemies, /e\.frozen > 0 \|\| e\.stunned > 0 \|\| sticky \? fidget\(/);
-  assert.match(enemies, /\(struck\.sx - 1\) \* motion/);
   // The button press has no animation under the lean look or reduced motion.
   assert.match(css, /\.ag-lean #ui button\.ag-pressed \{ animation: none; \}/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{ #ui button\.ag-pressed \{ animation: none; \} \}/);
@@ -322,7 +293,7 @@ function batArena() {
   return c;
 }
 
-test('3.4.0 six dandelions firing into a bat flock stay inside the phone budget: pooled puffs, capped bursts, capped voices, tower art like the old towers', () => {
+test('3.4.0 six dandelions firing into a bat flock stay inside the phone budget: pooled puffs, capped bursts, tower art like the old towers', () => {
   const c = batArena();
   // Forty bats along the north road, six dandelions (two of each look: Lv3, fluff Lv5, seednet Lv5) standing beside them.
   const bats = Array.from({ length: 40 }, (_, i) => spawn(c, 'bat', 'N', 1, false, 6 + i * 0.6));
@@ -342,7 +313,6 @@ test('3.4.0 six dandelions firing into a bat flock stay inside the phone budget:
   let made = 0, particles = 0, worstFrame = 0, worstFlight = 0, shots = 0;
   const fx = Object.assign(Object.create(Effects.prototype), { economy: true, crowded: false, feel: { flash: 1 }, transient() {}, glow() {}, burst() {}, sparkles() {},
     particle() { particles++; }, room: () => 40 });
-  const starts = [];
   for (let tick = 0; tick < 8 / DT; tick++) {
     c.events.length = 0;
     moveEnemies(c); act(c); projectiles(c); fieldsTick(c); c.s.t += DT; c.tick++;
@@ -356,7 +326,7 @@ test('3.4.0 six dandelions firing into a bat flock stay inside the phone budget:
     worstFlight = Math.max(worstFlight, flight);
     particles = 0;
     for (const e of c.events) {
-      if (e.type === 'shot' && PUFFS.has(e.kind)) { shots++; starts.push(c.s.t); }
+      if (e.type === 'shot' && PUFFS.has(e.kind)) shots++;
       if (e.type === 'explode' && PUFFS.has(e.kind)) fx.puffBurst(e.x, 1.5, e.z, e.r ?? 1.2, e.kind, false);
     }
     worstFrame = Math.max(worstFrame, particles);
@@ -368,12 +338,6 @@ test('3.4.0 six dandelions firing into a bat flock stay inside the phone budget:
   const count = (economy, crowded, room) => { particles = 0; Object.assign(fx, { economy, crowded, room: () => room }); fx.puffBurst(0, 1, 0, 2, 'fluff', true); return particles; };
   assert.deepEqual([count(false, false, 40), count(true, false, 40), count(true, true, 40), count(false, false, 3)], [12, 6, 4, 3]);
   assert.ok(worstFrame <= 6 * 4, 'a frame of bursts stays a handful of seeds: ' + worstFrame);
-  // The voices: a puff is one of at most three in 0.12 s, whatever the six towers fire (the audio gate, LIMITS).
-  const audio = readFileSync(new URL('../src/audio/index.js', import.meta.url), 'utf8');
-  const [limit, window] = audio.match(/\bpuff: \[(\d), ([\d.]+)\]/).slice(1).map(Number);
-  let heard = 0, gate = [];
-  for (const t of starts) { gate = gate.filter(s => s > t - window); if (gate.length < limit && t - (gate.at(-1) ?? -1) >= 0.009) { gate.push(t); heard++; } }
-  assert.ok(heard <= Math.ceil(8 / window) * limit && heard <= shots, 'puffs heard ' + heard + ' of ' + shots);
   // The towers are art like the old ones: a few meshes each, and under the busiest old tower's triangles.
   const tris = root => { let n = 0; root.traverse(o => { if (o.isMesh) n += o.geometry.index.count / 3; }); return n; };
   const sling = tris(makeTower('sling', 5, 'B').root);

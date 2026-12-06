@@ -1,7 +1,7 @@
 import {CHAPTERS} from '../data/chapters.js';
 import {TOWERS,TOWER_ORDER} from '../data/towers.js';
 import {ENEMIES,tierName} from '../data/enemies.js';
-import {HOWTO,STORY,ENEMY_INTRO,LEADER_RULES,WINTER_BOOK} from '../data/text.js';
+import {HOWTO,STORY,ENEMY_INTRO,LEADER_RULES,TOWER_BOOK,WINTER_BOOK} from '../data/text.js';
 import {PERKS} from '../data/perks.js';
 import {art,button,el,keepTogether,number} from './dom.js';
 import {PACES,checkAdminPassword,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord} from './share.js';
@@ -326,6 +326,8 @@ export function makeScreens(overlay, game, api) {
     for(const family of TOWER_ORDER) {
       const t=TOWERS[family],row=entry(family,t.name,t.role),r=roles(family);
       row.classList.add('ag-tower-entry');
+      // 3.4.0: a family whose work is new to the player (the dandelion, the scarecrow) says a little more (data/text.js TOWER_BOOK).
+      if(TOWER_BOOK[family]) row.append(el('p','ag-book-more',TOWER_BOOK[family]));
       if(r.strong.length || r.weak.length) {
         const chips=el('div','ag-roles');
         chips.append(...roleSpans(r));
@@ -397,7 +399,8 @@ export function makeScreens(overlay, game, api) {
         entry('evolve','수비 카드','카드마다 효과와 지속 시간이 적혀 있어요. 일시정지 메뉴의 내 카드에서 다시 볼 수 있어요.'),
         entry('fever','피버',feverFill+'. '+feverNotice()+'.'),
         entry('crate','보급 슬롯',CRATE.minTime+'~'+CRATE.maxTime+'초마다 보급이 떨어져요. 빛기둥으로 달려가 닿으면 슬롯이 돌아요. 모든 초소 공격력·공격 속도·사거리, 강화 할인, 도토리, 피버가 나오고 대박은 두 배, 잭팟 777은 전부예요. 버프는 이번 판 내내 가고 위쪽 칩에서 볼 수 있어요.'),
-        entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~7로 초소 카드를 고르고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 부르고 Space로 불 통나무, F로 꿀단지를 써요. 응원 나팔은 저절로 울려요. H로 초소 설명을 열고, Tab은 지도, Esc·P는 멈춤이에요.'));
+        // 3.4.0: one number key per family, the two new ones on 8 and 9 (ui/input.js).
+        entry('hero','키보드로 조작해요','WASD·방향키로 걸어요. 1~'+Math.min(9,TOWER_ORDER.length)+'로 초소 카드를 고르고 Q·E로 갈래를 골라요. T로 겨냥하고 X를 꾹 눌러 팔아요. Enter·N으로 부르고 Space로 불 통나무, F로 꿀단지를 써요. 응원 나팔은 저절로 울려요. H로 초소 설명을 열고, Tab은 지도, Esc·P는 멈춤이에요.'));
     } else if(which==='winter') {
       // 3.2.2: the rules the late stages and the winter added, from the data (data/text.js WINTER_BOOK).
       list.append(el('p','ag-tg-note','스테이지 9부터 겨울이 깊어져요. 이 규칙들은 처음 나올 때 알림으로도 알려 줘요.'));

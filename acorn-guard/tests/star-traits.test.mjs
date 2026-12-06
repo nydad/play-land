@@ -69,7 +69,7 @@ test('the fountain trait adds exactly its advertised seconds on top of paid grow
   }
 });
 
-// 3.4.0 the two new families' traits, in plain numbers: 솜털 홀씨 adds 0.3 m of burst per trait star at every level, 날쌘 짚단 divides
+// 3.4.0 the two new families' traits, in plain numbers: 솜털 홀씨 adds 0.3 m of burst per trait star at every level, 오뚝이 divides
 // the seconds a fallen scarecrow lies by (1 + 0.2 per trait star), and the paid growth shortens them further.
 test('fluffRadius widens the puff by 0.3 m a trait star; strawSpeed and growth shorten restraw', () => {
   const c={mods:{all:{}}};

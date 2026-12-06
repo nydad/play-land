@@ -5,7 +5,7 @@ import { expectedDps } from './damage-forecast.js';
 import { stat } from './perks.js';
 import { newId, addMoney, bump, coverage, dist2, walkable, dec, random, reachOf, NOMINAL_REACH, COVERED } from './world.js';
 import { canStar, giveStar, spendCheap, starUps, towerRolls, symbolOf, strengthOf, starPool, starBonus, spinStar } from './luck.js';
-import { starLine } from '../data/text.js';
+import { starLine, wardWords, groundWords } from '../data/text.js';
 import { ABILITIES, AWAKEN_AT, abilityFor, awakenInfo } from '../data/abilities.js';
 import { ENEMIES, platedWeight } from '../data/enemies.js';
 import { enemyHp } from './enemies.js';
@@ -495,6 +495,9 @@ function describe(c,t,b) {
     if (b === m.base) parts.push('길에 깔린 덫 '+c.s.traps.filter(q=>q.owner===t.id).length+'개');
   }
   if (b.melt) parts.push('독 맞은 적이 받는 피해 +'+Math.round(b.melt*100)+'%');
+  // 3.4.0: a scarecrow says what it keeps and when it stands (a fallen one, the seconds left); a seed net how long a bird stays down.
+  if (b.guard) parts.push(...wardWords(b,b === m.base ? t.straw : 0));
+  if (b.ground) parts.push(groundWords(b));
   return { dps,dpsNote:b.beam?'가열 최대':b.bees?'독 최대':t.type==='trap'?'밟을 때':'',utility:parts.join(' · ') };
 }
 function panelDps(c,family,b) {

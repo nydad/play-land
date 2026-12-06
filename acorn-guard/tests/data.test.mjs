@@ -12,6 +12,13 @@ import { CHAPTERS } from '../src/data/chapters.js';
 import { WAVES, fronts, validFrontShare } from '../src/data/waves.js';
 import { PERKS } from '../src/data/perks.js';
 import { ENEMY_INTRO, TIPS } from '../src/data/text.js';
+// 3.4.0 texts-codex: the words of the two new families and of the unlock-all copy.
+import { ENEMY_COUNTERS, LEADER_RULES, STAR_RESULT, TOWER_BOOK, starLine, wardWords, groundWords } from '../src/data/text.js';
+import { SYNERGIES } from '../src/data/synergies.js';
+import { ABILITIES } from '../src/data/abilities.js';
+import { GROUNDED, PERK_RULE } from '../src/data/constants.js';
+import { checkPerks, checkText } from '../tools/validate-data.mjs';
+import { ownedEffects } from '../src/sim/perks.js';
 import { transformCue } from '../src/view/transform-cue.js';
 import { framingMode, clearingFrame, FOV, PITCH } from '../src/view/framing.js';
 import { MAP } from '../src/data/map.js';
@@ -170,6 +177,65 @@ test('the dandelion and the scarecrow join TOWER_ORDER at the end with Korean te
   assert.deepEqual(checkRoles(),[]);
   assert.deepEqual(checkRoles({scarecrow:{...TOWERS.scarecrow,support:'heal'}}),['roles of scarecrow']);
   assert.deepEqual(checkRoles({dandelion:{...TOWERS.dandelion,support:'guard'}}),['roles of dandelion']);
+});
+
+// 3.4.0 texts-codex: every new line a player reads about the dandelion and the scarecrow is Korean without emoji, and the lines that carry
+// a number take it from the data (the seed net's ground time, the re-grounding immunity, the rattle's mark), so tuning never leaves them behind.
+test('the dandelion\'s and the scarecrow\'s words are Korean, emoji-free and built from the numbers',()=>{
+  const korean=text=>typeof text==='string' && /[가-힣]/.test(text) && !/\p{Extended_Pictographic}/u.test(text);
+  const fresh=SYNERGIES.filter(syn=>['drop','ward'].includes(syn.id)), cards=PERKS.filter(p=>['puffWide','strawQuick'].includes(p.id));
+  assert.deepEqual(fresh.map(syn=>[syn.id,syn.name,syn.towers[0]]),[['drop','추락','dandelion'],['ward','허수아비 지킴','scarecrow']]);
+  const lines=[
+    ...['dandelion','scarecrow'].flatMap(family=>{
+      const f=TOWERS[family];
+      return [f.name,f.role,TOWER_BOOK[family],...Object.values(f.branches).flatMap(b=>[b.name,b.desc])];
+    }),
+    ...['fluff','seednet','decoy','chime'].flatMap(id=>[ABILITIES[id].name,...ABILITIES[id].text]),
+    ...fresh.flatMap(syn=>[syn.name,syn.text]), ...cards.flatMap(p=>[p.name,p.desc]),
+    ...TIPS.filter(tip=>/민들레|홀씨|허수아비/.test(tip)), STAR_RESULT.fluffRadius, STAR_RESULT.strawSpeed,
+    starLine({fluffRadius:0.3,strawSpeed:0.2}), LEADER_RULES.briefing(), CHAPTERS[0].intro,
+    ...wardWords(TOWERS.scarecrow.levels[0]), ...wardWords(TOWERS.scarecrow.levels[0],3.2), groundWords(TOWERS.dandelion.branches.B.levels[0]),
+  ];
+  for (const line of lines) assert.ok(korean(line),line);
+  assert.equal(TIPS.filter(tip=>/민들레|홀씨|허수아비/.test(tip)).length,4);
+  // 추락: the seed net's Lv4-Lv5 ground seconds and GROUNDED.immune. 허수아비 지킴: PERK_RULE.markTime and the rattle's lowest and highest mark.
+  const [drop,ward]=fresh.map(syn=>syn.text), grounds=TOWERS.dandelion.branches.B.levels.map(b=>b.ground);
+  assert.ok(drop.includes(grounds[0]+'~'+grounds[1]+'초') && drop.includes(GROUNDED.immune+'초 동안 떨어지지 않아요'),drop);
+  const scarecrow=TOWERS.scarecrow, scares=[...scarecrow.levels,...Object.values(scarecrow.branches).flatMap(b=>b.levels)].map(b=>Math.round(b.scare*100));
+  assert.ok(ward.includes(PERK_RULE.markTime+'초 동안 '+Math.min(...scares)+'~'+Math.max(...scares)+'% 더 아파요'),ward);
+  assert.ok(TOWER_BOOK.scarecrow.includes(PERK_RULE.markTime+'초 동안'));
+  // The tower panel's words read the model's numbers: a standing Lv1 keeps 2 towers within 5.5 m and lies 16 s; a fallen one counts down.
+  const lv1=scarecrow.levels[0];
+  assert.deepEqual(wardWords(lv1),['곁 '+lv1.guard+'m 안의 초소 '+lv1.cover+'곳을 지켜요','쓰러지면 '+lv1.restraw+'초 뒤 일어나요','놀란 적이 받는 피해 +'+Math.round(lv1.scare*100)+'%']);
+  assert.match(wardWords(scarecrow.branches.A.levels[0])[2],/속은 대장이 받는 피해 \+20%/);
+  assert.match(wardWords(scarecrow.branches.B.levels[0])[2],/풍경 6m 안 멈춘 초소를 깨워요/);
+  assert.deepEqual(wardWords(lv1,3.2),['쓰러졌어요 · 4초 뒤 일어나요','수비대장이 곁에 가면 바로 일어나요']);
+  assert.equal(groundWords(TOWERS.dandelion.branches.B.levels[1]),'홀씨에 걸린 새는 2초 동안 땅에 내려와요');
+  // The scarecrow's star trait and its card are told apart (오뚝이 / 빠른 짚단).
+  assert.notEqual(STAR_RESULT.strawSpeed,cards.find(p=>p.id==='strawQuick').name);
+  assert.deepEqual(checkText(),[]);
+});
+
+// 3.4.0 큰 홀씨 / 빠른 짚단: one common card per new family, in the validator's roster; the restraw card is a gain (a mul under 1 on a time).
+test('the dandelion and the scarecrow have a card each, and the restraw card reads as a gain',()=>{
+  const puff=PERKS.find(p=>p.id==='puffWide'), straw=PERKS.find(p=>p.id==='strawQuick');
+  assert.deepEqual([puff.rarity,puff.max,puff.tags,puff.effect],['common',3,['dandelion'],{kind:'towerStat',family:'dandelion',stat:'splash',mul:1.2}]);
+  assert.deepEqual([straw.rarity,straw.max,straw.tags,straw.effect],['common',3,['scarecrow'],{kind:'towerStat',family:'scarecrow',stat:'restraw',mul:0.8}]);
+  assert.deepEqual(checkPerks(),[]);
+  const [wide,quick]=ownedEffects([{id:'puffWide',stacks:2},{id:'strawQuick',stacks:1}],PERKS);
+  assert.equal(wide.summary,'민들레 폭발 반지름 +40%');
+  assert.equal(quick.summary,'허수아비 쓰러져 있는 시간 −20%');
+  assert.ok(!quick.effects[0].down,'a shorter fall is the card\'s gain');
+});
+
+// 3.4.0: the counter the briefing and the resist notice name is the first unlocked family. The dandelion leads on the bat flock and
+// follows on the other flyers; the scarecrow follows every tower-stopping leader's damage answer, never first.
+test('the counters name the dandelion first on bats and add the scarecrow after the damage answer of each stopping leader',()=>{
+  assert.equal(ENEMY_COUNTERS.bat[0],'dandelion');
+  for (const id of ['crow','butterfly','owl','crowking']) assert.ok(ENEMY_COUNTERS[id].includes('dandelion') && ENEMY_COUNTERS[id][0]!=='dandelion',id);
+  const stoppers=['boar','moleking','bear','frostfox','hedgeking','antking','kingbeetle','crowking','owl'];
+  for (const id of stoppers) assert.ok(ENEMY_COUNTERS[id].indexOf('scarecrow')>0 && TOWERS[ENEMY_COUNTERS[id][0]].kind==='attack',id);
+  for (const [id,list] of Object.entries(ENEMY_COUNTERS)) if (!stoppers.includes(id)) assert.ok(!list.includes('scarecrow'),id);
 });
 
 test('S2 covers the south lane and the validator rejects unreachable plots and ineffective Lv1 ranges',()=>{

@@ -17,7 +17,7 @@ export function perkCopy(offer,chapter) {
     {duration:'즉시',desc:'도토리 '+amount+'개를 바로 받아요.'};
 }
 const towerStat={rate:'공격 속도',dmg:'피해',range:'사거리',splash:'폭발 반지름',slow:'느려짐',bees:'벌',chains:'번개 튀는 수',
-  rampSpeed:'빛이 뜨거워지는 빠르기',traps:'덫 수',crit:'치명 확률'};
+  rampSpeed:'빛이 뜨거워지는 빠르기',traps:'덫 수',crit:'치명 확률',restraw:'쓰러져 있는 시간'};
 const heroStat={dmg:'대장 부메랑 피해',magnet:'도토리 당기는 거리',speed:'대장 달리기',auraR:'응원 거리',cheer:'응원 공격 속도',
   ultCharge:'불 통나무가 차는 빠르기',honeyR:'꿀단지 넓이',honeyCd:'꿀단지 대기 시간',rallyT:'나팔 소리 길이',rallyCd:'나팔 대기 시간'};
 const ecoStat={waveBonus:'웨이브 보너스',upgradeCost:'강화 값',coinValue:'도토리 값',goldChance:'황금 도토리 확률',barnDamage:'곳간이 받는 피해'};

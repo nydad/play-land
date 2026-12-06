@@ -36,6 +36,9 @@ export const PERKS = [
   card('common', 'shroomChain', '번개 한 번 더', '버섯 번개가 한 번 더 튀어요.', ['shroom'], tower('shroom', 'chains', { add: 1 })),
   card('common', 'mirrorHeat', '뜨거운 햇살', '거울 빛이 25% 더 빨리 뜨거워져요.', ['mirror'], tower('mirror', 'rampSpeed', { mul: 1.25 })),
   card('common', 'trapStock', '두툼한 낙엽', '낙엽 덫이 길에 하나 더 깔려요.', ['trap'], tower('trap', 'traps', { add: 1 })),
+  // 3.4.0 (owner: "초소 2종류 발굴해봐"): the two new families' own cards. 'restraw' is the seconds a scarecrow lies fallen, so a mul under 1 helps.
+  card('common', 'puffWide', '큰 홀씨', '민들레 홀씨가 20% 더 넓게 터져요.', ['dandelion'], tower('dandelion', 'splash', { mul: 1.2 })),
+  card('common', 'strawQuick', '빠른 짚단', '쓰러진 허수아비가 20% 더 빨리 일어나요.', ['scarecrow'], tower('scarecrow', 'restraw', { mul: 0.8 })),
   card('common', 'allDmg', '수비대 훈련', '모든 초소의 피해가 6% 늘어요.', [], tower('all', 'dmg', { mul: 1.06 })),
   card('common', 'allRange', '높은 망루', '모든 초소가 6% 더 멀리 닿아요.', [], tower('all', 'range', { mul: 1.06 })),
   card('common', 'heroDmg', '대장의 팔심', '대장이 던지는 도토리 부메랑의 피해가 30% 늘어요.', [], hero('dmg', { mul: 1.3 })),

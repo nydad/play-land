@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { FEEL } from './feel.js';
 import { Layers, place } from './instances.js';
-import { mergeAt, sampleRoute } from '../sim/world.js';
+import { mergeAt, sampleRoute, routes as routesOf } from '../sim/world.js';
 import { CHEVRON_RUN } from './roads.js';
 import { HILL } from '../data/constants.js';
 import { BURROW_GROWTH, burrowLevel, levelStage } from '../data/burrows.js';
 import { LEVEL_UP } from '../data/burrow-looks.js';
 import { snowDepth } from '../data/winter.js';
+import { MAP } from '../data/map.js';
+import { CLEARINGS, ENDLESS_MAP } from '../data/endless-forest.js';
+import { ForestView, SHUT } from './forest.js';
 
 const N = 1024,
   PAD = 30;
@@ -147,7 +150,8 @@ function trailDetail() {
 // centre. v2.2: roads merge, so a texel can belong to two roads: `data` keeps the earliest road that reaches it (it
 // opens first), `second` the strongest other one. A stretch that roads share is identical for both, so it stays with
 // the earliest road and is drawn once.
-function lanePixels(routes, x0, z0, w, h) {
+// counts (tests only): a byte per texel, raised once by every road that paints it (no road's own branches are counted twice).
+export function lanePixels(routes, x0, z0, w, h, counts = null) {
   const data = new Uint8Array(N * N * 4), second = new Uint8Array(N * N * 4);
   // One road's own best per texel before it joins the two layers.
   const own = new Uint8Array(N * N * 4), touched = [];
@@ -194,6 +198,7 @@ function lanePixels(routes, x0, z0, w, h) {
         }
     }
     for (const t of touched) {
+      if (counts) counts[t]++;
       const k = t * 4, alpha = own[k + 2], center = own[k + 3];
       const same = layer => layer[k + 2] === alpha && layer[k + 3] === center;
       if (!data[k + 2]) firstWords[t] = words[t];
@@ -203,13 +208,24 @@ function lanePixels(routes, x0, z0, w, h) {
   }
   return [data, second];
 }
-function makeGround(map, routes, store) {
-  const b = map.bounds,
-    x0 = b.minX - PAD,
-    z0 = b.minZ - PAD,
-    w = b.maxX - b.minX + 2 * PAD,
-    h = b.maxZ - b.minZ + 2 * PAD;
-  const reveal = new Float32Array(routes.size + 1);
+// The lane frame: a board's bounds plus PAD. 3.4.0: every board paints on the story map's frame (x -54..55, z -62..42, about 0.105 m a
+// texel): the endless forest's board (12 m further north and south) lies 18 m inside it, so its roads keep the story's texel density and its
+// four story roads are the story's very texels.
+const SOUTH_ROOM = 3;
+export const LANE_FRAME = Object.freeze({ x0: MAP.bounds.minX - PAD, z0: MAP.bounds.minZ - PAD,
+  w: MAP.bounds.maxX - MAP.bounds.minX + 2 * PAD, h: MAP.bounds.maxZ - MAP.bounds.minZ + 2 * PAD });
+// 3.4.0 the reveal: four fronts per lane slot (RGBA of a 256x1 float texture, one texel per slot; the road's `g` runs 0 at its burrow to 1 at the
+// barn door). A slot's pavement shows where g < r (dug from the burrow: the story's one value, `opened`), where g0 < g < g1 (a stretch dug toward the
+// barn on another road's way) and where g > a (kept: the stretch the open roads share). The story writes r and leaves the others at
+// SHUT (forest.js: beyond every g), so its pixels are those of the old uniform array; the texture also spares a shader recompile when a board has
+// more roads.
+function makeGround(map, frame, store) {
+  const { x0, z0, w, h } = frame;
+  const reveal = new Float32Array(256 * 4);
+  for (let i = 0; i < 256; i++) reveal.set([-1, SHUT, SHUT, SHUT], i * 4);
+  const revealTexture = store.own(new THREE.DataTexture(reveal, 256, 1, THREE.RGBAFormat, THREE.FloatType));
+  revealTexture.magFilter = revealTexture.minFilter = THREE.NearestFilter;
+  revealTexture.needsUpdate = true;
   const texture = (pixels) => {
     const mask = store.own(new THREE.DataTexture(pixels, N, N));
     mask.magFilter = mask.minFilter = THREE.LinearFilter;
@@ -218,12 +234,22 @@ function makeGround(map, routes, store) {
     mask.needsUpdate = true;
     return mask;
   };
-  const [mask, mask2] = lanePixels(routes, x0, z0, w, h).map(texture);
-  function restoreMasks() {
+  // A board's lane masks: its routes painted once (3.4.0: each board keeps its own, so a story run after an endless one repaints nothing).
+  const painted = [];
+  function paint(routes) {
     const [first, second] = lanePixels(routes, x0, z0, w, h);
-    mask.image.data = first;
-    mask2.image.data = second;
-    mask.needsUpdate = mask2.needsUpdate = true;
+    const lanes = { routes, mask: texture(first), mask2: texture(second) };
+    painted.push(lanes);
+    return lanes;
+  }
+  function restoreMasks() {
+    for (const lanes of painted) {
+      const [first, second] = lanePixels(lanes.routes, x0, z0, w, h);
+      lanes.mask.image.data = first;
+      lanes.mask2.image.data = second;
+      lanes.mask.needsUpdate = lanes.mask2.needsUpdate = true;
+    }
+    revealTexture.needsUpdate = true;
   }
   const tile = store.own(grass());
   tile.anisotropy = 4;
@@ -233,32 +259,24 @@ function makeGround(map, routes, store) {
   tile.repeat.set((w + 2 * horizon) / 25, (h + 2 * horizon) / 25);
   const mat = store.own(new THREE.MeshStandardMaterial({ map: tile, roughness: 1 }));
   const uniforms = {
-    laneMask: { value: mask },
-    laneMask2: { value: mask2 },
+    laneMask: { value: null },
+    laneMask2: { value: null },
     trailDetail: { value: store.own(trailDetail()) },
-    opened: { value: reveal },
+    reveal: { value: revealTexture },
     chapter: { value: 1 },
+    // 3.4.0 how open each endless clearing's floor is (CLEARINGS order: x 솔숲, y 꽃밭, z 풍차, w 버섯); the story leaves them at 0.
+    clearOpen: { value: new THREE.Vector4(0, 0, 0, 0) },
     snow: { value: 0 },
     breeze: { value: 0 },
     // 3.2.0 the stage's mood (view/mood.js): an icy road, a frosty sheen, a cold grey, a violet dusk; a thawed road. Zero is the ground as it was.
     moodA: { value: new THREE.Vector4(0, 0, 0, 0) },
     moodB: { value: new THREE.Vector2() },
   };
-  const rectCode = map.regions
-    .map(
-      ({ chapter, rect: [x, z, X, Z] }) =>
-        'if(chapter >= ' +
-        chapter.toFixed(1) +
-        ') openLand=max(openLand,smoothstep(-1.3,0.5,min(min(p.x-(' +
-        x.toFixed(2) +
-        '),(' +
-        X.toFixed(2) +
-        ')-p.x),min(p.y-(' +
-        z.toFixed(2) +
-        '),(' +
-        Z.toFixed(2) +
-        ')-p.y))));',
-    )
+  const edge = ([x, z, X, Z]) => 'smoothstep(-1.3,0.5,min(min(p.x-(' + x.toFixed(2) + '),(' + X.toFixed(2) + ')-p.x),min(p.y-(' +
+    z.toFixed(2) + '),(' + Z.toFixed(2) + ')-p.y)))';
+  const rectCode = map.regions.filter(r => r.from == null)
+    .map(({ chapter, rect }) => 'if(chapter >= ' + chapter.toFixed(1) + ') openLand=max(openLand,' + edge(rect) + ');')
+    .concat(CLEARINGS.map(({ rect }, i) => 'openLand=max(openLand,clearOpen.' + 'xyzw'[i] + '*' + edge(rect) + ');'))
     .join('\n');
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -266,9 +284,9 @@ function makeGround(map, routes, store) {
       'varying vec2 vLand;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand=position.xz;');
     shader.fragmentShader =
-      'varying vec2 vLand; uniform sampler2D laneMask,laneMask2,trailDetail; uniform float opened[' +
-      reveal.length +
-      ']; uniform float chapter,snow,breeze; uniform vec4 moodA; uniform vec2 moodB;\n' +
+      'varying vec2 vLand; uniform sampler2D laneMask,laneMask2,trailDetail,reveal; uniform float chapter,snow,breeze; uniform vec4 moodA,clearOpen; uniform vec2 moodB;\n' +
+      'float shown(int slot,float g){vec4 f=texelFetch(reveal,ivec2(slot,0),0);' +
+      'return max(max(smoothstep(-.016,.0,f.r-g),smoothstep(-.016,.0,g-f.a)),smoothstep(-.016,.0,g-f.g)*smoothstep(-.016,.0,f.b-g));}\n' +
       shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
@@ -278,7 +296,7 @@ function makeGround(map, routes, store) {
       vec4 lane=texture2D(laneMask,laneUV), lane2=texture2D(laneMask2,laneUV);
       ivec2 texel=ivec2(clamp(laneUV,0.,.999999)*${N}.);
       int slot=int(texelFetch(laneMask,texel,0).r*255.+.5), slot2=int(texelFetch(laneMask2,texel,0).r*255.+.5);
-      float road1=lane.b*smoothstep(-.016,.0,opened[slot]-lane.g), road2=lane2.b*smoothstep(-.016,.0,opened[slot2]-lane2.g);
+      float road1=lane.b*shown(slot,lane.g), road2=lane2.b*shown(slot2,lane2.g);
       float road=max(road1,road2);
       if(road2>road1) lane=lane2;
       vec3 turf=diffuseColor.rgb;
@@ -309,7 +327,18 @@ function makeGround(map, routes, store) {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   mesh.renderOrder = 1;
-  return { mesh, reveal, uniforms, restoreMasks };
+  // The slot's four fronts (see SHUT): r dug from the burrow, [g0, g1] dug toward the barn, a kept beyond.
+  function front(slot, r, g0 = SHUT, g1 = SHUT, a = SHUT) {
+    const i = slot * 4;
+    if (reveal[i] === r && reveal[i + 1] === g0 && reveal[i + 2] === g1 && reveal[i + 3] === a) return;
+    reveal[i] = r; reveal[i + 1] = g0; reveal[i + 2] = g1; reveal[i + 3] = a;
+    revealTexture.needsUpdate = true;
+  }
+  function use(lanes) {
+    uniforms.laneMask.value = lanes.mask;
+    uniforms.laneMask2.value = lanes.mask2;
+  }
+  return { mesh, reveal, revealTexture, front, uniforms, paint, use, restoreMasks };
 }
 const big = /maple|pine|hut|barricade|windmill|bigMushroom|stage/i;
 // Low ridges support an irregular treeline beyond the fence. Batch by side so
@@ -377,79 +406,75 @@ function forestHorizon(scene, b, store, scenery) {
   scene.add(...meshes);
   return meshes;
 }
+// The overview's whole treeline: the four strips use the same shapes and material, so their static instance streams are concatenated once
+// per shape. Returns the board's 24 meshes (16 strips, 4 whole) and the four strips' boxes (cullHorizon).
+function horizonSet(scene, bounds, store, scenery) {
+  const horizon = forestHorizon(scene, bounds, store, scenery), boxes = [];
+  for (let i = 0; i < horizon.length; i += 4) {
+    const box = new THREE.Box3();
+    for (let j = i; j < i + 4; j++) {
+      horizon[j].computeBoundingBox();
+      box.union(horizon[j].boundingBox);
+    }
+    boxes.push(box);
+  }
+  for (let shape=0; shape<4; shape++) {
+    const strips=horizon.filter((_,i)=>i<16 && i%4===shape);
+    const whole=new THREE.InstancedMesh(strips[0].geometry,strips[0].material,
+      strips.reduce((n,m)=>n+m.count,0));
+    whole.setColorAt(0,new THREE.Color());
+    let at=0;
+    for (const m of strips) {
+      if (!m.count) continue;
+      whole.instanceMatrix.array.set(m.instanceMatrix.array.subarray(0,m.count*16),at*16);
+      whole.instanceColor.array.set(m.instanceColor.array.subarray(0,m.count*3),at*3);
+      at+=m.count;
+    }
+    whole.visible=false;
+    scene.add(whole);
+    horizon.push(whole);
+  }
+  return { horizon, boxes };
+}
 export class Terrain {
   constructor(scene, map, routes, assets, batches, fx, scenery) {
     this.scene = scene;
-    this.map = map;
-    this.routes = routes;
     this.assets = assets;
     this.batches = batches;
     this.fx = fx;
+    this.scenery = scenery;
     this.layers = new Layers(scene);
     this.props = [];
     this.templates = new Map();
     this.opening = new Set();
     // The snow depth written to the ground last frame (view/mood.js thins it on a thawed road).
     this.snow = 0;
-    // v2.1: the high-ground plots, whose mounds raise whatever stands on them (Terrain.height).
+    // v2.1: the high-ground plots, whose mounds raise whatever stands on them (Terrain.height). 3.4.0: the endless board's new sites are all low.
     this.hills = map.plots.filter(p => p.high);
-    this.ground = makeGround(map, routes, this.layers);
+    this.ground = makeGround(map, LANE_FRAME, this.layers);
     scene.add(this.ground.mesh);
-    this.horizon = forestHorizon(scene, map.bounds, this.layers, scenery);
-    this.horizonBounds = [];
-    for (let i = 0; i < this.horizon.length; i += 4) {
-      const box = new THREE.Box3();
-      for (let j = i; j < i + 4; j++) {
-        this.horizon[j].computeBoundingBox();
-        box.union(this.horizon[j].boundingBox);
-      }
-      this.horizonBounds.push(box);
-    }
-    // Overview sees the whole forest. The four strips use the same shapes and
-    // material, so concatenate their static instance streams once per shape.
-    for (let shape=0; shape<4; shape++) {
-      const strips=this.horizon.filter((_,i)=>i<16 && i%4===shape);
-      const whole=new THREE.InstancedMesh(strips[0].geometry,strips[0].material,
-        strips.reduce((n,m)=>n+m.count,0));
-      whole.setColorAt(0,new THREE.Color());
-      let at=0;
-      for (const m of strips) {
-        if (!m.count) continue;
-        whole.instanceMatrix.array.set(m.instanceMatrix.array.subarray(0,m.count*16),at*16);
-        whole.instanceColor.array.set(m.instanceColor.array.subarray(0,m.count*3),at*3);
-        at+=m.count;
-      }
-      whole.visible=false;
-      scene.add(whole);
-      this.horizon.push(whole);
-    }
     this.outerCasters = new Set();
     this.sample = {};
+    this.barn = map.barn;
+    // 3.4.0 boards (the owner: "끝없는 숲모드에서 맵 모양이 바뀌었으면해 길도 늘어나고"): each map the view shows gets its own routes, lane
+    // masks, treeline and burrows, built the first time it is used (useMap, under the loading cover) and kept, so story to story, endless to
+    // endless and back reuse them. The first board's ground and treeline are made before the shared props and its burrows after them, the
+    // order 3.3.0 made them in.
+    this.boards = new Map();
+    this.board = null;
+    this.forest = null;
+    const first = this.boardOf(map, routes, false);
+    // 3.4.0: a version that moves whenever the props shown or where they stand change (a board swap, a forest change): world-life re-picks
+    // its perches on it.
+    this.version = 0;
+    // The props every board shares: the story's decor and gate barricades (the endless board's decor is the story's, ENDLESS_MAP spreads MAP).
     let i = 0;
     for (const d of map.decor) this.prop(d, d.variant ?? (batches.portable ? 0 : i++ % 3));
     this.lanterns = this.props.filter(p => p.d.kind === 'lantern');
     for (const d of map.barricades)
       this.prop({ kind: 'barricade', until: d.chapter, x: d.x, z: d.z, yaw: d.yaw, sx: d.len / 6 });
-    for (const mouth of map.burrows) {
-      // The model's dark opening is 0.455 local metres forward of its origin.
-      const dx=Math.sin(mouth.yaw), dz=Math.cos(mouth.yaw), scale=mouth.s ?? 1;
-      const stage=BURROW_GROWTH.stage[mouth.pathId];
-      this.prop({...mouth, kind:'burrow', chapter:routes.get(mouth.pathId).chapter, until:stage,
-        x:mouth.x-dx*0.455*scale, z:mouth.z-dz*0.455*scale});
-      if (!stage) continue;
-      // Levels 2-5 (burrow-looks.js): twin mounds that each replace the ones before at their stage, and a middle piece (world yaw 0:
-      // it faces the camera) between them from level 3. The middle stands on the seam, 1.25 m behind the opening.
-      for (let level=2;level<=5;level++) {
-        const chapter=level===2 ? stage : levelStage(level), until=level<5 ? levelStage(level+1) : undefined, s=scale*1.18;
-        for (const sign of [-1,1]) {
-          const side=sign*BURROW_GROWTH.laneOffset;
-          this.prop({...mouth, kind:level===2 ? 'grownBurrow' : 'grownBurrow'+level, level, chapter, until, s, sx:0.72,
-            x:mouth.x+dz*side-dx*0.455*s, z:mouth.z-dx*side-dz*0.455*s});
-        }
-        const middle=level===3 ? 'burrowSkull' : level===4 ? 'burrowFlag'+mouth.pathId : level===5 ? 'burrowTotem' : null;
-        if (middle) this.prop({...mouth, kind:middle, level, chapter, until, yaw:0, s:1, x:mouth.x-dx*1.25, z:mouth.z-dz*1.25});
-      }
-    }
+    this.shared = this.props;
+    this.useMap(first.map);
     const arrow = new THREE.Shape();
     arrow.moveTo(-0.3, -0.19);
     arrow.lineTo(0, 0.1);
@@ -490,7 +515,75 @@ export class Terrain {
     };
     this.dash = this.layers.layer('dash', dashGeo, this.dashMat, 80, [['aDash', 1]]);
   }
-  prop(d, v = 0) {
+  // A board: its routes (slots painted into its own lane masks), treeline, and the props only it shows (the story's burrows; the endless
+  // forest's pool, gates, band trees and clearing decor: view/forest.js).
+  boardOf(map, routes, furnish = true) {
+    let board = this.boards.get(map);
+    if (!board) {
+      routes ??= routesOf(map);
+      // 3.4.0: the endless forest's southern burrows open 1.5 m from its edge (the story's sit 4 m in), and the camera looks north over that
+      // edge, so its treeline stands SOUTH_ROOM further out: a burrow and the animals leaving it stay in sight.
+      const bounds = map === ENDLESS_MAP ? { ...map.bounds, maxZ: map.bounds.maxZ + SOUTH_ROOM } : map.bounds;
+      const { horizon, boxes } = horizonSet(this.scene, bounds, this.layers, this.scenery);
+      board = { map, routes, lanes: this.ground.paint(routes), horizon, horizonBounds: boxes, props: null, forest: null };
+      for (const mesh of horizon) mesh.visible = false;
+      this.boards.set(map, board);
+    }
+    if (furnish && !board.props) {
+      board.props = [];
+      if (map === ENDLESS_MAP) board.forest = new ForestView(this, board);
+      else for (const mouth of map.burrows) this.storyBurrow(mouth, board.routes, board.props);
+    }
+    return board;
+  }
+  storyBurrow(mouth, routes, list) {
+    // The model's dark opening is 0.455 local metres forward of its origin.
+    const dx=Math.sin(mouth.yaw), dz=Math.cos(mouth.yaw), scale=mouth.s ?? 1;
+    const stage=BURROW_GROWTH.stage[mouth.pathId];
+    this.prop({...mouth, kind:'burrow', chapter:routes.get(mouth.pathId).chapter, until:stage,
+      x:mouth.x-dx*0.455*scale, z:mouth.z-dz*0.455*scale}, 0, list);
+    if (!stage) return;
+    // Levels 2-5 (burrow-looks.js): twin mounds that each replace the ones before at their stage, and a middle piece (world yaw 0:
+    // it faces the camera) between them from level 3. The middle stands on the seam, 1.25 m behind the opening.
+    for (let level=2;level<=5;level++) {
+      const chapter=level===2 ? stage : levelStage(level), until=level<5 ? levelStage(level+1) : undefined, s=scale*1.18;
+      for (const sign of [-1,1]) {
+        const side=sign*BURROW_GROWTH.laneOffset;
+        this.prop({...mouth, kind:level===2 ? 'grownBurrow' : 'grownBurrow'+level, level, chapter, until, s, sx:0.72,
+          x:mouth.x+dz*side-dx*0.455*s, z:mouth.z-dx*side-dz*0.455*s}, 0, list);
+      }
+      // 3.4.0: the flag names its road after a colon (props.js reads the id whole: NE is not E).
+      const middle=level===3 ? 'burrowSkull' : level===4 ? 'burrowFlag:'+mouth.pathId : level===5 ? 'burrowTotem' : null;
+      if (middle) this.prop({...mouth, kind:middle, level, chapter, until, yaw:0, s:1, x:mouth.x-dx*1.25, z:mouth.z-dz*1.25}, 0, list);
+    }
+  }
+  // Show `map`'s board (built on first use: about a third of a second of lane painting on a phone, so the caller holds the loading cover).
+  // Returns whether the board changed. The other parts read `routes`, `map` and `props` from here, so they follow.
+  useMap(map, routes) {
+    const next = this.boardOf(map, routes);
+    if (this.board === next) return false;
+    if (this.board) {
+      for (const mesh of this.board.horizon) mesh.visible = false;
+      for (const p of this.board.props) this.place(p, false);
+    }
+    this.board = next;
+    this.map = map;
+    this.routes = next.routes;
+    this.forest = next.forest;
+    this.ground.use(next.lanes);
+    this.horizon = next.horizon;
+    this.horizonBounds = next.horizonBounds;
+    this.horizon.forEach((mesh, i) => { mesh.visible = i < 16; });
+    this.props = [...this.shared, ...next.props];
+    this.opening.clear();
+    this.version++;
+    return true;
+  }
+  // 3.4.0: is (x, z) in a clearing of the endless forest that is still shut (world-life keeps its birds and critters out)? Never on a story board.
+  closedAt(x, z) {
+    return this.forest ? this.forest.closedAt(x, z) : false;
+  }
+  prop(d, v = 0, list = this.props) {
     const key = d.kind + '/' + v;
     let rig;
     if (d.kind === 'windmill') rig = this.assets.rig('makeProp', d.kind, v);
@@ -508,12 +601,14 @@ export class Terrain {
     root.rotation.y = d.yaw || 0;
     root.scale.set((d.sx ?? 1) * scale, scale, scale);
     // Keep the near trees' contact shadows; group the outer forest separately on both draw backends.
-    const outer = /^(maple|pine)/.test(d.kind) && Math.hypot(d.x - this.map.barn.x, d.z - this.map.barn.z) > 20;
+    const outer = /^(maple|pine)/.test(d.kind) && Math.hypot(d.x - this.barn.x, d.z - this.barn.z) > 20;
     const record = this.batches.attach(rig, 'prop/' + key + (outer ? '/outer' : ''), big.test(d.kind));
     if (outer) {
       for (const slot of record.draws ?? record.nodes) if (slot.mesh.castShadow) this.outerCasters.add(record.fixed ? slot : slot.mesh);
     }
-    this.props.push({ d, record, scale: root.scale.clone(), gone: 0 });
+    const p = { d, record, scale: root.scale.clone(), gone: 0 };
+    list.push(p);
+    return p;
   }
   cullHorizon(frustum, overview) {
     const whole=overview && this.horizonBounds.every(box=>frustum.intersectsBox(box));
@@ -531,17 +626,22 @@ export class Terrain {
   reset(s) {
     this.opening.clear();
     this.chapter = s.mode === 'endless' ? 5 : s.chapter;
-    for (const route of this.routes.values())
-      this.ground.reveal[route.slot] = s.openPaths.includes(route.id) ? 1.02 : -1;
+    // 3.4.0: the endless forest sets its own fronts and props (the layout of its wave, at once); the story's roads are open or shut.
+    if (!this.forest) for (const route of this.routes.values())
+      this.ground.front(route.slot, s.openPaths.includes(route.id) ? SHUT : -1);
     for (const p of this.props) {
+      if (p.d.forest) continue;
       const root = p.record.rig.root;
       const chapter = p.d.pathId ? s.chapter : this.chapter;
       root.visible = (p.d.chapter ?? 1) <= chapter && (!p.d.until || p.d.until > chapter);
       root.scale.copy(p.scale);
       p.gone = 0;
       p.born = 0;
+      p.wait = p.sink = 0;
+      root.position.y = 0;
       this.batches.sync(p.record);
     }
+    this.forest?.reset(s);
     this.layers.clear();
   }
   // 3.1.4: the moment a burrow levels up. The new mounds and the middle piece grow in with a little overshoot (`paths`: the
@@ -574,7 +674,7 @@ export class Terrain {
       const route = this.routes.get(id);
       if (route) {
         this.opening.add(route);
-        this.ground.reveal[route.slot] = -0.016;
+        this.ground.front(route.slot, -0.016);
       }
     }
     this.age = 0;
@@ -595,6 +695,33 @@ export class Terrain {
         );
         if (k) this.fx.burst('leaf', p.d.x, 0.7, p.d.z, 9, 0xe59232, 3);
       }
+  }
+  // 3.4.0: start a prop's way in or out: 'born' grows it in (easeOutBack, 0.7 s), 'gone' shrinks it away (0.48 s), 'sink' lowers it into
+  // the ground (1.5 s); `wait` s first when given. A prop already where it is going is left alone.
+  animate(p, how, wait = 0) {
+    const root = p.record.rig.root;
+    p.wait = 0;
+    if (wait > 0) { p.wait = wait; p.then = how; return; }
+    p.born = p.gone = p.sink = 0;
+    root.position.y = 0;
+    if (how === 'born') {
+      p.born = 0.001;
+      root.visible = true;
+      root.scale.copy(p.scale).multiplyScalar(0.001);
+    } else if (root.visible) {
+      if (how === 'sink') p.sink = 0.001;
+      else p.gone = 0.001;
+    }
+    this.batches.sync(p.record);
+  }
+  // ... or put it there at once.
+  place(p, visible) {
+    const root = p.record.rig.root;
+    p.wait = p.born = p.gone = p.sink = 0;
+    root.visible = visible;
+    root.position.y = 0;
+    root.scale.copy(p.scale);
+    this.batches.sync(p.record);
   }
   height(x, z) {
     // v2.1 high ground: an open hill plot's mound (flat top HILL.top, easing down to the field at its foot), so
@@ -619,32 +746,11 @@ export class Terrain {
     if (this.opening.size) {
       this.age += dt;
       const k = s.phase === 'chapterIntro' ? Math.min(1, this.age / FEEL.revealTime) : 1;
-      for (const r of this.opening) this.ground.reveal[r.slot] = k * 1.04 - 0.016;
+      for (const r of this.opening) this.ground.front(r.slot, k * 1.04 - 0.016);
       if (k === 1) this.opening.clear();
     }
-    for (const p of this.props) {
-      const rig = p.record.rig;
-      if (p.born) {
-        // easeOutBack: 0 to 1 over 0.7 s, overshooting by about a tenth.
-        p.born += dt;
-        const k = Math.min(1, p.born / 0.7), e = 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
-        rig.root.scale.copy(p.scale).multiplyScalar(Math.max(0.001, e));
-        if (k === 1) p.born = 0;
-        this.batches.sync(p.record);
-      } else if (p.gone) {
-        p.gone += dt;
-        const k = Math.min(1, p.gone / 0.48);
-        rig.root.scale.copy(p.scale).multiplyScalar(Math.max(0.001, 1 - k * k));
-        if (k === 1) {
-          p.gone = 0;
-          rig.root.visible = false;
-        }
-        this.batches.sync(p.record);
-      } else if (rig.update && rig.root.visible) {
-        rig.update(dt);
-        this.batches.sync(p.record);
-      }
-    }
+    this.forest?.update(s, dt, t);
+    this.stepProps(dt);
     this.arrowMat.opacity = 0.74 * this.guide;
     const preview =
       s.phase === 'countdown' || s.phase === 'build' || (s.wave.nextIn != null && s.wave.nextIn <= 2);
@@ -676,6 +782,53 @@ export class Terrain {
       }
     }
     this.layers.flush();
+  }
+  // The props' own motion this frame: growing in, shrinking away, sinking (3.4.0), and the rigs that move (the windmill).
+  stepProps(dt) {
+    for (const p of this.props) {
+      const rig = p.record.rig;
+      // 3.4.0 the endless forest's props wait their turn (`wait` s, then `then`: grow in, shrink away or sink), and band trees sink into
+      // the ground as their clearing opens (1.5 s).
+      if (p.wait) {
+        p.wait = Math.max(0, p.wait - dt);
+        if (!p.wait) this.animate(p, p.then);
+        continue;
+      }
+      if (p.sink) {
+        p.sink += dt;
+        const k = Math.min(1, p.sink / 1.5);
+        rig.root.position.y = -2.6 * k * k;
+        rig.root.scale.copy(p.scale).multiplyScalar(Math.max(0.001, 1 - 0.45 * k));
+        if (k === 1) {
+          p.sink = 0;
+          rig.root.visible = false;
+          rig.root.position.y = 0;
+          rig.root.scale.copy(p.scale);
+        }
+        this.batches.sync(p.record);
+        continue;
+      }
+      if (p.born) {
+        // easeOutBack: 0 to 1 over 0.7 s, overshooting by about a tenth.
+        p.born += dt;
+        const k = Math.min(1, p.born / 0.7), e = 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
+        rig.root.scale.copy(p.scale).multiplyScalar(Math.max(0.001, e));
+        if (k === 1) p.born = 0;
+        this.batches.sync(p.record);
+      } else if (p.gone) {
+        p.gone += dt;
+        const k = Math.min(1, p.gone / 0.48);
+        rig.root.scale.copy(p.scale).multiplyScalar(Math.max(0.001, 1 - k * k));
+        if (k === 1) {
+          p.gone = 0;
+          rig.root.visible = false;
+        }
+        this.batches.sync(p.record);
+      } else if (rig.update && rig.root.visible) {
+        rig.update(dt);
+        this.batches.sync(p.record);
+      }
+    }
   }
   festival(t) {
     const { barn } = this.map;

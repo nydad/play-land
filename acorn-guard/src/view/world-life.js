@@ -51,14 +51,17 @@ export class WorldLife {
   // Pick the perches once the props are placed (and again when more of them are, as the stages open): every prop of a perching kind is a
   // candidate, a hashed share of them is taken (by their order, so the same map always gets the same birds), the spots far from the lanes first.
   pick() {
-    const props = this.terrain.props, { minX, maxX, minZ, maxZ } = this.terrain.map.bounds;
+    const terrain = this.terrain, props = terrain.props, { minX, maxX, minZ, maxZ } = terrain.map.bounds, forest = terrain.forest;
     this.props = props.length;
+    this.version = terrain.version;
     const keep = new Map(this.birds.map(b => [b.key, b]));
     this.birds.length = 0;
     // Candidates inside the play field, tried in a hashed order and kept when no bird already perches within 8 m.
     const order = [];
     for (let i = 0; i < props.length; i++) {
       const d = props[i].d;
+      // 3.4.0: on the endless forest a bird keeps to the props standing now, out of a clearing still shut (its band forest).
+      if (forest && (!props[i].record.rig.root.visible || forest.closedAt(d.x, d.z))) continue;
       if (PERCH[d.kind] !== undefined && d.x > minX + 3 && d.x < maxX - 3 && d.z > minZ + 3 && d.z < maxZ - 3) order.push(i);
     }
     order.sort((p, q) => hash(p * 7 + 3) - hash(q * 7 + 3) || p - q);
@@ -96,7 +99,8 @@ export class WorldLife {
     const dt = this.last < 0 ? 0 : Math.min(0.1, Math.max(0, t - this.last));
     this.last = t;
     const rung = this.rung(), calm = motion < 1, winter = snowing(s);
-    if (this.props !== this.terrain.props.length) this.pick();
+    // 3.4.0: and again when the board or the forest's layout changed (terrain.version).
+    if (this.props !== this.terrain.props.length || (this.terrain.forest && this.version !== this.terrain.version)) this.pick();
     const day = 1 - Math.max(m.lamp ?? 0, 0.8 * (m.dusk ?? 0)), night = Math.max(m.lamp ?? 0, winter ? 0 : 0.7 * (m.dusk ?? 0));
     this.birdsUpdate(dt, t, focus, hero, bodies, rung, calm);
     if (!winter && day > 0.2) this.butterflies(t, focus, rung, calm, smooth(0.2, 0.55, day));
@@ -165,6 +169,8 @@ export class WorldLife {
       // A slow wander round a point fixed in the world (wrapped about the camera's focus so there are always some in sight).
       const x = focus.x + wrap(i * 9.17 + 3.1 * Math.sin(t * 0.21 + i * 1.9) + 1.3 * Math.sin(t * 0.63 + i) - focus.x, 24);
       const z = focus.z + wrap(i * 5.43 + 2.7 * Math.cos(t * 0.17 + i * 2.3) + 1.1 * Math.cos(t * 0.71 + i * 3) - focus.z, 20);
+      // 3.4.0: none over a clearing still shut (the band forest of the endless forest).
+      if (this.terrain.closedAt?.(x, z)) continue;
       const y = 0.75 + 0.55 * Math.sin(t * 0.9 + i * 1.7) + 0.12 * Math.sin(t * 5 + i);
       const heading = t * 0.21 + i * 1.9 + Math.PI / 2, wing = 0.75 * Math.sin(t * (17 + i % 3) + i * 4) + 0.35;
       const size = 0.105 * fade, color = BUTTERFLY[i % BUTTERFLY.length];
@@ -181,6 +187,7 @@ export class WorldLife {
     for (let i = 0; i < max; i++) {
       const x = focus.x + wrap(i * 7.31 + 2.3 * Math.sin(t * 0.31 + i * 1.7) + 1.7 * Math.sin(t * 0.53 + i) - focus.x, 22);
       const z = focus.z + wrap(i * 4.77 + 2.1 * Math.cos(t * 0.27 + i * 2.2) + 1.4 * Math.cos(t * 0.49 + i * 3) - focus.z, 18);
+      if (this.terrain.closedAt?.(x, z)) continue;
       const y = 0.45 + 0.5 * (0.5 + 0.5 * Math.sin(t * 0.4 + i * 2.1)) + 0.1 * Math.sin(t * 1.9 + i);
       // They blink: lit in a soft pulse, dark between.
       const pulse = Math.max(0, Math.sin(t * 2.4 + i * 1.9)) ** 2;

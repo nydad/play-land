@@ -3,6 +3,8 @@ import { Layers, place } from './instances.js';
 import { windMaterial } from './wind.js';
 import { snowing } from './weather.js';
 import { WorldLife } from './world-life.js';
+import { MAP } from '../data/map.js';
+import { CLEARINGS, ENDLESS_MAP, clearingAt, plotFrom } from '../data/endless-forest.js';
 
 const TAU = 2*Math.PI;
 const leaves = [0xf6ac26,0xd64423,0xffcf56,0xd96a26];
@@ -11,7 +13,33 @@ const goldLeaves = [0xffd23a,0xf6b823,0xffe27a,0xf0c24a];
 const barePalette = [0x8f6f4a,0xa8825a,0x7a6244,0xb89466];
 const wrap = (v, width) => v - width * Math.floor(v / width + 0.5);
 
-function meadow(scene, map, store, clock) {
+// The clumps a seed sows over a rectangle, [x, z, size, yaw] for each sample `keep` takes. The draws are 3.3.0's meadow's, so the story's seed
+// over the story bounds sows the same clumps in the same order.
+function sow(seed, {minX,minZ,maxX,maxZ}, keep) {
+  const samples = Math.ceil((maxX-minX)*(maxZ-minZ)*0.65), out = [];
+  const random = () => ((seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  for (let i=0;i<samples;i++) {
+    const x=minX+(maxX-minX)*random(), z=minZ+(maxZ-minZ)*random();
+    if (!keep(x,z)) continue;
+    const size=.65+random()*.65;
+    out.push([x,z,size,random()*TAU]);
+  }
+  return out;
+}
+const onLane = (path, x, z) => {
+  if (path.air) return false;
+  for (let j=1;j<path.points.length;j++) {
+    const [ax,az]=path.points[j-1], [bx,bz]=path.points[j];
+    const dx=bx-ax,dz=bz-az;
+    const u=THREE.MathUtils.clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1);
+    if ((x-ax-u*dx)**2+(z-az-u*dz)**2<1.65**2) return true;
+  }
+  return false;
+};
+const nearPlot = (p, x, z) => Math.hypot(x-p.x,z-p.z)<1.3 || Math.hypot(x-p.pad[0],z-p.pad[1])<1.05;
+const blocked = (map, x, z) => Math.hypot(x-map.barn.x,z-map.barn.z)<map.barn.r+.35 || map.plots.some(p => nearPlot(p,x,z));
+
+function clumps(scene, store, clock, list) {
   // A clump has a green foot and sunlit blade tips. All clumps share one draw
   // and static instance matrices; only the wind uniform changes while playing.
   const vertices = [], colors = [];
@@ -26,35 +54,59 @@ function meadow(scene, map, store, clock) {
   const material = store.own(windMaterial(new THREE.MeshBasicMaterial({
     vertexColors:true, side:THREE.DoubleSide,transparent:true,opacity:.88,depthWrite:false,
   }),clock,true));
-  const {minX,minZ,maxX,maxZ} = map.bounds;
-  const samples = Math.ceil((maxX-minX)*(maxZ-minZ)*0.65);
-  const mesh = new THREE.InstancedMesh(geo,material,samples);
-  let seed = 625300, count = 0;
-  const random = () => ((seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-  for (let i=0;i<samples;i++) {
-    const x=minX+(maxX-minX)*random(), z=minZ+(maxZ-minZ)*random();
-    if (Math.hypot(x-map.barn.x,z-map.barn.z)<map.barn.r+.35 ||
-        map.plots.some(p => Math.hypot(x-p.x,z-p.z)<1.3 || Math.hypot(x-p.pad[0],z-p.pad[1])<1.05)) continue;
-    let lane=false;
-    for (const path of map.paths) {
-      if (path.air) continue;
-      for (let j=1;j<path.points.length;j++) {
-        const [ax,az]=path.points[j-1], [bx,bz]=path.points[j];
-        const dx=bx-ax,dz=bz-az;
-        const u=THREE.MathUtils.clamp(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1);
-        if ((x-ax-u*dx)**2+(z-az-u*dz)**2<1.65**2) {lane=true;break;}
-      }
-      if (lane) break;
-    }
-    if (lane) continue;
-    const size=.65+random()*.65;
-    mesh.setMatrixAt(count++,place(x,.014,z,size,size,size,random()*TAU));
-  }
-  mesh.count=count;
+  const mesh = new THREE.InstancedMesh(geo,material,Math.max(1,list.length));
+  list.forEach(([x,z,size,yaw],i) => mesh.setMatrixAt(i,place(x,.014,z,size,size,size,yaw)));
+  mesh.count=list.length;
   mesh.renderOrder=-1;
   scene.add(mesh);
   return mesh;
 }
+
+export function meadow(scene, map, store, clock) {
+  return clumps(scene,store,clock,sow(625300,map.bounds,(x,z) => !blocked(map,x,z) && !map.paths.some(path => onLane(path,x,z))));
+}
+
+// 3.4.0 the endless forest's meadow ("끝없는 숲모드에서 맵 모양이 바뀌었으면해 길도 늘어나고"): its roads come and go, so its grass does too.
+// On story ground it is the story meadow clump for clump and in the same order (wave 1 looks as 3.3.0 did), plus clumps on the story roads' own
+// lanes (a spur a burrow left turns to grass like the rest); each clearing sows its own. A clump shows while none of the forest roads it stands
+// on is on the ground (open, or still closing), while no new plot beside it is open, and once its clearing has opened; the instance matrices are
+// recompacted when that changes (a few thousand copies at a change, under the dig's dust), visible clumps first in sowing order.
+export function forestMeadow(scene, map, store, clock) {
+  const story = (x,z) => !blocked(MAP,x,z);
+  const list = [
+    ...sow(625300,MAP.bounds,(x,z) => story(x,z) && !MAP.paths.some(path => onLane(path,x,z))),
+    ...sow(0x6ead0,MAP.bounds,(x,z) => story(x,z) && MAP.paths.some(path => onLane(path,x,z))),
+  ];
+  const fromClearing = list.length;
+  CLEARINGS.forEach((c,i) => {
+    const [x0,z0,x1,z1] = c.rect;
+    for (const clump of sow(0x6ead1+i,{minX:x0,minZ:z0,maxX:x1,maxZ:z1},(x,z) => clearingAt(x,z) === c && !blocked(ENDLESS_MAP,x,z))) list.push(clump);
+  });
+  const mesh = clumps(scene,store,clock,list), all = mesh.instanceMatrix.array.slice();
+  const roads = new Int32Array(list.length), from = new Float64Array(list.length), clearing = new Int8Array(list.length).fill(-1);
+  const index = new Map(ENDLESS_MAP.paths.map((p,i) => [p.id,i]));
+  const fresh = ENDLESS_MAP.plots.filter(p => !MAP.plots.includes(p));
+  list.forEach(([x,z],i) => {
+    ENDLESS_MAP.paths.forEach((path,j) => { if (onLane(path,x,z)) roads[i] |= 1 << j; });
+    from[i] = Math.min(Infinity,...fresh.filter(p => nearPlot(p,x,z)).map(plotFrom));
+    if (i >= fromClearing) clearing[i] = CLEARINGS.indexOf(clearingAt(x,z));
+  });
+  mesh.userData.show = forest => {
+    let paved = 0, n = 0;
+    for (const id of forest.paved) paved |= 1 << index.get(id);
+    const k = forest.k ?? 1, open = forest.clearOpen, array = mesh.instanceMatrix.array;
+    for (let i=0;i<list.length;i++) {
+      if (roads[i] & paved || from[i] <= k || clearing[i] >= 0 && open.getComponent(clearing[i]) < 1) continue;
+      if (n !== i) array.set(all.subarray(i*16,i*16+16),n*16);
+      n++;
+    }
+    mesh.count = n;
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.boundingSphere = null;
+  };
+  return mesh;
+}
+const meadowOf = map => map === ENDLESS_MAP ? forestMeadow : meadow;
 
 export class Ambient {
   constructor(scene, terrain, fx, scenery) {
@@ -62,7 +114,10 @@ export class Ambient {
     this.fx=fx;
     this.clock=scenery.wind;
     this.layers=new Layers(scene);
-    this.meadow=meadow(scene,terrain.map,this.layers,this.clock);
+    this.scene=scene;
+    this.meadow=meadowOf(terrain.map)(scene,terrain.map,this.layers,this.clock);
+    // 3.4.0: a meadow per board (the endless forest's keeps off all eighteen of its roads and covers its clearings), built on first use.
+    this.meadows=new Map([[terrain.map,this.meadow]]);
     const clay=this.layers.own(new THREE.MeshStandardMaterial({roughness:.88}));
     const geo=this.layers.own(new THREE.SphereGeometry(1,9,7));
     this.round=this.layers.layer('villagers',geo,clay,128);
@@ -124,6 +179,11 @@ export class Ambient {
   }
   update(s,t,focus,crowded = false) {
     this.clock.value=t;
+    const forest=this.terrain.forest;
+    if (forest && this.meadow.userData.show && forest.pavedVersion!==this.paved) {
+      this.paved=forest.pavedVersion;
+      this.meadow.userData.show(forest);
+    }
     // Wrap in world space, so running under a leaf doesn't drag it with the camera.
     // 3.2.0 풍년: the same leaves turn gold and grow (a recolour and a scale, no new leaf).
     // 3.3.0 seasons: the autumn stages (1-4) let the leaves fall thick; in the snow stages only a few brown ones are left and the snow does the falling.
@@ -178,10 +238,20 @@ export class Ambient {
     this.life.update(s,t,focus,s.hero,s.enemies);
     this.layers.flush();
   }
+  // 3.4.0: the board changed (view/index.js useBoard).
+  useMap(map){
+    if (!this.meadows.has(map)) this.meadows.set(map,meadowOf(map)(this.scene,map,this.layers,this.clock));
+    for (const [key,mesh] of this.meadows) mesh.visible=key===map;
+    this.meadow=this.meadows.get(map);
+    this.paved=-1;
+    this.life.reset();
+  }
   reset(){this.cycle=-1;this.life.reset();}
   dispose(){
-    this.meadow.removeFromParent();
-    this.meadow.dispose();
+    for (const mesh of this.meadows.values()) {
+      mesh.removeFromParent();
+      mesh.dispose();
+    }
     this.chimney.removeFromParent();
     this.layers.dispose();
   }

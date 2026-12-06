@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FEEL } from './feel.js';
-import { framingMode, clearingFrame, FOV, PITCH } from './framing.js';
+import { framingMode, clearingFrame, regionBounds, FOV, PITCH } from './framing.js';
 import { sampleRoute } from '../sim/world.js';
 export { routes as routesOf, sampleRoute } from '../sim/world.js';
 
@@ -10,6 +10,10 @@ export class CameraFollow {
   constructor(map, routes) {
     this.map = map;
     this.routes = routes;
+    // 3.4.0: the regions open now on the endless forest's board (sim.openRegions; null elsewhere: the map's own regions and bounds).
+    this.regions = null;
+    this.openBox = null;
+    this.boxOf = null;
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.25, 600);
     this.point = new THREE.Vector3();
     this.projected = new THREE.Vector3();
@@ -21,6 +25,23 @@ export class CameraFollow {
     this.sideShift = 0;
     this.resize(1, 1);
     this.reset();
+  }
+  // 3.4.0: a board swap (view/index.js useBoard).
+  useMap(map, routes) {
+    this.map = map;
+    this.routes = routes;
+    this.frame = null;
+  }
+  // The ground the camera keeps to: the map's bounds, or on the endless forest the box around the open regions (the story map's bounds through
+  // wave 24, 12 m further north from the 솔숲 opening at 25, the whole board from 97).
+  bounds() {
+    const regions = this.regions;
+    if (!regions) return this.map.bounds;
+    if (this.boxOf !== regions) {
+      this.openBox = regionBounds(regions);
+      this.boxOf = regions;
+    }
+    return this.openBox;
   }
   resize(w, h) {
     this.w = w;
@@ -124,9 +145,12 @@ export class CameraFollow {
       this.snap=true;
     }
     const chapter=s.mode==='endless' ? Infinity : s.chapter;
-    if (!this.frame || this.frameChapter!==chapter) {
-      this.frame=clearingFrame(this.map.regions,chapter,a);
+    // 3.4.0: the overview frames the open regions (the endless forest's grow with its clearings).
+    const regions=this.regions ?? this.map.regions;
+    if (!this.frame || this.frameChapter!==chapter || this.frameRegions!==regions) {
+      this.frame=clearingFrame(regions,chapter,a);
       this.frameChapter=chapter;
+      this.frameRegions=regions;
     }
     const mode=framingMode(s,this,feel);
     if (mode==='victory') {
@@ -193,7 +217,7 @@ export class CameraFollow {
       nudge = Math.sin(Math.PI * Math.min(1, u * 1.6)) * (1 - u) * this.kickP;
       this.kickT = Math.max(0, this.kickT - dt);
     }
-    const bounds = this.map.bounds;
+    const bounds = this.bounds();
     const framing = this.ultTime > 0;
     this.ultTime = Math.max(0, this.ultTime - dt);
     const k = this.snap ? 1 : 1 - Math.exp(-dt * (framing ? 24 : this.bossTime > 0 ? 8 : 5.8));

@@ -30,6 +30,15 @@ export function clearingFrame(regions, chapter, aspect) {
   return {x,z,distance:Math.ceil(distance)};
 }
 
+// 3.4.0: the box around a list of regions (the endless forest's open ground: the camera keeps to it, the overview frames it).
+export function regionBounds(regions) {
+  let minX=Infinity, minZ=Infinity, maxX=-Infinity, maxZ=-Infinity;
+  for (const { rect: [x0,z0,x1,z1] } of regions) {
+    minX=Math.min(minX,x0); minZ=Math.min(minZ,z0); maxX=Math.max(maxX,x1); maxZ=Math.max(maxZ,z1);
+  }
+  return { minX, minZ, maxX, maxZ };
+}
+
 // Playtest 3.0.0 ("바닥에 화살표가 너무 거슬린다 맵에 초반에만 보여주고"): the ground arrows guide only the
 // start of a stage, its briefing, build time and first wave, then fade out. Burrow markers stay.
 export const roadGuide = s => s.mode !== 'endless' && s.wave.latestIndex < 1;

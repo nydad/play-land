@@ -304,6 +304,21 @@ test('the duel report can see the second tier: burst, prism, lens and hornet gai
   }
 });
 
+// 3.4.0 the dandelion's two rows in the duel report: 홀씨 소나기 in a hard flock and among crows, 끈끈 홀씨 as the mortar's damage on the
+// crows the seednet holds down. Each tier adds, and the second adds more than the first.
+test('the dandelion\'s awakenings pay in their rows: the seed shower and the sticky seeds', async () => {
+  const { AWAKEN_ROWS, awakenRow } = await import('../tools/tower-duel.mjs');
+  const rows = AWAKEN_ROWS.filter(r => r[1] === 'dandelion');
+  assert.deepEqual(rows.map(r => r[2]), ['A', 'B']);
+  for (const row of rows) {
+    const { label, rows: measured } = awakenRow(row, 25, [3, 4, 5]);
+    for (const r of measured) {
+      assert.ok(r.gain1 >= 0.1, label + ' ' + r.name + ': tier I adds ' + Math.round(r.gain1 * 100) + '%');
+      assert.ok(r.gain2 > r.gain1, label + ' ' + r.name + ': tier II ' + Math.round(r.gain2 * 100) + '% over tier I ' + Math.round(r.gain1 * 100) + '%');
+    }
+  }
+});
+
 // 3.4.0: the four rows of the new branches, their texts written from the numbers, and the tray's awakenInfo for them.
 test('the dandelion and scarecrow branches have their awakening rows and texts', () => {
   const rows = { fluff: ['seedShower', '홀씨 소나기'], seednet: ['stickySeed', '끈끈 홀씨'], decoy: ['strawTwin', '짚 분신'], chime: ['bellCheer', '종소리 응원'] };

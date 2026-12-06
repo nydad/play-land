@@ -8,7 +8,7 @@ import { TIERS, ENEMIES, frostResistOf } from '../data/enemies.js';
 import { newId, bump, random, dist2, position, dec, nearestOnRoute, mix } from './world.js';
 import { stat } from './perks.js';
 import { matchupOf, huntable, preyMul } from './roles.js';
-import { abState, tickTimed, vitalShot, vitalLine, addEmber, addFire, spreadPoison, pierceLine, giantTrap, mineAgain, iceSheet, extraBeams } from './awaken.js';
+import { abState, tickTimed, vitalShot, vitalLine, addEmber, addFire, spreadPoison, pierceLine, giantTrap, mineAgain, iceSheet, extraBeams, seedPuff, seedShower } from './awaken.js';
 
 export function charge(c,amount) {
   const h=c.s.hero;
@@ -60,13 +60,16 @@ export function towerPayload(c,t,b,roll=true) {
     p.shards=R.shards+c.special.shrapnel-1; p.shardSplash=stat(c,t.type,'splash',FLIGHT.shrapnelSplash);
   }
   if (b.id==='sniper' || t.type==='trap') p.mark=(c.special.mark??0)*R.mark;
-  if (b.airBurst) p.airBurst=true;   // 3.4.0 the dandelion's puff bursts in the air (areaHit); other payloads keep their shape
+  // 3.4.0 the dandelion's puff bursts in the air (areaHit) and seednet's grounds a bird `ground` s (hit); other payloads keep their shape.
+  if (b.airBurst) { p.airBurst=true; p.ground=b.ground; }
   // 3.1.5 awakening: only the rows that ride on the payload set a field (a plain payload keeps its shape).
   const ab=b.ability;
   if (ab!==null) {
     if (ab.id==='legion') p.spread=ab.spread;
     else if (ab.id==='overcharge') p.bossStun=ab.boss;
     else if (ab.id==='lethal') p.lethal=t.id;
+    // 3.4.0 끈끈 홀씨: the bird stays down `more` s longer and takes `mark` more while it is down (hit).
+    else if (ab.id==='stickySeed') { p.ground+=ab.more; p.stick=ab.mark; }
   }
   return p;
 }
@@ -233,6 +236,15 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     if (time>0) stunFor(c,e,m,time);
   }
   if (p.mark) { m.markValue=m.mark?Math.max(m.markValue,p.mark):p.mark; m.mark=R.markTime; }
+  // 3.4.0 홀씨 그물 (owner: "초소 2종류 발굴해봐"): a seed puff glues a flyer's wings and it drops to the road for `ground` s, a ground body
+  // for every tower meanwhile (enemies.moveEnemies counts it down and lifts it again). Never a leader; never the glider or the hare, which
+  // take off and land by themselves (moveEnemies sets their `flying`); never again within GROUNDED.immune s of getting up.
+  if (p.ground && e.flying && !e.boss && e.type!=='glider' && e.type!=='hare' && !(m.groundImmune>0)) {
+    m.grounded=Math.max(m.grounded,p.ground); e.flying=false; e.grounded=true; status(c,e,'grounded',true);
+  }
+  // 끈끈 홀씨 (awakened seednet): a bird that is down takes `stick` more from every hit for as long as it stays down (the mark keeps the
+  // higher of two marks, never their sum).
+  if (p.stick && m.grounded>0) { m.markValue=m.mark>0?Math.max(m.markValue,p.stick):p.stick; m.mark=Math.max(m.mark,m.grounded); }
   // v2.1 flip trap: turned over, the animal's armour counts nothing for `bare` s (bosses TRAP.bossBare of it).
   if (p.bare) {
     const time=e.boss ? p.bossBare || p.bare*TRAP.bossBare : p.bare;
@@ -284,6 +296,7 @@ function impact(c,q,m) {
     if (p.ember && q.kind==='mortar') addEmber(c,m.tx,m.tz,p);
     if (p.burst) shards(c,q,m,p,p.burst.count,p.burst.dmg,p.burst.splash,'spike');
     if (p.shards) shards(c,q,m,p,p.shards,p.dmg*R.shardDmg,p.shardSplash,'shrapnel');
+    if (p.shower) seedShower(c,q,m,p);   // 3.4.0 홀씨 소나기: this burst throws small puffs at the flyers around it
     return;
   }
   const e=c.enemyById.get(q.targetId);
@@ -365,7 +378,7 @@ export function projectiles(c) {
     } else {
       let e=c.enemyById.get(q.targetId);
       if (q.targetId!==null && (!e || e.hp<=0 || (e.flying && !q.payload.air))) {
-        e=select(c,q,FLIGHT.retarget,'close',q.payload.air); q.targetId=e?.id??null;
+        e=select(c,q,FLIGHT.retarget,'close',q.payload.air,0,q.payload.airBurst ? low : null); q.targetId=e?.id??null;
       }
       if (e) { m.tx=e.x; m.ty=e.y+e.size*0.6; m.tz=e.z; }
       const dx=m.tx-q.x,dy=m.ty-q.y,dz=m.tz-q.z,l=Math.hypot(dx,dy,dz);
@@ -469,7 +482,8 @@ function fire(c,t,b,e,elapsed,swarm) {
     for (let i=0;i<shots;i++) {
       const plain=i?{...p,crit:b.crit>0 && random(c)<b.crit}:p;
       // 3.1.5 급소 사격: every few shots the sniper's dart is a piercing one (a copy; the sling's second shot stays plain).
-      const part=i===0 && ab!==null && ab.id==='vital' ? vitalShot(m,ab,plain) : plain;
+      // 3.4.0 홀씨 소나기: every few puffs carry the seed shower to their burst (awaken.seedPuff, seedShower).
+      const part=i===0 && ab!==null ? ab.id==='vital' ? vitalShot(m,ab,plain) : ab.id==='seedShower' ? seedPuff(m,ab,plain) : plain : plain;
       launch(c,kind,t,swarm?swarm[i%swarm.length]:e,part).reach=t.range;
       if (t.type==='sling' && c.doubleShot && random(c)<c.doubleShot) {
         launch(c,kind,t,e,{...plain,crit:b.crit>0 && random(c)<b.crit});
@@ -509,6 +523,9 @@ export function act(c) {
   }
 }
 const DARK_REACH=ENEMIES.owl.ability.darkReach;
+// 3.4.0 홀씨 (owner: "초소 2종류 발굴해봐"): the puff is aimed at a flyer before anything on the ground, but never at the owl up in its high
+// hunt (a floating puff cannot chase it up there); a burst beside it still reaches it (areaHit), the one way a puff touches it.
+const skyward=e=>e.flying && !e.high, low=e=>!e.high;
 function actTower(c,t) {
   const m=towerMemory(c,t), b=m.base;
   if (t.stunned || t.disabled) { t.targetId=null; t.beams.length=0; return; }
@@ -527,7 +544,9 @@ function actTower(c,t) {
   // animal can be inside it. Jets still acquire a visible primary target.
   const pulse=(t.type==='fountain' && b.id!=='jet') || t.type==='scarecrow';   // 3.4.0 the rattle is a pulse too
   const swarm=b.id==='queen' ? queenTargets(c,t,b) : null;
-  const e=swarm ? swarm[0] : select(c,t,t.range,t.targetMode,b.air,b.minRange,false,null,pulse);
+  // 3.4.0 the dandelion (an air-burst tower) looks for a flyer in reach first and only then at the ground (sky first).
+  const e=swarm ? swarm[0] : b.airBurst ? select(c,t,t.range,t.targetMode,true,0,skyward) ?? select(c,t,t.range,t.targetMode,true,b.minRange,low) :
+    select(c,t,t.range,t.targetMode,b.air,b.minRange,false,null,pulse);
   t.targetId=e && (!pulse || !e.hidden || e.revealed)?e.id:null;
   if (!e) { t.beams.length=0; m.cooldown=0; return; }
   t.yaw=Math.atan2(e.x-t.x,e.z-t.z);

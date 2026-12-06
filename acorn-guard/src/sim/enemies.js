@@ -1,7 +1,7 @@
 import { ENEMIES, TIERS, TIER_TRAIT, PLATED, tierOf, tierShields, frostResistOf, blurredAt, storyHealth, bossScale } from '../data/enemies.js';
 import { AFFIXES, TILT, WANTED, classHp, omenArmor } from '../data/omens.js';
 import { omenFx } from './omen.js';
-import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT, LAST_STAND, ROAR } from '../data/constants.js';
+import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT, LAST_STAND, ROAR, GROUNDED } from '../data/constants.js';
 import { newId, dec, dist2, position, sampleRoute } from './world.js';
 
 // v3.1.7 the ant king's pheromone and the hedgehog king's curl read these numbers from the species' own ability rows (data/enemies.js).
@@ -104,7 +104,9 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     // not pass (0: none).
     affix, barrier:0, dig:null, wanted:0,
     // 3.3.0 스컹크: the tick before which it does not spray again (visitors.js spray).
-    sprayAt:0 };
+    sprayAt:0,
+    // 3.4.0 홀씨 그물: seconds a seed-glued bird stays down on the road, then seconds it cannot be glued again (combat.hit, moveEnemies).
+    grounded:0, groundImmune:0 };
   if (affix) {
     if (affix==='dash') m.pace*=AFFIXES.dash.speed;
     else if (affix==='barrier') m.barrier=AFFIXES.barrier.hits;
@@ -365,6 +367,15 @@ export function moveEnemies(c) {
       e.healing=healing;
     }
     if (e.type==='snail' && m.threshold) speed=a.ability.crackedSpeed;
+    // 3.4.0 홀씨 그물: a grounded bird glides down to GROUNDED.y and walks the road as a ground body. Its time runs out only while it can
+    // move (a freeze or a stun holds the clock too); then it takes off again (flying, back up to FLIGHT.height) and cannot be glued for
+    // GROUNDED.immune s. The sim moves e.y; the view only reads it.
+    if (m.grounded>0) {
+      if (!e.frozen && !e.stunned) m.grounded=dec(m.grounded,DT);
+      e.y+=(GROUNDED.y-e.y)*Math.min(1,DT*8);
+      if (!m.grounded) { e.flying=true; e.grounded=false; m.groundImmune=GROUNDED.immune; status(c,e,'grounded',false); }
+    } else if (e.grounded===false && e.y<FLIGHT.height) e.y=Math.min(FLIGHT.height,e.y+(FLIGHT.height-e.y)*Math.min(1,DT*5)+1e-3);
+    if (m.groundImmune) m.groundImmune=dec(m.groundImmune,DT);
     if (e.type==='glider') {
       const {interval,duration}=a.ability;
       const phase=(e.spawnT+DT+1e-9)%interval-(interval-duration);

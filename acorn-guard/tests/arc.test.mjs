@@ -10,6 +10,7 @@ import { CHAPTERS } from '../src/data/chapters.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES, PLATED, flies } from '../src/data/enemies.js';
 import { TOWER_ORDER } from '../src/data/towers.js';
+import { forest } from '../src/sim/_fixtures/forest.js';
 import { OMENS, OMEN_FX, STAGE_OMEN, STAGE_TWIST, SWARM_KIN, TILT, TWIST, TWIST_NEXT, TWIST_NONE, TWIST_ON, joinedFx, twistOfStage, twistPhase, twistWords } from '../src/data/omens.js';
 import { AUTHORED_STAGES, STORY_STAGES, setOf } from '../src/data/late.js';
 import { COIN, DT, WAVE } from '../src/data/constants.js';
@@ -432,6 +433,25 @@ test('the wave forecast and the damage forecast of waves 4-6 use the twist', () 
     });
   }
   assert.ok(rows > 20 && lower > 0, lower + ' of ' + rows + ' prices fell');
+});
+
+// 3.4.0 민들레 홀씨포: the card's price is the puff's burst where it lands (on the first flyer in reach, sky first) over every body around it,
+// so a tight bat flock is worth several times a thin file of bats; a sling's single pinecone is worth the same in both.
+test('the damage forecast prices the dandelion\'s burst over the flock it lands in', () => {
+  const priced = (enemy, interval) => {
+    const data = structuredClone(forest);
+    data.MAP.paths = [{ id: 'N', chapter: 1, air: false, points: [[-40, -12], [55, -12]] }];
+    data.MAP.plots = [{ id: 'P1', chapter: 1, x: 0, z: -8, pad: [0, -5.8] }];
+    Object.assign(data.CHAPTERS[0], { newPaths: ['N'], unlock: TOWER_ORDER, countdown: 1000 });
+    data.WAVES = [[{ groups: [{ enemy, count: 40, interval, delay: 0, path: 'N', elite: false }] }]];
+    return Object.fromEntries(createSim({ data, seed: 3 }).buildOptions('P1').map(card => [card.family, card.expectedDps]));
+  };
+  const dense = priced('bat', 0.16), thin = priced('bat', 3);
+  assert.ok(thin.dandelion > 0, 'a lone bat is a target too');
+  assert.ok(dense.dandelion > 3 * thin.dandelion, dense.dandelion + ' vs ' + thin.dandelion);
+  assert.ok(Math.abs(dense.sling / thin.sling - 1) < 0.1, dense.sling + ' vs ' + thin.sling);
+  // The burst reaches ground animals as well (base damage, no flyer hunt): a tight file of mice is worth more than a thin one.
+  assert.ok(priced('mouse', 0.16).dandelion > 3 * priced('mouse', 3).dandelion);
 });
 
 // ---- the briefing, the chips and the stages that read none of it ----

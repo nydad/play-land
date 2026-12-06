@@ -115,6 +115,37 @@ export function vitalLine(c, m, p, e) {
   c.emit('ability', { id: 'vital', towerId: p.owner, x: m.sx, z: m.sz, tx, tz, ex: lx, ez: lz, n: rows + 1 });
 }
 
+// ---- 홀씨 소나기 (3.4.0, fluff): every n-th puff carries the shower; combat.impact calls seedShower when it bursts ----
+export function seedPuff(m, ab, plain) {
+  const st = abState(m, ab);
+  if (++st.n % ab.every !== 0) return plain;
+  return { ...plain, shower: ab };
+}
+const seedNear = [], seedPick = [];
+// The burst throws a small puff at each of the `seeds` other flyers nearest it within the tower's reach (by distance, then id): `mul` of
+// the puff, no splash, landing at once (the view fans them out from the burst). Not the owl up in its high hunt, which no puff aims at.
+export function seedShower(c, q, m, p) {
+  const t = c.towerById.get(p.owner), ab = p.shower;
+  if (!t) return;
+  const near = c.grid.near(t.x, t.z, t.range, seedNear);
+  seedPick.length = 0;
+  for (let i = 0; i < near.length; i++) {
+    const e = near[i];
+    if (e.id !== q.targetId && e.hp > 0 && e.flying && !e.high && !e.blur) seedPick.push(e);
+  }
+  if (!seedPick.length) return;
+  const d2 = e => (e.x - m.tx) ** 2 + (e.z - m.tz) ** 2;
+  seedPick.sort((a, b) => d2(a) - d2(b) || a.id - b.id);
+  const b = towerMemory(c, t).base, part = { ...p, splash: 0, shower: null }, ids = [];
+  for (let i = 0; i < Math.min(ab.seeds, seedPick.length); i++) {
+    const e = seedPick[i];
+    part.crit = critFor(c, t, b, i);
+    ids.push(e.id);
+    hit(c, e, part, m.tx, m.tz, ab.mul);
+  }
+  c.emit('ability', { id: ab.id, tier: ab.tier, towerId: t.id, x: m.tx, z: m.tz, ids });
+}
+
 // ---- 불씨 포탄 (mortar): the shell's landing spot burns ----
 export function addEmber(c, x, z, p) {
   const ab = p.ember, list = c.fields;

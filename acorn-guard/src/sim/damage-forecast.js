@@ -163,6 +163,11 @@ function volley(c,plot,family,b,bodies) {
         for (let i=0;i<PERK_RULE.shards+c.special.shrapnel-1;i++) deal(e,b.dmg*PERK_RULE.shardDmg,chance);
       }
     }
+  } else if (b.airBurst) {
+    // 3.4.0 the dandelion: the puff flies to the first flyer in reach (sky first, combat.actTower), else the first animal, and bursts
+    // there over every body around it, flyers and ground alike (combat.areaHit). A seednet's grounding is not priced.
+    const at=targets.find(e=>e.flying) ?? first;
+    for (const e of bodies) if (dist2(e,at)<=(b.splash+e.size)**2) deal(e,b.dmg);
   } else if (family==='shroom') {
     const reachable=bodies.filter(e=>e.type!=='glider' || !e.flying);
     let e=first;

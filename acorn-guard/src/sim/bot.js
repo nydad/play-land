@@ -1,6 +1,7 @@
 import { MAP } from '../data/map.js';
 import { garrisons } from '../data/garrisons.js';
 import { PERKS } from '../data/perks.js';
+import { TOWERS } from '../data/towers.js';
 import { HERO, HONEY, ULT, FEVER, SKILL_CHAPTER } from '../data/constants.js';
 import { navigator } from './bot-nav.js';
 import { routes } from './world.js';
@@ -231,8 +232,10 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     }
     return target;
   }
+  // 3.4.0: any family that aims at the sky (TOWERS[].air) reaches a flyer, so the dandelion and the scarecrow count without a list to
+  // keep (the old seven give the same answer as the old ['sling','hive','mirror']).
   function canAttack(t,e) {
-    return (!e.flying || ['sling','hive','mirror'].includes(t.type)) && !t.disabled && !t.stunned;
+    return (!e.flying || TOWERS[t.type].air) && !t.disabled && !t.stunned;
   }
   function holdLane(e) {
     // A casual player usually cheers a station on the threatened lane.

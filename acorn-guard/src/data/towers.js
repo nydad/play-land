@@ -167,8 +167,9 @@ export const TOWERS = {
       [snare(67, 1.4, 5.5, 8, 0.35, { pop: 1.1, surface: 3.5, hunt: { mul: 1.8, tags: ['hidden'], boss: 1 } }), snare(92, 1.8, 6, 10, 0.35, { pop: 1.3, surface: 3.5, hunt: { mul: 1.8, tags: ['hidden'], boss: 1 } })],
       { strong: ['hidden', 'swarm'], weak: ['tank', 'flying'] })),
   // 3.4.0 (owner: "초소 2종류 발굴해봐"): a sky splash for bat flocks and crows. It aims at flyers first and still hits
-  // ground animals at base damage, which reads as "little" next to the 1.4x/2x flyer hunt.
-  dandelion: family('dandelion', '민들레 홀씨포', '홀씨가 하늘에서 펑! 나는 무리를 한꺼번에 맞혀요 · 땅에는 조금', 1, 140, true, 'phys',
+  // ground animals at base damage. 3.4.0 review: the line says the flyer bonus, not a ground penalty: '땅에는 조금' read as
+  // useless on the ground while the card's forecast ranked it second on stage 1 (it held a ground road alone to wave 4).
+  dandelion: family('dandelion', '민들레 홀씨포', '홀씨가 하늘에서 펑! 나는 무리에게 더 아파요 · 땅 위 무리도 맞혀요', 1, 140, true, 'phys',
     roles('attack', ['flying'], ['armored', 'tank']),
     [puff(12, 0.8, 5.5, 1.4, FLYERS(1.4)), puff(24, 0.8, 5.5, 1.45, FLYERS(1.4)), puff(45, 0.8, 6.0, 1.5, FLYERS(1.4))],
     branch('fluff', '솜털 폭죽', '박쥐·까마귀 떼에 좋아요 · 하늘 무리에 2배, 크게 터져요',
@@ -179,17 +180,21 @@ export const TOWERS = {
       { strong: ['flying'], weak: ['armored', 'tank', 'swarm'] })),
   // 3.4.0: a support against leaders. It takes a leader's stun, burial or darkness in place of a tower beside it, falls
   // for `restraw` s, and its rattle marks the animals around it (the mark takes the max, it never stacks).
-  // Decoy numbers per the lead: restraw 10 and cover 3 at Lv4/Lv5, so one decoy cannot lock a leader out by itself. Lv5 lies 12 s
-  // (the lead's 9, tuned within 8-12 by the cap gate, tools/tower-duel.mjs --standoff): its level roll's growth step makes that 10.7 s,
-  // longer than the 10.5 s between the ant king's and the hedgehog king's marks and the boar's 9 s roars, so beside one decoy Lv5
-  // they still land a stop every other time (the frost fox's 12 s would need 13.5).
+  // Decoy numbers per the lead: cover 3 at Lv4/Lv5, so one decoy cannot lock a leader out by itself. Lv5 lies 10.7 s (the lead's 9,
+  // tuned within 8-12 by the cap gate, tools/tower-duel.mjs --standoff), longer than the 10.5 s between the ant king's and the
+  // hedgehog king's marks and the boar's 9 s roars, so beside one decoy Lv5 they still land a stop every other time (the frost fox's
+  // 12 s would need 13.5). 3.4.0 review: that is WARD.minStraw, the floor under every scarecrow whatever card it has, and stars no
+  // longer shorten it (the gate was tuned as 12 over the level roll's growth step, which ★2 then took below the boar's roars). Lv4
+  // lies 11 s (the lead's 10), so the stand-up time falls at every paid step (12, 11, 10.7); at 10 the Lv5 upgrade made it slower.
+  // The chime's Lv5 lies its table's 11 s too (9.8 s over the growth step, which the hedgehog king and the ant king never got past),
+  // and its Lv4 11.5 s: at 12 it stood up on the beat of their 12 s marks and its ring woke the sniper the tick each stop landed.
   scarecrow: family('scarecrow', '짚 허수아비', '대장이 노리는 초소를 대신 맞아요 · 딸랑이에 놀란 적은 더 아파요', 1, 120, true, 'phys',
     roles('support', ['tank'], ['swarm', 'hidden'], 'guard'),
     [ward(5, 2.5, 4.0, 5.5, 2, 16, 0.08), ward(10.5, 2.5, 4.0, 6.0, 2, 14, 0.10), ward(19, 2.5, 4.3, 6.5, 3, 12, 0.12)],
     branch('decoy', '큰 허수아비', '대장에 좋아요 · 더 넓게 감싸고 빨리 일어나요 · 속은 대장은 더 아파요',
-      [ward(28, 2.2, 4.6, 7.5, 3, 10, 0.12, { taunt: 0.2 }), ward(42, 2.0, 5.0, 8.5, 3, 12, 0.15, { taunt: 0.25 })]),
+      [ward(28, 2.2, 4.6, 7.5, 3, 11, 0.12, { taunt: 0.2 }), ward(42, 2.0, 5.0, 8.5, 3, 10.7, 0.15, { taunt: 0.25 })]),
     branch('chime', '풍경 허수아비', '멈춘 초소를 깨워요 · 풍경 소리에 곁의 초소가 깨고 냄새 구름이 흩어져요',
-      [ward(20, 1.6, 5.0, 6.5, 3, 12, 0.15, { ring: 6, dig: 2.5 }), ward(30, 1.4, 5.4, 7.0, 3, 11, 0.18, { ring: 7, dig: 3 })],
+      [ward(20, 1.6, 5.0, 6.5, 3, 11.5, 0.15, { ring: 6, dig: 2.5 }), ward(30, 1.4, 5.4, 7.0, 3, 11, 0.18, { ring: 7, dig: 3 })],
       { strong: ['tank', 'swarm'], weak: ['hidden', 'armored'] })),
 };
 // v2 playtest ("타워 밀도가 낮고 커버 범위가 작다", "레벨 높은 장비의 메리트를 못 느낀다"): every

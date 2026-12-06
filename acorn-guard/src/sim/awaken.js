@@ -280,17 +280,17 @@ export function lethalVenom(c, e, m) {
   if (n) c.emit('ability', { id: ab.id, tier: ab.tier, towerId: owner.id, x: e.x, z: e.z, r: ab.r, n });
 }
 
-// ---- 3.4.0 짚 분신 (decoy): one fall takes `charges` stops; tier II then lies fallen only `refall` of its restraw ----
-// Called by sim/ward.js fall() each time the decoy takes a leader's stop. Returns 0 while a charge takes it standing (an `ability`
-// event says how many are left), else the factor of its restraw. The count lives on m.ab, so every wave starts with full charges.
+// ---- 3.4.0 짚 분신 (decoy): the first `twins` stops of each wave the second figure takes standing ----
+// Called by sim/ward.js fall() each time the decoy takes a leader's stop. Returns true while a twin takes it standing (an `ability`
+// event says how many are left this wave), else false: the decoy falls. The count lives on m.ab, so every wave starts with them all.
+// 3.4.0 review: once per wave, not every other stop. Two stops per fall put three of a leader's beats between the stops that land
+// (31.5 s for the ant king's and the hedgehog king's 10.5 s marks), past the lead's gate of one stop in each 30 s.
 export function strawTwin(c, s, m, ab, spared) {
   const st = abState(m, ab);
-  if (++st.n < ab.charges) {
-    c.emit('ability', { id: ab.id, tier: ab.tier, towerId: s.id, x: s.x, z: s.z, left: ab.charges - st.n, spared });
-    return 0;
-  }
-  st.n = 0;
-  return ab.refall ?? 1;
+  if (st.n >= ab.twins) return false;
+  st.n++;
+  c.emit('ability', { id: ab.id, tier: ab.tier, towerId: s.id, x: s.x, z: s.z, left: ab.twins - st.n, spared });
+  return true;
 }
 // ---- 3.4.0 종소리 응원 (chime): the towers its ring woke fire `haste` times as fast for `time` s ----
 // The haste is the woken tower's (m.haste: the tick it ends, m.hasteMul), read by combat.actTower's speed; the faster of two chimes wins.

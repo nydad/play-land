@@ -246,7 +246,10 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
       const warning=towerWarning(s.bosses,t);
       if(warning) {
         const look=book.warningLook(s.bosses,warning);
-        targets.push({obj:t,art:'target',y:3.6,near:true,look,caption:Math.max(1,Math.ceil(warning.remaining-1e-9))+'초 뒤 '+look.verb});
+        // 3.4.0 review: a marked scarecrow is never buried or frozen, it falls in the tower's place, so its bubble says so (a child
+        // would run over to dig out a tower that is in no danger).
+        const verb=t.type==='scarecrow' ? '대신 맞아요' : look.verb;
+        targets.push({obj:t,art:'target',y:3.6,near:true,look,caption:Math.max(1,Math.ceil(warning.remaining-1e-9))+'초 뒤 '+verb});
       } else if(t.stunned>0 || t.disabled>0) {
         // v3.1.2: the bubble over a stopped tower is its boss's colour and says what to do.
         const look=book.stateOf(t);

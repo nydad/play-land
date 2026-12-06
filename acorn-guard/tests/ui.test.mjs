@@ -338,6 +338,23 @@ function hudDom() {
   });
   return {banner,pill,list,title,rule,roar,name,track,bannerTrack,rows,hud:makeBossHud(banner,pill,list)};
 }
+// 3.4.0 review: a burial only scarecrows took (or the owl's circle one took) knocks them down and stops nothing, so the card says so
+// in place of "표시된 흙갈색 초소 곁으로!"; a mark on a scarecrow and a tower still sends the player to the tower.
+test('the boss banner says a scarecrow takes a mark only scarecrows took', t => {
+  setupDom(t);
+  const {rule,hud}=hudDom();
+  const mole={id:2,type:'moleking',hp:10,maxHp:10,burial:{towerIds:[4],remaining:1.2,ward:{4:[3]}}};
+  const s={phase:'wave',towers:[{id:3,type:'sling'},{id:4,type:'scarecrow'}],bosses:[mole]};
+  hud.start(2);hud.update(s,0);
+  assert.equal(rule.textContent,'허수아비가 대신 맞아요 · 2초 남았어요');
+  mole.burial={towerIds:[3,4],remaining:1.2,ward:{4:[5]}};
+  hud.update(s,0);
+  assert.match(rule.textContent,/흙갈색 초소 곁으로/);
+  mole.burial=null;
+  const owl={id:5,type:'owl',hp:10,maxHp:10,darkness:[{x:0,z:0,r:1.2,remaining:1.5,left:6,ward:4,spared:[3]}]};
+  s.bosses=[owl];hud.update(s,0);
+  assert.equal(rule.textContent,'허수아비가 대신 맞아요 · 2초 남았어요');
+});
 test('the boss banner stays visible while a card holds the field and tracks the marked tower', t => {
   setupDom(t);
   const {banner,pill,list,title,rule,hud}=hudDom();

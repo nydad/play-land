@@ -1,11 +1,11 @@
 import { garrisons } from '../data/garrisons.js';
 import { TOWERS, TOWER_ORDER, levelCost, towerRoles } from '../data/towers.js';
-import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, HIGH_GROUND, STAR, ENDLESS } from '../data/constants.js';
+import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, HIGH_GROUND, STAR, ENDLESS, WARD } from '../data/constants.js';
 import { expectedDps } from './damage-forecast.js';
 import { stat } from './perks.js';
 import { newId, addMoney, bump, coverage, dist2, walkable, dec, random, reachOf, NOMINAL_REACH, COVERED } from './world.js';
 import { canStar, giveStar, spendCheap, starUps, towerRolls, symbolOf, strengthOf, starPool, starBonus, spinStar } from './luck.js';
-import { starLine, wardWords, groundWords } from '../data/text.js';
+import { starLine, wardWords, wardCard, groundWords } from '../data/text.js';
 import { ABILITIES, AWAKEN_AT, abilityFor, awakenInfo } from '../data/abilities.js';
 import { ENEMIES, platedWeight } from '../data/enemies.js';
 import { enemyHp } from './enemies.js';
@@ -65,7 +65,8 @@ export function model(c, family, level, key, stars=0, reach=1, ups=undefined, ne
   const get = (key,base) => stat(c,family,key,base);
   const up = starBonus(ups);
   const growth=STAR.growth**(up.steps+nextSteps);
-  const scaledDamage = base => get('dmg',base)*(1+stars*LUCK.starDamage+up.dmg)*(f.kind==='attack' ? growth : 1);
+  // 3.4.0 review: a guard's paid growth grows its rattle, as an attacker's grows its shot (growthKey).
+  const scaledDamage = base => get('dmg',base)*(1+stars*LUCK.starDamage+up.dmg)*(f.kind==='attack' || f.support==='guard' ? growth : 1);
   const beam = b.beam;
   const damage = b.dmg ?? b.sting ?? beam?.base ?? 0;
   return {
@@ -87,11 +88,12 @@ export function model(c, family, level, key, stars=0, reach=1, ups=undefined, ne
     beam: beam ? { ...beam, rampTime: beam.rampTime/(get('rampSpeed',1)*(1+(up.beamHeat??0))*(ab?.heat??1)) } : null,
     // 3.4.0 dandelion: the puff bursts in the air (its splash reaches flyers) and seednet grounds a bird for `ground` s.
     airBurst: !!b.airBurst, ground: b.ground ?? 0,
-    // 3.4.0 scarecrow: shelters `cover` towers within `guard` m and lies fallen `restraw` s after taking a leader's stop
-    // (stars shorten it the way they lengthen the fountain's wet time; the trait adds strawSpeed); `scare` marks what
-    // it rattles, `taunt` the leader a decoy fooled, `ring`/`dig` the chime's wake circle and the burial it shortens.
-    guard: b.guard ?? 0, cover: b.cover ?? 0,
-    restraw: b.restraw ? get('restraw',b.restraw)/(growth*(1+(up.strawSpeed??0))) : 0,
+    // 3.4.0 scarecrow: shelters `cover` towers within `guard` m (the strawCover trait adds towers) and lies fallen `restraw` s after
+    // taking a leader's stop; `scare` marks what it rattles, `taunt` the leader a decoy fooled, `ring`/`dig` the chime's wake circle
+    // and the burial it shortens. 3.4.0 review: restraw is the table's (the card may shorten it) and never below WARD.minStraw: stars
+    // no longer shorten it, since a starred decoy (or 빠른 짚단) locked every leader out of its stops.
+    guard: b.guard ?? 0, cover: b.cover ? b.cover+(up.strawCover??0) : 0,
+    restraw: b.restraw ? Math.max(WARD.minStraw,get('restraw',b.restraw)) : 0,
     scare: b.scare ?? 0, taunt: b.taunt ?? 0, ring: b.ring ?? 0, dig: b.dig ?? 0,
     ability: ab,
   };
@@ -252,11 +254,16 @@ function statValue(c,b,key) {
     case 'chainTargets': return b.chains;
     case 'beamHeat': return b.beam.rampTime;
     case 'fluffRadius': return b.splash;               // 3.4.0 dandelion trait: the puff's burst radius
-    case 'strawSpeed': case 'restraw': return b.restraw; // 3.4.0 scarecrow trait and growth: seconds fallen
+    case 'strawCover': return b.cover;                 // 3.4.0 scarecrow trait: the towers it shelters
     default: return b[key];
   }
 }
 
+// What a star's paid growth step improves, per kind: an attack's damage, a slow's wet time. 3.4.0: a guard's rattle damage too (the
+// spec's restraw: WARD.minStraw already holds a Lv5 scarecrow's, so its receipt showed no change). checkpoint.js accepts a pending
+// receipt's growth line by GROWTH_KEYS, so a kind added here loads as well as it saves.
+export const growthKey=family=>family.kind==='attack' || family.support==='guard' ? 'dmg' : 'wetTime';
+export const GROWTH_KEYS=new Set(Object.values(TOWERS).map(growthKey));
 function applySpin(c,t,p,cost,levelUp) {
   const before=towerMemory(c,t).base, roll=spinStar(c,t.type,t,before), {result,jackpot}=roll;
   if (levelUp) t.levelRoll=roll;
@@ -268,8 +275,7 @@ function applySpin(c,t,p,cost,levelUp) {
   bump(t,'invested',cost-refund);
   const family=TOWERS[t.type];
   const change=key=>({key,before:statValue(c,before,key),after:statValue(c,after,key)});
-  // 3.4.0: what a star's growth step improves, per kind (an attack's damage, a slow's wet time, a guard's restraw).
-  const growth=change(family.kind==='attack' ? 'dmg' : family.support==='guard' ? 'restraw' : 'wetTime');
+  const growth=change(growthKey(family));
   const pending=c.s.run.starReceipts??=[];
   const sequence=(c.s.run.starSequence??0)+1; c.s.run.starSequence=sequence;
   const receipt={receipt:sequence,towerId:t.id,plotId:p.id,name:family.branches[t.branch].name,x:t.x,z:t.z,
@@ -392,15 +398,20 @@ export function options(c,plotId) {
       kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,
       dps,expectedDps:expected,perHundred:per100(expected,cost),fit:p?.open?fitFor(c,p,family,lanes):0 };
     if (b.beam) row.heatTime=b.beam.rampTime;
+    // 3.4.0 review: a guard's card line (tray.js shows it in place of the damage forecast).
+    if (f.support==='guard') row.utility=wardCard(b);
     return row;
   });
 }
 // Rank legal cards by predicted damage on this plot. A player saving up sees the
 // same ranking among unaffordable cards once there are no affordable choices.
 // 3.4.0: the stage's starter cards (options() `starter`) come before that ranking.
+// 3.4.0 review: a guard (the scarecrow) is never ranked by its rattle's chip damage: it is a partner, not a first tower, so it comes after
+// every attacker and slow (and stand-to-build never puts one on an empty pad for its forecast).
+const damagePick=o=>o.support==='guard' ? -1 : o.expectedDps;
 export function recommendedBuild(options) {
   const usable=options.filter(o=>!o.locked && o.covers!==false);
-  usable.sort((a,b)=>Number(!!b.starter)-Number(!!a.starter) || Number(b.affordable)-Number(a.affordable) || b.expectedDps-a.expectedDps || a.cost-b.cost);
+  usable.sort((a,b)=>Number(!!b.starter)-Number(!!a.starter) || Number(b.affordable)-Number(a.affordable) || damagePick(b)-damagePick(a) || a.cost-b.cost);
   return usable[0]?.family ?? options.find(o=>!o.locked)?.family;
 }
 
@@ -617,8 +628,9 @@ function previewBranch(c,t,key,branch,cost) {
   const b=model(c,t.type,4,key,t.stars,plotReach(c,t.plotId));
   const range=b.range;
   const {dps,dpsNote,utility}=describe(c,t,b);
-  // The carpet trap tosses everyone within its pop radius: an area card.
-  const splash=b.id==='freeze' ? range : b.splash || b.pop;
+  // The carpet trap tosses everyone within its pop radius: an area card. 3.4.0 review: so is a scarecrow's rattle (every animal in reach),
+  // whose card read '1마리'.
+  const splash=b.id==='freeze' || TOWERS[t.type].support==='guard' ? range : b.splash || b.pop;
   const shots=b.bees || b.shots;
   // Focused volleys share a target. Area attacks hit every body inside their radius.
   const targets=splash ? null : !b.rate ? 0 : b.id==='queen' ? shots : Math.max(b.chains,b.beam?.beams??1,b.pierce);
@@ -633,7 +645,8 @@ function previewBranch(c,t,key,branch,cost) {
   // 3.1.5: what the branch awakens at ★5 (the branch card says so before it is picked).
   const wake=awakenInfo(branch.id,0,abilityTable(c));
   const row={ key,id:branch.id,name:branch.name,desc:branch.desc,cost,awaken:wake && { name:wake.name,at:wake.next },
-    range,targets,shots,chains:b.chains,beams:b.beam?.beams??0,splash,air:b.air,traps:b.traps,dtype:b.dtype,
+    range,targets,shots,chains:b.chains,beams:b.beam?.beams??0,splash,air:b.air,traps:b.traps,dtype:b.dtype,hunt:b.hunt?.mul ?? null,
+    guard:TOWERS[t.type].support==='guard',
     dps,dpsNote,utility,dpsTotal:dpsTotal===null?null:Math.round(dpsTotal*10)/10,
     strong:roles.strong,weak:roles.weak,dpsGain:before>0 ? Math.round((total-before)/before*1000)/1000 : null,
     perHundred:per100(total,t.invested+cost),gainPerHundred:per100(total-before,cost),expectedDps:total,recommended:false };

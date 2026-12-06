@@ -5,7 +5,7 @@ import {cachedArt,decimal,el,flag,label,visible,number} from './dom.js';
 export const STAR_ICONS={dmg:'ult',rate:'rush',range:'target',crit:'fever',slow:'freeze',refund:'coin',
   preyDamage:'sling',blastRadius:'cannon',trapStock:'trap',wetTime:'fountain',swarmSize:'hive',chainTargets:'shroom',beamHeat:'mirror',
   // 3.4.0: the new families' own symbols (the seed globe, the scarecrow's hat).
-  fluffRadius:'dandelion',strawSpeed:'scarecrow'};
+  fluffRadius:'dandelion',strawCover:'scarecrow'};
 
 const stats={
   dmg:['공격력',''],rate:['공격 속도','회/초'],range:['사거리','m'],crit:['치명타 확률','%'],
@@ -13,8 +13,8 @@ const stats={
   blastRadius:['폭발 반경','m'],trapStock:['설치하는 덫','개'],
   wetTime:['젖음·감속 시간','초'],swarmSize:['출격하는 벌','마리'],
   chainTargets:['번개가 닿는 적','마리'],beamHeat:['최대 가열까지','초'],
-  // 3.4.0: the dandelion's trait, and the scarecrow's trait and growth (both show the seconds it lies fallen).
-  fluffRadius:['홀씨 터지는 반경','m'],strawSpeed:['다시 일어나기까지','초'],restraw:['다시 일어나기까지','초'],
+  // 3.4.0: the dandelion's trait and the scarecrow's (the towers it shelters; its growth line is its rattle's 공격력).
+  fluffRadius:['홀씨 터지는 반경','m'],strawCover:['지키는 초소','곳'],
 };
 const statNumber=decimal(2);
 function changeText({key,before,after}) {

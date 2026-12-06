@@ -643,7 +643,11 @@ export function makeScreens(overlay, game, api) {
     const details=el('details','ag-brief-details');
     parts=el('div','ag-brief-parts');
     const rules=[...(brief.rulesSeen ? [brief.supplyLine && {icon:'acorn',text:brief.supplyLine},brief.twist].filter(Boolean) : []),...(brief.surprises ?? [])];
-    details.append(el('summary','',rules.length?'겨울 규칙과 동물별 공략, 새로 열린 것':'동물별 공략과 새로 열린 것'),parts);body.append(details);
+    // 3.4.0 모든 초소를 처음부터: every family can be built from stage 1, so the stage's spotlight below is not "newly opened" (3.4.0 review):
+    // the fold names what it holds.
+    const spotlight=endless ? [] : (ch.spotlight ?? ch.unlock).filter(family=>TOWERS[family]);
+    const towersPart=spotlight.length ? (rules.length?', ':'과 ')+'먼저 써 볼 초소' : '';
+    details.append(el('summary','',(rules.length?'겨울 규칙과 동물별 공략':'동물별 공략')+towersPart),parts);body.append(details);
     for(const rule of rules) tip(rule.icon,rule.text);
     // v2.2: where the new road meets an older one (the Y): one stand there guards both.
     for(const m of brief.merges) tip('arrow',ROAD_SIDES[m.id]+' 길은 '+(m.front?'곳간 앞에서 ':'')+ROAD_SIDES[m.into]+' 길과 만나요. 만나는 곳을 지키면 두 길을 함께 막아요');
@@ -678,7 +682,6 @@ export function makeScreens(overlay, game, api) {
     }
     // 3.4.0 모든 초소를 처음부터: every family can be built from stage 1, so this block names the stage's spotlight (the towers it used to
     // open, data/chapters.js) as the ones to try first; stage 1 then says the rest are open too (the count from the data).
-    const spotlight=endless ? [] : (ch.spotlight ?? ch.unlock).filter(family=>TOWERS[family]);
     if(spotlight.length) {
       head('먼저 써 볼 초소');
       const towers=list('ag-brief-towers');

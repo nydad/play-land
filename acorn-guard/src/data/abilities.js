@@ -113,11 +113,15 @@ export const ABILITIES = Object.freeze({
     { more: 1, mark: 0.15 },
     { more: 2, mark: 0.25 },
   ], a => `떨어진 새가 ${second(a.more)} 더 머물고 ${percent(a.mark)}% 더 아파요`),
-  // 큰 허수아비: one fall takes `charges` blocked stops; tier II lies fallen `refall` of its restraw after such a fall.
+  // 큰 허수아비: the second figure takes the first `twins` leader stops of each wave standing, and a leader the decoy fooled takes its
+  // taunt for `tauntTime` s (WARD.tauntTime otherwise). 3.4.0 review: the spec's rows (a fall takes two stops every time; tier II lies
+  // 60% of its restraw) broke the lead's gate, one stop in each 30 s beside one decoy Lv5: two stops per fall left 31.5 s between the
+  // ant king's and the hedgehog king's stops, and WARD.minStraw leaves no room for a shorter fall. The longer taunt is the sniper's
+  // gain instead (tools/tower-duel.mjs --awaken, 60 s: +6-8% at ★5 and +9-13% at ★8 in the ant king's and the crow king's standoffs).
   decoy: entry('strawTwin', '짚 분신', [
-    { charges: 2 },
-    { charges: 2, refall: 0.6 },
-  ], a => `대장의 공격을 ${times(a.charges)}까지 막고 쓰러져요${a.refall ? ` · 그 뒤 ${percent(1 - a.refall)}% 빨리 일어나요` : ''}`),
+    { twins: 1, tauntTime: 6 },
+    { twins: 1, tauntTime: 9 },
+  ], a => `웨이브마다 대장의 ${a.twins > 1 ? `공격 ${times(a.twins)}은` : '첫 공격은'} 분신이 막아요 · 속은 대장은 ${second(a.tauntTime)} 동안 더 아파요`),
   // 풍경 허수아비: a tower the chime wakes fires `haste` times as fast for `time` s.
   chime: entry('bellCheer', '종소리 응원', [
     { haste: 1.25, time: 3 },

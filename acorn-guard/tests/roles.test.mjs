@@ -14,7 +14,7 @@ import { spawn } from '../src/sim/enemies.js';
 import { act, hit, payload, poison } from '../src/sim/combat.js';
 import { refresh } from '../src/sim/perks.js';
 import { huntable, preyMul } from '../src/sim/roles.js';
-import { matrix, roleReport, PAIRS, pairGain, PAIR_SCENARIOS, capGate } from '../tools/tower-duel.mjs';
+import { matrix, roleReport, PAIRS, pairGain, PAIR_SCENARIOS, capGate, GATE_PARTNERS } from '../tools/tower-duel.mjs';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, a + ' ≠ ' + b);
 function arena() {
@@ -268,11 +268,13 @@ test('Lv3 duel: the families split the animal types too', () => {
 
 // 3.4.0 the scarecrow's cap gate (tools/tower-duel.mjs --standoff): one decoy Lv5 beside a sniper must not lock a leader out, so every leader
 // still stops the sniper at least once in each 30 s. The frost fox is the one exception: its freezes come 12 s apart and the decoy Lv5 lies
-// 10.7 s (12 at the most the lead allowed, 8-12, over its level roll's growth step), so it always stands again in time; it would need 13.5.
-test('the cap gate: beside one decoy Lv5 every leader but the frost fox still stops the sniper in each 30 s', () => {
-  const passed = Object.keys(PAIR_SCENARIOS).filter(name => {
-    const g = capGate(name);
-    return g.per.every(n => n >= 1);
-  });
-  assert.deepEqual(passed, Object.keys(PAIR_SCENARIOS).filter(name => name !== 'fox'));
+// 10.7 s (WARD.minStraw, within the lead's 8-12), so it always stands again in time; it would need 13.5.
+// 3.4.0 review: also with stars (★3; ★5 and ★8 awaken 짚 분신), the chime, and both Lv4s (GATE_PARTNERS). Before, ★2 took the decoy's
+// restraw under the boar's 9 s roars and ★3 locked out every leader but the bear; the chime Lv4 and Lv5 locked out the ant king and the
+// hedgehog king unstarred. The 빠른 짚단 card only brings a scarecrow down to WARD.minStraw (star-traits.test), which is the A5 row.
+test('the cap gate: beside one scarecrow, starred, awakened or not, every leader but the frost fox still stops the sniper in each 30 s', () => {
+  for (const [label, partner, stars] of GATE_PARTNERS) {
+    const passed = Object.keys(PAIR_SCENARIOS).filter(name => capGate(name, { partner, stars }).per.every(n => n >= 1));
+    assert.deepEqual(passed, Object.keys(PAIR_SCENARIOS).filter(name => name !== 'fox'), label);
+  }
 });

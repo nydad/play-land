@@ -137,7 +137,9 @@ export function duel(name, family, lv, branch, seconds=60, partner=null, opts={}
       run(1);
     }
     s.towers[1].stars = 0;
-    if (opts.partnerStars !== undefined) withStars(s.towers[1], opts.partnerStars);
+    // 3.4.0 review: stars (and the level roll that comes with them) only on a Lv5 partner, as in the game: a Lv1/Lv3/Lv4 partner given a
+    // level roll grew by a step it cannot have (the chime Lv4 read 12 s over that step and hid its own lock-out of two leaders).
+    if (opts.partnerStars !== undefined && (partner.level ?? 5) === 5) withStars(s.towers[1], opts.partnerStars);
   }
   // The hero stays far from the road: no throws, no cheering.
   Object.assign(s.hero, { x: 0, z: 25 });
@@ -204,8 +206,14 @@ export function standoffRow(name, seconds = 20) {
   }));
   return { name, alone: alone.dps, stopped: alone.stopped, gains };
 }
-export function capGate(name, { windows = 3, window = 30 } = {}) {
-  const r = duel(name, SNIPER.family, SNIPER.level, SNIPER.branch, windows * window, STANDOFF_PARTNERS[2][1], NEUTRAL);
+// 3.4.0 review: partner and stars choose the scarecrow (default the decoy Lv5 ★0); its stars grow its rattle and from ★5 awaken it (짚 분신
+// takes the first stop of the wave standing). The 빠른 짚단 card needs no row of its own: at any stack it only brings a scarecrow down to
+// WARD.minStraw, the decoy Lv5's own restraw (tests/star-traits.test.mjs).
+export const GATE_PARTNERS = [['A5', STANDOFF_PARTNERS[2][1], 0], ['A5★3', STANDOFF_PARTNERS[2][1], 3], ['A5★5', STANDOFF_PARTNERS[2][1], 5],
+  ['A5★8', STANDOFF_PARTNERS[2][1], 8], ['B5', STANDOFF_PARTNERS[3][1], 0], ['B5★8', STANDOFF_PARTNERS[3][1], 8],
+  ['A4', { family: 'scarecrow', level: 4, branch: 'A' }, 0], ['B4', { family: 'scarecrow', level: 4, branch: 'B' }, 0]];
+export function capGate(name, { windows = 3, window = 30, partner = STANDOFF_PARTNERS[2][1], stars = 0 } = {}) {
+  const r = duel(name, SNIPER.family, SNIPER.level, SNIPER.branch, windows * window, partner, { stars: 0, partnerStars: stars });
   const per = Array.from({ length: windows }, (_, k) => r.stops.filter(at => at > k * window && at <= (k + 1) * window).length);
   return { name, stops: r.stops.length, per, stopped: r.stopped };
 }
@@ -217,11 +225,13 @@ function standoffReport(seconds) {
     console.log(name.padEnd(12) + String(Math.round(r.alone)).padStart(8) + r.stopped.toFixed(2).padStart(7) +
       STANDOFF_PARTNERS.map(([label]) => ('×' + r.gains[label].gain.toFixed(2)).padStart(9)).join(''));
   }
-  console.log('\n상한 점검: 큰 허수아비 Lv5 하나 곁에서도 대장마다 30초 창마다 한 번은 저격 망루를 멈춰야 해요');
+  console.log('\n상한 점검: 허수아비 하나 곁에서도 대장마다 30초 창마다 한 번은 저격 망루를 멈춰야 해요 (30초 창별 멈춤 횟수, 서리 여우는 예외)');
+  console.log('대장'.padEnd(12) + GATE_PARTNERS.map(([label]) => label.padStart(9)).join(''));
   for (const name of Object.keys(PAIR_SCENARIOS)) {
-    const g = capGate(name);
-    console.log(name.padEnd(12) + ('멈춤 ' + g.stops + '번').padStart(10) + ('  30초 창별 ' + g.per.join('/')).padEnd(18) + (g.per.every(n => n >= 1) ? '  통과' : '  실패'));
+    const cells = GATE_PARTNERS.map(([, partner, stars]) => { const g = capGate(name, { partner, stars }); return (g.per.every(n => n >= 1) ? '' : '!') + g.per.join('/'); });
+    console.log(name.padEnd(12) + cells.map(cell => cell.padStart(9)).join(''));
   }
+  console.log('(A5 = 큰 허수아비 Lv5, B5 = 풍경 허수아비 Lv5, ★5부터 각성; !는 30초 동안 한 번도 못 멈춘 창이 있다는 뜻)');
   console.log('\n표적: ' + Object.entries(PAIR_SCENARIOS).map(([n, sc]) => n + ' = ' + sc.note).join('\n      '));
 }
 // The table behind the printout: one row per family (Lv1-3) or branch (Lv4-5), one cell per scenario.
@@ -283,8 +293,9 @@ export const AWAKEN_ROWS = [
   ['솜털 폭죽 홀씨 소나기', 'dandelion', 'A', ['flock', 'crows']],
   ['홀씨 그물 끈끈 홀씨', 'dandelion', 'B', ['crows'], true],
   // 3.4.0 the scarecrow's two rows: their job is the sniper beside them in a leader's standoff (PAIR_SCENARIOS), so the number is the
-  // sniper's damage. 짚 분신 takes two stops before the decoy falls; 종소리 응원 hastes a tower the chime woke, which only happens where a
-  // stop gets past the chime (the bear's roar and stomp come close together), so its row is the bear's.
+  // sniper's damage. 짚 분신 takes the first stop of a wave standing and lengthens the fooled leader's taunt; 종소리 응원 hastes a tower
+  // the chime woke, which only happens where a stop gets past the chime (the bear's roar and stomp come close together), so its row is
+  // the bear's.
   ['큰 허수아비 짚 분신', 'scarecrow', 'A', ['antking', 'crowfall'], SNIPER],
   ['풍경 허수아비 종소리 응원', 'scarecrow', 'B', ['bear'], SNIPER],
 ];

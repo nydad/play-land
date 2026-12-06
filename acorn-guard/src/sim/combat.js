@@ -121,9 +121,23 @@ const resting=m=>m.controlImmune>0 && !m.sheetStop;
 const freezeFor=(c,e,m,time)=>{ if (!e.frozen) status(c,e,'frozen',true); e.frozen=Math.max(e.frozen,time); m.sheetStop=false; };
 const stunFor=(c,e,m,time)=>{ if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); m.sheetStop=false; };
 const ARMORED=['armored'];
-// A mark: the body takes `value` more damage for `time` s. Marks never add: the higher value and the longer time win (3.4.0: the
-// scarecrow's rattle and the decoy's taunt meet the sniper's and the trap's card marks here).
-export function markFor(m,value,time) { m.markValue=m.mark ? Math.max(m.markValue,value) : value; m.mark=Math.max(m.mark,time); }
+// A mark: the body takes `value` more damage for `time` s. Marks never add (3.4.0: the scarecrow's rattle and the decoy's taunt meet
+// the sniper's and the trap's card marks here). 3.4.0 review: the stronger live mark counts for its own time only. A stronger mark
+// takes over and the weaker one waits underneath (m.underValue for m.under s, enemies.js brings it back when the stronger ends); an
+// equal one refreshes; a weaker one never lengthens a stronger one. Before, the value and the time were maxed apart, so a rattle
+// (0.12-0.18 for 3 s, every ~2 s) kept the decoy's 0.25 taunt alive for as long as it rattled instead of WARD.tauntTime.
+// The old families only ever put one value on a body (the card mark), which refreshes exactly as before.
+export function markFor(m,value,time) {
+  if (!(m.mark>0)) { m.markValue=value; m.mark=time; }
+  else if (value===m.markValue) m.mark=Math.max(m.mark,time);
+  else if (value>m.markValue) { markUnder(m,m.markValue,m.mark); m.markValue=value; m.mark=time; }
+  else markUnder(m,value,time);
+}
+// The mark waiting under the live one: the higher value wins, an equal one refreshes.
+function markUnder(m,value,time) {
+  if (!(m.under>0) || value>m.underValue) { m.underValue=value; m.under=time; }
+  else if (value===m.underValue) m.under=Math.max(m.under,time);
+}
 export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.dtype==='beam') {
   if (e.hp<=0) return;
   // v2.1 black tier: the first hit on a shielded animal does nothing but break the shield.

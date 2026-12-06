@@ -116,7 +116,8 @@ export const ENEMY_INTRO = {
 // 3.4.0 (owner: "초소 2종류 발굴해봐"): the 초소 설명 says a little more about the two new families than their card line, because what
 // they do is new: a puff that bursts in the sky, a bird that falls, a stand-in that falls for its neighbours and gets back up.
 export const TOWER_BOOK = {
-  dandelion: '하늘을 향해 홀씨 뭉치를 쏘아 올려요. 홀씨는 적 곁에서 펑 터져 둘레의 나는 적을 함께 맞혀요. 땅 위 적도 맞히지만 덜 아파요. ' +
+  // 3.4.0 review: ground animals take the puff's full damage; the flyers take more (not "덜 아파요" on the ground).
+  dandelion: '하늘을 향해 홀씨 뭉치를 쏘아 올려요. 홀씨는 적 곁에서 펑 터져 둘레의 적을 함께 맞혀요. 땅 위 적도 똑같이 맞히고, 나는 적에게는 더 아파요. ' +
     '홀씨 그물에 걸린 새는 잠깐 땅에 내려앉지만, 대장·날다람쥐·산토끼는 떨어지지 않아요.',
   scarecrow: '대장이 초소를 기절시키거나 흙에 묻으려 하면, 곁의 초소 대신 허수아비가 맞고 쓰러져요. 쓰러진 허수아비는 잠시 뒤 다시 일어나고, ' +
     `수비대장이 곁에 가면 바로 일어나요. 딸랑이를 흔들면 놀란 적이 ${PERK_RULE.markTime}초 동안 더 아파요.`,
@@ -212,21 +213,24 @@ export const WINTER_BOOK = Object.freeze([
 export const STAR_RESULT = { dmg: '공격', rate: '공격 속도', range: '사거리', crit: '치명타', slow: '감속', refund: '돌려받기',
   preyDamage: '사냥 본능', blastRadius: '넓은 폭발', trapStock: '여분의 덫',
   wetTime: '오래가는 물방울', swarmSize: '벌떼', chainTargets: '갈래 번개', beamHeat: '빠른 가열',
-  // 3.4.0 the dandelion's and the scarecrow's family traits. The scarecrow's is the 오뚝이 (a roly-poly that always gets back up), a
-  // name of its own beside the card that does the same thing (빠른 짚단, data/perks.js).
-  fluffRadius: '솜털 홀씨', strawSpeed: '오뚝이' };
+  // 3.4.0 the dandelion's and the scarecrow's family traits. 3.4.0 review: the scarecrow's is the 짚 울타리 (one more tower sheltered),
+  // not the spec's 오뚝이 (stands up sooner), which WARD.minStraw left with nothing to do at Lv5, where the stars are.
+  fluffRadius: '솜털 홀씨', strawCover: '짚 울타리' };
 const traitEffect = {
   preyDamage: n=>'특화 대상 피해 배율 +'+n, blastRadius: n=>'포탄 폭발 반경 +'+n+'m',
   trapStock: n=>'설치 한도 +'+n+'개',
   wetTime: n=>'젖음·감속 +'+n+'초', swarmSize: n=>'벌 +'+n+'마리',
   chainTargets: n=>'연쇄 대상 +'+n+'마리', beamHeat: n=>'가열 속도 +'+percent(n)+'%',
-  fluffRadius: n=>'홀씨 터지는 반경 +'+n+'m', strawSpeed: n=>'다시 일어나는 빠르기 +'+percent(n)+'%',
+  fluffRadius: n=>'홀씨 터지는 반경 +'+n+'m', strawCover: n=>'지키는 초소 +'+n+'곳',
 };
 export const isStarTrait = key=>Object.hasOwn(traitEffect,key);
 // 3.4.0 the tower panel's words for the two new families (sim/towers.js describe), from the model's numbers (stars, cards and the hill
 // already in them): what a scarecrow keeps and how long it lies fallen (while it lies, the seconds left and the hero's quick fix), and
 // how long a seed net holds a bird down.
 const tenths = n=>Math.round(n*10)/10;
+// 3.4.0 review: a scarecrow's build card says what it is for, not a damage forecast: its rattle's chip damage ranked it above the
+// sling on stage 1 although a lone scarecrow kills nothing.
+export const wardCard = b=>'곁 '+tenths(b.guard)+'m 초소 '+b.cover+'곳을 지켜요 · 놀란 적 +'+percent(b.scare)+'%';
 export function wardWords(b, straw = 0) {
   if (straw > 0) return ['쓰러졌어요 · '+Math.ceil(straw)+'초 뒤 일어나요', '수비대장이 곁에 가면 바로 일어나요'];
   const extra = b.ring ? '풍경 '+tenths(b.ring)+'m 안 멈춘 초소를 깨워요' : b.taunt ? '속은 대장이 받는 피해 +'+percent(b.taunt)+'%'

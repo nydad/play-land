@@ -45,14 +45,14 @@ export function shelter(c, towers, inReach = () => true) {
   return spared.length ? { hit: hit.filter(t => !spared.includes(t.id)), spent, spared } : { hit, spent, spared };
 }
 // Scarecrow s takes leader e's stop for the towers `spared`. A decoy marks the leader it fooled (`taunt` more damage for WARD.tauntTime s,
-// the higher mark wins and none adds). It falls for its restraw, unless its awakening (짚 분신, sim/awaken.js) still has a charge to take
-// it standing. Returns whether it fell; the 'decoy' event says so (the view's topple and the gold links to the towers it spared).
+// longer with 짚 분신; the stronger mark counts, none adds: combat.js markFor). It falls for its restraw, unless its awakening (짚 분신,
+// sim/awaken.js) has its twin left this wave to take the stop standing (3.4.0 review: once a wave, so the leader's next stop always
+// lands). Returns whether it fell; the 'decoy' event says so (the view's topple and the gold links to the towers it spared).
 export function fall(c, s, e, spared) {
-  const m = towerMemory(c, s), b = m.base, ab = b.ability;
-  if (b.taunt > 0 && e) markFor(c.mob.get(e), b.taunt, WARD.tauntTime);
-  const refall = ab !== null && ab.id === 'strawTwin' ? strawTwin(c, s, m, ab, spared) : 1;
-  if (!refall) return false;
-  s.straw = b.restraw * refall;
+  const m = towerMemory(c, s), b = m.base, ab = b.ability, twin = ab !== null && ab.id === 'strawTwin' ? ab : null;
+  if (b.taunt > 0 && e) markFor(c.mob.get(e), b.taunt, twin?.tauntTime ?? WARD.tauntTime);
+  if (twin && strawTwin(c, s, m, twin, spared)) return false;
+  s.straw = b.restraw; // never below WARD.minStraw (towers.js model)
   c.emit('decoy', { tower: s.id, enemy: e?.id ?? null, spared, x: s.x, z: s.z, straw: s.straw });
   return true;
 }

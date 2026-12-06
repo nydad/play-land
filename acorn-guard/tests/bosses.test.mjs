@@ -11,7 +11,7 @@ import { BOSS_GIMMICK, BOSS_PHASE, ENEMY_COUNTERS, ENEMY_INTRO, LEADER_RULES } f
 import { DT, FLIGHT, HERO, WAVE, THREAT, STATUS, LAST_STAND, ROAR, WARD } from '../src/data/constants.js';
 import { initWorld, sampleRoute } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, darkened, addSlow, sprintOf } from '../src/sim/enemies.js';
-import { hit, payload, act, select, areaHit, startRally } from '../src/sim/combat.js';
+import { hit, payload, act, select, areaHit, startRally, markFor } from '../src/sim/combat.js';
 import { deaths, leaks } from '../src/sim/economy.js';
 import { refresh } from '../src/sim/perks.js';
 import { towerMemory, wake } from '../src/sim/towers.js';
@@ -635,7 +635,7 @@ test('짚 허수아비: fallen it neither shelters nor rattles; it stands after 
   assert.equal(events(c, 'rally')[0].woke, 1, 'the horn counts the stopped towers it woke, not the scarecrows');
 });
 
-test('큰 허수아비: it shelters three towers in 8.5 m, the leader it fooled takes 25% more for 4 s, and awakened it takes two stops before it falls', () => {
+test('큰 허수아비: it shelters three towers in 8.5 m, the leader it fooled takes 25% more for 4 s, and awakened it takes the first stop of a wave standing', () => {
   const { c, e } = leader('boar');
   e.hp = e.maxHp = 1e12; e.frozen = 1e9;
   const s = scarecrow(c, e.x, e.z + 3, 5, 'A');
@@ -652,19 +652,52 @@ test('큰 허수아비: it shelters three towers in 8.5 m, the leader it fooled 
   for (const t of towers) t.stunned = 0;
   assert.ok(until(c, () => s.straw > 0, 12) >= 0);
   assert.ok(m.markValue === 0.4 && m.mark > WARD.tauntTime, m.markValue + ' for ' + m.mark + ' s');
-  // 짚 분신: from ★5 the first stop of every pair takes it standing (an ability cue with the charges left), the second fells it; ★8 lies 60%.
-  for (const [stars, refall] of [[5, 1], [8, 0.6]]) {
+  // 짚 분신: from ★5 the first stop of each wave takes it standing (an ability cue, no twin left), and every later one fells it for its
+  // whole restraw (WARD.minStraw at the least); the leader it fooled carries the taunt 6 s (★8: 9 s) instead of WARD.tauntTime.
+  // 3.4.0 review: the spec's twin took every other stop and ★8 lay 60%, which broke the lead's gate (roles.test).
+  for (const [stars, tauntTime] of [[5, 6], [8, 9]]) {
     const { c: c2, e: e2 } = leader('boar');
     e2.hp = e2.maxHp = 1e12; e2.frozen = 1e9;
     const { kept, s: s2 } = warded(c2, e2, 5, 'A', stars);
-    const restraw = towerMemory(c2, s2).base.restraw;
+    const restraw = towerMemory(c2, s2).base.restraw, m2 = c2.mob.get(e2);
+    assert.ok(restraw >= WARD.minStraw);
     assert.ok(until(c2, () => events(c2, 'ability').length, 12) >= 0);
-    assert.deepEqual(events(c2, 'ability').map(x => [x.id, x.left, x.spared]), [['strawTwin', 1, [kept.id]]]);
+    assert.deepEqual(events(c2, 'ability').map(x => [x.id, x.left, x.spared]), [['strawTwin', 0, [kept.id]]]);
     assert.deepEqual([s2.straw, kept.stunned, events(c2, 'decoy').length], [0, 0, 0], '★' + stars + ': the first stop takes it standing');
+    assert.ok(m2.markValue === 0.25 && m2.mark > WARD.tauntTime && m2.mark <= tauntTime, '★' + stars + ' taunt ' + m2.mark + ' s');
     assert.ok(until(c2, () => s2.straw > 0, 12) >= 0);
-    near(s2.straw, restraw * refall);
+    near(s2.straw, restraw);
+    assert.equal(kept.stunned, 0);
+    // Stood up again in the same wave: the next stop fells it at once, the twin is spent until the next wave.
+    s2.straw = 0; c2.events.length = 0;
+    assert.ok(until(c2, () => s2.straw > 0, 12) >= 0);
+    assert.equal(events(c2, 'ability').length, 0, '★' + stars + ': one twin a wave');
     assert.equal(kept.stunned, 0);
   }
+});
+
+// 3.4.0 review: a weaker mark never lengthens a stronger one. The decoy's taunt (0.25 for WARD.tauntTime) under a rattle every 2 s (0.1 for
+// 3 s) holds 0.25 for its own 4 s, then the rattle's 0.1 takes over at once; before, the rattle kept 0.25 alive for as long as it rattled.
+test('marks: the stronger counts for its own time, the weaker waits under it and takes over, an equal one refreshes', () => {
+  const { c, e } = leader('boar');
+  e.hp = e.maxHp = 1e12; e.frozen = 1e9;
+  const m = c.mob.get(e), seen = [];
+  markFor(m, 0.25, WARD.tauntTime);
+  for (let i = 0; i <= Math.round(7 / DT); i++) {
+    if (i % Math.round(2 / DT) === 0) markFor(m, 0.1, 3);
+    if (i % Math.round(0.5 / DT) === 0) seen.push([Math.round(i * DT * 10) / 10, m.mark > 0 ? m.markValue : 0]);
+    tick(c);
+  }
+  const at = t => seen.find(([s]) => s === t)[1];
+  for (const t of [0, 1, 2, 3, 3.5]) assert.equal(at(t), 0.25, t + ' s');
+  for (const t of [4.5, 5, 6, 7]) assert.equal(at(t), 0.1, t + ' s: the taunt is over, the rattle is under it');
+  // A stronger mark takes over at once; an equal one only lengthens; a weaker one never touches a stronger one's time.
+  markFor(m, 0.3, 1); assert.deepEqual([m.markValue, m.mark], [0.3, 1]);
+  markFor(m, 0.3, 2); assert.deepEqual([m.markValue, m.mark], [0.3, 2]);
+  markFor(m, 0.2, 9); assert.deepEqual([m.markValue, m.mark], [0.3, 2]);
+  tick(c, Math.round(2 / DT) + 1);
+  assert.equal(m.markValue, 0.2, 'the 0.2 waited under it');
+  assert.ok(m.mark > 6 && m.mark < 7);
 });
 
 test('풍경 허수아비: its rattle wakes a stunned tower in its ring, digs a buried one out by `dig` s and blows the skunks\' clouds away; awakened, the woken fire faster', () => {

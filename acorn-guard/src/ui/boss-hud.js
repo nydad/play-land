@@ -96,7 +96,7 @@ export function makeBossHud(banner,pill,list) {
   let intro=0,arrival=null,last='',accent='',leader='',tick=0;
   function record(b) {
     let r=recs.get(b.id);
-    if(!r) recs.set(b.id,r={id:b.id,type:b.type,hp:b.hp,heat:0,top:false,seen:0,how:'',beat:0,warning:null,burying:false,stand:0,road:1,roar:0,frac:1,maxHp:b.maxHp});
+    if(!r) recs.set(b.id,r={id:b.id,type:b.type,hp:b.hp,heat:0,top:false,seen:0,how:'',beat:0,warning:null,burying:false,straw:false,stand:0,road:1,roar:0,frac:1,maxHp:b.maxHp});
     return r;
   }
   function hideAll() {
@@ -145,6 +145,7 @@ export function makeBossHud(banner,pill,list) {
       for(const z of b.darkness??NONE) if(z.remaining>0 && (!stun || z.remaining<stun.remaining)) stun=z;
       const next=stun && (!burial || stun.remaining<burial.remaining) ? stun : burial;
       if(next) {r.warning=next;r.burying=next===burial;}
+      r.straw=!!next && strawOnly(s.towers,next);
       // Insertion into the order (a handful of leaders at most, nothing allocated).
       let at=alive.length;
       alive.push(r);
@@ -186,7 +187,8 @@ export function makeBossHud(banner,pill,list) {
     if(accent!==look.css) {accent=look.css;banner.style.setProperty('--boss-color',look.css);}
     // v3.1.7: a boss whose marks stop the tower (the ant king's acid, the hedgehog king's thorns) says what lands, not where to stand.
     const burying=lead.burying,sting=burying && !DISABLE_LOOK[lead.type]?.bury;
-    if(prominent) label(rule,warning ? (sting?'표시된 '+look.name+' 초소가 '+look.verb+'!':burying?'표시된 '+look.name+' 초소 곁으로!':look.name+' 원 안의 초소가 '+look.verb+'!')+' · '+Math.max(1,Math.ceil(warning.remaining-1e-9))+'초 남았어요' :
+    // 3.4.0 review: a mark only scarecrows took (sim/ward.js) knocks them down and stops nothing: no "곁으로!" for a tower in no danger.
+    if(prominent) label(rule,warning ? (lead.straw?'허수아비가 대신 맞아요':sting?'표시된 '+look.name+' 초소가 '+look.verb+'!':burying?'표시된 '+look.name+' 초소 곁으로!':look.name+' 원 안의 초소가 '+look.verb+'!')+' · '+Math.max(1,Math.ceil(warning.remaining-1e-9))+'초 남았어요' :
       lead.type==='bear'?STORY.bearRule:STORY.bossRule);
     // 3.2.0: the pill says what the leader is doing in its last stand ("준비!" while it braces, "질주!" while it runs) in place of the count.
     const stand=lead.stand>0,total=alive.length;
@@ -213,6 +215,16 @@ export function makeBossHud(banner,pill,list) {
   };
 }
 
+// 3.4.0 review: is warning w one that only scarecrows took? A burial or a stun mark whose marked towers are all scarecrows, or the owl's
+// circle a scarecrow took (zone.ward, sim/enemies.js owl). A roar's circle is not judged here: who it stops depends on the shelter.
+function strawOnly(towers,w) {
+  if(w.towerIds) {
+    if(!w.towerIds.length) return false;
+    for(const id of w.towerIds) { const t=towers.find(o=>o.id===id); if(t && t.type!=='scarecrow') return false; }
+    return true;
+  }
+  return w.ward!==undefined;
+}
 // The warning towerWarning() found is held by one boss: its colour comes from that boss's look.
 export function towerWarning(bosses,t) {
   let next=null;

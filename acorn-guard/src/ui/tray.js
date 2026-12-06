@@ -70,6 +70,9 @@ function attackRole(family,b) {
   if (b.id==='queen' || b.beams>1 || b.chains>1 || b.targets>1)
     return '한 번에 최대 '+b.targets+'마리를 맞혀요';
   if (b.id==='mortar') return '멀리서 갑옷 무리를 맞혀요';
+  // 3.4.0 review: both dandelion branches have splash and read the cannon's line, so nothing on the cards told 홀씨 그물's grounding apart.
+  if (b.id==='fluff') return '하늘 무리에 '+b.hunt+'배, 크게 터져요';
+  if (b.id==='seednet') return '나는 새를 땅에 떨어뜨려요';
   if (b.splash || family==='cannon') return '몰려 있는 적을 함께 맞혀요';
   return b.desc || b.role;
 }
@@ -87,7 +90,8 @@ function branchCard(c,choose,family,wave) {
   b.setAttribute('aria-keyshortcuts',c.key==='A'?'Q':'E');
   b.dataset.branch=c.key;
   const chips=el('span','ag-branch-chips');
-  const damage=c.dps>0;
+  // 3.4.0 review: a scarecrow's branch says what it keeps (its utility), not the rattle's chip damage.
+  const damage=c.dps>0 && !c.guard;
   const target=c.splash?'반경 '+round1(c.splash)+'m':c.targets===0?'공격 없음':
     c.targets+'마리'+(c.shots>1 && c.targets===1?' · '+c.shots+'발':'');
   const traits=[damage && (c.air?'대공':'지상'),c.traps && '덫 '+c.traps+'개',damage && damageNames[c.dtype]].filter(Boolean);
@@ -226,6 +230,14 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       if(options[index]) onBuildPreview?.(plotId,options[index].range,options[index].family);
     }
     const restoreReach=()=>previewOption(options.findIndex(o=>o.family===selectedFamily));
+    // 3.4.0 review: a mouse wheel scrolls the cards sideways while the list is wider than the sheet (nine cards on a narrow desktop window),
+    // and hands the wheel back to the page at either end.
+    row.addEventListener('wheel',e=>{
+      const delta=Math.abs(e.deltaY)>Math.abs(e.deltaX) ? e.deltaY : 0, room=row.scrollWidth-row.clientWidth;
+      if(!delta || room<=0 || (delta<0 ? row.scrollLeft<=0 : row.scrollLeft>=room-1)) return;
+      row.scrollLeft+=delta;
+      e.preventDefault();
+    },{passive:false});
     row.addEventListener('pointermove',e=>{
       if(e.pointerType!=='touch') return;
       const card=document.elementFromPoint(e.clientX,e.clientY)?.closest('.ag-build-card');
@@ -390,7 +402,8 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
           if(offset<0 || offset+width>listWidth) buildRow.scrollLeft+=offset-(listWidth-width)/2;
         });
         const built=info?.family===o.family;
-        const output=built ? recentLine(info) : waveEstimate(wave,o.expectedDps)+' · 도토리 100당 '+perMinute(o.perHundred);
+        // 3.4.0 review: a guard's card says what it keeps (o.utility) instead of its rattle's chip damage.
+        const output=built ? recentLine(info) : o.utility ?? waveEstimate(wave,o.expectedDps)+' · 도토리 100당 '+perMinute(o.perHundred);
         label(slot.damage,output);
         visible(slot.record,built);
         if (built) showRecord(info,slot.stage,slot.run);

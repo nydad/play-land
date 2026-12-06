@@ -7,7 +7,7 @@ import { chapter, nextChapter, resetBurrows, waveCount, lastIndex, firstGlobal, 
 import { shuffledWave } from './roads.js';
 import { MAX_ID, MAX_MONEY, MAX_COUNTER, clone, startPoint } from './world.js';
 import { levels, refresh, xpNext, stageFor } from './perks.js';
-import { auras, towerMemory } from './towers.js';
+import { auras, towerMemory, GROWTH_KEYS } from './towers.js';
 import { countdownBefore, breatherBefore } from './omen.js';
 import { validRain, crateMaxPurse } from './economy.js';
 import { honeyCooldown, rallyCooldown } from './combat.js';
@@ -339,14 +339,17 @@ export function readSave(c,save) {
     need(r.starSequence===undefined || (Number.isSafeInteger(r.starSequence) && r.starSequence>=0));
     if (r.starReceipts!==undefined) {
       need(Array.isArray(r.starReceipts));
-      const change=v=>v && Object.hasOwn(STAR.bonus,v.key) && num(v.before) && num(v.after);
+      // 3.4.0 review: the growth line's key is the family's growthKey (towers.js), the effect's a reel result; the receipt validator
+      // took both from STAR.bonus, so a scarecrow's pending 'restraw' growth line failed a save written during its star reel.
+      const change=(v,known)=>v && known(v.key) && num(v.before) && num(v.after);
+      const growthKey=key=>GROWTH_KEYS.has(key), reelKey=key=>Object.hasOwn(STAR.bonus,key);
       let previous=0;
       for (const e of r.starReceipts) {
         need(Number.isSafeInteger(e.receipt) && e.receipt<=r.starSequence && e.receipt>previous && whole(e.star) && whole(e.towerId,1) && typeof e.name==='string');
         previous=e.receipt;
         need(typeof e.jackpot==='boolean' && whole(e.refund) && Number.isFinite(e.x) && Number.isFinite(e.z));
         need(Array.isArray(e.reel) && e.reel.includes(e.result) && e.reel.every(k=>Object.hasOwn(STAR.bonus,k))
-          && change(e.growth) && (e.result==='refund' ? e.effect===null : change(e.effect)));
+          && change(e.growth,growthKey) && (e.result==='refund' ? e.effect===null : change(e.effect,reelKey)));
       }
     }
     need(typeof r.seenElite==='boolean');

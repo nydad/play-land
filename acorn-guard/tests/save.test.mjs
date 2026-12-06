@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { WAVES } from '../src/data/waves.js';
-import { COIN, CRATE, DT, ENDLESS, SLOT, WAVE } from '../src/data/constants.js';
+import { COIN, CRATE, DT, ENDLESS, PAD, SLOT, WAVE } from '../src/data/constants.js';
+import { TOWERS } from '../src/data/towers.js';
+import { growthKey, GROWTH_KEYS } from '../src/sim/towers.js';
 import { TUNING } from '../src/data/tuning.js';
 import { practiceSim } from '../src/game/practice.js';
 import { createSaveStore } from '../src/game/save.js';
@@ -411,6 +413,52 @@ test('victory removes only its own slot after the immutable record is durable', 
   const recordWrite = env.writes.findIndex(w => w.key === RECORDS);
   assert.ok(recordWrite >= 0 && recordWrite < env.writes.findIndex(w => w.key === STORY && w.op === 'remove'));
   env.assertLocked();
+});
+
+// 3.4.0 review: a tower that reaches Lv5 rolls its star reel, and game/save.js writes the run on that 'starRoll' while the receipt waits to be
+// seen. That save must load: the validator took the receipt's growth line from STAR.bonus, which a scarecrow's ('restraw' then) was not in,
+// so quitting during a scarecrow's reel lost the run. Now both lines are checked against what applySpin writes (GROWTH_KEYS, the reel).
+function starReel(family,seed=1) {
+  const sim=practiceSim(3,{seed,manualUpgrade:true}), s=sim.state;
+  if (s.phase==='chapterIntro') sim.cmd({type:'skipIntro'});
+  assert.ok(sim.cmd({type:'adminMoney'}).ok);
+  const p=s.plots.find(p=>p.open && !p.towerId);
+  const press=cmd=>{
+    Object.assign(s.hero,{x:p.padX,z:p.padZ});
+    for (let i=0;i<Math.ceil(PAD.dwell/DT)+2;i++) sim.step(DT);
+    sim.drainEvents();
+    assert.ok(sim.cmd({...cmd,plotId:p.id}).ok,JSON.stringify(cmd));
+    return sim.drainEvents().find(e=>e.type==='starRoll');
+  };
+  press({type:'build',family});
+  let roll=null;
+  for (let level=2;level<=5;level++) roll=press(level===4 ? {type:'branch',branch:'A'} : {type:'upgrade'});
+  assert.ok(roll,family+' rolled at Lv5');
+  return {sim,roll};
+}
+test('a save written during a star reel loads with the receipt still waiting, the scarecrow\'s too',async t=>{
+  assert.deepEqual([...GROWTH_KEYS].sort(),[...new Set(Object.values(TOWERS).map(growthKey))].sort());
+  for (const family of ['scarecrow','dandelion','fountain','sling']) {
+    const {sim,roll}=starReel(family), save=sim.save();
+    assert.deepEqual(save.run.starReceipts.map(r=>[r.receipt,r.growth.key]),[[roll.receipt,growthKey(TOWERS[family])]],family);
+    const loaded=createSim({save:structuredClone(save),practice:true,manualUpgrade:true});
+    assert.deepEqual(loaded.state.run.starReceipts.map(r=>r.receipt),[roll.receipt],family+': createSim({save}) keeps the waiting receipt');
+    loaded.acknowledgeStar(roll.receipt);
+    assert.equal(loaded.state.run.starReceipts.length,0);
+    // A growth line no tower can write is still refused.
+    const forged=structuredClone(save);
+    forged.run.starReceipts[0].growth.key='restraw';
+    assert.throws(()=>createSim({save:forged,practice:true}),/badSave/,family);
+  }
+  // The app's own read of a story save written at the scarecrow's 'starRoll' (game/save.js persist), the reel not yet seen.
+  const env=environment(t),{store}=env.tab('A');
+  const save=starReel('scarecrow',2).sim.save();
+  Object.assign(save.run,{id:FIRST,practice:false});
+  env.data.set(STORY,JSON.stringify(save));
+  const restored=store.read();
+  assert.ok(restored,'the run is still there');
+  assert.equal(restored.state.run.starReceipts.length,1);
+  assert.equal(restored.state.towers.find(t=>t.type==='scarecrow').level,5);
 });
 
 test('a completed campaign remains resumable until its last paid star receipt is visible',async t=>{

@@ -13,6 +13,8 @@
  * puts one in front of the player. `desc` is `up + ' ' + down`; the card face shows `down` in its own colour. The numbers are first guesses
  * for the 3.2.0 balance pass: every effect below is one named line, so tuning one is a one-number change.
  */
+import { WARD } from './constants.js';
+
 const tower = (family, stat, change) => ({ kind: 'towerStat', family, stat, ...change });
 const hero = (stat, change) => ({ kind: 'heroStat', stat, ...change });
 const eco = (stat, change) => ({ kind: 'eco', stat, ...change });
@@ -38,7 +40,8 @@ export const PERKS = [
   card('common', 'trapStock', '두툼한 낙엽', '낙엽 덫이 길에 하나 더 깔려요.', ['trap'], tower('trap', 'traps', { add: 1 })),
   // 3.4.0 (owner: "초소 2종류 발굴해봐"): the two new families' own cards. 'restraw' is the seconds a scarecrow lies fallen, so a mul under 1 helps.
   card('common', 'puffWide', '큰 홀씨', '민들레 홀씨가 20% 더 넓게 터져요.', ['dandelion'], tower('dandelion', 'splash', { mul: 1.2 })),
-  card('common', 'strawQuick', '빠른 짚단', '쓰러진 허수아비가 20% 더 빨리 일어나요.', ['scarecrow'], tower('scarecrow', 'restraw', { mul: 0.8 })),
+  // 3.4.0 review: never under WARD.minStraw (the lead's gate: one scarecrow never locks a leader out), so the card says where it stops.
+  card('common', 'strawQuick', '빠른 짚단', `쓰러진 허수아비가 20% 더 빨리 일어나요 (가장 빨라도 ${WARD.minStraw}초).`, ['scarecrow'], tower('scarecrow', 'restraw', { mul: 0.8 })),
   card('common', 'allDmg', '수비대 훈련', '모든 초소의 피해가 6% 늘어요.', [], tower('all', 'dmg', { mul: 1.06 })),
   card('common', 'allRange', '높은 망루', '모든 초소가 6% 더 멀리 닿아요.', [], tower('all', 'range', { mul: 1.06 })),
   card('common', 'heroDmg', '대장의 팔심', '대장이 던지는 도토리 부메랑의 피해가 30% 늘어요.', [], hero('dmg', { mul: 1.3 })),

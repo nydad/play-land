@@ -207,19 +207,24 @@ export const STAR = Object.freeze({ max: 5, saveMax: 256, growth: 1.12, laterPri
   normalChance: 0.70, jackpotChance: 0.06, priceMul: Object.freeze([1.1, 1.3, 1.55, 1.85, 2.2]),
   traits: Object.freeze({ sling: 'preyDamage', cannon: 'blastRadius', trap: 'trapStock',
     fountain: 'wetTime', hive: 'swarmSize', shroom: 'chainTargets', mirror: 'beamHeat',
-    // 3.4.0: the dandelion's puff bursts fluffRadius m wider, the scarecrow stands up strawSpeed sooner (restraw / (1 + n×bonus)).
-    dandelion: 'fluffRadius', scarecrow: 'strawSpeed' }),
+    // 3.4.0: the dandelion's puff bursts fluffRadius m wider, the scarecrow shelters strawCover more towers. 3.4.0 review: the spec's
+    // strawSpeed (stands up sooner) did nothing at Lv5, where the stars are: WARD.minStraw already holds a Lv5 scarecrow's restraw.
+    dandelion: 'fluffRadius', scarecrow: 'strawCover' }),
   bonus: Object.freeze({ dmg: 0.2, rate: 0.15, range: 0.1, crit: 0.1, slow: 0.06, refund: 0.6,
     preyDamage: 0.4, blastRadius: 0.4, trapStock: 2, wetTime: 0.8, swarmSize: 1, chainTargets: 1, beamHeat: 0.4,
-    fluffRadius: 0.3, strawSpeed: 0.2 }),
+    fluffRadius: 0.3, strawCover: 1 }),
   weights: Object.freeze({ dmg: 3, rate: 3, range: 2, crit: 2, slow: 3, refund: 1 }),
   pools: Object.freeze({ attack: Object.freeze(['dmg', 'rate', 'range', 'crit', 'refund']),
     support: Object.freeze(['slow', 'rate', 'range', 'dmg', 'refund']),
     // 3.4.0: the scarecrow slows nothing, so a 'guard' support never rolls 'slow' (luck.js picks this pool by f.support).
     guard: Object.freeze(['rate', 'range', 'dmg', 'refund']) }) });
 // 3.4.0 scarecrow: a darkness the owl aims at a sheltered tower lands on the scarecrow with radius darkR m instead, and a
-// leader a decoy fooled takes the decoy's taunt for tauntTime s.
-export const WARD = Object.freeze({ darkR: 1.2, tauntTime: 4 });
+// leader a decoy fooled takes the decoy's taunt for tauntTime s (짚 분신 lengthens it). minStraw (3.4.0 review): the fewest seconds a
+// fallen scarecrow lies, whatever the 빠른 짚단 card does to restraw (sim/towers.js model). The lead's gate (tools/tower-duel.mjs
+// --standoff): beside one scarecrow every leader still lands a stop in each 30 s, and that needs the scarecrow to lie longer than the
+// 10.5 s between the ant king's and the hedgehog king's marks and the boar's 9 s roars. 10.7 s is the decoy Lv5's value the gate was
+// tuned on; before the floor, star growth and the old strawSpeed trait took it lower and ★2 already locked the boar out.
+export const WARD = Object.freeze({ darkR: 1.2, tauntTime: 4, minStraw: 10.7 });
 // 3.4.0 dandelion seednet: a grounded bird glides down to y m and, once it is up again, cannot be grounded for immune s.
 export const GROUNDED = Object.freeze({ y: 0.35, immune: 2 });
 // 3.0.6 supply crates (playtest: "보급 도토리는 빈도는 절반으로 줄이고 더 티나서 줏을수있게", "보상은 크게해서 도파민 터지도록"):

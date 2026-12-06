@@ -95,7 +95,7 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     // 3.3.0 산토끼: true while it is in the air of a leap (see moveEnemies); only a hare carries it.
     ...(a.ability.leap && { airborne:false }) };
   const m = { segment:0, lateral, bossPace:boss ? leaderPace(c,type,wave) : 1, pace, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
-    reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, heal:0, healSum:0, controlImmune:0, sheetStop:false, stopT:0, flinch:0, knockLog:[],
+    reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, under:0, underValue:0, heal:0, healSum:0, controlImmune:0, sheetStop:false, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,lethal:null,clock:0,cut:0}, lastBy:'hero',lastTower:null, dead:false,
     species:a, route:c.paths.get(pathId), tierRow:TIERS[tier], hud:null, summonT:0, flanked:false,
     // v3.1.7 boss state: pher (ant king aura seconds left), hold (fox crouch seconds), curl (hedgehog king curled).
@@ -322,6 +322,8 @@ export function moveEnemies(c) {
   for (let i=0;i<enemies.length;i++) {
     const e=enemies[i], m=c.mob.get(e), a=m.species;
     m.knock=dec(m.knock,DT); m.mark=dec(m.mark,DT);
+    // 3.4.0 review: a weaker mark that waited under a stronger one (combat.markFor) takes over when the stronger ends.
+    if (m.under>0) { m.under=dec(m.under,DT); if (!(m.mark>0)) { m.markValue=m.underValue; m.mark=m.under; m.under=0; } }
     if (e.bare && !(e.bare=dec(e.bare,DT))) status(c,e,'bare',false);
     // v2.1 mole beat: one beat on sim time for every digging animal on the map, so whole columns duck for `dig` s and
     // peek for `peek` s together (s.t is restored, so retries and reloads keep the phase). A trap pop throws one up for

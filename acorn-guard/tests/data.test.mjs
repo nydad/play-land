@@ -16,7 +16,7 @@ import { ENEMY_INTRO, TIPS } from '../src/data/text.js';
 import { ENEMY_COUNTERS, LEADER_RULES, STAR_RESULT, TOWER_BOOK, starLine, wardWords, groundWords } from '../src/data/text.js';
 import { SYNERGIES } from '../src/data/synergies.js';
 import { ABILITIES } from '../src/data/abilities.js';
-import { GROUNDED, PERK_RULE } from '../src/data/constants.js';
+import { GROUNDED, PERK_RULE, WARD } from '../src/data/constants.js';
 import { checkPerks, checkText } from '../tools/validate-data.mjs';
 import { ownedEffects } from '../src/sim/perks.js';
 import { transformCue } from '../src/view/transform-cue.js';
@@ -166,9 +166,12 @@ test('the dandelion and the scarecrow join TOWER_ORDER at the end with Korean te
   assert.equal(new Set(ids).size,ids.length);
   assert.deepEqual([TOWERS.dandelion.kind,TOWERS.dandelion.air,TOWERS.dandelion.baseCost],['attack',true,140]);
   assert.deepEqual([TOWERS.scarecrow.kind,TOWERS.scarecrow.support,TOWERS.scarecrow.air,TOWERS.scarecrow.baseCost],['support','guard',true,120]);
-  // The lead's decoy numbers: restraw 10 and cover 3 at Lv4/Lv5, Lv5's restraw 12 after the standoff cap gate (roles.test); guard and
-  // ring are not stretched by RANGE_SCALE.
-  assert.deepEqual(TOWERS.scarecrow.branches.A.levels.map(b=>[b.restraw,b.cover,b.guard]),[[10,3,7.5],[12,3,8.5]]);
+  // The lead's decoy numbers: cover 3 at Lv4/Lv5, Lv5's restraw 10.7 after the standoff cap gate (roles.test; WARD.minStraw, the
+  // floor under every scarecrow); 3.4.0 review: Lv4 11 and the chime's Lv4 11.5, so each paid level stands up sooner than the one
+  // before (12 at Lv3). Guard and ring are not stretched by RANGE_SCALE.
+  assert.deepEqual(TOWERS.scarecrow.branches.A.levels.map(b=>[b.restraw,b.cover,b.guard]),[[11,3,7.5],[10.7,3,8.5]]);
+  assert.deepEqual(TOWERS.scarecrow.branches.B.levels.map(b=>b.restraw),[11.5,11]);
+  assert.equal(TOWERS.scarecrow.branches.A.levels[1].restraw,WARD.minStraw);
   assert.deepEqual(TOWERS.scarecrow.branches.B.levels.map(b=>[b.ring,b.dig]),[[6,2.5],[7,3]]);
   assert.deepEqual(TOWERS.dandelion.branches.B.levels.map(b=>b.ground),[1.5,2]);
   const ratios=family=>efficiencyTable(family).map(r=>Math.round(r.ratio*100)/100);
@@ -193,8 +196,8 @@ test('the dandelion\'s and the scarecrow\'s words are Korean, emoji-free and bui
     }),
     ...['fluff','seednet','decoy','chime'].flatMap(id=>[ABILITIES[id].name,...ABILITIES[id].text]),
     ...fresh.flatMap(syn=>[syn.name,syn.text]), ...cards.flatMap(p=>[p.name,p.desc]),
-    ...TIPS.filter(tip=>/민들레|홀씨|허수아비/.test(tip)), STAR_RESULT.fluffRadius, STAR_RESULT.strawSpeed,
-    starLine({fluffRadius:0.3,strawSpeed:0.2}), LEADER_RULES.briefing(), CHAPTERS[0].intro,
+    ...TIPS.filter(tip=>/민들레|홀씨|허수아비/.test(tip)), STAR_RESULT.fluffRadius, STAR_RESULT.strawCover,
+    starLine({fluffRadius:0.3,strawCover:1}), LEADER_RULES.briefing(), CHAPTERS[0].intro,
     ...wardWords(TOWERS.scarecrow.levels[0]), ...wardWords(TOWERS.scarecrow.levels[0],3.2), groundWords(TOWERS.dandelion.branches.B.levels[0]),
   ];
   for (const line of lines) assert.ok(korean(line),line);
@@ -212,8 +215,9 @@ test('the dandelion\'s and the scarecrow\'s words are Korean, emoji-free and bui
   assert.match(wardWords(scarecrow.branches.B.levels[0])[2],/풍경 6m 안 멈춘 초소를 깨워요/);
   assert.deepEqual(wardWords(lv1,3.2),['쓰러졌어요 · 4초 뒤 일어나요','수비대장이 곁에 가면 바로 일어나요']);
   assert.equal(groundWords(TOWERS.dandelion.branches.B.levels[1]),'홀씨에 걸린 새는 2초 동안 땅에 내려와요');
-  // The scarecrow's star trait and its card are told apart (오뚝이 / 빠른 짚단).
-  assert.notEqual(STAR_RESULT.strawSpeed,cards.find(p=>p.id==='strawQuick').name);
+  // The scarecrow's star trait and its card are told apart (짚 울타리 / 빠른 짚단), and the card says where its 20% stops (WARD.minStraw).
+  assert.notEqual(STAR_RESULT.strawCover,cards.find(p=>p.id==='strawQuick').name);
+  assert.ok(cards.find(p=>p.id==='strawQuick').desc.includes('가장 빨라도 '+WARD.minStraw+'초'));
   assert.deepEqual(checkText(),[]);
 });
 

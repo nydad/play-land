@@ -108,17 +108,19 @@ export function holdTimedOut(c) {
 // shot NEb's animals (every family's Lv1 reach is 6.25 m or more), so a working tower sold for every acorn. Any reach at all counts: a cannon on
 // G5 that only grazes NE (less than COVERED of it) still hits what passes there. The nominal test comes first: only the endless forest's new
 // sites G4, G5, R3 and R5 ever pass it (RESTING; validate-data checks that no story site is in any layout), so a story tower never rests.
+// 3.4.0 merge: a guard (the scarecrow, b.guard m) never rests. Its work is sheltering the towers around it from a leader's stop, which
+// does not depend on its rattle reaching a road, so it keeps the usual share when sold.
 export function idleAt(c, p, b) {
-  if (!growing(c) || !p) return false;
+  if (!growing(c) || !p || b.guard) return false;
   const row = c.coverage.get(p.id), open = c.s.openPaths;
   if (open.some(id => (row.get(id) ?? 0) >= COVERED)) return false;
   return !open.some(id => lengthInRange(c.paths.get(id), p, b) > 0);
 }
 // May a tower of model `b` on site p rest in some layout (the tray's note on a site before anything is built there, IDLE.site)? Each road open
 // when p's ground opens has a site that b does not reach (roads that open later only add cover). In fact only G5 does, and only for a short
-// reach (a Lv1 trap, fountain or shroom); G4, R3 and R5 are always within some open road's reach of every family.
+// reach (a Lv1 trap, fountain, shroom or dandelion; a scarecrow never rests); G4, R3 and R5 are always within some open road's reach of every family.
 export function mayRest(c, p, b) {
-  if (!growing(c) || !p || !RESTING.includes(p.id)) return false;
+  if (!growing(c) || !p || b.guard || !RESTING.includes(p.id)) return false;
   const from = plotOpens(p.id);
   return LOGICAL.every(r => r.opens > from || r.sites.some(id => !(lengthInRange(c.paths.get(id), p, b) > 0)));
 }

@@ -304,7 +304,7 @@ test('a tower that reaches no open road rests (info.idle) and sells for every ac
   const k37 = createSim({ save: fixture('k37-start'), manualUpgrade: true });
   assert.ok(k37.state.openPaths.includes('NE'));
   const rests = new Map(k37.buildOptions('G5').map(o => [o.family, !!o.rests]));
-  assert.deepEqual([...rests].filter(([, r]) => r).map(([f]) => f).sort(), ['fountain', 'shroom', 'trap']);
+  assert.deepEqual([...rests].filter(([, r]) => r).map(([f]) => f).sort(), ['dandelion', 'fountain', 'shroom', 'trap'], 'the short reaches rest; a scarecrow (a guard) never does');
   const trap = build(k37, 'G5', 'trap');
   assert.equal(k37.towerInfo(trap.id).idle, true);
   assert.equal(k37.towerInfo(trap.id).sellValue, trap.invested);

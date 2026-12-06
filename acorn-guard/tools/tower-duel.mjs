@@ -3,7 +3,8 @@
 // branch, per 100 acorns invested, and relative to the cannon at the same level.
 // Then, per animal type, the best branch per 100 acorns (top three and the winner's margin), which rows win or are weak
 // (<= 30 % of the column's best) and each family's wins, and the pair gains: a tower's damage with a partner beside it over
-// its damage alone (the pairings of SYNERGY, plus what the hornet's melt and the jet's push give). tests/roles.test.mjs pins
+// its damage alone (the pairings of SYNERGY, plus what the hornet's melt, the jet's push and, since 3.4.0, the seednet's drop give;
+// over max(alone, 1), as the storm alone deals nothing to crows). tests/roles.test.mjs pins
 // the structure: every type has its own best branch, no branch wins three types, every family wins one.
 //   node tools/tower-duel.mjs [--level=5] [--scenarios=beetle,hedgehog,...] [--seconds=60] [--pairs=no]
 //   node tools/tower-duel.mjs --stars=N [--level=5 ...]   every Lv5 tower in the table has N bought star upgrades (controlled: neutral
@@ -40,6 +41,8 @@ const SCENARIOS = {
   // v3.0.7: the healer's own column. Each ladybug mends the wounded friends within 3 m by 4 % of their health a second, so a
   // line of them only falls to bursts that outrun the mending, to bodies pushed or held apart, or to beams that stay on one.
   healer: { enemy: 'ladybug', hp: 120, interval: 0.7, note: '치유 무당벌레 줄(서로 4%씩 치료, 0.7초 간격)' },
+  // 3.4.0: the dandelion's column. A bat flock weaves above the road in a tight stream, where one puff bursting in the sky hits many.
+  bats: { enemy: 'bat', hp: 40, interval: 0.16, note: '박쥐 떼(지그재그 비행, 0.16초 간격)' },
 };
 // Scenarios of the awakening report only (not in the roles matrix): moderate health, so kills happen and an ability that lives on
 // kills (the burst's spikes, the prism's rainbow, the hornet's lethal venom) shows; uncapped: the story's road factor leaves them
@@ -55,10 +58,13 @@ const AWAKEN_SCENARIOS = {
   snails: { enemy: 'snail', hp: 20, interval: 0.2, uncapped: true, note: '달팽이 떼(체력 2200, 갑옷 5, 0.2초): 느려서 길게 이어 와요' },
   band: { enemy: 'beetle', hp: 15, interval: 0.3, uncapped: true, note: '딱정벌레 떼(체력 3900, 갑옷 12, 0.3초)' },
   dash: { enemy: 'weasel', hp: 45, interval: 0.4, uncapped: true, note: '빠른 족제비 떼(체력 990, 0.4초)' },
+  // 3.4.0 the dandelion's rows: flyers that live through a burst or two.
+  flock: { enemy: 'bat', hp: 150, interval: 0.3, uncapped: true, note: '단단한 박쥐 떼(체력 1800, 0.3초): 한 번 터져서는 안 떨어져요' },
+  crows: { enemy: 'crow', hp: 30, interval: 0.4, uncapped: true, note: '단단한 까마귀 떼(체력 1200, 0.4초)' },
 };
 // A scenario by name: the role scenarios first, then the awakening rows' own.
 const scenarioOf = name => SCENARIOS[name] ?? AWAKEN_SCENARIOS[name];
-const ATTACKERS = ['sling', 'cannon', 'fountain', 'hive', 'shroom', 'mirror', 'trap'];
+const ATTACKERS = ['sling', 'cannon', 'fountain', 'hive', 'shroom', 'mirror', 'trap', 'dandelion'];
 function field(sc,seconds,partner=null,off=false) {
   const plot = { id: 'P', chapter: 1, x: 0, z: -22, pad: [0, -19.75] };
   // A pairing partner (v3.0.7) stands 4 m upstream: the same stream passes it first.
@@ -146,11 +152,14 @@ export const PAIRS = [
   ['깨짐: 박격포가 언 적을', 'snail', { family: 'cannon', level: 5, branch: 'A' }, { family: 'fountain', level: 5, branch: 'A' }],
   ['녹이기: 저격 망루가 말벌 독에 녹는 정예를', 'elite', { family: 'sling', level: 5, branch: 'A' }, { family: 'hive', level: 5, branch: 'B' }],
   ['밀치기: 박격포가 물대포에 밀려 뭉친 갑옷 행렬을', 'beetle', { family: 'cannon', level: 5, branch: 'A' }, { family: 'fountain', level: 5, branch: 'B' }],
+  // 3.4.0 the seednet is a helper: the storm cannot aim at a crow at all, but one glued to the road is a ground body for it.
+  ['추락: 천둥 버섯이 홀씨 그물에 떨어진 까마귀를', 'crow', { family: 'shroom', level: 5, branch: 'A' }, { family: 'dandelion', level: 5, branch: 'B' }],
 ];
+// The gain over max(alone, 1) DPS: a tower that does nothing alone (the storm on crows) reads as its paired damage, not as infinity.
 export function pairGain(name, tower, partner, seconds = 60) {
   const alone = duel(name, tower.family, tower.level, tower.branch, seconds).dps;
   const paired = duel(name, tower.family, tower.level, tower.branch, seconds, partner).dps;
-  return { alone, paired, gain: alone > 0 ? paired / alone : Infinity };
+  return { alone, paired, gain: paired / Math.max(alone, 1) };
 }
 
 // The table behind the printout: one row per family (Lv1-3) or branch (Lv4-5), one cell per scenario.
@@ -206,6 +215,10 @@ export const AWAKEN_ROWS = [
   ['감전 버섯 과충전', 'shroom', 'B', ['healer']],
   ['돋보기 태양 집광', 'mirror', 'A', ['crown', 'cohort']],
   ['프리즘 무지개 분광', 'mirror', 'B', ['snails', 'band']],
+  // 3.4.0: the fluff's seed shower in its own flock and the crows; the seednet's sticky seeds measured as the mortar's damage on the
+  // birds the seednet holds down (its job is the others' damage, like the fountains').
+  ['솜털 폭죽 홀씨 소나기', 'dandelion', 'A', ['flock', 'crows']],
+  ['홀씨 그물 끈끈 홀씨', 'dandelion', 'B', ['crows'], true],
 ];
 const AWAKEN_SEEDS = [3, 4, 5];
 export function awakenRow([label, family, branch, scenarios, support], seconds = 60, seeds = AWAKEN_SEEDS) {

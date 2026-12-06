@@ -14,10 +14,11 @@ import { PERKS } from '../src/data/perks.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
-import { BOOMERANG, COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FIRE, FLIGHT, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, RALLY, SKILL_CHAPTER, SLOT, STATUS, SYNERGY, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
+import { ABILITIES } from '../src/data/abilities.js';
+import { BOOMERANG, COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FIRE, FLIGHT, GROUNDED, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, RALLY, SKILL_CHAPTER, SLOT, STATUS, SYNERGY, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
 import { initWorld, walkable, routes, coverage, position, random, sampleRoute, nearestOnRoute } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, reveal, waveHp, queueReinforcements, releaseReinforcements } from '../src/sim/enemies.js';
-import { lay, act, hit, payload, areaHit, dots, poison, startUlt, startBarrage, finishCast, barrage, projectiles, traps, previewLog, logs, startHoney, honeyPools, startRally, autoRally, heroDamage } from '../src/sim/combat.js';
+import { lay, act, hit, payload, areaHit, dots, poison, startUlt, startBarrage, finishCast, barrage, projectiles, traps, previewLog, logs, startHoney, honeyPools, startRally, autoRally, heroDamage, select } from '../src/sim/combat.js';
 import { drop, coins, deaths, leaks, crates } from '../src/sim/economy.js';
 import { tickFever } from '../src/sim/luck.js';
 import { fieldsTick } from '../src/sim/awaken.js';
@@ -1725,6 +1726,207 @@ test('all projectile kinds have flight speeds and tracking and ballistic shots u
   near(Math.hypot(pine.vx,pine.vy,pine.vz),FLIGHT.speed.pinecone);
   const flight=Math.hypot(4,target.size*0.6-1.1)/FLIGHT.speed.chestnut;
   near(shell.vx,-4/flight);
+});
+
+// ---- 3.4.0 민들레 홀씨포 (owner: "초소 2종류 발굴해봐"): sky first, a burst in the air, and the seednet's grounding ----
+// A body that lives through anything the test throws at it.
+const tough=(c,type,d)=>{ const e=mob(c,type,d); e.hp=e.maxHp=1e6; e.shield=false; return e; };
+// A seednet puff of `ground` s, hit straight on the body (the payload a Lv5 seednet's puff carries).
+const gluePuff=(c,e,ground=2)=>hit(c,e,{...payload(c,'hero','dandelion','seednet',1,'phys',true),splash:1.6,airBurst:true,ground},e.x,e.z);
+// Lands every projectile in flight (they home on their targets).
+const landAll=c=>{ for (let i=0;i<240 && c.s.projectiles.length;i++) projectiles(c); };
+
+test('the dandelion aims at a flyer before anything on the ground, and at the ground when no flyer is in reach',()=>{
+  const c=arena(), crow=tough(c,'crow',20), mouse=tough(c,'mouse',24);
+  // The mouse is further along (first for every other tower); the dandelion still takes the crow.
+  const t=tower(c,'dandelion',3,null,crow.x+2,crow.z+2);
+  assert.equal(select(c,t,12,'first',true),mouse);
+  act(c);
+  const [puff]=c.s.projectiles;
+  assert.deepEqual([puff.kind,puff.targetId,t.targetId],['puff',crow.id,crow.id]);
+  assert.equal(puff.payload.airBurst,true);
+  // The branches fly as their own kinds, and the seednet's puff carries its grounding time.
+  for (const [key,kind,ground] of [['A','fluff',0],['B','seednet',TOWERS.dandelion.branches.B.levels[1].ground]]) {
+    const d=arena(), bird=tough(d,'crow',20);
+    tower(d,'dandelion',5,key,bird.x+2,bird.z+2); act(d);
+    assert.deepEqual([d.s.projectiles[0].kind,d.s.projectiles[0].payload.ground],[kind,ground]);
+  }
+  // No flyer in reach: the ground animal.
+  const g=arena(), only=tough(g,'mouse',24), ground=tower(g,'dandelion',1,null,only.x+2,only.z+2);
+  act(g);
+  assert.equal(ground.targetId,only.id);
+  landAll(g);
+  assert.ok(only.hp<only.maxHp,'the puff bursts on the ground animal too');
+});
+
+test('the puff\'s burst reaches flyers and the owl up in its high hunt, but no puff is ever aimed at the owl up there',()=>{
+  const c=arena(9), owl=tough(c,'owl',20), crow=tough(c,'crow',20.5), mouse=tough(c,'mouse',21);
+  owl.high=true;
+  const burst=(splash,airBurst)=>{
+    const before=[owl.hp,crow.hp,mouse.hp];
+    areaHit(c,crow.x,crow.z,{...payload(c,'hero','dandelion',null,10,'phys',true),splash,...(airBurst && {airBurst:true})},'puff');
+    return [owl.hp<before[0],crow.hp<before[1],mouse.hp<before[2]];
+  };
+  assert.deepEqual(burst(1.5,true),[true,true,true],'the puff bursts in the sky: owl up high, crow and mouse');
+  assert.deepEqual(burst(1.5,false),[false,false,true],'any other splash stays on the ground');
+  // Aim: the owl up high alone in reach is no target for a dandelion (a sling, which aims at the sky, still finds it) ...
+  const lone=arena(9), high=tough(lone,'owl',20);
+  high.high=true;
+  const t=tower(lone,'dandelion',5,'A',high.x+2,high.z+2), sling=tower(lone,'sling',1,null,high.x-2,high.z+2);
+  act(lone);
+  assert.equal(t.targetId,null);
+  assert.equal(sling.targetId,high.id);
+  assert.ok(lone.s.projectiles.every(q=>q.owner!==t.id));
+  // ... and once it is down from its hunt, it is a flyer like any other (a tower that found nothing looks again next tick).
+  high.high=false;
+  act(lone);
+  assert.equal(t.targetId,high.id);
+});
+
+test('seednet glues a crow to the road for its ground time: ground towers hit it, then it takes off and cannot be glued for 2 s',()=>{
+  const c=arena(), crow=tough(c,'crow',20), m=c.mob.get(crow), ground=TOWERS.dandelion.branches.B.levels[1].ground;
+  const seednet=tower(c,'dandelion',5,'B',crow.x+3,crow.z+3);
+  act(c); landAll(c);
+  assert.deepEqual([crow.flying,crow.grounded],[false,true]);
+  near(m.grounded,ground);
+  assert.ok(c.events.some(e=>e.type==='status' && e.id===crow.id && e.status==='grounded' && e.on));
+  // A ground tower now aims at it, its splash reaches it, and the rapid sling's flyer hunt no longer applies to it.
+  const cannon=tower(c,'cannon',1,null,crow.x-2,crow.z+2);
+  c.s.projectiles.length=0; c.towerMem.get(seednet).cooldown=99;
+  act(c);
+  assert.equal(cannon.targetId,crow.id);
+  const hp=crow.hp;
+  landAll(c);
+  assert.ok(crow.hp<hp,'the chestnut lands on the grounded crow');
+  // It glides down to GROUNDED.y.
+  for (let i=0;i<ticksFor(1);i++) moveEnemies(c);
+  assert.ok(Math.abs(crow.y-GROUNDED.y)<0.02,'down at '+crow.y);
+  // Its time runs out: it flies again, rises back toward FLIGHT.height, and a puff in the next GROUNDED.immune s does not glue it.
+  for (let i=0;i<ticksFor(ground)-ticksFor(1)-1;i++) moveEnemies(c);
+  assert.equal(crow.flying,false,'down for its whole ground time');
+  moveEnemies(c);
+  assert.deepEqual([crow.flying,crow.grounded],[true,false]);
+  near(m.groundImmune,GROUNDED.immune-DT);
+  assert.ok(c.events.some(e=>e.type==='status' && e.id===crow.id && e.status==='grounded' && !e.on));
+  gluePuff(c,crow);
+  assert.equal(crow.flying,true,'immune');
+  for (let i=0;i<ticksFor(GROUNDED.immune);i++) moveEnemies(c);
+  near(crow.y,FLIGHT.height);
+  assert.equal(m.groundImmune,0);
+  gluePuff(c,crow);
+  assert.equal(crow.flying,false,'glued again once the immunity is over');
+});
+
+test('a freeze or a stun holds the grounded clock; leaders, gliders and hares are never grounded',()=>{
+  const c=arena(), crow=tough(c,'crow',20), m=c.mob.get(crow);
+  gluePuff(c,crow,2);
+  for (const hold of ['frozen','stunned']) {
+    crow[hold]=0.5;
+    const left=m.grounded;
+    for (let i=0;i<ticksFor(0.4);i++) moveEnemies(c);
+    near(m.grounded,left);
+    for (let i=0;i<ticksFor(0.2);i++) moveEnemies(c);
+    assert.equal(crow[hold],0);
+    assert.ok(m.grounded<left,hold+' over: the clock runs again');
+  }
+  assert.equal(crow.flying,false);
+  // The crow king (a leader), a gliding squirrel in its glide and a hare in a leap keep to the air.
+  const d=arena(9), king=tough(d,'crowking',20), glider=tough(d,'glider',22), hare=tough(d,'hare',24);
+  glider.flying=true; hare.airborne=true;
+  for (const e of [king,glider,hare]) {
+    const flying=e.flying;
+    gluePuff(d,e);
+    assert.equal(e.flying,flying,e.type);
+    assert.equal(e.grounded,undefined,e.type);
+    assert.equal(d.mob.get(e).grounded,0,e.type);
+  }
+  assert.ok(!d.events.some(e=>e.type==='status' && e.status==='grounded'));
+});
+
+// An awakened dandelion: `stars` bought star upgrades with neutral results (the ability's tier comes from their count alone).
+const awakened=(c,key,stars,x,z)=>{ const t=tower(c,'dandelion',5,key,x,z); t.starUps=Array.from({length:stars},()=>({result:'refund',jackpot:false})); return t; };
+test('홀씨 소나기: every few puffs burst into small puffs at the other flyers nearest the burst, by distance and then id',()=>{
+  for (const [stars,row] of [[5,ABILITIES.fluff.tiers[0]],[8,ABILITIES.fluff.tiers[1]]]) {
+    const c=arena(), target=tough(c,'crow',20), others=[0.7,1.3,1.3,2,2.6,3.2,8].map(back=>tough(c,'crow',20-back));
+    const t=awakened(c,'A',stars,target.x+2,target.z+2), m=c.towerMem;
+    const expected=[...others].sort((a,b)=>((a.x-target.x)**2+(a.z-target.z)**2)-((b.x-target.x)**2+(b.z-target.z)**2) || a.id-b.id).slice(0,row.seeds).map(e=>e.id);
+    const showers=[];
+    for (let n=1;n<=row.every*2;n++) {
+      act(c); landAll(c); m.get(t).cooldown=0;
+      showers.push(c.events.filter(e=>e.type==='ability' && e.id==='seedShower').length);
+    }
+    // Every `every`-th puff, and only those.
+    assert.deepEqual(showers,Array.from({length:row.every*2},(_,i)=>i+1>=2*row.every ? 2 : i+1>=row.every ? 1 : 0),'★'+stars);
+    const cue=c.events.find(e=>e.type==='ability' && e.id==='seedShower');
+    assert.deepEqual(cue.ids,expected,'★'+stars);
+    assert.deepEqual([cue.tier,cue.towerId],[row.tier,t.id]);
+    // A small puff bursts on nothing: the crow 8 m back, outside every splash and past the `seeds` nearest, is untouched.
+    assert.equal(others.at(-1).hp,others.at(-1).maxHp);
+  }
+});
+
+test('끈끈 홀씨: an awakened seednet keeps a bird down `more` s longer and it takes `mark` more while it is down',()=>{
+  for (const [stars,row] of [[5,ABILITIES.seednet.tiers[0]],[8,ABILITIES.seednet.tiers[1]]]) {
+    const c=arena(), crow=tough(c,'crow',20), m=c.mob.get(crow), calm=arena(), plain=tough(calm,'crow',20);
+    awakened(c,'B',stars,crow.x+2,crow.z+2);
+    act(c); landAll(c);
+    near(m.grounded,TOWERS.dandelion.branches.B.levels[1].ground+row.more);
+    plain.flying=false;   // the same crow on the ground, not glued: no mark
+    const hurt=strike(c,crow,100,'phys'), base=strike(calm,plain,100,'phys');
+    near(hurt/base,1+row.mark);
+    // The mark lasts as long as the bird is down.
+    near(m.mark,m.grounded);
+  }
+  // A plain (not awakened) seednet marks nothing.
+  const c=arena(), crow=tough(c,'crow',20);
+  tower(c,'dandelion',5,'B',crow.x+2,crow.z+2);
+  act(c); landAll(c);
+  assert.equal(crow.flying,false);
+  assert.equal(c.mob.get(crow).mark,0);
+});
+
+// A board of awakened dandelions, a storm and a cannon against crows, bats and mice (the forest fixture, every family open).
+function skyBoard(seed) {
+  const data=structuredClone(forest);
+  data.MAP.heroStart=[-32,-2];
+  data.MAP.paths=[{id:'N',chapter:1,air:false,points:[[-40,-12],[55,-12]]}];
+  data.MAP.plots=Array.from({length:6},(_,i)=>({id:'P'+i,chapter:1,x:i*5,z:-8,pad:[i*5,-5.8]}));
+  Object.assign(data.CHAPTERS[0],{newPaths:['N'],unlock:TOWER_ORDER,countdown:1000,startMoney:30000});
+  data.WAVES=[[wave(group('crow',30,'N',0,0.4),group('bat',40,'N',0,0.25),group('mouse',20,'N',0,0.6))]];
+  Object.assign(data.TUNING,{chapterHpMul:[80],bossHpMul:[1],speedMul:[1],xpBase:1e8});
+  const save=createSim({data,seed}).save(), cp=save.checkpoints.wave;
+  for (const [i,[type,branch,stars]] of [['dandelion','A',8],['dandelion','B',8],['shroom','A',0],['cannon','A',0],['dandelion','A',5],['dandelion','B',5]].entries()) {
+    const p=cp.plots[i], id=cp.nextId++;
+    p.towerId=id;
+    cp.towers.push({id,plotId:p.id,type,level:5,branch,branchId:TOWERS[type].branches[branch].id,stars:0,starUps:Array.from({length:stars},()=>({result:'refund',jackpot:false})),
+      overdrive:0,buildT:20,invested:[1,2,3,4,5].map(l=>levelCost(type,l)).reduce((a,b)=>a+b),dmgDealt:0,kills:0,targetMode:'first',cooldown:0,pulses:0,chapterDamage:0});
+  }
+  const sim=createSim({data,save,seed,manualUpgrade:true});
+  if (sim.state.phase==='chapterIntro') sim.cmd({type:'skipIntro'});
+  sim.state.barn.hp=sim.state.barn.maxHp=1e9;
+  return sim;
+}
+test('determinism: the same board of dandelions against flyers plays the same events and state twice; birds are grounded and showers fall',()=>{
+  const run=()=>{
+    const sim=skyBoard(7), digest=createHash('sha256'), seen=new Set();
+    // The flock reaches the towers after about 15 s and the board clears it by about 38 s (the stage is won: step then plays no tick).
+    for (let i=0;i<ticksFor(40);i++) {
+      sim.step(DT);
+      const events=sim.drainEvents();
+      for (const e of events) if (e.type==='ability' || (e.type==='status' && e.status==='grounded')) seen.add(e.type==='ability' ? e.id : 'grounded');
+      digest.update(JSON.stringify(events));
+      if (i%30===0) digest.update(JSON.stringify(sim.state));
+    }
+    return {hash:digest.digest('hex'),seen:[...seen].sort()};
+  };
+  const first=run(), second=run();
+  assert.equal(first.hash,second.hash);
+  assert.deepEqual(first.seen,['grounded','seedShower']);
+});
+
+test('the bot\'s cheering knows every family that aims at the sky',()=>{
+  // canAttack reads TOWERS[].air: the old seven keep their answer (sling, hive, mirror), the dandelion and the scarecrow join.
+  assert.deepEqual(TOWER_ORDER.filter(f=>TOWERS[f].air),['sling','hive','mirror','dandelion','scarecrow']);
 });
 
 function seedFor(predicate) {

@@ -151,6 +151,27 @@ test('연발 새총 hunts runners and flyers (3.6x), every sling 1.9x, the rolli
   assert.ok(!huntable({ type: 'ladybug' }, TOWERS.shroom.branches.A.levels[0].hunt.tags));
 });
 
+// 3.4.0 민들레 홀씨포: every level hunts flyers (Lv1-3 and seednet 1.4x, fluff 2x); a leader takes base damage; a bird the seednet glued
+// to the road is a ground body, so the hunt of every tower that hunts flyers (the dandelion's and the rapid sling's) is off while it is down.
+test('the dandelion hunts flyers, never a leader, and a grounded bird is no flyer for any hunt', () => {
+  const c = arena();
+  const hunts = [...TOWERS.dandelion.levels, ...TOWERS.dandelion.branches.A.levels, ...TOWERS.dandelion.branches.B.levels].map(l => l.hunt);
+  assert.deepEqual(hunts.map(h => h.mul), [1.4, 1.4, 1.4, 2, 2, 1.4, 1.4]);
+  const crow = body(c, 'crow'), bat = body(c, 'bat'), mouse = body(c, 'mouse');
+  const king = { ...spawn(c, 'crowking', 'N', 1, false, 0) };
+  for (const h of hunts) {
+    assert.equal(preyMul(crow, h), h.mul);
+    assert.equal(preyMul(bat, h), h.mul);
+    assert.equal(preyMul(mouse, h), 1);
+    assert.equal(preyMul(king, h), 1);
+  }
+  const glued = body(c, 'crow', 3);
+  hit(c, glued, { ...payload(c, null, 'dandelion', 'seednet', 1, 'phys', true), splash: 1.6, airBurst: true, ground: 2 }, glued.x, glued.z);
+  assert.equal(glued.flying, false);
+  assert.equal(preyMul(glued, hunts[3]), 1);
+  assert.equal(preyMul(glued, TOWERS.sling.branches.B.levels[0].hunt), 1);
+});
+
 test('the 3.0.7 type bonuses leave the stage bosses alone, only the rapid sling keeps its old 2.4x on a flying boss', () => {
   const c = arena();
   const boss = (type, extra = {}) => ({ ...spawn(c, type, 'N', 1, false, 0), ...extra });
@@ -193,10 +214,12 @@ test('the pairing table is written from the numbers the sim uses', () => {
 });
 
 test('pairs in the duel: the partner beside a tower really lifts what it deals', () => {
-  const need = { shock: 1.4, sting: 2, flip: 2.5, shatter: 1.4, melt: 1.2, push: 1.5 };
+  // 3.4.0 drop: the storm deals nothing to crows alone, so its gain is over max(alone, 1) (pairGain).
+  const need = { shock: 1.4, sting: 2, flip: 2.5, shatter: 1.4, melt: 1.2, push: 1.5, drop: 3 };
   const found = new Set();
   for (const [what, scenario, tower, partner] of PAIRS) {
-    const key = what.startsWith('감전') ? 'shock' : what.startsWith('벌') ? 'sting' : what.startsWith('뒤집기') ? 'flip' : what.startsWith('녹이기') ? 'melt' : what.startsWith('밀치기') ? 'push' : 'shatter';
+    const key = what.startsWith('감전') ? 'shock' : what.startsWith('벌') ? 'sting' : what.startsWith('뒤집기') ? 'flip' : what.startsWith('녹이기') ? 'melt' :
+      what.startsWith('밀치기') ? 'push' : what.startsWith('추락') ? 'drop' : 'shatter';
     const r = pairGain(scenario, tower, partner, 25);
     assert.ok(r.gain >= need[key], what + ' ' + scenario + ' ×' + r.gain.toFixed(2));
     found.add(key);
@@ -206,7 +229,9 @@ test('pairs in the duel: the partner beside a tower really lifts what it deals',
 
 // The role structure: who is best per 100 acorns against each animal type (tools/tower-duel.mjs).
 const CHAMPIONS5 = { beetle: 'hive/queen', snail: 'cannon/mortar', hedgehog: 'shroom/storm', weasel: 'sling/rapid', elite: 'mirror/lens',
-  crow: 'sling/rapid', swarm: 'fountain/freeze', boss: 'sling/sniper', mole: 'trap/carpet', healer: 'shroom/coil' };
+  crow: 'sling/rapid', swarm: 'fountain/freeze', boss: 'sling/sniper', mole: 'trap/carpet', healer: 'shroom/coil',
+  // 3.4.0: the bat flock is the dandelion's (one puff bursting in the sky hits many).
+  bats: 'dandelion/fluff' };
 test('Lv5 duel: every animal type has its own best branch per acorn, no branch rules three, every family wins one', () => {
   const rows = matrix(5, { seconds: 20 }), report = roleReport(rows);
   for (const [type, label] of Object.entries(CHAMPIONS5)) {
@@ -224,12 +249,17 @@ test('Lv5 duel: every animal type has its own best branch per acorn, no branch r
   }
   // The rapid sling is the answer to runners and flyers.
   assert.deepEqual(report.wins['sling/rapid'].sort(), ['crow', 'weasel']);
+  // 3.4.0: the fluff wins the flock and no column of ground animals; the seednet is a helper (the 'drop' pair), not a column's winner.
+  assert.deepEqual(report.wins['dandelion/fluff'], ['bats']);
+  assert.deepEqual(report.wins['dandelion/seednet'], []);
+  assert.ok(helpers.has('dandelion/seednet'));
 });
 
 test('Lv3 duel: the families split the animal types too', () => {
   const rows = matrix(3, { seconds: 20 }), report = roleReport(rows);
-  const champion = { beetle: 'hive', snail: 'cannon', hedgehog: 'shroom', weasel: 'sling', elite: 'mirror', crow: 'sling', swarm: 'cannon', boss: 'mirror', mole: 'trap', healer: 'shroom' };
+  const champion = { beetle: 'hive', snail: 'cannon', hedgehog: 'shroom', weasel: 'sling', elite: 'mirror', crow: 'sling', swarm: 'cannon', boss: 'mirror', mole: 'trap', healer: 'shroom',
+    bats: 'dandelion' };
   for (const [type, label] of Object.entries(champion)) assert.equal(report.columns[type].top[0].label, label, type + ' ' + JSON.stringify(report.columns[type].top));
-  for (const family of ['sling', 'cannon', 'hive', 'shroom', 'mirror', 'trap']) assert.ok(report.familyWins[family].length >= 1, family);
+  for (const family of ['sling', 'cannon', 'hive', 'shroom', 'mirror', 'trap', 'dandelion']) assert.ok(report.familyWins[family].length >= 1, family);
   for (const [label, won] of Object.entries(report.wins)) assert.ok(won.length <= 2, label + ' wins ' + won);
 });

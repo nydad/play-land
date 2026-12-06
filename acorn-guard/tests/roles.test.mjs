@@ -145,6 +145,7 @@ test('연발 새총 hunts runners and flyers (3.6x), every sling 1.9x, the rolli
   near(prey('hedgehog', 3.6), prey('hedgehog', 1));
   near(prey('beetle', 3.6), prey('beetle', 1));
   assert.ok(TOWERS.sling.levels.every(l => l.hunt.mul === 1.9 && huntable({ type: 'weasel' }, l.hunt.tags)));
+  assert.ok(TOWERS.sling.branches.B.levels.every(l => l.hunt.mul === 3.6 && l.hunt.tags.join() === 'runner,flying'));
   const storm = TOWERS.shroom.branches.A.levels[0];
   assert.ok(huntable({ type: 'hedgehog' }, storm.hunt.tags) && !huntable({ type: 'weasel' }, storm.hunt.tags));
   assert.ok(huntable({ type: 'ladybug' }, TOWERS.shroom.branches.B.levels[0].hunt.tags));

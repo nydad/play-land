@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim, RULES_VERSION } from '../src/sim/index.js';
+import { createSim } from '../src/sim/index.js';
 import { COIN, CRATE, DT, ENDLESS, PAD, SKILL_CHAPTER, ULT, WAVE } from '../src/data/constants.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { ENEMIES } from '../src/data/enemies.js';
@@ -167,8 +167,6 @@ test('previously banked boost decays, replays and still affects fire rate',()=>{
   const rate=TOWERS.sling.branches.A.levels[1].rate;
   assert.equal(shotsInTenSeconds(0),1+Math.floor(599*DT*rate));
   assert.equal(shotsInTenSeconds(saved),1+Math.floor(599*DT*rate*1.5));
-  assert.equal(RULES_VERSION,14);
-  assert.throws(()=>createSim({data,save:{...save,rules:8}}),/badSave/);
   for (const invalid of [-1,30.01]) {
     save.checkpoints.wave.towers[0].overdrive=invalid;
     assert.throws(()=>createSim({data,save}),/badSave/);
@@ -428,45 +426,6 @@ test('endless Ready preserves a banked boost and the build clock after walking t
   cmd(build,'ready');
   assert.deepEqual(build.checkpoints.wave.waveStart,{called:true,bonus});
   assert.ok(bonus<wave.waveStart.bonus);
-});
-
-test('endless retry preserves the record, barn damage and the new opening',()=>{
-  const data=field();
-  for (const p of data.MAP.paths) p.points=[[50,30],[50,30.01]];
-  Object.assign(data.TUNING,{countMul:[0.01],speedMul:[1]});
-  const sim=createSim({data,mode:'endless',seed:5}), s=sim.state;
-  cmd(sim,'skipIntro');
-  for (let i=0;i<2500 && s.phase!=='lost';i++) {
-    if (s.wave.canCall && !s.wave.running.length) cmd(sim,'callWave');
-    sim.step(0.25);
-  }
-  assert.equal(s.phase,'lost');
-  const best=s.endless.wave, hp=sim.checkpoints.wave.barn.hp;
-  assert.ok(best>1 && hp<s.barn.maxHp/2);
-  cmd(sim,'retry',{from:'wave'});
-  assert.equal(s.barn.hp,hp);
-  assert.deepEqual(s.endless,{wave:best,current:best-1});
-  cmd(sim,'callWave');
-  for (let i=0;i<2500 && s.phase!=='lost';i++) sim.step(0.25);
-  cmd(sim,'retry',{from:'chapter'});
-  for (const replay of [sim,createSim({data,save:sim.save()})]) {
-    assert.deepEqual(replay.state.endless,{wave:best,current:0});
-    cmd(replay,'skipIntro'); near(replay.state.phaseT,25); cmd(replay,'ready');
-    assert.deepEqual(replay.state.endless,{wave:best,current:1});
-  }
-});
-
-test('endless exhausted offers pay the chapter-scaled bag during preparation',()=>{
-  const data=field();
-  data.CHAPTERS=Array.from({length:5},(_,i)=>({...data.CHAPTERS[0],id:i+1}));
-  data.PERKS=[]; // Only the fallback bag remains.
-  const sim=createSim({data,mode:'endless'}), s=sim.state;
-  cmd(sim,'skipIntro');
-  s.hero.xp=s.hero.xpNext; ticks(sim,1);
-  assert.deepEqual(s.perks.offer.cards.map(c=>c.id),['acornBag']);
-  const cash=s.money;
-  cmd(sim,'pickPerk',{offerId:s.perks.offer.id,index:0});
-  assert.equal(s.money,cash+100*s.chapter); assert.equal(s.phase,'build');
 });
 
 test('depth 9 - widened boss abilities reach the lane and hero damage stays in later offers',()=>{

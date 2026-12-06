@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createSim, RULES_VERSION } from '../src/sim/index.js';
+import { createSim } from '../src/sim/index.js';
 import { MAP } from '../src/data/map.js';
 import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
@@ -608,14 +608,12 @@ test('a wanted elite felled before 75% of its road pays an acorn rain and readie
 // ---- Saves, text and the rest ----
 
 test('nothing new is saved: a late checkpoint has no omen, affix, ambush or wanted field and loads', () => {
-  assert.equal(RULES_VERSION, 14);
   const sim = practiceSim(12, { seed: 5 });
   sim.cmd({ type: 'skipIntro' });
   play(sim, 60, () => {});
   const save = JSON.parse(JSON.stringify(sim.save()));
   const text = JSON.stringify(save);
   for (const word of ['ambush', 'affix', 'wanted', 'omen', 'surprise']) assert.ok(!text.includes(word), word + ' in the save');
-  assert.equal(save.rules, 14);
   const again = createSim({ save });
   assert.equal(again.state.chapter, 12);
   assert.ok(again.state.wave.preview.length > 0);

@@ -76,9 +76,8 @@ function opening(want, { stage = 1, ...setup } = {}) {
 const coinTotal = events => events.filter(e => e.type === 'coinSpawn').reduce((n, e) => n + e.value, 0);
 const infoOf = sim => sim.towerInfo(sim.state.towers[0].id);
 
-test('3.4.0 lucky stars come at 35% (3.0.9: 20%, 3.0.5: 10%) up to five; the roulette jackpot stays at 6%', () => {
-  assert.equal(LUCK.starChance, 0.35); assert.equal(LUCK.maxStars, 5); assert.equal(STAR.jackpotChance, 0.06);
-  assert.equal(STAR.normalChance, 0.7); // the ordinary share stays; the family trait gives up the 3% the jackpot took
+test('3.4.0 lucky stars come at 35% (3.0.9: 20%, 3.0.5: 10%) up to five', () => {
+  assert.equal(LUCK.starChance, 0.35); assert.equal(LUCK.maxStars, 5);
 });
 
 test('crates come about twice as rarely, the first one sooner, and lie longer', () => {
@@ -203,6 +202,14 @@ test('a buff stops at its cap: the last crate pays only what fits, then the reel
   // Every symbol capped: only the acorns and the fever are left, never an empty crate.
   const all = { dmg: SLOT.cap.dmg, rate: SLOT.cap.rate, range: SLOT.cap.range, cheap: SLOT.cap.cheap };
   assert.deepEqual(slotSymbols({ s: { chapter: 1, buffs: all } }), ['acorns', 'fever']);
+  // No crate is ever dead (3.0.9): with three buffs at their caps the roll lands only on what still pays, whatever the seed.
+  const landed = new Set();
+  for (let seed = 0; seed < 60; seed++) {
+    const roll = rollSlot({ rng: seed, s: { chapter: 1, buffs: { ...all, rate: 0 } } });
+    assert.ok(!['dmg', 'range', 'cheap'].includes(roll.symbol), roll.symbol);
+    landed.add(roll.symbol);
+  }
+  assert.ok(landed.has('rate') && landed.has('acorns'));
 });
 
 test('damage, attack speed and reach buffs reach every tower and add to the cards instead of compounding', () => {

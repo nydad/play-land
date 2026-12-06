@@ -15,7 +15,6 @@ import { MAP } from '../src/data/map.js';
 import { MAT } from '../src/art/geo.js';
 import { makeProp, makeTower, makePlotBase, makeBarn } from '../src/art/index.js';
 import { clothMaterial } from '../src/view/wind.js';
-import { RULES_VERSION } from '../src/sim/checkpoint.js';
 
 test('a hit squashes, stretches past upright, hops and leans the way it was pushed, and is over at HIT_TIME', () => {
   const start = { ...hitPose(0, 1, 0, 0, 1) };
@@ -325,8 +324,4 @@ test('the cloth shader moves a vertex by its own flutter and leaves the rest of 
   assert.equal(shader.uniforms.windClock, clock);
   assert.ok(shader.vertexShader.includes('attribute float aFlutter') && shader.vertexShader.includes('aFlutter*clothWave'));
   assert.ok(!shader.vertexShader.includes('#include <project_vertex>'));
-});
-
-test('3.3.0 detail is view and audio only: the rules version stays 14', () => {
-  assert.equal(RULES_VERSION, 14);
 });

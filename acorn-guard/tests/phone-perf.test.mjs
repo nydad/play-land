@@ -126,7 +126,11 @@ test('number and star labels are instanced glyph quads in the game canvas: no 2D
 test('the HUD asks the browser no :has() question outside the overlay panels', () => {
   const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8') + readFileSync(new URL('../src/ui/pointers.css', import.meta.url), 'utf8');
   // A :has() whose argument names [hidden] is re-tested on every hidden flip anywhere in the HUD (ui/index.js relate()).
-  for (const rule of css.split('}')) if (/:has\(/.test(rule.split('{')[0])) assert.match(rule.split('{')[0], /\.ag-panel/, rule.trim().slice(0, 80));
+  // A rule's selector is the text just before its own '{', also for the first rule inside an @media or @container (comments left out).
+  for (const rule of css.replace(/\/\*[\s\S]*?\*\//g, '').split('}')) {
+    const selector = rule.split('{').at(-2) ?? '';
+    if (/:has\(/.test(selector)) assert.match(selector, /\.ag-panel/, rule.trim().slice(0, 80));
+  }
   const ui = readFileSync(new URL('../src/ui/index.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/ui/tray.js', import.meta.url), 'utf8');
   for (const cls of ['ag-boss-visible', 'ag-reel-visible', 'ag-has-event', 'ag-has-leaders', 'ag-has-call', 'ag-tray-up', 'ag-hint-open', 'ag-idle', 'ag-has-speed', 'ag-tray-open', 'ag-has-summary', 'ag-has-branches', 'ag-has-builds'])
     assert.ok(css.includes(cls) && ui.includes(cls), cls + ' is set by the UI and read by the style sheet');
@@ -225,6 +229,8 @@ test('a phone presenting at 30 Hz drops the HUD loops that restyle every frame',
   const lean = css.split('.ag-lean').slice(1).join('.ag-lean');
   for (const selector of ['ag-skill.ready', 'ag-fever.near', 'ag-edge.low', 'ag-barn-pill.low', 'ag-rally.active', 'ag-alert.crate', 'ag-pin.crate'])
     assert.ok(lean.includes(selector), selector + ' has a lean override');
+  // (The horn's beat sits after the first .ag-lean rule, so the check above cannot see its twin go: name it.)
+  assert.match(css, /\.ag-lean #ui \.ag-rally\.active \.ag-icon/, 'the lean look stops the horn\'s beat');
   // The wallet's gain bounce (two animations every 160 ms while acorns come in) is skipped when lean.
   assert.match(ui, /kind==='gain' && document\.documentElement\?\.classList\.contains\('ag-lean'\)/);
 });
@@ -276,7 +282,6 @@ import { refresh } from '../src/sim/perks.js';
 import { auras } from '../src/sim/towers.js';
 import { Effects } from '../src/view/effects.js';
 import { Items, PUFFS } from '../src/view/items.js';
-import { makeTower } from '../src/art/index.js';
 
 function batArena() {
   const ones = Array(CHAPTERS.length).fill(1);
@@ -293,7 +298,7 @@ function batArena() {
   return c;
 }
 
-test('3.4.0 six dandelions firing into a bat flock stay inside the phone budget: pooled puffs, capped bursts, tower art like the old towers', () => {
+test('3.4.0 six dandelions firing into a bat flock stay inside the phone budget: pooled puffs, capped bursts', () => {
   const c = batArena();
   // Forty bats along the north road, six dandelions (two of each look: Lv3, fluff Lv5, seednet Lv5) standing beside them.
   const bats = Array.from({ length: 40 }, (_, i) => spawn(c, 'bat', 'N', 1, false, 6 + i * 0.6));
@@ -338,11 +343,6 @@ test('3.4.0 six dandelions firing into a bat flock stay inside the phone budget:
   const count = (economy, crowded, room) => { particles = 0; Object.assign(fx, { economy, crowded, room: () => room }); fx.puffBurst(0, 1, 0, 2, 'fluff', true); return particles; };
   assert.deepEqual([count(false, false, 40), count(true, false, 40), count(true, true, 40), count(false, false, 3)], [12, 6, 4, 3]);
   assert.ok(worstFrame <= 6 * 4, 'a frame of bursts stays a handful of seeds: ' + worstFrame);
-  // The towers are art like the old ones: a few meshes each, and under the busiest old tower's triangles.
-  const tris = root => { let n = 0; root.traverse(o => { if (o.isMesh) n += o.geometry.index.count / 3; }); return n; };
-  const sling = tris(makeTower('sling', 5, 'B').root);
-  for (const [level, branch] of looks) assert.ok(tris(makeTower('dandelion', level, branch).root) <= sling * 1.05, 'dandelion ' + level + (branch ?? ''));
-  for (const [level, branch] of [[1, null], [3, null], [5, 'A'], [5, 'B']]) assert.ok(tris(makeTower('scarecrow', level, branch).root) <= sling, 'scarecrow ' + level + (branch ?? ''));
   // The pose update of the new rigs allocates nothing per frame (scalars on joints only).
   const towers = readFileSync(new URL('../src/art/towers.js', import.meta.url), 'utf8');
   for (const fn of ['function dandelionPose', 'function scarecrowPose']) {

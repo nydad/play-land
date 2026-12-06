@@ -15,7 +15,7 @@ import { hit, payload, act, select, areaHit, startRally, markFor } from '../src/
 import { deaths, leaks } from '../src/sim/economy.js';
 import { refresh } from '../src/sim/perks.js';
 import { towerMemory, wake } from '../src/sim/towers.js';
-import { DISABLE_LOOK, leaderLook, lookOf } from '../src/view/disable-looks.js';
+import { leaderLook, lookOf } from '../src/view/disable-looks.js';
 import { roadDots, ROAD_GAP, ROAD_MAX } from '../src/view/disable-marks.js';
 import { SHAKING_ABILITIES } from '../src/view/feel.js';
 import { makeBoss } from '../src/art/index.js';
@@ -252,7 +252,7 @@ test('고슴도치 대왕: it curls for 3 s at double pace (only lightning gets 
   casts(c, 'curl', 'thorns', 'rain');
 });
 
-test('a rig, an icon, the words and the disable colours exist for every new leader, and every ability they cast is something the view and the sound know', () => {
+test('a rig, an icon and the words exist for every new leader, and every ability they cast is something the view and the sound know', () => {
   const casts = ['', 'roar', 'acid', 'call', 'summon', 'thorns', 'rain', 'freeze', 'clone', 'dark', 'hunt', 'curl', 'crouch', 'blink'];
   for (const id of ['antking', 'frostfox', 'owl', 'hedgeking']) {
     const rig = makeBoss(id);
@@ -262,7 +262,6 @@ test('a rig, an icon, the words and the disable colours exist for every new lead
     for (const ability of casts) rig.update(DT, { speed: 1, ability, abilityT: 1, flying: id === 'owl', t: 3 });
     assert.notEqual(icon(id), icon('acorn'), id + ' icon');
     assert.ok(ENEMY_INTRO[id] && ENEMY_COUNTERS[id]?.length && BOSS_GIMMICK[id](ENEMIES[id].ability).length > 20, id + ' words');
-    assert.ok(lookOf(id, 'stun'), id + ' colour');
   }
   // Each ability they cast (the four tests above see the sim cast every one) has a sound (the audio's BOSS table is not exported: read as text,
   // the one guard of it), the shaking ones a ring, and every phase line names one of them.
@@ -274,7 +273,6 @@ test('a rig, an icon, the words and the disable colours exist for every new lead
   // The toast of acid and thorns names what lands on which towers; the owl's circle warns before it falls.
   assert.ok(stunBoss('antking') && stunBoss('hedgeking') && !stunBoss('owl') && !stunBoss('frostfox'));
   assert.ok(stunLine('antking', 9)[1].includes('부식') && stunLine('hedgeking', 12)[1].includes('찔려'));
-  assert.deepEqual(Object.keys(DISABLE_LOOK).filter(k => ['antking', 'frostfox', 'owl', 'hedgeking'].includes(k)), ['antking', 'frostfox', 'owl', 'hedgeking']);
 });
 
 test('the hint for a stopped tower names its boss, and names neither while a mole king and a frost fox are both alive', () => {

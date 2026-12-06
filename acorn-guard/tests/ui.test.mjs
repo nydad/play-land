@@ -2029,13 +2029,14 @@ import { ROAD_SIDES, ROAD_TINTS, roadColor } from '../src/data/road-cues.js';
 import { road as roadOf, roadNames, byRoad, endlessBrief, FOREST_LINE, SCOUT_TIP } from '../src/ui/briefing.js';
 import { forestTag, forestChip, forestDetail, forestBanner, foldBriefs, forestPending, forestHolding, FOREST_HOLD, FOREST_RESTORED, FOREST_TAGS, BRIEF_LINES } from '../src/ui/forecast.js';
 import { IDLE, STAR_TOP } from '../src/ui/tray.js';
+import { STAR } from '../src/data/constants.js';
 import { ENDLESS_INTRO } from '../src/ui/screens.js';
 import { FOREST_TODO } from '../src/sim/todo.js';
 import { number } from '../src/ui/dom.js';
 import { driver as endlessDriver } from './_fixtures/endless-driver.mjs';
 import { MAP as STORY_MAP } from '../src/data/map.js';
 
-const FOREST_OFF=ENDLESS.offset;
+const FOREST_OFF=ENDLESS.offset,STAR_CAP=STAR.saveMax;
 const endlessFixture=name=>JSON.parse(readFileSync(new URL('./_fixtures/endless-330-'+name+'.json',import.meta.url),'utf8'));
 // A 3.3.0 save at the start of endless wave 37 moved on to the start of wave k (as tests/endless-forest.test.mjs does).
 function endlessAt(k) {
@@ -2247,6 +2248,35 @@ test('3.4.0 a resting tower wears 쉬는 초소 and sells for every acorn (제�
   assert.ok(upgrade && g5t);
   // Off the endless forest nothing rests: the resting sites are not story sites.
   assert.ok(RESTING.every(id=>!s.plots.some(q=>q.id===id && q.chapter<5)));
+});
+
+// 3.4.0 integration (the economy track's cap meets the HUD track's label; the test above stubs towerInfo): a real tower at STAR.saveMax bought
+// stars in the grown forest reads 최고 from the sim's own towerInfo.starMax, its button is off, and the sim refuses a star however rich.
+test('3.4.0 a real tower at the star cap wears 최고 in the tray, from the sim\'s own towerInfo, and buys no further star',t=>{
+  setupDom(t);
+  const save=endlessFixture('k37-start'),cp=save.checkpoints.wave,row=cp.towers.find(q=>q.plotId==='N3');
+  assert.deepEqual([row.type,row.level,row.starUps.length],['sling',5,5]);
+  const rolls=['dmg','rate','range','crit'];
+  row.starUps=Array.from({length:STAR_CAP},(_,i)=>row.starUps[i] ?? {result:rolls[i%4],jackpot:false});
+  const sim=createSim({save,manualUpgrade:true}),s=sim.state;
+  const root=new Element('section'),tray=makeTray(root,()=>s,cmd=>sim.cmd(cmd));
+  const p=s.plots.find(q=>q.id==='N3');
+  Object.assign(s.hero,{x:p.padX,z:p.padZ});sim.setMove(0,0);
+  for(let i=0;i<30;i++) sim.step(DT);
+  assert.equal(s.hero.padPlotId,'N3');
+  const capped=s.towers.find(q=>q.plotId==='N3'),info=sim.towerInfo(capped.id);
+  assert.deepEqual([info.starLevel,info.starMax,info.starCost],[STAR_CAP,STAR_CAP,null]);
+  tray.refresh(s,sim);
+  const badge=root.querySelector('.ag-starup-badge');
+  assert.equal(badge.textContent,'★'+STAR_CAP+' '+STAR_TOP);assert.ok(badge.classList.contains('top'));
+  const button=root.find(n=>n.tag==='button' && n.className.includes('ag-upgrade'));
+  assert.equal(button.textContent,STAR_TOP);assert.equal(button.disabled,true);
+  s.money=1e12;
+  assert.deepEqual(sim.cmd({type:'upgrade',plotId:'N3'}),{ok:false,reason:'maxed'});
+  assert.equal(capped.starUps.length,STAR_CAP);
+  // A tower below the cap keeps its price (the endless ×1.09 step past ★5) and no 최고.
+  const below=sim.towerInfo(s.towers.find(q=>q.plotId==='N1').id);
+  assert.ok(below.starCost>0);assert.equal(below.starMax,null);
 });
 
 registerLoader('data:text/javascript,'+encodeURIComponent(`export async function load(url, context, next) {

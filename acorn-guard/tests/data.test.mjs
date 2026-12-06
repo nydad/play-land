@@ -621,8 +621,9 @@ test('a leader whose pace entry is 1 walks LEADER_PACE faster: 1.15 in stages 1-
     });
     // A visiting leader: the stage's entry (3.1.8's literal, from 9 the wave set's times the stage's visitPace) when it is not 1, else the default.
     const entry=TUNING.returnBossSpeed[stage-1], literal=[1,1,1,2.75,1,4.2,1,1.9];
-    // 3.4.0: stages 4 and 8 multiply their literal by their visitPace (luck compensation).
-    if (stage<=AUTHORED_STAGES) assert.ok(Math.abs(entry-(literal[stage-1]!==1 ? literal[stage-1]*(LIFT.visitPace[stage]??1) : quicker))<1e-3,'stage '+stage+' visiting pace '+entry);
+    // 3.4.0: each stage's literal is multiplied by its visitPace (luck compensation); only a product of exactly 1 takes the default.
+    const own=literal[stage-1]*(LIFT.visitPace[stage]??1);
+    if (stage<=AUTHORED_STAGES) assert.ok(Math.abs(entry-(own!==1 ? own : quicker))<1e-3,'stage '+stage+' visiting pace '+entry);
     else if (entry<=quicker) assert.equal(entry,quicker,'stage '+stage+' visiting pace');
     assert.ok(entry>=1,'stage '+stage+' visiting leaders are never slower');
   }
@@ -648,7 +649,8 @@ test('the layout validators price leaders at LAYOUT: a live-only leader lift mov
     }
   }
   // The animals' lift is a uniform factor per stage, so a wave with no leader keeps its front share to a thousandth whether the lift counts or not
-  // (the story health cap on the mice and ants is the only thing that could move it).
+  // (the story health cap on the mice and ants is the only thing that could move it: with 3.4.0's stage-3 animals at 1.26 it moves waves 1 and 3
+  // of stage 3 by 0.4%, the rest stay under 0.15%).
   let worst=0;
   for (const [stage,list] of WAVES.entries()) {
     if (stage===0) continue;
@@ -661,7 +663,7 @@ test('the layout validators price leaders at LAYOUT: a live-only leader lift mov
       worst=Math.max(worst,Math.abs(share(layoutWave(TUNING))-share({...layoutWave(TUNING),chapterHpMul:TUNING.chapterHpMul})));
     }
   }
-  assert.ok(worst<0.002,'a non-boss wave\'s front share moved by '+worst);
+  assert.ok(worst<0.005,'a non-boss wave\'s front share moved by '+worst);
   // layoutLeaders alone leaves the animals as they are (the pressure rule's pricing).
   assert.equal(layoutLeaders(lifted).chapterHpMul,lifted.chapterHpMul);
   assert.equal(layoutLeaders(lifted).bossHpMul,LAYOUT.bossHpMul);

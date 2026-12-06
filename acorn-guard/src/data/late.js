@@ -71,14 +71,20 @@ export const LATE = Object.freeze({
 // `slots`) is threat tuning, never layout, and is bounded by the measured gates of tools/targets.mjs instead (the barn windows, the late curve, the
 // continuous-play gate). A leader's pace, its last stand and its roar change no health and are bound the same way. The animals' lift (`animals`) is a
 // per-stage uniform factor, so no non-boss wave's front share can move by it (tests/data.test.mjs pins both).
+//
+// 3.4.0 luck compensation. A lucky star on every level-up and bought star (35%, up to 5) gives the practice boards a stage starts from
+// x1.3-1.6 damage, and the curve went flat (normal barn 100 at 11 of 12 late stages). So each stage's `animals`, `finale` and `visiting`
+// carry k, the measured lucky-star damage ratio of that stage's boards (2: 1.107 ... 20: 1.394), and stage 4's king beetle walks k faster.
+// leaderHp stays 0.5: the leaders' extra health is this per-stage k, not a change of the halving. Stage 1 and stage 8's animal and finale
+// rows (the endless forest's) are not lifted. Stages 3-8 go past k where the 3.4.0 boards held the leader each stage's window is about
+// (the mole king in 3-7, the visiting king beetle in 8): visiting 3 1.3, 4 1.7, 6 1.55, 8 1.3; finale 5 1.25, 7 1.3; the mole king walks
+// 1.45 (3) and 1.35 (5, 7) times its species' pace where LEADER_PACE gave 1.15, and 1.4 (4) and 1.15 (6) times its TUNING base; the king
+// beetle of 8 1.25 times its 1.9. Stage 3's animals 1.26 keep its pressure 10% above stage 2's (targets.mjs pressureLow).
 export const LIFT = Object.freeze({
-  animals: Object.freeze({ 2: 1.14, 3: 1.176, 4: 1.165, 5: 1.152, 6: 1.272, 7: 1.236, 8: 0.98, 9: 1.262, 10: 1.41, 11: 0.945, 12: 1.459, 13: 1.366, 14: 1.216, 15: 1.462, 16: 1.834, 17: 1.469, 18: 1.767, 19: 2.313, 20: 1.952 }),
+  animals: Object.freeze({ 2: 1.14, 3: 1.26, 4: 1.165, 5: 1.152, 6: 1.272, 7: 1.236, 8: 0.98, 9: 1.262, 10: 1.41, 11: 0.945, 12: 1.459, 13: 1.366, 14: 1.216, 15: 1.462, 16: 1.834, 17: 1.469, 18: 1.767, 19: 2.313, 20: 1.952 }),
   speed: Object.freeze({ 12: 1.1, 14: 1.05, 15: 1.06, 17: 1.1 }),
-  finale: Object.freeze({ 1: 0.84375, 2: 1.107, 3: 1.131, 4: 1.165, 5: 1.152, 6: 1.136, 7: 1.124, 9: 1.147, 10: 1.17, 11: 1.222, 12: 1.39, 13: 1.276, 14: 1.28, 15: 1.305, 16: 1.321, 17: 1.35, 18: 1.55, 19: 1.377, 20: 1.394 }),
-  visiting: Object.freeze({ 2: 1.107, 3: 1.131, 4: 1.398, 5: 1.152, 6: 1.4768, 7: 1.124, 8: 1.137, 9: 1.147, 10: 1.31, 11: 1.222, 12: 1.244, 13: 1.8, 14: 1.28, 15: 1.305, 16: 2.37, 17: 1.35, 18: 1.359, 19: 2.1, 20: 1.5 }),
-  // 3.4.0 luck compensation: since the lucky stars (35% on every level-up and bought star) a stage's practice boards hit k = 1.107-1.394 times harder
-  // (k grows with the stage: 2 1.107, 9 1.147, 13 1.276, 20 1.394), so `finale` and `visiting` carry k per stage on top of their own lifts and leaderHp
-  // stays the owner's half: the leaders of a lucky board's stage weigh about what they did before the luck. Stage 8's finale (the endless bear) is not lifted.
+  finale: Object.freeze({ 1: 0.84375, 2: 1.107, 3: 1.131, 4: 1.165, 5: 1.25, 6: 1.136, 7: 1.3, 9: 1.147, 10: 1.17, 11: 1.222, 12: 1.39, 13: 1.276, 14: 1.28, 15: 1.305, 16: 1.321, 17: 1.35, 18: 1.55, 19: 1.377, 20: 1.394 }),
+  visiting: Object.freeze({ 2: 1.107, 3: 1.3, 4: 1.7, 5: 1.152, 6: 1.55, 7: 1.124, 8: 1.3, 9: 1.147, 10: 1.31, 11: 1.222, 12: 1.244, 13: 1.8, 14: 1.28, 15: 1.305, 16: 2.37, 17: 1.35, 18: 1.359, 19: 2.1, 20: 1.5 }),
   // Late trims (stages 9-20, seeds 1-4): the animals of 10-13 and 16-17 sit halfway between the full k and their 3.3.0 lift (with all of it the good bot
   // lost 6 of 24 samples to crows on seeds 3-4), and that pressure sits on the leaders instead: 12's ant king and 18's fox are tougher and walk faster,
   // the visiting mole king of 10, 13, 16 and 19 is tougher or quicker, and the visiting king beetle of 20 holds 1.5 (with 1.394 one normal sample of two
@@ -104,8 +110,8 @@ export const LIFT = Object.freeze({
     9: [1.63, 0.695], 10: [6.36, 1.92], 11: [1, 0.95, 1], 12: [0.4, 1], 13: [2.59, 0.782], 14: [24, 0.319, 6.18],
     15: [1.66, 0.706], 16: [8.37, 2.53], 17: [15.7, 0.469, 6.06], 18: [1.79, 0.765], 19: [2.36, 0.714],
   }),
-  pace: Object.freeze({ 1: [1.5], 4: [1.165], 11: [1,1.5,1], 12: [1, 2.1], 13: [2.2,1], 14: [1, 2.1, 1], 15: [1.9,0.85], 18: [2.1,0.8], 19: [1.8,1] }),
-  visitPace: Object.freeze({ 4: 1.165, 8: 1.137, 10: 1.15, 13: 1.6, 16: 1.5, 19: 2.5, 20: 2 }),
+  pace: Object.freeze({ 1: [1.5], 4: [1.165], 5: [1,1.35], 7: [1,1.35,1], 11: [1,1.5,1], 12: [1, 2.1], 13: [2.2,1], 14: [1, 2.1, 1], 15: [1.9,0.85], 18: [2.1,0.8], 19: [1.8,1] }),
+  visitPace: Object.freeze({ 3: 1.45, 4: 1.4, 6: 1.15, 8: 1.25, 10: 1.15, 13: 1.6, 16: 1.5, 19: 2.5, 20: 2 }),
 });
 // v3.2.0 the walk of a leader whose own entry in LIFT.pace / visitPace is exactly 1: 대장이 서둘러 와요. Halving a leader's health alone made it a
 // shorter stand at the same road (the research: boss time on the field fell 3-5 points while the leaks all but vanished), so a leader that would

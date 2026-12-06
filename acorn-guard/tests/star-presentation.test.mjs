@@ -241,7 +241,8 @@ test('an unaffordable branch tap previews the card and shortfall, then U buys th
   root.find(n=>n.dataset.branch==='B').dispatchEvent(new Event('click'));
   tray.refresh(s,sim);
   assert.equal(root.find(n=>n.dataset.branch==='B').getAttribute('aria-pressed'),'true');
-  assert.deepEqual(previews.at(-1),[plot.id,sim.towerInfo(tower.id).branchChoice[1].range]);
+  // 3.4.0: the branch preview names the family, level 4 and the branch (a scarecrow's ring differs by branch).
+  assert.deepEqual(previews.at(-1),[plot.id,sim.towerInfo(tower.id).branchChoice[1].range,'cannon',4,'B']);
   assert.equal(messages.at(-1),'도토리 13개 더 필요해요');
   assert.ok(root.find(n=>n.textContent==='도토리 13개 더 필요해요'));
   assert.deepEqual([tower.level,tower.branch,s.money],[3,null,due-13]);

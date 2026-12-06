@@ -16,6 +16,8 @@ import { HERO } from '../data/constants.js';
 // Nothing here allocates per frame and every layer is skipped while it is empty.
 const COLUMNS = 8, ROWS = 2, CELL = 64;
 const RIM = 0x2a1a10;
+// 3.4.0 the scarecrow's straw (its fallen ring and the sheltered badge).
+const STRAW = 0xf0c46a;
 const TAU = Math.PI * 2;
 
 // The glyphs: white fill with a dark outline, painted once. The shader tints the white by the instance's colour.
@@ -117,6 +119,12 @@ const PAINT = {
     g.moveTo(4, 56); g.quadraticCurveTo(8, 32, 26, 32); g.quadraticCurveTo(44, 26, 48, 42); g.quadraticCurveTo(58, 46, 60, 56);
     g.closePath();
     g.moveTo(40, 6); g.lineTo(46, 10); g.lineTo(52, 6); g.lineTo(50, 16); g.lineTo(46, 22); g.lineTo(42, 16); g.closePath();
+  },
+  hat(g) {
+    // 3.4.0 a floppy straw hat: a wide brim tipped a little and a round crown.
+    g.beginPath();
+    g.ellipse(32, 42, 28, 9, -0.12, 0, Math.PI * 2);
+    g.moveTo(17, 40); g.quadraticCurveTo(17, 14, 32, 13); g.quadraticCurveTo(47, 14, 47, 38); g.closePath();
   },
 };
 const LINE = new Set(['flake']);
@@ -371,6 +379,28 @@ export class DisableMarks {
     }
     this.icon('bang', x, head + 0.2 * beat, z, running ? 0.95 : 1.3 + 0.25 * beat, color);
     fx.glow(x, y + 1.3, z, running ? 3.1 + 0.6 * beat : 2.4 + 0.5 * beat, color, 0.7 * fx.feel.flash);
+  }
+  // 3.4.0 짚 허수아비: a fallen scarecrow, every frame it lies down. A ring styled like a stopped tower's, in straw, whose bright arc runs down
+  // as `left` (0..1 of its restraw) does, with two hats turning round it; and the hero's reach (HERO.wakeR) as a pale blue ring, the
+  // invitation to come and stand it up (the hero beside it does at once).
+  straw(t, rec, left, now) {
+    const time = this.fx.feel.motion < 1 ? t.id : now;
+    const fx = this.fx, lift = rec.lift ?? 0, y = lift + this.terrain.height(t.x, t.z) + 0.07;
+    this.bounds.center.set(t.x, y + 1, t.z);
+    if (!this.frustum.intersectsSphere(this.bounds)) return;
+    const beat = 0.5 + 0.5 * Math.sin(time * BEAT + t.id);
+    this.disc(t.x, y, t.z, 1.7, STRAW, 0, 0.7 + 0.25 * beat);
+    fx.mark(t.x, y + 0.008, t.z, 1.98, STRAW, 0.95, 0.9, Math.max(0.04, left));
+    fx.mark(t.x, y + 0.004, t.z, HERO.wakeR, 0xa7ebff, 0.3 + 0.15 * beat, 0.95);
+    const top = lift + 1.3;
+    for (let i = 0; i < 2; i++) {
+      const a = time * 1.4 + t.id * 0.9 + i * Math.PI;
+      this.icon('hat', t.x + 0.95 * Math.cos(a), top + 0.12 * Math.sin(time * 4 + i * 2.1), t.z + 0.95 * Math.sin(a), 0.7, STRAW);
+    }
+  }
+  // 3.4.0 the straw-hat badge over a tower a standing scarecrow shelters (one icon of the shared layer).
+  badge(x, y, z) {
+    this.icon('hat', x, y, z, 0.58, STRAW);
   }
   towerAt(s, id) {
     for (const t of s.towers) if (t.id === id) return t;

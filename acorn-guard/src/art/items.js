@@ -41,6 +41,22 @@ function boomerang(p,blade,rim,gold) {
   wing.rotation.x=Math.PI/2;
   acorn(g,0,.04,-.02,.1,gold,true);
 }
+// 3.4.0 홀씨 (owner: "초소 2종류 발굴해봐"): seven round tufts in a ball (each a little pale clump; the view's projectile is a 3D
+// instance, so the "billboard" tufts of the design are round enough to read the same from every side), a seed core, and three
+// seeds trailing behind it, each a dark seed on a stalk under its own small tuft. colors: the tufts; seed: the seeds' colour.
+function seedPuff(p,colors,seed){
+  oval(p,seed,0,0,0,.05,.05,.05,6,4);
+  for(let i=0;i<7;i++){
+    const h=1-2*(i+.5)/7, w=Math.sqrt(1-h*h), a=i*2.4, r=.085;
+    oval(p,colors[i%colors.length],w*Math.cos(a)*r,h*r,w*Math.sin(a)*r,.075,.07,.075,6,4);
+  }
+  for(let i=0;i<3;i++){
+    const a=i*TAU/3+.4, x=.08*Math.cos(a), y=.06*Math.sin(a), z=-.2-.07*i;
+    rod(p,P.cream,[x*.5,y*.5,-.1],[x,y,z],.006,.006,3);
+    oval(p,colors[(i+1)%colors.length],x,y,z,.035,.035,.025,5,3);
+    oval(p,seed===P.cream?P.barkDark:seed,x*.6,y*.6,-.1-.02*i,.014,.014,.024,4,3);
+  }
+}
 function buildProjectile(kind) {
   const p=group();
   switch(kind){
@@ -61,8 +77,17 @@ function buildProjectile(kind) {
     case 'mortar': burr(p,0,0,0,.29);break;
     case 'spike': sweep(p,P.heartwood,[[0,0,-.15,.021,.02],[0,0,-.075,.069,.062],[0,0,.20,.003,.003]],6);break;
     case 'jet': oval(p,'#79cee9',0,0,0,.5,.5,.5,10,6);break;
-    // 3.4.0 the dandelion's seed puffs: a plain white ball, placeholder until the view-audio track draws the seed globe.
-    case 'puff': case 'fluff': case 'seednet': oval(p,P.white,0,0,0,.16,.16,.16,8,5);break;
+    // 3.4.0 the dandelion's seed puffs: a fluffy ball of seed tufts with seeds trailing behind (the view flies it along +z).
+    case 'puff': seedPuff(p,[P.white,'#f4f0e4',P.white],P.cream);break;
+    case 'fluff': seedPuff(p,['#fff4d2',P.white,'#ffd35c'],P.gold);break;
+    case 'seednet': seedPuff(p,['#f6e3b5',P.white,'#f0cf8a'],'#e9a23b');break;
+    // 3.4.0 the straw a toppling scarecrow sheds (an effects particle): three crossed stalks, about 0.3 m.
+    case 'straw':
+      for(let i=0;i<3;i++){
+        const a=i*1.05;
+        rod(p,i%2?P.straw:'#f2d08c',[-.15*Math.cos(a),0,-.15*Math.sin(a)],[.15*Math.cos(a),.02*i,.15*Math.sin(a)],.014,.01,3);
+      }
+      break;
     case 'bee': insect(p,false);break;
     case 'hornet': insect(p,true);break;
     case 'trap': trapPile(p,1,[P.mapleRed,P.mapleOrange,P.mapleYellow],P.brass);break;

@@ -59,7 +59,8 @@ const FALLBACK = {
 // towers are listed; the owl's dark circles come from the boss's own state (`boss.darkness`, `lookOf(type, 'dark')` in disable-marks.js), not an event.
 const KIND = { stun: 'stun', bossStunWarn: 'stun', disable: 'bury' };
 // 3.1.8: the last six are the elite affixes' glyphs (plus, chevron, burst, shield, mound) and the ambush's exclamation mark.
-export const ICONS = ['star', 'dirt', 'feather', 'bolt', 'drop', 'flake', 'moon', 'thorn', 'snow', 'plus', 'chevron', 'burst', 'shield', 'mound', 'bang'];
+// 3.4.0 'hat': the scarecrow's straw hat (the badge over a sheltered tower and the glyph round a fallen scarecrow), in the atlas's last cell.
+export const ICONS = ['star', 'dirt', 'feather', 'bolt', 'drop', 'flake', 'moon', 'thorn', 'snow', 'plus', 'chevron', 'burst', 'shield', 'mound', 'bang', 'hat'];
 
 // The row of a boss type; a boss that has no row of that kind uses the one it has (the ant king's acid is a `stun`, the frost
 // fox's ice a `bury`), and an unknown boss the boar's.

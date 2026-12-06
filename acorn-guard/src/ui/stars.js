@@ -4,7 +4,7 @@ import {cachedArt,decimal,el,flag,label,visible,number} from './dom.js';
 
 export const STAR_ICONS={dmg:'ult',rate:'rush',range:'target',crit:'fever',slow:'freeze',refund:'coin',
   preyDamage:'sling',blastRadius:'cannon',trapStock:'trap',wetTime:'fountain',swarmSize:'hive',chainTargets:'shroom',beamHeat:'mirror',
-  // 3.4.0: icons.js has no family symbol for the new towers yet (they fall back to the acorn until the view-audio track).
+  // 3.4.0: the new families' own symbols (the seed globe, the scarecrow's hat).
   fluffRadius:'dandelion',strawSpeed:'scarecrow'};
 
 const stats={

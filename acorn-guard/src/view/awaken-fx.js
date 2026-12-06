@@ -108,9 +108,48 @@ export class AwakenFx {
     return r;
   }
   // One `ability` event of the sim.
-  event(e) {
+  // s: the sim state (3.4.0: the towers 종소리 응원 hasted).
+  event(e, s = null) {
     const { fx } = this, g = this.terrain.height(e.x, e.z);
     switch (e.id) {
+      // 3.4.0 홀씨 소나기 (fluff): small puffs fan out from the burst to each flyer the shower reached, and burst there.
+      case 'seedShower': {
+        const n = Math.min(e.ids?.length ?? 0, SHOWER_LIMIT), y0 = this.skyAt(e.x, e.z);
+        fx.sparkles(e.x, y0, e.z, fx.economy ? 4 : 8, 2.2, false, 0.2);
+        for (let i = 0; i < n; i++) {
+          const m = this.enemies.find?.(e.ids[i]);
+          if (!m) continue;
+          const y = (m.flying ? Math.max(2.2, m.y) : m.y ?? 0) + 0.3;
+          for (let k = 1; k <= 3; k++) {
+            const u = k / 4;
+            fx.particle('feather', e.x + (m.x - e.x) * u, y0 + (y - y0) * u + 0.4 * Math.sin(Math.PI * u), e.z + (m.z - e.z) * u,
+              (m.x - e.x) * 0.8, 0.3, (m.z - e.z) * 0.8, 0xfff4d2, 0.11, 0.35 + 0.1 * k, 0.4);
+          }
+          fx.transient('wave', m.x, y, m.z, 0.8, 0xfff4d2, 0.3, 0.8);
+          fx.burst('star', m.x, y, m.z, 2, GOLD, 1.1);
+        }
+        break;
+      }
+      // 3.4.0 짚 분신 (decoy): the second straw figure takes the stop and topples (the rig does that, village.twin): straw and a gold ring.
+      case 'strawTwin':
+        fx.burst('straw', e.x, g + 1.2, e.z, 6, 0xffffff, 1.6, true);
+        fx.ring(e.x, e.z, 1.9, GOLD, 0.5, 0.82, g + 0.07);
+        fx.sparkles(e.x, g + 1.4, e.z, 6, 1.6);
+        break;
+      // 3.4.0 종소리 응원 (chime): blue sparkles round every tower its bells hasted, and a bright note over the chime.
+      case 'bellCheer': {
+        fx.burst('note', e.x, g + 2.3, e.z, 3, 0xbfe8ff, 1.4);
+        const towers = s?.towers ?? NONE;
+        for (const id of e.ids ?? NONE) {
+          let t = null;
+          for (const o of towers) if (o.id === id) { t = o; break; }
+          if (!t) continue;
+          const tg = this.terrain.height(t.x, t.z);
+          fx.sparkles(t.x, tg + 1.5, t.z, fx.economy ? 4 : 7, 1.4, false, 0.5);
+          fx.glow(t.x, tg + 1.3, t.z, 1.5, 0x8fd8ff, 0.6 * fx.feel.flash);
+        }
+        break;
+      }
       case 'vital':
         // A golden dart through the line it pierced.
         fx.chain([[e.x, 1.5, e.z], [e.tx, 0.9, e.tz], [e.ex, 0.9, e.ez]], 'vital', null, false, 1);
@@ -175,6 +214,16 @@ export class AwakenFx {
         fx.transient('flash', e.x, g + 1.4, e.z, 1.2, RAINBOW[e.stack % RAINBOW.length], 0.35);
         break;
     }
+  }
+  // Where a seed shower bursts in the air: over the flyer nearest (x, z), or 2 m up.
+  skyAt(x, z) {
+    let best = null, d = 9;
+    for (const m of this.enemies.byId?.values() ?? NONE) {
+      if (!m.flying) continue;
+      const dd = (m.x - x) ** 2 + (m.z - z) ** 2;
+      if (dd < d) { d = dd; best = m; }
+    }
+    return best ? Math.max(2.2, best.y) + 0.3 : 2;
   }
   // Every frame: the patches on the ground (and a few sparks over them), the flames on the bodies in the embers, the burn numbers.
   update(dt, fields = NONE, list = NONE) {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Box3, Vector3 } from 'three';
 import * as art from './index.js';
 
-const families = ['sling','cannon','trap','fountain','hive','shroom','mirror'];
+const families = ['sling','cannon','trap','fountain','hive','shroom','mirror','dandelion','scarecrow'];
 const levels = [[1,null],[2,null],[3,null],[4,'A'],[5,'A'],[4,'B'],[5,'B']];
 const props = [
   'mapleOrange','mapleRed','mapleYellow','pine','bush','rock','mushroom','bigMushroom',
@@ -50,7 +50,7 @@ for (const [key,build,limit] of [
 for (const prop of props) for (let v=0; v<3; v++) inspect('prop:'+prop+':'+v,()=>art.makeProp(prop,v),3);
 
 const enemies = ['mouse','weasel','ant','soldierAnt','snail','snail_cracked','raccoon','mole','mound','crow','caterpillar','butterfly','glider','glider_spread','beetle','hedgehog','hedgehog_ball','ladybug','toad','hare','skunk','bat','bat_down'];
-const items = ['pinecone','rapid','sniper','chestnut','mortar','spike','jet','bee','hornet','trap','trapFlip','trapCarpet','leafBundle','ultCone','acornCoin','goldCoin'];
+const items = ['pinecone','rapid','sniper','chestnut','mortar','spike','jet','bee','hornet','trap','trapFlip','trapCarpet','leafBundle','ultCone','acornCoin','goldCoin','puff','fluff','seednet','straw'];
 for (const type of enemies) assert.equal(art.makeEnemyGeometry(type).geometry,art.makeEnemyGeometry(type).geometry,type);
 for (const kind of items) assert.equal(art.makeProjectileGeometry(kind),art.makeProjectileGeometry(kind),kind);
 assert.equal(art.makeCrownGeometry(),art.makeCrownGeometry());

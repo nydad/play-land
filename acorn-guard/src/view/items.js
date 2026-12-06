@@ -14,6 +14,9 @@ const LOG_CHAR = 0xe09a6c, FIRE_OUT = 0xff8e66, FIRE_CORE = 0xffd36a;
 
 // v2.1 leaf trap piles by the owner's branch.
 const PILES = { flip: 'trapFlip', carpet: 'trapCarpet' };
+// 3.4.0 the dandelion's seed puffs: they rise a little (PUFF_ARC m at the middle of the flight) and turn slowly as they float.
+export const PUFFS = new Set(['puff', 'fluff', 'seednet']);
+const PUFF_ARC = 0.5;
 
 export class Items {
   constructor(scene, assets, batches, terrain, fx) {
@@ -41,6 +44,36 @@ export class Items {
     this.raised = null;
     this.arcs = [];
     this.trapOwners = new Map();
+    // 3.4.0 where each seed puff was last drawn (id -> record, pooled), so its burst (the 'explode' event, which has no height) happens
+    // at the height the puff reached; bodies: the view's Enemies (byId), for how far a puff still has to go to its target.
+    this.puffs = new Map();
+    this.freePuffs = [];
+    this.bodies = null;
+  }
+  // 3.4.0 the puff that burst at (e.x, e.z): the nearest one of e.kind last drawn within 2.5 m. Returns {y, owner} (the record, which
+  // is then let go) or null when no puff of it was ever drawn (one launched and burst between two frames).
+  puffAt(e) {
+    let best = null, d = 6.25;
+    for (const r of this.puffs.values()) {
+      if (r.kind !== e.kind) continue;
+      const dd = (r.x - e.x) ** 2 + (r.z - e.z) ** 2;
+      if (dd < d) { d = dd; best = r; }
+    }
+    if (best) best.spent = true;
+    return best;
+  }
+  puffArc(q, frame) {
+    let r = this.puffs.get(q.id);
+    if (!r) {
+      r = this.freePuffs.pop() ?? {};
+      r.sx = q.x; r.sz = q.z; r.kind = q.kind; r.owner = q.owner; r.spent = false;
+      this.puffs.set(q.id, r);
+    }
+    const target = q.targetId != null ? this.bodies?.byId.get(q.targetId) : null;
+    const gone = Math.hypot(q.x - r.sx, q.z - r.sz), left = target ? Math.hypot(target.x - q.x, target.z - q.z) : 0;
+    const f = gone + left > 0.01 ? gone / (gone + left) : 1;
+    r.x = q.x; r.z = q.z; r.y = q.y + PUFF_ARC * 4 * f * (1 - f); r.frame = frame;
+    return r.y;
   }
   // A laid trap flies from the arm's cup to its spot as a leaf bundle over TRAP.arm s (it arms when it lands).
   leafArc(e, muzzle) {
@@ -278,6 +311,11 @@ export class Items {
         this.fx.beam(q.x, y, q.z, q.x - q.vx * 0.05, y - q.vy * 0.05, q.z - q.vz * 0.05, 0.03, 0xfff0c2);
         continue;
       }
+      if (PUFFS.has(q.kind)) {
+        const y = this.puffArc(q, this.frame), k = 1.5;
+        this.layer(q.kind).add(place(q.x, y, q.z, k, k, k, Math.atan2(q.vx, q.vz), 0, t * 2.4 + q.id));
+        continue;
+      }
       const bug = q.kind === 'bee' || q.kind === 'hornet',
         jet = q.kind === 'jet',
         ult = q.kind === 'ultCone';
@@ -296,6 +334,7 @@ export class Items {
         this.fx.glow(q.x, q.y + 0.25, q.z, 0.41, 0xffb645);
       }
     }
+    if (this.puffs.size) for (const [id, r] of this.puffs) if (r.frame !== this.frame || r.spent) { this.puffs.delete(id); this.freePuffs.push(r); }
     if (logs?.length || this.rolling.length || this.spent.length) this.rollLogs(logs, dt, t);
     this.traps(s, dt, t);
     this.params.t = t;
@@ -387,6 +426,8 @@ export class Items {
     this.rolling.length = this.spent.length = 0;
     this.drops.length = 0;
     this.arcs.length = 0;
+    for (const r of this.puffs.values()) this.freePuffs.push(r);
+    this.puffs.clear();
     this.layers.clear();
     this.frame = 0;
   }

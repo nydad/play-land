@@ -14,11 +14,12 @@ import { transformCue } from './transform-cue.js';
 import { Stage } from './renderer.js';
 import { CameraFollow, routesOf, sampleRoute } from './camera.js';
 import { Terrain } from './terrain.js';
-import { Effects } from './effects.js';
+import { Effects, PULSE_TINT } from './effects.js';
 import { Enemies, bearSits } from './enemies.js';
-import { Items } from './items.js';
+import { Items, PUFFS } from './items.js';
 import { LogRollPlayback } from './log-roll.js';
-import { Village, RALLY_TINT, RALLY_LIGHT } from './village.js';
+import { Village, RALLY_TINT, RALLY_LIGHT, GUARD_TINT, wardCircles } from './village.js';
+import { wardOf, sheltered } from './status-cues.js';
 import { DisableBook, leaderLook, lookOf } from './disable-looks.js';
 import { DisableMarks } from './disable-marks.js';
 import { AwakenFx } from './awaken-fx.js';
@@ -94,6 +95,7 @@ export function createView(canvas, options = {}) {
   const awaken = new AwakenFx(fx, terrain, enemies, numbers);
   enemies.fire = awaken;
   items.raised = village.raised;
+  items.bodies = enemies;
   function wheel(e) {
     if (camera.overview || e.ctrlKey || !e.deltaY) return;
     e.preventDefault();
@@ -113,7 +115,10 @@ export function createView(canvas, options = {}) {
     pools = enemies.pools,
     heroShots = new Map();
   let latestWave = 0, lastSimTime = 0, lastMultiStop = -Infinity, digs = 0, barnPulsed = false, levelShot = null;
-  let previewPlot = null, previewRange = 0;
+  let previewPlot = null, previewRange = 0, previewWard = null;
+  // 3.4.0 the towers a standing scarecrow shelters (status-cues sheltered, refreshed a few times a second) and its scratch list.
+  const shelteredIds = new Set(), shelterScratch = [];
+  let shelterStep = -1;
   let horn = null;
   // v3.1.8 the ambush warnings still counting down: {pathId, left, total} (a burrow pulses red until its burst).
   const ambushes = [];
@@ -338,6 +343,84 @@ export function createView(canvas, options = {}) {
       fx.ring(t.x, t.z, 2.1, RALLY_LIGHT, 0.5, 0.82, lift + 0.07);
       fx.burst('note', t.x, lift + 2, t.z, 2, RALLY_LIGHT, 1.3);
       fx.burst('star', t.x, lift + 1.7, t.z, 3, RALLY_TINT, 1.5);
+    }
+  }
+  // ---- 3.4.0 the dandelion and the scarecrow (owner: "초소 2종류 발굴해봐") ----
+  // A seed puff's burst: at the height the puff was last drawn (items.puffAt), else over the body nearest the burst, else a metre up. A Lv5
+  // 솜털 폭죽's burst adds its ribbon of sparkles.
+  function puffBurst(e, s) {
+    const r = items.puffAt(e), owner = r ? findId(s.towers, r.owner) : null;
+    let y = r?.y;
+    if (y === undefined) {
+      let best = null, d = (e.r + 1) ** 2;
+      for (const b of s.enemies) {
+        const dd = (b.x - e.x) ** 2 + (b.z - e.z) ** 2;
+        if (dd < d) { d = dd; best = b; }
+      }
+      y = best ? (best.flying ? Math.max(2.2, best.y) : best.y ?? 0) + 0.5 * (best.size ?? 0.5) : 1;
+    }
+    fx.puffBurst(e.x, y, e.z, e.r, e.kind, owner?.level === 5 && owner.branchId === 'fluff');
+    ambient.life.disturb(e.x, e.z, e.r + 2);
+  }
+  function rattle(e, s) {
+    const tint = PULSE_TINT[e.kind], lift = village.towers.get(e.towerId)?.lift ?? 0, g = lift + terrain.height(e.x, e.z);
+    fx.ring(e.x, e.z, e.r, tint, 0.5, 0.94, g + 0.07);
+    fx.ring(e.x, e.z, e.r * 0.55, tint, 0.36, 0.9, g + 0.072);
+    if (!fx.crowded) fx.burst('straw', e.x, g + 1.4, e.z, fx.economy ? 1 : 2, 0xffffff, 0.9);
+    if (e.kind === 'chime') fx.burst('note', e.x, g + 2.1, e.z, 2, tint, 1.1);
+  }
+  function grounded(e) {
+    const m = enemies.find(e.id) ?? locations.get(e.id);
+    if (!m) return;
+    const y = (m.y ?? 0) + (m.size ?? 0.5) + terrain.height(m.x, m.z);
+    if (e.on) fx.burst('feather', m.x, y + 0.6, m.z, 3, 0xfffaf1, 0.8);
+    else fx.burst('feather', m.x, y, m.z, 6, 0xfffaf1, 1.5);
+  }
+  function decoyFall(e, s) {
+    const lift = village.towers.get(e.tower)?.lift ?? 0, g = lift + terrain.height(e.x, e.z);
+    fx.burst('straw', e.x, g + 1.1, e.z, 8, 0xffffff, 1.8, true);
+    fx.burst('dust', e.x, g + 0.1, e.z, 6, 0xd8b789, 1.4);
+    fx.ring(e.x, e.z, 1.7, GUARD_TINT, 0.42, 0.85, g + 0.07);
+    for (const id of e.spared ?? []) {
+      const t = findId(s.towers, id);
+      if (!t) continue;
+      const tl = village.towers.get(id)?.lift ?? 0;
+      fx.wardLink(t.x, tl + terrain.height(t.x, t.z) + 1.3, t.z, e.x, g + 1.5, e.z);
+      fx.burst('star', t.x, tl + 1.9, t.z, 3, 0xffd45a, 1.2);
+    }
+  }
+  // 풍경 허수아비 woke tower t: a soft blue ripple across its ring from the chime (by), and the woken tower flashes.
+  function chimeWake(t, by) {
+    if (by) {
+      const w = wardOf('scarecrow', by.level, by.branch), g = terrain.height(by.x, by.z) + (village.towers.get(by.id)?.lift ?? 0);
+      fx.ring(by.x, by.z, w?.ring || 6, PULSE_TINT.chime, 0.6, 0.93, g + 0.075);
+      fx.ripples(by.x, by.z, 1.4, g + 0.07, fx.economy ? 2 : 3);
+    }
+    if (t) {
+      const lift = village.towers.get(t.id)?.lift ?? 0;
+      fx.glow(t.x, lift + 1.3, t.z, 1.6, PULSE_TINT.chime);
+      fx.burst('star', t.x, lift + 1.8, t.z, 4, PULSE_TINT.chime, 1.4);
+    }
+  }
+  // The straw-hat badge over each tower a standing scarecrow shelters (the set is refreshed about six times a second).
+  function shelterBadges(s) {
+    const step = Math.floor(clock * 6);
+    if (step !== shelterStep) {
+      shelterStep = step;
+      let any = false;
+      for (const t of s.towers) if (t.type === 'scarecrow') { any = true; break; }
+      if (any) sheltered(s.towers, shelteredIds, shelterScratch);
+      else shelteredIds.clear();
+    }
+    if (!shelteredIds.size) return;
+    for (const t of s.towers) {
+      if (!shelteredIds.has(t.id)) continue;
+      const rec = village.towers.get(t.id);
+      if (!rec) continue;
+      const y = towerStarHeight(rec) - 0.25;
+      starBounds.center.set(t.x, y, t.z);
+      if (!enemies.frustum.intersectsSphere(starBounds)) continue;
+      disableMarks.badge(t.x + 0.75 * view[0], y + 0.05 * Math.sin(clock * 3 + t.id) * feel.motion, t.z + 0.75 * view[2]);
     }
   }
   function event(e, s, index) {
@@ -623,10 +706,14 @@ export function createView(canvas, options = {}) {
       }
       case 'explode':
         blast = e;
+        // 3.4.0 a seed puff bursts in the air, at the height it reached (or over the body it met): seeds, not a blast.
+        if (PUFFS.has(e.kind)) { puffBurst(e, s); break; }
         ambient.life.disturb(e.x, e.z, e.r + 7);
         if (!items.deferImpact(e)) fx.explode(e);
         break;
       case 'pulse':
+        // 3.4.0 the scarecrow's rattle (kind scarecrow / decoy / chime) rings in its own tint, with straw instead of water.
+        if (PULSE_TINT[e.kind] !== undefined) { rattle(e, s); break; }
         fx.ring(e.x, e.z, e.r, e.kind === 'freeze' ? 0xc7f4ff : 0x7fdbff, 0.52, 0.944);
         if (e.kind !== 'freeze') fx.ripples(e.x, e.z, 1.35, terrain.height(e.x, e.z) + 0.07, fx.economy ? 2 : 3);
         fx.burst('drop', e.x, 0.44, e.z, 5, 0x98e2f5, 1.2);
@@ -636,7 +723,9 @@ export function createView(canvas, options = {}) {
         items.leafArc(e, village.muzzle(e.towerId));
         break;
       case 'ability':
-        awaken.event(e);
+        awaken.event(e, s);
+        // 3.4.0 짚 분신: the second straw figure falls in the scarecrow's place (its rig, village.twin).
+        if (e.id === 'strawTwin') village.twin(e.towerId, clock);
         break;
       case 'trapPop': {
         const owner = findId(s.towers, e.towerId), g = terrain.height(e.x, e.z);
@@ -656,6 +745,8 @@ export function createView(canvas, options = {}) {
         break;
       }
       case 'status': {
+        // 3.4.0 홀씨 그물: the seeds puff off a bird as it takes off again.
+        if (e.status === 'grounded') { grounded(e); break; }
         if (!e.on) break;
         const m = enemies.find(e.id) ?? locations.get(e.id);
         if (!m) break;
@@ -729,9 +820,26 @@ export function createView(canvas, options = {}) {
         if (p) fx.burst('dust', p.x, terrain.height(p.x, p.z) + 0.32, p.z, 9, 0xcfad87, 1.6);
         break;
       }
-      case 'wake':
-        village.wakeAt(findId(s.towers, e.towerId));
+      case 'wake': {
+        const t = findId(s.towers, e.towerId);
+        // 3.4.0 the horn stood a fallen scarecrow up (its own straw puff comes from the village); a chime's ring woke a tower.
+        if (e.what === 'straw') break;
+        village.wakeAt(t);
+        if (e.what === 'chime') chimeWake(t, findId(s.towers, e.by));
         break;
+      }
+      // 3.4.0 짚 허수아비 took a leader's stop for the towers it shelters: it topples (its rig), sheds straw, and a gold dashed link flashes
+      // from each tower it spared to it.
+      case 'decoy':
+        decoyFall(e, s);
+        break;
+      // 3.4.0 the chime's ring blew a skunk's cloud away (the cloud itself goes with the sim's field).
+      case 'muskClear': {
+        const g = terrain.height(e.x, e.z);
+        fx.burst('smoke', e.x, g + 0.6, e.z, 6, 0xc9e39a, 2.4);
+        fx.ring(e.x, e.z, e.r ?? 2, PULSE_TINT.chime, 0.45, 0.86, g + 0.07);
+        break;
+      }
       case 'spawn':
         disableBook.see(e);
         // 3.3.0 a leader walks in: the picture steps toward the entrance and pushes in (not under reduced motion or with the shake off), and
@@ -1035,8 +1143,12 @@ export function createView(canvas, options = {}) {
     if (previewPlot && previewRange>0 && previewPlot===s.hero.padPlotId) {
       const plot=findId(s.plots,previewPlot);
       // The reach lies on the field: measure the ground at the pad, not on a hill plot's mound (v2.1).
-      if (plot && (plot.towerId==null || findId(s.towers,plot.towerId)?.level===3))
-        fx.mark(plot.x,terrain.height(plot.padX,plot.padZ)+0.07,plot.z,previewRange,0x8ee9ff,0.84,0.977);
+      if (plot && (plot.towerId==null || findId(s.towers,plot.towerId)?.level===3)) {
+        const y=terrain.height(plot.padX,plot.padZ)+0.07;
+        fx.mark(plot.x,y,plot.z,previewRange,0x8ee9ff,0.84,0.977);
+        // 3.4.0 a scarecrow card also shows its guard (dashed straw) and the chime's wake ring (pale blue).
+        if (previewWard) wardCircles(fx,plot.x,y,plot.z,previewWard);
+      }
     }
     disableMarks.warnings(s, village.towers, clock);
     for (let i = ambushes.length - 1; i >= 0; i--) {
@@ -1052,6 +1164,8 @@ export function createView(canvas, options = {}) {
       leaderMarks(boss);
     }
     towerAccents(s);
+    shelterBadges(s);
+    enemies.stickySeed = village.stickySeed;
     awaken.update(dt, fields, s.enemies);
     fx.runner(s.hero, village.hero.rig.root.position.y, s.fever.t > 0, Math.max(0, s.t - lastSimTime));
     lastSimTime = s.t;
@@ -1114,9 +1228,11 @@ export function createView(canvas, options = {}) {
     setRecommend(plotId) {
       village.recommend = plotId ?? null;
     },
-    setBuildPreview(plotId,range) {
+    // 3.4.0 family, level, branch: the card's or branch's tower, so a scarecrow's guard and ring show beside its reach (none for others).
+    setBuildPreview(plotId,range,family=null,level=1,branch=null) {
       previewPlot=plotId;
       previewRange=range;
+      previewWard=family ? wardOf(family,level,branch) : null;
     },
     setSettings(settings) {
       feel.settings(settings);

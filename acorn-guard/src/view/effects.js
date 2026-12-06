@@ -12,7 +12,15 @@ const TAU = Math.PI * 2,
 const SHOT_BITS = {
   cannon: ['star', 3, 0xffa43a, 1.9], sling: ['star', 1, 0xffe9a0, 1.0], fountain: ['drop', 3, 0x9be8ff, 1.4],
   hive: ['star', 1, 0xffd34a, 0.9], shroom: ['drop', 2, 0xc9a0ff, 1.1], mirror: ['star', 1, 0xfff0a8, 1.1],
+  // 3.4.0 a puff leaves a couple of loose seeds drifting from the globe.
+  dandelion: ['feather', 2, 0xfffaf1, 0.6],
 };
+// 3.4.0 the scarecrow's rattle ring by kind (the pulse event's kind): straw yellow, the decoy's warmer gold, the chime's pale sky blue.
+export const PULSE_TINT = { scarecrow: 0xf2c86a, decoy: 0xffb347, chime: 0xbfe8ff };
+// 3.4.0 the gold dashed link from a tower a scarecrow spared to the scarecrow ('decoy' event): seconds it shows, dashes along it.
+const WARD_LINK = { life: 0.4, dashes: 7, tint: 0xffd45a };
+// 3.4.0 the seed puff's burst by kind: the seeds' tint, the flecks' (fluff's warm gold, seednet's amber), how many seeds fly out.
+const PUFF_BURST = { puff: [0xfffaf1, 0, 10], fluff: [0xfff4d2, 0xffd35c, 12], seednet: [0xf6e3b5, 0xe9a23b, 10] };
 const CONFETTI = [0xff795e, 0xffdf71, 0x8ddbed, 0xf7a1c9, 0xa6e06f, 0xffffff];
 function starGeometry(n = 5) {
   const s = new THREE.Shape();
@@ -117,6 +125,7 @@ function decalMaterial() {
       float alpha=1.-smoothstep(1.-aa,1.,r);
       if(mark.x>0.)alpha*=smoothstep(mark.x-aa,mark.x+aa,r);else alpha*=1.-smoothstep(.28,1.,r);
       if(mark.y<1. && fract(atan(v.x,-v.y)/6.2831853+1.)>mark.y)discard;
+      if(mark.y>1.5 && fract(atan(v.x,-v.y)/6.2831853*mark.y)>.55)discard;
       gl_FragColor=vec4(tint,alpha*mark.z);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -149,6 +158,8 @@ export class Effects {
       snow: [drop, bright],
       note: [own(noteGeometry()), bright],
       coin: [assets.geometry('makeProjectileGeometry', 'goldCoin'), lit],
+      // 3.4.0 the straw a toppling scarecrow sheds (art/items.js 'straw'); its layer is drawn only while some is in the air.
+      straw: [assets.geometry('makeProjectileGeometry', 'straw'), lit],
     };
     this.pieces = {};
     for (const [kind, [g, m]] of Object.entries(pieces)) this.pieces[kind] = l.layer(kind, g, m, 32);
@@ -252,6 +263,7 @@ export class Effects {
     this.freeMarks = [];
     this.bolts = [];
     this.zips = [];
+    this.links = [];
     this.frame = 0;
     this.time = 0;
     this.firework = 0;
@@ -278,7 +290,7 @@ export class Effects {
     this.pin.visible = false;
     this.free.push(...this.particles);
     this.freeMarks.push(...this.marks);
-    this.particles.length = this.marks.length = this.bolts.length = this.zips.length = 0;
+    this.particles.length = this.marks.length = this.bolts.length = this.zips.length = this.links.length = 0;
     this.layers.clear();
     this.frame = 0;
     this.time = 0;
@@ -350,6 +362,33 @@ export class Effects {
     if (r <= 0 || alpha <= 0 || fraction <= 0) return;
     const i = this.ringLayer.add(this.markMatrix.makeScale(r, 1, r).setPosition(x, y, z), tint);
     this.ringLayer.mesh.geometry.attributes.aMark.setXYZ(i, inner, Math.min(1, fraction), alpha);
+  }
+  // 3.4.0 a dashed ring (the scarecrow's guard circle in the placement preview): `dashes` dashes round it, each a little over half its
+  // share (the decal shader reads a fraction above 1.5 as a dash count; no new layer or draw).
+  dashed(x, y, z, r, tint, alpha = 0.7, inner = 0.9, dashes = 24) {
+    if (r <= 0 || alpha <= 0) return;
+    const i = this.ringLayer.add(this.markMatrix.makeScale(r, 1, r).setPosition(x, y, z), tint);
+    this.ringLayer.mesh.geometry.attributes.aMark.setXYZ(i, inner, Math.max(2, dashes), alpha);
+  }
+  // 3.4.0 홀씨 (owner: "초소 2종류 발굴해봐"): the puff bursts where it is, in the sky over a flock or low over the road: a white ring as wide
+  // as the splash at the hit height, the seeds flying out to it in a starburst and drifting down, a soft glow. kind: puff / fluff / seednet;
+  // fancy: a Lv5 솜털 폭죽, whose bursts throw a ribbon of firework sparkles as well. Particles go through the frame's budget like any.
+  puffBurst(x, y, z, r, kind = 'puff', fancy = false) {
+    const [tint, fleck, seeds] = PUFF_BURST[kind] ?? PUFF_BURST.puff;
+    this.transient('wave', x, y, z, Math.max(0.6, r), tint, 0.34, 0.82);
+    this.glow(x, y, z, 0.55 + 0.3 * r, 0xfff6dc, 0.7 * this.feel.flash);
+    const count = Math.min(this.crowded ? 4 : this.economy ? 6 : seeds, this.room(false));
+    const start = rand() * TAU, life = 0.7, speed = Math.max(0.6, r) / (life * 0.55);
+    for (let i = 0; i < count; i++) {
+      const a = start + i * TAU / count, v = speed * (0.8 + 0.3 * rand());
+      this.particle('feather', x, y, z, Math.cos(a) * v, 0.4 + 0.5 * rand(), Math.sin(a) * v, tint, 0.1 + 0.05 * rand(), life * (0.8 + 0.4 * rand()), 0.9);
+    }
+    if (fleck && !this.crowded) this.burst('star', x, y, z, this.economy ? 2 : 4 + (rand() * 3 | 0), fleck, 1.3);
+    if (fancy && !this.crowded) this.sparkles(x, y + 0.2, z, this.economy ? 5 : 10, 2.4, false, 0.3);
+  }
+  // 3.4.0 the scarecrow took a leader's stop for the tower at (ax, ay, az): a gold dashed line flashes from it to the scarecrow for WARD_LINK.life s.
+  wardLink(ax, ay, az, bx, by, bz) {
+    this.links.push({ ax, ay, az, bx, by, bz, age: 0 });
   }
   ring(x, z, r, tint, life = 0.4, inner = 0.87, y = 0.067) {
     this.transient('ring', x, y, z, r, tint, life, inner);
@@ -723,6 +762,20 @@ export class Effects {
       );
     }
     this.zips.length = n;
+    n = 0;
+    for (const l of this.links) {
+      const k = l.age / WARD_LINK.life;
+      l.age += dt;
+      if (k >= 1) continue;
+      this.links[n++] = l;
+      const dashes = WARD_LINK.dashes, r = 0.05 * (1 - k * k);
+      for (let i = 0; i < dashes; i++) {
+        const u0 = i / dashes, u1 = u0 + 0.55 / dashes, lift = 0.6 * Math.sin(Math.PI * u0);
+        this.beam(l.ax + (l.bx - l.ax) * u0, l.ay + (l.by - l.ay) * u0 + lift, l.az + (l.bz - l.az) * u0,
+          l.ax + (l.bx - l.ax) * u1, l.ay + (l.by - l.ay) * u1 + 0.6 * Math.sin(Math.PI * u1), l.az + (l.bz - l.az) * u1, r, WARD_LINK.tint);
+      }
+    }
+    this.links.length = n;
     this.layers.flush();
   }
   dispose() {

@@ -10,6 +10,8 @@ import { MAP } from '../src/data/map.js';
 import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
 import { PAD } from '../src/data/constants.js';
 import { STORY_STAGES } from '../src/data/late.js';
+import { CHAPTERS } from '../src/data/chapters.js';
+import { garrisons } from '../src/data/garrisons.js';
 import { PAUSED, checkMonitor, median, parseOptions, runJobs, serveJobs } from './fun-metrics.mjs';
 import { recommendedBuild } from '../src/ui/counters.js';
 
@@ -292,12 +294,20 @@ const families = TOWER_ORDER.filter(f => [...TOWERS[f].levels,
 // §20.D D4: every damage family is also tried with the support families (fountain) beside
 // it, and the hero alone. Acceptance takes the best variant.
 const supported = families.filter(f => TOWERS[f].kind === 'attack');
-// D4: a mono family also tries both of its branches side by side (mono-X-mix alternates A and B).
+// D4: a mono family also tries both of its branches side by side (mono-X-mix alternates A and B). 3.4.0: and each branch alone. mono-X takes
+// the A branch (mono-sling and mono-cannon the B branch, sling-only and cannon-only the A branch), mono-X-b the B branch.
+const pureB = supported.filter(f => f !== 'sling' && f !== 'cannon');
+// The no-X controls take one family out of the normal bot's plan (data/garrisons.js), so a family the plan never builds (the dandelion,
+// 3.4.0) has none: it would be the mixed bot again. mixed+dandelion is its reverse, the plan with the family put in.
+const planned = supported.filter(f => garrisons.some(g => g.orders.some(([, type]) => type === f)));
+// 3.4.0: the normal bot with one of the new towers in its normal build (the plan and the garrisons hold only the old seven).
+const NEW_TOWER_BUILDS = ['mixed+dandelion', 'mixed+dandelion-splash', 'mixed+scarecrow'];
 const policies = ['cannon-only', 'single-tower', 'sling-only', ...families.map(f => 'mono-' + f),
-  ...supported.map(f => 'mono-' + f + '-mix'), ...supported.map(f => 'mono-' + f + '+sup'), 'hero-only',
-  'wide-lv1', 'tall', 'mixed', 'hint-follower', 'newbie-turtle', 'newbie-wanderer', 'misplaced', 'bad-sites', ...supported.map(f => 'no-' + f)];
+  ...supported.map(f => 'mono-' + f + '-mix'), ...pureB.map(f => 'mono-' + f + '-b'), ...supported.map(f => 'mono-' + f + '+sup'), 'hero-only',
+  'wide-lv1', 'tall', 'mixed', ...NEW_TOWER_BUILDS, 'hint-follower', 'newbie-turtle', 'newbie-wanderer', 'misplaced', 'bad-sites',
+  ...planned.map(f => 'no-' + f)];
 const familyOf = policy => policy === 'sling-only' ? 'sling' : policy === 'cannon-only' ? 'cannon' :
-  policy.startsWith('mono-') ? policy.slice(5).replace('+sup', '').replace('-mix', '') : null;
+  policy.startsWith('mono-') ? policy.slice(5).replace('+sup', '').replace(/-(mix|b)$/, '') : null;
 const supportsOf = policy => policy.endsWith('+sup');
 const isNewbie = policy => policy === 'hint-follower' || policy.startsWith('newbie-');
 // A newcomer is judged on more seeds than the others: 4 of the first 5.
@@ -306,10 +316,24 @@ const NEWBIE_SEEDS = 5, NEWBIE_NEEDED = 4;
 //   misplaced (v2): its chapter 3-5 towers on rotated plots; no-<family>: without one family;
 //   bad-sites (3.0.12, PT-31, "같은 초소를 짓더라도 위치를 이상하게 하면 잘안되야"): its own towers in its own order, on the legal
 //   sites that cover the least road and touch no merge.
+//   3.4.0 (the new towers in a normal build, run through the same bot): mixed+dandelion puts a dandelion on the seat of the plan's
+//   stage-3 sling (W3, on the west road the crows come down at their debut, the dandelion's spotlight stage: the plan's anti-air buy
+//   there), mixed+dandelion-splash on the seat of its second cannon (A2, stage 6, its second splash tower); the bot sees the dandelion's
+//   card in place of the planned one on that seat and builds, upgrades and brands it as it does any tower the plan does not name.
+//   mixed+scarecrow builds one scarecrow beside its strongest tower once its planned seats so far stand, from stage 1 (every leader stops
+//   towers, the stage 1 boar with its roar), then hands the scarecrow to the bot to upgrade like any other tower.
 const BOT_CONTROLS = { mixed: {}, misplaced: { shuffle: true }, 'bad-sites': { sites: 'worst' },
-  ...Object.fromEntries(supported.map(f => ['no-' + f, { ban: f }])) };
+  'mixed+dandelion': { swap: { W3: ['sling', 'dandelion'] } }, 'mixed+dandelion-splash': { swap: { A2: ['cannon', 'dandelion'] } },
+  'mixed+scarecrow': { guard: 'scarecrow' },
+  ...Object.fromEntries(planned.map(f => ['no-' + f, { ban: f }])) };
+// A swap names a seat the plan holds for that family, else the policy would quietly be the mixed bot.
+for (const { swap } of Object.values(BOT_CONTROLS)) for (const [id, [was]] of Object.entries(swap ?? {}))
+  if (!garrisons.some(g => g.orders.some(([seat, type]) => seat === id && type === was))) throw Error('바꿀 수비대 자리가 없어요. ' + id + ' ' + was);
 const botPolicy = policy => Object.hasOwn(BOT_CONTROLS, policy);
-const unlock = policy => TOWERS[familyOf(policy)]?.unlockChapter ?? 1;
+// The stage that opens a family: the first whose unlock list holds it (the sim reads CHAPTERS[].unlock, TOWERS[].unlockChapter only
+// mirrors it). 3.4.0 unlock-all: stage 1 for all nine, so no control warms up on the mixed bot any more (see the mono deadline below).
+const unlockStage = family => CHAPTERS.find(ch => ch.unlock.includes(family))?.id ?? 1;
+const unlock = policy => familyOf(policy) ? unlockStage(familyOf(policy)) : 1;
 const dt = 0.1;
 
 function command(sim, cmd) {
@@ -359,7 +383,7 @@ function scripted(sim, policy, seed, variant) {
   const mix = policy.endsWith('-mix');
   const branchFor = f => variant?.branch ?? (sup && f !== forced ? 'A' :
     mix ? (s.towers.filter(t => t.type === f && t.branch).length % 2 ? 'B' : 'A') :
-    policy === 'mono-sling' || policy === 'mono-cannon' ? 'B' : preferred[f] ?? 'A');
+    policy === 'mono-sling' || policy === 'mono-cannon' || policy.endsWith('-b') ? 'B' : preferred[f] ?? 'A');
   const allowedTypes = new Set([forced, ...(sup ? ['fountain'] : [])]);
   let job = null, timer = 0;
   const pad = id => s.plots.find(p => p.id === id);
@@ -433,8 +457,74 @@ function scripted(sim, policy, seed, variant) {
   };
 }
 
+// mixed+dandelion: the bot reads the swapped family's card under the planned family's name on that seat (its price, reach and lock), and
+// its build press there builds the swapped family. Everything else reaches the sim untouched.
+function swapSeats(sim, swap) {
+  const seat = id => Object.hasOwn(swap, id) ? swap[id] : null;
+  const buildOptions = id => {
+    const list = sim.buildOptions(id), [want, family] = seat(id) ?? [];
+    if (!want) return list;
+    const card = list.find(o => o.family === family);
+    return list.map(o => o.family === want ? { ...card, family: want } : o);
+  };
+  const cmd = c => {
+    const [want, family] = c?.type === 'build' ? seat(c.plotId) ?? [] : [];
+    return sim.cmd(want && c.family === want ? { ...c, family } : c);
+  };
+  return new Proxy(sim, { get: (target, key) => key === 'buildOptions' ? buildOptions : key === 'cmd' ? cmd : target[key] });
+}
+
+// mixed+scarecrow: while the board has no scarecrow, every seat the plan named so far stands and the wallet holds one, the hero walks to
+// the free site within a Lv1 scarecrow's guard reach of the strongest tower (most damage dealt; the next strongest when none is in reach)
+// and builds it there. Among those sites the one the plan fills latest (or never) goes first, so the plan keeps its seats, then the
+// nearest. Otherwise (and in every other phase) the normal bot plays.
+const PLAYING = new Set(['build', 'countdown', 'wave']);
+const plannedAt = new Map();
+garrisons.forEach((g, i) => g.orders.forEach(([id]) => { if (!plannedAt.has(id)) plannedAt.set(id, i + 1); }));
+function withGuard(sim, bot, seed, family) {
+  const s = sim.state, mover = makeMover(sim, lcg(seed * 7349 + 3)), reach = TOWERS[family].levels[0].guard;
+  const seated = () => garrisons.slice(0, s.chapter).every(g => g.orders.every(([id]) => {
+    const p = s.plots.find(q => q.id === id);
+    return !p?.open || p.towerId;
+  }));
+  function site() {
+    const strong = s.towers.filter(t => t.type !== family).sort((a, b) => b.dmgDealt - a.dmgDealt || b.level - a.level || a.id - b.id);
+    for (const t of strong) {
+      let best = null;
+      for (const p of s.plots) {
+        const d = dist(p, t);
+        if (!p.open || p.towerId || d > reach) continue;
+        const card = sim.buildOptions(p.id).find(o => o.family === family);
+        if (!card || card.locked) continue;
+        const later = plannedAt.get(p.id) ?? Infinity;
+        if (!best || later > best.later || (later === best.later && d < best.d)) best = { p, later, d };
+      }
+      if (best) return best.p;
+    }
+    return null;
+  }
+  let goal = null;
+  return {
+    reset() { goal = null; mover.stop(); },
+    tick(step) {
+      const want = PLAYING.has(s.phase) && !s.towers.some(t => t.type === family) && s.money >= TOWERS[family].baseCost && seated();
+      if (want && (!goal || goal.towerId || !goal.open)) goal = site();
+      if (!want || !goal) {
+        if (goal) { goal = null; mover.stop(); }
+        bot.tick(step);
+        return;
+      }
+      if (mover.go(padOf(goal), step) && s.hero.padPlotId === goal.id) command(sim, { type: 'build', plotId: goal.id, family });
+    },
+  };
+}
+
 export function newPlayer(sim, policy, seed, variant) {
-  if (botPolicy(policy)) return createBot(sim, { skill: 'normal', seed, ...BOT_CONTROLS[policy] });
+  if (botPolicy(policy)) {
+    const { swap, guard, ...controls } = BOT_CONTROLS[policy];
+    const bot = createBot(swap ? swapSeats(sim, swap) : sim, { skill: 'normal', seed, ...controls });
+    return guard ? withGuard(sim, bot, seed, guard) : bot;
+  }
   if (policy.startsWith('casual')) {
     const rng = lcg(seed * 104729 + 7);
     return casual(sim, rng, makeMover(sim, rng), policy.split('-')[1] ?? null);
@@ -532,9 +622,11 @@ export function playChapter(sim, player, policy, introTicks = 0) {
     if (ticks > 4 * 3600 * 60) throw Error('장 측정 시간을 초과했어요. ' + policy);
   }
   for (const t of s.towers) maxLevel = Math.max(maxLevel, t.level);
+  // board (3.4.0): the towers standing when the stage ended ('site:family level/branch', stars after '*'), to read what a policy built.
   return { chapter: s.chapter, result: s.phase === 'lost' ? 'failed' : losses.length ? 'retry' : 'first',
     losses: losses.length, retries: losses, hp: 100 * s.barn.hp / s.barn.maxHp, minutes: ticks / 3600,
-    furthestWave, builds, upgrades, maxTowers, endMaxLevel: maxLevel };
+    furthestWave, builds, upgrades, maxTowers, endMaxLevel: maxLevel,
+    board: s.towers.map(t => t.plotId + ':' + t.type + t.level + (t.branchId ? '/' + t.branchId : '') + (t.stars ? '*' + t.stars : '')) };
 }
 
 // The previous chapter is already clear. Walk to each off-family tower and
@@ -566,7 +658,7 @@ function singleTower(seed, end) {
   let save = null;
   for (let ch = 1; ch <= end; ch++) {
     const candidates = [];
-    for (const family of families.filter(f => TOWERS[f].unlockChapter <= ch)) {
+    for (const family of families.filter(f => unlockStage(f) <= ch)) {
       for (const [branch, def] of Object.entries(TOWERS[family].branches)) {
         if (!def.levels.some(attacks)) continue;
         const sim = createSim({ seed, save, practice: true, manualUpgrade: true });
@@ -648,6 +740,14 @@ export function strategyChecks(runs, options) {
   const early = (policy, deadline) => check(policy, deadline + '장까지 실패', deadline, failedBy(deadline));
   early('cannon-only', 2);
   for (const policy of ['single-tower', 'sling-only', 'hero-only']) early(policy, 5);
+  // 3.4.0: a scarecrow shelters towers and marks animals, its rattle barely hurts them: a scarecrow-only board falls on stage 1.
+  if (families.includes('scarecrow')) early('mono-scarecrow', 1);
+  // The mono deadline: three stages after the family opens, at most stage 6. Until 3.3 the hive, the thunder mushroom and the mirror opened
+  // at 3, 4 and 5 and their mono runs played the mixed bot up to there (deadline 6); with every family open at stage 1 (3.4.0) every mono
+  // run starts on the empty stage 1 board and the deadline is stage 4 for all nine. That is the stage the fourth and last early road
+  // opens, after the hidden moles (2), the flyers (3) and the armour (4) have come: a one-family board has met every early animal by then,
+  // and stages 2-3 are the ones meant to punish a weak foundation. A later deadline for the families the briefing puts first later
+  // (spotlight) would give the same empty-board start more time for no reason the board has.
   for (const family of families) {
     const policy = 'mono-' + family, deadline = Math.min(6, unlock(policy) + 3), share = 0.75;
     // The dedicated sling and cannon policies prefer the other branch.
@@ -665,7 +765,10 @@ export function strategyChecks(runs, options) {
     check(policy, MID_STAGE + '장까지 실패(모든 갈래)', MID_STAGE, r => variants.every(p =>
       failedBy(MID_STAGE)(runOf(p, r.seed) ?? { chapters: [] })));
   }
-  check('mixed', end + '장 통과', end, r => r.chapters.length === end && r.chapters.every(c => c.result !== 'failed'));
+  const clearsAll = r => r.chapters.length === end && r.chapters.every(c => c.result !== 'failed');
+  check('mixed', end + '장 통과', end, clearsAll);
+  // 3.4.0: a normal build with a new tower in it still clears (how it compares with mixed is printed, compareMixed).
+  for (const policy of NEW_TOWER_BUILDS) check(policy, end + '장 통과', end, clearsAll);
   // v2: placement and every attack family matter. Summed over all seeds and the chapters from..end, a
   // control "pays" against the mixed bot when it clears fewer chapters, loses more often, or keeps
   // ≤ 90 % of the mixed barn total (a failed or unreached chapter counts 0). One verdict per control.
@@ -696,13 +799,38 @@ export function strategyChecks(runs, options) {
   const keep = 0.8;
   aggregate('bad-sites', '가장 안 닿는 터면 곳간 합계 ' + 100 * keep + '%↓·실패', 2, keep);
   check('bad-sites', MID_STAGE + '장까지 실패(또는 한 스테이지에서 세 번 패배)', MID_STAGE, failedBy(MID_STAGE, 3));
-  for (const family of supported) aggregate('no-' + family, '이 초소 없으면 손해(합계)', TOWERS[family].unlockChapter);
+  for (const family of planned) aggregate('no-' + family, '이 초소 없으면 손해(합계)', unlockStage(family));
   check('hint-follower', '1장 첫 시도 통과', 1,
     r => r.chapters[0].result === 'first', NEWBIE_NEEDED, NEWBIE_SEEDS);
   check('hint-follower', '2장 웨이브 재시도 두 번 이내 통과', 2,
     r => r.chapters.some(c => c.chapter === 2 && c.result !== 'failed' && c.losses <= 2 &&
       c.retries.every(retry => retry.from === 'wave')), NEWBIE_NEEDED, NEWBIE_SEEDS);
   return checks;
+}
+
+// One run's fate over the probed stages: the stage it gave up, or how far it cleared, with its losses and its last barn.
+export function fate(run) {
+  const played = run.chapters.filter(c => !c.warmup), losses = played.reduce((n, c) => n + c.losses, 0);
+  const failed = played.find(c => c.result === 'failed');
+  return failed ? '실패 ' + failed.chapter + '장(' + played.filter(c => c.result !== 'failed').length + '개 통과, 패배 ' + losses + ')'
+    : '통과 ' + (played.at(-1)?.chapter ?? 0) + '장(패배 ' + losses + ', 곳간 ' + Math.round(played.at(-1)?.hp ?? 0) + ')';
+}
+// 3.4.0: the normal builds with a new tower against the mixed bot, summed over every seed and stage (a failed or unreached stage counts 0).
+export function compareMixed(runs, options) {
+  const end = options.chapters.at(-1);
+  const total = policy => {
+    let barn = 0, losses = 0, clears = 0, seeds = 0;
+    for (const r of runs.filter(x => x.policy === policy && x.seed <= options.seeds)) {
+      seeds++;
+      for (let ch = 1; ch <= end; ch++) {
+        const c = r.chapters.find(x => x.chapter === ch);
+        if (c && c.result !== 'failed') { barn += c.hp; clears++; }
+        losses += c?.losses ?? 0;
+      }
+    }
+    return { policy, seeds, clears, losses, barn: Math.round(barn) };
+  };
+  return ['mixed', ...NEW_TOWER_BUILDS].filter(p => runs.some(r => r.policy === p)).map(total);
 }
 
 function print(report) {
@@ -722,6 +850,13 @@ function print(report) {
   for (const r of report.runs.filter(r => r.policy === 'single-tower'))
     console.log('한 초소 · 씨앗 ' + r.seed + ' | ' + r.chapters.filter(c => options.chapters.includes(c.chapter))
       .map(c => c.chapter + '장 ' + c.family + '/' + c.branch).join(' | '));
+  console.log('\n씨앗별 결과');
+  for (const policy of Object.keys(summary)) {
+    const own = report.runs.filter(r => r.policy === policy && r.seed <= options.seeds).sort((a, b) => a.seed - b.seed);
+    if (own.length) console.log(policy + ' | ' + own.map(fate).join(' | '));
+  }
+  console.log('\n새 초소를 넣은 보통 봇 | 씨앗 | 통과 스테이지 | 패배 | 곳간 합계');
+  for (const row of report.comparison) console.log([row.policy, row.seeds, row.clears, row.losses, row.barn].join(' | '));
   console.log('\n전략 | 목표 | 맞춘 판 | 필요 | 판정');
   for (const c of checks) console.log([c.policy, c.name, c.passed === null ? '—' : c.passed + '/' + c.sample,
     c.needed + '/' + c.sample, c.status].join(' | '));
@@ -743,7 +878,7 @@ export async function runStrategyProbe(argv = []) {
   }
   const runs = await runJobs(new URL(import.meta.url), jobs, { probe: true });
   const report = { schema: 1, rules: RULES_VERSION, options, runs,
-    summary: summarize(runs, options), checks: strategyChecks(runs, options) };
+    summary: summarize(runs, options), checks: strategyChecks(runs, options), comparison: compareMixed(runs, options) };
   print(report);
   if (options.json) {
     await mkdir(dirname(options.json), { recursive: true });

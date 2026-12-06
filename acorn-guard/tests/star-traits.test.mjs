@@ -83,7 +83,8 @@ test('fluffRadius widens the puff by 0.3 m a trait star; strawSpeed and growth s
   // Lv1 lies 16 s; a paid growth step (a roll object) shortens it by STAR.growth, the trait on top of that.
   assert.equal(model(c,'scarecrow',1,null).restraw,16);
   const grown=model(c,'scarecrow',5,'A',0,1,[{result:'rate',jackpot:false}]).restraw;
-  assert.ok(Math.abs(grown-9/STAR.growth)<1e-9);
+  // (the decoy Lv5's table value: 12 since the scarecrow-sim track's cap gate, tools/tower-duel.mjs --standoff)
+  assert.ok(Math.abs(grown-TOWERS.scarecrow.branches.A.levels[1].restraw/STAR.growth)<1e-9);
   // The old families carry the new fields as zeros, so nothing they do changes.
   const sling=model(c,'sling',5,'A');
   assert.deepEqual([sling.airBurst,sling.ground,sling.guard,sling.cover,sling.restraw,sling.scare,sling.taunt,sling.ring,sling.dig],

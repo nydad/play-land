@@ -126,8 +126,8 @@ export function towerMemory(c,t) {
   let m = c.towerMem.get(t);
   if (!m) {
     // ab (3.1.5): the awakened ability's counters and timers (sim/awaken.js). Never saved: every wave start clears them, so a reload
-    // replays the wave the way continuous play began it.
-    m={rev:-1,level:-1,cooldown:0,pulses:0,chapterDamage:0,chapterKills:0,ab:null,
+    // replays the wave the way continuous play began it. haste/hasteMul (3.4.0): a chime's 종소리 응원 on this tower, the tick it ends.
+    m={rev:-1,level:-1,cooldown:0,pulses:0,chapterDamage:0,chapterKills:0,ab:null,haste:0,hasteMul:1,
       recent:new DamageWindow(t.dmgDealt>0)};
     c.towerMem.set(t,m);
   }
@@ -212,8 +212,11 @@ export function wake(c) {
       t.disabled = 0; t.wakeDwell = 0; c.emit('wake',{towerId:t.id,what:'disable'});
     }
     t.disabled = dec(t.disabled,DT);
-    // 3.4.0 a fallen scarecrow (straw > 0) stands up by itself after its restraw, or at once when the hero comes by.
-    if (t.straw) t.straw = dist2(c.s.hero,t) <= HERO.wakeR**2 ? 0 : dec(t.straw,DT);
+    // 3.4.0 a fallen scarecrow (straw > 0) stands up by itself after its restraw, or at once when the hero comes by (the wake cue).
+    if (t.straw) {
+      if (dist2(c.s.hero,t) <= HERO.wakeR**2) { t.straw = 0; c.emit('wake',{towerId:t.id,what:'straw'}); }
+      else t.straw = dec(t.straw,DT);
+    }
   }
 }
 function upgrade(c,t,p,cost) {

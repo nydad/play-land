@@ -8,7 +8,8 @@ import { TIERS, ENEMIES, frostResistOf } from '../data/enemies.js';
 import { newId, bump, random, dist2, position, dec, nearestOnRoute, mix } from './world.js';
 import { stat } from './perks.js';
 import { matchupOf, huntable, preyMul } from './roles.js';
-import { abState, tickTimed, vitalShot, vitalLine, addEmber, addFire, spreadPoison, pierceLine, giantTrap, mineAgain, iceSheet, extraBeams, seedPuff, seedShower } from './awaken.js';
+import { abState, tickTimed, vitalShot, vitalLine, addEmber, addFire, spreadPoison, pierceLine, giantTrap, mineAgain, iceSheet, extraBeams, seedPuff, seedShower, bellCheer, hasteOf } from './awaken.js';
+import { ringStopped, chime } from './ward.js';
 
 export function charge(c,amount) {
   const h=c.s.hero;
@@ -120,6 +121,9 @@ const resting=m=>m.controlImmune>0 && !m.sheetStop;
 const freezeFor=(c,e,m,time)=>{ if (!e.frozen) status(c,e,'frozen',true); e.frozen=Math.max(e.frozen,time); m.sheetStop=false; };
 const stunFor=(c,e,m,time)=>{ if (!e.stunned) status(c,e,'stun',true); e.stunned=Math.max(e.stunned,time); m.sheetStop=false; };
 const ARMORED=['armored'];
+// A mark: the body takes `value` more damage for `time` s. Marks never add: the higher value and the longer time win (3.4.0: the
+// scarecrow's rattle and the decoy's taunt meet the sniper's and the trap's card marks here).
+export function markFor(m,value,time) { m.markValue=m.mark ? Math.max(m.markValue,value) : value; m.mark=Math.max(m.mark,time); }
 export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.dtype==='beam') {
   if (e.hp<=0) return;
   // v2.1 black tier: the first hit on a shielded animal does nothing but break the shield.
@@ -235,7 +239,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     const time=stopFor(c,e,m,(e.boss && p.bossStun ? p.bossStun : p.stun*(e.boss?STATUS.bossControl:1))*frostResist(e,c));
     if (time>0) stunFor(c,e,m,time);
   }
-  if (p.mark) { m.markValue=m.mark?Math.max(m.markValue,p.mark):p.mark; m.mark=R.markTime; }
+  if (p.mark) markFor(m,p.mark,R.markTime);
   // 3.4.0 홀씨 그물 (owner: "초소 2종류 발굴해봐"): a seed puff glues a flyer's wings and it drops to the road for `ground` s, a ground body
   // for every tower meanwhile (enemies.moveEnemies counts it down and lifts it again). Never a leader; never the glider or the hare, which
   // take off and land by themselves (moveEnemies sets their `flying`); never again within GROUNDED.immune s of getting up.
@@ -244,7 +248,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   }
   // 끈끈 홀씨 (awakened seednet): a bird that is down takes `stick` more from every hit for as long as it stays down (the mark keeps the
   // higher of two marks, never their sum).
-  if (p.stick && m.grounded>0) { m.markValue=m.mark>0?Math.max(m.markValue,p.stick):p.stick; m.mark=Math.max(m.mark,m.grounded); }
+  if (p.stick && m.grounded>0) markFor(m,p.stick,m.grounded);
   // v2.1 flip trap: turned over, the animal's armour counts nothing for `bare` s (bosses TRAP.bossBare of it).
   if (p.bare) {
     const time=e.boss ? p.bossBare || p.bare*TRAP.bossBare : p.bare;
@@ -463,12 +467,6 @@ function fire(c,t,b,e,elapsed,swarm) {
     for (const other of c.grid.near(t.x,t.z,t.range,c.area)) if (!other.flying) hit(c,other,p,t.x,t.z,1,true);
     // 3.1.5 빙결 지대: every few pulses an ice sheet lies on the road ahead of the front animal.
     if (b.ability!==null && b.ability.id==='iceField' && m.pulses%b.ability.every===0) iceSheet(c,t,m,b.ability,e);
-  } else if (t.type==='scarecrow') {
-    // 3.4.0 the scarecrow's rattle, as a plain pulse for now (the scarecrow-sim track adds the scare mark, the fall and the chime):
-    // every visible animal in reach takes it, flyers included, but not the owl up in its high hunt.
-    bump(m,'pulses');
-    c.emit('pulse',{towerId:t.id,x:t.x,z:t.z,r:t.range,kind:b.id??'scarecrow'});
-    for (const other of c.grid.near(t.x,t.z,t.range,c.area)) if (!other.high && !(other.hidden && !other.revealed)) hit(c,other,p,t.x,t.z,1,true);
   } else if (t.type==='shroom') lightning(c,t,b,p,e);
   else if (b.beam) beams(c,t,b,p,e,elapsed,m);
   else {
@@ -532,7 +530,9 @@ function actTower(c,t) {
   if (!b.rate) return;
   // The rally horn adds to the hero's own cheer (v2.1).
   // 3.3.0 스컹크: a tower inside a skunk's cloud fires at a part of that speed (musk.js).
-  const speed=(1+(t.cheered?c.cheer:0)+(c.s.hero.rallyT>0?RALLY.rate:0))*(t.overdrive?1+CRATE.rate:1)*(c.s.fever.t?FEVER.rate:1)*(c.fields.length ? muskRate(c,t) : 1);
+  // 3.4.0 종소리 응원: a tower an awakened chime woke fires faster for a few seconds (sim/awaken.js).
+  const speed=(1+(t.cheered?c.cheer:0)+(c.s.hero.rallyT>0?RALLY.rate:0))*(t.overdrive?1+CRATE.rate:1)*(c.s.fever.t?FEVER.rate:1)*(c.fields.length ? muskRate(c,t) : 1)*
+    (m.haste>c.tick ? hasteOf(m) : 1);
   // 3.1.5 each awakened ability on a timer (the sling's shower, the jet's wave, the storm's bolt) runs on the tower's own speed.
   if (b.ability!==null && b.ability.timed) tickTimed(c,t,m,b,b.ability,speed);
   // Cooldown is measured in attack cycles, so aura changes apply immediately.
@@ -540,9 +540,11 @@ function actTower(c,t) {
   if (m.cooldown>1e-9) return;
   // v2.1 leaf trap: a full stock keeps the cooldown at 0, so a popped trap is replaced on the next tick.
   if (t.type==='trap') { m.cooldown=lay(c,t,b) ? Math.max(-DT*b.rate*speed,m.cooldown)+1 : 0; return; }
+  // 3.4.0 the scarecrow's rattle needs no target lock either; with nothing to rattle it waits at a ready cooldown, as the trap does.
+  if (t.type==='scarecrow') { m.cooldown=rattle(c,t,b,m) ? Math.max(-DT*b.rate*speed,m.cooldown)+1 : 0; return; }
   // A self-centered water pulse needs no target lock; even a hidden ground
   // animal can be inside it. Jets still acquire a visible primary target.
-  const pulse=(t.type==='fountain' && b.id!=='jet') || t.type==='scarecrow';   // 3.4.0 the rattle is a pulse too
+  const pulse=t.type==='fountain' && b.id!=='jet';
   const swarm=b.id==='queen' ? queenTargets(c,t,b) : null;
   // 3.4.0 the dandelion (an air-burst tower) looks for a flyer in reach first and only then at the ground (sky first).
   const e=swarm ? swarm[0] : b.airBurst ? select(c,t,t.range,t.targetMode,true,0,skyward) ?? select(c,t,t.range,t.targetMode,true,b.minRange,low) :
@@ -552,6 +554,36 @@ function actTower(c,t) {
   t.yaw=Math.atan2(e.x-t.x,e.z-t.z);
   fire(c,t,b,e,t.fireT,swarm); t.fireT=0;
   m.cooldown=Math.max(-DT*b.rate*speed,m.cooldown)+1;
+}
+// ---- 3.4.0 짚 허수아비 (scarecrow): the rattle ----
+// What a rattle reaches: a living body that is not hidden (unless revealed) and not up in the owl's night hunt; flyers too.
+const rattled=e=>e.hp>0 && !e.high && !(e.hidden && !e.revealed);
+// Every body in reach takes the rattle (by 'rattle': a skunk sprays only at a tower's shot) and is marked `scare` more damage for
+// R.markTime s (hit's mark: the higher mark wins, none adds). The chime (b.ring) also rattles for a tower a leader stopped inside its
+// ring: it wakes it, digs a buried one b.dig s out and blows the skunks' clouds away (sim/ward.js). A fallen scarecrow (t.straw) does
+// nothing. Its crit comes from a hash of the tick, not the run's random stream. Returns whether it rattled.
+function rattle(c,t,b,m) {
+  if (t.straw>0) { t.targetId=null; return false; }
+  const near=c.grid.near(t.x,t.z,t.range,c.area);
+  let first=null;
+  for (let i=0;i<near.length && first===null;i++) if (rattled(near[i])) first=near[i];
+  const ring=b.ring>0 && ringStopped(c,t,b.ring);
+  t.targetId=first?.id ?? null;
+  if (first===null && !ring) return false;
+  bump(m,'pulses');
+  c.emit('pulse',{towerId:t.id,x:t.x,z:t.z,r:t.range,kind:b.id??'scarecrow'});
+  if (first!==null) {
+    const p=towerPayload(c,t,b,false);
+    p.by='rattle'; p.mark=b.scare; p.crit=b.crit>0 && mix(c.s.run.seed,c.tick,t.id*64+1)<b.crit;
+    t.yaw=Math.atan2(first.x-t.x,first.z-t.z);
+    for (let i=0;i<near.length;i++) if (rattled(near[i])) hit(c,near[i],p,t.x,t.z,1,true);
+  }
+  if (ring) {
+    const woken=chime(c,t,b);
+    if (woken.length && b.ability!==null && b.ability.id==='bellCheer') bellCheer(c,t,b.ability,woken);
+  }
+  t.fireT=0;
+  return true;
 }
 // ---- v2.1 낙엽 덫 (leaf trap) ----
 // Trap spots of a tower: the road points k × TRAP.spacing before the barn door (one global lattice, so two towers share
@@ -902,7 +934,8 @@ export function startRally(c) {
   h.rallyT=rallyTime(c); h.rallyCd=h.rallyCdMax=rallyCooldown(c);
   let woke=0;
   for (const t of c.s.towers) {
-    if (t.straw) t.straw=0;   // 3.4.0: the horn stands every fallen scarecrow up too
+    // 3.4.0: the horn stands every fallen scarecrow up too (a wake cue each, not counted among the stopped towers it woke).
+    if (t.straw) { t.straw=0; c.emit('wake',{towerId:t.id,what:'straw'}); }
     if (t.stunned || t.disabled) { t.stunned=t.disabled=0; t.wakeDwell=0; woke++; c.emit('wake',{towerId:t.id,what:'rally'}); }
   }
   c.emit('rally',{time:h.rallyT,woke});

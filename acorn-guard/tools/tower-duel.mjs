@@ -9,6 +9,8 @@
 //   node tools/tower-duel.mjs [--level=5] [--scenarios=beetle,hedgehog,...] [--seconds=60] [--pairs=no]
 //   node tools/tower-duel.mjs --stars=N [--level=5 ...]   every Lv5 tower in the table has N bought star upgrades (controlled: neutral
 //     'refund' results, so only the growth of each star and the awakening count; the levelRoll is neutral too)
+//   node tools/tower-duel.mjs --standoff [--seconds=20]   3.4.0: the scarecrow's standoffs (PAIR_SCENARIOS): a sniper Lv5's gain with each
+//     scarecrow beside it per leader, and the cap gate (beside one decoy Lv5 every leader still lands a stop in each 30 s window)
 //   node tools/tower-duel.mjs --awaken [--seconds=60]   what each branch's awakening adds (3.1.5): the same tower at ★4, at ★5 and ★8
 //     with and without the ability (ABILITIES {} through createSim's data), per role scenario; support branches through a mortar
 //     beside them. The report prints the ability's own gain (on / off at the same stars) and the second tier over the first.
@@ -62,8 +64,21 @@ const AWAKEN_SCENARIOS = {
   flock: { enemy: 'bat', hp: 150, interval: 0.3, uncapped: true, note: '단단한 박쥐 떼(체력 1800, 0.3초): 한 번 터져서는 안 떨어져요' },
   crows: { enemy: 'crow', hp: 30, interval: 0.4, uncapped: true, note: '단단한 까마귀 떼(체력 1200, 0.4초)' },
 };
-// A scenario by name: the role scenarios first, then the awakening rows' own.
-const scenarioOf = name => SCENARIOS[name] ?? AWAKEN_SCENARIOS[name];
+// 3.4.0 standoffs (the scarecrow's pairs, not in the roles matrix): a leader that never walks (speed 0, health ×400 on a road of half a
+// metre at (0,-25)) in front of the measured tower at P (0,-22), the partner at Q (-4,-22) beside it. What a scarecrow is for is the
+// leader's stops (its roar, burial, freeze, acid, thorns, screech), so its gain is the measured tower's damage with it over without.
+const standoff = (enemy, note) => ({ enemy, hp: 400, interval: 1000, count: 1, stationary: true, leader: true, note });
+export const PAIR_SCENARIOS = {
+  roar: standoff('boar', '멧돼지 대장의 포효(9초마다 9m, 4초 기절)'),
+  fox: standoff('frostfox', '서리 여우의 얼음(14초마다 가까운 초소 셋, 5초)'),
+  moleking: standoff('moleking', '두더지 왕의 흙 덮기(솟을 때마다 가까운 초소 셋, 9초)'),
+  hedgeking: standoff('hedgeking', '고슴도치 대왕의 가시(12초마다 가까운 초소 셋, 4초)'),
+  antking: standoff('antking', '개미왕의 개미산(12초마다 가까운 초소 둘, 6초)'),
+  bear: standoff('bear', '대왕 곰의 울음(10초마다 6m, 4초)과 발 구르기(14초마다 둘, 8초)'),
+  crowfall: standoff('crowking', '까마귀 왕의 울음(8초마다 7m, 3초)'),
+};
+// A scenario by name: the role scenarios first, then the awakening rows' own, then the standoffs.
+const scenarioOf = name => SCENARIOS[name] ?? AWAKEN_SCENARIOS[name] ?? PAIR_SCENARIOS[name];
 const ATTACKERS = ['sling', 'cannon', 'fountain', 'hive', 'shroom', 'mirror', 'trap', 'dandelion'];
 function field(sc,seconds,partner=null,off=false) {
   const plot = { id: 'P', chapter: 1, x: 0, z: -22, pad: [0, -19.75] };
@@ -81,7 +96,9 @@ function field(sc,seconds,partner=null,off=false) {
     WAVES: [[{ groups: [{ enemy: sc.enemy, count, path: 'N', delay: 0, interval: sc.interval, elite: !!sc.elite }] }]],
     TUNING: { ...TUNING, countMul: [1, 1, 1, 1, 1], intervalMul: [1, 1, 1, 1, 1], chapterHpMul: [sc.hp, 1, 1, 1, 1],
       ...((sc.stationary || sc.uncapped) && {roadFactor:undefined}),
-      speedMul: [sc.stationary ? 0 : TUNING.speedMul[4], 1, 1, 1, 1], xpBase: 1e9 }, // chapter 5 walking speed
+      speedMul: [sc.stationary ? 0 : TUNING.speedMul[4], 1, 1, 1, 1], xpBase: 1e9, // chapter 5 walking speed
+      // 3.4.0 a standoff's leader takes sc.hp times its species' health (a stage's own leader scale), so it outlives the measurement.
+      ...(sc.leader && { bossHpMul: [sc.hp, 1, 1, 1, 1], finaleHpByBoss: {} }) },
   };
 }
 // opts.stars / opts.partnerStars: bought star upgrades set directly on the tower (neutral results, see the header); opts.off: no abilities;
@@ -136,8 +153,17 @@ export function duel(name, family, lv, branch, seconds=60, partner=null, opts={}
   runUntil(120, () => t.dmgDealt);
   run(Math.round((sc.stationary ? 12 : 5) / DT));
   const before = t.dmgDealt;
-  run(Math.round(seconds / DT));
-  return { panel, expected, dps: (t.dmgDealt - before) / seconds };
+  // 3.4.0: the share of the measured time the tower stood stopped (a leader's stun or burial), and the second each stop landed.
+  let stoppedTicks = 0, was = false;
+  const stops = [];
+  for (let i = 0, n = Math.round(seconds / DT); i < n; i++) {
+    run(1);
+    const now = t.stunned > 0 || t.disabled > 0;
+    if (now) stoppedTicks++;
+    if (now && !was) stops.push((i + 1) * DT);
+    was = now;
+  }
+  return { panel, expected, dps: (t.dmgDealt - before) / seconds, stopped: stoppedTicks * DT / seconds, stops };
 }
 
 // The pairings the sim promises (SYNERGY): the first tower's damage with the partner beside it, over its damage alone.
@@ -154,6 +180,8 @@ export const PAIRS = [
   ['밀치기: 박격포가 물대포에 밀려 뭉친 갑옷 행렬을', 'beetle', { family: 'cannon', level: 5, branch: 'A' }, { family: 'fountain', level: 5, branch: 'B' }],
   // 3.4.0 the seednet is a helper: the storm cannot aim at a crow at all, but one glued to the road is a ground body for it.
   ['추락: 천둥 버섯이 홀씨 그물에 떨어진 까마귀를', 'crow', { family: 'shroom', level: 5, branch: 'A' }, { family: 'dandelion', level: 5, branch: 'B' }],
+  // 3.4.0: the scarecrow takes the frost fox's freeze for the sniper beside it (a standoff, PAIR_SCENARIOS).
+  ['지킴: 저격 망루가 허수아비 곁에서 서리 여우를', 'fox', { family: 'sling', level: 5, branch: 'A' }, { family: 'scarecrow', level: 3 }],
 ];
 // The gain over max(alone, 1) DPS: a tower that does nothing alone (the storm on crows) reads as its paired damage, not as infinity.
 export function pairGain(name, tower, partner, seconds = 60) {
@@ -162,6 +190,40 @@ export function pairGain(name, tower, partner, seconds = 60) {
   return { alone, paired, gain: paired / Math.max(alone, 1) };
 }
 
+// 3.4.0 the standoff table: per leader, a sniper Lv5's damage alone (and the share of the time it stood stopped), and its gain with each
+// scarecrow beside it. The cap gate: beside one decoy Lv5, every leader still lands a stop on the sniper in each `window` s.
+export const STANDOFF_PARTNERS = [['Lv1', { family: 'scarecrow', level: 1 }], ['Lv3', { family: 'scarecrow', level: 3 }],
+  ['A5', { family: 'scarecrow', level: 5, branch: 'A' }], ['B5', { family: 'scarecrow', level: 5, branch: 'B' }]];
+// Both towers wear neutral rolls (no star growth, no trait), so the decoy lies exactly its table's restraw.
+const SNIPER = { family: 'sling', level: 5, branch: 'A' }, NEUTRAL = { stars: 0, partnerStars: 0 };
+export function standoffRow(name, seconds = 20) {
+  const alone = duel(name, SNIPER.family, SNIPER.level, SNIPER.branch, seconds, null, NEUTRAL);
+  const gains = Object.fromEntries(STANDOFF_PARTNERS.map(([label, partner]) => {
+    const r = duel(name, SNIPER.family, SNIPER.level, SNIPER.branch, seconds, partner, NEUTRAL);
+    return [label, { gain: alone.dps > 0 ? r.dps / alone.dps : Infinity, stopped: r.stopped }];
+  }));
+  return { name, alone: alone.dps, stopped: alone.stopped, gains };
+}
+export function capGate(name, { windows = 3, window = 30 } = {}) {
+  const r = duel(name, SNIPER.family, SNIPER.level, SNIPER.branch, windows * window, STANDOFF_PARTNERS[2][1], NEUTRAL);
+  const per = Array.from({ length: windows }, (_, k) => r.stops.filter(at => at > k * window && at <= (k + 1) * window).length);
+  return { name, stops: r.stops.length, per, stopped: r.stopped };
+}
+function standoffReport(seconds) {
+  console.log('대장과 맞서기(' + seconds + '초): 저격 망루 Lv5가 혼자일 때 초당 피해·멈춘 시간 비율, 짚 허수아비가 곁(Q)에 있을 때의 배율');
+  console.log('대장'.padEnd(12) + '혼자'.padStart(8) + '멈춤'.padStart(7) + STANDOFF_PARTNERS.map(([label]) => label.padStart(9)).join(''));
+  for (const name of Object.keys(PAIR_SCENARIOS)) {
+    const r = standoffRow(name, seconds);
+    console.log(name.padEnd(12) + String(Math.round(r.alone)).padStart(8) + r.stopped.toFixed(2).padStart(7) +
+      STANDOFF_PARTNERS.map(([label]) => ('×' + r.gains[label].gain.toFixed(2)).padStart(9)).join(''));
+  }
+  console.log('\n상한 점검: 큰 허수아비 Lv5 하나 곁에서도 대장마다 30초 창마다 한 번은 저격 망루를 멈춰야 해요');
+  for (const name of Object.keys(PAIR_SCENARIOS)) {
+    const g = capGate(name);
+    console.log(name.padEnd(12) + ('멈춤 ' + g.stops + '번').padStart(10) + ('  30초 창별 ' + g.per.join('/')).padEnd(18) + (g.per.every(n => n >= 1) ? '  통과' : '  실패'));
+  }
+  console.log('\n표적: ' + Object.entries(PAIR_SCENARIOS).map(([n, sc]) => n + ' = ' + sc.note).join('\n      '));
+}
 // The table behind the printout: one row per family (Lv1-3) or branch (Lv4-5), one cell per scenario.
 export function matrix(level, { scenarios = Object.keys(SCENARIOS).filter(n => n !== 'single'), seconds = 60, stars } = {}) {
   const rows = [];
@@ -251,6 +313,7 @@ function awakenReport(seconds) {
 function main() {
   const args = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')));
   if ('awaken' in args) return awakenReport(Number(args.seconds ?? 60));
+  if ('standoff' in args) return standoffReport(Number(args.seconds ?? 20));
   const level = Number(args.level ?? 5), seconds = Number(args.seconds ?? 60);
   const names = (args.scenarios ?? Object.keys(SCENARIOS).filter(n=>n!=='single').join(',')).split(',');
   const stars = args.stars === undefined ? undefined : Number(args.stars);

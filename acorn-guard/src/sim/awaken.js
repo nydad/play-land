@@ -25,10 +25,11 @@ const ticks = seconds => Math.round(seconds / DT);
 export function abState(m, ab) {
   return m.ab ??= { n: 0, t: ab.timed ? ab.every : 0, stack: 0, until: 0, last: 0, lastTick: -1e9, tick: -1, bursts: 0, cue: 0, sheet: null };
 }
-// Every wave starts clean, like the leaf traps' stocks (waves.js startWave); restore() clears the fields too.
+// Every wave starts clean, like the leaf traps' stocks (waves.js startWave); restore() clears the fields too. 3.4.0: a chime's haste
+// (종소리 응원) ends with the wave too.
 export function resetAbilities(c) {
   c.fields.length = 0;
-  for (const t of c.s.towers) towerMemory(c, t).ab = null;
+  for (const t of c.s.towers) { const m = towerMemory(c, t); m.ab = null; m.haste = 0; }
 }
 // A crit for a hit the ability makes by itself: the tower's chance against a hash of (seed, tick, tower, index).
 const critFor = (c, t, b, index) => b.crit > 0 && mix(c.s.run.seed, c.tick, t.id * 64 + index) < b.crit;
@@ -278,6 +279,32 @@ export function lethalVenom(c, e, m) {
   }
   if (n) c.emit('ability', { id: ab.id, tier: ab.tier, towerId: owner.id, x: e.x, z: e.z, r: ab.r, n });
 }
+
+// ---- 3.4.0 짚 분신 (decoy): one fall takes `charges` stops; tier II then lies fallen only `refall` of its restraw ----
+// Called by sim/ward.js fall() each time the decoy takes a leader's stop. Returns 0 while a charge takes it standing (an `ability`
+// event says how many are left), else the factor of its restraw. The count lives on m.ab, so every wave starts with full charges.
+export function strawTwin(c, s, m, ab, spared) {
+  const st = abState(m, ab);
+  if (++st.n < ab.charges) {
+    c.emit('ability', { id: ab.id, tier: ab.tier, towerId: s.id, x: s.x, z: s.z, left: ab.charges - st.n, spared });
+    return 0;
+  }
+  st.n = 0;
+  return ab.refall ?? 1;
+}
+// ---- 3.4.0 종소리 응원 (chime): the towers its ring woke fire `haste` times as fast for `time` s ----
+// The haste is the woken tower's (m.haste: the tick it ends, m.hasteMul), read by combat.actTower's speed; the faster of two chimes wins.
+export function bellCheer(c, t, ab, woken) {
+  const until = c.tick + ticks(ab.time), ids = [];
+  for (const o of woken) {
+    const m = towerMemory(c, o);
+    m.hasteMul = m.haste > c.tick ? Math.max(m.hasteMul, ab.haste) : ab.haste;
+    m.haste = Math.max(m.haste, until);
+    ids.push(o.id);
+  }
+  c.emit('ability', { id: ab.id, tier: ab.tier, towerId: t.id, x: t.x, z: t.z, ids, haste: ab.haste, time: ab.time });
+}
+export const hasteOf = m => m.hasteMul;
 
 // ---- kills of an awakened tower: 연쇄 가시 (burst) and 무지개 분광 (prism) ----
 export function onKill(c, t, m, ab, e, em) {

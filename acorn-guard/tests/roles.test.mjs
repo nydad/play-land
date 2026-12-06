@@ -14,7 +14,7 @@ import { spawn } from '../src/sim/enemies.js';
 import { act, hit, payload, poison } from '../src/sim/combat.js';
 import { refresh } from '../src/sim/perks.js';
 import { huntable, preyMul } from '../src/sim/roles.js';
-import { matrix, roleReport, PAIRS, pairGain } from '../tools/tower-duel.mjs';
+import { matrix, roleReport, PAIRS, pairGain, PAIR_SCENARIOS, capGate } from '../tools/tower-duel.mjs';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, a + ' ≠ ' + b);
 function arena() {
@@ -215,11 +215,12 @@ test('the pairing table is written from the numbers the sim uses', () => {
 
 test('pairs in the duel: the partner beside a tower really lifts what it deals', () => {
   // 3.4.0 drop: the storm deals nothing to crows alone, so its gain is over max(alone, 1) (pairGain).
-  const need = { shock: 1.4, sting: 2, flip: 2.5, shatter: 1.4, melt: 1.2, push: 1.5, drop: 3 };
+  // 3.4.0 ward: the sniper beside a scarecrow Lv3 in the frost fox's standoff (the freeze it takes in the sniper's place).
+  const need = { shock: 1.4, sting: 2, flip: 2.5, shatter: 1.4, melt: 1.2, push: 1.5, drop: 3, ward: 1.3 };
   const found = new Set();
   for (const [what, scenario, tower, partner] of PAIRS) {
     const key = what.startsWith('감전') ? 'shock' : what.startsWith('벌') ? 'sting' : what.startsWith('뒤집기') ? 'flip' : what.startsWith('녹이기') ? 'melt' :
-      what.startsWith('밀치기') ? 'push' : what.startsWith('추락') ? 'drop' : 'shatter';
+      what.startsWith('밀치기') ? 'push' : what.startsWith('추락') ? 'drop' : what.startsWith('지킴') ? 'ward' : 'shatter';
     const r = pairGain(scenario, tower, partner, 25);
     assert.ok(r.gain >= need[key], what + ' ' + scenario + ' ×' + r.gain.toFixed(2));
     found.add(key);
@@ -262,4 +263,15 @@ test('Lv3 duel: the families split the animal types too', () => {
   for (const [type, label] of Object.entries(champion)) assert.equal(report.columns[type].top[0].label, label, type + ' ' + JSON.stringify(report.columns[type].top));
   for (const family of ['sling', 'cannon', 'hive', 'shroom', 'mirror', 'trap', 'dandelion']) assert.ok(report.familyWins[family].length >= 1, family);
   for (const [label, won] of Object.entries(report.wins)) assert.ok(won.length <= 2, label + ' wins ' + won);
+});
+
+// 3.4.0 the scarecrow's cap gate (tools/tower-duel.mjs --standoff): one decoy Lv5 beside a sniper must not lock a leader out, so every leader
+// still stops the sniper at least once in each 30 s. The frost fox is the one exception: its freezes come 12 s apart and the decoy Lv5 lies
+// 10.7 s (12 at the most the lead allowed, 8-12, over its level roll's growth step), so it always stands again in time; it would need 13.5.
+test('the cap gate: beside one decoy Lv5 every leader but the frost fox still stops the sniper in each 30 s', () => {
+  const passed = Object.keys(PAIR_SCENARIOS).filter(name => {
+    const g = capGate(name);
+    return g.per.every(n => n >= 1);
+  });
+  assert.deepEqual(passed, Object.keys(PAIR_SCENARIOS).filter(name => name !== 'fox'));
 });

@@ -179,12 +179,15 @@ export const TOWERS = {
       { strong: ['flying'], weak: ['armored', 'tank', 'swarm'] })),
   // 3.4.0: a support against leaders. It takes a leader's stun, burial or darkness in place of a tower beside it, falls
   // for `restraw` s, and its rattle marks the animals around it (the mark takes the max, it never stacks).
-  // Decoy numbers per the lead: restraw 10/9 and cover 3 at Lv4/Lv5, so one decoy cannot lock a leader out by itself.
+  // Decoy numbers per the lead: restraw 10 and cover 3 at Lv4/Lv5, so one decoy cannot lock a leader out by itself. Lv5 lies 12 s
+  // (the lead's 9, tuned within 8-12 by the cap gate, tools/tower-duel.mjs --standoff): its level roll's growth step makes that 10.7 s,
+  // longer than the 10.5 s between the ant king's and the hedgehog king's marks and the boar's 9 s roars, so beside one decoy Lv5
+  // they still land a stop every other time (the frost fox's 12 s would need 13.5).
   scarecrow: family('scarecrow', '짚 허수아비', '대장이 노리는 초소를 대신 맞아요 · 딸랑이에 놀란 적은 더 아파요', 1, 120, true, 'phys',
     roles('support', ['tank'], ['swarm', 'hidden'], 'guard'),
     [ward(5, 2.5, 4.0, 5.5, 2, 16, 0.08), ward(10.5, 2.5, 4.0, 6.0, 2, 14, 0.10), ward(19, 2.5, 4.3, 6.5, 3, 12, 0.12)],
     branch('decoy', '큰 허수아비', '대장에 좋아요 · 더 넓게 감싸고 빨리 일어나요 · 속은 대장은 더 아파요',
-      [ward(28, 2.2, 4.6, 7.5, 3, 10, 0.12, { taunt: 0.2 }), ward(42, 2.0, 5.0, 8.5, 3, 9, 0.15, { taunt: 0.25 })]),
+      [ward(28, 2.2, 4.6, 7.5, 3, 10, 0.12, { taunt: 0.2 }), ward(42, 2.0, 5.0, 8.5, 3, 12, 0.15, { taunt: 0.25 })]),
     branch('chime', '풍경 허수아비', '멈춘 초소를 깨워요 · 풍경 소리에 곁의 초소가 깨고 냄새 구름이 흩어져요',
       [ward(20, 1.6, 5.0, 6.5, 3, 12, 0.15, { ring: 6, dig: 2.5 }), ward(30, 1.4, 5.4, 7.0, 3, 11, 0.18, { ring: 7, dig: 3 })],
       { strong: ['tank', 'swarm'], weak: ['hidden', 'armored'] })),

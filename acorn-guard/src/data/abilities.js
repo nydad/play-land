@@ -134,10 +134,14 @@ export const ABILITIES = Object.freeze({
     { twins: 1, tauntTime: 6 },
     { twins: 1, tauntTime: 9 },
   ], a => `웨이브마다 대장의 ${a.twins > 1 ? `공격 ${times(a.twins)}은` : '첫 공격은'} 분신이 막아요 · 속은 대장은 ${second(a.tauntTime)} 동안 더 아파요`),
-  // 풍경 허수아비: a tower the chime wakes fires `haste` times as fast for `time` s.
+  // 풍경 허수아비: a tower the chime wakes fires `haste` times as fast for `time` s. v34 balance: 4 s (was 3) and ★8 50% for 5 s (was
+  // 40% for 4 s). At 3 s tier I added +3% to the sniper beside it in the bear's standoff, under the guard band (tier I >= +5%, tier II
+  // 3 points over it, tests/awaken.test.mjs); now +7% and +16%. Giving both scarecrow awakenings one more sheltered tower (cover +1/+2)
+  // was tried first and left both rows under the attack band with four snipers beside it (tier I: decoy +9-16%, chime +1%; tier II +1-5%
+  // on top).
   chime: entry('bellCheer', '종소리 응원', [
-    { haste: 1.25, time: 3 },
-    { haste: 1.4, time: 4 },
+    { haste: 1.25, time: 4 },
+    { haste: 1.5, time: 5 },
   ], a => `풍경에 깬 초소가 ${second(a.time)} 동안 ${percent(a.haste - 1)}% 빨리 쏴요`),
 });
 

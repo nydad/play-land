@@ -4,7 +4,7 @@ import { AFFIXES, WANTED } from '../data/omens.js';
 import { LATE, isLate } from '../data/late.js';
 import { omenFx } from './omen.js';
 import { newId, earnMoney, bump, random, dist2, walkable, dec } from './world.js';
-import { removeEnemy, spawn, queueReinforcements, waveHp, endlessGrowth } from './enemies.js';
+import { removeEnemy, spawn, queueReinforcements, waveHp, endlessPay } from './enemies.js';
 import { payload, areaHit, poison, charge } from './combat.js';
 import { stat } from './perks.js';
 import { reconcilePrices, towerMemory } from './towers.js';
@@ -47,12 +47,13 @@ function recordKills(c,count,x,z) {
 export function baseBounty(c,type,wave,elite,coinValue,tier=tierOf(type,c.s.chapter)) {
   const a=ENEMIES[type], stage=c.s.chapter;
   // 3.1.8 굶주림 and 풍년: the stage's omen pays its animals' kills more (a leader's bounty stays what it was). 3.2.0: the rule of the animal's wave.
-  // 3.2.5 the endless forest holds the linear rise where it starts and pays its growth in full instead (ENDLESS.coinFollow).
+  // 3.2.5 the endless forest holds the linear rise where it starts and pays for the forest's growth instead (the last term).
   const rise=c.s.mode==='endless' ? Math.min(wave-1,ENDLESS.offset) : Math.min(wave-1,ENDLESS.maxRewardIndex);
   return a.coin*TIERS[tier].coin*(1+COIN.growth*rise)*
     DIFFICULTY[c.s.difficulty].coin*c.data.TUNING.coinMul[stage-1]*coinValue*(elite?WAVE.eliteCoin:1)*(a.boss ? 1 : omenFx(c,wave)?.coin ?? 1)*
-    // 3.2.3 the endless forest pays more as it grows (constants.js ENDLESS.coinFollow).
-    (c.s.mode==='endless' ? endlessGrowth(wave)**ENDLESS.coinFollow : 1);
+    // 3.2.3 the endless forest pays more as it grows; 3.4.0 the whole growth only to endless wave 31, then half of each later wave's
+    // (enemies.endlessPay, data/endless-pay.js; owner: "몇억씩나와 120탄넘어가니까"). The story never reads it.
+    (c.s.mode==='endless' ? endlessPay(wave) : 1);
 }
 export function deaths(c) {
   const s=c.s;

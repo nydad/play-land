@@ -1981,10 +1981,10 @@ test('a late briefing and result screen carry the act title, and the result says
 
 // ---- 3.2.2 the notice strip (D12): the 눈보라 rule is always told ----
 // A strip on a fake clock: update() is called by the test instead of the microtask, a timer fires when advance() passes it.
-function strip(allowed=()=>true) {
+function strip(allowed=()=>true,stale=()=>false) {
   let t=0,timers=[];
   const shownTitles=[];
-  const q=makeNoticeQueue({now:()=>t,allowed,show:n=>shownTitles.push(n.title),hide() {},
+  const q=makeNoticeQueue({now:()=>t,allowed,stale,show:n=>shownTitles.push(n.title),hide() {},
     schedule:(fn,ms)=>{const timer={at:t+ms,fn};timers.push(timer);return timer;},cancel:timer=>{timers=timers.filter(x=>x!==timer);}});
   function advance(ms) {
     const end=t+ms;
@@ -2026,6 +2026,34 @@ test('the line that says a resumed wave starts over is told too, behind the same
   assert.ok(run.shownTitles.includes(REPLAY_LINE),'shown: '+run.shownTitles.join(' | '));
   assert.ok(run.shownTitles.indexOf(REPLAY_LINE)<run.shownTitles.indexOf('resist A'));
   assert.equal(REPLAY_LINE,'웨이브를 처음부터 다시 해요 · 도토리도 그때부터');
+});
+// 3.4.0 review: the hold's toast waited (ttl 20 s) behind the crowd and played after the forest had changed, saying the forest would change and
+// holding the change's banner back for its 3.2 s. ui/index.js marks it stale once the hold is over and drops it, showing or waiting, at the
+// forestShift: the banner follows at once and the toast never comes after it.
+test('3.4.0 the forest hold toast is dropped at the change and never plays after it; the banner shows at once',()=>{
+  let holding=true;
+  const holdToast=n=>n.id==='forest' && n.kind==='toast';
+  const run=strip(()=>true,n=>holdToast(n) && !holding);
+  crowd(run);
+  run.q.enqueue(FOREST_HOLD.toast,'','forest','toast',{priority:5,duration:3200,ttl:20000});
+  run.q.update();
+  run.advance(1000);
+  assert.equal(run.shownTitles.at(-1),'대장의 함성','the toast waits behind the boss');
+  holding=false;run.q.drop(holdToast);
+  run.q.enqueue('숲이 움직였어요!','',null,'banner',{overModal:true,priority:5,duration:3600,ttl:12000});
+  run.advance(20000);
+  assert.ok(!run.shownTitles.includes(FOREST_HOLD.toast),'shown: '+run.shownTitles.join(' | '));
+  assert.ok(run.shownTitles.includes('숲이 움직였어요!'));
+  // Showing when the change comes: it ends at once and the banner takes the strip.
+  holding=true;
+  const lone=strip(()=>true,n=>holdToast(n) && !holding);
+  lone.q.enqueue(FOREST_HOLD.toast,'','forest','toast',{priority:5,duration:3200,ttl:20000});
+  lone.q.update();
+  assert.deepEqual(lone.shownTitles,[FOREST_HOLD.toast]);
+  holding=false;lone.q.drop(holdToast);
+  lone.q.enqueue('숲이 넓어졌어요!','',null,'banner',{overModal:true,priority:5,duration:3600,ttl:12000});
+  lone.advance(10);
+  assert.deepEqual(lone.shownTitles,[FOREST_HOLD.toast,'숲이 넓어졌어요!']);
 });
 test('the 3.2.0 toast (priority 1, waits 4 s) was dropped by the same crowd',()=>{
   const run=strip();
@@ -2114,6 +2142,354 @@ test('3.2.3 the skill pad is the horn\'s gauge, honey and the burning log: no lo
   assert.match(css,/\.ag-skills > :nth-child\(1\) \{ grid-area: 1\/1\/2\/3;/,'the gauge spans the pad above the two buttons');
   assert.match(css,/\.ag-lean #ui \.ag-rally\.active \.ag-icon/,'the lean look stops its beat');
   assert.match(css,/#ui \.ag-rally \{[^}]*pointer-events: none;/,'the gauge takes no touch');
+});
+
+// ---- 3.4.0 자라는 끝없는 숲 (the owner: "끝없는 숲모드에서 맵 모양이 바뀌었으면해 길도 늘어나고", "끝없는숲 모드에서는 숲모양 변형을 좀 주고
+// 주기적으로 구멍 위치도"): eight roads on a phone, the change told two waves ahead, the hold, the resting towers, the minimap from the sim's board ----
+import { register as registerLoader } from 'node:module';
+import { ENDLESS, PAD } from '../src/data/constants.js';
+import { ENDLESS_MAP, FOREST, LOGICAL, SITE_BASE, CLEARINGS, RESTING, forestChange, changesAt, forestAhead } from '../src/data/endless-forest.js';
+import { ROAD_SIDES, ROAD_TINTS, roadColor } from '../src/data/road-cues.js';
+import { road as roadOf, roadNames, byRoad, endlessBrief, FOREST_LINE, SCOUT_TIP } from '../src/ui/briefing.js';
+import { forestTag, forestChip, forestDetail, forestBanner, foldBriefs, forestPending, forestHolding, FOREST_HOLD, FOREST_RESTORED, FOREST_TAGS, BRIEF_LINES } from '../src/ui/forecast.js';
+import { IDLE, STAR_TOP } from '../src/ui/tray.js';
+import { STAR } from '../src/data/constants.js';
+import { ENDLESS_INTRO } from '../src/ui/screens.js';
+import { FOREST_TODO } from '../src/sim/todo.js';
+import { number } from '../src/ui/dom.js';
+import { driver as endlessDriver } from './_fixtures/endless-driver.mjs';
+import { MAP as STORY_MAP } from '../src/data/map.js';
+
+const FOREST_OFF=ENDLESS.offset,STAR_CAP=STAR.saveMax;
+const endlessFixture=name=>JSON.parse(readFileSync(new URL('./_fixtures/endless-330-'+name+'.json',import.meta.url),'utf8'));
+// A 3.3.0 save at the start of endless wave 37 moved on to the start of wave k (as tests/endless-forest.test.mjs does).
+function endlessAt(k) {
+  const out=endlessFixture('k37-start'),cp=out.checkpoints.wave;
+  Object.assign(cp.wave,{latest:FOREST_OFF+k-1,latestIndex:k-2,next:FOREST_OFF+k});
+  cp.waveStart={called:false,bonus:0};cp.skippedCountdown=0;
+  cp.endless={current:k-1,wave:k-1};out.run.endlessBest=Math.max(out.run.endlessBest,k-1);
+  cp.tick+=(k-37)*3600;cp.t=cp.tick*DT;
+  return createSim({save:out,manualUpgrade:true});
+}
+// The forecast of endless wave k for a seed (the sim's own preview, as the countdown shows it).
+function endlessPreview(c,seed,k) {
+  c.s.run.seed=seed;
+  c.s.wave={...c.s.wave,latest:FOREST_OFF+k-1,next:FOREST_OFF+k,nextMod:undefined,nextChampions:undefined,preview:[],running:[]};
+  wavePreview(c);
+  return c.s.wave;
+}
+
+test('3.4.0 every road row of the endless forest has a name, a short, a tint and an arrow; the logical roads sort N E W S NE SW NW SE',()=>{
+  const SHORTS={N:'북',E:'동',W:'서',S:'남',NE:'솔',SW:'꽃',NW:'풍',SE:'버'};
+  assert.equal(ENDLESS_MAP.paths.length,18);
+  for(const {id} of ENDLESS_MAP.paths) {
+    const base=SITE_BASE[id],r=roadOf(id);
+    assert.ok(base,id+' belongs to a logical road');
+    assert.equal(r.side,base,id);
+    assert.equal(r.short,SHORTS[base],id+' short');
+    assert.equal(r.name,ROAD_SIDES[base]+' 길',id+' name');
+    assert.equal(ROAD_SIDES[id],ROAD_SIDES[base],id+' alias');
+    assert.equal(roadColor(id),roadColor(base),id+' tint');
+    assert.notEqual(roadColor(id),'#fff1cd',id+' has a tint of its own road');
+  }
+  assert.deepEqual(['NE','SW','NW','SE'].map(id=>ROAD_SIDES[id]),['솔숲','꽃밭','풍차','버섯']);
+  assert.equal(roadNames(['Nx','NE']),'북쪽·솔숲');
+  assert.equal(roadNames(['SEb','Ss','NEb','En']),'동쪽·남쪽·솔숲·버섯');
+  assert.deepEqual(['SE','NW','S','NE','W','SW','E','N'].sort(byRoad),['N','E','W','S','NE','SW','NW','SE']);
+  assert.deepEqual(LOGICAL.map(r=>r.id),['N','E','W','S','NE','SW','NW','SE']);
+  // The style sheet: an arrow for each corner, and the four tints as variables (road-cues.js is the truth).
+  const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  for(const [side,deg] of [['NE',45],['SE',135],['SW',-135],['NW',-45]]) assert.ok(css.includes(':is(.ag-road-sign,.ag-way) [data-side="'+side+'"] {rotate:'+deg+'deg;}'),side);
+  for(const id of ['NE','SW','NW','SE']) assert.ok(css.includes('--road-'+id.toLowerCase()+': #'+ROAD_TINTS[id].toString(16).padStart(6,'0')+';'),id+' tint variable');
+  // The edge pointers wear the road's short (솔 꽃 풍 버 for the new roads), read from the sim's board.
+  const pointers=readFileSync(new URL('../src/ui/pointers.js',import.meta.url),'utf8');
+  assert.match(pointers,/roadName\(road\)\.short/);
+  assert.match(pointers,/for \(const b of map\.burrows\)/);
+});
+
+test('3.4.0 the endless forecast keeps two lines at 360 px through wave 240 (seeds 1-20), and its tags are the sites the change digs',t=>{
+  setupDom(t);
+  let c;createSim({seed:1,mode:'endless',practice:true},x=>{c=x;});
+  // The upright 360 px phone's line for the briefs (the band less the streak column, the panel's padding: the 3.2.2 model above).
+  const LINE=360-122-6-18;
+  let worst=0,tagged=0,changes=0,missing=0;
+  for(let seed=1;seed<=20;seed++) for(let k=1;k<=240;k++) {
+    const w=endlessPreview(c,seed,k),ahead=w.forestNext,tagOf=row=>forestTag(row,ahead);
+    const rows=[...w.preview].sort((a,b)=>byRoad(a.pathId,b.pathId)),folded=foldBriefs(rows,LINE,tagOf);
+    // The briefs left, and the "+N" chip when some fold (a brief of its own width).
+    const shown=rows.filter(r=>!folded.includes(r));
+    const lines=briefLines([...shown,...(folded.length ? [{pathId:'more',enemies:[],champions:0}] : [])],LINE,0,tagOf);
+    worst=Math.max(worst,lines);
+    assert.ok(lines<=BRIEF_LINES,'seed '+seed+' wave '+k+': '+lines+' lines');
+    // The warning ladder: two waves ahead, one wave ahead, then the wave itself (w.forestNext).
+    const next=[k,k+1,k+2].find(changesAt);
+    if(next) assert.deepEqual([ahead?.k,ahead?.in],[next,next-k],'seed '+seed+' wave '+k);
+    else assert.equal(ahead,null,'seed '+seed+' wave '+k+' has no change ahead');
+    const tags=rows.filter(tagOf);
+    if(!changesAt(k)) {assert.equal(tags.length,0);continue;}
+    // The forestShift of wave k digs change.to (opened): every dug site the wave sends animals down wears the tag, and nothing else does.
+    const change=forestChange(seed,k),dug=new Set(change.to),present=new Set(rows.map(r=>r.pathId));
+    assert.deepEqual(tags.map(r=>r.pathId).sort(),[...dug].filter(id=>present.has(id)).sort(),'seed '+seed+' wave '+k);
+    for(const r of tags) assert.equal(tagOf(r),change.kind==='open' ? 'open' : 'move');
+    tagged+=tags.length;changes++;missing+=[...dug].filter(id=>!present.has(id)).length;
+    // An opening's new road sends its scouts at once: the tag is always on the forecast.
+    if(change.kind==='open') assert.ok(present.has(change.to[0]),'the new road is on the forecast of wave '+k);
+  }
+  assert.equal(worst,2,'some waves take both lines');
+  assert.ok(changes===20*36 && tagged>=changes,'tags at '+changes+' changes: '+tagged+' rows ('+missing+' dug sites send no file that wave)');
+});
+
+test('3.4.0 a crowded brief folds escort-only roads first, then plain ones, behind one +N chip; tagged and surge roads stay',()=>{
+  const LINE=214;
+  const plain=id=>({pathId:id,enemies:['ant'],champions:0});
+  const crowned=(id,n)=>({pathId:id,enemies:['beetle'],champions:n,affixes:['barrier']});
+  const escorts=id=>({pathId:id,enemies:['ant'],champions:0,escorts:[{enemy:'ant',count:3}]});
+  const rows=[crowned('N',3),crowned('E',2),crowned('W',3),escorts('S'),plain('NE'),crowned('SW',2),escorts('NW'),crowned('SE',3)];
+  const ahead={k:97,in:0,kind:'open',to:['SE']},tagOf=row=>forestTag(row,ahead);
+  assert.ok(briefLines(rows,LINE,0,tagOf)>BRIEF_LINES,'the whole brief would need '+briefLines(rows,LINE,0,tagOf)+' lines');
+  const folded=foldBriefs(rows,LINE,tagOf),shown=rows.filter(r=>!folded.includes(r));
+  assert.deepEqual(folded.slice(0,2).map(r=>r.pathId),['NW','S'],'the escort-only roads go first, the last first');
+  assert.ok(!folded.some(r=>r.pathId==='SE'),'the road the forest opens keeps its brief');
+  assert.ok(briefLines(shown,LINE,0,tagOf)<=BRIEF_LINES,'two lines or fewer');
+  assert.deepEqual(foldBriefs(rows.slice(0,3),LINE),[],'a brief that fits folds nothing');
+  // The tags' widths: the brief model counts them, as measured.
+  assert.equal(briefWidth(plain('N'),'move'),BRIEF.sign+FOREST_TAGS.move.width);
+  assert.equal(briefWidth(plain('N'),'open'),BRIEF.sign+FOREST_TAGS.open.width);
+  // The style sheet hides the folded roads only in the collapsed upright form, and shows the chip there.
+  const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  const phone=css.indexOf('3.4.0: the collapsed panel keeps to two lines');
+  assert.ok(phone>css.indexOf('@media (max-width:600px) and (min-height:501px), (max-width:600px) and (orientation:portrait) {\n  .ag-band {container:ag-band/inline-size;}'),'inside the upright phone block');
+  assert.ok(css.includes('.ag-context:not([aria-expanded="true"]) .ag-way.ag-folded {display:none;}'));
+  assert.match(css,/\.ag-way-more \{ display: none; \}/);
+});
+
+test('3.4.0 the tree chip counts down two waves ahead, says 곧 while the change waits, and the banners and notices name what changed',t=>{
+  setupDom(t);
+  let c;createSim({seed:1,mode:'endless',practice:true},x=>{c=x;});
+  for(const [k,kind] of [[25,'open'],[31,'move']]) {
+    const two=endlessPreview(c,1,k-2).forestNext,one=endlessPreview(c,1,k-1).forestNext;
+    assert.equal(forestChip(two,false).text,'숲 변화 · 2웨이브 뒤');
+    assert.equal(forestChip(one,false).text,'숲 변화 · 1웨이브 뒤');
+    const now=endlessPreview(c,1,k).forestNext;
+    assert.equal(forestChip(now,true).text,'숲 변화 · 곧','the wave of the change, before it happens');
+    assert.equal(forestChip(now,false),null,'once it has happened the tags say it');
+    assert.equal(now.kind,kind);
+  }
+  // 3.4.0 review: the detail names just the road, so it reads whole on the hint line (cut past 22 characters) and says 길 once.
+  assert.equal(forestDetail(forestAhead(1,23)),'2웨이브 뒤 솔숲\u00a0길이 열려요');
+  assert.equal(forestDetail(forestAhead(1,30)),'1웨이브 뒤 북쪽 굴 이사');
+  assert.equal(forestDetail(forestAhead(1,25)),'곧 솔숲\u00a0길이 열려요');
+  for(let seed=1;seed<=20;seed++) for(let next=FOREST.from-FOREST.warnAhead;next<=300;next++) {
+    const ahead=forestAhead(seed,next);
+    if(ahead) assert.ok(Array.from(forestDetail(ahead)).length<=22,seed+'/'+next+': '+forestDetail(ahead));
+  }
+  assert.deepEqual(forestBanner({kind:'open',road:'NE',plots:['G1','G2','G3','G4','G5']}),['숲이 넓어졌어요!','솔숲 길이 열렸어요 · 새 초소 자리 5곳']);
+  assert.deepEqual(forestBanner({kind:'move',moved:['S','N']}),['숲이 움직였어요!','북쪽·남쪽 굴이 자리를 옮겼어요 · 새 굴에서 와요']);
+  assert.deepEqual(FOREST_RESTORED,['숲이 그새 바뀌었어요','끝없는 숲이 커지고 굴이 옮겨 갔어요. 지도를 확인해요']);
+  assert.equal(FOREST_HOLD.toast,'남은 동물을 모두 돌려보내면 숲이 바뀌어요');
+  assert.equal(FOREST_HOLD.breather,'숲이 바뀐 뒤 정비 시간');
+  // The briefing: the endless start line and the schedule, the opening road's 열려요 and its scouts, a moved burrow's 이사.
+  assert.equal(FOREST_LINE,'끝없는 숲은 자라요: 25·49·73·97웨이브에 새 길이 열리고, 6웨이브마다 굴이 옮겨 가요.');
+  assert.deepEqual(CLEARINGS.map(r=>r.from),[25,49,73,97]);
+  endlessPreview(c,1,25);
+  let brief=endlessBrief(c.s);
+  assert.equal(brief.forestLine,FOREST_LINE);assert.equal(brief.scoutLine,SCOUT_TIP);
+  assert.deepEqual(brief.roads.filter(r=>r.isNew).map(r=>r.id),['NE']);
+  assert.deepEqual(brief.roads.map(r=>r.side),['N','E','W','S','NE']);
+  endlessPreview(c,1,31);brief=endlessBrief(c.s);
+  assert.equal(brief.scoutLine,'');
+  assert.deepEqual(brief.roads.filter(r=>r.moved).map(r=>r.id),['Nx']);
+  assert.equal(ENDLESS_INTRO,'무리가 끝없이 와요. 몇 번째 무리까지 지킬 수 있을까요?');
+  // The notices: a hold toast, a banner for each change, the restore notice once per load (ui/index.js).
+  const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
+  assert.match(ui,/case 'forestHold':enqueue\(FOREST_HOLD\.toast,/);
+  assert.match(ui,/case 'forestShift':\{const \[title,line\]=forestBanner\(e\);notices\.drop\(holdToast\);enqueue\(title,line,'forest','banner',FOREST_NOTICE\)/);
+  // 3.4.0 review: a hold toast still waiting when the forest changes is dropped (stale once the hold is over), so the banner comes at once.
+  assert.match(ui,/stale:n=>\(n\.kind==='fever' && !state\(\)\?\.fever\.t\) \|\| \(holdToast\(n\) && !forestHolding\(state\(\),getSim\(\)\)\)/);
+  // While the chip shows, its detail leads the hint line (a tap on an upright phone opens on the road's name).
+  assert.match(ui,/waveHints\.update\(w\.next,\[forestLead,twistLine,tip,\.\.\.lines,\.\.\.forecastCounters\]\)/);
+  assert.match(ui,/case 'forestRestored':if\(told\(surprisesSaid,'forestRestored:'\+live\.gen\)\) enqueue\(FOREST_RESTORED\[0\],FOREST_RESTORED\[1\],'forest','banner'/);
+  assert.match(ui,/<b><\/b><span class="ag-forest-chip" hidden><\/span><span class="ag-forecast-mod">/);
+  assert.ok(icon('forest')!==icon('nothing-like-it'),'the chip has a tree of its own');
+});
+
+test('3.4.0 during the hold the call bar reads 숲 정리 중 and cannot call; the hint line says why; the countdown after it is the breather',t=>{
+  const sim=createSim({save:endlessFixture('k24-countdown'),manualUpgrade:true}),drive=endlessDriver(sim),s=sim.state;
+  sim.drainEvents();
+  const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
+  assert.match(ui,/label\(call\.firstElementChild,holding\?FOREST_HOLD\.call:/,'the call label while holding');
+  assert.match(ui,/visible\(call,\(\(w\.canCall \|\| live\.phase==='build'\) && w\.next!=null\) \|\| holding\);/);
+  assert.equal(FOREST_HOLD.call,'숲 정리 중');
+  let held=0,before=0,shift=null,todoSeen=false;
+  for(let i=0;i<60*60*8 && !shift;i++) {
+    drive();sim.step(DT);
+    const events=sim.drainEvents();
+    if(forestHolding(s,sim)) {
+      held++;
+      assert.equal(s.wave.canCall,false);assert.equal(s.wave.nextIn,null);assert.equal(forestPending(s,sim),true);
+      if(held===30) {todoSeen=sim.todo().includes(FOREST_TODO.hold);assert.equal(sim.cmd({type:'callWave'}).ok,false);}
+    } else if(!held) before++;
+    shift=events.find(e=>e.type==='forestShift') ?? null;
+  }
+  assert.ok(before>0 && held>0,'the hold came after the wave: '+before+' ticks before, '+held+' held');
+  assert.ok(todoSeen,'the hint line says '+FOREST_TODO.hold);
+  assert.equal(shift.k,25);
+  assert.equal(forestHolding(s,sim),false,'the change has happened');
+  assert.equal(forestPending(s,sim),false);
+  assert.equal(s.wave.forestNext.in,0);assert.ok(s.wave.nextIn>20,'a 25 s countdown (the opening\'s breather)');
+  assert.equal(forestChip(s.wave.forestNext,forestPending(s,sim)),null);
+});
+
+test('3.4.0 a resting tower wears 쉬는 초소 and sells for every acorn (제값에 팔기); a resting card says so; a 256-star tower shows 최고',t=>{
+  setupDom(t);
+  // 3.4.0 review: a tower rests only when its own reach misses every open road. Wave 37 digs NE, 7.2 m from G5: a leaf trap there rests, a
+  // sling does not (tests/endless-forest.test.mjs).
+  const sim=endlessAt(37),s=sim.state;
+  const root=new Element('section'),tray=makeTray(root,()=>s,cmd=>sim.cmd(cmd));
+  const p=s.plots.find(q=>q.id==='G5');
+  const stand=()=>{Object.assign(s.hero,{x:p.padX,z:p.padZ});sim.setMove(0,0);for(let i=0;i<30;i++) sim.step(DT);tray.refresh(s,sim);};
+  stand();
+  const note=root.querySelector('.ag-site-note');
+  assert.equal(note.textContent,IDLE.site);
+  assert.equal(note.parentElement.firstChild,note,'above the cards, where a phone\'s sheet does not scroll it away');
+  // The note follows the card: on for a card that would rest here, off for one that reaches a road.
+  assert.equal(sim.cmd({type:'select',plotId:'G5',family:'trap'}).ok,true);tray.refresh(s,sim);
+  assert.equal(note.hidden,false,'the trap card on G5 says it may rest');
+  assert.equal(sim.cmd({type:'select',plotId:'G5',family:'sling'}).ok,true);tray.refresh(s,sim);
+  assert.equal(note.hidden,true,'a sling on G5 reaches NE: no note');
+  assert.equal(sim.cmd({type:'build',plotId:'G5',family:'trap'}).ok,true);
+  stand();
+  const trap=s.towers.find(q=>q.plotId==='G5'),info=sim.towerInfo(trap.id);
+  assert.equal(info.idle,true);assert.equal(info.expectedDps,0);
+  const chip=root.querySelector('.ag-idle-chip');
+  assert.equal(chip.hidden,false);assert.equal(chip.textContent,'쉬는 초소');
+  assert.equal(root.querySelector('.ag-sell').firstChild.textContent,IDLE.sell+number(trap.invested));
+  assert.equal(info.sellValue,trap.invested);
+  assert.equal(root.querySelector('.ag-lanes').textContent,IDLE.line);
+  assert.equal(root.querySelector('.ag-compare').textContent,'','no damage line beside the chip');
+  assert.ok(sim.todo().includes(FOREST_TODO.idle),'the hint line says a resting tower sells for its price');
+  // 3.4.0 review safety net: a tower the forecast expects to hit never wears the chip or the full-price label, whatever idle says.
+  tray.refresh(s,{...sim,towerInfo:id=>({...sim.towerInfo(id),expectedDps:3.5})});
+  assert.equal(chip.hidden,true);
+  assert.match(root.querySelector('.ag-sell').firstChild.textContent,/^꾹 눌러 팔기 · /);
+  assert.notEqual(root.querySelector('.ag-lanes').textContent,IDLE.line);
+  tray.refresh(s,sim);assert.equal(chip.hidden,false);
+  // 최고: a Lv5 tower with STAR.saveMax stars buys no more star (towerInfo starMax, the economy's cap).
+  tray.refresh(s,{...sim,towerInfo:id=>({...sim.towerInfo(id),level:5,starLevel:256,starMax:256,starCost:null,starDue:null,nextCost:0,branchChoice:null,next:null})});
+  const badge=root.querySelector('.ag-starup-badge');
+  assert.equal(badge.textContent,'★256 '+STAR_TOP);assert.ok(badge.classList.contains('top'));
+  const button=root.find(n=>n.tag==='button' && n.className.includes('ag-upgrade'));
+  assert.equal(button.textContent,STAR_TOP);assert.equal(button.disabled,true);assert.equal(button.hidden,false);
+  // Seed 1 at wave 43 digs NEb: G4's nominal circle misses it but a sling's reach does not. No chip, the usual share, no note on any card.
+  const k43=endlessAt(43),s43=k43.state,root43=new Element('section'),tray43=makeTray(root43,()=>s43,cmd=>k43.cmd(cmd));
+  const g4=s43.plots.find(q=>q.id==='G4');
+  Object.assign(s43.hero,{x:g4.padX,z:g4.padZ});k43.setMove(0,0);for(let i=0;i<30;i++) k43.step(DT);
+  assert.ok(s43.openPaths.includes('NEb'));
+  for(const o of k43.buildOptions('G4')) {
+    assert.equal(k43.cmd({type:'select',plotId:'G4',family:o.family}).ok,true);tray43.refresh(s43,k43);
+    assert.equal(root43.querySelector('.ag-site-note').hidden,true,o.family+' on G4');
+  }
+  assert.equal(k43.cmd({type:'build',plotId:'G4',family:'sling'}).ok,true);
+  for(let i=0;i<2;i++) k43.step(DT);
+  tray43.refresh(s43,k43);
+  const sling=s43.towers.find(q=>q.plotId==='G4');
+  assert.equal(root43.querySelector('.ag-idle-chip').hidden,true);
+  assert.match(root43.querySelector('.ag-sell').firstChild.textContent,/^꾹 눌러 팔기 · /);
+  assert.equal(k43.towerInfo(sling.id).sellValue,Math.floor(sling.invested*PAD.refund));
+  // Off the endless forest nothing rests: the resting sites are not story sites.
+  assert.ok(RESTING.every(id=>!s.plots.some(q=>q.id===id && q.chapter<5)));
+});
+
+// 3.4.0 integration (the economy track's cap meets the HUD track's label; the test above stubs towerInfo): a real tower at STAR.saveMax bought
+// stars in the grown forest reads 최고 from the sim's own towerInfo.starMax, its button is off, and the sim refuses a star however rich.
+test('3.4.0 a real tower at the star cap wears 최고 in the tray, from the sim\'s own towerInfo, and buys no further star',t=>{
+  setupDom(t);
+  const save=endlessFixture('k37-start'),cp=save.checkpoints.wave,row=cp.towers.find(q=>q.plotId==='N3');
+  assert.deepEqual([row.type,row.level,row.starUps.length],['sling',5,5]);
+  const rolls=['dmg','rate','range','crit'];
+  row.starUps=Array.from({length:STAR_CAP},(_,i)=>row.starUps[i] ?? {result:rolls[i%4],jackpot:false});
+  const sim=createSim({save,manualUpgrade:true}),s=sim.state;
+  const root=new Element('section'),tray=makeTray(root,()=>s,cmd=>sim.cmd(cmd));
+  const p=s.plots.find(q=>q.id==='N3');
+  Object.assign(s.hero,{x:p.padX,z:p.padZ});sim.setMove(0,0);
+  for(let i=0;i<30;i++) sim.step(DT);
+  assert.equal(s.hero.padPlotId,'N3');
+  const capped=s.towers.find(q=>q.plotId==='N3'),info=sim.towerInfo(capped.id);
+  assert.deepEqual([info.starLevel,info.starMax,info.starCost],[STAR_CAP,STAR_CAP,null]);
+  tray.refresh(s,sim);
+  const badge=root.querySelector('.ag-starup-badge');
+  assert.equal(badge.textContent,'★'+STAR_CAP+' '+STAR_TOP);assert.ok(badge.classList.contains('top'));
+  const button=root.find(n=>n.tag==='button' && n.className.includes('ag-upgrade'));
+  assert.equal(button.textContent,STAR_TOP);assert.equal(button.disabled,true);
+  s.money=1e12;
+  assert.deepEqual(sim.cmd({type:'upgrade',plotId:'N3'}),{ok:false,reason:'maxed'});
+  assert.equal(capped.starUps.length,STAR_CAP);
+  // A tower below the cap keeps its price (the endless ×1.09 step past ★5) and no 최고.
+  const below=sim.towerInfo(s.towers.find(q=>q.plotId==='N1').id);
+  assert.ok(below.starCost>0);assert.equal(below.starMax,null);
+});
+
+registerLoader('data:text/javascript,'+encodeURIComponent(`export async function load(url, context, next) {
+  if (url.endsWith('.css')) return { format: 'module', source: '', shortCircuit: true };
+  return next(url, context);
+}`));
+const { makeMap, minimapBounds } = await import('../src/ui/world.js');
+// A canvas context that logs its fills and strokes (with the circles of the path, the style and whether a dash was set) and its rectangles.
+function recording(log) {
+  const state={arcs:[],fillStyle:'',strokeStyle:'',lineWidth:1,dash:false};
+  return new Proxy(state,{
+    get(target,key) {
+      if(key in target) return target[key];
+      switch(key) {
+        case 'beginPath':return ()=>{target.arcs=[];};
+        case 'arc':return (x,z,r)=>{target.arcs.push({x,z,r});};
+        case 'setLineDash':return d=>{target.dash=d.length>0;};
+        case 'fillRect':return (x,z,w,h)=>log.push({op:'rect',style:target.fillStyle,arcs:[],rect:[x,z,w,h]});
+        case 'fill':return ()=>log.push({op:'fill',style:target.fillStyle,arcs:target.arcs.slice(),dash:target.dash});
+        case 'stroke':return ()=>log.push({op:'stroke',style:target.strokeStyle,arcs:target.arcs.slice(),dash:target.dash});
+        default:return ()=>{};
+      }
+    },
+    set(target,key,value) {target[key]=value;return true;},
+  });
+}
+
+test('3.4.0 the minimap frames the open regions (it grows at waves 25 and 49) and draws the sim\'s board: no closed site, a dashed ring at the mouth to come',()=>{
+  // The frame by the regions open at each wave: the story forest's until the 솔숲 opens, north to -44 then, south to 24 with the 꽃밭.
+  const frameAt=k=>JSON.stringify(minimapBounds(ENDLESS_MAP,ENDLESS_MAP.regions.filter(r=>(r.from ?? 1)<=k)));
+  const changes=[];
+  for(let k=2;k<=200;k++) if(frameAt(k)!==frameAt(k-1)) changes.push(k);
+  assert.deepEqual(changes,[25,49]);
+  assert.equal(frameAt(1),JSON.stringify(STORY_MAP.bounds),'waves 1-24 frame the story forest exactly');
+  assert.equal(frameAt(97),JSON.stringify({minX:-24,maxX:25,minZ:-44,maxZ:24}));
+  // The paint, on the sim's own board.
+  const paint=(sim)=>{
+    const log=[],bg=[],terrain={width:0,height:0,getContext:()=>recording(bg)};
+    const canvas={width:0,height:0,clientWidth:96,getContext:()=>recording(log)};
+    const before={ResizeObserver:globalThis.ResizeObserver,document:globalThis.document,performance:globalThis.performance};
+    globalThis.ResizeObserver=class {constructor(f) {this.f=f;} observe() {this.f();}};
+    globalThis.document={createElement:()=>terrain};
+    try {makeMap(canvas)(sim.state,sim);return {log,bg};}
+    finally {for(const [key,value] of Object.entries(before)) if(value===undefined) delete globalThis[key]; else globalThis[key]=value;}
+  };
+  const k24=createSim({save:endlessFixture('k24-countdown'),manualUpgrade:true});
+  assert.equal(k24.map,ENDLESS_MAP);
+  const {log,bg}=paint(k24),arcs=log.flatMap(p=>p.arcs.map(a=>({...a,op:p.op,style:p.style,dash:p.dash})));
+  const closed=k24.state.plots.filter(p=>!p.open);
+  assert.ok(closed.length===14,'the fourteen clearing sites are closed at wave 24');
+  for(const p of closed) assert.ok(!arcs.some(a=>a.x===p.x && a.z===p.z),p.id+' is not drawn');
+  // The wave after next opens the 솔숲: its mouth (beyond the frame) is a dashed ring in its colour on the frame's north edge.
+  const ahead=k24.state.wave.forestNext;
+  assert.deepEqual([ahead.k,ahead.in,ahead.to],[25,1,['NE']]);
+  const ring=arcs.filter(a=>a.op==='stroke' && a.style===roadColor('NE') && a.dash);
+  assert.equal(ring.length,1,'one dashed ring');
+  assert.ok(ring[0].z-ring[0].r>=-32-1e-9 && ring[0].z-ring[0].r<-31.9,'inside the north edge: '+ring[0].z);
+  assert.equal(ring[0].x,16,'above the mouth');
+  // Only the open regions are ground: four story rectangles and the chapter 5 one, no clearing.
+  const ground=log=>log.filter(p=>p.op==='rect' && p.style==='#c1c67c').length;
+  assert.equal(ground(bg),STORY_MAP.regions.length);
+  const k100=createSim({save:endlessFixture('k100-start'),manualUpgrade:true});
+  assert.equal(ground(paint(k100).bg),STORY_MAP.regions.length+4,'every clearing is open at wave 100');
 });
 
 // 3.4.0 (owner: "처음부터 초소 제한없이 다 설치할수있게 해주고"): stage 1 shows all nine cards, the two new ones with their own pictures, keys 8 and 9 pick them,

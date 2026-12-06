@@ -1,5 +1,5 @@
 import { MAP } from '../data/map.js';
-import { Sphere } from 'three';
+import { Sphere, Vector3 } from 'three';
 import { billboard } from './instances.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { levelStartsAt } from '../data/burrows.js';
@@ -64,8 +64,11 @@ const STAR_MARK = { violet:0x7b6cf2, light:0xb9adff, glow:0x8a78ff,
 export function createView(canvas, options = {}) {
   // Reduced motion: marks hold still and nothing bursts or swells (Feel halves shakes and flashes on its own).
   const calm = !!options.reducedMotion;
-  const routes = routesOf(MAP),
-    camera = new CameraFollow(MAP, routes),
+  // 3.4.0: the board the view draws is the sim's map (sim.map: the story's, or the endless forest's own board), swapped in init (useBoard).
+  // The parts read `routes` through this binding, so they follow a swap; story to story keeps everything.
+  const firstMap = options.map ?? MAP;
+  let routes = routesOf(firstMap), source = null;
+  const camera = new CameraFollow(firstMap, routes),
     feel = new Feel(options.reducedMotion);
   const scenery = new SceneryFade(),
     stage = new Stage(canvas, camera.camera, options, scenery.uniforms),
@@ -74,10 +77,23 @@ export function createView(canvas, options = {}) {
     ? new RigBatches(stage.scene, scenery)
     : new PortableRigs(stage.scene, scenery);
   const fx = new Effects(stage.scene, assets, camera, feel);
-  const terrain = new Terrain(stage.scene, MAP, routes, assets, batches, fx, scenery);
+  const terrain = new Terrain(stage.scene, firstMap, routes, assets, batches, fx, scenery);
   const restoreMasks = terrain.ground.restoreMasks;
   canvas.addEventListener('webglcontextrestored', restoreMasks);
   const ambient = new Ambient(stage.scene, terrain, fx, scenery);
+  // 3.4.0 the endless forest changes (terrain's forest plays it once the field is in sight: the fronts, the gate, the burrows). The camera takes
+  // a 2.5 s look at the first new mouth, unless motion is reduced (the design: "With reduced motion it stays where it is").
+  // While it looks, the scenery in front of the mouth thins out as it does in front of a boss (the southern burrows open by the treeline). The
+  // thinning stops 2.5 m short of the mouth, toward the camera, so the burrow's own mounds stay whole.
+  let lookAt = null;
+  const look = (x, z, seconds) => {
+    camera.shot(x, z, seconds);
+    lookAt = { x, z, at: new Vector3(x, 0, z + 2.5) };
+  };
+  terrain.onForestChange = sites => {
+    const mouth = sites.length && terrain.routes.get(sites[0])?.points[0];
+    if (mouth && !calm) look(mouth[0], mouth[1], 2.5);
+  };
   // 3.2.0 arc: the looks of the stage's omen rules (view/mood.js); the snow and the ambient leaves and lamps read what it publishes.
   const mood = new Mood(stage, terrain);
   fx.mood = ambient.mood = mood.out;
@@ -96,6 +112,18 @@ export function createView(canvas, options = {}) {
   enemies.fire = awaken;
   items.raised = village.raised;
   items.bodies = enemies;
+
+  // 3.4.0: show `map`'s board (terrain builds it the first time: main.js holds the loading cover for that) and point every part at its routes.
+  function useBoard(map) {
+    if (!map || !terrain.useMap(map)) return false;
+    routes = terrain.routes;
+    camera.useMap(map, routes);
+    enemies.routes = routes;
+    roads.routes = routes;
+    roads.reset();
+    ambient.useMap?.(map);
+    return true;
+  }
   function wheel(e) {
     if (camera.overview || e.ctrlKey || !e.deltaY) return;
     e.preventDefault();
@@ -442,7 +470,7 @@ export function createView(canvas, options = {}) {
           if (e.newPaths?.length) terrain.start(s, e.newPaths, e.chapter);
           // 3.1.4: a stage that levels burrows up. The mouths burst. The camera tour (a player's overview) rests on one of them
           // first; with the camera on the captain, the shot comes when the player starts the stage (the 'phase' event).
-          const ups = MAP.burrows.filter(b => levelStartsAt(b.pathId, e.chapter));
+          const ups = terrain.map.burrows.filter(b => levelStartsAt(b.pathId, e.chapter));
           let hold = null;
           levelShot = null;
           if (ups.length) {
@@ -904,7 +932,7 @@ export function createView(canvas, options = {}) {
         // A leak must read as damage: a red pulse around the barn and the bite above it (§20 threat feedback).
         if (!barnPulsed) {
           fx.burst('chip', s.barn.x, 1.4, s.barn.z, 5, 0xb88253, 2, true);
-          fx.ring(s.barn.x, s.barn.z, MAP.barn.r + 1.1, 0xff4b36, 0.5, 0.84);
+          fx.ring(s.barn.x, s.barn.z, terrain.map.barn.r + 1.1, 0xff4b36, 0.5, 0.84);
           barnPulsed = true;
         }
         if (e.type === 'leak' && e.bite > 0)
@@ -1125,6 +1153,8 @@ export function createView(canvas, options = {}) {
     blast = null;
     pending.length = 0;
     load = false;
+    // 3.4.0: the endless forest's camera keeps to the ground open now (the story's regions and the open clearings).
+    camera.regions = source?.openRegions ?? null;
     camera.update(s, realDt, feel);
     stage.lightAt();
     terrain.setOuterShadows(!stage.economy);
@@ -1171,8 +1201,10 @@ export function createView(canvas, options = {}) {
     lastSimTime = s.t;
     scenery.focus(scenery.uniforms.heroFocus, camera.camera, village.hero.rig.root.position, 0.85, realDt);
     const boss = s.bosses[0], root = boss && enemies.bosses.get(boss.id)?.rig.root;
-    scenery.focus(scenery.uniforms.bossFocus, camera.camera, root?.visible && root.position,
-      root ? enemies.headHeight(enemies.find(boss.id)) * 0.5 : 0, realDt);
+    if (lookAt && !(camera.bossTime > 0 && camera.bossX === lookAt.x && camera.bossZ === lookAt.z)) lookAt = null;
+    const bossAt = root?.visible && root.position;
+    scenery.focus(scenery.uniforms.bossFocus, camera.camera, bossAt || lookAt?.at,
+      bossAt ? enemies.headHeight(enemies.find(boss.id)) * 0.5 : lookAt ? 0.6 : 0, realDt);
     const logs=logPlayback.frame(s.logs,dt>0?realDt:0,
       log=>sampleRoute(routes.get(log.pathId),log.d,log),
       log=>fx.logBreak(log,terrain.height(log.x,log.z)),e=>event(e,s,-1));
@@ -1185,7 +1217,11 @@ export function createView(canvas, options = {}) {
   }
   resize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
   return {
-    init(s) {
+    // sim: the sim handle (main.js). 3.4.0: its map picks the board, and its forestK and openRegions drive the endless forest and the camera.
+    init(s, sim = null) {
+      source = sim;
+      terrain.source = sim;
+      useBoard(sim?.map);
       needsReset = true;
       // Entry delivers reset/chapterStart before init, so this first pose also consumes the opening events.
       update(s, 0, 0);
@@ -1195,6 +1231,10 @@ export function createView(canvas, options = {}) {
       enemies.model('mole', true);
       items.layer('acornCoin');
       await stage.warmup();
+    },
+    // 3.4.0: would showing `map` build a board (a third of a second of lane painting on a phone: worth the loading cover)?
+    needsBoard(map) {
+      return !!map && !terrain.boards.get(map)?.props;
     },
     handle,
     update,
@@ -1224,6 +1264,10 @@ export function createView(canvas, options = {}) {
     setOverview(on) {
       camera.overview = !!on;
       if (!on) camera.tour = null;
+    },
+    // 3.4.0: a short close look at a place, as the forest's change takes (tools: tools/shot-game.mjs --endless).
+    look(x, z, seconds) {
+      look(x, z, seconds);
     },
     setRecommend(plotId) {
       village.recommend = plotId ?? null;

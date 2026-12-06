@@ -1,6 +1,7 @@
 import { garrisons } from '../data/garrisons.js';
 import { TOWERS, TOWER_ORDER, levelCost, towerRoles } from '../data/towers.js';
-import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, HIGH_GROUND, STAR, ENDLESS, WARD } from '../data/constants.js';
+import { HERO, DT, PAD, STATUS, PERK_RULE, FLIGHT, NOMINAL_ENEMY_RADIUS, FEVER, LUCK, HIGH_GROUND, STAR, WARD } from '../data/constants.js';
+import { ENDLESS_PAY } from '../data/endless-pay.js';
 import { expectedDps } from './damage-forecast.js';
 import { stat } from './perks.js';
 import { newId, addMoney, bump, coverage, dist2, walkable, dec, random, reachOf, NOMINAL_REACH, COVERED } from './world.js';
@@ -12,6 +13,7 @@ import { enemyHp } from './enemies.js';
 import { groupCount, firstGlobal, plannedGroups } from './waves.js';
 import { threatsOf } from './roles.js';
 import { mergeAt, rankOpening, lengthInRange, measurePlacement } from './world.js';
+import { idleAt, mayRest } from './forest.js';
 
 // A fixture's own ability table wins over the shipped one.
 const abilityTable=c=>c.data.ABILITIES ?? ABILITIES;
@@ -19,16 +21,20 @@ const abilityTable=c=>c.data.ABILITIES ?? ABILITIES;
 export function price(c,t) { return t.level < 5 ? Math.round(levelCost(t.type,t.level+1)*c.discount) : 0; }
 // What the next level still costs after the pad payment (0 at Lv5).
 export const due=(c,t)=>Math.max(0,price(c,t)-c.plotById.get(t.plotId).paid);
-// Prices after the fifth use the previous whole-acorn purchase price.
+// Prices after the fifth use the previous whole-acorn purchase price. 0: no star to buy (below Lv5, or at the cap).
 function starPrice(c,t) {
   const n=starUps(t).length;
-  if (t.level!==5) return 0;
+  if (t.level!==5 || n>=STAR.saveMax) return 0;
   let cost=Math.round(levelCost(t.type,5)*STAR.priceMul[Math.min(n,STAR.max-1)]*c.discount);
-  // 3.2.5 the endless forest prices a star past ★5 by a star's own power (ENDLESS.starPrice), so acorns that follow its growth keep buying.
-  const later=c.s.mode==='endless' ? ENDLESS.starPrice : STAR.laterPrice;
+  // 3.2.5 the endless forest prices a star past ★5 by a star's own power, so acorns that follow its growth keep buying; 3.4.0 ×1.09 a star
+  // (ENDLESS_PAY.starPrice, was 1.12) now that a kill pays only half the growth after endless wave 31.
+  const later=c.s.mode==='endless' ? ENDLESS_PAY.starPrice : STAR.laterPrice;
   for (let i=STAR.max;i<=n;i++) cost=Math.round(cost*later);
   return cost;
 }
+// 3.4.0 a tower holds at most STAR.saveMax bought stars (checkpoint.js refuses a save with more, so the 257th would make the run unloadable;
+// the endless forest's best tower holds about ★150 by wave 400 at ×1.09 a star). The panel shows the cap (최고) once it is reached; null before.
+const starCap=t=>starUps(t).length>=STAR.saveMax ? STAR.saveMax : null;
 // A family's role answer to a threat tag: a strength counts 1, a weakness only wastes shots (−¼).
 const roleSign=(r,tag)=>r.strong.includes(tag)?1:r.weak.includes(tag)?-0.25:0;
 // Only the current forecast and its preview have known modifiers.
@@ -47,7 +53,10 @@ function forecastGroup(c,g,index) {
   rows.set(g,hp);
   return hp;
 }
-const refundFor=(t,p)=>Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
+// 3.4.0 쉬는 초소: a tower that reaches no open road of the endless forest now (sim/forest.js idleAt, by its own reach) sells for every acorn it
+// took.
+export const towerIdle=(c,t)=>idleAt(c,c.plotById.get(t.plotId),towerMemory(c,t).base);
+const refundFor=(c,t,p)=>towerIdle(c,t) ? t.invested+p.paid : Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
 const canSwap=(c,t)=>t && c.s.hero.swapTowerId===t.id && c.s.hero.padPlotId===t.plotId && t.level===1 && !starUps(t).length;
 const inBuildGrace=(c,t)=>t.level===1 && (t.buildT<PAD.buildGrace-1e-9 || canSwap(c,t));
 // v2.1: `reach` is the plot's range factor (HIGH_GROUND.range on high ground): attack range, trap reach
@@ -377,7 +386,7 @@ export function options(c,plotId) {
   const open = p?.open ? [...forecastNeeds(c),...forecastNeeds(c,['armored'])] : [];
   const s=c.s;
   if (p?.open) {
-    const key=s.chapter+'/'+s.wave.latestIndex+'/'+s.mode+'/'+c.revision+'/'+s.towers.map(t=>t.id+':'+t.level+(t.branch??'')+':'+t.range).join(',');
+    const key=s.chapter+'/'+s.wave.latestIndex+'/'+s.mode+'/'+c.revision+'/'+(c.forestK??'')+'/'+s.towers.map(t=>t.id+':'+t.level+(t.branch??'')+':'+t.range).join(',');
     if (c.fitCache?.key!==key) c.fitCache={key,rows:new Map()};
   }
   // 3.4.0 모든 초소를 처음부터: while a stage with `starter` families (stage 1: sling and cannon) has fewer than two towers on the board,
@@ -398,7 +407,9 @@ export function options(c,plotId) {
       lanes:[...lanes],placement,range:b.range,answers,high:!!p?.high,
       air:f.air,traps:b.traps,armorGood:['blast','poison','elec','beam','pierce'].includes(f.dtype),
       kind:roles.kind,support:roles.support,strong:roles.strong,weak:roles.weak,
-      dps,expectedDps:expected,perHundred:per100(expected,cost),fit:p?.open?fitFor(c,p,family,lanes):0 };
+      dps,expectedDps:expected,perHundred:per100(expected,cost),fit:p?.open?fitFor(c,p,family,lanes):0,
+      // 3.4.0: set (true) on a site of the endless forest where this card's Lv1 may rest in some layout (the tray's site note, IDLE.site).
+      ...(mayRest(c,p,b) && {rests:true}) };
     if (b.beam) row.heatTime=b.beam.rampTime;
     // 3.4.0 review: a guard's card line (tray.js shows it in place of the damage forecast).
     if (f.support==='guard') row.utility=wardCard(b);
@@ -474,7 +485,7 @@ export function padCommand(c,cmd) {
     return;
   }
   if (cmd.type === 'sell') {
-    const refund = refundFor(t,p);
+    const refund = refundFor(c,t,p);
     addMoney(c.s,refund); removeTower(c,p,t,refund); auras(c);
     c.s.hero.soldHere=true; return;
   }
@@ -664,7 +675,7 @@ export function towerTag(c,id) {
   const p=c.plotById.get(t.plotId), base=towerMemory(c,t).base;
   const branchPending=t.level===3 && !t.branch, nextCost=price(c,t), cost=starPrice(c,t);
   const row={family:t.type,level:t.level,branchPending,nextCost,paid:p.paid,
-    starLevel:starUps(t).length,starMax:null,starCost:cost||null,starDue:cost ? Math.max(0,cost-p.paid) : null,
+    starLevel:starUps(t).length,starMax:starCap(t),starCost:cost||null,starDue:cost ? Math.max(0,cost-p.paid) : null,
     dps:panelDps(c,t.type,base),expectedDps:towerForecast(c,t,base,'now'),next:null};
   if (nextCost && !branchPending) {
     const nb=nextModel(c,t), dps=panelDps(c,t.type,nb);
@@ -701,17 +712,19 @@ export function info(c,id) {
     ...starInfo(c,t,p),
     armed:!inBuildGrace(c,t) && c.s.hero.padPlotId === p.id && c.s.hero.armT >= PAD.arm-1e-9,nextPreview,next,
     branchChoice:choice ? branchChoices(c,t,nextCost) : null,
-    sellValue:refundFor(t,p) };
+    sellValue:refundFor(c,t,p),
+    // 3.4.0: set (true) only while the tower reaches no open road of the endless forest (the tray's 쉬는 초소 and 제값에 팔기).
+    ...(idleAt(c,p,b) && {idle:true}) };
   if (b.traps) row.traps=b.traps;
   if (b.beam) row.heatTime=b.beam.rampTime;
   return row;
 }
-// v2.2 star upgrades in the panel: how many (of STAR.max), the next one's price and what is still due, the reel the
+// v2.2 star upgrades in the panel: how many (starMax: 3.4.0 the cap once reached, else null), the next one's price and what is still due, the reel the
 // next spin uses (null below Lv5), the results kept so far, what they add up to and a line naming them
 // ('공격 +40% · 속도 +15% · 돌려받기 1번'; '' before the first star).
 function starInfo(c,t,p) {
   const ups=starUps(t), cost=starPrice(c,t), rolls=towerRolls(t), bonus=starBonus(rolls);
-  return { starLevel:ups.length,starMax:null,starCost:cost||null,starDue:cost ? Math.max(0,cost-p.paid) : null,
+  return { starLevel:ups.length,starMax:starCap(t),starCost:cost||null,starDue:cost ? Math.max(0,cost-p.paid) : null,
     starPool:t.level===5 ? [...starPool(t.type)] : null,starRolls:[...rolls],starBonus:bonus,
     starLine:starLine(bonus,rolls.filter(roll=>symbolOf(roll)==='refund').length),
     // 3.1.5 awakening: { id, name, tier (0: not yet), text, next (the star count that unlocks the next tier), nextName, nextText } for a
@@ -890,7 +903,8 @@ function advise(c, all) {
 }
 // Raw HP still to come this chapter on each lane (story: the remaining waves at tuned counts).
 export function lanePressure(c) {
-  const s=c.s, key=s.chapter+'/'+s.wave.latestIndex+'/'+s.mode;
+  // 3.4.0: the endless forest's layout (c.forestK) names the roads the pressure is on.
+  const s=c.s, key=s.chapter+'/'+s.wave.latestIndex+'/'+s.mode+'/'+(c.forestK??'');
   if (c.pressureCache?.key===key) return c.pressureCache.map;
   const map=new Map(), ch=s.chapter-1;
   if (s.mode==='story') {

@@ -33,7 +33,9 @@ function pop(heap) {
   return first.i;
 }
 
-export function navigator(s, map = MAP) {
+// 3.4.0: `forest` (the sim handle: its openRegions and forestK getters) lets the walk grid follow the endless forest's clearings as they open;
+// without it (or off the growing forest, where both read null) the map's own regions by chapter, as before.
+export function navigator(s, map = MAP, forest = null) {
   const { minX, minZ, maxX, maxZ } = map.bounds;
   const width = 1 + Math.round((maxX-minX)/cell), height = 1 + Math.round((maxZ-minZ)/cell);
   const size = width*height;
@@ -47,19 +49,23 @@ export function navigator(s, map = MAP) {
   const visited = new Uint32Array(size), closed = new Uint32Array(size);
   let search = 0;
   function update() {
-    const key = s.chapter + '/' + s.gen + '/' + s.towers.map(t => t.plotId).join(',');
+    const regions = forest?.openRegions ?? null;
+    const key = s.chapter + '/' + (forest?.forestK ?? '') + '/' + s.gen + '/' + s.towers.map(t => t.plotId).join(',');
     if (key === layout) return;
     layout = key;
     geography.s.chapter=s.chapter;
-    if (!chapters.has(s.chapter)) {
+    geography.openRegions=regions;
+    // The clearings open in a fixed order (data/endless-forest.js `from`), so how many regions are open names the ground.
+    const ground = regions ? s.chapter + '/' + regions.length : s.chapter;
+    if (!chapters.has(ground)) {
       const grid=new Uint8Array(size);
       for (let i=0;i<size;i++) {
         const {x,z}=point(i);
         grid[i]=walkable(geography,x,z);
       }
-      chapters.set(s.chapter,grid);
+      chapters.set(ground,grid);
     }
-    open = chapters.get(s.chapter).slice();
+    open = chapters.get(ground).slice();
     const radius = map.footprint.tower + map.footprint.hero + 0.15;
     for (const t of s.towers) {
       const center = indexAt(t.x,t.z);

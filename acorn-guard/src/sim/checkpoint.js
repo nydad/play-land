@@ -1,4 +1,5 @@
 import { MAP } from '../data/map.js';
+import { ENDLESS_MAP, forestLayout, plotFrom } from '../data/endless-forest.js';
 import { TOWERS } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
 import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL, STAR, SKILL_CHAPTER, SLOT, retryGiftOf } from '../data/constants.js';
@@ -12,6 +13,7 @@ import { countdownBefore, breatherBefore } from './omen.js';
 import { validRain, crateMaxPurse } from './economy.js';
 import { honeyCooldown, rallyCooldown } from './combat.js';
 import { starPool, starUps, BUFF_KEYS, noBuffs } from './luck.js';
+import { growing, resetForest } from './forest.js';
 
 // 9 (v1.2): hero stage and honey cooldown, previewed champions, per-chapter fever, new bites and level data.
 // 10 (v2.0): surge modifier, retries re-roll luck, overlap call premium, lane-identity waves and retuned data.
@@ -222,11 +224,16 @@ function validateCheckpoint(c,cp,sites) {
     plots.set(p.id,p);
   }
   need(Array.isArray(cp.towers));
+  // 3.4.0: a site of the endless forest's clearings holds a tower only once its clearing has opened in the run. 3.4.0 review: by the furthest
+  // wave the run has reached (run.endlessBest; the change before wave best+1 may have happened), not the checkpoint's own wave. settleBoard
+  // copies the board a Lv5 spin, a star or a sale leaves into both retry points, so the chapter point (wave 1) and the wave point of the
+  // wave before a change (a tower built in the countdown after it) hold such towers; judged by their own wave, the save would not load.
+  const forestK=cp.mode==='endless' && c.data.MAP===ENDLESS_MAP && w.next!==null ? Math.max(w.next-first+1,(c.validatingBest??0)+1) : Infinity;
   for (const t of cp.towers) {
     const p=plots.get(t.plotId);
     need(p && p.towerId===t.id && whole(t.id,1) && t.id<=MAX_ID && !towerIds.has(t.id));
     const site=sites.get(t.plotId);
-    need(site.chapter<=cp.chapter);
+    need(site.chapter<=cp.chapter && plotFrom(site)<=forestK);
     towerIds.add(t.id);
     need(cp.unlocked.includes(t.type) && has(TOWERS,t.type) && whole(t.level,1) && t.level<=5 && whole(t.invested));
     need(t.ordinary===undefined || (whole(t.ordinary) && t.ordinary<=STAR.ordinaryLimit));
@@ -312,13 +319,22 @@ function moveOldBoard(cp,sites) {
   });
 }
 
+// 3.4.0 the endless forest's board: its first 23 rows are the story sites, then the clearings' 14. An endless save made on the story board (3.3.0
+// and before: 23 rows, or a legacy board after moveOldBoard) gains the 14 empty, by id; its openPaths are the layout of its wave (the board it
+// resumes on), and the load says so (forestRestored) when they differ from the ones it was saved with.
+function growBoard(cp) {
+  const rows=new Map(cp.plots.map(p=>[p.id,p]));
+  cp.plots=ENDLESS_MAP.plots.map(({id})=>rows.get(id) ?? {id,towerId:null,paid:0,payCarry:0});
+}
 export function readSave(c,save) {
   try {
     json({v:save.v,rules:save.rules,run:save.run,checkpoints:save.checkpoints},new Set());
     need(save.v===1 && save.rules===RULES_VERSION);
     const count=(save.checkpoints.wave??save.checkpoints.chapter)?.plots?.length;
-    const old=c.data.MAP===MAP && legacyBoards.find(board=>board.size===count);
-    const sites=old || new Map(c.data.MAP.plots.map(p=>[p.id,p]));
+    // 3.4.0: the endless forest's board reads the old boards too (a 3.3.0 endless save has the story's 23 rows, older ones a legacy board's).
+    const forest=c.data.MAP===ENDLESS_MAP, story=forest && count===MAP.plots.length;
+    const old=(c.data.MAP===MAP || forest) && legacyBoards.find(board=>board.size===count);
+    const sites=old || new Map((story ? MAP : c.data.MAP).plots.map(p=>[p.id,p]));
     const r=save.run;
     need(r.id===undefined || validRunId(r.id));
     need(whole(r.seed) && r.seed<=0xffffffff && has(DIFFICULTY,r.startDifficulty) && has(DIFFICULTY,r.difficulty));
@@ -356,7 +372,7 @@ export function readSave(c,save) {
     need(r.platedSeen===undefined || r.platedSeen===true);
     const cp=save.checkpoints;
     need(cp && (cp.wave||cp.chapter));
-    c.validatingSeed=r.seed;
+    c.validatingSeed=r.seed; c.validatingBest=r.endlessBest;
     for (const value of [cp.wave,cp.chapter]) if (value!==null) validateCheckpoint(c,value,sites);
     if (cp.chapter && cp.wave) need(cp.chapter.mode===cp.wave.mode && cp.chapter.chapter===cp.wave.chapter && cp.chapter.cleared===cp.wave.cleared);
     const checkpoints=clone(cp), run=clone(r);
@@ -376,12 +392,20 @@ export function readSave(c,save) {
     for (const point of [checkpoints.wave,checkpoints.chapter]) if (point?.buffs)
       for (const key of BUFF_KEYS) point.buffs[key]=Math.min(point.buffs[key],SLOT.cap[key]);
     if (old) for (const point of [checkpoints.wave,checkpoints.chapter]) if (point) moveOldBoard(point,old);
+    c.forestMoved=false;
+    if (forest) for (const point of [checkpoints.wave,checkpoints.chapter]) if (point) {
+      if (old || story) growBoard(point);
+      const open=forestLayout(run.seed,point.wave.next-ENDLESS.offset).open;
+      if (point===current && (open.length!==point.openPaths.length || open.some((id,i)=>id!==point.openPaths[i]))) c.forestMoved=true;
+      point.openPaths=open;
+    }
     c.cp={wave:freeze(checkpoints.wave),chapter:freeze(checkpoints.chapter)}; c.s.run=run;
   } catch { throw Error('badSave'); }
-  finally { c.validatingSeed=undefined; }
+  finally { c.validatingSeed=c.validatingBest=undefined; }
 }
 export function restore(c,cp,reason,from) {
   const s=c.s,run=s.run,gen=Math.min(MAX_COUNTER,Math.max(s.gen,cp.gen)+1);
+  c.forestHoldAt=null;
   // 3.2.2: a resume or a retry in the middle of a wave starts that wave over (its checkpoint is the wave's start): `replay` lets the HUD say so,
   // since the wallet then stands where it stood when the wave began (or after the last purchase), not where the player left it.
   const replay=reason!=='start' && !cp.cleared && cp.countdownLeft===undefined && cp.buildLeft===undefined && (cp.waveStart!==null || cp.wave.latestIndex>=0);
@@ -443,6 +467,8 @@ export function restore(c,cp,reason,from) {
     p.towerId=row.towerId; p.paid=row.paid; p.payCarry=row.payCarry; p.open=s.mode==='endless'||p.chapter<=s.chapter;
     p.selectedFamily=row.selectedFamily;
   }
+  // 3.4.0: the endless forest shows the layout of the checkpoint's wave (its paths, its open sites and clearings), derived, never read from the save.
+  if (growing(c)) resetForest(c,cp.wave.next-ENDLESS.offset);
   refresh(c); s.hero.honeyCdMax=honeyCooldown(c); s.hero.rallyCdMax=rallyCooldown(c);
   for (const saved of cp.towers) {
     // Discard older per-wave display samples when rebuilding the live tower.
@@ -488,4 +514,6 @@ export function restore(c,cp,reason,from) {
     preview(c); finishIntro(c);
   }
   if (reason==='retry' && !cp.cleared) c.emit('checkpoint',{kind:'wave'});
+  // 3.4.0: a save from before the forest grew resumes on its wave's forest; the HUD says so once (숲이 그새 바뀌었어요).
+  if (c.forestMoved) { c.forestMoved=false; c.emit('forestRestored',{k:c.forestK,openPaths:[...s.openPaths]}); }
 }

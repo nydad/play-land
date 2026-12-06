@@ -2,7 +2,8 @@ import { WAVE } from '../data/constants.js';
 import { ROAD_SIDES } from '../data/road-cues.js';
 import { STORY } from '../data/text.js';
 import { TOWERS } from '../data/towers.js';
-import { due, forecastNeeds, options, recommend, recentAirLeak, skyPlot, unanswerable, towerMemory } from './towers.js';
+import { due, forecastNeeds, options, recommend, recentAirLeak, skyPlot, towerIdle, unanswerable, towerMemory } from './towers.js';
+import { RESTING } from '../data/endless-forest.js';
 import { lengthInRange, COVERED } from './world.js';
 import { isScarecrow, keeps, standing, stopsTowers } from './ward.js';
 
@@ -10,6 +11,11 @@ const coinHint='도토리를 주워요';
 const saveForTrap='두더지가 와요 — 낙엽 덫 값을 모아요';
 const saveForCannon='다음 무리를 막을 밤송이 대포 값을 모아요';
 const counters={cannon:'대포',hive:'벌집',shroom:'번개',mirror:'햇살',sling:'새총',trap:'덫',dandelion:'민들레',scarecrow:'허수아비'};
+// 3.4.0 자라는 끝없는 숲 (the owner: "끝없는숲 모드에서는 숲모양 변형을 좀 주고 주기적으로 구멍 위치도"): while the forest's change waits for the
+// field to clear (the hold, sim/forest.js c.forestHoldAt) the line says what it waits for; a tower that rests (쉬는 초소, towerIdle) sells for its
+// full price, and the line says that too.
+export const FOREST_TODO=Object.freeze({hold:'동물을 다 돌려보내면 숲이 바뀌어요',idle:'쉬는 초소는 제값에 팔 수 있어요'});
+const resting=c=>c.s.towers.some(t=>RESTING.includes(t.plotId) && towerIdle(c,t));
 function counterHint(c) {
   const s=c.s;
   const preview=s.wave.preview;
@@ -109,6 +115,8 @@ function candidates(c) {
   else if (off && fox) lines.push('서리 여우가 초소를 얼렸어요! 곁에 서서 깨요');
   else if (s.towers.some(t=>t.stunned||t.disabled)) lines.push('초소가 기절했어요! 곁에 가서 깨워요');
   if (s.bosses.length && !lines.length) lines.push(s.bosses.some(b=>b.type==='bear')?STORY.bearRule:STORY.bossRule);
+  if (c.forestHoldAt!=null) lines.push(FOREST_TODO.hold);
+  if (resting(c)) lines.push(FOREST_TODO.idle);
   if (!s.towers.length) lines.push('깃발 터 옆에서 카드를 눌러요');
   // v2: crows are slipping through. Point at the pad beside their road, or at the air towers.
   const air=recentAirLeak(c);

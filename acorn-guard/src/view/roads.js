@@ -184,12 +184,14 @@ export class RoadCues {
       if (!on && level < 0.02) level = 0;
       this.levels.set(route.id, level);
       const tint=ROAD_TINTS[route.id] ?? SHARED_TINT;
-      const lvl=s.openPaths.includes(route.id) ? burrowLevel(route.id,s.chapter) : 1;
+      // 3.4.0: every burrow site of the endless forest wears 3.3.0 endless's level-2 twin mouths (terrain's burrow pool), new roads' included.
+      const lvl=!s.openPaths.includes(route.id) ? 1 : this.terrain.forest ? 2 : burrowLevel(route.id,s.chapter);
       if (lvl>=2) {
         this.grownBurrow(route,tint,level,t,size,lvl);
         if (lvl>=3) this.levelFx(route,lvl,tint,t,dt,frustum);
       } else if (level) this.burrow(route,tint,level,t,size);
     }
+    this.digCue(s, dt, t);
     // A road the chapter intro is still drawing in gets its chevrons once it reaches the barn.
     for (const leg of roadLegs(this.routes, s.openPaths)) {
       let level = 0;
@@ -200,6 +202,24 @@ export class RoadCues {
       else this.trunk(leg, level, t);
     }
     this.layers.flush();
+  }
+  // 3.4.0 the dig cue: from two waves before the forest changes (w.forestNext, sim/waves.js), a mole mound heaves at each mouth about to be
+  // dug (terrain's forest places it), puffs dust and wears a faint ring in its road's colour. Off the endless forest's board, nothing.
+  digCue(s, dt, t) {
+    const forest = this.terrain.forest;
+    if (!forest) return;
+    const next = s.wave.forestNext, sites = this.cueSites ??= [];
+    sites.length = 0;
+    if (next && next.in <= 2) for (const id of next.to) if (!s.openPaths.includes(id) && this.routes.has(id)) sites.push(id);
+    forest.cue(sites);
+    const fx = this.fx;
+    for (let i = 0; i < sites.length; i++) {
+      const [x, z] = this.routes.get(sites[i]).points[0], tint = ROAD_TINTS[sites[i]] ?? SHARED_TINT, phase = i * 0.37;
+      const k = (t * 0.5 + phase) % 1;
+      fx.mark(x, 0.06, z, 1.1 + 1.6 * k, tint, 0.5 * (1 - k), 0.8);
+      if (dt > 0 && Math.floor(t / 1.1 + phase) !== Math.floor((t - dt) / 1.1 + phase) && fx.room(false) > 12)
+        fx.burst('dust', x, 0.45, z, 4, 0xb38a60, 1.5);
+    }
   }
   reset() {
     this.guide = 1;

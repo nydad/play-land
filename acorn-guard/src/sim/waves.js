@@ -17,6 +17,8 @@ import { threatsOf } from './roles.js';
 import { crownTags, planAmbush } from './surprise.js';
 import { shuffledWave } from './roads.js';
 import { playGroups, visitStart } from './visitors.js';
+import { growing, forestWave, forestShaped, forestGroups, applyForest, resetForest, shiftForest, pendingShift, holdForest } from './forest.js';
+import { forestAhead } from '../data/endless-forest.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug','glider'];
 // v2 endless: wave k replays the corresponding wave in the story cycle with its own chapter's counts and spacing
@@ -35,8 +37,11 @@ function endlessSpec(c,k) {
   const gap=(t.intervalMul?.[ch]??1)/(t.intervalMul?.[last]??1);
   const wave=chapters[ch][local];
   // Endless keeps the story file density and all four grown mouths between laps.
-  const groups=wave.groups.filter(g=>!g.escort);
-  groups.push(...growthEscorts(last+1,local).filter(g=>c.mouthIds.has(g.path)));
+  let groups=wave.groups.filter(g=>!g.escort);
+  // 3.4.0 자라는 끝없는 숲: from wave 25 the files walk the forest's current burrows, some spill onto the new roads, and only the roads that carry a
+  // file (or open this wave) send escorts (sim/forest.js). Waves 1-24 are 3.3.0's.
+  if (forestShaped(c,ENDLESS.offset+k)) groups=forestGroups(c,k,groups,local,last+1);
+  else groups.push(...growthEscorts(last+1,local).filter(g=>c.mouthIds.has(g.path)));
   // A crowned pack keeps its authored count, like a boss (v2.1).
   return {groups:groups.map(g=>ENEMIES[g.enemy].boss || g.pack ? {...g} :
     {...g,count:Math.max(1,Math.round(g.count*count)),interval:g.interval*gap}),...(wave.crunch && {crunch:wave.crunch})};
@@ -106,7 +111,9 @@ export function surgeLane(c,index,groups,seed=c.s.run.seed) {
   // Route a story surge to a mouth with a file that can actually grow.
   // Keep the seed's announced lane (and saved crown slots) when growth adds escorts to another mouth.
   const crowds=lanes.filter(id=>groups.some(g=>g.path===id && !g.escort && surgeFodder(g)));
-  const eligible=c.s.mode==='endless' || !crowds.length ? lanes : crowds;
+  // 3.4.0: the grown endless forest (wave FOREST.from on) piles a surge onto a crowd like the story does, never onto a new road's scouts alone;
+  // before it, endless keeps every ground lane (3.3.0's draws).
+  const eligible=(c.s.mode==='endless' && !forestShaped(c,index)) || !crowds.length ? lanes : crowds;
   if (!lanes.length) return null;
   let n=((seed>>>0)^Math.imul(index>>>0,0x9e3779b1))>>>0;
   n=(Math.imul(n,1664525)+1013904223)>>>0; n=(Math.imul(n^(n>>>15),2246822519))>>>0;
@@ -182,6 +189,8 @@ function planChampions(c,index,wave,mod) {
 }
 export function preview(c) {
   const w=c.s.wave; w.preview=[];
+  // 3.4.0: the forest's next change within FOREST.warnAhead waves (the forecast's chip, the dig cue, the minimap ring), for display only: never saved.
+  if (growing(c)) w.forestNext=w.next===null ? null : forestAhead(c.s.run.seed,forestWave(w.next));
   if (w.next===null) { w.nextMod=null; w.nextChampions=[]; w.nextSurge=null; return; }
   const wave=waveSpec(c,w.next);
   // undefined means this wave has never been previewed. null/[] is a saved, ordinary wave.
@@ -282,8 +291,13 @@ export function chapter(c,initial,nextMod,nextChampions) {
   c.chapterTick=c.tick;
   c.skippedCountdown=0;
   s.unlocked=endless?[...TOWER_ORDER]:[...new Set([...s.unlocked,...ch.unlock])];
-  s.openPaths=endless?c.data.MAP.paths.map(p=>p.id):[...new Set([...s.openPaths,...ch.newPaths])];
-  for (const p of s.plots) p.open=endless||p.chapter<=s.chapter;
+  c.forestHoldAt=null;
+  // 3.4.0: the endless forest opens on its first layout (the four story burrows and sites, the story ground); its clearings wait for their waves.
+  if (endless && growing(c)) resetForest(c,1);
+  else {
+    s.openPaths=endless?c.data.MAP.paths.map(p=>p.id):[...new Set([...s.openPaths,...ch.newPaths])];
+    for (const p of s.plots) p.open=endless||p.chapter<=s.chapter;
+  }
   s.wave={latest:initial?0:firstGlobal(c)-1,latestIndex:-1,total:endless?null:waveCount(c),next:firstGlobal(c),
     mod:null,surge:null,nextMod,nextChampions,nextSurge:null,nextIn:null,running:[],canCall:false,callBonus:0,preview:[],hpMul:1};
   preview(c); c.phase('chapterIntro',WAVE.intro);
@@ -359,6 +373,8 @@ export function startWave(c,called,intro=false) {
   // The checkpoint precedes the payment but includes the decision that earned it.
   const start=c.waveStart ?? {called,bonus:called?w.callBonus:earlyBonus(w,c.skippedCountdown)};
   c.waveStart=start;
+  // 3.4.0: the board shows this wave's forest before its checkpoint is taken (a no-op once the change has happened on a clear field).
+  if (growing(c)) applyForest(c,forestWave(index));
   if (!intro || c.cp.wave?.wave.next!==index) c.checkpoint(index);
   c.waveStart=null;
   const wave=waveSpec(c,index), lane=mod==='surge'?surgeLane(c,index,wave.groups):null;
@@ -389,7 +405,9 @@ export function startWave(c,called,intro=false) {
     mouths.get(key).slots.push(slot);
   }
   const lanes=new Map();
-  for (const path of c.mouthIds) if (grownAt(path,s.chapter)) lanes.set(path,-BURROW_GROWTH.laneOffset);
+  // 3.4.0: every burrow the grown forest digs has the twin mouths (through wave 24 the same four as before).
+  if (growing(c)) for (const path of s.openPaths) lanes.set(path,-BURROW_GROWTH.laneOffset);
+  else for (const path of c.mouthIds) if (grownAt(path,s.chapter)) lanes.set(path,-BURROW_GROWTH.laneOffset);
   c.schedules.set(row,{mouths,ticks:0,leaders,lanes,collectAfter:wave.collectAfter,...(ambush && {ambush})}); w.running.push(row); c.waveById.set(index,row);
   c.currentChampions=plan;
   w.latest=index; w.latestIndex=local; w.mod=mod; w.surge=lane; w.hpMul=waveHp(c,index);
@@ -482,7 +500,8 @@ export function spawner(c) {
     }
     if (!row.pendingSpawns) {
       row.spawning=false; c.emit('waveSpawned',{globalIndex:row.globalIndex});
-      if (row.globalIndex===w.latest && !m.collectAfter && w.next!==null) w.nextIn=countdownBefore(c,s.chapter,w.next);
+      // 3.4.0: before a wave that changes the endless forest the countdown waits for the field to clear (forest.js holdForest).
+      if (row.globalIndex===w.latest && !m.collectAfter && w.next!==null && !holdForest(c)) w.nextIn=countdownBefore(c,s.chapter,w.next);
     }
   }
 }
@@ -503,6 +522,9 @@ export function complete(c) {
   if (keep) return;
   if (w.next!==null) {
     if (fieldJustCleared) {
+      // 3.4.0: the last animal of the hold is gone, so the forest changes now; the countdown then keeps its breather (omen.js countdownBefore).
+      const k=pendingShift(c);
+      if (k) shiftForest(c,k);
       // 3.2.0: the breather before the twist's wave is not trimmed by a field that cleared early (its seconds are the player's to spend or call).
       const remaining=w.nextIn??countdownBefore(c,s.chapter,w.next);
       w.nextIn=Math.min(remaining,WAVE.autoNext+breatherBefore(c,s.chapter,w.next));

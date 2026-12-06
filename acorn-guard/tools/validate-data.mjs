@@ -14,7 +14,9 @@ import { PERKS } from '../src/data/perks.js';
 import { TUNING, LAYOUT, roadLength } from '../src/data/tuning.js';
 import { TOWERS, levelCost, efficiencyTable, EFFICIENCY } from '../src/data/towers.js';
 import * as copy from '../src/data/text.js';
-import { routes, coversLane, coverage, sharedRun, mergeAt, rankOpening, reachOf, measurePlacement } from '../src/sim/world.js';
+import { routes, coversLane, coverage, sharedRun, mergeAt, rankOpening, reachOf, measurePlacement, NOMINAL_REACH, COVERED } from '../src/sim/world.js';
+import { ENDLESS_MAP, LOGICAL, CLEARINGS, GROVES, RESTING, FOREST, forestLayout, changesAt, plotFrom } from '../src/data/endless-forest.js';
+import { MOUTH_CLEAR } from '../src/data/burrow-looks.js';
 import { ENEMIES, TRANSFORMS, tierOf } from '../src/data/enemies.js';
 import { VISITORS } from '../src/data/visitors.js';
 import { FOOTPRINT, FEVER, HERO, WAVE, HIGH_GROUND, ULT, LOGROLL, FIRE, BOOMERANG, RALLY, PERK_RULE, SUPPLY, NOMINAL_ENEMY_RADIUS } from '../src/data/constants.js';
@@ -739,9 +741,131 @@ export function checkVisitors(visitors = VISITORS, chapters = CHAPTERS, catalog 
   return errors;
 }
 
+// 3.4.0 자라는 끝없는 숲 (the owner: "끝없는 숲모드에서 맵 모양이 바뀌었으면해 길도 늘어나고", "끝없는숲 모드에서는 숲모양 변형을 좀 주고
+// 주기적으로 구멍 위치도"): the endless forest's own board (data/endless-forest.js). checkMap holds the story rows; this holds the 14 roads and
+// 14 sites the clearings add, against every road of the catalogue (any two sites of different roads can be dug together), and the layouts the
+// schedule makes (seeds 1-50, waves up to 300: the same draws the game makes, mix() of the run seed).
+export const FOREST_SEEDS = 50, FOREST_WAVES = 300;
+export function checkEndlessForest(board = ENDLESS_MAP, { seeds = FOREST_SEEDS, waves = FOREST_WAVES } = {}) {
+  const errors = [], required = (ok,msg) => { if (!ok) errors.push('endless forest: '+msg); };
+  const foot = board.footprint, roads = board.paths, plots = board.plots, geometry = routes(board);
+  const byId = new Map(roads.map(r => [r.id,r])), story = new Set(MAP.paths.map(p => p.id));
+  const bounds = [board.bounds.minX,board.bounds.minZ,board.bounds.maxX,board.bounds.maxZ];
+  const mouths = roads.map(r => r.points[0]);
+  // The ground open at endless wave k: the story's regions (the endless stage opens every one) and the clearings open by k.
+  const regionsAt = k => board.regions.filter(r => (r.from ?? 1) <= k);
+  const onGround = (p,k) => regionsAt(k).some(r => inside(p,r.rect));
+  // A disc stands on open ground when its centre and 16 points of its rim do (the union of rectangles, so a disc may straddle two).
+  const discOn = (p,radius,k) => onGround(p,k) && Array.from({ length:16 },(_,i) => i*Math.PI/8)
+    .every(a => onGround([p[0]+radius*Math.cos(a),p[1]+radius*Math.sin(a)],k));
+  // The rows: 18 roads and 37 sites, the story's first (the same objects: waves 1-24 play the 3.3.0 board). 37 is no board size a save is told
+  // apart by (sim/checkpoint.js: the legacy 21, 24 and 30, the story's 23).
+  required(roads.length===18 && board.burrows.length===18 && new Set(roads.map(r => r.id)).size===18,'18 roads with one mouth each');
+  required(plots.length===37 && ![21,23,24,30].includes(plots.length) && new Set(plots.map(p => p.id)).size===plots.length,'37 site rows');
+  required(MAP.paths.every(p => byId.get(p.id)===p) && MAP.plots.every((p,i) => plots[i]===p),'the story rows lead the board');
+  required(LOGICAL.flatMap(r => r.sites).sort().join()===roads.map(r => r.id).sort().join(),'every road row is a site of one logical road');
+  required(CLEARINGS.every((c,i) => c.from===FOREST.from+24*i && c.rect.every(finite) && inside(c.rect.slice(0,2),bounds) && inside(c.rect.slice(2),bounds)),
+    'clearings open every 24 waves from '+FOREST.from+' inside the bounds');
+  const routeOf = new Map(roads.map(r => [r.id,geometry.get(r.id)]));
+  for (const road of roads) {
+    const name='road '+road.id, pts=road.points, from=road.from ?? 1;
+    const mouth=board.burrows.find(b => b.pathId===road.id);
+    required(mouth && distance(coordinates(mouth),pts[0])<1e-6 && Math.cos(mouth.yaw-Math.atan2(pts[1][0]-pts[0][0],pts[1][1]-pts[0][1]))>1-1e-9,name+' burrow');
+    required(pts.every(p => point(p) && inside(p,bounds)),name+' vertices');
+    required(routeOf.get(road.id).length>=90,name+' is '+routeOf.get(road.id).length.toFixed(1)+' m (at least 90)');
+    if (!story.has(road.id)) {
+      // An exact suffix of a story road (the same corner coordinates to the door), so sharedRun merges it into the trunk.
+      const joined=MAP.paths.some(base => base.points.some((_,j) => {
+        const tail=base.points.slice(j);
+        return j>0 && tail.length<pts.length && tail.every((q,i) => q[0]===pts[pts.length-tail.length+i][0] && q[1]===pts[pts.length-tail.length+i][1]);
+      }));
+      required(joined && MAP.paths.some(base => sharedRun(pts,base.points)>0),name+' joins a story road by an exact suffix');
+    }
+    // Every stretch lies on ground open when the site can first be dug.
+    for (const [a,b] of edges(road)) {
+      const steps=Math.ceil(distance(a,b)*4);
+      for (let i=0;i<=steps;i++) {
+        const p=between(a,b,i/steps);
+        if (!onGround(p,from)) { errors.push('endless forest: '+name+' leaves the open ground at '+p+' (wave '+from+')'); break; }
+      }
+    }
+  }
+  // Roads of different logical roads keep a full road width (2.2 m) apart outside the 3 m knots at the barn doors and the junctions. Two sites
+  // of one road are never dug together, so they may cross.
+  const familyOf = new Map(LOGICAL.flatMap(r => r.sites.map(id => [id,r.id])));
+  const knots=[...Object.values(board.barn.doors)], segments=new Map();
+  for (const road of roads) {
+    for (const other of roads) {
+      if (other===road) continue;
+      let left=sharedRun(road.points,other.points), k=road.points.length-1;
+      if (left<=0) continue;
+      while (left>1e-9 && k>0) { left-=distance(road.points[k],road.points[k-1]); k--; }
+      if (k>0) knots.push(road.points[k]);
+    }
+    for (const [index,[a,b]] of edges(road).entries()) {
+      const key=[...a,...b].join(',');
+      if (!segments.has(key)) segments.set(key,{ a,b,uses:[] });
+      segments.get(key).uses.push({ id:road.id,index,family:familyOf.get(road.id) });
+    }
+  }
+  const unique=[...segments.values()];
+  for (const [i,s] of unique.entries()) for (const t of unique.slice(i+1)) {
+    if (s.uses.some(u => t.uses.some(v => u.id===v.id && Math.abs(u.index-v.index)===1))) continue;
+    if (!s.uses.some(u => t.uses.some(v => u.family!==v.family)) || segmentGap(s.a,s.b,t.a,t.b)>=2.2) continue;
+    const clash=(u,v) => outsideDoors(u.a,u.b,knots).some(([a,b]) => segmentGap(a,b,v.a,v.b)<2.2);
+    required(!clash(s,t) && !clash(t,s),'roads '+s.uses[0].id+' / '+t.uses[0].id+' closer than a road width');
+  }
+  // The crate spots are MAP's (on story ground): none within MOUTH_CLEAR.crate of a mouth of the catalogue, so no site ever sits on one.
+  for (const c of board.crateSpots) required(mouths.every(m => distance(m,coordinates(c))>=MOUTH_CLEAR.crate),'crate spot '+coordinates(c)+' beside a mouth');
+  // The sites: the story's rules against the whole catalogue, the pad 2-3 m off the nearest road (the verge), on the ground open at `from`
+  // and reachable then (a site on story ground still waits for the clearing whose road it watches), and the new ones covered by a road open by
+  // then.
+  const covered = (p,id) => coverage(routeOf.get(id),p.x,p.z,NOMINAL_REACH*reachOf(p))>=COVERED;
+  const ground = [...new Set([1,...CLEARINGS.map(c => c.from)])], grids = new Map(ground.map(k => [k,reachableGrid(
+    { ...board, regions:regionsAt(k).map(r => ({ ...r,chapter:1 })) },1)]));
+  for (const [i,plot] of plots.entries()) {
+    const p=coordinates(plot), pad=plot.pad, name='site '+plot.id, from=plotFrom(plot);
+    required(ground.includes(from),name+' opens with a clearing');
+    required(mouths.every(m => distance(p,m)>=6),name+' mouth clearance');
+    required(roads.every(r => toPath(p,r)>=2.6),name+' road clearance');
+    const verge=Math.min(...roads.map(r => toPath(p,r)))-1.2;
+    required(verge>=2 && verge<=3,name+' outside the roadside band');
+    required(distance(p,pad)>=2.1 && roads.every(r => toPath(pad,r)>=1.1+foot.padRadius),name+' pad offset or road clearance');
+    required(plots.slice(i+1).every(q => distance(p,coordinates(q))>=3.5 && distance(pad,q.pad)>=2*foot.padRadius),name+' spacing');
+    required(plots.every(q => q===plot || (distance(pad,coordinates(q))>=foot.tower+foot.padRadius && distance(p,q.pad)>=foot.tower+foot.padRadius)),name+' pad on a tower');
+    required(board.crateSpots.every(c => distance(p,coordinates(c))>=1.6 && distance(pad,coordinates(c))>=1.6),name+' on a crate spot');
+    required(discOn(p,foot.tower,from) && discOn(pad,foot.padRadius,from),name+' outside the ground open at wave '+from);
+    required(grids.get(from)(pad),name+' pad unreachable at wave '+from);
+    if (from>1) required(LOGICAL.some(r => r.opens<=from && r.sites.some(id => (byId.get(id).from ?? 1)<=from && covered(plot,id))),
+      name+' covered by no road open at wave '+from);
+  }
+  // The layouts: every dug site's ground is open, the board changes only at 25 + 6j, and no site rests (reaches no dug road) but RESTING's.
+  const table=new Map(plots.map(p => [p.id,new Map(roads.map(r => [r.id,covered(p,r.id)]))])), rested=new Set();
+  for (let k=1;k<=waves;k++) required(changesAt(k)===(k>=FOREST.from && (k-FOREST.from)%FOREST.period===0),'change schedule at wave '+k);
+  for (let seed=1;seed<=seeds;seed++) for (let k=1;k<=waves;k++) {
+    const { open }=forestLayout(seed,k);
+    if (k<FOREST.from) required(open.join()===MAP.paths.map(p => p.id).join(),'seed '+seed+' wave '+k+' is not the story layout');
+    for (const id of open) required(byId.has(id) && (byId.get(id).from ?? 1)<=k,'seed '+seed+' digs '+id+' before its ground opens (wave '+k+')');
+    for (const p of plots) if (plotFrom(p)<=k && !open.some(id => table.get(p.id).get(id))) rested.add(p.id);
+  }
+  for (const id of MAP.plots.map(p => p.id)) required(!rested.has(id),'story site '+id+' rests in a layout');
+  required([...rested].sort().join()===[...RESTING].sort().join(),'resting sites '+[...rested].sort().join()+' (RESTING: '+RESTING.join()+')');
+  // The groves (view-only brush) keep off the roads, mouths, sites, pads, crate spots, barn, hero start and landmarks, inside the bounds.
+  const landmarks=board.decor.filter(d => ['windmill','hut','bigMushroom','bunting','lantern'].includes(d.kind)).map(coordinates);
+  for (const [x,z,r] of GROVES) {
+    const p=[x,z];
+    required(roads.every(road => toPath(p,road)>=2.3+r) && mouths.every(m => distance(p,m)>=MOUTH_CLEAR.decor+r)
+      && plots.every(q => distance(p,coordinates(q))>=foot.tower+1.22+r && distance(p,q.pad)>=foot.padRadius+1.22+r)
+      && board.crateSpots.every(c => distance(p,coordinates(c))>=r+1.6) && distance(p,coordinates(board.barn))>=foot.barn+1.6+r
+      && distance(p,board.heroStart)>=2.4+r && landmarks.every(l => distance(p,l)>=r+2.5)
+      && inside([x-r,z-r],bounds,0.5) && inside([x+r,z+r],bounds,0.5),'grove at '+p+' clearance');
+  }
+  return errors;
+}
+
 export function validateData() {
   return [...checkMap(), ...checkChapters(), ...checkWaves(), ...checkPressure(), ...checkPerks(), ...checkText(), ...checkTuning(),
-    ...checkRoles(), ...checkConstants(), ...checkEfficiency(), ...checkWinter(), ...checkVisitors(),
+    ...checkRoles(), ...checkConstants(), ...checkEfficiency(), ...checkWinter(), ...checkVisitors(), ...checkEndlessForest(),
     ...['speedMul','returnBossSpeed','ultCost'].filter(key=>TUNING[key]?.length!==CHAPTERS.length).map(key=>'campaign tuning '+key)];
 }
 
@@ -750,6 +874,8 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   console.log('Map: %d plots, %d lanes, %d baskets, %d props. Content: %d chapters, %d waves, %d cards.',
     MAP.plots.length,MAP.paths.length,MAP.crateSpots.length,MAP.decor.length,CHAPTERS.length,rows.length,PERKS.length);
   console.log('Catalogs: enemies SIM, towers SIM, perk stats SIM.');
+  console.log('Endless forest: %d roads, %d plots, %d clearings (layouts of seeds 1-%d, waves 1-%d).',
+    ENDLESS_MAP.paths.length,ENDLESS_MAP.plots.length,CLEARINGS.length,FOREST_SEEDS,FOREST_WAVES);
   console.log('Wave  Ch    Raw HP   Ratio    Spawn (s)');
   for (const r of rows) console.log(String(r.wave).padStart(4),String(r.chapter).padStart(3),
     String(r.rawHp).padStart(9),(r.ratio?.toFixed(3)??'-').padStart(7),r.seconds.toFixed(1).padStart(12));

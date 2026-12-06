@@ -63,14 +63,9 @@ export const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 export const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
 export const dec = (seconds, dt) => seconds <= dt + 1e-9 ? 0 : seconds - dt;
 export const clone = value => structuredClone(value);
-// Derived randomness (3.1.5 awakening, the way surgeLane hashes its seed): a pure function of (seed, index, salt) in [0, 1) that
-// never touches c.rng, so adding it to a path leaves every other draw of the run where it was.
-export function mix(seed, index, salt = 0) {
-  let n = ((seed >>> 0) ^ Math.imul((index >>> 0) + 1, 0x9e3779b1) ^ Math.imul((salt >>> 0) + 1, 0x85ebca6b)) >>> 0;
-  n = Math.imul(n ^ (n >>> 16), 0x7feb352d) >>> 0;
-  n = Math.imul(n ^ (n >>> 15), 0x846ca68b) >>> 0;
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-}
+// Derived randomness (a pure function of seed, index and salt that never touches c.rng). 3.4.0: it lives in data/mix.js so the endless
+// forest's layout can use it from the data layer; every sim module keeps importing it from here.
+export { mix } from '../data/mix.js';
 export function random(c) {
   let n = c.rng = (c.rng + 0x6d2b79f5) >>> 0;
   n = Math.imul(n ^ (n >>> 15), n | 1);
@@ -359,9 +354,11 @@ function openAt(rects, ch, x, z, margin) {
 }
 export function walkable(c, x, z) {
   const map = c.data.MAP, ch = c.s.chapter, r = c.foot.hero;
+  // 3.4.0: the endless forest's clearings are ground only once they open (sim/forest.js keeps c.openRegions); elsewhere the map's regions by chapter.
+  const regions = c.openRegions ?? map.regions;
   // Test the union before shrinking it: adjacent regions can share walkable boundaries.
-  if (!openAt(map.regions,ch,x-r,z,0) || !openAt(map.regions,ch,x+r,z,0)
-    || !openAt(map.regions,ch,x,z-r,0) || !openAt(map.regions,ch,x,z+r,0)) return false;
+  if (!openAt(regions,ch,x-r,z,0) || !openAt(regions,ch,x+r,z,0)
+    || !openAt(regions,ch,x,z-r,0) || !openAt(regions,ch,x,z+r,0)) return false;
   if ((x-map.barn.x)**2 + (z-map.barn.z)**2 < (r + c.foot.barn)**2) return false;
   for (const t of c.s.towers) if ((x-t.x)**2 + (z-t.z)**2 < (r+c.foot.tower)**2) return false;
   return true;

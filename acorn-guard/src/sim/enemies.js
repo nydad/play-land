@@ -3,6 +3,8 @@ import { AFFIXES, TILT, WANTED, classHp, omenArmor } from '../data/omens.js';
 import { omenFx } from './omen.js';
 import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT, LAST_STAND, ROAR, GROUNDED, WARD } from '../data/constants.js';
 import { newId, dec, dist2, position, sampleRoute } from './world.js';
+import { ENDLESS_PAY } from '../data/endless-pay.js';
+import { liveSite } from './forest.js';
 import { shelter, fallAll, fall, markTargets, landMarks, isScarecrow, standing } from './ward.js';
 
 // v3.1.7 the ant king's pheromone and the hedgehog king's curl read these numbers from the species' own ability rows (data/enemies.js).
@@ -22,9 +24,15 @@ export function darkened(c,t) {
   return false;
 }
 
-// 3.2.3 how much the endless forest has grown since its first wave (WAVE.growth a wave): the leaders' health follows it (ENDLESS) and a kill's
-// bounty follows it to the power ENDLESS.coinFollow (economy.baseBounty).
+// 3.2.3 how much the endless forest has grown since its first wave (WAVE.growth a wave): the leaders' health follows it in full (enemyHp).
 export const endlessGrowth = wave => Math.min(ENDLESS.maxMultiplier, WAVE.growth ** Math.min(400, Math.max(0, wave-ENDLESS.offset-1)));
+// 3.4.0 what a kill's bounty follows instead (economy.baseBounty; owner: "도토리 나오는양이 말도안되게 많이나와 몇억씩나와 120탄넘어가니까"):
+// the same growth for the first ENDLESS_PAY.knee waves after the first (exactly endlessGrowth there, so endless waves 1-31 pay as in 3.3.0),
+// then ENDLESS_PAY.follow of each further wave's growth. Health keeps the full growth, so a board that stops buying still falls behind.
+export const endlessPay = wave => {
+  const w=Math.min(400, Math.max(0, wave-ENDLESS.offset-1)), { knee, follow }=ENDLESS_PAY;
+  return Math.min(ENDLESS.maxMultiplier, WAVE.growth ** (Math.min(w, knee)+follow*Math.max(0, w-knee)));
+};
 export function waveHp(c,index,mod=c.waveById?.get(index)?.mod) {
   const endless = c.s.mode==='endless', exponent = endless ? index-ENDLESS.offset+ENDLESS.hpOffset : index-1;
   const swarm=mod==='swarm';
@@ -148,6 +156,8 @@ function bossEvent(c,e,ability,r) {
 const reinforcementGap=Math.ceil(0.25/DT);
 export function queueReinforcements(c,wave,type,pathId,count,origin='summon') {
   if (count<=0) return;
+  // 3.4.0 review: a site the endless forest closed under a walking leader (the hold's fallback) sends nothing more; its road's open site does.
+  pathId=liveSite(c,pathId);
   const row=c.waveById.get(wave), mouths=row.reinforcements??=new Map();
   const group={type,count,origin,next:null};
   const mouth=mouths.get(pathId);
@@ -175,7 +185,7 @@ export function releaseReinforcements(c,row,occupied,fieldLimit=WAVE.fieldLimit)
 export const groundRoads=c=>c.s.openPaths.filter(id=>!c.paths.get(id)?.air);
 // The flank comes out of the burrow of the next open ground road after the boss's own.
 function flank(c,e,a) {
-  const roads=groundRoads(c), at=roads.indexOf(e.pathId);
+  const roads=groundRoads(c), at=roads.indexOf(liveSite(c,e.pathId));
   if (roads.length<2) return;
   const pathId=roads[(at+1)%roads.length];
   bossEvent(c,e,'flank',0);
@@ -221,7 +231,13 @@ export function thresholds(c,e) {
 }
 // 개미왕 at half health: every open burrow sends `callCount` ants (the whole stage's mouths, not only its own).
 function queenCall(c,e,a) {
-  const roads=groundRoads(c);
+  let roads=groundRoads(c);
+  // 3.4.0: in the grown endless forest (up to eight roads) the call reaches its own road and the next three open ones after it, in the forest's
+  // order, so eight burrows do not pour out twice the ants the four-road forest was tuned for. Four roads or fewer: every one, as before.
+  if (c.s.mode==='endless' && roads.length>4) {
+    const at=Math.max(0,roads.indexOf(liveSite(c,e.pathId)));
+    roads=[0,1,2,3].map(i=>roads[(at+i)%roads.length]);
+  }
   bossEvent(c,e,'call',0);
   for (const pathId of roads) queueReinforcements(c,e.wave,a.call,pathId,a.callCount);
   c.emit('queenCall',{by:e.id,enemy:a.call,count:a.callCount,pathIds:roads});

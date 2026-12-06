@@ -1,0 +1,232 @@
+// 3.4.0 endless-forest economy harness (owner: "도토리 나오는양이 말도안되게 많이나와 몇억씩나와 120탄넘어가니까"): a scripted bot plays the endless
+// forest for --waves waves and records, per endless wave, the acorns it paid out (kills, lucky kills, clear bonus, crates, early calls), what the
+// hero picked up, the wallet, what the board cost and its stars, and a crude board/forest ratio. It is how the knee and half slope of
+// data/endless-pay.js were chosen and how they are checked: the summary ends with the 3.4.0 checks (exit code 1 when one fails).
+//
+//   node tools/endless-econ.mjs --seeds=1-3 --waves=250          three seeds in parallel, then the summary
+//   node tools/endless-econ.mjs --seed=1 --waves=60 --out=x.jsonl one seed; the JSONL goes to tools/out/endless-econ-s<seed>.jsonl by default
+//   node tools/endless-econ.mjs --summary=a.jsonl,b.jsonl         the summary of runs already recorded
+//   node tools/endless-econ.mjs --model --waves=300               no bot: the analytic income of every wave (MU × every animal killed once)
+// Options: --at=31,50,100,120,150,200,250 (summary waves), --src=<path of another checkout's src> (measure that build with the same bot,
+// e.g. 3.3.0 for a before/after), --keepBarn=0, --spend=greedy|wave|none, --calls=1 (let the bot call waves early), --dt=0.1.
+//
+// What the bot does that a player does not (harness only; the sim itself is never changed):
+// - The good bot calls a wave as soon as no plot of the current chapter needs building; no plot belongs to the forest's chapter 8, so it would
+//   call wave 1 with nothing built. Its callWave commands are dropped and the waves come on their own timers (--calls=1 keeps them).
+// - A greedy spender buys through the sim's own pad command (real prices, real star spins) every 0.1 s: the garrison seats, lowest
+//   level+stars first, a Lv5 fountain or trap counted 4 deeper so damage stars come first.
+// - The real barn is held full and a bear about to reach it is walked 40 m back (a leaking bear ends the run outright). A virtual 100-HP barn
+//   arms after 3 waves in a row with no leak (from wave 10), takes every later leak's bite and heals per leader kill: vEnd is the first wave it
+//   would have fallen (null: the board held).
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { spawn } from 'node:child_process';
+
+const HERE=dirname(fileURLToPath(import.meta.url));
+const arg=Object.fromEntries(process.argv.slice(2).map(a=>{ const [k,...v]=a.replace(/^--/,'').split('='); return [k,v.length ? v.join('=') : '1']; }));
+const SRC=resolve(arg.src ?? resolve(HERE,'../src'));
+const at=(arg.at ?? '31,50,100,120,150,200,250').split(',').map(Number);
+const maxWave=Number(arg.waves ?? 250);
+const OKU=1e8;
+// Korean acorn counts the way the owner reads them (만, 억, 조).
+const fmt=n=>{ if (n===null || n===undefined || !Number.isFinite(n)) return '-'; const a=Math.abs(n);
+  return a>=1e12 ? (n/1e12).toFixed(2)+'조' : a>=1e8 ? (n/1e8).toFixed(2)+'억' : a>=1e4 ? (n/1e4).toFixed(1)+'만' : String(Math.round(n)); };
+const seedList=s=>s.split(',').flatMap(part=>{ const [a,b]=part.split('-').map(Number); return b ? Array.from({length:b-a+1},(_,i)=>a+i) : [a]; });
+// --out names the JSONL; with several seeds each run writes its own, `-s<seed>` before the extension (or at `{seed}` in the name).
+const outFor=seed=>resolve(arg.out ? (arg.out.includes('{seed}') ? arg.out.replaceAll('{seed}',seed) : arg.out) : resolve(HERE,`out/endless-econ-s${seed}.jsonl`));
+const outOf=(seed,many)=>many && arg.out && !arg.out.includes('{seed}') ? outFor(seed).replace(/(\.jsonl)?$/,`-s${seed}$1`) : outFor(seed);
+
+async function load() {
+  const from=p=>import(pathToFileURL(resolve(SRC,p)).href);
+  const [{ createSim },{ createBot },K,{ ENEMIES, TRANSFORMS, tierOf, platedWeight },{ baseBounty, clearBonus },{ waveSpec, groupCount },
+    { enemyHp },{ padCommand },{ garrisons }]=await Promise.all(['sim/index.js','sim/bot.js','data/constants.js','data/enemies.js',
+    'sim/economy.js','sim/waves.js','sim/enemies.js','sim/towers.js','data/garrisons.js'].map(from));
+  // Per endless wave k: heads, total health and the bounty if every animal is killed once (no luck, no wave modifier), from the sim's own
+  // wave table, group counts, health and bounty.
+  function potential(c,k) {
+    const index=K.ENDLESS.offset+k, groups=waveSpec(c,index).groups;
+    let heads=0, hp=0, bounty=0;
+    for (const g of groups) {
+      const n=groupCount(c,g,null,c.s.chapter,null), into=TRANSFORMS[g.enemy];
+      hp+=enemyHp(c,g.enemy,g.path,index,g.elite,null,g.hpScale)*platedWeight(g,n);
+      bounty+=n*baseBounty(c,g.enemy,index,g.elite,1,tierOf(g.enemy,c.s.chapter));
+      heads+=n;
+      if (into) {
+        const kids=n*ENEMIES[g.enemy].ability.children;
+        hp+=kids*enemyHp(c,into,g.path,index,false,null);
+        bounty+=kids*baseBounty(c,into,index,false,1,tierOf(into,c.s.chapter));
+        heads+=kids;
+      }
+    }
+    return {heads,hp,bounty,clear:clearBonus(c,index)};
+  }
+  // createSim's practice hook hands over the private context (practice runs are never saved by the game).
+  function endlessSim(seed) {
+    let c=null;
+    const sim=createSim({seed,mode:'endless',manualUpgrade:true,nearTowers:true,practice:true},ctx=>{ c=ctx; });
+    return {sim,c};
+  }
+  return {createBot,K,padCommand,garrisons,potential,endlessSim};
+}
+
+async function play(seed) {
+  const {createBot,K,padCommand,garrisons,potential,endlessSim}=await load();
+  const OFFSET=K.ENDLESS.offset, dt=Number(arg.dt ?? 0.1), keepBarn=arg.keepBarn!=='0', spendMode=arg.spend ?? 'greedy', calls=arg.calls==='1';
+  const out=outFor(seed);
+  mkdirSync(dirname(out),{recursive:true}); writeFileSync(out,'');
+  const {sim,c}=endlessSim(seed), s=sim.state;
+  const realCmd=sim.cmd.bind(sim);
+  let callsDropped=0;
+  sim.cmd=cmd=>{ if (!calls && cmd?.type==='callWave') { callsDropped++; return {ok:false,reason:'harness'}; } return realCmd(cmd); };
+  const bot=createBot(sim,{seed,skill:'good'});
+  if (keepBarn) { s.barn.maxHp=1e9; s.barn.hp=1e9; }
+  const seats=garrisons.flatMap(g=>g.orders).map(([id,type,branch])=>({id,type,branch}));
+  function spend() {
+    const h=s.hero, keep=h.padPlotId;
+    for (let guard=0;guard<400;guard++) {
+      const rows=seats.map(r=>{ const p=c.plotById.get(r.id), t=p && c.towerById.get(p.towerId);
+        let depth=t ? t.level+(t.starUps?.length ?? 0) : 0;
+        if (t?.level===5 && (t.type==='fountain' || t.type==='trap')) depth+=4;
+        return {...r,p,t,depth}; }).filter(r=>r.p).sort((a,b)=>a.depth-b.depth);
+      let bought=false;
+      for (const {id,type,branch,t} of rows) {
+        h.padPlotId=id;
+        const cmd=!t ? {type:'build',family:type} : t.level===3 && !t.branch ? {type:'branch',branch} : {type:'upgrade'};
+        if (!padCommand(c,{...cmd,plotId:id})) { bought=true; break; }
+      }
+      h.padPlotId=keep;
+      if (!bought) break;
+    }
+  }
+  const routeLen=id=>c.paths.get(id).length;
+  const vFrom=10, armAfter=3;
+  let armed=null, quiet=0, vbarn=100, vEnd=null, bearPushes=0;
+  const blank=()=>({kill:0,luck:0,clear:0,crate:0,call:0,picked:0,stolen:0,kills:0,spawned:0,leaks:0,bites:0,starsBought:0});
+  let acc=blank(), cur=0;
+  const t0=Date.now(), pots=new Map();
+  function board() {
+    let dps=0, stars=0, top=null;
+    for (const t of s.towers) {
+      const info=sim.towerInfo(t.id), n=t.starUps?.length ?? 0;
+      dps+=info.dps ?? 0; stars+=n;
+      if (t.level===5 && (!top || n>top.n)) top={n,next:info.starCost,max:info.starMax,family:t.branchId};
+    }
+    return {dps,stars,top};
+  }
+  function flush(k) {
+    if (!k) return;
+    if (armed===null && k>=vFrom) { quiet=acc.leaks===0 ? quiet+1 : 0; if (quiet>=armAfter) armed=k+1; }
+    const p=pots.get(k), b=board(), spent=s.towers.reduce((n,t)=>n+t.invested,0);
+    const rec={k,seed,t:+s.t.toFixed(1),...acc,pay:acc.kill+acc.clear+acc.crate+acc.call,wallet:s.money,spent,earned:spent+s.money,
+      towers:s.towers.length,lv5:s.towers.filter(t=>t.level===5).length,stars:b.stars,topStars:b.top?.n ?? 0,topNext:b.top?.next ?? null,
+      topMax:b.top?.max ?? null,topFamily:b.top?.family ?? null,boardDps:Math.round(b.dps),waveHp:p?.hp ?? null,potBounty:p?.bounty ?? null,
+      heads:p?.heads ?? null,ratio:p ? +(b.dps*60/p.hp).toFixed(4) : null,field:s.enemies.length,armed,vbarn:+vbarn.toFixed(1),vEnd,bearPushes,
+      sec:+((Date.now()-t0)/1000).toFixed(1)};
+    appendFileSync(out,JSON.stringify(rec)+'\n');
+    if (k<=3 || k%10===0) console.log(`s${seed} k${k} pay ${fmt(rec.pay)} picked ${fmt(acc.picked)} wallet ${fmt(s.money)} spent ${fmt(spent)} `+
+      `stars ${b.stars} top★${rec.topStars} next★${fmt(rec.topNext)} R ${rec.ratio?.toFixed(2)} leaks ${acc.leaks} [${rec.sec}s]`);
+    acc=blank();
+  }
+  const PAUSED=new Set(['perk','lost','victory','chapterClear']), ticksPer=Math.round(dt*60);
+  let done=false;
+  while (!done) {
+    bot.tick(dt);
+    if (spendMode==='greedy') spend();
+    if (keepBarn) {
+      s.barn.hp=s.barn.maxHp;
+      for (const e of s.enemies) if (e.type==='bear' && routeLen(e.pathId)-e.d<4) {
+        e.d=Math.max(0,e.d-40); bearPushes++; if (armed!==null && cur>=armed) { vbarn=0; vEnd??=cur; }
+      }
+    }
+    for (let i=0;i<ticksPer && !done;i++) {
+      sim.step(1/60);
+      for (const e of sim.drainEvents()) {
+        switch (e.type) {
+          case 'waveStart':
+            flush(cur); cur=e.globalIndex-OFFSET;
+            if (cur>maxWave) done=true; else pots.set(cur,potential(c,cur));
+            if (spendMode==='wave') spend();
+            break;
+          case 'kill': if (!e.decoy) { acc.kills++; acc.kill+=e.value;
+            if (e.boss && armed!==null && cur>=armed && vbarn>0) vbarn=Math.min(100,vbarn+K.ENDLESS.heal); } break;
+          case 'jackpot': if (e.tier!=='toad') acc.luck+=e.amount; break;
+          case 'crateRoll': acc.crate+=e.prizes.filter(p=>p.kind==='acorns').reduce((n,p)=>n+p.amount,0); break;
+          case 'waveClear': acc.clear+=e.bonus; break;
+          case 'callEarly': acc.call+=e.bonus; break;
+          case 'coinPick': acc.picked+=e.value; break;
+          case 'coinSteal': acc.stolen+=e.value; break;
+          case 'spawn': acc.spawned++; break;
+          case 'leak': acc.leaks++; acc.bites+=e.bite;
+            if (armed!==null && cur>=armed && vbarn>0) { vbarn=Math.max(0,vbarn-e.bite); if (!vbarn) vEnd??=cur; } break;
+          case 'starRoll': acc.starsBought++; sim.acknowledgeStar(e.receipt); break;
+          case 'lost': console.log(`s${seed} LOST at k${cur}`); done=true; break;
+        }
+      }
+      if (PAUSED.has(s.phase)) break;
+    }
+    if (s.phase==='lost') { done=true; flush(cur); }
+  }
+  console.log(`s${seed} done in ${((Date.now()-t0)/1000).toFixed(0)} s; calls dropped ${callsDropped}, bears walked back ${bearPushes}; ${out}`);
+  return out;
+}
+
+// The summary of recorded runs: per seed, at each --at wave, that wave's payout and pick-up, the pick-up averaged over k-4..k+5 (the spec's
+// "per-wave income": a lap replays light and heavy stage waves), the wallet, all acorns earned so far, the most-starred tower and its next star;
+// then the first wave that paid 1억 on its own, and the checks of the 3.4.0 spec.
+function summary(files) {
+  const runs=files.map(f=>readFileSync(f,'utf8').trim().split('\n').filter(Boolean).map(JSON.parse));
+  const checks=[];
+  for (const rows of runs) {
+    if (!rows.length) continue;
+    const by=new Map(rows.map(r=>[r.k,r])), seed=rows[0].seed;
+    const avg=k=>{ let sum=0,n=0; for (let j=k-4;j<=k+5;j++) { const q=by.get(j); if (q) { sum+=q.picked; n++; } } return n ? sum/n : null; };
+    console.log(`\nseed ${seed} (last wave ${rows.at(-1).k}${rows.some(r=>r.vEnd) ? ', virtual barn fell at '+rows.find(r=>r.vEnd).vEnd : ', virtual barn held'})`);
+    console.log(['k','paid','picked','picked±5','wallet','earned','top★','next★','R','leaks'].join('\t'));
+    for (const k of at) { const r=by.get(k); if (!r) continue;
+      console.log([k,fmt(r.pay),fmt(r.picked),fmt(avg(k)),fmt(r.wallet),fmt(r.earned),r.topStars,fmt(r.topNext),r.ratio?.toFixed(2),r.leaks].join('\t')); }
+    const first=rows.find(r=>r.pay>=OKU || r.picked>=OKU), wallet=rows.find(r=>r.wallet>=OKU), earned=rows.find(r=>r.earned>=OKU);
+    const maxStars=Math.max(0,...rows.map(r=>r.topStars));
+    console.log(`first wave paying 1억: ${first ? 'k'+first.k : 'none to k'+rows.at(-1).k} · wallet 1억: ${wallet ? 'k'+wallet.k : 'none'} · `+
+      `1억 earned in all: ${earned ? 'k'+earned.k : 'none'} · most stars on a tower: ${maxStars}`);
+    const band=(k,lo,hi)=>{ const v=avg(k); if (v!==null) checks.push([`seed ${seed} k${k} ${fmt(v)} within ${fmt(lo)}-${fmt(hi)}`,v>=lo && v<=hi]); };
+    band(120,15e4,45e4); band(200,150e4,500e4);
+    checks.push([`seed ${seed} no wave pays 1억 before k250`,!first || first.k>=250]);
+    checks.push([`seed ${seed} no tower above 256 stars`,maxStars<=256]);
+  }
+  if (checks.length) {
+    console.log('\n3.4.0 checks (data/endless-pay.js):');
+    for (const [line,ok] of checks) console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${line}`);
+    if (checks.some(([,ok])=>!ok)) process.exitCode=1;
+  }
+}
+
+// --model: no bot. MU × the bounty of every animal killed once (the bot measured 1.35-1.5 times that: lucky kills and wave modifiers), plus the
+// clear bonus, for every endless wave; and where a wave would first pay 1억.
+async function model() {
+  const {endlessSim,potential}=await load(), MU=Number(arg.mu ?? 1.4);
+  const {c}=endlessSim(1), rows=[];
+  for (let k=1;k<=maxWave;k++) { const p=potential(c,k); rows.push({k,income:MU*p.bounty+p.clear,hp:p.hp,heads:p.heads}); }
+  const smooth=k=>{ const w=rows.slice(Math.max(0,k-6),k+5); return w.reduce((n,r)=>n+r.income,0)/w.length; };
+  console.log(`model: MU ${MU} × every kill's bounty + clear bonus (src ${SRC})`);
+  console.log(['k','income','±5','heads','forest HP'].join('\t'));
+  for (const k of at) if (rows[k-1]) console.log([k,fmt(rows[k-1].income),fmt(smooth(k)),rows[k-1].heads,fmt(rows[k-1].hp)].join('\t'));
+  const first=rows.find(r=>r.income>=OKU);
+  console.log(`first wave paying 1억: ${first ? 'k'+first.k : 'none to k'+maxWave}`);
+}
+
+if (arg.model) await model();
+else if (arg.summary) summary(arg.summary.split(','));
+else {
+  const seeds=seedList(arg.seeds ?? arg.seed ?? '1');
+  if (seeds.length===1) { const out=await play(seeds[0]); if (!arg.quiet) summary([out]); }
+  else {
+    // One process per seed (250 waves take about three and a half minutes each), then one summary.
+    const self=fileURLToPath(import.meta.url), pass=process.argv.slice(2).filter(a=>!/^--(seeds?|out)=/.test(a));
+    const files=await Promise.all(seeds.map(seed=>new Promise((done,fail)=>{
+      const out=outOf(seed,true), child=spawn(process.execPath,[self,`--seed=${seed}`,`--out=${out}`,'--quiet',...pass],{stdio:['ignore','inherit','inherit']});
+      child.on('exit',code=>code===0 || code===1 ? done(out) : fail(Error(`seed ${seed} exited ${code}`)));
+    })));
+    summary(files);
+  }
+}

@@ -19,9 +19,9 @@ import {makeNoticeQueue,TWIST_NOTICE,REPLAY_NOTICE,REPLAY_LINE} from './notices.
 import {makeMap,makeWorld} from './world.js';
 import {makeTray,traySite,trayShift} from './tray.js';
 import {makeScreens,stageProgress,currentEndless,eliteIntro,cardWaitLine} from './screens.js';
-import {byRoad,matchup,road,roadNames} from './briefing.js';
+import {byRoad,matchup,road,roadNames,SCOUT_TIP} from './briefing.js';
 import {batchim,compact} from '../data/units.js';
-import {wayRow,forecastLoad,loadClass,FOLD_LOADS} from './forecast.js';
+import {wayRow,forecastLoad,loadClass,FOLD_LOADS,forestTag,forestChip,forestBanner,foldBriefs,forestPending,forestHolding,FOREST_HOLD,FOREST_RESTORED} from './forecast.js';
 import {loadSettings,saveSetting,makeMvpBook,PACES} from './share.js';
 import {previewThreats,countersFor,THREAT_ICONS,THREAT_LONG} from './counters.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
@@ -42,6 +42,11 @@ const skillRejects={
   rally:{auto:'응원 나팔은 저절로 울려요'},
   logRoll:{retired:'통나무는 불 통나무로 합쳐졌어요'}};
 const shouts={50:'숲이 들썩여요!',100:'대단한 수비대예요!',200:'온 숲이 응원해요!'};
+// 3.4.0: the forest notices outrank the strip's everyday lines (a wave clear, a toast) and may wait out a busy moment, like the 눈보라 rule (notices.js).
+const FOREST_NOTICE=Object.freeze({overModal:true,priority:5,duration:3600,ttl:12000});
+// 3.4.0: the hold's toast says why the call bar waits. A plain toast (priority 1, ttl 8 s) lost the strip to the boss's and the fever's captions
+// for the whole hold at k24 (screenshots), so it gets the twist's rank and may wait for most of a hold.
+const FOREST_HOLD_NOTICE=Object.freeze({priority:5,duration:3200,ttl:20000});
 const abilities={roar:'포효해요',charge:'돌진해요',burrow:'땅속에 숨어요',surface:'올라와요',dig:'땅을 파요',swoop:'내려와요',summon:'친구를 불러요',shell:'껍데기가 깨져요',takeoff:'날아올라요',slam:'내려쳐요',enrage:'빨라져요'};
 const phaseAbilities=new Set(['shell','takeoff','enrage']);
 // Controller evolutions at hero levels 5, 10, 15, 20, 25 and 29 (CONTRACT §20.17; 3.2.0 the last two).
@@ -103,7 +108,7 @@ const SKELETON=`
   </div>
   <div class="ag-wave-row">
     <button type="button" class="ag-context" aria-expanded="false" hidden>
-      <span class="ag-preview" hidden><b></b><span class="ag-forecast-mod"></span><span class="ag-forecast-threats"></span><span class="ag-forecast-art"></span></span>
+      <span class="ag-preview" hidden><b></b><span class="ag-forest-chip" hidden></span><span class="ag-forecast-mod"></span><span class="ag-forecast-threats"></span><span class="ag-forecast-art"></span></span>
       <span class="ag-lesson" hidden></span>
     </button>
     <button type="button" class="ag-call" hidden><b></b><small></small></button>
@@ -124,6 +129,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const eventBox=find('events'),edge=find('edge'),danger=find('danger'),trayNode=find('tray'),honey=find('honey');
   const rally=find('rally'),rallyText=rally.querySelector('small'),rallyFill=rally.querySelector('i'),hpMeter=hpBar.parentElement,speed=find('speed'),skills=find('skills'),bottom=find('bottom');
   const context=find('context'),waveHints=makeWaveHints(context,preview,find('lesson'));
+  const forestChipNode=find('forest-chip'),forecastArt=preview.querySelector('.ag-forecast-art');
   const eventArt=eventBox.firstChild,eventTitle=eventBox.querySelector('b'),eventDesc=eventBox.querySelector('small');
   const leaderList=find('leaders'),bossHud=makeBossHud(boss,find('boss-hp'),leaderList);
   // v3.1.2: which look each stopped tower wears (the bubble and the minimap use it), fed by the same events as the view's.
@@ -344,6 +350,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const live=state();
     if(live?.phase==='build') command({type:'ready'});
     else if(live?.wave.canCall) command({type:'callWave'});
+    else if(forestHolding(live,getSim())) enqueue(FOREST_HOLD.toast,'','forest','toast',FOREST_HOLD_NOTICE);
   }
   function shortcut(code) {
     if(code.startsWith('Digit')) {tray.selectAt(Number(code.slice(5))-1);return;}
@@ -662,6 +669,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
           enqueue('추천 터 옆에서 초소 카드를 눌러 보세요','','sling','toast',{duration:2000});
         break;
       case 'perkOffer':input.clear();break;
+      // 3.4.0 자라는 끝없는 숲: the change waits for the field (the toast says so once), happens (a banner: what moved or opened), or happened while the
+      // player was away (a save from before it loads on its wave's forest: said once, as the load's first notice).
+      case 'forestHold':enqueue(FOREST_HOLD.toast,'','forest','toast',FOREST_HOLD_NOTICE);break;
+      case 'forestShift':{const [title,line]=forestBanner(e);enqueue(title,line,'forest','banner',FOREST_NOTICE);haptic(30);break;}
+      case 'forestRestored':if(told(surprisesSaid,'forestRestored:'+live.gen)) enqueue(FOREST_RESTORED[0],FOREST_RESTORED[1],'forest','banner',{...FOREST_NOTICE,ttl:20000});break;
     }
     if(strongestBite!==null) {
       haptic(45);feedback(barn,'danger');barnHit(strongestBite);
@@ -672,15 +684,26 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     // Enter frozen phases even when the same batch also includes a wave or a reset.
     if(!showingTitle) screens.sync(live);
   }
-  function forecast(live) {
+  // 3.4.0: the line the collapsed briefs wrap in on an upright phone (measured when the forecast is rebuilt; 0 elsewhere: nothing folds).
+  function briefLine() {
+    if(!upright.matches) return 0;
+    const w=forecastArt.clientWidth;
+    return w>0 ? w : lastBriefLine;
+  }
+  let lastBriefLine=0;
+  function forecast(live,sim) {
     const w=live.wave;
     const mod=modifiers[w.nextMod];
-    const on=w.next!=null && (live.phase==='build'||live.phase==='countdown'||w.canCall||w.nextIn!=null||!!mod);
+    // 3.4.0: the forecast stays up while the forest's change waits for the field (its roads wear their 이사 or 새 길 tags).
+    const holding=forestHolding(live,sim),pending=forestPending(live,sim);
+    const on=w.next!=null && (live.phase==='build'||live.phase==='countdown'||w.canCall||w.nextIn!=null||!!mod||holding);
     visible(preview,on);
     if(!on) {previewKey='';forecastCounters=[];return;}
+    const ahead=w.forestNext ?? null,tagOf=row=>forestTag(row,ahead),chip=forestChip(ahead,pending);
+    lastBriefLine=briefLine();
     const routes=w.preview.map(r=>[r.pathId,r.enemies,r.traits,r.threats,r.tags,r.champions ?? r.elites ?? r.elite,r.surge,r.crunch,r.affixes,r.wanted,r.moved,
-      r.squads?.map(g=>g.enemy+g.count)]
-      .map(v=>Array.isArray(v)?v.join('+'):String(v ?? '')).join(':')).join('|');
+      r.squads?.map(g=>g.enemy+g.count),tagOf(r)]
+      .map(v=>Array.isArray(v)?v.join('+'):String(v ?? '')).join(':')).join('|')+'/'+(chip?.text ?? '')+'/'+lastBriefLine;
     // Champions are planned at preview (D6): wave.nextChampions holds the [group, spawn] slots and
     // every preview row counts its own crowns.
     const planned=Array.isArray(w.nextChampions) ? w.nextChampions.length :
@@ -710,22 +733,43 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const surge=w.nextMod==='surge' && ROAD_SIDES[w.nextSurge] ? ' · '+ROAD_SIDES[w.nextSurge]+' 길' : '';
     // v2.1: the chapter's crunch is named before it comes ("다음 · 양쪽 협공").
     const crunch=CRUNCH[w.preview.find(r=>r.crunch)?.crunch];
-    label(preview.firstChild,mod?'다음 · '+mod[0]+surge:crunch?'다음 · '+crunch.name:'다음 웨이브');
+    // 3.4.0: the countdown after the forest changed is its breather (FOREST.breather): the title says so while no modifier or crunch claims it.
+    const breather=ahead?.in===0 && !pending && w.nextIn!=null;
+    label(preview.firstChild,mod?'다음 · '+mod[0]+surge:crunch?'다음 · '+crunch.name:breather?FOREST_HOLD.breather:'다음 웨이브');
     // v2.1: the next wave by road. Each road shows its side (↑북 →동 ←서 ↓남: N is the top of the default
     // camera) and its animals in their colour tier; crowns ride with their road, a surge road is marked.
-    const ways=preview.querySelector('.ag-forecast-art'),told=[],modArt=preview.querySelector('.ag-forecast-mod');
+    const ways=forecastArt,told=[],modArt=preview.querySelector('.ag-forecast-mod');
     ways.replaceChildren();modArt.replaceChildren();
     if(mod) modArt.append(art(mod[1]));
-    for(const row of [...w.preview].sort((a,b)=>byRoad(a.pathId,b.pathId))) {
-      const {way,words,burrow}=wayRow(row,live.chapter);
+    // 3.4.0: the tree chip counts down to the forest's next change (2, then 1 wave ahead; "곧" while it waits for the field).
+    visible(forestChipNode,!!chip);
+    if(chip) {
+      forestChipNode.replaceChildren(art('forest'),el('b','',chip.text));
+      forestChipNode.title=chip.detail;forestChipNode.setAttribute('role','img');forestChipNode.setAttribute('aria-label',chip.detail);
+    }
+    const rows=[...w.preview].sort((a,b)=>byRoad(a.pathId,b.pathId));
+    // 3.4.0: on an upright phone the collapsed briefs keep to two lines (eight roads in the grown forest): the roads that fold wait behind a "+N"
+    // chip, and a tap lists them all (forecast.js foldBriefs).
+    const folded=new Set(lastBriefLine ? foldBriefs(rows,lastBriefLine,tagOf) : []);
+    for(const row of rows) {
+      const tag=tagOf(row),{way,words,burrow}=wayRow(row,live.chapter,tag);
       if(burrow) lines.unshift(burrow);
       for(const g of row.squads??[]) if(VISITOR_HINTS[g.enemy]) lines.unshift(VISITOR_HINTS[g.enemy]);
+      if(folded.has(row)) way.classList.add('ag-folded');
       ways.append(way);told.push(words);
     }
+    if(folded.size) {
+      const more=el('b','ag-way-more','+'+folded.size);
+      more.title='길 '+folded.size+'개 더 · 눌러서 모두 봐요';
+      ways.append(more);
+    }
+    // 3.4.0: the forest's next change in words, and after an opening that the new road's first wave brings only its scouts, lead the hint line.
+    if(ahead?.in===0 && !pending && ahead.kind==='open') lines.unshift(SCOUT_TIP);
+    else if(chip) lines.unshift(chip.detail);
     // Exactly one class tells how long the roads are (ag-load-0 ... -N); a short landscape panel lists the animals or shows the brief by it.
-    const klass=loadClass(forecastLoad(w.preview));
+    const klass=loadClass(forecastLoad(w.preview,tagOf));
     for(let i=0;i<=FOLD_LOADS.length;i++) flag(preview,'ag-load-'+i,i===klass);
-    preview.title=[preview.firstChild.textContent,...told,...spoken].filter(Boolean).join(' · ');
+    preview.title=[preview.firstChild.textContent,chip?.detail,...told,...spoken].filter(Boolean).join(' · ');
     forecastCounters=lines;
   }
   // A round skill button: cooldown ring, seconds left and a glow while it can be used right now.
@@ -810,6 +854,12 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     // Two chips in the row: a short landscape screen puts them side by side as icons (style.css, the landscape block).
     flag(omenRow,'ag-two',!!twist);
   }
+  // The animals still on the field (the gold toad is a bonus, not one of them), as the sim's call counts them.
+  function fieldCount(live) {
+    let n=0;
+    for(const e of live.enemies) if(e.hp>0 && e.type!=='toad') n++;
+    return n;
+  }
   function hud(live,sim) {
     const h=live.hero,w=live.wave,ch=live.mode==='story' ? CHAPTERS[live.chapter-1] : null,phase=twistPhase(ch,w);
     label(barnText,stageProgress(live));
@@ -830,13 +880,17 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     }
     const xpTitle='경험치 '+h.xp+' / '+h.xpNext;
     if(level.title!==xpTitle) level.title=xpTitle;
-    visible(call,(w.canCall || live.phase==='build') && w.next!=null);
+    // 3.4.0: while the forest's change waits for the field the bar stays, unpressable, and says why with the animals still out (a tap says it again).
+    const holding=forestHolding(live,sim);
+    visible(call,((w.canCall || live.phase==='build') && w.next!=null) || holding);
+    flag(call,'ag-holding',holding);
+    if(call.getAttribute('aria-disabled')!==String(holding)) call.setAttribute('aria-disabled',String(holding));
     const secs=w.nextIn!=null && w.nextIn<=WAVE.autoNext ? (Math.ceil(10*w.nextIn)/10).toFixed(1) : Math.ceil(w.nextIn ?? live.phaseT);
-    label(call.firstElementChild,live.phase==='build'?'준비 끝!':'지금 불러요');
+    label(call.firstElementChild,holding?FOREST_HOLD.call:live.phase==='build'?'준비 끝!':'지금 불러요');
     // An overlap (animals still on the road) pays more: say so, with how many are left.
-    label(call.lastElementChild,(w.nextIn!=null || live.phase==='build'?secs+'초 · ':'')+'+'+w.callBonus+
+    label(call.lastElementChild,holding?'남은 적 '+fieldCount(live):(w.nextIn!=null || live.phase==='build'?secs+'초 · ':'')+'+'+w.callBonus+
       (w.callField ? ' · 남은 적 '+w.callField+' 겹치기 ×'+COIN.overlapMul : ''));
-    forecast(live);
+    forecast(live,sim);
     const tip=live.mode==='story' && (live.phase==='build' || w.nextIn!=null) ? lessons[w.next-1] : '';
     if(clock.due('todo')) {todoLines=sim.todo();clock.ahead('todo',.48);}
     const lines=todoLines.filter(line=>boss.hidden || line!==bossRule.textContent);
@@ -879,7 +933,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     notices.update();
     if(blocked) {
       if (!paused && live.phase==='chapterIntro' && sceneChanged) {
-        if (refresh) {recommended=sim.recommendPlotId();onRecommend?.(recommended);world.refresh(live,sim,recommended,overview,bossHud.order);drawMap(live);}
+        if (refresh) {recommended=sim.recommendPlotId();onRecommend?.(recommended);world.refresh(live,sim,recommended,overview,bossHud.order);drawMap(live,sim);}
         world.position();
       }
       starReels.sync(dt);slot.sync(dt);return;
@@ -923,7 +977,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       syncSide();
     }
     if(clock.due('world')) {world.refresh(live,sim,recommended,overview,bossHud.order);clock.book('world',.06);}
-    if(clock.due('map')) {drawMap(live);clock.book('map',.09,smallMap.matches ? .24 : .12);}
+    if(clock.due('map')) {drawMap(live,sim);clock.book('map',.09,smallMap.matches ? .24 : .12);}
     starReels.sync(dt);slot.sync(dt);world.position();
   }
   syncSettings();

@@ -11,6 +11,7 @@ import { makePointers, measureKeepOut, edgeSpot } from './pointers.js';
 import { makePan } from './pan.js';
 import { DisableBook, leaderLook, lookOf } from '../view/disable-looks.js';
 import { AWAKEN_AT, AWAKEN_NAME, awakenTier } from '../data/abilities.js';
+import { ENDLESS_MAP, FOREST, plotFrom } from '../data/endless-forest.js';
 
 // A tower's own dot on the map and its outline (map metres): the boss-colour mark behind it has to reach past both.
 const FAMILY_R=1.8, FAMILY_LINE=1;
@@ -19,18 +20,46 @@ const FAMILY_R=1.8, FAMILY_LINE=1;
 // maps are 84 to 108 px, where 4*u is smaller than the dot and its outline, which painted over the whole disc.
 const MARK_WARNED=FAMILY_R+FAMILY_LINE/2+1.9, MARK_STOPPED=FAMILY_R+FAMILY_LINE/2+1.5;
 export const markRadius=(u,warned)=>Math.max((warned?4:3.4)*u,warned?MARK_WARNED:MARK_STOPPED);
+// 3.4.0 자라는 끝없는 숲 (the owner: "끝없는 숲모드에서 맵 모양이 바뀌었으면해 길도 늘어나고"): the minimap frames the ground the hero may walk,
+// the union of the open regions (sim.openRegions: the story's and the open clearings), not the whole endless board, so it shows the story
+// forest's frame until the 솔숲 opens (k25) and grows north, then south (꽃밭, k49). Off the growing forest (story, a test's map) it is the map's
+// own bounds, as before. Returns {minX, maxX, minZ, maxZ}.
+export function minimapBounds(map,regions) {
+  if(!regions?.length) return map.bounds;
+  const b={minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity};
+  for(const {rect:[x0,z0,x1,z1]} of regions) {
+    b.minX=Math.min(b.minX,x0); b.maxX=Math.max(b.maxX,x1); b.minZ=Math.min(b.minZ,z0); b.maxZ=Math.max(b.maxZ,z1);
+  }
+  return b;
+}
+// The minimap's transform for some bounds: the longer side spans 211 of the canvas's 256 px, centred.
+export function minimapFrame(bounds) {
+  const scale=211/Math.max(bounds.maxX-bounds.minX,bounds.maxZ-bounds.minZ);
+  return {scale,tx:128-scale*(bounds.maxX+bounds.minX)/2,ty:128-scale*(bounds.maxZ+bounds.minZ)/2};
+}
+// 3.4.0: a mouth the forest digs within FOREST.warnAhead waves (w.forestNext's `to`, until the board shows it) gets a dashed ring in its road's
+// colour, the minimap's half of the mole mound the 3D forest puffs there. A mouth beyond the frame (a clearing still closed) is drawn on the
+// frame's edge, toward it. The ring's dash, in screen pixels.
+const INCOMING_DASH=[2.4,1.8];
 export function makeMap(canvas, book=new DisableBook()) {
-  // Draw the terrain once per chapter. Fixed internal resolution is crisp at both HUD sizes.
+  // Draw the terrain once per board and frame (and again when the open roads change). Fixed internal resolution is crisp at both HUD sizes.
   canvas.width=canvas.height=256;
   const ctx=canvas.getContext('2d');
   const terrain=document.createElement('canvas');
   terrain.width=terrain.height=256;
   const bg=terrain.getContext('2d');
-  const bounds=MAP.bounds;
-  const scale=211/Math.max(bounds.maxX-bounds.minX,bounds.maxZ-bounds.minZ);
-  const tx=128-scale*(bounds.maxX+bounds.minX)/2, ty=128-scale*(bounds.maxZ+bounds.minZ)/2;
-  const forecast=new Set(), live=new Set(), routes=routesOf(MAP), shared='#'+SHARED_TINT.toString(16).padStart(6,'0');
-  const drawBackground=mapBackground(bg,MAP,routes,scale,tx,ty);
+  const forecast=new Set(), live=new Set(), shared='#'+SHARED_TINT.toString(16).padStart(6,'0'), dash=[0,0];
+  // The board (sim.map: the story map, or 3.4.0 the endless forest's own board with its 18 road rows) and the frame on it; both are taken
+  // again when they change (a new run, a clearing opening), and the background with them.
+  let map=null, routes=null, frameKey='', bounds=null, scale=1, tx=0, ty=0, drawBackground=null;
+  function frame(board,regions) {
+    if(board!==map) { map=board; routes=routesOf(board); frameKey=''; }
+    const b=minimapBounds(board,regions), key=b.minX+','+b.maxX+','+b.minZ+','+b.maxZ;
+    if(key===frameKey) return;
+    frameKey=key; bounds=b;
+    ({scale,tx,ty}=minimapFrame(b));
+    drawBackground=mapBackground(bg,map,routes,scale,tx,ty);
+  }
   let shown=96, digitU=0, digitSmall=false, digitFont='';
   const DIGITS=['','1','2','3','4','5'];
   const byFamily=new Map();
@@ -46,8 +75,10 @@ export function makeMap(canvas, book=new DisableBook()) {
     ctx.beginPath(); ctx.moveTo(x-3*u,z+1.6*u); ctx.quadraticCurveTo(x,z-3.4*u,x+3*u,z+1.6*u); ctx.closePath();
     ctx.fillStyle='#b38d55'; ctx.fill(); ctx.lineWidth=.8*u; ctx.strokeStyle='#4a3214'; ctx.stroke();
   }
-  return function draw(s) {
-    const legs=drawBackground(s);
+  // sim: the running sim (its map, open regions and the forest's board wave); a test may draw a bare state on the story map.
+  return function draw(s,sim=null) {
+    frame(sim?.map ?? MAP,sim?.openRegions);
+    const legs=drawBackground(s,sim?.openRegions);
     ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(terrain,0,0);
     ctx.setTransform(scale,0,0,scale,tx,ty);
     const u=256/(scale*shown);
@@ -65,7 +96,7 @@ export function makeMap(canvas, book=new DisableBook()) {
       ctx.strokeStyle='#2a1a10'; ctx.lineWidth=4.4*u; road(ctx,leg);
       ctx.strokeStyle=color; ctx.lineWidth=2.8*u; road(ctx,leg);
     }
-    for(const path of MAP.paths) {
+    for(const path of map.paths) {
       if(!s.openPaths.includes(path.id) || !(forecast.has(path.id) || live.has(path.id))) continue;
       ctx.globalAlpha=forecast.has(path.id) && !live.has(path.id) ? blink : 1;
       const [x,z]=path.points[0], level=burrowLevel(path.id,s.chapter);
@@ -81,12 +112,29 @@ export function makeMap(canvas, book=new DisableBook()) {
       }
     }
     ctx.globalAlpha=1;
+    // 3.4.0: the mouths the forest digs next (a dashed ring each, blinking with the forecast roads).
+    const ahead=s.wave?.forestNext;
+    if(ahead && sim?.forestK!=null && sim.forestK!==ahead.k) {
+      dash[0]=INCOMING_DASH[0]*u; dash[1]=INCOMING_DASH[1]*u;
+      ctx.setLineDash(dash); ctx.lineWidth=1.3*u; ctx.globalAlpha=blink;
+      for(const id of ahead.to) {
+        const path=map.paths.find(r=>r.id===id);
+        if(!path) continue;
+        const r=4.4*u, x=Math.max(bounds.minX+r,Math.min(bounds.maxX-r,path.points[0][0])), z=Math.max(bounds.minZ+r,Math.min(bounds.maxZ-r,path.points[0][1]));
+        ctx.beginPath(); ctx.arc(x,z,r,0,Math.PI*2);
+        ctx.strokeStyle='#2a1a10'; ctx.lineWidth=2.2*u; ctx.stroke();
+        ctx.strokeStyle=roadColor(id); ctx.lineWidth=1.3*u; ctx.stroke();
+      }
+      ctx.setLineDash([]); ctx.globalAlpha=1;
+    }
     const b=s.barn;
     ctx.fillStyle='#844b32'; ctx.fillRect(b.x-2.3,b.z-2.2,4.6,4.4);
     ctx.beginPath(); ctx.moveTo(b.x-3.6,b.z-1.4); ctx.lineTo(b.x,b.z-5); ctx.lineTo(b.x+3.6,b.z-1.4); ctx.fillStyle='#f8b865'; ctx.fill();
     // The hill sits below the tower mark.
     for(const p of s.plots) {
       if(!p.open) {
+        // 3.4.0: the endless forest's closed sites stand in clearings still closed: the map does not show them (story: a later stage's site).
+        if(s.mode==='endless') continue;
         ctx.beginPath(); ctx.arc(p.x,p.z,1.25*u,0,Math.PI*2);
         ctx.strokeStyle='#ede5c8'; ctx.lineWidth=.8*u; ctx.stroke();
         continue;
@@ -153,6 +201,15 @@ export function leaderPointers(enemies,leaders,overview,out) {
 }
 // Hill labels appear nearby.
 const FIELD_R=4.5;
+// A closed site wears its 예정지 tag: a story site of a later stage always; 3.4.0 an endless site only from FOREST.warnAhead waves before its
+// clearing opens (sim.forestK, the wave the board shows), so the fourteen sites beyond the forest's edge do not crowd it all run long.
+const SITE_FROM=new Map(ENDLESS_MAP.plots.map(p=>[p.id,plotFrom(p)]));
+function planned(s,sim,p) {
+  if(p.open) return false;
+  if(s.mode!=='endless') return true;
+  const from=SITE_FROM.get(p.id), k=sim?.forestK;
+  return from!=null && k!=null && from-k<=FOREST.warnAhead;
+}
 // 3.1.5 awakening in a tower's world tag: a star count that awakens ('별 강화 ★5 각성 · 1320') and the state of an awakened one ('★6 각성').
 const awakenNext=n=>{const k=AWAKEN_AT.indexOf(n);return k<0 ? '' : ' '+AWAKEN_NAME[k+1];};
 const awakenNow=n=>{const t=awakenTier(n);return t ? ' '+AWAKEN_NAME[t] : '';};
@@ -264,7 +321,7 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
       const suggested=p.id===recommended;
       const distance=(p.x-s.hero.x)**2+(p.z-s.hero.z)**2;
       const field=p.open && p.high && !p.towerId && distance<=FIELD_R**2 && s.hero.padPlotId!==p.id;
-      if(field || !p.open) fields.push(p);
+      if(field || planned(s,sim,p)) fields.push(p);
       if(!p.open || (!suggested && (overview ? s.hero.padPlotId!==p.id : distance>196))) continue;
       const t=towerMap.get(p.towerId);
       const info=t ? sim.towerTag(t.id) : null;
@@ -292,7 +349,7 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
     tagCount=near.length;
     for(let i=0;i<fields.length;i++) {
       const n=fieldAt(i);
-      const p=fields[i], caption=p.open?'언덕 터':'예정지 · '+p.chapter+'스테이지';
+      const p=fields[i], caption=p.open?'언덕 터':'예정지 · '+(s.mode==='endless' ? SITE_FROM.get(p.id)+'웨이브' : p.chapter+'스테이지');
       if(n._agCaption!==caption) {
         n._agCaption=caption;
         flag(n,'hill',p.open); flag(n,'planned',!p.open);
@@ -310,7 +367,7 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
     for(const c of s.crates) targets.push({obj:c,art:'crate',y:c.landed ? 2.6 : 1,near:c.landed,late:c.ttl<6,caption:'보급 '+Math.max(1,Math.ceil(c.ttl-1e-9))+'초'});
     if(s.barn.hp<30) targets.push({obj:s.barn,art:'barn',y:1});
     // v2.1: the recommended pad and the forecast burrows point from the screen edge (pointers.js).
-    pointers.refresh(s,recommended);
+    pointers.refresh(s,recommended,sim?.map);
     // The HUD controls move (the tray opens, skill buttons come and go): re-measure them at the start of the next
     // frame. Read here, after this frame's DOM writes, the rects forced a layout of the whole HUD, a frame-time
     // spike twice a second (profile: the costliest UI call). Now it runs when a control appears or disappears, and

@@ -5,6 +5,7 @@ import {isStarTrait,starLine,STAR_RESULT} from '../data/text.js';
 import {roles,roleSpans,strongLine,THREAT_LONG,recommendedBuild} from './counters.js';
 import {byRoad,hillRange,road} from './briefing.js';
 import {AWAKEN_NAME,awakenPromise} from '../data/abilities.js';
+import {ENDLESS_MAP,RESTING,plotFrom} from '../data/endless-forest.js';
 
 const modes=['first','strong','close','last'];
 // Targeting ids stay; the words say what each one means (CONTRACT §20.13).
@@ -37,6 +38,16 @@ export function reachLine(placement) {
   return parts.join(' · ');
 }
 const HILL='언덕 터 · 사거리 +'+hillRange+'%';
+// 3.4.0 자라는 끝없는 숲 (the owner: "끝없는숲 모드에서는 숲모양 변형을 좀 주고 주기적으로 구멍 위치도"): a burrow that moves can leave a site
+// reaching no open road. The tower there rests (쉬는 초소, sim towerInfo `idle`) and sells for every acorn it took while it does (제값에 팔기), so
+// following the burrows costs nothing; the four sites that ever rest (RESTING) say so before anything is built on them.
+export const IDLE={chip:'쉬는 초소',sell:'꾹 눌러 제값에 팔기 · ',line:'이 초소에 닿는 길이 지금은 닫혔어요 — 팔면 쓴 도토리를 모두 돌려받아요',
+  site:'가끔 쉬는 자리 · 굴이 옮기면 길이 닿지 않을 수 있어요'};
+// 3.4.0: a tower with every star a save holds (sim towerInfo `starMax`, STAR.saveMax) buys no more: its badge and button say 최고.
+export const STAR_TOP='최고';
+// The endless forest's site rows by id, for the wave a closed one opens at (the state's rows carry no `from`).
+const ENDLESS_SITE=new Map(ENDLESS_MAP.plots.map(p=>[p.id,p]));
+export const siteOpensAt=id=>{const p=ENDLESS_SITE.get(id);return p ? plotFrom(p) : null;};
 
 // The sheet's one line of advice about the next purchase: the branch pick, the star roulette and the Lv5 roulette have their own,
 // an upgrade says what is still missing. `due` is the price still to pay, `picking` that the level-4 branch is yet to be chosen.
@@ -143,10 +154,13 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
   let previewKey=null;
   const heading=el('h2','ag-tray-title'), body=el('div','ag-tray-body');
   // Paid stars and lucky damage stars have separate badges.
-  const headText=el('span'), starBadge=el('b','ag-starup-badge'), lucky=el('span','ag-lucky');
+  const headText=el('span'), starBadge=el('b','ag-starup-badge'), lucky=el('span','ag-lucky'), idleChip=el('b','ag-idle-chip',IDLE.chip);
   let selectedFamily=null;
   const swapHint=el('p','ag-swap-hint','다른 카드를 누르면 초소를 바꿀 수 있어요');
-  heading.append(headText,starBadge,lucky);
+  const siteNote=el('p','ag-site-note',IDLE.site);
+  idleChip.title=IDLE.line;
+  visible(idleChip,false);
+  heading.append(headText,idleChip,starBadge,lucky);
   root.dataset.widget='';
   root.setAttribute('aria-label','초소 관리');
   root.append(heading,body);
@@ -336,8 +350,10 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
         close();
         mode='locked'; plotId=p.id;
         flag(root,'open',true); root.inert=false;
-        visible(starBadge,false); visible(lucky,false); flag(heading,'hill',false);
-        label(headText,'터 예정지 · '+p.chapter+'스테이지에 열려요');
+        visible(starBadge,false); visible(lucky,false); visible(idleChip,false); flag(heading,'hill',false);
+        // 3.4.0: an endless site opens with its clearing, at an endless wave (a story site with its stage).
+        const from=s.mode==='endless' ? siteOpensAt(p.id) : null;
+        label(headText,'터 예정지 · '+(from!=null ? from+'웨이브에' : p.chapter+'스테이지에')+' 열려요');
         body.replaceChildren();
       }
       return;
@@ -358,7 +374,10 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       info=mode==='swap' ? sim.towerInfo(towerId) : null;
       options=sim.buildOptions(plotId);
       if(!buildRow || slots.length!==options.length) buildRow=buildList();
-      if(mode==='build' && body.firstChild!==buildRow) body.replaceChildren(buildRow);
+      // 3.4.0: a site that rests in some layout of the endless forest says so before a tower goes up on it, above the cards (below them a phone's
+      // sheet scrolls it out of sight).
+      if(mode==='build' && body.firstChild!==siteNote) body.replaceChildren(siteNote,buildRow);
+      visible(siteNote,mode==='build' && s.mode==='endless' && RESTING.includes(p.id));
       if(changed) buildRow.scrollLeft=0;
       const recommended=info ? null : recommendedBuild(options,s);
       const family=info?.family ?? p.selectedFamily ?? recommended;
@@ -366,7 +385,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       if(changed || family!==selectedFamily) onBuildPreview?.(plotId,selected?.range ?? 0);
       selectedFamily=family;
       if(mode==='build') {
-        visible(starBadge,false); visible(lucky,false);
+        visible(starBadge,false); visible(lucky,false); visible(idleChip,false);
         const guide=s.hero.soldHere ? '새로 세울 초소를 골라요' :
           selected?.shortfall ? '도토리가 모이면 카드를 눌러 지어요' : '초소 카드를 눌러 지어요';
         label(headText,guide+(p.high ? ' · '+HILL : ''));
@@ -417,12 +436,14 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     const name=(info.branchName || info.name)+(info.pendingBranch ? ' → '+info.pendingBranch : '');
     label(headText,name+' · '+info.level+'단계');
     // Paid and lucky stars have separate badges.
-    const upgrades=info.level===5 && Number.isFinite(info.starLevel);
+    const upgrades=info.level===5 && Number.isFinite(info.starLevel), top=info.starMax!=null;
     visible(starBadge,upgrades);
     if(upgrades) {
-      label(starBadge,'★'+info.starLevel);
-      starBadge.title='별 강화 '+info.starLevel+'회';
+      label(starBadge,'★'+info.starLevel+(top ? ' '+STAR_TOP : ''));
+      starBadge.title='별 강화 '+info.starLevel+'회'+(top ? ' · 더 강화할 수 없어요' : '');
     }
+    flag(starBadge,'top',top);
+    visible(idleChip,!!info.idle);
     visible(lucky,info.stars>0);
     label(lucky,info.stars ? '행운 '+'★'.repeat(info.stars) : '');
     lucky.title=info.stars ? '행운 별 '+info.stars+'개 · 피해 +'+15*info.stars+'%' : '';
@@ -432,7 +453,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     if(info.family==='mirror') utility=[mirrorAdvice(info.heatTime),utility].filter(Boolean).join(' · ');
     label(details.firstChild,keepTogether([recentLine(info),utility].filter(Boolean).join(' · ')));
     showRecord(info,stageTotals,runTotals);
-    const where=[reachLine(info.placement),info.high && HILL].filter(Boolean).join(' · ');
+    const where=info.idle ? IDLE.line : [reachLine(info.placement),info.high && HILL].filter(Boolean).join(' · ');
     label(lanesLine,where);visible(lanesLine,!!where);
     flag(lanesLine,'hill',!!info.high);
     const roleStamp=info.family+'|'+info.branchId+'|'+(info.strong||'')+'|'+(info.weak||'');
@@ -449,6 +470,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     if(choice?.length) description=selected ? selected.name+' · '+selected.desc : '4단계 갈래를 골라요';
     else if(info.nextCost>0) description=upgradeText(info,next);
     else if(starNext) description='룰렛 · '+(info.kind==='support' ? '젖음·감속 시간' : '공격력')+' +'+Math.round((STAR.growth-1)*100)+'%';
+    else if(upgrades && top) description='별 '+info.starMax+'개 · '+STAR_TOP+'예요';
     label(preview,description);
     if(starRow) {
       starChips(starRow,info.starRolls ?? [],stars?.pending(towerId) ?? 0);
@@ -495,12 +517,13 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
     label(targetBtn,'겨냥 · '+(TARGETS[info.targetMode] || TARGETS.first));
     const tip=TARGET_TIPS[info.targetMode] || TARGET_TIPS.first;
     if(targetBtn.title!==tip) {targetBtn.title=tip;targetBtn.setAttribute('aria-description',tip);}
-    label(sellBtn.firstChild,'꾹 눌러 팔기 · '+number(info.sellValue));
-    const cost=starNext ? info.starDue : due;
-    visible(upgradeBtn,info.level<5 || starNext);
-    label(upgradeBtn,'강화 · '+number(cost));
-    flag(upgradeBtn,'star',starNext);
-    upgradeBtn.disabled=s.money<cost;
+    label(sellBtn.firstChild,(info.idle ? IDLE.sell : '꾹 눌러 팔기 · ')+number(info.sellValue));
+    flag(sellBtn,'full',!!info.idle);
+    const cost=starNext ? info.starDue : due, capped=upgrades && top;
+    visible(upgradeBtn,info.level<5 || starNext || capped);
+    label(upgradeBtn,capped ? STAR_TOP : '강화 · '+number(cost));
+    flag(upgradeBtn,'star',starNext || capped);
+    upgradeBtn.disabled=capped || s.money<cost;
   }
   // What the sheet shows, as classes for style.css. They stand in for :has() rules (see ui/index.js relate()).
   function shape() {

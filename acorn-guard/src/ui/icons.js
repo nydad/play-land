@@ -177,6 +177,9 @@ Object.assign(symbols, {
   affixBurrow: badge('#a5703a', path('M8 29q2-12 12-12t12 12z', '#d9b07a') + dot(15, 25, 1.7, ink) + dot(25, 25, 1.7, ink) + path('M13 14l3 3m11-3-3 3', 'none', '#fff1cd', 2.2)),
   wanted: oval(20, 20, 16.5, 16.5, 'none', '#ffc21f', 4) + oval(20, 20, 11, 11, '#fff1cd', ink, 1.6) + path('m20 12 2.3 5 5.4.6-4 3.7 1.1 5.3-4.8-2.7-4.8 2.7 1.1-5.3-4-3.7 5.4-.6z', '#ffc21f', ink, 1.4),
   // 매복: the burrow it comes out of, red.
+  // 3.4.0 끝없는 숲: a pine beside a round tree (the forecast's 숲 변화 chip and the forest's notices).
+  forest: path('M2 36h36', 'none', '#7a5236', 2.6) + path('M27 36v-6', 'none', wood, 3.4) + oval(27, 20, 10, 11, '#8fc15a') + shine('M22 16q1-4 4-5') +
+    path('M13 36v-5', 'none', wood, 3.4) + path('M13 3 4 17h5l-6 9h7l-5 6h17l-5-6h7l-6-9h5z', '#4f9a55'),
   ambush: oval(20, 24, 15, 9, '#6a3b2a') + oval(20, 22, 11, 6, ink, 'none') + path('M20 4v12m-5-5 5 5 5-5', 'none', '#e8453c', 3.6) + dot(15, 23, 1.5, '#ffd15c') + dot(25, 23, 1.5, '#ffd15c'),
 });
 export const towerColors = {sling:'#a47345',cannon:'#78667c',trap:'#dd5f32',fountain:'#61b9d8',hive:'#efa234',shroom:'#9c72b6',mirror:'#e5dd8a'};

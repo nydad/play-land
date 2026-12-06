@@ -23,6 +23,14 @@
   --cash: #7ad691;
   --danger: #e76950;
   --glass: rgba(58, 36, 20, .86);
+  /* 3.4.0 자라는 끝없는 숲: the four new roads' tints (road-cues.js ROAD_TINTS), for the forecast's and the briefing's marks. */
+  --road-ne: #b6e35a;
+  --road-sw: #ffb07a;
+  --road-nw: #35b9c9;
+  --road-se: #b98a5e;
+  /* The forest's own marks: the 이사 tag and the 숲 변화 chip (leaf green), the 새 길 tag (gold). */
+  --forest-move: #a7dd6b;
+  --forest-open: #ffe066;
   --shadow: 0 4px 0 #5f3c28, 0 7px 13px #38230f33;
   --font: "Jua", "Jua Complete", "Jua Fallback", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --safe-t: env(safe-area-inset-top, 0px);
@@ -235,6 +243,21 @@ html, body {
    road's sign everywhere (the collapsed brief has no width to spare for the tag). */
 .ag-way .ag-moved { display: var(--kind-d, inline-flex); align-items: center; margin: 0 1px 0 0; padding: 0 3px; border-radius: 6px; background: #ffb15c; color: #3a2200; font-size: 11px; font-weight: 700; line-height: 15px; }
 .ag-way.moved .ag-way-sign { box-shadow: 0 0 0 1.5px #ffb15c; }
+/* 3.4.0 자라는 끝없는 숲 (the owner: "끝없는숲 모드에서는 숲모양 변형을 좀 주고 주기적으로 구멍 위치도"): the road whose burrow the forest digs for the
+   wave it forecasts wears "이사" (a burrow moved, leaf green) or "새 길" (a road opens, gold) on its brief too, and a ring of that colour on its sign.
+   Its widths are forecast.js FOREST_TAGS (11 px bold, 3 px of padding each side, 1 px of margin). */
+.ag-way .ag-forest-tag { display: inline-flex; flex: none; align-items: center; margin: 0 1px 0 0; padding: 0 3px; border-radius: 6px; font-size: 11px; font-weight: 700; line-height: 15px; white-space: nowrap; }
+.ag-way.forest-move .ag-forest-tag { background: var(--forest-move); color: #20380c; }
+.ag-way.forest-open .ag-forest-tag { background: var(--forest-open); color: #3a2200; }
+.ag-way.forest-move .ag-way-sign { box-shadow: 0 0 0 1.5px var(--forest-move); }
+.ag-way.forest-open .ag-way-sign { box-shadow: 0 0 0 1.5px var(--forest-open); }
+/* The tree chip on the title line, two waves and one wave before the forest changes ("숲 변화 · 2웨이브 뒤"; "곧" while it waits for the field). */
+.ag-forest-chip { display: inline-flex; flex: none; align-items: center; gap: 1px; padding: 0 5px 0 1px; border-radius: 8px; background: #a7dd6b2e; box-shadow: inset 0 0 0 1px #a7dd6bb3; color: #e4f7c9; font-size: 12px; line-height: 17px; white-space: nowrap; }
+#ui .ag-forest-chip .ag-art { width: 15px; height: 15px; }
+/* The roads an upright phone's collapsed panel folds to keep two lines (forecast.js foldBriefs): only that form hides them, behind "+N". */
+.ag-way-more { display: none; }
+/* The call bar while the forest's change waits for the field to clear (숲 정리 중): no wave can be called, so it looks it. */
+#ui .ag-call.ag-holding { background: #cfe3a8; color: #2e4418; cursor: default; }
 /* 3.3.0 손님: "×8" next to the face of a visitor squad's species; in the collapsed panel the squad is its face, one mark of its road (shown where the armour total is). */
 .ag-way .ag-visit { margin: 0 1px 0 0; padding: 0 3px; border-radius: 6px; background: #6f7fb8; color: #fff; font-size: 11px; line-height: 15px; }
 .ag-way .ag-guest-mark { display: var(--armor-d, none); }
@@ -757,12 +780,18 @@ html, body {
 :is(.ag-road-sign,.ag-way) [data-side="E"] {rotate:90deg;}
 :is(.ag-road-sign,.ag-way) [data-side="S"] {rotate:180deg;}
 :is(.ag-road-sign,.ag-way) [data-side="W"] {rotate:-90deg;}
+/* 3.4.0: the four new roads point to their corners (↗솔숲 ↙꽃밭 ↖풍차 ↘버섯). */
+:is(.ag-road-sign,.ag-way) [data-side="NE"] {rotate:45deg;}
+:is(.ag-road-sign,.ag-way) [data-side="SE"] {rotate:135deg;}
+:is(.ag-road-sign,.ag-way) [data-side="SW"] {rotate:-135deg;}
+:is(.ag-road-sign,.ag-way) [data-side="NW"] {rotate:-45deg;}
 .ag-road-faces {display:flex;flex-wrap:wrap;gap:4px 3px;min-width:0;flex:1;padding:2px;}
 .ag-road-animal {display:inline-flex;align-items:center;gap:3px;font-size:12px;white-space:nowrap;}
 .ag-brief-details summary {padding:10px 4px;cursor:pointer;color:#5e422e;}
 .ag-tag {flex:none;padding:0 4px;border:1px solid #876133;border-radius:3px 7px;background:var(--gold);font-size:11px;}
 .ag-tag.busy {border-color:#d9a28f;background:#f9ddd2;color:#7a3424;}
 .ag-tag.lvl {border-color:#7d6a45;background:#efe3c8;color:#4a3a22;}
+.ag-tag.moved {border-color:#6c9a3c;background:#dff3c4;color:#2c4a12;}
 /* An animal's face; a ring in its colour tier's tint, a gold dot when it is new this chapter. */
 .ag-face {position:relative;width:23px;height:23px;padding:2px;border-radius:50%;background:#f6e2b7;}
 .ag-face.tiered {box-shadow:0 0 0 2px var(--tier);}
@@ -1110,6 +1139,9 @@ html, body {
   .ag-band.ag-hint-open .ag-wave-row {flex:0 1 auto;min-height:0;}
   #ui .ag-band.ag-hint-open .ag-context {flex:0 1 auto;min-height:0;overflow-y:auto;touch-action:pan-y;align-content:start;}
   .ag-band.ag-hint-open.ag-tray-up {max-height:calc(100dvh - var(--band-top) - var(--safe-b) - var(--sheet-h,180px) - 85px);}
+  /* 3.4.0: the collapsed panel keeps to two lines: the folded roads wait behind "+N"; a tap lists every road. */
+  .ag-context:not([aria-expanded="true"]) .ag-way.ag-folded {display:none;}
+  .ag-context:not([aria-expanded="true"]) .ag-way-more {display:inline-flex;align-items:center;padding:0 4px;border-radius:7px;background:#fff3d633;font-size:12px;line-height:17px;}
 }
 /* 3.2.2: on a 320 px phone the panel's line is 174 px: a stage's modifier ("다음 · 떼거리 웨이브" and its icon, 150 px) leaves the chips less than the 40 px
    they need, so they would start a line of their own under the label (17 px more on a screen that has 68 px for the whole panel). They give way
@@ -1373,6 +1405,12 @@ html, body {
 
 
 .ag-swap-hint { margin: 4px 3px; font-size: 12px; }
+/* 3.4.0 쉬는 초소: a tower whose site reaches no open road (a leaf-green chip by its name; its sale pays every acorn back), and the build sheet's note
+   on a site that rests in some layouts. A tower with every star a save holds wears 최고 on its badge. */
+.ag-idle-chip {padding:0 6px;border-radius:8px;border:1.5px solid var(--ink);background:var(--forest-move);color:#20380c;font-size:13px;line-height:1.3;}
+#ui .ag-sell.full {background:#c4e79c;}
+.ag-site-note {margin:4px 3px;font-size:12px;color:#3d5a22;}
+.ag-starup-badge.top {background:#e0a335;color:#2a1a08;}
 
 .ag-field-tag.planned b { padding: 1px 4px; font-size: 10px; color: #f5f2e3; background: #545749e8; border: 1px dashed #d4d1bd; border-radius: 3px; }
 

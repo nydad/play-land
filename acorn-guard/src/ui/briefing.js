@@ -5,6 +5,7 @@ import {HIGH_GROUND,RALLY,SKILL_CHAPTER} from '../data/constants.js';
 import {ENEMIES,PLATED,TIERS,TRANSFORMS,platedShare,tierOf,tierName,withTransform} from '../data/enemies.js';
 import {MAP} from '../data/map.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
+import {CLEARINGS,FOREST,LOGICAL,SITE_BASE} from '../data/endless-forest.js';
 import {BOSS_GIMMICK,ENEMY_COUNTERS,SKILL_BRIEF,SURPRISE} from '../data/text.js';
 import {AFFIX,AFFIXES,AMBUSH,SURPRISE_FROM,TWIST,WANTED,omenOfStage,twistOfStage} from '../data/omens.js';
 import {TOWERS} from '../data/towers.js';
@@ -19,17 +20,13 @@ import {routes,mergeAt,nearestOnRoute} from '../sim/world.js';
 // and lanes that move follow the data.
 // A road is named after the side of the barn its burrow is on. The default camera looks north, so N is
 // the top of the screen: a road chip's arrow points to where its animals come from (↑북 →동 ←서 ↓남).
-const SHORT=Object.fromEntries(Object.entries(ROAD_SIDES).map(([id,name])=>[id,name[0]]));
-const ORDER=Object.keys(ROAD_SIDES);
-const lane=id=>MAP.paths.find(p=>p.id===id);
-// A lane other than the four roads is named after the side of the barn it starts on.
-function sideOf(id) {
-  if(ROAD_SIDES[id]) return id;
-  const p=lane(id);
-  if(!p) return '';
-  const dx=p.points[0][0]-MAP.barn.x,dz=p.points[0][1]-MAP.barn.z;
-  return Math.abs(dx)>Math.abs(dz) ? (dx>0?'E':'W') : dz>0?'S':'N';
-}
+// 3.4.0 자라는 끝없는 숲: the endless forest's four new roads are named after the landmark by their clearing and point to their corner
+// (↗솔 ↙꽃 ↖풍 ↘버). ORDER and SHORT are the eight logical roads only (data/endless-forest.js LOGICAL): a burrow site of a road (Nx, NEb, ...)
+// is named, sorted and pointed as its road (SITE_BASE), so a burrow that moved is still "북쪽 길" everywhere it is written.
+const ORDER=LOGICAL.map(r=>r.id);
+const SHORT=Object.fromEntries(ORDER.map(id=>[id,ROAD_SIDES[id][0]]));
+// The logical road of a lane: itself, the road whose burrow site it is, or '' for a lane of no road (a test forest's; shown by its id).
+const sideOf=id=>SHORT[id] ? id : SITE_BASE[id] ?? '';
 // v2.1: every lane is a road on the ground; flyers follow the roads above the walkers. A line never breaks inside
 // its name ('남쪽 길' with a no-break space: the briefing's boss line left '길' alone on a 320 px phone).
 export function road(id) {
@@ -37,13 +34,13 @@ export function road(id) {
   return {id,side,short:SHORT[side] ?? id,name:(side ? ROAD_SIDES[side] : id)+'\u00a0길'};
 }
 function rank(id) {
-  const i=ORDER.indexOf(id);
-  return i>=0 ? i : ORDER.length+Math.max(0,MAP.paths.findIndex(p=>p.id===id));
+  const i=ORDER.indexOf(sideOf(id));
+  return i>=0 ? i : ORDER.length;
 }
 export const byRoad=(a,b)=>rank(a)-rank(b);
 const inOrder=rows=>rows.sort((a,b)=>byRoad(a.id,b.id));
 // "북쪽·동쪽" for some roads, in compass order.
-export const roadNames=ids=>[...new Set(ids)].sort(byRoad).map(id=>{const side=sideOf(id);return side ? ROAD_SIDES[side] : id;}).join('·');
+export const roadNames=ids=>[...new Set([...ids].sort(byRoad).map(id=>{const side=sideOf(id);return side ? ROAD_SIDES[side] : id;}))].join('·');
 // TIERS[].tint as a CSS colour, for the ring that marks a tiered animal.
 export const tierColor=tier=>'#'+TIERS[tier].tint.toString(16).padStart(6,'0');
 // ENEMIES[].counter reads "what fails · what works" for an animal that shrugs a tower off.
@@ -220,12 +217,21 @@ export function surpriseLines(chapter) {
   return [{icon:affix.icon,text:affix.text({names:AFFIX.order.map(id=>AFFIXES[id].name).join(' · ')})},
     {icon:ambush.icon,text:ambush.text(AMBUSH)},{icon:wanted.icon,text:wanted.text(WANTED)}];
 }
+// 3.4.0 자라는 끝없는 숲 (the owner: "끝없는 숲모드에서 맵 모양이 바뀌었으면해 길도 늘어나고"): the endless briefing says once how the forest
+// grows, from the data (the clearings' waves, the move period), and the forecast says that the first wave down a new road brings only its scouts
+// (sim/forest.js forestGroups: a road that opens that wave takes no file, only its escort pair).
+export const FOREST_LINE='끝없는 숲은 자라요: '+CLEARINGS.map(c=>c.from).join('·')+'웨이브에 새 길이 열리고, '+FOREST.period+'웨이브마다 굴이 옮겨 가요.';
+export const SCOUT_TIP='새 길에서는 정찰대만 먼저 와요';
 // Endless has no wave table: the roads of the next wave come from the sim's preview.
 export function endlessBrief(s) {
   const roads=new Map(),ids=[];
+  // 3.4.0: the next wave is the forest's change (w.forestNext, `in` 0): the road it opens says 열려요 and its first wave brings only scouts; a
+  // burrow it moves says 이사.
+  const change=s.wave?.forestNext?.in===0 ? s.wave.forestNext : null, dug=id=>!!change?.to.includes(id);
   for(const row of s.wave?.preview || []) {
     let r=roads.get(row.pathId);
-    if(!r) roads.set(row.pathId,r={...road(row.pathId),level:burrowLevel(row.pathId,s.chapter),isNew:false,busiest:false,animals:[]});
+    if(!r) roads.set(row.pathId,r={...road(row.pathId),level:burrowLevel(row.pathId,s.chapter),isNew:change?.kind==='open' && dug(row.pathId),
+      moved:change?.kind==='move' && dug(row.pathId),busiest:false,animals:[]});
     for(const id of row.enemies || []) {
       if(!ENEMIES[id] || r.animals.some(a=>a.id===id)) continue;
       r.animals.push({id,name:tierName(id,s.chapter),isNew:false,tier:tierOf(id,s.chapter)});
@@ -233,5 +239,6 @@ export function endlessBrief(s) {
     }
   }
   const animals=ids.map(id=>({id,name:tierName(id,s.chapter),...matchup(id,s.unlocked)}));
-  return {roads:inOrder([...roads.values()]),animals,tiers:tiersOf(ids,s.chapter),boss:null,finales:[],returning:[],hills:[],skills:[],merges:[]};
+  return {roads:inOrder([...roads.values()]),animals,tiers:tiersOf(ids,s.chapter),boss:null,finales:[],returning:[],hills:[],skills:[],merges:[],
+    forestLine:FOREST_LINE,scoutLine:change?.kind==='open' ? SCOUT_TIP : ''};
 }

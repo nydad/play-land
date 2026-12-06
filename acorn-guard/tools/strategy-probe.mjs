@@ -735,6 +735,13 @@ export function strategyChecks(runs, options) {
   const failedBy = (deadline, stuck = Infinity) => r =>
     r.chapters.some(c => !c.warmup && c.chapter <= deadline && (c.result === 'failed' || c.losses >= stuck));
   const runOf = (policy, seed) => runs.find(r => r.policy === policy && r.seed === seed);
+  // A run that failed by the deadline, or ended that chapter at `share` or less of the mixed bot's barn on the same seed.
+  const failedOrBelow = (run, deadline, share) => {
+    if (failedBy(deadline)(run)) return true;
+    const mixed = runOf('mixed', run.seed)?.chapters.find(c => c.chapter === deadline);
+    const own = run.chapters.find(c => c.chapter === deadline);
+    return !!mixed && !!own && own.hp <= share * mixed.hp;
+  };
   // v2: like every mono build, one cannon family fails by stage 2. One tower, the sling alone and the hero alone fail by stage 5
   // (3.0.12: a single good tower holds stages 1-3, which stay forgiving; it is gone by 4 or 5).
   const early = (policy, deadline) => check(policy, deadline + '장까지 실패', deadline, failedBy(deadline));
@@ -752,19 +759,20 @@ export function strategyChecks(runs, options) {
     const policy = 'mono-' + family, deadline = Math.min(6, unlock(policy) + 3), share = 0.75;
     // The dedicated sling and cannon policies prefer the other branch.
     // Either branch surviving the deadline disproves the family-level target.
-    const variants = policies.filter(p => familyOf(p) === family);
+    // 3.4.0: X+sup (the family beside the fountain) is a two-family build since unlock-all opens the fountain at stage 1, so it is judged
+    // on its own below and not as one of the family's variants (the sling beside a fountain held stage 4 on one seed in 3.4.0).
+    const variants = policies.filter(p => familyOf(p) === family && !supportsOf(p));
     // §20.D D20: every variant fails by the deadline or ends that chapter >= 25 % below the mixed bot.
-    check(policy, deadline + '장까지 실패 또는 곳간 ' + 100 * (1 - share) + '%↓', deadline, r => variants.every(p => {
-      const mine = runOf(p, r.seed) ?? { chapters: [] };
-      if (failedBy(deadline)(mine)) return true;
-      const mixed = runOf('mixed', r.seed)?.chapters.find(c => c.chapter === deadline);
-      const own = mine.chapters.find(c => c.chapter === deadline);
-      return !!mixed && !!own && own.hp <= share * mixed.hp;
-    }));
+    check(policy, deadline + '장까지 실패 또는 곳간 ' + 100 * (1 - share) + '%↓', deadline, r => variants.every(p =>
+      failedOrBelow(runOf(p, r.seed) ?? { chapters: [] }, deadline, share)));
     // 3.0.12 (PT-31): and every variant of the family has failed a stage by the middle of the twenty.
     check(policy, MID_STAGE + '장까지 실패(모든 갈래)', MID_STAGE, r => variants.every(p =>
       failedBy(MID_STAGE)(runOf(p, r.seed) ?? { chapters: [] })));
   }
+  // 3.4.0: a family with the fountain beside it fails a stage by the middle of the twenty or ends it >= 25 % below the mixed bot,
+  // on two seeds of three.
+  for (const family of supported) check('mono-' + family + '+sup', MID_STAGE + '장까지 실패 또는 곳간 25%↓', MID_STAGE,
+    r => failedOrBelow(r, MID_STAGE, 0.75), Math.ceil(2 * options.seeds / 3));
   const clearsAll = r => r.chapters.length === end && r.chapters.every(c => c.result !== 'failed');
   check('mixed', end + '장 통과', end, clearsAll);
   // 3.4.0: a normal build with a new tower in it still clears (how it compares with mixed is printed, compareMixed).

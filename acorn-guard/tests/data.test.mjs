@@ -584,13 +584,17 @@ const VISITING_319=[1,1.8,28,48,1.4,67.6,6.76,46,6.785,163,24.48,11.76,309.7,38.
 const finaleLeaders=stage=>WAVES[stage-1].at(-1).groups.filter(g=>ENEMIES[g.enemy].boss);
 const leaderHp=(tuning,stage,g)=>ENEMIES[g.enemy].hp*roadFactor[g.path]*bossScale(tuning,stage,true,g.enemy);
 const KEPT_SEATS=[5,7,11,12];
+// 3.4.0 luck compensation (late.js LIFT comment): `finale` and `visiting` carry a per-stage factor over the 3.3.0 lifts below (the ones inside 3.1.9's
+// totals), so a leader is half of 3.1.9 times that factor and leaderHp stays the owner's half.
+const LIFT_330={finale:{1:0.84375},visiting:{4:1.2,6:1.3,13:1.15,16:1.6,19:1.4}};
+const luckLift=(key,stage)=>(LIFT[key][stage]??1)/(LIFT_330[key][stage]??1);
 test('every leader has half the health it had in 3.1.9, finale and visiting, and a finale\'s leaders are levelled to 20-60% each',()=>{
   assert.equal(LIFT.leaderHp,0.5);
   for (let stage=1;stage<=STORY_STAGES;stage++) {
     const leaders=finaleLeaders(stage), hp=leaders.map(g=>leaderHp(TUNING,stage,g)), total=hp.reduce((a,b)=>a+b,0);
     // The finale's leaders are half of 3.1.9's in all (the slot factors are rounded to three digits), the visiting ones exactly half.
-    assert.ok(Math.abs(total/FINALE_319[stage-1]-0.5)<0.005,'stage '+stage+' finale total '+total+' against '+FINALE_319[stage-1]);
-    assert.ok(Math.abs(TUNING.returnBossHp[stage-1]/VISITING_319[stage-1]-0.5)<0.01,'stage '+stage+' visiting leader');
+    assert.ok(Math.abs(total/(FINALE_319[stage-1]*luckLift('finale',stage))-0.5)<0.005,'stage '+stage+' finale total '+total+' against '+FINALE_319[stage-1]);
+    assert.ok(Math.abs(TUNING.returnBossHp[stage-1]/(VISITING_319[stage-1]*luckLift('visiting',stage))-0.5)<0.01,'stage '+stage+' visiting leader');
     // The 3.2.0 balance pass kept the 3.1.9 seats (at half health) of stages 5, 7, 11 and 12: levelled, their boar, fox and hedgehog king
     // lived long enough to lose the good bot those stages.
     if (leaders.length<2 || KEPT_SEATS.includes(stage)) continue;
@@ -617,7 +621,9 @@ test('a leader whose pace entry is 1 walks LEADER_PACE faster: 1.15 in stages 1-
     });
     // A visiting leader: the stage's entry (3.1.8's literal, from 9 the wave set's times the stage's visitPace) when it is not 1, else the default.
     const entry=TUNING.returnBossSpeed[stage-1], literal=[1,1,1,2.75,1,4.2,1,1.9];
-    if (stage<=AUTHORED_STAGES) assert.equal(entry,literal[stage-1]!==1 ? literal[stage-1] : quicker,'stage '+stage+' visiting pace');
+    // 3.4.0: each stage's literal is multiplied by its visitPace (luck compensation); only a product of exactly 1 takes the default.
+    const own=literal[stage-1]*(LIFT.visitPace[stage]??1);
+    if (stage<=AUTHORED_STAGES) assert.ok(Math.abs(entry-(own!==1 ? own : quicker))<1e-3,'stage '+stage+' visiting pace '+entry);
     else if (entry<=quicker) assert.equal(entry,quicker,'stage '+stage+' visiting pace');
     assert.ok(entry>=1,'stage '+stage+' visiting leaders are never slower');
   }
@@ -643,7 +649,8 @@ test('the layout validators price leaders at LAYOUT: a live-only leader lift mov
     }
   }
   // The animals' lift is a uniform factor per stage, so a wave with no leader keeps its front share to a thousandth whether the lift counts or not
-  // (the story health cap on the mice and ants is the only thing that could move it).
+  // (the story health cap on the mice and ants is the only thing that could move it: with 3.4.0's stage-3 animals at 1.26 it moves waves 1 and 3
+  // of stage 3 by 0.4%, the rest stay under 0.15%).
   let worst=0;
   for (const [stage,list] of WAVES.entries()) {
     if (stage===0) continue;
@@ -656,7 +663,7 @@ test('the layout validators price leaders at LAYOUT: a live-only leader lift mov
       worst=Math.max(worst,Math.abs(share(layoutWave(TUNING))-share({...layoutWave(TUNING),chapterHpMul:TUNING.chapterHpMul})));
     }
   }
-  assert.ok(worst<0.002,'a non-boss wave\'s front share moved by '+worst);
+  assert.ok(worst<0.005,'a non-boss wave\'s front share moved by '+worst);
   // layoutLeaders alone leaves the animals as they are (the pressure rule's pricing).
   assert.equal(layoutLeaders(lifted).chapterHpMul,lifted.chapterHpMul);
   assert.equal(layoutLeaders(lifted).bossHpMul,LAYOUT.bossHpMul);

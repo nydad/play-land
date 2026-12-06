@@ -513,14 +513,15 @@ const triangles = root => { let n = 0; root.traverse(o => { if (o.isMesh) n += (
 const finite = root => { let ok = true; root.traverse(o => { for (const v of [o.position, o.rotation, o.scale]) if (![v.x, v.y, v.z].every(Number.isFinite)) ok = false; }); return ok; };
 
 test('3.4.0 both new families build at every level and branch with their moving parts, inside the phone triangle budget', () => {
+  const slingTriangles = triangles(makeTower('sling', 5, 'B').root);
   for (const type of NEW_FAMILIES) for (const { level, branch } of variants34(type)) {
     const name = type + ' ' + level + (branch ?? ''), tower = makeTower(type, level, branch), { root, parts } = tower;
     assert.ok(parts.head && root.getObjectByName('recoil') && root.getObjectByName('muzzle'), name + ' aims and has a muzzle');
     let meshes = 0, materials = new Set();
     root.traverse(o => { if (o.isMesh) { meshes++; materials.add(o.material); } });
     assert.ok(meshes <= 6 && materials.size <= 2, name + ' stays a few draw calls: ' + meshes + ' meshes');
-    // sling 5B, the busiest of the old towers, is about 8k; the new ones sit under the same line.
-    assert.ok(triangles(root) < 9000, name + ' triangles ' + triangles(root));
+    // Under sling 5B, the busiest of the old towers (about 8k triangles); a dandelion may go 5% over it.
+    assert.ok(triangles(root) <= slingTriangles * (type === 'dandelion' ? 1.05 : 1), name + ' triangles ' + triangles(root));
     const id = branch ? TOWERS[type].branches[branch].id : null;
     if (type === 'dandelion') {
       assert.ok(parts.stem && parts.globe, name + ' has the stem that nods and a seed globe');

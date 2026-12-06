@@ -150,7 +150,11 @@ test('the built waves carry the guards: four on a level-3 and level-4 finale, no
     assert.ok(guards.every(g=>!ENEMIES[g.enemy].boss));
   });
   // Stages 1-8 have no guard, whatever their burrows grew to.
-  for (let stage=1;stage<=AUTHORED_STAGES;stage++) for (const wave of WAVES[stage-1]) assert.ok(wave.groups.every(g=>!g.guard && !g.pace));
+  for (let stage=1;stage<=AUTHORED_STAGES;stage++) for (const wave of WAVES[stage-1]) {
+    assert.ok(wave.groups.every(g=>!g.guard && !g.pace));
+    // and one ground and one air escort a grown mouth (N from stage 5, E 6, W 7, S 8)
+    assert.equal(wave.groups.filter(g=>g.escort).length,2*Math.max(0,stage-4),'escorts in stage '+stage);
+  }
 });
 
 // A one-wave forest whose finale is just the stage's burrow groups, played on the production map.

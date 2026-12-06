@@ -298,7 +298,7 @@ test('the bot takes a keystone only when it is about one of its two most investe
 test('hero evolutions at Lv25 and Lv29 are a pure function of the level, with no hero damage above Lv20',()=>{
   assert.deepEqual([...HERO.evolveAt],[5,10,15,20,25,29]);
   assert.equal(HERO.damageCap,20);
-  assert.deepEqual([24,25,28,29,30].map(stageFor),[4,5,5,6,6]);
+  assert.deepEqual([1,4,5,9,10,14,15,19,20,24,25,28,29,30,99].map(stageFor),[0,0,1,1,2,2,3,3,4,4,5,5,6,6,6]);
   const context=(level,chapter=3)=>({data:{TUNING},s:{chapter,difficulty:'normal',hero:{level},wave:{latest:15}},mods:{heroStat:{}}});
   const damage=level=>heroDamage(context(level));
   assert.equal(damage(29),damage(20)); assert.equal(damage(1000),damage(20)); assert.ok(damage(20)>damage(19));

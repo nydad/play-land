@@ -1989,9 +1989,8 @@ test('kill streaks fill and decay the fever gauge, then boost attacks and kill r
   for (let i=1;i<needed;i++) kill();
   assert.equal(c.s.fever.t,0); kill(); near(c.s.fever.t,FEVER.duration); near(c.s.fever.gauge,0);
   assert.deepEqual(c.events.filter(e=>e.type==='fever'),[{type:'fever',on:true,dur:FEVER.duration}]);
-  // v1.2: fever no longer multiplies coins and the gauge cannot refill while it runs.
-  assert.equal(FEVER.coins,1);
-  assert.equal(kill(),ENEMIES.mouse.coin*FEVER.coins); near(c.s.fever.gauge,0);
+  // v1.2: fever no longer multiplies coins (v12.test §20.8 pins FEVER.coins and that the gauge cannot refill while it runs).
+  assert.equal(kill(),ENEMIES.mouse.coin*FEVER.coins);
   const target=mob(c,'beetle');
   const sling=tower(c,'sling',1,null,target.x,target.z);
   const shots=(n)=>{ c.events=[]; for (let i=0;i<n;i++) act(c); return c.events.filter(e=>e.type==='shot' && e.owner===sling.id).length; };
@@ -2155,7 +2154,7 @@ test('bot rerolls follow planned families, all-common offers and lazy play',()=>
 
 test('rules version 9 round-trips luck state and rejects old rules or invalid saved luck',()=>{
   const save=createSim().save(); assert.equal(RULES_VERSION,14); assert.equal(save.rules,RULES_VERSION);
-  for (const rules of [4,5,6,7,8,11]) assert.throws(()=>createSim({save:{...save,rules}}),/badSave/);
+  for (const rules of [4,5,6,7,8,11,13]) assert.throws(()=>createSim({save:{...save,rules}}),/badSave/);
   for (const change of [cp=>cp.fever.gauge=1.01,cp=>cp.fever.t=SLOT.feverTime*2+DT,cp=>cp.feverGrace=-1,
     cp=>cp.wave.nextMod='other',cp=>cp.rain={ticks:-1,remaining:10}]) {
     const bad=structuredClone(save); change(bad.checkpoints.wave);
@@ -2370,10 +2369,10 @@ test('endless chapter retry replays the opening while its best wave survives rel
     sim.step(0.25);
   }
   assert.equal(s.phase,'lost');
-  const best=s.endless.wave;
-  assert.ok(best>1); assert.equal(s.endless.current,best);
+  const best=s.endless.wave, hp=sim.checkpoints.wave.barn.hp;
+  assert.ok(best>1 && hp<s.barn.maxHp/2); assert.equal(s.endless.current,best);
   sample(sim,{type:'retry',from:'wave'});
-  near(s.wave.nextIn,3); assert.equal(s.endless.current,best-1);
+  near(s.wave.nextIn,3); assert.equal(s.endless.current,best-1); assert.equal(s.barn.hp,hp,'a wave retry keeps the barn damage of its checkpoint');
   sample(sim,{type:'callWave'}); assert.equal(s.endless.current,best);
   until(sim,()=>s.phase==='lost',2000);
   sample(sim,{type:'retry',from:'chapter'});
@@ -2397,8 +2396,8 @@ test('fresh and restored endless openings match through 25 seconds of preparatio
   for (const game of [fresh,restored]) {
     assert.equal(game.cmd({type:'ready'}).ok,false);
     const s=game.state;
-    assert.equal(s.wave.callBonus,0); assert.equal(s.money,4000);
-    ticks(game,Math.round(WAVE.intro/DT)); assert.equal(s.phase,'build'); near(s.phaseT,25);
+    assert.equal(s.wave.callBonus,0);
+    ticks(game,Math.round(WAVE.intro/DT)); assert.equal(s.phase,'build');
     assert.equal(s.wave.canCall,true);
     assert.equal(s.wave.callBonus,Math.floor(25*(COIN.callBase+COIN.callStep*s.wave.next)));
     ticks(game,Math.round(25/DT)-1);

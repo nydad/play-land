@@ -4,10 +4,8 @@ import { readFileSync } from 'node:fs';
 import { Bone, SkinnedMesh } from 'three';
 import { makeHero } from '../src/art/index.js';
 import { CHAPTERS } from '../src/data/chapters.js';
-import { HERO } from '../src/data/constants.js';
 import { snowing } from '../src/view/weather.js';
 import { isFinal } from '../src/data/late.js';
-import { stageFor } from '../src/sim/perks.js';
 import { evolveNotice, HERO_LOOKS } from '../src/ui/hero-looks.js';
 
 // 3.1.3 hero looks (docs/CONTENT-3.2.md section 2): the hero is one skinned mesh on one material, so the looks are parts on
@@ -210,9 +208,6 @@ test('the view picks the look from the hero stage, the weather and the stage num
   assert.equal(snowing({mode:'endless',chapter:1}),true);
   assert.equal(isFinal(20),true);
   assert.equal(isFinal(19),false);
-  // The hero stage is the sim's own pure function of the level: 1 / 5 / 10 / 15 / 20 / 25 / 29 (3.2.0 added the last two).
-  assert.deepEqual([1,4,5,9,10,14,15,19,20,24,25,28,29,30,99].map(stageFor),[0,0,1,1,2,2,3,3,4,4,5,5,6,6,6]);
-  assert.deepEqual(HERO.evolveAt,[5,10,15,20,25,29]);
   const source=readFileSync(new URL('../src/view/village.js',import.meta.url),'utf8');
   assert.match(source,/p\.heroStage = h\.stage \?\? 0/);
   assert.match(source,/p\.winter = snowing\(s\)/);

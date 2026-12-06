@@ -232,6 +232,7 @@ test('an unaffordable branch tap previews the card and shortfall, then U buys th
   cmd('build',{family:'cannon'});cmd('upgrade');cmd('upgrade');
   const tower=s.towers[0], due=sim.towerInfo(tower.id).due;
   s.money=due-13;
+  assert.deepEqual(sim.cmd({type:'branch',plotId:plot.id,branch:'B'}),{ok:false,reason:'money'},'the sim refuses an unaffordable branch');
   const root=new Element('section'),messages=[],previews=[];
   const tray=makeTray(root,()=>s,command=>sim.cmd(command),(...args)=>previews.push(args),msg=>messages.push(msg));
   tray.refresh(s,sim);

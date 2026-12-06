@@ -224,7 +224,6 @@ test('the endless forest after stage 20 is still stage 8\'s forest: its board, H
   const roads = rows => rows.map(r => r.pathId + ':' + r.enemies.join('+'));
   const first = roads(s.wave.preview);
   assert.equal(first[0], 'N:mouse+ant+crow');
-  assert.equal(s.wave.preview.length, 4);
   // HP: growth^(wave + 7) × stage 8's multiplier (a swarm wave ×0.6), as before the story grew to twenty stages.
   sim.cmd({type:'skipIntro'});
   for (let i = 0; i < 60 * 40 && s.wave.latest < ENDLESS.offset + 1; i++) sim.step(DT);

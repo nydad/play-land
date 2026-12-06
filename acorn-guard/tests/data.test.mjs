@@ -42,6 +42,7 @@ test('story animals leave their burrows and the hero starts beside the recommend
   assert.ok(opening.every(g=>g.enemy==='mouse' && g.path==='N') && opening.some(g=>g.delay===0));
   // The plot with the most Lv1 lane coverage (range + body) is the first recommendation.
   const lane=routes(MAP).get('N'), first=openingPlot();
+  assert.equal(first.id,'N3');
   const reach=family=>TOWERS[family].levels[0].range+0.5;
   for (const p of MAP.plots.filter(p=>p.chapter===1)) for (const family of ['sling','cannon'])
     assert.ok(coverage(lane,p.x,p.z,reach(family))<=Math.max(...['sling','cannon'].map(f=>coverage(lane,first.x,first.z,reach(f))))+1e-9,p.id);

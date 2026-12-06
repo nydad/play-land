@@ -134,17 +134,12 @@ test('a run that uses the command replays identically, and differs from the run 
   assert.notEqual(digest(a),digest(waiting));
 });
 
-test('the bot never asks: its run is the same with and without the command in the table',()=>{
-  // The bot's own run (it takes cards at quiet phases only) must not move: two bots on one seed agree to the last animal.
-  const playBot=()=>{
-    const sim=practiceSim(8,{seed:3}), bot=createBot(sim,{skill:'normal'});
-    let asked=0; const cmd=sim.cmd.bind(sim); sim.cmd=c=>{ if (c.type==='openPerks') asked++; return cmd(c); };
-    for (let i=0;i<60*60;i++) { bot.tick(DT); sim.step(DT); }
-    return [digest(sim),asked];
-  };
-  const [x,asked]=playBot(), [y]=playBot();
+test('the bot never asks: it sends no openPerks in a minute of stage 8',()=>{
+  // The bot takes its cards at quiet phases only. (A bot run replaying identically is sim.test's 'identical bot inputs, simulation seeds and commands replay identical state and events'.)
+  const sim=practiceSim(8,{seed:3}), bot=createBot(sim,{skill:'normal'});
+  let asked=0; const cmd=sim.cmd.bind(sim); sim.cmd=c=>{ if (c.type==='openPerks') asked++; return cmd(c); };
+  for (let i=0;i<60*60;i++) { bot.tick(DT); sim.step(DT); }
   assert.equal(asked,0);
-  assert.equal(x,y);
 });
 
 test('the offer opened mid-wave is remembered: a reload keeps the same hand, the pick, the card and the acorns of a card that pays',()=>{

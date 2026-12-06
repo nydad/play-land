@@ -114,6 +114,9 @@ function rehearse(c,stage,skill) {
           if (own.keystone) return keystoneFits(s.towers,own) ? 6 : -1;
           if (effect.kind==='special' || effect.kind==='multi') return 3;
           if (effect.kind!=='towerStat') return 0;
+          // 3.4.0 balance: with every family open from stage 1, a card for a family the board does not own is a dead pick; it ranks below
+          // the economy and hero cards (0) instead of above them.
+          if (effect.family!=='all' && !s.towers.some(t=>t.type===effect.family)) return -1;
           return effect.family==='all' ? 5 : 1+2*s.towers.filter(t=>t.type===effect.family).length/Math.max(1,s.towers.length);
         };
         const index=skill!=='lazy' ? cards.reduce((best,x,i)=>priority(x)>priority(cards[best]) ? i : best,0) : 0;

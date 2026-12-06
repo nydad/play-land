@@ -496,7 +496,9 @@ test('a grown mouth releases the forecast ground and air counts at their configu
   for (let i=0;i<ticksFor(12);i++) {
     sim.step(DT);
     for (const ev of sim.drainEvents()) if (ev.type==='spawn' && ev.origin==='scheduled') {
-      hp[ev.enemy].push(sim.state.enemies.find(e=>e.id===ev.id).maxHp);
+      // A champion roll may crown one of them (the rolls follow the practice board's RNG, which 3.4.0's lucky stars move): count its HP
+      // without the crown's WAVE.eliteHp.
+      hp[ev.enemy].push(sim.state.enemies.find(e=>e.id===ev.id).maxHp/(ev.elite ? WAVE.eliteHp : 1));
     }
   }
   for (const g of escorts) {

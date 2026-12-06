@@ -117,6 +117,10 @@ test('a debt larger than a wave carries across waves, and a save in the middle o
   const second=load(mid);
   assert.equal(second.owed,cp.prepaidIncome-cp.income);
   assert.equal(second.state.money,cp.money);
+  // The minute of repayment may end on a card offer (3.4.0: the lucky stars draw on every bought star, so the run's rolls moved); the
+  // reloaded run takes the first card, as a player would, and plays on.
+  const offer=second.state.perks.offer;
+  if (offer) assert.equal(second.cmd({type:'pickPerk',offerId:offer.id,index:0}).ok,true);
   assert.ok(play(second).length>0);
 });
 

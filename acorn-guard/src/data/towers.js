@@ -101,7 +101,11 @@ export const TOWERS = {
       [water(1, 12, 0.4, 5.6, { freezeEvery: 4, freezeDur: 0.8 }), water(1, 22.5, 0.45, 6.0, { freezeEvery: 3, freezeDur: 1.0 })],
       { strong: ['fast', 'swarm'] }),
     branch('jet', '물대포', '곳간 앞에서 밀어낼 때 · 뒤로 밀어 적을 뭉치게 해요(대포가 한꺼번에 맞혀요)',
-      [water(1, 14, 0, 6, { knock: 1.6, pierce: 1 }), water(1.2, 32, 0.3, 6.5, { knock: 2.4, pierce: 3 })],
+      // 3.4.1 economy audit: Lv4 had no slow (Lv3 40%, Lv5 30%), so its 403 acorns left the partner worse off than a Lv3 fountain
+      // (storm Lv5 on hedgehogs x1.07 against x2.36). With 30% the partner gains more than before in 11 of 15 duel pairs (cannon Lv3 on
+      // beetles x2.42 -> x2.92, storm Lv5 on hedgehogs x1.36); pierce 2 was tried too and dropped: it made a cannon on the ant swarm worse
+      // than alone and moved the 추천 ribbon to jet on stage 4's storm site, where freeze gives the storm x2.26 against jet's x1.39.
+      [water(1, 14, 0.3, 6, { knock: 1.6, pierce: 1 }), water(1.2, 32, 0.3, 6.5, { knock: 2.4, pierce: 3 })],
       { weak: ['tank', 'flying'] })),
   hive: family('hive', '꿀벌집', '독이 쌓이면 갑옷이 약해져요 · 하늘도 쫓아요', 1, 175, true, 'poison',
     roles('attack', ['armored'], ['swarm']),
@@ -185,7 +189,10 @@ export const TOWERS = {
       [puff(80, 0.8, 6.5, 2.1, FLYERS(2)), puff(124, 0.85, 7, 2.3, FLYERS(2))],
       { strong: ['flying', 'swarm'], weak: ['armored', 'tank'] }),
     branch('seednet', '홀씨 그물', '날개에 홀씨가 붙어 땅에 떨어져요 · 떨어진 새는 대포·번개·분수·덫도 맞혀요',
-      [puff(84, 0.8, 6.5, 1.5, { ...FLYERS(1.4), ground: 1.5 }), puff(128, 0.85, 7, 1.6, { ...FLYERS(1.4), ground: 2 })],
+      // 3.4.1 economy audit: Lv5 reached 7 (Lv4 6.5). Birds land about 4 m past the net's reach, so the extra 0.6 m of road dropped them
+      // beyond the partner it grounds them for: storm Lv5 beside a net 4 m upstream fell on bats 931 -> 429 DPS for the 840 acorns.
+      // With Lv4's reach the partner gains at Lv5 in 15 of 18 duel layouts (12 before) and the pair in 18 of 18; the net's own DPS still doubles.
+      [puff(84, 0.8, 6.5, 1.5, { ...FLYERS(1.4), ground: 1.5 }), puff(128, 0.85, 6.5, 1.6, { ...FLYERS(1.4), ground: 2 })],
       { strong: ['flying'], weak: ['armored', 'tank', 'swarm'] })),
   // 3.4.0: a support against leaders. It takes a leader's stun, burial or darkness in place of a tower beside it, falls
   // for `restraw` s, and its rattle marks the animals around it (the mark takes the max, it never stacks).

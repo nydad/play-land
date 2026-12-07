@@ -2,7 +2,7 @@ import { DAMAGE, DIFFICULTY, DT, FLIGHT, PERK_RULE, ROAR, STATUS, THREAT, WAVE }
 import { ENEMIES, TIERS, PLATED, tierOf, blurredAt } from '../data/enemies.js';
 import { omenArmor } from '../data/omens.js';
 import { TOWERS } from '../data/towers.js';
-import { enemyHp, leaderPace } from './enemies.js';
+import { enemyHp, leaderPace, wormCut } from './enemies.js';
 import { omenFx } from './omen.js';
 import { stat } from './perks.js';
 import { towerMemory } from './towers.js';
@@ -38,8 +38,9 @@ function traffic(c,index,mod,surge,champions) {
     const speed=a.speed*hop*tier.speed*(tuning.speedMul?.[stage-1]??WAVE.speedMul)*DIFFICULTY[c.s.difficulty].speed;
     const pace=a.boss?speed*leaderPace(c,g.enemy,index):Math.min(THREAT.maxSpeed,speed*(mod==='rush'?THREAT.modRushSpeed:1)*gale*roar);
     const digAt=g.enemy==='badger' ? digSpot(board,g.path).d : Infinity;
+    // 3.5.0 지렁이: the hit that cuts a whole one (sim/enemies.js wormCut, the plain worm of the wave priced).
     return {type:g.enemy,route,animal:a,flying:a.traits.includes('flying'),shadow:tier.trait==='shadow',
-      slots:[],speed:pace,digAt,breachAt:digAt<Infinity ? digAt/pace+a.ability.digTime : Infinity,
+      slots:[],speed:pace,digAt,breachAt:digAt<Infinity ? digAt/pace+a.ability.digTime : Infinity,cut:g.enemy==='worm' ? wormCut(c,index,0,mod) : Infinity,
       armor0:wear(a.armor),armor1:wear(a.armor+PLATED.armor),
       hp:enemyHp(c,g.enemy,g.path,index,false,mod,g.hpScale),eliteHp:enemyHp(c,g.enemy,g.path,index,true,mod,g.hpScale)};
   });
@@ -96,10 +97,23 @@ function passing(plot,reach,group) {
 }
 // 3.5.0 (sim/guests.js): does this model hold a 고라니 (a slow, a wetting pulse, a toss or a coil's stun, a freeze)?
 const holds=b=>!!(b.slow || b.wet || b.stun || b.freezeEvery);
-// A 고라니 is priced in full where it is held: the candidate itself holds it, or a built tower that holds reaches it. A 청개구리 is priced in full
-// where a built tower of another family than the candidate's reaches it (it wears the colour of the last family that hit it); elsewhere at their share.
+// A 고라니 is priced in full where it is held: the candidate itself holds it, or a built tower that holds reaches it. A 청개구리 wears the colour of the
+// last family that hit it, so the candidate lands in full on the share of the hits there that come from another family: 3.5.0 review, by the rates
+// of the built towers that reach it (the candidate's own family and the candidate itself against the others; a fast sling beside a slow cannon
+// mostly follows its own shots and lands at its share), not in full wherever any other family reaches it.
 const heldAt=(c,e,b)=>holds(b) || c.s.towers.some(t=>{ const base=towerMemory(c,t).base; return holds(base) && dist2(t,e)<=base.range**2; });
-const mixedAt=(c,e,family)=>c.s.towers.some(t=>t.type!==family && dist2(t,e)<=towerMemory(c,t).base.range**2);
+function mixedAt(c,e,plot,family,b) {
+  let own=b.rate, other=0;
+  for (const t of c.s.towers) {
+    if (t.plotId===plot.id) continue;
+    const base=towerMemory(c,t).base;
+    if (base.rate>0 && dist2(t,e)<=base.range**2) { if (t.type===family) own+=base.rate; else other+=base.rate; }
+  }
+  return other/(own+other);
+}
+// 3.5.0 review: what the guest terms above read of the board (expectedDps keys its rows by it when the wave holds a 고라니 or a 청개구리 file: a
+// build, a sale, an upgrade or a branch moves no c.revision).
+const boardSign=c=>c.s.towers.map(t=>t.id+':'+t.type+':'+t.level+(t.branch??'')+':'+t.stars+':'+t.range).join(',');
 function bodiesAt(c,files,t,plot,b,mode,secondaryReach,family) {
   const bodies=[];
   for (const g of files) {
@@ -122,7 +136,7 @@ function bodiesAt(c,files,t,plot,b,mode,secondaryReach,family) {
       Object.assign(e,{primary,hidden:burrow,blurred,type:g.type,elite,flying:g.flying || glide,size,hp,maxHp:hp,
         armor:slot.plated ? g.armor1 : g.armor0,distance,
         left:g.route.length-d,seconds:g.speed ? g.exit-g.enter : Infinity,speed:g.speed,age,group:g});
-      if (g.type==='waterDeer') e.held=heldAt(c,e,b); else if (g.type==='treeFrog') e.mixed=mixedAt(c,e,family);
+      if (g.type==='waterDeer') e.held=heldAt(c,e,b); else if (g.type==='treeFrog') e.mixed=mixedAt(c,e,plot,family,b);
       e.score=mode==='strong' ? -hp : mode==='close' ? distance : mode==='last' ? -e.left : e.left;
       bodies.push(e);
     }
@@ -139,14 +153,15 @@ function damage(c,b,e,amount,dot=false) {
   const roll=e.type==='hedgehog' && e.age>=rolling.interval && e.age%rolling.interval<rolling.duration;
   // v3.1.7: the hedgehog king keeps a curl every curlEvery s (from the first one at that age); only lightning goes through it.
   const curled=e.type==='hedgeking' && type!=='elec' && e.age>=rolling.curlEvery && e.age%rolling.curlEvery<rolling.curl;
-  // 3.5.0 the guests' share (sim/guests.js guardMul): a free 고라니 takes `guard`, a 청개구리 on a one-family stretch `take` (bodiesAt's flags).
-  const guest=e.type==='waterDeer' ? (e.held ? 1 : rolling.guard) : e.type==='treeFrog' ? (e.mixed ? 1 : rolling.take) : 1;
+  // 3.5.0 the guests' share (sim/guests.js guardMul): a free 고라니 takes `guard`; a 청개구리 `take`, in full on the share of the hits from another
+  // family (bodiesAt's flag and share).
+  const guest=e.type==='waterDeer' ? (e.held ? 1 : rolling.guard) : e.type==='treeFrog' ? rolling.take+(1-rolling.take)*e.mixed : 1;
   const raw=amount*matchupOf(e,type)*prey*guest*(roll?table.rolling:1)*(curled?rolling.curlGuard:1)*(1+b.melt+
     (e.group.animal.boss?(c.special.bossHunter??0)*PERK_RULE.bossHunter:0));
   const armor=e.armor*(1-b.armorPierce)*table.armor;
-  // 3.5.0 지렁이: a direct hit of `cut` of its health or more only cuts it in two (sim/enemies.js splitWorm): a tower that one-shots it needs 1+2+4
+  // 3.5.0 지렁이: a direct hit of wormCut or more only cuts it in two (sim/enemies.js splitWorm): a tower that one-shots it needs 1+2+4
   // hits, a splash or a chain 3 volleys (split all, split all, the quarters), so such a hit takes that share of the worm.
-  if (e.type==='worm' && !dot && Math.max(raw*table.floor,raw-armor)>=rolling.cut*e.maxHp) return Math.min(e.hp,e.maxHp/(b.splash>0 || b.chains>1 || b.beam ? 3 : 7));
+  if (e.type==='worm' && !dot && Math.max(raw*table.floor,raw-armor)>=e.group.cut) return Math.min(e.hp,e.maxHp/(b.splash>0 || b.chains>1 || b.beam ? 3 : 7));
   const net=x=>Math.min(e.hp,Math.max(x*table.floor,x-armor));
   return dot ? net(raw) : (1-b.crit)*net(raw)+b.crit*net(raw*STATUS.critMul);
 }
@@ -301,9 +316,11 @@ export function expectedDps(c,plot,family,b,variant='build',base=null,mode=TOWER
   if (!index || !c.data.WAVES) return 0;
   let cache=c.damageForecast;
   if (cache?.wave!==w || cache.index!==index || cache.rev!==c.revision || cache.next!==next || cache.difficulty!==c.s.difficulty) {
-    cache=c.damageForecast={wave:w,index,rev:c.revision,next,difficulty:c.s.difficulty,rows:new Map(),
-      groups:traffic(c,index,next?w.nextMod:w.mod,next?w.nextSurge:w.surge,next?w.nextChampions??[]:c.currentChampions??[])};
+    const groups=traffic(c,index,next?w.nextMod:w.mod,next?w.nextSurge:w.surge,next?w.nextChampions??[]:c.currentChampions??[]);
+    cache=c.damageForecast={wave:w,index,rev:c.revision,next,difficulty:c.s.difficulty,rows:new Map(),groups,
+      board:groups.some(g=>g.type==='waterDeer' || g.type==='treeFrog') ? boardSign(c) : null};
   }
+  if (cache.board!==null) { const sign=boardSign(c); if (sign!==cache.board) { cache.board=sign; cache.rows=new Map(); } }
   const key=plot.id+'/'+family+'/'+variant, row=cache.rows.get(key);
   if (row && row.base===base && row.mode===mode) return row.value;
   // v3.1.8 밤: the stage's night cuts every sight line but a trap's laying reach, so the advice prices the shorter range.

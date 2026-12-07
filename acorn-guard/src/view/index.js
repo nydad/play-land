@@ -64,7 +64,9 @@ const STAR_MARK = { violet:0x7b6cf2, light:0xb9adff, glow:0x8a78ff,
   size: 0.2, gap: 2.25, crown: 0.17, pop: 0.45 };
 // 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the snowball's crumbs and steam, and the 오소리's 삽 ring on the road where it will
 // dig (one per road: the forecast's squad and the badgers walking there), drawn on the shared marks layer.
-const BALL_CRUMB = 0xdfe8f3, STEAM = 0xe9eef5, DIG_RING = { r: 1.15, dashes: 12 };
+// 3.5.0 review: the dig ring's brown dashes were lost on the tan road under a late stage's numbers: they lie on a cream band (the minimap pin's
+// DIG_LOOK ink, ui/world.js) a little wider than they are.
+const BALL_CRUMB = 0xdfe8f3, STEAM = 0xe9eef5, DIG_RING = { r: 1.15, dashes: 12, ink: 0xfff4d2 };
 export function createView(canvas, options = {}) {
   // Reduced motion: marks hold still and nothing bursts or swells (Feel halves shakes and flashes on its own).
   const calm = !!options.reducedMotion;
@@ -409,8 +411,9 @@ export function createView(canvas, options = {}) {
     for (let i = 0; i < n; i++) {
       const p = digRows[i];
       if (p.digging) continue;
-      const pulse = p.live ? 1 : 0.5 + 0.5 * Math.sin(clock * 4) * feel.motion;
-      fx.dashed(p.x, terrain.height(p.x, p.z) + 0.075, p.z, DIG_RING.r, SOIL, 0.45 + 0.4 * pulse, 0.84, DIG_RING.dashes);
+      const pulse = p.live ? 1 : 0.5 + 0.5 * Math.sin(clock * 4) * feel.motion, g = terrain.height(p.x, p.z);
+      fx.mark(p.x, g + 0.072, p.z, DIG_RING.r * 1.07, DIG_RING.ink, 0.5 + 0.3 * pulse, 0.76);
+      fx.dashed(p.x, g + 0.075, p.z, DIG_RING.r, SOIL, 0.55 + 0.4 * pulse, 0.84, DIG_RING.dashes);
     }
   }
   function grounded(e) {

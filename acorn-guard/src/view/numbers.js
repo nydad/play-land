@@ -96,8 +96,11 @@ export class Numbers {
     // 3.5.0 a worm's 둘로! is a word, not an amount: it never merges into the damage of the hits around it.
     const damage = !label && style !== 'multi' && style !== 'gold' && style !== 'split';
     // 3.2.5 a resisted hit (⊘) is the least worth reading: it never displaces another number, crit or not (a boss's keeps its place).
+    // 3.5.0 review: a snowball's ❄ number (the ball took the hit) was the first dropped under the budget and merged into the body's numbers of the
+    // same window either way, so the cue was seldom seen: it ranks over an ordinary number and sums only with ❄ numbers (one per beetle a window).
+    const ball = style === 'ball';
     const priority = label || style === 'multi' || style === 'gold' || style === 'bite' ? 3
-      : resist && !boss ? 0 : boss || style === 'crit' || style === 'burn' || style === 'split' || isSynergy(style) ? 2 : blast ? 1 : 0;
+      : resist && !boss ? 0 : boss || style === 'crit' || style === 'burn' || style === 'split' || isSynergy(style) ? 2 : blast || ball ? 1 : 0;
     const end = priority ? this.limit : this.limit - 6;
     let chosen = null, oldest = null;
     for (let i = 0; i < end; i++) {
@@ -107,7 +110,7 @@ export class Numbers {
       const age = this.clock - n.born;
       const merge = blast ? n.blast && (style === 'crit') === (n.style === 'crit') &&
         age < FEEL.blastNumberWindow && (x - n.x) ** 2 + (z - n.z) ** 2 <= 1.8 ** 2
-        : damage && n.damage && n.id === id && !n.blast && age < FEEL.numberWindow;
+        : damage && n.damage && n.id === id && !n.blast && age < FEEL.numberWindow && ball === (n.style === 'ball');
       if (merge) {
         n.value += value;
         n.weight += weight;

@@ -304,6 +304,8 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
       if (e.boss) m.knockLog.push({tick:c.tick,d:distance});
       e.d-=distance; position(e,c.paths.get(e.pathId),m); c.grid.moved(e,ox,oz);
       m.knock=STATUS.knockImmune; c.events.push({type:'knock',id:e.id,dist:distance,...p.contact});
+      // 3.5.0 오소리: pushed off its spot it stops digging now (guests.guestMove sets it to work again when it is back), not at the next tick.
+      if (e.digging) { e.digging=false; status(c,e,'dig',false); }
     }
   }
 }

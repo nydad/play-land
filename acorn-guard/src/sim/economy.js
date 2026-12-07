@@ -67,7 +67,8 @@ export function deaths(c) {
     const mod=c.waveById.get(e.wave).mod;
     // Kill values stay fractional (§20.D D14): each species carries its remainder, so a cheap swarm
     // is not floored at one acorn per body.
-    // 3.5.0 지렁이: a piece pays and teaches its share of the worm (a half 1/2, a quarter 1/4: four quarters are one worm).
+    // 3.5.0 지렁이: a piece pays and teaches its share of the worm (a half 1/2, a quarter 1/4: four quarters are one worm), and fills the fever gauge
+    // and rolls the 연쇄 폭발 card by it; of an awakened tower's kill follow-ups only the first body's (not a twin, splitWorm) counts.
     const piece=e.gen ? 0.5**e.gen : 1;
     const exact=baseBounty(c,e.type,e.wave,e.elite,stat(c,'eco','coinValue',1),e.tier??0)*piece;
     // v2: a boss pays its fixed bounty (a jackpot tier on a boss could fund a whole chapter). The roll
@@ -87,12 +88,12 @@ export function deaths(c) {
       const memory=towerMemory(c,t);
       if (memory.chapterKills!==null) bump(memory,'chapterKills');
       // 3.1.5: an awakened burst or prism tower's kill has its own follow-up (sim/awaken.js).
-      if (memory.base.ability!==null && memory.base.ability.kill) onKill(c,t,memory,memory.base.ability,e,m);
+      if (memory.base.ability!==null && memory.base.ability.kill && !m.twin) onKill(c,t,memory,memory.base.ability,e,m);
     }
     c.emit('kill',{id:e.id,enemy:e.type,x:e.x,y:e.y,z:e.z,elite:e.elite,boss:e.boss,value,by:m.lastBy,towerId:t?.id??null});
     if (tier) c.emit('jackpot',{x:e.x,z:e.z,amount,tier});
     if (e.type==='toad') c.emit('jackpot',{x:e.x,z:e.z,amount,tier:'toad'});
-    killFever(c);
+    killFever(c,piece);
     count++; x+=e.x; z+=e.z;
     if (TRANSFORMS[e.type]) {
       spawn(c,TRANSFORMS[e.type],e.pathId,e.wave,false,e.d,m.lateral,'transform',e.id);
@@ -110,7 +111,7 @@ export function deaths(c) {
         poison(c,other,R.plagueStacks*c.special.plague,pool.dps,pool.max,pool.shred,pool.owner,pool.melt,STATUS.poisonTime);
       }
     }
-    if (c.special.chainPop && random(c)<Math.min(1,R.popChance*c.special.chainPop)) {
+    if (c.special.chainPop && random(c)<Math.min(1,R.popChance*c.special.chainPop)*piece) {
       const p=payload(c,m.lastTower??(m.lastBy==='hero'?'hero':null),null,null,R.popDmg*waveHp(c,e.wave)*waveAdapt(c,e.wave),'blast',true,'pop');
       p.splash=R.popR; areaHit(c,e.x,e.z,p,'pop',true);
     }
@@ -148,6 +149,8 @@ export function leaks(c) {
       // Crowned elites bite harder. 3.5.0 오소리: one that dug through (guests.guestMove) breaks out under the barn and bites `breach`, with the
       // stage's bite rules below on top; its leak says so (`breach`: the view sends no runner across the yard, the UI tells the first one).
       const baseBite=e.breach ? ENEMIES.badger.ability.breach : c.data.CHAPTERS?.[s.chapter-1]?.barnBites?.[e.type] ?? ENEMIES[e.type].bite;
+      // 3.5.0 review: the breakout is said here, where it bites (guests.guestMove): a badger felled in its breakout tick is a kill, not a breach.
+      if (e.breach) c.emit('breach',{id:e.id,x:e.x,z:e.z,pathId:e.pathId});
       // v3.1.8 굶주림: a leaking animal (not a leader) bites the stage's omen times as hard.
       // v3.1.9 the late stages' bites (late.js LATE.bite): what a leaked animal and a leaked leader cost there.
       const winter=s.mode==='story' && isLate(s.chapter) ? (e.boss ? LATE.bite.leader[e.type] ?? 1 : LATE.bite.animal) : 1;

@@ -47,7 +47,7 @@ const INCOMING_DASH=[2.4,1.8];
 // cream rim and ink (the world bubble's --alert and --alert-ink), the spot of each forecast or walking badger (view/guest-looks.js digPins).
 export const DIG_LOOK=Object.freeze({css:SOIL_CSS,ink:'#fff4d2'});
 // The bubble over a dig spot: where it will dig, or how long until it breaks out under the barn.
-export const digCaption=p=>p.digging ? '굴 파는 중 · '+Math.max(1,Math.ceil(ENEMIES.badger.ability.digTime*(1-p.dig)-1e-9))+'초' : '삽 · 오소리 굴 자리';
+export const digCaption=p=>p.digging ? '땅굴 파는 중 · '+Math.max(1,Math.ceil(ENEMIES.badger.ability.digTime*(1-p.dig)-1e-9))+'초' : '삽 · 오소리 땅굴 자리';
 export function makeMap(canvas, book=new DisableBook()) {
   // Draw the terrain once per board and frame (and again when the open roads change). Fixed internal resolution is crisp at both HUD sizes.
   canvas.width=canvas.height=256;

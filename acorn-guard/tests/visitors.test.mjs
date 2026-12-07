@@ -775,7 +775,7 @@ test('a tree frog takes the colour of the last tower family that hit it and 35% 
 
 // A one-road board whose wave is a file of `enemy` (tests/arc.test.mjs's pricing fixture): the build cards of site P1, with towers of `built` families
 // standing across the road from it first (on the board as a checkpoint puts them, priced by towerMemory).
-function guestCards(enemy, built = []) {
+function guestCards(enemy, built = [], board = null) {
   const data = structuredClone(forest);
   data.MAP.paths = [{ id: 'N', chapter: 1, air: false, points: [[-40, -12], [55, -12]] }];
   data.MAP.plots = [{ id: 'P1', chapter: 1, x: 0, z: -8, pad: [0, -5.8] }, { id: 'P2', chapter: 1, x: 0, z: -16, pad: [0, -18.2] }];
@@ -789,10 +789,12 @@ function guestCards(enemy, built = []) {
     c.s.towers.push(t); c.towerById.set(t.id, t);
   }
   c.revision++;
-  return Object.fromEntries(sim.buildOptions('P1').map(card => [card.family, card.expectedDps]));
+  const read = () => Object.fromEntries(sim.buildOptions('P1').map(card => [card.family, card.expectedDps]));
+  if (board) return board(c, read);
+  return read();
 }
 
-test('the damage forecast prices a water deer at 30% unless something that holds it covers it, and a tree frog at 35% on a one-family stretch', () => {
+test('the damage forecast prices a water deer at 30% unless something that holds it covers it, and a tree frog at 35% on a one-family stretch and by the other families\' share of the hits where they meet', () => {
   const guard = ENEMIES.waterDeer.ability.guard, take = ENEMIES.treeFrog.ability.take;
   const free = guestCards('waterDeer'), beside = guestCards('waterDeer', ['sling']), held = guestCards('waterDeer', ['fountain']);
   assert.ok(free.sling > 0);
@@ -805,7 +807,27 @@ test('the damage forecast prices a water deer at 30% unless something that holds
   const lone = guestCards('treeFrog'), sameFamily = guestCards('treeFrog', ['sling']), mixed = guestCards('treeFrog', ['cannon']);
   assert.ok(lone.sling > 0);
   assert.equal(sameFamily.sling, lone.sling, 'a second sling is still one family');
-  assert.ok(mixed.sling > 1.5 * lone.sling && mixed.sling <= lone.sling / take + 0.2, 'a cannon across the road: ' + mixed.sling + ' vs ' + lone.sling);
+  // 3.5.0 review: the frog wears the colour of the last hit, so a card lands in full on the other families' share of the hits where they meet (by
+  // rate), not wherever another family reaches: a fast sling beside a slow cannon mostly follows its own shots (the sim measured 44-53% of its
+  // damage landing), and a slow cannon beside a fast sling lands nearly in full.
+  const slingLift = mixed.sling / lone.sling, cannonLift = sameFamily.cannon / lone.cannon;
+  assert.ok(slingLift > 1.15 && slingLift < 0.6 / take, 'a cannon across the road: ' + mixed.sling + ' vs ' + lone.sling);
+  assert.ok(cannonLift > slingLift && cannonLift <= 1 / take + 0.05, 'a sling across the road lifts the cannon card more: ' + cannonLift.toFixed(2));
   assert.equal(mixed.cannon, lone.cannon, 'the cannon card beside a cannon is one family');
-  assert.ok(sameFamily.cannon > lone.cannon, 'and beside a sling two');
+});
+
+test('the guests\' forecast follows the board: a tower built, branched or sold between waves reprices a 고라니 or a 청개구리 card at once', () => {
+  // 3.5.0 review: the forecast's rows were kept by wave and c.revision, which a build or a sale does not move, so a card kept the old board's share.
+  for (const [enemy, family] of [['treeFrog', 'cannon'], ['waterDeer', 'fountain']]) {
+    guestCards(enemy, [], (c, read) => {
+      const before = read();
+      const t = { id: c.nextId++, plotId: 'P2', type: family, level: 3, stars: 0, branch: null, x: 0, z: -16, range: 6, targetMode: 'first', cheered: false,
+        fireT: 0, buildT: 0, kills: 0, dmgDealt: 0, stunned: 0, disabled: 0, overdrive: 0, wakeDwell: 0, beams: [] };
+      c.s.towers.push(t); c.towerById.set(t.id, t);
+      const built = read();
+      assert.ok(built.sling > 1.15 * before.sling, enemy + ': ' + built.sling + ' vs ' + before.sling);
+      c.s.towers.pop(); c.towerById.delete(t.id);
+      assert.equal(read().sling, before.sling, enemy + ': sold again');
+    });
+  }
 });

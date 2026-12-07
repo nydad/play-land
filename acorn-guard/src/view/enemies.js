@@ -100,8 +100,10 @@ function artScale(type, boss) {
 // the origin: BALL_DROP moves its centre onto the origin, so it spins about its own centre and not about its foot.
 const BALL = { min: 0.55, grow: 0.85, full: ENEMIES.dungBeetle.ability.max }, BALL_DROP = new THREE.Matrix4().makeTranslation(0, -0.5, 0);
 // 청개구리: where its throat sac sits on the frog model (its centre, model units) and how big it is (the sac model is one unit across); deflated
-// (no tower has painted it yet) it is DEFLATED of that; a new colour pops it from nothing past full and back over SAC_POP s.
-const SAC_AT = { y: 0.17, z: 0.31, size: 0.2 }, DEFLATED = 0.6, SAC_POP = 0.25;
+// (no tower has painted it yet) it is DEFLATED of that; a new colour pops it from nothing past full and back over SAC_POP s. 3.5.0 review: at 0.2 the
+// sac was 4-5 CSS px on a 390 px phone and the colour, the whole rule, did not read: it is 0.3 now, and a painted frog stands on a ring of its colour
+// (RING: radius over the body's size, with a dark rim so the pale families show on the dirt; the effects' shared ring decals, no new layer).
+const SAC_AT = { y: 0.17, z: 0.31, size: 0.3 }, DEFLATED = 0.6, SAC_POP = 0.25, RING = { r: 0.35, by: 0.55, rim: 0x2a1d14 };
 // 오소리: at most this many digging badgers a frame throw dirt and draw the tunnel line, of DIG_MARKS dashes toward the barn door; 고라니: the snow
 // plumes of the running deer, at most PLUMES a frame (full, phone; none on the crowded rung).
 const DIGGERS = 4, DIG_MARKS = 10, PLUMES = [12, 6];
@@ -347,7 +349,12 @@ export class Enemies {
   }
   // 청개구리: the throat sac under its chin, in the colour of the tower family it wears (pale and deflated before the first tower hit). A new colour
   // pops the sac from nothing past full and back, with four drops of the old colour. `this.frame` is the body's pose of this frame.
-  sac(e, x, y, z, scale, flash) {
+  sac(e, x, y, z, scale, flash, ground) {
+    if (e.tint != null) {
+      const r = (RING.r + RING.by * e.size) * Math.max(0.85, scale / 1.5);
+      this.fx.mark(x, ground + 0.038, z, r * 1.12, RING.rim, 0.42, 0.7);
+      this.fx.mark(x, ground + 0.042, z, r, sacColor(e.tint), 0.88, 0.6);
+    }
     let rec = this.sacs.get(e.id);
     if (!rec) this.sacs.set(e.id, rec = { family: e.tint, at: -9 });
     else if (rec.family !== e.tint) {
@@ -741,7 +748,7 @@ export class Enemies {
       if (e.tint !== undefined) this.frame.copy(drawn);
       this.body(layer, drawn, flash, tint, e.hidden ? 0 : e.tier ?? 0);
       if (e.ball > 0) this.snowball(e, x, ground, z, scale, layer.radius, flash);
-      else if (e.tint !== undefined) this.sac(e, x, y, z, scale, flash);
+      else if (e.tint !== undefined) this.sac(e, x, y, z, scale, flash, ground);
       else if (e.winded !== undefined && emit) this.breath(e, x, y, z, ground, scale, tick);
       else if (e.digging === true) this.digging(e, x, z, ground, scale, emit, tick);
       if (e.hidden && e.revealed)

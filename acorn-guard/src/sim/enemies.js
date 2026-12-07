@@ -281,7 +281,7 @@ function clones(c,e,a,m) {
   c.emit('clone',{by:e.id,count:a.clones});
 }
 // 3.5.0 지렁이 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): called by combat.hit with a hit's `net` (after matchups and armour, before the cap at its
-// health); true when the hit split the worm instead of landing. A direct hit of `cut` of its own max health or more cuts it in two where it stands: it
+// health); true when the hit split the worm instead of landing. A direct hit of at least wormCut (a big hit for its wave) cuts it in two where it stands: it
 // keeps half its health and half its max health, a generation more and `shrink` of its size, and a twin as big comes out beside it through spawn() (the
 // wave row counts it alive, as a split elite's litter; the twin starts with no venom, slow or mark of its own). A quarter (`gens`) takes hits as they
 // come; nor does a venom or fire tick, the burning log's crush or the acorn bombardment split it, nor a hit while it has `floor` of its health or less
@@ -290,19 +290,24 @@ function clones(c,e,a,m) {
 export function splitWorm(c,e,m,p,net,x,z) {
   const a=m.species.ability;
   if (p.by==='dot' || p.by==='fire' || p.by==='log' || p.by==='ult') return false;
-  if (e.gen>=a.gens || net<a.cut*e.maxHp || e.hp<=a.floor*e.maxHp || c.s.enemies.length>=WAVE.fieldLimit) return false;
+  if (e.gen>=a.gens || net<wormCut(c,e.wave,e.gen) || e.hp<=a.floor*e.maxHp || c.s.enemies.length>=WAVE.fieldLimit) return false;
   const hp=e.hp/2, maxHp=e.maxHp/2, gen=e.gen+1, size=e.size*a.shrink, ox=e.x, oz=e.z;
   m.lateral-=a.gap; position(e,m.route,m); c.grid.moved(e,ox,oz);
   Object.assign(e,{hp,maxHp,gen,size,hitT:0,hitX:e.x-x,hitZ:e.z-z});
   const twin=spawn(c,e.type,e.pathId,e.wave,e.elite,e.d,m.lateral+2*a.gap,'split'), tm=c.mob.get(twin);
   // A shield the twin's tier would give it was the parent's, and it is spent (combat.hit takes it before a split).
   Object.assign(twin,{hp,maxHp,gen,size,shield:false,hitT:0,hitX:twin.x-x,hitZ:twin.z-z});
-  m.lastBy=tm.lastBy=p.by; m.lastTower=tm.lastTower=typeof p.owner==='number' ? p.owner : null;
+  m.lastBy=tm.lastBy=p.by; m.lastTower=tm.lastTower=typeof p.owner==='number' ? p.owner : null; tm.twin=true;
   c.events.push({type:'hit',id:e.id,dmg:0,dtype:p.dtype,crit:p.crit,blocked:false,resist:false,x:e.x,y:e.y,z:e.z,big:false,by:p.by,split:true,...p.contact});
   c.emit('split',{id:e.id,x:e.x,z:e.z,count:2,worm:true});
   tell(c,'worm');
   return true;
 }
+// 3.5.0 review: the hit that cuts a 지렁이 of generation `gen`: `cut` of a plain worm of its wave (the species' health × waveHp, halved per generation),
+// not of the body's own health. A stage-13 worm wears its road's factor, its tier, the omen and the 3.4.3 acorn factor on top (69-136k), so at `cut` of
+// that (0.25 then) no tower's hit (an L5 cannon's 1-3k) ever cut one and the rule stayed unseen. The yardstick is what the stage plans and towers
+// meet; the damage forecast prices the same number (damage-forecast.js traffic).
+export const wormCut=(c,wave,gen=0,mod)=>ENEMIES.worm.ability.cut*ENEMIES.worm.hp*waveHp(c,wave,mod)*0.5**gen;
 export function addSlow(m,amount,duration) {
   if (!amount || !duration) return;
   for (const slow of m.slows) if (slow.amount===amount) { slow.t=Math.max(slow.t,duration); return; }

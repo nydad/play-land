@@ -56,9 +56,11 @@ export function grow(e, m, a, moved) {
 //   'winded' status event says each change (the view's pose). Its pace is its own.
 //   오소리: it walks to its dig spot (m.digAt, digSpot at spawn; moveEnemies holds it there) and stands digging `digTime` s of its own clock
 //   (m.digT). A freeze or a stun pauses the clock, and so does the hero standing within HERO.wakeR of it; a knockback sends it walking back, its
-//   clock kept (the dig is never undone). Done, it breaks out under the barn: e.breach, and its road's end this tick, so economy.leaks bites
-//   `breach` once and takes it off the field. A 'dig' status event says each start and stop (the view's pose and dig line), 'digStart' each time
-//   it sets to work at its spot and 'breach' the breakout (the view's dirt at the door; the bite is the leak event's).
+//   clock kept (the dig is never undone; combat.hit's knockback stops the dig at once). Done, it breaks out under the barn: e.breach, and its road's
+//   end this tick, so economy.leaks bites `breach` once, says 'breach' (the view's dirt at the door; the bite is the leak event's) and takes it off
+//   the field; a hit that fells it in the same tick leaves no breach and no bite (3.5.0 review). A 'dig' status event says each start and stop (the
+//   view's pose and dig line), 'digStart' the first time it sets to work at its spot (3.5.0 review: not again after each knockback, the dirt spray
+//   and its scratch were repeated by a knockback tower at the spot).
 export function guestMove(c, e, m, a, route) {
   if (e.winded !== undefined) {
     const held = e.slow > 0 || e.frozen > 0 || e.stunned > 0;
@@ -73,7 +75,7 @@ export function guestMove(c, e, m, a, route) {
     if (!e.digging) {
       e.digging = true;
       c.events.push({ type: 'status', id: e.id, status: 'dig', on: true });
-      c.emit('digStart', { id: e.id, x: e.x, z: e.z, pathId: e.pathId });
+      if (!(m.digT > 0)) c.emit('digStart', { id: e.id, x: e.x, z: e.z, pathId: e.pathId });
       tell(c, 'badger');
     }
     const h = c.s.hero, paused = e.frozen > 0 || e.stunned > 0 || dist2(h, e) <= HERO.wakeR * HERO.wakeR;
@@ -82,7 +84,6 @@ export function guestMove(c, e, m, a, route) {
     if (m.digT >= a.digTime - 1e-9) {
       e.breach = true; e.digging = false; e.dig = 1; e.d = route.length;
       c.events.push({ type: 'status', id: e.id, status: 'dig', on: false });
-      c.emit('breach', { id: e.id, x: e.x, z: e.z, pathId: e.pathId });
     }
     return 0;
   }

@@ -1,6 +1,7 @@
 import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName} from '../data/enemies.js';
+import {VISITORS} from '../data/visitors.js';
 import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,VISITOR_HINTS} from '../data/text.js';
 import {AFFIXES,OMENS,TWIST_NEXT,TWIST_NONE,omenOfStage,omenRule,twistPhase,twistTitle,twistWords} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
@@ -15,7 +16,7 @@ import {makeStarReels} from './stars.js';
 import {makeClock} from './clock.js';
 import {feverCues,jackpotFundsPurchase} from '../view/reward-cues.js';
 import {makeWaveHints} from './wave-hints.js';
-import {makeNoticeQueue,TWIST_NOTICE,REPLAY_NOTICE,REPLAY_LINE} from './notices.js';
+import {makeNoticeQueue,TWIST_NOTICE,REPLAY_NOTICE,REPLAY_LINE,GUEST_INTRO_NOTICE,GUEST_RULE_NOTICE} from './notices.js';
 import {makeMap,makeWorld} from './world.js';
 import {makeTray,traySite,trayShift} from './tray.js';
 import {makeScreens,stageProgress,currentEndless,eliteIntro,cardWaitLine} from './screens.js';
@@ -447,7 +448,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(message && plain && named && named!==plain && message.startsWith(plain)) message=named+message.slice(plain.length);
     // v3.1.6: the first armoured body names itself with the armour word in front ("갑옷 검은 들쥐 · 도토리 투구와 …").
     if(id==='plated' && message && ENEMIES[who]) message=tierName(who,state()?.chapter ?? 1,true)+message.slice(message.indexOf(' · '));
-    if(message) enqueue(message,'',id,'intro');
+    // 3.5.0 review: a guest's first sighting is its one introduction (it comes as a squad in a crowded wave): ui/notices.js GUEST_INTRO_NOTICE.
+    if(message) enqueue(message,'',id,'intro',id in VISITORS.species ? GUEST_INTRO_NOTICE : undefined);
   }
   // 3.4.3: a story wave that met a board richer than the stage expects says how much tougher its animals are (sim/waves.js adaptOf).
   const adaptNote=e=>e?.adapt>=1.05 ? '도토리가 넉넉해 동물이 '+e.adapt.toFixed(1)+'배 단단해요' : '';
@@ -545,7 +547,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const rule=GUEST_RULES[e.enemy];
         if(!rule) break;
         const [title,desc]=typeof rule==='function' ? rule(TOWERS[e.family]?.name ?? '초소') : rule;
-        enqueue(title,desc,e.enemy,'resist',{duration:2600,ttl:8000});
+        enqueue(title,desc,e.enemy,'resist',GUEST_RULE_NOTICE);
         break;
       }
       // Third round: once per tower family and animal, say when a tower barely hurts it and what does.

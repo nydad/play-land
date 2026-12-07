@@ -12,6 +12,13 @@ export const TWIST_NOTICE=Object.freeze({overModal:true,priority:5,duration:3600
 export const REPLAY_NOTICE=Object.freeze({overModal:true,priority:5,duration:3600,ttl:12000});
 export const REPLAY_LINE='웨이브를 처음부터 다시 해요 · 도토리도 그때부터';
 
+// 3.5.0 review: a guest's first sighting (its ENEMY_INTRO, an 'intro' of priority 1 that waited 3 s at most) and the toast of its rule (sim/guests.js
+// tell, a resist notice that waited 8 s) came in the crowded late waves among resist, plated and elite notices that wait for ever and the fever: on
+// phones the intro was lost in 4 runs of 4 and the frog's rule in one. Both are the one teaching line of that guest: they outrank the crowd (as the
+// twist does) and wait until they are seen.
+export const GUEST_INTRO_NOTICE=Object.freeze({priority:5,duration:3600,ttl:Infinity});
+export const GUEST_RULE_NOTICE=Object.freeze({priority:5,duration:3000,ttl:Infinity});
+
 // The queue of notices: enqueue() adds one (a title already showing or waiting is not added twice), update() shows the most pressing one
 // the screen allows, a notice that is pushed aside by a more pressing one comes back for the rest of its time, and one that waited past its
 // ttl is dropped. `show` and `hide` draw the strip; `now`, `schedule` and `cancel` are the clock (a test passes its own).

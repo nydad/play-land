@@ -12,11 +12,12 @@ export function startFever(c,duration=FEVER.duration) {
 }
 
 // The gauge needs FEVER.kills[chapter-1] kills and cannot refill while fever runs.
-export function killFever(c) {
+// share: what the kill counts for (3.5.0 a 지렁이's piece: its share of the worm, economy.deaths).
+export function killFever(c,share=1) {
   c.feverGrace=FEVER.grace;
   const fever=c.s.fever;
   if (fever.t) return;
-  fever.gauge=Math.min(1,fever.gauge+1/feverKills(c.s.chapter));
+  fever.gauge=Math.min(1,fever.gauge+share/feverKills(c.s.chapter));
   if (fever.gauge>=1-1e-9) startFever(c);
 }
 

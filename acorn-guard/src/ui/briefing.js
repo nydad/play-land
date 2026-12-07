@@ -6,7 +6,7 @@ import {ENEMIES,PLATED,TIERS,TRANSFORMS,platedShare,tierOf,tierName,withTransfor
 import {MAP} from '../data/map.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {CLEARINGS,FOREST,LOGICAL,SITE_BASE} from '../data/endless-forest.js';
-import {BOSS_GIMMICK,ENEMY_COUNTERS,SKILL_BRIEF,SURPRISE} from '../data/text.js';
+import {BOSS_GIMMICK,ENEMY_COUNTERS,SKILL_BRIEF,SURPRISE,VISITOR_HINTS} from '../data/text.js';
 import {AFFIX,AFFIXES,AMBUSH,SURPRISE_FROM,TWIST,WANTED,omenOfStage,twistOfStage} from '../data/omens.js';
 import {TOWERS} from '../data/towers.js';
 import {VISITORS,debutIn} from '../data/visitors.js';
@@ -190,12 +190,13 @@ export function lateLine(chapter) {
 }
 // 3.3.0 손님: the stage where a visitor species debuts says so once: it comes as a small squad from any open road in about one wave in three, and the
 // forecast names it before it comes. {icon,text} or null. Later stages do not repeat it (the forecast and the 도감 do).
-// 3.5.0 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the line also says how to answer it, the "what works" half of its counter (the part
-// after the first ' · ': the first part is what fails, and briefCounter already features it).
+// 3.5.0 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the line also says what it does and how to answer it, its forecast hint without the name
+// (VISITOR_HINTS: "rule: answer"). 3.5.0 review: the "what works" half of its counter alone ("굴 가까운 초소로 일찍 깨요", "다른 종류 초소가 번갈아
+// 맞혀요") read as an order with no reason at the top of the briefing, the rule half (briefCounter) two phone screens below.
 export function guestLine(chapter) {
   const id=debutIn(chapter);
   if(!id) return null;
-  const good=ENEMIES[id].counter.split(' · ').slice(1).join(' · ');
+  const good=(VISITOR_HINTS[id] ?? '').split(' · ').slice(1).join(' · ');
   return {icon:id,text:'새 손님 · '+ENEMIES[id].name+' 무리가 가끔 어느 길로든 불쑥 와요'+(good ? ' · '+good : '')+' · 예보에 미리 나와요 · '+(VISITORS.species[id].size[0])+'~'+(VISITORS.species[id].size[1])+'마리'};
 }
 // 3.2.0 눈보라: a late stage's briefing says a twist comes, when and that the wave before it has a longer breather, never which twist it is (the

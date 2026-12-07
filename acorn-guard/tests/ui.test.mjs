@@ -1,6 +1,6 @@
 import { runRecord, recordLink, loadSettings, saveSetting, paceOf, PACES, checkAdminPassword } from '../src/ui/share.js';
 import { stageNotices, makeWaveHints } from '../src/ui/wave-hints.js';
-import { makeNoticeQueue, NOTICE_PRIORITY, TWIST_NOTICE, REPLAY_NOTICE, REPLAY_LINE } from '../src/ui/notices.js';
+import { makeNoticeQueue, NOTICE_PRIORITY, TWIST_NOTICE, REPLAY_NOTICE, REPLAY_LINE, GUEST_INTRO_NOTICE, GUEST_RULE_NOTICE } from '../src/ui/notices.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emitSnow } from '../src/view/weather.js';
@@ -1072,6 +1072,11 @@ test('the HUD font subset has every glyph the number atlas paints that the full 
   for (const ch of '만억조씨불') assert.ok(hud.has(ch.codePointAt(0)), ch + ' is in the HUD subset');
   const missing = [...PRELOAD].filter(ch => !(ch in SHAPES) && full.has(ch.codePointAt(0)) && !hud.has(ch.codePointAt(0)));
   assert.deepEqual(missing, [], 'rebuild the subset: python3 scripts/subset-font.py');
+  // 3.5.0 review: the guests' words (쇠똥구리, 청개구리, 삽, 헐떡여요) were missing, so the phone fetched the whole face mid-run the first time they showed.
+  for (const file of ['../src/data/text.js', '../src/data/enemies.js', '../src/ui/world.js', '../src/ui/screens.js']) {
+    const gaps = [...new Set(readFileSync(new URL(file, import.meta.url), 'utf8'))].filter(ch => full.has(ch.codePointAt(0)) && !hud.has(ch.codePointAt(0)));
+    assert.deepEqual(gaps, [], file + ': rebuild the subset: python3 scripts/subset-font.py');
+  }
 });
 
 // A canvas whose 2D context only counts what is asked of it: the glyph atlas paints through it, nothing else does.
@@ -1986,6 +1991,22 @@ test('3.4.0 the forest hold toast is dropped at the change and never plays after
   lone.advance(10);
   assert.deepEqual(lone.shownTitles,[FOREST_HOLD.toast,'숲이 넓어졌어요!']);
 });
+// 3.5.0 review: on phones (stages 7, 15, 17) a guest's intro never showed and the frog's rule toast expired behind a fever and resist lines.
+test('3.5.0 a guest\'s intro and its rule toast show behind the crowd, a long fever and later resist lines, and before the waiting resist lines',()=>{
+  const run=strip();
+  crowd(run);
+  run.q.enqueue('청개구리 · 마지막으로 맞힌 초소의 색으로 물들어요','','treeFrog','intro',GUEST_INTRO_NOTICE);
+  run.q.enqueue('청개구리가 새총 색으로 물들었어요','같은 종류 초소는 35%만','treeFrog','resist',GUEST_RULE_NOTICE);
+  run.q.update();
+  run.advance(6000);
+  for(const name of ['D','E','F']) run.q.enqueue('resist '+name,'',null,'resist',{duration:2200,ttl:Infinity});
+  run.q.enqueue('피버 2!','',null,'fever',{duration:2000,ttl:Infinity});
+  run.advance(60000);
+  const order=run.shownTitles, intro=order.indexOf('청개구리 · 마지막으로 맞힌 초소의 색으로 물들어요'), rule=order.indexOf('청개구리가 새총 색으로 물들었어요');
+  assert.ok(intro>=0 && rule>=0,'shown: '+order.join(' | '));
+  assert.ok(intro<order.indexOf('resist A') && rule<order.indexOf('resist A'),'ahead of the resist lines: '+order.join(' | '));
+  assert.ok(GUEST_INTRO_NOTICE.ttl===Infinity && GUEST_RULE_NOTICE.ttl===Infinity && GUEST_INTRO_NOTICE.priority>NOTICE_PRIORITY.resist);
+});
 test('the 눈보라 toast shows over a modal sheet that holds the other notices back',()=>{
   const run=strip(n=>n.overModal || n.kind==='boss');
   crowd(run);
@@ -2458,7 +2479,7 @@ test('3.4.0 the stage-1 build list has the nine cards in order, keys 8 and 9 bui
 
 // ---- 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘") ----
 const { ENEMIES: GUEST_ROWS, GUESTS } = await import('../src/data/enemies.js');
-const { GUEST_RULES, GUEST_BREACH } = await import('../src/data/text.js');
+const { GUEST_RULES, GUEST_BREACH, VISITOR_HINTS: HINTS } = await import('../src/data/text.js');
 const { guestLine } = await import('../src/ui/briefing.js');
 const { digPins, digSpotAt, SOIL_CSS, sacColor } = await import('../src/view/guest-looks.js');
 const { digCaption, DIG_LOOK } = await import('../src/ui/world.js');
@@ -2466,14 +2487,15 @@ const { routes: storyRoutes } = await import('../src/sim/world.js');
 const { digSpot } = await import('../src/sim/guests.js');
 const { debutIn } = await import('../src/data/visitors.js');
 
-test('3.5.0 a guest\'s debut briefing says how to answer it, every guest has its words, and the rule toasts name the frog\'s colour', () => {
+test('3.5.0 a guest\'s debut briefing says what it does and how to answer it, every guest has its words, and the rule toasts name the frog\'s colour', () => {
   let debuts = 0;
   for (let chapter = 1; chapter <= CHAPTERS.length; chapter++) {
     const id = debutIn(chapter);
     if (!id || !GUESTS.includes(id)) continue;
     debuts++;
-    const good = GUEST_ROWS[id].counter.split(' · ').slice(1).join(' · '), line = guestLine(chapter);
-    assert.ok(good && line.text.includes(GUEST_ROWS[id].name + ' 무리') && line.text.includes(' · ' + good + ' · 예보에 미리 나와요'), chapter + ': ' + line.text);
+    // 3.5.0 review: the forecast hint's "rule: answer" (not the counter's second half alone, which said what to do and never why).
+    const good = HINTS[id].split(' · ').slice(1).join(' · '), line = guestLine(chapter);
+    assert.ok(good.includes(': ') && line.text.includes(GUEST_ROWS[id].name + ' 무리') && line.text.includes(' · ' + good + ' · 예보에 미리 나와요'), chapter + ': ' + line.text);
     assert.notEqual(icon(id), icon('acorn'), id + ' has its own face');
   }
   assert.equal(debuts, GUESTS.length, 'each of the five debuts in the story');
@@ -2505,8 +2527,8 @@ test('3.5.0 a forecast badger squad pins its dig spot on the minimap and over th
   s.enemies.push({ id: 9001, type: 'badger', pathId: 'N', x: 0, z: -30, digging: true, dig: 0.5 });
   assert.equal(digPins(s, routes, out), 1);
   assert.deepEqual([out[0].live, out[0].digging, out[0].dig], [true, true, 0.5]);
-  assert.equal(digCaption(out[0]), '굴 파는 중 · ' + Math.ceil(GUEST_ROWS.badger.ability.digTime * 0.5) + '초');
-  assert.equal(digCaption({ digging: false, dig: 0 }), '삽 · 오소리 굴 자리');
+  assert.equal(digCaption(out[0]), '땅굴 파는 중 · ' + Math.ceil(GUEST_ROWS.badger.ability.digTime * 0.5) + '초');
+  assert.equal(digCaption({ digging: false, dig: 0 }), '삽 · 오소리 땅굴 자리');
   s.enemies.pop();
   // The minimap paints a soil disc with a cream rim at the spot.
   const log = [], bg = [], terrain = { width: 0, height: 0, getContext: () => recording(bg) };

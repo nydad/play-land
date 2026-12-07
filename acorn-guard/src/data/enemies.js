@@ -55,30 +55,35 @@ export const ENEMIES = {
   // health and grows `grow` of it per metre walked, up to `max`; once broken or melted it never comes back, and the beetle is dazed `daze` s.
   dungBeetle: animal('쇠똥구리', 110, 1.0, 2, 11, 14, 0, 0.5, ['roller'],
     '눈덩이를 굴려 와요. 굴릴수록 커지고, 눈덩이가 먼저 맞아요',
-    '곳간 앞에선 눈덩이가 커다래요 · 굴 가까운 초소로 일찍 깨요 · 불 통나무에 녹아요',
+    '곳간 앞에선 눈덩이가 커져요 · 굴 가까운 초소로 눈덩이를 일찍 깨뜨려요 · 불 통나무에 녹아요',
     { start: 0.35, grow: 0.03, max: 1.8, daze: 1.2 }),
-  // 지렁이: a direct hit of `cut` of its (current) max health or more does no damage and splits it in two (each half: half its health, half its
-  // max health, size × shrink); a half splits once more (`gens`), a quarter takes hits as they come. Venom and fire ticks, the burning log's crush and
-  // the acorn bombardment never split it, nor does a hit when it has `floor` of its health or less, or the field is full. Halves pay, bite and teach
-  // half (economy), so four quarters are one worm. `gap` m: how far each half steps aside on the road.
+  // 지렁이: a direct hit of `cut` of a plain worm of its wave or more (the species' health × waveHp, halved per generation: sim/enemies.js wormCut)
+  // does no damage and splits it in two (each half: half its health, half its max health, size × shrink); a half splits once more (`gens`), a quarter
+  // takes hits as they come. Venom and fire ticks, the burning log's crush and the acorn bombardment never split it, nor does a hit when it has `floor`
+  // of its health or less, or the field is full. Halves pay, bite and teach half (economy), so four quarters are one worm. `gap` m: how far each half
+  // steps aside on the road. 3.5.0 review: `cut` was 0.25 of the body's own (adapted, tiered) health, which no tower's hit reached on stage 13 (an L5
+  // cannon's hit is 1-7% of a worm there): only a 연쇄 폭발 pop ever split one. At 0.04 of the plain worm, cannons and lightning split 77-83% of the
+  // stage-13 worms (normal and good bot, seeds 1-6); a fountain's, a hive's or a rapid sling's small hits seldom do.
   worm: animal('지렁이', 220, 1.0, 2, 8, 12, 0, 0.6, ['splitter'],
     '센 한 방을 맞으면 둘로 갈라져요. 작아진 지렁이는 한 번 더 갈라져요',
     '센 한 방은 둘로 가를 뿐이에요 · 대포·번개 버섯으로 한꺼번에, 연발 새총으로 여러 번',
-    { cut: 0.25, gens: 2, floor: 0.2, shrink: 0.8, gap: 0.35 }),
+    { cut: 0.04, gens: 2, floor: 0.2, shrink: 0.8, gap: 0.35 }),
   // 고라니: while it runs free it takes `guard` of every hit (venom and splash too). Held (any slow: water, honey, an ice sheet, the hero's
   // stagger; or frozen, or stunned: a leaf trap's toss, a coil) and for `winded` s after, it takes full damage. Not 'fast' (no runner matchup:
   // MATCHUP.fast would stack with the guard).
   waterDeer: animal('고라니', 260, 2.3, 2, 9, 12, 0, 0.6, ['galloper'],
-    '눈밭을 겅중겅중 달려요. 달리는 동안은 30%만 맞아요',
-    '달릴 땐 30%만 맞아요 · 분수·꿀·덫으로 붙잡으면 다 들어가요',
+    '눈밭을 겅중겅중 달려요. 달리는 동안은 공격이 30%만 들어가요',
+    '달릴 땐 공격이 30%만 들어가요 · 분수·꿀·덫으로 붙잡으면 다 들어가요',
     { guard: 0.3, winded: 1.2 }),
   // 오소리: it walks to a dig spot (guests.digSpot: `before` m before its road's own branch meets another open road, at most `share` of the road,
   // at least `min` m from the burrow, moved back up the road until an open site is within `cover` m) and digs there `digTime` s, standing and
   // targetable. A freeze or a stun pauses the dig, and so does the hero standing within HERO.wakeR. Done, it breaks out under the barn: a leak
   // that bites `breach` (with the stage's bite rules). Never `dig` in this row: moveEnemies starts the mole beat for any ability.dig.
+  // 3.5.0 review: its words say what the sim does: towers that reach the 삽 spot fell it there (an ordinary hit never pauses the dig), a freeze, a
+  // stun, a knockback or the hero beside it stop the dig. Its dig is a 땅굴 (not 굴 파기: the crowned 굴파기 정예 hides underground, another rule).
   badger: animal('오소리', 150, 1.25, 1.5, 12, 18, 0, 0.68, ['digger'],
-    '길 한가운데 멈춰 곳간까지 굴을 파요. 다 파면 곳간을 세게 물어요',
-    '곳간 앞 초소는 닿지 않아요 · 삽 표시 자리를 겨누거나 대장이 곁에 서요',
+    '길 한가운데 멈춰 곳간까지 땅굴을 파요. 다 파면 곳간을 세게 물어요',
+    '곳간 앞 초소는 닿지 않아요 · 삽 자리에 닿는 초소로 쓰러뜨려요 · 얼리기·기절·밀치기나 대장이 곁에 서면 파기가 멈춰요',
     { before: 8, min: 5, share: 0.6, cover: 7.5, digTime: 8, breach: 2 }),
   // 청개구리: a direct hit from a tower paints it in that tower's family (e.tint). From then on that family's damage (its venom ticks too) does
   // `take`; a hit from any other family lands in full and repaints it. The hero (boomerang, log, bombardment) is never reduced and never paints it.

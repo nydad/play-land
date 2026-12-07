@@ -624,4 +624,13 @@ test('3.5.0 a worm\'s split prints 둘로! and a snowball\'s hit prints ❄ N, b
   ns.add(2, 34, 5, 1, 0, 'ball', false, 50);
   const texts = labels(ns).map(l => l.text).sort();
   assert.deepEqual(texts, ['12', '❄ 34', '둘로!'].sort(), 'the split stays a word beside the damage: ' + texts);
+  // 3.5.0 review: the ❄ number sums with the ball's hits only (a body hit after it, or a crit, keeps its own number), and outranks an ordinary one.
+  const beetle = numbers();
+  beetle.add(3, 10, 0, 1, 0, 'ball', false, 50);
+  beetle.add(3, 5, 0, 1, 0, 'ball', false, 50);
+  beetle.add(3, 7, 0, 1, 0, 'normal', false, 50);
+  assert.deepEqual(labels(beetle).map(l => l.text).sort(), ['❄ 15', '7'].sort());
+  assert.ok(beetle.pool.find(n => n.active && n.style === 'ball').priority > beetle.pool.find(n => n.active && n.style === 'normal').priority);
+  beetle.add(3, 9, 0, 1, 0, 'crit', false, 50);
+  assert.deepEqual(labels(beetle).map(l => l.text).sort(), ['❄ 15', '치명! 16'].sort(), 'a crit on the body joins the body\'s number');
 });

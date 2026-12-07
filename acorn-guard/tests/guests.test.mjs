@@ -17,7 +17,7 @@ import { initWorld, routes } from '../src/sim/world.js';
 import { digSpot } from '../src/sim/guests.js';
 import { omenFx } from '../src/sim/omen.js';
 import { checkDigSpots } from '../tools/validate-data.mjs';
-import { spawn, moveEnemies, addSlow, enemyHp } from '../src/sim/enemies.js';
+import { spawn, moveEnemies, addSlow, enemyHp, wormCut } from '../src/sim/enemies.js';
 import { hit, payload, areaHit, poison, frostResist } from '../src/sim/combat.js';
 import { baseBounty, deaths, leaks } from '../src/sim/economy.js';
 import { fieldsTick } from '../src/sim/awaken.js';
@@ -25,6 +25,8 @@ import { expectedDps } from '../src/sim/damage-forecast.js';
 import { refresh } from '../src/sim/perks.js';
 import { auras, model } from '../src/sim/towers.js';
 import { forest } from '../src/sim/_fixtures/forest.js';
+import { createBot } from '../src/sim/bot.js';
+import { practiceSim } from '../src/game/practice.js';
 
 const ones = Array(CHAPTERS.length).fill(1);
 // A one-forest arena on the production map (tests/visitors.test.mjs's): flat tuning, so a measured number is the rule's own.
@@ -232,7 +234,9 @@ test('a ladybug mends the beetle\'s body, never its ball; a black beetle\'s shie
 
 // ---- 지렁이 ----
 const WORM = ENEMIES.worm.ability;
-// A worm of 96 health on the north road.
+// A worm of 96 health on the north road. The hit that cuts it is a big one for its wave, wormCut: `cut` of a plain worm of wave 1 (8.8 on the flat
+// arena), whatever the body's own health; a half's is half that.
+const CUT = wormCut(arena(13), 1);
 function worm(c, d = 10) {
   const e = spawn(c, 'worm', 'N', 1, false, d);
   e.hp = e.maxHp = 96;
@@ -282,8 +286,9 @@ test('a small hit never cuts a worm, nor does a venom or fire tick, the burning 
   const c = arena(13);
   tower(c, 'sling');
   const e = worm(c);
-  shot(c, e, 23);
-  assert.deepEqual([e.hp, c.s.enemies.length], [73, 1], 'under a quarter of its health: a plain hit');
+  assert.ok(near(CUT, WORM.cut * ENEMIES.worm.hp), 'the flat arena\'s wave 1: ' + CUT);
+  shot(c, e, 8);
+  assert.deepEqual([e.hp, c.s.enemies.length], [88, 1], 'under the cut: a plain hit');
   for (const [how, strike] of [['venom', x => shot(c, x, 30, 'dot', 'hive', 'poison')], ['fire', x => fireHit(c, x, 30)], ['log', x => logHit(c, x, 30)], ['bombardment', x => ultHit(c, x, 30)]]) {
     const body = worm(c, 12), n = c.s.enemies.length;
     strike(body);
@@ -304,9 +309,9 @@ test('a worm at a fifth of its health or less takes the big hit and dies; a full
   assert.equal(low.hp, 0);
   assert.ok(c.deaths.includes(low));
   assert.equal(c.s.enemies.length, 1);
-  // Chipped under the floor, then the big hit: the mix pays.
+  // Chipped under the floor by small hits, then the big hit: the mix pays.
   const chipped = worm(c, 12);
-  shot(c, chipped, 20); shot(c, chipped, 20); shot(c, chipped, 20); shot(c, chipped, 20);
+  for (let i = 0; i < 10; i++) shot(c, chipped, 8);
   assert.ok(chipped.hp <= WORM.floor * 96);
   shot(c, chipped, 30);
   assert.equal(chipped.hp, 0);
@@ -351,6 +356,62 @@ test('a tower that one-shots a worm needs seven hits (1 + 2 + 4); a cannon volle
   shell();
   assert.equal(alive(d).length, 0, 'the third volley ends them');
   assert.equal(of(d, 'hit').filter(x => !x.split).length, 16);
+});
+
+// 3.5.0 review: at `cut` of the body's own health (0.25 then) no stage-13 tower ever cut a worm (69-136k of health against an L5 cannon's 1-3k hit).
+test('the cut is a big hit for the worm\'s wave, not a share of its own health: a tough, tiered or acorn-raised worm cuts at the same hit, a half at half', () => {
+  const c = arena(13);
+  tower(c, 'sling');
+  c.waveById.get(1).adapt = 3;
+  const tough = worm(c);
+  tough.hp = tough.maxHp = 1e6;
+  shot(c, tough, CUT * 0.99);
+  assert.deepEqual([tough.gen, c.s.enemies.length], [0, 1], 'just under the cut');
+  shot(c, tough, CUT);
+  assert.deepEqual([tough.gen, tough.maxHp, c.s.enemies.length], [1, 5e5, 2], 'at the cut: a hundred-thousandth of its health cuts it');
+  shot(c, tough, CUT / 2 * 0.99);
+  assert.equal(tough.gen, 1);
+  shot(c, tough, CUT / 2);
+  assert.equal(tough.gen, 2, 'a half cuts at half');
+  assert.ok(near(wormCut(c, 1, 1), CUT / 2) && near(wormCut(c, 1, 2), CUT / 4));
+  // The wave's own health rule moves it: a later wave's worm needs a bigger hit.
+  assert.ok(wormCut(c, 5) > CUT);
+});
+
+// 3.5.0 review: on its debut stage the rule must show. Stage 13, seed 3, the good bot: 1383 hits on worms and not one split at the old cut; now its
+// towers cut them (a cannon's shell or a lightning shroom's arc, not only a 연쇄 폭발 pop), and the rule's toast is told.
+test('stage 13 with the good bot: the towers cut the worms and the rule is told', () => {
+  const sim = practiceSim(13, { seed: 3, skill: 'good', manualUpgrade: true, holdIntro: true, nearTowers: true }), bot = createBot(sim, { seed: 3, skill: 'good' });
+  sim.cmd({ type: 'skipIntro' });
+  const by = {};
+  let told = 0;
+  for (let i = 0; i < 20000 && !['lost', 'chapterClear', 'victory'].includes(sim.state.phase); i++) {
+    bot.tick(0.1); sim.step(0.1);
+    for (const e of sim.drainEvents()) {
+      if (e.type === 'hit' && e.split) by[e.by] = (by[e.by] ?? 0) + 1;
+      if (e.type === 'guestRule' && e.enemy === 'worm') told++;
+    }
+    if ((by.tower ?? 0) >= 3 && told) break;
+  }
+  assert.ok((by.tower ?? 0) >= 3, 'tower cuts: ' + JSON.stringify(by));
+  assert.equal(told, 1);
+});
+
+// What a worm's pieces count for beyond acorns: the fever gauge and the 연쇄 폭발 card by their share; an awakened burst's spikes or a prism's stack once.
+test('four quarters of a worm fill the fever gauge as one worm does, and roll the 연쇄 폭발 card at their share', () => {
+  const gauge = (cut) => {
+    const k = arena(13), e = spawn(k, 'worm', 'N', 1, false, 10);
+    e.hp = e.maxHp = 96;
+    if (cut) { heroHit(k, e, 30); for (const x of alive(k)) heroHit(k, x, 30); }
+    assert.equal(alive(k).length, cut ? 4 : 1);
+    // A venom tick never cuts: the whole worm dies whole.
+    for (const x of alive(k)) hit(k, x, payload(k, 'hero', 'hero', null, 500, 'poison', true, 'dot'), x.x, x.z);
+    deaths(k);
+    assert.equal(of(k, 'kill').length, cut ? 4 : 1);
+    return k.s.fever.gauge;
+  };
+  const one = gauge(false), four = gauge(true);
+  assert.ok(one > 0 && near(four, one), four + ' vs ' + one);
 });
 
 test('the pieces take the wave\'s acorn factor; four quarters pay one worm\'s acorns and teach its xp, and a quarter that gets in bites a quarter', () => {
@@ -459,7 +520,7 @@ test('an 오소리 walks to its dig spot and stops there, digs 8 s, then breaks 
   assert.equal(rest, 240, 'the 480th tick of digging breaks out');
   assert.equal(e.dig, 1);
   assert.equal(e.d, route.length);
-  assert.deepEqual(of(c, 'breach').map(x => x.id), [e.id]);
+  assert.deepEqual(of(c, 'breach'), [], 'said where it bites');
   assert.deepEqual(c.events.filter(x => x.type === 'status' && x.status === 'dig').map(x => x.on), [true, false]);
   assert.equal(of(c, 'digStart').length, 1);
   assert.deepEqual(of(c, 'rush').concat(of(c, 'rushWarn')), [], 'it never ran the trunk');
@@ -468,6 +529,8 @@ test('an 오소리 walks to its dig spot and stops there, digs 8 s, then breaks 
   leaks(c); leaks(c);
   const bite = DIG.breach * LATE.bite.animal * (omenFx(c, e.wave)?.bite ?? 1);
   assert.ok(near(before - c.s.barn.hp, bite), 'bit ' + (before - c.s.barn.hp));
+  assert.deepEqual(of(c, 'breach').map(x => [x.id, x.pathId]), [[e.id, 'N']]);
+  assert.deepEqual(c.events.filter(x => x.type === 'breach' || x.type === 'leak').map(x => x.type), ['breach', 'leak'], 'the dirt, then the bite');
   assert.deepEqual(of(c, 'leak').map(x => [x.id, x.enemy, x.breach, near(x.bite, bite)]), [[e.id, 'badger', true, true]]);
   assert.ok(!c.s.enemies.includes(e));
   // An ordinary leak carries no flag (a badger that walked in would bite its own 1.5).
@@ -492,13 +555,14 @@ test('a freeze, a stun or the hero beside it pauses an 오소리\'s dig; a knock
   tower(c, 'cannon');
   hit(c, e, { ...payload(c, c.s.towers[0].id, 'cannon', null, 0, 'blast', false, 'tower'), knock: 2 }, e.x, e.z - 1);
   assert.ok(e.d < m.digAt - 1.9);
+  assert.ok(!e.digging, 'the push stops the dig at once');
   tick(c);
   assert.ok(!e.digging && near(m.digT, 2, 1e-6) && near(e.dig, 2 / DIG.digTime, 1e-6));
   until(c, () => e.digging);
   assert.equal(e.d, m.digAt);
   assert.equal(until(c, () => e.breach), 359, 'six seconds more');
   assert.deepEqual(c.events.filter(x => x.type === 'status' && x.status === 'dig').map(x => x.on), [true, false, true, false]);
-  assert.equal(of(c, 'digStart').length, 2, 'it sets to work again');
+  assert.equal(of(c, 'digStart').length, 1, 'it sets to work again, the dirt spray said once');
   assert.equal(of(c, 'guestRule').length, 1, 'the rule is told once');
 });
 
@@ -515,6 +579,14 @@ test('an 오소리 killed while it digs pays its bounty and xp like any animal, 
   assert.equal(c.s.hero.xp, ENEMIES.badger.xp);
   assert.equal(c.s.barn.hp, before);
   assert.deepEqual(of(c, 'breach'), []);
+  // Felled in the very tick it breaks out: a kill, no breach and no bite (3.5.0 review: the dirt at the door showed for a bite never taken).
+  const k = sites(arena(16)), [b] = badger(k, digSpot(k, 'N').d);
+  until(k, () => b.breach);
+  heroHit(k, b, b.maxHp * 2);
+  deaths(k);
+  const was = k.s.barn.hp;
+  leaks(k);
+  assert.deepEqual([of(k, 'kill').length, of(k, 'breach').length, of(k, 'leak').length, k.s.barn.hp], [1, 0, 0, was]);
 });
 
 // ---- the damage forecast ----
@@ -528,9 +600,9 @@ function cards(enemy) {
   data.WAVES = [[{ groups: [{ enemy, count: 16, interval: 1.2, delay: 0, path: 'N', elite: false }] }]];
   let c = null;
   createSim({ data, seed: 3, practice: true }, ctx => { c = ctx; });
-  const w = c.s.wave, index = w.next ?? w.latest, hp = enemyHp(c, enemy, 'N', index, false, w.next != null ? w.nextMod : w.mod);
+  const w = c.s.wave, index = w.next ?? w.latest, mod = w.next != null ? w.nextMod : w.mod, hp = enemyHp(c, enemy, 'N', index, false, mod);
   let n = 0;
-  return { hp, price: (family, over) => expectedDps(c, c.plotById.get('P1'), family, { ...model(c, family, 1, null, 0, 1), crit: 0, ...over }, 'probe' + n++) };
+  return { hp, cut: wormCut(c, index, 0, mod), price: (family, over) => expectedDps(c, c.plotById.get('P1'), family, { ...model(c, family, 1, null, 0, 1), crit: 0, ...over }, 'probe' + n++) };
 }
 
 // The forecast is rounded to 0.1, so its ratios hold to about a percent.
@@ -547,13 +619,16 @@ test('the damage forecast counts a 쇠똥구리\'s snowball as the size it has g
 });
 
 test('the damage forecast prices a hit that would cut a worm at a seventh of the worm, a splash at a third', () => {
-  const { hp, price } = cards('worm');
-  const below = price('sling', { dmg: 0.24 * hp }), big = price('sling', { dmg: 2 * hp });
+  const { hp, cut, price } = cards('worm');
+  // The cut is the sim's (wormCut: the plain worm of the wave priced), a small share of this worm.
+  assert.ok(cut > 0 && cut < 0.1 * hp, cut + ' of ' + hp);
+  const under = 0.96 * cut, below = price('sling', { dmg: under }), big = price('sling', { dmg: 2 * hp });
   assert.ok(below > 0);
-  assert.ok(close(price('sling', { dmg: 0.12 * hp }), below / 2), 'under the cut a hit is a hit');
-  assert.ok(close(big / below, 1 / 7 / 0.24), 'a one-shot sniper: ' + (big / below).toFixed(3));
-  const shell = price('cannon', { dmg: 0.24 * hp }), bigShell = price('cannon', { dmg: 2 * hp });
-  assert.ok(close(bigShell / shell, 1 / 3 / 0.24), 'a cannon: ' + (bigShell / shell).toFixed(3));
+  assert.ok(close(price('sling', { dmg: under / 2 }), below / 2), 'under the cut a hit is a hit');
+  assert.ok(close(big / below, hp / 7 / under), 'a one-shot sniper: ' + (big / below).toFixed(3));
+  const shell = price('cannon', { dmg: under }), bigShell = price('cannon', { dmg: 2 * hp });
+  assert.ok(close(bigShell / shell, hp / 3 / under), 'a cannon: ' + (bigShell / shell).toFixed(3));
+  assert.ok(close(price('cannon', { dmg: cut }) / bigShell, 1), 'a shell at the cut is priced as a cutting one');
   assert.ok(bigShell > big, 'the cannon beats the one-shot sling here');
 });
 

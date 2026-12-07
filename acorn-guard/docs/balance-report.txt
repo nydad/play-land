@@ -1,3 +1,188 @@
+BALANCE-3.5.0 · 2026-12-07 · five new guests: 쇠똥구리, 지렁이, 고라니, 오소리, 청개구리 (owner: "몬스터 종류 4~6개 정도 특색있게
+추가해줘")
+
+Commands, from acorn-guard/ (raw outputs and the scratch tools kept out of the repo: meas.mjs = stage-check's bot boards on seeds 1-8,
+freq.mjs = the pure visitor rolls, gduel.mjs = an 80 m test road, depth.mjs = how far along its road each guest got):
+  AG_WORKERS=2 node tools/stage-check.mjs --snap --chapters=1-20 --record
+  node tools/fun-metrics.mjs --skill=normal --seeds=3
+  node tools/endless-econ.mjs --seeds=1-6 --waves=150 --spend=focus --stopAfter=5
+  node tools/validate-data.mjs
+"3.4.3" is 180b819 (no new guests), "spec" is cd210ce (the design spec's numbers), "final" is 1f88e11 (the balance pass) and, where it says so,
+89982a2 (the review fixes: the worm's cut, the guests' forecast and notices). Only the 2-seed snapshot and the endless runs were measured at
+89982a2; the fix moved no snapshot outcome but stage 13's.
+
+1. THE GUESTS (data/enemies.js rows, sim/guests.js rules)
+  species      hp spec -> final   bite spec -> final   rule
+  dungBeetle   100 -> 110         2                    a snowball (0.35 of its health, +0.03 a metre walked, up to 1.8) takes every hit first;
+                                                       broken, never back, 1.2 s daze; the burning log and embers melt it
+  worm         96 -> 220          2                    a direct hit >= its cut does nothing and splits it in two, twice; quarters take hits
+  waterDeer    75 -> 260          1.5 -> 2             takes 0.3 of a hit while free; in full when slowed, frozen or stunned and 1.2 s after
+  badger       150                1.5                  digs 8 s at its 삽 spot, then breaks out under the barn: breach 4 -> 2
+  treeFrog     60 -> 220          1 -> 2               takes 0.35 from the family that last hit it; another family lands in full and repaints it
+  - Why the health went up: a squad's health is paid out of its own wave's animals, so a light squad costs the player nothing. At the spec numbers
+    every beetle, worm, deer and frog fell in the first 10-45% of its road on every bot board, and squads were 1.1-1.7% of a wave in stages 13-20
+    (target 2-8%). Hp raises the deer's and the frog's depth; worm hp hardly matters (big hits split it).
+  - Beetle 110: at 120 the official stage-8 normal pair took 3.47 min, under stage-check's 3.5 min floor (110: 3.54; 3.4.3: 3.50); at 250 a squad
+    was a median 11% of its wave (p90 20%).
+  - Worm 220: at 300 the skilled bot lost 4 of 8 stage-13 runs with no worm bite at all (indirect pressure).
+  - Deer and frog bite 2 so a leak costs something (lazy stage 15: 4.6 -> 6.1 bites a run).
+  - Breach 4 -> 3 -> 2: at 4 the skilled bot lost 4.9 a stage-16 run; at 3 the official stage-16 seed-2 normal run lost (3.4.3 cleared it at 24.3)
+    and validate-data failed "practice budget exceeds observed earnings". At 2 (anything <= 2.2) it clears at barn 1. Its walking bite is 1.5.
+  - Worm cut (89982a2): 0.25 of the body's own health meant 0.25 of a stage-13 worm wearing its road factor, tier, omen and the 3.4.3 acorn factor
+    (69-136k); an L5 cannon hits 1-3k, so only a 연쇄 폭발 pop ever split one and the rule went unseen. Now sim/enemies.js wormCut =
+    0.04 x ENEMIES.worm.hp x waveHp(wave) x 0.5^gen: cannons and lightning split 77-83% of the stage-13 worms (normal and good bot, seeds 1-6),
+    every seed at least once; a fountain's, a hive's or a rapid sling's small hits seldom do.
+
+2. RULE CHANGES THE BALANCE PASS NEEDED
+  - combat.js left(): a digging badger ranks by its tunnel's head, (road left) x (1 - dig). Under plain 'first' targeting the towers kept shooting the
+    wave walking past it: at the spec numbers the normal bot took 11.2 badger bites a stage-16 run, and 2 of 3 badgers broke out in front of boards
+    that covered every 삽 spot.
+  - visitors.js: a debut stage's squads are all its newcomer's. With eight species and fresh weight 3 the late newcomers came in only 6.6-17.8% of
+    their stage's other eligible waves (target >= 25%). The fresh weight still applies in the two stages after the debut.
+  - Review fixes with a balance side (89982a2): a knockback stops a dig at once; a worm piece fills the fever gauge and rolls 연쇄 폭발 at its share;
+    the forecast prices a frog by the other families' share of the rates that reach it, and reprices deer and frog waves when the board changes.
+
+3. FREQUENCY (pure rolls: story seeds 1-200, forest seeds 1-150)
+  Story: a squad in 45.2% of eligible waves (target 45 +-5); the 50% health cap never triggers.
+  stage   squad share   the debut's share of the stage's other eligible waves (target >= 25%)   spec pool
+    7     48.7%         dungBeetle 35.9%                                                      18.1%
+   13     44.1%         worm 30.1%                                                            17.8%
+   14     47.8%         skunk 34.8%                                                           14.1%
+   15     46.0%         waterDeer 32.5%                                                        9.0%
+   16     45.6%         badger 32.0%                                                           7.6%
+   17     43.2%         treeFrog 29.0%                                                         6.6%
+   18     43.6%         bat 29.5%                                                              6.4%
+  Squad health share of its wave (story), p10 / median / p90 / max, target 2-8%:
+    dungBeetle 2.5 / 4.9 / 9.1 / 17.4   worm 1.7 / 3.0 / 5.2 / 9.5   waterDeer 2.9 / 5.5 / 8.6 / 17.7   badger 0.7 / 1.2 / 2.1 / 4.2
+    treeFrog 3.0 / 4.9 / 8.4 / 15.2     (old guests: hare 1.2, skunk 1.1, bat 0.6 median)
+  The badger stays at 1.2%: it is paid in breaches, not in health (more health = more breaches against the normal and skilled bots).
+  Endless: no squad in waves 1-24 (the golden passes); 33.6% of waves 25-60, 34.0% of 61-90 (target ~35%); every species >= 5% of squads by k60
+  (frog 5.4%, from its k49 start). Forest squads are a median 1.9% of a wave; forest frog squads (6-12 strong) the widest (median 6.4%, p90 19.7%).
+
+4. OFFICIAL 2-SEED SNAPSHOT (tools/stage-snapshots.json, re-recorded at 89982a2): median barn 3.4.3 -> 3.5.0, clears in brackets
+  st   normal                good                  lazy
+   7   48.0 -> 48.0 (2/2)    36.5 -> 46.5 (2/2)    36.0 -> 45.5 (2/2)
+  13   71.2 -> 86.0 (2/2)    71.2 -> 50.9 (2/2)    53.4 -> 69.6 (2/2)
+  15   62.5 -> 56.2 (2/2)    59.0 -> 57.6 (2/2)     7.1 ->  8.1 (1/2 -> 1/2)
+  16   62.2 -> 50.6 (2/2)    57.9 -> 34.9 (2/2)     0.0 ->  0.0 (0/2 -> 0/2)
+  17   50.0 -> 38.8 (2/2)    41.6 -> 26.9 (2/2)     0.0 -> 23.4 (0/2 -> 1/2)
+  - Stages 1-6 and 20 play the same; normal clears every stage 6-20. Guest bites over all 120 samples: three, each one badger breakout of 5.6
+    (16 normal seed 2, 16 good seed 2, 19 good seed 2).
+  - The normal drops at 15-17 are mostly old species leaking more while the towers spend fire on the squad: 15 seed 2 crow 35, hedgehog 12.6;
+    16 seed 2 hedgehog 29.4, crow 33.6, badger 5.6 (cleared at barn 1); 17 seed 2 hedgehog 16.8, crow 5.6.
+  - Stage 13 moved with the worm's cut: normal 74 -> 100 (seed 1) and 67.7 -> 71.9 (seed 2), good 68.4 -> 74 and 43.9 -> 27.9, lazy 13.4 -> 74.2
+    and 44.7 -> 64.9 (1f88e11 -> 89982a2). Splitting worms spend the towers' big hits on halves the splash then clears.
+  - Gates all PASS: late normal mean 62.4 (untouched 0 of 12), jackpot-free good lost 0 of 24, stage 11 not a lone spike, non-boss share 18.7%,
+    snapshot 80.73 min (target 70.5-119.5).
+
+5. STAGE-CHECK BOTS, 8 SEEDS (meas.mjs = stage-check boardOptions, seeds 1-8; at 1f88e11)
+  barn mean and median 3.4.3 -> final; guest b/r = the new guests' bites a run; lead = leader bites a run (the biggest noise)
+  st prof    barn mean             median           clears   guest b/r   lead b/r       squads   guest leaks / bodies
+   7 normal  48.0 -> 48.0   0.0    48.0 -> 48.0     8 -> 8   0.0         52.0 -> 52.0   17       0/74
+   7 lazy    39.8 -> 34.9  -4.9    41.0 -> 42.5     8 -> 7   0.0         52.0 -> 52.0   17       0/74
+   7 good    43.3 -> 47.6  +4.4    48.0 -> 48.0     8 -> 8   0.0         52.0 -> 52.0   17       0/74
+  13 normal  87.1 -> 86.2  -0.9    90.3 -> 87.0     8 -> 8   0.0         12.2 -> 13.0   21       0/128 (3.5 splits a run, before the cut fix)
+  13 lazy    48.1 -> 40.8  -7.3    64.9 -> 44.7     6 -> 7   0.0         33.1 -> 38.8   21       0/118
+  13 good    48.2 -> 38.6  -9.5    59.7 -> 46.1     8 -> 7   0.0         37.5 -> 37.5   21       0/117 (seed 7: 12 hedgehog leaks)
+  15 normal  73.8 -> 67.1  -6.7    80.0 -> 73.7     8 -> 8   0.0         15.0 -> 20.0   22       0/134
+  15 lazy    15.0 -> 20.8  +5.7     3.9 -> 14.1     4 -> 5   6.1         33.4 -> 21.2   22       20/134
+  15 good    33.2 -> 40.4  +7.2    36.3 -> 40.4     7 -> 7   3.2         26.5 -> 26.5   22       9/134
+  16 normal  87.3 -> 84.4  -2.9   100   -> 100      8 -> 8   0.7          6.5 -> 6.5    19       2/59 breaches
+  16 lazy     0.0 -> 9.8   +9.8     0.0 -> 0.0      0 -> 3   0.0         29.4 -> 35.2   19       0/59
+  16 good    50.4 -> 32.7 -17.7    51.0 -> 34.2     8 -> 8   2.4         40.0 -> 49.0   19       7/59 breaches
+  17 normal  66.3 -> 66.0  -0.3    50.0 -> 50.0     8 -> 8   0.0         33.8 -> 31.3   15       0/145
+  17 lazy    15.4 -> 24.3  +8.9     8.3 -> 27.6     5 -> 6   2.1         58.4 -> 48.3   15       6/145
+  17 good    26.6 -> 26.0  -0.6    24.1 -> 15.0     7 -> 8   0.0         67.5 -> 71.9   15       0/145
+  - Runs that cleared before and lost after (lazy 7 seed 5, good 13 seed 7, lazy 17 seed 6) had 0 guest bites: old species leaking.
+  - The same runs at the spec numbers with the old pool: normal 16 took 11.2 badger bites a run (median 100 -> 80.4), good 16 7.0 (6 of 8 cleared),
+    lazy 16 8.2; the frog lazy 17 4.9 and good 17 2.8; deer, worm and beetle about 0 everywhere.
+  - Old species' bites a run, 3.4.3 -> final (indirect): normal 15 hedgehog 0 -> 1.6, normal 16 hedgehog 2.4 -> 3.7, normal 17 hedgehog 0 -> 2.1,
+    good 16 owl 17.3 -> 23.0 and crow 7.0 -> 11.9.
+
+6. HOW FAR EACH GUEST GETS (median % of its road reached, 100 = leaked; in brackets the share past 80%; at 1f88e11)
+  guest @ stage   normal                lazy                   good                  focus
+  beetle @7       30% (5%)              66% (15%)              55% (15%)             -
+  worm @13        14% (0%)              18% (4%)               18% (7%)              18% (0%)
+  deer @15        44% (25%), 0 leaked   84% (52%), 20 leaked   81% (51%), 9 leaked   60% (24%), 6 leaked
+  badger @16      17%, 2 breaches       14%, 0                 18%, 7 breaches       20%, 2
+  frog @17        22% (2%)              37% (23%), 6 leaked    42% (24%), 0          37% (17%), 0
+  (spec numbers: every beetle, worm, deer and frog fell at 10-45%)
+
+7. STAR-CONCENTRATION PROBE (meas.mjs --profiles=focus, seeds 1-6, stages 13-20, at 1f88e11: the stage's practice budget, every garrison seat
+   Lv5 ★3, every other star on the two trunk sites F1 and N3 forced to sling/sniper)
+  st   barn mean 3.4.3 -> final   median          clears   guest bites a run   squads   guest leaks
+  13   97.4 -> 100.0              100 -> 100      6 -> 6   0.0                 16       0/98
+  14   92.6 -> 100.0              100 -> 100      6 -> 6   (skunk debut)
+  15   56.2 -> 51.4               68.5 -> 53.6    4 -> 5   1.9                 17       6/100
+  16   54.9 -> 65.3               64.7 -> 95.8    4 -> 4   0.9                 12       2 breaches/37
+  17   86.3 -> 72.7               100 -> 85.0     6 -> 6   0.0                 12       0/114
+  18   96.9 -> 95.0               100 -> 100      6 -> 6   (bat debut)
+  19   52.0 -> 44.4               41.5 -> 28.2    6 -> 6   0.9                 7        2/29
+  20   31.7 -> 32.2               20 -> 20        6 -> 6   0.0                 9        0/53
+  - Guests never alone cause a loss: MET. Guests cost 8-20 barn a stage in 13-20: NOT MET (0-1.9). 1-3 bodies a squad leak, breach or reach the
+    trunk with a full ball: NOT MET (0-0.35). At the spec numbers this probe lost 8.4 (16), 9.3 (18) and 6.5 (19) to guests, nearly all of it the
+    badger the towers ignored, the same flaw that cost the normal bot 11.2.
+  - The limit is structural: every bot board, this probe's included, keeps the other seats at ★3 with fountains and every family, so the rules
+    rarely fire (slows hold the deer, other families repaint the frog, splash splits are cheap, the 삽 spot is covered). A board stripped of that
+    support (the rest ★0) loses stage 16 with no guests at all.
+
+8. COUNTER PROBES (gduel.mjs: one 80 m road, sites every 4 m; a squad of 8 (badger 4) against the board its rule punishes (A) and its answer (B);
+   control: a plain mouse with the guest's health, pace and count on the same boards; leaks a squad, 3 seeds; hp x = the health multiplier)
+  worm     A two snipers ★8, B mortar + storm shroom: hp x6 A 8/8 leak (24 splits), B 0; x10 A 8, B 0; x16 A 4, B 0; control 0 / 0 throughout.
+  deer     A sniper + mortar, B sniper + ice fountain (cheaper): x3 A 4.3, B 0.7 (control 0 / 0); x5 A 7.0, B 3.7 (control 0 / 1.3).
+  badger   A both towers at the barn end, B one on the 삽 spot (48 m): x5 A 4 breaches, B 0; x10 A 4, B 0 (control 0 / 0); x20 A 4, B 2.7.
+  frog     A two snipers, B sniper + mortar: x5 A 2.7, B 0 (control 0 / 0); x10 A 6.3, B 0 (control 4 / 0). Sniper + rapid sling (one family): x5 4.7,
+           no better than A. Sniper + lens: x5 0, but at x10-16 as bad as A: the lens's ticking beam repaints the frog, so most of it lands at 35%.
+  beetle   A rapid sling + mortar at the barn end, B the sling moved to the burrow: x3 no leaks either way, the ball breaks at d62 (A) vs d1 (B);
+           x5 d65 vs d8; x8 A 0, B 1.3 (control B 1.3, B's geometry). The rule works as a "when": B breaks it small, A meets it full-sized.
+
+9. CONTINUOUS STORY CAMPAIGN (tools/fun-metrics.mjs --skill=normal --seeds=3, at 1f88e11)
+                     13    14    15     16    17    18    19    bitten (<100)   defeats / retries
+  3.4.3 (180b819)    100   100   71.6   74    80    100   74    4/7 PASS        0-1 at 16 / 0-1
+  final              100   100   80     100   80    80    74    4/7 PASS        0 / 0 (3/3 finished)
+  The other fun-metrics rows give 3.4.3's verdicts (the same soft rows miss: level-ups, bombardment charge, fever time, stage-8 time). 3.4.3 run
+  the same way (3 seeds) scores 4/7; BALANCE-3.4.3 gives 7/7 over 6 seeds.
+
+10. ENDLESS FOREST (tools/endless-econ.mjs --spend=focus --waves=150 --stopAfter=5; first leak after k30 / virtual barn fell / board DPS at k60)
+  seed   89982a2                     1f88e11 (final)       spec cd210ce        3.4.3
+   1     k72 / k112 / 765k           k72 / k112            -                   (k111-114, seeds 1-3)
+   2     k62 / k72  / 500k           k62 / k78             k62 / k111          k76 / k111 (816k at k60)
+   3     k46 / k114 / 626k           k46 / k112 (breach 3) k46 / k114          -
+   4     k65 / k78  / 554k           k72 / k110 (breach 3) k65 / k112          -
+   5     k59 / k71  / 515k           k59 / k78             k47 / k72           k110 / k112 (729k)
+   6     k72 / k114 / 799k           k72 / k114            k72 / k113          -
+  - Three of six seeds fall at k71-78 at 89982a2 (3.4.3: k111-114). With the forest squads switched off (endlessChance 0,
+    at 1f88e11) seeds 2 and 5 fall at k111-112 again. The leaks at k60-78 are crows and butterflies in waves without a squad; the guests' own
+    forest leaks are a few badgers (15-18 barn a seed over k25-110).
+  - The early-falling seeds have a weaker star board by k60 at the same star count (500-554k board DPS against 626-799k on the seeds that hold,
+    816k on 3.4.3 seed 2, all at 136-145 stars). Not pinned down: the squads change the run's random draws (star luck) or the focus spender's DPS
+    ranking picks other towers. Pay checks (no wave pays 1억 before k250, no tower above 256 stars): ok.
+
+11. TARGETS AT A GLANCE (spec §7)
+  normal within 3 barn of 3.4.3 on 7/13/15/16/17   8 seeds: medians 0 / -3.3 / -6.3 / 0 / 0, every run cleared; 2-seed snapshot -6 to -12 at
+                                                   15-17 from old-species leaks, +14.8 at 13 after the cut fix                       PARTLY MET
+  lazy loses 5-15 more                             guest bites a run 0 / 0 / 6.1 / 0 / 2.1: only stage 15 (the deer)                 NOT MET
+  skilled bot unchanged                            guest bites a run 0 / 0 / 3.2 / 2.4 / 0; snapshot good lost 0 of 24               CLOSE
+  focus probe                                      never alone a loss MET; 8-20 barn a stage NOT MET (0-1.9); 1-3 a squad NOT MET
+  frequency                                        story 45.2% MET; debut >= 25% MET (29-36%); endless 33.8% MET; each >= 5% by k60 MET
+  squad health 2-8%                                beetle, worm, deer, frog medians MET; badger 1.2% NOT MET (by choice)
+  fun-metrics 13-19 >= 4/7, no seed losing twice   4/7, 0 losses MET
+  endless pressure kept (3.4.3 falls k111-114)     3 of 6 seeds MET at 89982a2 (k112-114); seeds 2, 4, 5 fall at k71-78              NOT MET
+  counters work                                    worm, deer, badger, frog clearly; the beetle by where its ball breaks (d1-8 vs d62-70)
+
+12. KNOWN RISKS
+  - Endless: the k71-78 falls on half the seeds (section 10) need a look before the endless forest is called balanced for 3.5.0.
+  - Practice receipts were not rewritten. tools/practice-receipts.mjs in check mode differs from src/data/practice-kills.js (last written at 3.4.0;
+    on 180b819 it already differs in 216 lines, stages 1-5 included). With fresh receipts written, stage-check fails three gates (stage 3 normal barn
+    74 above its 45-58 band, the stage 10 pressure index 50.4 against stage 9's 65.4, stage 20 normal clear in 3.15 min) and late normal barns jump
+    (11 74 -> 100, 14 68.5 -> 100, 16 62 -> 94, 17 50 -> 90). Adopting them means a retune and a re-record.
+  - Stage 16 seed-2 normal clears at barn 1. Anything that makes it lose fails validate-data's "practice budget exceeds observed earnings" (that check,
+    unlike stage-check, does not skip a lost late normal run). Keep the badger's breach at 2.2 or less.
+  - Stage 19 normal lets two badgers break out on both official seeds at 1f88e11 (spec target: >= 70% killed before the breach).
+  - The worm's cut (0.04 of a plain wave worm) is tuned on stage 13; worms come in endless waves from k31, where the split share is not re-checked.
+  - Sections 5-9 were measured before 89982a2; that fix moved only stage 13's outcomes in the 2-seed snapshot.
+
+
 BALANCE-3.4.3 · 2026-12-07 · story and endless difficulty against the acorns a run holds (owner: "난이도 증가에 비해서 초소 업그레이드 속도가 더 빠른느낌",
 then "도토리 수급대비 강력한 기준 체크해보고")
 

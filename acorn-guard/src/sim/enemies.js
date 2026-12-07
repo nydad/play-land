@@ -26,6 +26,9 @@ export function darkened(c,t) {
 
 // 3.2.3 how much the endless forest has grown since its first wave (WAVE.growth a wave): the leaders' health follows it in full (enemyHp).
 export const endlessGrowth = wave => Math.min(ENDLESS.maxMultiplier, WAVE.growth ** Math.min(400, Math.max(0, wave-ENDLESS.offset-1)));
+// 3.4.2 (owner, endless wave 65: "몹들이 나오자마자 다 녹아버려") how much tougher than that growth the forest's animals and leaders are: ENDLESS_PAY.hpRise
+// a wave past the knee, 1 for endless waves 1-knee (as before). waveHp and enemyHp apply it inside ENDLESS.maxMultiplier; the pay never reads it.
+export const endlessRise = wave => ENDLESS_PAY.hpRise ** Math.min(400, Math.max(0, wave-ENDLESS.offset-ENDLESS_PAY.knee));
 // 3.4.0 what a kill's bounty follows instead (economy.baseBounty; owner: "도토리 나오는양이 말도안되게 많이나와 몇억씩나와 120탄넘어가니까"):
 // the same growth for the first ENDLESS_PAY.knee waves after the first (exactly endlessGrowth there, so endless waves 1-31 pay as in 3.3.0),
 // then ENDLESS_PAY.follow of each further wave's growth. Health keeps the full growth, so a board that stops buying still falls behind.
@@ -36,7 +39,7 @@ export const endlessPay = wave => {
 export function waveHp(c,index,mod=c.waveById?.get(index)?.mod) {
   const endless = c.s.mode==='endless', exponent = endless ? index-ENDLESS.offset+ENDLESS.hpOffset : index-1;
   const swarm=mod==='swarm';
-  return Math.min(ENDLESS.maxMultiplier,WAVE.growth ** Math.min(400,exponent) * c.data.TUNING.chapterHpMul[c.s.chapter-1]) * DIFFICULTY[c.s.difficulty].hp*(swarm?0.6:1);
+  return Math.min(ENDLESS.maxMultiplier,WAVE.growth ** Math.min(400,exponent) * c.data.TUNING.chapterHpMul[c.s.chapter-1] * (endless ? endlessRise(index) : 1)) * DIFFICULTY[c.s.difficulty].hp*(swarm?0.6:1);
 }
 function visitingBoss(c,wave) {
   return c.s.mode==='story' && c.data.WAVES &&
@@ -61,7 +64,7 @@ export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)
     // to this chapter); the chapter's own boss and endless bosses keep bossHpMul.
     const own=!visitingBoss(c,wave);
     mul = bossScale(c.data.TUNING,c.s.chapter,own,type)*DIFFICULTY[c.s.difficulty].hp;
-    if (c.s.mode==='endless') mul *= endlessGrowth(wave);
+    if (c.s.mode==='endless') mul *= Math.min(ENDLESS.maxMultiplier, endlessGrowth(wave)*endlessRise(wave));
   }
   // v2.1: a returning species wears the chapter's tier (colour in the view) and is tougher for it.
   const tier = boss ? 0 : tierOf(type,c.s.chapter);

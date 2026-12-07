@@ -1,11 +1,12 @@
 // 3.4.0 끝없는 숲 도토리 (owner: "도토리 나오는양이 말도안되게 많이나와 몇억씩나와 120탄넘어가니까"; data/endless-pay.js): an endless kill pays the
-// forest's growth in full to endless wave 31 and half of each later wave's growth, a star past ★5 costs ×1.09 in the endless forest, and no
-// tower holds more than STAR.saveMax bought stars. The story's bounty and star prices are as they were.
+// forest's growth in full to endless wave 31 and half of each later wave's growth, a star past ★5 costs ×1.12 in the endless forest (3.4.0: ×1.09), and
+// no tower holds more than STAR.saveMax bought stars. 3.4.2: past the knee the forest's animals and leaders also grow ENDLESS_PAY.hpRise a wave
+// more (endlessRise). The story's bounty, health and star prices are as they were.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/index.js';
 import { baseBounty } from '../src/sim/economy.js';
-import { endlessGrowth, endlessPay, enemyHp } from '../src/sim/enemies.js';
+import { endlessGrowth, endlessPay, endlessRise, enemyHp, waveHp } from '../src/sim/enemies.js';
 import { omenFx } from '../src/sim/omen.js';
 import { COIN, DIFFICULTY, DT, ENDLESS, PAD, STAR, WAVE } from '../src/data/constants.js';
 import { ENDLESS_PAY } from '../src/data/endless-pay.js';
@@ -27,7 +28,7 @@ function context(options) {
 const at = k => ENDLESS.offset + k; // endless wave k as a global wave index
 
 test('3.4.0 endlessPay is endlessGrowth to endless wave 31 exactly, then half of each further wave\'s growth', () => {
-  assert.deepEqual(ENDLESS_PAY, { knee: 30, follow: 0.5, starPrice: 1.09 });
+  assert.deepEqual(ENDLESS_PAY, { knee: 30, follow: 0.5, starPrice: 1.12, hpRise: 1.04 });
   assert.ok(Object.isFrozen(ENDLESS_PAY));
   // w = k-1 = 0..30 (and the waves before the forest's first, clamped to 0): the very same number.
   for (let wave = ENDLESS.offset - 3; wave <= at(31); wave++) assert.equal(endlessPay(wave), endlessGrowth(wave), `wave ${wave}`);
@@ -41,7 +42,7 @@ test('3.4.0 endlessPay is endlessGrowth to endless wave 31 exactly, then half of
   close(endlessPay(at(401)), WAVE.growth ** (30 + 0.5 * 370));
 });
 
-test('3.4.0 an endless kill\'s bounty follows endlessPay while every animal\'s and leader\'s health keep the full growth', () => {
+test('3.4.0 an endless kill\'s bounty follows endlessPay while every animal\'s and leader\'s health keep the full growth (and 3.4.2\'s rise)', () => {
   const c = context({ mode: 'endless' });
   for (const type of ['mouse', 'ant', 'beetle']) {
     const bounty = k => baseBounty(c, type, at(k), false, 1);
@@ -53,7 +54,23 @@ test('3.4.0 an endless kill\'s bounty follows endlessPay while every animal\'s a
   const boss = ENDLESS.bosses[0];
   close(baseBounty(c, boss, at(131), false, 1) / baseBounty(c, boss, at(1), false, 1), WAVE.growth ** (30 + 0.5 * 100));
   const hp = k => enemyHp(c, boss, 'N', at(k), false, null);
-  close(hp(131) / hp(1), WAVE.growth ** 130);
+  close(hp(131) / hp(1), WAVE.growth ** 130 * ENDLESS_PAY.hpRise ** 101);
+  close(hp(30) / hp(1), WAVE.growth ** 29);
+});
+
+test('3.4.2 endlessRise: 1 to endless wave 30, then ENDLESS_PAY.hpRise a wave; endless waves 1-30 and every story wave keep their health', () => {
+  for (let k = -3; k <= 30; k++) assert.equal(endlessRise(at(k)), 1, `k${k}`);
+  assert.equal(endlessRise(at(31)), ENDLESS_PAY.hpRise);
+  close(endlessRise(at(65)), ENDLESS_PAY.hpRise ** 35);
+  assert.equal(endlessRise(at(431)), endlessRise(at(600)));
+  const c = context({ mode: 'endless' });
+  // The animals' wave health: growth × rise inside the cap, the 3.4.1 number up to k30.
+  for (let k = 1; k <= 30; k++) close(waveHp(c, at(k), null), WAVE.growth ** (k + ENDLESS.hpOffset) * c.data.TUNING.chapterHpMul[c.s.chapter - 1] * DIFFICULTY[c.s.difficulty].hp);
+  close(waveHp(c, at(80), null) / waveHp(c, at(30), null), WAVE.growth ** 50 * ENDLESS_PAY.hpRise ** 50);
+  assert.equal(waveHp(c, at(300), null), ENDLESS.maxMultiplier * DIFFICULTY[c.s.difficulty].hp, 'the cap still holds');
+  // The story never reads it.
+  const story = context({});
+  for (let w = 1; w <= 9; w++) close(waveHp(story, w, null), WAVE.growth ** (w - 1) * story.data.TUNING.chapterHpMul[story.s.chapter - 1] * DIFFICULTY[story.s.difficulty].hp);
 });
 
 test('3.4.0 the story\'s bounty is the 3.3.0 bounty: the linear rise, the stage\'s coin scale and its omen, no growth term', () => {
@@ -117,7 +134,7 @@ function visit(sim, i) {
   return p.id;
 }
 
-test('3.4.0 a star past ★5 costs ×1.09 a star in the endless forest; the story keeps ×1.25', () => {
+test('3.4.2 a star past ★5 costs ×ENDLESS_PAY.starPrice (1.12) a star in the endless forest; the story keeps ×1.25', () => {
   const fifth = family => Math.round(levelCost(family, 5) * STAR.priceMul[STAR.max - 1]);
   for (const family of ['sling', 'cannon', 'mirror']) {
     const stations = [[family, 5, 'A', 5], [family, 5, 'A', 7], [family, 5, 'A', 4]];
@@ -127,7 +144,7 @@ test('3.4.0 a star past ★5 costs ×1.09 a star in the endless forest; the stor
     assert.equal(five.starCost, fifth(family), 'the fifth star is priced as before');
     assert.equal(six.starCost, Math.round(fifth(family) * ENDLESS_PAY.starPrice));
     let cost = fifth(family);
-    for (let i = 0; i < 3; i++) cost = Math.round(cost * 1.09);
+    for (let i = 0; i < 3; i++) cost = Math.round(cost * ENDLESS_PAY.starPrice);
     assert.equal(eight.starCost, cost);
     assert.deepEqual([six.starMax, eight.starMax, five.starMax], [null, null, null]);
     const [storySix] = story.state.towers.map(t => story.towerInfo(t.id));

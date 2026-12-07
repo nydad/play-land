@@ -2342,7 +2342,7 @@ test('3.4.0 a real tower at the star cap wears 최고 in the tray, from the sim\
   s.money=1e12;
   assert.deepEqual(sim.cmd({type:'upgrade',plotId:'N3'}),{ok:false,reason:'maxed'});
   assert.equal(capped.starUps.length,STAR_CAP);
-  // A tower below the cap keeps its price (the endless ×1.09 step past ★5) and no 최고.
+  // A tower below the cap keeps its price (the endless ENDLESS_PAY.starPrice step past ★5) and no 최고.
   const below=sim.towerInfo(s.towers.find(q=>q.plotId==='N1').id);
   assert.ok(below.starCost>0);assert.equal(below.starMax,null);
 });

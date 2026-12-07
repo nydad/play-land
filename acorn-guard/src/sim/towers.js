@@ -27,13 +27,14 @@ function starPrice(c,t) {
   if (t.level!==5 || n>=STAR.saveMax) return 0;
   let cost=Math.round(levelCost(t.type,5)*STAR.priceMul[Math.min(n,STAR.max-1)]*c.discount);
   // 3.2.5 the endless forest prices a star past ★5 by a star's own power, so acorns that follow its growth keep buying; 3.4.0 ×1.09 a star
-  // (ENDLESS_PAY.starPrice, was 1.12) now that a kill pays only half the growth after endless wave 31.
+  // (ENDLESS_PAY.starPrice) now that a kill pays only half the growth after endless wave 31; 3.4.2 ×1.12 again, a star's own damage step, so
+  // piling stars on one tower no longer buys more damage per acorn with every star (owner, endless wave 65: four ★30 towers).
   const later=c.s.mode==='endless' ? ENDLESS_PAY.starPrice : STAR.laterPrice;
   for (let i=STAR.max;i<=n;i++) cost=Math.round(cost*later);
   return cost;
 }
 // 3.4.0 a tower holds at most STAR.saveMax bought stars (checkpoint.js refuses a save with more, so the 257th would make the run unloadable;
-// the endless forest's best tower holds about ★150 by wave 400 at ×1.09 a star). The panel shows the cap (최고) once it is reached; null before.
+// the endless forest's best tower holds about ★110 by wave 200 at ×1.12 a star). The panel shows the cap (최고) once it is reached; null before.
 const starCap=t=>starUps(t).length>=STAR.saveMax ? STAR.saveMax : null;
 // A family's role answer to a threat tag: a strength counts 1, a weakness only wastes shots (−¼).
 const roleSign=(r,tag)=>r.strong.includes(tag)?1:r.weak.includes(tag)?-0.25:0;

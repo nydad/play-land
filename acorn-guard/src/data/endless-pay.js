@@ -7,8 +7,12 @@
 //   follow     the share of the growth paid after the knee: ½ is the square root of the forest's growth, +2.96% a wave instead of +6%
 //              (wave 120 about 27만 a wave, wave 250 about 1,200만; a two-wave wallet first reaches 1억 at about wave 270)
 //   starPrice  each star past ★5 costs this much more than the one before in the endless forest (3.2.5: 1.12; the story keeps STAR.laterPrice
-//              1.25): with half the pay, 1.09 keeps the board level with the forest to about wave 150 and then lets the forest gain slowly
+//              1.25). 3.4.2: 1.12 again, a star's own damage step (STAR.growth): at 1.09 every further star on the same tower bought more
+//              damage per acorn than the last, so a board that piled its stars on a few towers ran away (owner, endless wave 65: four ★30
+//              towers, "몹들이 나오자마자 다 녹아버려")
+//   hpRise     3.4.2: from the knee on, the forest's animals and leaders grow this much more a wave on top of WAVE.growth (endless wave 31 is
+//              ×1.04, wave 65 ×3.9, wave 100 ×15.6), inside ENDLESS.maxMultiplier; waves 1-30 are untouched. The story never reads it.
 // Kept out of constants.js on purpose: tools/stage-digest.mjs binds the whole constants module into every story stage's digest, and the story
 // never reads these numbers, so a table of its own leaves every recorded stage digest as it was (3.2.5's ENDLESS.coinFollow and
 // ENDLESS.starPrice were removed from constants.js with the 3.4.0 digest re-record).
-export const ENDLESS_PAY = Object.freeze({ knee: 30, follow: 0.5, starPrice: 1.09 });
+export const ENDLESS_PAY = Object.freeze({ knee: 30, follow: 0.5, starPrice: 1.12, hpRise: 1.04 });

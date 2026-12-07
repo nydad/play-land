@@ -1,3 +1,50 @@
+BALANCE-3.4.2 · 2026-12-07 · the endless forest outgrown by a star-concentrating board (owner, endless wave 65, four towers at ★30 and three at
+★20: "끝없는 숲 난이도가 너무 낮은거같아 ... 난이도 증가에 비해서 초소 업그레이드 속도가 더 빠른느낌", "이정도면 그냥 몹들이 나오자마자 다 녹아버려")
+
+Commands, from acorn-guard/ (raw outputs kept out of the repo):
+  node tools/endless-econ.mjs --seeds=1-3 --waves=250 --spend=focus|greedy|wave [--stopAfter=5]   (focus is new: stars on the 4 best Lv5 attackers,
+                                                                                                 then the next 3, the rest held near ★5)
+  node tools/endless-econ.mjs --model --waves=300
+
+1. WHY IT RAN AWAY
+  - A star past ★5 multiplies a tower's damage by STAR.growth 1.12 but cost only ENDLESS_PAY.starPrice 1.09 more than the last one (3.4.0), so
+    every further star on the same tower bought more damage per acorn: a ★30 star is (1.12/1.09)^25 = 1.97x as acorn-efficient as a ★5 star.
+  - The harness bots spread stars (lowest level+stars first), so 3.4.0/3.4.1 measured R = board DPS x 60 / wave HP of 2-6 at k50-65 and called it
+    fine. The focus bot, calibrated to the owner's k65 board (four ★29, three ★18-19, the rest ★3-4), sits at R 7.2-12.4 at k65 and 17-38 at k100,
+    3-5x the greedy bot on the same income, and never leaked after k30 to k250 (3 seeds). Greedy and once-a-wave spenders never leaked either.
+
+2. THE CHANGE (src/data/endless-pay.js, src/sim/enemies.js; endless only, no stage digest moves)
+  - ENDLESS_PAY.starPrice 1.09 -> 1.12: a further star buys no more damage per acorn than the last.
+  - ENDLESS_PAY.hpRise 1.04 (new, endlessRise): from endless wave 31 animals and leaders get 1.04^(k-30) on top of WAVE.growth, inside
+    ENDLESS.maxMultiplier (x3.95 at k65, x15.6 at k100). Pay (endlessPay) is untouched; endless waves 1-30 and the story are bit-identical
+    (HP hashes: endless k1-30 6d04cecf, story c3f867fb).
+  - Neither alone works: starPrice 1.18 alone still holds to k138+ (R@65 2.2-2.5); hpRise 1.05 alone keeps the runaway (focus first bite k90).
+
+3. RESULTS (first leak after k30 / virtual barn fell / R at k65)
+  focus  seeds 1-3: k78 k78 k78 / k111 k112 k113 / 1.38 1.36 1.08     (3.4.1: none / held / 12.4 7.2 8.3)
+  greedy seeds 1-3: k113 k116 k122 / k122 k116 k142 / 0.49 0.45 0.54  (3.4.1: none / held / 2.6 2.2)
+  wave   seeds 1-2: k94 k112 / k113 k120 / 0.41 0.41                  (3.4.1: none / held / 1.6 1.9)
+  - From about k71 a wave lasts 50-72 game seconds (3.4.1: about 32 s) and ends with 280-290 animals on the field (fieldLimit 300).
+  - The HP cap now stops growth at k202 (animals) / k226 (leaders), 60+ waves after every bot falls (3.4.1: k317 / k357).
+  - Pay: --model k120 +-5 = 28.6만, k200 = 250.5만, first 1억 wave k282 (unchanged). Measured k120 bands pass on rows before the barn falls;
+    the k200 band is now read only while the board holds (the forest wins first).
+  - A 3.4.1 save loaded at k65 (focus seed 1): first bite k113, falls at k120; at k100: falls at k124. RULES_VERSION stays 14.
+
+4. KNOWN RISKS
+  - Spiky end: the barn usually goes in one or two waves at the lap-3 wall (k109-116, the k110 leader); single-wave bites of 68-114.
+  - The focus bot bites first although its R is 2-3x the greedy bot's: the forest's new roads find the towers left near ★5. A human who covers
+    the new roads should last to about k115-140.
+  - Bots use the 23 garrison seats of 37 plots; phone frame time at a sustained 280-300 animal field is not re-measured.
+
+5. STORY (not changed in 3.4.2)
+  - Continuous normal bot (fun-metrics, seeds 1-3): median barn 100 from stage 6 except stage 9 (81); stages 13-19 bitten 0/7 (target >= 4/7).
+  - The continuous board is only 1.1-1.25x a practice board's acorns (1.2-1.4x DPS), from luck income (+38% of practice income: kill
+    jackpots, crates and wanted rains, wave mods) and earlier, larger crate buffs. Practice-board barns at stages 8-20 come from one boss leak each,
+    so that margin takes every stage to 100. A star-focus bot is untouched in 15/15 stages.
+  - Static HP raises and STAR.priceMul changes break the jackpot-free good-bot practice gate (14/24 and 9/24 late samples lost). A wealth-adaptive
+    story HP (guarded to skip practice-opened stages, stage-check bit-identical) reaches 5/7 at alpha 0.8 but does not reach a star-focus player.
+    Being re-measured against a focus bot (laterPrice, awakening, continuous-only fixed HP) for a later release.
+
 BALANCE-3.4.1 · 2026-12-06 · acorn inflation and upgrade prices re-checked (owner: "도토리 인플레이션 체크도 다시해봐 너무 많이 벌리진 않는지 초소
 업그레이드 가격은 적절한지"); jet Lv4 and seednet Lv5 fixed; the fun-metrics Lv5-affordable row made to count stars
 

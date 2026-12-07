@@ -8,7 +8,8 @@
 //   node tools/endless-econ.mjs --summary=a.jsonl,b.jsonl         the summary of runs already recorded
 //   node tools/endless-econ.mjs --model --waves=300               no bot: the analytic income of every wave (MU × every animal killed once)
 // Options: --at=31,50,100,120,150,200,250 (summary waves), --src=<path of another checkout's src> (measure that build with the same bot,
-// e.g. 3.3.0 for a before/after), --keepBarn=0, --spend=greedy|wave|none, --calls=1 (let the bot call waves early), --dt=0.1.
+// e.g. 3.3.0 for a before/after), --keepBarn=0, --spend=greedy|wave|focus|none, --calls=1 (let the bot call waves early), --dt=0.1,
+// --stopAfter=N (end a run N waves after its virtual barn fell). focus is the 3.4.2 human proxy: stars piled on the four best towers.
 //
 // What the bot does that a player does not (harness only; the sim itself is never changed):
 // - The good bot calls a wave as soon as no plot of the current chapter needs building; no plot belongs to the forest's chapter 8, so it would
@@ -99,6 +100,40 @@ async function play(seed) {
       if (!bought) break;
     }
   }
+  // 3.4.2 --spend=focus (a human proxy, owner's k65 board: four ★30, three ★20, the rest ★5): build and level every open seat like greedy until
+  // each is Lv5 (no star before that), then stars by a key = stars + offset of the tower's DPS rank among the Lv5 attack towers
+  // (sim.towerInfo(t.id).dps, re-ranked once a wave): the top --focusA (4) offset 0, the next --focusB (3) offset --offB (10), every other
+  // tower --offR (25). The lowest key buys; when it cannot be afforded the bot saves for it (no fall-through to cheaper stars).
+  const FA=Number(arg.focusA ?? 4), FB=Number(arg.focusB ?? 3), OB=Number(arg.offB ?? 10), OR=Number(arg.offR ?? 25);
+  let rank=new Map(), rankedAt=-1;
+  function rerank() {
+    const rows=s.towers.filter(t=>t.level===5).map(t=>{ const i=sim.towerInfo(t.id); return {id:t.id,dps:i?.dps ?? 0,attack:i?.kind==='attack' ? 1 : 0}; })
+      .sort((a,b)=>(b.attack-a.attack) || (b.dps-a.dps));
+    rank=new Map(rows.map((r,i)=>[r.id,r.attack ? i : 1e3])); rankedAt=cur;
+  }
+  function spendFocus() {
+    const h=s.hero, keep=h.padPlotId;
+    for (let guard=0;guard<400;guard++) {
+      const rows=seats.map(r=>{ const p=c.plotById.get(r.id), t=p && c.towerById.get(p.towerId);
+        return {...r,p,t,depth:t ? t.level+(t.starUps?.length ?? 0) : 0}; }).filter(r=>r.p && r.p.open);
+      const low=rows.filter(r=>!r.t || r.t.level<5).sort((a,b)=>a.depth-b.depth);
+      let bought=false;
+      for (const {id,type,branch,t} of low) {
+        h.padPlotId=id;
+        const cmd=!t ? {type:'build',family:type} : t.level===3 && !t.branch ? {type:'branch',branch} : {type:'upgrade'};
+        if (!padCommand(c,{...cmd,plotId:id})) { bought=true; break; }
+      }
+      if (!bought && !low.length) {
+        if (rankedAt!==cur || rank.size===0) rerank();
+        const off=i=>i<FA ? 0 : i<FA+FB ? OB : OR;
+        const top=rows.filter(r=>r.t?.level===5).map(r=>{ const i=rank.get(r.t.id) ?? 1e3; return {id:r.id,i,key:(r.t.starUps?.length ?? 0)+off(i)}; })
+          .sort((a,b)=>(a.key-b.key) || (a.i-b.i))[0];
+        if (top) { h.padPlotId=top.id; if (!padCommand(c,{type:'upgrade',plotId:top.id})) bought=true; }
+      }
+      h.padPlotId=keep;
+      if (!bought) break;
+    }
+  }
   const routeLen=id=>c.paths.get(id).length;
   const vFrom=10, armAfter=3;
   let armed=null, quiet=0, vbarn=100, vEnd=null, bearPushes=0;
@@ -121,7 +156,7 @@ async function play(seed) {
     const rec={k,seed,t:+s.t.toFixed(1),...acc,pay:acc.kill+acc.clear+acc.crate+acc.call,wallet:s.money,spent,earned:spent+s.money,
       towers:s.towers.length,lv5:s.towers.filter(t=>t.level===5).length,stars:b.stars,topStars:b.top?.n ?? 0,topNext:b.top?.next ?? null,
       topMax:b.top?.max ?? null,topFamily:b.top?.family ?? null,boardDps:Math.round(b.dps),waveHp:p?.hp ?? null,potBounty:p?.bounty ?? null,
-      heads:p?.heads ?? null,ratio:p ? +(b.dps*60/p.hp).toFixed(4) : null,field:s.enemies.length,armed,vbarn:+vbarn.toFixed(1),vEnd,bearPushes,
+      heads:p?.heads ?? null,dist:s.towers.filter(t=>t.level===5).map(t=>t.starUps?.length ?? 0).sort((a,b)=>b-a).join(','),ratio:p ? +(b.dps*60/p.hp).toFixed(4) : null,field:s.enemies.length,armed,vbarn:+vbarn.toFixed(1),vEnd,bearPushes,
       sec:+((Date.now()-t0)/1000).toFixed(1)};
     appendFileSync(out,JSON.stringify(rec)+'\n');
     if (k<=3 || k%10===0) console.log(`s${seed} k${k} pay ${fmt(rec.pay)} picked ${fmt(acc.picked)} wallet ${fmt(s.money)} spent ${fmt(spent)} `+
@@ -131,8 +166,11 @@ async function play(seed) {
   const PAUSED=new Set(['perk','lost','victory','chapterClear']), ticksPer=Math.round(dt*60);
   let done=false;
   while (!done) {
-    bot.tick(dt);
+    // focus: the good bot buys stars itself out of a saved wallet (bot.js starJob) and would spread them, so it ticks with the wallet hidden
+    // (whatever it takes back by selling an idle tower is kept); every purchase is spendFocus's.
+    if (spendMode==='focus') { const held=s.money; s.money=0; bot.tick(dt); s.money+=held; } else bot.tick(dt);
     if (spendMode==='greedy') spend();
+    else if (spendMode==='focus') spendFocus();
     if (keepBarn) {
       s.barn.hp=s.barn.maxHp;
       for (const e of s.enemies) if (e.type==='bear' && routeLen(e.pathId)-e.d<4) {
@@ -145,7 +183,8 @@ async function play(seed) {
         switch (e.type) {
           case 'waveStart':
             flush(cur); cur=e.globalIndex-OFFSET;
-            if (cur>maxWave) done=true; else pots.set(cur,potential(c,cur));
+            // 3.4.2 --stopAfter=N: end the run N waves after the virtual barn fell (the sweep only needs where it fell).
+            if (cur>maxWave || (arg.stopAfter!==undefined && vEnd!==null && cur>vEnd+Number(arg.stopAfter))) done=true; else pots.set(cur,potential(c,cur));
             if (spendMode==='wave') spend();
             break;
           case 'kill': if (!e.decoy) { acc.kills++; acc.kill+=e.value;
@@ -189,7 +228,10 @@ function summary(files) {
     const maxStars=Math.max(0,...rows.map(r=>r.topStars));
     console.log(`first wave paying 1억: ${first ? 'k'+first.k : 'none to k'+rows.at(-1).k} · wallet 1억: ${wallet ? 'k'+wallet.k : 'none'} · `+
       `1억 earned in all: ${earned ? 'k'+earned.k : 'none'} · most stars on a tower: ${maxStars}`);
-    const band=(k,lo,hi)=>{ const v=avg(k); if (v!==null) checks.push([`seed ${seed} k${k} ${fmt(v)} within ${fmt(lo)}-${fmt(hi)}`,v>=lo && v<=hi]); };
+    // A pay band is read only while the board still holds (3.4.2: the forest now wins, often before k200; --model prices the waves past it).
+    const fell=rows.find(r=>r.vEnd)?.vEnd ?? Infinity, bite=rows.find(r=>r.k>30 && r.leaks>0);
+    console.log(`first leak after k30: ${bite ? 'k'+bite.k : 'none'} · virtual barn fell: ${fell<Infinity ? 'k'+fell : 'held'}`);
+    const band=(k,lo,hi)=>{ const v=avg(k); if (v!==null && k+5<fell) checks.push([`seed ${seed} k${k} ${fmt(v)} within ${fmt(lo)}-${fmt(hi)}`,v>=lo && v<=hi]); };
     band(120,15e4,45e4); band(200,150e4,500e4);
     checks.push([`seed ${seed} no wave pays 1억 before k250`,!first || first.k>=250]);
     checks.push([`seed ${seed} no tower above 256 stars`,maxStars<=256]);

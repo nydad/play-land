@@ -208,7 +208,8 @@ test('3.3.0 endless saves load on the grown board: 37 rows, the layout of their 
     assert.deepEqual(back.save(), again, name);
     for (const cp of Object.values(again.checkpoints)) if (cp) assert.equal(cp.plots.length, 37, name);
   }
-  // Two loads of the k37 save (the 3.3.0 file and its 3.4.0 re-save) replay identically through three changes (43, 49, 55).
+  // Two loads of the k37 save (the 3.3.0 file and its 3.4.0 re-save) replay identically through the change at 43 (3.4.2's endlessRise ends the
+  // fixture's frozen board before wave 50; to 3.4.1 it saw 43, 49 and 55).
   const k37 = fixture('k37-start'), resaved = createSim({ save: structuredClone(k37) }).save();
   const replay = save => {
     let hash = '', ticks = 0;
@@ -216,12 +217,12 @@ test('3.3.0 endless saves load on the grown board: 37 rows, the layout of their 
     play(save, (sim, events) => {
       for (const e of events) if (e.type === 'forestShift') shifts.push(e.k);
       if (++ticks % 60 === 0) hash = createHash('sha256').update(hash + projection(sim, 1e9)).digest('hex');
-      return sim.state.wave.latest - OFF >= 55 || sim.state.phase === 'lost';
+      return sim.state.wave.latest - OFF >= 47 || sim.state.phase === 'lost';
     }, { easy: true });
     return { hash, shifts };
   };
   const a = replay(k37), b = replay(resaved);
-  assert.deepEqual(a.shifts, [43, 49, 55]);
+  assert.deepEqual(a.shifts, [43]);
   assert.equal(a.hash, b.hash);
 });
 

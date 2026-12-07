@@ -139,6 +139,10 @@ async function play(seed) {
   let armed=null, quiet=0, vbarn=100, vEnd=null, bearPushes=0;
   const blank=()=>({kill:0,luck:0,clear:0,crate:0,call:0,picked:0,stolen:0,kills:0,spawned:0,leaks:0,bites:0,starsBought:0});
   let acc=blank(), cur=0;
+  // 3.4.3 acorn yardstick (tools/fun-metrics.mjs rows of the same name): where on its road each animal of the wave died, a leak counting as 100.
+  const lives=new Map();
+  let depths=[];
+  const pct=q=>depths.length ? +depths[Math.min(depths.length-1,Math.floor(q*depths.length))].toFixed(1) : null;
   const t0=Date.now(), pots=new Map();
   function board() {
     let dps=0, stars=0, top=null;
@@ -156,12 +160,13 @@ async function play(seed) {
     const rec={k,seed,t:+s.t.toFixed(1),...acc,pay:acc.kill+acc.clear+acc.crate+acc.call,wallet:s.money,spent,earned:spent+s.money,
       towers:s.towers.length,lv5:s.towers.filter(t=>t.level===5).length,stars:b.stars,topStars:b.top?.n ?? 0,topNext:b.top?.next ?? null,
       topMax:b.top?.max ?? null,topFamily:b.top?.family ?? null,boardDps:Math.round(b.dps),waveHp:p?.hp ?? null,potBounty:p?.bounty ?? null,
-      heads:p?.heads ?? null,dist:s.towers.filter(t=>t.level===5).map(t=>t.starUps?.length ?? 0).sort((a,b)=>b-a).join(','),ratio:p ? +(b.dps*60/p.hp).toFixed(4) : null,field:s.enemies.length,armed,vbarn:+vbarn.toFixed(1),vEnd,bearPushes,
+      heads:p?.heads ?? null,...(depths.sort((a,b)=>a-b),{depthP50:pct(0.5),depthP90:pct(0.9),
+      farPct:depths.length ? +(100*depths.filter(d=>d>=50).length/depths.length).toFixed(1) : null,hpPerAcorn:p && spent ? +(p.hp/spent).toFixed(3) : null}),dist:s.towers.filter(t=>t.level===5).map(t=>t.starUps?.length ?? 0).sort((a,b)=>b-a).join(','),ratio:p ? +(b.dps*60/p.hp).toFixed(4) : null,field:s.enemies.length,armed,vbarn:+vbarn.toFixed(1),vEnd,bearPushes,
       sec:+((Date.now()-t0)/1000).toFixed(1)};
     appendFileSync(out,JSON.stringify(rec)+'\n');
     if (k<=3 || k%10===0) console.log(`s${seed} k${k} pay ${fmt(rec.pay)} picked ${fmt(acc.picked)} wallet ${fmt(s.money)} spent ${fmt(spent)} `+
-      `stars ${b.stars} top★${rec.topStars} next★${fmt(rec.topNext)} R ${rec.ratio?.toFixed(2)} leaks ${acc.leaks} [${rec.sec}s]`);
-    acc=blank();
+      `stars ${b.stars} top★${rec.topStars} next★${fmt(rec.topNext)} R ${rec.ratio?.toFixed(2)} leaks ${acc.leaks} d50 ${rec.depthP50} d90 ${rec.depthP90} far ${rec.farPct}% hp/acorn ${rec.hpPerAcorn} [${rec.sec}s]`);
+    acc=blank(); depths=[];
   }
   const PAUSED=new Set(['perk','lost','victory','chapterClear']), ticksPer=Math.round(dt*60);
   let done=false;
@@ -187,7 +192,8 @@ async function play(seed) {
             if (cur>maxWave || (arg.stopAfter!==undefined && vEnd!==null && cur>vEnd+Number(arg.stopAfter))) done=true; else pots.set(cur,potential(c,cur));
             if (spendMode==='wave') spend();
             break;
-          case 'kill': if (!e.decoy) { acc.kills++; acc.kill+=e.value;
+          case 'kill': if (lives.has(e.id)) { const en=lives.get(e.id); depths.push(100*Math.min(1,en.d/routeLen(en.pathId))); lives.delete(e.id); }
+            if (!e.decoy) { acc.kills++; acc.kill+=e.value;
             if (e.boss && armed!==null && cur>=armed && vbarn>0) vbarn=Math.min(100,vbarn+K.ENDLESS.heal); } break;
           case 'jackpot': if (e.tier!=='toad') acc.luck+=e.amount; break;
           case 'crateRoll': acc.crate+=e.prizes.filter(p=>p.kind==='acorns').reduce((n,p)=>n+p.amount,0); break;
@@ -195,8 +201,8 @@ async function play(seed) {
           case 'callEarly': acc.call+=e.bonus; break;
           case 'coinPick': acc.picked+=e.value; break;
           case 'coinSteal': acc.stolen+=e.value; break;
-          case 'spawn': acc.spawned++; break;
-          case 'leak': acc.leaks++; acc.bites+=e.bite;
+          case 'spawn': { acc.spawned++; const en=e.boss || e.enemy==='toad' ? null : s.enemies.find(x=>x.id===e.id); if (en) lives.set(e.id,en); break; }
+          case 'leak': if (lives.delete(e.id)) depths.push(100); acc.leaks++; acc.bites+=e.bite;
             if (armed!==null && cur>=armed && vbarn>0) { vbarn=Math.max(0,vbarn-e.bite); if (!vbarn) vEnd??=cur; } break;
           case 'starRoll': acc.starsBought++; sim.acknowledgeStar(e.receipt); break;
           case 'lost': console.log(`s${seed} LOST at k${cur}`); done=true; break;

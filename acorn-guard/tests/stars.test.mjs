@@ -98,6 +98,15 @@ test('reaching Lv5 spins once, then every star spins at its rising price beyond 
   assert.deepEqual(back.towerInfo(t.id).starBonus,sim.towerInfo(t.id).starBonus);
 });
 
+// 3.4.3 (owner: "난이도 증가에 비해서 초소 업그레이드 속도가 더 빠른느낌"): a story star past ★STAR.lateFrom steps by STAR.latePrice; the upgrade
+// button and fun-metrics price it alike. The sling's ★10 is 4030 and its ★11 6045 (5038 before).
+test('3.4.3 a story star past ★10 costs 1.5 times the one before; ★6-★10 keep 1.25', () => {
+  assert.deepEqual([STAR.laterPrice, STAR.lateFrom, STAR.latePrice], [1.25, 10, 1.5]);
+  for (const [bought, cost] of [[4, 1320], [5, 1650], [8, 3224], [9, 4030], [10, 6045], [11, 9068], [13, 20403]]) {
+    const sim = game({ stations: [['sling', 5, 'A', Array(bought).fill('dmg')]] }), [t] = sim.state.towers;
+    assert.equal(sim.towerInfo(t.id).starCost, cost, '★' + (bought + 1));
+  }
+});
 // tools/fun-metrics.mjs '모든 터 다음 단계 가능 시간(%)': once every site is Lv5, a site's next step is its next star at the price the
 // upgrade button shows (towerInfo().starDue), with the discount card, past the fifth star and less what the pad already holds.
 test('fun-metrics prices a Lv5 site at the star the upgrade button shows', () => {

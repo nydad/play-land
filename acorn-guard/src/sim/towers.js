@@ -29,8 +29,9 @@ function starPrice(c,t) {
   // 3.2.5 the endless forest prices a star past ★5 by a star's own power, so acorns that follow its growth keep buying; 3.4.0 ×1.09 a star
   // (ENDLESS_PAY.starPrice) now that a kill pays only half the growth after endless wave 31; 3.4.2 ×1.12 again, a star's own damage step, so
   // piling stars on one tower no longer buys more damage per acorn with every star (owner, endless wave 65: four ★30 towers).
-  const later=c.s.mode==='endless' ? ENDLESS_PAY.starPrice : STAR.laterPrice;
-  for (let i=STAR.max;i<=n;i++) cost=Math.round(cost*later);
+  // 3.4.3 a story star past ★STAR.lateFrom steps by STAR.latePrice: piling stars on a few towers no longer outruns the stage.
+  const endless=c.s.mode==='endless';
+  for (let i=STAR.max;i<=n;i++) cost=Math.round(cost*(endless ? ENDLESS_PAY.starPrice : i>=STAR.lateFrom ? STAR.latePrice : STAR.laterPrice));
   return cost;
 }
 // 3.4.0 a tower holds at most STAR.saveMax bought stars (checkpoint.js refuses a save with more, so the 257th would make the run unloadable;

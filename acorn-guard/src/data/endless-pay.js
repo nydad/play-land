@@ -7,7 +7,7 @@
 //   follow     the share of the growth paid after the knee: ½ is the square root of the forest's growth, +2.96% a wave instead of +6%
 //              (wave 120 about 27만 a wave, wave 250 about 1,200만; a two-wave wallet first reaches 1억 at about wave 270)
 //   starPrice  each star past ★5 costs this much more than the one before in the endless forest (3.2.5: 1.12; the story keeps STAR.laterPrice
-//              1.25). 3.4.2: 1.12 again, a star's own damage step (STAR.growth): at 1.09 every further star on the same tower bought more
+//              1.25, and 3.4.3 STAR.latePrice 1.5 past ★10). 3.4.2: 1.12 again, a star's own damage step (STAR.growth): at 1.09 every further star on the same tower bought more
 //              damage per acorn than the last, so a board that piled its stars on a few towers ran away (owner, endless wave 65: four ★30
 //              towers, "몹들이 나오자마자 다 녹아버려")
 //   hpRise     3.4.2: from the knee on, the forest's animals and leaders grow this much more a wave on top of WAVE.growth (endless wave 31 is

@@ -43,6 +43,8 @@ const labels = {
   tailMin: '마지막 구매 뒤(분)', maxablePct: '모든 터 다음 단계 가능 시간(%)', feverPct: '피버 시간(%)',
   bossProgress: '처치한 보스의 길 진행률(%)', bossKilled: '보스 처치 여부(0/1)', ultBossPct: '보스 피해 중 폭격(%)',
   bossMargin: '보스 처치 여유(초)', bossSlowPct: '보스 느려진 시간(%)', honeyWave: '꿀단지/웨이브',
+  depthP50: '처치 위치 중앙(길 %)', depthP90: '처치 위치 90번째(길 %)', farPct: '길 절반 넘어 죽거나 샌 동물(%)',
+  hpPerAcorn: '보드 도토리 1개당 동물 체력',
   honeyEffWave: '효과 본 꿀단지/웨이브', leakWave: '샌 웨이브 평균 피해', leakEarly: '첫 4웨이브 웨이브당 피해',
   'share.sling': '피해 비중 새총(%)', 'share.cannon': '피해 비중 대포(%)', 'share.fountain': '피해 비중 분수(%)',
   'share.hive': '피해 비중 벌집(%)', 'share.shroom': '피해 비중 버섯(%)', 'share.mirror': '피해 비중 거울(%)',
@@ -77,7 +79,7 @@ export function parseOptions(argv, allowSkill = true) {
 function chapter(id, start, opening) {
   return { id, start, opening, ticks: 0, kills: 0, hits: 0, moved: 0, meters: 0, actions: 0,
     maxableTicks: 0, bosses: [], honey: 0, honeyEffective: 0, waveIds: new Set(), bites: {},
-    bossTicks: 0, bossSlowTicks: 0, margins: [],
+    bossTicks: 0, bossSlowTicks: 0, margins: [], depths: [], spawnHp: 0, capital: null,
     ults: 0, retries: 0, losses: 0, earned: 0, spent: 0, feverTicks: 0,
     firstWave: null, firstWaveAt: null, firstKill: null, hp: null, wallet: null, clear: false,
     buys: [], ups: [], big: [], charges: [], luck: new Set(), waves: new Set(), crowd: [], counts: {} };
@@ -129,7 +131,7 @@ export function nextStepCost(s) {
     const n = starUps(t).length;
     if (n >= STAR.saveMax) return 0;
     let cost = Math.round(levelCost(t.type, 5) * STAR.priceMul[Math.min(n, STAR.max - 1)] * discount);
-    for (let i = STAR.max; i <= n; i++) cost = Math.round(cost * STAR.laterPrice);
+    for (let i = STAR.max; i <= n; i++) cost = Math.round(cost * (i >= STAR.lateFrom ? STAR.latePrice : STAR.laterPrice));
     return cost;
   }
   const owned = new Map(s.towers.map(t => [t.id, t]));
@@ -192,6 +194,8 @@ function play({ seed: index, skill, from = 1 }, supported) {
   let ticks = 0, row, latest = 0, cast = null, feverOn = false;
   let wallet = s.money, capital = 0, stepCost = 0;
   const fights=bossTracker();
+  // 3.4.3 acorn yardstick: every animal but a leader or a toad, from its spawn to its kill or leak (how far down its road it got).
+  const lives=new Map();
   const towerCapital = () => s.towers.reduce((v, t) => v + t.invested, 0) + s.plots.reduce((v, p) => v + p.paid, 0);
 
   function drain() {
@@ -212,6 +216,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
         case 'reset':
           reset = true;
           fights.reset();
+          lives.clear();
           cast = null;
           origins.clear();
           latest = s.wave.latest;
@@ -235,6 +240,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
           const wave = e.wave ?? enemy?.wave ?? latest;
           origins.set(e.id, wave);
           if (e.boss) fights.spawn(e,enemy,row);
+          else if (enemy && e.enemy !== 'toad') { lives.set(e.id, enemy); row.spawnHp += enemy.maxHp; }
           if (e.enemy === 'toad') {
             features.add('toad');
             bump(row.counts, 'toads');
@@ -250,11 +256,17 @@ function play({ seed: index, skill, from = 1 }, supported) {
         case 'kill':
           row.kills+=killWeight(e.enemy); // ant-equivalents (targets.mjs), so the late density floor stands for the same work as before the squads
           fights.finish(e.id,'kill',row,s.chapter);
+          if (lives.has(e.id)) {
+            const enemy = lives.get(e.id), length = pathLengths.get(enemy.pathId);
+            if (length) row.depths.push(100 * Math.min(1, enemy.d / length));
+            lives.delete(e.id);
+          }
           if (e.enemy === 'toad') bump(row.counts, 'toadKills');
           if (row.firstKill === null && row.firstWave !== null && (e.wave ?? origins.get(e.id)) === row.firstWave)
             row.firstKill = (ticks - row.firstWaveAt) * step;
           break;
         case 'leak':
+          if (lives.has(e.id)) { row.depths.push(100); lives.delete(e.id); }
           if (e.bite > 0) {
             const wave = e.wave ?? origins.get(e.id) ?? latest;
             row.waves.add(wave);
@@ -291,6 +303,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
           row.clear = true;
           row.hp = 100 * s.barn.hp / s.barn.maxHp;
           row.wallet = s.money;
+          row.capital = towerCapital();
           row.buffs = { ...(s.buffs ?? {}) };
           // Tower damage this chapter by family (towers sold during the chapter drop out).
           row.familyDamage = {};
@@ -435,6 +448,13 @@ function measure(rows, features) {
     bossKilled: rows.length === 1 ? Number(kills.length > 0) : null,
     ultBossPct: bossDamage ? 100 * fights.reduce((sum, f) => sum + f.ultDamage, 0) / bossDamage : null,
     bossMargin: median(list('margins')), bossSlowPct: sum('bossTicks') ? 100 * sum('bossSlowTicks') / sum('bossTicks') : null };
+  // 3.4.3 acorn yardstick (owner: "도토리 수급대비 강력한 기준 체크해보고"): where on its road an animal dies (a leak counts as 100) and the
+  // animals' health against what the board cost when the stage was cleared. The board outgrows a stage when the deaths crowd the burrows.
+  const depths = list('depths').sort((a, b) => a - b);
+  stats.depthP50 = median(depths);
+  stats.depthP90 = depths.length ? depths[Math.min(depths.length - 1, Math.floor(0.9 * depths.length))] : null;
+  stats.farPct = depths.length ? 100 * depths.filter(d => d >= 50).length / depths.length : null;
+  stats.hpPerAcorn = rows.length === 1 && last.capital ? last.spawnHp / last.capital : null;
   const waveCount = rows.reduce((n, r) => n + r.waveIds.size, 0);
   stats.honeyWave = waveCount ? sum('honey') / waveCount : null;
   stats.honeyEffWave = waveCount ? sum('honeyEffective') / waveCount : null;

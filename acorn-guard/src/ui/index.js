@@ -522,7 +522,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         if(CRUNCH[e.crunch]) {const [title,desc]=crunchLine(e,live);enqueue('웨이브 '+waveNo+' · '+title,desc,e.crunch==='pack'?'elite':'warn','modifier');break;}
         const way=wayLine(e.paths,live);
         // v3.1.6: a wave with armoured variants says so ("갑옷 변종 6마리가 섞여 와요").
-        const note=[e.called && '다음 무리가 일찍 왔어요',e.plated && PLATED.prefix+' 변종 '+e.plated+'마리가 섞여 와요'].filter(Boolean).join(' · ');
+        // 3.4.3: a story wave that met a board richer than the stage expects says how much tougher its animals are (sim/waves.js adaptOf).
+        const note=[e.called && '다음 무리가 일찍 왔어요',e.plated && PLATED.prefix+' 변종 '+e.plated+'마리가 섞여 와요',
+          e.adapt>=1.05 && '도토리가 넉넉해 동물이 '+e.adapt.toFixed(1)+'배 단단해요'].filter(Boolean).join(' · ');
         enqueue('웨이브 '+waveNo+(way?' · '+way:' 시작!'),note,'barn');break;
       }
       case 'waveMod': {

@@ -202,7 +202,10 @@ export const LUCK = { megaChance: 0.004, megaCoins: 40, goldCoins: 3, starChance
 // 3.2.3 the log joined the bombardment (ult: 불 통나무) and the horn sounds by itself: honey 1, rally 2 (automatic), ult 3 are the three skills.
 export const SKILL_CHAPTER = Object.freeze({ honey: 1, rally: 2, ult: 3 });
 // The family trait occupies the 24% between ordinary rolls and jackpots (3.0.6: jackpots 3% -> 6%).
-export const STAR = Object.freeze({ max: 5, saveMax: 256, growth: 1.12, laterPrice: 1.25,
+// 3.4.3 (owner: "난이도 증가에 비해서 초소 업그레이드 속도가 더 빠른느낌"): in the story a star past ★lateFrom costs latePrice times the one before
+// (★6-★10 keep laterPrice). Only a board that piles stars on a few towers gets there before stage 18; the endless forest prices its stars by
+// ENDLESS_PAY.starPrice.
+export const STAR = Object.freeze({ max: 5, saveMax: 256, growth: 1.12, laterPrice: 1.25, lateFrom: 10, latePrice: 1.5,
   ordinaryLimit: 4, firstJackpotBy: 6, jackpotStrength: 3,
   normalChance: 0.70, jackpotChance: 0.06, priceMul: Object.freeze([1.1, 1.3, 1.55, 1.85, 2.2]),
   traits: Object.freeze({ sling: 'preyDamage', cannon: 'blastRadius', trap: 'trapStock',

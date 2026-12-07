@@ -21,7 +21,7 @@ import { bump, decide, runJobs, serveJobs } from './fun-metrics.mjs';
 
 function campaign({ seed }) {
   const sim = createSim({ seed, mode: 'story', difficulty: 'normal', practice: true, manualUpgrade: true, nearTowers: true, holdIntro: true,
-    data: { jackpots: false } });
+    data: { jackpots: false, adapt: false } });
   const s = sim.state, bot = createBot(sim, { seed, skill: 'good' });
   const rows = [], origins = new Map();
   let stage = 0, first = 0, row = null, ticks = 0;

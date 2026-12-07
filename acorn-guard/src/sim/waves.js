@@ -19,6 +19,7 @@ import { shuffledWave } from './roads.js';
 import { playGroups, visitStart } from './visitors.js';
 import { growing, forestWave, forestShaped, forestGroups, applyForest, resetForest, shiftForest, pendingShift, holdForest } from './forest.js';
 import { forestAhead } from '../data/endless-forest.js';
+import { STORY_ADAPT } from '../data/story-adapt.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug','glider'];
 // v2 endless: wave k replays the corresponding wave in the story cycle with its own chapter's counts and spacing
@@ -368,6 +369,16 @@ export function scheduledGroups(c,authored,local,mod,lane,plan) {
   }
   return {schedule,boss,staggered,groups,visit};
 }
+// 3.4.3 the health factor of a story wave by the acorns the player holds as it starts (data/story-adapt.js). `local` is the wave's place in its
+// stage (0-5). 1 on stages before STORY_ADAPT.from, on a stage the run opened from a practice board, and with data.adapt === false.
+export function adaptOf(c,local) {
+  const s=c.s, {from,alpha,cap,expected}=STORY_ADAPT, open=expected[s.chapter];
+  if (s.mode!=='story' || c.data.adapt===false || s.chapter<from || !open) return 1;
+  if (s.run?.practiceStart && s.chapter<=s.run.practiceStart) return 1;
+  const held=s.towers.reduce((v,t)=>v+t.invested,0)+s.plots.reduce((v,p)=>v+(p.paid??0),0)+s.money;
+  const next=expected[s.chapter+1] ?? open, want=open+(next-open)*Math.max(0,local)/6;
+  return Math.min(cap,Math.max(1,held/want)**alpha);
+}
 export function startWave(c,called,intro=false) {
   const s=c.s,w=s.wave,index=w.next,local=index-firstGlobal(c),mod=w.nextMod,plan=w.nextChampions??[];
   // The checkpoint precedes the payment but includes the decision that earned it.
@@ -393,6 +404,10 @@ export function startWave(c,called,intro=false) {
   schedule.sort((a,b)=>a.at-b.at);
   // The chapter-1 opening starts with the intro but its animals wait in the burrow until control starts.
   const row={ globalIndex:index,mod,boss,champions:plan.length,spawning:true,cursor:0,pendingSpawns:schedule.length,alive:0,hold:intro };
+  // 3.4.3: taken after the checkpoint and before this wave pays anything, so a retry or a loaded save replays the same factor. Only a factor
+  // above 1 is kept; the wave's plan above (groups, ambush, visitors) priced the animals without it, exactly as the stage was tuned.
+  const adapt=adaptOf(c,local);
+  if (adapt>1) row.adapt=adapt;
   const mouths=new Map();
   const leaders=staggered ?
     schedule.filter(slot=>ENEMIES[slot.enemy].boss) : [];
@@ -428,7 +443,7 @@ export function startWave(c,called,intro=false) {
   // chapter's mid-chapter crunch says what it is ("왕관 무리", "한꺼번에") and where the crowns come from.
   c.emit('waveStart',{globalIndex:index,index:local,chapter:s.chapter,boss,called:start.called,paths:[...new Set(groups.map(g=>g.path))],
     crunch:wave.crunch ?? null,packs:groups.filter(g=>g.pack).map(g=>({enemy:g.enemy,path:g.path,count:g.count})),
-    ...(platedTotal && { plated:platedTotal })});
+    ...(platedTotal && { plated:platedTotal }),...(row.adapt && { adapt:row.adapt })});
   if (mod) c.emit('waveMod',{kind:mod,wave:index,...(lane && {lane})});
   // v2.1: every wave starts with full leaf trap stocks. On a first play the traps left from the wave before stay where
   // they were and only the missing ones go to the entrance spots; after a retry or a reload no trap is left (traps are

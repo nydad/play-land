@@ -72,7 +72,9 @@ export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)
   const factor=campaign ? c.data.TUNING.roadFactor[pathId] : 1;
   const hp=campaign && !boss ? storyHealth(type,c.s.chapter,factor,mul,elite,WAVE.eliteHp) :
     a.hp*mul*factor*(elite ? WAVE.eliteHp : 1)*TIERS[tier].hp;
-  return hp*hpScale*(omen ? classHp(omen,type) : 1);
+  // 3.4.3 a story wave's acorn factor (sim/waves.js adaptOf), animals and leaders alike, once the wave has started.
+  const adapt=c.s.mode==='story' ? c.waveById?.get(wave)?.adapt ?? 1 : 1;
+  return hp*hpScale*(omen ? classHp(omen,type) : 1)*adapt;
 }
 // A transformation, a split elite's litter and a fox's look-alikes start at a road distance; direct combat fixtures can also place a body at
 // one; the wave spawner releases all arrivals at distance zero.

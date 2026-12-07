@@ -10,6 +10,8 @@
 // Options: --at=31,50,100,120,150,200,250 (summary waves), --src=<path of another checkout's src> (measure that build with the same bot,
 // e.g. 3.3.0 for a before/after), --keepBarn=0, --spend=greedy|wave|focus|none, --calls=1 (let the bot call waves early), --dt=0.1,
 // --stopAfter=N (end a run N waves after its virtual barn fell). focus is the 3.4.2 human proxy: stars piled on the four best towers.
+// --openCards=1 (3.5.0): open a waiting card mid-wave as a player can (sim openPerks; the bot alone picks cards only when the field clears, and
+//   lingering guest squads clear it less often: with --spend=focus that cost seeds 2/4/5/9/11 a third of their cards and moved their fall to k72-78).
 //
 // What the bot does that a player does not (harness only; the sim itself is never changed):
 // - The good bot calls a wave as soon as no plot of the current chapter needs building; no plot belongs to the forest's chapter 8, so it would
@@ -73,7 +75,7 @@ async function load() {
 
 async function play(seed) {
   const {createBot,K,padCommand,garrisons,potential,endlessSim}=await load();
-  const OFFSET=K.ENDLESS.offset, dt=Number(arg.dt ?? 0.1), keepBarn=arg.keepBarn!=='0', spendMode=arg.spend ?? 'greedy', calls=arg.calls==='1';
+  const OFFSET=K.ENDLESS.offset, dt=Number(arg.dt ?? 0.1), keepBarn=arg.keepBarn!=='0', spendMode=arg.spend ?? 'greedy', calls=arg.calls==='1', openCards=arg.openCards==='1';
   const out=outFor(seed);
   mkdirSync(dirname(out),{recursive:true}); writeFileSync(out,'');
   const {sim,c}=endlessSim(seed), s=sim.state;
@@ -183,6 +185,7 @@ async function play(seed) {
       }
     }
     for (let i=0;i<ticksPer && !done;i++) {
+      if (openCards && s.phase==='wave' && s.perks.pending>0 && !s.perks.offer) sim.cmd({type:'openPerks'});
       sim.step(1/60);
       for (const e of sim.drainEvents()) {
         switch (e.type) {

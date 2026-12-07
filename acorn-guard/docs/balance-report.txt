@@ -155,8 +155,17 @@ freq.mjs = the pure visitor rolls, gduel.mjs = an 80 m test road, depth.mjs = ho
     at 1f88e11) seeds 2 and 5 fall at k111-112 again. The leaks at k60-78 are crows and butterflies in waves without a squad; the guests' own
     forest leaks are a few badgers (15-18 barn a seed over k25-110).
   - The early-falling seeds have a weaker star board by k60 at the same star count (500-554k board DPS against 626-799k on the seeds that hold,
-    816k on 3.4.3 seed 2, all at 136-145 stars). Not pinned down: the squads change the run's random draws (star luck) or the focus spender's DPS
-    ranking picks other towers. Pay checks (no wave pays 1억 before k250, no tower above 256 stars): ok.
+    816k on 3.4.3 seed 2, all at 136-145 stars). Pay checks (no wave pays 1억 before k250, no tower above 256 stars): ok.
+  - Cause (release check, 6202874): the bot's cards, not the forest. A card earned mid-wave opens only in a quiet phase unless the player opens
+    it (sim openPerks, since 3.2.0); the bot never does, and a forest squad (a guarded deer, a tinted frog, a beetle's ball) keeps the field from
+    clearing, so the bot sat on its cards: seed 5 had 4 offers to k60 against 3.4.3's 9 at the same hero level (21), seed 4 2 cards to 3.4.3's 4
+    at k45. Star luck was even (jackpots 4.3% of stars on 3.4.3, 4.8% on 3.5.0, six seeds); slot buffs differ by draw only (crates 17-23 dropped,
+    the same expired). Over 16 seeds 3.4.3 never falls before k111 (k111-120); 3.5.0 seeds 1-12 fell early on 5 (2, 4, 5, 9, 11: k72-78).
+  - With --openCards=1 (new: the bot opens a waiting card mid-wave as a player can) the five early seeds hold like 3.4.3:
+      seed          2     4     5     9     11
+      3.5.0        k120  k119  k120  k116  k113      first leak k78 / k87 / k59 / k72 / k84
+      3.4.3        k114  held  k114  k120  k114      first leak k111 / k116 / k90 / k112 / k112
+    The fall stays where 3.4.3 put it; the first leak comes 20-50 waves sooner (the squads' own pressure).
 
 11. TARGETS AT A GLANCE (spec §7)
   normal within 3 barn of 3.4.3 on 7/13/15/16/17   8 seeds: medians 0 / -3.3 / -6.3 / 0 / 0, every run cleared; 2-seed snapshot -6 to -12 at
@@ -167,11 +176,13 @@ freq.mjs = the pure visitor rolls, gduel.mjs = an 80 m test road, depth.mjs = ho
   frequency                                        story 45.2% MET; debut >= 25% MET (29-36%); endless 33.8% MET; each >= 5% by k60 MET
   squad health 2-8%                                beetle, worm, deer, frog medians MET; badger 1.2% NOT MET (by choice)
   fun-metrics 13-19 >= 4/7, no seed losing twice   4/7, 0 losses MET
-  endless pressure kept (3.4.3 falls k111-114)     3 of 6 seeds MET at 89982a2 (k112-114); seeds 2, 4, 5 fall at k71-78              NOT MET
+  endless pressure kept (3.4.3 falls k111-120)     MET with cards opened mid-wave (seeds 2/4/5/9/11 k113-120); the bot that never opens
+                                                   a card mid-wave falls at k72-78 on 5 of 12 seeds (section 10)                    MET
   counters work                                    worm, deer, badger, frog clearly; the beetle by where its ball breaks (d1-8 vs d62-70)
 
 12. KNOWN RISKS
-  - Endless: the k71-78 falls on half the seeds (section 10) need a look before the endless forest is called balanced for 3.5.0.
+  - Endless: a player who never opens a waiting card mid-wave gets fewer cards when forest squads linger (section 10); the bot without
+    --openCards=1 falls at k72-78 on 5 of 12 seeds.
   - Practice receipts were not rewritten. tools/practice-receipts.mjs in check mode differs from src/data/practice-kills.js (last written at 3.4.0;
     on 180b819 it already differs in 216 lines, stages 1-5 included). With fresh receipts written, stage-check fails three gates (stage 3 normal barn
     74 above its 45-58 band, the stage 10 pressure index 50.4 against stage 9's 65.4, stage 20 normal clear in 3.15 min) and late normal barns jump

@@ -395,8 +395,8 @@ export function startWave(c,called,intro=false) {
   // 3.4.3: the acorn factor is fixed here, before the checkpoint, and rides in it (waveStart.adapt), so a retry or a loaded save replays the
   // factor the wave first met, whatever the retry gift, a card or the admin mode added to the restored wallet since. A replay point without
   // one (a countdown point, a 3.4.2 save) measures it again. Stages that never adapt keep 3.4.2's checkpoint.
-  const adapt=start.adapt ?? adaptOf(c,local);
-  c.waveStart=start.adapt===undefined && adapting(c) ? {...start,adapt} : start;
+  const adapts=adapting(c), adapt=adapts ? start.adapt ?? adaptOf(c,local) : 1;
+  c.waveStart=start.adapt===undefined && adapts ? {...start,adapt} : start;
   // 3.4.0: the board shows this wave's forest before its checkpoint is taken (a no-op once the change has happened on a clear field).
   if (growing(c)) applyForest(c,forestWave(index));
   if (!intro || c.cp.wave?.wave.next!==index) c.checkpoint(index);

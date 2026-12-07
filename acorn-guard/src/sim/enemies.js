@@ -60,7 +60,7 @@ export function leaderPace(c,type,wave) {
 }
 // 3.4.3 a running story wave's acorn factor (sim/waves.js adaptOf, kept on its row while anything of it is out): 1 for any other wave. A body
 // takes it when it is spawned (spawn), and the hero's throw, the ult, the log and the chain pop follow it (w.hpMul, combat.heroScale,
-// economy chainPop), so they keep their share of an animal. Planning (enemyHp: the wave's plan, visitors, surprise prices, lane weights and the
+// economy chainPop; heroScale reads the newest running row), so they keep their share of an animal. Planning (enemyHp: the wave's plan, visitors, surprise prices, lane weights and the
 // damage forecast) never reads it: every wave of a stage is priced as tuned.
 export const waveAdapt=(c,wave)=>c.s.mode==='story' ? c.waveById?.get(wave)?.adapt ?? 1 : 1;
 export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)?.mod,hpScale=1) {

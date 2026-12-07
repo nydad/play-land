@@ -209,7 +209,7 @@ function validateCheckpoint(c,cp,sites) {
     const {called,bonus,adapt}=cp.waveStart;
     need(w.next!==null && typeof called==='boolean' && whole(bonus));
     // 3.4.3: the acorn factor the wave first met (sim/waves.js startWave), only on a story stage that adapts.
-    need(adapt===undefined || (cp.mode==='story' && num(adapt) && adapt>=1 && adapt<=STORY_ADAPT.cap));
+    need(adapt===undefined || (cp.mode==='story' && cp.chapter>=STORY_ADAPT.from && num(adapt) && adapt>=1 && adapt<=STORY_ADAPT.cap));
     const skippedBonus=earlyBonus(w,cp.skippedCountdown);
     // An overlap call (v2) may pay COIN.overlapMul× the countdown bonus.
     const maxBonus=Math.floor(earlyBonus(w,w.next===first?buildTime:countdown)*COIN.overlapMul);

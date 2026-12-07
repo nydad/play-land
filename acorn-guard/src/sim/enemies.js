@@ -6,7 +6,7 @@ import { newId, dec, dist2, position, sampleRoute } from './world.js';
 import { ENDLESS_PAY } from '../data/endless-pay.js';
 import { liveSite } from './forest.js';
 import { shelter, fallAll, fall, markTargets, landMarks, isScarecrow, standing } from './ward.js';
-import { isGuest, guestMove, digSpot } from './guests.js';
+import { isGuest, guestMove, digSpot, grow, tell } from './guests.js';
 
 // v3.1.7 the ant king's pheromone and the hedgehog king's curl read these numbers from the species' own ability rows (data/enemies.js).
 const PHER=ENEMIES.antking.ability, PHER_TIME=0.25, CURL=ENEMIES.hedgeking.ability;
@@ -280,6 +280,29 @@ function clones(c,e,a,m) {
   }
   c.emit('clone',{by:e.id,count:a.clones});
 }
+// 3.5.0 지렁이 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): called by combat.hit with a hit's `net` (after matchups and armour, before the cap at its
+// health); true when the hit split the worm instead of landing. A direct hit of `cut` of its own max health or more cuts it in two where it stands: it
+// keeps half its health and half its max health, a generation more and `shrink` of its size, and a twin as big comes out beside it through spawn() (the
+// wave row counts it alive, as a split elite's litter; the twin starts with no venom, slow or mark of its own). A quarter (`gens`) takes hits as they
+// come; nor does a venom or fire tick, the burning log's crush or the acorn bombardment split it, nor a hit while it has `floor` of its health or less
+// (the big hit lands: a chipped worm dies), nor one while the field is full. The hit deals nothing ('hit' with dmg 0 and split, the view's "둘로!"),
+// still counts as the tower's last hit on it, and the rule is told once.
+export function splitWorm(c,e,m,p,net,x,z) {
+  const a=m.species.ability;
+  if (p.by==='dot' || p.by==='fire' || p.by==='log' || p.by==='ult') return false;
+  if (e.gen>=a.gens || net<a.cut*e.maxHp || e.hp<=a.floor*e.maxHp || c.s.enemies.length>=WAVE.fieldLimit) return false;
+  const hp=e.hp/2, maxHp=e.maxHp/2, gen=e.gen+1, size=e.size*a.shrink, ox=e.x, oz=e.z;
+  m.lateral-=a.gap; position(e,m.route,m); c.grid.moved(e,ox,oz);
+  Object.assign(e,{hp,maxHp,gen,size,hitT:0,hitX:e.x-x,hitZ:e.z-z});
+  const twin=spawn(c,e.type,e.pathId,e.wave,e.elite,e.d,m.lateral+2*a.gap,'split'), tm=c.mob.get(twin);
+  // A shield the twin's tier would give it was the parent's, and it is spent (combat.hit takes it before a split).
+  Object.assign(twin,{hp,maxHp,gen,size,shield:false,hitT:0,hitX:twin.x-x,hitZ:twin.z-z});
+  m.lastBy=tm.lastBy=p.by; m.lastTower=tm.lastTower=typeof p.owner==='number' ? p.owner : null;
+  c.events.push({type:'hit',id:e.id,dmg:0,dtype:p.dtype,crit:p.crit,blocked:false,resist:false,x:e.x,y:e.y,z:e.z,big:false,by:p.by,split:true,...p.contact});
+  c.emit('split',{id:e.id,x:e.x,z:e.z,count:2,worm:true});
+  tell(c,'worm');
+  return true;
+}
 export function addSlow(m,amount,duration) {
   if (!amount || !duration) return;
   for (const slow of m.slows) if (slow.amount===amount) { slow.t=Math.max(slow.t,duration); return; }
@@ -465,9 +488,11 @@ export function moveEnemies(c) {
     if (boost>own) nominal=Math.min(nominal,Math.max(nominal/boost*own,LAST_STAND.cap));
     if (!e.frozen && !e.stunned) {
       // An airborne hare feels no slow (honey, water, ice are ground things); a freeze or a stun still holds it.
-      const held=e.airborne ? 0 : Math.min(STATUS.maxSlow,e.slow);
+      const held=e.airborne ? 0 : Math.min(STATUS.maxSlow,e.slow), before=e.d;
       e.d=Math.min(route.length,e.d+DT*nominal*(1-held*frostResistOf(trait)*(e.boss ? 1 : thaw)));
       position(e,route,m);
+      // 3.5.0 쇠똥구리: its snowball grows by the metres it walks, while it has one (sim/guests.js grow).
+      if (m.ball>0 && e.d>before) grow(e,m,a.ability,e.d-before);
       if (a.ability.amp) weave(e,a.ability);
     }
     if (m.hud) m.hud.road=1-e.d/route.length;

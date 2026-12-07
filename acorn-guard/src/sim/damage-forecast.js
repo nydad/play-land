@@ -103,7 +103,10 @@ function bodiesAt(c,files,t,plot,b,mode,secondaryReach,family) {
       if (distance>secondaryReach+size) continue;
       const primary=distance<=b.range+size && distance>=b.minRange-size;
       // v3.1.6: a plated body has PLATED.hp times the health and PLATED.armor more armour; a blurred 그림자 body cannot be aimed at.
-      const hp=(elite?g.eliteHp:g.hp)*(slot.plated?PLATED.hp:1), blurred=g.shadow && blurredAt(slot.j,age);
+      // 3.5.0 쇠똥구리: its snowball is health on top (it takes every hit first), as big as the metres walked to here make it (sim/guests.js grow):
+      // near the barn the card meets the big body.
+      const ball=g.type==='dungBeetle' ? 1+Math.min(g.animal.ability.max,g.animal.ability.start+g.animal.ability.grow*d) : 1;
+      const hp=(elite?g.eliteHp:g.hp)*(slot.plated?PLATED.hp:1)*ball, blurred=g.shadow && blurredAt(slot.j,age);
       const burrow=g.type==='mole' && t%(g.animal.ability.dig+g.animal.ability.peek)<g.animal.ability.dig;
       const glide=g.type==='glider' && age%g.animal.ability.interval>=g.animal.ability.interval-g.animal.ability.duration;
       Object.assign(e,{primary,hidden:burrow,blurred,type:g.type,elite,flying:g.flying || glide,size,hp,maxHp:hp,
@@ -131,6 +134,9 @@ function damage(c,b,e,amount,dot=false) {
   const raw=amount*matchupOf(e,type)*prey*guest*(roll?table.rolling:1)*(curled?rolling.curlGuard:1)*(1+b.melt+
     (e.group.animal.boss?(c.special.bossHunter??0)*PERK_RULE.bossHunter:0));
   const armor=e.armor*(1-b.armorPierce)*table.armor;
+  // 3.5.0 지렁이: a direct hit of `cut` of its health or more only cuts it in two (sim/enemies.js splitWorm): a tower that one-shots it needs 1+2+4
+  // hits, a splash or a chain 3 volleys (split all, split all, the quarters), so such a hit takes that share of the worm.
+  if (e.type==='worm' && !dot && Math.max(raw*table.floor,raw-armor)>=rolling.cut*e.maxHp) return Math.min(e.hp,e.maxHp/(b.splash>0 || b.chains>1 || b.beam ? 3 : 7));
   const net=x=>Math.min(e.hp,Math.max(x*table.floor,x-armor));
   return dot ? net(raw) : (1-b.crit)*net(raw)+b.crit*net(raw*STATUS.critMul);
 }

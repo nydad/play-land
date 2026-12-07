@@ -1,8 +1,8 @@
 import { BOOMERANG, DAMAGE, DIFFICULTY, DT, FIRE, HERO, HONEY, MATCHUP, STATUS, SYNERGY, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP, SKILL_CHAPTER } from '../data/constants.js';
 import { towerMemory } from './towers.js';
-import { addSlow, status, thresholds, waveHp, guardOf, darkened } from './enemies.js';
+import { addSlow, status, thresholds, waveHp, guardOf, darkened, splitWorm } from './enemies.js';
 import { spray, muskRate } from './musk.js';
-import { guardMul, learn, tell } from './guests.js';
+import { guardMul, learn, tell, soak } from './guests.js';
 import { omenFx } from './omen.js';
 import { AFFIXES } from '../data/omens.js';
 import { TIERS, ENEMIES, frostResistOf } from '../data/enemies.js';
@@ -170,8 +170,11 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // v2.1: a flipped (bare) animal's armour counts nothing for any hit.
   const armor=(e.bare>0?0:Math.max(0,e.armor-m.pool.shred*m.pool.stacks))*(1-p.armorPierce);
   const net=Math.max(raw*table.floor,raw-armor*table.armor);
-  const hp=e.hp;
-  let dmg=Math.min(hp,Math.round(net*10)/10);
+  // 3.5.0 지렁이: a big direct hit only cuts it in two (enemies.splitWorm).
+  if (e.gen!==undefined && splitWorm(c,e,m,p,net,x,z)) return;
+  // 3.5.0 쇠똥구리: a hit can spend the snowball (m.ball, 0 for every other body) as well as the body.
+  const hp=e.hp, ball=m.ball;
+  let dmg=Math.min(hp+ball,Math.round(net*10)/10);
   // Spend actual damage after vulnerabilities and armour. Splash shares one cast budget across the field.
   if (p.by==='ult' && p.castId) {
     const ledger=c.ultLedger?.castId===p.castId ? c.ultLedger : c.prevUltLedger?.castId===p.castId ? c.prevUltLedger : null;
@@ -183,8 +186,12 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     const cap=Math.floor(e.maxHp*(e.boss?LOGROLL.bossCap:LOGROLL.hitCap)*10+1e-6)/10;
     dmg=Math.min(dmg,cap);
   }
-  e.hp=Math.max(0,e.hp-dmg);
-  if (p.by==='dot' || p.by==='fire') c.events.push({type:'dot',id:e.id,dmg,dtype:p.dtype});
+  // 3.5.0 쇠똥구리: the snowball takes the hit first and the rest spills into the body (sim/guests.js soak); the log and fire melt it and land on the
+  // body. `dmg` stays the whole hit (the tower's credit, the gauge), white snow numbers where the ball took a share (`ball`).
+  const soaked=ball>0 ? soak(c,e,m,p,dmg) : 0;
+  dmg=Math.min(dmg,hp+soaked);
+  e.hp=Math.max(0,e.hp-(dmg-soaked));
+  if (p.by==='dot' || p.by==='fire') c.events.push({type:'dot',id:e.id,dmg,dtype:p.dtype,...(soaked>0 && {ball:true})});
   else {
     e.hitT=0; e.hitX=e.x-x; e.hitZ=e.z-z;
     // syn: which pairing made this hit hit harder (the view colours its number): shock, shatter, sting or flip. 3.2.0: the sting and the flip
@@ -195,7 +202,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
       const plain=raw/eased, whole=Math.max(plain*table.floor,plain-e.armor*(1-p.armorPierce)*table.armor);
       if (Math.round(Math.min(hp,net)*10)>Math.round(Math.min(hp,whole)*10)) syn=e.bare>0?'flip':'sting';
     }
-    c.events.push({type:'hit',id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw*(1-STATUS.blockMark),resist:affinity<=STATUS.resistMark,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by,...(syn&&{syn}),...p.contact});
+    c.events.push({type:'hit',id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw*(1-STATUS.blockMark),resist:affinity<=STATUS.resistMark,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by,...(syn&&{syn}),...(soaked>0 && {ball:true}),...p.contact});
     // 3.5.0 the first guarded hit on a 고라니 and the first hit a 청개구리 takes in the colour it wears tell the rule once (sim/guests.js tell). The
     // frog's colour is still the one this hit was priced by (learn comes after).
     if (m.guest) {
@@ -234,6 +241,12 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   if (e.type==='skunk' && p.by==='tower') spray(c,e,m);
   // 3.5.0 청개구리: a tower's hit that leaves it alive paints it in the tower's family (sim/guests.js learn).
   if (e.tint!==undefined) learn(c,e,p);
+  // 3.5.0 쇠똥구리: the hit that broke or melted its snowball dazes it `daze` s, a stun under the usual rules (control recovery, a blue or silver
+  // tier's and the 얼음 길's resistance).
+  if (ball>0 && !m.ball) {
+    const time=stopFor(c,e,m,ENEMIES.dungBeetle.ability.daze*frostResist(e,c));
+    if (time>0 && (e.stunned || !resting(m))) stunFor(c,e,m,time);
+  }
   if (p.wet) {
     if (!e.wet) status(c,e,'wet',true);
     const slow=slowFor(e,p.slow);

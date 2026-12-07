@@ -67,7 +67,9 @@ export function deaths(c) {
     const mod=c.waveById.get(e.wave).mod;
     // Kill values stay fractional (§20.D D14): each species carries its remainder, so a cheap swarm
     // is not floored at one acorn per body.
-    const exact=baseBounty(c,e.type,e.wave,e.elite,stat(c,'eco','coinValue',1),e.tier??0);
+    // 3.5.0 지렁이: a piece pays and teaches its share of the worm (a half 1/2, a quarter 1/4: four quarters are one worm).
+    const piece=e.gen ? 0.5**e.gen : 1;
+    const exact=baseBounty(c,e.type,e.wave,e.elite,stat(c,'eco','coinValue',1),e.tier??0)*piece;
     // v2: a boss pays its fixed bounty (a jackpot tier on a boss could fund a whole chapter). The roll
     // is still drawn so every other outcome keeps its place in the stream.
     const roll=random(c);
@@ -78,7 +80,7 @@ export function deaths(c) {
     const amount=Math.floor(total+1e-9);
     carry[e.type]=Math.min(1-1e-9,Math.max(0,total-amount));
     const value=drop(c,e.x,e.z,amount,0,false,!!tier)+drop(c,e.x,e.z,Math.floor(e.pouch*COIN.recovery),0,true);
-    bump(s.stats,'kills'); bump(s.stats.chapterStats,'kills'); s.hero.xp+=a.xp;
+    bump(s.stats,'kills'); bump(s.stats.chapterStats,'kills'); s.hero.xp+=a.xp*piece;
     const t=c.towerById.get(m.lastTower);
     if (t) {
       bump(t,'kills');
@@ -148,7 +150,8 @@ export function leaks(c) {
       // v3.1.8 굶주림: a leaking animal (not a leader) bites the stage's omen times as hard.
       // v3.1.9 the late stages' bites (late.js LATE.bite): what a leaked animal and a leaked leader cost there.
       const winter=s.mode==='story' && isLate(s.chapter) ? (e.boss ? LATE.bite.leader[e.type] ?? 1 : LATE.bite.animal) : 1;
-      const bite=baseBite*(e.elite?WAVE.eliteBite:1)*(e.boss ? 1 : omenFx(c,e.wave)?.bite ?? 1)*winter*(c.barnDamage??1);
+      // 3.5.0 지렁이: a piece bites its share of the worm (deaths: it pays its share too).
+      const bite=baseBite*(e.elite?WAVE.eliteBite:1)*(e.boss ? 1 : omenFx(c,e.wave)?.bite ?? 1)*winter*(c.barnDamage??1)*(e.gen ? 0.5**e.gen : 1);
       if (bite || e.boss) { bump(s.stats,'leaks'); bump(s.stats.chapterStats,'leaks'); }
       if (bite) {
         const before=s.barn.hp;

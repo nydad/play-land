@@ -26,10 +26,30 @@ export function learn(c, e, p) {
   if (p.by === 'dot' || p.by === 'fire' || p.owner === 'hero' || !p.family || !(p.family in TOWERS)) return;
   if (e.tint !== p.family) { e.tint = p.family; c.emit('tint', { id: e.id, family: p.family }); }
 }
-// 쇠똥구리: the part of a hit of `dmg` its snowball takes (0 once it is gone), and the ball's growth by the metres walked. The snowball itself comes
-// with its own step (the spawn already gives m.ball and e.ball); until then the ball takes nothing and never grows.
-export function soak(c, e, m, p, dmg) { return 0; }
-export function grow(e, m, a, moved) {}
+// 쇠똥구리: the part of a hit of `dmg` its snowball takes, called by combat.hit only while there is a ball (m.ball > 0, in health; e.ball is the
+// same as a share of the beetle's health, for the view). Every hit goes to the ball first, venom ticks and the bombardment too, and spills over into
+// the body in the same hit; the tower is credited with the whole hit. The burning log's crush and its fire melt the ball at once instead (the crush
+// itself lands on the body). Broken or melted, it is gone for good (combat.hit dazes the beetle `daze` s): 'ballBreak' or 'ballMelt', and the rule is
+// told once. A ladybug's or a melting road's mending is the body's own (e.hp), never the ball's.
+export function soak(c, e, m, p, dmg) {
+  if (p.by === 'log' || p.by === 'fire') { gone(c, e, m, 'ballMelt'); return 0; }
+  const taken = Math.min(m.ball, dmg);
+  m.ball -= taken;
+  if (m.ball <= 1e-6) gone(c, e, m, 'ballBreak');
+  else e.ball = m.ball / e.maxHp;
+  return taken;
+}
+function gone(c, e, m, type) {
+  m.ball = 0; e.ball = 0;
+  c.emit(type, { id: e.id, x: e.x, z: e.z });
+  tell(c, 'dungBeetle');
+}
+// moveEnemies, once a beetle with its ball has walked `moved` m forward this tick (a knockback never shrinks it; the walk back grows it again): `grow`
+// of its health per metre, up to `max` of it.
+export function grow(e, m, a, moved) {
+  m.ball = Math.min(a.max * e.maxHp, m.ball + a.grow * e.maxHp * moved);
+  e.ball = m.ball / e.maxHp;
+}
 
 // Called by moveEnemies for a guest once its slows are rebuilt for the tick (e.slow), before it moves: the factor on its pace.
 //   고라니: held (any slow, a freeze, a stun) it is winded, and stays winded `winded` s after it is let go; e.winded is what guardMul reads, and a

@@ -26,9 +26,15 @@ export function darkened(c,t) {
 
 // 3.2.3 how much the endless forest has grown since its first wave (WAVE.growth a wave): the leaders' health follows it in full (enemyHp).
 export const endlessGrowth = wave => Math.min(ENDLESS.maxMultiplier, WAVE.growth ** Math.min(400, Math.max(0, wave-ENDLESS.offset-1)));
-// 3.4.2 (owner, endless wave 65: "몹들이 나오자마자 다 녹아버려") how much tougher than that growth the forest's animals and leaders are: ENDLESS_PAY.hpRise
-// a wave past the knee, 1 for endless waves 1-knee (as before). waveHp and enemyHp apply it inside ENDLESS.maxMultiplier; the pay never reads it.
-export const endlessRise = wave => ENDLESS_PAY.hpRise ** Math.min(400, Math.max(0, wave-ENDLESS.offset-ENDLESS_PAY.knee));
+// 3.4.2 (owner, endless wave 65: "몹들이 나오자마자 다 녹아버려") how much tougher than that growth the forest's animals and leaders are: 1 for endless
+// waves 1-knee (as before), then each ENDLESS_PAY.hpRise band's rise for every wave of it reached (3.4.3: 1.06 over 31-64, 1 over 65-80, 1.04 from 81),
+// the count stopping 400 waves past the knee as before. waveHp and enemyHp apply it inside ENDLESS.maxMultiplier; the pay never reads it.
+export const endlessRise = wave => {
+  const k=Math.min(wave-ENDLESS.offset, ENDLESS_PAY.knee+400), bands=ENDLESS_PAY.hpRise;
+  let rise=1;
+  for (let i=0;i<bands.length;i++) rise*=bands[i][1] ** Math.max(0, Math.min(k, (bands[i+1]?.[0] ?? Infinity)-1)-bands[i][0]+1);
+  return rise;
+};
 // 3.4.0 what a kill's bounty follows instead (economy.baseBounty; owner: "도토리 나오는양이 말도안되게 많이나와 몇억씩나와 120탄넘어가니까"):
 // the same growth for the first ENDLESS_PAY.knee waves after the first (exactly endlessGrowth there, so endless waves 1-31 pay as in 3.3.0),
 // then ENDLESS_PAY.follow of each further wave's growth. Health keeps the full growth, so a board that stops buying still falls behind.
@@ -52,6 +58,11 @@ export function leaderPace(c,type,wave) {
   const tuning=c.data.TUNING;
   return (visitingBoss(c,wave) ? tuning.returnBossSpeed?.[c.s.chapter-1] : tuning.finaleBossSpeed?.[c.s.chapter]?.[type]) ?? 1;
 }
+// 3.4.3 a running story wave's acorn factor (sim/waves.js adaptOf, kept on its row while anything of it is out): 1 for any other wave. A body
+// takes it when it is spawned (spawn), and the hero's throw, the ult, the log and the chain pop follow it (w.hpMul, combat.heroScale,
+// economy chainPop), so they keep their share of an animal. Planning (enemyHp: the wave's plan, visitors, surprise prices, lane weights and the
+// damage forecast) never reads it: every wave of a stage is priced as tuned.
+export const waveAdapt=(c,wave)=>c.s.mode==='story' ? c.waveById?.get(wave)?.adapt ?? 1 : 1;
 export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)?.mod,hpScale=1) {
   const a=ENEMIES[type], boss=!!a.boss;
   let mul = waveHp(c,wave,mod);
@@ -72,9 +83,7 @@ export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)
   const factor=campaign ? c.data.TUNING.roadFactor[pathId] : 1;
   const hp=campaign && !boss ? storyHealth(type,c.s.chapter,factor,mul,elite,WAVE.eliteHp) :
     a.hp*mul*factor*(elite ? WAVE.eliteHp : 1)*TIERS[tier].hp;
-  // 3.4.3 a story wave's acorn factor (sim/waves.js adaptOf), animals and leaders alike, once the wave has started.
-  const adapt=c.s.mode==='story' ? c.waveById?.get(wave)?.adapt ?? 1 : 1;
-  return hp*hpScale*(omen ? classHp(omen,type) : 1)*adapt;
+  return hp*hpScale*(omen ? classHp(omen,type) : 1);
 }
 // A transformation, a split elite's litter and a fox's look-alikes start at a road distance; direct combat fixtures can also place a body at
 // one; the wave spawner releases all arrivals at distance zero.
@@ -92,7 +101,7 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     lateral=lanes.get(pathId);
     lanes.set(pathId,-lateral);
   }
-  const maxHp=enemyHp(c,type,pathId,wave,elite,row.mod,plated ? hpScale*PLATED.hp : hpScale), flying=a.traits.includes('flying');
+  const maxHp=enemyHp(c,type,pathId,wave,elite,row.mod,plated ? hpScale*PLATED.hp : hpScale)*(row.adapt ?? 1), flying=a.traits.includes('flying');
   // 3.1.8 서릿발: the stage's frost armour on the species it names (a mouse or an ant in stage 12 and 16). 3.2.0 철갑 눈: and on every animal
   // that has armour already (its species', its variant's plates, a guard's), by the rule of its own wave.
   const plates=(plated ? a.armor+PLATED.armor : a.armor)+armor;

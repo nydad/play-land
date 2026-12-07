@@ -201,7 +201,7 @@ async function play(seed) {
           case 'callEarly': acc.call+=e.bonus; break;
           case 'coinPick': acc.picked+=e.value; break;
           case 'coinSteal': acc.stolen+=e.value; break;
-          case 'spawn': { acc.spawned++; const en=e.boss || e.enemy==='toad' ? null : s.enemies.find(x=>x.id===e.id); if (en) lives.set(e.id,en); break; }
+          case 'spawn': { acc.spawned++; const en=e.boss || e.decoy || e.enemy==='toad' ? null : s.enemies.find(x=>x.id===e.id); if (en) lives.set(e.id,en); break; }
           case 'leak': if (lives.delete(e.id)) depths.push(100); acc.leaks++; acc.bites+=e.bite;
             if (armed!==null && cur>=armed && vbarn>0) { vbarn=Math.max(0,vbarn-e.bite); if (!vbarn) vEnd??=cur; } break;
           case 'starRoll': acc.starsBought++; sim.acknowledgeStar(e.receipt); break;

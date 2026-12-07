@@ -1,6 +1,6 @@
 import { BOOMERANG, DAMAGE, DIFFICULTY, DT, FIRE, HERO, HONEY, MATCHUP, STATUS, SYNERGY, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP, SKILL_CHAPTER } from '../data/constants.js';
 import { towerMemory } from './towers.js';
-import { addSlow, status, thresholds, waveHp, guardOf, darkened } from './enemies.js';
+import { addSlow, status, thresholds, waveHp, waveAdapt, guardOf, darkened } from './enemies.js';
 import { spray, muskRate } from './musk.js';
 import { omenFx } from './omen.js';
 import { AFFIXES } from '../data/omens.js';
@@ -811,7 +811,9 @@ export function heroDamage(c) {
 // A throw keeps its share of an animal's health from stage to stage (playtest 3.0.5).
 export function heroScale(c) {
   const hpMul=c.data.TUNING?.chapterHpMul, first=hpMul ? hpMul[0]*DIFFICULTY[c.s.difficulty].hp : 0;
-  const scale=first>0 ? waveHp(c,Math.max(1,c.s.wave.latest||1),null)/first : 1;
+  const latest=Math.max(1,c.s.wave.latest||1);
+  // 3.4.3: and the running story wave's acorn factor, so a throw keeps its share of an animal that factor made tougher.
+  const scale=first>0 ? waveHp(c,latest,null)*waveAdapt(c,latest)/first : 1;
   return Number.isFinite(scale) ? Math.max(1,scale) : 1;
 }
 function heroPayload(c) { return payload(c,'hero','hero',null,heroDamage(c),'phys',true,'hero'); }

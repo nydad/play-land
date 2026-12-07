@@ -3,6 +3,7 @@ import { ENDLESS_MAP, forestLayout, plotFrom } from '../data/endless-forest.js';
 import { TOWERS } from '../data/towers.js';
 import { ENEMIES } from '../data/enemies.js';
 import { COIN, DIFFICULTY, DT, WAVE, ENDLESS, PERK_RULE, FEVER, LUCK, PAD, HONEY, RALLY, LOGROLL, STAR, SKILL_CHAPTER, SLOT, retryGiftOf } from '../data/constants.js';
+import { STORY_ADAPT } from '../data/story-adapt.js';
 import { endlessStage } from '../data/late.js';
 import { chapter, nextChapter, resetBurrows, waveCount, lastIndex, firstGlobal, finishIntro, finishVictory, preview, callState, earlyBonus, championWave, championEligible, groupCount, surgeLane } from './waves.js';
 import { shuffledWave } from './roads.js';
@@ -205,8 +206,10 @@ function validateCheckpoint(c,cp,sites) {
     else need(w.next!==null && w.latestIndex>=0 && num(cp.countdownLeft) && cp.countdownLeft+cp.skippedCountdown<=countdown+1e-8);
   } else {
     need(cp.countdownLeft===undefined);
-    const {called,bonus}=cp.waveStart;
+    const {called,bonus,adapt}=cp.waveStart;
     need(w.next!==null && typeof called==='boolean' && whole(bonus));
+    // 3.4.3: the acorn factor the wave first met (sim/waves.js startWave), only on a story stage that adapts.
+    need(adapt===undefined || (cp.mode==='story' && num(adapt) && adapt>=1 && adapt<=STORY_ADAPT.cap));
     const skippedBonus=earlyBonus(w,cp.skippedCountdown);
     // An overlap call (v2) may pay COIN.overlapMul× the countdown bonus.
     const maxBonus=Math.floor(earlyBonus(w,w.next===first?buildTime:countdown)*COIN.overlapMul);
@@ -340,6 +343,7 @@ export function readSave(c,save) {
     need(whole(r.seed) && r.seed<=0xffffffff && has(DIFFICULTY,r.startDifficulty) && has(DIFFICULTY,r.difficulty));
     need(typeof r.assisted==='boolean' && typeof r.practice==='boolean' && whole(r.retries) && DIFFICULTY[r.difficulty].rank<=DIFFICULTY[r.startDifficulty].rank);
     need(r.practiceStart===undefined || (whole(r.practiceStart,1) && r.practiceStart<=c.data.CHAPTERS.length));
+    need(r.granted===undefined || (whole(r.granted) && r.assisted));
     need(r.endlessBest===undefined || validEndlessWave(r.endlessBest));
     if (r.starPity!==undefined) {
       const {jackpotIn,streaks=[]}=r.starPity;

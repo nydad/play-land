@@ -196,6 +196,9 @@ function play({ seed: index, skill, from = 1 }, supported) {
   const fights=bossTracker();
   // 3.4.3 acorn yardstick: every animal but a leader or a toad, from its spawn to its kill or leak (how far down its road it got).
   const lives=new Map();
+  // A retry replays from its checkpoint's wave (s.wave.next after the reset): the yardstick rows go back to where they stood when that wave first
+  // started, so a stage with a retry is not counted twice.
+  const yardMarks=new Map();
   const towerCapital = () => s.towers.reduce((v, t) => v + t.invested, 0) + s.plots.reduce((v, p) => v + p.paid, 0);
 
   function drain() {
@@ -217,6 +220,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
           reset = true;
           fights.reset();
           lives.clear();
+          { const mark = yardMarks.get(s.wave.next); if (mark && row) { row.spawnHp = mark.spawnHp; row.depths.length = mark.depths; } }
           cast = null;
           origins.clear();
           latest = s.wave.latest;
@@ -229,6 +233,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
         case 'waveStart':
           latest = e.globalIndex;
           row.waveIds.add(e.globalIndex);
+          yardMarks.set(e.globalIndex, { spawnHp: row.spawnHp, depths: row.depths.length });
           if (e.index === 0 && row.firstWave === null) {
             row.firstWave = latest;
             row.firstWaveAt = ticks;
@@ -240,7 +245,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
           const wave = e.wave ?? enemy?.wave ?? latest;
           origins.set(e.id, wave);
           if (e.boss) fights.spawn(e,enemy,row);
-          else if (enemy && e.enemy !== 'toad') { lives.set(e.id, enemy); row.spawnHp += enemy.maxHp; }
+          else if (enemy && e.enemy !== 'toad' && !e.decoy) { lives.set(e.id, enemy); row.spawnHp += enemy.maxHp; }
           if (e.enemy === 'toad') {
             features.add('toad');
             bump(row.counts, 'toads');

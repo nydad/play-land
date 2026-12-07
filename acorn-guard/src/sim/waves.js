@@ -2,7 +2,7 @@ import { ENEMIES, FODDER, TRANSFORMS, flies, platedCount, platedWeight, isPlated
 import { validFrontShare } from '../data/waves.js';
 import { BURROW_GROWTH, grownAt, growthEscorts } from '../data/burrows.js';
 import { TOWER_ORDER } from '../data/towers.js';
-import { DT, ENDLESS, WAVE, COIN, PERK_RULE } from '../data/constants.js';
+import { DT, ENDLESS, WAVE, COIN, PERK_RULE, DIFFICULTY } from '../data/constants.js';
 import { endlessStage } from '../data/late.js';
 import { SWARM_KIN } from '../data/omens.js';
 import { omenFx, countdownBefore, breatherBefore } from './omen.js';
@@ -371,19 +371,32 @@ export function scheduledGroups(c,authored,local,mod,lane,plan) {
 }
 // 3.4.3 the health factor of a story wave by the acorns the player holds as it starts (data/story-adapt.js). `local` is the wave's place in its
 // stage (0-5). 1 on stages before STORY_ADAPT.from, on a stage the run opened from a practice board, and with data.adapt === false.
+// Held: every tower's price, the pads' part payments, the wallet and the acorns lying on the ground (left there, they would dodge it), less
+// what a replay owes back (c.owed: income a durable purchase already put in the wallet, repaid from this replay's income) and the admin
+// mode's acorns (s.run.granted). The table is a normal-difficulty board; a legacy easy or hard run's coin rate scales it.
+export function adapting(c) {
+  const s=c.s;
+  return s.mode==='story' && c.data.adapt!==false && s.chapter>=STORY_ADAPT.from && !!STORY_ADAPT.expected[s.chapter] &&
+    !(s.run?.practiceStart && s.chapter<=s.run.practiceStart);
+}
 export function adaptOf(c,local) {
-  const s=c.s, {from,alpha,cap,expected}=STORY_ADAPT, open=expected[s.chapter];
-  if (s.mode!=='story' || c.data.adapt===false || s.chapter<from || !open) return 1;
-  if (s.run?.practiceStart && s.chapter<=s.run.practiceStart) return 1;
-  const held=s.towers.reduce((v,t)=>v+t.invested,0)+s.plots.reduce((v,p)=>v+(p.paid??0),0)+s.money;
-  const next=expected[s.chapter+1] ?? open, want=open+(next-open)*Math.max(0,local)/6;
+  if (!adapting(c)) return 1;
+  const s=c.s, {alpha,cap,expected}=STORY_ADAPT, open=expected[s.chapter];
+  let held=s.towers.reduce((v,t)=>v+t.invested,0)+s.plots.reduce((v,p)=>v+(p.paid??0),0)+s.money;
+  for (const q of s.coins) held+=q.value;
+  held-=Math.max(0,(c.prepaidIncome??0)-(c.income??0))+(s.run?.granted??0);
+  const next=expected[s.chapter+1] ?? open, want=(open+(next-open)*Math.max(0,local)/6)*DIFFICULTY[s.difficulty].coin;
   return Math.min(cap,Math.max(1,held/want)**alpha);
 }
 export function startWave(c,called,intro=false) {
   const s=c.s,w=s.wave,index=w.next,local=index-firstGlobal(c),mod=w.nextMod,plan=w.nextChampions??[];
   // The checkpoint precedes the payment but includes the decision that earned it.
   const start=c.waveStart ?? {called,bonus:called?w.callBonus:earlyBonus(w,c.skippedCountdown)};
-  c.waveStart=start;
+  // 3.4.3: the acorn factor is fixed here, before the checkpoint, and rides in it (waveStart.adapt), so a retry or a loaded save replays the
+  // factor the wave first met, whatever the retry gift, a card or the admin mode added to the restored wallet since. A replay point without
+  // one (a countdown point, a 3.4.2 save) measures it again. Stages that never adapt keep 3.4.2's checkpoint.
+  const adapt=start.adapt ?? adaptOf(c,local);
+  c.waveStart=start.adapt===undefined && adapting(c) ? {...start,adapt} : start;
   // 3.4.0: the board shows this wave's forest before its checkpoint is taken (a no-op once the change has happened on a clear field).
   if (growing(c)) applyForest(c,forestWave(index));
   if (!intro || c.cp.wave?.wave.next!==index) c.checkpoint(index);
@@ -404,9 +417,8 @@ export function startWave(c,called,intro=false) {
   schedule.sort((a,b)=>a.at-b.at);
   // The chapter-1 opening starts with the intro but its animals wait in the burrow until control starts.
   const row={ globalIndex:index,mod,boss,champions:plan.length,spawning:true,cursor:0,pendingSpawns:schedule.length,alive:0,hold:intro };
-  // 3.4.3: taken after the checkpoint and before this wave pays anything, so a retry or a loaded save replays the same factor. Only a factor
-  // above 1 is kept; the wave's plan above (groups, ambush, visitors) priced the animals without it, exactly as the stage was tuned.
-  const adapt=adaptOf(c,local);
+  // 3.4.3: only a factor above 1 is kept on the row (spawn reads it); the wave's plan above (groups, ambush, visitors) priced the animals
+  // without it, exactly as the stage was tuned.
   if (adapt>1) row.adapt=adapt;
   const mouths=new Map();
   const leaders=staggered ?
@@ -425,7 +437,7 @@ export function startWave(c,called,intro=false) {
   else for (const path of c.mouthIds) if (grownAt(path,s.chapter)) lanes.set(path,-BURROW_GROWTH.laneOffset);
   c.schedules.set(row,{mouths,ticks:0,leaders,lanes,collectAfter:wave.collectAfter,...(ambush && {ambush})}); w.running.push(row); c.waveById.set(index,row);
   c.currentChampions=plan;
-  w.latest=index; w.latestIndex=local; w.mod=mod; w.surge=lane; w.hpMul=waveHp(c,index);
+  w.latest=index; w.latestIndex=local; w.mod=mod; w.surge=lane; w.hpMul=waveHp(c,index)*adapt;
   w.next=w.total===null ? Math.min(MAX_COUNTER,index+1) : local+1<w.total ? index+1 : null; w.nextIn=null; w.nextMod=undefined; w.nextChampions=undefined;
   c.skippedCountdown=0;
   c.replayCountdown=false;

@@ -99,6 +99,9 @@ function command(c,cmd) {
     case 'adminMoney': {
       const before=c.s.money;
       addMoney(c.s,ADMIN.money); c.s.run.assisted=true;
+      // 3.4.3: the story's acorn factor leaves these out (sim/waves.js adaptOf), so testing a late stage with them meets it as tuned. The endless
+      // forest never adapts, and its saves stay as they were.
+      if (c.s.mode==='story') c.s.run.granted=Math.min(MAX_COUNTER,(c.s.run.granted??0)+c.s.money-before);
       rememberCards(c,c.s.money-before);
       c.emit('adminMoney',{amount:c.s.money-before});
       c.emit('checkpoint',{kind:c.cp.wave?'wave':'chapter'});

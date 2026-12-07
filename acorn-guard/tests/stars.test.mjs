@@ -107,6 +107,14 @@ test('3.4.3 a story star past ★10 costs 1.5 times the one before; ★6-★10 k
     assert.equal(sim.towerInfo(t.id).starCost, cost, '★' + (bought + 1));
   }
 });
+// The same price in fun-metrics' mirror (nextStepCost) past ★10, where 3.4.3's step begins: one sling at each of ★9-★14.
+test('3.4.3 fun-metrics prices a star past ★10 as the upgrade button does', () => {
+  for (const bought of [8, 9, 10, 11, 13]) {
+    const sim = game({ stations: [['sling', 5, 'A', Array(bought).fill('dmg')]] }), s = sim.state, [t] = s.towers;
+    s.plots.forEach((p, i) => { if (i) p.open = false; });
+    assert.equal(nextStepCost(s), sim.towerInfo(t.id).starDue, '★' + (bought + 1));
+  }
+});
 // tools/fun-metrics.mjs '모든 터 다음 단계 가능 시간(%)': once every site is Lv5, a site's next step is its next star at the price the
 // upgrade button shows (towerInfo().starDue), with the discount card, past the fifth star and less what the pad already holds.
 test('fun-metrics prices a Lv5 site at the star the upgrade button shows', () => {

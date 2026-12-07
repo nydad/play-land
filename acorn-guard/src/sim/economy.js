@@ -4,7 +4,7 @@ import { AFFIXES, WANTED } from '../data/omens.js';
 import { LATE, isLate } from '../data/late.js';
 import { omenFx } from './omen.js';
 import { newId, earnMoney, bump, random, dist2, walkable, dec } from './world.js';
-import { removeEnemy, spawn, queueReinforcements, waveHp, endlessPay } from './enemies.js';
+import { removeEnemy, spawn, queueReinforcements, waveHp, waveAdapt, endlessPay } from './enemies.js';
 import { payload, areaHit, poison, charge } from './combat.js';
 import { stat } from './perks.js';
 import { reconcilePrices, towerMemory } from './towers.js';
@@ -109,7 +109,7 @@ export function deaths(c) {
       }
     }
     if (c.special.chainPop && random(c)<Math.min(1,R.popChance*c.special.chainPop)) {
-      const p=payload(c,m.lastTower??(m.lastBy==='hero'?'hero':null),null,null,R.popDmg*waveHp(c,e.wave),'blast',true,'pop');
+      const p=payload(c,m.lastTower??(m.lastBy==='hero'?'hero':null),null,null,R.popDmg*waveHp(c,e.wave)*waveAdapt(c,e.wave),'blast',true,'pop');
       p.splash=R.popR; areaHit(c,e.x,e.z,p,'pop',true);
     }
     bump(s.stats,'combo'); c.comboT=WAVE.comboTime; s.stats.bestCombo=Math.max(s.stats.combo,s.stats.bestCombo);

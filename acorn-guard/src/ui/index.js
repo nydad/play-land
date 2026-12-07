@@ -449,6 +449,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(id==='plated' && message && ENEMIES[who]) message=tierName(who,state()?.chapter ?? 1,true)+message.slice(message.indexOf(' · '));
     if(message) enqueue(message,'',id,'intro');
   }
+  // 3.4.3: a story wave that met a board richer than the stage expects says how much tougher its animals are (sim/waves.js adaptOf).
+  const adaptNote=e=>e?.adapt>=1.05 ? '도토리가 넉넉해 동물이 '+e.adapt.toFixed(1)+'배 단단해요' : '';
   // "북쪽·동쪽 길에서 와요" for the roads of a wave; nothing while only one road is open.
   function wayLine(paths,live) {
     const open=live.openPaths ?? [];
@@ -522,15 +524,18 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         if(CRUNCH[e.crunch]) {const [title,desc]=crunchLine(e,live);enqueue('웨이브 '+waveNo+' · '+title,desc,e.crunch==='pack'?'elite':'warn','modifier');break;}
         const way=wayLine(e.paths,live);
         // v3.1.6: a wave with armoured variants says so ("갑옷 변종 6마리가 섞여 와요").
-        // 3.4.3: a story wave that met a board richer than the stage expects says how much tougher its animals are (sim/waves.js adaptOf).
+        // 3.4.3: and a story wave that met a board richer than the stage expects says how much tougher its animals are (adaptNote).
         const note=[e.called && '다음 무리가 일찍 왔어요',e.plated && PLATED.prefix+' 변종 '+e.plated+'마리가 섞여 와요',
-          e.adapt>=1.05 && '도토리가 넉넉해 동물이 '+e.adapt.toFixed(1)+'배 단단해요'].filter(Boolean).join(' · ');
+          adaptNote(e)].filter(Boolean).join(' · ');
         enqueue('웨이브 '+waveNo+(way?' · '+way:' 시작!'),note,'barn');break;
       }
       case 'waveMod': {
         const [title,id,desc]=modifiers[e.kind];
-        const way=wayLine(events.find(other=>other.type==='waveStart' && other.globalIndex===e.wave)?.paths,live);
-        enqueue(title,e.lane && ROAD_SIDES[e.lane] ? ROAD_SIDES[e.lane]+' 길로 몰려와요! 그 길 초소를 키워요' : desc+(way?' · '+way:''),id,'modifier');break;
+        const start=events.find(other=>other.type==='waveStart' && other.globalIndex===e.wave);
+        const way=wayLine(start?.paths,live);
+        // 3.4.3: a modifier wave's notice replaces the wave's own, so it carries the acorn note as well.
+        const tough=adaptNote(start);
+        enqueue(title,(e.lane && ROAD_SIDES[e.lane] ? ROAD_SIDES[e.lane]+' 길로 몰려와요! 그 길 초소를 키워요' : desc+(way?' · '+way:''))+(tough?' · '+tough:''),id,'modifier');break;
       }
       case 'waveClear':if(!ending) enqueue('웨이브 클리어! · 도토리 +'+e.bonus,'',null,'toast');break;
       case 'newEnemy':if(!ENEMIES[e.enemy]?.boss) enemyNotice(e.enemy);break;

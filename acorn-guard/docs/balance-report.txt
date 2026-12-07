@@ -1,4 +1,4 @@
-BALANCE-3.4.3 · 2026-12-07 · story difficulty against the acorns a run holds (owner: "난이도 증가에 비해서 초소 업그레이드 속도가 더 빠른느낌",
+BALANCE-3.4.3 · 2026-12-07 · story and endless difficulty against the acorns a run holds (owner: "난이도 증가에 비해서 초소 업그레이드 속도가 더 빠른느낌",
 then "도토리 수급대비 강력한 기준 체크해보고")
 
 Commands, from acorn-guard/ (raw outputs kept out of the repo):
@@ -20,31 +20,47 @@ Commands, from acorn-guard/ (raw outputs kept out of the repo):
 
 3. THE CHANGE
   - STORY_ADAPT (src/data/story-adapt.js, new; not a digest input): from stage 6 each story wave multiplies animal and leader health by
-    min(3, max(1, held/expected)^0.8). held = towers' invested + pads' paid + wallet when the wave row is made (sim/waves.js adaptOf, after the
-    checkpoint and before the early-call bonus, so retries and loads replay it). expected = the stage-check normal practice boards' median at
-    the stage's opening, moved toward the next stage's opening over local/6. Skipped when s.run.practiceStart >= the stage, when data.adapt is
-    false (practice-receipts) and outside the story. sim/enemies.js enemyHp reads row.adapt. UI: waveStart notice at >= 1.05.
+    min(3, max(1, held/expected)^0.8). held = towers' invested + pads' paid + wallet + acorns on the ground - a replay's debt (c.owed) - admin
+    acorns (s.run.granted, story only). expected = the stage-check normal practice boards' median at the stage's opening, moved toward the next
+    stage's opening over local/6, times the run difficulty's coin rate. Skipped when s.run.practiceStart >= the stage, when data.adapt is false
+    (practice-receipts) and outside the story (sim/waves.js adapting/adaptOf).
+  - The factor is fixed in startWave before the checkpoint and rides in it (waveStart.adapt, validated 1..cap, story only), so a reload, a wave
+    retry with its gift, a chapter retry and admin acorns mid-wave all replay the factor the wave first met (a 3.4.2 save measures it again).
+  - It is applied when a body spawns (row.adapt), not in enemyHp, so planning (the wave plan, visitors, surprise prices, lane weights, the damage
+    forecast) prices every wave as tuned. w.hpMul (ult, log, ult charge), heroScale and the chain-pop card carry it (sim/enemies.js waveAdapt),
+    so the hero keeps its share of an animal. Bounty never reads health: no acorn feedback. UI: waveStart and waveMod notices at >= 1.05.
   - STAR.lateFrom 10 / STAR.latePrice 1.5: story stars past ★10 cost 1.5x the last (★6-10 keep laterPrice 1.25). Endless keeps
-    ENDLESS_PAY.starPrice 1.12. This is a stage digest input: snapshots re-recorded (128 input hashes moved, every practice outcome identical).
+    ENDLESS_PAY.starPrice 1.12. This is a stage digest input: snapshots re-recorded (128 input hashes moved, every practice outcome identical;
+    --snap after the fixes passes unchanged).
+  - ENDLESS_PAY.hpRise becomes bands [[31, 1.06], [65, 1], [81, 1.04]] (endlessRise): x7.25 at k65 (1.84x 3.4.2), 1.02x 3.4.2 from k80.
+    Endless waves 1-30 bit-identical (the 3.4.0 golden of waves 1-24 passes); --model --waves=300 still 28.6만 / 250.5만 / k282.
+  - Yardstick tools skip fox decoys and roll a retried wave's rows back (fun-metrics yardMarks).
 
-4. RESULTS, continuous campaign, 3.4.2 -> 3.4.3
+4. RESULTS, continuous story campaign, 3.4.2 -> 3.4.3
   bot / options            gate 13-19 (median barn < 100)   stages 6-20 bitten   late mean barn   retries per seed
-  normal, 6 seeds          1/7 -> 7/7                       6 -> 15/15           95.6 -> 70.3     max 1
-  focus, 6 seeds           0/7 -> 6/7                       0 -> 9/15            100 -> 78.8      0
-  normal near, 6 seeds     3/7 -> 7/7                       9 -> 13/15           87.5 -> 73.1     0
-  focus near, 3 seeds      0/7 -> 5/7                       0 -> 6/15            100 -> 81.1      max 1
-  good, 3 seeds            -                                -                    83.3             0 (never lost)
-  - Focus d90 at stages 13-20: 27-38 -> 53-83; far%: ~2 -> 11-25. Normal d90 at 13-20: 26-45 -> 32-66.
+  normal, 6 seeds          1/7 -> 7/7                       6 -> 14/15           95.6 -> 74.0     max 1
+  focus, 6 seeds           0/7 -> 5/7                       0 -> 6/15            100 -> 84.2      max 1
+  normal near, 6 seeds     3/7 -> 5/7                       9 -> 12/15           87.5 -> 77.3     max 1
+  focus near, 3 seeds      0/7 -> 5/7                       0 -> 7/15            100 -> 71.3      max 2
+  good, 3 seeds            -   -> 5/7                       -  -> 12/15          -   -> 80.5      0 (never lost)
+  - Focus d90 at stages 13-20: 27-38 -> 39-74; far%: ~2 -> 6-22. Normal d90 at 13-20: 26-45 -> 33-58.
   - Stages 1-5 are bit-identical (no adapt before stage 6; no board reaches ★10 there). Stage 20 median barn is about 20 for every bot.
+  - Before the review fixes (factor in enemyHp, hero and ult unscaled) the same runs read normal 7/7 70.3, focus 6/7 78.8: scaling the hero
+    and the ult with the factor gave back a little.
 
-5. ENDLESS (not changed in 3.4.3; bit-identical to 3.4.2)
-  - Yardstick at k65, focus bot (four ★29): d90 26-28, far% 0, R 1.08-1.38: the owner's "나오자마자 녹아" still holds there. Animals pass
-    half the road from about k72-80; first leak k78; falls k111-113. A steeper k31-60 rise is being measured for the next release.
+5. ENDLESS (focus = stars on the 4 best Lv5 attackers; seeds 1-3 focus, 1-2 greedy; r344/endless/report.txt)
+  - 3.4.2 at k65: d90 26-28, far% 0, R 1.08-1.38 ("나오자마자 녹아"); half the road from k72-80; first leak k78; falls k111-113.
+  - 3.4.3 at k65: d90 41-57, far% 0-17, R 0.59-0.76; first d90 >= 50 at k60-65; first leak k76-95; focus falls k111-114, greedy k113/k132.
+    Pressure waves (d90 >= 40, no leak) from k31 to the fall: focus 39/24/28 (3.4.2 24/23/21), greedy 40/46 (30/28).
+  - Rejected: 1.06 then 1.04 (falls k82), 1.06 then 1.03 (k81-84), 1.07 then 1.03 (k72-75): the k72/k78 finales become a cliff; 1.06 then
+    1.01-1.02 makes the late forest easier than 3.4.2 (greedy holds to k138-150).
 
 6. KNOWN RISKS
-  - Focus boards at stages 7-13 still keep a full barn (d90 38-46): the factor is capped by alpha 0.8 so a rich run keeps a small edge.
-  - The factor is fixed when the wave row is made. Acorns earned mid-wave (kills, crates) count from the next wave.
+  - Focus boards at stages 6-14 still keep a full barn (d90 39-46): alpha 0.8 leaves a rich run a small edge.
+  - The factor is fixed when the wave starts. Acorns earned mid-wave (kills, crates) count from the next wave.
   - The table is built from the stage-check normal practice boards (r3 board.mjs); retuning a stage's practice board moves its expected value.
+  - Endless k31-64 still melts on a focus board (band d90 22-26); the bands are tied to the lap structure (k49/k97 resets, k72/k78 finales).
+    Fields of 200+ animals start at k61-68 instead of k74-75 (phone frame time not re-measured at that size).
 
 
 BALANCE-3.4.2 · 2026-12-07 · the endless forest outgrown by a star-concentrating board (owner, endless wave 65, four towers at ★30 and three at

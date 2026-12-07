@@ -1,3 +1,52 @@
+BALANCE-3.4.3 · 2026-12-07 · story difficulty against the acorns a run holds (owner: "난이도 증가에 비해서 초소 업그레이드 속도가 더 빠른느낌",
+then "도토리 수급대비 강력한 기준 체크해보고")
+
+Commands, from acorn-guard/ (raw outputs kept out of the repo):
+  [FM_NEAR=1] node tools/fun-metrics.mjs --skill=normal|good --seeds=1-6 --json=out.json   (continuous campaign, retries on loss; FM_NEAR=1 uses
+    the game's nearTowers + holdIntro options; the star-focus bot, stars on the 4 best attackers, was a scratch BOT_FOCUS=4 patch)
+  node tools/endless-econ.mjs --seeds=1-3 --waves=150 --spend=focus|greedy --stopAfter=5
+  node tools/stage-check.mjs --snap --chapters=1-20
+
+1. THE YARDSTICK (new rows in fun-metrics and endless-econ)
+  - depthP50 / depthP90: how far along its road (%) a non-leader, non-toad animal got when it fell; a leak counts 100. farPct: the share that
+    passed half the road. hpPerAcorn: a stage's spawned animal health over the board's acorns at its clear (endless: wave potential / invested).
+  - Read as: d90 under ~30 and far% under ~3 = animals melt at the gate ("나오자마자 녹아"); d90 50-70 with far% 10-25 = they walk the road and
+    the board decides at the back half; leaks = barn bites.
+
+2. WHY THE STORY RAN AWAY
+  - Stages are tuned on practice boards (the board a steady player brings). A continuous run carries 1.1-1.25x those acorns (luck income +38%:
+    jackpots, crates, wanted, wave twists; earlier crate buffs). 3.4.2 continuous normal bot: median barn 100 in stages 13-19 except stage 19 (gate
+    1/7, target >= 4/7). A star-focus bot (stars on the 4 best attackers) never lost a single barn point in stages 6-20 (0/15), d90 27-38 at 13-20.
+
+3. THE CHANGE
+  - STORY_ADAPT (src/data/story-adapt.js, new; not a digest input): from stage 6 each story wave multiplies animal and leader health by
+    min(3, max(1, held/expected)^0.8). held = towers' invested + pads' paid + wallet when the wave row is made (sim/waves.js adaptOf, after the
+    checkpoint and before the early-call bonus, so retries and loads replay it). expected = the stage-check normal practice boards' median at
+    the stage's opening, moved toward the next stage's opening over local/6. Skipped when s.run.practiceStart >= the stage, when data.adapt is
+    false (practice-receipts) and outside the story. sim/enemies.js enemyHp reads row.adapt. UI: waveStart notice at >= 1.05.
+  - STAR.lateFrom 10 / STAR.latePrice 1.5: story stars past ★10 cost 1.5x the last (★6-10 keep laterPrice 1.25). Endless keeps
+    ENDLESS_PAY.starPrice 1.12. This is a stage digest input: snapshots re-recorded (128 input hashes moved, every practice outcome identical).
+
+4. RESULTS, continuous campaign, 3.4.2 -> 3.4.3
+  bot / options            gate 13-19 (median barn < 100)   stages 6-20 bitten   late mean barn   retries per seed
+  normal, 6 seeds          1/7 -> 7/7                       6 -> 15/15           95.6 -> 70.3     max 1
+  focus, 6 seeds           0/7 -> 6/7                       0 -> 9/15            100 -> 78.8      0
+  normal near, 6 seeds     3/7 -> 7/7                       9 -> 13/15           87.5 -> 73.1     0
+  focus near, 3 seeds      0/7 -> 5/7                       0 -> 6/15            100 -> 81.1      max 1
+  good, 3 seeds            -                                -                    83.3             0 (never lost)
+  - Focus d90 at stages 13-20: 27-38 -> 53-83; far%: ~2 -> 11-25. Normal d90 at 13-20: 26-45 -> 32-66.
+  - Stages 1-5 are bit-identical (no adapt before stage 6; no board reaches ★10 there). Stage 20 median barn is about 20 for every bot.
+
+5. ENDLESS (not changed in 3.4.3; bit-identical to 3.4.2)
+  - Yardstick at k65, focus bot (four ★29): d90 26-28, far% 0, R 1.08-1.38: the owner's "나오자마자 녹아" still holds there. Animals pass
+    half the road from about k72-80; first leak k78; falls k111-113. A steeper k31-60 rise is being measured for the next release.
+
+6. KNOWN RISKS
+  - Focus boards at stages 7-13 still keep a full barn (d90 38-46): the factor is capped by alpha 0.8 so a rich run keeps a small edge.
+  - The factor is fixed when the wave row is made. Acorns earned mid-wave (kills, crates) count from the next wave.
+  - The table is built from the stage-check normal practice boards (r3 board.mjs); retuning a stage's practice board moves its expected value.
+
+
 BALANCE-3.4.2 · 2026-12-07 · the endless forest outgrown by a star-concentrating board (owner, endless wave 65, four towers at ★30 and three at
 ★20: "끝없는 숲 난이도가 너무 낮은거같아 ... 난이도 증가에 비해서 초소 업그레이드 속도가 더 빠른느낌", "이정도면 그냥 몹들이 나오자마자 다 녹아버려")
 

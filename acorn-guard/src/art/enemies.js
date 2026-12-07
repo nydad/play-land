@@ -373,9 +373,158 @@ function bat(p,down) {
   bead(p,P.white,-.014,.325,.322,.011,.017,.01);
   bead(p,P.white,.014,.325,.322,.011,.017,.01);
 }
-const models={mouse,weasel,ant,hare,skunk,bat:p=>bat(p,false),bat_down:p=>bat(p,true),soldierAnt:p=>ant(p,true),snail:p=>snail(p,false),snail_cracked:p=>snail(p,true),raccoon,mole,mound,crow,caterpillar,butterfly,glider:p=>glider(p,false),glider_spread:p=>glider(p,true),beetle,hedgehog:p=>hedgehog(p,false),hedgehog_ball:p=>hedgehog(p,true),ladybug,toad};
+// 3.5.0 손님 ("몬스터 종류 4~6개 정도 특색있게 추가해줘"), each told apart by one silhouette. 쇠똥구리: a glossy blue-black dung beetle in a
+// handstand, head low at the back (-z) and its hind legs up on the snowball the view rolls ahead of it (+z, at bodyRadius + the ball's radius).
+// 지렁이: a pink legless tube with a darker saddle band and pale segment rings (the caterpillar is green and legged). 고라니: a grey-brown deer
+// in its winter coat, long thin legs, big round ears, no antlers and the two white fangs. 오소리: low and wide, grey back, black legs and head
+// with one white blaze from nose to crown and white cheek stripes (the raccoon's mask runs across, the badger's stripes run along).
+// 청개구리: a small lime frog sitting up, two eyes bulging on top and a wide smile; its throat sac is the shared `frogSac` layer.
+// Surface points along the top (x = 0) or the side (height y) of an ellipsoid at centre c, radii r, lifted k: the badger's stripes lie on its head.
+const over=(c,r,a,k=1.04)=>[0,c[1]+r[1]*Math.sin(a)*k,c[2]+r[2]*Math.cos(a)*k];
+const beside=(c,r,s,y,a,k=1.03)=>{const q=Math.sqrt(Math.max(0,1-((y-c[1])/r[1])**2))*k;return [s*r[0]*q*Math.sin(a),y,c[2]+r[2]*q*Math.cos(a)];};
+function dungBeetle(p) {
+  const ink='#1b1f2e';
+  // The domed elytra tip up toward the ball (rear, +z, raised), a seam down the middle and one gloss streak on each half.
+  const shell=group(p,0,.34,.02);
+  shell.rotation.x=-.32;
+  oval(shell,'#2b3350',0,0,0,.29,.23,.33,10,5);
+  sweep(shell,ink,[-.29,-.16,0,.16,.29].map(z=>[0,.238*Math.sqrt(1-(z/.33)**2),z,.012,.008]),4);
+  for(const s of sides) bead(shell,'#5a6fa8',s*.12,.19,-.02,.035,.04,.17);
+  blob(p,'#232a42',0,.27,-.29,.21,.15,.15);
+  // The head looks back along -z: built in a turned frame so its own front is +z there. A rake of four teeth (the clypeus) and short clubbed antennae.
+  const head=group(p,0,.15,-.45);
+  head.rotation.y=Math.PI;
+  blob(head,ink,0,0,0,.16,.09,.14);
+  const rake=group(head,0,-.035,.1);
+  rake.rotation.x=Math.PI/2-.35;
+  cutout(rake,ink,[[-.14,0],[.14,0],[.155,.05],[.115,.115],[.075,.07],[.037,.125],[0,.08],[-.037,.125],[-.075,.07],[-.115,.115],[-.155,.05]],.018);
+  face(head,.072,.035,.108,.03);
+  for(const s of sides){
+    rod(head,ink,[s*.06,.05,.08],[s*.15,.12,.16],.014,.012,4);
+    bead(head,'#d9a441',s*.155,.125,.165,.035,.03,.04);
+  }
+  // Six legs: the front pair braces on the ground behind the head, the middle pair stands out at the sides, the hind pair reaches up onto the ball.
+  for(const s of sides){
+    sweep(p,ink,[[s*.12,.17,-.3,.03,.03],[s*.3,.2,-.4,.03,.028],[s*.33,.015,-.56,.026,.016]],4,[0,0,1]);
+    sweep(p,ink,[[s*.15,.18,-.06,.03,.03],[s*.38,.24,-.02,.03,.028],[s*.44,.015,.06,.016,.014]],4,[0,0,1]);
+    sweep(p,ink,[[s*.13,.3,.2,.032,.03],[s*.33,.34,.27,.03,.028],[s*.12,.46,.42,.018,.016]],4,[0,0,1]);
+    bead(p,ink,s*.12,.46,.42,.035,.03,.03);
+  }
+}
+// The snowball the beetle rolls: lumps of packed snow, specks of twig and one stuck leaf. A ball of radius .5 centred at (0,.5,0) with nothing
+// below the ground, so the view spins it about that centre.
+function snowball(p) {
+  oval(p,'#f4f7fb',0,.5,0,.5,.5,.5,12,6);
+  for(const [x,y,z] of [[.55,.35,.76],[-.8,.45,.4],[-.2,.9,-.4],[.7,-.3,-.65],[-.45,-.25,.86]]) {
+    const l=Math.hypot(x,y,z);
+    blob(p,'#dfe8f3',.46*x/l,.5+.46*y/l,.46*z/l,.11,.09,.11);
+  }
+  for(const [x,y,z] of [[-.3,.5,.81],[.86,.45,-.2],[-.5,-.1,-.86]]) {
+    const l=Math.hypot(x,y,z);
+    bead(p,'#6b4f3a',.5*x/l,.5+.5*y/l,.5*z/l,.07,.022,.025).rotation.y=x*2;
+  }
+  leaf(p,'#86c44e',.16,.96,.1,.24,.075,-.6);
+}
+function worm(p) {
+  const pink='#e8909f', ring='#f6c2cb', saddle='#c4607a';
+  // One tapered tube with a gentle S. Each pale ring is three close sections (pink, pale, pink) so the band wraps all the way round; the
+  // saddle (clitellum) is a swollen darker stretch of the same tube with crisp ends.
+  const tube=[[.03,.12,-.55,.055,.05],[.02,.125,-.43,.08,.075],[.012,.127,-.4,.085,.08,ring],[.002,.129,-.37,.088,.084],[-.025,.132,-.23,.1,.096],
+    [-.026,.134,-.2,.103,.098,ring],[-.025,.136,-.17,.106,.1],[0,.14,0,.115,.11],[.008,.141,.07,.115,.11],[.01,.141,.085,.127,.122,saddle],
+    [.022,.142,.235,.125,.118,saddle],[.024,.141,.25,.112,.102],[.03,.14,.28,.11,.1],[.022,.137,.35,.1,.094],
+    [.018,.136,.38,.098,.092,ring],[.013,.135,.41,.094,.09],[0,.13,.5,.08,.078]];
+  sweep(p,pink,tube,7);
+  bead(p,pink,0,.14,.57,.085,.08,.085);
+  face(p,.055,.165,.632,.028);
+  for(const s of sides) stamp(p,P.cheek,s*.065,.12,.622,.022,.015,s*.6,6);
+}
+function waterDeer(p) {
+  const coat='#9c8670', leg='#6e5c4a', hoof='#3a2f27';
+  oval(p,coat,0,.62,-.05,.26,.24,.46,9,5);
+  blob(p,'#e8dcc8',0,.52,0,.2,.12,.34);
+  for(const s of sides){
+    blob(p,coat,s*.13,.6,-.3,.1,.16,.16);
+    for(const z of [-.32,.23]){
+      rod(p,leg,[s*.13,.56,z],[s*.13,.05,z+.02],.048,.03,6);
+      bead(p,hoof,s*.13,.035,z+.03,.04,.035,.05);
+    }
+  }
+  // A short tail with a white underside.
+  blob(p,coat,0,.74,-.49,.06,.08,.06).rotation.x=-.5;
+  bead(p,'#fffaf0',0,.7,-.52,.04,.05,.035);
+  rod(p,coat,[0,.7,.25],[0,.98,.36],.12,.085,7);
+  blob(p,coat,0,1.02,.38,.165,.155,.21);
+  blob(p,'#d9ccb6',0,.955,.53,.085,.075,.095);
+  bead(p,'#2a2420',0,.985,.615,.044,.034,.026);
+  for(const s of sides){
+    roundEar(p,s,.11,1.16,.31,.115,coat);
+    // 고라니's trademark: two small white fangs hanging below the upper lip.
+    rod(p,'#fffaf0',[s*.035,.925,.565],[s*.045,.835,.585],.015,.004,4);
+  }
+  face(p,.085,1.06,.552,.042);
+}
+function badger(p) {
+  const fur='#8f8b84', ink='#2b2826', white='#f5f2ea', foot='#2e2b2a';
+  oval(p,fur,0,.3,-.05,.36,.22,.5,9,5);
+  oval(p,'#b9b4aa',0,.24,-.05,.37,.13,.45,9,4);
+  bead(p,fur,0,.32,-.55,.07,.06,.1).rotation.x=.5;
+  // Short black legs, the front paws with pale digging claws.
+  for(const s of sides) for(const z of [-.34,.26]){
+    bead(p,foot,s*.23,.13,z,.09,.13,.1);
+    bead(p,foot,s*.24,.05,z+.04,.09,.05,.12);
+    if(z>0) for(let i=-1;i<=1;i++) rod(p,'#e6dccb',[s*.24+i*.045,.035,z+.12],[s*.24+i*.05,.012,z+.19],.02,.004,3);
+  }
+  // A wedge head: a round skull and a narrow snout.
+  const skull=[0,.34,.40], skullR=[.17,.15,.2], snout=[0,.29,.56], snoutR=[.085,.075,.11];
+  blob(p,ink,...skull,...skullR);
+  blob(p,ink,...snout,...snoutR);
+  bead(p,'#141212',0,.315,.668,.042,.033,.03);
+  // One white blaze from the nose over the crown, and a white stripe along each cheek under the eye.
+  // Each row: the part it lies on, the angle round it (and the cheek's height), and the stripe's half-width there.
+  const blaze=[[snout,snoutR,.35,.022],[snout,snoutR,.9,.032],[snout,snoutR,1.35,.04],[skull,skullR,.95,.05],[skull,skullR,1.45,.055],
+    [skull,skullR,1.95,.05],[skull,skullR,2.4,.03]];
+  const cheek=[[snout,snoutR,.275,.75,.015],[snout,snoutR,.28,1.25,.025],[skull,skullR,.3,.95,.035],[skull,skullR,.31,1.4,.04],[skull,skullR,.32,1.95,.03]];
+  sweep(p,white,blaze.map(([c,r,a,w])=>[...over(c,r,a),w,.012]),6);
+  for(const s of sides){
+    sweep(p,white,cheek.map(([c,r,y,a,w])=>[...beside(c,r,s,y,a),w,.012]),6,[0,1,0]);
+    // Small round ears rimmed in white.
+    const ear=group(p,s*.12,.47,.34);
+    ear.rotation.z=-s*.35;
+    blob(ear,white,0,0,0,.07,.072,.035);
+    bead(ear,ink,0,-.008,.012,.052,.054,.03);
+  }
+  face(p,.08,.4,.555,.035);
+}
+function treeFrog(p) {
+  const lime='#86d84a', leg='#74c43c', pad='#b8f07a';
+  // Sitting up: the body tips its front up a little; the eyes bulge on top and the smile runs across the front.
+  const body=group(p,0,0,0);
+  body.rotation.x=-.18;
+  oval(body,lime,0,.22,0,.26,.2,.3,10,5);
+  blob(body,'#e8f8c8',0,.15,.1,.2,.1,.22);
+  for(const s of sides){
+    bead(body,lime,s*.13,.36,.15,.09,.08,.09);
+    stamp(body,P.white,s*.167,.37,.231,.058,.058,s*.43,8);
+  }
+  face(body,.169,.372,.236,.043);
+  const smile=[-.14,-.07,0,.07,.14].map(x=>{const y=.2+.035*(x/.14)**2, q=1-(x/.26)**2-((y-.22)/.2)**2;return [x,y,.3*Math.sqrt(q)+.004,.009,.007];});
+  sweep(body,'#3f7a22',smile,4);
+  // Folded hind legs at the sides, long feet forward; small front legs; a pale pad on every toe.
+  for(const s of sides){
+    blob(p,leg,s*.2,.14,-.12,.12,.1,.17);
+    bead(p,leg,s*.25,.035,.02,.07,.03,.14);
+    rod(p,leg,[s*.13,.16,.2],[s*.16,.03,.28],.04,.03,5);
+    for(const [x,z] of [[.2,.17],[.25,.17],[.3,.14]]) bead(p,pad,s*x,.025,z,.025,.02,.025);
+    for(const [x,z] of [[.12,.33],[.165,.34],[.2,.31]]) bead(p,pad,s*x,.025,z,.022,.02,.022);
+  }
+}
+// The tree frog's throat sac, a white ball (radius .5, centred at (0,.5,0)) the view tints with the colour of the tower family it last took on.
+function frogSac(p) { oval(p,'#ffffff',0,.5,0,.5,.5,.5,10,5); }
+const models={mouse,weasel,ant,hare,skunk,bat:p=>bat(p,false),bat_down:p=>bat(p,true),soldierAnt:p=>ant(p,true),snail:p=>snail(p,false),snail_cracked:p=>snail(p,true),raccoon,mole,mound,crow,caterpillar,butterfly,glider:p=>glider(p,false),glider_spread:p=>glider(p,true),beetle,hedgehog:p=>hedgehog(p,false),hedgehog_ball:p=>hedgehog(p,true),ladybug,toad,
+  dungBeetle,snowball,worm,waterDeer,badger,treeFrog,frogSac};
 // Body radii exclude long tails, outstretched wings and digging claws.
-const bodyRadius={hare:.46,skunk:.5,bat:.3,bat_down:.3,mouse:.50,weasel:.53,ant:.31,soldierAnt:.40,snail:.49,snail_cracked:.49,raccoon:.50,mole:.46,mound:.46,crow:.43,caterpillar:.47,butterfly:.32,glider:.44,glider_spread:.44,beetle:.48,hedgehog:.49,hedgehog_ball:.42,ladybug:.36,toad:.47};
+const bodyRadius={hare:.46,skunk:.5,bat:.3,bat_down:.3,mouse:.50,weasel:.53,ant:.31,soldierAnt:.40,snail:.49,snail_cracked:.49,raccoon:.50,mole:.46,mound:.46,crow:.43,caterpillar:.47,butterfly:.32,glider:.44,glider_spread:.44,beetle:.48,hedgehog:.49,hedgehog_ball:.42,ladybug:.36,toad:.47,
+  dungBeetle:.45,snowball:.5,worm:.45,waterDeer:.5,badger:.5,treeFrog:.4,frogSac:.5};
 function buildEnemyGeometry(type) {
   const p=group();
   if(!Object.hasOwn(models,type)) throw new RangeError('Unknown forest animal '+type);

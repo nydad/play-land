@@ -49,9 +49,20 @@ for (const [key,build,limit] of [
 ]) inspect(key,build,limit);
 for (const prop of props) for (let v=0; v<3; v++) inspect('prop:'+prop+':'+v,()=>art.makeProp(prop,v),3);
 
-const enemies = ['mouse','weasel','ant','soldierAnt','snail','snail_cracked','raccoon','mole','mound','crow','caterpillar','butterfly','glider','glider_spread','beetle','hedgehog','hedgehog_ball','ladybug','toad','hare','skunk','bat','bat_down'];
+const enemies = ['mouse','weasel','ant','soldierAnt','snail','snail_cracked','raccoon','mole','mound','crow','caterpillar','butterfly','glider','glider_spread','beetle','hedgehog','hedgehog_ball','ladybug','toad','hare','skunk','bat','bat_down',
+  'dungBeetle','snowball','worm','waterDeer','badger','treeFrog','frogSac'];
 const items = ['pinecone','rapid','sniper','chestnut','mortar','spike','jet','bee','hornet','trap','trapFlip','trapCarpet','leafBundle','ultCone','acornCoin','goldCoin','puff','fluff','seednet','straw'];
 for (const type of enemies) assert.equal(art.makeEnemyGeometry(type).geometry,art.makeEnemyGeometry(type).geometry,type);
+// 3.5.0 the snowball and the frog's throat sac are balls of radius .5 centred at (0,.5,0), so the view spins and scales them about that
+// centre: the bottom pole still sits at the origin once the shape is grounded, so nothing hangs below it and the centre is where it was built.
+for (const type of ['snowball','frogSac']) {
+  const pos = art.makeEnemyGeometry(type).geometry.attributes.position;
+  let pole = false;
+  for (let i=0; i<pos.count && !pole; i++) pole = Math.abs(pos.getX(i)) < 1e-6 && Math.abs(pos.getY(i)) < 1e-6 && Math.abs(pos.getZ(i)) < 1e-6;
+  assert.ok(pole, type+' is a ball centred at (0,.5,0)');
+}
+// Every new guest stays inside the old animals' triangle budget (the soldier ant's 992 is the most).
+for (const type of ['dungBeetle','snowball','worm','waterDeer','badger','treeFrog','frogSac']) assert.ok(art.makeEnemyGeometry(type).geometry.index.count / 3 <= 1000, type+' triangles');
 for (const kind of items) assert.equal(art.makeProjectileGeometry(kind),art.makeProjectileGeometry(kind),kind);
 assert.equal(art.makeCrownGeometry(),art.makeCrownGeometry());
 assert.equal(art.makePlateGeometry(),art.makePlateGeometry());

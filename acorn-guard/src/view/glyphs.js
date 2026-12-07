@@ -16,9 +16,10 @@ const FACE = '"Jua", "Malgun Gothic", sans-serif';
 // (data/units.js): painted with the rest, once, so a late fight's first '치명! 6만' paints nothing.
 // The canvas's font stack ends in the system fonts, not in the lazy full face, so every one of them must be in the HUD's Jua subset (ui/jua-hud.woff2,
 // scripts/subset-font.py): a glyph missing there was drawn wider, in another font (3.2.0 round 2: 억).
-export const PRELOAD = '0123456789.+-×−!: Lv치명감전깨짐방어↓약점곳간불씨★⊘\u{1F6E1}만억조';
+// 3.5.0: 둘로 (a worm's split) and ❄ (a hit the beetle's snowball took) join them.
+export const PRELOAD = '0123456789.+-×−!: Lv치명감전깨짐방어↓약점곳간불씨★⊘\u{1F6E1}만억조둘로❄';
 // Shapes are drawn as paths, not text: they look the same on every device and never depend on an emoji font.
-export const SHAPES = { '★': 0.9, '⊘': 0.82, '\u{1F6E1}': 0.78 };
+export const SHAPES = { '★': 0.9, '⊘': 0.82, '\u{1F6E1}': 0.78, '❄': 0.86 };
 const SKIP = '︎️';
 
 function shapePath(pen, ch, x, y, em) {
@@ -45,6 +46,18 @@ function shapePath(pen, ch, x, y, em) {
     pen.closePath();
     pen.moveTo(x - d * (reach - slash), y - d * (reach + slash)); pen.lineTo(x + d * (reach + slash), y + d * (reach - slash));
     pen.lineTo(x + d * (reach - slash), y + d * (reach + slash)); pen.lineTo(x - d * (reach + slash), y - d * (reach - slash));
+  } else if (ch === '❄') {
+    // 3.5.0 a snowflake: three bars through the middle and a short cross bar near each tip, all wound the same way (moveTo / lineTo only).
+    const r = 0.38 * em, w = 0.055 * em;
+    const bar = (ax, ay, bx, by) => {
+      const l = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / l * w, ny = (bx - ax) / l * w;
+      pen.moveTo(ax + nx, ay + ny); pen.lineTo(bx + nx, by + ny); pen.lineTo(bx - nx, by - ny); pen.lineTo(ax - nx, ay - ny); pen.closePath();
+    };
+    for (let i = 0; i < 6; i++) {
+      const a = Math.PI / 2 + i * Math.PI / 3, c = Math.cos(a), s = Math.sin(a), k = 0.62 * r, t = 0.2 * em;
+      if (i < 3) bar(x - r * c, y - r * s, x + r * c, y + r * s);
+      bar(x + k * c - t * s, y + k * s + t * c, x + k * c + t * s, y + k * s - t * c);
+    }
   } else {
     // A heart-less little shield: flat top, straight sides, a pointed bottom.
     pen.moveTo(x - 0.3 * em, y - 0.32 * em); pen.lineTo(x + 0.3 * em, y - 0.32 * em); pen.lineTo(x + 0.3 * em, y + 0.04 * em);

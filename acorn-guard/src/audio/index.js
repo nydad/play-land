@@ -4,6 +4,7 @@ import { createScore } from './music.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { feverCues, jackpotFundsPurchase } from '../view/reward-cues.js';
 import { ENDLESS_MAP } from '../data/endless-forest.js';
+import { TOWER_ORDER } from '../data/towers.js';
 
 // 3.4.0: where each burrow site of the endless forest is (a forest change sounds from its new mouth).
 const FOREST_MOUTHS = new Map(ENDLESS_MAP.burrows.map(b => [b.pathId, b]));
@@ -31,7 +32,12 @@ const LIMITS = {
   // the scarecrow: its rattles, its fall (one each 0.3 s, on the boss warnings' priority lane so it is heard over the fight), its getting up.
   puff: [3, 0.12], puffBurst: [2, 0.12], fluffBurst: [2, 0.12], grounded: [2, 0.2], unground: [2, 0.2], seedShower: [1, 0.3],
   rattle: [2, 0.15], decoyRattle: [2, 0.15], chimeRattle: [1, 0.2], fall: [1, 0.3], standUp: [1, 0.25], ringWake: [1, 0.3], bellCheer: [1, 0.3],
+  // 3.5.0 the guests (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): six worm pops and four frog croaks a second, one deer bleat a second, the
+  // badgers' scratching two at a time (update()), a snowball's crunch or hiss and a badger breaking out.
+  wormPop: [6, 1], croak: [4, 1], bleat: [1, 1], scratch: [2, 0.5], crunch: [2, 0.2], hiss: [2, 0.3], breach: [1, 0.4],
 };
+// 3.5.0 오소리: one scratch every DIG_BEAT s of sim time from each digging badger, at most DIG_VOICES of them.
+const DIG_BEAT = 0.6, DIG_VOICES = 2;
 const DEFAULT_LIMIT = [2, 0.12];
 // What the slot machine and the star roulette tell the UI to sound (main.js onCrateResult).
 const REWARDS = ['shower', 'ult', 'fever', 'xp', 'rain', 'starSpin', 'starUp', 'starJackpot'].map(name => 'reward-' + name);
@@ -68,6 +74,8 @@ const BOSS = {
 const STATUS = {
   frozen: 'freeze', stun: 'dizzy', wet: 'drip', revealed: 'peek', rolling: 'rustle', bare: 'flipOver',
   shellBreak: 'shell', enrage: 'roar', burrow: 'burrow', surface: 'surface', fly: 'owl', land: 'hop',
+  // 3.5.0 a 고라니 held (winded): its bleat.
+  winded: 'bleat',
 };
 const REST = new Set(['perk', 'chapterIntro', 'chapterClear', 'victory', 'lost']);
 const EMPTY = [];
@@ -100,7 +108,7 @@ export function createAudio() {
   // 3.4.0 the scarecrows lying down (ids), to hear one get up (straw back to 0: by itself, the hero or the horn); the puff bursts so far
   // (their bells walk the scale).
   const fallen = new Set();
-  let bursts = 0;
+  let bursts = 0, digBeat = -1;
   const batchSounds = { hit: 0, armor: 0, crit: 0, rustle: 0 };
   const sizes = new Map();
   const live = () => synth?.ctx.state === 'running' && !doc?.hidden;
@@ -308,6 +316,14 @@ export function createAudio() {
           break;
         }
         case 'trapLay': play('trapLay', e, 1); break;
+        // 3.5.0 the guests: the 지렁이's split (an elite's litter stays silent), the 쇠똥구리's snowball, the 오소리 setting to dig and breaking out,
+        // the 청개구리 taking a colour.
+        case 'split': if (e.worm) play('wormPop', e, 2); break;
+        case 'ballBreak': play('crunch', e, 3); break;
+        case 'ballMelt': play('hiss', e, 2); break;
+        case 'digStart': play('scratch', e, 2); break;
+        case 'breach': play('breach', e, 5); break;
+        case 'tint': play('croak', state.enemies?.find(enemy => enemy.id === e.id), 2, TOWER_ORDER.indexOf(e.family)); break;
         case 'ability':
           play(ABILITY_VOICES[e.id] ?? 'awaken', e, 1, ABILITY_VOICES[e.id] ? bursts++ : e.id === 'bolt' || e.id === 'tsunami' ? 1 : 0);
           // 3.4.0 짚 분신: the second straw figure falls in the scarecrow's place.
@@ -447,6 +463,13 @@ export function createAudio() {
       if (t.type !== 'scarecrow') continue;
       if (t.straw > 0) fallen.add(t.id);
       else if (fallen.delete(t.id)) play('standUp', t, 4);
+    }
+    // 3.5.0 오소리: the digging badgers scratch on a beat of sim time (none while paused), two at most.
+    const beat = Math.floor((state.t ?? 0) / DIG_BEAT);
+    if (beat !== digBeat) {
+      digBeat = beat;
+      let n = 0;
+      for (const e of state.enemies || EMPTY) if (e.digging === true && n++ < DIG_VOICES) play('scratch', e, 1);
     }
     if (REST.has(state.phase)) beam.stop();
     else beam.update(state.towers || EMPTY);

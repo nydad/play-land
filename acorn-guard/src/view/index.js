@@ -32,6 +32,7 @@ import { SceneryFade } from './scenery-fade.js';
 import { Ambient } from './ambient.js';
 import { Mood } from './mood.js';
 import { RoadCues } from './roads.js';
+import { SNOW, SOIL, digPins } from './guest-looks.js';
 import './level-up.css';
 
 function findId(list, id) {
@@ -61,6 +62,9 @@ const HORN = { speed: 36, draw: 34, reach: 110 };
 // size: one bought star's radius; pop: how long the newest star swells.
 const STAR_MARK = { violet:0x7b6cf2, light:0xb9adff, glow:0x8a78ff,
   size: 0.2, gap: 2.25, crown: 0.17, pop: 0.45 };
+// 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the snowball's crumbs and steam, and the 오소리's 삽 ring on the road where it will
+// dig (one per road: the forecast's squad and the badgers walking there), drawn on the shared marks layer.
+const BALL_CRUMB = 0xdfe8f3, STEAM = 0xe9eef5, DIG_RING = { r: 1.15, dashes: 12 };
 export function createView(canvas, options = {}) {
   // Reduced motion: marks hold still and nothing bursts or swells (Feel halves shakes and flashes on its own).
   const calm = !!options.reducedMotion;
@@ -143,6 +147,7 @@ export function createView(canvas, options = {}) {
     pools = enemies.pools,
     heroShots = new Map();
   let latestWave = 0, lastSimTime = 0, lastMultiStop = -Infinity, digs = 0, barnPulsed = false, levelShot = null;
+  const digRows = [];
   let previewPlot = null, previewRange = 0, previewWard = null;
   // 3.4.0 the towers a standing scarecrow shelters (status-cues sheltered, refreshed a few times a second) and its scratch list.
   const shelteredIds = new Set(), shelterScratch = [];
@@ -397,6 +402,17 @@ export function createView(canvas, options = {}) {
     if (!fx.crowded) fx.burst('straw', e.x, g + 1.4, e.z, fx.economy ? 1 : 2, 0xffffff, 0.9);
     if (e.kind === 'chime') fx.burst('note', e.x, g + 2.1, e.z, 2, tint, 1.1);
   }
+  // 3.5.0 오소리: a dashed soil ring on the road where each forecast or walking badger will dig (sim/guests.digSpot, view/guest-looks.js), so
+  // the trunk's towers are seen not to reach it before it starts; it breathes while the squad is only forecast. A digging badger draws its own.
+  function digRings(s) {
+    const n = digPins(s, routes, digRows);
+    for (let i = 0; i < n; i++) {
+      const p = digRows[i];
+      if (p.digging) continue;
+      const pulse = p.live ? 1 : 0.5 + 0.5 * Math.sin(clock * 4) * feel.motion;
+      fx.dashed(p.x, terrain.height(p.x, p.z) + 0.075, p.z, DIG_RING.r, SOIL, 0.45 + 0.4 * pulse, 0.84, DIG_RING.dashes);
+    }
+  }
   function grounded(e) {
     const m = enemies.find(e.id) ?? locations.get(e.id);
     if (!m) return;
@@ -588,7 +604,8 @@ export function createView(canvas, options = {}) {
         // A crit that a pairing strengthened keeps the pairing's word beside "치명!" (number-style.js).
         const style = hitStyle(e), syn = synOf(e);
         const boss = enemy?.boss || bossIds.has(e.id);
-        if (group && !boss) numbers.addBlast(group, e.dmg, y, style, e.blocked, maxHp, !!e.resist, syn);
+        // 3.5.0 a worm's 둘로! and a snowball's ❄ number stand on their own, never folded into a blast's total.
+        if (group && !boss && style !== 'split' && style !== 'ball') numbers.addBlast(group, e.dmg, y, style, e.blocked, maxHp, !!e.resist, syn);
         else numbers.add(e.id, e.dmg, e.x, y, e.z, style, e.blocked, maxHp, false, !!e.resist, boss, undefined, syn);
         enemies.hit(e.id);
         if (e.by==='log') {
@@ -621,7 +638,8 @@ export function createView(canvas, options = {}) {
         if (e.type === 'heal') fx.particle('star', m.x, y, m.z, 0, 0.8, 0, 0x82ed92, 0.18, 0.32, 0);
         // 3.2.0: the ember's tick is the player's own fire (damage type blast), not a venom: it is summed per patch into one amber 불씨 number.
         else if (isBurn(e)) awaken.burnDot(m, e.dmg);
-        else numbers.add(e.id, e.dmg, m.x, y, m.z, 'poison', false, m.maxHp);
+        // 3.5.0 a tick the 쇠똥구리's snowball took prints snow white (❄).
+        else numbers.add(e.id, e.dmg, m.x, y, m.z, e.ball ? 'ball' : 'poison', false, m.maxHp);
         break;
       }
       case 'kill': {
@@ -728,8 +746,48 @@ export function createView(canvas, options = {}) {
         break;
       case 'split': {
         const y = terrain.height(e.x, e.z);
+        // 3.5.0 지렁이: a worm splitting throws soil, not the elite litter's stars; the two halves hop apart through the hit pose.
+        if (e.worm) {
+          fx.burst('leaf', e.x, y + 0.3, e.z, 8, SOIL, 1.8);
+          fx.ring(e.x, e.z, 1.1, SOIL, 0.35, 0.8, y + 0.07);
+          enemies.hop([e.id]);
+          break;
+        }
         fx.burst('star', e.x, y + 0.8, e.z, 8, AFFIXES.split.color, 2.2);
         fx.ring(e.x, e.z, 1.8, AFFIXES.split.color, 0.4, 0.84, y + 0.07);
+        break;
+      }
+      // 3.5.0 쇠똥구리: the snowball bursts into snow (a big hit broke it) or melts into steam (the hero's log, an ember patch).
+      case 'ballBreak': {
+        const y = terrain.height(e.x, e.z);
+        fx.burst('smoke', e.x, y + 0.5, e.z, 10, SNOW, 2.4);
+        fx.burst('chip', e.x, y + 0.5, e.z, 6, BALL_CRUMB, 2.2);
+        fx.ring(e.x, e.z, 1.4, BALL_CRUMB, 0.35, 0.8, y + 0.07);
+        break;
+      }
+      case 'ballMelt': {
+        const y = terrain.height(e.x, e.z);
+        for (let i = 0; i < 6; i++) {
+          const a = i * Math.PI / 3;
+          fx.particle('smoke', e.x + 0.3 * Math.cos(a), y + 0.4, e.z + 0.3 * Math.sin(a), 0.25 * Math.cos(a), 1.3 + 0.15 * i, 0.25 * Math.sin(a), STEAM, 0.3, 0.9, -0.9);
+        }
+        break;
+      }
+      // 3.5.0 오소리: it starts digging at its spot (a spray of dirt), then breaks out at the barn's door 8 s later (dirt and a ring at the door,
+      // a small shake: the bite is the leak event's, which follows).
+      case 'digStart': {
+        const y = terrain.height(e.x, e.z);
+        fx.burst('dust', e.x, y + 0.15, e.z, 6, 0xc6a57a, 1.2);
+        fx.burst('leaf', e.x, y + 0.2, e.z, 6, SOIL, 1.6);
+        break;
+      }
+      case 'breach': {
+        // A road's last point is its barn door (MAP.barn.doors).
+        const door = routes.get(e.pathId)?.points.at(-1), x = door?.[0] ?? e.x, z = door?.[1] ?? e.z, g = terrain.height(x, z);
+        fx.burst('leaf', x, g + 0.25, z, 10, SOIL, 2.2, true);
+        fx.burst('dust', x, g + 0.15, z, 8, 0xc6a57a, 1.8, true);
+        fx.ring(x, z, 1.6, SOIL, 0.45, 0.8, g + 0.07);
+        feel.bump(0.1);
         break;
       }
       case 'explode':
@@ -796,6 +854,8 @@ export function createView(canvas, options = {}) {
           digs++;
           fx.burst('dust', m.x, 0.15, m.z, 4, 0xc6a57a, 1.0);
         }
+        // 3.5.0 고라니: held, it pants (the pose drops its head; view/enemies.js breath keeps the small puffs coming).
+        else if (e.status === 'winded') fx.burst('smoke', m.x, y + 0.5, m.z, 2, 0xd6ecff, 0.7);
         else if (e.status === 'wet' || e.status === 'frozen')
           fx.burst('drop', m.x, y * 0.7, m.z, 6, e.status === 'wet' ? 0x64c6ee : 0xcffaff, 1.6);
         // 3.3.0 산토끼: a small puff where a leap ends (the same per-frame budget as the moles' dirt).
@@ -1181,6 +1241,7 @@ export function createView(canvas, options = {}) {
       }
     }
     disableMarks.warnings(s, village.towers, clock);
+    digRings(s);
     for (let i = ambushes.length - 1; i >= 0; i--) {
       const a = ambushes[i], route = routes.get(a.pathId);
       a.left -= dt;

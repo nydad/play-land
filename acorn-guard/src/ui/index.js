@@ -1,7 +1,7 @@
 import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName} from '../data/enemies.js';
-import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,LEADER_RULES,SURPRISE,TIPS,VISITOR_HINTS} from '../data/text.js';
+import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,VISITOR_HINTS} from '../data/text.js';
 import {AFFIXES,OMENS,TWIST_NEXT,TWIST_NONE,omenOfStage,omenRule,twistPhase,twistTitle,twistWords} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
@@ -539,6 +539,15 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       }
       case 'waveClear':if(!ending) enqueue('웨이브 클리어! · 도토리 +'+e.bonus,'',null,'toast');break;
       case 'newEnemy':if(!ENEMIES[e.enemy]?.boss) enemyNotice(e.enemy);break;
+      // 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the first time a run meets a guest's rule (sim/guests.js tell: once per
+      // species per sim), its line; the 청개구리's names the family it took the colour of.
+      case 'guestRule': {
+        const rule=GUEST_RULES[e.enemy];
+        if(!rule) break;
+        const [title,desc]=typeof rule==='function' ? rule(TOWERS[e.family]?.name ?? '초소') : rule;
+        enqueue(title,desc,e.enemy,'resist',{duration:2600,ttl:8000});
+        break;
+      }
       // Third round: once per tower family and animal, say when a tower barely hurts it and what does.
       // Keep the first explanation until the player can actually see it.
       case 'resist':{const [title,desc]=resistLine(e);enqueue(title,desc,e.enemy,'resist',{duration:2200,ttl:Infinity});break;}
@@ -592,7 +601,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
           enqueue(SURPRISE.ember[0],SURPRISE.ember[1],'mortar','intro',{duration:2800,ttl:6000});
         }
         break;
-      case 'split':if(told(surprisesSaid,'splitLitter')) enqueue(SURPRISE.split[0],SURPRISE.split[1],AFFIXES.split.icon,'toast',{duration:2000,ttl:3000});break;
+      // 3.5.0 a 지렁이's split (e.worm) is told by its guest rule, not as an elite's litter.
+      case 'split':if(!e.worm && told(surprisesSaid,'splitLitter')) enqueue(SURPRISE.split[0],SURPRISE.split[1],AFFIXES.split.icon,'toast',{duration:2000,ttl:3000});break;
       case 'stun':disableBook.note(e,live.bosses);break;
       case 'disable': {
         const look=disableBook.note(e,live.bosses), type=disableBook.typeOf(e.by,live.bosses);
@@ -636,6 +646,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const bite=e.bite ?? enemy?.bite ?? 1;
         if(e.type==='bossLeak' && bite>0) {
           enqueue('곳간이 크게 털렸어요 −'+bite,'',e.enemy,'bite',{overModal:true});
+        }
+        // 3.5.0 오소리: the first breakout under the barn in a run says what it bit and how to stop the next.
+        if(e.breach && told(surprisesSaid,'breach')) {
+          const [title,desc]=GUEST_BREACH(Math.round(bite*10)/10);
+          enqueue(title,desc,'badger','bite',{duration:2800,ttl:8000});
         }
         strongestBite=Math.max(strongestBite ?? 0,e.type==='bossLeak' ? Math.max(4,bite) : bite);
         break;

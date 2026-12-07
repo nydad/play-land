@@ -2455,3 +2455,68 @@ test('3.4.0 the stage-1 build list has the nine cards in order, keys 8 and 9 bui
   const sheet=css.slice(0,panelAt);
   assert.doesNotMatch(sheet,/\.ag-build-(list|card) \{[^}]*touch-action: ?pan-x;/,'no bottom-sheet rule takes the vertical swipe away again');
 });
+
+// ---- 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘") ----
+const { ENEMIES: GUEST_ROWS, GUESTS } = await import('../src/data/enemies.js');
+const { GUEST_RULES, GUEST_BREACH } = await import('../src/data/text.js');
+const { guestLine } = await import('../src/ui/briefing.js');
+const { digPins, digSpotAt, SOIL_CSS, sacColor } = await import('../src/view/guest-looks.js');
+const { digCaption, DIG_LOOK } = await import('../src/ui/world.js');
+const { routes: storyRoutes } = await import('../src/sim/world.js');
+const { digSpot } = await import('../src/sim/guests.js');
+const { debutIn } = await import('../src/data/visitors.js');
+
+test('3.5.0 a guest\'s debut briefing says how to answer it, every guest has its words, and the rule toasts name the frog\'s colour', () => {
+  let debuts = 0;
+  for (let chapter = 1; chapter <= CHAPTERS.length; chapter++) {
+    const id = debutIn(chapter);
+    if (!id || !GUESTS.includes(id)) continue;
+    debuts++;
+    const good = GUEST_ROWS[id].counter.split(' · ').slice(1).join(' · '), line = guestLine(chapter);
+    assert.ok(good && line.text.includes(GUEST_ROWS[id].name + ' 무리') && line.text.includes(' · ' + good + ' · 예보에 미리 나와요'), chapter + ': ' + line.text);
+    assert.notEqual(icon(id), icon('acorn'), id + ' has its own face');
+  }
+  assert.equal(debuts, GUESTS.length, 'each of the five debuts in the story');
+  for (const id of GUESTS) assert.ok(GUEST_RULES[id], id + ' has a rule toast');
+  const [title] = GUEST_RULES.treeFrog(TOWERS.cannon.name);
+  assert.ok(title.includes(TOWERS.cannon.name));
+  assert.match(GUEST_BREACH(4)[0] + GUEST_BREACH(4)[1], /곳간 −4/);
+  assert.notEqual(icon('dig'), icon('acorn'), 'the 삽 pin has its own picture');
+  // The frog's sac wears its family's map colour; before a tower paints it, the pale throat.
+  assert.equal(sacColor('cannon'), 0x78667c);
+  assert.equal(sacColor(null), 0xd8f5b0);
+});
+
+test('3.5.0 a forecast badger squad pins its dig spot on the minimap and over the field, where the sim will dig, and a digging badger counts down', () => {
+  const sim = createSim({ seed: 5, manualUpgrade: true }), s = sim.state, routes = storyRoutes(STORY_MAP);
+  sim.cmd({ type: 'skipIntro' });
+  s.wave.preview = [{ pathId: 'N', air: false, enemies: ['mouse', 'badger'], traits: [], threats: [], champions: 0, squads: [{ enemy: 'badger', count: 3 }] }];
+  const out = [];
+  assert.equal(digPins(s, routes, out), 1, 'one pin for the forecast squad');
+  const spot = digSpot({ paths: routes, s, plotById: { values: () => s.plots } }, 'N');
+  assert.deepEqual([out[0].x, out[0].z, out[0].live, out[0].digging], [spot.x, spot.z, false, false]);
+  assert.equal(digSpotAt(routes, s, 'N'), digSpotAt(routes, s, 'N'), 'kept per road and open set');
+  // The sim's own preview row carries the spot (sim/waves.js) once it does: the pin takes it as it is.
+  s.wave.preview[0].squads[0].dig = { d: 9, x: 1.5, z: -20 };
+  digPins(s, routes, out);
+  assert.deepEqual([out[0].x, out[0].z], [1.5, -20]);
+  delete s.wave.preview[0].squads[0].dig;
+  // A walking badger on the same road adds no second pin; digging, it counts down to the breakout.
+  s.enemies.push({ id: 9001, type: 'badger', pathId: 'N', x: 0, z: -30, digging: true, dig: 0.5 });
+  assert.equal(digPins(s, routes, out), 1);
+  assert.deepEqual([out[0].live, out[0].digging, out[0].dig], [true, true, 0.5]);
+  assert.equal(digCaption(out[0]), '굴 파는 중 · ' + Math.ceil(GUEST_ROWS.badger.ability.digTime * 0.5) + '초');
+  assert.equal(digCaption({ digging: false, dig: 0 }), '삽 · 오소리 굴 자리');
+  s.enemies.pop();
+  // The minimap paints a soil disc with a cream rim at the spot.
+  const log = [], bg = [], terrain = { width: 0, height: 0, getContext: () => recording(bg) };
+  const canvas = { width: 0, height: 0, clientWidth: 96, getContext: () => recording(log) };
+  const before = { ResizeObserver: globalThis.ResizeObserver, document: globalThis.document };
+  globalThis.ResizeObserver = class { constructor(f) { this.f = f; } observe() { this.f(); } };
+  globalThis.document = { createElement: () => terrain };
+  try { makeMap(canvas)(s, sim); }
+  finally { for (const [key, value] of Object.entries(before)) if (value === undefined) delete globalThis[key]; else globalThis[key] = value; }
+  const disc = log.filter(p => p.op === 'fill' && p.style === SOIL_CSS && p.arcs.some(a => a.x === spot.x && a.z === spot.z));
+  assert.equal(disc.length, 1, 'one soil disc at the dig spot');
+  assert.ok(log.some(p => p.op === 'stroke' && p.style === DIG_LOOK.ink && p.arcs.some(a => a.x === spot.x && a.z === spot.z)), 'with a cream rim');
+});

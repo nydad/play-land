@@ -136,6 +136,9 @@ export const NUMBER_STYLE = {
   ...Object.fromEntries(Object.entries(SYNERGY_HIT).map(([id, hit]) => [id, [hit.color, hit.size]])),
   blocked: ['#d5d6d8', 17],
   bite: ['#ff6b4f', 27],
+  // 3.5.0 the guests: a hit the 쇠똥구리's snowball took (❄ N, snow white) and a 지렁이 splitting (둘로!, soil brown).
+  ball: ['#eaf6ff', 21],
+  split: ['#e0a878', 27],
 };
 const unit = (v) => Math.max(0, Math.min(1, Number(v)));
 export class Feel {

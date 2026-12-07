@@ -39,7 +39,9 @@ export function stageProgress(s) {
 }
 
 const perkById=new Map(PERKS.map(p=>[p.id,p]));
-const traits={fast:'빠름',hopper:'폴짝',sprayer:'냄새 구름',flock:'무리 지어 날아요',nocturnal:'밤에 빨라요',swarm:'떼',flying:'하늘',hidden:'숨어 옴',armored:'갑옷',rolling:'구르기',healer:'회복',transform:'변신',thief:'도둑',event:'황금 친구',boss:'보스'};
+// 3.5.0 the five guests' words (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘").
+const traits={fast:'빠름',hopper:'폴짝',sprayer:'냄새 구름',flock:'무리 지어 날아요',nocturnal:'밤에 빨라요',swarm:'떼',flying:'하늘',hidden:'숨어 옴',armored:'갑옷',rolling:'구르기',healer:'회복',transform:'변신',thief:'도둑',event:'황금 친구',boss:'보스',
+  roller:'눈덩이',splitter:'갈라짐',galloper:'달리며 막기',digger:'굴 파기',mimic:'물들기'};
 const rarityName={common:'보통',rare:'귀함',epic:'전설',keystone:'결단'};
 const settingNames={sound:'소리',music:'음악',shake:'흔들림',flash:'번쩍임',vibrate:'진동'};
 const perkImages={allDmg:'sling',allRange:'sniper',heroDmg:'hero',magnet:'acorn',speed:'hero',auraRange:'hero',waveBonus:'coin',discount:'acorn',wetShock:'shroom',shatter:'freeze',plague:'hornet',shrapnel:'burst',mark:'trap',cheer:'hero',ultCharge:'fireLog',acornValue:'acorn',goldChance:'acorn',crit:'sniper',chainPop:'burst',bossHunter:'bear',doubleShot:'rapid',blessing:'leaf',goldenAcorn:'acorn',barnKeeper:'barn'};

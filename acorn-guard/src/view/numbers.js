@@ -93,10 +93,11 @@ export class Numbers {
   add(id, value, x, y, z, style, blocked = false, maxHp = 0, blast = false, resist = false,
       boss = false, weight = maxHp > 0 ? Math.min(1, value / maxHp) : 0, syn = null) {
     const label = style === 'upgrade' || style === 'starUp';
-    const damage = !label && style !== 'multi' && style !== 'gold';
+    // 3.5.0 a worm's 둘로! is a word, not an amount: it never merges into the damage of the hits around it.
+    const damage = !label && style !== 'multi' && style !== 'gold' && style !== 'split';
     // 3.2.5 a resisted hit (⊘) is the least worth reading: it never displaces another number, crit or not (a boss's keeps its place).
     const priority = label || style === 'multi' || style === 'gold' || style === 'bite' ? 3
-      : resist && !boss ? 0 : boss || style === 'crit' || style === 'burn' || isSynergy(style) ? 2 : blast ? 1 : 0;
+      : resist && !boss ? 0 : boss || style === 'crit' || style === 'burn' || style === 'split' || isSynergy(style) ? 2 : blast ? 1 : 0;
     const end = priority ? this.limit : this.limit - 6;
     let chosen = null, oldest = null;
     for (let i = 0; i < end; i++) {
@@ -163,9 +164,10 @@ export class Numbers {
     // 3.2.0: a count of damage of 10,000 or more reads in Korean units ('치명! 6만', '불씨 1.2만': data/units.js); a bite, an acorn amount and a level keep theirs.
     let text = (n.resist ? '⊘ ' : n.blocked ? '\u{1F6E1}\uFE0E ' : '') +
       (n.style === 'crit' ? '치명! ' + (n.syn === null ? '' : SYNERGY_HIT[n.syn].word) : n.style === 'gold' ? '+' : n.style === 'burn' ? '불씨 ' :
-        SYNERGY_HIT[n.style]?.word ?? '') + (n.damage && n.style !== 'bite' ? compact(shown) : shown);
+        n.style === 'ball' ? '❄ ' : SYNERGY_HIT[n.style]?.word ?? '') + (n.damage && n.style !== 'bite' ? compact(shown) : shown);
     if (n.style === 'multi') text = '×' + shown + '!';
     if (n.style === 'bite') text = '곳간 −' + shown;
+    if (n.style === 'split') text = '둘로!';
     if (upgrade) text = 'Lv ' + shown + '!';
     if (starUp) text = '★' + shown + '!';
     // Hordes repeat amounts across many pool slots: the glyph layout of a text is shared (and cached) by the atlas.

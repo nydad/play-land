@@ -608,3 +608,20 @@ test('3.4.0 every new voice exists and is capped; awakenings and sim events the 
   // A stub with no body list (an older test's) is no reason to throw either.
   new AwakenFx(fx, { height: () => 0 }, { frustum: null, headHeight: () => 1 }).event({ id: 'seedShower', x: 0, z: 0, ids: [1] });
 });
+
+// 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): a 지렁이's split prints the soil-brown 둘로! (a word: it never merges into the damage
+// around it), and a hit the 쇠똥구리's snowball took prints snow white with ❄ (a crit too: the snow took it).
+test('3.5.0 a worm\'s split prints 둘로! and a snowball\'s hit prints ❄ N, both painted with the atlas', () => {
+  assert.equal(hitStyle({ split: true, dmg: 0 }), 'split');
+  assert.equal(hitStyle({ ball: true, crit: true }), 'ball');
+  assert.equal(hitStyle({ ball: true, syn: 'shock' }), 'ball');
+  assert.ok(NUMBER_STYLE.split && NUMBER_STYLE.ball);
+  for (const ch of '둘로❄') assert.ok(PRELOAD.includes(ch), ch + ' is painted with the rest');
+  assert.ok('❄' in SHAPES, 'the snowflake is a drawn shape, never an emoji font');
+  const ns = numbers();
+  ns.add(1, 0, 0, 1, 0, 'split', false, 50);
+  ns.add(1, 12, 0, 1, 0, 'normal', false, 50);
+  ns.add(2, 34, 5, 1, 0, 'ball', false, 50);
+  const texts = labels(ns).map(l => l.text).sort();
+  assert.deepEqual(texts, ['12', '❄ 34', '둘로!'].sort(), 'the split stays a word beside the damage: ' + texts);
+});

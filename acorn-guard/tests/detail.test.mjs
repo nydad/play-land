@@ -325,3 +325,14 @@ test('the cloth shader moves a vertex by its own flutter and leaves the rest of 
   assert.ok(shader.vertexShader.includes('attribute float aFlutter') && shader.vertexShader.includes('aFlutter*clothWave'));
   assert.ok(!shader.vertexShader.includes('#include <project_vertex>'));
 });
+
+test('3.5.0 the guests (and 3.3.0\'s) fall in their own pieces: the beetle in shell bits, the bat in violet feathers, the rest in their colours', () => {
+  assert.equal(deathOf('dungBeetle').kind, 'chip');
+  assert.equal(deathOf('bat').kind, 'feather');
+  assert.ok((deathOf('bat').tints[0] & 0xff) > (deathOf('bat').tints[0] >> 8 & 0xff), 'the bat\'s pieces are violet');
+  for (const type of ['hare', 'skunk', 'worm', 'waterDeer', 'badger', 'treeFrog']) {
+    assert.ok(DEATH_FAMILY[type], type + ' has its family');
+    assert.equal(deathOf(type).kind, 'leaf', type);
+  }
+  for (const type of ['dungBeetle', 'worm', 'waterDeer', 'badger', 'treeFrog']) assert.notDeepEqual(deathOf(type).tints, FAMILIES.leaf.tints, type + ' wears its own colours');
+});

@@ -655,8 +655,9 @@ test('every salt is distinct and every surprise stays out of the run stream (no 
 // elite needs a key of its own (with 'split' it could never fire, the affix being announced first).
 test('the first-time keys of the surprise notices never collide (the split litter toast can fire after the split affix is announced)', () => {
   const ui = readFileSync(new URL('../src/ui/index.js', import.meta.url), 'utf8');
-  const litter = /case 'split':if\(told\(surprisesSaid,'([^']+)'\)\)/.exec(ui)?.[1];
-  assert.ok(litter, 'the litter toast is guarded by one key');
+  // 3.5.0: a 지렁이's split (e.worm) is told by its guest rule, so the litter toast skips it before it spends the key.
+  const litter = /case 'split':if\(!e\.worm && told\(surprisesSaid,'([^']+)'\)\)/.exec(ui)?.[1];
+  assert.ok(litter, 'the litter toast is guarded by one key, and a worm split never spends it');
   assert.ok(!(litter in AFFIXES) && litter !== 'wanted', 'a key apart from every affix id and the wanted notice: ' + litter);
   assert.ok(SURPRISE.split[0] && SURPRISE.split[1]);
 });

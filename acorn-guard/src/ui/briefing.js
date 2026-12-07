@@ -190,10 +190,13 @@ export function lateLine(chapter) {
 }
 // 3.3.0 손님: the stage where a visitor species debuts says so once: it comes as a small squad from any open road in about one wave in three, and the
 // forecast names it before it comes. {icon,text} or null. Later stages do not repeat it (the forecast and the 도감 do).
+// 3.5.0 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the line also says how to answer it, the "what works" half of its counter (the part
+// after the first ' · ': the first part is what fails, and briefCounter already features it).
 export function guestLine(chapter) {
   const id=debutIn(chapter);
   if(!id) return null;
-  return {icon:id,text:'새 손님 · '+ENEMIES[id].name+' 무리가 가끔 어느 길로든 불쑥 와요. 다음 웨이브 예보에 미리 나와요 · '+(VISITORS.species[id].size[0])+'~'+(VISITORS.species[id].size[1])+'마리'};
+  const good=ENEMIES[id].counter.split(' · ').slice(1).join(' · ');
+  return {icon:id,text:'새 손님 · '+ENEMIES[id].name+' 무리가 가끔 어느 길로든 불쑥 와요'+(good ? ' · '+good : '')+' · 예보에 미리 나와요 · '+(VISITORS.species[id].size[0])+'~'+(VISITORS.species[id].size[1])+'마리'};
 }
 // 3.2.0 눈보라: a late stage's briefing says a twist comes, when and that the wave before it has a longer breather, never which twist it is (the
 // toast names it as it lands). {icon,text} or null.

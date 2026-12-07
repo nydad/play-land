@@ -350,3 +350,68 @@ test('3.4.0 six dandelions firing into a bat flock stay inside the phone budget:
     assert.ok(at > 0 && !/\bnew \w|=>|\.map\(|\.filter\(|\[\.\.\.|of \[/.test(body), fn + ' allocates nothing');
   }
 });
+
+// ---- 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘") on a phone ----
+import { routes as routesOf } from '../src/sim/world.js';
+
+test('3.5.0 the guests stay inside the phone budget: one body layer each, at most 2 new layers a guest wave, capped plumes, dirt and dig marks', () => {
+  const camera = new PerspectiveCamera(34, 390 / 844, 0.25, 600);
+  camera.position.set(0, 26, 16);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  let marks = 0, particles = 0, bursts = 0;
+  const own = { economy: true, crowded: false, room: () => 40, mark() { marks++; }, particle() { particles++; }, burst() { bursts++; } };
+  const fx = new Proxy(own, { get: (o, name) => name in o ? o[name] : () => {} });
+  const assets = { geometry: (name) => name === 'makeEnemyGeometry' ? { geometry: new BoxGeometry(), height: 1, size: .5 } : new BoxGeometry(),
+    rig: () => ({ root: {} }) };
+  const batches = { remove() {}, attach: () => ({}), sync() {} };
+  const terrain = { map: { decor: [] }, routes: routesOf(MAP), height: () => 0 };
+  const enemies = new Enemies(new Scene(), assets, batches, terrain, fx, camera, { flash: 1 });
+  enemies.routes = terrain.routes;
+  const body = (id, type, x, z, extra) => ({ id, type, x, y: 0, z, size: ENEMIES_SIZE[type], hp: 50, maxHp: 50, hitX: 0, hitZ: 0, yaw: 0, d: id * 0.7,
+    hidden: false, spawnT: 1, pathId: 'N', rushWarn: false, ...extra });
+  const grid = (n, from, type, extra) => Array.from({ length: n }, (_, i) => body(from + i, type, -6 + (i % 6) * 2.4, -6 + Math.floor(i / 6) * 2.4, extra(i)));
+  const waves = {
+    worm: grid(24, 1, 'worm', i => ({ gen: 1 + (i % 2), size: 0.6 * 0.8 ** (1 + (i % 2)) })),
+    dungBeetle: grid(6, 100, 'dungBeetle', i => ({ ball: 0.35 + 0.25 * i })),
+    waterDeer: grid(8, 200, 'waterDeer', i => ({ winded: i === 7 })),
+    badger: grid(6, 300, 'badger', i => ({ digging: i < 5, dig: 0.2 * i })),
+    treeFrog: grid(6, 400, 'treeFrog', i => ({ tint: i % 3 ? TOWER_ORDER[i] : null })),
+  };
+  const extra = { worm: [], dungBeetle: ['snowball'], waterDeer: [], badger: [], treeFrog: ['frogSac'] };
+  for (const [type, list] of Object.entries(waves)) {
+    const before = new Set(enemies.layers.map.keys());
+    const state = { enemies: list, bosses: [], openPaths: ['N', 'E', 'W', 'S'], phase: 'wave', t: 1 };
+    let worstParticles = 0, worstMarks = 0, instances = 0;
+    for (let frame = 0; frame < 60; frame++) {
+      marks = particles = 0;
+      state.t = 1 + frame / 60;
+      // A frog changes colour half-way: its sac pops (four drops of the old colour), drawn on the same layer.
+      if (type === 'treeFrog' && frame === 30) list[0].tint = 'cannon';
+      enemies.index(state);
+      enemies.update(state, 1 / 60, state.t, 1 / 60);
+      worstParticles = Math.max(worstParticles, particles);
+      worstMarks = Math.max(worstMarks, marks);
+      instances = [...enemies.layers.map.values()].reduce((n, l) => n + l.mesh.count, 0);
+    }
+    const made = [...enemies.layers.map.keys()].filter(k => !before.has(k));
+    assert.deepEqual(made.sort(), [type, ...extra[type]].sort(), type + ': its body layer and what it carries, no more (' + made + ')');
+    assert.ok(made.length <= 2, type + ' adds at most 2 layers');
+    const carried = type === 'dungBeetle' || type === 'treeFrog' ? list.length : 0;
+    assert.equal(instances, list.length + carried, type + ': one instance per body (and per ball or sac)');
+    if (type === 'waterDeer') assert.ok(worstParticles > 0 && worstParticles <= 6, 'deer plumes are capped on the phone rung: ' + worstParticles);
+    // Four of the five diggers draw a ring and a tunnel (dig 0, .2, .4, .6: 0+2+4+6 dashes) beside the six shadows.
+    if (type === 'badger') assert.equal(worstMarks, list.length + 4 * 2 + 12, 'at most 4 diggers draw their ring and tunnel: ' + worstMarks);
+    if (type === 'worm') assert.equal(worstParticles, 0, 'a crawling worm throws nothing');
+  }
+  assert.ok(bursts > 0, 'the dirt and the sac drops go through the pooled bursts');
+  // The guests' per-frame helpers allocate nothing (scalars, the frog's record is made once per frog).
+  const view = readFileSync(new URL('../src/view/enemies.js', import.meta.url), 'utf8');
+  for (const fn of ['snowball(', 'sac(', 'breath(', 'digging(']) {
+    const at = view.indexOf('\n  ' + fn), bodyText = view.slice(at, view.indexOf('\n  }\n', at));
+    assert.ok(at > 0 && !/\bnew \w|=>|\.map\(|\.filter\(|\[\.\.\./.test(bodyText), fn + ' allocates nothing per frame');
+  }
+});
+import { ENEMIES } from '../src/data/enemies.js';
+import { TOWER_ORDER } from '../src/data/towers.js';
+const ENEMIES_SIZE = Object.fromEntries(Object.entries(ENEMIES).map(([id, row]) => [id, row.size]));

@@ -6,7 +6,9 @@ import { SYNERGY_HIT } from './feel.js';
 // strengthened keeps both: the crit's size and colour with the pairing's word too ("치명! 방어↓ 6702"), so the style stays 'crit' and the
 // pairing travels beside it (`synOf`).
 export const isSynergy = style => style in SYNERGY_HIT;
-export const hitStyle = e => e.crit ? 'crit' : e.syn ?? (e.blocked || e.resist ? 'blocked' : e.dtype === 'poison' ? 'poison' : 'normal');
+// 3.5.0 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): a 지렁이's split prints the soil-brown 둘로! instead of a number (split: the hit
+// that split it, damage 0), and a hit a 쇠똥구리's snowball took prints snow-white with ❄ (ball), a crit too: the snow took it.
+export const hitStyle = e => e.split ? 'split' : e.ball ? 'ball' : e.crit ? 'crit' : e.syn ?? (e.blocked || e.resist ? 'blocked' : e.dtype === 'poison' ? 'poison' : 'normal');
 export const synOf = e => e.syn ?? null;
 // The ember's tick (a `dot` event of damage type blast) is the player's own fire, not a venom: it is drawn as 불씨, summed per patch.
 export const isBurn = e => e.dtype === 'blast';

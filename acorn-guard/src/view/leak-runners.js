@@ -42,6 +42,9 @@ export class LeakRunners {
     this.free.push(r);
   }
   start(e, old, state, scale, altitude) {
+    // 3.5.0 오소리 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): a badger that tunnelled in broke out at the door itself (view/index.js
+    // 'breach'): no runner crosses the yard.
+    if (e.breach) return;
     const { terrain } = this.enemies;
     const { barn } = terrain.map;
     let door = terrain.routes.get(old?.pathId)?.points.at(-1);

@@ -72,6 +72,36 @@ function thump(s, at = 0, gain = 0.1) {
 // 3.4.0 n: a count the caller keeps (the bursts so far, a tower's id), so the bells walk the pentatonic scale with no random draw.
 const pentaBell = (s, root, n, k, at, gain, dur) => bell(s, hz(root + PENTA[(n + k) % 5]), at, gain, dur);
 export const effects = {
+  // ---- 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘") ----
+  // 쇠똥구리: the snowball bursts (a crunch of packed snow) or melts (a short hiss).
+  crunch(s) {
+    s.noise(1100, 0.15, 0.15, { to: 240, filter: 'lowpass' });
+    s.noise(2600, 0.06, 0.06, { q: 1.4, at: 0.012 });
+  },
+  hiss: s => s.noise(5200, 0.3, 0.045, { to: 3000, attack: 0.05, q: 0.9 }),
+  // 지렁이: the "뽁" of a split, a pop pitched up.
+  wormPop: s => pop(s, 1350, 0.085),
+  // 고라니: the squeaky bleat when it is held.
+  bleat(s) {
+    s.tone(1150, 0.15, 0.045, { to: 1480, wave: 'triangle', wobble: [26, 45], lp: 3200 });
+    s.tone(1480, 0.11, 0.032, { to: 1080, wave: 'triangle', at: 0.13, lp: 3200 });
+  },
+  // 오소리: claws in the dirt while it digs, and the deep thump of breaking out at the barn's door.
+  scratch(s) {
+    s.noise(3000, 0.06, 0.04, { to: 1300, q: 2 });
+    s.noise(2300, 0.055, 0.032, { to: 1000, q: 2, at: 0.085 });
+  },
+  breach(s) {
+    thump(s, 0, 0.13);
+    s.tone(112, 0.32, 0.14, { to: 50 });
+    s.noise(520, 0.26, 0.12, { to: 150, filter: 'lowpass', at: 0.02 });
+  },
+  // 청개구리: "개굴" as it takes a tower's colour, a step higher for each family along the build bar (TOWER_ORDER).
+  croak(s, k = 0) {
+    const f = hz(50 + 2 * Math.max(0, k));
+    s.tone(f, 0.075, 0.07, { wave: 'sawtooth', lp: f * 5, to: f * 1.3 });
+    s.tone(f * 1.2, 0.1, 0.07, { wave: 'sawtooth', lp: f * 5, to: f * 0.9, at: 0.1 });
+  },
   // ---- 3.4.0 민들레 홀씨포 (owner: "초소 2종류 발굴해봐") ----
   // The launch: a soft breathy "fff" and a tiny pip.
   puff(s) {

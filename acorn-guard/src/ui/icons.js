@@ -212,6 +212,32 @@ Object.assign(symbols, {
   chime: detail(scarecrow, path('M4 5h32', 'none', wood, 3.4) + path('M10 5v20m10-20v28m10-20v16', 'none', ink, 6.4) +
     path('M10 5v20m10-20v28m10-20v16', 'none', '#bfe8ff', 4) + path('M6 36q3-3 6 0m12-1q3-3 6 0', 'none', '#8fcbe8', 2)),
 });
+// 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the 쇠똥구리 (a blue-black beetle behind its white snowball, amber antenna tip),
+// the 지렁이 (a thick pink S with its darker band), the 고라니 (round ears, a black nose and its two white fangs), the 오소리 (a low black wedge with one
+// white blaze from crown to nose and white cheek stripes over grey shoulders), the 청개구리 (lime, two eyes on top, a pale throat), and the 삽 of
+// the badger's dig spot (world pins, the minimap).
+const wormS = 'M8 33q-4-8 5-11t9-9q3-5 8-5';
+Object.assign(symbols, {
+  dungBeetle: oval(27, 23, 11, 11, '#f4f7fb') + dot(24, 18, 1.8, '#dfe8f3') + dot(31, 27, 2.2, '#dfe8f3') + dot(29, 16, 0.9, '#6b4f3a') +
+    path('m15 22 6-3m-5 8 5 0', 'none', ink, 2.2) + oval(10, 26, 7.5, 9, '#2b3350') + path('M10 18v16', 'none', '#1b1f2e', 1.4) +
+    path('M6 22q2-3 4-3', 'none', '#5a6fa8', 1.8) + oval(12, 15, 4.5, 3.6, '#1b1f2e') + path('M11 12 8 6', 'none', ink, 1.6) + dot(8, 6, 1.9, '#d9a441') +
+    dot(13.5, 14.5, 1, '#fff'),
+  worm: path(wormS, 'none', ink, 10) + path(wormS, 'none', '#e8909f', 6.5) + path('m14 18 4 6', 'none', '#c4607a', 3.6) +
+    path('m7 29 4-1', 'none', '#f6c2cb', 1.6) + oval(30, 9, 5, 4.6, '#e8909f') + dot(28.2, 8.6, 1.2, ink) + dot(31.8, 8.6, 1.2, ink) +
+    path('M28.6 11q1.4 1 2.8 0', 'none', ink, 1),
+  waterDeer: path('M14 14Q3 14 2 4q9-2 14 7z', '#9c8670') + path('M26 14q11 0 12-10-9-2-14 7z', '#9c8670') +
+    path('M12 12Q6 11 5 6.5q5-.5 8 4z', '#e8dcc8', 'none') + path('M28 12q6-1 7-5.5-5-.5-8 4z', '#e8dcc8', 'none') +
+    oval(20, 21, 10, 12.5, '#9c8670') + oval(20, 30, 6.5, 4.6, '#e8dcc8', 'none') + eyes(19, 5) + oval(20, 28.4, 2.8, 2, ink, 'none') +
+    path('M17 32l.8 4.5 1.4-4M23 32l-.8 4.5-1.4-4', '#fffaf0', ink, 1.1),
+  badger: oval(20, 32, 17, 6.5, '#8f8b84') + oval(8, 13, 4.2, 4.2, '#2b2826', '#f5f2ea', 2) + oval(32, 13, 4.2, 4.2, '#2b2826', '#f5f2ea', 2) +
+    path('M5 16q15-12 30 0l-11 18h-8z', '#2b2826') + path('M20 8v25', 'none', '#f5f2ea', 5) + path('M8.5 18 16 30m15.5-12L24 30', 'none', '#f5f2ea', 2.6) +
+    dot(14, 20, 1.5, '#f5f2ea') + dot(26, 20, 1.5, '#f5f2ea') + dot(14, 20, 0.9, ink) + dot(26, 20, 0.9, ink) + oval(20, 33, 2.8, 2, ink, 'none'),
+  treeFrog: oval(12, 14, 5.5, 5.5, '#86d84a') + oval(28, 14, 5.5, 5.5, '#86d84a') + oval(20, 24, 15, 11, '#86d84a') +
+    dot(12, 14, 3.4, '#fff') + dot(28, 14, 3.4, '#fff') + dot(12.6, 14.6, 1.8, ink) + dot(28.6, 14.6, 1.8, ink) +
+    path('M11 25q9 5 18 0', 'none', '#3f7a22', 1.8) + oval(20, 31, 6, 3.6, '#e8f8c8', 'none'),
+  dig: path('M3 36q8-8 16-2 9-6 18 2z', '#7a5236') + path('M29 4 17 22', 'none', wood, 3.6) + path('m25.5 2.5 7 4.5', 'none', ink, 3.2) +
+    path('M13 19l8 5-3.5 9q-4 2-7.5-.5T8 24z', '#a9b3bb'),
+});
 export const towerColors = {sling:'#a47345',cannon:'#78667c',trap:'#dd5f32',fountain:'#61b9d8',hive:'#efa234',shroom:'#9c72b6',mirror:'#e5dd8a',
   // 3.4.0: the dandelion's seed white and the scarecrow's straw.
   dandelion:'#f4efe0',scarecrow:'#d9a95b'};

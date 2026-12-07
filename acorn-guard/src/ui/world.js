@@ -12,6 +12,8 @@ import { makePan } from './pan.js';
 import { DisableBook, leaderLook, lookOf } from '../view/disable-looks.js';
 import { AWAKEN_AT, AWAKEN_NAME, awakenTier } from '../data/abilities.js';
 import { ENDLESS_MAP, FOREST, plotFrom } from '../data/endless-forest.js';
+import { ENEMIES } from '../data/enemies.js';
+import { SOIL_CSS, digPins, routesFor } from '../view/guest-looks.js';
 
 // A tower's own dot on the map and its outline (map metres): the boss-colour mark behind it has to reach past both.
 const FAMILY_R=1.8, FAMILY_LINE=1;
@@ -41,6 +43,11 @@ export function minimapFrame(bounds) {
 // colour, the minimap's half of the mole mound the 3D forest puffs there. A mouth beyond the frame (a clearing still closed) is drawn on the
 // frame's edge, toward it. The ring's dash, in screen pixels.
 const INCOMING_DASH=[2.4,1.8];
+// 3.5.0 오소리 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the 삽 mark of a badger's dig spot, on the map and over the field: soil brown with a
+// cream rim and ink (the world bubble's --alert and --alert-ink), the spot of each forecast or walking badger (view/guest-looks.js digPins).
+export const DIG_LOOK=Object.freeze({css:SOIL_CSS,ink:'#fff4d2'});
+// The bubble over a dig spot: where it will dig, or how long until it breaks out under the barn.
+export const digCaption=p=>p.digging ? '굴 파는 중 · '+Math.max(1,Math.ceil(ENEMIES.badger.ability.digTime*(1-p.dig)-1e-9))+'초' : '삽 · 오소리 굴 자리';
 export function makeMap(canvas, book=new DisableBook()) {
   // Draw the terrain once per board and frame (and again when the open roads change). Fixed internal resolution is crisp at both HUD sizes.
   canvas.width=canvas.height=256;
@@ -48,7 +55,7 @@ export function makeMap(canvas, book=new DisableBook()) {
   const terrain=document.createElement('canvas');
   terrain.width=terrain.height=256;
   const bg=terrain.getContext('2d');
-  const forecast=new Set(), live=new Set(), shared='#'+SHARED_TINT.toString(16).padStart(6,'0'), dash=[0,0];
+  const forecast=new Set(), live=new Set(), shared='#'+SHARED_TINT.toString(16).padStart(6,'0'), dash=[0,0], digs=[];
   // The board (sim.map: the story map, or 3.4.0 the endless forest's own board with its 18 road rows) and the frame on it; both are taken
   // again when they change (a new run, a clearing opening), and the background with them.
   let map=null, routes=null, frameKey='', bounds=null, scale=1, tx=0, ty=0, drawBackground=null;
@@ -127,6 +134,26 @@ export function makeMap(canvas, book=new DisableBook()) {
       }
       ctx.setLineDash([]); ctx.globalAlpha=1;
     }
+    // 3.5.0 오소리: its dig spot, a soil disc with a cream rim (blinking while the squad is only forecast) and, while it digs, a dashed line on to
+    // the barn's door that fills as it digs (the road's last point).
+    const dug=digPins(s,routes,digs);
+    for(let i=0;i<dug;i++) {
+      const p=digs[i];
+      ctx.globalAlpha=p.live ? 1 : blink;
+      if(p.digging) {
+        const door=routes.get(p.pathId)?.points.at(-1);
+        if(door) {
+          dash[0]=INCOMING_DASH[0]*u; dash[1]=INCOMING_DASH[1]*u;
+          ctx.setLineDash(dash); ctx.lineWidth=1.4*u; ctx.strokeStyle=SOIL_CSS;
+          ctx.beginPath(); ctx.moveTo(p.x,p.z); ctx.lineTo(p.x+(door[0]-p.x)*p.dig,p.z+(door[1]-p.z)*p.dig); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+      point(p.x,p.z,2.9*u,SOIL_CSS,DIG_LOOK.ink);
+      ctx.lineWidth=1.1*u; ctx.strokeStyle=DIG_LOOK.ink;
+      ctx.beginPath(); ctx.moveTo(p.x-1.2*u,p.z+1.2*u); ctx.lineTo(p.x+1.2*u,p.z-1.2*u); ctx.stroke();
+    }
+    ctx.globalAlpha=1;
     const b=s.barn;
     ctx.fillStyle='#844b32'; ctx.fillRect(b.x-2.3,b.z-2.2,4.6,4.4);
     ctx.beginPath(); ctx.moveTo(b.x-3.6,b.z-1.4); ctx.lineTo(b.x,b.z-5); ctx.lineTo(b.x+3.6,b.z-1.4); ctx.fillStyle='#f8b865'; ctx.fill();
@@ -220,7 +247,7 @@ const HILL_ICON='<svg class="ag-icon" viewBox="0 0 40 40" aria-hidden="true" foc
   '<path d="M25 20V4" stroke="#3a291f" stroke-width="2.2"/><path d="m25 4 10 3.5L25 11z" fill="#e2553f" stroke="#3a291f" stroke-width="1.6"/></svg>';
 export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
   const pixels=[];
-  const tags=[], pins=[], alerts=[], near=[], targets=[], towerMap=new Map(), fields=[], fieldTags=[], leaderTargets=[];
+  const tags=[], pins=[], alerts=[], near=[], targets=[], towerMap=new Map(), fields=[], fieldTags=[], leaderTargets=[], digs=[];
   for(let i=0;i<LEADER_PINS;i++) leaderTargets.push({obj:null,art:'',y:1.5,leader:true,frac:1,color:''});
   // The HUD controls edge arrows keep clear of, and the edge spots taken this frame.
   const keepOut=[], taken=[], spot={x:0,y:0}, box={x0:0,x1:0,y0:0,y1:0}, leaderBox={x0:0,x1:0,y0:0,y1:0}, pinSpots=[];
@@ -369,6 +396,10 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
     // 3.0.9: a crate lies on the field with its time in a bubble; off the screen its pin points the way (pulsing gold).
     for(const c of s.crates) targets.push({obj:c,art:'crate',y:c.landed ? 2.6 : 1,near:c.landed,late:c.ttl<6,caption:'보급 '+Math.max(1,Math.ceil(c.ttl-1e-9))+'초'});
     if(s.barn.hp<30) targets.push({obj:s.barn,art:'barn',y:1});
+    // 3.5.0 오소리: the 삽 bubble over each dig spot on the screen (where it will dig, or the seconds until it breaks out), a pin pointing the way
+    // when it is off the screen.
+    const dug=digPins(s,routesFor(sim?.map ?? MAP),digs);
+    for(let i=0;i<dug;i++) targets.push({obj:digs[i],art:'dig',y:0.9,near:true,look:DIG_LOOK,caption:digCaption(digs[i])});
     // v2.1: the recommended pad and the forecast burrows point from the screen edge (pointers.js).
     pointers.refresh(s,recommended,sim?.map);
     // The HUD controls move (the tray opens, skill buttons come and go): re-measure them at the start of the next

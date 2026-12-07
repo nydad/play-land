@@ -9,6 +9,7 @@ import { HIT_TIME, hitPose, fidget } from './animal-fx.js';
 import { armourCut, shredLevel, groundedLift } from './status-cues.js';
 import { LeakRunners } from './leak-runners.js';
 import { mergeAt } from '../sim/world.js';
+import { SOIL, SNOW, sacColor } from './guest-looks.js';
 
 // 3.2.0 방어↓: the chevrons over a body whose armour is reduced (a V pointing down, orange like the word), with a dark rim for the grass.
 const SHRED_TINT = 0xffb347, SHRED_RIM = 0x3a2418, SHRED_BODIES = [14, 7, 3];
@@ -89,9 +90,21 @@ function variant(e, t = 0) {
 }
 // The ant and the soldier ant (v3.1.6) march shoulder to shoulder: their own lanes, hop and pace, and a smaller art scale.
 const antLike = type => type === 'ant' || type === 'soldierAnt';
+// 3.5.0: the 쇠똥구리 and the 청개구리 a little smaller than the 1.6 of the other ground animals (the beetle's snowball makes it wide).
 function artScale(type, boss) {
-  return boss ? 1.15 : type === 'ant' ? 1.27 : type === 'soldierAnt' ? 1.2 : type === 'bat' ? 1.25 : 1.6;
+  return boss ? 1.15 : type === 'ant' ? 1.27 : type === 'soldierAnt' ? 1.2 : type === 'bat' ? 1.25 : type === 'dungBeetle' || type === 'treeFrog' ? 1.5 : 1.6;
 }
+// ---- 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the guests' poses and what they carry (view/guest-looks.js) ----
+// 쇠똥구리: the snowball's radius over the body's own (bodyRadius) at no ball and at a full one (ENEMIES.dungBeetle.ability.max): it never grows past
+// 1.4 bodies, so a big ball on a crowded trunk still lets its neighbours show. The ball model (art snowball) is a sphere of radius .5 standing on
+// the origin: BALL_DROP moves its centre onto the origin, so it spins about its own centre and not about its foot.
+const BALL = { min: 0.55, grow: 0.85, full: ENEMIES.dungBeetle.ability.max }, BALL_DROP = new THREE.Matrix4().makeTranslation(0, -0.5, 0);
+// 청개구리: where its throat sac sits on the frog model (its centre, model units) and how big it is (the sac model is one unit across); deflated
+// (no tower has painted it yet) it is DEFLATED of that; a new colour pops it from nothing past full and back over SAC_POP s.
+const SAC_AT = { y: 0.17, z: 0.31, size: 0.2 }, DEFLATED = 0.6, SAC_POP = 0.25;
+// 오소리: at most this many digging badgers a frame throw dirt and draw the tunnel line, of DIG_MARKS dashes toward the barn door; 고라니: the snow
+// plumes of the running deer, at most PLUMES a frame (full, phone; none on the crowded rung).
+const DIGGERS = 4, DIG_MARKS = 10, PLUMES = [12, 6];
 // 3.3.0 산토끼: where a hare is in its leap cycle (the sim's own phase, sim/enemies.js moveEnemies): `u` 0..1 through the air of a leap, or the share
 // 0..1 of the crouch before the next one when it stands (`crouch` true).
 function leapOf(e, out) {
@@ -191,6 +204,12 @@ export class Enemies {
     this.hops = new Map();
     // 3.3.0 스컹크: when each skunk last sprayed (view clock); it stands on its front paws for a moment.
     this.sprays = new Map();
+    // 3.5.0 청개구리: each frog's sac, { family, at }: the colour it wears and when it last changed (the pop), made when the frog is first drawn.
+    this.sacs = new Map();
+    this.frame = new THREE.Matrix4();
+    this.sacLocal = new THREE.Matrix4();
+    this.diggers = 0;
+    this.plumes = 0;
     this.stamps = new WeakMap();
     this.indexFrame = 0;
     this.frustum = new THREE.Frustum();
@@ -224,6 +243,7 @@ export class Enemies {
     this.shells.clear();
     this.hops.clear();
     this.sprays.clear();
+    this.sacs.clear();
     this.clock = 0;
     this.tick = 0;
   }
@@ -314,6 +334,68 @@ export class Enemies {
       fx.pieces.drop.add(place(x + sx * r, y + sy * height + bob, z + sz * r, d, d, d), 0xfffaf1);
     }
     if (this.stickySeed) fx.glow(x, y + 0.5 * height, z, 0.55 + 0.4 * e.size, 0xffb43a, 0.5 * fx.feel.flash);
+  }
+  // ---- 3.5.0 다섯 손님: what a guest carries, drawn right after its body (one shared layer each for the ball and the sac; the rest are the
+  // effects' own pools and decals: no mesh and no state per body but the frog's sac record) ----
+  // 쇠똥구리: the snowball ahead of it (where its raised hind legs push), as big as the share of its health the ball still holds (e.ball, sim/
+  // guests.js), rolled forward by the metres walked. It flashes with the body (the ball takes the hit first: the white ❄ number says so).
+  snowball(e, x, ground, z, scale, bodyR, flash) {
+    const R = bodyR * scale * (BALL.min + BALL.grow * Math.min(1, e.ball / BALL.full)), ahead = bodyR * scale + R;
+    const bx = x + Math.sin(e.yaw) * ahead, bz = z + Math.cos(e.yaw) * ahead;
+    this.body(this.model('snowball'), place(bx, ground + R, bz, 2 * R, 2 * R, 2 * R, e.yaw, e.d / R).multiply(BALL_DROP), flash);
+    this.fx.mark(bx, ground + 0.036, bz, R * 1.05, 0x33213c, 0.45, 0);
+  }
+  // 청개구리: the throat sac under its chin, in the colour of the tower family it wears (pale and deflated before the first tower hit). A new colour
+  // pops the sac from nothing past full and back, with four drops of the old colour. `this.frame` is the body's pose of this frame.
+  sac(e, x, y, z, scale, flash) {
+    let rec = this.sacs.get(e.id);
+    if (!rec) this.sacs.set(e.id, rec = { family: e.tint, at: -9 });
+    else if (rec.family !== e.tint) {
+      const s = Math.sin(e.yaw), c = Math.cos(e.yaw);
+      this.fx.burst('drop', x + s * SAC_AT.z * scale, y + SAC_AT.y * scale, z + c * SAC_AT.z * scale, 4, sacColor(rec.family), 1.2);
+      rec.family = e.tint;
+      rec.at = this.clock;
+    }
+    const age = this.clock - rec.at, u = age / SAC_POP;
+    const pop = u >= 1 || u < 0 ? 1 : u < 0.5 ? 1.15 * u / 0.5 : 1.15 - 0.15 * (u - 0.5) / 0.5;
+    const k = SAC_AT.size * pop * (e.tint == null ? DEFLATED : 1);
+    if (k <= 0.001) return;
+    this.sacLocal.makeScale(k, k, k).setPosition(0, SAC_AT.y - 0.5 * k, SAC_AT.z);
+    const layer = this.model('frogSac'), i = layer.add(this.frame.multiply(this.sacLocal), sacColor(e.tint));
+    layer.mesh.geometry.attributes.aHit.setXYZ(i, flash, 0, 0);
+  }
+  // 고라니: running free it kicks up a plume of snow behind its hooves (about every 0.2 s, PLUMES a frame at most, through the particle room);
+  // winded it stops, and a small pale puff of breath leaves its muzzle every half second instead.
+  breath(e, x, y, z, ground, scale, tick) {
+    const fx = this.fx, s = Math.sin(e.yaw), c = Math.cos(e.yaw);
+    if (e.winded === true) {
+      if ((tick + e.id) % 7 !== 0) return;
+      fx.particle('smoke', x + s * 0.55 * scale, y + 0.82 * scale, z + c * 0.55 * scale, s * 0.5, 0.25, c * 0.5, 0xd6ecff,
+        0.1 + 0.03 * scale, 0.5, -0.3);
+      return;
+    }
+    if (fx.crowded || this.plumes >= PLUMES[fx.economy ? 1 : 0] || (tick + e.id) % (fx.economy ? 5 : 3) !== 0) return;
+    this.plumes++;
+    fx.particle('smoke', x - s * 0.4 * scale, ground + 0.12, z - c * 0.4 * scale, -s * 0.7, 0.45, -c * 0.7, SNOW, 0.18 + 0.05 * scale, 0.55, -0.4);
+  }
+  // 오소리 at its dig spot: dirt flying from its paws (about every 0.25 s), a ring round it that fills as the dig does (e.dig, 0..1), and the
+  // tunnel: a dashed line of dirt from it straight toward the barn door of its road, as long as the dig is done. DIGGERS badgers a frame at most.
+  digging(e, x, z, ground, scale, emit, tick) {
+    if (this.diggers >= DIGGERS) return;
+    this.diggers++;
+    const fx = this.fx, s = Math.sin(e.yaw), c = Math.cos(e.yaw), dig = Math.max(0, Math.min(1, e.dig ?? 0));
+    if (emit && (tick + e.id) % (fx.crowded ? 6 : 3) === 0)
+      fx.burst('leaf', x + s * 0.45 * scale, ground + 0.15, z + c * 0.45 * scale, fx.crowded ? 1 : 3, SOIL, 1.3);
+    fx.mark(x, ground + 0.05, z, 0.62 * scale, 0x2e1d12, 0.35, 0.82);
+    fx.mark(x, ground + 0.052, z, 0.62 * scale, 0xffc65d, 0.9, 0.82, dig);
+    const door = this.routes?.get(e.pathId)?.points.at(-1);
+    if (!door) return;
+    const dx = door[0] - x, dz = door[1] - z, shown = Math.ceil(dig * DIG_MARKS - 1e-6);
+    for (let i = 1; i <= shown; i++) {
+      const k = i / DIG_MARKS, px = x + dx * k, pz = z + dz * k, head = i === shown;
+      // Hard-edged dots (a near-zero inner radius: the decal's soft fill fades a small disc away), the newest one bigger.
+      fx.mark(px, this.terrain.height(px, pz) + 0.045, pz, head ? 0.4 : 0.25, SOIL, head ? 0.95 : 0.8, 0.0005);
+    }
   }
   // A hero hit slows and dazes its target (§20.15); the sim flag wins when it exists.
   stagger(id, time = FEEL.staggerTime) {
@@ -521,6 +603,8 @@ export class Enemies {
     let warned = 0;
     this.shredded = 0;
     this.grounded = 0;
+    this.diggers = 0;
+    this.plumes = 0;
     for (const e of s.enemies) {
       const boss = e.boss || this.knownBosses.has(e.id);
       this.sphere.center.set(e.x, e.y + 0.7, e.z);
@@ -554,7 +638,8 @@ export class Enemies {
         walk = Math.sin(phase),
         fly = e.flying;
       const hare = e.type === 'hare', skunk = e.type === 'skunk', bat = e.type === 'bat';
-      const hop = e.type === 'toad' ? 0.38 : ant ? 0.19 : 0.067;
+      // 3.5.0: the worm crawls and the deer and the frog bound in their own gaits (below): no walking hop.
+      const hop = e.type === 'toad' ? 0.38 : ant ? 0.19 : e.type === 'worm' || e.type === 'waterDeer' || e.type === 'treeFrog' ? 0 : 0.067;
       const sticky = this.honeyed(e);
       const rushing = e.rush === true && e.type !== 'toad';
       // Honey drags the feet: a lower hop and a slight squat (§20.16).
@@ -583,12 +668,13 @@ export class Enemies {
       // 3.4.0 a glued bird (e.grounded) folds its wings in (narrower) and struggles: a quick shiver of the wings and a rock from side to side
       // (the 3.4.0 screenshots: spread wings on the road read as a bird still flying, only lower).
       const glued = lift >= 0 && e.grounded === true;
-      const sx = scale * hsx * fsx * (glued ? 0.72 + 0.05 * Math.sin(t * 23 + e.id) * motion :
+      let sx = scale * hsx * fsx * (glued ? 0.72 + 0.05 * Math.sin(t * 23 + e.id) * motion :
         fly && !gliding && !bat ? 1 + 0.13 * Math.sin(t * 15 + phase) * (sticky ? 0.4 : 1) : 1);
       let sy = scale * hsy * fsy * (sticky ? 0.93 : 1);
-      const sz = scale * hsx * fsx;
+      let sz = scale * hsx * fsx;
       // 산토끼: stretched through the air, nose up at the take-off and down at the landing; squashed in the crouch before and just after a leap.
-      let pitch = 0, roll = walk * 0.06;
+      // 3.5.0 the guests: `turn` is added to the heading (the worm's S), `bound` to the height (the deer's gallop, the frog's hop).
+      let pitch = 0, roll = walk * 0.06, turn = 0, bound = 0;
       if (hare) {
         leapOf(e, leap);
         if (!leap.crouch) { sy *= 1 + 0.16 * Math.sin(Math.PI * leap.u); pitch = -0.5 * Math.cos(Math.PI * leap.u); }
@@ -602,11 +688,38 @@ export class Enemies {
         // The weave banks the body into each turn (the sim's zigzag, sim/enemies.js weave).
         const w = ENEMIES.bat.ability, k2 = Math.PI * 2 / w.length;
         roll = -0.9 * Math.atan(Math.cos(e.d * k2 + e.id * 2.399963) * w.amp * k2 * Math.min(1, e.d / 3));
+      } else if (e.ball !== undefined) roll = walk * 0.08;
+      else if (e.gen !== undefined) {
+        // 지렁이: an S that sways from side to side as it goes, and the body bunching and stretching along its length (peristalsis).
+        roll = 0;
+        if (!held) {
+          const crawl = Math.sin(phase * 2);
+          turn = 0.35 * Math.sin(t * 6 + e.id) * motion;
+          sz *= 1 + 0.12 * crawl * motion;
+          sx *= 1 - 0.06 * crawl * motion;
+        }
+      } else if (e.winded !== undefined) {
+        // 고라니: a bounding gallop, nose up as it leaves the ground and down as it lands; winded (held, and a moment after), a slow trot with the
+        // head hung low.
+        const winded = e.winded === true, k = winded ? 0.45 : 0.7, b = phase * k;
+        if (!held) bound = (winded ? 0.04 : 0.12) * Math.abs(Math.sin(b)) * motion;
+        pitch = (winded ? 0.25 : 0) - (winded ? 0.05 : 0.15) * Math.cos(2 * b) * motion;
+        roll = walk * 0.03;
+      } else if (e.dig !== undefined) {
+        // 오소리: a waddle; digging, the head down in the road and the front paws going at 6 Hz (the body shakes with them).
+        if (e.digging) { pitch = 0.6; roll = 0.07 * Math.sin(t * 37.7 + e.id) * motion; sy *= 1 + 0.03 * Math.sin(t * 75.4 + e.id) * motion; }
+        else roll = walk * 0.1;
+      } else if (e.tint !== undefined && !held) {
+        // 청개구리: a hop every half second (view only: the sim walks it), squashed for a moment on landing.
+        const u = ((t + e.id * 0.37) / 0.5) % 1;
+        if (u < 0.6) { const k = Math.sin(Math.PI * u / 0.6); bound = 0.12 * k * motion; pitch = -0.22 * Math.cos(Math.PI * u / 0.6) * motion; }
+        else { const k = Math.sin(Math.PI * (u - 0.6) / 0.4) * motion; sy *= 1 - 0.14 * k; sx *= 1 + 0.07 * k; sz *= 1 + 0.07 * k; }
+        roll = 0;
       }
       // 9 (3.2.0): standing in an ember patch, a warm amber glow under the poison and wet tints' place.
       const burning = this.burning(e);
       const tint = e.frozen ? 1 : e.stunned ? 4 : blur ? 8 : sticky ? 6 : rushing || angry ? 7 : burning ? 9 : e.poison ? 2 : e.wet ? 3 : 0;
-      let y = base + (struck ? struck.hop * motion * (fly ? 0.4 : 1) : 0) + (held ? held.hop * layer.height * scale : 0),
+      let y = base + bound + (struck ? struck.hop * motion * (fly ? 0.4 : 1) : 0) + (held ? held.hop * layer.height * scale : 0),
         rx = e.rolling ? phase * 1.4 : pitch,
         rz = roll + (held ? held.rz : 0) + (glued ? 0.14 * Math.sin(t * 7 + e.id) * motion : 0);
       // v2.1 leaf trap: popped animals hop and somersault; a flipped one lands on its back and stays belly-up
@@ -623,8 +736,14 @@ export class Enemies {
       // The model stands on its feet: lift it while it turns so it never dips into the ground.
       if (e.rolling || toss !== null || belly) y += layer.height * scale * 0.5 * (1 - Math.cos(rx));
       if (!fly) this.bareMark(e, x, z, ground);
-      this.body(layer, place(x, y, z, sx, sy, sz, held ? e.yaw + held.yaw : e.yaw, rx, rz), flash, tint,
-        e.hidden ? 0 : e.tier ?? 0);
+      const drawn = place(x, y, z, sx, sy, sz, (held ? e.yaw + held.yaw : e.yaw) + turn, rx, rz);
+      // 청개구리: the sac rides the body's own pose (its hop, squash and lean), so keep that pose.
+      if (e.tint !== undefined) this.frame.copy(drawn);
+      this.body(layer, drawn, flash, tint, e.hidden ? 0 : e.tier ?? 0);
+      if (e.ball > 0) this.snowball(e, x, ground, z, scale, layer.radius, flash);
+      else if (e.tint !== undefined) this.sac(e, x, y, z, scale, flash);
+      else if (e.winded !== undefined && emit) this.breath(e, x, y, z, ground, scale, tick);
+      else if (e.digging === true) this.digging(e, x, z, ground, scale, emit, tick);
       if (e.hidden && e.revealed)
         this.body(this.model('mole', true), place(x, y + 0.08, z, scale, scale, scale, e.yaw), flash, tint, e.tier ?? 0);
       const top = base + (e.hidden && e.revealed ? this.model('mole', true).height : layer.height) * scale;
@@ -694,6 +813,7 @@ export class Enemies {
     for (const id of this.sticky.keys()) if (this.sticky.get(id) <= this.clock) this.sticky.delete(id);
     for (const id of this.hops.keys()) if (this.clock - this.hops.get(id) >= HOP_TIME) this.hops.delete(id);
     for (const id of this.sprays.keys()) if (this.clock - this.sprays.get(id) >= 1) this.sprays.delete(id);
+    for (const id of this.sacs.keys()) if (!this.byId.has(id)) this.sacs.delete(id);
     this.updateDead(dt, s.phase === 'victory' ? this.fx.festivalAge : t, s);
     this.runners.update(dt > 0 || s.phase === 'lost' ? realDt : 0);
     this.hitClock += realDt;
@@ -746,6 +866,11 @@ export class Enemies {
     d.snow = e.boss && !d.sit && e.enemy === 'bear';
     d.rig = e.boss ? this.takeBoss(e.id, e.enemy) : null;
     d.popped = false;
+    // 3.5.0 쇠똥구리: a beetle that falls with its snowball still whole leaves it in a puff of snow.
+    if (old?.ball > 0) {
+      this.fx.burst('smoke', d.x, d.y + 0.4, d.z, 5, SNOW, 1.6);
+      this.fx.burst('chip', d.x, d.y + 0.4, d.z, 5, 0xffffff, 2);
+    }
     if (d.rig) d.rig.rig.root.visible = true;
     const length = Math.hypot(e.x, e.z) || 1;
     d.dx = length === 1 && e.x === 0 ? 0.6 : e.x / length;

@@ -72,6 +72,10 @@ export const DEATH_FAMILY = Object.freeze({
   beetle: 'shell', snail: 'shell', ladybug: 'shell', soldierAnt: 'shell',
   boar: 'leaf', moleking: 'leaf', crowking: 'feather', kingbeetle: 'shell', bear: 'leaf',
   antking: 'shell', frostfox: 'leaf', owl: 'feather', hedgeking: 'leaf',
+  // 3.3.0's guests had none (the leaf fallback; the bat's pieces now are violet feathers), and 3.5.0's five (owner: "몬스터 종류 4~6개 정도 특색있게
+  // 추가해줘"): the 쇠똥구리 breaks into shell bits, the others into a puff in their own colours.
+  hare: 'leaf', skunk: 'leaf', bat: 'feather',
+  dungBeetle: 'shell', worm: 'leaf', waterDeer: 'leaf', badger: 'leaf', treeFrog: 'leaf',
 });
 // The species-specific shell and feather colours (the shell of a ladybug is red, a beetle's brown): [palette] replaces the family's.
 export const DEATH_TINTS = Object.freeze({
@@ -84,6 +88,12 @@ export const DEATH_TINTS = Object.freeze({
   crowking: [0x2f2b36, 0x4c4756, 0x6d6878, 0xffd24a],
   owl: [0x8a8070, 0xb5a98f, 0xe0d7c0, 0x5a5144],
   butterfly: [0xffb347, 0xff7f9b, 0xfff0a3, 0x9fd7ff],
+  bat: [0x4c4068, 0x6a5a8c, 0x3b3052, 0xb9a8d8],
+  dungBeetle: [0x2b3350, 0x5a6fa8, 0x1b1f2e, 0xd9a441],
+  worm: [0xe8909f, 0xc4607a, 0xf6c2cb, 0x7a5236],
+  waterDeer: [0x9c8670, 0xe8dcc8, 0x6e5c4a, 0xf4f7fb],
+  badger: [0x8f8b84, 0x2b2826, 0xf5f2ea, 0x7a5236],
+  treeFrog: [0x86d84a, 0xe8f8c8, 0x74c43c, 0xb8f07a],
 });
 const made = new Map();
 export function deathOf(type) {

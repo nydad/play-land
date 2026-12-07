@@ -12,8 +12,9 @@
 //   chance    the share of the stage's eligible waves (not the first, not a crunch) that bring a squad: 3.5.0 0.45 (eight species share the pool, and
 //             each must come often enough to teach). The debut stage always brings its newcomer once (the eligible wave with the lowest hash),
 //             whatever the chance says.
-//   fresh     3.5.0: the weight a species has in the pick in its debut stage and the `freshStages` - 1 stages after it (the others weigh 1), so a
-//             newcomer is met again while its lesson is new. endlessChance: the endless forest's share of waves with a squad (from wave 25).
+//   fresh     3.5.0: the weight a species has in the pick in the `freshStages` - 1 stages after its debut (the others weigh 1), so a newcomer is met
+//             again while its lesson is new; in its debut stage every squad is its own (sim/visitors.js). endlessChance: the endless forest's share of
+//             waves with a squad (from wave 25).
 //   from, to  the squad leaves its burrow this far through the wave's schedule (a hash picks the moment), no sooner than `min` s, and in a wave that
 //             has a leader no sooner than `leaderMin` s (never in a finale's first seconds)
 // The squad is paid for out of the wave: its own health (its bodies at their stage health) is taken off the health of the wave's ordinary animals

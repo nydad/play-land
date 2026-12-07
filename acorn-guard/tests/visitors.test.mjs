@@ -176,22 +176,24 @@ test('which species may come: each from its debut stage on; a squad in about 45%
   assert.ok(squads / waves > 0.33 && squads / waves < 0.45, 'of every wave: ' + (squads / waves).toFixed(3));
 });
 
-test('a newcomer is fresh for three stages: it weighs three times an old guest in the pick', () => {
-  // Stage 15's pool: hare and beetle (old, weight 1), worm, skunk and deer (fresh, weight 3); the deer's forced debut wave is left out.
+test('a newcomer is fresh for three stages: its debut stage brings it alone, the two after weigh it three times an old guest', () => {
+  // 3.5.0 balance: every squad of a debut stage is its newcomer's (stage 15, the deer's).
+  for (let seed = 1; seed <= 80; seed++) {
+    const c = late(15, seed);
+    for (const { index, wave } of locals(c)) assert.ok([null, 'waterDeer'].includes(visitOf(c, index, wave)?.enemy ?? null), 'stage 15 seed ' + seed);
+  }
+  // Stage 19's pool: the frog and the bat fresh (weight 3), the six others old (weight 1).
   const count = new Map();
   for (let seed = 1; seed <= 400; seed++) {
-    const c = late(15, seed);
-    let forced = true;
+    const c = late(19, seed);
     for (const { index, wave } of locals(c)) {
       const v = visitOf(c, index, wave);
-      if (!v) continue;
-      if (v.enemy === 'waterDeer' && forced) { forced = false; continue; }
-      count.set(v.enemy, (count.get(v.enemy) ?? 0) + 1);
+      if (v) count.set(v.enemy, (count.get(v.enemy) ?? 0) + 1);
     }
   }
-  const fresh = ['worm', 'skunk', 'waterDeer'].reduce((n, id) => n + count.get(id), 0) / 3, old = (count.get('hare') + count.get('dungBeetle')) / 2;
+  const fresh = (count.get('treeFrog') + count.get('bat')) / 2;
+  const old = ['hare', 'dungBeetle', 'worm', 'skunk', 'waterDeer', 'badger'].reduce((n, id) => n + count.get(id), 0) / 6;
   assert.ok(fresh / old > 2.2 && fresh / old < 4, 'fresh ' + fresh + ' vs old ' + old + ': ' + JSON.stringify([...count]));
-  assert.equal(count.get('bat') ?? 0, 0);
   // A pure function of the seed and the wave: the same squads again.
   const again = locals(late(15, 7)).map(({ index, wave }) => JSON.stringify(visitOf(late(15, 7), index, wave)));
   assert.deepEqual(locals(late(15, 7)).map(({ index, wave }) => JSON.stringify(visitOf(late(15, 7), index, wave))), again);

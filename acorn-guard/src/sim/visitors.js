@@ -49,7 +49,8 @@ function pick(pool, weight, roll) {
   return pool.at(-1);
 }
 // The squad of wave `index`, or null: { enemy, path, count, interval, hp, keep, at }.
-//   enemy    the debut stage's newcomer in its debut wave, otherwise one of the species that have debuted (a hash, the fresher ones weighing more);
+//   enemy    the debut stage's newcomer (in its debut wave and in every other squad of that stage), otherwise one of the species that have debuted
+//            (a hash, the fresher ones weighing more);
 //            3.5.0 in the endless forest one of the species its wave has reached (`endless`), with no debut and VISITORS.endlessChance of the waves
 //   path     an open ground road with a burrow (a hash): the wave's own groups use every open road, so which one gets the squad is told only by the forecast
 //            (in the endless forest the roads of the wave's own layout, so the forecast made before a change and the wave after it agree)
@@ -65,7 +66,9 @@ export function visitOf(c, index, wave = waveSpec(c, index), mod = null, lane = 
   const seed = c.s.run.seed, stage = c.s.chapter, endless = c.s.mode === 'endless', k = forestWave(index), debut = endless ? null : debutIn(stage);
   const forced = debut !== null && debutWave(c, first) === local;
   if (!forced && !(mix(seed, index, VISIT_SALT.wave) < (endless ? VISITORS.endlessChance : VISITORS.chance))) return null;
-  const pool = endless ? visitorsInForest(k) : visitorsIn(stage);
+  // 3.5.0 balance: a debut stage's squads are all its newcomer's (spec §7 asks for it in at least a quarter of the stage's other eligible waves; with
+  // eight species a fresh weight of 3 brought the late newcomers to 7-18% of them). The fresh weight counts in the two stages after it.
+  const pool = endless ? visitorsInForest(k) : debut ? [debut] : visitorsIn(stage);
   const roads = (endless ? forestLayout(seed, k).open.filter(id => !c.paths.get(id)?.air) : groundRoads(c)).filter(id => c.mouthIds.has(id)).sort();
   if (!pool.length || !roads.length) return null;
   const enemy = forced ? debut : pick(pool, endless ? id => forestFresh(id, k) : id => freshness(id, stage), mix(seed, index, VISIT_SALT.kind));

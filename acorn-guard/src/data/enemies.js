@@ -47,9 +47,13 @@ export const ENEMIES = {
   // 3.5.0 다섯 손님 more (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): visitors like the three above (data/visitors.js), each with one rule a board
   // stacked on one answer meets (sim/guests.js holds the rules; GUESTS below lists them). None flies, none stops a tower, none wears armour (no
   // 'armored' chip), and none carries a role tag (roles.speciesTags): what they ask is when, how hard, with what support, where and how mixed.
+  // 3.5.0 balance: a squad's health comes out of its wave's own animals, so a light squad is a free one: at the spec's 100/96/75/60 every beetle,
+  // worm, deer and frog fell in the first 10-45% of its road on every bot board. Raised so a squad is 3-6% of its wave (spec §7 asks 2-8%; the
+  // beetle's ball counts, visitors.js weight), and the deer and frog bite 2 where they get through. The badger keeps 150: its toll is the breach, 2
+  // (was 4: the skilled bot, which leaves some 삽 spots bare, lost 5-7 barn a stage 16 run to it, and the normal bot lost one it cleared at 24).
   // 쇠똥구리: it pushes a snowball that takes every hit first (venom too; fire melts it at once). The ball starts at `start` of the beetle's
   // health and grows `grow` of it per metre walked, up to `max`; once broken or melted it never comes back, and the beetle is dazed `daze` s.
-  dungBeetle: animal('쇠똥구리', 100, 1.0, 2, 11, 14, 0, 0.5, ['roller'],
+  dungBeetle: animal('쇠똥구리', 110, 1.0, 2, 11, 14, 0, 0.5, ['roller'],
     '눈덩이를 굴려 와요. 굴릴수록 커지고, 눈덩이가 먼저 맞아요',
     '곳간 앞에선 눈덩이가 커다래요 · 굴 가까운 초소로 일찍 깨요 · 불 통나무에 녹아요',
     { start: 0.35, grow: 0.03, max: 1.8, daze: 1.2 }),
@@ -57,14 +61,14 @@ export const ENEMIES = {
   // max health, size × shrink); a half splits once more (`gens`), a quarter takes hits as they come. Venom and fire ticks, the burning log's crush and
   // the acorn bombardment never split it, nor does a hit when it has `floor` of its health or less, or the field is full. Halves pay, bite and teach
   // half (economy), so four quarters are one worm. `gap` m: how far each half steps aside on the road.
-  worm: animal('지렁이', 96, 1.0, 2, 8, 12, 0, 0.6, ['splitter'],
+  worm: animal('지렁이', 220, 1.0, 2, 8, 12, 0, 0.6, ['splitter'],
     '센 한 방을 맞으면 둘로 갈라져요. 작아진 지렁이는 한 번 더 갈라져요',
     '센 한 방은 둘로 가를 뿐이에요 · 대포·번개 버섯으로 한꺼번에, 연발 새총으로 여러 번',
     { cut: 0.25, gens: 2, floor: 0.2, shrink: 0.8, gap: 0.35 }),
   // 고라니: while it runs free it takes `guard` of every hit (venom and splash too). Held (any slow: water, honey, an ice sheet, the hero's
   // stagger; or frozen, or stunned: a leaf trap's toss, a coil) and for `winded` s after, it takes full damage. Not 'fast' (no runner matchup:
   // MATCHUP.fast would stack with the guard).
-  waterDeer: animal('고라니', 75, 2.3, 1.5, 9, 12, 0, 0.6, ['galloper'],
+  waterDeer: animal('고라니', 260, 2.3, 2, 9, 12, 0, 0.6, ['galloper'],
     '눈밭을 겅중겅중 달려요. 달리는 동안은 30%만 맞아요',
     '달릴 땐 30%만 맞아요 · 분수·꿀·덫으로 붙잡으면 다 들어가요',
     { guard: 0.3, winded: 1.2 }),
@@ -75,10 +79,10 @@ export const ENEMIES = {
   badger: animal('오소리', 150, 1.25, 1.5, 12, 18, 0, 0.68, ['digger'],
     '길 한가운데 멈춰 곳간까지 굴을 파요. 다 파면 곳간을 세게 물어요',
     '곳간 앞 초소는 닿지 않아요 · 삽 표시 자리를 겨누거나 대장이 곁에 서요',
-    { before: 8, min: 5, share: 0.6, cover: 7.5, digTime: 8, breach: 4 }),
+    { before: 8, min: 5, share: 0.6, cover: 7.5, digTime: 8, breach: 2 }),
   // 청개구리: a direct hit from a tower paints it in that tower's family (e.tint). From then on that family's damage (its venom ticks too) does
   // `take`; a hit from any other family lands in full and repaints it. The hero (boomerang, log, bombardment) is never reduced and never paints it.
-  treeFrog: animal('청개구리', 60, 1.7, 1, 7, 10, 0, 0.45, ['mimic'],
+  treeFrog: animal('청개구리', 220, 1.7, 2, 7, 10, 0, 0.45, ['mimic'],
     '마지막으로 맞힌 초소의 색으로 물들어요. 같은 색 초소의 공격은 35%만 들어가요',
     '한 종류 초소만으론 35%만 · 다른 종류 초소가 번갈아 맞혀요',
     { take: 0.35 }),

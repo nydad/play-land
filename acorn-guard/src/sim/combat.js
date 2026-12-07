@@ -19,7 +19,10 @@ export function charge(c,amount) {
   if (h.ult===1 && !h.ultReady) { h.ultReady=true; c.emit('ultReady',{}); }
 }
 // On merged roads, the animal with the shortest way left is in front.
-const left=(c,e)=>c.paths.get(e.pathId).length-e.d;
+// 3.5.0 오소리: a digging badger is aimed at by its tunnel's head (`dig` of the way from where it stands to the barn), so a tower that reaches its 삽
+// spot turns to it as the tunnel nears the barn (balance: on the plain 'first' order the towers kept shooting the wave walking past it, and two
+// badgers in three broke out in front of a stage 16 board that covered every spot).
+const left=(c,e)=>(c.paths.get(e.pathId).length-e.d)*(e.digging ? 1-e.dig : 1);
 function targetScore(c,source,e,mode,air,min,secondary) {
   // A 그림자 body that is blurred (e.blur, v3.1.6) cannot be aimed at, like a buried mole; pulses and area damage still reach it.
   if (e.hp<=0 || (!air && e.flying) || (!secondary && ((e.hidden && !e.revealed) || e.blur))) return null;

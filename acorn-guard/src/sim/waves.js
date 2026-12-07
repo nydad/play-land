@@ -17,7 +17,8 @@ import { threatsOf } from './roles.js';
 import { crownTags, planAmbush } from './surprise.js';
 import { shuffledWave } from './roads.js';
 import { playGroups, visitStart } from './visitors.js';
-import { growing, forestWave, forestShaped, forestGroups, applyForest, resetForest, shiftForest, pendingShift, holdForest } from './forest.js';
+import { growing, forestWave, forestShaped, forestGroups, applyForest, resetForest, shiftForest, pendingShift, holdForest, boardAt } from './forest.js';
+import { digSpot } from './guests.js';
 import { forestAhead } from '../data/endless-forest.js';
 import { STORY_ADAPT } from '../data/story-adapt.js';
 
@@ -44,9 +45,15 @@ function endlessSpec(c,k) {
   if (forestShaped(c,ENDLESS.offset+k)) groups=forestGroups(c,k,groups,local,last+1);
   else groups.push(...growthEscorts(last+1,local).filter(g=>c.mouthIds.has(g.path)));
   // A crowned pack keeps its authored count, like a boss (v2.1).
-  return {groups:groups.map(g=>ENEMIES[g.enemy].boss || g.pack ? {...g} :
+  const spec={groups:groups.map(g=>ENEMIES[g.enemy].boss || g.pack ? {...g} :
     {...g,count:Math.max(1,Math.round(g.count*count)),interval:g.interval*gap}),...(wave.crunch && {crunch:wave.crunch})};
+  // 3.5.0: a forest-shaped wave's own list is known to scheduledGroups by this mark (it brings its visitor squad, sim/visitors.js).
+  if (forestShaped(c,ENDLESS.offset+k)) FOREST_SPECS.set(spec.groups,{spec,index:ENDLESS.offset+k});
+  return spec;
 }
+// 3.5.0 the endless forest's wave specs by their groups list: endlessSpec makes a new spec on every call, so scheduledGroups knows the wave's own list
+// (startWave's, the damage forecast's) from a caller's copy by this, as it knows a story wave's by identity.
+const FOREST_SPECS=new WeakMap();
 function randomSpec(c,k) {
   // Previewing a future wave never advances the gameplay RNG.
   const stream={rng:(c.s.run.seed ^ Math.imul(k,0x9e3779b1))>>>0};
@@ -210,8 +217,9 @@ export function preview(c) {
       paths.set(g.path,row); w.preview.push(row);
     }
     if (!row.enemies.includes(g.enemy)) row.enemies.push(g.enemy);
-    // 3.3.0 손님: the squad's species and how many of them come down this road, set only on the road that has them.
-    if (g.visitor) (row.squads??=[]).push({enemy:g.enemy,count:g.count});
+    // 3.3.0 손님: the squad's species and how many of them come down this road, set only on the road that has them. 3.5.0 오소리: and where a
+    // badger squad will dig (guests.digSpot {d,x,z}, on the board of the wave: the 삽 pin of the field, the minimap and the forecast).
+    if (g.visitor) (row.squads??=[]).push({enemy:g.enemy,count:g.count,...(g.enemy==='badger' && {dig:digSpot(boardAt(c,forestWave(w.next)),g.path)})});
     if (g.escort) (row.escorts??=[]).push({enemy:g.enemy,count:groupCount(c,g,w.nextMod,c.s.chapter,w.nextSurge),...(g.guard && {guard:true})});
     // v3.1.6 갑옷 변종: how many of each species wear armour on this road ("갑옷 6" in the forecast), set only when there are some.
     // A crowned champion is never plated, so its slot does not count.
@@ -326,14 +334,16 @@ export function finishIntro(c) {
 // 3.3.0 the visitor squad (sim/visitors.js) joins here: a wave's own groups come back with their share of the squad's health given up (hpScale) and the squad
 // as the last group, and its bodies are the schedule's last slots (origin 'visitor'). `groups` comes back too (the live wave, the forecast and the damage
 // price all read the groups the schedule was made from: slot.g is an index into it). Only the wave's own authored list is dressed: a caller that hands in
-// groups of its own (a test's, the endless forest's) gets its schedule as it was.
+// groups of its own (a test's, a copy) gets its schedule as it was. 3.5.0: an endless forest wave's own list (waveSpec from wave 25) is dressed too.
 const WAVES_OF=c=>c.data.WAVES;
 export function scheduledGroups(c,authored,local,mod,lane,plan) {
   const s=c.s, index=firstGlobal(c)+local;
   // 3.3.0 the wave as played (길 섞기 may have moved its roads: waveSpec is cached per wave, so its groups keep their identity) or as authored.
   const own=s.mode==='endless' ? null : c.data.WAVES?.[s.chapter-1]?.[local];
   const played=own && c.data.WAVES===WAVES_OF(c) ? waveSpec(c,index) : null;
-  const spec=played?.groups===authored ? played : own?.groups===authored ? own : null;
+  // 3.5.0: and an endless forest wave from FOREST.from on, by its mark (endlessSpec).
+  const forest=s.mode==='endless' ? FOREST_SPECS.get(authored) : null;
+  const spec=forest?.index===index ? forest.spec : played?.groups===authored ? played : own?.groups===authored ? own : null;
   const {groups,visit}=spec ? playGroups(c,index,spec,mod,lane) : {groups:authored,visit:null};
   // v2.1 tempo: the whole schedule (group delays and gaps) plays `tempo` times as long (< 1: brisker waves).
   const tempo=c.data.TUNING.tempo?.[s.chapter-1] ?? 1;

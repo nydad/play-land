@@ -1,6 +1,7 @@
 // 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the rules of the guests that live in the body's hits (sim/guests.js soak and grow,
-// sim/enemies.js splitWorm, combat.hit, economy.js): the 쇠똥구리's snowball and the 지렁이's split, and what the damage forecast makes of them. The visitor
-// engine (squads, debuts, weights), the 고라니 and the 청개구리 are tested in tests/visitors.test.mjs.
+// sim/enemies.js splitWorm, combat.hit, economy.js): the 쇠똥구리's snowball and the 지렁이's split, the 오소리's dig and breakout (guestMove, digSpot,
+// economy.leaks), and what the damage forecast makes of them. The visitor engine (squads, debuts, weights, the endless forest's roll), the 고라니 and the
+// 청개구리 are tested in tests/visitors.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/index.js';
@@ -9,9 +10,13 @@ import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
-import { DT, LOGROLL, WAVE } from '../src/data/constants.js';
+import { DT, HERO, LOGROLL, THREAT, WAVE } from '../src/data/constants.js';
+import { LATE } from '../src/data/late.js';
 import { TOWER_ORDER } from '../src/data/towers.js';
-import { initWorld } from '../src/sim/world.js';
+import { initWorld, routes } from '../src/sim/world.js';
+import { digSpot } from '../src/sim/guests.js';
+import { omenFx } from '../src/sim/omen.js';
+import { checkDigSpots } from '../tools/validate-data.mjs';
 import { spawn, moveEnemies, addSlow, enemyHp } from '../src/sim/enemies.js';
 import { hit, payload, areaHit, poison, frostResist } from '../src/sim/combat.js';
 import { baseBounty, deaths, leaks } from '../src/sim/economy.js';
@@ -392,6 +397,126 @@ test('the pieces take the wave\'s acorn factor; four quarters pay one worm\'s ac
   assert.ok(near(bite(true), full / 4), 'a quarter bites a quarter');
 });
 
+// ---- 오소리 ----
+const DIG = ENEMIES.badger.ability;
+const open = (c, spot) => [...c.plotById.values()].some(p => p.open && (p.x - spot.x) ** 2 + (p.z - spot.z) ** 2 <= DIG.cover ** 2);
+// The arena's sites, as a stage-`chapter` board has them open (the arena makes none; digSpot looks for one by the spot).
+function sites(c) {
+  for (const p of MAP.plots) c.plotById.set(p.id, { id: p.id, x: p.x, z: p.z, open: p.chapter <= c.s.chapter });
+  return c;
+}
+// A badger of stage 16 on road N of wave `wave`, with the hero far from its road (the hero beside it pauses the dig).
+function badger(c, d = 0, wave = 1) {
+  sites(c); c.s.hero.x = 60; c.s.hero.z = 60;
+  if (!c.waveById.has(wave)) c.waveById.set(wave, { alive: 0, mod: null });
+  const e = spawn(c, 'badger', 'N', wave, false, d);
+  return [e, c.mob.get(e)];
+}
+// Ticks until `done()`, at most `limit` s; how many it took.
+function until(c, done, limit = 120) {
+  for (let n = 1; n <= Math.round(limit / DT); n++) { tick(c); if (done()) return n; }
+  assert.fail('not within ' + limit + ' s');
+}
+
+test('an 오소리 digs 8 m before its road\'s branch meets another open road, at most 60% of a lone road and never under 5 m, by an open site', () => {
+  const c = sites(arena(16)), spot = id => digSpot(c, id);
+  // The story's four roads (their branches end at N 24.5, E 15, W 56 and S 39.5 m). The design table read S 28.5 m by another measure of its trunk;
+  // the rule's own spot is 39.5 - 8 = 31.5 m, with C2 3.7 m away (N: W2 4.8 m, E: C3 4.4 m, W: F1 6.7 m, the tightest).
+  assert.deepEqual(['N', 'E', 'W', 'S'].map(id => Math.round(spot(id).d * 100) / 100), [16.5, 7, 48, 31.5]);
+  for (const id of ['N', 'E', 'W', 'S']) {
+    const at = spot(id), q = c.paths.get(id);
+    assert.ok(open(c, at), id + ' has a site within ' + DIG.cover + ' m');
+    assert.ok(at.d >= DIG.min && at.d < q.length, id);
+  }
+  // A lone road: 60% of it.
+  c.s.openPaths = ['S'];
+  assert.ok(Math.abs(spot('S').d - DIG.share * c.paths.get('S').length) < 1e-9);
+  // A short road: never under `min` m from the burrow, and with no site near it the spot is the rule's own.
+  const short = routes({ paths: [{ id: 'R', chapter: 1, air: false, points: [[0, 0], [6, 0]] }] });
+  assert.deepEqual(digSpot({ paths: short, s: { openPaths: ['R'] }, plotById: new Map() }, 'R'), { d: DIG.min, x: DIG.min, z: 0 });
+  // No site near the rule's spot: it moves back up the road to the first metre that has one.
+  const far = routes({ paths: [{ id: 'R', chapter: 1, air: false, points: [[0, 0], [100, 0]] }] });
+  const plots = new Map([['A', { x: 20, z: 7, open: true }], ['B', { x: 58, z: 9, open: true }], ['C', { x: 60, z: 2, open: false }]]);
+  assert.equal(digSpot({ paths: far, s: { openPaths: ['R'] }, plotById: plots }, 'R').d, 22, 'the first metre within 7.5 m of A (B stands 9 m off the road, C is shut)');
+  // The validator holds every story stage the badger may come in (the forest's layouts: tests/endless-forest.test.mjs), and catches a bare board.
+  assert.deepEqual(checkDigSpots(), []);
+  assert.ok(checkDigSpots({ ...MAP, plots: [] }).length >= 4);
+});
+
+test('an 오소리 walks to its dig spot and stops there, digs 8 s, then breaks out under the barn: one leak of 4 by the stage\'s bite rules, no rush', () => {
+  const c = arena(16), [e, m] = badger(c, 0, THREAT.rushFrom), route = c.paths.get('N');
+  const walked = until(c, () => e.digging);
+  assert.equal(e.d, m.digAt);
+  assert.ok(Math.abs(walked * DT - m.digAt / ENEMIES.badger.speed) < 0.2, 'walked ' + (walked * DT).toFixed(2) + ' s');
+  assert.deepEqual(of(c, 'digStart').map(x => [x.id, x.pathId]), [[e.id, 'N']]);
+  assert.deepEqual(c.events.filter(x => x.type === 'status' && x.status === 'dig').map(x => x.on), [true]);
+  assert.deepEqual(of(c, 'guestRule').map(x => x.enemy), ['badger']);
+  // It stands, its dig line filling (e.dig) on its own clock.
+  const x = e.x, z = e.z;
+  walk(c, 4 - DT);
+  assert.ok(Math.abs(e.dig - 0.5) < 1e-6 && e.x === x && e.z === z && e.digging && !e.breach, 'half dug: ' + e.dig);
+  const rest = until(c, () => e.breach);
+  assert.equal(rest, 240, 'the 480th tick of digging breaks out');
+  assert.equal(e.dig, 1);
+  assert.equal(e.d, route.length);
+  assert.deepEqual(of(c, 'breach').map(x => x.id), [e.id]);
+  assert.deepEqual(c.events.filter(x => x.type === 'status' && x.status === 'dig').map(x => x.on), [true, false]);
+  assert.equal(of(c, 'digStart').length, 1);
+  assert.deepEqual(of(c, 'rush').concat(of(c, 'rushWarn')), [], 'it never ran the trunk');
+  // The bite: `breach` (not the walk-in bite) by the late stages' animal bite and the wave's omen; one leak, flagged, and the badger is gone.
+  const before = c.s.barn.hp;
+  leaks(c); leaks(c);
+  const bite = DIG.breach * LATE.bite.animal * (omenFx(c, e.wave)?.bite ?? 1);
+  assert.ok(near(before - c.s.barn.hp, bite), 'bit ' + (before - c.s.barn.hp));
+  assert.deepEqual(of(c, 'leak').map(x => [x.id, x.enemy, x.breach, near(x.bite, bite)]), [[e.id, 'badger', true, true]]);
+  assert.ok(!c.s.enemies.includes(e));
+  // An ordinary leak carries no flag (a badger that walked in would bite its own 1.5).
+  const k = arena(16), [w] = badger(k, 10);
+  w.d = k.paths.get('N').length;
+  leaks(k);
+  assert.ok(near(of(k, 'leak')[0].bite, ENEMIES.badger.bite * LATE.bite.animal * (omenFx(k, 1)?.bite ?? 1)) && !('breach' in of(k, 'leak')[0]));
+});
+
+test('a freeze, a stun or the hero beside it pauses an 오소리\'s dig; a knockback sends it walking back, and it resumes with its clock kept', () => {
+  const c = sites(arena(16)), [e, m] = badger(c, digSpot(c, 'N').d);
+  walk(c, 1);
+  assert.ok(e.digging && near(e.dig, 1 / DIG.digTime), 'digging from its first tick there');
+  const held = (what, seconds = 1) => { const was = m.digT; what(); walk(c, seconds); return m.digT - was; };
+  assert.equal(held(() => { e.frozen = 1; }), 0, 'frozen');
+  assert.equal(held(() => { e.stunned = 1; }), 0, 'stunned');
+  assert.equal(held(() => { c.s.hero.x = e.x; c.s.hero.z = e.z + HERO.wakeR - 0.05; }), 0, 'the hero beside it');
+  assert.ok(near(held(() => { c.s.hero.z = e.z + HERO.wakeR + 0.3; }), 1, 1e-6), 'the hero a step away');
+  assert.ok(e.digging);
+  // Thrown back 2 m it walks back, its two seconds of digging kept, and digs the six left.
+  c.s.hero.x = 60;
+  tower(c, 'cannon');
+  hit(c, e, { ...payload(c, c.s.towers[0].id, 'cannon', null, 0, 'blast', false, 'tower'), knock: 2 }, e.x, e.z - 1);
+  assert.ok(e.d < m.digAt - 1.9);
+  tick(c);
+  assert.ok(!e.digging && near(m.digT, 2, 1e-6) && near(e.dig, 2 / DIG.digTime, 1e-6));
+  until(c, () => e.digging);
+  assert.equal(e.d, m.digAt);
+  assert.equal(until(c, () => e.breach), 359, 'six seconds more');
+  assert.deepEqual(c.events.filter(x => x.type === 'status' && x.status === 'dig').map(x => x.on), [true, false, true, false]);
+  assert.equal(of(c, 'digStart').length, 2, 'it sets to work again');
+  assert.equal(of(c, 'guestRule').length, 1, 'the rule is told once');
+});
+
+test('an 오소리 killed while it digs pays its bounty and xp like any animal, and bites nothing', () => {
+  const c = sites(arena(16)), [e] = badger(c, digSpot(c, 'N').d);
+  walk(c, 3);
+  assert.ok(e.digging);
+  heroHit(c, e, e.maxHp * 2);
+  deaths(c);
+  const before = c.s.barn.hp;
+  leaks(c);
+  const value = of(c, 'kill').reduce((n, x) => n + x.value, 0) + (c.coinCarry.badger ?? 0);
+  assert.ok(near(value, baseBounty(arena(16), 'badger', 1, false, 1)), value + '');
+  assert.equal(c.s.hero.xp, ENEMIES.badger.xp);
+  assert.equal(c.s.barn.hp, before);
+  assert.deepEqual(of(c, 'breach'), []);
+});
+
 // ---- the damage forecast ----
 // A one-road board whose wave is a file of `enemy` (tests/visitors.test.mjs guestCards): what a card of `family` at site P1 is worth with its Lv1 model's
 // numbers changed by `over` (no crits).
@@ -430,4 +555,34 @@ test('the damage forecast prices a hit that would cut a worm at a seventh of the
   const shell = price('cannon', { dmg: 0.24 * hp }), bigShell = price('cannon', { dmg: 2 * hp });
   assert.ok(close(bigShell / shell, 1 / 3 / 0.24), 'a cannon: ' + (bigShell / shell).toFixed(3));
   assert.ok(bigShell > big, 'the cannon beats the one-shot sling here');
+});
+
+// A one-road board of 95 m with a squad of six 오소리 a second apart: the rule's spot is 57 m (60% of the lone road), with site P1 4 m beside it and
+// site P2 at the trunk, 90 m down the road.
+function digCards() {
+  const data = structuredClone(forest);
+  data.MAP.paths = [{ id: 'N', chapter: 1, air: false, points: [[-40, -12], [55, -12]] }];
+  data.MAP.plots = [{ id: 'P1', chapter: 1, x: 17, z: -8, pad: [17, -5.8] }, { id: 'P2', chapter: 1, x: 50, z: -8, pad: [50, -5.8] }];
+  Object.assign(data.CHAPTERS[0], { newPaths: ['N'], unlock: TOWER_ORDER, countdown: 1000 });
+  data.WAVES = [[{ groups: [{ enemy: 'badger', count: 6, interval: 1, delay: 0, path: 'N', elite: false }] }]];
+  let c = null;
+  createSim({ data, seed: 3, practice: true }, ctx => { c = ctx; });
+  let n = 0;
+  return { c, price: (plot, family, over) => expectedDps(c, c.plotById.get(plot), family, { ...model(c, family, 1, null, 0, 1), crit: 0, ...over }, 'probe' + n++) };
+}
+
+test('the damage forecast meets an 오소리 at its dig spot for its 8 s of digging, and never at the trunk past it', () => {
+  const { c, price } = digCards(), spot = digSpot(c, 'N');
+  assert.equal(spot.d, 57);
+  // The trunk: nothing to shoot (the badgers break out under the barn).
+  for (const family of ['sling', 'cannon', 'hive']) assert.equal(price('P2', family), 0, family + ' at the trunk');
+  assert.ok(price('P1', 'sling') > 0);
+  // The file stops at the spot and is gone from the road 8 s after it gets there.
+  const [file] = c.damageForecast.groups;
+  assert.equal(file.digAt, spot.d);
+  assert.ok(near(file.breachAt - file.digAt / file.speed, DIG.digTime));
+  // So the squad stands together there: a shell lands on all of them, a single shot on one (the same rate and damage).
+  const cannon = model(c, 'cannon', 1, null, 0, 1), even = { dmg: 1, rate: cannon.rate };
+  const ratio = price('P1', 'cannon', even) / price('P1', 'sling', { ...even, shots: 1 });
+  assert.ok(ratio > 3, 'the shell meets ' + ratio.toFixed(2) + ' of them');
 });

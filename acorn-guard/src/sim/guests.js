@@ -1,6 +1,6 @@
 import { ENEMIES, GUESTS } from '../data/enemies.js';
 import { TOWERS } from '../data/towers.js';
-import { DT } from '../data/constants.js';
+import { DT, HERO } from '../data/constants.js';
 import { dec, dist2, mergeAt, sampleRoute } from './world.js';
 
 // 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the rules of the five guests (data/enemies.js rows, data/visitors.js squads) in one
@@ -54,13 +54,37 @@ export function grow(e, m, a, moved) {
 // Called by moveEnemies for a guest once its slows are rebuilt for the tick (e.slow), before it moves: the factor on its pace.
 //   고라니: held (any slow, a freeze, a stun) it is winded, and stays winded `winded` s after it is let go; e.winded is what guardMul reads, and a
 //   'winded' status event says each change (the view's pose). Its pace is its own.
-//   오소리: its dig clock comes with its own step (m.digAt is set at spawn already).
+//   오소리: it walks to its dig spot (m.digAt, digSpot at spawn; moveEnemies holds it there) and stands digging `digTime` s of its own clock
+//   (m.digT). A freeze or a stun pauses the clock, and so does the hero standing within HERO.wakeR of it; a knockback sends it walking back, its
+//   clock kept (the dig is never undone). Done, it breaks out under the barn: e.breach, and its road's end this tick, so economy.leaks bites
+//   `breach` once and takes it off the field. A 'dig' status event says each start and stop (the view's pose and dig line), 'digStart' each time
+//   it sets to work at its spot and 'breach' the breakout (the view's dirt at the door; the bite is the leak event's).
 export function guestMove(c, e, m, a, route) {
   if (e.winded !== undefined) {
     const held = e.slow > 0 || e.frozen > 0 || e.stunned > 0;
     m.winded = held ? a.winded : dec(m.winded, DT);
     const open = held || m.winded > 0;
     if (open !== e.winded) { e.winded = open; c.events.push({ type: 'status', id: e.id, status: 'winded', on: open }); }
+  } else if (m.digAt && !e.breach) {
+    if (e.d < m.digAt - 1e-6) {
+      if (e.digging) { e.digging = false; c.events.push({ type: 'status', id: e.id, status: 'dig', on: false }); }
+      return 1;
+    }
+    if (!e.digging) {
+      e.digging = true;
+      c.events.push({ type: 'status', id: e.id, status: 'dig', on: true });
+      c.emit('digStart', { id: e.id, x: e.x, z: e.z, pathId: e.pathId });
+      tell(c, 'badger');
+    }
+    const h = c.s.hero, paused = e.frozen > 0 || e.stunned > 0 || dist2(h, e) <= HERO.wakeR * HERO.wakeR;
+    if (!paused) m.digT += DT;
+    e.dig = Math.min(1, m.digT / a.digTime);
+    if (m.digT >= a.digTime - 1e-9) {
+      e.breach = true; e.digging = false; e.dig = 1; e.d = route.length;
+      c.events.push({ type: 'status', id: e.id, status: 'dig', on: false });
+      c.emit('breach', { id: e.id, x: e.x, z: e.z, pathId: e.pathId });
+    }
+    return 0;
   }
   return 1;
 }

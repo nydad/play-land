@@ -145,8 +145,9 @@ export function leaks(c) {
       removeEnemy(c,e);
       // v3.1.7 a look-alike has no bite: it reaches the door and is gone.
       if (e.decoy) { c.emit('decoyGone',{id:e.id,x:e.x,z:e.z}); continue; }
-      // Crowned elites bite harder.
-      const baseBite=c.data.CHAPTERS?.[s.chapter-1]?.barnBites?.[e.type] ?? ENEMIES[e.type].bite;
+      // Crowned elites bite harder. 3.5.0 오소리: one that dug through (guests.guestMove) breaks out under the barn and bites `breach`, with the
+      // stage's bite rules below on top; its leak says so (`breach`: the view sends no runner across the yard, the UI tells the first one).
+      const baseBite=e.breach ? ENEMIES.badger.ability.breach : c.data.CHAPTERS?.[s.chapter-1]?.barnBites?.[e.type] ?? ENEMIES[e.type].bite;
       // v3.1.8 굶주림: a leaking animal (not a leader) bites the stage's omen times as hard.
       // v3.1.9 the late stages' bites (late.js LATE.bite): what a leaked animal and a leaked leader cost there.
       const winter=s.mode==='story' && isLate(s.chapter) ? (e.boss ? LATE.bite.leader[e.type] ?? 1 : LATE.bite.animal) : 1;
@@ -158,7 +159,7 @@ export function leaks(c) {
         s.barn.hp=Math.max(0,before-bite); s.barn.hitT=0;
         // A flying leak points the next hints at the sky lane it came down (v2, not persisted).
         if (e.flying && !e.boss) c.airLeak={t:s.t,path:e.pathId};
-        c.emit('leak',{id:e.id,enemy:e.type,bite,hp:s.barn.hp});
+        c.emit('leak',{id:e.id,enemy:e.type,bite,hp:s.barn.hp,...(e.breach && { breach:true })});
         if (before>=WAVE.barnLow && s.barn.hp<WAVE.barnLow) c.emit('barnLow',{hp:s.barn.hp});
       }
       if (e.boss) {

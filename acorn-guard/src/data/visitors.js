@@ -41,3 +41,5 @@ export const isVisitor = type => Object.hasOwn(VISITORS.species, type);
 // The visitor species that may come in stage `stage`, in debut order, and the one that debuts in it (or null).
 export const visitorsIn = stage => Object.keys(VISITORS.species).filter(id => VISITORS.species[id].from <= stage);
 export const debutIn = stage => Object.keys(VISITORS.species).find(id => VISITORS.species[id].from === stage) ?? null;
+// 3.5.0: the visitor species that may come in endless forest wave `k` (sim/forest.js forestWave), in debut order: each from its `endless` wave.
+export const visitorsInForest = k => Object.keys(VISITORS.species).filter(id => VISITORS.species[id].endless <= k);

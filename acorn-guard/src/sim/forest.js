@@ -45,6 +45,14 @@ export function applyForest(c, k) {
   c.forestK = k;
   return changed;
 }
+// 3.5.0 오소리 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the board of endless wave k as sim/guests.js digSpot reads it (paths, s.openPaths,
+// plotById), without showing it: the roads and sites applyForest would open. The forecast of a wave that changes the forest (it is made before the
+// change) pins a badger squad's dig spot where the badger will dig. The board on show when it already is k (or outside the growing forest).
+export function boardAt(c, k) {
+  if (!growing(c) || c.forestK === k) return c;
+  const plots = c.s.plots.map(p => ({ x: p.x, z: p.z, open: plotOpens(p.id) <= k || p.towerId != null }));
+  return { paths: c.paths, s: { openPaths: forestLayout(c.s.run.seed, k).open }, plotById: { values: () => plots } };
+}
 // Show the layout of endless wave k afresh (a new run, a load, a retry): nothing of the board shown before carries over.
 export function resetForest(c, k) {
   c.forestK = null;

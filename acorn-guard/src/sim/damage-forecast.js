@@ -9,6 +9,8 @@ import { towerMemory } from './towers.js';
 import { matchupOf, preyMul } from './roles.js';
 import { dist2, sampleRoute } from './world.js';
 import { firstGlobal, scheduledGroups, waveSpec } from './waves.js';
+import { boardAt, forestWave, growing } from './forest.js';
+import { digSpot } from './guests.js';
 
 // Price a volley at representative moments in the authored traffic. Sampling the same clock on
 // every road lets simultaneous files meet on the trunk. No simulation steps, RNG or live enemies.
@@ -24,6 +26,9 @@ function traffic(c,index,mod,surge,champions) {
   // v3.2.0: a leader walks at its pace (leaderPace, the lifts and LEADER_PACE) and, while it lives, its wave's animals at ROAR.mult. The price assumes the leader
   // lives through the wave: a volley that kills it early finds the animals slower than priced, never faster. The last stand is not priced (it needs the health).
   const roar=groups.some(g=>ENEMIES[g.enemy].boss) ? ROAR.mult : 1;
+  // 3.5.0 오소리: a badger file stops at its road's dig spot (guests.digSpot, on the board of the wave priced) and stands there `digTime` s, then
+  // breaks out under the barn: digAt is the spot (Infinity for every other file) and breachAt the age at which it is gone from the road.
+  const board=growing(c) ? boardAt(c,forestWave(index)) : c;
   const files=groups.map(g=>{
     const a=ENEMIES[g.enemy], route=c.paths.get(g.path), tier=TIERS[tierOf(g.enemy,stage)];
     // The armour of one body of this file, with its omen armour (a leader has none): `armor0` as it is, `armor1` in its plated variant.
@@ -31,8 +36,10 @@ function traffic(c,index,mod,surge,champions) {
     // A hare's leaps and pauses average to about 1.2 times its pace (ENEMIES.hare.ability); the other animals walk at theirs.
     const hop=a.ability.leap ? (a.ability.air*a.ability.leap+(a.ability.interval-a.ability.air)*a.ability.rest)/a.ability.interval : 1;
     const speed=a.speed*hop*tier.speed*(tuning.speedMul?.[stage-1]??WAVE.speedMul)*DIFFICULTY[c.s.difficulty].speed;
+    const pace=a.boss?speed*leaderPace(c,g.enemy,index):Math.min(THREAT.maxSpeed,speed*(mod==='rush'?THREAT.modRushSpeed:1)*gale*roar);
+    const digAt=g.enemy==='badger' ? digSpot(board,g.path).d : Infinity;
     return {type:g.enemy,route,animal:a,flying:a.traits.includes('flying'),shadow:tier.trait==='shadow',
-      slots:[],speed:a.boss?speed*leaderPace(c,g.enemy,index):Math.min(THREAT.maxSpeed,speed*(mod==='rush'?THREAT.modRushSpeed:1)*gale*roar),
+      slots:[],speed:pace,digAt,breachAt:digAt<Infinity ? digAt/pace+a.ability.digTime : Infinity,
       armor0:wear(a.armor),armor1:wear(a.armor+PLATED.armor),
       hp:enemyHp(c,g.enemy,g.path,index,false,mod,g.hpScale),eliteHp:enemyHp(c,g.enemy,g.path,index,true,mod,g.hpScale)};
   });
@@ -82,7 +89,10 @@ function passing(plot,reach,group) {
     const lo=Math.max(0,along-half), hi=Math.min(s.end-s.start,along+half);
     if (hi>=lo) { enter=Math.min(enter,s.start+lo); exit=Math.max(exit,s.start+hi); }
   }
-  return exit>enter ? {...group,enter:enter/speed,exit:exit/speed} : null;
+  if (!(exit>enter) || enter>group.digAt) return null;
+  // 3.5.0 오소리: a plot that reaches its dig spot meets it there until it breaks out (`digTime` s more); one that reaches the road only past the
+  // spot never meets it (above).
+  return {...group,enter:enter/speed,exit:exit<group.digAt ? exit/speed : group.breachAt};
 }
 // 3.5.0 (sim/guests.js): does this model hold a 고라니 (a slow, a wetting pulse, a toss or a coil's stun, a freeze)?
 const holds=b=>!!(b.slow || b.wet || b.stun || b.freezeEvery);
@@ -95,9 +105,9 @@ function bodiesAt(c,files,t,plot,b,mode,secondaryReach,family) {
   for (const g of files) {
     for (const slot of g.slots) {
       const age=t-slot.at;
-      if (age>g.exit) continue;
+      if (age>g.exit || age>g.breachAt) continue;
       if (age<g.enter || bodies.length>=WAVE.fieldLimit) break;
-      const elite=slot.elite, d=age*g.speed;
+      const elite=slot.elite, d=Math.min(age*g.speed,g.digAt);
       const e=sampleRoute(g.route,d,{});
       const distance=Math.sqrt(dist2(plot,e)), size=g.animal.size*(elite?WAVE.eliteSize:1);
       if (distance>secondaryReach+size) continue;
@@ -167,7 +177,7 @@ function volley(c,plot,family,b,bodies) {
     const flight=first.distance/FLIGHT.speed[b.id==='mortar'?'mortar':'chestnut'];
     for (const e of bodies) if (!e.flying) {
       // Ballistic shells land where the front animal stood at launch.
-      const at=sampleRoute(e.group.route,Math.min(e.group.route.length,e.group.route.length-e.left+flight*e.speed),{});
+      const at=sampleRoute(e.group.route,Math.min(e.group.route.length,e.group.digAt,e.group.route.length-e.left+flight*e.speed),{});
       const offset=Math.sqrt(dist2(at,first));
       if (offset<=b.splash+e.size) deal(e,b.dmg);
       if (b.burst && e.hp>0) {

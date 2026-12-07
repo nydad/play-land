@@ -2,9 +2,11 @@
 // after a wave's own groups. The squads are derived from (the run's seed, the wave's index, a salt) and the wave's data: the forecast, the live wave, a retry
 // and a reload agree, the wave's health budget holds, and the authored groups (a saved crown plan names them by index) never move.
 // 3.5.0 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): five more guests whose rules live in sim/guests.js: 쇠똥구리 (7), 지렁이 (13), 고라니 (15),
-// 오소리 (16), 청개구리 (17). The 고라니 and the 청개구리 are tested here; the others come with their own rules.
+// 오소리 (16), 청개구리 (17). The 고라니 and the 청개구리 are tested here; the others come with their own rules (tests/guests.test.mjs). The endless
+// forest brings the eight from its wave 25 on (sim/visitors.js visitOf); waves 1-24 keep their golden (tests/endless-forest.test.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createSim } from '../src/sim/index.js';
 import { MAP } from '../src/data/map.js';
 import { WAVES } from '../src/data/waves.js';
@@ -13,7 +15,8 @@ import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES, GUESTS, PLATED, flies, tierOf } from '../src/data/enemies.js';
 import { VISITORS, VISIT_SALT, debutIn } from '../src/data/visitors.js';
 import { OMEN_FX, DUSK } from '../src/data/omens.js';
-import { DT, FLIGHT } from '../src/data/constants.js';
+import { DT, ENDLESS, FLIGHT } from '../src/data/constants.js';
+import { FOREST, changesAt, forestLayout } from '../src/data/endless-forest.js';
 import { ENEMY_INTRO, ENEMY_COUNTERS, VISITOR_HINTS, GUEST_RULES } from '../src/data/text.js';
 import { initWorld } from '../src/sim/world.js';
 import { spawn, moveEnemies, addSlow, enemyHp } from '../src/sim/enemies.js';
@@ -23,6 +26,7 @@ import { muskRate } from '../src/sim/musk.js';
 import { refresh } from '../src/sim/perks.js';
 import { auras, towerMemory } from '../src/sim/towers.js';
 import { visitOf } from '../src/sim/visitors.js';
+import { boardAt, resetForest } from '../src/sim/forest.js';
 import { firstGlobal, preview, scheduledGroups, waveCount, waveSpec } from '../src/sim/waves.js';
 import { practiceSim } from '../src/game/practice.js';
 import { checkVisitors, checkGuestText, checkDigSpots } from '../tools/validate-data.mjs';
@@ -130,11 +134,12 @@ test('the animals: the hare is fast and slight, the skunk medium, the bat a smal
 
 // ---- the squads: derived, deterministic, appended ----
 
-test('no squad before stage 6, in the endless forest or in a stage\'s first wave; the debut stages always bring the newcomer once', () => {
+test('no squad before stage 6, in an endless run off the forest\'s board or in a stage\'s first wave; the debut stages always bring the newcomer once', () => {
   for (let stage = 1; stage < VISITORS.first; stage++) {
     const c = late(stage, 5);
     assert.ok(locals(c).every(({ index, wave }) => visitOf(c, index, wave) === null), 'stage ' + stage);
   }
+  // An endless run on the story's board (a test's map) is 3.3.0's, squads and all: the forest's own waves are tested below.
   const endless = late(8, 3); endless.s.mode = 'endless';
   assert.equal(visitOf(endless, 70, { groups: [] }), null);
   for (const stage of DEBUTS) {
@@ -273,7 +278,8 @@ test('a saved crown plan is untouched: the plan names authored groups, and a squ
 
 test('the forecast says what the wave will play: the squad\'s road, species and count, and its health price', () => {
   let rows = 0;
-  for (const stage of [6, 14, 15, 17, 18]) for (let seed = 1; seed <= 12; seed++) {
+  let digs = 0;
+  for (const stage of [6, 14, 15, 16, 17, 18]) for (let seed = 1; seed <= 12; seed++) {
     const c = late(stage, seed);
     for (const { index, local, wave } of locals(c)) {
       const visit = visitOf(c, index, wave);
@@ -281,7 +287,10 @@ test('the forecast says what the wave will play: the squad\'s road, species and 
       preview(c);
       const squads = c.s.wave.preview.flatMap(r => (r.squads ?? []).map(q => ({ ...q, path: r.pathId })));
       if (!visit) { assert.deepEqual(squads, [], 'nothing announced'); continue; }
-      assert.deepEqual(squads, [{ enemy: visit.enemy, count: visit.count, path: visit.path }]);
+      // 3.5.0 오소리: a badger squad's row pins where it will dig (guests.digSpot), the spot every badger of it stops at.
+      const dig = visit.enemy === 'badger' ? { dig: digSpot(c, visit.path) } : {};
+      if (dig.dig) digs++;
+      assert.deepEqual(squads, [{ enemy: visit.enemy, count: visit.count, ...dig, path: visit.path }]);
       const row = c.s.wave.preview.find(r => r.pathId === visit.path);
       assert.ok(row.enemies.includes(visit.enemy), 'the face is on the road\'s row');
       if (visit.enemy === 'hare') assert.ok(row.threats.includes('fast')); else if (visit.enemy === 'bat') assert.ok(row.threats.includes('flying'));
@@ -294,6 +303,7 @@ test('the forecast says what the wave will play: the squad\'s road, species and 
     }
   }
   assert.ok(rows > 10);
+  assert.ok(digs > 3, 'badger squads pinned: ' + digs);
 });
 
 test('the briefing of a debut stage lists the newcomer among the animals to answer, and says it comes as a squad', () => {
@@ -359,6 +369,105 @@ test('a live wave spawns exactly what the forecast said, the first sighting is t
   assert.ok(retried, 'the wave started again');
   assert.deepEqual(retried.spawns.slice(0, wave.spawns.length).map(e => e.pathId), wave.spawns.map(e => e.pathId));
   assert.equal(retried.said, wave.said);
+});
+
+// ---- the endless forest (3.5.0) ----
+const OFF = ENDLESS.offset;
+// An endless context on the forest's own board to ask the derived rolls of (they read the seed, the wave and the forest's layout of that wave).
+let forestShared = null;
+function forestRun(seed) {
+  if (!forestShared) createSim({ seed: 1, mode: 'endless', practice: true }, c => { forestShared = c; });
+  forestShared.s.run.seed = seed;
+  return forestShared;
+}
+const fixture = name => JSON.parse(readFileSync(new URL('./_fixtures/endless-330-' + name + '.json', import.meta.url), 'utf8'));
+// The k37 start (a 3.3.0 save) moved on to the start of endless wave k (tests/endless-forest.test.mjs movedTo).
+function movedTo(save, k) {
+  const out = structuredClone(save), cp = out.checkpoints.wave;
+  Object.assign(cp.wave, { latest: OFF + k - 1, latestIndex: k - 2, next: OFF + k });
+  cp.waveStart = { called: false, bonus: 0 }; cp.skippedCountdown = 0;
+  cp.endless = { current: k - 1, wave: k - 1 }; out.run.endlessBest = Math.max(out.run.endlessBest, k - 1);
+  cp.tick += (k - 37) * 3600; cp.t = cp.tick * DT;
+  return out;
+}
+
+test('the endless forest: no squad in waves 1-24, then one in about 35% of its waves, each species from its own wave, the newest weighing three', () => {
+  let eligible = 0, squads = 0;
+  const windows = [[43, 48], [61, 72], [25, 72]].map(([from, to]) => ({ from, to, n: 0, by: {} }));
+  for (let seed = 1; seed <= 150; seed++) {
+    const c = forestRun(seed);
+    for (let k = 1; k <= 72; k++) {
+      const index = OFF + k, wave = waveSpec(c, index), visit = visitOf(c, index, wave);
+      if (k < FOREST.from || wave.crunch) { assert.equal(visit, null, 'seed ' + seed + ' wave ' + k); continue; }
+      eligible++;
+      if (!visit) continue;
+      squads++;
+      const row = VISITORS.species[visit.enemy];
+      assert.ok(row.endless <= k, visit.enemy + ' at wave ' + k);
+      assert.ok(forestLayout(seed, k).open.includes(visit.path) && !c.paths.get(visit.path).air, 'a burrow the wave digs: ' + visit.path);
+      assert.ok(visit.count >= row.size[0] && visit.count <= row.size[1] && visit.keep > 0.5);
+      for (const w of windows) if (k >= w.from && k <= w.to) { w.n++; w.by[visit.enemy] = (w.by[visit.enemy] ?? 0) + 1; }
+    }
+  }
+  assert.ok(Math.abs(squads / eligible - VISITORS.endlessChance) < 0.03, 'a squad in ' + (squads / eligible).toFixed(3) + ' of the waves');
+  // Waves 43-48: the 오소리 is the newest of seven (it weighs 3 of 9); from wave 55 all eight weigh one.
+  const [fresh, settled, all] = windows, share = (w, id) => (w.by[id] ?? 0) / w.n;
+  assert.ok(Math.abs(share(fresh, 'badger') - 3 / 9) < 0.07, 'the badger fresh: ' + share(fresh, 'badger').toFixed(3));
+  assert.ok(Math.abs(share(settled, 'badger') - 1 / 8) < 0.05, 'the badger settled: ' + share(settled, 'badger').toFixed(3));
+  assert.equal(share(fresh, 'treeFrog'), 0, 'the frog waits for wave 49');
+  // Every species unlocked makes up at least 5% of the squads by wave 72.
+  for (const id of Object.keys(VISITORS.species)) assert.ok(share(all, id) >= 0.05, id + ' ' + share(all, id).toFixed(3));
+});
+
+test('an endless squad is drawn from the seed and the wave alone: any board, the forecast, the schedule; a copy of the list is not dressed', () => {
+  let pinned = 0, checked = 0;
+  for (const seed of [8, 9, 12]) for (let k = 25; k <= 72; k++) {
+    const c = forestRun(seed), index = OFF + k, visit = visitOf(c, index);
+    if (!visit) continue;
+    checked++;
+    // The board on show (wave 1's here) does not matter: the roads are the wave's own layout's.
+    resetForest(c, k);
+    assert.deepEqual(visitOf(c, index), visit, 'seed ' + seed + ' wave ' + k + ' on its own board');
+    resetForest(c, 1);
+    const wave = waveSpec(c, index), local = index - firstGlobal(c);
+    const { schedule } = scheduledGroups(c, wave.groups, local, null, null, []);
+    const slots = schedule.filter(s => s.origin === 'visitor');
+    assert.equal(slots.length, visit.count);
+    assert.ok(slots.every(s => s.enemy === visit.enemy && s.path === visit.path && !s.elite));
+    assert.equal(scheduledGroups(c, [...wave.groups], local, null, null, []).schedule.filter(s => s.origin === 'visitor').length, 0, 'a copy is a caller\'s own');
+    // The forecast says it; a badger squad's pin is where it will dig on the wave's board, made before a change and true after it.
+    Object.assign(c.s.wave, { next: index, nextMod: null, nextChampions: [], nextSurge: null });
+    preview(c);
+    const squads = c.s.wave.preview.flatMap(r => (r.squads ?? []).map(q => ({ ...q, path: r.pathId })));
+    const dig = visit.enemy === 'badger' ? digSpot(boardAt(c, k), visit.path) : null;
+    assert.deepEqual(squads, [{ enemy: visit.enemy, count: visit.count, ...(dig && { dig }), path: visit.path }]);
+    if (dig) {
+      resetForest(c, k);
+      assert.deepEqual(digSpot(c, visit.path), dig, 'the board of wave ' + k + ' digs there');
+      resetForest(c, 1);
+      if (changesAt(k)) pinned++;
+    }
+  }
+  assert.ok(checked > 30 && pinned >= 2, checked + ' squads, ' + pinned + ' badger pins at a change');
+});
+
+test('an endless wave spawns the squad its forecast said, and a reload of its checkpoint plays the same squad', () => {
+  const k37 = fixture('k37-start'), seed = k37.run.seed;
+  let k = 38;
+  while (!visitOf(forestRun(seed), OFF + k)) k++;
+  const save = movedTo(k37, k), visit = visitOf(forestRun(seed), OFF + k);
+  const play = () => {
+    const sim = createSim({ save: structuredClone(save), manualUpgrade: true });
+    sim.drainEvents();
+    return waveLog(sim, 240, rows => rows.some(r => r.index === OFF + k && r.spawns.length >= visit.count)).find(r => r.index === OFF + k);
+  };
+  const first = play(), again = play();
+  assert.ok(first, 'wave ' + k + ' started');
+  assert.deepEqual(JSON.parse(first.said), [{ enemy: visit.enemy, count: visit.count, ...(visit.enemy === 'badger' && { dig: JSON.parse(first.said)[0].dig }), path: visit.path }]);
+  assert.equal(first.spawns.length, visit.count, 'forecast equals spawn');
+  assert.ok(first.spawns.every(e => e.enemy === visit.enemy && e.pathId === visit.path && !e.elite));
+  assert.equal(again.said, first.said);
+  assert.deepEqual(again.spawns.map(e => [e.enemy, e.pathId, e.x, e.z]), first.spawns.map(e => [e.enemy, e.pathId, e.x, e.z]));
 });
 
 // ---- the hare ----

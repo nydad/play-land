@@ -463,7 +463,7 @@ export function moveEnemies(c) {
       e.y=up ? height*Math.sin(Math.PI*phase/air) : 0;
       speed*=up ? leap : rest;
     } else if (dusk>1 && a.traits.includes('nocturnal')) speed*=dusk;
-    // 3.5.0 a guest's rule for the tick (sim/guests.js), once its slows are rebuilt above: the 고라니's winded clock.
+    // 3.5.0 a guest's rule for the tick (sim/guests.js), once its slows are rebuilt above: the 고라니's winded clock, the 오소리's dig.
     if (m.guest) speed*=guestMove(c,e,m,a.ability,m.route);
     let boost=m.enrage || m.charge>0 ? a.ability.speedMul : 1;
     const own=boost;
@@ -475,7 +475,8 @@ export function moveEnemies(c) {
     const route=m.route, left=route.length-e.d;
     // Barn rush (from global wave rushFrom): flagged at warnDistance, ×rushSpeed for the last
     // rushDistance meters, once per animal. Bosses keep their pace.
-    if (!e.boss && e.wave>=THREAT.rushFrom) {
+    // 3.5.0: an 오소리 that broke out under the barn (guestMove) is at the door already; it never smells the barn on the way.
+    if (!e.boss && !e.breach && e.wave>=THREAT.rushFrom) {
       if (!e.rushWarn && left<=THREAT.warnDistance+1e-9) { e.rushWarn=true; c.emit('rushWarn',{id:e.id}); }
       if (!e.rush && left<=THREAT.rushDistance+1e-9) { e.rush=true; c.emit('rush',{id:e.id}); }
     }
@@ -491,8 +492,10 @@ export function moveEnemies(c) {
       const held=e.airborne ? 0 : Math.min(STATUS.maxSlow,e.slow), before=e.d;
       e.d=Math.min(route.length,e.d+DT*nominal*(1-held*frostResistOf(trait)*(e.boss ? 1 : thaw)));
       position(e,route,m);
-      // 3.5.0 쇠똥구리: its snowball grows by the metres it walks, while it has one (sim/guests.js grow).
+      // 3.5.0 쇠똥구리: its snowball grows by the metres it walks, while it has one (sim/guests.js grow). 오소리: it walks no further than its dig
+      // spot (guestMove digs there from the next tick).
       if (m.ball>0 && e.d>before) grow(e,m,a.ability,e.d-before);
+      if (m.digAt && !e.breach && e.d>m.digAt) { e.d=m.digAt; position(e,route,m); }
       if (a.ability.amp) weave(e,a.ability);
     }
     if (m.hud) m.hud.road=1-e.d/route.length;

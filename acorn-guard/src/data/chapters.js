@@ -67,7 +67,8 @@ const authored = [
     id: 7, weather: 'snow', name: '눈 덮인 오솔길',
     intro: '밤새 눈이 쌓였어요. 세 대장이 저마다 다른 길로 곳간을 찾아와요.',
     clear: '눈길이 다시 조용해졌어요. 곳간 앞에는 커다란 곰 발자국이 남았어요.',
-    unlock: [], newPaths: [], newEnemies: [],
+    // 3.5.0: the 쇠똥구리 (data/visitors.js) debuts on the snowy path.
+    unlock: [], newPaths: [], newEnemies: [debutIn(7)],
     bosses: ['boar','moleking','crowking'], gift: 580,
   },
   {

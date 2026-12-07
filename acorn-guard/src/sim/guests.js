@@ -1,0 +1,74 @@
+import { ENEMIES, GUESTS } from '../data/enemies.js';
+import { TOWERS } from '../data/towers.js';
+import { DT } from '../data/constants.js';
+import { dec, dist2, mergeAt, sampleRoute } from './world.js';
+
+// 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the rules of the five guests (data/enemies.js rows, data/visitors.js squads) in one
+// place. A leaf module like musk.js, so combat.js and enemies.js can call it without a cycle: it reads the data and world.js only, and pushes its
+// events itself. Everything it keeps lives on the body (the public entity and its private record m, enemies.spawn) or on c.guestTold: nothing is
+// saved, and a checkpoint is a wave start.
+const GUEST = new Set(GUESTS);
+// Does a body of this species carry a guest's rule (m.guest)? Only these five; every hook below asks it first, so the other animals pay nothing.
+export const isGuest = type => GUEST.has(type);
+
+// The share of a hit a guest takes, folded into combat.hit's `affinity` (so a small one prints the grey resisted number, STATUS.resistMark).
+//   고라니: `guard` while it runs free; in full while it is held or winded (e.winded, guestMove).
+//   청개구리: `take` from the family it wears (e.tint, learn), venom and embers of that family too; in full from any other family and from the hero.
+export function guardMul(e, m, p) {
+  if (e.winded !== undefined) return e.winded ? 1 : ENEMIES.waterDeer.ability.guard;
+  if (e.tint !== undefined) return p.owner !== 'hero' && e.tint !== null && p.family === e.tint ? ENEMIES.treeFrog.ability.take : 1;
+  return 1;
+}
+// 청개구리: a hit that landed paints it in its tower's family (called after the hit, so the hit itself was priced by the colour before it). Venom and
+// fire ticks, the hero (boomerang, log, bombardment: family 'hero') and a chain pop (no family) never paint it; a trap paints it 'trap', a scarecrow's
+// rattle 'scarecrow', an awakened ability its tower's family.
+export function learn(c, e, p) {
+  if (p.by === 'dot' || p.by === 'fire' || p.owner === 'hero' || !p.family || !(p.family in TOWERS)) return;
+  if (e.tint !== p.family) { e.tint = p.family; c.emit('tint', { id: e.id, family: p.family }); }
+}
+// 쇠똥구리: the part of a hit of `dmg` its snowball takes (0 once it is gone), and the ball's growth by the metres walked. The snowball itself comes
+// with its own step (the spawn already gives m.ball and e.ball); until then the ball takes nothing and never grows.
+export function soak(c, e, m, p, dmg) { return 0; }
+export function grow(e, m, a, moved) {}
+
+// Called by moveEnemies for a guest once its slows are rebuilt for the tick (e.slow), before it moves: the factor on its pace.
+//   고라니: held (any slow, a freeze, a stun) it is winded, and stays winded `winded` s after it is let go; e.winded is what guardMul reads, and a
+//   'winded' status event says each change (the view's pose). Its pace is its own.
+//   오소리: its dig clock comes with its own step (m.digAt is set at spawn already).
+export function guestMove(c, e, m, a, route) {
+  if (e.winded !== undefined) {
+    const held = e.slow > 0 || e.frozen > 0 || e.stunned > 0;
+    m.winded = held ? a.winded : dec(m.winded, DT);
+    const open = held || m.winded > 0;
+    if (open !== e.winded) { e.winded = open; c.events.push({ type: 'status', id: e.id, status: 'winded', on: open }); }
+  }
+  return 1;
+}
+
+// 오소리: where a badger on road `pathId` stops to dig, { d, x, z }. `before` m before its road's own branch meets another open road (mergeAt), at most
+// `share` of the road and never under `min` m from the burrow; then moved back up the road a metre at a time until an open site stands within `cover`
+// m of it (fairness on any board: the endless forest's burrows move). A branch so short that the spot sits at `min` with no site near (the forest's
+// Nx: 11 m to its merge, the first site in reach at 8.5 m) looks on down its own branch instead, up to the merge. One function for the spawn, the
+// forecast, the preview pin and the validator (tools/validate-data.mjs checkDigSpots, checkEndlessForest).
+export function digSpot(c, pathId) {
+  const a = ENEMIES.badger.ability, route = c.paths.get(pathId), merge = mergeAt(c.paths, pathId, c.s.openPaths);
+  const d = Math.max(a.min, Math.min(merge - a.before, a.share * route.length)), q = {};
+  const near = k => {
+    sampleRoute(route, k, q);
+    for (const p of c.plotById.values()) if (p.open && dist2(p, q) <= a.cover * a.cover) return true;
+    return false;
+  };
+  for (let k = d; k >= a.min; k -= 1) if (near(k)) return { d: k, x: q.x, z: q.z };
+  for (let k = d + 1; k <= merge; k += 1) if (near(k)) return { d: k, x: q.x, z: q.z };
+  sampleRoute(route, d, q);
+  return { d, x: q.x, z: q.z };
+}
+
+// The first time a run meets a guest's rule: a 'guestRule' event (the UI's one-time toast, data/text.js GUEST_RULES), once per species per sim
+// (c.guestTold is never saved: a reload may tell it once more). `extra` rides along (the frog's family).
+export function tell(c, enemy, extra = {}) {
+  const told = c.guestTold ??= new Set();
+  if (told.has(enemy)) return;
+  told.add(enemy);
+  c.emit('guestRule', { enemy, ...extra });
+}

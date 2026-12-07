@@ -102,6 +102,12 @@ export const ENEMY_INTRO = {
   hare: '산토끼 · 길 위를 폴짝폴짝 뛰어와요. 뛰는 동안은 낙엽 덫도 꿀도 닿지 않아요. 새총과 번개 버섯으로 바로 맞혀요.',
   skunk: '스컹크 · 맞으면 냄새 구름을 뿜어요. 구름 안의 초소는 한동안 느리게 쏴요. 멀리서 한 번에 잡거나 대장의 부메랑으로 잡아요.',
   bat: '박쥐 · 떼를 지어 지그재그로 날아와요. 하늘을 맞히는 초소만 닿고, 밤에는 더 빨라요. 민들레 홀씨포가 떼를 한꺼번에 맞혀요.',
+  // 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"; sim/guests.js): each says its rule and the answer that works.
+  dungBeetle: '쇠똥구리 · 눈덩이를 굴려 와요. 굴릴수록 눈덩이가 커지고, 공격은 눈덩이가 먼저 받아요. 굴 가까운 초소로 작을 때 깨요. 대장의 불 통나무에 닿으면 바로 녹아요.',
+  worm: '지렁이 · 센 한 방을 맞으면 둘로 갈라지고, 작아진 지렁이는 한 번 더 갈라져요. 대포·번개 버섯으로 한꺼번에 맞히거나 연발 새총으로 여러 번 맞혀요. 대장의 불 통나무와 도토리 폭격은 그대로 들어가요.',
+  waterDeer: '고라니 · 눈밭을 겅중겅중 달려요. 달리는 동안은 30%만 맞아요. 분수 물결·꿀·덫으로 붙잡으면 다 들어가고, 풀려난 뒤에도 잠깐 헐떡여요.',
+  badger: '오소리 · 길 한가운데 삽 표시에서 멈춰 곳간까지 굴을 파요. 다 파면 곳간을 세게 물어요. 그 자리를 겨누는 초소를 두거나 대장이 곁에 서면 파기를 멈춰요. 얼리거나 기절시켜도 멈춰요.',
+  treeFrog: '청개구리 · 마지막으로 맞힌 초소의 색으로 물들어요. 같은 색 초소의 공격은 35%만 들어가요. 다른 종류 초소가 번갈아 맞히면 다 들어가요. 대장의 부메랑은 늘 다 들어가요.',
   boar: '멧돼지 대장 · 우렁찬 소리로 초소를 놀라게 해요 · 곁으로 가서 깨워요.',
   moleking: '두더지 왕 · 표시된 초소가 흙에 묻혀요. 곁에 서서 파내요.',
   crowking: '까마귀 왕 · 도토리 더미를 낚아채요 · 날아오는 길가의 도토리를 먼저 주워요.',
@@ -128,7 +134,24 @@ export const VISITOR_HINTS = {
   hare: '산토끼 무리 · 뛰는 동안은 덫도 꿀도 안 통해요: 새총·번개 버섯으로 바로 맞혀요',
   skunk: '스컹크 무리 · 맞으면 냄새 구름을 뿜어요: 멀리서 한 번에 잡거나 대장의 부메랑으로',
   bat: '박쥐 떼 · 지그재그로 날아와요: 민들레 홀씨포나 하늘을 맞히는 초소를 길 곁에',
+  // 3.5.0
+  dungBeetle: '쇠똥구리 무리 · 굴릴수록 눈덩이가 커져요: 굴 가까운 초소로 일찍 깨거나 불 통나무로 녹여요',
+  worm: '지렁이 무리 · 센 한 방엔 둘로 갈라져요: 대포·번개 버섯으로 한꺼번에, 연발 새총으로 여러 번',
+  waterDeer: '고라니 무리 · 달릴 땐 30%만 맞아요: 분수·꿀·덫으로 붙잡고 때려요',
+  badger: '오소리 무리 · 삽 표시에서 곳간까지 굴을 파요: 그 자리를 겨누는 초소나 대장이 곁에 서요',
+  treeFrog: '청개구리 무리 · 맞힌 초소 색으로 물들어 그 초소엔 35%만: 다른 종류 초소를 섞어요',
 };
+// 3.5.0 the five guests' one-time rule toasts (sim/guests.js tell: a 'guestRule' event the first time a run meets the rule; the UI shows it like a
+// resist notice), [title, line]. The frog's names the family it took the colour of (the caller hands in TOWERS[family].name). GUEST_BREACH is the
+// badger's first breakout under the barn (a `leak` event with `breach`), with what it bit.
+export const GUEST_RULES = {
+  dungBeetle: ['눈덩이가 깨졌어요!', '쇠똥구리가 비틀거려요 · 굴 가까이에서 깰수록 작아요'],
+  worm: ['지렁이가 둘로 갈라졌어요!', '센 한 방보다 대포·번개 버섯이나 연발 새총이 잘 들어요'],
+  waterDeer: ['고라니는 달릴 때 30%만 맞아요', '분수·꿀·덫으로 붙잡으면 다 들어가요'],
+  badger: ['오소리가 굴을 파요!', '삽 표시 자리를 겨누거나 대장이 곁에 서면 멈춰요'],
+  treeFrog: name => [`청개구리가 ${name} 색으로 물들었어요`, '같은 종류 초소는 35%만 · 다른 종류 초소가 맞히면 다 들어가요'],
+};
+export const GUEST_BREACH = bite => ['오소리가 곳간 밑을 뚫었어요!', '곳간 −' + bite + ' · 다음엔 삽 표시 자리를 막아요'];
 
 // Fourth round: the towers that do work when a tower barely hurts an animal (the resist notice).
 // The first unlocked family is the one the briefing and the notice name (briefing.js matchup), so the order matters. 3.4.0: the
@@ -139,7 +162,11 @@ export const ENEMY_COUNTERS = {
   mole:['trap'], raccoon:['sling'], crow:['sling','hive','mirror','dandelion'], caterpillar:['sling','hive'],
   butterfly:['sling','hive','dandelion'], glider:['sling','hive'], beetle:['hive','shroom','mirror'], hedgehog:['shroom','trap'],
   ladybug:['shroom','sling'], soldierAnt:['hive','cannon','shroom'], toad:['sling'],
-  hare:['sling','shroom'], skunk:['sling','mirror'], bat:['dandelion','sling','hive','mirror'], boar:['sling','scarecrow'], moleking:['trap','scarecrow'],
+  hare:['sling','shroom'], skunk:['sling','mirror'], bat:['dandelion','sling','hive','mirror'],
+  // 3.5.0: the 고라니's fountain first, so the briefing names the answer that holds it (sim/guests.js).
+  dungBeetle:['sling','trap','cannon'], worm:['cannon','shroom','hive','fountain'], waterDeer:['fountain','trap','shroom'],
+  badger:['sling','mirror','cannon'], treeFrog:['shroom','hive','cannon','sling'],
+  boar:['sling','scarecrow'], moleking:['trap','scarecrow'],
   crowking:['sling','hive','dandelion','scarecrow'], kingbeetle:['hive','mirror','scarecrow'], bear:['mirror','sling','scarecrow'],
   antking:['hive','cannon','shroom','scarecrow'], frostfox:['sling','trap','scarecrow'], owl:['sling','hive','mirror','dandelion','scarecrow'],
   hedgeking:['shroom','sling','scarecrow'],

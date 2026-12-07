@@ -17,7 +17,8 @@ import * as copy from '../src/data/text.js';
 import { routes, coversLane, coverage, sharedRun, mergeAt, rankOpening, reachOf, measurePlacement, NOMINAL_REACH, COVERED } from '../src/sim/world.js';
 import { ENDLESS_MAP, LOGICAL, CLEARINGS, GROVES, RESTING, FOREST, forestLayout, changesAt, plotFrom } from '../src/data/endless-forest.js';
 import { MOUTH_CLEAR } from '../src/data/burrow-looks.js';
-import { ENEMIES, TRANSFORMS, tierOf } from '../src/data/enemies.js';
+import { ENEMIES, TRANSFORMS, GUESTS, tierOf } from '../src/data/enemies.js';
+import { digSpot } from '../src/sim/guests.js';
 import { VISITORS } from '../src/data/visitors.js';
 import { FOOTPRINT, FEVER, HERO, WAVE, HIGH_GROUND, ULT, LOGROLL, FIRE, BOOMERANG, RALLY, PERK_RULE, SUPPLY, NOMINAL_ENEMY_RADIUS } from '../src/data/constants.js';
 import { PERK_STATS } from '../src/sim/perks.js';
@@ -720,23 +721,81 @@ export function checkVisitors(visitors = VISITORS, chapters = CHAPTERS, catalog 
   ok(finite(visitors.chance) && visitors.chance>0 && visitors.chance<1,'visitors chance');
   ok(finite(visitors.from) && finite(visitors.to) && visitors.from>=0 && visitors.from<visitors.to && visitors.to<=1,'visitors moment');
   ok(finite(visitors.min) && visitors.min>=3 && finite(visitors.leaderMin) && visitors.leaderMin>=visitors.min,'visitors times');
+  // 3.5.0: a newcomer's weight in the pick for its first stages, and the endless forest's share of waves with a squad.
+  ok(finite(visitors.fresh) && visitors.fresh>=1 && Number.isInteger(visitors.freshStages) && visitors.freshStages>=1,'visitors freshness');
+  ok(finite(visitors.endlessChance) && visitors.endlessChance>0 && visitors.endlessChance<1,'visitors endless chance');
   const debuts=new Set(), hint=text.VISITOR_HINTS ?? {};
   const rules={
     hare:a=>a.interval>a.air && a.air>0 && a.leap>1 && a.rest>0 && a.rest<1 && a.height>0,
     skunk:a=>a.every>0 && a.r>0 && a.time>0 && a.rate>0 && a.rate<1,
     bat:a=>a.amp>0 && a.length>a.amp*2,
+    // 3.5.0 the five guests (sim/guests.js).
+    dungBeetle:a=>a.start>0 && a.grow>0 && a.max>=a.start && a.daze>=0,
+    worm:a=>a.cut>0 && a.cut<1 && Number.isInteger(a.gens) && a.gens>=1 && a.floor>=0 && a.floor<0.5 && a.shrink>0 && a.shrink<=1,
+    waterDeer:a=>a.guard>0 && a.guard<1 && a.winded>0,
+    badger:a=>a.before>0 && a.min>0 && a.share>0 && a.share<1 && a.cover>0 && a.digTime>0 && a.breach>0,
+    treeFrog:a=>a.take>0 && a.take<1,
   };
+  let last=0;
   for (const [id,row] of Object.entries(visitors.species)) {
     const animal=catalog[id];
     ok(animal && !animal.boss && !animal.traits.includes('event') && words(animal.name) && words(animal.desc) && words(animal.counter),'visitor '+id+' is not an animal');
     ok(rules[id]?.(animal?.ability ?? {}),'visitor '+id+' ability');
+    // moveEnemies starts the mole beat for any ability.dig (the 오소리 digs by its own rule, never by that one).
+    ok(!('dig' in (animal?.ability ?? {})),'visitor '+id+' has a mole beat');
     ok(Number.isInteger(row.from) && row.from>=visitors.first && row.from<=STORY_STAGES && !debuts.has(row.from),'visitor '+id+' debut stage');
+    // The pool and the weighted pick read the table in key order: debut order.
+    ok(row.from>last,'visitor '+id+' out of debut order');
+    last=row.from;
     debuts.add(row.from);
+    ok(row.weight===undefined || (finite(row.weight) && row.weight>=1),'visitor '+id+' weight');
+    ok(Number.isInteger(row.endless) && row.endless>=FOREST.from,'visitor '+id+' endless wave');
     ok(Array.isArray(row.size) && row.size.length===2 && Number.isInteger(row.size[0]) && Number.isInteger(row.size[1]) && row.size[0]>=1 && row.size[0]<=row.size[1] && row.size[1]<=30,'visitor '+id+' size');
     ok(finite(row.interval) && row.interval>0 && row.interval<=3,'visitor '+id+' interval');
     chapters.forEach((ch,i)=>ok(ch.newEnemies.includes(id)===(i+1===row.from),'visitor '+id+' is introduced by stage '+(i+1)+' wrongly'));
     ok(tierOf(id,row.from)===0 && tierOf(id,row.from+1)===1,'visitor '+id+' colour ladder');
     ok(words(text.ENEMY_INTRO?.[id]) && text.ENEMY_COUNTERS?.[id]?.length>0 && words(hint[id]),'visitor '+id+' words');
+  }
+  ok(GUESTS.every(id=>Object.hasOwn(visitors.species,id)),'a guest that is no visitor');
+  return errors;
+}
+// 3.5.0 the guests' words (data/text.js): every guest has its one-time rule toast (title and line; the frog's names a family), the badger's breakout
+// its own, and the shares the words name are the data's (고라니 `guard`, 청개구리 `take`).
+export function checkGuestText(text = copy, catalog = ENEMIES) {
+  const errors=[], ok=(cond,note)=>{ if (!cond) errors.push(note); }, rules=text.GUEST_RULES ?? {};
+  const pair=row=>Array.isArray(row) && row.length===2 && row.every(words);
+  for (const id of GUESTS) ok(pair(typeof rules[id]==='function' ? rules[id](TOWERS.sling.name) : rules[id]),'guest '+id+' rule toast');
+  ok(typeof rules.treeFrog==='function' && rules.treeFrog(TOWERS.cannon.name)[0].includes(TOWERS.cannon.name),'the frog toast names the family');
+  const breach=text.GUEST_BREACH?.(5.6);
+  ok(pair(breach) && breach[1].includes('5.6'),'badger breach toast');
+  const share=(id,value,rows)=>{
+    const said=Math.round(value*100)+'%';
+    for (const row of rows) ok(typeof row==='string' && row.includes(said),'guest '+id+' words name '+said);
+  };
+  share('waterDeer',catalog.waterDeer.ability.guard,[catalog.waterDeer.desc,catalog.waterDeer.counter,text.ENEMY_INTRO?.waterDeer,text.VISITOR_HINTS?.waterDeer,rules.waterDeer?.[0]]);
+  share('treeFrog',catalog.treeFrog.ability.take,[catalog.treeFrog.desc,catalog.treeFrog.counter,text.ENEMY_INTRO?.treeFrog,text.VISITOR_HINTS?.treeFrog,rules.treeFrog?.('')[1]]);
+  return errors;
+}
+// 3.5.0 오소리: wherever one may come, the dig spot of every open ground road has an open site within `cover` m (guests.digSpot moves the spot back up
+// the road until one does; this holds that it found one), so a tower can always answer the dig. `c` is what digSpot reads: paths, s.openPaths, plotById.
+function unfairDigs(c,where) {
+  const r=ENEMIES.badger.ability.cover, errors=[];
+  for (const id of c.s.openPaths) {
+    if (c.paths.get(id)?.air) continue;
+    const spot=digSpot(c,id);
+    if (![...c.plotById.values()].some(p=>p.open && (p.x-spot.x)**2+(p.z-spot.z)**2<=r*r))
+      errors.push(where+' road '+id+': no open site within '+r+' m of the dig spot at '+spot.d.toFixed(1)+' m');
+  }
+  return errors;
+}
+// The story stages from the badger's debut: the roads the stages have opened so far and the sites of their chapters.
+export function checkDigSpots(map = MAP, chapters = CHAPTERS, visitors = VISITORS) {
+  const from=visitors.species.badger?.from, paths=routes(map), errors=[];
+  if (!from) return errors;
+  for (let stage=from; stage<=chapters.length; stage++) {
+    const openPaths=[...new Set(chapters.slice(0,stage).flatMap(ch=>ch.newPaths))];
+    const plotById=new Map(map.plots.map(p=>[p.id,{ x:p.x,z:p.z,open:p.chapter<=stage }]));
+    errors.push(...unfairDigs({ paths,s:{ openPaths },plotById },'stage '+stage));
   }
   return errors;
 }
@@ -842,11 +901,21 @@ export function checkEndlessForest(board = ENDLESS_MAP, { seeds = FOREST_SEEDS, 
   // The layouts: every dug site's ground is open, the board changes only at 25 + 6j, and no site rests (reaches no dug road) but RESTING's.
   const table=new Map(plots.map(p => [p.id,new Map(roads.map(r => [r.id,covered(p,r.id)]))])), rested=new Set();
   for (let k=1;k<=waves;k++) required(changesAt(k)===(k>=FOREST.from && (k-FOREST.from)%FOREST.period===0),'change schedule at wave '+k);
+  // 3.5.0 오소리 (checkDigSpots): from the wave it may come in, every layout's dig spots have an open site within reach (one check per layout and set of
+  // open sites: the board changes every FOREST.period waves).
+  const digFrom=VISITORS.species.badger?.endless ?? Infinity, digs=new Set();
   for (let seed=1;seed<=seeds;seed++) for (let k=1;k<=waves;k++) {
     const { open }=forestLayout(seed,k);
     if (k<FOREST.from) required(open.join()===MAP.paths.map(p => p.id).join(),'seed '+seed+' wave '+k+' is not the story layout');
     for (const id of open) required(byId.has(id) && (byId.get(id).from ?? 1)<=k,'seed '+seed+' digs '+id+' before its ground opens (wave '+k+')');
     for (const p of plots) if (plotFrom(p)<=k && !open.some(id => table.get(p.id).get(id))) rested.add(p.id);
+    if (k>=digFrom) {
+      const sites=plots.filter(p => plotFrom(p)<=k), key=open.join()+'/'+sites.length;
+      if (digs.has(key)) continue;
+      digs.add(key);
+      const plotById=new Map(sites.map(p => [p.id,{ x:p.x,z:p.z,open:true }]));
+      for (const e of unfairDigs({ paths:geometry,s:{ openPaths:open },plotById },'seed '+seed+' wave '+k)) errors.push('endless forest: '+e);
+    }
   }
   for (const id of MAP.plots.map(p => p.id)) required(!rested.has(id),'story site '+id+' rests in a layout');
   required([...rested].sort().join()===[...RESTING].sort().join(),'resting sites '+[...rested].sort().join()+' (RESTING: '+RESTING.join()+')');
@@ -865,7 +934,7 @@ export function checkEndlessForest(board = ENDLESS_MAP, { seeds = FOREST_SEEDS, 
 
 export function validateData() {
   return [...checkMap(), ...checkChapters(), ...checkWaves(), ...checkPressure(), ...checkPerks(), ...checkText(), ...checkTuning(),
-    ...checkRoles(), ...checkConstants(), ...checkEfficiency(), ...checkWinter(), ...checkVisitors(), ...checkEndlessForest(),
+    ...checkRoles(), ...checkConstants(), ...checkEfficiency(), ...checkWinter(), ...checkVisitors(), ...checkGuestText(), ...checkDigSpots(), ...checkEndlessForest(),
     ...['speedMul','returnBossSpeed','ultCost'].filter(key=>TUNING[key]?.length!==CHAPTERS.length).map(key=>'campaign tuning '+key)];
 }
 

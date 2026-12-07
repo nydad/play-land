@@ -13,7 +13,8 @@ import { initWorld } from '../src/sim/world.js';
 import { spawn } from '../src/sim/enemies.js';
 import { act, hit, payload, poison } from '../src/sim/combat.js';
 import { refresh } from '../src/sim/perks.js';
-import { huntable, preyMul } from '../src/sim/roles.js';
+import { huntable, preyMul, matchup, threatsOf } from '../src/sim/roles.js';
+import { GUESTS } from '../src/data/enemies.js';
 import { matrix, roleReport, PAIRS, pairGain, PAIR_SCENARIOS, capGate, GATE_PARTNERS } from '../tools/tower-duel.mjs';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, a + ' ≠ ' + b);
@@ -283,4 +284,14 @@ test('the cap gate: beside one scarecrow, starred, awakened or not, every leader
     const passed = Object.keys(PAIR_SCENARIOS).filter(name => capGate(name, { partner, stars }).per.every(n => n >= 1));
     assert.deepEqual(passed, Object.keys(PAIR_SCENARIOS).filter(name => name !== 'fox'), label);
   }
+});
+
+// 3.5.0 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the five guests answer with their own rules, never an archetype,
+// so no hunt or pairing table lifts or cuts them; the 고라니's 30% is its gallop, not a matchup.
+test('the five guests carry no threat tag and every damage type meets them at 1', () => {
+  for (const id of GUESTS) {
+    assert.deepEqual(threatsOf(id), [], id);
+    for (const dtype of Object.keys(DAMAGE)) assert.equal(matchup(id, dtype), 1, id + ' ' + dtype);
+  }
+  assert.equal(matchup('waterDeer', 'blast'), 1);
 });

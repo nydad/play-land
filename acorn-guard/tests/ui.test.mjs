@@ -1778,6 +1778,10 @@ test('the collapsed forecast of every real wave ends within 22% of an upright ph
       // 3.3.0: a visitor squad adds one mark to its road, which pushes one wave of the 360 (stage 18's, with two crowns and a badge on a road beside the squad's)
       // to a fourth line on this smallest phone; every other wave ends where it did.
       assert.ok(st.lines<=4 && st.four<=1 && st.worst<=.31+1e-9,name+' worst '+st.worst.toFixed(3)+' in '+st.lines+' lines, '+st.four+' waves of four');
+    } else if(name==='375x667') {
+      // 3.5.0 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the guest chance of 0.45 puts a 오소리 squad on stage 18's armoured three-crown north road
+      // (seed 2, wave 3), and that one wave of the 360 takes a third line on this phone (23.8%); every other wave ends within 22%.
+      assert.ok(st.within>=359 && st.lines<=3 && st.worst<=(BAR+LINE*3)/667+1e-9,name+' worst '+st.worst.toFixed(3)+', within '+st.within);
     } else assert.ok(st.within===360 && st.worst<=.2201,name+' worst '+st.worst.toFixed(3)+', within '+st.within);
   }
 });

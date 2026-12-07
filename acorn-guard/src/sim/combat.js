@@ -2,6 +2,7 @@ import { BOOMERANG, DAMAGE, DIFFICULTY, DT, FIRE, HERO, HONEY, MATCHUP, STATUS, 
 import { towerMemory } from './towers.js';
 import { addSlow, status, thresholds, waveHp, guardOf, darkened } from './enemies.js';
 import { spray, muskRate } from './musk.js';
+import { guardMul, learn, tell } from './guests.js';
 import { omenFx } from './omen.js';
 import { AFFIXES } from '../data/omens.js';
 import { TIERS, ENEMIES, frostResistOf } from '../data/enemies.js';
@@ -154,7 +155,9 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // v3.0.7 sting / flip: shredded armour (a flipped animal counts as all gone) also eases the armoured penalty.
   const cut=e.bare>0 ? 1 : e.armor>0 ? Math.min(1,m.pool.shred*m.pool.stacks/e.armor) : 0;
   const penalty=MATCHUP.armored[p.dtype]??1, eased=cut>0 && penalty<1 && huntable(e,ARMORED) ? (penalty+(1-penalty)*cut)/penalty : 1;
-  const prey=preyMul(e,p.hunt), affinity=(e.rolling?table.rolling:1)*matchupOf(e,p.dtype)*eased;
+  // 3.5.0: a 고라니 running free and a 청개구리 hit by the family it wears take a share of the hit (sim/guests.js), so it prints as a resisted hit;
+  // neither share is low enough for the resist notice (STATUS.resistNote): no single family is bad against them.
+  const prey=preyMul(e,p.hunt), affinity=(e.rolling?table.rolling:1)*matchupOf(e,p.dtype)*eased*(m.guest ? guardMul(e,m,p) : 1);
   // v3.1.7: the ant king's ants and a curled hedgehog king take a share of every hit (enemies.guardOf).
   // v3.1.8 방벽: a steel-ringed elite takes AFFIXES.barrier.take of its first AFFIXES.barrier.hits hits (a venom tick is not a hit).
   const steel=m.barrier>0 && p.by!=='dot' ? (m.barrier--, AFFIXES.barrier.take) : 1;
@@ -193,6 +196,12 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
       if (Math.round(Math.min(hp,net)*10)>Math.round(Math.min(hp,whole)*10)) syn=e.bare>0?'flip':'sting';
     }
     c.events.push({type:'hit',id:e.id,dmg,dtype:p.dtype,crit:p.crit,blocked:net<raw*(1-STATUS.blockMark),resist:affinity<=STATUS.resistMark,x:e.x,y:e.y,z:e.z,big:dmg>=50||p.crit,by:p.by,...(syn&&{syn}),...p.contact});
+    // 3.5.0 the first guarded hit on a 고라니 and the first hit a 청개구리 takes in the colour it wears tell the rule once (sim/guests.js tell). The
+    // frog's colour is still the one this hit was priced by (learn comes after).
+    if (m.guest) {
+      if (e.winded===false) tell(c,'waterDeer');
+      else if (e.tint && p.owner!=='hero' && e.tint===p.family) tell(c,'treeFrog',{family:p.family});
+    }
   }
   const t=c.towerById.get(p.owner);
   if (t) {
@@ -223,6 +232,8 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   if (!e.hp) { c.deaths.push(e); return; }
   // 3.3.0 스컹크: a tower's shot that leaves it alive makes it spray a cloud where it stands (a kill, the hero's boomerang, venom and fire do not).
   if (e.type==='skunk' && p.by==='tower') spray(c,e,m);
+  // 3.5.0 청개구리: a tower's hit that leaves it alive paints it in the tower's family (sim/guests.js learn).
+  if (e.tint!==undefined) learn(c,e,p);
   if (p.wet) {
     if (!e.wet) status(c,e,'wet',true);
     const slow=slowFor(e,p.slow);

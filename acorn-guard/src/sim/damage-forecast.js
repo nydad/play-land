@@ -5,6 +5,7 @@ import { TOWERS } from '../data/towers.js';
 import { enemyHp, leaderPace } from './enemies.js';
 import { omenFx } from './omen.js';
 import { stat } from './perks.js';
+import { towerMemory } from './towers.js';
 import { matchupOf, preyMul } from './roles.js';
 import { dist2, sampleRoute } from './world.js';
 import { firstGlobal, scheduledGroups, waveSpec } from './waves.js';
@@ -83,7 +84,13 @@ function passing(plot,reach,group) {
   }
   return exit>enter ? {...group,enter:enter/speed,exit:exit/speed} : null;
 }
-function bodiesAt(files,t,plot,b,mode,secondaryReach) {
+// 3.5.0 (sim/guests.js): does this model hold a 고라니 (a slow, a wetting pulse, a toss or a coil's stun, a freeze)?
+const holds=b=>!!(b.slow || b.wet || b.stun || b.freezeEvery);
+// A 고라니 is priced in full where it is held: the candidate itself holds it, or a built tower that holds reaches it. A 청개구리 is priced in full
+// where a built tower of another family than the candidate's reaches it (it wears the colour of the last family that hit it); elsewhere at their share.
+const heldAt=(c,e,b)=>holds(b) || c.s.towers.some(t=>{ const base=towerMemory(c,t).base; return holds(base) && dist2(t,e)<=base.range**2; });
+const mixedAt=(c,e,family)=>c.s.towers.some(t=>t.type!==family && dist2(t,e)<=towerMemory(c,t).base.range**2);
+function bodiesAt(c,files,t,plot,b,mode,secondaryReach,family) {
   const bodies=[];
   for (const g of files) {
     for (const slot of g.slots) {
@@ -102,6 +109,7 @@ function bodiesAt(files,t,plot,b,mode,secondaryReach) {
       Object.assign(e,{primary,hidden:burrow,blurred,type:g.type,elite,flying:g.flying || glide,size,hp,maxHp:hp,
         armor:slot.plated ? g.armor1 : g.armor0,distance,
         left:g.route.length-d,seconds:g.speed ? g.exit-g.enter : Infinity,speed:g.speed,age,group:g});
+      if (g.type==='waterDeer') e.held=heldAt(c,e,b); else if (g.type==='treeFrog') e.mixed=mixedAt(c,e,family);
       e.score=mode==='strong' ? -hp : mode==='close' ? distance : mode==='last' ? -e.left : e.left;
       bodies.push(e);
     }
@@ -118,7 +126,9 @@ function damage(c,b,e,amount,dot=false) {
   const roll=e.type==='hedgehog' && e.age>=rolling.interval && e.age%rolling.interval<rolling.duration;
   // v3.1.7: the hedgehog king keeps a curl every curlEvery s (from the first one at that age); only lightning goes through it.
   const curled=e.type==='hedgeking' && type!=='elec' && e.age>=rolling.curlEvery && e.age%rolling.curlEvery<rolling.curl;
-  const raw=amount*matchupOf(e,type)*prey*(roll?table.rolling:1)*(curled?rolling.curlGuard:1)*(1+b.melt+
+  // 3.5.0 the guests' share (sim/guests.js guardMul): a free 고라니 takes `guard`, a 청개구리 on a one-family stretch `take` (bodiesAt's flags).
+  const guest=e.type==='waterDeer' ? (e.held ? 1 : rolling.guard) : e.type==='treeFrog' ? (e.mixed ? 1 : rolling.take) : 1;
+  const raw=amount*matchupOf(e,type)*prey*guest*(roll?table.rolling:1)*(curled?rolling.curlGuard:1)*(1+b.melt+
     (e.group.animal.boss?(c.special.bossHunter??0)*PERK_RULE.bossHunter:0));
   const armor=e.armor*(1-b.armorPierce)*table.armor;
   const net=x=>Math.min(e.hp,Math.max(x*table.floor,x-armor));
@@ -261,7 +271,7 @@ function forecast(c,plot,family,b,groups,mode) {
     while (index+1<merged.length && at-offset>merged[index][1]-merged[index][0]) {
       offset+=merged[index][1]-merged[index][0]; index++;
     }
-    const bodies=bodiesAt(files,merged[index][0]+at-offset,plot,b,mode,secondaryReach);
+    const bodies=bodiesAt(c,files,merged[index][0]+at-offset,plot,b,mode,secondaryReach,family);
     // A card cannot help while only flyers or buried animals pass its plot. Their time
     // counts in the forecast.
     if (bodies.some(e=>e.primary)) { sum+=volley(c,plot,family,b,bodies); active++; }

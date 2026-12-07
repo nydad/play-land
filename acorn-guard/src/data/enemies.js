@@ -44,6 +44,44 @@ export const ENEMIES = {
   // (trait 'nocturnal'): a night rule (밤, 떼 지은 밤) makes it DUSK times as fast (data/omens.js).
   bat: animal('박쥐', 12, 2.6, 0.5, 2, 3, 0, 0.34, ['flying','flock','nocturnal'], '떼를 지어 지그재그로 날아와요. 밤에는 더 빨라요', '대포·번개는 못 맞혀요 · 연발 새총·벌집·거울이 따라가요',
     { amp: 1, length: 4.6 }),
+  // 3.5.0 다섯 손님 more (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): visitors like the three above (data/visitors.js), each with one rule a board
+  // stacked on one answer meets (sim/guests.js holds the rules; GUESTS below lists them). None flies, none stops a tower, none wears armour (no
+  // 'armored' chip), and none carries a role tag (roles.speciesTags): what they ask is when, how hard, with what support, where and how mixed.
+  // 쇠똥구리: it pushes a snowball that takes every hit first (venom too; fire melts it at once). The ball starts at `start` of the beetle's
+  // health and grows `grow` of it per metre walked, up to `max`; once broken or melted it never comes back, and the beetle is dazed `daze` s.
+  dungBeetle: animal('쇠똥구리', 100, 1.0, 2, 11, 14, 0, 0.5, ['roller'],
+    '눈덩이를 굴려 와요. 굴릴수록 커지고, 눈덩이가 먼저 맞아요',
+    '곳간 앞에선 눈덩이가 커다래요 · 굴 가까운 초소로 일찍 깨요 · 불 통나무에 녹아요',
+    { start: 0.35, grow: 0.03, max: 1.8, daze: 1.2 }),
+  // 지렁이: a direct hit of `cut` of its (current) max health or more does no damage and splits it in two (each half: half its health, half its
+  // max health, size × shrink); a half splits once more (`gens`), a quarter takes hits as they come. Venom and fire ticks, the burning log's crush and
+  // the acorn bombardment never split it, nor does a hit when it has `floor` of its health or less, or the field is full. Halves pay, bite and teach
+  // half (economy), so four quarters are one worm. `gap` m: how far each half steps aside on the road.
+  worm: animal('지렁이', 96, 1.0, 2, 8, 12, 0, 0.6, ['splitter'],
+    '센 한 방을 맞으면 둘로 갈라져요. 작아진 지렁이는 한 번 더 갈라져요',
+    '센 한 방은 둘로 가를 뿐이에요 · 대포·번개 버섯으로 한꺼번에, 연발 새총으로 여러 번',
+    { cut: 0.25, gens: 2, floor: 0.2, shrink: 0.8, gap: 0.35 }),
+  // 고라니: while it runs free it takes `guard` of every hit (venom and splash too). Held (any slow: water, honey, an ice sheet, the hero's
+  // stagger; or frozen, or stunned: a leaf trap's toss, a coil) and for `winded` s after, it takes full damage. Not 'fast' (no runner matchup:
+  // MATCHUP.fast would stack with the guard).
+  waterDeer: animal('고라니', 75, 2.3, 1.5, 9, 12, 0, 0.6, ['galloper'],
+    '눈밭을 겅중겅중 달려요. 달리는 동안은 30%만 맞아요',
+    '달릴 땐 30%만 맞아요 · 분수·꿀·덫으로 붙잡으면 다 들어가요',
+    { guard: 0.3, winded: 1.2 }),
+  // 오소리: it walks to a dig spot (guests.digSpot: `before` m before its road's own branch meets another open road, at most `share` of the road,
+  // at least `min` m from the burrow, moved back up the road until an open site is within `cover` m) and digs there `digTime` s, standing and
+  // targetable. A freeze or a stun pauses the dig, and so does the hero standing within HERO.wakeR. Done, it breaks out under the barn: a leak
+  // that bites `breach` (with the stage's bite rules). Never `dig` in this row: moveEnemies starts the mole beat for any ability.dig.
+  badger: animal('오소리', 150, 1.25, 1.5, 12, 18, 0, 0.68, ['digger'],
+    '길 한가운데 멈춰 곳간까지 굴을 파요. 다 파면 곳간을 세게 물어요',
+    '곳간 앞 초소는 닿지 않아요 · 삽 표시 자리를 겨누거나 대장이 곁에 서요',
+    { before: 8, min: 5, share: 0.6, cover: 7.5, digTime: 8, breach: 4 }),
+  // 청개구리: a direct hit from a tower paints it in that tower's family (e.tint). From then on that family's damage (its venom ticks too) does
+  // `take`; a hit from any other family lands in full and repaints it. The hero (boomerang, log, bombardment) is never reduced and never paints it.
+  treeFrog: animal('청개구리', 60, 1.7, 1, 7, 10, 0, 0.45, ['mimic'],
+    '마지막으로 맞힌 초소의 색으로 물들어요. 같은 색 초소의 공격은 35%만 들어가요',
+    '한 종류 초소만으론 35%만 · 다른 종류 초소가 번갈아 맞혀요',
+    { take: 0.35 }),
   boar: boss('멧돼지 대장', 2400, 1.1, 38, 250, 40, 3, 1.25, [], '포효로 초소를 놀라게 하고 돌진해요', '초소 곁에 가서 깨워요',
     { interval: 9, duration: 2.5, speedMul: 2.2, roarRadius: 9, stun: 4 }),
   // v2.1 (playtest: "스테이지2 보스는 뭐가 없었어"): each time it surfaces it buries the `bury` nearest towers within
@@ -84,6 +122,8 @@ export const ENEMIES = {
   hedgeking: boss('고슴도치 대왕', 26000, 1.0, 60, 1100, 100, 6, 1.5, [], '가시 왕관을 쓴 커다란 고슴도치예요. 웅크려 굴러가다 풀면서 초소에 가시를 박아요', '웅크릴 땐 번개 버섯만 잘 들어가요 · 풀기를 기다려 쏴요 · 가시 맞은 초소는 손길로 깨워요',
     { curlEvery: 12, curl: 3, speedMul: 2, curlGuard: 0.2, warn: 1.5, thorns: 3, thornRadius: 16, stun: 4, rainAt: 0.5, curl2: 5, thorns2: 5 }),
 };
+// 3.5.0 the five guests whose rule lives in sim/guests.js (a spawned body of one carries m.guest), in debut order.
+export const GUESTS = Object.freeze(['dungBeetle', 'worm', 'waterDeer', 'badger', 'treeFrog']);
 // What an animal with the `transform` trait leaves where it dies: `ability.children` of this species, down the same road.
 export const TRANSFORMS = Object.freeze({ caterpillar: 'butterfly' });
 // The species a wave row brings along: the animal and what it turns into.

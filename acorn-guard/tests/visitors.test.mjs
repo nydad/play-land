@@ -1,6 +1,8 @@
 // 3.3.0 손님 (data/visitors.js, sim/visitors.js, sim/musk.js): the hare (stage 6), the skunk (stage 14) and the bat (stage 18), brought in as squads appended
 // after a wave's own groups. The squads are derived from (the run's seed, the wave's index, a salt) and the wave's data: the forecast, the live wave, a retry
 // and a reload agree, the wave's health budget holds, and the authored groups (a saved crown plan names them by index) never move.
+// 3.5.0 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): five more guests whose rules live in sim/guests.js: 쇠똥구리 (7), 지렁이 (13), 고라니 (15),
+// 오소리 (16), 청개구리 (17). The 고라니 and the 청개구리 are tested here; the others come with their own rules.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/index.js';
@@ -8,11 +10,11 @@ import { MAP } from '../src/data/map.js';
 import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { TUNING } from '../src/data/tuning.js';
-import { ENEMIES, PLATED, flies, tierOf } from '../src/data/enemies.js';
+import { ENEMIES, GUESTS, PLATED, flies, tierOf } from '../src/data/enemies.js';
 import { VISITORS, VISIT_SALT, debutIn } from '../src/data/visitors.js';
 import { OMEN_FX, DUSK } from '../src/data/omens.js';
 import { DT, FLIGHT } from '../src/data/constants.js';
-import { ENEMY_INTRO, ENEMY_COUNTERS, VISITOR_HINTS } from '../src/data/text.js';
+import { ENEMY_INTRO, ENEMY_COUNTERS, VISITOR_HINTS, GUEST_RULES } from '../src/data/text.js';
 import { initWorld } from '../src/sim/world.js';
 import { spawn, moveEnemies, addSlow, enemyHp } from '../src/sim/enemies.js';
 import { hit, payload, traps, act, select } from '../src/sim/combat.js';
@@ -23,7 +25,11 @@ import { auras, towerMemory } from '../src/sim/towers.js';
 import { visitOf } from '../src/sim/visitors.js';
 import { firstGlobal, preview, scheduledGroups, waveCount, waveSpec } from '../src/sim/waves.js';
 import { practiceSim } from '../src/game/practice.js';
-import { checkVisitors } from '../tools/validate-data.mjs';
+import { checkVisitors, checkGuestText, checkDigSpots } from '../tools/validate-data.mjs';
+import { forest } from '../src/sim/_fixtures/forest.js';
+import { TOWER_ORDER } from '../src/data/towers.js';
+import { threatsOf } from '../src/sim/roles.js';
+import { digSpot } from '../src/sim/guests.js';
 import { chapterBrief } from '../src/ui/briefing.js';
 import { briefWidth, forecastLoad } from '../src/ui/forecast.js';
 import { icon } from '../src/ui/icons.js';
@@ -66,25 +72,36 @@ function late(chapter, seed) {
 }
 const locals = c => Array.from({ length: waveCount(c) }, (_, local) => ({ local, index: firstGlobal(c) + local, wave: waveSpec(c, firstGlobal(c) + local) }));
 const isBossWave = wave => wave.groups.some(g => ENEMIES[g.enemy].boss);
-// The health of the ordinary (non-leader) bodies a schedule plays, priced as a live spawn is.
+// The health of the ordinary (non-leader) bodies a schedule plays, priced as a live spawn is. 3.5.0: a squad's body counts its species' `weight`
+// (the 쇠똥구리's snowball is health the wave gives up too).
 const scheduleHp = (c, index, schedule, mod = null) => schedule.filter(s => !ENEMIES[s.enemy].boss)
-  .reduce((n, s) => n + enemyHp(c, s.enemy, s.path, index, s.elite, mod, s.hpScale) * (s.plated ? PLATED.hp : 1), 0);
+  .reduce((n, s) => n + enemyHp(c, s.enemy, s.path, index, s.elite, mod, s.hpScale) * (s.plated ? PLATED.hp : 1) *
+    (s.origin === 'visitor' ? VISITORS.species[s.enemy].weight ?? 1 : 1), 0);
+const DEBUTS = Object.values(VISITORS.species).map(row => row.from);
 
 // ---- the table ----
 
-test('the visitors: three real animals, each debuting in a stage that says so, plain there and coloured after it', () => {
+test('the visitors: eight real animals, each debuting in a stage that says so, plain there and coloured after it', () => {
   assert.deepEqual(checkVisitors(), []);
-  assert.deepEqual(Object.entries(VISITORS.species).map(([id, row]) => [id, row.from]), [['hare', 6], ['skunk', 14], ['bat', 18]]);
+  assert.deepEqual(checkGuestText(), []);
+  assert.deepEqual(checkDigSpots(), []);
+  assert.deepEqual(Object.entries(VISITORS.species).map(([id, row]) => [id, row.from]),
+    [['hare', 6], ['dungBeetle', 7], ['worm', 13], ['skunk', 14], ['waterDeer', 15], ['badger', 16], ['treeFrog', 17], ['bat', 18]]);
   for (const [id, row] of Object.entries(VISITORS.species)) {
     assert.deepEqual(CHAPTERS[row.from - 1].newEnemies, [id], id + ' is introduced by its stage');
     assert.equal(debutIn(row.from), id);
     assert.equal(tierOf(id, row.from), 0, 'plain in its debut stage');
     assert.equal(tierOf(id, row.from + 1), 1, 'the first colour after it');
     assert.ok(ENEMY_INTRO[id].startsWith(ENEMIES[id].name) && ENEMY_COUNTERS[id].length && VISITOR_HINTS[id], id + ' has its words');
-    assert.ok(icon(id) !== icon('acorn'), id + ' has its own icon');
-    for (const type of id === 'bat' ? ['bat', 'bat_down'] : [id]) assert.ok(makeEnemyGeometry(type).geometry.attributes.position.count > 100, type + ' has a model');
     assert.ok(!WAVES.some(stage => stage.some(w => w.groups.some(g => g.enemy === id))), id + ' is in no authored wave');
+    assert.ok(Number.isInteger(row.endless) && row.endless >= 25, id + ' reaches the endless forest only where the forest shapes the waves');
   }
+  // The five 3.5.0 guests are visitors with a rule of their own (sim/guests.js), told once by a toast; the beetle's ball is paid for by the wave.
+  assert.deepEqual(GUESTS, ['dungBeetle', 'worm', 'waterDeer', 'badger', 'treeFrog']);
+  for (const id of GUESTS) assert.ok(GUEST_RULES[id], id + ' has its rule toast');
+  assert.equal(VISITORS.species.dungBeetle.weight, 2.2);
+  assert.ok(Object.entries(VISITORS.species).every(([id, row]) => id === 'dungBeetle' || row.weight === undefined));
+  assert.equal(ENEMIES.badger.ability.dig, undefined, 'no mole beat for the badger');
   // The checks catch a broken table.
   const broken = structuredClone(VISITORS);
   broken.species.hare.from = 7;
@@ -94,6 +111,13 @@ test('the visitors: three real animals, each debuting in a stage that says so, p
   assert.equal(spawn(arena(6), 'hare', 'N', 1, false, 0).tier, 0);
   assert.equal(spawn(arena(7), 'hare', 'N', 1, false, 0).tier, 1);
   assert.equal(spawn(arena(15), 'skunk', 'N', 1, false, 0).tier, 1);
+});
+
+test('every visitor has its own icon and model', () => {
+  for (const id of Object.keys(VISITORS.species)) {
+    assert.ok(icon(id) !== icon('acorn'), id + ' has its own icon');
+    for (const type of id === 'bat' ? ['bat', 'bat_down'] : [id]) assert.ok(makeEnemyGeometry(type).geometry.attributes.position.count > 100, type + ' has a model');
+  }
 });
 
 test('the animals: the hare is fast and slight, the skunk medium, the bat a small flier that flies by night', () => {
@@ -113,7 +137,7 @@ test('no squad before stage 6, in the endless forest or in a stage\'s first wave
   }
   const endless = late(8, 3); endless.s.mode = 'endless';
   assert.equal(visitOf(endless, 70, { groups: [] }), null);
-  for (const stage of [6, 14, 18]) {
+  for (const stage of DEBUTS) {
     const newcomer = debutIn(stage);
     for (let seed = 1; seed <= 40; seed++) {
       const c = late(stage, seed), rows = locals(c).map(({ index, wave, local }) => ({ local, v: visitOf(c, index, wave) }));
@@ -124,13 +148,14 @@ test('no squad before stage 6, in the endless forest or in a stage\'s first wave
   }
 });
 
-test('which species may come: the hare from stage 6, the skunk from 14, the bat from 18; about one wave in three', () => {
+test('which species may come: each from its debut stage on; a squad in about 45% of the eligible waves', () => {
   const seen = new Map();
-  let waves = 0, squads = 0;
+  let waves = 0, eligible = 0, squads = 0;
   for (let stage = 6; stage <= 20; stage++) for (let seed = 1; seed <= 24; seed++) {
     const c = late(stage, seed);
-    for (const { index, wave } of locals(c)) {
+    for (const { index, local, wave } of locals(c)) {
       waves++;
+      if (local >= 1 && !wave.crunch) eligible++;
       const v = visitOf(c, index, wave);
       if (!v) continue;
       squads++;
@@ -138,9 +163,48 @@ test('which species may come: the hare from stage 6, the skunk from 14, the bat 
       seen.set(v.enemy, (seen.get(v.enemy) ?? 0) + 1);
     }
   }
-  assert.ok(['hare', 'skunk', 'bat'].every(id => seen.get(id) > 20), JSON.stringify([...seen]));
-  const share = squads / waves;
-  assert.ok(share > 0.27 && share < 0.4, 'about one wave in three: ' + share.toFixed(3));
+  assert.ok(Object.keys(VISITORS.species).every(id => seen.get(id) > 20), JSON.stringify([...seen]));
+  // 3.5.0: the chance is 0.45 (eight species share the pool); the debut waves come on top of it.
+  assert.equal(VISITORS.chance, 0.45);
+  const share = squads / eligible;
+  assert.ok(Math.abs(share - VISITORS.chance) < 0.05, 'a squad in about 45% of the eligible waves: ' + share.toFixed(3));
+  assert.ok(squads / waves > 0.33 && squads / waves < 0.45, 'of every wave: ' + (squads / waves).toFixed(3));
+});
+
+test('a newcomer is fresh for three stages: it weighs three times an old guest in the pick', () => {
+  // Stage 15's pool: hare and beetle (old, weight 1), worm, skunk and deer (fresh, weight 3); the deer's forced debut wave is left out.
+  const count = new Map();
+  for (let seed = 1; seed <= 400; seed++) {
+    const c = late(15, seed);
+    let forced = true;
+    for (const { index, wave } of locals(c)) {
+      const v = visitOf(c, index, wave);
+      if (!v) continue;
+      if (v.enemy === 'waterDeer' && forced) { forced = false; continue; }
+      count.set(v.enemy, (count.get(v.enemy) ?? 0) + 1);
+    }
+  }
+  const fresh = ['worm', 'skunk', 'waterDeer'].reduce((n, id) => n + count.get(id), 0) / 3, old = (count.get('hare') + count.get('dungBeetle')) / 2;
+  assert.ok(fresh / old > 2.2 && fresh / old < 4, 'fresh ' + fresh + ' vs old ' + old + ': ' + JSON.stringify([...count]));
+  assert.equal(count.get('bat') ?? 0, 0);
+  // A pure function of the seed and the wave: the same squads again.
+  const again = locals(late(15, 7)).map(({ index, wave }) => JSON.stringify(visitOf(late(15, 7), index, wave)));
+  assert.deepEqual(locals(late(15, 7)).map(({ index, wave }) => JSON.stringify(visitOf(late(15, 7), index, wave))), again);
+});
+
+test('a squad with a weight pays that many times its bodies\' health out of the wave: the 쇠똥구리\'s snowball', () => {
+  let checked = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const c = late(7, seed);
+    for (const { index, wave } of locals(c)) {
+      const v = visitOf(c, index, wave);
+      if (v?.enemy !== 'dungBeetle') continue;
+      const body = enemyHp(c, 'dungBeetle', v.path, index, false, null, 1);
+      assert.ok(Math.abs(v.hp / (v.count * body * VISITORS.species.dungBeetle.weight) - 1) < 1e-9, 'stage 7 seed ' + seed);
+      checked++;
+    }
+  }
+  assert.ok(checked >= 12, 'every seed brings its beetles once at least: ' + checked);
 });
 
 test('a squad is a pure function of the seed, the wave and a salt: nothing draws from the run\'s random stream', () => {
@@ -209,7 +273,7 @@ test('a saved crown plan is untouched: the plan names authored groups, and a squ
 
 test('the forecast says what the wave will play: the squad\'s road, species and count, and its health price', () => {
   let rows = 0;
-  for (const stage of [6, 14, 18]) for (let seed = 1; seed <= 12; seed++) {
+  for (const stage of [6, 14, 15, 17, 18]) for (let seed = 1; seed <= 12; seed++) {
     const c = late(stage, seed);
     for (const { index, local, wave } of locals(c)) {
       const visit = visitOf(c, index, wave);
@@ -221,6 +285,7 @@ test('the forecast says what the wave will play: the squad\'s road, species and 
       const row = c.s.wave.preview.find(r => r.pathId === visit.path);
       assert.ok(row.enemies.includes(visit.enemy), 'the face is on the road\'s row');
       if (visit.enemy === 'hare') assert.ok(row.threats.includes('fast')); else if (visit.enemy === 'bat') assert.ok(row.threats.includes('flying'));
+      else if (GUESTS.includes(visit.enemy)) assert.deepEqual(threatsOf(visit.enemy), [], 'a guest adds no role tag');
       const { schedule } = scheduledGroups(c, wave.groups, local, null, null, []);
       assert.equal(schedule.filter(s => s.origin === 'visitor' && s.path === visit.path).length, visit.count, 'forecast equals spawn');
       // The panel draws it: the face with its "×N", and in the folded panel one mark.
@@ -232,14 +297,16 @@ test('the forecast says what the wave will play: the squad\'s road, species and 
 });
 
 test('the briefing of a debut stage lists the newcomer among the animals to answer, and says it comes as a squad', () => {
-  for (const stage of [6, 14, 18]) {
+  for (const stage of DEBUTS) {
     const brief = chapterBrief(stage), id = debutIn(stage);
     const row = brief.animals.find(a => a.id === id);
     assert.ok(row && row.isNew && row.good !== undefined, id + ' in the stage ' + stage + ' briefing');
     assert.ok(brief.guest && brief.guest.icon === id && brief.guest.text.includes(ENEMIES[id].name));
   }
-  assert.equal(chapterBrief(7).guest, null);
-  assert.ok(!chapterBrief(7).animals.some(a => a.id === 'hare'), 'only the debut stage lists it');
+  // 3.5.0: stage 7 brings the 쇠똥구리; stage 8 (the 전투개미's) has no guest.
+  assert.equal(chapterBrief(7).guest.icon, 'dungBeetle');
+  assert.equal(chapterBrief(8).guest, null);
+  assert.ok(!chapterBrief(7).animals.some(a => a.id === 'hare') && !chapterBrief(8).animals.some(a => a.id === 'dungBeetle'), 'only the debut stage lists it');
 });
 
 // ---- the live wave: spawn, retry, reload ----
@@ -464,4 +531,170 @@ test('only towers that hit fliers reach a bat; a night rule makes it faster, and
   const run = (chapter, type) => { const w = arena(chapter); const b = spawn(w, type, 'N', 1, false, 10); walk(w, 3); return b.d - 10; };
   assert.ok(Math.abs(run(13, 'bat') / run(12, 'bat') - DUSK) < 0.1, 'night: ' + run(13, 'bat') + ' vs ' + run(12, 'bat'));
   assert.ok(Math.abs(run(13, 'mouse') / run(12, 'mouse') - 1) < 0.02, 'a mouse is not quickened by the night');
+});
+
+// ---- 3.5.0 the guests (sim/guests.js) ----
+
+test('a guest\'s spawn carries its own fields only, takes the story acorn factor like every animal, and the badger knows its dig spot', () => {
+  const c = arena(17);
+  c.waveById.get(1).adapt = 1.5;
+  const bodies = Object.fromEntries([...GUESTS, 'mouse', 'hare'].map(id => [id, spawn(c, id, 'N', 1, false, 0)]));
+  for (const [id, e] of Object.entries(bodies)) {
+    assert.ok(Math.abs(e.maxHp / (enemyHp(c, id, 'N', 1, false, null, 1) * 1.5) - 1) < 1e-9, id + ' takes the wave\'s acorn factor at spawn');
+    assert.equal(c.mob.get(e).guest, GUESTS.includes(id), id);
+  }
+  const fields = ['ball', 'gen', 'winded', 'digging', 'dig', 'tint'];
+  const own = { dungBeetle: ['ball'], worm: ['gen'], waterDeer: ['winded'], badger: ['digging', 'dig'], treeFrog: ['tint'], mouse: [], hare: [] };
+  for (const [id, e] of Object.entries(bodies)) assert.deepEqual(fields.filter(f => f in e), own[id], id + ' carries only its own fields');
+  const { dungBeetle: beetle, worm, waterDeer: deer, badger, treeFrog: frog } = bodies;
+  assert.equal(beetle.ball, ENEMIES.dungBeetle.ability.start);
+  assert.ok(Math.abs(c.mob.get(beetle).ball - ENEMIES.dungBeetle.ability.start * beetle.maxHp) < 1e-9, 'the ball in health, the share on the body');
+  assert.deepEqual([worm.gen, deer.winded, badger.digging, badger.dig, frog.tint], [0, false, false, 0, null]);
+  assert.equal(c.mob.get(badger).digAt, digSpot(c, 'N').d);
+  assert.ok(c.mob.get(badger).digAt >= ENEMIES.badger.ability.min && c.mob.get(badger).digAt < c.paths.get('N').length);
+  assert.equal(c.mob.get(bodies.mouse).digAt, 0);
+  // None of them flies, hides or wears armour; none has a role tag.
+  for (const id of GUESTS) assert.ok(!flies(id) && !ENEMIES[id].traits.includes('hidden') && ENEMIES[id].armor === 0 && threatsOf(id).length === 0, id);
+});
+
+const hits = c => c.events.filter(x => x.type === 'hit');
+const lastHit = c => hits(c).at(-1);
+const rules = c => c.events.filter(x => x.type === 'guestRule');
+
+test('a water deer running free takes 30% of every hit, the hero\'s too, and says so once', () => {
+  const c = arena(15), t = tower(c, 'sling'), e = spawn(c, 'waterDeer', 'N', 1, false, 30), a = ENEMIES.waterDeer.ability;
+  e.hp = e.maxHp = 1e6;
+  assert.equal(e.winded, false);
+  towerHit(c, e, 10);
+  assert.equal(lastHit(c).dmg, 10 * a.guard);
+  assert.equal(lastHit(c).resist, true, 'a grey number');
+  heroHit(c, e, 10);
+  assert.equal(lastHit(c).dmg, 10 * a.guard, 'the boomerang too');
+  hit(c, e, payload(c, t.id, 'hive', null, 10, 'poison', true, 'dot'), e.x, e.z);
+  assert.equal(c.events.filter(x => x.type === 'dot').at(-1).dmg, 10 * a.guard, 'and venom');
+  assert.deepEqual(rules(c), [{ type: 'guestRule', enemy: 'waterDeer' }], 'told once');
+  assert.ok(!c.events.some(x => x.type === 'resist'), 'no "this tower is bad here" notice: no family is');
+  // A hare (a runner; silver in stage 15, so its first-hit shield is taken off) is untouched by the rule.
+  const hare = spawn(c, 'hare', 'N', 1, false, 20);
+  hare.hp = hare.maxHp = 1e6; hare.shield = false;
+  towerHit(c, hare, 10);
+  assert.equal(lastHit(c).dmg, 10);
+  assert.ok(!('winded' in hare));
+});
+
+test('held (wet or slowed, frozen, stunned, the hero\'s stagger) a water deer takes full damage, and for 1.2 s after it is let go', () => {
+  const held = [
+    ['slowed', (c, e) => addSlow(c.mob.get(e), 0.4, 0.5)],
+    ['wet', (c, e) => { const t = c.s.towers[0]; hit(c, e, { ...payload(c, t.id, 'fountain', null, 0, 'frost', false, 'tower'), wet: 0.5, slow: 0.3 }, e.x, e.z); }],
+    ['frozen', (c, e) => { e.frozen = 0.5; }],
+    ['stunned', (c, e) => { e.stunned = 0.5; }],
+    ['staggered', (c, e) => hit(c, e, { ...payload(c, 'hero', 'hero', null, 0, 'phys', true, 'hero'), stagger: 0.3, staggerT: 0.5 }, e.x, e.z)],
+  ];
+  for (const [how, hold] of held) {
+    const c = arena(15);
+    tower(c, 'sling');
+    const e = spawn(c, 'waterDeer', 'N', 1, false, 30);
+    e.hp = e.maxHp = 1e6;
+    hold(c, e);
+    tick(c);
+    assert.equal(e.winded, true, how);
+    towerHit(c, e, 10);
+    assert.equal(lastHit(c).dmg, 10, how + ': full damage');
+    assert.equal(lastHit(c).resist, false, how + ': a white number');
+    // Let go: still winded 1.2 s on, guarded again after.
+    while (e.slow > 0 || e.frozen > 0 || e.stunned > 0) tick(c);
+    walk(c, 1.1);
+    assert.equal(e.winded, true, how + ': 1.1 s after it is let go');
+    towerHit(c, e, 10);
+    assert.equal(lastHit(c).dmg, 10, how + ': winded');
+    walk(c, 0.2);
+    assert.equal(e.winded, false, how + ': 1.3 s after');
+    towerHit(c, e, 10);
+    assert.equal(lastHit(c).dmg, 10 * ENEMIES.waterDeer.ability.guard, how + ': guarded again');
+    const states = c.events.filter(x => x.type === 'status' && x.status === 'winded' && x.id === e.id).map(x => x.on);
+    assert.deepEqual(states, [true, false], how + ': one status each way');
+    assert.equal(rules(c).length, 1, how + ': the rule is told at the guarded hit');
+  }
+});
+
+test('a tree frog takes the colour of the last tower family that hit it and 35% from that family; another family lands in full and repaints it', () => {
+  const c = arena(17), t = tower(c, 'sling'), e = spawn(c, 'treeFrog', 'N', 1, false, 30), take = ENEMIES.treeFrog.ability.take;
+  e.hp = e.maxHp = 1e6;
+  const shot = (family, dtype = 'phys', by = 'tower') => { hit(c, e, payload(c, t.id, family, null, 10, dtype, true, by), e.x, e.z); return c.events.at(-1).type === 'dot' ? c.events.at(-1) : lastHit(c); };
+  assert.equal(e.tint, null);
+  assert.equal(shot('sling').dmg, 10, 'the first hit lands in full');
+  assert.equal(e.tint, 'sling');
+  assert.deepEqual(c.events.filter(x => x.type === 'tint').map(x => x.family), ['sling']);
+  assert.equal(rules(c).length, 0, 'nothing to tell yet');
+  const same = shot('sling');
+  assert.equal(same.dmg, 10 * take);
+  assert.equal(same.resist, true);
+  assert.deepEqual(rules(c), [{ type: 'guestRule', enemy: 'treeFrog', family: 'sling' }], 'told once, with the family');
+  shot('sling');
+  assert.equal(rules(c).length, 1);
+  assert.equal(shot('cannon', 'blast').dmg, 10, 'another family: full');
+  assert.equal(e.tint, 'cannon');
+  assert.equal(shot('cannon', 'blast').dmg, 10 * take);
+  // The hero is never reduced and never paints it: the boomerang, the burning log and the bombardment.
+  heroHit(c, e, 10);
+  assert.equal(lastHit(c).dmg, 10);
+  hit(c, e, payload(c, 'hero', 'hero', null, 10, 'crush', false, 'log'), e.x, e.z);
+  assert.equal(lastHit(c).dmg, 10);
+  hit(c, e, payload(c, 'hero', 'hero', null, 10, 'blast', true, 'ult'), e.x, e.z);
+  assert.equal(lastHit(c).dmg, 10);
+  assert.equal(e.tint, 'cannon', 'the hero paints nothing');
+  // Venom: a hive-coloured frog takes the hive's ticks at its share, and a tick never paints.
+  shot('hive', 'poison');
+  assert.equal(e.tint, 'hive');
+  assert.equal(shot('hive', 'poison', 'dot').dmg, 10 * take);
+  shot('sling');
+  assert.equal(shot('hive', 'poison', 'dot').dmg, 10, 'a sling-coloured frog takes the venom in full');
+  assert.equal(e.tint, 'sling', 'a tick never paints');
+  // A trap's pop paints it 'trap'; the scarecrow's rattle 'scarecrow'.
+  shot('trap', 'spring');
+  assert.equal(e.tint, 'trap');
+  shot('scarecrow');
+  assert.equal(e.tint, 'scarecrow');
+  // A kill paints nothing.
+  e.hp = 1;
+  shot('cannon', 'blast');
+  assert.equal(e.hp, 0);
+  assert.equal(e.tint, 'scarecrow');
+});
+
+// A one-road board whose wave is a file of `enemy` (tests/arc.test.mjs's pricing fixture): the build cards of site P1, with towers of `built` families
+// standing across the road from it first (on the board as a checkpoint puts them, priced by towerMemory).
+function guestCards(enemy, built = []) {
+  const data = structuredClone(forest);
+  data.MAP.paths = [{ id: 'N', chapter: 1, air: false, points: [[-40, -12], [55, -12]] }];
+  data.MAP.plots = [{ id: 'P1', chapter: 1, x: 0, z: -8, pad: [0, -5.8] }, { id: 'P2', chapter: 1, x: 0, z: -16, pad: [0, -18.2] }];
+  Object.assign(data.CHAPTERS[0], { newPaths: ['N'], unlock: TOWER_ORDER, countdown: 1000 });
+  data.WAVES = [[{ groups: [{ enemy, count: 16, interval: 1.2, delay: 0, path: 'N', elite: false }] }]];
+  let c = null;
+  const sim = createSim({ data, seed: 3, practice: true }, ctx => { c = ctx; });
+  for (const type of built) {
+    const t = { id: c.nextId++, plotId: 'P2', type, level: 3, stars: 0, branch: null, x: 0, z: -16, range: 6, targetMode: 'first', cheered: false,
+      fireT: 0, buildT: 0, kills: 0, dmgDealt: 0, stunned: 0, disabled: 0, overdrive: 0, wakeDwell: 0, beams: [] };
+    c.s.towers.push(t); c.towerById.set(t.id, t);
+  }
+  c.revision++;
+  return Object.fromEntries(sim.buildOptions('P1').map(card => [card.family, card.expectedDps]));
+}
+
+test('the damage forecast prices a water deer at 30% unless something that holds it covers it, and a tree frog at 35% on a one-family stretch', () => {
+  const guard = ENEMIES.waterDeer.ability.guard, take = ENEMIES.treeFrog.ability.take;
+  const free = guestCards('waterDeer'), beside = guestCards('waterDeer', ['sling']), held = guestCards('waterDeer', ['fountain']);
+  assert.ok(free.sling > 0);
+  assert.equal(beside.sling, free.sling, 'a sling beside holds nothing');
+  // The fountain reaches part of the sling's stretch: the deer it holds there are priced in full.
+  assert.ok(held.sling > 1.5 * free.sling && held.sling <= free.sling / guard + 0.2, 'a fountain across the road: ' + held.sling + ' vs ' + free.sling);
+  assert.equal(held.fountain, free.fountain, 'a fountain card holds the deer itself');
+  assert.equal(held.trap, free.trap, 'and a trap card');
+  assert.ok(free.fountain > 0 && free.trap > 0);
+  const lone = guestCards('treeFrog'), sameFamily = guestCards('treeFrog', ['sling']), mixed = guestCards('treeFrog', ['cannon']);
+  assert.ok(lone.sling > 0);
+  assert.equal(sameFamily.sling, lone.sling, 'a second sling is still one family');
+  assert.ok(mixed.sling > 1.5 * lone.sling && mixed.sling <= lone.sling / take + 0.2, 'a cannon across the road: ' + mixed.sling + ' vs ' + lone.sling);
+  assert.equal(mixed.cannon, lone.cannon, 'the cannon card beside a cannon is one family');
+  assert.ok(sameFamily.cannon > lone.cannon, 'and beside a sling two');
 });

@@ -108,6 +108,13 @@ test('all authored enemy and family references resolve to the production catalog
   }
 });
 
+// 3.5.0 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): stage 7 is the 쇠똥구리's debut, the only authored stage that names a guest,
+// and the 오소리 digs at its marked spot (sim/guests.js digSpot), never on a timer of its own.
+test('stage 7 introduces the 쇠똥구리 and the 오소리 has no dig timer in its row',()=>{
+  assert.deepEqual(CHAPTERS[6].newEnemies,['dungBeetle']); assert.equal(debutIn(7),'dungBeetle');
+  assert.equal(ENEMIES.badger.ability.dig,undefined);
+});
+
 // 3.4.0 모든 초소를 처음부터 (owner: "처음부터 초소 제한없이 다 설치할수있게 해주고").
 test('every family is built from stage 1: stage 1 unlocks TOWER_ORDER, later stages unlock nothing and keep their spotlight',()=>{
   assert.deepEqual(CHAPTERS[0].unlock,TOWER_ORDER);

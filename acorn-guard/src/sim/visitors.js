@@ -34,12 +34,20 @@ function ordinaryHp(c, index, groups, mod, lane) {
   }
   return total;
 }
+// 3.5.0 the species of a squad that is not a debut's: a weighted pick of the pool by `roll` (a mix() hash in [0,1)), where a species weighs
+// VISITORS.fresh in its debut stage and the VISITORS.freshStages - 1 stages after it and 1 otherwise (the pool is in debut order, so the order is fixed).
+const freshness = (id, stage) => stage - VISITORS.species[id].from < VISITORS.freshStages ? VISITORS.fresh : 1;
+function pick(pool, stage, roll) {
+  let r = roll * pool.reduce((sum, id) => sum + freshness(id, stage), 0);
+  for (const id of pool) { r -= freshness(id, stage); if (r < 0) return id; }
+  return pool.at(-1);
+}
 // The squad of wave `index`, or null: { enemy, path, count, interval, hp, keep, at }.
-//   enemy    the debut stage's newcomer in its debut wave, otherwise one of the species that have debuted (a hash)
+//   enemy    the debut stage's newcomer in its debut wave, otherwise one of the species that have debuted (a hash, the fresher ones weighing more)
 //   path     an open ground road with a burrow (a hash): the wave's own groups use every open road, so which one gets the squad is told only by the forecast
 //   count    the species' size range (a hash)
-//   hp       the squad's health as it stands (count bodies at their stage health); keep: the share of the wave's ordinary health left to the wave's own
-//            animals (1 - hp / total), the squad's health being taken out of theirs
+//   hp       the squad's health as it stands (count bodies at their stage health, times the species' `weight`); keep: the share of the wave's ordinary
+//            health left to the wave's own animals (1 - hp / total), the squad's health being taken out of theirs
 //   at       how far through the wave's schedule it leaves the burrow (scheduledGroups turns it into seconds)
 // `mod` and `lane` are the wave's modifier and surge lane, as the caller (the forecast or the spawner) has them: they change the wave's own bodies.
 export function visitOf(c, index, wave = waveSpec(c, index), mod = null, lane = null) {
@@ -51,11 +59,12 @@ export function visitOf(c, index, wave = waveSpec(c, index), mod = null, lane = 
   if (!forced && !(mix(seed, index, VISIT_SALT.wave) < VISITORS.chance)) return null;
   const pool = visitorsIn(stage), roads = groundRoads(c).filter(id => c.mouthIds.has(id)).sort();
   if (!pool.length || !roads.length) return null;
-  const enemy = forced ? debut : pool[Math.floor(mix(seed, index, VISIT_SALT.kind) * pool.length)];
+  const enemy = forced ? debut : pick(pool, stage, mix(seed, index, VISIT_SALT.kind));
   const path = roads[Math.floor(mix(seed, index, VISIT_SALT.road) * roads.length)], row = VISITORS.species[enemy];
   const total = ordinaryHp(c, index, wave.groups, mod, lane);
   const count = row.size[0] + Math.floor((row.size[1] - row.size[0] + 1) * mix(seed, index, VISIT_SALT.size));
-  const hp = count * enemyHp(c, enemy, path, index, false, mod, 1);
+  // 3.5.0: a species with a `weight` counts for that many times its bodies' health (the 쇠똥구리's snowball is health too).
+  const hp = count * enemyHp(c, enemy, path, index, false, mod, 1) * (row.weight ?? 1);
   if (!(total > 0) || !(hp > 0) || hp > total * 0.5) return null;
   return { enemy, path, count, interval: row.interval, hp, keep: 1 - hp / total, at: VISITORS.from + (VISITORS.to - VISITORS.from) * mix(seed, index, VISIT_SALT.at) };
 }

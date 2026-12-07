@@ -6,6 +6,7 @@ import { newId, dec, dist2, position, sampleRoute } from './world.js';
 import { ENDLESS_PAY } from '../data/endless-pay.js';
 import { liveSite } from './forest.js';
 import { shelter, fallAll, fall, markTargets, landMarks, isScarecrow, standing } from './ward.js';
+import { isGuest, guestMove, digSpot } from './guests.js';
 
 // v3.1.7 the ant king's pheromone and the hedgehog king's curl read these numbers from the species' own ability rows (data/enemies.js).
 const PHER=ENEMIES.antking.ability, PHER_TIME=0.25, CURL=ENEMIES.hedgeking.ability;
@@ -115,7 +116,12 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     ...(plated && { plated:true }),...(TIERS[tier].trait==='shadow' && { blur:false }),...(decoy && { decoy:true }),
     ...(affix && { affix }),...(wanted && { wanted:true }),
     // 3.3.0 산토끼: true while it is in the air of a leap (see moveEnemies); only a hare carries it.
-    ...(a.ability.leap && { airborne:false }) };
+    ...(a.ability.leap && { airborne:false }),
+    // 3.5.0 the guests (sim/guests.js), each field only on its species: ball the 쇠똥구리's snowball as a share of its health (the view's size), gen a
+    // 지렁이's split generation, winded a 고라니 that takes full damage now, digging and dig an 오소리 at its dig spot and its progress 0..1 (the view's
+    // dig line), tint the tower family a 청개구리 wears (null: none yet).
+    ...(type==='dungBeetle' && { ball:a.ability.start }),...(type==='worm' && { gen:0 }),...(type==='waterDeer' && { winded:false }),
+    ...(type==='badger' && { digging:false, dig:0 }),...(type==='treeFrog' && { tint:null }) };
   const m = { segment:0, lateral, bossPace:boss ? leaderPace(c,type,wave) : 1, pace, timer:0, timer2:0, threshold:0, charge:0, enrage:false, swoop:false, pouchCount:0,
     reveal:0, surfaceT:0, slows:[], knock:0, mark:0, markValue:0, under:0, underValue:0, heal:0, healSum:0, controlImmune:0, sheetStop:false, stopT:0, flinch:0, knockLog:[],
     pool:{stacks:0,dps:0,shred:0,melt:0,t:0,max:0,owner:null,lethal:null,clock:0,cut:0}, lastBy:'hero',lastTower:null, dead:false,
@@ -128,6 +134,9 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     affix, barrier:0, dig:null, wanted:0,
     // 3.3.0 스컹크: the tick before which it does not spray again (visitors.js spray).
     sprayAt:0,
+    // 3.5.0 the guests (sim/guests.js): guest (one of the five: the hooks ask it first), ball (the 쇠똥구리's snowball in health), winded (the seconds a
+    // 고라니 stays winded after it is let go), digAt and digT (an 오소리's dig spot on its road, guests.digSpot, and its seconds of digging so far).
+    guest:isGuest(type), ball:type==='dungBeetle' ? a.ability.start*maxHp : 0, winded:0, digAt:type==='badger' ? digSpot(c,pathId).d : 0, digT:0,
     // 3.4.0 홀씨 그물: seconds a seed-glued bird stays down on the road, then seconds it cannot be glued again (combat.hit, moveEnemies).
     grounded:0, groundImmune:0 };
   if (affix) {
@@ -431,6 +440,8 @@ export function moveEnemies(c) {
       e.y=up ? height*Math.sin(Math.PI*phase/air) : 0;
       speed*=up ? leap : rest;
     } else if (dusk>1 && a.traits.includes('nocturnal')) speed*=dusk;
+    // 3.5.0 a guest's rule for the tick (sim/guests.js), once its slows are rebuilt above: the 고라니's winded clock.
+    if (m.guest) speed*=guestMove(c,e,m,a.ability,m.route);
     let boost=m.enrage || m.charge>0 ? a.ability.speedMul : 1;
     const own=boost;
     if (e.boss && m.hud) boost=lastStand(c,e,m,boost,speed*speedMul*Math.max(1,modRush)*m.bossPace*own);

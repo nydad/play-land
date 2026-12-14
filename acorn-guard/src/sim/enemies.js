@@ -5,6 +5,7 @@ import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT, LAST_STAND
 import { newId, dec, dist2, position, sampleRoute } from './world.js';
 import { ENDLESS_PAY } from '../data/endless-pay.js';
 import { liveSite } from './forest.js';
+import { FOREST } from '../data/endless-forest.js';
 import { shelter, fallAll, fall, markTargets, landMarks, isScarecrow, standing } from './ward.js';
 import { isGuest, guestMove, digSpot, grow, tell } from './guests.js';
 
@@ -29,7 +30,8 @@ export function darkened(c,t) {
 export const endlessGrowth = wave => Math.min(ENDLESS.maxMultiplier, WAVE.growth ** Math.min(400, Math.max(0, wave-ENDLESS.offset-1)));
 // 3.4.2 (owner, endless wave 65: "몹들이 나오자마자 다 녹아버려") how much tougher than that growth the forest's animals and leaders are: 1 for endless
 // waves 1-knee (as before), then each ENDLESS_PAY.hpRise band's rise for every wave of it reached (3.4.3: 1.06 over 31-64, 1 over 65-80, 1.04 from 81),
-// the count stopping 400 waves past the knee as before. waveHp and enemyHp apply it inside ENDLESS.maxMultiplier; the pay never reads it.
+// the count stopping 400 waves past the knee as before. waveHp and enemyHp apply it inside ENDLESS.maxMultiplier; the pay never reads it. 3.6.0: a leader
+// takes it to the power ENDLESS_PAY.leaderRise (enemyHp).
 export const endlessRise = wave => {
   const k=Math.min(wave-ENDLESS.offset, ENDLESS_PAY.knee+400), bands=ENDLESS_PAY.hpRise;
   let rise=1;
@@ -76,7 +78,8 @@ export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)
     // to this chapter); the chapter's own boss and endless bosses keep bossHpMul.
     const own=!visitingBoss(c,wave);
     mul = bossScale(c.data.TUNING,c.s.chapter,own,type)*DIFFICULTY[c.s.difficulty].hp;
-    if (c.s.mode==='endless') mul *= Math.min(ENDLESS.maxMultiplier, endlessGrowth(wave)*endlessRise(wave));
+    // 3.6.0: an endless leader rises by endlessRise to the power ENDLESS_PAY.leaderRise (the animals keep the whole rise, waveHp): 1 to endless wave 30.
+    if (c.s.mode==='endless') mul *= Math.min(ENDLESS.maxMultiplier, endlessGrowth(wave)*endlessRise(wave)**ENDLESS_PAY.leaderRise);
   }
   // v2.1: a returning species wears the chapter's tier (colour in the view) and is tougher for it.
   const tier = boss ? 0 : tierOf(type,c.s.chapter);
@@ -93,7 +96,9 @@ export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)
 // decoy (v3.1.7 the frost fox's look-alikes): a boss body with no HUD, no bite and no bounty; the entity and its events carry `decoy` only then.
 // affix and wanted (v3.1.8 a crowned elite's 정예 특성 id and its 현상수배 ring): the entity and its spawn event carry them only then; the numbers
 // live on the private record (pace for a dash, barrier hits, a dig beat, the road distance a wanted body must not pass).
-export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='scheduled',fromId=null,hpScale=1,plated=false,armor=0,pace=1,decoy=false,affix=null,wanted=false) {
+// seat (3.6.0 겨울 대장 넷이 숲으로): the species whose endless seat a winter leader took (data/endless-leaders.js), on the private record only: its kill
+// pays that species' bounty (economy.deaths) and a frost fox's look-alikes take their share of the seat's health (clones).
+export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='scheduled',fromId=null,hpScale=1,plated=false,armor=0,pace=1,decoy=false,affix=null,wanted=false,seat=null) {
   const a = ENEMIES[type], boss = !!a.boss;
   const tier=boss ? 0 : tierOf(type,c.s.chapter);
   const row=c.waveById.get(wave);
@@ -128,7 +133,7 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     species:a, route:c.paths.get(pathId), tierRow:TIERS[tier], hud:null, summonT:0, flanked:false,
     // v3.1.7 boss state: pher (ant king aura seconds left), hold (fox crouch seconds), curl (hedgehog king curled).
     // v3.2.0 stand: the last stand (0 waiting, 1 bracing, 2 running, 3 spent); the seconds left of the brace or the run are the HUD record's standT.
-    pher:0, hold:0, curl:false, stand:0,
+    pher:0, hold:0, curl:false, stand:0, seat,
     // v3.1.8: the elite affix (null: none), a barrier's hits left, a burrower's dig beat (or null) and the road distance a wanted body must
     // not pass (0: none).
     affix, barrier:0, dig:null, wanted:0,
@@ -276,7 +281,8 @@ function clones(c,e,a,m) {
     // fox's half health in the crowded stages 11 and 17).
     if (c.s.enemies.length>=WAVE.fieldLimit) break;
     const d=Math.max(0,Math.min(length-0.5,e.d+(k%2 ? 1 : -1)*(CLONE_GAP+CLONE_STEP*Math.floor(k/2))));
-    spawn(c,e.type,e.pathId,e.wave,false,d,0,'decoy',null,a.cloneHp,false,0,1,true);
+    // 3.6.0: a fox in an endless seat (data/endless-leaders.js) has the seat's health, and its look-alikes their share of it.
+    spawn(c,e.type,e.pathId,e.wave,false,d,0,'decoy',null,a.cloneHp*(m.seat ? ENEMIES[m.seat].hp/m.species.hp : 1),false,0,1,true);
   }
   c.emit('clone',{by:e.id,count:a.clones});
 }
@@ -369,6 +375,14 @@ function weave(e,a) {
 // The waves that have a leader alive on the road this tick (the roar, ROAR), how many ordinary animals each roars, and the wave of each HUD record's
 // leader (-1: not roaring): module scratch, rebuilt by every moveEnemies.
 const roaring=[], roared=[], hudWaves=[];
+// What healer `e` (a ladybug, a 치유 후광 elite: row `a`) mends a leader a second: `bossHeal` of the leader's own health. 3.6.0 (the measurement: past endless
+// wave 120 a ladybug's half percent of a leader's huge health a second cancelled most of what a board dealt it) the endless forest, from wave FOREST.from,
+// mends a leader at most ENDLESS_PAY.leaderHeal of the healer's own health a second, what it mends a friend its own size: an escort is a nuisance, not a
+// wall. The story keeps its rule.
+function leaderHeal(c,e,leader,a) {
+  const heal=a.bossHeal*leader.maxHp;
+  return c.s.mode==='endless' && leader.wave-ENDLESS.offset>=FOREST.from ? Math.min(heal,ENDLESS_PAY.leaderHeal*e.maxHp) : heal;
+}
 export function moveEnemies(c) {
   const chapterSpeed=c.data.TUNING.speedMul?.[c.s.chapter-1]??WAVE.speedMul;
   const speedMul=chapterSpeed*DIFFICULTY[c.s.difficulty].speed;
@@ -540,7 +554,7 @@ export function moveEnemies(c) {
       for (let j=0;j<friends.length;j++) {
         const other=friends[j], m=c.mob.get(other);
         if (!m.heal) healed[healedCount++]=other;
-        m.heal=Math.max(m.heal,(other.boss?a.bossHeal:a.heal)*other.maxHp*DT);
+        m.heal=Math.max(m.heal,(other.boss ? leaderHeal(c,e,other,a) : a.heal*other.maxHp)*DT);
       }
     }
   }

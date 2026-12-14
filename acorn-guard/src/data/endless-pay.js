@@ -20,7 +20,22 @@
 //              middle of the road), 1 over 65-80 (only WAVE.growth while the board answers, so the pressure lasts instead of a cliff at wave
 //              78), and 3.4.2's 1.04 from 81 (from there 1.02 times 3.4.2: wave 100 ×15.9, the board falls where it did, about wave 111-114).
 //              Measured against 1.06 then 1.04 (fell at 82) and 1.06 then 1.03 (81-84).
+// 3.6.0 the leaders of the endless forest (the measurement: past endless wave 120 a leader was a wall, and a leaking bear ended a run outright):
+//   leaderRise an endless leader's health takes endlessRise(wave) to this power instead of the whole rise (sim/enemies.js enemyHp); the animals keep
+//              the whole rise. ½ is the square root: endless waves 1-30 are untouched (the rise is 1 there), wave 64 ×2.7 where the rise is ×7.25,
+//              wave 100 ×4 where it is ×15.9, wave 120 ×5.9 where it is ×34.8: past the knee a leader's health follows half the rise, as the
+//              bounty follows half the growth (follow)
+//   leaderHeal the most a heal (a ladybug's, a 치유 후광 elite's) mends an endless leader a second, as a share of the healer's own health: the
+//              ladybug's own 4% (data/enemies.js ladybug heal), what it mends a friend its own size: 2.4 ladybugs' worth of health a minute. The
+//              story's rule, bossHeal (0.5%) of the leader's own health a second, let one ladybug beside a king beetle mend 17 ladybugs' worth a
+//              minute (the bear 57) through endless wave 30, and as much at any wave before leaderRise (sim/enemies.js leaderHeal). From endless
+//              wave FOREST.from (25), like every rule of the grown forest. The smaller of the two: with leaderRise the bound binds while a leader is
+//              the bigger body, a king beetle to about wave 129 and a bear to about 190; a boar's own share is always under it
+//   bearBite   what the bear bites when it reaches the barn in the endless forest, where it no longer ends the run (sim/economy.js leaks); the
+//              story keeps "the bear reaches the barn, the stage is lost". Half the endless barn (ENDLESS.barn 100): a board that lets two bears
+//              by in a row without a leader kill between them (each heals ENDLESS.heal) falls
 // Kept out of constants.js on purpose: tools/stage-digest.mjs binds the whole constants module into every story stage's digest, and the story
 // never reads these numbers, so a table of its own leaves every recorded stage digest as it was (3.2.5's ENDLESS.coinFollow and
 // ENDLESS.starPrice were removed from constants.js with the 3.4.0 digest re-record).
-export const ENDLESS_PAY = Object.freeze({ knee: 30, follow: 0.5, starPrice: 1.12, hpRise: Object.freeze([[31, 1.06], [65, 1], [81, 1.04]].map(Object.freeze)) });
+export const ENDLESS_PAY = Object.freeze({ knee: 30, follow: 0.5, starPrice: 1.12, hpRise: Object.freeze([[31, 1.06], [65, 1], [81, 1.04]].map(Object.freeze)),
+  leaderRise: 0.5, leaderHeal: 0.04, bearBite: 50 });

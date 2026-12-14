@@ -18,7 +18,8 @@
 //   call wave 1 with nothing built. Its callWave commands are dropped and the waves come on their own timers (--calls=1 keeps them).
 // - A greedy spender buys through the sim's own pad command (real prices, real star spins) every 0.1 s: the garrison seats, lowest
 //   level+stars first, a Lv5 fountain or trap counted 4 deeper so damage stars come first.
-// - The real barn is held full and a bear about to reach it is walked 40 m back (a leaking bear ended the run outright; 3.6.0's bites ENDLESS_PAY.bearBite). A virtual 100-HP barn
+// - The real barn is held full. A build before 3.6.0 (--src) walks a bear about to reach it 40 m back (a leaking bear ended the run outright, and the
+//   virtual barn falls); from 3.6.0 the bear leaks and bites ENDLESS_PAY.bearBite like any other leak. A virtual 100-HP barn
 //   arms after 3 waves in a row with no leak (from wave 10), takes every later leak's bite and heals per leader kill: vEnd is the first wave it
 //   would have fallen (null: the board held).
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -43,8 +44,8 @@ const outOf=(seed,many)=>many && arg.out && !arg.out.includes('{seed}') ? outFor
 async function load() {
   const from=p=>import(pathToFileURL(resolve(SRC,p)).href);
   const [{ createSim },{ createBot },K,{ ENEMIES, TRANSFORMS, tierOf, platedWeight },{ baseBounty, clearBonus },{ waveSpec, groupCount },
-    { enemyHp },{ padCommand },{ garrisons }]=await Promise.all(['sim/index.js','sim/bot.js','data/constants.js','data/enemies.js',
-    'sim/economy.js','sim/waves.js','sim/enemies.js','sim/towers.js','data/garrisons.js'].map(from));
+    { enemyHp },{ padCommand },{ garrisons },{ ENDLESS_PAY:PAY }]=await Promise.all(['sim/index.js','sim/bot.js','data/constants.js','data/enemies.js',
+    'sim/economy.js','sim/waves.js','sim/enemies.js','sim/towers.js','data/garrisons.js','data/endless-pay.js'].map(from));
   // Per endless wave k: heads, total health and the bounty if every animal is killed once (no luck, no wave modifier), from the sim's own
   // wave table, group counts, health and bounty.
   function potential(c,k) {
@@ -71,11 +72,11 @@ async function load() {
     const sim=createSim({seed,mode:'endless',manualUpgrade:true,nearTowers:true,practice:true},ctx=>{ c=ctx; });
     return {sim,c};
   }
-  return {createBot,K,padCommand,garrisons,potential,endlessSim};
+  return {createBot,K,PAY,padCommand,garrisons,potential,endlessSim};
 }
 
 async function play(seed) {
-  const {createBot,K,padCommand,garrisons,potential,endlessSim}=await load();
+  const {createBot,K,PAY,padCommand,garrisons,potential,endlessSim}=await load();
   const OFFSET=K.ENDLESS.offset, dt=Number(arg.dt ?? 0.1), keepBarn=arg.keepBarn!=='0', spendMode=arg.spend ?? 'greedy', calls=arg.calls==='1', openCards=arg.openCards==='1';
   const out=outFor(seed);
   mkdirSync(dirname(out),{recursive:true}); writeFileSync(out,'');
@@ -181,7 +182,8 @@ async function play(seed) {
     else if (spendMode==='focus') spendFocus();
     if (keepBarn) {
       s.barn.hp=s.barn.maxHp;
-      for (const e of s.enemies) if (e.type==='bear' && routeLen(e.pathId)-e.d<4) {
+      // 3.6.0: a bear that reaches the barn bites ENDLESS_PAY.bearBite and the run goes on: its leak bites the virtual barn like any other.
+      if (!PAY.bearBite) for (const e of s.enemies) if (e.type==='bear' && routeLen(e.pathId)-e.d<4) {
         e.d=Math.max(0,e.d-40); bearPushes++; if (armed!==null && cur>=armed) { vbarn=0; vEnd??=cur; }
       }
     }

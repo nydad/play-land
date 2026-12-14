@@ -2,8 +2,7 @@ import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName} from '../data/enemies.js';
 import {VISITORS} from '../data/visitors.js';
-import {ENDLESS_PAY} from '../data/endless-pay.js';
-import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,GUEST_BREACH,GUEST_RULES,HUNT,LEADER_RULES,SURPRISE,TIPS,VISITOR_HINTS} from '../data/text.js';
+import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,VISITOR_HINTS} from '../data/text.js';
 import {AFFIXES,OMENS,TWIST_NEXT,TWIST_NONE,omenOfStage,omenRule,twistPhase,twistTitle,twistWords} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
@@ -24,10 +23,11 @@ import {makeScreens,stageProgress,currentEndless,eliteIntro,cardWaitLine} from '
 import {byRoad,matchup,road,roadNames,SCOUT_TIP} from './briefing.js';
 import {batchim,compact} from '../data/units.js';
 import {wayRow,forecastLoad,loadClass,FOLD_LOADS,forestTag,forestChip,forestBanner,foldBriefs,forestPending,forestHolding,FOREST_HOLD,FOREST_RESTORED} from './forecast.js';
-import {loadSettings,saveSetting,makeMvpBook,PACES} from './share.js';
+import {loadSettings,saveSetting,makeMvpBook,PACES,records} from './share.js';
 import {previewThreats,countersFor,THREAT_ICONS,THREAT_LONG} from './counters.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {evolveNotice} from './hero-looks.js';
+import {makeRecordWatch,storedBest,marksOf,markNotice,milestoneNotice,RECORD_NOTICE,MARK_NOTICE,MILESTONE_NOTICE} from './endless.js';
 
 const {WAVE,COIN}=K;
 const rejects={money:'도토리가 모자라요',notOnPad:'터나 초소 바로 옆에 서 주세요',
@@ -73,7 +73,7 @@ const SKELETON=`
     <div class="ag-wallet" role="group" aria-label="도토리">${icon('acorn')}<b></b></div>
     <div class="ag-owed" hidden title="이 웨이브에서 이미 쓴 도토리를, 모으는 도토리의 절반씩 먼저 다시 채워요"></div>
     <div class="ag-level">${icon('hero')}<b></b><span class="ag-meter" aria-label="경험치"><i></i></span></div>
-    <div class="ag-barn-pill">${icon('barn')}<div><b></b><span class="ag-hp-line"><span class="ag-meter"><i></i></span><small></small></span><span class="ag-boss-hp" hidden><small role="status"></small><span class="ag-meter"><i></i></span></span></div></div>
+    <div class="ag-barn-pill">${icon('barn')}<div><b></b><span class="ag-hp-line"><span class="ag-meter"><i></i></span><small></small></span><span class="ag-boss-hp" hidden><small role="status"></small><span class="ag-meter"><i></i></span><span class="ag-boss-num" aria-hidden="true"></span></span></div></div>
     <div class="ag-tools"><button type="button" class="ag-speed" aria-keyshortcuts="G" hidden></button><button type="button" class="ag-guide-btn" aria-label="초소 설명" aria-keyshortcuts="H">${icon('guide')}<small>초소</small></button><button type="button" class="ag-audio"></button><button type="button" class="ag-pause" aria-label="잠깐 쉬어요">${icon('pause')}</button></div>
     <div class="ag-map-control" data-widget>
       <button type="button" id="ag-map" class="ag-map" aria-pressed="false"><canvas aria-hidden="true"></canvas></button>
@@ -105,7 +105,7 @@ const SKELETON=`
 <div class="ag-band">
   <div class="ag-boss" hidden><span class="ag-boss-art"></span><b></b><em></em><span class="ag-meter"><i></i></span><strong class="ag-boss-rule" role="alert"></strong><small class="ag-boss-roar" hidden></small></div>
   <div class="ag-notice-slot">
-    <div class="ag-leaders" role="group" aria-label="대장" hidden>${'<div class="ag-leader" hidden><span class="ag-leader-art"></span><b></b><em role="status"></em><span class="ag-meter"><i></i></span></div>'.repeat(LEADER_ROWS)}</div>
+    <div class="ag-leaders" role="group" aria-label="대장" hidden>${'<div class="ag-leader" hidden><span class="ag-leader-art"></span><b></b><em role="status"></em><span class="ag-meter"><i></i></span><span class="ag-leader-hp" aria-hidden="true"></span></div>'.repeat(LEADER_ROWS)}</div>
     <div class="ag-events" role="status" hidden><span></span><div><b></b><small></small></div></div>
   </div>
   <div class="ag-wave-row">
@@ -226,6 +226,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   context.addEventListener('click',relate);
   const chips=makeBuffChips(buffRow,{toast:text=>toast(text),reduced});
+  // 3.6.0 새 기록: the endless forest's previous best, read from the record book once per run (a new run or a load; a retry keeps it), told once
+  // when the run passes it (ui/endless.js makeRecordWatch); the result screen reads it for its 새 기록 tag.
+  const record=makeRecordWatch();
   const settings=loadSettings();
   const comboCount=combo.firstElementChild,multi=combo.lastElementChild;
   let s=null,simRef=null,generation=null,overview=false,showingTitle=false,paused=false,lastPad=null;
@@ -341,7 +344,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   const tray=makeTray(trayNode,state,command,onBuildPreview,text=>enqueue(text,'','target','toast',{duration:2200}),starReels);
   const screens=makeScreens(find('overlay'),game,{state,settings,command,menu,setting,mvp,getEndlessSave,finishStars:panel=>starReels.finishOn(panel),clear:()=>{input.clear();tray.close();},toast,
-    checkpoints:()=>getSim()?.checkpoints});
+    checkpoints:()=>getSim()?.checkpoints,endlessRecord:()=>record});
   const input=makeInput(find('joy'),()=>showingTitle || paused || !state() || screens.blocked(),key=>shortcut(key),e=>screens.key(e),source=>tray.cancelSell(source));
   function setOverview(on) {
     overview=on;onOverview(on);
@@ -392,7 +395,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   function reset(live,reason) {
     clearNotices();starReels.reset();slot.reset();chips.reset();input.clear();tray.close();syncSide();world.reset();screens.reset();
     setOverview(false);
-    if(simRef!==getSim()) {cheerShown=false;surprisesSaid.clear();}
+    if(simRef!==getSim()) {cheerShown=false;surprisesSaid.clear();record.start(live?.mode==='endless' ? storedBest(live,records()) : null,live?.run?.endlessBest);}
     // A retry or a load starts the fight again: its gimmicks are told again.
     gimmicksSaid.clear();disableBook.clear();
     generation=live?.gen;simRef=getSim();lastPad=null;nextAbilityToast=0;
@@ -520,6 +523,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'chapterClear':mvp.finishChapter(e.chapter,e.stats.mvp);clearNotices(true);screens.chapterClear(e);break;
       case 'victory':mvp.finishChapter(live.chapter,live.stats.chapterStats.mvp);clearNotices(true);break;
       case 'waveStart': {
+        // 3.6.0: the first endless wave past the previous best says so, once per run, ahead of the wave's own line (RECORD_NOTICE outranks it).
+        if(live.mode==='endless') {const line=record.pass(live.endless.wave);if(line) {enqueue(line[0],line[1],'star','jackpot',RECORD_NOTICE);haptic(40);}}
         if(e.globalIndex===1 && live.mode==='story') break;
         if(events.some(other=>other.type==='waveMod' && other.wave===e.globalIndex)) break;
         // v2.1: the notice says where the wave comes from ("웨이브 3 · 북쪽·동쪽 길에서 와요!").
@@ -707,13 +712,16 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // The hold's toast, waiting or showing, gives way: the banner says what happened at once.
       case 'forestShift':{const [title,line]=forestBanner(e);notices.drop(holdToast);enqueue(title,line,'forest','banner',FOREST_NOTICE);haptic(30);break;}
       case 'forestRestored':if(told(surprisesSaid,'forestRestored:'+live.gen)) enqueue(FOREST_RESTORED[0],FOREST_RESTORED[1],'forest','banner',{...FOREST_NOTICE,ttl:20000});break;
-      // 3.6.0 대장 사냥 표식 (sim/economy.js markLeader): the first mark of a run says the rule, the later ones the count and the share every leader
-      // now takes more. 숲의 선물 (sim/perks.js grantGift): a milestone wave's free card, whose hand waits on the HUD's card button.
-      case 'leaderMark':{
-        const [title,line]=told(surprisesSaid,'leaderMark') ? HUNT.firstMark(Math.round(ENDLESS_PAY.mark.boss*100)) : HUNT.mark(e.marks,Math.round(e.bonus*100));
-        enqueue(title,line,e.enemy,'jackpot',{duration:2600,ttl:6000});haptic(30);break;
-      }
-      case 'milestone':{const [title,line]=HUNT.milestone(e.k);enqueue(title,line,'forest','banner',FOREST_NOTICE);haptic(30);break;}
+      // 3.6.0 대장 사냥 표식 (sim/economy.js markLeader): a leader felled from endless wave 25 leaves a mark (s.endless.marks, +8% damage to leaders
+      // each). The first mark of a run says the rule, the later ones the count and the sum ("피버!" comes with its own notice), and the chip in the buff
+      // row keeps them (chips.sync). The milestones (25, 50, 75...) bring the forest's gift (sim/perks.js grantGift), a card pick with a keystone
+      // among the cards, whose hand waits on the HUD's card button: the banner says so over the card.
+      case 'leaderMark':
+        if(live.mode==='endless' && e.marks>0) {const [title,desc]=markNotice(e.marks,e.bonus,told(surprisesSaid,'leaderMark'));enqueue(title,desc,'wanted','jackpot',MARK_NOTICE);haptic(30);clock.force('hud');}
+        break;
+      case 'milestone':
+        if(live.mode==='endless' && e.k>0) {const [title,desc]=milestoneNotice(e.k);enqueue(title,desc,'forest','banner',MILESTONE_NOTICE);haptic(40);}
+        break;
     }
     if(strongestBite!==null) {
       haptic(45);feedback(barn,'danger');barnHit(strongestBite);
@@ -946,7 +954,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       enqueue('수비대장 곁의 초소는 더 빨리 쏴요','','hero','toast',{duration:3000});
     }
     const n=live.stats.combo;visible(combo,n>1 || !multi.hidden);label(comboCount,n+' 연속');
-    luck.sync(live.fever);chips.sync(live.buffs,slot.pending());
+    luck.sync(live.fever);chips.sync(live.buffs,slot.pending(),marksOf(live));
     const pct=Math.floor(Math.min(1,h.ult)*100);
     // 3.6.0: a full gauge says whether a press would throw now (the sim's aim, h.logPreview): '불!' with an animal in reach, '멀어요' without one.
     const aim=h.ultReady && !!h.logPreview;

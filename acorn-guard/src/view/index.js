@@ -33,6 +33,7 @@ import { Ambient } from './ambient.js';
 import { Mood } from './mood.js';
 import { RoadCues } from './roads.js';
 import { SNOW, SOIL, digPins } from './guest-looks.js';
+import { drawLogAim } from './log-aim.js';
 import './level-up.css';
 
 function findId(list, id) {
@@ -84,6 +85,8 @@ export function createView(canvas, options = {}) {
     : new PortableRigs(stage.scene, scenery);
   const fx = new Effects(stage.scene, assets, camera, feel);
   const terrain = new Terrain(stage.scene, firstMap, routes, assets, batches, fx, scenery);
+  // The ground's height as a plain function, made once (3.6.0 log-aim.js reads it every frame).
+  const groundAt = (x, z) => terrain.height(x, z);
   const restoreMasks = terrain.ground.restoreMasks;
   canvas.addEventListener('webglcontextrestored', restoreMasks);
   const ambient = new Ambient(stage.scene, terrain, fx, scenery);
@@ -1254,6 +1257,8 @@ export function createView(canvas, options = {}) {
     }
     disableMarks.warnings(s, village.towers, clock);
     digRings(s);
+    // 3.6.0 where 불 통나무 would be set down while its gauge is full (view/log-aim.js; the sim drops the pick outside a wave or its countdown).
+    if (s.phase === 'wave' || s.phase === 'countdown') drawLogAim(fx, s.hero, groundAt, clock, feel.motion, feel.flash);
     for (let i = ambushes.length - 1; i >= 0; i--) {
       const a = ambushes[i], route = routes.get(a.pathId);
       a.left -= dt;

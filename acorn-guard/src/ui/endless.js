@@ -1,0 +1,73 @@
+import {ENDLESS_PAY} from '../data/endless-pay.js';
+import {percent} from '../data/units.js';
+import {HUNT} from '../data/text.js';
+
+// 3.6.0 끝없는 숲의 목표들, the HUD's side: a new record told once per run, the leader hunt's marks (a notice per mark and a chip while any are held),
+// the 25-wave milestones and the result screen's numbers (screens.js endlessRows). Pure: no DOM and no storage here, so the tests read every line.
+// The sim keeps the marks (s.endless.marks, absent until the first one: an older save, a story run or an endless run before wave 25 has none) and
+// emits {type:'leaderMark', marks, bonus, enemy, x, z} on a leader's fall from endless wave 25 and {type:'milestone', k, picks} at k 25, 50, 75...;
+// this side never needs them to exist: no marks reads as 0, and a missing event shows nothing.
+
+// A mark's share of the damage a leader takes (ENDLESS_PAY.mark.boss, kept out of constants.js so the story's stage digests stay as they are; 8%
+// until that table names it). The bonus is the marks times that share: 3 marks, +24%.
+export const markShare=()=>ENDLESS_PAY.mark?.boss ?? 0.08;
+export const marksOf=s=>s?.mode==='endless' && s.endless?.marks>0 ? s.endless.marks|0 : 0;
+export const huntBonus=marks=>marks>0 ? marks*markShare() : 0;
+// The notice of a new mark: [title, line] (HUNT.mark: "대장 사냥 표식 3개!", "이제 모든 대장이 24% 더 아파해요 · ..."); the first of a run says the rule
+// instead (HUNT.firstMark). The event's own bonus wins over the local sum when it has one.
+export function markNotice(marks,bonus=huntBonus(marks),first=false) {
+  return first ? HUNT.firstMark(percent(markShare())) : HUNT.mark(marks,percent(Number.isFinite(bonus) ? bonus : huntBonus(marks)));
+}
+// The chip beside the buff chips while marks are held: the count in its small type ("×3"), the bonus as its value ("+24%"), and the tooltip a tap says.
+// Short on purpose: a phone's streak column is 106 px wide (120 px on a short landscape screen) and a chip never wraps, so "×15 +120%" still fits it.
+export function markChip(marks) {
+  const bonus='+'+percent(huntBonus(marks))+'%';
+  return {name:'×'+marks,value:bonus,tip:'대장 사냥 표식 '+marks+'개 · 대장이 받는 피해 '+bonus+' · 이번 판 내내'};
+}
+
+// The milestones come every MILESTONE_EVERY endless waves (25, 50, 75...). The notice: [title, line]; the wave still to go from k to the next one
+// (k 30: 20 waves to 50; on a milestone itself, the whole stretch to the one after it).
+export const MILESTONE_EVERY=25;
+export const milestoneNotice=k=>HUNT.milestone(k);
+export function nextMilestone(k) {
+  const at=(Math.floor(Math.max(0,k|0)/MILESTONE_EVERY)+1)*MILESTONE_EVERY;
+  return {at,left:at-Math.max(0,k|0)};
+}
+
+// The new record: "새 기록! 웨이브 31 · 지난 최고 30".
+export const recordNotice=(wave,prev)=>['새 기록! 웨이브 '+wave,'지난 최고 '+prev];
+// The best the record book (share.js records()) holds for the group this run's record goes to, or null when the run keeps no record (a practice run
+// is never saved, and the story has no wave record).
+export function storedBest(s,book) {
+  if(s?.mode!=='endless' || s.run?.practice) return null;
+  const best=book?.[s.run?.assisted ? 'assisted' : 'fair']?.endless;
+  return Number.isFinite(best) && best>0 ? best : 0;
+}
+// Once per run (a retry keeps it; a new run or a load starts it again). `start` takes the stored best when the run begins or loads and the run's own
+// furthest wave (s.run.endlessBest): the book saves every endless wave start (game/save.js), so a resumed run that already holds the record finds its
+// own wave there and has nothing to pass; a run with no previous best (a first forest, a practice run) has nothing to pass either. `pass` is asked at
+// each endless wave start and gives the notice the first time the wave goes past the previous best, then never again in the run. `prev` stays for the
+// result screen's 새 기록 tag.
+export function makeRecordWatch() {
+  let prev=0,armed=false;
+  return {
+    start(stored,runBest=0) {
+      prev=stored>0 ? stored : 0;
+      armed=prev>0 && !((runBest ?? 0)>=prev);
+    },
+    pass(wave) {
+      if(!armed || !(wave>prev)) return null;
+      armed=false;
+      return recordNotice(wave,prev);
+    },
+    get prev() {return prev;},
+    get armed() {return armed;},
+  };
+}
+
+// How each is queued (ui/notices.js): the record and the milestone outrank the strip's everyday lines and may wait out a busy moment, as the forest's
+// notices do (ui/index.js FOREST_NOTICE); the milestone comes with its card pick, so it shows over the card. A mark comes as the leader falls, among
+// the kill's own lines and the fever: a jackpot's rank, a moment's wait.
+export const RECORD_NOTICE=Object.freeze({overModal:true,priority:5,duration:3200,ttl:12000});
+export const MILESTONE_NOTICE=Object.freeze({overModal:true,priority:5,duration:3600,ttl:12000});
+export const MARK_NOTICE=Object.freeze({priority:4,duration:2600,ttl:8000});

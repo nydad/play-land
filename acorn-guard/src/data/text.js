@@ -86,7 +86,7 @@ export const HUNT = {
   mark: (marks, bonus) => ['대장 사냥 표식 ' + marks + '개!', '이제 모든 대장이 ' + bonus + '% 더 아파해요 · 피버 · 불 통나무 가득'],
   // The first mark of a run says the rule (the notice is told once a run, as the other firsts).
   firstMark: bonus => ['대장 사냥 표식!', '대장을 쓰러뜨릴 때마다 표식이 쌓여요 · 다음 대장들이 ' + bonus + '%씩 더 아파해요'],
-  milestone: k => [k + '웨이브 이정표 · 숲의 선물!', '숲이 주는 카드 한 장을 골라요 · 카드 버튼을 눌러요'],
+  milestone: k => [k + '웨이브 이정표 · 숲의 선물!', '결단 카드가 든 카드 한 장을 골라요 · 카드 버튼을 눌러요'],
   sheet: '숲의 선물이 왔어요',
   sheetNote: k => k + '웨이브 이정표 · 카드 한 장을 골라요',
   chip: '숲의 선물',

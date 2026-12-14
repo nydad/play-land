@@ -1,6 +1,7 @@
 import { FEVER, SLOT } from '../data/constants.js';
 import { bar, el, flag, label, number, visible } from './dom.js';
 import { icon } from './icons.js';
+import { markChip } from './endless.js';
 
 const feverEffect='초소 공격 속도 +'+Math.round((FEVER.rate-1)*100)+'%, 대장 이동 속도 +'+Math.round((FEVER.speed-1)*100)+'%';
 const feverShort='초소 +'+Math.round((FEVER.rate-1)*100)+'% · 대장 +'+Math.round((FEVER.speed-1)*100)+'%';
@@ -246,21 +247,40 @@ export function chipTip(key,value) {
 // not told yet, which the chip leaves out until the reels stop.
 export function makeBuffChips(root,{toast,reduced}) {
   const rows=[];
-  for (const [key,name,show] of CHIPS) {
-    const chip=el('span','ag-chip'), value=el('b');
+  function chipNode(key,art,name) {
+    const chip=el('span','ag-chip'), small=el('small',null,name), value=el('b');
     chip.dataset.key=key; chip.tabIndex=0; chip.setAttribute('role','img'); chip.hidden=true;
-    chip.append(slotArt(key),el('small',null,name),value);
+    chip.append(slotArt(art),small,value);
     const say=()=>{ if (chip._tip) toast?.(chip._tip); };
     chip.addEventListener('click',say);
     chip.addEventListener('keydown',e=>{ if (e.key==='Enter' || e.key===' ') { e.preventDefault(); say(); } });
-    root.append(chip); rows.push({key,name,show,chip,value,last:0});
+    root.append(chip);
+    return {chip,small,value};
   }
+  for (const [key,name,show] of CHIPS) rows.push({key,name,show,...chipNode(key,key,name),last:0});
+  // 3.6.0 대장 사냥 (ui/endless.js): the endless forest's leader marks ride the same row, last, while any are held: how many and what they add to
+  // the damage a leader takes ("×3 +24%"). Its text is rebuilt only when the count changes; a new mark pops it as a gain does.
+  const hunt={...chipNode('mark','wanted',''),marks:0};
   root.hidden=true;
   // The first sync after a start or a restore shows the buffs as they stand; later gains pop.
   let fresh=true;
+  function syncHunt(marks) {
+    const on=marks>0;
+    visible(hunt.chip,on);
+    if (!on) { hunt.marks=0; return false; }
+    if (hunt.marks!==marks) {
+      const c=markChip(marks);
+      label(hunt.small,c.name);label(hunt.value,c.value);
+      hunt.chip._tip=c.tip; hunt.chip.title=c.tip; hunt.chip.setAttribute('aria-label',c.tip);
+      if (!fresh && marks>hunt.marks && !reduced?.matches) hunt.chip.animate?.([{scale:1.45},{scale:1}],{duration:380,easing:'cubic-bezier(.2,.9,.3,1.3)'});
+      hunt.marks=marks;
+    }
+    return true;
+  }
   return {
-    sync(buffs,held={}) {
-      let any=false;
+    // marks (3.6.0): the leader marks the run holds (ui/endless.js marksOf: 0 outside the endless forest).
+    sync(buffs,held={},marks=0) {
+      let any=syncHunt(marks);
       for (const row of rows) {
         const amount=Math.max(0,(buffs?.[row.key] ?? 0)-(held[row.key] ?? 0));
         const on=amount>1e-9;
@@ -276,6 +296,6 @@ export function makeBuffChips(root,{toast,reduced}) {
       visible(root,any);
       fresh=false;
     },
-    reset() { for (const row of rows) { row.last=0; row.chip.hidden=true; } root.hidden=true; fresh=true; },
+    reset() { for (const row of rows) { row.last=0; row.chip.hidden=true; } hunt.marks=0; hunt.chip.hidden=true; root.hidden=true; fresh=true; },
   };
 }

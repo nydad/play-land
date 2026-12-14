@@ -50,6 +50,12 @@ export function waveHp(c,index,mod=c.waveById?.get(index)?.mod) {
   const swarm=mod==='swarm';
   return Math.min(ENDLESS.maxMultiplier,WAVE.growth ** Math.min(400,exponent) * c.data.TUNING.chapterHpMul[c.s.chapter-1] * (endless ? endlessRise(index) : 1)) * DIFFICULTY[c.s.difficulty].hp*(swarm?0.6:1);
 }
+// 3.6.0 the share of a wave-scaled hit an endless leader takes. The hero's throw, the burning log, its burst and its fire and a chain pop follow the
+// animals' whole rise (w.hpMul, combat.heroScale, economy chainPop: they keep their share of an animal); a leader rises only by
+// endlessRise**ENDLESS_PAY.leaderRise (enemyHp), so against a leader those hits follow the leader's rise instead and keep their share of a leader.
+// Without it the hero alone melted the leaders of the late forest (the measurement: from endless wave 150 every leader's damage was the hero's).
+// 1 in the story and to endless wave 30 (the rise is 1 there), so nothing recorded moves.
+export const leaderShare=(c,wave)=>c.s.mode==='endless' ? endlessRise(wave)**(ENDLESS_PAY.leaderRise-1) : 1;
 function visitingBoss(c,wave) {
   return c.s.mode==='story' && c.data.WAVES &&
     wave!==c.data.WAVES.slice(0,c.s.chapter).reduce((n,w)=>n+w.length,0);

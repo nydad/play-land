@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { createSim } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { waveSpec, seatsOf } from '../src/sim/waves.js';
-import { spawn, moveEnemies, enemyHp, waveHp, endlessRise } from '../src/sim/enemies.js';
+import { spawn, moveEnemies, enemyHp, waveHp, endlessRise, leaderShare } from '../src/sim/enemies.js';
 import { hit, payload } from '../src/sim/combat.js';
 import { baseBounty, deaths, leaks } from '../src/sim/economy.js';
 import { initWorld } from '../src/sim/world.js';
@@ -21,7 +21,7 @@ import { CHAPTERS } from '../src/data/chapters.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { AFFIXES } from '../src/data/omens.js';
-import { DT, ENDLESS, WAVE } from '../src/data/constants.js';
+import { DT, ENDLESS, WAVE, ULT } from '../src/data/constants.js';
 import { ENDLESS_PAY } from '../src/data/endless-pay.js';
 import { ENDLESS_LEADERS, lapLineup, isSeat } from '../src/data/endless-leaders.js';
 import { FOREST } from '../src/data/endless-forest.js';
@@ -255,6 +255,26 @@ test('3.6.0 leaderRise: an endless leader takes the square root of endlessRise, 
   assert.notEqual(enemyHp(story, 'boar', 'N', at(100), false, null), stageHp);
   story.s.mode = 'story';
   assert.equal(enemyHp(story, 'boar', 'N', 6, false, null), stageHp);
+});
+
+test('3.6.0 a wave-scaled hit (the hero\'s throw, the burst, the fire, a chain pop) on an endless leader follows the leader\'s rise; a tower\'s hit does not', () => {
+  // The hero, the burning log and the chain pop scale with the animals' whole rise (w.hpMul); a leader rises by endlessRise**leaderRise, so on a leader
+  // those hits take endlessRise**(leaderRise - 1) of their damage (enemies.leaderShare) and keep their share of a leader at any wave.
+  const taken = (f, e, by) => { e.hp = e.maxHp; e.shield = false; hit(f, e, payload(f, by === 'tower' ? 1 : 'hero', by === 'tower' ? 'sling' : 'hero', null, 1000, 'fire', true, by), e.x, e.z); return e.maxHp - e.hp; };
+  for (const k of [20, 30, 64, 120, 200]) {
+    const f = arena('endless', 8, at(k)), leader = spawn(f, 'crowking', 'N', at(k), false, 20), mouse = spawn(f, 'mouse', 'N', at(k), false, 21);
+    const share = leaderShare(f, at(k)), tower = taken(f, leader, 'tower');
+    close(share, endlessRise(at(k)) ** (ENDLESS_PAY.leaderRise - 1));
+    if (k <= 30) assert.equal(share, 1);
+    for (const by of ['hero', 'fire', 'pop']) close(taken(f, leader, by) / tower, share, 5e-3);
+    close(taken(f, leader, 'ult') / tower, share * ULT.bossDamage, 5e-3);
+    // An ordinary animal takes every hit whole.
+    for (const by of ['hero', 'fire', 'pop', 'ult']) close(taken(f, mouse, by), taken(f, mouse, 'tower'));
+  }
+  // The story never reads it.
+  const story = arena('story', 8, 48), owl = spawn(story, 'crowking', 'N', 48, false, 20);
+  assert.equal(leaderShare(story, 48), 1);
+  close(taken(story, owl, 'hero'), taken(story, owl, 'tower'));
 });
 
 test('3.6.0 the winter leaders fight on the endless board: wave 54\'s frost fox in the boar\'s seat, forecast by name, freezes, splits and falls', () => {

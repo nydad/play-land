@@ -1,6 +1,6 @@
 import { BOOMERANG, DAMAGE, DIFFICULTY, DT, FIRE, HERO, HONEY, MATCHUP, STATUS, SYNERGY, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP, SKILL_CHAPTER } from '../data/constants.js';
 import { towerMemory } from './towers.js';
-import { addSlow, status, thresholds, waveHp, guardOf, darkened, splitWorm } from './enemies.js';
+import { addSlow, status, thresholds, waveHp, guardOf, darkened, splitWorm, leaderShare } from './enemies.js';
 import { spray, muskRate } from './musk.js';
 import { guardMul, learn, tell, soak } from './guests.js';
 import { omenFx } from './omen.js';
@@ -143,6 +143,9 @@ function markUnder(m,value,time) {
   if (!(m.under>0) || value>m.underValue) { m.underValue=value; m.under=time; }
   else if (value===m.underValue) m.under=Math.max(m.under,time);
 }
+// The hits whose damage follows the wave's health (w.hpMul, heroScale, chainPop): the hero's throw, the burst, the fire and a chain pop (the log's
+// crush is weighed where it is made, logs).
+const RISING=new Set(['hero','ult','fire','pop']);
 export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.dtype==='beam') {
   if (e.hp<=0) return;
   // v2.1 black tier: the first hit on a shielded animal does nothing but break the shield.
@@ -155,7 +158,8 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   const vuln=(m.mark>0?m.markValue:0)+m.pool.melt+(e.frozen?p.shatter:0)+(shock?SYNERGY.shock.elec+p.wetShock:0)+
     (shatter?SYNERGY.shatter.blast:0)+(e.boss?p.bossHunter+markBonus(c.s):0);
   const cover=area && e.hidden && !e.revealed ? STATUS.hiddenAreaDamage : 1;
-  const base=p.dmg*scale*cover*(e.boss && p.by==='ult' ? ULT.bossDamage : 1);
+  // 3.6.0: a wave-scaled hit on an endless leader follows the leader's rise (enemies.leaderShare; the log's crush takes it in logs).
+  const base=p.dmg*scale*cover*(e.boss && p.by==='ult' ? ULT.bossDamage : 1)*(e.boss && RISING.has(p.by) ? leaderShare(c,e.wave) : 1);
   // Archetype matchups (§20.D D1) come before armor: e.g. armored takes phys ×0.5, runners blast ×0.6.
   // Fourth round: branch specials hunt their prey (`hunt: { mul, tags }`).
   // v3.0.7 sting / flip: shredded armour (a flipped animal counts as all gone) also eases the armoured penalty.
@@ -973,7 +977,7 @@ export function logs(c) {
       if (d===null || d<lo || d>hi) continue;
       mem.hit.add(e.id);
       const share=e.maxHp*(e.boss?LOGROLL.bossPct:LOGROLL.pctHp);
-      const p=payload(c,'hero','hero',null,Math.max(mem.dmg*(e.boss?LOGROLL.bossDamage:1),share),'crush',false,'log');
+      const p=payload(c,'hero','hero',null,Math.max(mem.dmg*(e.boss?LOGROLL.bossDamage*leaderShare(c,e.wave):1),share),'crush',false,'log');
       p.knock=LOGROLL.knock; p.contact={logId:log.id,contactD:log.d};
       hit(c,e,p,log.x,log.z);
     }

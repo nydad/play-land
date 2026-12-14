@@ -233,8 +233,9 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
     }
   }
   c.s.stats.dmgDealt+=dmg; c.s.stats.chapterStats.dmgDealt+=dmg;
-  // 3.2.3: the burning log's own crush, fire and bombardment do not refill the gauge that fired them.
-  if (p.by!=='ult' && p.by!=='log' && p.by!=='fire' && !c.s.hero.casting && (p.owner==='hero'||typeof p.owner==='number')) {
+  // 3.2.3: the burning log's own crush, fire and bombardment do not refill the gauge that fired them. 3.6.0: nor does anything while the log is
+  // still in the air or rolling (the throw is 0.45 s where the old acorns fell for 1.6 s: the gauge stays as still as long as it did).
+  if (p.by!=='ult' && p.by!=='log' && p.by!=='fire' && !c.s.hero.casting && !c.s.logs?.length && (p.owner==='hero'||typeof p.owner==='number')) {
     const cost=c.data.TUNING.ultCost;
     const chapterCost=Array.isArray(cost)?cost[c.s.chapter-1]:cost;
     charge(c,dmg*c.ultCharge/(chapterCost*c.s.wave.hpMul));
@@ -816,7 +817,7 @@ export function logBurst(c,x,z) {
     if (ledger.remaining<=0) break;
     const e=bodies[i].e;
     if (e.hp<=0) continue;
-    const p=payload(c,'hero','hero',null,ledger.remaining/(bodies.length-i)/(e.boss ? ULT.bossDamage : 1),'blast',true,'ult');
+    const p=payload(c,'hero','hero',null,ledger.remaining/(bodies.length-i),'blast',true,'ult');
     p.knock=ULT.knock; p.castId=ledger.castId;
     // Area damage, as the acorns' splash was (areaHit): a buried, unrevealed body takes STATUS.hiddenAreaDamage of its share (CONTRACT D7).
     hit(c,e,p,x,z,1,true);

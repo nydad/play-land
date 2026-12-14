@@ -190,9 +190,10 @@ export const SYNERGY = Object.freeze({
 // (combat.js logBurst): one blast of radius `burst` (Lv29, hero stage 6: `evolvedBurst`) that shares `count` times the old acorn's hit among the bodies
 // in it, nearest first. The acorn's hit is (dmg + waveDmg × wave) × the wave's HP scale, +evolutionDmg a hero stage up to evolutionStages (the Lv20
 // evolution). A body takes at most targetCap of its health from one throw's burst, a leader bossCap (and bossDamage of each hit), so the
-// skill as a whole stays what the log and the bombardment did together. throwTime: the seconds the hero is in the throw (no gauge from his own hits,
-// a crate's 'ult' prize waits for its end).
-export const ULT = { throwTime: 0.45, count: 12, dmg: 27, waveDmg: 5.2, evolutionDmg: 0.12, evolutionStages: 4,
+// skill as a whole stays what the log and the bombardment did together. The acorns scattered and many fell on empty road; the burst lands where it is
+// thrown, so its hit is 22 + 4.2 a wave (the acorn's was 27 + 5.2; at 27 + 5.2 the normal bot finished stage 3's mole king, which should bite the
+// barn, on one seed of two). throwTime: the seconds the hero is in the throw (no gauge from his own hits, a crate's 'ult' prize waits for its end).
+export const ULT = { throwTime: 0.45, count: 12, dmg: 22, waveDmg: 4.2, evolutionDmg: 0.12, evolutionStages: 4,
   evolvedStage: 6, burst: 2.6, evolvedBurst: 3.2,
   bossDamage: 0.35, bossCap: 0.12, targetCap: 0.3, knock: 0.8 };
 // kills[chapter-1] kill steps fill the gauge (endless uses the last entry). No refill while active.

@@ -454,8 +454,8 @@ test('depth 9 - widened boss abilities reach the lane and hero damage stays in l
 });
 
 // 3.6.0: the bombardment is the burst where the thrown log lands (combat.js logBurst): its budget is ULT.count of the old acorn's hit, snapshotted
-// from the wave's HP scale, shared evenly, nearest first. A leader's share is divided by ULT.bossDamage before hit() multiplies it back, so it costs
-// the budget what it deals.
+// from the wave's HP scale, shared evenly, nearest first. A leader takes ULT.bossDamage of its share (as each acorn did) and the ledger spends only
+// what it dealt, so the rest goes to the bodies after it.
 test('depth 10 - the burning log\'s burst snapshots wave HP scaling and keeps the boss multiplier on impact',()=>{
   const data=field([group('boar'),group('beetle')]);
   for (let id=2;id<=SKILL_CHAPTER.ult;id++) {
@@ -482,7 +482,7 @@ test('depth 10 - the burning log\'s burst snapshots wave HP scaling and keeps th
   const raw=(ULT.dmg+ULT.waveDmg*s.wave.latest)*scale, hits=events.filter(e=>e.type==='hit' && e.by==='ult');
   // As far from the burst as each other: the leader (lower id) first, half the budget; the escort the rest.
   const blast=(damage,target)=>Math.round(Math.max(damage*0.4,damage-0.5*target.armor)*10)/10;
-  const first=blast(ULT.count*raw/2,boss);
+  const first=blast(ULT.count*raw/2*ULT.bossDamage,boss);
   near(hits.find(e=>e.id===boss.id).dmg,first);
   near(hits.find(e=>e.id===escort.id).dmg,blast(ULT.count*raw-first,escort));
   assert.equal(hits.length,2);

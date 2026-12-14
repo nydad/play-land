@@ -1174,8 +1174,8 @@ test('stage-two rally speeds both towers even when the captain stands outside th
   assert.ok(ordinary.every((n,i)=>n>0 && rallied[i]>n));
 });
 
-// 3.6.0 (was 'ult cones scale boss damage ...'): hit() still takes ULT.bossDamage of an 'ult' hit on a leader, and the burst divides a leader's
-// share by it first, so the leader's share costs the budget what it deals (both bodies here take their even half, nearest first, ties by id).
+// 3.6.0 (was 'ult cones scale boss damage ...'): hit() still takes ULT.bossDamage of an 'ult' hit on a leader, the burst's share too, as each acorn
+// did: the leader takes ULT.bossDamage of its even half and the ledger only spends what it dealt, so the escort takes the rest (nearest first, ties by id).
 test('the burst scales boss damage and charge uses the chapter cost after unlock',()=>{
   const c=arena(SKILL_CHAPTER.ult), boss=mob(c,'boar',10), escort=mob(c,'beetle',10);
   for (const e of [boss,escort]) e.hp=e.maxHp=1e6;
@@ -1185,7 +1185,7 @@ test('the burst scales boss damage and charge uses the chapter cost after unlock
   hit(c,escort,plain,escort.x,escort.z); near(escort.maxHp-escort.hp,blastDamage(raw,escort));
   for (const e of [boss,escort]) e.hp=e.maxHp;
   logBurst(c,boss.x,boss.z);
-  const half=ULT.count*raw/2, first=blastDamage(half,boss);
+  const half=ULT.count*raw/2, first=blastDamage(half*ULT.bossDamage,boss);
   near(boss.maxHp-boss.hp,first);
   near(escort.maxHp-escort.hp,blastDamage(ULT.count*raw-first,escort)); near(c.s.hero.ult,0);
   c.s.hero.casting=0;
@@ -1338,6 +1338,17 @@ test('crate charge collected during the throw is applied when it ends',()=>{
   assert.ok(c.events.some(e=>e.type==='crateRoll' && e.result==='ult'));
   near(h.ult,0); assert.equal(c.cast.crateCharge,1);
   finishCast(c); near(h.casting,0); near(h.ult,1);
+});
+// 3.6.0: the acorns fell for 1.6 s and the gauge stood still meanwhile; the throw is 0.45 s, so the gauge also stands still while the log rolls.
+test('3.6.0 the gauge does not fill while the thrown log is still rolling, and fills again once it stops',()=>{
+  const c=arena(SKILL_CHAPTER.ult), h=c.s.hero, walker=mob(c,'mouse',30), target=mob(c,'boar',10);
+  target.hp=target.maxHp=1e6;
+  Object.assign(h,{x:walker.x,z:walker.z});
+  assert.equal(fireLog(c),undefined);
+  finishCast(c); near(h.casting,0); assert.ok(c.s.logs.length,'the log is rolling');
+  strike(c,target,50,'elec'); near(h.ult,0);
+  while (c.s.logs.length) logs(c);
+  strike(c,target,50,'elec'); assert.ok(h.ult>0,'the gauge fills once the log has stopped');
 });
 test('owned perk effects alter actual stats, prices and branch damage',()=>{
   const data=quietField(), save=createSim({data}).save(), cp=save.checkpoints.wave;

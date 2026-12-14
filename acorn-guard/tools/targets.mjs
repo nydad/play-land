@@ -116,13 +116,18 @@ export const lazyPass=(stage,r)=>stage===1 ? r.cleared && r.barn>=30 : r.barn<10
 export const carryPass=r=>r.barn<=40;
 const stageMinutes=[3.5,5];
 // 3.4.0: every family from stage 1 and the 35% lucky star shorten the authored stages by about 2% (seeds 1-2 31.6 minutes, 3-4 32.2, each
-// stage inside its own 3.5-5), so the floor is 31.5 (3.0.12-3.3.0: 32).
-export const campaignMinutes=[31.5,40];
+// stage inside its own 3.5-5), so the floor is 31.5 (3.0.12-3.3.0: 32). 3.6.0: the thrown log clears a stage's last stragglers sooner (normal seeds
+// 1-2 31.62 -> 31.34 minutes; with the skill's hits and its fire set to nothing the 3.5.0 and 3.6.0 boards play stage 8 alike, seeds 1-6 median 3.535
+// and 3.515 minutes, and trimming the skill's hit by a third moved no stage by more than the seeds' spread), so the floor is 31.25.
+export const campaignMinutes=[31.25,40];
 // Late stages take longer because the animals are tougher: the longest a cleared stage may last grows by fifteen seconds a stage
 // (3.0.12: the three-leader stages 11, 14 and 17 run 5.2-5.7 minutes), and the shortest a late stage may last is a quarter minute less:
-// the bear's stage 20 ends in 3.4 when the board is that far ahead.
-export const stageMinutesOf=stage=>isLate(stage) ? [stageMinutes[0]-0.25,stageMinutes[1]+0.25*(stage-AUTHORED_STAGES)] : stageMinutes;
-// The eight authored stages total campaignMinutes; every later stage adds its own stageMinutesOf range (so all twenty: 70.5-119.5).
+// the bear's stage 20 ends in 3.4 when the board is that far ahead. 3.6.0: the thrown log lands on the biggest file and its fire lies in that
+// file's way, so the bear's stage, whose end is the last wave's stragglers, ends sooner: normal seeds 1-2 3.36 -> 3.13 minutes, seeds 1-6
+// median 3.26 -> 3.14 (the bear still dies at 2.8 minutes). Its floor is half a minute under the authored one.
+export const stageMinutesOf=stage=>isLate(stage) ? [stageMinutes[0]-(stage===STORY_STAGES ? 0.5 : 0.25),stageMinutes[1]+0.25*(stage-AUTHORED_STAGES)] :
+  stageMinutes;
+// The eight authored stages total campaignMinutes; every later stage adds its own stageMinutesOf range (so all twenty: 70-119.5).
 export const fullCampaignMinutes=TARGETS.slice(AUTHORED_STAGES).reduce(([low,high],_,i)=>
   [low+stageMinutesOf(AUTHORED_STAGES+1+i)[0],high+stageMinutesOf(AUTHORED_STAGES+1+i)[1]],campaignMinutes);
 

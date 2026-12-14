@@ -13,10 +13,14 @@ tail.mjs = stage-check's sample() on one stage and seed with constants changed i
 1. WHY THE LEADERS STOPPED DYING (3.5.0, bosswall seeds 1-3, focus and greedy spending, with and without the hero chasing the leader)
   - The health did drop. Two things hid it: the boss bar moved in whole percents and a health above 10억 read in whole 억, so an 80억 leader sat
     on the same bar and number for seconds at a time.
-  - Ladybugs and healing-aura elites healed a leader 0.5% of the LEADER's own maximum health a second (bossHeal). From about wave 120 one
-    healer undid most of a late board's damage: a k132 king beetle (82.9억) took 167-191 s and leaked on seed 2 at 81% removed.
-  - Leaders took the forest's whole extra rise (endlessRise) on top of the wave's growth, like the animals, and outgrew the board: with the hero
-    held back from the leader (noescort, the weak-board proxy) the first leader leaked at k132 and the board fell at k141 (kill share 51%).
+  - Ladybugs and healing-aura elites healed a leader 0.5% of the LEADER's own maximum health a second (bossHeal): about 4억 a second on an
+    80억 leader, eight times what the board dealt it, so while one walked beside a leader its bar went backwards. On the bot boards a healer
+    reached a late leader now and then: k100+ leaders were mended 0.2-23% of their health (the most a k134 crow king, greedy seed 1, which
+    then leaked at 78% removed).
+  - Leaders took the forest's whole extra rise (endlessRise) on top of the wave's growth, like the animals, and outgrew the board: the k132
+    king beetle (82.9억, never healed) took 167-226 s and leaked in 4 of 9 runs at 73-92% removed; with the hero held back from the leader
+    (noescort, the weak-board proxy) the first leader leaked at k132 (a crow king). The ordinary animals still fell 92-100% a wave through
+    k138; the probes stopped at their k136-140 cap, so their last wave's low kill share is the cut, not a fall.
   - A leaking bear ended the run outright, whatever the barn held.
   - The four winter leaders 3.1.7 promised the forest never came (the forest replays stages 1-8), and the cards dried up after wave 50.
 
@@ -29,9 +33,10 @@ tail.mjs = stage-check's sample() on one stage and seed with constants changed i
   mark .08 from 25    every leader felled adds 8% to all leader damage, a 10 s fever and a full log gauge
   milestone 25        every 25th wave a free card with a decision card in it
   winter leaders      from wave 49 half of each cycle's leader seats go to the ant king, frost fox, owl and hedgehog king
-  Trials on bosswall seed 1 to k200 (leaderRise / mark.boss): P 0.5/.08, Q 0.75/.05, R 1/.08 all killed every leader with the hero escorting;
-  without the escort and on greedy spending the leaders' median seconds alive over k100-199 were P 40/50/51/77/205/103/88/78/71/143,
-  Q 37/58/102/104/194/105/118, R 50/56/75/101/233/122/95/172, and Q let owls through at k180. P shipped.
+  Trials on bosswall seed 1 (leaderRise / mark.boss): P 0.5/.08, Q 0.75/.05, R 1/.08. With the hero escorting, to k200, P and R killed all
+  57 leaders and Q 55 (an owl and a frost fox leaked at k180). Without the escort and on greedy spending the leaders' median seconds alive by
+  ten waves from k100 were P 40/50/51/77/205/103/88/78/71/143 (to k199), Q 37/58/102/104/194/105/118 (run stopped at k169), R
+  50/56/75/101/233/122/95/172 (stopped at k173, the last from two leaders); every leader they met died. P shipped.
 
 3. THE THROWN LOG ON THE STORY BOARDS
   The burning log is now thrown at the nearest leader within 14 m, else at the spot that meets the biggest file, and the burst lands there. Its
@@ -80,24 +85,28 @@ tail.mjs = stage-check's sample() on one stage and seed with constants changed i
   non-boss share of the barn lost 20.3%. Snapshot minutes 80.73 -> 78.96 (70-119.5).
 
 5. ENDLESS, 3.6.0 AS SHIPPED (bosswall seed 1 to k200; "noesc" = the hero never chases a leader, greedy = stars spread)
-  Each cell: the waves' median ordinary-animal kill share, then the leaders' median seconds alive. "P" is the endless change on the 3.5.0 log
-  (27 + 5.2, the old leader share), "3.6.0" the tree as shipped. The 3.5.0 column is focus spending with the hero held back.
+  Each cell: the waves' median ordinary-animal kill share, then the leaders' median seconds alive. "P" is the endless change with the thrown
+  log at its first numbers (fc4160b: 27 + 5.2, the leader's share divided back by bossDamage, the gauge filling while the log rolls), "3.6.0"
+  the tree as shipped. The 3.5.0 column is focus spending with the hero held back. The barn is held full, so leaks do not end a probe.
   k          3.5.0 focus noesc    P focus      3.6.0 focus    P greedy noesc   3.6.0 greedy noesc
   100-109    100% 44s             100% 6s      100% 19s       100% 40s         100% 39s
   110-119    100% 57s             100% 30s     100% 46s       100% 50s         100% 73s
   120-129     98% 158s            100% 56s      96% 60s       100% 51s         100% 35s
   130-139     99% 113s, 4 leak    100% 65s      98% 86s       100% 77s         100% 82s
-  140-149     51% (board fell)    100% 190s    100% 175s      100% 205s        100% 224s
+  140-149     (stopped at k140)   100% 190s    100% 175s      100% 205s        100% 224s
   150-159     -                   100% 27s     100% 38s       100% 103s        100% 85s
   160-169     -                    98% 90s      99% 86s        98% 88s         100% 120s
   170-179     -                    99% 65s      97% 54s        99% 78s          98% 130s
   180-189     -                    99% 64s      99% 63s       100% 70s         100% 96s
   190-199     -                   100% 203s    100% 259s      100% 143s        100% 191s
-  200         -                    57%          73%            71%              60%
-  - 3.6.0 felled all 57 leaders from k40 to k199 in both runs (3.5.0: 27 of 31 to k141, the first leak a crow king at k132). The longest k100+
-    leader was the k141 ant king with the hero held back (224 s; P 205 s) and the k192 bear with him escorting (259 s; P 203 s).
-  - The thrown log's smaller burst (22 + 4.2) and the leader's 0.35 share cost the greedy no-escort board 20-50 s a leader over k160-179; no
-    leader got through. The board's own wall is k200 on seed 1 (kill share 57-73%), the ordinary animals' growth, for every variant.
+  200         -                    57%          73%            71%              60%     (the cut last wave: 0 leaks)
+  - 3.6.0 felled all 57 leaders from k40 to k199 in both runs (3.5.0, hero held back: 27 of 31 to its k140 cap, the first leak a crow king at
+    k132). The longest k100+ leader was the k141 ant king with the hero held back (224 s; P 205 s) and the k192 bear with him escorting
+    (259 s; P 203 s).
+  - Against P, the 3.6.0 log (22 + 4.2, the leader's 0.35 share, the gauge still while it rolls) left the greedy no-escort board's seven
+    k160-179 leaders alive 16 s longer on average (-13 to +66 s each, three died sooner); none got through.
+  - The ordinary animals leak from about k115 even with every leader dead: 30-220 leaks per ten waves on 3.6.0 focus, 2-121 on greedy noesc
+    (the barn held full). On a real barn that is the fall at k117-123 in section 6.
 
 6. ENDLESS ECONOMY (endless-econ, seeds 1-6, focus, 150 waves, stop 5 waves after the virtual barn fell, cards opened mid-wave)
   Six seeds with --openCards=1 (the bot opens a waiting card mid-wave, as 3.5.0's section 10 did for its early seeds). From 3.6.0 a bear's
@@ -114,7 +123,8 @@ tail.mjs = stage-check's sample() on one stage and seed with constants changed i
 7. KNOWN RISKS
   - The skill is stronger than 3.5.0's in the story (about 1.8x a cast); the late normal barn mean rose 62 -> 73. Every gate still holds.
   - Two seeds decide a stage's snapshot: stage 8 sits at 3.50 minutes on seeds 1-2 and 3.39 on seeds 1-6.
-  - Past k200 the board's ordinary-animal kill share falls (the forest's growth outruns any spending); leaders are not the wall any more.
+  - What ends an endless run now is the ordinary animals (section 6: k117-123 on the econ bot), not a leader. Nothing was measured past k200,
+    the probes' cap.
 
 
 BALANCE-3.5.0 · 2026-12-07 · five new guests: 쇠똥구리, 지렁이, 고라니, 오소리, 청개구리 (owner: "몬스터 종류 4~6개 정도 특색있게

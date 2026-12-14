@@ -11,7 +11,6 @@ import { stat } from './perks.js';
 import { reconcilePrices, towerMemory } from './towers.js';
 import { onKill, lethalVenom } from './awaken.js';
 import { BUFF_KEYS, addBuff, killFever, rollSlot, startFever } from './luck.js';
-import { ENDLESS_PAY } from '../data/endless-pay.js';
 import { markBonus, marking } from './hunt.js';
 
 export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25) {

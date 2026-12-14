@@ -270,6 +270,8 @@ Every event has `type`. Positions are world meters. Order inside a batch = order
 | `toad` | `id` |
 | `chapterClear` | `chapter, time, stats, vacuumed, hero: { from, to }` (3.2.0: the hero's stage at the stage's opening checkpoint and now; the result screen's gain line, §32) |
 | `winterSupply` | `chapter, picks` (3.2.0, §32: a late stage's opening granted its free card pick; emitted by `chapter()`, never on a reload) |
+| `leaderMark` | `marks, bonus, enemy, x, z` (3.6.0 대장 사냥 표식: an endless leader of wave 25 on fell, never a look-alike; `marks` is `endless.marks` now, `bonus` the share every leader now takes more, `marks × ENDLESS_PAY.mark.boss`; the mark also started a fever and filled the hero's gauge, sim/hunt.js) |
+| `milestone` | `k, picks` (3.6.0 숲의 선물: endless wave `k` (25, 50 ...) first started and granted `picks` free card picks before its checkpoint; `perks.gift = k` until the pick of the hand dealt for it, `perks.offer.gift`; never on a reload or a retry) |
 | `lost` | `chapter, globalIndex, reason ('barn'|'boss')` |
 | `victory` | `stats` |
 | `barnLow` | `hp` |

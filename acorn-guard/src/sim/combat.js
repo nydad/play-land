@@ -11,6 +11,7 @@ import { stat } from './perks.js';
 import { matchupOf, huntable, preyMul } from './roles.js';
 import { abState, tickTimed, vitalShot, vitalLine, addEmber, addFire, spreadPoison, pierceLine, giantTrap, mineAgain, iceSheet, extraBeams, seedPuff, seedShower, bellCheer, hasteOf } from './awaken.js';
 import { ringStopped, chime } from './ward.js';
+import { markBonus } from './hunt.js';
 
 export function charge(c,amount) {
   const h=c.s.hero;
@@ -149,8 +150,10 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   const m=c.mob.get(e), table=DAMAGE[p.dtype];
   // v3.0.7 pairings (SYNERGY): wet animals take more lightning, frozen ones more cannon fire.
   const shock=e.wet && p.dtype==='elec', shatter=e.frozen && p.dtype==='blast';
+  // 3.6.0 대장 사냥 표식: the endless forest's marks join the 보스 사냥꾼 card's term on every hit a leader takes, read at the hit (sim/hunt.js markBonus),
+  // so a shot, a trap or a venom pool made before the last mark counts it too; 0 before the first mark and off the endless forest.
   const vuln=(m.mark>0?m.markValue:0)+m.pool.melt+(e.frozen?p.shatter:0)+(shock?SYNERGY.shock.elec+p.wetShock:0)+
-    (shatter?SYNERGY.shatter.blast:0)+(e.boss?p.bossHunter:0);
+    (shatter?SYNERGY.shatter.blast:0)+(e.boss?p.bossHunter+markBonus(c.s):0);
   const cover=area && e.hidden && !e.revealed ? STATUS.hiddenAreaDamage : 1;
   const base=p.dmg*scale*cover*(e.boss && p.by==='ult' ? ULT.bossDamage : 1);
   // Archetype matchups (§20.D D1) come before armor: e.g. armored takes phys ×0.5, runners blast ×0.6.

@@ -11,6 +11,7 @@ import { dist2, sampleRoute } from './world.js';
 import { firstGlobal, scheduledGroups, waveSpec } from './waves.js';
 import { boardAt, forestWave, growing } from './forest.js';
 import { digSpot } from './guests.js';
+import { markBonus } from './hunt.js';
 
 // Price a volley at representative moments in the authored traffic. Sampling the same clock on
 // every road lets simultaneous files meet on the trunk. No simulation steps, RNG or live enemies.
@@ -156,8 +157,9 @@ function damage(c,b,e,amount,dot=false) {
   // 3.5.0 the guests' share (sim/guests.js guardMul): a free 고라니 takes `guard`; a 청개구리 `take`, in full on the share of the hits from another
   // family (bodiesAt's flag and share).
   const guest=e.type==='waterDeer' ? (e.held ? 1 : rolling.guard) : e.type==='treeFrog' ? rolling.take+(1-rolling.take)*e.mixed : 1;
+  // 3.6.0: and the endless forest's leader marks (sim/hunt.js markBonus), as the hit itself counts them.
   const raw=amount*matchupOf(e,type)*prey*guest*(roll?table.rolling:1)*(curled?rolling.curlGuard:1)*(1+b.melt+
-    (e.group.animal.boss?(c.special.bossHunter??0)*PERK_RULE.bossHunter:0));
+    (e.group.animal.boss?(c.special.bossHunter??0)*PERK_RULE.bossHunter+markBonus(c.s):0));
   const armor=e.armor*(1-b.armorPierce)*table.armor;
   // 3.5.0 지렁이: a direct hit of wormCut or more only cuts it in two (sim/enemies.js splitWorm): a tower that one-shots it needs 1+2+4
   // hits, a splash or a chain 3 volleys (split all, split all, the quarters), so such a hit takes that share of the worm.

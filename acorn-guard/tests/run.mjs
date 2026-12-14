@@ -12,7 +12,7 @@ const suites = [
   'tests/hero-looks.test.mjs', 'tests/bosses.test.mjs', 'tests/surprise.test.mjs', 'tests/arc.test.mjs', 'tests/grow.test.mjs',
   'tests/endless-forest.test.mjs', 'tests/endless-view.test.mjs',
   'tests/visitors.test.mjs', 'tests/guests.test.mjs', 'tests/detail.test.mjs', 'tests/display.test.mjs', 'tests/flow.test.mjs', 'tests/resume.test.mjs', 'tests/admin.test.mjs', 'tests/music.test.mjs',
-  'tests/endless-pay.test.mjs', 'tests/story-adapt.test.mjs', 'tests/endless-leaders.test.mjs',
+  'tests/endless-pay.test.mjs', 'tests/story-adapt.test.mjs', 'tests/endless-leaders.test.mjs', 'tests/endless-hunt.test.mjs',
 ];
 const result = spawnSync(process.execPath, ['--test', ...suites], { stdio: 'inherit' });
 if (result.error) throw result.error;

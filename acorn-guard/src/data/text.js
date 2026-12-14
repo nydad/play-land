@@ -80,6 +80,17 @@ export const SURPRISE = {
   // 3.2.0: the first ember patch of a run (박격포 불씨 포탄): it is the player's own fire, not a warning.
   ember: ['불씨 포탄: 내 박격포가 떨어뜨린 불이에요', '들어선 동물이 타요 · 내 초소와 대장은 안 다쳐요'],
 };
+// 3.6.0 대장 사냥 표식 · 숲의 선물 (sim/hunt.js; data/endless-pay.js mark and milestone): the endless forest's notices, and the gift's card sheet and
+// waiting chip. `bonus` is the whole percent every leader now takes more (the leaderMark event's bonus × 100).
+export const HUNT = {
+  mark: (marks, bonus) => ['대장 사냥 표식 ' + marks + '개!', '이제 모든 대장이 ' + bonus + '% 더 아파해요 · 피버 · 불 통나무 가득'],
+  // The first mark of a run says the rule (the notice is told once a run, as the other firsts).
+  firstMark: bonus => ['대장 사냥 표식!', '대장을 쓰러뜨릴 때마다 표식이 쌓여요 · 다음 대장들이 ' + bonus + '%씩 더 아파해요'],
+  milestone: k => [k + '웨이브 이정표 · 숲의 선물!', '숲이 주는 카드 한 장을 골라요 · 카드 버튼을 눌러요'],
+  sheet: '숲의 선물이 왔어요',
+  sheetNote: k => k + '웨이브 이정표 · 카드 한 장을 골라요',
+  chip: '숲의 선물',
+};
 export const SKILL_BRIEF = {
   rally: r => `버튼이 없어요. 힘이 차고 적이 대장 가까이 오면 저절로 울려요: 모든 초소가 ${r.time}초 동안 ${percent(r.rate)}% 빨리 쏘고, 멈춘 초소가 깨어나요`,
   // 3.6.0: the log is thrown where the sim aims (combat.js logTarget), so the brief says where it lands, not which way to face.
@@ -241,7 +252,7 @@ export const WINTER_BOOK = Object.freeze([
   { title: '겨울 보급', icon: 'acorn',
     body: `스테이지 ${SURPRISE_FROM}부터 스테이지가 시작할 때마다 카드 ${SUPPLY.picks}장을 공짜로 골라요. ${PERK_RULE.cards}장 가운데 결단 카드가 ${SUPPLY.keystones}장은 꼭 들어 있어요. 마음에 안 들면 다시 뽑기가 스테이지마다 ${PERK_RULE.rerolls}번 있어요.` },
   { title: '결단 카드', icon: 'evolve',
-    body: `스테이지 ${PERK_RULE.keystoneFrom}부터 나오는 특별한 카드예요. 좋은 점과 나쁜 점이 한 장에 함께 적혀 있어요: 대개 한 초소 갈래를 크게 키워 주고 다른 곳이 조금 약해져요. 지금 키우는 초소와 맞는 카드를 골라요.` },
+    body: `스테이지 ${PERK_RULE.keystoneFrom}부터 나오는 특별한 카드예요(끝없는 숲에서는 ${ENDLESS_PAY.keystoneFrom}번째 웨이브부터). 좋은 점과 나쁜 점이 한 장에 함께 적혀 있어요: 대개 한 초소 갈래를 크게 키워 주고 다른 곳이 조금 약해져요. 지금 키우는 초소와 맞는 카드를 골라요.` },
 ]);
 // v2.2 star upgrades (별 강화): what each roulette result is called on the reel's caption and in the tower panel.
 export const STAR_RESULT = { dmg: '공격', rate: '공격 속도', range: '사거리', crit: '치명타', slow: '감속', refund: '돌려받기',

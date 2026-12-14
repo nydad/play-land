@@ -34,8 +34,25 @@
 //   bearBite   what the bear bites when it reaches the barn in the endless forest, where it no longer ends the run (sim/economy.js leaks); the
 //              story keeps "the bear reaches the barn, the stage is lost". Half the endless barn (ENDLESS.barn 100): a board that lets two bears
 //              by in a row without a leader kill between them (each heals ENDLESS.heal) falls
+//   mark       3.6.0 대장 사냥 표식 (sim/economy.js markLeader, sim/hunt.js): from endless wave `from` (FOREST.from, the forest's first change: waves 1-24
+//              play as recorded) every leader that falls, never a frost fox's look-alike, leaves a mark on the run (s.endless.marks, made at the first
+//              one), and the leaders the run has felled make the next ones softer: a late leader is the wave's wall (leaderRise slows its growth, the
+//              marks are the board's answer that the run earns):
+//                boss     what each mark adds to the damage every leader takes from every source: the 보스 사냥꾼 card's own term (sim/combat.js hit,
+//                         PERK_RULE.bossHunter 0.25 a stack), so ten marks are 0.8, a little over three stacks of the card. It never resets in a run
+//                         (a retry puts back the marks its checkpoint held): about eight leader waves a 48-wave lap, ten to twenty marks a lap
+//                fever    seconds of fever a mark starts (the slot machine's own fever prize, SLOT.feverTime; a longer fever running keeps its
+//                         time). The mark also fills the hero's whole gauge, as the slot's 'ult' prize does
+//                perWave  the most marks a save may hold per endless wave reached (sim/checkpoint.js): the forest sends at most three leaders a wave
+//                         (stage 7's finale, replayed)
+//   milestone  3.6.0 이정표 · 숲의 선물 (sim/perks.js grantGift): endless waves `every`, 2×`every` ... hand out `picks` free card picks through the
+//              saved pending-pick flow the moment they start (the first time the run reaches them), and the gift's offer always shows a keystone
+//              (결단) card while one is left, as the winter supply's does (SUPPLY.keystones)
+//   keystoneFrom 3.6.0 the endless wave from which the keystone cards join the endless forest's ordinary draw too. The forest is stage 8's,
+//              under PERK_RULE.keystoneFrom (9), so they never came in an endless run before
 // Kept out of constants.js on purpose: tools/stage-digest.mjs binds the whole constants module into every story stage's digest, and the story
 // never reads these numbers, so a table of its own leaves every recorded stage digest as it was (3.2.5's ENDLESS.coinFollow and
 // ENDLESS.starPrice were removed from constants.js with the 3.4.0 digest re-record).
 export const ENDLESS_PAY = Object.freeze({ knee: 30, follow: 0.5, starPrice: 1.12, hpRise: Object.freeze([[31, 1.06], [65, 1], [81, 1.04]].map(Object.freeze)),
-  leaderRise: 0.5, leaderHeal: 0.04, bearBite: 50 });
+  leaderRise: 0.5, leaderHeal: 0.04, bearBite: 50,
+  mark: Object.freeze({ from: 25, boss: 0.08, fever: 10, perWave: 3 }), milestone: Object.freeze({ every: 25, picks: 1 }), keystoneFrom: 25 });

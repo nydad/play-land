@@ -12,7 +12,7 @@ import { MAX_COUNTER, addMoney, earnMoney, dec, random, clone, startPoint } from
 import { auras, towerMemory } from './towers.js';
 import { finishCast, refillTraps } from './combat.js';
 import { resetAbilities } from './awaken.js';
-import { levels, grantSupply, supplyOpening, stageFor } from './perks.js';
+import { levels, grantSupply, grantGift, supplyOpening, stageFor } from './perks.js';
 import { threatsOf } from './roles.js';
 import { crownTags, planAmbush } from './surprise.js';
 import { shuffledWave } from './roads.js';
@@ -430,6 +430,8 @@ export function startWave(c,called,intro=false) {
   c.waveStart=start.adapt===undefined && adapts ? {...start,adapt} : start;
   // 3.4.0: the board shows this wave's forest before its checkpoint is taken (a no-op once the change has happened on a clear field).
   if (growing(c)) applyForest(c,forestWave(index));
+  // 3.6.0 숲의 선물: a milestone wave's first start hands out its free card here, so the checkpoint below holds it (perks.grantGift).
+  grantGift(c,index);
   if (!intro || c.cp.wave?.wave.next!==index) c.checkpoint(index);
   c.waveStart=null;
   const wave=waveSpec(c,index), lane=mod==='surge'?surgeLane(c,index,wave.groups):null;

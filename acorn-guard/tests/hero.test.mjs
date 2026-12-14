@@ -4,7 +4,7 @@ import { practiceKills } from '../src/data/practice-kills.js';
 import { WAVES } from '../src/data/waves.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TUNING } from '../src/data/tuning.js';
-import { DT, HERO } from '../src/data/constants.js';
+import { DT, HERO, LOGROLL } from '../src/data/constants.js';
 import { xpNext, stageFor } from '../src/sim/perks.js';
 import { groupCount } from '../src/sim/waves.js';
 import { createSim } from '../src/sim/index.js';
@@ -13,7 +13,7 @@ import { waveHp } from '../src/sim/enemies.js';
 import { forest, group } from '../src/sim/_fixtures/forest.js';
 import { practiceSim } from '../src/game/practice.js';
 import { MAP } from '../src/data/map.js';
-import { position, routes, sampleRoute } from '../src/sim/world.js';
+import { position, routes } from '../src/sim/world.js';
 import { LogRollPlayback } from '../src/view/log-roll.js';
 import { effects } from '../src/audio/effects.js';
 import { stageLevelTarget } from '../tools/balance.mjs';
@@ -167,25 +167,46 @@ test('an early clear preserves its quiet countdown, card and call bonus across r
   assert.equal(sim.state.perks.pending,0);
 });
 
-test('a ready burning log previews the cast road and a roll completed between frames still travels the way it was fired',()=>{
-  const sim=practiceSim(4,{seed:19}), s=sim.state, h=s.hero;
+// 3.6.0: the preview is where a press would throw the log now (combat.js logTarget: { pathId, at, id, ... }); the log lands there and rolls back
+// toward the burrow, or toward the barn from a spot at the mouth. A mouse, more of them on another road well after it, and no towers: only the
+// hero's own throws touch them.
+test('a ready burning log previews where it lands and a roll completed between frames still travels the way it was thrown',()=>{
+  const stage=4, open=practiceSim(stage,{seed:19}).state.openPaths;
+  const [first,second]=MAP.paths.filter(p=>open.includes(p.id) && !p.air);
+  const mouse=(path,delay)=>({enemy:'mouse',path:path.id,count:1,interval:1,delay});
+  const data={WAVES:WAVES.map((waves,i)=>i===stage-1 ? [{groups:[mouse(first,0),mouse(second,25)]}] : waves)};
+  const save=practiceSim(stage,{seed:19,data}).save(), cp=save.checkpoints.wave;
+  cp.towers=[]; for (const plot of cp.plots) plot.towerId=null; save.checkpoints.chapter=cp;
+  const sim=createSim({data,save}), s=sim.state, h=s.hero;
   if (s.phase==='chapterIntro') sim.cmd({type:'skipIntro'});
   assert.ok(sim.cmd({type:'ready'}).ok);
-  const path=MAP.paths.find(p=>s.openPaths.includes(p.id) && !p.air), route=routes(MAP).get(path.id);
-  const spot=sampleRoute(route,25,{});
-  Object.assign(h,{x:spot.x,z:spot.z}); sim.step(DT);
-  // Only a full gauge previews the road (the button says so when the hero stands too far from one).
-  assert.equal(h.logPreview,null);
-  const fire=yaw=>{
-    Object.assign(h,{ult:1,ultReady:true,casting:0}); sim.step(DT);
+  const away=()=>Object.assign(h,{x:30,z:30});
+  const wait=ready=>{
+    for (let i=0;i<60/DT;i++) {
+      if (s.phase==='perk') sim.cmd({type:'pickPerk',offerId:s.perks.offer.id,index:0});
+      away(); sim.step(DT);
+      const e=s.enemies.find(e=>e.hp>0 && ready(e));
+      if (e) return e;
+    }
+    assert.fail('no mouse');
+  };
+  const fire=walker=>{
+    Object.assign(h,{x:walker.x+2,z:walker.z,ult:0,ultReady:false,casting:0}); sim.step(DT);
+    // Only a full gauge previews the throw (the button says '멀어요' when it is full and nothing is within reach).
+    assert.equal(h.logPreview,null);
+    Object.assign(h,{ult:1,ultReady:true});
+    for (let i=0;i<Math.ceil(0.1/DT) && !h.logPreview;i++) sim.step(DT); // the aim is refreshed ten times a second
     const aim=h.logPreview;
-    assert.equal(aim.pathId,path.id);
-    assert.ok(sim.cmd({type:'ult',yaw}).ok); assert.equal(h.logPreview,null);
-    for (let i=0;i<300 && s.logs.length;i++) sim.step(DT); // the whole roll between two presented frames
+    assert.deepEqual([aim.pathId,aim.id],[walker.pathId,walker.id]);
+    assert.ok(sim.cmd({type:'ult'}).ok); assert.equal(h.logPreview,null);
+    for (let i=0;i<300 && s.logs.length;i++) { // the whole roll between two presented frames (a kill's level-up card is taken)
+      if (s.phase==='perk') sim.cmd({type:'pickPerk',offerId:s.perks.offer.id,index:0});
+      sim.step(DT);
+    }
     const events=sim.drainEvents(), launch=events.find(e=>e.type==='logRoll'), end=events.find(e=>e.type==='logEnd');
-    assert.deepEqual([launch.pathId,launch.d],[aim.pathId,aim.at]);
+    assert.deepEqual([launch.pathId,launch.d,launch.targetId],[aim.pathId,aim.at,aim.id]);
     assert.ok(end && !s.logs.length,'the sim finished the entire roll in one presented frame');
-    const playback=new LogRollPlayback(), points=[], breaks=[];
+    const route=routes(MAP).get(launch.pathId), playback=new LogRollPlayback(), points=[], breaks=[];
     playback.start(launch);
     for (let i=0;i<12;i++) {
       const visible=playback.frame([],0.1,log=>position(log,route,{segment:0}),log=>breaks.push([log.x,log.z]));
@@ -197,14 +218,14 @@ test('a ready burning log previews the cast road and a roll completed between fr
     assert.deepEqual(breaks,[[end.x,end.z]]);
     return {launch,end,points};
   };
-  // Facing against the march: toward the burrow, d falls (as the old log roll went).
-  const back=fire(spot.yaw+Math.PI);
+  // Thrown at a mouse well down its road: the log lands ahead of it and rolls back toward the burrow, d falls (as the old log roll went).
+  const lone=wait(e=>e.d>=20), back=fire(lone);
   assert.equal(back.launch.dir,-1);
   for(let i=1;i<back.points.length;i++) assert.ok(back.points[i][0]<=back.points[i-1][0]);
   assert.ok(back.end.d<back.launch.d-10);
-  for (let i=0;i<150;i++) sim.step(DT); // the bombardment falls and ends
-  // Facing with it: toward the barn, d grows.
-  const forward=fire(spot.yaw);
+  // Thrown at a mouse just out of its burrow: no road behind the spot, so it rolls toward the barn, d grows.
+  const forward=fire(wait(e=>e.id!==lone.id && e.d<0.5));
+  assert.ok(forward.launch.d<LOGROLL.turn);
   assert.equal(forward.launch.dir,1);
   for(let i=1;i<forward.points.length;i++) assert.ok(forward.points[i][0]>=forward.points[i-1][0]);
   assert.ok(forward.end.d>forward.launch.d+10);

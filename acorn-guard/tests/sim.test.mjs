@@ -17,7 +17,7 @@ import { ABILITIES } from '../src/data/abilities.js';
 import { BOOMERANG, COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FIRE, FLIGHT, GROUNDED, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, RALLY, SKILL_CHAPTER, SLOT, STATUS, SYNERGY, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
 import { initWorld, walkable, routes, coverage, position, random, sampleRoute, nearestOnRoute } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, reveal, waveHp, queueReinforcements, releaseReinforcements } from '../src/sim/enemies.js';
-import { lay, act, hit, payload, areaHit, dots, poison, startUlt, startBarrage, finishCast, barrage, projectiles, traps, previewLog, logs, startHoney, honeyPools, startRally, autoRally, heroDamage, select } from '../src/sim/combat.js';
+import { lay, act, hit, payload, areaHit, dots, poison, startUlt, logBurst, logTarget, finishCast, projectiles, traps, previewLog, logs, startHoney, honeyPools, startRally, autoRally, heroDamage, select } from '../src/sim/combat.js';
 import { drop, coins, deaths, leaks, crates } from '../src/sim/economy.js';
 import { tickFever } from '../src/sim/luck.js';
 import { fieldsTick } from '../src/sim/awaken.js';
@@ -106,17 +106,13 @@ function tower(c,type,level,branch,x,z) {
   c.s.towers.push(t); c.towerById.set(t.id,t); return t;
 }
 
-// 3.2.3 the burning log: ready the gauge and fire it from where the hero stands; `along` is the way the hero faces against the road's march
-// (-1: the log rolls toward the burrow, as the old log roll did; 1: toward the barn).
-function fireLog(c,along=-1) {
+// 3.2.3 the burning log: ready the gauge and press. 3.6.0 the hero no longer faces a way: the sim throws the log at the spot logTarget picks (a
+// leader within LOGROLL.throwReach, else the densest file), so a test places the hero and the bodies and the log lands where they make it land.
+function fireLog(c) {
   const h=c.s.hero;
   Object.assign(h,{ult:1,ultReady:true,casting:0});
   c.s.phase??='wave';
-  previewLog(c);
-  const aim=h.logPreview;
-  if (!aim) return startUlt(c);
-  const road=sampleRoute(c.paths.get(aim.pathId),aim.at,{});
-  return startUlt(c,{yaw:road.yaw+(along<0 ? Math.PI : 0)});
+  return startUlt(c);
 }
 test('armor, per-dtype floors, rolling and wet electricity compose in contract order',()=>{
   // 20 physical × 0.2 while rolling = 4 before armor, minimum 0.8; a rolled-up body conducts lightning (v3.0.7).
@@ -440,13 +436,16 @@ test('v2.1 mole beat: every mole hides 2.4 s and peeks 1.2 s on sim time; the he
   Object.assign(c.s.hero,{x:moles[0].x,z:moles[0].z+1});
   reveal(c);
   assert.equal(moles[0].revealed,true); assert.equal(moles[1].revealed,false);
-  // The log roll: underground moles let it pass; peeking ones are crushed.
+  // The log roll: underground moles let it pass; peeking ones are crushed. 3.6.0: the log is thrown at a walker (a buried mole is never its aim),
+  // so a mouse a metre ahead of the second mole draws it, and it rolls back over the mole.
+  const mouse=mob(c,'mouse',31); mouse.hp=mouse.maxHp=1e6;
   for (const [t,crushed] of [[0,false],[a.dig+0.1,true]]) {
     c.s.t=t; moveEnemies(c);
     for (const m of moles) { c.mob.get(m).reveal=0; m.revealed=false; }
     Object.assign(c.s.hero,{x:moles[1].x,z:moles[1].z});
     c.events.length=0;
     assert.equal(fireLog(c),undefined);
+    if (!crushed) assert.equal(c.events.find(e=>e.type==='logRoll').targetId,mouse.id,'a buried mole is not aimed at');
     for (let i=0;i<ticksFor(LOGROLL.length/LOGROLL.speed+0.2);i++) logs(c);
     assert.equal(moles.some(m=>c.events.some(e=>e.type==='hit' && e.id===m.id && e.by==='log')),crushed,'t='+t);
   }
@@ -551,14 +550,20 @@ test('Lv1 shroom on S2 hits a beetle and jumps to a second body beyond the jump 
   const {dmg}=TOWERS.shroom.levels[0];
   near(first.maxHp-first.hp,roundDamage(dmg)); near(second.maxHp-second.hp,roundDamage(dmg*STATUS.chainFalloff));
 });
-test('body queries cross cell boundaries for hero attacks, reveal, healing, splash and barrage targeting',()=>{
+test('body queries cross cell boundaries for hero attacks, reveal, healing, splash, the log\'s aim and its burst',()=>{
   const c=arena(SKILL_CHAPTER.ult), boss=spawn(c,'bear','N',1,true,2), mole=mob(c,'mole',2);
   const h=c.s.hero;
   Object.assign(h,{x:mole.x+HERO.reveal+mole.size*0.75,z:mole.z});
   reveal(c); assert.ok(mole.revealed);
   Object.assign(h,{x:boss.x+HERO.range+boss.size*0.85,z:boss.z});
   act(c); assert.equal(c.s.projectiles[0].targetId,boss.id);
-  startBarrage(c,boss.x+ULT.snap+boss.size*0.85,boss.z); near(c.cast.x,boss.x); near(c.cast.z,boss.z);
+  // 3.6.0 (was the bombardment's snap): the throw reaches a leader LOGROLL.throwReach m away, three cells off, and the burst a body whose
+  // centre lies outside its radius but whose edge is inside, in the next cell.
+  const throwing=arena(SKILL_CHAPTER.ult), leader=spawn(throwing,'bear','N',1,true,2);
+  Object.assign(throwing.s.hero,{x:leader.x+LOGROLL.throwReach-1e-6,z:leader.z});
+  assert.equal(logTarget(throwing)?.id,leader.id);
+  const whole=leader.hp; logBurst(throwing,leader.x+ULT.burst+leader.size*0.85,leader.z);
+  assert.ok(leader.hp<whole,'the burst reaches its edge');
   // The nominal disk ends at x=-9, in the cell to the left of the bear.
   const p={...payload(c,'hero','hero',null,10,'blast',true),splash:1};
   areaHit(c,boss.x-3,boss.z,p,'ult',true);
@@ -655,7 +660,8 @@ test('one carpet pop and one log hit each crossing animal once after C, A and B'
         assert.equal(c.s.traps.length,0);
         assert.equal(c.events.filter(e=>e.type==='trapPop').length,1);
       }
-      const hits=c.events.filter(e=>e.type==='hit');
+      // 3.6.0: the log lands on the file and bursts there (by 'ult', a blast of its own); the crush is one hit each.
+      const hits=c.events.filter(e=>e.type==='hit' && e.by!=='ult');
       assert.deepEqual(hits.map(e=>e.id).sort(),animals.map(e=>e.id).sort(),weapon+' after '+site);
     }
   }
@@ -992,8 +998,13 @@ test('hero commands and briefings unlock honey, the rally horn and the burning l
     if (sim.state.phase==='build') sample(sim,{type:'ready'});
     // 3.2.3: the horn sounds by itself and the log joined the bombardment: their old commands are refused, whatever the stage.
     assert.deepEqual(sim.cmd({type:'rally'}),{ok:false,reason:'auto'}); assert.deepEqual(sim.cmd({type:'logRoll'}),{ok:false,reason:'retired'});
+    // 3.6.0: the log is thrown at a walker within LOGROLL.throwReach, so the hero waits at a burrow mouth for the first one.
     const [[x,z]]=MAP.paths.find(p=>sim.state.openPaths.includes(p.id) && !p.air).points;
     Object.assign(h,{x,z,ult:1,ultReady:true});
+    const walker=()=>sim.state.enemies.some(e=>e.hp>0 && !e.flying && !e.hidden && !e.decoy && Math.hypot(e.x-h.x,e.z-h.z)<=LOGROLL.throwReach);
+    for (let i=0;i<ticksFor(40) && !walker();i++) { Object.assign(h,{x,z}); sim.step(DT); }
+    assert.ok(walker(),'stage '+chapter+': a walker comes out');
+    for (const e of sim.state.enemies) e.hp=e.maxHp=1e5; // the honey pot pressed first does not fell it
     for (const [index,type] of unlocks.entries()) {
       if (type==='rally') continue;
       const expected=chapter>index ? {ok:true} : {ok:false,reason:'skillLocked'};
@@ -1043,26 +1054,26 @@ test('fresh, rerolled and restored perk offers only contain skills learned in th
   assert.deepEqual(allLocked.state.perks.owned,[...owned,{id:'honeyWide',stacks:1}]);
 });
 
-// The bombardment alone, on an animal (the burning log's second half; the first half is fireLog).
-function castAt(c, enemy) {
-  Object.assign(c.s.hero,{x:enemy.x,z:enemy.z,casting:0});
-  startBarrage(c,enemy.x,enemy.z);
-}
+// The log's run and the hero's throw, tick by tick (3.6.0: the burst comes down at the press, in startUlt; nothing falls later).
 function skillTick(c) {
-  logs(c); barrage(c); projectiles(c);
+  logs(c); projectiles(c);
   c.s.hero.casting=Math.max(0,c.s.hero.casting-DT);
 }
-test('an evolved barrage shares twelve cones of damage across a full horde',()=>{
+// 3.6.0 (was 'an evolved barrage shares twelve cones of damage across a full horde'): the burst shares the old twelve-acorn budget among every
+// body in it, each at most ULT.targetCap of its health.
+test('an evolved burst shares the twelve-acorn budget across a full horde',()=>{
   const c=arena(3);
   c.s.hero.stage=4;
   const column=Array.from({length:80},(_,i)=>mob(c,'snail',12+i%10*0.08));
-  castAt(c,column[0]);
-  const budget=ULT.count*c.cast.dmg;
-  for (let i=0;i<ticksFor(2);i++) skillTick(c);
+  logBurst(c,column[0].x,column[0].z);
+  const budget=ULT.count*(ULT.dmg+ULT.waveDmg*c.s.wave.latest)*c.s.wave.hpMul*(1+ULT.evolutionDmg*4);
   const damage=column.reduce((sum,e)=>sum+e.maxHp-e.hp,0);
-  assert.ok(damage>budget-1 && damage<=budget+1e-7, 'crowded splash spends its cast budget');
+  near(c.ultLedger.remaining+damage,budget);
+  // Each share is what is left over the bodies left, so only what the last body's armour turned away stays unspent.
+  assert.ok(damage>budget-column.at(-1).armor*DAMAGE.blast.armor-0.1 && damage<=budget+1e-7, 'crowded burst spends its cast budget');
   assert.ok(column.some(e=>e.hp<e.maxHp*0.9));
-  assert.ok(column.every(e=>e.hp>=e.maxHp*0.7-1e-7));
+  assert.ok(column.every(e=>e.hp>=e.maxHp*(1-ULT.targetCap)-1e-7));
+  assert.equal(c.events.filter(e=>e.type==='hit' && e.by==='ult').length,column.length,'one hit each, all at once');
 });
 test('a log bruises and pushes at most twelve full-health walkers once each',()=>{
   const c=arena(4), column=Array.from({length:24},(_,i)=>mob(c,'ant',16-i*0.25));
@@ -1077,9 +1088,15 @@ test('a log bruises and pushes at most twelve full-health walkers once each',()=
   assert.equal(end.d,hits.at(-1).contactD);
   assert.ok(end.d>c.events.find(e=>e.type==='logRoll').end+1);
   assert.equal(new Set(hits.map(e=>e.id)).size,12);
-  assert.equal(c.events.filter(e=>e.type==='knock').length,12);
-  assert.ok(column.every(e=>e.hp>=e.maxHp*(1-LOGROLL.hitCap)-1e-7));
-  assert.ok(column.some(e=>e.hp<e.maxHp*0.8));
+  // 3.6.0: the burst at the head of the file pushes the bodies in it first; a pushed body is immune for STATUS.knockImmune, so every crushed
+  // walker is pushed once, by the burst or by the log.
+  const knocked=c.events.filter(e=>e.type==='knock').map(e=>e.id);
+  assert.equal(new Set(knocked).size,knocked.length);
+  assert.ok(hits.every(e=>knocked.includes(e.id)));
+  assert.ok(c.events.some(e=>e.type==='knock' && e.logId!==undefined),'the log pushes the ones the burst did not reach');
+  const lost=(e,by)=>c.events.filter(v=>v.type==='hit' && v.id===e.id && v.by===by).reduce((sum,v)=>sum+v.dmg,0);
+  assert.ok(column.every(e=>lost(e,'log')<=e.maxHp*LOGROLL.hitCap+1e-7 && lost(e,'ult')<=e.maxHp*ULT.targetCap+1e-7));
+  assert.ok(column.some(e=>lost(e,'log')>e.maxHp*0.2));
 });
 // Playtest 3.0.3: the log takes a share of each animal's own maximum HP, so a late, high-HP column still feels it.
 test('a late log takes a percent of each crushed animal maximum HP, never less than its flat hit',()=>{
@@ -1089,29 +1106,33 @@ test('a late log takes a percent of each crushed animal maximum HP, never less t
   c.s.wave.hpMul=1;
   assert.equal(fireLog(c),undefined);
   while (c.s.logs.length) logs(c);
-  for (const e of column) assert.ok(Math.abs(e.hp-5000*(1-LOGROLL.pctHp))<1, 'hp '+e.hp);
+  // (3.6.0: the burst where it lands is a hit of its own, by 'ult')
+  for (const e of column) {
+    const crushed=c.events.filter(v=>v.type==='hit' && v.id===e.id && v.by==='log').reduce((sum,v)=>sum+v.dmg,0);
+    assert.ok(Math.abs(crushed-5000*LOGROLL.pctHp)<1, 'crushed '+crushed);
+  }
 });
-test('barrage and log together cannot take more than a fifth of one boss',()=>{
+// 3.6.0 (was 'barrage and log together ...'): the burst where the log lands and the log's crush together.
+test('the burst and the log together cannot take more than a fifth of one boss',()=>{
   const c=arena(4), boss=mob(c,'boar',18);
   c.s.wave.hpMul=1e4; c.special.bossHunter=1;
   Object.assign(c.s.hero,{x:boss.x,z:boss.z});
-  // The log crushes the boss at its start; its bombardment (down the road, where the log stops) is cast on the boss as well for the cap.
+  // A leader in reach is the aim: the burst lands on it and the log rolls back over it.
   assert.equal(fireLog(c),undefined);
+  assert.equal(c.events.find(e=>e.type==='logRoll').targetId,boss.id);
   while (c.s.logs.length) logs(c);
-  castAt(c,boss);
-  for (let i=0;i<ticksFor(2);i++) skillTick(c);
   const dealt=by=>c.events.filter(e=>e.type==='hit' && e.by===by).reduce((sum,e)=>sum+e.dmg,0);
   near(dealt('ult'),Math.floor(boss.maxHp*ULT.bossCap*10)/10);
   near(dealt('log'),Math.floor(boss.maxHp*LOGROLL.bossCap*10)/10);
   assert.ok(boss.hp>=0.8*boss.maxHp-1e-7);
-  assert.ok(ULT.bossCap+LOGROLL.bossCap<=0.2+1e-9,'the two halves stay within the fifth the two skills took apart');
+  assert.ok(ULT.bossCap+LOGROLL.bossCap<=0.2+1e-9,'the burst and the log stay within the fifth the two skills took apart');
 });
-test('on a mixed board towers deal at least 70% of boss HP with the hero attacking and both skills cast',t=>{
+test('on a mixed board towers deal at least 70% of boss HP with the hero attacking and the burning log thrown',t=>{
   const c=arena(4), boss=mob(c,'boar',18);
   Object.assign(c.s.hero,{level:13,stage:2,x:boss.x,z:boss.z});
   tower(c,'sling',4,'A',boss.x-2,boss.z);
   tower(c,'cannon',4,'A',boss.x+2,boss.z);
-  assert.equal(fireLog(c),undefined); while (c.s.logs.length) logs(c); castAt(c,boss); auras(c);
+  assert.equal(fireLog(c),undefined); while (c.s.logs.length) logs(c); auras(c);
   for (let i=0;i<ticksFor(15) && boss.hp>0;i++) {
     c.tick++; c.s.t+=DT; moveEnemies(c); act(c); skillTick(c);
   }
@@ -1153,14 +1174,20 @@ test('stage-two rally speeds both towers even when the captain stands outside th
   assert.ok(ordinary.every((n,i)=>n>0 && rallied[i]>n));
 });
 
-test('ult cones scale boss damage and charge uses the chapter cost after unlock',()=>{
+// 3.6.0 (was 'ult cones scale boss damage ...'): hit() still takes ULT.bossDamage of an 'ult' hit on a leader, and the burst divides a leader's
+// share by it first, so the leader's share costs the budget what it deals (both bodies here take their even half, nearest first, ties by id).
+test('the burst scales boss damage and charge uses the chapter cost after unlock',()=>{
   const c=arena(SKILL_CHAPTER.ult), boss=mob(c,'boar',10), escort=mob(c,'beetle',10);
+  for (const e of [boss,escort]) e.hp=e.maxHp=1e6;
   Object.assign(c.s.hero,{x:boss.x,z:boss.z});
-  startBarrage(c,boss.x,boss.z); barrage(c);
-  while (c.s.projectiles.length) projectiles(c);
-  const raw=(ULT.dmg+ULT.waveDmg*c.s.wave.latest)*c.s.wave.hpMul;
-  near(boss.maxHp-boss.hp,blastDamage(raw*0.35,boss));
-  near(escort.maxHp-escort.hp,blastDamage(raw,escort)); near(c.s.hero.ult,0);
+  const raw=(ULT.dmg+ULT.waveDmg*c.s.wave.latest)*c.s.wave.hpMul, plain=payload(c,'hero','hero',null,raw,'blast',true,'ult');
+  hit(c,boss,plain,boss.x,boss.z); near(boss.maxHp-boss.hp,blastDamage(raw*ULT.bossDamage,boss));
+  hit(c,escort,plain,escort.x,escort.z); near(escort.maxHp-escort.hp,blastDamage(raw,escort));
+  for (const e of [boss,escort]) e.hp=e.maxHp;
+  logBurst(c,boss.x,boss.z);
+  const half=ULT.count*raw/2, first=blastDamage(half,boss);
+  near(boss.maxHp-boss.hp,first);
+  near(escort.maxHp-escort.hp,blastDamage(ULT.count*raw-first,escort)); near(c.s.hero.ult,0);
   c.s.hero.casting=0;
   const costs=CHAPTERS.map(ch=>100*ch.id);
   for (const cost of [200,costs]) {
@@ -1299,11 +1326,13 @@ test('coin todo requires 30 rested acorns and holds each visible line for three 
   advance(2); const updated=todo(c);
   assert.ok(!updated.includes(hint)); assert.ok(updated.includes('곳간이 위험해요!'));
 });
-test('crate charge collected during barrage is applied when casting ends',()=>{
-  const c=arena(SKILL_CHAPTER.ult), h=c.s.hero;
-  // 3.2.3: the bombardment is the burning log's second half; a prize that fills the gauge while the acorns fall is kept for the end of the cast.
-  startBarrage(c,h.x,h.z);
-  assert.ok(h.casting>0); near(h.ult,0);
+test('crate charge collected during the throw is applied when it ends',()=>{
+  const c=arena(SKILL_CHAPTER.ult), h=c.s.hero, mouse=mob(c,'mouse',30);
+  // 3.2.3: a prize that fills the gauge while the acorns fell was kept for the end of the cast; 3.6.0: the same for the ULT.throwTime s the
+  // hero is in the throw.
+  Object.assign(h,{x:mouse.x,z:mouse.z});
+  assert.equal(fireLog(c),undefined);
+  near(h.casting,ULT.throwTime); near(h.ult,0);
   c.rng=slotSeed(0,'normal','ult',SKILL_CHAPTER.ult);
   c.s.crates.push({id:99,x:h.x,z:h.z,y:0,landed:true,ttl:10}); crates(c);
   assert.ok(c.events.some(e=>e.type==='crateRoll' && e.result==='ult'));
@@ -2029,7 +2058,7 @@ test('active fever and its decay grace survive a wave checkpoint and replay coun
   const sim=createSim({data,save});
   Object.assign(sim.state.hero,{x:-12.5,z:-5.75});
   sample(sim,{type:'ready'}); until(sim,()=>!sim.state.wave.running[0].spawning);
-  // The column is already wounded; the barrage finishes it and supplies a real fever checkpoint.
+  // The column is already wounded; the burning log (3.6.0: thrown at the column, its burst and its roll) finishes it and supplies a real fever checkpoint.
   for (const ant of sim.state.enemies) ant.hp=ant.maxHp*0.1;
   sim.state.hero.ult=1; sim.state.hero.ultReady=true; sample(sim,{type:'ult'});
   until(sim,()=>sim.state.fever.t>0);
@@ -2520,15 +2549,22 @@ test('one queen volley queries its swarm once and distributes bees in determinis
   assert.deepEqual(shots.map(p=>p.targetId),shots.map((_,i)=>order[i%order.length]));
 });
 
-test('the burning log casts on its displayed road even after a junction target disappears',()=>{
+// 3.6.0 (was 'the burning log casts on its displayed road even after a junction target disappears'): the preview is kept between its refreshes and the
+// press throws at it while its walker is still a valid throw (logTarget's keep); once that walker is gone the press aims again, at what is there now,
+// and keeps the gauge when nothing is.
+test('the burning log aims again at the press: a preview whose walker is gone throws at what is there now, or not at all',()=>{
   const c=arena(4);c.s.phase='wave';
   Object.assign(c.s.hero,{x:3,z:-26,ult:1,ultReady:true});
   const route=c.paths.get('E');
   const scout=spawn(c,'mouse','E',1,false,route.length-route.shared.get('N')-4);
   previewLog(c); const aim=c.s.hero.logPreview;
-  assert.equal(aim.pathId,'E');
-  scout.hp=0;previewLog(c);assert.equal(c.s.hero.logPreview,aim);
-  assert.equal(startUlt(c),undefined);assert.equal(c.s.logs[0].pathId,aim.pathId);
+  assert.deepEqual([aim.pathId,aim.id],['E',scout.id]);
+  scout.hp=0;previewLog(c);assert.equal(c.s.hero.logPreview,aim,'kept until the next refresh');
+  assert.equal(startUlt(c),'noTarget');
+  assert.deepEqual([c.s.hero.ult,c.s.hero.ultReady,c.s.logs.length],[1,true,0]);
+  const other=mob(c,'mouse',20); // on the north road's own branch, 4.5 m from the hero
+  assert.equal(startUlt(c),undefined);
+  assert.deepEqual([c.s.logs[0].pathId,c.events.find(e=>e.type==='logRoll').targetId],['N',other.id]);
 });
 test('a spent barrage still knocks a boss back after immunity wears off',()=>{
   const c=arena(4),boss=mob(c,'boar',20);
@@ -2670,40 +2706,51 @@ test('the boomerang does not touch an animal under the ground or high in the sky
 });
 
 // ---- 3.2.3: 불 통나무 ----
-test('the burning log rolls the way the hero faces and lays one patch of fire every FIRE.spacing metres',()=>{
-  for (const along of [-1,1]) {
-    const c=arena(SKILL_CHAPTER.ult), route=c.paths.get('N'), at=route.length*0.5, spot=sampleRoute(route,at,{});
-    Object.assign(c.s.hero,{x:spot.x+2,z:spot.z});
-    assert.equal(fireLog(c,along),undefined);
-    const log=c.s.logs[0];
-    assert.equal(log.dir,along); assert.ok(log.fire);
-    near(Math.abs(log.end-log.d),LOGROLL.length);
+// 3.6.0: the log lands LOGROLL.lead m ahead of the walker it is thrown at and rolls back up the road toward the burrow, through the file behind
+// it; from a spot within LOGROLL.turn m of the burrow mouth there is no road behind it, and it rolls toward the barn.
+test('the burning log rolls back toward the burrow from where it lands (toward the barn from the mouth) and lays one patch of fire every FIRE.spacing metres',()=>{
+  const route=arena().paths.get('N');
+  for (const [d,dir] of [[route.length*0.5,-1],[1,1]]) {
+    const c=arena(SKILL_CHAPTER.ult), walker=mob(c,'mouse',d);
+    walker.hp=walker.maxHp=1e6;
+    Object.assign(c.s.hero,{x:walker.x+2,z:walker.z});
+    assert.equal(fireLog(c),undefined);
+    const log=c.s.logs[0], at=Math.max(LOGROLL.width,d+LOGROLL.lead);
+    assert.equal(log.dir,dir); assert.ok(log.fire);
+    near(log.d,at); assert.equal(at<LOGROLL.turn,dir>0);
+    near(log.end,at+dir*LOGROLL.length);
     assert.deepEqual([c.s.hero.ult,c.s.hero.ultReady],[0,false]);
     assert.equal(c.fields.length,1,'a patch where it is set down');
     for (let i=0;i<ticksFor(2);i++) logs(c);
     assert.equal(c.s.logs.length,0);
     const patches=c.fields.filter(f=>f.kind==='fire');
     // 14 m at 2 m a patch: the first, one every 2 m (the last of them where it stops), none beyond.
-    assert.equal(patches.length,Math.floor(LOGROLL.length/FIRE.spacing)+1,'patches along '+along);
+    assert.equal(patches.length,Math.floor(LOGROLL.length/FIRE.spacing)+1,'patches rolling '+dir);
     assert.ok(patches.every(f=>f.r===FIRE.radius && f.t===FIRE.time));
     assert.ok(patches.every(f=>nearestOnRoute(route,f.x,f.z).dist<1e-6),'every patch lies on the road');
   }
 });
-test('a log that would run out of road at once rolls the other way, and one at a time',()=>{
-  const c=arena(SKILL_CHAPTER.ult), route=c.paths.get('N'), spot=sampleRoute(route,1,{});
-  Object.assign(c.s.hero,{x:spot.x+2,z:spot.z});
-  assert.equal(fireLog(c,-1),undefined);
+test('a log that lands at the burrow mouth rolls toward the barn, one at a time, and a press with nothing in reach keeps the gauge',()=>{
+  const c=arena(SKILL_CHAPTER.ult), walker=mob(c,'mouse',0.2);
+  walker.hp=walker.maxHp=1e6;
+  Object.assign(c.s.hero,{x:walker.x+2,z:walker.z});
+  assert.equal(fireLog(c),undefined);
+  near(c.s.logs[0].d,LOGROLL.width); // set down a log's width inside the road
   assert.equal(c.s.logs[0].dir,1,'beside the burrow mouth there is no road toward it');
-  // Busy: a second press before the first has stopped and its acorns have fallen.
+  // Busy: a second press while the log rolls, or while the hero is still in the throw.
   Object.assign(c.s.hero,{ult:1,ultReady:true});
   assert.equal(startUlt(c),'busy');
   while (c.s.logs.length) logs(c);
   assert.ok(c.s.hero.casting>0); assert.equal(startUlt(c),'busy');
   c.s.hero.casting=0; assert.equal(startUlt(c),undefined);
   assert.equal(startUlt(Object.assign(arena(SKILL_CHAPTER.ult),{})),'notReady');
+  // Nothing within LOGROLL.throwReach: refused, the gauge stays full and nothing is thrown (a yaw from an old client is not read).
   const far=arena(SKILL_CHAPTER.ult); Object.assign(far.s.hero,{x:80,z:80,ult:1,ultReady:true});
-  assert.equal(startUlt(far),'noRoad');
-  assert.equal(startUlt(far,{yaw:NaN}),'badArg');
+  mob(far,'mouse',30);
+  assert.equal(startUlt(far),'noTarget');
+  assert.equal(startUlt(far,{yaw:NaN}),'noTarget');
+  assert.deepEqual([far.s.hero.ult,far.s.hero.ultReady,far.s.hero.casting,far.s.logs.length],[1,true,0,0]);
+  assert.ok(!far.events.some(e=>e.type==='logRoll' || e.type==='ult' || e.type==='hit'));
 });
 test('the fire burns every ground animal in it a share of its health each half second, once however many patches it stands in, and leaders far less',()=>{
   const c=arena(SKILL_CHAPTER.ult), route=c.paths.get('N'), spot=sampleRoute(route,40,{});
@@ -2725,15 +2772,264 @@ test('the fire burns every ground animal in it a share of its health each half s
   assert.ok(c.events.some(e=>e.type==='dot' && e.dtype==='fire'));
   assert.ok(!c.events.some(e=>e.type==='hit'),'a burn is not a hit');
 });
-test('the bombardment falls where the log stops, on the densest group within ULT.snap of it, else on the stop itself',()=>{
-  const c=arena(SKILL_CHAPTER.ult), here={x:0,z:0};
-  startBarrage(c,here.x,here.z);
-  near(c.cast.x,0); near(c.cast.z,0);
-  const d=arena(SKILL_CHAPTER.ult), near1=mob(d,'ant',30), pack=Array.from({length:4},(_,i)=>mob(d,'ant',35+i*0.2));
-  startBarrage(d,near1.x,near1.z);
-  const tip=pack[0];
-  assert.ok(Math.hypot(d.cast.x-tip.x,d.cast.z-tip.z)<=ULT.splash,'it snaps to the pack, not the lone ant five metres away');
-  assert.ok(ULT.snap>=ULT.splash);
+// 3.6.0 (was 'the bombardment falls where the log stops, on the densest group within ULT.snap of it'): the throw picks the walker whose spot lets
+// the log meet the most walkers, the head of a file (less road left wins a tie); the burst lands LOGROLL.lead m ahead of it, on the file, and the
+// log then rolls back into the file and on to the straggler behind it.
+test('the burst lands on the head of the file the log then rolls into',()=>{
+  const c=arena(SKILL_CHAPTER.ult), straggler=mob(c,'ant',30), pack=Array.from({length:4},(_,i)=>mob(c,'ant',35+i*0.2));
+  for (const e of [straggler,...pack]) e.hp=e.maxHp=1e6;
+  const head=pack.at(-1), spot=sampleRoute(c.paths.get('N'),head.d+LOGROLL.lead,{});
+  Object.assign(c.s.hero,{x:head.x,z:head.z+2});
+  assert.equal(fireLog(c),undefined);
+  const roll=c.events.find(e=>e.type==='logRoll'), burst=c.events.find(e=>e.type==='ult');
+  assert.equal(roll.targetId,head.id);
+  near(burst.x,spot.x); near(burst.z,spot.z); assert.equal(burst.r,ULT.burst);
+  assert.deepEqual([roll.x,roll.z,roll.dir],[burst.x,burst.z,-1]);
+  const struck=by=>new Set(c.events.filter(e=>e.type==='hit' && e.by===by).map(e=>e.id));
+  assert.deepEqual(struck('ult'),new Set(pack.map(e=>e.id)),'the burst covers the pack, not the straggler five metres back');
+  while (c.s.logs.length) logs(c);
+  assert.deepEqual(struck('log'),new Set([...pack,straggler].map(e=>e.id)),'the log rolls through the pack and on to the straggler');
+});
+// ---- 3.6.0 불 통나무, one throw: where it lands (combat.js logTarget), the burst there (logBurst), the aim preview and the bots ----
+// The north road's stretches used below: d 13.5-24.5 runs east at z=-26, d 24.5-32.5 north at x=3, d 32.5-41.5 west at z=-18, d 41.5-47.5 north at x=-6.
+// 3.6.0 spec update: the leader nearest the hero (squared distance, then the lower id), the honey pot's rule (honeyCenter), not the one with the
+// least road left; and LOGROLL.throwReach 14 m (was 12).
+test('3.6.0 the throw goes to the leader within LOGROLL.throwReach nearest the hero first (then the lower id), never one beyond it',()=>{
+  assert.equal(LOGROLL.throwReach,14);
+  const c=arena(SKILL_CHAPTER.ult), h=c.s.hero;
+  const file=Array.from({length:5},(_,i)=>mob(c,'mouse',30+i*0.4)), leader=mob(c,'boar',36), ahead=mob(c,'boar',44);
+  // Beside the file both leaders are in reach: the nearer (4.3 m) wins over the one with less road left (10.3 m), and over a file of five.
+  Object.assign(h,{x:3,z:-20.5});
+  assert.ok(ahead.d>leader.d && Math.hypot(ahead.x-h.x,ahead.z-h.z)<=LOGROLL.throwReach);
+  const {x,z,...aim}=logTarget(c);
+  assert.deepEqual(aim,{pathId:'N',at:leader.d+LOGROLL.lead,id:leader.id,boss:true,count:0});
+  const spot=sampleRoute(c.paths.get('N'),aim.at,{}); near(x,spot.x); near(z,spot.z);
+  // Up the road by the other one (3.5 m, the first 8.1 m): that one.
+  Object.assign(h,{x:-6,z:-12});
+  assert.equal(logTarget(c).id,ahead.id);
+  // Two leaders as near: the lower id.
+  Object.assign(h,{x:3,z:-20.5});
+  const twin=mob(c,'boar',36);
+  assert.equal(logTarget(c).id,Math.min(leader.id,twin.id));
+  // A leader 14.4 m away is beyond reach, so the file within it is the aim.
+  Object.assign(h,{x:3,z:-32});
+  assert.ok(Math.hypot(leader.x-h.x,leader.z-h.z)>LOGROLL.throwReach && file.every(e=>Math.hypot(e.x-h.x,e.z-h.z)<=LOGROLL.throwReach));
+  assert.deepEqual([logTarget(c).boss,logTarget(c).count],[false,5]);
+  // Nothing within reach: no aim, and a press is refused with the gauge kept full.
+  Object.assign(h,{x:3,z:-36});
+  assert.ok(c.s.enemies.every(e=>Math.hypot(e.x-h.x,e.z-h.z)>LOGROLL.throwReach));
+  assert.equal(logTarget(c),null);
+  assert.equal(fireLog(c),'noTarget');
+  assert.deepEqual([h.ult,h.ultReady,h.casting,c.s.logs.length],[1,true,0,0]);
+});
+test('3.6.0 without a leader the throw goes to the walker whose spot lets the log meet the most walkers; ties: less road left, then the lower id',()=>{
+  // Two files more than a log's run apart: three mice behind (d 20-21), two ahead (d 40-40.5).
+  const c=arena(SKILL_CHAPTER.ult), behind=[20,20.5,21].map(d=>mob(c,'mouse',d)), ahead=[40,40.5].map(d=>mob(c,'mouse',d));
+  Object.assign(c.s.hero,{x:-2,z:-22});
+  let aim=logTarget(c);
+  assert.deepEqual([aim.id,aim.count,aim.boss],[behind.at(-1).id,3,false],'the bigger file, though the other has less road left');
+  near(aim.at,21+LOGROLL.lead);
+  // A third mouse ahead: three on each, and the head with less road left wins.
+  const third=mob(c,'mouse',41);
+  aim=logTarget(c); assert.deepEqual([aim.id,aim.count],[third.id,3]);
+  assert.ok(ahead.every(e=>e.d<third.d));
+  // Two on the same spot: as many and as far, the lower id.
+  const same=arena(SKILL_CHAPTER.ult), pair=[mob(same,'mouse',25),mob(same,'mouse',25)];
+  Object.assign(same.s.hero,{x:3,z:-25});
+  aim=logTarget(same); assert.deepEqual([aim.id,aim.count],[Math.min(...pair.map(e=>e.id)),2]);
+  // At the burrow mouth the log rolls toward the barn, so a walker there counts the file ahead of it (four), where the others count three.
+  const mouth=arena(SKILL_CHAPTER.ult), first=mob(mouth,'mouse',0.5), file=[10,11,14].map(d=>mob(mouth,'mouse',d));
+  for (const e of [first,...file]) e.hp=e.maxHp=1e6;
+  Object.assign(mouth.s.hero,{x:-12,z:-22});
+  aim=logTarget(mouth); assert.deepEqual([aim.id,aim.count],[first.id,4]); near(aim.at,LOGROLL.width);
+  assert.equal(fireLog(mouth),undefined); assert.equal(mouth.s.logs[0].dir,1);
+  while (mouth.s.logs.length) logs(mouth);
+  assert.deepEqual(new Set(mouth.events.filter(e=>e.type==='hit' && e.by==='log').map(e=>e.id)),new Set([first,...file].map(e=>e.id)),'the log meets the four it counted');
+});
+test('3.6.0 the log lands LOGROLL.lead m ahead of its walker and rolls back toward the burrow unless that spot is within LOGROLL.turn m of the mouth',()=>{
+  for (const [d,dir] of [[LOGROLL.turn-LOGROLL.lead+0.05,-1],[LOGROLL.turn-LOGROLL.lead-0.05,1]]) {
+    const c=arena(SKILL_CHAPTER.ult), walker=mob(c,'mouse',d), from={x:walker.x+2,z:walker.z};
+    Object.assign(c.s.hero,from);
+    assert.equal(fireLog(c),undefined);
+    const log=c.s.logs[0];
+    near(log.d,d+LOGROLL.lead); assert.equal(log.dir,dir,'from '+log.d);
+    near(log.end,dir<0 ? 0 : log.d+LOGROLL.length);
+    const roll=c.events.find(e=>e.type==='logRoll');
+    assert.deepEqual([roll.dir,roll.targetId,roll.from],[dir,walker.id,from],'the throw starts from the hero\'s hands');
+  }
+});
+test('3.6.0 the throw is never aimed at a flyer, a hare in the air, a buried mole or a look-alike, yet the burst reaches them all but the owl up high',()=>{
+  const c=arena(SKILL_CHAPTER.ult), at=30;
+  const crow=spawn(c,'crow','N',1,false,at), mole=mob(c,'mole',at+0.2), hare=mob(c,'hare',at+0.4);
+  const decoy=spawn(c,'frostfox','N',1,false,at+0.6,0,'decoy',null,1,false,0,1,true);
+  Object.assign(mole,{hidden:true,revealed:false}); hare.airborne=true;
+  for (const e of [crow,mole,hare,decoy]) { e.hp=e.maxHp=1e6; e.shield=false; }
+  Object.assign(c.s.hero,{x:mole.x+1,z:mole.z});
+  assert.ok(decoy.boss && decoy.decoy && crow.flying);
+  assert.equal(logTarget(c),null);
+  assert.equal(fireLog(c),'noTarget'); assert.equal(c.s.hero.ultReady,true);
+  // A mouse among them is the aim, and none of the others counts toward its file.
+  const mouse=mob(c,'mouse',at+0.8); mouse.hp=mouse.maxHp=1e6;
+  const aim=logTarget(c); assert.deepEqual([aim.id,aim.count],[mouse.id,1]);
+  assert.equal(fireLog(c),undefined);
+  const struck=()=>new Set(c.events.filter(e=>e.type==='hit' && e.by==='ult').map(e=>e.id));
+  assert.deepEqual(struck(),new Set([crow,mole,hare,decoy,mouse].map(e=>e.id)),'the flyer, the hare, the buried mole and the look-alike are in the burst');
+  // The owl's night hunt is up out of reach; a revealed mole may be the aim and counts.
+  c.events.length=0; crow.high=true;
+  logBurst(c,mouse.x,mouse.z);
+  assert.ok(!struck().has(crow.id) && struck().has(mouse.id));
+  mole.revealed=true;
+  assert.equal(logTarget(c).count,2);
+});
+test('3.6.0 a buried mole in the burst takes STATUS.hiddenAreaDamage of its share, as from any area damage (CONTRACT D7)',()=>{
+  const burst=revealed=>{
+    const c=arena(SKILL_CHAPTER.ult), mole=mob(c,'mole',30);
+    Object.assign(mole,{hp:1e6,maxHp:1e6,hidden:true,revealed});
+    logBurst(c,mole.x,mole.z);
+    return {mole,lost:mole.maxHp-mole.hp};
+  };
+  const budget=ULT.count*(ULT.dmg+ULT.waveDmg), seen=burst(true), buried=burst(false);
+  near(seen.lost,blastDamage(budget,seen.mole));
+  near(buried.lost,blastDamage(budget*STATUS.hiddenAreaDamage,buried.mole));
+});
+test('3.6.0 the burst shares its budget nearest first, each body its even share of what is left, at most ULT.targetCap of it (a leader ULT.bossCap), never more than the budget',()=>{
+  // Tough, unarmoured walkers: every share is dealt, in order, and the budget is spent to the tenth.
+  const c=arena(SKILL_CHAPTER.ult), bodies=[30,30.6,31.2,31.8].map(d=>mob(c,'mouse',d)), budget=ULT.count*(ULT.dmg+ULT.waveDmg);
+  for (const e of bodies) { e.hp=e.maxHp=1e6; e.armor=0; }
+  logBurst(c,bodies[0].x,bodies[0].z);
+  const hits=c.events.filter(e=>e.type==='hit' && e.by==='ult');
+  assert.deepEqual(hits.map(e=>e.id),bodies.map(e=>e.id),'nearest first');
+  let left=budget;
+  for (const [i,e] of hits.entries()) {
+    const share=Math.min(Math.round(left/(hits.length-i)*10)/10,Math.floor(left*10+1e-6)/10);
+    near(e.dmg,share); left-=share;
+  }
+  assert.ok(left>=0 && left<0.1,'spent to the tenth: '+left);
+  assert.ok(hits.every(e=>e.dmg<budget/2),'nobody takes more than an even share');
+  // A lone body takes all of it up to its cap; the rest of the budget is not spent on anyone.
+  for (const [type,cap] of [['snail',ULT.targetCap],['boar',ULT.bossCap]]) {
+    const d=arena(SKILL_CHAPTER.ult), lone=mob(d,type,30);
+    d.s.wave.hpMul=50;
+    logBurst(d,lone.x,lone.z);
+    near(lone.maxHp-lone.hp,Math.floor(lone.maxHp*cap*10)/10);
+    assert.ok(d.ultLedger.remaining>0);
+  }
+  // A Lv29 hero's burst is wider: a walker between ULT.burst and ULT.evolvedBurst from the spot shares the same budget.
+  for (const [stage,struck] of [[4,1],[6,2]]) {
+    const d=arena(SKILL_CHAPTER.ult), gap=(ULT.burst+ULT.evolvedBurst)/2+ENEMIES.mouse.size, pair=[mob(d,'mouse',26),mob(d,'mouse',26+gap)];
+    for (const e of pair) { e.hp=e.maxHp=1e6; e.armor=0; }
+    d.s.hero.stage=stage;
+    logBurst(d,pair[0].x,pair[0].z);
+    const dealt=d.events.filter(e=>e.type==='hit' && e.by==='ult');
+    assert.equal(dealt.length,struck,'hero stage '+stage);
+    const spent=dealt.reduce((sum,e)=>sum+e.dmg,0), per=(ULT.dmg+ULT.waveDmg)*(1+ULT.evolutionDmg*4);
+    assert.ok(spent<=ULT.count*per+1e-7 && spent>ULT.count*per-0.1,'the same budget at stage '+stage+': '+spent);
+  }
+});
+test('3.6.0 the aim preview is null until the gauge is full in a wave or a countdown, and is refreshed ten times a second as walkers move',()=>{
+  const c=arena(SKILL_CHAPTER.ult), h=c.s.hero, walker=mob(c,'mouse',30), route=c.paths.get('N');
+  Object.assign(h,{x:walker.x+2,z:walker.z,ult:0.5,ultReady:false}); c.s.phase='wave';
+  previewLog(c); assert.equal(h.logPreview,null,'the gauge is not full');
+  Object.assign(h,{ult:1,ultReady:true});
+  for (const phase of ['build','chapterClear']) { c.s.phase=phase; previewLog(c); assert.equal(h.logPreview,null,phase); }
+  c.s.chapter=SKILL_CHAPTER.ult-1; c.s.phase='wave'; previewLog(c); assert.equal(h.logPreview,null,'before the skill');
+  c.s.chapter=SKILL_CHAPTER.ult; c.s.phase='countdown';
+  previewLog(c); assert.equal(h.logPreview.id,walker.id); near(h.logPreview.at,30+LOGROLL.lead);
+  // The walker moves on a metre: the picture holds until the next refresh (a tenth of a second), then follows it.
+  const shown=h.logPreview, ox=walker.x, oz=walker.z;
+  walker.d=31; position(walker,route,c.mob.get(walker)); c.grid.moved(walker,ox,oz);
+  for (let i=1;i<Math.ceil(0.1/DT);i++) { previewLog(c); assert.equal(h.logPreview,shown); }
+  previewLog(c); near(h.logPreview.at,31+LOGROLL.lead);
+  // It is never saved: a press empties the gauge and the preview.
+  assert.equal(startUlt(c),undefined); assert.equal(h.logPreview,null);
+  previewLog(c); assert.equal(h.logPreview,null);
+});
+// 3.6.0 spec update: the aim holds still. logTarget(c,keep) stays on the kept body (previewLog keeps h.logPreview) while it is still throwable within
+// LOGROLL.throwReach, is a leader or no leader is in reach, and meets at least the best count - 1; and the press (startUlt) throws at that aim.
+// Two files more than a log's run apart, three behind (d 20-21) and more ahead (d 40-41.4); the hero between them, in reach of both.
+test('3.6.0 the aim holds still: the press throws at the walker the preview shows, a file one walker bigger leaves the aim, one two bigger takes it',()=>{
+  const board=ahead=>{
+    const c=arena(SKILL_CHAPTER.ult); c.s.phase='wave';
+    const behind=[20,20.5,21].map(d=>mob(c,'mouse',d)), front=ahead.map(d=>mob(c,'mouse',d));
+    for (const e of [...behind,...front]) e.hp=e.maxHp=1e6;
+    Object.assign(c.s.hero,{x:-2,z:-22,ult:1,ultReady:true});
+    previewLog(c);
+    return {c,h:c.s.hero,head:behind.at(-1)};
+  };
+  const add=(c,ds)=>ds.map(d=>Object.assign(mob(c,'mouse',d),{hp:1e6,maxHp:1e6}));
+  const refresh=c=>{ for (let i=0;i<Math.ceil(0.1/DT);i++) previewLog(c); };
+  const pick=aim=>[aim.id,aim.count];
+  // Three behind, two ahead: the bigger file behind is the aim.
+  const one=board([40,40.5]);
+  assert.deepEqual(pick(one.h.logPreview),[one.head.id,3]);
+  // Two more ahead make four: aimed afresh that file wins, but one walker more does not move the aim.
+  const four=add(one.c,[41,41.2]);
+  assert.deepEqual(pick(logTarget(one.c)),[four.at(-1).id,4]);
+  assert.deepEqual(pick(logTarget(one.c,one.h.logPreview)),[one.head.id,3]);
+  refresh(one.c); assert.deepEqual(pick(one.h.logPreview),[one.head.id,3],'a near tie keeps the aim');
+  // The press throws at exactly the aim shown, not at the file a fresh choice would take.
+  const shown=one.h.logPreview;
+  assert.equal(startUlt(one.c),undefined);
+  const roll=one.c.events.find(e=>e.type==='logRoll');
+  assert.equal(roll.targetId,shown.id); assert.equal(roll.pathId,shown.pathId);
+  near(roll.d,shown.at); near(roll.x,shown.x); near(roll.z,shown.z);
+  // Three more ahead make five, two more than the aim's three: that file takes the aim, and the press follows it.
+  const two=board([40,40.5]), five=add(two.c,[41,41.2,41.4]);
+  refresh(two.c); assert.deepEqual(pick(two.h.logPreview),[five.at(-1).id,5],'a clearly better file takes over');
+  assert.equal(startUlt(two.c),undefined);
+  assert.equal(two.c.events.find(e=>e.type==='logRoll').targetId,five.at(-1).id);
+});
+test('3.6.0 a kept aim is dropped once its walker is gone or out of reach, and a file\'s aim once a leader is in reach; a kept leader holds',()=>{
+  const board=()=>{
+    const c=arena(SKILL_CHAPTER.ult); c.s.phase='wave';
+    const behind=[20,20.5,21].map(d=>mob(c,'mouse',d)), ahead=[40,40.5,41,41.2].map(d=>mob(c,'mouse',d));
+    for (const e of [...behind,...ahead]) e.hp=e.maxHp=1e6;
+    Object.assign(c.s.hero,{x:-2,z:-22,ult:1,ultReady:true});
+    // The preview as it was before the two at the front came: on the head of the file behind, which a near tie keeps.
+    const kept={...logTarget(c),id:behind.at(-1).id};
+    assert.deepEqual([logTarget(c,kept).id,logTarget(c,kept).count],[behind.at(-1).id,3]);
+    c.s.hero.logPreview=kept;
+    return {c,h:c.s.hero,head:behind.at(-1),front:ahead.at(-1)};
+  };
+  const press=c=>{ assert.equal(startUlt(c),undefined); return c.events.find(e=>e.type==='logRoll').targetId; };
+  // Gone: the press throws at the best there is now.
+  const dead=board(); dead.head.hp=0;
+  assert.equal(logTarget(dead.c,dead.h.logPreview).id,dead.front.id);
+  assert.equal(press(dead.c),dead.front.id);
+  // Out of reach: the hero walks up the road, 16.9 m from it; the file ahead is the aim.
+  const far=board(); Object.assign(far.h,{x:-6,z:-10});
+  assert.ok(Math.hypot(far.head.x-far.h.x,far.head.z-far.h.z)>LOGROLL.throwReach);
+  assert.equal(logTarget(far.c,far.h.logPreview).id,far.front.id);
+  assert.equal(press(far.c),far.front.id);
+  // A leader comes within reach: a kept file gives way to it.
+  const lead=board(), boar=mob(lead.c,'boar',36);
+  assert.equal(logTarget(lead.c,lead.h.logPreview).id,boar.id);
+  // A kept leader holds against a nearer one (4.1 m against 4.3 m), and gives way once it is gone.
+  const kept=logTarget(lead.c), nearer=mob(lead.c,'boar',20.5);
+  assert.ok(Math.hypot(nearer.x-lead.h.x,nearer.z-lead.h.z)<Math.hypot(boar.x-lead.h.x,boar.z-lead.h.z));
+  assert.equal(logTarget(lead.c).id,nearer.id);
+  assert.equal(logTarget(lead.c,kept).id,boar.id);
+  boar.hp=0; assert.equal(logTarget(lead.c,kept).id,nearer.id);
+});
+test('3.6.0 a bot throws the burning log only at a leader or a file of three (the lazy bot five)',()=>{
+  function presses(skill,aim,chapter=SKILL_CHAPTER.ult,ready=true) {
+    const s={gen:0,t:0,chapter,phase:'wave',mode:'story',run:{seed:1,retries:0},
+      stats:{dmgDealt:0},barn:{...MAP.barn,hp:100},hero:{x:-10,z:-43,ultReady:ready,logPreview:aim,honeyCd:99},perks:{owned:[]},
+      plots:[{id:'P',open:true,padX:-10,padZ:-43}],towers:[],enemies:[],crates:[],coins:[],money:0,
+      wave:{latest:2,running:[],preview:[],nextIn:5,canCall:false}};
+    const commands=[];
+    createBot({state:s,cmd:c=>commands.push(c),setMove(){},recommendPlotId:()=>null},{skill}).tick(0.25);
+    return commands.filter(c=>c.type==='ult');
+  }
+  const file=count=>({pathId:'N',at:20,id:1,boss:false,count,x:0,z:0}), leader={...file(0),boss:true};
+  for (const [skill,least] of [['good',3],['normal',3],['lazy',5]]) {
+    assert.deepEqual(presses(skill,file(least)),[{type:'ult'}],skill+' at '+least);
+    assert.deepEqual(presses(skill,file(least-1)),[],skill+' below '+least);
+    assert.deepEqual(presses(skill,leader),[{type:'ult'}],skill+': a leader');
+  }
+  assert.deepEqual(presses('good',null),[],'no aim');
+  assert.deepEqual(presses('good',file(9),SKILL_CHAPTER.ult-1),[],'before the skill');
+  assert.deepEqual(presses('good',file(9),SKILL_CHAPTER.ult,false),[],'the gauge is not full');
 });
 test('the burning log leaves the hero a 3.2.x saved wait of its own: the log has no cooldown any more',()=>{
   const {data,save}=quietStage(SKILL_CHAPTER.ult);

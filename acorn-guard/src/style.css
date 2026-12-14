@@ -478,6 +478,9 @@ html, body {
 .ag-ult .ag-icon { width: 36px; height: 36px; }
 .ag-ult b { line-height: .95; font-size: 14px; }
 #ui .ag-ult.ready { animation: ag-ult-glow 1.05s ease-in-out infinite alternate; }
+/* 3.6.0: a full gauge with nothing in the throw's reach rests (no glow) until an animal comes within reach. */
+#ui .ag-ult.ready.far { animation: none; filter: saturate(.55) brightness(.92); }
+#ui .ag-ult.ready.far::after { animation: none; opacity: .35; }
 @keyframes ag-ult-glow { to { scale: 1.055; } }
 /* The three cooldown skills share one button: a ring in the skill's colour, a ready glow (§20.16). */
 #ui .ag-skill {

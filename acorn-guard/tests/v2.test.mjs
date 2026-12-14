@@ -457,7 +457,9 @@ test('v2.1 tier traits: red runs when hurt, blue shrugs off slows, purple heals 
   assert.ok(strike(c, e, 'phys', 50) > 0);
 });
 
-test('3.2.3 burning log: beside a road the hero fires it the way he faces; walkers are crushed once and thrown back, the road burns and the acorns fall where it stops', () => {
+// 3.6.0 (was '3.2.3 burning log: beside a road the hero fires it the way he faces ...'): the hero throws it at the file within reach; it bursts where
+// it lands and rolls back up the road toward the burrow.
+test('3.6.0 burning log: thrown at the file within reach, it bursts where it lands; walkers are crushed once and thrown back and the road burns', () => {
   const chapter = SKILL_CHAPTER.ult;
   const wave = { groups: [{ enemy: 'mouse', path: 'N', count: 4, interval: 0.5, delay: 0 }] };
   const data = { WAVES: WAVES.map((stage, i) => i === chapter - 1 ? [wave] : stage) };
@@ -469,20 +471,28 @@ test('3.2.3 burning log: beside a road the hero fires it the way he faces; walke
   ok(sim, { type: 'ready' });
   Object.assign(s.hero, { x: 30, z: 30, ult: 1, ultReady: true }); // nowhere near the north road
   for (let i = 0; i < 5; i++) sim.step(DT);
-  assert.deepEqual(sim.cmd({ type: 'ult' }), { ok: false, reason: 'noRoad' });
+  assert.equal(s.hero.logPreview, null, 'nothing to aim at');
+  assert.deepEqual(sim.cmd({ type: 'ult' }), { ok: false, reason: 'noTarget' });
   assert.equal(s.hero.ultReady, true, 'a refused press keeps the gauge');
-  // Wait for mice on the road, then stand beside its last straight before the barn.
+  // Wait for mice on the road, then stand beside the one in front.
   for (let i = 0; i < 40 / DT && s.enemies.filter(e => e.d > 8).length < 3; i++) sim.step(DT);
-  const lead = s.enemies.reduce((a, b) => (a.d > b.d ? a : b));
-  Object.assign(s.hero, { x: lead.x + 2.5, z: lead.z });
-  sim.step(DT); sim.drainEvents();
-  // Facing against the march: the log rolls toward the burrow (the way the old log roll went).
-  ok(sim, { type: 'ult', yaw: lead.yaw + Math.PI });
+  const front = () => s.enemies.reduce((a, b) => (a.d > b.d ? a : b));
+  Object.assign(s.hero, { x: front().x + 2.5, z: front().z });
+  // (the aim is refreshed ten times a second)
+  for (let i = 0; i < Math.ceil(0.1 / DT) && !s.hero.logPreview; i++) sim.step(DT);
+  sim.drainEvents();
+  const lead = front();
+  assert.equal(s.hero.logPreview?.id, lead.id, 'the head of the file is the aim');
+  ok(sim, { type: 'ult' });
   assert.equal(s.logs.length, 1);
-  assert.equal(s.logs[0].dir, -1);
+  assert.equal(s.logs[0].dir, -1, 'back up the road toward the burrow');
   assert.deepEqual([s.hero.ult, s.hero.ultReady], [0, false], 'the press empties the gauge');
   assert.deepEqual(sim.cmd({ type: 'ult' }), { ok: false, reason: 'notReady' });
-  let knocked = 0, bombarded = false, burning = 0;
+  const thrown = sim.drainEvents(), roll = thrown.find(e => e.type === 'logRoll'), burst = thrown.find(e => e.type === 'ult');
+  assert.ok(roll && burst, 'the log is thrown and bursts at once');
+  assert.deepEqual([burst.x, burst.z], [roll.x, roll.z], 'the burst is where the log lands');
+  assert.ok(thrown.some(e => e.type === 'hit' && e.by === 'ult' && e.id === lead.id));
+  let knocked = thrown.filter(e => e.type === 'knock').length, burning = 0;
   const crushed = [];
   // The log rolls its length plus one per hero evolution (the board's hero level follows the recorded kills): wait until it ends.
   for (let i = 0; i < Math.round(10 / DT) && (s.logs.length || i === 0); i++) {
@@ -493,14 +503,13 @@ test('3.2.3 burning log: beside a road the hero fires it the way he faces; walke
     for (const e of sim.drainEvents()) {
       if (e.type === 'knock') knocked++;
       if (e.type === 'hit' && e.by === 'log') crushed.push(e.id);
-      if (e.type === 'ult') bombarded = true;
+      assert.notEqual(e.type, 'ult', 'nothing comes down where it stops');
     }
   }
   assert.equal(s.logs.length, 0);
   assert.ok(crushed.length >= 1 && knocked >= 1, crushed.length + ' hits, ' + knocked + ' knocks');
   assert.equal(new Set(crushed).size, crushed.length, 'each walker is crushed at most once');
   assert.ok(burning >= 2, 'the road burns behind it: ' + burning + ' patches');
-  assert.ok(bombarded || s.hero.casting > 0, 'the acorns come down where it stops');
 });
 
 test('v2.1 boss gimmicks: the mole king buries three towers and flanks, the crow king screeches, the king beetle shocks', () => {

@@ -2,7 +2,7 @@ import { MAP } from '../data/map.js';
 import { garrisons } from '../data/garrisons.js';
 import { PERKS } from '../data/perks.js';
 import { TOWERS } from '../data/towers.js';
-import { HERO, HONEY, ULT, FEVER, SKILL_CHAPTER } from '../data/constants.js';
+import { HERO, HONEY, FEVER, SKILL_CHAPTER } from '../data/constants.js';
 import { navigator } from './bot-nav.js';
 import { routes } from './world.js';
 import { keystoneFits } from './perks.js';
@@ -293,11 +293,10 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     }
     let boss=null;
     for (const e of s.enemies) if (e.boss && !e.decoy && (!boss || remaining(e)<remaining(boss))) boss=e;
-    // 3.2.3 불 통나무: fired at a boss or a group within reach, facing it (the log rolls the way it lies); the sim refuses it away from a road. The
-    // horn sounds by itself, so the bots no longer press it.
-    const near=s.chapter>=SKILL_CHAPTER.ult && s.hero.ultReady?s.enemies.filter(e=>distance(s.hero,e)<=ULT.range+e.size):[];
-    const crowd=near.find(e=>e.boss || near.filter(o=>distance(o,e)<=ULT.splash+o.size).length>=(lazy?5:3));
-    if (crowd) sim.cmd({type:'ult',yaw:Math.atan2(crowd.x-s.hero.x,crowd.z-s.hero.z)});
+    // 3.6.0 불 통나무: the sim aims the throw itself (s.hero.logPreview, combat.js logTarget), so a bot presses when the aim is a leader or a file
+    // of at least three (the lazy bot five) walking animals. The horn sounds by itself, so the bots no longer press it.
+    const aim=s.chapter>=SKILL_CHAPTER.ult && s.hero.ultReady ? s.hero.logPreview : null;
+    if (aim && (aim.boss || aim.count>=(lazy?5:3))) sim.cmd({type:'ult'});
     honey(boss);
     let threat=null;
     for (const e of s.enemies) if (e.type!=='toad' && (!threat || remaining(e)<remaining(threat))) threat=e;

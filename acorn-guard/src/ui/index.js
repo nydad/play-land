@@ -39,7 +39,7 @@ const rejects={money:'도토리가 모자라요',notOnPad:'터나 초소 바로 
 // 3.2.3: the log joined the bombardment (불 통나무, the Space button) and the horn sounds by itself; the old commands answer in words.
 const skillRejects={
   honey:{phase:'꿀단지는 적이 올 때 써요',cooldown:'꿀단지를 다시 채우고 있어요'},
-  ult:{phase:'불 통나무는 적이 올 때 써요',notReady:'불 통나무의 힘을 모으고 있어요',noRoad:'불 통나무는 길 옆에 서서 써요',busy:'불 통나무가 구르고 있어요'},
+  ult:{phase:'불 통나무는 적이 올 때 써요',notReady:'불 통나무의 힘을 모으고 있어요',noTarget:'불 통나무를 던질 적이 가까이 없어요 · '+K.LOGROLL.throwReach+'m 안으로 다가가요',busy:'불 통나무가 구르고 있어요'},
   rally:{auto:'응원 나팔은 저절로 울려요'},
   logRoll:{retired:'통나무는 불 통나무로 합쳐졌어요'}};
 const shouts={50:'숲이 들썩여요!',100:'대단한 수비대예요!',200:'온 숲이 응원해요!'};
@@ -231,7 +231,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   // The HUD refreshes every .12 s; the sheet, the world layer and the minimap take other frames of that beat (clock.js).
   const clock=makeClock({tray:.03,world:.06,map:.09},['boss']);
   let recommended=null,bossPhase=null,todoLines=[];
-  let moneyShown=NaN,lastMoney=NaN,lastBump=-10000,lastHaptic=-10000,lastPct=-1,lastReady=null,previewKey='';
+  let moneyShown=NaN,lastMoney=NaN,lastBump=-10000,lastHaptic=-10000,lastPct=-1,lastReady=null,lastAim=null,previewKey='';
   // forestLead (3.4.0): the forest chip's detail while the chip shows, which leads the hint line (forecast()).
   let storedWarning=false,multiTimer,forecastCounters=[],forestLead='';
   let nextAbilityToast=0,cheerShown=false;
@@ -397,7 +397,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     generation=live?.gen;simRef=getSim();lastPad=null;nextAbilityToast=0;
     clock.reset();bossPhase=null;recommended=null;
     if(live) mvp.reset(live,reason,getSim().checkpoints);
-    lastMoney=moneyShown=NaN;previewKey='';lastReady=null;lastPct=-1;rallyMax=supply=0;
+    lastMoney=moneyShown=NaN;previewKey='';lastReady=null;lastAim=null;lastPct=-1;rallyMax=supply=0;
     honey._agSkill=rally._agKey='';
     learnedStage=live?.wave.latestIndex<0 ? live.chapter : 0; learnedUntil=0;
     honeyMax=Math.max(honeyCooldown,live?.hero?.honeyCd || 0);lastHoneyCd=live?.hero?.honeyCd ?? 0;
@@ -938,11 +938,13 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const n=live.stats.combo;visible(combo,n>1 || !multi.hidden);label(comboCount,n+' 연속');
     luck.sync(live.fever);chips.sync(live.buffs,slot.pending());
     const pct=Math.floor(Math.min(1,h.ult)*100);
-    if(pct!==lastPct || h.ultReady!==lastReady) {
-      lastPct=pct;lastReady=h.ultReady;
-      ult.style.setProperty('--charge',pct+'%');label(ult.lastChild,h.ultReady?'불!':pct+'%');
-      ult.setAttribute('aria-label','불 통나무 · '+(h.ultReady?'준비됐어요':pct+'%'));
-      flag(ult,'ready',h.ultReady);ult.setAttribute('aria-disabled',String(!h.ultReady));
+    // 3.6.0: a full gauge says whether a press would throw now (the sim's aim, h.logPreview): '불!' with an animal in reach, '멀어요' without one.
+    const aim=h.ultReady && !!h.logPreview;
+    if(pct!==lastPct || h.ultReady!==lastReady || aim!==lastAim) {
+      lastPct=pct;lastReady=h.ultReady;lastAim=aim;
+      ult.style.setProperty('--charge',pct+'%');label(ult.lastChild,h.ultReady?(aim?'불!':'멀어요'):pct+'%');
+      ult.setAttribute('aria-label','불 통나무 · '+(h.ultReady?(aim?'던질 수 있어요':'던질 적이 멀어요'):pct+'%'));
+      flag(ult,'ready',h.ultReady);flag(ult,'far',h.ultReady && !aim);ult.setAttribute('aria-disabled',String(!h.ultReady));
     }
   }
   function update(live,dt,sceneChanged=true) {

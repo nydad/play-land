@@ -14,7 +14,7 @@ export const HERO = { speed: 7.2, dmg: 6, levelDmg: 1, levelAura: 0.1,
   stagger: 0.15, staggerEvolved: 0.25, staggerTime: 1.5, bossStagger: 0.5,
   // 3.2.0: Lv25 and Lv29 join the four evolutions of 3.1.3 (a winter fur cloak, a golden acorn crown). Every evolution is a pure function
   // of the hero level (sim/perks.js stageFor), so a save made before 3.2.0 with a Lv26 hero loads as stage 5. The throw's damage stops
-  // growing at damageCap (the old last evolution): the new ones widen the controller kit (LOGROLL.evolvedWidth, ULT.evolvedCount), never the damage.
+  // growing at damageCap (the old last evolution): the new ones widen the controller kit (LOGROLL.evolvedWidth, ULT.evolvedBurst), never the damage.
   evolveAt: Object.freeze([5, 10, 15, 20, 25, 29]), damageCap: 20, flinch: 0.4, flinchCooldown: 4 };
 // (3.2.3: `HERO.rate` 2.2 pinecones a second is gone: BOOMERANG.rate is the hero's throw.)
 // 3.2.3 도토리 부메랑 (owner: "대장이 쓰는 무기도 일반적이라서 별론거같고"): the hero no longer lobs a pinecone at one animal. An acorn boomerang flies out
@@ -36,13 +36,15 @@ export const HONEY = { reach: 6, radius: 3.5, slow: 0.5, time: 4, linger: 1, coo
 // is no button. The horn's gauge fills for `cooldown` s (cards shorten it, never below minCooldown); once it is full the horn sounds by itself
 // the moment a wave is running and `minFoes` animals (or a leader) are within `reach` m of the hero, and the gauge starts to fill again.
 export const RALLY = { time: 8, evolvedTime: 10, cooldown: 40, minCooldown: 28, rate: 0.35, reach: 12, minFoes: 3 };
-// v2.1 log roll (통나무 굴리기), 3.2.3 불 통나무: the log is now the first half of one skill with the old bombardment (ULT below), it has no button
-// and no cooldown of its own (cooldown is only the largest wait a 3.2.x save may hold, kept so such a save loads). Standing within `reach` m of a
-// road, the hero fires the skill and a burning log rolls along that road for `length` m at `speed` m/s, toward the burrow or toward the barn,
-// whichever way the hero faces. Every walking animal it meets (within `width` along the road) takes (dmg + waveDmg × wave) × the wave's HP
-// scale as crush damage (bosses bossDamage of it, at least pctHp of its health) and is knocked `knock` m back. Flyers and animals still
-// underground are not touched. Where it stops (the end of its run, or `maxHits` animals) the bombardment (ULT) comes down.
-export const LOGROLL = { reach: 8, length: 14, evolutionLength: 1, lengthStages: 4, speed: 10, width: 1.3, dmg: 9, waveDmg: 0.6,
+// v2.1 log roll (통나무 굴리기), 3.2.3 불 통나무, 3.6.0 one throw: the log is the whole of the skill on the old bombardment's button (ULT below), it
+// has no cooldown of its own (cooldown is only the largest wait a 3.2.x save may hold, kept so such a save loads). The hero throws it at a spot the
+// sim picks (combat.js logTarget): the leader nearest him within `throwReach` m, else the body whose spot lets the log meet the most walking animals; it
+// lands `lead` m ahead of that body, bursts there (ULT) and rolls `length` m at `speed` m/s back up the road toward the burrow (toward the barn
+// when it lands within `turn` m of the mouth). Every walking animal it meets (within `width` along the road) takes (dmg + waveDmg × wave) × the
+// wave's HP scale as crush damage (bosses bossDamage of it, at least pctHp of its health) and is knocked `knock` m back. Flyers and animals still
+// underground are not touched. It stops at the end of its run or after `maxHits` animals. 3.6.0 throwReach 14 (was 12): an audit at 14 m counted far
+// fewer presses refused for nothing in reach ('noTarget') than at 10-12 m.
+export const LOGROLL = { throwReach: 14, lead: 0.8, turn: 3, length: 14, evolutionLength: 1, lengthStages: 4, speed: 10, width: 1.3, dmg: 9, waveDmg: 0.6,
   bossDamage: 0.35, bossCap: 0.05, hitCap: 0.35, maxHits: 12,
   // 3.2.0 Lv25 (hero stage 5): a thicker log that crushes more animals in one roll; the hit itself stays what it was.
   evolvedStage: 5, evolvedWidth: 1.8, evolvedHits: 16,
@@ -184,17 +186,15 @@ export const SYNERGY = Object.freeze({
   shock: Object.freeze({ elec: 0.5, extraJumps: 2, jumpMul: 1.4 }),
   shatter: Object.freeze({ blast: 0.5 }),
 });
-// 3.2.3 the bombardment is the second half of the burning log: it comes down where the log stops (the skill's gauge is still `ULT`'s: it fills
-// from the hero's own damage and a slot-machine prize, and the log's button is the old barrage button). dmg 36 -> 27: the log and the fire
-// deal the rest, so the skill as a whole stays near the two it replaces. bossCap: one barrage removes at most this fraction of a boss's max HP
-// in total (0.15 -> 0.12; the log's own 5% and the fire's trickle bring a cast to the old 20%).
-// 3.2.0 Lv29 (hero stage 6): the bombardment drops evolvedCount acorns over a patch of evolvedSpread (a share of splash) instead of
-// count over spread, with the same total damage (each acorn hits for count / evolvedCount of its old hit), so it covers more ground
-// and not more damage. evolutionStages: the 12% a stage on the hit stops at the Lv20 evolution. snap: where animals stand within this many metres of
-// the log's stop, the acorns fall on the middle of the densest group instead of the stop itself.
-export const ULT = { range: 10, snap: 4, duration: 1.6, count: 12, dmg: 27, waveDmg: 5.2, evolutionDmg: 0.12, evolutionStages: 4,
-  evolvedStage: 6, evolvedCount: 16, spread: 0.7, evolvedSpread: 0.95,
-  bossDamage: 0.35, bossCap: 0.12, targetCap: 0.3, splash: 1.6, knock: 0.8 };
+// 3.2.3 the bombardment was the second half of the burning log, coming down where the log stopped; 3.6.0 it is the burst where the thrown log lands
+// (combat.js logBurst): one blast of radius `burst` (Lv29, hero stage 6: `evolvedBurst`) that shares `count` times the old acorn's hit among the bodies
+// in it, nearest first. The acorn's hit is (dmg + waveDmg × wave) × the wave's HP scale, +evolutionDmg a hero stage up to evolutionStages (the Lv20
+// evolution). A body takes at most targetCap of its health from one throw's burst, a leader bossCap (and bossDamage of each hit), so the
+// skill as a whole stays what the log and the bombardment did together. throwTime: the seconds the hero is in the throw (no gauge from his own hits,
+// a crate's 'ult' prize waits for its end).
+export const ULT = { throwTime: 0.45, count: 12, dmg: 27, waveDmg: 5.2, evolutionDmg: 0.12, evolutionStages: 4,
+  evolvedStage: 6, burst: 2.6, evolvedBurst: 3.2,
+  bossDamage: 0.35, bossCap: 0.12, targetCap: 0.3, knock: 0.8 };
 // kills[chapter-1] kill steps fill the gauge (endless uses the last entry). No refill while active.
 export const FEVER = { kills: Object.freeze([104, 98, 98, 110, 120, 125, 130, 135]), grace: 4, decay: 0.03, duration: 6, rate: 1.25, speed: 1.2, coins: 1 };
 // 3.0.6 (playtest: "강화시 보너스 강화 확율을 지금보다 2배"): starChance 0.1 -> 0.2, and the Lv5 roulette's jackpot 0.03 -> 0.06 (STAR).

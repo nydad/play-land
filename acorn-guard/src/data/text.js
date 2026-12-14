@@ -77,7 +77,8 @@ export const SURPRISE = {
 };
 export const SKILL_BRIEF = {
   rally: r => `버튼이 없어요. 힘이 차고 적이 대장 가까이 오면 저절로 울려요: 모든 초소가 ${r.time}초 동안 ${percent(r.rate)}% 빨리 쏘고, 멈춘 초소가 깨어나요`,
-  fireLog: () => '길 옆에서 누르면 불 통나무가 대장이 보는 쪽 길로 굴러요. 걷는 적을 밀어내며 최대 체력의 '+percent(LOGROLL.pctHp)+'%를 깎고(보스는 '+percent(LOGROLL.bossPct)+'%), 길에 불을 남기고, 멈춘 곳에 도토리 폭격이 떨어져요',
+  // 3.6.0: the log is thrown where the sim aims (combat.js logTarget), so the brief says where it lands, not which way to face.
+  fireLog: () => '누르면 대장이 '+LOGROLL.throwReach+'m 안의 가장 가까운 보스나 가장 많이 모인 무리에 불 통나무를 던져요. 떨어진 자리에서 불길이 터지고, 통나무가 무리를 거슬러 굴 쪽으로 굴러가며 최대 체력의 '+percent(LOGROLL.pctHp)+'%를 깎고(보스는 '+percent(LOGROLL.bossPct)+'%) 길에 불을 남겨요',
 };
 
 export const ENEMY_INTRO = {
@@ -104,7 +105,7 @@ export const ENEMY_INTRO = {
   bat: '박쥐 · 떼를 지어 지그재그로 날아와요. 하늘을 맞히는 초소만 닿고, 밤에는 더 빨라요. 민들레 홀씨포가 떼를 한꺼번에 맞혀요.',
   // 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"; sim/guests.js): each says its rule and the answer that works.
   dungBeetle: '쇠똥구리 · 눈덩이를 굴려 와요. 굴릴수록 눈덩이가 커지고, 공격은 눈덩이가 먼저 받아요. 굴 가까운 초소로 눈덩이가 작을 때 깨뜨려요. 대장의 불 통나무에 닿으면 바로 녹아요.',
-  worm: '지렁이 · 센 한 방을 맞으면 둘로 갈라지고, 작아진 지렁이는 한 번 더 갈라져요. 대포·번개 버섯으로 한꺼번에 맞히거나 연발 새총으로 여러 번 맞혀요. 대장의 불 통나무와 도토리 폭격은 그대로 들어가요.',
+  worm: '지렁이 · 센 한 방을 맞으면 둘로 갈라지고, 작아진 지렁이는 한 번 더 갈라져요. 대포·번개 버섯으로 한꺼번에 맞히거나 연발 새총으로 여러 번 맞혀요. 대장의 불 통나무는 그대로 들어가요.',
   waterDeer: '고라니 · 눈밭을 겅중겅중 달려요. 달리는 동안은 공격이 30%만 들어가요. 분수 물결·꿀·덫으로 붙잡으면 다 들어가고, 풀려난 뒤에도 잠깐 헐떡여요.',
   // 3.5.0 review: an ordinary hit never pauses the dig (sim/guests.js guestMove); the towers that reach the spot fell it there.
   badger: '오소리 · 길 한가운데 삽 표시에서 멈춰 곳간까지 땅굴을 파요. 다 파면 곳간을 세게 물어요. 삽 자리에 닿는 초소로 파는 동안 쓰러뜨려요. 얼리기·기절·밀치기나 대장이 곁에 서면 파기가 멈춰요.',
@@ -202,7 +203,7 @@ export const TIPS = [
   '준비가 끝났다면 다음 무리를 일찍 불러 보너스를 받아요.',
   '미니맵을 누르면 숲 전체와 대장 주변을 번갈아 볼 수 있어요.',
   '왕관 쓴 정예를 돌려보내면 도토리를 세 배 받아요.',
-  '불 통나무는 대장이 보는 쪽 길로 굴러가며 불을 남겨요. 북적이는 길 옆에서 써요.',
+  '불 통나무 버튼이 불꽃으로 빛나면 던질 적이 가까이 있어요. 보스 곁에서 누르면 보스에게 먼저 날아가요.',
 ];
 
 export const HOWTO = [
@@ -211,7 +212,7 @@ export const HOWTO = [
   { title: '초소 세우기·키우기', body: '빈 터 옆에 서면 초소 카드가 떠요. 카드를 누르면 바로 지어져요. 자리를 뜨거나 강화하기 전에 다른 카드를 고르면 처음 낸 값을 돌려받고 새 초소 값만 내요. 초소 옆에서 강화(U)를 눌러 키워요.', icon: 'build' },
   { title: '갈래 고르기', body: '세 단계까지 키우면 초소 옆에서 갈래를 골라요. 다음 두 단계는 고른 모습으로 자라요. 첫 별은 5단계 강화보다 조금 비싸고, 다음 별부터 값이 더 올라요.', icon: 'branch' },
   { title: '숨은 적·나는 적·갑옷', body: '두더지는 다 함께 숨었다가 고개를 내밀어요. 낙엽 덫을 밟으면 퐁 튀어나와요. 날면 연발 새총이나 민들레 홀씨포로 맞히고, 갑옷은 벌집 독으로 깎아요.', icon: 'target' },
-  { title: '응원·꿀단지·불 통나무', body: `대장이 곁에 있으면 초소가 빨라져요. 꿀단지(F)로 무리를 늦추고, 스테이지 ${SKILL_CHAPTER.ult}부터 힘이 차면 길 옆에서 불 통나무(Space)를 굴려요. 응원 나팔은 버튼이 없고, 힘이 차면 저절로 울려요.`, icon: 'fireLog' },
+  { title: '응원·꿀단지·불 통나무', body: `대장이 곁에 있으면 초소가 빨라져요. 꿀단지(F)로 무리를 늦추고, 스테이지 ${SKILL_CHAPTER.ult}부터 힘이 차면 가까운 무리에 불 통나무(Space)를 던져요. 응원 나팔은 버튼이 없고, 힘이 차면 저절로 울려요.`, icon: 'fireLog' },
 ];
 
 // 3.2.2 (audit D14) the 안내서's 겨울 규칙 page: what the winter and the late stages add, one entry each, written from the data so the words follow the numbers

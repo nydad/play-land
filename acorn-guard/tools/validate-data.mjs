@@ -637,7 +637,7 @@ export function checkConstants() {
   if (HERO && !(HERO.evolveAt.length===6 && HERO.evolveAt.every((n,i)=>Number.isInteger(n) && n>(HERO.evolveAt[i-1]??0)) && HERO.damageCap===HERO.evolveAt[3]))
     errors.push('hero evolutions');
   if (LOGROLL && !(LOGROLL.evolvedStage===5 && LOGROLL.evolvedWidth>LOGROLL.width && LOGROLL.evolvedHits>LOGROLL.maxHits)) errors.push('evolved log roll');
-  if (ULT && !(ULT.evolvedStage===6 && ULT.evolvedCount>ULT.count && ULT.evolvedSpread>ULT.spread && ULT.evolutionStages===4)) errors.push('evolved bombardment');
+  if (ULT && !(ULT.evolvedStage===6 && ULT.evolvedBurst>ULT.burst && ULT.evolutionStages===4)) errors.push('evolved log burst');
   // 3.2.3: the burning log is one skill: its two halves' boss caps stay within the fifth the two skills took apart, its fire patches overlap along the road
   // and grow at Lv29, the boomerang's damage table has an entry for every hero stage and never falls, and the horn's gauge has numbers to wait on.
   if (ULT && LOGROLL && !(ULT.bossCap+LOGROLL.bossCap<=0.2+1e-9)) errors.push('burning log boss caps');

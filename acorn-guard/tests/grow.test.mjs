@@ -5,7 +5,7 @@ import { mix } from '../src/sim/world.js';
 import { practiceSim } from '../src/game/practice.js';
 import { createBot } from '../src/sim/bot.js';
 import { refresh, stat, topFamilies, keystoneFits, perkCatalog } from '../src/sim/perks.js';
-import { heroDamage, startBarrage } from '../src/sim/combat.js';
+import { heroDamage, logBurst } from '../src/sim/combat.js';
 import { MAP } from '../src/data/map.js';
 import { PERKS } from '../src/data/perks.js';
 import { CHAPTERS } from '../src/data/chapters.js';
@@ -304,8 +304,8 @@ test('hero evolutions at Lv25 and Lv29 are a pure function of the level, with no
   assert.equal(damage(29),damage(20)); assert.equal(damage(1000),damage(20)); assert.ok(damage(20)>damage(19));
   // The two new gains.
   assert.ok(LOGROLL.evolvedWidth>LOGROLL.width && LOGROLL.evolvedHits>LOGROLL.maxHits);
-  assert.ok(ULT.evolvedCount>ULT.count && ULT.evolvedSpread>ULT.spread);
-  // A level that lands says what it gives: the wider log at Lv25, the longer-burning fire (and the bigger bombardment) at Lv29.
+  assert.ok(ULT.evolvedBurst>ULT.burst); // 3.6.0 (was more acorns over a wider patch): a wider burst where the log lands
+  // A level that lands says what it gives: the wider log at Lv25, the longer-burning fire (and the wider burst) at Lv29.
   assert.ok(FIRE.evolvedTime>FIRE.time && FIRE.evolvedRadius>FIRE.radius && FIRE.evolvedLength>0);
   const base=practiceSim(9,{seed:2}).save();
   const climb=(from,to)=>{
@@ -356,7 +356,9 @@ test('a save made before 3.2.0 with a Lv26 hero loads with the Lv25 look and gai
   assert.throws(()=>createSim({save:bad}),/badSave/);
 });
 
-test('the bombardment of a Lv29 hero drops more acorns over a wider patch for the same total damage',()=>{
+// 3.6.0 (was 'the bombardment of a Lv29 hero drops more acorns over a wider patch for the same total damage'): the burst where the log lands has
+// a wider radius at Lv29 and the same budget, ULT.count of the acorn's hit (the +12% a hero stage stops at the Lv20 evolution, stage 4).
+test('the burst of a Lv29 hero covers a wider circle for the same budget',()=>{
   const cast=level=>{
     const save=practiceSim(9,{seed:5}).save();
     for (const key of ['wave','chapter']) { const cp=save.checkpoints[key]; if (!cp) continue; cp.hero={...cp.hero,level,xp:0,stage:stageFor(level),ult:1}; cp.perks={...cp.perks,pending:0,earnedLevel:level}; delete cp.perks.offer; }
@@ -364,24 +366,20 @@ test('the bombardment of a Lv29 hero drops more acorns over a wider patch for th
     sim.cmd({type:'skipIntro'}); sim.cmd({type:'callWave'});
     for (let i=0;i<60*14;i++) sim.step(DT);
     assert.ok(s.hero.ultReady,'the gauge is full');
+    // The hero steps beside a walker on a ground road; the log is thrown at the densest file within reach and bursts where it lands.
+    const walker=s.enemies.find(e=>e.hp>0 && !e.flying && !e.hidden && !e.decoy && !e.boss);
+    Object.assign(s.hero,{x:walker.x,z:walker.z});
     sim.drainEvents();
-    const shells=new Map();
-    // The hero stands on a road; the log rolls, and where it stops the acorns come down.
-    const [[x,z]]=MAP.paths.find(p=>s.openPaths.includes(p.id) && !p.air).points;
-    Object.assign(s.hero,{x,z});
     assert.deepEqual(sim.cmd({type:'ult'}),{ok:true});
-    for (let i=0;i<Math.ceil((30/LOGROLL.speed+ULT.duration)/DT)+10;i++) {
-      sim.step(DT);
-      for (const p of s.projectiles) if (p.kind==='ultCone' && !shells.has(p.id)) shells.set(p.id,{dmg:p.payload.dmg});
-    }
-    return [...shells.values()];
+    const events=sim.drainEvents(), burst=events.find(e=>e.type==='ult');
+    const per=(ULT.dmg+ULT.waveDmg*Math.min(s.wave.latest,ENDLESS.maxRewardIndex))*s.wave.hpMul*(1+ULT.evolutionDmg*ULT.evolutionStages);
+    const dealt=events.filter(e=>e.type==='hit' && e.by==='ult').reduce((n,e)=>n+e.dmg,0);
+    return {r:burst.r,dealt,budget:ULT.count*per};
   };
   const old=cast(24), grand=cast(29);
-  assert.equal(old.length,ULT.count); assert.equal(grand.length,ULT.evolvedCount);
-  const total=list=>list.reduce((n,p)=>n+p.dmg,0);
-  assert.ok(total(old)>0);
-  near(total(grand)/total(old),1,1e-9);
-  assert.ok(grand[0].dmg<old[0].dmg,'each acorn of the bigger barrage hits for less');
+  assert.deepEqual([old.r,grand.r],[ULT.burst,ULT.evolvedBurst]);
+  near(grand.budget/old.budget,1,1e-9);
+  for (const {dealt,budget} of [old,grand]) assert.ok(dealt>0 && dealt<=budget+1e-7,dealt+' of '+budget);
 });
 
 test('the supply offer draws its keystone and its shuffle from mix(), never the run\'s stream, and a reroll still differs',()=>{
@@ -408,25 +406,19 @@ test('the supply offer draws its keystone and its shuffle from mix(), never the 
   assert.notEqual(mix(7,11*SUPPLY.stride,SUPPLY.saltKeystone),mix(7,11*SUPPLY.stride+1,SUPPLY.saltKeystone));
 });
 
-test('a stage 1-8 or Lv<29 bombardment keeps 3.1.9\'s exact per-acorn damage and ledger, bit for bit',()=>{
+// 3.6.0: the burst where the log lands spends the old bombardment's whole budget, still 3.1.9's expression bit for bit (ULT.count × the old
+// acorn's hit); Lv29 widens the burst (ULT.evolvedBurst), never the budget.
+test('the log burst keeps 3.1.9\'s exact bombardment budget, bit for bit, at every hero stage',()=>{
   const hero={ultReady:true,x:0,z:0,stage:0,casting:0,ult:1};
-  for (const stage of [0,1,2,3,4,5]) for (const latest of [1,7,16,33,40]) for (const hpMul of [1,1.37,2.718281828,3.3,0.9,5.07,9.123456789]) {
-    const c={s:{hero:{...hero,stage},wave:{latest,hpMul}},grid:{near:()=>[],count:()=>0},neighbors:[],emit(){},castSeq:0};
-    startBarrage(c,0,0);
+  for (const stage of [0,1,2,3,4,5,6]) for (const latest of [1,7,16,33,40]) for (const hpMul of [1,1.37,2.718281828,3.3,0.9,5.07,9.123456789]) {
+    const bursts=[], c={s:{hero:{...hero,stage},wave:{latest,hpMul}},grid:{near:()=>[],count:()=>0},neighbors:[],emit(type,e){ bursts.push({type,...e}); },castSeq:0};
+    logBurst(c,0,0);
     // 3.1.9: dmg=baseDamage*hpMul*(1+evolutionDmg*stage); remaining=ULT.count*dmg (a stage past the fourth adds no more).
     const base=ULT.dmg+ULT.waveDmg*Math.min(latest,ENDLESS.maxRewardIndex);
     const old=base*hpMul*(1+ULT.evolutionDmg*Math.min(stage,ULT.evolutionStages));
-    assert.ok(Object.is(c.cast.dmg,old),'per acorn at hero stage '+stage+', wave '+latest+', hp x'+hpMul);
-    assert.ok(Object.is(c.ultLedger.remaining,ULT.count*old),'ledger');
-    assert.equal(c.cast.count,ULT.count);
+    assert.ok(Object.is(c.ultLedger.remaining,ULT.count*old),'budget at hero stage '+stage+', wave '+latest+', hp x'+hpMul);
+    assert.deepEqual(bursts,[{type:'ult',x:0,z:0,r:stage>=ULT.evolvedStage ? ULT.evolvedBurst : ULT.burst}]);
   }
-  // Lv29 (hero stage 6) splits the same total over more acorns.
-  const c={s:{hero:{...hero,stage:6},wave:{latest:16,hpMul:1.37}},grid:{near:()=>[],count:()=>0},neighbors:[],emit(){},castSeq:0};
-  startBarrage(c,0,0);
-  const per=(ULT.dmg+ULT.waveDmg*16)*1.37*(1+ULT.evolutionDmg*ULT.evolutionStages);
-  near(c.cast.dmg*ULT.evolvedCount,per*ULT.count,1e-9);
-  assert.equal(c.cast.count,ULT.evolvedCount);
-  assert.ok(Object.is(c.ultLedger.remaining,ULT.count*per));
 });
 
 test('stages 9-20 are four acts of three stages, and every late stage has a name and lines of its own',()=>{

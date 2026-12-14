@@ -15,7 +15,7 @@ import { TOWERS, TOWER_ORDER, ROLE_TAGS, levelCost, efficiencyTable, EFFICIENCY 
 import { COIN, CRATE, DT, FEVER, HERO, HONEY, LUCK, MATCHUP, PERK_RULE, SKILL_CHAPTER, SLOT, STATUS, THREAT, ULT, WAVE, feverKills } from '../src/data/constants.js';
 import { initWorld, routes, sampleRoute, random } from '../src/sim/world.js';
 import { spawn, moveEnemies } from '../src/sim/enemies.js';
-import { hit, payload, projectiles, startBarrage, act, startHoney } from '../src/sim/combat.js';
+import { hit, payload, projectiles, logBurst, act, startHoney } from '../src/sim/combat.js';
 import { deaths, leaks } from '../src/sim/economy.js';
 import { killFever } from '../src/sim/luck.js';
 import { refresh, perkCatalog } from '../src/sim/perks.js';
@@ -550,11 +550,13 @@ test('§20.D D3 staggered freeze fountains and coils cannot chain one stop past 
   hold({freeze:1.3}); near(m.frozen,0.3,1e-6);
 });
 
-test('§20.D D12 a cone keeps its own cast’s allowance after the next cast starts; unknown casts deal nothing to bosses',()=>{
+// 3.6.0: every 'ult' hit now lands at once, in the burst where the log falls (combat.js logBurst opens the cast's ledger); hit() still keeps a
+// hit to its own cast's allowance, the one before included. The casts here burst on an empty road, so only the test's own hits land.
+test('§20.D D12 an ult hit keeps its own cast’s allowance after the next cast starts; unknown casts deal nothing to bosses',()=>{
   const c=arena(SKILL_CHAPTER.ult), boss=mob(c,'boar',20);
   boss.hp=boss.maxHp=1000; boss.armor=0;
   const cone=castId=>hit(c,boss,{...payload(c,'hero','hero',null,300,'blast',true,'ult'),castId},boss.x,boss.z);
-  const cast=()=>{ Object.assign(c.s.hero,{casting:0}); startBarrage(c,boss.x,boss.z); return c.ultLedger.castId; };
+  const cast=()=>{ Object.assign(c.s.hero,{casting:0}); logBurst(c,boss.x+40,boss.z); return c.ultLedger.castId; };
   const a=cast();
   cone(a); near(boss.hp,1000-300*ULT.bossDamage);
   const b=cast();

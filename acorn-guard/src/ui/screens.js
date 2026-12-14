@@ -399,7 +399,7 @@ export function makeScreens(overlay, game, api) {
       for(const h of HOWTO) list.append(entry(h.icon,h.title,h.body));
       list.append(entry('honey','끈끈이 꿀단지',SKILL_CHAPTER.honey+'스테이지부터 꿀단지 버튼이나 F를 눌러요. 꿀이 묻으면 나는 적도 느려져요.'),
         entry('rally','응원 나팔',SKILL_CHAPTER.rally+'스테이지부터 나팔 게이지가 차올라요(피버처럼 버튼이 없어요). 가득 차면 웨이브 중 적이 대장 곁 '+RALLY.reach+'m 안에 모일 때 저절로 울려요. 모든 초소가 '+RALLY.time+'초 동안 더 빨리 쏘고, 멈춘 초소가 바로 깨어나요.'),
-        entry('fireLog','불 통나무',SKILL_CHAPTER.ult+'스테이지부터 힘이 차면 길 옆에서 불 통나무 버튼이나 Space를 눌러요. 대장이 보는 쪽 길로 불붙은 통나무가 굴러가 길 위의 적을 밀어내고, 닿은 적은 최대 체력의 '+Math.round(LOGROLL.pctHp*100)+'%(보스는 '+Math.round(LOGROLL.bossPct*100)+'%)를 잃어요. 지나온 길에는 불이 남아 서 있는 적을 태우고, 통나무가 멈춘 곳에는 도토리 폭격이 떨어져요. 나는 적에게는 닿지 않아요.'),
+        entry('fireLog','불 통나무',SKILL_CHAPTER.ult+'스테이지부터 힘이 차면 불 통나무 버튼이나 Space를 눌러요. 대장이 '+LOGROLL.throwReach+'m 안의 가장 가까운 보스(없으면 가장 많이 모인 무리) 앞 길에 불붙은 통나무를 던져요. 떨어진 자리에서 불길이 터지고, 통나무는 그 무리를 거슬러 굴 쪽으로 굴러가며 닿은 적의 최대 체력 '+Math.round(LOGROLL.pctHp*100)+'%(보스는 '+Math.round(LOGROLL.bossPct*100)+'%)를 깎고 밀어내요. 지나온 길에는 불이 남아 서 있는 적을 태워요. 버튼이 불꽃으로 빛나면 던질 적이 가까이 있다는 뜻이에요. 나는 적은 터지는 불길만 닿아요.'),
         entry('target','겨냥 바꾸기','겨냥 버튼(T)을 누를 때마다 곳간에 가까운 적, 최대 체력이 높은 적, 초소에 가까운 적, 곳간에서 먼 적 순서로 바뀌어요.'),
         entry('evolve','수비 카드','카드마다 효과와 지속 시간이 적혀 있어요. 일시정지 메뉴의 내 카드에서 다시 볼 수 있어요.'),
         entry('fever','피버',feverFill+'. '+feverNotice()+'.'),

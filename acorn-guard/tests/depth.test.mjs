@@ -453,7 +453,10 @@ test('depth 9 - widened boss abilities reach the lane and hero damage stays in l
   }
 });
 
-test('depth 10 - the burning log\'s bombardment snapshots wave HP scaling and keeps the boss multiplier on impact',()=>{
+// 3.6.0: the bombardment is the burst where the thrown log lands (combat.js logBurst): its budget is ULT.count of the old acorn's hit, snapshotted
+// from the wave's HP scale, shared evenly, nearest first. A leader's share is divided by ULT.bossDamage before hit() multiplies it back, so it costs
+// the budget what it deals.
+test('depth 10 - the burning log\'s burst snapshots wave HP scaling and keeps the boss multiplier on impact',()=>{
   const data=field([group('boar'),group('beetle')]);
   for (let id=2;id<=SKILL_CHAPTER.ult;id++) {
     data.CHAPTERS.push({...data.CHAPTERS[0],id,newPaths:[],unlock:[],newEnemies:[]});
@@ -466,21 +469,23 @@ test('depth 10 - the burning log\'s bombardment snapshots wave HP scaling and ke
   data.TUNING.speedMul=[0,0,0];
   const sim=game(data,[],[],SKILL_CHAPTER.ult); cmd(sim,'ready'); ticks(sim,1);
   const s=sim.state, [boss,escort]=s.enemies;
-  // The hero stands on the road 14 m from the burrow (the log rolls back to it, where the animals stand still) and the acorns come down there.
-  Object.assign(s.hero,{x:14,z:-12,ult:1,ultReady:true});
-  cmd(sim,'ult',{yaw:-Math.PI/2}); // facing against the march (the road runs east)
-  let cone=null;
-  for (let i=0;i<300 && !cone;i++) { ticks(sim,1); cone=s.projectiles.find(p=>p.kind==='ultCone'); }
-  assert.ok(cone,'the acorns fall where the log stops');
+  // The two stand still at the burrow mouth; the hero is within LOGROLL.throwReach of them. The leader is the aim, and the log lands a log
+  // width inside the road (it rolls toward the barn from there). Health enough that no cap is reached.
+  for (const e of [boss,escort]) e.hp=e.maxHp=1e6;
+  Object.assign(s.hero,{x:8,z:-12,ult:1,ultReady:true});
+  sim.drainEvents();
+  cmd(sim,'ult');
+  const events=sim.drainEvents(), burst=events.find(e=>e.type==='ult');
+  assert.equal(events.find(e=>e.type==='logRoll').targetId,boss.id);
+  near(Math.hypot(burst.x-boss.x,burst.z-boss.z),Math.hypot(burst.x-escort.x,burst.z-escort.z));
   const scale=WAVE.growth**(s.wave.latest-1)*data.TUNING.chapterHpMul[s.chapter-1];
-  const raw=(ULT.dmg+ULT.waveDmg*s.wave.latest)*scale;
-  near(cone.payload.dmg,raw);
-  ticks(sim,10);
-  const hits=sim.drainEvents().filter(e=>e.type==='hit' && e.dtype==='blast');
-  for (const [target,damage] of [[boss,raw*0.35],[escort,raw]]) {
-    const afterArmor=Math.max(damage*0.4,damage-0.5*target.armor);
-    near(hits.find(e=>e.id===target.id).dmg,Math.min(target.maxHp,Math.round(afterArmor*10)/10));
-  }
+  const raw=(ULT.dmg+ULT.waveDmg*s.wave.latest)*scale, hits=events.filter(e=>e.type==='hit' && e.by==='ult');
+  // As far from the burst as each other: the leader (lower id) first, half the budget; the escort the rest.
+  const blast=(damage,target)=>Math.round(Math.max(damage*0.4,damage-0.5*target.armor)*10)/10;
+  const first=blast(ULT.count*raw/2,boss);
+  near(hits.find(e=>e.id===boss.id).dmg,first);
+  near(hits.find(e=>e.id===escort.id).dmg,blast(ULT.count*raw-first,escort));
+  assert.equal(hits.length,2);
 });
 
 test('depth 11 - hints follow uncovered preview lanes and upgraded air or trap reach',()=>{

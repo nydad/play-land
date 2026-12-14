@@ -6,7 +6,7 @@ import { guardMul, learn, tell, soak } from './guests.js';
 import { omenFx } from './omen.js';
 import { AFFIXES } from '../data/omens.js';
 import { TIERS, ENEMIES, frostResistOf } from '../data/enemies.js';
-import { newId, bump, random, dist2, position, dec, nearestOnRoute, mix } from './world.js';
+import { newId, bump, random, dist2, position, dec, mix } from './world.js';
 import { stat } from './perks.js';
 import { matchupOf, huntable, preyMul } from './roles.js';
 import { abState, tickTimed, vitalShot, vitalLine, addEmber, addFire, spreadPoison, pierceLine, giantTrap, mineAgain, iceSheet, extraBeams, seedPuff, seedShower, bellCheer, hasteOf } from './awaken.js';
@@ -762,71 +762,63 @@ export function dots(c) {
   }
 }
 const living = e => e.hp > 0;
-// 3.2.3 불 통나무 (the burning log): the old bombardment's button now fires one skill in two halves. A burning log rolls down the road nearest the
-// hero, the way he faces (his last step or throw; `cmd.yaw` names another, the bots use it), crushes what it rolls over (logs() below), lays
-// fire on the road (awaken.js addFire) and, where it stops, the acorns come down (startBarrage). The gauge is the bombardment's and empties at the
-// press; the skill is refused while the last log is still rolling or its acorns are still falling ('busy').
-export function startUlt(c,cmd) {
+// 3.6.0 불 통나무, one throw (owner: "대장의 통나무랑 폭격이 같이 있는 것도 이상하고 맞추기도 힘들어"). 3.2.3 rolled the log down the road beside the
+// hero, the way he faced, and dropped the bombardment where it stopped, so a log thrown the wrong way spent both halves on an empty road. Now the
+// button throws the burning log at a spot the sim chooses (logTarget): it lands on the road there, bursts (the old bombardment's whole budget, one
+// blast: logBurst) and rolls from there back up the road toward the burrow, through the file that walks into it, crushing (logs() below) and laying
+// fire (awaken.js addFire). The gauge is the old bombardment's and empties at the press; the skill is refused while the last log still rolls or the
+// hero is still in the throw ('busy') and when nothing is within reach ('noTarget': the gauge stays full).
+export function startUlt(c) {
   const h=c.s.hero;
   if (!h.ultReady) return 'notReady';
   if (h.casting>0 || c.s.logs.length) return 'busy';
-  if (cmd?.yaw!==undefined && !Number.isFinite(cmd.yaw)) return 'badArg';
-  const road=h.logPreview ?? roadBeside(c);
-  if (!road) return 'noRoad';
-  const route=c.paths.get(road.pathId), wide=logWide(c), reach=logReach(c);
-  const log={id:newId(c),pathId:road.pathId,d:road.at,end:0,dir:-1,x:0,z:0,yaw:0,wide,fire:true};
-  const mem={segment:0,hit:new Set(),road:logRoad(c,road.pathId),width:wide?LOGROLL.evolvedWidth:LOGROLL.width,hits:wide?LOGROLL.evolvedHits:LOGROLL.maxHits,
-    dmg:(LOGROLL.dmg+LOGROLL.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex))*c.s.wave.hpMul,laid:road.at,fire:firePayload(c)};
+  // The aim the HUD showed, while its body is still a valid throw; else the best one now.
+  const spot=logTarget(c,h.logPreview);
+  if (!spot) return 'noTarget';
+  const route=c.paths.get(spot.pathId), wide=logWide(c), reach=logReach(c);
+  const log={id:newId(c),pathId:spot.pathId,d:spot.at,end:0,dir:-1,x:0,z:0,yaw:0,wide,fire:true};
+  const mem={segment:0,hit:new Set(),road:logRoad(c,spot.pathId),width:wide?LOGROLL.evolvedWidth:LOGROLL.width,hits:wide?LOGROLL.evolvedHits:LOGROLL.maxHits,
+    dmg:(LOGROLL.dmg+LOGROLL.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex))*c.s.wave.hpMul,laid:spot.at,fire:firePayload(c)};
   position(log,route,mem);
-  // The way he faces against the way the road marches (log.yaw): with the march the log rolls toward the barn, against it toward the burrow. A
-  // log that would run out of road at once rolls the other way.
-  const facing=cmd?.yaw ?? h.yaw;
-  log.dir=Math.cos(facing-log.yaw)>0 ? 1 : -1;
-  if (log.dir>0 ? route.length-road.at<3 : road.at<3) log.dir=-log.dir;
-  log.end=log.dir<0 ? Math.max(0,road.at-reach) : Math.min(route.length,road.at+reach);
+  // Back up the road toward the burrow, through the file behind the spot; a spot at the very mouth rolls toward the barn instead.
+  if (spot.at<LOGROLL.turn) log.dir=1;
+  log.end=log.dir<0 ? Math.max(0,spot.at-reach) : Math.min(route.length,spot.at+reach);
   (c.logMem??=new WeakMap()).set(log,mem);
   c.s.logs.push(log);
-  h.ult=0; h.ultReady=false; h.logPreview=null;
+  h.ult=0; h.ultReady=false; h.logPreview=null; c.logAim=null;
+  h.casting=ULT.throwTime; c.cast={crateCharge:0};
+  h.yaw=Math.atan2(log.x-h.x,log.z-h.z);
+  c.emit('logRoll',{...log,length:Math.abs(log.d-log.end),from:{x:h.x,z:h.z},targetId:spot.id});
+  logBurst(c,log.x,log.z);
   layFire(c,log,mem);
-  c.emit('logRoll',{...log,length:Math.abs(log.d-log.end)});
 }
-// The bombardment, where the log stopped: on the stop itself, or, when animals stand within ULT.snap m of it, on the middle of the densest group
-// among them (the old bombardment's choice, ties: the lower id), so the acorns do not fall on an empty road beside a crowd.
-export function startBarrage(c,x,z) {
-  const h=c.s.hero;
-  let aim=null,best=0;
-  for (const e of c.grid.near(x,z,ULT.snap,c.neighbors)) if (e.hp>0) {
-    const count=c.grid.count(e.x,e.z,ULT.splash,living);
-    if (count>best || (count===best && aim && e.id<aim.id)) { best=count; aim=e; }
-  }
-  if (aim) { x=aim.x; z=aim.z; }
-  const baseDamage=ULT.dmg+ULT.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex);
-  // 3.2.0 Lv29 (hero stage 6): more acorns over a wider patch for the same total damage (constants.js ULT); the hit's own +12% a stage stops at stage 4.
-  const grand=(h.stage??0)>=ULT.evolvedStage, count=grand ? ULT.evolvedCount : ULT.count, spread=grand ? ULT.evolvedSpread : ULT.spread;
-  // Below Lv29 these are exactly 3.1.9's expressions (no regrouping: 12*x/12 is not x in floating point); the Lv29 cast splits the same total over more acorns.
-  const per=baseDamage*c.s.wave.hpMul*(1+ULT.evolutionDmg*Math.min(h.stage??0,ULT.evolutionStages)), dmg=grand ? per*ULT.count/count : per;
+// The burst where the log lands: the old bombardment's budget (ULT.count acorns of its hit, the same +12% a hero stage to the Lv20 evolution) in one
+// blast of radius ULT.burst (Lv29: ULT.evolvedBurst) on every body there, flyers too (the owl's high hunt excepted), shared out evenly: each body's
+// share is at most what is left over the bodies left, so a lone body takes the whole of it up to its cap (ULT.targetCap of its health, a leader
+// ULT.bossCap, and a leader takes ULT.bossDamage of a hit, as the acorns did). Nearest first, ties by id. The ledger (hit) keeps the totals.
+export function logBurst(c,x,z) {
+  const h=c.s.hero, grand=(h.stage??0)>=ULT.evolvedStage, r=grand ? ULT.evolvedBurst : ULT.burst;
+  const per=(ULT.dmg+ULT.waveDmg*Math.min(c.s.wave.latest,ENDLESS.maxRewardIndex))*c.s.wave.hpMul*(1+ULT.evolutionDmg*Math.min(h.stage??0,ULT.evolutionStages));
   c.castSeq=(c.castSeq??0)+1; c.prevUltLedger=c.ultLedger??null;
   c.ultLedger={castId:c.castSeq,dealt:new Map(),remaining:ULT.count*per};
-  c.cast={id:c.castSeq,x,z,fired:0,crateCharge:0,dmg,count,spread};
-  h.casting=ULT.duration;
-  c.emit('ult',{x,z,r:ULT.splash});
+  const bodies=c.grid.near(x,z,r,[]).filter(e=>e.hp>0 && !e.high)
+    .map(e=>({e,d:(e.x-x)**2+(e.z-z)**2})).sort((a,b)=>a.d-b.d || a.e.id-b.e.id);
+  c.emit('ult',{x,z,r});
+  for (let i=0;i<bodies.length;i++) {
+    const ledger=c.ultLedger;
+    if (ledger.remaining<=0) break;
+    const e=bodies[i].e;
+    if (e.hp<=0) continue;
+    const p=payload(c,'hero','hero',null,ledger.remaining/(bodies.length-i)/(e.boss ? ULT.bossDamage : 1),'blast',true,'ult');
+    p.knock=ULT.knock; p.castId=ledger.castId;
+    // Area damage, as the acorns' splash was (areaHit): a buried, unrevealed body takes STATUS.hiddenAreaDamage of its share (CONTRACT D7).
+    hit(c,e,p,x,z,1,true);
+  }
 }
 export function finishCast(c) {
   c.s.hero.casting=0;
   if (c.cast?.crateCharge) charge(c,c.cast.crateCharge);
   c.cast=null;
-}
-export function barrage(c) {
-  const h=c.s.hero, cast=c.cast;
-  if (!h.casting || !cast) return;
-  // Last impact lands before the end of the cast.
-  const due=Math.min(cast.count,1+Math.floor((ULT.duration-h.casting)/(ULT.duration-0.23)*(cast.count-1)+1e-8));
-  while (cast.fired<due) {
-    const a=random(c)*Math.PI*2,r=Math.sqrt(random(c))*ULT.splash*cast.spread;
-    const x=cast.x+r*Math.cos(a),z=cast.z+r*Math.sin(a);
-    const p=payload(c,'hero','hero',null,cast.dmg,'blast',true,'ult'); p.splash=ULT.splash; p.knock=ULT.knock; p.castId=cast.id;
-    launch(c,'ultCone',{x,z},{x,z},p,5.6); cast.fired++;
-  }
 }
 
 // ---- Hero controller (v1.2) ----
@@ -872,42 +864,62 @@ function honeyCenter(c,targetId) {
   }
   return best;
 }
-// v2.1 log roll. The nearest ground road within LOGROLL.reach of the hero, and where on it the hero stands. v2.2: where
-// roads have merged, the nearest point lies on each of them; the log takes the one with the most animals on the stretch
-// it will roll back over (ties: the open-road order), so it goes up the branch they come down.
-// The length grows by a metre at each of the first four evolutions (3.2.0: no further; Lv25 widens the log instead), and 3.2.3 Lv29 lays the fire
+// The log's run grows by a metre at each of the first four evolutions (3.2.0: no further; Lv25 widens the log instead), and 3.2.3 Lv29 lays the fire
 // FIRE.evolvedLength m further.
 const logReach=c=>LOGROLL.length+Math.min(c.s.hero.stage??0,LOGROLL.lengthStages)*LOGROLL.evolutionLength+((c.s.hero.stage??0)>=FIRE.evolvedStage ? FIRE.evolvedLength : 0);
 const logWide=c=>(c.s.hero.stage??0)>=LOGROLL.evolvedStage;
-const logAimRange={reach:LOGROLL.reach,tie:1e-9};
-function roadBeside(c) {
-  const h=c.s.hero, near=[];
-  let closest=Infinity;
-  for (const id of c.s.openPaths) {
-    const route=c.paths.get(id);
-    if (!route || route.air) continue;
-    const {at,dist}=nearestOnRoute(route,h.x,h.z,Infinity,logAimRange);
-    if (dist===Infinity) continue;
-    // At a burrow mouth, set the log down one width inside the road so it has room to roll.
-    near.push({pathId:id,at:Math.max(at,Math.min(LOGROLL.width,route.length)),dist});
-    closest=Math.min(closest,dist);
-  }
-  const nearest=near.filter(road=>road.dist<=closest+1e-6);
-  if (nearest.length<2) return nearest[0]??null;
-  const reach=logReach(c);
-  const roads=nearest.map(aim=>({aim,road:logRoad(c,aim.pathId),count:0}));
-  for (const e of c.s.enemies) {
-    if (e.hp<=0 || e.flying || (e.hidden && !e.revealed)) continue;
-    const way=c.mob.get(e).route.length-e.d;
-    for (const row of roads) {
-      const d=onRoad(e,way,row.road);
-      if (d!==null && d<=row.aim.at && d>=row.aim.at-reach) row.count++;
+// May the log be thrown at this body: alive, walking on a ground road (no flyer, no hare in the air of a leap), seen (a hidden body only once
+// revealed, a blurred 그림자 body not while blurred: aimTarget's rule), and no frost-fox look-alike.
+const throwable=(c,e)=>e.hp>0 && !e.flying && !e.airborne && !(e.hidden && !e.revealed) && !e.blur && !e.decoy && !c.paths.get(e.pathId)?.air;
+// 3.6.0 where the log lands (startUlt, previewLog): a spot on the road of a body within LOGROLL.throwReach m of the hero. A leader in reach comes
+// first (the one nearest the hero, then the lower id: the honey pot's rule, honeyCenter); otherwise the body whose spot lets the log meet the most
+// walking bodies on its way back toward the burrow (the stretch [d - reach, d + width] of its road, merged stretches included), ties: the one with
+// less road left, then the lower id. The spot is LOGROLL.lead m ahead of that body (toward the barn), so the burst lands on the head of the file
+// and the log rolls into it. `keep` (the aim shown last, h.logPreview) holds the aim still: while its body may still be thrown at within reach, is
+// a leader or no leader is in reach, and meets at most one body fewer than the best, the aim stays on that body (its spot worked out afresh), so it
+// does not flicker between near-equal files and a press throws where the HUD showed. { pathId, at, id, boss, count, x, z } or null.
+export function logTarget(c,keep=null) {
+  const h=c.s.hero, reach=logReach(c), throwR=LOGROLL.throwReach, width=logWide(c) ? LOGROLL.evolvedWidth : LOGROLL.width;
+  const near=c.grid.near(h.x,h.z,throwR+reach+LOGROLL.lead+width,[]);
+  const inReach=e=>!!e && throwable(c,e) && dist2(e,h)<=throwR*throwR;
+  // The spot on e's road and how many walking bodies the log meets from it (a leader's is not counted: it wins on its own).
+  const aimAt=e=>{
+    const route=c.paths.get(e.pathId), at=landing(route,e), boss=!!e.boss;
+    let count=0;
+    if (!boss) {
+      // The stretch the log will roll over from the spot: back toward the burrow, or toward the barn from the mouth (startUlt).
+      const road=logRoad(c,e.pathId), back=at>=LOGROLL.turn;
+      const lo=back ? at-reach : at-width, hi=back ? at+width : at+reach;
+      for (const o of near) {
+        if (!throwable(c,o)) continue;
+        const d=onRoad(o,c.mob.get(o).route.length-o.d,road);
+        if (d!==null && d>=lo && d<=hi) count++;
+      }
     }
+    return {id:e.id,pathId:e.pathId,route,at,left:route.length-e.d,count,boss,d2:dist2(e,h)};
+  };
+  let best=null;
+  for (const e of near) {
+    if (!inReach(e)) continue;
+    // A leader beats every file, so once one is chosen only another leader is weighed.
+    if (best?.boss && !e.boss) continue;
+    const a=aimAt(e);
+    const better=!best || (a.boss!==best.boss ? a.boss : a.boss ? a.d2<best.d2 || (a.d2===best.d2 && a.id<best.id) :
+      a.count>best.count || (a.count===best.count && (a.left<best.left || (a.left===best.left && a.id<best.id))));
+    if (better) best=a;
   }
-  let pick=roads[0];
-  for (const row of roads) if (row.count>pick.count) pick=row;
-  return pick.aim;
+  if (!best) return null;
+  const held=keep && keep.id!==best.id ? c.enemyById.get(keep.id) : null;
+  if (inReach(held) && (held.boss || !best.boss)) {
+    const a=aimAt(held);
+    if (a.count>=best.count-1) best=a;
+  }
+  const spot={d:best.at,x:0,z:0,yaw:0};
+  position(spot,best.route,{segment:0});
+  return {pathId:best.pathId,at:best.at,id:best.id,boss:best.boss,count:best.count,x:spot.x,z:spot.z};
 }
+// The spot on a body's road where the log lands: LOGROLL.lead m ahead of it, kept a log's width inside both ends of the road.
+const landing=(route,e)=>Math.max(Math.min(LOGROLL.width,route.length),Math.min(route.length-LOGROLL.width,e.d+LOGROLL.lead));
 function logRoad(c,id) {
   const route=c.paths.get(id);
   return {route,shared:Object.fromEntries(route.shared)};
@@ -917,17 +929,18 @@ function onRoad(e,way,{route,shared}) {
   if (e.pathId===route.id) return e.d;
   return way<=(shared[e.pathId]??-Infinity)+1e-9 ? route.length-way : null;
 }
-// The arrow is the cast aim. Refresh it after resolved combat at most ten times
-// per second, or immediately when the hero has moved a meaningful distance.
+// The aim the HUD shows (the button's 'in reach' look) and the bots read: refreshed ten times a second while the gauge is full in a wave or a
+// countdown, held on its body while that body is still as good a throw (logTarget's keep). Never saved. The press throws at this aim while it is
+// still valid (startUlt), so the log goes where the HUD showed; once its body is gone, out of reach or clearly outdone, the press aims afresh.
 export function previewLog(c) {
   const {hero:h,phase,chapter}=c.s;
   if (chapter<SKILL_CHAPTER.ult || !h.ultReady || (phase!=='wave' && phase!=='countdown')) {
     h.logPreview=null; c.logAim=null; return;
   }
   const aim=c.logAim;
-  if (aim && --aim.ticks>0 && Math.hypot(h.x-aim.x,h.z-aim.z)<0.5) return;
-  h.logPreview=roadBeside(c);
-  c.logAim={x:h.x,z:h.z,ticks:Math.ceil(.1/DT)};
+  if (aim && --aim.ticks>0) return;
+  h.logPreview=logTarget(c,h.logPreview);
+  c.logAim={ticks:Math.ceil(.1/DT)};
 }
 // The fire the log leaves (awaken.js addFire): one patch where it was set down, then one every FIRE.spacing m of its run, and one where it stops. Lv29
 // (hero stage 6) lays wider, longer-lasting patches.
@@ -938,7 +951,8 @@ function layFire(c,log,mem) {
   mem.laid=log.d;
   addFire(c,log.x,log.z,mem.fire,fireRadius(c),fireTime(c),mem.dmg*FIRE.flat*FIRE.period);
 }
-// The log rolls with or against the animals' march; whoever it reaches is crushed once and thrown back. Where it stops the acorns come down.
+// The log rolls with or against the animals' march; whoever it reaches is crushed once and thrown back, and it leaves fire on its way (3.6.0: the
+// burst came down where it landed, logBurst).
 export function logs(c) {
   const s=c.s,list=s.logs;
   if (!list?.length) return;
@@ -967,7 +981,6 @@ export function logs(c) {
     } else {
       layFire(c,log,mem);
       c.emit('logEnd',{id:log.id,d:log.d,x:log.x,z:log.z});
-      startBarrage(c,log.x,log.z);
     }
   }
   list.length=keep;

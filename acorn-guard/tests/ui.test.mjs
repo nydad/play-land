@@ -2081,10 +2081,53 @@ test('3.2.3 the skill pad is the horn\'s gauge, honey and the burning log: no lo
   assert.match(ui,/<div class="ag-rally" role="progressbar"/,'the horn is a gauge, not a button');
   assert.doesNotMatch(ui,/class="ag-skill ag-rally"|ag-log|KeyC|KeyV/);
   assert.match(ui,/class="ag-ult" aria-label="불 통나무" aria-keyshortcuts="Space"/);
-  for (const reason of ['phase','notReady','noRoad','busy']) assert.match(ui,new RegExp(reason+':\'불 통나무'));
+  // 3.6.0: the log is thrown at what is within reach, so 'noTarget' (nothing within LOGROLL.throwReach) replaces 'noRoad' (no road beside the hero).
+  for (const reason of ['phase','notReady','noTarget','busy']) assert.match(ui,new RegExp(reason+':\'불 통나무'));
+  assert.match(ui,/noTarget:'[^']*'\+K\.LOGROLL\.throwReach\+'m 안으로 다가가요'/,'it says how near to come');
+  assert.doesNotMatch(ui,/noRoad/);
   assert.match(ui,/rally:\{auto:'응원 나팔은 저절로 울려요'\}/); assert.match(ui,/logRoll:\{retired:'통나무는 불 통나무로 합쳐졌어요'\}/);
   assert.match(css,/\.ag-skills > :nth-child\(1\) \{ grid-area: 1\/1\/2\/3;/,'the gauge spans the pad above the two buttons');
   assert.match(css,/#ui \.ag-rally \{[^}]*pointer-events: none;/,'the gauge takes no touch');
+});
+
+// 3.6.0 불 통나무, one throw: a full gauge with nothing within LOGROLL.throwReach rests ('멀어요', the 'far' class: no glow) and the button lights
+// ('불!') once the sim has an aim (h.logPreview). The HUD's own lines (src/ui/index.js) run here on a stand-in button, fed by a real sim's hero.
+test('3.6.0 the burning log button reads 멀어요 and rests (far) while its gauge is full and nothing is within reach, 불! once something is',()=>{
+  const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8'), css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  const block=ui.match(/const pct=Math\.floor\(Math\.min\(1,h\.ult\)\*100\);[\s\S]*?ult\.setAttribute\('aria-disabled',String\(!h\.ultReady\)\);\n\s*\}/)?.[0];
+  assert.ok(block,'the ult button block');
+  const button=()=>({vars:{},attrs:{},classes:new Set(),lastChild:{text:''},style:{setProperty(k,v){ button.last.vars[k]=v; }},setAttribute(k,v){ this.attrs[k]=v; }});
+  const sync=new Function('label','flag','let lastPct=-1,lastReady=null,lastAim=null;return (h,ult)=>{'+block+'};')(
+    (el,text)=>{ el.text=text; },(el,cls,on)=>{ if (on) el.classes.add(cls); else el.classes.delete(cls); });
+  const show=h=>{ const ult=button.last=button(); sync(h,ult); return {text:ult.lastChild.text,aria:ult.attrs['aria-label'],classes:[...ult.classes].sort(),charge:ult.vars['--charge']}; };
+  // A wave of one (tough) mouse on the north road; the hero far from it, then beside it.
+  const stage=3, data={WAVES:WAVES.map((waves,i)=>i===stage-1 ? [{groups:[group('mouse',1,1)]}] : waves)};
+  const ticksFor=seconds=>Math.ceil(seconds/DT-1e-9);
+  const sim=practiceSim(stage,{seed:5,data}), s=sim.state, h=s.hero;
+  if (s.phase==='chapterIntro') sim.cmd({type:'skipIntro'});
+  if (s.phase==='build') sim.cmd({type:'ready'});
+  const away=()=>Object.assign(h,{x:30,z:30});
+  for (let i=0;i<ticksFor(20) && !s.enemies.some(e=>e.d>4);i++) { away(); sim.step(DT); for (const e of s.enemies) e.hp=e.maxHp=1e6; }
+  const mouse=s.enemies.find(e=>e.d>4);
+  away(); sim.step(DT); Object.assign(h,{ult:0.42,ultReady:false});
+  assert.equal(h.logPreview,null);
+  assert.deepEqual(show(h),{text:'42%',aria:'불 통나무 · 42%',classes:[],charge:'42%'});
+  Object.assign(h,{ult:1,ultReady:true});
+  for (let i=0;i<ticksFor(0.2);i++) { away(); sim.step(DT); }
+  assert.equal(h.logPreview,null);
+  assert.deepEqual(show(h),{text:'멀어요',aria:'불 통나무 · 던질 적이 멀어요',classes:['far','ready'],charge:'100%'});
+  Object.assign(h,{x:mouse.x+3,z:mouse.z});
+  for (let i=0;i<ticksFor(0.2);i++) sim.step(DT);
+  assert.equal(h.logPreview?.id,mouse.id);
+  assert.deepEqual(show(h),{text:'불!',aria:'불 통나무 · 던질 수 있어요',classes:['ready'],charge:'100%'});
+  // The aim is never saved: a reload starts without one (the sim aims again once its gauge is full in a wave).
+  const saved=sim.save();
+  assert.ok(!JSON.stringify(saved).includes('logPreview'));
+  assert.equal(createSim({data,save:saved}).state.hero.logPreview,null);
+  assert.deepEqual(sim.cmd({type:'ult'}),{ok:true});
+  // The rest: no glow, a dimmer button (the ready glow and its ring are the 'in reach' look).
+  assert.match(css,/#ui \.ag-ult\.ready\.far \{ animation: none;/);
+  assert.match(css,/#ui \.ag-ult\.ready\.far::after \{ animation: none;/);
 });
 
 // ---- 3.4.0 자라는 끝없는 숲 (the owner: "끝없는 숲모드에서 맵 모양이 바뀌었으면해 길도 늘어나고", "끝없는숲 모드에서는 숲모양 변형을 좀 주고

@@ -554,12 +554,21 @@ export function createView(canvas, options = {}) {
         hornCall(s);
         break;
       case 'logEnd':logPlayback.end(e);break;
-      case 'logRoll':
+      case 'logRoll': {
         logPlayback.start(e);
         fx.burst('dust', h.x, terrain.height(h.x, h.z) + 0.12, h.z, 4, 0xd2b48a, 1.2);
-        // 3.2.3 the log is alight: a few sparks leave the hero's hands with it.
+        // 3.2.3 the log is alight: a few sparks leave the hero's hands with it. 3.6.0 it is thrown (e.from: where the hero stood): a trail of
+        // embers arcs from his hands to the spot where it drops (items.rollLogs) and bursts (the 'ult' event).
         fx.burst('star', h.x, terrain.height(h.x, h.z) + 0.9, h.z, 6, 0xffb347, 1.6);
+        if (e.from) {
+          const steps = fx.crowded ? 4 : 7;
+          for (let i = 1; i <= steps; i++) {
+            const k = i / (steps + 1), x = e.from.x + (e.x - e.from.x) * k, z = e.from.z + (e.z - e.from.z) * k;
+            fx.particle('star', x, terrain.height(x, z) + 0.9 + 2.4 * k * (1 - k) * 4 * 0.5, z, 0, 0.4, 0, i % 2 ? 0xffb347 : 0xff7a2a, 0.2, 0.35 + 0.05 * i, 0);
+          }
+        }
         break;
+      }
       case 'shieldBreak': {
         // v2.1 black tier: the first hit only pops the bubble: a short white flash, and its shards fly off the
         // bubble's rim (from inside the body they hid behind the fur for half their life).

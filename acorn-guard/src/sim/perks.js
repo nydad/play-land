@@ -235,7 +235,7 @@ function improvement(c,level) {
     case 3: return {stat:'honey',from:HONEY.radius*c.honeyR,to:HONEY.evolvedRadius*c.honeyR};
     // 3.2.0 Lv25: the log roll's log is wider (twice the half width is the span the log crushes) and holds more animals.
     case 4: return {stat:'log',from:LOGROLL.width*2,to:LOGROLL.evolvedWidth*2};
-    // Lv29: the burning log lays a wider, longer-lasting fire along a longer road, and the bombardment drops more acorns (the same total damage).
+    // Lv29: the burning log lays a wider, longer-lasting fire along a longer road, and its landing burst covers a wider circle (3.6.0; the same total damage).
     case 5: return {stat:'fire',from:FIRE.time,to:FIRE.evolvedTime};
     default: return {stat:'aura',from:auraRadius(c,level-1),to:auraRadius(c,level)};
   }

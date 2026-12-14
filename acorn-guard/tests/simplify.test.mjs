@@ -11,14 +11,22 @@ test('nearest road point respects a cutoff inside a segment', () => {
   assert.deepEqual(nearestOnRoute(route,13,9,0),{at:0,dist:Infinity});
 });
 
-test('log aim keeps the first near-tied segment within reach', () => {
-  const {reach}=LOGROLL, delta=0.5e-9;
-  for (const first of [reach,reach+delta]) {
-    const paths=routes({paths:[{id:'N',points:[[0,first],[10,first],[10,first-delta],[0,first-delta]]}]});
-    const hero={x:3,z:0,ultReady:true};
-    previewLog({paths,s:{phase:'wave',chapter:3,openPaths:['N'],hero}});
-    const later=paths.get('N').segments[2].start+7;
-    assert.deepEqual(hero.logPreview,{pathId:'N',at:first===reach ? 3 : later,dist:reach});
+// 3.6.0 (was 'log aim keeps the first near-tied segment within reach', the road beside the hero): the log is thrown at a walker within
+// LOGROLL.throwReach m of the hero, measured to its centre; a walker exactly that far is in reach, one a hair further is not.
+test('log aim measures the throw\'s reach to a walker\'s centre, the edge itself in reach', () => {
+  const {throwReach,lead}=LOGROLL, delta=0.5e-9;
+  for (const gap of [throwReach,throwReach+delta]) {
+    const c={data:{MAP:{paths:[{id:'N',points:[[0,0],[40,0]]}],burrows:[]}},mob:new WeakMap()};
+    initWorld(c);
+    const walker={id:1,type:'mouse',pathId:'N',d:20,x:20,z:0,size:0.4,hp:10,maxHp:10};
+    c.mob.set(walker,{route:c.paths.get('N')}); c.grid.add(walker);
+    const hero={x:20,z:gap,ultReady:true};
+    c.s={phase:'wave',chapter:3,openPaths:['N'],hero};
+    previewLog(c);
+    if (gap>throwReach) { assert.equal(hero.logPreview,null); continue; }
+    const {x,z,...aim}=hero.logPreview;
+    assert.deepEqual(aim,{pathId:'N',at:20+lead,id:1,boss:false,count:1});
+    assert.ok(Math.abs(x-20-lead)<1e-9 && z===0);
   }
 });
 

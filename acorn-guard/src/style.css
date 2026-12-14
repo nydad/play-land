@@ -920,6 +920,12 @@ html, body {
   .ag-hud {inset:calc(var(--safe-t) + 7px) calc(var(--safe-r) + 6px) auto calc(var(--safe-l) + 6px);
     display:grid;grid-template-columns:minmax(60px,1fr) minmax(112px,1.35fr) auto;align-items:start;gap:4px;}
   .ag-wallet,.ag-barn-pill,.ag-tools {position:static;transform:none;}
+  /* 3.6.0 the leader line never sizes the barn pill: it takes the pill's width, so a long name ellipsizes instead of pushing the pill over the
+     wallet, the level chip and the tools (320-390 px phones). The pill is too narrow there for the name, the bar and the health number together:
+     the number stays in the leader rows below (.ag-leader-hp) and the pill keeps the name. */
+  .ag-boss-hp {width:0;min-width:100%;}
+  .ag-boss-hp .ag-boss-num {display:none;}
+  .ag-boss-hp .ag-meter {min-width:14px;}
   /* 3.2.2 the note takes the grid's second row beside the map button (the level chip hangs above it at 26 px): a line of 12 px that never
      reaches the barn pill (40 px tall) or the map button; the forecast panel, which starts at 57 px, steps down by its height. */
   #ui.ag-owing {--owed-h:26px;}

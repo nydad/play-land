@@ -46,6 +46,8 @@ const skillRejects={
 const shouts={50:'숲이 들썩여요!',100:'대단한 수비대예요!',200:'온 숲이 응원해요!'};
 // 3.4.0: the forest notices outrank the strip's everyday lines (a wave clear, a toast) and may wait out a busy moment, like the 눈보라 rule (notices.js).
 const FOREST_NOTICE=Object.freeze({overModal:true,priority:5,duration:3600,ttl:12000});
+// 3.6.0 the burning log button with a full gauge: its word and what a screen reader says, by whether a press would throw now (hud).
+const ULT_STATE=Object.freeze({aim:['불!','던질 수 있어요'],far:['멀어요','던질 적이 멀어요'],busy:['굴러요','통나무가 구르고 있어요'],wait:['준비','적이 오면 쓸 수 있어요']});
 // 3.4.0: the hold's toast says why the call bar waits. A plain toast (priority 1, ttl 8 s) lost the strip to the boss's and the fever's captions
 // for the whole hold at k24 (screenshots), so it gets the twist's rank and may wait for most of a hold.
 const FOREST_HOLD_NOTICE=Object.freeze({priority:5,duration:3200,ttl:20000});
@@ -956,13 +958,14 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const n=live.stats.combo;visible(combo,n>1 || !multi.hidden);label(comboCount,n+' 연속');
     luck.sync(live.fever);chips.sync(live.buffs,slot.pending(),marksOf(live));
     const pct=Math.floor(Math.min(1,h.ult)*100);
-    // 3.6.0: a full gauge says whether a press would throw now (the sim's aim, h.logPreview): '불!' with an animal in reach, '멀어요' without one.
-    const aim=h.ultReady && !!h.logPreview;
-    if(pct!==lastPct || h.ultReady!==lastReady || aim!==lastAim) {
-      lastPct=pct;lastReady=h.ultReady;lastAim=aim;
-      ult.style.setProperty('--charge',pct+'%');label(ult.lastChild,h.ultReady?(aim?'불!':'멀어요'):pct+'%');
-      ult.setAttribute('aria-label','불 통나무 · '+(h.ultReady?(aim?'던질 수 있어요':'던질 적이 멀어요'):pct+'%'));
-      flag(ult,'ready',h.ultReady);flag(ult,'far',h.ultReady && !aim);ult.setAttribute('aria-disabled',String(!h.ultReady));
+    // 3.6.0: a full gauge says whether a press would throw now (ULT_STATE): '불!' with an animal in reach (the sim's aim, h.logPreview), '멀어요'
+    // without one, '굴러요' while the throw is in the air or the last log still rolls, '준비' outside a wave (the press is refused for the phase).
+    const when=!h.ultReady ? '' : live.phase!=='wave' && live.phase!=='countdown' ? 'wait' : h.casting>0 || live.logs.length ? 'busy' : h.logPreview ? 'aim' : 'far';
+    if(pct!==lastPct || h.ultReady!==lastReady || when!==lastAim) {
+      lastPct=pct;lastReady=h.ultReady;lastAim=when;
+      ult.style.setProperty('--charge',pct+'%');label(ult.lastChild,h.ultReady?ULT_STATE[when][0]:pct+'%');
+      ult.setAttribute('aria-label','불 통나무 · '+(h.ultReady?ULT_STATE[when][1]:pct+'%'));
+      flag(ult,'ready',h.ultReady);flag(ult,'far',h.ultReady && when!=='aim');ult.setAttribute('aria-disabled',String(!h.ultReady));
     }
   }
   function update(live,dt,sceneChanged=true) {

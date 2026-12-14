@@ -21,7 +21,7 @@ test('log aim measures the throw\'s reach to a walker\'s centre, the edge itself
     const walker={id:1,type:'mouse',pathId:'N',d:20,x:20,z:0,size:0.4,hp:10,maxHp:10};
     c.mob.set(walker,{route:c.paths.get('N')}); c.grid.add(walker);
     const hero={x:20,z:gap,ultReady:true};
-    c.s={phase:'wave',chapter:3,openPaths:['N'],hero};
+    c.s={phase:'wave',chapter:3,openPaths:['N'],hero,logs:[]};
     previewLog(c);
     if (gap>throwReach) { assert.equal(hero.logPreview,null); continue; }
     const {x,z,...aim}=hero.logPreview;

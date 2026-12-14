@@ -125,11 +125,12 @@ test('3.6.0 every hit a leader takes, from every source, is (1 + 0.08 a mark) ti
     assert.ok(plain > 1e5, type + ' ' + by);
     for (const n of [1, 3, 10]) {
       s.endless.marks = n;
-      assert.ok(Math.abs(land(type, by, owner) - plain * (1 + n * MARK.boss)) <= 0.05, type + ' ' + by + ' ' + n + ' marks');
+      // (within the 0.1 rounding of both hits: a hero's or a pop's hit on a leader is not a round number past wave 30, enemies.leaderShare)
+      assert.ok(Math.abs(land(type, by, owner) - plain * (1 + n * MARK.boss)) <= 0.05 * (2 + n * MARK.boss), type + ' ' + by + ' ' + n + ' marks');
     }
     // Beside two stacks of 보스 사냥꾼: the two terms add, as two cards would.
     c.special.bossHunter = 2; s.endless.marks = 5;
-    assert.ok(Math.abs(land(type, by, owner) - plain * (1 + 2 * PERK_RULE.bossHunter + 5 * MARK.boss)) <= 0.05, type + ' ' + by + ' with the card');
+    assert.ok(Math.abs(land(type, by, owner) - plain * (1 + 2 * PERK_RULE.bossHunter + 5 * MARK.boss)) <= 0.05 * (2 + 2 * PERK_RULE.bossHunter + 5 * MARK.boss), type + ' ' + by + ' with the card');
   }
   // An ordinary animal takes what it took.
   c.special.bossHunter = 0; delete s.endless.marks;
@@ -334,6 +335,12 @@ test('3.6.0 wave 50 grants one more; grantGift only at a milestone the run has n
     assert.equal(grantGift(c, OFF + k), granted, k + ' after ' + reached);
     assert.deepEqual([s.perks.pending, giftWaiting(s)], granted ? [MILESTONE.picks, k] : [0, 0]);
   }
+  // A milestone reached while an earlier gift still waits adds its pick and leaves that gift waiting: a hand dealt or saved for it keeps naming it
+  // (a 50 over a waiting 25 once made the wave-50 checkpoint's saved hand name 25 beside a gift of 50, a save that no longer loaded).
+  Object.assign(s.perks, { pending: 0 }); delete s.perks.gift;
+  s.endless.wave = 24; assert.equal(grantGift(c, OFF + 25), true);
+  s.endless.wave = 49; assert.equal(grantGift(c, OFF + 50), true);
+  assert.deepEqual([s.perks.pending, giftWaiting(s)], [2 * MILESTONE.picks, 25]);
   let story = null;
   createSim({ seed: 1, practice: true }, ctx => { story = ctx; });
   assert.equal(grantGift(story, OFF + 25), false);

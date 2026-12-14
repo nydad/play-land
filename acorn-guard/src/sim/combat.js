@@ -887,21 +887,33 @@ const throwable=(c,e)=>e.hp>0 && !e.flying && !e.airborne && !(e.hidden && !e.re
 // does not flicker between near-equal files and a press throws where the HUD showed. { pathId, at, id, boss, count, x, z } or null.
 export function logTarget(c,keep=null) {
   const h=c.s.hero, reach=logReach(c), throwR=LOGROLL.throwReach, width=logWide(c) ? LOGROLL.evolvedWidth : LOGROLL.width;
-  const near=c.grid.near(h.x,h.z,throwR+reach+LOGROLL.lead+width,[]);
+  const near=c.grid.near(h.x,h.z,throwR+reach+LOGROLL.lead+width,c.logNear??=[]);
   const inReach=e=>!!e && throwable(c,e) && dist2(e,h)<=throwR*throwR;
+  // Where on a road the throwable bodies near the hero walk (onRoad: merged stretches included), sorted: made once per road and call, so a
+  // candidate's count is two binary searches (a full gauge asks ten times a second, and a late wave keeps hundreds of bodies in reach).
+  const roads=new Map();
+  const along=pathId=>{
+    let list=roads.get(pathId);
+    if (list) return list;
+    const road=logRoad(c,pathId);
+    list=[];
+    for (const o of near) {
+      if (!throwable(c,o)) continue;
+      const d=onRoad(o,c.mob.get(o).route.length-o.d,road);
+      if (d!==null) list.push(d);
+    }
+    list.sort((x,y)=>x-y);
+    roads.set(pathId,list);
+    return list;
+  };
   // The spot on e's road and how many walking bodies the log meets from it (a leader's is not counted: it wins on its own).
   const aimAt=e=>{
     const route=c.paths.get(e.pathId), at=landing(route,e), boss=!!e.boss;
     let count=0;
     if (!boss) {
       // The stretch the log will roll over from the spot: back toward the burrow, or toward the barn from the mouth (startUlt).
-      const road=logRoad(c,e.pathId), back=at>=LOGROLL.turn;
-      const lo=back ? at-reach : at-width, hi=back ? at+width : at+reach;
-      for (const o of near) {
-        if (!throwable(c,o)) continue;
-        const d=onRoad(o,c.mob.get(o).route.length-o.d,road);
-        if (d!==null && d>=lo && d<=hi) count++;
-      }
+      const back=at>=LOGROLL.turn, lo=back ? at-reach : at-width, hi=back ? at+width : at+reach, list=along(e.pathId);
+      count=firstAbove(list,hi)-firstFrom(list,lo);
     }
     return {id:e.id,pathId:e.pathId,route,at,left:route.length-e.d,count,boss,d2:dist2(e,h)};
   };
@@ -925,6 +937,9 @@ export function logTarget(c,keep=null) {
   position(spot,best.route,{segment:0});
   return {pathId:best.pathId,at:best.at,id:best.id,boss:best.boss,count:best.count,x:spot.x,z:spot.z};
 }
+// In a sorted list: the index of the first value at or above v, and of the first value above v.
+function firstFrom(list,v) { let lo=0, hi=list.length; while (lo<hi) { const m=(lo+hi)>>1; if (list[m]<v) lo=m+1; else hi=m; } return lo; }
+function firstAbove(list,v) { let lo=0, hi=list.length; while (lo<hi) { const m=(lo+hi)>>1; if (list[m]<=v) lo=m+1; else hi=m; } return lo; }
 // The spot on a body's road where the log lands: LOGROLL.lead m ahead of it, kept a log's width inside both ends of the road.
 const landing=(route,e)=>Math.max(Math.min(LOGROLL.width,route.length),Math.min(route.length-LOGROLL.width,e.d+LOGROLL.lead));
 function logRoad(c,id) {
@@ -941,7 +956,8 @@ function onRoad(e,way,{route,shared}) {
 // still valid (startUlt), so the log goes where the HUD showed; once its body is gone, out of reach or clearly outdone, the press aims afresh.
 export function previewLog(c) {
   const {hero:h,phase,chapter}=c.s;
-  if (chapter<SKILL_CHAPTER.ult || !h.ultReady || (phase!=='wave' && phase!=='countdown')) {
+  // (none while the throw is in the air or the last log still rolls: a press would be refused 'busy', startUlt)
+  if (chapter<SKILL_CHAPTER.ult || !h.ultReady || (phase!=='wave' && phase!=='countdown') || h.casting>0 || c.s.logs.length) {
     h.logPreview=null; c.logAim=null; return;
   }
   const aim=c.logAim;

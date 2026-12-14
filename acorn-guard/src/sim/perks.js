@@ -240,11 +240,14 @@ export function grantSupply(c) {
 // furthest endless wave reached, s.endless.wave, is still below it; startWave raises it after the checkpoint), so a reload or a retry of that wave,
 // and a retry from wave 1 that plays to it again, never grant twice. s.perks.gift (made here) is the milestone whose pick waits: the hand dealt
 // for it shows a keystone card (drawCards) and picking that hand ends the wait (pick). The pick is due at once (this boundary, never later than a
-// pick still waiting): it opens at the next quiet moment, or mid-wave from the HUD's card button (openPerks).
+// pick still waiting): it opens at the next quiet moment, or mid-wave from the HUD's card button (openPerks). A milestone reached while an earlier
+// gift still waits (its hand never opened: the field never cleared and the card button was never pressed) adds its pick but leaves the waiting gift
+// as it is, so a hand already dealt (or saved) for that gift keeps naming the gift that waits; the later pick is dealt as an ordinary hand.
 export function grantGift(c,index) {
   const s=c.s, p=s.perks, k=index-ENDLESS.offset, picks=ENDLESS_PAY.milestone.picks;
   if (s.mode!=='endless' || !milestoneAt(k) || k<=s.endless.wave || !picks) return false;
-  bump(p,'pending',picks); p.gift=k;
+  bump(p,'pending',picks);
+  if (p.gift===undefined) p.gift=k;
   p.nextBoundary=Math.min(p.nextBoundary??0,s.wave.latest);
   c.cardsChanged=true;
   c.emit('milestone',{k,picks});

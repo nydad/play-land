@@ -2104,9 +2104,11 @@ test('3.6.0 the burning log button reads 멀어요 and rests (far) while its gau
   const block=ui.match(/const pct=Math\.floor\(Math\.min\(1,h\.ult\)\*100\);[\s\S]*?ult\.setAttribute\('aria-disabled',String\(!h\.ultReady\)\);\n\s*\}/)?.[0];
   assert.ok(block,'the ult button block');
   const button=()=>({vars:{},attrs:{},classes:new Set(),lastChild:{text:''},style:{setProperty(k,v){ button.last.vars[k]=v; }},setAttribute(k,v){ this.attrs[k]=v; }});
-  const sync=new Function('label','flag','let lastPct=-1,lastReady=null,lastAim=null;return (h,ult)=>{'+block+'};')(
+  const table=ui.match(/const ULT_STATE=(Object\.freeze\(\{[^\n]*\}\));/)?.[1];
+  assert.ok(table,'the button\'s words');
+  const sync=new Function('label','flag','const ULT_STATE='+table+';let lastPct=-1,lastReady=null,lastAim=null;return (h,ult,live)=>{'+block+'};')(
     (el,text)=>{ el.text=text; },(el,cls,on)=>{ if (on) el.classes.add(cls); else el.classes.delete(cls); });
-  const show=h=>{ const ult=button.last=button(); sync(h,ult); return {text:ult.lastChild.text,aria:ult.attrs['aria-label'],classes:[...ult.classes].sort(),charge:ult.vars['--charge']}; };
+  const show=(h,live=s)=>{ const ult=button.last=button(); sync(h,ult,live); return {text:ult.lastChild.text,aria:ult.attrs['aria-label'],classes:[...ult.classes].sort(),charge:ult.vars['--charge']}; };
   // A wave of one (tough) mouse on the north road; the hero far from it, then beside it.
   const stage=3, data={WAVES:WAVES.map((waves,i)=>i===stage-1 ? [{groups:[group('mouse',1,1)]}] : waves)};
   const ticksFor=seconds=>Math.ceil(seconds/DT-1e-9);
@@ -2131,7 +2133,23 @@ test('3.6.0 the burning log button reads 멀어요 and rests (far) while its gau
   const saved=sim.save();
   assert.ok(!JSON.stringify(saved).includes('logPreview'));
   assert.equal(createSim({data,save:saved}).state.hero.logPreview,null);
+  // Outside a wave the press is refused for the phase: '준비', at rest.
+  assert.deepEqual(show(h,{...s,phase:'build'}),{text:'준비',aria:'불 통나무 · 적이 오면 쓸 수 있어요',classes:['far','ready'],charge:'100%'});
   assert.deepEqual(sim.cmd({type:'ult'}),{ok:true});
+  // The throw in the air, then the log rolling: a full gauge (a leader's mark, the slot's prize) reads '굴러요' and the sim shows no aim, since a press
+  // would be refused 'busy'.
+  Object.assign(h,{ult:1,ultReady:true});
+  assert.ok(h.casting>0);
+  sim.step(DT);
+  assert.equal(h.logPreview,null);
+  assert.deepEqual(show(h),{text:'굴러요',aria:'불 통나무 · 통나무가 구르고 있어요',classes:['far','ready'],charge:'100%'});
+  for (let i=0;i<ticksFor(0.6) && h.casting>0;i++) sim.step(DT);
+  assert.ok(s.logs.length>0,'the log still rolls');
+  assert.equal(h.logPreview,null);
+  assert.equal(h.casting,0);
+  show(h,{...s,phase:'build'});
+  assert.equal(show(h).text,'굴러요','the rolling log alone keeps the button resting');
+  assert.equal(sim.cmd({type:'ult'}).reason,'busy');
   // The rest: no glow, a dimmer button (the ready glow and its ring are the 'in reach' look).
   assert.match(css,/#ui \.ag-ult\.ready\.far \{ animation: none;/);
   assert.match(css,/#ui \.ag-ult\.ready\.far::after \{ animation: none;/);

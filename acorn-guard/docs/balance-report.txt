@@ -1,3 +1,122 @@
+BALANCE-3.6.0 · 2026-12-14 · the endless forest's leaders past wave 100, and the thrown burning log (owner: "끝없는 숲 100넘어가면 보스몬스터를
+도저히 잡을수없어 체력이 안다는거 같아 제대로 확인해보고 게임성도 더 강화하고 계속 재밌게 즐길수있게 해줘", "대장의 통나무랑 폭격이 같이 있는것도
+이상하고 맞추기도 힘들어")
+
+Commands, from acorn-guard/ (the scratch probes stay out of the repo: bosswall.mjs = the endless forest with the 'good' bot like endless-econ, the
+real barn held full, on a copy of src whose combat.hit reports every hit, recording each leader from endless wave 40 on; var.mjs, skill.mjs and
+tail.mjs = stage-check's sample() on one stage and seed with constants changed in memory):
+  AG_WORKERS=4 node tools/stage-check.mjs --snap --chapters=1-20 --record
+  node tools/endless-econ.mjs --seeds=1-6 --waves=150 --spend=focus --stopAfter=5 --openCards=1
+  node tools/validate-data.mjs
+"3.5.0" is 7e81de2~1 (the release before this work), "3.6.0" the tree this report ships with.
+
+1. WHY THE LEADERS STOPPED DYING (3.5.0, bosswall seeds 1-3, focus and greedy spending, with and without the hero chasing the leader)
+  - The health did drop. Two things hid it: the boss bar moved in whole percents and a health above 10억 read in whole 억, so an 80억 leader sat
+    on the same bar and number for seconds at a time.
+  - Ladybugs and healing-aura elites healed a leader 0.5% of the LEADER's own maximum health a second (bossHeal). From about wave 120 one
+    healer undid most of a late board's damage: a k132 king beetle (82.9억) took 167-191 s and leaked on seed 2 at 81% removed.
+  - Leaders took the forest's whole extra rise (endlessRise) on top of the wave's growth, like the animals, and outgrew the board: with the hero
+    held back from the leader (noescort, the weak-board proxy) the first leader leaked at k132 and the board fell at k141 (kill share 51%).
+  - A leaking bear ended the run outright, whatever the barn held.
+  - The four winter leaders 3.1.7 promised the forest never came (the forest replays stages 1-8), and the cards dried up after wave 50.
+
+2. THE ENDLESS CHANGE (src/data/endless-pay.js; endless waves 1-24 untouched, the golden test holds)
+  leaderRise 0.5      a leader's health follows the square root of endlessRise (the animals keep all of it); 1 through wave 30
+  leaderShare         the hero's throw, the log's crush, burst and fire and the chain-blast card grow with the wave's health; on a leader they now
+                      grow by endlessRise^(leaderRise-1), as the leader does. Without it the hero did nearly all the leader damage from k150 on.
+  leaderHeal 0.04     from wave 25 a healer restores at most 4% of the HEALER's own maximum health a second to a leader
+  bearBite 50         the forest's bear bites the barn for 50 and the run goes on (an empty barn still loses)
+  mark .08 from 25    every leader felled adds 8% to all leader damage, a 10 s fever and a full log gauge
+  milestone 25        every 25th wave a free card with a decision card in it
+  winter leaders      from wave 49 half of each cycle's leader seats go to the ant king, frost fox, owl and hedgehog king
+  Trials on bosswall seed 1 to k200 (leaderRise / mark.boss): P 0.5/.08, Q 0.75/.05, R 1/.08 all killed every leader with the hero escorting;
+  without the escort and on greedy spending the leaders' median seconds alive over k100-199 were P 40/50/51/77/205/103/88/78/71/143,
+  Q 37/58/102/104/194/105/118, R 50/56/75/101/233/122/95/172, and Q let owls through at k180. P shipped.
+
+3. THE THROWN LOG ON THE STORY BOARDS
+  The burning log is now thrown at the nearest leader within 14 m, else at the spot that meets the biggest file, and the burst lands there. Its
+  first numbers (the 3.2.3 budget, 27 + 5.2 a wave, and the leader's share divided by ULT.bossDamage before hit() multiplied it back) left the
+  normal stage-check bot finishing stage 3's mole king (barn 100 against the 45-58 window, the median rose over stage 2's) and stage 8 at 3.39
+  minutes against the 3.5 floor. Three changes:
+  - A leader takes ULT.bossDamage (0.35) of its share, as each acorn did; the ledger spends only what was dealt and the rest goes to the next body.
+  - No gauge from damage while the log rolls (the acorns fell 1.6 s and the gauge stood still; the throw is 0.45 s).
+  - The burst's acorn is 22 + 4.2 a wave (27 + 5.2): at 27 + 5.2 with the share fixed one seed of two still killed the mole king.
+  What the skill does a cast, normal bot, seed 1 (crush + burst, 3.5.0 -> 3.6.0; fire not counted):
+    stage    4: 8.1k -> 23.9k   8: 209k -> 265k   12: 389k -> 941k   16: 1.76M -> 1.86M   20: 1.52M -> 3.56M   (mean ratio about 1.8x)
+  Trimming it further does not lengthen the stages: stage 8 normal, seeds 1-6, median minutes
+    3.5.0 3.49 · 3.6.0 3.39 · crush 0.22 + acorn 18/3.4: 3.37 · crush 0.20 + acorn 16/3: 3.38 · fire 0.03: 3.37 · fire 0.025: 3.40
+    skill hits off: 3.5.0 3.56, 3.6.0 3.47 · skill hits and fire off: 3.5.0 3.535, 3.6.0 3.515
+  so what shortens a stage is where the log lands (the biggest file walks into its fire and its crush), not how hard it hits. The 2-seed median
+  of 3.5.0 itself (3.54) passed the 3.5 floor where its 6-seed median (3.49) would not. Stage 20 (the bear's) ends when the last wave's stragglers
+  fall: normal seeds 1-2 3.36 -> 3.13, seeds 1-6 median 3.26 -> 3.13; the bear dies at 2.8 minutes either way. tools/targets.mjs: stage 20's floor
+  3.25 -> 3.0 and the authored campaign's 31.5 -> 31.25 (seeds 1-2: 31.63 -> 31.35).
+  The leaders' ceiling: with the leader always the aim, a throw takes the full 12% (ULT.bossCap) + 5% (LOGROLL.bossCap) of a late leader. Late
+  normal barn, stages 9-19 seeds 1-2 (stage-check median): 3.5.0 66.2, 3.6.0 78.1, bossCap 0.06 73.8, 0.06 with the crush at 0.03 72.9, 0.04 72.0.
+  The cap moves little and is the hero's share of a forest leader, so it stays 0.12.
+
+4. OFFICIAL 2-SEED SNAPSHOT (tools/stage-snapshots.json, every gate PASS): mean barn and minutes, 3.5.0 -> 3.6.0
+  stage  normal barn     minutes        good barn       lazy barn
+      1   81.0 ->  81.0   4.10 -> 4.10    62.0 ->  62.0    62.0 ->  62.0
+      2   70.0 ->  70.0   4.22 -> 4.22    46.0 ->  46.0    48.0 ->  48.0
+      3   48.0 ->  48.0   3.77 -> 3.75    48.0 ->  48.0    48.0 ->  48.0
+      4   48.0 ->  48.0   3.59 -> 3.56    48.0 ->  48.0    48.0 ->  48.0
+      5   48.0 ->  48.0   3.74 -> 3.77    48.0 ->  74.0    48.0 ->  43.5
+      6   48.0 ->  48.0   4.32 -> 4.16    43.0 ->  48.0    42.5 ->  45.5
+      7   48.0 ->  48.0   4.34 -> 4.28    46.5 ->  48.0    45.5 ->  43.5
+      8   20.0 ->  20.0   3.54 -> 3.50    18.5 ->  20.0    20.0 ->  20.0
+      9   61.4 ->  81.0   4.34 -> 4.18    46.0 ->  43.9     0.0 ->   0.0
+     10   74.1 ->  87.0   4.60 -> 4.52    44.0 ->  42.6    35.6 ->  22.4
+     11   74.0 ->  74.0   4.67 -> 4.57    43.2 ->  55.1    36.0 ->  37.0
+     12   65.0 ->  82.5   4.05 -> 4.02    58.7 ->  31.1    17.1 ->  31.7
+     13   86.0 ->  74.0   3.69 -> 3.44    50.9 ->  62.5    69.6 ->  61.2
+     14   68.5 ->  89.0   3.86 -> 3.81    52.3 ->  59.0    12.0 ->  12.0
+     15   56.2 ->  55.5   4.49 -> 4.32    57.6 ->  11.0     8.1 ->   3.5
+     16   50.6 ->  82.8   4.28 -> 4.24    34.9 ->  25.5     0.0 ->   3.1
+     17   38.8 ->  65.0   3.96 -> 3.89    26.9 ->  35.3    23.4 ->  17.1
+     18   80.0 -> 100.0   3.81 -> 3.72    63.2 ->  80.0    34.8 ->  56.2
+     19   74.0 ->  68.4   3.99 -> 3.77    71.2 ->  60.7     0.3 ->   7.3
+     20   20.0 ->  20.0   3.36 -> 3.13    20.0 ->  20.0    27.5 ->  25.6
+  Late stages 9-20: normal untouched in 1 of 12, mean 73.3 (3.5.0 62.4; gate <= 80); good lost 2 of 24 (stages 15, 16); stage 11 not a lone spike;
+  non-boss share of the barn lost 20.3%. Snapshot minutes 80.73 -> 78.96 (70-119.5).
+
+5. ENDLESS, 3.6.0 AS SHIPPED (bosswall seed 1 to k200; "noesc" = the hero never chases a leader, greedy = stars spread)
+  Each cell: the waves' median ordinary-animal kill share, then the leaders' median seconds alive. "P" is the endless change on the 3.5.0 log
+  (27 + 5.2, the old leader share), "3.6.0" the tree as shipped. The 3.5.0 column is focus spending with the hero held back.
+  k          3.5.0 focus noesc    P focus      3.6.0 focus    P greedy noesc   3.6.0 greedy noesc
+  100-109    100% 44s             100% 6s      100% 19s       100% 40s         100% 39s
+  110-119    100% 57s             100% 30s     100% 46s       100% 50s         100% 73s
+  120-129     98% 158s            100% 56s      96% 60s       100% 51s         100% 35s
+  130-139     99% 113s, 4 leak    100% 65s      98% 86s       100% 77s         100% 82s
+  140-149     51% (board fell)    100% 190s    100% 175s      100% 205s        100% 224s
+  150-159     -                   100% 27s     100% 38s       100% 103s        100% 85s
+  160-169     -                    98% 90s      99% 86s        98% 88s         100% 120s
+  170-179     -                    99% 65s      97% 54s        99% 78s          98% 130s
+  180-189     -                    99% 64s      99% 63s       100% 70s         100% 96s
+  190-199     -                   100% 203s    100% 259s      100% 143s        100% 191s
+  200         -                    57%          73%            71%              60%
+  - 3.6.0 felled all 57 leaders from k40 to k199 in both runs (3.5.0: 27 of 31 to k141, the first leak a crow king at k132). The longest k100+
+    leader was the k141 ant king with the hero held back (224 s; P 205 s) and the k192 bear with him escorting (259 s; P 203 s).
+  - The thrown log's smaller burst (22 + 4.2) and the leader's 0.35 share cost the greedy no-escort board 20-50 s a leader over k160-179; no
+    leader got through. The board's own wall is k200 on seed 1 (kill share 57-73%), the ordinary animals' growth, for every variant.
+
+6. ENDLESS ECONOMY (endless-econ, seeds 1-6, focus, 150 waves, stop 5 waves after the virtual barn fell, cards opened mid-wave)
+  Six seeds with --openCards=1 (the bot opens a waiting card mid-wave, as 3.5.0's section 10 did for its early seeds). From 3.6.0 a bear's
+  leak bites the virtual barn for its 50 like any other leak and the run goes on (endless-econ "bears walked back 0").
+  seed                 1       2       3       4       5       6
+  first leak after k30 k72     k62     k46     k112    k72     k74
+  virtual barn fell    k120    k122    k123    k122    k117    k120
+  board DPS at k60     945k    778k    876k    905k    792k    1.44M
+  most stars a tower   44      46      46      47      44      45
+  - 3.5.0 with --openCards=1 fell at k120 / k119 / k120 on seeds 2 / 4 / 5 (k113-120 over its five seeds); 3.4.3 at k111-120. The fall stays
+    where it was: it is the ordinary animals' leaks (they keep all of endlessRise) in waves 116-123, not a leader.
+  - Pay checks (no wave pays 1억 before k250, no tower above 256 stars): ok on all six.
+
+7. KNOWN RISKS
+  - The skill is stronger than 3.5.0's in the story (about 1.8x a cast); the late normal barn mean rose 62 -> 73. Every gate still holds.
+  - Two seeds decide a stage's snapshot: stage 8 sits at 3.50 minutes on seeds 1-2 and 3.39 on seeds 1-6.
+  - Past k200 the board's ordinary-animal kill share falls (the forest's growth outruns any spending); leaders are not the wall any more.
+
+
 BALANCE-3.5.0 · 2026-12-07 · five new guests: 쇠똥구리, 지렁이, 고라니, 오소리, 청개구리 (owner: "몬스터 종류 4~6개 정도 특색있게
 추가해줘")
 

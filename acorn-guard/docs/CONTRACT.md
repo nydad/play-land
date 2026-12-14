@@ -968,8 +968,8 @@ No rule, save or checkpoint field changes: `RULES_VERSION` stays 14 and a 3.2.x 
 12. **Tests.**
     - `tests/endless-leaders.test.mjs` (8): the rotation by lap, all nine leaders in laps 2 and 3, a seat's health and bounty, the heal cap, the endless bear's bite, `leaderRise`, `leaderShare`, wave 54's frost fox in a real fight.
     - `tests/endless-hunt.test.mjs` (11): the numbers, which leaders mark, +`mark.boss` a mark on every hit, the fever and the gauge, marks through checkpoints and retries, old saves and refused values, the wave-25 gift and its keystone, no double grant on a reload or a retry, wave 50, keystones from 25, the gift's save validation.
-    - `tests/sim.test.mjs` (the leader-first and file aims, where the log lands and the turn at the mouth, what is never aimed at, the burst's budget, caps and buried moles, the preview's phases and the aim's hold, `noTarget` and `busy`, the bot's rule).
-    - `tests/hero.test.mjs`, `tests/v2.test.mjs`, `tests/depth.test.mjs`, `tests/grow.test.mjs`, `tests/v12.test.mjs`, `tests/simplify.test.mjs` (the throw end to end and the old bombardment's numbers on the burst).
+    - `tests/sim.test.mjs` (the leader-first and file aims, where the log lands and the turn at the mouth, what is never aimed at, the burst's budget, caps and buried moles, the preview's phases and the aim's hold, `noTarget` and `busy`, the bot's rule, no gauge while the log rolls).
+    - `tests/hero.test.mjs`, `tests/v2.test.mjs`, `tests/depth.test.mjs`, `tests/grow.test.mjs`, `tests/v12.test.mjs`, `tests/simplify.test.mjs` (the throw end to end and 3.1.9's bombardment budget expression on the burst).
     - `tests/ui.test.mjs` (the button's words, the aim ring, no `logPreview` in a save, the record watch, `endlessRows`, the notices, the fine bar and `leaderHp`, the phone pill).
     - `tests/endless-pay.test.mjs` (the new numbers).
     - `tests/endless-forest.test.mjs` keeps endless waves 1-24 as recorded.

@@ -772,8 +772,8 @@ export function dots(c) {
 const living = e => e.hp > 0;
 // 3.6.0 불 통나무, one throw (owner: "대장의 통나무랑 폭격이 같이 있는 것도 이상하고 맞추기도 힘들어"). 3.2.3 rolled the log down the road beside the
 // hero, the way he faced, and dropped the bombardment where it stopped, so a log thrown the wrong way spent both halves on an empty road. Now the
-// button throws the burning log at a spot the sim chooses (logTarget): it lands on the road there, bursts (the old bombardment's whole budget, one
-// blast: logBurst) and rolls from there back up the road toward the burrow, through the file that walks into it, crushing (logs() below) and laying
+// button throws the burning log at a spot the sim chooses (logTarget): it lands on the road there, bursts (a budget in the old bombardment's form, its
+// acorn 22 + 4.2 a wave, in one blast: logBurst) and rolls from there back up the road toward the burrow, through the file that walks into it, crushing (logs() below) and laying
 // fire (awaken.js addFire). The gauge is the old bombardment's and empties at the press; the skill is refused while the last log still rolls or the
 // hero is still in the throw ('busy') and when nothing is within reach ('noTarget': the gauge stays full).
 export function startUlt(c) {

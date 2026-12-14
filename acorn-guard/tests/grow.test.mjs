@@ -406,9 +406,9 @@ test('the supply offer draws its keystone and its shuffle from mix(), never the 
   assert.notEqual(mix(7,11*SUPPLY.stride,SUPPLY.saltKeystone),mix(7,11*SUPPLY.stride+1,SUPPLY.saltKeystone));
 });
 
-// 3.6.0: the burst where the log lands spends the old bombardment's whole budget, still 3.1.9's expression bit for bit (ULT.count × the old
-// acorn's hit); Lv29 widens the burst (ULT.evolvedBurst), never the budget.
-test('the log burst keeps 3.1.9\'s exact bombardment budget, bit for bit, at every hero stage',()=>{
+// 3.6.0: the burst where the log lands spends a budget in the old bombardment's form, still 3.1.9's expression bit for bit (ULT.count × one
+// acorn's hit, whose numbers went from 27 + 5.2 to 22 + 4.2 a wave); Lv29 widens the burst (ULT.evolvedBurst), never the budget.
+test('the log burst keeps 3.1.9\'s bombardment budget expression, bit for bit, at every hero stage',()=>{
   const hero={ultReady:true,x:0,z:0,stage:0,casting:0,ult:1};
   for (const stage of [0,1,2,3,4,5,6]) for (const latest of [1,7,16,33,40]) for (const hpMul of [1,1.37,2.718281828,3.3,0.9,5.07,9.123456789]) {
     const bursts=[], c={s:{hero:{...hero,stage},wave:{latest,hpMul}},grid:{near:()=>[],count:()=>0},neighbors:[],emit(type,e){ bursts.push({type,...e}); },castSeq:0};

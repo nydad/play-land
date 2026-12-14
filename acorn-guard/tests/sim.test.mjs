@@ -1059,8 +1059,8 @@ function skillTick(c) {
   logs(c); projectiles(c);
   c.s.hero.casting=Math.max(0,c.s.hero.casting-DT);
 }
-// 3.6.0 (was 'an evolved barrage shares twelve cones of damage across a full horde'): the burst shares the old twelve-acorn budget among every
-// body in it, each at most ULT.targetCap of its health.
+// 3.6.0 (was 'an evolved barrage shares twelve cones of damage across a full horde'): the burst shares the twelve-acorn budget (ULT.count × one acorn's
+// hit) among every body in it, each at most ULT.targetCap of its health.
 test('an evolved burst shares the twelve-acorn budget across a full horde',()=>{
   const c=arena(3);
   c.s.hero.stage=4;
@@ -2919,7 +2919,8 @@ test('3.6.0 the burst shares its budget nearest first, each body its even share 
   }
   assert.ok(left>=0 && left<0.1,'spent to the tenth: '+left);
   assert.ok(hits.every(e=>e.dmg<budget/2),'nobody takes more than an even share');
-  // A lone body takes all of it up to its cap; the rest of the budget is not spent on anyone.
+  // A lone body takes all of it up to its cap (a lone leader its ULT.bossDamage share, which at hpMul 50 still passes bossCap); the rest of the
+  // budget is not spent on anyone.
   for (const [type,cap] of [['snail',ULT.targetCap],['boar',ULT.bossCap]]) {
     const d=arena(SKILL_CHAPTER.ult), lone=mob(d,type,30);
     d.s.wave.hpMul=50;

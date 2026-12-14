@@ -15,6 +15,8 @@ import { validRain, crateMaxPurse } from './economy.js';
 import { honeyCooldown, rallyCooldown } from './combat.js';
 import { starPool, starUps, BUFF_KEYS, noBuffs } from './luck.js';
 import { growing, resetForest } from './forest.js';
+import { ENDLESS_PAY } from '../data/endless-pay.js';
+import { milestoneAt } from './hunt.js';
 
 // 9 (v1.2): hero stage and honey cooldown, previewed champions, per-chapter fever, new bites and level data.
 // 10 (v2.0): surge modifier, retries re-roll luck, overlap call premium, lane-identity waves and retuned data.
@@ -27,7 +29,8 @@ import { growing, resetForest } from './forest.js';
 // into stage 9), still loads.
 export const RULES_VERSION=14;
 // 3.0.9 (no new rules version): checkpoints may carry `buffs` (the supply slot's run-wide buffs); a save without them has none.
-const MAX_FEVER=Math.max(FEVER.duration,SLOT.feverTime*Math.max(...SLOT.tiers.map(t=>t.mul)));
+// 3.6.0: and a leader's mark's fever in the endless forest (ENDLESS_PAY.mark.fever).
+const MAX_FEVER=Math.max(FEVER.duration,SLOT.feverTime*Math.max(...SLOT.tiers.map(t=>t.mul)),ENDLESS_PAY.mark.fever);
 // The RNG state a retry resumes from (v2): fixed by the checkpoint's state and the run's retry count.
 export const retrySeed=(rng,retries)=>(Math.imul((rng^Math.imul(retries,0x9e3779b1))>>>0,2246822519)^0x5bd1e995)>>>0 || 1;
 export { MAX_COUNTER };
@@ -51,7 +54,8 @@ function freeze(value) {
 }
 function savedPerks(c) {
   const {offer, ...rest}=c.s.perks;
-  const hand=offer ? {id:offer.id,cards:offer.cards.map(card=>card.id)} : c.savedOffer;
+  // 3.6.0: the forest's gift's hand says so (gift: its milestone wave), so a reload shows it as the gift's.
+  const hand=offer ? {id:offer.id,cards:offer.cards.map(card=>card.id),...(offer.gift && {gift:offer.gift})} : c.savedOffer;
   return {...clone(rest),...(hand && {offer:hand})};
 }
 
@@ -216,6 +220,10 @@ function validateCheckpoint(c,cp,sites) {
     need(called ? bonus>=skippedBonus && bonus<=maxBonus : bonus===skippedBonus);
   }
   need(cp.endless.current===(cp.mode==='endless'?w.latestIndex+1:0) && cp.endless.wave>=cp.endless.current);
+  // 3.6.0 대장 사냥 표식 (sim/hunt.js): absent before the run's first mark (a save from before 3.6.0 loads with none), then a whole number of at most
+  // ENDLESS_PAY.mark.perWave a wave the checkpoint's run has reached (the forest sends at most three leaders a wave, and only from wave 25 do they mark).
+  const marks=cp.endless.marks;
+  need(marks===undefined || (cp.mode==='endless' && whole(marks) && marks<=ENDLESS_PAY.mark.perWave*cp.endless.wave));
   uniqueStrings(cp.seen,id=>has(ENEMIES,id)); uniqueStrings(cp.unlocked,id=>has(TOWERS,id));
   uniqueStrings(cp.openPaths,id=>c.paths.has(id));
   const towerIds=new Set();
@@ -259,11 +267,18 @@ function validateCheckpoint(c,cp,sites) {
   uniqueStrings(cp.perks.owned.map(o=>o.id),id=>c.cards.has(id));
   for (const o of cp.perks.owned) need(whole(o.stacks,1) && o.stacks<=c.cards.get(o.id).max);
   need(cp.perks.earnedLevel===undefined || whole(cp.perks.earnedLevel));
+  // 3.6.0 숲의 선물 (perks.grantGift): the milestone wave whose free pick waits, absent otherwise. Granted as that wave first starts, just before its
+  // checkpoint (whose own furthest wave is still the one before: the run's, run.endlessBest, is already it), and kept by every older retry point
+  // (rememberCards) while its pick waits.
+  const gift=cp.perks.gift;
+  need(gift===undefined || (cp.mode==='endless' && milestoneAt(gift) && gift<=Math.max(cp.endless.wave+1,c.validatingBest??0) && cp.perks.pending>0));
   const boundary=cp.perks.nextBoundary;
   need(boundary===undefined || whole(boundary) || (cp.mode==='endless' && boundary===MAX_COUNTER+1));
   if (cp.perks.offer!==undefined) {
     const {id,cards}=cp.perks.offer;
     need(cp.perks.pending>0 && whole(id,1) && id<=MAX_ID && !towerIds.has(id));
+    // 3.6.0: a hand dealt for the gift names the gift that waits.
+    need(cp.perks.offer.gift===undefined || cp.perks.offer.gift===gift);
     uniqueStrings(cards,key=>c.cards.has(key));
     need(cards.length>0 && cards.length<=PERK_RULE.cards);
   }

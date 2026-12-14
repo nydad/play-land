@@ -2364,7 +2364,9 @@ test('endless chapter retry replays the opening while its best wave survives rel
   data.TUNING.countMul=Array(5).fill(0.001);
   const sim=createSim({data,mode:'endless',seed:5}),s=sim.state;
   sample(sim,{type:'skipIntro'});
+  // 3.6.0: the run reaches endless wave 25, whose free card (숲의 선물, perks.grantGift) is picked as it comes.
   for (let i=0;i<2000 && s.phase!=='lost';i++) {
+    if (s.phase==='perk') sample(sim,{type:'pickPerk',offerId:s.perks.offer.id,index:0});
     if (s.wave.canCall && !s.wave.running.length) sample(sim,{type:'callWave'});
     sim.step(0.25);
   }

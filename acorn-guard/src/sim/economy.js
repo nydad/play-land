@@ -10,6 +10,8 @@ import { stat } from './perks.js';
 import { reconcilePrices, towerMemory } from './towers.js';
 import { onKill, lethalVenom } from './awaken.js';
 import { BUFF_KEYS, addBuff, killFever, rollSlot, startFever } from './luck.js';
+import { ENDLESS_PAY } from '../data/endless-pay.js';
+import { markBonus, marking } from './hunt.js';
 
 export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25) {
   if (amount<=0) return 0;
@@ -103,6 +105,8 @@ export function deaths(c) {
     if (m.affix==='split') splitUp(c,e,m);
     if (e.wanted===true) wantedPayout(c,e);
     if (e.boss && s.mode==='endless' && s.barn.hp>0) s.barn.hp=Math.min(s.barn.maxHp,s.barn.hp+ENDLESS.heal);
+    // 3.6.0 대장 사냥 표식: from endless wave 25 a felled leader (a look-alike went above) also leaves its mark (sim/hunt.js).
+    if (e.boss && marking(s,e.wave)) markLeader(c,e);
     if (e.poison && m.pool.lethal!==null) lethalVenom(c,e,m);
     if (c.special.plague && e.poison) {
       const pool=m.pool;
@@ -128,6 +132,22 @@ function splitUp(c,e,m) {
   // 3.1.9: the children need room on the field like every other body (stage-check read 302 animals when a crowned split fell in a crowd).
   for (let k=0;k<row.children && c.s.enemies.length<WAVE.fieldLimit;k++) spawn(c,row.child,e.pathId,e.wave,false,e.d,m.lateral+(k-(row.children-1)/2)*0.45,'split');
   c.emit('split',{id:e.id,x:e.x,z:e.z,count:row.children});
+}
+// 3.6.0 대장 사냥 표식 (a measurement: past endless wave 120 a ladybug's heal on a leader cancels most of the board's damage, and a leaking bear
+// ends the run): one more mark on the run (s.endless.marks, made at the first: every leader takes ENDLESS_PAY.mark.boss more a mark, sim/combat.js
+// hit), the slot machine's fever prize (ENDLESS_PAY.mark.fever s; a longer fever running keeps its time) and its 'ult' prize (the hero's whole
+// gauge, fillUlt). No random draw: the run's stream is untouched. The barn's ENDLESS.heal above stays. bonus: the share every leader now takes more.
+function markLeader(c,e) {
+  const s=c.s, marks=s.endless.marks=(s.endless.marks??0)+1;
+  startFever(c,Math.max(ENDLESS_PAY.mark.fever,s.fever.t));
+  fillUlt(c);
+  c.emit('leaderMark',{marks,bonus:markBonus(s),enemy:e.type,x:e.x,z:e.z});
+}
+// The slot machine's 'ult' prize (and 3.6.0 a leader's mark): the hero's whole gauge. While the hero casts, the gauge does not fill (combat.charge),
+// so the cast keeps it for its end (combat.finishCast; a checkpoint taken meanwhile counts it).
+function fillUlt(c) {
+  if (c.s.hero.casting) c.cast.crateCharge=1;
+  else charge(c,1);
 }
 // 현상수배: WANTED.purse times a crate's normal purse as an acorn rain around the hero, and every hero skill ready (a big crate's ult prize).
 // Deterministic: no slot roll, and the amount is a function of the wave and the stage alone.
@@ -337,8 +357,7 @@ function openCrate(c,q) {
     case 'dmg': case 'rate': case 'range': case 'cheap': buff(symbol,SLOT.size[symbol]*mul); break;
     case 'fever': fever(SLOT.feverTime*mul); break;
     case 'ult':
-      if (s.hero.casting) c.cast.crateCharge=1;
-      else charge(c,1);
+      fillUlt(c);
       prizes.push({kind:'ult',amount:1});
       // A big one readies every hero skill too.
       if (mul>1) {

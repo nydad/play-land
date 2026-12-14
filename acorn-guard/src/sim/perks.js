@@ -1,9 +1,11 @@
-import { HERO, HONEY, COIN, STATUS, PERK_RULE as R, SKILL_CHAPTER, SLOT, SUPPLY, LOGROLL, FIRE } from '../data/constants.js';
+import { HERO, HONEY, COIN, STATUS, PERK_RULE as R, SKILL_CHAPTER, SLOT, SUPPLY, LOGROLL, FIRE, ENDLESS } from '../data/constants.js';
+import { ENDLESS_PAY } from '../data/endless-pay.js';
 import { ENEMIES, TRANSFORMS } from '../data/enemies.js';
 import { TOWER_ORDER } from '../data/towers.js';
 import { newId, addMoney, bump, clamp, random, mix } from './world.js';
 import { groupCount, firstGlobal } from './waves.js';
 import { supplyStage } from '../data/late.js';
+import { forestKeystones, giftWaiting, milestoneAt } from './hunt.js';
 
 export const PERK_STATS = {
   towerStat: ['rate','dmg','range','splash','slow','bees','chains','rampSpeed','traps','crit','restraw'],
@@ -142,8 +144,10 @@ export function refresh(c) {
 }
 // 3.2.0: where a card is drawn from. A keystone card is its own group (PERK_RULE.weights.keystone) and is offered from stage
 // PERK_RULE.keystoneFrom on; every other card keeps its rarity group in every stage, so stages 1-8 draw exactly as before.
+// 3.6.0: and in the endless forest (stage 8's, under keystoneFrom) from endless wave ENDLESS_PAY.keystoneFrom on, and for the forest's gift
+// (sim/hunt.js forestKeystones); its waves 1-24 draw exactly as before.
 const groupOf = p => p.keystone ? 'keystone' : p.rarity;
-const keystoneOpen = chapter => chapter >= R.keystoneFrom;
+const keystoneOpen = s => s.chapter >= R.keystoneFrom || forestKeystones(s);
 // The `n` tower families this board has put the most acorns into (ties: the family order of TOWER_ORDER), the bot's and the practice
 // garrison's idea of "its build". A pure function of the towers, so the choice it drives is deterministic.
 export function topFamilies(towers, n=2) {
@@ -161,10 +165,10 @@ export function keystoneFits(towers, card) {
 // moment (the pick still pending) and the continuous game agree; the offer screen and the offer's keystone slot read it.
 export const supplyOpening = c => supplyStage(c.s,c.data.CHAPTERS.length);
 function drawCards(c) {
-  const cards = [], pool = [], counts = { common: 0, rare: 0, epic: 0, keystone: 0 };
+  const cards = [], pool = [], counts = { common: 0, rare: 0, epic: 0, keystone: 0 }, keystones = keystoneOpen(c.s);
   for (const p of c.data.PERKS) {
     if (p.id===BAG.id || c.s.chapter>p.lastOfferChapter) continue;
-    if (p.keystone && !keystoneOpen(c.s.chapter)) continue;
+    if (p.keystone && !keystones) continue;
     if (!effectUnlocked(p.effect,c.s.chapter)) continue;
     const families = p.tags.filter(tag => TOWER_ORDER.includes(tag));
     if (families.some(f => !c.s.unlocked.includes(f))) continue;
@@ -177,9 +181,11 @@ function drawCards(c) {
   const take = i => cards.push(pool.splice(i,1)[0].p);
   // The supply always shows SUPPLY.keystones keystone cards while any is left (a weighted draw among them), then fills up as usual.
   // These draws come from mix(seed, chapter and rerolls used, salt), never the run's stream (c.rng), so a reroll differs and nothing else shifts.
+  // 3.6.0 숲의 선물: the endless forest's gift guarantees them the same way, hashed by its milestone wave (25, 50 ...: never a stage's number) in
+  // place of the chapter.
   let guaranteed = 0;
-  const seed = c.s.run.seed, index = c.s.chapter*SUPPLY.stride + Math.max(0,R.rerolls-(c.s.perks.rerolls??0));
-  if (supplyOpening(c)) for (; guaranteed<SUPPLY.keystones && cards.length<R.cards; guaranteed++) {
+  const gift = giftWaiting(c.s), seed = c.s.run.seed, index = (gift || c.s.chapter)*SUPPLY.stride + Math.max(0,R.rerolls-(c.s.perks.rerolls??0));
+  if (gift || supplyOpening(c)) for (; guaranteed<SUPPLY.keystones && cards.length<R.cards; guaranteed++) {
     const rows = pool.filter(row => row.p.keystone);
     if (!rows.length) break;
     let roll = mix(seed,index,SUPPLY.saltKeystone+guaranteed) * rows.reduce((sum, a) => sum + a.weight, 0), j = 0;
@@ -202,12 +208,15 @@ function offer(c) {
   const eligible = saved?.cards.map(id=>c.cards.get(id)).filter(card=>effectUnlocked(card.effect,c.s.chapter));
   const cards = eligible?.length ? eligible : drawCards(c);
   const id = saved?.id ?? newId(c);
+  // 3.6.0: a hand dealt while the forest's gift waits is the gift's (gift: its milestone wave; picking it ends the wait), and a saved hand keeps
+  // what it was, so a hand dealt before the gift (a reload's, shown later) neither carries its keystone nor uses it up.
+  const gift = eligible?.length ? saved.gift ?? 0 : giftWaiting(c.s);
   c.savedOffer = null;
   // owned/max let the card say "가진 것 1/3 → 2/3".
   const owned = card => c.s.perks.owned.find(o => o.id === card.id)?.stacks ?? 0;
   c.s.perks.offer = { id, cards: cards.map(card => ({ id:card.id,name:card.name,desc:card.desc,rarity:card.rarity,
-    owned:owned(card),max:card.max,...(card.keystone && { keystone:true,up:card.up,down:card.down }) })) };
-  c.emit('perkOffer', { offerId: id, cards: c.s.perks.offer.cards });
+    owned:owned(card),max:card.max,...(card.keystone && { keystone:true,up:card.up,down:card.down }) })), ...(gift && { gift }) };
+  c.emit('perkOffer', { offerId: id, cards: c.s.perks.offer.cards, ...(gift && { gift }) });
 }
 // 3.2.0 겨울 보급: the stage opening of a late story stage (chapter() calls this before the opening checkpoint) hands the player
 // SUPPLY.picks free card picks through the saved pending counter: no new field. It is derived from where the game is, not remembered:
@@ -223,6 +232,22 @@ export function grantSupply(c) {
   p.nextBoundary=Math.min(p.nextBoundary??0,firstGlobal(c)-1);
   c.cardsChanged=true;
   c.emit('winterSupply',{chapter:s.chapter,picks:SUPPLY.picks});
+  return true;
+}
+// 3.6.0 이정표 · 숲의 선물: endless waves 25, 50, 75 ... (ENDLESS_PAY.milestone) hand out ENDLESS_PAY.milestone.picks free card picks through the
+// saved pending counter as they start: startWave calls this before the wave's checkpoint, so that checkpoint holds the pick, and one taken after
+// the pick (rememberCards) holds the pick made. It is derived from where the run is: only the first start of the wave in the run grants (the
+// furthest endless wave reached, s.endless.wave, is still below it; startWave raises it after the checkpoint), so a reload or a retry of that wave,
+// and a retry from wave 1 that plays to it again, never grant twice. s.perks.gift (made here) is the milestone whose pick waits: the hand dealt
+// for it shows a keystone card (drawCards) and picking that hand ends the wait (pick). The pick is due at once (this boundary, never later than a
+// pick still waiting): it opens at the next quiet moment, or mid-wave from the HUD's card button (openPerks).
+export function grantGift(c,index) {
+  const s=c.s, p=s.perks, k=index-ENDLESS.offset, picks=ENDLESS_PAY.milestone.picks;
+  if (s.mode!=='endless' || !milestoneAt(k) || k<=s.endless.wave || !picks) return false;
+  bump(p,'pending',picks); p.gift=k;
+  p.nextBoundary=Math.min(p.nextBoundary??0,s.wave.latest);
+  c.cardsChanged=true;
+  c.emit('milestone',{k,picks});
   return true;
 }
 const auraRadius=(c,level)=>stat(c,'heroStat','auraR',HERO.auraR+HERO.levelAura*(level-1));
@@ -298,6 +323,8 @@ export function pick(c, cmd) {
   apply(c,card.effect,1,true); refresh(c);
   c.s.stats.picks.push(id); c.s.stats.chapterStats.picks.push(id);
   c.emit('perkPick',{id});
+  // 3.6.0: the forest's gift was this hand (offer): it no longer waits.
+  if (p.offer.gift) delete p.gift;
   p.pending--; p.offer = null;
   p.nextBoundary=(p.nextBoundary??0)+1;
   const { phase, phaseT } = c.s.suspended;

@@ -1,7 +1,7 @@
 import {CHAPTERS} from '../data/chapters.js';
 import {TOWERS,TOWER_ORDER} from '../data/towers.js';
 import {ENEMIES,tierName} from '../data/enemies.js';
-import {HOWTO,STORY,ENEMY_INTRO,LEADER_RULES,TOWER_BOOK,WINTER_BOOK} from '../data/text.js';
+import {HOWTO,HUNT,STORY,ENEMY_INTRO,LEADER_RULES,TOWER_BOOK,WINTER_BOOK} from '../data/text.js';
 import {PERKS} from '../data/perks.js';
 import {art,button,el,keepTogether,number} from './dom.js';
 import {PACES,checkAdminPassword,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord} from './share.js';
@@ -12,6 +12,7 @@ import {ownedCards,perkCopy} from './perk-effects.js';
 import {feverNotice,feverFill} from './luck.js';
 import {briefCounter,chapterBrief,endlessBrief,hillRange,roadNames,siteLine,tierColor} from './briefing.js';
 import {PLAY_LAND} from '../site.js';
+import {giftWaiting} from '../sim/hunt.js';
 import {AUTHORED_STAGES,actOf,actTitle,isLate,supplyStage} from '../data/late.js';
 import {stageGain} from './hero-looks.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
@@ -25,12 +26,12 @@ export const ENDLESS_INTRO='무리가 끝없이 와요. 몇 번째 무리까지 
 // supplyStage), so a reloaded opening says it too.
 export const supplyOffer=s=>supplyStage(s,CHAPTERS.length);
 // 3.2.0: the HUD's waiting-card chip (null: nothing waits or the offer is up). While a wave runs it is a button (pickable): a tap sends
-// openPerks. At a quiet phase the offer comes by itself and the chip only says it waits.
+// openPerks. At a quiet phase the offer comes by itself and the chip only says it waits. 3.6.0: the endless forest's gift (sim/hunt.js) says so.
 export function cardWaitLine(s) {
   const pending=s.perks.pending;
   if(!(pending>0) || s.perks.offer) return null;
   const pickable=s.phase==='wave';
-  return {pickable,text:(supplyOffer(s) ? '겨울 보급' : '카드 '+pending+'장')+(pickable ? ' 고르기' : ' 대기')};
+  return {pickable,text:(supplyOffer(s) ? '겨울 보급' : giftWaiting(s) ? HUNT.chip : '카드 '+pending+'장')+(pickable ? ' 고르기' : ' 대기')};
 }
 
 export function stageProgress(s) {
@@ -529,9 +530,11 @@ export function makeScreens(overlay, game, api) {
     // on the same spot would land on a card the player has not read. Cards and the reroll ignore a tap this soon after the sheet opened.
     const opened=performance.now(),midWave=s.suspended?.phase==='wave';
     const early=()=>midWave && performance.now()-opened<doubleTap;
-    open('perk',supply?'겨울 보급이 왔어요':'수비 카드 한 장을 골라요');offerId=offer.id;
+    // 3.6.0 숲의 선물: the endless forest's milestone hand (sim/perks.js offer: gift is its wave) has a keystone too.
+    const gift=offer.gift;
+    open('perk',gift?HUNT.sheet:supply?'겨울 보급이 왔어요':'수비 카드 한 장을 골라요');offerId=offer.id;
     // 3.2.0: a card picked while a wave runs (the HUD's card button): the fight waits behind the sheet.
-    const note=supply ? '카드 한 장을 골라요' : midWave ? '싸움은 잠깐 멈춰 있어요' : '';
+    const note=gift ? HUNT.sheetNote(gift) : supply ? '카드 한 장을 골라요' : midWave ? '싸움은 잠깐 멈춰 있어요' : '';
     if(note) panel.querySelector('.ag-heading').append(el('small','ag-supply',note));
     // The supply's offer always has a keystone card, which says more (an upside and a downside): its sheet may stand taller than a level-up's.
     if(offer.cards.some(card=>card.keystone)) panel.classList.add('ag-has-keystone');

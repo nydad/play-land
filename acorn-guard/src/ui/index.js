@@ -2,7 +2,8 @@ import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName} from '../data/enemies.js';
 import {VISITORS} from '../data/visitors.js';
-import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,VISITOR_HINTS} from '../data/text.js';
+import {ENDLESS_PAY} from '../data/endless-pay.js';
+import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,GUEST_BREACH,GUEST_RULES,HUNT,LEADER_RULES,SURPRISE,TIPS,VISITOR_HINTS} from '../data/text.js';
 import {AFFIXES,OMENS,TWIST_NEXT,TWIST_NONE,omenOfStage,omenRule,twistPhase,twistTitle,twistWords} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
@@ -704,6 +705,13 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // The hold's toast, waiting or showing, gives way: the banner says what happened at once.
       case 'forestShift':{const [title,line]=forestBanner(e);notices.drop(holdToast);enqueue(title,line,'forest','banner',FOREST_NOTICE);haptic(30);break;}
       case 'forestRestored':if(told(surprisesSaid,'forestRestored:'+live.gen)) enqueue(FOREST_RESTORED[0],FOREST_RESTORED[1],'forest','banner',{...FOREST_NOTICE,ttl:20000});break;
+      // 3.6.0 대장 사냥 표식 (sim/economy.js markLeader): the first mark of a run says the rule, the later ones the count and the share every leader
+      // now takes more. 숲의 선물 (sim/perks.js grantGift): a milestone wave's free card, whose hand waits on the HUD's card button.
+      case 'leaderMark':{
+        const [title,line]=told(surprisesSaid,'leaderMark') ? HUNT.firstMark(Math.round(ENDLESS_PAY.mark.boss*100)) : HUNT.mark(e.marks,Math.round(e.bonus*100));
+        enqueue(title,line,e.enemy,'jackpot',{duration:2600,ttl:6000});haptic(30);break;
+      }
+      case 'milestone':{const [title,line]=HUNT.milestone(e.k);enqueue(title,line,'forest','banner',FOREST_NOTICE);haptic(30);break;}
     }
     if(strongestBite!==null) {
       haptic(45);feedback(barn,'danger');barnHit(strongestBite);

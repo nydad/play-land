@@ -28,7 +28,9 @@ function context(options) {
 const at = k => ENDLESS.offset + k; // endless wave k as a global wave index
 
 test('3.4.0 endlessPay is endlessGrowth to endless wave 31 exactly, then half of each further wave\'s growth', () => {
-  assert.deepEqual(ENDLESS_PAY, { knee: 30, follow: 0.5, starPrice: 1.12, hpRise: [[31, 1.06], [65, 1], [81, 1.04]] });
+  // 3.6.0's leader marks, milestones and endless keystones have their own rows (tests/endless-hunt.test.mjs pins them).
+  const { mark, milestone, keystoneFrom, ...pay } = ENDLESS_PAY;
+  assert.deepEqual(pay, { knee: 30, follow: 0.5, starPrice: 1.12, hpRise: [[31, 1.06], [65, 1], [81, 1.04]] });
   assert.ok(Object.isFrozen(ENDLESS_PAY) && Object.isFrozen(ENDLESS_PAY.hpRise) && ENDLESS_PAY.hpRise.every(Object.isFrozen));
   // w = k-1 = 0..30 (and the waves before the forest's first, clamped to 0): the very same number.
   for (let wave = ENDLESS.offset - 3; wave <= at(31); wave++) assert.equal(endlessPay(wave), endlessGrowth(wave), `wave ${wave}`);

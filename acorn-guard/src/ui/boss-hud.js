@@ -1,12 +1,44 @@
 import {ENEMIES} from '../data/enemies.js';
 import {STORY,LEADER_RULES} from '../data/text.js';
-import {bar,big,el,flag,label,visible} from './dom.js';
+import {el,flag,label,number,visible} from './dom.js';
 import {icon} from './icons.js';
 import {DISABLE_LOOK,leaderLook,lookOf} from '../view/disable-looks.js';
 import {SKILL_CHAPTER,LAST_STAND} from '../data/constants.js';
 
 // The list a boss without warnings or dark circles reads (shared, so the per-tower checks allocate nothing).
 const NONE=Object.freeze([]);
+
+// 3.6.0 (owner, a leader of the endless forest past wave 120: "체력이 안 다는 거 같아"): the HUD's bars moved in whole percents (dom.js bar) and its
+// numbers read whole 억 from 10억 (data/units.js compact), so a leader of 80억 losing a few 천만 a second looked untouched for seconds at a time. The
+// leader's bars now move in tenths of a percent (LEADER_BAR_STEPS a bar) and its health reads with three significant digits (leaderHp: 82.9억, 1.24조,
+// 8290억), here only: every other count keeps compact's rule, which the number labels and the tests read. The writes still follow the HUD's rule (a
+// style or a text is written only when its value changed), and the HUD refreshes 8 times a second (clock.js), so a bar moves at most that often.
+export const LEADER_BAR_STEPS=1000;
+// The share of a bar as a whole number of steps (0 to LEADER_BAR_STEPS): 0.8294 is 829, 0.1%-steps.
+export const fineFill=fraction=>Math.round(Math.max(0,Math.min(1,fraction || 0))*LEADER_BAR_STEPS);
+// A leader bar's fill, written only when its step changes. node._agFill keeps the share in percent (82.9), as dom.js bar keeps it in whole ones.
+function fineBar(node,fraction) {
+  const v=fineFill(fraction),pct=v*100/LEADER_BAR_STEPS;
+  if(node._agFill!==pct) {
+    node._agFill=pct;
+    node.style.transform='scaleX('+v/LEADER_BAR_STEPS+')';
+  }
+}
+// A leader's health in Korean units with three significant digits (four from 1000 of a unit, as 1234억 reads): under 1만 the whole count ('9,999', an
+// alive leader never reads 0), then 1.23만, 12.3만, 123만, 1235만, 1.24억, 82.9억, 8290억, 1.24조. The unit is chosen after the rounding (9999.96만 is 1억);
+// a value that is not a number, or not above zero, reads 0.
+const PRECISE=[[1e4,'만'],[1e8,'억'],[1e12,'조']];
+const threeDigits=x=>{const d=x<10 ? 100 : x<100 ? 10 : 1;return Math.round(x*d)/d;};
+export function leaderHp(value) {
+  const v=Number.isFinite(value) ? value : 0;
+  if(v<=0) return '0';
+  let at=PRECISE.length-1;
+  while(at>=0 && v<PRECISE[at][0]) at--;
+  if(at<0) return number(Math.ceil(v));
+  let r=threeDigits(v/PRECISE[at][0]);
+  if(r>=1e4 && at<PRECISE.length-1) r=threeDigits(v/PRECISE[++at][0]);
+  return r+PRECISE[at][1];
+}
 
 // 3.2.0 the lines across a leader's bar, so the bar reads as a race: where its health changes the fight (the king beetle's three shells, the half-health
 // phases of the mole king, the ant king, the frost fox, the owl and the hedgehog king, the bear's rage) and where it makes its last stand (LAST_STAND, every
@@ -85,11 +117,14 @@ export function makeBossHud(banner,pill,list) {
   const title=banner.querySelector('b'),count=banner.querySelector('em'),meter=banner.querySelector('i');
   const rule=banner.querySelector('.ag-boss-rule'),roar=banner.querySelector('.ag-boss-roar'),name=pill.querySelector('small'),hp=pill.querySelector('i');
   const races=[makeRace(meter.parentElement),makeRace(hp.parentElement)];
+  // 3.6.0: the compact line's health readout (leaderHp), beside its bar; null on a page built without it.
+  const pillNum=pill.querySelector('.ag-boss-num');
+  let pillHp=NaN;
   const rows=[];
   for(const node of list?.children ?? []) {
     const track=node.querySelector('.ag-meter');
     rows.push({node,art:node.querySelector('.ag-leader-art'),name:node.querySelector('b'),state:node.querySelector('em'),fill:track.querySelector('i'),
-      race:makeRace(track),type:'',color:'',hp:NaN,max:NaN,roar:NaN,tip:'',id:0});
+      num:node.querySelector('.ag-leader-hp'),race:makeRace(track),type:'',color:'',hp:NaN,max:NaN,roar:NaN,tip:'',id:0});
   }
   // One record per leader seen: its last health and heat, the pieces the order reads, and, once it has left the field, its beat.
   const recs=new Map(),alive=[],gone=[];
@@ -104,7 +139,7 @@ export function makeBossHud(banner,pill,list) {
     for(const r of rows) visible(r.node,false);
   }
   function clear() {
-    intro=0;recs.clear();alive.length=gone.length=0;hideAll();
+    intro=0;recs.clear();alive.length=gone.length=0;pillHp=NaN;hideAll();
   }
   // One row: the leader's face and name (and how many more are alive but have no row), its bar with its lines and marker, its state (the beat's word, the last
   // stand's, or the roar) and its colour. Every write skips a value that did not change.
@@ -113,7 +148,7 @@ export function makeBossHud(banner,pill,list) {
     if(row.type!==r.type) {row.type=r.type;row.art.innerHTML=icon(r.type);}
     label(row.name,ENEMIES[r.type].name+(more>0 ? ' 외 '+more : ''));
     label(row.state,state);
-    bar(row.fill,r.how==='down' ? 0 : r.frac);
+    fineBar(row.fill,r.how==='down' ? 0 : r.frac);
     row.race.show(r.type,r.road);
     const own=leaderLook(r.type).css;
     if(row.color!==own) {row.color=own;row.node.style.setProperty('--leader',own);}
@@ -121,9 +156,13 @@ export function makeBossHud(banner,pill,list) {
     flag(row.node,'ag-fell',r.how==='down');flag(row.node,'ag-leak',r.how==='leak');
     // The tooltip: who, how much health is left and what the leader's roar does (the numbers in Korean units). The string is built only when a raw value
     // changed and written only when the string did (a heavy fight changes health every tick; the unit text changes a few times a minute).
+    // 3.6.0: the health beside the bar (.ag-leader-hp) is built in the same place and written the same way (leaderHp's three digits).
     if(row.hp!==r.hp || row.max!==r.maxHp || row.roar!==r.roar || row.id!==r.id) {
+      const health=row.hp!==r.hp || row.id!==r.id;
       row.id=r.id;row.hp=r.hp;row.max=r.maxHp;row.roar=r.roar;
-      const tip=ENEMIES[r.type].name+' · '+big(r.hp)+'/'+big(r.maxHp)+(r.roar>0 ? ' · '+LEADER_RULES.roar : '');
+      const now=leaderHp(r.hp);
+      if(health && row.num) label(row.num,now);
+      const tip=ENEMIES[r.type].name+' · '+now+'/'+leaderHp(r.maxHp)+(r.roar>0 ? ' · '+LEADER_RULES.roar : '');
       if(tip!==row.tip) {row.tip=tip;row.node.title=tip;}
     }
     visible(row.node,true);
@@ -194,7 +233,8 @@ export function makeBossHud(banner,pill,list) {
     const stand=lead.stand>0,total=alive.length;
     label(name,who+(stand?' '+standWord(lead.stand):''));
     flag(pill,'ag-sprint',stand);flag(banner,'ag-sprint',stand);
-    bar(hp,lead.frac);bar(meter,lead.frac);
+    fineBar(hp,lead.frac);fineBar(meter,lead.frac);
+    if(pillNum && pillHp!==lead.hp) {pillHp=lead.hp;label(pillNum,leaderHp(lead.hp));}
     for(const race of races) race.show(lead.type,lead.road);
     // The leader's own colour (the one its disable marks wear) rings the road marker.
     const own=leaderLook(lead.type).css;
@@ -202,7 +242,7 @@ export function makeBossHud(banner,pill,list) {
     visible(count,total>1);label(count,'×'+total);
     // The roar line shows while some ordinary animals of the leader's wave are quickened by it (hud.roar counts them).
     visible(roar,lead.roar>0);label(roar,LEADER_RULES.roar);
-    const description=who+' · '+big(lead.hp)+'/'+big(lead.maxHp)+(lead.roar>0 ? ' · '+LEADER_RULES.roar : '');
+    const description=who+' · '+leaderHp(lead.hp)+'/'+leaderHp(lead.maxHp)+(lead.roar>0 ? ' · '+LEADER_RULES.roar : '');
     if(banner.title!==description) banner.title=pill.title=description;
   }
   return {

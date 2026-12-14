@@ -15,6 +15,8 @@ import {PLAY_LAND} from '../site.js';
 import {AUTHORED_STAGES,actOf,actTitle,isLate,supplyStage} from '../data/late.js';
 import {stageGain} from './hero-looks.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
+import {percent} from '../data/units.js';
+import {huntBonus,marksOf,nextMilestone,storedBest} from './endless.js';
 
 export const eliteIntro=()=>ENEMY_INTRO.elite || '왕관 쓴 정예 · 네 배 튼튼해요 · 도토리도 세 배예요';
 export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-ENDLESS.offset);
@@ -74,9 +76,31 @@ const pausePages=['brief','cards','guide','towers','settings','restart'];
 // A tap this soon after a screen opened is the second half of a double tap on what opened it.
 const doubleTap=400;
 
-function statPair(parent,key,value) {
+function statPair(parent,key,value,tag='',note='') {
   const cell=el('div','ag-stat');
-  cell.append(el('span','',key),el('b','',value));parent.append(cell);
+  cell.append(el('span','',key),el('b','',value));
+  if(tag) cell.append(el('em','ag-stat-tag',tag));
+  if(note) cell.append(el('small','ag-stat-note',note));
+  parent.append(cell);
+}
+// 3.6.0 the endless forest's result card: the run in a few numbers, as [{key, value, tag, note}] in the grid's order (a tag is a gold pill, a note a
+// small line). The wave it fell on; the best the record book now holds (`stored`, ui/endless.js storedBest; null for a run that keeps no record, which
+// has no row) with a 새 기록 tag when the run went past the best it started from (`prev`, the record watch's); the time it held; its kills; its leader
+// marks while it has any, with what they add; its highest star tower (the family's name and its bought stars); and the waves to the next milestone.
+export function endlessRows(s,{prev=0,stored=null}={}) {
+  const wave=currentEndless(s),furthest=Math.max(wave,s.endless?.wave ?? 0),rows=[{key:'웨이브',value:String(wave)}];
+  if(stored!=null) rows.push({key:'최고 기록',value:'웨이브 '+Math.max(stored,furthest),tag:prev>0 && furthest>prev ? '새 기록' : ''});
+  rows.push({key:'지킨 시간',value:clock(s.t)},{key:'처치 수',value:number(s.stats.kills)});
+  const marks=marksOf(s);
+  if(marks) rows.push({key:'사냥 표식',value:marks+'개',note:'대장 피해 +'+percent(huntBonus(marks))+'%'});
+  let top=null,stars=0;
+  for(const t of s.towers ?? []) {
+    const n=t.starUps?.length ?? 0;
+    if(TOWERS[t.type] && n>0 && (n>stars || (n===stars && (t.dmgDealt ?? 0)>(top.dmgDealt ?? 0)))) {top=t;stars=n;}
+  }
+  if(top) rows.push({key:'가장 높은 별 초소',value:TOWERS[top.type].name+' ★'+stars});
+  rows.push({key:'다음 이정표까지',value:nextMilestone(wave).left+'웨이브'});
+  return rows;
 }
 // An animal's face: its icon, a ring in its colour tier's tint (v2.1) and a dot when it is new this chapter.
 // The name is the face's label and tooltip, so a road of six animals still reads as one line.
@@ -726,6 +750,13 @@ export function makeScreens(overlay, game, api) {
     panel.prepend(art(bear?'bear':'barn'));
     api.finishStars?.(panel);
     panel.append(el('p','','괜찮아요, 다시 지켜 봐요!'));
+    const endless=s.mode==='endless';
+    if(endless) {
+      // 3.6.0: the run in numbers (endlessRows), a grid of the stage result's cells a size smaller, under the cheer and above the losses.
+      const grid=el('div','ag-stats ag-endless-stats');
+      for(const row of endlessRows(s,{prev:api.endlessRecord?.()?.prev ?? 0,stored:storedBest(s,records())})) statPair(grid,row.key,row.value,row.tag,row.note);
+      panel.append(grid,button('기록 자랑하기',share));
+    }
     if(leaks.size) {
       const top=[...leaks].sort((a,b)=>b[1]-a[1]).slice(0,3);
       const advice=el('section','ag-loss-advice');
@@ -736,10 +767,6 @@ export function makeScreens(overlay, game, api) {
         advice.append(row);
       }
       panel.append(advice);
-    }
-    const endless=s.mode==='endless';
-    if(endless) {
-      panel.append(el('b','','끝없는 숲 · 웨이브 '+currentEndless(s)),button('기록 자랑하기',share));
     }
     const restart=()=>command({type:'retry',from:'chapter'});
     const retryWave=goButton('이번 웨이브 다시',()=>command({type:'retry',from:'wave'}));

@@ -152,6 +152,11 @@ html, body {
 .ag-boss-hp { display:flex; align-items:center; gap:4px; color:#83382a; }
 .ag-boss-hp small { font-size:10px; }
 .ag-boss-hp .ag-meter { flex:1; height:5px; }
+/* 3.6.0 the leader's health beside its bar (ui/boss-hud.js leaderHp: 82.9억): it keeps its width, the name gives way first (an ellipsis), the bar keeps
+   24 px, so the line never grows past the barn's pill on a phone. */
+.ag-boss-hp small { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.ag-boss-hp .ag-meter { min-width:24px; }
+.ag-boss-num { flex:none; font-size:10px; font-weight:700; font-variant-numeric:tabular-nums; }
 .ag-boss-hp .ag-meter i { background:#ec745b; }
 .ag-barn-pill.low { background: #ffe2cd; }
 .ag-barn-pill.low .ag-meter > i { background: var(--danger); }
@@ -320,14 +325,16 @@ html, body {
 .ag-notice-slot {display:flex; flex-direction:column; align-items:center; gap:3px;}
 .ag-leaders {display:grid; gap:2px; width:236px; max-width:100%;}
 .ag-game:is([inert],[hidden]) ~ .ag-band .ag-leaders {display:none;}
-.ag-leader {--leader:#ffd54a; display:grid; grid-template-columns:auto minmax(0,auto) minmax(28px,1fr) auto; align-items:center; column-gap:4px;
+.ag-leader {--leader:#ffd54a; display:grid; grid-template-columns:auto minmax(0,auto) minmax(28px,1fr) auto auto; align-items:center; column-gap:4px;
   min-height:20px; padding:1px 7px 1px 3px; border:2px solid var(--ink); border-left:5px solid var(--leader); border-radius:12px; background:var(--paper);
   box-shadow:0 2px 0 #805a35; color:#83382a; font-size:11px; line-height:1.1;}
 .ag-leader > * {grid-row:1;}
 .ag-leader-art {grid-column:1;}
 .ag-leader-art .ag-icon {display:block; width:16px; height:16px;}
 .ag-leader b {grid-column:2; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-.ag-leader em {grid-column:4; font-style:normal; font-weight:700; white-space:nowrap;}
+.ag-leader em {grid-column:5; font-style:normal; font-weight:700; white-space:nowrap;}
+/* 3.6.0 each row's health (leaderHp) between its bar and its word; a row that fell or reached the barn has neither bar nor number. */
+.ag-leader-hp {grid-column:4; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap;}
 .ag-leader em:empty {display:none;}
 .ag-leader .ag-meter {grid-column:3; position:relative; overflow:visible; height:5px; min-width:0;}
 .ag-leader .ag-meter > i {border-radius:inherit; background:#ec745b;}
@@ -342,6 +349,7 @@ html, body {
 .ag-leader.ag-leak em {color:#b2412b;}
 .ag-leader:is(.ag-fell,.ag-leak) :is(.ag-notch,.ag-road-mark) {display:none;}
 .ag-leader.ag-fell .ag-meter {display:none;}
+.ag-leader:is(.ag-fell,.ag-leak) .ag-leader-hp {display:none;}
 /* A short landscape screen has the band 100 to 125 px tall for the notice and the forecast beside it: the rows are thinner (three of them and a notice fit). */
 @media (max-height:500px) and (orientation:landscape) {
   .ag-leaders {gap:1px;}
@@ -381,6 +389,7 @@ html, body {
   .ag-leaders {gap:1px;}
   .ag-leader {min-height:15px; padding:0 6px 0 3px; font-size:10px; line-height:1.05; column-gap:3px; border-width:1.5px; border-left-width:4px;}
   .ag-leader:not(.ag-lead) .ag-leader-art {display:none;}
+  .ag-leader:not(.ag-lead) .ag-leader-hp {display:none;}
   .ag-leader .ag-meter {height:4px;}
   .ag-leader.ag-lead {min-height:20px; padding-block:0; font-size:11.5px;}
   .ag-leader.ag-lead .ag-leader-art .ag-icon {width:15px; height:15px;}
@@ -754,6 +763,13 @@ html, body {
 .ag-stat {display:grid;place-content:center;gap:2px;padding:7px 4px;border-radius:12px;background:#f1dfbb;}
 .ag-stat > span {font-size:13px;color:#6b5035;}
 .ag-stat > b {font-size:19px;}
+/* 3.6.0 the endless forest's loss card (ui/screens.js endlessRows): the same cells a size smaller, so its seven fit a 390 px phone in four short rows;
+   a long value (a tower's name and its stars) wraps inside its cell, never past it. The 새 기록 tag is a gold pill under its value, a note a small line. */
+.ag-endless-stats .ag-stat {min-width:0;padding:5px 4px;}
+.ag-endless-stats .ag-stat > span {font-size:12px;}
+.ag-endless-stats .ag-stat > b {font-size:17px;line-height:1.15;word-break:keep-all;overflow-wrap:anywhere;}
+.ag-stat-tag {justify-self:center;padding:1px 7px;border-radius:9px;background:var(--gold);color:var(--ink);font-size:11px;font-style:normal;font-weight:700;line-height:1.3;}
+.ag-stat-note {font-size:11px;color:#6b5035;line-height:1.2;}
 .ag-picks,.ag-splits {font-size:14px !important;color:#6b4c34;}
 .ag-splits {display:flex;justify-content:center;flex-wrap:wrap;gap:5px;}
 .ag-splits span {padding:3px 6px;border-radius:9px;background:#f6e2b7;}
@@ -1472,6 +1488,8 @@ html, body {
 .ag-chip[data-key="rate"] {background:#cfe9ff;}
 .ag-chip[data-key="range"] {background:#d9efb8;}
 .ag-chip[data-key="cheap"] {background:#c8f0d2;}
+/* 3.6.0 대장 사냥: the endless forest's leader marks (ui/luck.js makeBuffChips), in the leaders' warm red. */
+.ag-chip[data-key="mark"] {background:#ffd0c2;}
 /* 3.1.8: the stage's 겨울 징조, the first chip of the streak column. */
 .ag-omen {background:linear-gradient(#e6f4ff,#bfdcf3);padding:0 8px 0 3px;gap:3px;font-weight:700;}
 .ag-omen .ag-art {width:19px;height:19px;}

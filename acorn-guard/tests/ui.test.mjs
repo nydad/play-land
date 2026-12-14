@@ -29,10 +29,13 @@ import { PERKS } from '../src/data/perks.js';
 import { WAVES } from '../src/data/waves.js';
 import { group, terminalForest } from '../src/sim/_fixtures/forest.js';
 import { briefCounter, chapterBrief, siteLine, rulesSeen } from '../src/ui/briefing.js';
-import { towerWarning, makeBossHud, phaseLines, LEADER_HEAT, LEADER_BEAT_TIME } from '../src/ui/boss-hud.js';
+import { towerWarning, makeBossHud, phaseLines, LEADER_HEAT, LEADER_BEAT_TIME, leaderHp, fineFill, LEADER_BAR_STEPS } from '../src/ui/boss-hud.js';
 import { feverFill, feverNotice, makeLuckHud, makeSlot, makeBuffChips, slotArt, slotBadge, slotCaption, slotDetail, prizeLine, chipTip, STOPS, HOLD } from '../src/ui/luck.js';
 import { perkCopy } from '../src/ui/perk-effects.js';
-import { makeScreens, stageProgress } from '../src/ui/screens.js';
+import { makeScreens, stageProgress, endlessRows } from '../src/ui/screens.js';
+import { makeRecordWatch, storedBest, marksOf, markShare, huntBonus, markNotice, markChip, milestoneNotice, nextMilestone, MILESTONE_EVERY, RECORD_NOTICE, MARK_NOTICE, MILESTONE_NOTICE } from '../src/ui/endless.js';
+import { ENDLESS_PAY } from '../src/data/endless-pay.js';
+import { drawLogAim, LOG_AIM } from '../src/view/log-aim.js';
 import { wayRow, forecastLoad, roadsFit, loadClass, FOLD_LOADS, FOLD_REACH, FOLD_BAR_REACH, BRIEF, MOVED, briefWidth, briefLines } from '../src/ui/forecast.js';
 import { firstGlobal, waveCount, preview as wavePreview } from '../src/sim/waves.js';
 
@@ -298,18 +301,21 @@ test('the fever gauge explains charging and counts down the live bonus', t => {
   }
 });
 
-// The boss HUD's pieces as the page's skeleton builds them: the warning card, the compact line in the barn's box and the three rows.
-function hudDom() {
+// The boss HUD's pieces as the page's skeleton builds them: the warning card, the compact line in the barn's box and the three rows. readouts (3.6.0):
+// with the health readouts beside the bars (the pill's .ag-boss-num and each row's .ag-leader-hp, after its bar); without them the HUD runs as before.
+function hudDom(readouts=false) {
   const banner=new Element('div'),pill=new Element('div'),list=new Element('div');
   child(banner,'span');const title=child(banner,'b');child(banner,'em');const bannerTrack=child(banner,'span','ag-meter');child(bannerTrack,'i');
   const rule=child(banner,'strong','ag-boss-rule'),roar=child(banner,'small','ag-boss-roar');
   const name=child(pill,'small'),track=child(pill,'span','ag-meter');child(track,'i');
+  const num=readouts ? child(pill,'span','ag-boss-num') : null;
   const rows=[0,1,2].map(()=>{
     const row=child(list,'div','ag-leader');
     child(row,'span','ag-leader-art');child(row,'b');child(row,'em');child(child(row,'span','ag-meter'),'i');
+    if(readouts) child(row,'span','ag-leader-hp');
     return row;
   });
-  return {banner,pill,list,title,rule,roar,name,track,bannerTrack,rows,hud:makeBossHud(banner,pill,list)};
+  return {banner,pill,list,title,rule,roar,name,track,bannerTrack,rows,num,hud:makeBossHud(banner,pill,list)};
 }
 // 3.4.0 review: a burial only scarecrows took (or the owl's circle one took) knocks them down and stops nothing, so the card says so
 // in place of "표시된 흙갈색 초소 곁으로!"; a mark on a scarecrow and a tower still sends the player to the tower.
@@ -931,12 +937,13 @@ test('the HUD chips show what the run holds, hold back what the reels have not t
   const root=new Element('div'), said=[];
   const chips=makeBuffChips(root,{toast:text=>said.push(text),reduced:{matches:true}});
   const rows=Object.fromEntries(root.children.map(c=>[c.dataset.key,c]));
-  assert.equal(root.hidden,true); assert.deepEqual(Object.keys(rows),['dmg','rate','range','cheap']);
+  // 3.6.0: the endless forest's leader marks have the last chip of the row (its own test: 'the leader hunt chip ...').
+  assert.equal(root.hidden,true); assert.deepEqual(Object.keys(rows),['dmg','rate','range','cheap','mark']);
   chips.sync({dmg:0,rate:0,range:0,cheap:0});
   assert.equal(root.hidden,true);
   chips.sync({dmg:0.15,rate:0,range:1.5,cheap:2});
   assert.equal(root.hidden,false);
-  assert.deepEqual(Object.entries(rows).map(([key,c])=>[key,c.hidden]),[['dmg',false],['rate',true],['range',false],['cheap',false]]);
+  assert.deepEqual(Object.entries(rows).map(([key,c])=>[key,c.hidden]),[['dmg',false],['rate',true],['range',false],['cheap',false],['mark',true]]);
   assert.equal(rows.dmg.children[2].textContent,'+15%'); assert.equal(rows.range.children[2].textContent,'+1.5m'); assert.equal(rows.cheap.children[2].textContent,'-20% ×2'); assert.equal(rows.dmg.children[1].textContent,'공격');
   assert.equal(rows.dmg.title,'모든 초소 공격력 +15% · 이번 판 내내 · 최대 +'+Math.round(SLOT.cap.dmg*100)+'%');
   assert.equal(rows.range.title,chipTip('range',1.5)); assert.match(rows.range.title,new RegExp('최대 \\+'+SLOT.cap.range+'m'));
@@ -2541,4 +2548,212 @@ test('3.5.0 a forecast badger squad pins its dig spot on the minimap and over th
   const disc = log.filter(p => p.op === 'fill' && p.style === SOIL_CSS && p.arcs.some(a => a.x === spot.x && a.z === spot.z));
   assert.equal(disc.length, 1, 'one soil disc at the dig spot');
   assert.ok(log.some(p => p.op === 'stroke' && p.style === DIG_LOOK.ink && p.arcs.some(a => a.x === spot.x && a.z === spot.z)), 'with a cream rim');
+});
+
+// ---- 3.6.0 끝없는 숲의 목표들, the HUD's side (ui/endless.js): a new record told once, the leader hunt's marks, the milestones, the result grid, the
+// leader HUD read closely and the log's aim on the ground. The sim's side (s.endless.marks, the leaderMark and milestone events, the log's x/z) comes on
+// its own branch: everything here holds with or without it.
+const ui=file=>readFileSync(new URL('../src/ui/'+file,import.meta.url),'utf8');
+
+test('3.6.0 a new record is told once a run, and only past a previous best', () => {
+  const w=makeRecordWatch();
+  w.start(30,0);
+  assert.equal(w.pass(29),null); assert.equal(w.pass(30),null,'equalling the best is not a record');
+  const told=w.pass(31);
+  assert.deepEqual(told,['새 기록! 웨이브 31','지난 최고 30']);
+  assert.equal(told.join(' · '),'새 기록! 웨이브 31 · 지난 최고 30');
+  assert.equal(w.pass(31),null,'once a run'); assert.equal(w.pass(32),null); assert.equal(w.pass(60),null);
+  assert.equal(w.prev,30,'the result screen still reads the best the run started from');
+  // No previous best (a first forest, or a run that keeps no record): nothing to pass, ever.
+  for (const stored of [0,null,undefined]) { w.start(stored,0); assert.equal(w.armed,false); assert.equal(w.pass(1),null); assert.equal(w.pass(500),null); }
+  // A resumed run that already holds the record (the book saves every endless wave start) has nothing to pass; one behind another run's best has.
+  w.start(40,40); assert.equal(w.pass(41),null); assert.equal(w.prev,40);
+  w.start(40,32); assert.equal(w.pass(40),null); assert.deepEqual(w.pass(41),['새 기록! 웨이브 41','지난 최고 40']);
+  // The book's best for the group the run's record goes to; a practice run (never saved) and the story keep none.
+  const book={fair:{endless:30},assisted:{endless:55}};
+  const run=(extra={})=>({mode:'endless',run:{assisted:false,practice:false,...extra}});
+  assert.equal(storedBest(run(),book),30); assert.equal(storedBest(run({assisted:true}),book),55);
+  assert.equal(storedBest(run({practice:true}),book),null); assert.equal(storedBest({mode:'story',run:{}},book),null);
+  assert.equal(storedBest(run(),{fair:{endless:0}}),0); assert.equal(storedBest(run(),null),0);
+  // The wiring: a new run or a load starts the watch (a retry keeps it: same sim), each endless wave start asks it, and the line outranks the wave's own.
+  const index=ui('index.js');
+  assert.match(index,/if\(simRef!==getSim\(\)\) \{cheerShown=false;surprisesSaid\.clear\(\);record\.start\(live\?\.mode==='endless' \? storedBest\(live,records\(\)\) : null,live\?\.run\?\.endlessBest\);\}/);
+  assert.match(index,/case 'waveStart': \{\n[^\n]*\n\s*if\(live\.mode==='endless'\) \{const line=record\.pass\(live\.endless\.wave\);if\(line\) \{enqueue\(line\[0\],line\[1\],'star','jackpot',RECORD_NOTICE\)/);
+  assert.ok(RECORD_NOTICE.priority>NOTICE_PRIORITY.banner && RECORD_NOTICE.overModal && RECORD_NOTICE.ttl>=12000,'the forest notices\' rank');
+  // Through the strip: the record shows before the wave's own line queued in the same tick.
+  const shown=[];
+  const q=makeNoticeQueue({allowed:()=>true,show:n=>shown.push(n.title),hide(){},now:()=>0,schedule:()=>0,cancel(){}});
+  w.start(10,0);
+  q.enqueue('웨이브 11 시작!','','barn');
+  const line=w.pass(11);
+  q.enqueue(line[0],line[1],'star','jackpot',RECORD_NOTICE);
+  q.update();
+  assert.deepEqual(shown,['새 기록! 웨이브 11']);
+});
+
+test('3.6.0 the endless loss card: wave, best with its 새 기록 tag, time held, kills, marks, the highest star tower and the next milestone', t => {
+  const bonus=n=>'+'+Math.round(n*markShare()*100)+'%';
+  const stars=n=>Array.from({length:n},()=>({}));
+  const s={mode:'endless',t:3725,run:{practice:false,assisted:false},endless:{wave:52,current:51,marks:3},wave:{latest:99},stats:{kills:12345},
+    towers:[{type:'sling',starUps:stars(3),dmgDealt:5},{type:'cannon',starUps:stars(12),dmgDealt:9},{type:'shroom',starUps:stars(12),dmgDealt:99},{type:'trap',dmgDealt:1e9}]};
+  const view=rows=>rows.map(r=>[r.key,r.value,r.tag ?? r.note ?? '']);
+  assert.deepEqual(view(endlessRows(s,{prev:40,stored:52})),[
+    ['웨이브','51',''],['최고 기록','웨이브 52','새 기록'],['지킨 시간','1:02:05',''],['처치 수','12,345',''],
+    ['사냥 표식','3개','대장 피해 '+bonus(3)],['가장 높은 별 초소',TOWERS.shroom.name+' ★12',''],['다음 이정표까지','24웨이브','']]);
+  assert.equal(endlessRows(s,{prev:40,stored:52})[4].note,'대장 피해 '+bonus(3),'a note, not the record\'s gold tag');
+  // The book already holds more (another run went further): the best is the book's, with no tag; a best only equalled is no record either.
+  assert.deepEqual(endlessRows(s,{prev:60,stored:60})[1],{key:'최고 기록',value:'웨이브 60',tag:''});
+  assert.equal(endlessRows(s,{prev:52,stored:52})[1].tag,'');
+  // No previous best (a first forest): the best is this run's, untagged. A run that keeps no record (practice) has no best row.
+  assert.deepEqual(endlessRows(s,{prev:0,stored:0})[1],{key:'최고 기록',value:'웨이브 52',tag:''});
+  assert.ok(!endlessRows({...s,run:{practice:true}},{prev:0,stored:null}).some(r=>r.key==='최고 기록'));
+  // No marks (a run before wave 25, or before the sim keeps them) and no star bought: those rows are not there.
+  const bare={...s,endless:{wave:12,current:12},towers:[{type:'sling',dmgDealt:3}]};
+  assert.deepEqual(endlessRows(bare,{stored:20}).map(r=>r.key),['웨이브','최고 기록','지킨 시간','처치 수','다음 이정표까지']);
+  assert.equal(endlessRows(bare,{stored:20}).at(-1).value,'13웨이브');
+  // The milestones: every 25 waves; on one, the whole stretch to the next.
+  assert.equal(MILESTONE_EVERY,25);
+  assert.deepEqual([0,1,24,25,26,49,50,74,75,120].map(k=>nextMilestone(k)),[[25,25],[25,24],[25,1],[50,25],[50,24],[50,1],[75,25],[75,1],[100,25],[125,5]].map(([at,left])=>({at,left})));
+  // The screen: the grid of the stage result's cells under the cheer, its tag a pill in the cell, the share button after it.
+  setupDom(t);
+  const sim=createSim({seed:7,mode:'endless',holdIntro:true});
+  Object.assign(sim.state,{phase:'lost',t:3725});
+  Object.assign(sim.state.endless,{wave:52,current:51,marks:3});
+  sim.state.stats.kills=12345;
+  const game=new Element('div'),overlay=new Element('div');
+  const screens=makeScreens(overlay,game,{state:()=>sim.state,command:()=>{},settings:{},clear() {},endlessRecord:()=>({prev:40})});
+  screens.sync(sim.state);
+  const panel=overlay.children[0],grid=panel.find(n=>n.className.includes('ag-endless-stats'));
+  assert.ok(grid && grid.className.split(' ').includes('ag-stats'),'the stage result\'s grid, a size smaller');
+  const cells=grid.children.map(c=>c.children.map(n=>n.textContent).join('|'));
+  assert.deepEqual(cells.slice(0,4),['웨이브|51','최고 기록|웨이브 52|새 기록','지킨 시간|1:02:05','처치 수|12,345']);
+  assert.ok(cells.includes('사냥 표식|3개|대장 피해 '+bonus(3)));
+  assert.equal(grid.children[1].children[2].className,'ag-stat-tag');
+  assert.equal(grid.children[4].children[2].className,'ag-stat-note');
+  assert.equal(panel.children[panel.children.indexOf(grid)+1].textContent,'기록 자랑하기');
+  // 390 px: a cell may shrink below its text and its value wraps inside it.
+  const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  assert.match(css,/\.ag-endless-stats \.ag-stat \{min-width:0;/);
+  assert.match(css,/\.ag-endless-stats \.ag-stat > b \{[^}]*overflow-wrap:anywhere/);
+});
+
+test('3.6.0 the leader hunt: a notice for each mark, a chip in the buff row while marks are held, and the milestone banner', t => {
+  setupDom(t);
+  assert.equal(markShare(),ENDLESS_PAY.mark?.boss ?? 0.08);
+  const pct=n=>'+'+Math.round(huntBonus(n)*100)+'%';
+  // The marks: the sim's s.endless.marks in the endless forest, 0 elsewhere and before the field exists (an older save, a run before wave 25).
+  assert.equal(marksOf({mode:'endless',endless:{wave:30,current:30}}),0);
+  assert.equal(marksOf({mode:'endless',endless:{wave:30,marks:4}}),4);
+  assert.equal(marksOf({mode:'story',endless:{wave:0,marks:4}}),0);
+  assert.equal(marksOf(null),0); assert.equal(huntBonus(0),0);
+  // The notice: the event's bonus when it brings one, else the marks times the share.
+  assert.deepEqual(markNotice(3,0.24),['대장 사냥 표식 3','대장이 받는 피해 +24%']);
+  assert.equal(markNotice(2).join(' · '),'대장 사냥 표식 2 · 대장이 받는 피해 '+pct(2));
+  assert.deepEqual(markNotice(5,undefined),markNotice(5));
+  // The chip: the last of the buff row, shown while marks are held, its text and tooltip from the count.
+  const root=new Element('div'),said=[];
+  const chips=makeBuffChips(root,{toast:text=>said.push(text),reduced:{matches:true}});
+  const chip=root.children.at(-1);
+  assert.equal(chip.dataset.key,'mark');
+  chips.sync({},{},0); assert.equal(chip.hidden,true); assert.equal(root.hidden,true);
+  chips.sync({},{},3);
+  assert.equal(root.hidden,false); assert.equal(chip.hidden,false);
+  assert.equal(chip.children[1].textContent,'×3'); assert.equal(chip.children[2].textContent,pct(3));
+  assert.equal(chip.title,'대장 사냥 표식 3개 · 대장이 받는 피해 '+pct(3)+' · 이번 판 내내');
+  assert.deepEqual(markChip(3),{name:'×3',value:pct(3),tip:chip.title});
+  chip.click(); assert.deepEqual(said,[chip.title]);
+  chips.sync({},{},4); assert.equal(chip.children[1].textContent,'×4'); assert.equal(chip.children[2].textContent,pct(4));
+  // A phone's streak column is 106 px and a chip never wraps: the longest likely chip stays 9 characters.
+  assert.ok(markChip(15).name.length+markChip(15).value.length<=9);
+  chips.sync({dmg:0.1},{},0); assert.equal(chip.hidden,true); assert.equal(root.hidden,false,'the other chips keep the row');
+  chips.sync({},{},7); chips.reset(); assert.equal(chip.hidden,true); assert.equal(root.hidden,true);
+  // The milestone: "25웨이브 이정표! 숲의 선물 · 결단 카드가 든 카드를 골라요".
+  assert.equal(milestoneNotice(25).join(' '),'25웨이브 이정표! 숲의 선물 · 결단 카드가 든 카드를 골라요');
+  assert.deepEqual(milestoneNotice(50),['50웨이브 이정표!','숲의 선물 · 결단 카드가 든 카드를 골라요']);
+  // The wiring: the events (absent on a sim without them: nothing shows), the chip's count from the state, the notices' ranks.
+  const index=ui('index.js');
+  assert.match(index,/case 'leaderMark':\n\s*if\(live\.mode==='endless' && e\.marks>0\) \{const \[title,desc\]=markNotice\(e\.marks,e\.bonus\);enqueue\(title,desc,'wanted','jackpot',MARK_NOTICE\)/);
+  assert.match(index,/case 'milestone':\n\s*if\(live\.mode==='endless' && e\.k>0\) \{const \[title,desc\]=milestoneNotice\(e\.k\);enqueue\(title,desc,'forest','banner',MILESTONE_NOTICE\)/);
+  assert.match(index,/chips\.sync\(live\.buffs,slot\.pending\(\),marksOf\(live\)\)/);
+  assert.ok(MILESTONE_NOTICE.overModal,'the milestone comes with its card pick'); assert.equal(MILESTONE_NOTICE.priority,5);
+  assert.equal(MARK_NOTICE.priority,NOTICE_PRIORITY.jackpot);
+  // Every new word is in the HUD font's subset (the canvas and the first paint have no lazy fallback).
+  const full=woff2Chars('../public/jua.woff2'),hud=woff2Chars('../src/ui/jua-hud.woff2');
+  const gaps=[...new Set(ui('endless.js')+ui('boss-hud.js')+ui('luck.js'))].filter(ch=>full.has(ch.codePointAt(0)) && !hud.has(ch.codePointAt(0)));
+  assert.deepEqual(gaps,[],'rebuild the subset: python3 scripts/subset-font.py');
+});
+
+test('3.6.0 a huge leader reads closely in its HUD: bars in 0.1% steps and its health in three significant digits, there only', t => {
+  assert.equal(leaderHp(8.29e9),'82.9억'); assert.equal(leaderHp(1.24e12),'1.24조');
+  assert.deepEqual([0,-3,NaN,0.4,9999,12345,123456,1234567,12345678,99999999.9,1.24e8,8.2949e9,8.29e11,9.99996e11,1.2e12,3.456e14].map(leaderHp),
+    ['0','0','0','1','9,999','1.23만','12.3만','123만','1235만','1억','1.24억','82.9억','8290억','1조','1.2조','346조']);
+  // Everything else keeps the units' rule (the number labels, the tooltips of towers): whole 억 from 10억.
+  assert.equal(compact(8.29e9),'83억'); assert.equal(big(1.24e12),'1.2조');
+  assert.equal(LEADER_BAR_STEPS,1000);
+  assert.deepEqual([0.8294,0.82951,1.5,-1,NaN,0.0004,0.0005].map(fineFill),[829,830,1000,0,0,0,1]);
+  // One leader alone: the compact line's bar moves by 0.1% and its readout follows; a change under a step writes nothing.
+  setupDom(t);
+  const {track,num,rows,hud}=hudDom(true),fill=track.children[0];
+  let writes=0,shown='';
+  Object.defineProperty(fill.style,'transform',{get:()=>shown,set:v=>{shown=v;writes++;}});
+  const bear={id:1,type:'bear',hp:8.29e9,maxHp:1e10,road:0.6,stand:0,roar:0},s={phase:'wave',towers:[],bosses:[bear]};
+  hud.update(s,0.12);
+  assert.equal(fill._agFill,82.9); assert.equal(shown,'scaleX(0.829)'); assert.equal(num.textContent,'82.9억');
+  assert.equal(writes,1);
+  bear.hp-=4e6; hud.update(s,0.12); hud.update(s,0.12);
+  assert.equal(writes,1,'0.04% is under a step: no style write'); assert.equal(num.textContent,'82.9억');
+  bear.hp-=1e7; hud.update(s,0.12);
+  assert.equal(writes,2); assert.equal(fill._agFill,82.8); assert.equal(shown,'scaleX(0.828)'); assert.equal(num.textContent,'82.8억');
+  assert.match(hud.order[0] && track.parentElement.title,/곰 · 82\.8억\/100억/);
+  // Two leaders: each row's bar moves by 0.1% and its readout sits beside it; the row of a leader that fell hides it (style.css).
+  const boar={id:2,type:'boar',hp:1.24e12,maxHp:2e12,road:0.3,stand:0,roar:0};
+  s.bosses.push(boar); hud.update(s,0.12);
+  const row=rows.find(r=>r.children[1].textContent==='멧돼지 대장');
+  assert.equal(row.children[3].children[0]._agFill,62); assert.equal(row.children[4].textContent,'1.24조');
+  assert.match(row.title,/1\.24조\/2조/);
+  boar.hp=1.2388e12; hud.update(s,0.12);
+  assert.equal(row.children[3].children[0]._agFill,61.9); assert.equal(row.children[4].textContent,'1.24조');
+  const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  assert.match(css,/\.ag-leader:is\(\.ag-fell,\.ag-leak\) \.ag-leader-hp \{display:none;\}/);
+  // The page builds the readouts (aria-hidden: the rows' and the pill's titles say the health), and the HUD never calls dom.js bar on a leader bar.
+  const index=ui('index.js'),source=ui('boss-hud.js');
+  assert.match(index,/<span class="ag-meter"><i><\/i><\/span><span class="ag-boss-num" aria-hidden="true"><\/span><\/span>/);
+  assert.match(index,/<span class="ag-meter"><i><\/i><\/span><span class="ag-leader-hp" aria-hidden="true"><\/span><\/div>'\.repeat\(LEADER_ROWS\)/);
+  assert.doesNotMatch(source,/\bbar\(/); assert.doesNotMatch(source,/\bbig\(/);
+});
+
+test('3.6.0 the log aim: a pulsing orange ring where 불 통나무 would land, wider for a leader, lighter on the cheaper rungs, nothing without a place', () => {
+  const calls=[];
+  const fx={crowded:false,economy:false,mark:(...a)=>calls.push(['mark',...a]),glow:(...a)=>calls.push(['glow',...a])};
+  const ground=(x,z)=>x*0+z*0+0.5;
+  const hero={ultReady:true,logPreview:{pathId:'N',at:3,dist:8}};
+  assert.equal(drawLogAim(fx,hero,ground,0),false,'the preview before 3.6.0 has no place'); assert.equal(calls.length,0);
+  for (const aim of [null,undefined,{pathId:'N',at:3,x:2},{pathId:'N',at:3,x:NaN,z:1},{pathId:'N',at:3,x:'2',z:'1'}]) {
+    hero.logPreview=aim; assert.equal(drawLogAim(fx,hero,ground,1),false); assert.equal(calls.length,0);
+  }
+  hero.logPreview={pathId:'N',at:3,id:7,boss:false,count:4,x:2,z:-3};
+  hero.ultReady=false; assert.equal(drawLogAim(fx,hero,ground,0),false,'only while the gauge is full'); assert.equal(calls.length,0);
+  assert.equal(drawLogAim(fx,null,ground,0),false);
+  hero.ultReady=true;
+  assert.equal(drawLogAim(fx,hero,ground,0),true);
+  const ring=calls[0];
+  assert.deepEqual(ring.slice(0,4),['mark',2,0.5+LOG_AIM.lift,-3]); assert.equal(ring[5],LOG_AIM.ring);
+  assert.ok(ring[4]>=LOG_AIM.r && ring[4]<=LOG_AIM.r*1.06,'about the log\'s width: '+ring[4]);
+  assert.deepEqual(calls.map(c=>c[0]),['mark','mark','glow']);
+  // It breathes: the ring's size and strength follow the clock (half as deep with reduced motion).
+  const at=time=>{calls.length=0;drawLogAim(fx,hero,ground,time);return calls[0];};
+  const low=at(-Math.PI/2/LOG_AIM.rate),high=at(Math.PI/2/LOG_AIM.rate);
+  assert.ok(high[4]>low[4] && high[6]>low[6]);
+  // A leader target: wider and brighter, with a pale outer ring.
+  calls.length=0; hero.logPreview={...hero.logPreview,boss:true};
+  drawLogAim(fx,hero,ground,0);
+  assert.deepEqual(calls.map(c=>c[0]),['mark','mark','mark','glow']);
+  assert.ok(calls[0][4]>ring[4]*1.2 && calls[0][6]>ring[6]);
+  // The rungs: the crowded frame draws the ring alone, the phone's economy rung the ring and its core; no glow on either.
+  calls.length=0; fx.crowded=true; drawLogAim(fx,hero,ground,0); assert.deepEqual(calls.map(c=>c[0]),['mark']);
+  calls.length=0; fx.crowded=false; fx.economy=true; drawLogAim(fx,hero,ground,0); assert.deepEqual(calls.map(c=>c[0]),['mark','mark']);
+  // The view draws it every frame of a wave or its countdown through the effects (no layer of its own); no arrow returns to the road.
+  const view=readFileSync(new URL('../src/view/index.js',import.meta.url),'utf8'),aim=readFileSync(new URL('../src/view/log-aim.js',import.meta.url),'utf8');
+  assert.match(view,/if \(s\.phase === 'wave' \|\| s\.phase === 'countdown'\) drawLogAim\(fx, s\.hero, groundAt, clock, feel\.motion, feel\.flash\);/);
+  assert.doesNotMatch(aim,/^import /m,'pure: no three.js, no layer');
 });

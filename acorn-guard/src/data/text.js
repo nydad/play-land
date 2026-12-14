@@ -3,6 +3,7 @@ import { SKILL_CHAPTER, LOGROLL, LAST_STAND, ROAR, SUPPLY, PERK_RULE } from './c
 import { ABILITIES, AWAKEN_AT } from './abilities.js';
 import { OMENS, TILT, TILT_OMENS, TWIST, SURPRISE_FROM } from './omens.js';
 import { percent } from './units.js';
+import { ENDLESS_PAY } from './endless-pay.js';
 
 export const STORY = {
   tagline: '첫눈이 올 때까지, 다람쥐 마을의 도토리를 지켜요!',
@@ -16,7 +17,11 @@ export const STORY = {
   lost: '곳간을 지키지 못했어요. 괜찮아요, 다시 지켜 봐요!',
   bossRule: '보스가 곳간에 닿으면 크게 털려요!',
   bearRule: '곰이 곳간에 닿으면 져요!',
+  // 3.6.0: in the endless forest the bear bites the barn instead of ending the run (data/endless-pay.js bearBite, sim/economy.js leaks).
+  endlessBearRule: '곰이 곳간에 닿으면 곳간이 ' + ENDLESS_PAY.bearBite + ' 털려요!',
 };
+// The bear's rule for the run's mode (the boss bar and the to-do line).
+export const bearRule = mode => mode === 'endless' ? STORY.endlessBearRule : STORY.bearRule;
 
 // 3.2.0 what a leader does to the animals and to itself, in the words of the boss bar, the two first-time toasts (said once in a run) and the briefing. The
 // numbers come from the data (constants.js LAST_STAND, ROAR). A tip names the stopper the stage has: the log roll opens at stage 4.

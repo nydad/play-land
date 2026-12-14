@@ -2,6 +2,7 @@
 // forest's growth in full to endless wave 31 and half of each later wave's growth, a star past ★5 costs ×1.12 in the endless forest (3.4.0: ×1.09), and
 // no tower holds more than STAR.saveMax bought stars. 3.4.2: past the knee the forest's animals and leaders also grow more a wave (endlessRise;
 // 3.4.3 by ENDLESS_PAY.hpRise's bands: 1.06 over waves 31-64, 1 over 65-80, 1.04 from 81). The story's bounty, health and star prices are as they were.
+// 3.6.0: a leader takes that rise to the power ENDLESS_PAY.leaderRise (½), the animals the whole of it (tests/endless-leaders.test.mjs has the rest).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/index.js';
@@ -28,7 +29,7 @@ function context(options) {
 const at = k => ENDLESS.offset + k; // endless wave k as a global wave index
 
 test('3.4.0 endlessPay is endlessGrowth to endless wave 31 exactly, then half of each further wave\'s growth', () => {
-  assert.deepEqual(ENDLESS_PAY, { knee: 30, follow: 0.5, starPrice: 1.12, hpRise: [[31, 1.06], [65, 1], [81, 1.04]] });
+  assert.deepEqual(ENDLESS_PAY, { knee: 30, follow: 0.5, starPrice: 1.12, hpRise: [[31, 1.06], [65, 1], [81, 1.04]], leaderRise: 0.5, leaderHeal: 0.04, bearBite: 50 });
   assert.ok(Object.isFrozen(ENDLESS_PAY) && Object.isFrozen(ENDLESS_PAY.hpRise) && ENDLESS_PAY.hpRise.every(Object.isFrozen));
   // w = k-1 = 0..30 (and the waves before the forest's first, clamped to 0): the very same number.
   for (let wave = ENDLESS.offset - 3; wave <= at(31); wave++) assert.equal(endlessPay(wave), endlessGrowth(wave), `wave ${wave}`);
@@ -42,7 +43,7 @@ test('3.4.0 endlessPay is endlessGrowth to endless wave 31 exactly, then half of
   close(endlessPay(at(401)), WAVE.growth ** (30 + 0.5 * 370));
 });
 
-test('3.4.0 an endless kill\'s bounty follows endlessPay while every animal\'s and leader\'s health keep the full growth (and 3.4.2\'s rise)', () => {
+test('3.4.0 an endless kill\'s bounty follows endlessPay while every animal\'s and leader\'s health keep the full growth (and 3.4.2\'s rise, a leader 3.6.0\'s half of it)', () => {
   const c = context({ mode: 'endless' });
   for (const type of ['mouse', 'ant', 'beetle']) {
     const bounty = k => baseBounty(c, type, at(k), false, 1);
@@ -50,11 +51,13 @@ test('3.4.0 an endless kill\'s bounty follows endlessPay while every animal\'s a
     close(bounty(131) / bounty(31), WAVE.growth ** 50);
     close(bounty(120) / bounty(1), endlessPay(at(120)));
   }
-  // A leader is paid the same way; its health keeps the forest's whole growth.
+  // A leader is paid the same way; its health keeps the forest's whole growth. 3.6.0: of 3.4.3's rise past wave 30 (1.06^34 · 1.04^51 by wave 131, ×53.6)
+  // a leader takes the square root (ENDLESS_PAY.leaderRise ½: ×7.3), so this pin moved from 1.06^34 · 1.04^51 to its square root; waves 1-30 are as they were.
   const boss = ENDLESS.bosses[0];
   close(baseBounty(c, boss, at(131), false, 1) / baseBounty(c, boss, at(1), false, 1), WAVE.growth ** (30 + 0.5 * 100));
   const hp = k => enemyHp(c, boss, 'N', at(k), false, null);
-  close(hp(131) / hp(1), WAVE.growth ** 130 * 1.06 ** 34 * 1.04 ** 51);
+  close(hp(131) / hp(1), WAVE.growth ** 130 * (1.06 ** 34 * 1.04 ** 51) ** ENDLESS_PAY.leaderRise);
+  assert.equal(ENDLESS_PAY.leaderRise, 0.5);
   close(hp(30) / hp(1), WAVE.growth ** 29);
 });
 

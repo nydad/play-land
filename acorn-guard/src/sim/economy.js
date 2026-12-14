@@ -2,6 +2,7 @@ import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK
 import { ENEMIES, TIERS, TRANSFORMS, tierOf } from '../data/enemies.js';
 import { AFFIXES, WANTED } from '../data/omens.js';
 import { LATE, isLate } from '../data/late.js';
+import { ENDLESS_PAY } from '../data/endless-pay.js';
 import { omenFx } from './omen.js';
 import { newId, earnMoney, bump, random, dist2, walkable, dec } from './world.js';
 import { removeEnemy, spawn, queueReinforcements, waveHp, waveAdapt, endlessPay } from './enemies.js';
@@ -70,7 +71,8 @@ export function deaths(c) {
     // 3.5.0 지렁이: a piece pays and teaches its share of the worm (a half 1/2, a quarter 1/4: four quarters are one worm), and fills the fever gauge
     // and rolls the 연쇄 폭발 card by it; of an awakened tower's kill follow-ups only the first body's (not a twin, splitWorm) counts.
     const piece=e.gen ? 0.5**e.gen : 1;
-    const exact=baseBounty(c,e.type,e.wave,e.elite,stat(c,'eco','coinValue',1),e.tier??0)*piece;
+    // 3.6.0 겨울 대장 넷이 숲으로: a winter leader in an endless seat pays the seat's bounty (data/endless-leaders.js), so the wave pays what it did.
+    const exact=baseBounty(c,m.seat ?? e.type,e.wave,e.elite,stat(c,'eco','coinValue',1),e.tier??0)*piece;
     // v2: a boss pays its fixed bounty (a jackpot tier on a boss could fund a whole chapter). The roll
     // is still drawn so every other outcome keeps its place in the stream.
     const roll=random(c);
@@ -137,6 +139,9 @@ function wantedPayout(c,e) {
   readySkills(c);
   c.emit('wantedKill',{id:e.id,x:e.x,z:e.z,amount});
 }
+// 3.6.0 (the measurement: a leaking bear ended an endless run outright, however full the barn): in the endless forest the bear that reaches the
+// barn bites ENDLESS_PAY.bearBite and the run goes on unless that empties the barn. The story keeps its rule: the bear reaches the barn, the stage is lost.
+const endlessBear=(s,e)=>e.type==='bear' && s.mode==='endless';
 export function leaks(c) {
   const s=c.s;
   let fatalBoss=null,keep=0;
@@ -148,7 +153,9 @@ export function leaks(c) {
       if (e.decoy) { c.emit('decoyGone',{id:e.id,x:e.x,z:e.z}); continue; }
       // Crowned elites bite harder. 3.5.0 오소리: one that dug through (guests.guestMove) breaks out under the barn and bites `breach`, with the
       // stage's bite rules below on top; its leak says so (`breach`: the view sends no runner across the yard, the UI tells the first one).
-      const baseBite=e.breach ? ENEMIES.badger.ability.breach : c.data.CHAPTERS?.[s.chapter-1]?.barnBites?.[e.type] ?? ENEMIES[e.type].bite;
+      // 3.6.0 끝없는 숲의 곰: in the endless forest the bear bites ENDLESS_PAY.bearBite (its species bites nothing: in the story it ends the run).
+      const baseBite=e.breach ? ENEMIES.badger.ability.breach : endlessBear(s,e) ? ENDLESS_PAY.bearBite :
+        c.data.CHAPTERS?.[s.chapter-1]?.barnBites?.[e.type] ?? ENEMIES[e.type].bite;
       // 3.5.0 review: the breakout is said here, where it bites (guests.guestMove): a badger felled in its breakout tick is a kill, not a breach.
       if (e.breach) c.emit('breach',{id:e.id,x:e.x,z:e.z,pathId:e.pathId});
       // v3.1.8 굶주림: a leaking animal (not a leader) bites the stage's omen times as hard.
@@ -166,7 +173,7 @@ export function leaks(c) {
         if (before>=WAVE.barnLow && s.barn.hp<WAVE.barnLow) c.emit('barnLow',{hp:s.barn.hp});
       }
       if (e.boss) {
-        if (e.type==='bear' || s.barn.hp===0) fatalBoss={id:e.id,type:e.type,bite};
+        if ((e.type==='bear' && !endlessBear(s,e)) || s.barn.hp===0) fatalBoss={id:e.id,type:e.type,bite};
         else c.emit('bossLeak',{id:e.id,enemy:e.type,bite,lost:false});
       }
     } else s.enemies[keep++]=e;

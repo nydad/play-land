@@ -642,7 +642,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'leak':case 'bossLeak': {
         if(e.type==='bossLeak') bossHud.end(e.id,'leak');
         const enemy=ENEMIES[e.enemy];
-        if(e.type==='leak' || e.enemy==='bear') screens.recordLeak(e.enemy);
+        // A leader that bites is counted by its leak; one that bites nothing (the story's bear) by its bossLeak. 3.6.0: the endless bear bites, so it is
+        // counted once too.
+        if(e.type==='leak' || !(e.bite>0)) screens.recordLeak(e.enemy);
         // A boss bite also emits an ordinary leak. Give the impact one caption and one pulse.
         if(e.type==='leak' && enemy?.boss) break;
         const bite=e.bite ?? enemy?.bite ?? 1;

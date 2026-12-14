@@ -20,6 +20,7 @@ import { playGroups, visitStart } from './visitors.js';
 import { growing, forestWave, forestShaped, forestGroups, applyForest, resetForest, shiftForest, pendingShift, holdForest, boardAt } from './forest.js';
 import { digSpot } from './guests.js';
 import { forestAhead } from '../data/endless-forest.js';
+import { isSeat, lapLineup, seated } from '../data/endless-leaders.js';
 import { STORY_ADAPT } from '../data/story-adapt.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug','glider'];
@@ -44,8 +45,11 @@ function endlessSpec(c,k) {
   // file (or open this wave) send escorts (sim/forest.js). Waves 1-24 are 3.3.0's.
   if (forestShaped(c,ENDLESS.offset+k)) groups=forestGroups(c,k,groups,local,last+1);
   else groups.push(...growthEscorts(last+1,local).filter(g=>c.mouthIds.has(g.path)));
-  // A crowned pack keeps its authored count, like a boss (v2.1).
-  const spec={groups:groups.map(g=>ENEMIES[g.enemy].boss || g.pack ? {...g} :
+  // A crowned pack keeps its authored count, like a boss (v2.1). 3.6.0 겨울 대장 넷이 숲으로: from the second lap a seat of the replay may go to a
+  // winter leader, with the seat's health and bounty (data/endless-leaders.js); the lap's lineup is a function of the lap alone.
+  const seats=seatsOf(c.data.WAVES,stages), lineup=lapLineup(seats.species,lap);
+  let seat=seats.first[(k-1)%story.length];
+  const spec={groups:groups.map(g=>ENEMIES[g.enemy].boss ? (isSeat(g.enemy) ? seated(g,lineup[seat++]) : {...g}) : g.pack ? {...g} :
     {...g,count:Math.max(1,Math.round(g.count*count)),interval:g.interval*gap}),...(wave.crunch && {crunch:wave.crunch})};
   // 3.5.0: a forest-shaped wave's own list is known to scheduledGroups by this mark (it brings its visitor squad, sim/visitors.js).
   if (forestShaped(c,ENDLESS.offset+k)) FOREST_SPECS.set(spec.groups,{spec,index:ENDLESS.offset+k});
@@ -54,6 +58,22 @@ function endlessSpec(c,k) {
 // 3.5.0 the endless forest's wave specs by their groups list: endlessSpec makes a new spec on every call, so scheduledGroups knows the wave's own list
 // (startWave's, the damage forecast's) from a caller's copy by this, as it knows a story wave's by identity.
 const FOREST_SPECS=new WeakMap();
+// 3.6.0 the leader seats of the replayed cycle (the first `stages` stages of a wave table; data/endless-leaders.js): `species`, every seat's leader in
+// order, and `first`, the first seat of each wave of the cycle. A wave's seats are its own (not escort) leader groups but a kept one (the bear), in
+// their order, which forestGroups and the escorts keep. Cached by the wave table.
+const SEATS=new WeakMap();
+export function seatsOf(waves,stages) {
+  let row=SEATS.get(waves);
+  if (row?.stages!==stages) {
+    const species=[], first=[];
+    for (const wave of waves.slice(0,stages).flat()) {
+      first.push(species.length);
+      for (const g of wave.groups) if (!g.escort && isSeat(g.enemy)) species.push(g.enemy);
+    }
+    SEATS.set(waves,row={stages,species,first});
+  }
+  return row;
+}
 function randomSpec(c,k) {
   // Previewing a future wave never advances the gameplay RNG.
   const stream={rng:(c.s.run.seed ^ Math.imul(k,0x9e3779b1))>>>0};
@@ -357,8 +377,9 @@ export function scheduledGroups(c,authored,local,mod,lane,plan) {
     const gap=groupInterval(c,g);
     const startAt=staggered && ENEMIES[g.enemy].boss ? g.delay : g.delay*tempo;
     const plated=platedCount(g,count);
+    // 3.6.0: a winter leader in an endless seat carries the seat's species (data/endless-leaders.js), for its bounty.
     for (let i=0;i<count;i++) schedule.push({enemy:g.enemy,path:g.path,elite:!!g.elite,at:startAt+i*gap,
-      origin:'scheduled',hpScale:g.hpScale,armor:g.armor,pace:g.pace,plated:isPlated(i,count,plated),g:gi,j:i});
+      origin:'scheduled',hpScale:g.hpScale,armor:g.armor,pace:g.pace,plated:isPlated(i,count,plated),g:gi,j:i,...(g.seat && {seat:g.seat})});
   });
   // Champions follow the saved plan (chosen after count expansion at preview), so retries match. v3.1.8: a late wave's crowns may wear an
   // affix or the 현상수배 ring (derived from the seed and the plan, surprise.js); the slot carries them only when set.
@@ -529,7 +550,7 @@ export function spawner(c) {
       while (mouth.next<mouth.slots.length && !occupied.has(path) && s.enemies.length<escortLimit) {
         const g=mouth.slots[mouth.next];
         if (g.at>elapsed+1e-9) break;
-        spawn(c,g.enemy,path,row.globalIndex,g.elite,0,0,g.origin,null,g.hpScale,g.plated,g.armor,g.pace,false,g.affix,g.wanted);
+        spawn(c,g.enemy,path,row.globalIndex,g.elite,0,0,g.origin,null,g.hpScale,g.plated,g.armor,g.pace,false,g.affix,g.wanted,g.seat);
         mouth.next++; row.cursor++; row.pendingSpawns--;
         if (c.mouthIds.has(path)) occupied.add(path);
         if (mouth.runner) { c.runnerRelease.set(path,c.burrowTick+g.spacing); break; }

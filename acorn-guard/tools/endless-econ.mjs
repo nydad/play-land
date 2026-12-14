@@ -18,7 +18,7 @@
 //   call wave 1 with nothing built. Its callWave commands are dropped and the waves come on their own timers (--calls=1 keeps them).
 // - A greedy spender buys through the sim's own pad command (real prices, real star spins) every 0.1 s: the garrison seats, lowest
 //   level+stars first, a Lv5 fountain or trap counted 4 deeper so damage stars come first.
-// - The real barn is held full and a bear about to reach it is walked 40 m back (a leaking bear ends the run outright). A virtual 100-HP barn
+// - The real barn is held full and a bear about to reach it is walked 40 m back (a leaking bear ended the run outright; 3.6.0's bites ENDLESS_PAY.bearBite). A virtual 100-HP barn
 //   arms after 3 waves in a row with no leak (from wave 10), takes every later leak's bite and heals per leader kill: vEnd is the first wave it
 //   would have fallen (null: the board held).
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -53,7 +53,8 @@ async function load() {
     for (const g of groups) {
       const n=groupCount(c,g,null,c.s.chapter,null), into=TRANSFORMS[g.enemy];
       hp+=enemyHp(c,g.enemy,g.path,index,g.elite,null,g.hpScale)*platedWeight(g,n);
-      bounty+=n*baseBounty(c,g.enemy,index,g.elite,1,tierOf(g.enemy,c.s.chapter));
+      // 3.6.0: a winter leader in a replayed leader's seat pays the seat's bounty (economy.deaths' m.seat).
+      bounty+=n*baseBounty(c,g.seat ?? g.enemy,index,g.elite,1,tierOf(g.enemy,c.s.chapter));
       heads+=n;
       if (into) {
         const kids=n*ENEMIES[g.enemy].ability.children;

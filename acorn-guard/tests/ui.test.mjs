@@ -30,7 +30,7 @@ import { WAVES } from '../src/data/waves.js';
 import { group, terminalForest } from '../src/sim/_fixtures/forest.js';
 import { briefCounter, chapterBrief, siteLine, rulesSeen } from '../src/ui/briefing.js';
 import { towerWarning, makeBossHud, phaseLines, LEADER_HEAT, LEADER_BEAT_TIME, leaderHp, fineFill, LEADER_BAR_STEPS } from '../src/ui/boss-hud.js';
-import { feverFill, feverNotice, makeLuckHud, makeSlot, makeBuffChips, slotArt, slotBadge, slotCaption, slotDetail, prizeLine, chipTip, STOPS, HOLD } from '../src/ui/luck.js';
+import { feverFill, feverNotice, makeLuckHud, makeSlot, makeBuffChips, slotArt, slotBadge, slotCaption, slotDetail, prizeLine, chipTip, STOPS, HOLD, SHOW, CAPPED_LINE } from '../src/ui/luck.js';
 import { perkCopy } from '../src/ui/perk-effects.js';
 import { makeScreens, stageProgress, endlessRows } from '../src/ui/screens.js';
 import { makeRecordWatch, storedBest, marksOf, markShare, huntBonus, markNotice, markChip, milestoneNotice, nextMilestone, MILESTONE_EVERY, RECORD_NOTICE, MARK_NOTICE, MILESTONE_NOTICE } from '../src/ui/endless.js';
@@ -851,11 +851,12 @@ test('a first resistance explanation survives a boss banner and stage change',()
 const roll=(id,result,tier='normal',prizes=null,reel=['acorns','dmg','rate','range','cheap','fever','jackpot'])=>({type:'crateRoll',id,result,tier,reel,
   prizes:prizes ?? [{kind:result,amount:result==='dmg' ? 0.1 : 1}]});
 const shown=(slotNode,i)=>slotNode.children[1].children[i].children[0].children[1].children[0]?.innerHTML;
-function slotRig(t,{reduced=false,covered=()=>false,totals=()=>({dmg:0.15})}={}) {
+function slotRig(t,{reduced=false,covered=()=>false,totals=()=>({dmg:0.15}),compact=false,stops=false}={}) {
   setupDom(t);
-  const log=[], mq={matches:reduced};
-  const slot=makeSlot({reduced:mq,covered:()=>covered(),totals,onSpin:()=>log.push('spin'),onLand:r=>log.push('land:'+r.id)});
-  return {slot,log,mq,node:slot.node};
+  const log=[], mq={matches:reduced}, phone={matches:compact};
+  const slot=makeSlot({reduced:mq,covered:()=>covered(),totals,compact:phone,onSpin:()=>log.push('spin'),onLand:r=>log.push('land:'+r.id),
+    onStop:stops ? (i,r)=>log.push('stop'+i+':'+r.id) : undefined});
+  return {slot,log,mq,phone,node:slot.node};
 }
 const spin=(slot,seconds,step=1/60)=>{ for (let t=0;t<seconds-1e-9;t+=step) slot.sync(step); };
 
@@ -965,6 +966,162 @@ test('the slot never joins the notice queue: a crate roll goes straight to its o
   assert.match(source,/const covered=\(\)=>game\.inert \|\| game\.hidden \|\| document\.hidden/);
   assert.match(source,/makeSlot\(\{reduced,covered,/);
   assert.match(source,/makeStarReels\(\{reduced,covered,/);
+});
+
+// ---- 3.6.0 진짜 보급 슬롯 (owner: "게임도 더 재밌게 해봐 재밌게"): quicker reels, the phone's compact card, the sevens' locks and the 777 show ----
+const lockedReels=node=>node.children[1].children.map(reel=>reel.classList.contains('lock'));
+test('3.6.0 the slot spins quicker and only a real big prize or 777 slows its third reel; a 777\'s sevens lock one by one',t=>{
+  assert.deepEqual(STOPS,{normal:[0.45,0.75,1.05],big:[0.45,0.75,1.7],jackpot:[0.45,0.75,2.6]});
+  assert.deepEqual(HOLD,{normal:1.15,big:1.6,jackpot:2.0});
+  // No fake near-miss: every tier stops its first two reels at the same moments; only a real big prize or 777 holds the third longer.
+  for (const tier of ['big','jackpot']) assert.deepEqual(STOPS[tier].slice(0,2),STOPS.normal.slice(0,2));
+  assert.ok(STOPS.normal[2]<STOPS.big[2] && STOPS.big[2]<STOPS.jackpot[2]);
+  // Each reel's stop is told in order (the click); an ordinary roll never locks a reel.
+  const plain=slotRig(t,{stops:true});
+  plain.slot.push(roll(4,'rate','big',[{kind:'rate',amount:0.1}]));
+  spin(plain.slot,STOPS.big[2]+0.05);
+  assert.deepEqual(plain.log,['spin','stop0:4','stop1:4','stop2:4','land:4']);
+  assert.deepEqual(lockedReels(plain.node),[false,false,false]);
+  // A 777: the first seven locks at the first stop, the second at the second, the third as it lands.
+  const {slot,log,node}=slotRig(t,{stops:true});
+  slot.push(roll(5,'jackpot','jackpot',[{kind:'fever',amount:6},{kind:'acorns',amount:900}]));
+  spin(slot,STOPS.jackpot[0]+0.03);
+  assert.deepEqual(lockedReels(node),[true,false,false]);
+  spin(slot,STOPS.jackpot[1]-STOPS.jackpot[0]);
+  assert.deepEqual(lockedReels(node),[true,true,false]); assert.ok(!node.classList.contains('landed'));
+  spin(slot,STOPS.jackpot[2]-STOPS.jackpot[1]);
+  assert.deepEqual(lockedReels(node),[true,true,true]); assert.ok(node.classList.contains('landed') && node.classList.contains('jackpot'));
+  assert.deepEqual(log,['spin','stop0:5','stop1:5','stop2:5','land:5']);
+  // The next roll starts with every reel unlocked.
+  spin(slot,HOLD.jackpot+0.1); slot.push(roll(6,'acorns'));
+  assert.deepEqual(lockedReels(node),[false,false,false]);
+});
+
+test('3.6.0 on a phone held upright the slot is the compact card (reels and one line, no detail); reduced motion still lands at once',t=>{
+  const phone=slotRig(t,{compact:true});
+  phone.slot.push(roll(1,'dmg'));
+  assert.ok(phone.node.classList.contains('compact'));
+  assert.equal(phone.node.getAttribute('role'),'status'); assert.equal(phone.node.getAttribute('aria-atomic'),'true');
+  const desk=slotRig(t);
+  desk.slot.push(roll(1,'dmg'));
+  assert.ok(!desk.node.classList.contains('compact'));
+  // Reduced motion: no spin and no reel clicks, the result at once (a 777's sevens locked), still compact on a phone.
+  const calm=slotRig(t,{reduced:true,compact:true,stops:true});
+  calm.slot.push(roll(2,'jackpot','jackpot',[{kind:'fever',amount:6},{kind:'acorns',amount:900}]));
+  assert.deepEqual(calm.log,['land:2']);
+  assert.ok(calm.node.classList.contains('landed') && calm.node.classList.contains('compact'));
+  assert.deepEqual(lockedReels(calm.node),[true,true,true]);
+  // The wiring: the upright phone's media query (max-width 600 px) is the one the HUD's phone layout uses; the card's rules (style.css).
+  const index=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8'), css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  assert.match(index,/const upright=matchMedia\('\(max-width: 600px\) and \(min-height: 501px\), \(max-width: 600px\) and \(orientation: portrait\)'\)/);
+  assert.match(index,/makeSlot\(\{reduced,covered,compact:upright,/);
+  assert.match(css,/\.ag-slot\.compact \.ag-slot-reel \{font-size:56px;/);
+  assert.match(css,/\.ag-slot\.compact \.ag-slot-detail \{display:none;\}/);
+  assert.match(css,/\.ag-slot\.compact \.ag-slot-caption, \.ag-slot\.compact\.jackpot \.ag-slot-caption \{[^}]*font-size:15px; line-height:16px; white-space:nowrap;/);
+  assert.match(css,/\.ag-slot\.compact \.ag-slot-badge, \.ag-slot\.compact\.jackpot \.ag-slot-badge \{[^}]*font-size:15px; line-height:16px;/);
+  // Its height budget: borders 2+2, padding 1+2, the 56 px reels, a 2 px gap and the 16 px line with the badge's 1 px borders: 83 px (at most 84).
+  assert.ok(2+2+1+2+56+2+16+2<=84);
+  assert.match(css,/\.ag-slot\.compact \{top:calc\(var\(--safe-t\) \+ 140px\); width:max-content; max-width:calc\(100% - 16px\); padding:1px 8px 2px; gap:2px 6px;/);
+});
+
+test('3.6.0 the 777 show runs on the jackpot tier only: the badge stands, pooled coins fall, and the flash setting off keeps the edge dark',t=>{
+  const coinsShown=show=>show.children.filter(n=>n.classList.contains('ag-slot-coin') && !n.hidden).length;
+  const parts=[{kind:'fever',amount:6},{kind:'acorns',amount:900}];
+  const desk=slotRig(t);
+  assert.equal(desk.slot.show.hidden,true);
+  assert.equal(desk.slot.show.children.filter(n=>n.classList.contains('ag-slot-coin')).length,SHOW.coins.desktop);
+  assert.equal(desk.slot.show.querySelector('.ag-slot-777').textContent,slotBadge('jackpot'));
+  // A big prize and an ordinary one: no show.
+  desk.slot.push(roll(1,'dmg','big')); spin(desk.slot,STOPS.big[2]+0.05);
+  assert.ok(desk.node.classList.contains('landed')); assert.equal(desk.slot.show.hidden,true);
+  spin(desk.slot,HOLD.big+0.1);
+  desk.slot.push(roll(2,'jackpot','jackpot',parts)); spin(desk.slot,STOPS.jackpot[2]-0.05);
+  assert.equal(desk.slot.show.hidden,true,'not before the 777 lands');
+  spin(desk.slot,0.1);
+  assert.equal(desk.slot.show.hidden,false); assert.equal(coinsShown(desk.slot.show),SHOW.coins.desktop);
+  spin(desk.slot,Math.max(SHOW.badge,SHOW.fall)+0.05);
+  assert.equal(desk.slot.show.hidden,true); assert.equal(coinsShown(desk.slot.show),0);
+  // A phone drops fewer coins, the lean look (a 30 Hz phone) fewer still, reduced motion none (the badge still stands).
+  const phone=slotRig(t,{compact:true});
+  phone.slot.push(roll(3,'jackpot','jackpot',parts)); spin(phone.slot,STOPS.jackpot[2]+0.05);
+  assert.equal(coinsShown(phone.slot.show),SHOW.coins.phone);
+  const lean=slotRig(t,{compact:true});
+  globalThis.document.documentElement={classList:{contains:name=>name==='ag-lean'}};
+  lean.slot.push(roll(4,'jackpot','jackpot',parts)); spin(lean.slot,STOPS.jackpot[2]+0.05);
+  assert.equal(coinsShown(lean.slot.show),SHOW.coins.lean);
+  const calm=slotRig(t,{reduced:true});
+  calm.slot.push(roll(5,'jackpot','jackpot',parts));
+  assert.equal(calm.slot.show.hidden,false); assert.equal(coinsShown(calm.slot.show),0);
+  // A card or a menu over the field ends the show at once; so does a run change.
+  let cover=false;
+  const held=slotRig(t,{covered:()=>cover});
+  held.slot.push(roll(6,'jackpot','jackpot',parts)); spin(held.slot,STOPS.jackpot[2]+0.05);
+  assert.equal(held.slot.show.hidden,false);
+  cover=true; held.slot.sync(1/60);
+  assert.equal(held.slot.show.hidden,true); assert.equal(coinsShown(held.slot.show),0);
+  // The gold edge: SHOW.edge for the 777, faint with reduced motion, none with the flash setting off.
+  assert.deepEqual(SHOW,{edge:0.6,fall:1.4,badge:1.6,coins:{desktop:24,phone:14,lean:8}});
+  const flashes=reduced=>{
+    const root=new Element('div'), gauge=child(root,'div','ag-fever'), edge=child(root,'div','ag-gold-edge'), seen=[];
+    child(gauge,'i'); child(gauge,'b'); child(gauge,'small');
+    edge.animate=frames=>{ seen.push(frames[0].opacity); return {cancel() {}}; };
+    return {hud:makeLuckHud(root,{matches:reduced}),root,seen};
+  };
+  const bright=flashes(false); bright.hud.jackpot(SHOW.edge); assert.deepEqual(bright.seen,[0.6]);
+  const faint=flashes(true); faint.hud.jackpot(SHOW.edge); assert.deepEqual(faint.seen,[0.28]);
+  const dark=flashes(false); dark.root.classList.add('ag-no-flash'); dark.hud.jackpot(SHOW.edge); assert.deepEqual(dark.seen,[]);
+  // The wiring: a 777 flashes the edge at SHOW.edge (with reduced motion too: jackpot() keeps it faint) and plays its own fanfare; a big prize
+  // keeps 3.0.9's flash; each reel's stop clicks.
+  const index=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
+  assert.match(index,/onCrateResult\?\.\(roll\.tier==='jackpot' \? 'slotJackpot' :/);
+  assert.match(index,/if \(roll\.tier==='jackpot'\) \{luck\.jackpot\(SHOW\.edge\);haptic\(60\);\}/);
+  assert.match(index,/onStop:\(\)=>onCrateResult\?\.\('reelStop'\)/);
+  assert.match(index,/game\.append\(starReels\.node,starReels\.mark,slot\.show,slot\.node\)/);
+  const audio=readFileSync(new URL('../src/audio/index.js',import.meta.url),'utf8');
+  assert.match(audio,/'starJackpot', 'reelStop', 'slotJackpot'\]\.map/);
+});
+
+test('3.6.0 a 777 that found buffs at their caps says it paid them as acorns',()=>{
+  const parts=[{kind:'cheap',amount:3},{kind:'fever',amount:6},{kind:'acorns',amount:1050}];
+  const capped=roll(5,'jackpot','jackpot',parts);
+  capped.capped=3;
+  assert.equal(CAPPED_LINE,'버프가 가득해서 도토리로 드려요');
+  assert.equal(slotDetail(capped),CAPPED_LINE+' · 강화 20% 할인 ×3 · 피버 6초 · 도토리 1,050개');
+  assert.equal(slotCaption(capped),'모두 강해져요!');
+  const full=roll(6,'jackpot','jackpot',[{kind:'fever',amount:6},{kind:'acorns',amount:1200}]);
+  full.capped=4;
+  assert.equal(slotCaption(full),'도토리 비가 쏟아져요!');
+  assert.equal(slotDetail(full),CAPPED_LINE+' · 피버 6초 · 도토리 1,200개');
+  // Without `capped` (3.6.0's slot, stages 1-2 and endless waves 1-24) the lines are as they were.
+  assert.equal(slotCaption(roll(7,'jackpot','jackpot',parts)),'모두 강해져요!');
+  assert.ok(!slotDetail(roll(7,'jackpot','jackpot',parts)).includes(CAPPED_LINE));
+  for (const text of [CAPPED_LINE,'도토리 비가 쏟아져요!']) assert.ok(!/[?]/.test(text) && text.length<=26,text);
+});
+
+test('3.6.0 an opened crate takes back its waiting 보급 notice: the strip never says "24초 안에" about a crate already open',()=>{
+  const index=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
+  assert.match(index,/const crateNotice=n=>n\.id==='crate';/);
+  assert.match(index,/case 'crateRoll':slot\.push\(e\);notices\.drop\(crateNotice\);break;/);
+  assert.match(index,/case 'crateDrop':enqueue\('보급이 떨어졌어요!','반짝이는 빛기둥으로 달려가요 · '\+Math\.round\(e\.ttl \?\? K\.CRATE\.ttl\)\+'초 안에','crate','jackpot'/);
+  // Through the strip: a boss line shows, the crate's line waits behind it; the crate is opened and its line is gone, the other waiting line stays.
+  const shown=[];
+  const q=makeNoticeQueue({allowed:()=>true,show:n=>shown.push(n.title),hide() {},now:()=>0,schedule:()=>0,cancel() {}});
+  q.enqueue('두더지 왕이 왔어요!','','moleking','boss');
+  q.update();
+  q.enqueue('보급이 떨어졌어요!','반짝이는 빛기둥으로 달려가요 · 24초 안에','crate','jackpot',{duration:2600,ttl:7000});
+  q.enqueue('웨이브 3 시작!','','barn');
+  q.drop(n=>n.id==='crate');
+  assert.deepEqual(q.waiting.map(n=>n.title),['웨이브 3 시작!']);
+  assert.equal(q.current.title,'두더지 왕이 왔어요!');
+  // A crate line already on the strip ends at once, and the next one shows.
+  const strip=makeNoticeQueue({allowed:()=>true,show:n=>shown.push(n.title),hide() {},now:()=>0,schedule:()=>0,cancel() {}});
+  strip.enqueue('보급이 떨어졌어요!','반짝이는 빛기둥으로 달려가요 · 24초 안에','crate','jackpot',{duration:2600,ttl:7000});
+  strip.update();
+  strip.enqueue('웨이브 3 시작!','','barn');
+  assert.equal(strip.current.title,'보급이 떨어졌어요!');
+  strip.drop(n=>n.id==='crate');
+  assert.equal(strip.current.title,'웨이브 3 시작!');
+  assert.deepEqual(strip.waiting,[]);
 });
 
 // 3.2.0 round 2: a count of health or damage of 10,000 or more reads in Korean units (data/units.js). One pure formatter, its boundaries, and the places it is used.

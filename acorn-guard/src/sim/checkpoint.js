@@ -371,6 +371,9 @@ export function readSave(c,save) {
         ids.add(key);
       }
     }
+    // 3.6.0 진짜 보급 슬롯 (sim/luck.js rollSlot): the crates left before the run's first 777 is given; made at the first crate opened under the
+    // new table, so an older save has none.
+    need(r.slotPity===undefined || (whole(r.slotPity.jackpotIn) && r.slotPity.jackpotIn<=SLOT.firstJackpotBy));
     need(r.starSequence===undefined || (Number.isSafeInteger(r.starSequence) && r.starSequence>=0));
     if (r.starReceipts!==undefined) {
       need(Array.isArray(r.starReceipts));

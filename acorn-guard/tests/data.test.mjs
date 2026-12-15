@@ -16,7 +16,7 @@ import { ENEMY_INTRO, TIPS } from '../src/data/text.js';
 import { ENEMY_COUNTERS, LEADER_RULES, STAR_RESULT, TOWER_BOOK, starLine, wardWords, groundWords } from '../src/data/text.js';
 import { SYNERGIES } from '../src/data/synergies.js';
 import { ABILITIES } from '../src/data/abilities.js';
-import { GROUNDED, PERK_RULE, WARD } from '../src/data/constants.js';
+import { GROUNDED, PERK_RULE, WARD, SLOT } from '../src/data/constants.js';
 import { checkPerks, checkText } from '../tools/validate-data.mjs';
 import { ownedEffects } from '../src/sim/perks.js';
 import { transformCue } from '../src/view/transform-cue.js';
@@ -514,6 +514,23 @@ test('the stage digest binds the tuning, the waves and the opening board, and th
   assert.notEqual(stageDigest(9,1,late,WAVES,TUNING,bitten({leader:{...LATE.bite.leader,boar:1}})),hash);
   // the bite never touches a stage before the late ones, whose recorded snapshots stay valid when it is retuned
   assert.equal(stageDigest(2,1,early,WAVES,TUNING,bitten({animal:LATE.bite.animal+1})),stageDigest(2,1,early,WAVES,TUNING));
+});
+
+// 3.6.0 진짜 보급 슬롯: the new slot table plays from stage SLOT.storyFrom (sim/luck.js slotRule), so a stage before it binds the slot as 3.6.0 had it
+// (tiers 70/25/5, none of the new keys) and keeps its recorded digest (tools/stage-snapshots.json); from SLOT.storyFrom on the digest binds the new one.
+test('the stage digest binds 3.6.0\'s slot before the new table\'s stage and the new slot from it',()=>{
+  assert.equal(SLOT.storyFrom,3);
+  for (const stage of [1,2]) for (const seed of [1,2]) {
+    const recorded=measurements.find(r=>r.stage===stage && r.seed===seed);
+    const opening=practiceSim(stage,{seed,skill:'normal',holdIntro:true,manualUpgrade:true,nearTowers:true,data:{WAVES,TUNING,jackpots:true}}).save();
+    assert.equal(stageDigest(stage,seed,opening,WAVES,TUNING),recorded.inputHash,'stage '+stage+' seed '+seed+' keeps its recorded inputs');
+  }
+  // A stage from SLOT.storyFrom on reads the new table: the bound rules are the module's own (any change to SLOT moves its digest).
+  const source=readFileSync(new URL('../tools/stage-digest.mjs',import.meta.url),'utf8');
+  assert.match(source,/const \{ legacyTiers, firstJackpotBy, cappedPurse, storyFrom, endlessFrom, \.\.\.slotBefore \} = rules\.SLOT;/);
+  assert.match(source,/const RULES_BEFORE_SLOT=\{\.\.\.rules,SLOT:\{\.\.\.slotBefore,tiers:legacyTiers\}\};/);
+  assert.match(source,/const rulesAt=stage=>stage>=storyFrom \? rules : RULES_BEFORE_SLOT;/);
+  assert.match(source,/rules:rulesAt\(stage\)/);
 });
 
 test('the pincer lesson names the actual crow and ant roads',()=>{

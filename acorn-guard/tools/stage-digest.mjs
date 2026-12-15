@@ -17,6 +17,12 @@ const OMENS_BEFORE_TILT=Object.fromEntries(Object.entries(OMENS).filter(([id])=>
 // 3.3.0 손님: the visitors are in the catalog from the stage they debut in and nothing reads them before stage VISITORS.first, so a stage binds the
 // catalog without the species that have not debuted yet and the visitors' table only from stage 6 on: the recorded digests of stages 1-5 stay as they were.
 const catalogAt=stage=>Object.fromEntries(Object.entries(ENEMIES).filter(([id])=>!VISITORS.species[id] || VISITORS.species[id].from<=stage));
+// 3.6.0 진짜 보급 슬롯: the new slot table, its pity and the capped purse play from stage SLOT.storyFrom on (sim/luck.js slotRule); the stages before
+// it open their crates on 3.6.0's table, so they bind the slot as it was (SLOT.tiers then held legacyTiers' weights, and the new keys did not exist)
+// and their recorded digests stay as they were.
+const { legacyTiers, firstJackpotBy, cappedPurse, storyFrom, endlessFrom, ...slotBefore } = rules.SLOT;
+const RULES_BEFORE_SLOT={...rules,SLOT:{...slotBefore,tiers:legacyTiers}};
+const rulesAt=stage=>stage>=storyFrom ? rules : RULES_BEFORE_SLOT;
 // Only what changes play is bound: stage copy (intro, clear, tour, act title) and the forest props are presentation.
 const play=({intro,clear,name,tour,act,actTitle,...rest})=>rest;
 // A stage's inputs are the stages up to it (never the later ones), and at least the eight authored stages: adding the late
@@ -32,7 +38,7 @@ export function tuningUpTo(tuning,count) {
 export function stageDigest(stage,seed,save,waves,tuning,lateData=LATE) {
   const bound=Math.max(stage,AUTHORED_STAGES), lateStage=isLate(stage);
   const inputs={stage,seed,waves:waves.slice(0,bound).map(stageWaves=>stageWaves.map(({tip,...wave})=>wave)),tuning:tuningUpTo(tuning,bound),
-    chapter:play(CHAPTERS[stage-1]),map:{...MAP,decor:undefined},burrows:BURROW_GROWTH,enemies:catalogAt(stage),towers:TOWERS,rules,perks:PERKS,
+    chapter:play(CHAPTERS[stage-1]),map:{...MAP,decor:undefined},burrows:BURROW_GROWTH,enemies:catalogAt(stage),towers:TOWERS,rules:rulesAt(stage),perks:PERKS,
     // 3.2: the colour tiers and armour plates (3.1.6), the awakening table (3.1.5) and the surprises (3.1.8) change play too.
     // 3.2.0 눈보라: the four new omens, the twist table and the breather are bound for the late stages only (nothing in stages 1-8 reads them), so
     // the recorded snapshots of stages 1-8 stay as they were.

@@ -118,10 +118,11 @@ test('rain needs a future drop and a purse earned by the saved wave', () => {
   const save = practiceSim(4, { seed: 7 }).save(), cp = save.checkpoints.wave;
   const period = Math.round(CRATE.rainInterval / DT);
   // 3.0.9: purses follow the wave number and the stage's coin scale; a saved rain may hold up to the big purse.
+  // 3.6.0: up to a 777's with all four buffs at their caps (two purses and half a purse for each: sim/economy.js openCrate).
   // A chapter opening also admits a rain still falling from the previous chapter's last wave.
   assert.equal(cp.wave.latestIndex, -1);
   const purseIn = ch => Math.max(1, Math.round(CRATE.purse * Math.max(1, cp.wave.latest) * TUNING.coinMul[ch - 1])) *
-    Math.max(CRATE.bigMul, SLOT.jackpotPurse);
+    Math.max(CRATE.bigMul, SLOT.jackpotPurse + 4 * SLOT.cappedPurse);
   const purse = Math.max(purseIn(cp.chapter), purseIn(cp.chapter - 1));
   for (const rain of [{ ticks: 1, remaining: 100 }, { ticks: period - 1, remaining: 1 },
     { ticks: period, remaining: purse + 1 }]) {
@@ -1180,6 +1181,34 @@ test('a mid-wave roulette flushes the run pity counters through app storage',asy
   assert.deepEqual(store.read().state.run.starReceipts,[]);
   assert.deepEqual(restored.state.run.starPity,s.run.starPity);
   assert.equal(restored.checkpoints.wave.tick,wave.tick);
+});
+
+// 3.6.0 진짜 보급 슬롯 (sim/luck.js rollSlot): the crates left before the run's first 777 is given, in the run record. A 3.6.0 save has none and
+// makes it at its next crate opened under the new table; a count past SLOT.firstJackpotBy, a negative or a fraction is a bad save.
+test('the slot pity rides the run record: it round-trips, a save without it loads, and a bad count is refused', () => {
+  const plain = envelope(3);
+  assert.equal(plain.run.slotPity, undefined);
+  assert.equal(createSim({ save: JSON.parse(JSON.stringify(plain)) }).state.run.slotPity, undefined);
+  for (let jackpotIn = 0; jackpotIn <= SLOT.firstJackpotBy; jackpotIn++) {
+    const save = JSON.parse(JSON.stringify(plain));
+    save.run.slotPity = { jackpotIn };
+    const sim = createSim({ save });
+    assert.deepEqual(sim.state.run.slotPity, { jackpotIn });
+    assert.deepEqual(createSim({ save: JSON.parse(JSON.stringify(sim.save())) }).state.run.slotPity, { jackpotIn });
+  }
+  for (const pity of [{ jackpotIn: 7 }, { jackpotIn: -1 }, { jackpotIn: SLOT.firstJackpotBy + 1 }, { jackpotIn: 1.5 }, { jackpotIn: '1' }, {}, null]) {
+    const save = JSON.parse(JSON.stringify(plain));
+    save.run.slotPity = pity;
+    assert.throws(() => createSim({ save }), /badSave/, JSON.stringify(pity));
+  }
+  // A stage-3 board opens its crates under the new table: the pity is made, counts down, and the save carries it.
+  const sim = practiceSim(3, { seed: 7, manualUpgrade: true }), h = sim.state.hero;
+  assert.equal(sim.state.run.slotPity, undefined);
+  sim.state.crates.push({ id: 9001, x: h.x, z: h.z, y: 0, landed: true, ttl: 10 });
+  sim.step(DT);
+  const roll = sim.drainEvents().find(e => e.type === 'crateRoll');
+  assert.deepEqual(sim.state.run.slotPity, { jackpotIn: roll.tier === 'jackpot' ? 0 : SLOT.firstJackpotBy - 1 });
+  assert.deepEqual(createSim({ save: JSON.parse(JSON.stringify(sim.save())), manualUpgrade: true }).state.run.slotPity, sim.state.run.slotPity);
 });
 
 test('legacy five-stage records and links survive the longer campaign', t => {

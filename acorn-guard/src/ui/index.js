@@ -11,7 +11,7 @@ import {art,el,label,flag,visible,number,bar,pressFeedback} from './dom.js';
 import {makeInput} from './input.js';
 import {makeBossHud,stunBoss,stunLine,LEADER_ROWS} from './boss-hud.js';
 import {DisableBook} from '../view/disable-looks.js';
-import {makeLuckHud, makeSlot, makeBuffChips, feverFill, feverNotice, modifiers} from './luck.js';
+import {makeLuckHud, makeSlot, makeBuffChips, feverFill, feverNotice, modifiers, SHOW} from './luck.js';
 import {makeStarReels} from './stars.js';
 import {makeClock} from './clock.js';
 import {feverCues,jackpotFundsPurchase} from '../view/reward-cues.js';
@@ -193,11 +193,14 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const luck=makeLuckHud(root,reduced);
   // 3.0.9 supply slot machine: its own queue on the field, so no notice, boss banner or card ever cuts or drops one (luck.js).
   const covered=()=>game.inert || game.hidden || document.hidden || ['lost','victory'].includes(state()?.phase);
-  const slot=makeSlot({reduced,covered,
-    totals:()=>state()?.buffs,onSpin:()=>onCrateResult?.('starSpin'),
+  // 3.6.0 진짜 보급 슬롯: on a phone held upright it is the compact card (style.css .ag-slot.compact); each reel's stop clicks (reelStop); a 777
+  // plays its show (luck.js SHOW: its fanfare, the gold edge at SHOW.edge, faint with reduced motion and none with the flash setting off).
+  const slot=makeSlot({reduced,covered,compact:upright,
+    totals:()=>state()?.buffs,onSpin:()=>onCrateResult?.('starSpin'),onStop:()=>onCrateResult?.('reelStop'),
     onLand:roll=>{
-      onCrateResult?.(roll.tier==='jackpot' ? 'starJackpot' : roll.tier==='big' ? 'rain' : roll.result==='ult' ? 'ult' : roll.result==='fever' ? 'fever' : roll.result==='acorns' ? 'shower' : 'xp');
-      if (roll.tier!=='normal' && !reduced.matches) {luck.jackpot();haptic(roll.tier==='jackpot' ? 60 : 36);} else haptic(20);
+      onCrateResult?.(roll.tier==='jackpot' ? 'slotJackpot' : roll.tier==='big' ? 'rain' : roll.result==='ult' ? 'ult' : roll.result==='fever' ? 'fever' : roll.result==='acorns' ? 'shower' : 'xp');
+      if (roll.tier==='jackpot') {luck.jackpot(SHOW.edge);haptic(60);}
+      else if (roll.tier==='big' && !reduced.matches) {luck.jackpot();haptic(36);} else haptic(20);
     }});
   const starReels=makeStarReels({reduced,covered,
     project:worldToScreen,onSpin:()=>onCrateResult?.('starSpin'),
@@ -206,7 +209,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       onCrateResult?.(e.jackpot ? 'starJackpot' : 'starUp');
       if (e.jackpot && !reduced.matches) {luck.jackpot();haptic(48);}
     }});
-  game.append(starReels.node,starReels.mark,slot.node);
+  game.append(starReels.node,starReels.mark,slot.show,slot.node);
   // The HUD states style.css reads are classes set here, once per update. They replace :has() rules whose argument named
   // [hidden]: the browser re-tests such a subject on every hidden flip anywhere in the HUD, and at stage 20 that restyled
   // the whole HUD (about 250 elements) roughly a hundred times in ten seconds, a seventh of the phone's main thread.
@@ -430,6 +433,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   // 3.4.0 review: the hold's toast ('남은 동물을 모두 돌려보내면 숲이 바뀌어요') often waits behind the boss bar; once the hold is over (the forest
   // has changed, or a retry left it) it is stale, so it never plays after the change it asks for.
   const holdToast=n=>n.id==='forest' && n.kind==='toast';
+  const crateNotice=n=>n.id==='crate';
   const notices=makeNoticeQueue({allowed:noticeAllowed,
     stale:n=>(n.kind==='fever' && !state()?.fever.t) || (holdToast(n) && !forestHolding(state(),getSim())),
     hide() {visible(eventBox,false);relate();},
@@ -636,7 +640,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
           enqueue('대박! +'+number(e.amount),'',e.tier==='toad'?'toad':'gold','jackpot');
         }
         break;
-      case 'crateRoll':slot.push(e);break;
+      // 3.6.0: the crate is open, so its '보급이 떨어졌어요 … 초 안에' line (if it still waits for the strip) is stale.
+      case 'crateRoll':slot.push(e);notices.drop(crateNotice);break;
       case 'fever':
         if(e.on) luck.startFever(e.dur);
         if(feverStarts.has(e)) {

@@ -40,7 +40,8 @@ const LIMITS = {
 const DIG_BEAT = 0.6, DIG_VOICES = 2;
 const DEFAULT_LIMIT = [2, 0.12];
 // What the slot machine and the star roulette tell the UI to sound (main.js onCrateResult).
-const REWARDS = ['shower', 'ult', 'fever', 'xp', 'rain', 'starSpin', 'starUp', 'starJackpot'].map(name => 'reward-' + name);
+// 3.6.0 진짜 보급 슬롯: a reel's stop (reelStop) and the slot's 777 (slotJackpot, which takes the star jackpot's lane).
+const REWARDS = ['shower', 'ult', 'fever', 'xp', 'rain', 'starSpin', 'starUp', 'starJackpot', 'reelStop', 'slotJackpot'].map(name => 'reward-' + name);
 const MELODIC = new Set([
   'gold', 'coin', 'pay', 'upgrade', 'sell', 'level', 'pick', 'ready', 'toad',
   'horn', 'rally', 'waveClear', 'call', 'alarm', 'bossDefeat', 'sting', 'chapterClear', 'victory', 'lost', 'chapter', 'combo',
@@ -209,7 +210,7 @@ export function createAudio() {
     gate.boost = synth.effect(dx, volume, priority, MELODIC.has(name), s => effects[name](s, arg));
   }
   function ui(name) {
-    if (UI.has(name) && live() && sound) play(name, null, name==='reward-starJackpot' ? 9 : 5);
+    if (UI.has(name) && live() && sound) play(name, null, name==='reward-starJackpot' || name==='reward-slotJackpot' ? 9 : 5);
   }
   function swarmSound(name, event, priority, arg) {
     if (batchSounds[name]++ === 0) play(name, event, priority, arg);

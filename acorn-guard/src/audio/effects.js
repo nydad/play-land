@@ -64,6 +64,8 @@ function salute(s, melody, step) {
 }
 
 const PENTA = [0, 2, 4, 7, 9];
+// 3.6.0 the 777's coin cascade: down the pentatonic scale from a high D.
+const SLOT_COINS = [98, 93, 91, 88, 86, 81, 79, 74];
 // 3.4.0 짚 허수아비: the decoy's knock, lower and fuller than knock().
 function thump(s, at = 0, gain = 0.1) {
   s.tone(300, 0.1, gain, { wave: 'triangle', to: 120, at });
@@ -262,6 +264,13 @@ export const effects = {
   'reward-starJackpot': s => salute(s,[74,78,81,86,90,93],0.075),
   'reward-starSpin': s => { for (const at of [0,.05,.12,.22,.34]) knock(s,at,.037); },
   'reward-starUp': s => { for (const [i, n] of [81, 86, 90].entries()) bell(s, hz(n), i * .055, .06, .3); },
+  // 3.6.0 진짜 보급 슬롯: each reel of the slot stops with a short wooden click; a 777 lands with a three-note fanfare and a cascade of coin bells,
+  // each voice no louder than the star roulette's jackpot salute (its brass at .092, its bell at .07).
+  'reward-reelStop': s => knock(s, 0, .05),
+  'reward-slotJackpot': s => {
+    for (const [i, n] of [74, 79, 86].entries()) brass(s, n, i * .12, i === 2 ? .5 : .11, .086);
+    SLOT_COINS.forEach((n, i) => bell(s, hz(n), .3 + i * .055, .045, .22));
+  },
   feverStart: s => tune(s, [62, 69, 74, 78, 81], .065, {gain:.082}),
   feverChime: s => bell(s, hz(81), 0, .065, .18),
   auto: s => bell(s, hz(74), 0, 0.043, 0.24),

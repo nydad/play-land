@@ -681,3 +681,21 @@ test('the layout validators price leaders at LAYOUT: a live-only leader lift mov
   assert.equal(layoutLeaders(lifted).chapterHpMul,lifted.chapterHpMul);
   assert.equal(layoutLeaders(lifted).bossHpMul,LAYOUT.bossHpMul);
 });
+
+// 3.6.0 review: every derived roll hashes (seed, index, salt) through world.js mix(), so two tables sharing a salt roll the same number for the same
+// index: 겨울 황금 두꺼비's first kingToad salt was VISIT_SALT.wave's 0x6fb3, which made every king-toad wave a visitor wave too. Every salt is distinct,
+// with room for the keyed salts (SALT.affix and SALT.kind + an affix's index, SUPPLY's + a position) before the next one.
+test('3.6.0 every salt of the derived rolls is distinct, keyed ranges included', async () => {
+  const { SALT, AFFIX } = await import('../src/data/omens.js');
+  const { VISIT_SALT } = await import('../src/data/visitors.js');
+  const { ROAD_SHUFFLE } = await import('../src/data/roads.js');
+  const { FOREST } = await import('../src/data/endless-forest.js');
+  const { SUPPLY } = await import('../src/data/constants.js');
+  const keyed = new Map([[SALT.affix, AFFIX.order.length], [SALT.kind, AFFIX.order.length], [SUPPLY.saltKeystone, 8], [SUPPLY.saltShuffle, 8]]);
+  const salts = [...Object.values(SALT), ...Object.values(VISIT_SALT), ...Object.values(ROAD_SHUFFLE.salt), ...Object.values(FOREST.salt),
+    SUPPLY.saltKeystone, SUPPLY.saltShuffle, 0xb0e];
+  assert.equal(new Set(salts).size, salts.length, 'no two salts are equal');
+  for (const [base, span] of keyed) for (const other of salts)
+    if (other !== base) assert.ok(other < base || other >= base + span, `salt ${other.toString(16)} falls in the keyed range of ${base.toString(16)}`);
+  assert.equal(SALT.kingToad, 0xc4d7);
+});

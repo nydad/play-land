@@ -11,12 +11,14 @@ import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { MAP } from '../src/data/map.js';
 import { PERKS } from '../src/data/perks.js';
-import { PERK_RULE, SLOT, STAR } from '../src/data/constants.js';
+import { PERK_RULE, SLOT, STAR, TOAD } from '../src/data/constants.js';
 import { STORY_STAGES } from '../src/data/late.js';
 import { levelCost } from '../src/data/towers.js';
 import { machineState } from '../scripts/monitor.mjs';
 
 const skills = ['normal', 'good', 'lazy'];
+// 3.6.0 겨울 황금 두꺼비: the share (%) of the slick toads of stage TOAD.storyFrom on that the normal bot must catch.
+const TOAD_CATCH_MIN = 60;
 const STAGES = Array.from({ length: STORY_STAGES }, (_, i) => i + 1);
 const step = 1 / 60;
 // Phases that end a decision's six ticks early (a perk to pick, the stage over), and those that end a run of one stage.
@@ -37,7 +39,7 @@ const labels = {
   levels: '레벨업', levelGap: '레벨업 간격 중앙(초)', ults: '폭격', charge: '폭격 충전 중앙(초)',
   moving: '이동 시간(%)', metersMin: '이동 m/분', hp: '종료 곳간(%)', damaged: '피해 웨이브 수',
   fever: '피버 시작', feverSec: '피버 시간(초)', stars: '행운 별', rerolls: '다시 뽑기',
-  toads: '두꺼비 등장', toadKills: '두꺼비 처치', luckMin: '행운 순간/분', bigMin: '큰 순간/분',
+  toads: '두꺼비 등장', toadKills: '두꺼비 처치', toadCatch: '두꺼비 잡음 (잡음/나옴)', luckMin: '행운 순간/분', bigMin: '큰 순간/분',
   bigMax: '큰 순간 간격 최대(초)', earned: '도토리 수입', spent: '도토리 지출', wallet: '종료 지갑',
   opening: '시작 지갑', spentPct: '시작 지갑+수입 대비 지출(%)',
   tailMin: '마지막 구매 뒤(분)', maxablePct: '모든 터 다음 단계 가능 시간(%)', feverPct: '피버 시간(%)',
@@ -331,6 +333,11 @@ function play({ seed: index, skill, from = 1 }, supported) {
         case 'luckyUpgrade':
           features.add(e.type); bump(row.counts, 'stars'); row.luck.add(ticks);
           break;
+        // 3.6.0 겨울 황금 두꺼비: the slick toads that came (stage 9 on) and the ones the leader caught; a catch is a luck moment and a big one.
+        case 'toad': if (e.slick) bump(row.counts, 'toadSlick'); break;
+        case 'toadCatch':
+          features.add(e.type); bump(row.counts, 'toadCaught'); row.luck.add(ticks); row.big.push(ticks);
+          break;
         case 'fever':
           features.add(e.type);
           if (e.on && !feverOn) { bump(row.counts, 'fever'); row.luck.add(ticks); row.big.push(ticks); }
@@ -478,7 +485,9 @@ function measure(rows, features) {
     rerolls: 'reroll', toads: 'toad', toadKills: 'toad' })) {
     stats[key] = features.has(feature) ? (key === 'feverSec' ? sum('feverTicks') * step : counts[key] ?? 0) : null;
   }
-  if (!['toad', 'jackpot', 'crateRoll', 'fever', 'luckyUpgrade', 'waveMod'].some(k => features.has(k))) stats.luckMin = null;
+  // 3.6.0 the share of the slick toads the leader caught (%), where any came.
+  stats.toadCatch = features.has('toadCatch') && counts.toadSlick ? 100 * (counts.toadCaught ?? 0) / counts.toadSlick : null;
+  if (!['toad', 'jackpot', 'crateRoll', 'fever', 'luckyUpgrade', 'waveMod', 'toadCatch'].some(k => features.has(k))) stats.luckMin = null;
   // The supply slot's run-wide buffs when the stage was cleared (3.0.12): what a player carries into the next stage.
   if (rows.length === 1 && last.buffs) for (const key of BUFF_KEYS) stats['buff.' + key] = last.buffs[key] ?? 0;
   // Share of tower damage per attacking family (one chapter only).
@@ -499,7 +508,7 @@ async function supportedEvents() {
   const names = new Set();
   for (const source of sources)
     for (const match of source.matchAll(/\.emit\s*\(\s*['"](\w+)['"]/g)) names.add(match[1]);
-  return ['jackpot', 'crateRoll', 'waveMod', 'fever', 'luckyUpgrade', 'toad'].filter(k => names.has(k));
+  return ['jackpot', 'crateRoll', 'waveMod', 'fever', 'luckyUpgrade', 'toad', 'toadCatch'].filter(k => names.has(k));
 }
 
 export async function checkMonitor() {
@@ -649,6 +658,21 @@ function targets(runs, summary, chapters) {
       ...bittenStages.map((ch, i) => ({ ch, value: medians[i], pass: true })),
       { ch: 'overall', value: verdict.bitten + '/' + verdict.of, pass: verdict.ok }], normal.length);
     checks.at(-1).bitten = verdict;
+  }
+  // 3.6.0 겨울 황금 두꺼비: the normal bot catches at least TOAD_CATCH_MIN% of the slick toads of stage 9 on (all seeds and stages together;
+  // each stage's column shows its median for reading).
+  const toadStages = chapters.filter(ch => ch >= TOAD.storyFrom);
+  if (normal.length && toadStages.length) {
+    let came = 0, caught = 0;
+    for (const r of normal) for (const ch of toadStages) {
+      const stats = r.chapters[ch]?.stats;
+      came += stats?.toadSlick ?? 0; caught += stats?.toadCaught ?? 0;
+    }
+    const share = came ? 100 * caught / came : null;
+    check('두꺼비 잡음 (잡음/나옴)', '≥' + TOAD_CATCH_MIN, [
+      ...toadStages.map(ch => ({ ch, value: summary.normal?.[ch]?.stats.toadCatch?.median ?? null, pass: true })),
+      { ch: 'overall', value: share === null ? null : fmt(share) + ' (' + caught + '/' + came + ')', pass: share !== null && share >= TOAD_CATCH_MIN }],
+      normal.length);
   }
   allSeeds('보통 완주', 'normal', normal, '모든 판 완주 · 재시도 ≤1', r => r.cleared && r.overall.stats.retries <= 1);
   allSeeds('잘함 무패', 'good', good, '모든 판 패배 0', r => r.cleared && !r.overall.stats.losses);

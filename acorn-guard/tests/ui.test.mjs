@@ -1,6 +1,6 @@
 import { runRecord, recordLink, loadSettings, saveSetting, paceOf, PACES, checkAdminPassword } from '../src/ui/share.js';
 import { stageNotices, makeWaveHints } from '../src/ui/wave-hints.js';
-import { makeNoticeQueue, leaderLines, NOTICE_PRIORITY, TWIST_NOTICE, REPLAY_NOTICE, REPLAY_LINE, GUEST_INTRO_NOTICE, GUEST_RULE_NOTICE } from '../src/ui/notices.js';
+import { makeNoticeQueue, leaderLines, NOTICE_PRIORITY, TWIST_NOTICE, REPLAY_NOTICE, REPLAY_LINE, GUEST_INTRO_NOTICE, GUEST_RULE_NOTICE, TOAD_RULE_NOTICE } from '../src/ui/notices.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emitSnow } from '../src/view/weather.js';
@@ -18,11 +18,11 @@ import { SYNERGIES } from '../src/data/synergies.js';
 import { makeTray, TARGETS, mirrorAdvice } from '../src/ui/tray.js';
 import { recommendedBuild, strongLine } from '../src/ui/counters.js';
 import { CHAPTERS } from '../src/data/chapters.js';
-import { DT, FEVER, ROAR, SLOT, LAST_STAND, SUPPLY, PERK_RULE } from '../src/data/constants.js';
+import { DT, FEVER, ROAR, SLOT, LAST_STAND, SUPPLY, PERK_RULE, TOAD } from '../src/data/constants.js';
 import { ABILITIES } from '../src/data/abilities.js';
 import { TILT, TWIST } from '../src/data/omens.js';
 import { icon } from '../src/ui/icons.js';
-import { LEADER_RULES, TOWER_BOOK, WINTER_BOOK, wardWords, STORY, bearRule } from '../src/data/text.js';
+import { LEADER_RULES, TOWER_BOOK, WINTER_BOOK, wardWords, STORY, bearRule, TOAD_TEXT, toadNotice, toadStale, ENEMY_INTRO } from '../src/data/text.js';
 import { compact, percent } from '../src/data/units.js';
 import { big } from '../src/ui/dom.js';
 import { readFileSync } from 'node:fs';
@@ -3352,4 +3352,115 @@ test('3.6.0 a leader\'s fall takes its own waiting and showing lines with it, on
   assert.equal(leaderLines('owl')({kind:'ability',id:'owl',leader:'owl'}),true);
   assert.equal(leaderLines('owl')({kind:'boss',id:'owl',leader:null}),false,'an untagged line of the same id stays');
   assert.equal(leaderLines('owl')({kind:'boss',id:'bear',leader:'bear'}),false);
+});
+
+// ---- 3.6.0 겨울 황금 두꺼비 (data/constants.js TOAD): from stage 9 and forest wave 25 the toad is slick and the leader catches it ----
+test('3.6.0 the golden toad\'s notices: the plain, slick, first-slick and king spawn lines, the first leap, the catch and the escape', () => {
+  // 3.6.0 review: the towers' attacks slip off it (no tower shoots acorns: 도토리 is the purse).
+  const firstSlick = ['두꺼비가 반질반질해졌어요!', '초소 공격이 미끄러져요 · 대장이 손으로 잡아요'];
+  // The spawn event's lines (the event carries slick and king only when they are true).
+  assert.deepEqual(toadNotice({ type: 'toad', id: 4 }, false), ['황금 두꺼비가 왔어요!', '초소가 잡으면 도토리가 쏟아져요']);
+  assert.deepEqual(toadNotice({ type: 'toad', id: 4 }, true), toadNotice({ type: 'toad', id: 4 }, false), 'a plain toad never says the rule');
+  assert.deepEqual(toadNotice({ slick: true }, false), ['황금 두꺼비가 왔어요!', '초소는 못 맞혀요 · 대장이 달려가 잡아요']);
+  assert.deepEqual(toadNotice({ slick: true, king: true }, false), ['왕두꺼비가 왔어요!', '잡으면 도토리 세 배 · 대장이 달려가 잡아요']);
+  assert.equal(TOAD.king, 3, '세 배');
+  // The first slick toad of a run says the rule in its line's place, a king as well (its crown shows it).
+  assert.deepEqual(toadNotice({ slick: true }, true), firstSlick);
+  assert.deepEqual(toadNotice({ slick: true, king: true }, true), firstSlick);
+  assert.equal(TOAD_TEXT.leap, '폴짝! 앞질러 가서 잡아요');
+  assert.deepEqual(TOAD_TEXT.caught('1,234', false), ['개굴! 두꺼비를 잡았어요', '도토리 +1,234']);
+  assert.deepEqual(TOAD_TEXT.caught('3,702', true), ['왕두꺼비를 잡았어요!', '도토리 +3,702']);
+  assert.equal(TOAD_TEXT.escape, '두꺼비가 집으로 갔어요 · 다음엔 먼저 달려가요');
+  assert.equal(ENEMY_INTRO.toad, '황금 두꺼비 · 도토리를 가득 품었어요 · 9스테이지와 끝없는 숲 25웨이브부터는 반질반질해서 대장이 달려가 손으로 잡아요.');
+  // Short enough for a 360 px strip: a title of at most 16 characters, a line of at most 30.
+  for (const [title, line] of [TOAD_TEXT.spawn, TOAD_TEXT.slick, firstSlick, TOAD_TEXT.king, TOAD_TEXT.caught('123,456', true), TOAD_TEXT.caught('123,456', false)])
+    assert.ok(title.length <= 16 && line.length <= 30, title + ' / ' + line);
+  assert.ok(TOAD_TEXT.leap.length <= 16 && TOAD_TEXT.escape.length <= 30);
+  // The wiring (ui/index.js): the spawn line, the rule told once a run (an intro), the first leap's toast once a run, the catch always shown as a
+  // jackpot with the gold edge and a 40 ms buzz, the escape a toast. The old line ('도망가기 전에 찾아봐요') promised a chase the towers made.
+  const index = ui('index.js');
+  assert.doesNotMatch(index, /도망가기 전에 찾아봐요/);
+  assert.match(index, /case 'toad': \{\n\s*const first=e\.slick && told\(surprisesSaid,'slickToad'\), \[title,desc\]=toadNotice\(e,first\);\n\s*enqueue\(title,desc,'toad',first\?'intro':undefined,first\?TOAD_RULE_NOTICE:undefined\);break;/);
+  assert.match(index, /case 'status':if\(e\.toad && e\.status==='leap' && told\(surprisesSaid,'toadLeap'\)\) enqueue\(TOAD_TEXT\.leap,'','toad','toast',\{duration:2000,ttl:3000\}\);break;/);
+  assert.match(index, /case 'toadCatch': \{\n\s*const \[title,desc\]=TOAD_TEXT\.caught\(number\(e\.amount\),e\.king\);\n\s*toadGone\(e\);luck\.jackpot\(\);enqueue\(title,desc,'toad','jackpot',\{duration:2600,ttl:5000\}\);haptic\(40\);break;/);
+  assert.match(index, /case 'toadEscape':toadGone\(e\);enqueue\(TOAD_TEXT\.escape,'','toad','toast',\{duration:2200,ttl:6000\}\);break;/);
+  // A toad caught or gone home takes back its stale lines unless another slick toad is still out; the first toad of a run that is already slick is
+  // not introduced twice (the encyclopedia line and the rule in the same tick).
+  assert.match(index, /function toadGone\(e\) \{\n\s*if\(!state\(\)\?\.enemies\.some\(o=>o\.slick===true && o\.hp>0 && o\.id!==e\.id\)\) notices\.drop\(n=>n\.id==='toad' && toadStale\(n\.title\)\);/);
+  assert.match(index, /case 'newEnemy':if\(!ENEMIES\[e\.enemy\]\?\.boss && !\(e\.enemy==='toad' && events\.some\(o=>o\.type==='toad' && o\.slick\)\)\) enemyNotice\(e\.enemy\);break;/);
+  // On the strip the catch outranks a toast and a banner that came with it, and shows its amount.
+  const run = strip();
+  run.q.enqueue(TOAD_TEXT.escape, '', 'toad', 'toast', { duration: 2200, ttl: 6000 });
+  run.q.enqueue('웨이브 12 시작!', '', 'barn');
+  const [title, desc] = TOAD_TEXT.caught('2,160', true);
+  run.q.enqueue(title, desc, 'toad', 'jackpot', { duration: 2600, ttl: 5000 });
+  run.q.update();
+  assert.equal(run.q.current.title, '왕두꺼비를 잡았어요!'); assert.equal(run.q.current.desc, '도토리 +2,160');
+  assert.equal(run.q.current.priority, NOTICE_PRIORITY.jackpot);
+  run.advance(9000);
+  assert.deepEqual(run.shownTitles, ['왕두꺼비를 잡았어요!', '웨이브 12 시작!', TOAD_TEXT.escape]);
+});
+
+// 3.6.0 review: the first leap's toast ('폴짝! 앞질러 가서 잡아요') lands 0.05-0.12 s before the catch. Pushed aside by the catch, it came back for the rest
+// of its time once the catch ended (notices.js suspend) and sent the player after a toad already caught. The catch now takes it back (toadGone).
+test('3.6.0 the first leap\'s toast does not come back after the catch, nor a spawn line after the toad went home; the rule stays', () => {
+  const leap = () => { const run = strip(); run.q.enqueue(TOAD_TEXT.leap, '', 'toad', 'toast', { duration: 2000, ttl: 3000 }); run.q.update(); return run; };
+  const caught = TOAD_TEXT.caught('2,160', false);
+  // Without the drop (what the build did): the strip showed the toast, the catch and the toast again.
+  const before = leap();
+  before.advance(120);
+  before.q.enqueue(caught[0], caught[1], 'toad', 'jackpot', { duration: 2600, ttl: 5000 }); before.q.update();
+  before.advance(6000);
+  assert.deepEqual(before.shownTitles, [TOAD_TEXT.leap, caught[0], TOAD_TEXT.leap]);
+  // With it (ui/index.js toadGone): the toast, the catch, and nothing after.
+  const after = leap();
+  after.advance(120);
+  after.q.drop(n => n.id === 'toad' && toadStale(n.title));
+  after.q.enqueue(caught[0], caught[1], 'toad', 'jackpot', { duration: 2600, ttl: 5000 }); after.q.update();
+  after.advance(6000);
+  assert.deepEqual(after.shownTitles, [TOAD_TEXT.leap, caught[0]]);
+  // What goes stale: the spawn lines and the leap's toast; the rule and the catch and escape lines do not.
+  for (const title of [TOAD_TEXT.leap, TOAD_TEXT.slick[0], TOAD_TEXT.king[0]]) assert.ok(toadStale(title), title);
+  for (const title of [TOAD_TEXT.firstSlick[0], caught[0], TOAD_TEXT.caught('1', true)[0], TOAD_TEXT.escape]) assert.ok(!toadStale(title), title);
+  // A spawn line still waiting behind a boss line when the toad goes home is taken back; the escape toast plays.
+  const home = strip();
+  home.q.enqueue('대장의 함성', '', null, 'boss', { duration: 2800, ttl: 8000 });
+  home.q.enqueue(TOAD_TEXT.king[0], TOAD_TEXT.king[1], 'toad'); home.q.update();
+  home.advance(1000);
+  home.q.drop(n => n.id === 'toad' && toadStale(n.title));
+  home.q.enqueue(TOAD_TEXT.escape, '', 'toad', 'toast', { duration: 2200, ttl: 6000 });
+  home.advance(8000);
+  assert.deepEqual(home.shownTitles, ['대장의 함성', TOAD_TEXT.escape]);
+});
+// 3.6.0 review: the first slick toad's rule was an 'intro' of priority 1 (below the banner it replaces) that waited 6 s at most, told once a run when
+// queued: in a crowded stage-9 wave it could expire unseen, and the rule was never said.
+test('3.6.0 the first slick toad\'s rule outranks a crowded stage-9 strip and waits until it is seen', () => {
+  assert.equal(TOAD_RULE_NOTICE, GUEST_INTRO_NOTICE);
+  assert.ok(TOAD_RULE_NOTICE.ttl === Infinity && TOAD_RULE_NOTICE.priority > NOTICE_PRIORITY.jackpot && TOAD_RULE_NOTICE.priority > NOTICE_PRIORITY.banner);
+  const run = strip();
+  crowd(run);
+  run.q.enqueue('보급이 떨어졌어요!', '반짝이는 빛기둥으로 달려가요', 'crate', 'jackpot', { duration: 2600, ttl: 7000 });
+  run.q.enqueue('대박! +1,200', '', 'gold', 'jackpot');
+  run.q.enqueue(TOAD_TEXT.firstSlick[0], TOAD_TEXT.firstSlick[1], 'toad', 'intro', TOAD_RULE_NOTICE);
+  run.q.update();
+  run.advance(9000);
+  for (const name of ['D', 'E']) run.q.enqueue('resist ' + name, '', null, 'resist', { duration: 2200, ttl: Infinity });
+  run.advance(30000);
+  const order = run.shownTitles, rule = order.indexOf(TOAD_TEXT.firstSlick[0]);
+  assert.ok(rule >= 0 && rule < order.indexOf('resist A'), 'shown ahead of the resist lines: ' + order.join(' | '));
+  // The 안내서's 겨울 규칙 page has the toad's rule too, from the data.
+  const entry = WINTER_BOOK.find(w => w.icon === 'toad');
+  assert.ok(entry && entry.title === '반질반질 황금 두꺼비');
+  for (const n of ['스테이지 ' + TOAD.storyFrom + '부터', TOAD.endlessFrom + '번째 웨이브', TOAD.catchMul + '배', '그 ' + TOAD.king + '배', '앞질러'])
+    assert.ok(entry.body.includes(n), n);
+  assert.doesNotMatch(entry.body, /도토리가 미끄러/);
+});
+// 3.6.0 review: a caught toad's kill (by:'hero', caught) must not get a fall's cues on top of its catch (손맛 한 방 puts a white '퐁!' on every kill by the
+// hero's hand): the view's kill case turns it away first. The catch shows the big gold '퐁!' (손맛's numbers.pong, pongBig), or stars until that is in.
+test('3.6.0 the view turns a caught toad away at the top of its kill case and gives the catch the big \'퐁!\' or stars', () => {
+  const view = readFileSync(new URL('../src/view/index.js', import.meta.url), 'utf8');
+  assert.match(view, /case 'kill': \{\n(\s*\/\/[^\n]*\n)*\s*if \(e\.caught\) break;/);
+  assert.match(view, /if \(!numbers\.pong\?\.\(e\.id, e\.x, y \+ 1\.1, e\.z, true\)\) fx\.burst\('star'/);
+  const audio = readFileSync(new URL('../src/audio/index.js', import.meta.url), 'utf8');
+  assert.match(audio, /case 'kill': if \(!e\.caught\) defeat\(/);
 });

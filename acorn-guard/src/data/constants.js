@@ -265,6 +265,17 @@ export const SLOT = Object.freeze({
   cap: Object.freeze({ dmg: 0.25, rate: 0.15, range: 1.5, cheap: 12 }),
   legacyCap: Object.freeze({ dmg: 0.5, rate: 0.3, range: 3, cheap: 12 }),
   cheapOff: 0.2, jackpotPurse: 2, feverTime: 10 });
+// 3.6.0 겨울 황금 두꺼비 (the 3.6.0 fun package): from story stage `storyFrom` and endless wave `endlessFrom` (counted past ENDLESS.offset) the
+// golden toad is slick: no tower, trap, pool, burst or fire finds it (it never joins the sim's spatial grid) and only the hero catches it, by
+// coming within `catchR` m plus its size. A catch pays `catchMul` times the toad's bounty (a king `king` times that again), poured at the hero's
+// feet. `kingShare` of the waves send a king (a hash of the run's seed and the wave: no random draw), `kingSize` times as big. The hero within
+// `startle` m startles it: it leaps `leap` m ahead along its road in `leapTime` s (an arc `hop` m high), at most `leaps` times, `leapGap` s apart.
+// It never walks the trunk every open road shares to the barn (the trunk starts where the leader waits between stages: world.js startPoint): it
+// turns home `homeGap` m before it. 3.6.0 review, measured: when it walked on to the door, a leader who never left the stage's start caught 17 of
+// 17 slick toads on stages 9, 12 and 15 (seeds 1-2); with the turn he catches none, and the leader runs out along its road to catch it.
+// Stages 1-8 and endless waves 1-24 keep the old toad that the towers shoot for a jackpot (the measurements: earlier, stages 1-3 and 8 miss).
+export const TOAD = Object.freeze({ storyFrom: 9, endlessFrom: 25, catchR: 1.3, catchMul: 2, king: 3, kingShare: 1/6, kingSize: 1.3,
+  startle: 3.2, leap: 2.8, leapTime: 0.4, hop: 0.7, leapGap: 1.5, leaps: 2, homeGap: 3.5 });
 // offset: the endless forest numbers its waves after the eight authored stages' 48 (as it always has), not after stage 20.
 // 3.2.3 (owner: "끝없는 숲 … 몬스터는 기하급수적으로 강해지는데 도토리 나오는 수준은 그대로라 업그레이드가 불가능해져 … 보스몬스터가 일반몬스터보다 약한"):
 // a leader of the endless forest grows with the wave exactly as the animals do (WAVE.growth a wave; it was 1.25 every ten waves, so by wave 96

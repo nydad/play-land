@@ -447,7 +447,7 @@ export function restore(c,cp,reason,from) {
   c.replayCountdown=!cp.cleared && cp.countdownLeft===undefined && (cp.waveStart!==null || cp.wave.latestIndex>=0);
   c.waveStart=cp.waveStart ?? (c.replayCountdown ? {called:false,bonus:0} : null);
   c.autoCarry=cp.autoCarry; c.coinCarry=Object.assign(Object.create(null),cp.coinCarry); c.everUpgrade=cp.everUpgrade; c.comboT=0; c.pickT=0; c.streak=0; c.seen=new Set(cp.seen);
-  c.enemyById.clear(); c.towerById.clear(); c.waveById.clear(); c.grid.clear(); c.coinGrid.clear();
+  c.enemyById.clear(); c.towerById.clear(); c.waveById.clear(); c.grid.clear(); c.coinGrid.clear(); c.toads.length=0;
   s.gen=gen; s.t=cp.t; s.chapter=cp.chapter; s.mode=cp.mode; s.difficulty=run.difficulty;
   resetBurrows(c);
   s.barn.maxHp=s.mode==='endless'?ENDLESS.barn:DIFFICULTY[s.difficulty].barn;

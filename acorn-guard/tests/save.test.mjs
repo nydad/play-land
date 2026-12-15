@@ -1389,3 +1389,52 @@ test('3.6.0 빠른 사냥: a save holds up to six marks a wave reached, not seve
   for (const value of [3 * wave + 1, 6 * wave]) assert.equal(createSim({ save: withMarks(value) }).state.endless.marks, value, 'marks ' + value);
   for (const value of [6 * wave + 1, 7 * wave]) assert.throws(() => createSim({ save: withMarks(value) }), /badSave/, 'marks ' + value);
 });
+
+// 3.6.0 겨울 황금 두꺼비: a slick toad's rule lives on the body (slick, king) and its private record (its leaps), never in the save. A save taken while
+// one is on the road keeps rules 14 and no new field, loads with the field cleared (the wave replays from its checkpoint), and the toad comes again,
+// slick, the same king or not (a hash of the run's seed and the wave).
+test('3.6.0 a mid-wave save with a slick golden toad on the road restores with the field cleared, and the toad comes back the same', () => {
+  const nextToad = sim => {
+    const s = sim.state;
+    for (let i = 0; i < 60 * 120; i++) {
+      if (s.phase === 'perk' && s.perks.offer) sim.cmd({ type: 'pickPerk', offerId: s.perks.offer.id, index: 0 });
+      if (s.wave.canCall) sim.cmd({ type: 'callWave' });
+      sim.step(DT);
+      const ev = sim.drainEvents().find(e => e.type === 'toad');
+      if (ev) return s.enemies.find(e => e.id === ev.id);
+    }
+    return null;
+  };
+  // The first seed whose first stage-9 toad is a king (SALT.kingToad decides which).
+  let sim, toad;
+  for (let seed = 1; seed <= 60; seed++) {
+    sim = practiceSim(9, { seed });
+    sim.cmd({ type: 'skipIntro' });
+    toad = nextToad(sim);
+    if (toad?.king) break;
+  }
+  assert.ok(toad?.slick && toad.king, 'a seed brings a king toad in its first stage-9 wave');
+  const saved = JSON.parse(JSON.stringify(sim.save()));
+  assert.equal(saved.rules, 14);
+  assert.ok(!JSON.stringify(saved).includes('slick') && !JSON.stringify(saved).includes('leap'), 'nothing of the toad is saved');
+  const back = createSim({ save: saved }), b = back.state;
+  assert.equal(b.phase, 'countdown'); assert.deepEqual(b.enemies, []);
+  assert.equal(b.wave.next, toad.wave);
+  back.cmd({ type: 'skipIntro' });
+  const again = nextToad(back);
+  assert.ok(again && again.slick && again.king);
+  assert.equal(again.wave, toad.wave); assert.equal(again.size, toad.size);
+  // The live run and the reloaded one both have the toad on its own list: a catch by hand pays the same.
+  const catchIt = (run, e) => {
+    for (let i = 0; i < 60 * 10 && run.state.enemies.includes(e) && e.hp > 0; i++) {
+      Object.assign(run.state.hero, { x: e.x, z: e.z });
+      run.step(DT);
+      const caught = run.drainEvents().find(ev => ev.type === 'toadCatch');
+      if (caught) return caught;
+    }
+    return null;
+  };
+  const a = catchIt(sim, toad), c = catchIt(back, again);
+  assert.ok(a && c && a.king && c.king);
+  assert.equal(a.amount, c.amount);
+});

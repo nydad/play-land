@@ -66,6 +66,8 @@ function salute(s, melody, step) {
 const PENTA = [0, 2, 4, 7, 9];
 // 3.6.0 the 777's coin cascade: down the pentatonic scale from a high D.
 const SLOT_COINS = [98, 93, 91, 88, 86, 81, 79, 74];
+// 3.6.0 the coin bells after a caught toad's cue, and a king's.
+const TOAD_BELLS = [93, 90, 86, 81], TOAD_KING_BELLS = [93, 90, 86, 81, 78];
 // 3.4.0 짚 허수아비: the decoy's knock, lower and fuller than knock().
 function thump(s, at = 0, gain = 0.1) {
   s.tone(300, 0.1, gain, { wave: 'triangle', to: 120, at });
@@ -313,6 +315,17 @@ export const effects = {
   land(s) { knock(s, 0, 0.15); s.tone(145, 0.14, 0.12, { to: 72 }); },
   crateOpen(s) { pop(s, 800); tune(s, [74, 78, 81], 0.073, { at: 0.09 }); },
   toad(s) { pop(s, 360); tune(s, [81, 86, 90, 88, 93], 0.082, { at: 0.05, gain: 0.083, wave: 'sine' }); },
+  // 3.6.0 겨울 황금 두꺼비: a slick toad's leap is a soft two-note '개굴' (the 청개구리's croak, quieter and a step up); the leader's catch is the toad's
+  // cue (its pop a little softer) and a cascade of coin bells after it (a king's one bell longer), at the boss sting's gain (0.105) or below.
+  ribbit(s) {
+    const f = hz(57);
+    s.tone(f, 0.07, 0.05, { wave: 'sawtooth', lp: f * 4, to: f * 1.3 });
+    s.tone(f * 1.26, 0.09, 0.05, { wave: 'sawtooth', lp: f * 4, to: f * 0.92, at: 0.11 });
+  },
+  toadCatch(s, king = 0) {
+    pop(s, 360, 0.1); tune(s, [81, 86, 90, 88, 93], 0.082, { at: 0.05, gain: 0.083, wave: 'sine' });
+    (king ? TOAD_KING_BELLS : TOAD_BELLS).forEach((n, i) => bell(s, hz(n), 0.45 + i * 0.07, 0.07));
+  },
   horn(s) { brass(s, 62, 0, 0.17, 0.12); brass(s, 69, 0.19, 0.34, 0.13); },
   rally(s) { brass(s, 67, 0, 0.12, 0.12); brass(s, 74, 0.14, 0.4, 0.14); },
   logRoll(s, seconds) {

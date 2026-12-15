@@ -1,4 +1,4 @@
-import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK, SLOT, STATUS } from '../data/constants.js';
+import { COIN, CRATE, DT, ENDLESS, WAVE, PERK_RULE as R, DIFFICULTY, FEVER, LUCK, SLOT, STATUS, TOAD } from '../data/constants.js';
 import { ENEMIES, TIERS, TRANSFORMS, tierOf } from '../data/enemies.js';
 import { AFFIXES, WANTED } from '../data/omens.js';
 import { LATE, isLate } from '../data/late.js';
@@ -67,6 +67,18 @@ export function deaths(c) {
     // v3.1.7 a frost fox's look-alike pays nothing and is no kill: it only vanishes (no random draw, no stats, no fever).
     if (e.decoy) { c.emit('kill',{id:e.id,enemy:e.type,x:e.x,y:e.y,z:e.z,elite:false,boss:false,decoy:true,value:0,by:m.lastBy,towerId:null}); continue; }
     const mod=c.waveById.get(e.wave).mod;
+    // 3.6.0 겨울 황금 두꺼비: a slick toad the hero caught (catchToads) pays TOAD.catchMul times its bounty (a king TOAD.king times that again) at
+    // the hero's feet, with no tier roll (no random draw for it) and no 'jackpot': the catch is its own event (toadCatch). The rest is a kill's.
+    if (m.caught) {
+      const amount=catchToad(c,e,mod);
+      bump(s.stats,'kills'); bump(s.stats.chapterStats,'kills'); s.hero.xp+=a.xp;
+      c.emit('kill',{id:e.id,enemy:e.type,x:e.x,y:e.y,z:e.z,elite:false,boss:false,value:amount,by:'hero',towerId:null,caught:true});
+      c.emit('toadCatch',{id:e.id,x:e.x,z:e.z,amount,king:!!e.king});
+      killFever(c,1);
+      count++; x+=e.x; z+=e.z;
+      combo(c);
+      continue;
+    }
     // Kill values stay fractional (§20.D D14): each species carries its remainder, so a cheap swarm
     // is not floored at one acorn per body.
     // 3.5.0 지렁이: a piece pays and teaches its share of the worm (a half 1/2, a quarter 1/4: four quarters are one worm), and fills the fever gauge
@@ -120,12 +132,37 @@ export function deaths(c) {
       const p=payload(c,m.lastTower??(m.lastBy==='hero'?'hero':null),null,null,R.popDmg*waveHp(c,e.wave)*waveAdapt(c,e.wave),'blast',true,'pop');
       p.splash=R.popR; areaHit(c,e.x,e.z,p,'pop',true);
     }
-    bump(s.stats,'combo'); c.comboT=WAVE.comboTime; s.stats.bestCombo=Math.max(s.stats.combo,s.stats.bestCombo);
-    if (WAVE.milestones.includes(s.stats.combo)) c.emit('combo',{count:s.stats.combo});
+    combo(c);
   }
   c.deaths.length=0;
   if (count) recordKills(c,count,x,z);
   return count;
+}
+function combo(c) {
+  const s=c.s;
+  bump(s.stats,'combo'); c.comboT=WAVE.comboTime; s.stats.bestCombo=Math.max(s.stats.combo,s.stats.bestCombo);
+  if (WAVE.milestones.includes(s.stats.combo)) c.emit('combo',{count:s.stats.combo});
+}
+// The acorns a caught toad pours at the hero's feet (a CRATE.shower of handfuls, pourAcorns): its bounty at the wave's acorn rule (a gold, rush or
+// surge wave's factor), times TOAD.catchMul, times TOAD.king for a king. Fever does not double it.
+function catchToad(c,e,mod) {
+  const waveMul=mod==='rush'?1.3:mod==='gold'?2:mod==='surge'?WAVE.surgeCoin:1;
+  const amount=Math.max(1,Math.floor(baseBounty(c,'toad',e.wave,false,stat(c,'eco','coinValue',1),0)*waveMul*TOAD.catchMul*(e.king ? TOAD.king : 1)+1e-9));
+  pourAcorns(c,amount,false);
+  return amount;
+}
+// 3.6.0 겨울 황금 두꺼비: the hero catches a slick toad (sim/enemies.js spawn) by coming within TOAD.catchR m plus its size, mid-leap too. Run right
+// after moveEnemies; deaths() pays it. Reads only the short list of slick toads (c.toads), not the whole field.
+export function catchToads(c) {
+  const toads=c.toads;
+  if (!toads.length) return;
+  const h=c.s.hero;
+  for (let i=0;i<toads.length;i++) {
+    const e=toads[i], r=TOAD.catchR+e.size, m=c.mob.get(e);
+    // One that reached where it turns home this tick is gone (leaks), whoever stands there.
+    if (e.hp<=0 || e.d>=m.home || dist2(e,h)>r*r) continue;
+    m.caught=true; m.lastBy='hero'; m.lastTower=null; e.hp=0; c.deaths.push(e);
+  }
 }
 // 분열: AFFIXES.split.children small animals leave the body, side by side on the road it was on (no random draw).
 function splitUp(c,e,m) {
@@ -170,10 +207,13 @@ export function leaks(c) {
   let fatalBoss=null,keep=0;
   for (const e of s.enemies) {
     if (e.hp<=0) continue;
-    if (!fatalBoss && (s.barn.hp>0 || e.type==='bear') && e.d>=c.paths.get(e.pathId).length) {
+    // 3.6.0 a slick golden toad's walk ends where it turns home (sim/enemies.js spawn, m.home), before the trunk to the barn.
+    if (!fatalBoss && (s.barn.hp>0 || e.type==='bear') && e.d>=(e.slick ? c.mob.get(e).home : c.paths.get(e.pathId).length)) {
       removeEnemy(c,e);
       // v3.1.7 a look-alike has no bite: it reaches the door and is gone.
       if (e.decoy) { c.emit('decoyGone',{id:e.id,x:e.x,z:e.z}); continue; }
+      // 3.6.0 a slick golden toad the hero did not catch hops home from where it turned: no bite, no leak counted (as the old toad's bite 0).
+      if (e.slick) { c.emit('toadEscape',{id:e.id,x:e.x,z:e.z}); continue; }
       // Crowned elites bite harder. 3.5.0 오소리: one that dug through (guests.guestMove) breaks out under the barn and bites `breach`, with the
       // stage's bite rules below on top; its leak says so (`breach`: the view sends no runner across the yard, the UI tells the first one).
       // 3.6.0 끝없는 숲의 곰: in the endless forest the bear bites ENDLESS_PAY.bearBite (its species bites nothing: in the story it ends the run).

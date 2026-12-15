@@ -18,6 +18,10 @@ export const REPLAY_LINE='웨이브를 처음부터 다시 해요 · 도토리�
 // twist does) and wait until they are seen.
 export const GUEST_INTRO_NOTICE=Object.freeze({priority:5,duration:3600,ttl:Infinity});
 export const GUEST_RULE_NOTICE=Object.freeze({priority:5,duration:3000,ttl:Infinity});
+// 3.6.0 겨울 황금 두꺼비 review: the first slick toad's rule ('두꺼비가 반질반질해졌어요!', told once a run in place of its spawn line) is the one line that
+// says why no tower touches it. It was an 'intro' of priority 1 that waited 6 s at most, below the banner it replaces, in the crowded stage-9 waves
+// (resist, jackpot, crate, modifier and combo lines): like a guest's first sighting it outranks the crowd and waits until it is seen.
+export const TOAD_RULE_NOTICE=GUEST_INTRO_NOTICE;
 
 // 3.6.0 손맛 한 방: a leader's own lines say what it is doing now (its abilities' warnings, the ability words, its last stand's), so they are stale
 // once it falls: they are enqueued with `leader` (its type) and the HUD drops them (the queue's drop) when no other leader of that type is left.

@@ -53,7 +53,38 @@ export class LeakRunners {
       for (const p of Object.values(barn.doors))
         if (!door || Math.hypot(p[0] - x, p[1] - z) < Math.hypot(door[0] - x, door[1] - z)) door = p;
     }
-    const [x, z] = door;
+    const r = this.free.pop() ?? {};
+    r.boss = e.type === 'bossLeak';
+    r.rig = r.boss ? this.enemies.takeBoss(e.id, e.enemy) : null;
+    r.layer = r.boss ? null : this.enemies.model(e.enemy === 'snail' && old?.armor === 0 ? 'snail_cracked' : e.enemy);
+    r.scale = scale;
+    r.elite = !!old?.elite;
+    r.tier = old?.tier ?? 0;
+    r.radius = r.rig ? (old?.size ?? 1.4) * scale : r.layer.radius * scale;
+    r.altitude = altitude;
+    r.jar = true;
+    r.bounce = 0.24;
+    this.away(r, door[0], door[1], barn, state);
+  }
+  // 3.6.0 겨울 황금 두꺼비: a slick toad the leader caught (or one that reached the door) hops home from where it is, away from the barn, with
+  // nothing in its arms: no jar, a higher hop, a king's crown.
+  home(e, old, state, scale) {
+    const { barn } = this.enemies.terrain.map;
+    const r = this.free.pop() ?? {};
+    r.boss = false;
+    r.rig = null;
+    r.layer = this.enemies.model('toad');
+    r.scale = scale;
+    r.elite = old?.king === true;
+    r.tier = 0;
+    r.radius = r.layer.radius * scale;
+    r.altitude = 0;
+    r.jar = false;
+    r.bounce = 0.9;
+    this.away(r, e.x, e.z, barn, state);
+  }
+  // The run: from (x, z) to the nearest tree on the far side from the barn, or straight out, FEEL.leakRunDistance at most.
+  away(r, x, z, barn, state) {
     const outX = x - barn.x, outZ = z - barn.z;
     let dx = outX, dz = outZ, nearest = Infinity;
     for (const tree of this.trees) {
@@ -65,15 +96,6 @@ export class LeakRunners {
         dz = tz;
       }
     }
-    const r = this.free.pop() ?? {};
-    r.boss = e.type === 'bossLeak';
-    r.rig = r.boss ? this.enemies.takeBoss(e.id, e.enemy) : null;
-    r.layer = r.boss ? null : this.enemies.model(e.enemy === 'snail' && old?.armor === 0 ? 'snail_cracked' : e.enemy);
-    r.scale = scale;
-    r.elite = !!old?.elite;
-    r.tier = old?.tier ?? 0;
-    r.radius = r.rig ? (old?.size ?? 1.4) * scale : r.layer.radius * scale;
-    r.altitude = altitude;
     r.x = x;
     r.z = z;
     r.yaw = Math.atan2(dx, dz);
@@ -96,7 +118,7 @@ export class LeakRunners {
       const step = run * Math.PI * 6, hop = Math.abs(Math.sin(step));
       // Flyers descend to the jar, then carry it back up along the escape route.
       const descent = r.altitude * (1 - THREE.MathUtils.smoothstep(lift, 0, 1));
-      const carryY = ground + r.altitude * THREE.MathUtils.smoothstep(run, 0, 1) + hop * r.radius * 0.24;
+      const carryY = ground + r.altitude * THREE.MathUtils.smoothstep(run, 0, 1) + hop * r.radius * r.bounce;
       const y = carryY + descent;
       if (run >= 1) {
         fx.poof(x, y, z, r.boss);
@@ -128,7 +150,7 @@ export class LeakRunners {
         if (r.elite) this.enemies.crowns.add(place(x, y + r.layer.height * size * crouch, z, size * 1.15));
       }
       const jar = Math.max(0.60, r.radius * 0.86);
-      this.jars.add(place(
+      if (r.jar) this.jars.add(place(
         x + r.radius * (0.8 * Math.cos(yaw) + 0.65 * Math.sin(yaw)),
         carryY + lift * r.radius * 0.38,
         z + r.radius * (0.65 * Math.cos(yaw) - 0.8 * Math.sin(yaw)), jar, jar, jar, yaw, 0, tilt,

@@ -24,6 +24,13 @@ const slotBefore=({legacyTiers,firstJackpotBy,cappedPurse,storyFrom,endlessFrom,
 const RULES_BEFORE_SLOT={...rules,SLOT:slotBefore(rules.SLOT)};
 export const rulesAt=(stage,slot=rules.SLOT)=>slot===rules.SLOT ? (stage>=slot.storyFrom ? rules : RULES_BEFORE_SLOT)
   : {...rules,SLOT:stage>=slot.storyFrom ? slot : slotBefore(slot)};
+// 3.6.0 겨울 황금 두꺼비 (constants.js TOAD): the slick toad plays from story stage TOAD.storyFrom only, so a stage before it binds the rules, the salts
+// and the toad's row as they were before the rule (no TOAD, no SALT.kingToad, the toad's counter line before 3.6.0): the recorded digests of
+// stages 1-8 stay as they were; stages 9-20 bind the rule.
+const { TOAD: _toad, ...RULES_BEFORE_TOAD } = rules, { kingToad: _kingToad, ...SALT_BEFORE_TOAD } = SALT;
+const TOAD_ROW_BEFORE = { ...ENEMIES.toad, counter: '달아나기 전에 따라잡아요' };
+const toadAt = stage => stage >= rules.TOAD.storyFrom;
+const withoutToad=({TOAD:_rule,...rest})=>rest;
 // Only what changes play is bound: stage copy (intro, clear, tour, act title) and the forest props are presentation.
 const play=({intro,clear,name,tour,act,actTitle,...rest})=>rest;
 // A stage's inputs are the stages up to it (never the later ones), and at least the eight authored stages: adding the late
@@ -39,13 +46,15 @@ export function tuningUpTo(tuning,count) {
 export function stageDigest(stage,seed,save,waves,tuning,lateData=LATE,slot=rules.SLOT) {
   const bound=Math.max(stage,AUTHORED_STAGES), lateStage=isLate(stage);
   const inputs={stage,seed,waves:waves.slice(0,bound).map(stageWaves=>stageWaves.map(({tip,...wave})=>wave)),tuning:tuningUpTo(tuning,bound),
-    chapter:play(CHAPTERS[stage-1]),map:{...MAP,decor:undefined},burrows:BURROW_GROWTH,enemies:catalogAt(stage),towers:TOWERS,rules:rulesAt(stage,slot),perks:PERKS,
+    chapter:play(CHAPTERS[stage-1]),map:{...MAP,decor:undefined},burrows:BURROW_GROWTH,
+    enemies:toadAt(stage) ? catalogAt(stage) : {...catalogAt(stage),toad:TOAD_ROW_BEFORE},towers:TOWERS,
+    rules:toadAt(stage) ? rulesAt(stage,slot) : withoutToad(rulesAt(stage,slot)),perks:PERKS,
     // 3.2: the colour tiers and armour plates (3.1.6), the awakening table (3.1.5) and the surprises (3.1.8) change play too.
     // 3.2.0 눈보라: the four new omens, the twist table and the breather are bound for the late stages only (nothing in stages 1-8 reads them), so
     // the recorded snapshots of stages 1-8 stay as they were.
     tiers:TIERS,lateTiers:LATE_TIERS,plated:PLATED,awaken:{ABILITIES,AWAKEN_AT},
     surprise:{OMENS:lateStage ? OMENS : OMENS_BEFORE_TILT,
-      STAGE_OMEN,AFFIX,AFFIXES,AMBUSH,WANTED,SALT,...(lateStage && {twist:{STAGE_TWIST,TWIST,TILT,SWARM_KIN}})},
+      STAGE_OMEN,AFFIX,AFFIXES,AMBUSH,WANTED,SALT:toadAt(stage) ? SALT : SALT_BEFORE_TOAD,...(lateStage && {twist:{STAGE_TWIST,TWIST,TILT,SWARM_KIN}})},
     // 3.1.9: what a leak costs the barn in the late stages (economy.leaks) sets every late barn value and bites table. It is bound for the late
     // stages only, so retuning it leaves the recorded snapshots of stages 1-8 as they were.
     ...(lateStage && {bite:lateData.bite}),

@@ -1,5 +1,5 @@
 import { CHAPTERS } from './chapters.js';
-import { SKILL_CHAPTER, LOGROLL, LAST_STAND, ROAR, SUPPLY, PERK_RULE } from './constants.js';
+import { SKILL_CHAPTER, LOGROLL, LAST_STAND, ROAR, SUPPLY, PERK_RULE, TOAD } from './constants.js';
 import { ABILITIES, AWAKEN_AT } from './abilities.js';
 import { OMENS, TILT, TILT_OMENS, TWIST, SURPRISE_FROM } from './omens.js';
 import { percent } from './units.js';
@@ -102,6 +102,24 @@ export const HUNT = {
   sheetNote: k => k + '웨이브 이정표 · 카드 한 장을 골라요',
   chip: '숲의 선물',
 };
+// 3.6.0 겨울 황금 두꺼비 (data/constants.js TOAD): from stage 9 and the forest's 25th wave a toad is slick, and only the leader's hand
+// catches it. The spawn line under the rule, the first slick toad's rule (told once a run, in its place), the king's, the first leap's
+// toast, the catch (amount already formatted) and the escape. `spawn` is the line of a toad the towers can still hit. 3.6.0 review: the rule says
+// the towers' attacks slip off it (the towers shoot cones, water, bees and light: 도토리 is the purse, not a shot).
+export const TOAD_TEXT = {
+  spawn: ['황금 두꺼비가 왔어요!', '초소가 잡으면 도토리가 쏟아져요'],
+  slick: ['황금 두꺼비가 왔어요!', '초소는 못 맞혀요 · 대장이 달려가 잡아요'],
+  firstSlick: ['두꺼비가 반질반질해졌어요!', '초소 공격이 미끄러져요 · 대장이 손으로 잡아요'],
+  king: ['왕두꺼비가 왔어요!', '잡으면 도토리 세 배 · 대장이 달려가 잡아요'],
+  leap: '폴짝! 앞질러 가서 잡아요',
+  caught: (amount, king) => [king ? '왕두꺼비를 잡았어요!' : '개굴! 두꺼비를 잡았어요', '도토리 +' + amount],
+  escape: '두꺼비가 집으로 갔어요 · 다음엔 먼저 달려가요',
+};
+// The toad spawn event's lines: the rule the first time a run meets a slick toad, then the king's or the slick one's.
+export const toadNotice = (e, first) => !e.slick ? TOAD_TEXT.spawn : first ? TOAD_TEXT.firstSlick : e.king ? TOAD_TEXT.king : TOAD_TEXT.slick;
+// 3.6.0 review: the toad's lines that are wrong once it is caught or gone home (ui/index.js drops them then, waiting or showing): its spawn lines and
+// the first leap's '폴짝! 앞질러 가서 잡아요'. The rule ('반질반질해졌어요') stays true, and stays.
+export const toadStale = title => title === TOAD_TEXT.leap || title === TOAD_TEXT.slick[0] || title === TOAD_TEXT.king[0];
 export const SKILL_BRIEF = {
   rally: r => `버튼이 없어요. 힘이 차고 적이 대장 가까이 오면 저절로 울려요: 모든 초소가 ${r.time}초 동안 ${percent(r.rate)}% 빨리 쏘고, 멈춘 초소가 깨어나요`,
   // 3.6.0: the log is thrown where the sim aims (combat.js logTarget), so the brief says where it lands, not which way to face.
@@ -125,7 +143,7 @@ export const ENEMY_INTRO = {
   beetle: '장수풍뎅이 · 벌집 독은 갑옷을 뚫고 갑옷을 깎아요. 그 뒤엔 새총도 덫도 잘 들어가요.',
   hedgehog: '고슴도치 · 구를 때는 솔방울이 잘 안 들어요. 번개 버섯이 가장 잘 통해요.',
   ladybug: '무당벌레 · 곁에 있는 적을 치료하니 먼저 막아요. 감전 버섯은 기절시켜서 치료를 멈춰요.',
-  toad: '황금 두꺼비 · 도토리를 가득 품었어요 · 달아나기 전에 따라가요.',
+  toad: '황금 두꺼비 · 도토리를 가득 품었어요 · 9스테이지와 끝없는 숲 25웨이브부터는 반질반질해서 대장이 달려가 손으로 잡아요.',
   // 3.3.0 손님 (data/visitors.js): the three that come as small squads, from stage 6, 14 and 18.
   hare: '산토끼 · 길 위를 폴짝폴짝 뛰어와요. 뛰는 동안은 낙엽 덫도 꿀도 닿지 않아요. 새총과 번개 버섯으로 바로 맞혀요.',
   skunk: '스컹크 · 맞으면 냄새 구름을 뿜어요. 구름 안의 초소는 한동안 느리게 쏴요. 멀리서 한 번에 잡거나 대장의 부메랑으로 잡아요.',
@@ -262,6 +280,9 @@ export const WINTER_BOOK = Object.freeze([
   }[id] })),
   { title: '겨울 보급', icon: 'acorn',
     body: `스테이지 ${SURPRISE_FROM}부터 스테이지가 시작할 때마다 카드 ${SUPPLY.picks}장을 공짜로 골라요. ${PERK_RULE.cards}장 가운데 결단 카드가 ${SUPPLY.keystones}장은 꼭 들어 있어요. 마음에 안 들면 다시 뽑기가 스테이지마다 ${PERK_RULE.rerolls}번 있어요.` },
+  // 3.6.0 겨울 황금 두꺼비 review: the winter rule the toad follows (data/constants.js TOAD), for a player who missed its notices.
+  { title: '반질반질 황금 두꺼비', icon: 'toad',
+    body: `스테이지 ${TOAD.storyFrom}부터(끝없는 숲은 ${TOAD.endlessFrom}번째 웨이브부터) 황금 두꺼비가 반질반질해져요. 초소도 덫도 꿀도 불도 미끄러져서 닿지 않아요. 대장이 달려가 손으로 잡으면 도토리가 ${TOAD.catchMul}배로 쏟아지고, 왕관 쓴 왕두꺼비는 그 ${TOAD.king}배예요. 대장이 다가가면 앞으로 폴짝 뛰니 앞질러 가서 기다려요. 길이 모두 만나는 곳 앞에서는 집으로 돌아가요.` },
   { title: '결단 카드', icon: 'evolve',
     body: `스테이지 ${PERK_RULE.keystoneFrom}부터 나오는 특별한 카드예요(끝없는 숲에서는 ${ENDLESS_PAY.keystoneFrom}번째 웨이브부터). 좋은 점과 나쁜 점이 한 장에 함께 적혀 있어요: 대개 한 초소 갈래를 크게 키워 주고 다른 곳이 조금 약해져요. 지금 키우는 초소와 맞는 카드를 골라요.` },
 ]);

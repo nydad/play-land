@@ -28,7 +28,8 @@ export const ENEMIES = {
   beetle: animal('장수풍뎅이', 260, 0.9, 3, 18, 30, 12, 0.77, ['armored'], '등에 두꺼운 갑옷을 입었어요', '솔방울은 갑옷에 막혀요 · 벌 독이 갑옷을 깎아요 · 번개·햇살이 뚫어요'),
   hedgehog: animal('고슴도치', 90, 1.5, 3, 9, 20, 0, 0.6, ['rolling'], '동그랗게 말아 빠르게 굴러요', '구를 때 솔방울·대포가 잘 안 들어요 · 번개 버섯', { interval: 4.5, duration: 1.6, speedMul: 1.8 }),
   ladybug: animal('무당벌레', 55, 1.5, 2, 8, 22, 0, 0.47, ['healer'], '곁에 있는 친구들의 체력을 채워요', '무당벌레부터 돌려보내요 · 감전 버섯은 기절시켜요', { radius: 3, heal: 0.04, bossHeal: 0.005 }),
-  toad: animal('황금 두꺼비', 120, 3.7, 0, 120, 10, 0, 0.64, ['event'], '도토리를 가득 안고 뛰어요', '달아나기 전에 따라잡아요'),
+  // 3.6.0 겨울 황금 두꺼비: from stage 9 and endless wave 25 the toad is slick (constants.js TOAD): no tower touches it and the hero catches it.
+  toad: animal('황금 두꺼비', 120, 3.7, 0, 120, 10, 0, 0.64, ['event'], '도토리를 가득 안고 뛰어요', '초소가 잡으면 대박 · 9스테이지·숲 25웨이브부터는 대장이 잡아요'),
   // 3.3.0 three visitors (docs/GAME.md, "손님"). No authored wave holds them: sim/visitors.js brings each in as a small squad appended after a wave's own
   // groups (VISITORS in data/visitors.js: debut stage, size, how often), taking a share of the wave's health. Each has one rule of its own.
   // 산토끼: hops in bounds (an `interval` s cycle, `air` s of it in the air at `leap` times its pace, the rest of the cycle at `rest` times it, so its

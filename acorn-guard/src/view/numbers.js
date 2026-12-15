@@ -245,7 +245,8 @@ export class Numbers {
     for (let priority = 3; priority >= 0; priority--) {
       for (const n of this.pool) {
         if (!n.active || n.priority !== priority) continue;
-        const k = (this.clock - n.born) / (n.style==='upgrade' || n.style==='starUp' ? 1.15 : FEEL.numberLife);
+        // 3.7.0 솔숲: the zone's '송진' over its spots stays 2.4 s, long enough to be read once the camera is there.
+        const k = (this.clock - n.born) / (n.style==='upgrade' || n.style==='starUp' ? 1.15 : n.style==='resin' ? 2.4 : FEEL.numberLife);
         if (k >= 1) {
           n.active = false;
           this.active--;

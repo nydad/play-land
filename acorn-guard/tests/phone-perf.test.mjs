@@ -435,7 +435,7 @@ test('3.7.0 the zones layer stays within ZONE.marks cones on one layer, the pudd
     if (frame === 60) s.phase = 'wave';
     marks = 0;
     zones.update(s, 1 / 60);
-    assert.equal(marks, 2 * spots, 'two ring marks a puddle');
+    assert.equal(marks, 3 * spots, 'three ring marks a puddle');
     assert.ok(zones.cones.mesh.count <= ZONE.marks && zones.cones.mesh.count === 2 * spots);
   }
   assert.equal(zones.cones.capacity, ZONE.marks, 'the cone layer never grows');

@@ -148,7 +148,7 @@ export const NUMBER_STYLE = {
   pong: ['#ffffff', 30],
   pongBig: ['#ffd34b', 42],
   // 3.7.0 솔숲: '송진' over a resin spot once a zone (view/zones.js) and '송진!' over the log's aim on one (view/log-aim.js), in pine amber.
-  resin: ['#ffbe4d', 28],
+  resin: ['#ffbe4d', 36],
   resinAim: ['#ffd06a', 30],
 };
 const unit = (v) => Math.max(0, Math.min(1, Number(v)));

@@ -432,6 +432,9 @@ export function createAudio() {
           else if (e.what !== 'straw') play('wake', null, 4);
           break;
         case 'bossAbility': if (BOSS[e.ability]) play(BOSS[e.ability], e, 6); break;
+        // 3.7.0 the bars: a paid break's acorn rain chinks; one that paid nothing is quiet. The 숲지기 festival's crate falls with a mega jackpot.
+        case 'phaseBreak': if (e.pay) play('goldDrop', e, 5); break;
+        case 'festival': play('jackpot', null, 6, 'mega'); break;
         case 'levelUp': play('level', null, 6); break;
         case 'perkOffer': play('flip', null, 4); break;
         case 'perkPick': play('pick', null, 5); break;

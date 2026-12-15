@@ -106,6 +106,9 @@ export function createView(canvas, options = {}) {
     const mouth = sites.length && terrain.routes.get(sites[0])?.points[0];
     if (mouth && !calm) look(mouth[0], mouth[1], 2.5);
   };
+  // 3.7.0 솔숲's first wave: the 송진 spot the camera looks at next (the zoneEnter event). It waits for a look already under way (k25's new burrow
+  // mouth, which terrain plays when the field comes back in sight, in the same frame as the wave's start), then the word '송진' floats again.
+  let spotLook = null;
   // 3.2.0 arc: the looks of the stage's omen rules (view/mood.js); the snow and the ambient leaves and lamps read what it publishes.
   const mood = new Mood(stage, terrain);
   fx.mood = ambient.mood = mood.out;
@@ -260,6 +263,7 @@ export function createView(canvas, options = {}) {
     enemies.reset();
     items.reset();
     zones.reset();
+    spotLook = null;
     roads.reset();
     terrain.reset(s);
     village.reset(s);
@@ -707,10 +711,32 @@ export function createView(canvas, options = {}) {
         if (!TRANSFORMS[e.enemy]) enemies.kill(e, bearSits(s));
         break;
       }
-      // 3.7.0 숲의 우두머리: a leader's bar broke (sim/phase.js): the leader's gold '퐁!' over its head, paid or not (the acorns come as coins).
+      // 3.7.0 숲의 우두머리: a leader's bar broke (sim/phase.js): '퐁!' over its head, gold over a paid break, white over one that paid nothing
+      // (the acorns of a paid one come as coins).
       case 'phaseBreak': {
         const b = enemies.find(e.id) ?? locations.get(e.id);
-        numbers.pong(e.id, e.x, (b?.y ?? 0) + enemies.headHeight(b) + terrain.height(e.x, e.z) + 0.2, e.z, true);
+        numbers.pong(e.id, e.x, (b?.y ?? 0) + enemies.headHeight(b) + terrain.height(e.x, e.z) + 0.2, e.z, e.pay === true);
+        break;
+      }
+      // 3.7.0 숲의 한 해: 솔숲's first wave (k25) looks at the 송진 spot nearest the barn, the zone's word floating over it (view/zones.js tell),
+      // once the look at the wave's new burrow mouth is done (spotLook, below the frame's terrain). The second year's 솔숲 (k145) leaves the
+      // camera to the festival's crate.
+      case 'zoneEnter': {
+        if (e.zone !== 'pine' || e.year !== 1 || calm) break;
+        const spots = zones.tableOf(s)?.spots;
+        let best = null;
+        for (const p of spots ?? []) if (!best || (p.x - s.barn.x) ** 2 + (p.z - s.barn.z) ** 2 < (best.x - s.barn.x) ** 2 + (best.z - s.barn.z) ** 2) best = p;
+        if (best) spotLook = { x: best.x, z: best.z, left: 6 };
+        break;
+      }
+      // 3.7.0 the 숲지기 festival (sim/year.js): its forced 777 crate by the barn's door: the camera goes to it, a mega coin fountain over it and the
+      // village cheers (the HUD's line says to run to its light).
+      case 'festival': {
+        const q = s.crates?.find(c => c.force === 'jackpot') ?? s.crates?.at(-1);
+        if (!q) break;
+        if (!calm) look(q.x, q.z, 2.2);
+        fx.jackpot({ x: q.x, z: q.z, tier: 'mega' }, terrain.height(q.x, q.z));
+        village.cheer(2.6);
         break;
       }
       // 3.6.0 겨울 황금 두꺼비: the leader caught a slick toad. A coin fountain where it was and coins flying to the leader (the acorns are poured at
@@ -1348,6 +1374,13 @@ export function createView(canvas, options = {}) {
     const logs=logPlayback.frame(s.logs,dt>0?realDt:0,
       log=>sampleRoute(routes.get(log.pathId),log.d,log),
       log=>fx.logBreak(log,terrain.height(log.x,log.z)),e=>event(e,s,-1));
+    // The spot's look, once no other look holds the camera (at most 6 s late, and only in the wave).
+    if (spotLook && ((spotLook.left -= realDt) <= 0 || s.phase !== 'wave')) spotLook = null;
+    if (spotLook && !(camera.bossTime > 0)) {
+      look(spotLook.x, spotLook.z, 1.8);
+      zones.tell();
+      spotLook = null;
+    }
     zones.update(s, dt);
     items.update(s, dt, clock, enemies.frustum, logs);
     if (fx.finale) terrain.festival(fx.festivalAge);

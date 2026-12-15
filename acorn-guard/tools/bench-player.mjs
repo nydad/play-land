@@ -17,7 +17,9 @@
 //
 // --save (3.7.0 M0, docs/SEQUEL.md §8 phone performance): any saved run instead of a practice stage. The save (a checkpoint as the game
 // stores it: sim.save(), e.g. tests/_fixtures/endless-360-k130.json or an endless-econ --saveAt file) is put in localStorage under the game's
-// key for its mode before the page's scripts run, and the title's 이어 하기 continues it, as a player would. There is no SEEK and no bot:
+// key for its mode before the page's scripts run, and the title's 이어 하기 continues it, as a player would (a story save written at a stage's
+// opening, as the admin jump writes one, continues on the stage briefing and then the opening card offer: the bench taps 확인하고 시작 and
+// picks the first card). There is no SEEK and no bot:
 // the scripted player takes over at once and the window starts twelve simulated seconds later. The camera holds one pose whatever the hero
 // does: the default play zoom (1) centred on the barn, the pose the follow camera takes for a hero standing still on the barn (view/camera.js
 // update: same width, pitch and tall-screen offset, no lead and no shake), so the same save frames the same ground on every build. The page has
@@ -246,13 +248,24 @@ try {
         await page.goto(url + '/' + (flags.params ? '?' + flags.params : ''));
         await page.locator(saved.endless ? 'button[aria-label^="끝없는 숲 이어 하기"]' : '.ag-overlay[data-screen="title"] button[data-initial]')
           .click({ timeout: 120000 });
-        // The run is on once its clock moves (a loaded run starts at its checkpoint's time).
-        await page.waitForFunction(() => {
+        // The run is on once its clock moves (a loaded run starts at its checkpoint's time). Two screens hold the clock until the player
+        // answers, and the bench answers as the player would before it waits again: a story save written at a stage's opening (the admin
+        // jump's, or one kept while the briefing was up) continues on the stage briefing (holdIntro, clock at 0), and the bench taps its
+        // 확인하고 시작; the stage's opening card offer follows, and the bench picks the first card, as the scripted player does.
+        const held = () => page.waitForFunction(() => {
           const s = window.acornDock?.state();
           if (!window.benchRenderer || !s) return false;
+          if (s.phase === 'chapterIntro') return 'intro';
+          if (s.phase === 'perk' && s.perks.offer) return 'perk';
           window.benchFrom ??= s.t;
-          return s.t > window.benchFrom + 0.5;
-        }, null, { timeout: 120000 });
+          return s.t > window.benchFrom + 0.5 && 'running';
+        }, null, { timeout: 120000 }).then(handle => handle.jsonValue());
+        for (let answered = 0, on; (on = await held()) !== 'running'; answered++) {
+          if (answered >= 6) throw Error(key + ': the save still waits on ' + on + ' after ' + answered + ' answers');
+          if (on === 'intro') await page.locator('.ag-overlay[data-screen="intro"] button[data-initial]').click({ timeout: 30000 });
+          else await page.evaluate(() => { const sim = window.acornDock.sim, offer = sim.state.perks.offer; if (offer) sim.cmd({ type: 'pickPerk', offerId: offer.id, index: 0 }); });
+          await page.evaluate(() => { window.benchFrom = undefined; });
+        }
         // The saved wave replays from its countdown (or has just started again).
         const wave = await page.evaluate(() => { const w = window.acornDock.state().wave; return { next: w.next, latest: w.latest }; });
         if (wave.next !== saved.next && wave.latest !== saved.next) throw Error(key + ' continued at wave ' + wave.next + ', not the saved ' + saved.next);

@@ -38,13 +38,15 @@
 | `luck.js` | 처치로 피버 게이지 채우기, 피버 시작·종료와 남은 시간, 초소에 행운 별 붙이기, 보급 슬롯 뽑기(`rollSlot`)와 전체 버프(`addBuff`). `fever`·`luckyUpgrade` 사건을 보낸다 |
 | `perks.js` | 카드 효과 해석(CONTRACT §3.6), 레벨업 줄, 카드 뽑기·다시 뽑기, 3.6.0 끝없는 숲 이정표의 선물(`grantGift`) |
 | `hunt.js` | 3.6.0 끝없는 숲의 대장 사냥 표식과 이정표를 세는 순수 함수(`markCount`·`markBonus`·`marking`·`milestoneAt`·`giftWaiting`·`forestKeystones`, CONTRACT §41). 숫자는 `data/endless-pay.js` |
+| `phase.js` | 3.7.0 끝없는 숲 대장의 세 칸 막대(`phases`, 틱마다 쓰러짐 판정 앞): 줄을 넘으면 `phaseBreak`, 6초 넘게 버틴 칸이면 도토리 비(제 `mix` 흐름)·멈춘 초소 깨우기·다음 수 1.5초 예고·두 번째에 보급 상자 끌어오기. 숫자는 `data/bars.js`, CONTRACT §44 |
+| `year.js` `zones.js` | 3.7.0 숲의 한 해. `year.js`의 `yearStart`는 웨이브 체크포인트 바로 뒤에 숲 띠(`zoneEnter`)와 145·265…웨이브 숲지기 잔치 상자(첫 시작에만)를 낸다. `zones.js`는 솔숲의 송진 자리(`resinSpots`: 씨앗과 숲의 순수 함수, `resinAt`·`inResin`·`resinHere`). CONTRACT §43·§45 |
 | `checkpoint.js` | 웨이브·장 저장본 찍기, 저장 묶음 검사(`badSave`), 되돌리기 |
 | `todo.js` | 할 일 줄 글 |
 | `bot.js` `bot-nav.js` | 자동 플레이 봇(잘함·보통·느긋)과 0.5m 격자 길찾기. 밸런스 도구·검사·`?bot`이 쓴다 |
 
 ### 자료 `src/data`
 
-`towers.js`(초소 8종 × 단계·갈래, 값표), `enemies.js`(적·보스, 변신하는 적의 새끼 `TRANSFORMS`, 떼 몸집 `FODDER`, 날 수 있는지 `flies`, 색 단계 `TIERS` 7칸과 늦은 색의 스테이지 `LATE_TIERS`, 갑옷 변종 `PLATED`·전투개미 분대 `SQUADS`의 비율), `constants.js`(조정값 한곳), `map.js`(지도·길·터·장식, 고정 씨앗으로 장식을 흩뿌림), `waves.js`(20×6웨이브), `chapters.js`, `abilities.js`(초소 각성의 값표: 갈래마다 ★5·★8 두 줄과 그 숫자로 쓴 글. 따로 둬서 고쳐도 스테이지 지문의 입력이 안 바뀐다, `sim/awaken.js`가 놀고 `view/awaken-fx.js`·`ui`가 이름·글을 읽는다), `omens.js`(3.1.8 겨울 징조·정예 특성·매복·현상수배의 값표와 글: 스테이지별 징조 `STAGE_OMEN`은 `chapters.js`의 `omen` 칸으로 해시에 든다, 잎 모듈이라 `enemies.js` 밑에 있다), `late.js`(스테이지 9~20의 규칙: 체력 1 + 0.24d + 0.0133d² 배 · 걸음 · 마릿수, 스테이지 5·6·7의 웨이브 묶음을 돌려 쓰고 20은 곰의 8. 스테이지당 웨이브 수 `STAGE_WAVES`도 여기 한 곳), `perks.js`(카드와 대체 카드), `road-cues.js`(길의 이름 `ROAD_SIDES`·색 — 길 이름은 이 표 하나에서 읽는다), `units.js`(3.2.0 두 번째 판: 만 이상 체력·피해를 만·억·조로 쓰는 순수 `compact` 하나. 피해 숫자·대장 줄 설명·초소 판이 같은 규칙을 읽는다), `burrows.js`(굴의 크는 스테이지와 단계 `burrowLevel`, 단계별 호위·굴지기 줄 `BURROW_GROWTH.escorts`: 해시에 든다), `burrow-looks.js`(굴 단계의 브리핑 문구·고리 빛깔·자라는 연출·주변 비움: 해시에 들지 않는 겉모습 한곳), `garrisons.js`(스테이지별 수비대 계획), `text.js`(이야기·적 소개·팁·하는 법), `tuning.js`(밸런스 도구가 고쳐 쓰는 배율).
+`towers.js`(초소 8종 × 단계·갈래, 값표), `enemies.js`(적·보스, 변신하는 적의 새끼 `TRANSFORMS`, 떼 몸집 `FODDER`, 날 수 있는지 `flies`, 색 단계 `TIERS` 7칸과 늦은 색의 스테이지 `LATE_TIERS`, 갑옷 변종 `PLATED`·전투개미 분대 `SQUADS`의 비율), `constants.js`(조정값 한곳), `map.js`(지도·길·터·장식, 고정 씨앗으로 장식을 흩뿌림), `waves.js`(20×6웨이브), `chapters.js`, `abilities.js`(초소 각성의 값표: 갈래마다 ★5·★8 두 줄과 그 숫자로 쓴 글. 따로 둬서 고쳐도 스테이지 지문의 입력이 안 바뀐다, `sim/awaken.js`가 놀고 `view/awaken-fx.js`·`ui`가 이름·글을 읽는다), `omens.js`(3.1.8 겨울 징조·정예 특성·매복·현상수배의 값표와 글: 스테이지별 징조 `STAGE_OMEN`은 `chapters.js`의 `omen` 칸으로 해시에 든다, 잎 모듈이라 `enemies.js` 밑에 있다), `late.js`(스테이지 9~20의 규칙: 체력 1 + 0.24d + 0.0133d² 배 · 걸음 · 마릿수, 스테이지 5·6·7의 웨이브 묶음을 돌려 쓰고 20은 곰의 8. 스테이지당 웨이브 수 `STAGE_WAVES`도 여기 한 곳), `perks.js`(카드와 대체 카드), `road-cues.js`(길의 이름 `ROAD_SIDES`·색 — 길 이름은 이 표 하나에서 읽는다), `units.js`(3.2.0 두 번째 판: 만 이상 체력·피해를 만·억·조로 쓰는 순수 `compact` 하나. 피해 숫자·대장 줄 설명·초소 판이 같은 규칙을 읽는다), `burrows.js`(굴의 크는 스테이지와 단계 `burrowLevel`, 단계별 호위·굴지기 줄 `BURROW_GROWTH.escorts`: 해시에 든다), `burrow-looks.js`(굴 단계의 브리핑 문구·고리 빛깔·자라는 연출·주변 비움: 해시에 들지 않는 겉모습 한곳), `garrisons.js`(스테이지별 수비대 계획), `text.js`(이야기·적 소개·팁·하는 법), `tuning.js`(밸런스 도구가 고쳐 쓰는 배율). 3.7.0 숲의 한 해(1부 해시에 들지 않는다): `forest-year.js`(바퀴 `YEAR`, 숲 `zoneAt(k)`, 지은 숲 `BUILT`, 잔치, 겨울숲 징조 `WINTER_OMENS`, 숲의 글과 빛·음악, 제값 판매 `REFUND`), `zones.js`(송진 `ZONE`), `bars.js`(세 칸 막대 `BARS`·`BREAK`), `gear.js`(깃털 어깨받이 `GEAR`, `gearAt`), `forest-guests.js`(철 손님 `SEASON_GUESTS`). 독수리 대장 `MASTERS`와 깊은 숲의 겨울 대장 몫(`heavy`)은 `endless-leaders.js`에 있다.
 
 ### 그림 `src/view`
 
@@ -60,6 +62,7 @@
 | `items.js` `effects.js` `numbers.js` `glyphs.js` `feel.js` `number-style.js` `status-cues.js` | 탄·도토리·보급, 폭발·번개·빛줄기·쓰러짐·첫눈·축제, 피해 숫자와 ★N 글자(글자판 사각형, 장면 뒤에 그리기 호출 1번), 타격감 상수 한곳. `number-style.js`(순수): 한 방의 숫자 모양(치명이 짝 말을 지킨다)과 폭발 합계의 순서 무관 규칙. `status-cues.js`(순수): 갑옷이 얼마나 깎였는지(`armourCut`)와 머리 위 ˅ 표시 개수(`shredLevel`) |
 | `awaken-fx.js` | 초소 각성의 능력 연출(3.1.5): `ability` 사건마다 하나씩(큰 일제 사격·하늘 벼락·해일 물보라…)과 땅에 몇 초 남는 불씨·얼음판. 3.2.0부터 불씨·얼음판은 사건을 따라 그리지 않고 시뮬레이션의 땅 위 판(`sim.fields`, 읽기 전용 살아 있는 목록)을 프레임마다 읽어 그린다(그려진 판 = 타는 판): 그을린 땅·잉걸불·불꽃 혀(`effects.js`의 불꽃 층, 그릴 때만 1회)·불티, 패치 안 동물에 호박색 틴트(`enemies.fire`)와 작은 불꽃, 불씨 틱의 `dot`을 패치별로 1초 합쳐 "불씨 N" 하나로(`numbers.js`). 그리는 패치·불꽃 수는 폰 등급별로 고정 상한이다 |
 | `ambient.js` `wind.js` | 마을 다람쥐·새·반딧불·낙엽을 움직인다. 바람 셰이더가 풀과 나무의 뿌리를 고정하고 끝을 흔든다 |
+| `zones.js` `barn-sign.js` | 3.7.0 송진 웅덩이(짙은 호박색·어두운 테두리, 효과 고리 층의 자국 셋과 솔방울 둘, 많아야 `ZONE.marks`)와 '송진' 글자, 독수리 대장 바람 예고(민트 자국과 잎 바람), 145웨이브부터 곳간 지붕의 '숲지기 N년' 팻말 |
 | `leak-runners.js` `scenery-fade.js` | 곳간을 턴 동물과 보스가 항아리를 들고 달아나는 연출, 수비대장·보스를 가리는 장식 비치게 하기 |
 | `level-up.css` | 대장의 레벨업 연출이 끝나면 화면 아래에 카드 판을 펼친다. 판과 입력은 UI가 맡는다 |
 

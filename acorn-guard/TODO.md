@@ -29,6 +29,7 @@ v3.1.0(2026-12-01)에서 PT-18–PT-34를 모두 반영했다. 끝낸 항목은 
 ## 4. 이 상자에서 못 하는 배포
 
 - [ ] Firebase 두 곳(허브 `play-land.web.app`, 단독판 `acorn-defense.web.app`)은 로그인한 PC에서 올린다. 명령은 [DEPLOY.md](docs/DEPLOY.md).
+- [ ] 3.7.0 '숲의 한 해': Firebase 두 곳에 3.7.0을 올린다. 로그인한 PC에서 `v3.7.0` 커밋으로, 허브는 `cd hub && npm run site && npm test` 뒤 저장소 뿌리에서 `firebase deploy --only hosting --project nydad-labs`(사이트 `play-land`, `site-dist/`), 단독판은 `cd acorn-guard && npm test && npm run build && node tests/smoke.mjs` 뒤 `firebase deploy --only hosting:acorn-defense --project nydad-labs`. 올린 뒤 두 주소의 제목 화면이 v3.7.0인지, 콘솔 에러가 없는지 본다. GitHub Pages·두 APK·릴리스 v3.7.0은 이 상자에서 올린다([DEPLOY.md](docs/DEPLOY.md) Android 앱 빌드).
 
 ## 남긴 코드와 이유
 

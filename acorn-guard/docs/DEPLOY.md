@@ -113,6 +113,13 @@ npm run apk                   # vite build → cap sync android → gradlew asse
 
 결과는 `android/app/build/outputs/apk/release/app-release.apk`다. 올릴 때는 `acorn-guard.apk`라는 이름으로 `hub/apk/`(또는 `PLAY_LAND_APK_DIR`)에 두고 사이트를 다시 만든다(`cd hub && npm run site`). APK는 git에 올리지 않는다. `cd hub && npm run apk -- --acorn-guard`는 play land 앱과 이 APK를 한 번에 만들고, 같은 키로 서명됐는지 확인한 뒤 `hub/apk/play-land.apk`, `hub/apk/acorn-guard.apk`로 둔다.
 
+이 저장소를 받은 클라우드 상자(3.6.0·3.7.0을 여기서 만들었다)에서는 이렇게 한다.
+
+- Android SDK가 `/opt/android-sdk`에 있다. APK를 만들 때 `ANDROID_HOME=/opt/android-sdk`를 준다(`cd hub && ANDROID_HOME=/opt/android-sdk npm run apk -- --acorn-guard`). `hub/scripts/deploy-pages.sh`도 `ANDROID_HOME`·`ANDROID_SDK_ROOT`가 없으면 `/opt/android-sdk`의 `aapt`로 두 APK의 versionName을 읽는다.
+- 브라우저를 쓰는 검사와 도구(`node tests/smoke.mjs`, `tests/wallet-note.mjs`, 허브의 `npm test`, `tools/shot-game.mjs`, `tools/bench-player.mjs`)는 playwright가 받은 크로미움이 없으니 미리 깔린 것을 `AG_CHROMIUM=/opt/pw-browsers/chromium`으로 가리킨다.
+- 코어 넷을 여러 일이 나눠 쓸 때는 `AG_WORKERS=2`로 `npm test`, `tools/freeze-check.mjs`, `tools/endless-econ.mjs`의 일꾼 수를 줄인다.
+- GitHub Pages는 `hub/scripts/deploy-pages.sh <버전> "<요약>"`이 올린다(먼저 `--dry-run`). 두 APK가 2시간 안에 만들어졌고 versionName이 그 버전이어야 하며, rsync가 없으면 gh-pages 작업 트리를 비우고 `cp -a`로 옮긴다. 3.7.0은 `hub/scripts/deploy-pages.sh 3.7.0 "숲의 한 해 · 솔숲과 겨울숲"`, 그다음 main을 빨리 감아 올리면 `.github/release.env`의 `v3.7.0` 릴리스가 나간다. Firebase 두 곳은 로그인한 PC에서 올린다([남은 일](../TODO.md) §4).
+
 ### 서명 키
 
 - 릴리스 서명은 `android/keystore.properties`(`storeFile`, `storePassword`, `keyAlias`, `keyPassword`)와 그 키 파일(`*.jks`)을 읽는다. 둘 다 git에 올리지 않는다(`android/.gitignore`).

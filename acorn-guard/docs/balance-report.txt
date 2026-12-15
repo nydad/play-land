@@ -1,3 +1,106 @@
+BALANCE-3.6.0 재밌게 · 2026-12-15 · the fun package on the 3.6.0 tree: 손맛 한 방, 진짜 보급 슬롯, 겨울 황금 두꺼비, 빠른 사냥 (owner: "게임도 더 재밌게
+해봐 재밌게"). The version stays 3.6.0 and RULES_VERSION 14; it is the sequel plan's M0 and the last update of the first game.
+
+Commands, from acorn-guard/ on the merged tree ("before" is a5c1670, the 3.6.0 the section below shipped; "after" is the merged tree):
+  node tools/stage-check.mjs --snap --chapters=1-20          (seeds 1-2; tools/stage-snapshots.json re-recorded at the merge)
+  node tools/endless-econ.mjs --seeds=1-6 --spend=focus --openCards=1 --stopAfter=2
+                                                             (--waves was not kept with the log; every run ended 2 waves after its fall, by k131)
+  node tools/slot-report.mjs --run --profile=normal --seeds=2
+  AG_WORKERS=3 node tools/fun-metrics.mjs --skill=normal --seeds=3 --chapters=9-20
+The rows marked "build" come from the builders' own runs on their branches before the merge (the toad's probes, the quick hunt's calibration);
+everything else is the merged tree.
+
+1. WHAT MOVES THE NUMBERS (A, 손맛 한 방, is view, HUD and audio only: no sim, save or outcome change)
+  slot      from story stage 3 and endless wave 25 (SLOT.storyFrom, endlessFrom; jackpots on) the tiers are 65/25/10 (SLOT.tiers; 3.6.0's 70/25/5
+            is SLOT.legacyTiers, still used before and on the jackpot-free boards); the run's first 777 comes by its third crate under the rule
+            (SLOT.firstJackpotBy 3, s.slotPity, checkpointed); a 777 pays SLOT.cappedPurse (0.5) purse more for each buff at its cap, so its rain
+            is 2-4 purses (crateMaxPurse = purse x max(bigMul, 2 + 4 x 0.5) = 4 purses)
+  toad      from story stage 9 and endless wave 25 (TOAD.storyFrom, endlessFrom) the golden toad is slick: no tower, trap, honey, fire or log
+            touches it; the hero catches it within TOAD.catchR 1.3 m + its size (1.94 m) for TOAD.catchMul 2x its bounty, a king (one toad in six:
+            a wave sends one toad at most, crowned when mix(seed, wave, SALT.kingToad) < 1/6; no draw) 3x that again; it leaps 2.8 m twice and
+            turns home 3.5 m before the shared trunk, biting nothing. Spawn odds and timing are unchanged (WAVE.toadChance 0.45 from a stage's
+            second wave, never a boss wave)
+  quick     from endless wave 25 a leader felled with more than ENDLESS_PAY.mark.quickRoad (0.9) of its road left leaves mark.quick (2) marks;
+            a checkpoint holds up to mark.perWave (6, was 3) marks a wave reached
+  salt      SALT.kingToad is 0xc4d7: the first value, 0x6fb3, was VISIT_SALT.wave (a king-toad wave would have followed the guest roll);
+            tests/data.test.mjs now holds every derived-roll salt distinct, keyed ranges included
+
+2. STORY, STAGE-CHECK (seeds 1-2, every one of the 62 rows PASS)
+  Stage 1 is byte-identical in the snapshot file; stage 2 differs only in lazy.nextInputHash (stage 3's digest); stages 4-8 only in their input
+  hashes (the digest binds the slot from stage 3, tools/stage-digest.mjs rulesAt); stage 3 moved its seed-1 normal and carry samples (median
+  barn 48 kept, minutes 3.75 -> 3.77); stages 9-20 were re-recorded. The good profile plays jackpot-free (the old table, no toads) and is the
+  same sample for sample.
+  stage  normal barn      minutes        lazy barn
+      9   81.0 ->  81       4.18 -> 4.03    0.0 ->  0
+     10   87.0 ->  77.25    4.52 -> 4.54   22.4 ->  8.7
+     11   74.0 ->  74       4.57 -> 4.58   37.0 -> 41.1
+     12   82.5 ->  65       4.02 -> 4.02   31.7 -> 26.2
+     13   74.0 ->  74       3.44 -> 3.48   61.2 -> 66
+     14   89.0 ->  78       3.81 -> 3.86   12.0 -> 29.5
+     15   55.5 ->  55.85    4.32 -> 4.31    3.5 ->  2.5
+     16   82.8 ->  87       4.24 -> 4.16    3.1 ->  3.1
+     17   65.0 ->  65       3.89 -> 3.85   17.1 ->  0
+     18  100.0 -> 100       3.72 -> 3.59   56.2 -> 49.11
+     19   68.4 ->  77.2     3.77 -> 3.77    7.3 -> 21.6
+     20   20.0 ->  20       3.13 -> 3.2    25.6 -> 21.49
+  Late stages 9-20: normal untouched in 1 of 12 (1 before), mean 73.3 -> 71.2 (gate <= 80): a little tenser, not softer. Good lost 2 of 24
+  (stages 15, 16, as before); stage 11 not a lone spike (normal 74, good 55.1); non-boss share of the barn lost 20.3% -> 19.8% (409 of 2063 over
+  48 samples, gate >= 10%). Clears 9-20: normal 24/24, good 22/24, lazy 15/24 -> 14/24. Leader leaks (samples, normal/good): boar 2/4, antking
+  1/4 -> 2/4, moleking 8/11, owl 0/5, hedgeking 1/3, crowking 1/2 -> 2/2, frostfox 4/6, kingbeetle 2/2. Snapshot minutes 78.96 -> 78.74
+  (70-119.5).
+  Why the rules start where they do (the plan's prototype on the unmodified tree, seeds 1-2): the 65/25/10 slot with its promise from stage 1
+  MISSed stage 2 (normal median 96 against 45-75); the slick toad from stage 1 MISSed stage 1, the carry of stages 2 and 3 and stage 8's
+  minutes, from stage 3 still stage 8's minutes (3.41 against 3.5). Stages 1-8 sit on a coin flip of the random stream (the stage-1 boar leaks on 5 of 8 seeds).
+
+3. THE SLOT (slot-report --run: one continuous run per seed, stages 3-20, normal bot, a lost wave retried up to 3 times)
+  seed 1   victory, 28 crates opened, 5 777s, first 777 at crate #2
+  seed 2   victory, 25 crates opened, 1 777,  first 777 at crate #3
+  777 under the new table: 6 of 53 crates = 11.3% (target 8-12%); 3 of the 6 turned capped buffs into acorns. No crate of these runs opened
+  under 70/25/5. Build: a retry and a reload agreed on 40 of 40 probes; an ordinary crate covers the field about 3.7 s -> 2.2 s.
+
+4. THE TOAD
+  fun-metrics, normal bot, stages 9-20, seeds 1-3: 66 of 66 slick toads caught (gate >= 60%).
+  Build, seeds 1-2: at stages 9, 12 and 15 a leader who never leaves startPoint caught 0 of 13 (17 of 17 before the toad turned home before
+  the trunk); over stages 9-20 the normal bot with its chase off caught 16 of 52 (31%). A slick toad is on the field 10-26 s; every story
+  road and every endless site road ends in the same 50.4 m trunk from (-6, -18), so it turns home at (-2.5, -18) or (-9.5, -18).
+
+5. ENDLESS ECONOMY (endless-econ, seeds 1-6, focus, --openCards=1; "before" from section 6 of BALANCE-3.6.0 and the quick-hunt build's base run)
+  seed                     1        2        3        4        5        6
+  virtual barn fell     120->124 122->122 123->129 122->119 117->122 120->128
+  first leak after k30  k72      k62      k46      k112     k72->k59 k74
+  most stars a tower    44->45   46->45   46->48   47->44   44       45->47
+  quick k49-120         12/23    8/23     9/23     8/23     11/23    16/23
+  quick k25-72          10/17    8/17     11/17    8/17     10/17    15/17
+  marks k50/100/120     17/44/52 17/39/48 18/42/50 17/40/48 17/44/51 21/50/60
+  - The fall: mean 120.7 -> 124.0 (+4, 0, +6, -3, +5, +8). This pass did not split the fall's leaks by leader and animal.
+  - Quick falls, all seeds: k25-48 41/66 (62%), k49-96 50/102 (49%), k97-144 15/44 (34%); k49-120 64/138 (46%), k25-72 62/102 (61%).
+  - Marks held: before 11/28/34 at k50/100/120 (seeds 1-6, a5c1670), now 17-21 / 39-50 / 48-60: at k120 every leader takes +384% to +480% from
+    marks (mark.boss 0.08 each) where it took +272%.
+  - Calibration of the quick line (build, seeds 1-6, k49-120 / k25-72 share, falls): 0.5 99% / 100% (seeds 1-6), 0.6 100% / 100% (seeds 1-2); 0.8 67% / 82%, 130 123 122 113
+    122 119; 0.85 57% / 74%, 128 126 126 134 128 119; 0.9 42% / 62%, 117 117 117 113 121 120. 0.9 shipped; merged with the slot and the toad
+    it reads 46% / 61% and the falls above.
+  - 3.4.0 checks: ok on all six (no wave pays 1억 before k250, no tower above 256 stars, k120 pay of seeds 3 and 6 32.9만 and 29.6만 within
+    15만-45만).
+
+6. FUN METRICS ON THE MERGED TREE (normal bot, seeds 1-3, stages 9-20)
+  PASS: 두꺼비 잡음 100 (66/66), 보통 완주 3/3, kills a minute, most animals on the field, luck moments a minute (15.32-32.59 a stage), the
+  longest gap between big moments (16.32-27.1 s a stage, 37.23 overall; gate <= 60), stage minutes, end barn, sites waiting on a next step, the
+  leaders' slowed share, honey pots that worked a wave.
+  FAIL: 연속 판 곳간 100 미만 스테이지 2/7 (stages 13-19 median barn 100 100 100 100 80 100 94.4; the gate wants 4 of 7 bitten). It was also red in
+  the toad fix run (0/7), and 6/7 (PASS) in the toad build's own run; the slot builds did not run fun-metrics. The other FAIL rows are the v1 fun
+  meter's (level-ups, gauge seconds, whole-campaign minutes read on stages 9-20 only, fever share, spending, minutes after the last purchase,
+  damaged waves, the log's share of leader damage); this pass did not run the tree before on the same command, so it claims nothing about them.
+
+7. KNOWN RISKS
+  - The quick share and the toad catches are a bot's: it reads the toad's road and home and the leader's road share. A human board may fall
+    quick less often and miss toads (TODO.md section 1 asks the owner).
+  - Marks at k120 are 1.4x-1.8x what they were, so late leaders die faster; the fall moved +3.3 waves on average and no check broke.
+  - The endless fall is chaotic: the quick line alone at 0.9 fell at k113-121, merged k119-129. Read a fall against its own seed, not alone.
+  - The 777 share comes from two runs (5 and 1 777s): 11.3% is inside its target, the spread between runs is wide.
+  - The continuous-play tension row stays red (section 6); late stages 13-19 end unbitten on 5 of 7 for the normal bot.
+  - Two seeds decide a stage snapshot, as before.
+
+
 BALANCE-3.6.0 · 2026-12-14 · the endless forest's leaders past wave 100, and the thrown burning log (owner: "끝없는 숲 100넘어가면 보스몬스터를
 도저히 잡을수없어 체력이 안다는거 같아 제대로 확인해보고 게임성도 더 강화하고 계속 재밌게 즐길수있게 해줘", "대장의 통나무랑 폭격이 같이 있는것도
 이상하고 맞추기도 힘들어")

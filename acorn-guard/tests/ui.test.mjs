@@ -7,6 +7,7 @@ import { emitSnow } from '../src/view/weather.js';
 import { Feel, FEEL } from '../src/view/feel.js';
 import { createScore } from '../src/audio/music.js';
 import { hz } from '../src/audio/synth.js';
+import { effects } from '../src/audio/effects.js';
 import { Numbers } from '../src/view/numbers.js';
 import { PRELOAD, SHAPES } from '../src/view/glyphs.js';
 import { brotliDecompressSync } from 'node:zlib';
@@ -30,7 +31,7 @@ import { WAVES } from '../src/data/waves.js';
 import { group, terminalForest } from '../src/sim/_fixtures/forest.js';
 import { briefCounter, chapterBrief, siteLine, rulesSeen } from '../src/ui/briefing.js';
 import { towerWarning, makeBossHud, phaseLines, LEADER_HEAT, LEADER_BEAT_TIME, leaderHp, fineFill, LEADER_BAR_STEPS } from '../src/ui/boss-hud.js';
-import { feverFill, feverNotice, makeLuckHud, makeSlot, makeBuffChips, slotArt, slotBadge, slotCaption, slotDetail, prizeLine, chipTip, STOPS, HOLD, SHOW, CAPPED_LINE } from '../src/ui/luck.js';
+import { feverFill, feverNotice, makeLuckHud, makeSlot, makeBuffChips, slotArt, slotBadge, slotCaption, slotDetail, prizeLine, chipTip, STOPS, HOLD, SHOW, CAPPED_LINE, CAPPED_CAPTION } from '../src/ui/luck.js';
 import { perkCopy } from '../src/ui/perk-effects.js';
 import { makeScreens, stageProgress, endlessRows } from '../src/ui/screens.js';
 import { makeRecordWatch, storedBest, marksOf, markShare, huntBonus, markNotice, markChip, milestoneNotice, nextMilestone, MILESTONE_EVERY, RECORD_NOTICE, MARK_NOTICE, MILESTONE_NOTICE } from '../src/ui/endless.js';
@@ -851,10 +852,11 @@ test('a first resistance explanation survives a boss banner and stage change',()
 const roll=(id,result,tier='normal',prizes=null,reel=['acorns','dmg','rate','range','cheap','fever','jackpot'])=>({type:'crateRoll',id,result,tier,reel,
   prizes:prizes ?? [{kind:result,amount:result==='dmg' ? 0.1 : 1}]});
 const shown=(slotNode,i)=>slotNode.children[1].children[i].children[0].children[1].children[0]?.innerHTML;
-function slotRig(t,{reduced=false,covered=()=>false,totals=()=>({dmg:0.15}),compact=false,stops=false}={}) {
+function slotRig(t,{reduced=false,covered=()=>false,totals=()=>({dmg:0.15}),compact=false,handheld=false,stops=false,opens=false,noFlash=()=>false}={}) {
   setupDom(t);
   const log=[], mq={matches:reduced}, phone={matches:compact};
-  const slot=makeSlot({reduced:mq,covered:()=>covered(),totals,compact:phone,onSpin:()=>log.push('spin'),onLand:r=>log.push('land:'+r.id),
+  const slot=makeSlot({reduced:mq,covered:()=>covered(),totals,compact:phone,phone:{matches:handheld},noFlash,
+    onSpin:()=>log.push('spin'),onLand:r=>log.push('land:'+r.id),onOpen:opens ? r=>log.push('open:'+r.id) : undefined,
     onStop:stops ? (i,r)=>log.push('stop'+i+':'+r.id) : undefined});
   return {slot,log,mq,phone,node:slot.node};
 }
@@ -1011,23 +1013,64 @@ test('3.6.0 on a phone held upright the slot is the compact card (reels and one 
   assert.deepEqual(calm.log,['land:2']);
   assert.ok(calm.node.classList.contains('landed') && calm.node.classList.contains('compact'));
   assert.deepEqual(lockedReels(calm.node),[true,true,true]);
+  // The card tells the HUD when it comes up (ui/index.js places a compact card under the band then), once a roll, before it shows and spins.
+  const told=slotRig(t,{compact:true,opens:true});
+  told.slot.push(roll(3,'dmg')); told.slot.push(roll(4,'rate','normal',[{kind:'rate',amount:0.05}]));
+  const seenHidden=[], first=makeSlot({reduced:{matches:false},covered:()=>false,compact:{matches:true},onOpen:()=>seenHidden.push(first.node.hidden)});
+  first.push(roll(5,'dmg'));
+  assert.deepEqual(seenHidden,[true],'told before it shows'); assert.equal(first.node.hidden,false);
+  assert.deepEqual(told.log,['open:3','spin']);
+  // (A waiting roll speeds the first one up, 2.2 times, and shortens its hold to 0.7 s.)
+  spin(told.slot,STOPS.normal[2]/2.2+0.7+0.1);
+  assert.deepEqual(told.log,['open:3','spin','land:3','open:4','spin']);
   // The wiring: the upright phone's media query (max-width 600 px) is the one the HUD's phone layout uses; the card's rules (style.css).
   const index=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8'), css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
   assert.match(index,/const upright=matchMedia\('\(max-width: 600px\) and \(min-height: 501px\), \(max-width: 600px\) and \(orientation: portrait\)'\)/);
   assert.match(index,/makeSlot\(\{reduced,covered,compact:upright,/);
-  assert.match(css,/\.ag-slot\.compact \.ag-slot-reel \{font-size:56px;/);
   assert.match(css,/\.ag-slot\.compact \.ag-slot-detail \{display:none;\}/);
-  assert.match(css,/\.ag-slot\.compact \.ag-slot-caption, \.ag-slot\.compact\.jackpot \.ag-slot-caption \{[^}]*font-size:15px; line-height:16px; white-space:nowrap;/);
-  assert.match(css,/\.ag-slot\.compact \.ag-slot-badge, \.ag-slot\.compact\.jackpot \.ag-slot-badge \{[^}]*font-size:15px; line-height:16px;/);
-  // Its height budget: borders 2+2, padding 1+2, the 56 px reels, a 2 px gap and the 16 px line with the badge's 1 px borders: 83 px (at most 84).
-  assert.ok(2+2+1+2+56+2+16+2<=84);
-  assert.match(css,/\.ag-slot\.compact \{top:calc\(var\(--safe-t\) \+ 140px\); width:max-content; max-width:calc\(100% - 16px\); padding:1px 8px 2px; gap:2px 6px;/);
+  // Its height, from the declarations the card is drawn with (a rule's later declaration wins, as in the browser): the card's borders and padding,
+  // the reels' strip (its padding and a reel of 1em at its font size), the row gap and the line under it (the taller of the badge, with its
+  // borders, and the caption). The plan's budget: at most 84 px.
+  const rule=selector=>{
+    const at=css.indexOf(selector+' {');
+    assert.ok(at>=0,selector);
+    return css.slice(at+selector.length+2,css.indexOf('}',at));
+  };
+  const prop=(body,name)=>{
+    const all=[...body.matchAll(new RegExp('(?:^|[;{\\s])'+name+':([^;]+)','g'))];
+    assert.ok(all.length,name);
+    return all.at(-1)[1].trim();
+  };
+  const px=value=>{ assert.match(value,/^(-?[\d.]+px|0)$/); return Number.parseFloat(value); };
+  const box=value=>{ const v=value.split(/\s+/).map(px); return {top:v[0],bottom:v[2]??v[0]}; };
+  const card=rule('.ag-slot.compact'), reels=rule('.ag-slot.compact .ag-slot-reels'), reel=rule('.ag-slot.compact .ag-slot-reel');
+  const badge=rule('.ag-slot.compact .ag-slot-badge, .ag-slot.compact.jackpot .ag-slot-badge');
+  const caption=rule('.ag-slot.compact .ag-slot-caption, .ag-slot.compact.jackpot .ag-slot-caption');
+  const border=px(prop(card,'border-width')), pad=box(prop(card,'padding')), rowGap=px(prop(card,'gap').split(/\s+/)[0]);
+  const strip=box(prop(reels,'padding')), reelSize=px(prop(reel,'font-size'));
+  const line=Math.max(px(prop(badge,'line-height'))+2*px(prop(badge,'border-width')),px(prop(caption,'line-height')));
+  const height=2*border+pad.top+pad.bottom+strip.top+strip.bottom+reelSize+rowGap+line;
+  assert.equal(reelSize,56); assert.equal(px(prop(caption,'font-size')),15); assert.equal(px(prop(badge,'font-size')),15);
+  assert.ok(height<=84,'the compact card is '+height+' px tall');
+  assert.equal(height,83);
+  // The card stands under the band: at least 140 px down, lower when the band's measured bottom (--slot-below) is, never past 45% of the height;
+  // with a boss warning up, at least 236 px down. Measured only when the card comes up or the band changes shape (not every frame).
+  assert.equal(prop(card,'top'),'clamp(calc(var(--safe-t) + 140px),var(--slot-below,0px),45dvh)');
+  assert.match(css,/#ui\.ag-boss-visible \.ag-slot\.compact \{top:max\(calc\(var\(--safe-t\) \+ 236px\),min\(var\(--slot-below,0px\),45dvh\)\);\}/);
+  assert.match(index,/onOpen:\(\)=>placeSlot\(true\)/);
+  assert.match(index,/function placeSlot\(opening=false\) \{\n    if\(!upright\.matches \|\| \(!opening && slot\.node\.hidden\)\) return;\n    const below=Math\.ceil\(band\.getBoundingClientRect\(\)\.bottom-game\.getBoundingClientRect\(\)\.top\+6\);/);
+  assert.match(index,/if\(shape!==bandShape\) \{bandShape=shape;placeSlot\(\);\}/);
+  // No transition of its place with reduced motion.
+  assert.match(css,/@media \(prefers-reduced-motion:reduce\) \{[^@]*\.ag-slot\.compact \{transition:none;\}/);
 });
 
-test('3.6.0 the 777 show runs on the jackpot tier only: the badge stands, pooled coins fall, and the flash setting off keeps the edge dark',t=>{
+test('3.6.0 the 777 show runs on the jackpot tier only: its own gold flash, the badge stands, pooled coins fall; the flash setting off flashes nothing',t=>{
   const coinsShown=show=>show.children.filter(n=>n.classList.contains('ag-slot-coin') && !n.hidden).length;
   const parts=[{kind:'fever',amount:6},{kind:'acorns',amount:900}];
-  const desk=slotRig(t);
+  // Each show's flash: the first frame's opacity of the flash layer's animation.
+  const watch=rig=>{ const seen=[], flash=rig.slot.show.querySelector('.ag-slot-flash');
+    flash.animate=frames=>{ seen.push(frames[0].opacity); return {cancel() {}}; }; return seen; };
+  const desk=slotRig(t), deskFlash=watch(desk);
   assert.equal(desk.slot.show.hidden,true);
   assert.equal(desk.slot.show.children.filter(n=>n.classList.contains('ag-slot-coin')).length,SHOW.coins.desktop);
   assert.equal(desk.slot.show.querySelector('.ag-slot-777').textContent,slotBadge('jackpot'));
@@ -1035,67 +1078,145 @@ test('3.6.0 the 777 show runs on the jackpot tier only: the badge stands, pooled
   desk.slot.push(roll(1,'dmg','big')); spin(desk.slot,STOPS.big[2]+0.05);
   assert.ok(desk.node.classList.contains('landed')); assert.equal(desk.slot.show.hidden,true);
   spin(desk.slot,HOLD.big+0.1);
+  assert.deepEqual(deskFlash,[]);
   desk.slot.push(roll(2,'jackpot','jackpot',parts)); spin(desk.slot,STOPS.jackpot[2]-0.05);
   assert.equal(desk.slot.show.hidden,true,'not before the 777 lands');
   spin(desk.slot,0.1);
   assert.equal(desk.slot.show.hidden,false); assert.equal(coinsShown(desk.slot.show),SHOW.coins.desktop);
+  assert.deepEqual(deskFlash,[SHOW.edge],'the 777 flashes its own layer');
   spin(desk.slot,Math.max(SHOW.badge,SHOW.fall)+0.05);
   assert.equal(desk.slot.show.hidden,true); assert.equal(coinsShown(desk.slot.show),0);
-  // A phone drops fewer coins, the lean look (a 30 Hz phone) fewer still, reduced motion none (the badge still stands).
-  const phone=slotRig(t,{compact:true});
-  phone.slot.push(roll(3,'jackpot','jackpot',parts)); spin(phone.slot,STOPS.jackpot[2]+0.05);
-  assert.equal(coinsShown(phone.slot.show),SHOW.coins.phone);
-  const lean=slotRig(t,{compact:true});
-  globalThis.document.documentElement={classList:{contains:name=>name==='ag-lean'}};
-  lean.slot.push(roll(4,'jackpot','jackpot',parts)); spin(lean.slot,STOPS.jackpot[2]+0.05);
-  assert.equal(coinsShown(lean.slot.show),SHOW.coins.lean);
-  const calm=slotRig(t,{reduced:true});
+  // A phone drops fewer coins, held upright or not (a 60 Hz phone held sideways is a phone too: the renderer's test, a coarse pointer or a
+  // short side of 600 px at most); the busy look (a 30 Hz phone, or the renderer's crowded rung) fewer still; reduced motion none.
+  for (const [setup,want] of [[{compact:true},SHOW.coins.phone],[{handheld:true},SHOW.coins.phone],[{compact:true,handheld:true},SHOW.coins.phone]]) {
+    const phone=slotRig(t,setup);
+    phone.slot.push(roll(3,'jackpot','jackpot',parts)); spin(phone.slot,STOPS.jackpot[2]+0.05);
+    assert.equal(coinsShown(phone.slot.show),want,JSON.stringify(setup));
+  }
+  for (const busy of ['ag-lean','ag-crowded']) for (const setup of [{},{handheld:true}]) {
+    const lean=slotRig(t,setup);
+    globalThis.document.documentElement={classList:{contains:name=>name===busy}};
+    lean.slot.push(roll(4,'jackpot','jackpot',parts)); spin(lean.slot,STOPS.jackpot[2]+0.05);
+    assert.equal(coinsShown(lean.slot.show),SHOW.coins.lean,busy);
+  }
+  const calm=slotRig(t,{reduced:true}), calmFlash=watch(calm);
   calm.slot.push(roll(5,'jackpot','jackpot',parts));
   assert.equal(calm.slot.show.hidden,false); assert.equal(coinsShown(calm.slot.show),0);
+  assert.deepEqual(calmFlash,[SHOW.edgeCalm],'reduced motion flashes faintly');
+  const dark=slotRig(t,{noFlash:()=>true}), darkFlash=watch(dark);
+  dark.slot.push(roll(6,'jackpot','jackpot',parts)); spin(dark.slot,STOPS.jackpot[2]+0.05);
+  assert.equal(dark.slot.show.hidden,false); assert.deepEqual(darkFlash,[],'the flash setting off: no flash');
   // A card or a menu over the field ends the show at once; so does a run change.
   let cover=false;
   const held=slotRig(t,{covered:()=>cover});
-  held.slot.push(roll(6,'jackpot','jackpot',parts)); spin(held.slot,STOPS.jackpot[2]+0.05);
+  held.slot.push(roll(7,'jackpot','jackpot',parts)); spin(held.slot,STOPS.jackpot[2]+0.05);
   assert.equal(held.slot.show.hidden,false);
   cover=true; held.slot.sync(1/60);
   assert.equal(held.slot.show.hidden,true); assert.equal(coinsShown(held.slot.show),0);
-  // The gold edge: SHOW.edge for the 777, faint with reduced motion, none with the flash setting off.
-  assert.deepEqual(SHOW,{edge:0.6,fall:1.4,badge:1.6,coins:{desktop:24,phone:14,lean:8}});
-  const flashes=reduced=>{
-    const root=new Element('div'), gauge=child(root,'div','ag-fever'), edge=child(root,'div','ag-gold-edge'), seen=[];
-    child(gauge,'i'); child(gauge,'b'); child(gauge,'small');
-    edge.animate=frames=>{ seen.push(frames[0].opacity); return {cancel() {}}; };
-    return {hud:makeLuckHud(root,{matches:reduced}),root,seen};
-  };
-  const bright=flashes(false); bright.hud.jackpot(SHOW.edge); assert.deepEqual(bright.seen,[0.6]);
-  const faint=flashes(true); faint.hud.jackpot(SHOW.edge); assert.deepEqual(faint.seen,[0.28]);
-  const dark=flashes(false); dark.root.classList.add('ag-no-flash'); dark.hud.jackpot(SHOW.edge); assert.deepEqual(dark.seen,[]);
-  // The wiring: a 777 flashes the edge at SHOW.edge (with reduced motion too: jackpot() keeps it faint) and plays its own fanfare; a big prize
-  // keeps 3.0.9's flash; each reel's stop clicks.
+  assert.deepEqual(SHOW,{edge:0.6,edgeCalm:0.28,flash:0.45,fall:1.4,badge:1.6,coins:{desktop:24,phone:14,lean:8}});
+  // 3.6.0 review: the 777's fever holds the gold edge at full opacity (.ag-gold-edge.active), so flashing that edge from 0.6 was a dip below what it
+  // already showed: the 777 flashes its own layer, a stronger gold than the edge's (its rim more opaque), over it. A big prize still flashes the
+  // edge (3.0.9), from 0.87 of the edge's fainter gold: the 777's flash is the brighter one.
+  const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  assert.match(css,/\.ag-gold-edge\.active \{opacity:1;\}/);
+  const rim=selector=>{ const body=css.slice(css.indexOf(selector+' {')); const stops=[...body.slice(0,body.indexOf('}')).matchAll(/#[0-9a-f]{6}([0-9a-f]{2})/g)];
+    return Number.parseInt(stops.at(-1)[1],16)/255; };
+  assert.ok(SHOW.edge*rim('.ag-slot-flash')>0.87*rim('.ag-gold-edge'),'the 777 flash outshines a big prize\'s');
+  assert.ok(SHOW.edge*rim('.ag-slot-flash')>rim('.ag-gold-edge'),'and the fever\'s lit edge under it');
+  assert.match(css,/\.ag-no-flash \.ag-slot-flash \{display:none;\}/);
+  // The wiring: a 777 plays its own fanfare and leaves the edge alone; a big prize keeps 3.0.9's flash; each reel's stop clicks.
   const index=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
   assert.match(index,/onCrateResult\?\.\(roll\.tier==='jackpot' \? 'slotJackpot' :/);
-  assert.match(index,/if \(roll\.tier==='jackpot'\) \{luck\.jackpot\(SHOW\.edge\);haptic\(60\);\}/);
-  assert.match(index,/onStop:\(\)=>onCrateResult\?\.\('reelStop'\)/);
+  assert.match(index,/if \(roll\.tier==='jackpot'\) haptic\(60\);\n\s*else if \(roll\.tier==='big' && !reduced\.matches\) \{luck\.jackpot\(\);haptic\(36\);\}/);
+  assert.match(index,/noFlash:\(\)=>root\.classList\.contains\('ag-no-flash'\)/);
+  assert.match(index,/const handheld=matchMedia\('\(pointer: coarse\), \(max-width: 600px\), \(max-height: 600px\)'\);/);
+  assert.match(index,/makeSlot\(\{reduced,covered,compact:upright,phone:handheld,/);
+  // The renderer's own test of a phone is the same one; it marks the crowded rung on the page as it does the lean look.
+  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8'), renderer=readFileSync(new URL('../src/view/renderer.js',import.meta.url),'utf8');
+  assert.match(main,/mobile: matchMedia\('\(pointer: coarse\)'\)\.matches \|\| Math\.min\(innerWidth, innerHeight\) <= 600/);
+  assert.match(renderer,/const crowded = level === 6;\n\s*if \(crowded !== this\.crowded\) globalThis\.document\?\.documentElement\?\.classList\.toggle\('ag-crowded', crowded\);/);
+  assert.match(index,/onStop:\(i,roll\)=>onCrateResult\?\.\(roll\.tier==='jackpot' \? 'reelLock' : 'reelStop'\)/);
   assert.match(index,/game\.append\(starReels\.node,starReels\.mark,slot\.show,slot\.node\)/);
   const audio=readFileSync(new URL('../src/audio/index.js',import.meta.url),'utf8');
-  assert.match(audio,/'starJackpot', 'reelStop', 'slotJackpot'\]\.map/);
+  assert.match(audio,/'starJackpot', 'reelStop', 'reelLock', 'slotJackpot'\]\.map/);
+  // Plan B: each 7 locks with a click (reelLock: the stop's knock and a bell over it), and no slot voice is louder than the star jackpot's salute.
+  const voices=name=>{ const gains=[]; effects[name]({tone:(f,d,g)=>gains.push(g),noise:(f,d,g)=>gains.push(g)}); return gains; };
+  const loudest=name=>Math.max(...voices(name));
+  assert.equal(voices('reward-reelStop').length,2,'a plain stop is one knock (its tone and its noise)');
+  assert.ok(voices('reward-reelLock').length>voices('reward-reelStop').length,'a 7 locking says more than a plain stop');
+  for (const name of ['reward-reelStop','reward-reelLock','reward-slotJackpot']) assert.ok(loudest(name)<=loudest('reward-starJackpot'),name);
 });
 
-test('3.6.0 a 777 that found buffs at their caps says it paid them as acorns',()=>{
+// 3.6.0 review: the sim pays a crate at once, so the fever's gauge, the gold edge, the '피버!' line, the fever's sound and the field's 777 pillar all
+// told the prize while the third reel still turned. They wait for the reels now, as the buff chips do (and as a star's result waits for its reel).
+test('3.6.0 a fever a slot roll wins, and the field\'s tier burst, wait for its reels to land',t=>{
+  const parts=[{kind:'fever',amount:10},{kind:'acorns',amount:900}];
+  const {slot}=slotRig(t);
+  assert.equal(slot.holds('fever'),false);
+  slot.push(roll(1,'jackpot','jackpot',parts)); slot.push(roll(2,'dmg'));
+  assert.equal(slot.holds('fever'),true); assert.equal(slot.holds('dmg'),true); assert.equal(slot.holds('rate'),false);
+  spin(slot,STOPS.jackpot[2]+0.05);
+  assert.equal(slot.holds('fever'),false,'landed: the fever is told'); assert.equal(slot.holds('dmg'),true,'the next roll still waits');
+  // The gauge and the edge: a fever that starts with a spinning roll stays dark until it lands; one already lit stays lit.
+  const root=new Element('div'), gauge=child(root,'div','ag-fever'), edge=child(root,'div','ag-gold-edge');
+  child(gauge,'i'); child(gauge,'b'); child(gauge,'small');
+  const hud=makeLuckHud(root,{matches:false}), fever={gauge:0,t:10};
+  hud.sync(fever,true);
+  assert.ok(!gauge.classList.contains('active') && !edge.classList.contains('active'));
+  assert.equal(gauge.getAttribute('aria-valuetext'),feverFill+' · 0%');
+  hud.sync(fever,false);
+  assert.ok(gauge.classList.contains('active') && edge.classList.contains('active'));
+  hud.sync({gauge:0,t:9},true);
+  assert.ok(gauge.classList.contains('active'),'a lit fever is not put out by the next crate');
+  // The wiring: the notice queue holds a fever line, the HUD syncs the gauge with the hold, the audio leaves a crate's fever to the slot's landing
+  // sound, and the view bursts the tier when the reels land (main.js onSlotLand → view.slotLanded), the opening itself with the plain burst.
+  const index=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
+  assert.match(index,/if\(n\.kind==='fever' && slot\.holds\('fever'\)\) return false;/);
+  assert.equal(index.match(/luck\.sync\(live\.fever,slot\.holds\('fever'\)\)/g).length,2);
+  assert.ok(!/luck\.sync\(live\.fever\)/.test(index));
+  // The sim reports a crate's fever before its crateRoll (tests/slot.test.mjs): the fever case only notes it, and the gauge is told after the whole
+  // batch, once the slot holds the roll (told at the fever event, it lit before the push, and a lit fever stays lit).
+  const feverCase=index.slice(index.indexOf("case 'fever':"),index.indexOf("case 'kill':"));
+  assert.ok(!/luck\.sync/.test(feverCase) && /feverSeen=true;/.test(feverCase));
+  assert.ok(index.indexOf("case 'crateRoll':slot.push(e);")<index.indexOf("if(feverSeen) luck.sync(live.fever,slot.holds('fever'));"));
+  assert.match(index,/\n    if\(feverSeen\) luck\.sync\(live\.fever,slot\.holds\('fever'\)\);\n/);
+  assert.match(index,/onSlotLand\?\.\(roll\.tier\);/);
+  const audio=readFileSync(new URL('../src/audio/index.js',import.meta.url),'utf8');
+  assert.match(audio,/const cue = slotFever\(events\) \? null : feverStarts\.get\(e\);/);
+  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.match(main,/onSlotLand: tier => \{ if \(!paused && !onTitle\) view\?\.slotLanded\(tier\); \},/);
+  const view=readFileSync(new URL('../src/view/index.js',import.meta.url),'utf8');
+  const opening=view.slice(view.indexOf("case 'crateOpen':"),view.indexOf("case 'crateExpire':"));
+  assert.ok(!/tier|levelUp|ring/.test(opening),'the opening burst does not tell the tier');
+  assert.match(view,/if \(slotLand\) \{ slotBurst\(slotLand, s\.hero\); slotLand = null; \}/);
+  assert.match(view,/if \(tier === 'jackpot'\) fx\.levelUp\(h\.x, h\.z\);/);
+});
+
+test('3.6.0 a 777 that found buffs at their caps says it paid them as acorns, on the caption a phone shows too',()=>{
   const parts=[{kind:'cheap',amount:3},{kind:'fever',amount:6},{kind:'acorns',amount:1050}];
   const capped=roll(5,'jackpot','jackpot',parts);
   capped.capped=3;
   assert.equal(CAPPED_LINE,'버프가 가득해서 도토리로 드려요');
-  assert.equal(slotDetail(capped),CAPPED_LINE+' · 강화 20% 할인 ×3 · 피버 6초 · 도토리 1,050개');
-  assert.equal(slotCaption(capped),'모두 강해져요!');
+  assert.equal(CAPPED_CAPTION,'넘친 버프는 도토리가 돼요!');
+  // 3.6.0 review: with some buffs full the caption said '모두 강해져요!' (the full ones did not grow), and a phone's compact card shows no detail line:
+  // the caption says it now, and the detail line no longer repeats it.
+  assert.equal(slotCaption(capped),CAPPED_CAPTION);
+  assert.equal(slotDetail(capped),'강화 20% 할인 ×3 · 피버 6초 · 도토리 1,050개');
+  const one=roll(8,'jackpot','jackpot',[{kind:'dmg',amount:0.05},{kind:'rate',amount:0.05},{kind:'cheap',amount:3},...parts.slice(1)]);
+  one.capped=1;
+  assert.equal(slotCaption(one),CAPPED_CAPTION);
+  // Every buff full: nothing grew, so the caption is the rain, and the detail line says why.
   const full=roll(6,'jackpot','jackpot',[{kind:'fever',amount:6},{kind:'acorns',amount:1200}]);
   full.capped=4;
   assert.equal(slotCaption(full),'도토리 비가 쏟아져요!');
   assert.equal(slotDetail(full),CAPPED_LINE+' · 피버 6초 · 도토리 1,200개');
-  // Without `capped` (3.6.0's slot, stages 1-2 and endless waves 1-24) the lines are as they were.
+  // Without `capped` (3.6.0's slot, stages 1-2 and endless waves 1-24, or no buff full) the lines are as they were.
   assert.equal(slotCaption(roll(7,'jackpot','jackpot',parts)),'모두 강해져요!');
   assert.ok(!slotDetail(roll(7,'jackpot','jackpot',parts)).includes(CAPPED_LINE));
-  for (const text of [CAPPED_LINE,'도토리 비가 쏟아져요!']) assert.ok(!/[?]/.test(text) && text.length<=26,text);
+  // The captions are short enough for the compact card's one line beside the badge at 15 px (style.css: no wider than the screen less 16 px; 360 px
+  // phones); the detail line (desktop and landscape only) has more room.
+  for (const text of [CAPPED_CAPTION,'도토리 비가 쏟아져요!','모두 강해져요!']) assert.ok(!/[?]/.test(text) && text.length<=16,text);
+  assert.ok(CAPPED_LINE.length<=26);
 });
 
 test('3.6.0 an opened crate takes back its waiting 보급 notice: the strip never says "24초 안에" about a crate already open',()=>{

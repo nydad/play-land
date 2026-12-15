@@ -1494,8 +1494,11 @@ html, body {
 /* On a phone held upright (makeSlot compact) the slot is a short card at the top: the reels at 56 px over one 15 px line (the badge, then the
    caption), at most 84 px tall (it was 160-200 px: the reels at 62 px, the badge, the caption and a detail line of up to three lines). The detail
    is left out; the card's status line is still read whole. It stands under the band's leader rows (from y 57, three rows end by y 136: the top row
-   31 px, the others 22), so a finale's rows stay in sight; a boss warning or a big star reel moves it lower (the rules below win). */
-.ag-slot.compact {top:calc(var(--safe-t) + 140px); width:max-content; max-width:calc(100% - 16px); padding:1px 8px 2px; gap:2px 6px;
+   31 px, the others 22), so a finale's rows stay in sight; a boss warning or a big star reel moves it lower (the rules below win).
+   3.6.0 review: a notice under the leader rows reached y 190, under the card: --slot-below is the band's measured bottom (ui/index.js placeSlot,
+   when the card comes up and when the band changes shape), so the card stands below whichever is lower, never past 45% of the height. */
+.ag-slot.compact {top:clamp(calc(var(--safe-t) + 140px),var(--slot-below,0px),45dvh); transition:top .2s ease-out;
+  width:max-content; max-width:calc(100% - 16px); padding:1px 8px 2px; gap:2px 6px;
   grid-template-columns:1fr auto minmax(0,auto) 1fr; grid-template-areas:"reels reels reels reels" ". badge text ."; align-items:center;
   border-width:2px; border-radius:14px; box-shadow:0 3px 0 #35190c,0 0 0 2px #35190c,0 6px 18px #1b0f0866;}
 .ag-slot.compact::before {inset:2px; border-radius:11px; border-width:1.5px;}
@@ -1508,9 +1511,12 @@ html, body {
 .ag-slot.compact .ag-slot-caption, .ag-slot.compact.jackpot .ag-slot-caption {max-width:100%; font-size:15px; line-height:16px; white-space:nowrap;
   overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 0 #35190c;}
 .ag-slot.compact .ag-slot-detail {display:none;}
-/* The 777 show (makeSlot show, jackpot tier only): pooled coins fall over the field and the badge stands in the middle at twice its size, never wider
-   than 60% of the screen. Below the card, over the band; nothing here takes a tap. */
+/* The 777 show (makeSlot show, jackpot tier only): a gold flash at the screen's edge, pooled coins fall over the field and the badge stands in the
+   middle at twice its size, never wider than 60% of the screen. Below the card, over the band; nothing here takes a tap. The flash is its own layer,
+   a stronger gold than the fever's edge (.ag-gold-edge, which the 777's fever holds at full opacity), so it flashes over it. */
 .ag-slot-show {position:absolute; inset:0; z-index:14; overflow:hidden; pointer-events:none;}
+.ag-slot-flash {position:absolute; inset:0; opacity:0; background:radial-gradient(ellipse at center,#fff1a000 34%,#ffd15c80 70%,#ffbf2ee6 100%);}
+.ag-no-flash .ag-slot-flash {display:none;}
 .ag-slot-coin {position:absolute; top:-28px; width:22px; height:22px; border:2px solid #7a4a08; border-radius:50%;
   background:radial-gradient(circle at 36% 30%,#fff6c2,#ffd23c 46%,#d08a12); box-shadow:inset 0 -2px 0 #b06f0c;}
 .ag-slot-777 {position:absolute; left:50%; top:52%; translate:-50% -50%; max-width:60%; overflow:hidden; padding:3px 16px; white-space:nowrap;
@@ -1570,11 +1576,13 @@ html, body {
 }
 /* A boss warning lifts the notice band (z-index 100) over the slot's usual place: the slot waits below it, whole. */
 #ui.ag-boss-visible .ag-slot {top:calc(var(--safe-t) + 236px);}
+#ui.ag-boss-visible .ag-slot.compact {top:max(calc(var(--safe-t) + 236px),min(var(--slot-below,0px),45dvh));}
 @media (max-height:500px) and (orientation:landscape) {
   #ui.ag-boss-visible .ag-slot {top:calc(max(var(--safe-t),2dvh) + 188px);}
 }
 @media (prefers-reduced-motion:reduce) {
   .ag-slot.landed,.ag-slot.jackpot,.ag-slot::before,.ag-slot-reel.lock,.ag-alert.crate,.ag-pin.crate > span {animation:none !important;}
+  .ag-slot.compact {transition:none;}
 }
 /* 3.1.5 tower awakening (각성): the tray's gold line, the star-roll card's gold frame */
 .ag-awaken {display:flex;flex-direction:column;gap:1px;line-height:1.2;font-size:11px;color:#6d5a2a;}

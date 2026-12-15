@@ -11,7 +11,7 @@ import {art,el,label,flag,visible,number,bar,pressFeedback} from './dom.js';
 import {makeInput} from './input.js';
 import {makeBossHud,stunBoss,stunLine,LEADER_ROWS} from './boss-hud.js';
 import {DisableBook} from '../view/disable-looks.js';
-import {makeLuckHud, makeSlot, makeBuffChips, feverFill, feverNotice, modifiers, SHOW} from './luck.js';
+import {makeLuckHud, makeSlot, makeBuffChips, feverFill, feverNotice, modifiers} from './luck.js';
 import {makeStarReels} from './stars.js';
 import {makeClock} from './clock.js';
 import {feverCues,jackpotFundsPurchase} from '../view/reward-cues.js';
@@ -119,7 +119,7 @@ const SKELETON=`
   </div>
 </div>`;
 
-export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,worldToScreen,getEndlessSave,onCrateResult,onBuildPreview,onTrayShift,onRecommend,
+export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,worldToScreen,getEndlessSave,onCrateResult,onSlotLand,onBuildPreview,onTrayShift,onRecommend,
   mvp=makeMvpBook()}) {
   root.innerHTML=SKELETON;
   pressFeedback(root);
@@ -193,13 +193,18 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const luck=makeLuckHud(root,reduced);
   // 3.0.9 supply slot machine: its own queue on the field, so no notice, boss banner or card ever cuts or drops one (luck.js).
   const covered=()=>game.inert || game.hidden || document.hidden || ['lost','victory'].includes(state()?.phase);
-  // 3.6.0 진짜 보급 슬롯: on a phone held upright it is the compact card (style.css .ag-slot.compact); each reel's stop clicks (reelStop); a 777
-  // plays its show (luck.js SHOW: its fanfare, the gold edge at SHOW.edge, faint with reduced motion and none with the flash setting off).
-  const slot=makeSlot({reduced,covered,compact:upright,
-    totals:()=>state()?.buffs,onSpin:()=>onCrateResult?.('starSpin'),onStop:()=>onCrateResult?.('reelStop'),
+  // 3.6.0 진짜 보급 슬롯: on a phone held upright it is the compact card (style.css .ag-slot.compact), placed under the band (placeSlot); each reel's
+  // stop clicks (reelStop), a 777's sevens lock with a brighter click (reelLock); a 777 plays its show (luck.js SHOW: its fanfare, its own gold
+  // flash, faint with reduced motion and none with the flash setting off; the coins a phone's count, by the renderer's test of a phone: main.js
+  // `mobile`). The field's tier burst waits for the landing too (onSlotLand: view.slotLanded), as the fever's gauge, edge and notice do
+  // (slot.holds), so the reels tell the prize first.
+  const handheld=matchMedia('(pointer: coarse), (max-width: 600px), (max-height: 600px)');
+  const slot=makeSlot({reduced,covered,compact:upright,phone:handheld,noFlash:()=>root.classList.contains('ag-no-flash'),
+    totals:()=>state()?.buffs,onSpin:()=>onCrateResult?.('starSpin'),onStop:(i,roll)=>onCrateResult?.(roll.tier==='jackpot' ? 'reelLock' : 'reelStop'),onOpen:()=>placeSlot(true),
     onLand:roll=>{
       onCrateResult?.(roll.tier==='jackpot' ? 'slotJackpot' : roll.tier==='big' ? 'rain' : roll.result==='ult' ? 'ult' : roll.result==='fever' ? 'fever' : roll.result==='acorns' ? 'shower' : 'xp');
-      if (roll.tier==='jackpot') {luck.jackpot(SHOW.edge);haptic(60);}
+      onSlotLand?.(roll.tier);
+      if (roll.tier==='jackpot') haptic(60);
       else if (roll.tier==='big' && !reduced.matches) {luck.jackpot();haptic(36);} else haptic(20);
     }});
   const starReels=makeStarReels({reduced,covered,
@@ -215,6 +220,20 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   // the whole HUD (about 250 elements) roughly a hundred times in ten seconds, a seventh of the phone's main thread.
   const band=find('band'),waveRow=find('wave-row'),noticeSlot=find('notice-slot'),tools=find('tools'),hudBar=find('hud');
   const allHidden=row=>{for(const c of row.children) if(!c.hidden) return false;return true;};
+  // 3.6.0 review: the compact card (an upright phone) stands at least 140 px down, and below the band when the band reaches further (leader rows
+  // over a notice end near y 190): measured when the card comes up and when the band's shape changes while it shows, never per frame.
+  let bandShape=-1;
+  // opening: the card is about to come up (makeSlot onOpen, still hidden); otherwise only a card on screen is moved.
+  function placeSlot(opening=false) {
+    if(!upright.matches || (!opening && slot.node.hidden)) return;
+    const below=Math.ceil(band.getBoundingClientRect().bottom-game.getBoundingClientRect().top+6);
+    slot.node.style.setProperty('--slot-below',below+'px');
+  }
+  function shapeOfBand() {
+    let rows=0;
+    for(let i=0;i<leaderList.children.length;i++) if(!leaderList.children[i].hidden) rows++;
+    return (eventBox.hidden?0:1)+(leaderList.hidden?0:2)+(boss.hidden?0:4)+8*rows;
+  }
   function relate() {
     flag(root,'ag-boss-visible',!boss.hidden);
     flag(game,'ag-reel-visible',starReels.bigShown());
@@ -228,6 +247,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     flag(waveRow,'ag-has-call',!call.hidden);
     flag(waveRow,'ag-idle',allHidden(waveRow));
     flag(noticeSlot,'ag-idle',allHidden(noticeSlot));
+    const shape=shapeOfBand();
+    if(shape!==bandShape) {bandShape=shape;placeSlot();}
   }
   context.addEventListener('click',relate);
   const chips=makeBuffChips(buffRow,{toast:text=>toast(text),reduced});
@@ -427,6 +448,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const enqueue=(...args)=>notices.enqueue(...args);
   function noticeAllowed(n) {
     if(!boss.hidden) return false;
+    // 3.6.0 review: a fever a slot roll wins waits for its reels (the '피버!' line told a 777 before it landed).
+    if(n.kind==='fever' && slot.holds('fever')) return false;
     if(screens.blocked()) return (n.overModal || n.kind==='boss') && screens.screen!=='intro';
     return true;
   }
@@ -513,7 +536,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     s=live;
     const feverStarts=feverCues(events,live);
     const ending=events.some(e=>e.type==='chapterClear' || e.type==='victory');
-    let strongestBite=null;
+    let strongestBite=null,feverSeen=false;
     for(const e of events) switch(e.type) {
       case 'reset':
         strongestBite=null;reset(live,e.reason);
@@ -647,7 +670,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         if(feverStarts.has(e)) {
           enqueue('피버!',feverNotice(e.dur),'fever','fever',{duration:2000,ttl:Infinity});
         }
-        luck.sync(live.fever);
+        feverSeen=true;
         break;
 
       // 3.2.0 round 2: a leader that falls or reaches the barn keeps its row a moment, with the word for it (boss-hud.js).
@@ -733,6 +756,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(strongestBite!==null) {
       haptic(45);feedback(barn,'danger');barnHit(strongestBite);
     }
+    // 3.6.0 review: a crate's fever event comes before its crateRoll (sim/economy.js openCrate): the gauge is told after the whole batch, when the
+    // slot already holds that roll, so a fever a crate pays waits for its reels (one told at its own event lit the gauge before the 777 landed).
+    if(feverSeen) luck.sync(live.fever,slot.holds('fever'));
     if (events.some(e=>e.type==='starRoll' || e.type==='reset')) {
       for (const receipt of [...(live.run.starReceipts??[])]) starReels.push(receipt);
     }
@@ -961,7 +987,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       enqueue('수비대장 곁의 초소는 더 빨리 쏴요','','hero','toast',{duration:3000});
     }
     const n=live.stats.combo;visible(combo,n>1 || !multi.hidden);label(comboCount,n+' 연속');
-    luck.sync(live.fever);chips.sync(live.buffs,slot.pending(),marksOf(live));
+    luck.sync(live.fever,slot.holds('fever'));chips.sync(live.buffs,slot.pending(),marksOf(live));
     const pct=Math.floor(Math.min(1,h.ult)*100);
     // 3.6.0: a full gauge says whether a press would throw now (ULT_STATE): '불!' with an animal in reach (the sim's aim, h.logPreview), '멀어요'
     // without one, '굴러요' while the throw is in the air or the last log still rolls, '준비' outside a wave (the press is refused for the phase).

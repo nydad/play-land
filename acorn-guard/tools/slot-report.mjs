@@ -5,7 +5,8 @@
 //   strengthened (shock 감전, shatter 깨짐, sting 벌 독침, flip 뒤집기; combat.js tags each hit with `syn`).
 // 3.6.0 진짜 보급 슬롯: which table each crate was opened under (sim/luck.js slotRule: 65/25/10 with the pity from stage SLOT.storyFrom, 3.6.0's
 //   70/25/5 before and on a jackpot-free board), the 777 share under each, and the crate index of the first 777 counted from stage SLOT.storyFrom
-//   (the stage samples of a seed in order; each sample starts its own pity, as its practice board has none).
+//   (the stage samples of a seed in order; the stage-3 board has no pity yet and a later board carries it spent, as game/practice.js rehearses a
+//   run that opened its first crates under the new table, so only --run shows the promise kept).
 //   --run plays one continuous run per seed instead (from the first stage of --chapters, by default SLOT.storyFrom, to its last: the bot picks the
 //   cards and goes on, a lost wave is retried up to three times), so the pity carries from stage to stage as in a real run.
 // node tools/slot-report.mjs [--chapters=1-20] [--profile=normal|good|lazy] [--seeds=2] [--json=file] [--run]
@@ -76,7 +77,7 @@ function run({ seed, profile, from, end }) {
     if (s.phase === 'victory' || (s.phase === 'chapterClear' && s.chapter >= end)) break;
     decide(sim, bot, events => { for (const e of events) if (e.type === 'crateRoll') crates.push(crateRow(s, options.data, e)); });
   }
-  return { seed, profile, from, end, reached: s.chapter, phase: s.phase, crates, pity: s.run.slotPity ?? null };
+  return { seed, profile, from, end, reached: s.chapter, phase: s.phase, crates, pity: s.slotPity };
 }
 // The 1-based index of the first 777 among the crates opened from stage SLOT.storyFrom on (0: none came).
 const firstJackpot = crates => crates.filter(c => c.stage >= SLOT.storyFrom).findIndex(c => c.tier === 'jackpot') + 1;

@@ -1183,32 +1183,53 @@ test('a mid-wave roulette flushes the run pity counters through app storage',asy
   assert.equal(restored.checkpoints.wave.tick,wave.tick);
 });
 
-// 3.6.0 진짜 보급 슬롯 (sim/luck.js rollSlot): the crates left before the run's first 777 is given, in the run record. A 3.6.0 save has none and
-// makes it at its next crate opened under the new table; a count past SLOT.firstJackpotBy, a negative or a fraction is a bad save.
-test('the slot pity rides the run record: it round-trips, a save without it loads, and a bad count is refused', () => {
+// 3.6.0 진짜 보급 슬롯 (sim/luck.js rollSlot): the crates left before the run's first 777 is given, saved in the checkpoints beside the buffs it
+// paid (a lost wave takes both back). A 3.6.0 save has none and makes it at its next crate opened under the new table; a count past
+// SLOT.firstJackpotBy, a negative or a fraction is a bad save.
+test('the slot pity rides the checkpoints: it round-trips, a save without it loads, and a bad count is refused', () => {
   const plain = envelope(3);
+  assert.equal(plain.checkpoints.wave.slotPity, undefined);
   assert.equal(plain.run.slotPity, undefined);
-  assert.equal(createSim({ save: JSON.parse(JSON.stringify(plain)) }).state.run.slotPity, undefined);
+  assert.equal(createSim({ save: JSON.parse(JSON.stringify(plain)) }).state.slotPity, undefined);
   for (let jackpotIn = 0; jackpotIn <= SLOT.firstJackpotBy; jackpotIn++) {
     const save = JSON.parse(JSON.stringify(plain));
-    save.run.slotPity = { jackpotIn };
+    save.checkpoints.wave.slotPity = { jackpotIn };
     const sim = createSim({ save });
-    assert.deepEqual(sim.state.run.slotPity, { jackpotIn });
-    assert.deepEqual(createSim({ save: JSON.parse(JSON.stringify(sim.save())) }).state.run.slotPity, { jackpotIn });
+    assert.deepEqual(sim.state.slotPity, { jackpotIn });
+    const again = createSim({ save: JSON.parse(JSON.stringify(sim.save())) });
+    assert.deepEqual(again.state.slotPity, { jackpotIn });
+    assert.deepEqual(again.checkpoints.wave.slotPity, { jackpotIn });
+    // The chapter point (stage start, wave 1) has none: a stage retry restores none.
+    assert.equal(again.checkpoints.chapter.slotPity, undefined);
   }
-  for (const pity of [{ jackpotIn: 7 }, { jackpotIn: -1 }, { jackpotIn: SLOT.firstJackpotBy + 1 }, { jackpotIn: 1.5 }, { jackpotIn: '1' }, {}, null]) {
-    const save = JSON.parse(JSON.stringify(plain));
-    save.run.slotPity = pity;
-    assert.throws(() => createSim({ save }), /badSave/, JSON.stringify(pity));
+  for (const pity of [{ jackpotIn: 7 }, { jackpotIn: -1 }, { jackpotIn: SLOT.firstJackpotBy + 1 }, { jackpotIn: 1.5 }, { jackpotIn: '1' }, {}, null, [1]]) {
+    for (const key of ['wave', 'chapter']) {
+      const save = JSON.parse(JSON.stringify(plain));
+      save.checkpoints[key].slotPity = pity;
+      assert.throws(() => createSim({ save }), /badSave/, key + ' ' + JSON.stringify(pity));
+    }
   }
-  // A stage-3 board opens its crates under the new table: the pity is made, counts down, and the save carries it.
+  // A stage-3 board opens its crates under the new table: the pity is made and counts down at once, and the save carries it from the next
+  // checkpoint (the crate's buffs too); before that a reload resumes from the checkpoint, before the crate, as a retry does.
   const sim = practiceSim(3, { seed: 7, manualUpgrade: true }), h = sim.state.hero;
-  assert.equal(sim.state.run.slotPity, undefined);
+  assert.equal(sim.state.slotPity, undefined);
   sim.state.crates.push({ id: 9001, x: h.x, z: h.z, y: 0, landed: true, ttl: 10 });
   sim.step(DT);
   const roll = sim.drainEvents().find(e => e.type === 'crateRoll');
-  assert.deepEqual(sim.state.run.slotPity, { jackpotIn: roll.tier === 'jackpot' ? 0 : SLOT.firstJackpotBy - 1 });
-  assert.deepEqual(createSim({ save: JSON.parse(JSON.stringify(sim.save())), manualUpgrade: true }).state.run.slotPity, sim.state.run.slotPity);
+  const pity = { jackpotIn: roll.tier === 'jackpot' ? 0 : SLOT.firstJackpotBy - 1 };
+  assert.deepEqual(sim.state.slotPity, pity);
+  assert.equal(createSim({ save: JSON.parse(JSON.stringify(sim.save())), manualUpgrade: true }).state.slotPity, undefined);
+  for (let i = 0; i < 20000 && !sim.drainEvents().some(e => e.type === 'checkpoint' && e.kind === 'wave'); i++) sim.step(DT);
+  assert.deepEqual(sim.checkpoints.wave.slotPity, pity);
+  assert.deepEqual(createSim({ save: JSON.parse(JSON.stringify(sim.save())), manualUpgrade: true }).state.slotPity, pity);
+  // A board rehearsed through a stage under the new table carries the pity spent (game/practice.js); one rehearsed through stages 1-2 has none.
+  assert.equal(practiceSim(3, { seed: 7 }).checkpoints.wave.slotPity, undefined);
+  for (const stage of [4, 12]) {
+    const board = practiceSim(stage, { seed: 7 });
+    assert.deepEqual(board.state.slotPity, { jackpotIn: 0 });
+    assert.deepEqual(board.checkpoints.wave.slotPity, { jackpotIn: 0 });
+  }
+  assert.equal(practiceSim(12, { seed: 7, data: { jackpots: false } }).state.slotPity, undefined);
 });
 
 test('legacy five-stage records and links survive the longer campaign', t => {

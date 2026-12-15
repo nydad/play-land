@@ -110,9 +110,9 @@ test('crates come about twice as rarely, the first one sooner, and lie longer', 
   assert.ok(sim.drainEvents().some(e => e.type === 'crateExpire'));
 });
 
-// A bare context for rollSlot: a story stage (or an endless wave k), its buffs and a run record for the pity.
-const bare = (chapter, { rng = 1, buffs = noBuffs(), mode = 'story', k = 0, jackpots, run = {} } = {}) =>
-  ({ rng, s: { mode, chapter, buffs, run, wave: { latest: ENDLESS.offset + k } }, ...(jackpots !== undefined && { data: { jackpots } }) });
+// A bare context for rollSlot: a story stage (or an endless wave k), its buffs and the slot pity (3.6.0: s.slotPity, saved with the checkpoints).
+const bare = (chapter, { rng = 1, buffs = noBuffs(), mode = 'story', k = 0, jackpots, slotPity } = {}) =>
+  ({ rng, s: { mode, chapter, buffs, slotPity, run: {}, wave: { latest: ENDLESS.offset + k } }, ...(jackpots !== undefined && { data: { jackpots } }) });
 // The tier shares of `samples` rolls, each on its own stream (as different runs have); the pity of the shared run record forces at most one.
 function shares(c, samples) {
   const tiers = { normal: 0, big: 0, jackpot: 0 };
@@ -140,7 +140,7 @@ test('the slot draws a tier then a symbol by weight: 65/25/10 from stage 3 and e
   for (const c of [bare(2), bare(8, { mode: 'endless', k: 24 }), bare(5, { jackpots: false })]) {
     const got = shares(c, 50000);
     for (const k of Object.keys(legacy)) near(got[k], legacy[k], k === 'jackpot' ? 0.006 : 0.01);
-    assert.equal(c.s.run.slotPity, undefined, 'no pity outside the rule');
+    assert.equal(c.s.slotPity, undefined, 'no pity outside the rule');
   }
   const stage = (chapter, buffs = noBuffs()) => bare(chapter, { buffs });
   assert.deepEqual(slotSymbols(stage(1)), ['acorns', 'dmg', 'rate', 'range', 'cheap', 'fever']);
@@ -160,14 +160,14 @@ test('the slot draws a tier then a symbol by weight: 65/25/10 from stage 3 and e
   const weight = SLOT.symbols.reduce((n, k) => n + SLOT.weights[k], 0);
   for (const k of SLOT.symbols) near(symbols[k] / drawn, SLOT.weights[k] / weight, 0.01);
   // Exactly two draws per roll, tier first (the jackpot's symbol draw is spent too): 3.6.0's table, the new one, and a crate the pity makes a 777.
-  for (const probe of [bare(1, { rng: 4242 }), bare(3, { rng: 4242 }), bare(3, { rng: 4242, run: { slotPity: { jackpotIn: 1 } } }), bare(8, { rng: 4242, mode: 'endless', k: 30 })]) {
+  for (const probe of [bare(1, { rng: 4242 }), bare(3, { rng: 4242 }), bare(3, { rng: 4242, slotPity: { jackpotIn: 1 } }), bare(8, { rng: 4242, mode: 'endless', k: 30 })]) {
     const mirror = { rng: 4242 };
     rollSlot(probe); random(mirror); random(mirror);
     assert.equal(probe.rng, mirror.rng);
   }
 });
 
-test('from stage 3 the run\'s first 777 comes by its third crate, once: the pity lives in the run record and never forces a second', () => {
+test('from stage 3 the run\'s first 777 comes by its third crate, once: the pity never forces a second', () => {
   // What the table alone would say for this roll (the same first draw).
   const natural = (c, table) => {
     const mirror = { rng: c.rng };
@@ -180,10 +180,10 @@ test('from stage 3 the run\'s first 777 comes by its third crate, once: the pity
     const c = bare(3, { rng: seed });
     let first = 0, forced = 0;
     for (let crate = 1; crate <= 12; crate++) {
-      const before = c.s.run.slotPity?.jackpotIn ?? SLOT.firstJackpotBy, plain = natural(c, SLOT.tiers), { tier } = rollSlot(c);
+      const before = c.s.slotPity?.jackpotIn ?? SLOT.firstJackpotBy, plain = natural(c, SLOT.tiers), { tier } = rollSlot(c);
       if (tier !== plain) { forced++; assert.equal(before, 1, 'only the crate that finds jackpotIn 1 is forced'); assert.equal(tier, 'jackpot'); }
       if (tier === 'jackpot' && !first) first = crate;
-      if (first) assert.equal(c.s.run.slotPity.jackpotIn, 0);
+      if (first) assert.equal(c.s.slotPity.jackpotIn, 0);
     }
     assert.ok(first >= 1 && first <= SLOT.firstJackpotBy, 'seed ' + seed + ': first 777 at crate ' + first);
     assert.ok(forced <= 1, 'seed ' + seed);
@@ -191,24 +191,74 @@ test('from stage 3 the run\'s first 777 comes by its third crate, once: the pity
   }
   // Most runs get theirs by the table; the pity only fills in the third crate.
   assert.ok(firsts[3] > firsts[1] && firsts[1] > 30, JSON.stringify(firsts));
-  // In a real run: the pity is made at the first crate of stage 3, rides the save and a retry does not fill it again.
+  // In a real run: the pity is made at the first crate of stage 3 and the first 777 comes by the third.
   let given = 0;
   for (let seed = 1; seed <= 30; seed++) {
     const sim = game({ stage: 3, seed });
-    assert.equal(sim.state.run.slotPity, undefined);
+    assert.equal(sim.state.slotPity, undefined);
     const tiers = [];
     for (let crate = 0; crate < 3; crate++) tiers.push(open(sim).find(e => e.type === 'crateRoll').tier);
     assert.ok(tiers.includes('jackpot'), 'seed ' + seed + ': ' + tiers.join(','));
     if (tiers.indexOf('jackpot') === 2) given++;
-    assert.deepEqual(sim.state.run.slotPity, { jackpotIn: 0 });
-    const again = createSim({ data: staged(3), save: JSON.parse(JSON.stringify(sim.save())), manualUpgrade: true });
-    assert.deepEqual(again.state.run.slotPity, { jackpotIn: 0 });
+    assert.deepEqual(sim.state.slotPity, { jackpotIn: 0 });
   }
   assert.ok(given > 0);
   // Stages 1-2 keep 3.6.0's slot: no pity is made, however many crates open.
   const early = game({ stage: 2, seed: 5 });
   for (let crate = 0; crate < 6; crate++) open(early);
-  assert.equal(early.state.run.slotPity, undefined);
+  assert.equal(early.state.slotPity, undefined);
+});
+
+// 3.6.0 review: the pity lived in the run record, so a lost wave took back a 777 (its buffs, fever and rain went back to the checkpoint) but left the
+// pity spent, and a quit-and-continue (crates write no save) brought it back: the two ways to resume disagreed. It now rides the checkpoints with the
+// buffs it paid for: taken back with them, kept with them (a Lv5 spin settles the board), and a retry and a reload restore the same.
+test('the slot pity goes back with a lost wave together with the 777 it gave, stays spent once a checkpoint keeps that 777, and a retry and a reload agree', () => {
+  const lose = sim => { sim.state.barn.hp = 0; for (let i = 0; i < 600 && sim.state.phase !== 'lost'; i++) sim.step(DT); assert.equal(sim.state.phase, 'lost'); };
+  const firstJackpot = sim => {
+    const tiers = [];
+    while (!tiers.includes('jackpot')) tiers.push(open(sim).find(e => e.type === 'crateRoll').tier);
+    assert.ok(tiers.length <= SLOT.firstJackpotBy, tiers.join(','));
+    return tiers.length;
+  };
+  let forcedAgain = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const sim = game({ stage: 3, seed, stations: [['sling', 4, 'A']] }), s = sim.state;
+    // Crates write no save (game/save.js persists on a checkpoint): app storage holds the run as its last checkpoint left it.
+    const stored = JSON.stringify(sim.save());
+    assert.equal(s.slotPity, undefined);
+    assert.equal(sim.checkpoints.wave.slotPity, undefined);
+    firstJackpot(sim);
+    assert.deepEqual(s.slotPity, { jackpotIn: 0 });
+    assert.ok(s.buffs.dmg > 0 && s.fever.t > 0);
+    // The barn falls before a checkpoint keeps the 777: the retry takes it back, and the pity with it.
+    lose(sim);
+    ok(sim, { type: 'retry', from: 'wave' });
+    assert.equal(s.slotPity, undefined, 'seed ' + seed);
+    assert.deepEqual(s.buffs, noBuffs());
+    const reloaded = createSim({ data: staged(3), save: JSON.parse(stored), manualUpgrade: true });
+    assert.deepEqual(reloaded.state.slotPity, s.slotPity, 'a reload of the stored save carries the same pity');
+    assert.deepEqual(reloaded.state.buffs, s.buffs);
+    // The promise holds again (the retry rolls new dice): the run's first 777 still comes by its third crate.
+    if (firstJackpot(sim) === SLOT.firstJackpotBy) forcedAgain++;
+    assert.deepEqual(s.slotPity, { jackpotIn: 0 });
+    // A Lv5 spin settles the board: both retry points keep the 777's buffs and its spent pity, so a later retry and a reload both keep them.
+    const p = s.plots[0]; Object.assign(s.hero, { x: p.padX, z: p.padZ }); ticks(sim, ticksFor(PAD.dwell));
+    ok(sim, { type: 'upgrade', plotId: p.id });
+    for (const cp of [sim.checkpoints.wave, sim.checkpoints.chapter]) {
+      assert.deepEqual(cp.slotPity, { jackpotIn: 0 });
+      assert.deepEqual(cp.buffs, s.buffs);
+    }
+    const kept = { ...s.buffs }, settled = JSON.stringify(sim.save());
+    lose(sim);
+    ok(sim, { type: 'retry', from: 'wave' });
+    assert.deepEqual(s.slotPity, { jackpotIn: 0 });
+    assert.deepEqual(s.buffs, kept);
+    assert.deepEqual(createSim({ data: staged(3), save: JSON.parse(settled), manualUpgrade: true }).state.slotPity, { jackpotIn: 0 });
+    // Spent for good: no crate is forced any more (each one now draws as the table says).
+    for (let crate = 0; crate < 6; crate++) open(sim);
+    assert.deepEqual(s.slotPity, { jackpotIn: 0 });
+  }
+  assert.ok(forcedAgain > 0, 'some retried runs only got their 777 from the pity');
 });
 
 test('every symbol pays at its tier: acorns pour, buffs raise all towers, fever and the barrage fire', () => {
@@ -483,4 +533,15 @@ test('the jackpot cue knows the slot discount: a pouch that only pays for a 20% 
   assert.equal(jackpotFundsPurchase(state(1), amount), true);
   near(upgradeDiscount(state(2)), 1 - SLOT.cheapOff);
   near(upgradeDiscount(state(0)), 1);
+});
+
+// 3.6.0 review: the HUD tells a crate's fever after the whole event batch (ui/index.js handle: feverSeen), because the sim reports the fever
+// before the crateRoll that the slot holds; the audio looks for that crateRoll in the same batch (audio/index.js slotFever).
+test('a 777\'s fever event comes in the same batch as its crateRoll, before it, so the HUD and the audio can hold it for the reels', () => {
+  const sim = game({ stage: 3, stations: [['sling', 4, 'A']] });
+  sim.state.slotPity = { jackpotIn: 1 };
+  const events = open(sim), roll = events.findIndex(e => e.type === 'crateRoll'), fever = events.findIndex(e => e.type === 'fever' && e.on);
+  assert.equal(events[roll].tier, 'jackpot');
+  assert.ok(fever >= 0 && fever < roll, 'the fever comes first');
+  assert.ok(events[roll].prizes.some(p => p.kind === 'fever'), 'and the roll names it, so the slot holds it');
 });

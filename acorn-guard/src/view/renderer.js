@@ -96,7 +96,10 @@ export class Stage {
     let cap = this.mobile && this.quality === 'auto' ? 1.25 : this.mobile ? 1.5 : 2;
     if (level >= 4) cap = 1;
     else if (this.quality === 'auto' && level >= 2) cap = Math.min(cap, 1.5);
-    this.crowded = level === 6;
+    // 3.6.0: the HUD's 777 show drops its fewest coins on the crowded rung too (ui/luck.js makeSlot reads .ag-crowded); set only when it changes.
+    const crowded = level === 6;
+    if (crowded !== this.crowded) globalThis.document?.documentElement?.classList.toggle('ag-crowded', crowded);
+    this.crowded = crowded;
     // A phone that presents at 30 Hz, or the low setting, also drops the HUD's decorative loops (style.css .ag-lean):
     // each is a style recalculation and a repaint every frame.
     const lean = this.quality === 'low' || (this.quality === 'auto' && this.mobile && hz < 60);
@@ -190,7 +193,7 @@ export class Stage {
     r.autoClear = clear;
   }
   dispose() {
-    globalThis.document?.documentElement?.classList.remove('ag-lean');
+    globalThis.document?.documentElement?.classList.remove('ag-lean', 'ag-crowded');
     this.stats?.remove();
     this.post?.dispose();
     this.lights.sun.shadow.dispose();

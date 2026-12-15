@@ -20,8 +20,10 @@ export function makeLuckHud(root, reduced) {
   const edge = root.querySelector('.ag-gold-edge');
   let ring = -1, duration = FEVER.duration, flash;
 
-  function sync(fever) {
-    const active = fever.t > 0;
+  // held (3.6.0 review): a slot roll that wins this fever is still spinning (makeSlot holds): a fever that starts with it waits for its reels to
+  // light the gauge and the edge, as the buff chips do, so a 777 is not told before it lands (a fever already showing stays lit).
+  function sync(fever, held=false) {
+    const active = fever.t > 0 && (!held || gauge._active === true);
     flag(edge, 'active', active);
     flag(gauge, 'active', active);
     flag(gauge, 'near', !active && fever.gauge >= 0.8);
@@ -46,8 +48,8 @@ export function makeLuckHud(root, reduced) {
   return {
     sync,
     startFever(dur) { duration = dur || FEVER.duration; },
-    // peak: how bright the edge flashes (3.6.0: the slot's 777 show flashes it at SHOW.edge); reduced motion keeps it faint, the flash setting off
-    // leaves it out.
+    // peak: how bright the edge flashes; reduced motion keeps it faint, the flash setting off leaves it out. (3.6.0: the slot's 777 flashes its own
+    // layer, makeSlot's show: its fever holds this edge at full opacity, where a flash from a lower peak would be a dip.)
     jackpot(peak=0.87) {
       if (root.classList.contains('ag-no-flash')) return;
       flash?.cancel();
@@ -110,8 +112,11 @@ const SHORT={acorns:p=>'도토리 '+number(p.amount)+'개',dmg:p=>'공격력 +'+
 const TIER_BADGE={normal:'당첨!',big:'대박! ×2',jackpot:'잭팟!! 777'};
 export const slotBadge=tier=>TIER_BADGE[tier] ?? TIER_BADGE.normal;
 // The second line: where the prize applies and what the whole stack is now (totals: state.buffs).
-// 3.6.0 진짜 보급 슬롯: a 777 that found buffs at their caps paid them as acorns (sim/economy.js openCrate, the event's `capped`).
+// 3.6.0 진짜 보급 슬롯: a 777 that found buffs at their caps paid them as acorns (sim/economy.js openCrate, the event's `capped`). The caption says so
+// (a phone's compact card shows the caption only): CAPPED_CAPTION when some buffs grew and the full ones turned into acorns, '도토리 비가 쏟아져요!'
+// when all of them were full, and then the detail line says why.
 export const CAPPED_LINE='버프가 가득해서 도토리로 드려요';
+export const CAPPED_CAPTION='넘친 버프는 도토리가 돼요!';
 const ALL_CAPPED=Object.keys(SLOT.cap).length;
 export function slotDetail(roll,totals={}) {
   const big=roll.tier==='big', first=roll.prizes[0]?.amount ?? 0;
@@ -123,12 +128,12 @@ export function slotDetail(roll,totals={}) {
     case 'cheap': return '다음 강화부터 · 남은 할인 '+(totals.cheap ?? first)+'번';
     case 'fever': return feverNotice(first);
     case 'ult': return big ? '불 통나무 게이지와 대장 기술이 모두 찼어요' : '불 통나무 게이지가 가득 찼어요';
-    case 'jackpot': return [roll.capped>0 && CAPPED_LINE,...roll.prizes.map(p=>SHORT[p.kind]?.(p) ?? prizeLine(p))].filter(Boolean).join(' · ');
+    case 'jackpot': return [roll.capped>=ALL_CAPPED && CAPPED_LINE,...roll.prizes.map(p=>SHORT[p.kind]?.(p) ?? prizeLine(p))].filter(Boolean).join(' · ');
     default: return '';
   }
 }
 export function slotCaption(roll) {
-  if (roll.result==='jackpot') return roll.capped>=ALL_CAPPED ? '도토리 비가 쏟아져요!' : '모두 강해져요!';
+  if (roll.result==='jackpot') return roll.capped>=ALL_CAPPED ? '도토리 비가 쏟아져요!' : roll.capped>0 ? CAPPED_CAPTION : '모두 강해져요!';
   return roll.prizes.map(prizeLine).filter(Boolean)[0] ?? '';
 }
 const mod=(n,m)=>((n%m)+m)%m;
@@ -137,9 +142,11 @@ const mod=(n,m)=>((n%m)+m)%m;
 // only a real big prize or 777 slows the third reel (every reel lands on the won symbol: no fake near-miss).
 export const STOPS={normal:[0.45,0.75,1.05],big:[0.45,0.75,1.7],jackpot:[0.45,0.75,2.6]};
 export const HOLD={normal:1.15,big:1.6,jackpot:2.0};
-// The 777 show (jackpot tier only): the gold edge flashes at `edge` (ui/luck.js makeLuckHud jackpot), pooled coins fall for `fall` s (as many as
-// `coins` says: a desktop, a phone, the lean look of a 30 Hz phone), and the badge stands in the middle at twice its size for `badge` s.
-export const SHOW=Object.freeze({edge:0.6,fall:1.4,badge:1.6,coins:Object.freeze({desktop:24,phone:14,lean:8})});
+// The 777 show (jackpot tier only): a gold flash over the screen's edge starts at `edge` (`edgeCalm` with reduced motion, none with the flash
+// setting off) and fades in `flash` s, pooled coins fall for `fall` s (as many as `coins` says: a desktop, a phone, the busy look of a 30 Hz phone
+// or the renderer's crowded rung), and the badge stands in the middle at twice its size for `badge` s. (3.6.0 review: the flash has its own layer,
+// .ag-slot-flash, a stronger gold than the fever's edge: the 777's fever holds .ag-gold-edge at full opacity, so flashing that edge was a dip.)
+export const SHOW=Object.freeze({edge:0.6,edgeCalm:0.28,flash:0.45,fall:1.4,badge:1.6,coins:Object.freeze({desktop:24,phone:14,lean:8})});
 // Where each pooled coin falls from (a share of the width), when it lets go and how long it falls (s), and how far it turns: fixed, so a show
 // draws no random number and allocates nothing.
 const COINS=Array.from({length:SHOW.coins.desktop},(_,i)=>{
@@ -147,6 +154,11 @@ const COINS=Array.from({length:SHOW.coins.desktop},(_,i)=>{
   return {left:(4+((i*0.6180339887)%1)*92).toFixed(1)+'%',delay:delay*1000,duration:(SHOW.fall-delay)*1000,
     frames:[{translate:'0 0',rotate:'0deg'},{translate:'0 112vh',rotate:(i%2 ? -1 : 1)*(300+i*17)+'deg'}]};
 });
+// Whether a roll pays a prize of this kind (makeSlot holds: plain loops, called every frame).
+function wins(roll,kind) {
+  for (let i=0;i<roll.prizes.length;i++) if (roll.prizes[i].kind===kind) return true;
+  return false;
+}
 const BADGE_POP=[{scale:0.4,opacity:0},{scale:1.15,opacity:1,offset:0.14},{scale:1,offset:0.24},{scale:1,opacity:1,offset:0.84},{scale:1,opacity:0}];
 const BADGE_STILL=[{opacity:1},{opacity:1,offset:0.84},{opacity:0}];
 
@@ -154,9 +166,10 @@ const BADGE_STILL=[{opacity:1},{opacity:1,offset:0.84},{opacity:0}];
 // a boss, a card) never cuts or drops one: it waits while the field is covered and plays whole. UI time only (the player reads
 // at the same speed at any play speed); a backlog speeds up the spin, never the result. Reduced motion lands at once.
 // 3.6.0 진짜 보급 슬롯: compact (the phone's upright media query) makes it a short card at the top (style.css .ag-slot.compact: the reels and
-// one line, the detail left out); onStop(i, roll) tells each reel's stop (a 777's sevens lock with a gold glow, .lock); a 777 plays the show
-// (`show`, a layer over the field: SHOW). The show runs on its own clock and never holds the queue.
-export function makeSlot({reduced,covered,totals,onSpin,onLand,onStop,compact}) {
+// one line, the detail left out); onOpen(roll) tells when the card comes up (ui/index.js places a compact card under the band); onStop(i, roll)
+// tells each reel's stop (a 777's sevens lock with a gold glow, .lock); a 777 plays the show (`show`, a layer over the field: SHOW). The show
+// runs on its own clock and never holds the queue. phone: the media query of a phone (more coins on a desktop); noFlash: the flash setting is off.
+export function makeSlot({reduced,covered,totals,onSpin,onLand,onStop,onOpen,compact,phone,noFlash}) {
   const node=el('div','ag-slot'), badge=el('b','ag-slot-badge'), row=el('div','ag-slot-reels');
   const text=el('div','ag-slot-text'), caption=el('strong','ag-slot-caption'), detail=el('span','ag-slot-detail');
   node.setAttribute('role','status'); node.setAttribute('aria-atomic','true');
@@ -169,8 +182,9 @@ export function makeSlot({reduced,covered,totals,onSpin,onLand,onStop,compact}) 
   text.append(caption,detail);
   node.append(badge,row,text);
   node.hidden=true;
-  const show=el('div','ag-slot-show'), big=el('b','ag-slot-777',slotBadge('jackpot'));
+  const show=el('div','ag-slot-show'), flash=el('i','ag-slot-flash'), big=el('b','ag-slot-777',slotBadge('jackpot'));
   show.setAttribute('aria-hidden','true');
+  show.append(flash);
   const coins=COINS.map(({left})=>{ const coin=el('i','ag-slot-coin'); coin.style.left=left; coin.hidden=true; show.append(coin); return coin; });
   show.append(big);
   show.hidden=true;
@@ -187,16 +201,19 @@ export function makeSlot({reduced,covered,totals,onSpin,onLand,onStop,compact}) 
     }
     r.strip.style.transform='translateY('+((frac-1)*50)+'%)';
   }
-  // The 777 show: the big badge and the coins that fall (lean: the 30 Hz look, style.css .ag-lean). Reduced motion shows the badge still and
-  // drops no coins. The animations are made once per show, never per frame.
+  // The 777 show: the gold flash, the big badge and the coins that fall (busy: the 30 Hz look, style.css .ag-lean, or the renderer's crowded
+  // rung, .ag-crowded; phone: the renderer's own test of a phone, a coarse pointer or a short side of 600 px at most, held either way). Reduced
+  // motion shows the badge still, flashes faintly and drops no coins. The animations are made once per show, never per frame.
   function startShow() {
     stopShow();
     showing=Math.max(SHOW.badge,SHOW.fall);
     visible(show,true);
+    if (!noFlash?.()) flash.animate?.([{opacity:reduced.matches ? SHOW.edgeCalm : SHOW.edge},{opacity:0}],{duration:SHOW.flash*1000,easing:'ease-out',fill:'both'});
     big.animate?.(reduced.matches ? BADGE_STILL : BADGE_POP,{duration:SHOW.badge*1000,fill:'both'});
     if (reduced.matches) return;
-    const lean=globalThis.document?.documentElement?.classList?.contains('ag-lean');
-    const count=lean ? SHOW.coins.lean : compact?.matches ? SHOW.coins.phone : SHOW.coins.desktop;
+    const page=globalThis.document?.documentElement?.classList;
+    const busy=page?.contains('ag-lean') || page?.contains('ag-crowded');
+    const count=busy ? SHOW.coins.lean : phone?.matches || compact?.matches ? SHOW.coins.phone : SHOW.coins.desktop;
     for (let i=0;i<count;i++) {
       const coin=coins[i], c=COINS[i];
       coin.hidden=false;
@@ -207,6 +224,7 @@ export function makeSlot({reduced,covered,totals,onSpin,onLand,onStop,compact}) 
     if (!showing && show.hidden) return;
     showing=0;
     for (const coin of coins) if (!coin.hidden) { coin.getAnimations?.().forEach(a=>a.cancel()); coin.hidden=true; }
+    flash.getAnimations?.().forEach(a=>a.cancel());
     big.getAnimations?.().forEach(a=>a.cancel());
     visible(show,false);
   }
@@ -245,6 +263,8 @@ export function makeSlot({reduced,covered,totals,onSpin,onLand,onStop,compact}) 
     node.dataset.roll=String(current.id);
     label(badge,'보급 슬롯'); label(caption,'슬롯이 돌아가요!'); label(detail,''); visible(detail,false);
     for (let i=0;i<3;i++) draw(i,0);
+    // Told while the card is still hidden, so a place set now is where it appears (no slide from where the last card stood).
+    onOpen?.(current);
     visible(node,true);
     if (reduced.matches) land(); else onSpin?.();
   }
@@ -283,6 +303,13 @@ export function makeSlot({reduced,covered,totals,onSpin,onLand,onStop,compact}) 
       return sums;
     },
     busy() { return !!current || queue.length>0; },
+    // Whether a roll not yet landed (spinning or queued) wins a prize of this kind (3.6.0 review: the fever's gauge, edge and notice wait for it).
+    // Called every frame: nothing is allocated.
+    holds(kind) {
+      if (current && phase==='spin' && wins(current,kind)) return true;
+      for (let i=0;i<queue.length;i++) if (wins(queue[i],kind)) return true;
+      return false;
+    },
     // A run change drops whatever was still playing (the new state carries its own buffs).
     reset() { queue.length=0; finish(); stopShow(); },
     // The field is about to be replaced (a defeat or the finale): tell what is waiting without the show.

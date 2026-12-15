@@ -248,7 +248,7 @@ export const CRATE = { minTime: 90, maxTime: 140, firstMin: 45, firstMax: 70, tt
 //   from SKILL_CHAPTER.ult. Buffs are a percentage or metres, never per stage, so they read the same in a twenty-stage run.
 // 3.6.0 진짜 보급 슬롯 (owner: "게임도 더 재밌게 해봐 재밌게"; the most asked-for '도파민'): from story stage storyFrom (the barrage's stage,
 //   SKILL_CHAPTER.ult) and endless wave endlessFrom (sim/luck.js slotRule) the tiers are 65/25/10, the first crate opened there starts a pity
-//   (s.run.slotPity) that makes the firstJackpotBy-th crate a 777 if none came before, and a 777 turns each buff already at its cap into
+//   (s.slotPity, saved in the checkpoints) that makes the firstJackpotBy-th crate a 777 if none came before, and a 777 turns each buff at its cap into
 //   cappedPurse more purses of acorns. Before that (stages 1-2, endless waves 1-24) and on a jackpot-free board (data.jackpots false)
 //   the slot is 3.6.0's: legacyTiers, no pity, no capped purse. Measured (stage-check --snap): a new table from stage 1 moved stage 2 out of its
 //   window; from stage 3 every gate passed. The sizes and caps are unchanged (the 3.0.12 reason below stands).

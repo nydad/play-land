@@ -30,6 +30,7 @@ import { milestoneAt } from './hunt.js';
 export const RULES_VERSION=14;
 // 3.0.9 (no new rules version): checkpoints may carry `buffs` (the supply slot's run-wide buffs); a save without them has none.
 // 3.6.0: and a leader's mark's fever in the endless forest (ENDLESS_PAY.mark.fever).
+// 3.6.0 진짜 보급 슬롯: and `slotPity` {jackpotIn} (sim/luck.js rollSlot), once the run has opened a crate under the new slot table.
 const MAX_FEVER=Math.max(FEVER.duration,SLOT.feverTime*Math.max(...SLOT.tiers.map(t=>t.mul)),ENDLESS_PAY.mark.fever);
 // The RNG state a retry resumes from (v2): fixed by the checkpoint's state and the run's retry count.
 export const retrySeed=(rng,retries)=>(Math.imul((rng^Math.imul(retries,0x9e3779b1))>>>0,2246822519)^0x5bd1e995)>>>0 || 1;
@@ -84,10 +85,14 @@ function savedBoard(c) {
     plots:s.plots.map(p=>({id:p.id,towerId:p.towerId,paid:p.paid,payCarry:p.payCarry,...(p.selectedFamily && {selectedFamily:p.selectedFamily})})),
   };
 }
+// 3.6.0 진짜 보급 슬롯: a checkpoint carries the slot pity (sim/luck.js rollSlot) once the run has one; a checkpoint without it (before the first crate
+// under the new table, or a save from before) restores none.
+const slotPityOf=s=>s.slotPity ? {slotPity:{jackpotIn:s.slotPity.jackpotIn}} : {};
 // Spins commit the entire purchase (including its branch and prior pad payments) to
 // both retry points. Earnings already in this wallet are withheld during wave replay.
 export function settleBoard(c) {
-  const update=freeze({...savedBoard(c),buffs:{...noBuffs(),...c.s.buffs},money:c.s.money,rng:c.rng,nextId:c.nextId,
+  // 3.6.0: the slot pity goes with the buffs it paid (sim/luck.js rollSlot): a 777's buffs committed here keep its spent pity on a retry.
+  const update=freeze({...savedBoard(c),buffs:{...noBuffs(),...c.s.buffs},...slotPityOf(c.s),money:c.s.money,rng:c.rng,nextId:c.nextId,
     prepaidIncome:Math.max(c.income??0,c.prepaidIncome??0),everUpgrade:c.everUpgrade});
   for (const key of ['wave','chapter']) if (c.cp[key]) c.cp[key]=Object.freeze({...c.cp[key],...update});
 }
@@ -97,7 +102,7 @@ export function capture(c,next,chapterStart=false) {
     ...(next===null ? {cleared:s.chapter} : {}),
     gen:s.gen,t:s.t,tick:c.tick,chapterTick:c.chapterTick,rng:c.rng,nextId:c.nextId,chapter:s.chapter,mode:s.mode,difficulty:s.difficulty,
     money:s.money,income:c.income??0,prepaidIncome:c.prepaidIncome??0,barn:{hp:s.barn.hp,maxHp:s.barn.maxHp},
-    fever:{...s.fever},buffs:{...noBuffs(),...s.buffs},feverGrace:c.feverGrace,rain:clone(c.rain),skippedCountdown:c.skippedCountdown,
+    fever:{...s.fever},buffs:{...noBuffs(),...s.buffs},...slotPityOf(s),feverGrace:c.feverGrace,rain:clone(c.rain),skippedCountdown:c.skippedCountdown,
     hero:{level:s.hero.level,xp:s.hero.xp,ult:Math.min(1,s.hero.ult+(c.cast?.crateCharge??0)),stage:s.hero.stage,honeyCd:s.hero.honeyCd,rallyCd:s.hero.rallyCd,logCd:s.hero.logCd},
     ...savedBoard(c),
     perks:savedPerks(c),
@@ -153,6 +158,9 @@ function validateCheckpoint(c,cp,sites) {
     for (const key of BUFF_KEYS) need(num(cp.buffs[key]) && cp.buffs[key]<=SLOT.legacyCap[key]+1e-9);
     need(Number.isInteger(cp.buffs.cheap));
   }
+  // 3.6.0 진짜 보급 슬롯: the crates left before the run's first 777 is given (sim/luck.js rollSlot); absent until the first crate opened under the
+  // new table, so a save from before has none.
+  need(cp.slotPity===undefined || (cp.slotPity && typeof cp.slotPity==='object' && whole(cp.slotPity.jackpotIn) && cp.slotPity.jackpotIn<=SLOT.firstJackpotBy));
   need(num(cp.feverGrace) && cp.feverGrace<=FEVER.grace);
   need(validEndlessWave(cp.endless.wave) && whole(cp.perks.rerolls) && cp.perks.rerolls<=1 && whole(cp.perks.pending));
   const first=cp.mode==='endless'?ENDLESS.offset+1:1+c.data.WAVES.slice(0,cp.chapter-1).reduce((n,ch)=>n+ch.length,0);
@@ -371,9 +379,6 @@ export function readSave(c,save) {
         ids.add(key);
       }
     }
-    // 3.6.0 진짜 보급 슬롯 (sim/luck.js rollSlot): the crates left before the run's first 777 is given; made at the first crate opened under the
-    // new table, so an older save has none.
-    need(r.slotPity===undefined || (whole(r.slotPity.jackpotIn) && r.slotPity.jackpotIn<=SLOT.firstJackpotBy));
     need(r.starSequence===undefined || (Number.isSafeInteger(r.starSequence) && r.starSequence>=0));
     if (r.starReceipts!==undefined) {
       need(Array.isArray(r.starReceipts));
@@ -436,6 +441,7 @@ export function restore(c,cp,reason,from) {
   c.killWindow.length=0; c.lastMultiKillTick=null; c.airLeak=null; c.resistSeen={};
   c.tick=cp.tick; c.chapterTick=cp.chapterTick; c.rng=cp.rng; c.nextId=cp.nextId; c.crateT=cp.crateT;
   s.fever={...cp.fever}; s.buffs=Object.fromEntries(BUFF_KEYS.map(key=>[key,cp.buffs?.[key]??0])); c.feverGrace=cp.feverGrace; c.rain=clone(cp.rain);
+  s.slotPity=cp.slotPity ? {...cp.slotPity} : undefined;
   c.skippedCountdown=cp.skippedCountdown;
   c.replayCountdown=!cp.cleared && cp.countdownLeft===undefined && (cp.waveStart!==null || cp.wave.latestIndex>=0);
   c.waveStart=cp.waveStart ?? (c.replayCountdown ? {called:false,bonus:0} : null);

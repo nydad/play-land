@@ -4,6 +4,7 @@ import { createScore } from './music.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { feverCues, jackpotCue, multiShows } from '../view/reward-cues.js';
 import { ENDLESS_MAP } from '../data/endless-forest.js';
+import { builtZoneAt } from '../data/forest-year.js';
 import { TOWER_ORDER } from '../data/towers.js';
 
 // 3.4.0: where each burrow site of the endless forest is (a forest change sounds from its new mouth).
@@ -106,7 +107,8 @@ export function createAudio() {
   let synth, score, beam, doc;
   let sound = true;
   let music = true;
-  let mode = 'calm', chapter = 1;
+  // 3.7.0: zone, the built zone of the endless wave being played (music.js paletteOf), or null.
+  let mode = 'calm', chapter = 1, zone = null;
   let fever = false;
   // 3.4.0: the new burrow's 'surface' a beat after the old one's 'burrow' ({ at: audio clock, mouth }), or null.
   let surfaceAt = null, forestCue = null;
@@ -179,7 +181,7 @@ export function createAudio() {
       beam = createBeam(synth);
       synth.sfx.gain.value = sound ? 1 : 0;
       synth.music.gain.value = music ? 0.62 : 0;
-      score.setMode(mode, fever, chapter);
+      score.setMode(mode, fever, chapter, zone);
       doc = globalThis.document;
       doc?.addEventListener('visibilitychange', power);
       ctx.addEventListener('statechange', syncClock);
@@ -461,10 +463,11 @@ export function createAudio() {
     if (!state) return;
     mode = musicMode(state);
     chapter = state.chapter;
+    zone = state.mode === 'endless' ? builtZoneAt(state.endless?.current)?.id ?? null : null;
     fever = state.fever?.t > 0 && !REST.has(state.phase);
     hasState = true;
     if (!synth) { forestCue = null; return; }
-    score.setMode(mode, fever, chapter);
+    score.setMode(mode, fever, chapter, zone);
     syncClock();
     if (!live() || !sound) { forestCue = null; return; }
     if (state.t < previousSimTime) {

@@ -1,6 +1,7 @@
 import { hz } from './synth.js';
 import { actOf } from '../data/late.js';
 import { planBar, KIND, NO_BASS, BREAK_BASS } from './phrases.js';
+import { ZONE_PALETTES } from '../data/forest-year.js';
 
 const chapters = [
   { transpose: 0, bpm: 106 }, { transpose: 2, bpm: 110 }, { transpose: -3, bpm: 112 },
@@ -63,7 +64,8 @@ const SAW_STAB = { wave: 'sawtooth', lp: 620, attack: 0.019, hold: 0.32 };
 const GROWL = { wave: 'sawtooth', lp: 420, attack: 0.02 };
 const SNARE_BODY = { to: 145 }, TOM_LOW = { to: 85 }, TOM_HIGH = { to: 140 };
 const FESTIVAL_CLAPS = [0.009, 0.034].map(at => ({ at, q: 0.82 }));
-const paletteOf = stage => stage <= 4 ? 0 : stage <= 8 ? 1 : 1 + (actOf(stage)?.id ?? 4);
+// 3.7.0 숲의 한 해: a built zone of the endless forest (its id, or null) plays its own colours (data/forest-year.js ZONE_PALETTES) in the stage's key.
+export const paletteOf = (stage, zone = null) => ZONE_PALETTES[zone]?.music ?? (stage <= 4 ? 0 : stage <= 8 ? 1 : 1 + (actOf(stage)?.id ?? 4));
 
 // Layer buses: [body, boss body, drums, boss accent, festival, build-phase harp]. The body (pad, bass and melody) plays on the first
 // bus in the build phase and in a wave alike, so the chord carries over a change of mode; only the harp and the drums cross-fade.
@@ -86,7 +88,7 @@ export function createScore(synth) {
   const outputs = LAYERS.calm.map(gain => synth.bus(synth.duck, gain));
   let mode = 'calm', want = 'calm', kind = 0;
   let chapter = chapters[0], fever = false, beatLength = 60 / chapter.bpm;
-  let stage = 1, seed = 977, pal = PALETTES[0];
+  let stage = 1, seed = 977, pal = PALETTES[0], palZone = null;
   let next = 0;
   let step = 0;
   let timer = null;
@@ -98,13 +100,15 @@ export function createScore(synth) {
 
   // Stages 1-8 keep their own keys; a late stage takes its act's key and tempo. Endless plays the stage 8 key.
   const keyOf = n => n <= chapters.length ? chapters[n-1] : ACT_KEYS[(actOf(n)?.id ?? 4) - 1];
-  function setMode(value, active = false, chapterNumber = 1) {
+  function setMode(value, active = false, chapterNumber = 1, zone = null) {
     const number = chapterNumber >= 1 ? chapterNumber : 1;
     chapter = keyOf(number);
     fever = active;
+    // 3.7.0: a zone that comes or goes changes the colours only; the song plays on.
+    if (zone !== palZone) { palZone = zone; pal = PALETTES[paletteOf(stage, zone)]; }
     if (number !== stage) {
       stage = number;
-      pal = PALETTES[paletteOf(number)];
+      pal = PALETTES[paletteOf(number, zone)];
       seed = number * 977 + (chapter.start ?? 0) * 31;
       // A running score finishes its bar; a stopped one starts the new stage's song from its first bar.
       if (timer === null) { origin = step; plan = null; } else restart = true;

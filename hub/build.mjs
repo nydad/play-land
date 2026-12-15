@@ -31,8 +31,8 @@ const HUB_FILES = ['hub.css', 'hub.js', 'manifest.webmanifest', 'icon.svg', 'ico
   'icon-maskable-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 const HUB_APK = 'play-land.apk';
 // Never stored by the service worker: APK downloads, worker scripts, and the link-preview pictures (og.jpg),
-// which no page asks for.
-const NOT_PRECACHED = [/^apk\//, /(^|\/)sw\.js$/, /^\.nojekyll$/, /(^|\/)og\.jpg$/];
+// which no page asks for. 3.7.0: nor acorn-guard's admin board (its admin-board chunk, fetched only when the admin opens it).
+const NOT_PRECACHED = [/^apk\//, /(^|\/)sw\.js$/, /^\.nojekyll$/, /(^|\/)og\.jpg$/, /(^|\/)assets\/admin-board-[^/]*$/];
 // The hub page's own script and style, linked with a hash of their content (site only): a new hub page never runs
 // with an old copy from the worker's cache or the browser's (GitHub Pages lets browsers keep files 10 minutes).
 const VERSIONED = ['hub.css', 'hub.js'];

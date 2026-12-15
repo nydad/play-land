@@ -4,18 +4,22 @@ import { OMENS, TWIST, TWIST_ON, twistPhase } from '../data/omens.js';
 import { GRADE, LOOKS } from '../data/winter.js';
 import { setEnamelGlow } from '../art/rig.js';
 import { snowing } from './weather.js';
+import { ZONE_PALETTES, builtZoneAt, winterOmen } from '../data/forest-year.js';
 
 // 3.2.0 arc: the world shows the rules that rule. Every omen rule of the stage (its opening omen from the stage's start, its twist from the wave
 // it joins at) has a look in data/winter.js; this blends the looks in over TWIST.blend s when a rule starts and out when it ends, and writes
 // them to parameters the scene already has: the fog and the sky colour, the hemisphere and sun light, the picture's saturation, the ground
 // shader's mood uniforms, the lamps' emission, and the numbers weather.js and ambient.js read from `out`. Nothing here adds geometry,
-// a light, a material or a particle, and a stage with no rule (1-8, endless) leaves every parameter exactly where it was made.
+// a light, a material or a particle, and a stage with no rule (1-8, endless outside a built zone) leaves every parameter exactly where it was made.
 // `out.rich` is false on the phone tier (the automatic graphics of a phone, the low setting): there the looks are light and colour only,
 // and the extra glow sprites of the lamps stay off.
-const IDS = Object.keys(LOOKS);
+// 3.7.0 숲의 한 해: the endless forest's built zones have a look too (data/forest-year.js ZONE_PALETTES, keyed 'zone:<id>'), blended like a rule's
+// while the zone is played, and 겨울숲's omen of the epoch adds its rule's look on top. Every other endless wave stays as it was made.
+const ALL = Object.freeze({ ...LOOKS, ...Object.fromEntries(Object.entries(ZONE_PALETTES).map(([id, p]) => ['zone:' + id, p.look])) });
+const IDS = Object.keys(ALL);
 // The look's colours as THREE colours, made once.
 const PREPARED = IDS.map(id => {
-  const look = LOOKS[id], c = hex => (hex ? new THREE.Color(hex) : null);
+  const look = ALL[id], c = hex => (hex ? new THREE.Color(hex) : null);
   return { id, look, fog: c(look.fog), hemi: c(look.hemi), hemiGround: c(look.hemiGround), sun: c(look.sun) };
 });
 const EPS = 0.002;
@@ -61,6 +65,12 @@ export class Mood {
   target(s) {
     const goal = this.goal;
     for (const id of IDS) goal[id] = 0;
+    if (s.mode === 'endless') {
+      const k = s.endless?.current, zone = builtZoneAt(k), omen = zone && winterOmen(s.run?.seed, k);
+      if (zone) goal['zone:' + zone.id] = 1;
+      if (omen) for (const rule of OMENS[omen].rules) if (rule in goal) goal[rule] = 1;
+      return;
+    }
     if (s.mode !== 'story') return;
     const ch = CHAPTERS[s.chapter - 1];
     if (!ch?.omen || !OMENS[ch.omen]) return;

@@ -215,6 +215,22 @@ function boot() {
     next.state.run.assisted = true;
     await enter(next, request);
   }
+  // 3.7.0 숲의 한 해 관리자 판: the deep forest at endless wave 130 (겨울숲), a copy of tests/_fixtures/endless-360-k130.json fetched only when asked, so
+  // neither the page's scripts nor the offline cache carry it (vite.config.js, hub/build.mjs). It takes the endless slot like a resumed run (the
+  // screen asked first when a run was there), marked run.admin: game/save.js writes no record for it and the HUD tells no new best.
+  async function adminBoard() {
+    const request = ++startRequest;
+    if (!(disableSaving || dockTouched || botSkill || speed !== 1)) {
+      await saves.readForStart('endless');
+      if (request !== startRequest) return;
+    }
+    let board;
+    try { board = (await import('./game/admin-boards/endless-k130.json')).default; } catch { return; }
+    if (request !== startRequest) return;
+    const save = structuredClone(board);
+    save.run = { ...save.run, admin: true };
+    await enter(createSim({ save, runId: newRunId(), manualUpgrade: true, holdIntro: !botSkill, nearTowers: true, autoBuild: false }), request);
+  }
   async function startRun(mode, resume = false) {
     const request = ++startRequest;
     if (resume || !(disableSaving || dockTouched || botSkill || speed !== 1)) {
@@ -248,6 +264,7 @@ function boot() {
       case 'endless': void startRun('endless', message.resume); break;
       case 'restart': void startRun(sim?.state.mode ?? 'story', false); break;
       case 'jump': void jumpTo(message.stage); break;
+      case 'adminBoard': void adminBoard(); break;
       case 'replayFinale': if (sim?.state.phase === 'victory') view?.replayFinale?.(); break;
       case 'pause': pause(true); break;
       case 'resume': pause(false); break;

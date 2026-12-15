@@ -2,8 +2,35 @@
 // of five zones of 24 waves each (솔숲, 꽃밭, 풍차 언덕, 버섯 개울, 겨울숲), 120 waves a year; waves 1-24 have no zone.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { YEAR, zoneAt } from '../src/data/forest-year.js';
+import { readFileSync } from 'node:fs';
+import { YEAR, BUILT, REFUND, WINTER_OMENS, YEAR_TEXT, ZONE_TEXT, ZONE_PALETTES, zoneAt, builtZoneAt, isBuilt, isFestival, yearsKept, winterOmen,
+  builtStartAhead } from '../src/data/forest-year.js';
 import { FOREST, epochOf } from '../src/data/endless-forest.js';
+import { CRATE, DT, ENDLESS, PAD } from '../src/data/constants.js';
+import { OMEN_FX, OMENS } from '../src/data/omens.js';
+import { LOOKS } from '../src/data/winter.js';
+import { createSim } from '../src/sim/index.js';
+import { omenFx } from '../src/sim/omen.js';
+import { startWave, waveSpec } from '../src/sim/waves.js';
+import { padCommand } from '../src/sim/towers.js';
+import { crates } from '../src/sim/economy.js';
+import { restore } from '../src/sim/checkpoint.js';
+import { snowing } from '../src/view/weather.js';
+import { paletteOf } from '../src/audio/music.js';
+
+const OFF = ENDLESS.offset;
+// The sim's private context in the endless forest (createSim's practice hook), its latest wave endless wave k and the next one k + 1.
+const SIMS = new WeakMap();
+function forest(k, seed = 1) {
+  let c = null;
+  const sim = createSim({ seed, mode: 'endless', practice: true }, ctx => { c = ctx; });
+  SIMS.set(c, sim);
+  Object.assign(c.s.wave, { latest: OFF + k, latestIndex: k - 1, next: OFF + k + 1 });
+  c.s.endless.current = c.s.endless.wave = k;
+  c.events.length = 0;
+  return c;
+}
+const of = (c, type) => c.events.filter(e => e.type === type);
 
 const zone = (id, index, year, first, local, epoch) => ({ id, index, year, first, local, epoch });
 
@@ -40,4 +67,211 @@ test('3.7.0 zoneAt: no zone below k25, then 24 waves a zone in the wheel\'s orde
     assert.equal(zoneAt(k), z, 'the same answer every time');
     last = z;
   }
+});
+
+test('3.7.0 the built zones: 솔숲 and 겨울숲 play their rules, the other three as 3.6.0; the festival opens every year from the second', () => {
+  assert.deepEqual(BUILT, ['pine', 'winter']);
+  assert.deepEqual(YEAR.zones.filter(isBuilt), ['pine', 'winter']);
+  for (let k = -5; k < YEAR.from; k++) { assert.equal(zoneAt(k), null, `k${k}`); assert.equal(builtZoneAt(k), null, `k${k}`); }
+  for (let k = YEAR.from; k <= 1000; k++) {
+    const z = zoneAt(k);
+    assert.equal(builtZoneAt(k), isBuilt(z.id) ? z : null, `k${k}`);
+    assert.equal(isFestival(k), z.year > 1 && z.id === 'pine' && z.local === 0, `k${k}`);
+    assert.equal(yearsKept(k), z.year - 1, `k${k}`);
+  }
+  assert.deepEqual([25, 48, 121, 144, 145, 168, 241, 265].map(k => builtZoneAt(k)?.id), ['pine', 'pine', 'winter', 'winter', 'pine', 'pine', 'winter', 'pine']);
+  assert.deepEqual([49, 73, 97, 120, 169].map(builtZoneAt), [null, null, null, null, null]);
+  assert.deepEqual([144, 145, 264, 265].map(yearsKept), [0, 1, 1, 2]);
+  // The forecast's lookahead: the first wave of a built zone within two waves.
+  assert.deepEqual([22, 23, 24, 25, 26, 118, 119, 143, 239].map(k => builtStartAhead(k)),
+    [null, { id: 'pine', k: 25, in: 2 }, { id: 'pine', k: 25, in: 1 }, { id: 'pine', k: 25, in: 0 }, null, null, { id: 'winter', k: 121, in: 2 },
+      { id: 'pine', k: 145, in: 2 }, { id: 'winter', k: 241, in: 2 }]);
+  // One look and one music palette for each built zone, in the shapes the mood and the score read.
+  assert.deepEqual(Object.keys(ZONE_PALETTES), BUILT);
+  const fields = new Set(Object.values(LOOKS).flatMap(Object.keys));
+  for (const [id, p] of Object.entries(ZONE_PALETTES)) {
+    for (const key of Object.keys(p.look)) assert.ok(fields.has(key), id + '.' + key);
+    assert.equal(paletteOf(8, id), p.music);
+  }
+  assert.deepEqual([paletteOf(8), paletteOf(8, 'flower'), paletteOf(8, null), paletteOf(3), paletteOf(5)], [1, 1, 1, 0, 1], 'unbuilt zones and the story as 3.6.0');
+});
+
+test('3.7.0 the winter leaders keep their seats: seeds 1-5, endless waves 49-144 seat them where 3.6.0 did', () => {
+  // Recorded from 3.6.0 (3befe60): every group of k49-144 that holds a winter leader, as k:group:leader:seat. The lineup is a function of the lap,
+  // so every seed gives the same.
+  const WAS = ('54:0:frostfox:boar 66:0:owl:crowking 70:0:hedgeking:moleking 78:1:antking:moleking 82:0:frostfox:moleking 86:0:owl:crowking ' +
+    '90:0:hedgeking:boar 93:0:antking:kingbeetle 112:0:hedgeking:moleking 114:0:owl:crowking 126:0:antking:boar 126:1:frostfox:moleking ' +
+    '132:1:hedgeking:kingbeetle 134:0:owl:crowking 138:2:owl:crowking 141:0:antking:kingbeetle').split(' ');
+  const WINTER = ['owl', 'antking', 'frostfox', 'hedgeking'];
+  for (let seed = 1; seed <= 5; seed++) {
+    const c = forest(48, seed), now = [];
+    for (let k = 49; k <= 144; k++) for (const [i, g] of waveSpec(c, OFF + k).groups.entries()) if (WINTER.includes(g.enemy)) now.push(`${k}:${i}:${g.enemy}:${g.seat ?? ''}`);
+    assert.deepEqual(now, WAS, 'seed ' + seed);
+  }
+});
+
+test('3.7.0 겨울숲\'s omens: one an epoch, drawn from the seed, never the last one again, only in a built winter zone and never below k121', () => {
+  assert.equal(WINTER_OMENS.salt, 0xd2c1);
+  // The first year's winter leaves out the dark, the wind and the fog (the deep forest's gate; forest-year.js says why).
+  assert.deepEqual(WINTER_OMENS.firstYearSkip, ['night', 'gale', 'skyfog']);
+  assert.deepEqual([121, 127, 133, 139].map(k => winterOmen(1, k)), ['swarmnight', 'meltroad', 'harvest', 'hoarfrost'], 'seed 1\'s first winter');
+  for (const id of WINTER_OMENS.ids) assert.ok(OMENS[id] && OMEN_FX[id], id);
+  const seen = new Set();
+  for (let seed = 1; seed <= 60; seed++) {
+    let last = null;
+    for (let k = 1; k <= 520; k++) {
+      const id = winterOmen(seed, k), z = builtZoneAt(k);
+      assert.equal(id !== null, z?.id === 'winter', `seed ${seed} k${k}`);
+      if (k < 121) assert.equal(id, null);
+      if (!id) { if (z?.id !== 'winter') last = null; continue; }
+      assert.ok(WINTER_OMENS.ids.includes(id));
+      if (z.year === 1) assert.ok(!WINTER_OMENS.firstYearSkip.includes(id), `seed ${seed} k${k}: not in the first year`);
+      assert.equal(winterOmen(seed, k), id, 'the same answer every time');
+      if (z.local % 6) assert.equal(id, winterOmen(seed, k - 1), 'one omen an epoch');
+      else if (z.epoch > 0) assert.notEqual(id, last, `seed ${seed} k${k}: never the previous epoch's`);
+      last = id; seen.add(id);
+    }
+  }
+  assert.deepEqual([...seen].sort(), [...WINTER_OMENS.ids].sort(), 'every omen comes up');
+  // The sim's rules read it: an animal's own wave (a global index) or, with none, the wave being played; the story and the rest of the forest read nothing.
+  const c = forest(130);
+  for (const k of [120, 121, 127, 133, 144, 145, 241]) {
+    const id = winterOmen(1, k);
+    assert.equal(omenFx(c, OFF + k), id ? OMEN_FX[id] : null, `k${k}`);
+    c.s.wave.latestIndex = k - 1;
+    assert.equal(omenFx(c), id ? OMEN_FX[id] : null, `k${k} now`);
+  }
+  let story = null;
+  createSim({ seed: 1, mode: 'story', practice: true }, ctx => { story = ctx; });
+  assert.equal(omenFx(story, OFF + 130), null);
+});
+
+test('3.7.0 snow stops only in 솔숲; the other zones keep 3.6.0\'s', () => {
+  const at = k => snowing({ mode: 'endless', chapter: 8, endless: { current: k } });
+  for (let k = 0; k <= 300; k++) assert.equal(at(k), builtZoneAt(k)?.id !== 'pine', `k${k}`);
+  assert.deepEqual([24, 25, 48, 49, 121, 145, 168, 169].map(at), [true, false, false, true, true, false, false, true]);
+  assert.equal(snowing({ mode: 'endless', chapter: 1 }), true, 'a state with no endless record snows as before');
+  assert.equal(snowing({ mode: 'story', chapter: 1 }), false);
+});
+
+test('3.7.0 the refund window: in the countdown before a built zone, three towers sell for all they took, the fourth for 70%', () => {
+  const c = forest(24), s = c.s;
+  s.money = 1e6;
+  const plots = s.plots.filter(p => p.open && p.towerId == null).slice(0, 5);
+  const sell = p => { s.hero.padPlotId = p.id; const before = s.money; assert.equal(padCommand(c, { type: 'sell', plotId: p.id }), undefined); return s.money - before; };
+  const build = p => { s.hero.padPlotId = p.id; assert.equal(padCommand(c, { type: 'build', plotId: p.id, family: 'sling' }), undefined);
+    const t = s.towers.find(q => q.plotId === p.id); t.buildT = 99; return t; };
+  const cost = t => t.invested + c.plotById.get(t.plotId).paid, part = t => Math.floor(cost(t) * Math.round(100 * PAD.refund) / 100);
+  const towers = plots.map(build);
+  s.phase = 'countdown';
+  assert.equal(builtZoneAt(s.wave.next - OFF).local, 0);
+  assert.equal(REFUND.sells, 3);
+  // The tray's price says it while the window is open (towerInfo sellValue); a wave pays the usual 70%.
+  const info = t => SIMS.get(c).towerInfo(t.id).sellValue;
+  assert.equal(info(towers[0]), cost(towers[0]));
+  s.phase = 'wave';
+  assert.equal(info(towers[0]), part(towers[0]));
+  s.phase = 'countdown';
+  const got = towers.slice(0, 4).map(t => sell(c.plotById.get(t.plotId)));
+  assert.deepEqual(got, [cost(towers[0]), cost(towers[1]), cost(towers[2]), part(towers[3])]);
+  assert.equal(info(towers[4]), part(towers[4]), 'the window is spent');
+  assert.ok(part(towers[3]) < cost(towers[3]));
+  // A retry puts the towers back and opens the window again (the count is runtime only, kept per run generation).
+  c.s.gen++;
+  assert.equal(sell(plots[4]), cost(towers[4]));
+  // The countdown before k26, inside the zone, pays the usual rate.
+  const d = forest(25), t = (d.s.money = 1e6, (() => { const p = d.s.plots.find(q => q.open && q.towerId == null); d.s.hero.padPlotId = p.id;
+    padCommand(d, { type: 'build', plotId: p.id, family: 'sling' }); return d.s.towers.find(q => q.plotId === p.id); })());
+  d.s.phase = 'countdown';
+  const before = d.s.money; padCommand(d, { type: 'sell', plotId: t.plotId });
+  assert.equal(d.s.money - before, Math.floor((t.invested + d.plotById.get(t.plotId).paid) * Math.round(100 * PAD.refund) / 100));
+  assert.equal(c.zoneSells.n, 1, 'the counter lives on the context, not in the state');
+  assert.ok(!('zoneSells' in s));
+});
+
+test('3.7.0 the 숲지기 festival: k145\'s start drops one forced 777 crate by the barn, twice as long, and spends the pity; a retry drops it once again', () => {
+  const c = forest(144), s = c.s;
+  s.slotPity = { jackpotIn: 4 };
+  startWave(c, false);
+  const types = c.events.map(e => e.type);
+  assert.deepEqual(types.slice(0, 4), ['checkpoint', 'zoneEnter', 'crateDrop', 'festival'], 'right after the checkpoint');
+  assert.deepEqual(of(c, 'zoneEnter'), [{ type: 'zoneEnter', zone: 'pine', year: 2 }]);
+  assert.deepEqual(of(c, 'festival'), [{ type: 'festival', year: 1 }]);
+  assert.equal(s.crates.length, 1);
+  const q = s.crates[0], door = c.data.MAP.barn.doors.S;
+  assert.deepEqual([q.force, q.ttl], ['jackpot', 2 * CRATE.ttl]);
+  const near = c.data.MAP.crateSpots.reduce((b, p) => (p.x - door[0]) ** 2 + (p.z - door[1]) ** 2 < (b.x - door[0]) ** 2 + (b.z - door[1]) ** 2 ? p : b);
+  assert.deepEqual([q.x, q.z], [near.x, near.z], 'the spot nearest the front door, in sight of the camera');
+  assert.deepEqual([q.x, q.z], [-1, 5]);
+  // A retry goes back to before the wave's start (the crate with it) and the start drops it once again.
+  restore(c, c.cp.wave, 'retry');
+  assert.equal(s.crates.length, 0);
+  c.events.length = 0;
+  startWave(c, false);
+  assert.equal(of(c, 'festival').length, 1);
+  assert.equal(s.crates.length, 1);
+  // Opened: a 777, and the pity is spent.
+  const r = s.crates[0];
+  Object.assign(s.hero, { x: r.x, z: r.z });
+  c.events.length = 0;
+  for (let i = 0; s.crates.length && i < 1000; i++) crates(c);
+  assert.equal(of(c, 'crateRoll')[0]?.tier, 'jackpot');
+  assert.equal(s.slotPity.jackpotIn, 0);
+  // The other starts: a zone's first wave says so (winter k121, pine k25), no festival before k145 or between.
+  for (const [k, zone] of [[24, { zone: 'pine', year: 1 }], [120, { zone: 'winter', year: 1 }], [25, null], [48, null], [145, null], [264, { zone: 'pine', year: 3 }]]) {
+    const d = forest(k);
+    startWave(d, false);
+    assert.deepEqual(of(d, 'zoneEnter').map(({ zone, year }) => ({ zone, year })), zone ? [zone] : [], `k${k + 1}`);
+    assert.equal(of(d, 'festival').length, k + 1 === 265 ? 1 : 0, `k${k + 1}`);
+  }
+  // The call sits right after the checkpoint in startWave (one line).
+  const waves = readFileSync(new URL('../src/sim/waves.js', import.meta.url), 'utf8');
+  assert.match(waves, /c\.checkpoint\(index\);\n.*\n  yearStart\(c,index\);/);
+});
+
+test('3.7.0 the wheel\'s words: 해요체, each part at most 16 syllables, the strings of the brief', () => {
+  assert.deepEqual(ZONE_TEXT.pine, { name: '솔숲', enter: '솔숲에 들어왔어요! · 송진 자리에선 동물이 느려져요', chip: '송진', rule: '송진 자리에선 동물이 느려져요 · 그 위의 불은 두 배 오래 타요' });
+  assert.deepEqual(ZONE_TEXT.winter, { name: '겨울숲', enter: '겨울숲에 들어왔어요! · 겨울 징조가 돌아왔어요' });
+  assert.equal(YEAR_TEXT.calendar(5), '다음 숲까지 5웨이브');
+  assert.equal(YEAR_TEXT.forecast(2, '솔숲'), '숲 변화 · 2웨이브 뒤 · 솔숲');
+  assert.equal(YEAR_TEXT.refund, '숲이 바뀌기 전이에요 · 초소 셋까지 제값에 팔아요');
+  assert.equal(YEAR_TEXT.festival(1), '숲지기 1년 잔치! 황금 보급이에요');
+  assert.equal(YEAR_TEXT.notice, '끝없는 숲에 계절이 돌아요 · 지나온 숲의 선물을 받았어요');
+  assert.equal(YEAR_TEXT.record(1, '솔숲'), '1년째 · 솔숲');
+  assert.equal(YEAR_TEXT.sign(2), '숲지기 2년');
+  const syllables = part => (part.match(/[가-힣0-9]/g) ?? []).length;
+  const lines = [...Object.values(ZONE_TEXT).flatMap(z => Object.values(z)), YEAR_TEXT.calendar(24), YEAR_TEXT.forecast(2, '겨울숲'), YEAR_TEXT.refund,
+    YEAR_TEXT.festival(1), YEAR_TEXT.notice, YEAR_TEXT.record(1, '겨울숲'), YEAR_TEXT.sign(1)];
+  for (const line of lines) for (const part of line.split('·')) assert.ok(syllables(part) <= 16, part);
+  for (const line of [ZONE_TEXT.pine.enter, ZONE_TEXT.pine.rule, ZONE_TEXT.winter.enter, YEAR_TEXT.refund, YEAR_TEXT.festival(1), YEAR_TEXT.notice])
+    assert.match(line, /(요|요!)$/, line);
+});
+
+test('3.7.0 the barn\'s sign: from k145 a plank on the roof says the years kept, painted again only when the count changes; none before it or off the forest', async () => {
+  const THREE = await import('three');
+  const { BarnSign, SIGN } = await import('../src/view/barn-sign.js');
+  // A canvas whose pen records the words it writes (every other call is a no-op, every style is kept).
+  const said = [], pen = new Proxy({}, { get: (t, k) => k === 'fillText' ? text => said.push(text) : k in t ? t[k] : () => {}, set: (t, k, v) => { t[k] = v; return true; } });
+  const scene = new THREE.Scene(), sign = new BarnSign(scene, () => ({ width: 0, height: 0, getContext: () => pen }));
+  const at = (k, mode = 'endless') => ({ mode, endless: { current: k }, barn: { x: 2, z: -1 } });
+  sign.update(at(144));
+  assert.equal(scene.children.length, 0, 'nothing is made before the first festival');
+  sign.update(at(145));
+  const [plank] = scene.children;
+  assert.ok(plank.visible);
+  assert.deepEqual(plank.position.toArray(), [2, SIGN.y, -1 + SIGN.z], 'on the barn, on its roof\'s south slope');
+  assert.deepEqual(said, ['숲지기 1년']);
+  sign.update(at(150));
+  assert.equal(said.length, 1, 'the same count is not painted again');
+  sign.update(at(265));
+  assert.deepEqual(said, ['숲지기 1년', '숲지기 2년']);
+  sign.update(at(30, 'story'));
+  assert.equal(plank.visible, false, 'the story has no sign');
+  sign.dispose();
+  assert.equal(scene.children.length, 0);
+  // One block in view/index.js: made with the scene, updated with the village, freed with it.
+  const view = readFileSync(new URL('../src/view/index.js', import.meta.url), 'utf8');
+  assert.match(view, /const barnSign = new BarnSign\(stage\.scene\);/);
+  assert.match(view, /village\.update\(s, dt, clock, camera\.overview\);\n    barnSign\.update\(s\);/);
+  assert.match(view, /village\.clear\(\);\n      barnSign\.dispose\(\);/);
 });

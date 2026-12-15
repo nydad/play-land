@@ -19,6 +19,7 @@ import { Enemies, bearSits } from './enemies.js';
 import { Items, PUFFS } from './items.js';
 import { LogRollPlayback } from './log-roll.js';
 import { Village, RALLY_TINT, RALLY_LIGHT, GUARD_TINT, wardCircles } from './village.js';
+import { BarnSign } from './barn-sign.js';
 import { wardOf, sheltered } from './status-cues.js';
 import { DisableBook, leaderLook, lookOf } from './disable-looks.js';
 import { DisableMarks } from './disable-marks.js';
@@ -125,6 +126,8 @@ export function createView(canvas, options = {}) {
   items.bodies = enemies;
   // 3.7.0 솔숲: the zones layer (view/zones.js): the resin spots of the board on show and the 독수리 대장's wind telegraph.
   const zones = new ZoneMarks(stage.scene, assets, fx, terrain, numbers, items.material);
+  // 3.7.0 숲의 한 해: the '숲지기 N년' plank on the barn from the first festival (view/barn-sign.js); it follows the wave being played.
+  const barnSign = new BarnSign(stage.scene);
 
   // 3.4.0: show `map`'s board (terrain builds it the first time: main.js holds the loading cover for that) and point every part at its routes.
   function useBoard(map) {
@@ -1298,6 +1301,7 @@ export function createView(canvas, options = {}) {
     enemies.update(s, dt, s.t, realDt);
     terrain.cullHorizon(enemies.frustum, camera.overview);
     village.update(s, dt, clock, camera.overview);
+    barnSign.update(s);
     heroGlow(s, clock);
     // 3.6.0 the cheer made visible: a faint circle at the edge of the hero's reach while he cheers a tower (view/hand-feel.js).
     drawCheerAura(fx, s, groundAt);
@@ -1442,6 +1446,7 @@ export function createView(canvas, options = {}) {
       bossIds.clear();
       numbers.dispose();
       village.clear();
+      barnSign.dispose();
       items.dispose();
       zones.dispose();
       roads.dispose();

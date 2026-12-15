@@ -1438,3 +1438,30 @@ test('3.6.0 a mid-wave save with a slick golden toad on the road restores with t
   assert.ok(a && c && a.king && c.king);
   assert.equal(a.amount, c.amount);
 });
+
+// 3.7.0 숲의 한 해 관리자 판 (main.js adminBoard): the deep forest's board at endless wave 130 is a byte copy of the test fixture, played in the
+// endless slot like any run but marked run.admin, which rides the saves; game/save.js mergeRecord writes no record for it.
+test('3.7.0 the admin board: a copy of the k130 fixture; run.admin rides a save and a load, its checkpoints are kept and it writes no record', async t => {
+  const board = readFileSync(new URL('../src/game/admin-boards/endless-k130.json', import.meta.url), 'utf8');
+  assert.equal(board, readFileSync(new URL('./_fixtures/endless-360-k130.json', import.meta.url), 'utf8'));
+  const save = JSON.parse(board);
+  save.run = { ...save.run, admin: true };
+  const admin = createSim({ save, manualUpgrade: true });
+  assert.equal(admin.state.run.admin, true);
+  assert.equal(admin.state.wave.next - ENDLESS.offset, 130);
+  assert.equal(createSim({ save: admin.save() }).state.run.admin, true, 'a reload keeps it');
+  const env = environment(t), { store } = env.tab('A');
+  store.read('endless');
+  store.setRunning(true, 'endless');
+  admin.state.endless.wave = 131;
+  store.persist(admin, [{ type: 'checkpoint' }, { type: 'waveStart' }]);
+  await env.settle();
+  assert.equal(JSON.parse(env.data.get(FOREST)).run.admin, true, 'the slot holds the board');
+  assert.equal(env.data.has(RECORDS), false, 'no record row');
+  // The same board without the mark writes its wave as any run does.
+  const plain = createSim({ save: JSON.parse(board), manualUpgrade: true });
+  plain.state.endless.wave = 131;
+  store.persist(plain, [{ type: 'checkpoint' }, { type: 'waveStart' }]);
+  await env.settle();
+  assert.equal(JSON.parse(env.data.get(RECORDS)).fair.endless, 131);
+});

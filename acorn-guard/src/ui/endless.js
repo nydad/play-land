@@ -1,6 +1,9 @@
 import {ENDLESS_PAY} from '../data/endless-pay.js';
 import {percent} from '../data/units.js';
 import {HUNT} from '../data/text.js';
+import {ENDLESS} from '../data/constants.js';
+import {omenRule} from '../data/omens.js';
+import {YEAR,ZONE_TEXT,YEAR_TEXT,builtZoneAt,isBuilt,winterOmen,zoneAt} from '../data/forest-year.js';
 
 // 3.6.0 끝없는 숲의 목표들, the HUD's side: a new record told once per run, the leader hunt's marks (a notice per mark and a chip while any are held),
 // the 25-wave milestones and the result screen's numbers (screens.js endlessRows). Pure: no DOM and no storage here, so the tests read every line.
@@ -61,8 +64,9 @@ export function nextMilestone(k) {
 export const recordNotice=(wave,prev)=>['새 기록! 웨이브 '+wave,'지난 최고 '+prev];
 // The best the record book (share.js records()) holds for the group this run's record goes to, or null when the run keeps no record (a practice run
 // is never saved, and the story has no wave record).
+// 3.7.0: nor does the admin's deep-forest board (run.admin, game/save.js mergeRecord).
 export function storedBest(s,book) {
-  if(s?.mode!=='endless' || s.run?.practice) return null;
+  if(s?.mode!=='endless' || s.run?.practice || s.run?.admin) return null;
   const best=book?.[s.run?.assisted ? 'assisted' : 'fair']?.endless;
   return Number.isFinite(best) && best>0 ? best : 0;
 }
@@ -99,3 +103,49 @@ export const RECORD_NOTICE=Object.freeze({overModal:true,priority:5,duration:320
 export const MILESTONE_NOTICE=Object.freeze({overModal:true,priority:5,duration:3600,ttl:12000});
 export const MARK_NOTICE=Object.freeze({priority:4,duration:2600,ttl:8000});
 export const MARK_RULE_NOTICE=Object.freeze({priority:5,duration:3600,ttl:Infinity});
+
+// 3.7.0 숲의 한 해 (data/forest-year.js): the wheel's lines and chips. Each line is [title, line], split where the text has its ' · ' (or after the '!').
+const split=text=>{const at=text.indexOf(' · ');return at<0 ? [text,''] : [text.slice(0,at),text.slice(at+3)];};
+// The zone band of a zoneEnter {zone, year}: "솔숲에 들어왔어요!", "송진 자리에선 동물이 느려져요". Null for a zone with no words (an unbuilt one).
+export const zoneBand=e=>ZONE_TEXT[e?.zone]?.enter ? split(ZONE_TEXT[e.zone].enter) : null;
+// The countdown before a built zone's first wave (sim/towers.js, REFUND): "숲이 바뀌기 전이에요", "초소 셋까지 제값에 팔아요".
+export const refundNotice=()=>split(YEAR_TEXT.refund);
+// The 숲지기 festival {year}: "숲지기 1년 잔치!", "황금 보급이에요".
+export function festivalNotice(e) {
+  const text=YEAR_TEXT.festival(Math.max(1,e?.year|0)),at=text.indexOf('! ');
+  return at<0 ? [text,''] : [text.slice(0,at+1),text.slice(at+2)];
+}
+// Once a device (its localStorage key, ui/index.js): a save that loads past the first zone (its next wave beyond k48) has passed 솔숲, maybe before
+// the wheel turned at all, and holds what the zones gave on the way.
+export const YEAR_NOTICE_KEY='acorn-guard-forest-year-notice';
+export const yearNotice=()=>split(YEAR_TEXT.notice);
+export const yearNoticeDue=(s,reason)=>reason==='load' && s?.mode==='endless' && !s.run?.admin &&
+  (s.wave?.next!=null ? s.wave.next-ENDLESS.offset : (s.endless?.current ?? 0)+1)>YEAR.from+YEAR.zoneLength-1;
+// The records' endless line beside the best wave (screens.js): "1년째 · 솔숲" for a best in a built zone, "2년째" in an unbuilt one, null below k25.
+export function yearRecord(best) {
+  const z=zoneAt(best);
+  return z ? YEAR_TEXT.record(z.year,isBuilt(z.id) ? ZONE_TEXT[z.id].name : null) : null;
+}
+// The omen row's chips in the endless forest (ui/index.js omenHud): `now`, the rule of the wave being played (솔숲's 송진, whose tap says the rule;
+// 겨울숲's omen of the epoch, 겨울 징조), and `next`, 겨울숲's next omen from two waves before it rules (`in`: from the forecast's wave to its first).
+// {id, name, icon, line, head} each, or null.
+export function zoneChips(s) {
+  if(s?.mode!=='endless') return {now:null,next:null};
+  const k=s.endless?.current ?? 0,seed=s.run?.seed,zone=builtZoneAt(k),omen=winterOmen(seed,k);
+  const pine=zone?.id==='pine' ? ZONE_TEXT.pine : null;
+  const now=pine ? {id:'zone:pine',name:pine.chip,icon:'forest',line:pine.rule,head:pine.name} : omen ? {...omenRule(omen),head:'겨울 징조'} : null;
+  const from=s.wave?.next!=null ? s.wave.next-ENDLESS.offset : k+1;
+  let next=null;
+  for(let n=0;n<=2 && !next;n++) {
+    const at=from+n,z=builtZoneAt(at);
+    if(at>k && z?.id==='winter' && z.local===z.epoch*6) next={...omenRule(winterOmen(seed,at)),head:'다음 징조',in:n};
+  }
+  return {now,next};
+}
+// The zone band and the festival outrank the strip's lines and show over a card, as the forest's own banners do; the band comes with the
+// forest's change and the milestone (k25: 7 s of the same rank ahead of it, k145 the festival's too), so it may wait 20 s. The refund line is the
+// countdown's, gone with it; the load notice waits until it is seen.
+export const ZONE_NOTICE=Object.freeze({overModal:true,priority:5,duration:3600,ttl:20000});
+export const FESTIVAL_NOTICE=Object.freeze({overModal:true,priority:6,duration:3600,ttl:15000});
+export const REFUND_NOTICE=Object.freeze({priority:4,duration:3200,ttl:8000});
+export const YEAR_NOTICE=Object.freeze({overModal:true,priority:5,duration:4200,ttl:Infinity});

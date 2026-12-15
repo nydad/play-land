@@ -3760,3 +3760,109 @@ test('3.6.0 review: the gold flash of a toad\'s catch has its own layer over the
   assert.match(index,/toadGone\(e\);luck\.jackpot\(\);enqueue\(title,desc,'toad','jackpot'/);
   assert.doesNotMatch(ui('luck.js'),/edge\.animate/,'nothing flashes the edge itself');
 });
+
+// ---- 3.7.0 숲의 한 해, the HUD's side (data/forest-year.js, ui/endless.js, ui/forecast.js): the calendar and the zone chip on the forecast, the
+// zone's chips in the omen row, the band, the refund and festival lines, the load notice and the records' year ----
+import { zoneChips, zoneBand, refundNotice, festivalNotice, yearNotice, yearNoticeDue, yearRecord, YEAR_NOTICE_KEY, ZONE_NOTICE, FESTIVAL_NOTICE } from '../src/ui/endless.js';
+import { winterOmen, ZONE_TEXT } from '../src/data/forest-year.js';
+import { OMENS } from '../src/data/omens.js';
+const yearFixture=name=>JSON.parse(readFileSync(new URL('./_fixtures/'+name+'.json',import.meta.url),'utf8'));
+
+test('3.7.0 the forecast chip: the calendar to the first zone, then the zone two waves ahead (the k24 countdown), the burrows\' news behind it',()=>{
+  // The k24 countdown: the next wave is 24, one before 솔숲.
+  const k24=createSim({save:yearFixture('endless-330-k24-countdown'),manualUpgrade:true}),s=k24.state,next=s.wave.next-FOREST_OFF;
+  assert.equal(next,24);
+  const chip=forestChip(s.wave.forestNext,forestPending(s,k24),next);
+  assert.equal(chip.text,'숲 변화 · 1웨이브 뒤 · 솔숲');
+  assert.equal(chip.detail,'1웨이브 뒤 솔숲에 들어가요 · 솔숲 길이 열려요');
+  assert.equal(chip.zone,'pine');
+  // Waves 1-22: the calendar, which leaves the hint line alone; 23 and 24: the zone; 25: 곧 while the change waits, then nothing.
+  assert.deepEqual(forestChip(null,false,20),{text:'다음 숲까지 5웨이브',detail:'다음 숲까지 5웨이브',quiet:true});
+  assert.equal(forestChip(null,false,1).text,'다음 숲까지 24웨이브');
+  let c;createSim({seed:1,mode:'endless',practice:true},x=>{c=x;});
+  const at=k=>forestChip(endlessPreview(c,1,k).forestNext,false,k)?.text ?? null;
+  assert.deepEqual([22,23,24,25].map(at),['다음 숲까지 3웨이브','숲 변화 · 2웨이브 뒤 · 솔숲','숲 변화 · 1웨이브 뒤 · 솔숲',null]);
+  assert.equal(forestChip(endlessPreview(c,1,25).forestNext,true,25).text,'숲 변화 · 곧 · 솔숲');
+  // Winter (k121) and the second year's 솔숲 (k145); a wave between keeps 3.4.0's chip; off the endless forest (k null) as 3.4.0.
+  assert.equal(at(119),'숲 변화 · 2웨이브 뒤 · 겨울숲');
+  assert.equal(at(144),'숲 변화 · 1웨이브 뒤 · 솔숲');
+  assert.equal(at(29),'숲 변화 · 2웨이브 뒤');
+  assert.equal(forestChip(endlessPreview(c,1,23).forestNext,false).text,'숲 변화 · 2웨이브 뒤');
+  const syllables=part=>(part.match(/[가-힣0-9]/g) ?? []).length;
+  for(let k=1;k<=300;k++) {
+    const chip=forestChip(endlessPreview(c,1,k).forestNext,true,k);
+    if(!chip) continue;
+    for(const part of chip.text.split('·')) assert.ok(syllables(part)<=16,k+': '+chip.text);
+    assert.ok(Array.from(chip.text).length<=22,k+': '+chip.text+' fits the forecast\'s title line');
+  }
+  // The wiring: the chip is asked with the forecast's endless wave, and a quiet one leads no hint line.
+  const index=ui('index.js');
+  assert.match(index,/chip=forestChip\(ahead,pending,live\.mode==='endless' \? w\.next-K\.ENDLESS\.offset : null\);\n\s*forestLead=chip && !chip\.quiet \? chip\.detail : '';/);
+});
+
+test('3.7.0 the omen row in the endless forest: 송진 in 솔숲 (the k31 board), 겨울숲\'s omen of the epoch and the next one two waves ahead',()=>{
+  const k31=createSim({save:yearFixture('endless-360-k31-marks'),manualUpgrade:true}),s=k31.state;
+  assert.equal(s.endless.current,30);
+  const {now,next}=zoneChips(s);
+  assert.deepEqual(now,{id:'zone:pine',name:'송진',icon:'forest',line:'송진 자리에선 동물이 느려져요 · 그 위의 불은 두 배 오래 타요',head:'솔숲'});
+  assert.equal(next,null);
+  const state=(current,k)=>({mode:'endless',run:{seed:s.run.seed},endless:{current},wave:{next:FOREST_OFF+k}});
+  // Before winter: nothing, then the first omen from two waves ahead (in the twist's place), then it rules, and the next one comes two waves ahead.
+  assert.deepEqual(zoneChips(state(117,118)),{now:null,next:null});
+  const first=winterOmen(s.run.seed,121),second=winterOmen(s.run.seed,127);
+  assert.deepEqual([119,120,121].map(k=>zoneChips(state(k-1,k)).next?.in),[2,1,0]);
+  assert.equal(zoneChips(state(119,120)).next.id,first);
+  assert.equal(zoneChips(state(119,120)).next.head,'다음 징조');
+  assert.deepEqual([zoneChips(state(121,122)).now.id,zoneChips(state(121,122)).now.head,zoneChips(state(121,122)).next],[first,'겨울 징조',null]);
+  assert.deepEqual([zoneChips(state(124,125)).now.id,zoneChips(state(124,125)).next.id],[first,second]);
+  assert.deepEqual(zoneChips(state(144,145)),{now:{...zoneChips(state(144,145)).now},next:null});
+  assert.equal(zoneChips(state(145,146)).now.id,'zone:pine');
+  assert.deepEqual(zoneChips(state(60,61)),{now:null,next:null},'an unbuilt zone shows nothing');
+  assert.deepEqual(zoneChips({mode:'story',chapter:12}),{now:null,next:null});
+  // The HUD uses them in the omen row (omenHud): the head names the chip, the story's twist toast is the story's alone.
+  const index=ui('index.js');
+  assert.match(index,/zone=live\.mode==='endless' \? zoneChips\(live\) : null/);
+  assert.match(index,/showOmenChip\(omenChip,omen,omen\.head \?\? '겨울 징조'\)/);
+  assert.match(index,/if\(!zone && phase===TWIST_NEXT\) enqueue\(twistTitle\(twist\)/);
+  // A next omen alone (k119-120) takes the first chip, so the row's two-chip class still means two chips (arc.test's short landscape rule).
+  assert.match(index,/first=zone \? zone\.now \?\? zone\.next : null,second=zone\?\.now \? zone\.next : null/);
+});
+
+test('3.7.0 the wheel\'s notices: the zone band, the refund line, the festival, the load notice once a device, the records\' year; short for a 360 px strip',()=>{
+  assert.deepEqual(zoneBand({zone:'pine',year:1}),['솔숲에 들어왔어요!','송진 자리에선 동물이 느려져요']);
+  assert.deepEqual(zoneBand({zone:'winter',year:1}),['겨울숲에 들어왔어요!','겨울 징조가 돌아왔어요']);
+  assert.equal(zoneBand({zone:'flower',year:1}),null);
+  assert.deepEqual(refundNotice(),['숲이 바뀌기 전이에요','초소 셋까지 제값에 팔아요']);
+  assert.deepEqual(festivalNotice({year:1}),['숲지기 1년 잔치!','황금 보급이에요']);
+  assert.deepEqual(festivalNotice({year:12}),['숲지기 12년 잔치!','황금 보급이에요']);
+  assert.deepEqual(yearNotice(),['끝없는 숲에 계절이 돌아요','지나온 숲의 선물을 받았어요']);
+  assert.equal(YEAR_NOTICE_KEY,'acorn-guard-forest-year-notice');
+  // A 360x740 strip: a title of at most 16 characters and a line of at most 30 keep a notice within three lines.
+  for(const [title,line] of [zoneBand({zone:'pine'}),zoneBand({zone:'winter'}),refundNotice(),festivalNotice({year:99}),yearNotice()])
+    assert.ok(title.length<=16 && line.length<=30,title+' / '+line);
+  // The 송진 chip's tap says its rule as an omen chip's tap says an omen's (the same toast): no longer than the longest omen line.
+  assert.ok(ZONE_TEXT.pine.rule.length<=Math.max(...Object.values(OMENS).map(o=>o.line.length)));
+  // The load notice: a load whose next wave is past k48, an endless run, once (the key); never on a retry, a new run or the admin's board.
+  const at=(k,reason='load',run={})=>yearNoticeDue({mode:'endless',run,endless:{current:k-1},wave:{next:FOREST_OFF+k}},reason);
+  assert.deepEqual([at(48),at(49),at(130),at(130,'retry'),at(130,'load',{admin:true})],[false,true,true,false,false]);
+  assert.equal(yearNoticeDue({mode:'story',wave:{next:100}},'load'),false);
+  // The records: the best wave's year, and its zone when built.
+  assert.deepEqual([yearRecord(0),yearRecord(24),yearRecord(25),yearRecord(60),yearRecord(130),yearRecord(150),yearRecord(300)],
+    [null,null,'1년째 · 솔숲','1년째','1년째 · 겨울숲','2년째 · 솔숲','3년째']);
+  // A run the record book never sees has no best to pass: the admin's board.
+  assert.equal(storedBest({mode:'endless',run:{admin:true}},{fair:{endless:200}}),null);
+  // The wiring.
+  const index=ui('index.js'),screens=ui('screens.js');
+  assert.match(index,/case 'zoneEnter':if\(live\.mode==='endless'\) \{const band=zoneBand\(e\);if\(band\) \{enqueue\(band\[0\],band\[1\],'forest','banner',ZONE_NOTICE\)/);
+  assert.match(index,/case 'festival':if\(live\.mode==='endless'\) \{const \[title,line\]=festivalNotice\(e\);notices\.drop\(crateNotice\);enqueue\(title,line,'crate','jackpot',FESTIVAL_NOTICE\)/);
+  assert.match(index,/told\(gimmicksSaid,'zoneRefund:'\+live\.wave\.next\)\) \{const \[title,line\]=refundNotice\(\);enqueue\(title,line,'coin','toast',REFUND_NOTICE\);\}/);
+  assert.match(index,/if\(yearNoticeDue\(live,e\.reason\) && !storedFlag\(YEAR_NOTICE_KEY\)\) \{storeFlag\(YEAR_NOTICE_KEY\);/);
+  assert.match(screens,/row\('숲의 해',groups\.map\(\(\[,r\]\)=>yearRecord\(r\.endless\)\),year=>year\);/);
+  assert.match(screens,/button\('끝없는 숲 130웨이브 판 열어 보기',board,'ag-admin-btn ag-admin-board'\)/);
+  assert.match(screens,/open\('adminBoard','지금 판을 덮어요 · 괜찮아요\?'\);/);
+  assert.ok(FESTIVAL_NOTICE.priority>ZONE_NOTICE.priority,'the festival outranks the band it comes with');
+  // Every word of the wheel (the HUD's and the barn sign's canvas) is in the HUD font's subset.
+  const full=woff2Chars('../public/jua.woff2'),hud=woff2Chars('../src/ui/jua-hud.woff2');
+  const words=readFileSync(new URL('../src/data/forest-year.js',import.meta.url),'utf8');
+  assert.deepEqual([...new Set(words)].filter(ch=>full.has(ch.codePointAt(0)) && !hud.has(ch.codePointAt(0))),[],'rebuild the subset: python3 scripts/subset-font.py');
+});

@@ -17,7 +17,7 @@ import {AUTHORED_STAGES,actOf,actTitle,isLate,supplyStage} from '../data/late.js
 import {stageGain} from './hero-looks.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {percent} from '../data/units.js';
-import {huntBonus,marksOf,nextMilestone,storedBest} from './endless.js';
+import {huntBonus,marksOf,nextMilestone,storedBest,yearRecord} from './endless.js';
 
 export const eliteIntro=()=>ENEMY_INTRO.elite || '왕관 쓴 정예 · 네 배 튼튼해요 · 도토리도 세 배예요';
 export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-ENDLESS.offset);
@@ -264,6 +264,8 @@ export function makeScreens(overlay, game, api) {
       row('이전 8스테이지 전체 시간',groups.map(([,r])=>r.legacyTotal8),clock);
       row('전체 시간',groups.map(([,r])=>r.total),clock);
       row('끝없는 숲',groups.map(([,r])=>r.endless || null),wave=>'웨이브 '+wave);
+      // 3.7.0 숲의 한 해: where in the forest's year the best wave stands ("1년째 · 겨울숲"), from k25.
+      row('숲의 해',groups.map(([,r])=>yearRecord(r.endless)),year=>year);
       panel.append(table);
     } else panel.append(el('p','','첫 스테이지를 클리어하면 기록이 남아요.'));
     back(title);focus();
@@ -482,6 +484,15 @@ export function makeScreens(overlay, game, api) {
       jump.addEventListener('keydown',e=>{if(e.key==='Enter') {e.preventDefault();go();}});
       box.append(el('span','ag-admin-label','스테이지 이동'),jump,button('이동',go,'ag-admin-btn ag-admin-go'),
         el('small','ag-admin-hint','하던 판 대신 그 스테이지의 준비된 판으로 새로 시작해요'));
+      // 3.7.0 숲의 한 해: the deep forest's board (endless wave 130, 겨울숲) to look at, from a copy of the test fixture (main.js adminBoard). It takes
+      // the endless slot and writes no record (game/save.js mergeRecord); a run already in the slot is asked about first.
+      const board=()=>{
+        const go=()=>menu({action:'adminBoard'});
+        if(!endlessSave()) {go();return;}
+        open('adminBoard','지금 판을 덮어요 · 괜찮아요?');
+        panel.append(button('열어 보기',go,'ag-danger-btn'));back(preferences);focus();
+      };
+      box.append(button('끝없는 숲 130웨이브 판 열어 보기',board,'ag-admin-btn ag-admin-board'));
       return box;
     }
     const field=el('input'),note=el('small','ag-admin-note');

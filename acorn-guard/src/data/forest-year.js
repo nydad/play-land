@@ -4,7 +4,7 @@
 // saved, so a reload, a retry and the forecast all derive it again. Only the zones in BUILT play their rules (3.7.0: 솔숲 and 겨울숲); the
 // others play exactly as 3.6.0 until their milestone builds them, their snow included.
 //
-// A leaf of the data layer (it reads nothing): the sim, the view and the UI read it. The story never does, and tools/freeze-check.mjs leaves
+// A leaf of the data layer (it reads mix.js only): the sim, the view and the UI read it. The story never does, and tools/freeze-check.mjs leaves
 // forest-*.js out of its 1부 hash.
 //
 // The events of the year, fixed here and in sim/phase.js so the sim, the view and the HUD agree on their names:
@@ -12,7 +12,8 @@
 //   bossCue    {id, kind: 'wind', path, d0, d1, t}  a master's move shows on its road t s before it lands (the eagle's wind over d0-d1)
 //   gearGain   {id: 'feather'}                      the hero's gear arrives, once a run (the feather pad from k49)
 //   zoneEnter  {zone, year}                         the forest enters a zone (the zone band)
-//   festival   {year}                               the 숲지기 festival's crate falls at the start of k145, 265, ...
+//   festival   {year}                               the 숲지기 festival's crate falls at the start of k145, 265, ... (`year`: the years kept, 1 at k145)
+import { mix } from './mix.js';
 
 //   from        the wheel's first endless wave (the 솔숲 clearing opens there: FOREST.from)
 //   zoneLength  waves a zone lasts: four epochs of EPOCH waves, one forest board each
@@ -46,3 +47,69 @@ export function zoneAt(k) {
 export const builtZoneAt = k => { const z = zoneAt(k); return z && isBuilt(z.id) ? z : null; };
 // The first wave of every year from the second (k145, 265, ...): the 숲지기 festival.
 export const isFestival = k => k > YEAR.from && (k - YEAR.from) % YEAR.length === 0;
+// The years the forest has been kept at endless wave k: 0 before the first festival, 1 from k145, 2 from k265 (the festival's `year`, the barn's sign).
+export const yearsKept = k => k > YEAR.from ? Math.floor((k - YEAR.from) / YEAR.length) : 0;
+
+// 3.7.0 the wheel's words (docs/SEQUEL.md F10-F12). Player text lives here, not in text.js: the story's digest hashes text.js, and none of this is
+// the story's. The built zones only: an unbuilt zone plays as 3.6.0 and says nothing.
+//   name   the zone's name (the forecast chip, the records)          enter  the zone band at its first wave: 'title · line'
+//   chip   the rule chip's word in the omen row (ui/index.js omenHud)  rule   what a tap on it says: 'line · line'
+export const ZONE_TEXT = Object.freeze({
+  pine: Object.freeze({ name: '솔숲', enter: '솔숲에 들어왔어요! · 송진 자리에선 동물이 느려져요', chip: '송진',
+    rule: '송진 자리에선 동물이 느려져요 · 그 위의 불은 두 배 오래 타요' }),
+  winter: Object.freeze({ name: '겨울숲', enter: '겨울숲에 들어왔어요! · 겨울 징조가 돌아왔어요' }),
+});
+//   calendar  the forecast's chip at k1-24, before the first zone     forecast  the chip two waves and one wave before a built zone ('곧' at 0)
+//   refund    the countdown before a built zone (REFUND)               festival  the 숲지기 crate's line ('{N}년': the years kept)
+//   notice    once, when a save past k48 loads (the forest it skipped) record    the records' endless line, from the best wave
+//   sign      the barn's sign from the first festival on
+export const YEAR_TEXT = Object.freeze({
+  calendar: n => '다음 숲까지 ' + n + '웨이브',
+  forecast: (n, zone) => '숲 변화 · ' + (n > 0 ? n + '웨이브 뒤' : '곧') + ' · ' + zone,
+  refund: '숲이 바뀌기 전이에요 · 초소 셋까지 제값에 팔아요',
+  festival: n => '숲지기 ' + n + '년 잔치! 황금 보급이에요',
+  notice: '끝없는 숲에 계절이 돌아요 · 지나온 숲의 선물을 받았어요',
+  record: (n, zone) => n + '년째' + (zone ? ' · ' + zone : ''),
+  sign: n => '숲지기 ' + n + '년',
+});
+// One look and one music palette per built zone. `look` has the shape of data/winter.js LOOKS (view/mood.js blends it in while the zone rules,
+// the winter omen's own look on top); `music` is an index of audio/music.js PALETTES (2 the harp, 3 the glass bells).
+export const ZONE_PALETTES = Object.freeze({
+  pine: Object.freeze({ music: 2, look: Object.freeze({ fog: '#d8ecd0', fogAmount: 0.3, hemi: '#e6f6d6', hemiGround: '#9fb27e', hemiAmount: 0.3,
+    sun: '#ffe7b0', sunAmount: 0.25, thaw: 0.6, sat: 0.04 }) }),
+  winter: Object.freeze({ music: 3, look: Object.freeze({ fog: '#dde8f3', fogAmount: 0.32, hemi: '#dbe8ff', hemiGround: '#a7b4d0', hemiAmount: 0.3,
+    frost: 0.45, sat: -0.04 }) }),
+});
+
+// 겨울숲's omens (F11): every epoch (6 waves) of a built winter zone plays one of the story's 겨울 징조 (data/omens.js), drawn from the run's seed by
+// mix(seed, year*8 + epoch, salt) and never the previous epoch's (a repeat steps to the next id). Year 1 leaves out `firstYearSkip`: the deep
+// forest's run from seed 1's k121 board fell at k142 under 질풍 with all eight (3.6.0 held it to k150), and held to k150 without the dark, the
+// wind and the fog. Pure: sim/omen.js omenFx rules by it, the HUD and the mood show it.
+export const WINTER_OMENS = Object.freeze({ ids: Object.freeze(['night', 'gale', 'hoarfrost', 'iceroad', 'skyfog', 'harvest', 'swarmnight', 'meltroad']),
+  salt: 0xd2c1, firstYearSkip: Object.freeze(['night', 'gale', 'skyfog']) });
+const omenIds = year => year > 1 || !WINTER_OMENS.firstYearSkip.length ? WINTER_OMENS.ids : WINTER_OMENS.ids.filter(id => !WINTER_OMENS.firstYearSkip.includes(id));
+// The omen id of endless wave k (null outside a built winter zone). One answer kept: every animal asks it every tick.
+let lastOmen = { seed: NaN, at: -1, id: null };
+export function winterOmen(seed, k) {
+  const z = builtZoneAt(k);
+  if (z?.id !== 'winter') return null;
+  const at = z.year * 8 + z.epoch;
+  if (lastOmen.seed === seed && lastOmen.at === at) return lastOmen.id;
+  const ids = omenIds(z.year), n = ids.length;
+  let id = null;
+  for (let e = 0; e <= z.epoch; e++) {
+    let i = Math.floor(mix(seed, z.year * 8 + e, WINTER_OMENS.salt) * n);
+    if (ids[i] === id) i = (i + 1) % n;
+    id = ids[i];
+  }
+  lastOmen = { seed, at, id };
+  return id;
+}
+// The first wave of the next built zone within `span` waves of endless wave k (k itself included): {id, k, in}, or null.
+export function builtStartAhead(k, span = 2) {
+  for (let n = 0; n <= span; n++) { const z = builtZoneAt(k + n); if (z?.local === 0) return { id: z.id, k: k + n, in: n }; }
+  return null;
+}
+
+// The refund window (F12): in the countdown before a built zone's first wave the first `sells` towers sold pay all they cost.
+export const REFUND = Object.freeze({ sells: 3 });

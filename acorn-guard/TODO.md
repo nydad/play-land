@@ -29,7 +29,6 @@ v3.1.0(2026-12-01)에서 PT-18–PT-34를 모두 반영했다. 끝낸 항목은 
 ## 4. 이 상자에서 못 하는 배포
 
 - [ ] Firebase 두 곳(허브 `play-land.web.app`, 단독판 `acorn-defense.web.app`)은 로그인한 PC에서 올린다. 명령은 [DEPLOY.md](docs/DEPLOY.md).
-- [ ] 서명한 APK 둘(`acorn-guard.apk`, `play-land.apk`)은 서명 키가 있는 주인장 PC에서 빌드해 gh-pages의 `apk/`에 올린다. 3.6.0 '재밌게'는 그 PC에서 새로 빌드한 APK부터 들어 있다. 릴리스 워크플로(`.github/workflows/release.yml`)는 gh-pages의 APK를 릴리스로 옮길 뿐 빌드하지 않는다([DEPLOY.md](docs/DEPLOY.md) 'Android 앱(APK)').
 
 ## 남긴 코드와 이유
 

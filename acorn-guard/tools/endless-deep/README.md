@@ -107,6 +107,22 @@ node tools/endless-econ.mjs --seeds=1-6 --waves=170 --spend=focus --openCards=1 
 - **Why the leader line stops at the fall.** After the virtual barn falls, the held real barn lets the forest run on past the board, and five of six 3.6.0 seeds then have a leader live over 150 s. The summary checks the line while the virtual barn stands, where 3.6.0's worst is 93.5 s.
 - **Fever** is on 17.3% of the time over all six runs.
 
+### Seeds 1–12 (M1 verify D8)
+
+`tools/endless-baseline-360-12.json` is the 12-seed baseline that M1's fall rule reads with `--band=median`. Seeds 7–12 were played with the same 3.6.0 command, one seed at a time, and their rows are `tools/endless-baseline-360/s{7..12}.jsonl.gz`. The baseline was written from all twelve row files with `--summary`. Its seeds 1–6 are the M0 file's entries, key for key, and the M0 file is unchanged.
+
+```
+node tools/endless-econ.mjs --seed=<s> --waves=170 --spend=focus --openCards=1 --src=<ag360>/acorn-guard/src --out=<tmp>/s<s>.jsonl
+node tools/endless-econ.mjs --summary=tools/endless-baseline-360/s1.jsonl.gz,…,s12.jsonl.gz --seeds=1-12 --waves=170 --spend=focus --openCards=1 --src=<ag360>/acorn-guard/src --writeBaseline=tools/endless-baseline-360-12.json
+```
+
+| seed | 7 | 8 | 9 | 10 | 11 | 12 |
+| --- | --- | --- | --- | --- | --- | --- |
+| fall | 132 | 124 | 162 | 120 | 125 | 135 |
+
+- Over seeds 1–12, the falls are 119–162 and the median is 124.5. No seed holds to k170.
+- Fever is on 17.3% of the time over the twelve runs.
+
 ## The 3.6.0 phone bench
 
 - **Build.** `npx vite build --outDir <tmp>/dist360` inside `<ag360>/acorn-guard`.

@@ -7,13 +7,16 @@ import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
-import { DT, FLIGHT, GROUNDED, HONEY } from '../src/data/constants.js';
+import { DT, ENDLESS, FLIGHT, GROUNDED, HONEY } from '../src/data/constants.js';
 import { GEAR, gearAt } from '../src/data/gear.js';
+import { BARS, BREAK } from '../src/data/bars.js';
 import { initWorld } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities } from '../src/sim/enemies.js';
 import { hit, payload, act, honeyPools } from '../src/sim/combat.js';
 import { refresh } from '../src/sim/perks.js';
 import { towerMemory } from '../src/sim/towers.js';
+import { createSim } from '../src/sim/index.js';
+import { phases } from '../src/sim/phase.js';
 
 const ones = Array(CHAPTERS.length).fill(1);
 // bosses.test's arena: the story board, no wave running. `mode` and `k` (c.forestK) for the gear.
@@ -200,6 +203,76 @@ test('독수리 대장: a seed net brings it down for 1.0 s, then not again for 
     assert.equal(leader.flying, true, type);
     assert.ok(!(o.mob.get(leader).grounded > 0), type);
   }
+});
+
+// 3.7.0 integration (the bars × 솔숲): the eagle with the bars running, so its break gust reads the bars' own e.phaseCue (sim/phase.js) and its
+// cadence their beatOf, never a hand-set cue. An eagle of endless wave k in the forest (createSim's practice hook, as tests/phase.test.mjs does),
+// held on its road; each tick runs the movers, the abilities and the bars in the sim's own order (sim/index.js tick).
+function eagleForest(k) {
+  let c = null;
+  createSim({ seed: 1, mode: 'endless', practice: true }, ctx => { c = ctx; });
+  const wave = ENDLESS.offset + k;
+  c.s.endless.current = c.s.endless.wave = k; c.s.wave.latest = wave;
+  if (!c.waveById.has(wave)) c.waveById.set(wave, { globalIndex: wave, alive: 0, mod: null });
+  const e = spawn(c, 'eagle', c.s.openPaths[0], wave, false, 20), m = c.mob.get(e);
+  m.hold = 999;
+  c.events.length = 0;
+  return { c, e, m };
+}
+const forestTick = (c, n = 1) => { for (let i = 0; i < n; i++) { c.tick++; moveEnemies(c); abilities(c); phases(c); c.s.t += DT; } };
+// Ticks until the next bossCue (at most `seconds`): the seconds it took, or null.
+function nextCue(c, seconds) {
+  const n = cues(c).length;
+  for (let i = 1; i <= Math.round(seconds / DT); i++) { forestTick(c); if (cues(c).length > n) return i * DT; }
+  return null;
+}
+
+test('3.7.0 독수리 대장 with the bars: in 솔숲 it carries the eagle\'s bar; a paying break casts a gust on the bars\' own cue, the cadence follows their beat, and the second break pulls a crate', () => {
+  const { c, e, m } = eagleForest(31);
+  forestTick(c);
+  assert.deepEqual([e.bar, e.phase, m.hud.bar], [true, 0, 'eagle']);
+  assert.deepEqual(BARS[m.hud.bar].lines, [2 / 3, 1 / 3]);
+  // Its first gust within 3 s; 7 s into the first segment the next is still 8 s away (wind.every[0] 12 s).
+  assert.ok(nextCue(c, WIND.first + DT) !== null);
+  forestTick(c, Math.round((7 - c.tick * DT) / DT));
+  assert.equal(cues(c).length, 1);
+  // The first line after a 7 s segment: a paying break. The bars run after the abilities, so its gust comes at the next tick, on their cue.
+  e.hp = e.maxHp * 0.6; forestTick(c);
+  assert.deepEqual(events(c, 'phaseBreak').map(b => [b.phase, b.enemy, b.pay]), [[1, 'eagle', true]]);
+  near(e.phaseCue, BREAK.cue);
+  assert.equal(cues(c).length, 1);
+  forestTick(c);
+  assert.equal(cues(c).length, 2, 'the break casts a gust');
+  // In the second segment its gusts come on the normal beat (beatOf 1 in year 1: wind.every[1] 10 s).
+  near(nextCue(c, 12), WIND.every[1], DT + 1e-9);
+  // The second line after another 7 s: it pays, pulls the next scheduled crate (a big one at least) and casts again at the next tick.
+  forestTick(c, Math.round(7 / DT));
+  const before = cues(c).length;
+  e.hp = e.maxHp * 0.3; forestTick(c);
+  assert.deepEqual(events(c, 'phaseBreak').map(b => [b.phase, b.pay]), [[1, true], [2, true]]);
+  assert.equal(events(c, 'crateDrop').length, 1);
+  assert.equal(c.s.crates.at(-1).floor, BREAK.floor);
+  forestTick(c);
+  assert.equal(cues(c).length, before + 1, 'the second break casts a gust');
+  // In the third segment, the fast beat's period from that cast (wind.every[2] 7 s).
+  near(nextCue(c, 9), WIND.every[2], DT + 1e-9);
+
+  // A break the bars do not pay (its segment under 6 s) sets no cue and casts nothing: the next gust keeps its beat.
+  const quick = eagleForest(31);
+  forestTick(quick.c, Math.round((WIND.first + WIND.warn + 0.2) / DT));
+  const quiet = cues(quick.c).length;
+  quick.e.hp = quick.e.maxHp * 0.6; forestTick(quick.c);
+  assert.deepEqual(events(quick.c, 'phaseBreak').map(b => [b.phase, b.pay]), [[1, false]]);
+  assert.ok(!(quick.e.phaseCue > 0));
+  forestTick(quick.c, Math.round(1 / DT));
+  assert.equal(cues(quick.c).length, quiet, 'no gust for an unpaid break');
+
+  // From the forest's second year (k145 on: 솔숲 again) the second segment already uses the fast beat (wind.every[2] 7 s).
+  const late = eagleForest(150);
+  forestTick(late.c, Math.round(7 / DT));
+  late.e.hp = late.e.maxHp * 0.6; forestTick(late.c);
+  assert.equal(nextCue(late.c, 1), DT, 'the break gust');
+  near(nextCue(late.c, 9), WIND.every[2], DT + 1e-9);
 });
 
 test('깃털 어깨받이: from endless wave 49 a crow over honey drops for 1 s; not at wave 48, never a leader, and the gear is told once', () => {

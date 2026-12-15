@@ -431,6 +431,10 @@ test('3.7.0 the HUD draws a barred leader\'s break lines in cream, in place of t
   assert.equal(list.hidden, false);
   const shown = rows.filter(r => !r.hidden).map(r => notches(r.querySelector('.ag-meter')));
   assert.deepEqual(shown.sort(), [['30% ag-break', '67% ag-break'], ['30% stand']]);
+  // 3.7.0 integration: the eagle (a master, so no last stand: sim/enemies.js lastStand) draws its two break lines and nothing else.
+  assert.deepEqual(phaseLines('eagle'), []);
+  s.bosses = [{ id: 6, type: 'eagle', hp: 90, maxHp: 100, road: 0.9, stand: 0, standT: 0, roar: 0, bar: 'eagle' }]; hud.update(s, 0);
+  assert.deepEqual(notches(track), ['33% ag-break', '67% ag-break']);
   // The style: a 2 px cream line with its crack, never the quick notch's gold.
   const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
   const block = css.slice(css.indexOf('.ag-notch.ag-break {'));

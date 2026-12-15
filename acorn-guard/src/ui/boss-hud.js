@@ -46,14 +46,14 @@ export function leaderHp(value) {
 // 3.2.0 the lines across a leader's bar, so the bar reads as a race: where its health changes the fight (the king beetle's three shells, the half-health
 // phases of the mole king, the ant king, the frost fox, the owl and the hedgehog king, the bear's rage) and where it makes its last stand (LAST_STAND, every
 // leader but the bear, whose rage is its own and sits on the same line). [{at, kind}] from the empty to the full end: 'shell' a shell breaking, 'phase' a change
-// of its habits, 'stand' the last stand (or the bear's rage).
+// of its habits, 'stand' the last stand (or the bear's rage). 3.7.0: a master (the eagle) has no last stand (sim/enemies.js lastStand), so no stand line.
 const PHASE_AT=['flankAt','callAt','cloneAt','huntAt','rainAt'];
 export function phaseLines(type) {
   const a=ENEMIES[type]?.ability??{},lines=[];
   for(const at of a.thresholds??[]) lines.push({at,kind:'shell'});
   for(const key of PHASE_AT) if(a[key] && !lines.some(l=>l.at===a[key])) lines.push({at:a[key],kind:'phase'});
   if(a.enrageAt) lines.push({at:a.enrageAt,kind:'stand'});
-  else if(ENEMIES[type]?.boss && !LAST_STAND.except.includes(type)) lines.push({at:LAST_STAND.at,kind:'stand'});
+  else if(ENEMIES[type]?.boss && !ENEMIES[type].master && !LAST_STAND.except.includes(type)) lines.push({at:LAST_STAND.at,kind:'stand'});
   return lines.sort((x,y)=>x.at-y.at);
 }
 // 3.7.0 숲의 우두머리 (docs/SEQUEL.md F6): the lines where a leader's three-segment bar breaks (data/bars.js; sim/phase.js breaks it there), for

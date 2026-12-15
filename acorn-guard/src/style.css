@@ -1692,3 +1692,9 @@ html, body {
 @media (max-height:500px) and (orientation:landscape) {
   .ag-perk .ag-heading > .ag-supply {display:inline;margin:0 0 0 8px;}
 }
+/* 3.7.0 숲의 우두머리 (ui/boss-hud.js breakLines): where a leader's three-segment bar breaks (sim/phase.js), a 2 px cream line with a small crack
+   over the bar's top edge (a cream chip split by a V where the line runs in). It takes the place of a shell or stand line at the same place.
+   Never gold: gold is the quick-hunt notch (.ag-quick). A fallen row hides it with the other notches. */
+.ag-notch.ag-break {width:2px; margin-left:-1px; background:#f4e8c8; opacity:1; box-shadow:0 0 0 1px rgba(58,36,20,.55);}
+.ag-notch.ag-break::before {content:''; position:absolute; top:-4px; left:-2px; width:6px; height:4px; background:#f4e8c8;
+  clip-path:polygon(0 0,100% 0,62% 100%,50% 45%,38% 100%);}

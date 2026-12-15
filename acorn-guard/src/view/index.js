@@ -699,6 +699,12 @@ export function createView(canvas, options = {}) {
         if (!TRANSFORMS[e.enemy]) enemies.kill(e, bearSits(s));
         break;
       }
+      // 3.7.0 숲의 우두머리: a leader's bar broke (sim/phase.js): the leader's gold '퐁!' over its head, paid or not (the acorns come as coins).
+      case 'phaseBreak': {
+        const b = enemies.find(e.id) ?? locations.get(e.id);
+        numbers.pong(e.id, e.x, (b?.y ?? 0) + enemies.headHeight(b) + terrain.height(e.x, e.z) + 0.2, e.z, true);
+        break;
+      }
       // 3.6.0 겨울 황금 두꺼비: the leader caught a slick toad. A coin fountain where it was and coins flying to the leader (the acorns are poured at
       // the leader's feet: sim pourAcorns), the leader's hop with both arms up, the big gold '퐁!', the amount in gold, and the toad hops home
       // (view/leak-runners.js home). The '퐁!' is the fun package's hand feel (numbers.pong, a leader's pongBig, its glyph preloaded): until that

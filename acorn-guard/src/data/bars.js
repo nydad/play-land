@@ -1,0 +1,22 @@
+// 3.7.0 숲의 우두머리 (docs/SEQUEL.md F6): a leader's three-segment bar in the endless forest. sim/phase.js runs it, ui/boss-hud.js draws its
+// lines (breakLines), and the view pongs over a break. Nothing here is saved: a segment is read from health, and a load clears the field.
+//
+//   BARS     the leaders that carry a bar, by species: lines are where it breaks, as a share of health from the full end (in order); crate: the
+//            second break pulls the next scheduled supply crate to the leader (sim/economy.js pullCrate). A winter leader in a king beetle's
+//            seat carries the king beetle's bar; a species' own row wins (a seated eagle uses the eagle's).
+//     eagle       the pine zone's master (the swallow and eagle rows come with the 솔숲 track)
+//     bear        the new 2/3 line and its rage (enrageAt 0.3), so the HUD's rage notch is a break line too
+//     kingbeetle  two of its three shell thresholds (0.75, 0.5, 0.25); the beetle's seat has no crate, only the rain
+//   BREAK    endlessFrom  the first endless wave whose leaders carry a bar (FOREST.from: waves 1-24 play as recorded)
+//            rain, drops  a paying break rains rain× the leader's bounty (before luck and fever) in `drops` handfuls around it
+//            minPhase     a break pays only when its segment lasted this long (s): a quick hunt (ENDLESS_PAY.mark.quick) takes no segment's pay
+//            cue          the leader's next move is shown this long before it lands (e.phaseCue: the masters' movers read it)
+//            floor        the pulled crate's slot tier is at least this (sim/luck.js rollSlot)
+//            salt         the rain's own stream (mix, never c.rng), distinct from every other salt (tests/phase.test.mjs)
+// A leaf of the data layer: the story never reads it, and tools/freeze-check.mjs leaves it out of the 1부 hash.
+export const BARS = Object.freeze({
+  eagle:      Object.freeze({ lines: Object.freeze([2/3, 1/3]), crate: true }),
+  bear:       Object.freeze({ lines: Object.freeze([2/3, 0.3]), crate: true }),        // 0.3 is its enrageAt
+  kingbeetle: Object.freeze({ lines: Object.freeze([0.5, 0.25]), crate: false }),      // two of its shell thresholds
+});
+export const BREAK = Object.freeze({ endlessFrom: 25, rain: 0.05, drops: 12, minPhase: 6, cue: 1.5, floor: 'big', salt: 0xd4b7 });

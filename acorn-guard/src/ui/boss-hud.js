@@ -6,6 +6,7 @@ import {DISABLE_LOOK,leaderLook,lookOf} from '../view/disable-looks.js';
 import {SKILL_CHAPTER,LAST_STAND} from '../data/constants.js';
 import {ENDLESS_PAY} from '../data/endless-pay.js';
 import {marking} from '../sim/hunt.js';
+import {BARS} from '../data/bars.js';
 
 // The list a boss without warnings or dark circles reads (shared, so the per-tower checks allocate nothing).
 const NONE=Object.freeze([]);
@@ -55,6 +56,15 @@ export function phaseLines(type) {
   else if(ENEMIES[type]?.boss && !LAST_STAND.except.includes(type)) lines.push({at:LAST_STAND.at,kind:'stand'});
   return lines.sort((x,y)=>x.at-y.at);
 }
+// 3.7.0 숲의 우두머리 (docs/SEQUEL.md F6): the lines where a leader's three-segment bar breaks (data/bars.js; sim/phase.js breaks it there), for
+// `bar`, the BARS row its HUD record draws (a winter leader in a king beetle's seat draws the beetle's). [{at, kind: 'break'}] from the empty end;
+// none for a species without a row. Drawn as cream .ag-notch.ag-break lines (style.css), never gold: gold is the quick-hunt notch.
+export function breakLines(bar) {
+  const lines=BARS[bar]?.lines ?? NONE;
+  return lines.map(at=>({at,kind:'break'})).sort((x,y)=>x.at-y.at);
+}
+// The same line drawn once: the share as the bar places it, in whole percents.
+const notchAt=at=>Math.round(at*100);
 // One bar's extras: its lines (rebuilt when the leader it shows changes) and the marker of the road its leader still has to walk. The marker sits at the
 // share of the road left, the fill at the share of health left: a marker left of the fill's end is a leader that gets through with health to spare.
 // 3.6.0 빠른 사냥: a leader that leaves marks (an endless leader of wave 25 on, sim/hunt.js marking) has a gold notch on its bar at the quick line of
@@ -74,21 +84,26 @@ function makeRace(track) {
   mark.title='남은 길';
   gold.title=QUICK_RULE;gold.style.left=QUICK_AT+'%';gold.hidden=true;
   track.append(gold,mark);
-  let type='',road=-1,open=false;
+  let type='',drawn=null,road=-1,open=false;
+  const notch=(at,kind)=>{
+    const n=el('u','ag-notch '+kind);
+    n.style.left=notchAt(at)+'%';
+    track.append(n);
+    notches.push(n);
+  };
   return {
     // quick: the leader leaves marks (its bar shows the quick line while the chance is open).
-    show(species,left,quick=false) {
+    // bar (3.7.0): the BARS row of a leader whose live record has a bar (sim/phase.js): its break lines (breakLines) take the place of a shell,
+    // phase or stand line at the same place, so no line is drawn twice.
+    show(species,left,quick=false,bar=null) {
       const chance=quickOpen(quick,left);
       if(open!==chance) {open=chance;visible(gold,open);}
-      if(type!==species) {
-        type=species;
+      if(type!==species || drawn!==bar) {
+        type=species;drawn=bar;
         for(const n of notches.splice(0)) n.remove();
-        for(const {at,kind} of phaseLines(type)) {
-          const n=el('u','ag-notch '+kind);
-          n.style.left=Math.round(at*100)+'%';
-          track.append(n);
-          notches.push(n);
-        }
+        const breaks=bar ? breakLines(bar) : NONE;
+        for(const {at,kind} of phaseLines(type)) if(!breaks.some(b=>notchAt(b.at)===notchAt(at))) notch(at,kind);
+        for(const {at} of breaks) notch(at,'ag-break');
       }
       const v=Math.round(Math.max(0,Math.min(1,left ?? 1))*100);
       if(road!==v) {road=v;mark.style.left=v+'%';}
@@ -165,7 +180,7 @@ export function makeBossHud(banner,pill,list) {
   function record(b,s) {
     let r=recs.get(b.id);
     if(!r) recs.set(b.id,r={id:b.id,type:b.type,hp:b.hp,heat:0,top:false,seen:0,how:'',beat:0,warning:null,burying:false,straw:false,stand:0,road:1,roar:0,frac:1,maxHp:b.maxHp,
-      hunt:huntsFor(s,b.id),swift:false});
+      hunt:huntsFor(s,b.id),swift:false,bar:null});
     return r;
   }
   function hideAll() {
@@ -190,7 +205,7 @@ export function makeBossHud(banner,pill,list) {
     label(row.name,ENEMIES[r.type].name+(more>0 ? ' 외 '+more : ''));
     label(row.state,state);
     fineBar(row.fill,r.how==='down' ? 0 : r.frac);
-    row.race.show(r.type,r.road,r.hunt);
+    row.race.show(r.type,r.road,r.hunt,r.bar);
     const own=leaderLook(r.type).css;
     if(row.color!==own) {row.color=own;row.node.style.setProperty('--leader',own);}
     flag(row.node,'ag-lead',lead);flag(row.node,'ag-sprint',r.stand>0 && !r.how);
@@ -220,7 +235,7 @@ export function makeBossHud(banner,pill,list) {
     for(const b of s.bosses) {
       const r=record(b,s);
       r.heat=r.heat*cool+(b.hp<r.hp && b.maxHp>0 ? (r.hp-b.hp)/b.maxHp : 0);
-      r.hp=b.hp;r.maxHp=b.maxHp;r.seen=tick;r.frac=b.maxHp>0 ? b.hp/b.maxHp : 0;r.type=b.type;r.stand=b.stand>0 ? b.stand : 0;r.road=b.road ?? 1;r.roar=b.roar>0 ? b.roar : 0;
+      r.hp=b.hp;r.maxHp=b.maxHp;r.seen=tick;r.frac=b.maxHp>0 ? b.hp/b.maxHp : 0;r.type=b.type;r.stand=b.stand>0 ? b.stand : 0;r.road=b.road ?? 1;r.roar=b.roar>0 ? b.roar : 0;r.bar=b.bar ?? null;
       r.warning=null;r.burying=false;
       const burial=b.burial?.towerIds.some(id=>s.towers.some(t=>t.id===id)) ? b.burial : null;
       let stun=b.stunWarnings?.[0];
@@ -281,7 +296,7 @@ export function makeBossHud(banner,pill,list) {
     flag(pill,'ag-sprint',stand);flag(banner,'ag-sprint',stand);
     fineBar(hp,lead.frac);fineBar(meter,lead.frac);
     if(pillNum && pillHp!==lead.hp) {pillHp=lead.hp;label(pillNum,leaderHp(lead.hp));}
-    for(const race of races) race.show(lead.type,lead.road,lead.hunt);
+    for(const race of races) race.show(lead.type,lead.road,lead.hunt,lead.bar);
     // The leader's own colour (the one its disable marks wear) rings the road marker.
     const own=leaderLook(lead.type).css;
     if(own!==leader) {leader=own;pill.style.setProperty('--leader',own);banner.style.setProperty('--leader',own);}

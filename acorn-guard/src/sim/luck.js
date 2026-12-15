@@ -127,15 +127,17 @@ export const slotRule=c=>c.data?.jackpots!==false &&
 // checkpoints with the buffs (checkpoint.js capture, settleBoard, restore), not the run record as STAR's starPity does: a star is kept for good
 // (settleBoard commits it), but a lost wave takes back what a crate paid (its buffs, fever and rain), so it takes back the pity that crate spent
 // too. A 777 the run keeps spends it for good; one a retry takes back is promised again, and a retry and a reload agree.
-export function rollSlot(c) {
+// 3.7.0 a pulled crate (economy.js pullCrate): `force` is the tier it lands on and `floor` the least it lands on (a normal one comes up to it),
+// both after the drawn tier and the pity's; the pity reads the tier it lands on, so a forced 777 spends it. Both draws are still taken.
+export function rollSlot(c,{floor=null,force=null}={}) {
   const rule=slotRule(c), tiers=rule ? SLOT.tiers : SLOT.legacyTiers, symbols=slotSymbols(c);
   const pity=rule ? (c.s.slotPity??={jackpotIn:SLOT.firstJackpotBy}) : null;
   let draw=random(c)*tiers.reduce((n,t)=>n+t.weight,0), tier=tiers[tiers.length-1];
   for (const t of tiers) if ((draw-=t.weight)<0) { tier=t; break; }
-  if (pity) {
-    if (pity.jackpotIn===1) tier=tiers.find(t=>t.id==='jackpot');
-    pity.jackpotIn=tier.id==='jackpot' ? 0 : Math.max(0,pity.jackpotIn-1);
-  }
+  if (pity?.jackpotIn===1) tier=tiers.find(t=>t.id==='jackpot');
+  if (force) tier=tiers.find(t=>t.id===force) ?? tier;
+  else if (floor && tiers.indexOf(tier)<tiers.findIndex(t=>t.id===floor)) tier=tiers.find(t=>t.id===floor);
+  if (pity) pity.jackpotIn=tier.id==='jackpot' ? 0 : Math.max(0,pity.jackpotIn-1);
   draw=random(c)*symbols.reduce((n,key)=>n+SLOT.weights[key],0);
   let symbol=symbols[symbols.length-1];
   for (const key of symbols) if ((draw-=SLOT.weights[key])<0) { symbol=key; break; }

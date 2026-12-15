@@ -400,8 +400,9 @@ function readySkills(c) {
 // prizes: what really arrived, [{kind,amount}] (a capped buff pays only its remaining room).
 // 3.6.0 under luck.js slotRule a 777 never dries up: each buff already at its cap before the jackpot turns into SLOT.cappedPurse more purses of
 // acorns (2 to 4 purses in all); `capped` (event only) says how many, for the slot's line.
+// 3.7.0: a pulled crate (pullCrate) carries its slot floor or forced tier to the roll.
 function openCrate(c,q) {
-  const s=c.s, {tier,mul,symbol,reel}=rollSlot(c), purse=cratePurse(c,s.wave.latest), prizes=[];
+  const s=c.s, {tier,mul,symbol,reel}=rollSlot(c,{floor:q.floor,force:q.force}), purse=cratePurse(c,s.wave.latest), prizes=[];
   let capped=0;
   const buff=(key,size)=>{ const amount=addBuff(c,key,size); if (amount>0) prizes.push({kind:key,amount}); };
   const acorns=(count,rain)=>{ pourAcorns(c,count,rain); prizes.push({kind:'acorns',amount:count}); };
@@ -430,6 +431,25 @@ function openCrate(c,q) {
   const amount=symbol==='jackpot' ? prizes.find(p=>p.kind==='acorns').amount : prizes[0]?.amount??0;
   c.emit('crateRoll',{id:q.id,result:symbol,tier,reel,prizes,...(capped && {capped})});
   c.emit('crateOpen',{id:q.id,reward:symbol,tier,amount});
+}
+// 3.7.0 숲의 우두머리 (docs/SEQUEL.md F6, F11): a supply crate dropped now near (x, z), on the open crate spot nearest it (the spots crates() may
+// use, the first of equals in the map's order: no random draw), lying ttlMul times as long. floor: its slot tier is at least this one; force: the
+// tier it lands on (sim/luck.js rollSlot). A pull (a leader's second break) is the next scheduled crate come early: the crate clock starts again
+// from here with the one draw a scheduled drop makes, so the next one is a whole wait away. An extra one (the festival's) leaves the clock alone.
+// Returns the crate, or null when no spot is open.
+export function pullCrate(c,{x,z,floor=null,force=null,extra=false,ttlMul=1}={}) {
+  const s=c.s, spots=c.data.MAP.crateSpots;
+  let spot=null,best=Infinity;
+  for (const p of spots) {
+    if (p.chapter>s.chapter || dist2(p,s.barn)>CRATE.range**2 || !walkable(c,p.x,p.z)) continue;
+    const d=(p.x-x)**2+(p.z-z)**2;
+    if (d<best) { best=d; spot=p; }
+  }
+  if (!spot) return null;
+  const q={id:newId(c),x:spot.x,y:6,z:spot.z,ttl:CRATE.ttl*ttlMul,landed:false,...(floor && {floor}),...(force && {force})};
+  s.crates.push(q); c.emit('crateDrop',{id:q.id,x:q.x,z:q.z,ttl:q.ttl});
+  if (!extra) c.crateT=crateInterval(c);
+  return q;
 }
 export function crates(c) {
   const s=c.s;

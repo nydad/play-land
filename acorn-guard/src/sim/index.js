@@ -19,6 +19,8 @@ import { countdownBefore } from './omen.js';
 import { holdTimedOut, pendingShift, shiftForest } from './forest.js';
 import { todo } from './todo.js';
 import { tickFever, noBuffs } from './luck.js';
+// 3.7.0 the leaders' bars (named apart from the command table `phases` below).
+import { phases as barPhases } from './phase.js';
 export { RULES_VERSION };
 export { PERK_STATS, ownedEffects, stageFor } from './perks.js';
 export { ROLE_TAGS, threatsOf, matchup } from './roles.js';
@@ -145,6 +147,7 @@ function tick(c) {
   if (s.bosses.length) auras(c);
   reveal(c);
   autoRally(c); act(c); projectiles(c); traps(c); dots(c); fieldsTick(c);
+  barPhases(c);
   const killed=deaths(c);
   if ((needsSweep || killed || s.barn.hp<=0) && leaks(c)) { levels(c); saveEarnedCards(c); callState(c); return; }
   coins(c); crates(c);

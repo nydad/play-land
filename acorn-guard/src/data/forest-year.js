@@ -8,7 +8,7 @@
 // forest-*.js out of its 1부 hash.
 //
 // The events of the year, fixed here and in sim/phase.js so the sim, the view and the HUD agree on their names:
-//   phaseBreak {id, type, phase: 1|2, x, z, pay}    a leader's bar breaks (sim/phase.js; the view pongs over it)
+//   phaseBreak {id, enemy, phase: 1|2, x, z, pay}   a leader's bar breaks (sim/phase.js; the view pongs over it)
 //   bossCue    {id, kind: 'wind', path, d0, d1, t}  a master's move shows on its road t s before it lands (the eagle's wind over d0-d1)
 //   gearGain   {id: 'feather'}                      the hero's gear arrives, once a run (the feather pad from k49)
 //   zoneEnter  {zone, year}                         the forest enters a zone (the zone band)

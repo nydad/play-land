@@ -30,16 +30,17 @@ import { PERKS } from '../src/data/perks.js';
 import { WAVES } from '../src/data/waves.js';
 import { group, terminalForest } from '../src/sim/_fixtures/forest.js';
 import { briefCounter, chapterBrief, siteLine, rulesSeen } from '../src/ui/briefing.js';
-import { towerWarning, makeBossHud, phaseLines, LEADER_HEAT, LEADER_BEAT_TIME, leaderHp, fineFill, LEADER_BAR_STEPS, QUICK_AT, QUICK_ROAD, QUICK_RULE, QUICK_BEAT, quickOpen } from '../src/ui/boss-hud.js';
+import { towerWarning, makeBossHud, phaseLines, LEADER_HEAT, LEADER_BEAT_TIME, LEADER_HOLD, leaderHp, fineFill, LEADER_BAR_STEPS, QUICK_AT, QUICK_ROAD, QUICK_RULE, QUICK_BEAT, quickOpen } from '../src/ui/boss-hud.js';
 import { feverFill, feverNotice, makeLuckHud, makeSlot, makeBuffChips, slotArt, slotBadge, slotCaption, slotDetail, prizeLine, chipTip, STOPS, HOLD, SHOW, CAPPED_LINE, CAPPED_CAPTION } from '../src/ui/luck.js';
 import { perkCopy } from '../src/ui/perk-effects.js';
 import { makeScreens, stageProgress, endlessRows } from '../src/ui/screens.js';
-import { makeRecordWatch, storedBest, marksOf, markShare, huntBonus, markNotice, quickNotice, leaderMarkNotice, markChip, milestoneNotice, nextMilestone, MILESTONE_EVERY, RECORD_NOTICE, MARK_NOTICE, MILESTONE_NOTICE } from '../src/ui/endless.js';
+import { makeRecordWatch, storedBest, marksOf, markShare, huntBonus, markNotice, quickNotice, leaderMarkNotice, markChip, milestoneNotice, nextMilestone, MILESTONE_EVERY, RECORD_NOTICE, MARK_NOTICE, MARK_RULE_NOTICE, MILESTONE_NOTICE } from '../src/ui/endless.js';
 import { ENDLESS_PAY } from '../src/data/endless-pay.js';
 import { drawLogAim, LOG_AIM } from '../src/view/log-aim.js';
 import { jackpotCue, jackpotFundsPurchase, multiShows, multiBig, MULTI_POP } from '../src/view/reward-cues.js';
 import { wayRow, forecastLoad, roadsFit, loadClass, FOLD_LOADS, FOLD_REACH, FOLD_BAR_REACH, BRIEF, MOVED, briefWidth, briefLines } from '../src/ui/forecast.js';
 import { firstGlobal, waveCount, preview as wavePreview } from '../src/sim/waves.js';
+import { ThrowHold } from '../src/view/hand-feel.js';
 
 // The sheet and screens use plain DOM buttons. Exercise their event handlers without WebGL.
 class Element extends EventTarget {
@@ -1123,7 +1124,8 @@ test('3.6.0 the 777 show runs on the jackpot tier only: its own gold flash, the 
   assert.match(css,/\.ag-gold-edge\.active \{opacity:1;\}/);
   const rim=selector=>{ const body=css.slice(css.indexOf(selector+' {')); const stops=[...body.slice(0,body.indexOf('}')).matchAll(/#[0-9a-f]{6}([0-9a-f]{2})/g)];
     return Number.parseInt(stops.at(-1)[1],16)/255; };
-  assert.ok(SHOW.edge*rim('.ag-slot-flash')>0.87*rim('.ag-gold-edge'),'the 777 flash outshines a big prize\'s');
+  // 3.6.0 review: a big prize flashes its own layer too now (.ag-gold-flash, luck.js jackpot), from 0.87 of its gold.
+  assert.ok(SHOW.edge*rim('.ag-slot-flash')>0.87*rim('.ag-gold-flash'),'the 777 flash outshines a big prize\'s');
   assert.ok(SHOW.edge*rim('.ag-slot-flash')>rim('.ag-gold-edge'),'and the fever\'s lit edge under it');
   assert.match(css,/\.ag-no-flash \.ag-slot-flash \{display:none;\}/);
   // The wiring: a 777 plays its own fanfare and leaves the edge alone; a big prize keeps 3.0.9's flash; each reel's stop clicks.
@@ -3015,7 +3017,7 @@ test('3.6.0 the leader hunt: a notice for each mark, a chip in the buff row whil
   assert.deepEqual(milestoneNotice(50),['50웨이브 이정표 · 숲의 선물!','결단 카드가 든 카드 한 장을 골라요 · 카드 버튼을 눌러요']);
   // The wiring: the events (absent on a sim without them: nothing shows), the chip's count from the state, the notices' ranks.
   const index=ui('index.js');
-  assert.match(index,/case 'leaderMark': \{\n\s*const notice=live\.mode==='endless' \? leaderMarkNotice\(e,surprisesSaid\) : null;\n\s*if\(notice\) \{\n\s*enqueue\(notice\[0\],notice\[1\],'wanted','jackpot',MARK_NOTICE\)/);
+  assert.match(index,/case 'leaderMark': \{\n\s*const notice=live\.mode==='endless' \? leaderMarkNotice\(e,surprisesSaid\) : null;\n\s*if\(notice\) \{\n\s*enqueue\(notice\[0\],notice\[1\],'wanted','jackpot',notice\[2\]\)/);
   assert.match(index,/case 'milestone':\n\s*if\(live\.mode==='endless' && e\.k>0\) \{const \[title,desc\]=milestoneNotice\(e\.k\);enqueue\(title,desc,'forest','banner',MILESTONE_NOTICE\)/);
   assert.match(index,/chips\.sync\(live\.buffs,slot\.pending\(\),marksOf\(live\)\)/);
   assert.ok(MILESTONE_NOTICE.overModal,'the milestone comes with its card pick'); assert.equal(MILESTONE_NOTICE.priority,5);
@@ -3098,7 +3100,7 @@ test('3.6.0 빠른 사냥: the gold notch only on an endless leader of wave 25 o
   assert.match(css,/\.ag-leader:is\(\.ag-fell,\.ag-leak\) :is\(\.ag-notch,\.ag-road-mark\) \{display:none;\}/);
   assert.match(css,/\.ag-notch\.ag-quick \{top:-2px; bottom:auto; width:7px; height:9px;/);
   // The barn pill's bar is 14-30 px on a phone: there the notch is a thin line drawn over the 7 px road marker, so the marker never hides it.
-  assert.match(css,/\.ag-boss-hp \.ag-notch\.ag-quick \{z-index:1; top:-3px; height:11px; width:3px; margin-left:-1\.5px;/);
+  assert.match(css,/\.ag-boss-hp \.ag-notch\.ag-quick, \.ag-leader \.ag-notch\.ag-quick \{z-index:1; top:-3px; height:11px; width:3px; margin-left:-1\.5px;/);
 });
 
 test('3.6.0 빠른 사냥: the row\'s beat says 빠른 사냥 in gold only after a quick fall; the notice says +2, the first of a run why and the mark rule', t => {
@@ -3127,22 +3129,24 @@ test('3.6.0 빠른 사냥: the row\'s beat says 빠른 사냥 in gold only after
   // The notices: "빠른 사냥! 표식 +2" with the sum every leader now takes; the first quick fall of a run says why, and the mark rule with it.
   const MARK=ENDLESS_PAY.mark, share=Math.round(markShare()*100);
   const why='금빛 눈금이 사라지기 전이라 두\u00a0개예요 · 표식마다 대장이 '+share+'%씩 더 아파해요';
-  assert.deepEqual(quickNotice(2,6,0.48),['빠른 사냥! 표식 +2','이제 모든 대장이 48% 더 아파해요']);
-  assert.deepEqual(quickNotice(MARK.quick,4),['빠른 사냥! 표식 +'+MARK.quick,'이제 모든 대장이 '+Math.round(huntBonus(4)*100)+'% 더 아파해요']);
+  // 3.6.0 review: a later quick fall's title carries the run's count (the strip never queues a title twice).
+  assert.deepEqual(quickNotice(2,6,0.48),['빠른 사냥! 표식 +2 · 모두 6개','이제 모든 대장이 48% 더 아파해요']);
+  assert.deepEqual(quickNotice(MARK.quick,4),['빠른 사냥! 표식 +'+MARK.quick+' · 모두 4개','이제 모든 대장이 '+Math.round(huntBonus(4)*100)+'% 더 아파해요']);
   assert.deepEqual(quickNotice(2,2,0.16,true),['빠른 사냥! 표식 +2',why]);
   assert.deepEqual(quickNotice(3,3,0.24,true)[1],'금빛 눈금이 사라지기 전이라 세\u00a0개예요 · 표식마다 대장이 '+share+'%씩 더 아파해요','the count follows add');
   assert.deepEqual(quickNotice(undefined,2,0.16),quickNotice(MARK.quick,2,0.16),'an event without add reads the data');
-  // The notice a leaderMark event brings (ui/endless.js leaderMarkNotice, what ui/index.js calls with the run's surprisesSaid). A run whose first mark
-  // is quick hears why and the rule at once, then the count: its first plain fall says the count, not the rule as news.
+  // The notice a leaderMark event brings (ui/endless.js leaderMarkNotice, what ui/index.js calls with the run's surprisesSaid): [title, line, how it
+  // is queued]. A run whose first mark is quick hears why and the rule at once (a teaching line, MARK_RULE_NOTICE), then the count: its first plain
+  // fall says the count, not the rule as news.
   const said=new Set(), tell=e=>leaderMarkNotice(e,said);
   const quickFirst=[{marks:2,bonus:0.16,quick:true,add:2},{marks:4,bonus:0.32,quick:true,add:2},{marks:5,bonus:0.4},{marks:6,bonus:0.48}].map(tell);
-  assert.deepEqual(quickFirst,[['빠른 사냥! 표식 +2',why],quickNotice(2,4,0.32),markNotice(5,0.4),markNotice(6,0.48)]);
+  assert.deepEqual(quickFirst,[['빠른 사냥! 표식 +2',why,MARK_RULE_NOTICE],[...quickNotice(2,4,0.32),MARK_NOTICE],[...markNotice(5,0.4),MARK_NOTICE],[...markNotice(6,0.48),MARK_NOTICE]]);
   assert.equal(quickFirst[2][0],'대장 사냥 표식 5개!');
-  assert.deepEqual(tell({marks:8,bonus:0.64,quick:true,add:2}),['빠른 사냥! 표식 +2','이제 모든 대장이 64% 더 아파해요'],'not the first again');
-  // A run whose first mark is plain hears the rule, then the first quick fall still says why.
+  assert.deepEqual(tell({marks:8,bonus:0.64,quick:true,add:2}),['빠른 사냥! 표식 +2 · 모두 8개','이제 모든 대장이 64% 더 아파해요',MARK_NOTICE],'not the first again');
+  // A run whose first mark is plain hears the rule, then the first quick fall still says why (both teaching lines).
   const plain=new Set(), tellPlain=e=>leaderMarkNotice(e,plain);
   assert.deepEqual([{marks:1,bonus:0.08},{marks:3,bonus:0.24,quick:true,add:2},{marks:5,bonus:0.4,quick:true,add:2}].map(tellPlain),
-    [markNotice(1,0.08,true),['빠른 사냥! 표식 +2',why],quickNotice(2,5,0.4)]);
+    [[...markNotice(1,0.08,true),MARK_RULE_NOTICE],['빠른 사냥! 표식 +2',why,MARK_RULE_NOTICE],[...quickNotice(2,5,0.4),MARK_NOTICE]]);
   assert.deepEqual([leaderMarkNotice({marks:0},new Set()),leaderMarkNotice(undefined,new Set())],[null,null]);
   // The wiring: index.js asks leaderMarkNotice with the run's set (cleared when a new sim starts), and the row's beat follows the kill's.
   const index=ui('index.js');
@@ -3463,4 +3467,296 @@ test('3.6.0 the view turns a caught toad away at the top of its kill case and gi
   assert.match(view, /if \(!numbers\.pong\?\.\(e\.id, e\.x, y \+ 1\.1, e\.z, true\)\) fx\.burst\('star'/);
   const audio = readFileSync(new URL('../src/audio/index.js', import.meta.url), 'utf8');
   assert.match(audio, /case 'kill': if \(!e\.caught\) defeat\(/);
+});
+
+// ---- 3.6.0 review fixes: 손맛 한 방's held falls and the boss HUD, 빠른 사냥's notices and its notch on the rows, the toad catch's flash ----
+// 3.6.0 손맛 한 방 review: the thrown log's falls reach the HUD at its landing (view/hand-feel.js ThrowHold), but the sim lets the leader go at its death
+// tick: the HUD's refresh in between dropped the record (a leader that left without a word), so the landing's end() found nothing and the row never
+// said 쓰러졌어요 (the pill just vanished mid-flight). While a log is in the air (hold) a leader that leaves with no word keeps its place as it was; the
+// landing (land) lets go of the rest; LEADER_HOLD bounds it, so a landing that never comes leaves no ghost row.
+test('3.6.0 review: a leader the thrown log fells keeps its place until the log lands, then says 쓰러졌어요 with the 퐁; no ghost row', t => {
+  setupDom(t);
+  const mk=(id,type,road=0.6)=>({id,type,hp:100,maxHp:100,road,stand:0,roar:0});
+  const beats=rows=>rows.filter(r=>!r.hidden && r.classList.contains('ag-fell')).map(r=>r.children[1].textContent+'|'+r.children[2].textContent);
+  const shownRows=rows=>rows.filter(r=>!r.hidden).length;
+  // The regression: without hold(), the refresh between the death tick and the landing drops the record, and the late kill finds nothing.
+  {
+    const {pill,list,rows,hud}=hudDom(), s={phase:'wave',towers:[],bosses:[mk(1,'boar')]};
+    hud.update(s,0.12); s.bosses.length=0; hud.update(s,0.12);
+    hud.end(1,'down'); hud.update(s,0.12);
+    assert.deepEqual([pill.hidden,list.hidden,beats(rows)],[true,true,[]],'without hold(): no beat');
+  }
+  // One leader (the pill): the log leaves the hands (hold), the burst fells the leader (the sim lets it go), and the log flies (0.18 s of game time,
+  // longer under a hit-stop, a leader's fall or an intro's slow motion): the pill stays as it was.
+  // (up: dt seconds of game time pass, s.t, and the HUD looks; the hold's bound counts game time, as the flight does.)
+  const {pill,name,list,rows,hud}=hudDom(), s={phase:'wave',towers:[],bosses:[mk(1,'boar')],t:0}, up=dt=>{s.t+=dt;hud.update(s,dt);};
+  hud.update(s,0.12);
+  hud.hold(); s.bosses.length=0;
+  for (let i=0;i<8;i++) {
+    up(0.12);
+    assert.deepEqual([pill.hidden,name.textContent,list.hidden],[false,'멧돼지 대장',true],'the pill stays while the log is in the air ('+i+')');
+  }
+  // A hitch (a phone's first throw building its fire): seconds of the HUD's time, a capped step of the game's; the log is still in the air.
+  s.t+=0.05; hud.update(s,2.5);
+  assert.deepEqual([pill.hidden,name.textContent],[false,'멧돼지 대장'],'a hitch does not spend the hold');
+  assert.deepEqual(hud.order.map(r=>r.id),[1],'still in the order (the world layer finds no body for it, so no pointer)');
+  // The landing: its batch brings the kill (end), then land: the beat at once, the pill gone with it, then nothing.
+  hud.end(1,'down'); hud.land(); up(0);
+  assert.deepEqual([pill.hidden,list.hidden,beats(rows)],[true,false,['멧돼지 대장|쓰러졌어요']]);
+  for (let t0=0;t0<LEADER_BEAT_TIME+0.3;t0+=0.12) up(0.12);
+  assert.deepEqual([pill.hidden,list.hidden],[true,true]);
+  // Two leaders: the log fells the owl quick. Its leaderMark plays at the death tick, before its held kill: the row keeps its place (no beat yet),
+  // and the landing gives it the gold beat. The mole king's row is untouched.
+  s.bosses.push(mk(2,'owl',0.95),mk(3,'moleking',0.5)); up(0.12);
+  hud.hold(); s.bosses.splice(0,1); hud.quick(2); up(0.12);
+  assert.deepEqual([beats(rows),shownRows(rows)],[[],2],'the owl\'s row waits for the landing');
+  hud.end(2,'down'); hud.land(); up(0);
+  assert.deepEqual(beats(rows),['수리부엉이|'+QUICK_BEAT]); assert.ok(rows.some(r=>r.classList.contains('ag-swift')));
+  // A fall the towers made while a log flies is heard at once (its kill is not held): its beat does not wait for the landing.
+  for (let t0=0;t0<LEADER_BEAT_TIME+0.3;t0+=0.12) up(0.12);
+  s.bosses.push(mk(4,'boar',0.8)); up(0.12);
+  hud.hold(); s.bosses.splice(s.bosses.findIndex(b=>b.id===3),1); hud.end(3,'down'); up(0.12);
+  assert.deepEqual(beats(rows),['두더지 왕|쓰러졌어요']);
+  // A landing that brings no word for a leader that left (none in the game, where every leaving leader is told by an event) lets go of it at once.
+  s.bosses.length=0; up(0.12);
+  assert.equal(hud.order.length,1,'the boar is kept while the log is in the air');
+  hud.land(); up(0.12);
+  assert.deepEqual([hud.order.length,pill.hidden],[0,true]); assert.ok(!beats(rows).some(b=>b.startsWith('멧돼지')),'no beat without a word');
+  for (let t0=0;t0<LEADER_BEAT_TIME+0.3;t0+=0.12) up(0.12);
+  assert.deepEqual([list.hidden,pill.hidden],[true,true]);
+  // A landing that never comes: LEADER_HOLD s of game time, then the leader goes like any leader without a word (no ghost row)...
+  s.bosses.push(mk(5,'boar')); up(0.12);
+  hud.hold(); s.bosses.length=0;
+  let kept=0;
+  while (!pill.hidden && kept<100) { up(0.1); kept++; }
+  assert.ok(kept*0.1>LEADER_HOLD-1e-9 && kept*0.1<LEADER_HOLD+0.25,'kept '+kept*0.1+' s (counted from the first look after the throw)'); assert.deepEqual([list.hidden,beats(rows)],[true,[]]);
+  // ...unless its quick mark said it fell: then the gold beat comes at the bound.
+  s.bosses.push(mk(6,'owl',0.95)); up(0.12);
+  hud.hold(); s.bosses.length=0; hud.quick(6);
+  for (let t0=0;t0<LEADER_HOLD+0.25;t0+=0.1) up(0.1);
+  assert.deepEqual(beats(rows),['수리부엉이|'+QUICK_BEAT]);
+  // A reset (a retry, a new stage) lets go of the log with everything else.
+  hud.reset(); s.bosses.push(mk(7,'boar')); up(0.12);
+  hud.hold(); hud.reset(); s.bosses.length=0; up(0.12);
+  assert.deepEqual([hud.order.length,pill.hidden,list.hidden],[0,true,true]);
+  // The flight is FEEL.throwFlight s of game time whatever slows it on screen; the bound is the view's own HELD_MAX, many flights long.
+  assert.ok(LEADER_HOLD>=4*FEEL.throwFlight && LEADER_HOLD>FEEL.throwFlight/FEEL.introScale,'far longer than the flight');
+});
+
+// The same on the sim's own batches: the real ThrowHold takes a story leader's fall by the burst ('ult') or by the rolling log ('log'), and the
+// HUD wired as ui/index.js and main.js wire it (logRoll with `from`: hold; kill: end; the landing: its batch, then land and a refresh) keeps the
+// pill until the landing frame and starts the beat on that frame, with the '퐁!'.
+test('3.6.0 review: on the sim\'s own batches, a leader felled by the burst or by the rolling log keeps its pill until the log lands and gets its beat on that frame', t => {
+  setupDom(t);
+  const stage=4, open=practiceSim(stage,{seed:19}).state.openPaths, road=STORY_MAP.paths.find(p=>open.includes(p.id) && !p.air);
+  const data={WAVES:WAVES.map((w,i)=>i===stage-1 ? [{groups:[{enemy:'boar',path:road.id,count:1,interval:1,delay:0},{enemy:'mouse',path:road.id,count:3,interval:1,delay:40}]}] : w)};
+  for (const [share,by] of [[0.05,'ult'],[0.15,'log']]) {
+    const save=practiceSim(stage,{seed:19,data}).save(), cp=save.checkpoints.wave;
+    cp.towers=[]; for (const plot of cp.plots) plot.towerId=null; save.checkpoints.chapter=cp;
+    const sim=createSim({data,save}), s=sim.state, h=s.hero;
+    if (s.phase==='chapterIntro') sim.cmd({type:'skipIntro'});
+    sim.cmd({type:'ready'});
+    for (let i=0;i<60/DT && !s.enemies.some(e=>e.boss && e.d>4);i++) { Object.assign(h,{x:30,z:30}); sim.step(DT); }
+    const boss=s.enemies.find(e=>e.boss);
+    boss.hp=boss.maxHp*share;
+    Object.assign(h,{x:boss.x+3,z:boss.z,ult:1,ultReady:true,casting:0});
+    for (let i=0;i<Math.ceil(0.1/DT) && !h.logPreview;i++) sim.step(DT);
+    sim.drainEvents();
+    const {hud,rows,pill}=hudDom(), hold=new ThrowHold();
+    const heard=evs=>{ for (const e of evs) {
+      if (e.type==='logRoll' && e.from) hud.hold();
+      if (e.type==='kill' && e.boss && !e.decoy) hud.end(e.id,'down');
+      if (e.type==='leaderMark' && e.quick) hud.quick(e.id);
+    } };
+    const deliver=()=>{ const evs=sim.drainEvents(); let k=0; for (let i=0;i<evs.length;i++) if (!hold.take(evs,i)) evs[k++]=evs[i]; evs.length=k; heard(evs); };
+    hud.update(s,0);
+    assert.equal(sim.cmd({type:'ult'})?.ok,true);
+    let killBy=null,gone=null,landed=null,beatAt=null,pillGone=null,clock=0,due=0;
+    for (let f=0;f<40;f++) {
+      if (f>0) sim.step(DT);
+      deliver();
+      let force=f===0;
+      if (gone===null && !s.bosses.some(b=>b.id===boss.id)) gone=f;
+      if (hold.tick(DT)) {
+        landed=f; const batch=hold.release();
+        killBy=batch.find(e=>e.type==='kill' && e.boss)?.by ?? null;
+        heard(batch); hud.land(); force=true;
+      }
+      clock+=DT;
+      if (force || clock>=due) { hud.update(s,DT); due=clock+0.12; }
+      if (beatAt===null && rows.some(r=>!r.hidden && r.classList.contains('ag-fell'))) beatAt=f;
+      if (pillGone===null && pill.hidden) pillGone=f;
+    }
+    assert.deepEqual({killBy,gone,pillGone,beatAt},{killBy:by,gone:1,pillGone:landed,beatAt:landed},by+': the pill until the landing, the beat on it');
+    assert.ok(landed>=Math.ceil(FEEL.throwFlight/DT)-1,'the log flew: '+landed);
+  }
+  // The wiring: the log's logRoll holds, the landing (main.js onLand → ui.land) lets go after its batch and refreshes the HUD at once.
+  const index=ui('index.js');
+  assert.match(index,/case 'logRoll':if\(e\.from\) bossHud\.hold\(\);/);
+  assert.match(index,/function land\(events\) \{\n\s*handle\(events\);\n\s*bossHud\.land\(\);clock\.force\('hud'\);\n\s*\}/);
+  assert.match(index,/return \{move:input\.move,measure:world\.measureKeep,update,handle,land,/);
+  assert.match(readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),/ui\.land\(events\);/);
+  assert.match(ui('boss-hud.js'),/if\(!r\.how && held>0\) \{place\(r,coming\);continue;\}/);
+});
+
+// 3.6.0 review (verification): "as it last was" includes the card. A leader the thrown log fells while its card is up (a burial or stun warning,
+// common when the player throws at a leader mid-ability, or its arrival: 빠른 사냥 asks for early falls) kept its place but lost the card for the
+// flight (the warning cleared, the arrival's count reset with an empty s.bosses), so the card turned into the pill for 0.18 s before the beat. And
+// a quick mark heard during the flight (it is not held) gilded the standing row's word ('함성', '질주!') before the fall.
+test('3.6.0 review: a leader the thrown log fells keeps its card (a warning, an arrival) through the flight, and its row turns gold only with its beat', t => {
+  setupDom(t);
+  const {banner,pill,list,rows,rule,hud}=hudDom();
+  const s={phase:'wave',towers:[{id:3,type:'sling'}],bosses:[],t:0}, up=dt=>{s.t+=dt;hud.update(s,dt);};
+  const shown=()=>[banner.hidden,pill.hidden,list.hidden];
+  // A burial warning: the card, through the flight, then the beat.
+  s.bosses.push({id:1,type:'moleking',hp:10,maxHp:100,road:0.6,stand:0,roar:0,burial:{towerIds:[3],remaining:1.6}}); up(0.12);
+  assert.deepEqual(shown(),[false,true,true],'the burial card');
+  const said=rule.textContent;
+  hud.hold(); s.bosses.length=0;
+  for (let i=0;i<2;i++) { up(0.06); assert.deepEqual([...shown(),rule.textContent],[false,true,true,said],'the card stays while the log flies ('+i+')'); }
+  hud.end(1,'down'); hud.land(); up(0);
+  assert.deepEqual(shown(),[true,true,false],'the beat at the landing');
+  assert.equal(rows[0].children[2].textContent,'쓰러졌어요');
+  for (let t0=0;t0<LEADER_BEAT_TIME+0.3;t0+=0.12) up(0.12);
+  // An arrival (hud.start: the card for 2 s): felled by the log within it, it keeps the card until the landing too.
+  s.bosses.push({id:2,type:'boar',hp:5,maxHp:100,road:0.97,stand:0,roar:0}); hud.start(2); up(0.12);
+  assert.deepEqual(shown(),[false,true,true],'the arrival card');
+  hud.hold(); s.bosses.length=0; up(0.06); up(0.06);
+  assert.deepEqual(shown(),[false,true,true],'the arrival card stays while the log flies');
+  hud.end(2,'down'); hud.land(); up(0);
+  assert.deepEqual(shown(),[true,true,false]);
+  for (let t0=0;t0<LEADER_BEAT_TIME+0.3;t0+=0.12) up(0.12);
+  // Two leaders, the roaring owl felled quick by the log: its mark comes at the death tick, its kill at the landing. Its row says '함성' plainly
+  // until then, and the gold '쓰러졌어요 · 빠른 사냥!' with the beat.
+  s.bosses.push({id:4,type:'owl',hp:5,maxHp:100,road:0.95,stand:0,roar:2},{id:5,type:'moleking',hp:90,maxHp:100,road:0.5,stand:0,roar:0}); up(0.12);
+  const owlRow=()=>rows.find(r=>!r.hidden && r.children[1].textContent==='수리부엉이');
+  hud.hold(); s.bosses.splice(0,1); hud.quick(4); up(0.06);
+  assert.deepEqual([owlRow().children[2].textContent,owlRow().classList.contains('ag-swift'),owlRow().classList.contains('ag-fell')],['함성',false,false]);
+  hud.end(4,'down'); hud.land(); up(0);
+  assert.deepEqual([owlRow().children[2].textContent,owlRow().classList.contains('ag-swift'),owlRow().classList.contains('ag-fell')],[QUICK_BEAT,true,true]);
+});
+
+// 3.6.0 빠른 사냥 review: the strip never queues a title twice (notices.js enqueue), and the quick notice's title had no count, so a second quick fall
+// while the first's notice still showed or waited (a two-leader wave) was swallowed: the player was told +2 while getting +4. A later quick fall's
+// title now carries the run's count, as the plain mark's does.
+test('3.6.0 review: two quick falls a few seconds apart are both told (the title carries the count), plain marks too; the strip still never queues a title twice', () => {
+  const run=strip(), said=new Set();
+  const mark=e=>{ const n=leaderMarkNotice(e,said); run.q.enqueue(n[0],n[1],'wanted','jackpot',n[2]); run.q.update(); };
+  // The review's wave: the run's first two marks are quick, 1.5 s apart (0 → 2 → 4); then two more quick ones 1.5 s apart, then a plain one.
+  mark({marks:2,bonus:0.16,quick:true,add:2}); run.advance(1500);
+  mark({marks:4,bonus:0.32,quick:true,add:2}); run.advance(20000);
+  mark({marks:6,bonus:0.48,quick:true,add:2}); run.advance(1500);
+  mark({marks:8,bonus:0.64,quick:true,add:2}); run.advance(1000);
+  mark({marks:9,bonus:0.72}); run.advance(20000);
+  assert.deepEqual(run.shownTitles,['빠른 사냥! 표식 +2','빠른 사냥! 표식 +2 · 모두 4개','빠른 사냥! 표식 +2 · 모두 6개','빠른 사냥! 표식 +2 · 모두 8개','대장 사냥 표식 9개!']);
+  // The queue's rule is unchanged: the same title twice is queued once.
+  const again=strip();
+  for (let i=0;i<2;i++) again.q.enqueue(...quickNotice(2,6,0.48),'wanted','jackpot',MARK_NOTICE);
+  again.q.update(); again.advance(20000);
+  assert.deepEqual(again.shownTitles,['빠른 사냥! 표식 +2 · 모두 6개']);
+});
+
+// 3.6.0 빠른 사냥 review: the first quick fall's notice (why two, 8% a mark) and the first mark's (the rule) are the hunt's only telling of its rule, but
+// they were queued like any mark (priority 4, ttl 8 s) and told once when queued: behind the fever the same fall starts, a burial line, a guest rule
+// and the resist lines that wait for ever, one expired unseen and never came back. They are teaching lines now (MARK_RULE_NOTICE).
+test('3.6.0 review: the first mark and the first quick fall of a run are teaching lines: they outrank the crowd of a leader\'s fall and wait until they are seen', () => {
+  assert.ok(MARK_RULE_NOTICE.ttl===Infinity && MARK_RULE_NOTICE.priority>MARK_NOTICE.priority && MARK_RULE_NOTICE.priority>=NOTICE_PRIORITY.fever);
+  assert.equal(MARK_RULE_NOTICE.priority,GUEST_RULE_NOTICE.priority);
+  assert.ok(MARK_NOTICE.ttl<Infinity,'the later marks still do not pile up');
+  // The crowd of the review's endless fall: a resist line already waiting, then the death tick's burial line, its fever and the mark, a guest's rule
+  // 1.5 s later, and a leader's card over the strip for 2 s (no notice shows under it).
+  const fall=(teaching,quick)=>{
+    let card=false;
+    const run=strip(n=>!card || n.overModal), said=new Set();
+    // The HUD asks the queue every frame (ui/index.js step): here every 100 ms.
+    const wait=ms=>{ for (let i=0;i<ms/100;i++) run.advance(100); };
+    run.q.enqueue('resist line','',null,'resist',{duration:2200,ttl:Infinity});
+    run.q.enqueue('초소가 흙에 묻혔어요!','','moleking','boss',{duration:2600,ttl:2600});
+    run.q.enqueue('피버!','','fever','fever',{duration:2000,ttl:Infinity});
+    const n=leaderMarkNotice(quick ? {marks:2,bonus:0.16,quick:true,add:2} : {marks:1,bonus:0.08},said);
+    run.q.enqueue(n[0],n[1],'wanted','jackpot',teaching ? n[2] : MARK_NOTICE);
+    run.q.update(); wait(1500);
+    run.q.enqueue('눈덩이가 깨졌어요!','','dung','resist',GUEST_RULE_NOTICE);
+    card=true; wait(2000); card=false; wait(30000);
+    return {shown:run.shownTitles,title:n[0],said:[...said].sort()};
+  };
+  for (const quick of [true,false]) {
+    const before=fall(false,quick);
+    assert.ok(!before.shown.includes(before.title),'as a plain mark it expired unseen: '+before.shown.join(' | '));
+    assert.deepEqual(before.said,quick ? ['leaderMark','quickMark'] : ['leaderMark'],'and was spent');
+    const now=fall(true,quick), at=now.shown.indexOf(now.title);
+    assert.ok(at>=0,'shown: '+now.shown.join(' | '));
+    assert.ok(at<now.shown.indexOf('resist line'),'ahead of the resist lines');
+  }
+});
+
+// 3.6.0 빠른 사냥 review: on a leader row (69-86 px on a 360-390 px phone) the whole quick window is about one road marker wide, and the acorn drawn
+// under the 7 px marker showed as a 2 px crescent; on a running leader's gold bar it was gold on gold. The rows now draw the pill's thin line over the
+// marker (a little taller than it, the top row's 12 px marker too, in every layout), pale gold in its dark outline on a running bar.
+test('3.6.0 review: on the leader rows the gold quick line is drawn over the road marker, the top row\'s taller one too, and stays readable on a running leader\'s gold bar', t => {
+  const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  const px=(source,re)=>[...source.matchAll(re)].map(m=>Number(m[1]));
+  // The rows' line: over the marker (z-index; the marker has none) and 1 px past it at each end: the plain rows' 9 px marker at -2 px...
+  assert.match(css,/\.ag-boss-hp \.ag-notch\.ag-quick, \.ag-leader \.ag-notch\.ag-quick \{z-index:1; top:-3px; height:11px; width:3px; margin-left:-1\.5px; border-top:0; border-radius:2px;\}/);
+  const mark=css.match(/\.ag-road-mark \{position:absolute; top:(-?\d+)px; height:(\d+)px;/);
+  assert.ok(mark && !/\.ag-road-mark \{[^}]*z-index/.test(css));
+  assert.deepEqual([-3,-3+11],[Number(mark[1])-1,Number(mark[1])+Number(mark[2])+1]);
+  // ...and the top row's taller marker in each layout (12 px, 11 px on a short landscape screen, 10 px on a narrow one): the line is 2 px taller.
+  const leadMark=px(css,/\.ag-leader\.ag-lead \.ag-road-mark \{height:(\d+)px;\}/g), leadLine=px(css,/\.ag-leader\.ag-lead \.ag-notch\.ag-quick \{height:(\d+)px;\}/g);
+  assert.deepEqual(leadMark,[12,11,10]); assert.deepEqual(leadLine,leadMark.map(h=>h+2));
+  for (const [media,h] of [['@media (max-height:500px) and (orientation:landscape) {',11],['@media (max-height:500px) and (orientation:landscape) and (max-width:600px) {',10]]) {
+    const block=css.slice(css.indexOf(media),css.indexOf('\n}\n',css.indexOf(media)));
+    assert.ok(block.includes('.ag-leader.ag-lead .ag-road-mark {height:'+h+'px;}') && block.includes('.ag-leader.ag-lead .ag-notch.ag-quick {height:'+(h+2)+'px;}'),media);
+  }
+  // A running leader's bar is #f2b02e: there the line is pale gold, lighter than the gold line and the bar, in a dark outline and a light halo.
+  const sprint=css.match(/\.ag-boss-hp\.ag-sprint \.ag-notch\.ag-quick, \.ag-boss\.ag-sprint \.ag-notch\.ag-quick, \.ag-leader\.ag-sprint \.ag-notch\.ag-quick \{background:(#[0-9a-f]{6}); box-shadow:0 0 0 1px #3a2414, 0 0 0 2px #fff6df;\}/);
+  assert.ok(sprint,'the running bars\' line');
+  const lum=hex=>{ const c=[1,3,5].map(i=>Number.parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=0.03928 ? v/12.92 : ((v+0.055)/1.055)**2.4); return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]; };
+  const contrast=(a,b)=>(Math.max(lum(a),lum(b))+0.05)/(Math.min(lum(a),lum(b))+0.05);
+  assert.ok(css.includes('.ag-leader.ag-sprint .ag-meter > i {background:#f2b02e;}'));
+  assert.ok(contrast(sprint[1],'#f2b02e')>1.6 && contrast('#ffcf3f','#f2b02e')<1.4,'pale on the running bar: '+contrast(sprint[1],'#f2b02e').toFixed(2));
+  // The line is still made before the marker (so the card's acorn stays under it) and toggled by quickOpen; a fallen row hides it.
+  setupDom(t);
+  const {rows,hud}=hudDom(), mk=(id,type,road)=>({id,type,hp:100,maxHp:100,road,stand:0,roar:0});
+  hud.update({mode:'endless',phase:'wave',towers:[],bosses:[mk(1,'boar',0.95),mk(2,'owl',0.5)],enemies:[{id:1,wave:78},{id:2,wave:78}]},0);
+  const bar=rows.find(r=>r.children[1].textContent==='멧돼지 대장').children[3], order=bar.children.map(n=>n.tag);
+  assert.ok(order.indexOf('u')<order.indexOf('b')); assert.equal(bar.children.find(n=>n.className==='ag-notch ag-quick').hidden,false);
+  assert.match(css,/\.ag-leader:is\(\.ag-fell,\.ag-leak\) :is\(\.ag-notch,\.ag-road-mark\) \{display:none;\}/);
+});
+
+// 3.6.0 겨울 황금 두꺼비 review: the catch's gold flash (luck.jackpot) animated the fever's own edge, which a fever holds at full opacity: during a fever
+// (from wave 25 every leader's fall starts one, and the catch feeds one) the flash was a dip nobody saw. The 777 had the same and got its own layer;
+// now every gold flash (the catch, a big prize, a star jackpot, a mega jackpot) has one, .ag-gold-flash, over the edge.
+test('3.6.0 review: the gold flash of a toad\'s catch has its own layer over the fever\'s edge, so it shows during a fever; faint with reduced motion, none with flashes off', t => {
+  setupDom(t);
+  const rig=(reduced=false,noFlash=false)=>{
+    const root=new Element('div'), gauge=child(root,'div','ag-fever'); child(gauge,'i'); child(gauge,'b'); child(gauge,'small');
+    const edge=child(root,'div','ag-gold-edge'), glow=child(root,'div','ag-gold-flash'), seen={edge:[],glow:[]};
+    if (noFlash) root.classList.add('ag-no-flash');
+    edge.animate=frames=>{ seen.edge.push(frames); return {cancel() {}}; };
+    glow.animate=(frames,options)=>{ seen.glow.push([frames[0].opacity,frames.at(-1).opacity,options.duration]); return {cancel() {}}; };
+    return {hud:makeLuckHud(root,{matches:reduced}),edge,seen};
+  };
+  // A fever is lit (the edge at full opacity): the catch flashes the layer from 0.87 to nothing and leaves the lit edge alone.
+  const lit=rig(); lit.hud.sync({t:10,gauge:0});
+  assert.ok(lit.edge.classList.contains('active'));
+  lit.hud.jackpot(); lit.hud.jackpot();
+  assert.deepEqual(lit.seen,{edge:[],glow:[[0.87,0,450],[0.87,0,450]]});
+  const calm=rig(true); calm.hud.jackpot(); assert.deepEqual(calm.seen.glow,[[0.28,0,450]],'reduced motion: faint');
+  const dark=rig(false,true); dark.hud.jackpot(); assert.deepEqual(dark.seen,{edge:[],glow:[]},'flashes off: none');
+  // The layer is the page's, just over the edge, and hidden with flashes off. Its rim at the peak shows plainly over a lit edge (over-compositing
+  // the alphas), faintly with reduced motion, and the 777's own flash stays the brightest.
+  const index=ui('index.js'), css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  assert.match(index,/<div class="ag-gold-edge" aria-hidden="true"><\/div>\n\s*<div class="ag-gold-flash" aria-hidden="true"><\/div>/);
+  assert.match(css,/\.ag-no-flash :is\(\.ag-gold-edge,\.ag-gold-flash\) \{display:none;\}/);
+  assert.match(css,/\.ag-gold-flash \{ position:absolute; inset:0; pointer-events:none; opacity:0;/);
+  const rim=selector=>{ const body=css.slice(css.indexOf(selector+' {')); const stops=[...body.slice(0,body.indexOf('}')).matchAll(/#[0-9a-f]{6}([0-9a-f]{2})/g)];
+    return Number.parseInt(stops.at(-1)[1],16)/255; };
+  const over=(under,alpha)=>1-(1-under)*(1-alpha), edge=rim('.ag-gold-edge'), glow=rim('.ag-gold-flash');
+  assert.ok(over(edge,0.87*glow)-edge>0.2,'a fever\'s rim brightens by '+(over(edge,0.87*glow)-edge).toFixed(3));
+  assert.ok(over(edge,0.28*glow)-edge>0.05,'faintly with reduced motion');
+  assert.ok(SHOW.edge*rim('.ag-slot-flash')>0.87*glow,'the 777 stays the brightest');
+  // The catch calls it every time (and so do a big prize, a star jackpot and a mega jackpot).
+  assert.match(index,/toadGone\(e\);luck\.jackpot\(\);enqueue\(title,desc,'toad','jackpot'/);
+  assert.doesNotMatch(ui('luck.js'),/edge\.animate/,'nothing flashes the edge itself');
 });

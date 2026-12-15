@@ -61,8 +61,9 @@ export function phaseLines(type) {
 // its road (ENDLESS_PAY.mark.quickRoad) while it is still before that line: felled while the notch shows, it leaves two marks (sim/economy.js
 // markLeader reads the same road share against the same line). The notch goes the moment the road marker reaches it, so it reads as the road's
 // line, never as a health line, and a bar no longer carries it once the chance has passed. Made once with the bar, under the marker (appended before
-// it: an acorn on the rows and the card; on the barn pill's short bar a thin gold line drawn over the marker, style.css), and shown or hidden only
-// when that changes; a fallen row hides it with the other notches.
+// it: an acorn on the card; on the barn pill's short bar and, 3.6.0 review, on the rows, whose whole quick window is about one marker wide on a
+// phone, a thin gold line drawn over the marker, pale on a running leader's gold bar, style.css), and shown or hidden only when that changes; a
+// fallen row hides it with the other notches.
 export const QUICK_ROAD=ENDLESS_PAY.mark.quickRoad, QUICK_AT=Math.round(QUICK_ROAD*100);
 // Is the quick chance still open for a leader that leaves marks (`hunts`) with `left` of its road ahead? Strictly over the line, as the sim counts it.
 export const quickOpen=(hunts,left)=>!!hunts && (left ?? 1)>QUICK_ROAD;
@@ -108,6 +109,16 @@ export const QUICK_BEAT=LEADER_BEAT.down+' · '+HUNT.quickBeat;
 // until another is `swap` times hotter, so two leaders under fire do not trade places hit by hit. How long a beat stays, and how many rows there are.
 export const LEADER_HEAT={tau:2,min:0.004,swap:1.5};
 export const LEADER_BEAT_TIME=2.6, LEADER_ROWS=3;
+// 3.6.0 손맛 한 방 review: a leader the thrown log fells (the burst's 'ult' or the rolling log's 'log') leaves s.bosses at its death tick, but its
+// 'kill' waits with the log in the air (view/hand-feel.js ThrowHold) and reaches the HUD at the landing, FEEL.throwFlight s of game time later
+// (longer on screen while a hit-stop, a leader's fall or an intro slows the game). The HUD was told nothing meanwhile, so its refresh took the leader for
+// one that left without a word and dropped it, and the landing's end() found no record: no '쓰러졌어요', the pill gone before the body fell.
+// While a log is in the air (hold(), from its 'logRoll'; every leaving leader is told by an event, and only the log's falls wait), a leader that
+// leaves the field with no word yet keeps its place as it last was (the view still shows its body standing), and the landing (land(), after its
+// batch, whose kill gave it its word) lets go of the rest: the beat comes with the '퐁!'. At most LEADER_HOLD s of game time (s.t, the clock the
+// flight and the view's own HELD_MAX run on, view/enemies.js: a held body falls on its own by then; a hitch, a slow motion or a pause does not
+// spend it), so a landing that never comes leaves no ghost row.
+export const LEADER_HOLD=1.5;
 
 // Whether record a belongs above record b: a warned leader (the earliest warning first), then the one coming in, then one in its last stand (running before
 // bracing), then the ones being fought (the hotter; the top one stays unless the other is `swap` times hotter), then the one nearest the door.
@@ -147,7 +158,8 @@ export function makeBossHud(banner,pill,list) {
   }
   // One record per leader seen: its last health and heat, the pieces the order reads, and, once it has left the field, its beat.
   const recs=new Map(),alive=[],gone=[];
-  let intro=0,arrival=null,last='',accent='',leader='',tick=0;
+  // held: the game seconds a thrown log may still be in the air (hold(), land(); LEADER_HOLD at most), counted from heldAt (s.t at the last look).
+  let intro=0,arrival=null,last='',accent='',leader='',tick=0,held=0,heldAt=NaN;
   // hunt: the leader leaves marks when it falls (its bars show the quick line), read once, when the record is made, from its body's wave in the live
   // state (no state of the HUD's own); swift: it fell quick (hud.quick).
   function record(b,s) {
@@ -161,7 +173,14 @@ export function makeBossHud(banner,pill,list) {
     for(const r of rows) visible(r.node,false);
   }
   function clear() {
-    intro=0;recs.clear();alive.length=gone.length=0;pillHp=NaN;hideAll();
+    intro=0;held=0;recs.clear();alive.length=gone.length=0;pillHp=NaN;hideAll();
+  }
+  // Insertion into the order (a handful of leaders at most, nothing allocated).
+  function place(r,coming) {
+    let at=alive.length;
+    alive.push(r);
+    while(at>0 && before(r,alive[at-1],coming)) {alive[at]=alive[at-1];at--;}
+    alive[at]=r;
   }
   // One row: the leader's face and name (and how many more are alive but have no row), its bar with its lines and marker, its state (the beat's word, the last
   // stand's, or the roar) and its colour. Every write skips a value that did not change.
@@ -175,7 +194,7 @@ export function makeBossHud(banner,pill,list) {
     const own=leaderLook(r.type).css;
     if(row.color!==own) {row.color=own;row.node.style.setProperty('--leader',own);}
     flag(row.node,'ag-lead',lead);flag(row.node,'ag-sprint',r.stand>0 && !r.how);
-    flag(row.node,'ag-fell',r.how==='down');flag(row.node,'ag-leak',r.how==='leak');flag(row.node,'ag-swift',r.swift);
+    flag(row.node,'ag-fell',r.how==='down');flag(row.node,'ag-leak',r.how==='leak');flag(row.node,'ag-swift',r.swift && !!r.how);
     // The tooltip: who, how much health is left and what the leader's roar does (the numbers in Korean units). The string is built only when a raw value
     // changed and written only when the string did (a heavy fight changes health every tick; the unit text changes a few times a minute).
     // 3.6.0: the health beside the bar (.ag-leader-hp) is built in the same place and written the same way (leaderHp's three digits).
@@ -193,7 +212,9 @@ export function makeBossHud(banner,pill,list) {
     if(s.phase==='lost' || s.phase==='victory') {clear();return;}
     tick++;
     const cool=dt>0 ? Math.exp(-dt/LEADER_HEAT.tau) : 1;
-    intro=s.bosses.length ? Math.max(0,intro-dt) : 0;
+    if(held>0) {if(Number.isFinite(heldAt)) held=Math.max(0,held-Math.max(0,s.t-heldAt));heldAt=s.t;}
+    // An arrival's card counts down while its leader is on the field, or kept for a thrown log's landing (below).
+    intro=s.bosses.length || held>0 ? Math.max(0,intro-dt) : 0;
     alive.length=0;gone.length=0;
     const coming=intro>0 ? arrival : null;
     for(const b of s.bosses) {
@@ -207,15 +228,16 @@ export function makeBossHud(banner,pill,list) {
       const next=stun && (!burial || stun.remaining<burial.remaining) ? stun : burial;
       if(next) {r.warning=next;r.burying=next===burial;}
       r.straw=!!next && strawOnly(s.towers,next);
-      // Insertion into the order (a handful of leaders at most, nothing allocated).
-      let at=alive.length;
-      alive.push(r);
-      while(at>0 && before(r,alive[at-1],coming)) {alive[at]=alive[at-1];at--;}
-      alive[at]=r;
+      place(r,coming);
     }
-    // A leader that left the field keeps its row for a beat if an event said how (kill, bossLeak), else it simply goes.
+    // A leader that left the field keeps its row for a beat if an event said how (kill, bossLeak), else it simply goes; while a thrown log is in
+    // the air, one with no word yet keeps its place as it was, its card too (a warning it was under, its arrival), as the view still shows its
+    // body standing (its fall waits for the landing: LEADER_HOLD; the beat clears the warning).
     for(const r of recs.values()) {
       if(r.seen===tick) continue;
+      if(!r.how && held>0) {place(r,coming);continue;}
+      // A quick mark says the leader fell, even when no log brought its kill (a landing that never came).
+      if(!r.how && r.swift) r.how='down';
       if(r.beat===0 && r.how) {r.beat=LEADER_BEAT_TIME;r.warning=null;r.stand=0;}
       else if(r.beat>0) r.beat-=dt;
       if(r.beat>0) gone.push(r);
@@ -273,8 +295,13 @@ export function makeBossHud(banner,pill,list) {
     update,start(id){intro=2;arrival=id;},
     // An event said how a leader left the field: it falls ('down') or reaches the barn ('leak'). The next update gives its row the beat.
     end(id,how){const r=recs.get(id);if(r && !r.how) r.how=how;},
-    // 3.6.0 빠른 사냥: the leader fell before the quick line (its leaderMark, which comes after its kill): its beat says so, in gold.
-    quick(id){const r=recs.get(id);if(r && r.how!=='leak') {r.how='down';r.swift=true;}},
+    // 3.6.0 빠른 사냥: the leader fell before the quick line (its leaderMark): its beat says so, in gold. The mark comes right after a kill the
+    // HUD has heard; a fall the thrown log made is heard at the landing, after its mark (which plays as it comes), so while a log is in the air the
+    // mark only colours the beat its kill will start, with the '퐁!'.
+    quick(id){const r=recs.get(id);if(r && r.how!=='leak') r.swift=true;},
+    // 3.6.0 손맛 한 방 review (LEADER_HOLD): a thrown log left the hero's hands ('logRoll' with `from`), and it landed (after its batch).
+    hold(){held=LEADER_HOLD;heldAt=NaN;},
+    land(){held=0;},
     // The leaders in the order the rows show them (the first is the one the bar follows): the world layer's edge pointers read it. Alive ones only.
     get order() {return alive;},
     reset:clear,

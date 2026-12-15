@@ -92,9 +92,11 @@ export const HUNT = {
   // sits at its road's quick line and goes when the leader's road marker reaches it (ui/boss-hud.js), so the rule is told by the notch, never by the
   // leader's health. quickRule: the leader's card as it comes in, every time (a phone has no hover; also the notch's own title). firstQuick: the
   // first quick fall of a run, with the mark rule (it may be the run's first mark: then the plain rule is not told again later). The row's beat
-  // says quickBeat.
+  // says quickBeat. 3.6.0 review: a later quick fall's title carries the run's count, as the plain mark's does ('대장 사냥 표식 N개!'): the strip
+  // never queues a title twice, so two quick falls a few seconds apart (a two-leader wave) showed one '+2' and swallowed the second notice.
+  // firstQuick's title has no count: it is a teaching line that may wait a while (ui/endless.js MARK_RULE_NOTICE), and its rule stays true.
   quickRule: add => '금빛 눈금이 사라지기 전에 쓰러뜨리면 표식\u00a0' + countOf(add) + '!',
-  quick: (add, bonus) => ['빠른 사냥! 표식 +' + add, '이제 모든 대장이 ' + bonus + '% 더 아파해요'],
+  quick: (add, bonus, marks) => ['빠른 사냥! 표식 +' + add + ' · 모두 ' + marks + '개', '이제 모든 대장이 ' + bonus + '% 더 아파해요'],
   firstQuick: (add, share) => ['빠른 사냥! 표식 +' + add, '금빛 눈금이 사라지기 전이라 ' + countOf(add) + '예요 · 표식마다 대장이 ' + share + '%씩 더 아파해요'],
   quickBeat: '빠른 사냥!',
   milestone: k => [k + '웨이브 이정표 · 숲의 선물!', '결단 카드가 든 카드 한 장을 골라요 · 카드 버튼을 눌러요'],

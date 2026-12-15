@@ -734,7 +734,8 @@ test('3.6.0 the view runs the throw\'s routing as it is; the HUD and the audio g
   assert.match(view, /hold\.clear\(\);/);
   // main.js: the HUD and the audio hear what the view held with the landing (the audio as late: the stage may have ended meanwhile).
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(main, /onLand: events => \{ if \(!sim\) return; ui\.handle\(events\); if \(!paused\) audio\.handle\(events, sim\.state, true\); \},/);
+  // 3.6.0 review: through ui.land, which hands the batch to ui.handle and then lets the boss HUD go of the leaders it kept for the landing.
+  assert.match(main, /onLand: events => \{ if \(!sim\) return; ui\.land\(events\); if \(!paused\) audio\.handle\(events, sim\.state, true\); \},/);
   assert.match(main, /view\.handle\(events\);\n\s*ui\.handle\(events\);\n\s*if \(!paused\) audio\.handle\(events, sim\.state\);/, 'the view first');
   // The cheer's note and the ×N rule (tests/ui.test.mjs) are the village's and the reward cues'.
   const village = readFileSync(new URL('../src/view/village.js', import.meta.url), 'utf8');

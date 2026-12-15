@@ -318,14 +318,19 @@ html, body {
   background:#fff6df; box-shadow:0 0 0 1px #3a2414; pointer-events:none;}
 /* 3.6.0 빠른 사냥 (ui/boss-hud.js QUICK_AT): an endless leader's bar from wave 25 carries a gold acorn at the quick line of its road
    (ENDLESS_PAY.mark.quickRoad) while the leader is still before it: felled while it shows, the leader leaves two marks, and it goes when the road
-   marker reaches it. 7x9 px, a brown cap over a gold nut, drawn under the marker on the rows and the card; a fallen row hides it with the other
-   notches. */
+   marker reaches it. 7x9 px, a brown cap over a gold nut, drawn under the marker on the card (a thin line over it on the pill and the rows, below);
+   a fallen row hides it with the other notches. */
 .ag-notch.ag-quick {top:-2px; bottom:auto; width:7px; height:9px; margin-left:-3.5px; box-sizing:border-box; border-radius:3px 3px 50% 50%;
   border-top:3px solid #7a4a1c; background:#ffcf3f; box-shadow:0 0 0 1px #3a2414; opacity:1;}
 /* The barn pill's bar is short (14-30 px on a 320-390 px phone, 24 px and up elsewhere) and its 7 px road marker spends the whole quick window on top
    of a 7 px acorn there: on the pill the notch is a thin gold line drawn over the marker, a little taller than it, so the race reads at any width and
-   it covers 3 px of the health fill, not half of it. */
-.ag-boss-hp .ag-notch.ag-quick {z-index:1; top:-3px; height:11px; width:3px; margin-left:-1.5px; border-top:0; border-radius:2px;}
+   it covers 3 px of the health fill, not half of it. 3.6.0 review: the leader rows are 69-86 px on a 360-390 px phone, so their whole quick window
+   (a tenth of the bar) is about one marker wide, and the acorn under the marker showed as a 2 px crescent: the rows draw the same line over their
+   marker (1 px over it at each end: 14 px by the top row's 12 px marker). On a running leader's gold bar (.ag-sprint) the line is pale gold in its
+   dark outline, so it is not gold on gold. */
+.ag-boss-hp .ag-notch.ag-quick, .ag-leader .ag-notch.ag-quick {z-index:1; top:-3px; height:11px; width:3px; margin-left:-1.5px; border-top:0; border-radius:2px;}
+.ag-leader.ag-lead .ag-notch.ag-quick {height:14px;}
+.ag-boss-hp.ag-sprint .ag-notch.ag-quick, .ag-boss.ag-sprint .ag-notch.ag-quick, .ag-leader.ag-sprint .ag-notch.ag-quick {background:#fff4b8; box-shadow:0 0 0 1px #3a2414, 0 0 0 2px #fff6df;}
 .ag-boss-hp.ag-sprint, .ag-boss.ag-sprint {color:#7a4a00;}
 .ag-boss-hp.ag-sprint small {font-weight:700;}
 .ag-boss-hp.ag-sprint .ag-meter > i, .ag-boss.ag-sprint .ag-meter > i {background:#f2b02e;}
@@ -373,6 +378,7 @@ html, body {
   .ag-leader.ag-lead .ag-leader-art .ag-icon {width:18px; height:18px;}
   .ag-leader.ag-lead .ag-meter {height:7px;}
   .ag-leader.ag-lead .ag-road-mark {height:11px;}
+  .ag-leader.ag-lead .ag-notch.ag-quick {height:13px;}
 }
 /* 3.2.0 round 2, a short screen no wider than 600 px (568x320): the omens, the combo, the fever and the buff chips stand in one column at the top left (the
    chips from y 123), so the band must end above it. A row of leaders is 55 to 70 px tall, and the forecast under it ended 45 px lower: the rows and the
@@ -409,6 +415,7 @@ html, body {
   .ag-leader.ag-lead .ag-leader-art .ag-icon {width:15px; height:15px;}
   .ag-leader.ag-lead .ag-meter {height:6px;}
   .ag-leader.ag-lead .ag-road-mark {height:10px;}
+  .ag-leader.ag-lead .ag-notch.ag-quick {height:12px;}
 }
 .ag-streak { position:absolute; top:calc(95px + var(--owed-h, 0px)); left:0; display:grid; justify-items:start; gap:4px; }
 .ag-combo { position:static; gap:4px; padding:3px 8px; background:var(--gold); font-size:16px; }
@@ -430,8 +437,13 @@ html, body {
 .ag-gold-edge { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .6s ease-out;
   background:radial-gradient(ellipse at center,transparent 48%,#ffb83939 80%,#ffac3270 100%); }
 .ag-gold-edge.active {opacity:1;}
+/* 3.6.0 review: a toad's catch, a big prize, a star jackpot and a mega jackpot flash this layer over the edge (ui/luck.js jackpot), not the edge: a
+   fever holds the edge at full opacity, where its flash was a dip nobody saw. A lighter gold than the edge's and fainter than the 777's own flash
+   (.ag-slot-flash), so the 777 stays the brightest. */
+.ag-gold-flash { position:absolute; inset:0; pointer-events:none; opacity:0;
+  background:radial-gradient(ellipse at center,transparent 46%,#ffd96a4d 78%,#ffc8408c 100%); }
 .ag-no-flash .ag-gold-edge, .ag-no-flash .ag-fever.near {animation:none;}
-.ag-no-flash .ag-gold-edge {display:none;}
+.ag-no-flash :is(.ag-gold-edge,.ag-gold-flash) {display:none;}
 .ag-multi { padding: 1px 4px; border-radius: 7px; background: var(--ink); color: #ffdf76; }
 /* 3.6.0 손맛 한 방: a sweep of ×30 and up is gold (reward-cues.js MULTI_POP.big); the same size, so the streak row does not move. */
 .ag-multi.ag-multi-big { background: linear-gradient(#fff0a0, #ffc23a); color: var(--ink); box-shadow: 0 0 0 2px #7a4210; }

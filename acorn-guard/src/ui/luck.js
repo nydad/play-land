@@ -17,7 +17,7 @@ export const modifiers = {
 export function makeLuckHud(root, reduced) {
   const gauge = root.querySelector('.ag-fever'), fill = gauge.querySelector('i');
   const gaugeText = gauge.querySelector('b'), description=gauge.querySelector('small');
-  const edge = root.querySelector('.ag-gold-edge');
+  const edge = root.querySelector('.ag-gold-edge'), glow = root.querySelector('.ag-gold-flash');
   let ring = -1, duration = FEVER.duration, flash;
 
   // held (3.6.0 review): a slot roll that wins this fever is still spinning (makeSlot holds): a fever that starts with it waits for its reels to
@@ -48,12 +48,14 @@ export function makeLuckHud(root, reduced) {
   return {
     sync,
     startFever(dur) { duration = dur || FEVER.duration; },
-    // peak: how bright the edge flashes; reduced motion keeps it faint, the flash setting off leaves it out. (3.6.0: the slot's 777 flashes its own
-    // layer, makeSlot's show: its fever holds this edge at full opacity, where a flash from a lower peak would be a dip.)
+    // peak: how bright the gold flashes; reduced motion keeps it faint, the flash setting off leaves it out. (3.6.0: the slot's 777 flashes its own
+    // layer, makeSlot's show: its fever holds the edge at full opacity, where a flash from a lower peak would be a dip.) 3.6.0 review: so do the
+    // rest: a toad's catch (from wave 25 every leader's fall starts a fever, and the catch feeds one), a big prize, a star jackpot and a mega jackpot
+    // flash their own layer (.ag-gold-flash) over the edge, from `peak` to nothing, whatever the edge shows.
     jackpot(peak=0.87) {
-      if (root.classList.contains('ag-no-flash')) return;
+      if (!glow || root.classList.contains('ag-no-flash')) return;
       flash?.cancel();
-      flash = edge.animate([{opacity:reduced.matches ? 0.28 : peak}, {}], {duration:450});
+      flash = glow.animate([{opacity:reduced.matches ? 0.28 : peak}, {opacity:0}], {duration:450, easing:'ease-out'});
     },
     reset() {
       flash?.cancel(); duration = FEVER.duration;

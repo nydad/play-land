@@ -101,7 +101,8 @@ function boot() {
       view = createView(canvas, {
         logRumble: audio.logRumble,
         // 3.6.0 손맛 한 방: what a thrown log made while it was in the air, which the view took out of the batches (deliver), as it lands.
-        onLand: events => { if (!sim) return; ui.handle(events); if (!paused) audio.handle(events, sim.state, true); },
+        // The HUD lets go of the leaders it kept in their places for the landing (ui land: boss-hud.js LEADER_HOLD).
+        onLand: events => { if (!sim) return; ui.land(events); if (!paused) audio.handle(events, sim.state, true); },
         mobile: matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) <= 600,
         reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
         quality: quality(), noFx: params.has('nofx'), dpr: bounded(params.get('dpr'), undefined, 0.25, 4),

@@ -27,7 +27,7 @@ import {loadSettings,saveSetting,makeMvpBook,PACES,records} from './share.js';
 import {previewThreats,countersFor,THREAT_ICONS,THREAT_LONG} from './counters.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {evolveNotice} from './hero-looks.js';
-import {makeRecordWatch,storedBest,marksOf,leaderMarkNotice,milestoneNotice,RECORD_NOTICE,MARK_NOTICE,MILESTONE_NOTICE} from './endless.js';
+import {makeRecordWatch,storedBest,marksOf,leaderMarkNotice,milestoneNotice,RECORD_NOTICE,MILESTONE_NOTICE} from './endless.js';
 
 const {WAVE,COIN}=K;
 const rejects={money:'도토리가 모자라요',notOnPad:'터나 초소 바로 옆에 서 주세요',
@@ -69,6 +69,7 @@ const SKELETON=`
 <div class="ag-game" hidden>
   <div class="ag-world" aria-hidden="true"></div>
   <div class="ag-gold-edge" aria-hidden="true"></div>
+  <div class="ag-gold-flash" aria-hidden="true"></div>
   <div class="ag-edge" aria-hidden="true"></div>
   <div class="ag-danger" aria-hidden="true"></div>
   <header class="ag-hud" aria-label="수비 상황">
@@ -700,6 +701,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // 3.2.0 round 2: a leader that falls or reaches the barn keeps its row a moment, with the word for it (boss-hud.js).
       // 3.6.0 손맛 한 방: and the leader's own lines still waiting or showing ('가시 비가 내려요!', '마지막 힘으로 달려요!') go with it, once no other leader
       // of its kind is left on the field (notices.js leaderLines); a line said once a run that goes unseen may be said again.
+      // 3.6.0 손맛 한 방 review: a fall the thrown log made comes with the landing (land, which refreshes the HUD at once, so the beat shows with
+      // the '퐁!'), and its row kept its place until then (boss-hud.js LEADER_HOLD).
       case 'kill':
         if(e.boss && !e.decoy) {
           bossHud.end(e.id,'down');
@@ -735,7 +738,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'rally':
         enqueue('응원 나팔이 울려요!',e.woke?'멈춘 초소 '+e.woke+'곳이 깨어났어요':'모든 초소가 '+Math.round(e.time)+'초 동안 빨리 쏴요','rally','toast',{duration:2200});
         pulse(rally);haptic(24);clock.force('hud');break;
-      case 'logRoll':pulse(ult);haptic(18);clock.force('hud');break;
+      // 3.6.0 손맛 한 방 review: the log is in the air until its landing (land): a leader it fells keeps its row until then (boss-hud.js hold).
+      case 'logRoll':if(e.from) bossHud.hold();pulse(ult);haptic(18);clock.force('hud');break;
       // Said once the field is back in view: a retried opening wave shows the chapter briefing first.
       case 'retryGift':supply=e.amount;break;
       case 'levelUp': {
@@ -778,11 +782,14 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // row keeps them (chips.sync). The milestones (25, 50, 75...) bring the forest's gift (sim/perks.js grantGift), a card pick with a keystone
       // among the cards, whose hand waits on the HUD's card button: the banner says so over the card.
       // 빠른 사냥: a leader felled while the gold notch on its bar still showed (e.quick) leaves two marks: its own notice (the first of a run says why
-      // and the mark rule, endless.js leaderMarkNotice) and its row's beat says "빠른 사냥!" (the kill event, just before, gave the row its beat).
+      // and the mark rule, endless.js leaderMarkNotice) and its row's beat says "빠른 사냥!" (bossHud.quick; the beat itself starts with its kill,
+      // just before, or, for a fall the thrown log made, at the landing, after this mark).
+      // 3.6.0 review: the first mark and the first quick fall of a run are its teaching lines (MARK_RULE_NOTICE: they wait until seen, ahead of the
+      // fever and the resist lines); a quick fall's title carries the count, so a second one while the first waits is not taken for it.
       case 'leaderMark': {
         const notice=live.mode==='endless' ? leaderMarkNotice(e,surprisesSaid) : null;
         if(notice) {
-          enqueue(notice[0],notice[1],'wanted','jackpot',MARK_NOTICE);haptic(30);clock.force('hud');
+          enqueue(notice[0],notice[1],'wanted','jackpot',notice[2]);haptic(30);clock.force('hud');
           if(e.quick) bossHud.quick(e.id);
         }
         break;
@@ -1106,5 +1113,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     starReels.sync(dt);slot.sync(dt);world.position();
   }
   syncSettings();
-  return {move:input.move,measure:world.measureKeep,update,handle,showTitle,updateTitle:screens.updateTitle,presentTitleNotice:screens.presentTitleNotice,hideTitle,setPaused,toast,storageFailed,setLogo:screens.setLogo};
+  // 3.6.0 손맛 한 방 review: the thrown log's landing (main.js onLand): what it held, then the boss HUD lets go of the leaders it kept for it.
+  function land(events) {
+    handle(events);
+    bossHud.land();clock.force('hud');
+  }
+  return {move:input.move,measure:world.measureKeep,update,handle,land,showTitle,updateTitle:screens.updateTitle,presentTitleNotice:screens.presentTitleNotice,hideTitle,setPaused,toast,storageFailed,setLogo:screens.setLogo};
 }

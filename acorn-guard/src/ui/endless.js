@@ -19,22 +19,27 @@ export const huntBonus=marks=>marks>0 ? marks*markShare() : 0;
 export function markNotice(marks,bonus=huntBonus(marks),first=false) {
   return first ? HUNT.firstMark(percent(markShare())) : HUNT.mark(marks,percent(Number.isFinite(bonus) ? bonus : huntBonus(marks)));
 }
-// 3.6.0 빠른 사냥: the notice of a quick fall's marks: [title, line] ("빠른 사냥! 표식 +2", "이제 모든 대장이 40% 더 아파해요"); the first of a run says why,
-// and the mark rule with it (HUNT.firstQuick: "금빛 눈금이 사라지기 전이라 두 개예요 · 표식마다 대장이 8%씩 더 아파해요").
+// 3.6.0 빠른 사냥: the notice of a quick fall's marks: [title, line] ("빠른 사냥! 표식 +2 · 모두 6개", "이제 모든 대장이 48% 더 아파해요"); the first of a
+// run says why, and the mark rule with it (HUNT.firstQuick: "빠른 사냥! 표식 +2", "금빛 눈금이 사라지기 전이라 두 개예요 · 표식마다 대장이 8%씩 더
+// 아파해요"). 3.6.0 review: the title of a later one carries the run's count (the strip never queues a title twice: HUNT.quick).
 export function quickNotice(add,marks,bonus=huntBonus(marks),first=false) {
   const gain=add>0 ? add|0 : ENDLESS_PAY.mark.quick;
-  return first ? HUNT.firstQuick(gain,percent(markShare())) : HUNT.quick(gain,percent(Number.isFinite(bonus) ? bonus : huntBonus(marks)));
+  return first ? HUNT.firstQuick(gain,percent(markShare())) : HUNT.quick(gain,percent(Number.isFinite(bonus) ? bonus : huntBonus(marks)),marks|0);
 }
-// The notice a leaderMark event brings (ui/index.js): [title, line], or null for an event with no marks. `said` is the run's set of things told once
-// (index.js surprisesSaid, cleared with the run): the first quick fall says why and the mark rule, and counts as the run's first mark too, so a
-// plain fall after it says the count, not the rule as if it were news; the first plain mark says the rule and leaves the quick one's why to come.
+// The notice a leaderMark event brings (ui/index.js): [title, line, how it is queued], or null for an event with no marks. `said` is the run's set of
+// things told once (index.js surprisesSaid, cleared with the run): the first quick fall says why and the mark rule, and counts as the run's first
+// mark too, so a plain fall after it says the count, not the rule as if it were news; the first plain mark says the rule and leaves the quick one's
+// why to come. 3.6.0 review: those two firsts are the hunt's teaching lines (MARK_RULE_NOTICE); the rest are MARK_NOTICE.
 export function leaderMarkNotice(e,said) {
   if(!(e?.marks>0)) return null;
   const first=key=>!said.has(key) && !!said.add(key);
-  if(!e.quick) return markNotice(e.marks,e.bonus,first('leaderMark'));
+  if(!e.quick) {
+    const rule=first('leaderMark');
+    return [...markNotice(e.marks,e.bonus,rule),rule ? MARK_RULE_NOTICE : MARK_NOTICE];
+  }
   const why=first('quickMark');
   if(why) said.add('leaderMark');
-  return quickNotice(e.add,e.marks,e.bonus,why);
+  return [...quickNotice(e.add,e.marks,e.bonus,why),why ? MARK_RULE_NOTICE : MARK_NOTICE];
 }
 // The chip beside the buff chips while marks are held: the count in its small type ("×3"), the bonus as its value ("+24%"), and the tooltip a tap says.
 // Short on purpose: a phone's streak column is 106 px wide (120 px on a short landscape screen) and a chip never wraps, so "×15 +120%" still fits it.
@@ -86,6 +91,11 @@ export function makeRecordWatch() {
 // How each is queued (ui/notices.js): the record and the milestone outrank the strip's everyday lines and may wait out a busy moment, as the forest's
 // notices do (ui/index.js FOREST_NOTICE); the milestone comes with its card pick, so it shows over the card. A mark comes as the leader falls, among
 // the kill's own lines and the fever: a jackpot's rank, a moment's wait.
+// 3.6.0 review: the run's first mark and first quick fall are the hunt's only telling of its rule (why two, 8% a mark), and they were told once when
+// queued: behind the fever the same fall starts (5), a burial line (7), the guest rules (5) and the resist lines that wait for ever (4, queued
+// earlier) one expired unseen in 8 s and never came back. Like a guest's rule (notices.js GUEST_RULE_NOTICE) they outrank the crowd and wait until
+// they are seen, a little longer on the strip for their longer line.
 export const RECORD_NOTICE=Object.freeze({overModal:true,priority:5,duration:3200,ttl:12000});
 export const MILESTONE_NOTICE=Object.freeze({overModal:true,priority:5,duration:3600,ttl:12000});
 export const MARK_NOTICE=Object.freeze({priority:4,duration:2600,ttl:8000});
+export const MARK_RULE_NOTICE=Object.freeze({priority:5,duration:3600,ttl:Infinity});

@@ -3774,7 +3774,8 @@ test('3.7.0 the forecast chip: the calendar to the first zone, then the zone two
   assert.equal(next,24);
   const chip=forestChip(s.wave.forestNext,forestPending(s,k24),next);
   assert.equal(chip.text,'숲 변화 · 1웨이브 뒤 · 솔숲');
-  assert.equal(chip.detail,'1웨이브 뒤 솔숲에 들어가요 · 솔숲 길이 열려요');
+  assert.equal(chip.detail,'1웨이브 뒤 솔숲 · 솔숲 길이 열려요');
+  assert.ok(Array.from(chip.detail).length<=22,'the road\'s news is within the hint line\'s cut (wave-hints.js)');
   assert.equal(chip.zone,'pine');
   // Waves 1-22: the calendar, which leaves the hint line alone; 23 and 24: the zone; 25: 곧 while the change waits, then nothing.
   assert.deepEqual(forestChip(null,false,20),{text:'다음 숲까지 5웨이브',detail:'다음 숲까지 5웨이브',quiet:true});

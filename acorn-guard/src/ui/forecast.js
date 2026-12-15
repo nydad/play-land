@@ -41,13 +41,13 @@ export function forestDetail(ahead) {
 // changed the chip goes and the rows' tags say what changed.
 // 3.7.0 숲의 한 해: `k` is the endless wave the forecast is for (null off the endless forest). Two waves and one wave before a built zone (data/
 // forest-year.js) the chip names it ("숲 변화 · 2웨이브 뒤 · 솔숲", "곧" while its wave's change waits) and its detail leads with it ("2웨이브 뒤 솔숲에
-// 들어가요", then the burrows' news of the same wave); before the first zone (k1-22) it is the calendar ("다음 숲까지 5웨이브"), `quiet`: it
-// leaves the hint line alone for those 22 waves.
+// 들어가요"; with the burrows' news of the same wave, "1웨이브 뒤 솔숲 · 솔숲 길이 열려요", so the news is within the hint line's 22 characters);
+// before the first zone (k1-22) it is the calendar ("다음 숲까지 5웨이브"), `quiet`: it leaves the hint line alone for those 22 waves.
 export function forestChip(ahead,pending,k=null) {
   const zone=k>0 ? builtStartAhead(k) : null;
   if(zone && (zone.in>0 || pending)) {
     const name=ZONE_TEXT[zone.id].name,when=zone.in>0 ? zone.in+'웨이브 뒤 ' : '곧 ',same=ahead?.in===zone.in;
-    return {text:YEAR_TEXT.forecast(zone.in,name),detail:when+name+'에 들어가요'+(same ? ' · '+forestDetail(ahead).slice(when.length) : ''),zone:zone.id};
+    return {text:YEAR_TEXT.forecast(zone.in,name),detail:when+name+(same ? ' · '+forestDetail(ahead).slice(when.length) : '에 들어가요'),zone:zone.id};
   }
   if(!ahead || (ahead.in===0 && !pending)) return k>0 && k<YEAR.from ? {text:YEAR_TEXT.calendar(YEAR.from-k),detail:YEAR_TEXT.calendar(YEAR.from-k),quiet:true} : null;
   return {text:'숲 변화 · '+(ahead.in>0 ? ahead.in+'웨이브 뒤' : '곧'),detail:forestDetail(ahead)};

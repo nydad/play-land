@@ -50,6 +50,12 @@
 //     has completed its target shape, every key at <key>: the top --focusA towers at ★key, the next --focusB at ★(key - --offB), the rest at
 //     ★(key - --offR); 30 is the owner-like shape, four ★30, three ★20, the rest ★5. What the wallet held pays first; the row of the loaded
 //     wave says how much was added (`topUp`). A larger key is a larger top-up.
+// 3.7.0 M1 (Track B, the wheel):
+//   --log=<types>                        print every event of these types as the run meets it, with its endless wave (`s1 k145 festival
+//     {"year":1}`); `omen` is no event: it prints the omen that rules each wave as it starts (sim/omen.js omenFx, '-' for none). The deep forest's
+//     check reads the winter omens and the 숲지기 festival from it: --log=omen,zoneEnter,festival,crateDrop.
+//   --baseline also checks the M1 pine line (M1-build.md gate 5): every seed rebuilds at least twice in k25-48 (the normal bot: --skill=normal),
+//     and the fire+cannon share of the damage over all seeds is at least 10 points higher in k25-48 than in k1-24.
 // A load is not a pause: loading a wave-start checkpoint replays that wave from its retry countdown on a cleared field (checkpoint.js restore,
 // as the game does when a player comes back), so a run that saved and loaded at wave N differs from one that never did from N on. The
 // harness keeps no plan of its own across a load: the good bot is made again on the loaded sim (its random draws seeded from the run's seed,
@@ -96,8 +102,9 @@ const outOf=(seed,many)=>many && arg.out && !arg.out.includes('{seed}') ? outFor
 async function load() {
   const from=p=>import(pathToFileURL(resolve(SRC,p)).href);
   const [{ createSim },{ createBot },K,{ ENEMIES, TRANSFORMS, tierOf, platedWeight },{ baseBounty, clearBonus },{ waveSpec, groupCount },
-    { enemyHp },{ padCommand },{ garrisons },{ ENDLESS_PAY:PAY },{ readSave, restore },{ MAX_MONEY }]=await Promise.all(['sim/index.js','sim/bot.js','data/constants.js',
-    'data/enemies.js','sim/economy.js','sim/waves.js','sim/enemies.js','sim/towers.js','data/garrisons.js','data/endless-pay.js','sim/checkpoint.js','sim/world.js'].map(from));
+    { enemyHp },{ padCommand },{ garrisons },{ ENDLESS_PAY:PAY },{ readSave, restore },{ MAX_MONEY },{ omenFx }]=await Promise.all(['sim/index.js','sim/bot.js','data/constants.js',
+    'data/enemies.js','sim/economy.js','sim/waves.js','sim/enemies.js','sim/towers.js','data/garrisons.js','data/endless-pay.js','sim/checkpoint.js','sim/world.js',
+    'sim/omen.js'].map(from));
   // Per endless wave k: heads, total health and the bounty if every animal is killed once (no luck, no wave modifier), from the sim's own
   // wave table, group counts, health and bounty.
   function potential(c,k) {
@@ -137,14 +144,15 @@ async function load() {
     }
     return {sim,c};
   }
-  return {createBot,K,PAY,padCommand,garrisons,potential,endlessSim,MAX_MONEY};
+  return {createBot,K,PAY,padCommand,garrisons,potential,endlessSim,MAX_MONEY,omenFx};
 }
 
 // The checkpoint --from names for a seed (`{seed}` in the path takes it).
 const fromFor=seed=>arg.from ? resolve(arg.from.replaceAll('{seed}',seed)) : null;
 
 async function play(seed) {
-  const {createBot,K,PAY,padCommand,garrisons,potential,endlessSim,MAX_MONEY}=await load();
+  const {createBot,K,PAY,padCommand,garrisons,potential,endlessSim,MAX_MONEY,omenFx}=await load();
+  const logTypes=new Set(arg.log && arg.log!=='1' ? arg.log.split(',') : []);
   const OFFSET=K.ENDLESS.offset, dt=Number(arg.dt ?? 0.1), keepBarn=arg.keepBarn!=='0', spendMode=arg.spend ?? 'greedy', calls=arg.calls==='1', openCards=arg.openCards==='1';
   const skill=arg.skill ?? 'good';
   if (!['good','normal','lazy'].includes(skill)) throw Error('--skill takes good, normal or lazy');
@@ -349,9 +357,13 @@ async function play(seed) {
       if (s.t>lastT) { playT+=s.t-lastT; if (s.fever.t>0) feverT+=s.t-lastT; }
       lastT=s.t;
       events: for (const e of sim.drainEvents()) {
+        // The wave the board stands at (a wave's start emits zoneEnter and festival before its own waveStart).
+        if (logTypes.has(e.type) && e.type!=='waveStart') console.log(`s${seed} k${s.wave.latest-OFFSET} ${e.type} ${JSON.stringify({...e,type:undefined})}`);
         switch (e.type) {
           case 'waveStart': {
             flush(cur); cur=e.globalIndex-OFFSET;
+            if (logTypes.has('waveStart')) console.log(`s${seed} k${cur} waveStart`);
+            if (logTypes.has('omen')) console.log(`s${seed} k${cur} omen ${omenFx(c,e.globalIndex)?.id ?? '-'}`);
             // 3.4.2 --stopAfter=N: end the run N waves after the virtual barn fell (the sweep only needs where it fell).
             const end=cur>maxWave || (arg.stopAfter!==undefined && vEnd!==null && cur>vEnd+Number(arg.stopAfter));
             // --saveAt: the rest of this tick's events belong to the run left behind; the loaded run replays the wave.
@@ -506,7 +518,7 @@ function summary(files) {
 // 3.7.0 M0, the endless band (docs/SEQUEL.md §8): the fall of each seed's virtual barn within [base-3, base+12], the quick share of k49-120
 // over every seed at D's 42% ±5, and no more than 1.1 times the baseline's crates; per seed the first leak after k30 no earlier than base-3
 // (docs/SEQUEL.md §8). A seed whose run is not whole misses.
-const FALL_BAND=[-3,12], QUICK_BAND={target:42,tol:5}, CRATE_MUL=1.1, LEAK_BAND=-3;
+const FALL_BAND=[-3,12], QUICK_BAND={target:42,tol:5}, CRATE_MUL=1.1, LEAK_BAND=-3, PINE_LINE={rebuilds:2,lift:10};
 // The settings a baseline and the run compared with it must share.
 const SAME=['waves','spend','openCards','calls','keepBarn','dt','focusA','focusB','offB','offR','skill'];
 const argsOf=list=>Object.fromEntries(list.map(a=>{ const [k,...v]=a.replace(/^--/,'').split('='); return [k,v.length ? v.join('=') : '1']; }));
@@ -612,7 +624,7 @@ function compareBaseline(file,seeds) {
   const fever=seeds.every(s=>s.fever) ? seeds.reduce((a,s)=>[a[0]+s.fever[0],a[1]+s.fever[1]],[0,0]) : null;
   console.log(`  leader s: the longest leader life while the virtual barn stood, baseline/run (the line: ${LEADER_MAX} s at most, in the 3.7.0 checks above); `+
     `fever %: the share of the run's time with fever on, baseline/run; all seeds ${base.fever?.share ?? '-'}/${feverPct(fever) ?? '-'}%`);
-  // The zone columns, baseline then run (no band yet: the M1 zone lines are Track B's).
+  // The zone columns, baseline then run, and the M1 pine line under them.
   if (base.zones) {
     const zones=zoneColumns(seeds), pair=(a,b)=>`${a ?? '-'}/${b ?? '-'}`;
     console.log('  zones, baseline/run: rebuilds, crates, fire+cannon share in the window (out of it), top families in the window');
@@ -622,6 +634,18 @@ function compareBaseline(file,seeds) {
       console.log(`    ${`k${b.from}-${b.to}`.padEnd(9)} ${(b.zone ?? '-').padEnd(8)} rebuilds ${pair(b.rebuilds.all,r?.rebuilds.all)}  crates ${pair(b.crates.all,r?.crates.all)}  `+
         `fire+cannon ${pair(fc(b.damageIn),fc(r?.damageIn))}% (${pair(fc(b.damageOut),fc(r?.damageOut))}%)  ${top}`);
     }
+  }
+  // 3.7.0 M1 the pine line (M1-build.md gate 5): the zone makes the board change (rebuilds) and leans on fire (resin doubles its burn).
+  {
+    const zones=zoneColumns(seeds), fc=d=>d ? (d.fire ?? 0)+(d.cannon ?? 0) : null;
+    const pine=zones.find(z=>z.zone==='pine' && z.year===1), open=zones.find(z=>z.zone===null);
+    const thin=seeds.filter(({seed})=>!((pine?.rebuilds[seed] ?? 0)>=PINE_LINE.rebuilds)).map(s=>s.seed);
+    const lift=pine && open ? fc(pine.damageIn)-fc(open.damageIn) : null, liftOk=lift!==null && lift>=PINE_LINE.lift;
+    if (thin.length) misses.push(`pine rebuilds under ${PINE_LINE.rebuilds} on seed${thin.length===1 ? '' : 's'} ${thin.join(', ')}`);
+    if (!liftOk) misses.push(`pine fire+cannon lift ${lift===null ? 'n/a' : lift.toFixed(1)} under ${PINE_LINE.lift} points`);
+    console.log(`  pine k25-48 (skill ${arg.skill ?? 'good'}): rebuilds per seed ${seeds.map(({seed})=>`s${seed} ${pine?.rebuilds[seed] ?? 0}`).join(', ')} `+
+      `(at least ${PINE_LINE.rebuilds}) ${thin.length ? 'MISS' : 'ok'}; fire+cannon ${fc(open?.damageIn)?.toFixed(1) ?? '-'}% k1-24 → ${fc(pine?.damageIn)?.toFixed(1) ?? '-'}% `+
+      `(at least +${PINE_LINE.lift}) ${liftOk ? 'ok' : 'MISS'}`);
   }
   console.log(misses.length ? `baseline: ${misses.length} miss${misses.length===1 ? '' : 'es'}: ${misses.join('; ')}` : 'baseline: every line within its band');
   if (misses.length) process.exitCode=1;

@@ -13,6 +13,11 @@ const compact = process.argv.includes('--compact-map');
 // 3.4.0 --endless[=scenes] [--size=WxH,...] [--out=dir]: the growing endless forest at its acceptance moments (k1, the hold at the end of 24, the 솔숲 opening
 // at 25 and its countdown, the moves at 31 and 55, the 꽃밭 opening at 49, the eight roads at 97), at 360x780 and 1280x720. It runs anywhere
 // (no resource monitor, no GPU slot): a Vite dev server in this process, Chromium from Playwright or AG_CHROMIUM.
+// 3.7.0 숲의 한 해 scenes: zone25 (the 솔숲 band and its 송진 chip), winter (k126 from the k130 fixture: 겨울숲's omen chip and the next one),
+// festival (k145: the 숲지기 crate and the barn's sign). --save=<file>[@k] adds a scene 'save' from any saved endless run (a fixture, a --saveAt
+// checkpoint of tools/endless-econ.mjs, a save the game wrote), moved to the start of endless wave k when given, in its countdown. The calendar
+// chip at k20: `node tools/endless-econ.mjs --seed=1 --waves=20 --saveAt=20 --saveDir=<dir>`, then --endless=save --save=<dir>/s1-k20.json (no
+// fixture stands before k24, and a later board does not load moved back before its own forest).
 const endless = process.argv.find(a => a === '--endless' || a.startsWith('--endless='));
 if (endless) {
   const sizes = process.argv.find(a => a.startsWith('--size='))?.slice(7).split(',').map(size => size.split('x').map(Number));
@@ -655,24 +660,36 @@ async function endlessShots(only, out, sizes = [[360, 780], [1280, 720]]) {
   const fixture = async name => JSON.parse(await readFile(join(root, 'tests', '_fixtures', 'endless-330-' + name + '.json'), 'utf8'));
   const { ENDLESS, DT } = await import('../src/data/constants.js');
   const OFF = ENDLESS.offset;
+  // 3.7.0: from any wave-start save (the clock moves a minute a wave from the save's own wave, which is k37's 3.4.0 rule for that fixture).
   const movedTo = (save, k) => {
-    const next = structuredClone(save), cp = next.checkpoints.wave;
+    const next = structuredClone(save), cp = next.checkpoints.wave, from = cp.wave.next - OFF;
     Object.assign(cp.wave, { latest: OFF + k - 1, latestIndex: k - 2, next: OFF + k });
     cp.waveStart = { called: false, bonus: 0 }; cp.skippedCountdown = 0;
     cp.endless = { current: k - 1, wave: k - 1 }; next.run.endlessBest = Math.max(next.run.endlessBest, k - 1);
-    cp.tick += (k - 37) * 3600; cp.t = cp.tick * DT;
+    cp.tick += (k - from) * 3600; cp.t = cp.tick * DT;
     return next;
   };
   const k37 = await fixture('k37-start');
+  const k130 = JSON.parse(await readFile(join(root, 'tests', '_fixtures', 'endless-360-k130.json'), 'utf8'));
+  const saveArg = process.argv.find(a => a.startsWith('--save='))?.slice(7);
+  const [savePath, saveK] = saveArg ? saveArg.split('@') : [];
+  const own = savePath ? JSON.parse(await readFile(savePath, 'utf8')) : null;
   const scenes = [
     { name: 'k1', save: await fixture('k1-build'), shots: [['k1', 2.5]] },
-    // [name, seconds after the event (the change itself plays once the card pick is done), a place for the camera to look at first]
+    // [name, seconds after the event (the change itself plays once the card pick is done), a place for the camera to look at first, 3.7.0: words
+    // the notice strip must show, in place of the seconds (it runs on the page's own timers, not this frame clock, so a band is waited for)]
     { name: 'k24', save: await fixture('k24-countdown'), until: 'forestHold', shots: [['k24-hold', 1.2]],
       then: { until: 'forestShift', shots: [['k25-shift', 0.7], ['k25-shift-late', 1.6], ['k25-countdown', 5, [7, -37]]] }, overview: 'k25-overview' },
     { name: 'k31', save: movedTo(k37, 30), until: 'forestShift', shots: [['k31-move', 0.5], ['k31-after', 4.5, [-17, -21]]] },
     { name: 'k49', save: movedTo(k37, 48), until: 'forestShift', shots: [['k49-open', 0.8], ['k49-after', 4.5, [-7, 18]]], overview: 'k49-overview' },
     { name: 'k55', save: movedTo(k37, 54), until: 'forestShift', shots: [['k55-move', 0.6], ['k55-north', 6, [-15, -22]], ['k55-south', 10, [10, 10]]] },
     { name: 'k97', save: movedTo(k37, 97), shots: [['k97', 2.5], ['k97-southeast', 6, [17, 18]]], overview: 'k97-overview' },
+    { name: 'zone25', save: await fixture('k24-countdown'), until: 'zoneEnter', shots: [['k25-band', 0, null, '솔숲에 들어왔어요'], ['k25-resin-chip', 3]] },
+    { name: 'winter', save: movedTo(k130, 126), shots: [['k126-omens', 2.5]], then: { until: 'waveStart', shots: [['k126-wave', 3]] } },
+    { name: 'festival', save: movedTo(k130, 145), until: 'festival',
+      shots: [['k145-festival', 0, null, '잔치'], ['k145-crate', 3.5, [-1, 5]], ['k145-sign', 8, [0, 2]]] },
+    // A saved wave start loads in its countdown: the forecast and its chips.
+    ...own ? [{ name: 'save', save: saveK ? movedTo(own, Number(saveK)) : own, shots: [['save-k' + (saveK ?? own.checkpoints.wave.wave.next - OFF), 1.5]] }] : [],
   ].filter(scene => !only || only.includes(scene.name));
   await mkdir(out, { recursive: true });
   // --game=dir shoots another checkout (an exported 3.3.0, say) with this tool; the saves are 3.3.0 ones either way.
@@ -749,8 +766,10 @@ async function endlessShots(only, out, sizes = [[360, 780], [1280, 720]]) {
       const play = async step => {
         if (step.until) await until(step.until);
         let clock = 0;
-        for (const [name, at, look] of step.shots) {
-          if (look) {
+        for (const [name, at, look, words] of step.shots) {
+          // A strip's words are waited for at once: a frame of a big board takes long enough in software GL for a 3.6 s notice to pass in a few.
+          if (words) await page.waitForFunction(w => document.querySelector('.ag-notice-slot')?.textContent.includes(w), words, { timeout: 120000, polling: 20 });
+          else if (look) {
             await after(at - clock - 1.5);
             await page.evaluate(([x, z]) => window.acornDock.view.look(x, z, 3), look);
             await after(1.5);

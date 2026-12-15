@@ -51,6 +51,8 @@ function boot() {
     onCommand(command) { if (sim && (!paused || command.type === 'adminMoney') && !onTitle && !entering) return sim.cmd(command); },
     onMenu: menu,
     onCrateResult: result => { if (!paused && !onTitle) audio.ui('reward-' + result); },
+    // 3.6.0 review: the field's burst for a big crate or a 777 waits for the slot's reels (view.slotLanded).
+    onSlotLand: tier => { if (!paused && !onTitle) view?.slotLanded(tier); },
     onOverview(on) { view?.setOverview(on);redraw=true; },
     onRecommend(id) { view?.setRecommend(id); },
     onBuildPreview(plotId,range,...ward) { view?.setBuildPreview(plotId,range,...ward); },

@@ -216,7 +216,9 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
       magnetR:HERO.magnet,revealR:HERO.reveal,auraR:HERO.auraR,padPlotId:null,padDwell:0,armT:0,swapTowerId:undefined,soldHere:undefined,
       stage:0,honeyCd:0,honeyCdMax:HONEY.cooldown,rallyT:0,rallyCd:0,rallyCdMax:RALLY.cooldown,logCd:0,logPreview:null},
     // traps (v2.1): the leaf traps on the road. Never saved: every wave start lays full stocks again.
-    fever:{gauge:0,t:0},buffs:noBuffs(),bosses:[],enemies:[],towers:[],projectiles:[],coins:[],crates:[],pools:[],logs:[],traps:[],
+    // slotPity (3.6.0 진짜 보급 슬롯, sim/luck.js rollSlot): undefined until the first crate opened under the new slot table (so a run without one
+    // serializes as before: tests/sim.test.mjs replay hash); saved in the checkpoints.
+    fever:{gauge:0,t:0},buffs:noBuffs(),slotPity:undefined,bosses:[],enemies:[],towers:[],projectiles:[],coins:[],crates:[],pools:[],logs:[],traps:[],
     plots:map.plots.map(p=>({id:p.id,chapter:p.chapter,x:p.x,z:p.z,padX:p.pad[0],padZ:p.pad[1],towerId:null,paid:0,payCarry:0,open:false,selectedFamily:undefined,
       ...(p.high && {high:true})})),
     perks:{owned:[],offer:null,pending:0,rerolls:PERK_RULE.rerolls},unlocked:[],openPaths:[],

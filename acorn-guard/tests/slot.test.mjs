@@ -4,10 +4,10 @@ import { createSim } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { CARRIED_BUFFS, practiceSim } from '../src/game/practice.js';
 import { practiceBuffs } from '../src/data/practice-kills.js';
-import { CRATE, DT, LUCK, PAD, SKILL_CHAPTER, SLOT, STAR } from '../src/data/constants.js';
+import { CRATE, DT, ENDLESS, LUCK, PAD, SKILL_CHAPTER, SLOT, STAR } from '../src/data/constants.js';
 import { TOWER_ORDER, TOWERS, levelCost } from '../src/data/towers.js';
 import { forest } from '../src/sim/_fixtures/forest.js';
-import { addBuff, buffRoom, noBuffs, rollSlot, slotSymbols } from '../src/sim/luck.js';
+import { addBuff, buffRoom, noBuffs, rollSlot, slotRule, slotSymbols } from '../src/sim/luck.js';
 import { crateInterval, cratePurse, crateMaxPurse } from '../src/sim/economy.js';
 import { random } from '../src/sim/world.js';
 import { jackpotFundsPurchase, upgradeDiscount } from '../src/view/reward-cues.js';
@@ -29,12 +29,17 @@ function field() {
   Object.assign(data.TUNING, { chapterHpMul: [1], bossHpMul: [1], speedMul: [0], xpBase: 1e8 });
   return data;
 }
-function game({ stations = [], owned = [], seed = 11, buffs = null, mutate = null, stage = 1, skip = true, data = field() } = {}) {
+// The quiet board with `stage` stages (each a copy of the first), so a sim can stand in a later stage.
+function staged(stage, data = field()) {
   for (let id = 2; id <= stage; id++) {
     data.CHAPTERS.push({ ...data.CHAPTERS[0], id, unlock: [], newPaths: [], newEnemies: [] });
     data.WAVES.push(data.WAVES[0]);
   }
   for (const key of ['chapterHpMul', 'bossHpMul', 'speedMul', 'countMul', 'coinMul']) data.TUNING[key] = Array(8).fill(data.TUNING[key][0]);
+  return data;
+}
+function game({ stations = [], owned = [], seed = 11, buffs = null, mutate = null, stage = 1, skip = true, data: given = field() } = {}) {
+  const data = staged(stage, given);
   const save = createSim({ data, seed }).save(), cp = save.checkpoints.wave;
   if (stage > 1) {
     const latest = data.WAVES.slice(0, stage - 1).flat().length;
@@ -105,32 +110,155 @@ test('crates come about twice as rarely, the first one sooner, and lie longer', 
   assert.ok(sim.drainEvents().some(e => e.type === 'crateExpire'));
 });
 
-test('the slot draws a tier (70/25/5) then a symbol by weight; capped buffs and the early barrage leave the table', () => {
-  const total = SLOT.tiers.reduce((n, t) => n + t.weight, 0);
-  assert.equal(total, 100);
-  assert.deepEqual(SLOT.tiers.map(t => [t.id, t.weight, t.mul]), [['normal', 70, 1], ['big', 25, 2], ['jackpot', 5, 1]]);
-  const stage = (chapter, buffs = noBuffs()) => ({ rng: 1, s: { chapter, buffs } });
+// A bare context for rollSlot: a story stage (or an endless wave k), its buffs and the slot pity (3.6.0: s.slotPity, saved with the checkpoints).
+const bare = (chapter, { rng = 1, buffs = noBuffs(), mode = 'story', k = 0, jackpots, slotPity } = {}) =>
+  ({ rng, s: { mode, chapter, buffs, slotPity, run: {}, wave: { latest: ENDLESS.offset + k } }, ...(jackpots !== undefined && { data: { jackpots } }) });
+// The tier shares of `samples` rolls, each on its own stream (as different runs have); the pity of the shared run record forces at most one.
+function shares(c, samples) {
+  const tiers = { normal: 0, big: 0, jackpot: 0 };
+  for (let i = 0; i < samples; i++) { c.rng = i * 7919 + 13; tiers[rollSlot(c).tier]++; }
+  return Object.fromEntries(Object.entries(tiers).map(([k, n]) => [k, n / samples]));
+}
+const legacy = { normal: 0.70, big: 0.25, jackpot: 0.05 };
+
+test('the slot draws a tier then a symbol by weight: 65/25/10 from stage 3 and endless wave 25, 3.6.0\'s 70/25/5 before and on a jackpot-free board', () => {
+  // 3.6.0 진짜 보급 슬롯: 777 twice as often from the barrage's stage (stage-check: a new table from stage 1 moved stage 2 out of its window).
+  assert.deepEqual(SLOT.tiers.map(t => [t.id, t.weight, t.mul]), [['normal', 65, 1], ['big', 25, 2], ['jackpot', 10, 1]]);
+  assert.deepEqual(SLOT.legacyTiers.map(t => [t.id, t.weight, t.mul]), [['normal', 70, 1], ['big', 25, 2], ['jackpot', 5, 1]]);
+  for (const table of [SLOT.tiers, SLOT.legacyTiers]) assert.equal(table.reduce((n, t) => n + t.weight, 0), 100);
+  assert.deepEqual([SLOT.storyFrom, SLOT.endlessFrom, SLOT.firstJackpotBy, SLOT.cappedPurse], [3, 25, 3, 0.5]);
+  assert.equal(SLOT.storyFrom, SKILL_CHAPTER.ult);
+  // Where the rule is on.
+  assert.deepEqual([1, 2, 3, 20].map(chapter => slotRule(bare(chapter))), [false, false, true, true]);
+  assert.deepEqual([1, 24, 25, 200].map(k => slotRule(bare(8, { mode: 'endless', k }))), [false, false, true, true]);
+  assert.equal(slotRule(bare(12, { jackpots: false })), false);
+  assert.equal(slotRule(bare(12, { jackpots: true })), true);
+  // 50k rolls under the rule; 3.6.0's table at stage 2, at endless wave 24 and on a jackpot-free board.
+  const under = shares(bare(3), 50000);
+  near(under.normal, 0.65, 0.01); near(under.big, 0.25, 0.01); near(under.jackpot, 0.10, 0.006);
+  near(shares(bare(8, { mode: 'endless', k: 25 }), 50000).jackpot, 0.10, 0.006);
+  for (const c of [bare(2), bare(8, { mode: 'endless', k: 24 }), bare(5, { jackpots: false })]) {
+    const got = shares(c, 50000);
+    for (const k of Object.keys(legacy)) near(got[k], legacy[k], k === 'jackpot' ? 0.006 : 0.01);
+    assert.equal(c.s.slotPity, undefined, 'no pity outside the rule');
+  }
+  const stage = (chapter, buffs = noBuffs()) => bare(chapter, { buffs });
   assert.deepEqual(slotSymbols(stage(1)), ['acorns', 'dmg', 'rate', 'range', 'cheap', 'fever']);
   assert.deepEqual(slotSymbols(stage(SKILL_CHAPTER.ult)), [...SLOT.symbols]);
   // A full buff leaves the reel so no crate is ever dead; the rest keep their weights.
   const full = { ...noBuffs(), dmg: SLOT.cap.dmg, cheap: SLOT.cap.cheap };
   assert.deepEqual(slotSymbols(stage(SKILL_CHAPTER.ult, full)), ['acorns', 'rate', 'range', 'fever', 'ult']);
-  const c = stage(SKILL_CHAPTER.ult), tiers = { normal: 0, big: 0, jackpot: 0 }, symbols = Object.fromEntries(SLOT.symbols.map(k => [k, 0]));
+  const c = stage(SKILL_CHAPTER.ult), symbols = Object.fromEntries(SLOT.symbols.map(k => [k, 0]));
   const samples = 60000;
+  let drawn = 0;
   for (let i = 0; i < samples; i++) {
-    c.rng = i * 7919 + 13; // different streams, as different runs have
+    c.rng = i * 7919 + 13;
     const { tier, symbol, reel } = rollSlot(c);
-    tiers[tier]++;
-    if (tier !== 'jackpot') symbols[symbol]++; else assert.equal(symbol, 'jackpot');
+    if (tier !== 'jackpot') { symbols[symbol]++; drawn++; } else assert.equal(symbol, 'jackpot');
     assert.deepEqual(reel, [...SLOT.symbols, 'jackpot']);
   }
-  for (const t of SLOT.tiers) near(tiers[t.id] / samples, t.weight / 100, 0.01);
-  const weight = SLOT.symbols.reduce((n, k) => n + SLOT.weights[k], 0), drawn = samples - tiers.jackpot;
+  const weight = SLOT.symbols.reduce((n, k) => n + SLOT.weights[k], 0);
   for (const k of SLOT.symbols) near(symbols[k] / drawn, SLOT.weights[k] / weight, 0.01);
-  // Exactly two draws per roll, tier first (the jackpot's symbol draw is spent too).
-  const probe = { rng: 4242, s: { chapter: 1, buffs: noBuffs() } }, mirror = { rng: 4242 };
-  rollSlot(probe); random(mirror); random(mirror);
-  assert.equal(probe.rng, mirror.rng);
+  // Exactly two draws per roll, tier first (the jackpot's symbol draw is spent too): 3.6.0's table, the new one, and a crate the pity makes a 777.
+  for (const probe of [bare(1, { rng: 4242 }), bare(3, { rng: 4242 }), bare(3, { rng: 4242, slotPity: { jackpotIn: 1 } }), bare(8, { rng: 4242, mode: 'endless', k: 30 })]) {
+    const mirror = { rng: 4242 };
+    rollSlot(probe); random(mirror); random(mirror);
+    assert.equal(probe.rng, mirror.rng);
+  }
+});
+
+test('from stage 3 the run\'s first 777 comes by its third crate, once: the pity never forces a second', () => {
+  // What the table alone would say for this roll (the same first draw).
+  const natural = (c, table) => {
+    const mirror = { rng: c.rng };
+    let draw = random(mirror) * 100, tier = table.at(-1).id;
+    for (const t of table) if ((draw -= t.weight) < 0) { tier = t.id; break; }
+    return tier;
+  };
+  const firsts = [0, 0, 0, 0];
+  for (let seed = 1; seed <= 500; seed++) {
+    const c = bare(3, { rng: seed });
+    let first = 0, forced = 0;
+    for (let crate = 1; crate <= 12; crate++) {
+      const before = c.s.slotPity?.jackpotIn ?? SLOT.firstJackpotBy, plain = natural(c, SLOT.tiers), { tier } = rollSlot(c);
+      if (tier !== plain) { forced++; assert.equal(before, 1, 'only the crate that finds jackpotIn 1 is forced'); assert.equal(tier, 'jackpot'); }
+      if (tier === 'jackpot' && !first) first = crate;
+      if (first) assert.equal(c.s.slotPity.jackpotIn, 0);
+    }
+    assert.ok(first >= 1 && first <= SLOT.firstJackpotBy, 'seed ' + seed + ': first 777 at crate ' + first);
+    assert.ok(forced <= 1, 'seed ' + seed);
+    firsts[first]++;
+  }
+  // Most runs get theirs by the table; the pity only fills in the third crate.
+  assert.ok(firsts[3] > firsts[1] && firsts[1] > 30, JSON.stringify(firsts));
+  // In a real run: the pity is made at the first crate of stage 3 and the first 777 comes by the third.
+  let given = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const sim = game({ stage: 3, seed });
+    assert.equal(sim.state.slotPity, undefined);
+    const tiers = [];
+    for (let crate = 0; crate < 3; crate++) tiers.push(open(sim).find(e => e.type === 'crateRoll').tier);
+    assert.ok(tiers.includes('jackpot'), 'seed ' + seed + ': ' + tiers.join(','));
+    if (tiers.indexOf('jackpot') === 2) given++;
+    assert.deepEqual(sim.state.slotPity, { jackpotIn: 0 });
+  }
+  assert.ok(given > 0);
+  // Stages 1-2 keep 3.6.0's slot: no pity is made, however many crates open.
+  const early = game({ stage: 2, seed: 5 });
+  for (let crate = 0; crate < 6; crate++) open(early);
+  assert.equal(early.state.slotPity, undefined);
+});
+
+// 3.6.0 review: the pity lived in the run record, so a lost wave took back a 777 (its buffs, fever and rain went back to the checkpoint) but left the
+// pity spent, and a quit-and-continue (crates write no save) brought it back: the two ways to resume disagreed. It now rides the checkpoints with the
+// buffs it paid for: taken back with them, kept with them (a Lv5 spin settles the board), and a retry and a reload restore the same.
+test('the slot pity goes back with a lost wave together with the 777 it gave, stays spent once a checkpoint keeps that 777, and a retry and a reload agree', () => {
+  const lose = sim => { sim.state.barn.hp = 0; for (let i = 0; i < 600 && sim.state.phase !== 'lost'; i++) sim.step(DT); assert.equal(sim.state.phase, 'lost'); };
+  const firstJackpot = sim => {
+    const tiers = [];
+    while (!tiers.includes('jackpot')) tiers.push(open(sim).find(e => e.type === 'crateRoll').tier);
+    assert.ok(tiers.length <= SLOT.firstJackpotBy, tiers.join(','));
+    return tiers.length;
+  };
+  let forcedAgain = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const sim = game({ stage: 3, seed, stations: [['sling', 4, 'A']] }), s = sim.state;
+    // Crates write no save (game/save.js persists on a checkpoint): app storage holds the run as its last checkpoint left it.
+    const stored = JSON.stringify(sim.save());
+    assert.equal(s.slotPity, undefined);
+    assert.equal(sim.checkpoints.wave.slotPity, undefined);
+    firstJackpot(sim);
+    assert.deepEqual(s.slotPity, { jackpotIn: 0 });
+    assert.ok(s.buffs.dmg > 0 && s.fever.t > 0);
+    // The barn falls before a checkpoint keeps the 777: the retry takes it back, and the pity with it.
+    lose(sim);
+    ok(sim, { type: 'retry', from: 'wave' });
+    assert.equal(s.slotPity, undefined, 'seed ' + seed);
+    assert.deepEqual(s.buffs, noBuffs());
+    const reloaded = createSim({ data: staged(3), save: JSON.parse(stored), manualUpgrade: true });
+    assert.deepEqual(reloaded.state.slotPity, s.slotPity, 'a reload of the stored save carries the same pity');
+    assert.deepEqual(reloaded.state.buffs, s.buffs);
+    // The promise holds again (the retry rolls new dice): the run's first 777 still comes by its third crate.
+    if (firstJackpot(sim) === SLOT.firstJackpotBy) forcedAgain++;
+    assert.deepEqual(s.slotPity, { jackpotIn: 0 });
+    // A Lv5 spin settles the board: both retry points keep the 777's buffs and its spent pity, so a later retry and a reload both keep them.
+    const p = s.plots[0]; Object.assign(s.hero, { x: p.padX, z: p.padZ }); ticks(sim, ticksFor(PAD.dwell));
+    ok(sim, { type: 'upgrade', plotId: p.id });
+    for (const cp of [sim.checkpoints.wave, sim.checkpoints.chapter]) {
+      assert.deepEqual(cp.slotPity, { jackpotIn: 0 });
+      assert.deepEqual(cp.buffs, s.buffs);
+    }
+    const kept = { ...s.buffs }, settled = JSON.stringify(sim.save());
+    lose(sim);
+    ok(sim, { type: 'retry', from: 'wave' });
+    assert.deepEqual(s.slotPity, { jackpotIn: 0 });
+    assert.deepEqual(s.buffs, kept);
+    assert.deepEqual(createSim({ data: staged(3), save: JSON.parse(settled), manualUpgrade: true }).state.slotPity, { jackpotIn: 0 });
+    // Spent for good: no crate is forced any more (each one now draws as the table says).
+    for (let crate = 0; crate < 6; crate++) open(sim);
+    assert.deepEqual(s.slotPity, { jackpotIn: 0 });
+  }
+  assert.ok(forcedAgain > 0, 'some retried runs only got their 777 from the pity');
 });
 
 test('every symbol pays at its tier: acorns pour, buffs raise all towers, fever and the barrage fire', () => {
@@ -185,6 +313,41 @@ test('a jackpot pays every buff once, a fever and a big acorn rain; a full buff 
   const capped = opening({ tier: 'jackpot' }, { stage: 3, buffs: { dmg: SLOT.cap.dmg } });
   assert.deepEqual(capped.roll.prizes.map(p => p.kind), ['rate', 'range', 'cheap', 'fever', 'acorns']);
   assert.equal(capped.sim.state.buffs.dmg, SLOT.cap.dmg);
+});
+
+test('from stage 3 a 777 never dries up: each buff already at its cap turns into half a purse more acorns (2 to 4 purses)', () => {
+  const capped = { dmg: SLOT.cap.dmg, rate: SLOT.cap.rate, range: SLOT.cap.range };
+  const { sim, events, roll } = opening({ tier: 'jackpot' }, { stage: 3, buffs: capped });
+  const purse = cratePurse({ s: sim.state, data: staged(3) }, sim.state.wave.latest, 3);
+  const acorns = Math.round(purse * (SLOT.jackpotPurse + 3 * SLOT.cappedPurse));
+  assert.deepEqual(roll.prizes, [{ kind: 'cheap', amount: SLOT.size.cheap }, { kind: 'fever', amount: SLOT.feverTime }, { kind: 'acorns', amount: acorns }]);
+  assert.equal(roll.capped, 3);
+  assert.deepEqual(events.find(e => e.type === 'crateOpen'), { type: 'crateOpen', id: roll.id, reward: 'jackpot', tier: 'jackpot', amount: acorns });
+  assert.deepEqual(sim.state.buffs, { ...capped, cheap: SLOT.size.cheap });
+  // It falls as the jackpot's rain, every acorn of it.
+  let total = coinTotal(events);
+  for (let i = 0; i < ticksFor(CRATE.rainTime) + 2; i++) { ticks(sim, 1); total += coinTotal(sim.drainEvents()); }
+  assert.equal(total, acorns);
+  // All four at their caps: four purses, and the biggest rain a crate can pour is what a save allows (crateMaxPurse).
+  const full = opening({ tier: 'jackpot' }, { stage: 3, buffs: { ...capped, cheap: SLOT.cap.cheap } });
+  const most = full.roll.prizes.at(-1).amount;
+  assert.equal(full.roll.capped, 4);
+  assert.deepEqual(full.roll.prizes.map(p => p.kind), ['fever', 'acorns']);
+  assert.equal(most, Math.round(purse * (SLOT.jackpotPurse + 4 * SLOT.cappedPurse)));
+  assert.equal(most, crateMaxPurse({ s: full.sim.state, data: staged(3) }, full.sim.state.wave.latest, 3));
+  assert.ok(most > purse * Math.max(CRATE.bigMul, SLOT.jackpotPurse));
+  // A retry point taken while that rain falls loads (a rain's bound in a checkpoint is crateMaxPurse); one acorn more is a bad save.
+  const raining = remaining => { const save = JSON.parse(JSON.stringify(full.sim.save())); save.checkpoints.wave.rain = { ticks: ticksFor(CRATE.rainTime), remaining }; return save; };
+  const at = full.sim.checkpoints.wave.wave.latest, bound = cratePurse({ s: full.sim.state, data: staged(3) }, at, 3) * 4;
+  assert.equal(bound, crateMaxPurse({ s: full.sim.state, data: staged(3) }, at, 3));
+  assert.deepEqual(createSim({ data: staged(3), save: raining(bound), manualUpgrade: true }).checkpoints.wave.rain, { ticks: ticksFor(CRATE.rainTime), remaining: bound });
+  assert.throws(() => createSim({ data: staged(3), save: raining(bound + 1), manualUpgrade: true }), /badSave/);
+  // Before stage 3 a capped 777 pays as in 3.6.0: two purses, and no `capped` on its event.
+  const early = opening({ tier: 'jackpot' }, { stage: 2, buffs: capped });
+  assert.equal(early.roll.prizes.at(-1).amount, cratePurse({ s: early.sim.state, data: staged(2) }, early.sim.state.wave.latest, 2) * SLOT.jackpotPurse);
+  assert.ok(!('capped' in early.roll));
+  // A jackpot with nothing capped says nothing of it either.
+  assert.ok(!('capped' in opening({ tier: 'jackpot' }, { stage: 3 }).roll));
 });
 
 test('a buff stops at its cap: the last crate pays only what fits, then the reel drops it', () => {
@@ -324,7 +487,9 @@ test('the acorn purse follows the wave number and the stage coin scale, with no 
   assert.equal(cratePurse(c, 1), Math.round(CRATE.purse * 1 * 0.85));
   assert.equal(cratePurse(c, 20, 2), Math.round(CRATE.purse * 20 * 0.48));
   assert.equal(cratePurse(c, 0), cratePurse(c, 1)); // never below wave 1
-  assert.equal(crateMaxPurse(c, 20, 2), cratePurse(c, 20, 2) * Math.max(CRATE.bigMul, SLOT.jackpotPurse));
+  // 3.6.0: the most is a 777 with all four buffs at their caps (two purses and half a purse for each).
+  assert.equal(crateMaxPurse(c, 20, 2), cratePurse(c, 20, 2) * (SLOT.jackpotPurse + 4 * SLOT.cappedPurse));
+  assert.equal(crateMaxPurse(c, 20, 2), cratePurse(c, 20, 2) * 4);
   // Twenty stages: the formula has no per-stage table, so a stage past the table keeps the last coin scale.
   assert.equal(cratePurse(c, 100, 20), Math.round(CRATE.purse * 100 * 0.42));
 });
@@ -368,4 +533,15 @@ test('the jackpot cue knows the slot discount: a pouch that only pays for a 20% 
   assert.equal(jackpotFundsPurchase(state(1), amount), true);
   near(upgradeDiscount(state(2)), 1 - SLOT.cheapOff);
   near(upgradeDiscount(state(0)), 1);
+});
+
+// 3.6.0 review: the HUD tells a crate's fever after the whole event batch (ui/index.js handle: feverSeen), because the sim reports the fever
+// before the crateRoll that the slot holds; the audio looks for that crateRoll in the same batch (audio/index.js slotFever).
+test('a 777\'s fever event comes in the same batch as its crateRoll, before it, so the HUD and the audio can hold it for the reels', () => {
+  const sim = game({ stage: 3, stations: [['sling', 4, 'A']] });
+  sim.state.slotPity = { jackpotIn: 1 };
+  const events = open(sim), roll = events.findIndex(e => e.type === 'crateRoll'), fever = events.findIndex(e => e.type === 'fever' && e.on);
+  assert.equal(events[roll].tier, 'jackpot');
+  assert.ok(fever >= 0 && fever < roll, 'the fever comes first');
+  assert.ok(events[roll].prizes.some(p => p.kind === 'fever'), 'and the roll names it, so the slot holds it');
 });

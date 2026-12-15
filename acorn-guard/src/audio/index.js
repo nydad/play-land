@@ -41,8 +41,18 @@ const LIMITS = {
 // 3.5.0 오소리: one scratch every DIG_BEAT s of sim time from each digging badger, at most DIG_VOICES of them.
 const DIG_BEAT = 0.6, DIG_VOICES = 2;
 const DEFAULT_LIMIT = [2, 0.12];
+// Whether a crate opened in this batch paid a fever (sim/economy.js openCrate: its 'fever' event comes before the crateRoll). Plain loops.
+function slotFever(events) {
+  for (let i = 0; i < events.length; i++) {
+    const e = events[i];
+    if (e.type !== 'crateRoll') continue;
+    for (let j = 0; j < e.prizes.length; j++) if (e.prizes[j].kind === 'fever') return true;
+  }
+  return false;
+}
 // What the slot machine and the star roulette tell the UI to sound (main.js onCrateResult).
-const REWARDS = ['shower', 'ult', 'fever', 'xp', 'rain', 'starSpin', 'starUp', 'starJackpot'].map(name => 'reward-' + name);
+// 3.6.0 진짜 보급 슬롯: a reel's stop (reelStop), a 777's seven locking (reelLock) and the slot's 777 (slotJackpot, which takes the star jackpot's lane).
+const REWARDS = ['shower', 'ult', 'fever', 'xp', 'rain', 'starSpin', 'starUp', 'starJackpot', 'reelStop', 'reelLock', 'slotJackpot'].map(name => 'reward-' + name);
 const MELODIC = new Set([
   'gold', 'coin', 'pay', 'upgrade', 'sell', 'level', 'pick', 'ready', 'toad',
   'horn', 'rally', 'waveClear', 'call', 'alarm', 'bossDefeat', 'sting', 'chapterClear', 'victory', 'lost', 'chapter', 'combo',
@@ -211,7 +221,7 @@ export function createAudio() {
     gate.boost = synth.effect(dx, volume, priority, MELODIC.has(name), s => effects[name](s, arg));
   }
   function ui(name) {
-    if (UI.has(name) && live() && sound) play(name, null, name==='reward-starJackpot' ? 9 : 5);
+    if (UI.has(name) && live() && sound) play(name, null, name==='reward-starJackpot' || name==='reward-slotJackpot' ? 9 : 5);
   }
   function swarmSound(name, event, priority, arg) {
     if (batchSounds[name]++ === 0) play(name, event, priority, arg);
@@ -375,7 +385,9 @@ export function createAudio() {
           else play('goldDrop', e, 3);
           break;
         case 'fever': {
-          const cue = feverStarts.get(e);
+          // 3.6.0 review: a fever a crate pays is told by the slot when its reels land (reward-fever, or the 777's reward-slotJackpot); its own cue
+          // here, at the opening, gave the prize away before the reels stopped.
+          const cue = slotFever(events) ? null : feverStarts.get(e);
           if (cue === 'first') play('feverStart', null, 6);
           if (cue === 'repeat') play('feverChime', null, 3);
           break;

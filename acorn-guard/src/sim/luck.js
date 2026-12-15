@@ -1,4 +1,4 @@
-import { DT, FEVER, LUCK, STAR, SLOT, SKILL_CHAPTER, PERK_RULE, STATUS, feverKills } from '../data/constants.js';
+import { DT, FEVER, LUCK, STAR, SLOT, SKILL_CHAPTER, PERK_RULE, STATUS, ENDLESS, feverKills } from '../data/constants.js';
 import { TOWERS } from '../data/towers.js';
 import { dec, random } from './world.js';
 import { refresh } from './perks.js';
@@ -115,12 +115,27 @@ export function spendCheap(c) {
 }
 // The symbols a crate can land on in this stage, in table order: capped buffs leave, the barrage joins with its skill.
 export const slotSymbols=c=>SLOT.symbols.filter(key=>key==='ult' ? c.s.chapter>=SKILL_CHAPTER.ult : !(key in SLOT.cap) || buffRoom(c,key)>0);
+// 3.6.0 진짜 보급 슬롯: is the new table (SLOT.tiers, the pity, the capped purse) on? From story stage SLOT.storyFrom and endless wave
+// SLOT.endlessFrom (the wave the run stands at), never on a jackpot-free board. Off it the slot is 3.6.0's (SLOT.legacyTiers), so stages 1-2 and
+// the recorded endless waves 1-24 (tests/endless-forest.test.mjs) play as they did. (s.mode is 'story' or 'endless'; a bare test context has none.)
+export const slotRule=c=>c.data?.jackpots!==false &&
+  (c.s.mode==='endless' ? c.s.wave.latest-ENDLESS.offset>=SLOT.endlessFrom : c.s.chapter>=SLOT.storyFrom);
 // Two draws, always in this order: the tier, then the symbol (a jackpot ignores its symbol draw, but still takes it, so every
 // later roll keeps its place in the stream). The reel is what the slot spins through, the jackpot symbol last.
+// 3.6.0 under slotRule: the first crate opened makes s.slotPity {jackpotIn: SLOT.firstJackpotBy}; the crate that finds jackpotIn 1 is a
+// 777 whatever its tier draw said (both draws are still taken), and any 777, drawn or given, sets it to 0 for the rest of the run. It rides the
+// checkpoints with the buffs (checkpoint.js capture, settleBoard, restore), not the run record as STAR's starPity does: a star is kept for good
+// (settleBoard commits it), but a lost wave takes back what a crate paid (its buffs, fever and rain), so it takes back the pity that crate spent
+// too. A 777 the run keeps spends it for good; one a retry takes back is promised again, and a retry and a reload agree.
 export function rollSlot(c) {
-  const tiers=SLOT.tiers, symbols=slotSymbols(c);
+  const rule=slotRule(c), tiers=rule ? SLOT.tiers : SLOT.legacyTiers, symbols=slotSymbols(c);
+  const pity=rule ? (c.s.slotPity??={jackpotIn:SLOT.firstJackpotBy}) : null;
   let draw=random(c)*tiers.reduce((n,t)=>n+t.weight,0), tier=tiers[tiers.length-1];
   for (const t of tiers) if ((draw-=t.weight)<0) { tier=t; break; }
+  if (pity) {
+    if (pity.jackpotIn===1) tier=tiers.find(t=>t.id==='jackpot');
+    pity.jackpotIn=tier.id==='jackpot' ? 0 : Math.max(0,pity.jackpotIn-1);
+  }
   draw=random(c)*symbols.reduce((n,key)=>n+SLOT.weights[key],0);
   let symbol=symbols[symbols.length-1];
   for (const key of symbols) if ((draw-=SLOT.weights[key])<0) { symbol=key; break; }

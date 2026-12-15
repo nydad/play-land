@@ -36,14 +36,16 @@ function ticks(sim,n) { for (let i=0;i<n;i++) assert.equal(sim.step(DT),1); }
 const near=(actual,wanted)=>assert.ok(Math.abs(actual-wanted)<1e-7,actual+' ≠ '+wanted);
 
 // A seed whose draws after `skip` earlier ones make the slot land on tier `tier` and symbol `symbol` (3.0.9 luck.js rollSlot:
-// the tier draw, then the symbol draw over the symbols of the stage; a jackpot ignores the symbol).
+// the tier draw, then the symbol draw over the symbols of the stage; a jackpot ignores the symbol). 3.6.0: the tier table is the stage's
+// (luck.js slotRule: SLOT.tiers from SLOT.storyFrom, 3.6.0's legacyTiers before; arena() is stage 1). The run's first crates there
+// are the table's own: the pity only gives the SLOT.firstJackpotBy-th.
 function slotSeed(skip,tier,symbol,chapter=1) {
-  const symbols=SLOT.symbols.filter(key=>key!=='ult' || chapter>=SKILL_CHAPTER.ult);
-  const tierTotal=SLOT.tiers.reduce((n,t)=>n+t.weight,0), symbolTotal=symbols.reduce((n,key)=>n+SLOT.weights[key],0);
+  const symbols=SLOT.symbols.filter(key=>key!=='ult' || chapter>=SKILL_CHAPTER.ult), table=chapter>=SLOT.storyFrom ? SLOT.tiers : SLOT.legacyTiers;
+  const tierTotal=table.reduce((n,t)=>n+t.weight,0), symbolTotal=symbols.reduce((n,key)=>n+SLOT.weights[key],0);
   return seedFor(next=>{
     for (let i=0;i<skip;i++) next();
-    let draw=next()*tierTotal, tierId=SLOT.tiers.at(-1).id;
-    for (const t of SLOT.tiers) if ((draw-=t.weight)<0) { tierId=t.id; break; }
+    let draw=next()*tierTotal, tierId=table.at(-1).id;
+    for (const t of table) if ((draw-=t.weight)<0) { tierId=t.id; break; }
     draw=next()*symbolTotal;
     let key=symbols.at(-1);
     for (const k of symbols) if ((draw-=SLOT.weights[k])<0) { key=k; break; }

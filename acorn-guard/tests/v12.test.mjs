@@ -568,9 +568,9 @@ test('§20.D D12 an ult hit keeps its own cast’s allowance after the next cast
 test('a rain still falling from the previous chapter loads at the next chapter’s opening (purses scale per chapter)',()=>{
   const save=practiceSim(2,{seed:7}).save(), cp=save.checkpoints.wave;
   assert.equal(cp.wave.latestIndex,-1);
-  // 3.0.9: the most a crate can pour at once (the big purse) bounds a saved rain.
+  // 3.0.9: the most a crate can pour at once (the big purse) bounds a saved rain. 3.6.0: a 777 with all four buffs capped (4 purses).
   const purseIn=(ch,wave=cp.wave.latest)=>Math.max(1,Math.round(CRATE.purse*Math.max(1,wave)*TUNING.coinMul[ch-1]))*
-    Math.max(CRATE.bigMul,SLOT.jackpotPurse);
+    Math.max(CRATE.bigMul,SLOT.jackpotPurse+4*SLOT.cappedPurse);
   const ticks=Math.round(CRATE.rainTime/DT), carried=Math.max(purseIn(1),purseIn(2));
   for (const target of [cp,save.checkpoints.chapter]) target.rain={ticks,remaining:carried};
   assert.doesNotThrow(()=>createSim({save}));

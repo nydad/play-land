@@ -142,6 +142,15 @@ export function createView(canvas, options = {}) {
   }
   canvas.addEventListener('wheel', wheel, { passive: false });
   const transformExpires = new Float64Array(3);
+  // 3.6.0 review: the tier a slot just landed on (slotLanded), burst around the hero at the next frame: a big crate wider, a jackpot's pillar.
+  let slotLand = null;
+  function slotBurst(tier, h) {
+    if (tier === 'normal') return;
+    fx.burst('confetti', h.x, 1, h.z, tier === 'jackpot' ? 48 : 26, 0xffbd5b, 3, true);
+    fx.sparkles(h.x, 1, h.z, 18, 3, false, 0, true);
+    fx.ring(h.x, h.z, tier === 'jackpot' ? 5.5 : 3.8, 0xffd15c, 0.7, 0.8);
+    if (tier === 'jackpot') fx.levelUp(h.x, h.z);
+  }
   const pending = [],
     bossIds = new Set(),
     goldWaves = new Set(),
@@ -1030,12 +1039,12 @@ export function createView(canvas, options = {}) {
         canvas.dataset.levelBurst = '';
         fx.levelUp(h.x,h.z);
         break;
-      // 3.0.9: the slot's tier shows on the field too: a big crate bursts wider, a jackpot sends a pillar up around the hero.
+      // 3.0.9: the slot's tier shows on the field too: a big crate bursts wider, a jackpot sends a pillar up around the hero. 3.6.0 review: the crate
+      // opens with the plain burst; the tier's (slotBurst) waits for the reels to land (ui/luck.js makeSlot onLand: slotLanded), as a star's
+      // result waits for its reel, so a 777 is not given away before its third reel stops.
       case 'crateOpen':
-        fx.burst('confetti', h.x, 1, h.z, e.tier === 'jackpot' ? 48 : e.tier === 'big' ? 26 : 12, 0xffbd5b, e.tier === 'normal' ? 2 : 3, true);
-        fx.sparkles(h.x, 1, h.z, e.tier === 'normal' ? 8 : 18, 3, false, 0, true);
-        if (e.tier !== 'normal') fx.ring(h.x, h.z, e.tier === 'jackpot' ? 5.5 : 3.8, 0xffd15c, 0.7, 0.8);
-        if (e.tier === 'jackpot') fx.levelUp(h.x, h.z);
+        fx.burst('confetti', h.x, 1, h.z, 12, 0xffbd5b, 2, true);
+        fx.sparkles(h.x, 1, h.z, 8, 3, false, 0, true);
         break;
       case 'crateExpire':
         fx.poof(e.x, terrain.height(e.x, e.z) + 0.3, e.z, false);
@@ -1066,6 +1075,7 @@ export function createView(canvas, options = {}) {
   }
   // A 'reset' in a batch (throws.handle has emptied pending and the hold).
   function restart(e) {
+    slotLand = null;
     needsReset = true;
     load = e.reason !== 'start';
     feel.reset();
@@ -1231,6 +1241,7 @@ export function createView(canvas, options = {}) {
     for (const w of s.wave.running) if (w.mod === 'gold') goldWaves.add(w.globalIndex);
     // The frame's events, then (3.6.0) the thrown log's landing once FEEL.throwFlight s of game time have passed (this frame's included).
     throws.frame(s, dt);
+    if (slotLand) { slotBurst(slotLand, s.hero); slotLand = null; }
     for (const id of heroShots.keys()) if (clock - heroShots.get(id) > FEEL.heroShotWindow) heroShots.delete(id);
     // (A gold wave stays known while a log is in the air: the falls it holds may be that wave's last.)
     if (!hold.waiting) for (const id of goldWaves) {
@@ -1355,6 +1366,10 @@ export function createView(canvas, options = {}) {
     setOverview(on) {
       camera.overview = !!on;
       if (!on) camera.tour = null;
+    },
+    // 3.6.0 review: the slot's reels have landed on `tier` (ui/index.js onSlotLand): its burst plays at the next frame, where the hero stands then.
+    slotLanded(tier) {
+      if (tier === 'big' || tier === 'jackpot') slotLand = tier;
     },
     // 3.4.0: a short close look at a place, as the forest's change takes (tools: tools/shot-game.mjs --endless).
     look(x, z, seconds) {

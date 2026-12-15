@@ -1503,6 +1503,45 @@ html, body {
 @keyframes ag-slot-glow {from{filter:brightness(1)} to{filter:brightness(1.22) saturate(1.25)}}
 .ag-no-flash .ag-slot.jackpot {animation:none;}
 .ag-no-flash .ag-slot::before {animation:none;}
+/* 3.6.0 진짜 보급 슬롯 (owner: "게임도 더 재밌게 해봐 재밌게"). A 777's sevens lock one by one with a gold glow (ui/luck.js makeSlot .lock). */
+.ag-slot-reel.lock {box-shadow:inset 0 0 0 3px #ffbf2e,0 0 14px #ffd15c; background:linear-gradient(#fff0b8,#fffbe9 24%,#fffbe9 76%,#fff0b8);
+  animation:ag-reel-lock .22s cubic-bezier(.2,.9,.3,1.4);}
+@keyframes ag-reel-lock {from{scale:1.18}}
+/* On a phone held upright (makeSlot compact) the slot is a short card at the top: the reels at 56 px over one 15 px line (the badge, then the
+   caption), at most 84 px tall (it was 160-200 px: the reels at 62 px, the badge, the caption and a detail line of up to three lines). The detail
+   is left out; the card's status line is still read whole. It stands under the band's leader rows (from y 57, three rows end by y 136: the top row
+   31 px, the others 22), so a finale's rows stay in sight; a boss warning or a big star reel moves it lower (the rules below win).
+   3.6.0 review: a notice under the leader rows reached y 190, under the card: --slot-below is the band's measured bottom (ui/index.js placeSlot,
+   when the card comes up and when the band changes shape), so the card stands below whichever is lower, never past 45% of the height. */
+.ag-slot.compact {top:clamp(calc(var(--safe-t) + 140px),var(--slot-below,0px),45dvh); transition:top .2s ease-out;
+  width:max-content; max-width:calc(100% - 16px); padding:1px 8px 2px; gap:2px 6px;
+  grid-template-columns:1fr auto minmax(0,auto) 1fr; grid-template-areas:"reels reels reels reels" ". badge text ."; align-items:center;
+  border-width:2px; border-radius:14px; box-shadow:0 3px 0 #35190c,0 0 0 2px #35190c,0 6px 18px #1b0f0866;}
+.ag-slot.compact::before {inset:2px; border-radius:11px; border-width:1.5px;}
+.ag-slot.compact .ag-slot-reels {grid-area:reels; padding:0 5px; gap:4px; border-radius:10px;}
+.ag-slot.compact .ag-slot-reel {font-size:56px; border-radius:8px;}
+.ag-slot.compact .ag-slot-cell > .ag-art {padding:4px;}
+.ag-slot.compact .ag-slot-badge, .ag-slot.compact.jackpot .ag-slot-badge {grid-area:badge; justify-self:end; padding:0 6px; border-width:1px; border-radius:7px;
+  font-size:15px; line-height:16px;}
+.ag-slot.compact .ag-slot-text {grid-area:text; justify-self:start; min-width:0; max-width:100%;}
+.ag-slot.compact .ag-slot-caption, .ag-slot.compact.jackpot .ag-slot-caption {max-width:100%; font-size:15px; line-height:16px; white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 0 #35190c;}
+.ag-slot.compact .ag-slot-detail {display:none;}
+/* The 777 show (makeSlot show, jackpot tier only): a gold flash at the screen's edge, pooled coins fall over the field and the badge stands in the
+   middle at twice its size, never wider than 60% of the screen. Below the card, over the band; nothing here takes a tap. The flash is its own layer,
+   a stronger gold than the fever's edge (.ag-gold-edge, which the 777's fever holds at full opacity), so it flashes over it. */
+.ag-slot-show {position:absolute; inset:0; z-index:14; overflow:hidden; pointer-events:none;}
+.ag-slot-flash {position:absolute; inset:0; opacity:0; background:radial-gradient(ellipse at center,#fff1a000 34%,#ffd15c80 70%,#ffbf2ee6 100%);}
+.ag-no-flash .ag-slot-flash {display:none;}
+.ag-slot-coin {position:absolute; top:-28px; width:22px; height:22px; border:2px solid #7a4a08; border-radius:50%;
+  background:radial-gradient(circle at 36% 30%,#fff6c2,#ffd23c 46%,#d08a12); box-shadow:inset 0 -2px 0 #b06f0c;}
+.ag-slot-777 {position:absolute; left:50%; top:52%; translate:-50% -50%; max-width:60%; overflow:hidden; padding:3px 16px; white-space:nowrap;
+  font-size:40px; line-height:1.2; color:#b3201a; border:3px solid #35190c; border-radius:16px; background:linear-gradient(#fff7b8,#ffd23c);
+  box-shadow:0 5px 0 #35190c,0 0 28px #ffd15ccc; text-shadow:0 2px 0 #fff8;}
+@media (max-width:600px) {.ag-slot-777 {font-size:30px; padding:2px 12px; border-width:2px;}}
+/* On a wide screen the full card can reach past the middle (a boss warning or the star reels lower it), so the badge stands lower. */
+@media (min-width:601px) {.ag-slot-777 {top:70%;}}
+@media (max-height:500px) and (orientation:landscape) {.ag-slot-777 {top:80%; font-size:30px; padding:2px 12px; border-width:2px;}}
 .ag-buffs {display:flex; flex-wrap:wrap; justify-content:flex-start; gap:3px; max-width:100%;}
 .ag-chip {display:inline-flex; align-items:center; gap:1px; min-height:22px; padding:0 6px 0 2px; border:1.5px solid var(--ink);
   border-radius:11px; box-shadow:0 2px 0 #805a35; background:#fff1cd; color:var(--ink); font-size:13px; line-height:1;
@@ -1553,11 +1592,13 @@ html, body {
 }
 /* A boss warning lifts the notice band (z-index 100) over the slot's usual place: the slot waits below it, whole. */
 #ui.ag-boss-visible .ag-slot {top:calc(var(--safe-t) + 236px);}
+#ui.ag-boss-visible .ag-slot.compact {top:max(calc(var(--safe-t) + 236px),min(var(--slot-below,0px),45dvh));}
 @media (max-height:500px) and (orientation:landscape) {
   #ui.ag-boss-visible .ag-slot {top:calc(max(var(--safe-t),2dvh) + 188px);}
 }
 @media (prefers-reduced-motion:reduce) {
-  .ag-slot.landed,.ag-slot.jackpot,.ag-slot::before,.ag-alert.crate,.ag-pin.crate > span {animation:none !important;}
+  .ag-slot.landed,.ag-slot.jackpot,.ag-slot::before,.ag-slot-reel.lock,.ag-alert.crate,.ag-pin.crate > span {animation:none !important;}
+  .ag-slot.compact {transition:none;}
 }
 /* 3.1.5 tower awakening (각성): the tray's gold line, the star-roll card's gold frame */
 .ag-awaken {display:flex;flex-direction:column;gap:1px;line-height:1.2;font-size:11px;color:#6d5a2a;}

@@ -5,7 +5,7 @@ import { garrisons } from '../data/garrisons.js';
 import { createSim } from '../sim/index.js';
 import { baseBounty, clearBonus, vacuum } from '../sim/economy.js';
 import { levels, pick, stat, keystoneFits } from '../sim/perks.js';
-import { BUFF_KEYS, addBuff } from '../sim/luck.js';
+import { BUFF_KEYS, addBuff, slotRule } from '../sim/luck.js';
 import { padCommand } from '../sim/towers.js';
 import { earnMoney, random } from '../sim/world.js';
 import { groupCount, nextChapter, startWave, waveSpec } from '../sim/waves.js';
@@ -128,6 +128,10 @@ function rehearse(c,stage,skill) {
     // so they go in before nextChapter takes the next stage's opening checkpoint.
     const carried=practiceBuffs[s.chapter-1];
     if (carried) for (const key of CARRIED_BUFFS) addBuff(c,key,carried[key]-s.buffs[key]);
+    // 3.6.0 진짜 보급 슬롯: a run that played a stage under the new slot table (sim/luck.js slotRule) opened its crates there, about two a stage, so
+    // its promised first 777 is behind it (or, after stage 3 alone, at most one crate away). The rehearsal opens none: the board after such a
+    // stage carries the pity spent, so a practice board (stage-check, slot-report, the practice mode) is never promised a 777 of its own.
+    if (slotRule(c)) s.slotPity={jackpotIn:0};
     nextChapter(c);
     c.events.length=0;
   }

@@ -246,10 +246,18 @@ export const CRATE = { minTime: 90, maxTime: 140, firstMin: 45, firstMax: 70, tt
 //   cap), range (metres on every tower's reach), cheap (the next N paid upgrades cost cheapOff less), fever (feverTime s, ×mul), ult (the barrage
 //   fills; a big one also readies every hero skill). A symbol whose cap is reached leaves the table (no dead draws); 'ult' joins
 //   from SKILL_CHAPTER.ult. Buffs are a percentage or metres, never per stage, so they read the same in a twenty-stage run.
+// 3.6.0 진짜 보급 슬롯 (owner: "게임도 더 재밌게 해봐 재밌게"; the most asked-for '도파민'): from story stage storyFrom (the barrage's stage,
+//   SKILL_CHAPTER.ult) and endless wave endlessFrom (sim/luck.js slotRule) the tiers are 65/25/10, the first crate opened there starts a pity
+//   (s.slotPity, saved in the checkpoints) that makes the firstJackpotBy-th crate a 777 if none came before, and a 777 turns each buff at its cap into
+//   cappedPurse more purses of acorns. Before that (stages 1-2, endless waves 1-24) and on a jackpot-free board (data.jackpots false)
+//   the slot is 3.6.0's: legacyTiers, no pity, no capped purse. Measured (stage-check --snap): a new table from stage 1 moved stage 2 out of its
+//   window; from stage 3 every gate passed. The sizes and caps are unchanged (the 3.0.12 reason below stands).
 export const SLOT = Object.freeze({
   symbols: Object.freeze(['acorns','dmg','rate','range','cheap','fever','ult']),
   weights: Object.freeze({ acorns: 30, dmg: 12, rate: 12, range: 12, cheap: 14, fever: 10, ult: 10 }),
-  tiers: Object.freeze([{ id: 'normal', weight: 70, mul: 1 }, { id: 'big', weight: 25, mul: 2 }, { id: 'jackpot', weight: 5, mul: 1 }]),
+  tiers: Object.freeze([{ id: 'normal', weight: 65, mul: 1 }, { id: 'big', weight: 25, mul: 2 }, { id: 'jackpot', weight: 10, mul: 1 }]),
+  legacyTiers: Object.freeze([{ id: 'normal', weight: 70, mul: 1 }, { id: 'big', weight: 25, mul: 2 }, { id: 'jackpot', weight: 5, mul: 1 }]),
+  firstJackpotBy: 3, cappedPurse: 0.5, storyFrom: 3, endlessFrom: 25,
   size: Object.freeze({ dmg: 0.05, rate: 0.05, range: 0.5, cheap: 3 }),
   // 3.0.12 halved the caps (3.0.6-3.0.11: dmg 0.5, rate 0.3, range 3): the simulation pass found a full set of buffs, which a run reaches
   // by stage 12-16, turning every late stage into barn 100 for every bot while the same campaign without crates was tense. The

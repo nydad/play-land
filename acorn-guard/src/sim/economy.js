@@ -10,7 +10,7 @@ import { payload, areaHit, poison, charge } from './combat.js';
 import { stat } from './perks.js';
 import { reconcilePrices, towerMemory } from './towers.js';
 import { onKill, lethalVenom } from './awaken.js';
-import { BUFF_KEYS, addBuff, killFever, rollSlot, startFever } from './luck.js';
+import { BUFF_KEYS, addBuff, buffRoom, killFever, rollSlot, slotRule, startFever } from './luck.js';
 import { markBonus, marking } from './hunt.js';
 
 export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25) {
@@ -326,7 +326,8 @@ export function cratePurse(c,wave,chapter=c.s.chapter) {
   const mul=c.data.TUNING.coinMul, scale=mul?.[Math.min(mul.length,chapter)-1]??1;
   return Math.max(1,Math.round(CRATE.purse*Math.max(1,Math.min(wave,ENDLESS.maxRewardIndex))*scale));
 }
-export const crateMaxPurse=(c,wave,chapter)=>cratePurse(c,wave,chapter)*Math.max(CRATE.bigMul,SLOT.jackpotPurse);
+// 3.6.0: a 777 with every buff at its cap pours SLOT.jackpotPurse plus SLOT.cappedPurse for each of the four (openCrate), the most a crate pays.
+export const crateMaxPurse=(c,wave,chapter)=>cratePurse(c,wave,chapter)*Math.max(CRATE.bigMul,SLOT.jackpotPurse+BUFF_KEYS.length*SLOT.cappedPurse);
 export function validRain(rain,purse) {
   if (rain===null) return true;
   return Number.isInteger(rain.ticks) && rain.ticks>=1 && rain.ticks<=rainTicks &&
@@ -357,8 +358,11 @@ function readySkills(c) {
 }
 // Opens the slot: draws tier and symbol (luck.js rollSlot), pays it at once and tells the UI what the reels land on.
 // prizes: what really arrived, [{kind,amount}] (a capped buff pays only its remaining room).
+// 3.6.0 under luck.js slotRule a 777 never dries up: each buff already at its cap before the jackpot turns into SLOT.cappedPurse more purses of
+// acorns (2 to 4 purses in all); `capped` (event only) says how many, for the slot's line.
 function openCrate(c,q) {
   const s=c.s, {tier,mul,symbol,reel}=rollSlot(c), purse=cratePurse(c,s.wave.latest), prizes=[];
+  let capped=0;
   const buff=(key,size)=>{ const amount=addBuff(c,key,size); if (amount>0) prizes.push({kind:key,amount}); };
   const acorns=(count,rain)=>{ pourAcorns(c,count,rain); prizes.push({kind:'acorns',amount:count}); };
   const fever=duration=>{ startFever(c,duration); prizes.push({kind:'fever',amount:duration}); };
@@ -376,14 +380,15 @@ function openCrate(c,q) {
       }
       break;
     case 'jackpot':
+      if (slotRule(c)) for (const key of BUFF_KEYS) if (!(buffRoom(c,key)>0)) capped++;
       for (const key of BUFF_KEYS) buff(key,SLOT.size[key]);
       fever(SLOT.feverTime);
-      acorns(purse*SLOT.jackpotPurse,true);
+      acorns(Math.round(purse*(SLOT.jackpotPurse+capped*SLOT.cappedPurse)),true);
       break;
   }
   if (prizes.some(p=>p.kind==='cheap')) reconcilePrices(c);
   const amount=symbol==='jackpot' ? prizes.find(p=>p.kind==='acorns').amount : prizes[0]?.amount??0;
-  c.emit('crateRoll',{id:q.id,result:symbol,tier,reel,prizes});
+  c.emit('crateRoll',{id:q.id,result:symbol,tier,reel,prizes,...(capped && {capped})});
   c.emit('crateOpen',{id:q.id,reward:symbol,tier,amount});
 }
 export function crates(c) {

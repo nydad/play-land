@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { collectionMeter } from '../tools/stage-check.mjs';
 import { bossTracker } from '../tools/fun-metrics.mjs';
-import { stageDigest } from '../tools/stage-digest.mjs';
+import { stageDigest, rulesAt } from '../tools/stage-digest.mjs';
 import { practiceSim } from '../src/game/practice.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +16,7 @@ import { ENEMY_INTRO, TIPS } from '../src/data/text.js';
 import { ENEMY_COUNTERS, LEADER_RULES, STAR_RESULT, TOWER_BOOK, starLine, wardWords, groundWords } from '../src/data/text.js';
 import { SYNERGIES } from '../src/data/synergies.js';
 import { ABILITIES } from '../src/data/abilities.js';
-import { GROUNDED, PERK_RULE, WARD } from '../src/data/constants.js';
+import { GROUNDED, PERK_RULE, WARD, SLOT } from '../src/data/constants.js';
 import { checkPerks, checkText } from '../tools/validate-data.mjs';
 import { ownedEffects } from '../src/sim/perks.js';
 import { transformCue } from '../src/view/transform-cue.js';
@@ -514,6 +514,40 @@ test('the stage digest binds the tuning, the waves and the opening board, and th
   assert.notEqual(stageDigest(9,1,late,WAVES,TUNING,bitten({leader:{...LATE.bite.leader,boar:1}})),hash);
   // the bite never touches a stage before the late ones, whose recorded snapshots stay valid when it is retuned
   assert.equal(stageDigest(2,1,early,WAVES,TUNING,bitten({animal:LATE.bite.animal+1})),stageDigest(2,1,early,WAVES,TUNING));
+});
+
+// 3.6.0 진짜 보급 슬롯: the new slot table plays from stage SLOT.storyFrom (sim/luck.js slotRule), so a stage before it binds the slot as 3.6.0 had it
+// (tiers 70/25/5, none of the new keys) and keeps its recorded digest (tools/stage-snapshots.json); from SLOT.storyFrom on the digest binds the new one.
+test('the stage digest binds 3.6.0\'s slot before the new table\'s stage and the new slot from it',()=>{
+  assert.equal(SLOT.storyFrom,3);
+  for (const stage of [1,2]) for (const seed of [1,2]) {
+    const recorded=measurements.find(r=>r.stage===stage && r.seed===seed);
+    const opening=practiceSim(stage,{seed,skill:'normal',holdIntro:true,manualUpgrade:true,nearTowers:true,data:{WAVES,TUNING,jackpots:true}}).save();
+    assert.equal(stageDigest(stage,seed,opening,WAVES,TUNING),recorded.inputHash,'stage '+stage+' seed '+seed+' keeps its recorded inputs');
+  }
+  // What each stage binds: stage 2 the slot as 3.6.0 had it (its tiers are legacyTiers, none of the new keys), stage 3 the module's SLOT.
+  const NEW_KEYS=['legacyTiers','firstJackpotBy','cappedPurse','storyFrom','endlessFrom'];
+  assert.deepEqual(rulesAt(2).SLOT.tiers,SLOT.legacyTiers);
+  for (const key of NEW_KEYS) assert.ok(!(key in rulesAt(2).SLOT),key);
+  assert.equal(rulesAt(3).SLOT,SLOT); assert.equal(rulesAt(20).SLOT,SLOT);
+  // Through the digest (a changed copy of SLOT, as LATE's bite is tested above): a change to the new table moves the digests of stage 3 on and
+  // leaves stage 2's; a change to 3.6.0's table moves stage 2's too; moving the rule's first stage to 2 moves stage 2's.
+  const early=practiceSim(2,{seed:1}).save(), third=practiceSim(3,{seed:1}).save();
+  const digest=(stage,save,slot)=>stageDigest(stage,1,save,WAVES,TUNING,LATE,slot);
+  const two=digest(2,early), three=digest(3,third);
+  assert.equal(digest(2,early,SLOT),two); assert.equal(digest(3,third,SLOT),three);
+  assert.equal(digest(2,early,{...SLOT}),two,'an equal copy binds the same');
+  assert.equal(digest(3,third,{...SLOT}),three);
+  const tiers=jackpot=>[{...SLOT.tiers[0],weight:100-25-jackpot},SLOT.tiers[1],{...SLOT.tiers[2],weight:jackpot}];
+  const richer={...SLOT,tiers:tiers(12)};
+  assert.notEqual(digest(3,third,richer),three,'stage 3 binds the new table');
+  assert.equal(digest(2,early,richer),two,'stage 2 does not');
+  for (const changed of [{...SLOT,firstJackpotBy:4},{...SLOT,cappedPurse:1}]) {
+    assert.notEqual(digest(3,third,changed),three); assert.equal(digest(2,early,changed),two);
+  }
+  const legacy={...SLOT,legacyTiers:[{...SLOT.legacyTiers[0],weight:69},SLOT.legacyTiers[1],{...SLOT.legacyTiers[2],weight:6}]};
+  assert.notEqual(digest(2,early,legacy),two,'stage 2 binds 3.6.0\'s table');
+  assert.notEqual(digest(2,early,{...SLOT,storyFrom:2}),two,'a rule from stage 2 would move stage 2');
 });
 
 test('the pincer lesson names the actual crow and ant roads',()=>{

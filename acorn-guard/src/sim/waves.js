@@ -21,7 +21,7 @@ import { yearStart } from './year.js';
 import { growing, forestWave, forestShaped, forestGroups, applyForest, resetForest, shiftForest, pendingShift, holdForest, boardAt } from './forest.js';
 import { digSpot } from './guests.js';
 import { forestAhead } from '../data/endless-forest.js';
-import { isSeat, lapLineup, seated } from '../data/endless-leaders.js';
+import { isSeat, lapLineup, seated, withMasters } from '../data/endless-leaders.js';
 import { STORY_ADAPT } from '../data/story-adapt.js';
 
 const POOL=['mouse','weasel','ant','snail','raccoon','mole','crow','caterpillar','beetle','hedgehog','ladybug','glider'];
@@ -48,7 +48,8 @@ function endlessSpec(c,k) {
   else groups.push(...growthEscorts(last+1,local).filter(g=>c.mouthIds.has(g.path)));
   // A crowned pack keeps its authored count, like a boss (v2.1). 3.6.0 겨울 대장 넷이 숲으로: from the second lap a seat of the replay may go to a
   // winter leader, with the seat's health and bounty (data/endless-leaders.js); the lap's lineup is a function of the lap alone.
-  const seats=seatsOf(c.data.WAVES,stages), lineup=lapLineup(seats.species,lap);
+  // 3.7.0 숲의 우두머리: and a built zone's master takes the seats inside the zone that it may (data/endless-leaders.js withMasters).
+  const seats=seatsOf(c.data.WAVES,stages), lineup=withMasters(lapLineup(seats.species,lap),seats.species,lap,n=>lap*story.length+seats.first.findLastIndex(f=>f<=n)+1);
   let seat=seats.first[(k-1)%story.length];
   const spec={groups:groups.map(g=>ENEMIES[g.enemy].boss ? (isSeat(g.enemy) ? seated(g,lineup[seat++]) : {...g}) : g.pack ? {...g} :
     {...g,count:Math.max(1,Math.round(g.count*count)),interval:g.interval*gap}),...(wave.crunch && {crunch:wave.crunch})};

@@ -1,6 +1,7 @@
 import { ENEMIES, platedWeight } from '../data/enemies.js';
 import { VISITORS, VISIT_SALT, debutIn, visitorsIn, visitorsInForest } from '../data/visitors.js';
 import { FOREST, forestLayout } from '../data/endless-forest.js';
+import { SEASON_CHANCE, SEASON_GUESTS, seasonAt } from '../data/forest-guests.js';
 import { enemyHp, groundRoads } from './enemies.js';
 import { forestShaped, forestWave } from './forest.js';
 import { mix } from './world.js';
@@ -65,18 +66,23 @@ export function visitOf(c, index, wave = waveSpec(c, index), mod = null, lane = 
   if (!eligible(local, wave)) return null;
   const seed = c.s.run.seed, stage = c.s.chapter, endless = c.s.mode === 'endless', k = forestWave(index), debut = endless ? null : debutIn(stage);
   const forced = debut !== null && debutWave(c, first) === local;
-  if (!forced && !(mix(seed, index, VISIT_SALT.wave) < (endless ? VISITORS.endlessChance : VISITORS.chance))) return null;
+  // 3.7.0 철 손님 (data/forest-guests.js): in a built zone other than 겨울숲 a squad comes more often and the zone's friend joins the pick. The same hashes
+  // are drawn everywhere; the rest of the forest reads them as 3.6.0 did.
+  const season = endless ? seasonAt(k) : null, guest = season && SEASON_GUESTS[season];
+  if (!forced && !(mix(seed, index, VISIT_SALT.wave) < (season ? SEASON_CHANCE : endless ? VISITORS.endlessChance : VISITORS.chance))) return null;
   // 3.5.0 balance: a debut stage's squads are all its newcomer's (spec §7 asks for it in at least a quarter of the stage's other eligible waves; with
   // eight species a fresh weight of 3 brought the late newcomers to 7-18% of them). The fresh weight counts in the two stages after it.
-  const pool = endless ? visitorsInForest(k) : debut ? [debut] : visitorsIn(stage);
+  const pool = endless ? (guest ? [...visitorsInForest(k), guest.species] : visitorsInForest(k)) : debut ? [debut] : visitorsIn(stage);
   const roads = (endless ? forestLayout(seed, k).open.filter(id => !c.paths.get(id)?.air) : groundRoads(c)).filter(id => c.mouthIds.has(id)).sort();
   if (!pool.length || !roads.length) return null;
-  const enemy = forced ? debut : pick(pool, endless ? id => forestFresh(id, k) : id => freshness(id, stage), mix(seed, index, VISIT_SALT.kind));
-  const path = roads[Math.floor(mix(seed, index, VISIT_SALT.road) * roads.length)], row = VISITORS.species[enemy];
+  const weight = endless ? id => guest && id === guest.species ? guest.weight : forestFresh(id, k) : id => freshness(id, stage);
+  const enemy = forced ? debut : pick(pool, weight, mix(seed, index, VISIT_SALT.kind));
+  const path = roads[Math.floor(mix(seed, index, VISIT_SALT.road) * roads.length)], row = VISITORS.species[enemy] ?? guest;
   const total = ordinaryHp(c, index, wave.groups, mod, lane);
   const count = row.size[0] + Math.floor((row.size[1] - row.size[0] + 1) * mix(seed, index, VISIT_SALT.size));
-  // 3.5.0: a species with a `weight` counts for that many times its bodies' health (the 쇠똥구리's snowball is health too).
-  const hp = count * enemyHp(c, enemy, path, index, false, mod, 1) * (row.weight ?? 1);
+  // 3.5.0: a species with a `weight` counts for that many times its bodies' health (the 쇠똥구리's snowball is health too). A season guest's `weight`
+  // is its pick's: its bodies count once.
+  const hp = count * enemyHp(c, enemy, path, index, false, mod, 1) * (VISITORS.species[enemy]?.weight ?? 1);
   if (!(total > 0) || !(hp > 0) || hp > total * 0.5) return null;
   return { enemy, path, count, interval: row.interval, hp, keep: 1 - hp / total, at: VISITORS.from + (VISITORS.to - VISITORS.from) * mix(seed, index, VISIT_SALT.at) };
 }

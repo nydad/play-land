@@ -62,11 +62,14 @@ const strike = (c, e, dmg) => hit(c, e, payload(c, 'hero', 'hero', null, dmg, 'e
 
 test('3.6.0 the rotation is a function of the lap: endless waves 1-48 keep the replayed leaders, the bear keeps its finale, half of every later lap\'s seats change', () => {
   const c = context({ mode: 'endless' }), other = context({ mode: 'endless', seed: 99 });
-  // Waves 1-48: the replayed stage's own leaders, untouched (no seat, the authored health weight).
+  // Waves 1-48: the replayed stage's own leaders, untouched (no seat, the authored health weight). 3.7.0 숲의 우두머리: but 솔숲's master, 독수리 대장,
+  // takes the crow king's seats of k36, 38 and 42 with the seat's health and bounty (withMasters; tests/forest-year.test.mjs has every seat).
+  const master = (k, id) => [36, 38, 42].includes(k) && id === 'crowking';
   for (let k = 1; k <= LAP; k++) {
     const groups = leadersAt(c, k), own = authoredLeaders(k);
-    assert.deepEqual(groups.map(g => g.enemy), own.map(g => g.enemy), 'k' + k);
-    for (const [i, g] of groups.entries()) assert.deepEqual([g.seat, g.hpScale], [undefined, own[i].hpScale], 'k' + k);
+    assert.deepEqual(groups.map(g => g.enemy), own.map(g => master(k, g.enemy) ? 'eagle' : g.enemy), 'k' + k);
+    for (const [i, g] of groups.entries()) assert.deepEqual([g.seat, g.hpScale], master(k, own[i].enemy) ?
+      ['crowking', (own[i].hpScale ?? 1) * ENEMIES.crowking.hp / ENEMIES.eagle.hp] : [undefined, own[i].hpScale], 'k' + k);
   }
   // A pure function of the lap: the seed (which moves the forest's burrows) and a second call change nothing.
   for (let k = 1; k <= 5 * LAP; k++) {
@@ -115,7 +118,7 @@ test('3.6.0 laps 2 and 3 bring all nine leaders; each of them brings the four wi
 });
 
 test('3.6.0 a winter leader takes its seat\'s health (within 1%) and pays its seat\'s bounty; every wave\'s leader health holds', () => {
-  const c = context({ mode: 'endless' });
+  const c = context({ mode: 'endless' }), masters = [];
   let swapped = 0;
   for (let k = LAP + 1; k <= 5 * LAP; k++) {
     const groups = leadersAt(c, k), own = authoredLeaders(k);
@@ -124,7 +127,8 @@ test('3.6.0 a winter leader takes its seat\'s health (within 1%) and pays its se
       const hp = enemyHp(c, g.enemy, g.path, at(k), false, null, g.hpScale), seatHp = enemyHp(c, own[i].enemy, g.path, at(k), false, null, own[i].hpScale);
       total += hp; was += seatHp;
       if (!g.seat) return;
-      swapped++;
+      // 3.7.0: 독수리 대장 in 솔숲's crow king seat of year 2 (k162) is seated the same way.
+      if (g.enemy === 'eagle') masters.push(k); else swapped++;
       assert.equal(g.seat, own[i].enemy);
       assert.ok(Math.abs(hp / seatHp - 1) < 0.01, `k${k} ${g.enemy} in ${g.seat}'s seat: ${hp} against ${seatHp}`);
       // The bounty is the seat's, at the wave's endless pay.
@@ -133,8 +137,9 @@ test('3.6.0 a winter leader takes its seat\'s health (within 1%) and pays its se
     if (groups.length) assert.ok(Math.abs(total / was - 1) < 0.01, 'k' + k);
   }
   assert.equal(swapped, 4 * 8);
-  // On the field: each winter leader dies to its hits and pays the seat's bounty (not its own), and the barn takes ENDLESS.heal for it.
-  for (const [type, seat] of [['frostfox', 'boar'], ['owl', 'crowking'], ['antking', 'moleking'], ['hedgeking', 'kingbeetle']]) {
+  assert.deepEqual(masters, [162]);
+  // On the field: each winter leader (3.7.0: and the eagle) dies to its hits and pays the seat's bounty (not its own), and the barn takes ENDLESS.heal.
+  for (const [type, seat] of [['frostfox', 'boar'], ['owl', 'crowking'], ['antking', 'moleking'], ['hedgeking', 'kingbeetle'], ['eagle', 'crowking']]) {
     const wave = at(60), f = arena('endless', 8, wave), scale = ENEMIES[seat].hp / ENEMIES[type].hp;
     const e = spawn(f, type, 'N', wave, false, 20, 0, 'scheduled', null, scale, false, 0, 1, false, null, false, seat);
     const plain = spawn(f, seat, 'E', wave, false, 20);
@@ -147,7 +152,8 @@ test('3.6.0 a winter leader takes its seat\'s health (within 1%) and pays its se
     const kill = f.events.find(x => x.type === 'kill' && x.id === e.id && !x.decoy);
     assert.equal(kill.boss, true);
     assert.equal(kill.value, Math.floor(baseBounty(f, seat, wave, false, 1)), type + ' pays the ' + seat + '\'s bounty');
-    assert.notEqual(kill.value, Math.floor(baseBounty(f, type, wave, false, 1)));
+    // (The eagle's own coin is the crow king's, data/enemies.js, so only the winter leaders' bounty tells the seat's from their own.)
+    if (type !== 'eagle') assert.notEqual(kill.value, Math.floor(baseBounty(f, type, wave, false, 1)));
     assert.equal(f.s.barn.hp, 50 + ENDLESS.heal);
     // A frost fox's look-alikes take their share of the seat's health (cloneHp of the fox's own).
     if (type === 'frostfox') {

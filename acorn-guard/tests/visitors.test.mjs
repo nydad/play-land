@@ -17,6 +17,7 @@ import { VISITORS, VISIT_SALT, debutIn } from '../src/data/visitors.js';
 import { OMEN_FX, DUSK } from '../src/data/omens.js';
 import { DT, ENDLESS, FLIGHT } from '../src/data/constants.js';
 import { FOREST, changesAt, forestLayout } from '../src/data/endless-forest.js';
+import { SEASON_GUESTS, seasonAt } from '../src/data/forest-guests.js';
 import { ENEMY_INTRO, ENEMY_COUNTERS, VISITOR_HINTS, GUEST_RULES } from '../src/data/text.js';
 import { initWorld } from '../src/sim/world.js';
 import { spawn, moveEnemies, addSlow, enemyHp } from '../src/sim/enemies.js';
@@ -401,20 +402,23 @@ test('the endless forest: no squad in waves 1-24, then one in about 35% of its w
     for (let k = 1; k <= 72; k++) {
       const index = OFF + k, wave = waveSpec(c, index), visit = visitOf(c, index, wave);
       if (k < FOREST.from || wave.crunch) { assert.equal(visit, null, 'seed ' + seed + ' wave ' + k); continue; }
-      eligible++;
+      // 3.7.0: a built zone other than 겨울숲 (솔숲, k25-48) has its own chance and its friend (data/forest-guests.js; tests/forest-year.test.mjs), so
+      // the share counts the rest of the forest, VISITORS.endlessChance alone.
+      const season = seasonAt(k);
+      if (!season) eligible++;
       if (!visit) continue;
-      squads++;
-      const row = VISITORS.species[visit.enemy];
-      assert.ok(row.endless <= k, visit.enemy + ' at wave ' + k);
+      if (!season) squads++;
+      const row = VISITORS.species[visit.enemy] ?? (season && SEASON_GUESTS[season].species === visit.enemy ? SEASON_GUESTS[season] : null);
+      assert.ok(row && (row.endless ?? 0) <= k, visit.enemy + ' at wave ' + k);
       assert.ok(forestLayout(seed, k).open.includes(visit.path) && !c.paths.get(visit.path).air, 'a burrow the wave digs: ' + visit.path);
       assert.ok(visit.count >= row.size[0] && visit.count <= row.size[1] && visit.keep > 0.5);
       for (const w of windows) if (k >= w.from && k <= w.to) { w.n++; w.by[visit.enemy] = (w.by[visit.enemy] ?? 0) + 1; }
     }
   }
   assert.ok(Math.abs(squads / eligible - VISITORS.endlessChance) < 0.03, 'a squad in ' + (squads / eligible).toFixed(3) + ' of the waves');
-  // Waves 43-48: the 오소리 is the newest of seven (it weighs 3 of 9); from wave 55 all eight weigh one.
+  // Waves 43-48: the 오소리 is the newest of seven (it weighs 3 of 9; 3.7.0 in 솔숲 the 제비 weighs 3 more, so 3 of 12); from wave 55 all eight weigh one.
   const [fresh, settled, all] = windows, share = (w, id) => (w.by[id] ?? 0) / w.n;
-  assert.ok(Math.abs(share(fresh, 'badger') - 3 / 9) < 0.07, 'the badger fresh: ' + share(fresh, 'badger').toFixed(3));
+  assert.ok(Math.abs(share(fresh, 'badger') - 3 / 12) < 0.07, 'the badger fresh: ' + share(fresh, 'badger').toFixed(3));
   assert.ok(Math.abs(share(settled, 'badger') - 1 / 8) < 0.05, 'the badger settled: ' + share(settled, 'badger').toFixed(3));
   assert.equal(share(fresh, 'treeFrog'), 0, 'the frog waits for wave 49');
   // Every species unlocked makes up at least 5% of the squads by wave 72.

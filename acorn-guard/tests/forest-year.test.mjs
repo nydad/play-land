@@ -1,5 +1,6 @@
 // 3.7.0 숲의 한 해 (docs/SEQUEL.md F10): the endless forest's year (data/forest-year.js), a pure function of the endless wave k. From k25 a wheel
-// of five zones of 24 waves each (솔숲, 꽃밭, 풍차 언덕, 버섯 개울, 겨울숲), 120 waves a year; waves 1-24 have no zone.
+// of five zones of 24 waves each (솔숲, 꽃밭, 풍차 언덕, 버섯 개울, 겨울숲), 120 waves a year; waves 1-24 have no zone. A built zone other than 겨울숲
+// seats its master (data/endless-leaders.js withMasters) and brings its season guest (data/forest-guests.js, sim/visitors.js visitOf).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,7 +12,15 @@ import { OMEN_FX, OMENS } from '../src/data/omens.js';
 import { LOOKS } from '../src/data/winter.js';
 import { createSim } from '../src/sim/index.js';
 import { omenFx } from '../src/sim/omen.js';
-import { startWave, waveSpec } from '../src/sim/waves.js';
+import { startWave, waveSpec, seatsOf, firstGlobal, waveCount } from '../src/sim/waves.js';
+import { WAVES } from '../src/data/waves.js';
+import { ENEMIES } from '../src/data/enemies.js';
+import { VISITORS, VISIT_SALT } from '../src/data/visitors.js';
+import { MASTERS, withMasters, lapLineup, isSeat } from '../src/data/endless-leaders.js';
+import { SEASON_GUESTS, SEASON_CHANCE, seasonAt } from '../src/data/forest-guests.js';
+import { visitOf } from '../src/sim/visitors.js';
+import { enemyHp } from '../src/sim/enemies.js';
+import { mix } from '../src/data/mix.js';
 import { padCommand } from '../src/sim/towers.js';
 import { crates } from '../src/sim/economy.js';
 import { restore } from '../src/sim/checkpoint.js';
@@ -108,6 +117,95 @@ test('3.7.0 the winter leaders keep their seats: seeds 1-5, endless waves 49-144
     for (let k = 49; k <= 144; k++) for (const [i, g] of waveSpec(c, OFF + k).groups.entries()) if (WINTER.includes(g.enemy)) now.push(`${k}:${i}:${g.enemy}:${g.seat ?? ''}`);
     assert.deepEqual(now, WAS, 'seed ' + seed);
   }
+});
+
+test('3.7.0 the masters: 독수리 대장 takes only the crow king\'s replayed seats inside 솔숲, exactly k36, 38, 42 and 162 in years 1-2', () => {
+  assert.deepEqual(MASTERS, { pine: 'eagle' });
+  const { species, first } = seatsOf(WAVES, 8), LAP = 48;
+  // The seats each wave plays against 3.6.0's lineup (lapLineup): a seat differs only where the eagle sits, and then it is a crow king's seat the
+  // replay kept (not one a winter leader took), in a 솔숲 wave. Every such seat inside 솔숲 gets it. The lineup is the lap's, so every seed agrees.
+  for (let seed = 1; seed <= 5; seed++) {
+    const c = forest(24, seed), eagles = [];
+    for (let k = 1; k <= (seed === 1 ? 720 : 264); k++) {
+      const lap = Math.floor((k - 1) / LAP), local = (k - 1) % LAP, was = lapLineup(species, lap);
+      const played = waveSpec(c, OFF + k).groups.filter(g => isSeat(g.enemy));
+      assert.equal(played.length, (first[local + 1] ?? species.length) - first[local], `k${k}`);
+      played.forEach((g, i) => {
+        const n = first[local] + i, master = was[n] === species[n] && species[n] === 'crowking' && builtZoneAt(k)?.id === 'pine';
+        assert.equal(g.enemy, master ? 'eagle' : was[n], `seed ${seed} k${k} seat ${n}`);
+        if (!master) return;
+        eagles.push(k);
+        // The seat's health and bounty (seated): the eagle's health is the crow king's, so its scale stays the seat's.
+        assert.deepEqual([g.seat, g.hpScale ?? 1], ['crowking', 1]);
+      });
+    }
+    assert.deepEqual(eagles.filter(k => k <= 264), [36, 38, 42, 162], 'seed ' + seed);
+    if (seed === 1) assert.deepEqual(eagles.filter(k => k > 264), [276, 282, 402, 516], 'later years: the pine zones of years 3-5');
+  }
+  // withMasters alone: no ground seat, no king beetle, no winter leader's seat, nothing outside a built zone other than 겨울숲 (k121-144 is winter).
+  const one = (seat, k) => withMasters([seat], [seat], 0, () => k)[0];
+  assert.deepEqual(['crowking', 'boar', 'moleking', 'kingbeetle'].map(id => one(id, 36)), ['eagle', 'boar', 'moleking', 'kingbeetle']);
+  assert.deepEqual([24, 25, 48, 49, 121, 144, 145, 168, 169].map(k => one('crowking', k)),
+    ['crowking', 'eagle', 'eagle', 'crowking', 'crowking', 'crowking', 'eagle', 'eagle', 'crowking']);
+  assert.deepEqual(withMasters(['owl'], ['crowking'], 1, () => 36), ['owl'], 'a winter leader\'s seat stays its');
+  assert.ok(ENEMIES.eagle.master && ENEMIES.eagle.traits.includes('flying') && ENEMIES.eagle.hp === ENEMIES.crowking.hp);
+});
+
+test('3.7.0 철 손님: in 솔숲 a squad comes in 55% of the waves and the 제비 joins the pick at weight 3, paid out of the wave; elsewhere 35% and no 제비', () => {
+  assert.deepEqual(SEASON_GUESTS, { pine: { species: 'swallow', weight: 3, size: [6, 12], interval: 0.6 } });
+  assert.equal(SEASON_CHANCE, 0.55);
+  assert.ok(ENEMIES.swallow.spring && !('swallow' in VISITORS.species), 'a spring row, not a 1부 visitor');
+  // The pick's weights as visitOf has them (data/visitors.js: a forest visitor weighs VISITORS.fresh in its first epoch, else 1).
+  const weightOf = (id, k) => id === 'swallow' ? 3 : k - VISITORS.species[id].endless < FOREST.period ? VISITORS.fresh : 1;
+  const tally = { pine: { eligible: 0, squads: 0, swallows: 0, expected: 0 }, other: { eligible: 0, squads: 0, swallows: 0 } };
+  for (let seed = 1; seed <= 100; seed++) {
+    const c = forest(24, seed);
+    for (let k = 25; k <= 264; k++) {
+      const index = OFF + k, wave = waveSpec(c, index);
+      if (wave.crunch) continue;
+      const pine = seasonAt(k) === 'pine', t = pine ? tally.pine : tally.other, visit = visitOf(c, index, wave);
+      assert.equal(seasonAt(k), builtZoneAt(k)?.id === 'pine' ? 'pine' : null, `k${k}`);
+      t.eligible++;
+      // The same hash decides as before; only the line moves.
+      if (mix(seed, index, VISIT_SALT.wave) >= (pine ? SEASON_CHANCE : VISITORS.endlessChance)) { assert.equal(visit, null); continue; }
+      if (!visit) continue;
+      t.squads++;
+      if (visit.enemy !== 'swallow') continue;
+      t.swallows++;
+      assert.ok(pine, `seed ${seed} k${k}: a 제비 only in 솔숲`);
+      assert.ok(visit.count >= 6 && visit.count <= 12 && visit.interval === 0.6);
+      // Its health is the wave's: its bodies at their wave health, once each, taken out of the ordinary animals' share (keep).
+      const hp = visit.count * enemyHp(c, 'swallow', visit.path, index, false, null, 1);
+      assert.ok(Math.abs(visit.hp / hp - 1) < 1e-9 && visit.keep > 0.5 && visit.keep < 1);
+    }
+    // The 제비's expected share of 솔숲's squads: its weight over the pool's at each wave.
+    for (let k = 25; k <= 264; k++) {
+      if (seasonAt(k) !== 'pine') continue;
+      const visit = visitOf(c, OFF + k);
+      if (!visit) continue;
+      const pool = [...Object.keys(VISITORS.species).filter(id => VISITORS.species[id].endless <= k), 'swallow'];
+      tally.pine.expected += 3 / pool.reduce((sum, id) => sum + weightOf(id, k), 0);
+    }
+  }
+  const { pine, other } = tally, share = t => t.squads / t.eligible;
+  assert.ok(Math.abs(share(pine) - 0.55) <= 0.03, '솔숲: a squad in ' + share(pine).toFixed(3));
+  assert.ok(Math.abs(share(other) - 0.35) <= 0.03, 'elsewhere: a squad in ' + share(other).toFixed(3));
+  assert.equal(other.swallows, 0);
+  assert.ok(Math.abs(pine.swallows / pine.squads - pine.expected / pine.squads) < 0.03,
+    `the 제비 in ${(pine.swallows / pine.squads).toFixed(3)} of 솔숲's squads, its weight says ${(pine.expected / pine.squads).toFixed(3)}`);
+  // The story never reads it: its waves numbered like 솔숲's (global waves 73-96) bring only 1부 visitors.
+  let story = null, numbered = 0;
+  createSim({ seed: 1, practice: true }, ctx => { story = ctx; });
+  for (let chapter = 6; chapter <= 20; chapter++) for (let seed = 1; seed <= 24; seed++) {
+    Object.assign(story.s, { chapter, mode: 'story' }); story.s.run.seed = seed;
+    for (let index = firstGlobal(story), last = index + waveCount(story); index < last; index++) {
+      if (seasonAt(index - OFF) !== 'pine') continue;
+      numbered++;
+      const visit = visitOf(story, index);
+      assert.ok(!visit || visit.enemy in VISITORS.species, `stage ${chapter} wave ${index}: ${visit?.enemy}`);
+    }
+  }
+  assert.ok(numbered > 200, numbered + ' story waves');
 });
 
 test('3.7.0 겨울숲\'s omens: one an epoch, drawn from the seed, never the last one again, only in a built winter zone and never below k121', () => {

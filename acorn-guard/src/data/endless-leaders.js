@@ -17,8 +17,10 @@
 // A winter leader in a seat takes the seat's health (its group's hpScale: the old leader's base health over its own, as tuning.js extendLate gives a
 // late stage's new leader the weight of the slot it takes, so the wave's weight and its road and front shares hold) and pays the seat's bounty (the
 // group's `seat`, economy.deaths: the endless pay of a leader kill is what that wave paid before). It walks, fights and bites as itself.
-// A leaf of the data layer (enemies.js only): the sim (waves.js endlessSpec) reads it; the story never does.
+// 3.7.0 숲의 우두머리 (docs/SEQUEL.md F10): a built zone's master takes a replayed leader's seat inside the zone (MASTERS, withMasters).
+// A leaf of the data layer (enemies.js and forest-year.js only): the sim (waves.js endlessSpec) reads it; the story never does.
 import { ENEMIES } from './enemies.js';
+import { builtZoneAt } from './forest-year.js';
 
 export const ENDLESS_LEADERS = Object.freeze({
   fromLap: 1, every: 4, take: 2,
@@ -41,3 +43,17 @@ export function lapLineup(seats, lap) {
 // The group a seat plays: `leader` in the seat of `g` (the replayed group) with the seat's health, and the seat's species for its bounty.
 export const seated = (g, leader) => leader === g.enemy ? { ...g } :
   { ...g, enemy: leader, hpScale: (g.hpScale ?? 1) * ENEMIES[g.enemy].hp / ENEMIES[leader].hp, seat: g.enemy };
+// 3.7.0 the zones' masters (docs/SEQUEL.md F6, F10): a built zone's master (독수리 대장 for 솔숲) takes, inside the zone, every seat that is still a
+// replayed 1부 leader (not a winter leader's: those stay 3.6.0's), is not the king beetle's and flies as the master does. 겨울숲 has none. With 3.6.0's
+// seats the eagle takes the crow king's seats of k36, 38 and 42 (year 1) and k162 (year 2). Like the lineup it is a function of the lap: no seed, no
+// draw, nothing saved. It takes the seat's health and bounty as a winter leader does (seated).
+export const MASTERS = Object.freeze({ pine: 'eagle' });
+const flying = species => ENEMIES[species].traits.includes('flying');
+// `lineup` (lapLineup's) with the masters seated: `seats` the cycle's seat species, `seatK(n)` the endless wave of seat n in lap `lap`.
+export function withMasters(lineup, seats, lap, seatK) {
+  return lineup.map((id, n) => {
+    if (id !== seats[n] || id === 'kingbeetle') return id;
+    const z = builtZoneAt(seatK(n)), master = z && z.id !== 'winter' ? MASTERS[z.id] : null;
+    return master && flying(master) === flying(id) ? master : id;
+  });
+}

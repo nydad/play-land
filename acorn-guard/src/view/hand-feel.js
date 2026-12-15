@@ -1,13 +1,20 @@
 import { FEEL } from './feel.js';
+import { TRANSFORMS } from '../data/enemies.js';
+import { pongStyle } from './number-style.js';
 
 // 3.6.0 손맛 한 방 (owner: "게임도 더 재밌게 해봐 재밌게"): what makes the hero's own hand felt. Pure, so the rules are tested without WebGL.
 //
-// The thrown log flies. The sim throws 불 통나무 and bursts it on the same tick (sim/combat.js startUlt: 'logRoll' with `from`, then 'ult' and its
-// hits), so the view holds what belongs to the landing for FEEL.throwFlight s of game time while the log arcs from the hero's hands (items.logArc):
-// that batch's 'ult' event (the ring, the camera's look, the shake) and the hits it made (by 'ult': their numbers), and the '퐁!' of an animal the
-// burst felled. The log on the road (items.rollLogs) and its playback (log-roll.js, with the crushes it queues) wait for the same landing, and the
-// audio schedules the burst's boom as far ahead on its own clock. A small fixed queue: nothing allocates.
-export const HOLD_MAX = 64;
+// The thrown log flies. The sim settles the throw at once (sim/combat.js startUlt): in the command's own events the log leaves the hero's hands
+// ('logRoll' with `from`) and bursts at its spot ('ult', then the burst's hits, by 'ult'); the animals the burst felled fall in the next tick ('kill'
+// by 'ult', from deaths, with their acorns and the '×N' of the sweep); and the log rolls on from the spot at once, crushing ('hit' by 'log', with
+// its logId) and felling ('kill' by 'log') as it goes, and its fire lies on the road (sim.fields). The view shows the log arcing from the hands to the
+// spot for FEEL.throwFlight s of game time (items.logArc), so all of that waits for the landing (ThrowHold.take, as each batch is delivered), and
+// the view, the HUD and the audio play it then as one batch (throwRouting below, which view/index.js runs; main.js hands the batch to the HUD and
+// the audio). What the sim's state already shows waits too: a felled animal stands where it fell (Enemies.kill held), its acorns are not drawn
+// (Items.holdCoins), a body the burst or the log pushed back is drawn where it stood (Enemies.pushed), the log's fire is not drawn
+// (AwakenFx.heldFire), and the log is not on the road (Items.rollLogs, LogRollPlayback held). One throw at a time: the sim refuses another while
+// the hero still casts (ULT.throwTime 0.45 s) or a log still rolls. A card offered meanwhile (the game stops for it) lands the log at once.
+export const HOLD_MAX = 512;
 // The flight's shape: from `hand` m over the ground where the hero stood, an arc peaking `peak` + `perMetre` × the distance m over the straight line,
 // `turns` turns about the log's own length on the way, and a trail of `embers` glowing sparks (`crowdedEmbers` on the crowded rung) `trail` of the
 // flight apart behind it.
@@ -24,79 +31,192 @@ export function arcPoint(fl, f, out) {
 // How high the arc of a throw over `distance` m rises over its chord.
 export const arcPeak = distance => THROW_ARC.peak + THROW_ARC.perMetre * distance;
 
+// What a landing waits for. The burst: 'ult', and the run of events it made right after it (its hits, a shield it broke, a body it pushed: there
+// 'shieldBreak' and 'knock' carry no logId). The rolling log's crushes: 'hit' by 'log', and its 'shieldBreak' and 'knock' (they carry its logId).
+// The falls the burst and the log made ('kill' by 'ult' or 'log'; a frost fox's look-alike is no fall), with the acorns each dropped ('coinSpawn'
+// just before it, at its spot) and what follows it there ('jackpot', 'split', 'wantedKill'). And every '×N' sweep ('multiKill'). The rest plays as
+// it comes. At most `cap` events wait; past that they play as they come.
+const RUN = new Set(['hit', 'knock', 'shieldBreak', 'status']);
+const FOLLOW = new Set(['jackpot', 'split', 'wantedKill']);
+const felledByThrow = e => e.type === 'kill' && !e.decoy && (e.by === 'ult' || e.by === 'log');
 export class ThrowHold {
-  constructor(size = HOLD_MAX) {
-    this.events = new Array(size).fill(null);
-    this.bodies = new Array(size).fill(null);
-    this.count = 0;
-    // armed: the throw's own batch is being read; waiting: a log is in the air (left: game seconds to its landing); logId: that log.
-    this.armed = false;
+  constructor(cap = HOLD_MAX) {
+    this.cap = cap;
+    // The held events in the sim's order, and for each the body it names (a hit's or a fall's, so its number and its gold still know the
+    // animal once the sim has let it go), else null.
+    this.list = [];
+    this.bodies = [];
+    // waiting: a log is in the air (left: game seconds to its landing; logId: that log; x, z: its spot). run: reading the burst's own run.
+    // fell: the last fall held (what follows it at its spot waits with it).
     this.waiting = false;
     this.left = 0;
     this.logId = null;
-    // The '퐁!' the burst earned, shown at the landing: one white (the white one waits PONG.gap between two anyway) and one gold (a leader's).
-    this.pong = { on: false, id: 0, x: 0, y: 0, z: 0 };
-    this.bigPong = { on: false, id: 0, x: 0, y: 0, z: 0 };
+    this.x = 0;
+    this.z = 0;
+    this.run = false;
+    this.fell = null;
   }
-  // A log left the hero's hands in this batch: the flight starts now and the view ticks it from this frame on.
-  arm(logId) {
+  // A log left the hero's hands: the flight starts now and the view ticks it from this frame on.
+  arm(e) {
     this.clear();
-    this.armed = this.waiting = true;
-    this.logId = logId;
+    this.waiting = true;
+    this.logId = e.id;
+    this.x = e.x;
+    this.z = e.z;
     this.left = FEEL.throwFlight;
   }
-  // Does this event of the throw's batch wait for the landing?
-  wants(e) {
-    return this.armed && (e.type === 'ult' || (e.type === 'hit' && e.by === 'ult'));
-  }
-  // Holds e (and body, the animal it hit, so its number still knows its size once the body is gone); false when the queue is full (it plays now).
-  put(e, body = null) {
-    if (this.count >= this.events.length) return false;
-    this.events[this.count] = e;
-    this.bodies[this.count++] = body;
+  // Does events[i] wait for the landing? True when it took it (with `body`, the animal it names). A thrown log ('logRoll' with `from`) starts
+  // the flight and plays itself now.
+  take(events, i, body = null) {
+    const e = events[i];
+    if (e.type === 'logRoll') {
+      if (e.from && !this.waiting && Number.isFinite(e.x) && Number.isFinite(e.z)) this.arm(e);
+      return false;
+    }
+    if (!this.waiting) return false;
+    // The game stops for a card (main.js: the view stands still on the perk screen): the log lands at once, on the next frame, still or not.
+    if (e.type === 'perkOffer') this.left = 0;
+    let held = false;
+    switch (e.type) {
+      case 'ult': case 'multiKill': held = true; break;
+      case 'hit': held = e.by === 'ult' || e.by === 'log'; break;
+      case 'knock': case 'shieldBreak': held = e.logId != null || this.run; break;
+      case 'kill': held = felledByThrow(e); this.fell = held ? e : null; break;
+      case 'coinSpawn': held = this.dropOf(events, i); break;
+      default: held = FOLLOW.has(e.type) && this.fell !== null && e.x === this.fell.x && e.z === this.fell.z;
+    }
+    // The burst's run: from its 'ult' to the first event it did not make.
+    this.run = e.type === 'ult' || (this.run && RUN.has(e.type) && (e.type !== 'hit' || e.by === 'ult'));
+    if (!held || this.list.length >= this.cap) return false;
+    this.list.push(e);
+    this.bodies.push(body);
     return true;
   }
-  // The '퐁!' of an animal the burst felled (big: a leader's gold one), for the landing; false when one of its kind already waits or no throw is
-  // being read (it shows now).
-  deferPong(id, x, y, z, big = false) {
-    const p = big ? this.bigPong : this.pong;
-    if (!this.armed || p.on) return false;
-    p.on = true; p.id = id; p.x = x; p.y = y; p.z = z;
-    return true;
+  // Are the acorns of the coinSpawn at events[i] a held fall's (the fall comes right after its acorns, at their spot)?
+  dropOf(events, i) {
+    const drop = events[i];
+    for (let j = i + 1; j < events.length; j++) {
+      const e = events[j];
+      if (e.type === 'coinSpawn' && e.x === drop.x && e.z === drop.z) continue;
+      return felledByThrow(e) && e.x === drop.x && e.z === drop.z;
+    }
+    return false;
   }
-  // The throw's batch is over: later batches play as they come.
-  close() {
-    this.armed = false;
-  }
-  // dt game seconds pass (the frame the log was thrown in too); true once, on the frame it lands.
+  // dt game seconds pass (the frame the log was thrown in too); true once, on the frame it lands (a frame of 0 s too, once its time is up).
   tick(dt) {
     if (!this.waiting) return false;
     this.left -= dt;
     if (this.left > 1e-9) return false;
-    this.waiting = this.armed = false;
+    this.waiting = this.run = false;
+    this.fell = null;
     return true;
   }
-  // Plays every held event in order (run(e, body)), then the waiting '퐁!' words (pong(id, x, y, z, big)), and empties the queue.
-  drain(run, pong) {
-    for (let i = 0; i < this.count; i++) {
-      const e = this.events[i];
-      const body = this.bodies[i];
-      this.events[i] = this.bodies[i] = null;
-      run(e, body);
-    }
-    this.count = 0;
-    const big = this.bigPong, white = this.pong;
-    if (big.on) { big.on = false; pong?.(big.id, big.x, big.y, big.z, true); }
-    if (white.on) { white.on = false; pong?.(white.id, white.x, white.y, white.z, false); }
+  // The landing takes what was held (the view has played it from list and bodies): returned as a batch of its own for the HUD and the audio.
+  release() {
+    const batch = this.list;
+    this.list = [];
+    this.bodies.length = 0;
+    return batch;
   }
   clear() {
-    for (let i = 0; i < this.count; i++) this.events[i] = this.bodies[i] = null;
-    this.count = 0;
-    this.armed = this.waiting = false;
+    this.list.length = this.bodies.length = 0;
+    this.waiting = this.run = false;
     this.left = 0;
-    this.logId = null;
-    this.pong.on = this.bigPong.on = false;
+    this.logId = this.fell = null;
   }
+}
+
+// The '퐁!' of a fall (the view's 'kill' case): over a fall the hero's own hand made, in gold over a leader's (number-style.js pongStyle), none over
+// a tower's; y: over the body's head. Returns whether it showed (numbers.pong keeps one each PONG.gap s).
+export function pongFor(numbers, e, y) {
+  const word = pongStyle(e);
+  return word !== null && numbers.pong(e.id, e.x, y, e.z, word === 'pongBig');
+}
+
+// The view's routing of its batches through a ThrowHold, as one piece the view runs as it is (view/index.js handle and update) and the tests run
+// on the sim's own batches with stand-in parts. parts: hold (the ThrowHold); pending (the frame's events) and locations (id -> a body the sim has
+// let go), the view's own; enemies (find, kill(e, final, held), pushed), items (landLog, holdCoins, heldCoins), logPlayback (a LogRollPlayback),
+// awaken (heldFire); event(e, s, i) (the view's case of an event), gild(e, i) (a fall's acorns in a gold wave), restart(e) (the view's own for a
+// 'reset'), settle() (the end of the frame's own events: a blast's group of numbers closes), onLand(batch) (the HUD and the audio, main.js) and
+// stop() (the landing's held breath).
+export function throwRouting(parts) {
+  const { hold, pending, locations, enemies, items, logPlayback, awaken } = parts;
+  // What the sim's state already shows of an event the landing holds: a felled animal stands where it fell, its acorns wait, and a body pushed
+  // back is drawn where it stood until its push plays (the view's 'knock' case deletes it).
+  function holdBack(e) {
+    if (e.type === 'kill') { if (!TRANSFORMS[e.enemy]) enemies.kill(e, false, true); }
+    else if (e.type === 'coinSpawn') items.holdCoins(e.ids);
+    else if (e.type === 'knock' && e.dist > 0) enemies.pushed.set(e.id, e.dist);
+  }
+  // One event of a frame or of a landing. A crush waits for the log's playback to reach its spot, and so does a fall the rolling log made while
+  // its crush still waits there (the body stands until then); the rest plays now.
+  function play(e, s, i) {
+    if (e.type === 'kill') parts.gild(e, i);
+    if (e.logId) {
+      if (logPlayback.queue(e)) return;
+    } else if (e.type === 'kill' && e.by === 'log' && !e.decoy && logPlayback.follow(e)) {
+      if (!TRANSFORMS[e.enemy]) enemies.kill(e, false, true);
+      return;
+    }
+    parts.event(e, s, i);
+  }
+  // Takes events[i] of a delivered batch for the landing when it waits for it.
+  function take(events, i) {
+    const e = events[i];
+    if (!hold.take(events, i, e.type === 'hit' || e.type === 'kill' ? enemies.find(e.id) ?? null : null)) return false;
+    holdBack(e);
+    return true;
+  }
+  return {
+    play,
+    take,
+    // The view's handle: a delivered batch, in the sim's order. What the landing waits for leaves it, in place (the HUD and the audio read the same
+    // batch after the view: main.js deliver); the rest waits for the frame (pending). A 'reset' clears the hold and stays.
+    handle(events) {
+      let keep = 0;
+      for (let i = 0; i < events.length; i++) {
+        const e = events[i];
+        if (e.type === 'reset') {
+          pending.length = 0;
+          hold.clear();
+          parts.restart(e);
+        } else if (take(events, i)) continue;
+        else pending.push(e);
+        events[keep++] = e;
+      }
+      events.length = keep;
+    },
+    // The view's frame (dt: its game seconds): the frame's own events play, then the log lands once FEEL.throwFlight s have passed since it left the
+    // hands (that frame's dt included). A push left over once no log is in the air or on the road (its playback was cleared) goes.
+    frame(s, dt) {
+      for (let i = 0; i < pending.length; i++) play(pending[i], s, i);
+      pending.length = 0;
+      parts.settle?.();
+      if (hold.tick(dt)) this.land(s);
+      else if (enemies.pushed.size && !hold.waiting && !logPlayback.rolls.size) enemies.pushed.clear();
+    },
+    // The log is down (hold.tick said so, after the frame's own events): it lies on the road and rolls on, its fire and the acorns show, and what it
+    // made plays now in the sim's order (its burst's ring, numbers and pushes; the falls, each with its '퐁!', its acorns and its gold; the ×N), the
+    // crushes and the falls of the rolling log as the log reaches them; the HUD and the audio get the same batch; then the held breath.
+    land(s) {
+      const id = hold.logId, held = hold.list, bodies = hold.bodies;
+      items.landLog(id);
+      logPlayback.release(id);
+      awaken.heldFire = null;
+      items.heldCoins.clear();
+      for (let k = 0; k < held.length; k++) {
+        const e = held[k], body = bodies[k];
+        // A body the sim has let go: its number, its '퐁!' and its gold read it from the body the hold kept.
+        if (body && !enemies.find(e.id)) locations.set(e.id, body);
+        else if (e.type === 'kill' && !locations.has(e.id)) locations.set(e.id, e);
+        pending.push(e);
+      }
+      for (let i = 0; i < pending.length; i++) play(pending[i], s, i);
+      pending.length = 0;
+      parts.onLand?.(hold.release());
+      parts.stop?.();
+    },
+  };
 }
 
 // 3.6.0 the cheer made visible: while a wave or its countdown runs and the hero cheers at least one tower (sim/towers.js `cheered`: within his

@@ -151,6 +151,8 @@ export function bearSits(s) {
 const quarterTurn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
 // v2.1 leaf trap pop: a popped animal hops this long (seconds, view only).
 const HOP_TIME = 0.45;
+// 3.6.0 손맛 한 방: a held fall (kill's `held`) stands at most this many seconds before it falls on its own (its fall was lost with the log's playback).
+export const HELD_MAX = 1.5;
 export class Enemies {
   constructor(scene, assets, batches, terrain, fx, camera, feel) {
     this.assets = assets;
@@ -204,6 +206,9 @@ export class Enemies {
     this.tick = 0;
     this.shells = new Map();
     this.hops = new Map();
+    // 3.6.0 손맛 한 방: a body the thrown log's burst or its roll pushed back while the log is still in the air is drawn this many metres ahead along its
+    // way, where it stood, until its push plays (view/hand-feel.js; the view deletes it).
+    this.pushed = new Map();
     // 3.3.0 스컹크: when each skunk last sprayed (view clock); it stands on its front paws for a moment.
     this.sprays = new Map();
     // 3.5.0 청개구리: each frog's sac, { family, at }: the colour it wears and when it last changed (the pop), made when the frog is first drawn.
@@ -244,6 +249,7 @@ export class Enemies {
     this.layers.clear();
     this.shells.clear();
     this.hops.clear();
+    this.pushed.clear();
     this.sprays.clear();
     this.sacs.clear();
     this.clock = 0;
@@ -628,8 +634,9 @@ export class Enemies {
       const ant = antLike(e.type), emergence = Math.min(1,e.d);
       const lateral = ant ? emergence*antLane(e.id) : mergeLane(e, this.ownEnds);
       const along = ant ? emergence * .13 * Math.sin(e.id * 17.17) : 0;
-      const x = e.x + offset * e.hitX / norm + lateral*Math.cos(e.yaw) + along*Math.sin(e.yaw);
-      const z = e.z + offset * e.hitZ / norm - lateral*Math.sin(e.yaw) + along*Math.cos(e.yaw);
+      const push = this.pushed.size ? this.pushed.get(e.id) ?? 0 : 0;
+      const x = e.x + offset * e.hitX / norm + lateral*Math.cos(e.yaw) + (along + push)*Math.sin(e.yaw);
+      const z = e.z + offset * e.hitZ / norm - lateral*Math.sin(e.yaw) + (along + push)*Math.cos(e.yaw);
       this.fx.mark(x, ground + 0.037, z, e.size * size * 1.2, 0x33213c, e.flying ? 0.31 : 0.53, 0);
       if (boss) {
         this.shellPhase = 0;
@@ -851,7 +858,21 @@ export class Enemies {
   // final: the story's last stage. Only there does the bear sit down at its death (the victory scene's seat); on any
   // other stage (stage 8's bear, an endless run) it dies like the other bosses, and the bear retreats into the snow. A
   // caller that leaves it out gets that ordinary death, never the seat.
-  kill(e, final = false) {
+  // 3.6.0 손맛 한 방 held: a fall the view plays later (one the thrown log made while it was still in the air, view/hand-feel.js, or one the rolling
+  // log made before its playback reaches the body): the body stands where it fell, as it was, until the same fall comes unheld and it tumbles from
+  // there; the moment of the fall (fall below) waits with it. One left standing HELD_MAX s falls on its own.
+  kill(e, final = false, held = false) {
+    // A body falls once: the same fall again (held again, or after a held one fell on its own) adds nothing.
+    for (let i = 0; i < this.dead.length; i++) {
+      const d = this.dead[i];
+      if (d.id !== e.id || d.sit) continue;
+      if (held || !d.held) return;
+      d.held = false;
+      d.sit = e.boss && final && e.enemy === 'bear';
+      d.snow = e.boss && !d.sit && e.enemy === 'bear';
+      this.fall(e, d);
+      return;
+    }
     const old = this.find(e.id),
       d = this.free.pop() || {};
     d.id = e.id;
@@ -873,16 +894,25 @@ export class Enemies {
     d.snow = e.boss && !d.sit && e.enemy === 'bear';
     d.rig = e.boss ? this.takeBoss(e.id, e.enemy) : null;
     d.popped = false;
-    // 3.5.0 쇠똥구리: a beetle that falls with its snowball still whole leaves it in a puff of snow.
-    if (old?.ball > 0) {
-      this.fx.burst('smoke', d.x, d.y + 0.4, d.z, 5, SNOW, 1.6);
-      this.fx.burst('chip', d.x, d.y + 0.4, d.z, 5, 0xffffff, 2);
-    }
+    d.ball = old?.ball > 0;
+    d.held = held;
+    d.wait = 0;
+    d.event = held ? e : null;
     if (d.rig) d.rig.rig.root.visible = true;
     const length = Math.hypot(e.x, e.z) || 1;
     d.dx = length === 1 && e.x === 0 ? 0.6 : e.x / length;
     d.dz = e.z / length;
     this.dead.push(d);
+    if (!held) this.fall(e, d);
+  }
+  // The moment of a fall: a snowball's puff, a leader's slow fall and its bursts, an elite's stop.
+  fall(e, d) {
+    d.event = null;
+    // 3.5.0 쇠똥구리: a beetle that falls with its snowball still whole leaves it in a puff of snow.
+    if (d.ball) {
+      this.fx.burst('smoke', d.x, d.y + 0.4, d.z, 5, SNOW, 1.6);
+      this.fx.burst('chip', d.x, d.y + 0.4, d.z, 5, 0xffffff, 2);
+    }
     if (e.boss) {
       this.feel.bossDeath();
       this.fx.burst('coin', e.x, e.y + 0.7, e.z, 28, 0xffffff, 4.4);
@@ -920,7 +950,9 @@ export class Enemies {
     }
     let n = 0;
     for (const d of this.dead) {
-      d.age += dt;
+      // 3.6.0 a held fall stands still (its age stays 0: upright, as it was) until it plays.
+      if (!d.held) d.age += dt;
+      else if ((d.wait += dt) >= HELD_MAX) { d.held = false; this.fall(d.event, d); }
       if (d.sit) {
         const p = this.params;
         p.speed = 0;

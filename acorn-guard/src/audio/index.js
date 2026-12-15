@@ -2,8 +2,7 @@ import { clamp, createBeam, createSynth } from './synth.js';
 import { effects } from './effects.js';
 import { createScore } from './music.js';
 import { CHAPTERS } from '../data/chapters.js';
-import { feverCues, jackpotCue } from '../view/reward-cues.js';
-import { FEEL } from '../view/feel.js';
+import { feverCues, jackpotCue, multiShows } from '../view/reward-cues.js';
 import { ENDLESS_MAP } from '../data/endless-forest.js';
 import { TOWER_ORDER } from '../data/towers.js';
 
@@ -36,7 +35,7 @@ const LIMITS = {
   // 3.5.0 the guests (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): six worm pops and four frog croaks a second, one deer bleat a second, the
   // badgers' scratching two at a time (update()), a snowball's crunch or hiss and a badger breaking out.
   wormPop: [6, 1], croak: [4, 1], bleat: [1, 1], scratch: [2, 0.5], crunch: [2, 0.2], hiss: [2, 0.3], breach: [1, 0.4],
-  // 3.6.0 손맛 한 방: the thrown log's burst, one a throw.
+  // 3.6.0 손맛 한 방: the thrown log's burst, one a landing.
   logBurst: [1, 0.3],
 };
 // 3.5.0 오소리: one scratch every DIG_BEAT s of sim time from each digging badger, at most DIG_VOICES of them.
@@ -232,7 +231,9 @@ export function createAudio() {
     const pitch = (620 / (size + 0.43)) * 2 ** ((Math.random()*2-1)/12 + Math.min(combo,12)/24);
     play(e.elite || size >= 0.85 ? 'bigPop' : 'pop', e, e.elite ? 4 : 2, pitch);
   }
-  function handle(events, state) {
+  // late: a batch the view held back and plays now (3.6.0: what a thrown log made while in the air, at its landing, view/hand-feel.js); the stage
+  // may have ended meanwhile, which only the state still says.
+  function handle(events, state, late = false) {
     if (!events?.length) return;
     const feverStarts = feverCues(events, state);
     if (!live()) { pops.clear(); return; }
@@ -241,11 +242,13 @@ export function createAudio() {
     heroZ = state.hero?.z ?? 0;
     // A chapter-ending hit can close the wave, chapter and story in one drain.
     // Give the longest cadence the downbeat instead of playing three at once.
-    const ending = events.some(e => e.type === 'victory' || e.type === 'chapterClear' || e.type === 'lost');
+    const ending = events.some(e => e.type === 'victory' || e.type === 'chapterClear' || e.type === 'lost') ||
+      (late && (state.phase === 'victory' || state.phase === 'chapterClear' || state.phase === 'lost'));
     const victory = ending && events.some(e => e.type === 'victory');
-    // 3.6.0 손맛 한 방: a log thrown in this batch ('logRoll' with `from`) is in the air for FEEL.throwFlight s (view/hand-feel.js): its whoosh
-    // ('ult') plays at once, the burst's boom that far ahead on the audio clock, and the burst's hits (by 'ult') are the boom, not thuds of their own.
-    let thrown = false;
+    // 3.6.0 손맛 한 방: the throw ('logRoll' with `from`) whooshes at once; the view holds its burst ('ult') and everything the log made until it lands
+    // (view/hand-feel.js) and hands them here then (main.js), so the boom comes as the log is seen to land, on the view's clock whatever slows it.
+    // The burst's hits (by 'ult', after their 'ult') are the boom, not thuds of their own.
+    let burst = false;
     for (const e of events) {
       if (music && (e.type === 'ult' || e.type === 'chapterClear' ||
           (e.type === 'spawn' && e.boss) ||
@@ -307,7 +310,7 @@ export function createAudio() {
           break;
         }
         case 'hit':
-          if (thrown && e.by === 'ult') break;
+          if (burst && e.by === 'ult') break;
           swarmSound(e.crit ? 'crit' : e.blocked ? 'armor' : 'hit', e, e.crit ? 3 : 1, e.big);
           break;
         // 3.2.0: the ember's tick (damage type blast) is a soft crackle, not the venom's drip; at most two a second whatever the board.
@@ -378,7 +381,8 @@ export function createAudio() {
           break;
         }
         case 'luckyUpgrade': play('luckyStar', null, 6); break;
-        case 'multiKill': play('multiKill', e, 4); break;
+        // 3.6.0 the common pops are quieter: the chime goes with the ×N pill (reward-cues.js multiShows), not with every sweep of four.
+        case 'multiKill': if (multiShows(state, e.count)) play('multiKill', e, 4); break;
         case 'transform': play('transform', e, 3); break;
         case 'leak': play('leak', null, 6); break;
         case 'rush': play('rush', state.enemies?.find(enemy => enemy.id === e.id), 3); break;
@@ -412,11 +416,8 @@ export function createAudio() {
         case 'perkOffer': play('flip', null, 4); break;
         case 'perkPick': play('pick', null, 5); break;
         case 'ultReady': play('ready', null, 5); break;
-        case 'logRoll': if (e.from) thrown = true; break;
-        case 'ult':
-          play('ult', e, 6);
-          play('logBurst', e, 6, thrown ? FEEL.throwFlight : 0);
-          break;
+        case 'logRoll': if (e.from) play('ult', e, 6); break;
+        case 'ult': burst = true; play('logBurst', e, 6); break;
         case 'crateDrop': airborne.add(e.id); play('crateDrop', e, 4); break;
         case 'crateRoll': play('basket', null, 4); break;
         case 'crateOpen':

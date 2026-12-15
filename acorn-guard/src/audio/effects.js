@@ -289,13 +289,13 @@ export const effects = {
     s.noise(280, 0.44, 0.31, { to: 3300, attack: 0.18 });
     s.tone(150, 0.34, 0.10, { to: 1050, wave: 'triangle', attack: 0.04 });
   },
-  // 3.6.0 손맛 한 방: the thrown log bursts where it lands, `at` s after the throw (audio/index.js schedules it on the audio clock): a big boom and the
-  // crackle of the fire it lights.
-  logBurst(s, at = 0) {
-    boom(s, 1.15, at);
-    s.noise(2700, 0.02, 0.05, { at: at + 0.09, to: 1500, q: 2 });
-    s.noise(1900, 0.016, 0.04, { at: at + 0.13, to: 1100, q: 2 });
-    s.noise(3200, 0.013, 0.035, { at: at + 0.18, to: 1800, q: 2 });
+  // 3.6.0 손맛 한 방: the thrown log bursts where it lands (the view hands its 'ult' over as the log is seen to land: audio/index.js): a big boom and
+  // the crackle of the fire it lights.
+  logBurst(s) {
+    boom(s, 1.15);
+    s.noise(2700, 0.02, 0.05, { at: 0.09, to: 1500, q: 2 });
+    s.noise(1900, 0.016, 0.04, { at: 0.13, to: 1100, q: 2 });
+    s.noise(3200, 0.013, 0.035, { at: 0.18, to: 1800, q: 2 });
   },
   falling: s => s.tone(950, 0.16, 0.050, { to: 410, attack: 0.022 }),
   crateDrop: s => s.tone(1240, 0.63, 0.09, { to: 480, wobble: [7, 55], attack: 0.054 }),

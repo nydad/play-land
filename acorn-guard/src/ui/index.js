@@ -478,9 +478,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   // A boss ability's toast holds the next ordinary ability toast back for ABILITY_GAP ms.
   const ABILITY_GAP=6000;
+  // 3.6.0: it says what the leader does now, so its fall takes it (leader: notices.js leaderLines).
   function bossToast(title,desc,id) {
     nextAbilityToast=performance.now()+ABILITY_GAP;
-    enqueue(title,desc,id,'boss',{duration:2800,ttl:8000});
+    enqueue(title,desc,id,'boss',{duration:2800,ttl:8000,leader:id});
   }
   // A boss gimmick is told once per fight (the boss's id), until a retry starts the fight again.
   function firstTime(id,what) {
@@ -573,7 +574,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
           if(told(surprisesSaid,'roar')) enqueue(LEADER_RULES.roarToast,'',id,'boss',{duration:2800,ttl:9000});
         } else if(e.ability==='brace') {
           // v3.2.0 마지막 질주: said the first time a leader braces in a run; the bar and the dash's marks say it every time.
-          if(told(surprisesSaid,'lastStand')) enqueue(LEADER_RULES.standToast(live.chapter),'',id,'boss',{duration:2800,ttl:8000});
+          // 3.6.0: its fall takes the line (said again at the next brace when it was dropped unseen: the kill case).
+          if(told(surprisesSaid,'lastStand')) enqueue(LEADER_RULES.standToast(live.chapter),'',id,'boss',{duration:2800,ttl:8000,leader:id,once:'lastStand'});
         } else if((e.ability==='roar' || e.ability==='acid' || e.ability==='thorns') && stunBoss(id) && firstTime(e.id,'roar')) {
           // v2.1: the crow king's screech and the king beetle's shock stop the towers near them. v3.1.2: so does the bear's roar. v3.1.7: the ant king's acid and the hedgehog king's thorns.
           bossToast(...stunLine(id,live.chapter),id);
@@ -585,7 +587,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
           bossToast('곰이 화났어요!','개미 떼가 몰려와요 · 곰이 빨라졌어요',id);
         } else if(abilities[e.ability] && (phaseAbilities.has(e.ability) || performance.now()>=nextAbilityToast)) {
           nextAbilityToast=performance.now()+ABILITY_GAP;
-          enqueue(e.ability==='roar' && roarWords[id] || abilities[e.ability],'',id,'ability');
+          enqueue(e.ability==='roar' && roarWords[id] || abilities[e.ability],'',id,'ability',{leader:id});
         }
         haptic(38);break;
       }
@@ -649,11 +651,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
 
       // 3.2.0 round 2: a leader that falls or reaches the barn keeps its row a moment, with the word for it (boss-hud.js).
       // 3.6.0 손맛 한 방: and the leader's own lines still waiting or showing ('가시 비가 내려요!', '마지막 힘으로 달려요!') go with it, once no other leader
-      // of its kind is left on the field (notices.js leaderLines).
+      // of its kind is left on the field (notices.js leaderLines); a line said once a run that goes unseen may be said again.
       case 'kill':
         if(e.boss && !e.decoy) {
           bossHud.end(e.id,'down');
-          if(!live.bosses.some(b=>b.type===e.enemy)) notices.drop(leaderLines(e.enemy));
+          if(!live.bosses.some(b=>b.type===e.enemy)) notices.drop(leaderLines(e.enemy),(n,shown)=>{if(n.once && !shown) surprisesSaid.delete(n.once);});
         }
         break;
       case 'leak':case 'bossLeak': {

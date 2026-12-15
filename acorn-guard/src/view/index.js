@@ -23,7 +23,7 @@ import { wardOf, sheltered } from './status-cues.js';
 import { DisableBook, leaderLook, lookOf } from './disable-looks.js';
 import { DisableMarks } from './disable-marks.js';
 import { AwakenFx } from './awaken-fx.js';
-import { hitStyle, isBurn, pongStyle, synOf } from './number-style.js';
+import { hitStyle, isBurn, synOf } from './number-style.js';
 import { awakenTier } from '../data/abilities.js';
 import { AFFIXES, WANTED } from '../data/omens.js';
 import { Numbers } from './numbers.js';
@@ -34,7 +34,7 @@ import { Mood } from './mood.js';
 import { RoadCues } from './roads.js';
 import { SNOW, SOIL, digPins } from './guest-looks.js';
 import { drawLogAim } from './log-aim.js';
-import { ThrowHold, drawCheerAura } from './hand-feel.js';
+import { ThrowHold, drawCheerAura, pongFor, throwRouting } from './hand-feel.js';
 import './level-up.css';
 
 function findId(list, id) {
@@ -161,24 +161,21 @@ export function createView(canvas, options = {}) {
   let horn = null;
   // v3.1.8 the ambush warnings still counting down: {pathId, left, total} (a burrow pulses red until its burst).
   const ambushes = [];
-  // 3.6.0 손맛 한 방: what the thrown log's landing waits for (view/hand-feel.js), and the two hands that play it then (made once: nothing allocates).
+  // 3.6.0 손맛 한 방: what the thrown log's landing waits for (view/hand-feel.js): taken from each batch as it is delivered (handle), played when
+  // the log lands (update), and handed to the HUD and the audio then (options.onLand, main.js).
   const hold = new ThrowHold();
-  let landState = null;
-  const playHeld = (e, body) => {
-    // A body the burst felled is gone from the sim's list by now: its number still reads its size from the body the hold kept.
-    if (body && !enemies.find(e.id)) locations.set(e.id, body);
-    event(e, landState, -1);
-  };
-  const showPong = (id, x, y, z, big) => numbers.pong(id, x, y, z, big);
-  // The log is down: its burst rings, its numbers and '퐁!' rise, it rolls on, and the game holds its breath for FEEL.throwStop s (not with reduced motion).
-  function land(s) {
-    const id = hold.logId;
-    landState = s;
-    hold.drain(playHeld, showPong);
-    landState = null;
-    items.landLog(id);
-    logPlayback.release(id);
-    if (!calm) feel.hitStop(FEEL.throwStop);
+  const throws = throwRouting({ hold, pending, locations, enemies, items, logPlayback, awaken, event, gild, restart,
+    settle: () => { blast = null; }, onLand: batch => options.onLand?.(batch), stop: () => { if (!calm) feel.hitStop(FEEL.throwStop); } });
+  // A fall in a gold wave (or a toad's) gilds the acorns it dropped: the coinSpawns just before it in the batch.
+  function gild(e, i) {
+    if (e.decoy) return;
+    const wave = (enemies.find(e.id) ?? locations.get(e.id))?.wave ?? latestWave;
+    if (e.enemy !== 'toad' && !goldWaves.has(wave)) return;
+    for (let k = i - 1; k >= 0; k--) {
+      const drop = pending[k];
+      if (drop.type !== 'coinSpawn' || drop.x !== e.x || drop.z !== e.z) break;
+      items.gildDrop(drop.ids);
+    }
   }
   let gen = null,
     needsReset = true,
@@ -579,15 +576,12 @@ export function createView(canvas, options = {}) {
         break;
       case 'logEnd':logPlayback.end(e);break;
       case 'logRoll': {
-        // 3.6.0 손맛 한 방: a log still in the air lands first (the sim refuses a throw while the last log rolls: this only keeps the queue sound).
-        if (e.from && hold.waiting) land(s);
-        logPlayback.start(e, !!e.from && items.logArc(e));
+        // 3.6.0 손맛 한 방: the log is thrown (e.from: where the hero stood): it flies from his hands to its spot (items.logArc, trailing embers) while
+        // everything it makes waits for it to land (hold, view/hand-feel.js; handle took it from the batch).
+        logPlayback.start(e, hold.waiting && hold.logId === e.id && items.logArc(e));
         fx.burst('dust', h.x, terrain.height(h.x, h.z) + 0.12, h.z, 4, 0xd2b48a, 1.2);
-        // 3.2.3 the log is alight: a few sparks leave the hero's hands with it. 3.6.0 it is thrown (e.from: where the hero stood): it flies from
-        // his hands to its spot (items.logArc, trailing embers), and its burst (the 'ult' event), the burst's numbers and the log on the road
-        // wait for it to land (hold, view/hand-feel.js).
+        // 3.2.3 the log is alight: a few sparks leave the hero's hands with it.
         fx.burst('star', h.x, terrain.height(h.x, h.z) + 0.9, h.z, 6, 0xffb347, 1.6);
-        if (items.flying(e.id)) hold.arm(e.id);
         break;
       }
       case 'shieldBreak': {
@@ -686,23 +680,10 @@ export function createView(canvas, options = {}) {
           village.cheer(2.6);
           fx.burst('star', h.x, terrain.height(h.x, h.z) + 1.9, h.z, 8, 0xffe27a, 2.4, true);
         }
-        // 3.6.0 손맛 한 방: '퐁!' over a fall the hero's own hand made (his throw, the log, its burst, its fire), gold over a leader's (number-style.js
-        // pongStyle; a tower's kill keeps its poof). One the thrown log's burst made rises when the log lands.
-        const word = pongStyle(e);
-        if (word) {
-          const big = word === 'pongBig', y = (e.y ?? 0) + enemies.headHeight(enemies.find(e.id) ?? locations.get(e.id)) + terrain.height(e.x, e.z) + 0.2;
-          if (!(e.by === 'ult' && hold.deferPong(e.id, e.x, y, e.z, big))) numbers.pong(e.id, e.x, y, e.z, big);
-        }
-        const wave = enemies.find(e.id)?.wave ?? latestWave;
-        if (e.enemy === 'toad' || goldWaves.has(wave)) {
-          // A kill follows its coinSpawn (and a second pile for stolen loot).
-          // Keep the tint on these IDs even if the wave ends before pickup.
-          for (let i = index - 1; i >= 0; i--) {
-            const drop = pending[i];
-            if (drop.type !== 'coinSpawn' || drop.x !== e.x || drop.z !== e.z) break;
-            items.gildDrop(drop.ids);
-          }
-        }
+        // 3.6.0 손맛 한 방: '퐁!' over a fall the hero's own hand made (his throw, the log, its burst, its fire), gold over a leader's (hand-feel.js
+        // pongFor; a tower's kill keeps its poof). A fall the thrown log made plays when the log lands, or reaches it, '퐁!' and all (hand-feel.js
+        // throwRouting). (Its acorns were gilded before it played: gild.)
+        pongFor(numbers, e, (e.y ?? 0) + enemies.headHeight(enemies.find(e.id) ?? locations.get(e.id)) + terrain.height(e.x, e.z) + 0.2);
         if (!TRANSFORMS[e.enemy]) enemies.kill(e, bearSits(s));
         break;
       }
@@ -917,6 +898,8 @@ export function createView(canvas, options = {}) {
         break;
       }
       case 'knock': {
+        // 3.6.0 a push the landing held: the body is drawn where it is now (enemies.pushed).
+        if (enemies.pushed.size) enemies.pushed.delete(e.id);
         const m = enemies.find(e.id) ?? locations.get(e.id);
         if (m) fx.burst('dust', m.x, 0.15, m.z, 4, 0xc19970, 1 + e.dist);
         break;
@@ -1075,19 +1058,20 @@ export function createView(canvas, options = {}) {
         break;
     }
   }
+  // 3.6.0 손맛 한 방: what a thrown log's landing waits for leaves the batch here (view/hand-feel.js throwRouting), in place: the HUD and the audio
+  // read the same batch after the view (main.js deliver) and get those events with the landing (options.onLand).
   function handle(events) {
     if (disposed) return;
-    for (const e of events) {
-      if (e.type === 'reset') {
-        pending.length = 0;
-        needsReset = true;
-        load = e.reason !== 'start';
-        feel.reset();
-        fx.reset();
-        numbers.reset();
-        camera.reset();
-      } else pending.push(e);
-    }
+    throws.handle(events);
+  }
+  // A 'reset' in a batch (throws.handle has emptied pending and the hold).
+  function restart(e) {
+    needsReset = true;
+    load = e.reason !== 'start';
+    feel.reset();
+    fx.reset();
+    numbers.reset();
+    camera.reset();
   }
   function towerAccents(s) {
     numbers.starMarks.length=0;
@@ -1241,26 +1225,19 @@ export function createView(canvas, options = {}) {
     barnPulsed = false;
     fx.beginFrame(stage.economy, stage.crowded);
     numbers.setBudget(stage.economy, stage.crowded);
-    // Which bodies stand in an ember patch, before the events (their ticks) and the bodies are handled.
+    // Which bodies stand in an ember patch, before the events (their ticks) and the bodies are handled. 3.6.0: not in the fire of a log in the air.
+    if (hold.waiting) awaken.holdFire(fields, hold.x, hold.z);
     awaken.mark(fields, s.enemies);
     for (const w of s.wave.running) if (w.mod === 'gold') goldWaves.add(w.globalIndex);
-    for (let i=0;i<pending.length;i++) {
-      const e=pending[i];
-      // 3.6.0 손맛 한 방: the thrown log's burst and its hits wait for the landing (the body a hit struck is kept for its number).
-      if (hold.wants(e) && hold.put(e, e.type === 'hit' ? enemies.find(e.id) ?? null : null)) continue;
-      if (!e.logId || !logPlayback.queue(e)) event(e,s,i);
-    }
-    hold.close();
+    // The frame's events, then (3.6.0) the thrown log's landing once FEEL.throwFlight s of game time have passed (this frame's included).
+    throws.frame(s, dt);
     for (const id of heroShots.keys()) if (clock - heroShots.get(id) > FEEL.heroShotWindow) heroShots.delete(id);
-    for (const id of goldWaves) {
+    // (A gold wave stays known while a log is in the air: the falls it holds may be that wave's last.)
+    if (!hold.waiting) for (const id of goldWaves) {
       let alive = false;
       for (const w of s.wave.running) if (id === w.globalIndex) { alive = true; break; }
       if (!alive) goldWaves.delete(id);
     }
-    blast = null;
-    pending.length = 0;
-    // 3.6.0 the thrown log lands after FEEL.throwFlight s of game time (this frame's included).
-    if (hold.tick(dt)) land(s);
     load = false;
     // 3.4.0: the endless forest's camera keeps to the ground open now (the story's regions and the open clearings).
     camera.regions = source?.openRegions ?? null;

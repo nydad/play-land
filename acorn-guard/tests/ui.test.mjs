@@ -2875,47 +2875,76 @@ test('3.6.0 a mega jackpot says 대박! +N with every site at Lv5 (nothing left 
   assert.match(audio,/if \(jackpotCue\(state, e\)\) play\('jackpot', e, 6, e\.tier\);/);
 });
 
-test('3.6.0 a leader\'s fall takes its own waiting and showing lines with it, once no other leader of its kind is on the field', () => {
+test('3.6.0 a leader\'s fall takes its own waiting and showing lines with it, once no other leader of its kind is on the field; the lines still true stay', () => {
   const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8'), block=uiCase(ui,'kill');
   assert.ok(block,'the HUD\'s kill case');
-  const fresh=()=>{
+  // The lines a leader's fall takes are the ones tagged with it (leader): its abilities' warnings, the ability words and its last stand's.
+  assert.match(ui,/enqueue\(title,desc,id,'boss',\{duration:2800,ttl:8000,leader:id\}\);/,'bossToast');
+  assert.match(ui,/enqueue\(LEADER_RULES\.standToast\(live\.chapter\),'',id,'boss',\{duration:2800,ttl:8000,leader:id,once:'lastStand'\}\);/);
+  assert.match(ui,/enqueue\(e\.ability==='roar' && roarWords\[id\] \|\| abilities\[e\.ability\],'',id,'ability',\{leader:id\}\);/);
+  // The ones still true after it falls carry no leader: the roar's rule (said once a run), a buried tower's dig-out line, the mole king's flank.
+  assert.match(ui,/enqueue\(LEADER_RULES\.roarToast,'',id,'boss',\{duration:2800,ttl:9000\}\);/);
+  assert.match(ui,/type,'boss',\{duration:2600,ttl:2600\}\);/);
+  assert.match(ui,/'moleking','boss',\{duration:2800,ttl:8000\}\);/);
+  const fresh=(standFirst=false)=>{
     const shown=[];
     const q=makeNoticeQueue({allowed:()=>true,show:n=>shown.push(n.title),hide(){},now:()=>0,schedule:()=>0,cancel(){}});
-    q.enqueue('가시 비가 내려요!','',  'hedgeking','boss',{duration:2800,ttl:8000});
-    q.enqueue('대장이 마지막 힘으로 달려요!','','hedgeking','boss',{duration:2800,ttl:8000});
-    q.enqueue('곰이 화났어요!','','bear','boss',{duration:2800,ttl:8000});
+    const stand=()=>q.enqueue(LEADER_RULES.standToast(6),'','hedgeking','boss',{duration:2800,ttl:8000,leader:'hedgeking',once:'lastStand'});
+    if (standFirst) stand();
+    q.enqueue('가시 비가 내려요!','','hedgeking','boss',{duration:2800,ttl:8000,leader:'hedgeking'});
+    if (!standFirst) stand();
+    q.enqueue('가시를 세웠어요!','','hedgeking','ability',{leader:'hedgeking'});
+    q.enqueue(LEADER_RULES.roarToast,'','hedgeking','boss',{duration:2800,ttl:9000});
+    q.enqueue('곰이 화났어요!','','bear','boss',{duration:2800,ttl:8000,leader:'bear'});
+    q.enqueue('왼쪽 길로 두더지 3마리!','두더지 왕이 보냈어요 · 땅속으로 숨어서 와요','moleking','boss',{duration:2800,ttl:8000});
+    q.enqueue('초소가 묻혔어요!','두더지 초소 곁에 2초 서서 파내요','moleking','boss',{duration:2600,ttl:2600});
     q.enqueue('대박! +10','','gold','jackpot');
     q.update();
     return {q,shown};
   };
-  const run=(q,e,bosses)=>{
+  const all=q=>[q.current,...q.waiting].filter(Boolean).map(n=>n.title);
+  const run=(q,e,bosses,said=new Set(['lastStand','roar']))=>{
     const ended=[];
-    new Function('bossHud','notices','leaderLines','live','e','switch(e.type){'+block+'}')({end:(...a)=>ended.push(a)},q,leaderLines,{bosses},e);
-    return ended;
+    new Function('bossHud','notices','leaderLines','surprisesSaid','live','e','switch(e.type){'+block+'}')({end:(...a)=>ended.push(a)},q,leaderLines,said,{bosses},e);
+    return {ended,said};
   };
   const kill={type:'kill',id:41,enemy:'hedgeking',boss:true,by:'tower',x:0,y:0,z:0};
   {
     const {q,shown}=fresh();
     assert.equal(shown[0],'가시 비가 내려요!','the leader\'s line is showing');
-    const ended=run(q,kill,[]);
+    const {ended,said}=run(q,kill,[]);
     assert.deepEqual(ended,[[41,'down']]);
-    assert.ok(![q.current,...q.waiting].some(n=>n?.kind==='boss' && n.id==='hedgeking'),'no line of the fallen leader is left');
-    assert.ok(q.waiting.some(n=>n.id==='bear') || q.current?.id==='bear','another leader\'s line stays');
-    assert.ok([q.current,...q.waiting].some(n=>n?.title==='대박! +10'));
+    assert.ok(!all(q).some(t=>t==='가시 비가 내려요!' || t==='가시를 세웠어요!' || t===LEADER_RULES.standToast(6)),'no line of what the fallen leader does is left: '+all(q));
+    for (const t of [LEADER_RULES.roarToast,'곰이 화났어요!','왼쪽 길로 두더지 3마리!','초소가 묻혔어요!','대박! +10']) assert.ok(all(q).includes(t),t+' stays');
+    assert.deepEqual([...said],['roar'],'the last stand\'s line went unseen: it may be said at the next brace; the roar\'s rule stays said');
+  }
+  {
+    // Its last stand's line was showing as it fell: it was seen, so it stays said.
+    const {q,shown}=fresh(true);
+    assert.equal(shown[0],LEADER_RULES.standToast(6));
+    assert.deepEqual([...run(q,kill,[]).said],['lastStand','roar']);
+    assert.ok(!all(q).includes(LEADER_RULES.standToast(6)));
+  }
+  {
+    // The mole king falls: its flank and a buried tower's line are still true (its moles still come, the tower is still under).
+    const {q}=fresh();
+    run(q,{...kill,id:43,enemy:'moleking'},[]);
+    assert.ok(all(q).includes('왼쪽 길로 두더지 3마리!') && all(q).includes('초소가 묻혔어요!'));
   }
   {
     // Another hedgehog king still walks (an endless seat): its lines stay.
     const {q}=fresh();
     run(q,kill,[{id:42,type:'hedgeking'}]);
-    assert.ok([q.current,...q.waiting].some(n=>n?.kind==='boss' && n.id==='hedgeking'));
+    assert.ok(all(q).includes('가시를 세웠어요!') && all(q).includes(LEADER_RULES.standToast(6)));
   }
   {
     // A frost fox's look-alike is no leader: nothing goes.
-    const {q}=fresh(), before=q.waiting.length;
-    assert.deepEqual(run(q,{...kill,enemy:'frostfox',boss:false,decoy:true},[]),[]);
-    assert.equal(q.waiting.length,before);
+    const {q}=fresh(), before=all(q).length;
+    assert.deepEqual(run(q,{...kill,enemy:'frostfox',boss:false,decoy:true},[]).ended,[]);
+    assert.equal(all(q).length,before);
   }
-  assert.equal(leaderLines('owl')({kind:'boss',id:'owl'}),true);
-  assert.equal(leaderLines('owl')({kind:'ability',id:'owl'}),false);
-  assert.equal(leaderLines('owl')({kind:'boss',id:'bear'}),false);
+  assert.equal(leaderLines('owl')({kind:'boss',id:'owl',leader:'owl'}),true);
+  assert.equal(leaderLines('owl')({kind:'ability',id:'owl',leader:'owl'}),true);
+  assert.equal(leaderLines('owl')({kind:'boss',id:'owl',leader:null}),false,'an untagged line of the same id stays');
+  assert.equal(leaderLines('owl')({kind:'boss',id:'bear',leader:'bear'}),false);
 });

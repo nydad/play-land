@@ -1,14 +1,16 @@
 // Keep a log on screen long enough to read its direction even when an entire short roll
 // falls between two presented frames. Normal rolls follow the simulation's road distance. 3.2.3: the burning log rolls either way along its
 // road (event.dir: -1 toward the burrow, +1 toward the barn), so every comparison below is made in the direction of the roll.
-// 3.6.0 손맛 한 방: a thrown log (held) is still in the air for FEEL.throwFlight s (view/hand-feel.js): it is not placed, shown or heard and its crushes
-// wait in its queue until release(id), when it lands at the spot and rolls on from there.
+// 3.6.0 손맛 한 방: a thrown log (held) is still in the air for FEEL.throwFlight s (view/hand-feel.js): it is not placed, shown or heard until
+// release(id), when it lands at the spot and rolls on from there (the crushes the sim made meanwhile come with the landing and queue here). A fall
+// the log made (a 'kill' by 'log', which names no log and no spot) waits behind its own crush while that is still queued (follow), so the animal
+// pops as the log reaches it, not before.
 export class LogRollPlayback {
   rolls=new Map();
   constructor(rumble) { this.rumble=rumble; }
 
   start(event,held=false) {
-    this.rolls.set(event.id,{...event,dir:event.dir??-1,start:event.d,first:true,landed:false,held,contacts:[]});
+    this.rolls.set(event.id,{...event,dir:event.dir??-1,start:event.d,first:true,landed:false,held,contacts:[],at:event.d});
   }
 
   release(id) {
@@ -25,6 +27,21 @@ export class LogRollPlayback {
     const log=this.rolls.get(event.logId);
     if (log) log.contacts.push(event);
     return !!log;
+  }
+
+  // Queues a fall right behind the crush of the same body still waiting in a log's queue; false when none waits (it plays now).
+  follow(event) {
+    for (const log of this.rolls.values()) {
+      const list=log.contacts;
+      let at=-1;
+      for (let i=list.length-1;i>=0;i--) if (list[i].id===event.id && list[i].contactD!==undefined) { at=i; break; }
+      if (at<0) continue;
+      list.push(event);
+      for (let i=list.length-1;i>at+1;i--) list[i]=list[i-1];
+      list[at+1]=event;
+      return true;
+    }
+    return false;
   }
 
   frame(live,dt,place,finish,impact=()=>{}) {
@@ -44,7 +61,12 @@ export class LogRollPlayback {
       log.first=false;
       if ((log.d-log.end)*sign<=1e-9) log.d=log.end;
       place(log);
-      while (log.contacts.length && (log.d-log.contacts[0].contactD)*sign<=1e-9) impact(log.contacts.shift());
+      // A queued fall has no spot of its own: it goes with the crush before it (log.at, the last spot passed).
+      while (log.contacts.length && (log.d-(log.contacts[0].contactD??log.at))*sign<=1e-9) {
+        const contact=log.contacts.shift();
+        if (contact.contactD!==undefined) log.at=contact.contactD;
+        impact(contact);
+      }
       log.landed=(log.d-log.end)*sign<=1e-9;
       visible.push(log);
     }

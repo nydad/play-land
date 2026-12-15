@@ -86,8 +86,9 @@ export const FEEL = Object.freeze({
   scorchTime: 2.7,
   beamFlicker: 0.055,
   ultimateFall: 0.19,
-  // 3.6.0 손맛 한 방: the thrown log's flight from the hero's hands to its spot (the burst, its numbers and the log on the road wait for it: view/hand-feel.js)
-  // and the short freeze as it lands (none with reduced motion).
+  // 3.6.0 손맛 한 방: the thrown log's flight from the hero's hands to its spot, in game seconds (all the throw made waits for it, the burst and its
+  // falls, their '퐁!', acorns and ×N, the fire, the log on the road and its boom: view/hand-feel.js) and the short freeze as it lands (none with
+  // reduced motion).
   throwFlight: 0.18,
   throwStop: 0.05,
 });

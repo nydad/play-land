@@ -95,19 +95,21 @@ export class Numbers {
     }
     this.blast = null;
   }
-  // 3.6.0 손맛 한 방: '퐁!' over a fall at (x, y, z). big: a leader's gold one, always shown. A white one waits its turn: none within PONG.gap s of the
-  // last, none while PONG.alive are up (PONG.cheap on the cheaper rungs). Returns whether it showed.
+  // 3.6.0 손맛 한 방: '퐁!' over a fall at (x, y, z). big: a leader's gold one, shown whenever the budget has room. A white one waits its turn: none
+  // within PONG.gap s of the last one shown, none while PONG.alive are up (PONG.cheap on the cheaper rungs); one the budget had no room for does
+  // not count as the last. Returns whether it showed.
   pong(id, x, y, z, big = false) {
     if (!big) {
       if (this.clock - this.lastPong < PONG.gap) return false;
       let alive = 0;
       for (const n of this.pool) if (n.active && n.style === 'pong') alive++;
       if (alive >= (this.cheap ? PONG.cheap : PONG.alive)) return false;
-      this.lastPong = this.clock;
     }
-    this.add(id, 0, x, y, z, big ? 'pongBig' : 'pong');
+    if (!this.add(id, 0, x, y, z, big ? 'pongBig' : 'pong')) return false;
+    if (!big) this.lastPong = this.clock;
     return true;
   }
+  // Returns whether the number shows (merged into one already up, or given a place): false when the budget had no room for it.
   add(id, value, x, y, z, style, blocked = false, maxHp = 0, blast = false, resist = false,
       boss = false, weight = maxHp > 0 ? Math.min(1, value / maxHp) : 0, syn = null) {
     const label = style === 'upgrade' || style === 'starUp';
@@ -143,13 +145,13 @@ export class Numbers {
         n.x = x; n.y = y + 0.35; n.z = z;
         n.popped = this.clock;
         n.dirty = true;
-        return;
+        return true;
       }
       if (n.priority <= priority && (!oldest || n.priority < oldest.priority ||
           (n.priority === oldest.priority && n.born < oldest.born))) oldest = n;
     }
     // Let a player read a new ordinary number before another target displaces it.
-    if (!chosen && (!oldest || (!priority && this.clock - oldest.born < FEEL.numberWindow))) return;
+    if (!chosen && (!oldest || (!priority && this.clock - oldest.born < FEEL.numberWindow))) return false;
     const n = chosen || oldest;
     if (!n.active) this.active++;
     n.priority = priority;
@@ -171,6 +173,7 @@ export class Numbers {
     n.lift = 0;
     n.drift = style === 'multi' || this.calm ? 0 : (Math.random() - 0.5) * 20;
     n.dirty = true;
+    return true;
   }
   label(n) {
     n.dirty = false;

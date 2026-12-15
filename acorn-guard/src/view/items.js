@@ -32,6 +32,8 @@ export class Items {
     this.lastCoins = new Map();
     this.currentCoins = new Set();
     this.goldDrops = new Set();
+    // 3.6.0 손맛 한 방: the acorns of a fall the thrown log made while it was still in the air are not drawn before it lands (view/hand-feel.js).
+    this.heldCoins = new Set();
     this.crates = new Map();
     this.frame = 0;
     this.params = {};
@@ -70,7 +72,7 @@ export class Items {
     fl.yaw = e.yaw ?? 0; fl.wide = !!e.wide;
     return true;
   }
-  // The view's hold says the log is down (view/index.js land): the next rollLogs draws it on the road, already landed, with the thump.
+  // The view's hold says the log is down (hand-feel.js throwRouting land): the next rollLogs draws it on the road, already landed, with the thump.
   landLog(id) {
     const fl = this.flight;
     if (fl.on && fl.id === id) fl.landed = true;
@@ -200,6 +202,9 @@ export class Items {
   }
   gildDrop(ids) {
     for (const id of ids) this.goldDrops.add(id);
+  }
+  holdCoins(ids) {
+    for (const id of ids) this.heldCoins.add(id);
   }
   steal(e, thief, s) {
     if (!thief) return;
@@ -336,6 +341,7 @@ export class Items {
       this.coinBounds.center.set(c.x, c.y + 1, c.z);
       this.coinBounds.radius = 3;
       if (frustum && !frustum.intersectsSphere(this.coinBounds)) continue;
+      if (this.heldCoins.size && this.heldCoins.has(c.id)) continue;
       const rest = c.state === 'rest',
         magnet = c.state === 'magnet';
       const golden = c.golden || this.goldDrops.has(c.id);
@@ -500,6 +506,7 @@ export class Items {
     this.currentCoins.clear();
     this.lastCoins.clear();
     this.goldDrops.clear();
+    this.heldCoins.clear();
     this.rolling.length = this.spent.length = 0;
     this.flight.on = this.flight.landed = false;
     this.drops.length = 0;

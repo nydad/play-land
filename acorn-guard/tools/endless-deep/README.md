@@ -66,21 +66,23 @@ Every board has 23 towers, all at Lv5.
 
 ### 3.6.0 from these files (gate 6's reference)
 
-Each run goes to k170 with the real barn and falls at the wave shown.
+Each run goes to k170 with the real barn and falls at the wave shown. "Leader" is the longest a leader lived while the virtual barn stood, and "fever" is the share of the run's time with fever on. These are gate 5's and gate 6's lines, which `endless-econ` checks for a run from a checkpoint.
 
-| seed | from k121 | from k130 |
-| --- | --- | --- |
-| 1 | 159 | 159 |
-| 2 | 159 | 160 |
-| 3 | 162 | 159 |
-| 4 | 160 | 159 |
-| 5 | 161 | 159 |
-| 6 | 159 | 161 |
-| median | 159.5 | 159 |
+| seed | from k121: fall | leader | fever | from k130: fall | leader | fever |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 159 | 79.7 s | 17.8% | 159 | 135.3 s | 16.7% |
+| 2 | 159 | 92.8 s | 15.7% | 160 | 87.0 s | 14.7% |
+| 3 | 162 | 75.1 s | 18.1% | 159 | 100.2 s | 18.3% |
+| 4 | 160 | 77.2 s | 13.7% | 159 | 74.4 s | 13.4% |
+| 5 | 161 | 87.1 s | 18.1% | 159 | 98.3 s | 18.0% |
+| 6 | 159 | 97.2 s | 18.9% | 161 | 62.0 s | 16.9% |
+| median | 159.5 | | | 159 | | |
 
-- **From k121:** the gate-6 command above with `--src`.
-- **From k130:** the tail of step 2. That run reloads its own k130 file, just as `--from` does.
-- **What 3.6.0 does:** every seed reaches 145 from both starts, and every seed falls at k159–162.
+- **Both starts:** the gate-6 command above with `--src`, 12 runs in about 15 minutes with `AG_WORKERS=2` and 3. The falls were first read from k121 with that command and from k130 from the tail of step 2, which reloads its own k130 file just as `--from` does. When the runs were made again in M0 for the leader and fever columns, every fall came out the same.
+- **What 3.6.0 does:**
+  - every seed reaches 145 from both starts, and every seed falls at k159–162;
+  - fever is on 13–19% of the time, under gate 6's 30%;
+  - the longest leader lives 62–135 s, under gate 5's 150 s. The closest is seed 1 from k130, at 135.3 s in k141.
 
 ## The 3.6.0 endless band (gate 5's reference)
 

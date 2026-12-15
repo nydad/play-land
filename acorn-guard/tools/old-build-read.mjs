@@ -8,8 +8,11 @@
 // The worktree is <tmp>/ag360 (tmp: --tmp, else $AG_TMP, else the system's), made with `git worktree add --detach` from this checkout's
 // repository and reused when it is already there at that revision. The saves are written here, by this build:
 // - every save in tests/_fixtures, loaded and played on until this build captures its next wave checkpoint;
-// - a k130 endless save the same way: --k130, else tests/_fixtures/endless-360-k130.json, else tools/endless-deep/s1-k130.json; with none
-//   of them, tools/endless-econ.mjs plays seed 1 to wave 130 (--spend=focus --openCards=1, about two minutes) and saves it;
+// - a fresh k130 endless save, one this build reached by playing (the k130 fixture is 3.6.0's own save, read in the list above):
+//   tools/endless-econ.mjs plays tools/endless-deep/s1-k121.json on to wave 130 with this build and the real barn (--spend=focus
+//   --openCards=1 --keepBarn=0, about a minute) and saves it as k130 starts, then that save is played on like the others. A forest that
+//   takes the barn before 130 plays the same nine waves again with the barn held full; with no deep fixture, seed 1 plays from wave 1 to 130.
+//   --k130=<save.json> takes that save instead (played on, not written fresh);
 // - 1부: the opening of stages 1, 5, 9, 14 and 20 as the admin jump saves it, each stage played on by the good bot to its third wave's
 //   checkpoint, and stage 1 played to its clear.
 // 3.6.0 knows no 2부 key, so 2부 saves are not read.
@@ -88,15 +91,16 @@ function storySaves() {
 }
 
 function k130Source() {
-  for (const file of [arg.k130,'tests/_fixtures/endless-360-k130.json','tools/endless-deep/s1-k130.json'].filter(Boolean)) {
-    const path=resolve(GAME,file);
-    if (existsSync(path)) return [file,JSON.parse(readFileSync(path,'utf8'))];
-  }
-  const dir=mkdtempSync(join(TMP,'old-build-read-'));
-  console.log(`no k130 save: endless-econ plays seed 1 to wave 130 (${dir})`);
-  execFileSync(process.execPath,[join(GAME,'tools/endless-econ.mjs'),'--seed=1','--waves=129','--saveAt=130',`--saveDir=${dir}`,
-    '--spend=focus','--openCards=1','--quiet',`--out=${join(dir,'k130.jsonl')}`],{stdio:['ignore','ignore','inherit']});
-  return ['endless-econ seed 1 k130',JSON.parse(readFileSync(join(dir,'s1-k130.json'),'utf8'))];
+  if (arg.k130) return [arg.k130,JSON.parse(readFileSync(resolve(arg.k130),'utf8'))];
+  const dir=mkdtempSync(join(TMP,'old-build-read-')), deep=join(GAME,'tools/endless-deep/s1-k121.json'), saved=join(dir,'s1-k130.json');
+  const econ=(name,...a)=>{
+    console.log(`k130: this build's endless-econ, ${name} (${dir})`);
+    execFileSync(process.execPath,[join(GAME,'tools/endless-econ.mjs'),'--seed=1','--waves=129','--saveAt=130',`--saveDir=${dir}`,
+      '--spend=focus','--openCards=1','--quiet',`--out=${join(dir,'k130.jsonl')}`,...a],{stdio:['ignore','ignore','inherit']});
+    return existsSync(saved) ? [`endless-econ s1 ${name} k130`,JSON.parse(readFileSync(saved,'utf8'))] : null;
+  };
+  if (existsSync(deep)) return econ('k121→130, real barn',`--from=${deep}`,'--keepBarn=0') ?? econ('k121→130, barn held',`--from=${deep}`);
+  return econ('k1→130, barn held');
 }
 
 const where=sim=>{ const s=sim.state; return {mode:s.mode,chapter:s.chapter,next:s.wave.next,latest:s.wave.latest}; };

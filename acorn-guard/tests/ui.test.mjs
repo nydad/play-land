@@ -21,7 +21,7 @@ import { DT, FEVER, ROAR, SLOT, LAST_STAND, SUPPLY, PERK_RULE } from '../src/dat
 import { ABILITIES } from '../src/data/abilities.js';
 import { TILT, TWIST } from '../src/data/omens.js';
 import { icon } from '../src/ui/icons.js';
-import { LEADER_RULES, TOWER_BOOK, WINTER_BOOK, wardWords } from '../src/data/text.js';
+import { LEADER_RULES, TOWER_BOOK, WINTER_BOOK, wardWords, STORY, bearRule } from '../src/data/text.js';
 import { compact, percent } from '../src/data/units.js';
 import { big } from '../src/ui/dom.js';
 import { readFileSync } from 'node:fs';
@@ -29,11 +29,11 @@ import { PERKS } from '../src/data/perks.js';
 import { WAVES } from '../src/data/waves.js';
 import { group, terminalForest } from '../src/sim/_fixtures/forest.js';
 import { briefCounter, chapterBrief, siteLine, rulesSeen } from '../src/ui/briefing.js';
-import { towerWarning, makeBossHud, phaseLines, LEADER_HEAT, LEADER_BEAT_TIME, leaderHp, fineFill, LEADER_BAR_STEPS, QUICK_AT, QUICK_BEAT } from '../src/ui/boss-hud.js';
+import { towerWarning, makeBossHud, phaseLines, LEADER_HEAT, LEADER_BEAT_TIME, leaderHp, fineFill, LEADER_BAR_STEPS, QUICK_AT, QUICK_ROAD, QUICK_RULE, QUICK_BEAT, quickOpen } from '../src/ui/boss-hud.js';
 import { feverFill, feverNotice, makeLuckHud, makeSlot, makeBuffChips, slotArt, slotBadge, slotCaption, slotDetail, prizeLine, chipTip, STOPS, HOLD } from '../src/ui/luck.js';
 import { perkCopy } from '../src/ui/perk-effects.js';
 import { makeScreens, stageProgress, endlessRows } from '../src/ui/screens.js';
-import { makeRecordWatch, storedBest, marksOf, markShare, huntBonus, markNotice, quickNotice, markChip, milestoneNotice, nextMilestone, MILESTONE_EVERY, RECORD_NOTICE, MARK_NOTICE, MILESTONE_NOTICE } from '../src/ui/endless.js';
+import { makeRecordWatch, storedBest, marksOf, markShare, huntBonus, markNotice, quickNotice, leaderMarkNotice, markChip, milestoneNotice, nextMilestone, MILESTONE_EVERY, RECORD_NOTICE, MARK_NOTICE, MILESTONE_NOTICE } from '../src/ui/endless.js';
 import { ENDLESS_PAY } from '../src/data/endless-pay.js';
 import { drawLogAim, LOG_AIM } from '../src/view/log-aim.js';
 import { wayRow, forecastLoad, roadsFit, loadClass, FOLD_LOADS, FOLD_REACH, FOLD_BAR_REACH, BRIEF, MOVED, briefWidth, briefLines } from '../src/ui/forecast.js';
@@ -2736,7 +2736,7 @@ test('3.6.0 the leader hunt: a notice for each mark, a chip in the buff row whil
   assert.deepEqual(milestoneNotice(50),['50웨이브 이정표 · 숲의 선물!','결단 카드가 든 카드 한 장을 골라요 · 카드 버튼을 눌러요']);
   // The wiring: the events (absent on a sim without them: nothing shows), the chip's count from the state, the notices' ranks.
   const index=ui('index.js');
-  assert.match(index,/case 'leaderMark':\n\s*if\(live\.mode==='endless' && e\.marks>0\) \{\n\s*const \[title,desc\]=e\.quick \? quickNotice\(e\.add,e\.marks,e\.bonus,told\(surprisesSaid,'quickMark'\)\) : markNotice\(e\.marks,e\.bonus,told\(surprisesSaid,'leaderMark'\)\);\n\s*enqueue\(title,desc,'wanted','jackpot',MARK_NOTICE\)/);
+  assert.match(index,/case 'leaderMark': \{\n\s*const notice=live\.mode==='endless' \? leaderMarkNotice\(e,surprisesSaid\) : null;\n\s*if\(notice\) \{\n\s*enqueue\(notice\[0\],notice\[1\],'wanted','jackpot',MARK_NOTICE\)/);
   assert.match(index,/case 'milestone':\n\s*if\(live\.mode==='endless' && e\.k>0\) \{const \[title,desc\]=milestoneNotice\(e\.k\);enqueue\(title,desc,'forest','banner',MILESTONE_NOTICE\)/);
   assert.match(index,/chips\.sync\(live\.buffs,slot\.pending\(\),marksOf\(live\)\)/);
   assert.ok(MILESTONE_NOTICE.overModal,'the milestone comes with its card pick'); assert.equal(MILESTONE_NOTICE.priority,5);
@@ -2747,61 +2747,86 @@ test('3.6.0 the leader hunt: a notice for each mark, a chip in the buff row whil
   assert.deepEqual(gaps,[],'rebuild the subset: python3 scripts/subset-font.py');
 });
 
-// 3.6.0 빠른 사냥 (data/endless-pay.js mark.quick, quickRoad; sim/economy.js markLeader): a leader of endless wave 25 on felled before the quick line
-// of its road leaves two marks. Its bars (the card, the compact line, its row) carry a gold acorn at that share of the road, its row's beat says
-// "쓰러졌어요 · 빠른 사냥!" in gold, and the notice says "빠른 사냥! 표식 +2" (the first of a run why).
-test('3.6.0 빠른 사냥: the gold notch only on an endless leader of wave 25 on, never in the story or before 25; hidden with the row when it falls', t => {
+// 3.6.0 빠른 사냥 (data/endless-pay.js mark.quick, quickRoad; sim/economy.js markLeader): a leader of endless wave 25 on felled while the gold notch
+// on its bar still shows (its road marker has not reached the quick line) leaves two marks. Its bars (the card, the compact line, its row) carry the
+// notch while the chance is open, the card says the rule as the leader comes in, its row's beat says "쓰러졌어요 · 빠른 사냥!" in gold, and the
+// notice says "빠른 사냥! 표식 +2" (the first of a run why, with the mark rule).
+test('3.6.0 빠른 사냥: the gold notch only on an endless leader of wave 25 on while its road is before the quick line; the card says the rule as it comes in', t => {
   setupDom(t);
   const OFF=48, MARK=ENDLESS_PAY.mark;
-  assert.equal(QUICK_AT,Math.round(MARK.quickRoad*100));
+  assert.deepEqual([QUICK_ROAD,QUICK_AT],[MARK.quickRoad,Math.round(MARK.quickRoad*100)]);
+  // "표식 두 개!" never splits over the card's two lines (no-break spaces).
+  assert.equal(QUICK_RULE,'금빛 눈금이 사라지기 전에 쓰러뜨리면 표식\u00a0두\u00a0개!');
+  // Strictly over the line, as the sim counts it (sim/economy.js markLeader), and never for a leader that leaves no marks.
+  assert.deepEqual([quickOpen(true,MARK.quickRoad+1e-9),quickOpen(true,MARK.quickRoad),quickOpen(true,undefined),quickOpen(false,1)],[true,false,true,false]);
+  const before=(1+MARK.quickRoad)/2, past=MARK.quickRoad-0.05;
   const gold=bar=>bar.children.find(n=>n.tag==='u' && n.className.split(' ').includes('ag-quick'));
   const shown=bar=>gold(bar).hidden===false;
   const mk=(id,type,road)=>({id,type,hp:100,maxHp:100,road,stand:0,standT:0,roar:0});
-  const state=(mode,waves)=>({mode,phase:'wave',towers:[],bosses:waves.map(([id,type],i)=>mk(id,type,0.9-0.2*i)),enemies:waves.map(([id,type,k])=>({id,type,wave:OFF+k}))});
-  // One leader alone (the compact line), then with a card: the gold acorn at the quick line, under the road marker, with its tooltip.
+  const state=(mode,waves,road=before)=>({mode,phase:'wave',towers:[],bosses:waves.map(([id,type])=>mk(id,type,road)),enemies:waves.map(([id,type,k])=>({id,type,wave:OFF+k}))});
+  // One leader alone (the compact line), then with a card: the gold notch at the quick line, made before the road marker, with the rule as its title.
   const one=hudDom(), s=state('endless',[[1,'boar',25]]);
   one.hud.update(s,0);
   const nut=gold(one.track);
   assert.ok(nut && shown(one.track),'an endless leader of wave 25 has it');
-  assert.deepEqual([nut.style.left,nut.title,nut.className],[QUICK_AT+'%','이 눈금 전에 쓰러뜨리면 표식 두 개','ag-notch ag-quick']);
+  assert.deepEqual([nut.style.left,nut.title,nut.className],[QUICK_AT+'%',QUICK_RULE,'ag-notch ag-quick']);
   const order=one.track.children.map(n=>n.tag);
-  assert.ok(order.indexOf('u')<order.indexOf('b'),'drawn under the road marker');
+  assert.ok(order.indexOf('u')<order.indexOf('b'),'made before the road marker (under it on the rows and the card)');
+  // It comes in: the card shows the notch too and says the rule (a phone has no hover), not the leak rule the to-do lines keep.
   one.hud.start(1); one.hud.update(s,0);
   assert.equal(one.banner.hidden,false); assert.ok(shown(one.bannerTrack),'the card shows it too');
-  // Before wave 25, and in the story (the same leader, the same wave numbers): none, on any bar.
+  assert.equal(one.rule.textContent,QUICK_RULE);
+  // The road marker reaches the line: the notch goes on every bar (the chance has passed), and the card says the leak rule again.
+  s.bosses[0].road=MARK.quickRoad+1e-6; one.hud.update(s,0); assert.ok(shown(one.track) && shown(one.bannerTrack));
+  s.bosses[0].road=MARK.quickRoad; one.hud.update(s,0);
+  assert.equal(shown(one.track),false); assert.equal(shown(one.bannerTrack),false);
+  assert.equal(one.rule.textContent,STORY.bossRule);
+  // Before wave 25, and in the story (the same leader, the same wave numbers): none, on any bar, and the card keeps the leak rule.
   for (const [mode,k] of [['endless',24],['story',25],['story',30]]) {
-    const h=hudDom(), st=state(mode,[[1,'boar',k]]);
+    const h=hudDom(), st=state(mode,[[1,'boar',k]],1);
     h.hud.update(st,0);
     assert.equal(shown(h.track),false,mode+' '+k);
     h.hud.start(1); h.hud.update(st,0); assert.equal(shown(h.bannerTrack),false,mode+' '+k+' card');
+    assert.equal(h.rule.textContent,STORY.bossRule,mode+' '+k);
   }
+  // The bear's card keeps its own rule (its bite); its bar still shows the notch.
+  const bear=hudDom(), bs=state('endless',[[1,'bear',40]],1);
+  bear.hud.start(1); bear.hud.update(bs,0);
+  assert.equal(bear.rule.textContent,bearRule('endless')); assert.ok(shown(bear.bannerTrack));
   // A state without bodies (an older caller) shows none.
-  const bare=hudDom(); bare.hud.update({mode:'endless',phase:'wave',towers:[],bosses:[mk(1,'boar',0.9)]},0); assert.equal(shown(bare.track),false);
-  // The rows: each leader by its own wave (a leader of wave 24 still walking while 25 runs leaves no mark, sim/hunt.js marking).
+  const bare=hudDom(); bare.hud.update({mode:'endless',phase:'wave',towers:[],bosses:[mk(1,'boar',1)]},0); assert.equal(shown(bare.track),false);
+  // The rows: each leader by its own wave (a leader of wave 24 still walking while 25 runs leaves no mark, sim/hunt.js marking) and its own road.
   const {rows,hud}=hudDom(), two=state('endless',[[1,'boar',24],[2,'owl',30],[3,'moleking',31]]);
+  two.bosses[2].road=past;
   hud.update(two,0);
   const byName=name=>rows.find(r=>!r.hidden && r.children[1].textContent.startsWith(name));
   assert.equal(shown(byName('멧돼지 대장').children[3]),false);
   assert.equal(shown(byName('수리부엉이').children[3]),true);
-  assert.equal(shown(byName('두더지 왕').children[3]),true);
-  // The owl falls: its row keeps the beat, greyed (ag-fell hides every notch of the row, the gold one with them: style.css).
+  assert.equal(shown(byName('두더지 왕').children[3]),false,'past the line: the chance has passed');
+  // The owl walks past the line: its notch goes. Made once a bar: a hundred updates, the notch shown and hidden (and the rows reordered by the road
+  // left), add no node: each row holds one gold notch, one marker and its leader's lines.
+  const nodes=()=>rows.map(r=>r.children[3].children.length).reduce((a,b)=>a+b,0), count=nodes();
+  for (let i=0;i<100;i++) { two.bosses[1].road=i%2 ? past : before; hud.update(two,0.12); }
+  assert.equal(shown(byName('수리부엉이').children[3]),false);
+  assert.equal(nodes(),count);
+  assert.ok(rows.every(r=>r.children[3].children.filter(n=>n.className.includes('ag-quick')).length===1));
+  // A leader falls: its row keeps the beat, greyed (ag-fell hides every notch of the row, the gold one with them: style.css).
+  two.bosses[1].road=before; hud.update(two,0);
   two.bosses.splice(1,1); hud.end(2,'down'); hud.update(two,0);
   const fell=rows.find(r=>r.classList.contains('ag-fell'));
   assert.ok(fell && gold(fell.children[3]),'the fallen row still has its notch node');
   const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
   assert.match(css,/\.ag-leader:is\(\.ag-fell,\.ag-leak\) :is\(\.ag-notch,\.ag-road-mark\) \{display:none;\}/);
   assert.match(css,/\.ag-notch\.ag-quick \{top:-2px; bottom:auto; width:7px; height:9px;/);
-  // Made once a bar: a hundred updates add no node.
-  const count=rows.map(r=>r.children[3].children.length).join();
-  for (let i=0;i<100;i++) hud.update(two,0.12);
-  assert.equal(rows.map(r=>r.children[3].children.length).join(),count);
+  // The barn pill's bar is 14-30 px on a phone: there the notch is a thin line drawn over the 7 px road marker, so the marker never hides it.
+  assert.match(css,/\.ag-boss-hp \.ag-notch\.ag-quick \{z-index:1; top:-3px; height:11px; width:3px; margin-left:-1\.5px;/);
 });
 
-test('3.6.0 빠른 사냥: the row\'s beat says 빠른 사냥 in gold only after a quick fall; the notice says +2, the first of a run why', t => {
+test('3.6.0 빠른 사냥: the row\'s beat says 빠른 사냥 in gold only after a quick fall; the notice says +2, the first of a run why and the mark rule', t => {
   setupDom(t);
   const {rows,hud}=hudDom();
   const mk=(id,type,road)=>({id,type,hp:100,maxHp:100,road,stand:0,standT:0,roar:0});
-  const s={mode:'endless',phase:'wave',towers:[],bosses:[mk(1,'boar',0.9),mk(2,'owl',0.7),mk(3,'moleking',0.3)],enemies:[1,2,3].map(id=>({id,wave:48+30}))};
+  const s={mode:'endless',phase:'wave',towers:[],bosses:[mk(1,'boar',0.95),mk(2,'owl',0.7),mk(3,'moleking',0.3)],enemies:[1,2,3].map(id=>({id,wave:48+30}))};
   hud.update(s,0.12);
   const row=id=>rows.find(r=>!r.hidden && r.children[1].textContent.startsWith({1:'멧돼지',2:'수리부엉이',3:'두더지'}[id]));
   // The mole king falls past the line: a plain beat. The boar falls quick (its kill, then its leaderMark): the gold beat.
@@ -2820,23 +2845,32 @@ test('3.6.0 빠른 사냥: the row\'s beat says 빠른 사냥 in gold only after
   assert.ok(rows.every(r=>!r.classList.contains('ag-swift')));
   const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
   assert.match(css,/\.ag-leader\.ag-swift em \{[^}]*background:#ffd54a;/);
-  // The notices: "빠른 사냥! 표식 +2" with the sum every leader now takes; the first quick fall of a run says why.
-  const MARK=ENDLESS_PAY.mark;
+  // The notices: "빠른 사냥! 표식 +2" with the sum every leader now takes; the first quick fall of a run says why, and the mark rule with it.
+  const MARK=ENDLESS_PAY.mark, share=Math.round(markShare()*100);
+  const why='금빛 눈금이 사라지기 전이라 두\u00a0개예요 · 표식마다 대장이 '+share+'%씩 더 아파해요';
   assert.deepEqual(quickNotice(2,6,0.48),['빠른 사냥! 표식 +2','이제 모든 대장이 48% 더 아파해요']);
   assert.deepEqual(quickNotice(MARK.quick,4),['빠른 사냥! 표식 +'+MARK.quick,'이제 모든 대장이 '+Math.round(huntBonus(4)*100)+'% 더 아파해요']);
-  assert.deepEqual(quickNotice(2,2,0.16,true),['빠른 사냥! 표식 +2','금빛 눈금 전에 쓰러뜨려서 표식이 두 개예요']);
+  assert.deepEqual(quickNotice(2,2,0.16,true),['빠른 사냥! 표식 +2',why]);
+  assert.deepEqual(quickNotice(3,3,0.24,true)[1],'금빛 눈금이 사라지기 전이라 세\u00a0개예요 · 표식마다 대장이 '+share+'%씩 더 아파해요','the count follows add');
   assert.deepEqual(quickNotice(undefined,2,0.16),quickNotice(MARK.quick,2,0.16),'an event without add reads the data');
-  // The wiring: a quick mark has its own first (told once a run, apart from the plain mark's), and the row's beat follows the kill's.
+  // The notice a leaderMark event brings (ui/endless.js leaderMarkNotice, what ui/index.js calls with the run's surprisesSaid). A run whose first mark
+  // is quick hears why and the rule at once, then the count: its first plain fall says the count, not the rule as news.
+  const said=new Set(), tell=e=>leaderMarkNotice(e,said);
+  const quickFirst=[{marks:2,bonus:0.16,quick:true,add:2},{marks:4,bonus:0.32,quick:true,add:2},{marks:5,bonus:0.4},{marks:6,bonus:0.48}].map(tell);
+  assert.deepEqual(quickFirst,[['빠른 사냥! 표식 +2',why],quickNotice(2,4,0.32),markNotice(5,0.4),markNotice(6,0.48)]);
+  assert.equal(quickFirst[2][0],'대장 사냥 표식 5개!');
+  assert.deepEqual(tell({marks:8,bonus:0.64,quick:true,add:2}),['빠른 사냥! 표식 +2','이제 모든 대장이 64% 더 아파해요'],'not the first again');
+  // A run whose first mark is plain hears the rule, then the first quick fall still says why.
+  const plain=new Set(), tellPlain=e=>leaderMarkNotice(e,plain);
+  assert.deepEqual([{marks:1,bonus:0.08},{marks:3,bonus:0.24,quick:true,add:2},{marks:5,bonus:0.4,quick:true,add:2}].map(tellPlain),
+    [markNotice(1,0.08,true),['빠른 사냥! 표식 +2',why],quickNotice(2,5,0.4)]);
+  assert.deepEqual([leaderMarkNotice({marks:0},new Set()),leaderMarkNotice(undefined,new Set())],[null,null]);
+  // The wiring: index.js asks leaderMarkNotice with the run's set (cleared when a new sim starts), and the row's beat follows the kill's.
   const index=ui('index.js');
-  assert.match(index,/e\.quick \? quickNotice\(e\.add,e\.marks,e\.bonus,told\(surprisesSaid,'quickMark'\)\)/);
+  assert.match(index,/leaderMarkNotice\(e,surprisesSaid\)/);
+  assert.match(index,/if\(simRef!==getSim\(\)\) \{cheerShown=false;surprisesSaid\.clear\(\);/);
   assert.match(index,/if\(e\.quick\) bossHud\.quick\(e\.id\);/);
   assert.ok(index.indexOf("case 'kill':if(e.boss && !e.decoy) bossHud.end(e.id,'down');")>=0,'the kill gives the row its beat first');
-  // told() is true once a key: the first quick fall of a run says why, the next ones the count; the plain mark keeps its own first.
-  const said=new Set(), told=(set,key)=>!set.has(key) && !!set.add(key);
-  const notice=e=>e.quick ? quickNotice(e.add,e.marks,e.bonus,told(said,'quickMark')) : markNotice(e.marks,e.bonus,told(said,'leaderMark'));
-  const run=[{marks:2,bonus:0.16,quick:true,add:2},{marks:4,bonus:0.32,quick:true,add:2},{marks:5,bonus:0.4},{marks:6,bonus:0.48}].map(e=>notice(e)[0]);
-  assert.deepEqual(run,['빠른 사냥! 표식 +2','빠른 사냥! 표식 +2','대장 사냥 표식!','대장 사냥 표식 6개!']);
-  assert.deepEqual(notice({marks:8,bonus:0.64,quick:true,add:2})[1],'이제 모든 대장이 64% 더 아파해요','not the first again');
 });
 
 test('3.6.0 a huge leader reads closely in its HUD: bars in 0.1% steps and its health in three significant digits, there only', t => {

@@ -232,7 +232,7 @@ test('3.6.0 an endless bear that reaches the barn bites 50 and the run goes on; 
   assert.equal(bearRule('story'), STORY.bearRule);
   assert.equal(bearRule('endless'), '곰이 곳간에 닿으면 곳간이 50 털려요!');
   const hud = readFileSync(new URL('../src/ui/boss-hud.js', import.meta.url), 'utf8'), todo = readFileSync(new URL('../src/sim/todo.js', import.meta.url), 'utf8');
-  assert.match(hud, /lead\.type==='bear'\?bearRule\(s\.mode\):STORY\.bossRule/);
+  assert.match(hud, /lead\.type==='bear'\?bearRule\(s\.mode\):quickOpen\(lead\.hunt,lead\.road\)\?QUICK_RULE:STORY\.bossRule/);
   assert.match(todo, /b\.type==='bear'\)\?bearRule\(s\.mode\):STORY\.bossRule/);
 });
 

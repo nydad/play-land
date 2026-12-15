@@ -57,19 +57,28 @@ export function phaseLines(type) {
 }
 // One bar's extras: its lines (rebuilt when the leader it shows changes) and the marker of the road its leader still has to walk. The marker sits at the
 // share of the road left, the fill at the share of health left: a marker left of the fill's end is a leader that gets through with health to spare.
-// 3.6.0 빠른 사냥: a leader that leaves marks (an endless leader of wave 25 on, sim/hunt.js marking) has a gold acorn on its bar at the quick line of its
-// road (ENDLESS_PAY.mark.quickRoad): felled while its road marker is still right of it, it leaves two marks. Made once with the bar, under the marker
-// (appended before it), and shown or hidden only when that changes; a fallen row hides it with the other notches (style.css).
-export const QUICK_AT=Math.round((ENDLESS_PAY.mark?.quickRoad ?? 0.5)*100);
+// 3.6.0 빠른 사냥: a leader that leaves marks (an endless leader of wave 25 on, sim/hunt.js marking) has a gold notch on its bar at the quick line of
+// its road (ENDLESS_PAY.mark.quickRoad) while it is still before that line: felled while the notch shows, it leaves two marks (sim/economy.js
+// markLeader reads the same road share against the same line). The notch goes the moment the road marker reaches it, so it reads as the road's
+// line, never as a health line, and a bar no longer carries it once the chance has passed. Made once with the bar, under the marker (appended before
+// it: an acorn on the rows and the card; on the barn pill's short bar a thin gold line drawn over the marker, style.css), and shown or hidden only
+// when that changes; a fallen row hides it with the other notches.
+export const QUICK_ROAD=ENDLESS_PAY.mark.quickRoad, QUICK_AT=Math.round(QUICK_ROAD*100);
+// Is the quick chance still open for a leader that leaves marks (`hunts`) with `left` of its road ahead? Strictly over the line, as the sim counts it.
+export const quickOpen=(hunts,left)=>!!hunts && (left ?? 1)>QUICK_ROAD;
+// The rule the leader's card says as it comes in (and the notch's own title): a phone has no hover.
+export const QUICK_RULE=HUNT.quickRule(ENDLESS_PAY.mark.quick);
 function makeRace(track) {
   const mark=el('b','ag-road-mark'),gold=el('u','ag-notch ag-quick'),notches=[];
   mark.title='남은 길';
-  gold.title=HUNT.quickNotch;gold.style.left=QUICK_AT+'%';gold.hidden=true;
+  gold.title=QUICK_RULE;gold.style.left=QUICK_AT+'%';gold.hidden=true;
   track.append(gold,mark);
-  let type='',road=-1,hunt=false;
+  let type='',road=-1,open=false;
   return {
+    // quick: the leader leaves marks (its bar shows the quick line while the chance is open).
     show(species,left,quick=false) {
-      if(hunt!==!!quick) {hunt=!!quick;visible(gold,hunt);}
+      const chance=quickOpen(quick,left);
+      if(open!==chance) {open=chance;visible(gold,open);}
       if(type!==species) {
         type=species;
         for(const n of notches.splice(0)) n.remove();
@@ -240,8 +249,10 @@ export function makeBossHud(banner,pill,list) {
     // v3.1.7: a boss whose marks stop the tower (the ant king's acid, the hedgehog king's thorns) says what lands, not where to stand.
     const burying=lead.burying,sting=burying && !DISABLE_LOOK[lead.type]?.bury;
     // 3.4.0 review: a mark only scarecrows took (sim/ward.js) knocks them down and stops nothing: no "곁으로!" for a tower in no danger.
+    // 3.6.0 빠른 사냥: a leader that leaves marks comes in saying the quick rule (QUICK_RULE) over the bar that shows its gold notch, while the
+    // chance is open; the bear keeps its own rule, and the leak rule stays in the to-do lines (ui/index.js shows the line the card does not).
     if(prominent) label(rule,warning ? (lead.straw?'허수아비가 대신 맞아요':sting?'표시된 '+look.name+' 초소가 '+look.verb+'!':burying?'표시된 '+look.name+' 초소 곁으로!':look.name+' 원 안의 초소가 '+look.verb+'!')+' · '+Math.max(1,Math.ceil(warning.remaining-1e-9))+'초 남았어요' :
-      lead.type==='bear'?bearRule(s.mode):STORY.bossRule);
+      lead.type==='bear'?bearRule(s.mode):quickOpen(lead.hunt,lead.road)?QUICK_RULE:STORY.bossRule);
     // 3.2.0: the pill says what the leader is doing in its last stand ("준비!" while it braces, "질주!" while it runs) in place of the count.
     const stand=lead.stand>0,total=alive.length;
     label(name,who+(stand?' '+standWord(lead.stand):''));

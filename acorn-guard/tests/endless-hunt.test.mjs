@@ -57,8 +57,8 @@ function fell(c, e) {
 }
 const drained = c => c.events.splice(0);
 
-test('3.6.0 the hunt\'s numbers: a mark is +8% on leaders and a 10 s fever from endless wave 25, two in the first fifth of the road, a milestone every 25 waves, keystones from 25', () => {
-  assert.deepEqual([MARK, MILESTONE, ENDLESS_PAY.keystoneFrom], [{ from: 25, boss: 0.08, fever: 10, perWave: 6, quick: 2, quickRoad: 0.8 }, { every: 25, picks: 1 }, 25]);
+test('3.6.0 the hunt\'s numbers: a mark is +8% on leaders and a 10 s fever from endless wave 25, two in the first tenth of the road, a milestone every 25 waves, keystones from 25', () => {
+  assert.deepEqual([MARK, MILESTONE, ENDLESS_PAY.keystoneFrom], [{ from: 25, boss: 0.08, fever: 10, perWave: 6, quick: 2, quickRoad: 0.9 }, { every: 25, picks: 1 }, 25]);
   assert.ok(Object.isFrozen(MARK) && Object.isFrozen(MILESTONE));
   // Every new endless rule starts where the forest first changes: the recorded waves 1-24 never meet one.
   assert.equal(MARK.from, FOREST.from);
@@ -186,7 +186,7 @@ test('3.6.0 빠른 사냥: a leader felled with more than the quick line of its 
   assert.deepEqual(marked(), [{ type: 'leaderMark', marks: 4, bonus: 4 * MARK.boss, enemy: 'moleking', id: early.id, x: early.x, z: early.z, quick: true, add: MARK.quick }]);
   // A leader felled as it comes out (its whole road ahead), and one of the winter four in an endless seat: quick.
   fell(c, leader(c, 'owl', 31, false, 1));
-  fell(c, leader(c, 'antking', 31, false, 0.9));
+  fell(c, leader(c, 'antking', 31, false, (1 + MARK.quickRoad) / 2));
   assert.deepEqual(marked().map(e => [e.enemy, e.marks, e.quick]), [['owl', 6, true], ['antking', 8, true]]);
   // A leader of wave 24 felled at once leaves none (its own wave decides), and a frost fox's look-alike none.
   fell(c, leader(c, 'boar', 24, false, 1));
@@ -243,7 +243,8 @@ test('3.6.0 marks ride the checkpoints: a save loads them, a retry of the wave p
     }
     return !!save;
   });
-  // Seed 1's first leaders past wave 24 are wave 30's boar and mole king; one hit from falling, both fall before half their road (빠른 사냥: two each).
+  // Seed 1's first leaders past wave 24 are wave 30's boar and mole king; one hit from falling as they come out, both fall while the gold notch still
+  // shows, before the quick line of their road (빠른 사냥: two each).
   assert.deepEqual(marks, [[30, 'boar', 2, true], [30, 'moleking', 4, true]]);
   assert.equal(save.checkpoints.wave.wave.next, OFF + 31);
   assert.equal(save.checkpoints.wave.endless.marks, 4);
@@ -261,6 +262,38 @@ test('3.6.0 marks ride the checkpoints: a save loads them, a retry of the wave p
   assert.deepEqual(sim.cmd({ type: 'retry', from: 'chapter' }), { ok: true });
   assert.deepEqual([markCount(s), markBonus(s), s.wave.next], [0, 0, OFF + 1]);
   assert.doesNotThrow(() => createSim({ save: sim.save() }));
+});
+
+// 빠른 사냥 through the whole tick (sim/index.js tick: moveEnemies writes each leader's road share before deaths reads it), on seed 1's wave 30 from
+// the k24 save: the boar comes first and is kept whole (the save's board fells it early) until it has walked past the quick line, then made
+// one hit from falling: one mark, and no quick; the mole king after it, one hit from falling as it comes out, falls quick (two marks).
+test('3.6.0 빠른 사냥 in play: a leader felled as it comes out leaves two marks; one that walked past the quick line first leaves one', () => {
+  const marks = [];
+  let walker = null, lastRoad = 1;
+  play(fixture('k24-countdown'), (sim, events) => {
+    const s = sim.state;
+    for (const e of events) {
+      if (e.type === 'spawn' && e.boss) {
+        if (e.enemy === 'boar' && walker === null && s.wave.latest - OFF >= MARK.from) walker = e.id;
+        else s.enemies.find(x => x.id === e.id).hp = 1;
+      }
+      if (e.type === 'leaderMark') marks.push([s.wave.latest - OFF, e.enemy, e.marks, e.quick === true, e.id === walker ? lastRoad : null]);
+    }
+    const hud = walker !== null && s.bosses.find(b => b.id === walker), body = hud && s.enemies.find(x => x.id === walker);
+    if (hud) {
+      lastRoad = hud.road;
+      // Kept whole: one shot of this board can take a wave-30 leader's whole health (the boar alone fell at road 0.83).
+      if (hud.road >= MARK.quickRoad - 0.05) body.hp = body.maxHp = 1e12;
+      else if (body.hp > 1) body.hp = 1;
+    }
+    return marks.length >= 2;
+  }, { soft: false });
+  // Whichever falls first (the mole king comes after the boar, which walks on): the mole king leaves two marks, the boar one, three in all.
+  const added = marks.map(([k, enemy, count, quick], i) => [k, enemy, count - (i ? marks[i - 1][2] : 0), quick]).sort((a, b) => a[1] < b[1] ? -1 : 1);
+  assert.deepEqual(added, [[30, 'boar', 1, false], [30, 'moleking', MARK.quick, true]]);
+  assert.equal(marks[1][2], MARK.quick + 1);
+  const road = marks.find(m => m[1] === 'boar')[4];
+  assert.ok(road < MARK.quickRoad - 0.05 && road > 0, 'it fell after walking past the line: road ' + road);
 });
 
 test('3.6.0 an old save without marks loads with none; a marks value that is not a whole number within six a wave reached (three leaders, two marks each) is refused', () => {

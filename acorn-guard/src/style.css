@@ -317,10 +317,15 @@ html, body {
 .ag-road-mark {position:absolute; top:-2px; height:9px; width:7px; margin-left:-3.5px; box-sizing:border-box; border-radius:3px; border:1.5px solid var(--leader,#ffd54a);
   background:#fff6df; box-shadow:0 0 0 1px #3a2414; pointer-events:none;}
 /* 3.6.0 빠른 사냥 (ui/boss-hud.js QUICK_AT): an endless leader's bar from wave 25 carries a gold acorn at the quick line of its road
-   (ENDLESS_PAY.mark.quickRoad, 80%). Felled while the road marker is still right of it, the leader leaves two marks. 7x9 px, a brown cap over a gold
-   nut, drawn under the marker; a fallen row hides it with the other notches. */
+   (ENDLESS_PAY.mark.quickRoad) while the leader is still before it: felled while it shows, the leader leaves two marks, and it goes when the road
+   marker reaches it. 7x9 px, a brown cap over a gold nut, drawn under the marker on the rows and the card; a fallen row hides it with the other
+   notches. */
 .ag-notch.ag-quick {top:-2px; bottom:auto; width:7px; height:9px; margin-left:-3.5px; box-sizing:border-box; border-radius:3px 3px 50% 50%;
   border-top:3px solid #7a4a1c; background:#ffcf3f; box-shadow:0 0 0 1px #3a2414; opacity:1;}
+/* The barn pill's bar is short (14-30 px on a 320-390 px phone, 24 px and up elsewhere) and its 7 px road marker spends the whole quick window on top
+   of a 7 px acorn there: on the pill the notch is a thin gold line drawn over the marker, a little taller than it, so the race reads at any width and
+   it covers 3 px of the health fill, not half of it. */
+.ag-boss-hp .ag-notch.ag-quick {z-index:1; top:-3px; height:11px; width:3px; margin-left:-1.5px; border-top:0; border-radius:2px;}
 .ag-boss-hp.ag-sprint, .ag-boss.ag-sprint {color:#7a4a00;}
 .ag-boss-hp.ag-sprint small {font-weight:700;}
 .ag-boss-hp.ag-sprint .ag-meter > i, .ag-boss.ag-sprint .ag-meter > i {background:#f2b02e;}
@@ -352,8 +357,10 @@ html, body {
 .ag-leader:is(.ag-fell,.ag-leak) {background:#efe3cf; color:#6a5545;}
 .ag-leader:is(.ag-fell,.ag-leak) .ag-leader-art {filter:grayscale(1) opacity(.7);}
 .ag-leader.ag-leak em {color:#b2412b;}
-/* 3.6.0 빠른 사냥: a leader felled before the quick line says "쓰러졌어요 · 빠른 사냥!" in gold for its beat. */
+/* 3.6.0 빠른 사냥: a leader felled before the quick line says "쓰러졌어요 · 빠른 사냥!" in gold for its beat. A fallen row has no bar, so its name takes
+   the bar's column too: the long beat no longer cuts a long name ("고슴도치 대왕" kept whole in the 200 px rows of a short landscape phone). */
 .ag-leader.ag-swift em {padding:0 4px; border-radius:6px; background:#ffd54a; color:#5a3600;}
+.ag-leader.ag-fell b {grid-column:2/4;}
 .ag-leader:is(.ag-fell,.ag-leak) :is(.ag-notch,.ag-road-mark) {display:none;}
 .ag-leader.ag-fell .ag-meter {display:none;}
 .ag-leader:is(.ag-fell,.ag-leak) .ag-leader-hp {display:none;}

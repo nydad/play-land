@@ -19,11 +19,22 @@ export const huntBonus=marks=>marks>0 ? marks*markShare() : 0;
 export function markNotice(marks,bonus=huntBonus(marks),first=false) {
   return first ? HUNT.firstMark(percent(markShare())) : HUNT.mark(marks,percent(Number.isFinite(bonus) ? bonus : huntBonus(marks)));
 }
-// 3.6.0 빠른 사냥: the notice of a quick fall's marks: [title, line] ("빠른 사냥! 표식 +2", "이제 모든 대장이 40% 더 아파해요"); the first of a run says why
-// (HUNT.firstQuick). Told apart from the first plain mark: a run whose first leader fell quick still hears the plain rule at its first plain mark.
+// 3.6.0 빠른 사냥: the notice of a quick fall's marks: [title, line] ("빠른 사냥! 표식 +2", "이제 모든 대장이 40% 더 아파해요"); the first of a run says why,
+// and the mark rule with it (HUNT.firstQuick: "금빛 눈금이 사라지기 전이라 두 개예요 · 표식마다 대장이 8%씩 더 아파해요").
 export function quickNotice(add,marks,bonus=huntBonus(marks),first=false) {
-  const gain=add>0 ? add|0 : ENDLESS_PAY.mark?.quick ?? 2;
-  return first ? HUNT.firstQuick(gain) : HUNT.quick(gain,percent(Number.isFinite(bonus) ? bonus : huntBonus(marks)));
+  const gain=add>0 ? add|0 : ENDLESS_PAY.mark.quick;
+  return first ? HUNT.firstQuick(gain,percent(markShare())) : HUNT.quick(gain,percent(Number.isFinite(bonus) ? bonus : huntBonus(marks)));
+}
+// The notice a leaderMark event brings (ui/index.js): [title, line], or null for an event with no marks. `said` is the run's set of things told once
+// (index.js surprisesSaid, cleared with the run): the first quick fall says why and the mark rule, and counts as the run's first mark too, so a
+// plain fall after it says the count, not the rule as if it were news; the first plain mark says the rule and leaves the quick one's why to come.
+export function leaderMarkNotice(e,said) {
+  if(!(e?.marks>0)) return null;
+  const first=key=>!said.has(key) && !!said.add(key);
+  if(!e.quick) return markNotice(e.marks,e.bonus,first('leaderMark'));
+  const why=first('quickMark');
+  if(why) said.add('leaderMark');
+  return quickNotice(e.add,e.marks,e.bonus,why);
 }
 // The chip beside the buff chips while marks are held: the count in its small type ("×3"), the bonus as its value ("+24%"), and the tooltip a tap says.
 // Short on purpose: a phone's streak column is 106 px wide (120 px on a short landscape screen) and a chip never wraps, so "×15 +120%" still fits it.

@@ -32,6 +32,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
+import { ENDLESS_PAY as OWN_PAY } from '../src/data/endless-pay.js';
 
 const HERE=dirname(fileURLToPath(import.meta.url));
 const arg=Object.fromEntries(process.argv.slice(2).map(a=>{ const [k,...v]=a.replace(/^--/,'').split('='); return [k,v.length ? v.join('=') : '1']; }));
@@ -87,8 +88,9 @@ async function play(seed) {
   const out=outFor(seed);
   mkdirSync(dirname(out),{recursive:true}); writeFileSync(out,'');
   const {sim,c}=endlessSim(seed), s=sim.state;
-  // 3.6.0: the quick line (0.5 when the build has none) and each leader's HUD record by id, to read its road share where its leaderMark has no `quick`.
-  const quickRoad=PAY.mark?.quickRoad ?? 0.5, huds=new Map();
+  // 3.6.0: the quick line (this checkout's when the build measured has none) and each leader's HUD record by id, to read its road share where its
+  // leaderMark has no `quick`.
+  const quickRoad=PAY.mark?.quickRoad ?? OWN_PAY.mark.quickRoad, huds=new Map();
   let fallRoad=null;
   const realCmd=sim.cmd.bind(sim);
   let callsDropped=0;

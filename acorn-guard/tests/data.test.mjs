@@ -691,12 +691,14 @@ test('3.6.0 every salt of the derived rolls is distinct, keyed ranges included',
   const { ROAD_SHUFFLE } = await import('../src/data/roads.js');
   const { FOREST } = await import('../src/data/endless-forest.js');
   const { SUPPLY } = await import('../src/data/constants.js');
-  // 3.7.0 솔숲: the resin spots' pick (sim/zones.js). 숲의 한 해: 겨울숲's omens (data/forest-year.js WINTER_OMENS).
+  // 3.7.0 솔숲: the resin spots' pick (sim/zones.js). 숲의 한 해: 겨울숲's omens (data/forest-year.js WINTER_OMENS). The bars: a break's acorn rain
+  // (data/bars.js BREAK.salt, sim/phase.js).
   const { ZONE } = await import('../src/data/zones.js');
   const { WINTER_OMENS } = await import('../src/data/forest-year.js');
+  const { BREAK } = await import('../src/data/bars.js');
   const keyed = new Map([[SALT.affix, AFFIX.order.length], [SALT.kind, AFFIX.order.length], [SUPPLY.saltKeystone, 8], [SUPPLY.saltShuffle, 8]]);
   const salts = [...Object.values(SALT), ...Object.values(VISIT_SALT), ...Object.values(ROAD_SHUFFLE.salt), ...Object.values(FOREST.salt),
-    SUPPLY.saltKeystone, SUPPLY.saltShuffle, 0xb0e, ...Object.values(ZONE.salt), WINTER_OMENS.salt];
+    SUPPLY.saltKeystone, SUPPLY.saltShuffle, 0xb0e, ...Object.values(ZONE.salt), WINTER_OMENS.salt, BREAK.salt];
   assert.equal(new Set(salts).size, salts.length, 'no two salts are equal');
   for (const [base, span] of keyed) for (const other of salts)
     if (other !== base) assert.ok(other < base || other >= base + span, `salt ${other.toString(16)} falls in the keyed range of ${base.toString(16)}`);

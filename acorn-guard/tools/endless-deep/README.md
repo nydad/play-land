@@ -79,6 +79,29 @@ Each run goes to k170 with the real barn and falls at the wave shown.
 - **From k130:** the tail of step 2. That run reloads its own k130 file, just as `--from` does.
 - **What 3.6.0 does:** every seed reaches 145 from both starts, and every seed falls at k159–162.
 
+## The 3.6.0 endless band (gate 5's reference)
+
+`tools/endless-baseline-360.json` is gate 5's baseline. `tools/endless-baseline-360/s{1..6}.jsonl.gz` are the rows it was written from, kept so that a later line can be read from 3.6.0 without a 55-minute re-run. `--summary` reads them as they are.
+
+```
+node tools/endless-econ.mjs --seeds=1-6 --waves=170 --spend=focus --openCards=1 --src=<ag360>/acorn-guard/src --out=<tmp>/base360.jsonl --writeBaseline=tools/endless-baseline-360.json
+```
+
+- **Re-recorded once, in M0, for three new lines.** The rows gained `leaderLife`, `playT` and `feverT`, and the baseline gained each seed's first leak after k30, its longest leader life and its fever share. All 1,020 rows match the first recording value for value on every earlier column (`sec`, the wall clock, aside), and every earlier key of the baseline is unchanged.
+- **The new lines on 3.6.0:**
+
+| seed | fall | first leak after k30 | longest leader life while the virtual barn stood | longest in all | fever on |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 124 | 72 | 78.5 s (k14) | 199.0 s (k168) | 19.1% |
+| 2 | 122 | 62 | 93.5 s (k120) | 173.8 s (k141) | 17.1% |
+| 3 | 129 | 46 | 51.1 s (k126) | 181.4 s (k168) | 19.8% |
+| 4 | 119 | 112 | 44.9 s (k84) | 147.5 s (k133) | 12.8% |
+| 5 | 122 | 59 | 49.5 s (k72) | 159.0 s (k168) | 19.5% |
+| 6 | 128 | 74 | 60.1 s (k120) | 220.4 s (k141) | 18.2% |
+
+- **Why the leader line stops at the fall.** After the virtual barn falls, the held real barn lets the forest run on past the board, and five of six 3.6.0 seeds then have a leader live over 150 s. The summary checks the line while the virtual barn stands, where 3.6.0's worst is 93.5 s.
+- **Fever** is on 17.3% of the time over all six runs.
+
 ## The 3.6.0 phone bench
 
 - **Build.** `npx vite build --outDir <tmp>/dist360` inside `<ag360>/acorn-guard`.

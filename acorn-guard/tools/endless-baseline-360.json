@@ -19,6 +19,16 @@
     23
    ],
    "quickShare": 52.2,
+   "firstLeak": 72,
+   "leaderLife": {
+    "held": 78.5,
+    "all": 199
+   },
+   "fever": {
+    "on": 2382.3,
+    "play": 12455.6,
+    "share": 19.1
+   },
    "crates": 103,
    "crateWaves": [
     [
@@ -345,6 +355,16 @@
     23
    ],
    "quickShare": 34.8,
+   "firstLeak": 62,
+   "leaderLife": {
+    "held": 93.5,
+    "all": 173.8
+   },
+   "fever": {
+    "on": 2475.2,
+    "play": 14498.3,
+    "share": 17.1
+   },
    "crates": 125,
    "crateWaves": [
     [
@@ -703,6 +723,16 @@
     23
    ],
    "quickShare": 39.1,
+   "firstLeak": 46,
+   "leaderLife": {
+    "held": 51.1,
+    "all": 181.4
+   },
+   "fever": {
+    "on": 2434.3,
+    "play": 12298.6,
+    "share": 19.8
+   },
    "crates": 102,
    "crateWaves": [
     [
@@ -1029,6 +1059,16 @@
     23
    ],
    "quickShare": 34.8,
+   "firstLeak": 112,
+   "leaderLife": {
+    "held": 44.9,
+    "all": 147.5
+   },
+   "fever": {
+    "on": 2549.6,
+    "play": 19843.1,
+    "share": 12.8
+   },
    "crates": 168,
    "crateWaves": [
     [
@@ -1407,6 +1447,16 @@
     23
    ],
    "quickShare": 47.8,
+   "firstLeak": 59,
+   "leaderLife": {
+    "held": 49.5,
+    "all": 159
+   },
+   "fever": {
+    "on": 2427.8,
+    "play": 12459.4,
+    "share": 19.5
+   },
    "crates": 104,
    "crateWaves": [
     [
@@ -1753,6 +1803,16 @@
     23
    ],
    "quickShare": 69.6,
+   "firstLeak": 74,
+   "leaderLife": {
+    "held": 60.1,
+    "all": 220.4
+   },
+   "fever": {
+    "on": 2357,
+    "play": 12977.5,
+    "share": 18.2
+   },
    "crates": 110,
    "crateWaves": [
     [
@@ -2082,6 +2142,11 @@
   "felled": 138,
   "quick": 64,
   "share": 46.4
+ },
+ "fever": {
+  "on": 14626.2,
+  "play": 84532.5,
+  "share": 17.3
  },
  "zones": [
   {

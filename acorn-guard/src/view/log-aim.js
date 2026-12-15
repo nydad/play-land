@@ -5,7 +5,11 @@
 // Drawn through the effects' ring layer (fx.mark, fx.glow: no layer and no draw call of its own) and only as far as the frame affords: the crowded rung
 // draws the ring alone, the phone's economy rung the ring and its warm core, the full rung adds the leader's outer ring and a glow. Nothing allocates.
 // A preview without a place (the shape before 3.6.0, {pathId, at, dist}) draws nothing.
-export const LOG_AIM=Object.freeze({r:1.3,leader:1.25,ring:0xff8a2a,core:0xffc35a,hot:0xfff0b8,rate:4.2,lift:0.074});
+// 3.6.0 손맛 한 방: the orange ring was lost on the tan road and the autumn grass (a screens probe found it unseen), so it is cream now (ring), with a
+// warm gold core and a gold outer ring for a leader (hot), over a dark bark outline (edge, `edgeAlpha`, `edgeR` × the ring's radius) drawn on every
+// rung, the crowded one too; the ring's strength breathes from `alpha` to `alpha` + `pulse`. Still marks: no layer and no draw call of its own.
+export const LOG_AIM=Object.freeze({r:1.3,leader:1.25,ring:0xfff2d0,core:0xffd27a,hot:0xffe08a,edge:0x3b2412,edgeAlpha:0.55,edgeR:1.08,
+  alpha:0.7,pulse:0.22,rate:4.2,lift:0.074});
 
 // fx: the effects; hero: s.hero; ground(x, z): the ground's height there; time: the view's clock; motion: feel.motion (½ with reduced motion: the
 // pulse is half as deep); flash: feel.flash (the glow's strength, 0 with the flashes off). Returns whether it drew.
@@ -13,8 +17,10 @@ export function drawLogAim(fx,hero,ground,time=0,motion=1,flash=1) {
   const aim=hero?.ultReady ? hero.logPreview : null;
   if(!aim || !Number.isFinite(aim.x) || !Number.isFinite(aim.z)) return false;
   const leader=!!aim.boss,r=LOG_AIM.r*(leader ? LOG_AIM.leader : 1),y=ground(aim.x,aim.z)+LOG_AIM.lift;
-  const pulse=0.5+0.5*Math.sin(time*LOG_AIM.rate)*motion;
-  fx.mark(aim.x,y,aim.z,r*(1+0.05*pulse),LOG_AIM.ring,(leader ? 0.62 : 0.44)+0.22*pulse,0.86);
+  const pulse=0.5+0.5*Math.sin(time*LOG_AIM.rate)*motion,size=r*(1+0.05*pulse);
+  // The dark outline lies under the ring (a little lower) and shows past both its edges.
+  fx.mark(aim.x,y-0.002,aim.z,size*LOG_AIM.edgeR,LOG_AIM.edge,LOG_AIM.edgeAlpha,0.74);
+  fx.mark(aim.x,y,aim.z,size,LOG_AIM.ring,LOG_AIM.alpha+LOG_AIM.pulse*pulse,0.86);
   if(fx.crowded) return true;
   fx.mark(aim.x,y+0.002,aim.z,r*0.9,LOG_AIM.core,(leader ? 0.2 : 0.12)*(0.6+0.4*pulse),0.001);
   if(fx.economy) return true;

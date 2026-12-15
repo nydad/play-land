@@ -23,17 +23,18 @@ import { wardOf, sheltered } from './status-cues.js';
 import { DisableBook, leaderLook, lookOf } from './disable-looks.js';
 import { DisableMarks } from './disable-marks.js';
 import { AwakenFx } from './awaken-fx.js';
-import { hitStyle, isBurn, synOf } from './number-style.js';
+import { hitStyle, isBurn, pongStyle, synOf } from './number-style.js';
 import { awakenTier } from '../data/abilities.js';
 import { AFFIXES, WANTED } from '../data/omens.js';
 import { Numbers } from './numbers.js';
-import { jackpotFundsPurchase } from './reward-cues.js';
+import { jackpotCue, multiShows } from './reward-cues.js';
 import { SceneryFade } from './scenery-fade.js';
 import { Ambient } from './ambient.js';
 import { Mood } from './mood.js';
 import { RoadCues } from './roads.js';
 import { SNOW, SOIL, digPins } from './guest-looks.js';
 import { drawLogAim } from './log-aim.js';
+import { ThrowHold, drawCheerAura } from './hand-feel.js';
 import './level-up.css';
 
 function findId(list, id) {
@@ -160,6 +161,25 @@ export function createView(canvas, options = {}) {
   let horn = null;
   // v3.1.8 the ambush warnings still counting down: {pathId, left, total} (a burrow pulses red until its burst).
   const ambushes = [];
+  // 3.6.0 손맛 한 방: what the thrown log's landing waits for (view/hand-feel.js), and the two hands that play it then (made once: nothing allocates).
+  const hold = new ThrowHold();
+  let landState = null;
+  const playHeld = (e, body) => {
+    // A body the burst felled is gone from the sim's list by now: its number still reads its size from the body the hold kept.
+    if (body && !enemies.find(e.id)) locations.set(e.id, body);
+    event(e, landState, -1);
+  };
+  const showPong = (id, x, y, z, big) => numbers.pong(id, x, y, z, big);
+  // The log is down: its burst rings, its numbers and '퐁!' rise, it rolls on, and the game holds its breath for FEEL.throwStop s (not with reduced motion).
+  function land(s) {
+    const id = hold.logId;
+    landState = s;
+    hold.drain(playHeld, showPong);
+    landState = null;
+    items.landLog(id);
+    logPlayback.release(id);
+    if (!calm) feel.hitStop(FEEL.throwStop);
+  }
   let gen = null,
     needsReset = true,
     load = false,
@@ -207,6 +227,7 @@ export function createView(canvas, options = {}) {
     previewPlot = null;
     horn = null;
     logPlayback.rolls.clear();
+    hold.clear();
     latestWave = s.wave.latest;
     lastSimTime = s.t;
     goldWaves.clear();
@@ -558,18 +579,15 @@ export function createView(canvas, options = {}) {
         break;
       case 'logEnd':logPlayback.end(e);break;
       case 'logRoll': {
-        logPlayback.start(e);
+        // 3.6.0 손맛 한 방: a log still in the air lands first (the sim refuses a throw while the last log rolls: this only keeps the queue sound).
+        if (e.from && hold.waiting) land(s);
+        logPlayback.start(e, !!e.from && items.logArc(e));
         fx.burst('dust', h.x, terrain.height(h.x, h.z) + 0.12, h.z, 4, 0xd2b48a, 1.2);
-        // 3.2.3 the log is alight: a few sparks leave the hero's hands with it. 3.6.0 it is thrown (e.from: where the hero stood): a trail of
-        // embers arcs from his hands to the spot where it drops (items.rollLogs) and bursts (the 'ult' event).
+        // 3.2.3 the log is alight: a few sparks leave the hero's hands with it. 3.6.0 it is thrown (e.from: where the hero stood): it flies from
+        // his hands to its spot (items.logArc, trailing embers), and its burst (the 'ult' event), the burst's numbers and the log on the road
+        // wait for it to land (hold, view/hand-feel.js).
         fx.burst('star', h.x, terrain.height(h.x, h.z) + 0.9, h.z, 6, 0xffb347, 1.6);
-        if (e.from) {
-          const steps = fx.crowded ? 4 : 7;
-          for (let i = 1; i <= steps; i++) {
-            const k = i / (steps + 1), x = e.from.x + (e.x - e.from.x) * k, z = e.from.z + (e.z - e.from.z) * k;
-            fx.particle('star', x, terrain.height(x, z) + 0.9 + 2.4 * k * (1 - k) * 4 * 0.5, z, 0, 0.4, 0, i % 2 ? 0xffb347 : 0xff7a2a, 0.2, 0.35 + 0.05 * i, 0);
-          }
-        }
+        if (items.flying(e.id)) hold.arm(e.id);
         break;
       }
       case 'shieldBreak': {
@@ -668,6 +686,13 @@ export function createView(canvas, options = {}) {
           village.cheer(2.6);
           fx.burst('star', h.x, terrain.height(h.x, h.z) + 1.9, h.z, 8, 0xffe27a, 2.4, true);
         }
+        // 3.6.0 손맛 한 방: '퐁!' over a fall the hero's own hand made (his throw, the log, its burst, its fire), gold over a leader's (number-style.js
+        // pongStyle; a tower's kill keeps its poof). One the thrown log's burst made rises when the log lands.
+        const word = pongStyle(e);
+        if (word) {
+          const big = word === 'pongBig', y = (e.y ?? 0) + enemies.headHeight(enemies.find(e.id) ?? locations.get(e.id)) + terrain.height(e.x, e.z) + 0.2;
+          if (!(e.by === 'ult' && hold.deferPong(e.id, e.x, y, e.z, big))) numbers.pong(e.id, e.x, y, e.z, big);
+        }
         const wave = enemies.find(e.id)?.wave ?? latestWave;
         if (e.enemy === 'toad' || goldWaves.has(wave)) {
           // A kill follows its coinSpawn (and a second pile for stolen loot).
@@ -687,7 +712,8 @@ export function createView(canvas, options = {}) {
         if (next?.type === 'jackpot' && next.tier === 'toad' && next.x === e.x &&
             next.z === e.z && next.amount === e.amount) break;
         const y = terrain.height(e.x, e.z);
-        if (jackpotFundsPurchase(s, e.amount)) {
+        // 3.6.0 a mega jackpot always bursts (reward-cues.js jackpotCue); a gold one only when it buys something.
+        if (jackpotCue(s, e)) {
           fx.jackpot(e, y);
         }
         feel.impact(e);
@@ -718,6 +744,9 @@ export function createView(canvas, options = {}) {
         break;
       }
       case 'multiKill':
+        // 3.6.0 the common pops are quieter: the ×N word, its ring and its freeze only for a real sweep (reward-cues.js multiShows: ×6 and up in
+        // stages 1-3, ×12 and up later and in the endless forest), as the HUD's pill.
+        if (!multiShows(s, e.count)) break;
         // Cannons clear ant swarms several times a second late in a fight: freeze at most every 1.2 s.
         if (camera.project(e.x, 0.3, e.z).onScreen && feel.clock - lastMultiStop >= FEEL.multiStopGap) {
           feel.hitStop(FEEL.multiStop);
@@ -1217,8 +1246,11 @@ export function createView(canvas, options = {}) {
     for (const w of s.wave.running) if (w.mod === 'gold') goldWaves.add(w.globalIndex);
     for (let i=0;i<pending.length;i++) {
       const e=pending[i];
+      // 3.6.0 손맛 한 방: the thrown log's burst and its hits wait for the landing (the body a hit struck is kept for its number).
+      if (hold.wants(e) && hold.put(e, e.type === 'hit' ? enemies.find(e.id) ?? null : null)) continue;
       if (!e.logId || !logPlayback.queue(e)) event(e,s,i);
     }
+    hold.close();
     for (const id of heroShots.keys()) if (clock - heroShots.get(id) > FEEL.heroShotWindow) heroShots.delete(id);
     for (const id of goldWaves) {
       let alive = false;
@@ -1227,6 +1259,8 @@ export function createView(canvas, options = {}) {
     }
     blast = null;
     pending.length = 0;
+    // 3.6.0 the thrown log lands after FEEL.throwFlight s of game time (this frame's included).
+    if (hold.tick(dt)) land(s);
     load = false;
     // 3.4.0: the endless forest's camera keeps to the ground open now (the story's regions and the open clearings).
     camera.regions = source?.openRegions ?? null;
@@ -1245,6 +1279,8 @@ export function createView(canvas, options = {}) {
     terrain.cullHorizon(enemies.frustum, camera.overview);
     village.update(s, dt, clock, camera.overview);
     heroGlow(s, clock);
+    // 3.6.0 the cheer made visible: a faint circle at the edge of the hero's reach while he cheers a tower (view/hand-feel.js).
+    drawCheerAura(fx, s, groundAt);
     if (previewPlot && previewRange>0 && previewPlot===s.hero.padPlotId) {
       const plot=findId(s.plots,previewPlot);
       // The reach lies on the field: measure the ground at the pad, not on a hill plot's mound (v2.1).

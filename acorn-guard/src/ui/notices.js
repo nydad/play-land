@@ -19,6 +19,10 @@ export const REPLAY_LINE='웨이브를 처음부터 다시 해요 · 도토리�
 export const GUEST_INTRO_NOTICE=Object.freeze({priority:5,duration:3600,ttl:Infinity});
 export const GUEST_RULE_NOTICE=Object.freeze({priority:5,duration:3000,ttl:Infinity});
 
+// 3.6.0 손맛 한 방: a leader's own lines (its abilities' and its last stand's warnings, enqueued as 'boss' notices with the leader's type as id) are
+// stale once it falls: the HUD drops them (the queue's drop) when no other leader of that type is left.
+export const leaderLines=type=>n=>n.kind==='boss' && n.id===type;
+
 // The queue of notices: enqueue() adds one (a title already showing or waiting is not added twice), update() shows the most pressing one
 // the screen allows, a notice that is pushed aside by a more pressing one comes back for the rest of its time, and one that waited past its
 // ttl is dropped. `show` and `hide` draw the strip; `now`, `schedule` and `cancel` are the clock (a test passes its own).

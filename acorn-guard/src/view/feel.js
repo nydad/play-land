@@ -86,6 +86,10 @@ export const FEEL = Object.freeze({
   scorchTime: 2.7,
   beamFlicker: 0.055,
   ultimateFall: 0.19,
+  // 3.6.0 손맛 한 방: the thrown log's flight from the hero's hands to its spot (the burst, its numbers and the log on the road wait for it: view/hand-feel.js)
+  // and the short freeze as it lands (none with reduced motion).
+  throwFlight: 0.18,
+  throwStop: 0.05,
 });
 export const SHAKING_ABILITIES = new Set(['slam', 'roar', 'surface', 'charge', 'takeoff', 'swoop', 'acid', 'call', 'blink', 'freeze', 'hunt', 'thorns', 'rain']);
 export const HIT_PARTICLES = {
@@ -139,6 +143,9 @@ export const NUMBER_STYLE = {
   // 3.5.0 the guests: a hit the 쇠똥구리's snowball took (❄ N, snow white) and a 지렁이 splitting (둘로!, soil brown).
   ball: ['#eaf6ff', 21],
   split: ['#e0a878', 27],
+  // 3.6.0 손맛 한 방: '퐁!' over an animal the hero's own hand felled (the throw, the log, its fire), and the gold one over a leader's fall.
+  pong: ['#ffffff', 30],
+  pongBig: ['#ffd34b', 42],
 };
 const unit = (v) => Math.max(0, Math.min(1, Number(v)));
 export class Feel {

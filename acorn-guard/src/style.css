@@ -419,6 +419,8 @@ html, body {
 .ag-no-flash .ag-gold-edge, .ag-no-flash .ag-fever.near {animation:none;}
 .ag-no-flash .ag-gold-edge {display:none;}
 .ag-multi { padding: 1px 4px; border-radius: 7px; background: var(--ink); color: #ffdf76; }
+/* 3.6.0 손맛 한 방: a sweep of ×30 and up is gold (reward-cues.js MULTI_POP.big); the same size, so the streak row does not move. */
+.ag-multi.ag-multi-big { background: linear-gradient(#fff0a0, #ffc23a); color: var(--ink); box-shadow: 0 0 0 2px #7a4210; }
 .ag-notice-slot { max-width: 100%; }
 .ag-events { display: flex; width: fit-content; max-width: 460px; align-items: center; gap: 6px; margin: auto; }
 .ag-events b, .ag-events small { display: block; }

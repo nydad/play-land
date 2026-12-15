@@ -15,6 +15,21 @@ import { MAP } from '../src/data/map.js';
 import { MAT } from '../src/art/geo.js';
 import { makeProp, makeTower, makePlotBase, makeBarn } from '../src/art/index.js';
 import { clothMaterial } from '../src/view/wind.js';
+import { readFileSync } from 'node:fs';
+import { DT } from '../src/data/constants.js';
+import { WAVES } from '../src/data/waves.js';
+import { createSim } from '../src/sim/index.js';
+import { practiceSim } from '../src/game/practice.js';
+import { position, routes } from '../src/sim/world.js';
+import { FEEL, NUMBER_STYLE } from '../src/view/feel.js';
+import { Numbers, PONG } from '../src/view/numbers.js';
+import { PRELOAD } from '../src/view/glyphs.js';
+import { pongStyle, PONG_BY } from '../src/view/number-style.js';
+import { ThrowHold, THROW_ARC, CHEER_AURA, HOLD_MAX, arcPeak, arcPoint, drawCheerAura } from '../src/view/hand-feel.js';
+import { LOG_AIM, drawLogAim } from '../src/view/log-aim.js';
+import { Items } from '../src/view/items.js';
+import { LogRollPlayback } from '../src/view/log-roll.js';
+import { CHEER_NOTE } from '../src/view/village.js';
 
 test('a hit squashes, stretches past upright, hops and leans the way it was pushed, and is over at HIT_TIME', () => {
   const start = { ...hitPose(0, 1, 0, 0, 1) };
@@ -335,4 +350,237 @@ test('3.5.0 the guests (and 3.3.0\'s) fall in their own pieces: the beetle in sh
     assert.equal(deathOf(type).kind, 'leaf', type);
   }
   for (const type of ['dungBeetle', 'worm', 'waterDeer', 'badger', 'treeFrog']) assert.notDeepEqual(deathOf(type).tints, FAMILIES.leaf.tints, type + ' wears its own colours');
+});
+
+// ---- 3.6.0 손맛 한 방 (owner: "게임도 더 재밌게 해봐 재밌게"): the throw flies, the hero's kills go '퐁!', the cheer shows, the aim ring reads ----
+// View and audio only: the sim, its events and saves are untouched (RULES_VERSION stays 14).
+const stubCanvas = () => ({ width: 1, height: 1, getContext: () => ({ clearRect() {}, measureText: text => ({ width: text.length * 12 }),
+  beginPath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, closePath() {}, stroke() {}, fill() {}, strokeText() {}, fillText() {},
+  getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) }) });
+const words = ns => { ns.update(0.016); ns.draw(); return ns.snapshot().filter(l => l.style !== 'star'); };
+const numbers = () => { const ns = new Numbers(null, { project: (x, y, z, out) => Object.assign(out, { x: 100 + x, y: 300 + y * 10 - z, onScreen: true }) }, true, stubCanvas); ns.resize(390, 844); return ns; };
+// An effects stand-in that counts what is asked of it.
+function fxStub(crowded = false) {
+  const calls = {};
+  const fx = { crowded, economy: false, calls, feel: { motion: 1, flash: 1, bumps: [], bump(v) { this.bumps.push(v); } } };
+  for (const name of ['burst', 'ring', 'mark', 'glow', 'particle', 'flame', 'facingStar', 'beam', 'sparkles', 'zip'])
+    fx[name] = (...args) => (calls[name] ??= []).push(args);
+  return fx;
+}
+
+test('3.6.0 손맛 한 방 pins: the flight and its freeze, the arc, the aim ring\'s colours and outline, the cheer circle and note, the 퐁 words', () => {
+  assert.equal(FEEL.throwFlight, 0.18);
+  assert.equal(FEEL.throwStop, 0.05);
+  assert.deepEqual({ ...THROW_ARC }, { hand: 0.9, peak: 2.4, perMetre: 0.08, turns: 1.5, embers: 5, crowdedEmbers: 3, trail: 0.07 });
+  assert.ok(Math.abs(arcPeak(10) - 3.2) < 1e-9, 'the arc peaks 2.4 + 0.08 × the distance m over its chord');
+  const fl = { sx: 0, sy: 0.9, sz: 0, tx: 10, ty: 0.3, tz: 0, peak: arcPeak(10) }, p = { x: 0, y: 0, z: 0 };
+  assert.deepEqual({ ...arcPoint(fl, 0, p) }, { x: 0, y: 0.9, z: 0 }, 'from the hands');
+  assert.deepEqual({ ...arcPoint(fl, 1, p) }, { x: 10, y: 0.3, z: 0 }, 'to the spot');
+  assert.ok(Math.abs(arcPoint(fl, 0.5, p).y - (0.6 + 3.2)) < 1e-9, 'its top');
+  assert.deepEqual([LOG_AIM.ring, LOG_AIM.core, LOG_AIM.hot], [0xfff2d0, 0xffd27a, 0xffe08a]);
+  assert.deepEqual([LOG_AIM.edge, LOG_AIM.edgeAlpha, LOG_AIM.edgeR, LOG_AIM.alpha], [0x3b2412, 0.55, 1.08, 0.7]);
+  assert.ok(Math.abs(LOG_AIM.alpha + LOG_AIM.pulse - 0.92) < 1e-9, 'the ring breathes from 0.70 to 0.92');
+  // The dark outline is drawn on every rung, the crowded one too, through the marks (no layer, no draw call of its own).
+  for (const rung of ['crowded', 'economy', 'full']) {
+    const fx = fxStub(rung === 'crowded');
+    fx.economy = rung === 'economy';
+    assert.ok(drawLogAim(fx, { ultReady: true, logPreview: { x: 1, z: 2, boss: false } }, () => 0, 0));
+    assert.equal(fx.calls.mark[0][4], LOG_AIM.edge, rung);
+    assert.equal(fx.calls.mark[1][4], LOG_AIM.ring, rung);
+  }
+  assert.deepEqual({ ...CHEER_AURA }, { color: 0xfff2d0, alpha: 0.18, inner: 0.93, lift: 0.046 });
+  assert.deepEqual({ ...CHEER_NOTE }, { tint: 0xb8f0ec, speed: 0.85 });
+  assert.deepEqual(NUMBER_STYLE.pong, ['#ffffff', 30]);
+  assert.deepEqual(NUMBER_STYLE.pongBig, ['#ffd34b', 42]);
+  assert.equal(NUMBER_STYLE.pongBig[1], Math.round(1.4 * NUMBER_STYLE.pong[1]), 'a leader\'s is 1.4 times the size');
+  assert.deepEqual({ ...PONG }, { gap: 0.2, alive: 3, cheap: 2 });
+  assert.ok(PRELOAD.includes('퐁'), '퐁 is painted with the rest, once');
+});
+
+// The view's own order for a throw (view/index.js, checked below): the 'logRoll' case starts the playback held and the flight, then arms the hold;
+// the batch's burst and its hits wait; every frame the hold ticks, and on the landing frame plays them, lands the log and frees its playback.
+test('3.6.0 a thrown log flies alone for 0.18 s: its burst ring and the burst\'s numbers wait for the landing, then it rolls on with one thump', () => {
+  const stage = 4, open = practiceSim(stage, { seed: 19 }).state.openPaths;
+  const road = MAP.paths.find(p => open.includes(p.id) && !p.air);
+  const data = { WAVES: WAVES.map((waves, i) => i === stage - 1 ? [{ groups: [{ enemy: 'mouse', path: road.id, count: 6, interval: 0.35, delay: 0 }] }] : waves) };
+  const save = practiceSim(stage, { seed: 19, data }).save(), cp = save.checkpoints.wave;
+  cp.towers = []; for (const plot of cp.plots) plot.towerId = null; save.checkpoints.chapter = cp;
+  const sim = createSim({ data, save }), s = sim.state, h = s.hero;
+  if (s.phase === 'chapterIntro') sim.cmd({ type: 'skipIntro' });
+  assert.ok(sim.cmd({ type: 'ready' }).ok);
+  for (let i = 0; i < 60 / DT && !(s.enemies.length >= 6 && s.enemies.every(e => e.d > 2)); i++) { Object.assign(h, { x: 30, z: 30 }); sim.step(DT); }
+  const lead = s.enemies.reduce((a, b) => (a.d > b.d ? a : b));
+  Object.assign(h, { x: lead.x + 3, z: lead.z, ult: 1, ultReady: true, casting: 0 });
+  sim.drainEvents();
+  for (let i = 0; i < Math.ceil(0.1 / DT) && !h.logPreview; i++) sim.step(DT);
+  sim.drainEvents();
+  assert.ok(sim.cmd({ type: 'ult' }).ok);
+  const batch = sim.drainEvents();
+  const kinds = batch.map(e => e.type + (e.by ? ':' + e.by : ''));
+  const throwAt = kinds.indexOf('logRoll'), burstAt = kinds.indexOf('ult');
+  assert.ok(throwAt >= 0 && batch[throwAt].from && burstAt > throwAt, 'the sim throws, then bursts, in one batch: ' + kinds);
+  const burstHits = kinds.filter(k => k === 'hit:ult').length;
+  assert.ok(burstHits >= 2, 'the burst hit several mice: ' + kinds);
+  // The view's parts, without WebGL.
+  const route = routes(MAP).get(batch[throwAt].pathId), fx = fxStub();
+  const items = new Items(new THREE.Scene(), { geometry: () => new THREE.BoxGeometry() }, null, { height: () => 0 }, fx);
+  const playback = new LogRollPlayback(), hold = new ThrowHold(), played = [];
+  let stops = 0, clock = 0;
+  const handle = events => {
+    for (const e of events) {
+      if (e.type === 'logRoll') {
+        playback.start(e, !!e.from && items.logArc(e));
+        if (items.flying(e.id)) hold.arm(e.id);
+        played.push('logRoll');
+        continue;
+      }
+      if (hold.wants(e) && hold.put(e)) continue;
+      if (!e.logId || !playback.queue(e)) played.push(e.type + (e.by ? ':' + e.by : ''));
+    }
+    hold.close();
+  };
+  const scene = { hero: h, coins: [], projectiles: [], crates: [], traps: [], towers: [] };
+  const frame = dt => {
+    clock += dt;
+    if (hold.tick(dt)) {
+      const id = hold.logId;
+      hold.drain(e => played.push('landed ' + e.type + (e.by ? ':' + e.by : '')));
+      items.landLog(id); playback.release(id); stops++;
+    }
+    const logs = playback.frame(s.logs, dt, log => position(log, route, { segment: 0 }), () => {}, e => played.push('crush ' + e.by));
+    items.update(scene, dt, clock, null, logs);
+    return { drawn: items.layers.map.get('log').mesh.count, onRoad: logs.length };
+  };
+  handle(batch);
+  assert.deepEqual(played.filter(k => k === 'ult' || k === 'hit:ult'), [], 'the ring and the burst\'s numbers wait');
+  assert.equal(hold.count, 1 + burstHits);
+  let frames = 0, landedAt = null;
+  const dusts = () => (fx.calls.burst ?? []).filter(b => b[0] === 'dust' && b[4] === 9).length;
+  for (let i = 0; i < 30; i++) {
+    sim.step(DT); handle(sim.drainEvents());
+    const before = stops, f = frame(DT);
+    frames++;
+    assert.equal(f.drawn, 1, 'one log at a time, frame ' + frames);
+    if (stops > before) landedAt = frames;
+    if (landedAt === null) {
+      assert.equal(f.onRoad, 0, 'not on the road while in the air');
+      assert.ok(items.flying(batch[throwAt].id));
+      assert.ok(!played.some(k => k.startsWith('landed') || k.startsWith('crush')), 'nothing of the landing before it');
+      assert.equal(dusts(), 0, 'no thump in the air');
+    }
+  }
+  assert.equal(landedAt, Math.ceil(FEEL.throwFlight / DT - 1e-9), 'it lands on the frame its 0.18 s are up');
+  assert.equal(stops, 1);
+  const landed = played.filter(k => k.startsWith('landed'));
+  assert.deepEqual(landed, ['landed ult', ...Array(burstHits).fill('landed hit:ult')], 'the ring first, then the burst\'s numbers, in the sim\'s order');
+  assert.equal(dusts(), 1, 'one thump, on the road, as it lands');
+  assert.ok(!items.flight.on, 'the road has it now');
+  // Its flight drew the embers it trails: at most THROW_ARC.embers a frame (glows; no particles).
+  assert.ok((fx.calls.glow ?? []).length > 0);
+  // The hold is empty and plays later batches as they come.
+  assert.equal(hold.count, 0);
+  assert.equal(hold.wants({ type: 'ult' }), false);
+});
+
+test('3.6.0 the hold: a full queue plays at once, a deferred 퐁 (one white, one gold) shows at the landing, a reset forgets it all', () => {
+  const hold = new ThrowHold(2);
+  assert.equal(hold.wants({ type: 'ult' }), false, 'nothing waits without a throw');
+  assert.equal(hold.deferPong(1, 0, 0, 0), false);
+  hold.arm(7);
+  assert.equal(hold.wants({ type: 'hit', by: 'tower' }), false, 'a tower\'s hit plays as it comes');
+  assert.equal(hold.wants({ type: 'kill', by: 'ult' }), false, 'a fall plays as it comes (its body is gone from the sim)');
+  assert.ok(hold.wants({ type: 'hit', by: 'ult' }) && hold.wants({ type: 'ult' }));
+  assert.ok(hold.put({ type: 'ult' }) && hold.put({ type: 'hit', by: 'ult' }));
+  assert.equal(hold.put({ type: 'hit', by: 'ult' }), false, 'full: that one plays now');
+  assert.ok(hold.deferPong(3, 1, 2, 3));
+  assert.equal(hold.deferPong(4, 1, 2, 3), false, 'one white 퐁 waits');
+  assert.ok(hold.deferPong(5, 1, 2, 3, true), 'and one gold');
+  hold.close();
+  assert.equal(hold.deferPong(6, 1, 2, 3, true), false, 'only the throw\'s own batch');
+  assert.equal(hold.tick(0.1), false);
+  assert.equal(hold.tick(0.08), true);
+  assert.equal(hold.tick(0.1), false, 'once');
+  const ran = [], pongs = [];
+  hold.drain(e => ran.push(e.type), (...a) => pongs.push(a));
+  assert.deepEqual(ran, ['ult', 'hit']);
+  assert.deepEqual(pongs, [[5, 1, 2, 3, true], [3, 1, 2, 3, false]]);
+  hold.arm(8); hold.put({ type: 'ult' }); hold.deferPong(1, 0, 0, 0); hold.clear();
+  assert.deepEqual([hold.count, hold.waiting, hold.pong.on], [0, false, false]);
+  assert.equal(HOLD_MAX, 64);
+});
+
+test('3.6.0 \'퐁!\' over a fall the hero\'s hand made, none over a tower\'s; at most one each 0.2 s and three up (two on the phone rungs); a leader\'s in gold', () => {
+  for (const by of ['hero', 'ult', 'log', 'fire']) assert.equal(pongStyle({ type: 'kill', by }), 'pong', by);
+  for (const by of ['tower', 'dot', 'pop', undefined]) assert.equal(pongStyle({ type: 'kill', by }), null, String(by));
+  assert.deepEqual([...PONG_BY].sort(), ['fire', 'hero', 'log', 'ult']);
+  assert.equal(pongStyle({ type: 'kill', by: 'tower', boss: true }), 'pongBig', 'a leader\'s fall, whoever felled it');
+  assert.equal(pongStyle({ type: 'kill', by: 'hero', boss: false, decoy: true }), null, 'a frost fox\'s look-alike is no kill');
+  const ns = numbers();
+  assert.equal(ns.pong(1, 0, 1, 0), true);
+  assert.deepEqual(words(ns).map(l => [l.text, l.style, l.size]), [['퐁!', 'pong', 30]]);
+  assert.equal(ns.pong(2, 3, 1, 0), false, 'not within 0.2 s of the last');
+  ns.update(0.2); assert.equal(ns.pong(2, 3, 1, 0), true);
+  ns.update(0.2); assert.equal(ns.pong(3, 6, 1, 0), true);
+  ns.update(0.2); assert.equal(ns.pong(4, 9, 1, 0), false, 'three are up');
+  assert.equal(words(ns).filter(l => l.text === '퐁!').length, 3);
+  // A word, never summed into the damage over the same body.
+  ns.add(3, 40, 6, 1, 0, 'normal', false, 50);
+  assert.ok(words(ns).some(l => l.text === '40'));
+  // A leader's gold one shows whatever the white ones are doing.
+  assert.equal(ns.pong(9, 0, 4, 0, true), true);
+  const gold = words(ns).find(l => l.style === 'pongBig');
+  assert.deepEqual([gold.text, gold.size], ['퐁!', 42]);
+  // Once the first has risen away (FEEL.numberLife), another may come.
+  ns.update(0.3); words(ns);
+  assert.equal(ns.pong(5, 12, 1, 0), true);
+  // The economy and crowded rungs: two at most.
+  const cheap = numbers();
+  cheap.setBudget(true);
+  assert.equal(cheap.pong(1, 0, 1, 0), true); cheap.update(0.21);
+  assert.equal(cheap.pong(2, 3, 1, 0), true); cheap.update(0.21);
+  assert.equal(cheap.pong(3, 6, 1, 0), false, 'two are up on the economy rung');
+  cheap.reset();
+  assert.equal(cheap.pong(1, 0, 1, 0), true, 'a reset forgets the last one');
+});
+
+test('3.6.0 the cheer circle: one faint ring at the edge of the hero\'s reach while a wave runs and he cheers a tower, none on the crowded rung', () => {
+  const hero = { x: 3, z: -2, auraR: 5.1 }, towers = [{ cheered: false }, { cheered: true }];
+  const at = (s, crowded = false) => { const fx = fxStub(crowded); return [drawCheerAura(fx, s, () => 0.5), fx.calls.mark ?? []]; };
+  const [drew, marks] = at({ phase: 'wave', hero, towers });
+  assert.equal(drew, true);
+  assert.deepEqual(marks, [[3, 0.5 + CHEER_AURA.lift, -2, 5.1, 0xfff2d0, 0.18, CHEER_AURA.inner]]);
+  assert.equal(at({ phase: 'countdown', hero, towers })[0], true);
+  for (const phase of ['build', 'perk', 'chapterIntro', 'chapterClear']) assert.equal(at({ phase, hero, towers })[0], false, phase);
+  assert.equal(at({ phase: 'wave', hero, towers: [{ cheered: false }] })[0], false, 'no tower cheered');
+  assert.equal(at({ phase: 'wave', hero, towers: [] })[0], false);
+  assert.equal(at({ phase: 'wave', hero, towers }, true)[0], false, 'not on the crowded rung');
+});
+
+test('3.6.0 the view wires the throw, the 퐁, the cheer and the quieter pops; the audio booms the burst as the log lands', () => {
+  const view = readFileSync(new URL('../src/view/index.js', import.meta.url), 'utf8');
+  assert.match(view, /logPlayback\.start\(e, !!e\.from && items\.logArc\(e\)\);/);
+  assert.match(view, /if \(items\.flying\(e\.id\)\) hold\.arm\(e\.id\);/);
+  assert.doesNotMatch(view, /2\.4 \* k \* \(1 - k\)/, 'the old line of stars along the throw is gone');
+  assert.match(view, /if \(hold\.wants\(e\) && hold\.put\(e, e\.type === 'hit' \? enemies\.find\(e\.id\) \?\? null : null\)\) continue;\n\s*if \(!e\.logId \|\| !logPlayback\.queue\(e\)\) event\(e,s,i\);\n\s*\}\n\s*hold\.close\(\);/);
+  assert.match(view, /if \(hold\.tick\(dt\)\) land\(s\);/);
+  assert.match(view, /items\.landLog\(id\);\n\s*logPlayback\.release\(id\);\n\s*if \(!calm\) feel\.hitStop\(FEEL\.throwStop\);/);
+  assert.match(view, /const word = pongStyle\(e\);/);
+  assert.match(view, /if \(!\(e\.by === 'ult' && hold\.deferPong\(e\.id, e\.x, y, e\.z, big\)\)\) numbers\.pong\(e\.id, e\.x, y, e\.z, big\);/);
+  assert.match(view, /drawCheerAura\(fx, s, groundAt\);/);
+  assert.match(view, /hold\.clear\(\);/);
+  // The cheer's note and the ×N rule (tests/ui.test.mjs) are the village's and the reward cues'.
+  const village = readFileSync(new URL('../src/view/village.js', import.meta.url), 'utf8');
+  assert.match(village, /rallied \? 0xffd66e : CHEER_NOTE\.tint, rallied \? 0\.65 : CHEER_NOTE\.speed/);
+  // The audio: the whoosh at once, the boom FEEL.throwFlight later on its own clock; the burst's hits are the boom.
+  const audio = readFileSync(new URL('../src/audio/index.js', import.meta.url), 'utf8');
+  assert.match(audio, /\blogBurst: \[1, 0\.3\]/);
+  assert.match(audio, /case 'logRoll': if \(e\.from\) thrown = true; break;/);
+  assert.match(audio, /play\('ult', e, 6\);\n\s*play\('logBurst', e, 6, thrown \? FEEL\.throwFlight : 0\);/);
+  assert.match(audio, /if \(thrown && e\.by === 'ult'\) break;/);
+  const voices = [];
+  const rec = { tone: (...a) => voices.push(['tone', ...a]), noise: (...a) => voices.push(['noise', ...a]) };
+  effects.logBurst(rec, 0.18);
+  assert.ok(voices.length >= 4 && voices.every(v => v[4].at >= 0.18 - 1e-9), 'every voice of the boom starts at the landing');
+  voices.length = 0; effects.logBurst(rec);
+  assert.ok(voices.some(v => !v[4]?.at), 'at once when nothing flies');
 });

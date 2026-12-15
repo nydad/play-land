@@ -14,9 +14,9 @@ import {DisableBook} from '../view/disable-looks.js';
 import {makeLuckHud, makeSlot, makeBuffChips, feverFill, feverNotice, modifiers} from './luck.js';
 import {makeStarReels} from './stars.js';
 import {makeClock} from './clock.js';
-import {feverCues,jackpotFundsPurchase} from '../view/reward-cues.js';
+import {feverCues,jackpotCue,multiShows,multiBig} from '../view/reward-cues.js';
 import {makeWaveHints} from './wave-hints.js';
-import {makeNoticeQueue,TWIST_NOTICE,REPLAY_NOTICE,REPLAY_LINE,GUEST_INTRO_NOTICE,GUEST_RULE_NOTICE} from './notices.js';
+import {makeNoticeQueue,leaderLines,TWIST_NOTICE,REPLAY_NOTICE,REPLAY_LINE,GUEST_INTRO_NOTICE,GUEST_RULE_NOTICE} from './notices.js';
 import {makeMap,makeWorld} from './world.js';
 import {makeTray,traySite,trayShift} from './tray.js';
 import {makeScreens,stageProgress,currentEndless,eliteIntro,cardWaitLine} from './screens.js';
@@ -486,9 +486,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   function firstTime(id,what) {
     return told(gimmicksSaid,id+':'+what);
   }
+  // 3.6.0 only a real sweep pops (reward-cues.js multiShows, the caller); ×30 and up is gold (.ag-multi-big).
   function multiPop(count) {
     clearTimeout(multiTimer);
-    label(multi,'×'+count+'!');visible(multi,true);visible(combo,true);
+    label(multi,'×'+count+'!');flag(multi,'ag-multi-big',multiBig(count));visible(multi,true);visible(combo,true);
     label(comboCount,state().stats.combo+' 연속');
     if(!reduced.matches) multi.animate?.([{scale:1.25},{scale:1}],{duration:180});
     multiTimer=setTimeout(()=>{visible(multi,false);visible(combo,(state()?.stats.combo ?? 0)>1);},650);
@@ -630,8 +631,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // 3.0.9: a crate is an event: the light pillar, the minimap ping and the edge arrow (world.js) say where; the notice says it is there.
       case 'crateDrop':enqueue('보급이 떨어졌어요!','반짝이는 빛기둥으로 달려가요 · '+Math.round(e.ttl ?? K.CRATE.ttl)+'초 안에','crate','jackpot',{duration:2600,ttl:7000});haptic(30);break;
       case 'crateExpire':enqueue('보급이 사라졌어요','다음 보급을 기다려요','crate','toast',{duration:1800});break;
+      // 3.6.0 a mega jackpot always says 대박 (reward-cues.js jackpotCue), even with every site at Lv5; a gold one only when it buys something.
       case 'jackpot':
-        if(jackpotFundsPurchase(live,e.amount)) {
+        if(jackpotCue(live,e)) {
           luck.jackpot();
           enqueue('대박! +'+number(e.amount),'',e.tier==='toad'?'toad':'gold','jackpot');
         }
@@ -646,7 +648,14 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         break;
 
       // 3.2.0 round 2: a leader that falls or reaches the barn keeps its row a moment, with the word for it (boss-hud.js).
-      case 'kill':if(e.boss && !e.decoy) bossHud.end(e.id,'down');break;
+      // 3.6.0 손맛 한 방: and the leader's own lines still waiting or showing ('가시 비가 내려요!', '마지막 힘으로 달려요!') go with it, once no other leader
+      // of its kind is left on the field (notices.js leaderLines).
+      case 'kill':
+        if(e.boss && !e.decoy) {
+          bossHud.end(e.id,'down');
+          if(!live.bosses.some(b=>b.type===e.enemy)) notices.drop(leaderLines(e.enemy));
+        }
+        break;
       case 'leak':case 'bossLeak': {
         if(e.type==='bossLeak') bossHud.end(e.id,'leak');
         const enemy=ENEMIES[e.enemy];
@@ -692,7 +701,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       }
       case 'lost':clearNotices();screens.recordLoss(e.reason);break;
       case 'combo':if(shouts[e.count]) enqueue(e.count+' 연속!',shouts[e.count],'star');break;
-      case 'multiKill':multiPop(e.count);break;
+      case 'multiKill':if(multiShows(live,e.count)) multiPop(e.count);break;
       case 'ultReady':if(live.chapter>=K.SKILL_CHAPTER.ult) toast('불 통나무를 쓸 수 있어요');break;
       case 'explode':if(e.power>=.6) haptic(18);break;
       case 'reject':

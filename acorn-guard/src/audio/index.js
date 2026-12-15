@@ -2,7 +2,8 @@ import { clamp, createBeam, createSynth } from './synth.js';
 import { effects } from './effects.js';
 import { createScore } from './music.js';
 import { CHAPTERS } from '../data/chapters.js';
-import { feverCues, jackpotFundsPurchase } from '../view/reward-cues.js';
+import { feverCues, jackpotCue } from '../view/reward-cues.js';
+import { FEEL } from '../view/feel.js';
 import { ENDLESS_MAP } from '../data/endless-forest.js';
 import { TOWER_ORDER } from '../data/towers.js';
 
@@ -35,6 +36,8 @@ const LIMITS = {
   // 3.5.0 the guests (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): six worm pops and four frog croaks a second, one deer bleat a second, the
   // badgers' scratching two at a time (update()), a snowball's crunch or hiss and a badger breaking out.
   wormPop: [6, 1], croak: [4, 1], bleat: [1, 1], scratch: [2, 0.5], crunch: [2, 0.2], hiss: [2, 0.3], breach: [1, 0.4],
+  // 3.6.0 손맛 한 방: the thrown log's burst, one a throw.
+  logBurst: [1, 0.3],
 };
 // 3.5.0 오소리: one scratch every DIG_BEAT s of sim time from each digging badger, at most DIG_VOICES of them.
 const DIG_BEAT = 0.6, DIG_VOICES = 2;
@@ -240,6 +243,9 @@ export function createAudio() {
     // Give the longest cadence the downbeat instead of playing three at once.
     const ending = events.some(e => e.type === 'victory' || e.type === 'chapterClear' || e.type === 'lost');
     const victory = ending && events.some(e => e.type === 'victory');
+    // 3.6.0 손맛 한 방: a log thrown in this batch ('logRoll' with `from`) is in the air for FEEL.throwFlight s (view/hand-feel.js): its whoosh
+    // ('ult') plays at once, the burst's boom that far ahead on the audio clock, and the burst's hits (by 'ult') are the boom, not thuds of their own.
+    let thrown = false;
     for (const e of events) {
       if (music && (e.type === 'ult' || e.type === 'chapterClear' ||
           (e.type === 'spawn' && e.boss) ||
@@ -301,6 +307,7 @@ export function createAudio() {
           break;
         }
         case 'hit':
+          if (thrown && e.by === 'ult') break;
           swarmSound(e.crit ? 'crit' : e.blocked ? 'armor' : 'hit', e, e.crit ? 3 : 1, e.big);
           break;
         // 3.2.0: the ember's tick (damage type blast) is a soft crackle, not the venom's drip; at most two a second whatever the board.
@@ -359,8 +366,9 @@ export function createAudio() {
           break;
         case 'knock': swarmSound('rustle', e, 0); break;
         case 'kill': defeat(e, ending, state.stats?.combo ?? 0); break;
+        // 3.6.0 a mega jackpot always chimes (reward-cues.js jackpotCue).
         case 'jackpot':
-          if (jackpotFundsPurchase(state, e.amount)) play('jackpot', e, 6, e.tier);
+          if (jackpotCue(state, e)) play('jackpot', e, 6, e.tier);
           else play('goldDrop', e, 3);
           break;
         case 'fever': {
@@ -404,7 +412,11 @@ export function createAudio() {
         case 'perkOffer': play('flip', null, 4); break;
         case 'perkPick': play('pick', null, 5); break;
         case 'ultReady': play('ready', null, 5); break;
-        case 'ult': play('ult', e, 6); break;
+        case 'logRoll': if (e.from) thrown = true; break;
+        case 'ult':
+          play('ult', e, 6);
+          play('logBurst', e, 6, thrown ? FEEL.throwFlight : 0);
+          break;
         case 'crateDrop': airborne.add(e.id); play('crateDrop', e, 4); break;
         case 'crateRoll': play('basket', null, 4); break;
         case 'crateOpen':

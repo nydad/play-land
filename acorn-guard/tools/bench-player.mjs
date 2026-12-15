@@ -3,7 +3,7 @@
 //   npx vite build --outDir <dist>            (or the committed dist)
 //   node tools/bench-player.mjs <dist> <label> [--devices=phone,desktop] [--stages=3,5,8,14,20]
 //        [--reps=3] [--seed=3] [--seconds=10] [--gpu=stub|real] [--overview] [--profile] [--trace[=inv]] [--dom] [--css=<ablation css>] [--eval=<js run in the page before sampling>] [--params=<query>] [--out=<dir>]
-//        [--throttle=4] [--tier=<rung the device remembers from its last session>] [--early]
+//        [--throttle=4] [--tier=<rung the device remembers from its last session>] [--early] [--save=<checkpoint.json>]
 // --tier plants that remembered rung before the page loads; --early samples from the moment the throttle goes on (not 12 simulated seconds
 // later) so the first seconds of a session, where the start rung matters, are in the numbers. summary.rungLog is [seconds since throttle, rung] per change.
 //
@@ -15,6 +15,15 @@
 // through `ui.move`, the object the joystick and the keys write. Twelve simulated seconds run through the shipping
 // animation loop, then ten wall-clock seconds are sampled.
 //
+// --save (3.7.0 M0, docs/SEQUEL.md §8 phone performance): any saved run instead of a practice stage. The save (a checkpoint as the game
+// stores it: sim.save(), e.g. tests/_fixtures/endless-360-k130.json or an endless-econ --saveAt file) is put in localStorage under the game's
+// key for its mode before the page's scripts run, and the title's 이어 하기 continues it, as a player would. There is no SEEK and no bot:
+// the scripted player takes over at once and the window starts twelve simulated seconds later. The camera holds one pose whatever the hero
+// does: the default play zoom (1) centred on the barn, the pose the follow camera takes for a hero standing still on the barn (view/camera.js
+// update: same width, pitch and tall-screen offset, no lead and no shake), so the same save frames the same ground on every build. The page has
+// no AudioContext, so the click that continues the run starts no sound (a ?bot page is never clicked and stays silent too). The cell is named
+// after the save's wave (k130 for an endless save, s5 for a story one); --stages is ignored.
+//
 // The phone is 390x844 at DPR 3 with touch and CDP CPU throttling at 4x; the desktop is 1720x907 at DPR 1.
 // Frame times are intervals between presentations (the rAF timestamp of each view render). `js` is the main-thread
 // time from the start of a frame's work to the end of the view render call; it does not include GPU work and is the
@@ -23,19 +32,29 @@
 import { chromium } from 'playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
-import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
 import { CHROMIUM, GAME, SEEK, observeThree, parseArgs, servePreview } from './bench-common.mjs';
+import { ENDLESS } from '../src/data/constants.js';
 
 const { flags, positional: [dist, label] } = parseArgs(process.argv.slice(2));
 if (!dist || !label) throw Error('Usage: bench-player.mjs <dist> <label> [--devices=phone,desktop] [--stages=3,5,8,14,20] [--reps=3]');
 const devices = (flags.devices ?? 'phone,desktop').split(',');
-const stages = (flags.stages ?? '3,5,8,14,20').split(',').map(Number);
+// --save: the saved run, its mode's storage key (game/save.js) and its cell name.
+const saved = flags.save ? (() => {
+  const text = readFileSync(resolve(flags.save), 'utf8'), save = JSON.parse(text), cp = save.checkpoints?.wave ?? save.checkpoints?.chapter;
+  if (!cp) throw Error(flags.save + ' is not a saved run');
+  const endless = cp.mode === 'endless';
+  return { text, file: basename(flags.save), key: endless ? 'acorn-guard-endless-v1' : 'acorn-guard-save-v1', endless, next: cp.wave.next,
+    cell: endless ? 'k' + (cp.wave.next - ENDLESS.offset) : 's' + cp.chapter };
+})() : null;
+const stages = saved ? [saved.cell] : (flags.stages ?? '3,5,8,14,20').split(',').map(Number);
 const reps = Number(flags.reps ?? 3), seed = Number(flags.seed ?? 3), seconds = Number(flags.seconds ?? 10);
 const out = resolve(flags.out ?? resolve(GAME, 'tools/out/player-pass'), label);
 const gpuMode = flags.gpu ?? 'stub';
 const throttle = Number(flags.throttle ?? 4);
 const port = Number(flags.port ?? 5800);
-for (const ch of stages) if (!SEEK[ch]?.[seed]) throw Error('No seek index for stage ' + ch + ' seed ' + seed + '; run tools/bench-peaks.mjs');
+if (!saved) for (const ch of stages) if (!SEEK[ch]?.[seed]) throw Error('No seek index for stage ' + ch + ' seed ' + seed + '; run tools/bench-peaks.mjs');
 
 const quantiles = (values, ps = [.5, .95, .99]) => {
   const sorted = values.toSorted((a, b) => a - b);
@@ -113,6 +132,30 @@ function HUMAN(dock) {
 }
 
 
+// Runs in the page (--save): the main camera keeps the barn pose (see the header). The follow camera sets its pose and then calls
+// updateMatrixWorld, and so does the renderer before it draws: this camera's own updateMatrixWorld puts the pose back first.
+function PIN_CAMERA(barn) {
+  const renderer = window.benchRenderer, render = renderer.render;
+  renderer.render = function (scene, camera) {
+    if (camera?.isPerspectiveCamera && !camera.benchPinned) {
+      camera.benchPinned = true;
+      window.benchCamera = camera;
+      // CameraFollow sets rotation (-pitch, 0, roll) in YXZ order.
+      const pitch = -camera.rotation.x, update = camera.updateMatrixWorld;
+      camera.updateMatrixWorld = function (force) {
+        const a = this.aspect, halfFov = Math.tan(this.fov * Math.PI / 360);
+        const width = a < 1 ? 15 : Math.max(22, a * 16), distance = width / (2 * halfFov * a);
+        const z = barn.z - (a < 1 ? 1 : 0);
+        this.position.set(barn.x, distance * Math.sin(pitch), z + distance * Math.cos(pitch));
+        this.rotation.order = 'YXZ';
+        this.rotation.set(-pitch, 0, 0);
+        return update.call(this, force);
+      };
+    }
+    return render.call(this, scene, camera);
+  };
+}
+
 // Diagnostic (--dom): counts DOM and style writes by operation and target during the window.
 function COUNT_DOM() {
   const counts = window.domCounts = new Map();
@@ -158,6 +201,7 @@ try {
       page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
       // Init scripts bypass the page's content security policy, which forbids new Function.
       await page.addInitScript({ content: 'window.makeHuman = ' + HUMAN.toString() });
+      if (saved) await page.addInitScript({ content: 'window.pinCamera = ' + PIN_CAMERA.toString() });
       // Without a GPU, WebGL runs on a software rasteriser that shares the cores and costs ~150 ms a frame, so the
       // default stubs the draw calls (counters in renderer.info still count them): the interval is then bound by the
       // main thread alone. --gpu=real keeps the draws.
@@ -188,24 +232,51 @@ try {
         if (tier !== undefined) set.call(localStorage, 'acorn-guard-tier-3-' + (matchMedia('(pointer: coarse)').matches ? 'mobile' : 'desktop'), JSON.stringify({ rung: tier, at: Date.now() }));
       }, { tier: flags.tier === undefined ? undefined : Number(flags.tier) });
       await page.addInitScript(observeThree);
+      if (saved) await page.addInitScript(({ key, text }) => {
+        localStorage.setItem(key, text);
+        window.AudioContext = window.webkitAudioContext = undefined;
+      }, { key: saved.key, text: saved.text });
       await page.addInitScript(() => {
         window.longEntries = [];
         new PerformanceObserver(list => longEntries.push(...list.getEntries().map(e => [e.startTime, e.duration])))
           .observe({ type: 'longtask', buffered: true });
       });
-      const query = '?bot=good&chapter=' + ch + '&seed=' + seed + (flags.params ? '&' + flags.params : '');
-      await page.goto(url + '/' + query);
-      await page.waitForFunction(() => window.benchRenderer && window.acornDock?.state()?.t > 0, null, { timeout: 120000 });
-      const setup = await page.evaluate(async ({ ch, index, overview }) => {
+      if (saved) {
+        // The title's 이어 하기 for the save's mode (ui/screens.js: the forest's in its box, the story's the initial button).
+        await page.goto(url + '/' + (flags.params ? '?' + flags.params : ''));
+        await page.locator(saved.endless ? 'button[aria-label^="끝없는 숲 이어 하기"]' : '.ag-overlay[data-screen="title"] button[data-initial]')
+          .click({ timeout: 120000 });
+        // The run is on once its clock moves (a loaded run starts at its checkpoint's time).
+        await page.waitForFunction(() => {
+          const s = window.acornDock?.state();
+          if (!window.benchRenderer || !s) return false;
+          window.benchFrom ??= s.t;
+          return s.t > window.benchFrom + 0.5;
+        }, null, { timeout: 120000 });
+        // The saved wave replays from its countdown (or has just started again).
+        const wave = await page.evaluate(() => { const w = window.acornDock.state().wave; return { next: w.next, latest: w.latest }; });
+        if (wave.next !== saved.next && wave.latest !== saved.next) throw Error(key + ' continued at wave ' + wave.next + ', not the saved ' + saved.next);
+      } else {
+        const query = '?bot=good&chapter=' + ch + '&seed=' + seed + (flags.params ? '&' + flags.params : '');
+        await page.goto(url + '/' + query);
+        await page.waitForFunction(() => window.benchRenderer && window.acornDock?.state()?.t > 0, null, { timeout: 120000 });
+      }
+      const setup = await page.evaluate(async ({ ch, index, overview, pin }) => {
         const dock = window.acornDock, renderer = window.benchRenderer, gl = renderer.getContext();
         const info = gl.getExtension('WEBGL_debug_renderer_info');
         const gpu = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'unknown';
-        const { createBot } = await import(performance.getEntriesByType('resource').find(e => /\/bot-[\w-]+\.js$/.test(e.name)).name);
-        await dock.jump(ch);
-        const sim = dock.sim, bot = createBot(sim, { skill: 'good' });
-        for (let i = 0; i < index - 360; i++) { bot.tick(1 / 30); sim.step(1 / 30); sim.drainEvents(); }
-        await dock.bot(false);
+        let sim;
+        if (index === null) sim = dock.sim;
+        else {
+          const { createBot } = await import(performance.getEntriesByType('resource').find(e => /\/bot-[\w-]+\.js$/.test(e.name)).name);
+          await dock.jump(ch);
+          sim = dock.sim;
+          const bot = createBot(sim, { skill: 'good' });
+          for (let i = 0; i < index - 360; i++) { bot.tick(1 / 30); sim.step(1 / 30); sim.drainEvents(); }
+          await dock.bot(false);
+        }
         const s = sim.state, start = s.t + 12, view = dock.view, ui = dock.ui;
+        if (pin) window.pinCamera({ x: s.barn.x, z: s.barn.z });
         if (overview) dock.ui.move && document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Tab', bubbles: true }));
         const rows = [], work = {};
         const wrap = (obj, name, id, first) => {
@@ -234,7 +305,7 @@ try {
         window.rows = rows;
         window.stopHuman = window.makeHuman(dock);
         return { start, gpu, multidraw: !!gl.getExtension('WEBGL_multi_draw'), towers: s.towers.length, money: s.money, wave: s.wave.latest };
-      }, { ch, index: SEEK[ch][seed], overview: !!flags.overview });
+      }, { ch, index: saved ? null : SEEK[ch][seed], overview: !!flags.overview, pin: !!saved });
       if (flags.eval) console.log(JSON.stringify(await page.evaluate(code => (0, eval)(code), flags.eval)));
       if (phone) await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
       await page.evaluate(() => { window.throttledAt = performance.now(); });
@@ -255,7 +326,8 @@ try {
       const data = await page.evaluate(([a, b]) => ({ rows, rungLog: window.rungLog, long: longEntries.filter(([t, d]) => t >= a && t < b && d > 50),
         rung: (() => { try { return JSON.parse(localStorage.getItem('acorn-guard-tier-3-' + (matchMedia('(pointer: coarse)').matches ? 'mobile' : 'desktop')))?.rung; } catch { return null; } })(),
         dpr: benchRenderer.getPixelRatio(), shadow: benchRenderer.shadowMap.enabled, phase: window.acornDock.state().phase,
-        end: { t: window.acornDock.state().t, money: window.acornDock.state().money, towers: window.acornDock.state().towers.length } }), [t0, t1]);
+        end: { t: window.acornDock.state().t, money: window.acornDock.state().money, towers: window.acornDock.state().towers.length },
+        camera: window.benchCamera && ['x', 'y', 'z'].map(k => +window.benchCamera.position[k].toFixed(2)) }), [t0, t1]);
       // An --eval script may leave window.benchReport() behind; its value is printed after the window.
       const report = await page.evaluate(() => window.benchReport?.());
       if (report !== undefined) console.log('report ' + JSON.stringify(report));
@@ -263,8 +335,9 @@ try {
       const r = data.rows;
       if (errors.length) throw Error(key + ' ' + errors.join('\n'));
       if (r.length < 2 || r.at(-1).t === r[0].t) throw Error('Missing live frames ' + key + ' (' + data.phase + ')');
+      if (saved && !data.camera) throw Error(key + ': the camera was never pinned');
       const gaps = r.slice(1).map((f, i) => f.wall - r[i].wall);
-      const summary = { key, device, gpuMode, stage: ch, rep: rep + 1, gpu: setup.gpu.replace(/ANGLE \(|\)$/g, '').slice(0, 60), frames: r.length, wallMs: +(t1 - t0).toFixed(0),
+      const summary = { key, device, gpuMode, stage: ch, ...(saved && { save: saved.file, camera: data.camera }), rep: rep + 1, gpu: setup.gpu.replace(/ANGLE \(|\)$/g, '').slice(0, 60), frames: r.length, wallMs: +(t1 - t0).toFixed(0),
         interval: quantiles(gaps), over33: +(gaps.filter(g => g > 33.5).length / gaps.length).toFixed(3), long: data.long.length,
         longMax: Math.max(0, ...data.long.map(l => l[1])) | 0, heapMiB: +((heap1.usedSize - heap0.usedSize) / 1048576).toFixed(1),
         rung: data.rung, rungLog: data.rungLog, dpr: data.dpr, shadow: data.shadow, peak: Math.max(...r.map(f => f.animals)), towers: data.end.towers, phase: data.phase,

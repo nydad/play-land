@@ -55,7 +55,7 @@ export const yearsKept = k => k > YEAR.from ? Math.floor((k - YEAR.from) / YEAR.
 //   name   the zone's name (the forecast chip, the records)          enter  the zone band at its first wave: 'title · line'
 //   chip   the rule chip's word in the omen row (ui/index.js omenHud)  rule   what a tap on it says: 'line · line'
 export const ZONE_TEXT = Object.freeze({
-  pine: Object.freeze({ name: '솔숲', enter: '솔숲에 들어왔어요! · 송진 자리에선 동물이 느려져요', chip: '송진',
+  pine: Object.freeze({ name: '솔숲', enter: '솔숲에 들어왔어요! · 송진에선 느려지고 불이 오래 타요', chip: '송진',
     rule: '송진 자리에선 동물이 느려져요 · 그 위의 불은 두 배 오래 타요' }),
   winter: Object.freeze({ name: '겨울숲', enter: '겨울숲에 들어왔어요! · 겨울 징조가 돌아왔어요' }),
 });
@@ -67,7 +67,7 @@ export const YEAR_TEXT = Object.freeze({
   calendar: n => '다음 숲까지 ' + n + '웨이브',
   forecast: (n, zone) => '숲 변화 · ' + (n > 0 ? n + '웨이브 뒤' : '곧') + ' · ' + zone,
   refund: '숲이 바뀌기 전이에요 · 초소 셋까지 제값에 팔아요',
-  festival: n => '숲지기 ' + n + '년 잔치! 황금 보급이에요',
+  festival: n => '숲지기 ' + n + '년 잔치! 황금 보급이에요 · 빛기둥으로 달려가요',
   notice: '끝없는 숲에 계절이 돌아요 · 지나온 숲의 선물을 받았어요',
   record: (n, zone) => n + '년째' + (zone ? ' · ' + zone : ''),
   sign: n => '숲지기 ' + n + '년',

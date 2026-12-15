@@ -3829,12 +3829,12 @@ test('3.7.0 the omen row in the endless forest: 송진 in 솔숲 (the k31 board)
 });
 
 test('3.7.0 the wheel\'s notices: the zone band, the refund line, the festival, the load notice once a device, the records\' year; short for a 360 px strip',()=>{
-  assert.deepEqual(zoneBand({zone:'pine',year:1}),['솔숲에 들어왔어요!','송진 자리에선 동물이 느려져요']);
+  assert.deepEqual(zoneBand({zone:'pine',year:1}),['솔숲에 들어왔어요!','송진에선 느려지고 불이 오래 타요']);
   assert.deepEqual(zoneBand({zone:'winter',year:1}),['겨울숲에 들어왔어요!','겨울 징조가 돌아왔어요']);
   assert.equal(zoneBand({zone:'flower',year:1}),null);
   assert.deepEqual(refundNotice(),['숲이 바뀌기 전이에요','초소 셋까지 제값에 팔아요']);
-  assert.deepEqual(festivalNotice({year:1}),['숲지기 1년 잔치!','황금 보급이에요']);
-  assert.deepEqual(festivalNotice({year:12}),['숲지기 12년 잔치!','황금 보급이에요']);
+  assert.deepEqual(festivalNotice({year:1}),['숲지기 1년 잔치!','황금 보급이에요 · 빛기둥으로 달려가요']);
+  assert.deepEqual(festivalNotice({year:12}),['숲지기 12년 잔치!','황금 보급이에요 · 빛기둥으로 달려가요']);
   assert.deepEqual(yearNotice(),['끝없는 숲에 계절이 돌아요','지나온 숲의 선물을 받았어요']);
   assert.equal(YEAR_NOTICE_KEY,'acorn-guard-forest-year-notice');
   // A 360x740 strip: a title of at most 16 characters and a line of at most 30 keep a notice within three lines.

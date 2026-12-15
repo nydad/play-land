@@ -336,12 +336,12 @@ test('3.7.0 the 숲지기 festival: k145\'s start drops one forced 777 crate by 
 });
 
 test('3.7.0 the wheel\'s words: 해요체, each part at most 16 syllables, the strings of the brief', () => {
-  assert.deepEqual(ZONE_TEXT.pine, { name: '솔숲', enter: '솔숲에 들어왔어요! · 송진 자리에선 동물이 느려져요', chip: '송진', rule: '송진 자리에선 동물이 느려져요 · 그 위의 불은 두 배 오래 타요' });
+  assert.deepEqual(ZONE_TEXT.pine, { name: '솔숲', enter: '솔숲에 들어왔어요! · 송진에선 느려지고 불이 오래 타요', chip: '송진', rule: '송진 자리에선 동물이 느려져요 · 그 위의 불은 두 배 오래 타요' });
   assert.deepEqual(ZONE_TEXT.winter, { name: '겨울숲', enter: '겨울숲에 들어왔어요! · 겨울 징조가 돌아왔어요' });
   assert.equal(YEAR_TEXT.calendar(5), '다음 숲까지 5웨이브');
   assert.equal(YEAR_TEXT.forecast(2, '솔숲'), '숲 변화 · 2웨이브 뒤 · 솔숲');
   assert.equal(YEAR_TEXT.refund, '숲이 바뀌기 전이에요 · 초소 셋까지 제값에 팔아요');
-  assert.equal(YEAR_TEXT.festival(1), '숲지기 1년 잔치! 황금 보급이에요');
+  assert.equal(YEAR_TEXT.festival(1), '숲지기 1년 잔치! 황금 보급이에요 · 빛기둥으로 달려가요');
   assert.equal(YEAR_TEXT.notice, '끝없는 숲에 계절이 돌아요 · 지나온 숲의 선물을 받았어요');
   assert.equal(YEAR_TEXT.record(1, '솔숲'), '1년째 · 솔숲');
   assert.equal(YEAR_TEXT.sign(2), '숲지기 2년');

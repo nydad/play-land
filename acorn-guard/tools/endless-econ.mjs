@@ -55,8 +55,8 @@
 // Every row also counts the crates dropped (`crates`), the towers sold and built (`sells`, `builds`; `rebuilds`: builds on a plot whose tower
 // was sold in the same 24-wave window, the window of a zone from k25) and the damage by tower family (`dmg`, from each tower's dmgDealt) and by
 // the hero's own hits (from the sim's hit and dot events: `log` the thrown log's crush, `fire` its embers, `burst` the blast where it lands,
-// `throw` the acorn throw); `rest` is everything else (a hit with neither a standing tower nor the hero behind it, such as what a tower sold
-// during the wave dealt since the wave began).
+// `throw` the acorn throw); `rest` is everything else (a chain pop that no standing tower set off, the hero's included, and what a tower
+// sold during the wave dealt since the wave began).
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -528,7 +528,7 @@ function compareBaseline(file,seeds) {
     for (const b of base.zones) {
       const r=zones.find(z=>z.from===b.from), fc=d=>d ? +((d.fire ?? 0)+(d.cannon ?? 0)).toFixed(1) : null;
       const top=Object.keys(b.damageIn).slice(0,3).map(k=>`${k} ${pair(b.damageIn[k],r?.damageIn[k] ?? 0)}`).join(', ');
-      console.log(`    k${b.from}-${b.to} ${(b.zone ?? '-').padEnd(8)} rebuilds ${pair(b.rebuilds.all,r?.rebuilds.all)}  crates ${pair(b.crates.all,r?.crates.all)}  `+
+      console.log(`    ${`k${b.from}-${b.to}`.padEnd(9)} ${(b.zone ?? '-').padEnd(8)} rebuilds ${pair(b.rebuilds.all,r?.rebuilds.all)}  crates ${pair(b.crates.all,r?.crates.all)}  `+
         `fire+cannon ${pair(fc(b.damageIn),fc(r?.damageIn))}% (${pair(fc(b.damageOut),fc(r?.damageOut))}%)  ${top}`);
     }
   }

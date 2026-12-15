@@ -482,6 +482,15 @@ export function makeScreens(overlay, game, api) {
       jump.addEventListener('keydown',e=>{if(e.key==='Enter') {e.preventDefault();go();}});
       box.append(el('span','ag-admin-label','스테이지 이동'),jump,button('이동',go,'ag-admin-btn ag-admin-go'),
         el('small','ag-admin-hint','하던 판 대신 그 스테이지의 준비된 판으로 새로 시작해요'));
+      // 3.7.0 숲의 한 해: the deep forest's board (endless wave 130, 겨울숲) to look at, from a copy of the test fixture (main.js adminBoard). It takes
+      // the endless slot and writes no record (game/save.js mergeRecord); a run already in the slot is asked about first.
+      const board=()=>{
+        const go=()=>menu({action:'adminBoard'});
+        if(!endlessSave()) {go();return;}
+        open('adminBoard','지금 판을 덮어요 · 괜찮아요?');
+        panel.append(button('열어 보기',go,'ag-danger-btn'));back(preferences);focus();
+      };
+      box.append(button('끝없는 숲 130웨이브 판 열어 보기',board,'ag-admin-btn ag-admin-board'));
       return box;
     }
     const field=el('input'),note=el('small','ag-admin-note');

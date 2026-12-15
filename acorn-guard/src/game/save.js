@@ -32,7 +32,9 @@ function leaseOf(storage) {
 }
 
 // One detached row per mode and record group, even across restarts.
+// 3.7.0: the admin's deep-forest board (main.js adminBoard, run.admin) keeps its slot like any run but writes no record: null, no row.
 function mergeRecord(records, state, archive) {
+  if (state.run.admin) return null;
   const { mode, phase, t, run, stats, endless } = state;
   const key = [mode, run.assisted ? 'assisted' : 'fair'].join('/');
   let row = records.get(key);

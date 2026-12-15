@@ -86,6 +86,13 @@ export const HUNT = {
   mark: (marks, bonus) => ['대장 사냥 표식 ' + marks + '개!', '이제 모든 대장이 ' + bonus + '% 더 아파해요 · 피버 · 불 통나무 가득'],
   // The first mark of a run says the rule (the notice is told once a run, as the other firsts).
   firstMark: bonus => ['대장 사냥 표식!', '대장을 쓰러뜨릴 때마다 표식이 쌓여요 · 다음 대장들이 ' + bonus + '%씩 더 아파해요'],
+  // 빠른 사냥 (data/endless-pay.js mark.quick, quickRoad): a leader felled before its road's quick line (the first fifth of its road) leaves `add`
+  // marks. The first of a run says why, pointing at the gold notch on the leader's bar (ui/boss-hud.js), which marks the line; the leader's row says it
+  // in its beat.
+  quick: (add, bonus) => ['빠른 사냥! 표식 +' + add, '이제 모든 대장이 ' + bonus + '% 더 아파해요'],
+  firstQuick: add => ['빠른 사냥! 표식 +' + add, '금빛 눈금 전에 쓰러뜨려서 표식이 두 개예요'],
+  quickBeat: '빠른 사냥!',
+  quickNotch: '이 눈금 전에 쓰러뜨리면 표식 두 개',
   milestone: k => [k + '웨이브 이정표 · 숲의 선물!', '결단 카드가 든 카드 한 장을 골라요 · 카드 버튼을 눌러요'],
   sheet: '숲의 선물이 왔어요',
   sheetNote: k => k + '웨이브 이정표 · 카드 한 장을 골라요',

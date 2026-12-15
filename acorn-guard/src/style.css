@@ -316,6 +316,11 @@ html, body {
 .ag-notch.stand {width:3px; margin-left:-1.5px; background:#ffd54a; opacity:1;}
 .ag-road-mark {position:absolute; top:-2px; height:9px; width:7px; margin-left:-3.5px; box-sizing:border-box; border-radius:3px; border:1.5px solid var(--leader,#ffd54a);
   background:#fff6df; box-shadow:0 0 0 1px #3a2414; pointer-events:none;}
+/* 3.6.0 빠른 사냥 (ui/boss-hud.js QUICK_AT): an endless leader's bar from wave 25 carries a gold acorn at the quick line of its road
+   (ENDLESS_PAY.mark.quickRoad, 80%). Felled while the road marker is still right of it, the leader leaves two marks. 7x9 px, a brown cap over a gold
+   nut, drawn under the marker; a fallen row hides it with the other notches. */
+.ag-notch.ag-quick {top:-2px; bottom:auto; width:7px; height:9px; margin-left:-3.5px; box-sizing:border-box; border-radius:3px 3px 50% 50%;
+  border-top:3px solid #7a4a1c; background:#ffcf3f; box-shadow:0 0 0 1px #3a2414; opacity:1;}
 .ag-boss-hp.ag-sprint, .ag-boss.ag-sprint {color:#7a4a00;}
 .ag-boss-hp.ag-sprint small {font-weight:700;}
 .ag-boss-hp.ag-sprint .ag-meter > i, .ag-boss.ag-sprint .ag-meter > i {background:#f2b02e;}
@@ -347,6 +352,8 @@ html, body {
 .ag-leader:is(.ag-fell,.ag-leak) {background:#efe3cf; color:#6a5545;}
 .ag-leader:is(.ag-fell,.ag-leak) .ag-leader-art {filter:grayscale(1) opacity(.7);}
 .ag-leader.ag-leak em {color:#b2412b;}
+/* 3.6.0 빠른 사냥: a leader felled before the quick line says "쓰러졌어요 · 빠른 사냥!" in gold for its beat. */
+.ag-leader.ag-swift em {padding:0 4px; border-radius:6px; background:#ffd54a; color:#5a3600;}
 .ag-leader:is(.ag-fell,.ag-leak) :is(.ag-notch,.ag-road-mark) {display:none;}
 .ag-leader.ag-fell .ag-meter {display:none;}
 .ag-leader:is(.ag-fell,.ag-leak) .ag-leader-hp {display:none;}

@@ -11,6 +11,8 @@ import { createSaveStore } from '../src/game/save.js';
 import { earlyBonus } from '../src/sim/waves.js';
 import { createSim } from '../src/sim/index.js';
 import { makeMvpBook, receivedRecord, recordLink, records, remember, runRecord } from '../src/ui/share.js';
+import { ENDLESS_PAY } from '../src/data/endless-pay.js';
+import { readFileSync } from 'node:fs';
 
 const STORY = 'acorn-guard-save-v1', FOREST = 'acorn-guard-endless-v1';
 const RECORDS = 'acorn-guard-records-v1', LEASE = 'acorn-guard-lease';
@@ -1318,4 +1320,22 @@ test('a late practice share carries its first actual stage and validates the spl
   assert.ok(recordLink({...record,start:8,t:Array(13).fill(200)},'https://example.test'));
   assert.throws(()=>recordLink({...record,start:8,t:Array(14).fill(200)},'https://example.test'));
   assert.ok(receivedRecord(new URL(recordLink({...record,start:undefined,t:Array(8).fill(200)},'https://example.test')).hash));
+});
+
+// 3.6.0 빠른 사냥 (data/endless-pay.js mark.quick, perWave): a leader felled before its road's quick line leaves two marks, so a save may hold six a wave the run
+// has reached (three leaders a wave, two each); the bound only widened, so every save 3.6.0 wrote loads. tests/_fixtures/endless-360-k31-marks.json is
+// one: the 3.3.0 k24 fixture played by the 3.6.0 sim (a5c1670, before 빠른 사냥) with the golden's driver to the checkpoint of endless wave 31, its
+// leaders one hit from falling (tests/endless-hunt.test.mjs play()): wave 30's boar and mole king left 3.6.0's one mark each.
+test('3.6.0 빠른 사냥: a save holds up to six marks a wave reached, not seven; a save 3.6.0 wrote loads with its marks', () => {
+  const MARK = ENDLESS_PAY.mark, old = JSON.parse(readFileSync(new URL('./_fixtures/endless-360-k31-marks.json', import.meta.url), 'utf8'));
+  assert.equal(MARK.perWave, 3 * MARK.quick);
+  const cp = old.checkpoints.wave, wave = cp.endless.wave;
+  assert.deepEqual([old.rules, cp.endless, cp.wave.next], [14, { wave: 30, current: 30, marks: 2 }, ENDLESS.offset + 31]);
+  const sim = createSim({ save: structuredClone(old) });
+  assert.equal(sim.state.endless.marks, 2);
+  assert.deepEqual(sim.save().checkpoints.wave.endless, cp.endless, 'it saves back as it was');
+  const withMarks = value => { const out = structuredClone(old); out.checkpoints.wave.endless.marks = value; return out; };
+  // 3 a wave + 1 was refused by 3.6.0 and is a quick run's count now; 6 a wave is the bound; one more, or 7 a wave, is a bad save.
+  for (const value of [3 * wave + 1, 6 * wave]) assert.equal(createSim({ save: withMarks(value) }).state.endless.marks, value, 'marks ' + value);
+  for (const value of [6 * wave + 1, 7 * wave]) assert.throws(() => createSim({ save: withMarks(value) }), /badSave/, 'marks ' + value);
 });

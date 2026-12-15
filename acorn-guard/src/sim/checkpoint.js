@@ -221,7 +221,8 @@ function validateCheckpoint(c,cp,sites) {
   }
   need(cp.endless.current===(cp.mode==='endless'?w.latestIndex+1:0) && cp.endless.wave>=cp.endless.current);
   // 3.6.0 대장 사냥 표식 (sim/hunt.js): absent before the run's first mark (a save from before 3.6.0 loads with none), then a whole number of at most
-  // ENDLESS_PAY.mark.perWave a wave the checkpoint's run has reached (the forest sends at most three leaders a wave, and only from wave 25 do they mark).
+  // ENDLESS_PAY.mark.perWave a wave the checkpoint's run has reached (the forest sends at most three leaders a wave, and only from wave 25 do they mark;
+  // 3.6.0 빠른 사냥: a quick fall leaves two, so six a wave: the bound only widened, and every save 3.6.0 wrote still loads).
   const marks=cp.endless.marks;
   need(marks===undefined || (cp.mode==='endless' && whole(marks) && marks<=ENDLESS_PAY.mark.perWave*cp.endless.wave));
   uniqueStrings(cp.seen,id=>has(ENEMIES,id)); uniqueStrings(cp.unlocked,id=>has(TOWERS,id));

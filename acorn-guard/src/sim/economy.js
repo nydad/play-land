@@ -107,7 +107,7 @@ export function deaths(c) {
     if (e.wanted===true) wantedPayout(c,e);
     if (e.boss && s.mode==='endless' && s.barn.hp>0) s.barn.hp=Math.min(s.barn.maxHp,s.barn.hp+ENDLESS.heal);
     // 3.6.0 대장 사냥 표식: from endless wave 25 a felled leader (a look-alike went above) also leaves its mark (sim/hunt.js).
-    if (e.boss && marking(s,e.wave)) markLeader(c,e);
+    if (e.boss && marking(s,e.wave)) markLeader(c,e,m);
     if (e.poison && m.pool.lethal!==null) lethalVenom(c,e,m);
     if (c.special.plague && e.poison) {
       const pool=m.pool;
@@ -138,11 +138,15 @@ function splitUp(c,e,m) {
 // ends the run): one more mark on the run (s.endless.marks, made at the first: every leader takes ENDLESS_PAY.mark.boss more a mark, sim/combat.js
 // hit), the slot machine's fever prize (ENDLESS_PAY.mark.fever s; a longer fever running keeps its time) and its 'ult' prize (the hero's whole
 // gauge, fillUlt). No random draw: the run's stream is untouched. The barn's ENDLESS.heal above stays. bonus: the share every leader now takes more.
-function markLeader(c,e) {
-  const s=c.s, marks=s.endless.marks=(s.endless.marks??0)+1;
+// 3.6.0 빠른 사냥: a leader that falls with more than ENDLESS_PAY.mark.quickRoad of its road ahead of it (its HUD record's road, written every tick by
+// moveEnemies) leaves ENDLESS_PAY.mark.quick marks instead of one; the fever and the gauge still come once. The event says so (quick, add) and names
+// the leader (id: the HUD's beat for that row, ui/boss-hud.js quick).
+function markLeader(c,e,m) {
+  const s=c.s, quick=(m.hud?.road ?? 0)>ENDLESS_PAY.mark.quickRoad, add=quick ? ENDLESS_PAY.mark.quick : 1;
+  const marks=s.endless.marks=(s.endless.marks??0)+add;
   startFever(c,Math.max(ENDLESS_PAY.mark.fever,s.fever.t));
   fillUlt(c);
-  c.emit('leaderMark',{marks,bonus:markBonus(s),enemy:e.type,x:e.x,z:e.z});
+  c.emit('leaderMark',{marks,bonus:markBonus(s),enemy:e.type,id:e.id,x:e.x,z:e.z,...(quick && { quick:true,add })});
 }
 // The slot machine's 'ult' prize (and 3.6.0 a leader's mark): the hero's whole gauge. While the hero casts, the gauge does not fill (combat.charge),
 // so the cast keeps it for its end (combat.finishCast; a checkpoint taken meanwhile counts it).

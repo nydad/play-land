@@ -1,9 +1,11 @@
 import {ENEMIES} from '../data/enemies.js';
-import {STORY,LEADER_RULES,bearRule} from '../data/text.js';
+import {STORY,LEADER_RULES,HUNT,bearRule} from '../data/text.js';
 import {el,flag,label,number,visible} from './dom.js';
 import {icon} from './icons.js';
 import {DISABLE_LOOK,leaderLook,lookOf} from '../view/disable-looks.js';
 import {SKILL_CHAPTER,LAST_STAND} from '../data/constants.js';
+import {ENDLESS_PAY} from '../data/endless-pay.js';
+import {marking} from '../sim/hunt.js';
 
 // The list a boss without warnings or dark circles reads (shared, so the per-tower checks allocate nothing).
 const NONE=Object.freeze([]);
@@ -55,13 +57,19 @@ export function phaseLines(type) {
 }
 // One bar's extras: its lines (rebuilt when the leader it shows changes) and the marker of the road its leader still has to walk. The marker sits at the
 // share of the road left, the fill at the share of health left: a marker left of the fill's end is a leader that gets through with health to spare.
+// 3.6.0 빠른 사냥: a leader that leaves marks (an endless leader of wave 25 on, sim/hunt.js marking) has a gold acorn on its bar at the quick line of its
+// road (ENDLESS_PAY.mark.quickRoad): felled while its road marker is still right of it, it leaves two marks. Made once with the bar, under the marker
+// (appended before it), and shown or hidden only when that changes; a fallen row hides it with the other notches (style.css).
+export const QUICK_AT=Math.round((ENDLESS_PAY.mark?.quickRoad ?? 0.5)*100);
 function makeRace(track) {
-  const mark=el('b','ag-road-mark'),notches=[];
+  const mark=el('b','ag-road-mark'),gold=el('u','ag-notch ag-quick'),notches=[];
   mark.title='남은 길';
-  track.append(mark);
-  let type='',road=-1;
+  gold.title=HUNT.quickNotch;gold.style.left=QUICK_AT+'%';gold.hidden=true;
+  track.append(gold,mark);
+  let type='',road=-1,hunt=false;
   return {
-    show(species,left) {
+    show(species,left,quick=false) {
+      if(hunt!==!!quick) {hunt=!!quick;visible(gold,hunt);}
       if(type!==species) {
         type=species;
         for(const n of notches.splice(0)) n.remove();
@@ -84,6 +92,8 @@ function makeRace(track) {
 // when there are two, or while a beat shows. The warning card (a stun circle, a burial, a leader coming in) is the top row grown: it names the leader the
 // warning is about, and the rows under it are the others.
 export const LEADER_BEAT = {down:'쓰러졌어요',leak:'곳간에 닿았어요'};
+// 3.6.0 빠른 사냥: the beat of a leader that fell before the quick line (its leaderMark says quick: hud.quick): "쓰러졌어요 · 빠른 사냥!", in gold.
+export const QUICK_BEAT=LEADER_BEAT.down+' · '+HUNT.quickBeat;
 // How the fight is read: a leader's heat is the share of its health it lost in the last moments (a drop adds to it, `tau` seconds of quiet take most of it
 // away), so a leader the towers merely chip is not the one being fought. A heat of `min` or more counts as being fought; the leader on top keeps the top
 // until another is `swap` times hotter, so two leaders under fire do not trade places hit by hit. How long a beat stays, and how many rows there are.
@@ -129,9 +139,12 @@ export function makeBossHud(banner,pill,list) {
   // One record per leader seen: its last health and heat, the pieces the order reads, and, once it has left the field, its beat.
   const recs=new Map(),alive=[],gone=[];
   let intro=0,arrival=null,last='',accent='',leader='',tick=0;
-  function record(b) {
+  // hunt: the leader leaves marks when it falls (its bars show the quick line), read once, when the record is made, from its body's wave in the live
+  // state (no state of the HUD's own); swift: it fell quick (hud.quick).
+  function record(b,s) {
     let r=recs.get(b.id);
-    if(!r) recs.set(b.id,r={id:b.id,type:b.type,hp:b.hp,heat:0,top:false,seen:0,how:'',beat:0,warning:null,burying:false,straw:false,stand:0,road:1,roar:0,frac:1,maxHp:b.maxHp});
+    if(!r) recs.set(b.id,r={id:b.id,type:b.type,hp:b.hp,heat:0,top:false,seen:0,how:'',beat:0,warning:null,burying:false,straw:false,stand:0,road:1,roar:0,frac:1,maxHp:b.maxHp,
+      hunt:huntsFor(s,b.id),swift:false});
     return r;
   }
   function hideAll() {
@@ -144,16 +157,16 @@ export function makeBossHud(banner,pill,list) {
   // One row: the leader's face and name (and how many more are alive but have no row), its bar with its lines and marker, its state (the beat's word, the last
   // stand's, or the roar) and its colour. Every write skips a value that did not change.
   function bindRow(row,r,lead,more) {
-    const state=r.how ? LEADER_BEAT[r.how] : r.stand>0 ? standWord(r.stand) : r.roar>0 ? '함성' : '';
+    const state=r.how ? (r.swift ? QUICK_BEAT : LEADER_BEAT[r.how]) : r.stand>0 ? standWord(r.stand) : r.roar>0 ? '함성' : '';
     if(row.type!==r.type) {row.type=r.type;row.art.innerHTML=icon(r.type);}
     label(row.name,ENEMIES[r.type].name+(more>0 ? ' 외 '+more : ''));
     label(row.state,state);
     fineBar(row.fill,r.how==='down' ? 0 : r.frac);
-    row.race.show(r.type,r.road);
+    row.race.show(r.type,r.road,r.hunt);
     const own=leaderLook(r.type).css;
     if(row.color!==own) {row.color=own;row.node.style.setProperty('--leader',own);}
     flag(row.node,'ag-lead',lead);flag(row.node,'ag-sprint',r.stand>0 && !r.how);
-    flag(row.node,'ag-fell',r.how==='down');flag(row.node,'ag-leak',r.how==='leak');
+    flag(row.node,'ag-fell',r.how==='down');flag(row.node,'ag-leak',r.how==='leak');flag(row.node,'ag-swift',r.swift);
     // The tooltip: who, how much health is left and what the leader's roar does (the numbers in Korean units). The string is built only when a raw value
     // changed and written only when the string did (a heavy fight changes health every tick; the unit text changes a few times a minute).
     // 3.6.0: the health beside the bar (.ag-leader-hp) is built in the same place and written the same way (leaderHp's three digits).
@@ -175,7 +188,7 @@ export function makeBossHud(banner,pill,list) {
     alive.length=0;gone.length=0;
     const coming=intro>0 ? arrival : null;
     for(const b of s.bosses) {
-      const r=record(b);
+      const r=record(b,s);
       r.heat=r.heat*cool+(b.hp<r.hp && b.maxHp>0 ? (r.hp-b.hp)/b.maxHp : 0);
       r.hp=b.hp;r.maxHp=b.maxHp;r.seen=tick;r.frac=b.maxHp>0 ? b.hp/b.maxHp : 0;r.type=b.type;r.stand=b.stand>0 ? b.stand : 0;r.road=b.road ?? 1;r.roar=b.roar>0 ? b.roar : 0;
       r.warning=null;r.burying=false;
@@ -235,7 +248,7 @@ export function makeBossHud(banner,pill,list) {
     flag(pill,'ag-sprint',stand);flag(banner,'ag-sprint',stand);
     fineBar(hp,lead.frac);fineBar(meter,lead.frac);
     if(pillNum && pillHp!==lead.hp) {pillHp=lead.hp;label(pillNum,leaderHp(lead.hp));}
-    for(const race of races) race.show(lead.type,lead.road);
+    for(const race of races) race.show(lead.type,lead.road,lead.hunt);
     // The leader's own colour (the one its disable marks wear) rings the road marker.
     const own=leaderLook(lead.type).css;
     if(own!==leader) {leader=own;pill.style.setProperty('--leader',own);banner.style.setProperty('--leader',own);}
@@ -249,12 +262,22 @@ export function makeBossHud(banner,pill,list) {
     update,start(id){intro=2;arrival=id;},
     // An event said how a leader left the field: it falls ('down') or reaches the barn ('leak'). The next update gives its row the beat.
     end(id,how){const r=recs.get(id);if(r && !r.how) r.how=how;},
+    // 3.6.0 빠른 사냥: the leader fell before the quick line (its leaderMark, which comes after its kill): its beat says so, in gold.
+    quick(id){const r=recs.get(id);if(r && r.how!=='leak') {r.how='down';r.swift=true;}},
     // The leaders in the order the rows show them (the first is the one the bar follows): the world layer's edge pointers read it. Alive ones only.
     get order() {return alive;},
     reset:clear,
   };
 }
 
+// Does the leader with this id leave marks when it falls (sim/hunt.js marking: an endless leader of wave 25 on)? Its body's wave, from the live
+// state's enemies (a plain loop: read once a leader, when its record is made). False when the body is not there (a test's state, a leader gone).
+function huntsFor(s,id) {
+  const list=s?.enemies;
+  if(s?.mode!=='endless' || !list) return false;
+  for(let i=0;i<list.length;i++) if(list[i].id===id) return marking(s,list[i].wave);
+  return false;
+}
 // 3.4.0 review: is warning w one that only scarecrows took? A burial or a stun mark whose marked towers are all scarecrows, or the owl's
 // circle a scarecrow took (zone.ward, sim/enemies.js owl). A roar's circle is not judged here: who it stops depends on the shelter.
 function strawOnly(towers,w) {

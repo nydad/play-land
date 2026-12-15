@@ -5,7 +5,8 @@ import {HUNT} from '../data/text.js';
 // 3.6.0 끝없는 숲의 목표들, the HUD's side: a new record told once per run, the leader hunt's marks (a notice per mark and a chip while any are held),
 // the 25-wave milestones and the result screen's numbers (screens.js endlessRows). Pure: no DOM and no storage here, so the tests read every line.
 // The sim keeps the marks (s.endless.marks, absent until the first one: an older save, a story run or an endless run before wave 25 has none) and
-// emits {type:'leaderMark', marks, bonus, enemy, x, z} on a leader's fall from endless wave 25 and {type:'milestone', k, picks} at k 25, 50, 75...;
+// emits {type:'leaderMark', marks, bonus, enemy, id, x, z} on a leader's fall from endless wave 25 (and quick: true, add: 2 when it fell before
+// ENDLESS_PAY.mark.quickRoad of its road, 빠른 사냥) and {type:'milestone', k, picks} at k 25, 50, 75...;
 // this side never needs them to exist: no marks reads as 0, and a missing event shows nothing.
 
 // A mark's share of the damage a leader takes (ENDLESS_PAY.mark.boss, kept out of constants.js so the story's stage digests stay as they are; 8%
@@ -17,6 +18,12 @@ export const huntBonus=marks=>marks>0 ? marks*markShare() : 0;
 // instead (HUNT.firstMark). The event's own bonus wins over the local sum when it has one.
 export function markNotice(marks,bonus=huntBonus(marks),first=false) {
   return first ? HUNT.firstMark(percent(markShare())) : HUNT.mark(marks,percent(Number.isFinite(bonus) ? bonus : huntBonus(marks)));
+}
+// 3.6.0 빠른 사냥: the notice of a quick fall's marks: [title, line] ("빠른 사냥! 표식 +2", "이제 모든 대장이 40% 더 아파해요"); the first of a run says why
+// (HUNT.firstQuick). Told apart from the first plain mark: a run whose first leader fell quick still hears the plain rule at its first plain mark.
+export function quickNotice(add,marks,bonus=huntBonus(marks),first=false) {
+  const gain=add>0 ? add|0 : ENDLESS_PAY.mark?.quick ?? 2;
+  return first ? HUNT.firstQuick(gain) : HUNT.quick(gain,percent(Number.isFinite(bonus) ? bonus : huntBonus(marks)));
 }
 // The chip beside the buff chips while marks are held: the count in its small type ("×3"), the bonus as its value ("+24%"), and the tooltip a tap says.
 // Short on purpose: a phone's streak column is 106 px wide (120 px on a short landscape screen) and a chip never wraps, so "×15 +120%" still fits it.

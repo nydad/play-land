@@ -82,10 +82,21 @@ export const SURPRISE = {
 };
 // 3.6.0 대장 사냥 표식 · 숲의 선물 (sim/hunt.js; data/endless-pay.js mark and milestone): the endless forest's notices, and the gift's card sheet and
 // waiting chip. `bonus` is the whole percent every leader now takes more (the leaderMark event's bonus × 100).
+// A count of marks as said aloud: "두 개" (up to four, never split over two lines), then "5개".
+const countOf = n => n >= 1 && n <= 4 ? ['한', '두', '세', '네'][n - 1] + '\u00a0개' : n + '개';
 export const HUNT = {
   mark: (marks, bonus) => ['대장 사냥 표식 ' + marks + '개!', '이제 모든 대장이 ' + bonus + '% 더 아파해요 · 피버 · 불 통나무 가득'],
   // The first mark of a run says the rule (the notice is told once a run, as the other firsts).
   firstMark: bonus => ['대장 사냥 표식!', '대장을 쓰러뜨릴 때마다 표식이 쌓여요 · 다음 대장들이 ' + bonus + '%씩 더 아파해요'],
+  // 빠른 사냥 (data/endless-pay.js mark.quick, quickRoad): a leader felled while the gold notch on its bar still shows leaves `add` marks. The notch
+  // sits at its road's quick line and goes when the leader's road marker reaches it (ui/boss-hud.js), so the rule is told by the notch, never by the
+  // leader's health. quickRule: the leader's card as it comes in, every time (a phone has no hover; also the notch's own title). firstQuick: the
+  // first quick fall of a run, with the mark rule (it may be the run's first mark: then the plain rule is not told again later). The row's beat
+  // says quickBeat.
+  quickRule: add => '금빛 눈금이 사라지기 전에 쓰러뜨리면 표식\u00a0' + countOf(add) + '!',
+  quick: (add, bonus) => ['빠른 사냥! 표식 +' + add, '이제 모든 대장이 ' + bonus + '% 더 아파해요'],
+  firstQuick: (add, share) => ['빠른 사냥! 표식 +' + add, '금빛 눈금이 사라지기 전이라 ' + countOf(add) + '예요 · 표식마다 대장이 ' + share + '%씩 더 아파해요'],
+  quickBeat: '빠른 사냥!',
   milestone: k => [k + '웨이브 이정표 · 숲의 선물!', '결단 카드가 든 카드 한 장을 골라요 · 카드 버튼을 눌러요'],
   sheet: '숲의 선물이 왔어요',
   sheetNote: k => k + '웨이브 이정표 · 카드 한 장을 골라요',

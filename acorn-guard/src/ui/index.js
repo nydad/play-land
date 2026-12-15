@@ -27,7 +27,7 @@ import {loadSettings,saveSetting,makeMvpBook,PACES,records} from './share.js';
 import {previewThreats,countersFor,THREAT_ICONS,THREAT_LONG} from './counters.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {evolveNotice} from './hero-looks.js';
-import {makeRecordWatch,storedBest,marksOf,markNotice,milestoneNotice,RECORD_NOTICE,MARK_NOTICE,MILESTONE_NOTICE} from './endless.js';
+import {makeRecordWatch,storedBest,marksOf,leaderMarkNotice,milestoneNotice,RECORD_NOTICE,MARK_NOTICE,MILESTONE_NOTICE} from './endless.js';
 
 const {WAVE,COIN}=K;
 const rejects={money:'도토리가 모자라요',notOnPad:'터나 초소 바로 옆에 서 주세요',
@@ -729,9 +729,16 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // each). The first mark of a run says the rule, the later ones the count and the sum ("피버!" comes with its own notice), and the chip in the buff
       // row keeps them (chips.sync). The milestones (25, 50, 75...) bring the forest's gift (sim/perks.js grantGift), a card pick with a keystone
       // among the cards, whose hand waits on the HUD's card button: the banner says so over the card.
-      case 'leaderMark':
-        if(live.mode==='endless' && e.marks>0) {const [title,desc]=markNotice(e.marks,e.bonus,told(surprisesSaid,'leaderMark'));enqueue(title,desc,'wanted','jackpot',MARK_NOTICE);haptic(30);clock.force('hud');}
+      // 빠른 사냥: a leader felled while the gold notch on its bar still showed (e.quick) leaves two marks: its own notice (the first of a run says why
+      // and the mark rule, endless.js leaderMarkNotice) and its row's beat says "빠른 사냥!" (the kill event, just before, gave the row its beat).
+      case 'leaderMark': {
+        const notice=live.mode==='endless' ? leaderMarkNotice(e,surprisesSaid) : null;
+        if(notice) {
+          enqueue(notice[0],notice[1],'wanted','jackpot',MARK_NOTICE);haptic(30);clock.force('hud');
+          if(e.quick) bossHud.quick(e.id);
+        }
         break;
+      }
       case 'milestone':
         if(live.mode==='endless' && e.k>0) {const [title,desc]=milestoneNotice(e.k);enqueue(title,desc,'forest','banner',MILESTONE_NOTICE);haptic(40);}
         break;

@@ -44,7 +44,25 @@
 //                fever    seconds of fever a mark starts (the slot machine's own fever prize, SLOT.feverTime; a longer fever running keeps its
 //                         time). The mark also fills the hero's whole gauge, as the slot's 'ult' prize does
 //                perWave  the most marks a save may hold per endless wave reached (sim/checkpoint.js): the forest sends at most three leaders a wave
-//                         (stage 7's finale, replayed)
+//                         (stage 7's finale, replayed), and a quick one leaves `quick` marks: 3 × 2
+//                quick    3.6.0 빠른 사냥 (owner: "게임도 더 재밌게 해봐 재밌게"): the marks a leader leaves when it falls with more than `quickRoad` of
+//                         its road still ahead of it (its HUD record's road, sim/enemies.js moveEnemies), so a board, or a hero, that meets the leader
+//                         early is paid for it; the fever and the gauge still come once. The leader bars carry a gold notch at that share of the
+//                         road while the chance is open (ui/boss-hud.js: it goes when the road marker reaches it), the leader's card says the rule
+//                         as it comes in, and the notice says "빠른 사냥!"
+//                quickRoad the share of its road a leader must still have ahead of it as it falls for the quick marks (more than this: 0.9 is
+//                         "in the first tenth of its road"). Built and measured with tools/endless-econ.mjs --spend=focus --openCards=1 --stopAfter=2,
+//                         seeds 1-6 (the star-piling human proxy, which falls at waves 117-123 on 3.6.0 without the rule): that board fells its
+//                         leaders early, a median of 0.93 of the road still ahead at waves 25-48 and 0.83 at waves 49-120, so the plan's half road
+//                         made 99% of the falls of waves 49-120 quick (0.5; 0.6 100% on seeds 1-2), a flat doubling rather than a race. Quick share
+//                         of waves 49-120 / of waves 25-72 / where the board fell (3.6.0: 120, 122, 123, 122, 117, 120, mean 120.7):
+//                           0.8   67% / 82% / 130, 123, 122, 113, 122, 119 (mean +0.8)
+//                           0.85  57% / 74% / 128, 126, 126, 134, 128, 119 (mean +6.2)
+//                           0.9   42% / 62% / 117, 117, 117, 113, 121, 120 (mean -3.2, no seed past +5)
+//                         0.9 is the one that meets the plan's three marks (30-70% of waves 49-120, no more than 70% of waves 25-72, the fall no
+//                         more than five waves later); the board holds 37-47 marks at wave 100 where 3.6.0 held 28. The other bot, --spend=greedy
+//                         (stars spread over every seat), is no slower to the leaders: at 0.9 it makes 37% / 78%, a median of 0.95 of the road
+//                         still ahead at waves 25-48
 //   milestone  3.6.0 이정표 · 숲의 선물 (sim/perks.js grantGift): endless waves `every`, 2×`every` ... hand out `picks` free card picks through the
 //              saved pending-pick flow the moment they start (the first time the run reaches them), and the gift's offer always shows a keystone
 //              (결단) card while one is left, as the winter supply's does (SUPPLY.keystones)
@@ -55,4 +73,4 @@
 // ENDLESS.starPrice were removed from constants.js with the 3.4.0 digest re-record).
 export const ENDLESS_PAY = Object.freeze({ knee: 30, follow: 0.5, starPrice: 1.12, hpRise: Object.freeze([[31, 1.06], [65, 1], [81, 1.04]].map(Object.freeze)),
   leaderRise: 0.5, leaderHeal: 0.04, bearBite: 50,
-  mark: Object.freeze({ from: 25, boss: 0.08, fever: 10, perWave: 3 }), milestone: Object.freeze({ every: 25, picks: 1 }), keystoneFrom: 25 });
+  mark: Object.freeze({ from: 25, boss: 0.08, fever: 10, perWave: 6, quick: 2, quickRoad: 0.9 }), milestone: Object.freeze({ every: 25, picks: 1 }), keystoneFrom: 25 });

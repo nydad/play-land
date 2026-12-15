@@ -22,10 +22,17 @@
 //   virtual barn falls); from 3.6.0 the bear leaks and bites ENDLESS_PAY.bearBite like any other leak. A virtual 100-HP barn
 //   arms after 3 waves in a row with no leak (from wave 10), takes every later leak's bite and heals per leader kill: vEnd is the first wave it
 //   would have fallen (null: the board held).
+// 3.6.0 빠른 사냥 (data/endless-pay.js mark.quick, quickRoad): every wave's row counts the leaders that left a mark (`felled`), the quick ones among
+// them (`quick`: felled with more than ENDLESS_PAY.mark.quickRoad of their road left, two marks each), the road share each had left (`falls`) and
+// the marks the run holds (`marks`). A build whose leaderMark has no `quick` (--src of 3.6.0 before it) is read by the leader's own road share at
+// its fall (its HUD record), so the same columns say how many of its falls would have been quick. The summary gives the quick share per 48-wave lap
+// (k25-48, 49-96, 97-144...), over k49-120 (the calibration window) and k25-72, the marks held at k50, 100 and 120, and with several seeds the
+// share over all of them and where each run fell. 3.6.0's reference fall (waves 117-123 on seeds 1-6) is --spend=focus --openCards=1.
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
+import { ENDLESS_PAY as OWN_PAY } from '../src/data/endless-pay.js';
 
 const HERE=dirname(fileURLToPath(import.meta.url));
 const arg=Object.fromEntries(process.argv.slice(2).map(a=>{ const [k,...v]=a.replace(/^--/,'').split('='); return [k,v.length ? v.join('=') : '1']; }));
@@ -81,6 +88,10 @@ async function play(seed) {
   const out=outFor(seed);
   mkdirSync(dirname(out),{recursive:true}); writeFileSync(out,'');
   const {sim,c}=endlessSim(seed), s=sim.state;
+  // 3.6.0: the quick line (this checkout's when the build measured has none) and each leader's HUD record by id, to read its road share where its
+  // leaderMark has no `quick`.
+  const quickRoad=PAY.mark?.quickRoad ?? OWN_PAY.mark.quickRoad, huds=new Map();
+  let fallRoad=null;
   const realCmd=sim.cmd.bind(sim);
   let callsDropped=0;
   sim.cmd=cmd=>{ if (!calls && cmd?.type==='callWave') { callsDropped++; return {ok:false,reason:'harness'}; } return realCmd(cmd); };
@@ -141,7 +152,7 @@ async function play(seed) {
   const routeLen=id=>c.paths.get(id).length;
   const vFrom=10, armAfter=3;
   let armed=null, quiet=0, vbarn=100, vEnd=null, bearPushes=0;
-  const blank=()=>({kill:0,luck:0,clear:0,crate:0,call:0,picked:0,stolen:0,kills:0,spawned:0,leaks:0,bites:0,starsBought:0});
+  const blank=()=>({kill:0,luck:0,clear:0,crate:0,call:0,picked:0,stolen:0,kills:0,spawned:0,leaks:0,bites:0,starsBought:0,felled:0,quick:0,falls:[]});
   let acc=blank(), cur=0;
   // 3.4.3 acorn yardstick (tools/fun-metrics.mjs rows of the same name): where on its road each animal of the wave died, a leak counting as 100.
   const lives=new Map();
@@ -165,11 +176,11 @@ async function play(seed) {
       towers:s.towers.length,lv5:s.towers.filter(t=>t.level===5).length,stars:b.stars,topStars:b.top?.n ?? 0,topNext:b.top?.next ?? null,
       topMax:b.top?.max ?? null,topFamily:b.top?.family ?? null,boardDps:Math.round(b.dps),waveHp:p?.hp ?? null,potBounty:p?.bounty ?? null,
       heads:p?.heads ?? null,...(depths.sort((a,b)=>a-b),{depthP50:pct(0.5),depthP90:pct(0.9),
-      farPct:depths.length ? +(100*depths.filter(d=>d>=50).length/depths.length).toFixed(1) : null,hpPerAcorn:p && spent ? +(p.hp/spent).toFixed(3) : null}),dist:s.towers.filter(t=>t.level===5).map(t=>t.starUps?.length ?? 0).sort((a,b)=>b-a).join(','),ratio:p ? +(b.dps*60/p.hp).toFixed(4) : null,field:s.enemies.length,armed,vbarn:+vbarn.toFixed(1),vEnd,bearPushes,
+      farPct:depths.length ? +(100*depths.filter(d=>d>=50).length/depths.length).toFixed(1) : null,hpPerAcorn:p && spent ? +(p.hp/spent).toFixed(3) : null}),dist:s.towers.filter(t=>t.level===5).map(t=>t.starUps?.length ?? 0).sort((a,b)=>b-a).join(','),ratio:p ? +(b.dps*60/p.hp).toFixed(4) : null,field:s.enemies.length,marks:s.endless?.marks ?? 0,armed,vbarn:+vbarn.toFixed(1),vEnd,bearPushes,
       sec:+((Date.now()-t0)/1000).toFixed(1)};
     appendFileSync(out,JSON.stringify(rec)+'\n');
     if (k<=3 || k%10===0) console.log(`s${seed} k${k} pay ${fmt(rec.pay)} picked ${fmt(acc.picked)} wallet ${fmt(s.money)} spent ${fmt(spent)} `+
-      `stars ${b.stars} top★${rec.topStars} next★${fmt(rec.topNext)} R ${rec.ratio?.toFixed(2)} leaks ${acc.leaks} d50 ${rec.depthP50} d90 ${rec.depthP90} far ${rec.farPct}% hp/acorn ${rec.hpPerAcorn} [${rec.sec}s]`);
+      `stars ${b.stars} top★${rec.topStars} next★${fmt(rec.topNext)} R ${rec.ratio?.toFixed(2)} leaks ${acc.leaks} d50 ${rec.depthP50} d90 ${rec.depthP90} far ${rec.farPct}% hp/acorn ${rec.hpPerAcorn} marks ${rec.marks} [${rec.sec}s]`);
     acc=blank(); depths=[];
   }
   const PAUSED=new Set(['perk','lost','victory','chapterClear']), ticksPer=Math.round(dt*60);
@@ -198,7 +209,8 @@ async function play(seed) {
             if (cur>maxWave || (arg.stopAfter!==undefined && vEnd!==null && cur>vEnd+Number(arg.stopAfter))) done=true; else pots.set(cur,potential(c,cur));
             if (spendMode==='wave') spend();
             break;
-          case 'kill': if (lives.has(e.id)) { const en=lives.get(e.id); depths.push(100*Math.min(1,en.d/routeLen(en.pathId))); lives.delete(e.id); }
+          case 'kill': if (e.boss && !e.decoy) { fallRoad=huds.get(e.id)?.road ?? null; huds.delete(e.id); }
+            if (lives.has(e.id)) { const en=lives.get(e.id); depths.push(100*Math.min(1,en.d/routeLen(en.pathId))); lives.delete(e.id); }
             if (!e.decoy) { acc.kills++; acc.kill+=e.value;
             if (e.boss && armed!==null && cur>=armed && vbarn>0) vbarn=Math.min(100,vbarn+K.ENDLESS.heal); } break;
           case 'jackpot': if (e.tier!=='toad') acc.luck+=e.amount; break;
@@ -207,7 +219,11 @@ async function play(seed) {
           case 'callEarly': acc.call+=e.bonus; break;
           case 'coinPick': acc.picked+=e.value; break;
           case 'coinSteal': acc.stolen+=e.value; break;
-          case 'spawn': { acc.spawned++; const en=e.boss || e.decoy || e.enemy==='toad' ? null : s.enemies.find(x=>x.id===e.id); if (en) lives.set(e.id,en); break; }
+          case 'leaderMark': acc.felled++; if (e.quick ?? (fallRoad!==null && fallRoad>quickRoad)) acc.quick++;
+            if (fallRoad!==null) acc.falls.push(+fallRoad.toFixed(3));
+            fallRoad=null; break;
+          case 'spawn': { if (e.boss) { const hud=s.bosses.find(b=>b.id===e.id); if (hud) huds.set(e.id,hud); }
+            acc.spawned++; const en=e.boss || e.decoy || e.enemy==='toad' ? null : s.enemies.find(x=>x.id===e.id); if (en) lives.set(e.id,en); break; }
           case 'leak': if (lives.delete(e.id)) depths.push(100); acc.leaks++; acc.bites+=e.bite;
             if (armed!==null && cur>=armed && vbarn>0) { vbarn=Math.max(0,vbarn-e.bite); if (!vbarn) vEnd??=cur; } break;
           case 'starRoll': acc.starsBought++; sim.acknowledgeStar(e.receipt); break;
@@ -227,7 +243,7 @@ async function play(seed) {
 // then the first wave that paid 1억 on its own, and the checks of the 3.4.0 spec.
 function summary(files) {
   const runs=files.map(f=>readFileSync(f,'utf8').trim().split('\n').filter(Boolean).map(JSON.parse));
-  const checks=[];
+  const checks=[], hunt={falls:[],quick:[0,0],early:[0,0]};
   for (const rows of runs) {
     if (!rows.length) continue;
     const by=new Map(rows.map(r=>[r.k,r])), seed=rows[0].seed;
@@ -243,10 +259,25 @@ function summary(files) {
     // A pay band is read only while the board still holds (3.4.2: the forest now wins, often before k200; --model prices the waves past it).
     const fell=rows.find(r=>r.vEnd)?.vEnd ?? Infinity, bite=rows.find(r=>r.k>30 && r.leaks>0);
     console.log(`first leak after k30: ${bite ? 'k'+bite.k : 'none'} · virtual barn fell: ${fell<Infinity ? 'k'+fell : 'held'}`);
+    // 3.6.0 빠른 사냥: the share of the leaders that left a mark that fell quick, by lap and over the calibration windows; the marks held.
+    const share=(lo,hi)=>{ let f=0,q=0; for (const r of rows) if (r.k>=lo && r.k<=hi) { f+=r.felled ?? 0; q+=r.quick ?? 0; } return f ? `${q}/${f} ${(100*q/f).toFixed(0)}%` : '-'; };
+    const laps=[[25,48]]; for (let lo=49;lo<=rows.at(-1).k;lo+=48) laps.push([lo,lo+47]);
+    console.log(`quick falls: ${laps.map(([lo,hi])=>`k${lo}-${hi} ${share(lo,hi)}`).join(' · ')} · k49-120 ${share(49,120)} · k25-72 ${share(25,72)}`);
+    console.log(`marks held: ${[50,100,120].map(k=>`k${k} ${by.get(k)?.marks ?? '-'}`).join(' · ')}`);
+    for (const r of rows) {
+      if (r.k>=49 && r.k<=120) { hunt.quick[0]+=r.quick ?? 0; hunt.quick[1]+=r.felled ?? 0; }
+      if (r.k>=25 && r.k<=72) { hunt.early[0]+=r.quick ?? 0; hunt.early[1]+=r.felled ?? 0; }
+    }
+    hunt.falls.push(fell<Infinity ? fell : 'held');
     const band=(k,lo,hi)=>{ const v=avg(k); if (v!==null && k+5<fell) checks.push([`seed ${seed} k${k} ${fmt(v)} within ${fmt(lo)}-${fmt(hi)}`,v>=lo && v<=hi]); };
     band(120,15e4,45e4); band(200,150e4,500e4);
     checks.push([`seed ${seed} no wave pays 1억 before k250`,!first || first.k>=250]);
     checks.push([`seed ${seed} no tower above 256 stars`,maxStars<=256]);
+  }
+  // 3.6.0 빠른 사냥 over every seed: the quick share of the calibration windows and where each run fell.
+  if (runs.length>1) {
+    const pct=([q,f])=>f ? `${q}/${f} ${(100*q/f).toFixed(0)}%` : '-';
+    console.log(`\nall seeds: quick falls k49-120 ${pct(hunt.quick)} · k25-72 ${pct(hunt.early)} · virtual barn fell ${hunt.falls.join(', ')}`);
   }
   if (checks.length) {
     console.log('\n3.4.0 checks (data/endless-pay.js):');

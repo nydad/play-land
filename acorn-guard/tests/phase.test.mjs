@@ -443,7 +443,9 @@ test('3.7.0 the HUD draws a barred leader\'s break lines in cream, in place of t
   assert.match(block, /^\.ag-notch\.ag-break \{width:2px; margin-left:-1px; background:#f4e8c8;/);
   assert.match(block, /\.ag-notch\.ag-break::before \{content:''; [^}]*background:#f4e8c8;/);
   assert.ok(!/#ffcf3f|#ffd54a/i.test(block.slice(0, block.indexOf('}', block.indexOf('::before')) + 1)));
-  // The view pongs over a break, gold (the leader's '퐁!').
+  // The view pongs over a break: gold over a paid one (the leader's '퐁!'), white over one that paid nothing; only a paid one chinks.
   const view = readFileSync(new URL('../src/view/index.js', import.meta.url), 'utf8');
-  assert.match(view, /case 'phaseBreak': \{[^}]*numbers\.pong\(e\.id, e\.x, [^;]*, e\.z, true\);/);
+  assert.match(view, /case 'phaseBreak': \{[^}]*numbers\.pong\(e\.id, e\.x, [^;]*, e\.z, e\.pay === true\);/);
+  const audio = readFileSync(new URL('../src/audio/index.js', import.meta.url), 'utf8');
+  assert.match(audio, /case 'phaseBreak': if \(e\.pay\) play\('goldDrop', e, 5\); break;/);
 });

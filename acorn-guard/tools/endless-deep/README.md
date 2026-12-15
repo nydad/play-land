@@ -34,7 +34,7 @@ node tools/endless-econ.mjs --from=tools/endless-deep/s<s>-k<start>.json --waves
 
 **The brief's shape adds nothing.** At k97 the focus bot's boards are already past it. The Lv5 stars are ★37–39 on the top four, ★27–28 on the next three and ★12–13 on the other sixteen, so every key is 37–39. `--topUp=30` therefore buys nothing, and with the real barn every seed falls before k130.
 
-**The top-up was raised in steps of 5** until no seed fell before 130. Fall waves below are with the real barn, from k97; "≥145" means the run reached k145, where the sweep stopped.
+**The top-up was raised in steps of 5** until no seed fell before 130. Each sweep run is step 2's command with `--waves=145`: the real barn from k97, and the save and reload at k121 and k130 (`--saveAt=121,130`) that write the fixtures. "≥145" means the run reached k145, where the sweep stopped.
 
 | seed | k97 wallet | key 30 (no top-up) | key 40: top-up, fall | key 45: top-up, fall | key 50: top-up, fall |
 | --- | --- | --- | --- | --- | --- |
@@ -45,7 +45,10 @@ node tools/endless-econ.mjs --from=tools/endless-deep/s<s>-k<start>.json --waves
 | 5 | 41,466 | 126 | 1,188,561, 129 | 6,074,351, ≥145 | 14,631,837, ≥145 |
 | 6 | 39,533 | 123 | 1,594,144, 126 | 6,532,280, ≥145 | 15,419,382, ≥145 |
 
-- **Key 50 is the smallest step at which every seed reaches 145**, the wave of 3.7.0's festival (숲지기 잔치). At key 45, seed 1 still falls at 128, before 130. Seeds 2–4 fall at 136–139, inside winter. Gate 6 needs at least 3 of 6 seeds to reach 145 from k121, which cannot happen if 3.6.0 itself does not get there. Key 50 is therefore used for all six seeds.
+- **Key 50 is the smallest step at which every seed reaches 145**, the wave of 3.7.0's festival (숲지기 잔치). At key 45, seed 1 still falls at 128 after its k121 reload, before 130. Seeds 2–4 fall at 136–139, inside winter. Gate 6 needs at least 3 of 6 seeds to reach 145 from k121, which cannot happen if 3.6.0 itself does not get there. Key 50 is therefore used for all six seeds.
+- **The reload decides seed 1 at key 45.** A load replays its wave from the countdown on a cleared field (the header of `tools/endless-econ.mjs`), so a run that saves and reloads at k121 is not the run that plays straight through. Without `--saveAt`, seed 1 at key 45 gets the same top-up (6,320,168) and reaches k145 with no fall; with the k121 reload it falls at 128. Key 30 falls at k120 either way, before the first reload.
+  - Key 50 still stands: the gate starts from the files the reload writes, which is what the sweep measured.
+  - One load can move a deep run's fall by 17 waves or more, so read gate 6 by its median and its 3-of-6 line, not by one seed's fall.
 - **After the top-up** every seed stands at exactly ★50 ×4, ★40 ×3 and ★25 ×16. That is 23 Lv5 towers, and the wallet is 0.
 
 ### The boards in the files

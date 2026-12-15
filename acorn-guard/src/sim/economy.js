@@ -158,9 +158,9 @@ export function catchToads(c) {
   if (!toads.length) return;
   const h=c.s.hero;
   for (let i=0;i<toads.length;i++) {
-    const e=toads[i], r=TOAD.catchR+e.size;
-    if (e.hp<=0 || dist2(e,h)>r*r) continue;
-    const m=c.mob.get(e);
+    const e=toads[i], r=TOAD.catchR+e.size, m=c.mob.get(e);
+    // One that reached where it turns home this tick is gone (leaks), whoever stands there.
+    if (e.hp<=0 || e.d>=m.home || dist2(e,h)>r*r) continue;
     m.caught=true; m.lastBy='hero'; m.lastTower=null; e.hp=0; c.deaths.push(e);
   }
 }
@@ -203,11 +203,12 @@ export function leaks(c) {
   let fatalBoss=null,keep=0;
   for (const e of s.enemies) {
     if (e.hp<=0) continue;
-    if (!fatalBoss && (s.barn.hp>0 || e.type==='bear') && e.d>=c.paths.get(e.pathId).length) {
+    // 3.6.0 a slick golden toad's walk ends where it turns home (sim/enemies.js spawn, m.home), before the trunk to the barn.
+    if (!fatalBoss && (s.barn.hp>0 || e.type==='bear') && e.d>=(e.slick ? c.mob.get(e).home : c.paths.get(e.pathId).length)) {
       removeEnemy(c,e);
       // v3.1.7 a look-alike has no bite: it reaches the door and is gone.
       if (e.decoy) { c.emit('decoyGone',{id:e.id,x:e.x,z:e.z}); continue; }
-      // 3.6.0 a slick golden toad the hero did not catch hops home: no bite, no leak counted (as the old toad's bite 0).
+      // 3.6.0 a slick golden toad the hero did not catch hops home from where it turned: no bite, no leak counted (as the old toad's bite 0).
       if (e.slick) { c.emit('toadEscape',{id:e.id,x:e.x,z:e.z}); continue; }
       // Crowned elites bite harder. 3.5.0 오소리: one that dug through (guests.guestMove) breaks out under the barn and bites `breach`, with the
       // stage's bite rules below on top; its leak says so (`breach`: the view sends no runner across the yard, the UI tells the first one).

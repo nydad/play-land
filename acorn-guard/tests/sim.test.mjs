@@ -14,9 +14,9 @@ import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { ABILITIES } from '../src/data/abilities.js';
-import { BOOMERANG, COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FIRE, FLIGHT, GROUNDED, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, RALLY, SKILL_CHAPTER, SLOT, STATUS, SYNERGY, TOAD, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
+import { BOOMERANG, COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FIRE, FLIGHT, GROUNDED, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, RALLY, SKILL_CHAPTER, SLOT, STATUS, SYNERGY, THREAT, TOAD, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
 import { SALT } from '../src/data/omens.js';
-import { initWorld, walkable, routes, coverage, position, random, sampleRoute, nearestOnRoute, mix } from '../src/sim/world.js';
+import { initWorld, walkable, routes, coverage, position, random, sampleRoute, nearestOnRoute, mix, startPoint, toadHome } from '../src/sim/world.js';
 import { spawn, moveEnemies, abilities, reveal, waveHp, queueReinforcements, releaseReinforcements, toadRule } from '../src/sim/enemies.js';
 import { lay, act, hit, payload, areaHit, dots, poison, startUlt, logBurst, logTarget, finishCast, projectiles, traps, previewLog, logs, startHoney, honeyPools, startRally, autoRally, heroDamage, select } from '../src/sim/combat.js';
 import { drop, coins, deaths, leaks, crates, catchToads, baseBounty } from '../src/sim/economy.js';
@@ -1975,8 +1975,8 @@ function nextToad(sim,seconds=120) {
   assert.fail('no toad in '+seconds+' s');
 }
 test('3.6.0 toad hunt: the rule starts at story stage 9 and endless wave 25, and a slick toad is off the grid on its own list',()=>{
-  assert.deepEqual([TOAD.storyFrom,TOAD.endlessFrom,TOAD.catchR,TOAD.catchMul,TOAD.king,TOAD.kingShare,TOAD.startle,TOAD.leap,TOAD.leapTime,TOAD.leapGap,TOAD.leaps],
-    [9,25,1.3,2,3,1/6,3.2,2.8,0.4,1.5,2]);
+  assert.deepEqual([TOAD.storyFrom,TOAD.endlessFrom,TOAD.catchR,TOAD.catchMul,TOAD.king,TOAD.kingShare,TOAD.startle,TOAD.leap,TOAD.leapTime,TOAD.leapGap,TOAD.leaps,TOAD.homeGap],
+    [9,25,1.3,2,3,1/6,3.2,2.8,0.4,1.5,2,3.5]);
   assert.equal(SALT.kingToad,0x6fb3); assert.equal(RULES_VERSION,14);
   for (const [chapter,slick] of [[1,false],[8,false],[9,true],[20,true]]) {
     const c=arena(chapter), e=mob(c,'toad',10);
@@ -2036,9 +2036,13 @@ test('3.6.0 toad hunt (b): the leader 1.2 m ahead catches it the next tick, for 
     assert.equal(e.king===true,king); near(e.size,ENEMIES.toad.size*(king ? TOAD.kingSize : 1));
     Object.assign(c.s.hero,{x:spot.x,z:spot.z});
     // A draw that would roll a mega tier for an ordinary kill: the catch rolls no tier, so it changes nothing.
-    const kills=c.s.stats.kills, xp=c.s.hero.xp;
-    c.rng=rollNear(LUCK.megaChance,false);
+    const kills=c.s.stats.kills, xp=c.s.hero.xp, rng=rollNear(LUCK.megaChance,false);
+    c.rng=rng;
     arenaTick(c);
+    // c.rng moves by one step a draw (world.js random): the tick drew exactly what pouring the acorns draws (each of the CRATE.shower handfuls 2 for
+    // its spot and 1 for its pieces, each coin 3 for its flight), so no tier roll and no other draw rode on the catch.
+    const draws=CRATE.shower*3+c.s.coins.length*3;
+    assert.equal((c.rng-rng)>>>0,Math.imul(draws,0x6d2b79f5)>>>0,'the catch draws only its pour: '+draws+' draws');
     const amount=Math.floor(baseBounty(c,'toad',1,false,1,0)*TOAD.catchMul*(king ? TOAD.king : 1)+1e-9);
     assert.deepEqual(c.events.find(ev=>ev.type==='toadCatch'),{type:'toadCatch',id:e.id,x:e.x,z:e.z,amount,king});
     const kill=c.events.find(ev=>ev.type==='kill');
@@ -2057,18 +2061,42 @@ test('3.6.0 toad hunt (b): the leader 1.2 m ahead catches it the next tick, for 
   const old=arena(1), t=mob(old,'toad',20); Object.assign(old.s.hero,{x:t.x,z:t.z}); arenaTick(old);
   assert.ok(!old.events.some(ev=>ev.type==='toadCatch') && t.hp>0);
 });
-test('3.6.0 toad hunt (c): a slick toad at the barn hops home: toadEscape, no bite, no leak, no acorns',()=>{
-  const c=arena(9), route=c.paths.get('N');
+test('3.6.0 toad hunt (c): a slick toad turns home 3.5 m before the trunk the roads share: toadEscape there, no bite, no leak, no acorns, no barn rush',()=>{
+  const c=arena(9), route=c.paths.get('N'), home=toadHome(c.paths,route,c.s.openPaths,TOAD.homeGap);
+  // Every road of stages 9-20 ends in the 50.4 m trunk that starts where the hero waits between stages (startPoint): the toad never walks it.
+  const trunk=route.length-home-TOAD.homeGap, start=startPoint({data:{MAP,CHAPTERS}},9), turn=sampleRoute(route,home,{}), meet=sampleRoute(route,home+TOAD.homeGap,{});
+  near(trunk,50.4); assert.ok(Math.hypot(meet.x-start[0],meet.z-start[1])<1e-6,'the trunk starts at the stage start');
+  for (const id of ['E','W','S']) near(toadHome(c.paths,c.paths.get(id),c.s.openPaths,TOAD.homeGap),c.paths.get(id).length-trunk-TOAD.homeGap);
   c.s.barn={x:MAP.barn.x,z:MAP.barn.z,hp:80,maxHp:100,hitT:null}; c.s.money=50;
   Object.assign(c.s.hero,{x:60,z:60});
-  const e=mob(c,'toad',route.length-0.05);
-  moveEnemies(c); leaks(c);
+  const e=mob(c,'toad',home-0.05);
+  moveEnemies(c);
+  assert.equal(e.d,home,'it stops where it turns');
+  near(e.x,turn.x); near(e.z,turn.z);
+  leaks(c);
   assert.deepEqual(c.events.filter(ev=>ev.type==='toadEscape'),[{type:'toadEscape',id:e.id,x:e.x,z:e.z}]);
   assert.ok(!c.events.some(ev=>ev.type==='leak' || ev.type==='kill'));
   assert.deepEqual([c.s.barn.hp,c.s.barn.hitT,c.s.stats.leaks,c.s.money,c.s.enemies.length,c.toads.length],[80,null,0,50,0,0]);
+  // A leader on the very spot it turned at does not catch a toad that has turned (the tick it gets there it is gone).
+  const d=arena(9), f=spawn(d,'toad','N',1,false,home-0.05);
+  Object.assign(d.s.hero,{x:turn.x,z:turn.z}); d.s.barn={x:0,z:0,hp:100,maxHp:100,hitT:null};
+  moveEnemies(d); catchToads(d); deaths(d); leaks(d);
+  assert.ok(d.events.some(ev=>ev.type==='toadEscape' && ev.id===f.id) && !d.events.some(ev=>ev.type==='toadCatch'));
+  // With no trunk to stop at (a board with one open road) it walks to the door, and still smells no barn: no rushWarn, no rush, no sprint.
+  const one=arena(9), wave=THREAT.rushFrom; one.s.openPaths=['N'];
+  one.waveById.set(wave,{alive:0}); one.s.barn={x:0,z:0,hp:100,maxHp:100,hitT:null};
+  Object.assign(one.s.hero,{x:60,z:60});
+  const g=spawn(one,'toad','N',wave,false,route.length-20);
+  assert.equal(one.mob.get(g).home,route.length);
+  const plain=spawn(one,'mouse','N',wave,false,route.length-20);
+  for (let i=0;i<ticksFor(8) && one.s.enemies.includes(g);i++) { moveEnemies(one); leaks(one); }
+  assert.ok(one.events.some(ev=>ev.type==='toadEscape' && ev.id===g.id));
+  assert.ok(!one.events.some(ev=>(ev.type==='rush' || ev.type==='rushWarn') && ev.id===g.id),'a toad never sets off the barn alarm');
+  assert.ok(one.events.some(ev=>ev.type==='rush' && ev.id===plain.id),'a mouse beside it does');
 });
-test('3.6.0 toad hunt (d): the leader within 3.2 m startles it 2.8 m ahead in 0.4 s, twice at most, 1.5 s apart, clamped at the road\'s end, with no random draw',()=>{
-  const run=(startle,d=20,seconds=8)=>{
+test('3.6.0 toad hunt (d): the leader within 3.2 m startles it 2.8 m ahead in 0.4 s, twice at most, 1.5 s apart, clamped where it turns home, with no random draw',()=>{
+  // 6 s from 5 m: the walk and both leaps stay short of where it turns home (38 m on the north road).
+  const run=(startle,d=5,seconds=6)=>{
     const c=arena(9), e=mob(c,'toad',d), log=[];
     Object.assign(c.s.hero,{x:60,z:60});
     for (let i=0;i<ticksFor(seconds) && c.s.enemies.includes(e);i++) {
@@ -2092,9 +2120,9 @@ test('3.6.0 toad hunt (d): the leader within 3.2 m startles it 2.8 m ahead in 0.
   const peak=Math.max(...jump.log.filter(x=>x.y!==undefined && x.tick<=land1.tick).map(x=>x.y));
   assert.ok(peak>TOAD.hop*0.99 && peak<=TOAD.hop,'the arc peaks at TOAD.hop'); assert.equal(jump.log.find(x=>x.tick===land1.tick && x.y!==undefined).y,0);
   assert.equal(jump.c.rng,walk.c.rng,'no random draw'); assert.ok(!jump.c.events.some(ev=>ev.type==='toadCatch'));
-  // Near the road's end a leap stops at the end, which is an escape (leaks).
-  const route=arena(9).paths.get('N'), end=run(true,route.length-1,1);
-  assert.equal(end.e.d,route.length);
+  // Near where it turns home a leap stops there, which is an escape (leaks).
+  const board=arena(9), route=board.paths.get('N'), home=toadHome(board.paths,route,board.s.openPaths,TOAD.homeGap), end=run(true,home-1,1);
+  assert.equal(end.e.d,home);
   end.c.s.barn={x:0,z:0,hp:100,maxHp:100,hitT:null}; leaks(end.c);
   assert.ok(end.c.events.some(ev=>ev.type==='toadEscape'));
 });
@@ -2131,6 +2159,28 @@ test('3.6.0 toad hunt (f): before the rule a tower still kills the toad for the 
   assert.equal(kill.caught,undefined); assert.notEqual(kill.by,undefined);
   assert.equal(c.events.find(ev=>ev.type==='jackpot')?.tier,'toad');
   assert.ok(!c.events.some(ev=>ev.type==='toadCatch'));
+});
+// 3.6.0 review, measured: when a slick toad walked on to the door, a leader who never moved from the stage's start (the trunk's head, where every road
+// passes) caught 17 of 17 on stages 9, 12 and 15 (seeds 1-2), and the bot with its chase switched off 11 of 18: the catch was not the leader's doing.
+test('3.6.0 toad hunt (h): a leader who stays where the stage starts catches no slick toad on any road, a king neither; on its road ahead of it he does',()=>{
+  const [sx,sz]=startPoint({data:{MAP,CHAPTERS}},9);
+  for (const king of [false,true]) for (const id of ['N','E','W','S']) {
+    const c=arena(9); c.s.run.seed=kingSeed(1,king); c.s.barn={x:MAP.barn.x,z:MAP.barn.z,hp:100,maxHp:100,hitT:null};
+    Object.assign(c.s.hero,{x:sx,z:sz});
+    const e=spawn(c,'toad',id,1,false,0);
+    assert.equal(e.king===true,king);
+    for (let i=0;i<ticksFor(60) && c.s.enemies.includes(e);i++) { arenaTick(c); leaks(c); }
+    assert.ok(c.events.some(ev=>ev.type==='toadEscape' && ev.id===e.id),id+(king?' king':'')+' went home');
+    assert.ok(!c.events.some(ev=>ev.type==='toadCatch' || (ev.type==='status' && ev.id===e.id)),id+': not caught, not even startled');
+    assert.ok(Math.hypot(e.x-sx,e.z-sz)>=TOAD.homeGap-1e-6 && Math.hypot(e.x-sx,e.z-sz)>TOAD.catchR+e.size+1,'it turned '+Math.hypot(e.x-sx,e.z-sz).toFixed(2)+' m away');
+    // The same toad with the leader on its road 6 m before where it turns: he catches it.
+    const d=arena(9); d.s.run.seed=c.s.run.seed; d.s.barn=c.s.barn;
+    const road=d.paths.get(id), wait=sampleRoute(road,toadHome(d.paths,road,d.s.openPaths,TOAD.homeGap)-6,{});
+    Object.assign(d.s.hero,{x:wait.x,z:wait.z});
+    const f=spawn(d,'toad',id,1,false,0);
+    for (let i=0;i<ticksFor(60) && d.s.enemies.includes(f);i++) { arenaTick(d); leaks(d); }
+    assert.ok(d.events.some(ev=>ev.type==='toadCatch' && ev.id===f.id),id+': caught on its road');
+  }
 });
 test('3.6.0 toad hunt (g): the normal bot runs ahead and catches most slick toads (stages 9-12, seeds 1-2)',t=>{
   let came=0, caught=0, escaped=0;

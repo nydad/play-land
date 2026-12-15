@@ -2,7 +2,7 @@ import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName} from '../data/enemies.js';
 import {VISITORS} from '../data/visitors.js';
-import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,TOAD_TEXT,VISITOR_HINTS,toadNotice} from '../data/text.js';
+import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,TOAD_TEXT,VISITOR_HINTS,toadNotice,toadStale} from '../data/text.js';
 import {AFFIXES,OMENS,TWIST_NEXT,TWIST_NONE,omenOfStage,omenRule,twistPhase,twistTitle,twistWords} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
@@ -16,7 +16,7 @@ import {makeStarReels} from './stars.js';
 import {makeClock} from './clock.js';
 import {feverCues,jackpotFundsPurchase} from '../view/reward-cues.js';
 import {makeWaveHints} from './wave-hints.js';
-import {makeNoticeQueue,TWIST_NOTICE,REPLAY_NOTICE,REPLAY_LINE,GUEST_INTRO_NOTICE,GUEST_RULE_NOTICE} from './notices.js';
+import {makeNoticeQueue,TWIST_NOTICE,REPLAY_NOTICE,REPLAY_LINE,GUEST_INTRO_NOTICE,GUEST_RULE_NOTICE,TOAD_RULE_NOTICE} from './notices.js';
 import {makeMap,makeWorld} from './world.js';
 import {makeTray,traySite,trayShift} from './tray.js';
 import {makeScreens,stageProgress,currentEndless,eliteIntro,cardWaitLine} from './screens.js';
@@ -476,6 +476,12 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const paths=e.paths ?? [],open=live.openPaths ?? [];
     return [kind.title(open.length>2 && open.every(id=>paths.includes(id)) ? '모든' : roadNames(paths)),kind.line()];
   }
+  // 3.6.0 겨울 황금 두꺼비 review: a toad caught or gone home takes back its spawn line and the first leap's toast (data/text.js toadStale), waiting or
+  // showing, unless another slick toad is still out. A notice pushed aside comes back for the rest of its time (notices.js suspend): the leap's
+  // toast, pushed aside 0.07 s later by the catch, came back after it and sent the player after a toad already caught.
+  function toadGone(e) {
+    if(!state()?.enemies.some(o=>o.slick===true && o.hp>0 && o.id!==e.id)) notices.drop(n=>n.id==='toad' && toadStale(n.title));
+  }
   // A boss ability's toast holds the next ordinary ability toast back for ABILITY_GAP ms.
   const ABILITY_GAP=6000;
   function bossToast(title,desc,id) {
@@ -548,7 +554,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         enqueue(title,(e.lane && ROAD_SIDES[e.lane] ? ROAD_SIDES[e.lane]+' 길로 몰려와요! 그 길 초소를 키워요' : desc+(way?' · '+way:''))+(tough?' · '+tough:''),id,'modifier');break;
       }
       case 'waveClear':if(!ending) enqueue('웨이브 클리어! · 도토리 +'+e.bonus,'',null,'toast');break;
-      case 'newEnemy':if(!ENEMIES[e.enemy]?.boss) enemyNotice(e.enemy);break;
+      // 3.6.0 review: a run whose first toad is already slick (a practice board or a resumed save from stage 9) is told its rule once, by the toad's
+      // own notice below (TOAD_RULE_NOTICE), not by the encyclopedia line as well in the same tick.
+      case 'newEnemy':if(!ENEMIES[e.enemy]?.boss && !(e.enemy==='toad' && events.some(o=>o.type==='toad' && o.slick))) enemyNotice(e.enemy);break;
       // 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the first time a run meets a guest's rule (sim/guests.js tell: once per
       // species per sim), its line; the 청개구리's names the family it took the colour of.
       case 'guestRule': {
@@ -631,14 +639,14 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // escape are toasts.
       case 'toad': {
         const first=e.slick && told(surprisesSaid,'slickToad'), [title,desc]=toadNotice(e,first);
-        enqueue(title,desc,'toad',first?'intro':undefined,first?{duration:2800,ttl:6000}:undefined);break;
+        enqueue(title,desc,'toad',first?'intro':undefined,first?TOAD_RULE_NOTICE:undefined);break;
       }
       case 'status':if(e.toad && e.status==='leap' && told(surprisesSaid,'toadLeap')) enqueue(TOAD_TEXT.leap,'','toad','toast',{duration:2000,ttl:3000});break;
       case 'toadCatch': {
         const [title,desc]=TOAD_TEXT.caught(number(e.amount),e.king);
-        luck.jackpot();enqueue(title,desc,'toad','jackpot',{duration:2600,ttl:5000});haptic(40);break;
+        toadGone(e);luck.jackpot();enqueue(title,desc,'toad','jackpot',{duration:2600,ttl:5000});haptic(40);break;
       }
-      case 'toadEscape':enqueue(TOAD_TEXT.escape,'','toad','toast',{duration:2200,ttl:6000});break;
+      case 'toadEscape':toadGone(e);enqueue(TOAD_TEXT.escape,'','toad','toast',{duration:2200,ttl:6000});break;
       // 3.0.9: a crate is an event: the light pillar, the minimap ping and the edge arrow (world.js) say where; the notice says it is there.
       case 'crateDrop':enqueue('보급이 떨어졌어요!','반짝이는 빛기둥으로 달려가요 · '+Math.round(e.ttl ?? K.CRATE.ttl)+'초 안에','crate','jackpot',{duration:2600,ttl:7000});haptic(30);break;
       case 'crateExpire':enqueue('보급이 사라졌어요','다음 보급을 기다려요','crate','toast',{duration:1800});break;

@@ -179,6 +179,18 @@ export function mergeAt(routes, id, open) {
   for (const other of open) if (other !== id) shared = Math.max(shared, route.shared.get(other) ?? 0);
   return route.length - shared;
 }
+// 3.6.0 겨울 황금 두꺼비: the road distance at which a slick toad on `route` turns home (TOAD.homeGap m before the trunk that every other open
+// ground road shares with it to the door, where the leader waits between stages: startPoint). With no such trunk (no other open ground road, or
+// one that shares none of the way) it walks to the door. Pure: the sim's spawn and the bot read it alike.
+export function toadHome(routes, route, open, gap) {
+  let trunk = Infinity;
+  for (const id of open) {
+    if (id === route.id || routes.get(id)?.air) continue;
+    trunk = Math.min(trunk, route.shared.get(id) ?? 0);
+  }
+  const home = route.length - trunk - gap;
+  return trunk > 0 && trunk < Infinity && home > 0 ? home : route.length;
+}
 // v2.2 (playtest: "Y자가 이런의미가 아닌데"): the roads merge before the barn, so the open ground roads form a tree of
 // legs: each road's own branch, from its burrow to where it meets another open road, and every stretch two or more
 // roads share after that, listed once (by the first of its roads in `open` order). A leg { route, roads, from, to,

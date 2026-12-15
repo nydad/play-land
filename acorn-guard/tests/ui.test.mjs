@@ -3861,6 +3861,9 @@ test('3.7.0 the wheel\'s notices: the zone band, the refund line, the festival, 
   assert.match(screens,/row\('숲의 해',groups\.map\(\(\[,r\]\)=>yearRecord\(r\.endless\)\),year=>year\);/);
   assert.match(screens,/button\('끝없는 숲 130웨이브 판 열어 보기',board,'ag-admin-btn ag-admin-board'\)/);
   assert.match(screens,/open\('adminBoard','지금 판을 덮어요 · 괜찮아요\?'\);/);
+  // A run in the slot: the safe 돌아가기 comes before the danger button (focus lands on it), and the opening tap cannot press 열어 보기 (doubleTap).
+  assert.match(screens,/open\('adminBoard',[^\n]*\n\s*panel\.append\(el\('p','','웨이브 '\+endlessSave\(\)\.wave\+' 저장 기록이 사라져요\.'\),goButton\('돌아가기',preferences\),\n\s*button\('열어 보기',\(\)=>\{if\(performance\.now\(\)-opened>=doubleTap\) go\(\);\},'ag-danger-btn'\)\);focus\(\);/);
+  assert.match(ui('../main.js'),/catch \{ ui\.toast\('연결되면 열 수 있어요'\); return; \}/);
   assert.ok(FESTIVAL_NOTICE.priority>ZONE_NOTICE.priority,'the festival outranks the band it comes with');
   // Every word of the wheel (the HUD's and the barn sign's canvas) is in the HUD font's subset.
   const full=woff2Chars('../public/jua.woff2'),hud=woff2Chars('../src/ui/jua-hud.woff2');

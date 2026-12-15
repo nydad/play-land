@@ -489,8 +489,11 @@ export function makeScreens(overlay, game, api) {
       const board=()=>{
         const go=()=>menu({action:'adminBoard'});
         if(!endlessSave()) {go();return;}
+        // As confirmRestart: the tap that opened this must not take the slot too (doubleTap), and the safe answer comes first, where focus() lands.
+        const opened=performance.now();
         open('adminBoard','지금 판을 덮어요 · 괜찮아요?');
-        panel.append(button('열어 보기',go,'ag-danger-btn'));back(preferences);focus();
+        panel.append(el('p','','웨이브 '+endlessSave().wave+' 저장 기록이 사라져요.'),goButton('돌아가기',preferences),
+          button('열어 보기',()=>{if(performance.now()-opened>=doubleTap) go();},'ag-danger-btn'));focus();
       };
       box.append(button('끝없는 숲 130웨이브 판 열어 보기',board,'ag-admin-btn ag-admin-board'));
       return box;

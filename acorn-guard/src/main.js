@@ -225,7 +225,8 @@ function boot() {
       if (request !== startRequest) return;
     }
     let board;
-    try { board = (await import('./game/admin-boards/endless-k130.json')).default; } catch { return; }
+    // The board is its own chunk: offline, before it was ever fetched, it cannot load, and the admin is told so.
+    try { board = (await import('./game/admin-boards/endless-k130.json')).default; } catch { ui.toast('연결되면 열 수 있어요'); return; }
     if (request !== startRequest) return;
     const save = structuredClone(board);
     save.run = { ...save.run, admin: true };

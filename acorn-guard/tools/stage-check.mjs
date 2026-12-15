@@ -92,21 +92,10 @@ function sample({stage,seed,profile,save,keepNext}) {
   return {stage,seed,profile,cleared,nextOpening,openingIncome,closedIncome,barn,killsMin:killsEq/minutes,bodiesMin:stats.kills/minutes,peak,minutes,crest,packetWindows,quietWindows:meter.gaps,inputHash,army,firstSpin,jackpots,bites,wave};
 }
 
-if (!isMainThread && workerData?.stage) serveJobs(sample);
-else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
-  const opts=Object.fromEntries(process.argv.slice(2).map(a=>a.replace(/^--/,'').split('=')));
-  const usage='node tools/stage-check.mjs --snap [--chapters=1-20 | --until=20] [--profiles=normal,good,lazy,carry] [--from=1] [--seeds=2] [--json=file] [--record]';
-  if ('help' in opts) { console.log(usage); process.exit(0); }
-  const firstSeed=Number(opts.from??1);
-  const range=parseRange(opts.chapters ?? '1-'+(opts.until??STORY_STAGES),STORY_STAGES);
-  const profiles=(opts.profiles ?? 'normal,good,lazy,carry').split(',');
-  if (!range || profiles.some(p=>!['normal','good','lazy','carry'].includes(p))
-      || !Number.isSafeInteger(firstSeed) || firstSeed<1 || Number(opts.seeds ?? 2)!==2) throw Error(usage);
-  const {from,end}=range, seeds=[firstSeed,firstSeed+1];
-  if ('record' in opts) {
-    const errors=checkWaves();
-    if (errors.length) throw Error(errors.join('\n'));
-  }
+// The --snap samples of stages from-end for each profile and seed (rows in job order, carry rows last): the stage-2 and 3 carry samples
+// start from the lazy sample's own clear of the stage before, which runs too when its profile is not listed. tools/freeze-check.mjs plays
+// the same samples through here and compares them with the snapshot file.
+export async function snapRows({from,end,profiles,seeds}) {
   const jobs=seeds.flatMap(seed=>TARGETS.flatMap((_,i)=>i+1>=from && i+1<=end ?
     profiles.filter(p=>p!=='carry').map(profile=>({stage:i+1,seed,profile})) : []));
   const carryStages=profiles.includes('carry') ? [2,3].filter(n=>from<=n && n<=end) : [];
@@ -134,6 +123,44 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href=
     rows.push(carry);
   }
   for (const row of rows) delete row.nextOpening;
+  return rows;
+}
+
+// The rows as --record writes them to tools/stage-snapshots.json: one per stage and seed with the normal sample's fields, the other
+// profiles' under their names.
+export function snapshotOf(rows) {
+  const measurements=rows.filter(r=>r.profile==='normal').map(r=>({
+    stage:r.stage,seed:r.seed,inputHash:r.inputHash,cleared:r.cleared,openingIncome:r.openingIncome,closedIncome:r.closedIncome,
+    barn:r.barn,killsMin:r.killsMin,bites:roundBites(r.bites),
+    peak:r.peak,minutes:r.minutes,army:r.army,packetWindows:r.packetWindows,quietWindows:r.quietWindows,
+  }));
+  for (const r of rows.filter(r=>r.profile!=='normal')) {
+    const sample=measurements.find(row=>row.stage===r.stage && row.seed===r.seed);
+    if (!sample) continue;
+    sample[r.profile]={cleared:r.cleared,barn:r.barn,peak:r.peak,jackpots:r.jackpots,
+      killsMin:r.killsMin,minutes:r.minutes,openingIncome:r.openingIncome,closedIncome:r.closedIncome,inputHash:r.inputHash,
+      ...(r.profile==='good' && {bites:roundBites(r.bites)}),
+      ...(r.nextInputHash && {nextInputHash:r.nextInputHash})};
+  }
+  return measurements;
+}
+
+if (!isMainThread && workerData?.stage) serveJobs(sample);
+else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
+  const opts=Object.fromEntries(process.argv.slice(2).map(a=>a.replace(/^--/,'').split('=')));
+  const usage='node tools/stage-check.mjs --snap [--chapters=1-20 | --until=20] [--profiles=normal,good,lazy,carry] [--from=1] [--seeds=2] [--json=file] [--record]';
+  if ('help' in opts) { console.log(usage); process.exit(0); }
+  const firstSeed=Number(opts.from??1);
+  const range=parseRange(opts.chapters ?? '1-'+(opts.until??STORY_STAGES),STORY_STAGES);
+  const profiles=(opts.profiles ?? 'normal,good,lazy,carry').split(',');
+  if (!range || profiles.some(p=>!['normal','good','lazy','carry'].includes(p))
+      || !Number.isSafeInteger(firstSeed) || firstSeed<1 || Number(opts.seeds ?? 2)!==2) throw Error(usage);
+  const {from,end}=range, seeds=[firstSeed,firstSeed+1];
+  if ('record' in opts) {
+    const errors=checkWaves();
+    if (errors.length) throw Error(errors.join('\n'));
+  }
+  const rows=await snapRows({from,end,profiles,seeds});
   for (const row of rows.filter(r=>r.cleared && ['normal','good'].includes(r.profile) && r.stage<end)) {
     const next=rows.find(r=>r.stage===row.stage+1 && r.profile===row.profile && r.seed===row.seed);
     if (next && row.closedIncome<next.openingIncome) {
@@ -210,18 +237,7 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href=
   if ('record' in opts) {
     if (firstSeed!==1 || from!==1 || end!==STORY_STAGES || !['normal','good','lazy','carry'].every(p=>profiles.includes(p)))
       throw Error('--record needs all stages, profiles and seeds 1 and 2');
-    const measurements=rows.filter(r=>r.profile==='normal').map(r=>({
-      stage:r.stage,seed:r.seed,inputHash:r.inputHash,cleared:r.cleared,openingIncome:r.openingIncome,closedIncome:r.closedIncome,
-      barn:r.barn,killsMin:r.killsMin,bites:roundBites(r.bites),
-      peak:r.peak,minutes:r.minutes,army:r.army,packetWindows:r.packetWindows,quietWindows:r.quietWindows,
-    }));
-    for (const r of rows.filter(r=>r.profile!=='normal')) {
-      const sample=measurements.find(row=>row.stage===r.stage && row.seed===r.seed);
-      sample[r.profile]={cleared:r.cleared,barn:r.barn,peak:r.peak,jackpots:r.jackpots,
-        killsMin:r.killsMin,minutes:r.minutes,openingIncome:r.openingIncome,closedIncome:r.closedIncome,inputHash:r.inputHash,
-        ...(r.profile==='good' && {bites:roundBites(r.bites)}),
-        ...(r.nextInputHash && {nextInputHash:r.nextInputHash})};
-    }
+    const measurements=snapshotOf(rows);
     if (process.exitCode) throw Error('Snapshot gates failed; recording cancelled');
     writeFileSync(new URL('./stage-snapshots.json',import.meta.url),JSON.stringify(measurements,null,2)+'\n');
   }

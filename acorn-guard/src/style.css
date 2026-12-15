@@ -1577,9 +1577,12 @@ html, body {
 .ag-omens[hidden] {display:none;}
 /* (`#ui button` sets the paper colour and a button's padding with an id's weight, so these rules name #ui as well.) */
 #ui .ag-twist {background:linear-gradient(#fff1d4,#f6d6a0);}
-/* 3.7.0 겨울숲: the next omen's chip (ui/index.js showOmenChip) is faint and dashed, with when it comes beside its name. */
-#ui .ag-omen-next {opacity:.72; border-style:dashed;}
-.ag-omen .ag-omen-in {margin-left:4px;}
+/* 3.7.0 겨울숲: the next omen's chip (ui/index.js showOmenChip) is faint and dashed, with when it comes under its name: on one line the chip
+   ('녹는 길 2웨이브 뒤', about 130 px) ran past the phone's 106 px streak column and off the screen's edge. */
+#ui .ag-omen-next {display:inline-grid; grid-template-columns:auto auto; align-items:center; justify-content:start; column-gap:3px;
+  opacity:.72; border-style:dashed;}
+.ag-omen-next .ag-art {grid-row:span 2;}
+.ag-omen .ag-omen-in {margin:0; font-size:10px; line-height:1.1;}
 /* A crate lying on the field: a bubble with its time, over the 3D light pillar; and the edge pin pulses gold. */
 .ag-alert.crate {border-radius:9px; padding:1px 7px; font-size:14px; color:#5a3206; background:linear-gradient(#fff2b0,#ffc952);
   animation:ag-crate-bob .7s ease-in-out infinite alternate;}

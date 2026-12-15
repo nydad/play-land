@@ -170,12 +170,15 @@ function buildEarmuff(p) {
 // up and out from it (broad faces turned half to the front, half to the side, leaning a little back: the fan reads above the shoulder at play
 // zoom from either), and a gold pin. On the arm's joint, so it rides the shoulder when the arm swings or goes up.
 function buildFeatherPad(p) {
-  oval(p,'#9a6340',0,0,0,.1,.048,.1,10,5);
+  // 3.7.0 review: K times the first cut, white feathers with blue tips, so the fan reads apart from the hero's cream and orange at play zoom. The
+  // geometry grows, not the joint: it rests at scale 1 (tests/hero-looks.test.mjs).
+  const K=1.5;
+  oval(p,'#9a6340',0,0,0,.1*K,.048*K,.1*K,10,5);
   for(const a of [-.2,.3,.8]) {
-    const dx=Math.sin(a), dy=Math.cos(a), at=(t,w,h,c)=>[.03+.29*t*dx,.03+.29*t*dy,-.02-.07*t*t,w,h,...(c ? [c] : [])];
-    sweep(p,'#f6efe0',[at(0,.02,.01),at(.35,.062,.013),at(.75,.054,.012,'#c9935a'),at(1,.01,.006,'#c9935a')],6,[dy,-dx,.9]);
+    const dx=Math.sin(a), dy=Math.cos(a), at=(t,w,h,c)=>[(.03+.29*t*dx)*K,(.03+.29*t*dy)*K,(-.02-.07*t*t)*K,w*K,h*K,...(c ? [c] : [])];
+    sweep(p,'#ffffff',[at(0,.02,.01),at(.35,.062,.013),at(.75,.054,.012,'#4f86c6'),at(1,.01,.006,'#4f86c6')],6,[dy,-dx,.9]);
   }
-  oval(p,P.gold,0,.045,.05,.026,.022,.026,5,3,MAT.metal);
+  oval(p,P.gold,0,.045*K,.05*K,.026*K,.022*K,.026*K,5,3,MAT.metal);
 }
 function buildHero(){
   const root=group(), body=joint(root,'body'), head=joint(body,'head',0,.91,.036);

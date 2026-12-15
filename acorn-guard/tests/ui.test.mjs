@@ -3889,7 +3889,7 @@ test('3.7.0 the feather\'s toast shows at the first gain, once a device: not at 
   const data=new Map();
   globalThis.localStorage={getItem:k=>data.get(k) ?? null,setItem:(k,v)=>{data.set(k,String(v));},removeItem:k=>{data.delete(k);}};
   t.after(()=>{ delete globalThis.localStorage; });
-  const toast=['깃털 어깨받이를 달았어요!','꿀 위로 낮게 나는 새가 떨어져요','evolve','evolve'];
+  const toast=['깃털 어깨받이를 달았어요!','꿀 위를 나는 동물이 잠깐 떨어져요','evolve','evolve'];
   assert.deepEqual(gearNotice('feather'),toast.slice(0,2));
   let page=load();
   for(const e of first) page(e);

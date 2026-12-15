@@ -26,5 +26,5 @@ export function stageGain({late,picks=[],names,hero}) {
 }
 // 3.7.0 the hero's gear (data/gear.js; the sim's gearGain event, once a run, and on a load past its wave): the joint the art shows it on
 // (art/hero.js) and its toast. gearNotice: [title, line], or null for an unknown id.
-export const GEAR_LOOKS=Object.freeze({feather:Object.freeze({joint:'featherPad',name:'깃털 어깨받이',toast:'깃털 어깨받이를 달았어요! · 꿀 위로 낮게 나는 새가 떨어져요'})});
+export const GEAR_LOOKS=Object.freeze({feather:Object.freeze({joint:'featherPad',name:'깃털 어깨받이',toast:'깃털 어깨받이를 달았어요! · 꿀 위를 나는 동물이 잠깐 떨어져요'})});
 export const gearNotice=id=>GEAR_LOOKS[id] ? GEAR_LOOKS[id].toast.split(' · ') : null;

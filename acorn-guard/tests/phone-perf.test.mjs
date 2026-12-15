@@ -415,3 +415,49 @@ test('3.5.0 the guests stay inside the phone budget: one body layer each, at mos
 import { ENEMIES } from '../src/data/enemies.js';
 import { TOWER_ORDER } from '../src/data/towers.js';
 const ENEMIES_SIZE = Object.fromEntries(Object.entries(ENEMIES).map(([id, row]) => [id, row.size]));
+
+// ---- 3.7.0 솔숲: the zones layer (view/zones.js) on a phone ----
+import { ZoneMarks, ZONE_LOOK } from '../src/view/zones.js';
+import { ZONE } from '../src/data/zones.js';
+import { ENDLESS_MAP } from '../src/data/endless-forest.js';
+import { resinSpots } from '../src/sim/zones.js';
+
+test('3.7.0 the zones layer stays within ZONE.marks cones on one layer, the puddles are ring marks, the word floats once a zone, nothing allocates per frame', () => {
+  const scene = new Scene(), material = new MeshStandardMaterial();
+  let marks = 0, words = 0, bursts = 0;
+  const fx = { mark() { marks++; }, burst() { bursts++; } };
+  const terrain = { map: ENDLESS_MAP, routes: routesOf(ENDLESS_MAP), height: () => 0, source: { forestK: 25 } };
+  const numbers = { add(id, value, x, y, z, style) { assert.equal(style, 'resin'); words++; return true; } };
+  const zones = new ZoneMarks(scene, { geometry: () => new BoxGeometry() }, fx, terrain, numbers, material);
+  const layers = scene.children.length;
+  const s = { mode: 'endless', run: { seed: 4 }, phase: 'build' }, spots = resinSpots(4, 25).spots.length;
+  for (let frame = 0; frame < 120; frame++) {
+    if (frame === 60) s.phase = 'wave';
+    marks = 0;
+    zones.update(s, 1 / 60);
+    assert.equal(marks, 2 * spots, 'two ring marks a puddle');
+    assert.ok(zones.cones.mesh.count <= ZONE.marks && zones.cones.mesh.count === 2 * spots);
+  }
+  assert.equal(zones.cones.capacity, ZONE.marks, 'the cone layer never grows');
+  assert.equal(scene.children.length, layers, 'no layer added after the first');
+  assert.equal(words, spots, '송진 once over each spot, at the first wave frame');
+  // Out of the zone (wave 49) and in the story: nothing drawn, the cone layer hidden.
+  terrain.source.forestK = 49;
+  marks = 0; zones.update(s, 1 / 60);
+  assert.equal(marks, 0); assert.equal(zones.cones.mesh.count, 0); assert.equal(zones.cones.mesh.visible, false);
+  // The eagle's wind: marks down its stretch for the warning, a few leaves at the gust, gone after the fade; at most ZONE_LOOK.wind.cues at once.
+  for (let i = 0; i < 6; i++) zones.cue({ kind: 'wind', path: 'N', d0: 10 + i, d1: 20 + i, t: 1 });
+  assert.equal(zones.wind.filter(w => w.live).length, ZONE_LOOK.wind.cues);
+  let worst = 0;
+  for (let frame = 0; frame < 120; frame++) { marks = 0; zones.update(s, 1 / 60); worst = Math.max(worst, marks); }
+  assert.ok(worst > 0 && worst <= ZONE_LOOK.wind.cues * (Math.ceil(10 / ZONE_LOOK.wind.step) + 1), 'wind marks are capped: ' + worst);
+  assert.equal(bursts, ZONE_LOOK.wind.cues * ZONE_LOOK.wind.leaves);
+  assert.equal(zones.wind.filter(w => w.live).length, 0);
+  // The per-frame methods allocate nothing.
+  const view = readFileSync(new URL('../src/view/zones.js', import.meta.url), 'utf8');
+  for (const fn of ['update(', 'windMarks(', 'tableOf(']) {
+    const at = view.indexOf('\n  ' + fn), bodyText = view.slice(at, view.indexOf('\n  }\n', at));
+    assert.ok(at > 0 && !/\bnew \w|=>|\.map\(|\.filter\(|\.forEach\(|\[\.\.\.|of \[|\{ *\w+:/.test(bodyText), fn + ' allocates nothing per frame');
+  }
+  zones.dispose();
+});

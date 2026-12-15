@@ -33,7 +33,8 @@ import { Ambient } from './ambient.js';
 import { Mood } from './mood.js';
 import { RoadCues } from './roads.js';
 import { SNOW, SOIL, digPins } from './guest-looks.js';
-import { drawLogAim } from './log-aim.js';
+import { drawLogAim, logAimTag } from './log-aim.js';
+import { ZoneMarks } from './zones.js';
 import { ThrowHold, drawCheerAura, pongFor, throwRouting } from './hand-feel.js';
 import './level-up.css';
 
@@ -122,6 +123,8 @@ export function createView(canvas, options = {}) {
   enemies.fire = awaken;
   items.raised = village.raised;
   items.bodies = enemies;
+  // 3.7.0 솔숲: the zones layer (view/zones.js): the resin spots of the board on show and the 독수리 대장's wind telegraph.
+  const zones = new ZoneMarks(stage.scene, assets, fx, terrain, numbers, items.material);
 
   // 3.4.0: show `map`'s board (terrain builds it the first time: main.js holds the loading cover for that) and point every part at its routes.
   function useBoard(map) {
@@ -253,6 +256,7 @@ export function createView(canvas, options = {}) {
     fx.reset();
     enemies.reset();
     items.reset();
+    zones.reset();
     roads.reset();
     terrain.reset(s);
     village.reset(s);
@@ -584,6 +588,7 @@ export function createView(canvas, options = {}) {
         hornCall(s);
         break;
       case 'logEnd':logPlayback.end(e);break;
+      case 'bossCue': zones.cue(e); break;
       case 'logRoll': {
         // 3.6.0 손맛 한 방: the log is thrown (e.from: where the hero stood): it flies from his hands to its spot (items.logArc, trailing embers) while
         // everything it makes waits for it to land (hold, view/hand-feel.js; handle took it from the batch).
@@ -1304,6 +1309,8 @@ export function createView(canvas, options = {}) {
     digRings(s);
     // 3.6.0 where 불 통나무 would be set down while its gauge is full (view/log-aim.js; the sim drops the pick outside a wave or its countdown).
     if (s.phase === 'wave' || s.phase === 'countdown') drawLogAim(fx, s.hero, groundAt, clock, feel.motion, feel.flash);
+    // 3.7.0 솔숲: '송진!' over that ring as the aim moves onto resin (view/log-aim.js).
+    logAimTag(numbers, s.phase === 'wave' || s.phase === 'countdown' ? s.hero : null, groundAt);
     for (let i = ambushes.length - 1; i >= 0; i--) {
       const a = ambushes[i], route = routes.get(a.pathId);
       a.left -= dt;
@@ -1331,6 +1338,7 @@ export function createView(canvas, options = {}) {
     const logs=logPlayback.frame(s.logs,dt>0?realDt:0,
       log=>sampleRoute(routes.get(log.pathId),log.d,log),
       log=>fx.logBreak(log,terrain.height(log.x,log.z)),e=>event(e,s,-1));
+    zones.update(s, dt);
     items.update(s, dt, clock, enemies.frustum, logs);
     if (fx.finale) terrain.festival(fx.festivalAge);
     fx.update(s.phase === 'lost' ? realDt : dt, s, camera.point);
@@ -1429,6 +1437,7 @@ export function createView(canvas, options = {}) {
       numbers.dispose();
       village.clear();
       items.dispose();
+      zones.dispose();
       roads.dispose();
       enemies.dispose();
       ambient.dispose();

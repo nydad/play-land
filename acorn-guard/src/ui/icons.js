@@ -54,6 +54,12 @@ const symbols = {
   mouse: face('#aca0bc',roundEars('#b5a5bb')), weasel: face('#dbac7a',pointed('#bd925f')),
   raccoon: face('#a9a8a8',pointed('#858892'),path('M6 19q7-4 14 2 6-6 14-2l-3 7q-6 3-11-2-6 5-11 2z','#626275')),
   mole,crow,beetle,butterfly,
+  // 3.7.0 솔숲: the swallow (a navy bird with a forked tail, a red throat and a white breast) and 독수리 대장 (a brown head with a golden nape, a
+  // hooked yellow beak, under the crown).
+  swallow: path('M3 31 13 22l-3-8 9 3q6-6 13-2l5 2-6 2q2 8-6 12l-9 1-3 6-2-5z','#2f3a66')+oval(21,25,5.5,4,cream,'none')+oval(27,17.5,3,2.4,'#d9533f','none')+
+    dot(29,14,1.7,ink)+path('m33 15 5 1-5 2z',ink),
+  eagle: path('M7 32q-2-14 9-20 9-4 16 3 4 6 1 13l-6 6z','#7a5232')+path('M14 14q6-5 14-2l-2 5q-6-2-11 1z','#e3b64e','none')+dot(25,20,3.2,cream)+dot(26,20,1.6,ink)+
+    path('M30 21q7 0 7 6-1 4-4 3l-1-3-4-1z','#f2c230')+crown,
   glider: path('M2 11l9 5h18l9-5-4 15 2 8-16-5-16 5 2-8z','#eab98a')+
     oval(14,11,3.5,5,wood)+oval(26,11,3.5,5,wood)+oval(20,20,10,9,'#b57856')+eyes(19,5)+muzzle,
   // 3.3.0 손님: the hare (two tall ears, pale belly, a white cotton tail beside it), the skunk (a dark face with the white stripe between the eyes) and

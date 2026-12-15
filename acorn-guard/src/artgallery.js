@@ -7,8 +7,8 @@ import * as art from './art/index.js';
 
 const sections={hero:'수비대장',enemies:'숲 친구',bosses:'우두머리',towers:'초소',barn:'곳간과 보급',props:'마을 풍경',projectiles:'탄과 도토리'};
 // 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the guests, the beetle's snowball and the frog's throat sac (art/enemies.js).
-const enemies={mouse:'들쥐',weasel:'족제비',ant:'개미',soldierAnt:'전투개미',snail:'달팽이',snail_cracked:'깨진 달팽이',raccoon:'너구리',mole:'두더지',mound:'흙더미',crow:'까마귀',caterpillar:'애벌레',butterfly:'나비',glider:'날다람쥐',glider_spread:'활공하는 날다람쥐',beetle:'장수풍뎅이',hedgehog:'고슴도치',hedgehog_ball:'구른 고슴도치',ladybug:'무당벌레',toad:'황금 두꺼비',hare:'산토끼',skunk:'스컹크',bat:'박쥐',bat_down:'박쥐 (날개 내림)',dungBeetle:'쇠똥구리',snowball:'쇠똥구리 눈덩이',worm:'지렁이',waterDeer:'고라니',badger:'오소리',treeFrog:'청개구리',frogSac:'청개구리 울음주머니'};
-const bosses={boar:'멧돼지 대장',moleking:'두더지 왕',crowking:'까마귀 왕',kingbeetle:'대왕 풍뎅이',bear:'대왕 곰',antking:'개미왕',frostfox:'서리 여우',owl:'수리부엉이',hedgeking:'고슴도치 대왕'};
+const enemies={mouse:'들쥐',weasel:'족제비',ant:'개미',soldierAnt:'전투개미',snail:'달팽이',snail_cracked:'깨진 달팽이',raccoon:'너구리',mole:'두더지',mound:'흙더미',crow:'까마귀',caterpillar:'애벌레',butterfly:'나비',glider:'날다람쥐',glider_spread:'활공하는 날다람쥐',beetle:'장수풍뎅이',hedgehog:'고슴도치',hedgehog_ball:'구른 고슴도치',ladybug:'무당벌레',toad:'황금 두꺼비',hare:'산토끼',skunk:'스컹크',bat:'박쥐',bat_down:'박쥐 (날개 내림)',dungBeetle:'쇠똥구리',snowball:'쇠똥구리 눈덩이',worm:'지렁이',waterDeer:'고라니',badger:'오소리',treeFrog:'청개구리',frogSac:'청개구리 울음주머니',swallow:'제비'};
+const bosses={boar:'멧돼지 대장',moleking:'두더지 왕',crowking:'까마귀 왕',kingbeetle:'대왕 풍뎅이',bear:'대왕 곰',antking:'개미왕',frostfox:'서리 여우',owl:'수리부엉이',hedgeking:'고슴도치 대왕',eagle:'독수리 대장'};
 const towers={sling:['솔방울 새총','저격 망루','연발 새총'],cannon:['밤송이 대포','박격포','가시 폭탄'],fountain:['옹달샘 분수','얼음 샘','물대포'],hive:['꿀벌집','여왕벌','말벌'],shroom:['번개 버섯','천둥 버섯','감전 버섯'],mirror:['햇살 거울','돋보기','프리즘'],trap:['낙엽 덫','뒤집기 덫','줄줄이 덫'],dandelion:['민들레 홀씨포','솜털 폭죽','홀씨 그물'],scarecrow:['짚 허수아비','큰 허수아비','풍경 허수아비']};
 const props={mapleOrange:'주황 단풍',mapleRed:'빨강 단풍',mapleYellow:'노랑 단풍',pine:'소나무',bush:'덤불',rock:'바위',mushroom:'작은 버섯',bigMushroom:'키 큰 버섯',leafPile:'낙엽 더미',fence:'나무 울타리',hut:'다람쥐 오두막',windmill:'풍차',flowers:'들꽃',lantern:'축제 등불',bunting:'축제 깃발',stump:'그루터기',log:'통나무',burrow:'뿌리 굴 (1단계)',grownBurrow:'쌍굴 (2단계)',grownBurrow3:'뼈 굴 (3단계)',burrowSkull:'굴 해골 (3단계)',grownBurrow4:'가시 뿌리 굴 (4단계)',burrowFlagN:'굴 깃발 북 (4단계)',burrowFlagE:'굴 깃발 동',burrowFlagW:'굴 깃발 서',burrowFlagS:'굴 깃발 남',grownBurrow5:'뿔 토템 굴 (5단계)',burrowTotem:'뿔 토템 (5단계)',barricade:'숲 울타리',stage:'축제 무대',cloudPuff:'구름'};
 const items={pinecone:'솔방울',boomerang:'도토리 부메랑',boomerang2:'도토리 부메랑 (Lv15)',boomerang3:'도토리 부메랑 (Lv25)',rapid:'연발 솔방울',sniper:'도토리 화살',chestnut:'밤송이',mortar:'큰 밤송이',spike:'밤 가시',jet:'물방울',bee:'꿀벌',hornet:'말벌',trap:'낙엽 덫',trapFlip:'뒤집기 덫',trapCarpet:'줄줄이 덫',leafBundle:'낙엽 뭉치',ultCone:'폭격 솔방울',acornCoin:'도토리',goldCoin:'황금 도토리',puff:'홀씨',fluff:'솜털 홀씨',seednet:'끈끈 홀씨',straw:'지푸라기'};
@@ -87,13 +87,16 @@ function pageFor(id) {
     add(art.makeHero(),'피버 꼬리',1,{heroStage:4,fever:true},-1.1);
     add(art.makeHero(),'털망토 뒤',1,{heroStage:5,speed:5.8},2.7,(state,t)=>{state.throwT=t%1.5;});
     add(art.makeHero(),'후광 뒤',1,{heroStage:6},2.7);
+    // 3.7.0 솔숲: the 깃털 어깨받이 of the endless forest from wave 49, from the front and from the hero's left.
+    add(art.makeHero(),'깃털 어깨받이',1,{heroStage:2,feather:true},-.56);
+    add(art.makeHero(),'깃털 어깨받이 옆',1,{heroStage:2,feather:true},-1.9);
     // Evolution moment: every three seconds the next look pops on, both arms go up and the hero hops.
     add(art.makeHero(),'진화 순간',1,{heroStage:1},.34,(state,t)=>{state.heroStage=1+Math.floor(t/3)%6;});
   } else if(section==='enemies'){
     Object.assign(page,{cols:6,dx:1.58,dz:2.59,pitch:.46});
     for(const [k,name] of Object.entries(enemies)) {
       const sideView=k.startsWith('snail')||k==='beetle'||k==='weasel'||k==='ant'||k==='soldierAnt'||k==='worm';
-      add(mesh(art.makeEnemyGeometry(k).geometry,['toad','beetle','dungBeetle'].includes(k)?gloss:clay),name,k==='crow'||k==='bat'||k==='bat_down'?.66:k==='ant'?1.28:k==='soldierAnt'?1.05:k==='dungBeetle'||k==='treeFrog'?.94:k==='snowball'?.7:k==='frogSac'?.5:1,{},sideView?-.88:-.38);
+      add(mesh(art.makeEnemyGeometry(k).geometry,['toad','beetle','dungBeetle'].includes(k)?gloss:clay),name,k==='crow'||k==='bat'||k==='bat_down'||k==='swallow'?.66:k==='ant'?1.28:k==='soldierAnt'?1.05:k==='dungBeetle'||k==='treeFrog'?.94:k==='snowball'?.7:k==='frogSac'?.5:1,{},sideView?-.88:-.38);
     }
     add(mesh(art.makeCrownGeometry(),gloss),'정예 왕관',1.83);
     add(mesh(art.makePlateGeometry(),gloss),'갑옷 투구와 어깨받이',1.7);
@@ -101,7 +104,7 @@ function pageFor(id) {
     Object.assign(page,{cols:3,dx:4.05,dz:5.78,pitch:.38});
     for(const [k,name] of Object.entries(bosses)){
       const rig=art.makeBoss(k);
-      add(rig,name,k==='crowking'?.85:1,{speed:.8},k==='kingbeetle'?-.64:-.43,(state,t)=>{
+      add(rig,name,k==='crowking'||k==='eagle'?.85:1,{speed:.8},k==='kingbeetle'?-.64:-.43,(state,t)=>{
         const phase=t%12;
         if(k==='kingbeetle'){
           state.flying=false;
@@ -115,6 +118,8 @@ function pageFor(id) {
         else if(k==='frostfox')state.ability=phase>3&&phase<4.2?'crouch':phase>=7&&phase<8.2?'freeze':'';
         else if(k==='owl'){state.flying=true;state.ability=phase>3&&phase<5?'dark':phase>=7&&phase<10?'hunt':'';}
         else if(k==='hedgeking')state.ability=phase>3&&phase<6?'curl':phase>=7&&phase<8?'thorns':'';
+        // 3.7.0 솔숲: the eagle flies and fans its wings wide for the wind.
+        else if(k==='eagle'){state.flying=true;state.ability=phase>4&&phase<6?'wind':'';}
         else state.ability=phase>6&&phase<7.5?'swoop':'';
       });
     }

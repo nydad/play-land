@@ -76,6 +76,8 @@ export const DEATH_FAMILY = Object.freeze({
   // 추가해줘"): the 쇠똥구리 breaks into shell bits, the others into a puff in their own colours.
   hare: 'leaf', skunk: 'leaf', bat: 'feather',
   dungBeetle: 'shell', worm: 'leaf', waterDeer: 'leaf', badger: 'leaf', treeFrog: 'leaf',
+  // 3.7.0 솔숲: the 제비 and the 독수리 대장 break into feathers in their own colours.
+  swallow: 'feather', eagle: 'feather',
 });
 // The species-specific shell and feather colours (the shell of a ladybug is red, a beetle's brown): [palette] replaces the family's.
 export const DEATH_TINTS = Object.freeze({
@@ -94,6 +96,8 @@ export const DEATH_TINTS = Object.freeze({
   waterDeer: [0x9c8670, 0xe8dcc8, 0x6e5c4a, 0xf4f7fb],
   badger: [0x8f8b84, 0x2b2826, 0xf5f2ea, 0x7a5236],
   treeFrog: [0x86d84a, 0xe8f8c8, 0x74c43c, 0xb8f07a],
+  swallow: [0x1f2a57, 0x283467, 0xf3eee4, 0xc8462f],
+  eagle: [0x5e3f28, 0x8a6240, 0xf1ece2, 0xf2c443],
 });
 const made = new Map();
 export function deathOf(type) {

@@ -147,6 +147,9 @@ export const NUMBER_STYLE = {
   // 3.6.0 손맛 한 방: '퐁!' over an animal the hero's own hand felled (the throw, the log, its fire), and the gold one over a leader's fall.
   pong: ['#ffffff', 30],
   pongBig: ['#ffd34b', 42],
+  // 3.7.0 솔숲: '송진' over a resin spot once a zone (view/zones.js) and '송진!' over the log's aim on one (view/log-aim.js), in pine amber.
+  resin: ['#ffbe4d', 28],
+  resinAim: ['#ffd06a', 30],
 };
 const unit = (v) => Math.max(0, Math.min(1, Number(v)));
 export class Feel {

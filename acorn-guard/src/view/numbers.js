@@ -114,8 +114,8 @@ export class Numbers {
       boss = false, weight = maxHp > 0 ? Math.min(1, value / maxHp) : 0, syn = null) {
     const label = style === 'upgrade' || style === 'starUp';
     // 3.5.0 a worm's 둘로! is a word, not an amount: it never merges into the damage of the hits around it.
-    // 3.6.0 '퐁!' is a word too.
-    const pong = style === 'pong' || style === 'pongBig';
+    // 3.6.0 '퐁!' is a word too, and 3.7.0 솔숲's '송진' and '송진!'.
+    const pong = style === 'pong' || style === 'pongBig' || style === 'resin' || style === 'resinAim';
     const damage = !label && style !== 'multi' && style !== 'gold' && style !== 'split' && !pong;
     // 3.2.5 a resisted hit (⊘) is the least worth reading: it never displaces another number, crit or not (a boss's keeps its place).
     // 3.5.0 review: a snowball's ❄ number (the ball took the hit) was the first dropped under the budget and merged into the body's numbers of the
@@ -123,7 +123,7 @@ export class Numbers {
     const ball = style === 'ball';
     // 3.6.0 a leader's gold '퐁!' ranks with the bites and purchases; the white one with the crits.
     const priority = label || style === 'multi' || style === 'gold' || style === 'bite' || style === 'pongBig' ? 3
-      : resist && !boss ? 0 : boss || style === 'crit' || style === 'burn' || style === 'split' || style === 'pong' || isSynergy(style) ? 2 : blast || ball ? 1 : 0;
+      : resist && !boss ? 0 : boss || style === 'crit' || style === 'burn' || style === 'split' || pong || isSynergy(style) ? 2 : blast || ball ? 1 : 0;
     const end = priority ? this.limit : this.limit - 6;
     let chosen = null, oldest = null;
     for (let i = 0; i < end; i++) {
@@ -182,7 +182,7 @@ export class Numbers {
     const shown = n.style === 'bite' ? Math.max(0.1, Math.round(n.value * 10) / 10) : amount;
     const [color, base] = upgrade ? (amount===5 ? ['#d6ccff',38] : ['#fff2a0',31]) :
       starUp ? (amount===5 ? ['#d6ccff',40] : ['#c4bcff',34]) : NUMBER_STYLE[n.style];
-    const word = n.style === 'pong' || n.style === 'pongBig';
+    const word = n.style === 'pong' || n.style === 'pongBig' || n.style === 'resin' || n.style === 'resinAim';
     const size = upgrade || starUp || word || n.style === 'multi' ? base : Math.round(base * (0.83 + Math.min(0.70, 0.49 * Math.sqrt(n.weight))));
     if (n.size === size && n.shown === shown && n.lastStyle === n.style && n.lastResist === n.resist && n.lastSyn === n.syn &&
         n.lastBlocked === n.blocked && n.version === this.atlas.version) return;
@@ -196,7 +196,7 @@ export class Numbers {
     if (n.style === 'multi') text = '×' + shown + '!';
     if (n.style === 'bite') text = '곳간 −' + shown;
     if (n.style === 'split') text = '둘로!';
-    if (word) text = '퐁!';
+    if (word) text = n.style === 'resin' ? '송진' : n.style === 'resinAim' ? '송진!' : '퐁!';
     if (upgrade) text = 'Lv ' + shown + '!';
     if (starUp) text = '★' + shown + '!';
     // Hordes repeat amounts across many pool slots: the glyph layout of a text is shared (and cached) by the atlas.

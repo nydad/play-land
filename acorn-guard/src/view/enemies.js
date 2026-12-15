@@ -138,6 +138,15 @@ function mergeLane(e, ends) {
   const k = (e.d - (ends.get(e.pathId) ?? Infinity)) / MERGE_EASE;
   return k > 0 ? Math.min(1, k) * ((e.id * 0.7548776662 % 1) - 0.5) * 0.9 : 0;
 }
+// 3.7.0 제비: how far 0..1 a swallow is through the warning before its dip (1 in the dip itself), by the sim's own phase (sim/enemies.js
+// moveEnemies), and its height 0..1 between the road (GROUNDED.y) and flight while it dips (-1 at flight height: drawn as a flyer).
+const DIP = ENEMIES.swallow.ability.dip;
+function dipWarnOf(e) {
+  if (e.dipped === true) return 1;
+  const u = (e.spawnT + (e.id * 0.37) % DIP.every) % DIP.every;
+  return Math.max(0, Math.min(1, (u - (DIP.every - DIP.time - DIP.warn)) / DIP.warn));
+}
+const dipLift = e => e.y < FLIGHT.height - 0.01 ? Math.max(0, Math.min(1, (e.y - GROUNDED.y) / (FLIGHT.height - GROUNDED.y))) : -1;
 function flyingHeight(y, id, t) {
   return Math.max(2.2, y) + 0.105 * Math.sin(t * 6 + id);
 }
@@ -640,6 +649,11 @@ export class Enemies {
       const x = e.x + offset * e.hitX / norm + lateral*Math.cos(e.yaw) + (along + push)*Math.sin(e.yaw);
       const z = e.z + offset * e.hitZ / norm - lateral*Math.sin(e.yaw) + (along + push)*Math.cos(e.yaw);
       this.fx.mark(x, ground + 0.037, z, e.size * size * 1.2, 0x33213c, e.flying ? 0.31 : 0.53, 0);
+      // 3.7.0 제비: the shadow darkens and grows through the warning, so a player sees where the bird will skim the road.
+      if (e.dipWarn === true || e.dipped === true) {
+        const w = dipWarnOf(e);
+        this.fx.mark(x, ground + 0.04, z, e.size * size * (0.6 + 0.8 * w), 0x140d1c, 0.3 + 0.4 * w, 0);
+      }
       if (boss) {
         this.shellPhase = 0;
         this.sprinting = false;
@@ -652,7 +666,8 @@ export class Enemies {
       }
       const phase = ant ? e.d*(6.5+.6*Math.sin(e.id))+e.id*2.39996 : e.d*5.9+e.id*1.73,
         walk = Math.sin(phase),
-        fly = e.flying;
+        // 3.7.0 제비: a dipping swallow is a ground body to the sim but still beats its wings.
+        fly = e.flying || e.dipped === true;
       const hare = e.type === 'hare', skunk = e.type === 'skunk', bat = e.type === 'bat';
       // 3.5.0: the worm crawls and the deer and the frog bound in their own gaits (below): no walking hop.
       const hop = e.type === 'toad' ? 0.38 : ant ? 0.19 : e.type === 'worm' || e.type === 'waterDeer' || e.type === 'treeFrog' ? 0 : 0.067;
@@ -661,7 +676,8 @@ export class Enemies {
       // Honey drags the feet: a lower hop and a slight squat (§20.16).
       const gliding = fly && e.type === 'glider';
       // 3.4.0 홀씨 그물: a glued bird is drawn between the road (GROUNDED.y, the sim's) and its flight height by the sim's eased e.y.
-      const lift = groundedLift(e);
+      // 3.7.0 제비: a dipping swallow by the same eased e.y (not glued: it keeps its wings spread).
+      const lift = e.type === 'swallow' && e.grounded !== true ? dipLift(e) : groundedLift(e);
       const base = lift >= 0 ? ground + GROUNDED.y + (flyingHeight(FLIGHT.height, e.id, t) - GROUNDED.y) * lift :
         gliding || hare ? ground + e.y : fly ? ground + Math.min(1,e.spawnT / .45) * flyingHeight(e.y, e.id, t) - (sticky ? 0.25 : 0) :
         // 3.6.0 a slick toad's leap is the sim's arc (e.y), without the walking hop.

@@ -37,8 +37,9 @@ export const matchup = (type, dtype) => MATCH.get(type)?.[dtype] ?? 1;
 const SPECIES_TAGS = new Map([...SPECIES].map(([type, tags]) => [type, new Set(tags)]));
 // Besides the archetypes: 'runner' is a fast animal that keeps its feet (the weasel, not the rolling hedgehog),
 // 'rolling' the hedgehog and 'healer' the ladybug (hunts may name them; the card chips keep the six archetypes).
+// 3.7.0 솔숲: a swallow in its dip (e.dipped) is a flyer for every hunt too, like a glued bird.
 export const huntable = (e, tags) => tags.some(tag =>
-  tag === 'flying' ? !!e.flying || !!e.grounded :
+  tag === 'flying' ? !!e.flying || !!e.grounded || e.dipped === true :
   tag === 'tank' ? !!e.elite || SPECIES_TAGS.get(e.type)?.has('tank') :
   tag === 'runner' ? SPECIES_TAGS.get(e.type)?.has('fast') && !ENEMIES[e.type].traits.includes('rolling') :
   tag === 'rolling' || tag === 'healer' ? ENEMIES[e.type]?.traits.includes(tag) :

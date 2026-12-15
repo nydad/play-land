@@ -5,6 +5,10 @@ import { isFinal } from '../data/late.js';
 import { snowing } from './weather.js';
 import { awakenTier } from '../data/abilities.js';
 import { wardOf } from './status-cues.js';
+import { gearAt } from '../data/gear.js';
+import { stateForestK } from './forest.js';
+// 3.7.0 솔숲: what gearAt reads ({ s, forestK }), one object for every frame.
+const GEAR_ASK = { s: null, forestK: null };
 
 const NEAR_RING = FOOTPRINT.nearRadius;
 
@@ -336,6 +340,9 @@ export class Village {
     p.winter = snowing(s);
     p.snowCap = isFinal(s.chapter);
     p.fever = s.fever.t > 0;
+    // 3.7.0 솔숲: the 깃털 어깨받이 from endless wave 49 (data/gear.js; the wave the board shows, as forest.js reads it).
+    if (s.mode === 'endless') { GEAR_ASK.s = s; GEAR_ASK.forestK = this.terrain.source?.forestK ?? stateForestK(s); }
+    p.feather = s.mode === 'endless' && gearAt(GEAR_ASK).feather === true;
     if (s.phase === 'victory') {
       p.t = this.fx.festivalAge;
       root.position.set(s.barn.x + 1.1, 0, s.barn.z + 7.6);

@@ -48,6 +48,8 @@ export const DISABLE_LOOK = {
   frostfox: { bury: look(0x9fe9ff, 'flake', '얼림', '하늘색', '곁에서 깨요', { accent: 'ice', dust: 0xdaf8ff, tint: 0xc6ecff, title: '초소가 얼어붙었어요!', verb: '얼어요' }) },
   owl: { dark: look(0x6f6cff, 'moon', '어둠', '남보라', '저절로 풀려요', { title: '부엉이가 어둠을 드리웠어요!', verb: '어두워져요' }) },
   hedgeking: { stun: look(0xff6fb5, 'thorn', '가시 기절', '분홍', '손길로 깨워요', { title: '가시가 박혔어요!', verb: '찔려 멈춰요' }) },
+  // 3.7.0 솔숲 독수리 대장: it stops no tower; the row is its own colour (leaderLook: its gust on the road, its bar's road marker), the wind's mint.
+  eagle: { stun: look(0x6fe3c4, 'feather', '바람', '민트', '홀씨 그물로 떨어뜨려요', { title: '독수리 대장이 바람을 일으켜요!', verb: '밀려요' }) },
 };
 // A boss with no row (a mod, an old save's unknown id, a state forced by hand) stops towers the way the boar always did.
 const FALLBACK = {

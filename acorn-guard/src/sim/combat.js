@@ -1,6 +1,6 @@
-import { BOOMERANG, DAMAGE, DIFFICULTY, DT, FIRE, HERO, HONEY, MATCHUP, STATUS, SYNERGY, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP, SKILL_CHAPTER } from '../data/constants.js';
+import { BOOMERANG, DAMAGE, DIFFICULTY, DT, FIRE, HERO, HONEY, MATCHUP, STATUS, SYNERGY, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP, SKILL_CHAPTER, GROUNDED } from '../data/constants.js';
 import { towerMemory } from './towers.js';
-import { addSlow, status, thresholds, waveHp, guardOf, darkened, splitWorm, leaderShare } from './enemies.js';
+import { addSlow, status, thresholds, waveHp, guardOf, darkened, splitWorm, leaderShare, holdWind } from './enemies.js';
 import { spray, muskRate } from './musk.js';
 import { guardMul, learn, tell, soak } from './guests.js';
 import { omenFx } from './omen.js';
@@ -12,6 +12,9 @@ import { matchupOf, huntable, preyMul } from './roles.js';
 import { abState, tickTimed, vitalShot, vitalLine, addEmber, addFire, spreadPoison, pierceLine, giantTrap, mineAgain, iceSheet, extraBeams, seedPuff, seedShower, bellCheer, hasteOf } from './awaken.js';
 import { ringStopped, chime } from './ward.js';
 import { markBonus } from './hunt.js';
+import { ZONE } from '../data/zones.js';
+import { GEAR, gearAt } from '../data/gear.js';
+import { resinAt, resinOn, resinHere } from './zones.js';
 
 export function charge(c,amount) {
   const h=c.s.hero;
@@ -100,7 +103,13 @@ export function poison(c,e,stacks,dps,max,shred,owner,melt=0,time=STATUS.poisonT
   if (cut>=0.5 && (cut>=1 ? pool.cut<1 : pool.cut<0.5)) c.events.push({type:'status',id:e.id,status:'shred',on:true,cut});
   pool.cut=cut;
 }
-const slowFor=(e,amount)=>e.boss?amount*STATUS.bossSlow:amount;
+// 3.7.0: also the resin's slow (enemies.moveEnemies).
+export const slowFor=(e,amount)=>e.boss?amount*STATUS.bossSlow:amount;
+// 3.4.0 홀씨 그물 (3.7.0: shared with the eagle's net and the feather pad): the bird drops to the road for `time` s, a ground body for every tower
+// meanwhile (enemies.moveEnemies counts it down and lifts it again), and cannot be dropped again for `immune` s once it is up.
+function groundFlyer(c,e,m,time,immune) {
+  m.grounded=Math.max(m.grounded,time); m.upImmune=immune; e.flying=false; e.grounded=true; status(c,e,'grounded',true);
+}
 // Seconds a new freeze/stun/flinch may still hold the animal: a stop starts with its first
 // application and ends no later than start + the longest single duration applied to it (D3).
 // m.stopT counts the stop's elapsed seconds in moveEnemies (not the tick counter, which saturates).
@@ -295,8 +304,12 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // 3.4.0 홀씨 그물 (owner: "초소 2종류 발굴해봐"): a seed puff glues a flyer's wings and it drops to the road for `ground` s, a ground body
   // for every tower meanwhile (enemies.moveEnemies counts it down and lifts it again). Never a leader; never the glider or the hare, which
   // take off and land by themselves (moveEnemies sets their `flying`); never again within GROUNDED.immune s of getting up.
-  if (p.ground && e.flying && !e.boss && e.type!=='glider' && e.type!=='hare' && !(m.groundImmune>0)) {
-    m.grounded=Math.max(m.grounded,p.ground); e.flying=false; e.grounded=true; status(c,e,'grounded',true);
+  // 3.7.0 솔숲 독수리 대장 (its row's `net`): the one leader a seed net brings down, for net.ground s, then net.immune s not; its next gust waits net.delay
+  // s more (enemies.holdWind, at most a period).
+  if (p.ground && e.flying && !(m.groundImmune>0)) {
+    const net=m.species.ability.net;
+    if (!e.boss && e.type!=='glider' && e.type!=='hare') groundFlyer(c,e,m,p.ground,GROUNDED.immune);
+    else if (net) { groundFlyer(c,e,m,net.ground,net.immune); holdWind(c,e,m,net.delay); }
   }
   // 끈끈 홀씨 (awakened seednet): a bird that is down takes `stick` more from every hit for as long as it stays down (the mark keeps the
   // higher of two marks, never their sum).
@@ -890,6 +903,9 @@ const throwable=(c,e)=>e.hp>0 && !e.flying && !e.airborne && !(e.hidden && !e.re
 // and the log rolls into it. `keep` (the aim shown last, h.logPreview) holds the aim still: while its body may still be thrown at within reach, is
 // a leader or no leader is in reach, and meets at most one body fewer than the best, the aim stays on that body (its spot worked out afresh), so it
 // does not flicker between near-equal files and a press throws where the HUD showed. { pathId, at, id, boss, count, x, z } or null.
+// 3.7.0 솔숲 송진 (sim/zones.js): with no leader in reach, the best file whose spot lies in resin wins when it meets at least ZONE.resin.aimShare of
+// the best file's count (the fire burns twice as long there), and the aim held stays in resin while it may. c.logAimTag is 'resin' when the spot
+// lies in resin (the spot then carries resin: true for the view's '송진!'), else null.
 export function logTarget(c,keep=null) {
   const h=c.s.hero, reach=logReach(c), throwR=LOGROLL.throwReach, width=logWide(c) ? LOGROLL.evolvedWidth : LOGROLL.width;
   const near=c.grid.near(h.x,h.z,throwR+reach+LOGROLL.lead+width,c.logNear??=[]);
@@ -922,25 +938,31 @@ export function logTarget(c,keep=null) {
     }
     return {id:e.id,pathId:e.pathId,route,at,left:route.length-e.d,count,boss,d2:dist2(e,h)};
   };
-  let best=null;
+  const resin=resinAt(c), wet=a=>!a.boss && resinOn(resin,a.pathId,a.at);
+  const more=(a,b)=>a.count>b.count || (a.count===b.count && (a.left<b.left || (a.left===b.left && a.id<b.id)));
+  let best=null, soaked=null;
+  c.logAimTag=null;
   for (const e of near) {
     if (!inReach(e)) continue;
     // A leader beats every file, so once one is chosen only another leader is weighed.
     if (best?.boss && !e.boss) continue;
     const a=aimAt(e);
-    const better=!best || (a.boss!==best.boss ? a.boss : a.boss ? a.d2<best.d2 || (a.d2===best.d2 && a.id<best.id) :
-      a.count>best.count || (a.count===best.count && (a.left<best.left || (a.left===best.left && a.id<best.id))));
+    const better=!best || (a.boss!==best.boss ? a.boss : a.boss ? a.d2<best.d2 || (a.d2===best.d2 && a.id<best.id) : more(a,best));
     if (better) best=a;
+    if (resin && wet(a) && (!soaked || more(a,soaked))) soaked=a;
   }
   if (!best) return null;
+  if (soaked && !best.boss && soaked.count>=ZONE.resin.aimShare*best.count) best=soaked;
   const held=keep && keep.id!==best.id ? c.enemyById.get(keep.id) : null;
   if (inReach(held) && (held.boss || !best.boss)) {
     const a=aimAt(held);
-    if (a.count>=best.count-1) best=a;
+    if (a.count>=best.count-1 && (best!==soaked || wet(a))) best=a;
   }
   const spot={d:best.at,x:0,z:0,yaw:0};
   position(spot,best.route,{segment:0});
-  return {pathId:best.pathId,at:best.at,id:best.id,boss:best.boss,count:best.count,x:spot.x,z:spot.z};
+  const tag=resin && wet(best) ? 'resin' : null;
+  c.logAimTag=tag;
+  return {pathId:best.pathId,at:best.at,id:best.id,boss:best.boss,count:best.count,x:spot.x,z:spot.z,...(tag && { resin:true })};
 }
 // In a sorted list: the index of the first value at or above v, and of the first value above v.
 function firstFrom(list,v) { let lo=0, hi=list.length; while (lo<hi) { const m=(lo+hi)>>1; if (list[m]<v) lo=m+1; else hi=m; } return lo; }
@@ -975,9 +997,11 @@ export function previewLog(c) {
 const fireRadius=c=>(c.s.hero.stage??0)>=FIRE.evolvedStage ? FIRE.evolvedRadius : FIRE.radius;
 const fireTime=c=>(c.s.hero.stage??0)>=FIRE.evolvedStage ? FIRE.evolvedTime : FIRE.time;
 function firePayload(c) { return payload(c,'hero','hero',null,0,'fire',false,'fire'); }
+// 3.7.0 솔숲 송진: a patch lit on resin (its centre in a spot, sim/zones.js) burns ZONE.resin.fireMul times as long; the landing's patch too (startUlt).
 function layFire(c,log,mem) {
   mem.laid=log.d;
-  addFire(c,log.x,log.z,mem.fire,fireRadius(c),fireTime(c),mem.dmg*FIRE.flat*FIRE.period);
+  const time=fireTime(c)*(resinHere(resinAt(c),log.x,log.z) ? ZONE.resin.fireMul : 1);
+  addFire(c,log.x,log.z,mem.fire,fireRadius(c),time,mem.dmg*FIRE.flat*FIRE.period);
 }
 // The log rolls with or against the animals' march; whoever it reaches is crushed once and thrown back, and it leaves fire on its way (3.6.0: the
 // burst came down where it landed, logBurst).
@@ -1061,12 +1085,21 @@ export function startHoney(c,cmd) {
   c.emit('honey',{x,z,r,hits:victims.length,boss,effective:boss || victims.length>=3});
 }
 // The puddle keeps slowing animals that walk in: while inside and HONEY.linger s after.
+// 3.7.0 깃털 어깨받이 (data/gear.js): while the hero wears it, a flyer (not a leader, nor the glider or the hare, which land by themselves) over
+// live honey drops to the road for GEAR.feather.ground s, then not for GEAR.feather.immune s. Its arrival is told once a run (gearGain: also on the
+// first tick after a load past its wave, since c is new then).
 export function honeyPools(c) {
+  const gear=gearAt(c);
+  if (gear.feather && !c.featherTold) { c.featherTold=true; c.emit('gearGain',{id:'feather'}); }
   const pools=c.s.pools;
   if (!pools?.length) return;
   let keep=0;
   for (const pool of pools) {
-    for (const e of c.grid.near(pool.x,pool.z,pool.r,c.area)) if (e.hp>0) addSlow(c.mob.get(e),honeySlow(e),HONEY.linger);
+    for (const e of c.grid.near(pool.x,pool.z,pool.r,c.area)) if (e.hp>0) {
+      const m=c.mob.get(e);
+      addSlow(m,honeySlow(e),HONEY.linger);
+      if (gear.feather && e.flying && !e.boss && e.type!=='glider' && e.type!=='hare' && !(m.groundImmune>0)) groundFlyer(c,e,m,GEAR.feather.ground,GEAR.feather.immune);
+    }
     pool.t=dec(pool.t,DT);
     if (pool.t) pools[keep++]=pool;
   }

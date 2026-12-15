@@ -39,14 +39,24 @@
 //     [base-3, base+12]; over all seeds the quick share of k49-120 within 42% ±5 and the crates within 1.1x the baseline's (over the waves both
 //     ran). It prints the table and exits 1 on a miss.
 //   --writeBaseline=<json>               write the summary as such a baseline (tools/endless-baseline-360.json, from 3.6.0 code with --src).
+//     Besides each seed's fall, quick share and crates it keeps the zone columns of the year (docs/SEQUEL.md §8, M1-build.md's tools): for k1-24 and every
+//     24-wave window from k25 (the zone the year math puts there: pine, flower, windmill, brook, winter, then the next year), the rebuilds, the
+//     crates and the damage share by family in the window and over every other wave the runs played. --baseline prints them beside the run's.
+//   --topUp=<key>                        with --from (the deep forest's k97 start): before the loaded wave, top the wallet up until spendFocus
+//     has completed its target shape, every key at <key>: the top --focusA towers at ★key, the next --focusB at ★(key - --offB), the rest at
+//     ★(key - --offR); 30 is the owner-like shape, four ★30, three ★20, the rest ★5. What the wallet held pays first; the row of the loaded
+//     wave says how much was added (`topUp`). A larger key is a larger top-up.
 // A load is not a pause: loading a wave-start checkpoint replays that wave from its retry countdown on a cleared field (checkpoint.js restore,
 // as the game does when a player comes back), so a run that saved and loaded at wave N differs from one that never did from N on. The
 // harness keeps no plan of its own across a load: the good bot is made again on the loaded sim (its random draws seeded from the run's seed,
 // its plan read from the board), the focus ranking is read again from the board, and the virtual barn starts again (arming after
 // three quiet waves from the loaded one). That is all the harness holds besides the checkpoint, so a load from the file and a load in the
 // writing run continue alike.
-// Every row also counts the crates dropped (`crates`) and the damage by tower family (`dmg`, from each tower's dmgDealt; `rest` is everything
-// else: the hero's log, fire, honey and acorn barrage, and what a tower sold during the wave dealt since the wave began).
+// Every row also counts the crates dropped (`crates`), the towers sold and built (`sells`, `builds`; `rebuilds`: builds on a plot whose tower
+// was sold in the same 24-wave window, the window of a zone from k25) and the damage by tower family (`dmg`, from each tower's dmgDealt) and by
+// the hero's own hits (from the sim's hit and dot events: `log` the thrown log's crush, `fire` its embers, `burst` the blast where it lands,
+// `throw` the acorn throw); `rest` is everything else (a hit with neither a standing tower nor the hero behind it, such as what a tower sold
+// during the wave dealt since the wave began).
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -63,6 +73,12 @@ const OKU=1e8;
 const fmt=n=>{ if (n===null || n===undefined || !Number.isFinite(n)) return '-'; const a=Math.abs(n);
   return a>=1e12 ? (n/1e12).toFixed(2)+'조' : a>=1e8 ? (n/1e8).toFixed(2)+'억' : a>=1e4 ? (n/1e4).toFixed(1)+'만' : String(Math.round(n)); };
 const seedList=s=>s.split(',').flatMap(part=>{ const [a,b]=part.split('-').map(Number); return b ? Array.from({length:b-a+1},(_,i)=>a+i) : [a]; });
+// 3.7.0 M0, the forest year (docs/SEQUEL.md F10): k1-24 is no zone; from k25 a zone every 24 waves, pine, flower, windmill, brook,
+// winter, then the next year. windowOf numbers the 24-wave windows (-1: k1-24); zoneOf names one.
+const YEAR={from:25,zoneLength:24,zones:['pine','flower','windmill','brook','winter']};
+const windowOf=k=>k<YEAR.from ? -1 : Math.floor((k-YEAR.from)/YEAR.zoneLength);
+const zoneOf=w=>w<0 ? {from:1,to:YEAR.from-1,zone:null,year:null} : {from:YEAR.from+w*YEAR.zoneLength,to:YEAR.from+(w+1)*YEAR.zoneLength-1,
+  zone:YEAR.zones[w%YEAR.zones.length],year:Math.floor(w/YEAR.zones.length)+1};
 // --out names the JSONL; with several seeds each run writes its own, `-s<seed>` before the extension (or at `{seed}` in the name).
 const outFor=seed=>resolve(arg.out ? (arg.out.includes('{seed}') ? arg.out.replaceAll('{seed}',seed) : arg.out) : resolve(HERE,`out/endless-econ-s${seed}.jsonl`));
 const outOf=(seed,many)=>many && arg.out && !arg.out.includes('{seed}') ? outFor(seed).replace(/(\.jsonl)?$/,`-s${seed}$1`) : outFor(seed);
@@ -70,8 +86,8 @@ const outOf=(seed,many)=>many && arg.out && !arg.out.includes('{seed}') ? outFor
 async function load() {
   const from=p=>import(pathToFileURL(resolve(SRC,p)).href);
   const [{ createSim },{ createBot },K,{ ENEMIES, TRANSFORMS, tierOf, platedWeight },{ baseBounty, clearBonus },{ waveSpec, groupCount },
-    { enemyHp },{ padCommand },{ garrisons },{ ENDLESS_PAY:PAY },{ readSave, restore }]=await Promise.all(['sim/index.js','sim/bot.js','data/constants.js','data/enemies.js',
-    'sim/economy.js','sim/waves.js','sim/enemies.js','sim/towers.js','data/garrisons.js','data/endless-pay.js','sim/checkpoint.js'].map(from));
+    { enemyHp },{ padCommand },{ garrisons },{ ENDLESS_PAY:PAY },{ readSave, restore },{ MAX_MONEY }]=await Promise.all(['sim/index.js','sim/bot.js','data/constants.js',
+    'data/enemies.js','sim/economy.js','sim/waves.js','sim/enemies.js','sim/towers.js','data/garrisons.js','data/endless-pay.js','sim/checkpoint.js','sim/world.js'].map(from));
   // Per endless wave k: heads, total health and the bounty if every animal is killed once (no luck, no wave modifier), from the sim's own
   // wave table, group counts, health and bounty.
   function potential(c,k) {
@@ -111,19 +127,22 @@ async function load() {
     }
     return {sim,c};
   }
-  return {createBot,K,PAY,padCommand,garrisons,potential,endlessSim};
+  return {createBot,K,PAY,padCommand,garrisons,potential,endlessSim,MAX_MONEY};
 }
 
 // The checkpoint --from names for a seed (`{seed}` in the path takes it).
 const fromFor=seed=>arg.from ? resolve(arg.from.replaceAll('{seed}',seed)) : null;
 
 async function play(seed) {
-  const {createBot,K,PAY,padCommand,garrisons,potential,endlessSim}=await load();
+  const {createBot,K,PAY,padCommand,garrisons,potential,endlessSim,MAX_MONEY}=await load();
   const OFFSET=K.ENDLESS.offset, dt=Number(arg.dt ?? 0.1), keepBarn=arg.keepBarn!=='0', spendMode=arg.spend ?? 'greedy', calls=arg.calls==='1', openCards=arg.openCards==='1';
   const out=outFor(seed);
   mkdirSync(dirname(out),{recursive:true}); writeFileSync(out,'');
   const saveAt=new Set((arg.saveAt ?? '').split(',').filter(Boolean).map(Number)), saveDir=resolve(arg.saveDir ?? resolve(HERE,'out/saves'));
   if ([...saveAt].some(k=>!Number.isSafeInteger(k) || k<1)) throw Error('--saveAt takes endless waves: --saveAt=97,121,130');
+  const topUpKey=arg.topUp===undefined ? null : Number(arg.topUp);
+  if (topUpKey!==null && (!arg.from || spendMode!=='focus' || !Number.isSafeInteger(topUpKey) || topUpKey<0))
+    throw Error('--topUp=<key> tops up a run loaded with --from, played with --spend=focus: --topUp=30');
   // 3.6.0: the quick line (this checkout's when the build measured has none) and each leader's HUD record by id, to read its road share where its
   // leaderMark has no `quick`.
   const quickRoad=PAY.mark?.quickRoad ?? OWN_PAY.mark.quickRoad, huds=new Map();
@@ -158,7 +177,8 @@ async function play(seed) {
       .sort((a,b)=>(b.attack-a.attack) || (b.dps-a.dps));
     rank=new Map(rows.map((r,i)=>[r.id,r.attack ? i : 1e3])); rankedAt=cur;
   }
-  function spendFocus() {
+  // cap (--topUp): buy no star whose key is already at cap.
+  function spendFocus(cap=Infinity) {
     const h=s.hero, keep=h.padPlotId;
     for (let guard=0;guard<400;guard++) {
       const rows=seats.map(r=>{ const p=c.plotById.get(r.id), t=p && c.towerById.get(p.towerId);
@@ -175,7 +195,7 @@ async function play(seed) {
         const off=i=>i<FA ? 0 : i<FA+FB ? OB : OR;
         const top=rows.filter(r=>r.t?.level===5).map(r=>{ const i=rank.get(r.t.id) ?? 1e3; return {id:r.id,i,key:(r.t.starUps?.length ?? 0)+off(i)}; })
           .sort((a,b)=>(a.key-b.key) || (a.i-b.i))[0];
-        if (top) { h.padPlotId=top.id; if (!padCommand(c,{type:'upgrade',plotId:top.id})) bought=true; }
+        if (top && top.key<cap) { h.padPlotId=top.id; if (!padCommand(c,{type:'upgrade',plotId:top.id})) bought=true; }
       }
       h.padPlotId=keep;
       if (!bought) break;
@@ -184,14 +204,16 @@ async function play(seed) {
   const routeLen=id=>c.paths.get(id).length;
   const vFrom=10, armAfter=3;
   let armed=null, quiet=0, vbarn=100, vEnd=null, bearPushes=0;
-  const blank=()=>({kill:0,luck:0,clear:0,crate:0,call:0,picked:0,stolen:0,kills:0,spawned:0,leaks:0,bites:0,starsBought:0,felled:0,quick:0,falls:[],crates:0});
+  const blank=()=>({kill:0,luck:0,clear:0,crate:0,call:0,picked:0,stolen:0,kills:0,spawned:0,leaks:0,bites:0,starsBought:0,felled:0,quick:0,falls:[],crates:0,
+    sells:0,builds:0,rebuilds:0});
   let acc=blank(), cur=0;
   // 3.4.3 acorn yardstick (tools/fun-metrics.mjs rows of the same name): where on its road each animal of the wave died, a leak counting as 100.
   const lives=new Map();
   let depths=[];
-  // 3.7.0 M0: each tower's dmgDealt and the run's at the last row, for the row's damage by family.
-  const dealt=new Map();
-  let dealtAll=0;
+  // 3.7.0 M0: each tower's dmgDealt and the run's at the last row, for the row's damage by family; the hero's hits since the last row (by the
+  // payload's `by`: hit events, and dot events of the embers' fire type); the window each plot's tower was sold in (rebuilds).
+  const dealt=new Map(), HERO_BY={log:'log',fire:'fire',ult:'burst',hero:'throw'}, soldIn=new Map();
+  let dealtAll=0, hero={};
   // A new run, or the run loaded from a checkpoint (the harness state it starts again: see the header).
   function begin(save) {
     ({sim,c}=endlessSim(seed,save)); s=sim.state;
@@ -202,7 +224,7 @@ async function play(seed) {
     rank=new Map(); rankedAt=-1;
     armed=null; quiet=0; vbarn=100; vEnd=null; bearPushes=0;
     acc=blank(); cur=0; depths=[]; lives.clear(); huds.clear(); fallRoad=null;
-    dealt.clear(); for (const t of s.towers) dealt.set(t.id,t.dmgDealt); dealtAll=s.stats.dmgDealt;
+    dealt.clear(); for (const t of s.towers) dealt.set(t.id,t.dmgDealt); dealtAll=s.stats.dmgDealt; hero={}; soldIn.clear();
   }
   function damage() {
     const by={};
@@ -212,7 +234,10 @@ async function play(seed) {
       if (d>0) { by[t.type]=(by[t.type] ?? 0)+d; towers+=d; }
       dealt.set(t.id,t.dmgDealt);
     }
-    const rest=s.stats.dmgDealt-dealtAll-towers;
+    let own=0;
+    for (const [k,d] of Object.entries(hero)) if (d>0) { by[k]=d; own+=d; }
+    hero={};
+    const rest=s.stats.dmgDealt-dealtAll-towers-own;
     dealtAll=s.stats.dmgDealt;
     if (rest>0.5) by.rest=rest;
     for (const k of Object.keys(by)) by[k]=Math.round(by[k]);
@@ -227,6 +252,26 @@ async function play(seed) {
     console.log(`s${seed} k${k} checkpoint written: ${file}`);
     return JSON.parse(text);
   }
+  // --topUp: spendFocus buys up to the shape on a wallet refilled to the sim's cap until a pass buys nothing; the wallet pays first, the rest is
+  // the top-up. The wave's checkpoint takes the board and the wallet as any purchase does (settleBoard).
+  function topUp(key) {
+    const held=s.money;
+    let cost=0;
+    for (let pass=0;pass<1000;pass++) {
+      s.money=MAX_MONEY;
+      spendFocus(key);
+      if (s.money===MAX_MONEY) break;
+      cost+=MAX_MONEY-s.money;
+    }
+    s.money=Math.max(0,held-cost);
+    c.settleBoard();
+    const added=Math.max(0,cost-held), off=i=>i<FA ? 0 : i<FA+FB ? OB : OR;
+    const short=s.towers.filter(t=>t.level===5 && (t.starUps?.length ?? 0)<key-off(rank.get(t.id) ?? 1e3));
+    acc.topUp=added;
+    console.log(`s${seed} top-up to key ${key}: the board took ${fmt(cost)} (${cost}), the wallet held ${fmt(held)}, topped up ${fmt(added)} (${added}); `+
+      `Lv5 stars ${s.towers.filter(t=>t.level===5).map(t=>t.starUps?.length ?? 0).sort((a,b)=>b-a).join(',')}`+
+      `${short.length ? `; ${short.length} short of the shape (star cap)` : ''}`);
+  }
   const from=fromFor(seed), saved=new Set();
   if (from) {
     const save=JSON.parse(readFileSync(from,'utf8'));
@@ -234,7 +279,8 @@ async function play(seed) {
     begin(save);
     // A listed wave that is the one loaded is not written again (the run already starts from it).
     saved.add(s.wave.next-OFFSET);
-    console.log(`s${seed} from ${from}: endless wave ${s.wave.next-OFFSET}, wallet ${fmt(s.money)}, ${s.towers.length} towers`);
+    console.log(`s${seed} from ${from}: endless wave ${s.wave.next-OFFSET}, wallet ${fmt(s.money)}, ${s.towers.length} towers, barn ${s.barn.hp}/${s.barn.maxHp}`);
+    if (topUpKey!==null) topUp(topUpKey);
   } else begin(null);
   const pct=q=>depths.length ? +depths[Math.min(depths.length-1,Math.floor(q*depths.length))].toFixed(1) : null;
   const t0=Date.now(), pots=new Map();
@@ -312,6 +358,10 @@ async function play(seed) {
           case 'leak': if (lives.delete(e.id)) depths.push(100); acc.leaks++; acc.bites+=e.bite;
             if (armed!==null && cur>=armed && vbarn>0) { vbarn=Math.max(0,vbarn-e.bite); if (!vbarn) vEnd??=cur; } break;
           case 'starRoll': acc.starsBought++; sim.acknowledgeStar(e.receipt); break;
+          case 'hit': if (HERO_BY[e.by]) hero[HERO_BY[e.by]]=(hero[HERO_BY[e.by]] ?? 0)+e.dmg; break;
+          case 'dot': if (e.dtype==='fire') hero.fire=(hero.fire ?? 0)+e.dmg; break;
+          case 'sell': acc.sells++; soldIn.set(e.plotId,windowOf(cur)); break;
+          case 'build': acc.builds++; if (soldIn.has(e.plotId) && soldIn.get(e.plotId)===windowOf(cur)) acc.rebuilds++; soldIn.delete(e.plotId); break;
           case 'lost': console.log(`s${seed} LOST at k${cur}`); done=true; break;
         }
       }
@@ -393,17 +443,28 @@ const argsOf=list=>Object.fromEntries(list.map(a=>{ const [k,...v]=a.replace(/^-
 const fallOf=r=>r.fall ?? r.lastK+1;
 const cratesIn=(waves,lo,hi)=>(waves ?? []).reduce((n,[k,c])=>n+(k>=lo && k<=hi ? c : 0),0);
 const pctOf=([q,f])=>f ? 100*q/f : null;
-// The damage share by tower family (and `rest`) of each 24-wave window, over every seed: k1-24, then one window per zone of the year (k25-48 ...).
-function damageShares(seeds) {
-  const sums={};
-  for (const {rows} of seeds) for (const r of rows) {
-    const w=r.k<25 ? 'k1-24' : (lo=>`k${lo}-${lo+23}`)(25+24*Math.floor((r.k-25)/24));
-    for (const [family,d] of Object.entries(r.dmg ?? {})) (sums[w]??={})[family]=(sums[w][family] ?? 0)+d;
+// The zone columns (docs/SEQUEL.md §8: rebuilds and the damage share in and out of each zone; crates per 24 waves), over every seed: k1-24, then each 24-wave window the runs reached, with the zone the year math
+// puts there: the waves each seed played in it, the rebuilds and crates per seed and in all, and the damage share by family (the hero's own
+// hits and `rest` beside the tower families) in the window and over every other wave the runs played.
+const shares=by=>{ const total=Object.values(by).reduce((a,b)=>a+b,0);
+  return Object.fromEntries(Object.entries(by).filter(([,d])=>d>0).sort((a,b)=>b[1]-a[1]).map(([k,d])=>[k,+(100*d/total).toFixed(1)])); };
+function zoneColumns(seeds) {
+  const sums=new Map(), all={}, add=(by,dmg)=>{ for (const [k,d] of Object.entries(dmg ?? {})) by[k]=(by[k] ?? 0)+d; };
+  const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
+  for (const {seed,rows} of seeds) for (const r of rows) {
+    const w=windowOf(r.k);
+    if (!sums.has(w)) sums.set(w,{dmg:{},waves:{},rebuilds:{},crates:{}});
+    const z=sums.get(w);
+    add(z.dmg,r.dmg); add(all,r.dmg);
+    z.waves[seed]=(z.waves[seed] ?? 0)+1;
+    z.rebuilds[seed]=(z.rebuilds[seed] ?? 0)+(r.rebuilds ?? 0);
+    z.crates[seed]=(z.crates[seed] ?? 0)+(r.crates ?? 0);
   }
-  return Object.fromEntries(Object.entries(sums).map(([w,by])=>{
-    const total=Object.values(by).reduce((a,b)=>a+b,0);
-    return [w,Object.fromEntries(Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,d])=>[k,+(100*d/total).toFixed(1)]))];
-  }));
+  return [...sums].sort((a,b)=>a[0]-b[0]).map(([w,z])=>{
+    const out=Object.fromEntries(Object.entries(all).map(([k,d])=>[k,d-(z.dmg[k] ?? 0)]));
+    return {...zoneOf(w),waves:z.waves,rebuilds:{all:sum(z.rebuilds),...z.rebuilds},crates:{all:sum(z.crates),...z.crates},
+      damageIn:shares(z.dmg),damageOut:shares(out)};
+  });
 }
 function buildOf(src) {
   const git=(...a)=>execFileSync('git',['-C',src,...a],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
@@ -416,11 +477,13 @@ function buildOf(src) {
 function writeBaseline(file,seeds) {
   const quick=seeds.reduce((a,s)=>[a[0]+s.quick[0],a[1]+s.quick[1]],[0,0]);
   const base={note:'tools/endless-econ.mjs --writeBaseline; compared by --baseline (docs/SEQUEL.md §8, the endless band)',...buildOf(SRC),
-    args:process.argv.slice(2).filter(a=>!/^--(writeBaseline|baseline|out|quiet|summary)(=|$)/.test(a)),
+    // --src is the version and rev above (a checkout's path is no setting).
+    args:process.argv.slice(2).filter(a=>!/^--(writeBaseline|baseline|out|quiet|summary|src)(=|$)/.test(a)),
     seeds:Object.fromEntries(seeds.map(s=>[s.seed,{firstK:s.firstK,lastK:s.lastK,fall:s.fall,lost:s.lost,quick:s.quick,
+      quickShare:pctOf(s.quick)===null ? null : +pctOf(s.quick).toFixed(1),
       crates:s.crateWaves ? cratesIn(s.crateWaves,s.firstK,s.lastK) : null,crateWaves:s.crateWaves}])),
     quick:{felled:quick[1],quick:quick[0],share:+(pctOf(quick) ?? 0).toFixed(1)},
-    damage:damageShares(seeds)};
+    zones:zoneColumns(seeds)};
   mkdirSync(dirname(file),{recursive:true});
   writeFileSync(file,JSON.stringify(base,null,1)+'\n');
   console.log(`\nbaseline written: ${file} (${base.version ?? '?'} ${base.rev ?? '?'}, seeds ${seeds.map(s=>s.seed).join(',')})`);
@@ -430,19 +493,21 @@ function compareBaseline(file,seeds) {
   console.log(`\nbaseline ${relative(process.cwd(),file)}: ${base.version ?? '?'} ${base.rev ?? '?'}, ${base.args.join(' ')}`);
   const was=argsOf(base.args), now=argsOf(process.argv.slice(2));
   for (const key of SAME) if (was[key]!==now[key]) console.log(`  note: --${key} is ${now[key] ?? 'unset'} here and ${was[key] ?? 'unset'} in the baseline`);
-  const head=['seed','fall base','band','fall now','','crates base','crates now','waves'];
+  const head=['seed','fall base','band','fall now','','quick base','quick now','crates base','crates now','waves'];
   const table=[];
   let crateBase=0, crateNow=0, crateOk=true;
   const ids=[...new Set([...Object.keys(base.seeds).map(Number),...seeds.map(s=>s.seed)])].sort((a,b)=>a-b);
   for (const id of ids) {
     const b=base.seeds[id], r=seeds.find(s=>s.seed===id);
-    if (!b || !r) { table.push([id,b ? fallOf(b) : '-','',r ? fallOf(r) : '-','MISS','','',b ? 'not in this run' : 'not in the baseline']); misses.push(`seed ${id} ${b ? 'did not run' : 'has no baseline'}`); continue; }
+    if (!b || !r) { table.push([id,b ? fallOf(b) : '-','',r ? fallOf(r) : '-','MISS','','','','',b ? 'not in this run' : 'not in the baseline']); misses.push(`seed ${id} ${b ? 'did not run' : 'has no baseline'}`); continue; }
     const bf=fallOf(b), rf=fallOf(r), lo=bf+FALL_BAND[0], hi=bf+FALL_BAND[1], ok=rf>=lo && rf<=hi;
     if (!ok) misses.push(`seed ${id} fell at ${rf} outside [${lo}, ${hi}]`);
     const from=Math.max(b.firstK,r.firstK), to=Math.min(b.lastK,r.lastK);
     const cb=cratesIn(b.crateWaves,from,to), cn=r.crateWaves ? cratesIn(r.crateWaves,from,to) : null;
     if (cn===null || !b.crateWaves) crateOk=false; else { crateBase+=cb; crateNow+=cn; }
-    table.push([id,b.fall===null ? `held(${bf})` : bf,`${lo}-${hi}`,r.fall===null ? `held(${rf})` : rf,ok ? 'ok' : 'MISS',b.crateWaves ? cb : 'n/a',cn ?? 'n/a',`k${from}-${to}`]);
+    const q=([n,d])=>d ? `${(100*n/d).toFixed(0)}%` : '-';
+    table.push([id,b.fall===null ? `held(${bf})` : bf,`${lo}-${hi}`,r.fall===null ? `held(${rf})` : rf,ok ? 'ok' : 'MISS',q(b.quick),q(r.quick),
+      b.crateWaves ? cb : 'n/a',cn ?? 'n/a',`k${from}-${to}`]);
   }
   const widths=head.map((h,i)=>Math.max(h.length,...table.map(row=>String(row[i]).length)));
   const line=row=>'  '+row.map((v,i)=>String(v).padStart(widths[i])).join('  ');
@@ -456,6 +521,17 @@ function compareBaseline(file,seeds) {
   const cratesOk=crateOk && crateNow<=CRATE_MUL*crateBase;
   if (!cratesOk) misses.push(crateOk ? `crates ${crateNow} above ${CRATE_MUL}x the baseline's ${crateBase}` : 'crate counts missing (a run or baseline recorded before M0)');
   console.log(`  crates, all seeds over the waves both ran: ${crateOk ? crateNow : 'n/a'} (baseline ${crateOk ? crateBase : 'n/a'}, at most ${crateOk ? Math.floor(CRATE_MUL*crateBase) : 'n/a'}) ${cratesOk ? 'ok' : 'MISS'}`);
+  // The zone columns, baseline then run (no band yet: the M1 zone lines are Track B's).
+  if (base.zones) {
+    const zones=zoneColumns(seeds), pair=(a,b)=>`${a ?? '-'}/${b ?? '-'}`;
+    console.log('  zones, baseline/run: rebuilds, crates, fire+cannon share in the window (out of it), top families in the window');
+    for (const b of base.zones) {
+      const r=zones.find(z=>z.from===b.from), fc=d=>d ? +((d.fire ?? 0)+(d.cannon ?? 0)).toFixed(1) : null;
+      const top=Object.keys(b.damageIn).slice(0,3).map(k=>`${k} ${pair(b.damageIn[k],r?.damageIn[k] ?? 0)}`).join(', ');
+      console.log(`    k${b.from}-${b.to} ${(b.zone ?? '-').padEnd(8)} rebuilds ${pair(b.rebuilds.all,r?.rebuilds.all)}  crates ${pair(b.crates.all,r?.crates.all)}  `+
+        `fire+cannon ${pair(fc(b.damageIn),fc(r?.damageIn))}% (${pair(fc(b.damageOut),fc(r?.damageOut))}%)  ${top}`);
+    }
+  }
   console.log(misses.length ? `baseline: ${misses.length} miss${misses.length===1 ? '' : 'es'}: ${misses.join('; ')}` : 'baseline: every line within its band');
   if (misses.length) process.exitCode=1;
 }

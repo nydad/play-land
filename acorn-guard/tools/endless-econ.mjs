@@ -28,10 +28,29 @@
 // its fall (its HUD record), so the same columns say how many of its falls would have been quick. The summary gives the quick share per 48-wave lap
 // (k25-48, 49-96, 97-144...), over k49-120 (the calibration window) and k25-72, the marks held at k50, 100 and 120, and with several seeds the
 // share over all of them and where each run fell. 3.6.0's reference fall (waves 117-123 on seeds 1-6) is --spend=focus --openCards=1.
+// 3.7.0 M0 (docs/SEQUEL.md §8, the endless gates), checkpoints and the 3.6.0 baseline:
+//   --saveAt=97,121,130 --saveDir=<dir>   when each listed wave starts, write the run's checkpoint to <dir>/s<seed>-k<wave>.json (default dir
+//     tools/out/saves): sim.save(), the envelope the game keeps in localStorage and readSave reads, with run.practice false (the harness's
+//     practice flag only hands it the sim's context; the game never saves a practice run). The run then goes on FROM THAT FILE, exactly as
+//     --from would, so `--from=<that file>` plays the rows after it again, value for value (`sec`, the wall clock, aside).
+//   --from=<checkpoint.json>             start from a checkpoint (one of the above, a fixture or a save the game wrote) instead of wave 1; the
+//     seed is the save's own unless --seed says it; `{seed}` in the path takes each seed of --seeds (--from=tools/endless-deep/s{seed}-k121.json).
+//   --baseline=<json>                    compare the summary with a baseline (the 3.7.0 gates): per seed the virtual barn's fall within
+//     [base-3, base+12]; over all seeds the quick share of k49-120 within 42% ±5 and the crates within 1.1x the baseline's (over the waves both
+//     ran). It prints the table and exits 1 on a miss.
+//   --writeBaseline=<json>               write the summary as such a baseline (tools/endless-baseline-360.json, from 3.6.0 code with --src).
+// A load is not a pause: loading a wave-start checkpoint replays that wave from its retry countdown on a cleared field (checkpoint.js restore,
+// as the game does when a player comes back), so a run that saved and loaded at wave N differs from one that never did from N on. The
+// harness keeps no plan of its own across a load: the good bot is made again on the loaded sim (its random draws seeded from the run's seed,
+// its plan read from the board), the focus ranking is read again from the board, and the virtual barn starts again (arming after
+// three quiet waves from the loaded one). That is all the harness holds besides the checkpoint, so a load from the file and a load in the
+// writing run continue alike.
+// Every row also counts the crates dropped (`crates`) and the damage by tower family (`dmg`, from each tower's dmgDealt; `rest` is everything
+// else: the hero's log, fire, honey and acorn barrage, and what a tower sold during the wave dealt since the wave began).
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { ENDLESS_PAY as OWN_PAY } from '../src/data/endless-pay.js';
 
 const HERE=dirname(fileURLToPath(import.meta.url));
@@ -51,8 +70,8 @@ const outOf=(seed,many)=>many && arg.out && !arg.out.includes('{seed}') ? outFor
 async function load() {
   const from=p=>import(pathToFileURL(resolve(SRC,p)).href);
   const [{ createSim },{ createBot },K,{ ENEMIES, TRANSFORMS, tierOf, platedWeight },{ baseBounty, clearBonus },{ waveSpec, groupCount },
-    { enemyHp },{ padCommand },{ garrisons },{ ENDLESS_PAY:PAY }]=await Promise.all(['sim/index.js','sim/bot.js','data/constants.js','data/enemies.js',
-    'sim/economy.js','sim/waves.js','sim/enemies.js','sim/towers.js','data/garrisons.js','data/endless-pay.js'].map(from));
+    { enemyHp },{ padCommand },{ garrisons },{ ENDLESS_PAY:PAY },{ readSave, restore }]=await Promise.all(['sim/index.js','sim/bot.js','data/constants.js','data/enemies.js',
+    'sim/economy.js','sim/waves.js','sim/enemies.js','sim/towers.js','data/garrisons.js','data/endless-pay.js','sim/checkpoint.js'].map(from));
   // Per endless wave k: heads, total health and the bounty if every animal is killed once (no luck, no wave modifier), from the sim's own
   // wave table, group counts, health and bounty.
   function potential(c,k) {
@@ -73,30 +92,43 @@ async function load() {
     }
     return {heads,hp,bounty,clear:clearBonus(c,index)};
   }
-  // createSim's practice hook hands over the private context (practice runs are never saved by the game).
-  function endlessSim(seed) {
+  // createSim's practice hook hands over the private context (practice runs are never saved by the game). It runs only for a new run, so a
+  // checkpoint is loaded into a new practice run's context with the two calls createSim({save}) makes (readSave, then restore as a 'load'), and
+  // the result is checked against createSim({save}) itself, the game's own load (game/save.js parseEntry): the same save() and state, or stop.
+  function endlessSim(seed,save=null) {
     let c=null;
-    const sim=createSim({seed,mode:'endless',manualUpgrade:true,nearTowers:true,practice:true},ctx=>{ c=ctx; });
+    const options={manualUpgrade:true,nearTowers:true,practice:true};
+    const sim=createSim({seed,mode:'endless',...options},ctx=>{ c=ctx; });
+    if (save) {
+      if ((save.checkpoints?.wave ?? save.checkpoints?.chapter)?.mode!=='endless') throw Error('Not an endless-forest save');
+      readSave(c,save);
+      c.s.run.practice=true;
+      restore(c,c.cp.wave??c.cp.chapter,'load');
+      sim.drainEvents();
+      const game=createSim({save,...options});
+      if (JSON.stringify(game.save())!==JSON.stringify(sim.save()) || JSON.stringify(game.state)!==JSON.stringify(sim.state))
+        throw Error('The harness loaded the checkpoint differently from createSim({save})');
+    }
     return {sim,c};
   }
   return {createBot,K,PAY,padCommand,garrisons,potential,endlessSim};
 }
+
+// The checkpoint --from names for a seed (`{seed}` in the path takes it).
+const fromFor=seed=>arg.from ? resolve(arg.from.replaceAll('{seed}',seed)) : null;
 
 async function play(seed) {
   const {createBot,K,PAY,padCommand,garrisons,potential,endlessSim}=await load();
   const OFFSET=K.ENDLESS.offset, dt=Number(arg.dt ?? 0.1), keepBarn=arg.keepBarn!=='0', spendMode=arg.spend ?? 'greedy', calls=arg.calls==='1', openCards=arg.openCards==='1';
   const out=outFor(seed);
   mkdirSync(dirname(out),{recursive:true}); writeFileSync(out,'');
-  const {sim,c}=endlessSim(seed), s=sim.state;
+  const saveAt=new Set((arg.saveAt ?? '').split(',').filter(Boolean).map(Number)), saveDir=resolve(arg.saveDir ?? resolve(HERE,'out/saves'));
+  if ([...saveAt].some(k=>!Number.isSafeInteger(k) || k<1)) throw Error('--saveAt takes endless waves: --saveAt=97,121,130');
   // 3.6.0: the quick line (this checkout's when the build measured has none) and each leader's HUD record by id, to read its road share where its
   // leaderMark has no `quick`.
   const quickRoad=PAY.mark?.quickRoad ?? OWN_PAY.mark.quickRoad, huds=new Map();
-  let fallRoad=null;
-  const realCmd=sim.cmd.bind(sim);
-  let callsDropped=0;
-  sim.cmd=cmd=>{ if (!calls && cmd?.type==='callWave') { callsDropped++; return {ok:false,reason:'harness'}; } return realCmd(cmd); };
-  const bot=createBot(sim,{seed,skill:'good'});
-  if (keepBarn) { s.barn.maxHp=1e9; s.barn.hp=1e9; }
+  let fallRoad=null, callsDropped=0;
+  let sim, c, s, bot;
   const seats=garrisons.flatMap(g=>g.orders).map(([id,type,branch])=>({id,type,branch}));
   function spend() {
     const h=s.hero, keep=h.padPlotId;
@@ -152,11 +184,58 @@ async function play(seed) {
   const routeLen=id=>c.paths.get(id).length;
   const vFrom=10, armAfter=3;
   let armed=null, quiet=0, vbarn=100, vEnd=null, bearPushes=0;
-  const blank=()=>({kill:0,luck:0,clear:0,crate:0,call:0,picked:0,stolen:0,kills:0,spawned:0,leaks:0,bites:0,starsBought:0,felled:0,quick:0,falls:[]});
+  const blank=()=>({kill:0,luck:0,clear:0,crate:0,call:0,picked:0,stolen:0,kills:0,spawned:0,leaks:0,bites:0,starsBought:0,felled:0,quick:0,falls:[],crates:0});
   let acc=blank(), cur=0;
   // 3.4.3 acorn yardstick (tools/fun-metrics.mjs rows of the same name): where on its road each animal of the wave died, a leak counting as 100.
   const lives=new Map();
   let depths=[];
+  // 3.7.0 M0: each tower's dmgDealt and the run's at the last row, for the row's damage by family.
+  const dealt=new Map();
+  let dealtAll=0;
+  // A new run, or the run loaded from a checkpoint (the harness state it starts again: see the header).
+  function begin(save) {
+    ({sim,c}=endlessSim(seed,save)); s=sim.state;
+    const realCmd=sim.cmd.bind(sim);
+    sim.cmd=cmd=>{ if (!calls && cmd?.type==='callWave') { callsDropped++; return {ok:false,reason:'harness'}; } return realCmd(cmd); };
+    bot=createBot(sim,{seed,skill:'good'});
+    if (keepBarn) { s.barn.maxHp=1e9; s.barn.hp=1e9; }
+    rank=new Map(); rankedAt=-1;
+    armed=null; quiet=0; vbarn=100; vEnd=null; bearPushes=0;
+    acc=blank(); cur=0; depths=[]; lives.clear(); huds.clear(); fallRoad=null;
+    dealt.clear(); for (const t of s.towers) dealt.set(t.id,t.dmgDealt); dealtAll=s.stats.dmgDealt;
+  }
+  function damage() {
+    const by={};
+    let towers=0;
+    for (const t of s.towers) {
+      const d=t.dmgDealt-(dealt.get(t.id) ?? 0);
+      if (d>0) { by[t.type]=(by[t.type] ?? 0)+d; towers+=d; }
+      dealt.set(t.id,t.dmgDealt);
+    }
+    const rest=s.stats.dmgDealt-dealtAll-towers;
+    dealtAll=s.stats.dmgDealt;
+    if (rest>0.5) by.rest=rest;
+    for (const k of Object.keys(by)) by[k]=Math.round(by[k]);
+    return by;
+  }
+  // --saveAt: the checkpoint of the wave that has just started, as the game would store it; the run goes on from the parsed file.
+  function writeSave(k) {
+    const save=sim.save();
+    save.run.practice=false;
+    const text=JSON.stringify(save), file=resolve(saveDir,`s${seed}-k${k}.json`);
+    mkdirSync(saveDir,{recursive:true}); writeFileSync(file,text);
+    console.log(`s${seed} k${k} checkpoint written: ${file}`);
+    return JSON.parse(text);
+  }
+  const from=fromFor(seed), saved=new Set();
+  if (from) {
+    const save=JSON.parse(readFileSync(from,'utf8'));
+    if (save.run?.seed!==seed) throw Error(`${from} is a seed ${save.run?.seed} run, not seed ${seed}`);
+    begin(save);
+    // A listed wave that is the one loaded is not written again (the run already starts from it).
+    saved.add(s.wave.next-OFFSET);
+    console.log(`s${seed} from ${from}: endless wave ${s.wave.next-OFFSET}, wallet ${fmt(s.money)}, ${s.towers.length} towers`);
+  } else begin(null);
   const pct=q=>depths.length ? +depths[Math.min(depths.length-1,Math.floor(q*depths.length))].toFixed(1) : null;
   const t0=Date.now(), pots=new Map();
   function board() {
@@ -172,12 +251,12 @@ async function play(seed) {
     if (!k) return;
     if (armed===null && k>=vFrom) { quiet=acc.leaks===0 ? quiet+1 : 0; if (quiet>=armAfter) armed=k+1; }
     const p=pots.get(k), b=board(), spent=s.towers.reduce((n,t)=>n+t.invested,0);
-    const rec={k,seed,t:+s.t.toFixed(1),...acc,pay:acc.kill+acc.clear+acc.crate+acc.call,wallet:s.money,spent,earned:spent+s.money,
+    const rec={k,seed,t:+s.t.toFixed(1),...acc,dmg:damage(),pay:acc.kill+acc.clear+acc.crate+acc.call,wallet:s.money,spent,earned:spent+s.money,
       towers:s.towers.length,lv5:s.towers.filter(t=>t.level===5).length,stars:b.stars,topStars:b.top?.n ?? 0,topNext:b.top?.next ?? null,
       topMax:b.top?.max ?? null,topFamily:b.top?.family ?? null,boardDps:Math.round(b.dps),waveHp:p?.hp ?? null,potBounty:p?.bounty ?? null,
       heads:p?.heads ?? null,...(depths.sort((a,b)=>a-b),{depthP50:pct(0.5),depthP90:pct(0.9),
       farPct:depths.length ? +(100*depths.filter(d=>d>=50).length/depths.length).toFixed(1) : null,hpPerAcorn:p && spent ? +(p.hp/spent).toFixed(3) : null}),dist:s.towers.filter(t=>t.level===5).map(t=>t.starUps?.length ?? 0).sort((a,b)=>b-a).join(','),ratio:p ? +(b.dps*60/p.hp).toFixed(4) : null,field:s.enemies.length,marks:s.endless?.marks ?? 0,armed,vbarn:+vbarn.toFixed(1),vEnd,bearPushes,
-      sec:+((Date.now()-t0)/1000).toFixed(1)};
+      ...(s.phase==='lost' && {lost:true}),sec:+((Date.now()-t0)/1000).toFixed(1)};
     appendFileSync(out,JSON.stringify(rec)+'\n');
     if (k<=3 || k%10===0) console.log(`s${seed} k${k} pay ${fmt(rec.pay)} picked ${fmt(acc.picked)} wallet ${fmt(s.money)} spent ${fmt(spent)} `+
       `stars ${b.stars} top★${rec.topStars} next★${fmt(rec.topNext)} R ${rec.ratio?.toFixed(2)} leaks ${acc.leaks} d50 ${rec.depthP50} d90 ${rec.depthP90} far ${rec.farPct}% hp/acorn ${rec.hpPerAcorn} marks ${rec.marks} [${rec.sec}s]`);
@@ -198,23 +277,29 @@ async function play(seed) {
         e.d=Math.max(0,e.d-40); bearPushes++; if (armed!==null && cur>=armed) { vbarn=0; vEnd??=cur; }
       }
     }
-    for (let i=0;i<ticksPer && !done;i++) {
+    let load=null;
+    for (let i=0;i<ticksPer && !done && !load;i++) {
       if (openCards && s.phase==='wave' && s.perks.pending>0 && !s.perks.offer) sim.cmd({type:'openPerks'});
       sim.step(1/60);
-      for (const e of sim.drainEvents()) {
+      events: for (const e of sim.drainEvents()) {
         switch (e.type) {
-          case 'waveStart':
+          case 'waveStart': {
             flush(cur); cur=e.globalIndex-OFFSET;
             // 3.4.2 --stopAfter=N: end the run N waves after the virtual barn fell (the sweep only needs where it fell).
-            if (cur>maxWave || (arg.stopAfter!==undefined && vEnd!==null && cur>vEnd+Number(arg.stopAfter))) done=true; else pots.set(cur,potential(c,cur));
+            const end=cur>maxWave || (arg.stopAfter!==undefined && vEnd!==null && cur>vEnd+Number(arg.stopAfter));
+            // --saveAt: the rest of this tick's events belong to the run left behind; the loaded run replays the wave.
+            if (saveAt.has(cur) && !saved.has(cur)) { saved.add(cur); const save=writeSave(cur); if (!end) { load=save; break events; } }
+            if (end) done=true; else pots.set(cur,potential(c,cur));
             if (spendMode==='wave') spend();
             break;
+          }
           case 'kill': if (e.boss && !e.decoy) { fallRoad=huds.get(e.id)?.road ?? null; huds.delete(e.id); }
             if (lives.has(e.id)) { const en=lives.get(e.id); depths.push(100*Math.min(1,en.d/routeLen(en.pathId))); lives.delete(e.id); }
             if (!e.decoy) { acc.kills++; acc.kill+=e.value;
             if (e.boss && armed!==null && cur>=armed && vbarn>0) vbarn=Math.min(100,vbarn+K.ENDLESS.heal); } break;
           case 'jackpot': if (e.tier!=='toad') acc.luck+=e.amount; break;
           case 'crateRoll': acc.crate+=e.prizes.filter(p=>p.kind==='acorns').reduce((n,p)=>n+p.amount,0); break;
+          case 'crateDrop': acc.crates++; break;
           case 'waveClear': acc.clear+=e.bonus; break;
           case 'callEarly': acc.call+=e.bonus; break;
           case 'coinPick': acc.picked+=e.value; break;
@@ -232,6 +317,7 @@ async function play(seed) {
       }
       if (PAUSED.has(s.phase)) break;
     }
+    if (load) { begin(load); continue; }
     if (s.phase==='lost') { done=true; flush(cur); }
   }
   console.log(`s${seed} done in ${((Date.now()-t0)/1000).toFixed(0)} s; calls dropped ${callsDropped}, bears walked back ${bearPushes}; ${out}`);
@@ -243,12 +329,14 @@ async function play(seed) {
 // then the first wave that paid 1억 on its own, and the checks of the 3.4.0 spec.
 function summary(files) {
   const runs=files.map(f=>readFileSync(f,'utf8').trim().split('\n').filter(Boolean).map(JSON.parse));
-  const checks=[], hunt={falls:[],quick:[0,0],early:[0,0]};
+  const checks=[], hunt={falls:[],quick:[0,0],early:[0,0]}, seeds=[];
   for (const rows of runs) {
     if (!rows.length) continue;
     const by=new Map(rows.map(r=>[r.k,r])), seed=rows[0].seed;
     const avg=k=>{ let sum=0,n=0; for (let j=k-4;j<=k+5;j++) { const q=by.get(j); if (q) { sum+=q.picked; n++; } } return n ? sum/n : null; };
-    console.log(`\nseed ${seed} (last wave ${rows.at(-1).k}${rows.some(r=>r.vEnd) ? ', virtual barn fell at '+rows.find(r=>r.vEnd).vEnd : ', virtual barn held'})`);
+    const lost=rows.find(r=>r.lost)?.k ?? null;
+    console.log(`\nseed ${seed} (${rows[0].k>1 ? 'from wave '+rows[0].k+', ' : ''}last wave ${rows.at(-1).k}${lost ? ', the barn fell' : ''}`+
+      `${rows.some(r=>r.vEnd) ? ', virtual barn fell at '+rows.find(r=>r.vEnd).vEnd : ', virtual barn held'})`);
     console.log(['k','paid','picked','picked±5','wallet','earned','top★','next★','R','leaks'].join('\t'));
     for (const k of at) { const r=by.get(k); if (!r) continue;
       console.log([k,fmt(r.pay),fmt(r.picked),fmt(avg(k)),fmt(r.wallet),fmt(r.earned),r.topStars,fmt(r.topNext),r.ratio?.toFixed(2),r.leaks].join('\t')); }
@@ -269,6 +357,13 @@ function summary(files) {
       if (r.k>=25 && r.k<=72) { hunt.early[0]+=r.quick ?? 0; hunt.early[1]+=r.felled ?? 0; }
     }
     hunt.falls.push(fell<Infinity ? fell : 'held');
+    // 3.7.0 M0: what the baseline keeps and compares (crate counts are recorded from M0 on; older rows have none).
+    const counted=rows.some(r=>r.crates!==undefined);
+    if (counted) console.log(`crates dropped: ${rows.reduce((n,r)=>n+(r.crates ?? 0),0)} (k${rows[0].k}-${rows.at(-1).k})`);
+    let q=0, f=0;
+    for (const r of rows) if (r.k>=49 && r.k<=120) { q+=r.quick ?? 0; f+=r.felled ?? 0; }
+    seeds.push({seed,firstK:rows[0].k,lastK:rows.at(-1).k,fall:fell<Infinity ? fell : null,lost,quick:[q,f],
+      crateWaves:counted ? rows.filter(r=>r.crates).map(r=>[r.k,r.crates]) : null,rows});
     const band=(k,lo,hi)=>{ const v=avg(k); if (v!==null && k+5<fell) checks.push([`seed ${seed} k${k} ${fmt(v)} within ${fmt(lo)}-${fmt(hi)}`,v>=lo && v<=hi]); };
     band(120,15e4,45e4); band(200,150e4,500e4);
     checks.push([`seed ${seed} no wave pays 1억 before k250`,!first || first.k>=250]);
@@ -284,6 +379,85 @@ function summary(files) {
     for (const [line,ok] of checks) console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${line}`);
     if (checks.some(([,ok])=>!ok)) process.exitCode=1;
   }
+  if (arg.writeBaseline) writeBaseline(resolve(arg.writeBaseline),seeds);
+  if (arg.baseline) compareBaseline(resolve(arg.baseline),seeds);
+}
+
+// 3.7.0 M0, the endless band (docs/SEQUEL.md §8): the fall of each seed's virtual barn within [base-3, base+12], the quick share of k49-120
+// over every seed at D's 42% ±5, and no more than 1.1 times the baseline's crates.
+const FALL_BAND=[-3,12], QUICK_BAND={target:42,tol:5}, CRATE_MUL=1.1;
+// The settings a baseline and the run compared with it must share.
+const SAME=['waves','spend','openCards','calls','keepBarn','dt','focusA','focusB','offB','offR'];
+const argsOf=list=>Object.fromEntries(list.map(a=>{ const [k,...v]=a.replace(/^--/,'').split('='); return [k,v.length ? v.join('=') : '1']; }));
+// A virtual barn that held is read as falling the wave after the run's last, so a forest that got easier misses the band's top.
+const fallOf=r=>r.fall ?? r.lastK+1;
+const cratesIn=(waves,lo,hi)=>(waves ?? []).reduce((n,[k,c])=>n+(k>=lo && k<=hi ? c : 0),0);
+const pctOf=([q,f])=>f ? 100*q/f : null;
+// The damage share by tower family (and `rest`) of each 24-wave window, over every seed: k1-24, then one window per zone of the year (k25-48 ...).
+function damageShares(seeds) {
+  const sums={};
+  for (const {rows} of seeds) for (const r of rows) {
+    const w=r.k<25 ? 'k1-24' : (lo=>`k${lo}-${lo+23}`)(25+24*Math.floor((r.k-25)/24));
+    for (const [family,d] of Object.entries(r.dmg ?? {})) (sums[w]??={})[family]=(sums[w][family] ?? 0)+d;
+  }
+  return Object.fromEntries(Object.entries(sums).map(([w,by])=>{
+    const total=Object.values(by).reduce((a,b)=>a+b,0);
+    return [w,Object.fromEntries(Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,d])=>[k,+(100*d/total).toFixed(1)]))];
+  }));
+}
+function buildOf(src) {
+  const git=(...a)=>execFileSync('git',['-C',src,...a],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
+  let rev=null;
+  try { rev=git('rev-parse','--short','HEAD')+(git('status','--porcelain','--','.') ? '-dirty' : ''); } catch { /* not a checkout */ }
+  let version=null;
+  try { version=JSON.parse(readFileSync(resolve(src,'../package.json'),'utf8')).version; } catch { /* none */ }
+  return {version,rev};
+}
+function writeBaseline(file,seeds) {
+  const quick=seeds.reduce((a,s)=>[a[0]+s.quick[0],a[1]+s.quick[1]],[0,0]);
+  const base={note:'tools/endless-econ.mjs --writeBaseline; compared by --baseline (docs/SEQUEL.md §8, the endless band)',...buildOf(SRC),
+    args:process.argv.slice(2).filter(a=>!/^--(writeBaseline|baseline|out|quiet|summary)(=|$)/.test(a)),
+    seeds:Object.fromEntries(seeds.map(s=>[s.seed,{firstK:s.firstK,lastK:s.lastK,fall:s.fall,lost:s.lost,quick:s.quick,
+      crates:s.crateWaves ? cratesIn(s.crateWaves,s.firstK,s.lastK) : null,crateWaves:s.crateWaves}])),
+    quick:{felled:quick[1],quick:quick[0],share:+(pctOf(quick) ?? 0).toFixed(1)},
+    damage:damageShares(seeds)};
+  mkdirSync(dirname(file),{recursive:true});
+  writeFileSync(file,JSON.stringify(base,null,1)+'\n');
+  console.log(`\nbaseline written: ${file} (${base.version ?? '?'} ${base.rev ?? '?'}, seeds ${seeds.map(s=>s.seed).join(',')})`);
+}
+function compareBaseline(file,seeds) {
+  const base=JSON.parse(readFileSync(file,'utf8')), misses=[];
+  console.log(`\nbaseline ${relative(process.cwd(),file)}: ${base.version ?? '?'} ${base.rev ?? '?'}, ${base.args.join(' ')}`);
+  const was=argsOf(base.args), now=argsOf(process.argv.slice(2));
+  for (const key of SAME) if (was[key]!==now[key]) console.log(`  note: --${key} is ${now[key] ?? 'unset'} here and ${was[key] ?? 'unset'} in the baseline`);
+  const head=['seed','fall base','band','fall now','','crates base','crates now','waves'];
+  const table=[];
+  let crateBase=0, crateNow=0, crateOk=true;
+  const ids=[...new Set([...Object.keys(base.seeds).map(Number),...seeds.map(s=>s.seed)])].sort((a,b)=>a-b);
+  for (const id of ids) {
+    const b=base.seeds[id], r=seeds.find(s=>s.seed===id);
+    if (!b || !r) { table.push([id,b ? fallOf(b) : '-','',r ? fallOf(r) : '-','MISS','','',b ? 'not in this run' : 'not in the baseline']); misses.push(`seed ${id} ${b ? 'did not run' : 'has no baseline'}`); continue; }
+    const bf=fallOf(b), rf=fallOf(r), lo=bf+FALL_BAND[0], hi=bf+FALL_BAND[1], ok=rf>=lo && rf<=hi;
+    if (!ok) misses.push(`seed ${id} fell at ${rf} outside [${lo}, ${hi}]`);
+    const from=Math.max(b.firstK,r.firstK), to=Math.min(b.lastK,r.lastK);
+    const cb=cratesIn(b.crateWaves,from,to), cn=r.crateWaves ? cratesIn(r.crateWaves,from,to) : null;
+    if (cn===null || !b.crateWaves) crateOk=false; else { crateBase+=cb; crateNow+=cn; }
+    table.push([id,b.fall===null ? `held(${bf})` : bf,`${lo}-${hi}`,r.fall===null ? `held(${rf})` : rf,ok ? 'ok' : 'MISS',b.crateWaves ? cb : 'n/a',cn ?? 'n/a',`k${from}-${to}`]);
+  }
+  const widths=head.map((h,i)=>Math.max(h.length,...table.map(row=>String(row[i]).length)));
+  const line=row=>'  '+row.map((v,i)=>String(v).padStart(widths[i])).join('  ');
+  console.log(line(head));
+  for (const row of table) console.log(line(row));
+  const quick=seeds.reduce((a,s)=>[a[0]+s.quick[0],a[1]+s.quick[1]],[0,0]), share=pctOf(quick);
+  const quickOk=share!==null && Math.abs(share-QUICK_BAND.target)<=QUICK_BAND.tol;
+  if (!quickOk) misses.push(`quick share ${share===null ? 'n/a' : share.toFixed(1)+'%'} outside ${QUICK_BAND.target}% ±${QUICK_BAND.tol}`);
+  console.log(`  quick share k49-120, all seeds: ${quick[0]}/${quick[1]} ${share===null ? 'n/a' : share.toFixed(1)+'%'} (baseline ${base.quick.share}%), `+
+    `band ${QUICK_BAND.target-QUICK_BAND.tol}-${QUICK_BAND.target+QUICK_BAND.tol}% ${quickOk ? 'ok' : 'MISS'}`);
+  const cratesOk=crateOk && crateNow<=CRATE_MUL*crateBase;
+  if (!cratesOk) misses.push(crateOk ? `crates ${crateNow} above ${CRATE_MUL}x the baseline's ${crateBase}` : 'crate counts missing (a run or baseline recorded before M0)');
+  console.log(`  crates, all seeds over the waves both ran: ${crateOk ? crateNow : 'n/a'} (baseline ${crateOk ? crateBase : 'n/a'}, at most ${crateOk ? Math.floor(CRATE_MUL*crateBase) : 'n/a'}) ${cratesOk ? 'ok' : 'MISS'}`);
+  console.log(misses.length ? `baseline: ${misses.length} miss${misses.length===1 ? '' : 'es'}: ${misses.join('; ')}` : 'baseline: every line within its band');
+  if (misses.length) process.exitCode=1;
 }
 
 // --model: no bot. MU × the bounty of every animal killed once (the bot measured 1.35-1.5 times that: lucky kills and wave modifiers), plus the
@@ -303,15 +477,21 @@ async function model() {
 if (arg.model) await model();
 else if (arg.summary) summary(arg.summary.split(','));
 else {
-  const seeds=seedList(arg.seeds ?? arg.seed ?? '1');
+  // --from alone plays the save's own seed.
+  const own=arg.from && !arg.seeds && !arg.seed && !arg.from.includes('{seed}') ? String(JSON.parse(readFileSync(fromFor(0),'utf8')).run.seed) : null;
+  const seeds=seedList(arg.seeds ?? arg.seed ?? own ?? '1');
   if (seeds.length===1) { const out=await play(seeds[0]); if (!arg.quiet) summary([out]); }
   else {
-    // One process per seed (250 waves take about three and a half minutes each), then one summary.
+    // One process per seed (250 waves take about three and a half minutes each), then one summary. AG_WORKERS caps how many run at once.
     const self=fileURLToPath(import.meta.url), pass=process.argv.slice(2).filter(a=>!/^--(seeds?|out)=/.test(a));
-    const files=await Promise.all(seeds.map(seed=>new Promise((done,fail)=>{
+    const one=seed=>new Promise((done,fail)=>{
       const out=outOf(seed,true), child=spawn(process.execPath,[self,`--seed=${seed}`,`--out=${out}`,'--quiet',...pass],{stdio:['ignore','inherit','inherit']});
       child.on('exit',code=>code===0 || code===1 ? done(out) : fail(Error(`seed ${seed} exited ${code}`)));
-    })));
+    });
+    const files=[], queue=[...seeds.keys()];
+    await Promise.all(Array.from({length:Math.min(seeds.length,Number(process.env.AG_WORKERS) || seeds.length)},async()=>{
+      while (queue.length) { const i=queue.shift(); files[i]=await one(seeds[i]); }
+    }));
     summary(files);
   }
 }

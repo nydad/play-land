@@ -110,8 +110,10 @@ export function capture(c,next,chapterStart=false) {
     waveStart:c.waveStart??null,
     ...(!c.waveStart && phase.phase==='countdown' && {countdownLeft:w.nextIn}),
     ...(!c.waveStart && phase.phase==='build' && {buildLeft:phase.phaseT}),
-    stats:clone(s.stats),endless:clone(s.endless),unlocked:[...s.unlocked],openPaths:[...s.openPaths],seen:[...c.seen],
-    autoCarry:c.autoCarry,coinCarry:{...c.coinCarry},crateT:c.crateT,everUpgrade:c.everUpgrade,
+    // 3.7.0: 3.6.0's readSave rejects a species it does not know, so the spring rows (data/enemies.js spring: the swallow, the eagle) stay out of
+    // a checkpoint. The cost: after a retry or a load the swallow's intro shows once more, and under one acorn of its carry is dropped.
+    stats:clone(s.stats),endless:clone(s.endless),unlocked:[...s.unlocked],openPaths:[...s.openPaths],seen:[...c.seen].filter(id=>!ENEMIES[id]?.spring),
+    autoCarry:c.autoCarry,coinCarry:Object.fromEntries(Object.entries(c.coinCarry).filter(([id])=>!ENEMIES[id]?.spring)),crateT:c.crateT,everUpgrade:c.everUpgrade,
     // v2.1: the same wave saved again during its replay keeps the supply step its retries have reached.
     ...(c.cp.wave?.retried && c.cp.wave.wave.next===next && c.cp.wave.chapter===s.chapter && c.cp.wave.mode===s.mode && {retried:c.cp.wave.retried}),
   });

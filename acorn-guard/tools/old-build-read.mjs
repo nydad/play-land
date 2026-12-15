@@ -3,7 +3,7 @@
 // reads each save with its sim/checkpoint.js readSave and loads it as its game does (createSim({save}), game/save.js parseEntry); neither
 // may throw, and both must keep the stage and the wave this build resumes the save at (k for the endless forest).
 //
-//   node tools/old-build-read.mjs [--tmp=<dir>] [--dir=<tmp>/ag360] [--rev=3befe60] [--k130=<save.json>]
+//   node tools/old-build-read.mjs [--tmp=<dir>] [--dir=<tmp>/ag360] [--rev=3befe60] [--k130=<save.json>] [--k38=<save.json>]
 //
 // The worktree is <tmp>/ag360 (tmp: --tmp, else $AG_TMP, else the system's), made with `git worktree add --detach` from this checkout's
 // repository and reused when it is already there at that revision. The saves are written here, by this build:
@@ -13,6 +13,9 @@
 //   --openCards=1 --keepBarn=0, about a minute) and saves it as k130 starts, then that save is played on like the others. A forest that
 //   takes the barn before 130 plays the same nine waves again with the barn held full; with no deep fixture, seed 1 plays from wave 1 to 130.
 //   --k130=<save.json> takes that save instead (played on, not written fresh);
+// - a fresh 솔숲 save at k38, past the swallow (k31) and the eagle (k36), the endless forest's spring rows that 3.6.0 does not know:
+//   tools/endless-econ.mjs plays seed 1 from wave 1 to 38 (--spend=focus --openCards=1, under a minute) and saves it as k38 starts; it is played
+//   on like the others. --k38=<save.json> takes that save instead;
 // - 1부: the opening of stages 1, 5, 9, 14 and 20 as the admin jump saves it, each stage played on by the good bot to its third wave's
 //   checkpoint, and stage 1 played to its clear.
 // 3.6.0 knows no 2부 key, so 2부 saves are not read.
@@ -103,6 +106,17 @@ function k130Source() {
   return econ('k1→130, barn held');
 }
 
+// 3.7.0: a pine save that has met the swallow and the eagle (sim/checkpoint.js capture keeps them out of its seen and coinCarry).
+function k38Source() {
+  if (arg.k38) return [arg.k38,JSON.parse(readFileSync(resolve(arg.k38),'utf8'))];
+  const dir=mkdtempSync(join(TMP,'old-build-read-')), saved=join(dir,'s1-k38.json');
+  console.log(`k38: this build's endless-econ, k1→38 (${dir})`);
+  execFileSync(process.execPath,[join(GAME,'tools/endless-econ.mjs'),'--seed=1','--waves=38','--saveAt=38',`--saveDir=${dir}`,
+    '--spend=focus','--openCards=1','--quiet',`--out=${join(dir,'k38.jsonl')}`],{stdio:['ignore','ignore','inherit']});
+  if (!existsSync(saved)) throw Error('endless-econ wrote no k38 save');
+  return ['endless-econ s1 k1→38 k38',JSON.parse(readFileSync(saved,'utf8'))];
+}
+
 const where=sim=>{ const s=sim.state; return {mode:s.mode,chapter:s.chapter,next:s.wave.next,latest:s.wave.latest}; };
 const show=w=>w.mode==='endless' ? `k${w.next-ENDLESS.offset}` : `stage ${w.chapter} wave ${w.next ?? 'clear'}`;
 
@@ -115,6 +129,8 @@ for (const name of readdirSync(join(GAME,'tests/_fixtures')).filter(f=>f.endsWit
 }
 const [k130Name,k130]=k130Source();
 saves.push([k130Name+' (played on)',resaved(k130)]);
+const [k38Name,k38]=k38Source();
+saves.push([k38Name+' (played on)',resaved(k38)]);
 saves.push(...storySaves());
 
 let failed=0;

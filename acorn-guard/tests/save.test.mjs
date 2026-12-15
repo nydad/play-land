@@ -10,6 +10,7 @@ import { practiceSim } from '../src/game/practice.js';
 import { createSaveStore } from '../src/game/save.js';
 import { earlyBonus } from '../src/sim/waves.js';
 import { createSim } from '../src/sim/index.js';
+import { capture } from '../src/sim/checkpoint.js';
 import { makeMvpBook, receivedRecord, recordLink, records, remember, runRecord } from '../src/ui/share.js';
 import { ENDLESS_PAY } from '../src/data/endless-pay.js';
 import { readFileSync } from 'node:fs';
@@ -1464,4 +1465,17 @@ test('3.7.0 the admin board: a copy of the k130 fixture; run.admin rides a save 
   store.persist(plain, [{ type: 'checkpoint' }, { type: 'waveStart' }]);
   await env.settle();
   assert.equal(JSON.parse(env.data.get(RECORDS)).fair.endless, 131);
+});
+
+test('3.7.0 a checkpoint leaves the spring species out of seen and coinCarry, so 3.6.0 (which rejects a species it lacks) still reads it', () => {
+  let c = null;
+  createSim({ seed: 1, mode: 'endless', practice: true }, x => { c = x; });
+  c.seen.add('swallow'); c.seen.add('eagle'); c.seen.add('crow');
+  c.coinCarry.swallow = 0.5; c.coinCarry.crow = 0.25;
+  capture(c, c.s.wave.next);
+  assert.ok(!c.cp.wave.seen.includes('swallow') && !c.cp.wave.seen.includes('eagle'));
+  assert.ok(c.cp.wave.seen.includes('crow'), 'the other species stay');
+  assert.ok(!('swallow' in c.cp.wave.coinCarry));
+  assert.equal(c.cp.wave.coinCarry.crow, 0.25);
+  assert.ok(c.seen.has('swallow'), 'the live run keeps its own list');
 });

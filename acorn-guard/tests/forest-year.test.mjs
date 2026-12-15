@@ -262,6 +262,8 @@ test('3.7.0 the refund window: in the countdown before a built zone, three tower
   const cost = t => t.invested + c.plotById.get(t.plotId).paid, part = t => Math.floor(cost(t) * Math.round(100 * PAD.refund) / 100);
   const towers = plots.map(build);
   s.phase = 'countdown';
+  // The countdown's checkpoint, with the five towers standing (a retry or a reload goes back to it).
+  c.checkpoint(s.wave.next);
   assert.equal(builtZoneAt(s.wave.next - OFF).local, 0);
   assert.equal(REFUND.sells, 3);
   // The tray's price says it while the window is open (towerInfo sellValue); a wave pays the usual 70%.
@@ -274,20 +276,25 @@ test('3.7.0 the refund window: in the countdown before a built zone, three tower
   assert.deepEqual(got, [cost(towers[0]), cost(towers[1]), cost(towers[2]), part(towers[3])]);
   assert.equal(info(towers[4]), part(towers[4]), 'the window is spent');
   assert.ok(part(towers[3]) < cost(towers[3]));
-  // A retry puts the towers back and opens the window again (the count is runtime only, kept per run generation).
-  c.s.gen++;
-  assert.equal(sell(plots[4]), cost(towers[4]));
+  // A retry (or a reload) puts the towers back but not the window: its checkpoint may already hold the window's sales (settleBoard), so a
+  // restored countdown counts it as spent (the count is runtime only).
+  restore(c, c.cp.wave, 'retry');
+  s.phase = 'countdown';
+  assert.equal(s.towers.length, 5, 'the towers stand again');
+  assert.equal(info(s.towers.find(q => q.plotId === plots[0].id)), part(towers[0]));
+  assert.equal(sell(plots[4]), part(towers[4]));
+  assert.equal(sell(plots[0]), part(towers[0]));
   // The countdown before k26, inside the zone, pays the usual rate.
   const d = forest(25), t = (d.s.money = 1e6, (() => { const p = d.s.plots.find(q => q.open && q.towerId == null); d.s.hero.padPlotId = p.id;
     padCommand(d, { type: 'build', plotId: p.id, family: 'sling' }); return d.s.towers.find(q => q.plotId === p.id); })());
   d.s.phase = 'countdown';
   const before = d.s.money; padCommand(d, { type: 'sell', plotId: t.plotId });
   assert.equal(d.s.money - before, Math.floor((t.invested + d.plotById.get(t.plotId).paid) * Math.round(100 * PAD.refund) / 100));
-  assert.equal(c.zoneSells.n, 1, 'the counter lives on the context, not in the state');
+  assert.equal(c.zoneSells.n, Infinity, 'the counter lives on the context, not in the state');
   assert.ok(!('zoneSells' in s));
 });
 
-test('3.7.0 the 숲지기 festival: k145\'s start drops one forced 777 crate by the barn, twice as long, and spends the pity; a retry drops it once again', () => {
+test('3.7.0 the 숲지기 festival: k145\'s start drops one forced 777 crate by the barn, twice as long, and spends the pity; a retry does not drop it again', () => {
   const c = forest(144), s = c.s;
   s.slotPity = { jackpotIn: 4 };
   startWave(c, false);
@@ -301,20 +308,21 @@ test('3.7.0 the 숲지기 festival: k145\'s start drops one forced 777 crate by 
   const near = c.data.MAP.crateSpots.reduce((b, p) => (p.x - door[0]) ** 2 + (p.z - door[1]) ** 2 < (b.x - door[0]) ** 2 + (b.z - door[1]) ** 2 ? p : b);
   assert.deepEqual([q.x, q.z], [near.x, near.z], 'the spot nearest the front door, in sight of the camera');
   assert.deepEqual([q.x, q.z], [-1, 5]);
-  // A retry goes back to before the wave's start (the crate with it) and the start drops it once again.
-  restore(c, c.cp.wave, 'retry');
-  assert.equal(s.crates.length, 0);
-  c.events.length = 0;
-  startWave(c, false);
-  assert.equal(of(c, 'festival').length, 1);
-  assert.equal(s.crates.length, 1);
   // Opened: a 777, and the pity is spent.
-  const r = s.crates[0];
-  Object.assign(s.hero, { x: r.x, z: r.z });
+  Object.assign(s.hero, { x: q.x, z: q.z });
   c.events.length = 0;
   for (let i = 0; s.crates.length && i < 1000; i++) crates(c);
   assert.equal(of(c, 'crateRoll')[0]?.tier, 'jackpot');
   assert.equal(s.slotPity.jackpotIn, 0);
+  // A retry (or a reload) goes back to before the wave's start (the crate with it) and the start drops none: only k145's first start does, as
+  // a milestone's gift (perks.js grantGift), since a settled sale may have kept the first one's buffs in the checkpoint.
+  restore(c, c.cp.wave, 'retry');
+  assert.equal(s.crates.length, 0);
+  c.events.length = 0;
+  startWave(c, false);
+  assert.deepEqual(of(c, 'zoneEnter'), [{ type: 'zoneEnter', zone: 'pine', year: 2 }], 'the band says the zone again');
+  assert.equal(of(c, 'festival').length, 0);
+  assert.equal(s.crates.length, 0);
   // The other starts: a zone's first wave says so (winter k121, pine k25), no festival before k145 or between.
   for (const [k, zone] of [[24, { zone: 'pine', year: 1 }], [120, { zone: 'winter', year: 1 }], [25, null], [48, null], [145, null], [264, { zone: 'pine', year: 3 }]]) {
     const d = forest(k);

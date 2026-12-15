@@ -60,8 +60,8 @@ function forecastGroup(c,g,index) {
 // took.
 export const towerIdle=(c,t)=>idleAt(c,c.plotById.get(t.plotId),towerMemory(c,t).base);
 // 3.7.0 숲의 한 해 (data/forest-year.js REFUND): in the countdown before a built zone's first wave (k25, 121, 145, 241...) the first REFUND.sells towers
-// sold pay all they took, so the board can be rebuilt for the zone. The count (c.zoneSells: the wave, the run's gen, the sells) is runtime only: a
-// reload or a retry (restore bumps s.gen) goes back to a checkpoint with the towers as they stood, so there is nothing to win by it.
+// sold pay all they took, so the board can be rebuilt for the zone. The count (c.zoneSells: the wave, the run's gen, the sells) is runtime only, and
+// a restore closes the window (checkpoint.js restore): a retry, a reload or a settled sale's checkpoint may already hold the window's sales.
 const zoneWindow=c=>{
   const s=c.s,w=s.wave;
   if (s.mode!=='endless' || s.phase!=='countdown' || w.next==null || builtZoneAt(forestWave(w.next))?.local!==0) return false;

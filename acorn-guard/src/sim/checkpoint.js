@@ -451,6 +451,9 @@ export function restore(c,cp,reason,from) {
   c.autoCarry=cp.autoCarry; c.coinCarry=Object.assign(Object.create(null),cp.coinCarry); c.everUpgrade=cp.everUpgrade; c.comboT=0; c.pickT=0; c.streak=0; c.seen=new Set(cp.seen);
   c.enemyById.clear(); c.towerById.clear(); c.waveById.clear(); c.grid.clear(); c.coinGrid.clear(); c.toads.length=0;
   s.gen=gen; s.t=cp.t; s.chapter=cp.chapter; s.mode=cp.mode; s.difficulty=run.difficulty;
+  // 3.7.0: a restored countdown (a retry, a reload, a settled sale) counts the zone's refund window as spent, since its checkpoint may already
+  // hold the window's sales (settleBoard); the window (sim/towers.js zoneWindow) is runtime only.
+  c.zoneSells={at:cp.wave.next,gen,n:Infinity};
   resetBurrows(c);
   s.barn.maxHp=s.mode==='endless'?ENDLESS.barn:DIFFICULTY[s.difficulty].barn;
   s.barn.hp=Math.min(s.barn.maxHp,cp.barn.hp+Math.max(0,s.barn.maxHp-cp.barn.maxHp)); s.barn.hitT=null;

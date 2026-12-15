@@ -435,7 +435,7 @@ export function startWave(c,called,intro=false) {
   // 3.6.0 숲의 선물: a milestone wave's first start hands out its free card here, so the checkpoint below holds it (perks.grantGift).
   grantGift(c,index);
   if (!intro || c.cp.wave?.wave.next!==index) c.checkpoint(index);
-  // 3.7.0 숲의 한 해: after the checkpoint, so a replay of the wave says its zone and drops the festival's crate once again, never twice (sim/year.js).
+  // 3.7.0 숲의 한 해: after the checkpoint, so a replay says its zone again; the festival's crate drops on the first start only, as grantGift (sim/year.js).
   yearStart(c,index);
   c.waveStart=null;
   const wave=waveSpec(c,index), lane=mod==='surge'?surgeLane(c,index,wave.groups):null;

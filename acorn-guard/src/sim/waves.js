@@ -51,7 +51,7 @@ function endlessSpec(c,k) {
   // 3.7.0 숲의 우두머리: and a built zone's master takes the seats inside the zone that it may (data/endless-leaders.js withMasters).
   const seats=seatsOf(c.data.WAVES,stages), lineup=withMasters(lapLineup(seats.species,lap),seats.species,lap,n=>lap*story.length+seats.first.findLastIndex(f=>f<=n)+1);
   let seat=seats.first[(k-1)%story.length];
-  const spec={groups:groups.map(g=>ENEMIES[g.enemy].boss ? (isSeat(g.enemy) ? seated(g,lineup[seat++]) : {...g}) : g.pack ? {...g} :
+  const spec={groups:groups.map(g=>ENEMIES[g.enemy].boss ? (isSeat(g.enemy) ? seated(g,lineup[seat++],lap) : {...g}) : g.pack ? {...g} :
     {...g,count:Math.max(1,Math.round(g.count*count)),interval:g.interval*gap}),...(wave.crunch && {crunch:wave.crunch})};
   // 3.5.0: a forest-shaped wave's own list is known to scheduledGroups by this mark (it brings its visitor squad, sim/visitors.js).
   if (forestShaped(c,ENDLESS.offset+k)) FOREST_SPECS.set(spec.groups,{spec,index:ENDLESS.offset+k});

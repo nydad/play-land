@@ -17,6 +17,18 @@
 // A winter leader in a seat takes the seat's health (its group's hpScale: the old leader's base health over its own, as tuning.js extendLate gives a
 // late stage's new leader the weight of the slot it takes, so the wave's weight and its road and front shares hold) and pays the seat's bounty (the
 // group's `seat`, economy.deaths: the endless pay of a leader kill is what that wave paid before). It walks, fights and bites as itself.
+//   heavyFrom / heavy  3.7.0 (M1 verify D7, the owner's "leaders past wave 100 cannot be killed"): from lap `heavyFrom` (0-based: endless wave 97
+//           on) a winter leader in a seat heavier than itself takes heavy[i] times its own health in lap heavyFrom + i (the last for every lap
+//           after), not the seat's. Only the king beetle's seat is heavier than a winter leader (45000 against the ant king's 30000 and the
+//           hedgehog king's 26000; every other seat gives it 0.6 or less, and the eagle in the crow king's seat weighs the same as the crow king). In the deep forest the board fights a field of 200-300 animals that take the forest's whole rise while a leader
+//           takes half of it (ENDLESS_PAY.leaderRise), so a leader gets a small share of the fire; there the ant king (its soldier ants, 4 every 7 s,
+//           each 7.5% of its health at k141, walking ahead of it at 0.8 m/s) and the hedgehog king (curled, it takes a fifth of every hit but
+//           lightning's; its thorns stop up to five towers) in the king beetle's seat (k132, k141, k168) lived 150-225 s with the barn standing.
+//           Lap 2 (k132, k141) takes its own health (1). Lap 3 on (k168, k180, ...) takes 0.6, what the crow king's seat gives the owl: at 1,
+//           k168's hedgehog king still lived 182 s on seed 1 with about 2% of the board's fire, and at 0.7 150 s; 0.7 in lap 2 as well left
+//           k141's ant king a median life near 50 s. The bounty stays the seat's. Lap 1 (k93's ant king in the same seat) is as 3.6.0.
+//   heavyMax  a winter leader's share never goes above its entry here. The ant king's soldier ants take the fire it would take, so at its own health
+//           k141's ant king still lived 204 s with the barn standing on seed 12; it takes at most 0.7 (0.6 from lap 3, as every leader there).
 // 3.7.0 숲의 우두머리 (docs/SEQUEL.md F10): a built zone's master takes a replayed leader's seat inside the zone (MASTERS, withMasters).
 // A leaf of the data layer (enemies.js and forest-year.js only): the sim (waves.js endlessSpec) reads it; the story never does.
 import { ENEMIES } from './enemies.js';
@@ -26,6 +38,7 @@ export const ENDLESS_LEADERS = Object.freeze({
   fromLap: 1, every: 4, take: 2,
   air: 'owl', ground: Object.freeze(['antking', 'frostfox', 'hedgeking']),
   keep: Object.freeze(['bear']),
+  heavyFrom: 2, heavy: Object.freeze([1, 0.6]), heavyMax: Object.freeze({ antking: 0.7 }),
 });
 // Is this leader group a seat (a leader of the replay that is not kept)?
 export const isSeat = species => !!ENEMIES[species]?.boss && !ENDLESS_LEADERS.keep.includes(species);
@@ -40,9 +53,19 @@ export function lapLineup(seats, lap) {
     return R.ground[(m++ + lap) % R.ground.length];
   });
 }
-// The group a seat plays: `leader` in the seat of `g` (the replayed group) with the seat's health, and the seat's species for its bounty.
-export const seated = (g, leader) => leader === g.enemy ? { ...g } :
-  { ...g, enemy: leader, hpScale: (g.hpScale ?? 1) * ENEMIES[g.enemy].hp / ENEMIES[leader].hp, seat: g.enemy };
+// The share of its own health winter leader `leader` takes in a seat heavier than itself in lap `lap` (from heavyFrom), or null before.
+export const heavyShare = (lap, leader) => {
+  const R = ENDLESS_LEADERS;
+  return lap < R.heavyFrom ? null : Math.min(R.heavy[Math.min(lap - R.heavyFrom, R.heavy.length - 1)], R.heavyMax[leader] ?? Infinity);
+};
+// The group a seat plays in lap `lap`: `leader` in the seat of `g` (the replayed group) with the seat's health (from lap heavyFrom, heavyShare's
+// share of its own in a heavier seat), and the seat's species for its bounty.
+const seatWeight = (seat, leader, lap) => {
+  const weight = ENEMIES[seat].hp / ENEMIES[leader].hp, heavy = heavyShare(lap, leader);
+  return heavy !== null && weight > 1 ? heavy : weight;
+};
+export const seated = (g, leader, lap = 0) => leader === g.enemy ? { ...g } :
+  { ...g, enemy: leader, hpScale: (g.hpScale ?? 1) * seatWeight(g.enemy, leader, lap), seat: g.enemy };
 // 3.7.0 the zones' masters (docs/SEQUEL.md F6, F10): a built zone's master (독수리 대장 for 솔숲) takes, inside the zone, every seat that is still a
 // replayed 1부 leader (not a winter leader's: those stay 3.6.0's), is not the king beetle's and flies as the master does. 겨울숲 has none. With 3.6.0's
 // seats the eagle takes the crow king's seats of k36, 38 and 42 (year 1) and k162 (year 2). Like the lineup it is a function of the lap: no seed, no

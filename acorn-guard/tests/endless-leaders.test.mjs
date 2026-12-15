@@ -24,7 +24,7 @@ import { AFFIXES, classHp } from '../src/data/omens.js';
 import { omenFx } from '../src/sim/omen.js';
 import { DT, ENDLESS, WAVE, ULT } from '../src/data/constants.js';
 import { ENDLESS_PAY } from '../src/data/endless-pay.js';
-import { ENDLESS_LEADERS, lapLineup, isSeat } from '../src/data/endless-leaders.js';
+import { ENDLESS_LEADERS, lapLineup, isSeat, heavyShare } from '../src/data/endless-leaders.js';
 import { FOREST } from '../src/data/endless-forest.js';
 import { STORY, bearRule } from '../src/data/text.js';
 import { endlessBrief } from '../src/ui/briefing.js';
@@ -118,19 +118,24 @@ test('3.6.0 laps 2 and 3 bring all nine leaders; each of them brings the four wi
 });
 
 test('3.6.0 a winter leader takes its seat\'s health (within 1%) and pays its seat\'s bounty; every wave\'s leader health holds', () => {
-  const c = context({ mode: 'endless' }), masters = [];
+  const c = context({ mode: 'endless' }), masters = [], capped = [];
   let swapped = 0;
   for (let k = LAP + 1; k <= 5 * LAP; k++) {
-    const groups = leadersAt(c, k), own = authoredLeaders(k);
+    const groups = leadersAt(c, k), own = authoredLeaders(k), lap = Math.floor((k - 1) / LAP);
     let total = 0, was = 0;
     groups.forEach((g, i) => {
       const hp = enemyHp(c, g.enemy, g.path, at(k), false, null, g.hpScale), seatHp = enemyHp(c, own[i].enemy, g.path, at(k), false, null, own[i].hpScale);
-      total += hp; was += seatHp;
+      // 3.7.0 (M1 verify D7): from lap ENDLESS_LEADERS.heavyFrom (k97 on) a winter leader in a seat heavier than itself (only the king beetle's) takes
+      // heavyShare(lap, leader) of its own health, so the wave's leader health is that much lighter; before it, and in every other seat, it is the seat's.
+      const heavier = g.seat && heavyShare(lap, g.enemy) !== null && ENEMIES[g.seat].hp > ENEMIES[g.enemy].hp;
+      const share = heavier ? heavyShare(lap, g.enemy) * ENEMIES[g.enemy].hp / ENEMIES[g.seat].hp : 1;
+      if (share < 1) capped.push(`k${k} ${g.enemy}`);
+      total += hp; was += seatHp * share;
       if (!g.seat) return;
       // 3.7.0: 독수리 대장 in 솔숲's crow king seat of year 2 (k162) is seated the same way.
       if (g.enemy === 'eagle') masters.push(k); else swapped++;
       assert.equal(g.seat, own[i].enemy);
-      assert.ok(Math.abs(hp / seatHp - 1) < 0.01, `k${k} ${g.enemy} in ${g.seat}'s seat: ${hp} against ${seatHp}`);
+      assert.ok(Math.abs(hp / (seatHp * share) - 1) < 0.01, `k${k} ${g.enemy} in ${g.seat}'s seat: ${hp} against ${seatHp} × ${share}`);
       // The bounty is the seat's, at the wave's endless pay.
       assert.ok(baseBounty(c, g.seat, at(k), false, 1) > 0);
     });
@@ -138,6 +143,18 @@ test('3.6.0 a winter leader takes its seat\'s health (within 1%) and pays its se
   }
   assert.equal(swapped, 4 * 8);
   assert.deepEqual(masters, [162]);
+  // D7: the king beetle's seats of laps 3-5 that a winter leader takes; lap 2's (k93's ant king) keeps the seat's health.
+  assert.deepEqual(capped, ['k132 hedgeking', 'k141 antking', 'k168 hedgeking', 'k180 frostfox', 'k216 frostfox']);
+  // D7: lap 2 its own health; lap 3 on 0.6, the owl's share in the crow king's seat (k168's hedgehog king lived 182 s on seed 1 at 1 and 150 s
+  // at 0.7; 0.7 in lap 2 too left k141's ant king a median life near 50 s). The ant king takes at most 0.7 (its soldier ants shield it: at its own
+  // health k141's ant king lived 204 s with the barn standing on seed 12).
+  assert.deepEqual([ENDLESS_LEADERS.heavyFrom, ...ENDLESS_LEADERS.heavy], [2, 1, 0.6]);
+  assert.deepEqual(ENDLESS_LEADERS.heavyMax, { antking: 0.7 });
+  assert.deepEqual([1, 2, 3, 4, 9].map(lap => heavyShare(lap, 'hedgeking')), [null, 1, 0.6, 0.6, 0.6]);
+  assert.deepEqual([1, 2, 3, 4, 9].map(lap => heavyShare(lap, 'antking')), [null, 0.7, 0.6, 0.6, 0.6]);
+  const k93 = leadersAt(c, 93)[0];
+  assert.deepEqual([k93.enemy, k93.seat], ['antking', 'kingbeetle']);
+  close(k93.hpScale, ENEMIES.kingbeetle.hp / ENEMIES.antking.hp);
   // On the field: each winter leader (3.7.0: and the eagle) dies to its hits and pays the seat's bounty (not its own), and the barn takes ENDLESS.heal.
   for (const [type, seat] of [['frostfox', 'boar'], ['owl', 'crowking'], ['antking', 'moleking'], ['hedgeking', 'kingbeetle'], ['eagle', 'crowking']]) {
     const wave = at(60), f = arena('endless', 8, wave), scale = ENEMIES[seat].hp / ENEMIES[type].hp;

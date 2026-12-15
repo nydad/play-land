@@ -2,7 +2,7 @@ import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName} from '../data/enemies.js';
 import {VISITORS} from '../data/visitors.js';
-import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,VISITOR_HINTS} from '../data/text.js';
+import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,TOAD_TEXT,VISITOR_HINTS,toadNotice} from '../data/text.js';
 import {AFFIXES,OMENS,TWIST_NEXT,TWIST_NONE,omenOfStage,omenRule,twistPhase,twistTitle,twistWords} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
@@ -626,7 +626,19 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         if(firstTime(e.by,'flank')) enqueue(road(e.pathId).name+'로 '+nameOf(e.enemy)+' '+e.count+'마리!',
           '두더지 왕이 보냈어요 · 땅속으로 숨어서 와요','moleking','boss',{duration:2800,ttl:8000});
         break;
-      case 'toad':enqueue('황금 두꺼비가 왔어요!','도망가기 전에 찾아봐요','toad');break;
+      // 3.6.0 겨울 황금 두꺼비: the old line promised a hunt the towers did; a slick toad (stage 9, forest wave 25) is the leader's to catch, and
+      // the first one of a run says the rule in its place. The catch is always shown (a jackpot notice, the gold edge); the first leap and the
+      // escape are toasts.
+      case 'toad': {
+        const first=e.slick && told(surprisesSaid,'slickToad'), [title,desc]=toadNotice(e,first);
+        enqueue(title,desc,'toad',first?'intro':undefined,first?{duration:2800,ttl:6000}:undefined);break;
+      }
+      case 'status':if(e.toad && e.status==='leap' && told(surprisesSaid,'toadLeap')) enqueue(TOAD_TEXT.leap,'','toad','toast',{duration:2000,ttl:3000});break;
+      case 'toadCatch': {
+        const [title,desc]=TOAD_TEXT.caught(number(e.amount),e.king);
+        luck.jackpot();enqueue(title,desc,'toad','jackpot',{duration:2600,ttl:5000});haptic(40);break;
+      }
+      case 'toadEscape':enqueue(TOAD_TEXT.escape,'','toad','toast',{duration:2200,ttl:6000});break;
       // 3.0.9: a crate is an event: the light pillar, the minimap ping and the edge arrow (world.js) say where; the notice says it is there.
       case 'crateDrop':enqueue('보급이 떨어졌어요!','반짝이는 빛기둥으로 달려가요 · '+Math.round(e.ttl ?? K.CRATE.ttl)+'초 안에','crate','jackpot',{duration:2600,ttl:7000});haptic(30);break;
       case 'crateExpire':enqueue('보급이 사라졌어요','다음 보급을 기다려요','crate','toast',{duration:1800});break;

@@ -1,8 +1,8 @@
 import { ENEMIES, TIERS, TIER_TRAIT, PLATED, tierOf, tierShields, frostResistOf, blurredAt, storyHealth, bossScale } from '../data/enemies.js';
-import { AFFIXES, TILT, WANTED, classHp, omenArmor } from '../data/omens.js';
+import { AFFIXES, SALT, TILT, WANTED, classHp, omenArmor } from '../data/omens.js';
 import { omenFx } from './omen.js';
-import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT, LAST_STAND, ROAR, GROUNDED, WARD } from '../data/constants.js';
-import { newId, dec, dist2, position, sampleRoute } from './world.js';
+import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT, LAST_STAND, ROAR, GROUNDED, WARD, TOAD } from '../data/constants.js';
+import { newId, dec, dist2, mix, position, sampleRoute } from './world.js';
 import { ENDLESS_PAY } from '../data/endless-pay.js';
 import { liveSite } from './forest.js';
 import { FOREST } from '../data/endless-forest.js';
@@ -156,9 +156,18 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     else if (affix==='burrow') m.dig=AFFIXES.burrow;
   }
   if (wanted) m.wanted=WANTED.escape*m.route.length;
+  // 3.6.0 겨울 황금 두꺼비 (TOAD): a toad under the winter rule is slick (no tower, trap, pool or fire finds it: it never joins c.grid, and combat.hit
+  // and poison turn it away) and a king for TOAD.kingShare of the waves (a hash of the run's seed and the wave, so a retry and a reload agree; no
+  // random draw). It sits on c.toads for the hero's catch (economy.catchToads); its leaps live on the private record.
+  if (type==='toad' && toadRule(c,wave)) {
+    e.slick=true;
+    if (mix(c.s.run.seed,wave,SALT.kingToad)<TOAD.kingShare) { e.king=true; e.size*=TOAD.kingSize; }
+    m.leapT=0; m.leaps=0; m.leapCd=0; m.caught=false;
+  }
   position(e,m.route,m);
   if (type==='moleking') m.timer=a.ability.burrow;
-  c.mob.set(e,m); c.enemyById.set(e.id,e); c.s.enemies.push(e); c.grid.add(e);
+  c.mob.set(e,m); c.enemyById.set(e.id,e); c.s.enemies.push(e);
+  if (e.slick) c.toads.push(e); else c.grid.add(e);
   row.alive++;
   if (!c.seen.has(type)) { c.seen.add(type); c.emit('newEnemy',{enemy:type}); }
   // Told once per run like the first elite: the flag is written only when set and saved with the run record (a reload does not tell it again).
@@ -179,9 +188,11 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     const hud = { id:e.id,type,hp:e.hp,maxHp:e.maxHp,phase:0,stand:0,standT:0,road:1,roar:0,reach:0 };
     m.hud = hud; c.s.bosses.push(hud); bossEvent(c,e,'intro',0);
   }
-  if (type==='toad') c.emit('toad',{id:e.id});
+  if (type==='toad') c.emit('toad',{id:e.id,...(e.slick && { slick:true }),...(e.king && { king:true })});
   return e;
 }
+// 3.6.0 겨울 황금 두꺼비: whether a toad of `wave` is slick (TOAD): story stage TOAD.storyFrom on, endless wave TOAD.endlessFrom on.
+export const toadRule=(c,wave)=>c.s.mode==='story' ? c.s.chapter>=TOAD.storyFrom : wave-ENDLESS.offset>=TOAD.endlessFrom;
 export function status(c,e,status,on) { c.events.push({type:'status',id:e.id,status,on}); }
 function bossEvent(c,e,ability,r) {
   e.ability=ability; e.abilityT=1.2; c.emit('bossAbility',{id:e.id,ability,x:e.x,z:e.z,r});
@@ -512,6 +523,7 @@ export function moveEnemies(c) {
     let nominal=e.boss ? speed*speedMul*rush*m.bossPace : Math.min(THREAT.maxSpeed,speed*speedMul*rush*m.pace*gale*modRoar);
     // The sprint stops at LAST_STAND.cap, or at the leader's own pace when that is above it (the multiplier is in `boost`, the rest of the pace is not).
     if (boost>own) nominal=Math.min(nominal,Math.max(nominal/boost*own,LAST_STAND.cap));
+    if (e.slick) nominal+=toadLeap(c,e,m);
     if (!e.frozen && !e.stunned) {
       // An airborne hare feels no slow (honey, water, ice are ground things); a freeze or a stun still holds it.
       const held=e.airborne ? 0 : Math.min(STATUS.maxSlow,e.slow), before=e.d;
@@ -536,7 +548,7 @@ export function moveEnemies(c) {
     if (e.wet && !(e.wet=dec(e.wet,DT))) status(c,e,'wet',false);
     m.charge=dec(m.charge,DT); e.hitT=Math.min(99,e.hitT+DT); e.spawnT+=DT;
     e.abilityT=dec(e.abilityT,DT); if (!e.abilityT) e.ability=null;
-    c.grid.add(e);
+    if (!e.slick) c.grid.add(e);
     if ((e.type==='ladybug' || m.affix==='heal') && e.hp>0 && !e.frozen && !e.stunned) healers[healerCount++]=e;
   }
   // The HUD records say how many animals of the leader's wave its roar quickens (the bar's line shows only while some are).
@@ -577,6 +589,22 @@ export function moveEnemies(c) {
     if (m.healSum) { c.events.push({type:'heal',id:e.id,amount:m.healSum}); m.healSum=0; }
   }
   return needsSweep;
+}
+// 3.6.0 겨울 황금 두꺼비: a slick toad the hero comes within TOAD.startle m of leaps TOAD.leap m ahead along its road over TOAD.leapTime s (the
+// pace it adds this tick), in an arc of TOAD.hop m (e.y); at most TOAD.leaps times, TOAD.leapGap s after each landing. moveEnemies clamps it at the
+// road's end (the end is an escape, economy.leaks) and the hero may catch it in the air. A function of the tick: no random draw. The 'leap' and
+// 'land' statuses carry `toad` (the hare's carry nothing) for the HUD's first-leap line and the croak.
+function toadLeap(c,e,m) {
+  m.leapCd=dec(m.leapCd,DT);
+  if (!(m.leapT>0) && m.leaps<TOAD.leaps && !m.leapCd && dist2(e,c.s.hero)<=TOAD.startle**2) {
+    m.leapT=TOAD.leapTime; m.leaps++;
+    c.events.push({type:'status',id:e.id,status:'leap',on:true,toad:true});
+  }
+  if (!(m.leapT>0)) return 0;
+  m.leapT=dec(m.leapT,DT);
+  e.y=TOAD.hop*Math.sin(Math.PI*(1-m.leapT/TOAD.leapTime));
+  if (!m.leapT) { e.y=0; m.leapCd=TOAD.leapGap; c.events.push({type:'status',id:e.id,status:'land',on:true,toad:true}); }
+  return TOAD.leap/TOAD.leapTime;
 }
 function warnStun(c,e,r) {
   const hud=c.mob.get(e).hud, remaining=1.5;
@@ -746,6 +774,9 @@ function hedgeking(c,e,hud,a,m) {
   if (!(m.charge>0)) { m.curl=false; stunMarked(c,e,hud,a.stun,'thorns'); }
 }
 export function removeEnemy(c,e) {
-  c.grid.remove(e); c.enemyById.delete(e.id); c.waveById.get(e.wave).alive--; c.mob.get(e).dead=true;
+  // 3.6.0 a slick toad is on c.toads, never on the grid.
+  if (e.slick) { const at=c.toads.indexOf(e); if (at>=0) c.toads.splice(at,1); }
+  else c.grid.remove(e);
+  c.enemyById.delete(e.id); c.waveById.get(e.wave).alive--; c.mob.get(e).dead=true;
   if (e.boss && !e.decoy) c.s.bosses.splice(c.s.bosses.findIndex(b=>b.id===e.id),1);
 }

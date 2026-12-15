@@ -663,6 +663,8 @@ export function createView(canvas, options = {}) {
           frostPuff(e.x, e.y, e.z);
           break;
         }
+        // 3.6.0 a toad the leader caught does not fall: its toadCatch (below) sends it hopping home.
+        if (e.caught) break;
         // 3.3.0 the hero cheers when a leader falls.
         if (e.boss) {
           village.cheer(2.6);
@@ -681,6 +683,24 @@ export function createView(canvas, options = {}) {
         if (!TRANSFORMS[e.enemy]) enemies.kill(e, bearSits(s));
         break;
       }
+      // 3.6.0 겨울 황금 두꺼비: the leader caught a slick toad. A coin fountain where it was and coins flying to the leader (the acorns are poured at
+      // the leader's feet: sim pourAcorns), the leader's hop with both arms up, a burst of stars, the amount in gold, and the toad hops home
+      // (view/leak-runners.js home). The burst stands in for the big '퐁!': pongBig at integration.
+      case 'toadCatch': {
+        const y = terrain.height(e.x, e.z), hy = terrain.height(h.x, h.z);
+        fx.jackpot(e, y);
+        for (let i = 0; i < 6; i++) fx.zip(e.x + Math.sin(i * 2.4) * 0.3, y + 0.6, e.z + Math.cos(i * 2.4) * 0.3, h.x, hy + 0.9, h.z, 0.12 + i * 0.05, h);
+        village.hop();
+        // pongBig at integration
+        fx.burst('star', e.x, y + 1.1, e.z, e.king ? 16 : 11, 0xffe27a, 2.6, true);
+        feel.bump(FEEL.jackpot);
+        numbers.add(e, e.amount, e.x, y + 1.6, e.z, 'gold');
+        enemies.home(e, s);
+        break;
+      }
+      case 'toadEscape':
+        enemies.home(e, s);
+        break;
       case 'jackpot': {
         // A lucky toad can emit both its rolled tier and its toad tier for the same drop.
         const next = pending[index + 1];

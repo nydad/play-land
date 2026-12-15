@@ -14,11 +14,12 @@ import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { ABILITIES } from '../src/data/abilities.js';
-import { BOOMERANG, COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FIRE, FLIGHT, GROUNDED, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, RALLY, SKILL_CHAPTER, SLOT, STATUS, SYNERGY, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
-import { initWorld, walkable, routes, coverage, position, random, sampleRoute, nearestOnRoute } from '../src/sim/world.js';
-import { spawn, moveEnemies, abilities, reveal, waveHp, queueReinforcements, releaseReinforcements } from '../src/sim/enemies.js';
+import { BOOMERANG, COIN, CRATE, DAMAGE, DIFFICULTY, DT, ENDLESS, FEVER, FIRE, FLIGHT, GROUNDED, HERO, LOGROLL, LUCK, MATCHUP, PAD, PERK_RULE, RALLY, SKILL_CHAPTER, SLOT, STATUS, SYNERGY, TOAD, TRAP, ULT, WAVE, feverKills } from '../src/data/constants.js';
+import { SALT } from '../src/data/omens.js';
+import { initWorld, walkable, routes, coverage, position, random, sampleRoute, nearestOnRoute, mix } from '../src/sim/world.js';
+import { spawn, moveEnemies, abilities, reveal, waveHp, queueReinforcements, releaseReinforcements, toadRule } from '../src/sim/enemies.js';
 import { lay, act, hit, payload, areaHit, dots, poison, startUlt, logBurst, logTarget, finishCast, projectiles, traps, previewLog, logs, startHoney, honeyPools, startRally, autoRally, heroDamage, select } from '../src/sim/combat.js';
-import { drop, coins, deaths, leaks, crates } from '../src/sim/economy.js';
+import { drop, coins, deaths, leaks, crates, catchToads, baseBounty } from '../src/sim/economy.js';
 import { tickFever } from '../src/sim/luck.js';
 import { fieldsTick } from '../src/sim/awaken.js';
 import { lanePressure, auras, info, model, recommendedBuild } from '../src/sim/towers.js';
@@ -1953,6 +1954,209 @@ test('toads use the first eligible wave and chance, skip bosses, and pay a jackp
   assert.deepEqual(c.events.find(ev=>ev.type==='jackpot'),{type:'jackpot',tier:'toad',x:e.x,z:e.z,amount:ENEMIES.toad.coin});
 });
 
+// ---- 3.6.0 겨울 황금 두꺼비 (TOAD): from stage 9 (forest wave 25) a toad is slick: no tower finds it and the leader's hand catches it ----
+// One sim tick of the arena in the order of sim/index.js tick, from the honey pools to the deaths (no spawner, no leaks: a test calls those).
+function arenaTick(c) {
+  c.tick++; c.s.t+=DT;
+  honeyPools(c); auras(c); moveEnemies(c); catchToads(c); logs(c); reveal(c); act(c); projectiles(c); traps(c); dots(c); fieldsTick(c); deaths(c);
+}
+// A run seed whose toad of `wave` is a king (or not): the hash of the run's seed and the wave, no random draw.
+const kingSeed=(wave,king=true)=>{ for (let seed=1;;seed++) if ((mix(seed,wave,SALT.kingToad)<TOAD.kingShare)===king) return seed; };
+// A stage-9 practice run with the waves called at once and the cards taken: steps until a toad comes and returns it.
+function nextToad(sim,seconds=120) {
+  const s=sim.state;
+  for (let i=0;i<ticksFor(seconds);i++) {
+    if (s.phase==='perk' && s.perks.offer) sample(sim,{type:'pickPerk',offerId:s.perks.offer.id,index:0});
+    if (s.wave.canCall) sample(sim,{type:'callWave'});
+    sim.step(DT);
+    const ev=sim.drainEvents().find(e=>e.type==='toad');
+    if (ev) return {ev,toad:s.enemies.find(e=>e.id===ev.id)};
+  }
+  assert.fail('no toad in '+seconds+' s');
+}
+test('3.6.0 toad hunt: the rule starts at story stage 9 and endless wave 25, and a slick toad is off the grid on its own list',()=>{
+  assert.deepEqual([TOAD.storyFrom,TOAD.endlessFrom,TOAD.catchR,TOAD.catchMul,TOAD.king,TOAD.kingShare,TOAD.startle,TOAD.leap,TOAD.leapTime,TOAD.leapGap,TOAD.leaps],
+    [9,25,1.3,2,3,1/6,3.2,2.8,0.4,1.5,2]);
+  assert.equal(SALT.kingToad,0x6fb3); assert.equal(RULES_VERSION,14);
+  for (const [chapter,slick] of [[1,false],[8,false],[9,true],[20,true]]) {
+    const c=arena(chapter), e=mob(c,'toad',10);
+    assert.equal(toadRule(c,1),slick); assert.equal(e.slick===true,slick,'stage '+chapter);
+    assert.equal(c.toads.includes(e),slick); assert.equal(c.grid.near(e.x,e.z,2,[]).includes(e),!slick);
+    moveEnemies(c);
+    assert.equal(c.grid.near(e.x,e.z,2,[]).includes(e),!slick,'the rebuild keeps it off the grid');
+    assert.deepEqual(c.events.find(ev=>ev.type==='toad'),{type:'toad',id:e.id,...(slick && {slick:true})});
+  }
+  const c=arena(8); c.s.mode='endless';
+  for (const [k,slick] of [[24,false],[25,true],[40,true]]) {
+    const wave=ENDLESS.offset+k; c.waveById.set(wave,{alive:0});
+    assert.equal(toadRule(c,wave),slick,'endless k '+k); assert.equal(spawn(c,'toad','N',wave,false,5).slick===true,slick);
+  }
+  // A mouse is never slick; removing a slick toad takes it off its list.
+  const d=arena(9), mouse=mob(d,'mouse'), toad=mob(d,'toad');
+  assert.ok(!mouse.slick && d.toads.length===1);
+  toad.hp=0; d.deaths.push(toad); d.mob.get(toad).caught=true; deaths(d);
+  assert.equal(d.toads.length,0);
+});
+test('3.6.0 toad hunt (a): no tower, trap, log, fire or honey touches a slick toad, while the same ring hits a stage-1 toad',()=>{
+  const ring=chapter=>{
+    const c=arena(chapter), route=c.paths.get('N'), spot={};
+    Object.assign(c.s.hero,{x:60,z:60});
+    c.s.pools=[]; c.s.money=0;
+    for (const [i,type] of ['sling','cannon','trap','fountain','hive','shroom','mirror','dandelion'].entries()) {
+      sampleRoute(route,12+4*i,spot);
+      tower(c,type,5,i%2 ? 'B' : 'A',spot.x+(i%2 ? 2.5 : -2.5),spot.z+1);
+    }
+    for (let i=0;i<ticksFor(8);i++) arenaTick(c);                 // the traps are laid first
+    const laid=c.s.traps.map(q=>q.id);
+    c.events.length=0;
+    const e=mob(c,'toad',8), hp=e.hp;
+    for (let i=0;i<ticksFor(10);i++) arenaTick(c);
+    return {c,e,hp,laid};
+  };
+  const {c,e,hp,laid}=ring(9);
+  assert.ok(e.slick); assert.equal(e.hp,hp,'full health after 10 s'); assert.equal(e.slow,0);
+  assert.ok(!c.events.some(ev=>(ev.type==='kill' || ev.type==='status' || ev.type==='hit' || ev.type==='dot' || ev.type==='trapPop') && ev.id===e.id));
+  assert.ok(laid.length>0 && laid.every(id=>c.s.traps.some(q=>q.id===id)),'the trap stock is unchanged');
+  assert.ok(c.s.towers.every(t=>t.dmgDealt===0),'no tower dealt a point');
+  // A burst, a fire patch and a honey pool right on it: untouched, no slow.
+  logBurst(c,e.x,e.z);
+  c.fields.push({kind:'fire',owner:'hero',x:e.x,z:e.z,r:FIRE.radius,t:FIRE.time,clock:0,period:FIRE.period,p:payload(c,'hero','hero',null,0,'fire',false,'fire'),slow:0,freeze:0,flat:0});
+  Object.assign(c.s.hero,{x:e.x+3,z:e.z,honeyCd:0}); startHoney(c,{targetId:e.id}); Object.assign(c.s.hero,{x:60,z:60});
+  for (let i=0;i<ticksFor(2);i++) arenaTick(c);
+  assert.equal(e.hp,hp); assert.equal(e.slow,0); assert.ok(!e.poison && !e.wet && !e.frozen && !e.stunned);
+  assert.ok(!c.events.some(ev=>ev.id===e.id && ['hit','dot','kill','status'].includes(ev.type)));
+  // The control: the same ring at stage 1 hits the toad there.
+  const plain=ring(1);
+  assert.ok(!plain.e.slick && (plain.e.hp<plain.hp || plain.c.events.some(ev=>ev.type==='kill' && ev.id===plain.e.id)));
+});
+test('3.6.0 toad hunt (b): the leader 1.2 m ahead catches it the next tick, for twice its bounty (a king six times), as a kill with no jackpot',()=>{
+  for (const king of [false,true]) {
+    const c=arena(9); c.s.run.seed=kingSeed(1,king);
+    const e=mob(c,'toad',20), spot=sampleRoute(c.paths.get('N'),e.d+1.2,{});
+    assert.equal(e.king===true,king); near(e.size,ENEMIES.toad.size*(king ? TOAD.kingSize : 1));
+    Object.assign(c.s.hero,{x:spot.x,z:spot.z});
+    // A draw that would roll a mega tier for an ordinary kill: the catch rolls no tier, so it changes nothing.
+    const kills=c.s.stats.kills, xp=c.s.hero.xp;
+    c.rng=rollNear(LUCK.megaChance,false);
+    arenaTick(c);
+    const amount=Math.floor(baseBounty(c,'toad',1,false,1,0)*TOAD.catchMul*(king ? TOAD.king : 1)+1e-9);
+    assert.deepEqual(c.events.find(ev=>ev.type==='toadCatch'),{type:'toadCatch',id:e.id,x:e.x,z:e.z,amount,king});
+    const kill=c.events.find(ev=>ev.type==='kill');
+    assert.deepEqual([kill.id,kill.by,kill.caught,kill.value,kill.towerId],[e.id,'hero',true,amount,null]);
+    assert.ok(!c.events.some(ev=>ev.type==='jackpot'),'no jackpot banner on top of the catch');
+    assert.equal(c.s.stats.kills,kills+1); assert.equal(c.s.stats.chapterStats.kills,1); assert.equal(c.s.hero.xp,xp+ENEMIES.toad.xp);
+    assert.equal(c.s.coins.reduce((n,q)=>n+q.value,0),amount,'poured at the leader\'s feet');
+    assert.ok(c.s.coins.every(q=>Math.hypot(q.x-spot.x,q.z-spot.z)<=2.01));
+    assert.ok(c.s.coins.every(q=>!q.golden),'no gold or mega tier');
+    assert.ok(e.hp===0 && !c.toads.length && c.mob.get(e).dead);
+  }
+  // Out of reach (catchR + size) it is not caught; a stage-1 toad under the leader is never caught by hand.
+  const c=arena(9), e=mob(c,'toad',20), far=sampleRoute(c.paths.get('N'),e.d+TOAD.catchR+e.size+TOAD.startle+1,{});
+  Object.assign(c.s.hero,{x:far.x,z:far.z}); arenaTick(c);
+  assert.ok(!c.events.some(ev=>ev.type==='toadCatch') && e.hp>0);
+  const old=arena(1), t=mob(old,'toad',20); Object.assign(old.s.hero,{x:t.x,z:t.z}); arenaTick(old);
+  assert.ok(!old.events.some(ev=>ev.type==='toadCatch') && t.hp>0);
+});
+test('3.6.0 toad hunt (c): a slick toad at the barn hops home: toadEscape, no bite, no leak, no acorns',()=>{
+  const c=arena(9), route=c.paths.get('N');
+  c.s.barn={x:MAP.barn.x,z:MAP.barn.z,hp:80,maxHp:100,hitT:null}; c.s.money=50;
+  Object.assign(c.s.hero,{x:60,z:60});
+  const e=mob(c,'toad',route.length-0.05);
+  moveEnemies(c); leaks(c);
+  assert.deepEqual(c.events.filter(ev=>ev.type==='toadEscape'),[{type:'toadEscape',id:e.id,x:e.x,z:e.z}]);
+  assert.ok(!c.events.some(ev=>ev.type==='leak' || ev.type==='kill'));
+  assert.deepEqual([c.s.barn.hp,c.s.barn.hitT,c.s.stats.leaks,c.s.money,c.s.enemies.length,c.toads.length],[80,null,0,50,0,0]);
+});
+test('3.6.0 toad hunt (d): the leader within 3.2 m startles it 2.8 m ahead in 0.4 s, twice at most, 1.5 s apart, clamped at the road\'s end, with no random draw',()=>{
+  const run=(startle,d=20,seconds=8)=>{
+    const c=arena(9), e=mob(c,'toad',d), log=[];
+    Object.assign(c.s.hero,{x:60,z:60});
+    for (let i=0;i<ticksFor(seconds) && c.s.enemies.includes(e);i++) {
+      if (startle) Object.assign(c.s.hero,{x:e.x+2.6,z:e.z});   // beside it: inside TOAD.startle, outside the catch
+      moveEnemies(c); catchToads(c);
+      for (const ev of c.events.splice(0)) if (ev.type==='status' && ev.id===e.id) log.push({...ev,tick:i});
+      log.push({d:e.d,y:e.y,tick:i});
+    }
+    return {c,e,log};
+  };
+  const walk=run(false), jump=run(true), leapTicks=ticksFor(TOAD.leapTime);
+  const statuses=jump.log.filter(r=>r.type==='status');
+  assert.deepEqual(statuses.map(r=>r.status),['leap','land','leap','land'],'two leaps, no more');
+  assert.ok(statuses.every(r=>r.toad===true && r.on===true));
+  const [leap1,land1,leap2]=statuses;
+  assert.equal(land1.tick-leap1.tick,leapTicks-1,'the landing is the leap\'s 24th tick');
+  assert.equal(leap2.tick-land1.tick,ticksFor(TOAD.leapGap),'1.5 s on the ground between leaps');
+  const at=(r,tick)=>r.log.find(x=>x.tick===tick && x.d!==undefined).d;
+  assert.ok(Math.abs(at(jump,leapTicks-1)-at(walk,leapTicks-1)-TOAD.leap)<1e-6,'2.8 m ahead of the walk after 0.4 s');
+  assert.ok(Math.abs(at(jump,jump.log.at(-1).tick)-at(walk,jump.log.at(-1).tick)-2*TOAD.leap)<1e-6,'two leaps, 5.6 m');
+  const peak=Math.max(...jump.log.filter(x=>x.y!==undefined && x.tick<=land1.tick).map(x=>x.y));
+  assert.ok(peak>TOAD.hop*0.99 && peak<=TOAD.hop,'the arc peaks at TOAD.hop'); assert.equal(jump.log.find(x=>x.tick===land1.tick && x.y!==undefined).y,0);
+  assert.equal(jump.c.rng,walk.c.rng,'no random draw'); assert.ok(!jump.c.events.some(ev=>ev.type==='toadCatch'));
+  // Near the road's end a leap stops at the end, which is an escape (leaks).
+  const route=arena(9).paths.get('N'), end=run(true,route.length-1,1);
+  assert.equal(end.e.d,route.length);
+  end.c.s.barn={x:0,z:0,hp:100,maxHp:100,hitT:null}; leaks(end.c);
+  assert.ok(end.c.events.some(ev=>ev.type==='toadEscape'));
+});
+test('3.6.0 toad hunt (e): about one wave in six has a king toad, and the same toad is king live, after a retry and after a reload',()=>{
+  let kings=0, toads=0;
+  for (let seed=1;seed<=200;seed++) for (let wave=49;wave<=54;wave++) {
+    const c=arena(9); c.s.run.seed=seed; c.waveById.set(wave,{alive:0});
+    const e=spawn(c,'toad','N',wave,false,5), rng=c.rng;
+    toads++; if (e.king) kings++;
+    assert.equal(e.king===true,mix(seed,wave,SALT.kingToad)<TOAD.kingShare); assert.equal(c.rng,rng);
+  }
+  assert.ok(kings/toads>=0.12 && kings/toads<=0.22,'king share '+kings/toads);
+  // Seed 10's first stage-9 toad is a king: live, after a loss and a retry from the wave, and in a reloaded save.
+  const live=practiceSim(9,{seed:10}); live.cmd({type:'skipIntro'});
+  const first=nextToad(live), saved=JSON.parse(JSON.stringify(live.save()));
+  assert.deepEqual(first.ev,{type:'toad',id:first.toad.id,slick:true,king:true});
+  assert.equal(first.toad.size,ENEMIES.toad.size*TOAD.kingSize);
+  live.state.barn.hp=0; live.step(DT); assert.equal(live.state.phase,'lost');
+  sample(live,{type:'retry',from:'wave'});
+  const again=nextToad(live);
+  assert.equal(again.toad.wave,first.toad.wave); assert.ok(again.toad.king && again.ev.king);
+  const back=createSim({save:saved}); assert.equal(back.state.enemies.length,0);
+  back.cmd({type:'skipIntro'});
+  const reloaded=nextToad(back);
+  assert.equal(reloaded.toad.wave,first.toad.wave); assert.ok(reloaded.toad.king && reloaded.ev.king && reloaded.toad.slick);
+});
+test('3.6.0 toad hunt (f): before the rule a tower still kills the toad for the old toad jackpot (endless wave 24)',()=>{
+  const c=arena(8); c.s.mode='endless';
+  const wave=ENDLESS.offset+24; c.waveById.set(wave,{alive:0});
+  const e=spawn(c,'toad','N',wave,false,10);
+  assert.ok(!e.slick && c.grid.near(e.x,e.z,2,[]).includes(e));
+  c.rng=ordinaryKillSeed(); strike(c,e,Math.ceil(e.hp),'beam'); deaths(c);
+  const kill=c.events.find(ev=>ev.type==='kill');
+  assert.equal(kill.caught,undefined); assert.notEqual(kill.by,undefined);
+  assert.equal(c.events.find(ev=>ev.type==='jackpot')?.tier,'toad');
+  assert.ok(!c.events.some(ev=>ev.type==='toadCatch'));
+});
+test('3.6.0 toad hunt (g): the normal bot runs ahead and catches most slick toads (stages 9-12, seeds 1-2)',t=>{
+  let came=0, caught=0, escaped=0;
+  for (const stage of [9,10,11,12]) for (const seed of [1,2]) {
+    const sim=practiceSim(stage,{seed,skill:'normal',manualUpgrade:true,nearTowers:true,holdIntro:true}), s=sim.state, bot=createBot(sim,{seed,skill:'normal'});
+    sample(sim,{type:'skipIntro'});
+    // A boss wave brings no toad: the run stops once the stage's last wave is out and no slick toad is left (or the stage ends).
+    const last=WAVES[stage-1].length-1, done=()=>['lost','victory','chapterClear'].includes(s.phase) ||
+      (s.wave.latestIndex===last && !s.enemies.some(e=>e.slick && e.hp>0));
+    for (let i=0;i<6000 && !done();i++) {
+      bot.tick(0.1);
+      for (let k=0;k<6;k++) {
+        sim.step(DT);
+        for (const e of sim.drainEvents()) {
+          if (e.type==='toad' && e.slick) came++;
+          if (e.type==='toadCatch') caught++;
+          if (e.type==='toadEscape') escaped++;
+          assert.ok(!(e.type==='jackpot' && e.tier==='toad'),'no toad jackpot under the rule');
+        }
+        if (['perk','lost','victory','chapterClear'].includes(s.phase)) break;
+      }
+    }
+  }
+  t.diagnostic('slick toads caught '+caught+'/'+came+', escaped '+escaped);
+  assert.ok(came>=8 && caught+escaped===came); assert.ok(caught/came>=0.6,'caught '+caught+' of '+came);
+});
 test('each kill rolls one gold or mega tier and drops its full value as collectible coins',()=>{
   const mega=LUCK.megaChance, gold=mega+Math.min(COIN.goldChance,PERK_RULE.maxGold);
   const width=Math.min(0.001,mega,(gold-mega)/2,1-gold);

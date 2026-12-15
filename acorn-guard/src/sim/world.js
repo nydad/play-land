@@ -398,6 +398,8 @@ export function initWorld(c) {
   c.mouthIds = new Set(c.data.MAP.burrows.map(b=>b.pathId));
   c.foot = { ...FOOTPRINT, ...c.data.MAP.footprint };
   c.grid = new Grid();
+  // 3.6.0 the slick golden toads on the field (sim/enemies.js spawn): never on the grid, so the hero's catch reads this short list.
+  c.toads = [];
   c.wounded = new Grid();
   c.healers = []; c.healed = [];
   c.coinGrid = new Grid();

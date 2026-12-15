@@ -35,6 +35,8 @@ const LIMITS = {
   // 3.5.0 the guests (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): six worm pops and four frog croaks a second, one deer bleat a second, the
   // badgers' scratching two at a time (update()), a snowball's crunch or hiss and a badger breaking out.
   wormPop: [6, 1], croak: [4, 1], bleat: [1, 1], scratch: [2, 0.5], crunch: [2, 0.2], hiss: [2, 0.3], breach: [1, 0.4],
+  // 3.6.0 겨울 황금 두꺼비: a slick toad's '개굴' as it leaps from the leader, and the catch (one at a time).
+  ribbit: [2, 0.3], toadCatch: [1, 0.5],
 };
 // 3.5.0 오소리: one scratch every DIG_BEAT s of sim time from each digging badger, at most DIG_VOICES of them.
 const DIG_BEAT = 0.6, DIG_VOICES = 2;
@@ -42,7 +44,7 @@ const DEFAULT_LIMIT = [2, 0.12];
 // What the slot machine and the star roulette tell the UI to sound (main.js onCrateResult).
 const REWARDS = ['shower', 'ult', 'fever', 'xp', 'rain', 'starSpin', 'starUp', 'starJackpot'].map(name => 'reward-' + name);
 const MELODIC = new Set([
-  'gold', 'coin', 'pay', 'upgrade', 'sell', 'level', 'pick', 'ready', 'toad',
+  'gold', 'coin', 'pay', 'upgrade', 'sell', 'level', 'pick', 'ready', 'toad', 'toadCatch',
   'horn', 'rally', 'waveClear', 'call', 'alarm', 'bossDefeat', 'sting', 'chapterClear', 'victory', 'lost', 'chapter', 'combo',
   'goldDrop', 'jackpot', 'luckyStar', 'feverStart', 'feverChime', ...REWARDS, 'evolve', 'leak', 'honeyReady',
 ]);
@@ -309,6 +311,8 @@ export function createAudio() {
         case 'status': {
           // 3.4.0 홀씨 그물: a bird glued down, and taking off again.
           if (e.status === 'grounded') { play(e.on ? 'grounded' : 'unground', e, 1); break; }
+          // 3.6.0 a slick toad leaps from the leader with a soft two-note '개굴' (its landing is the hare's hop).
+          if (e.toad === true && e.status === 'leap') { play('ribbit', e, 2); break; }
           if (!e.on || !STATUS[e.status]) break;
           // Moles bob up and down on one beat: a squeak, not the mole king's rumble.
           const dig = (e.status === 'burrow' || e.status === 'surface') && !state.bosses?.some(b => b.id === e.id);
@@ -358,7 +362,9 @@ export function createAudio() {
           play('fall', e, 6);
           break;
         case 'knock': swarmSound('rustle', e, 0); break;
-        case 'kill': defeat(e, ending, state.stats?.combo ?? 0); break;
+        // 3.6.0 a toad the leader caught sounds its catch (toadCatch), not a fall.
+        case 'kill': if (!e.caught) defeat(e, ending, state.stats?.combo ?? 0); break;
+        case 'toadCatch': play('toadCatch', e, 6, e.king ? 1 : 0); break;
         case 'jackpot':
           if (jackpotFundsPurchase(state, e.amount)) play('jackpot', e, 6, e.tier);
           else play('goldDrop', e, 3);

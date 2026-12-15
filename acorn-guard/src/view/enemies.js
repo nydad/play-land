@@ -10,6 +10,8 @@ import { armourCut, shredLevel, groundedLift } from './status-cues.js';
 import { LeakRunners } from './leak-runners.js';
 import { mergeAt } from '../sim/world.js';
 import { SOIL, SNOW, sacColor } from './guest-looks.js';
+// 3.6.0 겨울 황금 두꺼비: a slick toad's gold ground ring (m) and the period of the glint on its back (s).
+const SLICK_RING = 0.9, SLICK_GLINT = 0.6;
 
 // 3.2.0 방어↓: the chevrons over a body whose armour is reduced (a V pointing down, orange like the word), with a dark rim for the grass.
 const SHRED_TINT = 0xffb347, SHRED_RIM = 0x3a2418, SHRED_BODIES = [14, 7, 3];
@@ -655,7 +657,8 @@ export class Enemies {
       const lift = groundedLift(e);
       const base = lift >= 0 ? ground + GROUNDED.y + (flyingHeight(FLIGHT.height, e.id, t) - GROUNDED.y) * lift :
         gliding || hare ? ground + e.y : fly ? ground + Math.min(1,e.spawnT / .45) * flyingHeight(e.y, e.id, t) - (sticky ? 0.25 : 0) :
-        ground + Math.abs(walk) * hop * (sticky ? 0.35 : 1);
+        // 3.6.0 a slick toad's leap is the sim's arc (e.y), without the walking hop.
+        e.slick === true && e.y > 0 ? ground + e.y : ground + Math.abs(walk) * hop * (sticky ? 0.35 : 1);
       // v2.1 enrage (붉은): a hurt red animal runs faster, wears the rush red and throbs.
       const angry = e.angry === true;
       // v3.1.6 그림자: a blurred body shimmers pale violet (tint 8) and cannot be aimed at.
@@ -756,7 +759,14 @@ export class Enemies {
       const top = base + (e.hidden && e.revealed ? this.model('mole', true).height : layer.height) * scale;
       if (e.shred > 0 || e.bare > 0) this.shredMark(e, x, top + (e.elite ? 0.55 : 0.12) * scale + (e.plated === true ? 0.1 : 0), z, scale, t);
       if (e.grounded === true) this.groundedMark(e, x, y, z, ground, layer.height * scale, scale, t);
-      if (e.elite) this.crowns.add(place(x, top + 0.02, z, scale * 1.15, scale * 1.15, scale * 1.15, e.yaw));
+      if (e.elite || e.king === true) this.crowns.add(place(x, top + 0.02, z, scale * 1.15, scale * 1.15, scale * 1.15, e.yaw));
+      // 3.6.0 겨울 황금 두꺼비: a slick toad (no tower finds it: the leader catches it) has a soft gold ring under it (SLICK_RING m, a king's as much
+      // bigger as it is) and a glint on its back every SLICK_GLINT s; a king wears the elite crown (above).
+      if (e.slick === true) {
+        const k = e.size / (ENEMIES.toad.size || e.size), u = ((t + e.id * 0.37) % SLICK_GLINT) / SLICK_GLINT;
+        this.fx.mark(x, ground + 0.045, z, SLICK_RING * k, 0xffd34b, 0.35, 0.74);
+        if (u < 0.3) this.fx.facingStar(x + 0.1 * scale, top - 0.04 * scale, z, 0.34 * k * Math.sin(Math.PI * u / 0.3), 0xfff1a6);
+      }
       if (e.plated === true) this.plate(e, type, x, base, z, scale, walk);
       // v3.1.8 an affix's aura and icon, a wanted elite's gold ring (view/disable-marks.js), told how far it is from escaping.
       if (this.marks && (e.affix !== undefined || e.wanted === true))
@@ -838,6 +848,11 @@ export class Enemies {
     this.bosses.delete(id);
     this.shells.delete(id);
     return rig;
+  }
+  // 3.6.0 a slick toad the leader caught, or one that reached the barn, hops home (view/leak-runners.js home); a king at its own size.
+  home(e, s) {
+    const old = this.find(e.id);
+    this.runners.home(e, old, s, artScale('toad', false) * (old?.size ?? ENEMIES.toad.size) / ENEMIES.toad.size);
   }
   leak(e, s, spawn) {
     const old = this.find(e.id) ?? spawn;

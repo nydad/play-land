@@ -4,7 +4,8 @@ import { PERKS } from '../data/perks.js';
 import { TOWERS } from '../data/towers.js';
 import { HERO, HONEY, FEVER, SKILL_CHAPTER } from '../data/constants.js';
 import { navigator } from './bot-nav.js';
-import { routes } from './world.js';
+import { routes, sampleRoute } from './world.js';
+import { ENEMIES } from '../data/enemies.js';
 import { keystoneFits } from './perks.js';
 import { RESTING } from '../data/endless-forest.js';
 
@@ -39,6 +40,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   let decision=0, replan=0, path=[], goal=null, lock=null, gen=-1, prior='';
   let anchor=null, stalled=0, moving=false, bypass=null, bypassTime=0;
   let damageSamples=[];
+  const toadSpot={x:0,z:0,yaw:0};
   let lastRetries=s.run.retries, retryWave=null, lastWave=s.wave.latest;
   const buildOrders=garrisons.map(({orders})=>orders.filter(([id])=>plots.has(id)));
   // v2: the upgrade merit reads the roads (sim towerNeeds) from chapter 3. Probe controls: `shuffle`
@@ -339,6 +341,18 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       let length=0, prev=s.hero;
       for (const p of route) { length+=distance(prev,p); prev=p; }
       if (route.length && distance(prev,q)<1.25 && length/walkSpeed()+0.3<q.ttl) return {...q,radius:0.75,key:'crate'+q.id};
+    }
+    // 3.6.0 겨울 황금 두꺼비: a slick toad is the hero's to catch (no tower touches it). Run to its road 2 m ahead of it when the hero gets there before
+    // the toad leaves its road (the lazy bot only when that run is 15 m or less); it leaps forward, into the hero's arms.
+    for (const e of s.enemies) {
+      if (!e.slick || e.hp<=0) continue;
+      const road=paths.get(e.pathId);
+      if (!road) continue;
+      const spot=sampleRoute(road,Math.min(road.length,e.d+2),toadSpot), route=nav.route(s.hero,spot);
+      let length=0, prev=s.hero;
+      for (const p of route) { length+=distance(prev,p); prev=p; }
+      if (route.length && (!lazy || length<=15) && length/walkSpeed()+0.3<(road.length-e.d)/ENEMIES.toad.speed)
+        return {x:spot.x,z:spot.z,radius:0.9,key:'toad'+e.id};
     }
     const job=nextJob();
     if (job) {

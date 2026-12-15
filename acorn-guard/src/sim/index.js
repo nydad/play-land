@@ -12,7 +12,7 @@ import { capture, rememberCards, settleBoard, restore, readSave, validRunId, MAX
 import { prepareCoverage, padCommand, pads, wake, moveHero, auras, reconcilePrices, recommend, info, towerTag, buildPerHundred, options, towerNeeds } from './towers.js';
 import { act, projectiles, traps, dots, startUlt, finishCast, startHoney, honeyPools, honeyCooldown, autoRally, rallyCooldown, previewLog, logs } from './combat.js';
 import { fieldsTick } from './awaken.js';
-import { deaths, leaks, coins, crates, crateInterval } from './economy.js';
+import { deaths, leaks, coins, crates, crateInterval, catchToads } from './economy.js';
 import { moveEnemies, abilities, reveal } from './enemies.js';
 import { chapterStats, chapter, nextChapter, finishIntro, startWave, spawner, complete, finishVictory, callState } from './waves.js';
 import { countdownBefore } from './omen.js';
@@ -139,6 +139,8 @@ function tick(c) {
   honeyPools(c);
   auras(c);
   const needsSweep=moveEnemies(c);
+  // 3.6.0 겨울 황금 두꺼비: the hero catches a slick toad he reaches (paid in deaths below).
+  catchToads(c);
   logs(c); abilities(c);
   if (s.bosses.length) auras(c);
   reveal(c);

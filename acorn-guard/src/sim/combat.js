@@ -82,6 +82,8 @@ export function towerPayload(c,t,b,roll=true) {
 // v2 third round: a hornet's poison also melts the animal (`melt`): while poisoned it takes that
 // much more damage from every source.
 export function poison(c,e,stacks,dps,max,shred,owner,melt=0,time=STATUS.poisonTime,lethal=null) {
+  // 3.6.0 a slick golden toad (sim/enemies.js spawn) takes no venom: only the hero's catch takes it (economy.catchToads).
+  if (e.slick) return;
   const pool=c.mob.get(e).pool;
   pool.max=Math.max(pool.max,max); pool.stacks=Math.min(pool.max,pool.stacks+stacks);
   pool.dps=Math.max(pool.dps,dps); pool.shred=Math.max(pool.shred,shred); pool.melt=Math.max(pool.melt,melt);
@@ -147,7 +149,8 @@ function markUnder(m,value,time) {
 // crush is weighed where it is made, logs).
 const RISING=new Set(['hero','ult','fire','pop']);
 export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.dtype==='beam') {
-  if (e.hp<=0) return;
+  // 3.6.0 a slick golden toad takes no hit at all (it is off c.grid, so nothing aims at it; this stops a hit by id): the hero catches it.
+  if (e.hp<=0 || e.slick) return;
   // v2.1 black tier: the first hit on a shielded animal does nothing but break the shield.
   if (e.shield) { e.shield=false; e.hitT=0; c.emit('shieldBreak',{id:e.id,x:e.x,z:e.z,...p.contact}); return; }
   const m=c.mob.get(e), table=DAMAGE[p.dtype];
@@ -855,7 +858,8 @@ export function honeyCooldown(c) { return Math.max(HONEY.minCooldown,HONEY.coold
 const honeySlow=e=>HONEY.slow*(e.boss?HONEY.bossSlow:1);
 // A boss in reach first, then a requested live target in reach, then the densest group (ties: lower id).
 function honeyCenter(c,targetId) {
-  const h=c.s.hero, r=honeyRadius(c), inReach=e=>e && e.hp>0 && dist2(e,h)<=(HONEY.reach+e.size)**2;
+  // 3.6.0 a requested slick golden toad is no aim (no pool finds it: it is off the grid).
+  const h=c.s.hero, r=honeyRadius(c), inReach=e=>e && e.hp>0 && !e.slick && dist2(e,h)<=(HONEY.reach+e.size)**2;
   let boss=null;
   for (const hud of c.s.bosses) {
     const e=c.enemyById.get(hud.id);
@@ -988,7 +992,8 @@ export function logs(c) {
     const lo=Math.min(from,log.d)-mem.width, hi=Math.max(from,log.d)+mem.width;
     for (const e of c.s.enemies) {
       if (mem.hit.size>=mem.hits) break;
-      if (e.hp<=0 || e.flying || (e.hidden && !e.revealed) || mem.hit.has(e.id)) continue;
+      // 3.6.0 the log rolls past a slick golden toad (hit would turn it away; skipping it keeps the log's hits for the others).
+      if (e.hp<=0 || e.slick || e.flying || (e.hidden && !e.revealed) || mem.hit.has(e.id)) continue;
       // v2.2: on a merged stretch it crushes the animals of every road that walks it.
       const d=onRoad(e,c.mob.get(e).route.length-e.d,mem.road);
       if (d===null || d<lo || d>hi) continue;

@@ -25,6 +25,8 @@ function pop(age) {
 }
 // 3.3.0 a shot kicks the whole tower (it squats a little as it fires: KICK_TIME s); a star or a lucky star makes it hop (POP_TIME s).
 const KICK_TIME = 0.12, POP_TIME = 0.4;
+// 3.6.0 겨울 황금 두꺼비: the leader that catches a toad hops HERO_HOP[1] m in HERO_HOP[0] s with both arms up (hop()).
+const HERO_HOP = [0.42, 0.32];
 // 3.4.0 an idle dandelion lets a seed or two drift off its globe every SEED_DRIFT[0]..[1] s (view only: the view's own random).
 const SEED_DRIFT = [3, 5];
 // 3.4.0 the scarecrow's circles where the hero stands by it: its guard (dashed straw) and the chime's wake ring (pale sky blue).
@@ -54,6 +56,7 @@ export class Village {
     this.rally = false;
     this.hornT = 0;
     this.cheerT = 0;
+    this.hopT = 0;
     this.pops = new Map();
     this.stepSide = 1;
     // 3.4.0 an awakened seednet (끈끈 홀씨) stands on the field this frame (the grounded birds glow amber: view/enemies.js).
@@ -77,6 +80,7 @@ export class Village {
     this.rally = false;
     this.hornT = 0;
     this.cheerT = 0;
+    this.hopT = 0;
     this.pops.clear();
     this.recommend = null;
     this.wake = 0;
@@ -315,7 +319,8 @@ export class Village {
       this.plot(p, this.towerById.get(p.towerId), h, time, s.phase==='chapterIntro');
     const root = this.hero.rig.root,
       p = this.params;
-    root.position.set(h.x, ground, h.z);
+    this.hopT = Math.max(0, this.hopT - dt);
+    root.position.set(h.x, ground + (this.hopT > 0 ? HERO_HOP[1] * Math.sin(Math.PI * this.hopT / HERO_HOP[0]) * this.fx.feel.motion : 0), h.z);
     root.rotation.y = turn(root.rotation.y, h.yaw, 1 - Math.exp(-dt * 19));
     p.speed = h.speed;
     p.throwT = h.throwT;
@@ -337,8 +342,8 @@ export class Village {
       p.onPad = false;
     } else {
       const r = 0.84 + 0.035 * Math.sin(time * 3);
-      this.fx.mark(h.x, root.position.y + 0.051, h.z, r + 0.05, 0x144e98, 0.89, 0.84);
-      this.fx.mark(h.x, root.position.y + 0.054, h.z, r, 0x4edfff, 0.98, 0.88);
+      this.fx.mark(h.x, ground + 0.051, h.z, r + 0.05, 0x144e98, 0.89, 0.84);
+      this.fx.mark(h.x, ground + 0.054, h.z, r, 0x4edfff, 0.98, 0.88);
       this.fx.mark(
         h.x,
         ground + 0.04,
@@ -405,6 +410,11 @@ export class Village {
   // 3.3.0 the same pose for a leader's fall or a stage's clear (`seconds`); a new star or lucky star on tower `id` makes it hop.
   cheer(seconds) {
     this.cheerT = Math.max(this.cheerT, seconds);
+  }
+  // 3.6.0 a short hop with both arms up (a caught toad).
+  hop() {
+    this.hopT = HERO_HOP[0];
+    this.cheer(HERO_HOP[0] + 0.5);
   }
   pop(id, time) {
     this.pops.set(id, time);

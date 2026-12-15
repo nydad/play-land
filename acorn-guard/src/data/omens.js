@@ -215,4 +215,5 @@ export const AMBUSH = Object.freeze({ chance: 0.42, warn: 4, from: 0.4, to: 0.6,
 export const WANTED = Object.freeze({ waves: Object.freeze([3, 5]), escape: 0.75, purse: 0.75, color: 0xffc21f, name: '현상수배' });
 
 // The salts of the derived rolls (any distinct numbers).
-export const SALT = Object.freeze({ affix: 0x1f3a, kind: 0x2b51, wanted: 0x3c68, ambush: 0x4d85, ambushAt: 0x5ea2 });
+// 3.6.0 kingToad: whether a slick golden toad of a wave is a king (sim/enemies.js spawn, constants.js TOAD).
+export const SALT = Object.freeze({ affix: 0x1f3a, kind: 0x2b51, wanted: 0x3c68, ambush: 0x4d85, ambushAt: 0x5ea2, kingToad: 0x6fb3 });

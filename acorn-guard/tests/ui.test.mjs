@@ -17,11 +17,11 @@ import { SYNERGIES } from '../src/data/synergies.js';
 import { makeTray, TARGETS, mirrorAdvice } from '../src/ui/tray.js';
 import { recommendedBuild, strongLine } from '../src/ui/counters.js';
 import { CHAPTERS } from '../src/data/chapters.js';
-import { DT, FEVER, ROAR, SLOT, LAST_STAND, SUPPLY, PERK_RULE } from '../src/data/constants.js';
+import { DT, FEVER, ROAR, SLOT, LAST_STAND, SUPPLY, PERK_RULE, TOAD } from '../src/data/constants.js';
 import { ABILITIES } from '../src/data/abilities.js';
 import { TILT, TWIST } from '../src/data/omens.js';
 import { icon } from '../src/ui/icons.js';
-import { LEADER_RULES, TOWER_BOOK, WINTER_BOOK, wardWords } from '../src/data/text.js';
+import { LEADER_RULES, TOWER_BOOK, WINTER_BOOK, wardWords, TOAD_TEXT, toadNotice, ENEMY_INTRO } from '../src/data/text.js';
 import { compact, percent } from '../src/data/units.js';
 import { big } from '../src/ui/dom.js';
 import { readFileSync } from 'node:fs';
@@ -2819,4 +2819,46 @@ test('3.6.0 the log aim: a pulsing orange ring where 불 통나무 would land, w
   const view=readFileSync(new URL('../src/view/index.js',import.meta.url),'utf8'),aim=readFileSync(new URL('../src/view/log-aim.js',import.meta.url),'utf8');
   assert.match(view,/if \(s\.phase === 'wave' \|\| s\.phase === 'countdown'\) drawLogAim\(fx, s\.hero, groundAt, clock, feel\.motion, feel\.flash\);/);
   assert.doesNotMatch(aim,/^import /m,'pure: no three.js, no layer');
+});
+
+// ---- 3.6.0 겨울 황금 두꺼비 (data/constants.js TOAD): from stage 9 and forest wave 25 the toad is slick and the leader catches it ----
+test('3.6.0 the golden toad\'s notices: the plain, slick, first-slick and king spawn lines, the first leap, the catch and the escape', () => {
+  const firstSlick = ['두꺼비가 반질반질해졌어요!', '초소 도토리가 미끄러져요 · 대장이 손으로 잡아요'];
+  // The spawn event's lines (the event carries slick and king only when they are true).
+  assert.deepEqual(toadNotice({ type: 'toad', id: 4 }, false), ['황금 두꺼비가 왔어요!', '초소가 잡으면 도토리가 쏟아져요']);
+  assert.deepEqual(toadNotice({ type: 'toad', id: 4 }, true), toadNotice({ type: 'toad', id: 4 }, false), 'a plain toad never says the rule');
+  assert.deepEqual(toadNotice({ slick: true }, false), ['황금 두꺼비가 왔어요!', '초소는 못 맞혀요 · 대장이 달려가 잡아요']);
+  assert.deepEqual(toadNotice({ slick: true, king: true }, false), ['왕두꺼비가 왔어요!', '잡으면 도토리 세 배 · 대장이 달려가 잡아요']);
+  assert.equal(TOAD.king, 3, '세 배');
+  // The first slick toad of a run says the rule in its line's place, a king as well (its crown shows it).
+  assert.deepEqual(toadNotice({ slick: true }, true), firstSlick);
+  assert.deepEqual(toadNotice({ slick: true, king: true }, true), firstSlick);
+  assert.equal(TOAD_TEXT.leap, '폴짝! 앞질러 가서 잡아요');
+  assert.deepEqual(TOAD_TEXT.caught('1,234', false), ['개굴! 두꺼비를 잡았어요', '도토리 +1,234']);
+  assert.deepEqual(TOAD_TEXT.caught('3,702', true), ['왕두꺼비를 잡았어요!', '도토리 +3,702']);
+  assert.equal(TOAD_TEXT.escape, '두꺼비가 집으로 갔어요 · 다음엔 먼저 달려가요');
+  assert.equal(ENEMY_INTRO.toad, '황금 두꺼비 · 도토리를 가득 품었어요 · 9스테이지와 끝없는 숲 25웨이브부터는 반질반질해서 대장이 달려가 손으로 잡아요.');
+  // Short enough for a 360 px strip: a title of at most 16 characters, a line of at most 30.
+  for (const [title, line] of [TOAD_TEXT.spawn, TOAD_TEXT.slick, firstSlick, TOAD_TEXT.king, TOAD_TEXT.caught('123,456', true), TOAD_TEXT.caught('123,456', false)])
+    assert.ok(title.length <= 16 && line.length <= 30, title + ' / ' + line);
+  assert.ok(TOAD_TEXT.leap.length <= 16 && TOAD_TEXT.escape.length <= 30);
+  // The wiring (ui/index.js): the spawn line, the rule told once a run (an intro), the first leap's toast once a run, the catch always shown as a
+  // jackpot with the gold edge and a 40 ms buzz, the escape a toast. The old line ('도망가기 전에 찾아봐요') promised a chase the towers made.
+  const index = ui('index.js');
+  assert.doesNotMatch(index, /도망가기 전에 찾아봐요/);
+  assert.match(index, /case 'toad': \{\n\s*const first=e\.slick && told\(surprisesSaid,'slickToad'\), \[title,desc\]=toadNotice\(e,first\);\n\s*enqueue\(title,desc,'toad',first\?'intro':undefined,first\?\{duration:2800,ttl:6000\}:undefined\);break;/);
+  assert.match(index, /case 'status':if\(e\.toad && e\.status==='leap' && told\(surprisesSaid,'toadLeap'\)\) enqueue\(TOAD_TEXT\.leap,'','toad','toast',\{duration:2000,ttl:3000\}\);break;/);
+  assert.match(index, /case 'toadCatch': \{\n\s*const \[title,desc\]=TOAD_TEXT\.caught\(number\(e\.amount\),e\.king\);\n\s*luck\.jackpot\(\);enqueue\(title,desc,'toad','jackpot',\{duration:2600,ttl:5000\}\);haptic\(40\);break;/);
+  assert.match(index, /case 'toadEscape':enqueue\(TOAD_TEXT\.escape,'','toad','toast',\{duration:2200,ttl:6000\}\);break;/);
+  // On the strip the catch outranks a toast and a banner that came with it, and shows its amount.
+  const run = strip();
+  run.q.enqueue(TOAD_TEXT.escape, '', 'toad', 'toast', { duration: 2200, ttl: 6000 });
+  run.q.enqueue('웨이브 12 시작!', '', 'barn');
+  const [title, desc] = TOAD_TEXT.caught('2,160', true);
+  run.q.enqueue(title, desc, 'toad', 'jackpot', { duration: 2600, ttl: 5000 });
+  run.q.update();
+  assert.equal(run.q.current.title, '왕두꺼비를 잡았어요!'); assert.equal(run.q.current.desc, '도토리 +2,160');
+  assert.equal(run.q.current.priority, NOTICE_PRIORITY.jackpot);
+  run.advance(9000);
+  assert.deepEqual(run.shownTitles, ['왕두꺼비를 잡았어요!', '웨이브 12 시작!', TOAD_TEXT.escape]);
 });

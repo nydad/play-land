@@ -305,7 +305,7 @@ export function chapter(c,initial,nextMod,nextChampions) {
     c.killWindow.length=0; c.lastMultiKillTick=null;
     s.stats.chapterStats=chapterStats(); addMoney(s, gift); s.barn.hp=s.barn.maxHp; s.barn.hitT=null;
     s.perks.rerolls=PERK_RULE.rerolls; s.projectiles.length=s.crates.length=s.coins.length=s.enemies.length=s.bosses.length=s.pools.length=s.logs.length=s.traps.length=0;
-    c.waveById.clear(); c.enemyById.clear(); c.grid.clear(); finishCast(c);
+    c.waveById.clear(); c.enemyById.clear(); c.grid.clear(); c.toads.length=0; finishCast(c);
     for (const t of s.towers) {
       t.stunned=t.disabled=t.wakeDwell=t.straw=0; t.beams.length=0; t.targetId=null; // 3.4.0 straw: every scarecrow stands
       Object.assign(towerMemory(c,t),{chapterDamage:0,chapterKills:0});

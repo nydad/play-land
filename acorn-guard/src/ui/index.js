@@ -26,7 +26,7 @@ import {wayRow,forecastLoad,loadClass,FOLD_LOADS,forestTag,forestChip,forestBann
 import {loadSettings,saveSetting,makeMvpBook,PACES,records} from './share.js';
 import {previewThreats,countersFor,THREAT_ICONS,THREAT_LONG} from './counters.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
-import {evolveNotice} from './hero-looks.js';
+import {evolveNotice,gearNotice} from './hero-looks.js';
 import {makeRecordWatch,storedBest,marksOf,leaderMarkNotice,milestoneNotice,RECORD_NOTICE,MILESTONE_NOTICE} from './endless.js';
 import {zoneChips,zoneBand,refundNotice,festivalNotice,yearNotice,yearNoticeDue,YEAR_NOTICE_KEY,ZONE_NOTICE,FESTIVAL_NOTICE,REFUND_NOTICE,YEAR_NOTICE} from './endless.js';
 import {builtZoneAt} from '../data/forest-year.js';
@@ -51,6 +51,19 @@ const FOREST_NOTICE=Object.freeze({overModal:true,priority:5,duration:3600,ttl:1
 // 3.7.0: a notice told once a device keeps its localStorage key; where storage is blocked it is told again on a later load rather than never.
 const storedFlag=key=>{try {return localStorage.getItem(key)==='1';} catch {return false;}};
 const storeFlag=key=>{try {localStorage.setItem(key,'1');} catch { /* blocked: told again next time */ }};
+// Their list version: the ids told, one JSON list under a key ([] when storage is blocked or the value unreadable).
+const storedList=key=>{try {const list=JSON.parse(localStorage.getItem(key) ?? '[]');return Array.isArray(list) ? list : [];} catch {return [];}};
+const storeList=(key,list)=>{try {localStorage.setItem(key,JSON.stringify(list));} catch { /* blocked: told once a page load */ }};
+// 3.7.0 the hero's gear (the sim's gearGain): each piece's toast shows once a device, its id kept in GEAR_SEEN_KEY (M2's boots join the list), and
+// once a page load where storage is blocked (gearToldHere). The sim tells the gear again on the first tick after a load past its wave: no toast then.
+const GEAR_SEEN_KEY='acorn-guard-gear-seen-v1',gearToldHere=new Set();
+const gearFirst=id=>{
+  if(gearToldHere.has(id)) return false;
+  gearToldHere.add(id);
+  const seen=storedList(GEAR_SEEN_KEY);
+  if(seen.includes(id)) return false;
+  storeList(GEAR_SEEN_KEY,[...seen,id]);return true;
+};
 // 3.6.0 the burning log button with a full gauge: its word and what a screen reader says, by whether a press would throw now (hud).
 const ULT_STATE=Object.freeze({aim:['불!','던질 수 있어요'],far:['멀어요','던질 적이 멀어요'],busy:['굴러요','통나무가 구르고 있어요'],wait:['준비','적이 오면 쓸 수 있어요']});
 // 3.4.0: the hold's toast says why the call bar waits. A plain toast (priority 1, ttl 8 s) lost the strip to the boss's and the fever's captions
@@ -632,7 +645,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
           nextAbilityToast=performance.now()+ABILITY_GAP;
           enqueue(e.ability==='roar' && roarWords[id] || abilities[e.ability],'',id,'ability',{leader:id});
         }
-        haptic(38);break;
+        // 3.7.0 the eagle's wind is silent by design (its mint marks and bossCue tell it): no haptic either.
+        if(e.ability!=='wind') haptic(38);
+        break;
       }
       case 'spawn':
         disableBook.see(e);
@@ -807,6 +822,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // 3.7.0 숲의 한 해: a built zone's band as its first wave starts, and the 숲지기 festival's line in place of its crate's own.
       case 'zoneEnter':if(live.mode==='endless') {const band=zoneBand(e);if(band) {enqueue(band[0],band[1],'forest','banner',ZONE_NOTICE);haptic(30);}}break;
       case 'festival':if(live.mode==='endless') {const [title,line]=festivalNotice(e);notices.drop(crateNotice);enqueue(title,line,'crate','jackpot',FESTIVAL_NOTICE);haptic(40);}break;
+      // 3.7.0 깃털 어깨받이: the gear's toast, once a device (gearFirst); it waits until it is seen, as the hero's new looks do.
+      case 'gearGain':{const look=gearNotice(e.id);if(look && gearFirst(e.id)) {enqueue(look[0],look[1],'evolve','evolve',{overModal:true,duration:2800,ttl:Infinity});haptic(30);}}break;
       case 'milestone':
         if(live.mode==='endless' && e.k>0) {const [title,desc]=milestoneNotice(e.k);enqueue(title,desc,'forest','banner',MILESTONE_NOTICE);haptic(40);}
         break;

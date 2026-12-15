@@ -3866,3 +3866,60 @@ test('3.7.0 the wheel\'s notices: the zone band, the refund line, the festival, 
   const words=readFileSync(new URL('../src/data/forest-year.js',import.meta.url),'utf8');
   assert.deepEqual([...new Set(words)].filter(ch=>full.has(ch.codePointAt(0)) && !hud.has(ch.codePointAt(0))),[],'rebuild the subset: python3 scripts/subset-font.py');
 });
+
+// ---- 3.7.0 verify D3, D4: the gear's toast once a device, and the eagle's silent wind. The HUD's own lines (src/ui/index.js) run here on
+// stand-ins, as above: a page load is a fresh copy of its gear helpers (their told set), and the device's storage is a stub that outlives it. ----
+import { gearNotice } from '../src/ui/hero-looks.js';
+test('3.7.0 the feather\'s toast shows at the first gain, once a device: not at a second gain or after a reload, and once a page load without storage',t=>{
+  const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
+  const helpers=ui.match(/\nconst storedList=[\s\S]*?\nconst gearFirst=[\s\S]*?\n\};\n/)?.[0], line=ui.match(/\n      case 'gearGain':[^\n]*\n/)?.[0];
+  assert.ok(helpers && line,'the gear helpers and the HUD\'s gearGain case');
+  assert.match(helpers,/const GEAR_SEEN_KEY='acorn-guard-gear-seen-v1'/);
+  const said=[];
+  const load=()=>new Function('gearNotice','enqueue','haptic',helpers+'return e=>{switch(e.type){'+line+'}};')(gearNotice,(...a)=>said.push(a.slice(0,4)),()=>{});
+  // The sim's own gains: a run loaded past k49 tells the gear on its first tick, again at every load.
+  const save=yearFixture('endless-330-k100-start');
+  const gains=()=>{ const sim=createSim({save,manualUpgrade:true}); sim.drainEvents(); sim.step(DT); return sim.drainEvents().filter(e=>e.type==='gearGain'); };
+  const first=gains();
+  assert.deepEqual(first,[{type:'gearGain',id:'feather'}]);
+  const data=new Map();
+  globalThis.localStorage={getItem:k=>data.get(k) ?? null,setItem:(k,v)=>{data.set(k,String(v));},removeItem:k=>{data.delete(k);}};
+  t.after(()=>{ delete globalThis.localStorage; });
+  const toast=['깃털 어깨받이를 달았어요!','꿀 위로 낮게 나는 새가 떨어져요','evolve','evolve'];
+  assert.deepEqual(gearNotice('feather'),toast.slice(0,2));
+  let page=load();
+  for(const e of first) page(e);
+  assert.deepEqual(said,[toast],'the first gain');
+  assert.deepEqual(JSON.parse(data.get('acorn-guard-gear-seen-v1')),['feather']);
+  page({type:'gearGain',id:'feather'});
+  assert.equal(said.length,1,'a second gain');
+  page=load();
+  for(const e of gains()) page(e);
+  assert.equal(said.length,1,'a gain after a reload');
+  // The list keeps other ids (M2's boots), and an unreadable value is written over.
+  data.set('acorn-guard-gear-seen-v1','["boots"]');
+  load()({type:'gearGain',id:'feather'});
+  assert.equal(said.length,2);
+  assert.deepEqual(JSON.parse(data.get('acorn-guard-gear-seen-v1')),['boots','feather']);
+  data.set('acorn-guard-gear-seen-v1','{oops');
+  load()({type:'gearGain',id:'feather'});
+  assert.equal(said.length,3);
+  assert.deepEqual(JSON.parse(data.get('acorn-guard-gear-seen-v1')),['feather']);
+  // Storage blocked (every read and write throws): once a page load, never twice in one.
+  globalThis.localStorage={getItem(){ throw Error('blocked'); },setItem(){ throw Error('blocked'); }};
+  said.length=0;
+  page=load();
+  page({type:'gearGain',id:'feather'}); page({type:'gearGain',id:'feather'});
+  assert.equal(said.length,1);
+  load()({type:'gearGain',id:'feather'});
+  assert.equal(said.length,2,'told again on a later load rather than never');
+  // An id with no toast says nothing.
+  load()({type:'gearGain',id:'nothing'});
+  assert.equal(said.length,2);
+});
+
+test('3.7.0 the eagle\'s wind is silent: no haptic for its bossAbility, every other ability keeps it',()=>{
+  const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
+  assert.match(ui,/\n      case 'bossAbility': \{[\s\S]*?\n        if\(e\.ability!=='wind'\) haptic\(38\);\n        break;\n      \}/);
+  assert.equal((ui.match(/haptic\(38\)/g) ?? []).length,1);
+});

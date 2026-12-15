@@ -1247,6 +1247,8 @@ html, body {
   .ag-omens.ag-two {flex-wrap:nowrap;}
   #ui .ag-omens.ag-two .ag-omen {padding:0 2px;justify-content:center;}
   .ag-omens.ag-two .ag-omen b {display:none;}
+  /* 3.7.0: so is 겨울숲's next omen's count (its dashed, faint chip still says it is the next one). */
+  .ag-omens.ag-two .ag-omen-in {display:none;}
   /* v2.1: a notice beside the wave row keeps a readable width (the forecast gives way while it shows), and
      the band grows to the notice's two or three lines instead of clipping its second half. */
   .ag-band.ag-has-event {flex-direction:row;align-items:start;justify-content:center;
@@ -1575,6 +1577,9 @@ html, body {
 .ag-omens[hidden] {display:none;}
 /* (`#ui button` sets the paper colour and a button's padding with an id's weight, so these rules name #ui as well.) */
 #ui .ag-twist {background:linear-gradient(#fff1d4,#f6d6a0);}
+/* 3.7.0 겨울숲: the next omen's chip (ui/index.js showOmenChip) is faint and dashed, with when it comes beside its name. */
+#ui .ag-omen-next {opacity:.72; border-style:dashed;}
+.ag-omen .ag-omen-in {margin-left:4px;}
 /* A crate lying on the field: a bubble with its time, over the 3D light pillar; and the edge pin pulses gold. */
 .ag-alert.crate {border-radius:9px; padding:1px 7px; font-size:14px; color:#5a3206; background:linear-gradient(#fff2b0,#ffc952);
   animation:ag-crate-bob .7s ease-in-out infinite alternate;}

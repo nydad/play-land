@@ -51,6 +51,9 @@ export const BOSS_GIMMICK = {
   // 3.7.0 솔숲's master (data/enemies.js eagle): its gust and the seed net's answer.
   eagle: a => `날개 바람에 뒤 동물이 ${a.wind.time}초 빨라져요 · 홀씨 그물에 걸리면 바람이 늦어요`,
 };
+// 3.7.0 the eagle's first gust in a fight (ui/index.js bossAbility 'wind'): what it does and its answer. Not a BOSS_PHASE row, since every one of
+// those has a sound (tests/bosses.test.mjs) and the wind has none.
+export const EAGLE_WIND = a => ['독수리 대장이 바람을 불러요!', `뒤의 동물이 ${a.wind.time}초 빨라져요 · 홀씨 그물로 떨어뜨려요`];
 // v3.1.7 what the four late leaders say the first time each does something new in a fight (title, line); the numbers come from the data.
 export const BOSS_PHASE = {
   call: a => ['개미왕이 개미를 불러요!', `굴마다 개미 ${a.callCount}마리가 몰려와요 · 전투개미도 계속 나와요`],

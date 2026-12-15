@@ -3927,3 +3927,72 @@ test('3.7.0 the eagle\'s wind is silent: no haptic for its bossAbility, every ot
   assert.match(ui,/\n      case 'bossAbility': \{[\s\S]*?\n        if\(e\.ability!=='wind'\) haptic\(38\);\n        break;\n      \}/);
   assert.equal((ui.match(/haptic\(38\)/g) ?? []).length,1);
 });
+
+// ---- 3.7.0 review: the HUD's new lines, run on stand-ins from src/ui/index.js's own source as above ----
+import { ENEMIES as SPECIES, tierName as speciesName } from '../src/data/enemies.js';
+import { VISITORS as VISIT_ROWS } from '../src/data/visitors.js';
+import { EAGLE_WIND } from '../src/data/text.js';
+const hudSource=()=>readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
+
+test('3.7.0 review: the swallow\'s first sighting is a guest\'s ("새 친구! 제비" over the rest of its line, the guest\'s rank); others keep the plain intro',()=>{
+  const fn=hudSource().match(/\n  function enemyNotice\(id,who\) \{[\s\S]*?\n  \}\n/)?.[0];
+  assert.ok(fn,'enemyNotice in the HUD');
+  const said=[];
+  const notice=new Function('ENEMY_INTRO','ENEMIES','VISITORS','GUEST_INTRO_NOTICE','tierName','eliteIntro','nameOf','state','enqueue',fn+'return enemyNotice;')(
+    ENEMY_INTRO,SPECIES,VISIT_ROWS,GUEST_INTRO_NOTICE,speciesName,()=>'',id=>SPECIES[id] ? speciesName(id,8) : '',()=>({chapter:8}),(...a)=>said.push(a));
+  notice('swallow');
+  assert.deepEqual(said,[['새 친구! 제비','빠르게 날다가 5초마다 내려와요 · 내려올 땐 대포도 덫도 닿아요.','swallow','intro',GUEST_INTRO_NOTICE]]);
+  const syllables=part=>(part.match(/[가-힣0-9]/g) ?? []).length;
+  for(const part of said[0][1].split('·')) assert.ok(syllables(part)<=16,part);
+  said.length=0;
+  notice('crow');
+  assert.equal(said.length,1);
+  assert.equal(said[0][4],undefined,'a plain intro keeps its rank');
+  assert.ok(!said[0][0].startsWith('새 친구!'));
+});
+
+test('3.7.0 review: a paid bar break buzzes and the first of a run says what it gave; a later one only buzzes, an unpaid one is quiet',()=>{
+  const line=hudSource().match(/\n      case 'phaseBreak':[^\n]*\n/)?.[0];
+  assert.ok(line,'the HUD\'s phaseBreak case');
+  const said=[],buzz=[],surprisesSaid=new Set(),told=(set,key)=>!set.has(key) && !!set.add(key);
+  const live={mode:'endless'};
+  const page=new Function('live','haptic','told','surprisesSaid','enqueue','return e=>{switch(e.type){'+line+'}};')(live,ms=>buzz.push(ms),told,surprisesSaid,(...a)=>said.push(a));
+  page({type:'phaseBreak',id:7,enemy:'bear',phase:1,pay:false});
+  assert.deepEqual([buzz,said],[[],[]],'an unpaid break');
+  page({type:'phaseBreak',id:7,enemy:'bear',phase:1,pay:true});
+  assert.deepEqual(buzz,[25]);
+  assert.deepEqual(said,[['대장 막대가 깨졌어요!','도토리 비가 와요 · 멈춘 초소도 깨어나요','bear','boss',{duration:2800,ttl:6000}]]);
+  assert.ok(said[0][0].length<=16 && said[0][1].length<=30);
+  page({type:'phaseBreak',id:7,enemy:'bear',phase:2,pay:true});
+  assert.deepEqual([buzz,said.length],[[25,25],1],'a second paid break buzzes and says nothing');
+  page({type:'phaseBreak',id:8,enemy:'eagle',phase:1,pay:false});
+  assert.deepEqual([buzz.length,said.length],[2,1]);
+  live.mode='story';
+  page({type:'phaseBreak',id:9,enemy:'bear',phase:1,pay:true});
+  assert.deepEqual([buzz.length,said.length],[2,1],'off the endless forest');
+});
+
+test('3.7.0 review: the eagle\'s first gust in a fight says its rule (silent, and not a BOSS_PHASE row), short for a 360 px strip',()=>{
+  const [title,line]=EAGLE_WIND(SPECIES.eagle.ability);
+  assert.deepEqual([title,line],['독수리 대장이 바람을 불러요!','뒤의 동물이 '+SPECIES.eagle.ability.wind.time+'초 빨라져요 · 홀씨 그물로 떨어뜨려요']);
+  assert.ok(title.length<=16 && line.length<=30,title+' / '+line);
+  const syllables=part=>(part.match(/[가-힣0-9]/g) ?? []).length;
+  for(const part of [title,...line.split('·')]) assert.ok(syllables(part)<=16,part);
+  assert.match(hudSource(),/\} else if\(e\.ability==='wind' && firstTime\(e\.id,'wind'\)\) \{\n[^\n]*\n\s*bossToast\(\.\.\.EAGLE_WIND\(ENEMIES\.eagle\.ability\),id\);\n\s*\} else if\(BOSS_PHASE\[e\.ability\]/);
+});
+
+test('3.7.0 review: 겨울숲\'s next omen chip says when it comes (2웨이브 뒤, 1웨이브 뒤, 곧) and is drawn apart; the ruling one is not',()=>{
+  const fn=hudSource().match(/\n  function showOmenChip\(node,omen,head\) \{[\s\S]*?\n  \}\n/)?.[0];
+  assert.ok(fn,'showOmenChip in the HUD');
+  const show=new Function('art','el','flag','visible','enqueue',fn+'return showOmenChip;')(icon=>({icon}),(tag,cls,text)=>({tag,cls,text}),
+    (node,cls,on)=>{ node.flags[cls]=on; },()=>{},()=>{});
+  const chip=()=>({children:[],flags:{},replaceChildren(...c) { this.children=c; },append(...c) { this.children.push(...c); },setAttribute() {}});
+  const state=(current,k)=>({mode:'endless',run:{seed:1},endless:{current},wave:{next:FOREST_OFF+k}});
+  const label=(current,k)=>{ const node=chip(),{next}=zoneChips(state(current,k)); show(node,next,next.head); return [node.children.find(c=>c.cls==='ag-omen-in')?.text,node.flags['ag-omen-next']]; };
+  assert.deepEqual([label(118,119),label(119,120),label(120,121)],[['2웨이브 뒤',true],['1웨이브 뒤',true],['곧',true]]);
+  const node=chip(),{now}=zoneChips(state(121,122));
+  show(node,now,now.head);
+  assert.deepEqual([node.children.length,node.flags['ag-omen-next']],[2,false],'the omen that rules now: its icon and name');
+  // The row asks again as the count moves: the chip's key holds it.
+  assert.match(hudSource(),/chipKey=o=>o \? o\.head\+':'\+o\.id\+\(o\.in!=null \? ':'\+o\.in : ''\) : ''/);
+});

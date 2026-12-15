@@ -2,7 +2,7 @@ import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName} from '../data/enemies.js';
 import {VISITORS} from '../data/visitors.js';
-import {BOSS_PHASE,CRUNCH,ENEMY_INTRO,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,TOAD_TEXT,VISITOR_HINTS,toadNotice,toadStale} from '../data/text.js';
+import {BOSS_PHASE,CRUNCH,EAGLE_WIND,ENEMY_INTRO,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,TOAD_TEXT,VISITOR_HINTS,toadNotice,toadStale} from '../data/text.js';
 import {AFFIXES,OMENS,TWIST_NEXT,TWIST_NONE,omenOfStage,omenRule,twistPhase,twistTitle,twistWords} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
@@ -501,6 +501,12 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     // v3.1.6: the first armoured body names itself with the armour word in front ("갑옷 검은 들쥐 · 도토리 투구와 …").
     if(id==='plated' && message && ENEMIES[who]) message=tierName(who,state()?.chapter ?? 1,true)+message.slice(message.indexOf(' · '));
     // 3.5.0 review: a guest's first sighting is its one introduction (it comes as a squad in a crowded wave): ui/notices.js GUEST_INTRO_NOTICE.
+    // 3.7.0: so is 솔숲's swallow, gone a few seconds after it comes: its name under '새 친구!' over the rest of its line, with a guest's rank.
+    if(message && id==='swallow') {
+      const at=message.indexOf(' · ');
+      enqueue('새 친구! '+(at<0 ? message : message.slice(0,at)),at<0 ? '' : message.slice(at+3),id,'intro',GUEST_INTRO_NOTICE);
+      return;
+    }
     if(message) enqueue(message,'',id,'intro',id in VISITORS.species ? GUEST_INTRO_NOTICE : undefined);
   }
   // 3.4.3: a story wave that met a board richer than the stage expects says how much tougher its animals are (sim/waves.js adaptOf).
@@ -635,6 +641,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         } else if((e.ability==='roar' || e.ability==='acid' || e.ability==='thorns') && stunBoss(id) && firstTime(e.id,'roar')) {
           // v2.1: the crow king's screech and the king beetle's shock stop the towers near them. v3.1.2: so does the bear's roar. v3.1.7: the ant king's acid and the hedgehog king's thorns.
           bossToast(...stunLine(id,live.chapter),id);
+        } else if(e.ability==='wind' && firstTime(e.id,'wind')) {
+          // 3.7.0 the eagle's first gust in a fight: what it does and the seed net's answer (data/text.js EAGLE_WIND). Still silent: no haptic below.
+          bossToast(...EAGLE_WIND(ENEMIES.eagle.ability),id);
         } else if(BOSS_PHASE[e.ability] && ENEMIES[id]?.ability && firstTime(e.id,e.ability)) {
           // v3.1.7: the ant king's call, the fox's look-alikes, the owl's dark and night hunt, the hedgehog king's thorn rain.
           bossToast(...BOSS_PHASE[e.ability](ENEMIES[id].ability),id);
@@ -649,6 +658,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         if(e.ability!=='wind') haptic(38);
         break;
       }
+      // 3.7.0 the bars (sim/phase.js): a break that paid (its acorn rain and the towers' wake) buzzes, and the first of a run says what it gave; one
+      // that paid nothing stays quiet (the view's white 퐁 says it broke).
+      case 'phaseBreak':if(live.mode==='endless' && e.pay) {haptic(25);if(told(surprisesSaid,'barBreak')) enqueue('대장 막대가 깨졌어요!','도토리 비가 와요 · 멈춘 초소도 깨어나요',e.enemy,'boss',{duration:2800,ttl:6000});}break;
       case 'spawn':
         disableBook.see(e);
         // 3.1.8: the first crowned elite of each affix, and the first wanted one, are named once.
@@ -983,6 +995,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   function showOmenChip(node,omen,head) {
     const words=head+' · '+omen.name+': '+omen.line;
     node.replaceChildren(art(omen.icon),el('b','',omen.name));
+    // 3.7.0: 겨울숲's next omen (endless.js zoneChips `in`) says when it comes and is drawn faint and dashed, apart from the one that rules now.
+    if(omen.in!=null) node.append(el('small','ag-omen-in',omen.in>0 ? omen.in+'웨이브 뒤' : '곧'));
+    flag(node,'ag-omen-next',omen.in!=null);
     node.title=words;node.setAttribute('aria-label',words);
     node.onclick=()=>enqueue(head+' · '+omen.name,omen.line,omen.icon,'toast',{overModal:true,duration:2800,ttl:3000});
     visible(node,true);
@@ -995,8 +1010,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   function omenHud(live,ch,phase) {
     const story=live.mode==='story',zone=live.mode==='endless' ? zoneChips(live) : null;
     // A next omen with no zone chip before it takes the first chip, so 'ag-two' still means two chips; a chip's key holds its head (the next omen
-    // turns into the epoch's under the same id).
-    const first=zone ? zone.now ?? zone.next : null,second=zone?.now ? zone.next : null,chipKey=o=>o ? o.head+':'+o.id : '';
+    // turns into the epoch's under the same id), and a next omen's its count (its label counts down).
+    const first=zone ? zone.now ?? zone.next : null,second=zone?.now ? zone.next : null,chipKey=o=>o ? o.head+':'+o.id+(o.in!=null ? ':'+o.in : '') : '';
     const twistId=zone ? chipKey(second) : phase!==TWIST_NONE ? ch.twist : '',nowId=zone ? chipKey(first) : omenShown;
     if(live.mode===omenMode && live.chapter===omenChapter && twistId===twistShown && nowId===omenShown) return;
     omenMode=live.mode;omenChapter=live.chapter;

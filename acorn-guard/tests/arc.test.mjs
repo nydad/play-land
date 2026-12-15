@@ -649,10 +649,12 @@ test('the two omen chips share one line of every short landscape screen: the row
   assert.match(block, /\.ag-omens\.ag-two \{flex-wrap:nowrap;\}/, 'one line');
   assert.match(block, /#ui \.ag-omens\.ag-two \.ag-omen \{padding:0 2px;justify-content:center;\}/, 'a button of its smallest width, the icon centred (named with #ui: `#ui button` sets a padding with an id\'s weight)');
   assert.match(block, /\.ag-omens\.ag-two \.ag-omen b \{display:none;\}/, 'the label is left out; the title, the tap and the toast say it');
-  // Outside that block the row is as it was: it wraps, and nothing else hides a label (the three rules are the only mentions, and the comment's none).
+  // 3.7.0: and 겨울숲's next omen's count beside it (ui/index.js showOmenChip).
+  assert.match(block, /\.ag-omens\.ag-two \.ag-omen-in \{display:none;\}/);
+  // Outside that block the row is as it was: it wraps, and nothing else hides a label (the four rules are the only mentions, and the comment's none).
   assert.match(css, /\.ag-omens \{display:flex; flex-wrap:wrap;/);
-  assert.equal([...css.matchAll(/\.ag-omens\.ag-two/g)].length, 3, 'only the short landscape block names the two-chip row');
-  assert.equal([...block.matchAll(/\.ag-omens\.ag-two/g)].length, 3, 'all three are in that block');
+  assert.equal([...css.matchAll(/\.ag-omens\.ag-two/g)].length, 4, 'only the short landscape block names the two-chip row');
+  assert.equal([...block.matchAll(/\.ag-omens\.ag-two/g)].length, 4, 'all four are in that block');
   // The chip words (name, rule) stay on the button for a tap and a screen reader even when the label is hidden.
   assert.match(ui, /node\.title=words;node\.setAttribute\('aria-label',words\)/);
   // The twist's chip is warmer than the stage's, with the weight that beats the paper colour of a button.

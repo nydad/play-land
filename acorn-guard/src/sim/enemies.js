@@ -12,6 +12,7 @@ import { ZONE } from '../data/zones.js';
 import { resinAt, inResin } from './zones.js';
 import { slowFor } from './combat.js';
 import { beatOf } from './phase.js';
+import { BREAK } from '../data/bars.js';
 
 // v3.1.7 the ant king's pheromone and the hedgehog king's curl read these numbers from the species' own ability rows (data/enemies.js).
 const PHER=ENEMIES.antking.ability, PHER_TIME=0.25, CURL=ENEMIES.hedgeking.ability;
@@ -808,17 +809,19 @@ function hedgeking(c,e,hud,a,m) {
 }
 // 3.7.0 솔숲 독수리 대장 (docs/SEQUEL.md F5): a gust every `wind.every[beat]` s (sim/phase.js beatOf: its bar's cadence), the first `wind.first` s after
 // it comes in; a bar's break (e.phaseCue, sim/phase.js) casts one at once. A cast shows on its road (`bossCue`: the stretch `back` m behind it, `warn` s
-// ahead; the wind has no sound) and lands `warn` s later: every body behind it within `back` m, on its road or a road walking the same stretch, walks
-// `mul` times as fast for `time` s (m.windT, moveEnemies). m.timer counts from the last cast; m.windHeld is how far the seed net has put the next back
-// (holdWind). A function of the tick: no draw.
+// ahead, a break's BREAK.cue s ahead (F6: the next move after a break); the wind has no sound) and lands that much later: every body behind it within
+// `back` m, on its road or a road walking the same stretch, walks `mul` times as fast for `time` s (m.windT, moveEnemies). A break while a gust is
+// already shown casts no second one: the shown gust is its answer. m.timer counts from the last cast; m.windHeld is how far the seed net has put the
+// next back (holdWind). A function of the tick: no draw.
 function eagle(c,e,hud,a,m) {
   const w=a.wind, cue=e.phaseCue>0, broke=cue && !m.cued;
   m.cued=cue;
   if (m.gust>0) { if (!(m.gust=dec(m.gust,DT))) gust(c,e,m,w); return; }
   if (!broke && m.timer<(m.winds ? w.every[beatOf(c,e)] : w.first)-1e-9) return;
-  m.timer=0; m.windHeld=0; m.winds=(m.winds??0)+1; m.gust=w.warn;
-  bossEvent(c,e,'wind',0); e.abilityT=w.warn+0.5;
-  c.emit('bossCue',{id:e.id,kind:'wind',path:e.pathId,d0:Math.max(0,e.d-w.back),d1:e.d,t:w.warn});
+  const lead=broke ? BREAK.cue : w.warn;
+  m.timer=0; m.windHeld=0; m.winds=(m.winds??0)+1; m.gust=lead;
+  bossEvent(c,e,'wind',0); e.abilityT=lead+0.5;
+  c.emit('bossCue',{id:e.id,kind:'wind',path:e.pathId,d0:Math.max(0,e.d-w.back),d1:e.d,t:lead});
 }
 function gust(c,e,m,w) {
   const way=m.route.length-e.d;

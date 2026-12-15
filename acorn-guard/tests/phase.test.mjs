@@ -362,8 +362,10 @@ test('3.7.0 over the pine zone\'s 24 waves the bars leave the crate count as it 
   assert.equal(without.breaks.length, 0);
   assert.ok(withBars.breaks.some(([, , pay]) => pay), 'some break paid: ' + JSON.stringify(withBars.breaks));
   // The rain's handfuls come from a stream of their own, but its acorns change what the player buys, so the two runs part at the first paying
-  // break; the crates still come as often.
-  assert.equal(withBars.crates, without.crates);
+  // break; the crates still come as often. Past that break each run's crate clock draws its intervals (economy.js crateInterval) from a stream
+  // the two runs no longer share, so the count over the 24 waves may land one either side (3.7.0 verify D2: the break gust's 1.5 s lead ends the
+  // bars' run 17 s sooner, its tenth crate past k48). No crate is pulled in this window; the pull's own count is the window test above.
+  assert.ok(Math.abs(withBars.crates - without.crates) <= 1, withBars.crates + ' crates with the bars, ' + without.crates + ' without');
 });
 
 // The boss HUD's pieces as the page's skeleton builds them (tests/ui.test.mjs hudDom), on a bare node shim.

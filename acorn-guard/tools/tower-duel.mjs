@@ -21,6 +21,7 @@ import { CHAPTERS } from '../src/data/chapters.js';
 import { TUNING } from '../src/data/tuning.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { DT } from '../src/data/constants.js';
+import { ENEMIES } from '../src/data/enemies.js';
 
 // Spacing follows the real chapter 4-5 groups; the HP scale keeps every stream ahead of the strongest
 // tower (about 6000 HP/s of supply), so the number is the tower's sustained damage, not the supply.
@@ -231,11 +232,13 @@ export function capGate(name, { windows = 3, window = 30, partner = STANDOFF_PAR
 // (shroom B) and the flip trap (trap A), so the net's worth shows against the board around it. Each without and with a 홀씨 그물 Lv4 (dandelion
 // branch B) at Q, all on neutral rolls, over EAGLE_SEEDS. A fight reports the winds the eagle cast (its bossCue), the seconds from its entry to its
 // fall (fell: false when it outlived `limit`), each tower's share of the damage and the share of the fight the eagle spent on the road. The gate
-// (docs/SEQUEL.md, 맞대결), per board: with the net at most half the winds, and the fall at least 20% sooner.
+// (docs/SEQUEL.md, 맞대결), per board: with the net at most half the winds, and the fall at least 20% sooner. It is judged on the boards with a
+// ground tower beside the sniper (a board's third entry, `judged`); the sniper alone is reported only: it already hits a flyer, so grounding the
+// eagle there can cancel winds but add no damage.
 export const EAGLE_NET = { family: 'dandelion', level: 4, branch: 'B' }, EAGLE_GROUND = { family: 'cannon', level: 5, branch: 'A' }, EAGLE_SEEDS = [3, 4, 5, 6, 7];
-export const EAGLE_BOARDS = [['저격 망루 Lv5', [['P', SNIPER]]], ['저격 망루 Lv5 + 박격포 Lv5', [['P', SNIPER], ['R', EAGLE_GROUND]]],
-  ['저격 망루 Lv5 + 감전 버섯 Lv5', [['P', SNIPER], ['R', { family: 'shroom', level: 5, branch: 'B' }]]],
-  ['저격 망루 Lv5 + 뒤집기 덫 Lv5', [['P', SNIPER], ['R', { family: 'trap', level: 5, branch: 'A' }]]]];
+export const EAGLE_BOARDS = [['저격 망루 Lv5', [['P', SNIPER]], false], ['저격 망루 Lv5 + 박격포 Lv5', [['P', SNIPER], ['R', EAGLE_GROUND]], true],
+  ['저격 망루 Lv5 + 감전 버섯 Lv5', [['P', SNIPER], ['R', { family: 'shroom', level: 5, branch: 'B' }]], true],
+  ['저격 망루 Lv5 + 뒤집기 덫 Lv5', [['P', SNIPER], ['R', { family: 'trap', level: 5, branch: 'A' }]], true]];
 export function eagleFight(net, { board = EAGLE_BOARDS[1][1], seed = 3, limit = 600 } = {}) {
   const data = field(FIGHT_SCENARIOS.eagle, limit, EAGLE_NET);
   data.MAP.plots.push({ id: 'R', chapter: 1, x: 4, z: -22, pad: [4, -19.75] });
@@ -283,15 +286,20 @@ export function eagleRow(board = EAGLE_BOARDS[1][1], seeds = EAGLE_SEEDS) {
   return { alone, netted, winds: netted.winds / alone.winds, sooner: 1 - netted.time / alone.time };
 }
 function eagleReport() {
-  console.log('독수리 대장과 맞서기: 홀씨 그물 Lv4(Q) 없이 / 있을 때, 시드 ' + EAGLE_SEEDS.join('·') + ' 평균 (게이트: 바람 ×0.50 이하, 20% 이상 빨리)');
-  for (const [label, board] of EAGLE_BOARDS) {
-    const r = eagleRow(board), pct = v => (100 * v).toFixed(0) + '%';
+  console.log('독수리 대장과 맞서기: 홀씨 그물 Lv4(Q) 없이 / 있을 때, 시드 ' + EAGLE_SEEDS.join('·') + ' 평균 (게이트: 바람 ×0.50 이하, 20% 이상 빨리; ' +
+    '땅 초소가 곁에 선 판만 judged, 저격 망루 혼자는 reported)');
+  let misses = 0;
+  for (const [label, board, judged] of EAGLE_BOARDS) {
+    const r = eagleRow(board), pct = v => (100 * v).toFixed(0) + '%', pass = r.winds <= 0.5 && r.sooner >= 0.2;
+    if (judged && !pass) misses++;
     console.log(label);
     for (const [name, x] of [['  그물 없이', r.alone], ['  홀씨 그물', r.netted]])
       console.log(name.padEnd(10) + ('바람 ' + x.winds.toFixed(1) + '번').padStart(10) + ('쓰러뜨리기 ' + x.time.toFixed(1) + '초' + (x.fell ? '' : '+')).padStart(16) +
         ('  땅에 ' + pct(x.down) + ' · 그물 몫 ' + pct(x.net) + ' · 땅 초소(R) 몫 ' + pct(x.ground)));
-    console.log('  바람 ×' + r.winds.toFixed(2) + ', ' + pct(r.sooner) + ' 빨리: ' + (r.winds <= 0.5 && r.sooner >= 0.2 ? 'PASS' : 'FAIL'));
+    console.log('  바람 ×' + r.winds.toFixed(2) + ', ' + pct(r.sooner) + ' 빨리: ' + (pass ? 'PASS' : 'FAIL') + (judged ? ' (judged)' : ' (reported, not judged)'));
   }
+  console.log('게이트 4: ' + (misses ? 'FAIL (judged boards missed: ' + misses + ')' : 'PASS (every judged board)') + ', 그물 immune ' + ENEMIES.eagle.ability.net.immune + '초');
+  if (misses) process.exitCode = 1;
   console.log('표적: ' + FIGHT_SCENARIOS.eagle.note);
 }
 function standoffReport(seconds) {

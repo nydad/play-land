@@ -170,7 +170,7 @@ test('독수리 대장: the gust makes every body 0-10 m behind it walk 1.5 time
   assert.ok(!(w(behind) > 0));
 });
 
-test('독수리 대장: a seed net brings it down for 1.0 s, then not again for 3 s, and holds its next gust 4 s; no other leader comes down', () => {
+test('독수리 대장: a seed net brings it down for 1.0 s, then not again for 1.5 s, and holds its next gust 4 s; no other leader comes down', () => {
   const plain = eagleArena(), netted = eagleArena();
   const [first] = cueTimes(plain.c, WIND.first + WIND.warn + 0.5);
   assert.deepEqual(cueTimes(netted.c, WIND.first + WIND.warn + 0.5), [first]);
@@ -184,7 +184,7 @@ test('독수리 대장: a seed net brings it down for 1.0 s, then not again for 
   assert.equal(e.flying, true);
   near(m.groundImmune, NET.immune, DT + 1e-9);
   net(c, e);
-  assert.equal(e.flying, true, 'immune for 3 s');
+  assert.equal(e.flying, true, 'immune for net.immune s');
   tick(c, Math.round(NET.immune / DT) + 1);
   // The next gust: 4 s later than the plain eagle's (both clocks count from the same start).
   const later = cueTimes(c, 30 - c.tick * DT), calm = cueTimes(plain.c, 30 - plain.c.tick * DT);
@@ -273,6 +273,38 @@ test('3.7.0 독수리 대장 with the bars: in 솔숲 it carries the eagle\'s ba
   late.e.hp = late.e.maxHp * 0.6; forestTick(late.c);
   assert.equal(nextCue(late.c, 1), DT, 'the break gust');
   near(nextCue(late.c, 9), WIND.every[2], DT + 1e-9);
+});
+
+// 3.7.0 verify D2 (docs/SEQUEL.md F6, 'the next move after a break is shown 1.5 s ahead'): a gust a break casts is shown BREAK.cue s ahead and lands
+// then; a scheduled one keeps wind.warn. A break while a gust is already shown casts no second gust: the shown one lands on time as its answer.
+test('3.7.0 독수리 대장 with the bars: a break\'s gust is shown 1.5 s ahead (BREAK.cue), a scheduled one 1 s; a break while one is shown adds none', () => {
+  const { c, e } = eagleForest(31);
+  const behind = spawn(c, 'mouse', e.pathId, e.wave, false, 15), n = c.mob.get(behind);
+  n.hold = 999;
+  // The seconds until the shown gust reaches the mouse held 5 m behind the eagle.
+  const lands = () => { n.windT = 0; for (let i = 1; i <= Math.round(3 / DT); i++) { forestTick(c); if (n.windT > 0) return i * DT; } return null; };
+  assert.ok(nextCue(c, WIND.first + DT) !== null);
+  assert.equal(cues(c).at(-1).t, WIND.warn, 'a scheduled gust');
+  near(lands(), WIND.warn, DT + 1e-9);
+  // A paying break 7 s into the first segment, with no gust shown: the next tick shows its gust BREAK.cue s ahead, and it lands then.
+  forestTick(c, Math.round((7 - c.tick * DT) / DT));
+  e.hp = e.maxHp * 0.6; forestTick(c);
+  assert.deepEqual(events(c, 'phaseBreak').map(b => [b.phase, b.pay]), [[1, true]]);
+  forestTick(c);
+  assert.equal(cues(c).length, 2, 'the break casts a gust');
+  assert.equal(cues(c).at(-1).t, BREAK.cue);
+  assert.ok(BREAK.cue > WIND.warn);
+  near(lands(), BREAK.cue, DT + 1e-9);
+  // The second segment's first gust is scheduled (wind.warn ahead). Its line breaks, and pays, while that gust is shown: the gust lands on time
+  // and no second gust follows the break.
+  assert.ok(nextCue(c, WIND.every[1] + DT) !== null);
+  const shown = cues(c).length;
+  assert.equal(cues(c).at(-1).t, WIND.warn);
+  e.hp = e.maxHp * 0.3;
+  near(lands(), WIND.warn, DT + 1e-9);
+  assert.deepEqual(events(c, 'phaseBreak').map(b => [b.phase, b.pay]), [[1, true], [2, true]]);
+  forestTick(c, Math.round(3 / DT));
+  assert.equal(cues(c).length, shown, 'no second gust for a break while one is shown');
 });
 
 test('깃털 어깨받이: from endless wave 49 a crow over honey drops for 1 s; not at wave 48, never a leader, and the gear is told once', () => {

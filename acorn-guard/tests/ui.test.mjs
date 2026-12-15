@@ -3149,7 +3149,7 @@ test('3.6.0 빠른 사냥: the row\'s beat says 빠른 사냥 in gold only after
   assert.match(index,/leaderMarkNotice\(e,surprisesSaid\)/);
   assert.match(index,/if\(simRef!==getSim\(\)\) \{cheerShown=false;surprisesSaid\.clear\(\);/);
   assert.match(index,/if\(e\.quick\) bossHud\.quick\(e\.id\);/);
-  assert.ok(index.indexOf("case 'kill':if(e.boss && !e.decoy) bossHud.end(e.id,'down');")>=0,'the kill gives the row its beat first');
+  assert.match(index,/case 'kill':\s*if\(e\.boss && !e\.decoy\) \{?\s*bossHud\.end\(e\.id,'down'\);/,'the kill gives the row its beat first');
 });
 
 test('3.6.0 a huge leader reads closely in its HUD: bars in 0.1% steps and its health in three significant digits, there only', t => {

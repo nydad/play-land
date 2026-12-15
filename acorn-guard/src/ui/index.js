@@ -28,6 +28,8 @@ import {previewThreats,countersFor,THREAT_ICONS,THREAT_LONG} from './counters.js
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {evolveNotice} from './hero-looks.js';
 import {makeRecordWatch,storedBest,marksOf,leaderMarkNotice,milestoneNotice,RECORD_NOTICE,MILESTONE_NOTICE} from './endless.js';
+import {zoneChips,zoneBand,refundNotice,festivalNotice,yearNotice,yearNoticeDue,YEAR_NOTICE_KEY,ZONE_NOTICE,FESTIVAL_NOTICE,REFUND_NOTICE,YEAR_NOTICE} from './endless.js';
+import {builtZoneAt} from '../data/forest-year.js';
 
 const {WAVE,COIN}=K;
 const rejects={money:'도토리가 모자라요',notOnPad:'터나 초소 바로 옆에 서 주세요',
@@ -46,6 +48,9 @@ const skillRejects={
 const shouts={50:'숲이 들썩여요!',100:'대단한 수비대예요!',200:'온 숲이 응원해요!'};
 // 3.4.0: the forest notices outrank the strip's everyday lines (a wave clear, a toast) and may wait out a busy moment, like the 눈보라 rule (notices.js).
 const FOREST_NOTICE=Object.freeze({overModal:true,priority:5,duration:3600,ttl:12000});
+// 3.7.0: a notice told once a device keeps its localStorage key; where storage is blocked it is told again on a later load rather than never.
+const storedFlag=key=>{try {return localStorage.getItem(key)==='1';} catch {return false;}};
+const storeFlag=key=>{try {localStorage.setItem(key,'1');} catch { /* blocked: told again next time */ }};
 // 3.6.0 the burning log button with a full gauge: its word and what a screen reader says, by whether a press would throw now (hud).
 const ULT_STATE=Object.freeze({aim:['불!','던질 수 있어요'],far:['멀어요','던질 적이 멀어요'],busy:['굴러요','통나무가 구르고 있어요'],wait:['준비','적이 오면 쓸 수 있어요']});
 // 3.4.0: the hold's toast says why the call bar waits. A plain toast (priority 1, ttl 8 s) lost the strip to the boss's and the fever's captions
@@ -549,6 +554,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     for(const e of events) switch(e.type) {
       case 'reset':
         strongestBite=null;reset(live,e.reason);
+        // 3.7.0 숲의 한 해: a save that loads past the first zone is told the wheel once a device (endless.js yearNoticeDue).
+        if(yearNoticeDue(live,e.reason) && !storedFlag(YEAR_NOTICE_KEY)) {storeFlag(YEAR_NOTICE_KEY);const [title,line]=yearNotice();enqueue(title,line,'forest','banner',YEAR_NOTICE);}
         // 3.2.2: 이어가기 or a retry in the middle of a wave starts that wave over, with the acorns it started with: a wallet smaller than the one
         // at quit time is explained, not found out.
         if(e.replay) enqueue(REPLAY_LINE,'',null,'toast',REPLAY_NOTICE);
@@ -769,6 +776,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'phase':
         if(e.prev==='chapterIntro' && live.chapter===1 && live.mode==='story' && e.phase==='wave' && told(surprisesSaid,'openingTip'))
           enqueue('추천 터 옆에서 초소 카드를 눌러 보세요','','sling','toast',{duration:2000});
+        // 3.7.0 숲의 한 해: the countdown before a built zone's first wave is the refund window (sim/towers.js): said once a fight.
+        if(e.phase==='countdown' && live.mode==='endless' && live.wave.next!=null && builtZoneAt(live.wave.next-K.ENDLESS.offset)?.local===0 &&
+          told(gimmicksSaid,'zoneRefund:'+live.wave.next)) {const [title,line]=refundNotice();enqueue(title,line,'coin','toast',REFUND_NOTICE);}
         break;
       case 'perkOffer':input.clear();break;
       // 3.4.0 자라는 끝없는 숲: the change waits for the field (the toast says so once), happens (a banner: what moved or opened), or happened while the
@@ -794,6 +804,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         }
         break;
       }
+      // 3.7.0 숲의 한 해: a built zone's band as its first wave starts, and the 숲지기 festival's line in place of its crate's own.
+      case 'zoneEnter':if(live.mode==='endless') {const band=zoneBand(e);if(band) {enqueue(band[0],band[1],'forest','banner',ZONE_NOTICE);haptic(30);}}break;
+      case 'festival':if(live.mode==='endless') {const [title,line]=festivalNotice(e);notices.drop(crateNotice);enqueue(title,line,'crate','jackpot',FESTIVAL_NOTICE);haptic(40);}break;
       case 'milestone':
         if(live.mode==='endless' && e.k>0) {const [title,desc]=milestoneNotice(e.k);enqueue(title,desc,'forest','banner',MILESTONE_NOTICE);haptic(40);}
         break;
@@ -825,8 +838,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const on=w.next!=null && (live.phase==='build'||live.phase==='countdown'||w.canCall||w.nextIn!=null||!!mod||holding);
     visible(preview,on);
     if(!on) {previewKey='';forecastCounters=[];forestLead='';return;}
-    const ahead=w.forestNext ?? null,tagOf=row=>forestTag(row,ahead),chip=forestChip(ahead,pending);
-    forestLead=chip?.detail ?? '';
+    // 3.7.0 숲의 한 해: the chip also names the built zone two waves ahead and, before the first one, counts the waves to it (quiet: no hint line).
+    const ahead=w.forestNext ?? null,tagOf=row=>forestTag(row,ahead),chip=forestChip(ahead,pending,live.mode==='endless' ? w.next-K.ENDLESS.offset : null);
+    forestLead=chip && !chip.quiet ? chip.detail : '';
     lastBriefLine=briefLine();
     const routes=w.preview.map(r=>[r.pathId,r.enemies,r.traits,r.threats,r.tags,r.champions ?? r.elites ?? r.elite,r.surge,r.crunch,r.affixes,r.wanted,r.moved,
       r.squads?.map(g=>g.enemy+g.count),tagOf(r)]
@@ -959,22 +973,28 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   // 3.1.8 the stage's 겨울 징조 as a chip with its icon. 3.2.0 눈보라: from the countdown before wave TWIST.wave (twistPhase of the stage row and the
   // wave record: derived here in the view, the state carries nothing for it) a second chip with the twist's rule joins it, and the breather before
   // that wave (TWIST_NEXT) also says so once in a toast.
+  // 3.7.0 숲의 한 해: in the endless forest the same row holds the zone's chips (endless.js zoneChips): 솔숲's 송진, whose tap says its rule, or 겨울숲's
+  // omen of the epoch, and in the twist's place the next omen from two waves before it rules.
   function omenHud(live,ch,phase) {
-    const story=live.mode==='story',twistId=phase!==TWIST_NONE ? ch.twist : '';
-    if(live.mode===omenMode && live.chapter===omenChapter && twistId===twistShown) return;
+    const story=live.mode==='story',zone=live.mode==='endless' ? zoneChips(live) : null;
+    // A next omen with no zone chip before it takes the first chip, so 'ag-two' still means two chips; a chip's key holds its head (the next omen
+    // turns into the epoch's under the same id).
+    const first=zone ? zone.now ?? zone.next : null,second=zone?.now ? zone.next : null,chipKey=o=>o ? o.head+':'+o.id : '';
+    const twistId=zone ? chipKey(second) : phase!==TWIST_NONE ? ch.twist : '',nowId=zone ? chipKey(first) : omenShown;
+    if(live.mode===omenMode && live.chapter===omenChapter && twistId===twistShown && nowId===omenShown) return;
     omenMode=live.mode;omenChapter=live.chapter;
-    const omen=story ? omenOfStage(live.chapter) : null, key=omen?.id ?? '';
+    const omen=zone ? first : story ? omenOfStage(live.chapter) : null, key=zone ? nowId : omen?.id ?? '';
     if(key!==omenShown) {
       omenShown=key;
-      if(omen) showOmenChip(omenChip,omen,'겨울 징조');
+      if(omen) showOmenChip(omenChip,omen,omen.head ?? '겨울 징조');
       else {visible(omenChip,false);omenChip.replaceChildren();}
     }
-    const twist=omen && twistId ? omenRule(twistId) : null;
-    if((twist?.id ?? '')!==twistShown) {
-      twistShown=twist?.id ?? '';
+    const twist=zone ? second : omen && twistId ? omenRule(twistId) : null,twistKey=zone ? twistId : twist?.id ?? '';
+    if(twistKey!==twistShown) {
+      twistShown=twistKey;
       if(twist) {
-        showOmenChip(twistChip,twist,'눈보라');
-        if(phase===TWIST_NEXT) enqueue(twistTitle(twist),twist.line,twist.icon,'toast',TWIST_NOTICE);
+        showOmenChip(twistChip,twist,twist.head ?? '눈보라');
+        if(!zone && phase===TWIST_NEXT) enqueue(twistTitle(twist),twist.line,twist.icon,'toast',TWIST_NOTICE);
       } else {visible(twistChip,false);twistChip.replaceChildren();}
     }
     visible(omenRow,!!omen);

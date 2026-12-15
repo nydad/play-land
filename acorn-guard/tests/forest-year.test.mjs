@@ -198,10 +198,11 @@ test('3.7.0 the 숲지기 festival: k145\'s start drops one forced 777 crate by 
   assert.deepEqual(of(c, 'zoneEnter'), [{ type: 'zoneEnter', zone: 'pine', year: 2 }]);
   assert.deepEqual(of(c, 'festival'), [{ type: 'festival', year: 1 }]);
   assert.equal(s.crates.length, 1);
-  const q = s.crates[0], door = c.data.MAP.barn.doors.N;
+  const q = s.crates[0], door = c.data.MAP.barn.doors.S;
   assert.deepEqual([q.force, q.ttl], ['jackpot', 2 * CRATE.ttl]);
   const near = c.data.MAP.crateSpots.reduce((b, p) => (p.x - door[0]) ** 2 + (p.z - door[1]) ** 2 < (b.x - door[0]) ** 2 + (b.z - door[1]) ** 2 ? p : b);
-  assert.deepEqual([q.x, q.z], [near.x, near.z], 'the spot nearest the north door');
+  assert.deepEqual([q.x, q.z], [near.x, near.z], 'the spot nearest the front door, in sight of the camera');
+  assert.deepEqual([q.x, q.z], [-1, 5]);
   // A retry goes back to before the wave's start (the crate with it) and the start drops it once again.
   restore(c, c.cp.wave, 'retry');
   assert.equal(s.crates.length, 0);
@@ -244,4 +245,33 @@ test('3.7.0 the wheel\'s words: 해요체, each part at most 16 syllables, the s
   for (const line of lines) for (const part of line.split('·')) assert.ok(syllables(part) <= 16, part);
   for (const line of [ZONE_TEXT.pine.enter, ZONE_TEXT.pine.rule, ZONE_TEXT.winter.enter, YEAR_TEXT.refund, YEAR_TEXT.festival(1), YEAR_TEXT.notice])
     assert.match(line, /(요|요!)$/, line);
+});
+
+test('3.7.0 the barn\'s sign: from k145 a plank on the roof says the years kept, painted again only when the count changes; none before it or off the forest', async () => {
+  const THREE = await import('three');
+  const { BarnSign, SIGN } = await import('../src/view/barn-sign.js');
+  // A canvas whose pen records the words it writes (every other call is a no-op, every style is kept).
+  const said = [], pen = new Proxy({}, { get: (t, k) => k === 'fillText' ? text => said.push(text) : k in t ? t[k] : () => {}, set: (t, k, v) => { t[k] = v; return true; } });
+  const scene = new THREE.Scene(), sign = new BarnSign(scene, () => ({ width: 0, height: 0, getContext: () => pen }));
+  const at = (k, mode = 'endless') => ({ mode, endless: { current: k }, barn: { x: 2, z: -1 } });
+  sign.update(at(144));
+  assert.equal(scene.children.length, 0, 'nothing is made before the first festival');
+  sign.update(at(145));
+  const [plank] = scene.children;
+  assert.ok(plank.visible);
+  assert.deepEqual(plank.position.toArray(), [2, SIGN.y, -1 + SIGN.z], 'on the barn, on its roof\'s south slope');
+  assert.deepEqual(said, ['숲지기 1년']);
+  sign.update(at(150));
+  assert.equal(said.length, 1, 'the same count is not painted again');
+  sign.update(at(265));
+  assert.deepEqual(said, ['숲지기 1년', '숲지기 2년']);
+  sign.update(at(30, 'story'));
+  assert.equal(plank.visible, false, 'the story has no sign');
+  sign.dispose();
+  assert.equal(scene.children.length, 0);
+  // One block in view/index.js: made with the scene, updated with the village, freed with it.
+  const view = readFileSync(new URL('../src/view/index.js', import.meta.url), 'utf8');
+  assert.match(view, /const barnSign = new BarnSign\(stage\.scene\);/);
+  assert.match(view, /village\.update\(s, dt, clock, camera\.overview\);\n    barnSign\.update\(s\);/);
+  assert.match(view, /village\.clear\(\);\n      barnSign\.dispose\(\);/);
 });

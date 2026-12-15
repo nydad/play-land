@@ -3,6 +3,7 @@ import {AFFIXES,WANTED} from '../data/omens.js';
 import {burrowLevel} from '../data/burrows.js';
 import {GUARD_NAME} from '../data/burrow-looks.js';
 import {LOGICAL} from '../data/endless-forest.js';
+import {YEAR,YEAR_TEXT,ZONE_TEXT,builtStartAhead} from '../data/forest-year.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {art,el} from './dom.js';
 import {road,roadNames} from './briefing.js';
@@ -38,8 +39,17 @@ export function forestDetail(ahead) {
 // The small tree chip on the forecast's title line ({text, detail} or null): two waves and one wave before a change it counts down ("숲 변화 ·
 // 2웨이브 뒤", "1웨이브 뒤"); in the wave before it, until the change has happened (the hold: `pending`), it says "곧". Once the forest has
 // changed the chip goes and the rows' tags say what changed.
-export function forestChip(ahead,pending) {
-  if(!ahead || (ahead.in===0 && !pending)) return null;
+// 3.7.0 숲의 한 해: `k` is the endless wave the forecast is for (null off the endless forest). Two waves and one wave before a built zone (data/
+// forest-year.js) the chip names it ("숲 변화 · 2웨이브 뒤 · 솔숲", "곧" while its wave's change waits) and its detail leads with it ("2웨이브 뒤 솔숲에
+// 들어가요", then the burrows' news of the same wave); before the first zone (k1-22) it is the calendar ("다음 숲까지 5웨이브"), `quiet`: it
+// leaves the hint line alone for those 22 waves.
+export function forestChip(ahead,pending,k=null) {
+  const zone=k>0 ? builtStartAhead(k) : null;
+  if(zone && (zone.in>0 || pending)) {
+    const name=ZONE_TEXT[zone.id].name,when=zone.in>0 ? zone.in+'웨이브 뒤 ' : '곧 ',same=ahead?.in===zone.in;
+    return {text:YEAR_TEXT.forecast(zone.in,name),detail:when+name+'에 들어가요'+(same ? ' · '+forestDetail(ahead).slice(when.length) : ''),zone:zone.id};
+  }
+  if(!ahead || (ahead.in===0 && !pending)) return k>0 && k<YEAR.from ? {text:YEAR_TEXT.calendar(YEAR.from-k),detail:YEAR_TEXT.calendar(YEAR.from-k),quiet:true} : null;
   return {text:'숲 변화 · '+(ahead.in>0 ? ahead.in+'웨이브 뒤' : '곧'),detail:forestDetail(ahead)};
 }
 // The banner of a forestShift (sim/forest.js): [title, line].

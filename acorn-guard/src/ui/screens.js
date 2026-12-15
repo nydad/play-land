@@ -17,7 +17,7 @@ import {AUTHORED_STAGES,actOf,actTitle,isLate,supplyStage} from '../data/late.js
 import {stageGain} from './hero-looks.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {percent} from '../data/units.js';
-import {huntBonus,marksOf,nextMilestone,storedBest} from './endless.js';
+import {huntBonus,marksOf,nextMilestone,storedBest,yearRecord} from './endless.js';
 
 export const eliteIntro=()=>ENEMY_INTRO.elite || '왕관 쓴 정예 · 네 배 튼튼해요 · 도토리도 세 배예요';
 export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-ENDLESS.offset);
@@ -264,6 +264,8 @@ export function makeScreens(overlay, game, api) {
       row('이전 8스테이지 전체 시간',groups.map(([,r])=>r.legacyTotal8),clock);
       row('전체 시간',groups.map(([,r])=>r.total),clock);
       row('끝없는 숲',groups.map(([,r])=>r.endless || null),wave=>'웨이브 '+wave);
+      // 3.7.0 숲의 한 해: where in the forest's year the best wave stands ("1년째 · 겨울숲"), from k25.
+      row('숲의 해',groups.map(([,r])=>yearRecord(r.endless)),year=>year);
       panel.append(table);
     } else panel.append(el('p','','첫 스테이지를 클리어하면 기록이 남아요.'));
     back(title);focus();

@@ -16,8 +16,8 @@ const FACE = '"Jua", "Malgun Gothic", sans-serif';
 // (data/units.js): painted with the rest, once, so a late fight's first '치명! 6만' paints nothing.
 // The canvas's font stack ends in the system fonts, not in the lazy full face, so every one of them must be in the HUD's Jua subset (ui/jua-hud.woff2,
 // scripts/subset-font.py): a glyph missing there was drawn wider, in another font (3.2.0 round 2: 억).
-// 3.5.0: 둘로 (a worm's split) and ❄ (a hit the beetle's snowball took) join them.
-export const PRELOAD = '0123456789.+-×−!: Lv치명감전깨짐방어↓약점곳간불씨★⊘\u{1F6E1}만억조둘로❄';
+// 3.5.0: 둘로 (a worm's split) and ❄ (a hit the beetle's snowball took) join them. 3.6.0: 퐁 (the hero's falls and a leader's).
+export const PRELOAD = '0123456789.+-×−!: Lv치명감전깨짐방어↓약점곳간불씨★⊘\u{1F6E1}만억조둘로❄퐁';
 // Shapes are drawn as paths, not text: they look the same on every device and never depend on an emoji font.
 export const SHAPES = { '★': 0.9, '⊘': 0.82, '\u{1F6E1}': 0.78, '❄': 0.86 };
 const SKIP = '︎️';

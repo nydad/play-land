@@ -1,6 +1,6 @@
 import { runRecord, recordLink, loadSettings, saveSetting, paceOf, PACES, checkAdminPassword } from '../src/ui/share.js';
 import { stageNotices, makeWaveHints } from '../src/ui/wave-hints.js';
-import { makeNoticeQueue, NOTICE_PRIORITY, TWIST_NOTICE, REPLAY_NOTICE, REPLAY_LINE, GUEST_INTRO_NOTICE, GUEST_RULE_NOTICE } from '../src/ui/notices.js';
+import { makeNoticeQueue, leaderLines, NOTICE_PRIORITY, TWIST_NOTICE, REPLAY_NOTICE, REPLAY_LINE, GUEST_INTRO_NOTICE, GUEST_RULE_NOTICE } from '../src/ui/notices.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emitSnow } from '../src/view/weather.js';
@@ -36,6 +36,7 @@ import { makeScreens, stageProgress, endlessRows } from '../src/ui/screens.js';
 import { makeRecordWatch, storedBest, marksOf, markShare, huntBonus, markNotice, markChip, milestoneNotice, nextMilestone, MILESTONE_EVERY, RECORD_NOTICE, MARK_NOTICE, MILESTONE_NOTICE } from '../src/ui/endless.js';
 import { ENDLESS_PAY } from '../src/data/endless-pay.js';
 import { drawLogAim, LOG_AIM } from '../src/view/log-aim.js';
+import { jackpotCue, jackpotFundsPurchase, multiShows, multiBig, MULTI_POP } from '../src/view/reward-cues.js';
 import { wayRow, forecastLoad, roadsFit, loadClass, FOLD_LOADS, FOLD_REACH, FOLD_BAR_REACH, BRIEF, MOVED, briefWidth, briefLines } from '../src/ui/forecast.js';
 import { firstGlobal, waveCount, preview as wavePreview } from '../src/sim/waves.js';
 
@@ -2785,7 +2786,7 @@ test('3.6.0 a huge leader reads closely in its HUD: bars in 0.1% steps and its h
   assert.doesNotMatch(source,/\bbar\(/); assert.doesNotMatch(source,/\bbig\(/);
 });
 
-test('3.6.0 the log aim: a pulsing orange ring where 불 통나무 would land, wider for a leader, lighter on the cheaper rungs, nothing without a place', () => {
+test('3.6.0 the log aim: a pulsing cream ring over a dark outline where 불 통나무 would land, wider for a leader, lighter on the cheaper rungs, nothing without a place', () => {
   const calls=[];
   const fx={crowded:false,economy:false,mark:(...a)=>calls.push(['mark',...a]),glow:(...a)=>calls.push(['glow',...a])};
   const ground=(x,z)=>x*0+z*0+0.5;
@@ -2799,24 +2800,151 @@ test('3.6.0 the log aim: a pulsing orange ring where 불 통나무 would land, w
   assert.equal(drawLogAim(fx,null,ground,0),false);
   hero.ultReady=true;
   assert.equal(drawLogAim(fx,hero,ground,0),true);
-  const ring=calls[0];
+  // 3.6.0 손맛 한 방: the dark outline first (under the ring, a little lower, LOG_AIM.edgeR × its radius), then the cream ring.
+  const [edge,ring]=calls;
   assert.deepEqual(ring.slice(0,4),['mark',2,0.5+LOG_AIM.lift,-3]); assert.equal(ring[5],LOG_AIM.ring);
   assert.ok(ring[4]>=LOG_AIM.r && ring[4]<=LOG_AIM.r*1.06,'about the log\'s width: '+ring[4]);
-  assert.deepEqual(calls.map(c=>c[0]),['mark','mark','glow']);
-  // It breathes: the ring's size and strength follow the clock (half as deep with reduced motion).
-  const at=time=>{calls.length=0;drawLogAim(fx,hero,ground,time);return calls[0];};
+  assert.deepEqual(edge.slice(0,2),['mark',2]); assert.ok(edge[2]<ring[2]); assert.equal(edge[5],LOG_AIM.edge); assert.equal(edge[6],LOG_AIM.edgeAlpha);
+  assert.ok(Math.abs(edge[4]-ring[4]*LOG_AIM.edgeR)<1e-9,'the outline is 1.08 times the ring');
+  assert.deepEqual(calls.map(c=>c[0]),['mark','mark','mark','glow']);
+  // It breathes: the ring's size and strength follow the clock (half as deep with reduced motion), its strength from 0.70 to 0.92.
+  const at=(time,motion=1)=>{calls.length=0;drawLogAim(fx,hero,ground,time,motion);return calls[1];};
   const low=at(-Math.PI/2/LOG_AIM.rate),high=at(Math.PI/2/LOG_AIM.rate);
   assert.ok(high[4]>low[4] && high[6]>low[6]);
-  // A leader target: wider and brighter, with a pale outer ring.
+  assert.ok(Math.abs(low[6]-0.7)<1e-9 && Math.abs(high[6]-0.92)<1e-9,low[6]+' '+high[6]);
+  assert.ok(at(Math.PI/2/LOG_AIM.rate,0.5)[6]<high[6],'half as deep with reduced motion');
+  // A leader target: wider, a stronger core and a gold outer ring.
+  calls.length=0; drawLogAim(fx,hero,ground,0); const core=calls[2];
   calls.length=0; hero.logPreview={...hero.logPreview,boss:true};
   drawLogAim(fx,hero,ground,0);
-  assert.deepEqual(calls.map(c=>c[0]),['mark','mark','mark','glow']);
-  assert.ok(calls[0][4]>ring[4]*1.2 && calls[0][6]>ring[6]);
-  // The rungs: the crowded frame draws the ring alone, the phone's economy rung the ring and its core; no glow on either.
-  calls.length=0; fx.crowded=true; drawLogAim(fx,hero,ground,0); assert.deepEqual(calls.map(c=>c[0]),['mark']);
-  calls.length=0; fx.crowded=false; fx.economy=true; drawLogAim(fx,hero,ground,0); assert.deepEqual(calls.map(c=>c[0]),['mark','mark']);
+  assert.deepEqual(calls.map(c=>c[0]),['mark','mark','mark','mark','glow']);
+  assert.ok(calls[1][4]>ring[4]*1.2 && calls[2][6]>core[6]);
+  assert.equal(calls[3][5],LOG_AIM.hot);
+  // The rungs: the crowded frame draws the outline and the ring alone, the phone's economy rung adds the core; no glow on either.
+  calls.length=0; fx.crowded=true; drawLogAim(fx,hero,ground,0); assert.deepEqual(calls.map(c=>[c[0],c[5]]),[['mark',LOG_AIM.edge],['mark',LOG_AIM.ring]]);
+  calls.length=0; fx.crowded=false; fx.economy=true; drawLogAim(fx,hero,ground,0); assert.deepEqual(calls.map(c=>c[0]),['mark','mark','mark']);
   // The view draws it every frame of a wave or its countdown through the effects (no layer of its own); no arrow returns to the road.
   const view=readFileSync(new URL('../src/view/index.js',import.meta.url),'utf8'),aim=readFileSync(new URL('../src/view/log-aim.js',import.meta.url),'utf8');
   assert.match(view,/if \(s\.phase === 'wave' \|\| s\.phase === 'countdown'\) drawLogAim\(fx, s\.hero, groundAt, clock, feel\.motion, feel\.flash\);/);
   assert.doesNotMatch(aim,/^import /m,'pure: no three.js, no layer');
+});
+
+// ---- 3.6.0 손맛 한 방 (owner: "게임도 더 재밌게 해봐 재밌게"): the common pops are quieter, a mega jackpot always says 대박, a fallen leader's lines go ----
+// The HUD's own lines (src/ui/index.js) run here on stand-ins, as above.
+const uiCase=(source,type)=>source.match(new RegExp("\\n      case '"+type+"':[\\s\\S]*?\\n        break;"))?.[0];
+test('3.6.0 the ×N pill pops only for a real sweep: ×6 and up in stages 1-3, ×12 and up from stage 4 and in the endless forest; ×30 and up is gold', () => {
+  const story=chapter=>({mode:'story',chapter}), endless={mode:'endless',chapter:20};
+  assert.equal(multiShows(story(2),5),false); assert.equal(multiShows(story(2),6),true,'×6 pops at stage 2');
+  assert.equal(multiShows(story(3),6),true); assert.equal(multiShows(story(1),4),false,'the sim\'s smallest sweep (WAVE.multiKillMin) stays quiet');
+  assert.equal(multiShows(story(4),5),false,'×5 does not pop at stage 4'); assert.equal(multiShows(story(4),11),false);
+  assert.equal(multiShows(story(4),12),true,'×12 does'); assert.equal(multiShows(story(20),12),true);
+  assert.equal(multiShows(endless,6),false); assert.equal(multiShows(endless,12),true);
+  assert.deepEqual(MULTI_POP,{early:6,earlyStages:3,late:12,big:30});
+  assert.equal(multiBig(29),false); assert.equal(multiBig(30),true);
+  const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8'), css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+  assert.match(ui,/case 'multiKill':if\(multiShows\(live,e\.count\)\) multiPop\(e\.count\);break;/);
+  assert.match(ui,/flag\(multi,'ag-multi-big',multiBig\(count\)\)/);
+  assert.match(css,/\.ag-multi\.ag-multi-big \{[^}]*background:[^}]*\}/);
+  // The world's ×N word, its ring and its freeze follow the same rule.
+  const view=readFileSync(new URL('../src/view/index.js',import.meta.url),'utf8');
+  assert.match(view,/case 'multiKill':[\s\S]{0,700}?if \(!multiShows\(s, e\.count\)\) break;[\s\S]{0,400}?feel\.hitStop\(FEEL\.multiStop\)/);
+});
+
+test('3.6.0 a mega jackpot says 대박! +N with every site at Lv5 (nothing left to buy); a gold or toad one keeps the gate', () => {
+  const sim=practiceSim(4,{seed:7}), s=sim.state;
+  for (const p of s.plots) if (p.towerId==null) p.open=false;
+  for (const t of s.towers) t.level=5;
+  assert.ok(s.towers.length>0);
+  const amount=123456;
+  assert.equal(jackpotFundsPurchase(s,amount),false,'every site is at Lv5');
+  assert.equal(jackpotCue(s,{type:'jackpot',tier:'mega',amount}),true);
+  assert.equal(jackpotCue(s,{type:'jackpot',tier:'gold',amount}),false);
+  assert.equal(jackpotCue(s,{type:'jackpot',tier:'toad',amount}),false);
+  const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8'), block=uiCase(ui,'jackpot');
+  assert.ok(block,'the HUD\'s jackpot case');
+  const run=(e,live)=>{
+    const said=[];
+    new Function('jackpotCue','luck','enqueue','number','live','e','switch(e.type){'+block+'}')(jackpotCue,{jackpot(){}},(...a)=>said.push(a),n=>n.toLocaleString('ko-KR'),live,e);
+    return said;
+  };
+  assert.deepEqual(run({type:'jackpot',tier:'mega',amount,x:0,z:0},s),[['대박! +123,456','','gold','jackpot']]);
+  assert.deepEqual(run({type:'jackpot',tier:'gold',amount,x:0,z:0},s),[]);
+  // The burst on the field and the chime follow the banner.
+  const view=readFileSync(new URL('../src/view/index.js',import.meta.url),'utf8'), audio=readFileSync(new URL('../src/audio/index.js',import.meta.url),'utf8');
+  assert.match(view,/if \(jackpotCue\(s, e\)\) \{\n\s*fx\.jackpot\(e, y\);/);
+  assert.match(audio,/if \(jackpotCue\(state, e\)\) play\('jackpot', e, 6, e\.tier\);/);
+});
+
+test('3.6.0 a leader\'s fall takes its own waiting and showing lines with it, once no other leader of its kind is on the field; the lines still true stay', () => {
+  const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8'), block=uiCase(ui,'kill');
+  assert.ok(block,'the HUD\'s kill case');
+  // The lines a leader's fall takes are the ones tagged with it (leader): its abilities' warnings, the ability words and its last stand's.
+  assert.match(ui,/enqueue\(title,desc,id,'boss',\{duration:2800,ttl:8000,leader:id\}\);/,'bossToast');
+  assert.match(ui,/enqueue\(LEADER_RULES\.standToast\(live\.chapter\),'',id,'boss',\{duration:2800,ttl:8000,leader:id,once:'lastStand'\}\);/);
+  assert.match(ui,/enqueue\(e\.ability==='roar' && roarWords\[id\] \|\| abilities\[e\.ability\],'',id,'ability',\{leader:id\}\);/);
+  // The ones still true after it falls carry no leader: the roar's rule (said once a run), a buried tower's dig-out line, the mole king's flank.
+  assert.match(ui,/enqueue\(LEADER_RULES\.roarToast,'',id,'boss',\{duration:2800,ttl:9000\}\);/);
+  assert.match(ui,/type,'boss',\{duration:2600,ttl:2600\}\);/);
+  assert.match(ui,/'moleking','boss',\{duration:2800,ttl:8000\}\);/);
+  const fresh=(standFirst=false)=>{
+    const shown=[];
+    const q=makeNoticeQueue({allowed:()=>true,show:n=>shown.push(n.title),hide(){},now:()=>0,schedule:()=>0,cancel(){}});
+    const stand=()=>q.enqueue(LEADER_RULES.standToast(6),'','hedgeking','boss',{duration:2800,ttl:8000,leader:'hedgeking',once:'lastStand'});
+    if (standFirst) stand();
+    q.enqueue('가시 비가 내려요!','','hedgeking','boss',{duration:2800,ttl:8000,leader:'hedgeking'});
+    if (!standFirst) stand();
+    q.enqueue('가시를 세웠어요!','','hedgeking','ability',{leader:'hedgeking'});
+    q.enqueue(LEADER_RULES.roarToast,'','hedgeking','boss',{duration:2800,ttl:9000});
+    q.enqueue('곰이 화났어요!','','bear','boss',{duration:2800,ttl:8000,leader:'bear'});
+    q.enqueue('왼쪽 길로 두더지 3마리!','두더지 왕이 보냈어요 · 땅속으로 숨어서 와요','moleking','boss',{duration:2800,ttl:8000});
+    q.enqueue('초소가 묻혔어요!','두더지 초소 곁에 2초 서서 파내요','moleking','boss',{duration:2600,ttl:2600});
+    q.enqueue('대박! +10','','gold','jackpot');
+    q.update();
+    return {q,shown};
+  };
+  const all=q=>[q.current,...q.waiting].filter(Boolean).map(n=>n.title);
+  const run=(q,e,bosses,said=new Set(['lastStand','roar']))=>{
+    const ended=[];
+    new Function('bossHud','notices','leaderLines','surprisesSaid','live','e','switch(e.type){'+block+'}')({end:(...a)=>ended.push(a)},q,leaderLines,said,{bosses},e);
+    return {ended,said};
+  };
+  const kill={type:'kill',id:41,enemy:'hedgeking',boss:true,by:'tower',x:0,y:0,z:0};
+  {
+    const {q,shown}=fresh();
+    assert.equal(shown[0],'가시 비가 내려요!','the leader\'s line is showing');
+    const {ended,said}=run(q,kill,[]);
+    assert.deepEqual(ended,[[41,'down']]);
+    assert.ok(!all(q).some(t=>t==='가시 비가 내려요!' || t==='가시를 세웠어요!' || t===LEADER_RULES.standToast(6)),'no line of what the fallen leader does is left: '+all(q));
+    for (const t of [LEADER_RULES.roarToast,'곰이 화났어요!','왼쪽 길로 두더지 3마리!','초소가 묻혔어요!','대박! +10']) assert.ok(all(q).includes(t),t+' stays');
+    assert.deepEqual([...said],['roar'],'the last stand\'s line went unseen: it may be said at the next brace; the roar\'s rule stays said');
+  }
+  {
+    // Its last stand's line was showing as it fell: it was seen, so it stays said.
+    const {q,shown}=fresh(true);
+    assert.equal(shown[0],LEADER_RULES.standToast(6));
+    assert.deepEqual([...run(q,kill,[]).said],['lastStand','roar']);
+    assert.ok(!all(q).includes(LEADER_RULES.standToast(6)));
+  }
+  {
+    // The mole king falls: its flank and a buried tower's line are still true (its moles still come, the tower is still under).
+    const {q}=fresh();
+    run(q,{...kill,id:43,enemy:'moleking'},[]);
+    assert.ok(all(q).includes('왼쪽 길로 두더지 3마리!') && all(q).includes('초소가 묻혔어요!'));
+  }
+  {
+    // Another hedgehog king still walks (an endless seat): its lines stay.
+    const {q}=fresh();
+    run(q,kill,[{id:42,type:'hedgeking'}]);
+    assert.ok(all(q).includes('가시를 세웠어요!') && all(q).includes(LEADER_RULES.standToast(6)));
+  }
+  {
+    // A frost fox's look-alike is no leader: nothing goes.
+    const {q}=fresh(), before=all(q).length;
+    assert.deepEqual(run(q,{...kill,enemy:'frostfox',boss:false,decoy:true},[]).ended,[]);
+    assert.equal(all(q).length,before);
+  }
+  assert.equal(leaderLines('owl')({kind:'boss',id:'owl',leader:'owl'}),true);
+  assert.equal(leaderLines('owl')({kind:'ability',id:'owl',leader:'owl'}),true);
+  assert.equal(leaderLines('owl')({kind:'boss',id:'owl',leader:null}),false,'an untagged line of the same id stays');
+  assert.equal(leaderLines('owl')({kind:'boss',id:'bear',leader:'bear'}),false);
 });

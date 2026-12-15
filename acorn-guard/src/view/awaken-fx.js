@@ -49,8 +49,20 @@ export class AwakenFx {
     this.freeRows = [];
     this.uid = 0;
     this.sphere = new Sphere();
+    // 3.6.0 손맛 한 방: the payload of the fire a thrown log lays while it is still in the air (every patch of one throw shares it): those patches are
+    // neither drawn nor set bodies alight before it lands (view/hand-feel.js); null when nothing is held.
+    this.heldFire = null;
+  }
+  // 3.6.0 the fire of the log thrown at (x, z): the sim lays its first patch there in the throw itself (sim/combat.js startUlt layFire).
+  holdFire(fields, x, z) {
+    if (this.heldFire !== null) return;
+    for (let i = 0; i < fields.length; i++) {
+      const f = fields[i];
+      if (f.kind === 'fire' && f.x === x && f.z === z) { this.heldFire = f.p; return; }
+    }
   }
   reset() {
+    this.heldFire = null;
     this.fire.clear();
     this.embers.length = 0;
     this.freeRows.push(...this.rows);
@@ -62,7 +74,10 @@ export class AwakenFx {
     this.frame++;
     const embers = this.embers;
     embers.length = 0;
-    for (let i = 0; i < fields.length; i++) if (fields[i].kind === 'ember' || fields[i].kind === 'fire') embers.push(fields[i]);
+    for (let i = 0; i < fields.length; i++) {
+      const f = fields[i];
+      if (f.kind === 'ember' || (f.kind === 'fire' && (this.heldFire === null || f.p !== this.heldFire))) embers.push(f);
+    }
     if (!embers.length) return;
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
@@ -241,6 +256,7 @@ export class AwakenFx {
         if (row !== null) { row.alive = true; row.x = f.x; row.z = f.z; row.r = f.r; }
         if (patches < PATCHES[tier] && this.visible(f)) { patches++; this.ember(f, tier, calm); }
       } else if (f.kind === 'fire') {
+        if (this.heldFire !== null && f.p === this.heldFire) continue;
         const row = this.rowOf(f);
         if (row !== null) { row.alive = true; row.r = f.r; }
         if (trail < FIRE_PATCHES[tier] && this.visible(f)) { trail++; this.trail(f, tier, calm); }

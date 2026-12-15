@@ -19,6 +19,12 @@ export const REPLAY_LINE='웨이브를 처음부터 다시 해요 · 도토리�
 export const GUEST_INTRO_NOTICE=Object.freeze({priority:5,duration:3600,ttl:Infinity});
 export const GUEST_RULE_NOTICE=Object.freeze({priority:5,duration:3000,ttl:Infinity});
 
+// 3.6.0 손맛 한 방: a leader's own lines say what it is doing now (its abilities' warnings, the ability words, its last stand's), so they are stale
+// once it falls: they are enqueued with `leader` (its type) and the HUD drops them (the queue's drop) when no other leader of that type is left.
+// The lines that stay true after its fall carry no `leader` and stay: the mole king's flank warning (its moles still come), a buried tower's
+// dig-out line (the tower stays buried) and the roar's rule (said once a run, for every leader).
+export const leaderLines=type=>n=>n.leader===type;
+
 // The queue of notices: enqueue() adds one (a title already showing or waiting is not added twice), update() shows the most pressing one
 // the screen allows, a notice that is pushed aside by a more pressing one comes back for the rest of its time, and one that waited past its
 // ttl is dropped. `show` and `hide` draw the strip; `now`, `schedule` and `cancel` are the clock (a test passes its own).
@@ -26,10 +32,12 @@ export function makeNoticeQueue({allowed,stale=()=>false,show,hide,now=()=>perfo
   const waiting=[];
   let current=null,timer;
   const order=()=>waiting.sort((a,b)=>b.priority-a.priority);
-  function enqueue(title,desc,id,kind='banner',{overModal=false,duration=1600,ttl=3000,priority=NOTICE_PRIORITY[kind]}={}) {
+  // 3.6.0 leader: the leader type whose fall takes the notice with it (leaderLines); once: the key of a line said once (a waiting one that is
+  // dropped unseen may be said again: drop's `gone`).
+  function enqueue(title,desc,id,kind='banner',{overModal=false,duration=1600,ttl=3000,priority=NOTICE_PRIORITY[kind],leader=null,once=null}={}) {
     const t=now();
     if(current?.title===title || waiting.some(n=>n.title===title && t<n.expires)) return;
-    waiting.push({title,desc,id,kind,priority,overModal,duration,expires:t+ttl});
+    waiting.push({title,desc,id,kind,priority,overModal,duration,expires:t+ttl,leader,once});
     order();
     // Batch events from the same tick before choosing the next caption.
     if(waiting.length===1) queueMicrotask(update);
@@ -72,10 +80,10 @@ export function makeNoticeQueue({allowed,stale=()=>false,show,hide,now=()=>perfo
     timer=schedule(finish,n.duration);
   }
   // 3.4.0: take back every notice `match` picks, the one showing included (it ends at once and the next one shows): a request the game has just
-  // answered, such as the forest hold's toast once the forest has changed.
-  function drop(match) {
-    for(let i=waiting.length-1;i>=0;i--) if(match(waiting[i])) waiting.splice(i,1);
-    if(current && match(current)) finish();
+  // answered, such as the forest hold's toast once the forest has changed. 3.6.0 gone(n, shown): told of each one taken back, and whether it was showing.
+  function drop(match,gone=null) {
+    for(let i=waiting.length-1;i>=0;i--) if(match(waiting[i])) { gone?.(waiting[i],false); waiting.splice(i,1); }
+    if(current && match(current)) { gone?.(current,true); finish(); }
   }
   // A new stage or a retry clears the strip; the level and resistance notices of the stage carry over (stageNotices). `between` runs after
   // the strip is hidden and before the carried notices are queued again.

@@ -98,6 +98,8 @@ function boot() {
     if (!view) {
       view = createView(canvas, {
         logRumble: audio.logRumble,
+        // 3.6.0 손맛 한 방: what a thrown log made while it was in the air, which the view took out of the batches (deliver), as it lands.
+        onLand: events => { if (!sim) return; ui.handle(events); if (!paused) audio.handle(events, sim.state, true); },
         mobile: matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) <= 600,
         reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
         quality: quality(), noFx: params.has('nofx'), dpr: bounded(params.get('dpr'), undefined, 0.25, 4),
@@ -136,6 +138,7 @@ function boot() {
   function deliver() {
     const events = sim.drainEvents();
     if (!events.length) return false;
+    // The view first: it keeps back what a thrown log's landing waits for (view/hand-feel.js) and plays it, with the HUD and the audio, then (onLand).
     view.handle(events);
     ui.handle(events);
     if (!paused) audio.handle(events, sim.state);

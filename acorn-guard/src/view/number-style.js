@@ -10,6 +10,10 @@ export const isSynergy = style => style in SYNERGY_HIT;
 // that split it, damage 0), and a hit a 쇠똥구리's snowball took prints snow-white with ❄ (ball), a crit too: the snow took it.
 export const hitStyle = e => e.split ? 'split' : e.ball ? 'ball' : e.crit ? 'crit' : e.syn ?? (e.blocked || e.resist ? 'blocked' : e.dtype === 'poison' ? 'poison' : 'normal');
 export const synOf = e => e.syn ?? null;
+// 3.6.0 손맛 한 방: an animal the hero's own hand felled (his throw 'hero', the log's burst 'ult', the log rolling over it 'log', the fire it lays 'fire') goes
+// '퐁!' in white over the fall; a leader's fall (whoever felled it) in gold and bigger. A tower's kill keeps its own poof, and a frost fox's look-alike is no kill.
+export const PONG_BY = new Set(['hero', 'ult', 'log', 'fire']);
+export const pongStyle = e => e.decoy ? null : e.boss ? 'pongBig' : PONG_BY.has(e.by) ? 'pong' : null;
 // The ember's tick (a `dot` event of damage type blast) is the player's own fire, not a venom: it is drawn as 불씨, summed per patch.
 export const isBurn = e => e.dtype === 'blast';
 

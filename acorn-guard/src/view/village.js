@@ -10,6 +10,9 @@ const NEAR_RING = FOOTPRINT.nearRadius;
 
 // v2.1 rally horn: the warm gold every tower wears while the horn's buff lasts.
 export const RALLY_TINT = 0xffab2e, RALLY_LIGHT = 0xfff0b8;
+// 3.6.0 손맛 한 방: the note a cheered tower sends up (the hero within his auraR), lighter than the old teal (0x80ddd7, lost on the grass) and thrown a
+// little harder (the burst's speed, 0.65 before), so the cheer reads beside the faint circle at the edge of his reach (view/hand-feel.js).
+export const CHEER_NOTE = Object.freeze({ tint: 0xb8f0ec, speed: 0.85 });
 const RALLY_GLOW = 0xa8691f, RALLY_WARM = 0xfff1cf, RALLY_RIM = 0x7a4210, RALLY_BEAT = 2;
 const warm = new THREE.Color(0xfff6bb),
   hot = new THREE.Color(0xff741e),
@@ -182,7 +185,7 @@ export class Village {
     else if (t.straw > 0) this.marks?.straw(t, rec, t.straw / (rec.strawTotal || t.straw), time);
     if (!periodic && !t.beams.length && !t.overdrive) return;
     if (rallied ? periodic && (this.step + t.id) % 7 === 0 : t.cheered && periodic && (this.step + t.id) % 12 === 0)
-      this.fx.burst('note', t.x + 0.4, lift + 1.65, t.z, 1, rallied ? 0xffd66e : 0x80ddd7, 0.65);
+      this.fx.burst('note', t.x + 0.4, lift + 1.65, t.z, 1, rallied ? 0xffd66e : CHEER_NOTE.tint, rallied ? 0.65 : CHEER_NOTE.speed);
     if (t.overdrive) {
       this.fx.mark(t.x, lift + 0.05, t.z, 1 + 0.06 * Math.sin(time * 6), 0xff872d, 0.48, 0.89);
       this.fx.glow(t.x, lift + 1.12, t.z, 0.48, 0xff842e);

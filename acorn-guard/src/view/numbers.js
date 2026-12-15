@@ -4,6 +4,8 @@ import { isSynergy, strongerStyle, strongerSyn } from './number-style.js';
 import { compact } from '../data/units.js';
 
 const STAR_SIZE = 16;
+// 3.6.0 손맛 한 방: at most one white '퐁!' every PONG.gap seconds and PONG.alive of them at once (PONG.cheap on the phone's economy and crowded rungs).
+export const PONG = Object.freeze({ gap: 0.2, alive: 3, cheap: 2 });
 const rgbs = new Map();
 // A CSS hex colour as sRGB floats: the label shader writes them to the canvas as they are, as the 2D canvas did.
 function rgbOf(hex) {
@@ -36,12 +38,15 @@ export class Numbers {
     this.visibleStars = 0;
     this.screenHits = [];
     this.shown = 0;
+    this.cheap = false;
+    this.lastPong = -Infinity;
   }
   // The overlay scene and camera the view draws after the game scene (empty when nothing is showing).
   get overlay() { return this.quads.scene; }
   get overlayCamera() { return this.quads.camera; }
   get glyphs() { return this.quads.count; }
   setBudget(economy, crowded = false) {
+    this.cheap = !!(economy || crowded);
     const limit = crowded ? 8 : economy ? 16 : FEEL.numberLimit;
     if (limit < this.limit) {
       // Let a priority cue finish when auto quality drops in the middle of it.
@@ -90,17 +95,35 @@ export class Numbers {
     }
     this.blast = null;
   }
+  // 3.6.0 손맛 한 방: '퐁!' over a fall at (x, y, z). big: a leader's gold one, shown whenever the budget has room. A white one waits its turn: none
+  // within PONG.gap s of the last one shown, none while PONG.alive are up (PONG.cheap on the cheaper rungs); one the budget had no room for does
+  // not count as the last. Returns whether it showed.
+  pong(id, x, y, z, big = false) {
+    if (!big) {
+      if (this.clock - this.lastPong < PONG.gap) return false;
+      let alive = 0;
+      for (const n of this.pool) if (n.active && n.style === 'pong') alive++;
+      if (alive >= (this.cheap ? PONG.cheap : PONG.alive)) return false;
+    }
+    if (!this.add(id, 0, x, y, z, big ? 'pongBig' : 'pong')) return false;
+    if (!big) this.lastPong = this.clock;
+    return true;
+  }
+  // Returns whether the number shows (merged into one already up, or given a place): false when the budget had no room for it.
   add(id, value, x, y, z, style, blocked = false, maxHp = 0, blast = false, resist = false,
       boss = false, weight = maxHp > 0 ? Math.min(1, value / maxHp) : 0, syn = null) {
     const label = style === 'upgrade' || style === 'starUp';
     // 3.5.0 a worm's 둘로! is a word, not an amount: it never merges into the damage of the hits around it.
-    const damage = !label && style !== 'multi' && style !== 'gold' && style !== 'split';
+    // 3.6.0 '퐁!' is a word too.
+    const pong = style === 'pong' || style === 'pongBig';
+    const damage = !label && style !== 'multi' && style !== 'gold' && style !== 'split' && !pong;
     // 3.2.5 a resisted hit (⊘) is the least worth reading: it never displaces another number, crit or not (a boss's keeps its place).
     // 3.5.0 review: a snowball's ❄ number (the ball took the hit) was the first dropped under the budget and merged into the body's numbers of the
     // same window either way, so the cue was seldom seen: it ranks over an ordinary number and sums only with ❄ numbers (one per beetle a window).
     const ball = style === 'ball';
-    const priority = label || style === 'multi' || style === 'gold' || style === 'bite' ? 3
-      : resist && !boss ? 0 : boss || style === 'crit' || style === 'burn' || style === 'split' || isSynergy(style) ? 2 : blast || ball ? 1 : 0;
+    // 3.6.0 a leader's gold '퐁!' ranks with the bites and purchases; the white one with the crits.
+    const priority = label || style === 'multi' || style === 'gold' || style === 'bite' || style === 'pongBig' ? 3
+      : resist && !boss ? 0 : boss || style === 'crit' || style === 'burn' || style === 'split' || style === 'pong' || isSynergy(style) ? 2 : blast || ball ? 1 : 0;
     const end = priority ? this.limit : this.limit - 6;
     let chosen = null, oldest = null;
     for (let i = 0; i < end; i++) {
@@ -122,13 +145,13 @@ export class Numbers {
         n.x = x; n.y = y + 0.35; n.z = z;
         n.popped = this.clock;
         n.dirty = true;
-        return;
+        return true;
       }
       if (n.priority <= priority && (!oldest || n.priority < oldest.priority ||
           (n.priority === oldest.priority && n.born < oldest.born))) oldest = n;
     }
     // Let a player read a new ordinary number before another target displaces it.
-    if (!chosen && (!oldest || (!priority && this.clock - oldest.born < FEEL.numberWindow))) return;
+    if (!chosen && (!oldest || (!priority && this.clock - oldest.born < FEEL.numberWindow))) return false;
     const n = chosen || oldest;
     if (!n.active) this.active++;
     n.priority = priority;
@@ -150,6 +173,7 @@ export class Numbers {
     n.lift = 0;
     n.drift = style === 'multi' || this.calm ? 0 : (Math.random() - 0.5) * 20;
     n.dirty = true;
+    return true;
   }
   label(n) {
     n.dirty = false;
@@ -158,7 +182,8 @@ export class Numbers {
     const shown = n.style === 'bite' ? Math.max(0.1, Math.round(n.value * 10) / 10) : amount;
     const [color, base] = upgrade ? (amount===5 ? ['#d6ccff',38] : ['#fff2a0',31]) :
       starUp ? (amount===5 ? ['#d6ccff',40] : ['#c4bcff',34]) : NUMBER_STYLE[n.style];
-    const size = upgrade || starUp || n.style === 'multi' ? base : Math.round(base * (0.83 + Math.min(0.70, 0.49 * Math.sqrt(n.weight))));
+    const word = n.style === 'pong' || n.style === 'pongBig';
+    const size = upgrade || starUp || word || n.style === 'multi' ? base : Math.round(base * (0.83 + Math.min(0.70, 0.49 * Math.sqrt(n.weight))));
     if (n.size === size && n.shown === shown && n.lastStyle === n.style && n.lastResist === n.resist && n.lastSyn === n.syn &&
         n.lastBlocked === n.blocked && n.version === this.atlas.version) return;
     n.size = size; n.shown = shown; n.lastStyle = n.style; n.lastSyn = n.syn;
@@ -171,6 +196,7 @@ export class Numbers {
     if (n.style === 'multi') text = '×' + shown + '!';
     if (n.style === 'bite') text = '곳간 −' + shown;
     if (n.style === 'split') text = '둘로!';
+    if (word) text = '퐁!';
     if (upgrade) text = 'Lv ' + shown + '!';
     if (starUp) text = '★' + shown + '!';
     // Hordes repeat amounts across many pool slots: the glyph layout of a text is shared (and cached) by the atlas.
@@ -280,6 +306,7 @@ export class Numbers {
     for (const sum of this.blastTotals) sum.value = 0;
     for (const n of this.pool) n.active = false;
     this.active = this.clock = 0;
+    this.lastPong = -Infinity;
     this.quads.begin();
     this.quads.end();
     this.shown = 0;

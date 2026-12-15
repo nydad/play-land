@@ -3,6 +3,7 @@ import { FEEL } from './feel.js';
 import { HILL, TRAP } from '../data/constants.js';
 import { Layers, place } from './instances.js';
 import { LOG } from '../art/index.js';
+import { THROW_ARC, arcPeak, arcPoint } from './hand-feel.js';
 
 // v2.1 log roll: the drop onto the road and the break-up at the end of the run, in seconds.
 const LOG_DROP = 0.18, LOG_BREAK = 0.3;
@@ -11,6 +12,8 @@ const LOG_DROP = 0.18, LOG_BREAK = 0.3;
 const BOOMERANGS = new Set(['boomerang', 'boomerang2', 'boomerang3']);
 // The burning log's own colours (the flames are the ember patch's, warmer: view/awaken-fx.js).
 const LOG_CHAR = 0xe09a6c, FIRE_OUT = 0xff8e66, FIRE_CORE = 0xffd36a;
+// 3.6.0 손맛 한 방: the embers the thrown log trails, alternating.
+const EMBER = 0xffb347, EMBER_DEEP = 0xff7a2a;
 
 // v2.1 leaf trap piles by the owner's branch.
 const PILES = { flip: 'trapFlip', carpet: 'trapCarpet' };
@@ -29,6 +32,8 @@ export class Items {
     this.lastCoins = new Map();
     this.currentCoins = new Set();
     this.goldDrops = new Set();
+    // 3.6.0 손맛 한 방: the acorns of a fall the thrown log made while it was still in the air are not drawn before it lands (view/hand-feel.js).
+    this.heldCoins = new Set();
     this.crates = new Map();
     this.frame = 0;
     this.params = {};
@@ -43,12 +48,80 @@ export class Items {
     this.logTick = 0;
     this.raised = null;
     this.arcs = [];
+    this.logParts = { layer: null, outline: null };
     this.trapOwners = new Map();
     // 3.4.0 where each seed puff was last drawn (id -> record, pooled), so its burst (the 'explode' event, which has no height) happens
     // at the height the puff reached; bodies: the view's Enemies (byId), for how far a puff still has to go to its target.
     this.puffs = new Map();
     this.freePuffs = [];
     this.bodies = null;
+    // 3.6.0 손맛 한 방: the thrown log in the air (view/hand-feel.js THROW_ARC), one at a time (the sim refuses a throw while the last log still
+    // rolls), in a record reused for every throw; `landed` once the view says it is down, until rollLogs takes it over. arc: a scratch point.
+    this.flight = { on: false, landed: false, id: null, sx: 0, sy: 0, sz: 0, tx: 0, ty: 0, tz: 0, peak: 0, yaw: 0, wide: false, age: 0, spin: 0 };
+    this.arc = { x: 0, y: 0, z: 0 };
+  }
+  // 3.6.0 the log the hero threw (a 'logRoll' with `from`: where he stood) flies from his hands to its spot on the road over FEEL.throwFlight s,
+  // spinning, until landLog(id); the log on the road stays hidden until then (rollLogs).
+  logArc(e) {
+    if (!e.from || !Number.isFinite(e.x) || !Number.isFinite(e.z)) return false;
+    const fl = this.flight, sx = e.from.x, sz = e.from.z;
+    fl.on = true; fl.landed = false; fl.id = e.id; fl.age = 0; fl.spin = 0;
+    fl.sx = sx; fl.sz = sz; fl.sy = this.terrain.height(sx, sz) + THROW_ARC.hand;
+    fl.tx = e.x; fl.tz = e.z; fl.ty = this.terrain.height(e.x, e.z) + LOG.radius;
+    fl.peak = arcPeak(Math.hypot(e.x - sx, e.z - sz));
+    fl.yaw = e.yaw ?? 0; fl.wide = !!e.wide;
+    return true;
+  }
+  // The view's hold says the log is down (hand-feel.js throwRouting land): the next rollLogs draws it on the road, already landed, with the thump.
+  landLog(id) {
+    const fl = this.flight;
+    if (fl.on && fl.id === id) fl.landed = true;
+  }
+  // Is log `id` still in the air?
+  flying(id) {
+    const fl = this.flight;
+    return fl.on && !fl.landed && fl.id === id;
+  }
+  // The log in the air: the log itself (its outline through a canopy too), turning THROW_ARC.turns times about its length, growing to its size on
+  // the road, with a warm glow and the trail of embers behind it (glows: no particles, nothing allocates).
+  flyLog(dt) {
+    const fl = this.flight, fx = this.fx;
+    if (!fl.on) return;
+    fl.age += dt;
+    // A flight the view never landed (a reset, a lost frame) ends on its own half a second late.
+    if (fl.landed || fl.age > FEEL.throwFlight + 0.5) {
+      if (fl.age > FEEL.throwFlight + 0.5) fl.on = false;
+      return;
+    }
+    const f = Math.min(1, fl.age / FEEL.throwFlight), p = arcPoint(fl, f, this.arc);
+    const { layer, outline } = this.logLayers();
+    fl.spin = THROW_ARC.turns * 2 * Math.PI * f;
+    const size = (0.9 + 0.3 * f) * (fl.wide ? LOG.wide : 1);
+    const pose = place(p.x, p.y, p.z, size, size, size, fl.yaw, fl.spin);
+    layer.add(pose, LOG_CHAR); outline.add(pose);
+    fx.glow(p.x, p.y, p.z, 1.1 * size, 0xff5a22, 0.38);
+    const embers = fx.crowded ? THROW_ARC.crowdedEmbers : THROW_ARC.embers;
+    for (let i = 1; i <= embers; i++) {
+      const k = f - i * THROW_ARC.trail;
+      if (k <= 0) break;
+      const q = arcPoint(fl, k, this.arc);
+      fx.glow(q.x, q.y, q.z, 0.42 * (1 - i / (embers + 1)), i % 2 ? EMBER : EMBER_DEEP, 0.9);
+    }
+  }
+  // The rolling log's two layers (the log, and its outline seen through what stands in front of it), made the first time a log shows.
+  logLayers() {
+    let layer = this.layers.map.get('log'), outline = this.layers.map.get('logOutline');
+    if (!layer) {
+      const geometry=this.assets.geometry('makeLogGeometry');
+      layer = this.layers.layer('log', geometry, this.material, 4);
+      // Show the obscured portion through a packed column or a tree canopy.
+      const tint=this.layers.own(new THREE.MeshBasicMaterial({color:0xffcc83,transparent:true,opacity:0.42,
+        depthFunc:THREE.GreaterDepth,depthWrite:false}));
+      outline=this.layers.layer('logOutline',geometry,tint,4);
+      outline.mesh.renderOrder=4;
+    }
+    this.logParts.layer = layer; this.logParts.outline = outline;
+    return this.logParts;
   }
   // 3.4.0 the puff that burst at (e.x, e.z): the nearest one of e.kind last drawn within 2.5 m. Returns {y, owner} (the record, which
   // is then let go) or null when no puff of it was ever drawn (one launched and burst between two frames).
@@ -130,6 +203,9 @@ export class Items {
   gildDrop(ids) {
     for (const id of ids) this.goldDrops.add(id);
   }
+  holdCoins(ids) {
+    for (const id of ids) this.heldCoins.add(id);
+  }
   steal(e, thief, s) {
     if (!thief) return;
     this.currentCoins.clear();
@@ -165,22 +241,25 @@ export class Items {
   // LOG_BREAK s under the splinters. At most two logs exist, so the records live in short arrays.
   rollLogs(logs, dt, t) {
     const fx = this.fx, r = LOG.radius, frame = ++this.logFrame;
-    let layer = this.layers.map.get('log'), outline = this.layers.map.get('logOutline');
-    if (!layer) {
-      const geometry=this.assets.geometry('makeLogGeometry');
-      layer = this.layers.layer('log', geometry, this.material, 4);
-      // Show the obscured portion through a packed column or a tree canopy.
-      const tint=this.layers.own(new THREE.MeshBasicMaterial({color:0xffcc83,transparent:true,opacity:0.42,
-        depthFunc:THREE.GreaterDepth,depthWrite:false}));
-      outline=this.layers.layer('logOutline',geometry,tint,4);
-      outline.mesh.renderOrder=4;
-    }
+    const { layer, outline } = this.logLayers();
     const tick = Math.floor(t * 22), emit = tick !== this.logTick;
     this.logTick = tick;
     for (const log of logs) {
+      // 3.6.0 a thrown log is not on the road before it lands (flyLog draws it in the air).
+      if (this.flying(log.id)) continue;
       let rec = null;
       for (const row of this.rolling) if (row.id === log.id) rec = row;
-      if (!rec) this.rolling.push(rec = { id: log.id, age: 0, x: 0, z: 0, yaw: log.yaw, d: log.d, spin: 0, frame });
+      if (!rec) {
+        this.rolling.push(rec = { id: log.id, age: 0, x: 0, z: 0, yaw: log.yaw, d: log.d, spin: 0, frame });
+        // 3.6.0 one that flew in lands on the road where its arc ends: no drop from above, the same turn it had in the air, and the thump now.
+        const fl = this.flight;
+        if (fl.on && fl.landed && fl.id === log.id) {
+          fl.on = false;
+          rec.age = LOG_DROP;
+          rec.spin = fl.spin;
+          this.thump(log);
+        }
+      }
       // At a bend the road turns a quarter: the log swings round in a moment instead of snapping. It reads the
       // same end for end, so it swings the short way (mod π) and rolls by the cosine of its lag, which keeps
       // the roll the right way round and continuous through the swing.
@@ -191,12 +270,7 @@ export class Items {
       rec.d = log.d; rec.x = log.x; rec.z = log.z; rec.frame = frame;
       const k = Math.min(1, rec.age / LOG_DROP), fall = (1 - k) ** 2;
       const ground = this.terrain.height(log.x, log.z);
-      if (rec.age < LOG_DROP && rec.age + dt >= LOG_DROP) {
-        // The thump as it lands.
-        fx.burst('dust', log.x, ground + 0.15, log.z, 9, 0xd2b48a, 1.9);
-        fx.ring(log.x, log.z, 1.7, 0xf2d9b1, 0.34, 0.84, ground + 0.07);
-        fx.feel.bump(0.1);
-      }
+      if (rec.age < LOG_DROP && rec.age + dt >= LOG_DROP) this.thump(log);
       rec.age += dt;
       // a: along the log as drawn; b: the march (toward the barn), where the dust it kicks up goes.
       const ax = Math.cos(rec.yaw), az = -Math.sin(rec.yaw), bx = Math.sin(log.yaw), bz = Math.cos(log.yaw);
@@ -239,6 +313,13 @@ export class Items {
     }
     this.spent.length = keep;
   }
+  // The thump as a log lands on the road.
+  thump(log) {
+    const fx = this.fx, ground = this.terrain.height(log.x, log.z);
+    fx.burst('dust', log.x, ground + 0.15, log.z, 9, 0xd2b48a, 1.9);
+    fx.ring(log.x, log.z, 1.7, 0xf2d9b1, 0.34, 0.84, ground + 0.07);
+    fx.feel.bump(0.1);
+  }
   // 3.2.3 the flames of a burning log: three tongues along its back with a lighter core each, a hot glow and now and then a spark that rises.
   burn(log, rec, size, tick) {
     const fx = this.fx, ground = this.terrain.height(log.x, log.z), top = ground + LOG.radius * size * 1.75, ax = Math.cos(rec.yaw), az = -Math.sin(rec.yaw);
@@ -260,6 +341,7 @@ export class Items {
       this.coinBounds.center.set(c.x, c.y + 1, c.z);
       this.coinBounds.radius = 3;
       if (frustum && !frustum.intersectsSphere(this.coinBounds)) continue;
+      if (this.heldCoins.size && this.heldCoins.has(c.id)) continue;
       const rest = c.state === 'rest',
         magnet = c.state === 'magnet';
       const golden = c.golden || this.goldDrops.has(c.id);
@@ -335,6 +417,7 @@ export class Items {
       }
     }
     if (this.puffs.size) for (const [id, r] of this.puffs) if (r.frame !== this.frame || r.spent) { this.puffs.delete(id); this.freePuffs.push(r); }
+    if (this.flight.on) this.flyLog(dt);
     if (logs?.length || this.rolling.length || this.spent.length) this.rollLogs(logs, dt, t);
     this.traps(s, dt, t);
     this.params.t = t;
@@ -423,7 +506,9 @@ export class Items {
     this.currentCoins.clear();
     this.lastCoins.clear();
     this.goldDrops.clear();
+    this.heldCoins.clear();
     this.rolling.length = this.spent.length = 0;
+    this.flight.on = this.flight.landed = false;
     this.drops.length = 0;
     this.arcs.length = 0;
     for (const r of this.puffs.values()) this.freePuffs.push(r);
